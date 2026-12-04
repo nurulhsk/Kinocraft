@@ -1,0 +1,1571 @@
+import { useEffect, useMemo, useState } from 'react';
+import {
+  AlignCenterHorizontal,
+  AlignCenterVertical,
+  AlignLeft,
+  AlignRight,
+  ArrowDown,
+  ArrowUp,
+  Captions,
+  ChevronDown,
+  Copy,
+  Eye,
+  EyeOff,
+  Lock,
+  Play,
+  Search,
+  Sparkles,
+  Trash2,
+  Unlock,
+  Volume2,
+} from 'lucide-react';
+import { ALL_LUCIDE_ICON_NAMES } from '../data/assetCatalog';
+import { BACKGROUND_PRESETS, COLOR_SWATCHES, GENERATED_MEDIA } from '../data/library';
+import type {
+  CanvasElement,
+  CaptionStyleConfig,
+  CaptionTemplateId,
+  EntranceAnimation,
+  ExitAnimation,
+  LoopAnimation,
+  MotionEasing,
+  Scene,
+} from '../types/studio';
+import {
+  CAPTION_TEMPLATES,
+  getCaptionFontCss,
+} from '../utils/captionEngine';
+import { FOLEY_PRESET_MAP, kinetiFoleyEngine } from '../utils/kinetiFoley';
+import { sampleEasingCurve } from '../utils/timeline';
+import type { CanonicalTransitionType } from '../utils/transitions';
+import { LayerSoundFxPanel } from './LayerSoundFxPanel';
+import { LucideIconRenderer } from './ProceduralVisuals';
+import { SceneTransitionGallery } from './SceneTransitionGallery';
+
+interface InspectorPanelProps {
+  scenes: Scene[];
+  activeSceneIndex: number;
+  scene: Scene;
+  selectedElement: CanvasElement | null;
+  focusedBridgeToIndex: number | null;
+  bridgeFocusTick?: number;
+  onSelectBridge: (toSceneIndex: number) => void;
+  onSelectElement: (id: string | null) => void;
+  onUpdateElement: (id: string, patch: Partial<CanvasElement>, commitHistory?: boolean) => void;
+  onDuplicateElement: (id: string) => void;
+  onDeleteElement: (id: string) => void;
+  onChangeLayerOrder: (id: string, direction: 'up' | 'down') => void;
+  onUpdateScene: (patch: Partial<Scene>) => void;
+  onApplyBridgeTransition: (
+    toSceneIndex: number,
+    transition: CanonicalTransitionType,
+    duration?: number
+  ) => void;
+  onApplyTransitionAll: (transition: CanonicalTransitionType, duration: number) => void;
+  onPreviewBridge: (toSceneIndex: number) => void;
+  onAddScene: () => void;
+  onPreviewMotion: () => void;
+  onAutoFoleyScene: () => void;
+  onClearSceneFoley: () => void;
+  showCaptions: boolean;
+  captionStyle: CaptionStyleConfig;
+  onToggleCaptions: () => void;
+  onUpdateCaptionStyle: (patch: Partial<CaptionStyleConfig>) => void;
+  onApplyCaptionTemplate: (templateId: CaptionTemplateId) => void;
+  onOpenCaptionStudio: () => void;
+}
+
+const ENTRANCE_OPTIONS: Array<{ id: EntranceAnimation; label: string }> = [
+  { id: 'none', label: 'None (Static)' },
+  { id: 'fade', label: 'Fade In' },
+  { id: 'slide-up', label: 'Slide Up' },
+  { id: 'slide-down', label: 'Slide Down' },
+  { id: 'slide-left', label: 'Slide Left' },
+  { id: 'slide-right', label: 'Slide Right' },
+  { id: 'pop', label: 'Pop Spring' },
+  { id: 'zoom-in', label: 'Zoom In' },
+  { id: 'bounce-in', label: 'Bounce Drop' },
+  { id: 'rotate-in', label: 'Rotate Swing' },
+  { id: 'blur-in', label: 'Focus Blur In' },
+  { id: 'typewriter', label: 'Typewriter Text' },
+];
+
+const LOOP_OPTIONS: Array<{ id: LoopAnimation; label: string }> = [
+  { id: 'none', label: 'None' },
+  { id: 'float', label: 'Gentle Float' },
+  { id: 'pulse', label: 'Breathing Pulse' },
+  { id: 'bob', label: 'Playful Bob' },
+  { id: 'sway', label: 'Pendulum Sway' },
+  { id: 'spin-slow', label: 'Slow Orbit Spin' },
+  { id: 'heartbeat', label: 'Heartbeat Pop' },
+  { id: 'shimmer', label: 'Opacity Shimmer' },
+];
+
+const EXIT_OPTIONS: Array<{ id: ExitAnimation; label: string }> = [
+  { id: 'none', label: 'None' },
+  { id: 'fade-out', label: 'Fade Out' },
+  { id: 'slide-down-out', label: 'Slide Down Out' },
+  { id: 'zoom-out', label: 'Zoom Out' },
+  { id: 'slide-right-out', label: 'Slide Right Out' },
+];
+
+interface MotionPresetMeta {
+  id: MotionEasing;
+  label: string;
+  subtitle: string;
+  recommendedDuration: number;
+  fallbackAnimation: EntranceAnimation;
+}
+
+const MOTION_EASING_PRESETS: MotionPresetMeta[] = [
+  {
+    id: 'ease-out',
+    label: 'Ease Out',
+    subtitle: 'Crisp studio deceleration',
+    recommendedDuration: 0.55,
+    fallbackAnimation: 'slide-up',
+  },
+  {
+    id: 'ease-in',
+    label: 'Ease In',
+    subtitle: 'Gradual acceleration curve',
+    recommendedDuration: 0.55,
+    fallbackAnimation: 'slide-up',
+  },
+  {
+    id: 'ease-in-out',
+    label: 'Ease In-Out',
+    subtitle: 'Balanced editorial glide',
+    recommendedDuration: 0.65,
+    fallbackAnimation: 'slide-up',
+  },
+  {
+    id: 'elastic',
+    label: 'Elastic',
+    subtitle: 'Harmonic spring overshoot',
+    recommendedDuration: 0.85,
+    fallbackAnimation: 'pop',
+  },
+  {
+    id: 'bounce',
+    label: 'Bounce',
+    subtitle: 'Multi-step gravity landing',
+    recommendedDuration: 0.8,
+    fallbackAnimation: 'bounce-in',
+  },
+  {
+    id: 'spring',
+    label: 'Spring',
+    subtitle: 'Snappy tactile overshoot',
+    recommendedDuration: 0.6,
+    fallbackAnimation: 'pop',
+  },
+  {
+    id: 'linear',
+    label: 'Linear',
+    subtitle: 'Steady constant pace',
+    recommendedDuration: 0.55,
+    fallbackAnimation: 'slide-left',
+  },
+];
+
+function EasingSparkline({ easing, active }: { easing: MotionEasing; active: boolean }) {
+  const points = useMemo(() => sampleEasingCurve(easing, 24), [easing]);
+  const width = 40;
+  const height = 24;
+  const padX = 3;
+  const minY = -0.18;
+  const maxY = 1.38;
+
+  const toX = (t: number) => padX + t * (width - padX * 2);
+  const toY = (v: number) => {
+    const norm = (v - minY) / (maxY - minY);
+    return height - 2 - norm * (height - 4);
+  };
+
+  const pathD = points
+    .map((pt, idx) => `${idx === 0 ? 'M' : 'L'} ${toX(pt.t).toFixed(1)} ${toY(pt.y).toFixed(1)}`)
+    .join(' ');
+  const targetY = toY(1);
+  const baselineY = toY(0);
+
+  return (
+    <svg
+      width={width}
+      height={height}
+      viewBox={`0 0 ${width} ${height}`}
+      aria-hidden="true"
+      className="shrink-0"
+    >
+      <line
+        x1={padX}
+        y1={targetY}
+        x2={width - padX}
+        y2={targetY}
+        stroke={active ? 'rgba(255,87,34,0.35)' : 'rgba(154,163,178,0.22)'}
+        strokeWidth="1"
+        strokeDasharray="2 2"
+      />
+      <line
+        x1={padX}
+        y1={baselineY}
+        x2={width - padX}
+        y2={baselineY}
+        stroke="rgba(154,163,178,0.18)"
+        strokeWidth="1"
+      />
+      <path
+        d={pathD}
+        fill="none"
+        stroke={active ? '#FF5722' : '#CBD5E1'}
+        strokeWidth="1.75"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+const BG_IMAGES = [
+  { id: 'saas', label: 'SaaS Frame', url: GENERATED_MEDIA.saasExplainer },
+  { id: 'product', label: 'Product Studio', url: GENERATED_MEDIA.productLaunch },
+  { id: 'workflow', label: '3-Step Process', url: GENERATED_MEDIA.howtoSteps },
+  { id: 'fintech', label: 'Fintech Chart', url: GENERATED_MEDIA.fintechStory },
+  { id: 'edu', label: 'Prism Optics', url: GENERATED_MEDIA.eduConcept },
+];
+
+export function InspectorPanel({
+  scenes,
+  activeSceneIndex,
+  scene,
+  selectedElement,
+  focusedBridgeToIndex,
+  bridgeFocusTick,
+  onSelectBridge,
+  onSelectElement,
+  onUpdateElement,
+  onDuplicateElement,
+  onDeleteElement,
+  onChangeLayerOrder,
+  onUpdateScene,
+  onApplyBridgeTransition,
+  onApplyTransitionAll,
+  onPreviewBridge,
+  onAddScene,
+  onPreviewMotion,
+  onAutoFoleyScene,
+  onClearSceneFoley,
+  showCaptions,
+  captionStyle,
+  onToggleCaptions,
+  onUpdateCaptionStyle,
+  onApplyCaptionTemplate,
+  onOpenCaptionStudio,
+}: InspectorPanelProps) {
+  const [panelTab, setPanelTab] = useState<'properties' | 'motion' | 'sfx' | 'layers'>('properties');
+  const [iconQuery, setIconQuery] = useState('');
+  const [presetsMenuOpen, setPresetsMenuOpen] = useState(true);
+
+  useEffect(() => {
+    if (bridgeFocusTick && bridgeFocusTick > 0) {
+      setPanelTab('properties');
+    }
+  }, [bridgeFocusTick]);
+
+  const sortedLayers = [...scene.elements].sort((a, b) => b.zIndex - a.zIndex);
+  const sceneSfxCount = scene.elements.filter((el) => el.soundFx?.enabled).length;
+
+  const filteredIcons = useMemo(() => {
+    const q = iconQuery.trim().toLowerCase();
+    if (!q) return ALL_LUCIDE_ICON_NAMES.slice(0, 18);
+    return ALL_LUCIDE_ICON_NAMES.filter((n) => n.toLowerCase().includes(q)).slice(0, 18);
+  }, [iconQuery]);
+
+  const handleAlign = (mode: 'left' | 'center-h' | 'right' | 'center-v') => {
+    if (!selectedElement || selectedElement.locked) return;
+    if (mode === 'left') onUpdateElement(selectedElement.id, { x: 6 }, true);
+    if (mode === 'center-h')
+      onUpdateElement(selectedElement.id, { x: Math.round((100 - selectedElement.width) / 2) }, true);
+    if (mode === 'right')
+      onUpdateElement(selectedElement.id, { x: Math.max(0, Math.round(94 - selectedElement.width)) }, true);
+    if (mode === 'center-v')
+      onUpdateElement(selectedElement.id, { y: Math.round((100 - selectedElement.height) / 2) }, true);
+  };
+
+  return (
+    <aside
+      aria-label="Properties Inspector"
+      className="flex flex-col h-full bg-[#151820] border-l border-[#252A36] overflow-hidden"
+    >
+      {/* Header with Style | Motion | SFX | Layers Switcher */}
+      <div className="px-4 py-3 border-b border-[#252A36] space-y-2.5 shrink-0">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="font-display text-sm font-semibold text-[#F4F6F8] truncate">
+            {panelTab === 'layers'
+              ? 'Scene Layers'
+              : panelTab === 'sfx'
+              ? selectedElement
+                ? `SFX · ${selectedElement.label}`
+                : 'Scene Layer SFX'
+              : panelTab === 'motion'
+              ? selectedElement
+                ? `Motion · ${selectedElement.label}`
+                : 'Scene Motion'
+              : selectedElement
+              ? `Edit ${selectedElement.label}`
+              : 'Scene Properties'}
+          </h2>
+          <span className="font-mono text-[11px] text-[#9AA3B2] tabular-nums shrink-0">
+            {scene.elements.length} layers
+          </span>
+        </div>
+
+        <div
+          role="tablist"
+          aria-label="Inspector mode"
+          className="grid grid-cols-4 gap-1 p-0.5 rounded-lg bg-[#0F1115] border border-[#252A36]"
+        >
+          {(
+            [
+              ['properties', 'Style'],
+              ['motion', 'Motion'],
+              ['sfx', 'SFX'],
+              ['layers', `Layers`],
+            ] as const
+          ).map(([id, label]) => {
+            const hasActiveSfx =
+              id === 'sfx' && (selectedElement ? Boolean(selectedElement.soundFx?.enabled) : sceneSfxCount > 0);
+            return (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={panelTab === id}
+                onClick={() => setPanelTab(id)}
+                className={`py-1 rounded-md text-[11px] font-medium transition-colors whitespace-nowrap cursor-pointer inline-flex items-center justify-center gap-1 ${
+                  panelTab === id
+                    ? 'bg-[#252B39] text-[#F4F6F8]'
+                    : 'text-[#9AA3B2] hover:text-[#F4F6F8]'
+                }`}
+              >
+                <span>{label}</span>
+                {hasActiveSfx && (
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#FF5722]" aria-hidden="true" />
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="flex-1 overflow-y-auto studio-scroll p-4 space-y-5">
+        {panelTab === 'sfx' ? (
+          <LayerSoundFxPanel
+            scene={scene}
+            selectedElement={selectedElement}
+            onSelectElement={onSelectElement}
+            onUpdateElement={onUpdateElement}
+            onAutoFoleyScene={onAutoFoleyScene}
+            onClearSceneFoley={onClearSceneFoley}
+          />
+        ) : panelTab === 'layers' ? (
+          <div className="space-y-2">
+            {sortedLayers.length === 0 ? (
+              <p className="text-xs text-[#9AA3B2] text-center py-8">
+                No layers in this scene yet. Add an asset from the library.
+              </p>
+            ) : (
+              sortedLayers.map((layer) => {
+                const active = selectedElement?.id === layer.id;
+                const sfxLabel = layer.soundFx?.enabled
+                  ? FOLEY_PRESET_MAP[layer.soundFx.preset]?.label
+                  : null;
+                return (
+                  <div
+                    key={layer.id}
+                    className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 transition-colors ${
+                      active
+                        ? 'bg-[#211A18] border-[#FF5722]/70'
+                        : 'bg-[#1B1F29] border-[#272D3B] hover:border-[#3A4356]'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => onSelectElement(layer.id)}
+                      className="flex-1 min-w-0 text-left cursor-pointer"
+                    >
+                      <p
+                        className={`text-xs font-medium truncate ${
+                          layer.hidden ? 'text-[#6B7486] line-through' : 'text-[#F4F6F8]'
+                        }`}
+                      >
+                        {layer.label}
+                      </p>
+                      <p className="text-[10px] text-[#9AA3B2] truncate">
+                        {layer.type} · {layer.animation}
+                        {layer.easing ? ` (${layer.easing})` : ''}
+                        {sfxLabel ? ` · SFX` : ''}
+                      </p>
+                    </button>
+
+                    <div className="flex items-center gap-0.5 shrink-0">
+                      {sfxLabel && (
+                        <button
+                          type="button"
+                          onClick={() => kinetiFoleyEngine.playLayerElement(layer, 'enter', 0.9)}
+                          title={`Audition ${sfxLabel}`}
+                          aria-label={`Audition ${sfxLabel} on ${layer.label}`}
+                          className="w-7 h-7 rounded-md hover:bg-[#2A3142] text-[#FF8A65] hover:text-[#FF5722] flex items-center justify-center cursor-pointer"
+                        >
+                          <Volume2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onUpdateElement(layer.id, { hidden: !layer.hidden }, true)
+                        }
+                        aria-label={layer.hidden ? `Show ${layer.label}` : `Hide ${layer.label}`}
+                        className="w-7 h-7 rounded-md hover:bg-[#2A3142] text-[#9AA3B2] hover:text-white flex items-center justify-center cursor-pointer"
+                      >
+                        {layer.hidden ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onUpdateElement(layer.id, { locked: !layer.locked }, true)
+                        }
+                        aria-label={layer.locked ? `Unlock ${layer.label}` : `Lock ${layer.label}`}
+                        className={`w-7 h-7 rounded-md hover:bg-[#2A3142] flex items-center justify-center cursor-pointer ${
+                          layer.locked ? 'text-[#F59E0B]' : 'text-[#9AA3B2] hover:text-white'
+                        }`}
+                      >
+                        {layer.locked ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onDeleteElement(layer.id)}
+                        aria-label={`Remove ${layer.label}`}
+                        className="w-7 h-7 rounded-md hover:bg-[#2A191B] text-[#9AA3B2] hover:text-[#FCA5A5] flex items-center justify-center cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        ) : panelTab === 'motion' ? (
+          selectedElement ? (
+            <div className="space-y-4">
+              <button
+                type="button"
+                onClick={onPreviewMotion}
+                className="w-full min-h-[38px] px-3 py-2 rounded-lg bg-[#FF5722] hover:bg-[#F4511E] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+              >
+                <Play className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Preview Motion on Stage</span>
+              </button>
+
+              {/* Motion Presets (Easing Curves Menu) */}
+              {(() => {
+                const resolvedEasing: MotionEasing =
+                  selectedElement.easing ??
+                  (selectedElement.animation === 'pop'
+                    ? 'spring'
+                    : selectedElement.animation === 'bounce-in'
+                    ? 'bounce'
+                    : 'ease-out');
+                const activePreset =
+                  MOTION_EASING_PRESETS.find((p) => p.id === resolvedEasing) ??
+                  MOTION_EASING_PRESETS[0];
+
+                return (
+                  <div className="rounded-xl bg-[#0F1115] border border-[#252A36] overflow-hidden">
+                    <button
+                      type="button"
+                      aria-expanded={presetsMenuOpen}
+                      aria-controls="motion-presets-menu"
+                      onClick={() => setPresetsMenuOpen((prev) => !prev)}
+                      className="w-full px-3 py-2.5 flex items-center justify-between gap-2 text-left hover:bg-[#171B24] transition-colors cursor-pointer"
+                    >
+                      <div className="min-w-0">
+                        <span className="block text-xs font-semibold text-[#F4F6F8]">
+                          Motion Presets
+                        </span>
+                        <span className="block text-[11px] text-[#9AA3B2] truncate">
+                          Easing · {activePreset.label}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <div className="px-1.5 py-0.5 rounded bg-[#181C26] border border-[#2A303E]">
+                          <EasingSparkline easing={activePreset.id} active />
+                        </div>
+                        <ChevronDown
+                          className={`w-4 h-4 text-[#9AA3B2] transition-transform ${
+                            presetsMenuOpen ? 'rotate-180' : ''
+                          }`}
+                          aria-hidden="true"
+                        />
+                      </div>
+                    </button>
+
+                    {presetsMenuOpen && (
+                      <div
+                        id="motion-presets-menu"
+                        role="group"
+                        aria-label="Motion Presets easing functions"
+                        className="p-2 pt-0 space-y-1 border-t border-[#202532]"
+                      >
+                        <div className="pt-2 space-y-1">
+                          {MOTION_EASING_PRESETS.map((preset) => {
+                            const active = resolvedEasing === preset.id;
+                            return (
+                              <button
+                                key={preset.id}
+                                type="button"
+                                aria-pressed={active}
+                                onClick={() => {
+                                  const patch: Partial<CanvasElement> = {
+                                    easing: preset.id,
+                                    animDuration: preset.recommendedDuration,
+                                  };
+                                  if (selectedElement.animation === 'none') {
+                                    patch.animation = preset.fallbackAnimation;
+                                  }
+                                  onUpdateElement(selectedElement.id, patch, true);
+                                }}
+                                className={`w-full px-2.5 py-2 rounded-lg border flex items-center gap-2.5 text-left transition-colors cursor-pointer ${
+                                  active
+                                    ? 'bg-[#211A18] border-[#FF5722]/80 text-[#F4F6F8]'
+                                    : 'bg-[#151820] border-[#232834] text-[#CBD5E1] hover:border-[#3A4356] hover:bg-[#1B1F2A]'
+                                }`}
+                              >
+                                <div
+                                  className={`px-1 py-0.5 rounded border shrink-0 ${
+                                    active
+                                      ? 'bg-[#161213] border-[#FF5722]/40'
+                                      : 'bg-[#0F1115] border-[#252A36]'
+                                  }`}
+                                >
+                                  <EasingSparkline easing={preset.id} active={active} />
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-center justify-between gap-1">
+                                    <span className="text-xs font-medium truncate">
+                                      {preset.label}
+                                    </span>
+                                    <span className="font-mono text-[10px] text-[#9AA3B2] tabular-nums shrink-0">
+                                      {preset.recommendedDuration.toFixed(2)}s
+                                    </span>
+                                  </div>
+                                  <p className="text-[10px] text-[#9AA3B2] truncate">
+                                    {preset.subtitle}
+                                  </p>
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+
+              {/* Entrance Motion */}
+              <div className="space-y-3 pt-1">
+                <div>
+                  <label
+                    htmlFor="motion-entrance-select"
+                    className="block text-xs font-medium text-[#9AA3B2] mb-1.5"
+                  >
+                    Entrance Motion
+                  </label>
+                  <select
+                    id="motion-entrance-select"
+                    value={selectedElement.animation}
+                    onChange={(e) =>
+                      onUpdateElement(
+                        selectedElement.id,
+                        { animation: e.target.value as EntranceAnimation },
+                        true
+                      )
+                    }
+                    className="w-full h-9 px-2.5 rounded-lg bg-[#0F1115] border border-[#2A303E] text-xs text-[#F4F6F8] focus:outline-none focus:border-[#FF5722]"
+                  >
+                    {ENTRANCE_OPTIONS.map((opt) => (
+                      <option key={opt.id} value={opt.id}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between text-xs mb-1">
+                    <label htmlFor="motion-duration" className="text-[#9AA3B2]">
+                      Entrance Duration
+                    </label>
+                    <span className="font-mono text-[#F4F6F8] tabular-nums">
+                      {(selectedElement.animDuration ?? 0.55).toFixed(2)}s
+                    </span>
+                  </div>
+                  <input
+                    id="motion-duration"
+                    type="range"
+                    min={0.2}
+                    max={2.0}
+                    step={0.05}
+                    value={selectedElement.animDuration ?? 0.55}
+                    onChange={(e) =>
+                      onUpdateElement(
+                        selectedElement.id,
+                        { animDuration: Number(e.target.value) },
+                        true
+                      )
+                    }
+                    className="w-full accent-[#FF5722] cursor-pointer"
+                  />
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between text-xs mb-1">
+                    <label htmlFor="motion-delay" className="text-[#9AA3B2]">
+                      Start Delay
+                    </label>
+                    <span className="font-mono text-[#F4F6F8] tabular-nums">
+                      {selectedElement.delay.toFixed(1)}s
+                    </span>
+                  </div>
+                  <input
+                    id="motion-delay"
+                    type="range"
+                    min={0}
+                    max={Math.max(0.5, scene.duration - 0.4)}
+                    step={0.1}
+                    value={selectedElement.delay}
+                    onChange={(e) =>
+                      onUpdateElement(selectedElement.id, { delay: Number(e.target.value) }, true)
+                    }
+                    className="w-full accent-[#FF5722] cursor-pointer"
+                  />
+                </div>
+              </div>
+
+              {/* Continuous Loop Motion */}
+              <div className="space-y-3 pt-3 border-t border-[#232834]">
+                <div>
+                  <label
+                    htmlFor="motion-loop-select"
+                    className="block text-xs font-medium text-[#9AA3B2] mb-1.5"
+                  >
+                    Continuous Loop Motion
+                  </label>
+                  <select
+                    id="motion-loop-select"
+                    value={selectedElement.loopAnimation ?? 'none'}
+                    onChange={(e) =>
+                      onUpdateElement(
+                        selectedElement.id,
+                        { loopAnimation: e.target.value as LoopAnimation },
+                        true
+                      )
+                    }
+                    className="w-full h-9 px-2.5 rounded-lg bg-[#0F1115] border border-[#2A303E] text-xs text-[#F4F6F8] focus:outline-none focus:border-[#FF5722]"
+                  >
+                    {LOOP_OPTIONS.map((opt) => (
+                      <option key={opt.id} value={opt.id}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {selectedElement.loopAnimation && selectedElement.loopAnimation !== 'none' && (
+                  <div>
+                    <div className="flex items-center justify-between text-xs mb-1">
+                      <label htmlFor="motion-loop-speed" className="text-[#9AA3B2]">
+                        Loop Speed
+                      </label>
+                      <span className="font-mono text-[#F4F6F8] tabular-nums">
+                        {(selectedElement.loopSpeed ?? 1).toFixed(1)}x
+                      </span>
+                    </div>
+                    <input
+                      id="motion-loop-speed"
+                      type="range"
+                      min={0.5}
+                      max={2.5}
+                      step={0.1}
+                      value={selectedElement.loopSpeed ?? 1}
+                      onChange={(e) =>
+                        onUpdateElement(
+                          selectedElement.id,
+                          { loopSpeed: Number(e.target.value) },
+                          true
+                        )
+                      }
+                      className="w-full accent-[#FF5722] cursor-pointer"
+                    />
+                  </div>
+                )}
+              </div>
+
+              {/* Exit Motion */}
+              <div className="space-y-2 pt-3 border-t border-[#232834]">
+                <label
+                  htmlFor="motion-exit-select"
+                  className="block text-xs font-medium text-[#9AA3B2]"
+                >
+                  Exit Motion (Scene End)
+                </label>
+                <select
+                  id="motion-exit-select"
+                  value={selectedElement.exitAnimation ?? 'none'}
+                  onChange={(e) =>
+                    onUpdateElement(
+                      selectedElement.id,
+                      { exitAnimation: e.target.value as ExitAnimation },
+                      true
+                    )
+                  }
+                  className="w-full h-9 px-2.5 rounded-lg bg-[#0F1115] border border-[#2A303E] text-xs text-[#F4F6F8] focus:outline-none focus:border-[#FF5722]"
+                >
+                  {EXIT_OPTIONS.map((opt) => (
+                    <option key={opt.id} value={opt.id}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <p className="text-xs text-[#9AA3B2] leading-relaxed">
+                Select any element on the stage to customize its entrance curve, continuous loop motion, speed, and exit animation.
+              </p>
+              <button
+                type="button"
+                onClick={onPreviewMotion}
+                className="w-full min-h-[38px] px-3 py-2 rounded-lg bg-[#252B39] hover:bg-[#FF5722] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+              >
+                <Play className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Preview Scene Motion</span>
+              </button>
+              <SceneTransitionGallery
+                scenes={scenes}
+                activeSceneIndex={activeSceneIndex}
+                focusedBridgeToIndex={focusedBridgeToIndex}
+                onSelectBridge={onSelectBridge}
+                onApplyTransition={onApplyBridgeTransition}
+                onApplyTransitionAll={onApplyTransitionAll}
+                onPreviewBridge={onPreviewBridge}
+                onAddScene={onAddScene}
+              />
+            </div>
+          )
+        ) : selectedElement ? (
+          <>
+            {/* Quick Alignment & Lock Row */}
+            <div className="flex items-center justify-between gap-1.5">
+              <div className="flex items-center gap-1" role="group" aria-label="Align element">
+                <button
+                  type="button"
+                  onClick={() => handleAlign('left')}
+                  aria-label="Align Left"
+                  className="w-8 h-8 rounded-lg bg-[#1D222D] hover:bg-[#272E3D] text-[#CBD5E1] flex items-center justify-center cursor-pointer"
+                >
+                  <AlignLeft className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleAlign('center-h')}
+                  aria-label="Center Horizontally"
+                  className="w-8 h-8 rounded-lg bg-[#1D222D] hover:bg-[#272E3D] text-[#CBD5E1] flex items-center justify-center cursor-pointer"
+                >
+                  <AlignCenterHorizontal className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleAlign('right')}
+                  aria-label="Align Right"
+                  className="w-8 h-8 rounded-lg bg-[#1D222D] hover:bg-[#272E3D] text-[#CBD5E1] flex items-center justify-center cursor-pointer"
+                >
+                  <AlignRight className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleAlign('center-v')}
+                  aria-label="Center Vertically"
+                  className="w-8 h-8 rounded-lg bg-[#1D222D] hover:bg-[#272E3D] text-[#CBD5E1] flex items-center justify-center cursor-pointer"
+                >
+                  <AlignCenterVertical className="w-3.5 h-3.5" />
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={() =>
+                  onUpdateElement(selectedElement.id, { locked: !selectedElement.locked }, true)
+                }
+                aria-pressed={Boolean(selectedElement.locked)}
+                className={`h-8 px-2.5 rounded-lg border text-xs font-medium inline-flex items-center gap-1 cursor-pointer ${
+                  selectedElement.locked
+                    ? 'border-[#F59E0B] bg-[#F59E0B]/15 text-[#F59E0B]'
+                    : 'border-[#252A36] bg-[#1D222D] text-[#CBD5E1]'
+                }`}
+              >
+                {selectedElement.locked ? (
+                  <>
+                    <Lock className="w-3 h-3" />
+                    <span>Locked</span>
+                  </>
+                ) : (
+                  <>
+                    <Unlock className="w-3 h-3" />
+                    <span>Lock</span>
+                  </>
+                )}
+              </button>
+            </div>
+
+            {/* Text & Data Controls */}
+            {selectedElement.type !== 'image' &&
+              selectedElement.type !== 'shape' &&
+              selectedElement.type !== 'graphic-shape' &&
+              selectedElement.type !== 'pattern-visual' && (
+                <div className="space-y-3">
+                  {(selectedElement.type === 'metric' ||
+                    selectedElement.type === 'stat-pair' ||
+                    selectedElement.type === 'step-badge' ||
+                    selectedElement.type === 'donut-chart' ||
+                    selectedElement.type === 'line-chart' ||
+                    selectedElement.type === 'progress-bar' ||
+                    selectedElement.type === 'browser-card' ||
+                    selectedElement.type === 'chat-bubble' ||
+                    selectedElement.type === 'comparison') && (
+                    <div>
+                      <label
+                        htmlFor="inspector-accent-val"
+                        className="block text-xs font-medium text-[#9AA3B2] mb-1.5"
+                      >
+                        {selectedElement.type === 'comparison'
+                          ? 'After Value'
+                          : selectedElement.type === 'browser-card'
+                          ? 'URL Address'
+                          : selectedElement.type === 'chat-bubble'
+                          ? 'Rating / Tag'
+                          : 'Highlight Value'}
+                      </label>
+                      <input
+                        id="inspector-accent-val"
+                        type="text"
+                        value={selectedElement.accentValue ?? ''}
+                        onChange={(e) =>
+                          onUpdateElement(selectedElement.id, { accentValue: e.target.value }, true)
+                        }
+                        className="w-full h-9 px-3 rounded-lg bg-[#0F1115] border border-[#2A303E] text-sm font-mono text-[#F4F6F8] focus:outline-none focus:border-[#FF5722]"
+                      />
+                    </div>
+                  )}
+
+                  <div>
+                    <label
+                      htmlFor="inspector-text"
+                      className="block text-xs font-medium text-[#9AA3B2] mb-1.5"
+                    >
+                      Primary Text
+                    </label>
+                    <textarea
+                      id="inspector-text"
+                      rows={2}
+                      value={selectedElement.text ?? ''}
+                      onChange={(e) =>
+                        onUpdateElement(selectedElement.id, { text: e.target.value }, true)
+                      }
+                      className="w-full px-3 py-2 rounded-lg bg-[#0F1115] border border-[#2A303E] text-sm text-[#F4F6F8] focus:outline-none focus:border-[#FF5722] resize-none"
+                    />
+                  </div>
+
+                  {(selectedElement.type === 'callout' ||
+                    selectedElement.type === 'metric' ||
+                    selectedElement.type === 'stat-pair' ||
+                    selectedElement.type === 'device-frame' ||
+                    selectedElement.type === 'browser-card' ||
+                    selectedElement.type === 'chat-bubble' ||
+                    selectedElement.type === 'ui-toast' ||
+                    selectedElement.type === 'comparison') && (
+                    <div>
+                      <label
+                        htmlFor="inspector-subtext"
+                        className="block text-xs font-medium text-[#9AA3B2] mb-1.5"
+                      >
+                        {selectedElement.type === 'comparison'
+                          ? 'Before Value'
+                          : selectedElement.type === 'chat-bubble'
+                          ? 'Author Name'
+                          : 'Supporting Line'}
+                      </label>
+                      <input
+                        id="inspector-subtext"
+                        type="text"
+                        value={selectedElement.subtext ?? ''}
+                        onChange={(e) =>
+                          onUpdateElement(selectedElement.id, { subtext: e.target.value }, true)
+                        }
+                        className="w-full h-9 px-3 rounded-lg bg-[#0F1115] border border-[#2A303E] text-sm text-[#F4F6F8] focus:outline-none focus:border-[#FF5722]"
+                      />
+                    </div>
+                  )}
+
+                  {(selectedElement.type === 'chart' ||
+                    selectedElement.type === 'line-chart' ||
+                    selectedElement.type === 'donut-chart' ||
+                    selectedElement.type === 'funnel-chart' ||
+                    selectedElement.type === 'progress-bar') && (
+                    <div>
+                      <label
+                        htmlFor="inspector-chart-values"
+                        className="block text-xs font-medium text-[#9AA3B2] mb-1.5"
+                      >
+                        Data Values (0–100, comma separated)
+                      </label>
+                      <input
+                        id="inspector-chart-values"
+                        type="text"
+                        value={(selectedElement.chartValues ?? [75]).join(', ')}
+                        onChange={(e) => {
+                          const nums = e.target.value
+                            .split(',')
+                            .map((s) => Number(s.trim()))
+                            .filter((n) => Number.isFinite(n) && n >= 0 && n <= 100);
+                          if (nums.length > 0) {
+                            onUpdateElement(
+                              selectedElement.id,
+                              {
+                                chartValues: nums,
+                                accentValue:
+                                  selectedElement.type === 'donut-chart' ||
+                                  selectedElement.type === 'progress-bar'
+                                    ? `${Math.round(nums[0])}%`
+                                    : selectedElement.accentValue,
+                              },
+                              true
+                            );
+                          }
+                        }}
+                        className="w-full h-9 px-3 rounded-lg bg-[#0F1115] border border-[#2A303E] text-xs font-mono text-[#F4F6F8] focus:outline-none focus:border-[#FF5722]"
+                      />
+                    </div>
+                  )}
+
+                  {(selectedElement.type === 'checklist' ||
+                    selectedElement.type === 'process-flow') && (
+                    <div>
+                      <label
+                        htmlFor="inspector-checklist-rows"
+                        className="block text-xs font-medium text-[#9AA3B2] mb-1.5"
+                      >
+                        {selectedElement.type === 'process-flow'
+                          ? 'Flow Steps (3 lines)'
+                          : 'Checklist Items (one per line)'}
+                      </label>
+                      <textarea
+                        id="inspector-checklist-rows"
+                        rows={3}
+                        value={(selectedElement.listItems ?? []).join('\n')}
+                        onChange={(e) =>
+                          onUpdateElement(
+                            selectedElement.id,
+                            {
+                              listItems: e.target.value
+                                .split('\n')
+                                .map((l) => l.trim())
+                                .filter(Boolean),
+                            },
+                            true
+                          )
+                        }
+                        className="w-full px-3 py-2 rounded-lg bg-[#0F1115] border border-[#2A303E] text-xs text-[#F4F6F8] focus:outline-none focus:border-[#FF5722] resize-none"
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
+
+            {/* Inline 1,638-Icon Swapper & Badge Style for Icon-Capable Elements */}
+            {(selectedElement.type === 'vector-icon' || selectedElement.lucideIconName) && (
+              <div className="space-y-2.5 pt-2 border-t border-[#232834]">
+                {selectedElement.type === 'vector-icon' && (
+                  <div>
+                    <span className="block text-xs font-medium text-[#9AA3B2] mb-1.5">
+                      Badge Style
+                    </span>
+                    <div className="grid grid-cols-4 gap-1">
+                      {(['card', 'solid', 'outline', 'minimal'] as const).map((st) => (
+                        <button
+                          key={st}
+                          type="button"
+                          onClick={() =>
+                            onUpdateElement(selectedElement.id, { badgeStyle: st }, true)
+                          }
+                          className={`py-1 rounded-md text-[11px] font-medium capitalize cursor-pointer ${
+                            (selectedElement.badgeStyle || 'card') === st
+                              ? 'bg-[#FF5722] text-white'
+                              : 'bg-[#0F1115] text-[#9AA3B2] hover:text-white'
+                          }`}
+                        >
+                          {st}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <span className="block text-xs font-medium text-[#9AA3B2]">
+                  Swap Vector Icon (1,638 built-in)
+                </span>
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-[#6B7486] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="search"
+                    value={iconQuery}
+                    onChange={(e) => setIconQuery(e.target.value)}
+                    placeholder="Filter icons (rocket, chart...)"
+                    aria-label="Filter icons to swap"
+                    className="w-full h-8 pl-8 pr-2 rounded-lg bg-[#0F1115] border border-[#2A303E] text-xs text-[#F4F6F8] placeholder:text-[#6B7486] focus:outline-none focus:border-[#FF5722]"
+                  />
+                </div>
+                <div className="grid grid-cols-6 gap-1">
+                  {filteredIcons.map((iconName) => {
+                    const active = selectedElement.lucideIconName === iconName;
+                    return (
+                      <button
+                        key={iconName}
+                        type="button"
+                        title={iconName}
+                        aria-label={`Use ${iconName} icon`}
+                        onClick={() =>
+                          onUpdateElement(selectedElement.id, { lucideIconName: iconName }, true)
+                        }
+                        className={`h-8 rounded-md border flex items-center justify-center cursor-pointer transition-colors ${
+                          active
+                            ? 'border-[#FF5722] bg-[#FF5722]/20'
+                            : 'border-[#252A36] bg-[#0F1115] hover:border-[#49536A]'
+                        }`}
+                      >
+                        <LucideIconRenderer name={iconName} color="#F4F6F8" className="w-4 h-4" />
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Color, Background, Scale & Rotation */}
+            <div className="space-y-3 pt-2 border-t border-[#232834]">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-[#9AA3B2]">Accent / Text Color</span>
+                <label className="inline-flex items-center gap-1.5 text-[11px] font-mono text-[#9AA3B2] cursor-pointer">
+                  <span>Custom</span>
+                  <input
+                    type="color"
+                    aria-label="Custom accent color"
+                    value={selectedElement.color}
+                    onChange={(e) =>
+                      onUpdateElement(selectedElement.id, { color: e.target.value }, true)
+                    }
+                    className="w-6 h-6 rounded border-0 bg-transparent cursor-pointer"
+                  />
+                </label>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {COLOR_SWATCHES.map((swatch) => {
+                  const active = selectedElement.color.toLowerCase() === swatch.toLowerCase();
+                  return (
+                    <button
+                      key={swatch}
+                      type="button"
+                      onClick={() => onUpdateElement(selectedElement.id, { color: swatch }, true)}
+                      aria-label={`Set color ${swatch}`}
+                      aria-pressed={active}
+                      style={{ backgroundColor: swatch }}
+                      className={`w-7 h-7 rounded-full border transition-transform cursor-pointer ${
+                        active
+                          ? 'border-white scale-110 ring-2 ring-[#FF5722]'
+                          : 'border-white/20 hover:scale-105'
+                      }`}
+                    />
+                  );
+                })}
+              </div>
+
+              {selectedElement.bgColor && (
+                <div className="flex items-center justify-between pt-1">
+                  <span className="text-xs text-[#9AA3B2]">Surface Fill</span>
+                  <input
+                    type="color"
+                    aria-label="Custom background fill"
+                    value={selectedElement.bgColor}
+                    onChange={(e) =>
+                      onUpdateElement(selectedElement.id, { bgColor: e.target.value }, true)
+                    }
+                    className="w-7 h-6 rounded border-0 bg-transparent cursor-pointer"
+                  />
+                </div>
+              )}
+
+              {selectedElement.type !== 'image' &&
+                selectedElement.type !== 'shape' &&
+                selectedElement.type !== 'graphic-shape' &&
+                selectedElement.type !== 'pattern-visual' && (
+                  <div className="pt-1">
+                    <div className="flex items-center justify-between text-xs mb-1">
+                      <label htmlFor="inspector-fontsize" className="text-[#9AA3B2]">
+                        Text Scale
+                      </label>
+                      <span className="font-mono text-[#F4F6F8] tabular-nums">
+                        {selectedElement.fontSize}px
+                      </span>
+                    </div>
+                    <input
+                      id="inspector-fontsize"
+                      type="range"
+                      min={14}
+                      max={64}
+                      value={selectedElement.fontSize}
+                      onChange={(e) =>
+                        onUpdateElement(
+                          selectedElement.id,
+                          { fontSize: Number(e.target.value) },
+                          true
+                        )
+                      }
+                      className="w-full accent-[#FF5722] cursor-pointer"
+                    />
+                  </div>
+                )}
+
+              <div>
+                <div className="flex items-center justify-between text-xs mb-1">
+                  <label htmlFor="inspector-rotation" className="text-[#9AA3B2]">
+                    Rotation
+                  </label>
+                  <span className="font-mono text-[#F4F6F8] tabular-nums">
+                    {selectedElement.rotation ?? 0}°
+                  </span>
+                </div>
+                <input
+                  id="inspector-rotation"
+                  type="range"
+                  min={-180}
+                  max={180}
+                  step={1}
+                  value={selectedElement.rotation ?? 0}
+                  onChange={(e) =>
+                    onUpdateElement(
+                      selectedElement.id,
+                      { rotation: Number(e.target.value) },
+                      true
+                    )
+                  }
+                  className="w-full accent-[#FF5722] cursor-pointer"
+                />
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between text-xs mb-1">
+                  <label htmlFor="inspector-opacity" className="text-[#9AA3B2]">
+                    Opacity
+                  </label>
+                  <span className="font-mono text-[#F4F6F8] tabular-nums">
+                    {Math.round(selectedElement.opacity * 100)}%
+                  </span>
+                </div>
+                <input
+                  id="inspector-opacity"
+                  type="range"
+                  min={0.2}
+                  max={1}
+                  step={0.05}
+                  value={selectedElement.opacity}
+                  onChange={(e) =>
+                    onUpdateElement(selectedElement.id, { opacity: Number(e.target.value) }, true)
+                  }
+                  className="w-full accent-[#FF5722] cursor-pointer"
+                />
+              </div>
+            </div>
+
+            {/* Layer Actions */}
+            <div className="pt-3 border-t border-[#232834] space-y-2">
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => onChangeLayerOrder(selectedElement.id, 'up')}
+                  className="min-h-[36px] px-2.5 rounded-lg bg-[#1D222D] hover:bg-[#272E3D] text-xs font-medium text-[#F4F6F8] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  <ArrowUp className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Bring Forward</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChangeLayerOrder(selectedElement.id, 'down')}
+                  className="min-h-[36px] px-2.5 rounded-lg bg-[#1D222D] hover:bg-[#272E3D] text-xs font-medium text-[#F4F6F8] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  <ArrowDown className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Send Back</span>
+                </button>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => onDuplicateElement(selectedElement.id)}
+                  className="min-h-[36px] px-2.5 rounded-lg bg-[#1D222D] hover:bg-[#272E3D] text-xs font-medium text-[#F4F6F8] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Duplicate</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onDeleteElement(selectedElement.id)}
+                  className="min-h-[36px] px-2.5 rounded-lg bg-[#2A191B] hover:bg-[#DC2626] text-xs font-medium text-[#FCA5A5] hover:text-white inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Delete</span>
+                </button>
+              </div>
+            </div>
+          </>
+        ) : (
+          /* Scene Properties when no element is selected */
+          <>
+            <div className="space-y-3">
+              <div>
+                <label
+                  htmlFor="scene-title-input"
+                  className="block text-xs font-medium text-[#9AA3B2] mb-1.5"
+                >
+                  Scene Title
+                </label>
+                <input
+                  id="scene-title-input"
+                  type="text"
+                  value={scene.title}
+                  onChange={(e) => onUpdateScene({ title: e.target.value })}
+                  className="w-full h-9 px-3 rounded-lg bg-[#0F1115] border border-[#2A303E] text-sm text-[#F4F6F8] focus:outline-none focus:border-[#FF5722]"
+                />
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between text-xs mb-1">
+                  <label htmlFor="scene-duration-slider" className="text-[#9AA3B2]">
+                    Scene Duration
+                  </label>
+                  <span className="font-mono text-[#F4F6F8] tabular-nums">
+                    {scene.duration.toFixed(1)}s
+                  </span>
+                </div>
+                <input
+                  id="scene-duration-slider"
+                  type="range"
+                  min={1.5}
+                  max={10}
+                  step={0.5}
+                  value={scene.duration}
+                  onChange={(e) => onUpdateScene({ duration: Number(e.target.value) })}
+                  className="w-full accent-[#FF5722] cursor-pointer"
+                />
+              </div>
+
+              <SceneTransitionGallery
+                scenes={scenes}
+                activeSceneIndex={activeSceneIndex}
+                focusedBridgeToIndex={focusedBridgeToIndex}
+                onSelectBridge={onSelectBridge}
+                onApplyTransition={onApplyBridgeTransition}
+                onApplyTransitionAll={onApplyTransitionAll}
+                onPreviewBridge={onPreviewBridge}
+                onAddScene={onAddScene}
+              />
+            </div>
+
+            <div className="pt-3 border-t border-[#232834] space-y-3" data-testid="inspector-caption-section">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <Captions className="w-3.5 h-3.5 text-[#FF5722] shrink-0" aria-hidden="true" />
+                  <label
+                    htmlFor="scene-caption-input"
+                    className="text-xs font-semibold text-[#F4F6F8] truncate"
+                  >
+                    Voiceover Caption
+                  </label>
+                </div>
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={onToggleCaptions}
+                    aria-pressed={showCaptions}
+                    aria-label={showCaptions ? 'Hide captions' : 'Show captions'}
+                    className={`px-2 py-1 rounded-md text-[11px] font-medium border cursor-pointer transition-colors ${
+                      showCaptions
+                        ? 'border-[#10B981]/50 bg-[#10B981]/12 text-[#34D399]'
+                        : 'border-[#2E3545] bg-[#181C24] text-[#9AA3B2]'
+                    }`}
+                  >
+                    {showCaptions ? 'On' : 'Off'}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="inspector-open-caption-studio"
+                    onClick={onOpenCaptionStudio}
+                    className="px-2.5 py-1 rounded-md bg-[#FF5722] hover:bg-[#FF6B3D] text-white text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors"
+                  >
+                    <Sparkles className="w-3 h-3" aria-hidden="true" />
+                    <span>Studio</span>
+                  </button>
+                </div>
+              </div>
+
+              <textarea
+                id="scene-caption-input"
+                rows={3}
+                value={scene.caption}
+                onChange={(e) => onUpdateScene({ caption: e.target.value })}
+                placeholder="Write narration text shown as captions..."
+                className="w-full px-3 py-2 rounded-lg bg-[#0F1115] border border-[#2A303E] text-sm text-[#F4F6F8] placeholder:text-[#6B7486] focus:outline-none focus:border-[#FF5722] resize-none"
+              />
+
+              {/* Interactive Word Emphasis Clicker */}
+              {scene.caption.trim() && (
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-[11px] text-[#9AA3B2]">
+                    <span>Tap words to emphasize</span>
+                    <span className="font-mono tabular-nums">
+                      {Math.round(
+                        (scene.caption.trim().split(/\s+/).length / Math.max(0.5, scene.duration)) *
+                          60
+                      )}{' '}
+                      WPM
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    {scene.caption
+                      .trim()
+                      .split(/\s+/)
+                      .map((word, wIdx) => {
+                        const highlighted = (scene.captionHighlightedWords ?? []).includes(wIdx);
+                        return (
+                          <button
+                            key={`${scene.id}-capw-${wIdx}`}
+                            type="button"
+                            aria-pressed={highlighted}
+                            onClick={() => {
+                              const current = scene.captionHighlightedWords ?? [];
+                              const next = highlighted
+                                ? current.filter((i) => i !== wIdx)
+                                : [...current, wIdx].sort((a, b) => a - b);
+                              onUpdateScene({ captionHighlightedWords: next });
+                            }}
+                            className={`px-1.5 py-0.5 rounded text-[11px] border cursor-pointer transition-colors ${
+                              highlighted
+                                ? 'bg-[#FF5722]/20 border-[#FF5722] text-[#FF8A65] font-semibold'
+                                : 'bg-[#161B25] border-[#272E3D] text-[#CBD5E1] hover:border-[#49536A]'
+                            }`}
+                          >
+                            {word}
+                          </button>
+                        );
+                      })}
+                  </div>
+                </div>
+              )}
+
+              {/* Quick Caption Templates Grid */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="text-[#9AA3B2]">Caption Templates</span>
+                  <button
+                    type="button"
+                    onClick={onOpenCaptionStudio}
+                    className="text-[#FF8A65] hover:text-[#FF6B3D] font-medium cursor-pointer"
+                  >
+                    All 10 & Styling
+                  </button>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {CAPTION_TEMPLATES.slice(0, 6).map((tpl) => {
+                    const active = captionStyle.templateId === tpl.id;
+                    const s = tpl.style;
+                    return (
+                      <button
+                        key={tpl.id}
+                        type="button"
+                        data-testid={`inspector-caption-tpl-${tpl.id}`}
+                        aria-pressed={active}
+                        onClick={() => onApplyCaptionTemplate(tpl.id)}
+                        className={`p-2 rounded-lg border text-left cursor-pointer transition-all ${
+                          active
+                            ? 'bg-[#1C212D] border-[#FF5722] ring-1 ring-[#FF5722]/50'
+                            : 'bg-[#131720] border-[#242B39] hover:border-[#3D465A]'
+                        }`}
+                      >
+                        <div
+                          style={{
+                            fontFamily: getCaptionFontCss(s.fontFamily),
+                            fontWeight: s.fontWeight,
+                          }}
+                          className="text-[11px] leading-tight truncate flex items-center gap-1"
+                        >
+                          <span style={{ color: s.textColor }}>{tpl.sampleWords[0]}</span>
+                          <span
+                            style={{
+                              color: s.activeWordColor,
+                              backgroundColor:
+                                s.activePillColor !== 'transparent'
+                                  ? s.activePillColor
+                                  : 'transparent',
+                              padding: s.activePillColor !== 'transparent' ? '0 3px' : undefined,
+                              borderRadius: s.activePillColor !== 'transparent' ? '3px' : undefined,
+                            }}
+                          >
+                            {tpl.sampleWords[1]}
+                          </span>
+                        </div>
+                        <div className="text-[10px] text-[#9AA3B2] mt-1 truncate">{tpl.name}</div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Fast Pacing & Position Controls */}
+              <div className="grid grid-cols-2 gap-2.5 pt-1">
+                <div>
+                  <div className="flex items-center justify-between text-[11px] mb-1">
+                    <label htmlFor="inspector-cap-chunk" className="text-[#9AA3B2]">
+                      Words/Chunk
+                    </label>
+                    <span className="font-mono text-[#F4F6F8] tabular-nums">
+                      {captionStyle.wordsPerChunk >= 12 ? 'Full' : captionStyle.wordsPerChunk}
+                    </span>
+                  </div>
+                  <input
+                    id="inspector-cap-chunk"
+                    type="range"
+                    min={2}
+                    max={12}
+                    step={1}
+                    value={captionStyle.wordsPerChunk}
+                    onChange={(e) =>
+                      onUpdateCaptionStyle({ wordsPerChunk: Number(e.target.value) })
+                    }
+                    className="w-full accent-[#FF5722] cursor-pointer"
+                  />
+                </div>
+                <div>
+                  <div className="flex items-center justify-between text-[11px] mb-1">
+                    <label htmlFor="inspector-cap-pos" className="text-[#9AA3B2]">
+                      Y Position
+                    </label>
+                    <span className="font-mono text-[#F4F6F8] tabular-nums">
+                      {captionStyle.verticalOffsetPct}%
+                    </span>
+                  </div>
+                  <input
+                    id="inspector-cap-pos"
+                    type="range"
+                    min={8}
+                    max={92}
+                    step={1}
+                    value={captionStyle.verticalOffsetPct}
+                    onChange={(e) =>
+                      onUpdateCaptionStyle({ verticalOffsetPct: Number(e.target.value) })
+                    }
+                    className="w-full accent-[#FF5722] cursor-pointer"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-2.5 pt-2 border-t border-[#232834]">
+              <span className="block text-xs font-medium text-[#9AA3B2]">Background Theme</span>
+              <div className="grid grid-cols-3 gap-2">
+                {BACKGROUND_PRESETS.map((preset) => {
+                  const active =
+                    scene.backgroundType !== 'image' &&
+                    scene.backgroundColor === preset.color &&
+                    scene.backgroundGradient === preset.gradient;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() =>
+                        onUpdateScene({
+                          backgroundType: preset.type,
+                          backgroundColor: preset.color,
+                          backgroundGradient: preset.gradient,
+                          backgroundImage: undefined,
+                        })
+                      }
+                      style={{
+                        backgroundColor: preset.color,
+                        backgroundImage: preset.gradient,
+                      }}
+                      className={`h-11 rounded-lg border text-[11px] font-medium px-1.5 flex items-end pb-1 cursor-pointer transition-all ${
+                        preset.color === '#F3EFE7' ? 'text-[#14171F]' : 'text-white/90'
+                      } ${
+                        active
+                          ? 'border-[#FF5722] ring-1 ring-[#FF5722]'
+                          : 'border-[#2E3545] hover:border-[#49536A]'
+                      }`}
+                    >
+                      <span className="truncate">{preset.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <span className="block text-xs font-medium text-[#9AA3B2] pt-2">
+                Illustrated Backdrop
+              </span>
+              <div className="grid grid-cols-3 gap-2">
+                {BG_IMAGES.map((img) => {
+                  const active =
+                    scene.backgroundType === 'image' && scene.backgroundImage === img.url;
+                  return (
+                    <button
+                      key={img.id}
+                      type="button"
+                      onClick={() =>
+                        onUpdateScene({
+                          backgroundType: 'image',
+                          backgroundImage: img.url,
+                        })
+                      }
+                      aria-label={`Set ${img.label} background`}
+                      className={`h-12 rounded-lg overflow-hidden border cursor-pointer transition-all ${
+                        active
+                          ? 'border-[#FF5722] ring-1 ring-[#FF5722]'
+                          : 'border-[#2E3545] hover:border-[#49536A]'
+                      }`}
+                    >
+                      <img
+                        src={img.url}
+                        alt={img.label}
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-cover"
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+    </aside>
+  );
+}

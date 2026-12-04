@@ -1,0 +1,1111 @@
+import type {
+  AspectRatio,
+  CanvasElement,
+  CaptionStyleConfig,
+  Scene,
+  VideoProject,
+} from '../types/studio';
+import {
+  computeCaptionFrameAtTime,
+  createDefaultCaptionStyle,
+  getCaptionFontCss,
+} from './captionEngine';
+import {
+  computeElementAnimationState,
+  getCanvasDimensions,
+  getSceneAtTime,
+  getTotalDuration,
+} from './timeline';
+import { computeBridgeTransitionFrames, getTransitionDuration } from './transitions';
+
+function drawRoundedRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+) {
+  const radius = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.arcTo(x + w, y, x + w, y + h, radius);
+  ctx.arcTo(x + w, y + h, x, y + h, radius);
+  ctx.arcTo(x, y + h, x, y, radius);
+  ctx.arcTo(x, y, x + w, y, radius);
+  ctx.closePath();
+}
+
+function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
+  const words = text.split(/\s+/);
+  const lines: string[] = [];
+  let current = '';
+  for (const word of words) {
+    const candidate = current ? `${current} ${word}` : word;
+    if (ctx.measureText(candidate).width > maxWidth && current) {
+      lines.push(current);
+      current = word;
+    } else {
+      current = candidate;
+    }
+  }
+  if (current) lines.push(current);
+  return lines;
+}
+
+async function preloadImages(project: VideoProject): Promise<Map<string, HTMLImageElement>> {
+  const urls = new Set<string>();
+  for (const scene of project.scenes) {
+    if (scene.backgroundImage) urls.add(scene.backgroundImage);
+    for (const el of scene.elements) {
+      if (el.imageUrl) urls.add(el.imageUrl);
+    }
+  }
+
+  const map = new Map<string, HTMLImageElement>();
+  await Promise.all(
+    Array.from(urls).map(
+      (url) =>
+        new Promise<void>((resolve) => {
+          const img = new Image();
+          img.crossOrigin = 'anonymous';
+          img.onload = () => {
+            map.set(url, img);
+            resolve();
+          };
+          img.onerror = () => resolve();
+          img.src = url;
+        })
+    )
+  );
+  return map;
+}
+
+export function drawSceneToCanvas(
+  ctx: CanvasRenderingContext2D,
+  scene: Scene,
+  localTime: number,
+  width: number,
+  height: number,
+  showCaptions: boolean,
+  imageCache: Map<string, HTMLImageElement>,
+  showSafeZone = false,
+  captionStyle?: CaptionStyleConfig
+): void {
+  const unit = Math.min(width, height) / 1080;
+
+  // 1. Background
+  ctx.save();
+  ctx.fillStyle = scene.backgroundColor || '#14171F';
+  ctx.fillRect(0, 0, width, height);
+
+  if (scene.backgroundType === 'gradient') {
+    const grad = ctx.createLinearGradient(0, 0, width, height);
+    grad.addColorStop(0, scene.backgroundColor || '#12151C');
+    grad.addColorStop(1, '#222938');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, width, height);
+  } else if (scene.backgroundType === 'image' && scene.backgroundImage) {
+    const img = imageCache.get(scene.backgroundImage);
+    if (img) {
+      const imgRatio = img.width / img.height;
+      const canvasRatio = width / height;
+      let drawW = width;
+      let drawH = height;
+      let offsetX = 0;
+      let offsetY = 0;
+      if (imgRatio > canvasRatio) {
+        drawW = height * imgRatio;
+        offsetX = (width - drawW) / 2;
+      } else {
+        drawH = width / imgRatio;
+        offsetY = (height - drawH) / 2;
+      }
+      ctx.drawImage(img, offsetX, offsetY, drawW, drawH);
+      // Contrast scrim
+      const scrim = ctx.createLinearGradient(0, 0, 0, height);
+      scrim.addColorStop(0, 'rgba(15,17,21,0.45)');
+      scrim.addColorStop(0.5, 'rgba(15,17,21,0.2)');
+      scrim.addColorStop(1, 'rgba(15,17,21,0.75)');
+      ctx.fillStyle = scrim;
+      ctx.fillRect(0, 0, width, height);
+    }
+  }
+
+  // Scene bridge entrance transition (supports all 8 visual gallery transitions)
+  const transDur = getTransitionDuration(scene);
+  const transProgress = transDur > 0 ? Math.min(1, localTime / transDur) : 1;
+  if (transDur > 0 && transProgress < 1) {
+    const frames = computeBridgeTransitionFrames(scene.transition, transProgress);
+    const inc = frames.incoming;
+    ctx.globalAlpha = Math.max(0, Math.min(1, inc.opacity));
+    if (inc.clipInsetRightPct > 0.05) {
+      const revealW = width * (1 - inc.clipInsetRightPct / 100);
+      ctx.beginPath();
+      ctx.rect(0, 0, Math.max(0, revealW), height);
+      ctx.clip();
+    }
+    if (inc.translateXPct !== 0 || inc.translateYPct !== 0) {
+      ctx.translate((inc.translateXPct / 100) * width, (inc.translateYPct / 100) * height);
+    }
+    if (inc.scale !== 1) {
+      ctx.translate(width / 2, height / 2);
+      ctx.scale(inc.scale, inc.scale);
+      ctx.translate(-width / 2, -height / 2);
+    }
+    if (inc.blurPx > 0.1) {
+      ctx.filter = `blur(${inc.blurPx.toFixed(1)}px)`;
+    }
+  }
+
+  // 2. Elements sorted by zIndex
+  const sorted = [...scene.elements].sort((a, b) => a.zIndex - b.zIndex);
+  for (const el of sorted) {
+    drawElement(ctx, el, localTime, scene.duration, width, height, unit, imageCache);
+  }
+
+  // 3. Kinetic Voiceover Captions overlay
+  if (showCaptions && scene.caption.trim()) {
+    const capStyle = captionStyle ?? createDefaultCaptionStyle('karaoke-pill');
+    const frame = computeCaptionFrameAtTime(
+      scene.caption,
+      scene.duration,
+      localTime,
+      capStyle,
+      scene.captionHighlightedWords
+    );
+    const wordsToRender =
+      capStyle.wordAnimation === 'type-reveal'
+        ? frame.visibleWords.filter((w) => w.index <= frame.activeWordIndex)
+        : frame.visibleWords;
+
+    if (wordsToRender.length > 0) {
+      const capFontSize = Math.round(capStyle.fontSize * 1.15 * unit);
+      const fontFamilyCss = getCaptionFontCss(capStyle.fontFamily);
+      ctx.font = `${capStyle.fontWeight} ${capFontSize}px ${fontFamilyCss}`;
+      const spaceW = ctx.measureText(' ').width * 1.15;
+      const maxW = width * (Math.max(48, Math.min(96, capStyle.maxWidthPct)) / 100);
+
+      // Wrap timed words into measured lines
+      const lines: Array<{ words: typeof wordsToRender; width: number }> = [];
+      let curWords: typeof wordsToRender = [];
+      let curW = 0;
+      for (const word of wordsToRender) {
+        const wWidth = ctx.measureText(word.displayText).width;
+        const added = curWords.length > 0 ? spaceW + wWidth : wWidth;
+        if (curW + added > maxW && curWords.length > 0) {
+          lines.push({ words: curWords, width: curW });
+          curWords = [word];
+          curW = wWidth;
+        } else {
+          curWords.push(word);
+          curW += added;
+        }
+      }
+      if (curWords.length > 0) {
+        lines.push({ words: curWords, width: curW });
+      }
+
+      const lineH = capFontSize * capStyle.lineHeight;
+      const padX = capStyle.bgOpacity > 0.01 ? 26 * unit : 12 * unit;
+      const padY = capStyle.bgOpacity > 0.01 ? 16 * unit : 8 * unit;
+      const widestLine = Math.max(...lines.map((l) => l.width), 0);
+      const boxW = Math.min(width * 0.94, widestLine + padX * 2);
+      const boxH = lines.length * lineH + padY * 2;
+      const centerY = (Math.max(8, Math.min(92, capStyle.verticalOffsetPct)) / 100) * height;
+      const boxY = Math.max(12 * unit, Math.min(height - boxH - 12 * unit, centerY - boxH / 2));
+      const boxX =
+        capStyle.align === 'left'
+          ? width * 0.06
+          : capStyle.align === 'right'
+            ? width * 0.94 - boxW
+            : (width - boxW) / 2;
+
+      ctx.save();
+      if (capStyle.bgOpacity > 0.01) {
+        ctx.globalAlpha = Math.max(0, Math.min(1, capStyle.bgOpacity));
+        ctx.fillStyle = capStyle.bgColor;
+        drawRoundedRect(ctx, boxX, boxY, boxW, boxH, capStyle.borderRadiusPx * 1.4 * unit);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+
+      lines.forEach((line, lineIdx) => {
+        const rowY = boxY + padY + lineIdx * lineH + lineH / 2;
+        let cursorX =
+          capStyle.align === 'left'
+            ? boxX + padX
+            : capStyle.align === 'right'
+              ? boxX + boxW - padX - line.width
+              : boxX + (boxW - line.width) / 2;
+
+        for (const word of line.words) {
+          const isActive = word.index === frame.activeWordIndex;
+          const isEmphasis = word.isManuallyHighlighted || word.isKeyword;
+          const wWidth = ctx.measureText(word.displayText).width;
+
+          ctx.save();
+          if (isActive && capStyle.activePillColor && capStyle.activePillColor !== 'transparent') {
+            ctx.fillStyle = capStyle.activePillColor;
+            drawRoundedRect(
+              ctx,
+              cursorX - 8 * unit,
+              rowY - capFontSize * 0.62,
+              wWidth + 16 * unit,
+              capFontSize * 1.24,
+              10 * unit
+            );
+            ctx.fill();
+          }
+
+          const liftY =
+            isActive && capStyle.wordAnimation === 'bounce-lift' ? -5 * unit : 0;
+          if (capStyle.shadowStyle === 'soft') {
+            ctx.shadowColor = 'rgba(0,0,0,0.75)';
+            ctx.shadowBlur = 10 * unit;
+            ctx.shadowOffsetY = 3 * unit;
+          } else if (capStyle.shadowStyle === 'deep-3d') {
+            ctx.shadowColor = 'rgba(0,0,0,0.92)';
+            ctx.shadowBlur = 4 * unit;
+            ctx.shadowOffsetY = 5 * unit;
+          } else if (capStyle.shadowStyle === 'neon' && isActive) {
+            ctx.shadowColor = capStyle.activeWordColor;
+            ctx.shadowBlur = 18 * unit;
+          }
+
+          if (capStyle.strokeWidthPx > 0) {
+            ctx.lineWidth = capStyle.strokeWidthPx * 2.1 * unit;
+            ctx.strokeStyle = capStyle.strokeColor;
+            ctx.lineJoin = 'round';
+            ctx.strokeText(word.displayText, cursorX, rowY + liftY);
+          }
+
+          ctx.fillStyle = isActive
+            ? capStyle.activeWordColor
+            : isEmphasis
+              ? capStyle.keywordColor
+              : capStyle.textColor;
+          ctx.fillText(word.displayText, cursorX, rowY + liftY);
+          ctx.restore();
+
+          cursorX += wWidth + spaceW;
+        }
+      });
+
+      ctx.restore();
+    }
+  }
+
+  // 4. Optional Safe Zone Guide (for preview only)
+  if (showSafeZone) {
+    ctx.strokeStyle = 'rgba(255, 87, 34, 0.7)';
+    ctx.lineWidth = Math.max(2, 2 * unit);
+    ctx.setLineDash([10 * unit, 8 * unit]);
+    ctx.strokeRect(width * 0.08, height * 0.1, width * 0.84, height * 0.72);
+    ctx.setLineDash([]);
+  }
+
+  ctx.restore();
+}
+
+function drawElement(
+  ctx: CanvasRenderingContext2D,
+  el: CanvasElement,
+  localTime: number,
+  sceneDuration: number,
+  stageW: number,
+  stageH: number,
+  unit: number,
+  imageCache: Map<string, HTMLImageElement>
+): void {
+  if (el.hidden) return;
+  const anim = computeElementAnimationState(el, localTime, sceneDuration);
+  if (anim.opacity <= 0.01) return;
+
+  const x = (el.x / 100) * stageW;
+  const y = (el.y / 100) * stageH;
+  const w = (el.width / 100) * stageW;
+  const h = (el.height / 100) * stageH;
+
+  ctx.save();
+  ctx.globalAlpha = anim.opacity;
+  const cx = x + w / 2;
+  const cy = y + h / 2;
+  ctx.translate(cx + anim.translateX * unit, cy + anim.translateY * unit);
+  const totalRot = (el.rotation ?? 0) + anim.rotationDelta;
+  if (totalRot) {
+    ctx.rotate((totalRot * Math.PI) / 180);
+  }
+  ctx.scale(anim.scale, anim.scale);
+  ctx.translate(-cx, -cy);
+
+  const rawText = el.text ?? '';
+  const shownText =
+    anim.visibleTextLength !== undefined ? rawText.slice(0, anim.visibleTextLength) : rawText;
+
+  switch (el.type) {
+    case 'heading': {
+      const fSize = Math.round(el.fontSize * 1.15 * unit);
+      ctx.font = `700 ${fSize}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = el.color;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      const lines = wrapLines(ctx, shownText, w);
+      lines.forEach((line, idx) => {
+        ctx.fillText(line, x, y + idx * fSize * 1.18);
+      });
+      break;
+    }
+
+    case 'body': {
+      const fSize = Math.round(el.fontSize * 1.15 * unit);
+      ctx.font = `400 ${fSize}px "DM Sans", sans-serif`;
+      ctx.fillStyle = el.color;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      const lines = wrapLines(ctx, shownText, w);
+      lines.forEach((line, idx) => {
+        ctx.fillText(line, x, y + idx * fSize * 1.38);
+      });
+      break;
+    }
+
+    case 'callout': {
+      ctx.fillStyle = el.bgColor || '#1E232E';
+      drawRoundedRect(ctx, x, y, w, h, 20 * unit);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+      ctx.lineWidth = Math.max(1, 1.5 * unit);
+      ctx.stroke();
+
+      const titleSize = Math.round(el.fontSize * 1.1 * unit);
+      ctx.font = `700 ${titleSize}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = el.color;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText(shownText, x + 24 * unit, y + 20 * unit, w - 48 * unit);
+
+      if (el.subtext) {
+        const subSize = Math.round(el.fontSize * 0.82 * unit);
+        ctx.font = `400 ${subSize}px "DM Sans", sans-serif`;
+        ctx.fillStyle = 'rgba(244,246,248,0.82)';
+        const lines = wrapLines(ctx, el.subtext, w - 48 * unit);
+        lines.slice(0, 2).forEach((l, i) => {
+          ctx.fillText(l, x + 24 * unit, y + 26 * unit + titleSize * 1.2 + i * subSize * 1.3);
+        });
+      }
+      break;
+    }
+
+    case 'metric': {
+      ctx.fillStyle = el.bgColor || '#1B1F29';
+      drawRoundedRect(ctx, x, y, w, h, 22 * unit);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.1)';
+      ctx.lineWidth = Math.max(1, 1.5 * unit);
+      ctx.stroke();
+
+      const valSize = Math.round(el.fontSize * 1.25 * unit);
+      ctx.font = `800 ${valSize}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = el.color;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText(el.accentValue || '+100%', x + 26 * unit, y + 22 * unit, w - 52 * unit);
+
+      const labelSize = Math.round(22 * unit);
+      ctx.font = `600 ${labelSize}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = '#F4F6F8';
+      ctx.fillText(shownText, x + 26 * unit, y + 28 * unit + valSize * 1.1, w - 52 * unit);
+
+      if (el.subtext) {
+        const subSize = Math.round(16 * unit);
+        ctx.font = `400 ${subSize}px "DM Sans", sans-serif`;
+        ctx.fillStyle = '#9AA3B2';
+        ctx.fillText(el.subtext, x + 26 * unit, y + 34 * unit + valSize * 1.1 + labelSize * 1.2, w - 52 * unit);
+      }
+      break;
+    }
+
+    case 'step-badge': {
+      ctx.fillStyle = el.bgColor || '#1D222D';
+      drawRoundedRect(ctx, x, y, w, h, 16 * unit);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.1)';
+      ctx.lineWidth = Math.max(1, 1.5 * unit);
+      ctx.stroke();
+
+      const badgeSize = Math.min(h * 0.68, 52 * unit);
+      ctx.fillStyle = el.color;
+      drawRoundedRect(ctx, x + 16 * unit, y + (h - badgeSize) / 2, badgeSize, badgeSize, 12 * unit);
+      ctx.fill();
+
+      ctx.font = `700 ${Math.round(badgeSize * 0.44)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = '#FFFFFF';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(el.accentValue || '01', x + 16 * unit + badgeSize / 2, y + h / 2);
+
+      const textSize = Math.round(el.fontSize * 1.05 * unit);
+      ctx.font = `600 ${textSize}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = '#F4F6F8';
+      ctx.textAlign = 'left';
+      ctx.fillText(shownText, x + 28 * unit + badgeSize, y + h / 2, w - badgeSize - 42 * unit);
+      break;
+    }
+
+    case 'chart': {
+      ctx.fillStyle = el.bgColor || '#1A1F29';
+      drawRoundedRect(ctx, x, y, w, h, 22 * unit);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.1)';
+      ctx.lineWidth = Math.max(1, 1.5 * unit);
+      ctx.stroke();
+
+      const titleSize = Math.round(20 * unit);
+      ctx.font = `600 ${titleSize}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = '#F4F6F8';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText(shownText, x + 24 * unit, y + 20 * unit);
+
+      const vals = el.chartValues ?? [35, 55, 78, 96];
+      const labels = el.chartLabels ?? ['W1', 'W2', 'W3', 'W4'];
+      const chartTop = y + 64 * unit;
+      const chartH = h - 104 * unit;
+      const gap = 18 * unit;
+      const barW = (w - 48 * unit - gap * (vals.length - 1)) / vals.length;
+
+      vals.forEach((v, idx) => {
+        const barH = Math.max(8 * unit, (v / 100) * chartH);
+        const bx = x + 24 * unit + idx * (barW + gap);
+        const by = chartTop + (chartH - barH);
+        ctx.fillStyle = idx === vals.length - 1 ? el.color : 'rgba(244,246,248,0.22)';
+        drawRoundedRect(ctx, bx, by, barW, barH, 8 * unit);
+        ctx.fill();
+
+        ctx.font = `500 ${Math.round(15 * unit)}px "JetBrains Mono", monospace`;
+        ctx.fillStyle = '#9AA3B2';
+        ctx.textAlign = 'center';
+        ctx.fillText(labels[idx] ?? `B${idx + 1}`, bx + barW / 2, chartTop + chartH + 10 * unit);
+      });
+      break;
+    }
+
+    case 'device-frame': {
+      ctx.fillStyle = el.bgColor || '#0F1115';
+      drawRoundedRect(ctx, x, y, w, h, 32 * unit);
+      ctx.fill();
+      ctx.strokeStyle = '#3D4557';
+      ctx.lineWidth = Math.max(2, 5 * unit);
+      ctx.stroke();
+
+      // Inner screen
+      ctx.fillStyle = '#191D26';
+      drawRoundedRect(ctx, x + 12 * unit, y + 22 * unit, w - 24 * unit, h - 44 * unit, 22 * unit);
+      ctx.fill();
+
+      // Camera punch hole
+      ctx.fillStyle = '#0F1115';
+      ctx.beginPath();
+      ctx.arc(x + w / 2, y + 36 * unit, 6 * unit, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Accent header card inside phone
+      ctx.fillStyle = el.color;
+      drawRoundedRect(ctx, x + 26 * unit, y + 60 * unit, w - 52 * unit, h * 0.24, 16 * unit);
+      ctx.fill();
+
+      ctx.font = `700 ${Math.round(20 * unit)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = '#FFFFFF';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText(shownText, x + 38 * unit, y + 76 * unit, w - 76 * unit);
+
+      if (el.subtext) {
+        ctx.font = `400 ${Math.round(16 * unit)}px "DM Sans", sans-serif`;
+        ctx.fillStyle = '#CBD5E1';
+        ctx.fillText(el.subtext, x + 28 * unit, y + 80 * unit + h * 0.25, w - 56 * unit);
+      }
+      break;
+    }
+
+    case 'shape': {
+      ctx.strokeStyle = el.color;
+      ctx.fillStyle = el.color;
+      ctx.lineWidth = Math.max(3, 8 * unit);
+      if (el.shapeKind === 'arrow') {
+        const midY = y + h / 2;
+        ctx.beginPath();
+        ctx.moveTo(x, midY);
+        ctx.lineTo(x + w - 24 * unit, midY);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(x + w, midY);
+        ctx.lineTo(x + w - 28 * unit, midY - 16 * unit);
+        ctx.lineTo(x + w - 28 * unit, midY + 16 * unit);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        drawRoundedRect(ctx, x, y, w, h, 14 * unit);
+        ctx.fill();
+      }
+      break;
+    }
+
+    case 'image': {
+      ctx.save();
+      drawRoundedRect(ctx, x, y, w, h, 20 * unit);
+      ctx.clip();
+      const img = el.imageUrl ? imageCache.get(el.imageUrl) : undefined;
+      if (img) {
+        const imgR = img.width / img.height;
+        const boxR = w / h;
+        let dw = w;
+        let dh = h;
+        let ox = x;
+        let oy = y;
+        if (imgR > boxR) {
+          dw = h * imgR;
+          ox = x - (dw - w) / 2;
+        } else {
+          dh = w / imgR;
+          oy = y - (dh - h) / 2;
+        }
+        ctx.drawImage(img, ox, oy, dw, dh);
+      } else {
+        ctx.fillStyle = '#222631';
+        ctx.fillRect(x, y, w, h);
+      }
+      ctx.restore();
+      ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+      ctx.lineWidth = Math.max(1, 2 * unit);
+      drawRoundedRect(ctx, x, y, w, h, 20 * unit);
+      ctx.stroke();
+      break;
+    }
+
+    case 'donut-chart': {
+      ctx.fillStyle = el.bgColor || '#171E20';
+      drawRoundedRect(ctx, x, y, w, h, 22 * unit);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.1)';
+      ctx.lineWidth = Math.max(1, 1.5 * unit);
+      ctx.stroke();
+
+      const pct = Math.min(100, Math.max(5, el.chartValues?.[0] ?? 80));
+      const r = Math.min(w, h) * 0.28;
+      const ringCx = x + w / 2;
+      const ringCy = y + h * 0.44;
+      ctx.lineWidth = Math.max(4, 14 * unit);
+      ctx.strokeStyle = 'rgba(244,246,248,0.14)';
+      ctx.beginPath();
+      ctx.arc(ringCx, ringCy, r, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = el.color;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(ringCx, ringCy, r, -Math.PI / 2, -Math.PI / 2 + (pct / 100) * Math.PI * 2);
+      ctx.stroke();
+
+      ctx.font = `700 ${Math.round(28 * unit)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = '#F4F6F8';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(el.accentValue || `${pct}%`, ringCx, ringCy);
+
+      ctx.font = `600 ${Math.round(18 * unit)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillText(shownText, ringCx, y + h - 26 * unit, w - 32 * unit);
+      break;
+    }
+
+    case 'line-chart': {
+      ctx.fillStyle = el.bgColor || '#191B22';
+      drawRoundedRect(ctx, x, y, w, h, 22 * unit);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.1)';
+      ctx.lineWidth = Math.max(1, 1.5 * unit);
+      ctx.stroke();
+
+      ctx.font = `600 ${Math.round(20 * unit)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = '#F4F6F8';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText(shownText, x + 24 * unit, y + 20 * unit);
+
+      if (el.accentValue) {
+        ctx.font = `700 ${Math.round(22 * unit)}px "JetBrains Mono", monospace`;
+        ctx.fillStyle = el.color;
+        ctx.textAlign = 'right';
+        ctx.fillText(el.accentValue, x + w - 24 * unit, y + 18 * unit);
+      }
+
+      const vals = el.chartValues ?? [22, 38, 52, 74, 95];
+      const padX = 28 * unit;
+      const topY = y + 66 * unit;
+      const plotH = h - 98 * unit;
+      const plotW = w - padX * 2;
+      ctx.beginPath();
+      vals.forEach((v, idx) => {
+        const px = x + padX + (idx / Math.max(1, vals.length - 1)) * plotW;
+        const py = topY + plotH - (Math.min(100, Math.max(5, v)) / 100) * plotH;
+        if (idx === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      });
+      ctx.strokeStyle = el.color;
+      ctx.lineWidth = Math.max(2, 5 * unit);
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+      break;
+    }
+
+    case 'progress-bar': {
+      ctx.fillStyle = el.bgColor || '#1B1F29';
+      drawRoundedRect(ctx, x, y, w, h, 18 * unit);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.1)';
+      ctx.lineWidth = Math.max(1, 1.5 * unit);
+      ctx.stroke();
+
+      const pct = Math.min(100, Math.max(5, el.chartValues?.[0] ?? 75));
+      ctx.font = `600 ${Math.round(20 * unit)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = '#F4F6F8';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText(shownText, x + 22 * unit, y + 18 * unit);
+
+      ctx.font = `700 ${Math.round(20 * unit)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = el.color;
+      ctx.textAlign = 'right';
+      ctx.fillText(el.accentValue || `${pct}%`, x + w - 22 * unit, y + 18 * unit);
+
+      const barY = y + h - 32 * unit;
+      const barW = w - 44 * unit;
+      ctx.fillStyle = 'rgba(244,246,248,0.14)';
+      drawRoundedRect(ctx, x + 22 * unit, barY, barW, 14 * unit, 7 * unit);
+      ctx.fill();
+      ctx.fillStyle = el.color;
+      drawRoundedRect(ctx, x + 22 * unit, barY, barW * (pct / 100), 14 * unit, 7 * unit);
+      ctx.fill();
+      break;
+    }
+
+    case 'checklist': {
+      ctx.fillStyle = el.bgColor || '#171C24';
+      drawRoundedRect(ctx, x, y, w, h, 20 * unit);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.1)';
+      ctx.lineWidth = Math.max(1, 1.5 * unit);
+      ctx.stroke();
+
+      ctx.font = `700 ${Math.round(22 * unit)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = '#F4F6F8';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText(shownText, x + 24 * unit, y + 20 * unit, w - 48 * unit);
+
+      const rows = el.listItems ?? ['Fast setup', 'Editable motion blocks', 'Direct export'];
+      rows.slice(0, 3).forEach((row, idx) => {
+        const ry = y + 64 * unit + idx * 36 * unit;
+        ctx.fillStyle = el.color;
+        ctx.beginPath();
+        ctx.arc(x + 32 * unit, ry + 10 * unit, 7 * unit, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.font = `400 ${Math.round(18 * unit)}px "DM Sans", sans-serif`;
+        ctx.fillStyle = '#CBD5E1';
+        ctx.fillText(row, x + 50 * unit, ry, w - 70 * unit);
+      });
+      break;
+    }
+
+    case 'comparison': {
+      ctx.fillStyle = el.bgColor || '#1B1F29';
+      drawRoundedRect(ctx, x, y, w, h, 20 * unit);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.1)';
+      ctx.lineWidth = Math.max(1, 1.5 * unit);
+      ctx.stroke();
+
+      ctx.font = `600 ${Math.round(20 * unit)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = '#F4F6F8';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText(shownText, x + 22 * unit, y + 18 * unit, w - 44 * unit);
+
+      const colW = (w - 56 * unit) / 2;
+      const boxY = y + 58 * unit;
+      const boxH = h - 76 * unit;
+      ctx.fillStyle = 'rgba(244,246,248,0.06)';
+      drawRoundedRect(ctx, x + 20 * unit, boxY, colW, boxH, 12 * unit);
+      ctx.fill();
+      ctx.fillStyle = '#9AA3B2';
+      ctx.font = `500 ${Math.round(18 * unit)}px "DM Sans", sans-serif`;
+      ctx.fillText(el.subtext || 'Before', x + 32 * unit, boxY + 18 * unit, colW - 24 * unit);
+
+      ctx.fillStyle = el.color;
+      drawRoundedRect(ctx, x + 36 * unit + colW, boxY, colW, boxH, 12 * unit);
+      ctx.fill();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = `700 ${Math.round(19 * unit)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillText(el.accentValue || 'After', x + 48 * unit + colW, boxY + 18 * unit, colW - 24 * unit);
+      break;
+    }
+
+    case 'vector-icon': {
+      ctx.fillStyle = el.bgColor || '#1B1F29';
+      drawRoundedRect(ctx, x, y, w, h, 22 * unit);
+      ctx.fill();
+      ctx.strokeStyle = el.color;
+      ctx.lineWidth = Math.max(1.5, 2 * unit);
+      ctx.stroke();
+
+      ctx.fillStyle = el.color;
+      ctx.beginPath();
+      ctx.arc(x + w / 2, y + h * 0.42, Math.min(w, h) * 0.22, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.font = `600 ${Math.round(16 * unit)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = '#F4F6F8';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(shownText, x + w / 2, y + h * 0.78, w - 16 * unit);
+      break;
+    }
+
+    case 'pattern-visual': {
+      ctx.fillStyle = el.bgColor || '#141821';
+      drawRoundedRect(ctx, x, y, w, h, 20 * unit);
+      ctx.fill();
+      ctx.strokeStyle = el.color;
+      ctx.globalAlpha = anim.opacity * 0.45;
+      ctx.lineWidth = Math.max(1, 2 * unit);
+      for (let i = 1; i <= 4; i++) {
+        ctx.beginPath();
+        ctx.arc(x + w / 2, y + h / 2, (Math.min(w, h) * 0.11) * i, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = anim.opacity;
+      ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+      drawRoundedRect(ctx, x, y, w, h, 20 * unit);
+      ctx.stroke();
+      break;
+    }
+
+    case 'ui-toast': {
+      ctx.fillStyle = el.bgColor || '#1B1F29';
+      drawRoundedRect(ctx, x, y, w, h, 18 * unit);
+      ctx.fill();
+      ctx.strokeStyle = el.color;
+      ctx.lineWidth = Math.max(1.5, 2 * unit);
+      ctx.stroke();
+
+      ctx.fillStyle = el.color;
+      ctx.beginPath();
+      ctx.arc(x + 28 * unit, y + h / 2, 10 * unit, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.font = `700 ${Math.round(20 * unit)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = '#F4F6F8';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText(shownText, x + 52 * unit, y + 18 * unit, w - 70 * unit);
+      if (el.subtext) {
+        ctx.font = `400 ${Math.round(16 * unit)}px "DM Sans", sans-serif`;
+        ctx.fillStyle = '#9AA3B2';
+        ctx.fillText(el.subtext, x + 52 * unit, y + 46 * unit, w - 70 * unit);
+      }
+      break;
+    }
+
+    case 'funnel-chart': {
+      ctx.fillStyle = el.bgColor || '#1A1F29';
+      drawRoundedRect(ctx, x, y, w, h, 20 * unit);
+      ctx.fill();
+      ctx.font = `600 ${Math.round(20 * unit)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = '#F4F6F8';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText(shownText, x + 22 * unit, y + 18 * unit, w - 44 * unit);
+
+      const vals = el.chartValues ?? [100, 62, 28];
+      const labels = el.chartLabels ?? ['Top', 'Mid', 'End'];
+      vals.slice(0, 3).forEach((v, idx) => {
+        const ry = y + 60 * unit + idx * 42 * unit;
+        ctx.font = `500 ${Math.round(15 * unit)}px "DM Sans", sans-serif`;
+        ctx.fillStyle = '#CBD5E1';
+        ctx.fillText(labels[idx] ?? `S${idx + 1}`, x + 22 * unit, ry);
+        const barX = x + 130 * unit;
+        const maxBarW = Math.max(40, w - 160 * unit);
+        ctx.fillStyle = 'rgba(244,246,248,0.12)';
+        drawRoundedRect(ctx, barX, ry + 2 * unit, maxBarW, 18 * unit, 6 * unit);
+        ctx.fill();
+        ctx.fillStyle = el.color;
+        drawRoundedRect(ctx, barX, ry + 2 * unit, maxBarW * (Math.min(100, v) / 100), 18 * unit, 6 * unit);
+        ctx.fill();
+      });
+      break;
+    }
+
+    case 'stat-pair': {
+      ctx.fillStyle = el.bgColor || '#1B1F29';
+      drawRoundedRect(ctx, x, y, w, h, 20 * unit);
+      ctx.fill();
+      ctx.font = `600 ${Math.round(20 * unit)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = '#F4F6F8';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText(shownText, x + 22 * unit, y + 18 * unit, w - 44 * unit);
+      const colW = (w - 56 * unit) / 2;
+      const by = y + 58 * unit;
+      const bh = h - 76 * unit;
+      ctx.fillStyle = 'rgba(244,246,248,0.08)';
+      drawRoundedRect(ctx, x + 20 * unit, by, colW, bh, 12 * unit);
+      ctx.fill();
+      ctx.fillStyle = '#CBD5E1';
+      ctx.font = `600 ${Math.round(20 * unit)}px "JetBrains Mono", monospace`;
+      ctx.fillText(el.subtext || 'Base', x + 32 * unit, by + 22 * unit, colW - 24 * unit);
+
+      ctx.fillStyle = el.color;
+      drawRoundedRect(ctx, x + 36 * unit + colW, by, colW, bh, 12 * unit);
+      ctx.fill();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillText(el.accentValue || '+90%', x + 48 * unit + colW, by + 22 * unit, colW - 24 * unit);
+      break;
+    }
+
+    case 'process-flow': {
+      ctx.fillStyle = el.bgColor || '#171C24';
+      drawRoundedRect(ctx, x, y, w, h, 20 * unit);
+      ctx.fill();
+      ctx.font = `600 ${Math.round(20 * unit)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = '#F4F6F8';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText(shownText, x + 22 * unit, y + 18 * unit, w - 44 * unit);
+      const steps = el.listItems ?? ['Step 1', 'Step 2', 'Step 3'];
+      const nodeW = (w - 84 * unit) / 3;
+      const ny = y + 58 * unit;
+      const nh = h - 76 * unit;
+      steps.slice(0, 3).forEach((step, idx) => {
+        const nx = x + 22 * unit + idx * (nodeW + 20 * unit);
+        ctx.fillStyle = idx === 2 ? el.color : 'rgba(255,255,255,0.08)';
+        drawRoundedRect(ctx, nx, ny, nodeW, nh, 12 * unit);
+        ctx.fill();
+        ctx.fillStyle = '#F4F6F8';
+        ctx.font = `600 ${Math.round(17 * unit)}px "Plus Jakarta Sans", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(step, nx + nodeW / 2, ny + nh / 2, nodeW - 14 * unit);
+      });
+      break;
+    }
+
+    case 'browser-card': {
+      ctx.fillStyle = el.bgColor || '#161A23';
+      drawRoundedRect(ctx, x, y, w, h, 18 * unit);
+      ctx.fill();
+      ctx.fillStyle = '#1F2532';
+      drawRoundedRect(ctx, x, y, w, 40 * unit, 18 * unit);
+      ctx.fill();
+      ctx.font = `500 ${Math.round(14 * unit)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = '#9AA3B2';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(el.accentValue || 'app.kinocraft.io', x + 56 * unit, y + 20 * unit, w - 76 * unit);
+      ctx.font = `700 ${Math.round(22 * unit)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = '#F4F6F8';
+      ctx.textBaseline = 'top';
+      ctx.fillText(shownText, x + 24 * unit, y + 58 * unit, w - 48 * unit);
+      if (el.subtext) {
+        ctx.font = `400 ${Math.round(16 * unit)}px "DM Sans", sans-serif`;
+        ctx.fillStyle = '#9AA3B2';
+        ctx.fillText(el.subtext, x + 24 * unit, y + 92 * unit, w - 48 * unit);
+      }
+      break;
+    }
+
+    case 'chat-bubble': {
+      ctx.fillStyle = el.bgColor || '#1B1F29';
+      drawRoundedRect(ctx, x, y, w, h, 22 * unit);
+      ctx.fill();
+      ctx.strokeStyle = el.color;
+      ctx.lineWidth = Math.max(1.5, 2 * unit);
+      ctx.stroke();
+      ctx.font = `700 ${Math.round(16 * unit)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = el.color;
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'top';
+      ctx.fillText(el.accentValue || '5.0 ★', x + w - 22 * unit, y + 18 * unit);
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#CBD5E1';
+      ctx.font = `600 ${Math.round(16 * unit)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillText(el.subtext || 'Creator', x + 22 * unit, y + 18 * unit);
+      ctx.fillStyle = '#F4F6F8';
+      ctx.font = `400 ${Math.round(18 * unit)}px "DM Sans", sans-serif`;
+      const lines = wrapLines(ctx, `"${shownText}"`, w - 44 * unit);
+      lines.slice(0, 2).forEach((l, i) => {
+        ctx.fillText(l, x + 22 * unit, y + 50 * unit + i * 24 * unit);
+      });
+      break;
+    }
+
+    case 'graphic-shape': {
+      if (el.badgeStyle === 'card') {
+        ctx.fillStyle = el.bgColor || '#1B1F29';
+        drawRoundedRect(ctx, x, y, w, h, 18 * unit);
+        ctx.fill();
+      }
+      ctx.strokeStyle = el.color;
+      ctx.fillStyle = el.color;
+      ctx.lineWidth = Math.max(3, 6 * unit);
+      drawRoundedRect(ctx, x + w * 0.18, y + h * 0.22, w * 0.64, h * 0.56, 16 * unit);
+      ctx.stroke();
+      break;
+    }
+  }
+
+  ctx.restore();
+}
+
+export async function exportCoverPng(
+  project: VideoProject,
+  aspectRatio: AspectRatio,
+  resolution: '720p' | '1080p'
+): Promise<Blob> {
+  const { width, height } = getCanvasDimensions(aspectRatio, resolution);
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Canvas 2D context unavailable');
+
+  const imageCache = await preloadImages(project);
+  const firstScene = project.scenes[0];
+  if (firstScene) {
+    drawSceneToCanvas(
+      ctx,
+      firstScene,
+      Math.min(firstScene.duration * 0.6, 1.5),
+      width,
+      height,
+      project.showCaptions,
+      imageCache,
+      false,
+      project.captionStyle
+    );
+  }
+
+  return new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (blob) resolve(blob);
+      else reject(new Error('Failed to generate cover image'));
+    }, 'image/png');
+  });
+}
+
+export async function renderProjectToWebM(
+  project: VideoProject,
+  options: {
+    aspectRatio: AspectRatio;
+    resolution: '720p' | '1080p';
+    fps: 24 | 30 | 60;
+    onProgress: (percent: number) => void;
+  }
+): Promise<{ blob: Blob; mimeType: string; extension: string }> {
+  const { width, height } = getCanvasDimensions(options.aspectRatio, options.resolution);
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Canvas 2D context unavailable');
+
+  const imageCache = await preloadImages(project);
+  const totalSec = Math.max(1, getTotalDuration(project.scenes));
+
+  // If MediaRecorder is supported, render an accelerated real-time WebM stream (capped cleanly for fast UX)
+  const canRecord = typeof MediaRecorder !== 'undefined' && typeof canvas.captureStream === 'function';
+  if (!canRecord) {
+    // Fallback to PNG storyboard cover if browser lacks MediaRecorder
+    options.onProgress(100);
+    const png = await exportCoverPng(project, options.aspectRatio, options.resolution);
+    return { blob: png, mimeType: 'image/png', extension: 'png' };
+  }
+
+  const mimeCandidates = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+  const mimeType = mimeCandidates.find((m) => MediaRecorder.isTypeSupported(m)) || 'video/webm';
+
+  // Draw opening frame before MediaRecorder starts so frame 0 is guaranteed encoded
+  const firstSlice = getSceneAtTime(project.scenes, 0);
+  if (firstSlice) {
+    drawSceneToCanvas(
+      ctx,
+      firstSlice.scene,
+      firstSlice.localTime,
+      width,
+      height,
+      project.showCaptions,
+      imageCache,
+      false,
+      project.captionStyle
+    );
+  }
+
+  const stream = canvas.captureStream(options.fps);
+  const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 3_500_000 });
+  const chunks: BlobPart[] = [];
+  recorder.ondataavailable = (ev) => {
+    if (ev.data.size > 0) chunks.push(ev.data);
+  };
+
+  // Render smoothly; keep wall-clock render snappy (~2.8s) while guaranteeing rich multi-frame video output
+  const targetWallSeconds = Math.min(3.2, Math.max(1.8, totalSec / 4));
+  const renderSpeed = totalSec / targetWallSeconds;
+  const startTime = performance.now();
+
+  return new Promise((resolve, reject) => {
+    recorder.onerror = () => reject(new Error('Video recording failed'));
+    recorder.onstop = () => {
+      const blob = new Blob(chunks, { type: mimeType });
+      options.onProgress(100);
+      resolve({ blob, mimeType, extension: 'webm' });
+    };
+
+    recorder.start(150);
+
+    const step = () => {
+      const elapsedWall = (performance.now() - startTime) / 1000;
+      const simTime = elapsedWall * renderSpeed;
+      const slice = getSceneAtTime(project.scenes, Math.min(simTime, totalSec));
+      if (slice) {
+        drawSceneToCanvas(
+          ctx,
+          slice.scene,
+          slice.localTime,
+          width,
+          height,
+          project.showCaptions,
+          imageCache,
+          false,
+          project.captionStyle
+        );
+      }
+      const pct = Math.min(99, Math.round((simTime / totalSec) * 100));
+      options.onProgress(pct);
+
+      if (simTime >= totalSec) {
+        recorder.requestData?.();
+        setTimeout(() => {
+          recorder.stop();
+          stream.getTracks().forEach((t) => t.stop());
+        }, 120);
+      } else {
+        requestAnimationFrame(step);
+      }
+    };
+
+    requestAnimationFrame(step);
+  });
+}

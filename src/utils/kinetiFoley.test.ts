@@ -1,0 +1,157 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  autoScoreSceneFoley,
+  collectFoleyCuesInWindow,
+  computeLayerPhysicsAudioProfile,
+  createDefaultLayerSoundFx,
+  FOLEY_PRESETS,
+} from './kinetiFoley';
+import type { CanvasElement, Scene } from '../types/studio';
+
+function makeElement(overrides: Partial<CanvasElement> = {}): CanvasElement {
+  return {
+    id: 'el-1',
+    type: 'heading',
+    label: 'Headline',
+    x: 20,
+    y: 30,
+    width: 40,
+    height: 18,
+    color: '#FFFFFF',
+    fontSize: 36,
+    opacity: 1,
+    animation: 'slide-up',
+    easing: 'ease-out',
+    animDuration: 0.55,
+    delay: 0.4,
+    zIndex: 1,
+    soundFx: createDefaultLayerSoundFx('silk-whoosh', 'on-enter'),
+    ...overrides,
+  };
+}
+
+test('FOLEY_PRESETS provides 12 distinct procedural foley presets across 4 categories', () => {
+  assert.equal(FOLEY_PRESETS.length, 12);
+  const ids = new Set(FOLEY_PRESETS.map((p) => p.id));
+  assert.equal(ids.size, 12);
+  const cats = new Set(FOLEY_PRESETS.map((p) => p.category));
+  assert.equal(cats.size, 4);
+});
+
+test('computeLayerPhysicsAudioProfile couples stereo pan to X position and body pitch to element size', () => {
+  const leftSmall = makeElement({ x: 4, width: 14, height: 14 });
+  const rightLarge = makeElement({ x: 35, width: 60, height: 55 });
+  const centered = makeElement({ x: 30, width: 40, height: 20 });
+
+  const leftProfile = computeLayerPhysicsAudioProfile(leftSmall, 'enter');
+  const rightProfile = computeLayerPhysicsAudioProfile(rightLarge, 'enter');
+  const centerProfile = computeLayerPhysicsAudioProfile(centered, 'enter');
+
+  assert.ok(leftProfile.pan < -0.5, `Left element should pan left, got ${leftProfile.pan}`);
+  assert.ok(rightProfile.pan > 0.2, `Right element should pan right, got ${rightProfile.pan}`);
+  assert.equal(centerProfile.pan, 0);
+
+  // Larger hero element should synthesize a deeper (lower multiplier) pitch than small badge
+  assert.ok(
+    leftProfile.sizePitchFactor > rightProfile.sizePitchFactor,
+    `Small badge (${leftProfile.sizePitchFactor}) should have higher pitch than large hero (${rightProfile.sizePitchFactor})`
+  );
+
+  // Manual pan overrides auto X tracking
+  const manualPanEl = makeElement({
+    x: 4,
+    width: 14,
+    soundFx: { ...createDefaultLayerSoundFx('glass-pop'), spatialPan: 0.75 },
+  });
+  assert.equal(computeLayerPhysicsAudioProfile(manualPanEl).pan, 0.75);
+});
+
+test('computeLayerPhysicsAudioProfile couples Bounce, Elastic, and Typewriter physics accurately', () => {
+  const bounceEl = makeElement({ easing: 'bounce', animation: 'bounce-in' });
+  const bounceProfile = computeLayerPhysicsAudioProfile(bounceEl, 'enter');
+  assert.equal(bounceProfile.echoImpacts.length, 4);
+  assert.ok(bounceProfile.echoImpacts[0].gain > bounceProfile.echoImpacts[3].gain);
+  assert.equal(bounceProfile.waveformBars.length, 32);
+
+  const elasticEl = makeElement({ easing: 'elastic', animation: 'pop' });
+  const elasticProfile = computeLayerPhysicsAudioProfile(elasticEl, 'enter');
+  assert.ok(elasticProfile.elasticModDepth >= 0.3);
+
+  const typeEl = makeElement({ animation: 'typewriter', easing: 'linear' });
+  const typeProfile = computeLayerPhysicsAudioProfile(typeEl, 'enter');
+  assert.equal(typeProfile.echoImpacts.length, 5);
+});
+
+test('collectFoleyCuesInWindow fires enter, exit, and loop-pulse cues deterministically without hidden layers', () => {
+  const scene: Scene = {
+    id: 's1',
+    title: 'Test Scene',
+    duration: 4.0,
+    backgroundType: 'solid',
+    backgroundColor: '#111',
+    transition: 'fade',
+    caption: '',
+    elements: [
+      makeElement({
+        id: 'enter-exit',
+        delay: 0.5,
+        soundFx: createDefaultLayerSoundFx('glass-pop', 'enter-and-exit'),
+      }),
+      makeElement({
+        id: 'loop-layer',
+        delay: 0.2,
+        loopAnimation: 'pulse',
+        loopSpeed: 1,
+        soundFx: createDefaultLayerSoundFx('mechanical-tick', 'loop-pulse'),
+      }),
+      makeElement({
+        id: 'hidden-layer',
+        hidden: true,
+        delay: 0.5,
+        soundFx: createDefaultLayerSoundFx('sub-thud', 'on-enter'),
+      }),
+    ],
+  };
+
+  // Window crossing 0.5s should trigger enter-exit (enter) but NOT hidden-layer
+  const enterCues = collectFoleyCuesInWindow(scene, 0.45, 0.55);
+  assert.equal(enterCues.length, 1);
+  assert.equal(enterCues[0].element.id, 'enter-exit');
+  assert.equal(enterCues[0].phase, 'enter');
+
+  // Window crossing scene exit (4.0 - 0.45 = 3.55s) should trigger exit cue
+  const exitCues = collectFoleyCuesInWindow(scene, 3.5, 3.6);
+  assert.ok(exitCues.some((c) => c.element.id === 'enter-exit' && c.phase === 'exit'));
+
+  // Loop pulse fires again at 0.2 + 1.1 = 1.3s
+  const loopCues = collectFoleyCuesInWindow(scene, 1.25, 1.35);
+  assert.ok(loopCues.some((c) => c.element.id === 'loop-layer' && c.phase === 'loop'));
+});
+
+test('autoScoreSceneFoley assigns cohesive enabled soundFx to every layer immutably', () => {
+  const scene: Scene = {
+    id: 's-auto',
+    title: 'Auto Score',
+    duration: 4,
+    backgroundType: 'solid',
+    backgroundColor: '#111',
+    transition: 'fade',
+    caption: '',
+    elements: [
+      makeElement({ id: 'h1', type: 'heading', soundFx: undefined }),
+      makeElement({ id: 'c1', type: 'chart', soundFx: undefined }),
+      makeElement({ id: 'v1', type: 'vector-icon', easing: 'elastic', soundFx: undefined }),
+      makeElement({ id: 'p1', type: 'pattern-visual', soundFx: undefined }),
+    ],
+  };
+
+  const scored = autoScoreSceneFoley(scene);
+  assert.equal(scored.length, 4);
+  assert.equal(scene.elements[0].soundFx, undefined); // original untouched
+  assert.equal(scored[0].soundFx?.preset, 'silk-whoosh');
+  assert.equal(scored[1].soundFx?.preset, 'data-chime');
+  assert.equal(scored[2].soundFx?.preset, 'elastic-boing');
+  assert.equal(scored[3].soundFx?.preset, 'vinyl-shimmer');
+  assert.ok(scored.every((el) => el.soundFx?.enabled && el.soundFx.physicsCoupling));
+});

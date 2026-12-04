@@ -1,0 +1,399 @@
+import type {
+  AssetCategory,
+  EntranceAnimation,
+  LibraryAsset,
+} from '../types/studio';
+
+export const ALLOWED_IMPORT_IMAGE_MIMES = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/jpg',
+  'image/webp',
+  'image/gif',
+  'image/svg+xml',
+]);
+
+export const MAX_CUSTOM_ASSET_FILE_BYTES = 25 * 1024 * 1024; // 25 MB per file
+
+export function cleanImportedAssetName(filename: string): string {
+  const withoutExt = filename.replace(/\.[^/.]+$/, '');
+  const normalized = withoutExt
+    .replace(/[_-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!normalized) return 'Imported Asset';
+  return normalized.slice(0, 64);
+}
+
+/**
+ * Computes normalized stage percentage dimensions (width, height) that preserve
+ * an imported image's aspect ratio comfortably inside the 16:9 / vertical stage.
+ */
+export function computeStageSizeForImage(
+  naturalWidth: number,
+  naturalHeight: number
+): { width: number; height: number } {
+  const w = Math.max(1, naturalWidth || 16);
+  const h = Math.max(1, naturalHeight || 9);
+  const ratio = w / h;
+
+  if (ratio >= 1.35) {
+    // Landscape photo / banner / screenshot
+    const width = 46;
+    const height = Math.round(Math.max(20, Math.min(54, (width * 16) / (9 * ratio))));
+    return { width, height };
+  }
+  if (ratio <= 0.8) {
+    // Portrait / mobile screenshot
+    const height = 56;
+    const width = Math.round(Math.max(18, Math.min(42, (height * 9 * ratio) / 16)));
+    return { width, height };
+  }
+  // Square / logo / icon graphic
+  const width = 32;
+  const height = Math.round(Math.max(24, Math.min(54, (width * 16) / (9 * ratio))));
+  return { width, height };
+}
+
+export function createImportedLibraryAsset(params: {
+  id?: string;
+  name: string;
+  dataUrl: string;
+  naturalWidth: number;
+  naturalHeight: number;
+  mimeType: string;
+  fileSize?: number;
+  tags?: string[];
+  importedAt?: string;
+}): LibraryAsset {
+  const cleanName = cleanImportedAssetName(params.name);
+  const { width, height } = computeStageSizeForImage(params.naturalWidth, params.naturalHeight);
+  const id =
+    params.id ||
+    `custom-asset-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+
+  const extLabel =
+    params.mimeType === 'image/svg+xml'
+      ? 'SVG Vector'
+      : params.mimeType === 'image/png'
+      ? 'PNG Image'
+      : params.mimeType === 'image/webp'
+      ? 'WebP Image'
+      : params.mimeType === 'image/gif'
+      ? 'GIF Graphic'
+      : 'Photo';
+
+  const baseTags = cleanName
+    .toLowerCase()
+    .split(/\s+/)
+    .filter((t) => t.length >= 2);
+
+  return {
+    id,
+    name: cleanName,
+    category: 'Visuals',
+    industry: 'Imported',
+    tags: Array.from(new Set(['imported', 'custom', extLabel.toLowerCase(), ...baseTags, ...(params.tags ?? [])])),
+    description: `Imported ${extLabel} (${Math.round(params.naturalWidth)}×${Math.round(params.naturalHeight)}px) ready for any scene.`,
+    thumbnailUrl: params.dataUrl,
+    previewKind: 'image',
+    isCustom: true,
+    customMimeType: params.mimeType,
+    customFileSize: params.fileSize,
+    importedAt: params.importedAt ?? new Date().toISOString(),
+    elementTemplate: {
+      type: 'image',
+      label: cleanName,
+      width,
+      height,
+      imageUrl: params.dataUrl,
+      color: '#F4F6F8',
+      fontSize: 16,
+      opacity: 1,
+      animation: 'zoom-in',
+      easing: 'ease-out',
+      animDuration: 0.55,
+      delay: 0.1,
+      loopAnimation: 'none',
+      exitAnimation: 'fade-out',
+    },
+  };
+}
+
+export interface MergedCatalogFilterOptions {
+  category?: AssetCategory | 'All' | 'Imported';
+  industry?: string;
+  animation?: EntranceAnimation | 'all';
+  query?: string;
+  favoritesOnly?: boolean;
+  favoriteIds?: ReadonlySet<string>;
+  page?: number;
+  pageSize?: number;
+}
+
+export interface MergedCatalogResult {
+  items: LibraryAsset[];
+  totalMatches: number;
+  totalPages: number;
+  currentPage: number;
+}
+
+export function filterMergedAssetCatalog(
+  builtInCatalog: readonly LibraryAsset[],
+  customAssets: readonly LibraryAsset[],
+  options: MergedCatalogFilterOptions = {}
+): MergedCatalogResult {
+  const {
+    category = 'All',
+    industry = 'All',
+    animation = 'all',
+    query = '',
+    favoritesOnly = false,
+    favoriteIds,
+    page = 1,
+    pageSize = 24,
+  } = options;
+
+  const q = query.trim().toLowerCase();
+  const tokens = q ? q.split(/\s+/).filter(Boolean) : [];
+
+  // Put user-imported assets first so newly imported media is immediately visible
+  const sourcePool =
+    category === 'Imported'
+      ? customAssets
+      : category === 'All' || category === 'Visuals'
+      ? [...customAssets, ...builtInCatalog]
+      : builtInCatalog;
+
+  const matched: LibraryAsset[] = [];
+
+  for (let i = 0; i < sourcePool.length; i++) {
+    const item = sourcePool[i];
+    if (category === 'Imported') {
+      if (!item.isCustom) continue;
+    } else if (category !== 'All' && item.category !== category) {
+      continue;
+    }
+
+    if (industry !== 'All' && item.industry !== industry) continue;
+    if (animation !== 'all' && item.elementTemplate.animation !== animation) continue;
+    if (favoritesOnly && (!favoriteIds || !favoriteIds.has(item.id))) continue;
+
+    if (tokens.length > 0) {
+      const hay = `${item.name} ${item.category} ${item.industry} ${item.description} ${item.tags.join(' ')}`.toLowerCase();
+      let allHit = true;
+      for (let t = 0; t < tokens.length; t++) {
+        if (!hay.includes(tokens[t])) {
+          allHit = false;
+          break;
+        }
+      }
+      if (!allHit) continue;
+    }
+
+    matched.push(item);
+  }
+
+  const totalMatches = matched.length;
+  const totalPages = Math.max(1, Math.ceil(totalMatches / pageSize));
+  const currentPage = Math.max(1, Math.min(page, totalPages));
+  const start = (currentPage - 1) * pageSize;
+
+  return {
+    items: matched.slice(start, start + pageSize),
+    totalMatches,
+    totalPages,
+    currentPage,
+  };
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Browser Image Reading & IndexedDB Persistence (Supports High-Res Imports)
+// ─────────────────────────────────────────────────────────────────────────────
+
+function readFileAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
+    reader.onerror = () => reject(new Error(`Could not read ${file.name}`));
+    reader.readAsDataURL(file);
+  });
+}
+
+function loadImageElement(src: string, name: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error(`Invalid or corrupted image: ${name}`));
+    img.src = src;
+  });
+}
+
+export async function importImageFilesToLibraryAssets(
+  files: File[]
+): Promise<{ assets: LibraryAsset[]; rejected: string[] }> {
+  const assets: LibraryAsset[] = [];
+  const rejected: string[] = [];
+
+  for (const file of files) {
+    const mime = (file.type || '').toLowerCase();
+    const isSvgExt = file.name.toLowerCase().endsWith('.svg');
+    const resolvedMime = isSvgExt ? 'image/svg+xml' : mime;
+
+    if (!ALLOWED_IMPORT_IMAGE_MIMES.has(resolvedMime)) {
+      rejected.push(`${file.name} (unsupported type)`);
+      continue;
+    }
+    if (file.size > MAX_CUSTOM_ASSET_FILE_BYTES) {
+      rejected.push(`${file.name} (exceeds 25 MB limit)`);
+      continue;
+    }
+
+    try {
+      const rawDataUrl = await readFileAsDataUrl(file);
+      if (!rawDataUrl) {
+        rejected.push(`${file.name} (empty file)`);
+        continue;
+      }
+
+      const img = await loadImageElement(rawDataUrl, file.name);
+      const natW = img.naturalWidth || 800;
+      const natH = img.naturalHeight || 600;
+
+      // Preserve PNG transparency, GIFs, and crisp SVGs; optimize oversized raster photos > 1800px
+      let finalDataUrl = rawDataUrl;
+      const maxEdge = 1600;
+      const needsDownscale =
+        resolvedMime !== 'image/svg+xml' &&
+        resolvedMime !== 'image/gif' &&
+        (Math.max(natW, natH) > maxEdge || file.size > 2_500_000);
+
+      if (needsDownscale && typeof document !== 'undefined') {
+        const scale = Math.min(1, maxEdge / Math.max(natW, natH));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(32, Math.round(natW * scale));
+        canvas.height = Math.max(32, Math.round(natH * scale));
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          const outMime = resolvedMime === 'image/png' ? 'image/png' : 'image/jpeg';
+          finalDataUrl = canvas.toDataURL(outMime, 0.88);
+        }
+      }
+
+      assets.push(
+        createImportedLibraryAsset({
+          name: file.name,
+          dataUrl: finalDataUrl,
+          naturalWidth: natW,
+          naturalHeight: natH,
+          mimeType: resolvedMime,
+          fileSize: file.size,
+        })
+      );
+    } catch {
+      rejected.push(`${file.name} (could not decode)`);
+    }
+  }
+
+  return { assets, rejected };
+}
+
+const DB_NAME = 'kinocraft_custom_assets_v1';
+const STORE_NAME = 'assets';
+const FALLBACK_LS_KEY = 'kinocraft_custom_assets_fallback_v1';
+
+function openAssetsDb(): Promise<IDBDatabase | null> {
+  if (typeof indexedDB === 'undefined') return Promise.resolve(null);
+  return new Promise((resolve) => {
+    try {
+      const req = indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(STORE_NAME)) {
+          db.createObjectStore(STORE_NAME, { keyPath: 'id' });
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+export async function loadCustomAssetsFromDb(): Promise<LibraryAsset[]> {
+  const db = await openAssetsDb();
+  if (db) {
+    try {
+      const records = await new Promise<LibraryAsset[]>((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readonly');
+        const store = tx.objectStore(STORE_NAME);
+        const req = store.getAll();
+        req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
+        req.onerror = () => reject(req.error);
+      });
+      db.close();
+      return records.sort((a, b) => (b.importedAt ?? '').localeCompare(a.importedAt ?? ''));
+    } catch {
+      db.close();
+    }
+  }
+
+  try {
+    const raw = localStorage.getItem(FALLBACK_LS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as LibraryAsset[];
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch {
+    // Ignore storage read errors
+  }
+  return [];
+}
+
+export async function saveCustomAssetsToDb(assets: LibraryAsset[]): Promise<void> {
+  const db = await openAssetsDb();
+  if (db) {
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        const store = tx.objectStore(STORE_NAME);
+        for (const asset of assets) {
+          store.put(asset);
+        }
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+      db.close();
+      return;
+    } catch {
+      db.close();
+    }
+  }
+
+  try {
+    localStorage.setItem(FALLBACK_LS_KEY, JSON.stringify(assets.slice(0, 20)));
+  } catch {
+    // Ignore quota errors
+  }
+}
+
+export async function deleteCustomAssetFromDb(assetId: string): Promise<void> {
+  const db = await openAssetsDb();
+  if (db) {
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        const store = tx.objectStore(STORE_NAME);
+        store.delete(assetId);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+      db.close();
+      return;
+    } catch {
+      db.close();
+    }
+  }
+}

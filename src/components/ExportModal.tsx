@@ -1,0 +1,379 @@
+import { useEffect, useRef, useState } from 'react';
+import { Check, Copy, Download, Film, Image as ImageIcon, X } from 'lucide-react';
+import { SOCIAL_EXPORT_PRESETS } from '../data/library';
+import type { AspectRatio, SocialExportPreset, VideoProject } from '../types/studio';
+import { formatTimecode, getCanvasDimensions, getTotalDuration } from '../utils/timeline';
+import { exportCoverPng, renderProjectToWebM } from '../utils/videoExporter';
+
+interface ExportModalProps {
+  isOpen: boolean;
+  project: VideoProject;
+  onClose: () => void;
+  onApplyAspectRatio: (ratio: AspectRatio) => void;
+}
+
+export function ExportModal({
+  isOpen,
+  project,
+  onClose,
+  onApplyAspectRatio,
+}: ExportModalProps) {
+  const defaultPreset =
+    SOCIAL_EXPORT_PRESETS.find((p) => p.aspectRatio === project.aspectRatio) ||
+    SOCIAL_EXPORT_PRESETS[0];
+
+  const [selectedPreset, setSelectedPreset] = useState<SocialExportPreset>(defaultPreset);
+  const [resolution, setResolution] = useState<'720p' | '1080p'>('1080p');
+  const [fps, setFps] = useState<24 | 30 | 60>(30);
+  const [captionCopy, setCaptionCopy] = useState(
+    `${project.name} — ${project.scenes[0]?.caption || 'Watch our quick product explainer.'}\n\n${defaultPreset.defaultHashtags}`
+  );
+  const [copiedCaption, setCopiedCaption] = useState(false);
+
+  const [rendering, setRendering] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [renderError, setRenderError] = useState<string | null>(null);
+  const [exportResult, setExportResult] = useState<{
+    url: string;
+    filename: string;
+    sizeKb: number;
+    extension: string;
+  } | null>(null);
+
+  const previousUrlRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const match =
+      SOCIAL_EXPORT_PRESETS.find((p) => p.aspectRatio === project.aspectRatio) ||
+      SOCIAL_EXPORT_PRESETS[0];
+    setSelectedPreset(match);
+    setResolution(match.recommendedResolution);
+    setFps(match.recommendedFps);
+    setCaptionCopy(
+      `${project.name} — ${project.scenes[0]?.caption || 'Watch our quick explainer.'}\n\n${match.defaultHashtags}`
+    );
+    setRenderError(null);
+  }, [isOpen, project.aspectRatio, project.name, project.scenes]);
+
+  useEffect(() => {
+    return () => {
+      if (previousUrlRef.current) {
+        URL.revokeObjectURL(previousUrlRef.current);
+      }
+    };
+  }, []);
+
+  if (!isOpen) return null;
+
+  const dims = getCanvasDimensions(selectedPreset.aspectRatio, resolution);
+  const totalDuration = getTotalDuration(project.scenes);
+  const safeSlug = project.name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)/g, '') || 'explainer-video';
+
+  const handleSelectPreset = (preset: SocialExportPreset) => {
+    setSelectedPreset(preset);
+    setResolution(preset.recommendedResolution);
+    setFps(preset.recommendedFps);
+    setExportResult(null);
+    setProgress(0);
+    setCaptionCopy(
+      `${project.name} — ${project.scenes[0]?.caption || 'Watch our quick explainer.'}\n\n${preset.defaultHashtags}`
+    );
+  };
+
+  const handleRenderVideo = async () => {
+    setRendering(true);
+    setProgress(4);
+    setRenderError(null);
+    setExportResult(null);
+    try {
+      const result = await renderProjectToWebM(project, {
+        aspectRatio: selectedPreset.aspectRatio,
+        resolution,
+        fps,
+        onProgress: (pct) => setProgress(pct),
+      });
+      if (previousUrlRef.current) {
+        URL.revokeObjectURL(previousUrlRef.current);
+      }
+      const url = URL.createObjectURL(result.blob);
+      previousUrlRef.current = url;
+      const filename = `${safeSlug}-${selectedPreset.id}.${result.extension}`;
+      setExportResult({
+        url,
+        filename,
+        sizeKb: Math.max(1, Math.round(result.blob.size / 1024)),
+        extension: result.extension,
+      });
+    } catch (err) {
+      setRenderError(err instanceof Error ? err.message : 'Unable to render video in this browser.');
+    } finally {
+      setRendering(false);
+    }
+  };
+
+  const handleDownloadCover = async () => {
+    try {
+      const blob = await exportCoverPng(project, selectedPreset.aspectRatio, resolution);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${safeSlug}-cover.png`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      setRenderError('Could not generate cover PNG.');
+    }
+  };
+
+  const handleCopyCaption = async () => {
+    try {
+      await navigator.clipboard.writeText(captionCopy);
+      setCopiedCaption(true);
+      setTimeout(() => setCopiedCaption(false), 1800);
+    } catch {
+      setCopiedCaption(true);
+      setTimeout(() => setCopiedCaption(false), 1800);
+    }
+  };
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="export-modal-title"
+      className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-end md:items-center justify-center p-0 md:p-6"
+      onClick={onClose}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-3xl max-h-[92vh] bg-[#151820] border border-[#2A303E] rounded-t-3xl md:rounded-2xl overflow-hidden flex flex-col shadow-2xl"
+      >
+        {/* Header */}
+        <div className="px-5 md:px-6 py-4 border-b border-[#252A36] flex items-center justify-between gap-4 shrink-0">
+          <div>
+            <h2 id="export-modal-title" className="font-display text-lg font-bold text-[#F4F6F8]">
+              Export for Social Media
+            </h2>
+            <p className="text-xs text-[#9AA3B2] tabular-nums">
+              {project.name} · {project.scenes.length} scenes · {formatTimecode(totalDuration)}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close export modal"
+            className="min-w-[40px] min-h-[40px] rounded-lg bg-[#1D222D] hover:bg-[#2A3142] text-[#CBD5E1] flex items-center justify-center cursor-pointer transition-colors"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Scrollable Body */}
+        <div className="flex-1 overflow-y-auto studio-scroll p-5 md:p-6 space-y-6">
+          {/* Social Platform Presets */}
+          <div className="space-y-2.5">
+            <span className="block text-xs font-semibold text-[#9AA3B2]">
+              1. Choose Social Platform Preset
+            </span>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+              {SOCIAL_EXPORT_PRESETS.map((preset) => {
+                const active = selectedPreset.id === preset.id;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => handleSelectPreset(preset)}
+                    aria-pressed={active}
+                    className={`p-3 rounded-xl border text-left transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-[#211A18] border-[#FF5722]'
+                        : 'bg-[#1B1F29] border-[#272D3B] hover:border-[#3E475B]'
+                    }`}
+                  >
+                    <p className="text-sm font-semibold text-[#F4F6F8] leading-snug">
+                      {preset.platform}
+                    </p>
+                    <p className="text-xs text-[#9AA3B2] font-mono tabular-nums mt-1">
+                      {preset.aspectRatio} · {preset.recommendedFps}fps · {preset.maxDurationLabel}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#9AA3B2] pt-1">
+              <span>{selectedPreset.safeZoneHint}</span>
+              {selectedPreset.aspectRatio !== project.aspectRatio && (
+                <button
+                  type="button"
+                  onClick={() => onApplyAspectRatio(selectedPreset.aspectRatio)}
+                  className="text-[#FF6B3D] hover:underline font-medium cursor-pointer"
+                >
+                  Sync stage to {selectedPreset.aspectRatio}
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Quality & Output Specs */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-[#232834]">
+            <div>
+              <label
+                htmlFor="export-resolution"
+                className="block text-xs font-medium text-[#9AA3B2] mb-1.5"
+              >
+                Resolution
+              </label>
+              <select
+                id="export-resolution"
+                value={resolution}
+                onChange={(e) => setResolution(e.target.value as '720p' | '1080p')}
+                className="w-full h-10 px-3 rounded-lg bg-[#0F1115] border border-[#2A303E] text-sm text-[#F4F6F8] focus:outline-none focus:border-[#FF5722]"
+              >
+                <option value="1080p">1080p Full HD</option>
+                <option value="720p">720p Fast Share</option>
+              </select>
+            </div>
+
+            <div>
+              <label
+                htmlFor="export-fps"
+                className="block text-xs font-medium text-[#9AA3B2] mb-1.5"
+              >
+                Frame Rate
+              </label>
+              <select
+                id="export-fps"
+                value={fps}
+                onChange={(e) => setFps(Number(e.target.value) as 24 | 30 | 60)}
+                className="w-full h-10 px-3 rounded-lg bg-[#0F1115] border border-[#2A303E] text-sm font-mono tabular-nums text-[#F4F6F8] focus:outline-none focus:border-[#FF5722]"
+              >
+                <option value={24}>24 fps · Cinema</option>
+                <option value={30}>30 fps · Standard</option>
+                <option value={60}>60 fps · Smooth</option>
+              </select>
+            </div>
+
+            <div className="rounded-lg bg-[#101319] border border-[#252A36] px-3 py-2 flex flex-col justify-center">
+              <span className="text-[11px] text-[#9AA3B2]">Output Dimensions</span>
+              <span className="font-mono text-sm font-semibold text-[#F4F6F8] tabular-nums mt-0.5">
+                {dims.width} × {dims.height} px
+              </span>
+            </div>
+          </div>
+
+          {/* Social Post Caption Builder */}
+          <div className="space-y-2 pt-2 border-t border-[#232834]">
+            <div className="flex items-center justify-between">
+              <label
+                htmlFor="social-post-caption"
+                className="text-xs font-semibold text-[#9AA3B2]"
+              >
+                2. Social Caption & Hashtags
+              </label>
+              <button
+                type="button"
+                onClick={handleCopyCaption}
+                className="text-xs font-medium text-[#CBD5E1] hover:text-white inline-flex items-center gap-1 cursor-pointer"
+              >
+                {copiedCaption ? (
+                  <>
+                    <Check className="w-3.5 h-3.5 text-[#10B981]" />
+                    <span>Copied</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3.5 h-3.5" />
+                    <span>Copy Caption</span>
+                  </>
+                )}
+              </button>
+            </div>
+            <textarea
+              id="social-post-caption"
+              rows={3}
+              value={captionCopy}
+              onChange={(e) => setCaptionCopy(e.target.value)}
+              className="w-full px-3 py-2 rounded-lg bg-[#0F1115] border border-[#2A303E] text-sm text-[#F4F6F8] focus:outline-none focus:border-[#FF5722] resize-none"
+            />
+          </div>
+
+          {/* Render Progress / Output State */}
+          {(rendering || exportResult || renderError) && (
+            <div
+              data-testid="export-status-panel"
+              className="rounded-xl bg-[#101319] border border-[#252A36] p-4 space-y-3"
+            >
+              {rendering && (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-[#F4F6F8] font-medium">
+                      Rendering {selectedPreset.platform} video...
+                    </span>
+                    <span className="font-mono text-[#FF6B3D] tabular-nums">{progress}%</span>
+                  </div>
+                  <div className="h-2 w-full rounded-full bg-[#222735] overflow-hidden">
+                    <div
+                      className="h-full bg-[#FF5722] transition-all duration-150"
+                      style={{ width: `${progress}%` }}
+                    />
+                  </div>
+                </div>
+              )}
+
+              {renderError && (
+                <p className="text-sm text-[#FCA5A5]">{renderError}</p>
+              )}
+
+              {exportResult && !rendering && (
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-semibold text-[#F4F6F8]">
+                      Export ready to share
+                    </p>
+                    <p className="text-xs text-[#9AA3B2] font-mono tabular-nums">
+                      {exportResult.filename} · {exportResult.sizeKb} KB · {dims.width}×{dims.height}
+                    </p>
+                  </div>
+                  <a
+                    href={exportResult.url}
+                    download={exportResult.filename}
+                    className="min-h-[40px] px-4 py-2 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors"
+                  >
+                    <Download className="w-4 h-4" aria-hidden="true" />
+                    <span>Download .{exportResult.extension}</span>
+                  </a>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Footer Actions */}
+        <div className="px-5 md:px-6 py-4 border-t border-[#252A36] bg-[#12151C] flex flex-wrap items-center justify-between gap-3 shrink-0">
+          <button
+            type="button"
+            onClick={handleDownloadCover}
+            className="min-h-[42px] px-3.5 py-2 rounded-lg bg-[#1D222D] hover:bg-[#272E3D] text-xs font-semibold text-[#F4F6F8] inline-flex items-center gap-2 whitespace-nowrap cursor-pointer transition-colors"
+          >
+            <ImageIcon className="w-4 h-4" aria-hidden="true" />
+            <span>Save Cover PNG</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={rendering}
+            onClick={handleRenderVideo}
+            className="min-h-[42px] px-5 py-2 rounded-lg bg-[#FF5722] hover:bg-[#FF6B3D] disabled:opacity-60 text-white text-sm font-semibold inline-flex items-center gap-2 whitespace-nowrap cursor-pointer transition-colors"
+          >
+            <Film className="w-4 h-4" aria-hidden="true" />
+            <span>{rendering ? `Rendering ${progress}%...` : 'Render & Export Video'}</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

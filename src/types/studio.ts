@@ -1,0 +1,488 @@
+export type AspectRatio = '9:16' | '16:9' | '1:1' | '4:5';
+
+export type StudioView = 'editor' | 'templates' | 'library' | 'projects';
+
+export type ElementType =
+  | 'heading'
+  | 'body'
+  | 'callout'
+  | 'metric'
+  | 'stat-pair'
+  | 'step-badge'
+  | 'chart'
+  | 'donut-chart'
+  | 'line-chart'
+  | 'funnel-chart'
+  | 'progress-bar'
+  | 'checklist'
+  | 'process-flow'
+  | 'comparison'
+  | 'vector-icon'
+  | 'graphic-shape'
+  | 'pattern-visual'
+  | 'ui-toast'
+  | 'browser-card'
+  | 'chat-bubble'
+  | 'shape'
+  | 'image'
+  | 'device-frame';
+
+export type EntranceAnimation =
+  | 'none'
+  | 'fade'
+  | 'slide-up'
+  | 'slide-down'
+  | 'slide-left'
+  | 'slide-right'
+  | 'pop'
+  | 'zoom-in'
+  | 'rotate-in'
+  | 'bounce-in'
+  | 'typewriter'
+  | 'blur-in';
+
+export type LoopAnimation =
+  | 'none'
+  | 'float'
+  | 'pulse'
+  | 'bob'
+  | 'sway'
+  | 'spin-slow'
+  | 'heartbeat'
+  | 'shimmer';
+
+export type ExitAnimation =
+  | 'none'
+  | 'fade-out'
+  | 'slide-down-out'
+  | 'zoom-out'
+  | 'slide-right-out';
+
+export type MotionEasing =
+  | 'ease-out'
+  | 'ease-in'
+  | 'ease-in-out'
+  | 'elastic'
+  | 'bounce'
+  | 'spring'
+  | 'linear';
+
+export type LayerSfxPreset =
+  | 'silk-whoosh'
+  | 'kinetic-snap'
+  | 'sub-riser'
+  | 'glass-pop'
+  | 'elastic-boing'
+  | 'rubber-bounce'
+  | 'sub-thud'
+  | 'mechanical-tick'
+  | 'data-chime'
+  | 'digital-glitch'
+  | 'warm-bell'
+  | 'vinyl-shimmer';
+
+export type LayerSfxTrigger = 'on-enter' | 'on-exit' | 'enter-and-exit' | 'loop-pulse';
+
+export interface LayerSoundFx {
+  enabled: boolean;
+  preset: LayerSfxPreset;
+  trigger: LayerSfxTrigger;
+  /** Auto-couples stereo pan (X), body pitch (size), envelope (duration), and Bounce/Elastic physics */
+  physicsCoupling: boolean;
+  volume: number; // 0.1 - 1
+  pitchShift: number; // -12 to +12 semitones
+  brightness: number; // 0 - 1 low-pass filter cutoff
+  spatialPan: number | 'auto'; // 'auto' or -1 (left) to +1 (right)
+  delayOffsetMs: number; // -150 to +300 ms
+}
+
+export type TransitionType =
+  | 'cut'
+  | 'dissolve'
+  | 'fade'
+  | 'slide'
+  | 'slide-up'
+  | 'zoom'
+  | 'wipe'
+  | 'blur-dissolve'
+  | 'dip-black';
+
+export type AssetCategory =
+  | 'Icons'
+  | 'Graphics'
+  | 'Data Blocks'
+  | 'Text'
+  | 'UI Mockups'
+  | 'Diagrams'
+  | 'Visuals'
+  | 'Motion';
+
+export type VectorGlyphKind =
+  | 'rocket'
+  | 'shield'
+  | 'bolt'
+  | 'globe'
+  | 'layers'
+  | 'target'
+  | 'spark'
+  | 'cpu'
+  | 'wallet'
+  | 'chart-up'
+  | 'cloud'
+  | 'lock'
+  | 'play-badge'
+  | 'check-ring'
+  | 'compass'
+  | 'cube'
+  | 'pulse'
+  | 'megaphone'
+  | 'prism'
+  | 'workflow';
+
+export type PatternVisualKind =
+  | 'iso-grid'
+  | 'orbital'
+  | 'wave-mesh'
+  | 'bauhaus'
+  | 'radial-burst'
+  | 'data-matrix'
+  | 'constellation'
+  | 'topography'
+  | 'circuit-board'
+  | 'soundwave'
+  | 'prism-rays'
+  | 'hex-hive'
+  | 'mountain-layers'
+  | 'radar-sweep'
+  | 'dna-helix'
+  | 'ribbon-flow'
+  | 'grid-perspective'
+  | 'molecular-graph'
+  | 'arch-portal'
+  | 'dot-halftone';
+
+export type GraphicShapeKind =
+  | 'arrow-right'
+  | 'arrow-curved'
+  | 'arrow-double'
+  | 'arrow-zigzag'
+  | 'arrow-loop'
+  | 'speech-bubble'
+  | 'thought-bubble'
+  | 'starburst'
+  | 'shield-crest'
+  | 'hexagon'
+  | 'octagon'
+  | 'diamond'
+  | 'ribbon-banner'
+  | 'seal-check'
+  | 'warning-tri'
+  | 'spark-cluster'
+  | 'corner-frame'
+  | 'underline-swoosh'
+  | 'squiggle-wave'
+  | 'target-reticle'
+  | 'play-tri'
+  | 'map-pin'
+  | 'bookmark-tag'
+  | 'bracket-pair'
+  | 'pill-capsule'
+  | 'dotted-arc'
+  | 'step-chevron'
+  | 'crown-badge'
+  | 'lightning-flash'
+  | 'infinity-loop';
+
+export interface CanvasElement {
+  id: string;
+  type: ElementType;
+  label: string;
+  /** Normalized percentage position (0 - 100) relative to stage width/height */
+  x: number;
+  y: number;
+  /** Normalized percentage dimensions (5 - 100) */
+  width: number;
+  height: number;
+  rotation?: number; // degrees (-180 to 180)
+  locked?: boolean;
+  hidden?: boolean;
+  text?: string;
+  subtext?: string;
+  accentValue?: string;
+  color: string;
+  bgColor?: string;
+  fontSize: number; // px reference at 1080p scale
+  opacity: number; // 0 - 1
+  animation: EntranceAnimation;
+  easing?: MotionEasing;
+  animDuration?: number; // seconds (0.2 - 2.5), defaults to 0.55
+  delay: number; // seconds within scene
+  loopAnimation?: LoopAnimation;
+  loopSpeed?: number; // multiplier (0.5 - 2.5), defaults to 1
+  exitAnimation?: ExitAnimation;
+  soundFx?: LayerSoundFx;
+  imageUrl?: string;
+  shapeKind?: 'rect' | 'circle' | 'arrow' | 'pill-bar' | 'divider';
+  graphicShapeKind?: GraphicShapeKind;
+  glyphKind?: VectorGlyphKind;
+  /** Name of any real vector icon from lucide-react's 1,638-icon set */
+  lucideIconName?: string;
+  badgeStyle?: 'card' | 'outline' | 'minimal' | 'solid';
+  patternKind?: PatternVisualKind;
+  visualSeed?: number;
+  secondaryColor?: string;
+  chartValues?: number[];
+  chartLabels?: string[];
+  listItems?: string[];
+  zIndex: number;
+}
+
+export interface Scene {
+  id: string;
+  title: string;
+  duration: number; // seconds (1 - 12)
+  backgroundType: 'solid' | 'gradient' | 'image';
+  backgroundColor: string;
+  backgroundGradient?: string;
+  backgroundImage?: string;
+  transition: TransitionType;
+  transitionDuration?: number; // seconds (0.2 - 1.5), defaults to 0.55
+  caption: string;
+  /** Optional indices of words manually toggled for accent emphasis in this scene's caption */
+  captionHighlightedWords?: number[];
+  elements: CanvasElement[];
+}
+
+export type CaptionTemplateId =
+  | 'creator-pop'
+  | 'karaoke-pill'
+  | 'cinema-editorial'
+  | 'neon-glow'
+  | 'highlighter-tape'
+  | 'podcast-box'
+  | 'typewriter-wire'
+  | 'gradient-impact'
+  | 'minimalist-air'
+  | 'split-headline';
+
+export type CaptionWordAnimation =
+  | 'pop-scale'
+  | 'karaoke-pill'
+  | 'bounce-lift'
+  | 'glow-pulse'
+  | 'type-reveal'
+  | 'fade-smooth';
+
+export type CaptionFontFamily = 'display' | 'sans' | 'mono' | 'serif';
+export type CaptionTextCase = 'normal' | 'uppercase' | 'title';
+export type CaptionShadowStyle = 'none' | 'soft' | 'deep-3d' | 'neon';
+export type CaptionPositionPreset = 'top' | 'middle' | 'bottom';
+
+export interface CaptionStyleConfig {
+  templateId: CaptionTemplateId;
+  wordAnimation: CaptionWordAnimation;
+  fontFamily: CaptionFontFamily;
+  fontSize: number; // reference px at 1080p scale (16 - 46)
+  fontWeight: 500 | 700 | 900;
+  textCase: CaptionTextCase;
+  letterSpacing: number; // em (-0.02 to 0.12)
+  lineHeight: number; // 1.05 - 1.55
+  textColor: string;
+  activeWordColor: string;
+  activePillColor: string;
+  keywordColor: string;
+  bgColor: string;
+  bgOpacity: number; // 0 - 1
+  bgBlurPx: number; // 0 - 16
+  borderRadiusPx: number; // 0 - 28
+  strokeWidthPx: number; // 0 - 4
+  strokeColor: string;
+  shadowStyle: CaptionShadowStyle;
+  position: CaptionPositionPreset;
+  verticalOffsetPct: number; // 6 - 92 (% from top)
+  align: 'left' | 'center' | 'right';
+  maxWidthPct: number; // 50 - 96
+  wordsPerChunk: number; // 2 - 12 (12 = full sentence)
+  autoEmphasizeKeywords: boolean;
+  showSpeakingDot: boolean;
+}
+
+export interface AudioTrack {
+  id: string;
+  title: string;
+  mood: string;
+  bpm: number;
+  durationLabel: string;
+  notes: number[];
+  waveform: number[];
+}
+
+export type VoxScoreProfileId =
+  | 'broadcast-duck'
+  | 'cinema-swell'
+  | 'podcast-pocket'
+  | 'beat-sync'
+  | 'ambient-breathe';
+
+export interface BackgroundMusicConfig {
+  enabled: boolean;
+  source: 'library' | 'custom';
+  trackId: string | null;
+  customName?: string;
+  customAudioUrl?: string;
+  customWaveform?: number[];
+  baseVolume: number; // 0 - 1
+  reactiveEnabled: boolean;
+  profile: VoxScoreProfileId;
+  duckDepth: number; // 0 - 0.9
+  vocalPocketDb: number; // 0 to -12 dB at 2.2 kHz
+  pauseBloom: number; // 0 - 0.45 boost during breath pauses
+  lookaheadMs: number; // 0 - 350 ms
+  releaseMs: number; // 120 - 1200 ms
+  stemShedding: boolean; // Automatically step back lead melody during dense speech
+  beatSyncAccents: boolean; // Subtle rhythmic accents locked to vocal beats
+  fadeInSec: number; // 0 - 3s
+  fadeOutSec: number; // 0 - 4s
+}
+
+export type VoiceoverCutMode = 'hybrid' | 'pauses' | 'beats';
+
+export type VoiceoverVisualStyle = 'editorial' | 'kinetic' | 'documentary' | 'data';
+
+export type SceneArchetype =
+  | 'hook-opener'
+  | 'punch-word'
+  | 'rapid-cadence'
+  | 'editorial-story'
+  | 'cliffhanger-cta';
+
+export interface DetectedPause {
+  startSec: number;
+  endSec: number;
+  midSec: number;
+  durationMs: number;
+  depth: number; // 0 - 1 (1 = deepest silence)
+}
+
+export interface DetectedBeat {
+  timeSec: number;
+  strength: number; // 0 - 1
+  isPrimary: boolean;
+}
+
+export interface VoiceoverTrackMeta {
+  name: string;
+  audioUrl: string;
+  durationSec: number;
+  waveform: number[]; // ~120 normalized peaks (0 - 1)
+  beatTimes: number[];
+  pauseTimes: number[];
+  cutMode: VoiceoverCutMode;
+  visualStyle: VoiceoverVisualStyle;
+  transcript?: string;
+}
+
+export interface VideoProject {
+  id: string;
+  name: string;
+  category: string;
+  aspectRatio: AspectRatio;
+  updatedAt: string;
+  audioTrackId: string | null;
+  audioVolume: number; // 0 - 1
+  audioMuted: boolean;
+  showCaptions: boolean;
+  captionStyle?: CaptionStyleConfig;
+  voiceover?: VoiceoverTrackMeta | null;
+  backgroundMusic?: BackgroundMusicConfig;
+  scenes: Scene[];
+}
+
+export type TemplateCategory =
+  | 'Product'
+  | 'Marketing'
+  | 'Education'
+  | 'Social'
+  | 'Data & Finance'
+  | 'Broadcast'
+  | 'Typography'
+  | 'UI & App'
+  | 'Keynote'
+  | 'Stingers';
+
+export type TemplateMotionStyle =
+  | 'Kinetic Spring'
+  | 'Editorial Smooth'
+  | 'Elastic Pop'
+  | 'Broadcast Crisp'
+  | 'Cinematic Slow';
+
+export interface TemplateItem {
+  id: string;
+  name: string;
+  category: TemplateCategory;
+  industry?: string;
+  motionStyle?: TemplateMotionStyle;
+  layoutId?: string;
+  accentColor?: string;
+  tags?: string[];
+  description: string;
+  aspectRatio: AspectRatio;
+  thumbnailUrl: string;
+  durationSec: number;
+  sceneCount: number;
+  audioTrackId: string;
+  captionStyle?: CaptionStyleConfig;
+  scenes: Scene[];
+}
+
+export interface LibraryAsset {
+  id: string;
+  name: string;
+  category: AssetCategory;
+  industry: string;
+  tags: string[];
+  description: string;
+  thumbnailUrl?: string;
+  previewKind?:
+    | 'heading'
+    | 'lower-third'
+    | 'metric'
+    | 'stat-pair'
+    | 'step'
+    | 'chart-bar'
+    | 'chart-donut'
+    | 'chart-line'
+    | 'chart-funnel'
+    | 'progress'
+    | 'checklist'
+    | 'process-flow'
+    | 'comparison'
+    | 'arrow'
+    | 'graphic-shape'
+    | 'device'
+    | 'browser-card'
+    | 'chat-bubble'
+    | 'ui-toast'
+    | 'callout'
+    | 'vector-icon'
+    | 'pattern-visual'
+    | 'image';
+  isCustom?: boolean;
+  customMimeType?: string;
+  customFileSize?: number;
+  importedAt?: string;
+  elementTemplate: Omit<CanvasElement, 'id' | 'x' | 'y' | 'zIndex'>;
+}
+
+export interface SocialExportPreset {
+  id: string;
+  platform: string;
+  label: string;
+  aspectRatio: AspectRatio;
+  recommendedResolution: '720p' | '1080p';
+  recommendedFps: 24 | 30 | 60;
+  maxDurationLabel: string;
+  safeZoneHint: string;
+  defaultHashtags: string;
+}

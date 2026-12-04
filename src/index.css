@@ -1,0 +1,186 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html,
+  body {
+    font-family: var(--font-sans);
+    background-color: #0F1115;
+    color: #F4F6F8;
+    overscroll-behavior: none;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: var(--font-display);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.studio-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.studio-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.studio-scroll::-webkit-scrollbar-thumb {
+  background: #2A303E;
+  border-radius: 9999px;
+}
+
+.studio-scroll::-webkit-scrollbar-thumb:hover {
+  background: #3D4557;
+}
+
+@keyframes tg-dissolve-in {
+  0%, 15% { opacity: 0; }
+  65%, 88% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes tg-slide-out {
+  0%, 15% { transform: translateX(0%); }
+  65%, 88% { transform: translateX(-100%); }
+  100% { transform: translateX(0%); }
+}
+
+@keyframes tg-slide-in {
+  0%, 15% { transform: translateX(100%); }
+  65%, 88% { transform: translateX(0%); }
+  100% { transform: translateX(100%); }
+}
+
+@keyframes tg-pushup-out {
+  0%, 15% { transform: translateY(0%); }
+  65%, 88% { transform: translateY(-100%); }
+  100% { transform: translateY(0%); }
+}
+
+@keyframes tg-pushup-in {
+  0%, 15% { transform: translateY(100%); }
+  65%, 88% { transform: translateY(0%); }
+  100% { transform: translateY(100%); }
+}
+
+@keyframes tg-zoom-out {
+  0%, 15% { transform: scale(1); opacity: 1; }
+  65%, 88% { transform: scale(1.22); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes tg-zoom-in {
+  0%, 15% { transform: scale(0.76); opacity: 0; }
+  65%, 88% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(0.76); opacity: 0; }
+}
+
+@keyframes tg-wipe-in {
+  0%, 15% { clip-path: inset(0 100% 0 0); }
+  65%, 88% { clip-path: inset(0 0% 0 0); }
+  100% { clip-path: inset(0 100% 0 0); }
+}
+
+@keyframes tg-blur-out {
+  0%, 15% { filter: blur(0px); opacity: 1; }
+  65%, 88% { filter: blur(4px); opacity: 0; }
+  100% { filter: blur(0px); opacity: 1; }
+}
+
+@keyframes tg-blur-in {
+  0%, 15% { filter: blur(4px); opacity: 0; }
+  65%, 88% { filter: blur(0px); opacity: 1; }
+  100% { filter: blur(4px); opacity: 0; }
+}
+
+@keyframes tg-dip-black {
+  0%, 12% { opacity: 0; }
+  45% { opacity: 1; }
+  78%, 100% { opacity: 0; }
+}
+
+@keyframes tg-dip-in {
+  0%, 44% { opacity: 0; }
+  46%, 88% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes tg-cut-in {
+  0%, 46% { opacity: 0; }
+  47%, 88% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+.tg-card:hover .tg-anim-dissolve-in,
+.tg-card[data-active="true"] .tg-anim-dissolve-in {
+  animation: tg-dissolve-in 2.1s ease-in-out infinite;
+}
+.tg-card:hover .tg-anim-slide-out,
+.tg-card[data-active="true"] .tg-anim-slide-out {
+  animation: tg-slide-out 2.1s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+.tg-card:hover .tg-anim-slide-in,
+.tg-card[data-active="true"] .tg-anim-slide-in {
+  animation: tg-slide-in 2.1s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+.tg-card:hover .tg-anim-pushup-out,
+.tg-card[data-active="true"] .tg-anim-pushup-out {
+  animation: tg-pushup-out 2.1s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+.tg-card:hover .tg-anim-pushup-in,
+.tg-card[data-active="true"] .tg-anim-pushup-in {
+  animation: tg-pushup-in 2.1s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+.tg-card:hover .tg-anim-zoom-out,
+.tg-card[data-active="true"] .tg-anim-zoom-out {
+  animation: tg-zoom-out 2.1s ease-in-out infinite;
+}
+.tg-card:hover .tg-anim-zoom-in,
+.tg-card[data-active="true"] .tg-anim-zoom-in {
+  animation: tg-zoom-in 2.1s ease-in-out infinite;
+}
+.tg-card:hover .tg-anim-wipe-in,
+.tg-card[data-active="true"] .tg-anim-wipe-in {
+  animation: tg-wipe-in 2.1s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+.tg-card:hover .tg-anim-blur-out,
+.tg-card[data-active="true"] .tg-anim-blur-out {
+  animation: tg-blur-out 2.1s ease-in-out infinite;
+}
+.tg-card:hover .tg-anim-blur-in,
+.tg-card[data-active="true"] .tg-anim-blur-in {
+  animation: tg-blur-in 2.1s ease-in-out infinite;
+}
+.tg-card:hover .tg-anim-dip-black,
+.tg-card[data-active="true"] .tg-anim-dip-black {
+  animation: tg-dip-black 2.2s ease-in-out infinite;
+}
+.tg-card:hover .tg-anim-dip-in,
+.tg-card[data-active="true"] .tg-anim-dip-in {
+  animation: tg-dip-in 2.2s linear infinite;
+}
+.tg-card:hover .tg-anim-cut-in,
+.tg-card[data-active="true"] .tg-anim-cut-in {
+  animation: tg-cut-in 1.9s steps(1, end) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

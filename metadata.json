@@ -1,0 +1,6 @@
+{
+  "name": "KinoCraft",
+  "description": "Android-first explainer video creator with a built-in media library, customizable templates, drag-and-drop editor, and social media export.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
