@@ -84,10 +84,37 @@ jobs:
           node-version: '24'
       - name: Verify lockfile provenance
         run: |
-          node -e "for (const [p,v] of Object.entries(require('./package-lock.json').packages)) if(p && (!v.integrity || !v.resolved || !v.resolved.startsWith('https://registry.npmjs.org/'))) throw Error('Unapproved dependency provenance: '+p)"
+          node <<'NODE'
+          const { packages } = require('./package-lock.json');
+          const trusted = v => {
+            if (!v || typeof v.resolved !== 'string' || typeof v.integrity !== 'string') return false;
+            try {
+              const u = new URL(v.resolved);
+              return u.origin === 'https://registry.npmjs.org' && !u.username && !u.password &&
+                /^sha512-[A-Za-z0-9+/]{86}==$/.test(v.integrity);
+            } catch { return false; }
+          };
+          let direct = 0, bundled = 0;
+          for (const [p, v] of Object.entries(packages)) {
+            if (!p) continue;
+            if (trusted(v)) { direct++; continue; }
+            const i = p.lastIndexOf('/node_modules/');
+            const parent = i >= 0 ? packages[p.slice(0, i)] : undefined;
+            const name = i >= 0 ? p.slice(i + '/node_modules/'.length) : '';
+            if (v.inBundle === true && !v.resolved && !v.integrity && trusted(parent) &&
+                Array.isArray(parent.bundleDependencies) && parent.bundleDependencies.includes(name) &&
+                typeof v.version === 'string' && v.version.length > 0) {
+              bundled++; continue;
+            }
+            throw Error('Unapproved dependency provenance: ' + p);
+          }
+          console.log('Verified registry entries: ' + direct + '; parent-integrity-covered bundles: ' + bundled);
+          NODE
       - name: Generate CycloneDX SBOM
-        run: npm sbom --package-lock-only --sbom-format=cyclonedx > npm-sbom.cdx.json
+        id: sbom
+        run: npm sbom --package-lock-only --sbom-format=cyclonedx --sbom-type=application > npm-sbom.cdx.json
       - name: Upload SBOM
+        if: steps.sbom.outcome == 'success' && !cancelled()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: npm-sbom
@@ -95,11 +122,14 @@ jobs:
           if-no-files-found: error
           retention-days: 14
       - name: Audit locked dependencies (high and critical gate)
+        if: ${{ !cancelled() }}
+        id: audit
         run: npm audit --audit-level=high --json > npm-audit.json
       - name: Upload audit report
-        if: always()
+        if: steps.audit.outcome != 'skipped' && !cancelled()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: npm-audit
           path: npm-audit.json
+          if-no-files-found: error
           retention-days: 14
