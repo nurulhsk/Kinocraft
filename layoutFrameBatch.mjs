@@ -3,7 +3,7 @@ export const LAYOUT_BATCH_SIZE = 8;
 export function validateLayoutBatch(start,count,next,total){
  if(!Number.isSafeInteger(start)||!Number.isSafeInteger(count)||start!==next||count<1||count>LAYOUT_BATCH_SIZE||start+count>total) throw Error('Unexpected shared layout frame sequence');
 }
-export async function renderLayoutBatch({start,count,encoder,renderer,check,inspect,persist=undefined}){
+export async function renderLayoutBatch({start,count,encoder,renderer,check,inspect,persist=/** @type {((index:number,frame:Buffer)=>Promise<void>)|undefined} */ (undefined)}){
  validateLayoutBatch(start,count,encoder.count,encoder.settings.frames);
  const workers=Number.isInteger(renderer.concurrency)?Math.max(1,Math.min(4,renderer.concurrency)):1;
  for(let base=start;base<start+count;base+=workers){
