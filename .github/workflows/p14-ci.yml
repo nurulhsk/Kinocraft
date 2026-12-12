@@ -122,6 +122,17 @@ jobs:
       - name: Generate CycloneDX SBOM
         id: sbom
         run: npm sbom --package-lock-only --sbom-format=cyclonedx --sbom-type=application > npm-sbom.cdx.json
+      - name: Reconcile SBOM inventory
+        if: steps.sbom.outcome == 'success' && !cancelled()
+        run: node scripts/reconcile-sbom.mjs
+      - name: Upload SBOM reconciliation
+        if: steps.sbom.outcome == 'success' && !cancelled()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: npm-sbom-reconciliation
+          path: npm-sbom-reconciliation.json
+          if-no-files-found: error
+          retention-days: 14
       - name: Upload SBOM
         if: steps.sbom.outcome == 'success' && !cancelled()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
