@@ -83,7 +83,8 @@ jobs:
         with:
           node-version: '24'
       - name: Verify lockfile provenance
-        run: node -e "for (const [p,v] of Object.entries(require('./package-lock.json').packages)) if(p && (!v.integrity || !v.resolved || !v.resolved.startsWith('https://registry.npmjs.org/'))) throw Error('Unapproved dependency provenance: '+p)"
+        run: |
+          node -e "for (const [p,v] of Object.entries(require('./package-lock.json').packages)) if(p && (!v.integrity || !v.resolved || !v.resolved.startsWith('https://registry.npmjs.org/'))) throw Error('Unapproved dependency provenance: '+p)"
       - name: Generate CycloneDX SBOM
         run: npm sbom --package-lock-only --sbom-format=cyclonedx > npm-sbom.cdx.json
       - name: Upload SBOM
