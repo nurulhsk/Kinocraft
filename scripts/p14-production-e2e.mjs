@@ -108,16 +108,28 @@ try {
   }
   // Shared-stage pixel reference vs actual layout API encoded frame.
   const fixture={logicalSize:{width:720,height:720},fonts:[],images:[],project:{name:'P14 fixture',aspectRatio:'1:1',showCaptions:false,scenes:[{id:'s1',title:'Fixture',duration:1,caption:'',backgroundType:'solid',backgroundColor:'#336699',transition:'none',elements:[]}]}};
+  if(process.env.KINOCRAFT_EXTENDED==='1'){
+    const layer={type:'shape',label:'Arrow',x:10,y:20,width:30,height:30,opacity:1,rotation:0,zIndex:1,color:'#ffffff',animation:'none',delay:0};
+    fixture.project.scenes[0].elements=[{...layer,id:'arrow1'},{...layer,id:'arrow2',x:50,y:50,rotation:45,zIndex:2,color:'#ffcc00'}];
+    fixture.project.scenes.push({...fixture.project.scenes[0],id:'s2',title:'Second scene',backgroundColor:'#663399',elements:[{...layer,id:'arrow3',x:35,y:35,rotation:90}]});
+  }
   const stage=await browser.newPage({viewport:fixture.logicalSize});
   await stage.goto(origin+'/?kinocraft-render=1');
   await stage.waitForFunction(()=>Boolean(window.kinocraftOfflineStage));
   await stage.evaluate(async p=>{await window.kinocraftOfflineStage.init(p);await window.kinocraftOfflineStage.frame(0);},fixture);
   const reference=await stage.screenshot();
+  const extended=process.env.KINOCRAFT_EXTENDED==='1';
+  let secondReference;
+  if(extended){
+    await stage.evaluate(()=>window.kinocraftOfflineStage.frame(1.5));
+    secondReference=await stage.screenshot();
+    assert.notDeepEqual(reference,secondReference,'Scene change must alter reference pixels');
+  }
   const renderId=randomUUID();ids.push(renderId);
   const base='/api/offline-export/'+renderId;
-  await api('/api/offline-export',json({id:renderId,width:720,height:720,frames:24,fps:24,format:'mp4',audio:false}));
+  await api('/api/offline-export',json({id:renderId,width:720,height:720,frames:extended?48:24,fps:24,format:'mp4',audio:false}));
   await api(base+'/layout-init',json(fixture));
-  for(let i=0;i<24;i++)await api(base+'/layout-frame/'+i,{method:'POST'});
+  for(let i=0;i<(extended?48:24);i++)await api(base+'/layout-frame/'+i,{method:'POST'});
   const receipt=await (await api(base+'/finish',{method:'POST'})).json();
   const download=await api(receipt.downloadUrl+'?filename=..%2Fsecret.mp4');
   assert.match(download.headers.get('content-disposition'),/video\.mp4/);
@@ -129,6 +141,14 @@ try {
   let error=0;for(let i=0;i<a.length;i++)error+=Math.abs(a[i]-b[i]);
   assert.ok(error/a.length<5,'Shared stage mean pixel error: '+error/a.length);
   console.log('PASS shared-stage to encoded-frame parity; MAE='+error/a.length);
+  if(extended){
+    const second=execFileSync('ffmpeg',['-v','error','-i','pipe:0','-vf','select=eq(n\\,36)','-frames:v','1','-f','image2pipe','-c:v','png','-threads','1','pipe:1'],{input:video,maxBuffer:8*1024*1024});
+    const x=await pixels(secondReference),y=await pixels(second);
+    assert.equal(x.length,y.length);
+    let delta=0;for(let i=0;i<x.length;i++)delta+=Math.abs(x[i]-y[i]);
+    assert.ok(delta/x.length<5,'Second scene pixel error: '+delta/x.length);
+    console.log('PASS multilayer multi-scene parity; second scene MAE='+delta/x.length);
+  }
   await api(base,{method:'DELETE'});
   // Sustained encoder test: synthetic alternating visual and audio markers.
   const seconds=Number(process.env.KINOCRAFT_TEST_SECONDS||60),fps=24;
