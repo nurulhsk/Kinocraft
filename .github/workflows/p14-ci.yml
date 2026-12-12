@@ -83,6 +83,9 @@ jobs:
             KINOCRAFT_TEST_SECONDS="$seconds" node scripts/p14-production-e2e.mjs || failed=1
           done
           exit "$failed"
+      - name: Durable checkpoint process crash recovery
+        if: steps.build.outcome == 'success' && !cancelled()
+        run: node scripts/p14-crash-recovery.mjs
       - name: Upload build
         if: steps.build.outcome == 'success' && !cancelled()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
