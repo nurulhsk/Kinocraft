@@ -52,7 +52,7 @@ function visualIntents(text:string, focusFrom:number) {
   const phrase=Object.keys(phraseConcepts).find(p=>tokens.slice(j,j+words(p).length).join(' ')===p);
   if(phrase){result.push({query:phrase,alternatives:phraseConcepts[phrase],at:j,key:phrase,explicit:true});j+=words(phrase).length-1;continue;}
   const {match:semantic,ambiguous}=contextualConcept(tokens,j,focusFrom);
-  if(ambiguous)continue;
+  if(ambiguous){result.push({query:w,alternatives:[],at:j,key:w,explicit:true});continue;}
   if(semantic){const {concept,length}=semantic;result.push({query:tokens.slice(j,j+length).join(' '),alternatives:[...concept.representations],at:j,key:concept.id,explicit:false,semantic:true});j+=length-1;continue;}
   if(stop.has(w)||modifiers.has(w)||w.length<2)continue;
   const root=aliases[w]??w;
