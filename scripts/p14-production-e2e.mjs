@@ -1,0 +1,119 @@
+import assert from 'node:assert/strict';
+import { spawn, execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
+import { chromium } from 'playwright';
+import sharp from 'sharp';
+import { OfflineEncoder } from '../offlineEncoder.mjs';
+
+const origin = 'http://127.0.0.1:43147';
+const server = spawn(process.execPath, ['--import','tsx','server.ts','--production'], {
+  env: {...process.env, PORT:'43147'}, stdio:'inherit', windowsHide:true
+});
+let browser;
+const ids = [];
+const api = async (path, options, status=200) => {
+  const response = await fetch(origin+path, options);
+  assert.equal(response.status,status,await response.clone().text());
+  return response;
+};
+const json = (body) => ({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+try {
+  let ready=false;
+  for(let i=0;i<120;i++){
+    if(server.exitCode!==null) throw Error('Production server exited');
+    try { if((await fetch(origin+'/api/health')).ok){ready=true;break;} } catch {}
+    await delay(500);
+  }
+  assert.ok(ready,'Production server readiness');
+  browser=await chromium.launch({headless:true});
+  const page=await browser.newPage({viewport:{width:1440,height:900}});
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(origin);
+  await page.getByTestId('video-stage').waitFor({timeout:60000});
+  const nav=page.getByRole('navigation',{name:'Primary Studio Navigation'});
+  for(const name of ['Projects','Templates','Library','Editor']){
+    const button=nav.getByRole('button',{name,exact:true});
+    await button.click();
+    assert.equal(await button.getAttribute('aria-current'),'page');
+  }
+  await page.getByTestId('video-stage').waitFor();
+  // Checkpoint storage contract across a real browser reload (not a simulated crash).
+  const key='kinocraft:pulsecut:checkpoint:v1';
+  const checkpoint={version:1,key:'p14-fixture',story:{groups:[]},batches:[{scenes:[]}]};
+  await page.evaluate(({key,checkpoint})=>localStorage.setItem(key,JSON.stringify(checkpoint)),{key,checkpoint});
+  await page.reload();
+  await page.getByTestId('video-stage').waitFor();
+  assert.deepEqual(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key),checkpoint);
+  await page.evaluate(key=>localStorage.removeItem(key),key);
+  assert.deepEqual(errors,[]);
+  console.log('PASS production editor navigation and browser storage reload');
+  await api('/api/health',{headers:{Origin:'https://example.invalid'}},403);
+  await api('/api/health',{headers:{'Sec-Fetch-Site':'cross-site'}},403);
+  await api('/api/health',{headers:{Host:'example.invalid'}},403);
+  await api('/api/p14-unknown',{},404);
+  await api('/api/offline-export',json({width:1,height:1,frames:1,fps:24,format:'mp4'}),400);
+  const id=randomUUID();ids.push(id);
+  await api('/api/offline-export',json({id,width:720,height:720,frames:24,fps:24,format:'mp4',audio:false}));
+  await api('/api/offline-export/'+id+'/frame/1',{method:'PUT',headers:{'Content-Type':'image/png'},body:Buffer.alloc(24)},400);
+  await api('/api/offline-export/'+id,{method:'DELETE'});
+  await api('/api/offline-export/'+id+'/download',{},410);
+  await api('/api/offline-export/'+id+'/heartbeat',{method:'POST'},400);
+  console.log('PASS live request policy, invalid export and cancellation');
+  // Shared-stage pixel reference vs actual layout API encoded frame.
+  const fixture={logicalSize:{width:720,height:720},fonts:[],images:[],project:{name:'P14 fixture',aspectRatio:'1:1',showCaptions:false,scenes:[{id:'s1',title:'Fixture',duration:1,caption:'',backgroundType:'solid',backgroundColor:'#336699',transition:'none',elements:[]}]}};
+  const stage=await browser.newPage({viewport:fixture.logicalSize});
+  await stage.goto(origin+'/?kinocraft-render=1');
+  await stage.waitForFunction(()=>Boolean(window.kinocraftOfflineStage));
+  await stage.evaluate(async p=>{await window.kinocraftOfflineStage.init(p);await window.kinocraftOfflineStage.frame(0);},fixture);
+  const reference=await stage.screenshot();
+  const renderId=randomUUID();ids.push(renderId);
+  const base='/api/offline-export/'+renderId;
+  await api('/api/offline-export',json({id:renderId,width:720,height:720,frames:24,fps:24,format:'mp4',audio:false}));
+  await api(base+'/layout-init',json(fixture));
+  for(let i=0;i<24;i++)await api(base+'/layout-frame/'+i,{method:'POST'});
+  const receipt=await (await api(base+'/finish',{method:'POST'})).json();
+  const download=await api(receipt.downloadUrl+'?filename=..%2Fsecret.mp4');
+  assert.match(download.headers.get('content-disposition'),/video\.mp4/);
+  const video=Buffer.from(await download.arrayBuffer());
+  const decoded=execFileSync('ffmpeg',['-v','error','-i','pipe:0','-frames:v','1','-f','image2pipe','-c:v','png','-threads','1','pipe:1'],{input:video,maxBuffer:8*1024*1024});
+  const pixels=async b=>sharp(b).removeAlpha().raw().toBuffer();
+  const a=await pixels(reference),b=await pixels(decoded);
+  assert.equal(a.length,b.length);
+  let error=0;for(let i=0;i<a.length;i++)error+=Math.abs(a[i]-b[i]);
+  assert.ok(error/a.length<5,'Shared stage mean pixel error: '+error/a.length);
+  console.log('PASS shared-stage to encoded-frame parity; MAE='+error/a.length);
+  await api(base,{method:'DELETE'});
+  // Sustained encoder test: synthetic alternating visual and audio markers.
+  const seconds=Number(process.env.KINOCRAFT_TEST_SECONDS||60),fps=24;
+  assert.ok(Number.isInteger(seconds)&&seconds>=60&&seconds<=1800);
+  const frames=seconds*fps;
+  const job=await OfflineEncoder.create({width:720,height:720,frames,fps,format:'mp4',audio:true});
+  try{
+    const pngs=await Promise.all(['black','white'].map(background=>sharp({create:{width:720,height:720,channels:3,background}}).png().toBuffer()));
+    for(let s=0;s<seconds;s++){
+      const pcm=Buffer.alloc(48000*4);
+      if(s%2===1)for(let i=0;i<48000;i++){const v=Math.round(10000*Math.sin(2*Math.PI*440*i/48000));pcm.writeInt16LE(v,i*4);pcm.writeInt16LE(v,i*4+2);}
+      await job.appendAudio(s*48000,pcm);
+    }
+    for(let i=0;i<frames;i++)await job.addFrame(i,pngs[Math.floor(i/fps)%2]);
+    const file=await job.finish();
+    const info=JSON.parse(execFileSync('ffprobe',['-v','error','-show_streams','-of','json',file],{encoding:'utf8'}));
+    const v=info.streams.find(s=>s.codec_type==='video'),a=info.streams.find(s=>s.codec_type==='audio');
+    assert.ok(Math.abs(Number(v.duration)-Number(a.duration))<0.05);
+    for(const t of [0.5,1.5,seconds-1.5,seconds-0.5]){
+      const image=execFileSync('ffmpeg',['-v','error','-ss',String(t),'-i',file,'-frames:v','1','-vf','scale=1:1','-pix_fmt','rgb24','-f','rawvideo','pipe:1']);
+      const pcm=execFileSync('ffmpeg',['-v','error','-ss',String(t),'-i',file,'-t','0.1','-vn','-ac','1','-ar','48000','-f','s16le','pipe:1']);
+      let sum=0;for(let i=0;i<pcm.length;i+=2)sum+=pcm.readInt16LE(i)**2;
+      const rms=Math.sqrt(sum/(pcm.length/2)),bright=Math.floor(t)%2===1;
+      assert.ok(bright?image[0]>220:image[0]<30);
+      assert.ok(bright?rms>1000:rms<200);
+    }
+    console.log('PASS sustained synthetic A/V marker alignment: '+seconds+' seconds; Node RSS '+process.memoryUsage().rss);
+  }finally{await job.dispose();}
+}finally{
+  for(const id of ids)await fetch(origin+'/api/offline-export/'+id,{method:'DELETE'}).catch(()=>{});
+  await browser?.close();
+  server.kill();
+}
