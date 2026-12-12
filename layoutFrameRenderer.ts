@@ -16,11 +16,14 @@ export class LayoutFrameRenderer {
     catch(error){throw Error('Chromium could not start. Run npm run install:renderer, or set KINOCRAFT_CHROMIUM_PATH to a compatible local browser. '+String(error));}
     try{
       const openPage=async()=>{
-      const page=await browser.newPage({viewport:size,deviceScaleFactor:width/size.width, reducedMotion:'no-preference'});
+      const page=await browser.newPage({viewport:size,deviceScaleFactor:width/size.width, reducedMotion:'no-preference',serviceWorkers:'block'});
       try{
       page.setDefaultTimeout(30000);
       // No editor storage or API access in the isolated render page.
-      await page.route('**/api/**',route=>route.abort());
+      await page.route('**/*',route=>{
+        const url=new URL(route.request().url());
+        return url.origin===origin && !url.pathname.startsWith('/api/') && url.pathname!=='/api' ? route.continue() : route.abort();
+      });
       await page.goto(`${origin}/?kinocraft-render=1`,{waitUntil:'load',timeout:60000});
       await page.waitForFunction(()=>Boolean((window as any).kinocraftOfflineStage));
       await bounded(page.evaluate(async payload=>{await (window as any).kinocraftOfflineStage.init(payload);},input),60000);
