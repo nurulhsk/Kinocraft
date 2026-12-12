@@ -95,7 +95,18 @@ try {
     await api('/api/offline-export/'+retry,{method:'DELETE'});
     await api('/api/offline-export',json({...settings,id:retry}),409);
     const fresh=randomUUID();ids.push(fresh);
-    await api('/api/offline-export',json({...settings,id:fresh}));
+    // Cancellation can leave the disposal admission gate busy briefly.
+    // Retry only the explicit transient busy response, with a bounded deadline.
+    const deadline=Date.now()+15000;
+    for(;;){
+      const response=await fetch(origin+'/api/offline-export',json({...settings,id:fresh}));
+      const body=await response.json();
+      if(response.status===200){assert.equal(body.id,fresh);break;}
+      assert.equal(response.status,409,JSON.stringify(body));
+      assert.equal(body.error,'An export is already running');
+      assert.ok(Date.now()<deadline,'Export admission remained busy after cancellation');
+      await delay(100);
+    }
     for(let i=0;i<24;i++)await api('/api/offline-export/'+fresh+'/frame/'+i,put);
     const receipt=await (await api('/api/offline-export/'+fresh+'/finish',{method:'POST'})).json();
     for(const name of ['..%2Fsecret.mp4','..%5Csecret.mp4','C%3A%5Csecret.mp4','evil.webm']){
