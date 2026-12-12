@@ -50,7 +50,7 @@ export function registerOfflineExport(app: express.Express) {
     if(count>=4)throw Error('Recovery storage quota reached');
   };
   const jobs = new Map<string, { encoder: OfflineEncoder; checkpoint?: ExportCheckpoint; touched: number; finishing?: boolean; renderer?: LayoutFrameRenderer; rendering?: boolean; samples?: Map<number,number>; inspection?: {index:number; sceneIndex?:number; flags:string[]}[] }>();
-  const completed = new Map<string, {encoder: OfflineEncoder; file: string; size: number; expires: number; readers: number}>();
+  const completed = new Map<string, {encoder: OfflineEncoder; file: string; size: number; expires: number; readers: number; recoverable?: boolean}>();
   const dropCompleted = async (id: string) => { const done=completed.get(id); if (!done || done.readers) return; completed.delete(id); await done.encoder.dispose(); };
   let creating: { id: string; cancelled: boolean } | null = null;
   const cancelled = new Map<string, number>();
@@ -89,7 +89,7 @@ export function registerOfflineExport(app: express.Express) {
   });
   router.use('/:id',async(req,res,next)=>{
     const entry=jobs.get(req.params.id);
-    if(!entry?.checkpoint){next();return;}
+    if(!entry?.checkpoint && !completed.get(req.params.id)?.recoverable){next();return;}
     try{await authorize(req,req.params.id);next();}catch{res.status(403).json({error:'Recovery authorization failed'});}
   });
   router.post('/:id/resume',async(req,res)=>{
@@ -98,6 +98,7 @@ export function registerOfflineExport(app: express.Express) {
     let encoder:OfflineEncoder|undefined;
     try{
       await acquire();await authorize(req,id);
+      if(Date.now()-(await lstat(join(root,id))).mtimeMs>24*60*60*1000)throw Error('Checkpoint expired');
       const checkpoint=await ExportCheckpoint.open(root,id);
       encoder=await OfflineEncoder.create(checkpoint.state.settings);
       await checkpoint.replay(encoder);
@@ -166,7 +167,7 @@ export function registerOfflineExport(app: express.Express) {
       if (res.destroyed || jobs.get(req.params.id)!==entry) { cleanup(); return; }
       // Transfer ownership before sending JSON. The actual video is streamed by a normal browser download.
       jobs.delete(req.params.id); res.removeListener('close', cleanup);
-      completed.set(req.params.id,{encoder,file,size,expires:Date.now()+60*60*1000,readers:0});
+      completed.set(req.params.id,{encoder,file,size,expires:Date.now()+60*60*1000,readers:0,recoverable:!!entry.checkpoint});
       res.once('close',()=>{if(!res.writableFinished)void dropCompleted(req.params.id).catch(console.error);});
       res.json({size,downloadUrl:`/api/offline-export/${req.params.id}/download`});
     }
@@ -183,6 +184,6 @@ export function registerOfflineExport(app: express.Express) {
     res.set('Cache-Control','no-store');
     res.download(done.file,filename,{cacheControl:false},error=>{release();if(error&&!res.headersSent&&!res.destroyed)res.status(500).send('Unable to deliver encoded video');});
   });
-  router.delete('/:id',handle(async(req,res)=>{if (/^[a-f0-9-]{36}$/i.test(req.params.id)) { cancelled.set(req.params.id,Date.now()); if (creating?.id===req.params.id) creating.cancelled=true; } await drop(req.params.id); await dropCompleted(req.params.id);res.json({ok:true});}));
+  router.delete('/:id',handle(async(req,res)=>{if (/^[a-f0-9-]{36}$/i.test(req.params.id)) { cancelled.set(req.params.id,Date.now()); if (creating?.id===req.params.id) creating.cancelled=true; } const active=jobs.get(req.params.id);if(active?.checkpoint && active.rendering)throw Error('Export busy');await drop(req.params.id); await dropCompleted(req.params.id);res.json({ok:true});}));
   app.use('/api/offline-export',router);
 }
