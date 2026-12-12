@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { request } from 'node:http';
 import { spawn, execFileSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from 'playwright';
@@ -40,6 +41,18 @@ try {
     assert.equal(await button.getAttribute('aria-current'),'page');
   }
   await page.getByTestId('video-stage').waitFor();
+  if(process.env.KINOCRAFT_EXTENDED==='1'){
+    const strip=page.getByTestId('scene-strip');
+    const duplicates=strip.getByRole('button',{name:/^Duplicate scene /});
+    const before=await duplicates.count();
+    await strip.getByRole('button',{name:'Add Scene',exact:true}).click();
+    await duplicates.nth(before).waitFor();
+    assert.equal(await duplicates.count(),before+1);
+    await duplicates.last().click();
+    await duplicates.nth(before+1).waitFor();
+    assert.equal(await duplicates.count(),before+2);
+    console.log('PASS interactive scene add and duplicate');
+  }
   // Checkpoint storage contract across a real browser reload (not a simulated crash).
   const key='kinocraft:pulsecut:checkpoint:v1';
   const checkpoint={version:1,key:'p14-fixture',story:{groups:[]},batches:[{scenes:[]}]};
@@ -70,6 +83,29 @@ try {
   await api('/api/offline-export/'+id+'/download',{},410);
   await api('/api/offline-export/'+id+'/heartbeat',{method:'POST'},400);
   console.log('PASS live request policy, invalid export and cancellation');
+  if(process.env.KINOCRAFT_EXTENDED==='1'){
+    const retry=randomUUID();ids.push(retry);
+    const settings={width:720,height:720,frames:24,fps:24,format:'mp4',audio:false};
+    const png=await sharp({create:{width:720,height:720,channels:3,background:'black'}}).png().toBuffer();
+    const put={method:'PUT',headers:{'Content-Type':'image/png'},body:png};
+    await api('/api/offline-export',json({...settings,id:retry}));
+    await api('/api/offline-export/'+retry+'/frame/0',put);
+    await api('/api/offline-export/'+retry+'/frame/0',put,400);
+    await api('/api/offline-export/'+retry+'/finish',{method:'POST'},400);
+    await api('/api/offline-export/'+retry,{method:'DELETE'});
+    await api('/api/offline-export',json({...settings,id:retry}),409);
+    const fresh=randomUUID();ids.push(fresh);
+    await api('/api/offline-export',json({...settings,id:fresh}));
+    for(let i=0;i<24;i++)await api('/api/offline-export/'+fresh+'/frame/'+i,put);
+    const receipt=await (await api('/api/offline-export/'+fresh+'/finish',{method:'POST'})).json();
+    for(const name of ['..%2Fsecret.mp4','..%5Csecret.mp4','C%3A%5Csecret.mp4','evil.webm']){
+      const response=await api(receipt.downloadUrl+'?filename='+name);
+      assert.match(response.headers.get('content-disposition'),/video\.mp4/);
+      await response.arrayBuffer();
+    }
+    await api('/api/offline-export/'+fresh,{method:'DELETE'});
+    console.log('PASS interrupted export cancellation, fresh restart and unsafe filename fallback');
+  }
   // Shared-stage pixel reference vs actual layout API encoded frame.
   const fixture={logicalSize:{width:720,height:720},fonts:[],images:[],project:{name:'P14 fixture',aspectRatio:'1:1',showCaptions:false,scenes:[{id:'s1',title:'Fixture',duration:1,caption:'',backgroundType:'solid',backgroundColor:'#336699',transition:'none',elements:[]}]}};
   const stage=await browser.newPage({viewport:fixture.logicalSize});
@@ -99,19 +135,24 @@ try {
   assert.ok(Number.isInteger(seconds)&&seconds>=60&&seconds<=1800);
   const frames=seconds*fps;
   const job=await OfflineEncoder.create({width:720,height:720,frames,fps,format:'mp4',audio:true});
+  let peakRss=process.memoryUsage().rss;
+  const sample=()=>{peakRss=Math.max(peakRss,process.memoryUsage().rss);};
+  const sampler=setInterval(sample,100);
   try{
     const pngs=await Promise.all(['black','white'].map(background=>sharp({create:{width:720,height:720,channels:3,background}}).png().toBuffer()));
     for(let s=0;s<seconds;s++){
       const pcm=Buffer.alloc(48000*4);
       if(s%2===1)for(let i=0;i<48000;i++){const v=Math.round(10000*Math.sin(2*Math.PI*440*i/48000));pcm.writeInt16LE(v,i*4);pcm.writeInt16LE(v,i*4+2);}
-      await job.appendAudio(s*48000,pcm);
+      await job.appendAudio(s*48000,pcm);sample();
     }
-    for(let i=0;i<frames;i++)await job.addFrame(i,pngs[Math.floor(i/fps)%2]);
+    for(let i=0;i<frames;i++){await job.addFrame(i,pngs[Math.floor(i/fps)%2]);if(i%24===0)sample();}
     const file=await job.finish();
     const info=JSON.parse(execFileSync('ffprobe',['-v','error','-show_streams','-of','json',file],{encoding:'utf8'}));
     const v=info.streams.find(s=>s.codec_type==='video'),a=info.streams.find(s=>s.codec_type==='audio');
     assert.ok(Math.abs(Number(v.duration)-Number(a.duration))<0.05);
-    for(const t of [0.5,1.5,seconds-1.5,seconds-0.5]){
+    const boundaries=[1,Math.floor(seconds/4)|1,Math.floor(seconds/2)|1,Math.floor(seconds*3/4)|1,seconds-1];
+    const times=process.env.KINOCRAFT_EXTENDED==='1'?[...new Set(boundaries.flatMap(t=>[t-0.125,t+0.125]))]:[0.5,1.5,seconds-1.5,seconds-0.5];
+    for(const t of times){
       const image=execFileSync('ffmpeg',['-v','error','-ss',String(t),'-i',file,'-frames:v','1','-vf','scale=1:1','-pix_fmt','rgb24','-f','rawvideo','pipe:1']);
       const pcm=execFileSync('ffmpeg',['-v','error','-ss',String(t),'-i',file,'-t','0.1','-vn','-ac','1','-ar','48000','-f','s16le','pipe:1']);
       let sum=0;for(let i=0;i<pcm.length;i+=2)sum+=pcm.readInt16LE(i)**2;
@@ -120,7 +161,8 @@ try {
       assert.ok(bright?rms>1000:rms<200);
     }
     console.log('PASS sustained synthetic A/V marker alignment: '+seconds+' seconds; Node RSS '+process.memoryUsage().rss);
-  }finally{await job.dispose();}
+    sample();console.log('Sampled peak Node RSS bytes: '+peakRss+'; stream duration delta seconds: '+Math.abs(Number(v.duration)-Number(a.duration)));
+  }finally{clearInterval(sampler);await job.dispose();assert.equal(existsSync(job.dir),false,'Encoder temporary directory must be removed');}
 }finally{
   for(const id of ids)await fetch(origin+'/api/offline-export/'+id,{method:'DELETE'}).catch(()=>{});
   await browser?.close();
