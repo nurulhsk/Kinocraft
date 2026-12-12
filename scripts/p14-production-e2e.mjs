@@ -109,7 +109,7 @@ try {
     }
     for(let i=0;i<24;i++)await api('/api/offline-export/'+fresh+'/frame/'+i,put);
     const receipt=await (await api('/api/offline-export/'+fresh+'/finish',{method:'POST'})).json();
-    for(const name of ['..%2Fsecret.mp4','..%5Csecret.mp4','C%3A%5Csecret.mp4','evil.webm']){
+    for(const name of ['..%2Fsecret.mp4','..%5Csecret.mp4','C%3A%5Csecret.mp4','evil.webm','%00.mp4','%0d%0aInjected.mp4','..%252Fsecret.mp4','%2Fetc%2Fpasswd','file.mp4%3Astream']){
       const response=await api(receipt.downloadUrl+'?filename='+name);
       assert.match(response.headers.get('content-disposition'),/video\.mp4/);
       await response.arrayBuffer();
@@ -190,6 +190,21 @@ try {
       const rms=Math.sqrt(sum/(pcm.length/2)),bright=Math.floor(t)%2===1;
       assert.ok(bright?image[0]>220:image[0]<30);
       assert.ok(bright?rms>1000:rms<200);
+    }
+    if(process.env.KINOCRAFT_EXTENDED==='1'){
+      // Locate tone onset using 1 ms RMS windows around known rising edges.
+      for(const edge of [...new Set(boundaries)]){
+        const pcm=execFileSync('ffmpeg',['-v','error','-ss',String(edge-0.2),'-i',file,'-t','0.4','-vn','-ac','1','-ar','48000','-f','s16le','pipe:1']);
+        let onset=-1;
+        for(let i=0;i+96<=pcm.length;i+=96){
+          let energy=0;for(let j=i;j<i+96;j+=2)energy+=pcm.readInt16LE(j)**2;
+          if(Math.sqrt(energy/48)>1000){onset=i/2;break;}
+        }
+        assert.ok(onset>=0,'Missing audio onset');
+        const offsetMs=(onset-9600)/48;
+        assert.ok(Math.abs(offsetMs)<=20,'Audio onset offset: '+offsetMs+' ms');
+        console.log('Audio onset at '+edge+'s: '+offsetMs+' ms relative to scheduled video boundary');
+      }
     }
     console.log('PASS sustained synthetic A/V marker alignment: '+seconds+' seconds; Node RSS '+process.memoryUsage().rss);
     sample();console.log('Sampled peak Node RSS bytes: '+peakRss+'; stream duration delta seconds: '+Math.abs(Number(v.duration)-Number(a.duration)));
