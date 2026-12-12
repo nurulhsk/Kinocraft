@@ -125,14 +125,20 @@ export function registerOfflineExport(app: express.Express) {
   // The new path renders the same React/HTML/SVG stage as Edit Layout, locally.
   router.post('/:id/layout-init',express.json({limit:'128mb'}),handle(async(req,res)=>{
     const encoder=job(req);const entry=jobs.get(req.params.id)!;
-    if(entry.checkpoint)throw Error('Recoverable exports require external frames');
-    if(entry.renderer||entry.rendering||entry.finishing||encoder.count!==0)throw Error('Layout renderer already initialized');
+    if(entry.checkpoint && req.body.repairGeneratedColors===true)throw Error('Recoverable layout exports do not support experimental color repair');
+    if(entry.renderer||entry.rendering||entry.finishing||(!entry.checkpoint && encoder.count!==0))throw Error('Layout renderer already initialized');
     entry.rendering=true;
     const cleanup=()=>{if(!res.writableFinished)void drop(req.params.id).catch(console.error);};
     res.once('close',cleanup);
     let renderer:LayoutFrameRenderer|undefined;
     initializing++;
     try{
+      if(entry.checkpoint){
+        const fingerprint=createHash('sha256').update(JSON.stringify(req.body)).digest('hex');
+        const file=join(entry.checkpoint.dir,'layout.sha256');
+        try{await writeFile(file,fingerprint,{flag:'wx',mode:0o600});}
+        catch(e){if((e as NodeJS.ErrnoException).code!=='EEXIST')throw e;const st=await lstat(file);if(!st.isFile()||st.isSymbolicLink()||st.size!==64||await readFile(file,'utf8')!==fingerprint)throw Error('Recovery layout snapshot differs');}
+      }
       renderer=await LayoutFrameRenderer.create(`http://${req.get('host')}`,req.body,encoder.settings.width,encoder.settings.height);
       if(jobs.get(req.params.id)!==entry||res.destroyed){await renderer.dispose();throw Error('Export cancelled');}
       entry.samples=new Map(planSceneSamples(req.body.project.scenes,encoder.settings.fps,encoder.settings.frames).map(s=>[s.index,s.sceneIndex]));
@@ -150,7 +156,8 @@ export function registerOfflineExport(app: express.Express) {
     const check=()=>{if(jobs.get(req.params.id)!==entry||res.destroyed)throw Error('Export cancelled');};
     res.once('close',cleanup);
     try{
-      const next=await renderLayoutBatch({start,count,encoder,renderer:entry.renderer,check,inspect:async(index:number,bytes:Buffer)=>{
+      const checkpoint=entry.checkpoint;
+      const next=await renderLayoutBatch({start,count,encoder,renderer:entry.renderer,check,persist:checkpoint?async(index:number,bytes:Buffer)=>checkpoint.append(index,bytes):undefined,inspect:async(index:number,bytes:Buffer)=>{
         if(entry.samples ? !entry.samples.has(index) : !sampleFrame(index,encoder.settings.frames))return;
         const sceneIndex=entry.samples?.get(index);
         try{const result=await inspectRenderedFrame(bytes);if(result.flags.length)(entry.inspection??=[]).push({index,sceneIndex,flags:result.flags});}
