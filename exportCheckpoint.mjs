@@ -34,6 +34,7 @@ export class ExportCheckpoint {
     } else {
       cp.state=JSON.parse(await regular(join(dir,'manifest.json'),32*1024*1024));
       const s=cp.state;
+      s.settings=validateSettings(s.settings);
       if(s.version!==1 || !Array.isArray(s.frames) || !Array.isArray(s.audio) || !Number.isSafeInteger(s.samples) || s.samples<0 || s.frames.length>s.settings.frames) throw Error('Invalid checkpoint manifest');
       let total=0;
       for(let i=0;i<s.frames.length;i++){const b=await cp.read(i);total+=b.length;if(total>MAX_BYTES)throw Error('Checkpoint quota exceeded');}
@@ -48,7 +49,10 @@ export class ExportCheckpoint {
     }
     return cp;
   }
-  constructor(dir){this.dir=dir;this.busy=false;}
+  constructor(dir){this.dir=dir;this.busy=false;
+    /** @type {{version:number,settings:ReturnType<typeof validateSettings>,frames:string[],audio:string[],samples:number,bytes:number}} */
+    this.state={version:1,settings:validateSettings({width:720,height:720,frames:1,fps:24,format:'mp4',audio:false}),frames:[],audio:[],samples:0,bytes:0};
+  }
   async save(){await atomic(join(this.dir,'manifest.json'),JSON.stringify(this.state));}
   async read(i){
     if(!Number.isInteger(i)||i<0||i>=this.state.frames.length)throw Error('Invalid checkpoint index');
