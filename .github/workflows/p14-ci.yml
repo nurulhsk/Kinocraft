@@ -1,0 +1,93 @@
+name: P14 candidate CI
+on:
+  push:
+    branches: [release/p14-candidate]
+  pull_request:
+    branches: [release/p14-candidate]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: p14-ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  validation:
+    if: github.ref == 'refs/heads/release/p14-candidate' || github.base_ref == 'release/p14-candidate'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Install locked dependencies
+        id: install
+        run: npm ci
+      - name: Install FFmpeg (Linux)
+        if: steps.install.outcome == 'success' && runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Install FFmpeg (Windows)
+        if: steps.install.outcome == 'success' && runner.os == 'Windows'
+        run: choco install ffmpeg -y --no-progress
+      - name: Verify media tools
+        if: steps.install.outcome == 'success' && !cancelled()
+        run: |
+          ffmpeg -version
+          ffprobe -version
+      - name: TypeScript validation
+        if: steps.install.outcome == 'success' && !cancelled()
+        run: npm run lint
+      - name: Application regression tests
+        if: steps.install.outcome == 'success' && !cancelled()
+        run: npm test
+      - name: Engine regression tests
+        if: steps.install.outcome == 'success' && !cancelled()
+        shell: bash
+        run: |
+          failed=0
+          for suite in test:export test:recovery test:graphics test:production-tools test:pulsecut-director test:render-safety test:security; do
+            npm run "$suite" || failed=1
+          done
+          exit "$failed"
+      - name: Encoder benchmark
+        if: steps.install.outcome == 'success' && !cancelled()
+        run: npm run benchmark:render
+      - name: Production build
+        id: build
+        if: steps.install.outcome == 'success' && !cancelled()
+        run: npm run build
+      - name: Upload build
+        if: steps.build.outcome == 'success' && !cancelled()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kinocraft-p14-${{ matrix.os }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+  dependency-audit:
+    if: github.ref == 'refs/heads/release/p14-candidate' || github.base_ref == 'release/p14-candidate'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Audit locked dependencies (high and critical gate)
+        run: npm audit --audit-level=high --json > npm-audit.json
+      - name: Upload audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: npm-audit
+          path: npm-audit.json
+          retention-days: 14
