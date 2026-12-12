@@ -1,3 +1,4 @@
+import { createManagedMediaUrl } from '../utils/projectStore';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
@@ -207,7 +208,7 @@ export function VoxScoreModal({
   const handleUploadCustomMusic = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const blobUrl = URL.createObjectURL(file);
+    const blobUrl = createManagedMediaUrl(file);
     setDraft((prev) => ({
       ...prev,
       enabled: true,

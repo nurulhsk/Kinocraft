@@ -1,3 +1,20 @@
+import {ParticleForgePanel} from './ParticleForgePanel';
+import { DepthMotionPanel } from './DepthMotionPanel';
+import { LayerLinkPanel } from './LayerLinkPanel';
+import { TypeMotionPanel } from './TypeMotionPanel';
+import { LayerFontControls } from './LayerFontControls';
+import { showsLayerFontControl } from '../utils/layerFonts';
+import { clipWindow, editClip } from '../utils/layerClips';
+import { AdvancedInspector } from './AdvancedInspector';
+import { normalizeTracks } from '../utils/motionComposer';
+import { normalizePhysics } from '../utils/physicsMotion';
+import { DocumentaryPanel } from './DocumentaryPanel';
+import { PhysicsMotionPanel } from './PhysicsMotionPanel';
+import { MotionComposerPanel } from './MotionComposerPanel';
+import { CameraMotionPanel } from './CameraMotionPanel';
+import { GeoMotionPanel } from './GeoMotionPanel';
+import { DataMotionPanel } from './DataMotionPanel';
+import { SceneBuilderPanel } from './SceneBuilderPanel';
 import { useEffect, useMemo, useState } from 'react';
 import {
   AlignCenterHorizontal,
@@ -47,6 +64,8 @@ interface InspectorPanelProps {
   activeSceneIndex: number;
   scene: Scene;
   selectedElement: CanvasElement | null;
+  sceneLocalTime: number;
+  onSeekSceneTime: (time:number)=>void;
   focusedBridgeToIndex: number | null;
   bridgeFocusTick?: number;
   onSelectBridge: (toSceneIndex: number) => void;
@@ -62,10 +81,11 @@ interface InspectorPanelProps {
     duration?: number
   ) => void;
   onApplyTransitionAll: (transition: CanonicalTransitionType, duration: number) => void;
+  onSmartBridges?: (target?: number) => void;
   onPreviewBridge: (toSceneIndex: number) => void;
   onAddScene: () => void;
   onPreviewMotion: () => void;
-  onAutoFoleyScene: () => void;
+  onAutoFoleyScene: (mode?: 'smart' | 'classic' | 'replace') => void;
   onClearSceneFoley: () => void;
   showCaptions: boolean;
   captionStyle: CaptionStyleConfig;
@@ -239,6 +259,8 @@ export function InspectorPanel({
   activeSceneIndex,
   scene,
   selectedElement,
+  sceneLocalTime,
+  onSeekSceneTime,
   focusedBridgeToIndex,
   bridgeFocusTick,
   onSelectBridge,
@@ -250,6 +272,7 @@ export function InspectorPanel({
   onUpdateScene,
   onApplyBridgeTransition,
   onApplyTransitionAll,
+  onSmartBridges,
   onPreviewBridge,
   onAddScene,
   onPreviewMotion,
@@ -740,6 +763,14 @@ export function InspectorPanel({
                   ))}
                 </select>
               </div>
+              <AdvancedInspector key={`motion-${scene.id}-${selectedElement.id}`} sections={[
+                { id: 'keyframes', title: Object.keys(normalizeTracks(selectedElement.motionTracks)).length ? 'Motion Composer · Keyframes' : '+ Add custom keyframes', content: <MotionComposerPanel key={selectedElement.id} element={selectedElement} duration={scene.duration} time={sceneLocalTime} onChange={motionTracks=>onUpdateElement(selectedElement.id,{motionTracks},true)} onSeek={onSeekSceneTime} /> },
+                ...(showsLayerFontControl(selectedElement.type) && !selectedElement.locked ? [{ id:'typemotion', title:selectedElement.typeMotion?'TypeMotion · Active':'+ Add text animation', content:<TypeMotionPanel element={selectedElement} onChange={typeMotion=>onUpdateElement(selectedElement.id,{typeMotion},true)} onPreview={onPreviewMotion} /> }] : []),
+                ...(!selectedElement.locked ? [{ id:'layerlink', title:selectedElement.layerLink?'LayerLink · Linked':'+ Link to parent layer', content:<LayerLinkPanel scene={scene} element={selectedElement} onChange={layerLink=>onUpdateElement(selectedElement.id,{layerLink},true)} /> }] : []),
+                ...(!selectedElement.locked ? [{id:'depthmotion',title:selectedElement.depthMotion?'DepthMotion · Active':'+ Add depth / parallax',content:<DepthMotionPanel scene={scene} element={selectedElement} onChange={depthMotion=>onUpdateElement(selectedElement.id,{depthMotion},true)} />}]:[]),
+                ...(!selectedElement.locked && selectedElement.type==='shape' ? [{id:'particleforge',title:selectedElement.particleForge?'ParticleForge · Active':'+ Add particle effects',content:<ParticleForgePanel value={selectedElement.particleForge} onChange={particleForge=>onUpdateElement(selectedElement.id,{particleForge},true)} />}]:[]),
+                { id: 'physics', title: normalizePhysics(selectedElement.physicsMotion) ? 'PhysicsMotion · Active' : '+ Add physics motion', content: <PhysicsMotionPanel element={selectedElement} onChange={physicsMotion=>onUpdateElement(selectedElement.id,{physicsMotion},true)} /> },
+              ]} />
             </div>
           ) : (
             <div className="space-y-4">
@@ -761,9 +792,11 @@ export function InspectorPanel({
                 onSelectBridge={onSelectBridge}
                 onApplyTransition={onApplyBridgeTransition}
                 onApplyTransitionAll={onApplyTransitionAll}
+                onSmartBridges={onSmartBridges}
                 onPreviewBridge={onPreviewBridge}
                 onAddScene={onAddScene}
               />
+              <AdvancedInspector key={`camera-${scene.id}`} sections={[{id:'camera',title:scene.cameraMotion?.enabled ? 'CameraMotion · Active' : '+ Add camera motion',content:<CameraMotionPanel scene={scene} onChange={onUpdateScene} />}]} />
             </div>
           )
         ) : selectedElement ? (
@@ -835,7 +868,7 @@ export function InspectorPanel({
             {selectedElement.type !== 'image' &&
               selectedElement.type !== 'shape' &&
               selectedElement.type !== 'graphic-shape' &&
-              selectedElement.type !== 'pattern-visual' && (
+              selectedElement.type !== 'pattern-visual' && selectedElement.type !== 'animated-graphic' && (
                 <div className="space-y-3">
                   {(selectedElement.type === 'metric' ||
                     selectedElement.type === 'stat-pair' ||
@@ -1117,10 +1150,14 @@ export function InspectorPanel({
                 </div>
               )}
 
+              {showsLayerFontControl(selectedElement.type) && (
+                <LayerFontControls key={selectedElement.id} element={selectedElement} onChange={fontFamily => onUpdateElement(selectedElement.id, { fontFamily }, true)} />
+              )}
+
               {selectedElement.type !== 'image' &&
                 selectedElement.type !== 'shape' &&
                 selectedElement.type !== 'graphic-shape' &&
-                selectedElement.type !== 'pattern-visual' && (
+                selectedElement.type !== 'pattern-visual' && selectedElement.type !== 'animated-graphic' && (
                   <div className="pt-1">
                     <div className="flex items-center justify-between text-xs mb-1">
                       <label htmlFor="inspector-fontsize" className="text-[#9AA3B2]">
@@ -1238,6 +1275,44 @@ export function InspectorPanel({
                 </button>
               </div>
             </div>
+            {(selectedElement.type === 'animated-graphic' || selectedElement.clipWindow) && (
+              <AdvancedInspector key={`graphics-${scene.id}-${selectedElement.id}`} sections={[
+                ...(selectedElement.type === 'animated-graphic' ? [{id:'graphic',title:selectedElement.graphicKind?.startsWith('vm-') ? 'VectorMotion settings' : 'Graphic motion settings',content:
+<div className="space-y-3 border-t border-[#252A36] pt-3">
+                <h3 className="text-xs font-semibold text-[#F4F6F8]">Graphic motion</h3>
+                <label className="block text-xs text-[#9AA3B2]">Motion speed: {(selectedElement.graphicSpeed ?? 1).toFixed(2)}×
+                  <input className="w-full" type="range" min={0} max={4} step={0.05} value={selectedElement.graphicSpeed ?? 1}
+                    onChange={e => onUpdateElement(selectedElement.id, {graphicSpeed: Number(e.target.value)}, true)} />
+                </label>
+                {selectedElement.graphicKind?.startsWith('vm-') && (
+                  <div className="space-y-2">
+                    <div className="text-xs font-semibold text-[#F4F6F8]">VectorMotion · independent channels</div>
+                    {(['graphicFlowSpeed', 'graphicMechanismSpeed', 'graphicIntensity'] as const).filter(key => selectedElement.graphicKind !== 'vm-soil-erosion' || key === 'graphicFlowSpeed').filter(key => key !== 'graphicIntensity' || selectedElement.graphicKind !== 'vm-water-treatment').map(key => (
+                      <label key={key} className="block text-xs text-[#9AA3B2]">{key === 'graphicFlowSpeed' ? 'Flow speed' : key === 'graphicMechanismSpeed' ? 'Mechanism speed' : 'Motion amplitude'}: {(selectedElement[key] ?? 1).toFixed(2)}
+                        <input className="w-full" type="range" min={0} max={key === 'graphicIntensity' ? 1 : 4} step={0.05} value={selectedElement[key] ?? 1} onChange={e => onUpdateElement(selectedElement.id, {[key]: Number(e.target.value)}, true)} />
+                      </label>
+                    ))}
+                  </div>
+                )}
+                <label className="flex items-center justify-between text-xs text-[#9AA3B2]">Secondary color
+                  <input type="color" value={selectedElement.secondaryColor || '#f3b866'} onChange={e => onUpdateElement(selectedElement.id, {secondaryColor:e.target.value}, true)} />
+                </label>
+                <button className="text-xs text-[#CBD5E1] border border-[#252A36] rounded px-2 py-1" onClick={()=>onUpdateElement(selectedElement.id,{graphicSpeed:1,graphicFlowSpeed:1,graphicMechanismSpeed:1,graphicIntensity:1,secondaryColor:'#f3b866'},true)}>Reset motion settings</button>
+              </div>}] : []),
+                ...(selectedElement.type === 'animated-graphic' && selectedElement.graphicKind?.startsWith('sb-') ? [{id:'sb',title:'SceneBuilder settings',content:<SceneBuilderPanel key={selectedElement.id} element={selectedElement} onChange={sceneParts=>onUpdateElement(selectedElement.id,{sceneParts},true)} />}] : []),
+                ...(selectedElement.type === 'animated-graphic' && selectedElement.graphicKind?.startsWith('dm-') ? [{id:'dm',title:'DataMotion settings',content:<DataMotionPanel key={selectedElement.id} element={selectedElement} onChange={dataMotion=>onUpdateElement(selectedElement.id,{dataMotion},true)} />}] : []),
+                ...(selectedElement.type === 'animated-graphic' && selectedElement.graphicKind?.startsWith('gm-') ? [{id:'gm',title:'GeoMotion settings',content:<GeoMotionPanel key={selectedElement.id} element={selectedElement} onChange={geoMotion=>onUpdateElement(selectedElement.id,{geoMotion},true)} />}] : []),
+                ...(selectedElement.type === 'animated-graphic' && selectedElement.graphicKind?.startsWith('ds-') ? [{id:'ds',title:'Documentary settings',content:<DocumentaryPanel key={selectedElement.id} element={selectedElement} onChange={documentary=>onUpdateElement(selectedElement.id,{documentary},true)} />}] : []),
+                ...(selectedElement.clipWindow ? [{id:'timing',title:'Layer timing · Active',content:
+                  <fieldset disabled={selectedElement.locked} className="space-y-2 min-w-0">
+                    {(['start','end'] as const).map(edge => <label key={`${edge}-${JSON.stringify(selectedElement.clipWindow)}-${scene.duration}`} className="block text-xs text-[#9AA3B2]">{edge === 'start' ? 'Start time (s)' : 'End time (s)'}
+                      <input type="number" step="0.001" min={0} max={scene.duration} defaultValue={clipWindow(selectedElement,scene.duration)[edge]} className="w-full rounded bg-[#0F1115] border border-[#2A303E] p-2 text-xs text-[#F4F6F8]" onBlur={e=>{const w=clipWindow(selectedElement,scene.duration);const value=e.currentTarget.valueAsNumber;if(!Number.isFinite(value)){e.currentTarget.value=String(w[edge]);return;}const next=editClip(w,edge,value-w[edge],scene.duration);e.currentTarget.value=String(next[edge]);if(next.start!==w.start||next.end!==w.end)onUpdateElement(selectedElement.id,{clipWindow:next},true);}} onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur();}} />
+                    </label>)}
+                    <p className="text-xs text-[#9AA3B2]">Duration: {(clipWindow(selectedElement,scene.duration).end-clipWindow(selectedElement,scene.duration).start).toFixed(3)}s</p>
+                    <button type="button" className="text-xs text-[#CBD5E1] border border-[#252A36] rounded px-2 py-1" onClick={()=>onUpdateElement(selectedElement.id,{clipWindow:undefined},true)}>Restore full scene duration</button>
+                  </fieldset>}] : []),
+              ]} />
+            )}
           </>
         ) : (
           /* Scene Properties when no element is selected */
@@ -1287,6 +1362,7 @@ export function InspectorPanel({
                 onSelectBridge={onSelectBridge}
                 onApplyTransition={onApplyBridgeTransition}
                 onApplyTransitionAll={onApplyTransitionAll}
+                onSmartBridges={onSmartBridges}
                 onPreviewBridge={onPreviewBridge}
                 onAddScene={onAddScene}
               />
@@ -1563,6 +1639,7 @@ export function InspectorPanel({
                 })}
               </div>
             </div>
+            <AdvancedInspector key={`camera-${scene.id}`} sections={[{id:'camera',title:scene.cameraMotion?.enabled ? 'CameraMotion · Active' : '+ Add camera motion',content:<CameraMotionPanel scene={scene} onChange={onUpdateScene} />}]} />
           </>
         )}
       </div>

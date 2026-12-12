@@ -1,0 +1,191 @@
+TAP version 13
+# (node:235899) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:235899) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: disabled projects unchanged
+ok 1 - disabled projects unchanged
+  ---
+  duration_ms: 4.882218
+  type: 'test'
+  ...
+# Subtest: speech reduces music and foley but not narration
+ok 2 - speech reduces music and foley but not narration
+  ---
+  duration_ms: 0.65166
+  type: 'test'
+  ...
+# Subtest: no fabricated speech with missing voice
+ok 3 - no fabricated speech with missing voice
+  ---
+  duration_ms: 0.252701
+  type: 'test'
+  ...
+# Subtest: no speech outside track
+ok 4 - no speech outside track
+  ---
+  duration_ms: 0.199704
+  type: 'test'
+  ...
+# Subtest: voice only zeroes accompaniment
+ok 5 - voice only zeroes accompaniment
+  ---
+  duration_ms: 0.382237
+  type: 'test'
+  ...
+# Subtest: invalid controls sanitized
+ok 6 - invalid controls sanitized
+  ---
+  duration_ms: 0.315552
+  type: 'test'
+  ...
+# Subtest: music adjustment does not mutate original reaction
+ok 7 - music adjustment does not mutate original reaction
+  ---
+  duration_ms: 0.476165
+  type: 'test'
+  ...
+# Subtest: muted voice does not trigger extra duck
+ok 8 - muted voice does not trigger extra duck
+  ---
+  duration_ms: 2.800642
+  type: 'test'
+  ...
+# (node:235900) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:235900) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: FOLEY_PRESETS provides 112 distinct procedural foley presets across 11 categories
+ok 9 - FOLEY_PRESETS provides 112 distinct procedural foley presets across 11 categories
+  ---
+  duration_ms: 1.370571
+  type: 'test'
+  ...
+# Subtest: computeLayerPhysicsAudioProfile couples stereo pan to X position and body pitch to element size
+ok 10 - computeLayerPhysicsAudioProfile couples stereo pan to X position and body pitch to element size
+  ---
+  duration_ms: 13.837889
+  type: 'test'
+  ...
+# Subtest: computeLayerPhysicsAudioProfile couples Bounce, Elastic, and Typewriter physics accurately
+ok 11 - computeLayerPhysicsAudioProfile couples Bounce, Elastic, and Typewriter physics accurately
+  ---
+  duration_ms: 0.470633
+  type: 'test'
+  ...
+# Subtest: collectFoleyCuesInWindow fires enter, exit, and loop-pulse cues deterministically without hidden layers
+ok 12 - collectFoleyCuesInWindow fires enter, exit, and loop-pulse cues deterministically without hidden layers
+  ---
+  duration_ms: 1.321481
+  type: 'test'
+  ...
+# Subtest: legacyScoreSceneFoley assigns original sounds to every layer immutably
+ok 13 - legacyScoreSceneFoley assigns original sounds to every layer immutably
+  ---
+  duration_ms: 0.517171
+  type: 'test'
+  ...
+# Subtest: recent global Foley cues span short scenes without replaying stale events
+ok 14 - recent global Foley cues span short scenes without replaying stale events
+  ---
+  duration_ms: 13.590165
+  type: 'test'
+  ...
+# Subtest: smart scorer respects graphic context, silence, timing and existing manual settings
+ok 15 - smart scorer respects graphic context, silence, timing and existing manual settings
+  ---
+  duration_ms: 2.182885
+  type: 'test'
+  ...
+# Subtest: smart gravity cue is placed at clip-relative first impact, not entrance
+ok 16 - smart gravity cue is placed at clip-relative first impact, not entrance
+  ---
+  duration_ms: 35.093852
+  type: 'test'
+  ...
+# Subtest: smart scoring preserves muted and locked effects, attenuates caption intervals and explicitly rescores templates
+ok 17 - smart scoring preserves muted and locked effects, attenuates caption intervals and explicitly rescores templates
+  ---
+  duration_ms: 1.122289
+  type: 'test'
+  ...
+# (node:235901) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:235901) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: 100 new sound recipes produce unique, finite, bounded, non-silent deterministic PCM
+ok 18 - 100 new sound recipes produce unique, finite, bounded, non-silent deterministic PCM
+  ---
+  duration_ms: 1500.645807
+  type: 'test'
+  ...
+# (node:235968) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:235968) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: silence and reflective narration suppress new effects
+ok 19 - silence and reflective narration suppress new effects
+  ---
+  duration_ms: 2.283659
+  type: 'test'
+  ...
+# Subtest: ordinary narration uses one cue, explicit action may use two
+ok 20 - ordinary narration uses one cue, explicit action may use two
+  ---
+  duration_ms: 0.530007
+  type: 'test'
+  ...
+# Subtest: existing cues survive silence without mutation
+ok 21 - existing cues survive silence without mutation
+  ---
+  duration_ms: 0.453368
+  type: 'test'
+  ...
+# Subtest: ordinary scene delegates to existing scorer
+ok 22 - ordinary scene delegates to existing scorer
+  ---
+  duration_ms: 1.685927
+  type: 'test'
+  ...
+# (node:235991) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:235991) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: VOXSCORE_PROFILES defines 5 distinct voice-reactive music profiles with valid acoustic ranges
+ok 23 - VOXSCORE_PROFILES defines 5 distinct voice-reactive music profiles with valid acoustic ranges
+  ---
+  duration_ms: 0.942332
+  type: 'test'
+  ...
+# Subtest: computeVoxScoreReactionAtTime ducks music and carves 2.2kHz vocal pocket during speech, then blooms during pauses
+ok 24 - computeVoxScoreReactionAtTime ducks music and carves 2.2kHz vocal pocket during speech, then blooms during pauses
+  ---
+  duration_ms: 1.034203
+  type: 'test'
+  ...
+# Subtest: predictive lookahead ducks music BEFORE speech onset and auto-sheds lead melody stem
+ok 25 - predictive lookahead ducks music BEFORE speech onset and auto-sheds lead melody stem
+  ---
+  duration_ms: 0.368093
+  type: 'test'
+  ...
+# Subtest: fade-in, fade-out, reactive bypass, and timeline automation curve generation work accurately
+ok 26 - fade-in, fade-out, reactive bypass, and timeline automation curve generation work accurately
+  ---
+  duration_ms: 2.228651
+  type: 'test'
+  ...
+1..26
+# tests 26
+# suites 0
+# pass 26
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3350.03483

@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {inspectPulseAudio,inspectProjectAudio} from './pulseAudioValidation';
+import type {Scene,VideoProject,CanvasElement} from '../types/studio';
+const scene={id:'s',duration:4,elements:[]} as unknown as Scene;
+const project={audioVolume:1,audioMuted:false,scenes:[scene]} as VideoProject;
+test('clean configuration',()=>{assert.deepEqual(inspectPulseAudio([scene]),[]);assert.deepEqual(inspectProjectAudio(project),[]);});
+test('invalid duration and gain are advisory',()=>{assert.equal(inspectPulseAudio([{...scene,duration:NaN}])[0].code,'audio-invalid-duration');assert.deepEqual(inspectProjectAudio({...project,audioVolume:2}),['audio-invalid-project-gain']);});
+test('invalid Foley is reported without mutation',()=>{const s={...scene,elements:[{id:'e',soundFx:{enabled:true,volume:2}} as CanvasElement]};const before=JSON.stringify(s);assert.equal(inspectPulseAudio([s])[0].code,'audio-invalid-foley');assert.equal(JSON.stringify(s),before);});
+test('missing custom source and muted master',()=>{const p={...project,backgroundMusic:{enabled:true,source:'custom',baseVolume:.2,duckDepth:.3,pauseBloom:.1},audioMaster:{enabled:true,voice:1,music:1,foley:1,musicDuck:0,foleyDuck:0,headroom:0}} as VideoProject;assert.deepEqual(inspectProjectAudio(p),['audio-missing-music-source','audio-master-silent']);});

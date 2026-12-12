@@ -1,0 +1,74 @@
+TAP version 13
+# (node:110438) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:110438) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: same ready node avoids repeated decode
+ok 1 - same ready node avoids repeated decode
+  ---
+  duration_ms: 14.030353
+  type: 'test'
+  ...
+# Subtest: changed source or incomplete image invalidates
+ok 2 - changed source or incomplete image invalidates
+  ---
+  duration_ms: 0.345711
+  type: 'test'
+  ...
+# Subtest: new nodes and new export caches are independent
+ok 3 - new nodes and new export caches are independent
+  ---
+  duration_ms: 0.397012
+  type: 'test'
+  ...
+# Subtest: failed decode is never cached
+ok 4 - failed decode is never cached
+  ---
+  duration_ms: 1.031482
+  type: 'test'
+  ...
+# (node:110439) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:110439) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: static visual survives time and callback updates
+ok 5 - static visual survives time and callback updates
+  ---
+  duration_ms: 6.133993
+  type: 'test'
+  ...
+# Subtest: animation time is not ignored for animated graphics or unknown types
+ok 6 - animation time is not ignored for animated graphics or unknown types
+  ---
+  duration_ms: 0.726477
+  type: 'test'
+  ...
+# Subtest: changed element, text or scale invalidates
+ok 7 - changed element, text or scale invalidates
+  ---
+  duration_ms: 0.626191
+  type: 'test'
+  ...
+# Subtest: editing always refreshes callbacks and entering/leaving edit invalidates
+ok 8 - editing always refreshes callbacks and entering/leaving edit invalidates
+  ---
+  duration_ms: 0.994168
+  type: 'test'
+  ...
+# Subtest: sort preserves stable ties and original project array
+ok 9 - sort preserves stable ties and original project array
+  ---
+  duration_ms: 7.794119
+  type: 'test'
+  ...
+1..9
+# tests 9
+# suites 0
+# pass 9
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1150.445066

@@ -1,0 +1,112 @@
+TAP version 13
+# Subtest: exact timestamps and final partial batch
+ok 1 - exact timestamps and final partial batch
+  ---
+  duration_ms: 5.834203
+  type: 'test'
+  ...
+# Subtest: invalid batch sizes and order rejected
+ok 2 - invalid batch sizes and order rejected
+  ---
+  duration_ms: 1.183529
+  type: 'test'
+  ...
+# Subtest: cancellation after capture prevents encoding
+ok 3 - cancellation after capture prevents encoding
+  ---
+  duration_ms: 0.396366
+  type: 'test'
+  ...
+# Subtest: encoder failure stops subsequent capture
+ok 4 - encoder failure stops subsequent capture
+  ---
+  duration_ms: 0.271061
+  type: 'test'
+  ...
+# Subtest: parallel captures finish out of order but encode in order
+ok 5 - parallel captures finish out of order but encode in order
+  ---
+  duration_ms: 46.638912
+  type: 'test'
+  ...
+# Subtest: failed parallel group writes no frames
+ok 6 - failed parallel group writes no frames
+  ---
+  duration_ms: 0.984465
+  type: 'test'
+  ...
+# Subtest: uniform black flagged
+ok 7 - uniform black flagged
+  ---
+  duration_ms: 4.342328
+  type: 'test'
+  ...
+# Subtest: high contrast not flagged
+ok 8 - high contrast not flagged
+  ---
+  duration_ms: 0.395785
+  type: 'test'
+  ...
+# Subtest: sampling bounded and includes endpoints
+ok 9 - sampling bounded and includes endpoints
+  ---
+  duration_ms: 14.441295
+  type: 'test'
+  ...
+# Subtest: scene samples include short scenes and stay within scene boundaries
+ok 10 - scene samples include short scenes and stay within scene boundaries
+  ---
+  duration_ms: 0.441563
+  type: 'test'
+  ...
+# Subtest: long projects have bounded evenly distributed samples
+ok 11 - long projects have bounded evenly distributed samples
+  ---
+  duration_ms: 0.93327
+  type: 'test'
+  ...
+# Subtest: sub-frame scenes without rendered frames are skipped
+ok 12 - sub-frame scenes without rendered frames are skipped
+  ---
+  duration_ms: 0.242999
+  type: 'test'
+  ...
+# Subtest: only eligible generated text
+ok 13 - only eligible generated text
+  ---
+  duration_ms: 1.043973
+  type: 'test'
+  ...
+# Subtest: strict improvement
+ok 14 - strict improvement
+  ---
+  duration_ms: 0.363437
+  type: 'test'
+  ...
+# Subtest: candidate accepted
+ok 15 - candidate accepted
+  ---
+  duration_ms: 3.894997
+  type: 'test'
+  ...
+# Subtest: candidate rolled back
+ok 16 - candidate rolled back
+  ---
+  duration_ms: 0.314966
+  type: 'test'
+  ...
+# Subtest: budget and cancellation
+ok 17 - budget and cancellation
+  ---
+  duration_ms: 1.029151
+  type: 'test'
+  ...
+1..17
+# tests 17
+# suites 0
+# pass 17
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 124.5889

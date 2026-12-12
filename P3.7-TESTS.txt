@@ -1,0 +1,82 @@
+TAP version 13
+# Subtest: valid example
+ok 1 - valid example
+  ---
+  duration_ms: 3.103585
+  type: 'test'
+  ...
+# Subtest: reject invalid timing
+ok 2 - reject invalid timing
+  ---
+  duration_ms: 0.685148
+  type: 'test'
+  ...
+# Subtest: reject invalid motion
+ok 3 - reject invalid motion
+  ---
+  duration_ms: 0.811656
+  type: 'test'
+  ...
+# Subtest: deterministic seeking
+ok 4 - deterministic seeking
+  ---
+  duration_ms: 0.389187
+  type: 'test'
+  ...
+# Subtest: validated argument vector
+ok 5 - validated argument vector
+  ---
+  duration_ms: 3.108717
+  type: 'test'
+  ...
+# Subtest: text stays stdin data
+ok 6 - text stays stdin data
+  ---
+  duration_ms: 0.442658
+  type: 'test'
+  ...
+# Subtest: process success and failure
+ok 7 - process success and failure
+  ---
+  duration_ms: 97.459449
+  type: 'test'
+  ...
+# Subtest: process timeout and cancellation
+ok 8 - process timeout and cancellation
+  ---
+  duration_ms: 52.540089
+  type: 'test'
+  ...
+# Subtest: invalid request rejected before engine launch
+ok 9 - invalid request rejected before engine launch
+  ---
+  duration_ms: 2.925788
+  type: 'test'
+  ...
+# Subtest: HyperFrames export uses safe generated markup and local GSAP
+ok 10 - HyperFrames export uses safe generated markup and local GSAP
+  ---
+  duration_ms: 2.796286
+  type: 'test'
+  ...
+# Subtest: frame clock endpoints and invalid input
+ok 11 - frame clock endpoints and invalid input
+  ---
+  duration_ms: 1.817039
+  type: 'test'
+  ...
+# Subtest: unwired engines are never reported active
+ok 12 - unwired engines are never reported active
+  ---
+  duration_ms: 7.714074
+  type: 'test'
+  ...
+1..12
+# tests 12
+# suites 0
+# pass 12
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 260.993483

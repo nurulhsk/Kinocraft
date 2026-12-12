@@ -1,0 +1,178 @@
+TAP version 13
+# Subtest: short
+ok 1 - short
+  ---
+  duration_ms: 6.33575
+  type: 'test'
+  ...
+# Subtest: chapter
+ok 2 - chapter
+  ---
+  duration_ms: 0.661131
+  type: 'test'
+  ...
+# Subtest: urgent
+ok 3 - urgent
+  ---
+  duration_ms: 0.203927
+  type: 'test'
+  ...
+# Subtest: chart reveal
+ok 4 - chart reveal
+  ---
+  duration_ms: 0.42314
+  type: 'test'
+  ...
+# Subtest: consecutive charts
+ok 5 - consecutive charts
+  ---
+  duration_ms: 0.363572
+  type: 'test'
+  ...
+# Subtest: vertical motion
+ok 6 - vertical motion
+  ---
+  duration_ms: 0.233501
+  type: 'test'
+  ...
+# Subtest: horizontal motion
+ok 7 - horizontal motion
+  ---
+  duration_ms: 0.374657
+  type: 'test'
+  ...
+# Subtest: detail
+ok 8 - detail
+  ---
+  duration_ms: 0.179988
+  type: 'test'
+  ...
+# Subtest: photo continuity
+ok 9 - photo continuity
+  ---
+  duration_ms: 0.851138
+  type: 'test'
+  ...
+# Subtest: medium change
+ok 10 - medium change
+  ---
+  duration_ms: 0.52113
+  type: 'test'
+  ...
+# Subtest: new subject
+ok 11 - new subject
+  ---
+  duration_ms: 0.411023
+  type: 'test'
+  ...
+# Subtest: text density
+ok 12 - text density
+  ---
+  duration_ms: 0.246562
+  type: 'test'
+  ...
+# Subtest: hidden chart
+ok 13 - hidden chart
+  ---
+  duration_ms: 0.1352
+  type: 'test'
+  ...
+# Subtest: contrast
+ok 14 - contrast
+  ---
+  duration_ms: 0.16078
+  type: 'test'
+  ...
+# Subtest: Hindi chapter
+ok 15 - Hindi chapter
+  ---
+  duration_ms: 1.185515
+  type: 'test'
+  ...
+# Subtest: Bengali urgency
+ok 16 - Bengali urgency
+  ---
+  duration_ms: 0.238748
+  type: 'test'
+  ...
+# Subtest: caption timing limits duration
+ok 17 - caption timing limits duration
+  ---
+  duration_ms: 0.319145
+  type: 'test'
+  ...
+# Subtest: late captions allow longer duration
+ok 18 - late captions allow longer duration
+  ---
+  duration_ms: 0.10967
+  type: 'test'
+  ...
+# Subtest: repeat dynamic softened
+ok 19 - repeat dynamic softened
+  ---
+  duration_ms: 0.100825
+  type: 'test'
+  ...
+# Subtest: manual protected and first scene untouched; no timing mutation
+ok 20 - manual protected and first scene untouched; no timing mutation
+  ---
+  duration_ms: 0.217228
+  type: 'test'
+  ...
+# Subtest: selected bridge may explicitly replace manual
+ok 21 - selected bridge may explicitly replace manual
+  ---
+  duration_ms: 0.119742
+  type: 'test'
+  ...
+# Subtest: camera movement avoids competing animation
+ok 22 - camera movement avoids competing animation
+  ---
+  duration_ms: 0.097518
+  type: 'test'
+  ...
+# Subtest: single scene untouched
+ok 23 - single scene untouched
+  ---
+  duration_ms: 0.084338
+  type: 'test'
+  ...
+# Subtest: TRANSITION_GALLERY_ITEMS defines 8 distinct visual transitions including Dissolve, Slide, and Zoom
+ok 24 - TRANSITION_GALLERY_ITEMS defines 8 distinct visual transitions including Dissolve, Slide, and Zoom
+  ---
+  duration_ms: 1.574951
+  type: 'test'
+  ...
+# Subtest: normalizeTransitionType maps legacy fade to dissolve and getTransitionDuration clamps cleanly
+ok 25 - normalizeTransitionType maps legacy fade to dissolve and getTransitionDuration clamps cleanly
+  ---
+  duration_ms: 0.342944
+  type: 'test'
+  ...
+# Subtest: getSceneBridges lists every adjacent two-scene bridge mapped to the incoming scene
+ok 26 - getSceneBridges lists every adjacent two-scene bridge mapped to the incoming scene
+  ---
+  duration_ms: 0.377488
+  type: 'test'
+  ...
+# Subtest: resolveInspectorBridge selects outgoing bridge on Scene 1, supports In/Out on middle scenes, and respects focused bridge
+ok 27 - resolveInspectorBridge selects outgoing bridge on Scene 1, supports In/Out on middle scenes, and respects focused bridge
+  ---
+  duration_ms: 0.790126
+  type: 'test'
+  ...
+# Subtest: computeBridgeTransitionFrames produces distinct outgoing and incoming frames for each transition
+ok 28 - computeBridgeTransitionFrames produces distinct outgoing and incoming frames for each transition
+  ---
+  duration_ms: 0.918163
+  type: 'test'
+  ...
+1..28
+# tests 28
+# suites 0
+# pass 28
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 125.648554

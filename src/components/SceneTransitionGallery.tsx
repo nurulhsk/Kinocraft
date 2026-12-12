@@ -1,3 +1,4 @@
+import { recommendSmartBridge } from '../utils/smartBridge';
 import { ArrowRight, Layers, Play, Plus, Sparkles } from 'lucide-react';
 import type { Scene } from '../types/studio';
 import {
@@ -20,6 +21,7 @@ interface SceneTransitionGalleryProps {
     duration?: number
   ) => void;
   onApplyTransitionAll: (transition: CanonicalTransitionType, duration: number) => void;
+  onSmartBridges?: (target?: number) => void;
   onPreviewBridge: (toSceneIndex: number) => void;
   onAddScene: () => void;
 }
@@ -188,6 +190,7 @@ export function SceneTransitionGallery({
   onSelectBridge,
   onApplyTransition,
   onApplyTransitionAll,
+  onSmartBridges,
   onPreviewBridge,
   onAddScene,
 }: SceneTransitionGalleryProps) {
@@ -226,6 +229,7 @@ export function SceneTransitionGallery({
   const { bridge } = resolved;
   const activeTransition = normalizeTransitionType(bridge.toScene.transition);
   const activeDuration = getTransitionDuration(bridge.toScene);
+  const suggestion = recommendSmartBridge(bridge.fromScene,bridge.toScene,bridge.bridgeIndex>0?bridges[bridge.bridgeIndex-1].transition:undefined);
 
   return (
     <div
@@ -288,6 +292,20 @@ export function SceneTransitionGallery({
           </span>
         </div>
       </div>
+
+      {onSmartBridges && <details className="rounded-xl border border-[#2C3344] bg-[#0F1117] p-2.5 text-xs text-[#CBD5E1]">
+        <summary className="cursor-pointer font-semibold text-[#F4F6F8]">Smart Bridge Director</summary>
+        <div className="mt-2 space-y-2">
+          <div className="flex justify-between gap-2"><span>Recommended: {TRANSITION_GALLERY_ITEMS.find(item=>item.id===suggestion.transition)?.label}</span><span className="font-mono">{suggestion.duration.toFixed(2)}s</span></div>
+          <p className="text-[11px] text-[#9AA3B2]">{suggestion.reason}</p>
+          <p className="text-[10px] text-[#9AA3B2]">{bridge.toScene.transitionSource==='manual'?'Manual selection protected from bulk scoring.':bridge.toScene.transitionSource==='smart'?'Smart-scored bridge.':'Existing bridge (unmarked).'}</p>
+          <div className="grid grid-cols-2 gap-1.5">
+            <button type="button" className="rounded-lg bg-[#FF5722] px-2 py-2 text-white font-semibold" onClick={()=>onSmartBridges(bridge.toSceneIndex)}>Smart Bridge</button>
+            <button type="button" className="rounded-lg bg-[#1D222D] border border-[#2C3344] px-2 py-2" onClick={()=>onSmartBridges()}>Smart All</button>
+          </div>
+          <p className="text-[10px] text-[#9AA3B2]">Offline analysis of scene text, graphic types, motion and timing. No change to scene lengths.</p>
+        </div>
+      </details>}
 
       {/* Visual Transition Gallery Grid */}
       <div

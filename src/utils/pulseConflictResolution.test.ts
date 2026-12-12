@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {resolvePulseConflicts} from './pulseConflictResolution';
+import type {Scene,CanvasElement} from '../types/studio';
+const e={id:'a',label:'AssetVault · Forest',type:'image',x:12,y:12,width:76,height:68,clipWindow:{start:0,end:5}} as CanvasElement;
+const s={id:'s',duration:5,elements:[e],cameraMotion:{enabled:true,from:{x:50,y:50,zoom:1},to:{x:50,y:50,zoom:1.05},start:10,end:95,easing:'smooth'}} as Scene;
+test('compatible camera preserved',()=>assert.equal(resolvePulseConflicts([s]).scenes[0],s));
+test('final layout clipping suppresses camera only',()=>{const a={...s,elements:[{...e,x:0}]};const r=resolvePulseConflicts([a]);assert.deepEqual(r.suppressedCameraIds,['s']);assert.equal(r.scenes[0].cameraMotion,undefined);assert.equal(r.scenes[0].elements,a.elements);assert.ok(a.cameraMotion);});
+test('semantic tracks win over camera',()=>{const a={...s,elements:[{...e,motionTracks:{scale:[{at:0,value:1,easing:'linear' as const}]}}]};assert.equal(resolvePulseConflicts([a]).scenes[0].cameraMotion,undefined);});
+test('multiple visuals and native exit block camera',()=>{for(const elements of [[e,e],[{...e,exitAnimation:'fade-out' as const}]])assert.equal(resolvePulseConflicts([{...s,elements}]).scenes[0].cameraMotion,undefined);});
+test('disabled camera and no camera untouched',()=>{const a={...s,cameraMotion:undefined};assert.equal(resolvePulseConflicts([a]).scenes[0],a);});

@@ -1,0 +1,10 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {learnPulseCorrection,preferredPulseEntrance,readPulsePreferences} from './pulsePreferences';
+import type {CanvasElement} from '../types/studio';
+const target={id:'s-directed-0',label:'AssetVault · Tree',type:'vector-icon',animation:'slide-up'} as CanvasElement;
+const order:CanvasElement['animation'][]=['slide-up','zoom-in','pop'];
+test('opt-in and three corrections required',()=>{let p={enabled:false,counts:{}};assert.equal(learnPulseCorrection(p,target,{animation:'pop'}),p);p={...p,enabled:true};for(let i=0;i<3;i++){assert.equal(preferredPulseEntrance(p,target.type,order,[],false),'slide-up');p=learnPulseCorrection(p,target,{animation:'pop'});}assert.equal(preferredPulseEntrance(p,target.type,order,[],false),'pop');assert.equal(preferredPulseEntrance(p,target.type,order,[],true),'slide-up');assert.equal(preferredPulseEntrance(p,target.type,order,['pop'],false),'slide-up');});
+test('ignores unrelated edits and non-directed layers',()=>{const p={enabled:true,counts:{}};assert.equal(learnPulseCorrection(p,target,{x:10}),p);assert.equal(learnPulseCorrection(p,{...target,id:'manual'},{animation:'pop'}),p);assert.equal(learnPulseCorrection(p,target,{animation:'slide-up'}),p);});
+test('storage unavailable safely defaults',()=>assert.deepEqual(readPulsePreferences(),{enabled:false,counts:{}}));
+test('correction away from a learned entrance reduces its evidence',()=>{const p={enabled:true,counts:{'vector-icon:pop':3}};const next=learnPulseCorrection(p,{...target,animation:'pop'},{animation:'zoom-in'});assert.equal(next.counts['vector-icon:pop'],2);assert.equal(next.counts['vector-icon:zoom-in'],1);assert.equal(preferredPulseEntrance(next,target.type,order,[],false),'slide-up');assert.equal(p.counts['vector-icon:pop'],3);});

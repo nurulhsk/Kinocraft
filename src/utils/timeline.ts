@@ -1,3 +1,4 @@
+import { sceneDurationSec } from './subtitles';
 import type { AspectRatio, CanvasElement, MotionEasing, Scene } from '../types/studio';
 
 export interface ScenePlaybackSlice {
@@ -21,7 +22,7 @@ export interface AnimationFrameState {
  * Computes total duration across all scenes in seconds.
  */
 export function getTotalDuration(scenes: Scene[]): number {
-  return scenes.reduce((sum, scene) => sum + Math.max(0.5, scene.duration), 0);
+  return scenes.reduce((sum, scene) => sum + sceneDurationSec(scene), 0);
 }
 
 /**
@@ -31,7 +32,7 @@ export function getSceneStartTime(scenes: Scene[], targetIndex: number): number 
   let elapsed = 0;
   const clamped = Math.max(0, Math.min(targetIndex, scenes.length - 1));
   for (let i = 0; i < clamped; i++) {
-    elapsed += Math.max(0.5, scenes[i].duration);
+    elapsed += sceneDurationSec(scenes[i]);
   }
   return elapsed;
 }
@@ -40,25 +41,34 @@ export function getSceneStartTime(scenes: Scene[], targetIndex: number): number 
  * Resolves which scene is active at a given global timeline timestamp.
  */
 export function getSceneAtTime(scenes: Scene[], timeSec: number): ScenePlaybackSlice | null {
-  if (scenes.length === 0) return null;
-  const total = getTotalDuration(scenes);
-  const clampedTime = Math.max(0, Math.min(timeSec, total));
+  return createTimelineIndex(scenes).at(timeSec);
+}
 
-  let cursor = 0;
-  for (let i = 0; i < scenes.length; i++) {
-    const dur = Math.max(0.5, scenes[i].duration);
-    if (clampedTime < cursor + dur || i === scenes.length - 1) {
-      const localTime = Math.max(0, Math.min(dur, clampedTime - cursor));
-      return {
-        sceneIndex: i,
-        scene: scenes[i],
-        localTime,
-        progress: Math.min(1, localTime / dur),
-      };
-    }
-    cursor += dur;
-  }
-  return null;
+/** Snapshot index for an immutable scene list. Rebuild when scenes change. */
+export function createTimelineIndex(scenes: Scene[]) {
+  const durations = scenes.map(sceneDurationSec);
+  const starts = [0];
+  for (const duration of durations) starts.push(starts[starts.length - 1] + duration);
+  const total = starts[starts.length - 1];
+  return {
+    total,
+    start(index: number) {
+      return starts[Math.max(0, Math.min(index, scenes.length - 1))];
+    },
+    at(timeSec: number): ScenePlaybackSlice | null {
+      if (!scenes.length) return null;
+      const time = Math.max(0, Math.min(Number.isNaN(timeSec) ? 0 : timeSec, total));
+      let lo = 0, hi = scenes.length - 1;
+      while (lo < hi) {
+        const mid = Math.floor((lo + hi) / 2);
+        if (time < starts[mid + 1]) hi = mid;
+        else lo = mid + 1;
+      }
+      const duration = durations[lo];
+      const localTime = Math.max(0, Math.min(duration, time - starts[lo]));
+      return { sceneIndex: lo, scene: scenes[lo], localTime, progress: Math.min(1, localTime / duration) };
+    },
+  };
 }
 
 /**

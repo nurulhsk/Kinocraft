@@ -1,0 +1,82 @@
+TAP version 13
+# Subtest: local navigation
+ok 1 - local navigation
+  ---
+  duration_ms: 2.410991
+  type: 'test'
+  ...
+# Subtest: same origin
+ok 2 - same origin
+  ---
+  duration_ms: 0.262159
+  type: 'test'
+  ...
+# Subtest: renderer loopback
+ok 3 - renderer loopback
+  ---
+  duration_ms: 0.087081
+  type: 'test'
+  ...
+# Subtest: mapped peer
+ok 4 - mapped peer
+  ---
+  duration_ms: 0.078577
+  type: 'test'
+  ...
+# Subtest: rebinding host
+ok 5 - rebinding host
+  ---
+  duration_ms: 1.357027
+  type: 'test'
+  ...
+# Subtest: remote peer
+ok 6 - remote peer
+  ---
+  duration_ms: 0.109703
+  type: 'test'
+  ...
+# Subtest: cross site
+ok 7 - cross site
+  ---
+  duration_ms: 0.075774
+  type: 'test'
+  ...
+# Subtest: different port
+ok 8 - different port
+  ---
+  duration_ms: 0.066023
+  type: 'test'
+  ...
+# Subtest: opaque origin
+ok 9 - opaque origin
+  ---
+  duration_ms: 1.271038
+  type: 'test'
+  ...
+# Subtest: missing host
+ok 10 - missing host
+  ---
+  duration_ms: 0.426997
+  type: 'test'
+  ...
+# Subtest: malformed host
+ok 11 - malformed host
+  ---
+  duration_ms: 0.166974
+  type: 'test'
+  ...
+# Subtest: https mismatch
+ok 12 - https mismatch
+  ---
+  duration_ms: 0.074612
+  type: 'test'
+  ...
+1..12
+# tests 12
+# suites 0
+# pass 12
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 228.182859

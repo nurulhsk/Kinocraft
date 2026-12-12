@@ -1,3 +1,4 @@
+import { cueSceneSpans, type SubtitleCue } from './subtitles';
 import type {
   CanvasElement,
   DetectedBeat,
@@ -72,6 +73,7 @@ export interface PulseCutSettings {
   variationSeed?: number;
   manualCutsSec?: number[];
   removedCutsSec?: number[];
+  subtitleCues?: SubtitleCue[];
 }
 
 export interface SceneSegmentBlueprint {
@@ -628,7 +630,8 @@ export function analyzeVoiceoverToBlueprints(
     settings.minPauseMs,
     settings.beatSensitivity
   );
-  const totalSec = Math.max(1.2, profile.durationSec);
+  const timedSpans = settings.subtitleCues?.length ? cueSceneSpans(settings.subtitleCues, profile.durationSec) : undefined;
+  const totalSec = timedSpans ? profile.durationSec : Math.max(1.2, profile.durationSec);
   const acousticSeed = computeAcousticFingerprint(
     profile,
     settings.audioName,
@@ -650,7 +653,7 @@ export function analyzeVoiceoverToBlueprints(
 
   const candidates: CandidateCut[] = [];
 
-  for (const pause of pauses) {
+  if (!timedSpans) for (const pause of pauses) {
     const cutTime = Number(Math.min(pause.endSec - 0.04, pause.midSec + 0.04).toFixed(2));
     const pauseScore = Math.min(1, pause.durationMs / 450) * 0.75 + pause.depth * 0.25;
     candidates.push({
@@ -661,7 +664,7 @@ export function analyzeVoiceoverToBlueprints(
     });
   }
 
-  if (settings.cutMode === 'hybrid' || settings.cutMode === 'beats') {
+  if (!timedSpans && (settings.cutMode === 'hybrid' || settings.cutMode === 'beats')) {
     for (const beat of beats) {
       const nearPause = pauses.some(
         (p) => Math.abs(beat.timeSec - p.endSec) < 0.45 || Math.abs(beat.timeSec - p.midSec) < 0.45
@@ -682,7 +685,7 @@ export function analyzeVoiceoverToBlueprints(
   const manual = settings.manualCutsSec ?? [];
   const selected: CandidateCut[] = [];
 
-  for (const mTime of manual) {
+  if (!timedSpans) for (const mTime of manual) {
     if (mTime > 0.5 && mTime < totalSec - 0.5) {
       selected.push({ timeSec: Number(mTime.toFixed(2)), score: 2, reason: 'manual', pauseMs: 0 });
     }
@@ -709,7 +712,7 @@ export function analyzeVoiceoverToBlueprints(
   // Enforce maxSegSec: subdivide any overly long unbroken span at its strongest internal beat
   // Scales dynamically with totalSec so 10-minute, 30-minute, or hour-long videos segment smoothly.
   const maxSafetyLoops = Math.max(24, Math.ceil(totalSec / Math.max(1.5, maxSegSec)) * 2);
-  let changed = true;
+  let changed = !timedSpans;
   let safetyLoops = 0;
   while (changed && safetyLoops < maxSafetyLoops) {
     changed = false;
@@ -743,13 +746,16 @@ export function analyzeVoiceoverToBlueprints(
     }
   }
 
+  if (timedSpans) {
+    selected.splice(0, selected.length, ...timedSpans.slice(1).map(s => ({timeSec: s.startSec, score: 2, reason: 'manual' as const, pauseMs: 0})));
+  }
   const cutTimesSec = selected.map((s) => s.timeSec);
   const boundaries = [0, ...cutTimesSec, totalSec];
-  const clauses = settings.transcript ? splitScriptClauses(settings.transcript) : [];
+  const clauses = !timedSpans && settings.transcript ? splitScriptClauses(settings.transcript) : [];
 
   const rawSegments = boundaries.slice(0, -1).map((startSec, idx) => {
     const endSec = boundaries[idx + 1];
-    const durationSec = Math.max(0.5, Number((endSec - startSec).toFixed(2)));
+    const durationSec = timedSpans ? timedSpans[idx].durationSec : Math.max(0.5, Number((endSec - startSec).toFixed(2)));
     const startF = Math.max(0, Math.floor(startSec / profile.frameDurationSec));
     const endF = Math.min(profile.rms.length, Math.ceil(endSec / profile.frameDurationSec));
 
@@ -793,8 +799,8 @@ export function analyzeVoiceoverToBlueprints(
 
     return {
       index: idx,
-      startSec: Number(startSec.toFixed(2)),
-      endSec: Number(endSec.toFixed(2)),
+      startSec: timedSpans ? startSec : Number(startSec.toFixed(2)),
+      endSec: timedSpans ? endSec : Number(endSec.toFixed(2)),
       durationSec,
       cutReason: (idx === 0 ? 'opener' : cutInfo?.reason ?? 'pause') as SceneSegmentBlueprint['cutReason'],
       precededByPauseMs,
@@ -869,7 +875,7 @@ export function analyzeVoiceoverToBlueprints(
   let prevLayout: PulseCutLayoutId | null = null;
 
   const segments: SceneSegmentBlueprint[] = rawSegments.map((seg, idx) => {
-    const spoken = segmentClauses[idx] || '';
+    const spoken = timedSpans?.[idx].caption ?? segmentClauses[idx] ?? '';
     const isFirst = idx === 0;
     const isLast = idx === rawSegments.length - 1 && rawSegments.length > 1;
     const isShortPunch =
@@ -2121,7 +2127,7 @@ export async function decodeAudioSourceToMonoPcm(
 
   const ctx = new AudioCtx();
   try {
-    const decoded = await ctx.decodeAudioData(arrayBuffer.slice(0));
+    const decoded = await ctx.decodeAudioData(arrayBuffer);
     const length = decoded.length;
     const mono = new Float32Array(length);
     const channelCount = decoded.numberOfChannels;

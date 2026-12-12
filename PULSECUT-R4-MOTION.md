@@ -1,0 +1,2 @@
+# R4 motion refinement
+Based on R3. Reflective English cues prefer restrained native entrances unless emphasis or explicit direction takes precedence. Camera movement is suppressed for any existing motion track, not just scale. Match-cut continuity rejects non-neutral endpoints on all five motion channels. No timing or audio changes. Eight focused tests passed using ts-node transpile-only; full build and browser playback not verified. No general emotional pacing or coordinated choreography implemented.

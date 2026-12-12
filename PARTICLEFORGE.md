@@ -1,0 +1,1 @@
+ParticleForge: select an unlocked shape layer, Motion > ParticleForge. Enable to replace shape visual with transparent particles. Disable to restore shape. Playback/Render Preview and shared export renderer show particles. Layout mode remains the original shape. No additional dependencies.

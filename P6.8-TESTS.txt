@@ -1,0 +1,203 @@
+TAP version 13
+# (node:86544) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:86544) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: disabled projects unchanged
+ok 1 - disabled projects unchanged
+  ---
+  duration_ms: 3.616274
+  type: 'test'
+  ...
+# Subtest: speech reduces music and foley but not narration
+ok 2 - speech reduces music and foley but not narration
+  ---
+  duration_ms: 10.090641
+  type: 'test'
+  ...
+# Subtest: no fabricated speech with missing voice
+ok 3 - no fabricated speech with missing voice
+  ---
+  duration_ms: 0.203599
+  type: 'test'
+  ...
+# Subtest: no speech outside track
+ok 4 - no speech outside track
+  ---
+  duration_ms: 0.362456
+  type: 'test'
+  ...
+# Subtest: voice only zeroes accompaniment
+ok 5 - voice only zeroes accompaniment
+  ---
+  duration_ms: 1.178476
+  type: 'test'
+  ...
+# Subtest: invalid controls sanitized
+ok 6 - invalid controls sanitized
+  ---
+  duration_ms: 4.864136
+  type: 'test'
+  ...
+# Subtest: music adjustment does not mutate original reaction
+ok 7 - music adjustment does not mutate original reaction
+  ---
+  duration_ms: 0.513187
+  type: 'test'
+  ...
+# Subtest: muted voice does not trigger extra duck
+ok 8 - muted voice does not trigger extra duck
+  ---
+  duration_ms: 0.395801
+  type: 'test'
+  ...
+# Subtest: existing strong VoxScore duck is not compounded
+ok 9 - existing strong VoxScore duck is not compounded
+  ---
+  duration_ms: 0.665287
+  type: 'test'
+  ...
+# Subtest: weak existing duck receives only residual attenuation
+ok 10 - weak existing duck receives only residual attenuation
+  ---
+  duration_ms: 0.888611
+  type: 'test'
+  ...
+# Subtest: no existing duck uses full master target
+ok 11 - no existing duck uses full master target
+  ---
+  duration_ms: 0.360839
+  type: 'test'
+  ...
+# Subtest: zero music trim remains silent
+ok 12 - zero music trim remains silent
+  ---
+  duration_ms: 4.438169
+  type: 'test'
+  ...
+# Subtest: quiet narration does not add ducking
+ok 13 - quiet narration does not add ducking
+  ---
+  duration_ms: 0.179269
+  type: 'test'
+  ...
+# (node:86550) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:86550) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: silence and reflective narration suppress new effects
+ok 14 - silence and reflective narration suppress new effects
+  ---
+  duration_ms: 34.273189
+  type: 'test'
+  ...
+# Subtest: ordinary narration uses one cue, explicit action may use two
+ok 15 - ordinary narration uses one cue, explicit action may use two
+  ---
+  duration_ms: 7.178761
+  type: 'test'
+  ...
+# Subtest: existing cues survive silence without mutation
+ok 16 - existing cues survive silence without mutation
+  ---
+  duration_ms: 2.062874
+  type: 'test'
+  ...
+# Subtest: ordinary scene suppresses generic interface sounds
+ok 17 - ordinary scene suppresses generic interface sounds
+  ---
+  duration_ms: 12.155588
+  type: 'test'
+  ...
+# Subtest: matching physical event delegates to existing scorer
+ok 18 - matching physical event delegates to existing scorer
+  ---
+  duration_ms: 17.835621
+  type: 'test'
+  ...
+# (node:86551) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:86551) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: clean configuration
+ok 19 - clean configuration
+  ---
+  duration_ms: 3.425618
+  type: 'test'
+  ...
+# Subtest: invalid duration and gain are advisory
+ok 20 - invalid duration and gain are advisory
+  ---
+  duration_ms: 0.71232
+  type: 'test'
+  ...
+# Subtest: invalid Foley is reported without mutation
+ok 21 - invalid Foley is reported without mutation
+  ---
+  duration_ms: 0.314143
+  type: 'test'
+  ...
+# Subtest: missing custom source and muted master
+ok 22 - missing custom source and muted master
+  ---
+  duration_ms: 0.286586
+  type: 'test'
+  ...
+# (node:86622) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:86622) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: integrated visual routing preserves data and timing through quality, conflicts and Foley
+ok 23 - integrated visual routing preserves data and timing through quality, conflicts and Foley
+  ---
+  duration_ms: 107.697261
+  type: 'test'
+  ...
+# Subtest: Foley opt-out and deterministic execution
+ok 24 - Foley opt-out and deterministic execution
+  ---
+  duration_ms: 20.587411
+  type: 'test'
+  ...
+# Subtest: missing approved template falls back without fabricated data
+ok 25 - missing approved template falls back without fabricated data
+  ---
+  duration_ms: 1.269404
+  type: 'test'
+  ...
+# Subtest: emotional direction is available even with Foley disabled and does not change timing
+ok 26 - emotional direction is available even with Foley disabled and does not change timing
+  ---
+  duration_ms: 0.690786
+  type: 'test'
+  ...
+# (node:86675) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:86675) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: smooth bounded progression at scene centers
+ok 27 - smooth bounded progression at scene centers
+  ---
+  duration_ms: 8.490269
+  type: 'test'
+  ...
+# Subtest: opt-in library attenuation preserves duck accounting and manual/custom behavior
+ok 28 - opt-in library attenuation preserves duck accounting and manual/custom behavior
+  ---
+  duration_ms: 0.827677
+  type: 'test'
+  ...
+1..28
+# tests 28
+# suites 0
+# pass 28
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 8033.097315

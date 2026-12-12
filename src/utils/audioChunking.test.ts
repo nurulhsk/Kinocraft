@@ -72,3 +72,5 @@ test('sliceTranscriptForWindow handles empty and full-range windows safely', () 
     'Hello world from KinoCraft studio'
   );
 });
+
+test('two-shot batches stay small for original composition generation',()=>{const segments=Array.from({length:5},(_,i)=>({startSec:i,endSec:i+1}));assert.deepEqual(buildSceneDirectionBatches(segments,'Narration',5,2).map(b=>b.segments.length),[2,2,1]);});

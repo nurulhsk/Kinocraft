@@ -1,0 +1,444 @@
+TAP version 13
+# (node:222232) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:222232) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: CSV accepts BOM, quoted commas, escaped quotes, CRLF and embedded newlines
+ok 1 - CSV accepts BOM, quoted commas, escaped quotes, CRLF and embedded newlines
+  ---
+  duration_ms: 2.586401
+  type: 'test'
+  ...
+# Subtest: CSV rejects malformed, nonnumeric, negative and ragged data
+ok 2 - CSV rejects malformed, nonnumeric, negative and ragged data
+  ---
+  duration_ms: 1.369356
+  type: 'test'
+  ...
+# Subtest: linear interpolation preserves endpoints and series values
+ok 3 - linear interpolation preserves endpoints and series values
+  ---
+  duration_ms: 0.372646
+  type: 'test'
+  ...
+# Subtest: treemap areas proportional to input
+ok 4 - treemap areas proportional to input
+  ---
+  duration_ms: 0.536172
+  type: 'test'
+  ...
+# Subtest: default data valid and serializable for each graphic
+ok 5 - default data valid and serializable for each graphic
+  ---
+  duration_ms: 1.330378
+  type: 'test'
+  ...
+# Subtest: comparison metrics preserve linear, area and share proportions
+ok 6 - comparison metrics preserve linear, area and share proportions
+  ---
+  duration_ms: 0.36471
+  type: 'test'
+  ...
+# Subtest: comparison validates labels, nonnegative values, limits and reference
+ok 7 - comparison validates labels, nonnegative values, limits and reference
+  ---
+  duration_ms: 0.43694
+  type: 'test'
+  ...
+# (node:222233) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:222233) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: bundled geography and default datasets validate
+ok 8 - bundled geography and default datasets validate
+  ---
+  duration_ms: 3.361392
+  type: 'test'
+  ...
+# Subtest: country names and codes resolve; ambiguous codes rejected
+ok 9 - country names and codes resolve; ambiguous codes rejected
+  ---
+  duration_ms: 5.745162
+  type: 'test'
+  ...
+# Subtest: coordinate validation rejects malformed locations
+ok 10 - coordinate validation rejects malformed locations
+  ---
+  duration_ms: 0.376154
+  type: 'test'
+  ...
+# Subtest: route crosses antimeridian by short longitude span
+ok 11 - route crosses antimeridian by short longitude span
+  ---
+  duration_ms: 0.401074
+  type: 'test'
+  ...
+# Subtest: country comparisons resolve codes and reject duplicates and invalid values
+ok 12 - country comparisons resolve codes and reject duplicates and invalid values
+  ---
+  duration_ms: 0.950019
+  type: 'test'
+  ...
+# Subtest: weighted flows preserve supplied values and validate coordinates
+ok 13 - weighted flows preserve supplied values and validate coordinates
+  ---
+  duration_ms: 0.293692
+  type: 'test'
+  ...
+# (node:222234) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:222234) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: valid scene scoped command
+ok 14 - valid scene scoped command
+  ---
+  duration_ms: 5.392055
+  type: 'test'
+  ...
+# Subtest: reject wrong target, operation, fallback, family and duplicate
+ok 15 - reject wrong target, operation, fallback, family and duplicate
+  ---
+  duration_ms: 0.405893
+  type: 'test'
+  ...
+# Subtest: reject unknown or inherited family
+ok 16 - reject unknown or inherited family
+  ---
+  duration_ms: 0.335717
+  type: 'test'
+  ...
+# Subtest: approved visible unlinked template required
+ok 17 - approved visible unlinked template required
+  ---
+  duration_ms: 0.352129
+  type: 'test'
+  ...
+# (node:222302) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:222302) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: filters clustered beats and pauses
+ok 18 - filters clustered beats and pauses
+  ---
+  duration_ms: 2.935184
+  type: 'test'
+  ...
+# Subtest: uses distinct assets and preserves caption timing
+ok 19 - uses distinct assets and preserves caption timing
+  ---
+  duration_ms: 32.150733
+  type: 'test'
+  ...
+# Subtest: unmatched narration uses abstract library asset rather than text
+ok 20 - unmatched narration uses abstract library asset rather than text
+  ---
+  duration_ms: 6.154924
+  type: 'test'
+  ...
+# Subtest: native animation evaluator changes asset opacity and position
+ok 21 - native animation evaluator changes asset opacity and position
+  ---
+  duration_ms: 3.715756
+  type: 'test'
+  ...
+# Subtest: only literal statistic adds text
+ok 22 - only literal statistic adds text
+  ---
+  duration_ms: 3.59068
+  type: 'test'
+  ...
+# Subtest: three relevant assets follow spoken order rather than beats
+ok 23 - three relevant assets follow spoken order rather than beats
+  ---
+  duration_ms: 1.978065
+  type: 'test'
+  ...
+# Subtest: Hindi and Bengali concepts select visual assets
+ok 24 - Hindi and Bengali concepts select visual assets
+  ---
+  duration_ms: 10.899045
+  type: 'test'
+  ...
+# Subtest: duplicate visual identity is not repeated
+ok 25 - duplicate visual identity is not repeated
+  ---
+  duration_ms: 1.043583
+  type: 'test'
+  ...
+# Subtest: leading silence and breath pauses do not trigger semantic reveals
+ok 26 - leading silence and breath pauses do not trigger semantic reveals
+  ---
+  duration_ms: 1.373636
+  type: 'test'
+  ...
+# Subtest: three clean concepts survive short scenes and shared modifiers
+ok 27 - three clean concepts survive short scenes and shared modifiers
+  ---
+  duration_ms: 1.584498
+  type: 'test'
+  ...
+# Subtest: single focal clause does not add incidental assets
+ok 28 - single focal clause does not add incidental assets
+  ---
+  duration_ms: 1.407671
+  type: 'test'
+  ...
+# Subtest: four explicit list items are not capped at three
+ok 29 - four explicit list items are not capped at three
+  ---
+  duration_ms: 1.00565
+  type: 'test'
+  ...
+# Subtest: all list assets hold through trailing breath until next scene
+ok 30 - all list assets hold through trailing breath until next scene
+  ---
+  duration_ms: 1.40545
+  type: 'test'
+  ...
+# Subtest: final scene fades only with sufficient post-speech tail
+ok 31 - final scene fades only with sufficient post-speech tail
+  ---
+  duration_ms: 0.846419
+  type: 'test'
+  ...
+# Subtest: fast entrances become recognizable within 100ms and vary without fades
+ok 32 - fast entrances become recognizable within 100ms and vary without fades
+  ---
+  duration_ms: 1.042012
+  type: 'test'
+  ...
+# Subtest: abstract fallback uses directional motion instead of fade
+ok 33 - abstract fallback uses directional motion instead of fade
+  ---
+  duration_ms: 0.544053
+  type: 'test'
+  ...
+# Subtest: recognized word timing overrides estimates and anticipation across scene offsets
+ok 34 - recognized word timing overrides estimates and anticipation across scene offsets
+  ---
+  duration_ms: 1.175536
+  type: 'test'
+  ...
+# Subtest: edited cue text cannot reuse mismatched recognized timestamps
+ok 35 - edited cue text cannot reuse mismatched recognized timestamps
+  ---
+  duration_ms: 1.181238
+  type: 'test'
+  ...
+# Subtest: contrast selects one focal asset per clause
+ok 36 - contrast selects one focal asset per clause
+  ---
+  duration_ms: 0.844652
+  type: 'test'
+  ...
+# Subtest: explicit absence does not introduce the absent object
+ok 37 - explicit absence does not introduce the absent object
+  ---
+  duration_ms: 0.627053
+  type: 'test'
+  ...
+# Subtest: recurring subject keeps visual identity across scenes
+ok 38 - recurring subject keeps visual identity across scenes
+  ---
+  duration_ms: 0.792948
+  type: 'test'
+  ...
+# Subtest: composition fits all assets without overlap or caption intrusion
+ok 39 - composition fits all assets without overlap or caption intrusion
+  ---
+  duration_ms: 3.398847
+  type: 'test'
+  ...
+# Subtest: explicit phrase prefers relevant illustration over identical icon
+ok 40 - explicit phrase prefers relevant illustration over identical icon
+  ---
+  duration_ms: 1.317772
+  type: 'test'
+  ...
+# Subtest: growth and decline use meaningful native entrance and editable scale motion
+ok 41 - growth and decline use meaningful native entrance and editable scale motion
+  ---
+  duration_ms: 1.056742
+  type: 'test'
+  ...
+# Subtest: compatible recurring subject at boundary avoids replaying entrance
+ok 42 - compatible recurring subject at boundary avoids replaying entrance
+  ---
+  duration_ms: 2.096414
+  type: 'test'
+  ...
+# Subtest: continuity does not advance delayed spoken entrances or suppress changed layouts
+ok 43 - continuity does not advance delayed spoken entrances or suppress changed layouts
+  ---
+  duration_ms: 2.044054
+  type: 'test'
+  ...
+# Subtest: approved DataMotion comparison replaces duplicate statistic and uses only narrated values
+ok 44 - approved DataMotion comparison replaces duplicate statistic and uses only narrated values
+  ---
+  duration_ms: 1.841953
+  type: 'test'
+  ...
+# Subtest: unsupported or missing templates preserve original asset path
+ok 45 - unsupported or missing templates preserve original asset path
+  ---
+  duration_ms: 2.639095
+  type: 'test'
+  ...
+# Subtest: GeoMotion uses only explicit validated country names
+ok 46 - GeoMotion uses only explicit validated country names
+  ---
+  duration_ms: 1.764915
+  type: 'test'
+  ...
+# Subtest: existing VectorMotion and SceneBuilder templates route exact subjects
+ok 47 - existing VectorMotion and SceneBuilder templates route exact subjects
+  ---
+  duration_ms: 1.410282
+  type: 'test'
+  ...
+# Subtest: editorial claim retains attribution without inventing evidence
+ok 48 - editorial claim retains attribution without inventing evidence
+  ---
+  duration_ms: 1.000925
+  type: 'test'
+  ...
+# Subtest: knowledge graph distinguishes bank senses using nearby context
+ok 49 - knowledge graph distinguishes bank senses using nearby context
+  ---
+  duration_ms: 1.376651
+  type: 'test'
+  ...
+# Subtest: knowledge graph maps compound concepts without adding a modifier layer
+ok 50 - knowledge graph maps compound concepts without adding a modifier layer
+  ---
+  duration_ms: 0.503359
+  type: 'test'
+  ...
+# Subtest: ambiguous term without context retains literal fallback
+ok 51 - ambiguous term without context retains literal fallback
+  ---
+  duration_ms: 0.801493
+  type: 'test'
+  ...
+# Subtest: story idiom selects approved metaphor instead of literal filler
+ok 52 - story idiom selects approved metaphor instead of literal filler
+  ---
+  duration_ms: 0.770113
+  type: 'test'
+  ...
+# Subtest: story idiom without approved metaphor falls back to literal selection
+ok 53 - story idiom without approved metaphor falls back to literal selection
+  ---
+  duration_ms: 0.554013
+  type: 'test'
+  ...
+# Subtest: negated idiom does not override literal subject
+ok 54 - negated idiom does not override literal subject
+  ---
+  duration_ms: 0.576155
+  type: 'test'
+  ...
+# Subtest: independent map and comparison coordinate two approved engines in one scene
+ok 55 - independent map and comparison coordinate two approved engines in one scene
+  ---
+  duration_ms: 2.073966
+  type: 'test'
+  ...
+# Subtest: multi-engine routing rejects missing templates, negation and short scenes
+ok 56 - multi-engine routing rejects missing templates, negation and short scenes
+  ---
+  duration_ms: 2.079164
+  type: 'test'
+  ...
+# Subtest: multi-engine routing avoids splitting attributed claims
+ok 57 - multi-engine routing avoids splitting attributed claims
+  ---
+  duration_ms: 0.743091
+  type: 'test'
+  ...
+# Subtest: contrast resolves repeated ambiguous word independently in each clause
+ok 58 - contrast resolves repeated ambiguous word independently in each clause
+  ---
+  duration_ms: 0.871477
+  type: 'test'
+  ...
+# Subtest: OQ4 ignores opening discourse filler when selecting a focal visual
+ok 59 - OQ4 ignores opening discourse filler when selecting a focal visual
+  ---
+  duration_ms: 0.545551
+  type: 'test'
+  ...
+# Subtest: OQ4 suppresses explicit synonymous restatement but preserves distinct alternatives
+ok 60 - OQ4 suppresses explicit synonymous restatement but preserves distinct alternatives
+  ---
+  duration_ms: 1.069534
+  type: 'test'
+  ...
+# Subtest: OQ5 explicit same-subject reference preserves the selected asset
+ok 61 - OQ5 explicit same-subject reference preserves the selected asset
+  ---
+  duration_ms: 0.816046
+  type: 'test'
+  ...
+# Subtest: P1.2 curated complete phrase retrieves an otherwise unmatched icon
+ok 62 - P1.2 curated complete phrase retrieves an otherwise unmatched icon
+  ---
+  duration_ms: 0.690153
+  type: 'test'
+  ...
+# Subtest: P1.2 partial curated phrase does not make unrelated asset eligible
+ok 63 - P1.2 partial curated phrase does not make unrelated asset eligible
+  ---
+  duration_ms: 0.658235
+  type: 'test'
+  ...
+# Subtest: P4.2 explicit process descriptions select approved animated diagrams
+ok 64 - P4.2 explicit process descriptions select approved animated diagrams
+  ---
+  duration_ms: 1.577492
+  type: 'test'
+  ...
+# Subtest: P4.2 does not route uncertain or incidental process references
+ok 65 - P4.2 does not route uncertain or incidental process references
+  ---
+  duration_ms: 2.490913
+  type: 'test'
+  ...
+# Subtest: P4.2 missing approved diagram falls back to ordinary assets
+ok 66 - P4.2 missing approved diagram falls back to ordinary assets
+  ---
+  duration_ms: 0.620808
+  type: 'test'
+  ...
+# Subtest: annual trend routes supplied consecutive observations without sample data
+ok 67 - annual trend routes supplied consecutive observations without sample data
+  ---
+  duration_ms: 2.044679
+  type: 'test'
+  ...
+# Subtest: country data routes supplied values and units
+ok 68 - country data routes supplied values and units
+  ---
+  duration_ms: 2.608566
+  type: 'test'
+  ...
+# Subtest: rejects irregular years, mixed units, unknown countries and duplicate aliases
+ok 69 - rejects irregular years, mixed units, unknown countries and duplicate aliases
+  ---
+  duration_ms: 4.569179
+  type: 'test'
+  ...
+1..69
+# tests 69
+# suites 0
+# pass 69
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3553.945553

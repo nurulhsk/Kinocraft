@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { Clapperboard, FolderOpen, LayoutTemplate, Library, Share2 } from 'lucide-react';
 import type { StudioView } from '../types/studio';
 
@@ -14,7 +15,7 @@ const NAV_ITEMS: Array<{ id: StudioView; label: string; icon: typeof Clapperboar
   { id: 'projects', label: 'Projects', icon: FolderOpen },
 ];
 
-export function TopBar({ activeView, onSelectView, onOpenExport }: TopBarProps) {
+function TopBarImpl({ activeView, onSelectView, onOpenExport }: TopBarProps) {
   return (
     <>
       {/* Desktop & Mobile Top App Bar — Strict 3-zone contract */}
@@ -101,3 +102,5 @@ export function TopBar({ activeView, onSelectView, onOpenExport }: TopBarProps) 
     </>
   );
 }
+
+export const TopBar = memo(TopBarImpl);

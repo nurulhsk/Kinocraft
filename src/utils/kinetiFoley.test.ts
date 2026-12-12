@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  autoScoreSceneFoley,
-  collectFoleyCuesInWindow,
+  autoScoreSceneFoley, legacyScoreSceneFoley, recommendSmartFoley,
+  collectFoleyCuesInWindow, collectRecentProjectFoley, createRecentFoleyIndex,
   computeLayerPhysicsAudioProfile,
   createDefaultLayerSoundFx,
   FOLEY_PRESETS,
@@ -31,12 +31,12 @@ function makeElement(overrides: Partial<CanvasElement> = {}): CanvasElement {
   };
 }
 
-test('FOLEY_PRESETS provides 12 distinct procedural foley presets across 4 categories', () => {
-  assert.equal(FOLEY_PRESETS.length, 12);
+test('FOLEY_PRESETS provides 112 distinct procedural foley presets across 11 categories', () => {
+  assert.equal(FOLEY_PRESETS.length, 112);
   const ids = new Set(FOLEY_PRESETS.map((p) => p.id));
-  assert.equal(ids.size, 12);
+  assert.equal(ids.size, 112);
   const cats = new Set(FOLEY_PRESETS.map((p) => p.category));
-  assert.equal(cats.size, 4);
+  assert.equal(cats.size, 11);
 });
 
 test('computeLayerPhysicsAudioProfile couples stereo pan to X position and body pitch to element size', () => {
@@ -129,7 +129,7 @@ test('collectFoleyCuesInWindow fires enter, exit, and loop-pulse cues determinis
   assert.ok(loopCues.some((c) => c.element.id === 'loop-layer' && c.phase === 'loop'));
 });
 
-test('autoScoreSceneFoley assigns cohesive enabled soundFx to every layer immutably', () => {
+test('legacyScoreSceneFoley assigns original sounds to every layer immutably', () => {
   const scene: Scene = {
     id: 's-auto',
     title: 'Auto Score',
@@ -146,7 +146,7 @@ test('autoScoreSceneFoley assigns cohesive enabled soundFx to every layer immuta
     ],
   };
 
-  const scored = autoScoreSceneFoley(scene);
+  const scored = legacyScoreSceneFoley(scene);
   assert.equal(scored.length, 4);
   assert.equal(scene.elements[0].soundFx, undefined); // original untouched
   assert.equal(scored[0].soundFx?.preset, 'silk-whoosh');
@@ -155,3 +155,56 @@ test('autoScoreSceneFoley assigns cohesive enabled soundFx to every layer immuta
   assert.equal(scored[3].soundFx?.preset, 'vinyl-shimmer');
   assert.ok(scored.every((el) => el.soundFx?.enabled && el.soundFx.physicsCoupling));
 });
+
+test('recent global Foley cues span short scenes without replaying stale events', () => {
+  const scene=(id:string,delay:number):Scene=>({id,title:id,duration:.5,backgroundType:'solid',backgroundColor:'#111',transition:'cut',caption:'',elements:[makeElement({id,delay,soundFx:createDefaultLayerSoundFx('glass-pop','on-enter')})]});
+  const scenes=[scene('old',.1),scene('recent',.45),scene('new',0)];
+  assert.deepEqual(collectRecentProjectFoley(scenes,.1,1.05).map(c=>c.element.id),['recent','new']);
+  assert.deepEqual(collectRecentProjectFoley(scenes,1.05,1.1),[]);
+  assert.deepEqual(collectRecentProjectFoley(scenes,1.1,1.05),[]);
+});
+
+
+test('smart scorer respects graphic context, silence, timing and existing manual settings',()=>{
+ const scene:Scene={id:'s',title:'Test',duration:5,backgroundType:'solid',backgroundColor:'#000',transition:'cut',caption:'',elements:[
+ makeElement({id:'heart',type:'animated-graphic',graphicKind:'heart',soundFx:undefined,delay:0}),
+ makeElement({id:'heading',type:'heading',soundFx:undefined,delay:0.1}),
+ makeElement({id:'chart',type:'animated-graphic',graphicKind:'dm-race',soundFx:undefined,delay:1}),
+ makeElement({id:'body',type:'body',soundFx:undefined,delay:2}),
+ makeElement({id:'hidden',type:'animated-graphic',graphicKind:'rocket',hidden:true,soundFx:undefined,delay:2}),
+ makeElement({id:'manual',soundFx:{...createDefaultLayerSoundFx('warm-bell'),enabled:false},delay:3}),
+ makeElement({id:'locked',locked:true,soundFx:undefined,delay:4})]};
+ const scored=autoScoreSceneFoley(scene);
+ assert.equal(scored[0].soundFx?.preset,'pro-heartbeat');assert.equal(scored[1].soundFx,undefined);
+ assert.equal(scored[2].soundFx?.preset,'pro-data-count');assert.equal(scored[3].soundFx,undefined);
+ assert.equal(scored[4].soundFx,undefined);assert.equal(scored[5],scene.elements[5]);assert.equal(scored[6],scene.elements[6]);
+ assert.equal(scene.elements[0].soundFx,undefined);
+ assert.deepEqual(autoScoreSceneFoley({...scene,elements:scored}),scored);
+});
+
+test('smart gravity cue is placed at clip-relative first impact, not entrance',()=>{
+ const el=makeElement({soundFx:undefined,clipWindow:{start:1,end:4},delay:.1,physicsMotion:{mode:'gravity',speed:2,amplitude:15,damping:.3,restitution:.65,angle:30}});
+ const scene:Scene={id:'physics',title:'Physics',duration:5,backgroundType:'solid',backgroundColor:'#000',transition:'cut',caption:'',elements:[el]};
+ const scored={...scene,elements:autoScoreSceneFoley(scene)};
+ assert.equal(scored.elements[0].soundFx?.cueAnchor,'first-impact');
+ assert.equal(collectFoleyCuesInWindow(scored,-.001,1.49).length,0);
+ assert.equal(collectFoleyCuesInWindow(scored,1.49,1.5)[0].cueTimeSec,1.5);
+});
+test('smart scoring preserves muted and locked effects, attenuates caption intervals and explicitly rescores templates',()=>{
+ const el=makeElement({type:'animated-graphic',graphicKind:'heart',delay:.2});
+ const muted=makeElement({id:'muted',soundFx:{...createDefaultLayerSoundFx('warm-bell'),enabled:false}});
+ const locked=makeElement({id:'locked',locked:true,delay:3});
+ const scene:Scene={id:'s',title:'Test',duration:5,backgroundType:'solid',backgroundColor:'#000',transition:'cut',caption:'A narrated scene',captionWindow:{startSec:0,endSec:2},elements:[el,muted,locked]};
+ const scored=autoScoreSceneFoley(scene,true);
+ assert.equal(scored[0].soundFx?.preset,'pro-heartbeat');assert.ok(scored[0].soundFx!.volume<=.35);
+ assert.equal(scored[1],muted);assert.equal(scored[2],locked);
+ assert.equal(autoScoreSceneFoley(scene)[0],el);
+});
+
+ test('indexed playback Foley matches original scan across boundaries and stalls', () => {
+ const scenes:Scene[] = Array.from({length:120},(_,i)=>({id:`s${i}`,title:'test',duration:.5+(i%5)*.13,backgroundType:'solid',backgroundColor:'#111',transition:'cut',caption:'',elements:[makeElement({id:`e${i}`,delay:(i%3)*.1,soundFx:createDefaultLayerSoundFx('glass-pop',i%2?'loop-pulse':'enter-and-exit')})]}));
+ const indexed=createRecentFoleyIndex(scenes);
+ for(let i=0;i<3500;i++){const now=i*.031;const prev=now-(i%7===0?.9:.033);assert.deepEqual(indexed(prev,now),collectRecentProjectFoley(scenes,prev,now));}
+ assert.deepEqual(indexed(2,1),[]);
+ assert.deepEqual(createRecentFoleyIndex([])(0,1),[]);
+ });

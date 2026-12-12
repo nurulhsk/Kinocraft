@@ -18,7 +18,6 @@ export interface StoredVoRecord {
 
 const VO_DB_NAME = 'kinocraft_voiceover_vault_v1';
 const VO_STORE_NAME = 'voiceovers';
-const MAX_STORED_VOS = 8;
 
 function openVoDb(): Promise<IDBDatabase | null> {
   if (typeof indexedDB === 'undefined') return Promise.resolve(null);
@@ -51,20 +50,7 @@ export async function saveVoiceoverToDb(record: StoredVoRecord): Promise<void> {
       tx.onerror = () => reject(tx.error);
     });
 
-    // Trim oldest entries beyond MAX_STORED_VOS to keep storage tidy
-    const all = await loadVoiceoversFromDb();
-    if (all.length > MAX_STORED_VOS) {
-      const toDelete = all.slice(MAX_STORED_VOS);
-      await new Promise<void>((resolve) => {
-        const tx = db.transaction(VO_STORE_NAME, 'readwrite');
-        const store = tx.objectStore(VO_STORE_NAME);
-        for (const item of toDelete) {
-          store.delete(item.id);
-        }
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => resolve();
-      });
-    }
+
   } catch {
     // Best-effort persistence
   } finally {

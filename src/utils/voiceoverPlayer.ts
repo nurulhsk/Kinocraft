@@ -2,7 +2,7 @@
  * Lightweight synchronized HTMLAudioElement controller for real voiceover playback
  * across both the main Editor Timeline and the PulseCut Analyzer preview.
  */
-class VoiceoverAudioPlayer {
+export class VoiceoverAudioPlayer {
   private audio: HTMLAudioElement | null = null;
   private currentUrl: string | null = null;
 
@@ -20,21 +20,22 @@ class VoiceoverAudioPlayer {
     return this.audio;
   }
 
-  public play(url: string, startTimeSec = 0, volume = 1, muted = false): void {
+  public play(url: string, startTimeSec = 0, volume = 1, muted = false, exact = false): Promise<void> {
     const el = this.ensureAudio(url);
-    if (!el) return;
+    if (!el) return Promise.reject(new Error('Audio unavailable'));
     el.muted = muted;
     el.volume = Math.max(0, Math.min(1, volume));
-    if (Number.isFinite(startTimeSec) && Math.abs(el.currentTime - startTimeSec) > 0.12) {
+    if (Number.isFinite(startTimeSec) && (exact || Math.abs(el.currentTime - startTimeSec) > 0.12)) {
       try {
         el.currentTime = Math.max(0, startTimeSec);
       } catch {
         // Ignore seek before metadata ready
       }
     }
-    void el.play().catch(() => {
-      // Headless browsers or autoplay policies may reject play() silently
-    });
+    const playback = el.play();
+    // Existing audition callers may ignore the promise; the main transport handles it.
+    void playback.catch(() => {});
+    return playback;
   }
 
   public seek(timeSec: number): void {
@@ -67,6 +68,21 @@ class VoiceoverAudioPlayer {
         // Ignore
       }
     }
+  }
+
+  public syncState(url: string): import('./unifiedSync').VoiceState {
+    const el = this.audio;
+    if (!el || this.currentUrl !== url || el.error) return {state:'failed', time:0};
+    const time = el.currentTime;
+    if (el.ended) return {state:'ended', time};
+    if (el.paused || el.seeking || el.readyState < 3) return {state:'buffering', time};
+    return {state:'playing', time};
+  }
+
+  public getMasterTime(url: string): number | null {
+    const el = this.audio;
+    if (!el || this.currentUrl !== url || el.ended || el.error || el.paused || !Number.isFinite(el.currentTime)) return null;
+    return el.currentTime;
   }
 
   public getCurrentTime(): number {

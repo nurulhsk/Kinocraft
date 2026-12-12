@@ -1,0 +1,7 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {listChoreographies,compileChoreography} from './motionChoreographyLibrary';
+test('all choreography roles compile to ordered bounded native tracks',()=>{const defs=listChoreographies();assert.equal(new Set(defs.map(d=>d.id)).size,5);for(const d of defs){const result=compileChoreography(d.id)!;assert.equal(result.length,d.roles.length);for(const r of result){assert.ok(Object.keys(r.tracks).length);for(const keys of Object.values(r.tracks)){assert.equal(keys[0].at,0);assert.equal(keys.at(-1)?.at,1);assert.ok(keys.every((k,i)=>Number.isFinite(k.value)&&(!i||k.at>keys[i-1].at)));}}}});
+test('cascade holds later layers invisible until their reveal',()=>{const r=compileChoreography('cascade-reveal')!;assert.equal(r[2].tracks.opacity![0].value,0);assert.equal(r[2].tracks.opacity![1].at,.5);assert.equal(r[2].tracks.opacity!.at(-1)?.value,1);});
+test('handoff holds outgoing invisible and incoming visible at end',()=>{const r=compileChoreography('state-handoff')!;assert.equal(r[0].tracks.opacity!.at(-1)?.value,0);assert.equal(r[1].tracks.opacity!.at(-1)?.value,1);});
+test('compiled tracks and registry copies are independent',()=>{const r=compileChoreography('shared-accent')!;r[0].tracks.scale![0].value=99;assert.equal(r[1].tracks.scale![0].value,1);assert.equal(compileChoreography('shared-accent')![0].tracks.scale![0].value,1);assert.equal(compileChoreography('missing'),undefined);});

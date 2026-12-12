@@ -1,3 +1,6 @@
+import { CaptionFontLibrary } from './CaptionFontLibrary';
+import { SongLyricsPanel, type SongBuild } from './SongLyricsPanel';
+import { LyricMotionPanel } from './LyricMotionPanel';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlignCenter,
@@ -39,6 +42,9 @@ import {
   getCaptionFontCss,
 } from '../utils/captionEngine';
 import { formatTimecode, getSceneStartTime } from '../utils/timeline';
+import { sceneCaptionTiming, sceneDurationSec, parseSrt, validateCues } from '../utils/subtitles';
+import { parseLyricLrc } from '../utils/lyricMotion';
+import { captionAdvancedStyle, editCaptionWindow, replaceCaptionText, type CaptionWindow } from '../utils/captionStudioControls';
 import { CaptionRenderer } from './CaptionRenderer';
 
 interface CaptionStudioModalProps {
@@ -49,6 +55,8 @@ interface CaptionStudioModalProps {
   activeSceneIndex: number;
   showCaptions: boolean;
   captionStyle: CaptionStyleConfig;
+  lyricAudioUrl?: string;
+  onBuildSong: (result: SongBuild) => void;
   onClose: () => void;
   onApply: (payload: {
     showCaptions: boolean;
@@ -57,11 +65,12 @@ interface CaptionStudioModalProps {
       sceneId: string;
       caption: string;
       captionHighlightedWords: number[];
+      captionWindow?: CaptionWindow | null;
     }>;
   }) => void;
 }
 
-type ModalTab = 'templates' | 'style' | 'script';
+type ModalTab = 'templates' | 'style' | 'script' | 'advanced' | 'lyrics';
 
 const WORD_ANIMATIONS: Array<{ id: CaptionWordAnimation; label: string; hint: string }> = [
   { id: 'pop-scale', label: 'Pop Scale', hint: 'Active word punches outward' },
@@ -130,6 +139,8 @@ export function CaptionStudioModal({
   activeSceneIndex,
   showCaptions,
   captionStyle,
+  lyricAudioUrl,
+  onBuildSong,
   onClose,
   onApply,
 }: CaptionStudioModalProps) {
@@ -139,6 +150,12 @@ export function CaptionStudioModal({
   const [draftCaptions, setDraftCaptions] = useState<
     Record<string, { caption: string; highlightedWords: number[] }>
   >({});
+  const [draftWindows, setDraftWindows] = useState<Record<string, CaptionWindow | null>>({});
+  const [findText, setFindText] = useState('');
+  const [replaceText, setReplaceText] = useState('');
+  const [bulkMessage, setBulkMessage] = useState('');
+  const [lyricImportMessage,setLyricImportMessage]=useState('');
+  const lyricAudioRef=useRef<HTMLAudioElement>(null);
   const [previewSceneIdx, setPreviewSceneIdx] = useState<number>(activeSceneIndex);
   const [previewTime, setPreviewTime] = useState<number>(0.8);
   const [isPreviewPlaying, setIsPreviewPlaying] = useState<boolean>(false);
@@ -168,6 +185,9 @@ export function CaptionStudioModal({
       };
     }
     setDraftCaptions(map);
+    setDraftWindows({});
+    setBulkMessage('');
+    setLyricImportMessage('');
     const safeIdx = Math.min(activeSceneIndex, Math.max(0, scenes.length - 1));
     setPreviewSceneIdx(safeIdx);
     const dur = scenes[safeIdx]?.duration ?? 4;
@@ -199,7 +219,13 @@ export function CaptionStudioModal({
       }
     : { caption: '', highlightedWords: [] };
 
-  const previewSceneDuration = Math.max(0.5, previewScene?.duration ?? 4);
+  const timedPreviewScene = previewScene && Object.prototype.hasOwnProperty.call(draftWindows, previewScene.id)
+    ? { ...previewScene, captionWindow: draftWindows[previewScene.id] ?? undefined }
+    : previewScene;
+  const previewSceneDuration = timedPreviewScene ? sceneDurationSec(timedPreviewScene) : 4;
+  const previewTiming = timedPreviewScene ? sceneCaptionTiming(timedPreviewScene) : {start: 0, end: 4, duration: 4};
+  const advancedStyle = captionAdvancedStyle(draftStyle);
+  const canEditCaptionTiming = Boolean(previewScene && (previewScene.captionWindow || previewScene.duration >= 0.5));
 
   // Live animated preview playback loop
   useEffect(() => {
@@ -227,7 +253,7 @@ export function CaptionStudioModal({
 
   const previewWords = useMemo(
     () =>
-      buildTimedCaptionWords(previewSceneDraft.caption, previewSceneDuration, {
+      buildTimedCaptionWords(previewSceneDraft.caption, previewTiming.duration, {
         textCase: draftStyle.textCase,
         autoEmphasizeKeywords: draftStyle.autoEmphasizeKeywords,
         manualHighlights: previewSceneDraft.highlightedWords,
@@ -235,7 +261,7 @@ export function CaptionStudioModal({
     [
       previewSceneDraft.caption,
       previewSceneDraft.highlightedWords,
-      previewSceneDuration,
+      previewTiming.duration,
       draftStyle.textCase,
       draftStyle.autoEmphasizeKeywords,
     ]
@@ -251,9 +277,10 @@ export function CaptionStudioModal({
           ...s,
           caption: entry.caption,
           captionHighlightedWords: entry.highlightedWords,
+          ...(Object.prototype.hasOwnProperty.call(draftWindows, s.id) ? { captionWindow: draftWindows[s.id] ?? undefined } : {}),
         };
       }),
-    [scenes, draftCaptions]
+    [scenes, draftCaptions, draftWindows]
   );
 
   if (!isOpen || !previewScene) return null;
@@ -348,6 +375,7 @@ export function CaptionStudioModal({
         sceneId: s.id,
         caption: entry ? entry.caption : s.caption,
         captionHighlightedWords: entry ? entry.highlightedWords : (s.captionHighlightedWords ?? []),
+        ...(Object.prototype.hasOwnProperty.call(draftWindows, s.id) ? {captionWindow: draftWindows[s.id]} : {}),
       };
     });
     onApply({
@@ -472,11 +500,12 @@ export function CaptionStudioModal({
                   <span>{aspectRatio}</span>
                 </div>
 
-                {draftShow ? (
+                {draftShow && previewTime >= previewTiming.start && previewTime < previewTiming.end ? (
                   <CaptionRenderer
                     caption={previewSceneDraft.caption}
-                    sceneDuration={previewSceneDuration}
-                    localTime={previewTime}
+                    sceneId={previewScene.id}
+                    sceneDuration={previewTiming.duration}
+                    localTime={previewTime - previewTiming.start}
                     styleConfig={draftStyle}
                     manualHighlights={previewSceneDraft.highlightedWords}
                     stageWidthPx={previewWidthPx}
@@ -484,7 +513,7 @@ export function CaptionStudioModal({
                   />
                 ) : (
                   <span className="text-xs text-white/55 bg-black/50 px-3 py-1.5 rounded-lg">
-                    Captions hidden for this project
+                    {draftShow ? 'Outside caption timing window' : 'Captions hidden for this project'}
                   </span>
                 )}
               </div>
@@ -494,7 +523,7 @@ export function CaptionStudioModal({
             <div className="flex items-center gap-2.5 bg-[#141821] border border-[#232834] rounded-xl px-3 py-2">
               <button
                 type="button"
-                onClick={() => setIsPreviewPlaying((p) => !p)}
+                onClick={() => {lyricAudioRef.current?.pause();setIsPreviewPlaying((p) => !p)}}
                 aria-label={isPreviewPlaying ? 'Pause caption preview' : 'Play caption preview'}
                 className="min-w-[32px] min-h-[32px] rounded-lg bg-[#FF5722] hover:bg-[#FF6B3D] text-white flex items-center justify-center cursor-pointer transition-colors shrink-0"
               >
@@ -540,14 +569,14 @@ export function CaptionStudioModal({
                   previewWords.map((w) => {
                     const isManuallyLit = previewSceneDraft.highlightedWords.includes(w.index);
                     const isCurrentlyActive =
-                      previewTime >= w.startSec && previewTime <= w.endSec + 0.05;
+                      previewTime - previewTiming.start >= w.startSec && previewTime - previewTiming.start <= w.endSec + 0.05;
                     return (
                       <button
                         key={`${w.index}-${w.rawText}`}
                         type="button"
                         onClick={() => {
                           handleToggleWordHighlight(previewScene.id, w.index);
-                          setPreviewTime(w.startSec + 0.02);
+                          setPreviewTime(Math.min(previewTiming.end - 0.0001, previewTiming.start + w.startSec + 0.02));
                         }}
                         aria-pressed={isManuallyLit}
                         title={`Toggle accent highlight on "${w.displayText}" (${w.startSec.toFixed(2)}s)`}
@@ -576,13 +605,15 @@ export function CaptionStudioModal({
             <div
               role="tablist"
               aria-label="Caption Studio sections"
-              className="grid grid-cols-3 border-b border-[#232834] px-4 pt-3 shrink-0 gap-1"
+              className="grid grid-cols-2 sm:grid-cols-5 border-b border-[#232834] px-4 pt-3 shrink-0 gap-1"
             >
               {(
                 [
                   { id: 'templates', label: 'Templates (10)', icon: Sparkles },
                   { id: 'style', label: 'Style & Motion', icon: SlidersHorizontal },
                   { id: 'script', label: 'Script & Export', icon: FileText },
+                  { id: 'advanced', label: 'Advanced', icon: SlidersHorizontal },
+                  { id: 'lyrics', label: 'LyricMotion', icon: Type },
                 ] as const
               ).map((tab) => {
                 const Icon = tab.icon;
@@ -594,7 +625,7 @@ export function CaptionStudioModal({
                     role="tab"
                     aria-selected={active}
                     onClick={() => setActiveTab(tab.id)}
-                    className={`py-2.5 px-2 text-xs font-semibold border-b-2 inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors ${
+                    className={`py-2.5 px-2 text-[11px] font-semibold border-b-2 inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors ${
                       active
                         ? 'border-[#FF5722] text-[#F4F6F8]'
                         : 'border-transparent text-[#9AA3B2] hover:text-[#F4F6F8]'
@@ -609,6 +640,9 @@ export function CaptionStudioModal({
 
             {/* Tab Content Area */}
             <div className="flex-1 min-h-0 overflow-y-auto studio-scroll p-4 md:p-5">
+              {activeTab === 'lyrics' && <div className="space-y-4"><SongLyricsPanel style={draftStyle} onBuild={onBuildSong}/><LyricMotionPanel key={previewScene.id} style={draftStyle} update={updateStyle} onEnable={()=>setDraftShow(true)} sceneId={previewScene.id} caption={previewSceneDraft.caption}/>
+                {draftStyle.lyricMotion&&<div className="rounded-lg border border-[#343b49] p-3 space-y-2 text-xs text-[#CBD5E1]"><h3 className="font-semibold text-white">Listen and mark lyric timing</h3>{lyricAudioUrl?<><audio ref={lyricAudioRef} src={lyricAudioUrl} controls preload="metadata" className="w-full" onPlay={()=>setIsPreviewPlaying(false)} onTimeUpdate={e=>{if(e.currentTarget.paused)return;const time=e.currentTarget.currentTime;const idx=scenes.findIndex((scene,i)=>time>=getSceneStartTime(scenes,i)&&time<getSceneStartTime(scenes,i)+sceneDurationSec(scene));if(idx>=0){setPreviewSceneIdx(idx);setPreviewTime(time-getSceneStartTime(scenes,idx));}}}/><div className="flex flex-wrap gap-2"><button type="button" className="rounded bg-[#262e3b] p-2" onClick={()=>{if(lyricAudioRef.current)lyricAudioRef.current.currentTime=getSceneStartTime(scenes,safePreviewIdx);}}>Seek selected scene</button>{(['start','end'] as const).map(edge=><button key={edge} type="button" disabled={!canEditCaptionTiming} className="rounded bg-[#262e3b] p-2" onClick={()=>{if(!lyricAudioRef.current||!timedPreviewScene)return;const time=lyricAudioRef.current.currentTime-getSceneStartTime(scenes,safePreviewIdx);if(time<0||time>previewSceneDuration){setLyricImportMessage('Audio is outside the selected scene. Seek the selected scene first.');return;}setDraftWindows(prev=>({...prev,[previewScene.id]:editCaptionWindow(timedPreviewScene,edge,time)}));setLyricImportMessage(`Marked caption ${edge} at ${time.toFixed(3)}s.`);}}>Mark {edge}</button>)}</div></>:<p>Import your song as project voiceover in PulseCut to listen and mark timing here.</p>}</div>}
+                <div className="rounded-lg border border-[#343b49] p-3 space-y-2 text-xs text-[#CBD5E1]"><h3 className="font-semibold text-white">Import timed lyrics</h3><p>Import SRT or plain LRC into existing scenes. Each lyric must fit within one scene, and only one lyric per scene is supported. For other files, first build synchronized scenes in PulseCut.</p><input type="file" accept=".srt,.lrc" className="w-full" onChange={async e=>{const file=e.target.files?.[0];e.target.value='';if(!file)return;try{const source=await file.text();const total=scenes.reduce((a,s)=>a+sceneDurationSec(s),0);const cues=file.name.toLowerCase().endsWith('.lrc')?parseLyricLrc(source,total):parseSrt(source);const error=validateCues(cues,total);if(error)throw new Error(error);const captions:typeof draftCaptions={},windows:typeof draftWindows={};const used=new Set<string>();for(const scene of scenes){captions[scene.id]={caption:'',highlightedWords:[]};windows[scene.id]=null;}for(const cue of cues){const idx=scenes.findIndex((scene,i)=>{const start=getSceneStartTime(scenes,i);return cue.startSec>=start-.0001&&cue.startSec<start+sceneDurationSec(scene)&&cue.endSec<=start+sceneDurationSec(scene)+.0001;});if(idx<0||used.has(scenes[idx].id))throw new Error('Lyrics do not fit the current scene boundaries. Build synchronized scenes in PulseCut first.');const scene=scenes[idx],start=getSceneStartTime(scenes,idx);if(!scene.captionWindow&&scene.duration<.5)throw new Error('A legacy short scene cannot safely accept explicit lyric timing.');used.add(scene.id);captions[scene.id]={caption:cue.text,highlightedWords:[]};windows[scene.id]={startSec:Math.max(0,cue.startSec-start),endSec:Math.min(sceneDurationSec(scene),cue.endSec-start)};}if(!window.confirm('Replace the draft captions in all existing scenes with these timed lyrics?'))return;setDraftCaptions(captions);setDraftWindows(windows);setDraftShow(true);setLyricImportMessage(`Imported ${cues.length} lyrics. Apply to save.`);}catch(err){setLyricImportMessage(err instanceof Error?err.message:String(err));}}}/>{lyricImportMessage&&<p role="status">{lyricImportMessage}</p>}</div></div>}
               {/* TAB 1: VISUAL TEMPLATES GALLERY */}
               {activeTab === 'templates' && (
                 <div className="space-y-4">
@@ -785,6 +819,8 @@ export function CaptionStudioModal({
                         </button>
                       ))}
                     </div>
+
+                    <CaptionFontLibrary selected={draftStyle.fontFamily} onSelect={fontFamily=>updateStyle({fontFamily})} sample={previewSceneDraft?.caption ?? ''} />
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
@@ -1197,6 +1233,69 @@ export function CaptionStudioModal({
                       </label>
                     </div>
                   </section>
+                </div>
+              )}
+
+              {activeTab === 'advanced' && (
+                <div className="space-y-3 text-xs text-[#CBD5E1]">
+                  <details open className="rounded-xl border border-[#293040] p-3 space-y-3">
+                    <summary className="cursor-pointer font-semibold text-white">Placement & appearance · all scenes</summary>
+                    <p className="text-[#9AA3B2] mt-2">Fine-tune the existing caption style. These settings also affect burned-in export.</p>
+                    {([
+                      ['Horizontal offset (%)', advancedStyle.xOffsetPct, -40, 40, 1, 'horizontalOffsetPct'],
+                      ['Height scale', advancedStyle.heightScale, 0.5, 2, 0.05, 'captionHeightScale'],
+                      ['Overall opacity', advancedStyle.opacity, 0, 1, 0.05, 'captionOpacity'],
+                      ['Vertical position (%)', draftStyle.verticalOffsetPct, 6, 92, 1, 'verticalOffsetPct'],
+                      ['Maximum width (%)', draftStyle.maxWidthPct, 48, 96, 1, 'maxWidthPct'],
+                      ['Line spacing', draftStyle.lineHeight, 1.05, 1.55, 0.05, 'lineHeight'],
+                    ] as const).map(([label, value, min, max, step, key]) => (
+                      <label key={key} className="block mt-3"><span className="flex justify-between">{label}<span className="font-mono">{Number(value.toFixed(2))}</span></span>
+                        <input type="range" min={min} max={max} step={step} value={value} onChange={e => updateStyle({[key]: Number(e.target.value)})} className="w-full accent-[#FF5722]" />
+                      </label>
+                    ))}
+                    <label className="flex items-center justify-between mt-3">Outline color <input type="color" value={draftStyle.strokeColor} onChange={e => updateStyle({strokeColor:e.target.value})} /></label>
+                    <label className="flex items-center justify-between mt-3">Custom active word pill <input type="color" value={draftStyle.activePillColor === 'transparent' ? '#000000' : draftStyle.activePillColor} onChange={e => updateStyle({activePillColor:e.target.value})} /></label>
+                    <button type="button" className="mt-3 text-[#FF8A65] underline" onClick={() => updateStyle({horizontalOffsetPct:0,captionHeightScale:1,captionOpacity:1})}>Reset new transform controls</button>
+                  </details>
+                  <details className="rounded-xl border border-[#293040] p-3 space-y-3">
+                    <summary className="cursor-pointer font-semibold text-white">Caption timing · selected scene</summary>
+                    <p className="mt-2 text-[#9AA3B2]">Adjust when the caption appears within Scene {safePreviewIdx+1}. Scene duration and voiceover stay unchanged. Explicit windows export as a single subtitle cue.</p>
+                    {!canEditCaptionTiming && <p className="text-[#F59E0B]">Timing editing is unavailable for legacy scenes shorter than half a second, to preserve project duration.</p>}
+                    <div className="grid grid-cols-2 gap-2 mt-3">
+                      {(['start','end'] as const).map(edge => <label key={edge}>{edge === 'start' ? 'Start (seconds)' : 'End (seconds)'}
+                        <input aria-label={`Caption ${edge} seconds`} type="number" disabled={!canEditCaptionTiming} min={0} max={previewSceneDuration} step={0.001} value={Number(previewTiming[edge].toFixed(3))} onChange={e => {
+                          if (!canEditCaptionTiming || !timedPreviewScene || e.target.value === '') return;
+                          const next = editCaptionWindow(timedPreviewScene, edge, Number(e.target.value));
+                          setDraftWindows(prev => ({...prev,[previewScene.id]:next}));
+                        }} className="block w-full mt-1 p-2 rounded bg-[#0E1117] border border-[#282F3F]" />
+                      </label>)}
+                    </div>
+                    <div className="relative h-3 bg-[#293040] rounded overflow-hidden mt-2"><div className="absolute h-full bg-[#FF5722]" style={{left:`${100*previewTiming.start/previewSceneDuration}%`,width:`${100*previewTiming.duration/previewSceneDuration}%`}} /></div>
+                    <div className="flex flex-wrap gap-3 mt-3">
+                      <button type="button" className="text-[#FF8A65] underline" onClick={() => {setIsPreviewPlaying(false);setPreviewTime(previewTiming.start)}}>Preview start</button>
+                      <button type="button" className="text-[#FF8A65] underline" disabled={!canEditCaptionTiming} onClick={() => setDraftWindows(prev => ({...prev,[previewScene.id]:previewScene.captionWindow ? {startSec:0,endSec:sceneDurationSec(previewScene)} : null}))}>Use full scene</button>
+                      <button type="button" className="text-[#FF8A65] underline" onClick={() => setDraftWindows(prev => {const next={...prev};delete next[previewScene.id];return next})}>Restore original timing</button>
+                    </div>
+                  </details>
+                  <details className="rounded-xl border border-[#293040] p-3 space-y-3">
+                    <summary className="cursor-pointer font-semibold text-white">Batch transcript tools</summary>
+                    <p className="mt-2 text-[#9AA3B2]">Literal, case-sensitive replacement across all scenes. Changed captions have their manual word highlights cleared to avoid incorrect emphasis.</p>
+                    <label className="block mt-2">Find<input className="block w-full p-2 mt-1 bg-[#0E1117] border border-[#282F3F] rounded" value={findText} onChange={e=>{setFindText(e.target.value);setBulkMessage('')}} /></label>
+                    <label className="block mt-2">Replace with<input className="block w-full p-2 mt-1 bg-[#0E1117] border border-[#282F3F] rounded" value={replaceText} onChange={e=>setReplaceText(e.target.value)} /></label>
+                    <button type="button" disabled={!findText} className="mt-2 rounded bg-[#252B39] px-3 py-2 disabled:opacity-40" onClick={() => {
+                      const next = {...draftCaptions}; let count = 0;
+                      for (const s of scenes) {const entry = next[s.id] ?? {caption:s.caption, highlightedWords:s.captionHighlightedWords ?? []}; const caption=replaceCaptionText(entry.caption,findText,replaceText); if(caption!==entry.caption){next[s.id]={caption,highlightedWords:[]};count++;}}
+                      setDraftCaptions(next);setBulkMessage(`${count} scene(s) updated. Apply Caption Studio to commit.`);
+                    }}>Replace in all scenes</button>
+                    <button type="button" className="ml-2 mt-2 rounded bg-[#252B39] px-3 py-2" onClick={() => {setDraftCaptions(prev=>Object.fromEntries(Object.entries(prev).map(([id,entry])=>[id,{...entry,highlightedWords:[]}])));setBulkMessage('Manual highlights cleared in draft.')}}>Clear manual highlights</button>
+                    <p role="status" className="text-[#9AA3B2]">{bulkMessage}</p>
+                  </details>
+                  <details className="rounded-xl border border-[#293040] p-3">
+                    <summary className="cursor-pointer font-semibold text-white">Caption quality check</summary>
+                    <p className="mt-2 text-[#9AA3B2]">Review empty captions and fast reading speeds (over 20 characters per second). These are advisory, not transcription errors.</p>
+                    <div className="mt-2 space-y-1">{draftScenes.filter(s=>!s.caption.trim() || s.caption.trim().length / Math.max(0.001,sceneCaptionTiming(s).duration)>20).map(s=><button key={s.id} type="button" className="block text-left text-[#FF8A65] underline" onClick={()=>{setPreviewSceneIdx(scenes.findIndex(v=>v.id===s.id));setPreviewTime(sceneCaptionTiming(s).start);setActiveTab('script')}}>{s.title}: {s.caption.trim() ? 'Fast reading speed' : 'Empty caption'}</button>)}
+                    {draftScenes.every(s=>s.caption.trim() && s.caption.trim().length / Math.max(0.001,sceneCaptionTiming(s).duration)<=20) && <p>No flagged scenes.</p>}</div>
+                  </details>
                 </div>
               )}
 

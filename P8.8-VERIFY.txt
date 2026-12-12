@@ -1,0 +1,14 @@
+
+> react-example@0.0.0 verify
+> npm run lint && npm test && npm run test:export && npm run test:recovery && npm run test:graphics && npm run test:production-tools && npm run test:pulsecut-director && npm run test:render-safety && npm run test:security && npm run build
+
+
+> react-example@0.0.0 lint
+> tsc --noEmit
+
+error TS2688: Cannot find type definition file for 'node'.
+  The file is in the program because:
+    Entry point of type library 'node' specified in compilerOptions
+error TS2688: Cannot find type definition file for 'vite/client'.
+  The file is in the program because:
+    Entry point of type library 'vite/client' specified in compilerOptions

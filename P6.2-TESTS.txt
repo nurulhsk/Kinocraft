@@ -1,0 +1,103 @@
+TAP version 13
+# (node:59688) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:59688) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: silence and reflective narration suppress new effects
+ok 1 - silence and reflective narration suppress new effects
+  ---
+  duration_ms: 5.600397
+  type: 'test'
+  ...
+# Subtest: ordinary narration uses one cue, explicit action may use two
+ok 2 - ordinary narration uses one cue, explicit action may use two
+  ---
+  duration_ms: 0.825429
+  type: 'test'
+  ...
+# Subtest: existing cues survive silence without mutation
+ok 3 - existing cues survive silence without mutation
+  ---
+  duration_ms: 0.779849
+  type: 'test'
+  ...
+# Subtest: ordinary scene delegates to existing scorer
+ok 4 - ordinary scene delegates to existing scorer
+  ---
+  duration_ms: 3.008508
+  type: 'test'
+  ...
+# (node:59689) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:59689) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: recognizes explicit emotional cues
+ok 5 - recognizes explicit emotional cues
+  ---
+  duration_ms: 26.369798
+  type: 'test'
+  ...
+# Subtest: neutral on ambiguous, negated or unsupported cues
+ok 6 - neutral on ambiguous, negated or unsupported cues
+  ---
+  duration_ms: 3.615727
+  type: 'test'
+  ...
+# Subtest: intensity progression resets at chapter boundary
+ok 7 - intensity progression resets at chapter boundary
+  ---
+  duration_ms: 0.424288
+  type: 'test'
+  ...
+# Subtest: deterministic, repeated words do not inflate evidence
+ok 8 - deterministic, repeated words do not inflate evidence
+  ---
+  duration_ms: 0.854648
+  type: 'test'
+  ...
+# Subtest: invalid duration neutral
+ok 9 - invalid duration neutral
+  ---
+  duration_ms: 1.433589
+  type: 'test'
+  ...
+# (node:59693) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:59693) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: integrated visual routing preserves data and timing through quality, conflicts and Foley
+ok 10 - integrated visual routing preserves data and timing through quality, conflicts and Foley
+  ---
+  duration_ms: 53.41788
+  type: 'test'
+  ...
+# Subtest: Foley opt-out and deterministic execution
+ok 11 - Foley opt-out and deterministic execution
+  ---
+  duration_ms: 8.324728
+  type: 'test'
+  ...
+# Subtest: missing approved template falls back without fabricated data
+ok 12 - missing approved template falls back without fabricated data
+  ---
+  duration_ms: 2.688395
+  type: 'test'
+  ...
+# Subtest: emotional direction is available even with Foley disabled and does not change timing
+ok 13 - emotional direction is available even with Foley disabled and does not change timing
+  ---
+  duration_ms: 1.482124
+  type: 'test'
+  ...
+1..13
+# tests 13
+# suites 0
+# pass 13
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3386.023514

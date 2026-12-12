@@ -1,0 +1,17 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import type {VideoProject} from '../types/studio';import type {VoxScoreReactionState} from './voxScoreEngine';import {masterGains,masterMusic,narrationActivity,normalizeAudioMaster,AUDIO_MASTER_PRESETS} from './audioMaster';
+const p={audioVolume:.8,scenes:[],voiceover:{audioUrl:'voice',durationSec:10,waveform:[0,0,1,1,0,0]}} as unknown as VideoProject;
+const active={...p,audioMaster:AUDIO_MASTER_PRESETS.Balanced};
+const r={timeSec:5,targetGain:.4,duckReductionDb:-2} as VoxScoreReactionState;
+test('disabled projects unchanged',()=>{assert.deepEqual(masterGains(p,5),{voice:.8,music:1,foley:.8,activity:0});assert.equal(masterMusic(p,r),r)});
+test('speech reduces music and foley but not narration',()=>{const a=masterGains(active,5),b=masterGains(active,0);assert.ok(a.music<b.music&&a.foley<b.foley);assert.equal(a.voice,b.voice)});
+test('no fabricated speech with missing voice',()=>assert.equal(narrationActivity({...p,voiceover:null},5),0));
+test('no speech outside track',()=>assert.equal(narrationActivity(active,11),0));
+test('voice only zeroes accompaniment',()=>{const a=masterGains({...p,audioMaster:AUDIO_MASTER_PRESETS['Voice only']},5);assert.equal(a.music,0);assert.equal(a.foley,0)});
+test('invalid controls sanitized',()=>{const a=normalizeAudioMaster({music:4,voice:-2,foley:NaN});assert.equal(a.music,1);assert.equal(a.voice,0);assert.equal(a.foley,1)});
+test('music adjustment does not mutate original reaction',()=>{const a=masterMusic(active,r);assert.ok(a.targetGain<r.targetGain);assert.equal(r.targetGain,.4)});
+test('muted voice does not trigger extra duck',()=>assert.equal(masterGains({...active,audioMaster:{...active.audioMaster,voice:0}},5).activity,0));
+test('existing strong VoxScore duck is not compounded',()=>{const r2={...r,duckReductionDb:-12};assert.ok(Math.abs(masterMusic(active,r2).targetGain-r2.targetGain*.65*.9)<1e-9)});
+test('weak existing duck receives only residual attenuation',()=>{const r2={...r,duckReductionDb:-1};assert.ok(Math.abs(masterMusic(active,r2).targetGain-r2.targetGain*.65*.9*.65/Math.pow(10,-1/20))<1e-9)});
+test('no existing duck uses full master target',()=>{assert.ok(Math.abs(masterMusic(active,{...r,duckReductionDb:0}).targetGain-r.targetGain*.65*.9*.65)<1e-9)});
+test('zero music trim remains silent',()=>assert.equal(masterMusic({...active,audioMaster:{...active.audioMaster,music:0}},r).targetGain,0));
+test('quiet narration does not add ducking',()=>assert.ok(Math.abs(masterMusic(active,{...r,timeSec:0}).targetGain-r.targetGain*.65*.9)<1e-9));

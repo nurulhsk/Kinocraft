@@ -1,0 +1,7 @@
+# Smart Bridge Director
+
+Open the Scene Bridge Transitions gallery in the scene inspector and expand Smart Bridge Director. Smart Bridge applies the current recommendation. Smart All independently scores every adjacent scene pair, preserves manual choices made in this release, and asks for confirmation before replacing unmarked legacy transitions. To protect an older bridge, explicitly select its existing transition in the gallery first. The operation uses the existing project history mutation path. Manual gallery selection, bridge speed and Apply All retain their original behavior.
+
+The offline engine reads scene titles, captions, visible layer metadata, data/map graphics, entrance directions, scene durations, background contrast and camera motion. It chooses among the eight existing transition types, shortens transitions around captions and early animated content, and avoids consecutive identical dynamic effects. It intentionally uses hard cuts for short, urgent or dense scenes. No scene length, caption, narration, layer, sound or rendering algorithm is changed. Existing preview and export paths consume the selected transition and duration. This is a deterministic heuristic system, not semantic AI or image/video analysis. PulseCut generation is unchanged; use Smart All after generation if desired.
+
+Tests: 23 new smart bridge unit tests plus five existing transition tests passed under Node after TypeScript transpilation. Full application build, browser interaction and encoded export were not tested in this environment.

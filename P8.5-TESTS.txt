@@ -1,0 +1,168 @@
+TAP version 13
+# Subtest: frame clock endpoints and invalid input
+ok 1 - frame clock endpoints and invalid input
+  ---
+  duration_ms: 3.647112
+  type: 'test'
+  ...
+# Subtest: unwired engines are never reported active
+ok 2 - unwired engines are never reported active
+  ---
+  duration_ms: 5.054177
+  type: 'test'
+  ...
+# Subtest: exact timestamps and final partial batch
+ok 3 - exact timestamps and final partial batch
+  ---
+  duration_ms: 16.990264
+  type: 'test'
+  ...
+# Subtest: invalid batch sizes and order rejected
+ok 4 - invalid batch sizes and order rejected
+  ---
+  duration_ms: 21.571163
+  type: 'test'
+  ...
+# Subtest: cancellation after capture prevents encoding
+ok 5 - cancellation after capture prevents encoding
+  ---
+  duration_ms: 0.804461
+  type: 'test'
+  ...
+# Subtest: encoder failure stops subsequent capture
+ok 6 - encoder failure stops subsequent capture
+  ---
+  duration_ms: 0.602052
+  type: 'test'
+  ...
+# Subtest: parallel captures finish out of order but encode in order
+ok 7 - parallel captures finish out of order but encode in order
+  ---
+  duration_ms: 55.119469
+  type: 'test'
+  ...
+# Subtest: failed parallel group writes no frames
+ok 8 - failed parallel group writes no frames
+  ---
+  duration_ms: 0.906993
+  type: 'test'
+  ...
+# mp4 24 24/1 1.000000 aac
+# Subtest: mp4: 24 frames with synchronized audio
+ok 9 - mp4: 24 frames with synchronized audio
+  ---
+  duration_ms: 2718.057283
+  type: 'test'
+  ...
+# webm 24 24/1 1.008000 opus
+# Subtest: webm: 24 frames with synchronized audio
+ok 10 - webm: 24 frames with synchronized audio
+  ---
+  duration_ms: 2022.800738
+  type: 'test'
+  ...
+# Subtest: incomplete export and cancellation
+ok 11 - incomplete export and cancellation
+  ---
+  duration_ms: 855.498474
+  type: 'test'
+  ...
+# Subtest: reject invalid settings
+ok 12 - reject invalid settings
+  ---
+  duration_ms: 1.000425
+  type: 'test'
+  ...
+# Subtest: PCM chunks enforce sequence and exact total sample count
+ok 13 - PCM chunks enforce sequence and exact total sample count
+  ---
+  duration_ms: 2607.415915
+  type: 'test'
+  ...
+# Subtest: hardware selection is opt-in and MP4 only
+ok 14 - hardware selection is opt-in and MP4 only
+  ---
+  duration_ms: 1.00613
+  type: 'test'
+  ...
+# Subtest: hardware probe selects usable encoder at actual resolution
+ok 15 - hardware probe selects usable encoder at actual resolution
+  ---
+  duration_ms: 0.870226
+  type: 'test'
+  ...
+# Subtest: all failed hardware probes fall back to software
+ok 16 - all failed hardware probes fall back to software
+  ---
+  duration_ms: 0.793247
+  type: 'test'
+  ...
+# Subtest: concurrent cancellation shares cleanup completion and removes temporary files
+ok 17 - concurrent cancellation shares cleanup completion and removes temporary files
+  ---
+  duration_ms: 807.026607
+  type: 'test'
+  ...
+# Subtest: bounded workers on ample memory
+ok 18 - bounded workers on ample memory
+  ---
+  duration_ms: 8.18539
+  type: 'test'
+  ...
+# Subtest: low memory preserves serial fallback
+ok 19 - low memory preserves serial fallback
+  ---
+  duration_ms: 0.386258
+  type: 'test'
+  ...
+# Subtest: large payload and resolution reduce worker count
+ok 20 - large payload and resolution reduce worker count
+  ---
+  duration_ms: 0.279695
+  type: 'test'
+  ...
+# Subtest: invalid inputs fall back
+ok 21 - invalid inputs fall back
+  ---
+  duration_ms: 0.201665
+  type: 'test'
+  ...
+# Subtest: gate holds until cleanup resolves and releases on error
+ok 22 - gate holds until cleanup resolves and releases on error
+  ---
+  duration_ms: 0.938793
+  type: 'test'
+  ...
+# Subtest: identity includes inputs and is stable
+ok 23 - identity includes inputs and is stable
+  ---
+  duration_ms: 11.765245
+  type: 'test'
+  ...
+# Subtest: save, reload, reject unrelated input and clear
+ok 24 - save, reload, reject unrelated input and clear
+  ---
+  duration_ms: 6.405059
+  type: 'test'
+  ...
+# Subtest: storage failure preserves in-session data
+ok 25 - storage failure preserves in-session data
+  ---
+  duration_ms: 0.559506
+  type: 'test'
+  ...
+# Subtest: batch ordering and validation reject missing, duplicate and absent composition
+ok 26 - batch ordering and validation reject missing, duplicate and absent composition
+  ---
+  duration_ms: 0.782596
+  type: 'test'
+  ...
+1..26
+# tests 26
+# suites 0
+# pass 26
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 9313.463021

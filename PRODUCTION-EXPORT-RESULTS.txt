@@ -1,0 +1,80 @@
+TAP version 13
+# (node:3859) ExperimentalWarning: Type Stripping is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: overlaps next frame preparation with ordered upload, max one active per stage
+ok 1 - overlaps next frame preparation with ordered upload, max one active per stage
+  ---
+  duration_ms: 37.545715
+  type: 'test'
+  ...
+# Subtest: failed upload settles preparation and stops further uploads
+ok 2 - failed upload settles preparation and stops further uploads
+  ---
+  duration_ms: 6.354623
+  type: 'test'
+  ...
+# Subtest: failed preparation settles outstanding upload
+ok 3 - failed preparation settles outstanding upload
+  ---
+  duration_ms: 3.761459
+  type: 'test'
+  ...
+# Subtest: abort prevents additional uploads
+ok 4 - abort prevents additional uploads
+  ---
+  duration_ms: 0.348994
+  type: 'test'
+  ...
+# Subtest: single frame and empty sequence
+ok 5 - single frame and empty sequence
+  ---
+  duration_ms: 0.190566
+  type: 'test'
+  ...
+# Subtest: pipelined PNG frames retain chronological order through real MP4 encoder
+ok 6 - pipelined PNG frames retain chronological order through real MP4 encoder
+  ---
+  duration_ms: 498.878519
+  type: 'test'
+  ...
+# mp4 24 24/1 1.000000 aac
+# Subtest: mp4: 24 frames with synchronized audio
+ok 7 - mp4: 24 frames with synchronized audio
+  ---
+  duration_ms: 570.630141
+  type: 'test'
+  ...
+# webm 24 24/1 1.008000 opus
+# Subtest: webm: 24 frames with synchronized audio
+ok 8 - webm: 24 frames with synchronized audio
+  ---
+  duration_ms: 587.46829
+  type: 'test'
+  ...
+# Subtest: incomplete export and cancellation
+ok 9 - incomplete export and cancellation
+  ---
+  duration_ms: 229.337583
+  type: 'test'
+  ...
+# Subtest: reject invalid settings
+ok 10 - reject invalid settings
+  ---
+  duration_ms: 0.409505
+  type: 'test'
+  ...
+# Subtest: PCM chunks enforce sequence and exact total sample count
+ok 11 - PCM chunks enforce sequence and exact total sample count
+  ---
+  duration_ms: 521.203978
+  type: 'test'
+  ...
+1..11
+# tests 11
+# suites 0
+# pass 11
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1958.477359

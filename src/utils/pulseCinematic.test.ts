@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {planPulseCamera} from './pulseCinematic';
+import type {CanvasElement} from '../types/studio';
+const image={type:'image',x:12,y:12,width:76,height:68,clipWindow:{start:0,end:5}} as CanvasElement;
+const opening={role:'opening',relation:'statement'} as const;
+test('opening pushes in, closing pulls out',()=>{const a=planPulseCamera([image],5,opening,'forest')!;assert.ok(a.to.zoom>a.from.zoom);const b=planPulseCamera([image],5,{role:'closing',relation:'statement'},'forest')!;assert.ok(b.to.zoom<b.from.zoom);});
+test('reflective language pulls out and urgency pushes in more',()=>{assert.equal(planPulseCamera([image],5,opening,'quiet memory')?.to.zoom,1);assert.equal(planPulseCamera([image],5,opening,'urgent warning')?.to.zoom,1.055);});
+test('protects comparisons, continuations, short scenes and multiple layers',()=>{assert.equal(planPulseCamera([image,image],5,opening,''),undefined);assert.equal(planPulseCamera([image],2,opening,''),undefined);for(const relation of ['contrast','continuation'] as const)assert.equal(planPulseCamera([image],5,{...opening,relation},''),undefined);});
+test('avoids repeated moves, clipped framing and late entrances',()=>{const a=planPulseCamera([image],5,opening,'')!;assert.equal(planPulseCamera([image],5,opening,'',a),undefined);assert.equal(planPulseCamera([{...image,x:0}],5,opening,''),undefined);assert.equal(planPulseCamera([{...image,clipWindow:{start:1,end:5}}],5,opening,''),undefined);});
+test('camera avoids competing authored translation and rotation',()=>{for(const property of ['x','rotation','opacity'] as const)assert.equal(planPulseCamera([{...image,motionTracks:{[property]:[{at:0,value:0,easing:'linear'}]}}],5,opening,''),undefined);});
+test('camera rejects invalid geometry, rotation and competing loop',()=>{assert.equal(planPulseCamera([image],NaN,opening,''),undefined);assert.equal(planPulseCamera([{...image,rotation:10}],5,opening,''),undefined);assert.equal(planPulseCamera([{...image,width:NaN}],5,opening,''),undefined);});

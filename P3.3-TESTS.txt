@@ -1,0 +1,98 @@
+TAP version 13
+# (node:180604) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:180604) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: CSV accepts BOM, quoted commas, escaped quotes, CRLF and embedded newlines
+ok 1 - CSV accepts BOM, quoted commas, escaped quotes, CRLF and embedded newlines
+  ---
+  duration_ms: 3.248006
+  type: 'test'
+  ...
+# Subtest: CSV rejects malformed, nonnumeric, negative and ragged data
+ok 2 - CSV rejects malformed, nonnumeric, negative and ragged data
+  ---
+  duration_ms: 0.669645
+  type: 'test'
+  ...
+# Subtest: linear interpolation preserves endpoints and series values
+ok 3 - linear interpolation preserves endpoints and series values
+  ---
+  duration_ms: 0.243366
+  type: 'test'
+  ...
+# Subtest: treemap areas proportional to input
+ok 4 - treemap areas proportional to input
+  ---
+  duration_ms: 0.275002
+  type: 'test'
+  ...
+# Subtest: default data valid and serializable for each graphic
+ok 5 - default data valid and serializable for each graphic
+  ---
+  duration_ms: 0.868907
+  type: 'test'
+  ...
+# Subtest: comparison metrics preserve linear, area and share proportions
+ok 6 - comparison metrics preserve linear, area and share proportions
+  ---
+  duration_ms: 0.234373
+  type: 'test'
+  ...
+# Subtest: comparison validates labels, nonnegative values, limits and reference
+ok 7 - comparison validates labels, nonnegative values, limits and reference
+  ---
+  duration_ms: 0.27671
+  type: 'test'
+  ...
+# (node:180605) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:180605) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: bundled geography and default datasets validate
+ok 8 - bundled geography and default datasets validate
+  ---
+  duration_ms: 3.067023
+  type: 'test'
+  ...
+# Subtest: country names and codes resolve; ambiguous codes rejected
+ok 9 - country names and codes resolve; ambiguous codes rejected
+  ---
+  duration_ms: 0.972016
+  type: 'test'
+  ...
+# Subtest: coordinate validation rejects malformed locations
+ok 10 - coordinate validation rejects malformed locations
+  ---
+  duration_ms: 0.205396
+  type: 'test'
+  ...
+# Subtest: route crosses antimeridian by short longitude span
+ok 11 - route crosses antimeridian by short longitude span
+  ---
+  duration_ms: 0.176164
+  type: 'test'
+  ...
+# Subtest: country comparisons resolve codes and reject duplicates and invalid values
+ok 12 - country comparisons resolve codes and reject duplicates and invalid values
+  ---
+  duration_ms: 0.389011
+  type: 'test'
+  ...
+# Subtest: weighted flows preserve supplied values and validate coordinates
+ok 13 - weighted flows preserve supplied values and validate coordinates
+  ---
+  duration_ms: 0.175554
+  type: 'test'
+  ...
+1..13
+# tests 13
+# suites 0
+# pass 13
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2427.902884

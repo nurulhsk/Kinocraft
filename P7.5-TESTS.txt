@@ -1,0 +1,64 @@
+TAP version 13
+# Subtest: worker budget conservative and bounded
+ok 1 - worker budget conservative and bounded
+  ---
+  duration_ms: 1.316247
+  type: 'test'
+  ...
+# Subtest: advertised encoder is not necessarily usable
+ok 2 - advertised encoder is not necessarily usable
+  ---
+  duration_ms: 6.445804
+  type: 'test'
+  ...
+# Subtest: missing utilities do not prevent CPU report
+ok 3 - missing utilities do not prevent CPU report
+  ---
+  duration_ms: 0.783474
+  type: 'test'
+  ...
+# Subtest: exact timestamps and final partial batch
+ok 4 - exact timestamps and final partial batch
+  ---
+  duration_ms: 3.67869
+  type: 'test'
+  ...
+# Subtest: invalid batch sizes and order rejected
+ok 5 - invalid batch sizes and order rejected
+  ---
+  duration_ms: 0.360158
+  type: 'test'
+  ...
+# Subtest: cancellation after capture prevents encoding
+ok 6 - cancellation after capture prevents encoding
+  ---
+  duration_ms: 0.44538
+  type: 'test'
+  ...
+# Subtest: encoder failure stops subsequent capture
+ok 7 - encoder failure stops subsequent capture
+  ---
+  duration_ms: 0.254493
+  type: 'test'
+  ...
+# Subtest: parallel captures finish out of order but encode in order
+ok 8 - parallel captures finish out of order but encode in order
+  ---
+  duration_ms: 53.248481
+  type: 'test'
+  ...
+# Subtest: failed parallel group writes no frames
+ok 9 - failed parallel group writes no frames
+  ---
+  duration_ms: 0.553863
+  type: 'test'
+  ...
+1..9
+# tests 9
+# suites 0
+# pass 9
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 186.452092

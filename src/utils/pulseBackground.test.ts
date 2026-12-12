@@ -1,0 +1,7 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {pulseBackground} from './pulseBackground';import type {Scene,CanvasElement,LibraryAsset} from '../types/studio';
+const e:CanvasElement={id:'offline-test-directed-0',label:'AssetVault · Microscope',type:'vector-icon',x:20,y:20,width:30,height:30,color:'#ffffff',opacity:1,fontSize:20,animation:'fade',delay:0,zIndex:0,badgeStyle:'minimal'};
+const s:Scene={id:'offline-test',title:'Science',caption:'science experiment',duration:4,backgroundType:'solid',backgroundColor:'#102237',transition:'cut',elements:[e]};
+const a:LibraryAsset={id:'microscope',name:'Microscope',category:'Visuals',industry:'Education',tags:[],description:'',elementTemplate:e};
+test('uses existing scientific surface and preserves source',()=>{assert.equal(pulseBackground(s,[e],[a],false),'#101E30');assert.equal(s.backgroundColor,'#102237');});
+test('protects custom surfaces, mixed assets, low contrast and protected layouts',()=>{assert.equal(pulseBackground(s,[e],[a],true),s.backgroundColor);for(const scene of [{...s,id:'manual'},{...s,backgroundType:'image' as const},{...s,caption:'ordinary narration'}])assert.equal(pulseBackground(scene,[e],[a],false),scene.backgroundColor);assert.equal(pulseBackground(s,[{...e,color:'#222222'}],[a],false),s.backgroundColor);assert.equal(pulseBackground(s,[e],[{...a,isCustom:true}],false),s.backgroundColor);});

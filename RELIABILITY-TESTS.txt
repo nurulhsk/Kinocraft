@@ -1,0 +1,28 @@
+Selected utility tests:
+1..103
+# tests 103
+# suites 0
+# pass 103
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 800.81757
+
+FFmpeg tests:
+1..5
+# tests 5
+# suites 0
+# pass 5
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3664.730905
+
+Strict core tsc: exit code 0; 99 TypeScript/TSX modules checked, zero syntax errors.
+
+Actual Chromium streamed audio + cancellation: {"chunks": [{"offset": 0, "length": 1920000, "first": 0, "last": 3531, "peak": 1851}, {"offset": 480000, "length": 1920000, "first": 3376, "last": 3531, "peak": 4381}, {"offset": 960000, "length": 192000, "first": 3376, "last": 3531, "peak": 4381}], "writes": 1, "immediateWrites": 0, "mix": [{"offset": 0, "length": 1920000, "peak": 1778}, {"offset": 480000, "length": 1920000, "peak": 6077}, {"offset": 960000, "length": 192000, "peak": 4648}], "custom": [{"offset": 0, "length": 1920000, "peak": 1817}, {"offset": 480000, "length": 1920000, "peak": 5082}, {"offset": 960000, "length": 192000, "peak": 3679}]}
+Hidden image ignored; required missing image rejected: Error: Unable to load required image for rendering: data:image/png;base64,invalid
+
+Cross-tab navigation: blocked by Chromium administrator policy (ERR_BLOCKED_BY_ADMINISTRATOR). No full React/Express test.

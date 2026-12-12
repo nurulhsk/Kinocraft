@@ -1,0 +1,66 @@
+TAP version 13
+# Subtest: exact timestamps and final partial batch
+ok 1 - exact timestamps and final partial batch
+  ---
+  duration_ms: 2.029831
+  type: 'test'
+  ...
+# Subtest: invalid batch sizes and order rejected
+ok 2 - invalid batch sizes and order rejected
+  ---
+  duration_ms: 2.872588
+  type: 'test'
+  ...
+# Subtest: cancellation after capture prevents encoding
+ok 3 - cancellation after capture prevents encoding
+  ---
+  duration_ms: 0.768074
+  type: 'test'
+  ...
+# Subtest: encoder failure stops subsequent capture
+ok 4 - encoder failure stops subsequent capture
+  ---
+  duration_ms: 0.254532
+  type: 'test'
+  ...
+# mp4 24 24/1 1.000000 aac
+# Subtest: mp4: 24 frames with synchronized audio
+ok 5 - mp4: 24 frames with synchronized audio
+  ---
+  duration_ms: 1019.410228
+  type: 'test'
+  ...
+# webm 24 24/1 1.008000 opus
+# Subtest: webm: 24 frames with synchronized audio
+ok 6 - webm: 24 frames with synchronized audio
+  ---
+  duration_ms: 905.795124
+  type: 'test'
+  ...
+# Subtest: incomplete export and cancellation
+ok 7 - incomplete export and cancellation
+  ---
+  duration_ms: 912.429988
+  type: 'test'
+  ...
+# Subtest: reject invalid settings
+ok 8 - reject invalid settings
+  ---
+  duration_ms: 0.670449
+  type: 'test'
+  ...
+# Subtest: PCM chunks enforce sequence and exact total sample count
+ok 9 - PCM chunks enforce sequence and exact total sample count
+  ---
+  duration_ms: 1044.941534
+  type: 'test'
+  ...
+1..9
+# tests 9
+# suites 0
+# pass 9
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3955.23255

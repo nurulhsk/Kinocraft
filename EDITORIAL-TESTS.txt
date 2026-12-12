@@ -1,0 +1,106 @@
+TAP version 13
+# Subtest: 51 distinct graphic mechanisms animate deterministically and honor zero speed
+ok 1 - 51 distinct graphic mechanisms animate deterministically and honor zero speed
+  ---
+  duration_ms: 245.261044
+  type: 'test'
+  ...
+# Subtest: VectorMotion channels freeze independently and combined freeze is deterministic
+ok 2 - VectorMotion channels freeze independently and combined freeze is deterministic
+  ---
+  duration_ms: 5.976494
+  type: 'test'
+  ...
+# Subtest: documentary entries preserve supplied order and text, including multilingual text
+ok 3 - documentary entries preserve supplied order and text, including multilingual text
+  ---
+  duration_ms: 1.783292
+  type: 'test'
+  ...
+# Subtest: documentary input bounds and empty data
+ok 4 - documentary input bounds and empty data
+  ---
+  duration_ms: 0.364537
+  type: 'test'
+  ...
+# Subtest: reveal clamps time and sequences cards independently
+ok 5 - reveal clamps time and sequences cards independently
+  ---
+  duration_ms: 0.349631
+  type: 'test'
+  ...
+# Subtest: defaults use placeholders and serialize independently
+ok 6 - defaults use placeholders and serialize independently
+  ---
+  duration_ms: 0.661972
+  type: 'test'
+  ...
+# Subtest: eight unique layouts extend original six
+ok 7 - eight unique layouts extend original six
+  ---
+  duration_ms: 1.44605
+  type: 'test'
+  ...
+# Subtest: entry templates match their controls
+ok 8 - entry templates match their controls
+  ---
+  duration_ms: 0.637173
+  type: 'test'
+  ...
+# Subtest: draw ds-brief
+ok 9 - draw ds-brief
+  ---
+  duration_ms: 1.439725
+  type: 'test'
+  ...
+# Subtest: draw ds-comparison
+ok 10 - draw ds-comparison
+  ---
+  duration_ms: 1.740077
+  type: 'test'
+  ...
+# Subtest: draw ds-verification
+ok 11 - draw ds-verification
+  ---
+  duration_ms: 0.213112
+  type: 'test'
+  ...
+# Subtest: draw ds-metric
+ok 12 - draw ds-metric
+  ---
+  duration_ms: 0.163152
+  type: 'test'
+  ...
+# Subtest: draw ds-chapter
+ok 13 - draw ds-chapter
+  ---
+  duration_ms: 0.206774
+  type: 'test'
+  ...
+# Subtest: draw ds-correction
+ok 14 - draw ds-correction
+  ---
+  duration_ms: 0.179645
+  type: 'test'
+  ...
+# Subtest: draw ds-process
+ok 15 - draw ds-process
+  ---
+  duration_ms: 0.628258
+  type: 'test'
+  ...
+# Subtest: draw ds-stakeholders
+ok 16 - draw ds-stakeholders
+  ---
+  duration_ms: 0.614189
+  type: 'test'
+  ...
+1..16
+# tests 16
+# suites 0
+# pass 16
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 342.820169

@@ -397,3 +397,16 @@ export async function deleteCustomAssetFromDb(assetId: string): Promise<void> {
     }
   }
 }
+
+/** Explicit durable writes for AssetVault: do not report success on storage failure. */
+export async function writeVaultVisual(asset:LibraryAsset|string):Promise<void>{
+ const db=await openAssetsDb();if(!db)throw Error('Asset storage unavailable');
+ try{await new Promise<void>((resolve,reject)=>{const tx=db.transaction(STORE_NAME,'readwrite');const store=tx.objectStore(STORE_NAME);if(typeof asset==='string')store.delete(asset);else store.put(asset);tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error??Error('Asset storage aborted'));tx.onerror=()=>reject(tx.error??Error('Asset storage failed'));});}finally{db.close();}
+}
+
+/** Remove old personal library records without touching saved project scene media. */
+export async function clearLegacyVaultVisuals():Promise<void>{
+ const db=await openAssetsDb();if(!db)throw Error('Asset storage unavailable');
+ try{await new Promise<void>((resolve,reject)=>{const tx=db.transaction(STORE_NAME,'readwrite');tx.objectStore(STORE_NAME).clear();tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});}finally{db.close();}
+ try{localStorage.removeItem(FALLBACK_LS_KEY);}catch{/* storage unavailable */}
+}

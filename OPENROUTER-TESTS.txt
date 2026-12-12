@@ -1,0 +1,34 @@
+TAP version 13
+# Subtest: only free Gemma models and no placeholder key
+ok 1 - only free Gemma models and no placeholder key
+  ---
+  duration_ms: 1.093198
+  type: 'test'
+  ...
+# Subtest: request uses server credential and multimodal chat format
+ok 2 - request uses server credential and multimodal chat format
+  ---
+  duration_ms: 1.435589
+  type: 'test'
+  ...
+# Subtest: quota errors do not expose credentials
+ok 3 - quota errors do not expose credentials
+  ---
+  duration_ms: 1.685911
+  type: 'test'
+  ...
+# Subtest: reject truncated output
+ok 4 - reject truncated output
+  ---
+  duration_ms: 0.274397
+  type: 'test'
+  ...
+1..4
+# tests 4
+# suites 0
+# pass 4
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 77.109108

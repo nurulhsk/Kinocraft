@@ -1,3 +1,7 @@
+import { inspectAssetCatalog } from '../utils/assetQuality';
+import { getConceptIllustrations } from './conceptIllustrations';
+import { enrichAssetSemanticMetadata } from './assetSemanticMetadata';
+import { GRAPHICS } from '../utils/animatedGraphics';
 import { icons } from 'lucide-react';
 import type {
   AssetCategory,
@@ -1370,7 +1374,16 @@ export function getBuiltInAssetCatalog(): LibraryAsset[] {
     }
   }
 
-  cachedCatalog = items;
+  const originals: LibraryAsset[] = GRAPHICS.map(([kind, name, industry, description]) => ({
+    id: `animated-graphic-${kind}`, name, category: 'Graphics', industry: industry === 'Environment' ? 'Education' : industry,
+    tags: ['animated', 'illustration', 'graphic', 'procedural', kind, industry.toLowerCase(), ...(kind.startsWith('vm-') ? ['vectormotion', 'layered'] : kind.startsWith('sb-') ? ['scenebuilder', 'modular'] : kind.startsWith('dm-') ? ['datamotion', 'chart', 'csv'] : kind.startsWith('gm-') ? ['geomotion', 'map', 'geography'] : kind.startsWith('ds-') ? ['documentary', 'editorial', 'source'] : [])], description,
+    previewKind: 'animated-graphic', elementTemplate: { type: 'animated-graphic', label: name, graphicKind: kind,
+      width: 64, height: 44, color: '#80d4c7', secondaryColor: '#f3b866', fontSize: 18,
+      opacity: 1, animation: 'none', delay: 0, loopAnimation: 'none', graphicSpeed: 1, graphicIntensity: 1 },
+  }));
+  cachedCatalog = [...originals, ...items, ...getConceptIllustrations()].map(enrichAssetSemanticMetadata);
+  const issues = inspectAssetCatalog(cachedCatalog);
+  if (issues.length) console.warn('[AssetVault] Catalog quality diagnostics', { count: issues.length, sample: issues.slice(0, 20) });
   return cachedCatalog;
 }
 
@@ -1468,4 +1481,23 @@ export function getCatalogCategoryCounts(
     counts[catalog[i].category] += 1;
   }
   return counts;
+}
+
+/** Curate by visual mechanism, not sample text, palette or seed. Legacy IDs remain resolvable. */
+export function getCuratedAssetCatalog(catalog: readonly LibraryAsset[]): LibraryAsset[] {
+  const seen = new Set<string>();
+  const iconComponents = new Set<unknown>();
+  return catalog.filter(a => {
+    const e = a.elementTemplate;
+    if (a.isCustom) return true;
+    if (a.category === 'Icons') {
+      const component = icons[e.lucideIconName as keyof typeof icons];
+      if (component && iconComponents.has(component)) return false;
+      if (component) iconComponents.add(component);
+      return true;
+    }
+    const key = [a.category, e.type, e.graphicKind || e.graphicShapeKind || e.patternKind || (e.type === 'image' ? e.imageUrl : ''), a.category === 'Motion' ? e.animation : ''].join('|');
+    if (seen.has(key)) return false;
+    seen.add(key); return true;
+  });
 }

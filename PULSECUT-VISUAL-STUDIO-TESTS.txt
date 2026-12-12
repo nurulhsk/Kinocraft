@@ -1,0 +1,28 @@
+TAP version 13
+# Subtest: native geometry, motion, timing and deterministic output across 352 builds
+ok 1 - native geometry, motion, timing and deterministic output across 352 builds
+  ---
+  duration_ms: 1260.059912
+  type: 'test'
+  ...
+# Subtest: repeated industry concepts use different construction topology
+ok 2 - repeated industry concepts use different construction topology
+  ---
+  duration_ms: 1.696703
+  type: 'test'
+  ...
+# Subtest: unsupported topics and data layers retain original direction
+ok 3 - unsupported topics and data layers retain original direction
+  ---
+  duration_ms: 0.312487
+  type: 'test'
+  ...
+1..3
+# tests 3
+# suites 0
+# pass 3
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1283.719981

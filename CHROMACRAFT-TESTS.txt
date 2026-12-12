@@ -1,0 +1,76 @@
+TAP version 13
+# Subtest: disabled by default
+ok 1 - disabled by default
+  ---
+  duration_ms: 0.761799
+  type: 'test'
+  ...
+# Subtest: normalizes invalid inputs
+ok 2 - normalizes invalid inputs
+  ---
+  duration_ms: 0.238253
+  type: 'test'
+  ...
+# Subtest: scene override can disable global grade
+ok 3 - scene override can disable global grade
+  ---
+  duration_ms: 0.191579
+  type: 'test'
+  ...
+# Subtest: scene inherits global grade
+ok 4 - scene inherits global grade
+  ---
+  duration_ms: 0.673218
+  type: 'test'
+  ...
+# Subtest: all nine looks valid
+ok 5 - all nine looks valid
+  ---
+  duration_ms: 0.32315
+  type: 'test'
+  ...
+# Subtest: palette deterministic and bounded
+ok 6 - palette deterministic and bounded
+  ---
+  duration_ms: 1.611403
+  type: 'test'
+  ...
+# Subtest: disabled rendering bypasses buffer
+ok 7 - disabled rendering bypasses buffer
+  ---
+  duration_ms: 0.222736
+  type: 'test'
+  ...
+# Subtest: all presets generate finite deterministic frames
+ok 8 - all presets generate finite deterministic frames
+  ---
+  duration_ms: 8.120696
+  type: 'test'
+  ...
+# Subtest: time and seed alter frames
+ok 9 - time and seed alter frames
+  ---
+  duration_ms: 0.677341
+  type: 'test'
+  ...
+# Subtest: zero speed freezes
+ok 10 - zero speed freezes
+  ---
+  duration_ms: 0.374132
+  type: 'test'
+  ...
+# Subtest: limits and defaults
+ok 11 - limits and defaults
+  ---
+  duration_ms: 0.129061
+  type: 'test'
+  ...
+1..11
+# tests 11
+# suites 0
+# pass 11
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 95.628805

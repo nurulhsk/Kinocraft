@@ -1,0 +1,14 @@
+factory 100 distinct geometries, maximum 55 paths
+forest 100 distinct geometries, maximum 55 paths
+aquifer 100 distinct geometries, maximum 43 paths
+watershed 100 distinct geometries, maximum 45 paths
+solar 3 distinct geometries, maximum 41 paths
+wind 100 distinct geometries, maximum 27 paths
+cell 100 distinct geometries, maximum 34 paths
+circuit 3 distinct geometries, maximum 43 paths
+wetland 100 distinct geometries, maximum 53 paths
+soil 100 distinct geometries, maximum 44 paths
+treatment 3 distinct geometries, maximum 46 paths
+geartrain 3 distinct geometries, maximum 35 paths
+earth 3 distinct geometries, maximum 10 paths
+PASS: 3900 documents; deterministic generation and independent edits

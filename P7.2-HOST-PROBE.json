@@ -1,0 +1,38 @@
+{
+  "platform": "linux",
+  "architecture": "x64",
+  "cores": 4,
+  "totalBytes": 6236819456,
+  "freeBytes": 4798427136,
+  "recommendedWorkers": 2,
+  "gpus": [],
+  "gpuInventoryKnown": false,
+  "encoders": [
+    {
+      "name": "h264_nvenc",
+      "status": "probe-failed"
+    },
+    {
+      "name": "h264_qsv",
+      "status": "probe-failed"
+    },
+    {
+      "name": "h264_amf",
+      "status": "not-listed"
+    },
+    {
+      "name": "h264_videotoolbox",
+      "status": "not-listed"
+    },
+    {
+      "name": "libx264",
+      "status": "usable"
+    },
+    {
+      "name": "libvpx-vp9",
+      "status": "usable"
+    }
+  ],
+  "recommendedEncoder": "libx264",
+  "ffmpegAvailable": true
+}

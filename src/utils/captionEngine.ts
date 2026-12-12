@@ -1,3 +1,5 @@
+import { isCustomCaptionFont, customFontCss } from './captionFonts';
+import { sceneDurationSec, sceneCaptionTiming } from './subtitles';
 import type {
   CaptionFontFamily,
   CaptionStyleConfig,
@@ -388,13 +390,15 @@ export function applyCaptionTemplate(
   templateId: CaptionTemplateId
 ): CaptionStyleConfig {
   const next = CAPTION_TEMPLATE_MAP[templateId]?.style ?? CAPTION_TEMPLATE_MAP['karaoke-pill'].style;
+  const { lyricMotion: _lyricMotion, ...standard } = current;
   return {
-    ...current,
+    ...standard,
     ...next,
   };
 }
 
 export function getCaptionFontCss(fontFamily: CaptionFontFamily): string {
+  if (isCustomCaptionFont(fontFamily)) return customFontCss(fontFamily);
   switch (fontFamily) {
     case 'display':
       return '"Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
@@ -404,6 +408,7 @@ export function getCaptionFontCss(fontFamily: CaptionFontFamily): string {
       return '"JetBrains Mono", ui-monospace, SFMono-Regular, monospace';
     case 'serif':
       return 'Georgia, "Times New Roman", serif';
+    default: return 'system-ui, sans-serif';
   }
 }
 
@@ -472,10 +477,10 @@ export function buildTimedCaptionWords(
   const tokens = trimmed.split(/\s+/).filter(Boolean);
   if (tokens.length === 0) return [];
 
-  const safeDur = Math.max(0.5, sceneDuration);
+  const safeDur = Math.max(0.001, sceneDuration);
   // Leave subtle breath lead-in (4%) and tail margin (6%) so narration feels natural
   const leadIn = Math.min(0.16, safeDur * 0.04);
-  const usableDur = Math.max(0.35, safeDur - leadIn - Math.min(0.22, safeDur * 0.06));
+  const usableDur = Math.max(0.0001, safeDur - leadIn - Math.min(0.22, safeDur * 0.06));
 
   const manualSet = new Set(options?.manualHighlights ?? []);
   const textCase = options?.textCase ?? 'normal';
@@ -554,7 +559,7 @@ export function computeCaptionFrameAtTime(
     };
   }
 
-  const clampedTime = Math.max(0, Math.min(Math.max(0.5, sceneDuration), localTime));
+  const clampedTime = Math.max(0, Math.min(Math.max(0.001, sceneDuration), localTime));
 
   // Resolve currently spoken word
   let activeWordIndex = 0;
@@ -604,7 +609,17 @@ export function exportProjectSubtitles(
   let cueNum = 1;
 
   for (const scene of scenes) {
-    const dur = Math.max(0.5, scene.duration);
+    const dur = sceneDurationSec(scene);
+    if (scene.captionWindow) {
+      const timing = sceneCaptionTiming(scene);
+      if (scene.caption.trim() && timing.duration > 0) {
+        const line = `${formatSubtitleTimestamp(cursorSec + timing.start, sep)} --> ${formatSubtitleTimestamp(cursorSec + timing.end, sep)}`;
+        cues.push(format === 'srt' ? `${cueNum}\n${line}\n${scene.caption}` : `${line}\n${scene.caption}`);
+        cueNum++;
+      }
+      cursorSec += dur;
+      continue;
+    }
     const words = buildTimedCaptionWords(scene.caption, dur, {
       textCase: 'normal',
       autoEmphasizeKeywords: false,

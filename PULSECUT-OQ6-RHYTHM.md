@@ -1,0 +1,2 @@
+# OQ6 visual rhythm
+Reflective English keywords permit entrance duration up to 380 ms; ordinary 240 ms and accented 180 ms remain bounded by clip length. Routed scenes retain prior duration. Ordinary unprotected first-layer entrances rotate when matching the previous single visual entrance; learned preferences may override. No clip timing or audio changes. 73 targeted transpile-only tests passed. No full build or rendered playback verification. No general pacing or composition rhythm implemented.

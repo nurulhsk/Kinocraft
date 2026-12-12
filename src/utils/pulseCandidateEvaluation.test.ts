@@ -1,0 +1,11 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {choosePulseCandidate} from './pulseCandidateEvaluation';
+import type {LibraryAsset} from '../types/studio';
+const asset=(id:string,width:number,height:number):LibraryAsset=>({id,name:id,category:'Visuals',industry:'Education',tags:[],description:'',elementTemplate:{type:'image',label:id,imageUrl:'data:image/png;base64,AA',width,height,color:'#fff',fontSize:20,opacity:1,animation:'none',delay:0}});
+test('near-equal candidates favor usable geometry',()=>{const a=asset('wide',90,10),b=asset('square',40,40);assert.equal(choosePulseCandidate([{asset:a,score:20},{asset:b,score:20}],[],'9:16',false),b);});
+test('strong relevance lead is protected',()=>{const a=asset('wide',90,10),b=asset('square',40,40);assert.equal(choosePulseCandidate([{asset:a,score:25},{asset:b,score:20}],[],'9:16',false),a);});
+test('empty shortlist and bounded candidate count',()=>{assert.equal(choosePulseCandidate([],[],'16:9',false),undefined);const a=asset('a',40,40),b=asset('b',40,40);assert.equal(choosePulseCandidate([...Array.from({length:4},()=>({asset:a,score:20})),{asset:b,score:100}],[],'16:9',true),a);});
+const icon=(id:string):LibraryAsset=>({...asset(id,40,40),elementTemplate:{...asset(id,40,40).elementTemplate,type:'vector-icon',lucideIconName:id}});
+test('near-tied candidates prefer established outline style',()=>{const a=asset('unknown',40,40),b=icon('tree');assert.equal(choosePulseCandidate([{asset:a,score:20},{asset:b,score:20}],[icon('sun')],'1:1',false),b);});
+test('style does not override stronger relevance',()=>{const a=asset('unknown',40,40),b=icon('tree');assert.equal(choosePulseCandidate([{asset:a,score:25},{asset:b,score:20}],[icon('sun')],'1:1',false),a);});

@@ -1,0 +1,5 @@
+# Optimization 7 — bounded layout frame batches
+
+The browser requests up to eight consecutive frames per HTTP request instead of one request for each frame. The server still captures every frame from the original shared StageCanvas at index/fps and awaits each encoder write before capturing the next frame. No frames are skipped, reused or downsampled. Existing single-frame routes remain supported. Batch receipts validate progress; invalid sequences are rejected; cancellation and encoder failure stop processing and clean up the export session. Batch request timeouts account for the maximum per-frame renderer timeouts. FFmpeg quality, audio mixing, output verification and renderer code are unchanged.
+
+Tests: four batch tests and five encoder tests passed. Full browser, route integration, performance profiling and visual parity remain unverified. Progress updates occur every batch rather than every frame. HTTP request count is reduced, but rendering and encoding still dominate runtime; CPU/RAM savings are not established.

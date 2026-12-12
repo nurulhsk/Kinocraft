@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import type {LibraryAsset} from '../types/studio';
+import {inspectAssetCatalog} from './assetQuality';
+import {getConceptIllustrations} from '../data/conceptIllustrations';
+const asset=()=>getConceptIllustrations()[0];
+test('concept illustrations pass structural checks',()=>assert.deepEqual(inspectAssetCatalog(getConceptIllustrations()),[]));
+test('duplicate IDs are reported without mutating catalog',()=>{const a=[asset(),asset()];const before=JSON.stringify(a);assert.deepEqual(inspectAssetCatalog(a).map(x=>x.code),['duplicate-id']);assert.equal(JSON.stringify(a),before);});
+test('invalid metadata and geometry are diagnosed',()=>{const a=asset();a.name=' ';a.tags=[''];a.elementTemplate.width=NaN;assert.deepEqual(inspectAssetCatalog([a]).map(x=>x.code),['incomplete-metadata','invalid-tags','invalid-dimensions']);});
+test('missing image source is diagnosed',()=>{const a=asset();delete a.elementTemplate.imageUrl;delete a.elementTemplate.vectorForge;assert.ok(inspectAssetCatalog([a]).some(x=>x.code==='missing-image-source'));});
+test('custom classification is not forced',()=>{const a:LibraryAsset={...asset(),category:'Icons',isCustom:true};assert.deepEqual(inspectAssetCatalog([a]),[]);});

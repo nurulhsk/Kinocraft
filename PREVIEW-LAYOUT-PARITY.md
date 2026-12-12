@@ -1,0 +1,7 @@
+# Edit Layout-first Render Preview
+
+Baseline: Kinocraft-View-Rollback.zip. Edit Layout is the visual authority. Render Preview now displays the existing StageCanvas DOM/SVG layer components instead of covering them with the independent export canvas. The same caption, text, chart, icon and pattern components are used. Preview is read-only; selection rings, drag handles and alignment guides are suppressed. The existing timeline evaluation is retained; an untimed layout preview stays static until playback or timeline evaluation. Camera/depth, parent transforms and color grading are applied to the incoming scene during timed evaluation. Outgoing transition layers use the shared element renderer rather than generic placeholders. These DOM implementations require browser regression testing, especially transitions, color grades, linked layers and camera effects.
+
+Final export is intentionally unchanged; the independent export renderer is not yet guaranteed to match the editor. This patch does not promise pixel-perfect export parity. No engine source files or project schemas were removed or changed. Previous test reports are historical.
+
+Verification: modified TSX transpiles without syntax diagnostics using the available TypeScript compiler; offline encoder tests passed 5/5. Full type-check, build, browser visual comparisons and playback regression tests were not run because project dependencies are unavailable in this environment.

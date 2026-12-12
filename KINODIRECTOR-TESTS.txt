@@ -1,0 +1,280 @@
+TAP version 13
+# Subtest: FOLEY_PRESETS provides 112 distinct procedural foley presets across 11 categories
+ok 1 - FOLEY_PRESETS provides 112 distinct procedural foley presets across 11 categories
+  ---
+  duration_ms: 1.007548
+  type: 'test'
+  ...
+# Subtest: computeLayerPhysicsAudioProfile couples stereo pan to X position and body pitch to element size
+ok 2 - computeLayerPhysicsAudioProfile couples stereo pan to X position and body pitch to element size
+  ---
+  duration_ms: 0.906953
+  type: 'test'
+  ...
+# Subtest: computeLayerPhysicsAudioProfile couples Bounce, Elastic, and Typewriter physics accurately
+ok 3 - computeLayerPhysicsAudioProfile couples Bounce, Elastic, and Typewriter physics accurately
+  ---
+  duration_ms: 0.323336
+  type: 'test'
+  ...
+# Subtest: collectFoleyCuesInWindow fires enter, exit, and loop-pulse cues deterministically without hidden layers
+ok 4 - collectFoleyCuesInWindow fires enter, exit, and loop-pulse cues deterministically without hidden layers
+  ---
+  duration_ms: 0.684139
+  type: 'test'
+  ...
+# Subtest: legacyScoreSceneFoley assigns original sounds to every layer immutably
+ok 5 - legacyScoreSceneFoley assigns original sounds to every layer immutably
+  ---
+  duration_ms: 0.305929
+  type: 'test'
+  ...
+# Subtest: recent global Foley cues span short scenes without replaying stale events
+ok 6 - recent global Foley cues span short scenes without replaying stale events
+  ---
+  duration_ms: 1.857159
+  type: 'test'
+  ...
+# Subtest: smart scorer respects graphic context, silence, timing and existing manual settings
+ok 7 - smart scorer respects graphic context, silence, timing and existing manual settings
+  ---
+  duration_ms: 3.387969
+  type: 'test'
+  ...
+# Subtest: smart gravity cue is placed at clip-relative first impact, not entrance
+ok 8 - smart gravity cue is placed at clip-relative first impact, not entrance
+  ---
+  duration_ms: 0.382272
+  type: 'test'
+  ...
+# Subtest: smart scoring preserves muted and locked effects, attenuates caption intervals and explicitly rescores templates
+ok 9 - smart scoring preserves muted and locked effects, attenuates caption intervals and explicitly rescores templates
+  ---
+  duration_ms: 0.767371
+  type: 'test'
+  ...
+# Subtest: manual bridge and scene timing preserved; input immutable
+ok 10 - manual bridge and scene timing preserved; input immutable
+  ---
+  duration_ms: 7.279647
+  type: 'test'
+  ...
+# Subtest: older bridges protected by default
+ok 11 - older bridges protected by default
+  ---
+  duration_ms: 0.300435
+  type: 'test'
+  ...
+# Subtest: unselected scenes unchanged
+ok 12 - unselected scenes unchanged
+  ---
+  duration_ms: 0.38166
+  type: 'test'
+  ...
+# Subtest: energetic duration cap
+ok 13 - energetic duration cap
+  ---
+  duration_ms: 1.049154
+  type: 'test'
+  ...
+# Subtest: music disabled by default and no music created without voiceover
+ok 14 - music disabled by default and no music created without voiceover
+  ---
+  duration_ms: 0.510956
+  type: 'test'
+  ...
+# Subtest: caption warnings are advisory
+ok 15 - caption warnings are advisory
+  ---
+  duration_ms: 0.295417
+  type: 'test'
+  ...
+# Subtest: existing disabled Foley and locked layers are preserved
+ok 16 - existing disabled Foley and locked layers are preserved
+  ---
+  duration_ms: 0.941146
+  type: 'test'
+  ...
+# Subtest: music adjustment is opt-in and does not replace track
+ok 17 - music adjustment is opt-in and does not replace track
+  ---
+  duration_ms: 0.440378
+  type: 'test'
+  ...
+# Subtest: 100 new sound recipes produce unique, finite, bounded, non-silent deterministic PCM
+ok 18 - 100 new sound recipes produce unique, finite, bounded, non-silent deterministic PCM
+  ---
+  duration_ms: 562.795093
+  type: 'test'
+  ...
+# Subtest: short
+ok 19 - short
+  ---
+  duration_ms: 4.648206
+  type: 'test'
+  ...
+# Subtest: chapter
+ok 20 - chapter
+  ---
+  duration_ms: 0.508964
+  type: 'test'
+  ...
+# Subtest: urgent
+ok 21 - urgent
+  ---
+  duration_ms: 0.125921
+  type: 'test'
+  ...
+# Subtest: chart reveal
+ok 22 - chart reveal
+  ---
+  duration_ms: 0.318947
+  type: 'test'
+  ...
+# Subtest: consecutive charts
+ok 23 - consecutive charts
+  ---
+  duration_ms: 0.264006
+  type: 'test'
+  ...
+# Subtest: vertical motion
+ok 24 - vertical motion
+  ---
+  duration_ms: 0.171477
+  type: 'test'
+  ...
+# Subtest: horizontal motion
+ok 25 - horizontal motion
+  ---
+  duration_ms: 0.175586
+  type: 'test'
+  ...
+# Subtest: detail
+ok 26 - detail
+  ---
+  duration_ms: 0.100594
+  type: 'test'
+  ...
+# Subtest: photo continuity
+ok 27 - photo continuity
+  ---
+  duration_ms: 0.386253
+  type: 'test'
+  ...
+# Subtest: medium change
+ok 28 - medium change
+  ---
+  duration_ms: 0.320329
+  type: 'test'
+  ...
+# Subtest: new subject
+ok 29 - new subject
+  ---
+  duration_ms: 0.129721
+  type: 'test'
+  ...
+# Subtest: text density
+ok 30 - text density
+  ---
+  duration_ms: 0.117232
+  type: 'test'
+  ...
+# Subtest: hidden chart
+ok 31 - hidden chart
+  ---
+  duration_ms: 0.059153
+  type: 'test'
+  ...
+# Subtest: contrast
+ok 32 - contrast
+  ---
+  duration_ms: 0.10707
+  type: 'test'
+  ...
+# Subtest: Hindi chapter
+ok 33 - Hindi chapter
+  ---
+  duration_ms: 1.085023
+  type: 'test'
+  ...
+# Subtest: Bengali urgency
+ok 34 - Bengali urgency
+  ---
+  duration_ms: 0.082031
+  type: 'test'
+  ...
+# Subtest: caption timing limits duration
+ok 35 - caption timing limits duration
+  ---
+  duration_ms: 1.5293
+  type: 'test'
+  ...
+# Subtest: late captions allow longer duration
+ok 36 - late captions allow longer duration
+  ---
+  duration_ms: 0.269437
+  type: 'test'
+  ...
+# Subtest: repeat dynamic softened
+ok 37 - repeat dynamic softened
+  ---
+  duration_ms: 0.13928
+  type: 'test'
+  ...
+# Subtest: manual protected and first scene untouched; no timing mutation
+ok 38 - manual protected and first scene untouched; no timing mutation
+  ---
+  duration_ms: 0.194002
+  type: 'test'
+  ...
+# Subtest: selected bridge may explicitly replace manual
+ok 39 - selected bridge may explicitly replace manual
+  ---
+  duration_ms: 0.091827
+  type: 'test'
+  ...
+# Subtest: camera movement avoids competing animation
+ok 40 - camera movement avoids competing animation
+  ---
+  duration_ms: 0.088088
+  type: 'test'
+  ...
+# Subtest: single scene untouched
+ok 41 - single scene untouched
+  ---
+  duration_ms: 0.047239
+  type: 'test'
+  ...
+# Subtest: VOXSCORE_PROFILES defines 5 distinct voice-reactive music profiles with valid acoustic ranges
+ok 42 - VOXSCORE_PROFILES defines 5 distinct voice-reactive music profiles with valid acoustic ranges
+  ---
+  duration_ms: 0.865208
+  type: 'test'
+  ...
+# Subtest: computeVoxScoreReactionAtTime ducks music and carves 2.2kHz vocal pocket during speech, then blooms during pauses
+ok 43 - computeVoxScoreReactionAtTime ducks music and carves 2.2kHz vocal pocket during speech, then blooms during pauses
+  ---
+  duration_ms: 2.367422
+  type: 'test'
+  ...
+# Subtest: predictive lookahead ducks music BEFORE speech onset and auto-sheds lead melody stem
+ok 44 - predictive lookahead ducks music BEFORE speech onset and auto-sheds lead melody stem
+  ---
+  duration_ms: 0.421027
+  type: 'test'
+  ...
+# Subtest: fade-in, fade-out, reactive bypass, and timeline automation curve generation work accurately
+ok 45 - fade-in, fade-out, reactive bypass, and timeline automation curve generation work accurately
+  ---
+  duration_ms: 1.567322
+  type: 'test'
+  ...
+1..45
+# tests 45
+# suites 0
+# pass 45
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 634.524608

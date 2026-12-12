@@ -1,0 +1,258 @@
+TAP version 13
+# Subtest: worker budget conservative and bounded
+ok 1 - worker budget conservative and bounded
+  ---
+  duration_ms: 1.758638
+  type: 'test'
+  ...
+# Subtest: advertised encoder is not necessarily usable
+ok 2 - advertised encoder is not necessarily usable
+  ---
+  duration_ms: 4.977427
+  type: 'test'
+  ...
+# Subtest: missing utilities do not prevent CPU report
+ok 3 - missing utilities do not prevent CPU report
+  ---
+  duration_ms: 1.060137
+  type: 'test'
+  ...
+# Subtest: exact timestamps and final partial batch
+ok 4 - exact timestamps and final partial batch
+  ---
+  duration_ms: 23.974371
+  type: 'test'
+  ...
+# Subtest: invalid batch sizes and order rejected
+ok 5 - invalid batch sizes and order rejected
+  ---
+  duration_ms: 0.622973
+  type: 'test'
+  ...
+# Subtest: cancellation after capture prevents encoding
+ok 6 - cancellation after capture prevents encoding
+  ---
+  duration_ms: 9.043353
+  type: 'test'
+  ...
+# Subtest: encoder failure stops subsequent capture
+ok 7 - encoder failure stops subsequent capture
+  ---
+  duration_ms: 0.382414
+  type: 'test'
+  ...
+# Subtest: parallel captures finish out of order but encode in order
+ok 8 - parallel captures finish out of order but encode in order
+  ---
+  duration_ms: 47.215226
+  type: 'test'
+  ...
+# Subtest: failed parallel group writes no frames
+ok 9 - failed parallel group writes no frames
+  ---
+  duration_ms: 0.805733
+  type: 'test'
+  ...
+# mp4 24 24/1 1.000000 aac
+# Subtest: mp4: 24 frames with synchronized audio
+ok 10 - mp4: 24 frames with synchronized audio
+  ---
+  duration_ms: 2238.524906
+  type: 'test'
+  ...
+# webm 24 24/1 1.008000 opus
+# Subtest: webm: 24 frames with synchronized audio
+ok 11 - webm: 24 frames with synchronized audio
+  ---
+  duration_ms: 1947.168181
+  type: 'test'
+  ...
+# Subtest: incomplete export and cancellation
+ok 12 - incomplete export and cancellation
+  ---
+  duration_ms: 714.444475
+  type: 'test'
+  ...
+# Subtest: reject invalid settings
+ok 13 - reject invalid settings
+  ---
+  duration_ms: 0.534812
+  type: 'test'
+  ...
+# Subtest: PCM chunks enforce sequence and exact total sample count
+ok 14 - PCM chunks enforce sequence and exact total sample count
+  ---
+  duration_ms: 1596.746335
+  type: 'test'
+  ...
+# Subtest: hardware selection is opt-in and MP4 only
+ok 15 - hardware selection is opt-in and MP4 only
+  ---
+  duration_ms: 0.429671
+  type: 'test'
+  ...
+# Subtest: hardware probe selects usable encoder at actual resolution
+ok 16 - hardware probe selects usable encoder at actual resolution
+  ---
+  duration_ms: 0.399258
+  type: 'test'
+  ...
+# Subtest: all failed hardware probes fall back to software
+ok 17 - all failed hardware probes fall back to software
+  ---
+  duration_ms: 0.247271
+  type: 'test'
+  ...
+# Subtest: original animated vector accepted
+ok 18 - original animated vector accepted
+  ---
+  duration_ms: 7.090624
+  type: 'test'
+  ...
+# Subtest: reject injected SVG and offstage motion
+ok 19 - reject injected SVG and offstage motion
+  ---
+  duration_ms: 2.38735
+  type: 'test'
+  ...
+# Subtest: reject overlapping text and unknown media
+ok 20 - reject overlapping text and unknown media
+  ---
+  duration_ms: 0.449861
+  type: 'test'
+  ...
+# Subtest: story plan must partition all windows exactly once
+ok 21 - story plan must partition all windows exactly once
+  ---
+  duration_ms: 0.237471
+  type: 'test'
+  ...
+# Subtest: director requires complete unique scenes and preserves caption
+ok 22 - director requires complete unique scenes and preserves caption
+  ---
+  duration_ms: 0.605359
+  type: 'test'
+  ...
+# Subtest: repairs malformed motion without replacing original illustration
+ok 23 - repairs malformed motion without replacing original illustration
+  ---
+  duration_ms: 2.039367
+  type: 'test'
+  ...
+# Subtest: invalid motion container does not destroy otherwise valid scene
+ok 24 - invalid motion container does not destroy otherwise valid scene
+  ---
+  duration_ms: 0.186156
+  type: 'test'
+  ...
+# Subtest: repair preserves valid motion and rejects unsafe geometry separately
+ok 25 - repair preserves valid motion and rejects unsafe geometry separately
+  ---
+  duration_ms: 0.37343
+  type: 'test'
+  ...
+# Subtest: repair text sizes and numeric labels while preserving artwork and captions
+ok 26 - repair text sizes and numeric labels while preserving artwork and captions
+  ---
+  duration_ms: 0.752841
+  type: 'test'
+  ...
+# Subtest: missing font size and oversized labels repaired
+ok 27 - missing font size and oversized labels repaired
+  ---
+  duration_ms: 0.875242
+  type: 'test'
+  ...
+# Subtest: empty optional labels omitted, invalid artwork still rejected
+ok 28 - empty optional labels omitted, invalid artwork still rejected
+  ---
+  duration_ms: 0.319815
+  type: 'test'
+  ...
+# Subtest: valid labels unchanged; bounds remain strictly validated
+ok 29 - valid labels unchanged; bounds remain strictly validated
+  ---
+  duration_ms: 0.178068
+  type: 'test'
+  ...
+# Subtest: text-only scene triggers targeted AI correction, not template fallback
+ok 30 - text-only scene triggers targeted AI correction, not template fallback
+  ---
+  duration_ms: 1.081806
+  type: 'test'
+  ...
+# Subtest: persistently missing artwork remains rejected
+ok 31 - persistently missing artwork remains rejected
+  ---
+  duration_ms: 0.393814
+  type: 'test'
+  ...
+# Subtest: valid first response is not regenerated
+ok 32 - valid first response is not regenerated
+  ---
+  duration_ms: 0.176488
+  type: 'test'
+  ...
+# Subtest: smart director compiler remains available independently of PulseCut layout planner
+ok 33 - smart director compiler remains available independently of PulseCut layout planner
+  ---
+  duration_ms: 7.586359
+  type: 'test'
+  ...
+# Subtest: uniform black flagged
+ok 34 - uniform black flagged
+  ---
+  duration_ms: 6.865666
+  type: 'test'
+  ...
+# Subtest: high contrast not flagged
+ok 35 - high contrast not flagged
+  ---
+  duration_ms: 0.469233
+  type: 'test'
+  ...
+# Subtest: sampling bounded and includes endpoints
+ok 36 - sampling bounded and includes endpoints
+  ---
+  duration_ms: 60.049598
+  type: 'test'
+  ...
+# Subtest: bounded workers on ample memory
+ok 37 - bounded workers on ample memory
+  ---
+  duration_ms: 22.55045
+  type: 'test'
+  ...
+# Subtest: low memory preserves serial fallback
+ok 38 - low memory preserves serial fallback
+  ---
+  duration_ms: 0.450228
+  type: 'test'
+  ...
+# Subtest: large payload and resolution reduce worker count
+ok 39 - large payload and resolution reduce worker count
+  ---
+  duration_ms: 0.369054
+  type: 'test'
+  ...
+# Subtest: invalid inputs fall back
+ok 40 - invalid inputs fall back
+  ---
+  duration_ms: 0.18774
+  type: 'test'
+  ...
+# Subtest: gate holds until cleanup resolves and releases on error
+ok 41 - gate holds until cleanup resolves and releases on error
+  ---
+  duration_ms: 0.962546
+  type: 'test'
+  ...
+1..41
+# tests 41
+# suites 0
+# pass 41
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 6694.50267

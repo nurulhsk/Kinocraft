@@ -1,0 +1,226 @@
+TAP version 13
+# (node:79953) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:79953) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: disabled projects unchanged
+ok 1 - disabled projects unchanged
+  ---
+  duration_ms: 8.693197
+  type: 'test'
+  ...
+# Subtest: speech reduces music and foley but not narration
+ok 2 - speech reduces music and foley but not narration
+  ---
+  duration_ms: 1.287747
+  type: 'test'
+  ...
+# Subtest: no fabricated speech with missing voice
+ok 3 - no fabricated speech with missing voice
+  ---
+  duration_ms: 0.194757
+  type: 'test'
+  ...
+# Subtest: no speech outside track
+ok 4 - no speech outside track
+  ---
+  duration_ms: 0.137724
+  type: 'test'
+  ...
+# Subtest: voice only zeroes accompaniment
+ok 5 - voice only zeroes accompaniment
+  ---
+  duration_ms: 0.286028
+  type: 'test'
+  ...
+# Subtest: invalid controls sanitized
+ok 6 - invalid controls sanitized
+  ---
+  duration_ms: 8.403304
+  type: 'test'
+  ...
+# Subtest: music adjustment does not mutate original reaction
+ok 7 - music adjustment does not mutate original reaction
+  ---
+  duration_ms: 0.357988
+  type: 'test'
+  ...
+# Subtest: muted voice does not trigger extra duck
+ok 8 - muted voice does not trigger extra duck
+  ---
+  duration_ms: 0.279325
+  type: 'test'
+  ...
+# Subtest: existing strong VoxScore duck is not compounded
+ok 9 - existing strong VoxScore duck is not compounded
+  ---
+  duration_ms: 0.436125
+  type: 'test'
+  ...
+# Subtest: weak existing duck receives only residual attenuation
+ok 10 - weak existing duck receives only residual attenuation
+  ---
+  duration_ms: 0.783255
+  type: 'test'
+  ...
+# Subtest: no existing duck uses full master target
+ok 11 - no existing duck uses full master target
+  ---
+  duration_ms: 0.27648
+  type: 'test'
+  ...
+# Subtest: zero music trim remains silent
+ok 12 - zero music trim remains silent
+  ---
+  duration_ms: 0.198196
+  type: 'test'
+  ...
+# Subtest: quiet narration does not add ducking
+ok 13 - quiet narration does not add ducking
+  ---
+  duration_ms: 0.265283
+  type: 'test'
+  ...
+# (node:79955) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:79955) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: recognizes explicit emotional cues
+ok 14 - recognizes explicit emotional cues
+  ---
+  duration_ms: 48.531758
+  type: 'test'
+  ...
+# Subtest: neutral on ambiguous, negated or unsupported cues
+ok 15 - neutral on ambiguous, negated or unsupported cues
+  ---
+  duration_ms: 2.875254
+  type: 'test'
+  ...
+# Subtest: intensity progression resets at chapter boundary
+ok 16 - intensity progression resets at chapter boundary
+  ---
+  duration_ms: 0.450924
+  type: 'test'
+  ...
+# Subtest: deterministic, repeated words do not inflate evidence
+ok 17 - deterministic, repeated words do not inflate evidence
+  ---
+  duration_ms: 12.527957
+  type: 'test'
+  ...
+# Subtest: invalid duration neutral
+ok 18 - invalid duration neutral
+  ---
+  duration_ms: 0.498391
+  type: 'test'
+  ...
+# (node:79957) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:79957) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: smooth bounded progression at scene centers
+ok 19 - smooth bounded progression at scene centers
+  ---
+  duration_ms: 20.646271
+  type: 'test'
+  ...
+# Subtest: opt-in library attenuation preserves duck accounting and manual/custom behavior
+ok 20 - opt-in library attenuation preserves duck accounting and manual/custom behavior
+  ---
+  duration_ms: 5.18882
+  type: 'test'
+  ...
+# (node:80040) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:80040) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: duration weighted existing bed
+ok 21 - duration weighted existing bed
+  ---
+  duration_ms: 2.501399
+  type: 'test'
+  ...
+# Subtest: opt in and preserve existing selection
+ok 22 - opt in and preserve existing selection
+  ---
+  duration_ms: 0.233331
+  type: 'test'
+  ...
+# Subtest: mixed emotion uses neutral bed
+ok 23 - mixed emotion uses neutral bed
+  ---
+  duration_ms: 0.630973
+  type: 'test'
+  ...
+# Subtest: empty or invalid duration no selection
+ok 24 - empty or invalid duration no selection
+  ---
+  duration_ms: 0.218817
+  type: 'test'
+  ...
+# (node:80068) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:80068) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: explicit silence, not ordinary pauses or ambiguous language
+ok 25 - explicit silence, not ordinary pauses or ambiguous language
+  ---
+  duration_ms: 1.996947
+  type: 'test'
+  ...
+# Subtest: only entirely explicit silence suppresses automatic music
+ok 26 - only entirely explicit silence suppresses automatic music
+  ---
+  duration_ms: 0.924829
+  type: 'test'
+  ...
+# Subtest: new silence cues suppress new Foley
+ok 27 - new silence cues suppress new Foley
+  ---
+  duration_ms: 0.302891
+  type: 'test'
+  ...
+# (node:80095) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:80095) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: VOXSCORE_PROFILES defines 5 distinct voice-reactive music profiles with valid acoustic ranges
+ok 28 - VOXSCORE_PROFILES defines 5 distinct voice-reactive music profiles with valid acoustic ranges
+  ---
+  duration_ms: 3.007394
+  type: 'test'
+  ...
+# Subtest: computeVoxScoreReactionAtTime ducks music and carves 2.2kHz vocal pocket during speech, then blooms during pauses
+ok 29 - computeVoxScoreReactionAtTime ducks music and carves 2.2kHz vocal pocket during speech, then blooms during pauses
+  ---
+  duration_ms: 6.35809
+  type: 'test'
+  ...
+# Subtest: predictive lookahead ducks music BEFORE speech onset and auto-sheds lead melody stem
+ok 30 - predictive lookahead ducks music BEFORE speech onset and auto-sheds lead melody stem
+  ---
+  duration_ms: 1.193258
+  type: 'test'
+  ...
+# Subtest: fade-in, fade-out, reactive bypass, and timeline automation curve generation work accurately
+ok 31 - fade-in, fade-out, reactive bypass, and timeline automation curve generation work accurately
+  ---
+  duration_ms: 1.482218
+  type: 'test'
+  ...
+1..31
+# tests 31
+# suites 0
+# pass 31
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 6232.212347

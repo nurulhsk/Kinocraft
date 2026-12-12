@@ -1,0 +1,8 @@
+# GeoMotion 1.0
+Built on Kinocraft Multitrack Foundation. Search `geomotion` in Graphics. Add a Country spotlight, Global routes or Location markers graphic and select it in the Inspector. Edit or import CSV, then Apply map data. Sample data is illustrative. The map uses a fixed equirectangular projection; zoom and center are editable static properties. Reveal duration and existing graphic speed control animation. Maximum 40 entries. Coordinates are longitude, latitude in decimal degrees. Routes are straight interpolations in longitude/latitude (with antimeridian wrapping), not geodesic, road, air or shipping routes. No geocoder, historical territorial animation or live geographic data. Country names and unambiguous ISO alpha-3 codes match the bundled dataset.
+
+## Map data
+Natural Earth low-resolution public-domain vector data (https://www.naturalearthdata.com/about/terms-of-use/), from the locally installed pyogrio naturalearth_lowres test fixture. 177 country/territory records; geometry simplified to 0.35 degrees with topology preservation and rounded to two decimal places. This is historical generalized geography, not authoritative or current legal boundaries. Small islands and jurisdictions may be absent. No remote tiles or additional dependencies.
+
+## Verification
+Core TypeScript check using installed TypeScript 5.8.3 passed. Transpiled 77 source modules without syntax diagnostics. 69 selected Node tests passed (see GEOMOTION-TESTS.txt), including four new GeoMotion unit tests and expanded shared graphics deterministic command tests. Excluded customAssetStore and smartDirectorEngine dependency-dependent tests; no full browser build, raster or video encoding verification. Existing dependencies and transcription settings unchanged.

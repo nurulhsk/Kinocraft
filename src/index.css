@@ -184,3 +184,6 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Scoped typography override; never affects Inspector or caption UI. */
+.kinocraft-layer-font, .kinocraft-layer-font * { font-family: var(--layer-font-family) !important; }

@@ -3,6 +3,7 @@ import { Check, Copy, Download, Film, Image as ImageIcon, X } from 'lucide-react
 import { SOCIAL_EXPORT_PRESETS } from '../data/library';
 import type { AspectRatio, SocialExportPreset, VideoProject } from '../types/studio';
 import { formatTimecode, getCanvasDimensions, getTotalDuration } from '../utils/timeline';
+import { renderProjectOffline } from '../utils/offlineVideoExporter';
 import { exportCoverPng, renderProjectToWebM } from '../utils/videoExporter';
 
 interface ExportModalProps {
@@ -30,6 +31,8 @@ export function ExportModal({
   );
   const [copiedCaption, setCopiedCaption] = useState(false);
 
+  const [engine, setEngine] = useState<'mp4' | 'webm' | 'legacy'>('mp4');
+  const [repairGeneratedColors,setRepairGeneratedColors]=useState(false);
   const [rendering, setRendering] = useState(false);
   const [progress, setProgress] = useState(0);
   const [renderError, setRenderError] = useState<string | null>(null);
@@ -38,9 +41,20 @@ export function ExportModal({
     filename: string;
     sizeKb: number;
     extension: string;
+    inspection?: {index:number;sceneIndex?:number;flags:string[]}[];
+    sampleCount?:number;
+    repair?:{attempted:number;accepted:{sceneIndex:number;frame:number;layers:number}[]};
   } | null>(null);
 
+  const exportAbort = useRef<AbortController | null>(null);
   const previousUrlRef = useRef<string | null>(null);
+  const previousDownloadRef = useRef<string | null>(null);
+  const releasePreviousDownload = () => {
+    if (previousUrlRef.current) { URL.revokeObjectURL(previousUrlRef.current); previousUrlRef.current = null; }
+    const url=previousDownloadRef.current;
+    previousDownloadRef.current=null;
+    if(url)void fetch(url.replace(/\/download$/,''),{method:'DELETE',keepalive:true,signal:AbortSignal.timeout(5000)}).catch(()=>{});
+  };
 
   useEffect(() => {
     if (!isOpen) return;
@@ -58,9 +72,7 @@ export function ExportModal({
 
   useEffect(() => {
     return () => {
-      if (previousUrlRef.current) {
-        URL.revokeObjectURL(previousUrlRef.current);
-      }
+      releasePreviousDownload();
     };
   }, []);
 
@@ -77,6 +89,7 @@ export function ExportModal({
     setSelectedPreset(preset);
     setResolution(preset.recommendedResolution);
     setFps(preset.recommendedFps);
+    releasePreviousDownload();
     setExportResult(null);
     setProgress(0);
     setCaptionCopy(
@@ -85,32 +98,40 @@ export function ExportModal({
   };
 
   const handleRenderVideo = async () => {
+    const controller = new AbortController();
+    exportAbort.current = controller;
     setRendering(true);
     setProgress(4);
     setRenderError(null);
+    releasePreviousDownload();
     setExportResult(null);
     try {
-      const result = await renderProjectToWebM(project, {
+      const settings = {
         aspectRatio: selectedPreset.aspectRatio,
         resolution,
         fps,
-        onProgress: (pct) => setProgress(pct),
-      });
+        signal: controller.signal,
+        onProgress: (pct: number) => setProgress(pct),
+      };
+      const result = engine === 'legacy' ? await renderProjectToWebM(project, settings) : await renderProjectOffline(project, {...settings, format: engine,repairGeneratedColors});
       if (previousUrlRef.current) {
         URL.revokeObjectURL(previousUrlRef.current);
       }
-      const url = URL.createObjectURL(result.blob);
-      previousUrlRef.current = url;
       const filename = `${safeSlug}-${selectedPreset.id}.${result.extension}`;
+      const url = 'blob' in result ? URL.createObjectURL(result.blob) : `${result.url}?filename=${encodeURIComponent(filename)}`;
+      previousUrlRef.current = 'blob' in result ? url : null;
+      previousDownloadRef.current = 'blob' in result ? null : result.url;
       setExportResult({
         url,
         filename,
-        sizeKb: Math.max(1, Math.round(result.blob.size / 1024)),
+        sizeKb: Math.max(1, Math.round(('blob' in result ? result.blob.size : result.size) / 1024)),
         extension: result.extension,
+        ...("inspection" in result ? {inspection:result.inspection,sampleCount:result.sampleCount,repair:result.repair}:{}),
       });
     } catch (err) {
       setRenderError(err instanceof Error ? err.message : 'Unable to render video in this browser.');
     } finally {
+      exportAbort.current = null;
       setRendering(false);
     }
   };
@@ -146,7 +167,7 @@ export function ExportModal({
       aria-modal="true"
       aria-labelledby="export-modal-title"
       className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-end md:items-center justify-center p-0 md:p-6"
-      onClick={onClose}
+      onClick={() => { if (rendering) exportAbort.current?.abort(); else onClose(); }}
     >
       <div
         onClick={(e) => e.stopPropagation()}
@@ -164,7 +185,7 @@ export function ExportModal({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={() => { if (rendering) exportAbort.current?.abort(); else onClose(); }}
             aria-label="Close export modal"
             className="min-w-[40px] min-h-[40px] rounded-lg bg-[#1D222D] hover:bg-[#2A3142] text-[#CBD5E1] flex items-center justify-center cursor-pointer transition-colors"
           >
@@ -186,6 +207,7 @@ export function ExportModal({
                   <button
                     key={preset.id}
                     type="button"
+                    disabled={rendering}
                     onClick={() => handleSelectPreset(preset)}
                     aria-pressed={active}
                     className={`p-3 rounded-xl border text-left transition-colors cursor-pointer ${
@@ -209,6 +231,7 @@ export function ExportModal({
               {selectedPreset.aspectRatio !== project.aspectRatio && (
                 <button
                   type="button"
+                  disabled={rendering}
                   onClick={() => onApplyAspectRatio(selectedPreset.aspectRatio)}
                   className="text-[#FF6B3D] hover:underline font-medium cursor-pointer"
                 >
@@ -230,6 +253,7 @@ export function ExportModal({
               <select
                 id="export-resolution"
                 value={resolution}
+                disabled={rendering}
                 onChange={(e) => setResolution(e.target.value as '720p' | '1080p')}
                 className="w-full h-10 px-3 rounded-lg bg-[#0F1115] border border-[#2A303E] text-sm text-[#F4F6F8] focus:outline-none focus:border-[#FF5722]"
               >
@@ -248,6 +272,7 @@ export function ExportModal({
               <select
                 id="export-fps"
                 value={fps}
+                disabled={rendering}
                 onChange={(e) => setFps(Number(e.target.value) as 24 | 30 | 60)}
                 className="w-full h-10 px-3 rounded-lg bg-[#0F1115] border border-[#2A303E] text-sm font-mono tabular-nums text-[#F4F6F8] focus:outline-none focus:border-[#FF5722]"
               >
@@ -265,6 +290,16 @@ export function ExportModal({
             </div>
           </div>
 
+          <div>
+            <label htmlFor="export-engine" className="block text-xs font-medium text-[#9AA3B2] mb-1.5">Export engine</label>
+            <select id="export-engine" disabled={rendering} value={engine} onChange={e => {setEngine(e.target.value as typeof engine); setExportResult(null);}} className="w-full h-10 px-3 rounded-lg bg-[#0F1115] border border-[#2A303E] text-sm text-[#F4F6F8]">
+              <option value="mp4">Edit Layout MP4 (Chromium + FFmpeg)</option>
+              <option value="webm">Edit Layout WebM (Chromium + FFmpeg)</option>
+              <option value="legacy">Legacy real-time WebM (may differ visually)</option>
+            </select>
+            {engine !== 'legacy' && <p className="text-xs text-[#9AA3B2] mt-1">Uses the Edit Layout renderer for every frame. Requires Chromium (npm run install:renderer), FFmpeg and FFprobe. Up to 30 minutes.</p>}
+          </div>
+          {engine !== 'legacy' && <label className="flex gap-2 text-xs text-[#CBD5E1]"><input type="checkbox" checked={repairGeneratedColors} disabled={rendering} onChange={e=>setRepairGeneratedColors(e.target.checked)}/> Experimental export-only repair of generated text colors (up to 8 scenes; editor unchanged)</label>}
           {/* Social Post Caption Builder */}
           <div className="space-y-2 pt-2 border-t border-[#232834]">
             <div className="flex items-center justify-between">
@@ -315,6 +350,8 @@ export function ExportModal({
                     </span>
                     <span className="font-mono text-[#FF6B3D] tabular-nums">{progress}%</span>
                   </div>
+                  <p className="text-[11px] text-[#9AA3B2]">{engine === 'legacy' ? 'Real-time recording: keep this tab visible. Export takes approximately the video duration.' : 'Rendering the original Edit Layout in Chromium and encoding with FFmpeg. Keep Kinocraft open until complete.'}</p>
+                  <button type="button" onClick={() => exportAbort.current?.abort()} className="text-xs text-[#FCA5A5] underline">Cancel export</button>
                   <div className="h-2 w-full rounded-full bg-[#222735] overflow-hidden">
                     <div
                       className="h-full bg-[#FF5722] transition-all duration-150"
@@ -326,6 +363,17 @@ export function ExportModal({
 
               {renderError && (
                 <p className="text-sm text-[#FCA5A5]">{renderError}</p>
+              )}
+
+              {exportResult && !rendering && exportResult.sampleCount !== undefined && (
+                <details className="text-xs text-[#9AA3B2] border border-[#252A36] rounded-lg p-3">
+                  <summary className="cursor-pointer">Rendered-frame review: {exportResult.inspection?.length ?? 0} flagged of {exportResult.sampleCount} sampled frames</summary>
+                  {exportResult.repair && <p className="mt-2">Repair: {exportResult.repair.accepted.length} accepted of {exportResult.repair.attempted} inspected candidates. {exportResult.repair.accepted.map(r=>`Scene ${r.sceneIndex+1} (${r.layers} layers)`).join(', ')}</p>}
+                  <p className="mt-2">Pixel diagnostics only. Dark or minimal scenes may be intentional; unflagged frames are not certified.</p>
+                  <div className="max-h-40 overflow-y-auto mt-2">
+                    {exportResult.inspection?.map(item => <p key={item.index}>{item.sceneIndex !== undefined ? `Scene ${item.sceneIndex+1} · ` : ''}Frame {item.index+1}: {item.flags.join(', ')}</p>)}
+                  </div>
+                </details>
               )}
 
               {exportResult && !rendering && (

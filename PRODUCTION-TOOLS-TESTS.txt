@@ -1,0 +1,338 @@
+TAP version 13
+# Subtest: valid example
+ok 1 - valid example
+  ---
+  duration_ms: 2.50405
+  type: 'test'
+  ...
+# Subtest: reject invalid timing
+ok 2 - reject invalid timing
+  ---
+  duration_ms: 0.306373
+  type: 'test'
+  ...
+# Subtest: reject invalid motion
+ok 3 - reject invalid motion
+  ---
+  duration_ms: 0.437196
+  type: 'test'
+  ...
+# Subtest: deterministic seeking
+ok 4 - deterministic seeking
+  ---
+  duration_ms: 0.272112
+  type: 'test'
+  ...
+# Subtest: validated argument vector
+ok 5 - validated argument vector
+  ---
+  duration_ms: 1.642958
+  type: 'test'
+  ...
+# Subtest: text stays stdin data
+ok 6 - text stays stdin data
+  ---
+  duration_ms: 0.366221
+  type: 'test'
+  ...
+# Subtest: process success and failure
+ok 7 - process success and failure
+  ---
+  duration_ms: 71.088775
+  type: 'test'
+  ...
+# Subtest: process timeout and cancellation
+ok 8 - process timeout and cancellation
+  ---
+  duration_ms: 52.44073
+  type: 'test'
+  ...
+# Subtest: invalid request rejected before engine launch
+ok 9 - invalid request rejected before engine launch
+  ---
+  duration_ms: 9.00237
+  type: 'test'
+  ...
+# Subtest: HyperFrames export uses safe generated markup and local GSAP
+ok 10 - HyperFrames export uses safe generated markup and local GSAP
+  ---
+  duration_ms: 1.57027
+  type: 'test'
+  ...
+# Subtest: frame clock endpoints and invalid input
+ok 11 - frame clock endpoints and invalid input
+  ---
+  duration_ms: 0.924135
+  type: 'test'
+  ...
+# Subtest: unwired engines are never reported active
+ok 12 - unwired engines are never reported active
+  ---
+  duration_ms: 4.709027
+  type: 'test'
+  ...
+# (node:7309) ExperimentalWarning: Type Stripping is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: overlaps next frame preparation with ordered upload, max one active per stage
+ok 13 - overlaps next frame preparation with ordered upload, max one active per stage
+  ---
+  duration_ms: 37.936617
+  type: 'test'
+  ...
+# Subtest: failed upload settles preparation and stops further uploads
+ok 14 - failed upload settles preparation and stops further uploads
+  ---
+  duration_ms: 7.429596
+  type: 'test'
+  ...
+# Subtest: failed preparation settles outstanding upload
+ok 15 - failed preparation settles outstanding upload
+  ---
+  duration_ms: 2.791985
+  type: 'test'
+  ...
+# Subtest: abort prevents additional uploads
+ok 16 - abort prevents additional uploads
+  ---
+  duration_ms: 0.43292
+  type: 'test'
+  ...
+# Subtest: single frame and empty sequence
+ok 17 - single frame and empty sequence
+  ---
+  duration_ms: 0.199875
+  type: 'test'
+  ...
+# Subtest: pipelined PNG frames retain chronological order through real MP4 encoder
+ok 18 - pipelined PNG frames retain chronological order through real MP4 encoder
+  ---
+  duration_ms: 561.122546
+  type: 'test'
+  ...
+# Subtest: exact timestamps and final partial batch
+ok 19 - exact timestamps and final partial batch
+  ---
+  duration_ms: 1.647474
+  type: 'test'
+  ...
+# Subtest: invalid batch sizes and order rejected
+ok 20 - invalid batch sizes and order rejected
+  ---
+  duration_ms: 1.349183
+  type: 'test'
+  ...
+# Subtest: cancellation after capture prevents encoding
+ok 21 - cancellation after capture prevents encoding
+  ---
+  duration_ms: 0.410116
+  type: 'test'
+  ...
+# Subtest: encoder failure stops subsequent capture
+ok 22 - encoder failure stops subsequent capture
+  ---
+  duration_ms: 0.242728
+  type: 'test'
+  ...
+# mp4 24 24/1 1.000000 aac
+# Subtest: mp4: 24 frames with synchronized audio
+ok 23 - mp4: 24 frames with synchronized audio
+  ---
+  duration_ms: 635.524971
+  type: 'test'
+  ...
+# webm 24 24/1 1.008000 opus
+# Subtest: webm: 24 frames with synchronized audio
+ok 24 - webm: 24 frames with synchronized audio
+  ---
+  duration_ms: 659.386479
+  type: 'test'
+  ...
+# Subtest: incomplete export and cancellation
+ok 25 - incomplete export and cancellation
+  ---
+  duration_ms: 208.547859
+  type: 'test'
+  ...
+# Subtest: reject invalid settings
+ok 26 - reject invalid settings
+  ---
+  duration_ms: 0.323789
+  type: 'test'
+  ...
+# Subtest: PCM chunks enforce sequence and exact total sample count
+ok 27 - PCM chunks enforce sequence and exact total sample count
+  ---
+  duration_ms: 534.918257
+  type: 'test'
+  ...
+# Subtest: default Nemotron, configurable fallback and no placeholder key
+ok 28 - default Nemotron, configurable fallback and no placeholder key
+  ---
+  duration_ms: 1.917743
+  type: 'test'
+  ...
+# Subtest: request uses server credential and text-only chat format
+ok 29 - request uses server credential and text-only chat format
+  ---
+  duration_ms: 3.222751
+  type: 'test'
+  ...
+# Subtest: quota errors do not expose credentials
+ok 30 - quota errors do not expose credentials
+  ---
+  duration_ms: 0.565906
+  type: 'test'
+  ...
+# Subtest: reject truncated output
+ok 31 - reject truncated output
+  ---
+  duration_ms: 0.659034
+  type: 'test'
+  ...
+# Subtest: vision opt-in sends actual image bytes
+ok 32 - vision opt-in sends actual image bytes
+  ---
+  duration_ms: 0.54816
+  type: 'test'
+  ...
+# Subtest: timeout has a clear provider-specific HTTP 504 error
+ok 33 - timeout has a clear provider-specific HTTP 504 error
+  ---
+  duration_ms: 0.360873
+  type: 'test'
+  ...
+# Subtest: timeout during response body is also identified
+ok 34 - timeout during response body is also identified
+  ---
+  duration_ms: 0.445969
+  type: 'test'
+  ...
+# Subtest: configurable timeout is bounded and defaults to five minutes
+ok 35 - configurable timeout is bounded and defaults to five minutes
+  ---
+  duration_ms: 0.273965
+  type: 'test'
+  ...
+# Subtest: original animated vector accepted
+ok 36 - original animated vector accepted
+  ---
+  duration_ms: 1.888801
+  type: 'test'
+  ...
+# Subtest: reject injected SVG and offstage motion
+ok 37 - reject injected SVG and offstage motion
+  ---
+  duration_ms: 0.574659
+  type: 'test'
+  ...
+# Subtest: reject overlapping text and unknown media
+ok 38 - reject overlapping text and unknown media
+  ---
+  duration_ms: 0.416335
+  type: 'test'
+  ...
+# Subtest: story plan must partition all windows exactly once
+ok 39 - story plan must partition all windows exactly once
+  ---
+  duration_ms: 0.423285
+  type: 'test'
+  ...
+# Subtest: director requires complete unique scenes and preserves caption
+ok 40 - director requires complete unique scenes and preserves caption
+  ---
+  duration_ms: 0.972126
+  type: 'test'
+  ...
+# Subtest: repairs malformed motion without replacing original illustration
+ok 41 - repairs malformed motion without replacing original illustration
+  ---
+  duration_ms: 1.472665
+  type: 'test'
+  ...
+# Subtest: invalid motion container does not destroy otherwise valid scene
+ok 42 - invalid motion container does not destroy otherwise valid scene
+  ---
+  duration_ms: 0.232133
+  type: 'test'
+  ...
+# Subtest: repair preserves valid motion and rejects unsafe geometry separately
+ok 43 - repair preserves valid motion and rejects unsafe geometry separately
+  ---
+  duration_ms: 0.472448
+  type: 'test'
+  ...
+# Subtest: repair text sizes and numeric labels while preserving artwork and captions
+ok 44 - repair text sizes and numeric labels while preserving artwork and captions
+  ---
+  duration_ms: 0.876134
+  type: 'test'
+  ...
+# Subtest: missing font size and oversized labels repaired
+ok 45 - missing font size and oversized labels repaired
+  ---
+  duration_ms: 0.619044
+  type: 'test'
+  ...
+# Subtest: empty optional labels omitted, invalid artwork still rejected
+ok 46 - empty optional labels omitted, invalid artwork still rejected
+  ---
+  duration_ms: 0.306142
+  type: 'test'
+  ...
+# Subtest: valid labels unchanged; bounds remain strictly validated
+ok 47 - valid labels unchanged; bounds remain strictly validated
+  ---
+  duration_ms: 0.25025
+  type: 'test'
+  ...
+# Subtest: text-only scene triggers targeted AI correction, not template fallback
+ok 48 - text-only scene triggers targeted AI correction, not template fallback
+  ---
+  duration_ms: 0.409885
+  type: 'test'
+  ...
+# Subtest: persistently missing artwork remains rejected
+ok 49 - persistently missing artwork remains rejected
+  ---
+  duration_ms: 0.314565
+  type: 'test'
+  ...
+# Subtest: valid first response is not regenerated
+ok 50 - valid first response is not regenerated
+  ---
+  duration_ms: 0.193997
+  type: 'test'
+  ...
+# Subtest: identity includes inputs and is stable
+ok 51 - identity includes inputs and is stable
+  ---
+  duration_ms: 5.819227
+  type: 'test'
+  ...
+# Subtest: save, reload, reject unrelated input and clear
+ok 52 - save, reload, reject unrelated input and clear
+  ---
+  duration_ms: 2.770473
+  type: 'test'
+  ...
+# Subtest: storage failure preserves in-session data
+ok 53 - storage failure preserves in-session data
+  ---
+  duration_ms: 0.232243
+  type: 'test'
+  ...
+# Subtest: batch ordering and validation reject missing, duplicate and absent composition
+ok 54 - batch ordering and validation reject missing, duplicate and absent composition
+  ---
+  duration_ms: 0.490555
+  type: 'test'
+  ...
+1..54
+# tests 54
+# suites 0
+# pass 54
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2255.149033

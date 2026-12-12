@@ -1,0 +1,2 @@
+# View rollback
+Restores StageCanvas and TypeMotionCanvas from Professional Stability 1, before Preview Performance. Restores videoExporter, offlineVideoExporter and ChromaCraftModal from Interface Organization 1, before Render Consistency. Based on Production Audit Catalog Fix, excluding Render Match Fix entirely. Shared image loading utilities and offline export optimization remain for export. The original Render Preview button and earlier engine functionality remain. Prior test reports are historical; verification must be rerun.

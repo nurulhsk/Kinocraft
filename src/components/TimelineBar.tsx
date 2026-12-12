@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import {
   ArrowLeftRight,
   AudioWaveform,
@@ -72,7 +72,128 @@ export function TimelineBar({
   const [draggedIdx, setDraggedIdx] = useState<number | null>(null);
   const [dropTargetIdx, setDropTargetIdx] = useState<number | null>(null);
 
-  const totalDuration = getTotalDuration(scenes);
+  const totalDuration = useMemo(() => getTotalDuration(scenes), [scenes]);
+
+  const filmstrip = useMemo(() => (
+      <div
+        data-testid="scene-strip"
+        data-scene-count={scenes.length}
+        className="flex items-stretch gap-2.5 overflow-x-auto studio-scroll pb-1"
+      >
+        {scenes.map((scene, idx) => {
+          const isActive = idx === activeSceneIndex;
+          const isDropTarget = dropTargetIdx === idx && draggedIdx !== null && draggedIdx !== idx;
+          const nextScene = idx < scenes.length - 1 ? scenes[idx + 1] : null;
+          const isBridgeFocused = nextScene !== null && focusedBridgeToIndex === idx + 1;
+          return (
+            <div key={scene.id} className="flex items-stretch gap-1.5 shrink-0">
+              <div
+                draggable
+                onDragStart={() => setDraggedIdx(idx)}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setDropTargetIdx(idx);
+                }}
+                onDragLeave={() => setDropTargetIdx(null)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  if (draggedIdx !== null && draggedIdx !== idx) {
+                    onReorderScenes(draggedIdx, idx);
+                  }
+                  setDraggedIdx(null);
+                  setDropTargetIdx(null);
+                }}
+                onDragEnd={() => {
+                  setDraggedIdx(null);
+                  setDropTargetIdx(null);
+                }}
+                className={`group relative w-40 sm:w-44 shrink-0 rounded-xl border transition-all flex flex-col justify-between p-2.5 ${
+                  isActive
+                    ? 'bg-[#1F2430] border-[#FF5722]'
+                    : isDropTarget
+                    ? 'bg-[#1D222D] border-[#FF6B3D] border-dashed'
+                    : 'bg-[#191D26] border-[#272D3B] hover:border-[#3E475B]'
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => onSelectScene(idx)}
+                  className="text-left w-full focus-visible:outline-none cursor-pointer"
+                >
+                  <div className="flex items-center justify-between gap-1 text-[11px] text-[#9AA3B2]">
+                    <span className="font-mono tabular-nums">
+                      {String(idx + 1).padStart(2, '0')} · {scene.duration.toFixed(1)}s
+                    </span>
+                    <GripHorizontal className="w-3.5 h-3.5 text-[#6B7486]" aria-hidden="true" />
+                  </div>
+                  <p className="text-xs font-semibold text-[#F4F6F8] truncate mt-1">
+                    {scene.title}
+                  </p>
+                  <p className="text-[11px] text-[#9AA3B2] truncate mt-0.5">
+                    {scene.elements.length} layers · {getTransitionShortLabel(scene.transition)}
+                  </p>
+                </button>
+
+                {/* Quick Scene Actions */}
+                <div className="flex items-center justify-end gap-1 mt-2 pt-1.5 border-t border-[#252A36]">
+                  <button
+                    type="button"
+                    onClick={() => onDuplicateScene(idx)}
+                    aria-label={`Duplicate scene ${scene.title}`}
+                    className="p-1 rounded hover:bg-[#2A3142] text-[#9AA3B2] hover:text-[#F4F6F8] cursor-pointer transition-colors"
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onDeleteScene(idx)}
+                    disabled={scenes.length <= 1}
+                    aria-label={`Delete scene ${scene.title}`}
+                    className="p-1 rounded hover:bg-[#2A191B] disabled:opacity-30 disabled:cursor-not-allowed text-[#9AA3B2] hover:text-[#FCA5A5] cursor-pointer transition-colors"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Clickable Scene-to-Scene Transition Bridge */}
+              {nextScene && (
+                <div className="flex items-center shrink-0">
+                  <button
+                    type="button"
+                    data-testid={`timeline-bridge-${idx + 1}`}
+                    onClick={() => onSelectBridge(idx + 1)}
+                    aria-label={`Edit transition bridge from ${scene.title} to ${nextScene.title}: ${getTransitionShortLabel(nextScene.transition)}`}
+                    aria-pressed={isBridgeFocused}
+                    title={`Bridge ${String(idx + 1).padStart(2, '0')}→${String(idx + 2).padStart(2, '0')}: ${getTransitionShortLabel(nextScene.transition)}`}
+                    className={`w-12 min-h-[54px] px-1 py-1.5 rounded-lg border flex flex-col items-center justify-center gap-1 cursor-pointer transition-all ${
+                      isBridgeFocused
+                        ? 'bg-[#261A17] border-[#FF5722] text-[#FF8A65] shadow-sm shadow-[#FF5722]/20'
+                        : 'bg-[#141720] border-[#283042] text-[#9AA3B2] hover:border-[#FF5722]/70 hover:text-[#F4F6F8]'
+                    }`}
+                  >
+                    <ArrowLeftRight className="w-3 h-3 shrink-0" aria-hidden="true" />
+                    <span className="text-[9px] font-mono font-medium leading-none truncate max-w-full">
+                      {getTransitionShortLabel(nextScene.transition)}
+                    </span>
+                  </button>
+                </div>
+              )}
+            </div>
+          );
+        })}
+
+        {/* Add Scene Card */}
+        <button
+          type="button"
+          onClick={onAddScene}
+          className="w-28 shrink-0 rounded-xl border border-dashed border-[#343C4F] hover:border-[#FF5722] bg-[#13161D] hover:bg-[#1B1F29] text-[#9AA3B2] hover:text-[#F4F6F8] flex flex-col items-center justify-center gap-1.5 min-h-[82px] cursor-pointer transition-colors"
+        >
+          <Plus className="w-5 h-5" aria-hidden="true" />
+          <span className="text-xs font-medium whitespace-nowrap">Add Scene</span>
+        </button>
+      </div>
+  ), [scenes, activeSceneIndex, focusedBridgeToIndex, draggedIdx, dropTargetIdx, onSelectScene, onSelectBridge, onAddScene, onDuplicateScene, onDeleteScene, onReorderScenes]);
 
   return (
     <section
@@ -128,8 +249,8 @@ export function TimelineBar({
             id="timeline-scrubber"
             type="range"
             min={0}
-            max={Math.max(0.5, totalDuration)}
-            step={0.1}
+            max={Math.max(0.001, totalDuration)}
+            step={1 / 30}
             value={Math.min(currentTime, totalDuration)}
             onChange={(e) => onSeek(Number(e.target.value))}
             className="w-full accent-[#FF5722] cursor-pointer"
@@ -254,125 +375,7 @@ export function TimelineBar({
         </div>
       )}
 
-      {/* Multi-Scene Drag-and-Drop Filmstrip */}
-      <div
-        data-testid="scene-strip"
-        data-scene-count={scenes.length}
-        className="flex items-stretch gap-2.5 overflow-x-auto studio-scroll pb-1"
-      >
-        {scenes.map((scene, idx) => {
-          const isActive = idx === activeSceneIndex;
-          const isDropTarget = dropTargetIdx === idx && draggedIdx !== null && draggedIdx !== idx;
-          const nextScene = idx < scenes.length - 1 ? scenes[idx + 1] : null;
-          const isBridgeFocused = nextScene !== null && focusedBridgeToIndex === idx + 1;
-          return (
-            <div key={scene.id} className="flex items-stretch gap-1.5 shrink-0">
-              <div
-                draggable
-                onDragStart={() => setDraggedIdx(idx)}
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  setDropTargetIdx(idx);
-                }}
-                onDragLeave={() => setDropTargetIdx(null)}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  if (draggedIdx !== null && draggedIdx !== idx) {
-                    onReorderScenes(draggedIdx, idx);
-                  }
-                  setDraggedIdx(null);
-                  setDropTargetIdx(null);
-                }}
-                onDragEnd={() => {
-                  setDraggedIdx(null);
-                  setDropTargetIdx(null);
-                }}
-                className={`group relative w-40 sm:w-44 shrink-0 rounded-xl border transition-all flex flex-col justify-between p-2.5 ${
-                  isActive
-                    ? 'bg-[#1F2430] border-[#FF5722]'
-                    : isDropTarget
-                    ? 'bg-[#1D222D] border-[#FF6B3D] border-dashed'
-                    : 'bg-[#191D26] border-[#272D3B] hover:border-[#3E475B]'
-                }`}
-              >
-                <button
-                  type="button"
-                  onClick={() => onSelectScene(idx)}
-                  className="text-left w-full focus-visible:outline-none cursor-pointer"
-                >
-                  <div className="flex items-center justify-between gap-1 text-[11px] text-[#9AA3B2]">
-                    <span className="font-mono tabular-nums">
-                      {String(idx + 1).padStart(2, '0')} · {scene.duration.toFixed(1)}s
-                    </span>
-                    <GripHorizontal className="w-3.5 h-3.5 text-[#6B7486]" aria-hidden="true" />
-                  </div>
-                  <p className="text-xs font-semibold text-[#F4F6F8] truncate mt-1">
-                    {scene.title}
-                  </p>
-                  <p className="text-[11px] text-[#9AA3B2] truncate mt-0.5">
-                    {scene.elements.length} layers · {getTransitionShortLabel(scene.transition)}
-                  </p>
-                </button>
-
-                {/* Quick Scene Actions */}
-                <div className="flex items-center justify-end gap-1 mt-2 pt-1.5 border-t border-[#252A36]">
-                  <button
-                    type="button"
-                    onClick={() => onDuplicateScene(idx)}
-                    aria-label={`Duplicate scene ${scene.title}`}
-                    className="p-1 rounded hover:bg-[#2A3142] text-[#9AA3B2] hover:text-[#F4F6F8] cursor-pointer transition-colors"
-                  >
-                    <Copy className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onDeleteScene(idx)}
-                    disabled={scenes.length <= 1}
-                    aria-label={`Delete scene ${scene.title}`}
-                    className="p-1 rounded hover:bg-[#2A191B] disabled:opacity-30 disabled:cursor-not-allowed text-[#9AA3B2] hover:text-[#FCA5A5] cursor-pointer transition-colors"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-
-              {/* Clickable Scene-to-Scene Transition Bridge */}
-              {nextScene && (
-                <div className="flex items-center shrink-0">
-                  <button
-                    type="button"
-                    data-testid={`timeline-bridge-${idx + 1}`}
-                    onClick={() => onSelectBridge(idx + 1)}
-                    aria-label={`Edit transition bridge from ${scene.title} to ${nextScene.title}: ${getTransitionShortLabel(nextScene.transition)}`}
-                    aria-pressed={isBridgeFocused}
-                    title={`Bridge ${String(idx + 1).padStart(2, '0')}→${String(idx + 2).padStart(2, '0')}: ${getTransitionShortLabel(nextScene.transition)}`}
-                    className={`w-12 min-h-[54px] px-1 py-1.5 rounded-lg border flex flex-col items-center justify-center gap-1 cursor-pointer transition-all ${
-                      isBridgeFocused
-                        ? 'bg-[#261A17] border-[#FF5722] text-[#FF8A65] shadow-sm shadow-[#FF5722]/20'
-                        : 'bg-[#141720] border-[#283042] text-[#9AA3B2] hover:border-[#FF5722]/70 hover:text-[#F4F6F8]'
-                    }`}
-                  >
-                    <ArrowLeftRight className="w-3 h-3 shrink-0" aria-hidden="true" />
-                    <span className="text-[9px] font-mono font-medium leading-none truncate max-w-full">
-                      {getTransitionShortLabel(nextScene.transition)}
-                    </span>
-                  </button>
-                </div>
-              )}
-            </div>
-          );
-        })}
-
-        {/* Add Scene Card */}
-        <button
-          type="button"
-          onClick={onAddScene}
-          className="w-28 shrink-0 rounded-xl border border-dashed border-[#343C4F] hover:border-[#FF5722] bg-[#13161D] hover:bg-[#1B1F29] text-[#9AA3B2] hover:text-[#F4F6F8] flex flex-col items-center justify-center gap-1.5 min-h-[82px] cursor-pointer transition-colors"
-        >
-          <Plus className="w-5 h-5" aria-hidden="true" />
-          <span className="text-xs font-medium whitespace-nowrap">Add Scene</span>
-        </button>
-      </div>
+      {filmstrip}
     </section>
   );
 }

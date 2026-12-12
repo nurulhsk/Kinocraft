@@ -1,4 +1,6 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useLayoutEffect, useRef } from 'react';
+import { drawLyricMotion } from '../utils/lyricMotion';
+import { captionAdvancedStyle } from '../utils/captionStudioControls';
 import type { CaptionShadowStyle, CaptionStyleConfig } from '../types/studio';
 import {
   computeCaptionFrameAtTime,
@@ -7,6 +9,7 @@ import {
 
 interface CaptionRendererProps {
   caption: string;
+  sceneId?: string;
   sceneDuration: number;
   localTime: number;
   styleConfig: CaptionStyleConfig;
@@ -57,6 +60,7 @@ function buildTextShadow(
 
 export function CaptionRenderer({
   caption,
+  sceneId,
   sceneDuration,
   localTime,
   styleConfig,
@@ -65,6 +69,7 @@ export function CaptionRenderer({
   isPlaying = false,
   className = '',
 }: CaptionRendererProps) {
+  const advanced = captionAdvancedStyle(styleConfig);
   const frame = useMemo(
     () =>
       computeCaptionFrameAtTime(
@@ -77,6 +82,13 @@ export function CaptionRenderer({
     [caption, sceneDuration, localTime, styleConfig, manualHighlights]
   );
 
+  const lyricCanvas = useRef<HTMLCanvasElement>(null);
+  useLayoutEffect(() => {
+    const canvas=lyricCanvas.current; if(!canvas || !styleConfig.lyricMotion)return;
+    const paint=()=>{const r=canvas.getBoundingClientRect(); if(!r.width||!r.height)return; const dpr=Math.min(2,window.devicePixelRatio||1); const w=Math.round(r.width*dpr),h=Math.round(r.height*dpr); if(canvas.width!==w)canvas.width=w;if(canvas.height!==h)canvas.height=h; const ctx=canvas.getContext('2d'); if(ctx){ctx.clearRect(0,0,w,h);drawLyricMotion(ctx,caption,sceneDuration,localTime,w,h,styleConfig,manualHighlights,sceneId);}};
+    paint(); const observer=new ResizeObserver(paint);observer.observe(canvas);return()=>observer.disconnect();
+  },[caption,sceneDuration,localTime,styleConfig,manualHighlights,sceneId]);
+  if(styleConfig.lyricMotion)return <canvas ref={lyricCanvas} className={`absolute inset-0 w-full h-full pointer-events-none z-30 ${className}`} aria-label="Animated lyric overlay" />;
   if (frame.visibleWords.length === 0) return null;
 
   // Responsive scale relative to a 640px desktop stage reference
@@ -109,7 +121,8 @@ export function CaptionRenderer({
       data-caption-animation={styleConfig.wordAnimation}
       style={{
         top: `${Math.max(6, Math.min(92, styleConfig.verticalOffsetPct))}%`,
-        transform: 'translateY(-50%)',
+        transform: `translate(${advanced.xOffsetPct}%, -50%) scaleY(${advanced.heightScale})`,
+        opacity: advanced.opacity,
       }}
       className={`absolute inset-x-0 px-3 flex ${justifyClass} pointer-events-none z-30 ${className}`}
     >

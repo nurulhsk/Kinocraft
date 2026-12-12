@@ -1,0 +1,36 @@
+import type { VideoProject, AudioMasterConfig } from '../types/studio';
+import type { VoxScoreReactionState } from './voxScoreEngine';
+const unit=(v:number,fallback=1)=>Number.isFinite(v)?Math.max(0,Math.min(1,v)):fallback;
+export const DEFAULT_AUDIO_MASTER:AudioMasterConfig={enabled:false,voice:1,music:.65,foley:.7,musicDuck:.35,foleyDuck:.5,headroom:.9};
+export const AUDIO_MASTER_PRESETS:Record<string,AudioMasterConfig>={
+ Documentary:{enabled:true,voice:1,music:.45,foley:.55,musicDuck:.5,foleyDuck:.65,headroom:.9},
+ Balanced:{...DEFAULT_AUDIO_MASTER,enabled:true},
+ Energetic:{enabled:true,voice:1,music:.85,foley:.85,musicDuck:.25,foleyDuck:.35,headroom:.85},
+ 'Voice only':{enabled:true,voice:1,music:0,foley:0,musicDuck:0,foleyDuck:0,headroom:.95}
+};
+export function normalizeAudioMaster(c?:Partial<AudioMasterConfig>):AudioMasterConfig{
+ const d=DEFAULT_AUDIO_MASTER;return {enabled:c?.enabled===true,voice:unit(c?.voice??d.voice),music:unit(c?.music??d.music),foley:unit(c?.foley??d.foley),musicDuck:unit(c?.musicDuck??d.musicDuck,d.musicDuck),foleyDuck:unit(c?.foleyDuck??d.foleyDuck,d.foleyDuck),headroom:unit(c?.headroom??d.headroom,d.headroom)};
+}
+/** Use the actual attached track's peak envelope, not caption cadence. Smooth lookahead/hold. */
+export function narrationActivity(p:VideoProject,t:number):number{
+ const v=p.voiceover;if(!v?.audioUrl||!Number.isFinite(t)||t<0||t>=v.durationSec||!v.waveform?.length)return 0;
+ const sample=(time:number)=>{if(time<0||time>=v.durationSec)return 0;const x=time/v.durationSec*(v.waveform.length-1),i=Math.floor(x),f=x-i;return unit(v.waveform[i],0)*(1-f)+unit(v.waveform[Math.min(i+1,v.waveform.length-1)],0)*f;};
+ const peak=Math.max(sample(t+.08),sample(t),sample(t-.12)*.85,sample(t-.25)*.5);
+ return unit((peak-.07)/.28,0);
+}
+export function masterGains(p:VideoProject,t:number){
+ const c=normalizeAudioMaster(p.audioMaster);if(!c.enabled)return {voice:p.audioVolume,music:1,foley:p.audioVolume,activity:0};
+ const activity=c.voice>0&&p.audioVolume>0?narrationActivity(p,t):0;
+ return {voice:unit(p.audioVolume)*c.voice*c.headroom,music:c.music*c.headroom*(1-activity*c.musicDuck),foley:unit(p.audioVolume)*c.foley*c.headroom*(1-activity*c.foleyDuck),activity};
+}
+export function masterMusic(p:VideoProject,r:VoxScoreReactionState):VoxScoreReactionState{
+ if(!p.audioMaster?.enabled)return r;
+ const c=normalizeAudioMaster(p.audioMaster);
+ const activity=masterGains(p,r.timeSec).activity;
+ // Share the ducking budget: apply only the attenuation not already supplied by VoxScore.
+ const desired=1-activity*c.musicDuck;
+ const existing=Number.isFinite(r.duckReductionDb)?Math.min(1,Math.pow(10,r.duckReductionDb/20)):1;
+ const residual=existing>0?Math.min(1,desired/existing):1;
+ const factor=c.music*c.headroom*residual;
+ return {...r,targetGain:r.targetGain*factor,duckReductionDb:r.duckReductionDb+20*Math.log10(Math.max(.0001,factor))};
+}

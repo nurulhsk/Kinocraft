@@ -20,6 +20,7 @@ import {
   createDefaultLayerSoundFx,
   FOLEY_PRESET_MAP,
   FOLEY_PRESETS,
+  recommendSmartFoley, foleyEnterTime,
   kinetiFoleyEngine,
   type FoleyCategory,
 } from '../utils/kinetiFoley';
@@ -29,7 +30,7 @@ interface LayerSoundFxPanelProps {
   selectedElement: CanvasElement | null;
   onSelectElement: (id: string | null) => void;
   onUpdateElement: (id: string, patch: Partial<CanvasElement>, commitHistory?: boolean) => void;
-  onAutoFoleyScene: () => void;
+  onAutoFoleyScene: (mode?: 'smart' | 'classic' | 'replace') => void;
   onClearSceneFoley: () => void;
 }
 
@@ -46,9 +47,11 @@ const FOLEY_CATEGORIES: Array<FoleyCategory | 'All'> = [
   'Impact',
   'UI & Data',
   'Editorial',
+  'Cinematic', 'Impacts & Materials', 'Mechanical', 'Nature & Water', 'Transport', 'Science & Technology', 'Finance & Commerce',
 ];
 
 function recommendPresetForElement(el: CanvasElement): LayerSfxPreset {
+  const smart=recommendSmartFoley(el); if(smart)return smart;
   if (el.animation === 'typewriter') return 'mechanical-tick';
   if (el.easing === 'bounce' || el.animation === 'bounce-in') return 'rubber-bounce';
   if (el.easing === 'elastic') return 'elastic-boing';
@@ -84,13 +87,8 @@ export function LayerSoundFxPanel({
 }: LayerSoundFxPanelProps) {
   const [categoryFilter, setCategoryFilter] = useState<FoleyCategory | 'All'>('All');
 
-  const filteredPresets = useMemo(
-    () =>
-      categoryFilter === 'All'
-        ? FOLEY_PRESETS
-        : FOLEY_PRESETS.filter((p) => p.category === categoryFilter),
-    [categoryFilter]
-  );
+  const [search,setSearch]=useState('');
+  const filteredPresets=useMemo(()=>FOLEY_PRESETS.filter(p=>(categoryFilter==='All'||p.category===categoryFilter)&&`${p.label} ${p.category} ${p.description}`.toLowerCase().includes(search.toLowerCase().trim())),[categoryFilter,search]);
 
   const activeLayerSfxCount = useMemo(
     () => scene.elements.filter((el) => el.soundFx?.enabled).length,
@@ -114,6 +112,7 @@ export function LayerSoundFxPanel({
   ) => {
     const base = el.soundFx ?? createDefaultLayerSoundFx(recommendPresetForElement(el));
     const nextSfx: LayerSoundFx = { ...base, ...patch };
+    if(patch.preset!==undefined||patch.trigger!==undefined)nextSfx.cueAnchor=undefined;
     onUpdateElement(el.id, { soundFx: nextSfx }, true);
     if (auditionAfter && nextSfx.enabled) {
       kinetiFoleyEngine.playLayerElement({ ...el, soundFx: nextSfx }, 'enter', 0.9);
@@ -137,12 +136,12 @@ export function LayerSoundFxPanel({
             </span>
           </div>
           <p className="text-[11px] text-[#9AA3B2] leading-relaxed">
-            Attach physics-coupled stereo sound effects to any individual layer, or auto-score every layer in this scene.
+            Attach physics-coupled stereo sound effects to any individual layer, or intelligently score relevant layers without overwriting existing sound effects.
           </p>
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={onAutoFoleyScene}
+              onClick={()=>onAutoFoleyScene('smart')}
               className="flex-1 min-h-[36px] px-3 rounded-lg bg-[#FF5722] hover:bg-[#FF6B3D] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
             >
               <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
@@ -158,6 +157,10 @@ export function LayerSoundFxPanel({
                 Clear
               </button>
             )}
+          </div>
+          <div className="flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-[#AAB4C4]">
+            <button type="button" className="hover:text-white underline" onClick={()=>onAutoFoleyScene('classic')}>Classic auto-score</button>
+            {activeLayerSfxCount>0&&<button type="button" className="hover:text-white underline" onClick={()=>onAutoFoleyScene('replace')}>Re-score existing SFX</button>}
           </div>
         </div>
 
@@ -262,12 +265,13 @@ export function LayerSoundFxPanel({
 
         <button
           type="button"
-          onClick={onAutoFoleyScene}
+          onClick={()=>onAutoFoleyScene('smart')}
           className="w-full min-h-[36px] px-3 rounded-lg bg-[#1D222D] hover:bg-[#272E3D] border border-[#2C3344] text-xs font-medium text-[#F4F6F8] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
         >
           <Sparkles className="w-3.5 h-3.5 text-[#FF5722]" aria-hidden="true" />
-          <span>Auto-Foley All {scene.elements.length} Scene Layers</span>
+          <span>Auto-Foley Scene</span>
         </button>
+        <button type="button" className="text-[10px] text-[#AAB4C4] hover:text-white underline" onClick={()=>onAutoFoleyScene('classic')}>Classic auto-score</button>
       </div>
     );
   }
@@ -392,9 +396,10 @@ export function LayerSoundFxPanel({
       <div className="space-y-2">
         <div className="flex items-center justify-between">
           <span className="text-xs font-semibold text-[#F4F6F8]">Foley Sound Engine</span>
-          <span className="text-[10px] font-mono text-[#9AA3B2]">12 synth</span>
+          <span className="text-[10px] font-mono text-[#9AA3B2]">{FOLEY_PRESETS.length} synth</span>
         </div>
 
+        <input aria-label="Search sound effects" placeholder="Search sound effects…" value={search} onChange={e=>setSearch(e.target.value)} className="w-full rounded-md bg-[#0F1115] border border-[#252A36] px-2 py-1.5 text-xs text-white" />
         <div className="flex flex-wrap gap-1">
           {FOLEY_CATEGORIES.map((cat) => {
             const active = categoryFilter === cat;
@@ -474,6 +479,7 @@ export function LayerSoundFxPanel({
             </option>
           ))}
         </select>
+        {sfx.cueAnchor==='first-impact'&&<div className="flex items-center justify-between gap-2 text-[10px] text-[#AAB4C4]"><span>Smart first-impact anchor · {foleyEnterTime(selectedElement,0).toFixed(3)}s into clip</span><button type="button" className="underline hover:text-white" onClick={()=>patchSfx(selectedElement,{cueAnchor:undefined})}>Use entrance</button></div>}
       </div>
 
       {/* Sound DNA Sculpting Sliders */}

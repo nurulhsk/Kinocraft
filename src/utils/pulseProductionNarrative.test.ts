@@ -1,0 +1,7 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {resolvePulseConcept} from './pulseKnowledge';
+import {narrativeTokens,planPulseNarrative} from './pulseNarrative';
+const cases=[['The village bank approved a loan for the farmer','bank','financial-bank'],['Flood water eroded the bank beside the river','bank','river-bank'],['The cursor follows the mouse across the screen','mouse','computer-mouse'],['The cat watched a mouse near its nest','mouse','animal-mouse'],['The battery cell supplies voltage','cell','battery-cell'],['The cell contains a nucleus and membrane','cell','biological-cell'],['Her interest in learning became a passion','interest','personal-interest'],['The loan interest rate increased','interest','financial-interest'],['The ocean current carries water','current','water-current'],['The current travels through a wire in the circuit','current','electrical-current']] as const;
+for(const [caption,word,expected] of cases)test(caption,()=>{const tokens=narrativeTokens(caption);assert.equal(resolvePulseConcept(tokens,tokens.indexOf(word))?.concept.id,expected);});
+test('narrative contrast and conclusion retain explicit focus',()=>{const r=planPulseNarrative(['The forest shelters animals','The forest remains, but the river disappears','In conclusion, habitat matters']);assert.equal(r[1].relation,'contrast');assert.equal(r[1].focusFrom,4);assert.equal(r[2].relation,'conclusion');assert.equal(r[2].role,'closing');});

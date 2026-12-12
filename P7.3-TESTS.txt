@@ -1,0 +1,110 @@
+TAP version 13
+# (node:106634) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:106634) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: FOLEY_PRESETS provides 112 distinct procedural foley presets across 11 categories
+ok 1 - FOLEY_PRESETS provides 112 distinct procedural foley presets across 11 categories
+  ---
+  duration_ms: 25.761671
+  type: 'test'
+  ...
+# Subtest: computeLayerPhysicsAudioProfile couples stereo pan to X position and body pitch to element size
+ok 2 - computeLayerPhysicsAudioProfile couples stereo pan to X position and body pitch to element size
+  ---
+  duration_ms: 1.565921
+  type: 'test'
+  ...
+# Subtest: computeLayerPhysicsAudioProfile couples Bounce, Elastic, and Typewriter physics accurately
+ok 3 - computeLayerPhysicsAudioProfile couples Bounce, Elastic, and Typewriter physics accurately
+  ---
+  duration_ms: 0.655054
+  type: 'test'
+  ...
+# Subtest: collectFoleyCuesInWindow fires enter, exit, and loop-pulse cues deterministically without hidden layers
+ok 4 - collectFoleyCuesInWindow fires enter, exit, and loop-pulse cues deterministically without hidden layers
+  ---
+  duration_ms: 5.707485
+  type: 'test'
+  ...
+# Subtest: legacyScoreSceneFoley assigns original sounds to every layer immutably
+ok 5 - legacyScoreSceneFoley assigns original sounds to every layer immutably
+  ---
+  duration_ms: 0.74569
+  type: 'test'
+  ...
+# Subtest: recent global Foley cues span short scenes without replaying stale events
+ok 6 - recent global Foley cues span short scenes without replaying stale events
+  ---
+  duration_ms: 2.864589
+  type: 'test'
+  ...
+# Subtest: smart scorer respects graphic context, silence, timing and existing manual settings
+ok 7 - smart scorer respects graphic context, silence, timing and existing manual settings
+  ---
+  duration_ms: 2.595412
+  type: 'test'
+  ...
+# Subtest: smart gravity cue is placed at clip-relative first impact, not entrance
+ok 8 - smart gravity cue is placed at clip-relative first impact, not entrance
+  ---
+  duration_ms: 0.923497
+  type: 'test'
+  ...
+# Subtest: smart scoring preserves muted and locked effects, attenuates caption intervals and explicitly rescores templates
+ok 9 - smart scoring preserves muted and locked effects, attenuates caption intervals and explicitly rescores templates
+  ---
+  duration_ms: 0.92274
+  type: 'test'
+  ...
+# Subtest: indexed playback Foley matches original scan across boundaries and stalls
+ok 10 - indexed playback Foley matches original scan across boundaries and stalls
+  ---
+  duration_ms: 69.23961
+  type: 'test'
+  ...
+# (node:106635) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:106635) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: invalid preferences preserve original mode
+ok 11 - invalid preferences preserve original mode
+  ---
+  duration_ms: 1.743014
+  type: 'test'
+  ...
+# Subtest: manual profiles reduce commits without quantizing timestamps
+ok 12 - manual profiles reduce commits without quantizing timestamps
+  ---
+  duration_ms: 7.605754
+  type: 'test'
+  ...
+# Subtest: scene boundary forces immediate sample
+ok 13 - scene boundary forces immediate sample
+  ---
+  duration_ms: 0.196557
+  type: 'test'
+  ...
+# Subtest: profile changes take effect immediately
+ok 14 - profile changes take effect immediately
+  ---
+  duration_ms: 0.160122
+  type: 'test'
+  ...
+# Subtest: adaptive backs off during slow callbacks and recovers
+ok 15 - adaptive backs off during slow callbacks and recovers
+  ---
+  duration_ms: 0.429171
+  type: 'test'
+  ...
+1..15
+# tests 15
+# suites 0
+# pass 15
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1630.596066

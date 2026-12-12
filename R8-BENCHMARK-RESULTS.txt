@@ -1,0 +1,29 @@
+TAP version 13
+# (node:86356) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:86356) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# {"hits":80,"total":80,"misses":[],"elapsedMs":111.83195500000011}
+# {"scenes":120,"catalog":5017,"elapsedMs":701.398741,"heapUsedMiB":18.962364196777344}
+# Subtest: R8 controlled semantic and geometry benchmark
+ok 1 - R8 controlled semantic and geometry benchmark
+  ---
+  duration_ms: 114.721651
+  type: 'test'
+  ...
+# Subtest: R8 large synthetic catalog and 120-scene determinism
+ok 2 - R8 large synthetic catalog and 120-scene determinism
+  ---
+  duration_ms: 1092.713476
+  type: 'test'
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 2
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3448.103623

@@ -1,3 +1,20 @@
+import {drawGraded,effectiveGrade} from './chromaCraft';
+import {drawParticles,normalizeParticles} from './particleForge';
+import { applyDepthMotion, layerDepthFactor } from './depthMotion';
+import { applyLinkedTransforms } from './layerLink';
+import { drawVector } from './vectorForge';
+import { drawTypeMotion, normalizeTypeMotion } from './typeMotion';
+import { layerCanvasFont, requireLayerFonts } from './layerFonts';
+import { requireCaptionFont } from './captionFonts';
+import { drawLyricMotion } from './lyricMotion';
+import { captionAdvancedStyle } from './captionStudioControls';
+import { motionPose } from './motionComposer';
+import { applyCamera, cameraAtTime } from './cameraMotion';
+import { clipVisible, clipWindow } from './layerClips';
+import { drawAnimatedGraphic } from './animatedGraphics';
+import { drawTopicIcon } from './topicIcon';
+import { sceneDurationSec, sceneCaptionTiming } from './subtitles';
+import { prepareExportAudio } from './exportAudio';
 import type {
   AspectRatio,
   CanvasElement,
@@ -53,32 +70,44 @@ function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: number
   return lines;
 }
 
-async function preloadImages(project: VideoProject): Promise<Map<string, HTMLImageElement>> {
+export function collectRenderImageUrls(scenes: readonly Scene[]): string[] {
   const urls = new Set<string>();
-  for (const scene of project.scenes) {
-    if (scene.backgroundImage) urls.add(scene.backgroundImage);
+  for (const scene of scenes) {
+    if (scene.backgroundType === 'image' && scene.backgroundImage) urls.add(scene.backgroundImage);
     for (const el of scene.elements) {
-      if (el.imageUrl) urls.add(el.imageUrl);
+      const window = clipWindow(el, sceneDurationSec(scene));
+      if (!el.hidden && window.end > window.start && el.type === 'image' && el.imageUrl) urls.add(el.imageUrl);
     }
   }
 
+  return Array.from(urls);
+}
+
+export async function loadRenderImages(urls: readonly string[], signal?: AbortSignal, existing?: ReadonlyMap<string, HTMLImageElement>): Promise<Map<string, HTMLImageElement>> {
+  signal?.throwIfAborted();
   const map = new Map<string, HTMLImageElement>();
   await Promise.all(
-    Array.from(urls).map(
+    Array.from(new Set(urls)).map(
       (url) =>
-        new Promise<void>((resolve) => {
+        new Promise<void>((resolve, reject) => {
+          const cached = existing?.get(url);
+          if (cached) { map.set(url, cached); resolve(); return; }
           const img = new Image();
           img.crossOrigin = 'anonymous';
-          img.onload = () => {
-            map.set(url, img);
-            resolve();
-          };
-          img.onerror = () => resolve();
-          img.src = url;
+          const cleanup=()=>{signal?.removeEventListener('abort',abort);img.onload=null;img.onerror=null;};
+          const abort=()=>{cleanup();img.src='';reject(signal?.reason ?? new DOMException('Aborted','AbortError'));};
+          img.onload = () => { cleanup(); map.set(url, img); resolve(); };
+          img.onerror = () => {cleanup();reject(new Error(`Unable to load required image for rendering: ${url.slice(0, 160)}`));};
+          signal?.addEventListener('abort',abort,{once:true});
+          if(signal?.aborted)abort();else img.src=url;
         })
     )
   );
   return map;
+}
+
+export async function preloadImages(project: VideoProject, signal?: AbortSignal): Promise<Map<string, HTMLImageElement>> {
+  return loadRenderImages(collectRenderImageUrls(project.scenes), signal);
 }
 
 export function drawSceneToCanvas(
@@ -96,13 +125,20 @@ export function drawSceneToCanvas(
 
   // 1. Background
   ctx.save();
+  const cameraPose = scene.cameraMotion?.enabled ? cameraAtTime(scene.cameraMotion, localTime, scene.duration) : undefined;
+  if (cameraPose) { ctx.save(); applyCamera(ctx, cameraPose, width, height); }
   ctx.fillStyle = scene.backgroundColor || '#14171F';
   ctx.fillRect(0, 0, width, height);
 
   if (scene.backgroundType === 'gradient') {
-    const grad = ctx.createLinearGradient(0, 0, width, height);
-    grad.addColorStop(0, scene.backgroundColor || '#12151C');
-    grad.addColorStop(1, '#222938');
+    // Match the two-stop CSS linear gradients used by the built-in templates.
+    const match = scene.backgroundGradient?.match(/^linear-gradient\(\s*([\d.]+)deg\s*,\s*(#[\da-f]{3,8})\s+0%\s*,\s*(#[\da-f]{3,8})\s+100%\s*\)$/i);
+    const angle = (Number(match?.[1] ?? 135) * Math.PI) / 180;
+    const dx = Math.sin(angle), dy = -Math.cos(angle);
+    const length = Math.abs(width * dx) + Math.abs(height * dy);
+    const grad = ctx.createLinearGradient(width / 2 - dx * length / 2, height / 2 - dy * length / 2, width / 2 + dx * length / 2, height / 2 + dy * length / 2);
+    grad.addColorStop(0, match?.[2] ?? scene.backgroundColor ?? '#12151C');
+    grad.addColorStop(1, match?.[3] ?? '#222938');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, width, height);
   } else if (scene.backgroundType === 'image' && scene.backgroundImage) {
@@ -161,16 +197,32 @@ export function drawSceneToCanvas(
   // 2. Elements sorted by zIndex
   const sorted = [...scene.elements].sort((a, b) => a.zIndex - b.zIndex);
   for (const el of sorted) {
-    drawElement(ctx, el, localTime, scene.duration, width, height, unit, imageCache);
+    if (!clipVisible(el, localTime, scene.duration)) continue;
+    const window = clipWindow(el, scene.duration);
+    const factor = cameraPose ? layerDepthFactor(scene, el) : 1;
+    if (el.layerLink || factor !== 1) {
+      ctx.save();
+      try {
+        if (cameraPose) applyDepthMotion(ctx, cameraPose, factor, width, height);
+        if (el.layerLink) applyLinkedTransforms(ctx, scene, el, localTime, width, height, unit);
+        drawElement(ctx, el, localTime - window.start, window.end - window.start, width, height, unit, imageCache);
+      } finally { ctx.restore(); }
+    } else drawElement(ctx, el, localTime - window.start, window.end - window.start, width, height, unit, imageCache);
   }
 
+  if (scene.cameraMotion?.enabled) ctx.restore();
+
   // 3. Kinetic Voiceover Captions overlay
-  if (showCaptions && scene.caption.trim()) {
+  const captionTiming = sceneCaptionTiming(scene);
+  if (showCaptions && scene.caption.trim() && (!scene.captionWindow || (localTime >= captionTiming.start && localTime < captionTiming.end))) {
     const capStyle = captionStyle ?? createDefaultCaptionStyle('karaoke-pill');
+    if (capStyle.lyricMotion) {
+      drawLyricMotion(ctx, scene.caption, captionTiming.duration, localTime-captionTiming.start, width, height, capStyle, scene.captionHighlightedWords, scene.id);
+    } else {
     const frame = computeCaptionFrameAtTime(
       scene.caption,
-      scene.duration,
-      localTime,
+      captionTiming.duration,
+      localTime - captionTiming.start,
       capStyle,
       scene.captionHighlightedWords
     );
@@ -221,13 +273,18 @@ export function drawSceneToCanvas(
             ? width * 0.94 - boxW
             : (width - boxW) / 2;
 
+      const advanced = captionAdvancedStyle(capStyle);
       ctx.save();
+      ctx.translate(width * advanced.xOffsetPct / 100, boxY + boxH / 2);
+      ctx.scale(1, advanced.heightScale);
+      ctx.translate(0, -(boxY + boxH / 2));
+      ctx.globalAlpha = advanced.opacity;
       if (capStyle.bgOpacity > 0.01) {
-        ctx.globalAlpha = Math.max(0, Math.min(1, capStyle.bgOpacity));
+        ctx.globalAlpha = advanced.opacity * Math.max(0, Math.min(1, capStyle.bgOpacity));
         ctx.fillStyle = capStyle.bgColor;
         drawRoundedRect(ctx, boxX, boxY, boxW, boxH, capStyle.borderRadiusPx * 1.4 * unit);
         ctx.fill();
-        ctx.globalAlpha = 1;
+        ctx.globalAlpha = advanced.opacity;
       }
 
       ctx.textAlign = 'left';
@@ -299,6 +356,8 @@ export function drawSceneToCanvas(
     }
   }
 
+  }
+
   // 4. Optional Safe Zone Guide (for preview only)
   if (showSafeZone) {
     ctx.strokeStyle = 'rgba(255, 87, 34, 0.7)';
@@ -322,11 +381,12 @@ function drawElement(
   imageCache: Map<string, HTMLImageElement>
 ): void {
   if (el.hidden) return;
-  const anim = computeElementAnimationState(el, localTime, sceneDuration);
+  const pose = motionPose(el, localTime, sceneDuration);
+  const anim = computeElementAnimationState({...el, opacity:pose.opacity}, localTime, sceneDuration);
   if (anim.opacity <= 0.01) return;
 
-  const x = (el.x / 100) * stageW;
-  const y = (el.y / 100) * stageH;
+  const x = (pose.x / 100) * stageW;
+  const y = (pose.y / 100) * stageH;
   const w = (el.width / 100) * stageW;
   const h = (el.height / 100) * stageH;
 
@@ -335,11 +395,11 @@ function drawElement(
   const cx = x + w / 2;
   const cy = y + h / 2;
   ctx.translate(cx + anim.translateX * unit, cy + anim.translateY * unit);
-  const totalRot = (el.rotation ?? 0) + anim.rotationDelta;
+  const totalRot = pose.rotation + anim.rotationDelta;
   if (totalRot) {
     ctx.rotate((totalRot * Math.PI) / 180);
   }
-  ctx.scale(anim.scale, anim.scale);
+  ctx.scale(anim.scale * pose.scale, anim.scale * pose.scale);
   ctx.translate(-cx, -cy);
 
   const rawText = el.text ?? '';
@@ -349,27 +409,35 @@ function drawElement(
   switch (el.type) {
     case 'heading': {
       const fSize = Math.round(el.fontSize * 1.15 * unit);
-      ctx.font = `700 ${fSize}px "Plus Jakarta Sans", sans-serif`;
+      ctx.font = layerCanvasFont(el, `700 ${fSize}px "Plus Jakarta Sans", sans-serif`);
       ctx.fillStyle = el.color;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
+      const typeMotion = normalizeTypeMotion(el.typeMotion);
+      if (typeMotion) { ctx.save(); ctx.beginPath(); ctx.rect(x,y,w,h); ctx.clip(); drawTypeMotion(ctx, rawText, x, y, w, fSize, fSize * 1.18, localTime - Math.max(0, el.delay ?? 0), typeMotion, unit); ctx.restore(); }
+      else {
       const lines = wrapLines(ctx, shownText, w);
       lines.forEach((line, idx) => {
         ctx.fillText(line, x, y + idx * fSize * 1.18);
       });
+      }
       break;
     }
 
     case 'body': {
       const fSize = Math.round(el.fontSize * 1.15 * unit);
-      ctx.font = `400 ${fSize}px "DM Sans", sans-serif`;
+      ctx.font = layerCanvasFont(el, `400 ${fSize}px "DM Sans", sans-serif`);
       ctx.fillStyle = el.color;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
+      const typeMotion = normalizeTypeMotion(el.typeMotion);
+      if (typeMotion) { ctx.save(); ctx.beginPath(); ctx.rect(x,y,w,h); ctx.clip(); drawTypeMotion(ctx, rawText, x, y, w, fSize, fSize * 1.38, localTime - Math.max(0, el.delay ?? 0), typeMotion, unit); ctx.restore(); }
+      else {
       const lines = wrapLines(ctx, shownText, w);
       lines.forEach((line, idx) => {
         ctx.fillText(line, x, y + idx * fSize * 1.38);
       });
+      }
       break;
     }
 
@@ -382,7 +450,7 @@ function drawElement(
       ctx.stroke();
 
       const titleSize = Math.round(el.fontSize * 1.1 * unit);
-      ctx.font = `700 ${titleSize}px "Plus Jakarta Sans", sans-serif`;
+      ctx.font = layerCanvasFont(el, `700 ${titleSize}px "Plus Jakarta Sans", sans-serif`);
       ctx.fillStyle = el.color;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
@@ -390,7 +458,7 @@ function drawElement(
 
       if (el.subtext) {
         const subSize = Math.round(el.fontSize * 0.82 * unit);
-        ctx.font = `400 ${subSize}px "DM Sans", sans-serif`;
+        ctx.font = layerCanvasFont(el, `400 ${subSize}px "DM Sans", sans-serif`);
         ctx.fillStyle = 'rgba(244,246,248,0.82)';
         const lines = wrapLines(ctx, el.subtext, w - 48 * unit);
         lines.slice(0, 2).forEach((l, i) => {
@@ -409,20 +477,20 @@ function drawElement(
       ctx.stroke();
 
       const valSize = Math.round(el.fontSize * 1.25 * unit);
-      ctx.font = `800 ${valSize}px "JetBrains Mono", monospace`;
+      ctx.font = layerCanvasFont(el, `800 ${valSize}px "JetBrains Mono", monospace`);
       ctx.fillStyle = el.color;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
       ctx.fillText(el.accentValue || '+100%', x + 26 * unit, y + 22 * unit, w - 52 * unit);
 
       const labelSize = Math.round(22 * unit);
-      ctx.font = `600 ${labelSize}px "Plus Jakarta Sans", sans-serif`;
+      ctx.font = layerCanvasFont(el, `600 ${labelSize}px "Plus Jakarta Sans", sans-serif`);
       ctx.fillStyle = '#F4F6F8';
       ctx.fillText(shownText, x + 26 * unit, y + 28 * unit + valSize * 1.1, w - 52 * unit);
 
       if (el.subtext) {
         const subSize = Math.round(16 * unit);
-        ctx.font = `400 ${subSize}px "DM Sans", sans-serif`;
+        ctx.font = layerCanvasFont(el, `400 ${subSize}px "DM Sans", sans-serif`);
         ctx.fillStyle = '#9AA3B2';
         ctx.fillText(el.subtext, x + 26 * unit, y + 34 * unit + valSize * 1.1 + labelSize * 1.2, w - 52 * unit);
       }
@@ -442,14 +510,14 @@ function drawElement(
       drawRoundedRect(ctx, x + 16 * unit, y + (h - badgeSize) / 2, badgeSize, badgeSize, 12 * unit);
       ctx.fill();
 
-      ctx.font = `700 ${Math.round(badgeSize * 0.44)}px "JetBrains Mono", monospace`;
+      ctx.font = layerCanvasFont(el, `700 ${Math.round(badgeSize * 0.44)}px "JetBrains Mono", monospace`);
       ctx.fillStyle = '#FFFFFF';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(el.accentValue || '01', x + 16 * unit + badgeSize / 2, y + h / 2);
 
       const textSize = Math.round(el.fontSize * 1.05 * unit);
-      ctx.font = `600 ${textSize}px "Plus Jakarta Sans", sans-serif`;
+      ctx.font = layerCanvasFont(el, `600 ${textSize}px "Plus Jakarta Sans", sans-serif`);
       ctx.fillStyle = '#F4F6F8';
       ctx.textAlign = 'left';
       ctx.fillText(shownText, x + 28 * unit + badgeSize, y + h / 2, w - badgeSize - 42 * unit);
@@ -465,7 +533,7 @@ function drawElement(
       ctx.stroke();
 
       const titleSize = Math.round(20 * unit);
-      ctx.font = `600 ${titleSize}px "Plus Jakarta Sans", sans-serif`;
+      ctx.font = layerCanvasFont(el, `600 ${titleSize}px "Plus Jakarta Sans", sans-serif`);
       ctx.fillStyle = '#F4F6F8';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
@@ -486,7 +554,7 @@ function drawElement(
         drawRoundedRect(ctx, bx, by, barW, barH, 8 * unit);
         ctx.fill();
 
-        ctx.font = `500 ${Math.round(15 * unit)}px "JetBrains Mono", monospace`;
+        ctx.font = layerCanvasFont(el, `500 ${Math.round(15 * unit)}px "JetBrains Mono", monospace`);
         ctx.fillStyle = '#9AA3B2';
         ctx.textAlign = 'center';
         ctx.fillText(labels[idx] ?? `B${idx + 1}`, bx + barW / 2, chartTop + chartH + 10 * unit);
@@ -518,14 +586,14 @@ function drawElement(
       drawRoundedRect(ctx, x + 26 * unit, y + 60 * unit, w - 52 * unit, h * 0.24, 16 * unit);
       ctx.fill();
 
-      ctx.font = `700 ${Math.round(20 * unit)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.font = layerCanvasFont(el, `700 ${Math.round(20 * unit)}px "Plus Jakarta Sans", sans-serif`);
       ctx.fillStyle = '#FFFFFF';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
       ctx.fillText(shownText, x + 38 * unit, y + 76 * unit, w - 76 * unit);
 
       if (el.subtext) {
-        ctx.font = `400 ${Math.round(16 * unit)}px "DM Sans", sans-serif`;
+        ctx.font = layerCanvasFont(el, `400 ${Math.round(16 * unit)}px "DM Sans", sans-serif`);
         ctx.fillStyle = '#CBD5E1';
         ctx.fillText(el.subtext, x + 28 * unit, y + 80 * unit + h * 0.25, w - 56 * unit);
       }
@@ -533,6 +601,7 @@ function drawElement(
     }
 
     case 'shape': {
+      if (normalizeParticles(el.particleForge)) { drawParticles(ctx,el.particleForge!,localTime,x,y,w,h); break; }
       ctx.strokeStyle = el.color;
       ctx.fillStyle = el.color;
       ctx.lineWidth = Math.max(3, 8 * unit);
@@ -556,6 +625,7 @@ function drawElement(
     }
 
     case 'image': {
+      if (el.vectorForge) { drawVector(ctx,el.vectorForge,x,y,w,h); break; }
       ctx.save();
       drawRoundedRect(ctx, x, y, w, h, 20 * unit);
       ctx.clip();
@@ -611,13 +681,13 @@ function drawElement(
       ctx.arc(ringCx, ringCy, r, -Math.PI / 2, -Math.PI / 2 + (pct / 100) * Math.PI * 2);
       ctx.stroke();
 
-      ctx.font = `700 ${Math.round(28 * unit)}px "JetBrains Mono", monospace`;
+      ctx.font = layerCanvasFont(el, `700 ${Math.round(28 * unit)}px "JetBrains Mono", monospace`);
       ctx.fillStyle = '#F4F6F8';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(el.accentValue || `${pct}%`, ringCx, ringCy);
 
-      ctx.font = `600 ${Math.round(18 * unit)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.font = layerCanvasFont(el, `600 ${Math.round(18 * unit)}px "Plus Jakarta Sans", sans-serif`);
       ctx.fillText(shownText, ringCx, y + h - 26 * unit, w - 32 * unit);
       break;
     }
@@ -630,14 +700,14 @@ function drawElement(
       ctx.lineWidth = Math.max(1, 1.5 * unit);
       ctx.stroke();
 
-      ctx.font = `600 ${Math.round(20 * unit)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.font = layerCanvasFont(el, `600 ${Math.round(20 * unit)}px "Plus Jakarta Sans", sans-serif`);
       ctx.fillStyle = '#F4F6F8';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
       ctx.fillText(shownText, x + 24 * unit, y + 20 * unit);
 
       if (el.accentValue) {
-        ctx.font = `700 ${Math.round(22 * unit)}px "JetBrains Mono", monospace`;
+        ctx.font = layerCanvasFont(el, `700 ${Math.round(22 * unit)}px "JetBrains Mono", monospace`);
         ctx.fillStyle = el.color;
         ctx.textAlign = 'right';
         ctx.fillText(el.accentValue, x + w - 24 * unit, y + 18 * unit);
@@ -671,13 +741,13 @@ function drawElement(
       ctx.stroke();
 
       const pct = Math.min(100, Math.max(5, el.chartValues?.[0] ?? 75));
-      ctx.font = `600 ${Math.round(20 * unit)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.font = layerCanvasFont(el, `600 ${Math.round(20 * unit)}px "Plus Jakarta Sans", sans-serif`);
       ctx.fillStyle = '#F4F6F8';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
       ctx.fillText(shownText, x + 22 * unit, y + 18 * unit);
 
-      ctx.font = `700 ${Math.round(20 * unit)}px "JetBrains Mono", monospace`;
+      ctx.font = layerCanvasFont(el, `700 ${Math.round(20 * unit)}px "JetBrains Mono", monospace`);
       ctx.fillStyle = el.color;
       ctx.textAlign = 'right';
       ctx.fillText(el.accentValue || `${pct}%`, x + w - 22 * unit, y + 18 * unit);
@@ -701,7 +771,7 @@ function drawElement(
       ctx.lineWidth = Math.max(1, 1.5 * unit);
       ctx.stroke();
 
-      ctx.font = `700 ${Math.round(22 * unit)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.font = layerCanvasFont(el, `700 ${Math.round(22 * unit)}px "Plus Jakarta Sans", sans-serif`);
       ctx.fillStyle = '#F4F6F8';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
@@ -714,7 +784,7 @@ function drawElement(
         ctx.beginPath();
         ctx.arc(x + 32 * unit, ry + 10 * unit, 7 * unit, 0, Math.PI * 2);
         ctx.fill();
-        ctx.font = `400 ${Math.round(18 * unit)}px "DM Sans", sans-serif`;
+        ctx.font = layerCanvasFont(el, `400 ${Math.round(18 * unit)}px "DM Sans", sans-serif`);
         ctx.fillStyle = '#CBD5E1';
         ctx.fillText(row, x + 50 * unit, ry, w - 70 * unit);
       });
@@ -729,7 +799,7 @@ function drawElement(
       ctx.lineWidth = Math.max(1, 1.5 * unit);
       ctx.stroke();
 
-      ctx.font = `600 ${Math.round(20 * unit)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.font = layerCanvasFont(el, `600 ${Math.round(20 * unit)}px "Plus Jakarta Sans", sans-serif`);
       ctx.fillStyle = '#F4F6F8';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
@@ -742,14 +812,14 @@ function drawElement(
       drawRoundedRect(ctx, x + 20 * unit, boxY, colW, boxH, 12 * unit);
       ctx.fill();
       ctx.fillStyle = '#9AA3B2';
-      ctx.font = `500 ${Math.round(18 * unit)}px "DM Sans", sans-serif`;
+      ctx.font = layerCanvasFont(el, `500 ${Math.round(18 * unit)}px "DM Sans", sans-serif`);
       ctx.fillText(el.subtext || 'Before', x + 32 * unit, boxY + 18 * unit, colW - 24 * unit);
 
       ctx.fillStyle = el.color;
       drawRoundedRect(ctx, x + 36 * unit + colW, boxY, colW, boxH, 12 * unit);
       ctx.fill();
       ctx.fillStyle = '#FFFFFF';
-      ctx.font = `700 ${Math.round(19 * unit)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.font = layerCanvasFont(el, `700 ${Math.round(19 * unit)}px "Plus Jakarta Sans", sans-serif`);
       ctx.fillText(el.accentValue || 'After', x + 48 * unit + colW, boxY + 18 * unit, colW - 24 * unit);
       break;
     }
@@ -762,16 +832,24 @@ function drawElement(
       ctx.lineWidth = Math.max(1.5, 2 * unit);
       ctx.stroke();
 
-      ctx.fillStyle = el.color;
-      ctx.beginPath();
-      ctx.arc(x + w / 2, y + h * 0.42, Math.min(w, h) * 0.22, 0, Math.PI * 2);
-      ctx.fill();
+      const iconSize = Math.min(w,h) * .62;
+      if (!drawTopicIcon(ctx, el.lucideIconName, x+(w-iconSize)/2,y+(h-iconSize)/2,iconSize,el.color)) {
+        ctx.fillStyle = el.color;
+        ctx.beginPath();
+        ctx.arc(x + w / 2, y + h * 0.42, Math.min(w, h) * 0.22, 0, Math.PI * 2);
+        ctx.fill();
+      }
 
-      ctx.font = `600 ${Math.round(16 * unit)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.font = layerCanvasFont(el, `600 ${Math.round(16 * unit)}px "Plus Jakarta Sans", sans-serif`);
       ctx.fillStyle = '#F4F6F8';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(shownText, x + w / 2, y + h * 0.78, w - 16 * unit);
+      break;
+    }
+
+    case 'animated-graphic': {
+      drawAnimatedGraphic(ctx, el, Math.max(0, localTime - el.delay), x, y, w, h);
       break;
     }
 
@@ -807,13 +885,13 @@ function drawElement(
       ctx.arc(x + 28 * unit, y + h / 2, 10 * unit, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.font = `700 ${Math.round(20 * unit)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.font = layerCanvasFont(el, `700 ${Math.round(20 * unit)}px "Plus Jakarta Sans", sans-serif`);
       ctx.fillStyle = '#F4F6F8';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
       ctx.fillText(shownText, x + 52 * unit, y + 18 * unit, w - 70 * unit);
       if (el.subtext) {
-        ctx.font = `400 ${Math.round(16 * unit)}px "DM Sans", sans-serif`;
+        ctx.font = layerCanvasFont(el, `400 ${Math.round(16 * unit)}px "DM Sans", sans-serif`);
         ctx.fillStyle = '#9AA3B2';
         ctx.fillText(el.subtext, x + 52 * unit, y + 46 * unit, w - 70 * unit);
       }
@@ -824,7 +902,7 @@ function drawElement(
       ctx.fillStyle = el.bgColor || '#1A1F29';
       drawRoundedRect(ctx, x, y, w, h, 20 * unit);
       ctx.fill();
-      ctx.font = `600 ${Math.round(20 * unit)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.font = layerCanvasFont(el, `600 ${Math.round(20 * unit)}px "Plus Jakarta Sans", sans-serif`);
       ctx.fillStyle = '#F4F6F8';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
@@ -834,7 +912,7 @@ function drawElement(
       const labels = el.chartLabels ?? ['Top', 'Mid', 'End'];
       vals.slice(0, 3).forEach((v, idx) => {
         const ry = y + 60 * unit + idx * 42 * unit;
-        ctx.font = `500 ${Math.round(15 * unit)}px "DM Sans", sans-serif`;
+        ctx.font = layerCanvasFont(el, `500 ${Math.round(15 * unit)}px "DM Sans", sans-serif`);
         ctx.fillStyle = '#CBD5E1';
         ctx.fillText(labels[idx] ?? `S${idx + 1}`, x + 22 * unit, ry);
         const barX = x + 130 * unit;
@@ -853,7 +931,7 @@ function drawElement(
       ctx.fillStyle = el.bgColor || '#1B1F29';
       drawRoundedRect(ctx, x, y, w, h, 20 * unit);
       ctx.fill();
-      ctx.font = `600 ${Math.round(20 * unit)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.font = layerCanvasFont(el, `600 ${Math.round(20 * unit)}px "Plus Jakarta Sans", sans-serif`);
       ctx.fillStyle = '#F4F6F8';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
@@ -865,7 +943,7 @@ function drawElement(
       drawRoundedRect(ctx, x + 20 * unit, by, colW, bh, 12 * unit);
       ctx.fill();
       ctx.fillStyle = '#CBD5E1';
-      ctx.font = `600 ${Math.round(20 * unit)}px "JetBrains Mono", monospace`;
+      ctx.font = layerCanvasFont(el, `600 ${Math.round(20 * unit)}px "JetBrains Mono", monospace`);
       ctx.fillText(el.subtext || 'Base', x + 32 * unit, by + 22 * unit, colW - 24 * unit);
 
       ctx.fillStyle = el.color;
@@ -880,7 +958,7 @@ function drawElement(
       ctx.fillStyle = el.bgColor || '#171C24';
       drawRoundedRect(ctx, x, y, w, h, 20 * unit);
       ctx.fill();
-      ctx.font = `600 ${Math.round(20 * unit)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.font = layerCanvasFont(el, `600 ${Math.round(20 * unit)}px "Plus Jakarta Sans", sans-serif`);
       ctx.fillStyle = '#F4F6F8';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
@@ -895,7 +973,7 @@ function drawElement(
         drawRoundedRect(ctx, nx, ny, nodeW, nh, 12 * unit);
         ctx.fill();
         ctx.fillStyle = '#F4F6F8';
-        ctx.font = `600 ${Math.round(17 * unit)}px "Plus Jakarta Sans", sans-serif`;
+        ctx.font = layerCanvasFont(el, `600 ${Math.round(17 * unit)}px "Plus Jakarta Sans", sans-serif`);
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(step, nx + nodeW / 2, ny + nh / 2, nodeW - 14 * unit);
@@ -910,17 +988,17 @@ function drawElement(
       ctx.fillStyle = '#1F2532';
       drawRoundedRect(ctx, x, y, w, 40 * unit, 18 * unit);
       ctx.fill();
-      ctx.font = `500 ${Math.round(14 * unit)}px "JetBrains Mono", monospace`;
+      ctx.font = layerCanvasFont(el, `500 ${Math.round(14 * unit)}px "JetBrains Mono", monospace`);
       ctx.fillStyle = '#9AA3B2';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       ctx.fillText(el.accentValue || 'app.kinocraft.io', x + 56 * unit, y + 20 * unit, w - 76 * unit);
-      ctx.font = `700 ${Math.round(22 * unit)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.font = layerCanvasFont(el, `700 ${Math.round(22 * unit)}px "Plus Jakarta Sans", sans-serif`);
       ctx.fillStyle = '#F4F6F8';
       ctx.textBaseline = 'top';
       ctx.fillText(shownText, x + 24 * unit, y + 58 * unit, w - 48 * unit);
       if (el.subtext) {
-        ctx.font = `400 ${Math.round(16 * unit)}px "DM Sans", sans-serif`;
+        ctx.font = layerCanvasFont(el, `400 ${Math.round(16 * unit)}px "DM Sans", sans-serif`);
         ctx.fillStyle = '#9AA3B2';
         ctx.fillText(el.subtext, x + 24 * unit, y + 92 * unit, w - 48 * unit);
       }
@@ -934,17 +1012,17 @@ function drawElement(
       ctx.strokeStyle = el.color;
       ctx.lineWidth = Math.max(1.5, 2 * unit);
       ctx.stroke();
-      ctx.font = `700 ${Math.round(16 * unit)}px "JetBrains Mono", monospace`;
+      ctx.font = layerCanvasFont(el, `700 ${Math.round(16 * unit)}px "JetBrains Mono", monospace`);
       ctx.fillStyle = el.color;
       ctx.textAlign = 'right';
       ctx.textBaseline = 'top';
       ctx.fillText(el.accentValue || '5.0 ★', x + w - 22 * unit, y + 18 * unit);
       ctx.textAlign = 'left';
       ctx.fillStyle = '#CBD5E1';
-      ctx.font = `600 ${Math.round(16 * unit)}px "Plus Jakarta Sans", sans-serif`;
+      ctx.font = layerCanvasFont(el, `600 ${Math.round(16 * unit)}px "Plus Jakarta Sans", sans-serif`);
       ctx.fillText(el.subtext || 'Creator', x + 22 * unit, y + 18 * unit);
       ctx.fillStyle = '#F4F6F8';
-      ctx.font = `400 ${Math.round(18 * unit)}px "DM Sans", sans-serif`;
+      ctx.font = layerCanvasFont(el, `400 ${Math.round(18 * unit)}px "DM Sans", sans-serif`);
       const lines = wrapLines(ctx, `"${shownText}"`, w - 44 * unit);
       lines.slice(0, 2).forEach((l, i) => {
         ctx.fillText(l, x + 22 * unit, y + 50 * unit + i * 24 * unit);
@@ -970,6 +1048,37 @@ function drawElement(
   ctx.restore();
 }
 
+const transitionBuffers = new WeakMap<CanvasRenderingContext2D, HTMLCanvasElement>();
+
+/** Evaluate a complete composited frame at an explicit project timestamp. */
+export function drawProjectFrame(ctx: CanvasRenderingContext2D, project: VideoProject, time: number, width: number, height: number, images: Map<string, HTMLImageElement>) {
+  const slice = getSceneAtTime(project.scenes, time);
+  if (!slice) return;
+  const scene = slice.scene;
+  const duration = getTransitionDuration(scene);
+  const draw = (target: CanvasRenderingContext2D, sc: Scene, local: number) => drawGraded(target,width,height,effectiveGrade(project.colorGrade,sc.colorGrade),graded=>drawSceneToCanvas(graded, {...sc, transition: 'cut'}, local, width, height, project.showCaptions, images, false, project.captionStyle));
+  if (duration <= 0 || slice.localTime >= duration) { draw(ctx, scene, slice.localTime); return; }
+  const frames = computeBridgeTransitionFrames(scene.transition, slice.localTime / duration);
+  const buffer = transitionBuffers.get(ctx) ?? document.createElement('canvas');
+  transitionBuffers.set(ctx, buffer);
+  if (buffer.width !== width) buffer.width = width;
+  if (buffer.height !== height) buffer.height = height;
+  const layer = (sc: Scene, local: number, f: typeof frames.incoming) => {
+    const bc = buffer.getContext('2d'); if (!bc) throw new Error('Transition canvas unavailable');
+    draw(bc, sc, local);
+    ctx.save(); ctx.globalAlpha = f.opacity; ctx.translate(width * f.translateXPct / 100, height * f.translateYPct / 100);
+    ctx.translate(width / 2, height / 2); ctx.scale(f.scale, f.scale); ctx.translate(-width / 2, -height / 2);
+    if (f.clipInsetRightPct > 0) { ctx.beginPath(); ctx.rect(0, 0, width * (1 - f.clipInsetRightPct / 100), height); ctx.clip(); }
+    if (f.blurPx > 0) ctx.filter = `blur(${f.blurPx}px)`;
+    ctx.drawImage(buffer, 0, 0); ctx.restore();
+  };
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, width, height);
+  const previous = project.scenes[slice.sceneIndex - 1];
+  if (previous) layer(previous, previous.duration, frames.outgoing);
+  layer(scene, slice.localTime, frames.incoming);
+  if (frames.blackOverlayOpacity > 0) { ctx.save(); ctx.globalAlpha = frames.blackOverlayOpacity; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, width, height); ctx.restore(); }
+}
+
 export async function exportCoverPng(
   project: VideoProject,
   aspectRatio: AspectRatio,
@@ -985,8 +1094,8 @@ export async function exportCoverPng(
   const imageCache = await preloadImages(project);
   const firstScene = project.scenes[0];
   if (firstScene) {
-    drawSceneToCanvas(
-      ctx,
+    drawGraded(ctx,width,height,effectiveGrade(project.colorGrade,firstScene.colorGrade),graded=>drawSceneToCanvas(
+      graded,
       firstScene,
       Math.min(firstScene.duration * 0.6, 1.5),
       width,
@@ -995,7 +1104,7 @@ export async function exportCoverPng(
       imageCache,
       false,
       project.captionStyle
-    );
+    ));
   }
 
   return new Promise<Blob>((resolve, reject) => {
@@ -1012,6 +1121,7 @@ export async function renderProjectToWebM(
     aspectRatio: AspectRatio;
     resolution: '720p' | '1080p';
     fps: 24 | 30 | 60;
+    signal?: AbortSignal;
     onProgress: (percent: number) => void;
   }
 ): Promise<{ blob: Blob; mimeType: string; extension: string }> {
@@ -1022,90 +1132,86 @@ export async function renderProjectToWebM(
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Canvas 2D context unavailable');
 
+  if (options.signal?.aborted) throw new Error('Export cancelled');
+  if (document.hidden) throw new Error('Keep the export tab visible during recording');
   const imageCache = await preloadImages(project);
-  const totalSec = Math.max(1, getTotalDuration(project.scenes));
+  const totalSec = getTotalDuration(project.scenes);
+  if (totalSec <= 0) throw new Error('Project is empty');
 
-  // If MediaRecorder is supported, render an accelerated real-time WebM stream (capped cleanly for fast UX)
-  const canRecord = typeof MediaRecorder !== 'undefined' && typeof canvas.captureStream === 'function';
-  if (!canRecord) {
-    // Fallback to PNG storyboard cover if browser lacks MediaRecorder
-    options.onProgress(100);
-    const png = await exportCoverPng(project, options.aspectRatio, options.resolution);
-    return { blob: png, mimeType: 'image/png', extension: 'png' };
-  }
-
-  const mimeCandidates = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
-  const mimeType = mimeCandidates.find((m) => MediaRecorder.isTypeSupported(m)) || 'video/webm';
-
-  // Draw opening frame before MediaRecorder starts so frame 0 is guaranteed encoded
-  const firstSlice = getSceneAtTime(project.scenes, 0);
-  if (firstSlice) {
-    drawSceneToCanvas(
-      ctx,
-      firstSlice.scene,
-      firstSlice.localTime,
-      width,
-      height,
-      project.showCaptions,
-      imageCache,
-      false,
-      project.captionStyle
-    );
-  }
-
-  const stream = canvas.captureStream(options.fps);
-  const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 3_500_000 });
+  if (typeof MediaRecorder === 'undefined' || typeof canvas.captureStream !== 'function') throw new Error('Video recording is not supported in this browser');
+  await requireLayerFonts(project);
+  if (project.showCaptions && !project.captionStyle?.lyricMotion) await requireCaptionFont(project.captionStyle?.fontFamily);
+  await document.fonts.ready;
+  const audio = await prepareExportAudio(project, totalSec);
+  let stream: MediaStream | undefined;
+  const mimeCandidates = audio ? ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'] : ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+  let recorder: MediaRecorder | undefined;
+  let timer = 0;
+  let removeListeners = () => {};
   const chunks: BlobPart[] = [];
-  recorder.ondataavailable = (ev) => {
-    if (ev.data.size > 0) chunks.push(ev.data);
-  };
-
-  // Render smoothly; keep wall-clock render snappy (~2.8s) while guaranteeing rich multi-frame video output
-  const targetWallSeconds = Math.min(3.2, Math.max(1.8, totalSec / 4));
-  const renderSpeed = totalSec / targetWallSeconds;
-  const startTime = performance.now();
-
-  return new Promise((resolve, reject) => {
-    recorder.onerror = () => reject(new Error('Video recording failed'));
-    recorder.onstop = () => {
-      const blob = new Blob(chunks, { type: mimeType });
-      options.onProgress(100);
-      resolve({ blob, mimeType, extension: 'webm' });
-    };
-
-    recorder.start(150);
-
-    const step = () => {
-      const elapsedWall = (performance.now() - startTime) / 1000;
-      const simTime = elapsedWall * renderSpeed;
-      const slice = getSceneAtTime(project.scenes, Math.min(simTime, totalSec));
-      if (slice) {
-        drawSceneToCanvas(
-          ctx,
-          slice.scene,
-          slice.localTime,
-          width,
-          height,
-          project.showCaptions,
-          imageCache,
-          false,
-          project.captionStyle
-        );
-      }
-      const pct = Math.min(99, Math.round((simTime / totalSec) * 100));
-      options.onProgress(pct);
-
-      if (simTime >= totalSec) {
-        recorder.requestData?.();
-        setTimeout(() => {
-          recorder.stop();
-          stream.getTracks().forEach((t) => t.stop());
-        }, 120);
-      } else {
-        requestAnimationFrame(step);
-      }
-    };
-
-    requestAnimationFrame(step);
-  });
+  try {
+    stream = canvas.captureStream(options.fps);
+    if (audio) audio.stream.getAudioTracks().forEach(track => stream!.addTrack(track));
+    const mimeType = mimeCandidates.find(m => MediaRecorder.isTypeSupported(m));
+    if (!mimeType) throw new Error('WebM recording is unavailable');
+    const recording = new MediaRecorder(stream, {mimeType, videoBitsPerSecond: 8_000_000});
+    recorder = recording;
+    if (options.signal?.aborted) throw new Error('Export cancelled');
+    const frame = (time: number) => drawProjectFrame(ctx, project, time, width, height, imageCache);
+    frame(0);
+    return await new Promise((resolve, reject) => {
+      let settled = false;
+      let completed = false;
+      const fail = (error: unknown) => { if (settled) return; settled = true; reject(error); };
+      const onAbort = () => fail(new Error('Export cancelled'));
+      const onHidden = () => { if (document.hidden) fail(new Error('Keep the export tab visible during recording')); };
+      options.signal?.addEventListener('abort', onAbort, {once:true});
+      document.addEventListener('visibilitychange', onHidden);
+      removeListeners = () => { options.signal?.removeEventListener('abort', onAbort); document.removeEventListener('visibilitychange', onHidden); };
+      recording.ondataavailable = ev => { if (!settled && ev.data.size) chunks.push(ev.data); };
+      recording.onerror = () => fail(new Error('Video recording failed'));
+      recording.onstop = () => {
+        if (settled) return;
+        if (!completed) { fail(new Error('Recording stopped before the project finished')); return; }
+        const blob = new Blob(chunks, {type: recording.mimeType});
+        if (!blob.size) { fail(new Error('Recording produced no data')); return; }
+        settled = true;
+        options.onProgress(100); resolve({blob, mimeType: recording.mimeType, extension: 'webm'});
+      };
+      if (options.signal?.aborted) { onAbort(); return; }
+      if (document.hidden) { onHidden(); return; }
+      recording.start(250);
+      const start = performance.now();
+      audio?.start(); audio?.tick(0);
+      let lastElapsed = 0;
+      let lastFrame = 0;
+      let lastWall = start;
+      const step = () => {
+        try {
+          if (settled) return;
+          const wall = performance.now();
+          const elapsed = audio ? audio.time() : (wall - start) / 1000;
+          if (options.signal?.aborted) throw new Error('Export cancelled');
+          if (document.hidden) throw new Error('Keep the export tab visible during recording');
+          // Reject a severely stalled recording instead of returning a visibly broken file.
+          if (wall - lastWall > 1500) throw new Error('Recording stalled. Retry at a lower resolution or frame rate.');
+          if (audio && Math.abs(elapsed - (wall - start) / 1000) > 1) throw new Error('Audio recording clock lost synchronization. Retry export.');
+          lastWall = wall;
+          if (elapsed >= totalSec) { audio?.tick(totalSec); completed = true; recording.stop(); return; }
+          const frameIndex = Math.floor(elapsed * options.fps);
+          if (frameIndex > lastFrame) { frame(frameIndex / options.fps); lastFrame = frameIndex; }
+          if (elapsed > lastElapsed) { audio?.tick(elapsed); lastElapsed = elapsed; }
+          options.onProgress(Math.min(99, Math.floor(elapsed / totalSec * 100)));
+          timer = window.setTimeout(step, Math.max(1, ((frameIndex + 1) / options.fps - elapsed) * 1000));
+        } catch (error) { fail(error); }
+      };
+      timer = window.setTimeout(step, 1000 / options.fps);
+    });
+  } finally {
+    removeListeners();
+    window.clearTimeout(timer);
+    if (recorder && recorder.state !== 'inactive') recorder.stop();
+    stream?.getTracks().forEach(track => track.stop());
+    await audio?.close();
+  }
 }

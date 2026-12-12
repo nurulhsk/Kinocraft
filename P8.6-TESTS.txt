@@ -1,0 +1,74 @@
+TAP version 13
+# (node:163104) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:163104) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: native controls retain space and arrow actions
+ok 1 - native controls retain space and arrow actions
+  ---
+  duration_ms: 7.479031
+  type: 'test'
+  ...
+# Subtest: IME and handled events never reach editor
+ok 2 - IME and handled events never reach editor
+  ---
+  duration_ms: 0.270266
+  type: 'test'
+  ...
+# Subtest: space repeat and modified arrows are suppressed
+ok 3 - space repeat and modified arrows are suppressed
+  ---
+  duration_ms: 0.404089
+  type: 'test'
+  ...
+# Subtest: ordinary transport, layer nudges and undo remain available
+ok 4 - ordinary transport, layer nudges and undo remain available
+  ---
+  duration_ms: 0.209467
+  type: 'test'
+  ...
+# Subtest: dialog and editable descendants retain keyboard input
+ok 5 - dialog and editable descendants retain keyboard input
+  ---
+  duration_ms: 0.216489
+  type: 'test'
+  ...
+# (node:163105) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:163105) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: batched edits preserve the latest state and atomic undo/redo
+ok 6 - batched edits preserve the latest state and atomic undo/redo
+  ---
+  duration_ms: 19.571771
+  type: 'test'
+  ...
+# Subtest: undo cannot copy another project into active project
+ok 7 - undo cannot copy another project into active project
+  ---
+  duration_ms: 0.485299
+  type: 'test'
+  ...
+# Subtest: new recorded edit invalidates redo and history stays bounded
+ok 8 - new recorded edit invalidates redo and history stays bounded
+  ---
+  duration_ms: 0.716584
+  type: 'test'
+  ...
+# Subtest: non-recorded edits do not create history entries and missing IDs are ignored
+ok 9 - non-recorded edits do not create history entries and missing IDs are ignored
+  ---
+  duration_ms: 42.783846
+  type: 'test'
+  ...
+1..9
+# tests 9
+# suites 0
+# pass 9
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2293.375458

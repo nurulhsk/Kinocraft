@@ -1,0 +1,3 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {frameClock,engineStatus,directorSkills} from './registry.mjs';
+test('frame clock endpoints and invalid input',()=>{assert.equal(frameClock(29,30,30).progress,1);assert.equal(frameClock(0,30,1).progress,0);assert.throws(()=>frameClock(30,30,30));});
+test('unwired engines are never reported active',()=>{assert.equal(engineStatus().gsap.active,engineStatus().gsap.installed);assert.equal(engineStatus().remotion.active,engineStatus().remotion.installed);assert.equal(engineStatus().hyperframes.active,false);assert.match(directorSkills(),/existing JSON schema/);});

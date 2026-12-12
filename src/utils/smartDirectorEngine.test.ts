@@ -287,13 +287,15 @@ test('compileSmartDirectedScenes builds editable scenes with matched uploaded im
   assert.equal(comp3.subtext, 'Legacy Grid');
   assert.equal(comp3.accentValue, 'Smart Clean Energy');
 
-  // Every layer in every scene has valid 0-100 bounds and enabled KinetiFoley SFX
+  // Every layer retains valid bounds; smart Foley intentionally leaves decorative layers silent.
+  assert.ok(scenes.some(scene=>scene.elements.some(e=>!e.soundFx?.enabled)),"Expected selective scoring across generated scenes");
   for (const scene of scenes) {
+    assert.ok(scene.elements.some(e=>e.soundFx?.enabled),"Expected at least one smart Foley cue");
     for (const el of scene.elements) {
       assert.ok(el.x >= 0 && el.x + el.width <= 100.1, `Invalid X on ${el.label}`);
       assert.ok(el.y >= 0 && el.y + el.height <= 100.1, `Invalid Y on ${el.label}`);
       assert.ok(el.delay >= 0 && el.delay <= scene.duration, `Invalid delay on ${el.label}`);
-      assert.ok(el.soundFx?.enabled, `Expected KinetiFoley SFX enabled on ${el.label}`);
+      if(el.soundFx?.enabled)assert.ok(el.soundFx.volume<=.55, `Unexpectedly loud automatic cue on ${el.label}`);
     }
   }
 });
@@ -304,4 +306,12 @@ test('resolveCaptionHighlightIndices matches case-insensitive spoken keywords ac
     ['energy', 'future']
   );
   assert.deepEqual(idx, [1, 7]);
+});
+
+test('AI composition bypasses legacy layouts, retains exact duration and caption, and animates an editable object', () => {
+  const bp = {...makeTestBlueprints()[0], durationSec: 14, endSec: 14, startSec:0, caption:'The object travels across the stage.'};
+  const raw = {sceneIndex:0,headline:'Original art',transition:'cut',composition:{background:'#172639',layers:[{label:'Original silhouette',kind:'vector',x:5,y:10,width:30,height:30,color:'#38BDF8',viewBox:[0,0,200,100],paths:[{d:'M 0 0 L 200 0 L 100 100 Z',fill:'#38BDF8',stroke:'none',strokeWidth:0,opacity:1}],motion:[{property:'x',at:0,value:5},{property:'x',at:1,value:60}]}]}};
+  const plans = normalizeDirectorPlans([raw],[bp],new Set(),true);
+  const [scene] = compileSmartDirectedScenes({blueprints:[bp],plans,uploadedMedia:[],visualStyle:'documentary',enableAutoFoley:false});
+  assert.equal(scene.duration,14);assert.equal(scene.caption,bp.caption);assert.equal(scene.backgroundColor,'#172639');assert.equal(scene.elements.length,1);assert.equal(scene.elements[0].label,'Original silhouette');assert.deepEqual(scene.elements[0].vectorForge?.viewBox,[0,0,200,100]);assert.equal(scene.elements[0].motionTracks?.x?.[1].value,60);
 });

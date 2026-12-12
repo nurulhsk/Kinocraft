@@ -1,3 +1,8 @@
+import { PRO_FOLEY, PRO_FOLEY_MAP, renderProFoley } from './proFoley';
+import { clipWindow } from './layerClips';
+import { sceneDurationSec } from './subtitles';
+import { normalizePhysics } from './physicsMotion';
+import { defaultParts } from './sceneBuilder';
 import type {
   CanvasElement,
   LayerSfxPreset,
@@ -6,7 +11,7 @@ import type {
   Scene,
 } from '../types/studio';
 
-export type FoleyCategory = 'Motion' | 'Impact' | 'UI & Data' | 'Editorial';
+export type FoleyCategory = 'Motion' | 'Impact' | 'UI & Data' | 'Editorial' | typeof PRO_FOLEY[number]['category'];
 
 export interface FoleyPresetMeta {
   id: LayerSfxPreset;
@@ -129,6 +134,8 @@ export const FOLEY_PRESETS: FoleyPresetMeta[] = [
   },
 ];
 
+FOLEY_PRESETS.push(...PRO_FOLEY.map(r=>({id:r.id,label:r.label,category:r.category,description:`${r.label} · ${r.mode} synthesis`,defaultVolume:.55,defaultBrightness:.8,baseDurationSec:r.duration})));
+
 export const FOLEY_PRESET_MAP: Record<LayerSfxPreset, FoleyPresetMeta> = FOLEY_PRESETS.reduce(
   (acc, item) => {
     acc[item.id] = item;
@@ -244,7 +251,9 @@ export function computeLayerPhysicsAudioProfile(
   const echoImpacts: EchoImpactPoint[] = [];
   let physicsTag = 'Linear Envelope';
 
-  if (coupled && phase !== 'loop') {
+  if (sfx.cueAnchor === 'first-impact' && phase === 'enter') {
+    physicsTag = 'First physics impact';
+  } else if (coupled && phase !== 'loop') {
     if (activeEasing === 'bounce' || sfx.preset === 'rubber-bounce') {
       // Robert Penner 4-bounce impact offsets
       echoImpacts.push(
@@ -316,6 +325,16 @@ export function computeLayerPhysicsAudioProfile(
   };
 }
 
+/** Shared entrance time used by preview, smart placement and offline export. */
+export function foleyEnterTime(el:CanvasElement, clipStart:number):number {
+ const physics=normalizePhysics(el.physicsMotion);
+ const delay=Number.isFinite(el.delay)?el.delay:0;
+ const impact=el.soundFx?.cueAnchor==='first-impact' && physics && physics.speed>0 && physics.amplitude>0 && ['bounce','gravity'].includes(physics.mode)?1/physics.speed:undefined;
+ const anchor=impact??delay;
+ const offset=Number.isFinite(el.soundFx?.delayOffsetMs)?el.soundFx!.delayOffsetMs/1000:0;
+ return Number(Math.max(clipStart,clipStart+anchor+offset).toFixed(3));
+}
+
 /**
  * Deterministic timeline cue scheduler:
  * Returns every per-layer sound cue that should fire between (prevLocalTime, nextLocalTime].
@@ -327,28 +346,30 @@ export function collectFoleyCuesInWindow(
 ): ScheduledFoleyCue[] {
   if (nextLocalTime < prevLocalTime) return [];
   const cues: ScheduledFoleyCue[] = [];
-  const sceneDur = Math.max(0.5, scene.duration);
+  const sceneDur = sceneDurationSec(scene);
 
   const crossed = (cueTime: number): boolean => {
-    if (prevLocalTime <= 0 && cueTime === 0 && nextLocalTime >= 0) return true;
+    if (prevLocalTime < 0 && cueTime === 0 && nextLocalTime >= 0) return true;
     return cueTime > prevLocalTime && cueTime <= nextLocalTime;
   };
 
   for (const el of scene.elements) {
     if (el.hidden || !el.soundFx?.enabled) continue;
+    const window = clipWindow(el, sceneDur);
+    if (window.end <= window.start) continue;
     const sfx = el.soundFx;
     const offsetSec = (sfx.delayOffsetMs ?? 0) / 1000;
-    const enterTime = Number(Math.max(0, (el.delay ?? 0) + offsetSec).toFixed(3));
-    const exitTime = Number(Math.max(0.1, sceneDur - 0.45 + offsetSec).toFixed(3));
+    const enterTime = foleyEnterTime(el, window.start);
+    const exitTime = Number(Math.max(window.start, window.end - 0.45 + offsetSec).toFixed(3));
 
     if (sfx.trigger === 'on-enter' || sfx.trigger === 'enter-and-exit') {
-      if (crossed(enterTime)) {
+      if (enterTime < window.end && crossed(enterTime)) {
         cues.push({ element: el, phase: 'enter', cueTimeSec: enterTime });
       }
     }
 
     if (sfx.trigger === 'on-exit' || sfx.trigger === 'enter-and-exit') {
-      if (sceneDur > 0.7 && crossed(exitTime)) {
+      if (window.end - window.start > 0.7 && exitTime < window.end && crossed(exitTime)) {
         cues.push({ element: el, phase: 'exit', cueTimeSec: exitTime });
       }
     }
@@ -362,7 +383,7 @@ export function collectFoleyCuesInWindow(
         const endStep = Math.floor((nextLocalTime - firstPulse) / period);
         for (let k = startStep; k <= endStep; k++) {
           const pulseT = Number((firstPulse + k * period).toFixed(3));
-          if (pulseT <= sceneDur - 0.12 && crossed(pulseT)) {
+          if (pulseT <= window.end - 0.12 && crossed(pulseT)) {
             cues.push({ element: el, phase: k === 0 ? 'enter' : 'loop', cueTimeSec: pulseT });
           }
         }
@@ -373,12 +394,60 @@ export function collectFoleyCuesInWindow(
   return cues;
 }
 
+/** Build once per immutable scene-array revision; preserve the original cue window rules. */
+export function createRecentFoleyIndex(scenes: Scene[]) {
+  const starts = [0];
+  const durations = scenes.map(sceneDurationSec);
+  for (const duration of durations) starts.push(starts[starts.length - 1] + duration);
+  return (previous: number, now: number, maxLateness = .25): ScheduledFoleyCue[] => {
+    if (!Number.isFinite(previous) || !Number.isFinite(now) || !Number.isFinite(maxLateness) || now <= previous) return [];
+    const lower = Math.max(previous, now - maxLateness - 1e-9);
+    let lo = 0, hi = scenes.length;
+    while (lo < hi) {
+      const mid = Math.floor((lo + hi) / 2);
+      if (starts[mid + 1] <= lower) lo = mid + 1;
+      else hi = mid;
+    }
+    const results: ScheduledFoleyCue[] = [];
+    for (let i = lo; i < scenes.length && starts[i] <= now; i++) {
+      const start = starts[i];
+      const duration = durations[i];
+      if (start + duration <= lower) continue;
+      for (const cue of collectFoleyCuesInWindow(scenes[i], Math.max(-.001, lower-start), Math.min(duration, now-start))) {
+        const at = start + cue.cueTimeSec;
+        if (at > lower && at <= now + 1e-9) results.push({...cue, cueTimeSec: at});
+      }
+    }
+    return results.sort((a,b)=>a.cueTimeSec-b.cueTimeSec);
+  };
+}
+
+/** Collect recent crossed cues across every scene, dropping stale events after a playback stall. */
+export function collectRecentProjectFoley(scenes:Scene[], previous:number, now:number, maxLateness=.25): ScheduledFoleyCue[] {
+  if(now<=previous) return [];
+  const lower=Math.max(previous, now-maxLateness-1e-9);
+  const results:ScheduledFoleyCue[]=[];
+  let start=0;
+  for(const scene of scenes){
+    const duration=sceneDurationSec(scene);
+    if(start<=now && start+duration>lower){
+      for(const cue of collectFoleyCuesInWindow(scene,Math.max(-.001,lower-start),Math.min(duration,now-start))){
+        const at=start+cue.cueTimeSec;
+        if(at>lower && at<=now+1e-9)results.push({...cue,cueTimeSec:at});
+      }
+    }
+    start+=duration;
+    if(start>now)break;
+  }
+  return results.sort((a,b)=>a.cueTimeSec-b.cueTimeSec);
+}
+
 /**
  * Smart Scene Foley Composer:
  * Automatically assigns cohesive, non-clashing KinetiFoley sound effects to every individual
  * layer in a scene based on its element type, entrance motion, and easing curve.
  */
-export function autoScoreSceneFoley(scene: Scene): CanvasElement[] {
+export function legacyScoreSceneFoley(scene: Scene): CanvasElement[] {
   return scene.elements.map((el, idx) => {
     let preset: LayerSfxPreset = 'glass-pop';
     let volume = 0.68;
@@ -472,30 +541,131 @@ export function autoScoreSceneFoley(scene: Scene): CanvasElement[] {
   });
 }
 
+/** Rule-based visual/subject matching. It is not audio recognition or generative AI. */
+export function recommendSmartFoley(el:CanvasElement): LayerSfxPreset | undefined {
+ if(el.hidden || el.opacity===0)return;
+ const kind=el.graphicKind??'';
+ const motion=normalizePhysics(el.physicsMotion);
+ if(motion?.speed && motion.amplitude){
+   if(motion.mode==='bounce')return 'pro-rubber-slap';
+   if(motion.mode==='gravity')return 'pro-stone-hit';
+   if(motion.mode==='spring')return 'elastic-boing';
+ }
+ if(el.animation==='typewriter')return 'pro-type-key';
+ if(el.easing==='elastic')return 'elastic-boing';
+ if(el.easing==='bounce'||el.animation==='bounce-in')return 'rubber-bounce';
+ if(el.type==='body'||el.type==='pattern-visual'||el.type==='chat-bubble'||el.type==='shape')return;
+ const activeGraphic=(el.graphicSpeed??1)>0;
+ const specific:Record<string,LayerSfxPreset>={turbine:'pro-turbine-spin',solar:'pro-charge-up','water-cycle':'pro-rain-patter',forest:'pro-leaf-rustle',factory:'pro-conveyor',orbit:'pro-orbit-sweep',atom:'pro-orbit-sweep',dna:'pro-soft-reveal',heart:'pro-heartbeat',network:'pro-network-link',chip:'pro-electric-spark',battery:'pro-charge-up',scale:'pro-balance-shift',coins:'pro-coin-stack',pipeline:'pro-water-flow',traffic:'pro-car-pass',gears:'pro-gear-turn',radar:'pro-radar-ping',wave:'pro-soft-slide',rocket:'pro-rocket-ignition'};
+ if(activeGraphic && specific[kind])return specific[kind];
+ if(activeGraphic && kind.startsWith('dm-'))return /race|line|area/.test(kind)?'pro-data-count':'pro-data-complete';
+ if(activeGraphic && kind.startsWith('gm-'))return kind==='gm-route'?'pro-orbit-sweep':'pro-radar-ping';
+ if(activeGraphic && kind.startsWith('ds-'))return kind==='ds-timeline'?'pro-clock-tick':kind==='ds-document'?'pro-marker-swipe':kind==='ds-source'?'pro-stamp':'pro-paper-turn';
+ if(activeGraphic && kind.startsWith('vm-')){if(/water/.test(kind))return 'pro-water-flow';if(/power/.test(kind))return 'pro-turbine-spin';if(/blood/.test(kind))return 'pro-heartbeat';if(/robot/.test(kind))return 'pro-robot-servo';if(/container/.test(kind))return 'pro-truck-pass';if(/erosion/.test(kind))return 'pro-rain-patter';}
+ if(activeGraphic && kind.startsWith('sb-')){
+   const map:Record<string,LayerSfxPreset>={rain:'pro-rain-patter',river:'pro-water-flow',truck:'pro-truck-pass',turbine:'pro-turbine-spin',factory:'pro-conveyor',tree:'pro-leaf-rustle'};
+   const part=[...(el.sceneParts??defaultParts(el.graphicKind))].filter(p=>p.visible && p.opacity>0 && p.speed>0 && map[p.kind]).sort((a,b)=>b.size-a.size)[0];
+   if(part)return map[part.kind];
+ }
+ if(el.animation==='none' && (!el.loopAnimation || el.loopAnimation==='none') && !Object.values(el.motionTracks??{}).some(keys=>keys.length>1))return;
+ if(['chart','donut-chart','line-chart','funnel-chart','progress-bar','metric','stat-pair'].includes(el.type)){
+   const v=el.chartValues??[];
+   if((el.type==='line-chart'||el.type==='progress-bar')&&v.length>1&&v.every(Number.isFinite)&&v[0]!==v[v.length-1])return v[v.length-1]>v[0]?'pro-data-up':'pro-data-down';
+   return 'pro-data-complete';
+ }
+ const text=`${el.label} ${el.text??''} ${el.subtext??''}`;
+ if(el.type==='heading'||el.type==='callout'){
+   if(/[%％]|[0-9০-৯०-९]\s*(?:million|billion|lakh|crore|লক্ষ|কোটি|लाख|करोड़)/i.test(text))return 'pro-data-count';
+   if(/\b(?:warning|danger|crisis|risk)\b|বিপদ|সংকট|खतरा|संकट/i.test(text))return 'pro-suspense-pulse';
+   if(el.type==='callout')return 'pro-deep-impact';
+   return el.animation==='zoom-in'?'pro-light-riser':'pro-fast-air';
+ }
+ if(el.type==='image')return 'pro-soft-reveal';
+ if(el.type==='vector-icon'||el.type==='graphic-shape'){
+   const label=`${el.label} ${el.lucideIconName??''}`.replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase();
+   if(/\b(coins?|wallet|payment|money|currency)\b/.test(label))return 'pro-coin-drop';
+   if(/\b(train|railway)\b/.test(label))return 'pro-train-roll';
+   if(/\b(truck|lorry)\b/.test(label))return 'pro-truck-pass';
+   if(/\b(rain|droplet|water)\b/.test(label))return 'pro-water-drop';
+   if(/\b(gear|cog|motor)\b/.test(label))return 'pro-gear-turn';
+   if(/\b(clock|timer|watch)\b/.test(label))return 'pro-clock-tick';
+   if(/\b(heart|heartbeat)\b/.test(label))return 'pro-heartbeat';
+   if(/\b(rocket)\b/.test(label))return 'pro-rocket-ignition';
+ }
+ return 'pro-ui-toggle';
+}
+
+/** Estimate audible duration including legacy echo impacts; suppress only new conflicting cues. */
+function foleyTail(el:CanvasElement, phase:ScheduledFoleyCue['phase']='enter'):number {
+ const p=computeLayerPhysicsAudioProfile(el,phase);
+ const last=p.echoImpacts.at(-1)?.offsetSec??0;
+ return p.echoImpacts.length>1?last+Math.max(.09,p.durationSec*.35)+.04:p.durationSec+.04;
+}
+/** Contextual scoring. replaceExisting is reserved for explicitly re-scoring unlocked layers
+ * or freshly generated scenes; existing muted assignments and locked layers are protected. */
+export interface FoleyReservation {start:number;end:number}
+export function sceneFoleyReservations(scene:Scene,offset=0):FoleyReservation[]{
+ return collectFoleyCuesInWindow(scene,-.001,sceneDurationSec(scene)).filter(c=>c.element.soundFx!.volume>0).map(c=>({start:offset+c.cueTimeSec,end:offset+c.cueTimeSec+foleyTail(c.element,c.phase)}));
+}
+export function autoScoreSceneFoley(scene:Scene,replaceExisting=false,coordination?:{reserved:FoleyReservation[];maxNew:number;allowCue?:(element:CanvasElement,preset:LayerSfxPreset)=>boolean}):CanvasElement[]{
+ const duration=sceneDurationSec(scene);
+ const elements=replaceExisting?scene.elements.map(e=>e.soundFx?.enabled&&!e.locked&&!e.hidden?{...e,soundFx:undefined}:e):scene.elements;
+ const used=collectFoleyCuesInWindow({...scene,elements},-.001,duration).map(c=>({start:c.cueTimeSec,end:c.cueTimeSec+foleyTail(c.element,c.phase)}));
+ const assigned=new Map<string,LayerSoundFx>();
+ const time=(e:CanvasElement)=>foleyEnterTime(e,clipWindow(e,duration).start);
+ const priority=(e:CanvasElement)=>e.graphicKind?5:e.type==='heading'||e.type==='callout'?4:/chart|metric|stat/.test(e.type)?3:1;
+ const candidates=elements.filter(e=>!e.soundFx&&!e.locked&&!e.hidden).sort((a,b)=>priority(b)-priority(a)||time(a)-time(b)||a.id.localeCompare(b.id));
+ for(const e of candidates){
+   if(coordination && assigned.size>=coordination.maxNew)break;
+   const preset=recommendSmartFoley(e);if(!preset || (coordination?.allowCue && !coordination.allowCue(e,preset)))continue;
+   const w=clipWindow(e,duration);const motion=normalizePhysics(e.physicsMotion);
+   const impact=motion && motion.speed>0 && motion.amplitude>0 && ['gravity','bounce'].includes(motion.mode);
+   const fx=createDefaultLayerSoundFx(preset,'on-enter');
+   if(impact)fx.cueAnchor='first-impact';
+   const item={...e,soundFx:fx};const t=time(item);
+   if(t>=w.end||t<w.start+Math.max(0,e.delay??0)-.001)continue;
+   const end=t+foleyTail(item);
+   if(used.some(x=>t<x.end+.06 && end>x.start-.06)||used.length>=Math.max(1,Math.ceil(duration*1.2)))continue;
+   if(coordination?.reserved.some(x=>t<x.end+.06 && end>x.start-.06))continue;
+   const speaking=Boolean(scene.caption?.trim()) && t<(scene.captionWindow?.endSec??duration) && end>(scene.captionWindow?.startSec??0);
+   fx.volume=Math.min(fx.volume,speaking?.35:.55);
+   assigned.set(e.id,fx);used.push({start:t,end});
+ }
+ return elements.map(e=>assigned.has(e.id)?{...e,soundFx:assigned.get(e.id)}:e);
+}
+
 /**
  * Real-time Web Audio Procedural Synthesizer for KinetiFoley™.
  * Zero static MP3 files required — synthesizes stereo spatial, physics-coupled foley live.
  */
-class KinetiFoleyAudioEngine {
-  private ctx: AudioContext | null = null;
+export class KinetiFoleyAudioEngine {
+  constructor(private readonly exportContext?: AudioContext | OfflineAudioContext, private readonly output?: AudioNode) {}
+  private ctx: AudioContext | OfflineAudioContext | null = null;
   private noiseBuffer: AudioBuffer | null = null;
 
-  private ensureContext(): AudioContext | null {
+  public stopLive(): void {
+    if (this.exportContext) return;
+    const ctx = this.ctx;
+    this.ctx = null;
+    if (ctx && 'close' in ctx) void ctx.close().catch(() => {});
+  }
+
+  private ensureContext(): AudioContext | OfflineAudioContext | null {
     if (typeof window === 'undefined') return null;
     const AudioCtx =
       window.AudioContext ||
       (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtx) return null;
     if (!this.ctx) {
-      this.ctx = new AudioCtx();
+      this.ctx = this.exportContext ?? new AudioCtx();
     }
-    if (this.ctx.state === 'suspended') {
+    if (this.ctx instanceof AudioCtx && this.ctx.state === 'suspended') {
       void this.ctx.resume().catch(() => {});
     }
     return this.ctx;
   }
 
-  private getNoiseBuffer(ctx: AudioContext): AudioBuffer {
+  private getNoiseBuffer(ctx: BaseAudioContext): AudioBuffer {
     if (this.noiseBuffer && this.noiseBuffer.sampleRate === ctx.sampleRate) {
       return this.noiseBuffer;
     }
@@ -505,8 +675,10 @@ class KinetiFoleyAudioEngine {
     // Slightly pink-tilted smooth noise for silky cinematic whooshes
     let b0 = 0;
     let b1 = 0;
+    let seed = 123456789;
     for (let i = 0; i < len; i++) {
-      const white = Math.random() * 2 - 1;
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      const white = (this.exportContext && typeof OfflineAudioContext !== 'undefined' && this.exportContext instanceof OfflineAudioContext ? seed / 4294967296 : Math.random()) * 2 - 1;
       b0 = 0.96 * b0 + white * 0.09;
       b1 = 0.72 * b1 + white * 0.25;
       data[i] = Math.max(-1, Math.min(1, b0 + b1));
@@ -515,7 +687,7 @@ class KinetiFoleyAudioEngine {
     return buf;
   }
 
-  private createOutputNode(ctx: AudioContext, pan: number, gainValue: number): AudioNode {
+  private createOutputNode(ctx: BaseAudioContext, pan: number, gainValue: number): AudioNode {
     const masterGain = ctx.createGain();
     masterGain.gain.setValueAtTime(Math.max(0.001, Math.min(1, gainValue)), ctx.currentTime);
 
@@ -523,9 +695,9 @@ class KinetiFoleyAudioEngine {
       const panner = ctx.createStereoPanner();
       panner.pan.setValueAtTime(Math.max(-1, Math.min(1, pan)), ctx.currentTime);
       masterGain.connect(panner);
-      panner.connect(ctx.destination);
+      panner.connect(this.output ?? ctx.destination);
     } else {
-      masterGain.connect(ctx.destination);
+      masterGain.connect(this.output ?? ctx.destination);
     }
     return masterGain;
   }
@@ -533,7 +705,8 @@ class KinetiFoleyAudioEngine {
   public playLayerElement(
     element: CanvasElement,
     phase: 'enter' | 'exit' | 'loop' = 'enter',
-    masterVolume = 0.85
+    masterVolume = 0.85,
+    scheduledTime?: number
   ): void {
     const sfx = element.soundFx;
     if (!sfx || !sfx.enabled) return;
@@ -544,7 +717,7 @@ class KinetiFoleyAudioEngine {
     const profile = computeLayerPhysicsAudioProfile(element, phase);
     const vol = Math.max(0.02, Math.min(0.95, sfx.volume * masterVolume * (phase === 'loop' ? 0.45 : 0.7)));
     const dest = this.createOutputNode(ctx, profile.pan, vol);
-    const now = ctx.currentTime + 0.008;
+    const now = scheduledTime ?? ctx.currentTime + 0.008;
 
     // If Bounce or Typewriter multi-impacts are coupled, trigger each mathematically timed echo hit
     if (profile.echoImpacts.length > 1) {
@@ -577,12 +750,13 @@ class KinetiFoleyAudioEngine {
     );
   }
 
-  public triggerCue(cue: ScheduledFoleyCue, masterVolume = 0.85): void {
-    this.playLayerElement(cue.element, cue.phase, masterVolume);
+  public triggerCue(cue: ScheduledFoleyCue, masterVolume = 0.85, scheduledTime?: number): void {
+    if (masterVolume <= 0) return;
+    this.playLayerElement(cue.element, cue.phase, masterVolume, scheduledTime);
   }
 
   private synthesizeSinglePreset(
-    ctx: AudioContext,
+    ctx: BaseAudioContext,
     dest: AudioNode,
     preset: LayerSfxPreset,
     startTime: number,
@@ -592,6 +766,14 @@ class KinetiFoleyAudioEngine {
     elasticDepth: number,
     gainScale: number
   ): void {
+    const recipe = PRO_FOLEY_MAP.get(preset);
+    if(recipe){
+      const samples=renderProFoley(recipe,ctx.sampleRate,dur,pitchMult,cutoffHz,gainScale);
+      const buffer=ctx.createBuffer(1,samples.length,ctx.sampleRate);
+      buffer.getChannelData(0).set(samples);
+      const source=ctx.createBufferSource();source.buffer=buffer;source.connect(dest);source.start(startTime);
+      return;
+    }
     const env = ctx.createGain();
     env.connect(dest);
 

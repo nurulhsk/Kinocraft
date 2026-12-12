@@ -1,0 +1,136 @@
+TAP version 13
+# Subtest: legacy and disabled camera are identity
+ok 1 - legacy and disabled camera are identity
+  ---
+  duration_ms: 1.297304
+  type: 'test'
+  ...
+# Subtest: smooth interpolation is deterministic and holds endpoints
+ok 2 - smooth interpolation is deterministic and holds endpoints
+  ---
+  duration_ms: 0.267197
+  type: 'test'
+  ...
+# Subtest: motion window holds before and after interval
+ok 3 - motion window holds before and after interval
+  ---
+  duration_ms: 0.127622
+  type: 'test'
+  ...
+# Subtest: focus clamps at every zoom to avoid exposing edges
+ok 4 - focus clamps at every zoom to avoid exposing edges
+  ---
+  duration_ms: 0.181336
+  type: 'test'
+  ...
+# Subtest: transform centers requested focus
+ok 5 - transform centers requested focus
+  ---
+  duration_ms: 0.240251
+  type: 'test'
+  ...
+# Subtest: invalid numeric values remain finite
+ok 6 - invalid numeric values remain finite
+  ---
+  duration_ms: 0.182388
+  type: 'test'
+  ...
+# Subtest: legacy plane stays identical
+ok 7 - legacy plane stays identical
+  ---
+  duration_ms: 2.830888
+  type: 'test'
+  ...
+# Subtest: screen fixed plane cancels camera
+ok 8 - screen fixed plane cancels camera
+  ---
+  duration_ms: 0.230791
+  type: 'test'
+  ...
+# Subtest: foreground exaggerates motion
+ok 9 - foreground exaggerates motion
+  ---
+  duration_ms: 2.10916
+  type: 'test'
+  ...
+# Subtest: far plane attenuates motion
+ok 10 - far plane attenuates motion
+  ---
+  duration_ms: 0.284178
+  type: 'test'
+  ...
+# Subtest: invalid and extreme factors are sanitized
+ok 11 - invalid and extreme factors are sanitized
+  ---
+  duration_ms: 0.203651
+  type: 'test'
+  ...
+# Subtest: inverse camera transform maps to desired plane
+ok 12 - inverse camera transform maps to desired plane
+  ---
+  duration_ms: 0.389492
+  type: 'test'
+  ...
+# Subtest: normal plane requires no transform
+ok 13 - normal plane requires no transform
+  ---
+  duration_ms: 0.189151
+  type: 'test'
+  ...
+# Subtest: nested links inherit root plane
+ok 14 - nested links inherit root plane
+  ---
+  duration_ms: 0.628219
+  type: 'test'
+  ...
+# Subtest: reject self links and cycles
+ok 15 - reject self links and cycles
+  ---
+  duration_ms: 1.453877
+  type: 'test'
+  ...
+# Subtest: nested hierarchy root first
+ok 16 - nested hierarchy root first
+  ---
+  duration_ms: 1.572229
+  type: 'test'
+  ...
+# Subtest: missing parent and corrupted cycle safe
+ok 17 - missing parent and corrupted cycle safe
+  ---
+  duration_ms: 2.010616
+  type: 'test'
+  ...
+# Subtest: parent moves relative to captured center
+ok 18 - parent moves relative to captured center
+  ---
+  duration_ms: 1.45214
+  type: 'test'
+  ...
+# Subtest: keyframe scale follows parent
+ok 19 - keyframe scale follows parent
+  ---
+  duration_ms: 0.665977
+  type: 'test'
+  ...
+# Subtest: cloning remaps links
+ok 20 - cloning remaps links
+  ---
+  duration_ms: 0.349192
+  type: 'test'
+  ...
+# Subtest: canvas transform order
+ok 21 - canvas transform order
+  ---
+  duration_ms: 0.659198
+  type: 'test'
+  ...
+1..21
+# tests 21
+# suites 0
+# pass 21
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 101.761054

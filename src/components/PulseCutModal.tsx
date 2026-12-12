@@ -1,19 +1,26 @@
+import { executePulsePlan } from '../utils/pulseExecution';
+import { readPulsePreferences, enablePulsePreferences, resetPulsePreferences } from '../utils/pulsePreferences';
+import { getBuiltInAssetCatalog } from '../data/assetCatalog';
+import { searchOpenAssets } from '../utils/assetVaultDiscovery';
+import { importImageFilesToLibraryAssets, writeVaultVisual } from '../utils/customAssetStore';
+import { ScriptToSceneModal } from './ScriptToSceneModal';
+import type { AspectRatio } from '../types/studio';
+import { createManagedMediaUrl, protectDraftMedia, discardUnpublishedMediaUrl } from '../utils/projectStore';
+import { buildOfflinePlans, compileOfflineScenes } from '../utils/offlineDirector';
+import { PulseCutSubtitles } from './PulseCutSubtitles';
+import { cueSceneSpans, validateCues, type SubtitleCue } from '../utils/subtitles';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AudioWaveform,
-  CheckCircle2,
   FileAudio,
-  ImagePlus,
   Loader2,
   Pause,
   Play,
   RotateCcw,
   Scissors,
-  Shuffle,
   Sparkles,
   Trash2,
   Upload,
-  Wand2,
   X,
 } from 'lucide-react';
 import type {
@@ -23,23 +30,11 @@ import type {
   VoiceoverTrackMeta,
   VoiceoverVisualStyle,
 } from '../types/studio';
-import {
-  buildSceneDirectionBatches,
-  sliceMonoPcmIntoWavChunks,
-  uint8ArrayToBase64,
-} from '../utils/audioChunking';
-import {
-  compileSmartDirectedScenes,
-  normalizeDirectorPlans,
-  SMART_DIRECTOR_LAYOUT_LABELS,
-  type SmartDirectedScenePlan,
-  type UploadedMediaItem,
-} from '../utils/smartDirectorEngine';
+import type { UploadedMediaItem } from '../utils/smartDirectorEngine';
 import { formatTimecode } from '../utils/timeline';
 import {
   analyzeVoiceoverToBlueprints,
   ATTACHED_STUDIO_VOICEOVER,
-  buildScenesFromBlueprints,
   decodeAudioSourceToMonoPcm,
   extractAcousticFeatures,
   type AcousticProfile,
@@ -50,7 +45,6 @@ import {
   saveVoiceoverToDb,
   updateVoiceoverTranscriptInDb,
 } from '../utils/voStorage';
-import { LucideIconRenderer } from './ProceduralVisuals';
 
 interface UploadedVoEntry {
   id: string;
@@ -70,13 +64,17 @@ let voDbHydrated = false;
 
 interface PulseCutModalProps {
   isOpen: boolean;
+  ratio: AspectRatio;
+  onApplyScriptScenes: (scenes: Scene[], replace: boolean) => void;
   existingVoiceover?: VoiceoverTrackMeta | null;
   customLibraryAssets?: LibraryAsset[];
+  onVaultAssetSaved?: (asset: LibraryAsset) => void;
   onClose: () => void;
   onApplyGeneratedScenes: (payload: {
     scenes: Scene[];
     voiceover: VoiceoverTrackMeta;
     replaceExisting: boolean;
+    autoMusic?: boolean;
   }) => void;
 }
 
@@ -132,20 +130,27 @@ async function prepareMediaFromImageUrl(
   };
 }
 
+const pendingUploadedMedia=new Set<string>();
 async function prepareUploadedMediaItem(file: File): Promise<UploadedMediaItem> {
-  const previewUrl = URL.createObjectURL(file);
-  return prepareMediaFromImageUrl(previewUrl, file.name);
+  const previewUrl = createManagedMediaUrl(file);
+  pendingUploadedMedia.add(previewUrl);
+  try {return await prepareMediaFromImageUrl(previewUrl, file.name);}
+  catch(error){pendingUploadedMedia.delete(previewUrl);discardUnpublishedMediaUrl(previewUrl);throw error;}
 }
 
 export function PulseCutModal({
   isOpen,
+  ratio,
+  onApplyScriptScenes,
   existingVoiceover,
   customLibraryAssets = [],
+  onVaultAssetSaved,
   onClose,
   onApplyGeneratedScenes,
 }: PulseCutModalProps) {
+  const [scriptMode, setScriptMode] = useState(false);
+  useEffect(() => { if (!isOpen) setScriptMode(false); }, [isOpen]);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const mediaInputRef = useRef<HTMLInputElement | null>(null);
   const waveformSvgRef = useRef<SVGSVGElement | null>(null);
 
   const [uploadedVOs, setUploadedVOs] = useState<UploadedVoEntry[]>(() => [
@@ -157,6 +162,8 @@ export function PulseCutModal({
 
   const [audioName, setAudioName] = useState<string>(existingVoiceover?.name ?? '');
   const [audioUrl, setAudioUrl] = useState<string>(existingVoiceover?.audioUrl ?? '');
+  const retainedAudio = useRef(audioUrl); retainedAudio.current=audioUrl;
+  useEffect(()=>protectDraftMedia(()=>[retainedAudio.current,...pendingUploadedMedia,...sessionUploadedVoVault.map(v=>v.audioUrl),...sessionUploadedMediaVault.map(m=>m.previewUrl)]),[]);
   const [audioMimeType, setAudioMimeType] = useState<string>('audio/mp3');
   const [activeAudioBlob, setActiveAudioBlob] = useState<Blob | undefined>(undefined);
   const [voNotice, setVoNotice] = useState<string | null>(null);
@@ -164,25 +171,25 @@ export function PulseCutModal({
   const [isDecoding, setIsDecoding] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // Smart AI Director state
-  const [isSmartDirecting, setIsSmartDirecting] = useState(false);
-  const [smartStatusStep, setSmartStatusStep] = useState<string>('');
-  const [smartPlans, setSmartPlans] = useState<SmartDirectedScenePlan[] | null>(null);
-  const [creativeSummary, setCreativeSummary] = useState<string | null>(null);
-  const [mediaSummaryMap, setMediaSummaryMap] = useState<Record<string, string>>({});
+  const [adaptive, setAdaptive] = useState(()=>readPulsePreferences().enabled);
   const [enableAutoFoley, setEnableAutoFoley] = useState(true);
+  const [autoMusic,setAutoMusic]=useState(false);
+  const [useVaultDiscovery,setUseVaultDiscovery]=useState(false);
+  const [vaultStatus,setVaultStatus]=useState('');
 
   // Acoustic DNA controls
-  const [cutMode, setCutMode] = useState<VoiceoverCutMode>(existingVoiceover?.cutMode ?? 'hybrid');
-  const [minPauseMs, setMinPauseMs] = useState(240);
-  const [beatSensitivity, setBeatSensitivity] = useState(0.65);
+  const [cutMode] = useState<VoiceoverCutMode>(existingVoiceover?.cutMode ?? 'hybrid');
+  const [minPauseMs] = useState(240);
+  const [beatSensitivity] = useState(0.65);
   const [visualStyle, setVisualStyle] = useState<VoiceoverVisualStyle>(
     existingVoiceover?.visualStyle ?? 'documentary'
   );
   const [transcript, setTranscript] = useState(existingVoiceover?.transcript ?? '');
+  const [subtitleCues, setSubtitleCues] = useState<SubtitleCue[]>(existingVoiceover?.subtitleCues ?? []);
+  const [localTranscribing, setLocalTranscribing] = useState(false);
   const [variationSeed, setVariationSeed] = useState(0);
-  const [showScriptBox, setShowScriptBox] = useState(false);
-  const [replaceExisting, setReplaceExisting] = useState(true);
+  const [showScriptBox, setShowScriptBox] = useState(true);
+  
 
   // Interactive waveform controls
   const [waveformTool, setWaveformTool] = useState<'audition' | 'slice'>('slice');
@@ -216,12 +223,11 @@ export function PulseCutModal({
     return () => cancelAnimationFrame(raf);
   }, [isAuditioning, profile, audioUrl]);
 
-  const clearSmartDirection = () => {
-    setSmartPlans(null);
-    setCreativeSummary(null);
-  };
+  const clearSmartDirection = () => { setErrorMsg(null); };
 
   const activateVaultEntry = async (entry: UploadedVoEntry) => {
+    if (localTranscribing) return;
+    setSubtitleCues(existingVoiceover?.audioUrl === entry.audioUrl ? existingVoiceover.subtitleCues ?? [] : []);
     voiceoverPlayer.stop();
     setIsAuditioning(false);
     setAuditionTime(0);
@@ -275,6 +281,7 @@ export function PulseCutModal({
     saveToUserVault = false,
     mimeHint = 'audio/mp3'
   ) => {
+    setSubtitleCues(typeof source === 'string' && source === existingVoiceover?.audioUrl ? existingVoiceover.subtitleCues ?? [] : []);
     voiceoverPlayer.stop();
     setIsAuditioning(false);
     setAuditionTime(0);
@@ -289,7 +296,7 @@ export function PulseCutModal({
     try {
       const { samples, sampleRate } = await decodeAudioSourceToMonoPcm(source);
       const decodedProfile = extractAcousticFeatures(samples, sampleRate);
-      const nextUrl = typeof source === 'string' ? source : URL.createObjectURL(source);
+      const nextUrl = typeof source === 'string' ? source : createManagedMediaUrl(source);
       const nextTranscript = prefillTranscript !== undefined ? prefillTranscript : '';
       const nextMime =
         typeof source === 'string' ? mimeHint : source.type || mimeHint || 'audio/mp3';
@@ -347,6 +354,8 @@ export function PulseCutModal({
 
   const handleTranscriptChange = (nextVal: string) => {
     setTranscript(nextVal);
+    setSubtitleCues([]);
+    clearSmartDirection();
     const match = sessionUploadedVoVault.find((v) => v.audioUrl === audioUrl);
     if (match) {
       match.transcript = nextVal;
@@ -369,7 +378,7 @@ export function PulseCutModal({
             sessionUploadedVoVault.push({
               id: rec.id,
               name: rec.name,
-              audioUrl: URL.createObjectURL(rec.blob),
+              audioUrl: createManagedMediaUrl(rec.blob),
               mimeType: rec.mimeType,
               blob: rec.blob,
               transcript: rec.transcript,
@@ -388,25 +397,9 @@ export function PulseCutModal({
         (!profile && existingVoiceover?.audioUrl);
 
       if (shouldLoadExisting && existingVoiceover?.audioUrl) {
-        const cachedByUrl = sessionUploadedVoVault.find(
-          (v) => v.audioUrl === existingVoiceover.audioUrl
-        );
-        const cachedByName =
-          !cachedByUrl && existingVoiceover.audioUrl.startsWith('blob:')
-            ? sessionUploadedVoVault.find((v) => v.name === existingVoiceover.name)
-            : undefined;
-        const matched = cachedByUrl ?? cachedByName;
+        // Project storage rehydrates its own object URL. Use that exact audio, not a name match.
+        await loadAudioSource(existingVoiceover.audioUrl, existingVoiceover.name, existingVoiceover.transcript ?? '', false);
 
-        if (matched) {
-          await activateVaultEntry(matched);
-        } else if (!existingVoiceover.audioUrl.startsWith('blob:')) {
-          await loadAudioSource(
-            existingVoiceover.audioUrl,
-            existingVoiceover.name,
-            existingVoiceover.transcript ?? '',
-            false
-          );
-        }
       }
     };
 
@@ -417,18 +410,20 @@ export function PulseCutModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, existingVoiceover?.audioUrl]);
 
-  const analysis = useMemo(() => {
+  const subtitleError = subtitleCues.length ? validateCues(subtitleCues, profile?.durationSec) : null;
+  const acousticAnalysis = useMemo(() => {
     if (!profile) return null;
     return analyzeVoiceoverToBlueprints(profile, {
       cutMode,
       minPauseMs,
       beatSensitivity,
       visualStyle,
-      transcript,
+      transcript: subtitleCues.length && !subtitleError ? subtitleCues.map(c => c.text).join(' ') : transcript,
       audioName,
       variationSeed,
       manualCutsSec,
       removedCutsSec,
+      subtitleCues: subtitleError ? undefined : subtitleCues,
     });
   }, [
     profile,
@@ -441,16 +436,14 @@ export function PulseCutModal({
     variationSeed,
     manualCutsSec,
     removedCutsSec,
+    subtitleCues,
+    subtitleError,
   ]);
 
-  // Clear outdated smart plans if the scene count changes due to cut adjustments
-  useEffect(() => {
-    if (smartPlans && analysis && smartPlans.length !== analysis.segments.length) {
-      setSmartPlans(null);
-    }
-  }, [analysis, smartPlans]);
+  const analysis = acousticAnalysis;
 
   if (!isOpen) return null;
+  if (scriptMode) return <ScriptToSceneModal ratio={ratio} hasVoiceover={Boolean(existingVoiceover)} onClose={()=>setScriptMode(false)} onApply={onApplyScriptScenes}/>;
 
   const latestUploadedVo = uploadedVOs[0] ?? null;
   const projectCustomVo =
@@ -460,7 +453,7 @@ export function PulseCutModal({
   const hasCustomUserVo = Boolean(latestUploadedVo || projectCustomVo);
 
   const handleFileSelected = (file: File | null | undefined) => {
-    if (!file) return;
+    if (!file || localTranscribing) return;
     const cleanName = file.name.replace(/\.[^.]+$/, '');
     void loadAudioSource(file, cleanName, '', true);
   };
@@ -482,8 +475,12 @@ export function PulseCutModal({
     }
 
     try {
-      const prepared = await Promise.all(toProcess.map((f) => prepareUploadedMediaItem(f)));
+      const results=await Promise.allSettled(toProcess.map(f=>prepareUploadedMediaItem(f)));
+      const prepared=results.filter((r):r is PromiseFulfilledResult<UploadedMediaItem>=>r.status==='fulfilled').map(r=>r.value);
+      const failure=results.find(r=>r.status==='rejected');
+      if(failure){for(const item of prepared){pendingUploadedMedia.delete(item.previewUrl);discardUnpublishedMediaUrl(item.previewUrl);}throw failure.reason;}
       sessionUploadedMediaVault.push(...prepared);
+      for(const item of prepared)pendingUploadedMedia.delete(item.previewUrl);
       setUploadedMedia([...sessionUploadedMediaVault]);
       clearSmartDirection();
     } catch (err) {
@@ -564,6 +561,7 @@ export function PulseCutModal({
   };
 
   const handleLoadDemoSample = () => {
+    if (localTranscribing) return;
     void loadAudioSource(
       ATTACHED_STUDIO_VOICEOVER.audioUrl,
       ATTACHED_STUDIO_VOICEOVER.name,
@@ -611,236 +609,72 @@ export function PulseCutModal({
     }
   };
 
-  const handleRunSmartAutoDirect = async () => {
-    if (!analysis || !profile || !audioUrl) return;
+  const handleGenerate = async () => {
+    if (!analysis || !profile || !audioUrl || subtitleError || localTranscribing || (!transcript.trim() && !subtitleCues.length)) return;
     setErrorMsg(null);
-    setVoNotice(null);
-    setIsSmartDirecting(true);
-
     try {
-      // Stage 1: Chunked, Downsampled Speech Transcription (works for ANY video length, zero HTTP 413!)
-      let resolvedTranscript = transcript.trim();
-
-      if (!resolvedTranscript) {
-        setSmartStatusStep('Preparing lightweight speech chunks for transcription…');
-        const audioSource: Blob | string = activeAudioBlob ?? audioUrl;
-        const { samples, sampleRate } = await decodeAudioSourceToMonoPcm(audioSource);
-        const chunks = sliceMonoPcmIntoWavChunks(samples, sampleRate, 55, 12000);
-
-        if (chunks.length === 0) {
-          throw new Error('Could not read audio waveform for transcription.');
-        }
-
-        const transcriptParts: string[] = [];
-        for (const chunk of chunks) {
-          setSmartStatusStep(
-            chunks.length === 1
-              ? 'Listening to voiceover audio to transcribe every spoken word…'
-              : `Transcribing audio part ${chunk.index + 1} of ${chunks.length} (${formatTimecode(
-                  chunk.startSec
-                )}–${formatTimecode(chunk.endSec)})…`
-          );
-
-          const chunkBase64 = uint8ArrayToBase64(chunk.wavBytes);
-          const trResp = await fetch('/api/pulsecut/transcribe-chunk', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              audioBase64: chunkBase64,
-              audioMimeType: 'audio/wav',
-              chunkIndex: chunk.index,
-              totalChunks: chunk.totalChunks,
-            }),
-          });
-
-          const trPayload = (await trResp.json().catch(() => ({}))) as {
-            error?: string;
-            transcript?: string;
-          };
-
-          if (!trResp.ok) {
-            throw new Error(
-              trPayload.error || `Audio transcription failed on part ${chunk.index + 1} (HTTP ${trResp.status}).`
-            );
-          }
-
-          if (trPayload.transcript && trPayload.transcript.trim()) {
-            transcriptParts.push(trPayload.transcript.trim());
-          }
-        }
-
-        resolvedTranscript = transcriptParts.join(' ').replace(/\s+/g, ' ').trim();
-        if (!resolvedTranscript) {
-          throw new Error(
-            'Could not extract spoken words from this audio. Ensure the voiceover contains clear speech or paste a script.'
-          );
-        }
-        handleTranscriptChange(resolvedTranscript);
-      }
-
-      // Stage 2: Batched Multimodal Scene Direction (supports 10, 50, or 300+ scenes seamlessly!)
-      const batches = buildSceneDirectionBatches(
-        analysis.segments,
-        resolvedTranscript,
-        profile.durationSec,
-        16
-      );
-
-      const allRawScenePlans: Array<Record<string, unknown>> = [];
-      let combinedSummary: string | null = null;
-      const nextMediaMap: Record<string, string> = {};
-      let previousLayoutId = '';
-      let previousTransition = '';
-
-      const compactMediaPayload = uploadedMedia.map((m) => ({
-        id: m.id,
-        name: m.name,
-        mimeType: m.mimeType,
-        thumbnailBase64: m.thumbnailBase64,
-        userNote: m.userNote,
-      }));
-
-      for (const batch of batches) {
-        const rangeStart = batch.startIndex + 1;
-        const rangeEnd = batch.startIndex + batch.segments.length;
-        setSmartStatusStep(
-          batches.length === 1
-            ? uploadedMedia.length > 0
-              ? `Matching ${uploadedMedia.length} uploaded visual${
-                  uploadedMedia.length === 1 ? '' : 's'
-                } & composing semantic built-in graphics…`
-              : 'Composing caption-driven scenes, graphics, icons & animations…'
-            : `Directing scenes ${rangeStart}–${rangeEnd} of ${analysis.segments.length} (batch ${
-                batch.batchIndex + 1
-              }/${batch.totalBatches})…`
-        );
-
-        const resp = await fetch('/api/pulsecut/direct', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            audioName: audioName || 'Uploaded Voiceover',
-            durationSec: Math.max(
-              1,
-              batch.segments[batch.segments.length - 1].endSec - batch.segments[0].startSec
-            ),
-            visualStyle,
-            existingTranscript: batch.transcriptSlice || resolvedTranscript,
-            batchIndex: batch.batchIndex,
-            totalBatches: batch.totalBatches,
-            previousLayoutId: previousLayoutId || undefined,
-            previousTransition: previousTransition || undefined,
-            segments: batch.segments.map((s, localIdx) => ({
-              index: localIdx,
-              startSec: s.startSec,
-              endSec: s.endSec,
-              durationSec: s.durationSec,
-              cutReason: s.cutReason,
-              avgEnergy: s.avgEnergy,
-              peakEnergy: s.peakEnergy,
-              beatCount: s.beatOffsetsSec.length,
-            })),
-            uploadedMedia: compactMediaPayload,
-          }),
-        });
-
-        const payload = (await resp.json().catch(() => ({}))) as {
-          error?: string;
-          creativeSummary?: string;
-          mediaSummaries?: Array<{ mediaId: string; visualSummary: string }>;
-          scenes?: Array<Record<string, unknown>>;
-        };
-
-        if (!resp.ok) {
-          throw new Error(payload.error || `Smart Auto-Director failed (HTTP ${resp.status}).`);
-        }
-
-        if (!combinedSummary && payload.creativeSummary) {
-          combinedSummary = payload.creativeSummary;
-        }
-        if (Array.isArray(payload.mediaSummaries)) {
-          for (const item of payload.mediaSummaries) {
-            if (item.mediaId && item.visualSummary && !nextMediaMap[item.mediaId]) {
-              nextMediaMap[item.mediaId] = item.visualSummary;
-            }
-          }
-        }
-
-        const batchScenes = Array.isArray(payload.scenes) ? payload.scenes : [];
-        for (let localIdx = 0; localIdx < batch.segments.length; localIdx++) {
-          const matchedRaw =
-            batchScenes.find((s) => Number(s.sceneIndex) === localIdx) ?? batchScenes[localIdx] ?? {};
-          allRawScenePlans.push({
-            ...matchedRaw,
-            sceneIndex: batch.startIndex + localIdx,
-          });
-        }
-
-        const lastRaw = batchScenes[batchScenes.length - 1];
-        if (lastRaw) {
-          if (typeof lastRaw.layoutId === 'string') previousLayoutId = lastRaw.layoutId;
-          if (typeof lastRaw.transition === 'string') previousTransition = lastRaw.transition;
-        }
-      }
-
-      const validIds = new Set(uploadedMedia.map((m) => m.id));
-      const normalized = normalizeDirectorPlans(allRawScenePlans, analysis.segments, validIds);
-      setSmartPlans(normalized);
-      setCreativeSummary(combinedSummary);
-      setMediaSummaryMap(nextMediaMap);
-    } catch (err) {
-      setErrorMsg(
-        err instanceof Error
-          ? err.message
-          : 'Smart Auto-Director could not complete. Check your connection or API settings.'
-      );
-    } finally {
-      setIsSmartDirecting(false);
-      setSmartStatusStep('');
-    }
-  };
-
-  const handleGenerate = () => {
-    if (!analysis || !profile || !audioUrl) return;
     voiceoverPlayer.stop();
     setIsAuditioning(false);
 
-    const scenes =
-      smartPlans && smartPlans.length === analysis.segments.length
-        ? compileSmartDirectedScenes({
-            blueprints: analysis.segments,
-            plans: smartPlans,
-            uploadedMedia,
-            visualStyle,
-            enableAutoFoley,
-          })
-        : buildScenesFromBlueprints(analysis.segments, visualStyle, variationSeed);
-
+    const generationAnalysis = analysis;
+    const generationPlans = buildOfflinePlans(generationAnalysis.segments, visualStyle);
+    let scenes = compileOfflineScenes(generationAnalysis.segments,generationPlans,visualStyle,false);
+    if (subtitleCues.length) {
+      const spans = cueSceneSpans(subtitleCues, profile.durationSec);
+      scenes = scenes.map((scene, i) => ({...scene, duration: spans[i].durationSec, caption: spans[i].caption, captionWindow: spans[i].captionWindow, transition: 'cut'}));
+    }
+    // Optional and bounded: no bulk library download, no third-party AI service.
+    // The user explicitly opts in. Network errors never prevent offline direction.
+    const discovered:LibraryAsset[]=[];
+    if(useVaultDiscovery){
+      const cueTexts=(subtitleCues.length?subtitleCues.map(c=>c.text):generationAnalysis.segments.map(s=>s.caption??''))
+        .map(t=>t.replace(/[^\p{L}\p{N}\s-]/gu,' ').trim()).filter(t=>t.length>=4);
+      const unique=[...new Set(cueTexts.map(t=>t.split(/\s+/).slice(0,5).join(' ')))].slice(0,3);
+      setVaultStatus('Searching public-domain images for up to 3 scenes…');
+      for(const term of unique){
+        try{
+          const results=await searchOpenAssets(term);
+          const found=results[0];if(!found)continue;
+          const response=await fetch(found.original);
+          if(!response.ok)continue;
+          const blob=await response.blob();
+          if(blob.size>12*1024*1024||!['image/jpeg','image/png','image/webp'].includes(blob.type))continue;
+          const imported=await importImageFilesToLibraryAssets([new File([blob],found.title,{type:blob.type})]);
+          for(const asset of imported.assets){
+            const record={...asset,name:term,tags:[...asset.tags,...term.toLowerCase().split(/\s+/),'commons','review-license'],description:`Source: ${found.page}; listed license: ${found.license}; manual rights verification required.`};
+            await writeVaultVisual(record);discovered.push(record);onVaultAssetSaved?.(record);
+          }
+        }catch(error){console.warn('AssetVault discovery skipped',term,error);}
+      }
+      setVaultStatus(discovered.length?`${discovered.length} assets found and saved. Review licenses before publishing.`:'No suitable assets found; continuing with local graphics.');
+    }
+    const execution=executePulsePlan([scenes,[...discovered,...customLibraryAssets,...getBuiltInAssetCatalog()],generationAnalysis.beats,generationAnalysis.pauses,ratio,subtitleCues,readPulsePreferences()],enableAutoFoley);
+    scenes=execution.scenes;
+    if (execution.issues.some(issue => !issue.corrected)) console.warn('PulseCut quality inspection', execution.issues.filter(issue => !issue.corrected));
     const voiceoverMeta: VoiceoverTrackMeta = {
       name: audioName || 'Uploaded Voiceover',
       audioUrl,
       durationSec: profile.durationSec,
       waveform: profile.waveform,
-      beatTimes: analysis.beats.map((b) => b.timeSec),
-      pauseTimes: analysis.pauses.map((p) => p.midSec),
+      beatTimes: generationAnalysis.beats.map((b) => b.timeSec),
+      pauseTimes: generationAnalysis.pauses.map((p) => p.midSec),
       cutMode,
       visualStyle,
-      transcript: transcript.trim() || undefined,
+      transcript: (subtitleCues.length ? subtitleCues.map(c => c.text).join(' ') : transcript.trim()) || undefined,
+      subtitleCues: subtitleCues.length ? subtitleCues : undefined,
     };
 
     onApplyGeneratedScenes({
       scenes,
       voiceover: voiceoverMeta,
-      replaceExisting,
+      replaceExisting: true,
+      autoMusic,
     });
+    } catch(err) { setErrorMsg(err instanceof Error ? err.message : String(err)); }
   };
 
   const isDemoActive = audioUrl === ATTACHED_STUDIO_VOICEOVER.audioUrl;
-  const mediaById = new Map(uploadedMedia.map((m) => [m.id, m]));
-  const matchedMediaCount = smartPlans
-    ? smartPlans.filter((p) => p.visualSource === 'uploaded-media' && p.matchedMediaId).length
-    : 0;
-
+  // Discovery is disabled by default so PulseCut remains fast and fully offline-capable.
   return (
     <div
       role="dialog"
@@ -867,7 +701,7 @@ export function PulseCutModal({
                 PulseCut™ Smart Auto-Director
               </h2>
               <p className="text-xs text-[#9AA3B2] truncate">
-                Understands spoken audio, matches your uploaded photos to scenes, and builds custom motion graphics where needed.
+                Builds scenes locally from narration and subtitles.
               </p>
             </div>
           </div>
@@ -884,6 +718,7 @@ export function PulseCutModal({
 
         {/* Scrollable Content */}
         <div className="flex-1 overflow-y-auto studio-scroll p-5 space-y-5">
+          <div className="flex items-center justify-between gap-3 rounded-lg border border-[#343C54] p-3"><div><strong className="text-sm">Local script storyboard</strong><p className="text-xs text-[#9AA3B2]">Local storyboard without recorded audio.</p></div><button type="button" onClick={()=>{voiceoverPlayer.stop();setIsAuditioning(false);setScriptMode(true);}} className="rounded-lg bg-[#FF5722] px-3 py-2 text-xs font-semibold">Open script storyboard</button></div>
           {/* Step 1: Voiceover Audio Source Row */}
           <div className="space-y-2.5">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -924,7 +759,7 @@ export function PulseCutModal({
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  disabled={isDecoding || isSmartDirecting}
+                  disabled={isDecoding || localTranscribing}
                   className="px-3 py-2 rounded-lg bg-[#222836] hover:bg-[#2D3548] text-xs font-medium text-[#F4F6F8] whitespace-nowrap cursor-pointer transition-colors shrink-0"
                 >
                   Choose File
@@ -963,7 +798,7 @@ export function PulseCutModal({
                   {hasCustomUserVo ? (
                     <button
                       type="button"
-                      disabled={isDecoding || isSmartDirecting}
+                      disabled={isDecoding || localTranscribing}
                       onClick={() => void handleLoadUserLatestVo()}
                       data-testid="pulsecut-load-your-vo"
                       className="px-3.5 py-2 rounded-lg bg-[#FF5722] hover:bg-[#FF6B3D] text-xs font-semibold text-white whitespace-nowrap cursor-pointer transition-colors shrink-0"
@@ -975,7 +810,7 @@ export function PulseCutModal({
                   ) : (
                     <button
                       type="button"
-                      disabled={isDecoding || isSmartDirecting}
+                      disabled={isDecoding || localTranscribing}
                       onClick={handleLoadDemoSample}
                       data-testid="pulsecut-load-demo-vo"
                       className="px-3.5 py-2 rounded-lg bg-[#FF5722] hover:bg-[#FF6B3D] text-xs font-semibold text-white whitespace-nowrap cursor-pointer transition-colors shrink-0"
@@ -1040,126 +875,6 @@ export function PulseCutModal({
             )}
           </div>
 
-          {/* Step 2: Smart Media Bin (Photos, Screenshots, B-Roll) */}
-          <div
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={(e) => {
-              e.preventDefault();
-              void handleMediaFilesSelected(e.dataTransfer.files);
-            }}
-            className="p-3.5 rounded-xl bg-[#0F1117] border border-[#252C3D] space-y-3"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-8 h-8 rounded-lg bg-[#1A202E] border border-[#2C3549] flex items-center justify-center shrink-0">
-                  <ImagePlus className="w-4 h-4 text-[#38BDF8]" aria-hidden="true" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-xs font-semibold text-[#F4F6F8]">
-                    2. Your Media Bin (Optional — Checked First for Every Scene)
-                  </p>
-                  <p className="text-[11px] text-[#9AA3B2]">
-                    Upload product shots, photos, or screenshots. Smart Director inspects each image and places it on the exact spoken scene where it fits, using built-in motion graphics for all other scenes.
-                  </p>
-                </div>
-              </div>
-              <input
-                ref={mediaInputRef}
-                type="file"
-                accept="image/*"
-                multiple
-                className="sr-only"
-                aria-label="Upload visual media images for auto-matching"
-                onChange={(e) => {
-                  const files = e.target.files;
-                  void handleMediaFilesSelected(files);
-                  e.target.value = '';
-                }}
-              />
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
-                {customLibraryAssets.length > 0 && uploadedMedia.length < 12 && (
-                  <button
-                    type="button"
-                    disabled={isSmartDirecting}
-                    onClick={() => void handleImportFromLibrary()}
-                    data-testid="pulsecut-sync-library-media"
-                    className="px-2.5 py-1.5 rounded-lg bg-[#16212C] hover:bg-[#1E2E3E] border border-[#2C475E] text-xs font-medium text-[#7DD3FC] inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors shrink-0"
-                  >
-                    <Upload className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Use Library Imports ({customLibraryAssets.length})</span>
-                  </button>
-                )}
-                <button
-                  type="button"
-                  disabled={isSmartDirecting}
-                  onClick={() => mediaInputRef.current?.click()}
-                  data-testid="pulsecut-add-media-btn"
-                  className="px-3 py-1.5 rounded-lg bg-[#1C2332] hover:bg-[#273147] border border-[#2E3950] text-xs font-medium text-[#E2E8F0] inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors shrink-0"
-                >
-                  <ImagePlus className="w-3.5 h-3.5 text-[#38BDF8]" aria-hidden="true" />
-                  <span>Add Photos / Media ({uploadedMedia.length}/12)</span>
-                </button>
-              </div>
-            </div>
-
-            {uploadedMedia.length > 0 && (
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
-                {uploadedMedia.map((media) => {
-                  const matchedScenes = smartPlans
-                    ? smartPlans
-                        .filter((p) => p.matchedMediaId === media.id)
-                        .map((p) => `#${p.sceneIndex + 1}`)
-                    : [];
-                  const aiSummary = mediaSummaryMap[media.id];
-                  return (
-                    <div
-                      key={media.id}
-                      data-testid="pulsecut-media-card"
-                      className="rounded-lg bg-[#151923] border border-[#262E40] overflow-hidden flex flex-col"
-                    >
-                      <div className="relative h-20 bg-[#0B0D12]">
-                        <img
-                          src={media.previewUrl}
-                          alt={media.name}
-                          className="w-full h-full object-cover"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveMedia(media.id)}
-                          aria-label={`Remove ${media.name}`}
-                          className="absolute top-1 right-1 w-6 h-6 rounded-md bg-black/70 hover:bg-[#DC2626] text-white flex items-center justify-center cursor-pointer transition-colors"
-                        >
-                          <Trash2 className="w-3 h-3" aria-hidden="true" />
-                        </button>
-                        {matchedScenes.length > 0 && (
-                          <span className="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-[#10B981]/90 text-[10px] font-semibold text-[#052014] font-mono">
-                            Used in {matchedScenes.join(', ')}
-                          </span>
-                        )}
-                      </div>
-                      <div className="p-2 space-y-1">
-                        <p className="text-[11px] font-medium text-[#F4F6F8] truncate">
-                          {media.name}
-                        </p>
-                        {aiSummary ? (
-                          <p className="text-[10px] text-[#9AA3B2] line-clamp-2">{aiSummary}</p>
-                        ) : (
-                          <input
-                            type="text"
-                            value={media.userNote ?? ''}
-                            onChange={(e) => handleUpdateMediaNote(media.id, e.target.value)}
-                            placeholder="Optional tag (e.g. App home)"
-                            className="w-full px-1.5 py-0.5 rounded bg-[#0E1118] border border-[#242B3B] text-[10px] text-[#CBD5E1] placeholder:text-[#64748B] focus:outline-none focus:border-[#38BDF8]"
-                          />
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
           {errorMsg && (
             <div
               role="alert"
@@ -1186,66 +901,15 @@ export function PulseCutModal({
                 Upload a voiceover or load the demo sample to launch Smart Auto-Director
               </p>
               <p className="text-xs text-[#9AA3B2] max-w-lg mx-auto">
-                PulseCut detects every vocal pause & beat, understands what is being said in your audio, places your uploaded photos on matching scenes, and builds custom motion graphics for everything else.
+                PulseCut detects vocal pauses and beats and builds local storyboard scenes from narration.
+                <label className="mt-2 flex items-center gap-2 text-xs"><input type="checkbox" checked={useVaultDiscovery} onChange={e=>setUseVaultDiscovery(e.target.checked)}/> Find up to 3 public-domain images online when generating (optional; internet required)</label>
+                {vaultStatus&&<p role="status" className="text-xs text-amber-300">{vaultStatus}</p>}
               </p>
             </div>
           )}
 
           {!isDecoding && analysis && profile && (
             <>
-              {/* Step 3: Smart Auto-Direct Hero Banner */}
-              <div className="p-4 rounded-xl bg-gradient-to-r from-[#1A1624] via-[#171B28] to-[#131C24] border border-[#343C54] flex flex-col md:flex-row md:items-center justify-between gap-3.5">
-                <div className="space-y-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <Wand2 className="w-4 h-4 text-[#FF7A50] shrink-0" aria-hidden="true" />
-                    <p className="text-xs font-semibold text-[#F4F6F8]">
-                      3. Understand Spoken Audio & Auto-Direct Every Scene
-                    </p>
-                    {smartPlans && (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#10B981]">
-                        <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-                        Directed
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-[11px] text-[#9AA3B2]">
-                    {isSmartDirecting
-                      ? smartStatusStep
-                      : creativeSummary
-                      ? `${creativeSummary}${
-                          uploadedMedia.length > 0
-                            ? ` · Matched ${matchedMediaCount}/${analysis.segments.length} scenes to your media.`
-                            : ''
-                        }`
-                      : 'Transcribes your audio, aligns captions per scene, matches uploaded media visually, and designs custom layers, icons, charts & motion.'}
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  disabled={isSmartDirecting || isDecoding}
-                  onClick={() => void handleRunSmartAutoDirect()}
-                  data-testid="pulsecut-smart-direct-btn"
-                  className="min-h-[40px] px-4 py-2 rounded-lg bg-[#FF5722] hover:bg-[#FF6B3D] disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer transition-colors shrink-0"
-                >
-                  {isSmartDirecting ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-                      <span>Directing Scenes…</span>
-                    </>
-                  ) : (
-                    <>
-                      <Wand2 className="w-4 h-4" aria-hidden="true" />
-                      <span>
-                        {smartPlans
-                          ? 'Re-Analyze Audio & Media'
-                          : 'Auto-Direct from Audio & Media'}
-                      </span>
-                    </>
-                  )}
-                </button>
-              </div>
-
               {/* Acoustic Summary Bar */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                 <div className="px-3.5 py-2.5 rounded-xl bg-[#0F1117] border border-[#232937]">
@@ -1267,7 +931,7 @@ export function PulseCutModal({
                   </p>
                 </div>
                 <div className="px-3.5 py-2.5 rounded-xl bg-[#201815] border border-[#FF5722]/50">
-                  <p className="text-[11px] text-[#FDA488]">Auto-Generated Scenes</p>
+                  <p className="text-[11px] text-[#FDA488]">Provisional timing windows</p>
                   <p
                     data-testid="pulsecut-scene-count"
                     className="font-mono text-sm font-bold text-[#FF5722] tabular-nums mt-0.5"
@@ -1515,112 +1179,10 @@ export function PulseCutModal({
                 </div>
               </div>
 
-              {/* Acoustic DNA Controls */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-                <div className="p-3.5 rounded-xl bg-[#0F1117] border border-[#232937] space-y-2.5">
-                  <span className="block text-xs font-semibold text-[#F4F6F8]">
-                    Acoustic Cut Engine
-                  </span>
-                  <div className="grid grid-cols-3 gap-1 p-0.5 rounded-lg bg-[#161A24] border border-[#252C3C]">
-                    {CUT_MODES.map((m) => {
-                      const active = cutMode === m.id;
-                      return (
-                        <button
-                          key={m.id}
-                          type="button"
-                          aria-pressed={active}
-                          onClick={() => setCutMode(m.id)}
-                          className={`py-1.5 px-1.5 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
-                            active
-                              ? 'bg-[#FF5722] text-white'
-                              : 'text-[#9AA3B2] hover:text-white'
-                          }`}
-                        >
-                          {m.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <p className="text-[11px] text-[#9AA3B2]">
-                    {CUT_MODES.find((m) => m.id === cutMode)?.hint}
-                  </p>
-                </div>
-
-                <div className="p-3.5 rounded-xl bg-[#0F1117] border border-[#232937] space-y-3">
-                  <div>
-                    <div className="flex items-center justify-between text-xs mb-1">
-                      <label htmlFor="pulsecut-pause-ms" className="text-[#CBD5E1] font-medium">
-                        Min Breath Pause
-                      </label>
-                      <span className="font-mono text-[#10B981] tabular-nums">{minPauseMs}ms</span>
-                    </div>
-                    <input
-                      id="pulsecut-pause-ms"
-                      type="range"
-                      min={120}
-                      max={600}
-                      step={20}
-                      value={minPauseMs}
-                      onChange={(e) => setMinPauseMs(Number(e.target.value))}
-                      className="w-full accent-[#FF5722] cursor-pointer"
-                    />
-                  </div>
-                  <div>
-                    <div className="flex items-center justify-between text-xs mb-1">
-                      <label htmlFor="pulsecut-beat-sens" className="text-[#CBD5E1] font-medium">
-                        Beat Sensitivity
-                      </label>
-                      <span className="font-mono text-[#F59E0B] tabular-nums">
-                        {Math.round(beatSensitivity * 100)}%
-                      </span>
-                    </div>
-                    <input
-                      id="pulsecut-beat-sens"
-                      type="range"
-                      min={0.25}
-                      max={0.95}
-                      step={0.05}
-                      value={beatSensitivity}
-                      onChange={(e) => setBeatSensitivity(Number(e.target.value))}
-                      className="w-full accent-[#FF5722] cursor-pointer"
-                    />
-                  </div>
-                </div>
-
-                <div className="p-3.5 rounded-xl bg-[#0F1117] border border-[#232937] space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-[#F4F6F8]">Visual Direction</span>
-                    <button
-                      type="button"
-                      onClick={() => setShowScriptBox((prev) => !prev)}
-                      className="text-[11px] font-medium text-[#FF7A50] hover:text-[#FF9573] cursor-pointer"
-                    >
-                      {showScriptBox ? 'Hide Transcript' : transcript ? 'View Transcript' : '+ Paste Script'}
-                    </button>
-                  </div>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    {VISUAL_STYLES.map((st) => {
-                      const active = visualStyle === st.id;
-                      return (
-                        <button
-                          key={st.id}
-                          type="button"
-                          aria-pressed={active}
-                          onClick={() => setVisualStyle(st.id)}
-                          className={`py-1.5 px-2 rounded-lg border text-[11px] font-medium transition-colors cursor-pointer ${
-                            active
-                              ? 'bg-[#211A18] border-[#FF5722] text-[#F4F6F8]'
-                              : 'bg-[#151923] border-[#262C3C] text-[#9AA3B2] hover:text-white'
-                          }`}
-                        >
-                          {st.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
+              <div className="flex items-center justify-between gap-3 rounded-xl bg-[#0F1117] border border-[#232937] p-3">
+                <label className="text-xs text-[#CBD5E1]">Visual style <select value={visualStyle} onChange={e=>setVisualStyle(e.target.value as VoiceoverVisualStyle)} className="ml-2 rounded bg-[#1C212D] p-2">{VISUAL_STYLES.map(st=><option key={st.id} value={st.id}>{st.label}</option>)}</select></label>
+                <button type="button" onClick={()=>setShowScriptBox(v=>!v)} className="text-xs text-[#FF7A50]">{showScriptBox?'Hide transcript':'Edit transcript'}</button>
               </div>
-
               {/* Transcript Box */}
               {showScriptBox && (
                 <div className="p-3.5 rounded-xl bg-[#0F1117] border border-[#232937] space-y-2">
@@ -1629,7 +1191,7 @@ export function PulseCutModal({
                       htmlFor="pulsecut-script-input"
                       className="text-xs font-semibold text-[#F4F6F8]"
                     >
-                      Spoken Voiceover Transcript (Auto-filled by Smart Director or paste your own)
+                      Spoken Voiceover Transcript (Auto-filled by local transcription or paste your own)
                     </label>
                     {transcript && (
                       <button
@@ -1646,163 +1208,45 @@ export function PulseCutModal({
                     rows={3}
                     value={transcript}
                     onChange={(e) => handleTranscriptChange(e.target.value)}
-                    placeholder="Auto-transcribed from your voiceover when you click Auto-Direct, or paste your script here..."
+                    placeholder="Paste your script here, or use Local Transcription in Subtitle Studio..."
                     className="w-full px-3 py-2 rounded-lg bg-[#141822] border border-[#2A3142] text-xs text-[#F4F6F8] placeholder:text-[#6B7486] focus:outline-none focus:border-[#FF5722] resize-none"
                   />
                 </div>
               )}
 
-              {/* Live Auto-Generated Scene Blueprint Grid */}
-              <div className="space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-[#9AA3B2]">
-                    {smartPlans
-                      ? `Smart Directed Storyboard (${analysis.segments.length} Caption-Matched Scenes)`
-                      : `Auto-Generated Scene Blueprint (${analysis.segments.length} Varied Layouts)`}
-                  </h3>
-                  <div className="flex items-center gap-3">
-                    {!smartPlans && (
-                      <button
-                        type="button"
-                        onClick={() => setVariationSeed((s) => s + 1)}
-                        data-testid="pulsecut-remix-layouts"
-                        className="px-2.5 py-1 rounded-lg bg-[#1C2230] hover:bg-[#273044] border border-[#2D364A] text-[11px] font-medium text-[#E2E8F0] inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors"
-                      >
-                        <Shuffle className="w-3 h-3 text-[#FF7A50]" aria-hidden="true" />
-                        <span>Remix Layouts</span>
-                      </button>
-                    )}
-                    <span className="hidden sm:inline text-[11px] text-[#7D879A]">
-                      100% editable in Studio Editor
-                    </span>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                  {analysis.segments.map((seg) => {
-                    const plan = smartPlans?.[seg.index];
-                    const matchedMedia =
-                      plan?.visualSource === 'uploaded-media' && plan.matchedMediaId
-                        ? mediaById.get(plan.matchedMediaId)
-                        : undefined;
-                    const displayLayoutLabel = plan
-                      ? SMART_DIRECTOR_LAYOUT_LABELS[plan.layoutId]
-                      : seg.layoutLabel;
-                    const displayIcon = plan ? plan.lucideIconName : seg.matchedIcon;
-                    const displayHeadline = plan ? plan.headline : seg.headline;
-                    const displayCaption = plan ? plan.caption : seg.caption;
-                    const displayEasing = plan ? plan.easing : seg.easing;
-                    const displayAccent = plan ? plan.accentColor : '#FF5722';
-
-                    return (
-                      <div
-                        key={seg.index}
-                        data-testid="pulsecut-blueprint-card"
-                        className="p-3 rounded-xl bg-[#161A24] border border-[#262D3D] space-y-2 flex flex-col justify-between"
-                      >
-                        <div className="space-y-2">
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-2 min-w-0">
-                              {matchedMedia ? (
-                                <img
-                                  src={matchedMedia.previewUrl}
-                                  alt={matchedMedia.name}
-                                  className="w-8 h-8 rounded-lg object-cover border border-[#10B981]/60 shrink-0"
-                                />
-                              ) : (
-                                <div className="w-7 h-7 rounded-lg bg-[#0F1117] border border-[#2A3142] flex items-center justify-center shrink-0">
-                                  <LucideIconRenderer
-                                    name={displayIcon}
-                                    color={displayAccent}
-                                    className="w-3.5 h-3.5"
-                                  />
-                                </div>
-                              )}
-                              <div className="min-w-0">
-                                <p className="text-xs font-semibold text-[#F4F6F8] truncate">
-                                  {String(seg.index + 1).padStart(2, '0')} · {displayLayoutLabel}
-                                </p>
-                                <p className="font-mono text-[10px] text-[#9AA3B2] tabular-nums">
-                                  {formatTimecode(seg.startSec)}–{formatTimecode(seg.endSec)} ({seg.durationSec.toFixed(1)}s)
-                                </p>
-                              </div>
-                            </div>
-
-                            <span className="font-mono text-[10px] text-[#CBD5E1] capitalize shrink-0">
-                              {displayEasing}
-                            </span>
-                          </div>
-
-                          <p className="text-xs font-semibold text-[#F4F6F8] line-clamp-1">
-                            {displayHeadline}
-                          </p>
-
-                          {plan && (
-                            <p className="text-[11px] text-[#CBD5E1] line-clamp-2 leading-snug">
-                              “{displayCaption}”
-                            </p>
-                          )}
-                        </div>
-
-                        <div className="pt-1.5 border-t border-[#222836] space-y-1">
-                          {plan && (
-                            <p className="text-[10px] truncate">
-                              <span
-                                className={
-                                  matchedMedia
-                                    ? 'text-[#10B981] font-semibold'
-                                    : 'text-[#38BDF8] font-medium'
-                                }
-                              >
-                                {matchedMedia ? 'Uploaded Media' : 'Built-In Graphics'}
-                              </span>
-                              <span className="text-[#8E98AA]"> · {plan.mediaMatchReason}</span>
-                            </p>
-                          )}
-                          <div className="flex items-center justify-between text-[10px] text-[#8E98AA]">
-                            <span className="truncate">
-                              {plan ? plan.transition : seg.archetypeLabel} ·{' '}
-                              <strong className="text-[#CBD5E1] font-medium capitalize">
-                                {seg.cutReason === 'pause' && seg.precededByPauseMs > 0
-                                  ? `${seg.precededByPauseMs}ms pause`
-                                  : seg.cutReason}
-                              </strong>
-                            </span>
-                            <span className="font-mono tabular-nums shrink-0">
-                              {seg.beatOffsetsSec.length} beat{seg.beatOffsetsSec.length === 1 ? '' : 's'}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
+              <PulseCutSubtitles key={audioUrl} profile={profile!} audioUrl={audioUrl} audioName={audioName} audioBlob={activeAudioBlob}
+                script={transcript} cues={subtitleCues} auditionTime={auditionTime} disabled={isDecoding}
+                onBusyChange={setLocalTranscribing} onScriptChange={handleTranscriptChange}
+                onChange={next => { setSubtitleCues(next); clearSmartDirection(); }}
+                onSeek={time => { if (!Number.isFinite(time)) return; const t = Math.max(0, Math.min(profile!.durationSec, time)); setAuditionTime(t); voiceoverPlayer.play(audioUrl, t, 1, false); voiceoverPlayer.seek(t); setIsAuditioning(true); }}/>
+              {subtitleCues.length > 0 && <p className="text-xs text-emerald-300">Subtitle-locked mode: scene timing follows cue starts; manual cuts are ignored. Building replaces existing timeline scenes to keep the voiceover at time zero.</p>}
+              <details className="rounded-xl border border-[#262D3D] bg-[#0F1117] p-3">
+                <summary className="cursor-pointer text-xs font-medium text-[#CBD5E1]">Timing preview · {analysis.segments.length} provisional windows</summary>
+                <p className="mt-2 text-xs text-[#9AA3B2]">Scene windows follow the local acoustic analysis and subtitle timing.</p>
+                <div className="mt-2 max-h-56 overflow-y-auto divide-y divide-[#262D3D]">{analysis.segments.map(seg=><div key={seg.index} className="flex items-start gap-3 py-2 text-xs"><span className="font-mono text-[#9AA3B2] shrink-0">{formatTimecode(seg.startSec)}–{formatTimecode(seg.endSec)}</span><span className="text-[#CBD5E1]">{seg.caption||'Pause / untranscribed speech'}</span></div>)}</div>
+              </details>
             </>
           )}
         </div>
 
+        {errorMsg && <div role="alert" className="px-5 py-2 text-xs text-[#CBD5E1]">{errorMsg}</div>}
         {/* Footer Action Bar */}
         <div className="px-5 py-3.5 border-t border-[#242A38] bg-[#10131A] flex flex-wrap items-center justify-between gap-3 shrink-0">
           <div className="flex flex-wrap items-center gap-4">
-            <label className="inline-flex items-center gap-2 text-xs text-[#CBD5E1] cursor-pointer">
-              <input
-                type="checkbox"
-                checked={replaceExisting}
-                onChange={(e) => setReplaceExisting(e.target.checked)}
-                className="accent-[#FF5722] rounded cursor-pointer"
-              />
-              <span>Replace timeline scenes</span>
-            </label>
+            <span className="text-xs text-[#9AA3B2]">Replaces timeline · voiceover stays synced</span>
             <label className="inline-flex items-center gap-2 text-xs text-[#CBD5E1] cursor-pointer">
               <input
                 type="checkbox"
                 checked={enableAutoFoley}
+               
                 onChange={(e) => setEnableAutoFoley(e.target.checked)}
                 className="accent-[#FF5722] rounded cursor-pointer"
               />
-              <span>Auto-score layer SFX</span>
+              <span>Automatic sound effects</span>
             </label>
+            <label className="inline-flex items-center gap-2 text-xs text-[#CBD5E1]"><input type="checkbox" checked={autoMusic} onChange={e=>setAutoMusic(e.target.checked)}/> Auto music (if no track selected)</label>
+            <label className="inline-flex items-center gap-2 text-xs text-[#CBD5E1]"><input type="checkbox" checked={adaptive} onChange={e=>{if(enablePulsePreferences(e.target.checked))setAdaptive(e.target.checked);else setErrorMsg("Local preferences could not be saved.");}}/> Learn entrance preferences</label>
+            <button type="button" className="text-xs text-[#CBD5E1]" onClick={()=>{if(!resetPulsePreferences())setErrorMsg("Local preferences could not be reset.");else setErrorMsg(null);}}>Reset learned preferences</button>
           </div>
 
           <div className="flex items-center gap-2.5">
@@ -1815,19 +1259,13 @@ export function PulseCutModal({
             </button>
             <button
               type="button"
-              disabled={!analysis || isDecoding || isSmartDirecting}
-              onClick={handleGenerate}
+              disabled={!analysis || isDecoding || localTranscribing || !!subtitleError || (!transcript.trim() && !subtitleCues.length)}
+              onClick={()=>void handleGenerate()}
               data-testid="pulsecut-build-scenes-btn"
               className="min-h-[38px] px-5 rounded-lg bg-[#FF5722] hover:bg-[#FF6B3D] disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold inline-flex items-center gap-2 cursor-pointer transition-colors"
             >
               <Sparkles className="w-4 h-4" aria-hidden="true" />
-              <span>
-                {analysis
-                  ? smartPlans
-                    ? `Build ${analysis.segments.length} Smart Directed Scenes`
-                    : `Build ${analysis.segments.length} Synced Scenes`
-                  : 'Load Voiceover First'}
-              </span>
+              <span>Build scenes</span>
             </button>
           </div>
         </div>
