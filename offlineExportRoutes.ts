@@ -8,7 +8,7 @@ import { homedir } from 'node:os';
 import { createServer } from 'node:net';
 import { mkdir, readdir, lstat, readFile, writeFile, realpath } from 'node:fs/promises';
 import { stat, rm } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { OfflineEncoder } from './offlineEncoder.mjs';
 import { LayoutFrameRenderer } from './layoutFrameRenderer';
 import { renderLayoutBatch, validateLayoutBatch } from './layoutFrameBatch.mjs';
@@ -16,15 +16,22 @@ import { renderLayoutBatch, validateLayoutBatch } from './layoutFrameBatch.mjs';
 export function registerOfflineExport(app: express.Express) {
   const router = express.Router();
   // Opt-in external-frame recovery. A machine-local TCP lease is released by the OS on process death.
-  const root=join(homedir(),'.kinocraft','export-checkpoints');
+  let root=join(homedir(),'.kinocraft','export-checkpoints');
   let lease: ReturnType<typeof createServer> | undefined;
   let leasePending: Promise<void> | undefined;
   const acquire=()=>leasePending??=(async()=>{
     const socket=createServer(c=>c.destroy());
     await new Promise<void>((resolve,reject)=>{socket.once('error',reject);socket.listen(47839,'127.0.0.1',()=>resolve());});
     lease=socket;lease.unref();
-    await mkdir(root,{recursive:true,mode:0o700});
-    if(await realpath(root)!==resolve(root))throw Error('Unsafe recovery root');
+    // Canonicalize the OS-provided home first (Windows may expand short names or junctions).
+    const canonicalHome=await realpath(homedir());
+    const parent=join(canonicalHome,'.kinocraft');
+    for(const dir of [parent,join(parent,'export-checkpoints')]){
+      await mkdir(dir,{recursive:true,mode:0o700});
+      const st=await lstat(dir);
+      if(!st.isDirectory()||st.isSymbolicLink())throw Error('Unsafe recovery root');
+    }
+    root=await realpath(join(parent,'export-checkpoints'));
   })().catch(e=>{lease?.close();lease=undefined;leasePending=undefined;throw e;});
   const tokenHash=(token:string)=>createHash('sha256').update(token).digest('hex');
   const validId=(id:string)=>/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id);
