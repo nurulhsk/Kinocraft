@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { request } from 'node:http';
 import { spawn, execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -51,7 +52,15 @@ try {
   console.log('PASS production editor navigation and browser storage reload');
   await api('/api/health',{headers:{Origin:'https://example.invalid'}},403);
   await api('/api/health',{headers:{'Sec-Fetch-Site':'cross-site'}},403);
-  await api('/api/health',{headers:{Host:'example.invalid'}},403);
+  // Fetch may normalize Host; exercise the actual HTTP wire header.
+  const hostileHostStatus=await new Promise((resolve,reject)=>{
+    const req=request(origin+'/api/health',{headers:{Host:'example.invalid'}},res=>{
+      res.resume();res.once('end',()=>resolve(res.statusCode));res.once('error',reject);
+    });
+    req.setTimeout(10000,()=>req.destroy(Error('Host policy request timed out')));
+    req.once('error',reject);req.end();
+  });
+  assert.equal(hostileHostStatus,403,'Host rebinding request must be rejected');
   await api('/api/p14-unknown',{},404);
   await api('/api/offline-export',json({width:1,height:1,frames:1,fps:24,format:'mp4'}),400);
   const id=randomUUID();ids.push(id);
