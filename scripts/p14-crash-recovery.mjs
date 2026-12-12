@@ -8,10 +8,12 @@ import { randomUUID } from 'node:crypto';
 import sharp from 'sharp';
 import { ExportCheckpoint } from '../exportCheckpoint.mjs';
 import { OfflineEncoder } from '../offlineEncoder.mjs';
-const settings={width:720,height:720,frames:24,fps:24,format:'mp4',audio:false};
+const settings={width:720,height:720,frames:24,fps:24,format:'mp4',audio:true};
 const png=()=>sharp({create:{width:720,height:720,channels:3,background:'blue'}}).png().toBuffer();
 if(process.argv[2]==='writer'){
   const cp=await ExportCheckpoint.open(process.argv[3],process.argv[4],settings);
+  await cp.appendAudio(0,Buffer.alloc(96000));
+  await cp.appendAudio(24000,Buffer.alloc(96000));
   const b=await png();
   for(let i=0;i<12;i++)await cp.append(i,b);
   process.send('checkpoint-ready');
@@ -26,12 +28,16 @@ if(process.argv[2]==='writer'){
     child.kill('SIGKILL');await exited;
     const cp=await ExportCheckpoint.open(root,id);
     assert.equal(cp.state.frames.length,12);
+    assert.equal(cp.state.samples,48000);
     encoder=await OfflineEncoder.create(settings);
     await cp.replay(encoder);
     const b=await png();
     for(let i=12;i<24;i++){await cp.append(i,b);await encoder.addFrame(i,b);}
     await encoder.finish();
     await assert.rejects(ExportCheckpoint.open(root,'../escape'));
+    await writeFile(join(cp.dir,'audio-0.pcm'),Buffer.alloc(4));
+    await assert.rejects(ExportCheckpoint.open(root,id),/audio integrity mismatch/);
+    await writeFile(join(cp.dir,'audio-0.pcm'),Buffer.alloc(96000));
     await writeFile(join(cp.dir,'0.png'),Buffer.from('corrupt'));
     await assert.rejects(ExportCheckpoint.open(root,id),/integrity mismatch/);
     console.log('PASS killed writer, reopened checkpoint, replayed and completed export; corruption and traversal rejected');
