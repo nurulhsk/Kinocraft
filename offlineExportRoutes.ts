@@ -6,9 +6,9 @@ import { randomUUID, createHash, timingSafeEqual } from 'node:crypto';
 import { ExportCheckpoint } from './exportCheckpoint.mjs';
 import { homedir } from 'node:os';
 import { createServer } from 'node:net';
-import { mkdir, readdir, lstat, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, lstat, readFile, writeFile, realpath } from 'node:fs/promises';
 import { stat, rm } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { OfflineEncoder } from './offlineEncoder.mjs';
 import { LayoutFrameRenderer } from './layoutFrameRenderer';
 import { renderLayoutBatch, validateLayoutBatch } from './layoutFrameBatch.mjs';
@@ -24,6 +24,7 @@ export function registerOfflineExport(app: express.Express) {
     await new Promise<void>((resolve,reject)=>{socket.once('error',reject);socket.listen(47839,'127.0.0.1',()=>resolve());});
     lease=socket;lease.unref();
     await mkdir(root,{recursive:true,mode:0o700});
+    if(await realpath(root)!==resolve(root))throw Error('Unsafe recovery root');
   })().catch(e=>{lease?.close();lease=undefined;leasePending=undefined;throw e;});
   const tokenHash=(token:string)=>createHash('sha256').update(token).digest('hex');
   const validId=(id:string)=>/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id);
@@ -52,7 +53,7 @@ export function registerOfflineExport(app: express.Express) {
   const jobs = new Map<string, { encoder: OfflineEncoder; checkpoint?: ExportCheckpoint; touched: number; finishing?: boolean; renderer?: LayoutFrameRenderer; rendering?: boolean; samples?: Map<number,number>; inspection?: {index:number; sceneIndex?:number; flags:string[]}[] }>();
   const completed = new Map<string, {encoder: OfflineEncoder; file: string; size: number; expires: number; readers: number; recoverable?: boolean}>();
   const dropCompleted = async (id: string) => { const done=completed.get(id); if (!done || done.readers) return; completed.delete(id); await done.encoder.dispose(); };
-  let creating: { id: string; cancelled: boolean } | null = null;
+  let creating: { id: string; cancelled: boolean; recoverable?: boolean } | null = null;
   const cancelled = new Map<string, number>();
   const disposal=createDisposalGate();
   let initializing=0;
@@ -70,7 +71,7 @@ export function registerOfflineExport(app: express.Express) {
     if(creating || jobs.size || disposal.busy || initializing) {res.status(409).json({error:'An export is already running'});return;}
     const id = typeof req.body?.id === 'string' && /^[a-f0-9-]{36}$/i.test(req.body.id) ? req.body.id : randomUUID();
     if (completed.has(id) || cancelled.has(id)) { res.status(409).json({error:'Export cancelled'}); return; }
-    const pending = {id, cancelled: false}; creating = pending;
+    const pending = {id, cancelled: false, recoverable:req.body?.recoverable===true}; creating = pending;
     res.once('close', () => { if (!res.writableFinished) { pending.cancelled = true; void drop(id).catch(console.error); } });
     try {
       let checkpoint:ExportCheckpoint|undefined;
@@ -89,15 +90,16 @@ export function registerOfflineExport(app: express.Express) {
   });
   router.use('/:id',async(req,res,next)=>{
     const entry=jobs.get(req.params.id);
-    if(!entry?.checkpoint && !completed.get(req.params.id)?.recoverable){next();return;}
+    if(!entry?.checkpoint && !completed.get(req.params.id)?.recoverable && !(creating?.id===req.params.id && creating.recoverable)){next();return;}
     try{await authorize(req,req.params.id);next();}catch{res.status(403).json({error:'Recovery authorization failed'});}
   });
   router.post('/:id/resume',async(req,res)=>{
-    if(creating||jobs.size||disposal.busy||initializing){res.status(409).json({error:'An export is already running'});return;}
-    const id=req.params.id;const pending={id,cancelled:false};creating=pending;
+    if(creating||jobs.size||completed.has(req.params.id)||disposal.busy||initializing){res.status(409).json({error:'An export is already running'});return;}
+    const id=req.params.id;const pending={id,cancelled:false,recoverable:true};creating=pending;
     let encoder:OfflineEncoder|undefined;
     try{
-      await acquire();await authorize(req,id);
+      await acquire();
+      try{await authorize(req,id);}catch{res.status(403).json({error:'Recovery authorization failed'});return;}
       if(Date.now()-(await lstat(join(root,id))).mtimeMs>24*60*60*1000)throw Error('Checkpoint expired');
       const checkpoint=await ExportCheckpoint.open(root,id);
       encoder=await OfflineEncoder.create(checkpoint.state.settings);
