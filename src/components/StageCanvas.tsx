@@ -149,9 +149,13 @@ export function StageCanvas({
 
   useEffect(() => { if (readOnly) { setInlineEditingId(null); setSnapGuides({x:false,y:false}); setIsDragOver(false); } }, [readOnly]);
 
+  const [dragDraft, setDragDraft] = useState<{sceneId:string; elementId:string; patch:Partial<CanvasElement>} | null>(null);
   const dragStateRef = useRef<{
     mode: 'move' | 'resize';
+    pointerId: number;
+    sceneId: string;
     elementId: string;
+    patch: Partial<CanvasElement>;
     startClientX: number;
     startClientY: number;
     origX: number;
@@ -161,12 +165,18 @@ export function StageCanvas({
     moved: boolean;
   } | null>(null);
 
+  useEffect(() => {
+    dragStateRef.current = null;
+    setDragDraft(null);
+    setSnapGuides({x:false,y:false});
+  }, [scene.id, readOnly]);
+
   const handleElementPointerDown = (
     e: React.PointerEvent,
     el: CanvasElement,
     mode: 'move' | 'resize'
   ) => {
-    if (readOnly || inlineEditingId === el.id) return;
+    if (readOnly || inlineEditingId === el.id || !e.isPrimary || e.button !== 0 || dragStateRef.current) return;
     e.stopPropagation();
     onSelectElement(el.id);
     if (el.locked) return;
@@ -176,7 +186,10 @@ export function StageCanvas({
 
     dragStateRef.current = {
       mode,
+      pointerId: e.pointerId,
+      sceneId: scene.id,
       elementId: el.id,
+      patch: {},
       startClientX: e.clientX,
       startClientY: e.clientY,
       origX: el.x,
@@ -190,16 +203,16 @@ export function StageCanvas({
   const handleElementPointerMove = (e: React.PointerEvent) => {
     const drag = dragStateRef.current;
     const stage = stageRef.current;
-    if (readOnly || !drag || !stage) return;
+    if (readOnly || !drag || !stage || drag.pointerId !== e.pointerId || drag.sceneId !== scene.id) return;
+    e.stopPropagation();
 
     const rect = stage.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return;
 
     const dxPct = ((e.clientX - drag.startClientX) / rect.width) * 100;
     const dyPct = ((e.clientY - drag.startClientY) / rect.height) * 100;
-    if (Math.abs(dxPct) > 0.3 || Math.abs(dyPct) > 0.3) {
-      drag.moved = true;
-    }
+    if (!drag.moved && Math.abs(dxPct) <= 0.3 && Math.abs(dyPct) <= 0.3) return;
+    drag.moved = true;
 
     if (drag.mode === 'move') {
       const snapped = snapPosition(
@@ -209,7 +222,7 @@ export function StageCanvas({
         drag.origH
       );
       setSnapGuides({ x: snapped.snappedX, y: snapped.snappedY });
-      onUpdateElement(drag.elementId, { x: snapped.x, y: snapped.y }, false);
+      drag.patch = { x: snapped.x, y: snapped.y };
     } else {
       const clamped = clampElementBounds(
         drag.origX,
@@ -217,28 +230,24 @@ export function StageCanvas({
         drag.origW + dxPct,
         drag.origH + dyPct
       );
-      onUpdateElement(
-        drag.elementId,
-        { width: clamped.width, height: clamped.height },
-        false
-      );
+      drag.patch = { width: clamped.width, height: clamped.height };
     }
+    setDragDraft({sceneId: drag.sceneId, elementId: drag.elementId, patch: drag.patch});
   };
 
-  const handleElementPointerUp = () => {
+  const finishElementPointer = (e: React.PointerEvent, commit: boolean) => {
     const drag = dragStateRef.current;
-    if (!readOnly && drag && drag.moved) {
-      const current = scene.elements.find((item) => item.id === drag.elementId);
-      if (current) {
-        onUpdateElement(
-          current.id,
-          { x: current.x, y: current.y, width: current.width, height: current.height },
-          true
-        );
-      }
-    }
+    if (!drag || drag.pointerId !== e.pointerId) return;
+    e.stopPropagation();
     dragStateRef.current = null;
+    setDragDraft(null);
     setSnapGuides({ x: false, y: false });
+    if (!commit || readOnly || !drag.moved || drag.sceneId !== scene.id) return;
+    const current = scene.elements.find(item => item.id === drag.elementId);
+    if (!current || current.locked) return;
+    if (Object.entries(drag.patch).some(([key,value]) => current[key as keyof CanvasElement] !== value)) {
+      onUpdateElement(current.id, drag.patch, true);
+    }
   };
 
   const handleStageDragOver = (e: React.DragEvent) => {
@@ -597,7 +606,8 @@ export function StageCanvas({
             )}
             {sortedElements
               .filter((el) => !el.hidden && (!evaluated || clipVisible(el, sceneLocalTime, scene.duration)))
-              .map((el) => {
+              .map((sourceElement) => {
+                const el = !readOnly && dragDraft?.sceneId === scene.id && dragDraft.elementId === sourceElement.id ? {...sourceElement,...dragDraft.patch} : sourceElement;
                 const isSelected = selectedElementId === el.id && !readOnly;
                 const window = clipWindow(el, scene.duration);
                 const clipTime = Math.max(0, sceneLocalTime - window.start);
@@ -647,7 +657,9 @@ export function StageCanvas({
                     }}
                     onPointerDown={(e) => handleElementPointerDown(e, el, 'move')}
                     onPointerMove={handleElementPointerMove}
-                    onPointerUp={handleElementPointerUp}
+                    onPointerUp={e => finishElementPointer(e, true)}
+                     onPointerCancel={e => finishElementPointer(e, false)}
+                     onLostPointerCapture={e => finishElementPointer(e, false)}
                     style={{
                       left: `${pose.x}%`,
                       top: `${pose.y}%`,
@@ -712,7 +724,9 @@ export function StageCanvas({
                               tabIndex={0}
                               onPointerDown={(e) => handleElementPointerDown(e, el, 'resize')}
                               onPointerMove={handleElementPointerMove}
-                              onPointerUp={handleElementPointerUp}
+                              onPointerUp={e => finishElementPointer(e, true)}
+                     onPointerCancel={e => finishElementPointer(e, false)}
+                     onLostPointerCapture={e => finishElementPointer(e, false)}
                               className="absolute -bottom-1.5 -right-1.5 w-3.5 h-3.5 rounded-sm bg-[#FF5722] border-2 border-white cursor-nwse-resize z-20"
                             />
                           </>

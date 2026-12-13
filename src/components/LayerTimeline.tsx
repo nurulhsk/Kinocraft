@@ -1,4 +1,4 @@
-import { useState, useRef, useMemo } from 'react';
+import { useState, useRef, useMemo, useEffect } from 'react';
 import type { CanvasElement, Scene } from '../types/studio';
 import {clipWindow,editClip,snapClipDelta,type ClipWindow} from '../utils/layerClips';
 import {formatTimecode} from '../utils/timeline';
@@ -6,8 +6,9 @@ type Props={scene:Scene; time:number; selected:string|null; onSeek:(t:number)=>v
 export function LayerTimeline({scene,time,selected,onSeek,onSelect,onUpdate,onDuplicate,onDelete}:Props){
  const [open,setOpen]=useState(false),[zoom,setZoom]=useState(100),[snap,setSnap]=useState(true);
  const [draft,setDraft]=useState<{id:string;window:ClipWindow}|null>(null);
- const drag=useRef<{id:string;x:number;w:ClipWindow;mode:'move'|'start'|'end';next:ClipWindow;sceneId:string}|null>(null);
+ const drag=useRef<{id:string;pointerId:number;x:number;w:ClipWindow;mode:'move'|'start'|'end';next:ClipWindow;sceneId:string}|null>(null);
  const rulerPointer=useRef<number|null>(null);
+ useEffect(()=>{drag.current=null;rulerPointer.current=null;setDraft(null)},[scene.id,open]);
  const duration=Math.max(.001,scene.duration), width=Math.max(360,duration*zoom);
  const elements=useMemo(()=>[...scene.elements].sort((a,b)=>b.zIndex-a.zIndex),[scene.elements]);
  const snapEdges=useMemo(()=>elements.flatMap(el=>{const w=clipWindow(el,duration);return [{id:el.id,time:w.start},{id:el.id,time:w.end}]}),[elements,duration]);
@@ -21,9 +22,9 @@ export function LayerTimeline({scene,time,selected,onSeek,onSelect,onUpdate,onDu
  <div className="w-[170px] shrink-0 flex items-center gap-1 px-2 bg-[#202632]"><button className="truncate flex-1 text-left" onClick={()=>onSelect(el.id)}>{el.label}</button><button title="Visibility" className={button} onClick={()=>onUpdate(el.id,{hidden:!el.hidden})}>{el.hidden?'Off':'On'}</button><button title="Lock" className={button} onClick={()=>onUpdate(el.id,{locked:!el.locked})}>{el.locked?'L':'U'}</button></div>
  <div className="relative" style={{width,backgroundImage:'linear-gradient(to right,#303744 1px,transparent 1px)',backgroundSize:`${width/duration}px 100%`}}>
  <div className={`absolute top-1 h-7 rounded border flex items-center overflow-hidden touch-none ${selected===el.id?'border-[#ff784b] bg-[#61402d]':'border-[#536b80] bg-[#30475b]'} ${el.hidden?'opacity-40':''}`} style={{left:w.start/duration*width,width:Math.max(1,(w.end-w.start)/duration*width)}}
- onPointerDown={e=>{onSelect(el.id); if(el.locked)return; e.preventDefault(); const mode=(e.target as HTMLElement).dataset.edge as 'start'|'end'|undefined;drag.current={id:el.id,x:e.clientX,w,mode:mode||'move',next:w,sceneId:scene.id};e.currentTarget.setPointerCapture(e.pointerId);}}
- onPointerMove={e=>{const d=drag.current;if(!d||d.id!==el.id||d.sceneId!==scene.id)return;let delta=(e.clientX-d.x)/width*duration;if(snap)delta=snapClipDelta(d.w,d.mode,delta,[0,duration,time,...snapEdges.filter(x=>x.id!==el.id).map(x=>x.time)],8/width*duration);d.next=editClip(d.w,d.mode,delta,duration);setDraft({id:el.id,window:d.next});}}
- onPointerUp={()=>{const d=drag.current;drag.current=null;setDraft(null);if(d?.id===el.id&&d.sceneId===scene.id&&(d.next.start!==d.w.start||d.next.end!==d.w.end))onUpdate(el.id,{clipWindow:d.next});}} onPointerCancel={()=>{drag.current=null;setDraft(null)}}>
+ onPointerDown={e=>{if(!e.isPrimary||e.button!==0||drag.current)return;onSelect(el.id); if(el.locked)return; e.preventDefault(); const mode=(e.target as HTMLElement).dataset.edge as 'start'|'end'|undefined;drag.current={id:el.id,pointerId:e.pointerId,x:e.clientX,w,mode:mode||'move',next:w,sceneId:scene.id};e.currentTarget.setPointerCapture(e.pointerId);}}
+ onPointerMove={e=>{const d=drag.current;if(!d||d.pointerId!==e.pointerId||d.id!==el.id||d.sceneId!==scene.id)return;let delta=(e.clientX-d.x)/width*duration;if(snap)delta=snapClipDelta(d.w,d.mode,delta,[0,duration,time,...snapEdges.filter(x=>x.id!==el.id).map(x=>x.time)],8/width*duration);d.next=editClip(d.w,d.mode,delta,duration);setDraft({id:el.id,window:d.next});}}
+ onPointerUp={e=>{const d=drag.current;if(!d||d.pointerId!==e.pointerId)return;drag.current=null;setDraft(null);if(d.id===el.id&&d.sceneId===scene.id&&!el.locked&&(d.next.start!==d.w.start||d.next.end!==d.w.end))onUpdate(el.id,{clipWindow:d.next});}} onPointerCancel={e=>{if(drag.current?.pointerId===e.pointerId){drag.current=null;setDraft(null)}}} onLostPointerCapture={e=>{if(drag.current?.pointerId===e.pointerId){drag.current=null;setDraft(null)}}}>
  <span data-edge="start" className="w-2 h-full shrink-0 bg-white/20 cursor-ew-resize"/><span className="flex-1 truncate px-1 cursor-grab">{el.label}</span><span data-edge="end" className="w-2 h-full shrink-0 bg-white/20 cursor-ew-resize"/></div></div></div>})}
  <div className="absolute top-7 bottom-0 w-px bg-[#ff784b] pointer-events-none z-10" style={{left:170+Math.max(0,Math.min(duration,time))/duration*width}}/>
  </div></div>}

@@ -1,6 +1,8 @@
 import { useState, useMemo } from 'react';
 import {
   ArrowLeftRight,
+  ChevronLeft,
+  ChevronRight,
   AudioWaveform,
   Captions,
   Copy,
@@ -135,7 +137,9 @@ export function TimelineBar({
                 </button>
 
                 {/* Quick Scene Actions */}
-                <div className="flex items-center justify-end gap-1 mt-2 pt-1.5 border-t border-[#252A36]">
+                <div className="flex items-center justify-between gap-1 mt-2 pt-1.5 border-t border-[#252A36]">
+                  <button type="button" disabled={idx===0} onClick={()=>onReorderScenes(idx,idx-1)} aria-label={`Move scene ${scene.title} earlier`} title="Move scene earlier" className="min-w-[28px] min-h-[32px] flex items-center justify-center rounded text-[#CBD5E1] hover:bg-[#2A3142] disabled:opacity-30"><ChevronLeft className="w-4 h-4" aria-hidden="true"/></button>
+                  <button type="button" disabled={idx===scenes.length-1} onClick={()=>onReorderScenes(idx,idx+1)} aria-label={`Move scene ${scene.title} later`} title="Move scene later" className="min-w-[28px] min-h-[32px] flex items-center justify-center rounded text-[#CBD5E1] hover:bg-[#2A3142] disabled:opacity-30"><ChevronRight className="w-4 h-4" aria-hidden="true"/></button>
                   <button
                     type="button"
                     onClick={() => onDuplicateScene(idx)}

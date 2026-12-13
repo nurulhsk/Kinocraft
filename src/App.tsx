@@ -817,12 +817,21 @@ export default function App() {
   }, [activeProject.scenes, activeSceneIndex, mutateActiveProject]);
 
   const handleReorderScenes = useCallback((fromIndex: number, toIndex: number) => {
+    const scenes = activeProject.scenes;
+    if (!Number.isInteger(fromIndex) || !Number.isInteger(toIndex) || fromIndex < 0 || toIndex < 0 || fromIndex >= scenes.length || toIndex >= scenes.length || fromIndex === toIndex) return;
+    const reordered = reorderItems(scenes, fromIndex, toIndex);
     mutateActiveProject((proj) => ({
       ...proj,
       scenes: reorderItems(proj.scenes, fromIndex, toIndex),
     }));
+    setIsPlaying(false);
+    setLayerTimingPreview(0);
+    setPreviewAtTime(false);
     setActiveSceneIndex(toIndex);
-  }, [mutateActiveProject]);
+    setSelectedElementId(null);
+    setFocusedBridgeToIndex(null);
+    setCurrentTime(getSceneStartTime(reordered, toIndex));
+  }, [mutateActiveProject, activeProject.scenes]);
 
   // Audio handlers
   const handleToggleAudioPreview = useCallback((track: AudioTrack) => {
