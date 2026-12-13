@@ -20,3 +20,34 @@ export function whisperChunksToCues(chunks:readonly Chunk[],duration:number,word
  }
  flush();return cues;
 }
+
+/** Normalize model-provided segment boundaries without inventing word-level timings.
+ * Whisper can omit the final end timestamp. In that case bound it by the source duration.
+ * Internal missing ends are bounded by the next segment's valid start, if available.
+ */
+export function whisperSegmentsToCues(chunks:readonly Chunk[],duration:number):SubtitleCue[]{
+ if(!Number.isFinite(duration)||duration<=0||!Array.isArray(chunks))return [];
+ const limit=Math.floor(duration*1000);
+ const cues:SubtitleCue[]=[];
+ let previousEnd=0;
+ for(let i=0;i<chunks.length;i++){
+  const chunk=chunks[i];
+  if(!chunk||typeof chunk.text!=='string'||!Array.isArray(chunk.timestamp))continue;
+  const text=chunk.text.replace(/\s+/gu,' ').trim();
+  if(!text)continue;
+  const [a,b]=chunk.timestamp;
+  if(typeof a!=='number'||!Number.isFinite(a)||a<0)continue;
+  const start=Math.max(previousEnd,Math.round(a*1000));
+  let end:number;
+  if(typeof b==='number'&&Number.isFinite(b))end=Math.round(b*1000);
+  else if(b==null){
+   const next=chunks.slice(i+1).find(c=>Array.isArray(c?.timestamp)&&typeof c.timestamp[0]==='number'&&Number.isFinite(c.timestamp[0])&&c.timestamp[0]>a);
+   end=next?Math.round((next.timestamp as number[])[0]*1000):limit;
+  }else continue;
+  end=Math.min(limit,end);
+  if(end<=start)continue;
+  cues.push({startSec:start/1000,endSec:end/1000,text});
+  previousEnd=end;
+ }
+ return cues;
+}
