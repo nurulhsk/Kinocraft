@@ -89,6 +89,9 @@ jobs:
       - name: Production server crash and authenticated recovery
         if: steps.build.outcome == 'success' && !cancelled()
         run: node scripts/p14-production-recovery.mjs
+      - name: Editor shared-layout crash recovery
+        if: steps.build.outcome == 'success' && !cancelled()
+        run: node scripts/p14-editor-recovery.mjs
       - name: Upload build
         if: steps.build.outcome == 'success' && !cancelled()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
