@@ -1,6 +1,7 @@
 import type { VideoProject } from '../types/studio';
 import { loadVoiceoversFromDb } from './voStorage';
 import { collectBlobReferences } from './mediaReferences';
+import { inspectSnapshotMedia } from './snapshotMedia';
 
 const DB = 'kinocraft_project_store';
 const stableMediaKeys = new Map<string, string>();
@@ -21,11 +22,8 @@ export function releaseUnusedProjectUrls(projects:VideoProject[], history:VideoP
 interface Snapshot { revision?: string; version: 2; projects: VideoProject[]; mediaKeys: string[]; missingKeys: string[] }
 interface LegacySnapshot { revision?: string; version: 1; projects: VideoProject[]; media: Record<string, Blob> }
 export interface SaveResult { missingMedia: number }
-export function missingMediaReferences(projects:unknown, available:ReadonlySet<string>, declaredMissing:readonly string[]=[]):string[] {
-  const missing=new Set(declaredMissing);
-  for (const value of collectBlobReferences(projects)) if (!available.has(value)) missing.add(value);
-  return [...missing];
-}
+export { missingMediaReferences } from './snapshotMedia';
+import { missingMediaReferences } from './snapshotMedia';
 
 function open(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -80,22 +78,25 @@ export async function loadProjects(fromBackup = false, allowMissing = false): Pr
     if (!snapshot) { loadedRevision=revisionOf(current); if (fromBackup) throw new Error('No previous project snapshot is available.'); return null; }
     if (!isValidProjects(snapshot.projects)) throw new Error('Invalid project snapshot; existing data has not been overwritten.');
     const urls = new Map<string, string>();
+    let records: ReadonlyArray<readonly [string, unknown]>;
     if (snapshot.version === 1) {
-      for (const [old, blob] of Object.entries(snapshot.media)) urls.set(old, ownedUrl(blob));
+      if (!snapshot.media || typeof snapshot.media !== 'object' || Array.isArray(snapshot.media)) throw new Error('Invalid legacy project media manifest; existing data has not been overwritten.');
+      records = Object.entries(snapshot.media);
     } else if (snapshot.version === 2) {
-      const records = await Promise.all(snapshot.mediaKeys.map(async key => [key, await read<Blob>('media', key)] as const));
-      const available=new Set(records.filter(([,blob])=>blob instanceof Blob).map(([key])=>key));
-      const missing=missingMediaReferences(snapshot.projects,available,[...(snapshot.missingKeys ?? []), ...records.filter(([,blob])=>!(blob instanceof Blob)).map(([key])=>key)]);
-      if(missing.length && !allowMissing)throw new Error(`${missing.length} referenced media file(s) missing from the ${fromBackup?'backup':'current'} snapshot. Try the previous snapshot; no data has been overwritten.`);
-      for (const [key, blob] of records) {
-        if (!(blob instanceof Blob)) continue;
-        const url = ownedUrl(blob);
-        urls.set(key, url);
-        stableMediaKeys.set(url, key);
-      }
+      if (!Array.isArray(snapshot.mediaKeys) || !snapshot.mediaKeys.every(key=>typeof key==='string') || (snapshot.missingKeys!==undefined && (!Array.isArray(snapshot.missingKeys)||!snapshot.missingKeys.every(key=>typeof key==='string')))) throw new Error('Invalid project media manifest; existing data has not been overwritten.');
+      records = await Promise.all([...new Set(snapshot.mediaKeys)].map(async key => [key, await read<Blob>('media', key)] as const));
     } else throw new Error('Unsupported project snapshot version.');
-    loadedRevision=revisionOf(current);
-    return replaceStrings(snapshot.projects, urls);
+    const {available,missing}=inspectSnapshotMedia(snapshot.projects,records,snapshot.version===2?snapshot.missingKeys??[]:[]);
+    if(missing.length&&!allowMissing)throw new Error(`${missing.length} referenced media file(s) missing from the ${fromBackup?'backup':'current'} snapshot. Try the previous snapshot; no data has been overwritten.`);
+    try {
+      for(const [key,blob] of available){
+        const url=ownedUrl(blob);urls.set(key,url);
+        if(snapshot.version===2)stableMediaKeys.set(url,key);
+      }
+      const projects=replaceStrings(snapshot.projects,urls);
+      loadedRevision=revisionOf(current);
+      return projects;
+    }catch(error){for(const url of urls.values())discardUnpublishedMediaUrl(url);throw error;}
   } finally { db.close(); }
 }
 
@@ -170,8 +171,8 @@ export async function saveProjects(projects: VideoProject[], history: VideoProje
           }
           };
           if(!usable(prior)) {commit(false);return;}
-          if(prior?.version===1){const keys=new Set(Object.entries(prior.media??{}).filter(([,value])=>value instanceof Blob).map(([key])=>key));commit(!missingMediaReferences(prior.projects,keys).length);return;}
-          if(prior?.version!==2){commit(false);return;}
+          if(prior?.version===1){if(!prior.media||typeof prior.media!=='object'||Array.isArray(prior.media)){commit(false);return;}commit(!inspectSnapshotMedia(prior.projects,Object.entries(prior.media)).missing.length);return;}
+          if(prior?.version!==2||!prior.mediaKeys.every(key=>typeof key==='string')){commit(false);return;}
           if(missingMediaReferences(prior.projects,new Set(prior.mediaKeys)).length){commit(false);return;}
           if(!prior.mediaKeys.length){commit(true);return;}
           let remaining=prior.mediaKeys.length, complete=true;
