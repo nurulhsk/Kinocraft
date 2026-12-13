@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {spawn,execFileSync} from 'node:child_process';
 import {once} from 'node:events';
-import {mkdtemp,rm} from 'node:fs/promises';
+import {mkdtemp,rm,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
@@ -49,8 +49,18 @@ try{
  page.on('response',r=>{if(r.url().includes('/api/offline-export')&&r.status()>=400)console.log('Recovery HTTP status:',r.status(),new URL(r.url()).pathname.replace(id,'[session]'));});
  await page.getByRole('button',{name:'Resume export',exact:true}).click();
  try{await page.getByText('Export ready to share',{exact:true}).waitFor({timeout:240000});}catch(e){console.error('Editor recovery status:',await page.getByTestId('export-status-panel').innerText().catch(()=> 'No status panel'));throw e;}
- const download=page.waitForEvent('download');await page.getByRole('link',{name:'Download .mp4'}).click();
- const file=await (await download).path();
+ const file=join(home,'recovered.mp4');
+ const session=await page.evaluate(()=>new Promise((resolve,reject)=>{const r=indexedDB.open('kinocraft-export-recovery',1);r.onerror=()=>reject(r.error);r.onsuccess=()=>{const db=r.result;const q=db.transaction('sessions').objectStore('sessions').get('current');q.onsuccess=()=>{db.close();resolve(q.result);};q.onerror=()=>reject(q.error);};}));
+ const denied=await fetch(origin+'/api/offline-export/'+id+'/download',{headers:{'x-export-token':'invalid'}});
+ assert.ok(!denied.ok);await denied.body?.cancel();
+ await page.exposeFunction('writeRecoveryChunk',async bytes=>writeFile(file,Buffer.from(bytes),{flag:'a'}));
+ await page.evaluate(()=>{window.showSaveFilePicker=async()=>({createWritable:async()=>new WritableStream({write:chunk=>window.writeRecoveryChunk(Array.from(chunk)),close:()=>{window.recoveryStreamComplete=true;}})});});
+ const streamed=page.waitForResponse(r=>r.url().endsWith('/'+id+'/download')&&r.request().method()==='GET'&&r.ok());
+ await page.getByRole('button',{name:'Stream saved video to disk'}).click();
+ const response=await streamed;
+ assert.equal((await response.request().allHeaders())['x-export-token'],session.token);
+ await page.waitForFunction(()=>window.recoveryStreamComplete===true,{},{timeout:240000});
+ console.log('PASS authenticated streaming download and invalid token rejection');
  const info=JSON.parse(execFileSync('ffprobe',['-v','error','-count_packets','-show_streams','-of','json',file],{encoding:'utf8'}));
  assert.equal(Number(info.streams.find(s=>s.codec_type==='video').nb_read_packets),expectedFrames);
  await page.getByRole('button',{name:'Discard saved export',exact:true}).click();
