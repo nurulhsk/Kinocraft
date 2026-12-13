@@ -39,6 +39,7 @@ export function ExportModal({
   const [renderError, setRenderError] = useState<string | null>(null);
   const [exportResult, setExportResult] = useState<{
     url: string;
+    authenticated?:boolean;
     filename: string;
     sizeKb: number;
     extension: string;
@@ -125,9 +126,10 @@ export function ExportModal({
       const filename = `${resume && recovery ? recovery.project.name.toLowerCase().replace(/[^a-z0-9]+/g,'-').slice(0,100) || 'recovered-video' : safeSlug}-${selectedPreset.id}.${result.extension}`;
       const url = 'blob' in result ? URL.createObjectURL(result.blob) : `${result.url}?filename=${encodeURIComponent(filename)}`;
       previousUrlRef.current = 'blob' in result ? url : null;
-      previousDownloadRef.current = 'blob' in result ? null : result.url;
+      previousDownloadRef.current = 'blob' in result || 'authenticated' in result ? null : result.url;
       setExportResult({
         url,
+        authenticated:'authenticated' in result,
         filename,
         sizeKb: Math.max(1, Math.round(('blob' in result ? result.blob.size : result.size) / 1024)),
         extension: result.extension,
@@ -143,9 +145,9 @@ export function ExportModal({
   };
 
   const streamSavedExport = async () => {
-    if(!recovery||!exportResult)return;
+    if(!recovery||!exportResult?.authenticated)return;
     const picker=(window as unknown as {showSaveFilePicker?: (options:{suggestedName:string})=>Promise<{createWritable:()=>Promise<WritableStream<Uint8Array>>}>}).showSaveFilePicker;
-    if(!picker)return;
+    if(!picker){setRenderError('Direct-to-disk downloads require a browser supporting the File System Access API.');return;}
     try{
       const handle=await picker.call(window,{suggestedName:exportResult.filename});
       const response=await fetch('/api/offline-export/'+recovery.id+'/download',{headers:{'x-export-token':recovery.token},cache:'no-store'});
@@ -411,15 +413,14 @@ export function ExportModal({
                       {exportResult.filename} · {exportResult.sizeKb} KB · {dims.width}×{dims.height}
                     </p>
                   </div>
-                  {recovery && 'showSaveFilePicker' in window && <button type="button" onClick={()=>void streamSavedExport()}>Stream saved video to disk</button>}
-                  <a
+                  {exportResult.authenticated ? <button type="button" onClick={()=>void streamSavedExport()}>Stream saved video to disk</button> : <a
                     href={exportResult.url}
                     download={exportResult.filename}
                     className="min-h-[40px] px-4 py-2 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors"
                   >
                     <Download className="w-4 h-4" aria-hidden="true" />
                     <span>Download .{exportResult.extension}</span>
-                  </a>
+                  </a>}
                 </div>
               )}
             </div>
