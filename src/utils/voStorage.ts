@@ -30,58 +30,45 @@ function openVoDb(): Promise<IDBDatabase | null> {
           db.createObjectStore(VO_STORE_NAME, { keyPath: 'id' });
         }
       };
-      req.onsuccess = () => resolve(req.result);
+      let blocked=false;
+      req.onsuccess = () => {if(blocked){req.result.close();return;}req.result.onversionchange=()=>req.result.close();resolve(req.result);};
       req.onerror = () => resolve(null);
+      req.onblocked = () => {blocked=true;resolve(null);};
     } catch {
       resolve(null);
     }
   });
 }
 
-export async function saveVoiceoverToDb(record: StoredVoRecord): Promise<void> {
-  const db = await openVoDb();
-  if (!db) return;
-  try {
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(VO_STORE_NAME, 'readwrite');
-      const store = tx.objectStore(VO_STORE_NAME);
-      store.put(record);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-    });
-
-
-  } catch {
-    // Best-effort persistence
-  } finally {
-    db.close();
-  }
+// Serialize writes so a transcript edit cannot race the original audio upload.
+let writes:Promise<unknown>=Promise.resolve();
+function queueWrite(run:()=>Promise<void>):Promise<void>{
+ const job=writes.catch(()=>{}).then(run);writes=job;return job;
 }
-
-export async function updateVoiceoverTranscriptInDb(id: string, transcript: string): Promise<void> {
-  const db = await openVoDb();
-  if (!db) return;
-  try {
-    await new Promise<void>((resolve) => {
-      const tx = db.transaction(VO_STORE_NAME, 'readwrite');
-      const store = tx.objectStore(VO_STORE_NAME);
-      const getReq = store.get(id);
-      getReq.onsuccess = () => {
-        const existing = getReq.result as StoredVoRecord | undefined;
-        if (existing) {
-          store.put({ ...existing, transcript });
-        }
-      };
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => resolve();
-    });
-  } catch {
-    // Ignore errors
-  } finally {
-    db.close();
-  }
+async function writeVoiceover(run:(store:IDBObjectStore)=>void):Promise<void>{
+ const db=await openVoDb();
+ if(!db)throw Error('Voiceover storage unavailable');
+ try{await new Promise<void>((resolve,reject)=>{
+  const tx=db.transaction(VO_STORE_NAME,'readwrite');
+  tx.oncomplete=()=>resolve();
+  tx.onabort=()=>reject(tx.error??Error('Voiceover save aborted'));
+  tx.onerror=()=>reject(tx.error??Error('Voiceover save failed'));
+  try{run(tx.objectStore(VO_STORE_NAME));}catch(error){tx.abort();reject(error);}
+ });}finally{db.close();}
 }
-
+export function saveVoiceoverToDb(record:StoredVoRecord):Promise<void>{
+ return queueWrite(()=>writeVoiceover(store=>{store.put(record);}));
+}
+export function updateVoiceoverTranscriptInDb(id:string,transcript:string):Promise<void>{
+ return queueWrite(()=>writeVoiceover(store=>{
+  const request=store.get(id);
+  request.onsuccess=()=>{
+   const existing=request.result as StoredVoRecord|undefined;
+   if(existing)store.put({...existing,transcript});
+   else store.transaction.abort();
+  };
+ }));
+}
 export async function loadVoiceoversFromDb(): Promise<StoredVoRecord[]> {
   const db = await openVoDb();
   if (!db) return [];

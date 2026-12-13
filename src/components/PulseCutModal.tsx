@@ -331,6 +331,7 @@ export function PulseCutModal({
           sessionUploadedVoVault.length = 8;
         }
         setUploadedVOs([...sessionUploadedVoVault]);
+        setVoNotice(`Loaded your voiceover "${displayName}" (${formatTimecode(decodedProfile.durationSec)}). Saving to your library…`);
         void saveVoiceoverToDb({
           id: entryId,
           name: displayName,
@@ -339,8 +340,7 @@ export function PulseCutModal({
           durationSec: decodedProfile.durationSec,
           transcript: nextTranscript,
           uploadedAt: Date.now(),
-        });
-        setVoNotice(`Loaded your voiceover "${displayName}" (${formatTimecode(decodedProfile.durationSec)}).`);
+        }).then(()=>{if(retainedAudio.current===nextUrl)setVoNotice(`Loaded your voiceover "${displayName}" (${formatTimecode(decodedProfile.durationSec)}). Saved to your library.`);},error=>{if(retainedAudio.current===nextUrl)setVoNotice('Voiceover available for this session, but library save failed: '+String(error));});
       }
     } catch (err) {
       const msg =
@@ -365,7 +365,7 @@ export function PulseCutModal({
     if (match) {
       match.transcript = nextVal;
       setUploadedVOs([...sessionUploadedVoVault]);
-      void updateVoiceoverTranscriptInDb(match.id, nextVal);
+      void updateVoiceoverTranscriptInDb(match.id, nextVal).catch(error=>{if(retainedAudio.current===match.audioUrl)setVoNotice('Transcript library save failed: '+String(error));});
     }
   };
 
@@ -375,9 +375,9 @@ export function PulseCutModal({
 
     const hydrateAndSync = async () => {
       if (!voDbHydrated) {
-        voDbHydrated = true;
         const stored = await loadVoiceoversFromDb();
         if (cancelled) return;
+        voDbHydrated = true;
         for (const rec of stored) {
           if (!sessionUploadedVoVault.some((v) => v.id === rec.id)) {
             sessionUploadedVoVault.push({
@@ -408,7 +408,7 @@ export function PulseCutModal({
       }
     };
 
-    void hydrateAndSync();
+    void hydrateAndSync().catch(error=>{if(!cancelled)setVoNotice('Could not load saved voiceovers: '+String(error));});
     return () => {
       cancelled = true;
     };

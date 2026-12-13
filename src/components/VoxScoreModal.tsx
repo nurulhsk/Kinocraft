@@ -23,6 +23,7 @@ import type {
 } from '../types/studio';
 import { formatTimecode, getTotalDuration } from '../utils/timeline';
 import { voiceoverPlayer } from '../utils/voiceoverPlayer';
+import { UnifiedSync } from '../utils/unifiedSync';
 import {
   applyVoxScoreProfile,
   computeVoxScoreReactionAtTime,
@@ -79,7 +80,7 @@ export function VoxScoreModal({
   const [previewTime, setPreviewTime] = useState(0);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const rafRef = useRef<number | null>(null);
-  const lastFrameRef = useRef<number>(0);
+  const [previewNotice,setPreviewNotice]=useState('');
 
   // Sync draft when modal opens
   useEffect(() => {
@@ -87,10 +88,8 @@ export function VoxScoreModal({
       setDraft(config);
       setIsPreviewPlaying(false);
       setPreviewTime(Math.min(2.0, getTotalDuration(scenes) * 0.25));
+      setPreviewNotice('');
     } else {
-      voxScoreEngine.stop();
-      voiceoverPlayer.pause();
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
       setIsPreviewPlaying(false);
     }
   }, [isOpen, config, scenes]);
@@ -126,70 +125,54 @@ export function VoxScoreModal({
 
   // Live simultaneous Voiceover + Reactive Background Music preview engine
   useEffect(() => {
-    if (!isOpen || !isPreviewPlaying) {
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
-      voxScoreEngine.stop();
-      voiceoverPlayer.pause();
-      return;
-    }
-
+    if (!isOpen || !isPreviewPlaying) return;
     const startAt = previewTime >= totalDuration - 0.1 ? 0 : previewTime;
-    const initReaction = computeVoxScoreReactionAtTime({
-      config: draftRef.current,
-      envelope: envelopeRef.current,
-      timeSec: startAt,
-      totalDurationSec: totalDuration,
+    const voiceUrl = voiceover?.audioUrl && startAt < voiceover.durationSec ? voiceover.audioUrl : undefined;
+    const sync = new UnifiedSync(startAt, performance.now(), Boolean(voiceUrl));
+    let live=true, pending=Boolean(voiceUrl), failed=false, musicStarted=false, lastCommit=0;
+    let simTime=startAt;
+    setPreviewNotice('');
+    const reactionAt=(timeSec:number)=>computeVoxScoreReactionAtTime({
+      config:draftRef.current,envelope:envelopeRef.current,timeSec,totalDurationSec:totalDuration,
     });
-
-    if (draftRef.current.enabled) {
-      if (draftRef.current.source === 'custom' && draftRef.current.customAudioUrl) {
-        voxScoreEngine.startCustomAudio(draftRef.current.customAudioUrl, startAt, initReaction);
-      } else if (selectedLibraryTrack) {
-        voxScoreEngine.startLibraryTrack(selectedLibraryTrack, initReaction);
-      }
-    }
-
-    if (voiceover?.audioUrl) {
-      voiceoverPlayer.play(voiceover.audioUrl, startAt, 1, false);
-    }
-
-    let simTime = startAt;
-    let lastCommit = 0;
-    lastFrameRef.current = performance.now();
-
-    const tick = (now: number) => {
-      const dt = Math.min(0.1, (now - lastFrameRef.current) / 1000);
-      lastFrameRef.current = now;
-      simTime += dt;
-
-      if (simTime >= totalDuration) {
-        setPreviewTime(0);
-        setIsPreviewPlaying(false);
-        voxScoreEngine.stop();
-        voiceoverPlayer.stop();
-        return;
-      }
-
-      const reaction = computeVoxScoreReactionAtTime({
-        config: draftRef.current,
-        envelope: envelopeRef.current,
-        timeSec: simTime,
-        totalDurationSec: totalDuration,
-      });
-      voxScoreEngine.updateReaction(reaction);
-
-      if (now - lastCommit >= 45) {
-        lastCommit = now;
-        setPreviewTime(simTime);
-      }
-      rafRef.current = requestAnimationFrame(tick);
+    const startMusic=(time:number)=>{
+      if(!draftRef.current.enabled)return;
+      const reaction=reactionAt(time);
+      if(draftRef.current.source==='custom'){
+        if(draftRef.current.customAudioUrl)voxScoreEngine.startCustomAudio(draftRef.current.customAudioUrl,time,reaction);
+      }else if(selectedLibraryTrack)voxScoreEngine.startLibraryTrack(selectedLibraryTrack,reaction,time,undefined,true);
     };
-
-    rafRef.current = requestAnimationFrame(tick);
-    return () => {
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
-      voxScoreEngine.stop();
-      voiceoverPlayer.pause();
+    if(voiceUrl)voiceoverPlayer.play(voiceUrl,startAt,1,false,true).then(()=>{if(live)pending=false;},()=>{if(live){pending=false;failed=true;}});
+    const tick=(now:number)=>{
+      if(!live)return;
+      const sample=sync.sample(now,voiceUrl?(failed?{state:'failed',time:simTime}:pending?{state:'buffering',time:simTime}:voiceoverPlayer.syncState(voiceUrl)):undefined);
+      if(sample.state==='failed'){
+        setPreviewNotice('Narration playback failed or timed out. Check the audio and try again.');
+        setIsPreviewPlaying(false);voxScoreEngine.stop();voiceoverPlayer.pause();return;
+      }
+      if(sample.state==='buffering'){
+        if(musicStarted){voxScoreEngine.stop();musicStarted=false;}
+        setPreviewNotice('Waiting for narration audio…');
+        rafRef.current=requestAnimationFrame(tick);return;
+      }
+      simTime=sample.time;
+      if(simTime>=totalDuration){
+        setPreviewTime(0);setIsPreviewPlaying(false);voxScoreEngine.stop();voiceoverPlayer.stop();return;
+      }
+      if(!musicStarted){
+        try{startMusic(simTime);musicStarted=true;setPreviewNotice('');}
+        catch(error){setPreviewNotice('Music preview failed: '+String(error));setIsPreviewPlaying(false);return;}
+      }
+      voxScoreEngine.updateReaction(reactionAt(simTime));
+      voxScoreEngine.syncProjectTime(simTime);
+      if(now-lastCommit>=45){lastCommit=now;setPreviewTime(simTime);}
+      rafRef.current=requestAnimationFrame(tick);
+    };
+    rafRef.current=requestAnimationFrame(tick);
+    return ()=>{
+      live=false;
+      if(rafRef.current!==null)cancelAnimationFrame(rafRef.current);
+      rafRef.current=null;voxScoreEngine.stop();voiceoverPlayer.pause();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
@@ -201,13 +184,16 @@ export function VoxScoreModal({
     draft.enabled,
     totalDuration,
     voiceover?.audioUrl,
+    voiceover?.durationSec,
   ]);
 
   if (!isOpen) return null;
 
   const handleUploadCustomMusic = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value='';
     if (!file) return;
+    if(!file.size){setPreviewNotice('Audio file is empty.');return;}
     const blobUrl = createManagedMediaUrl(file);
     setDraft((prev) => ({
       ...prev,
@@ -355,6 +341,7 @@ export function VoxScoreModal({
               </div>
             </div>
 
+            {previewNotice&&<p role="status" className="text-xs text-amber-300">{previewNotice}</p>}
             {/* Interactive Scrubbable Automation Graph */}
             <div
               role="slider"
@@ -363,12 +350,13 @@ export function VoxScoreModal({
               aria-valuemin={0}
               aria-valuemax={Number(totalDuration.toFixed(1))}
               aria-valuenow={Number(previewTime.toFixed(1))}
+              onKeyDown={e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();setIsPreviewPlaying(false);setPreviewTime(t=>e.key==='Home'?0:e.key==='End'?totalDuration:Math.max(0,Math.min(totalDuration,t+(e.key==='ArrowLeft'?-1:1))));}}
               onClick={(e) => {
                 const rect = e.currentTarget.getBoundingClientRect();
                 const pct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
                 const nextSec = pct * totalDuration;
+                setIsPreviewPlaying(false);
                 setPreviewTime(nextSec);
-                if (voiceover?.audioUrl) voiceoverPlayer.seek(nextSec);
               }}
               className="relative h-28 rounded-lg bg-[#090B10] border border-[#1E2432] overflow-hidden cursor-pointer select-none"
             >

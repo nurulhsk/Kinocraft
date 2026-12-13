@@ -14,7 +14,7 @@ class StudioAudioSynth {
       this.ctx = new AudioCtx();
     }
     if (this.ctx.state === 'suspended') {
-      void this.ctx.resume();
+      void this.ctx.resume().catch(()=>{});
     }
     return this.ctx;
   }
@@ -22,7 +22,7 @@ class StudioAudioSynth {
   public start(track: AudioTrack, volume = 0.5): void {
     this.stop();
     const ctx = this.ensureContext();
-    if (!ctx) return;
+    if (!ctx || !Number.isFinite(volume) || volume<=0 || !Number.isFinite(track.bpm) || track.bpm<=0 || !track.notes.length || track.notes.some(n=>!Number.isFinite(n)||n<=0)) return;
 
     this.activeTrackId = track.id;
     this.step = 0;
@@ -48,6 +48,7 @@ class StudioAudioSynth {
       gain.connect(this.ctx.destination);
       osc.start(now);
       osc.stop(now + intervalMs / 1000);
+      osc.onended=()=>{osc.disconnect();gain.disconnect();};
     };
 
     playNote();
