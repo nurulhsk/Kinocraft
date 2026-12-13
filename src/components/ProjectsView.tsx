@@ -51,7 +51,7 @@ export function ProjectsView({
               Your Explainer Projects
             </h1>
             <p className="text-sm md:text-base text-[#9AA3B2]">
-              All edits are saved locally on your device. Reopen any draft, duplicate for a new aspect ratio, or start fresh.
+              Projects are stored in this browser on your device. Check autosave status before leaving and download a backup to protect important work.
             </p>
           </div>
           <button

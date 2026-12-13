@@ -35,9 +35,14 @@ function open(): Promise<IDBDatabase> {
       if (!db.objectStoreNames.contains('snapshots')) db.createObjectStore('snapshots');
       if (!db.objectStoreNames.contains('media')) db.createObjectStore('media');
     };
-    req.onsuccess = () => { req.result.onversionchange = () => req.result.close(); resolve(req.result); };
+    let blocked = false;
+    req.onsuccess = () => {
+      if (blocked) { req.result.close(); return; }
+      req.result.onversionchange = () => req.result.close();
+      resolve(req.result);
+    };
     req.onerror = () => reject(req.error);
-    req.onblocked = () => reject(new Error('Close other Kinocraft tabs and reload to unblock project storage.'));
+    req.onblocked = () => { blocked = true; reject(new Error('Close other Kinocraft tabs and reload to unblock project storage.')); };
   });
 }
 /** Check existing media keys in one transaction without loading large Blobs. */

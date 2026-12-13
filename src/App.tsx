@@ -16,6 +16,7 @@ import { smartBridgeProject } from './utils/smartBridge';
 import { LayerTimeline } from './components/LayerTimeline';
 import { canPatchLayer } from './utils/stability';
 import { loadProjects, recoverLegacyVoiceovers, saveProjects, releaseUnusedProjectUrls, createManagedMediaUrl } from './utils/projectStore';
+import { createSaveTrigger, shouldWarnBeforeLeaving } from './utils/autosaveLifecycle';
 import { lazy, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { Layers, PlusSquare, SlidersHorizontal, X } from 'lucide-react';
 import { AssetDock } from './components/AssetDock';
@@ -208,12 +209,23 @@ export default function App() {
     if (!storageReady) return;
     setSaveStatus('Saving…');
     let live = true;
-    const timer = window.setTimeout(() => {
+    const trigger = createSaveTrigger(() => {
       const job = saveQueue.current.catch(() => {}).then(() => saveProjects(projects, [...pastHistory, ...futureHistory]));
       saveQueue.current = job;
       job.then(result => { if (live) { lastSavedMedia.current = result.missingMedia ? null : {projects, past:pastHistory, future:futureHistory}; setSaveStatus(result.missingMedia ? `Project data saved; ${result.missingMedia} missing media file(s). Reattach expired imports.` : 'Saved locally'); } }, error => { if (live) setSaveStatus(`NOT SAVED: ${String(error)}`); });
-    }, 250);
-    return () => { live = false; window.clearTimeout(timer); };
+    });
+    const timer = window.setTimeout(trigger.flush, 250);
+    const onVisibility = () => { if (document.visibilityState === 'hidden') trigger.flush(); };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', trigger.flush);
+    if (document.visibilityState === 'hidden') trigger.flush();
+    return () => {
+      live = false;
+      trigger.cancel();
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', trigger.flush);
+    };
   }, [projects, storageReady, saveAttempt, pastHistory, futureHistory]);
 
   useEffect(() => {
@@ -222,7 +234,8 @@ export default function App() {
   },[mediaInUse,saveStatus,projects,pastHistory,futureHistory]);
 
   useEffect(() => {
-    const warn = (event: BeforeUnloadEvent) => { if (saveStatus === 'Saving…' || saveStatus.startsWith('NOT SAVED')) { event.preventDefault(); event.returnValue = ''; } };
+    if (!shouldWarnBeforeLeaving(saveStatus)) return;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ''; };
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   }, [saveStatus]);
@@ -1090,6 +1103,8 @@ export default function App() {
         onSelectView={selectView}
         onOpenExport={openExport}
       />
+
+      {activeView !== 'editor' && <div role="status" className="shrink-0 px-4 py-2 text-xs bg-[#191D26] border-b border-[#252A36] flex flex-wrap items-center gap-3"><span className={shouldWarnBeforeLeaving(saveStatus)?'text-amber-300':'text-[#CBD5E1]'}>{saveStatus}</span>{saveStatus.startsWith('NOT SAVED') && <button type="button" className="underline text-[#FF946E]" onClick={retrySave}>Retry save</button>}</div>}
 
       {/* Main Studio Views */}
       {activeView === 'editor' && (
