@@ -2,7 +2,7 @@ import { shouldIgnoreEditorShortcut } from './utils/editorShortcuts';
 import {directPulseMusic} from './utils/pulseMusicDirection';
 import {planPulseEmotion} from './utils/pulseEmotion';
 import { recordPulseCorrection } from './utils/pulsePreferences';
-import { createProjectHistory, projectHistoryReducer } from './utils/projectHistory';
+import { createProjectHistory, projectHistoryReducer, undoTarget, redoTarget } from './utils/projectHistory';
 import { PreviewPacer, parsePreviewProfile, type PreviewProfile } from './utils/previewPerformance';
 import { DeferredStudio } from './components/DeferredStudio';
 import { StudioLauncher } from './components/StudioLauncher';
@@ -489,8 +489,20 @@ export default function App() {
   const sceneLocalTime = Math.max(0, currentTime - sceneStartSec);
 
   // Undo / Redo handlers
-  const handleUndo = () => dispatchProject({type:'undo',id:activeProject.id});
-  const handleRedo = () => dispatchProject({type:'redo',id:activeProject.id});
+  const focusScene = useCallback((scenes:Scene[],index:number) => {
+    setIsPlaying(false);setPreviewingAudioId(null);setLayerTimingPreview(0);setPreviewAtTime(false);
+    setActiveSceneIndex(index);setSelectedElementId(null);setFocusedBridgeToIndex(null);
+    setCurrentTime(getSceneStartTime(scenes,index));
+  },[]);
+  const applyHistory = (type:'undo'|'redo') => {
+    const target=(type==='undo'?undoTarget:redoTarget)(projectState,activeProject.id);
+    if(!target||!target.scenes.length)return;
+    const sameScene=target.scenes.findIndex(s=>s.id===activeScene.id);
+    dispatchProject({type,id:activeProject.id});
+    focusScene(target.scenes,sameScene>=0?sameScene:Math.min(safeSceneIndex,target.scenes.length-1));
+  };
+  const handleUndo=()=>applyHistory('undo');
+  const handleRedo=()=>applyHistory('redo');
 
   // Add library asset to current scene (either tapped or dropped at x,y)
   const addLibraryAssetToScene = useCallback(
@@ -814,12 +826,9 @@ export default function App() {
       ...proj,
       scenes: [...proj.scenes, newScene],
     }));
-    const newIndex = activeProject.scenes.length;
-    setActiveSceneIndex(newIndex);
-    setSelectedElementId(null);
-    setCurrentTime(totalDuration);
+    focusScene([...activeProject.scenes,newScene],activeProject.scenes.length);
     showToast(`Added Scene ${num}`);
-  }, [activeProject.scenes, mutateActiveProject, totalDuration, showToast]);
+  }, [activeProject.scenes, mutateActiveProject, focusScene, showToast]);
 
   const handleDuplicateScene = useCallback((index: number) => {
     const source = activeProject.scenes[index];
@@ -836,20 +845,17 @@ export default function App() {
       next.splice(index + 1, 0, clone);
       return { ...proj, scenes: next };
     });
-    setActiveSceneIndex(index + 1);
-    setSelectedElementId(null);
-  }, [activeProject.scenes, mutateActiveProject]);
+    const next=[...activeProject.scenes];next.splice(index+1,0,clone);
+    focusScene(next,index+1);
+  }, [activeProject.scenes, mutateActiveProject, focusScene]);
 
   const handleDeleteScene = useCallback((index: number) => {
-    if (activeProject.scenes.length <= 1) return;
-    mutateActiveProject((proj) => ({
-      ...proj,
-      scenes: proj.scenes.filter((_, idx) => idx !== index),
-    }));
-    const nextIdx = Math.max(0, Math.min(activeSceneIndex, activeProject.scenes.length - 2));
-    setActiveSceneIndex(nextIdx);
-    setSelectedElementId(null);
-  }, [activeProject.scenes, activeSceneIndex, mutateActiveProject]);
+    if(activeProject.scenes.length<=1||!Number.isInteger(index)||index<0||index>=activeProject.scenes.length)return;
+    const next=activeProject.scenes.filter((_,idx)=>idx!==index);
+    const sameScene=next.findIndex(s=>s.id===activeScene.id);
+    mutateActiveProject(proj=>({...proj,scenes:proj.scenes.filter((_,idx)=>idx!==index)}));
+    focusScene(next,sameScene>=0?sameScene:Math.min(index,next.length-1));
+  }, [activeProject.scenes, activeScene.id, mutateActiveProject, focusScene]);
 
   const handleReorderScenes = useCallback((fromIndex: number, toIndex: number) => {
     const scenes = activeProject.scenes;
@@ -922,7 +928,6 @@ export default function App() {
     setSelectedElementId(null);
     setCurrentTime(0);
     setIsPlaying(false);
-    dispatchProject({type:'reset'});
     setActiveView('editor');
     showToast(`Loaded "${template.name}" into Editor`);
   };
@@ -935,7 +940,6 @@ export default function App() {
     setSelectedElementId(null);
     setCurrentTime(0);
     setIsPlaying(false);
-    dispatchProject({type:'reset'});
     setActiveView('editor');
     showToast('Started a new blank video');
   };
@@ -946,7 +950,6 @@ export default function App() {
     setSelectedElementId(null);
     setCurrentTime(0);
     setIsPlaying(false);
-    dispatchProject({type:'reset'});
     setActiveView('editor');
   };
 
@@ -977,8 +980,7 @@ export default function App() {
     setProjects(remaining);
     if (activeProjectId === projectId) {
       setActiveProjectId(remaining[0].id);
-      dispatchProject({type:'reset'});
-      setIsPlaying(false);
+        setIsPlaying(false);
       setCurrentTime(0);
       setActiveSceneIndex(0);
       setSelectedElementId(null);
@@ -1135,7 +1137,7 @@ export default function App() {
           <StudioLauncher
             projectName={activeProject.name}
             onBackToProjects={()=>selectView('projects')}
-            onRenameProject={name=>mutateActiveProject(p=>({...p,name}),false)}
+            onRenameProject={name=>dispatchProject({type:'rename',id:activeProject.id,name})}
             onExport={openExport}
             previewProfile={previewProfile}
             onPreviewProfileChange={changePreviewProfile}
@@ -1181,11 +1183,11 @@ export default function App() {
               showCaptions={activeProject.showCaptions}
               captionStyle={activeCaptionStyle}
               selectedElementId={selectedElementId}
-              canUndo={pastHistory.length > 0}
-              canRedo={futureHistory.length > 0}
+              canUndo={Boolean(undoTarget(projectState,activeProject.id))}
+              canRedo={Boolean(redoTarget(projectState,activeProject.id))}
               customAssets={customAssets}
               onChangeProjectName={(name) =>
-                mutateActiveProject((p) => ({ ...p, name }), false)
+                dispatchProject({type:'rename',id:activeProject.id,name})
               }
               onChangeAspectRatio={(ratio: AspectRatio) =>
                 mutateActiveProject((p) => ({ ...p, aspectRatio: ratio }))

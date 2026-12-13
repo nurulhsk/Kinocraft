@@ -3,10 +3,15 @@ export interface ProjectHistory { projects: VideoProject[]; past: VideoProject[]
 export type ProjectAction =
  | {type:'replace'; update: VideoProject[] | ((previous:VideoProject[])=>VideoProject[])}
  | {type:'reset'}
+ | {type:'rename'; id:string; name:string}
  | {type:'edit'; id:string; update:(project:VideoProject)=>VideoProject; record:boolean}
  | {type:'undo'|'redo'; id:string};
+const LIMIT=25;
 export function createProjectHistory(projects:VideoProject[]):ProjectHistory {return {projects,past:[],future:[]};}
-/** One atomic state transition; no nested React setters or external effects. */
+export function undoTarget(state:ProjectHistory,id:string):VideoProject|undefined {for(let i=state.past.length-1;i>=0;i--)if(state.past[i].id===id)return state.past[i];}
+export function redoTarget(state:ProjectHistory,id:string):VideoProject|undefined {return state.future.find(p=>p.id===id);}
+function removeAt<T>(items:T[],i:number):T[]{return items.filter((_,index)=>index!==i);}
+/** Project histories remain isolated, with a global 25-entry cap per stack. */
 export function projectHistoryReducer(state:ProjectHistory,action:ProjectAction):ProjectHistory {
  if(action.type==='reset')return {...state,past:[],future:[]};
  if(action.type==='replace') {
@@ -17,17 +22,22 @@ export function projectHistoryReducer(state:ProjectHistory,action:ProjectAction)
  const current=state.projects.find(p=>p.id===action.id);
  if(!current)return state;
  const replace=(project:VideoProject)=>state.projects.map(p=>p.id===action.id?project:p);
+ if(action.type==='rename'){
+  if(current.name===action.name)return state;
+  const rename=(p:VideoProject)=>p.id===current.id?{...p,name:action.name}:p;
+  return {projects:replace({...current,name:action.name,updatedAt:'Just now'}),past:state.past.map(rename),future:state.future.map(rename)};
+ }
  if(action.type==='edit') {
   const updated=action.update(current);
   if(updated===current)return state;
-  return {projects:replace({...updated,id:current.id,updatedAt:'Just now'}),past:action.record?[...state.past.filter(p=>p.id===current.id).slice(-24),current]:state.past,future:action.record?[]:state.future};
+  return {projects:replace({...updated,id:current.id,updatedAt:'Just now'}),past:action.record?[...state.past,current].slice(-LIMIT):state.past,future:state.future.filter(p=>p.id!==current.id)};
  }
  if(action.type==='undo') {
-  const previous=state.past.at(-1);
-  if(!previous||previous.id!==current.id)return state;
-  return {projects:replace(previous),past:state.past.slice(0,-1),future:[current,...state.future.filter(p=>p.id===current.id).slice(0,24)]};
+  const previous=undoTarget(state,current.id);
+  if(!previous)return state;
+  return {projects:replace(previous),past:removeAt(state.past,state.past.lastIndexOf(previous)),future:[current,...state.future].slice(0,LIMIT)};
  }
- const next=state.future[0];
- if(!next||next.id!==current.id)return state;
- return {projects:replace(next),past:[...state.past.filter(p=>p.id===current.id).slice(-24),current],future:state.future.slice(1)};
+ const next=redoTarget(state,current.id);
+ if(!next)return state;
+ return {projects:replace(next),past:[...state.past,current].slice(-LIMIT),future:removeAt(state.future,state.future.indexOf(next))};
 }
