@@ -1,3 +1,6 @@
+import {mkdtemp,writeFile,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import {startTreeMonitor} from './process-tree-memory.mjs';
 import assert from 'node:assert/strict';
 import { request } from 'node:http';
@@ -13,7 +16,7 @@ const origin = 'http://127.0.0.1:43147';
 const server = spawn(process.execPath, ['--import','tsx','server.ts','--production'], {
   env: {...process.env, PORT:'43147'}, stdio:'inherit', windowsHide:true
 });
-let browser;
+let browser, parityDir;
 const treeMonitor=startTreeMonitor();
 const ids = [];
 const api = async (path, options, status=200) => {
@@ -153,8 +156,10 @@ try {
   const receipt=await (await api(base+'/finish',{method:'POST'})).json();
   const download=await api(receipt.downloadUrl+'?filename=..%2Fsecret.mp4');
   assert.match(download.headers.get('content-disposition'),/video\.mp4/);
-  const video=Buffer.from(await download.arrayBuffer());
-  const decoded=execFileSync('ffmpeg',['-v','error','-i','pipe:0','-frames:v','1','-f','image2pipe','-c:v','png','-threads','1','pipe:1'],{input:video,maxBuffer:8*1024*1024});
+  parityDir=await mkdtemp(join(tmpdir(),'kino-parity-'));
+  const videoFile=join(parityDir,'output.mp4');
+  await writeFile(videoFile,Buffer.from(await download.arrayBuffer()));
+  const decoded=execFileSync('ffmpeg',['-v','error','-i',videoFile,'-frames:v','1','-f','image2pipe','-c:v','png','-threads','1','pipe:1'],{maxBuffer:8*1024*1024});
   const pixels=async b=>sharp(b).removeAlpha().raw().toBuffer();
   const a=await pixels(reference),b=await pixels(decoded);
   assert.equal(a.length,b.length);
@@ -162,7 +167,7 @@ try {
   assert.ok(error/a.length<5,'Shared stage mean pixel error: '+error/a.length);
   console.log('PASS shared-stage to encoded-frame parity; MAE='+error/a.length);
   if(extended){
-    const second=execFileSync('ffmpeg',['-v','error','-i','pipe:0','-vf','select=eq(n\\,36)','-frames:v','1','-f','image2pipe','-c:v','png','-threads','1','pipe:1'],{input:video,maxBuffer:8*1024*1024});
+    const second=execFileSync('ffmpeg',['-v','error','-i',videoFile,'-vf','select=eq(n\\,36)','-frames:v','1','-f','image2pipe','-c:v','png','-threads','1','pipe:1'],{maxBuffer:8*1024*1024});
     const x=await pixels(secondReference),y=await pixels(second);
     assert.equal(x.length,y.length);
     let delta=0;for(let i=0;i<x.length;i++)delta+=Math.abs(x[i]-y[i]);
@@ -173,9 +178,10 @@ try {
     const last=fixture.project.scenes.length-0.5;
     await stage.evaluate(t=>window.kinocraftOfflineStage.frame(t),last);
     const expected=await pixels(await stage.screenshot());
-    const actual=await pixels(execFileSync('ffmpeg',['-v','error','-i','pipe:0','-vf','select=eq(n\\\\,'+Math.floor(last*24)+')','-frames:v','1','-f','image2pipe','-c:v','png','-threads','1','pipe:1'],{input:video,maxBuffer:8*1024*1024}));
+    const actual=await pixels(execFileSync('ffmpeg',['-v','error','-i',videoFile,'-vf','select=eq(n\\,'+Math.floor(last*24)+')','-frames:v','1','-f','image2pipe','-c:v','png','-threads','1','pipe:1'],{maxBuffer:8*1024*1024}));
     assert.equal(expected.length,actual.length);let delta=0;for(let i=0;i<expected.length;i++)delta+=Math.abs(expected[i]-actual[i]);assert.ok(delta/expected.length<5,'Animated final scene parity');console.log('PASS animated multi-scene final frame parity');
   }
+  await rm(parityDir,{recursive:true,force:true});parityDir=undefined;
   await api(base,{method:'DELETE'});
   // Sustained encoder test: synthetic alternating visual and audio markers.
   const seconds=Number(process.env.KINOCRAFT_TEST_SECONDS||60),fps=24;
@@ -227,5 +233,5 @@ try {
   }finally{clearInterval(sampler);await job.dispose();assert.equal(existsSync(job.dir),false,'Encoder temporary directory must be removed');}
 }finally{
   for(const id of ids)await fetch(origin+'/api/offline-export/'+id,{method:'DELETE'}).catch(()=>{});
-  try{const metrics=await treeMonitor.stop();console.log('Process tree memory:',JSON.stringify(metrics));}finally{await browser?.close();server.kill();}
+  try{const metrics=await treeMonitor.stop();console.log('Process tree memory:',JSON.stringify(metrics));}finally{try{await browser?.close();}finally{server.kill();if(parityDir)await rm(parityDir,{recursive:true,force:true});}}
 }
