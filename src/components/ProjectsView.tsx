@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Copy, FolderOpen, Plus, Search, Trash2 } from 'lucide-react';
 import {buildProjectBackup,restoreProjectBackup} from '../utils/projectBackup';
 import type { VideoProject } from '../types/studio';
@@ -25,9 +25,10 @@ export function ProjectsView({
 }: ProjectsViewProps) {
   const [query, setQuery] = useState('');
   const [backupBusy,setBackupBusy]=useState(false);
+  const backupLock=useRef(false);
   const [backupStatus,setBackupStatus]=useState('');
-  async function backup(project:VideoProject){setBackupBusy(true);setBackupStatus('Preparing portable backup…');try{const {blob,remoteCount}=await buildProjectBackup(project);const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=(project.name.replace(/[^\p{L}\p{N} _-]/gu,'_').slice(0,80)||'project')+'.kinocraft.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);setBackupStatus('Backup prepared. Check your downloads.'+(remoteCount?' External URLs remain linked, not embedded.':''));}catch(e){setBackupStatus(String(e));}finally{setBackupBusy(false);}}
-  async function restore(file:File){setBackupBusy(true);setBackupStatus('Checking backup…');try{const p=await restoreProjectBackup(file);onRestoreProject(p);setBackupStatus('Restored as a separate project. Check autosave status.');}catch(e){setBackupStatus(String(e));}finally{setBackupBusy(false);}}
+  async function backup(project:VideoProject){if(backupLock.current)return;backupLock.current=true;setBackupBusy(true);setBackupStatus('Preparing portable backup…');try{const {blob,remoteCount}=await buildProjectBackup(project);const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=(project.name.replace(/[^\p{L}\p{N} _-]/gu,'_').slice(0,80)||'project')+'.kinocraft.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);setBackupStatus('Backup prepared. Check your downloads.'+(remoteCount?' External URLs remain linked, not embedded.':''));}catch(e){setBackupStatus(String(e));}finally{backupLock.current=false;setBackupBusy(false);}}
+  async function restore(file:File){if(backupLock.current)return;backupLock.current=true;setBackupBusy(true);setBackupStatus('Checking backup…');try{const p=await restoreProjectBackup(file);onRestoreProject(p);setBackupStatus('Restored as a separate project. Check autosave status.');}catch(e){setBackupStatus(String(e));}finally{backupLock.current=false;setBackupBusy(false);}}
 
 
   const filtered = useMemo(() => {
@@ -191,7 +192,7 @@ export function ProjectsView({
                       <button
                         type="button"
                         onClick={() => onDeleteProject(proj.id)}
-                        disabled={projects.length <= 1}
+                        disabled={backupBusy || projects.length <= 1}
                         aria-label={`Delete ${proj.name}`}
                         className="min-w-[40px] min-h-[40px] rounded-lg bg-[#1D222D] hover:bg-[#DC2626] disabled:opacity-30 disabled:cursor-not-allowed text-[#CBD5E1] hover:text-white flex items-center justify-center cursor-pointer transition-colors"
                       >
