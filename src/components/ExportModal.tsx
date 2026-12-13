@@ -122,7 +122,7 @@ export function ExportModal({
       if (previousUrlRef.current) {
         URL.revokeObjectURL(previousUrlRef.current);
       }
-      const filename = `${safeSlug}-${selectedPreset.id}.${result.extension}`;
+      const filename = `${resume && recovery ? recovery.project.name.toLowerCase().replace(/[^a-z0-9]+/g,'-').slice(0,100) || 'recovered-video' : safeSlug}-${selectedPreset.id}.${result.extension}`;
       const url = 'blob' in result ? URL.createObjectURL(result.blob) : `${result.url}?filename=${encodeURIComponent(filename)}`;
       previousUrlRef.current = 'blob' in result ? url : null;
       previousDownloadRef.current = 'blob' in result ? null : result.url;
@@ -427,7 +427,7 @@ export function ExportModal({
 
           <button
             type="button"
-            disabled={rendering}
+            disabled={rendering||!!recovery}
             onClick={()=>void handleRenderVideo()}
             className="min-h-[42px] px-5 py-2 rounded-lg bg-[#FF5722] hover:bg-[#FF6B3D] disabled:opacity-60 text-white text-sm font-semibold inline-flex items-center gap-2 whitespace-nowrap cursor-pointer transition-colors"
           >
