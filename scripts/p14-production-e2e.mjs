@@ -126,6 +126,13 @@ try {
     fixture.project.scenes[0].elements=[{...layer,id:'arrow1'},{...layer,id:'arrow2',x:50,y:50,rotation:45,zIndex:2,color:'#ffcc00'}];
     fixture.project.scenes.push({...fixture.project.scenes[0],id:'s2',title:'Second scene',backgroundColor:'#663399',elements:[{...layer,id:'arrow3',x:35,y:35,rotation:90}]});
   }
+  if(process.env.KINOCRAFT_ANIMATED==='1'){
+    const base=fixture.project.scenes[0].elements[0];
+    for(let n=0;n<6;n++){
+      const scene={...fixture.project.scenes[0],id:'animated-'+n,title:'Animated chapter '+n,backgroundColor:n%2?'#663399':'#336699',elements:Array.from({length:8},(_,j)=>({...base,id:'layer-'+n+'-'+j,x:5+j*10,y:10+(j%3)*25,width:15,height:15,rotation:j*20,zIndex:j+1,animation:'fade',delay:j*0.04}))};
+      fixture.project.scenes.push(scene);
+    }
+  }
   const stage=await browser.newPage({viewport:fixture.logicalSize});
   await stage.goto(origin+'/?kinocraft-render=1');
   await stage.waitForFunction(()=>Boolean(window.kinocraftOfflineStage));
@@ -140,9 +147,9 @@ try {
   }
   const renderId=randomUUID();ids.push(renderId);
   const base='/api/offline-export/'+renderId;
-  await api('/api/offline-export',json({id:renderId,width:720,height:720,frames:extended?48:24,fps:24,format:'mp4',audio:false}));
+  await api('/api/offline-export',json({id:renderId,width:720,height:720,frames:extended?fixture.project.scenes.length*24:24,fps:24,format:'mp4',audio:false}));
   await api(base+'/layout-init',json(fixture));
-  for(let i=0;i<(extended?48:24);i++)await api(base+'/layout-frame/'+i,{method:'POST'});
+  for(let i=0;i<(extended?fixture.project.scenes.length*24:24);i++)await api(base+'/layout-frame/'+i,{method:'POST'});
   const receipt=await (await api(base+'/finish',{method:'POST'})).json();
   const download=await api(receipt.downloadUrl+'?filename=..%2Fsecret.mp4');
   assert.match(download.headers.get('content-disposition'),/video\.mp4/);
@@ -161,6 +168,13 @@ try {
     let delta=0;for(let i=0;i<x.length;i++)delta+=Math.abs(x[i]-y[i]);
     assert.ok(delta/x.length<5,'Second scene pixel error: '+delta/x.length);
     console.log('PASS multilayer multi-scene parity; second scene MAE='+delta/x.length);
+  }
+  if(process.env.KINOCRAFT_ANIMATED==='1'){
+    const last=fixture.project.scenes.length-0.5;
+    await stage.evaluate(t=>window.kinocraftOfflineStage.frame(t),last);
+    const expected=await pixels(await stage.screenshot());
+    const actual=await pixels(execFileSync('ffmpeg',['-v','error','-i','pipe:0','-vf','select=eq(n\\\\,'+Math.floor(last*24)+')','-frames:v','1','-f','image2pipe','-c:v','png','-threads','1','pipe:1'],{input:video,maxBuffer:8*1024*1024}));
+    assert.equal(expected.length,actual.length);let delta=0;for(let i=0;i<expected.length;i++)delta+=Math.abs(expected[i]-actual[i]);assert.ok(delta/expected.length<5,'Animated final scene parity');console.log('PASS animated multi-scene final frame parity');
   }
   await api(base,{method:'DELETE'});
   // Sustained encoder test: synthetic alternating visual and audio markers.
