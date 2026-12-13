@@ -1196,6 +1196,7 @@ export function PulseCutModal({
                     {transcript && (
                       <button
                         type="button"
+                        disabled={localTranscribing || isDecoding}
                         onClick={() => handleTranscriptChange('')}
                         className="text-[11px] text-[#9AA3B2] hover:text-white cursor-pointer"
                       >
@@ -1205,6 +1206,7 @@ export function PulseCutModal({
                   </div>
                   <textarea
                     id="pulsecut-script-input"
+                    disabled={localTranscribing || isDecoding}
                     rows={3}
                     value={transcript}
                     onChange={(e) => handleTranscriptChange(e.target.value)}
