@@ -124,6 +124,7 @@ export function StageCanvas({
   const readOnly = exactPreview || isPlaying;
   const previewSize = getCanvasDimensions(aspectRatio, '1080p');
   const stageRef = useRef<HTMLDivElement | null>(null);
+  const stageSettings=useRef<HTMLDialogElement>(null);
   const [stageWidthPx, setStageWidthPx] = useState(exportSize?.width ?? 640);
   const [stageHeightPx, setStageHeightPx] = useState(exportSize?.height ?? 360);
   const [showSafeZones, setShowSafeZones] = useState(false);
@@ -376,7 +377,7 @@ export function StageCanvas({
       className="flex-1 flex flex-col min-w-0 bg-[#0F1115] overflow-hidden"
     >
       {/* Compact Workspace Utility Bar */}
-      {!exportSize && <div className="px-2 lg:px-5 py-1 lg:py-2.5 border-b border-[#252A36] bg-[#13161D] flex flex-col lg:flex-row lg:flex-wrap lg:items-center justify-between gap-1 lg:gap-2 shrink-0">
+      {!exportSize && <div className="hidden lg:flex px-2 lg:px-5 py-1 lg:py-2.5 border-b border-[#252A36] bg-[#13161D] flex-col lg:flex-row lg:flex-wrap lg:items-center justify-between gap-1 lg:gap-2 shrink-0">
         <div className="flex items-center gap-2 min-w-0">
           <label htmlFor="project-title-input" className="sr-only">
             Project name
@@ -493,7 +494,7 @@ export function StageCanvas({
       }
       {/* Stage Viewport Well */}
       <div
-        className={exportSize ? "relative overflow-hidden" : "flex-1 min-h-[210px] lg:min-h-[260px] flex items-center justify-center p-2 lg:p-6 overflow-hidden relative"}
+        className={exportSize ? "relative overflow-hidden" : "kc-mobile-stage-well flex-1 min-h-[160px] lg:min-h-[260px] flex items-center justify-center p-2 lg:p-6 overflow-hidden relative"}
         onClick={() => {
           if (readOnly) return;
           onSelectElement(null);
@@ -510,14 +511,14 @@ export function StageCanvas({
           onDragLeave={handleStageDragLeave}
           onDrop={handleStageDrop}
           style={{
-            ...(exportSize ? {width:exportSize.width,height:exportSize.height,flexShrink:0} : stageAspectStyle),
+            ...(exportSize ? {width:exportSize.width,height:exportSize.height,flexShrink:0} : {...stageAspectStyle,"--kc-ratio":previewSize.width/previewSize.height}),
             backgroundColor: isInBridgeTransition ? '#07090D' : scene.backgroundColor,
             backgroundImage:
               !isInBridgeTransition && scene.backgroundType === 'gradient' && scene.backgroundGradient
                 ? scene.backgroundGradient
                 : undefined,
           }}
-          className={exportSize ? "relative overflow-hidden select-none" : `relative rounded-xl overflow-hidden shadow-2xl shadow-black/50 border transition-colors select-none ${
+          className={exportSize ? "relative overflow-hidden select-none" : `kc-mobile-stage relative rounded-sm lg:rounded-xl overflow-hidden shadow-2xl shadow-black/50 border transition-colors select-none ${
             isDragOver ? 'border-[#FF5722] ring-2 ring-[#FF5722]/40' : 'border-[#2D3444]'
           }`}
         >
@@ -801,6 +802,23 @@ export function StageCanvas({
           )}
         </div>
       </div>
+      {!exportSize&&<div className="lg:hidden shrink-0 h-12 flex items-center justify-between px-3 gap-2 bg-[#101216] border-t border-white/5">
+        <select aria-label="Mobile video aspect ratio" value={aspectRatio} onChange={e=>onChangeAspectRatio(e.target.value as AspectRatio)} className="h-10 px-2 bg-[#1A1D23] rounded-lg border border-white/10 text-xs font-medium">{ASPECT_OPTIONS.map(opt=><option key={opt.id} value={opt.id}>{opt.label}</option>)}</select>
+        <div className="flex items-center gap-1">
+          <button type="button" aria-label="Undo mobile change" onClick={onUndo} disabled={!canUndo} className="w-10 h-10 grid place-items-center rounded-lg disabled:opacity-25 active:bg-white/10"><Undo2 className="w-5 h-5"/></button>
+          <button type="button" aria-label="Redo mobile change" onClick={onRedo} disabled={!canRedo} className="w-10 h-10 grid place-items-center rounded-lg disabled:opacity-25 active:bg-white/10"><Redo2 className="w-5 h-5"/></button>
+        </div>
+        <button type="button" aria-label="Preview settings" onClick={()=>stageSettings.current?.showModal()} className="h-10 px-2 text-xs text-[#CBD5E1] flex gap-1.5 items-center rounded-lg active:bg-white/10"><Grid3X3 className="w-4 h-4"/>View</button>
+        <dialog ref={stageSettings} className="m-auto w-[min(340px,calc(100%_-_24px))] rounded-2xl border border-white/15 bg-[#191D24] text-white p-4 backdrop:bg-black/70">
+          <div className="flex items-center justify-between mb-3"><h2 className="font-semibold">Preview settings</h2><button type="button" className="min-h-11 px-3 text-sm" onClick={()=>stageSettings.current?.close()}>Done</button></div>
+          <div className="grid gap-2">
+            <button type="button" disabled={isPlaying&&(cameraActive||composerActive||gradeActive)} aria-pressed={exactPreview} onClick={()=>{if(exactPreview){setExactPreview(false);if(autoCameraPreview)setLayoutOverride(true);}else setExactPreview(true);}} className="min-h-11 text-left px-3 rounded-lg bg-white/5">Render preview: {exactPreview?'On':'Off'}</button>
+            <button type="button" aria-pressed={showCaptions} onClick={onToggleCaptions} className="min-h-11 text-left px-3 rounded-lg bg-white/5">Captions: {showCaptions?'On':'Off'}</button>
+            <button type="button" aria-pressed={showGrid} onClick={()=>setShowGrid(v=>!v)} className="min-h-11 text-left px-3 rounded-lg bg-white/5">Alignment grid: {showGrid?'On':'Off'}</button>
+            <button type="button" aria-pressed={showSafeZones} onClick={()=>setShowSafeZones(v=>!v)} className="min-h-11 text-left px-3 rounded-lg bg-white/5">Safe zones: {showSafeZones?'On':'Off'}</button>
+          </div>
+        </dialog>
+      </div>}
     </section>
   );
 }

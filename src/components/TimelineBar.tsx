@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react';
+import { MobileSceneTimeline } from './MobileSceneTimeline';
 import {
   ArrowLeftRight,
   ChevronLeft,
@@ -201,10 +202,11 @@ export function TimelineBar({
       </div>
   ), [scenes, activeSceneIndex, focusedBridgeToIndex, draggedIdx, dropTargetIdx, onSelectScene, onSelectBridge, onAddScene, onDuplicateScene, onDeleteScene, onReorderScenes]);
 
-  return (
+  return (<>
+    <MobileSceneTimeline scenes={scenes} activeSceneIndex={activeSceneIndex} currentTime={currentTime} isPlaying={isPlaying} compactPreview={compactPreview} voiceover={voiceover} audioMuted={audioMuted} onTogglePlay={onTogglePlay} onSeek={onSeek} onSelectScene={onSelectScene} onSelectBridge={onSelectBridge} onAddScene={onAddScene} onDuplicateScene={onDuplicateScene} onDeleteScene={onDeleteScene} onReorderScenes={onReorderScenes} onToggleMute={onToggleMute} onOpenPulseCut={onOpenPulseCut}/>
     <section
       aria-label="Scene Timeline"
-      className="bg-[#151820] border-t border-[#252A36] px-2 lg:px-5 py-1.5 lg:py-2.5 space-y-1.5 lg:space-y-2.5 shrink-0 min-w-0"
+      className="hidden lg:block bg-[#151820] border-t border-[#252A36] px-2 lg:px-5 py-1.5 lg:py-2.5 space-y-1.5 lg:space-y-2.5 shrink-0 min-w-0"
     >
       {/* Top Playback & Scrubber Bar */}
       <div className="flex items-center gap-2 lg:gap-3 flex-wrap lg:flex-nowrap">
@@ -383,5 +385,5 @@ export function TimelineBar({
 
       <div className={compactPreview?'hidden lg:block':'block'}>{filmstrip}</div>
     </section>
-  );
+  </>);
 }

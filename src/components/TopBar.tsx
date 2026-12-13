@@ -19,7 +19,7 @@ function TopBarImpl({ activeView, onSelectView, onOpenExport }: TopBarProps) {
   return (
     <>
       {/* Desktop & Mobile Top App Bar — Strict 3-zone contract */}
-      <header className="sticky top-0 z-30 shrink-0 min-h-[48px] lg:h-14 w-full bg-[#12151C]/95 backdrop-blur-md border-b border-[#252A36] px-3 md:px-6 flex items-center justify-between gap-2 lg:gap-8">
+      <header className={`${activeView==='editor'?'hidden lg:flex':'flex'} sticky top-0 z-30 shrink-0 min-h-[48px] lg:h-14 w-full bg-[#12151C]/95 backdrop-blur-md border-b border-[#252A36] px-3 md:px-6 items-center justify-between gap-2 lg:gap-8`}>
         {/* Zone 1: Single text element wordmark */}
         {activeView==='editor'&&<button type="button" onClick={()=>onSelectView('projects')} className="lg:hidden min-h-[44px] flex items-center gap-1 text-sm text-[#CBD5E1]" aria-label="Back to projects"><ChevronLeft className="w-5 h-5"/>Projects</button>}
         <button

@@ -187,3 +187,10 @@
 
 /* Scoped typography override; never affects Inspector or caption UI. */
 .kinocraft-layer-font, .kinocraft-layer-font * { font-family: var(--layer-font-family) !important; }
+
+/* Mobile preview uses the available well rather than the desktop max-height rules.
+   Export-size canvases do not receive these classes. */
+@media (max-width: 1023px) {
+  .kc-mobile-stage-well { container-type: size; }
+  .kc-mobile-stage { width: min(100cqw, calc(100cqh * var(--kc-ratio))) !important; height: auto !important; max-width: none !important; max-height: none !important; flex: none; }
+}

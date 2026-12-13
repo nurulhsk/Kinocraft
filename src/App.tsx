@@ -1113,6 +1113,9 @@ export default function App() {
           <div className="flex-1 min-h-0 min-w-0 flex flex-col overflow-y-auto overscroll-contain lg:overflow-hidden">
           <StudioLauncher
             projectName={activeProject.name}
+            onBackToProjects={()=>selectView('projects')}
+            onRenameProject={name=>mutateActiveProject(p=>({...p,name}),false)}
+            onExport={openExport}
             previewProfile={previewProfile}
             onPreviewProfileChange={changePreviewProfile}
             saveStatus={saveStatus}
@@ -1120,7 +1123,7 @@ export default function App() {
             onLaunch={launchStudio} onEditVector={selectedElement?.vectorForge&&!selectedElement.locked?editVector:undefined}
           />
           {/* Desktop 3-Column Studio Body + Responsive Mobile Stack */}
-          <div className="flex-1 flex min-h-[320px] min-w-0 lg:min-h-0 overflow-hidden">
+          <div className="flex-1 flex min-h-[220px] min-w-0 lg:min-h-0 overflow-hidden">
             {/* Left Dock (Desktop) */}
             <div className="hidden lg:block w-[276px] shrink-0 h-full">
               <AssetDock

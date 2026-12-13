@@ -2,23 +2,27 @@ import {ProductionTools} from './ProductionTools';
 import { PREVIEW_PROFILES, parsePreviewProfile, type PreviewProfile } from '../utils/previewPerformance';
 import { memo } from 'react';
 import { useRef, useState } from 'react';
-import { Boxes, CheckCircle2, ChevronDown, PenSquare, Sparkles, TriangleAlert } from 'lucide-react';
+import { Boxes, CheckCircle2, ChevronDown, ChevronLeft, PenSquare, Share2, Sparkles, TriangleAlert } from 'lucide-react';
 import { findStudioTools, STUDIO_GROUPS, type StudioToolId } from '../utils/studioLauncher';
 
 interface StudioLauncherProps {
   onLaunch: (id: StudioToolId) => void;
   onEditVector?: () => void;
   projectName: string;
+  onBackToProjects?:()=>void;
+  onRenameProject?:(name:string)=>void;
+  onExport?:()=>void;
   saveStatus: string;
   onRetrySave?: () => void;
   previewProfile: PreviewProfile;
   onPreviewProfileChange: (profile: PreviewProfile) => void;
 }
 
-function StudioLauncherImpl({ onLaunch, onEditVector, projectName, saveStatus, onRetrySave, previewProfile, onPreviewProfileChange }: StudioLauncherProps) {
+function StudioLauncherImpl({ onLaunch, onEditVector, projectName, onBackToProjects, onRenameProject, onExport, saveStatus, onRetrySave, previewProfile, onPreviewProfileChange }: StudioLauncherProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const mobileTrigger=useRef<HTMLButtonElement>(null);
   const [query, setQuery] = useState('');
   const results = findStudioTools(query);
 
@@ -47,7 +51,7 @@ function StudioLauncherImpl({ onLaunch, onEditVector, projectName, saveStatus, o
   }
   function close() {
     dialog.current?.close();
-    trigger.current?.focus();
+    (window.matchMedia('(max-width:1023px)').matches?mobileTrigger:trigger).current?.focus();
   }
   function launch(id: StudioToolId) {
     close();
@@ -56,7 +60,16 @@ function StudioLauncherImpl({ onLaunch, onEditVector, projectName, saveStatus, o
 
   return (
     <>
-      <section className="border-b border-[#252A36] bg-[#131821] shrink-0">
+      <header className="lg:hidden shrink-0 flex items-center gap-2 h-16 px-2 bg-[#101216] border-b border-white/10">
+        <button type="button" onClick={onBackToProjects} aria-label="Back to projects" className="h-11 w-10 shrink-0 grid place-items-center rounded-lg text-[#E4E7ED] active:bg-white/10"><ChevronLeft className="w-6 h-6"/></button>
+        <div className="flex-1 min-w-0">
+          <input aria-label="Project name" value={projectName} onChange={e=>onRenameProject?.(e.target.value)} className="block w-full min-w-0 truncate bg-transparent border-0 text-[14px] font-semibold text-white outline-none focus:ring-1 focus:ring-[#FF784B] rounded" />
+          <div role="status" className={`truncate text-[10px] mt-0.5 ${hasSaveError?'text-[#FDA4AF]':hasSaveWarning?'text-[#FCD34D]':'text-[#9AA3B2]'}`} title={statusDetail}>{statusTitle}</div>
+        </div>
+        <button ref={mobileTrigger} type="button" onClick={open} aria-label="Open Studio" className="h-11 w-11 shrink-0 grid place-items-center rounded-xl border border-white/10 text-[#E4E7ED] active:bg-white/10"><Sparkles className="w-5 h-5"/></button>
+        <button type="button" onClick={onExport} className="h-10 shrink-0 px-3 rounded-lg bg-[#FF5722] text-white text-xs font-bold flex items-center gap-1.5"><Share2 className="w-4 h-4"/>Export</button>
+      </header>
+      <section className="hidden lg:block border-b border-[#252A36] bg-[#131821] shrink-0">
         <div className="px-2 lg:px-6 py-1 lg:py-3 flex items-center justify-between gap-2 lg:flex-col lg:items-stretch xl:flex-row xl:items-center">
           <div className="min-w-0 max-w-[45%] lg:max-w-none shrink-0 flex items-start gap-3">
             <div className="hidden lg:flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-gradient-to-br from-[#1E2430] to-[#141922] text-[#FF784B] shadow-[0_10px_30px_rgba(0,0,0,0.18)]">
@@ -136,6 +149,13 @@ function StudioLauncherImpl({ onLaunch, onEditVector, projectName, saveStatus, o
           </div>
           <input ref={search} aria-label="Search studios" placeholder="Search tools, features or tasks…" value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&results.length===1){e.preventDefault();launch(results[0].id);}}} className="w-full rounded-xl border border-[#485365] bg-[#10151D] px-4 py-3 text-sm outline-none focus:border-[#FF784B]" />
           <p role="status" className="text-[11px] text-[#9AA3B2]">{results.length} tools available</p>
+        </div>
+        <div className="lg:hidden px-4 py-3 border-b border-white/10 flex flex-wrap gap-2 items-center">
+          <label className="text-xs flex items-center gap-2 px-3 py-2 rounded-lg bg-[#202631]">Preview <select aria-label="Mobile preview performance profile" value={previewProfile} onChange={e=>onPreviewProfileChange(parsePreviewProfile(e.target.value))} className="bg-[#202631]">{Object.entries(PREVIEW_PROFILES).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
+          {hasSaveError&&onRetrySave&&<button type="button" onClick={onRetrySave} className="text-xs px-3 py-3 rounded-lg bg-[#51212A]">Retry save</button>}
+          {onEditVector&&<button type="button" onClick={()=>{close();onEditVector();}} className="text-xs px-3 py-3 rounded-lg bg-[#202631]">Edit vector</button>}
+          <ProductionTools/>
+          <p className="w-full text-xs text-[#AAB4C4]">{statusDetail}</p>
         </div>
         <div className="p-5 space-y-5">
           {STUDIO_GROUPS.map(group=>{const items=results.filter(t=>t.group===group);return items.length>0&&<section key={group} aria-label={group}><h3 className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-[#AAB4C4]">{group}</h3><div className="grid grid-cols-1 sm:grid-cols-2 gap-3">{items.map(t=><button type="button" key={t.id} onClick={()=>launch(t.id)} className="min-w-0 text-left rounded-xl border border-[#303746] bg-[#202631] hover:border-[#FF784B] focus-visible:outline-2 focus-visible:outline-[#FF784B] p-4"><span className="block text-sm font-semibold">{t.name}</span><span className="block mt-1.5 text-xs leading-relaxed text-[#AAB4C4]">{t.description}</span></button>)}</div></section>;})}
