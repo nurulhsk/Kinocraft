@@ -11,7 +11,7 @@ const home=await mkdtemp(join(tmpdir(),'kino-editor-recovery-'));
 const origin='http://127.0.0.1:43149';
 let server,browser;
 async function start(){
- server=spawn(process.execPath,['--import','tsx','server.ts','--production'],{env:{...process.env,PORT:'43149',HOME:home,USERPROFILE:home},stdio:'inherit',windowsHide:true});
+ server=spawn(process.execPath,['--import','tsx','server.ts','--production'],{env:{...process.env,PORT:'43149',HOME:home,USERPROFILE:home,KINOCRAFT_CHROMIUM_PATH:chromium.executablePath()},stdio:'inherit',windowsHide:true});
  for(let i=0;i<300;i++){if(server.exitCode!==null)throw Error('Server exited');try{if((await fetch(origin+'/api/health',{signal:AbortSignal.timeout(1000)})).ok)return;}catch{}await delay(200);}
  throw Error('Server startup timeout');
 }
@@ -35,8 +35,9 @@ try{
  await page.getByRole('button',{name:'Export Video',exact:true}).click();
  await page.getByTestId('interrupted-export').waitFor();
  assert.match(await page.getByTestId('interrupted-export').innerText(),/Recovery fixture/);
+ page.on('response',r=>{if(r.url().includes('/api/offline-export')&&r.status()>=400)console.log('Recovery HTTP status:',r.status(),new URL(r.url()).pathname.replace(id,'[session]'));});
  await page.getByRole('button',{name:'Resume export',exact:true}).click();
- await page.getByText('Export ready to share',{exact:true}).waitFor({timeout:240000});
+ try{await page.getByText('Export ready to share',{exact:true}).waitFor({timeout:240000});}catch(e){console.error('Editor recovery status:',await page.getByTestId('export-status-panel').innerText().catch(()=> 'No status panel'));throw e;}
  const download=page.waitForEvent('download');await page.getByRole('link',{name:'Download .mp4'}).click();
  const file=await (await download).path();
  const info=JSON.parse(execFileSync('ffprobe',['-v','error','-count_packets','-show_streams','-of','json',file],{encoding:'utf8'}));
