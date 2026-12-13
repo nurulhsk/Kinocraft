@@ -119,6 +119,17 @@ export function registerOfflineExport(app: express.Express) {
   });
   function job(req:express.Request){const entry=jobs.get(req.params.id);if(!entry)throw new Error('Export session expired');entry.touched=Date.now();return entry.encoder;}
   const handle = (fn:(req:express.Request,res:express.Response)=>Promise<void>) => async(req:express.Request,res:express.Response)=>{try{await fn(req,res);}catch(e){if(!res.destroyed && !res.headersSent)res.status(400).json({error:e instanceof Error?e.message:String(e)});}};
+  router.post('/:id/pause',handle(async(req,res)=>{
+    const id=req.params.id;await acquire();await authorize(req,id);
+    const active=jobs.get(id);if(active?.rendering||active?.finishing||active?.encoder.busy)throw Error('Export busy; retry after current batch');
+    await drop(id);res.json({ok:true});
+  }));
+  router.post('/:id/discard',handle(async(req,res)=>{
+    const id=req.params.id;await acquire();await authorize(req,id);
+    const active=jobs.get(id);if(creating||active?.rendering||active?.finishing||active?.encoder.busy||completed.get(id)?.readers)throw Error('Export busy');
+    const pending={id,cancelled:false,recoverable:true};creating=pending;
+    try{await drop(id);await dropCompleted(id);await rm(join(root,id),{recursive:true,force:true});res.json({ok:true});}finally{creating=null;}
+  }));
   router.put('/:id/audio', express.raw({type:'audio/wav',limit:'350mb'}),handle(async(req,res)=>{if(jobs.get(req.params.id)?.checkpoint)throw Error('Recoverable exports require PCM chunks');await job(req).setAudio(req.body);res.json({ok:true});}));
   router.put('/:id/audio-chunk/:offset', express.raw({type:'application/octet-stream',limit:'8mb'}),handle(async(req,res)=>{const encoder=job(req),entry=jobs.get(req.params.id)!;if(entry.checkpoint){if(entry.rendering||entry.finishing)throw Error('Export busy');entry.rendering=true;try{await entry.checkpoint.appendAudio(Number(req.params.offset),req.body);await encoder.appendAudio(Number(req.params.offset),req.body);}catch(e){await drop(req.params.id);throw e;}finally{entry.rendering=false;}}else await encoder.appendAudio(Number(req.params.offset),req.body);res.json({ok:true});}));
   router.post('/:id/heartbeat',handle(async(req,res)=>{job(req);res.json({ok:true});}));
