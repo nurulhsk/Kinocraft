@@ -15,6 +15,7 @@ import { drawAnimatedGraphic } from './animatedGraphics';
 import { drawTopicIcon } from './topicIcon';
 import { sceneDurationSec, sceneCaptionTiming } from './subtitles';
 import { prepareExportAudio } from './exportAudio';
+import { boundedLoad } from './boundedLoad';
 import type {
   AspectRatio,
   CanvasElement,
@@ -84,25 +85,25 @@ export function collectRenderImageUrls(scenes: readonly Scene[]): string[] {
 }
 
 export async function loadRenderImages(urls: readonly string[], signal?: AbortSignal, existing?: ReadonlyMap<string, HTMLImageElement>): Promise<Map<string, HTMLImageElement>> {
-  signal?.throwIfAborted();
   const map = new Map<string, HTMLImageElement>();
-  await Promise.all(
-    Array.from(new Set(urls)).map(
-      (url) =>
-        new Promise<void>((resolve, reject) => {
-          const cached = existing?.get(url);
-          if (cached) { map.set(url, cached); resolve(); return; }
-          const img = new Image();
-          img.crossOrigin = 'anonymous';
-          const cleanup=()=>{signal?.removeEventListener('abort',abort);img.onload=null;img.onerror=null;};
-          const abort=()=>{cleanup();img.src='';reject(signal?.reason ?? new DOMException('Aborted','AbortError'));};
-          img.onload = () => { cleanup(); map.set(url, img); resolve(); };
-          img.onerror = () => {cleanup();reject(new Error(`Unable to load required image for rendering: ${url.slice(0, 160)}`));};
-          signal?.addEventListener('abort',abort,{once:true});
-          if(signal?.aborted)abort();else img.src=url;
-        })
-    )
-  );
+  await boundedLoad([...new Set(urls)], 4, async (url, activeSignal) => {
+    const cached = existing?.get(url);
+    if (cached) { map.set(url, cached); return; }
+    const image = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      const cleanup=()=>{activeSignal.removeEventListener('abort',abort);img.onload=null;img.onerror=null;clearTimeout(timeout);};
+      const fail=(error:unknown)=>{cleanup();img.removeAttribute('src');reject(error);};
+      const abort=()=>fail(activeSignal.reason ?? new DOMException('Aborted','AbortError'));
+      const timeout=setTimeout(()=>fail(new Error('Required render image timed out after 30 seconds')),30000);
+      img.onload=()=>{cleanup();resolve(img);};
+      img.onerror=()=>fail(new Error(`Unable to load required image for rendering: ${url.slice(0,160)}`));
+      activeSignal.addEventListener('abort',abort,{once:true});
+      if(activeSignal.aborted)abort();else img.src=url;
+    });
+    activeSignal.throwIfAborted();
+    map.set(url,image);
+  },signal);
   return map;
 }
 
@@ -1091,8 +1092,8 @@ export async function exportCoverPng(
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Canvas 2D context unavailable');
 
-  const imageCache = await preloadImages(project);
   const firstScene = project.scenes[0];
+  const imageCache = await loadRenderImages(collectRenderImageUrls(firstScene?[firstScene]:[]));
   if (firstScene) {
     drawGraded(ctx,width,height,effectiveGrade(project.colorGrade,firstScene.colorGrade),graded=>drawSceneToCanvas(
       graded,

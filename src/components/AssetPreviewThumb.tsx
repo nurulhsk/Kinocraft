@@ -22,6 +22,8 @@ function AssetPreviewThumbImpl({
       <img
         src={asset.thumbnailUrl}
         alt={asset.name}
+        loading="lazy"
+        decoding="async"
         referrerPolicy="no-referrer"
         className="w-full h-full object-cover rounded-md"
       />
