@@ -32,7 +32,8 @@ export function ExportModal({
   );
   const [copiedCaption, setCopiedCaption] = useState(false);
 
-  const [engine, setEngine] = useState<'mp4' | 'webm' | 'legacy'>('mp4');
+  const cloudFrontend = import.meta.env.VITE_KINOCRAFT_BROWSER_ONLY === 'true';
+  const [engine, setEngine] = useState<'mp4' | 'webm' | 'legacy'>(cloudFrontend ? 'legacy' : 'mp4');
   const [repairGeneratedColors,setRepairGeneratedColors]=useState(false);
   const [rendering, setRendering] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -320,10 +321,11 @@ export function ExportModal({
           <div>
             <label htmlFor="export-engine" className="block text-xs font-medium text-[#9AA3B2] mb-1.5">Export engine</label>
             <select id="export-engine" disabled={rendering} value={engine} onChange={e => {setEngine(e.target.value as typeof engine); setExportResult(null);}} className="w-full h-10 px-3 rounded-lg bg-[#0F1115] border border-[#2A303E] text-sm text-[#F4F6F8]">
-              <option value="mp4">Edit Layout MP4 (Chromium + FFmpeg)</option>
-              <option value="webm">Edit Layout WebM (Chromium + FFmpeg)</option>
-              <option value="legacy">Legacy real-time WebM (may differ visually)</option>
+              <option value="mp4" disabled={cloudFrontend}>Edit Layout MP4 (Chromium + FFmpeg)</option>
+              <option value="webm" disabled={cloudFrontend}>Edit Layout WebM (Chromium + FFmpeg)</option>
+              <option value="legacy">Browser WebM (real-time; may differ visually)</option>
             </select>
+            {cloudFrontend && <p className="text-xs text-[#CBD5E1]">Online mode: browser WebM export is available. MP4 and shared-layout export require a connected rendering server.</p>}
             {engine !== 'legacy' && <p className="text-xs text-[#9AA3B2] mt-1">Uses the Edit Layout renderer for every frame. Requires Chromium (npm run install:renderer), FFmpeg and FFprobe. Up to 30 minutes.</p>}
           </div>
           {engine !== 'legacy' && <label className="flex gap-2 text-xs text-[#CBD5E1]"><input type="checkbox" checked={repairGeneratedColors} disabled={rendering} onChange={e=>setRepairGeneratedColors(e.target.checked)}/> Experimental export-only repair of generated text colors (up to 8 scenes; editor unchanged)</label>}
