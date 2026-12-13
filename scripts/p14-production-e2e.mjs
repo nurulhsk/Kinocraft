@@ -1,3 +1,4 @@
+import {startTreeMonitor} from './process-tree-memory.mjs';
 import assert from 'node:assert/strict';
 import { request } from 'node:http';
 import { spawn, execFileSync } from 'node:child_process';
@@ -13,6 +14,7 @@ const server = spawn(process.execPath, ['--import','tsx','server.ts','--producti
   env: {...process.env, PORT:'43147'}, stdio:'inherit', windowsHide:true
 });
 let browser;
+const treeMonitor=startTreeMonitor();
 const ids = [];
 const api = async (path, options, status=200) => {
   const response = await fetch(origin+path, options);
@@ -211,6 +213,5 @@ try {
   }finally{clearInterval(sampler);await job.dispose();assert.equal(existsSync(job.dir),false,'Encoder temporary directory must be removed');}
 }finally{
   for(const id of ids)await fetch(origin+'/api/offline-export/'+id,{method:'DELETE'}).catch(()=>{});
-  await browser?.close();
-  server.kill();
+  try{const metrics=await treeMonitor.stop();console.log('Process tree memory:',JSON.stringify(metrics));}finally{await browser?.close();server.kill();}
 }
