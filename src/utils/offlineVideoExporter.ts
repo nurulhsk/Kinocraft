@@ -78,8 +78,8 @@ export async function recoverEditorExport(project:VideoProject, options:{aspectR
   try{
    if(resume){
     // A completed output may still be available after a browser interruption.
-    const existing=await fetch('/api/offline-export/'+id+'/download',{headers:{'x-export-token':token},cache:'no-store',signal});
-    if(existing.ok){const blob=await existing.blob();return {blob,extension:settings.format};}
+    const existing=await fetch('/api/offline-export/'+id+'/download',{method:'HEAD',headers:{'x-export-token':token},cache:'no-store',signal});
+    if(existing.ok){const size=Number(existing.headers.get('content-length'));await existing.body?.cancel();if(!Number.isSafeInteger(size)||size<=0)throw Error('Invalid saved video size');options.onProgress(100);return {url:'/api/offline-export/'+id+'/download',size,extension:settings.format,authenticated:true as const};}
     await pause();
     const receipt=await request('/'+id+'/resume',{method:'POST'},3600000);
     next=receipt.next;audioSamples=receipt.audioSamples;
@@ -94,7 +94,7 @@ export async function recoverEditorExport(project:VideoProject, options:{aspectR
    await request('/'+id+'/finish',{method:'POST'});
    const response=await fetch('/api/offline-export/'+id+'/download',{headers:{'x-export-token':token},cache:'no-store',signal});
    if(!response.ok)throw Error('Authenticated download failed');
-   const blob=await response.blob();options.onProgress(100);return {blob,extension:settings.format};
+   const size=Number(response.headers.get('content-length'));await response.body?.cancel();if(!Number.isSafeInteger(size)||size<=0)throw Error('Invalid saved video size');options.onProgress(100);return {url:'/api/offline-export/'+id+'/download',size,extension:settings.format,authenticated:true as const};
   }catch(e){await pause();throw e;}
  });
 }
