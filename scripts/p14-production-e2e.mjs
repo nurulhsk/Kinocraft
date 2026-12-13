@@ -1,6 +1,9 @@
 import {mkdtemp,writeFile,rm,mkdir} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {pipeline} from 'node:stream/promises';
+import {Readable} from 'node:stream';
+import {createWriteStream} from 'node:fs';
 import {startTreeMonitor} from './process-tree-memory.mjs';
 import assert from 'node:assert/strict';
 import { request } from 'node:http';
@@ -23,7 +26,7 @@ const treeMonitor=startTreeMonitor();
 const ids = [];
 const api = async (path, options, status=200) => {
   const response = await fetch(origin+path, options);
-  assert.equal(response.status,status,await response.clone().text());
+  if(response.status!==status)assert.equal(response.status,status,await response.text());
   return response;
 };
 const json = (body) => ({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
@@ -139,10 +142,12 @@ try {
     }
   }
   const longAnimated=process.env.KINOCRAFT_LONG_ANIMATED==='1';
+  const animatedSeconds=Number(process.env.KINOCRAFT_ANIMATED_SECONDS||300);
+  assert.ok([300,900,1800].includes(animatedSeconds));
   if(longAnimated){
     assert.equal(process.env.KINOCRAFT_ANIMATED,'1');
     const originals=fixture.project.scenes.slice();
-    fixture.project.scenes=Array.from({length:60},(_,i)=>({...originals[i%originals.length],id:'chapter-'+i,duration:5}));
+    fixture.project.scenes=Array.from({length:animatedSeconds/5},(_,i)=>({...originals[i%originals.length],id:'chapter-'+i,duration:5}));
   }
   const layoutFrames=fixture.project.scenes.reduce((n,s)=>n+s.duration*24,0);
   const stage=await browser.newPage({viewport:fixture.logicalSize});
@@ -168,7 +173,9 @@ try {
   assert.match(download.headers.get('content-disposition'),/video\.mp4/);
   parityDir=await mkdtemp(join(tmpdir(),'kino-parity-'));
   const videoFile=join(parityDir,'output.mp4');
-  await writeFile(videoFile,Buffer.from(await download.arrayBuffer()));
+  await pipeline(Readable.fromWeb(download.body),createWriteStream(videoFile));
+  const probe=JSON.parse(execFileSync('ffprobe',['-v','error','-count_packets','-show_streams','-of','json',videoFile],{encoding:'utf8'}));
+  assert.equal(Number(probe.streams.find(s=>s.codec_type==='video').nb_read_packets),layoutFrames);
   const decoded=execFileSync('ffmpeg',['-v','error','-i',videoFile,'-frames:v','1','-f','image2pipe','-c:v','png','-threads','1','pipe:1'],{maxBuffer:8*1024*1024});
   const pixels=async b=>sharp(b).removeAlpha().raw().toBuffer();
   const a=await pixels(reference),b=await pixels(decoded);
@@ -244,9 +251,9 @@ try {
 }finally{
   for(const id of ids)await fetch(origin+'/api/offline-export/'+id,{method:'DELETE'}).catch(()=>{});
   try{const metrics=await treeMonitor.stop();console.log('Process tree memory:',JSON.stringify(metrics));
-const report={...metrics,longAnimated:process.env.KINOCRAFT_LONG_ANIMATED==='1',budgetMiB,platform:process.platform,seconds:Number(process.env.KINOCRAFT_TEST_SECONDS||60),animated:process.env.KINOCRAFT_ANIMATED==='1',withinBudget:metrics.peakTreeRssBytes<=budgetMiB*1048576};
+const report={...metrics,longAnimated:process.env.KINOCRAFT_LONG_ANIMATED==='1',animatedSeconds:Number(process.env.KINOCRAFT_ANIMATED_SECONDS||300),budgetMiB,platform:process.platform,seconds:Number(process.env.KINOCRAFT_TEST_SECONDS||60),animated:process.env.KINOCRAFT_ANIMATED==='1',withinBudget:metrics.peakTreeRssBytes<=budgetMiB*1048576};
 await mkdir('p14-performance',{recursive:true});
-await writeFile('p14-performance/'+(report.longAnimated?'long-animated-':report.animated?'animated-':'standard-')+report.seconds+'.json',JSON.stringify(report,null,2));
+await writeFile('p14-performance/'+(report.longAnimated?'long-animated-':report.animated?'animated-':'standard-')+(report.longAnimated?report.animatedSeconds:report.seconds)+'.json',JSON.stringify(report,null,2));
 assert.ok(metrics.processNames.some(n=>/chrome/i.test(n)),'Chromium not observed');
 assert.ok(metrics.processNames.some(n=>/ffmpeg/i.test(n)),'FFmpeg not observed');
 assert.ok(report.withinBudget,'Process tree memory budget exceeded');}finally{try{await browser?.close();}finally{server.kill();if(parityDir)await rm(parityDir,{recursive:true,force:true});}}
