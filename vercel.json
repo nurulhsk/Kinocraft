@@ -2,5 +2,11 @@
   "framework": "vite",
   "installCommand": "npm ci",
   "buildCommand": "VITE_KINOCRAFT_BROWSER_ONLY=true npm run build",
-  "outputDirectory": "dist"
+  "outputDirectory": "dist",
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "/api/cloud-status"
+    }
+  ]
 }
