@@ -15,6 +15,15 @@ export const ALLOWED_IMPORT_IMAGE_MIMES = new Set([
 
 export const MAX_CUSTOM_ASSET_FILE_BYTES = 25 * 1024 * 1024; // 25 MB per file
 
+export function resolveImportImageMime(name:string,type:string):string {
+  const declared=type.trim().toLowerCase();
+  const extension=name.toLowerCase().split('.').pop() ?? '';
+  const known:Record<string,string>={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',gif:'image/gif',svg:'image/svg+xml'};
+  return declared && declared!=='application/octet-stream' ? declared : known[extension] ?? '';
+}
+/** Preserve alpha for PNG and WebP when resizing; never relabel JPEG as WebP. */
+export function optimizedImageMime(mime:string):string {return mime==='image/png'||mime==='image/webp'?'image/png':'image/jpeg';}
+
 export function cleanImportedAssetName(filename: string): string {
   const withoutExt = filename.replace(/\.[^/.]+$/, '');
   const normalized = withoutExt
@@ -236,21 +245,21 @@ export async function importImageFilesToLibraryAssets(
   const rejected: string[] = [];
 
   for (const file of files) {
-    const mime = (file.type || '').toLowerCase();
-    const isSvgExt = file.name.toLowerCase().endsWith('.svg');
-    const resolvedMime = isSvgExt ? 'image/svg+xml' : mime;
+    const resolvedMime = resolveImportImageMime(file.name,file.type || '');
 
     if (!ALLOWED_IMPORT_IMAGE_MIMES.has(resolvedMime)) {
       rejected.push(`${file.name} (unsupported type)`);
       continue;
     }
+    if (!file.size) { rejected.push(`${file.name} (empty file)`); continue; }
     if (file.size > MAX_CUSTOM_ASSET_FILE_BYTES) {
       rejected.push(`${file.name} (exceeds 25 MB limit)`);
       continue;
     }
 
     try {
-      const rawDataUrl = await readFileAsDataUrl(file);
+      const typedFile = file.type === resolvedMime ? file : new File([file],file.name,{type:resolvedMime,lastModified:file.lastModified});
+      const rawDataUrl = await readFileAsDataUrl(typedFile);
       if (!rawDataUrl) {
         rejected.push(`${file.name} (empty file)`);
         continue;
@@ -262,6 +271,7 @@ export async function importImageFilesToLibraryAssets(
 
       // Preserve PNG transparency, GIFs, and crisp SVGs; optimize oversized raster photos > 1800px
       let finalDataUrl = rawDataUrl;
+      let finalMime = resolvedMime;
       const maxEdge = 1600;
       const needsDownscale =
         resolvedMime !== 'image/svg+xml' &&
@@ -276,8 +286,10 @@ export async function importImageFilesToLibraryAssets(
         const ctx = canvas.getContext('2d');
         if (ctx) {
           ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-          const outMime = resolvedMime === 'image/png' ? 'image/png' : 'image/jpeg';
+          const outMime = optimizedImageMime(resolvedMime);
           finalDataUrl = canvas.toDataURL(outMime, 0.88);
+          finalMime = finalDataUrl.match(/^data:([^;,]+)/)?.[1] ?? outMime;
+          canvas.width=0;canvas.height=0;
         }
       }
 
@@ -287,7 +299,7 @@ export async function importImageFilesToLibraryAssets(
           dataUrl: finalDataUrl,
           naturalWidth: natW,
           naturalHeight: natH,
-          mimeType: resolvedMime,
+          mimeType: finalMime,
           fileSize: file.size,
         })
       );
@@ -314,8 +326,10 @@ function openAssetsDb(): Promise<IDBDatabase | null> {
           db.createObjectStore(STORE_NAME, { keyPath: 'id' });
         }
       };
-      req.onsuccess = () => resolve(req.result);
+      let blocked=false;
+      req.onsuccess = () => {if(blocked){req.result.close();return;}req.result.onversionchange=()=>req.result.close();resolve(req.result);};
       req.onerror = () => resolve(null);
+      req.onblocked = () => {blocked=true;resolve(null);};
     } catch {
       resolve(null);
     }
@@ -352,56 +366,20 @@ export async function loadCustomAssetsFromDb(): Promise<LibraryAsset[]> {
   return [];
 }
 
-export async function saveCustomAssetsToDb(assets: LibraryAsset[]): Promise<void> {
-  const db = await openAssetsDb();
-  if (db) {
-    try {
-      await new Promise<void>((resolve, reject) => {
-        const tx = db.transaction(STORE_NAME, 'readwrite');
-        const store = tx.objectStore(STORE_NAME);
-        for (const asset of assets) {
-          store.put(asset);
-        }
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error);
-      });
-      db.close();
-      return;
-    } catch {
-      db.close();
-    }
-  }
-
-  try {
-    localStorage.setItem(FALLBACK_LS_KEY, JSON.stringify(assets.slice(0, 20)));
-  } catch {
-    // Ignore quota errors
-  }
+/** All library mutations complete durably before the UI reports success. */
+async function mutateVisualStore(run:(store:IDBObjectStore)=>void):Promise<void> {
+ const db=await openAssetsDb();if(!db)throw Error('Asset storage unavailable. Check browser storage or close other Kinocraft tabs.');
+ try{await new Promise<void>((resolve,reject)=>{const tx=db.transaction(STORE_NAME,'readwrite');tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error??Error('Asset storage aborted'));tx.onerror=()=>reject(tx.error??Error('Asset storage failed'));try{run(tx.objectStore(STORE_NAME));}catch(error){tx.abort();reject(error);}});}finally{db.close();}
 }
-
-export async function deleteCustomAssetFromDb(assetId: string): Promise<void> {
-  const db = await openAssetsDb();
-  if (db) {
-    try {
-      await new Promise<void>((resolve, reject) => {
-        const tx = db.transaction(STORE_NAME, 'readwrite');
-        const store = tx.objectStore(STORE_NAME);
-        store.delete(assetId);
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error);
-      });
-      db.close();
-      return;
-    } catch {
-      db.close();
-    }
-  }
+export async function saveCustomAssetsToDb(assets:LibraryAsset[]):Promise<void>{
+ if(!assets.length)return;
+ await mutateVisualStore(store=>{for(const asset of assets)store.put(asset);});
 }
-
-/** Explicit durable writes for AssetVault: do not report success on storage failure. */
+export async function deleteCustomAssetFromDb(assetId:string):Promise<void>{
+ await mutateVisualStore(store=>{store.delete(assetId);});
+}
 export async function writeVaultVisual(asset:LibraryAsset|string):Promise<void>{
- const db=await openAssetsDb();if(!db)throw Error('Asset storage unavailable');
- try{await new Promise<void>((resolve,reject)=>{const tx=db.transaction(STORE_NAME,'readwrite');const store=tx.objectStore(STORE_NAME);if(typeof asset==='string')store.delete(asset);else store.put(asset);tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error??Error('Asset storage aborted'));tx.onerror=()=>reject(tx.error??Error('Asset storage failed'));});}finally{db.close();}
+ if(typeof asset==='string')await deleteCustomAssetFromDb(asset);else await saveCustomAssetsToDb([asset]);
 }
 
 /** Remove old personal library records without touching saved project scene media. */

@@ -1,5 +1,3 @@
-import {clearLegacyVaultVisuals} from './utils/customAssetStore';
-import {clearLegacyVaultAudio} from './utils/assetVault';
 import { shouldIgnoreEditorShortcut } from './utils/editorShortcuts';
 import {directPulseMusic} from './utils/pulseMusicDirection';
 import {planPulseEmotion} from './utils/pulseEmotion';
@@ -251,16 +249,10 @@ export default function App() {
   useEffect(() => {
     let active = true;
     void (async()=>{
-      // Requested one-time library reset for AssetVault 2; never delete saved projects.
-      const key='kinocraft_assetvault_v2_reset';
-      if(localStorage.getItem(key)!=='complete'){
-        await clearLegacyVaultVisuals();
-        await clearLegacyVaultAudio();
-        localStorage.setItem(key,'complete');
-      }
+      // Library data is never cleared automatically on startup.
       const loaded=await loadCustomAssetsFromDb();
-      if(active)setCustomAssets(loaded);
-    })().catch(error=>console.error('AssetVault migration failed; original data retained where possible',error));
+      if(active)setCustomAssets(old=>[...old,...loaded.filter(a=>!old.some(b=>b.id===a.id))]);
+    })().catch(error=>{if(active)showToast('Could not load asset library: '+String(error));});
     return () => {
       active = false;
     };
@@ -275,11 +267,14 @@ export default function App() {
   }, []);
 
   const handleDeleteCustomAsset = useCallback(
-    (assetId: string) => {
-      setCustomAssets((prev) => prev.filter((a) => a.id !== assetId));
-      setFavoriteList((prev) => prev.filter((id) => id !== assetId));
-      void deleteCustomAssetFromDb(assetId);
-      showToast('Removed imported asset from library');
+    async (assetId: string) => {
+      if(!window.confirm('Remove this asset from the library? Existing scene copies remain.'))return;
+      try {
+        await deleteCustomAssetFromDb(assetId);
+        setCustomAssets((prev) => prev.filter((a) => a.id !== assetId));
+        setFavoriteList((prev) => prev.filter((id) => id !== assetId));
+        showToast('Removed imported asset from library');
+      } catch(error) {showToast('Asset not removed: '+String(error));}
     },
     [showToast]
   );
@@ -516,8 +511,8 @@ export default function App() {
       try {
         const { assets, rejected } = await importImageFilesToLibraryAssets(files);
         if (assets.length > 0) {
+          await saveCustomAssetsToDb(assets);
           setCustomAssets((prev) => [...assets, ...prev]);
-          void saveCustomAssetsToDb(assets);
           if (dropCoords) {
             const first = assets[0];
             const clampedX = Math.max(0, Math.min(100 - first.elementTemplate.width, dropCoords.x - first.elementTemplate.width / 2));
@@ -529,9 +524,11 @@ export default function App() {
             );
           }
         }
-        if (rejected.length > 0 && assets.length === 0) {
-          showToast(`Could not import: ${rejected[0]}`);
+        if (rejected.length > 0) {
+          showToast(assets.length ? `Imported ${assets.length}; skipped ${rejected.length}: ${rejected[0]}` : `Could not import: ${rejected[0]}`);
         }
+      } catch(error) {
+        showToast('Import not saved: '+String(error));
       } finally {
         setIsImportingAssets(false);
       }

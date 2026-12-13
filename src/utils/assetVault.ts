@@ -10,7 +10,7 @@ export function layerToAsset(layer:CanvasElement,name:string):LibraryAsset{
 }
 export function validateAudio(file:Pick<File,'name'|'size'>){if(!/\.(mp3|wav|m4a|aac|ogg|flac|webm)$/i.test(file.name))throw Error('Unsupported audio format');if(!file.size||file.size>AUDIO_LIMIT)throw Error('Audio must be between 1 byte and 50 MB');}
 async function dbOp<T>(mode:IDBTransactionMode,run:(s:IDBObjectStore)=>IDBRequest<T>):Promise<T>{
- const db=await new Promise<IDBDatabase>((res,rej)=>{const r=indexedDB.open('kinocraft_assetvault_audio',1);r.onupgradeneeded=()=>r.result.createObjectStore('audio',{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);r.onblocked=()=>rej(Error('Audio library blocked by another tab'));});
+ const db=await new Promise<IDBDatabase>((res,rej)=>{const r=indexedDB.open('kinocraft_assetvault_audio',1);r.onupgradeneeded=()=>r.result.createObjectStore('audio',{keyPath:'id'});let blocked=false;r.onsuccess=()=>{if(blocked){r.result.close();return;}r.result.onversionchange=()=>r.result.close();res(r.result);};r.onerror=()=>rej(r.error);r.onblocked=()=>{blocked=true;rej(Error('Audio library blocked by another tab'));};});
  try{return await new Promise<T>((res,rej)=>{const tx=db.transaction('audio',mode);const r=run(tx.objectStore('audio'));tx.oncomplete=()=>res(r.result);tx.onabort=()=>rej(tx.error??Error('Audio storage aborted'));tx.onerror=()=>rej(tx.error??Error('Audio storage failed'));});}finally{db.close();}
 }
 export const listVaultAudio=()=>dbOp<VaultAudio[]>('readonly',s=>s.getAll());
