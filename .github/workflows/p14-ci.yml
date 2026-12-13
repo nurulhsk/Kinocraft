@@ -107,6 +107,11 @@ jobs:
       - name: Editor shared-layout crash recovery
         if: steps.build.outcome == 'success' && !cancelled()
         run: node scripts/p14-editor-recovery.mjs
+      - name: Editor initiated crash recovery
+        if: steps.build.outcome == 'success' && !cancelled()
+        env:
+          KINOCRAFT_EDITOR_INITIATED: '1'
+        run: node scripts/p14-editor-recovery.mjs
       - name: Upload performance reports
         if: steps.build.outcome == 'success' && !cancelled()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
