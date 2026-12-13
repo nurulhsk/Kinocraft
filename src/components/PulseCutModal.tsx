@@ -1,4 +1,5 @@
 import { executePulsePlan } from '../utils/pulseExecution';
+import { assertGeneratedScenes, readBoundedImage } from '../utils/pulseGenerationSafety';
 import { readPulsePreferences, enablePulsePreferences, resetPulsePreferences } from '../utils/pulsePreferences';
 import { getBuiltInAssetCatalog } from '../data/assetCatalog';
 import { searchOpenAssets } from '../utils/assetVaultDiscovery';
@@ -176,6 +177,10 @@ export function PulseCutModal({
   const [autoMusic,setAutoMusic]=useState(false);
   const [useVaultDiscovery,setUseVaultDiscovery]=useState(false);
   const [vaultStatus,setVaultStatus]=useState('');
+  const [generating,setGenerating]=useState(false);
+  const generationJob=useRef<AbortController|null>(null);
+  useEffect(()=>{if(!isOpen){generationJob.current?.abort();generationJob.current=null;setGenerating(false);setVaultStatus('');}return()=>{generationJob.current?.abort();generationJob.current=null;};},[isOpen]);
+  const closeStudio=()=>{generationJob.current?.abort();onClose();};
 
   // Acoustic DNA controls
   const [cutMode] = useState<VoiceoverCutMode>(existingVoiceover?.cutMode ?? 'hybrid');
@@ -226,7 +231,7 @@ export function PulseCutModal({
   const clearSmartDirection = () => { setErrorMsg(null); };
 
   const activateVaultEntry = async (entry: UploadedVoEntry) => {
-    if (localTranscribing) return;
+    if (localTranscribing || isDecoding || generationJob.current) return;
     setSubtitleCues(existingVoiceover?.audioUrl === entry.audioUrl ? existingVoiceover.subtitleCues ?? [] : []);
     voiceoverPlayer.stop();
     setIsAuditioning(false);
@@ -453,7 +458,7 @@ export function PulseCutModal({
   const hasCustomUserVo = Boolean(latestUploadedVo || projectCustomVo);
 
   const handleFileSelected = (file: File | null | undefined) => {
-    if (!file || localTranscribing) return;
+    if (!file || localTranscribing || isDecoding || generationJob.current) return;
     const cleanName = file.name.replace(/\.[^.]+$/, '');
     void loadAudioSource(file, cleanName, '', true);
   };
@@ -561,7 +566,7 @@ export function PulseCutModal({
   };
 
   const handleLoadDemoSample = () => {
-    if (localTranscribing) return;
+    if (localTranscribing || isDecoding || generationJob.current) return;
     void loadAudioSource(
       ATTACHED_STUDIO_VOICEOVER.audioUrl,
       ATTACHED_STUDIO_VOICEOVER.name,
@@ -610,7 +615,9 @@ export function PulseCutModal({
   };
 
   const handleGenerate = async () => {
-    if (!analysis || !profile || !audioUrl || subtitleError || localTranscribing || (!transcript.trim() && !subtitleCues.length)) return;
+    if (!analysis || !profile || !audioUrl || subtitleError || localTranscribing || isDecoding || generationJob.current || (!transcript.trim() && !subtitleCues.length)) return;
+    const controller=new AbortController();generationJob.current=controller;setGenerating(true);setVaultStatus('');
+    const check=()=>{controller.signal.throwIfAborted();if(generationJob.current!==controller)throw new DOMException('Cancelled','AbortError');};
     setErrorMsg(null);
     try {
     voiceoverPlayer.stop();
@@ -621,6 +628,7 @@ export function PulseCutModal({
     let scenes = compileOfflineScenes(generationAnalysis.segments,generationPlans,visualStyle,false);
     if (subtitleCues.length) {
       const spans = cueSceneSpans(subtitleCues, profile.durationSec);
+      if(scenes.length!==spans.length)throw Error('Scene count does not match the subtitle timing. Existing timeline was not changed.');
       scenes = scenes.map((scene, i) => ({...scene, duration: spans[i].durationSec, caption: spans[i].caption, captionWindow: spans[i].captionWindow, transition: 'cut'}));
     }
     // Optional and bounded: no bulk library download, no third-party AI service.
@@ -628,28 +636,34 @@ export function PulseCutModal({
     const discovered:LibraryAsset[]=[];
     if(useVaultDiscovery){
       const cueTexts=(subtitleCues.length?subtitleCues.map(c=>c.text):generationAnalysis.segments.map(s=>s.caption??''))
-        .map(t=>t.replace(/[^\p{L}\p{N}\s-]/gu,' ').trim()).filter(t=>t.length>=4);
+        .map(t=>t.replace(/[^\p{L}\p{M}\p{N}\s-]/gu,' ').trim()).filter(t=>t.length>=4);
       const unique=[...new Set(cueTexts.map(t=>t.split(/\s+/).slice(0,5).join(' ')))].slice(0,3);
       setVaultStatus('Searching public-domain images for up to 3 scenes…');
       for(const term of unique){
+        check();
         try{
-          const results=await searchOpenAssets(term);
+          const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(20000)]);
+          const results=await searchOpenAssets(term,signal);
+          check();
           const found=results[0];if(!found)continue;
-          const response=await fetch(found.original);
-          if(!response.ok)continue;
-          const blob=await response.blob();
-          if(blob.size>12*1024*1024||!['image/jpeg','image/png','image/webp'].includes(blob.type))continue;
+          const response=await fetch(found.original,{signal});
+          const blob=await readBoundedImage(response,12*1024*1024,signal);
+          check();
           const imported=await importImageFilesToLibraryAssets([new File([blob],found.title,{type:blob.type})]);
+          check();
           for(const asset of imported.assets){
             const record={...asset,name:term,tags:[...asset.tags,...term.toLowerCase().split(/\s+/),'commons','review-license'],description:`Source: ${found.page}; listed license: ${found.license}; manual rights verification required.`};
-            await writeVaultVisual(record);discovered.push(record);onVaultAssetSaved?.(record);
+            check();await writeVaultVisual(record);onVaultAssetSaved?.(record);check();discovered.push(record);
           }
-        }catch(error){console.warn('AssetVault discovery skipped',term,error);}
+        }catch(error){check();console.warn('AssetVault discovery skipped',term,error);}
       }
       setVaultStatus(discovered.length?`${discovered.length} assets found and saved. Review licenses before publishing.`:'No suitable assets found; continuing with local graphics.');
     }
+    check();
     const execution=executePulsePlan([scenes,[...discovered,...customLibraryAssets,...getBuiltInAssetCatalog()],generationAnalysis.beats,generationAnalysis.pauses,ratio,subtitleCues,readPulsePreferences()],enableAutoFoley);
     scenes=execution.scenes;
+    assertGeneratedScenes(scenes,profile.durationSec,subtitleCues);
+    check();
     if (execution.issues.some(issue => !issue.corrected)) console.warn('PulseCut quality inspection', execution.issues.filter(issue => !issue.corrected));
     const voiceoverMeta: VoiceoverTrackMeta = {
       name: audioName || 'Uploaded Voiceover',
@@ -670,7 +684,8 @@ export function PulseCutModal({
       replaceExisting: true,
       autoMusic,
     });
-    } catch(err) { setErrorMsg(err instanceof Error ? err.message : String(err)); }
+    } catch(err) { if(generationJob.current===controller&&!controller.signal.aborted)setErrorMsg(err instanceof Error ? err.message : String(err)); }
+    finally {if(generationJob.current===controller){generationJob.current=null;setGenerating(false);}}
   };
 
   const isDemoActive = audioUrl === ATTACHED_STUDIO_VOICEOVER.audioUrl;
@@ -681,7 +696,7 @@ export function PulseCutModal({
       aria-modal="true"
       aria-labelledby="pulsecut-title"
       className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 md:p-6"
-      onClick={onClose}
+      onClick={closeStudio}
     >
       <div
         onClick={(e) => e.stopPropagation()}
@@ -708,7 +723,7 @@ export function PulseCutModal({
 
           <button
             type="button"
-            onClick={onClose}
+            onClick={closeStudio}
             aria-label="Close PulseCut Studio"
             className="w-9 h-9 rounded-lg hover:bg-[#232938] text-[#9AA3B2] hover:text-white flex items-center justify-center cursor-pointer transition-colors shrink-0"
           >
@@ -717,8 +732,9 @@ export function PulseCutModal({
         </div>
 
         {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto studio-scroll p-5 space-y-5">
+        <fieldset disabled={generating} className="min-w-0 flex-1 overflow-y-auto studio-scroll p-5 space-y-5">
           <div className="flex items-center justify-between gap-3 rounded-lg border border-[#343C54] p-3"><div><strong className="text-sm">Local script storyboard</strong><p className="text-xs text-[#9AA3B2]">Local storyboard without recorded audio.</p></div><button type="button" onClick={()=>{voiceoverPlayer.stop();setIsAuditioning(false);setScriptMode(true);}} className="rounded-lg bg-[#FF5722] px-3 py-2 text-xs font-semibold">Open script storyboard</button></div>
+          <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={useVaultDiscovery} onChange={e=>setUseVaultDiscovery(e.target.checked)}/> Find up to 3 public-domain images online (sends short narration search phrases; optional)</label>
           {/* Step 1: Voiceover Audio Source Row */}
           <div className="space-y-2.5">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -902,8 +918,7 @@ export function PulseCutModal({
               </p>
               <p className="text-xs text-[#9AA3B2] max-w-lg mx-auto">
                 PulseCut detects vocal pauses and beats and builds local storyboard scenes from narration.
-                <label className="mt-2 flex items-center gap-2 text-xs"><input type="checkbox" checked={useVaultDiscovery} onChange={e=>setUseVaultDiscovery(e.target.checked)}/> Find up to 3 public-domain images online when generating (optional; internet required)</label>
-                {vaultStatus&&<p role="status" className="text-xs text-amber-300">{vaultStatus}</p>}
+
               </p>
             </div>
           )}
@@ -1229,12 +1244,13 @@ export function PulseCutModal({
               </details>
             </>
           )}
-        </div>
-
+        </fieldset>
+        {vaultStatus&&<p role="status" className="px-5 py-2 text-xs text-amber-300">{vaultStatus}</p>}
+        {generating&&<p role="status" className="px-5 py-2 text-xs text-[#CBD5E1]">Building scenes. Existing timeline remains unchanged until generation succeeds.</p>}
         {errorMsg && <div role="alert" className="px-5 py-2 text-xs text-[#CBD5E1]">{errorMsg}</div>}
         {/* Footer Action Bar */}
         <div className="px-5 py-3.5 border-t border-[#242A38] bg-[#10131A] flex flex-wrap items-center justify-between gap-3 shrink-0">
-          <div className="flex flex-wrap items-center gap-4">
+          <fieldset disabled={generating} className="min-w-0 flex flex-wrap items-center gap-4">
             <span className="text-xs text-[#9AA3B2]">Replaces timeline · voiceover stays synced</span>
             <label className="inline-flex items-center gap-2 text-xs text-[#CBD5E1] cursor-pointer">
               <input
@@ -1249,25 +1265,25 @@ export function PulseCutModal({
             <label className="inline-flex items-center gap-2 text-xs text-[#CBD5E1]"><input type="checkbox" checked={autoMusic} onChange={e=>setAutoMusic(e.target.checked)}/> Auto music (if no track selected)</label>
             <label className="inline-flex items-center gap-2 text-xs text-[#CBD5E1]"><input type="checkbox" checked={adaptive} onChange={e=>{if(enablePulsePreferences(e.target.checked))setAdaptive(e.target.checked);else setErrorMsg("Local preferences could not be saved.");}}/> Learn entrance preferences</label>
             <button type="button" className="text-xs text-[#CBD5E1]" onClick={()=>{if(!resetPulsePreferences())setErrorMsg("Local preferences could not be reset.");else setErrorMsg(null);}}>Reset learned preferences</button>
-          </div>
+          </fieldset>
 
           <div className="flex items-center gap-2.5">
             <button
               type="button"
-              onClick={onClose}
+              onClick={closeStudio}
               className="min-h-[38px] px-4 rounded-lg bg-[#1C212D] hover:bg-[#272E3E] text-xs font-medium text-[#CBD5E1] cursor-pointer transition-colors"
             >
               Cancel
             </button>
             <button
               type="button"
-              disabled={!analysis || isDecoding || localTranscribing || !!subtitleError || (!transcript.trim() && !subtitleCues.length)}
+              disabled={generating || !analysis || isDecoding || localTranscribing || !!subtitleError || (!transcript.trim() && !subtitleCues.length)}
               onClick={()=>void handleGenerate()}
               data-testid="pulsecut-build-scenes-btn"
               className="min-h-[38px] px-5 rounded-lg bg-[#FF5722] hover:bg-[#FF6B3D] disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold inline-flex items-center gap-2 cursor-pointer transition-colors"
             >
               <Sparkles className="w-4 h-4" aria-hidden="true" />
-              <span>Build scenes</span>
+              <span>{generating?'Building…':'Build scenes'}</span>
             </button>
           </div>
         </div>
