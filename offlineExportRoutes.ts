@@ -96,6 +96,7 @@ export function registerOfflineExport(app: express.Express) {
     finally { creating = null; }
   });
   router.use('/:id',async(req,res,next)=>{
+    res.set('Cache-Control','no-store');
     const entry=jobs.get(req.params.id);
     if(!entry?.checkpoint && !completed.get(req.params.id)?.recoverable && !(creating?.id===req.params.id && creating.recoverable)){next();return;}
     try{await authorize(req,req.params.id);next();}catch{res.status(403).json({error:'Recovery authorization failed'});}
