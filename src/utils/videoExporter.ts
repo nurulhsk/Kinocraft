@@ -1134,7 +1134,8 @@ export async function renderProjectToWebM(
 
   if (options.signal?.aborted) throw new Error('Export cancelled');
   if (document.hidden) throw new Error('Keep the export tab visible during recording');
-  const imageCache = await preloadImages(project);
+  const imageCache = await preloadImages(project,options.signal);
+  if(options.signal?.aborted)throw Error('Export cancelled');
   const totalSec = getTotalDuration(project.scenes);
   if (totalSec <= 0) throw new Error('Project is empty');
 
@@ -1142,11 +1143,14 @@ export async function renderProjectToWebM(
   await requireLayerFonts(project);
   if (project.showCaptions && !project.captionStyle?.lyricMotion) await requireCaptionFont(project.captionStyle?.fontFamily);
   await document.fonts.ready;
+  if(options.signal?.aborted)throw Error('Export cancelled');
+  if(document.hidden)throw Error('Keep the export tab visible during recording');
   const audio = await prepareExportAudio(project, totalSec);
   let stream: MediaStream | undefined;
   const mimeCandidates = audio ? ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'] : ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
   let recorder: MediaRecorder | undefined;
   let timer = 0;
+  let finalizeTimer = 0;
   let removeListeners = () => {};
   const chunks: BlobPart[] = [];
   try {
@@ -1197,7 +1201,7 @@ export async function renderProjectToWebM(
           if (wall - lastWall > 1500) throw new Error('Recording stalled. Retry at a lower resolution or frame rate.');
           if (audio && Math.abs(elapsed - (wall - start) / 1000) > 1) throw new Error('Audio recording clock lost synchronization. Retry export.');
           lastWall = wall;
-          if (elapsed >= totalSec) { audio?.tick(totalSec); completed = true; recording.stop(); return; }
+          if (elapsed >= totalSec) { audio?.tick(totalSec); completed = true; options.onProgress(99); finalizeTimer=window.setTimeout(()=>fail(new Error('Video finalization timed out. Retry export.')),30000); recording.stop(); return; }
           const frameIndex = Math.floor(elapsed * options.fps);
           if (frameIndex > lastFrame) { frame(frameIndex / options.fps); lastFrame = frameIndex; }
           if (elapsed > lastElapsed) { audio?.tick(elapsed); lastElapsed = elapsed; }
@@ -1210,7 +1214,8 @@ export async function renderProjectToWebM(
   } finally {
     removeListeners();
     window.clearTimeout(timer);
-    if (recorder && recorder.state !== 'inactive') recorder.stop();
+    window.clearTimeout(finalizeTimer);
+    try {if (recorder && recorder.state !== 'inactive') recorder.stop();}catch{/* preserve original failure */}
     stream?.getTracks().forEach(track => track.stop());
     await audio?.close();
   }
