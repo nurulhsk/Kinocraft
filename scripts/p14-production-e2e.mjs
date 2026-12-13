@@ -138,6 +138,13 @@ try {
       fixture.project.scenes.push(scene);
     }
   }
+  const longAnimated=process.env.KINOCRAFT_LONG_ANIMATED==='1';
+  if(longAnimated){
+    assert.equal(process.env.KINOCRAFT_ANIMATED,'1');
+    const originals=fixture.project.scenes.slice();
+    fixture.project.scenes=Array.from({length:60},(_,i)=>({...originals[i%originals.length],id:'chapter-'+i,duration:5}));
+  }
+  const layoutFrames=fixture.project.scenes.reduce((n,s)=>n+s.duration*24,0);
   const stage=await browser.newPage({viewport:fixture.logicalSize});
   await stage.goto(origin+'/?kinocraft-render=1');
   await stage.waitForFunction(()=>Boolean(window.kinocraftOfflineStage));
@@ -145,16 +152,17 @@ try {
   const reference=await stage.screenshot();
   const extended=process.env.KINOCRAFT_EXTENDED==='1';
   let secondReference;
+  const secondTime=longAnimated?7.5:1.5;
   if(extended){
-    await stage.evaluate(()=>window.kinocraftOfflineStage.frame(1.5));
+    await stage.evaluate(t=>window.kinocraftOfflineStage.frame(t),secondTime);
     secondReference=await stage.screenshot();
     assert.notDeepEqual(reference,secondReference,'Scene change must alter reference pixels');
   }
   const renderId=randomUUID();ids.push(renderId);
   const base='/api/offline-export/'+renderId;
-  await api('/api/offline-export',json({id:renderId,width:720,height:720,frames:extended?fixture.project.scenes.length*24:24,fps:24,format:'mp4',audio:false}));
+  await api('/api/offline-export',json({id:renderId,width:720,height:720,frames:layoutFrames,fps:24,format:'mp4',audio:false}));
   await api(base+'/layout-init',json(fixture));
-  for(let i=0;i<(extended?fixture.project.scenes.length*24:24);i++)await api(base+'/layout-frame/'+i,{method:'POST'});
+  for(let i=0;i<layoutFrames;i++)await api(base+'/layout-frame/'+i,{method:'POST'});
   const receipt=await (await api(base+'/finish',{method:'POST'})).json();
   const download=await api(receipt.downloadUrl+'?filename=..%2Fsecret.mp4');
   assert.match(download.headers.get('content-disposition'),/video\.mp4/);
@@ -169,7 +177,7 @@ try {
   assert.ok(error/a.length<5,'Shared stage mean pixel error: '+error/a.length);
   console.log('PASS shared-stage to encoded-frame parity; MAE='+error/a.length);
   if(extended){
-    const second=execFileSync('ffmpeg',['-v','error','-i',videoFile,'-vf','select=eq(n\\,36)','-frames:v','1','-f','image2pipe','-c:v','png','-threads','1','pipe:1'],{maxBuffer:8*1024*1024});
+    const second=execFileSync('ffmpeg',['-v','error','-i',videoFile,'-vf','select=eq(n\\,'+Math.floor(secondTime*24)+')','-frames:v','1','-f','image2pipe','-c:v','png','-threads','1','pipe:1'],{maxBuffer:8*1024*1024});
     const x=await pixels(secondReference),y=await pixels(second);
     assert.equal(x.length,y.length);
     let delta=0;for(let i=0;i<x.length;i++)delta+=Math.abs(x[i]-y[i]);
@@ -177,7 +185,7 @@ try {
     console.log('PASS multilayer multi-scene parity; second scene MAE='+delta/x.length);
   }
   if(process.env.KINOCRAFT_ANIMATED==='1'){
-    const last=fixture.project.scenes.length-0.5;
+    const last=layoutFrames/24-0.5;
     await stage.evaluate(t=>window.kinocraftOfflineStage.frame(t),last);
     const expected=await pixels(await stage.screenshot());
     const actual=await pixels(execFileSync('ffmpeg',['-v','error','-i',videoFile,'-vf','select=eq(n\\,'+Math.floor(last*24)+')','-frames:v','1','-f','image2pipe','-c:v','png','-threads','1','pipe:1'],{maxBuffer:8*1024*1024}));
@@ -236,9 +244,9 @@ try {
 }finally{
   for(const id of ids)await fetch(origin+'/api/offline-export/'+id,{method:'DELETE'}).catch(()=>{});
   try{const metrics=await treeMonitor.stop();console.log('Process tree memory:',JSON.stringify(metrics));
-const report={...metrics,budgetMiB,platform:process.platform,seconds:Number(process.env.KINOCRAFT_TEST_SECONDS||60),animated:process.env.KINOCRAFT_ANIMATED==='1',withinBudget:metrics.peakTreeRssBytes<=budgetMiB*1048576};
+const report={...metrics,longAnimated:process.env.KINOCRAFT_LONG_ANIMATED==='1',budgetMiB,platform:process.platform,seconds:Number(process.env.KINOCRAFT_TEST_SECONDS||60),animated:process.env.KINOCRAFT_ANIMATED==='1',withinBudget:metrics.peakTreeRssBytes<=budgetMiB*1048576};
 await mkdir('p14-performance',{recursive:true});
-await writeFile('p14-performance/'+(report.animated?'animated-':'standard-')+report.seconds+'.json',JSON.stringify(report,null,2));
+await writeFile('p14-performance/'+(report.longAnimated?'long-animated-':report.animated?'animated-':'standard-')+report.seconds+'.json',JSON.stringify(report,null,2));
 assert.ok(metrics.processNames.some(n=>/chrome/i.test(n)),'Chromium not observed');
 assert.ok(metrics.processNames.some(n=>/ffmpeg/i.test(n)),'FFmpeg not observed');
 assert.ok(report.withinBudget,'Process tree memory budget exceeded');}finally{try{await browser?.close();}finally{server.kill();if(parityDir)await rm(parityDir,{recursive:true,force:true});}}
