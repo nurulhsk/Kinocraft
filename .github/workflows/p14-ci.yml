@@ -83,6 +83,12 @@ jobs:
             KINOCRAFT_TEST_SECONDS="$seconds" node scripts/p14-production-e2e.mjs || failed=1
           done
           exit "$failed"
+      - name: Animated project endurance and parity
+        if: steps.build.outcome == 'success' && !cancelled()
+        env:
+          KINOCRAFT_EXTENDED: '1'
+          KINOCRAFT_ANIMATED: '1'
+        run: node scripts/p14-production-e2e.mjs
       - name: Durable checkpoint process crash recovery
         if: steps.build.outcome == 'success' && !cancelled()
         run: node scripts/p14-crash-recovery.mjs
