@@ -33,6 +33,7 @@ export function ExportModal({
   const [copiedCaption, setCopiedCaption] = useState(false);
 
   const cloudFrontend = import.meta.env.VITE_KINOCRAFT_BROWSER_ONLY === 'true';
+  const hostedEditorUrl = (()=>{try{const url=new URL(import.meta.env.VITE_KINOCRAFT_HOSTED_EDITOR_URL || '');return url.protocol==='https:'&&!url.username&&!url.password?url.href:null;}catch{return null;}})();
   const [engine, setEngine] = useState<'mp4' | 'webm' | 'legacy'>(cloudFrontend ? 'legacy' : 'mp4');
   const [repairGeneratedColors,setRepairGeneratedColors]=useState(false);
   const [rendering, setRendering] = useState(false);
@@ -326,7 +327,7 @@ export function ExportModal({
               <option value="webm" disabled={cloudFrontend}>Edit Layout WebM (Chromium + FFmpeg)</option>
               <option value="legacy">Browser WebM (real-time; may differ visually)</option>
             </select>
-            {cloudFrontend && <p className="text-xs text-[#CBD5E1]">Online mode: browser WebM export is available. MP4 and shared-layout export require a connected rendering server.</p>}
+            {cloudFrontend && <div className="space-y-1 text-xs text-[#CBD5E1]"><p>Online mode: browser WebM export is available. MP4 and shared-layout export require a hosted rendering editor.</p>{hostedEditorUrl&&<p><a href={hostedEditorUrl} target="_blank" rel="noopener noreferrer" className="underline text-[#FF946E]">Open private rendering editor</a> · Download a project backup here and restore it there; browser storage is separate.</p>}</div>}
             {engine !== 'legacy' && <p className="text-xs text-[#9AA3B2] mt-1">Uses the Edit Layout renderer for every frame. Requires Chromium (npm run install:renderer), FFmpeg and FFprobe. Up to 30 minutes.</p>}
           </div>
           {engine !== 'legacy' && <label className="flex gap-2 text-xs text-[#CBD5E1]"><input type="checkbox" checked={repairGeneratedColors} disabled={rendering} onChange={e=>setRepairGeneratedColors(e.target.checked)}/> Experimental export-only repair of generated text colors (up to 8 scenes; editor unchanged)</label>}

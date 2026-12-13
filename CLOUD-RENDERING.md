@@ -1,0 +1,16 @@
+# P15.3 — Private hosted rendering candidate
+
+## Architecture and status
+Vercel remains browser-only. A separate single-user container serves the full editor over HTTPS through the host's TLS termination, then proxies authenticated same-origin traffic to the unchanged loopback server. FFmpeg, FFprobe and Chromium are installed in the image. Do not expose port 3001. This is a deployment candidate, not a public multi-tenant service or a provisioned backend.
+
+Do not forward large media via Vercel Functions. The full editor and render API use one hosted origin, preserving existing routes, recovery tokens and relative URLs. Vercel and the hosted editor have separate browser storage: download a portable project backup and restore it on the hosted origin. No cross-origin automatic transfer or cloud sync is implemented. The optional VITE_KINOCRAFT_HOSTED_EDITOR_URL links to the private editor only.
+
+## Deployment (after validation)
+1. Choose a Docker host supporting HTTPS ingress, a single replica, enough memory/CPU and persistent disk. Connect this private GitHub repo and select release/p14-candidate. Dockerfile at repository root; health path /healthz. Do not expose an internal renderer or any non-TLS public endpoint.
+2. Set KINOCRAFT_CLOUD_ORIGIN to the exact final HTTPS origin, including custom port if applicable. Set KINOCRAFT_CLOUD_PASSWORD to a unique cryptographically random URL-safe secret of at least 32 characters using the provider secret manager. Username is kinocraft. Never commit or expose the secret to the Vite build.
+3. Provide persistent storage for /home/node/.kinocraft (owned by node UID 1000) and sufficient temporary disk for export payloads. Single replica only: jobs are process-local. Deploy without optional Python/production-tool executables initially; they remain unavailable unless independently installed and tested.
+4. Verify authentication, origin enforcement, streaming, TLS, security isolation, CPU/memory/disk budgets, renderer startup and small MP4 before real projects. Use a dedicated instance for one trusted owner. No public registration or sharing of credentials. Browser/FFmpeg execute complex inputs; container isolation, network egress restrictions and resource limits are required before use with untrusted media. Basic auth is not multi-user isolation.
+5. If validation passes, set the public editor URL in Vercel as VITE_KINOCRAFT_HOSTED_EDITOR_URL and redeploy the release branch. Keep main unchanged. Login to the hosted editor, restore a downloaded project backup and use Edit Layout MP4. No credentials are forwarded to the internal server.
+
+## Limits and unverified work
+Free container plans may lack the memory, disk and uptime for Chromium/FFmpeg, especially 15–30 minute animated projects. Do not promise free production rendering. No account, compute or paid service has been created. Need Docker build, real browser gateway tests (including authentication and CSRF), actual FFmpeg render, restart recovery, resource exhaustion and long-duration CI. Gateway unit tests are added to existing security gate. Existing loopback security is not relaxed. No automatic migration of browser-local projects. Until these checks pass, use Vercel browser WebM and retain backups.

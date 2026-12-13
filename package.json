@@ -28,7 +28,7 @@
     "test:hardware": "node --test hardwareCapabilities.test.mjs",
     "benchmark:render": "node scripts/benchmark-render.mjs",
     "test:render-safety": "node --test hardwareCapabilities.test.mjs renderResourceBudget.test.mjs pulseFrameInspection.test.mjs pulseSceneRepair.test.mjs",
-    "test:security": "node --test localRequestPolicy.test.mjs",
+    "test:security": "node --test localRequestPolicy.test.mjs cloud/privateGateway.test.mjs",
     "verify:release": "node scripts/verify-release.mjs"
   },
   "dependencies": {
