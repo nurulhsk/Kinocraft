@@ -1,4 +1,4 @@
-import {mkdtemp,writeFile,rm} from 'node:fs/promises';
+import {mkdtemp,writeFile,rm,mkdir} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {startTreeMonitor} from './process-tree-memory.mjs';
@@ -17,6 +17,8 @@ const server = spawn(process.execPath, ['--import','tsx','server.ts','--producti
   env: {...process.env, PORT:'43147'}, stdio:'inherit', windowsHide:true
 });
 let browser, parityDir;
+const budgetMiB=Number(process.env.KINOCRAFT_TREE_BUDGET_MIB||4096);
+assert.ok(Number.isFinite(budgetMiB)&&budgetMiB>0,'Invalid memory budget');
 const treeMonitor=startTreeMonitor();
 const ids = [];
 const api = async (path, options, status=200) => {
@@ -233,5 +235,11 @@ try {
   }finally{clearInterval(sampler);await job.dispose();assert.equal(existsSync(job.dir),false,'Encoder temporary directory must be removed');}
 }finally{
   for(const id of ids)await fetch(origin+'/api/offline-export/'+id,{method:'DELETE'}).catch(()=>{});
-  try{const metrics=await treeMonitor.stop();console.log('Process tree memory:',JSON.stringify(metrics));}finally{try{await browser?.close();}finally{server.kill();if(parityDir)await rm(parityDir,{recursive:true,force:true});}}
+  try{const metrics=await treeMonitor.stop();console.log('Process tree memory:',JSON.stringify(metrics));
+const report={...metrics,budgetMiB,platform:process.platform,seconds:Number(process.env.KINOCRAFT_TEST_SECONDS||60),animated:process.env.KINOCRAFT_ANIMATED==='1',withinBudget:metrics.peakTreeRssBytes<=budgetMiB*1048576};
+await mkdir('p14-performance',{recursive:true});
+await writeFile('p14-performance/'+(report.animated?'animated-':'standard-')+report.seconds+'.json',JSON.stringify(report,null,2));
+assert.ok(metrics.processNames.some(n=>/chrome/i.test(n)),'Chromium not observed');
+assert.ok(metrics.processNames.some(n=>/ffmpeg/i.test(n)),'FFmpeg not observed');
+assert.ok(report.withinBudget,'Process tree memory budget exceeded');}finally{try{await browser?.close();}finally{server.kill();if(parityDir)await rm(parityDir,{recursive:true,force:true});}}
 }
