@@ -142,6 +142,17 @@ export function ExportModal({
     }
   };
 
+  const streamSavedExport = async () => {
+    if(!recovery||!exportResult)return;
+    const picker=(window as unknown as {showSaveFilePicker?: (options:{suggestedName:string})=>Promise<{createWritable:()=>Promise<WritableStream<Uint8Array>>}>}).showSaveFilePicker;
+    if(!picker)return;
+    try{
+      const handle=await picker.call(window,{suggestedName:exportResult.filename});
+      const response=await fetch('/api/offline-export/'+recovery.id+'/download',{headers:{'x-export-token':recovery.token},cache:'no-store'});
+      if(!response.ok||!response.body)throw Error('Authenticated download failed');
+      await response.body.pipeTo(await handle.createWritable());
+    }catch(e){if(!(e instanceof DOMException&&e.name==='AbortError'))setRenderError(String(e));}
+  };
   const handleDownloadCover = async () => {
     try {
       const blob = await exportCoverPng(project, selectedPreset.aspectRatio, resolution);
@@ -400,6 +411,7 @@ export function ExportModal({
                       {exportResult.filename} · {exportResult.sizeKb} KB · {dims.width}×{dims.height}
                     </p>
                   </div>
+                  {recovery && 'showSaveFilePicker' in window && <button type="button" onClick={()=>void streamSavedExport()}>Stream saved video to disk</button>}
                   <a
                     href={exportResult.url}
                     download={exportResult.filename}
