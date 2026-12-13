@@ -5,7 +5,7 @@ export function startTreeMonitor(root=process.pid,interval=1000){
  let peak=0,samples=0,pending,error;const names=new Set();
  async function sample(){
   const win=process.platform==='win32';
-  const {stdout}=await exec(win?'powershell.exe':'ps',win?['-NoProfile','-NonInteractive','-Command','Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,WorkingSetSize,Name,CreationDate | ConvertTo-Json -Compress']:['-eo','pid=,ppid=,rss=,comm='],{timeout:15000,maxBuffer:16*1024*1024,windowsHide:true});
+  const {stdout}=await exec(win?'powershell.exe':'ps',win?['-NoProfile','-NonInteractive','-Command',"Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,WorkingSetSize,Name,@{Name='CreationDate';Expression={$_.CreationDate.ToUniversalTime().ToString('o')}} | ConvertTo-Json -Compress"]:['-eo','pid=,ppid=,rss=,comm='],{timeout:15000,maxBuffer:16*1024*1024,windowsHide:true});
   const rows=win?[JSON.parse(stdout)].flat().map(p=>[Number(p.ProcessId),Number(p.ParentProcessId),Number(p.WorkingSetSize),p.Name,Date.parse(p.CreationDate)]):stdout.trim().split('\n').map(l=>{const [pid,ppid,rss,...name]=l.trim().split(/\s+/);return [+pid,+ppid,+rss*1024,name.join(' ')];});
   const byPid=new Map(rows.map(row=>[row[0],row]));
   const ids=new Set([root]);let changed=true;while(changed){changed=false;for(const [pid,ppid,,,created] of rows){const parent=byPid.get(ppid);if(pid<=0||ppid<=0||!parent||!ids.has(ppid)||ids.has(pid))continue;if(win&&(!Number.isFinite(created)||!Number.isFinite(parent[4])||created<parent[4]))continue;ids.add(pid);changed=true;}}
