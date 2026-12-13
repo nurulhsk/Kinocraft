@@ -3,7 +3,8 @@ import { Check, Copy, Download, Film, Image as ImageIcon, X } from 'lucide-react
 import { SOCIAL_EXPORT_PRESETS } from '../data/library';
 import type { AspectRatio, SocialExportPreset, VideoProject } from '../types/studio';
 import { formatTimecode, getCanvasDimensions, getTotalDuration } from '../utils/timeline';
-import { renderProjectOffline } from '../utils/offlineVideoExporter';
+import {readRecovery,type RecoverySession} from '../utils/editorRecovery';
+import { renderProjectOffline,recoverEditorExport,discardEditorExport } from '../utils/offlineVideoExporter';
 import { exportCoverPng, renderProjectToWebM } from '../utils/videoExporter';
 
 interface ExportModalProps {
@@ -46,6 +47,10 @@ export function ExportModal({
     repair?:{attempted:number;accepted:{sceneIndex:number;frame:number;layers:number}[]};
   } | null>(null);
 
+  const [recoverable,setRecoverable]=useState(false);
+  const [recovery,setRecovery]=useState<RecoverySession|undefined>();
+  const [recoveryReady,setRecoveryReady]=useState(false);
+  useEffect(()=>{if(!isOpen)return;let active=true;setRecoveryReady(false);readRecovery().then(v=>{if(active){setRecovery(v);setRecoveryReady(true);}}).catch(e=>{if(active)setRenderError(String(e));});return()=>{active=false;};},[isOpen]);
   const exportAbort = useRef<AbortController | null>(null);
   const previousUrlRef = useRef<string | null>(null);
   const previousDownloadRef = useRef<string | null>(null);
@@ -97,7 +102,7 @@ export function ExportModal({
     );
   };
 
-  const handleRenderVideo = async () => {
+  const handleRenderVideo = async (resume=false) => {
     const controller = new AbortController();
     exportAbort.current = controller;
     setRendering(true);
@@ -113,7 +118,7 @@ export function ExportModal({
         signal: controller.signal,
         onProgress: (pct: number) => setProgress(pct),
       };
-      const result = engine === 'legacy' ? await renderProjectToWebM(project, settings) : await renderProjectOffline(project, {...settings, format: engine,repairGeneratedColors});
+      const result = resume || (recoverable && engine!=='legacy' && !repairGeneratedColors) ? await recoverEditorExport(project,{...settings,format:engine==='legacy'?'mp4':engine},resume) : engine === 'legacy' ? await renderProjectToWebM(project, settings) : await renderProjectOffline(project, {...settings, format: engine,repairGeneratedColors});
       if (previousUrlRef.current) {
         URL.revokeObjectURL(previousUrlRef.current);
       }
@@ -133,6 +138,7 @@ export function ExportModal({
     } finally {
       exportAbort.current = null;
       setRendering(false);
+      void readRecovery().then(setRecovery).catch(e=>setRenderError(String(e)));
     }
   };
 
@@ -195,6 +201,14 @@ export function ExportModal({
 
         {/* Scrollable Body */}
         <div className="flex-1 overflow-y-auto studio-scroll p-5 md:p-6 space-y-6">
+          {recovery && <section data-testid="interrupted-export" className="rounded-lg border border-[#FF5722] p-3 text-sm text-[#F4F6F8]">
+            <p>Saved export: {recovery.project.name}. Resume uses the original snapshot, not current edits.</p>
+            <div className="flex gap-3 mt-2">
+              <button disabled={rendering} onClick={()=>void handleRenderVideo(true)}>Resume export</button>
+              <button disabled={rendering} onClick={async()=>{setRendering(true);try{await discardEditorExport();setRecovery(undefined);}catch(e){setRenderError(String(e));}finally{setRendering(false);}}}>Discard saved export</button>
+            </div>
+          </section>}
+          <label className="flex gap-2 text-xs text-[#CBD5E1]"><input type="checkbox" checked={recoverable} disabled={rendering||!!recovery||engine==='legacy'||repairGeneratedColors||!recoveryReady} onChange={e=>setRecoverable(e.target.checked)}/> Keep a recoverable export checkpoint (local browser storage)</label>
           {/* Social Platform Presets */}
           <div className="space-y-2.5">
             <span className="block text-xs font-semibold text-[#9AA3B2]">
@@ -414,7 +428,7 @@ export function ExportModal({
           <button
             type="button"
             disabled={rendering}
-            onClick={handleRenderVideo}
+            onClick={()=>void handleRenderVideo()}
             className="min-h-[42px] px-5 py-2 rounded-lg bg-[#FF5722] hover:bg-[#FF6B3D] disabled:opacity-60 text-white text-sm font-semibold inline-flex items-center gap-2 whitespace-nowrap cursor-pointer transition-colors"
           >
             <Film className="w-4 h-4" aria-hidden="true" />
