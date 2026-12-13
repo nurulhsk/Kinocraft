@@ -1,3 +1,4 @@
+import {readRecovery,saveRecovery,clearRecovery,recoveryToken,portableAudioSnapshot,type RecoverySession} from './editorRecovery';
 import { requireLayerFonts } from './layerFonts';
 import { requireCaptionFont } from './captionFonts';
 import type { AspectRatio, VideoProject } from '../types/studio';
@@ -52,4 +53,56 @@ export async function renderProjectOffline(project: VideoProject, options: {
     signal?.throwIfAborted(); delivered=true;
     options.onProgress(100);return {url:response.downloadUrl,size:response.size,extension:options.format,inspection,sampleCount,repair:init.repair??undefined};
   } finally {if(heartbeat)clearInterval(heartbeat);window.removeEventListener('pagehide',pageExit);if(!delivered)await cancelRemote();}
+}
+
+/** Recovery is opt-in; serialize editor operations across tabs of the same origin. */
+export async function recoverEditorExport(project:VideoProject, options:{aspectRatio:AspectRatio;resolution:'720p'|'1080p';fps:24|30|60;format:'mp4'|'webm';signal?:AbortSignal;onProgress:(n:number)=>void}, resume=false){
+ return navigator.locks.request('kinocraft-export-recovery', {ifAvailable:true}, async lock=>{
+  if(!lock)throw Error('Another editor is recovering an export');
+  let session=await readRecovery();
+  const signal=options.signal;
+  if(!resume){
+   if(session)throw Error('Resume or discard the existing recovery first');
+   const snapshot=await portableAudioSnapshot(project,signal);
+   await requireLayerFonts(project);if(project.showCaptions&&!project.captionStyle?.lyricMotion)await requireCaptionFont(project.captionStyle?.fontFamily);await document.fonts.ready;
+   const duration=getTotalDuration(project.scenes);
+   if(!Number.isFinite(duration)||duration<=0||duration>1800)throw Error('Invalid export duration');
+   session={id:crypto.randomUUID(),token:recoveryToken(),project:snapshot,payload:{...await makeLayoutExportPayload(snapshot,options.aspectRatio,signal),repairGeneratedColors:false},settings:{...getCanvasDimensions(options.aspectRatio,options.resolution),frames:Math.max(1,Math.ceil(duration*options.fps-1e-8)),fps:options.fps,format:options.format,audio:hasOfflineAudio(snapshot),recoverable:true},created:Date.now(),ratio:options.aspectRatio};
+   await saveRecovery(session);
+  }
+  if(!session)throw Error('No interrupted export');
+  const {id,token,settings,payload}=session;
+  const request=(path:string,init:RequestInit={},timeout?:number)=>exportJsonRequest(path,{...init,headers:{...Object.fromEntries(new Headers(init.headers)), 'x-export-token':token}},signal,timeout);
+  let next=0,audioSamples=0;
+  const pause=()=>exportJsonRequest('/'+id+'/pause',{method:'POST',headers:{'x-export-token':token}},undefined,10000).catch(()=>{});
+  try{
+   if(resume){
+    // A completed output may still be available after a browser interruption.
+    const existing=await fetch('/api/offline-export/'+id+'/download',{headers:{'x-export-token':token},signal});
+    if(existing.ok){const blob=await existing.blob();return {blob,extension:settings.format};}
+    await pause();
+    const receipt=await request('/'+id+'/resume',{method:'POST'},3600000);
+    next=receipt.next;audioSamples=receipt.audioSamples;
+   }else await request('',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,...settings})});
+   if(settings.audio)await streamOfflineAudio(session.project,settings.frames/settings.fps,async(offset,bytes)=>{
+    const end=offset+bytes.length/4;if(end<=audioSamples)return;
+    const start=Math.max(offset,audioSamples);
+    await request('/'+id+'/audio-chunk/'+start,{method:'PUT',headers:{'Content-Type':'application/octet-stream'},body:new Blob([bytes.slice((start-offset)*4) as Uint8Array<ArrayBuffer>])});
+   },signal);
+   await request('/'+id+'/layout-init',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+   for(let i=next;i<settings.frames;){const count=Math.min(LAYOUT_BATCH_SIZE,settings.frames-i);const receipt=await request('/'+id+'/layout-batch/'+i+'/'+count,{method:'POST'},count*80000+10000);if(receipt.next!==i+count)throw Error('Unexpected recovery receipt');i+=count;options.onProgress(Math.floor(i/settings.frames*95));}
+   await request('/'+id+'/finish',{method:'POST'});
+   const response=await fetch('/api/offline-export/'+id+'/download',{headers:{'x-export-token':token},signal});
+   if(!response.ok)throw Error('Authenticated download failed');
+   const blob=await response.blob();options.onProgress(100);return {blob,extension:settings.format};
+  }catch(e){await pause();throw e;}
+ });
+}
+export async function discardEditorExport(){
+ await navigator.locks.request('kinocraft-export-recovery',{ifAvailable:true},async lock=>{
+  if(!lock)throw Error('Export is active in another editor');
+  const session=await readRecovery();if(!session)return;
+  await exportJsonRequest('/'+session.id+'/discard',{method:'POST',headers:{'x-export-token':session.token}});
+  await clearRecovery();
+ });
 }
