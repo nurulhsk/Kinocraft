@@ -126,6 +126,7 @@ export function VoxScoreModal({
   // Live simultaneous Voiceover + Reactive Background Music preview engine
   useEffect(() => {
     if (!isOpen || !isPreviewPlaying) return;
+    if(document.visibilityState==='hidden'){setIsPreviewPlaying(false);return;}
     const startAt = previewTime >= totalDuration - 0.1 ? 0 : previewTime;
     const voiceUrl = voiceover?.audioUrl && startAt < voiceover.durationSec ? voiceover.audioUrl : undefined;
     const sync = new UnifiedSync(startAt, performance.now(), Boolean(voiceUrl));
@@ -168,8 +169,22 @@ export function VoxScoreModal({
       if(now-lastCommit>=45){lastCommit=now;setPreviewTime(simTime);}
       rafRef.current=requestAnimationFrame(tick);
     };
+    const pauseForBackground=()=>{
+      if(!live)return;
+      live=false;
+      if(rafRef.current!==null)cancelAnimationFrame(rafRef.current);
+      rafRef.current=null;
+      voxScoreEngine.stop();voiceoverPlayer.pause();
+      setPreviewTime(Math.max(0,Math.min(totalDuration,simTime)));
+      setIsPreviewPlaying(false);
+    };
+    const onVisibility=()=>{if(document.visibilityState==='hidden')pauseForBackground();};
+    document.addEventListener('visibilitychange',onVisibility);
+    window.addEventListener('pagehide',pauseForBackground);
     rafRef.current=requestAnimationFrame(tick);
     return ()=>{
+      document.removeEventListener('visibilitychange',onVisibility);
+      window.removeEventListener('pagehide',pauseForBackground);
       live=false;
       if(rafRef.current!==null)cancelAnimationFrame(rafRef.current);
       rafRef.current=null;voxScoreEngine.stop();voiceoverPlayer.pause();

@@ -345,6 +345,7 @@ export default function App() {
       return;
     }
 
+    if(document.visibilityState==='hidden'){setIsPlaying(false);return;}
     const startOffset = currentTime >= totalDuration ? 0 : currentTime;
     setPreviewAtTime(true);
 
@@ -441,8 +442,27 @@ export default function App() {
       rafRef.current = requestAnimationFrame(tick);
     };
 
+    // Mobile browsers may suspend RAF while audio continues. Pause synchronously
+    // on backgrounding, preserving the last synchronized project position.
+    const pauseForBackground=()=>{
+      if(!live)return;
+      live=false;
+      if(rafRef.current!==null)cancelAnimationFrame(rafRef.current);
+      rafRef.current=null;
+      voiceoverPlayer.pause();audioSynth.stop();voxScoreEngine.stop();playbackFoley.stopLive();
+      const time=Math.max(0,Math.min(totalDuration,simTime));
+      setCurrentTime(time);
+      const slice=playbackLatest.current.timelineIndex.at(time);
+      if(slice)setActiveSceneIndex(slice.sceneIndex);
+      setIsPlaying(false);
+    };
+    const onVisibility=()=>{if(document.visibilityState==='hidden')pauseForBackground();};
+    document.addEventListener('visibilitychange',onVisibility);
+    window.addEventListener('pagehide',pauseForBackground);
     rafRef.current = requestAnimationFrame(tick);
     return () => {
+      document.removeEventListener('visibilitychange',onVisibility);
+      window.removeEventListener('pagehide',pauseForBackground);
       live = false;
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
       audioSynth.stop();
@@ -459,6 +479,7 @@ export default function App() {
     activeProject.audioMaster,
     activeProject.audioTrackId,
     activeProject.voiceover?.audioUrl,
+    activeProject.voiceover?.durationSec,
     activeBackgroundMusic,
     totalDuration,
   ]);

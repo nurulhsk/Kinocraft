@@ -4,15 +4,19 @@ export class UnifiedSync {
   private position: number;
   private wall: number;
   private waitingSince: number | null = null;
-  constructor(start: number, now: number, private voiceRequired: boolean) { this.position = start; this.wall = now; }
+  private failed=false;
+  constructor(start: number, now: number, private voiceRequired: boolean) { this.position = Number.isFinite(start)?Math.max(0,start):0; this.wall = Number.isFinite(now)?now:0; }
   sample(now: number, voice?: VoiceState): { time: number; state: 'playing' | 'buffering' | 'failed' } {
-    const elapsed = Math.max(0, now - this.wall) / 1000;
-    this.wall = now;
+    if(this.failed)return {time:this.position,state:'failed'};
+    const timestamp=Number.isFinite(now)?Math.max(this.wall,now):this.wall;
+    const elapsed = (timestamp - this.wall) / 1000;
+    this.wall = timestamp;
     if (this.voiceRequired) {
-      if (voice?.state === 'failed') return {time:this.position,state:'failed'};
-      if (!voice || voice.state === 'buffering') {
-        this.waitingSince ??= now;
-        return {time:this.position,state:now-this.waitingSince >= 15000 ? 'failed':'buffering'};
+      if (voice?.state === 'failed') {this.failed=true;return {time:this.position,state:'failed'};}
+      if (!voice || voice.state === 'buffering' || !Number.isFinite(voice.time) || voice.time<0) {
+        this.waitingSince ??= timestamp;
+        this.failed=timestamp-this.waitingSince>=15000;
+        return {time:this.position,state:this.failed?'failed':'buffering'};
       }
       this.waitingSince = null;
       if (Number.isFinite(voice.time)) this.position = Math.max(this.position, voice.time);
