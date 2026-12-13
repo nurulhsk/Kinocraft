@@ -78,7 +78,7 @@ export async function recoverEditorExport(project:VideoProject, options:{aspectR
   try{
    if(resume){
     // A completed output may still be available after a browser interruption.
-    const existing=await fetch('/api/offline-export/'+id+'/download',{headers:{'x-export-token':token},signal});
+    const existing=await fetch('/api/offline-export/'+id+'/download',{headers:{'x-export-token':token},cache:'no-store',signal});
     if(existing.ok){const blob=await existing.blob();return {blob,extension:settings.format};}
     await pause();
     const receipt=await request('/'+id+'/resume',{method:'POST'},3600000);
@@ -92,7 +92,7 @@ export async function recoverEditorExport(project:VideoProject, options:{aspectR
    await request('/'+id+'/layout-init',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
    for(let i=next;i<settings.frames;){const count=Math.min(LAYOUT_BATCH_SIZE,settings.frames-i);const receipt=await request('/'+id+'/layout-batch/'+i+'/'+count,{method:'POST'},count*80000+10000);if(receipt.next!==i+count)throw Error('Unexpected recovery receipt');i+=count;options.onProgress(Math.floor(i/settings.frames*95));}
    await request('/'+id+'/finish',{method:'POST'});
-   const response=await fetch('/api/offline-export/'+id+'/download',{headers:{'x-export-token':token},signal});
+   const response=await fetch('/api/offline-export/'+id+'/download',{headers:{'x-export-token':token},cache:'no-store',signal});
    if(!response.ok)throw Error('Authenticated download failed');
    const blob=await response.blob();options.onProgress(100);return {blob,extension:settings.format};
   }catch(e){await pause();throw e;}
