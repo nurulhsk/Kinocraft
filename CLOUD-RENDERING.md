@@ -14,3 +14,6 @@ Do not forward large media via Vercel Functions. The full editor and render API 
 
 ## Limits and unverified work
 Free container plans may lack the memory, disk and uptime for Chromium/FFmpeg, especially 15–30 minute animated projects. Do not promise free production rendering. No account, compute or paid service has been created. Need Docker build, real browser gateway tests (including authentication and CSRF), actual FFmpeg render, restart recovery, resource exhaustion and long-duration CI. Gateway unit tests are added to existing security gate. Existing loopback security is not relaxed. No automatic migration of browser-local projects. Until these checks pass, use Vercel browser WebM and retain backups.
+
+## Railway trial startup correction
+The first Railway image built successfully, but the server could not start because RAILWAY_PUBLIC_DOMAIN was not yet assigned and the configured origin resolved to https://. Generate the domain first, set KINOCRAFT_CLOUD_ORIGIN to the literal exact HTTPS origin, and redeploy. The authenticated public gateway now listens on the dual-stack wildcard to support IPv6 ingress and health probes; the internal render service remains loopback-only. This is a trial deployment, not production certification. Persistent storage and end-to-end rendering remain unverified.

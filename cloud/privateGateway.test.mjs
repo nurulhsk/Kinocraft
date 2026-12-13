@@ -8,6 +8,7 @@ const auth='Basic '+Buffer.from('kinocraft:'+password).toString('base64');
 test('gateway rejects missing secrets and non-HTTPS origin',()=>{
  assert.throws(()=>createPrivateGateway({publicOrigin,password:'short',upstreamPort:3001}));
  assert.throws(()=>createPrivateGateway({publicOrigin:'http://editor.example.com',password,upstreamPort:3001}));
+ assert.throws(()=>createPrivateGateway({publicOrigin:'https://',password,upstreamPort:3001}),/configure the hosting domain/);
 });
 test('gateway authenticates, protects origin, rewrites only to loopback, streams bytes',async()=>{
  const seen=[];

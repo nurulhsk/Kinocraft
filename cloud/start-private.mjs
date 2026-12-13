@@ -12,5 +12,6 @@ function stop(code){if(closing)return;closing=true;gateway.close();child.kill('S
 child.on('error',()=>stop(1));
 child.on('exit',code=>{if(!closing){gateway.close();process.exit(code||1);}});
 gateway.on('error',()=>stop(1));
-gateway.listen(port,'0.0.0.0',()=>console.log('Private Kinocraft gateway listening; TLS termination is required.'));
+// Railway ingress and health probes can connect via IPv6; accept both address families.
+gateway.listen({port,host:'::',ipv6Only:false},()=>console.log('Private Kinocraft gateway listening; TLS termination is required.'));
 process.on('SIGTERM',()=>stop(0));process.on('SIGINT',()=>stop(0));

@@ -8,7 +8,8 @@ function cleanHeaders(headers){
  return Object.fromEntries(Object.entries(headers).filter(([key])=>!blocked.has(key.toLowerCase())));
 }
 export function createPrivateGateway({publicOrigin,password,upstreamPort,username='kinocraft'}){
- const origin=new URL(publicOrigin);
+ let origin;
+ try{origin=new URL(publicOrigin);}catch{throw Error('KINOCRAFT_CLOUD_ORIGIN must be the exact HTTPS origin; configure the hosting domain before starting the gateway');}
  if(origin.protocol!=='https:'||origin.username||origin.password||origin.pathname!=='/'||origin.search||origin.hash)throw Error('KINOCRAFT_CLOUD_ORIGIN must be an HTTPS origin without a path');
  if(typeof password!=='string'||password.length<32||password.length>256||!/^[-_A-Za-z0-9]+$/.test(password))throw Error('Set a random 32+ character URL-safe KINOCRAFT_CLOUD_PASSWORD');
  if(!Number.isInteger(upstreamPort)||upstreamPort<1||upstreamPort>65535)throw Error('Invalid upstream port');
