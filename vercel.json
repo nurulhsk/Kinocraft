@@ -1,6 +1,6 @@
 {
   "framework": "vite",
   "installCommand": "npm ci",
-  "buildCommand": "npm run build",
+  "buildCommand": "VITE_KINOCRAFT_BROWSER_ONLY=true npm run build",
   "outputDirectory": "dist"
 }
