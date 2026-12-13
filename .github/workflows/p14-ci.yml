@@ -18,7 +18,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 90
+    timeout-minutes: 180
     env:
       KINOCRAFT_TREE_BUDGET_MIB: ${{ vars.KINOCRAFT_TREE_BUDGET_MIB || '4096' }}
     steps:
@@ -98,6 +98,19 @@ jobs:
           KINOCRAFT_ANIMATED: '1'
           KINOCRAFT_LONG_ANIMATED: '1'
         run: node scripts/p14-production-e2e.mjs
+      - name: Fifteen and thirty minute animated layout endurance
+        if: steps.build.outcome == 'success' && !cancelled()
+        shell: bash
+        env:
+          KINOCRAFT_EXTENDED: '1'
+          KINOCRAFT_ANIMATED: '1'
+          KINOCRAFT_LONG_ANIMATED: '1'
+        run: |
+          failed=0
+          for seconds in 900 1800; do
+            KINOCRAFT_ANIMATED_SECONDS="$seconds" node scripts/p14-production-e2e.mjs || failed=1
+          done
+          exit "$failed"
       - name: Durable checkpoint process crash recovery
         if: steps.build.outcome == 'success' && !cancelled()
         run: node scripts/p14-crash-recovery.mjs
