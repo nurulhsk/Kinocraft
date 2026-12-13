@@ -21,6 +21,7 @@ import { formatTimecode, getTotalDuration } from '../utils/timeline';
 import { getTransitionShortLabel } from '../utils/transitions';
 
 interface TimelineBarProps {
+  compactPreview?: boolean;
   scenes: Scene[];
   activeSceneIndex: number;
   focusedBridgeToIndex: number | null;
@@ -47,6 +48,7 @@ interface TimelineBarProps {
 }
 
 export function TimelineBar({
+  compactPreview=false,
   scenes,
   activeSceneIndex,
   focusedBridgeToIndex,
@@ -80,7 +82,7 @@ export function TimelineBar({
       <div
         data-testid="scene-strip"
         data-scene-count={scenes.length}
-        className="flex items-stretch gap-2.5 overflow-x-auto studio-scroll pb-1"
+        className="flex items-stretch gap-2.5 overflow-x-auto overscroll-x-contain studio-scroll pb-1"
       >
         {scenes.map((scene, idx) => {
           const isActive = idx === activeSceneIndex;
@@ -109,7 +111,7 @@ export function TimelineBar({
                   setDraggedIdx(null);
                   setDropTargetIdx(null);
                 }}
-                className={`group relative w-40 sm:w-44 shrink-0 rounded-xl border transition-all flex flex-col justify-between p-2.5 ${
+                className={`group relative w-36 lg:w-44 shrink-0 rounded-xl border transition-all flex flex-col justify-between p-2.5 ${
                   isActive
                     ? 'bg-[#1F2430] border-[#FF5722]'
                     : isDropTarget
@@ -138,13 +140,13 @@ export function TimelineBar({
 
                 {/* Quick Scene Actions */}
                 <div className="flex items-center justify-between gap-1 mt-2 pt-1.5 border-t border-[#252A36]">
-                  <button type="button" disabled={idx===0} onClick={()=>onReorderScenes(idx,idx-1)} aria-label={`Move scene ${scene.title} earlier`} title="Move scene earlier" className="min-w-[28px] min-h-[32px] flex items-center justify-center rounded text-[#CBD5E1] hover:bg-[#2A3142] disabled:opacity-30"><ChevronLeft className="w-4 h-4" aria-hidden="true"/></button>
-                  <button type="button" disabled={idx===scenes.length-1} onClick={()=>onReorderScenes(idx,idx+1)} aria-label={`Move scene ${scene.title} later`} title="Move scene later" className="min-w-[28px] min-h-[32px] flex items-center justify-center rounded text-[#CBD5E1] hover:bg-[#2A3142] disabled:opacity-30"><ChevronRight className="w-4 h-4" aria-hidden="true"/></button>
+                  <button type="button" disabled={idx===0} onClick={()=>onReorderScenes(idx,idx-1)} aria-label={`Move scene ${scene.title} earlier`} title="Move scene earlier" className="min-w-[32px] min-h-[40px] lg:min-w-[28px] lg:min-h-[32px] flex items-center justify-center rounded text-[#CBD5E1] hover:bg-[#2A3142] disabled:opacity-30"><ChevronLeft className="w-4 h-4" aria-hidden="true"/></button>
+                  <button type="button" disabled={idx===scenes.length-1} onClick={()=>onReorderScenes(idx,idx+1)} aria-label={`Move scene ${scene.title} later`} title="Move scene later" className="min-w-[32px] min-h-[40px] lg:min-w-[28px] lg:min-h-[32px] flex items-center justify-center rounded text-[#CBD5E1] hover:bg-[#2A3142] disabled:opacity-30"><ChevronRight className="w-4 h-4" aria-hidden="true"/></button>
                   <button
                     type="button"
                     onClick={() => onDuplicateScene(idx)}
                     aria-label={`Duplicate scene ${scene.title}`}
-                    className="p-1 rounded hover:bg-[#2A3142] text-[#9AA3B2] hover:text-[#F4F6F8] cursor-pointer transition-colors"
+                    className="min-w-[32px] min-h-[40px] lg:min-w-0 lg:min-h-0 flex items-center justify-center p-1 rounded hover:bg-[#2A3142] text-[#9AA3B2] hover:text-[#F4F6F8] cursor-pointer transition-colors"
                   >
                     <Copy className="w-3.5 h-3.5" />
                   </button>
@@ -153,7 +155,7 @@ export function TimelineBar({
                     onClick={() => onDeleteScene(idx)}
                     disabled={scenes.length <= 1}
                     aria-label={`Delete scene ${scene.title}`}
-                    className="p-1 rounded hover:bg-[#2A191B] disabled:opacity-30 disabled:cursor-not-allowed text-[#9AA3B2] hover:text-[#FCA5A5] cursor-pointer transition-colors"
+                    className="min-w-[32px] min-h-[40px] lg:min-w-0 lg:min-h-0 flex items-center justify-center p-1 rounded hover:bg-[#2A191B] disabled:opacity-30 disabled:cursor-not-allowed text-[#9AA3B2] hover:text-[#FCA5A5] cursor-pointer transition-colors"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -202,16 +204,16 @@ export function TimelineBar({
   return (
     <section
       aria-label="Scene Timeline"
-      className="bg-[#151820] border-t border-[#252A36] px-3 md:px-5 py-2.5 space-y-2.5 shrink-0"
+      className="bg-[#151820] border-t border-[#252A36] px-2 lg:px-5 py-1.5 lg:py-2.5 space-y-1.5 lg:space-y-2.5 shrink-0 min-w-0"
     >
       {/* Top Playback & Scrubber Bar */}
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2 lg:gap-3 flex-wrap lg:flex-nowrap">
         <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
             onClick={() => onSeek(0)}
             aria-label="Restart from beginning"
-            className="min-w-[36px] min-h-[36px] rounded-lg bg-[#1D222D] hover:bg-[#272E3D] text-[#F4F6F8] flex items-center justify-center cursor-pointer transition-colors"
+            className="min-w-[36px] min-h-[44px] lg:min-h-[36px] rounded-lg bg-[#1D222D] hover:bg-[#272E3D] text-[#F4F6F8] flex items-center justify-center cursor-pointer transition-colors"
           >
             <SkipBack className="w-4 h-4" />
           </button>
@@ -219,7 +221,7 @@ export function TimelineBar({
             type="button"
             onClick={onTogglePlay}
             aria-label={isPlaying ? 'Pause preview' : 'Play preview'}
-            className="min-w-[38px] min-h-[36px] px-3 rounded-lg bg-[#FF5722] hover:bg-[#FF6B3D] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
+            className="min-w-[38px] min-h-[44px] lg:min-h-[36px] px-3 rounded-lg bg-[#FF5722] hover:bg-[#FF6B3D] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
           >
             {isPlaying ? (
               <>
@@ -245,7 +247,7 @@ export function TimelineBar({
         </div>
 
         {/* Scrubber Range Input */}
-        <div className="flex-1 min-w-[80px] flex items-center">
+        <div className="order-last w-full lg:order-none lg:w-auto lg:flex-1 min-w-[80px] flex items-center">
           <label htmlFor="timeline-scrubber" className="sr-only">
             Timeline scrubber
           </label>
@@ -257,7 +259,7 @@ export function TimelineBar({
             step={1 / 30}
             value={Math.min(currentTime, totalDuration)}
             onChange={(e) => onSeek(Number(e.target.value))}
-            className="w-full accent-[#FF5722] cursor-pointer"
+            className="w-full h-7 accent-[#FF5722] cursor-pointer"
           />
         </div>
 
@@ -272,7 +274,7 @@ export function TimelineBar({
           }`}
         >
           <AudioWaveform className="w-3.5 h-3.5 text-[#FF5722]" aria-hidden="true" />
-          <span>{voiceover ? 'PulseCut VO' : 'Voiceover Auto-Scenes'}</span>
+          <span className="lg:hidden">PulseCut</span><span className="hidden lg:inline">{voiceover ? 'PulseCut VO' : 'Voiceover Auto-Scenes'}</span>
         </button>
 
         {/* Voiceover Caption Studio Trigger */}
@@ -280,7 +282,7 @@ export function TimelineBar({
           type="button"
           data-testid="timeline-captions-btn"
           onClick={onOpenCaptionStudio}
-          className={`hidden md:inline-flex min-h-[34px] px-2.5 rounded-lg border text-xs font-semibold items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+          className={`hidden lg:inline-flex min-h-[34px] px-2.5 rounded-lg border text-xs font-semibold items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
             showCaptions
               ? 'bg-[#1A1F2B] border-[#FF5722]/55 text-[#F4F6F8] hover:border-[#FF5722]'
               : 'bg-[#171B24] border-[#282F3E] text-[#9AA3B2] hover:text-white'
@@ -291,7 +293,7 @@ export function TimelineBar({
         </button>
 
         {/* VoxScore Reactive Background Music Trigger + Mute */}
-        <div className="hidden sm:flex items-center gap-1.5 shrink-0 pl-2 border-l border-[#252A36]">
+        <div className="hidden lg:flex items-center gap-1.5 shrink-0 pl-2 border-l border-[#252A36]">
           <button
             type="button"
             data-testid="timeline-voxscore-btn"
@@ -348,7 +350,7 @@ export function TimelineBar({
       {voiceover && voiceover.waveform.length > 0 && (
         <div
           data-testid="timeline-voiceover-strip"
-          className="h-7 rounded-lg bg-[#0E1117] border border-[#242B3A] px-2.5 flex items-center gap-2.5 overflow-hidden"
+          className={`${compactPreview?'hidden lg:flex':'flex'} h-7 rounded-lg bg-[#0E1117] border border-[#242B3A] px-2.5 items-center gap-2.5 overflow-hidden`}
         >
           <span className="text-[10px] font-mono text-[#FF8A65] whitespace-nowrap shrink-0">
             VO · {voiceover.beatTimes.length} beats
@@ -379,7 +381,7 @@ export function TimelineBar({
         </div>
       )}
 
-      {filmstrip}
+      <div className={compactPreview?'hidden lg:block':'block'}>{filmstrip}</div>
     </section>
   );
 }

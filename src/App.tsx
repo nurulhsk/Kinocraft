@@ -16,7 +16,7 @@ import { canPatchLayer } from './utils/stability';
 import { loadProjects, recoverLegacyVoiceovers, saveProjects, releaseUnusedProjectUrls, createManagedMediaUrl } from './utils/projectStore';
 import { createSaveTrigger, shouldWarnBeforeLeaving } from './utils/autosaveLifecycle';
 import { lazy, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { Layers, PlusSquare, SlidersHorizontal, X } from 'lucide-react';
+import { Captions, Layers, Maximize2, Minimize2, Music, PlusSquare, SlidersHorizontal, X } from 'lucide-react';
 import { AssetDock } from './components/AssetDock';
 import { InspectorPanel } from './components/InspectorPanel';
 import { LibraryView } from './components/LibraryView';
@@ -172,6 +172,10 @@ export default function App() {
   const [isKinoDirectorOpen, setIsKinoDirectorOpen] = useState(false);
   const [liveMusicGain, setLiveMusicGain] = useState(0.66);
   const [mobileSheet, setMobileSheet] = useState<'none' | 'assets' | 'inspector'>('none');
+  const [mobileLayers, setMobileLayers] = useState(false);
+  const [mobileFocus, setMobileFocus] = useState(false);
+  const mobileLayerRef = useRef<HTMLDivElement>(null);
+  useEffect(()=>{if(mobileSheet==='none')return;const close=(e:KeyboardEvent)=>{if(e.key==='Escape')setMobileSheet('none');};window.addEventListener('keydown',close);return()=>window.removeEventListener('keydown',close);},[mobileSheet]);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const toastTimerRef = useRef<number | null>(null);
@@ -1067,7 +1071,7 @@ export default function App() {
   });
 
   // Stable callbacks keep memoized non-transport UI out of playback renders.
-  const selectView = useCallback((view: StudioView) => { setIsPlaying(false); setActiveView(view); }, []);
+  const selectView = useCallback((view: StudioView) => { setIsPlaying(false); setMobileSheet('none'); setMobileFocus(false); setMobileLayers(false); setActiveView(view); }, []);
   const openExport = useCallback(() => { setIsPlaying(false); setIsExportOpen(true); }, []);
   const retrySave = useCallback(() => setSaveAttempt(n => n + 1), []);
   const editVector = useCallback(() => { setIsPlaying(false); setPreviewingAudioId(null); setVectorForgeMode('edit'); }, []);
@@ -1094,7 +1098,7 @@ export default function App() {
   if (!storageReady) return <div role="status" className="p-8 bg-[#0F1115] text-white min-h-screen">{saveStatus}{saveStatus.startsWith('Storage unavailable') && <div className="mt-4"><p>Existing project data has not been overwritten. Close other Kinocraft tabs or check browser storage, then retry.</p><button type="button" className="mt-3 underline" onClick={() => { setRecoverBackup(false); setAllowMissingMedia(false); setLoadAttempt(n => n + 1); }}>Retry loading</button><button type="button" className="mt-3 ml-4 underline" onClick={() => { if (window.confirm('Restore the previous saved snapshot? More recent changes may be lost.')) { setRecoverBackup(true); setAllowMissingMedia(false); setLoadAttempt(n => n + 1); } }}>Restore previous snapshot</button>{saveStatus.includes('referenced media file(s) missing') && <button type="button" className="mt-3 ml-4 underline" onClick={() => { if (window.confirm('Open the incomplete current projects to reattach missing media? The existing recovery backup will be preserved.')) { setRecoverBackup(false); setAllowMissingMedia(true); setLoadAttempt(n => n + 1); } }}>Open incomplete projects</button>}</div>}</div>;
 
   return (
-    <div className="min-h-screen h-screen w-full flex flex-col bg-[#0F1115] text-[#F4F6F8] overflow-hidden">
+    <div className="h-dvh w-full min-w-0 flex flex-col bg-[#0F1115] text-[#F4F6F8] overflow-hidden">
       <TopBar
         activeView={activeView}
         onSelectView={selectView}
@@ -1105,7 +1109,8 @@ export default function App() {
 
       {/* Main Studio Views */}
       {activeView === 'editor' && (
-        <div className="flex-1 flex flex-col min-h-0 pb-14 md:pb-0">
+        <div className="flex-1 flex flex-col min-h-0 min-w-0">
+          <div className="flex-1 min-h-0 min-w-0 flex flex-col overflow-y-auto overscroll-contain lg:overflow-hidden">
           <StudioLauncher
             projectName={activeProject.name}
             previewProfile={previewProfile}
@@ -1115,7 +1120,7 @@ export default function App() {
             onLaunch={launchStudio} onEditVector={selectedElement?.vectorForge&&!selectedElement.locked?editVector:undefined}
           />
           {/* Desktop 3-Column Studio Body + Responsive Mobile Stack */}
-          <div className="flex-1 flex min-h-0 overflow-hidden">
+          <div className="flex-1 flex min-h-[320px] min-w-0 lg:min-h-0 overflow-hidden">
             {/* Left Dock (Desktop) */}
             <div className="hidden lg:block w-[276px] shrink-0 h-full">
               <AssetDock
@@ -1237,41 +1242,15 @@ export default function App() {
             </div>
           </div>
 
-          {/* Mobile/Tablet Quick Sheet Triggers (Thumb Zone above Timeline) */}
-          <div className="lg:hidden flex items-center gap-2 px-3 py-2 bg-[#13161D] border-t border-[#252A36] shrink-0">
-            <button
-              type="button"
-              onClick={() => setMobileSheet('assets')}
-              className="flex-1 min-h-[40px] px-3 rounded-lg bg-[#1D222D] hover:bg-[#272E3D] text-xs font-semibold text-[#F4F6F8] inline-flex items-center justify-center gap-1.5 cursor-pointer"
-            >
-              <PlusSquare className="w-4 h-4 text-[#FF5722]" aria-hidden="true" />
-              <span>Add Assets</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setMobileSheet('inspector')}
-              className="flex-1 min-h-[40px] px-3 rounded-lg bg-[#1D222D] hover:bg-[#272E3D] text-xs font-semibold text-[#F4F6F8] inline-flex items-center justify-center gap-1.5 cursor-pointer"
-            >
-              {selectedElement ? (
-                <>
-                  <SlidersHorizontal className="w-4 h-4 text-[#FF5722]" aria-hidden="true" />
-                  <span>Edit {selectedElement.label}</span>
-                </>
-              ) : (
-                <>
-                  <Layers className="w-4 h-4 text-[#9AA3B2]" aria-hidden="true" />
-                  <span>Scene Style</span>
-                </>
-              )}
-            </button>
-          </div>
-
-          <LayerTimeline scene={activeScene} time={sceneLocalTime} selected={selectedElementId}
+          <div ref={mobileLayerRef} className={mobileFocus?'hidden lg:block':'block'}>
+          <LayerTimeline open={mobileLayers} onOpenChange={setMobileLayers} scene={activeScene} time={sceneLocalTime} selected={selectedElementId}
             onSeek={(t)=>{setLayerTimingPreview(n => n + 1);handleSeek(sceneStartSec+Math.min(t,Math.max(0,activeScene.duration-0.000001)));}} onSelect={setSelectedElementId}
             onUpdate={(id,patch)=>{setIsPlaying(false);setLayerTimingPreview(n => n + 1);setPreviewAtTime(true);handleUpdateElement(id,patch);}}
             onDuplicate={handleDuplicateElement} onDelete={handleDeleteElement}/>
+          </div>
           {/* Multi-Scene Bottom Timeline */}
           <TimelineBar
+            compactPreview={mobileFocus}
             scenes={activeProject.scenes}
             activeSceneIndex={safeSceneIndex}
             focusedBridgeToIndex={focusedBridgeToIndex}
@@ -1289,7 +1268,7 @@ export default function App() {
             }}
             onSeek={handleSeek}
             onSelectScene={handleSelectScene}
-            onSelectBridge={handleSelectBridge}
+            onSelectBridge={index=>{handleSelectBridge(index);if(window.matchMedia("(max-width: 1023px)").matches)setMobileSheet("inspector");}}
             onAddScene={handleAddScene}
             onDuplicateScene={handleDuplicateScene}
             onDeleteScene={handleDeleteScene}
@@ -1306,6 +1285,17 @@ export default function App() {
               setIsCaptionStudioOpen(true);
             }}
           />
+          </div>
+          <nav aria-label="Mobile editing tools" className="lg:hidden shrink-0 grid grid-cols-6 gap-1 px-1 pt-1 pb-[max(6px,env(safe-area-inset-bottom))] border-t border-[#303746] bg-[#161A23]">
+            {[
+              {label:'Media',Icon:PlusSquare,action:()=>{setIsPlaying(false);setMobileSheet('assets');},active:mobileSheet==='assets'},
+              {label:'Edit',Icon:SlidersHorizontal,action:()=>{setIsPlaying(false);setMobileSheet('inspector');},active:mobileSheet==='inspector'},
+              {label:'Text',Icon:Captions,action:()=>{setIsPlaying(false);setIsCaptionStudioOpen(true);},active:false},
+              {label:'Audio',Icon:Music,action:openVoxScore,active:false},
+              {label:'Layers',Icon:Layers,action:()=>{setMobileFocus(false);setMobileLayers(!mobileLayers);if(!mobileLayers)requestAnimationFrame(()=>mobileLayerRef.current?.scrollIntoView({block:'nearest'}));},active:mobileLayers&&!mobileFocus},
+              {label:mobileFocus?'Timeline':'Focus',Icon:mobileFocus?Minimize2:Maximize2,action:()=>setMobileFocus(v=>!v),active:mobileFocus}
+            ].map(({label,Icon,action,active})=><button key={label} type="button" aria-pressed={active} onClick={action} className={`min-w-0 min-h-[52px] flex flex-col items-center justify-center gap-1 rounded-lg text-[10px] font-semibold ${active?'bg-[#34241F] text-[#FF946E]':'text-[#CBD5E1] active:bg-[#272E3D]'}`}><Icon className="w-5 h-5" aria-hidden="true"/><span>{label}</span></button>)}
+          </nav>
         </div>
       )}
 
@@ -1359,11 +1349,10 @@ export default function App() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full h-[76vh] bg-[#151820] rounded-t-3xl border-t border-[#2A303E] flex flex-col overflow-hidden"
+            className="w-full h-[min(82dvh,720px)] pb-[env(safe-area-inset-bottom)] bg-[#151820] rounded-t-2xl border-t border-[#2A303E] flex flex-col overflow-hidden"
           >
             <div className="pt-2.5 pb-1 flex items-center justify-between px-4 shrink-0">
-              <div className="w-10" />
-              <div className="w-10 h-1.5 rounded-full bg-[#3A4356]" aria-hidden="true" />
+              <h2 className="text-sm font-semibold">{mobileSheet==='assets'?'Add media':selectedElement?'Layer properties':'Scene properties'}</h2>
               <button
                 type="button"
                 onClick={() => setMobileSheet('none')}
@@ -1386,7 +1375,7 @@ export default function App() {
                   onImportAssets={importDockAssets}
                   onDeleteCustomAsset={handleDeleteCustomAsset}
                   onToggleFavoriteAsset={handleToggleFavoriteAsset}
-                  onAddAsset={addDockAsset}
+                  onAddAsset={asset=>{addDockAsset(asset);setMobileSheet('none');}}
                   onSelectAudioTrack={handleSelectAudioTrack}
                   onToggleAudioPreview={handleToggleAudioPreview}
                   onOpenPulseCut={openPulseCut}

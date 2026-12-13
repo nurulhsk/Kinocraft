@@ -31,11 +31,11 @@ function StudioLauncherImpl({ onLaunch, onEditVector, projectName, saveStatus, o
       : 'text-[#9FE3BE] bg-[#143126] border-[#245440]';
   const statusIcon = hasSaveError || hasSaveWarning ? TriangleAlert : CheckCircle2;
   const StatusIcon = statusIcon;
-  const statusTitle = hasSaveError
+  const statusTitle = saveStatus==='Saving…'?'Saving…':hasSaveError
     ? 'Save issue'
     : hasSaveWarning
       ? 'Saved with warnings'
-      : 'All changes saved';
+      : saveStatus==='Saved locally'?'Saved locally':saveStatus;
   const statusDetail = saveStatus === 'Saved locally'
     ? 'Auto-save is active on this device.'
     : saveStatus;
@@ -57,14 +57,14 @@ function StudioLauncherImpl({ onLaunch, onEditVector, projectName, saveStatus, o
   return (
     <>
       <section className="border-b border-[#252A36] bg-[#131821] shrink-0">
-        <div className="px-4 md:px-6 py-3 flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-          <div className="min-w-0 flex items-start gap-3">
-            <div className="hidden sm:flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-gradient-to-br from-[#1E2430] to-[#141922] text-[#FF784B] shadow-[0_10px_30px_rgba(0,0,0,0.18)]">
+        <div className="px-2 lg:px-6 py-1 lg:py-3 flex items-center justify-between gap-2 lg:flex-col lg:items-stretch xl:flex-row xl:items-center">
+          <div className="min-w-0 max-w-[45%] lg:max-w-none shrink-0 flex items-start gap-3">
+            <div className="hidden lg:flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-gradient-to-br from-[#1E2430] to-[#141922] text-[#FF784B] shadow-[0_10px_30px_rgba(0,0,0,0.18)]">
               <Boxes className="h-5 w-5" aria-hidden="true" />
             </div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#AAB4C4]">
+                <span className="hidden lg:inline rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#AAB4C4]">
                   Editor workspace
                 </span>
                 <div className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium ${statusTone}`} role="status" aria-live="polite">
@@ -72,7 +72,7 @@ function StudioLauncherImpl({ onLaunch, onEditVector, projectName, saveStatus, o
                   <span>{statusTitle}</span>
                 </div>
               </div>
-              <div className="mt-2 flex flex-col gap-1 md:flex-row md:items-center md:gap-3">
+              <div className="hidden lg:flex mt-2 flex-col gap-1 md:flex-row md:items-center md:gap-3">
                 <h2 className="truncate text-sm md:text-base font-semibold text-[#F4F6F8]">
                   {projectName}
                 </h2>
@@ -83,7 +83,7 @@ function StudioLauncherImpl({ onLaunch, onEditVector, projectName, saveStatus, o
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-end gap-2 xl:shrink-0">
+          <div className="min-w-0 flex items-center gap-2 overflow-x-auto lg:flex-wrap lg:justify-end xl:shrink-0">
             <label className="inline-flex items-center gap-2 rounded-lg border border-[#303746] bg-[#1A202A] px-2.5 py-1.5 text-xs text-[#AAB4C4]" title="Changes playback sampling only. Editing and export quality are unchanged.">
               <span>Preview</span>
               <select aria-label="Preview performance profile" value={previewProfile} onChange={e=>onPreviewProfileChange(parsePreviewProfile(e.target.value))} className="bg-[#1A202A] text-[#F4F6F8] text-xs outline-none focus-visible:ring-2 focus-visible:ring-[#FF784B] rounded">
@@ -109,13 +109,13 @@ function StudioLauncherImpl({ onLaunch, onEditVector, projectName, saveStatus, o
                 <span>Edit vector</span>
               </button>
             )}
-            <ProductionTools/>
+            <div className="shrink-0"><ProductionTools/></div>
             <button
               ref={trigger}
               type="button"
               aria-haspopup="dialog"
               onClick={open}
-              className="inline-flex items-center gap-2 rounded-xl border border-[#FF784B]/35 bg-gradient-to-r from-[#1E2430] to-[#171C25] px-4 py-2 text-xs font-semibold text-[#F4F6F8] shadow-[0_8px_24px_rgba(0,0,0,0.24)] hover:border-[#FF784B]/55 hover:from-[#232A37] hover:to-[#1B212C] focus-visible:outline-2 focus-visible:outline-[#FF784B]"
+              className="order-first lg:order-none shrink-0 min-h-[40px] inline-flex items-center gap-2 rounded-xl border border-[#FF784B]/35 bg-gradient-to-r from-[#1E2430] to-[#171C25] px-4 py-2 text-xs font-semibold text-[#F4F6F8] shadow-[0_8px_24px_rgba(0,0,0,0.24)] hover:border-[#FF784B]/55 hover:from-[#232A37] hover:to-[#1B212C] focus-visible:outline-2 focus-visible:outline-[#FF784B]"
             >
               <Sparkles className="h-4 w-4 text-[#FF784B]" aria-hidden="true" />
               <span>Open Studio</span>
@@ -125,7 +125,7 @@ function StudioLauncherImpl({ onLaunch, onEditVector, projectName, saveStatus, o
         </div>
       </section>
 
-      <dialog ref={dialog} data-studio-launcher aria-labelledby="studio-launcher-title" onCancel={e=>{e.preventDefault();close();}} onClick={e=>{if(e.target===e.currentTarget){const r=e.currentTarget.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close();}}} className="m-auto w-[min(720px,calc(100%_-_24px))] max-h-[85vh] overflow-y-auto rounded-2xl border border-[#3A4352] bg-[#171B23] text-[#F4F6F8] p-0 shadow-2xl backdrop:bg-black/70">
+      <dialog ref={dialog} data-studio-launcher aria-labelledby="studio-launcher-title" onCancel={e=>{e.preventDefault();close();}} onClick={e=>{if(e.target===e.currentTarget){const r=e.currentTarget.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close();}}} className="m-auto w-[min(720px,calc(100%_-_24px))] max-h-[88dvh] overflow-y-auto rounded-2xl border border-[#3A4352] bg-[#171B23] text-[#F4F6F8] p-0 shadow-2xl backdrop:bg-black/70">
         <div className="sticky top-0 z-10 border-b border-[#303746] bg-[#171B23] p-5 space-y-4">
           <div className="flex justify-between items-start gap-3">
             <div>

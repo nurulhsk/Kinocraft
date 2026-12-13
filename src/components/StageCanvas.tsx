@@ -376,7 +376,7 @@ export function StageCanvas({
       className="flex-1 flex flex-col min-w-0 bg-[#0F1115] overflow-hidden"
     >
       {/* Compact Workspace Utility Bar */}
-      {!exportSize && <div className="px-3 md:px-5 py-2.5 border-b border-[#252A36] bg-[#13161D] flex flex-wrap items-center justify-between gap-2 shrink-0">
+      {!exportSize && <div className="px-2 lg:px-5 py-1 lg:py-2.5 border-b border-[#252A36] bg-[#13161D] flex flex-col lg:flex-row lg:flex-wrap lg:items-center justify-between gap-1 lg:gap-2 shrink-0">
         <div className="flex items-center gap-2 min-w-0">
           <label htmlFor="project-title-input" className="sr-only">
             Project name
@@ -386,7 +386,7 @@ export function StageCanvas({
             type="text"
             value={projectName}
             onChange={(e) => onChangeProjectName(e.target.value)}
-            className="bg-transparent hover:bg-[#1B1F29] focus:bg-[#1B1F29] border border-transparent focus:border-[#FF5722] rounded-md px-2 py-1 text-sm font-medium text-[#F4F6F8] w-44 sm:w-56 truncate focus:outline-none transition-colors"
+            className="bg-transparent hover:bg-[#1B1F29] focus:bg-[#1B1F29] border border-transparent focus:border-[#FF5722] rounded-md px-2 py-1 text-sm font-medium text-[#F4F6F8] w-full lg:w-44 xl:w-56 min-h-[32px] truncate focus:outline-none transition-colors"
           />
           <span className="hidden sm:inline text-xs text-[#6B7486]" aria-hidden="true">
             ·
@@ -396,11 +396,11 @@ export function StageCanvas({
           </span>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-2 overflow-x-auto lg:flex-wrap lg:overflow-visible">
           <div
             role="group"
             aria-label="Video aspect ratio"
-            className="flex items-center bg-[#0F1115] border border-[#252A36] rounded-lg p-0.5"
+            className="shrink-0 flex items-center bg-[#0F1115] border border-[#252A36] rounded-lg p-0.5"
           >
             {ASPECT_OPTIONS.map((opt) => {
               const active = aspectRatio === opt.id;
@@ -422,7 +422,7 @@ export function StageCanvas({
             })}
           </div>
 
-          <div className="flex items-center gap-1">
+          <div className="shrink-0 flex items-center gap-1">
             <button type="button" onClick={() => { if (exactPreview) { setExactPreview(false); if (autoCameraPreview) setLayoutOverride(true); } else { setExactPreview(true); } }} disabled={isPlaying && (cameraActive || composerActive || gradeActive)} aria-pressed={exactPreview} title="Preview using the Edit Layout renderer; switch off to edit layers" className={`px-2 py-2 rounded border text-[10px] ${exactPreview ? 'border-[#FF5722] text-[#FF6B3D]' : 'border-[#252A36] text-[#CBD5E1]'}`}>
               {isPlaying && (cameraActive || composerActive || gradeActive) ? 'Render preview active' : exactPreview ? 'Edit layout' : 'Render preview'}
             </button>
@@ -431,7 +431,7 @@ export function StageCanvas({
               onClick={onUndo}
               disabled={!canUndo}
               aria-label="Undo change"
-              className="min-w-[34px] min-h-[34px] rounded-lg border border-[#252A36] bg-[#181C24] hover:border-[#3A4356] disabled:opacity-40 disabled:cursor-not-allowed text-[#F4F6F8] flex items-center justify-center cursor-pointer transition-colors"
+              className="min-w-[42px] min-h-[42px] lg:min-w-[34px] lg:min-h-[34px] rounded-lg border border-[#252A36] bg-[#181C24] hover:border-[#3A4356] disabled:opacity-40 disabled:cursor-not-allowed text-[#F4F6F8] flex items-center justify-center cursor-pointer transition-colors"
             >
               <Undo2 className="w-4 h-4" />
             </button>
@@ -440,7 +440,7 @@ export function StageCanvas({
               onClick={onRedo}
               disabled={!canRedo}
               aria-label="Redo change"
-              className="min-w-[34px] min-h-[34px] rounded-lg border border-[#252A36] bg-[#181C24] hover:border-[#3A4356] disabled:opacity-40 disabled:cursor-not-allowed text-[#F4F6F8] flex items-center justify-center cursor-pointer transition-colors"
+              className="min-w-[42px] min-h-[42px] lg:min-w-[34px] lg:min-h-[34px] rounded-lg border border-[#252A36] bg-[#181C24] hover:border-[#3A4356] disabled:opacity-40 disabled:cursor-not-allowed text-[#F4F6F8] flex items-center justify-center cursor-pointer transition-colors"
             >
               <Redo2 className="w-4 h-4" />
             </button>
@@ -450,7 +450,7 @@ export function StageCanvas({
               aria-pressed={showCaptions}
               aria-label="Toggle video captions"
               title="Toggle captions"
-              className={`min-w-[34px] min-h-[34px] rounded-lg border flex items-center justify-center cursor-pointer transition-colors ${
+              className={`min-w-[42px] min-h-[42px] lg:min-w-[34px] lg:min-h-[34px] rounded-lg border flex items-center justify-center cursor-pointer transition-colors ${
                 showCaptions
                   ? 'border-[#FF5722]/70 bg-[#FF5722]/15 text-[#FF6B3D]'
                   : 'border-[#252A36] bg-[#181C24] text-[#9AA3B2] hover:text-[#F4F6F8]'
@@ -464,7 +464,7 @@ export function StageCanvas({
               aria-pressed={showGrid}
               aria-label="Toggle alignment grid"
               title="Toggle alignment grid"
-              className={`min-w-[34px] min-h-[34px] rounded-lg border flex items-center justify-center cursor-pointer transition-colors ${
+              className={`min-w-[42px] min-h-[42px] lg:min-w-[34px] lg:min-h-[34px] rounded-lg border flex items-center justify-center cursor-pointer transition-colors ${
                 showGrid
                   ? 'border-[#FF5722]/70 bg-[#FF5722]/15 text-[#FF6B3D]'
                   : 'border-[#252A36] bg-[#181C24] text-[#9AA3B2] hover:text-[#F4F6F8]'
@@ -478,7 +478,7 @@ export function StageCanvas({
               aria-pressed={showSafeZones}
               aria-label="Toggle social safe zone guides"
               title="Toggle social safe zones"
-              className={`min-w-[34px] min-h-[34px] rounded-lg border flex items-center justify-center cursor-pointer transition-colors ${
+              className={`min-w-[42px] min-h-[42px] lg:min-w-[34px] lg:min-h-[34px] rounded-lg border flex items-center justify-center cursor-pointer transition-colors ${
                 showSafeZones
                   ? 'border-[#FF5722]/70 bg-[#FF5722]/15 text-[#FF6B3D]'
                   : 'border-[#252A36] bg-[#181C24] text-[#9AA3B2] hover:text-[#F4F6F8]'
@@ -493,7 +493,7 @@ export function StageCanvas({
       }
       {/* Stage Viewport Well */}
       <div
-        className={exportSize ? "relative overflow-hidden" : "flex-1 min-h-[260px] flex items-center justify-center p-4 md:p-6 overflow-hidden relative"}
+        className={exportSize ? "relative overflow-hidden" : "flex-1 min-h-[210px] lg:min-h-[260px] flex items-center justify-center p-2 lg:p-6 overflow-hidden relative"}
         onClick={() => {
           if (readOnly) return;
           onSelectElement(null);
