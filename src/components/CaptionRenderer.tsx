@@ -1,6 +1,7 @@
 import React, { useMemo, useLayoutEffect, useRef } from 'react';
 import { drawLyricMotion } from '../utils/lyricMotion';
 import { captionAdvancedStyle } from '../utils/captionStudioControls';
+import { captionWordPose } from '../utils/captionWordPose';
 import type { CaptionShadowStyle, CaptionStyleConfig } from '../types/studio';
 import {
   computeCaptionFrameAtTime,
@@ -163,61 +164,15 @@ export function CaptionRenderer({
         )}
 
         {frame.visibleWords.map((word) => {
-          const isActive = word.index === frame.activeWordIndex;
-          const isSpoken = word.index < frame.activeWordIndex;
-          const isFuture = word.index > frame.activeWordIndex;
-
-          // Progressive reveal hides future words in typewriter mode
-          if (styleConfig.wordAnimation === 'type-reveal' && isFuture) {
-            return null;
-          }
-
-          const hasEmphasis = word.isManuallyHighlighted || word.isKeyword;
-          const resolvedColor = isActive
-            ? styleConfig.activeWordColor
-            : hasEmphasis
-              ? styleConfig.keywordColor
-              : styleConfig.textColor;
-
-          const showPill =
-            isActive &&
-            styleConfig.activePillColor &&
-            styleConfig.activePillColor !== 'transparent';
-
-          let wordTransform = 'translate3d(0, 0, 0) scale(1)';
-          let wordOpacity = 1;
-          let activeScalePad = false;
-
-          switch (styleConfig.wordAnimation) {
-            case 'pop-scale':
-              wordTransform = isActive ? 'scale(1.1)' : 'scale(1)';
-              wordOpacity = isFuture ? 0.78 : 1;
-              activeScalePad = isActive;
-              break;
-            case 'karaoke-pill':
-              wordTransform = isActive ? 'scale(1.03)' : 'scale(1)';
-              wordOpacity = isFuture ? 0.82 : 1;
-              break;
-            case 'bounce-lift':
-              wordTransform = isActive
-                ? `translate3d(0, -${Math.max(2, Math.round(4 * scale))}px, 0) scale(1.06)`
-                : 'translate3d(0, 0, 0) scale(1)';
-              wordOpacity = isFuture ? 0.76 : 1;
-              activeScalePad = isActive;
-              break;
-            case 'glow-pulse':
-              wordTransform = isActive ? 'scale(1.05)' : 'scale(1)';
-              wordOpacity = isFuture ? 0.72 : 1;
-              activeScalePad = isActive;
-              break;
-            case 'type-reveal':
-              wordOpacity = isSpoken || isActive ? 1 : 0;
-              break;
-            case 'fade-smooth':
-              wordOpacity = isActive ? 1 : isSpoken ? 0.94 : 0.65;
-              break;
-          }
-
+          const pose=captionWordPose(styleConfig.wordAnimation,word.index,frame.activeWordIndex);
+          const isActive=pose.active;
+          const hasEmphasis=word.isManuallyHighlighted||word.isKeyword;
+          const resolvedColor=isActive?styleConfig.activeWordColor:hasEmphasis?styleConfig.keywordColor:styleConfig.textColor;
+          const pillSpace=Boolean(styleConfig.activePillColor&&styleConfig.activePillColor!=='transparent');
+          const showPill=isActive&&pillSpace;
+          // Reserve the same space for every word: active emphasis never changes wrapping.
+          const wordPadding=pillSpace?`${Math.max(1,Math.round(2*scale))}px ${Math.max(4,Math.round(7*scale))}px`:pose.reserveScale?`0 ${Math.max(2,Math.round(4*scale))}px`:undefined;
+          const wordTransform=`translate3d(0,${pose.lift*scale}px,0) scale(${pose.scale})`;
           const wordShadow = buildTextShadow(
             styleConfig.shadowStyle,
             styleConfig.activeWordColor,
@@ -233,20 +188,20 @@ export function CaptionRenderer({
               style={{
                 color: resolvedColor,
                 backgroundColor: showPill ? styleConfig.activePillColor : 'transparent',
-                padding: showPill
-                  ? `${Math.max(1, Math.round(2 * scale))}px ${Math.max(4, Math.round(7 * scale))}px`
-                  : activeScalePad
-                    ? `0 ${Math.max(2, Math.round(4 * scale))}px`
-                    : undefined,
+                padding: wordPadding,
+                visibility: pose.visible ? 'visible' : 'hidden',
+                maxWidth: '100%',
+                minWidth: 0,
+                overflowWrap: 'anywhere',
                 borderRadius: showPill ? `${Math.max(4, Math.round(7 * scale))}px` : undefined,
                 transform: wordTransform,
-                opacity: wordOpacity,
+                opacity: pose.opacity,
                 textShadow: wordShadow,
                 WebkitTextStroke:
                   strokePx > 0 ? `${strokePx}px ${styleConfig.strokeColor}` : undefined,
                 paintOrder: strokePx > 0 ? 'stroke fill' : undefined,
               }}
-              className="inline-block transition-[transform,opacity,color,background-color] duration-150 ease-out will-change-transform"
+              className="inline-block transition-[transform,opacity,color,background-color] duration-150 ease-out"
             >
               {word.displayText}
             </span>

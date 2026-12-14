@@ -8,6 +8,7 @@ import { layerCanvasFont, requireLayerFonts } from './layerFonts';
 import { requireCaptionFont } from './captionFonts';
 import { drawLyricMotion } from './lyricMotion';
 import { captionAdvancedStyle } from './captionStudioControls';
+import { captionWordPose } from './captionWordPose';
 import { motionPose } from './motionComposer';
 import { applyCamera, cameraAtTime } from './cameraMotion';
 import { clipVisible, clipWindow } from './layerClips';
@@ -227,24 +228,26 @@ export function drawSceneToCanvas(
       capStyle,
       scene.captionHighlightedWords
     );
-    const wordsToRender =
-      capStyle.wordAnimation === 'type-reveal'
-        ? frame.visibleWords.filter((w) => w.index <= frame.activeWordIndex)
-        : frame.visibleWords;
+    // Reserve future word positions even for progressive reveal.
+    const wordsToRender = frame.visibleWords;
 
     if (wordsToRender.length > 0) {
       const capFontSize = Math.round(capStyle.fontSize * 1.15 * unit);
       const fontFamilyCss = getCaptionFontCss(capStyle.fontFamily);
       ctx.font = `${capStyle.fontWeight} ${capFontSize}px ${fontFamilyCss}`;
       const spaceW = ctx.measureText(' ').width * 1.15;
-      const maxW = width * (Math.max(48, Math.min(96, capStyle.maxWidthPct)) / 100);
+      const padX = capStyle.bgOpacity > 0.01 ? 26 * unit : 12 * unit;
+      const pillSpace=Boolean(capStyle.activePillColor&&capStyle.activePillColor!=='transparent');
+      const wordPad=(pillSpace?8:captionWordPose(capStyle.wordAnimation,0,0).reserveScale?4:0)*unit;
+      const maxW = Math.max(1,Math.min(width*.94,width*(Math.max(48,Math.min(96,capStyle.maxWidthPct))/100))-padX*2);
+      const wordWidth=(word:typeof wordsToRender[number])=>Math.min(maxW,ctx.measureText(word.displayText).width+wordPad*2);
 
       // Wrap timed words into measured lines
       const lines: Array<{ words: typeof wordsToRender; width: number }> = [];
       let curWords: typeof wordsToRender = [];
       let curW = 0;
       for (const word of wordsToRender) {
-        const wWidth = ctx.measureText(word.displayText).width;
+        const wWidth = wordWidth(word);
         const added = curWords.length > 0 ? spaceW + wWidth : wWidth;
         if (curW + added > maxW && curWords.length > 0) {
           lines.push({ words: curWords, width: curW });
@@ -260,7 +263,6 @@ export function drawSceneToCanvas(
       }
 
       const lineH = capFontSize * capStyle.lineHeight;
-      const padX = capStyle.bgOpacity > 0.01 ? 26 * unit : 12 * unit;
       const padY = capStyle.bgOpacity > 0.01 ? 16 * unit : 8 * unit;
       const widestLine = Math.max(...lines.map((l) => l.width), 0);
       const boxW = Math.min(width * 0.94, widestLine + padX * 2);
@@ -301,26 +303,32 @@ export function drawSceneToCanvas(
               : boxX + (boxW - line.width) / 2;
 
         for (const word of line.words) {
-          const isActive = word.index === frame.activeWordIndex;
+          const pose=captionWordPose(capStyle.wordAnimation,word.index,frame.activeWordIndex);
+          const isActive=pose.active;
           const isEmphasis = word.isManuallyHighlighted || word.isKeyword;
-          const wWidth = ctx.measureText(word.displayText).width;
-
+          const wWidth=wordWidth(word);
+          if(!pose.visible){cursorX+=wWidth+spaceW;continue;}
+          const textWidth=Math.max(1,wWidth-wordPad*2);
+          const textX=cursorX+wordPad;
           ctx.save();
+          ctx.globalAlpha*=pose.opacity;
           if (isActive && capStyle.activePillColor && capStyle.activePillColor !== 'transparent') {
             ctx.fillStyle = capStyle.activePillColor;
             drawRoundedRect(
               ctx,
-              cursorX - 8 * unit,
+              cursorX,
               rowY - capFontSize * 0.62,
-              wWidth + 16 * unit,
+              wWidth,
               capFontSize * 1.24,
               10 * unit
             );
             ctx.fill();
           }
 
-          const liftY =
-            isActive && capStyle.wordAnimation === 'bounce-lift' ? -5 * unit : 0;
+          const liftY=pose.lift*unit;
+          ctx.translate(textX+textWidth/2,rowY+liftY);
+          ctx.scale(pose.scale,pose.scale);
+          ctx.translate(-(textX+textWidth/2),-(rowY+liftY));
           if (capStyle.shadowStyle === 'soft') {
             ctx.shadowColor = 'rgba(0,0,0,0.75)';
             ctx.shadowBlur = 10 * unit;
@@ -338,7 +346,7 @@ export function drawSceneToCanvas(
             ctx.lineWidth = capStyle.strokeWidthPx * 2.1 * unit;
             ctx.strokeStyle = capStyle.strokeColor;
             ctx.lineJoin = 'round';
-            ctx.strokeText(word.displayText, cursorX, rowY + liftY);
+            ctx.strokeText(word.displayText, textX, rowY + liftY,textWidth);
           }
 
           ctx.fillStyle = isActive
@@ -346,7 +354,7 @@ export function drawSceneToCanvas(
             : isEmphasis
               ? capStyle.keywordColor
               : capStyle.textColor;
-          ctx.fillText(word.displayText, cursorX, rowY + liftY);
+          ctx.fillText(word.displayText, textX, rowY + liftY,textWidth);
           ctx.restore();
 
           cursorX += wWidth + spaceW;
