@@ -1,3 +1,4 @@
+import { foleyPulsePeriod } from './mediaSafety';
 import { PRO_FOLEY, PRO_FOLEY_MAP, renderProFoley } from './proFoley';
 import { clipWindow } from './layerClips';
 import { sceneDurationSec } from './subtitles';
@@ -344,9 +345,11 @@ export function collectFoleyCuesInWindow(
   prevLocalTime: number,
   nextLocalTime: number
 ): ScheduledFoleyCue[] {
-  if (nextLocalTime < prevLocalTime) return [];
+  if (!Number.isFinite(prevLocalTime)||!Number.isFinite(nextLocalTime)||nextLocalTime < prevLocalTime) return [];
   const cues: ScheduledFoleyCue[] = [];
   const sceneDur = sceneDurationSec(scene);
+  nextLocalTime=Math.min(nextLocalTime,sceneDur);
+  if(nextLocalTime<prevLocalTime)return [];
 
   const crossed = (cueTime: number): boolean => {
     if (prevLocalTime < 0 && cueTime === 0 && nextLocalTime >= 0) return true;
@@ -375,12 +378,11 @@ export function collectFoleyCuesInWindow(
     }
 
     if (sfx.trigger === 'loop-pulse') {
-      const speed = Math.max(0.4, el.loopSpeed ?? 1);
-      const period = Number((1.1 / speed).toFixed(3));
+      const period = foleyPulsePeriod(el.loopSpeed);
       const firstPulse = enterTime;
       if (nextLocalTime >= firstPulse) {
         const startStep = Math.max(0, Math.floor((prevLocalTime - firstPulse) / period));
-        const endStep = Math.floor((nextLocalTime - firstPulse) / period);
+        const endStep = Math.floor((Math.min(nextLocalTime,window.end-.12) - firstPulse) / period);
         for (let k = startStep; k <= endStep; k++) {
           const pulseT = Number((firstPulse + k * period).toFixed(3));
           if (pulseT <= window.end - 0.12 && crossed(pulseT)) {

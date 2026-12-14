@@ -4,6 +4,7 @@ import type {Scene,VoiceoverTrackMeta} from '../types/studio';
 import {sceneDurationSec} from '../utils/subtitles';
 import {formatTimecode} from '../utils/timeline';
 import {visibleSceneRange} from '../utils/visibleSceneRange';
+import {waveformPreviewPath} from '../utils/mediaSafety';
 
 type Props={scenes:Scene[];activeSceneIndex:number;currentTime:number;isPlaying:boolean;compactPreview:boolean;voiceover?:VoiceoverTrackMeta|null;audioMuted:boolean;onTogglePlay:()=>void;onSeek:(t:number)=>void;onSelectScene:(i:number)=>void;onSelectBridge:(i:number)=>void;onAddScene:()=>void;onDuplicateScene:(i:number)=>void;onDeleteScene:(i:number)=>void;onReorderScenes:(from:number,to:number)=>void;onToggleMute:()=>void;onOpenPulseCut:()=>void};
 const ZOOM=[12,24,48,96,192];
@@ -22,7 +23,7 @@ export function MobileSceneTimeline(p:Props){
  const visible=useMemo(()=>visibleSceneRange(spans,scale,viewport.left,viewport.width),[spans,scale,viewport.left,viewport.width]);
  const tickStep=[1,2,5,10,15,30,60,120,300,600,1800,3600].find(x=>x*scale>=56&&total/x<=180)??Math.max(1,Math.ceil(total/180));
  const ticks=useMemo(()=>Array.from({length:Math.min(181,Math.floor(total/tickStep)+1)},(_,i)=>i*tickStep),[total,tickStep]);
- const wave=useMemo(()=>{const data=p.voiceover?.waveform??[];if(!data.length)return '';const n=Math.min(480,data.length);return Array.from({length:n},(_,i)=>{const from=Math.floor(i*data.length/n),end=Math.max(from+1,Math.floor((i+1)*data.length/n));let peak=0;for(let j=from;j<end;j++)peak=Math.max(peak,Math.abs(data[j]??0));const x=(i+.5)*1000/n,h=Math.max(1,Math.min(14,peak*14));return 'M'+x.toFixed(2)+' '+(16-h).toFixed(2)+'V'+(16+h).toFixed(2);}).join(' ');},[p.voiceover?.waveform]);
+ const wave=useMemo(()=>waveformPreviewPath(p.voiceover?.waveform??[]),[p.voiceover?.waveform]);
  useEffect(()=>{const el=scroll.current;if(!el||!p.isPlaying||!el.clientWidth)return;const x=time*scale;if(x<el.scrollLeft||x>el.scrollLeft+el.clientWidth-20)el.scrollLeft=Math.max(0,x-el.clientWidth*.35);},[time,scale,p.isPlaying]);
  function changeZoom(next:number){const el=scroll.current;const safe=Math.max(0,Math.min(ZOOM.length-1,next));if(safe===zoom)return;setZoom(safe);if(el)requestAnimationFrame(()=>{el.scrollLeft=Math.max(0,time*Math.min(ZOOM[safe],200000/Math.max(1,total))-el.clientWidth*.45);});}
  function navigate(i:number){if(i<0||i>=spans.length)return;p.onSelectScene(i);const el=scroll.current;if(el){const x=spans[i].start*scale;el.scrollLeft=Math.max(0,x-el.clientWidth*.2);}}

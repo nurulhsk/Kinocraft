@@ -1154,7 +1154,7 @@ export async function renderProjectToWebM(
   await document.fonts.ready;
   if(options.signal?.aborted)throw Error('Export cancelled');
   if(document.hidden)throw Error('Keep the export tab visible during recording');
-  const audio = await prepareExportAudio(project, totalSec);
+  const audio = await prepareExportAudio(project, totalSec,options.signal);
   let stream: MediaStream | undefined;
   const mimeCandidates = audio ? ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'] : ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
   let recorder: MediaRecorder | undefined;

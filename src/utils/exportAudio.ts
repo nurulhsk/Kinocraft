@@ -1,12 +1,12 @@
 import {inspectProjectAudio,inspectPulseAudio} from './pulseAudioValidation';
 import { masterGains, masterMusic } from './audioMaster';
-import { sceneDurationSec } from './subtitles';
+import { boundedMediaTask } from './mediaSafety';
 import type { VideoProject } from '../types/studio';
 import { AUDIO_TRACKS } from '../data/library';
 import { VoxScoreAudioEngine, computeVoxScoreReactionAtTime, createDefaultBackgroundMusicConfig, extractVoiceEnvelopeCurve } from './voxScoreEngine';
-import { KinetiFoleyAudioEngine, collectFoleyCuesInWindow } from './kinetiFoley';
-import { getSceneStartTime } from './timeline';
-export async function prepareExportAudio(project: VideoProject, duration: number) {
+import { KinetiFoleyAudioEngine, createRecentFoleyIndex } from './kinetiFoley';
+export async function prepareExportAudio(project: VideoProject, duration: number, signal?:AbortSignal) {
+  signal?.throwIfAborted();
   if (project.audioMuted) return null;
   const audioIssues=[...inspectProjectAudio(project),...inspectPulseAudio(project.scenes)];
   if(audioIssues.length) console.warn('Audio preflight inspection',audioIssues);
@@ -22,17 +22,19 @@ export async function prepareExportAudio(project: VideoProject, duration: number
   const envelope = extractVoiceEnvelopeCurve(project.voiceover, project.scenes);
   const reaction = (timeSec: number) => masterMusic(project, computeVoxScoreReactionAtTime({config, envelope, timeSec, totalDurationSec: duration}));
   const track = AUDIO_TRACKS.find(t => t.id === (config.trackId ?? project.audioTrackId));
-  const decode = async (url: string) => { const res = await fetch(url); if (!res.ok) throw new Error('Audio asset unavailable'); return ctx.decodeAudioData(await res.arrayBuffer()); };
+  const decode = (url: string) => boundedMediaTask(async active=>{const res=await fetch(url,{signal:active});if(!res.ok)throw Error('Audio asset unavailable');const bytes=await res.arrayBuffer();active.throwIfAborted();return ctx.decodeAudioData(bytes);},signal,60000,'Audio preparation timed out');
   let voice: AudioBuffer | undefined, custom: AudioBuffer | undefined;
   try {
-    await ctx.resume();
+    await boundedMediaTask(()=>ctx.resume(),signal,15000,'Audio context could not start');
     if (project.voiceover?.audioUrl) voice = await decode(project.voiceover.audioUrl);
     if (config.enabled && config.source === 'custom') {
       if (!config.customAudioUrl) throw new Error('Custom music is missing');
       custom = await decode(config.customAudioUrl);
     }
     if (config.enabled && config.source === 'library' && !track) throw new Error('Music track is missing');
-  } catch (error) { await ctx.close(); throw error; }
+    signal?.throwIfAborted();
+  } catch (error) { destination.stream.getTracks().forEach(t=>t.stop()); await ctx.close().catch(()=>{}); throw error; }
+  const recentFoley=createRecentFoleyIndex(project.scenes);
   let last = -0.001;
   let startedAt = 0;
   return {
@@ -45,14 +47,8 @@ export async function prepareExportAudio(project: VideoProject, duration: number
     },
     tick(time: number) {
       if (config.enabled) music.updateReaction(reaction(time));
-      for (let i = 0; i < project.scenes.length; i++) {
-        const start = getSceneStartTime(project.scenes, i);
-        const scene = project.scenes[i];
-        const sceneDuration = sceneDurationSec(scene);
-        if (time >= start && last < start + sceneDuration) {
-          for (const cue of collectFoleyCuesInWindow(scene, Math.max(-0.001, last - start), Math.min(sceneDuration, time - start))) foley.triggerCue(cue, masterGains(project,start+cue.cueTimeSec).foley);
-        }
-      }
+      if(!Number.isFinite(time)||time<=last)return;
+      for(const cue of recentFoley(last,time,Math.max(0,time-last)))foley.triggerCue(cue,masterGains(project,cue.cueTimeSec).foley);
       last = time;
     },
     async close() { music.stop(); destination.stream.getTracks().forEach(t => t.stop()); await ctx.close(); }
