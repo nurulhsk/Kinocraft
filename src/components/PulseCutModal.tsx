@@ -695,15 +695,15 @@ export function PulseCutModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="pulsecut-title"
-      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 md:p-6"
+      className="kc-pulse-overlay fixed inset-0 z-[100] bg-black/75 backdrop-blur-sm flex items-center justify-center md:p-6"
       onClick={closeStudio}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-5xl max-h-[92vh] bg-[#13161E] border border-[#2A3142] rounded-2xl shadow-2xl flex flex-col overflow-hidden"
+        className="kc-pulse-dialog w-full max-w-5xl bg-[#13161E] border border-[#2A3142] md:rounded-2xl shadow-2xl flex flex-col overflow-hidden"
       >
         {/* Modal Header */}
-        <div className="px-5 py-4 border-b border-[#242A38] flex items-center justify-between gap-4 shrink-0">
+        <div className="px-3 md:px-5 py-2 md:py-4 border-b border-[#242A38] flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-9 h-9 rounded-xl bg-[#FF5722]/15 border border-[#FF5722]/40 flex items-center justify-center shrink-0">
               <AudioWaveform className="w-5 h-5 text-[#FF5722]" aria-hidden="true" />
@@ -732,7 +732,8 @@ export function PulseCutModal({
         </div>
 
         {/* Scrollable Content */}
-        <fieldset disabled={generating} className="min-w-0 flex-1 overflow-y-auto studio-scroll p-5 space-y-5">
+        <div data-testid="pulsecut-scroll-body" className="kc-pulse-scroll min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain studio-scroll px-3 py-4 md:p-5">
+        <fieldset disabled={generating} className="min-w-0 w-full space-y-5">
           <div className="flex items-center justify-between gap-3 rounded-lg border border-[#343C54] p-3"><div><strong className="text-sm">Local script storyboard</strong><p className="text-xs text-[#9AA3B2]">Local storyboard without recorded audio.</p></div><button type="button" onClick={()=>{voiceoverPlayer.stop();setIsAuditioning(false);setScriptMode(true);}} className="rounded-lg bg-[#FF5722] px-3 py-2 text-xs font-semibold">Open script storyboard</button></div>
           <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={useVaultDiscovery} onChange={e=>setUseVaultDiscovery(e.target.checked)}/> Find up to 3 public-domain images online (sends short narration search phrases; optional)</label>
           {/* Step 1: Voiceover Audio Source Row */}
@@ -1240,18 +1241,14 @@ export function PulseCutModal({
               <details className="rounded-xl border border-[#262D3D] bg-[#0F1117] p-3">
                 <summary className="cursor-pointer text-xs font-medium text-[#CBD5E1]">Timing preview · {analysis.segments.length} provisional windows</summary>
                 <p className="mt-2 text-xs text-[#9AA3B2]">Scene windows follow the local acoustic analysis and subtitle timing.</p>
-                <div className="mt-2 max-h-56 overflow-y-auto divide-y divide-[#262D3D]">{analysis.segments.map(seg=><div key={seg.index} className="flex items-start gap-3 py-2 text-xs"><span className="font-mono text-[#9AA3B2] shrink-0">{formatTimecode(seg.startSec)}–{formatTimecode(seg.endSec)}</span><span className="text-[#CBD5E1]">{seg.caption||'Pause / untranscribed speech'}</span></div>)}</div>
+                <div className="mt-2 md:max-h-56 md:overflow-y-auto divide-y divide-[#262D3D]">{analysis.segments.map(seg=><div key={seg.index} className="flex items-start gap-3 py-2 text-xs"><span className="font-mono text-[#9AA3B2] shrink-0">{formatTimecode(seg.startSec)}–{formatTimecode(seg.endSec)}</span><span className="text-[#CBD5E1]">{seg.caption||'Pause / untranscribed speech'}</span></div>)}</div>
               </details>
             </>
           )}
         </fieldset>
-        {vaultStatus&&<p role="status" className="px-5 py-2 text-xs text-amber-300">{vaultStatus}</p>}
-        {generating&&<p role="status" className="px-5 py-2 text-xs text-[#CBD5E1]">Building scenes. Existing timeline remains unchanged until generation succeeds.</p>}
-        {errorMsg && <div role="alert" className="px-5 py-2 text-xs text-[#CBD5E1]">{errorMsg}</div>}
-        {/* Footer Action Bar */}
-        <div className="px-5 py-3.5 border-t border-[#242A38] bg-[#10131A] flex flex-wrap items-center justify-between gap-3 shrink-0">
-          <fieldset disabled={generating} className="min-w-0 flex flex-wrap items-center gap-4">
-            <span className="text-xs text-[#9AA3B2]">Replaces timeline · voiceover stays synced</span>
+          <fieldset disabled={generating} className="min-w-0 flex flex-wrap items-center gap-3 rounded-xl border border-[#262D3D] p-3">
+            <span className="basis-full text-xs font-medium text-[#CBD5E1]">Scene generation options</span>
+            <p className="basis-full text-xs text-[#9AA3B2]">Replaces timeline · voiceover stays synced</p>
             <label className="inline-flex items-center gap-2 text-xs text-[#CBD5E1] cursor-pointer">
               <input
                 type="checkbox"
@@ -1266,12 +1263,20 @@ export function PulseCutModal({
             <label className="inline-flex items-center gap-2 text-xs text-[#CBD5E1]"><input type="checkbox" checked={adaptive} onChange={e=>{if(enablePulsePreferences(e.target.checked))setAdaptive(e.target.checked);else setErrorMsg("Local preferences could not be saved.");}}/> Learn entrance preferences</label>
             <button type="button" className="text-xs text-[#CBD5E1]" onClick={()=>{if(!resetPulsePreferences())setErrorMsg("Local preferences could not be reset.");else setErrorMsg(null);}}>Reset learned preferences</button>
           </fieldset>
+        {vaultStatus&&<p role="status" className="px-5 py-2 text-xs text-amber-300">{vaultStatus}</p>}
+        {generating&&<p role="status" className="px-5 py-2 text-xs text-[#CBD5E1]">Building scenes. Existing timeline remains unchanged until generation succeeds.</p>}
+        {errorMsg && <div role="alert" className="px-5 py-2 text-xs text-[#CBD5E1]">{errorMsg}</div>}
+        </div>
+        {/* Footer Action Bar */}
+        <div className="kc-pulse-footer px-3 md:px-5 pt-2.5 border-t border-[#242A38] bg-[#10131A] flex flex-wrap items-center justify-between gap-2 shrink-0">
+          <span className="hidden sm:block text-xs text-[#9AA3B2]">Replaces timeline · voiceover stays synced</span>
 
-          <div className="flex items-center gap-2.5">
+
+          <div className="flex w-full sm:w-auto sm:ml-auto items-center gap-2.5">
             <button
               type="button"
               onClick={closeStudio}
-              className="min-h-[38px] px-4 rounded-lg bg-[#1C212D] hover:bg-[#272E3E] text-xs font-medium text-[#CBD5E1] cursor-pointer transition-colors"
+              className="min-h-[44px] px-4 rounded-lg bg-[#1C212D] hover:bg-[#272E3E] text-xs font-medium text-[#CBD5E1] cursor-pointer transition-colors"
             >
               Cancel
             </button>
@@ -1280,7 +1285,7 @@ export function PulseCutModal({
               disabled={generating || !analysis || isDecoding || localTranscribing || !!subtitleError || (!transcript.trim() && !subtitleCues.length)}
               onClick={()=>void handleGenerate()}
               data-testid="pulsecut-build-scenes-btn"
-              className="min-h-[38px] px-5 rounded-lg bg-[#FF5722] hover:bg-[#FF6B3D] disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold inline-flex items-center gap-2 cursor-pointer transition-colors"
+              className="min-h-[44px] flex-1 sm:flex-none justify-center px-5 rounded-lg bg-[#FF5722] hover:bg-[#FF6B3D] disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold inline-flex items-center gap-2 cursor-pointer transition-colors"
             >
               <Sparkles className="w-4 h-4" aria-hidden="true" />
               <span>{generating?'Building…':'Build scenes'}</span>

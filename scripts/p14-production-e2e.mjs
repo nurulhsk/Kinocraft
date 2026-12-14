@@ -73,6 +73,27 @@ try {
   await page.evaluate(key=>localStorage.removeItem(key),key);
   assert.deepEqual(errors,[]);
   console.log('PASS production editor navigation and browser storage reload');
+  // Small phone viewport: controls must remain reachable while content scrolls.
+  const phone=await browser.newPage({viewport:{width:320,height:480},isMobile:true,hasTouch:true});
+  try {
+    await phone.goto(origin);
+    await phone.getByTestId('video-stage').waitFor({timeout:60000});
+    await phone.getByRole('button',{name:'PulseCut voiceover',exact:true}).click();
+    const body=phone.getByTestId('pulsecut-scroll-body');
+    await body.waitFor();
+    const dimensions=await body.evaluate(el=>({height:el.clientHeight,scrollHeight:el.scrollHeight}));
+    assert.ok(dimensions.height>80 && dimensions.scrollHeight>dimensions.height,'PulseCut must have a usable overflowing scroll area');
+    await body.hover();
+    await phone.mouse.wheel(0,400);
+    await phone.waitForFunction(()=>document.querySelector('[data-testid="pulsecut-scroll-body"]').scrollTop>0);
+    await body.getByText('Scene generation options',{exact:true}).scrollIntoViewIfNeeded();
+    const button=phone.getByTestId('pulsecut-build-scenes-btn');
+    const bounds=await button.boundingBox();
+    assert.ok(bounds&&bounds.y>=0&&bounds.y+bounds.height<=480,'Build button must stay inside phone viewport');
+    await phone.getByRole('button',{name:'Close PulseCut Studio'}).click();
+    console.log('PASS PulseCut small-screen scrolling and fixed actions');
+  } finally {await phone.close();}
+
   await api('/api/health',{headers:{Origin:'https://example.invalid'}},403);
   await api('/api/health',{headers:{'Sec-Fetch-Site':'cross-site'}},403);
   // Fetch may normalize Host; exercise the actual HTTP wire header.
