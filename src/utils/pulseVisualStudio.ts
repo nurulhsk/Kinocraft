@@ -5,6 +5,8 @@ import {illustrationSeed} from './proceduralIllustrationsV2';
 import {autoScoreSceneFoley} from './kinetiFoley';
 import type {MotionTracks} from './motionComposer';
 import {staggeredTranslation} from './pulseVisualMotion';
+import {planNativeCamera,planSilentBridge} from './pulseFinalCinematics';
+import {planPulseNarrative} from './pulseNarrative';
 
 // Native, deterministic scene compiler. All geometry uses the existing editable VectorForge format.
 export {visualTopics,matchVisualTopic} from './pulseVisualTopics';
@@ -138,16 +140,21 @@ export function isIllustrationLayer(el:CanvasElement):boolean {
 export function assertPulseVisuals(scenes:Scene[]):void {for(const scene of scenes){if(!scene.elements.some(isIllustrationLayer))throw Error('PulseCut: missing visual layers in '+scene.title);for(const el of scene.elements)if(el.vectorForge)validateVector(el.vectorForge);}}
 export function upgradePulseScenes(original:Scene[],directed:Scene[],ratio:AspectRatio,foley=false):Scene[]{
  if(original.length!==directed.length)throw Error('PulseCut storyboard length mismatch.');
- const seen=new Map<VisualTopic,number>();const result=directed.map((scene,i)=>{
- const text=original[i]?.caption||scene.caption||'';const topic=matchVisualTopic(text);let next:Scene;
+ const narrative=planPulseNarrative(original.map((scene,i)=>scene.caption||directed[i].caption||''));
+ const seen=new Map<VisualTopic,number>();let previous:Scene|undefined;let previousNative=false;
+ const result=directed.map((scene,i)=>{
+ const text=original[i]?.caption||scene.caption||'';const topic=matchVisualTopic(text);let next:Scene;let native=false;
  // Explicit charts and uploaded media retain their native visualization; maps and older vectors are used when no stronger topic is recognized.
  if(scene.elements.some(el=>isIllustrationLayer(el)&&(el.dataMotion||(el.type==='image'&&el.imageUrl&&!el.vectorForge)))){
  next={...scene,elements:scene.elements.filter(el=>!(el.type==='heading'||el.type==='body')||!el.text||!text.toLowerCase().includes(el.text.trim().toLowerCase())||el.text.length<28)};
  }else if(topic&&!/\b(?:fictional|hypothetical|not about)\b/iu.test(text)){
- const occurrence=seen.get(topic)||0;seen.set(topic,occurrence+1);next=buildPulseVisual(scene,text,topic,occurrence,ratio);
+ const occurrence=seen.get(topic)||0;seen.set(topic,occurrence+1);next=buildPulseVisual(scene,text,topic,occurrence,ratio);native=true;
+ next={...next,cameraMotion:planNativeCamera(next.elements,next.duration,narrative[i],previous?.cameraMotion)};
  }else if(!/\b(?:fictional|hypothetical|not about)\b/iu.test(text)&&scene.elements.some(el=>isIllustrationLayer(el)&&(el.geoMotion||el.vectorForge))){
  next={...scene,elements:scene.elements.filter(el=>!el.documentary&&!(el.type==='heading'||el.type==='body'))};
- }else{next=buildUnresolvedVisual(scene,text,i,ratio);}
+ }else{next={...buildUnresolvedVisual(scene,text,i,ratio),cameraMotion:undefined};}
+ if(native&&previousNative&&previous){const bridge=planSilentBridge(previous,next,narrative[i]);if(bridge)next={...next,...bridge};}
+ previous=next;previousNative=native;
  return foley?{...next,elements:autoScoreSceneFoley(next)}:next;
  });assertPulseVisuals(result);return result;
 }
