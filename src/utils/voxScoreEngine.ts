@@ -1,3 +1,4 @@
+import { sampleNarrationPeak, boundedEnvelopeCount, validEnvelopeMarkers } from './narrationEnvelope';
 import {planMusicContinuity,musicContinuityGain,type MusicDirectionPoint} from './pulseMusicContinuity';
 import { loopDrift } from './unifiedSync';
 import { sceneDurationSec } from './subtitles';
@@ -156,33 +157,23 @@ export function extractVoiceEnvelopeCurve(
   scenes: Scene[],
   sampleCount = 96
 ): VoiceEnvelopeData {
-  const count = Math.max(16, sampleCount);
+  const count = boundedEnvelopeCount(sampleCount);
   const timelineDuration = Math.max(1, getTotalDuration(scenes));
 
-  if (voiceover && voiceover.waveform.length > 0 && voiceover.durationSec > 0) {
+  if (voiceover && voiceover.waveform?.length > 0 && Number.isFinite(voiceover.durationSec) && voiceover.durationSec > 0) {
     const src = voiceover.waveform;
     const samples: number[] = [];
     for (let i = 0; i < count; i++) {
       const timeSec = (i / Math.max(1, count - 1)) * timelineDuration;
-      if (timeSec > voiceover.durationSec) {
-        samples.push(0.04);
-        continue;
-      }
-      const norm = timeSec / voiceover.durationSec;
-      const exactIdx = norm * (src.length - 1);
-      const lo = Math.floor(exactIdx);
-      const hi = Math.min(src.length - 1, lo + 1);
-      const frac = exactIdx - lo;
-      const val = src[lo] * (1 - frac) + src[hi] * frac;
-      samples.push(Math.max(0, Math.min(1, Number(val.toFixed(4)))));
+      samples.push(Number(sampleNarrationPeak(src,voiceover.durationSec,timeSec).toFixed(4)));
     }
     return {
       musicDirection: planMusicContinuity(scenes),
       source: 'voiceover',
       durationSec: timelineDuration,
       samples,
-      pauseTimes: voiceover.pauseTimes,
-      beatTimes: voiceover.beatTimes,
+      pauseTimes: validEnvelopeMarkers(voiceover.pauseTimes,Math.min(timelineDuration,voiceover.durationSec)),
+      beatTimes: validEnvelopeMarkers(voiceover.beatTimes,Math.min(timelineDuration,voiceover.durationSec)),
     };
   }
 
@@ -211,7 +202,7 @@ export function extractVoiceEnvelopeCurve(
 
   for (let i = 0; i < count; i++) {
     const timeSec = (i / Math.max(1, count - 1)) * timelineDuration;
-    const span = sceneSpans.find((s) => timeSec >= s.start && timeSec <= s.end) ?? sceneSpans[0];
+    const span = sceneSpans.find((s) => timeSec >= s.start && timeSec <= s.end);
     if (!span || span.words === 0) {
       samples.push(0.06);
       continue;
@@ -429,7 +420,7 @@ export function computeVoxScoreTimelineCurve(
   envelope: VoiceEnvelopeData;
   points: VoxScoreCurvePoint[];
 } {
-  const count = Math.max(16, sampleCount);
+  const count = boundedEnvelopeCount(sampleCount);
   const totalDuration = Math.max(1, getTotalDuration(scenes));
   const envelope = extractVoiceEnvelopeCurve(voiceover, scenes, count);
   const points: VoxScoreCurvePoint[] = [];
@@ -734,8 +725,8 @@ export class VoxScoreAudioEngine {
     const tc = immediate ? 0.015 : reaction.phase === 'speech-duck' ? 0.045 : 0.12;
     const gainValue =
       this.activeMode === 'custom'
-        ? Math.max(0.0001, reaction.targetGain)
-        : Math.max(0.0001, reaction.targetGain * 0.62);
+        ? (Number.isFinite(reaction.targetGain)?Math.max(0,Math.min(1,reaction.targetGain)):0)
+        : (Number.isFinite(reaction.targetGain)?Math.max(0,Math.min(1,reaction.targetGain))*0.62:0);
 
     this.masterGain.gain.setTargetAtTime(gainValue, now, tc);
     this.vocalPocketFilter.gain.setTargetAtTime(reaction.vocalPocketCutDb, now, tc);

@@ -15,3 +15,7 @@ test('weak existing duck receives only residual attenuation',()=>{const r2={...r
 test('no existing duck uses full master target',()=>{assert.ok(Math.abs(masterMusic(active,{...r,duckReductionDb:0}).targetGain-r.targetGain*.65*.9*.65)<1e-9)});
 test('zero music trim remains silent',()=>assert.equal(masterMusic({...active,audioMaster:{...active.audioMaster,music:0}},r).targetGain,0));
 test('quiet narration does not add ducking',()=>assert.ok(Math.abs(masterMusic(active,{...r,timeSec:0}).targetGain-r.targetGain*.65*.9)<1e-9));
+
+test('global mute zeroes master buses and music reaction',()=>{const muted={...active,audioMuted:true};assert.deepEqual(masterGains(muted,5),{voice:0,music:0,foley:0,activity:0});assert.equal(masterMusic(muted,r).targetGain,0);});
+test('invalid narration metadata never propagates invalid gains',()=>{for(const durationSec of [NaN,Infinity,0,-1]){const q={...active,voiceover:{...active.voiceover!,durationSec,waveform:[NaN,Infinity]}};assert.equal(narrationActivity(q,5),0);assert.ok(Number.isFinite(masterGains(q,5).music));}});
+test('malformed music reaction gain is safely silent',()=>{const result=masterMusic(active,{...r,targetGain:NaN,duckReductionDb:NaN});assert.equal(result.targetGain,0);assert.ok(Number.isFinite(result.duckReductionDb));});

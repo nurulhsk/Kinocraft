@@ -1,5 +1,6 @@
 import type { VideoProject, AudioMasterConfig } from '../types/studio';
 import type { VoxScoreReactionState } from './voxScoreEngine';
+import { sampleNarrationPeak } from './narrationEnvelope';
 const unit=(v:number,fallback=1)=>Number.isFinite(v)?Math.max(0,Math.min(1,v)):fallback;
 export const DEFAULT_AUDIO_MASTER:AudioMasterConfig={enabled:false,voice:1,music:.65,foley:.7,musicDuck:.35,foleyDuck:.5,headroom:.9};
 export const AUDIO_MASTER_PRESETS:Record<string,AudioMasterConfig>={
@@ -13,17 +14,18 @@ export function normalizeAudioMaster(c?:Partial<AudioMasterConfig>):AudioMasterC
 }
 /** Use the actual attached track's peak envelope, not caption cadence. Smooth lookahead/hold. */
 export function narrationActivity(p:VideoProject,t:number):number{
- const v=p.voiceover;if(!v?.audioUrl||!Number.isFinite(t)||t<0||t>=v.durationSec||!v.waveform?.length)return 0;
- const sample=(time:number)=>{if(time<0||time>=v.durationSec)return 0;const x=time/v.durationSec*(v.waveform.length-1),i=Math.floor(x),f=x-i;return unit(v.waveform[i],0)*(1-f)+unit(v.waveform[Math.min(i+1,v.waveform.length-1)],0)*f;};
+ const v=p.voiceover;if(!v?.audioUrl||!Number.isFinite(v.durationSec)||v.durationSec<=0||!Number.isFinite(t)||t<0||t>=v.durationSec||!v.waveform?.length)return 0;
+ const sample=(time:number)=>sampleNarrationPeak(v.waveform,v.durationSec,time);
  const peak=Math.max(sample(t+.08),sample(t),sample(t-.12)*.85,sample(t-.25)*.5);
  return unit((peak-.07)/.28,0);
 }
 export function masterGains(p:VideoProject,t:number){
- const c=normalizeAudioMaster(p.audioMaster);if(!c.enabled)return {voice:p.audioVolume,music:1,foley:p.audioVolume,activity:0};
+ const c=normalizeAudioMaster(p.audioMaster);if(p.audioMuted)return {voice:0,music:0,foley:0,activity:0};if(!c.enabled)return {voice:unit(p.audioVolume),music:1,foley:unit(p.audioVolume),activity:0};
  const activity=c.voice>0&&p.audioVolume>0?narrationActivity(p,t):0;
  return {voice:unit(p.audioVolume)*c.voice*c.headroom,music:c.music*c.headroom*(1-activity*c.musicDuck),foley:unit(p.audioVolume)*c.foley*c.headroom*(1-activity*c.foleyDuck),activity};
 }
 export function masterMusic(p:VideoProject,r:VoxScoreReactionState):VoxScoreReactionState{
+ if(p.audioMuted)return {...r,targetGain:0};
  if(!p.audioMaster?.enabled)return r;
  const c=normalizeAudioMaster(p.audioMaster);
  const activity=masterGains(p,r.timeSec).activity;
@@ -32,5 +34,5 @@ export function masterMusic(p:VideoProject,r:VoxScoreReactionState):VoxScoreReac
  const existing=Number.isFinite(r.duckReductionDb)?Math.min(1,Math.pow(10,r.duckReductionDb/20)):1;
  const residual=existing>0?Math.min(1,desired/existing):1;
  const factor=c.music*c.headroom*residual;
- return {...r,targetGain:r.targetGain*factor,duckReductionDb:r.duckReductionDb+20*Math.log10(Math.max(.0001,factor))};
+ return {...r,targetGain:unit(r.targetGain,0)*factor,duckReductionDb:(Number.isFinite(r.duckReductionDb)?Math.min(0,r.duckReductionDb):0)+20*Math.log10(Math.max(.0001,factor))};
 }
