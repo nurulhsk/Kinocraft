@@ -220,22 +220,45 @@ export function filterMergedAssetCatalog(
 // Browser Image Reading & IndexedDB Persistence (Supports High-Res Imports)
 // ─────────────────────────────────────────────────────────────────────────────
 
-function readFileAsDataUrl(file: File): Promise<string> {
+function readBlobAsDataUrl(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
-    reader.onerror = () => reject(new Error(`Could not read ${file.name}`));
-    reader.readAsDataURL(file);
+    reader.onload = () => typeof reader.result==='string' && reader.result.startsWith('data:') ? resolve(reader.result) : reject(Error('Image serialization failed'));
+    reader.onerror = () => reject(reader.error ?? Error('Image read failed'));
+    reader.onabort = () => reject(Error('Image read cancelled'));
+    reader.readAsDataURL(blob);
   });
 }
 
 function loadImageElement(src: string, name: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error(`Invalid or corrupted image: ${name}`));
-    img.src = src;
+    const cleanup=()=>{clearTimeout(timer);img.onload=null;img.onerror=null;};
+    const fail=()=>{cleanup();img.removeAttribute('src');reject(Error(`Invalid, corrupted or timed out image: ${name}`));};
+    const timer=setTimeout(fail,30000);
+    img.onload=()=>{cleanup();resolve(img);};
+    img.onerror=fail;
+    img.src=src;
   });
+}
+
+/** Calculate the raster target without upscaling tiny dimensions. */
+export function optimizedRasterSize(width:number,height:number,maxEdge=1600):{width:number;height:number}{
+  if(!Number.isFinite(width)||!Number.isFinite(height)||width<=0||height<=0||!Number.isFinite(maxEdge)||maxEdge<1)throw Error('Invalid image dimensions');
+  const scale=Math.min(1,maxEdge/Math.max(width,height));
+  return {width:Math.max(1,Math.round(width*scale)),height:Math.max(1,Math.round(height*scale))};
+}
+
+async function resizeRaster(img:HTMLImageElement,mime:string):Promise<Blob>{
+  const canvas=document.createElement('canvas');
+  const size=optimizedRasterSize(img.naturalWidth,img.naturalHeight);
+  canvas.width=size.width;canvas.height=size.height;
+  try{
+    const ctx=canvas.getContext('2d');
+    if(!ctx)throw Error('Image resize unavailable');
+    ctx.drawImage(img,0,0,size.width,size.height);
+    return await new Promise<Blob>((resolve,reject)=>{canvas.toBlob(blob=>blob?.size?resolve(blob):reject(Error('Image encoding failed')),optimizedImageMime(mime),0.88);});
+  }finally{canvas.width=0;canvas.height=0;}
 }
 
 export async function importImageFilesToLibraryAssets(
@@ -243,72 +266,41 @@ export async function importImageFilesToLibraryAssets(
 ): Promise<{ assets: LibraryAsset[]; rejected: string[] }> {
   const assets: LibraryAsset[] = [];
   const rejected: string[] = [];
-
   for (const file of files) {
-    const resolvedMime = resolveImportImageMime(file.name,file.type || '');
-
-    if (!ALLOWED_IMPORT_IMAGE_MIMES.has(resolvedMime)) {
-      rejected.push(`${file.name} (unsupported type)`);
-      continue;
-    }
-    if (!file.size) { rejected.push(`${file.name} (empty file)`); continue; }
-    if (file.size > MAX_CUSTOM_ASSET_FILE_BYTES) {
-      rejected.push(`${file.name} (exceeds 25 MB limit)`);
-      continue;
-    }
-
-    try {
-      const typedFile = file.type === resolvedMime ? file : new File([file],file.name,{type:resolvedMime,lastModified:file.lastModified});
-      const rawDataUrl = await readFileAsDataUrl(typedFile);
-      if (!rawDataUrl) {
-        rejected.push(`${file.name} (empty file)`);
-        continue;
+    const resolvedMime=resolveImportImageMime(file.name,file.type||'');
+    if(!ALLOWED_IMPORT_IMAGE_MIMES.has(resolvedMime)){rejected.push(`${file.name} (unsupported type)`);continue;}
+    if(!file.size){rejected.push(`${file.name} (empty file)`);continue;}
+    if(file.size>MAX_CUSTOM_ASSET_FILE_BYTES){rejected.push(`${file.name} (exceeds 25 MB limit)`);continue;}
+    let url:string|undefined;
+    let img:HTMLImageElement|undefined;
+    try{
+      // Decode from a temporary object URL, not an expanded base64 string.
+      const typed=file.type===resolvedMime?file:file.slice(0,file.size,resolvedMime);
+      url=URL.createObjectURL(typed);
+      img=await loadImageElement(url,file.name);
+      const natW=img.naturalWidth,natH=img.naturalHeight;
+      if(!natW||!natH)throw Error('Invalid image dimensions');
+      const needsResize=resolvedMime!=='image/svg+xml'&&resolvedMime!=='image/gif'&&(Math.max(natW,natH)>1600||file.size>2_500_000);
+      let output:Blob=typed;
+      if(needsResize){
+        const encoded=await resizeRaster(img,resolvedMime);
+        // Do not inflate an otherwise already small raster by changing its encoding.
+        if(Math.max(natW,natH)>1600||encoded.size<typed.size)output=encoded;
       }
-
-      const img = await loadImageElement(rawDataUrl, file.name);
-      const natW = img.naturalWidth || 800;
-      const natH = img.naturalHeight || 600;
-
-      // Preserve PNG transparency, GIFs, and crisp SVGs; optimize oversized raster photos > 1800px
-      let finalDataUrl = rawDataUrl;
-      let finalMime = resolvedMime;
-      const maxEdge = 1600;
-      const needsDownscale =
-        resolvedMime !== 'image/svg+xml' &&
-        resolvedMime !== 'image/gif' &&
-        (Math.max(natW, natH) > maxEdge || file.size > 2_500_000);
-
-      if (needsDownscale && typeof document !== 'undefined') {
-        const scale = Math.min(1, maxEdge / Math.max(natW, natH));
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.max(32, Math.round(natW * scale));
-        canvas.height = Math.max(32, Math.round(natH * scale));
-        const ctx = canvas.getContext('2d');
-        if (ctx) {
-          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-          const outMime = optimizedImageMime(resolvedMime);
-          finalDataUrl = canvas.toDataURL(outMime, 0.88);
-          finalMime = finalDataUrl.match(/^data:([^;,]+)/)?.[1] ?? outMime;
-          canvas.width=0;canvas.height=0;
-        }
-      }
-
-      assets.push(
-        createImportedLibraryAsset({
-          name: file.name,
-          dataUrl: finalDataUrl,
-          naturalWidth: natW,
-          naturalHeight: natH,
-          mimeType: finalMime,
-          fileSize: file.size,
-        })
-      );
-    } catch {
-      rejected.push(`${file.name} (could not decode)`);
+      if(output.size>MAX_CUSTOM_ASSET_FILE_BYTES)throw Error('Optimized asset exceeds size limit');
+      // Free the temporary decode source before serializing the final durable format.
+      img.removeAttribute('src');img=undefined;
+      URL.revokeObjectURL(url);url=undefined;
+      const finalDataUrl=await readBlobAsDataUrl(output);
+      assets.push(createImportedLibraryAsset({name:file.name,dataUrl:finalDataUrl,naturalWidth:natW,naturalHeight:natH,mimeType:output.type||resolvedMime,fileSize:file.size}));
+    }catch{
+      rejected.push(`${file.name} (could not prepare image)`);
+    }finally{
+      img?.removeAttribute('src');
+      if(url)URL.revokeObjectURL(url);
     }
   }
-
-  return { assets, rejected };
+  return {assets,rejected};
 }
 
 const DB_NAME = 'kinocraft_custom_assets_v1';
