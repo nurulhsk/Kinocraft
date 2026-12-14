@@ -6,23 +6,9 @@ import {autoScoreSceneFoley} from './kinetiFoley';
 import type {MotionTracks} from './motionComposer';
 
 // Native, deterministic scene compiler. All geometry uses the existing editable VectorForge format.
-export const visualTopics = [
- ['subsidence',/groundwater|aquifer|land subsidence|भूजल|ভূগর্ভস্থ জল/iu],
- ['forest',/deforestation|forest|logging|habitat loss|जंगल|বনভূমি/iu],
- ['industry',/factory|factories|manufactur|industrial|assembly line|कारखाना|কারখানা/iu],
- ['energy',/solar|wind turbine|renewable|power grid|सौर|সৌর/iu],
- ['ocean',/ocean|marine|plastic waste|sea level|coral|समुद्र|সমুদ্র/iu],
- ['city',/urban|city|cities|housing|traffic|नगर|শহর/iu],
- ['orbit',/satellite|space debris|orbit|उपग्रह|উপগ্রহ/iu],
- ['soil',/soil erosion|topsoil|sediment|desertification|मृदा|মাটি ক্ষয়/iu],
- ['water',/water treatment|water purification|sewage|wastewater/iu],
- ['health',/hospital|doctor|medical|heart|blood|patient|health|अस्पताल|হাসপাতাল/iu],
- ['computing',/computer|microchip|processor|semiconductor|data cent(?:er|re)|server|digital|कंप्यूटर|কম্পিউটার/iu],
- ['agriculture',/agricultur|farming|crop|harvest|irrigation|कृषि|কৃষি/iu],
- ['economy',/supply chain|trade|shipping|logistics|container port/iu],
-] as const;
-export type VisualTopic=typeof visualTopics[number][0];
-export function matchVisualTopic(text:string):VisualTopic|undefined {return visualTopics.find(([,rx])=>rx.test(text))?.[0];}
+export {visualTopics,matchVisualTopic} from './pulseVisualTopics';
+export type {VisualTopic} from './pulseVisualTopics';
+import {matchVisualTopic,energySubject,type VisualTopic} from './pulseVisualTopics';
 const P={ink:'#203640',dark:'#344e58',mid:'#617e85',light:'#b4cac6',paper:'#e7e9d9',white:'#f7f5e9',water:'#3e839e',blue:'#83bdcc',green:'#577e62',leaf:'#8ca77b',soil:'#a9805d',sand:'#d7b78b',rust:'#bd6248',gold:'#e3b563',shadow:'#a4b2aa'};
 const r=(x:number,y:number,w:number,h:number)=>`M ${x} ${y} h ${w} v ${h} h ${-w} Z`;
 const e=(x:number,y:number,rx:number,ry=rx)=>`M ${x-rx} ${y} a ${rx} ${ry} 0 1 0 ${2*rx} 0 a ${rx} ${ry} 0 1 0 ${-2*rx} 0 Z`;
@@ -87,8 +73,13 @@ export function buildPulseVisual(scene:Scene,text:string,topic:VisualTopic,occur
  else {for(let i=0;i<5;i++)group('Process vessel',tank(34+i*60,57+(i%2)*22,34,49));group('Pipe network',[stroke('M 34 56 V 35 H 274 V 57 M 94 78 V 35 M 154 56 V 35 M 214 78 V 35',P.dark,7),stroke('M 34 56 V 35 H 274 V 57 M 94 78 V 35 M 154 56 V 35 M 214 78 V 35',P.blue,3)]);for(let i=0;i<4;i++)group('Process flow',[dot(40+i*40,35,2,2,P.white)],[36+i*40,31,8,8],move(36+i*40,31,65,0));}
  group('Service road markings',[stroke('M 9 151 H 311',P.dark,14),stroke('M 10 151 H 310',P.paper,1),...Array.from({length:12},(_,i)=>rect(10+i*25,150,12,2,P.gold))]);break;}
  case 'energy':{
- terrain();const wind=/wind|turbine/iu.test(text);if(wind){for(let i=0;i<5;i++){const x=36+i*61,y=55+(i%2)*18;group('Turbine tower',[path(p([[x-3,y],[x+3,y],[x+6,y+77],[x-6,y+77]]),P.white),dot(x,y+77,12,3,P.dark)]);const blades=Array.from({length:3},(_,j)=>{const a=j*2*Math.PI/3;return path(p([[x,y],[x+29*Math.cos(a),y+29*Math.sin(a)],[x+24*Math.cos(a+.17),y+24*Math.sin(a+.17)],[x+4*Math.cos(a+.8),y+4*Math.sin(a+.8)]]),P.white,P.dark,.7);});group('Rotor', [...blades,dot(x,y,4,4,P.gold)],[x-31,y-31,62,62],spin(360*(1+i*.12)));}}
- else{for(let row=0;row<3;row++)for(let i=0;i<4;i++){const x=11+i*76+row*4,y=48+row*29;const a=[stroke(`M ${x+14} ${y+20} v 9 M ${x+54} ${y+20} v 9`,P.dark,2),path(p([[x,y],[x+56,y],[x+66,y+20],[x+10,y+20]]),P.ink,P.dark,1)];for(let j=1;j<7;j++)a.push(stroke(`M ${x+j*8} ${y} l 10 20`,P.blue,.5));for(let j=1;j<4;j++)a.push(stroke(`M ${x+j*2.5} ${y+j*5} h 56`,P.blue,.5));group('Photovoltaic array',a);}}
+ terrain();const subject=energySubject(text);if(subject==='wind'){for(let i=0;i<5;i++){const x=36+i*61,y=55+(i%2)*18;group('Turbine tower',[path(p([[x-3,y],[x+3,y],[x+6,y+77],[x-6,y+77]]),P.white),dot(x,y+77,12,3,P.dark)]);const blades=Array.from({length:3},(_,j)=>{const a=j*2*Math.PI/3;return path(p([[x,y],[x+29*Math.cos(a),y+29*Math.sin(a)],[x+24*Math.cos(a+.17),y+24*Math.sin(a+.17)],[x+4*Math.cos(a+.8),y+4*Math.sin(a+.8)]]),P.white,P.dark,.7);});group('Rotor', [...blades,dot(x,y,4,4,P.gold)],[x-31,y-31,62,62],spin(360*(1+i*.12)));}}
+ else if(subject==='solar'){for(let row=0;row<3;row++)for(let i=0;i<4;i++){const x=11+i*76+row*4,y=48+row*29;const a=[stroke(`M ${x+14} ${y+20} v 9 M ${x+54} ${y+20} v 9`,P.dark,2),path(p([[x,y],[x+56,y],[x+66,y+20],[x+10,y+20]]),P.ink,P.dark,1)];for(let j=1;j<7;j++)a.push(stroke(`M ${x+j*8} ${y} l 10 20`,P.blue,.5));for(let j=1;j<4;j++)a.push(stroke(`M ${x+j*2.5} ${y+j*5} h 56`,P.blue,.5));group('Photovoltaic array',a);}}
+ else {
+ for(let i=0;i<4;i++){const x=35+i*80,y=56+i%2*12;group('Transmission tower',[stroke(`M ${x-12} 140 L ${x} ${y} L ${x+12} 140 M ${x-19} ${y+15} H ${x+19} M ${x-8} ${y+42} L ${x+8} ${y+65} M ${x+8} ${y+42} L ${x-8} ${y+65}`,P.dark,1.8),dot(x-19,y+15,2,2,P.gold),dot(x+19,y+15,2,2,P.gold)]);}
+ group('Power transmission lines',[stroke('M 16 71 Q 56 100 96 83 T 176 71 T 256 83 M 54 71 Q 94 100 134 83 T 214 71 T 294 83',P.dark,1.2)]);
+ for(let i=0;i<4;i++)group('Electrical flow',[dot(32+i*64,79,2.5,2.5,P.gold)],[28+i*64,75,8,8],move(28+i*64,75,35,0));
+ }
  group('Substation and transmission',[...box(234,140,37,21,9),stroke('M 15 159 H 230 M 276 151 H 312',P.dark,3),...Array.from({length:8},(_,i)=>dot(20+i*26,159,2,2,P.gold))]);break;}
  case 'ocean':{
  group('Ocean depth layers',[rect(0,0,W,H,P.paper),rect(0,36,W,144,P.water),path('M 0 60 Q 80 45 160 60 T 320 60 V 180 H 0 Z',P.mid),path('M 0 143 Q 80 132 160 151 T 320 146 V 180 H 0 Z',P.sand),detail(180,0,145,320,35,P.soil),stroke('M 0 36 Q 40 29 80 36 T 160 36 T 240 36 T 320 36',P.white,2)]);
