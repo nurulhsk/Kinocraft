@@ -42,4 +42,12 @@ The alternative uses the pre-authored graphics fixture and an external test harn
 - The first default export attempt lost the Chromium target. The actual native encoder completed a separate full-duration 1280×720, 24 fps H.264/AAC render. Independent decoding recovered all 566 frames (514 distinct frame digests); audio and video lengths were 23.583 and 23.583333 seconds. Interior narration correlation was 0.973 with estimated +6 ms offset. Bytes were recovered from the actual local renderer, not from a verified onscreen Download click.
 - The result is a persisted and decodable draft, not a studio-grade film. The subtitle-driven route generates one cut scene per cue, not story-driven semantic grouping. Motion remains preset-based. No narration, transcript, images, project snapshots or video are included here.
 
-**Owner delivery target:** the selected project accepts native 1920×1080; 60 fps is the minimum. UHD is optional. The current editor offers 1080p and 60 fps but the combined profile still needs a full actual test; the backend independently refuses UHD. 720p is a baseline test only. No upscale or duplicated-frame workaround counts as acceptance.
+**Owner delivery target:** the selected project accepts native 1920×1080; 60 fps is the minimum. UHD is optional. The current editor offers 1080p and 60 fps; the completed combined test is below. The backend independently refuses UHD. 720p is a baseline test only. No upscale or duplicated-frame workaround counts as acceptance.
+
+### Native 1080p/60 fps and GUI download: passed
+
+The unchanged production build ran the actual app's offline narration workflow, persisted/reopened the project, selected 1080p and 60 fps, rendered from original timeline timestamps, and used its visible Download .mp4 link. No upscaling or replay of the prior 24 fps output.
+
+- Independently probed H.264 1920×1080, exactly 60 fps, 1,414 frames and 23.566667 s; AAC 23.566000 s. Full decode recovered 1,414 frames, 1,023 distinct frame digests.
+- Interior source/export audio correlation 0.973 with estimated offset +6.0 ms. This is a fixture check, not a general audiovisual-accuracy certification.
+- All personal narration, transcript, project data and rendered media remained private. No deployment. The draft still falls below the studio-grade graphics target: single-layer and decorative-only scenes remain, and post-reopen individual layer editing was not verified.
