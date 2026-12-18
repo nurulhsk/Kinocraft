@@ -51,3 +51,7 @@ The unchanged production build ran the actual app's offline narration workflow, 
 - Independently probed H.264 1920×1080, exactly 60 fps, 1,414 frames and 23.566667 s; AAC 23.566000 s. Full decode recovered 1,414 frames, 1,023 distinct frame digests.
 - Interior source/export audio correlation 0.973 with estimated offset +6.0 ms. This is a fixture check, not a general audiovisual-accuracy certification.
 - All personal narration, transcript, project data and rendered media remained private. No deployment. The draft still falls below the studio-grade graphics target: single-layer and decorative-only scenes remain, and post-reopen individual layer editing was not verified.
+
+### Private re-render on the editorial branch: incomplete
+
+The exact current editorial build (`e2667ca4f51fbc235db1596d732e6226b565775e`, 239 matching source/support blobs) transcribed the same test narration locally and built six scenes. One scene was explicitly marked for illustration review; no original VectorForge artwork was generated. The run stopped at the offline network assurance check. No updated complete MP4 was found. Save/reopen and native 1080p60 are not claimed for this exact private run. The previous private 1080p60 export and the updated branch's distinct synthetic 1080p60 test remain independently verified. No source media, transcript, frames or output are attached here.
