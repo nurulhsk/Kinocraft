@@ -607,9 +607,25 @@ export function exportProjectSubtitles(
   const cues: string[] = [];
   let cursorSec = 0;
   let cueNum = 1;
-
+  let track: {index:number;start:number;end:number;text:string}|undefined;
+  const flushTrack=()=>{
+    if(!track)return;
+    const line=`${formatSubtitleTimestamp(track.start,sep)} --> ${formatSubtitleTimestamp(track.end,sep)}`;
+    cues.push(format==='srt'?`${cueNum}\n${line}\n${track.text}`:`${line}\n${track.text}`);
+    cueNum++;track=undefined;
+  };
   for (const scene of scenes) {
     const dur = sceneDurationSec(scene);
+    if(Array.isArray(scene.captionCues)){
+      for(const cue of scene.captionCues){
+        const start=cursorSec+cue.startSec,end=cursorSec+cue.endSec;
+        if(track&&track.index===cue.sourceIndex&&track.text===cue.text&&Math.abs(track.end-start)<.001) track.end=end;
+        else{flushTrack();track={index:cue.sourceIndex,start,end,text:cue.text};}
+      }
+      cursorSec+=dur;
+      continue;
+    }
+    flushTrack();
     if (scene.captionWindow) {
       const timing = sceneCaptionTiming(scene);
       if (scene.caption.trim() && timing.duration > 0) {
@@ -644,6 +660,7 @@ export function exportProjectSubtitles(
     cursorSec += dur;
   }
 
+  flushTrack();
   if (format === 'vtt') {
     return `WEBVTT\n\n${cues.join('\n\n')}\n`;
   }

@@ -8,5 +8,10 @@
       "source": "/api/:path*",
       "destination": "/api/cloud-status"
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "fix/offline-editorial-beats": false
+    }
+  }
 }

@@ -9,6 +9,7 @@ import type { AspectRatio } from '../types/studio';
 import { createManagedMediaUrl, protectDraftMedia, discardUnpublishedMediaUrl } from '../utils/projectStore';
 import { buildOfflinePlans, compileOfflineScenes } from '../utils/offlineDirector';
 import { PulseCutSubtitles } from './PulseCutSubtitles';
+import {planEditorialBeats,projectEditorialCaptions} from '../utils/editorialBeats';
 import { cueSceneSpans, validateCues, type SubtitleCue } from '../utils/subtitles';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -71,6 +72,7 @@ interface PulseCutModalProps {
   customLibraryAssets?: LibraryAsset[];
   onVaultAssetSaved?: (asset: LibraryAsset) => void;
   onClose: () => void;
+  onApplyCaptionsOnly?: (cues:SubtitleCue[])=>void;
   onApplyGeneratedScenes: (payload: {
     scenes: Scene[];
     voiceover: VoiceoverTrackMeta;
@@ -148,6 +150,7 @@ export function PulseCutModal({
   onVaultAssetSaved,
   onClose,
   onApplyGeneratedScenes,
+  onApplyCaptionsOnly,
 }: PulseCutModalProps) {
   const [scriptMode, setScriptMode] = useState(false);
   useEffect(() => { if (!isOpen) setScriptMode(false); }, [isOpen]);
@@ -416,6 +419,7 @@ export function PulseCutModal({
   }, [isOpen, existingVoiceover?.audioUrl]);
 
   const subtitleError = subtitleCues.length ? validateCues(subtitleCues, profile?.durationSec) : null;
+  const editorialCues=useMemo(()=>profile&&subtitleCues.length&&!subtitleError?planEditorialBeats(subtitleCues,profile.durationSec):undefined,[profile,subtitleCues,subtitleError]);
   const acousticAnalysis = useMemo(() => {
     if (!profile) return null;
     return analyzeVoiceoverToBlueprints(profile, {
@@ -428,7 +432,7 @@ export function PulseCutModal({
       variationSeed,
       manualCutsSec,
       removedCutsSec,
-      subtitleCues: subtitleError ? undefined : subtitleCues,
+      subtitleCues: editorialCues,
     });
   }, [
     profile,
@@ -443,6 +447,7 @@ export function PulseCutModal({
     removedCutsSec,
     subtitleCues,
     subtitleError,
+    editorialCues,
   ]);
 
   const analysis = acousticAnalysis;
@@ -627,9 +632,9 @@ export function PulseCutModal({
     const generationPlans = buildOfflinePlans(generationAnalysis.segments, visualStyle);
     let scenes = compileOfflineScenes(generationAnalysis.segments,generationPlans,visualStyle,false);
     if (subtitleCues.length) {
-      const spans = cueSceneSpans(subtitleCues, profile.durationSec);
+      const spans = cueSceneSpans(editorialCues ?? subtitleCues, profile.durationSec);
       if(scenes.length!==spans.length)throw Error('Scene count does not match the subtitle timing. Existing timeline was not changed.');
-      scenes = scenes.map((scene, i) => ({...scene, duration: spans[i].durationSec, caption: spans[i].caption, captionWindow: spans[i].captionWindow, transition: 'cut'}));
+      scenes = projectEditorialCaptions(scenes.map((scene, i) => ({...scene, duration:spans[i].endSec-spans[i].startSec,caption:spans[i].caption,captionWindow:spans[i].captionWindow,transition:'cut'})),subtitleCues,profile.durationSec);
     }
     // Optional and bounded: no bulk library download, no third-party AI service.
     // The user explicitly opts in. Network errors never prevent offline direction.
@@ -660,9 +665,9 @@ export function PulseCutModal({
       setVaultStatus(discovered.length?`${discovered.length} assets found and saved. Review licenses before publishing.`:'No suitable assets found; continuing with local graphics.');
     }
     check();
-    const execution=executePulsePlan([scenes,[...discovered,...customLibraryAssets,...getBuiltInAssetCatalog()],generationAnalysis.beats,generationAnalysis.pauses,ratio,subtitleCues,readPulsePreferences()],enableAutoFoley);
+    const execution=executePulsePlan([scenes,[...discovered,...customLibraryAssets,...getBuiltInAssetCatalog()],generationAnalysis.beats,generationAnalysis.pauses,ratio,editorialCues ?? subtitleCues,readPulsePreferences()],enableAutoFoley);
     scenes=execution.scenes;
-    assertGeneratedScenes(scenes,profile.durationSec,subtitleCues);
+    assertGeneratedScenes(scenes,profile.durationSec,editorialCues ?? subtitleCues);
     check();
     if (execution.issues.some(issue => !issue.corrected)) console.warn('PulseCut quality inspection', execution.issues.filter(issue => !issue.corrected));
     const voiceoverMeta: VoiceoverTrackMeta = {
@@ -1237,7 +1242,7 @@ export function PulseCutModal({
                 onBusyChange={setLocalTranscribing} onScriptChange={handleTranscriptChange}
                 onChange={next => { setSubtitleCues(next); clearSmartDirection(); }}
                 onSeek={time => { if (!Number.isFinite(time)) return; const t = Math.max(0, Math.min(profile!.durationSec, time)); setAuditionTime(t); voiceoverPlayer.play(audioUrl, t, 1, false); voiceoverPlayer.seek(t); setIsAuditioning(true); }}/>
-              {subtitleCues.length > 0 && <p className="text-xs text-emerald-300">Subtitle-locked mode: scene timing follows cue starts; manual cuts are ignored. Building replaces existing timeline scenes to keep the voiceover at time zero.</p>}
+              {subtitleCues.length > 0 && <p className="text-xs text-emerald-300">Editorial beats group connected narration. Subtitles keep their exact individual windows; breathing gaps hold the visual. Building replaces existing timeline scenes.</p>}
               <details className="rounded-xl border border-[#262D3D] bg-[#0F1117] p-3">
                 <summary className="cursor-pointer text-xs font-medium text-[#CBD5E1]">Timing preview · {analysis.segments.length} provisional windows</summary>
                 <p className="mt-2 text-xs text-[#9AA3B2]">Scene windows follow the local acoustic analysis and subtitle timing.</p>
@@ -1280,6 +1285,7 @@ export function PulseCutModal({
             >
               Cancel
             </button>
+            {onApplyCaptionsOnly&&existingVoiceover?.audioUrl===audioUrl&&<button type="button" className="min-h-[44px] px-4 rounded-lg bg-[#1C212D] text-xs font-semibold text-white disabled:opacity-40" disabled={generating||isDecoding||localTranscribing||!!subtitleError||!subtitleCues.length} onClick={()=>{try{onApplyCaptionsOnly(subtitleCues);}catch(err){setErrorMsg(err instanceof Error?err.message:String(err));}}}>Apply subtitles only</button>}
             <button
               type="button"
               disabled={generating || !analysis || isDecoding || localTranscribing || !!subtitleError || (!transcript.trim() && !subtitleCues.length)}

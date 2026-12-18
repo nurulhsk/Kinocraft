@@ -1,3 +1,5 @@
+import {composeEditorialRelation} from './editorialRelation';
+import {analyzeNarrationRelation} from './offlineDirector';
 import {preservePulseIdentity} from './pulseVisualIdentity';
 import {pulseBackground} from './pulseBackground';
 import {stylePulseStatistic} from './pulseTypography';
@@ -179,7 +181,8 @@ export function directPulseLayers(scenes:readonly Scene[], catalog:readonly Libr
  if(context.recurring.has(intent.query))recurringAssets.set(intent.key,match);
  if(!causalPair&&!listLike&&!explicit.length&&!relational)break;
  }
- if(!assets.length){const abstract=fallback('pattern-visual')??fallback('graphic-shape');if(abstract)remember(abstract,0);}
+ if(scene.captionCues&&assets.length&&!assets.some(a=>!['pattern-visual','graphic-shape'].includes(a.elementTemplate.type))){assets.length=0;entries.length=0;}
+ if(!assets.length&&!scene.captionCues){const abstract=fallback('pattern-visual')??fallback('graphic-shape');if(abstract)remember(abstract,0);}
  const usedEntrances:CanvasElement['animation'][]=[];
  const figure=routed?undefined:text.match(/[\p{Nd}]+(?:[.,][\p{Nd}]+)*(?:\s*(?:%|percent\b|million\b|billion\b|crore\b|lakh\b|শতাংশ|কোটি|লক্ষ|प्रतिशत|करोड़|लाख))/iu)?.[0];
  const statistic=!!figure&&d>=1.5;
@@ -212,6 +215,10 @@ export function directPulseLayers(scenes:readonly Scene[], catalog:readonly Libr
  add({...t,type:t.type,label:`AssetVault · ${asset.name}`,x,y,width,height,locked:false,hidden:false,layerLink:undefined,physicsMotion:undefined,depthMotion:undefined,motionTracks:!policy.allowMeaningTracks?undefined:pulseMeaningTracks(text,assets.length,length,motionDuration,tracks),particleForge:undefined,soundFx:undefined,loopAnimation:'none',exitAnimation:exit,animation,easing:'ease-out',animDuration:motionDuration,delay:0,clipWindow:{start:entry,end},text:undefined,...(t.type==='vector-icon'?{badgeStyle:'minimal' as const}:{})});
  };
  assets.forEach(assetLayer);
+ if(!assets.length&&scene.captionCues){const relation=analyzeNarrationRelation(text);
+ const layers=composeEditorialRelation(text,ratio,timing.start,onsets[relation?words(relation.parts[0]).length:0]??timing.start+.4,d);
+ for(const layer of layers)add(layer as Parameters<typeof add>[0]);
+ if(!layers.length){const excerpt=(text.match(/\S+/gu)??[]).slice(0,8).join(' ');add({type:'heading',label:'Review needed · no grounded visual',text:excerpt,x:10,y:30,width:80,height:32,fontSize:portrait?34:44,animation:'fade',animDuration:.25,clipWindow:{start:timing.start,end:d}});}}
  if(!choreographPulseTransformation(text,elements,routed)&&!choreographPulsePair(text,elements,routed))choreographPulseCause(text,elements,routed);
  applyPulseLibraryMotion(text,elements,policy.protectedLayout||statistic);
  // Only literal figures with units, not full narration duplicated as headings.

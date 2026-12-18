@@ -9,7 +9,7 @@ import { layerFontCss } from '../utils/layerFonts';
 import { motionPose } from '../utils/motionComposer';
 import { clipVisible, clipWindow } from '../utils/layerClips';
 import { AnimatedGraphicCanvas } from './AnimatedGraphicCanvas';
-import { sceneCaptionTiming } from '../utils/subtitles';
+import { sceneCaptionAt } from '../utils/subtitles';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { sameLayerVisual, sortStageLayers } from '../utils/stageLayerCache';
 import {
@@ -758,18 +758,18 @@ export function StageCanvas({
             </div>
           )}
 
-          {showCaptions && scene.caption.trim() && (!scene.captionWindow || (sceneLocalTime >= sceneCaptionTiming(scene).start && sceneLocalTime < sceneCaptionTiming(scene).end)) && (
+          {showCaptions && (()=>{const currentCaption=sceneCaptionAt(scene,sceneLocalTime);return currentCaption && (
             <CaptionRenderer
-              caption={scene.caption}
-              sceneId={scene.id}
-              sceneDuration={sceneCaptionTiming(scene).duration}
-              localTime={scene.captionWindow ? sceneLocalTime - sceneCaptionTiming(scene).start : (evaluated || captionStyle.lyricMotion) ? sceneLocalTime : Math.min(scene.duration * 0.32, Math.max(0.25, sceneLocalTime))}
+              caption={currentCaption.text}
+              sceneId={currentCaption.sceneId}
+              sceneDuration={currentCaption.duration}
+              localTime={currentCaption.timed ? sceneLocalTime - currentCaption.start : (evaluated || captionStyle.lyricMotion) ? sceneLocalTime : Math.min(scene.duration * 0.32, Math.max(0.25, sceneLocalTime))}
               styleConfig={captionStyle}
-              manualHighlights={scene.captionHighlightedWords}
+              manualHighlights={scene.captionCues?undefined:scene.captionHighlightedWords}
               stageWidthPx={stageWidthPx}
               isPlaying={isPlaying}
             />
-          )}
+          );})()}
 
           {!readOnly && snapGuides.x && (
             <div

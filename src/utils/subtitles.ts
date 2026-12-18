@@ -105,6 +105,15 @@ export function sceneCaptionTiming(scene: Scene) {
   const end = Math.max(start, Math.min(duration, scene.captionWindow?.endSec ?? duration));
   return {start, end, duration: end - start};
 }
+export function sceneCaptionAt(scene:Scene,time:number) {
+ if(Array.isArray(scene.captionCues)){
+  const c=scene.captionCues.find(c=>time>=c.startSec&&time<c.endSec);
+  return c?{text:c.text,start:c.startSec,duration:c.endSec-c.startSec,sceneId:`${scene.id}:cue:${c.sourceIndex}`,timed:true}:undefined;
+ }
+ const t=sceneCaptionTiming(scene);
+ if(!scene.caption.trim()||scene.captionWindow&&(time<t.start||time>=t.end))return;
+ return {text:scene.caption,start:t.start,duration:t.duration,sceneId:scene.id,timed:!!scene.captionWindow};
+}
 export function sceneDurationSec(scene: Pick<Scene, 'duration' | 'captionWindow'>) {
   return Math.max(scene.captionWindow ? 0.001 : 0.5, Number.isFinite(scene.duration) ? scene.duration : 0.5);
 }

@@ -276,6 +276,8 @@ export interface Scene {
   caption: string;
   /** Optional scene-relative subtitle visibility window (seconds). */
   captionWindow?: { startSec: number; endSec: number };
+  /** Exact caption fragments projected from the separate narration track. */
+  captionCues?: { text:string; startSec:number; endSec:number; sourceIndex:number }[];
   /** Optional indices of words manually toggled for accent emphasis in this scene's caption */
   captionHighlightedWords?: number[];
   elements: CanvasElement[];

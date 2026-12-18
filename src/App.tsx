@@ -1,3 +1,4 @@
+import {projectEditorialCaptions} from './utils/editorialBeats';
 import { shouldIgnoreEditorShortcut } from './utils/editorShortcuts';
 import {directPulseMusic} from './utils/pulseMusicDirection';
 import {planPulseEmotion} from './utils/pulseEmotion';
@@ -323,7 +324,15 @@ export default function App() {
   // Helper to update the active project cleanly with optional Undo history push
   const mutateActiveProject = useCallback(
     (updater: (proj: VideoProject) => VideoProject, recordHistory = true) => {
-      dispatchProject({type:'edit', id:activeProject.id, update:updater, record:recordHistory});
+      dispatchProject({type:'edit',id:activeProject.id,record:recordHistory,update:(previous)=>{
+        const next=updater(previous);
+        const voice=next.voiceover;
+        // Visual reorders and trims must not drag the separate narration captions with them.
+        if(next.scenes.length&&previous.scenes.some(s=>Array.isArray(s.captionCues))&&voice?.subtitleCues?.length&&voice.audioUrl===previous.voiceover?.audioUrl&&(next.scenes.length!==previous.scenes.length||next.scenes.some((s,i)=>s.id!==previous.scenes[i]?.id||s.duration!==previous.scenes[i]?.duration))) {
+          try{return {...next,scenes:projectEditorialCaptions(next.scenes,voice.subtitleCues,voice.durationSec,false)};}catch{return next;}
+        }
+        return next;
+      }});
     },
     [activeProject.id]
   );
@@ -1496,6 +1505,7 @@ export default function App() {
         ratio={activeProject.aspectRatio}
         onApplyScriptScenes={(scenes,replace)=>{mutateActiveProject(p=>({...p,showCaptions:true,scenes:replace?scenes:[...p.scenes,...scenes]}));setIsPlaying(false);setActiveSceneIndex(replace?0:activeProject.scenes.length);setSelectedElementId(null);setCurrentTime(replace?0:totalDuration);setIsPulseCutOpen(false);showToast(`Built ${scenes.length} script scenes · ${scenes.reduce((n,s)=>n+s.elements.filter(e=>e.vectorForge).length,0)} vector layers · ${scenes.filter(s=>s.elements.some(e=>e.label.startsWith("Review needed ·"))).length} need review`);}}
         onApplyGeneratedScenes={handleApplyPulseCutScenes}
+        onApplyCaptionsOnly={activeProject.voiceover&&activeProject.scenes.every(s=>Array.isArray(s.captionCues))?(cues)=>{const voice=activeProject.voiceover!;const scenes=projectEditorialCaptions(activeProject.scenes,cues,voice.durationSec);mutateActiveProject(p=>({...p,scenes,voiceover:{...voice,subtitleCues:cues,transcript:cues.map(c=>c.text).join(' ')}}));setIsPulseCutOpen(false);showToast('Subtitles updated; visual beats unchanged');}:undefined}
       />
       </DeferredStudio>
 

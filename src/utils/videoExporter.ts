@@ -14,7 +14,7 @@ import { applyCamera, cameraAtTime } from './cameraMotion';
 import { clipVisible, clipWindow } from './layerClips';
 import { drawAnimatedGraphic } from './animatedGraphics';
 import { drawTopicIcon } from './topicIcon';
-import { sceneDurationSec, sceneCaptionTiming } from './subtitles';
+import { sceneDurationSec, sceneCaptionAt } from './subtitles';
 import { prepareExportAudio } from './exportAudio';
 import { boundedLoad } from './boundedLoad';
 import type {
@@ -215,18 +215,18 @@ export function drawSceneToCanvas(
   if (scene.cameraMotion?.enabled) ctx.restore();
 
   // 3. Kinetic Voiceover Captions overlay
-  const captionTiming = sceneCaptionTiming(scene);
-  if (showCaptions && scene.caption.trim() && (!scene.captionWindow || (localTime >= captionTiming.start && localTime < captionTiming.end))) {
+  const captionTiming = sceneCaptionAt(scene,localTime);
+  if (showCaptions && captionTiming) {
     const capStyle = captionStyle ?? createDefaultCaptionStyle('karaoke-pill');
     if (capStyle.lyricMotion) {
-      drawLyricMotion(ctx, scene.caption, captionTiming.duration, localTime-captionTiming.start, width, height, capStyle, scene.captionHighlightedWords, scene.id);
+      drawLyricMotion(ctx, captionTiming.text, captionTiming.duration, localTime-captionTiming.start, width, height, capStyle, scene.captionCues?undefined:scene.captionHighlightedWords, captionTiming.sceneId);
     } else {
     const frame = computeCaptionFrameAtTime(
-      scene.caption,
+      captionTiming.text,
       captionTiming.duration,
       localTime - captionTiming.start,
       capStyle,
-      scene.captionHighlightedWords
+      scene.captionCues?undefined:scene.captionHighlightedWords
     );
     // Reserve future word positions even for progressive reveal.
     const wordsToRender = frame.visibleWords;
