@@ -1,0 +1,226 @@
+# KinoCraft Master Build Directive
+## A local-first production studio for automated, graphics-first explainers
+
+**Document status:** Development directive and source audit. This is not a production certification.  
+**Repository:** [nurulhsk/Kinocraft](https://github.com/nurulhsk/Kinocraft), private. This is not KinoCat or ALPRO.  
+**Baseline:** [main at 398c7990](https://github.com/nurulhsk/Kinocraft/tree/398c7990a59743d1fd34ab40231b4fa3b52e2ea9)  
+**Development candidate:** [release/p14-candidate at 98ec7c3c](https://github.com/nurulhsk/Kinocraft/tree/98ec7c3c289af3727f65bfd984ccd7c57d05d5c0)  
+**Operating rule:** No merge, deployment, external API charge, or transmission of user media without explicit authorization.
+
+---
+
+## 1. Product brief
+
+KinoCraft turns a script, narration or timed subtitles into **a publish-ready rendered visual explainer and a fully editable project**. Its primary model is the Claude Code + Remotion/FFmpeg workflow: direct and create bespoke visuals for the narration, compose them at precise frames, and finish the video automatically. This describes the creative and engineering workflow, not a required Claude account, paid API, or replacement for existing engines. Documentary footage is an optional evidence or context layer, not the default source of pictures.
+
+```text
+Script / recorded narration / SRT
+  → timed meaning beats and a visual idea for each beat
+  → original layouts, editable objects and coordinated motion
+  → narration, music, Foley, captions, transitions and finishing
+  → automated QC, local render and decoded output checks
+  → publish-ready video + fully editable project
+```
+
+### Product rules
+
+1. **Graphics first, not interchangeable cards.** Build the visual action that explains each idea, using original diagrams, causal animation, charts, maps or layered illustration as appropriate. Objects enter, transform, interact and exit on independent timelines. Reuse primitives and style rules, not the same staging with new words and colors.
+2. **Many coherent styles.** Offer distinct layout, typography, visual texture and motion grammars. Vary composition across beats while maintaining continuity inside a video. Keep captions readable without turning narration into slideshow headlines.
+3. **Complete production by default.** Automatically choose the number, identity and order of layers and objects for each scene, decide their entrance/exit animations, transitions and color grade, make the audio/video editorial decisions, finish sound and captions, check the result, and render. Draft/preview is useful for review, not the standard deliverable. Return a playable master and an editable project with assets, keyframes, timing and decisions. Human review is optional; the creator can replace a single image or object, or adjust any grade, animation or transition without regenerating the scene. The creator personally clicks Download for the video and project. Never post or upload automatically.
+4. **Narration leads.** Preserve supplied audio bytes and timing. Script-only jobs can use an approved local narration voice where configured; otherwise request narration or an explicitly silent job rather than pretend sound is finished. Hold through a breath where the idea continues.
+5. **Footage is optional and evidence must be honest.** Only insert footage that serves the beat, at an exact source range. Label evidence, illustration and reconstruction separately and flag missing or unresolved rights material. A missing optional shot need not stop an otherwise complete original graphic.
+6. **Offline and editable by default.** No required API key or dedicated GPU. Use approved, checksum-pinned local models only and never silently fall back to an external provider. Timing, geometry, assets, sound, captions and effects remain native editable data. Keep manual editing intact. Stabilize the desktop-sized local web workflow before widening platform scope.
+
+### Example storyboard: “Why cities flood after heavy rain”
+
+| Beat | Original visual action | Alternative style |
+| --- | --- | --- |
+| 0–5 s: Rain reaches two surfaces | Split-section illustration: droplets enter independently; one side darkens as water infiltrates soil, the other accumulates moving surface arrows. | Blueprint cutaway with motion traced along drainage lines, not the same split-screen recolored. |
+| 5–12 s: Runoff reaches a drain faster than it can enter | Follow a single moving stream through a top-down street diagram. A drain intake stays fixed; flow markers queue as the waterline rises. | Editorial collage of moving cut-paper street blocks and a close-up symbolic bottleneck. |
+| 12–20 s: A rain garden delays and absorbs runoff | Camera carries forward the waterline motif; a street tile transforms into a planted basin, arrows branch into soil, and the remaining surface flow exits. | Scientific cross-section with separated labels and staged activation of each soil layer. |
+
+Use conceptual labels and no invented measurements. Optional documentary video of a verified rain garden can illustrate the last beat, but the finished explainer must work without it.
+
+---
+
+## 2. What exists, and how to interpret it
+
+| Area | What the source shows | Readiness |
+| --- | --- | --- |
+| Editor baseline | React/Vite scene editing, AssetDock, uploaded assets and voiceover persistence, project history, and audio/foley assistance on main. | Existing implementation; major workflows need current end-to-end verification. |
+| PulseCut direction | Main has transcription and scene-directing API routes; its Gemini path calls an external service and is not the offline target. The candidate has separate production, security and Director contracts. | Architecture has moved forward on the candidate; don't claim autonomous quality from route names alone. |
+| Storage | Main stores browser projects/favorites in localStorage and uploaded blobs/assets in IndexedDB. Candidate has checkpoint/recovery work. | Must verify migration, broken assets and interrupted saves before a release. Local storage is not backup or cross-device sync. |
+| Rendering | Main offers browser WebM/PNG. Candidate adds local FFmpeg MP4/WebM, real-file regression commands, graphics and resource controls. | Code and scripts are present on the candidate; inspect release evidence rather than describing candidate capabilities as absent from main. |
+| Release qualification | Candidate declares `verify`, `test:security`, render safety and `verify:release` commands; it also has a Linux/Windows release workflow targeting Node 24. | A release-candidate branch or passing synthetic tests is not production qualification. See the audit note at the end of this document. |
+
+**Working assessment:** This is already beyond a proof-of-concept editor. Treat it as a **release candidate under verification**, not production-ready for unattended end-to-end production. The important remaining proof is a repeatable narration-to-finished-explainer workflow with original editable motion and trustworthy optional evidence, followed by long-job recovery and output checks. Do not estimate a completion percentage from commit count or numbers of UI controls.
+
+---
+
+## 3. Start with the correct Git branch and build commands
+
+The candidate contains the most complete development path examined (98 commits ahead and none behind main at audit time). Do not fork the less advanced main by accident. Confirm its intended base with the release owner before merging anything. Preserve both histories.
+
+```sh
+git clone https://github.com/nurulhsk/Kinocraft.git
+cd Kinocraft
+git fetch origin
+git switch -c work/kcf-000-baseline 98ec7c3c289af3727f65bfd984ccd7c57d05d5c0
+git rev-parse HEAD
+git status --short
+node --version
+npm --version
+```
+
+- Authenticate to the private repo with an existing authorized Git account. Never paste tokens into commands or commit them.
+- Use Node 24 to match the candidate release workflow, and pin its exact tested patch version plus npm version in KCF-000. Vite 8 imposes a minimum Node version; do not assume an older Node install from another project is valid. See [Vite's Node requirements](https://vite.dev/guide/).
+- Old main uses `bun.lock`; the candidate adds an npm lockfile and uses `npm ci`. Follow the candidate lock and workflow; do not regenerate locks or mix installs across branches. [npm ci documentation](https://docs.npmjs.com/cli/commands/npm-ci).
+- Package-manager installation may fetch dependencies. Offline product use is a separate requirement: app launch, editing and supported local jobs must not send media out. Any offline bootstrap pack must have an integrity manifest and documented notices.
+
+### Candidate commands already defined in package.json
+
+```sh
+npm ci
+npm run lint
+npm test
+npm run build
+npm run dev
+```
+
+`npm run dev` runs the Express/TypeScript entry point, with the app's server features. Vite preview alone is not a test of backend automation. Read the terminal for its listening address; use loopback for local checks. Before any public-facing launch, verify authentication, request limits and the offline network boundary.
+
+**Renderer and full verification, in an isolated development environment:**
+
+```sh
+npm run install:renderer
+npm run test:pulsecut-director
+npm run test:recovery
+npm run test:security
+npm run test:render-safety
+npm run test:export
+npm run verify
+npm run start:production
+npm run verify:release
+```
+
+- `install:renderer` provisions Playwright Chromium. Do this before offline renderer qualification; do not fetch browser/model binaries mid-project.
+- Check the pinned `scripts/verify-release.mjs`, workflow and test fixture arguments before invoking release verification. Obtain any approved local FFmpeg/FFprobe and check the actual codec list; never substitute a random binary or assume every encoder is available. Be clear whether a run uses software or hardware rendering.
+- Run `start:production` in a separate terminal **after** build and only for local/manual production-mode smoke. Neither it nor any test command is permission to deploy or publish.
+- Only the candidate defines the full suite above. Main is not expected to support commands it does not define.
+- New test commands in the roadmap below are **to be created**, not commands that work today.
+
+---
+
+## 4. System boundaries and data contracts
+
+Keep the existing React editor, Express bridge and working engines. Introduce one shared, versioned production contract rather than new copies of timeline, sound and export logic in each panel.
+
+| Component | Responsibility and output |
+| --- | --- |
+| Project store | Versioned, migratable project; stable IDs; save/reopen; recovery generations; no storage of large binary blobs inside editor-state JSON. |
+| AssetVault | Content-hash registry of originals, proxies and thumbnails. Source ID, duration/rational timebase, tracks, aspect, rights, attribution, capture date, transcript/OCR, and analysis versions. Relink never rewrites cuts. |
+| Local jobs | Bounded, cancellable queue for indexing, transcription, editable composition and rendering. Resume eligible jobs after interruption; stages report actual completed work, not invented progress. Keep list/edit UI responsive during jobs. |
+| Beat planner | Source narration timestamps → semantic beats, hierarchy, notes, pause/hold and cut proposals. SRT is a usable fallback, not a requirement. Keep user transcript edits separate from engine output. |
+| Evidence Router | Retrieve candidates from descriptions, sampled frames, OCR, ASR, motion and action, then rerank against beat intent and neighbor context. Return exact source in/out, candidate rationale, evidence frame, model/version and confidence. |
+| Composition compiler | Convert beat-specific scene blueprints into native editable timeline/layer data. Media, graphics, motion, captions and audio must remain independent, with one-step undo per applied batch. |
+| Review/finishing | Compare alternatives, lock a beat/track, replace an excerpt without retiming the whole project, distinguish editorial illustration from factual evidence, and block invalid output rather than hiding failures. |
+| Export | Same decision/timing data as preview. Finalize atomically after verifying container, codec, dimensions, timestamps, stream presence and representative decoded frames. Incomplete outputs remain temporary. |
+
+**Core types to define before automation work:**
+
+```text
+SourceAsset  → assetId, contentHash, sourceTimebase, roles, rights/attribution
+MeaningBeat  → beatId, narrationRange, intent, entities/actions, pausePolicy
+Candidate    → assetId, sourceRange, evidence[], alternatives, matchScore, reason
+Decision     → approve | replace | hold | gap; version; locked; provenance
+SceneDesign  → beatId, visual intent, spatial hierarchy, style grammar, object tracks, transition
+Delivery     → project revision, render profile, master path, readback/QC manifest
+Layer        → id, range, sourceRef, editable parameters and keyframes
+JobRecord    → stage, progress facts, checkpoint, model/toolchain IDs, errors
+```
+
+Time values must not accumulate floating-point rounding across scenes. Use integer frame/sample positions or rational timestamps at boundaries. Cache keys include source content hash, exact in/out, model checksum, preprocessing version and parameters. Changing one beat invalidates only its dependencies. Commit reviewed changes atomically against the project revision; reject stale results and leave the existing edit intact.
+
+### Distinguishing capabilities
+
+- **Original animated scene design:** connect each visual action to a story beat; render the same versioned scene blueprint in preview and export.
+- **Optional evidence selection:** every suggested shot can show why it matches, the frame used as evidence, where it begins and ends, and alternatives. Low-confidence or near-tied results become *gaps* by default; the creator can manually fill them.
+- **Narration-locked editable project:** the timeline holds through breath, preserves timing, and creates editable camera motion for stills. Replacing one shot never regenerates the narration or discards user-edited layers.
+- **Review before render:** show weak matches, repeated footage, cut-off captions, bad crops, missing assets, mixed evidence types and unknown rights. An exportable decision manifest lets a second editor reopen the same draft without re-running AI.
+
+---
+
+## 5. Build in this order: KCF-000 to KCF-010
+
+These 11 IDs are milestone gates in one master directive, not 11 separate prompts. Close each gate with evidence before starting its dependent work. Independent infrastructure or review tasks may run in parallel, but never ship partially integrated work as finished.
+
+| ID | Build | Acceptance before advancing |
+| --- | --- | --- |
+| **KCF-000 Baseline and contracts** | Reproduce exact candidate, record Node/Bun/browser/encoder versions, capture available scripts and current failures, lock project/asset/beat schemas, define deterministic demo fixtures, add build instructions. | From a clean checkout, frozen install, lint, test, build and documented local launch pass or have precise blockers. Record the immutable SHA and logs; no live release. |
+| **KCF-001 Project integrity** | Qualify and complete existing IndexedDB save/reopen, recovery, snapshots, revision guards, missing-media checks and portable backups; add only missing migration/relink coverage. Add content-addressed references and log least sensitive metadata. | Interrupted write recovers a previous valid project; two projects cannot overwrite each other; relink preserves source ranges; old fixture migrates without data loss; undo stays atomic. |
+| **KCF-002 Input and local transcript** | Import narration, script, SRT, images and clips. Add local English, Hindi and Bengali adapters only after independent license/quality verification. Preserve original audio, add editable timestamped transcript and manual correction. | Test all supported input paths and each claimed language on its own held-out native-speech fixture. Measure timestamps and WER/CER separately. No English sample qualifies Hindi. Local-only mode succeeds with network blocked. |
+| **KCF-003 Visual grammar and composition** | Extend existing illustration-first PulseCut and native layers with a graphics compiler: concept-specific scene families, independent object tracks and materially different styles. | From one script, generate two distinct coherent treatments and three scene-specific layouts. Inspect timelines and actual frames to prove object entrances, transformations and exits. |
+| **KCF-004 Semantic direction and motion** | Extend the local beat planner to direct what changes on screen, causal ordering, holds, focal hierarchy and transitions. Preserve narration anchors. | Story fixtures cover contrast, process and causality. A reviewer can identify the visual action from the rendered scenes; changing one beat leaves protected beats intact. |
+| **KCF-005 Editable production assembly** | Compile the directed sequence into native graphics, editable effects, sound and caption tracks; support lock, replace and atomic undo. Integrate equivalent rendering contracts before claiming a backend is interchangeable. | Same seed and revision reproduce composition and timing. Acceptance test: from a completed automated render, replace one object or image only, preserve every other layer’s data, timing and IDs, rerender, and confirm the creator can personally click Download for both the revised video and the editable project. |
+| **KCF-006 Sound, captions and finishing** | Automatically assemble and finish narration, Foley/music, mixing, captions, framing, contrast and transitions. Preserve all controls. | Confirm rendered speech is audible, anchors within one frame, captions legible and in safe areas, and sound does not mask narration. |
+| **KCF-007 Optional documentary evidence and QC** | Extend AssetVault for segment-level footage evidence, exact ranges, rights review and documentary inserts. Complete producer review for both graphics-first and mixed modes. | Graphics-only completion needs no footage. Optional retrieval passes held-out evidence and false-match gates; unknown rights and unresolved output errors remain visible. |
+| **KCF-008 Reliable local delivery** | Shared deterministic preview/export evaluator (one scene graph, timestamps, assets, fonts, motion curves, seed, and mix), render queue, cancellation/resume policy, CPU baseline, optional documented GPU fast path, captions and source manifest. Verify only supported codec/container sets. | Reopen actual output and compare first/last frame, frame count, color, text, audio, timing and captions. Check cancel, low disk, app restart, missing assets, invalid codecs and corrupt partial files. Do not advertise a codec merely because a dropdown exists. |
+| **KCF-009 Performance, security and offline pack** | Limit jobs by real CPU/RAM/disk; proxy large media; segment long work; verify model/runtime/browser/encoder artifacts; close public routes and protect localhost. Create a reproducible optional offline install pack. | Complete representative offline jobs without external API traffic, no unlimited worker expansion, no leaks across repeated jobs, no secrets in logs, and readable error/recovery guidance. Report licensed components and exact hashes. |
+| **KCF-010 Release qualification** | Run candidate `verify:release` plus independent user workflow and current acceptance set. Pack a private candidate with changelog, known limits and source recovery steps. | A clean machine can install, open, create, save, resume, edit and deliver the benchmark projects. Freeze the exact qualified build. No “production ready” claim until the release gates below pass and the owner approves release. |
+
+### Standard task instruction for future coding
+
+For every KCF task, read this directive, the last verification record and the actual files first. State the exact base commit and intended file changes. Reproduce the bug or missing workflow. Build in a private feature branch; keep existing behavior, local editing and manual fallback intact. Run the smallest meaningful tests first, then the required integration gates for that task. Write the result to a verification record with commands, metrics, commit, unsupported cases and remaining blockers. Stop at the requested ID; do not merge or deploy. Never mark a command, AI output, codec, mobile build or model as verified merely because a stub or script exists.
+
+---
+
+## 6. Release gates and initial engineering targets
+
+These are **targets**, not measurements of the current build. Both deliverables are required: a render that passes QC and its fully editable project. A valid container alone is not a visual-quality pass. In KCF-000 fix the small benchmark corpus and hardware description, then preserve them for comparisons.
+
+| Gate | First measurable target |
+| --- | --- |
+| Original graphics quality | Review decoded frames and continuous playback for concept-specific visual actions, typography legibility, object continuity and different compositions across scenes and style runs. Reject repetitive stock layouts, broken motion, clipping, and unlabeled placeholder-only scenes. |
+| Deterministic preview/export parity | Compare decoded first, last, middle, motion-extreme and transition-boundary frames against the preview evaluator on the same frame grid. Document codec/color tolerances; verify actual audio presence, channel levels, timing, caption boundaries and output metadata. Repeat the same render and ensure changes to one object affect only intended frames. |
+| Optional footage evidence retrieval | On at least 100 manually annotated held-out documentary/explainer beats, top-3 recall ≥85% against approved source segments and false auto-fill ≤5% among automatically accepted placements. Report *coverage* too so a planner can't pass by refusing everything. Separate person/action/context cases and compare the same corpus with the filename-only baseline. |
+| Honest gaps | Every deliberate no-match fixture produces a flagged editable gap using the fixture's prescribed confidence policy. Reviewers can override without losing the original evidence trail. |
+| Timing and editability | Drift between rated narration anchors and rendered captions ≤1 output frame. Source bytes unchanged. Timings, layers, provenance and lock state survive save/reopen and Undo/Redo. |
+| Offline privacy | With egress disabled, import, editing, supported local inference and local export do not read from unexpected external services, upload fixtures, or require a paid key. Online APIs are disabled unless explicitly enabled for that job. |
+| 8 GB baseline | Measure peak combined resident memory, scratch disk, cold/warm time and p95 for the locked short and long suites on CPU-only 8 GB hardware or a disclosed controlled limit. Start with one heavy inference/render job and a combined budget below 4 GiB for KinoCraft's local processes. If missed, fail or fall back clearly; do not stall the machine. These targets are not proof of smooth 4K editing. |
+| Failure recovery | Pass kill app midway, recover checkpoint, cancel export, relink source, reject wrong output codec, low disk, failed external request (if opt-in), malformed media, stale generation and unavailable model. Never turn a failed job into a claimed success. |
+| Story/format checks | Real local 3–5-minute graphics-first explainer without footage and a mixed-evidence counterpart, plus longer stress run; portrait and landscape, accents/pauses, incorrect filenames, missing shots, reused assets, charts, negative timing edge cases and stereo/mono sources. Cover English, Hindi and Bengali per claimed support, using licensed or user-approved material. |
+| Deliverable correctness | Verify actual video/audio/caption readback with tracked build and approved encoder. User must be able to open an editable project export and understand exactly what remains unverified. |
+
+**Performance reporting:** Report model/provider, runtime version, CPU/GPU, RAM, max RSS, output resolution/codec/duration and representative sample counts. Separate CPU results from GPU or browser performance. Report latency and accuracy distributions rather than a fastest cherry-picked clip.
+
+---
+
+## 7. Ownership, security and release discipline
+
+- Never send narration, media thumbnails, prompts derived from private media, or project metadata to any provider by default. If a future opt-in exists, show what leaves the machine, why and which service receives it; honor a later cancellation. No saved broad approvals.
+- Keep localhost APIs loopback-only with trusted request boundaries, throttling and limits. For any public mode require authentication, authorization, quotas and redacted logs before exposure. Never log raw media/transcript by default, trust renderer path input or embed secrets in client code.
+- Only load separately approved, checksum-pinned models and local tooling. Retain license notices and document what can be redistributed independently. For codecs, report actual tested availability, not blanket licensing promises. Never claim standalone Remotion output shares the native timeline unless deterministic parity has passed.
+- Maintain project backup/migration policy. Test an actual restore before release. Write exports to a temporary path and publish a finished filename only after readback verifies it. A PNG fallback must be labeled as an image, never as a successful MP4.
+- Preserve existing tools and keyboard access. New work cannot hide working actions without an approved usability decision. Keep panels responsive but do not open an unrelated redesign while stabilizing this pipeline.
+- **No release on partial success.** The release report must label every capability as implemented, verified, partial, unverified, or blocked. Close open risks explicitly. No GitHub Actions, Vercel deploy or new paid resources without owner approval.
+
+---
+
+## 8. First coding assignment for later use
+
+> **KCF-000 only.** Verify exact candidate `98ec7c3c289af3727f65bfd984ccd7c57d05d5c0` before changes. Record the working frozen install, lint, focused tests, build and local launch commands, and reproduce one offline script/narration→original editable graphics→finished sound/captions→locally rendered master path with a deliberately missing asset. Report persisted project state, exported media readback, network behavior and time/memory evidence. Define the versioned asset, beat, candidate, decision and job contract without replacing existing working implementations. Use a private branch or return a patch. Do not start KCF-001, merge main or deploy. If a build or workflow fails, document the failure with exact reproduction and a scoped recovery step; never substitute a mock result.
+
+## 9. Source audit appendix
+
+### What was actually checked
+
+This document followed a **read-only GitHub inspection** of both exact revisions. No new build, browser endurance run, deploy, or media API call was performed as part of this document. No workflow runs were returned for the exact candidate SHA at audit time. The repo contains a substantial suite (139 test files in the candidate tree); that count is inventory, not the number of passing tests. No completion percentage is assigned.
+
+The candidate's own [P17.1 release audit](https://github.com/nurulhsk/Kinocraft/blob/98ec7c3c289af3727f65bfd984ccd7c57d05d5c0/P17.1-RELEASE-AUDIT.md) calls it beta and names outstanding browser, Windows, dependency, authenticated export/recovery, mobile and 5/15/30-minute endurance evidence. Its [release verification script](https://github.com/nurulhsk/Kinocraft/blob/98ec7c3c289af3727f65bfd984ccd7c57d05d5c0/scripts/verify-release.mjs) checks local tooling, automated verification, benchmarking and dependency audit, but deliberately does not certify production. Use actual logs and the manual gates above, not the branch name, as the release decision.
+
+- **Existing graphics paths differ.** [PulseCut Visual Studio 3.0](https://github.com/nurulhsk/Kinocraft/blob/98ec7c3c289af3727f65bfd984ccd7c57d05d5c0/PULSECUT-VISUAL-STUDIO-3.md) documents editable native VectorForge layers and deterministic topic-family motion; [Illustration-first repair](https://github.com/nurulhsk/Kinocraft/blob/98ec7c3c289af3727f65bfd984ccd7c57d05d5c0/PULSECUT-ILLUSTRATION-FIRST.md) adds non-text visual validation and flagged abstract review compositions. [Composition engine](https://github.com/nurulhsk/Kinocraft/blob/98ec7c3c289af3727f65bfd984ccd7c57d05d5c0/COMPOSITION-ENGINE.md) describes standalone Remotion/GSAP JSON-to-MP4, not integration into native PulseCut editing or export. Treat unification and visual breadth as future work.
+- **Local planning exists.** [PulseCut's candidate path](https://github.com/nurulhsk/Kinocraft/blob/98ec7c3c289af3727f65bfd984ccd7c57d05d5c0/src/components/PulseCutModal.tsx#L626-L665) compiles editable scenes using curated assets and uploaded AssetVault entries. This does not establish segment-level visual/action understanding or an independently measured selection accuracy. Build that on top of the current planner, not in a parallel rewrite.
+- **Strict offline is a mode, not every option.** [Candidate server](https://github.com/nurulhsk/Kinocraft/blob/98ec7c3c289af3727f65bfd984ccd7c57d05d5c0/server.ts) defaults to loopback/local request policy, with local transcription or existing SRT/pasted text. Optional open-asset discovery can send short caption-derived search terms to Wikimedia Commons; leave it off in strict-offline mode. A listed license or attribution field does not settle distribution rights.
+- **Storage recovery already exists.** [Project store](https://github.com/nurulhsk/Kinocraft/blob/98ec7c3c289af3727f65bfd984ccd7c57d05d5c0/src/utils/projectStore.ts) has IndexedDB, snapshots, revision and missing-media checks. [Portable backup](https://github.com/nurulhsk/Kinocraft/blob/98ec7c3c289af3727f65bfd984ccd7c57d05d5c0/src/utils/projectBackup.ts) can include project media/fonts within a 256 MiB cap. Do not claim cross-origin/cloud sync or that every AssetVault item is backed up automatically.
+- **Hosted preview is not the local engine.** [Vercel status route](https://github.com/nurulhsk/Kinocraft/blob/98ec7c3c289af3727f65bfd984ccd7c57d05d5c0/api/cloud-status.js) explicitly indicates a browser-only deployment without the full renderer, transcription or production tools. [Private hosted rendering](https://github.com/nurulhsk/Kinocraft/blob/98ec7c3c289af3727f65bfd984ccd7c57d05d5c0/CLOUD-RENDERING.md) is a separate single-user candidate, not production multi-tenant infrastructure. Keep it out of the required local workflow.
+- **Immediate next action when coding is approved:** run KCF-000 on the **candidate**, measure one complete graphics-first local pipeline with actual decoded render and reopened editable project, and write down the exact failures before increasing feature count. This document itself does not authorize changes to main, a live site, or billing settings.

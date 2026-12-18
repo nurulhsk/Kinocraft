@@ -8,5 +8,10 @@
       "source": "/api/:path*",
       "destination": "/api/cloud-status"
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "docs/master-build-directive": false
+    }
+  }
 }
