@@ -228,6 +228,93 @@ Before either approved merge ships, open existing saved projects with both old i
 
 **End-to-end gate.** Starting from the real PulseCut upload-and-build entry, without hand-selecting visuals, use at least three materially different non-private narration fixtures: a process, a numeric comparison with supplied data, and an attributed documentary beat. Include one unsupported beat and confirm it is marked, not fabricated. Inspect the editable track and actual decoded frames, verify no timing drift or loss of user edits, check sound and captions, and run preview/export and old-project reopen comparisons. Use one versioned stage graph and benchmark the work under the master document's existing memory and 60 fps output targets. Do not call the product studio-ready from adapter unit tests alone.
 
+### 4.2 Per-engine professional delivery contracts
+
+Use these as implementation and verification requirements, not assertions that the candidate already meets them. PulseCut remains the sole chief editor and assigns jobs against the timeline. Each creative capability chooses the best answer within its brief, including a restrained or no-op choice, records why, and can decline unsafe or unsupported work. All contracts inherit the local-only asset and rendering policy, editability, stable IDs, resource limits, and creator locks in this directive. The two approved consolidation pairs retain these responsibilities as named sub-capabilities. Do not remove a tool, merge unrelated algorithms, or treat a wrapper as completed functionality.
+
+#### 0. PulseCut — chief editor and production coordinator
+- **Owns:** The creator's brief, transcript/beat timing, story, target style and pace, assignment, editorial quality, revision and final cut. Decide which engines matter for each beat, which result or no-op supports the story best, and which conflict needs revision. Inspect and finish the whole cut with no per-shot instructions from the user.
+- **Hands off:** Versioned, scoped jobs and exact time ranges; receives distinct options, costs, evidence and editable deltas. Keeps decisions inspectable and final output editable. Cannot fabricate facts or give publication consent.
+- **Pass:** Starting with local narration only, route a process, contrast and quiet beat appropriately; fix a competing cue or obscured label autonomously, then deliver a playable master and editable project with no required manual repairs.
+
+#### 1. AssetVault — trusted local asset management
+- **Owns:** Import, indexing, rights and attribution records, proxies, deduplication, and exact relinking. When asked for evidence, rank approved assets by depicted subject/action, not filename alone. Return usable source ranges and reasons, or no match.
+- **Boundary and pass:** Never retrieve web media during production, confuse generated art with evidence, or block an original illustration because the vault is empty. Judge known positives, unrelated material and wrong rights; after relink the source span and project timing must be identical.
+
+#### 2. Vector Forge — original editable illustrations
+- **Owns:** Turn a local structured request (subject, state, relation, style, viewport) into distinct editable shapes and meaningful grouping. Decide silhouette, geometry and visual hierarchy to explain the idea with the fewest necessary layers; expose movable parts and anchors.
+- **Boundary and pass:** No external image retrieval, fake evidence, invented diagram labels, or flattening editable parts to a screenshot. Generate unrelated process and comparison drawings with no image input; change one path, reopen and verify unaffected parts and timing.
+
+#### 3. VectorMotion — motion of vector artwork
+- **Owns:** Decide when to draw on, reveal, hold, transform or leave an authored vector still. Link animation to stable object IDs and narration anchors; adapt motion without replacing artwork or undoing explicit keyframes.
+- **Boundary and pass:** Must not be the source of diagram facts or force animation on every layer. Verify visible states before, on and after an action, a valid still hold and matching scrub/export pixels.
+
+#### 4. SceneBuilder — composition and staging
+- **Owns:** Decide placement, scale, hierarchy, layering, negative space and safe areas. Combine supplied original graphics, factual charts/maps and approved assets into an editable scene for Motion Composer; use a different arrangement when the concept demands it.
+- **Boundary and pass:** Do not change the underlying claims, protected voiceover or caption clock. Re-layout portrait and landscape with readable focus and no overlap; edit one layer without resetting other layout, timing or motion values.
+
+#### 5. DataMotion — factual charts and quantitative explanation
+- **Owns:** Choose an appropriate chart, scale, unit, baseline, label density and reveal order from supplied structured values. Pass exact data provenance and editable parts into scene composition.
+- **Boundary and pass:** Never invent, silently round away a meaningful difference or conflate units. Test exact plotted values, unsupported/missing input, truthful axis labels and legibility at final resolution.
+
+#### 6. GeoMotion — geographic explanation
+- **Owns:** Choose a projection, viewport and the important place labels from verified local geography. Produce editable pins, route or areas and handle dateline crossings; share generic table parsing, not geographic algorithms, with DataMotion.
+- **Boundary and pass:** No guessed coordinates, authoritative-looking invented boundaries or unsupported map evidence. Verify known pins and crossings and flag ambiguous names instead of selecting a plausible-looking place.
+
+#### 7. Motion Composer — shared editing clock and object keyframes
+- **Owns:** Compose object poses using editable enter, hold, transform and exit cues; choose offsets, easing and holds that suit speech and display time. Preserve user keyframes and evaluate the same clock in preview and delivery.
+- **Boundary and pass:** Do not warp the narration clock, add arbitrary transitions, or stack transforms twice. Test scrub, loop, retime and one-layer override at exact frames; unchanged objects, captions and audio must stay aligned.
+
+#### 8. CameraMotion — framing and attention
+- **Owns:** Choose a stable frame or purposeful move from story focus, canvas and safe-area constraints. Provide a single editable base pose for the approved Camera & Depth engine; preserve framing continuity at cuts.
+- **Boundary and pass:** Do not crop required evidence, key text, or captions to make a move more dramatic. Compare portrait and landscape framing and demonstrate an intentional static choice when a move harms clarity.
+
+#### 9. DepthMotion — camera-relative depth and parallax
+- **Owns:** Derive bounded per-layer movement from the same camera pose and explicit depth, retaining linked inheritance and separate user controls inside Camera & Depth.
+- **Boundary and pass:** Do not invent unsupported depth or double-apply the camera; a neutral layer must stay neutral. Compare near/far, inherited and neutral cases against saved legacy behavior and actual preview/export transforms.
+
+#### 10. PhysicsMotion — constrained object physics
+- **Owns:** Choose and bound spring, bounce or gravity only where the scene supports that behavior. Provide deterministic editable offsets on opted-in layers, taking beats, existing animation and collision limits into account.
+- **Boundary and pass:** Do not perturb factual labels, caption anchors or locked layer positions. On repeated renders, verify the same seed and timing produce the same event and motion; reject or clamp unstable parameters.
+
+#### 11. ParticleForge — motivated procedural detail
+- **Owns:** Choose whether rain, dust, particles or similar texture actually communicates a phenomenon. Budget placement, lifetime, count, seed and opacity, and preserve editable settings.
+- **Boundary and pass:** No decoration that obscures evidence, density that exceeds resource limits or random variation between identical renders. Verify deterministic frame output, bounded performance, and removal without altering other layers.
+
+#### 12. Editorial Studio — evidence graphics and attribution
+- **Owns:** Within the consolidated documentary domain, choose the clearest truthful quote card, label, callout, credit or comparison from supplied evidence. Preserve source links and exact quotations.
+- **Boundary and pass:** No invented attribution or rewritten quote presented as original. Verify every visible attributed element points to its correct source and old Editorial identifiers still render and reopen correctly.
+
+#### 13. Documentary Studio — evidence-led scene direction
+- **Owns:** Use approved documentary inserts only if they improve explanation. Choose the relevant source range and surrounding editable graphics; label archive, illustration and reconstruction distinctly. Share the renderer with Editorial Studio while preserving the two workloads.
+- **Boundary and pass:** Do not treat a reenactment as real footage or require footage to finish a graphics-only video. Verify source ranges and credits in preview/export, and check legacy documentary scene rendering before a merger ships.
+
+#### 14. Caption Studio — accurate, accessible timed speech
+- **Owns:** Preserve words and approved corrections, align to the original narration/sample clock, choose readable line breaks and positioning under the selected profile. Support explicit speaker/non-speech information when supplied; keep caption tracks, styles and sidecar output editable.
+- **Boundary and pass:** Do not paraphrase a transcript silently, fake a speaker, or animate captions at the cost of readability and timing. Test long lines, Bengali/Hindi and English only for claimed support, mixed-script punctuation, motion safe areas and caption-on/off. Compare saved timing and an exported caption boundary to the same source cue.
+
+#### 15. TypeMotion — expressive editorial typography
+- **Owns:** Decide whether and when an editable title, word, or callout deserves movement to aid understanding. Choose type hierarchy and reveals that keep the reading order; consume Motion Composer timing and coordinate with Caption Studio safe areas.
+- **Boundary and pass:** Never replace, retime or obscure the transcript. Edit a character/word layer, verify the result and local-font fallback in rendered frames, and prove a plain readable option wins when an elaborate treatment is worse.
+
+#### 16. ChromaCraft — shot matching and color finishing
+- **Owns:** Choose a consistent project look and restrained per-shot corrections with skin/legibility protection, and exercise editable lighting or image adjustment only where the renderer actually supports it. Keep accurate evidence appearance where it matters.
+- **Boundary and pass:** No overwritten source, hidden exposure shift that erases meaningful details or unsupported color claim. Test bypass, contrast readability, locks, similar-shot matching, and preview/export parity with the chosen output profile.
+
+#### 17. VoxScore — background music and speech-aware delivery
+- **Owns:** Choose an appropriate approved local music bed or silence, cue it to story structure, and shape fades and speech ducking. Return independent music timings and gain decisions for AudioMaster.
+- **Boundary and pass:** Do not schedule Foley, remove speech or fetch music online. Verify a speech passage, pause and no-music decision; preserve user mute and check the actual output gain recovers correctly after speech.
+
+#### 18. KinetiFoley — meaningful event sounds
+- **Owns:** Choose whether a scene action actually needs a cue; align each cue to the action, de-duplicate and respect protected speech windows. Return independently editable cue IDs, timing and level.
+- **Boundary and pass:** Never supply a music bed or fire stale or repeated cues after seeking. Test an appropriate single event, a quiet scene and overlapping reservations, and prove muting a cue changes only that cue in rendered audio.
+
+#### 19. AudioMaster — coherent, measurable final mix
+- **Owns:** Use a shared clock to mix independent narration, VoxScore music and KinetiFoley stems; choose balancing, fades, headroom and profile-appropriate levels. Respect manual settings and account for pre-applied music attenuation to avoid double ducking.
+- **Boundary and pass:** Do not invent narration, reassign effects, or flatten stems such that individual edits disappear. On decoded output verify intelligibility, channel and sync, no clipping at the qualified target, and that mute or gain changes on one stem preserve all other timings.
+
+**Practical reporting:** For each contract keep the observed version, direct user-facing test run, supported data/language/format ranges, reasonable CPU/memory/disk limits and failure fallback. A draft can flag an uncertain beat, but a promised studio-ready output cannot hide a required repair. Apply the near-zero-manual-edit release gate in §6.2 across the coherent human-facing workflow.
+
 ## 5. Build in this order: KCF-000 to KCF-010
 
 These 11 IDs are milestone gates in one master directive, not 11 separate prompts. Close each gate with evidence before starting its dependent work. Independent infrastructure or review tasks may run in parallel, but never ship partially integrated work as finished.
