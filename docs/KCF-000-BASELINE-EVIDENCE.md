@@ -23,3 +23,14 @@ For the last row, Remotion's built-in Chromium download timed out on the proxy. 
 2. Run the exact graphics CLI on a cloud test machine permitting the renderer's localhost listener, then independently decode and probe the output (expected 1280×720, 30 fps, 90 frames, 3 seconds; changing decoded frames).
 3. Run actual offline script or narration through the application, inspect original editable layers and one isolated edit/save/reopen, then export and independently verify the finished audiovisual video. The standalone composition fixture is preauthored JSON, not a narration-to-editable-graphics demonstration. The separately verified encoder does not bridge this gap.
 
+## Alternate component render: passed
+
+A separate, local-only harness proved the exact candidate graphics component can produce a real animated MP4. This does not replace the blocked repository CLI check.
+
+- Exact sources: `Root.tsx` Git blob `8765a8634fc7dfd315a099207ed3b8bf623f55d9`, `example.json` Git blob `7921fadc82f3d1274bfb3d6b66e330e444b825c4`. A byte-for-byte temporary copy of the component source only appended an export for its existing Graphics symbol. No code inside Graphics was changed.
+- A temporary loopback Vite harness mounted Graphics in the locked Remotion Player; Playwright ran Chromium 158.0.8127.2. The harness allowed only requests to 127.0.0.1. It used `PlayerRef.seekTo` and `getCurrentFrame` to verify each of frame indices 0–89 before capturing a 1280×720 PNG. SVG state sampled at frames 0, 44 and 89 showed bar scale 0.1 → 0.5350 → 1, and title opacity 0 → 0.4833 → 1.
+- `ffmpeg -v error -framerate 30 -start_number 0 -i kcf-player-proof/frames/%03d.png -c:v libx264 -pix_fmt yuv420p -movflags +faststart kcf-player-proof/graphics-player-proof.mp4`
+- FFprobe readback: H.264, 1280×720, 30 fps, 90 frames, 3.000 s, 26,199 bytes; no audio by design. Independent FFmpeg decoded 90 frames and generated 88 distinct frame digests.
+- Output: `graphics-player-proof.mp4`; SHA-256 `e9edb732c928a6473d0a8413da56eaba5b1d0826d7c5247a02e866f91389d7a9`. No distribution is implied by use of the cloud system FFmpeg in this proof.
+
+The alternative uses the pre-authored graphics fixture and an external test harness; it does not certify the repository's render CLI or verify PulseCut, script/narration automation, editable project persistence, or native export integration.
