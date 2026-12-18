@@ -11,7 +11,8 @@
   ],
   "git": {
     "deploymentEnabled": {
-      "fix/offline-editorial-beats": false
+      "fix/offline-editorial-beats": false,
+      "fix/editable-narrated-device-state": false
     }
   }
 }

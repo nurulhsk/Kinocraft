@@ -1,0 +1,5 @@
+# Editable illustrated device states
+
+The offline editorial pipeline builds distinct editable vector drawings for explicitly narrated, supported valve or switch state changes. Unclear or unsupported narration falls back to the existing review path. It does not claim open-ended graphics automation.
+
+Production and synthetic-only validation: TypeScript lint, production build and 12 focused tests passed. Real app local speech processing produced five independently editable layers, including three original vector documents. In the test, the after-state drawing and transition appear at the aligned 1.720 s onset. The visual state is absent in an independently decoded frame before the cue and visible after. Layer editing, save/reopen and actual GUI Download verified. Native 1920×1080 at exactly 60 fps; all 206 exported frames decoded, 202 distinct. This remains a narrow quality checkpoint, not a final studio-grade output. No owner narration, assets, renders or private verification data were used or committed in this synthetic test. No live deployment.

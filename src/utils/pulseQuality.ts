@@ -12,7 +12,7 @@ export function inspectPulseQuality(input:readonly Scene[]):{scenes:Scene[];issu
   const report=(code:string,corrected:boolean,e?:CanvasElement)=>issues.push({sceneId:scene.id,layerId:e?.id,code,corrected});
   const elements=scene.elements.map(e=>({...e}));
   const assets=elements.filter(visual);
-  if(!assets.length)report('missing-visual',false);
+  if(!assets.length&&!elements.some(e=>e.label.startsWith('Narrated state change ·')&&e.vectorForge))report('missing-visual',false);
   const bottom=elements.some(e=>e.label==='Narrated statistic')?76:82;
   for(const e of assets){
    if(e.hidden||!finite(e.opacity)||e.opacity<=0){e.hidden=false;e.opacity=1;report('invisible-asset',true,e);}

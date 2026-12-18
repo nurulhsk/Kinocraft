@@ -1,3 +1,4 @@
+import {composeDeviceStateChange,planDeviceStateChange} from './editorialDeviceState';
 import {composeEditorialRelation} from './editorialRelation';
 import {analyzeNarrationRelation} from './offlineDirector';
 import {preservePulseIdentity} from './pulseVisualIdentity';
@@ -122,6 +123,14 @@ export function directPulseLayers(scenes:readonly Scene[], catalog:readonly Libr
  const recognized=(cue?.wordTimes??[]).flatMap(w=>words(w.text).map(token=>({token,time:w.startSec,end:w.endSec})));
  const aligned=cue?.text===scene.caption&&recognized.length===tokens.length&&recognized.length>0&&recognized.every((w,i)=>w.token===tokens[i]&&Number.isFinite(w.time)&&Number.isFinite(w.end)&&w.end>=w.time&&w.time>=start+timing.start-.002&&w.time<=start+timing.end+.002&&(!i||w.time>=recognized[i-1].time));
  if(aligned)recognized.forEach((w,i)=>{onsets[i]=Math.max(timing.start,Math.min(timing.end,w.time-start));});
+ const device=scene.captionCues?planDeviceStateChange(text):undefined;
+ const deviceLayers=device?composeDeviceStateChange(device,ratio,timing.start,onsets[device.revealAtWord]??NaN,d):[];
+ if(deviceLayers.length){
+  deviceLayers.forEach(layer=>add(layer as Parameters<typeof add>[0]));
+  start+=d;previous=new Set();previousAssets=[];
+  const result:Scene={...scene,backgroundType:'solid',backgroundColor:'#101D31',elements,transition:'cut',transitionSource:'smart',transitionReason:'Explicit narrated changes in a device state'};
+  previousScene=result;return result;
+ }
  const assets:LibraryAsset[]=[];const entries:number[]=[];
  const remember=(a:LibraryAsset,entry:number)=>{assets.push(a);entries.push(entry);used.add(visualKey(a));terms(a.name).forEach(w=>covered.add(w));};
  const context=narrative[sceneIndex];
