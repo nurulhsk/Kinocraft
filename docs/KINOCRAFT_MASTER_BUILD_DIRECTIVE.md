@@ -293,6 +293,18 @@ A missing creator-supplied recording, interview, original footage, or attributed
 
 **Studio-ready rule:** A verified video file is necessary but not sufficient. The creator must be able to review the cut, make a precise and reversible edit, trust its sound and evidence, reopen the editable handoff cleanly, and reproduce the chosen delivery profile. Run a first-cut challenge and a revision/handoff challenge before calling the workflow studio-level. An unsupported optional deliverable may be left out only if the chosen profile does not require it and the limitation is visible.
 
+### 6.2 The decisive acceptance test: an unattended, editable first cut
+
+**Studio Auto is the default production path.** Start from one local narration, script or SRT; a creator may select a short project-level brief (language, audience, treatment, aspect ratio, pace or limits on music/evidence), but the default path must not require hand-written shot prompts or picking one engine per beat. Existing manual tools and controls remain available. An editor can choose an optional review checkpoint without turning an unattended acceptance run into a manually assembled one.
+
+**Run three challenges, with no hidden manual staging.**
+
+1. **Autonomous first cut.** From a clean project and a held-out input, use the exact user-facing PulseCut entry and leave it to choose engines, create original visuals where no image exists, align motion, assemble sound/captions, resolve conflicts and render locally. Inspect a causal process unrelated to the original valve example, a fact-based comparison with supplied data, and a documentary passage where a real insert is optional rather than mandatory. Include a mostly silent pause, a beat that does not warrant new visuals, and an ambiguous passage. Keep a separate, declared known-good demonstration; it does not count as a held-out test.
+2. **Quality of choice.** Compare blinded outputs from the existing baseline and candidate for the same input and treatment. Rate meaning-to-visual fit, edit rhythm, subject continuity, intelligible narration, readable type and lack of repetition; record a concrete reason at each failed beat. Also check that changing the narrative changes the design, while changing treatment preserves factual meaning and timing. Report the share of beats solved without intervention, the accurate review rate on ambiguous cases, and the low-confidence or missing stages separately; refusing everything or adding decoration to every beat is not a pass. No published “studio-grade” claim based on a single good still or a model's verbal self-rating.
+3. **Precise edit and handoff.** After the automatic first cut, replace one drawing or timed sound cue using normal tools, render again, then reopen the portable project on a clean profile. Verify that only the intended layer, cue or protected range changes, that original source bytes remain intact, and that the changed frames or samples are visible in the decoded delivery. Deliver a playable local master and the fully editable project, with no developer in the loop.
+
+**Acceptance report and safe fallback.** Capture build and test hashes, stage outcomes, choice and reason per affected beat, detected gaps and which costs, quality or time limits were hit. Store only what is needed locally rather than copying raw narration into telemetry. Keep a lower-confidence scene editable, indicate exactly what needs review, and continue independent stages without publishing or fabricating. A failed or knowingly incomplete job is a review draft, not a release success. Stop at the verified milestone and leave publishing to the creator.
+
 ---
 
 ## 7. Ownership, security and release discipline
