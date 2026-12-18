@@ -34,3 +34,12 @@ A separate, local-only harness proved the exact candidate graphics component can
 - Output: `graphics-player-proof.mp4`; SHA-256 `e9edb732c928a6473d0a8413da56eaba5b1d0826d7c5247a02e866f91389d7a9`. No distribution is implied by use of the cloud system FFmpeg in this proof.
 
 The alternative uses the pre-authored graphics fixture and an external test harness; it does not certify the repository's render CLI or verify PulseCut, script/narration automation, editable project persistence, or native export integration.
+
+## Real narration, editor and native export checkpoint
+
+- Exact candidate `98ec7c3c289af3727f65bfd984ccd7c57d05d5c0`; 228 SHA-verified runtime files, native loopback development app, and successful Vite production build. External browser requests were blocked. No source changes or deployment.
+- Real local Whisper upload/build/reopen produced 12 timed scenes and 15 editable animated model layers on the supplied short narration. The editor read the same metrics from IndexedDB after reload. Ten scenes used just one layer; six were decorative patterns alone, and none used original VectorForge layers. The same native UI flow succeeded on a distinct public 11-second English fixture; it also produced only single-layer scenes. A post-reopen layer edit was not verified.
+- The first default export attempt lost the Chromium target. The actual native encoder completed a separate full-duration 1280×720, 24 fps H.264/AAC render. Independent decoding recovered all 566 frames (514 distinct frame digests); audio and video lengths were 23.583 and 23.583333 seconds. Interior narration correlation was 0.973 with estimated +6 ms offset. Bytes were recovered from the actual local renderer, not from a verified onscreen Download click.
+- The result is a persisted and decodable draft, not a studio-grade film. The subtitle-driven route generates one cut scene per cue, not story-driven semantic grouping. Motion remains preset-based. No narration, transcript, images, project snapshots or video are included here.
+
+**Owner delivery target:** the selected project requires native UHD 3840×2160 at 60 fps. The current editor offers 60 fps but caps export at 1080p; its backend independently refuses UHD. 720p is a baseline test only. No upscale or duplicated-frame workaround counts as acceptance.
