@@ -7,6 +7,9 @@
 **Development candidate:** [release/p14-candidate at 98ec7c3c](https://github.com/nurulhsk/Kinocraft/tree/98ec7c3c289af3727f65bfd984ccd7c57d05d5c0)  
 **Operating rule:** No merge, deployment, external API charge, or transmission of user media without explicit authorization.
 
+
+**Implementation companions:** [Scene Blueprint Contract](SCENE_BLUEPRINT_CONTRACT.md) · [KCF-000 verification evidence](KCF-000-BASELINE-EVIDENCE.md)
+
 ---
 
 ## 1. Product brief
