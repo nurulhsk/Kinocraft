@@ -1,6 +1,7 @@
+import {cancelVectorComparison,retryableVectorVariant,runVectorComparison,vectorComparisonSlots,type VariantState} from '../utils/vectorVariantComparison';
 import { VectorAppearanceCopyPanel } from './VectorAppearanceCopyPanel';
 import { VectorForgeBriefControls } from './VectorForgeBriefControls';
-import { DEFAULT_VECTOR_DESIGN_BRIEF } from '../utils/vectorDesignBrief';
+import { DEFAULT_VECTOR_DESIGN_BRIEF, type VectorDesignBrief } from '../utils/vectorDesignBrief';
 import { VectorInnerShadowControls } from './VectorInnerShadowControls';
 import { VectorInnerLightingFilter } from './VectorInnerLightingFilter';
 import { VectorCornerRadiusControls } from './VectorCornerRadiusControls';
@@ -33,7 +34,7 @@ import { VectorGradientPaint, VectorGradientControls } from './VectorGradientCon
 import { VectorGraphicLibraryPanel } from './VectorGraphicLibraryPanel';
 import { importSvgToVectorGraphic } from '../utils/vectorSvgImport';
 import { openVectorPathAt, closeVectorPathAt, joinVectorPaths, moveVectorHandle, type VectorHandleMode } from '../utils/vectorPathOps';
-import { VECTOR_TREATMENTS, treatedVectorPrompt, alternateTreatment, type VectorTreatment } from '../utils/vectorTreatment';
+import { VECTOR_TREATMENTS, treatedVectorPrompt, type VectorTreatment } from '../utils/vectorTreatment';
 import { VectorPrimitivePanel } from './VectorPrimitivePanel';
 import { VectorForgePresetsPanel } from './VectorForgePresetsPanel';
 import { artboardGuide, type ArtboardSpec } from '../utils/vectorForgePresets';
@@ -85,7 +86,10 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
   const [designBrief,setDesignBrief]=useState(DEFAULT_VECTOR_DESIGN_BRIEF);
   const [treatment,setTreatment]=useState<VectorTreatment>('clean');
   const [compare,setCompare]=useState(false);
-  const [alternatives,setAlternatives]=useState<{treatment:VectorTreatment;graphic:VectorGraphic}[]>([]);
+  // Retries use the same brief/model, held only in this dialog's memory.
+  const comparison=useRef<{brief:string;model:string;designBrief:Readonly<VectorDesignBrief>;slots:readonly VariantState<VectorGraphic>[]} | null>(null);
+  const [variants,setVariants]=useState<readonly VariantState<VectorGraphic>[]>([]);
+  const clearComparison=()=>{comparison.current=null;setVariants([]);};
   const [draftStep,setDraftStep]=useState('');
   const [revisePrompt,setRevisePrompt]=useState('');
   const [model,setModel]=useState(()=>{try{return sessionStorage.getItem('kinocraft_vector_model')??'';}catch{return '';}});
@@ -170,7 +174,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
   const rings=path?vectorContours(path):[];
   const contour=activeContour<rings.length?activeContour:0;
   const editNodes=rings[contour]??[];
-  const openCopy=(next:VectorGraphic)=>{setCanvasTool('edit');viewport.setHand(false);setSnapGuides([]);gesture.current=null;opacityCanceled.current=false;drag.current=null;dispatch({type:'reset',snapshot:{graphic:initializeOutline(next),selection:{path:0,node:0,contour:0}}});setReplacing(false);setAlternatives([]);setNewPath(false);setJoinChoice('');setAssetError('');};
+  const openCopy=(next:VectorGraphic)=>{setCanvasTool('edit');viewport.setHand(false);setSnapGuides([]);gesture.current=null;opacityCanceled.current=false;drag.current=null;dispatch({type:'reset',snapshot:{graphic:initializeOutline(next),selection:{path:0,node:0,contour:0}}});setReplacing(false);clearComparison();setNewPath(false);setJoinChoice('');setAssetError('');};
   async function openSvg(file:File){
     if(file.size>256_000){setAssetError('Choose an SVG smaller than 256 KB.');return;}
     setSvgPending(true);setAssetError('');
@@ -181,7 +185,9 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
   const pathAction=(operation:()=>void)=>{
     setAssetError('');try{operation();}catch(e){setAssetError(e instanceof Error?e.message:'Could not modify this path.');}
   };
-  useEffect(()=>{dialog.current?.showModal();return ()=>request.current?.abort();},[]);
+  useEffect(()=>{dialog.current?.showModal();return ()=>{
+    const active=request.current;request.current=null;comparison.current=null;active?.abort();
+  };},[]);
   function point(event:PointerEvent){
     const root=svg.current;
     const matrix=root?.getScreenCTM();
@@ -195,48 +201,82 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
     return next.paintStack?{...next,fill:'none',stroke:'none',width:0,gradient:undefined,strokeStyle:undefined}:next;
   })}));
   const editContour=(nodes:VectorPath['nodes'])=>setGraphic(g=>g&&({...g,paths:g.paths.map((p,i)=>i===selected?replaceVectorContour(p,contour,nodes):p)}));
+  const currentRequest=(controller:AbortController)=>request.current===controller;
+  function cancelGeneration(reason='Local generation cancelled.'){
+    const active=request.current;
+    if(!active)return;
+    request.current=null;active.abort();
+    setBusy(false);setDraftStep('');
+    const batch=comparison.current;
+    if(batch){
+      batch.slots=cancelVectorComparison(batch.slots);
+      setVariants(batch.slots);
+      setError('');
+    }else setError(reason);
+  }
+  function beginGeneration(){
+    const controller=new AbortController();
+    request.current=controller;setBusy(true);setError('');
+    const timeout=window.setTimeout(()=>{if(request.current===controller)cancelGeneration('Local generation timed out.');},180000);
+    return {controller,finish:()=>{
+      window.clearTimeout(timeout);
+      if(request.current===controller){request.current=null;setBusy(false);setDraftStep('');}
+    }};
+  }
+  async function runComparison(batch:NonNullable<typeof comparison.current>,only:readonly VectorTreatment[]){
+    if(request.current||svgPending||comparison.current!==batch)return;
+    const {controller,finish}=beginGeneration();
+    try{
+      await runVectorComparison({
+        slots:batch.slots,only,signal:controller.signal,
+        draw:(style,signal)=>generateVectorGraphic(treatedVectorPrompt(batch.brief,style),batch.model,signal,undefined,batch.designBrief),
+        identical:(a,b)=>{
+          // Layer/title names do not make two visually equivalent alternatives distinct.
+          const anonymous=(g:VectorGraphic)=>vectorDataUrl({...g,title:'Variant',description:undefined,
+            paths:g.paths.map(p=>({...p,name:'Path'}))});
+          return anonymous(a)===anonymous(b);
+        },
+        publish:next=>{
+          if(request.current!==controller||comparison.current!==batch)return;
+          batch.slots=next;setVariants(next);
+          const active=next.find(slot=>slot.kind==='running');
+          if(active)setDraftStep(`Drawing ${VECTOR_TREATMENTS[active.treatment].label.toLowerCase()}…`);
+        },
+      });
+    }finally{finish();}
+  }
+  function retryVariant(style:VectorTreatment){
+    const batch=comparison.current;
+    const slot=batch?.slots.find(item=>item.treatment===style);
+    if(batch&&slot&&retryableVectorVariant(slot.kind))void runComparison(batch,[style]);
+  }
   async function generate(event:FormEvent, revise=false){
     event.preventDefault();
     if(request.current||svgPending||(revise&&(!graphic||!pathEditable||!path||newPath||path.contours||relatedClip)))return;
     try{sessionStorage.setItem('kinocraft_vector_model',model.trim());}catch{/* Optional preference. */}
-    const controller=new AbortController();
-    const timeout=window.setTimeout(()=>controller.abort(),180000);
-    request.current=controller;setBusy(true);setError('');
+    if(compare&&!revise){
+      const slots=vectorComparisonSlots<VectorGraphic>(treatment);
+      const batch={brief:prompt,model,designBrief:Object.freeze({...designBrief}),slots};
+      comparison.current=batch;setVariants(slots);
+      await runComparison(batch,slots.map(slot=>slot.treatment));
+      return;
+    }
+    clearComparison();
+    const {controller,finish}=beginGeneration();
     try{
       if(revise&&graphic&&path){
         const result=await generateVectorGraphic(revisePrompt,model,controller.signal,{graphic,index:selected});
-        if(!controller.signal.aborted){
-
-          setGraphic(result);setActiveNode(0);setAlternatives([]);
+        if(currentRequest(controller)&&!controller.signal.aborted){
+          setGraphic(result);setActiveNode(0);
         }
-      }else if(compare){
-        const drafts:{treatment:VectorTreatment;graphic:VectorGraphic}[]=[];
-        const issues:string[]=[];
-        for(const [i,style] of [treatment,alternateTreatment(treatment)].entries()){
-          if(controller.signal.aborted)break;
-          setDraftStep(`Drawing treatment ${i+1} of 2…`);
-          try{
-            const draft=await generateVectorGraphic(treatedVectorPrompt(prompt,style),model,controller.signal,undefined,designBrief);
-            if(!controller.signal.aborted&&!drafts.some(item=>vectorDataUrl(item.graphic)===vectorDataUrl(draft)))drafts.push({treatment:style,graphic:draft});
-          }catch(e){if(!controller.signal.aborted)issues.push(e instanceof Error?e.message:'Drawing failed.');}
-        }
-        if(drafts.length){
-          setAlternatives(drafts);
-          if(drafts.length<2)setError('Only one distinct drawing was produced. You can still use it.');
-        }else if(controller.signal.aborted){throw new Error('Drawing cancelled.');}
-        else throw new Error(issues[0]??'No drawings were returned.');
       }else{
-        // Keep the default single drawing request compatible with the previous generator.
         const brief=treatment==='clean'?prompt:treatedVectorPrompt(prompt,treatment);
         const result=await generateVectorGraphic(brief,model,controller.signal,undefined,designBrief);
-        if(!controller.signal.aborted)openCopy(result);
+        if(currentRequest(controller)&&!controller.signal.aborted)openCopy(result);
       }
     }catch(e){
-      if(request.current===controller) setError(controller.signal.aborted?'Local generation cancelled or timed out.':e instanceof Error?e.message:'Could not generate the drawing.');
-    }finally{
-      window.clearTimeout(timeout);
-      if(request.current===controller){request.current=null;setBusy(false);setDraftStep('');}
-    }
+      if(request.current===controller)setError(e instanceof Error?e.message:'Could not generate the drawing.');
+    }finally{finish();}
   }
   function startPath(){
     setCanvasTool('edit');viewport.setHand(false);
@@ -490,16 +530,27 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
           </select></label>
           <label className="block text-sm"><input type="checkbox" checked={compare} onChange={e=>setCompare(e.target.checked)} disabled={busy}/> Compare two styles</label>
           <button className={button} disabled={busy||svgPending} type="submit">{busy?(draftStep||'Drawing…'):compare?'Draw two alternatives':'Generate vector'}</button>
-          {busy&&<button className={button} type="button" onClick={()=>request.current?.abort()}>Cancel drawing</button>}
+          {busy&&<button className={button} type="button" onClick={()=>cancelGeneration()}>Cancel drawing</button>}
           {error&&<p role="alert" className="text-sm text-red-300">{error}</p>}
         </form>
-        {alternatives.length>0&&<section aria-label="Drawing alternatives" className="space-y-2">
-          <p className="text-sm">Choose a drawing to edit. Your current drawing has not changed.</p>
-          <div className="grid grid-cols-2 gap-2">{alternatives.map(item=><button key={item.treatment} className={button} type="button" disabled={busy} onClick={()=>openCopy(item.graphic)}>
-            <img className="w-full aspect-square object-contain" alt="" src={vectorDataUrl(item.graphic)}/>
-            <span>{VECTOR_TREATMENTS[item.treatment].label}</span>
-          </button>)}</div>
-          <button type="button" className={button} disabled={busy} onClick={()=>setAlternatives([])}>Keep current drawing</button>
+        {variants.length>0&&<section aria-label="Drawing alternatives" className="space-y-2">
+          <p className="text-sm">Your current drawing stays unchanged until you use an alternative.</p>
+          <div className="grid grid-cols-2 gap-2">{variants.map(slot=>{
+            const label=VECTOR_TREATMENTS[slot.treatment].label;
+            return <div key={slot.treatment} className="space-y-2 rounded-md border border-white/15 p-2">
+              {slot.kind==='ready'?<button className={button} type="button" onClick={()=>{cancelGeneration();openCopy(slot.artwork);}}>
+                <img className="w-full aspect-square object-contain" alt="" src={vectorDataUrl(slot.artwork)}/>
+                Use {label}
+              </button>:<>
+                <p className="text-sm">{label}</p>
+                <p className="text-xs text-white/65" role="status">{slot.kind==='queued'?'Waiting…':slot.kind==='running'?'Drawing…':
+                  slot.kind==='duplicate'?'This matched the other drawing.':slot.kind==='cancelled'?'Stopped.':'Could not finish this drawing.'}</p>
+                {retryableVectorVariant(slot.kind)&&<button className={button} type="button" disabled={busy||svgPending}
+                  onClick={()=>retryVariant(slot.treatment)}>Retry {label}</button>}
+              </>}
+            </div>;
+          })}</div>
+          <button className={button} type="button" onClick={()=>{cancelGeneration();clearComparison();}}>Keep current drawing</button>
         </section>}
         <fieldset disabled={busy||svgPending} className="space-y-2 border-t border-white/15 pt-3">
           {newPath?<div className="flex flex-wrap gap-2"><button className={button} disabled={!path||path.nodes.length<2} onClick={pen.finish}>Finish path</button><button className={button} disabled={!path?.nodes.length&&!pen.preview} onClick={pen.undo}>Undo point</button><button className={button} onClick={pen.cancel}>Cancel path</button></div>:<button className={button} disabled={(graphic?.paths.length??0)>=40} onClick={startPath}>Draw new path</button>}
@@ -656,7 +707,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
           <VectorForgePngTracePanel onOpen={openCopy} disabled={busy||svgPending||newPath}/>
           <VectorForgeRecoveryPanel recovery={recovery} onRestore={openCopy} disabled={busy||svgPending||newPath}/>
           <VectorGraphicLibraryPanel graphic={graphic} onOpen={openCopy} disabled={busy||svgPending||newPath}/>
-          <VectorForgePathClipboardPanel graphic={graphic} selectedIndex={selected} disabled={busy||svgPending||newPath} onAppend={(next,first)=>{commitGraphicAt(next,first);setAlternatives([]);setJoinChoice('');setAssetError('');}}/>
+          <VectorForgePathClipboardPanel graphic={graphic} selectedIndex={selected} disabled={busy||svgPending||newPath} onAppend={(next,first)=>{commitGraphicAt(next,first);clearComparison();setJoinChoice('');setAssetError('');}}/>
           <VectorForgePresetsPanel graphic={graphic} path={path} onChangePath={editPath} onGuide={setArtboard} disabled={busy||svgPending||newPath}/>
           {assetError&&<p className="text-sm text-red-300" role="alert">{assetError}</p>}
         </div>
