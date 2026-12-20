@@ -8,7 +8,7 @@ type Store=Pick<Storage,'getItem'|'setItem'>;
 export type PalettePreset={id:string;name:string;colors:string[]};
 export type ArtboardPreset={id:string;name:string;width:number;height:number;margin:number};
 export type ArtboardSpec=Omit<ArtboardPreset,'id'>;
-export type PaletteTarget='fill'|'stroke'|`stop:${number}`;
+export type PaletteTarget='fill'|'stroke'|`stop:${number}`|`stack:${number}`|`stack-stop:${number}:${number}`;
 type RecordV1={version:1;palettes:PalettePreset[];artboards:ArtboardPreset[]};
 
 const HEX=/^#[a-f\d]{6}$/i;
@@ -94,6 +94,18 @@ export function drawingSwatches(graphic?:Pick<VectorGraphic,'paths'>):string[]{
  const result=new Set<string>();
  const use=(value:unknown)=>{if(typeof value==='string'&&HEX.test(value))result.add(value.toLowerCase());};
  for(const path of graphic?.paths??[]){
+  if(path.paintStack){
+   for(const entry of path.paintStack){
+    if(entry.enabled===false)continue;
+    if(entry.kind==='stroke'){if(entry.width>0&&(entry.strokeStyle?.opacity??1)>0)use(entry.stroke);}
+    else if(path.closed&&(entry.opacity??1)>0){
+     if(entry.kind==='fill')use(entry.color);
+     else if(entry.gradient.kind){for(const stop of entry.gradient.stops)if((stop.opacity??1)>0)use(stop.color);}
+     else{use(entry.gradient.from);use(entry.gradient.to);}
+    }
+   }
+   continue;
+  }
   if(path.closed&&path.gradient){
    const g=path.gradient;
    if(g.kind){for(const stop of g.stops)use(stop.color);}
@@ -105,6 +117,17 @@ export function drawingSwatches(graphic?:Pick<VectorGraphic,'paths'>):string[]{
 }
 export function paletteTargets(path?:VectorPath):{value:PaletteTarget;label:string}[]{
  if(!path)return [];
+ if(path.paintStack){
+  const result:{value:PaletteTarget;label:string}[]=[];
+  path.paintStack.forEach((entry,index)=>{
+   if(entry.kind==='stroke'||(path.closed&&entry.kind==='fill'))result.push({value:`stack:${index}`,label:`Paint ${index+1} · ${entry.kind}`});
+   else if(path.closed&&entry.kind==='gradient'){
+    const count=entry.gradient.kind?entry.gradient.stops.length:2;
+    for(let i=0;i<count;i++)result.push({value:`stack-stop:${index}:${i}`,label:`Paint ${index+1} · Stop ${i+1}`});
+   }
+  });
+  return result;
+ }
  const result:{value:PaletteTarget;label:string}[]=[{value:'stroke',label:'Selected path stroke'}];
  if(path.closed){
   if(path.gradient){
@@ -117,6 +140,21 @@ export function paletteTargets(path?:VectorPath):{value:PaletteTarget;label:stri
 export function applyPaletteSwatch(path:VectorPath,target:PaletteTarget,input:string):VectorPath{
  const swatch=color(input);
  if(!paletteTargets(path).some(candidate=>candidate.value===target))throw Error('That swatch target is not available on the selected path.');
+ if(path.paintStack){
+  const [kind,indexRaw,stopRaw]=target.split(':'),index=Number(indexRaw),stop=Number(stopRaw);
+  return {...path,paintStack:path.paintStack.map((entry,i)=>{
+   if(i!==index)return entry;
+   if(kind==='stack'){
+    if(entry.kind==='fill')return {...entry,color:swatch};
+    if(entry.kind==='stroke')return {...entry,stroke:swatch,width:entry.width||4};
+   }
+   if(kind==='stack-stop'&&entry.kind==='gradient'){
+    const g=entry.gradient;
+    return {...entry,gradient:g.kind?{...g,stops:g.stops.map((s,j)=>j===stop?{...s,color:swatch}:s)}:{...g,[stop===0?'from':'to']:swatch}};
+   }
+   return entry;
+  })};
+ }
  if(target==='fill')return {...path,fill:swatch};
  if(target==='stroke')return {...path,stroke:swatch,width:path.width||4};
  const gradient=path.gradient!;

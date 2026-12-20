@@ -17,6 +17,18 @@ function array(value:unknown,min:number,max:number,label:string):unknown[]{
  if(!Array.isArray(value)||value.length<min||value.length>max)throw Error(`Invalid ${label} length.`);
  return value;
 }
+function checkGradient(raw:unknown){
+ const shape=raw&&typeof raw==='object'&&!Array.isArray(raw)?(raw as Record<string,unknown>).kind:undefined;
+ if(shape===undefined)object(raw,['from','to','angle'],'legacy gradient');
+ else{
+  if(shape!=='linear'&&shape!=='radial')throw Error('Unknown gradient type.');
+  const g=object(raw,shape==='linear'?['kind','angle','stops']:['kind','centerX','centerY','radius','stops'],'gradient');
+  for(const stop of array(g.stops,2,12,'gradient stops'))object(stop,['offset','color','opacity'],'gradient stop');
+ }
+}
+function checkStrokeStyle(raw:unknown){
+ object(raw,['cap','join','dash','dashOffset','miterLimit','opacity'],'stroke style');
+}
 function checkGraphic(value:unknown):VectorGraphic{
  const row=object(value,['title','description','paths','clips'],'drawing');
  if(row.clips!==undefined){
@@ -24,7 +36,7 @@ function checkGraphic(value:unknown):VectorGraphic{
  }
  const paths=array(row.paths,1,40,'drawing paths');
  const strokeFlags=paths.map(raw=>{
-  const p=object(raw,['name','closed','fill','stroke','width','nodes','gradient','strokeStyle','contours','fillRule','appearance','shadow','glow'],'path');
+  const p=object(raw,['name','closed','fill','stroke','width','nodes','gradient','strokeStyle','contours','fillRule','appearance','shadow','glow','paintStack'],'path');
   const rings=[array(p.nodes,2,48,'path points'),...(p.contours===undefined?[]:array(p.contours,1,7,'path contours').map(ring=>array(ring,3,48,'contour points')))];
   for(const node of rings.flat()){
    const part=object(node,['x','y','in','out'],'point');
@@ -33,16 +45,24 @@ function checkGraphic(value:unknown):VectorGraphic{
   }
   if(p.gradient!==undefined){
    if(p.closed!==true)throw Error('A gradient on an open path cannot be represented safely.');
-   // Legacy two-stop gradients remain editable. New gradients keep every stop/alpha/offset.
-   const shape=p.gradient&&typeof p.gradient==='object'&&!Array.isArray(p.gradient)?(p.gradient as Record<string,unknown>).kind:undefined;
-   if(shape===undefined)object(p.gradient,['from','to','angle'],'legacy gradient');
-   else{
-    if(shape!=='linear'&&shape!=='radial')throw Error('Unknown gradient type.');
-    const g=object(p.gradient,shape==='linear'?['kind','angle','stops']:['kind','centerX','centerY','radius','stops'],'gradient');
-    for(const stop of array(g.stops,2,12,'gradient stops'))object(stop,['offset','color','opacity'],'gradient stop');
+   checkGradient(p.gradient);
+  }
+  if(p.strokeStyle!==undefined)checkStrokeStyle(p.strokeStyle);
+  if(p.paintStack!==undefined){
+   if(p.fill!=='none'||p.stroke!=='none'||p.width!==0||p.gradient!==undefined||p.strokeStyle!==undefined)
+    throw Error('Stack paths may not retain a duplicate legacy paint.');
+   for(const raw of array(p.paintStack,1,6,'paint stack')){
+    const kind=raw&&typeof raw==='object'&&!Array.isArray(raw)?(raw as Record<string,unknown>).kind:undefined;
+    if(kind==='gradient'){
+     const entry=object(raw,['kind','enabled','gradient','opacity'],'stack gradient');
+     checkGradient(entry.gradient);
+    }else if(kind==='fill')object(raw,['kind','enabled','color','opacity'],'stack fill');
+    else if(kind==='stroke'){
+     const entry=object(raw,['kind','enabled','stroke','width','strokeStyle'],'stack stroke');
+     if(entry.strokeStyle!==undefined)checkStrokeStyle(entry.strokeStyle);
+    }else throw Error('Invalid vector paint stack kind.');
    }
   }
-  if(p.strokeStyle!==undefined)object(p.strokeStyle,['cap','join','dash','dashOffset','miterLimit','opacity'],'stroke style');
   if(p.appearance!==undefined)object(p.appearance,['opacity','blendMode'],'path appearance');
   if(p.shadow!==undefined)object(p.shadow,['color','offsetX','offsetY','blur','opacity'],'drop shadow');
   if(p.glow!==undefined)object(p.glow,['mode','color','radius','opacity'],'path glow');

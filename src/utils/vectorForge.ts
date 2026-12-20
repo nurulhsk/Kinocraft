@@ -1,3 +1,4 @@
+import {validateVectorPaintStack,vectorPaintStackSvg,type VectorPaintEntry} from './vectorPaintStack';
 import {validateVectorPathAppearance,vectorPathAppearanceAttributes,VECTOR_BLEND_ISOLATION_ATTRIBUTES,type VectorPathAppearance} from './vectorPathAppearance';
 import {validateVectorShadow,type VectorShadow} from './vectorShadow';
 import {validateVectorGlow,type VectorGlow} from './vectorGlow';
@@ -13,7 +14,7 @@ export type VectorNode = { x:number; y:number; in?:[number,number]; out?:[number
 export type VectorFillRule='evenodd'|'nonzero';
 export const MAX_VECTOR_CONTOURS=8;
 export const MAX_VECTOR_COMPOUND_NODES=240;
-export type VectorPath = { name:string; nodes:VectorNode[]; contours?:VectorNode[][]; fillRule?:VectorFillRule; closed:boolean; fill:string; stroke:string; width:number; gradient?:VectorGradient; strokeStyle?:VectorStrokeStyle; appearance?:VectorPathAppearance; shadow?:VectorShadow; glow?:VectorGlow };
+export type VectorPath = { name:string; nodes:VectorNode[]; contours?:VectorNode[][]; fillRule?:VectorFillRule; closed:boolean; fill:string; stroke:string; width:number; gradient?:VectorGradient; strokeStyle?:VectorStrokeStyle; appearance?:VectorPathAppearance; shadow?:VectorShadow; glow?:VectorGlow; paintStack?:VectorPaintEntry[] };
 export type VectorGraphic = { title:string; description?:string; paths:VectorPath[]; clips?:VectorClip[] };
 
 const color = /^(?:#[\da-f]{6}|none)$/i;
@@ -51,8 +52,9 @@ export function validateVectorGraphic(value:unknown):VectorGraphic {
   const paths=doc.paths.map((raw):VectorPath=>{
     const p=record(raw);
     if(typeof p.closed!=='boolean'||!Array.isArray(p.nodes)||p.nodes.length<(p.closed?3:2)||p.nodes.length>48) throw new Error('Invalid path length.');
-    const gradient=p.closed&&p.gradient!==undefined?validateVectorGradient(p.gradient):undefined;
-    const strokeStyle=p.strokeStyle===undefined?undefined:validateVectorStroke(p.strokeStyle);
+    const paintStack=p.paintStack===undefined?undefined:validateVectorPaintStack(p.paintStack);
+    const gradient=!paintStack&&p.closed&&p.gradient!==undefined?validateVectorGradient(p.gradient):undefined;
+    const strokeStyle=paintStack||p.strokeStyle===undefined?undefined:validateVectorStroke(p.strokeStyle);
     const appearance=validateVectorPathAppearance(p.appearance);
     const shadow=validateVectorShadow(p.shadow);
     const glow=validateVectorGlow(p.glow);
@@ -69,9 +71,9 @@ export function validateVectorGraphic(value:unknown):VectorGraphic {
      });
      if(total>MAX_VECTOR_COMPOUND_NODES)throw new Error('Compound path has too many editable anchors.');
     }
-    return {name:name(p.name),closed:p.closed,gradient,...(strokeStyle?{strokeStyle}:{}),fill:p.closed?paint(p.fill):'none',
-      stroke:paint(p.stroke),width:number(p.width,0,80),nodes:p.nodes.map(readNode),...(contours?{contours}:{}),
-      ...(p.fillRule?{fillRule:p.fillRule}:{}),...(appearance?{appearance}:{}),...(shadow?{shadow}:{}),...(glow?{glow}:{})};
+    return {name:name(p.name),closed:p.closed,gradient,...(strokeStyle?{strokeStyle}:{}),fill:!paintStack&&p.closed?paint(p.fill):'none',
+      stroke:paintStack?'none':paint(p.stroke),width:paintStack?0:number(p.width,0,80),nodes:p.nodes.map(readNode),...(contours?{contours}:{}),
+      ...(p.fillRule?{fillRule:p.fillRule}:{}),...(appearance?{appearance}:{}),...(shadow?{shadow}:{}),...(glow?{glow}:{}),...(paintStack?{paintStack}:{})};
   });
   const clips=validateVectorClips(doc.clips,paths);
   return {title:name(doc.title),...(doc.description===undefined?{}:{description:vectorMetadataText(doc.description,VECTOR_DESCRIPTION_MAX,'description')}),
@@ -106,7 +108,7 @@ export function vectorSvg(graphic:VectorGraphic):string {
   const isolate=doc.paths.some(p=>p.appearance?.blendMode!==undefined);
   const paths=doc.paths.map((p,i)=>{
    if(onlyMask(p,i))return '';
-   const paint=`<path d="${pathData(p)}" fill="${p.gradient?`url(#g${i})`:p.fill}" ${vectorStrokeAttributes(p)}${fillRuleAttribute(p)}${clipAttribute(i)}>${title(p.name)}</path>`;
+   const paint=p.paintStack?'<g'+clipAttribute(i)+'>'+title(p.name)+vectorPaintStackSvg(p.paintStack,p.closed,`g${i}-stack`,pathData(p),p.fillRule)+'</g>':`<path d="${pathData(p)}" fill="${p.gradient?`url(#g${i})`:p.fill}" ${vectorStrokeAttributes(p)}${fillRuleAttribute(p)}${clipAttribute(i)}>${title(p.name)}</path>`;
    const effect=vectorPathEffect(p,`effect-${i}`);
    const visual=effect?`<g filter="${effect.filter}">${paint}</g>`:paint;
    return p.appearance?`<g${vectorPathAppearanceAttributes(p.appearance)}>${visual}</g>`:visual;

@@ -1,5 +1,9 @@
 import {visibleVectorPaint} from '../utils/vectorPaintExtent';
 import { VectorForgeRecoveryPanel, useVectorForgeRecovery } from './VectorForgeRecoveryPanel';
+import {VectorPaintLayers} from './VectorPaintLayers';
+import {VectorPaintStackControls} from './VectorPaintStackControls';
+import {VectorRecolorPanel} from './VectorRecolorPanel';
+import {promoteVectorPaintStack} from '../utils/vectorPaintStack';
 import { VectorForgePathClipboardPanel } from './VectorForgePathClipboardPanel';
 import { VectorPathRepairPanel } from './VectorPathRepairPanel';
 import { VectorArtboardArrangementPanel } from './VectorArtboardArrangementPanel';
@@ -63,6 +67,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
   const [draftStep,setDraftStep]=useState('');
   const [revisePrompt,setRevisePrompt]=useState('');
   const [model,setModel]=useState(()=>{try{return sessionStorage.getItem('kinocraft_vector_model')??'';}catch{return '';}});
+  const [recolorOpen,setRecolorOpen]=useState(false);
   const [repeatGhosts,setRepeatGhosts]=useState<RepeatGhost[]>([]);
   const gesture=useRef<{token:string;source:'drag'|'width'|'pen'|'opacity'}|null>(null);
   const opacityCanceled=useRef(false);
@@ -146,7 +151,11 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
     const p=new DOMPoint(event.clientX,event.clientY).matrixTransform(matrix.inverse());
     return [Math.min(1000,Math.max(0,Math.round(p.x))),Math.min(1000,Math.max(0,Math.round(p.y)))] as const;
   }
-  const editPath=(patch:Partial<VectorPath>)=>setGraphic(g=>g&&({...g,paths:g.paths.map((p,i)=>i===selected?{...p,...patch}:p)}));
+  const editPath=(patch:Partial<VectorPath>)=>setGraphic(g=>g&&({...g,paths:g.paths.map((p,i)=>{
+    if(i!==selected)return p;
+    const next={...p,...patch};
+    return next.paintStack?{...next,fill:'none',stroke:'none',width:0,gradient:undefined,strokeStyle:undefined}:next;
+  })}));
   const editContour=(nodes:VectorPath['nodes'])=>setGraphic(g=>g&&({...g,paths:g.paths.map((p,i)=>i===selected?replaceVectorContour(p,contour,nodes):p)}));
   async function generate(event:FormEvent, revise=false){
     event.preventDefault();
@@ -307,7 +316,9 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
               const target=i===selected&&moveTool&&!viewport.hand&&!newPath;
               const maskHit=target&&clipSource&&!visibleVectorPaint(p);
               const fillRule=maskHit?(p.fillRule??graphic?.clips?.find(c=>c.source===i)?.rule):p.fillRule;
-              const paint=<path d={pathData(p)} fill={p.gradient&&p.closed?`url(#forge-g${i})`:p.fill} fillRule={fillRule} clipPath={clipPlan?.references[i]} {...vectorStrokeProps(p)} pointerEvents={target?(maskHit?'fill':'visiblePainted'):'none'} className={target?'cursor-move':undefined} onPointerDown={target?event=>{directMove.down(event,svg.current,i);}:undefined} data-vector-selected-move-target={target?'true':undefined}/>;
+              const paint=p.paintStack&&!maskHit?<g clipPath={clipPlan?.references[i]}><VectorPaintLayers stack={p.paintStack} closed={p.closed} fillRule={p.fillRule}
+                id={`forge-g${i}-stack`} d={pathData(p)} moveTarget={target?{name:p.name,down:event=>{directMove.down(event,svg.current,i);}}:undefined}/></g>:
+                <path d={pathData(p)} fill={p.gradient&&p.closed?`url(#forge-g${i})`:p.fill} fillRule={fillRule} clipPath={clipPlan?.references[i]} {...vectorStrokeProps(p)} pointerEvents={target?(maskHit?'fill':'visiblePainted'):'none'} className={target?'cursor-move':undefined} onPointerDown={target?event=>{directMove.down(event,svg.current,i);}:undefined} data-vector-selected-move-target={target?'true':undefined}/>;
               const visual=effect?<g filter={effect.filter}>{paint}</g>:paint;
               return <g key={i} {...vectorPathAppearanceProps(p.appearance)}>{visual}</g>;
             })}
@@ -379,15 +390,27 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
             </div>}
             <div className="flex flex-wrap items-center gap-3 text-sm">
               <label><input type="checkbox" checked={path.closed} disabled={clipSource||Boolean(path.contours)||path.nodes.length<3} onChange={e=>editPath({closed:e.target.checked,fill:e.target.checked?'#1f766c':'none',gradient:undefined})}/> Close shape</label>
+              {!path.paintStack&&<>
               <label>Fill <input aria-label="Fill color" type="color" disabled={!path.closed} value={path.fill==='none'?'#1f766c':path.fill} onChange={e=>editPath({fill:e.target.value})}/></label>
               <label>Stroke <input aria-label="Stroke color" type="color" value={path.stroke==='none'?'#66e0c2':path.stroke} onChange={e=>editPath({stroke:e.target.value,width:path.width||4})}/></label>
               <label>Width <input type="number" min={0} max={80} className="bg-black/25 w-16" value={path.width} onChange={e=>{beginGesture('width');editPath({width:Math.max(0,Math.min(80,+e.target.value))});}}
                 onBlur={()=>finishGesture('width',true)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();finishGesture('width',true);}}}/></label>
+              </>}
             </div>
-            {path.closed&&<div className="flex flex-wrap items-center gap-2 text-sm">
+            {path.closed&&!path.paintStack&&<div className="flex flex-wrap items-center gap-2 text-sm">
               <label><input type="checkbox" checked={Boolean(path.gradient)} onChange={e=>editPath({gradient:e.target.checked?{from:path.fill==='none'?'#1f766c':path.fill,to:'#0d263f',angle:90}:undefined})}/> Gradient</label>
               {path.gradient&&<VectorGradientControls gradient={path.gradient} onChange={gradient=>editPath({gradient})}/>}
             </div>}
+            {!newPath&&<details className="text-sm border border-white/15 rounded-md p-2">
+              <summary className="cursor-pointer">Multiple paints</summary>
+              {path.paintStack?<VectorPaintStackControls key={selected} stack={path.paintStack} closed={path.closed} onChange={paintStack=>editPath({paintStack})}/>:
+                <button className={button} type="button" onClick={()=>editPath(promoteVectorPaintStack(path))}>Enable multiple paints</button>}
+            </details>}
+            {!newPath&&<details className="text-sm border border-white/15 rounded-md p-2" onToggle={event=>setRecolorOpen(event.currentTarget.open)}>
+              <summary className="cursor-pointer">Artwork recoloring</summary>
+              {recolorOpen&&<VectorRecolorPanel graphic={graphic} renderPreview={vectorDataUrl} onApply={next=>setGraphic(next)}/>}
+
+            </details>}
             {!newPath&&<details className="text-sm border border-white/15 rounded-md p-2">
               <summary className="cursor-pointer">Path appearance and lighting</summary>
               <VectorPathAppearanceControls appearance={path.appearance}
@@ -448,7 +471,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
                 })}>Join paths</button>
               </>}
             </details>}
-            {!newPath&&<VectorStrokeControls key={'stroke-'+selected} style={path.strokeStyle} width={path.width} onChange={strokeStyle=>editPath({strokeStyle})}/>}
+            {!newPath&&!path.paintStack&&<VectorStrokeControls key={'stroke-'+selected} style={path.strokeStyle} width={path.width} onChange={strokeStyle=>editPath({strokeStyle})}/>}
             {!newPath&&!busy&&!svgPending&&<VectorArtboardArrangementPanel key={'arrange-'+selected+'-'+graphic.paths.length} graphic={graphic} activeIndex={selected} safeFrame={guide?.safe} onChange={setGraphic} onGhosts={setRepeatGhosts}/>}
             {!newPath&&<VectorLayoutPanel key={'layout-'+graphic.paths.length} graphic={graphic} activeIndex={selected} onChange={setGraphic}/>}
             {!newPath&&!relatedClip&&path.closed&&!path.contours&&path.nodes.every(n=>!n.in&&!n.out)&&<details className="text-sm border border-white/15 rounded-md p-2">

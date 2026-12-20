@@ -1,3 +1,4 @@
+import {vectorPaintStackVisible} from './vectorPaintStack';
 import type {VectorPath} from './vectorForge';
 
 const vectorStrokeVisible=(path:VectorPath)=>path.stroke.toLowerCase()!=='none'&&path.width>0&&(path.strokeStyle?.opacity??1)>0;
@@ -31,15 +32,17 @@ export function vectorPaintExtent(path:VectorPath){
  }
  }
  // Safe envelope for round/bevel and conservative for square caps and miter joins.
- const style=path.strokeStyle;
- const strokePad=vectorStrokeVisible(path)?path.width/2*Math.max(
+ const pad=(width:number,style:VectorPath['strokeStyle'])=>width/2*Math.max(
   style?.cap==='square'?Math.SQRT2:1,
   style?.join==='miter'?(style.miterLimit??4):1,
- ):0;
+ );
+ const strokePad=path.paintStack?Math.max(0,...path.paintStack.flatMap(p=>p.kind==='stroke'&&p.enabled!==false&&p.width>0&&(p.strokeStyle?.opacity??1)>0
+  ?[pad(p.width,p.strokeStyle)]:[])):vectorStrokeVisible(path)?pad(path.width,path.strokeStyle):0;
  return {minX:minX-strokePad,maxX:maxX+strokePad,minY:minY-strokePad,maxY:maxY+strokePad};
 }
 export function visibleVectorPaint(path:VectorPath){
  if(path.appearance?.opacity===0)return false;
+ if(path.paintStack)return vectorPaintStackVisible(path.paintStack,path.closed);
  if(vectorStrokeVisible(path))return true;
  if(!path.closed)return false;
  return path.gradient
