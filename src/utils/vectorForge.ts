@@ -206,12 +206,18 @@ export function readGeneratedDrawing(raw:unknown,minimumSpan=18):VectorGraphic{
   return doc;
 }
 
-type VectorRevision={graphic:VectorGraphic; index:number};
+export type VectorRevisionMode='shape'|'redraw';
+type VectorRevision={graphic:VectorGraphic; index:number; mode?:VectorRevisionMode};
 
-export function replaceVectorPath(document:VectorGraphic,index:number,output:VectorGraphic):VectorGraphic {
+export function replaceVectorPath(document:VectorGraphic,index:number,output:VectorGraphic,mode:VectorRevisionMode='redraw'):VectorGraphic {
   const original=document.paths[index];
   if(!Number.isInteger(index)||!original||output.paths.length!==1) throw new Error('A revision must replace exactly the selected path.');
   const replacement=stripPathOutline(validateVectorGraphic(output).paths[0]);
+  if(mode==='shape'){
+    if(replacement.closed!==original.closed||original.contours||replacement.contours)
+      throw new VectorCompositionError('revisionShape','Shape-only revision must keep the selected path open or closed as it was, as one contour.');
+    return {...document,paths:document.paths.map((path,i)=>i===index?{...original,nodes:replacement.nodes}:path)};
+  }
   // Geometry/paint come from the model; identity and visibility belong to the edited document.
   const {pathId,hidden,locked,name}=original;
   const changed={...replacement,name,...(pathId!==undefined?{pathId}:{}),
@@ -266,6 +272,7 @@ export async function generateVectorGraphic(prompt:string, model:string, signal:
       model:exact,format:target?revisedSchema:VECTOR_OUTPUT_SCHEMA,stream:false,options:{temperature:attempt ? .15 : .35,num_predict:target?3200:8000},
       messages:[{role:'system',content:VECTOR_SYSTEM_PROMPT+
         (target?'\nRevise ONLY the selected path supplied in the user data. Return exactly one path. Keep unaffected connections, placement and style unless the instruction explicitly requests a change. Neighbors are context only; never redraw or emit them.':'\n'+VECTOR_COMPOSITION_BRIEF)+
+        (target&&revision?.mode==='shape'?'\nShape-only mode: change anchors and handles only. Keep exactly one contour and keep the selected path open or closed as supplied. The editor will retain its existing paint, effects and layer metadata. Return valid temporary visible paint to validate the replacement geometry.':'')+
         layoutConstraints+
         (correction?'\nCorrection for this retry: '+correction:'')},{role:'user',content:context}],
     })}).catch((e:unknown)=>{
@@ -278,10 +285,12 @@ export async function generateVectorGraphic(prompt:string, model:string, signal:
     try {
       const output=readGeneratedDrawing(result.message?.content,revision?.index===undefined?18:.01);
       if(revision&&output.paths.length!==1)throw new VectorCompositionError('revision','A revision must replace exactly the selected path.');
-      return revision ? replaceVectorPath(revision.graphic,revision.index,output) : output;
+      return revision ? replaceVectorPath(revision.graphic,revision.index,output,revision.mode) : output;
     } catch(error) {
       correction=vectorCompositionRetry(error);
       if(attempt){
+        if(error instanceof VectorCompositionError&&error.code==='revisionShape')throw new Error(
+          'The revision still changed whether the path was open or closed, or added a contour. No artwork was changed.');
         const pathNumber=error instanceof VectorCompositionError?error.pathNumber:undefined;
         if(pathNumber!==undefined)throw new Error(`The response still has invalid geometry or paint in path ${pathNumber}. No artwork was changed.`);
         throw new Error('The model did not return a visible, editable drawing. Try a more specific description or another installed model.');

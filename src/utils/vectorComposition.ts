@@ -11,6 +11,7 @@ export const VECTOR_COMPOSITION_BRIEF = [
 ].join('\n');
 
 const retryInstructions={
+ revisionShape:'Return one contour only and keep the path open or closed as supplied. Do not change its topology.',
  revision:'Return exactly one path: the replacement for the selected path. Do not redraw or emit its neighbors.',
  format:'Return exactly one valid JSON object matching the response format. No markdown, analysis, extra fields or unfinished objects.',
  geometry:'Use valid bounded anchors and absolute cubic handles. Closed paths need at least three anchors; open paths need at least two. Use only supported paints.',

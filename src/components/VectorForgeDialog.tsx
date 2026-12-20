@@ -79,7 +79,7 @@ import { VectorSymmetryPanel } from './VectorSymmetryPanel';
 import { useVectorHistory } from './useVectorHistory';
 import type { VectorSelection } from '../utils/vectorHistory';
 import { VectorPathArcPanel } from './VectorPathArcPanel';
-import { generateVectorGraphic, validateVectorGraphic, replaceVectorContour, vectorContours, moveVectorPoint, moveVectorPath, pathData, splitVectorSegment, vectorDataUrl, type VectorGraphic, type VectorPath, type VectorGenerationPhase } from '../utils/vectorForge';
+import { generateVectorGraphic, validateVectorGraphic, replaceVectorContour, vectorContours, moveVectorPoint, moveVectorPath, pathData, splitVectorSegment, vectorDataUrl, type VectorGraphic, type VectorPath, type VectorGenerationPhase, type VectorRevisionMode } from '../utils/vectorForge';
 
 type Marker = { node:number; kind:'node'|'in'|'out'; x:number; y:number };
 const button='rounded-md border border-white/20 px-3 py-2 text-sm hover:bg-white/10 disabled:opacity-40';
@@ -102,6 +102,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
   const clearComparison=()=>{comparison.current=null;setVariants([]);};
   const [draftStep,setDraftStep]=useState('');
   const [revisePrompt,setRevisePrompt]=useState('');
+  const [revisionMode,setRevisionMode]=useState<VectorRevisionMode>('shape');
   const [model,setModel]=useState(()=>{try{return sessionStorage.getItem('kinocraft_vector_model')??'';}catch{return '';}});
   const [recolorOpen,setRecolorOpen]=useState(false);
   const [repeatGhosts,setRepeatGhosts]=useState<RepeatGhost[]>([]);
@@ -287,10 +288,16 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
     const {controller,finish}=beginGeneration();
     try{
       if(revise&&graphic&&path){
-        const result=await generateVectorGraphic(revisePrompt,model,controller.signal,{graphic,index:selected},undefined,
+        const result=await generateVectorGraphic(revisePrompt,model,controller.signal,{graphic,index:selected,mode:revisionMode},undefined,
           reportGenerationPhase(controller,'the selected path'));
         if(currentRequest(controller)&&!controller.signal.aborted){
-          setGraphic(result);setActiveNode(0);
+          dispatch({type:'update',apply:current=>{
+            // The reply was generated from this exact drawing and focused path. Catch
+            // even a queued selection or artwork update in the same React render.
+            if(current.graphic!==graphic||(current.selection.path??0)!==selected)return current;
+            const next=prepareArtworkEdit(current.graphic,result);
+            return next===current.graphic?current:{graphic:next,selection:{...current.selection,node:0}};
+          }});
         }
       }else{
         const brief=treatment==='clean'?prompt:treatedVectorPrompt(prompt,treatment);
@@ -803,6 +810,11 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
         </div>
         {path&&!newPath&&<form className="space-y-2 border-t border-white/15 pt-3" onSubmit={e=>void generate(e,true)}>
           <label className="block text-sm">Change only {path.name}<textarea className={field} rows={2} maxLength={3000} required value={revisePrompt} disabled={busy} onChange={e=>setRevisePrompt(e.target.value)} placeholder="Make this part wider and leave the other parts alone"/></label>
+          <label className="block text-sm">Revision scope<select className={field} value={revisionMode} disabled={busy}
+            onChange={event=>setRevisionMode(event.target.value==='redraw'?'redraw':'shape')}>
+            <option value="shape">Shape only (keep appearance)</option>
+            <option value="redraw">Shape and appearance</option>
+          </select></label>
           <button type="submit" className={button} disabled={busy||!pathEditable||relatedClip||Boolean(path.contours)||!model.trim()||!revisePrompt.trim()}>Revise selected path</button>
         </form>}
         <VectorForgeDocumentPanel graphic={graphic} onOpen={openCopy} disabled={busy||svgPending||newPath}/>
