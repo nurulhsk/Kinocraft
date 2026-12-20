@@ -18,6 +18,7 @@ export function VectorForgePathClipboardPanel({graphic,selectedIndex,onAppend,di
  const [problem,setProblem]=useState('');
  const [working,setWorking]=useState(false);
  const copyTextArea=useRef<HTMLTextAreaElement>(null);
+ const pasteTextArea=useRef<HTMLTextAreaElement>(null);
  const job=useRef(0);
  useEffect(()=>{
   const active=selectedIndex!==undefined&&selectedIndex>=0&&selectedIndex<(graphic?.paths.length??0);
@@ -56,12 +57,13 @@ export function VectorForgePathClipboardPanel({graphic,selectedIndex,onAppend,di
   try{setPreview(parseVectorPathClipboard(paste));}
   catch(error){setProblem(error instanceof Error?error.message:'Could not read copied path text.');}
  }
- function append(){
+ function append(restoreFocus:boolean){
   setProblem('');setMessage('');
   try{
    const result=appendVectorPathClipboard(graphic,paste);
    onAppend(result.graphic,result.firstNewIndex);
    setPreview(undefined);setPaste('');setMessage(`Added ${result.added} editable ${result.added===1?'path':'paths'} above existing artwork.`);
+   if(restoreFocus)pasteTextArea.current?.focus();
   }catch(error){setProblem(error instanceof Error?error.message:'Could not add these paths.');}
  }
  return <section aria-label="Vector Forge path clipboard" className="space-y-2 border-t border-white/15 pt-3">
@@ -90,14 +92,14 @@ export function VectorForgePathClipboardPanel({graphic,selectedIndex,onAppend,di
     <label className="block text-xs">Editable path text<textarea ref={copyTextArea} className={textArea} rows={2} readOnly value={payload}/></label>
     <button type="button" className={button} onClick={()=>{copyTextArea.current?.focus();copyTextArea.current?.select();}}>Select path text</button>
    </div>}
-   <label className="block text-xs">Paste editable path text<textarea className={textArea} rows={3} value={paste}
+   <label className="block text-xs">Paste editable path text<textarea ref={pasteTextArea} className={textArea} rows={3} value={paste}
     maxLength={VECTOR_PATH_CLIPBOARD_MAX_BYTES+1} onChange={event=>{setPaste(event.target.value);setPreview(undefined);setProblem('');}}/></label>
    <button type="button" className={button} disabled={!paste.trim()} onClick={inspect}>Review pasted paths</button>
    {preview&&<div className="space-y-1 rounded border border-white/15 p-2">
     {preview.clips?.length? <p className="text-xs">Clipped paths and their editable masks stay linked.</p>:null}
     <p className="text-xs">Will add {preview.paths.length} {preview.paths.length===1?'path':'paths'} without replacing existing artwork.</p>
     <ul className="max-h-24 overflow-auto text-xs">{preview.paths.map((path,i)=><li key={i}>{path.name}</li>)}</ul>
-    <button type="button" className={button} onClick={append}>Add pasted paths</button>
+    <button type="button" className={button} onClick={event=>append(event.detail===0)}>Add pasted paths</button>
    </div>}
    {message&&<p role="status" className="text-xs text-white/80">{message}</p>}
    {problem&&<p role="alert" className="text-xs text-red-300">{problem}</p>}

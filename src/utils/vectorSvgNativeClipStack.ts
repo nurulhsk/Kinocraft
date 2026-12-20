@@ -26,7 +26,6 @@ function stackData(input:unknown):NativeClipStack{
  const hidden=validateVectorPathAppearance(p.hidden);
  if(p.hidden!==undefined&&(!p.sourceId||hidden?.opacity!==0))return fail('Only an authored hidden mask can carry native stack opacity.');
  const paints=validateVectorPaintStack(p.paints);
- if(paints.some(entry=>entry.kind==='pattern'))return fail('Pattern paint requires an editable .kinovector.json file.');
  return {id:p.id,d:p.d,closed:p.closed,name:vectorMetadataText(p.name,VECTOR_TITLE_MAX,'layer name'),paints,
   ...(p.sourceId?{sourceId:p.sourceId as string}:{}),...(p.clipId?{clipId:p.clipId as string}:{}),
   ...(p.pathId?{pathId:p.pathId as string}:{}),...(p.rule?{rule:p.rule}:{}),...(hidden?{hidden}:{})};
@@ -35,12 +34,21 @@ const roleAttrs=(p:NativeClipStack)=> (p.sourceId?' id="'+p.sourceId+'"':'')+(p.
 export function hiddenNativeClipAttributes(appearance:VectorPathAppearance|undefined){
  return appearance?.opacity===0?' opacity="0"'+(appearance.blendMode?' data-kinocraft-mask-blend="'+appearance.blendMode+'"':''):'';
 }
-export function vectorSvgNativeClipStack(value:NativeClipStack):string{
+export function vectorSvgNativeClipStack(value:NativeClipStack):string;
+export function vectorSvgNativeClipStack(value:NativeClipStack,oversize:'fallback'):string|undefined;
+export function vectorSvgNativeClipStack(value:NativeClipStack,oversize?:'fallback'):string|undefined{
  const p=stackData(value),appearance=p.hidden?.opacity===0?' opacity="0"':'';
- // Render only validated paints and validated geometry; the data attribute is inert.
- const body=vectorPaintStackSvg(p.paints,p.closed,p.id,p.d,p.rule);
  const payload=encodeURIComponent(JSON.stringify(p));
- if(payload.length>MAX_PAYLOAD)return fail('Native paint stack is too large.');
+ if(payload.length>MAX_PAYLOAD)return oversize==='fallback'?undefined:fail('Native paint stack is too large.');
+ // Canonical live pattern paint is anchored to the first editable point.
+ // Derive that origin from the validated canonical geometry, not extra metadata.
+ const hasPattern=p.paints.some(paint=>paint.kind==='pattern');
+ const start=hasPattern?/^M ([+0-9.eE-]+) ([+0-9.eE-]+)(?: |$)/.exec(p.d):null;
+ if(!start&&hasPattern)return fail('Native pattern paint is missing its editable origin.');
+ const origin=start?{x:Number(start[1]),y:Number(start[2])}:undefined;
+ if(origin&&[origin.x,origin.y].some(n=>!Number.isFinite(n)||n<0||n>1000))return fail('Native pattern origin is outside the drawing.');
+ // Hidden or disabled patterns are still validated, and no SVG definition is parsed as paint.
+ const body=vectorPaintStackSvg(p.paints,p.closed,p.id,p.d,p.rule,origin);
  return '<g'+roleAttrs(p)+appearance+' data-kinocraft-paint-stack="'+payload+'"><title>'+
   vectorEncodeSvgText(p.name,VECTOR_TITLE_MAX,'layer name')+'</title>'+body+'</g>';
 }

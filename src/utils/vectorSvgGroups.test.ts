@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {importSvgToVectorGraphic} from './vectorSvgImport';
-import {vectorSvg} from './vectorForge';
+import {moveVectorPoint,vectorSvg} from './vectorForge';
 import {groupVectorPaths,transformVectorGroup} from './vectorGroup';
 const sample='<svg viewBox="0 0 1000 1000"><g fill="#cc5500"><rect id="Left" x="130" y="120" width="170" height="150"/><rect id="Middle" x="220" y="200" width="170" height="160" fill="#9933cc"/><rect id="Right" x="330" y="260" width="210" height="180"/></g></svg>';
 const grouped=()=>groupVectorPaths(importSvgToVectorGraphic(sample),[0,2],'pair','দুটি & "Shapes" <safe>');
@@ -53,24 +53,88 @@ test('Outline-hidden clip rows remain absent from display SVG, while visible tar
  assert.equal(reopened.paths[0].name,'Middle');
 });
 
-test('patterned stacks retain ordinary SVG rendering and native editability, but refuse lossy SVG reopen',async()=>{
+test('procedural patterns retain editable settings and exact native SVG while using the existing visual painter',async()=>{
  const {createKinoVectorDocument,parseKinoVectorDocument}=await import('./vectorForgeDocument');
  const plain=importSvgToVectorGraphic(sample);
- const pattern={type:'stripes' as const,size:40,angle:0,weight:50,foreground:'#dd3300',background:'none'};
- const settings={kind:'pattern' as const,pattern};
- const patterned={...plain,paths:[{...plain.paths[0],fill:'none',strokeStyle:undefined,paintStack:[settings]},...plain.paths.slice(1)]};
- const svg=vectorSvg(patterned);
- assert.match(svg,/<pattern [^>]*patternTransform="translate\(130 120\) rotate\(0\)"/);
+ for(const [index,type] of (['stripes','dots','grid'] as const).entries()){
+  const pattern={type,size:40+5*index,angle:13+index,weight:50,foreground:'#dd3300',background:'none'};
+  const settings={kind:'pattern' as const,pattern,opacity:.85};
+  const path={...plain.paths[0],fill:'none',strokeStyle:undefined,paintStack:[settings]};
+  const doc=groupVectorPaths({...plain,paths:[path,...plain.paths.slice(1)]},[0,2],'pattern-pair','রঙের প্যাটার্ন');
+  const svg=vectorSvg(doc),reopened=importSvgToVectorGraphic(svg);
+  assert.match(svg,/<pattern [^>]*patternTransform="translate\(130 120\) rotate\(/);
+  assert.match(svg,/data-kinocraft-paint-stack=/);
+  assert.doesNotMatch(svg,/data-kinocraft-uneditable-paint/);
+  assert.deepEqual(reopened.paths[0].paintStack,[settings]);
+  assert.deepEqual(reopened.groups,doc.groups);
+  assert.equal(vectorSvg(reopened),svg);
+  const shifted=moveVectorPoint(reopened,0,0,'node',140,144);
+  assert.match(vectorSvg(shifted),/translate\(140 144\)/);
+  assert.deepEqual(importSvgToVectorGraphic(vectorSvg(shifted)).paths[0].paintStack,[settings]);
+  const native=parseKinoVectorDocument(JSON.stringify(createKinoVectorDocument(doc)));
+  assert.deepEqual(native.graphic.paths[0].paintStack,[settings]);
+  assert.throws(()=>importSvgToVectorGraphic(svg.replace(`rotate(${pattern.angle})`,`rotate(${pattern.angle+1})`)),/does not match its rendered layers/);
+  assert.throws(()=>importSvgToVectorGraphic(svg.replace('fill="#dd3300"','fill="#dd3301"')),/does not match its rendered layers/);
+  assert.throws(()=>importSvgToVectorGraphic(svg.replace('<pattern ','<pattern href="https://example.invalid/tile.svg#pattern" ')),/does not match its rendered layers/);
+  const disabled={...doc,paths:[{...doc.paths[0],paintStack:[{...settings,enabled:false as const}]},...doc.paths.slice(1)]};
+  const inactive=vectorSvg(disabled);
+  assert.doesNotMatch(inactive,/<pattern /);
+  assert.deepEqual(importSvgToVectorGraphic(inactive).paths[0].paintStack,[{...settings,enabled:false}]);
+  const hidden={...doc,paths:[{...doc.paths[0],appearance:{opacity:0}},...doc.paths.slice(1)],clips:[{source:0,target:1,rule:'evenodd' as const}]};
+  assert.deepEqual(importSvgToVectorGraphic(vectorSvg(hidden)).paths[0].appearance,{opacity:0});
+  assert.deepEqual(importSvgToVectorGraphic(vectorSvg(hidden)).clips,hidden.clips);
+ }
+});
+
+test('noncanonical external and unsupported pattern wrappers cannot be projected as editable patterns',()=>{
+ const plain=importSvgToVectorGraphic(sample);
+ const handmade=sample.replace('</svg>','<defs><pattern id="foreign"><rect width="10" height="10"/></pattern></defs></svg>');
+ assert.throws(()=>importSvgToVectorGraphic(handmade),/Only exact native Vector Forge patterns/);
+ const settings={kind:'pattern' as const,pattern:{type:'dots' as const,size:40,angle:0,weight:50,foreground:'#dd3300',background:'none'}};
+ const rounded={...plain,paths:[{...plain.paths[0],cornerRadius:15,paintStack:[settings]},...plain.paths.slice(1)]};
+ const unsupported=vectorSvg(rounded);
+ assert.match(unsupported,/<pattern [^>]*patternTransform="translate\(130 120\) rotate\(0\)"/);
+ assert.match(unsupported,/data-kinocraft-uneditable-paint="pattern"/);
+ assert.throws(()=>importSvgToVectorGraphic(unsupported),/Only exact native Vector Forge patterns/);
+});
+
+test('patterns exceeding the editable metadata budget still render as ordinary SVG',()=>{
+ const n=(a:number)=>({x:200+Math.cos(a)*73.43554325123454,y:210+Math.sin(a)*73.43434523563451,
+  in:[211.23422625234233,241.3453435437333] as [number,number],
+  out:[253.53434213533435,254.35134343223442] as [number,number]});
+ const ring=(r:number)=>Array.from({length:30},(_,i)=>n(Math.PI*2*i/30+r*.00123453473));
+ const source=importSvgToVectorGraphic(sample);
+ const pattern={kind:'pattern' as const,pattern:{type:'grid' as const,size:40,angle:4,weight:52,foreground:'#dd3300',background:'none'}};
+ const doc={...source,paths:[{...source.paths[0],nodes:ring(0),contours:Array.from({length:7},(_,i)=>ring(i+1)),paintStack:[pattern]}]};
+ const svg=vectorSvg(doc);
+ assert.match(svg,/<pattern /);
  assert.match(svg,/data-kinocraft-uneditable-paint="pattern"/);
  assert.doesNotMatch(svg,/data-kinocraft-paint-stack=/);
- assert.throws(()=>importSvgToVectorGraphic(svg),/Pattern paint renders in SVG.*kinovector/);
- const native=parseKinoVectorDocument(JSON.stringify(createKinoVectorDocument(patterned)));
- assert.deepEqual(native.graphic.paths[0].paintStack,[settings]);
- const disabled={...patterned,paths:[{...patterned.paths[0],paintStack:[{...settings,enabled:false as const}]},...plain.paths.slice(1)]};
- const inactive=vectorSvg(disabled);
- assert.doesNotMatch(inactive,/<pattern /);
- assert.throws(()=>importSvgToVectorGraphic(inactive),/Pattern paint renders in SVG/);
- const hidden={...patterned,paths:[{...patterned.paths[0],appearance:{opacity:0}},...plain.paths.slice(1)],
-  clips:[{source:0,target:1,rule:'evenodd' as const}]};
- assert.match(vectorSvg(hidden),/<g id="forge-clip-source-0" opacity="0" data-kinocraft-uneditable-paint="pattern"/);
+ assert.throws(()=>importSvgToVectorGraphic(svg),/Only exact native Vector Forge patterns/);
+});
+
+test('same native path keeps procedural pattern origin and authored gradient timing through whole SVG',async()=>{
+ const {createVectorSvgFile}=await import('./vectorForgeSvgExport');
+ const {createKinoVectorDocument,parseKinoVectorDocument}=await import('./vectorForgeDocument');
+ const drawing=importSvgToVectorGraphic(sample);
+ const stops=[{offset:0,color:'#123355',opacity:.65,midpoint:.28,easing:'ease-in' as const},
+  {offset:.72,color:'#87ddaa',midpoint:.68,easing:'smooth' as const},{offset:1,color:'#ffce90'}];
+ const paints=[
+  {kind:'gradient' as const,gradient:{kind:'linear' as const,angle:24,stops}},
+  {kind:'pattern' as const,pattern:{type:'grid' as const,size:38,angle:13,weight:44,foreground:'#dd3300',background:'none'}},
+ ];
+ const doc=groupVectorPaths({...drawing,paths:[{...drawing.paths[0],fill:'none',strokeStyle:undefined,paintStack:paints},...drawing.paths.slice(1)]},
+  [0,2],'treatment','প্যাটার্ন ও রঙের মিশ্রণ');
+ const svg=vectorSvg(doc);
+ assert.match(svg,/patternTransform="translate\(130 120\) rotate\(13\)"/);
+ assert.ok((svg.match(/<stop /g)??[]).length>stops.length);
+ for(const source of [svg,createVectorSvgFile(doc,{mode:'drawing',longEdge:1440,background:'transparent'}).svg]){
+  const reopened=importSvgToVectorGraphic(source);
+  assert.deepEqual(reopened.paths[0].paintStack,paints);
+  assert.deepEqual(reopened.groups,doc.groups);
+  assert.equal(vectorSvg(reopened),svg);
+  const native=parseKinoVectorDocument(JSON.stringify(createKinoVectorDocument(reopened)));
+  assert.deepEqual(native.graphic.paths[0].paintStack,paints);
+ }
+ assert.throws(()=>importSvgToVectorGraphic(svg.replace(/stop-color="#[a-f0-9]{6}"/,'stop-color="#000000"')),/does not match its rendered layers/);
 });

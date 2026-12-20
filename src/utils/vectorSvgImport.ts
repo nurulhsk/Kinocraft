@@ -288,10 +288,10 @@ export function importSvgToVectorGraphic(svg:string,title='Imported SVG'):Vector
  let source=svg.replace(/^\uFEFF/,'').trim().replace(/^<\?xml\s+version\s*=\s*['"]1\.[01]['"](?:\s+encoding\s*=\s*['"]UTF-8['"])?\s*\?>/i,'').trim();
  source=source.replace(/<!--(?:[^-]|-(?!-))*-->/g,'').trim();
  if(/<\?|<!/.test(source))return fail('Declarations and executable markup are not accepted.');
- if(/<pattern(?:[\s/>])|\sdata-kinocraft-uneditable-paint\s*=\s*["']pattern["']/.test(source)){
-  return fail('Pattern paint renders in SVG, but is not editable on SVG import. Use the editable .kinovector.json file.');
- }
  const native=unpackNativeSvgClipStacks(source);
+ if(/<pattern(?:[\s/>])|\sdata-kinocraft-uneditable-paint\s*=\s*["']pattern["']/.test(native.source)){
+  return fail('Only exact native Vector Forge patterns can reopen as editable SVG. Use the editable .kinovector.json file for other paint styles.');
+ }
  const symbolViewports:[number,number][]=[];
  source=expandVectorSvgLocalUses(native.source,readAttributes,(w,h)=>symbolViewports.push([w,h])-1);
  type ImportedPath=VectorPath&{gradientId?:string;clipId?:string;elementId?:string;kind:string;symbolFrames?:VectorSvgViewportFrame[]};

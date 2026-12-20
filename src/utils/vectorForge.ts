@@ -145,9 +145,12 @@ export function vectorSvg(graphic:VectorGraphic):string {
    const target=plan.references[i]?.slice(5,-1);
    const pattern=p.paintStack?.some(entry=>entry.kind==='pattern')??false;
    const effect=vectorPathEffect(p,`effect-${i}`);
-   if(p.paintStack&&!pattern&&(!p.appearance||hiddenMask)&&!effect){
-    return vectorSvgNativeClipStack({id:`g${i}-stack`,d:pathData(p),closed:p.closed,name:p.name,paints:p.paintStack,
-     sourceId:source,clipId:target,pathId:groupMetadata.pathId(p.pathId),rule:p.fillRule,hidden:hiddenMask?p.appearance:undefined});
+   if(p.paintStack&&(!pattern||p.cornerRadius===undefined)&&(!p.appearance||hiddenMask)&&!effect){
+    const descriptor={id:`g${i}-stack`,d:pathData(p),closed:p.closed,name:p.name,paints:p.paintStack,
+     sourceId:source,clipId:target,pathId:groupMetadata.pathId(p.pathId),rule:p.fillRule,hidden:hiddenMask?p.appearance:undefined};
+    if(!pattern)return vectorSvgNativeClipStack(descriptor);
+    const portable=vectorSvgNativeClipStack(descriptor,'fallback');
+    if(portable!==undefined)return portable;
    }
    const patternMarker=pattern?' data-kinocraft-uneditable-paint="pattern"':'';
    const paint=p.paintStack?'<g'+sourceId(i)+clipAttribute(i)+(hiddenMask?' opacity="0"':'')+patternMarker+'>'+title(p.name)+vectorPaintStackSvg(p.paintStack,p.closed,`g${i}-stack`,pathData(p),p.fillRule,p.nodes[0])+'</g>':`<path${sourceId(i)} d="${pathData(p)}" fill="${p.gradient?`url(#g${i})`:p.fill}" ${vectorStrokeAttributes(p)}${fillRuleAttribute(p)}${clipAttribute(i)}${hiddenMask?hiddenNativeClipAttributes(p.appearance):''}${groupMetadata.pathAttribute(p.pathId)}>${title(p.name)}</path>`;

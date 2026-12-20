@@ -1,3 +1,5 @@
+import {VectorCanvasKeyHelp} from "./VectorCanvasKeyHelp";
+import {isVectorCanvasHelpKey} from "../utils/vectorCanvasKeys";
 import {VectorAnchorConvertPanel} from './VectorAnchorConvertPanel';
 import {VectorComparisonViewport,VectorComparisonPreview} from './VectorTreatmentComparison';
 import {VectorCandidateStructure} from './VectorCandidateStructure';
@@ -26,7 +28,7 @@ import { VectorArtboardArrangementPanel } from './VectorArtboardArrangementPanel
 import type { RepeatGhost } from '../utils/vectorRepeat';
 import { VectorForgePngTracePanel } from './VectorForgePngTracePanel';
 import {isVectorClipLinked,remapVectorClips,replaceVectorPathsPreservingClips,vectorClipPlan} from '../utils/vectorClip';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {VectorGlowControls,VectorGlowFilter} from './VectorGlowControls';
 import {VectorShadowControls,VectorShadowFilter} from './VectorShadowControls';
 import {VectorLightingFilter} from './VectorLightingFilter';
@@ -79,7 +81,7 @@ import { VectorSymmetryPanel } from './VectorSymmetryPanel';
 import { useVectorHistory } from './useVectorHistory';
 import type { VectorSelection } from '../utils/vectorHistory';
 import { VectorPathArcPanel } from './VectorPathArcPanel';
-import { generateVectorGraphic, validateVectorGraphic, replaceVectorContour, vectorContours, moveVectorPoint, moveVectorPath, pathData, splitVectorSegment, vectorDataUrl, type VectorGraphic, type VectorPath, type VectorGenerationPhase, type VectorRevisionMode } from '../utils/vectorForge';
+import { generateVectorGraphic, validateVectorGraphic, replaceVectorContour, vectorContours, MAX_VECTOR_COMPOUND_NODES, moveVectorPoint, moveVectorPath, pathData, splitVectorSegment, vectorDataUrl, type VectorGraphic, type VectorPath, type VectorGenerationPhase, type VectorRevisionMode } from '../utils/vectorForge';
 
 type Marker = { node:number; kind:'node'|'in'|'out'; x:number; y:number };
 const button='rounded-md border border-white/20 px-3 py-2 text-sm hover:bg-white/10 disabled:opacity-40';
@@ -90,6 +92,17 @@ const field='rounded-md border border-white/20 bg-[#12151c] px-3 py-2 text-sm w-
 export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGraphic;onClose:()=>void;onApply:(graphic:VectorGraphic,replacing:boolean)=>void}){
   const dialog=useRef<HTMLDialogElement>(null);
   const svg=useRef<SVGSVGElement>(null);
+  const undoButton=useRef<HTMLButtonElement>(null);
+  const redoButton=useRef<HTMLButtonElement>(null);
+  const pendingHistoryFocus=useRef<'undo'|'redo'|null>(null);
+  const canvasKeyHelpId=useId();
+  const canvasKeyButton=useRef<HTMLButtonElement>(null);
+  const canvasKeyFrom=useRef<'canvas'|'button'>('button');
+  const [canvasKeyHelp,setCanvasKeyHelp]=useState(false);
+  const closeCanvasKeyHelp=()=>{
+    setCanvasKeyHelp(false);
+    (canvasKeyFrom.current==='canvas'?svg.current:canvasKeyButton.current)?.focus({preventScroll:true});
+  };
   const request=useRef<AbortController|null>(null);
   const drag=useRef<Marker|null>(null);
   const [prompt,setPrompt]=useState('');
@@ -115,6 +128,17 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
   });
   const {graphic,selection}=history.state.now;
   const {dispatch}=history;
+  useEffect(()=>{
+    const action=pendingHistoryFocus.current;
+    if(!action)return;
+    pendingHistoryFocus.current=null;
+    const before=action==='undo'?undoButton.current:redoButton.current;
+    const alternative=action==='undo'?redoButton.current:undoButton.current;
+    if(!before?.disabled)return;
+    if(document.activeElement!==before&&document.activeElement!==document.body)return;
+    if(alternative&&!alternative.disabled)alternative.focus({preventScroll:true});
+    else svg.current?.focus({preventScroll:true});
+  },[history.state]);
   const selected=selection.path??0,activeNode=selection.node??0,activeContour=selection.contour??0;
   const setGraphic=(action:VectorGraphic|undefined|((g:VectorGraphic|undefined)=>VectorGraphic|undefined))=>
     dispatch({type:'update',token:gesture.current?.token,apply:old=>({...old,graphic:prepareArtworkEdit(old.graphic,typeof action==='function'?action(old.graphic):action)})});
@@ -187,6 +211,41 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
   const rings=path?vectorContours(path):[];
   const contour=activeContour<rings.length?activeContour:0;
   const editNodes=rings[contour]??[];
+  const anchorStatusId=useId();
+  const [anchorEditNotice,setAnchorEditNotice]=useState<{graphic:VectorGraphic;message:string}|null>(null);
+  const anchorClosed=contour>0||Boolean(path?.closed);
+  const minimumAnchors=anchorClosed?3:2;
+  const anchorGuard=!pathEditable?'Unlock the path in the outline to edit its anchors.':
+    busy||svgPending||history.state.pending?'Finish the current operation before editing anchors.':
+    !editNodes[activeNode]?'Select a point on the active contour.':'';
+  const insertReason=anchorGuard||(editNodes.length>=48?'This contour has 48 anchors. Delete an anchor before inserting another.':
+    path?.contours&&rings.reduce((sum,ring)=>sum+ring.length,0)>=MAX_VECTOR_COMPOUND_NODES?
+      'This compound path has reached its anchor limit. Delete an anchor on one of its contours first.':
+    !anchorClosed&&activeNode===editNodes.length-1?'The last anchor on an open path has no following segment. Select an earlier anchor.':'');
+  const deleteReason=anchorGuard||(editNodes.length<=minimumAnchors?
+    (anchorClosed?'A closed contour needs at least 3 anchors.':'An open path needs at least 2 anchors.'):'');
+  function changeAnchor(insert:boolean){
+    if(!path||!graphic||gesture.current||(insert?insertReason:deleteReason))return;
+    const after=insert?splitVectorSegment(path,activeNode,.5,contour):
+      replaceVectorContour(path,contour,editNodes.filter((_,i)=>i!==activeNode));
+    if(after===path){
+      setAnchorEditNotice({graphic,message:'The segment could not be split within the artwork bounds. Adjust its handles or select a different segment.'});
+      return;
+    }
+    try{
+      const next=prepareArtworkEdit(graphic,{...graphic,paths:graphic.paths.map((part,i)=>i===selected?after:part)});
+      if(!next||next===graphic){
+        setAnchorEditNotice({graphic,message:'The path prevented this edit. Check whether it is locked or select another path.'});
+        return;
+      }
+      dispatch({type:'update',apply:old=>old.graphic===graphic?{graphic:next,
+        selection:{...old.selection,node:insert?activeNode+1:Math.max(0,activeNode-1)}}:old});
+      setAnchorEditNotice({graphic:next,message:insert?'Anchor inserted.':'Anchor deleted.'});
+    }catch(error){
+      setAnchorEditNotice({graphic,message:error instanceof Error?error.message:'Could not edit the selected anchor.'});
+    }
+  }
+
   const openCopy=(next:VectorGraphic)=>{setCanvasTool('edit');viewport.setHand(false);setSnapGuides([]);gesture.current=null;opacityCanceled.current=false;drag.current=null;dispatch({type:'reset',snapshot:{graphic:initializeOutline(next),selection:{path:0,node:0,contour:0}}});setReplacing(false);clearComparison();setNewPath(false);setJoinChoice('');setAssetError('');};
   async function openSvg(file:File){
     if(file.size>256_000){setAssetError('Choose an SVG smaller than 256 KB.');return;}
@@ -457,8 +516,14 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
   const ready=graphic?.paths.length&&graphic.paths.every(p=>p.nodes.length>=(p.closed?3:2));
   return <dialog ref={dialog} aria-label="Vector Forge" onKeyDown={e=>{if(e.key==='Escape'&&(measureTool||marqueeTool||lassoTool)&&cancelCanvasTool()){e.preventDefault();e.stopPropagation();return;}if(!newPath&&!busy&&!svgPending)history.onKeyDown(e);}} onCancel={e=>{e.preventDefault();if(!cancelCanvasTool())onClose();}} className="m-auto max-h-[94vh] w-[min(920px,96vw)] rounded-xl bg-[#1a1e27] text-white p-5 border border-white/15 backdrop:bg-black/75 overflow-auto">
     <header className="flex justify-between gap-3 items-center mb-4"><h2 className="text-xl font-semibold">Vector Forge</h2><div className="flex flex-wrap gap-2">
-      <button type="button" className={button} disabled={!history.canUndo||newPath||busy||svgPending} onClick={()=>{if(directTransform.cancel()||directMove.cancel()||shape.cancelDraft()||pencil.cancelDraft()||marquee.cancel()||lassoMove.cancel()||lasso.cancelDraft())return;if(gesture.current){finishGesture(gesture.current.source,false);drag.current=null;setSnapGuides([]);}else dispatch({type:'undo'});}}>Undo vector edit</button>
-      <button type="button" className={button} disabled={!history.canRedo||newPath||busy||svgPending} onClick={()=>dispatch({type:'redo'})}>Redo vector edit</button>
+      <button ref={undoButton} type="button" className={button} disabled={!history.canUndo||newPath||busy||svgPending} onClick={event=>{
+        if(directTransform.cancel()||directMove.cancel()||shape.cancelDraft()||pencil.cancelDraft()||marquee.cancel()||lassoMove.cancel()||lasso.cancelDraft())return;
+        pendingHistoryFocus.current=event.detail===0?'undo':null;
+        if(gesture.current){finishGesture(gesture.current.source,false);drag.current=null;setSnapGuides([]);}else dispatch({type:'undo'});
+      }}>Undo vector edit</button>
+      <button ref={redoButton} type="button" className={button} disabled={!history.canRedo||newPath||busy||svgPending} onClick={event=>{
+        pendingHistoryFocus.current=event.detail===0?'redo':null;dispatch({type:'redo'});
+      }}>Redo vector edit</button>
       <button type="button" className={button} onClick={onClose}>Close</button>
     </div></header>
     <div className="grid gap-4 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
@@ -468,9 +533,23 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
           <button className={button} type="button" aria-pressed={measureTool} disabled={busy||svgPending||newPath} onClick={()=>chooseCanvasTool('measure')}>Measure distance and angle</button>
           <button className={button} type="button" aria-pressed={marqueeTool} disabled={busy||svgPending||newPath||!graphic?.paths.length} onClick={()=>chooseCanvasTool('marquee')}>Select paths with marquee</button>
         </div>
+        <div className="relative inline-block">
+        <button ref={canvasKeyButton} type="button" className={button} aria-expanded={canvasKeyHelp}
+          aria-controls={canvasKeyHelp?canvasKeyHelpId:undefined} onClick={()=>{
+            if(canvasKeyHelp){closeCanvasKeyHelp();return;}
+            canvasKeyFrom.current='button';setCanvasKeyHelp(true);
+          }}>Canvas shortcuts</button>
+        {canvasKeyHelp&&<VectorCanvasKeyHelp id={canvasKeyHelpId} tool={activeCanvasTool} onClose={closeCanvasKeyHelp}/>}
+        </div>
         <label className="block text-xs my-2"><input type="checkbox" checked={snap} onChange={e=>{setSnap(e.target.checked);if(!e.target.checked)setSnapGuides([]);}}/> Snap anchors · Alt temporarily bypasses</label>
-        <svg ref={svg} aria-label="Vector preview" viewBox={viewport.viewBox} onPointerDownCapture={viewport.down} tabIndex={0} aria-keyshortcuts={activeCanvasTool==='edit'&&canvasEditable&&!relatedClip?'ArrowUp ArrowDown ArrowLeft ArrowRight Shift+ArrowUp Shift+ArrowDown Shift+ArrowLeft Shift+ArrowRight':undefined}
+        <svg ref={svg} aria-label="Vector preview" viewBox={viewport.viewBox} onPointerDownCapture={viewport.down} tabIndex={0} aria-keyshortcuts={activeCanvasTool==='edit'&&canvasEditable&&!relatedClip?'? ArrowUp ArrowDown ArrowLeft ArrowRight Shift+ArrowUp Shift+ArrowDown Shift+ArrowLeft Shift+ArrowRight':'?'}
           onKeyDown={event=>{
+            if(isVectorCanvasHelpKey({key:event.key,altKey:event.altKey,ctrlKey:event.ctrlKey,metaKey:event.metaKey,isComposing:event.nativeEvent.isComposing})){
+              event.preventDefault();event.stopPropagation();
+              if(!event.repeat){canvasKeyFrom.current='canvas';setCanvasKeyHelp(true);}
+              return;
+            }
+            if(canvasKeyHelp&&event.key==='Escape'){event.preventDefault();event.stopPropagation();closeCanvasKeyHelp();return;}
             if(event.key==='Escape'&&cancelCanvasTool()){event.preventDefault();event.stopPropagation();return;}
             if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='z'&&(directTransform.cancel()||directMove.cancel()||shape.cancelDraft()||pencil.cancelDraft()||marquee.cancel()||lassoMove.cancel()||lasso.cancelDraft())){
               event.preventDefault();event.stopPropagation();return;
@@ -720,6 +799,9 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
               <label className="block text-sm">Anchor point <select className={field} value={activeNode} onChange={e=>setActiveNode(+e.target.value)}>
                 {editNodes.map((_,i)=><option key={i} value={i}>Point {i+1}</option>)}
               </select></label>
+              {activeCanvasTool==='edit'&&canvasEditable&&!relatedClip&&editNodes[activeNode]&&
+                <button className={button} type="button" disabled={busy||svgPending}
+                  onClick={()=>svg.current?.focus()}>Focus canvas for anchor editing</button>}
               {editNodes[activeNode]&&<details className="text-sm border border-white/15 rounded-md p-2">
                 <summary className="cursor-pointer">Precise anchor coordinates</summary>
                 <VectorPointInspector path={path} contour={contour} index={activeNode} onCommit={(before,after)=>{
@@ -728,16 +810,17 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
                 }}/>
               </details>}
               <div className="flex flex-wrap gap-2">
-                <button className={button} type="button" disabled={editNodes.length>=48||(!path.closed&&activeNode===editNodes.length-1)} onClick={()=>{
-                  const result=splitVectorSegment(path,activeNode,.5,contour);
-                  if(result!==path){editPath(result);setActiveNode(activeNode+1);}
-                }}>Insert anchor</button>
-                <button className={button} type="button" disabled={editNodes.length<=(path.closed?3:2)} onClick={()=>{
-                  editContour(editNodes.filter((_,i)=>i!==activeNode));setActiveNode(Math.max(0,activeNode-1));
-                }}>Delete anchor</button>
+                <button className={button+' aria-disabled:opacity-40'} type="button" aria-disabled={Boolean(insertReason)}
+                  aria-describedby={insertReason?anchorStatusId+'-insert':anchorStatusId} onClick={()=>changeAnchor(true)}>Insert anchor</button>
+                <button className={button+' aria-disabled:opacity-40'} type="button" aria-disabled={Boolean(deleteReason)}
+                  aria-describedby={deleteReason?anchorStatusId+'-delete':anchorStatusId} onClick={()=>changeAnchor(false)}>Delete anchor</button>
                 <button className={button} type="button" disabled={!vectorPathEditable(graphic.paths[selected+1])} onClick={()=>commitGraphicAt(moveVectorPath(graphic,selected,1),selected+1)}>Bring forward</button>
                 <button className={button} type="button" disabled={!vectorPathEditable(graphic.paths[selected-1])} onClick={()=>commitGraphicAt(moveVectorPath(graphic,selected,-1),selected-1)}>Send backward</button>
               </div>
+              {insertReason&&<p id={anchorStatusId+'-insert'} className="text-xs text-white/65">{insertReason}</p>}
+              {deleteReason&&deleteReason!==insertReason&&<p id={anchorStatusId+'-delete'} className="text-xs text-white/65">{deleteReason}</p>}
+              {deleteReason&&deleteReason===insertReason&&<span id={anchorStatusId+'-delete'} className="sr-only">{deleteReason}</span>}
+              <p id={anchorStatusId} role="status" aria-atomic="true" className="text-xs text-white/70">{anchorEditNotice?.graphic===graphic?anchorEditNotice?.message:''}</p>
             </>}
             {!newPath&&<details className="text-sm border border-white/15 rounded-md p-2"><summary className="cursor-pointer">Path joins and handles</summary>
               <label className="block mt-2">Handle mode<select className={field} value={handleMode} onChange={e=>setHandleMode(e.target.value as VectorHandleMode)}>
