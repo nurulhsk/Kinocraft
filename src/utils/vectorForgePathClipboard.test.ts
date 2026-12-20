@@ -1,3 +1,4 @@
+import {vectorSvg} from './vectorForge';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import type {VectorGraphic,VectorPath} from './vectorForge';
@@ -76,4 +77,26 @@ test('compound contour, gradient alpha and stroke settings survive an editable f
  assert.equal(next.graphic.paths[1].contours?.[0][0].out?.[0],260);
  next.graphic.paths[1].contours![0][0].out![0]=270;
  assert.equal(compound.contours?.[0][0].out?.[0],260);
+});
+
+test('clipped compound fragments keep current opacity/blend, editable lighting and native SVG appearance',()=>{
+ const compound:VectorPath={...body,fillRule:'evenodd',
+  contours:[[{x:250,y:220,out:[260,225]},{x:310,y:230,in:[300,225]},{x:260,y:280}]],
+  appearance:{opacity:.73,blendMode:'multiply'},
+  shadow:{color:'#214455',offsetX:15,offsetY:-8,blur:12,opacity:.45},
+  glow:{mode:'outer',color:'#11bbee',radius:20,opacity:.68},
+ };
+ const input={title:'Source',paths:[compound,outline]};
+ const target={title:'Destination',paths:[outline]};
+ const text=serializeVectorPathClipboard(input,[0]);
+ const paste=appendVectorPathClipboard(target,text).graphic;
+ assert.equal(paste.paths[0],outline);
+ for(const field of ['appearance','shadow','glow','contours','fillRule'] as const)
+  assert.deepEqual(paste.paths[1][field],compound[field]);
+ const rendered=vectorSvg({title:'Paint check',paths:[paste.paths[1]]});
+ assert.equal(rendered,vectorSvg({title:'Paint check',paths:[compound]}));
+ assert.match(rendered,/feGaussianBlur/);
+ assert.match(rendered,/mix-blend-mode:\s*multiply/);
+ const unsafe=text.replace('#11bbee','url(https://invalid.example)');
+ assert.throws(()=>appendVectorPathClipboard(target,unsafe));
 });

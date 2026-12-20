@@ -26,9 +26,12 @@ export function VectorForgePathClipboardPanel({graphic,selectedIndex,onAppend,di
  },[graphic?.paths,selectedIndex]);
  useEffect(()=>()=>{job.current++;},[]);
 
- function toggle(index:number){
+ function select(next:number[]|((previous:number[])=>number[])){
   setPayload('');setProblem('');setMessage('');
-  setSelected(prev=>prev.includes(index)?prev.filter(item=>item!==index):prev.length<VECTOR_PATH_CLIPBOARD_MAX_PATHS?[...prev,index]:prev);
+  setSelected(next);
+ }
+ function toggle(index:number){
+  select(prev=>prev.includes(index)?prev.filter(item=>item!==index):prev.length<VECTOR_PATH_CLIPBOARD_MAX_PATHS?[...prev,index]:prev);
  }
  async function copy(){
   if(disabled||working||!graphic)return;
@@ -68,6 +71,13 @@ export function VectorForgePathClipboardPanel({graphic,selectedIndex,onAppend,di
   {shown&&<fieldset className="min-w-0 space-y-2" disabled={disabled}>
    <p className="text-xs text-white/65">Copy editable paths between drawings. Your points, handles, paints and gradients are kept. No clipboard contents are read automatically.</p>
    {!!graphic?.paths.length&&<>
+    <div className="flex flex-wrap items-center gap-2">
+     <button type="button" className={button} disabled={working||graphic.paths.length>VECTOR_PATH_CLIPBOARD_MAX_PATHS||selected.length===graphic.paths.length}
+      onClick={()=>select(graphic.paths.map((_,index)=>index))}>Select all paths</button>
+     <button type="button" className={button} disabled={working||!selected.length} onClick={()=>select([])}>Clear selected paths</button>
+     <span className="text-xs text-white/70" aria-live="polite">{selected.length} of {graphic.paths.length} paths selected</span>
+    </div>
+    {graphic.paths.length>VECTOR_PATH_CLIPBOARD_MAX_PATHS&&<p className="text-xs text-white/65">Choose up to {VECTOR_PATH_CLIPBOARD_MAX_PATHS} paths at a time in larger drawings.</p>}
     <div className="max-h-32 space-y-1 overflow-auto" aria-label="Paths to copy">
      {graphic.paths.map((path,i)=><label className="flex items-center gap-2 text-xs" key={i}>
       <input type="checkbox" checked={selected.includes(i)} disabled={working||(!selected.includes(i)&&selected.length>=VECTOR_PATH_CLIPBOARD_MAX_PATHS)}

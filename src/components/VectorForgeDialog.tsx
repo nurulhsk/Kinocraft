@@ -1,3 +1,4 @@
+import { VectorForgeRecoveryPanel, useVectorForgeRecovery } from './VectorForgeRecoveryPanel';
 import { VectorForgePathClipboardPanel } from './VectorForgePathClipboardPanel';
 import { VectorPathRepairPanel } from './VectorPathRepairPanel';
 import { VectorArtboardArrangementPanel } from './VectorArtboardArrangementPanel';
@@ -88,6 +89,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
   const shapeMode=activeCanvasTool==='rectangle'||activeCanvasTool==='ellipse'?activeCanvasTool:null;
   const [moveUndo,setMoveUndo]=useState<{index:number;before:VectorPath;after:VectorPath}|null>(null);
   const [replacing,setReplacing]=useState(Boolean(initial));
+  const recovery=useVectorForgeRecovery(graphic,initial,!busy&&!svgPending);
   const path=graphic?.paths[selected];
   const rings=path?vectorContours(path):[];
   const contour=activeContour<rings.length?activeContour:0;
@@ -416,6 +418,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
           <label className="block text-sm">Open editable SVG<input aria-label="Open editable SVG" type="file" accept=".svg,image/svg+xml" disabled={busy||svgPending} className={field}
             onChange={event=>{const file=event.currentTarget.files?.[0];event.currentTarget.value='';if(file)void openSvg(file);}}/></label>
           <VectorForgePngTracePanel onOpen={openCopy} disabled={busy||svgPending||newPath}/>
+          <VectorForgeRecoveryPanel recovery={recovery} onRestore={openCopy} disabled={busy||svgPending||newPath}/>
           <VectorGraphicLibraryPanel graphic={graphic} onOpen={openCopy} disabled={busy||svgPending||newPath}/>
           <VectorForgePathClipboardPanel graphic={graphic} selectedIndex={selected} disabled={busy||svgPending||newPath} onAppend={(next,first)=>{setGraphic(next);setSelected(first);setActiveContour(0);setActiveNode(0);setAlternatives([]);setRevisionUndo(null);setJoinChoice('');setAssetError('');}}/>
           <VectorForgePresetsPanel graphic={graphic} path={path} onChangePath={editPath} onGuide={setArtboard} disabled={busy||svgPending||newPath}/>
@@ -431,7 +434,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
         <VectorForgeDocumentPanel graphic={graphic} onOpen={openCopy} disabled={busy||svgPending||newPath}/>
         <VectorForgeSvgExportPanel graphic={graphic} artboard={guide?.frame} disabled={busy||svgPending||newPath}/>
         {ready&&graphic&&!newPath&&<a className={button+' inline-block mr-2'} href={vectorDataUrl(graphic)} download="kinocraft-vector.svg">Download SVG</a>}
-        <button type="button" disabled={!ready||busy||newPath||svgPending} className={button+' bg-[#075e52]'} onClick={()=>graphic&&onApply(graphic,replacing)}>{replacing?'Update vector layer':'Add vector to scene'}</button>
+        <button type="button" disabled={!ready||busy||newPath||svgPending} className={button+' bg-[#075e52]'} onClick={()=>{if(graphic){onApply(graphic,replacing);recovery.applied();}}}>{replacing?'Update vector layer':'Add vector to scene'}</button>
       </div>
     </div>
   </dialog>;
