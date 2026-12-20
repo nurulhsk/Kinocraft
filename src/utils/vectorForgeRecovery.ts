@@ -26,6 +26,7 @@ export function recoveryDrawing(graphic:VectorGraphic):VectorGraphic{
   ...(path.gradient===undefined?{}:{gradient:path.gradient}),
   ...(path.strokeStyle===undefined?{}:{strokeStyle:path.strokeStyle}),
   ...(path.paintStack===undefined?{}:{paintStack:path.paintStack}),
+  ...(path.cornerRadius===undefined?{}:{cornerRadius:path.cornerRadius}),
   ...(path.appearance===undefined?{}:{appearance:path.appearance}),
   ...(path.shadow===undefined?{}:{shadow:path.shadow}),
   ...(path.glow===undefined?{}:{glow:path.glow}),

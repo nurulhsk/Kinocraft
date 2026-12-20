@@ -1,3 +1,4 @@
+import { VectorCornerRadiusControls } from './VectorCornerRadiusControls';
 import {VectorClipLinkPanel} from './VectorClipLinkPanel';
 import {visibleVectorPaint} from '../utils/vectorPaintExtent';
 import { VectorForgeRecoveryPanel, useVectorForgeRecovery } from './VectorForgeRecoveryPanel';
@@ -411,6 +412,10 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
               <summary className="cursor-pointer">Artwork recoloring</summary>
               {recolorOpen&&<VectorRecolorPanel graphic={graphic} renderPreview={vectorDataUrl} onApply={next=>setGraphic(next)}/>}
 
+            </details>}
+            {!newPath&&<details className="text-sm border border-white/15 rounded-md p-2">
+              <summary className="cursor-pointer">Corners</summary>
+              <VectorCornerRadiusControls path={path} onChange={cornerRadius=>editPath({cornerRadius})}/>
             </details>}
             {!newPath&&<details className="text-sm border border-white/15 rounded-md p-2">
               <summary className="cursor-pointer">Path appearance and lighting</summary>

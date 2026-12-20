@@ -1,3 +1,4 @@
+import {vectorRoundedContour} from './vectorCornerRadius';
 import {vectorPaintStackVisible} from './vectorPaintStack';
 import type {VectorPath} from './vectorForge';
 
@@ -19,9 +20,10 @@ function bezierExtremes(p0:number,p1:number,p2:number,p3:number){
  for(const t of solveQuadratic(3*a,2*b,c))if(t>0&&t<1)values.push(((a*t+b)*t+c)*t+p0);
  return values;
 }
-export function vectorPaintExtent(path:VectorPath){
+export function vectorPaintExtent(path:VectorPath,includeStroke=true){
  let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
- for(const nodes of [path.nodes,...(path.contours??[])]){
+ const rounded=vectorRoundedContour(path);
+ for(const nodes of rounded?[rounded]:[path.nodes,...(path.contours??[])]){
   minX=Math.min(minX,nodes[0].x);maxX=Math.max(maxX,nodes[0].x);
   minY=Math.min(minY,nodes[0].y);maxY=Math.max(maxY,nodes[0].y);
  for(let i=1;i<nodes.length+Number(path.closed);i++){
@@ -36,7 +38,7 @@ export function vectorPaintExtent(path:VectorPath){
   style?.cap==='square'?Math.SQRT2:1,
   style?.join==='miter'?(style.miterLimit??4):1,
  );
- const strokePad=path.paintStack?Math.max(0,...path.paintStack.flatMap(p=>p.kind==='stroke'&&p.enabled!==false&&p.width>0&&(p.strokeStyle?.opacity??1)>0
+ const strokePad=!includeStroke?0:path.paintStack?Math.max(0,...path.paintStack.flatMap(p=>p.kind==='stroke'&&p.enabled!==false&&p.width>0&&(p.strokeStyle?.opacity??1)>0
   ?[pad(p.width,p.strokeStyle)]:[])):vectorStrokeVisible(path)?pad(path.width,path.strokeStyle):0;
  return {minX:minX-strokePad,maxX:maxX+strokePad,minY:minY-strokePad,maxY:maxY+strokePad};
 }

@@ -23,7 +23,7 @@ function cropDrawing(doc:VectorGraphic,padding:number):VectorExportFrame{
   if(source===undefined)return [b];
   // Crop against the geometry bounds of the mask only. Do not include the mask's
   // own painted stroke/fill treatment in the clip extent; holes may leave margin.
-  const mask=vectorPaintExtent({...doc.paths[source],stroke:'none',width:0});
+  const mask=vectorPaintExtent(doc.paths[source],false);
   const overlap={minX:Math.max(b.minX,mask.minX),minY:Math.max(b.minY,mask.minY),
    maxX:Math.min(b.maxX,mask.maxX),maxY:Math.min(b.maxY,mask.maxY)};
   return overlap.minX<=overlap.maxX&&overlap.minY<=overlap.maxY?[overlap]:[];
