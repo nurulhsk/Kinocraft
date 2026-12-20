@@ -51,3 +51,10 @@ test('one guarded history update undoes and redoes the entire linked batch',()=>
   assert.deepEqual(restored.now.selection,selection);
   assert.strictEqual(vectorHistoryReducer(restored,{type:'redo'}).now.graphic,after);
 });
+
+test('temporary move rejects a locked mask and cannot move only some of its linked artwork',()=>{
+  const ids=[0,1,2];
+  const locked={...graphic,paths:graphic.paths.map((p,i)=>i===1?{...p,locked:true}:p)};
+  const edits=vectorMoveEdits(ids.map(id=>({id,path:locked.paths[id]})),{x:25,y:0});
+  assert.equal(applyVectorGroupMove(locked,ids,edits),undefined);
+});

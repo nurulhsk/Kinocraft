@@ -2,6 +2,10 @@ import { VectorInnerShadowControls } from './VectorInnerShadowControls';
 import { VectorInnerLightingFilter } from './VectorInnerLightingFilter';
 import { VectorCornerRadiusControls } from './VectorCornerRadiusControls';
 import {VectorClipLinkPanel} from './VectorClipLinkPanel';
+import {VectorPathOutlinePanel} from './VectorPathOutlinePanel';
+import {initializeOutline,prepareOutlineEdit,setOutlineFlag,vectorPathEditable,visibleOutlineRows} from '../utils/vectorPathOutline';
+import {VectorGroupsPanel} from './VectorGroupsPanel';
+import {reconcileGroupedArtwork} from '../utils/vectorGroup';
 import {visibleVectorPaint} from '../utils/vectorPaintExtent';
 import { VectorForgeRecoveryPanel, useVectorForgeRecovery } from './VectorForgeRecoveryPanel';
 import {VectorPaintLayers} from './VectorPaintLayers';
@@ -65,6 +69,8 @@ import { generateVectorGraphic, validateVectorGraphic, replaceVectorContour, vec
 
 type Marker = { node:number; kind:'node'|'in'|'out'; x:number; y:number };
 const button='rounded-md border border-white/20 px-3 py-2 text-sm hover:bg-white/10 disabled:opacity-40';
+const prepareArtworkEdit=(previous:VectorGraphic|undefined,next:VectorGraphic|undefined)=>
+  prepareOutlineEdit(previous,reconcileGroupedArtwork(previous,next));
 const field='rounded-md border border-white/20 bg-[#12151c] px-3 py-2 text-sm w-full';
 
 export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGraphic;onClose:()=>void;onApply:(graphic:VectorGraphic,replacing:boolean)=>void}){
@@ -84,7 +90,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
   const gesture=useRef<{token:string;source:'drag'|'width'|'pen'|'opacity'}|null>(null);
   const opacityCanceled=useRef(false);
   const gestureCount=useRef(0);
-  const history=useVectorHistory<VectorGraphic|undefined>({graphic:initial,selection:{path:0,node:0,contour:0}},60,()=>{
+  const history=useVectorHistory<VectorGraphic|undefined>({graphic:initializeOutline(initial),selection:{path:0,node:0,contour:0}},60,()=>{
     if(gesture.current?.source==='opacity')opacityCanceled.current=true;
     gesture.current=null;drag.current=null;setSnapGuides([]);
   });
@@ -92,9 +98,16 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
   const {dispatch}=history;
   const selected=selection.path??0,activeNode=selection.node??0,activeContour=selection.contour??0;
   const setGraphic=(action:VectorGraphic|undefined|((g:VectorGraphic|undefined)=>VectorGraphic|undefined))=>
-    dispatch({type:'update',token:gesture.current?.token,apply:old=>({...old,graphic:typeof action==='function'?action(old.graphic):action})});
+    dispatch({type:'update',token:gesture.current?.token,apply:old=>({...old,graphic:prepareArtworkEdit(old.graphic,typeof action==='function'?action(old.graphic):action)})});
   const select=(selection:Partial<VectorSelection>)=>dispatch({type:'select',selection});
-  const commitGraphicAt=(graphic:VectorGraphic,path:number)=>dispatch({type:'replace',snapshot:{graphic,selection:{path,node:0,contour:0}}});
+  const commitGraphicAt=(graphic:VectorGraphic,path:number)=>dispatch({type:'update',apply:old=>{
+    const next=prepareArtworkEdit(old.graphic,graphic);
+    return next===old.graphic?old:{graphic:next,selection:{path,node:0,contour:0}};
+  }});
+  const toggleOutline=(id:string,flag:'hidden'|'locked',value:boolean)=>{
+    directMove.cancel();directTransform.cancel();drag.current=null;setSnapGuides([]);
+    dispatch({type:'update',apply:old=>old.graphic?{...old,graphic:setOutlineFlag(old.graphic,id,flag,value)}:old});
+  };
   const setSelected=(path:number)=>select({path,contour:0});
   const setActiveNode=(node:number)=>select({node});
   const setActiveContour=(contour:number)=>select({contour});
@@ -124,7 +137,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
   function snapPoint(raw:readonly [number,number], bypass:boolean, nodeIndex?:number):[number,number]{
     const matrix=svg.current?.getScreenCTM();
     if(!matrix||!snap||bypass){setSnapGuides([]);return [raw[0],raw[1]];}
-    const anchors=graphic?.paths.flatMap((path,pathIndex)=>vectorContours(path).flat().map((node,i)=>({x:node.x,y:node.y,pathIndex,nodeIndex:i})))??[];
+    const anchors=graphic?.paths.flatMap((path,pathIndex)=>path.hidden?[]:vectorContours(path).flat().map((node,i)=>({x:node.x,y:node.y,pathIndex,nodeIndex:i})))??[];
     const result=snapVectorAnchor({x:raw[0],y:raw[1]},{matrix,anchors,artboard:guide?.frame??true,grid:50,exclude:nodeIndex===undefined?undefined:{pathIndex:selected,nodeIndex:rings.slice(0,contour).reduce((count,nodes)=>count+nodes.length,0)+nodeIndex}});
     setSnapGuides(result.guides);return [result.point.x,result.point.y];
   }
@@ -144,13 +157,16 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
   const [replacing,setReplacing]=useState(Boolean(initial));
   const recovery=useVectorForgeRecovery(history.state.pending?history.state.pending.before.graphic:graphic,initial,!busy&&!svgPending);
   const path=graphic?.paths[selected];
+  const pathEditable=vectorPathEditable(path);
+  const canvasEditable=pathEditable&&!path?.hidden;
+  const visiblePaths=graphic?visibleOutlineRows(graphic.paths):[];
   const clipSource=Boolean(graphic?.clips?.some(c=>c.source===selected));
   const clippedTarget=Boolean(graphic?.clips?.some(c=>c.target===selected));
   const relatedClip=graphic?isVectorClipLinked(graphic,selected):false;
   const rings=path?vectorContours(path):[];
   const contour=activeContour<rings.length?activeContour:0;
   const editNodes=rings[contour]??[];
-  const openCopy=(next:VectorGraphic)=>{setCanvasTool('edit');viewport.setHand(false);setSnapGuides([]);gesture.current=null;opacityCanceled.current=false;drag.current=null;dispatch({type:'reset',snapshot:{graphic:next,selection:{path:0,node:0,contour:0}}});setReplacing(false);setAlternatives([]);setNewPath(false);setJoinChoice('');setAssetError('');};
+  const openCopy=(next:VectorGraphic)=>{setCanvasTool('edit');viewport.setHand(false);setSnapGuides([]);gesture.current=null;opacityCanceled.current=false;drag.current=null;dispatch({type:'reset',snapshot:{graphic:initializeOutline(next),selection:{path:0,node:0,contour:0}}});setReplacing(false);setAlternatives([]);setNewPath(false);setJoinChoice('');setAssetError('');};
   async function openSvg(file:File){
     if(file.size>256_000){setAssetError('Choose an SVG smaller than 256 KB.');return;}
     setSvgPending(true);setAssetError('');
@@ -177,7 +193,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
   const editContour=(nodes:VectorPath['nodes'])=>setGraphic(g=>g&&({...g,paths:g.paths.map((p,i)=>i===selected?replaceVectorContour(p,contour,nodes):p)}));
   async function generate(event:FormEvent, revise=false){
     event.preventDefault();
-    if(request.current||svgPending||(revise&&(!graphic||!path||newPath||path.contours||relatedClip)))return;
+    if(request.current||svgPending||(revise&&(!graphic||!pathEditable||!path||newPath||path.contours||relatedClip)))return;
     try{sessionStorage.setItem('kinocraft_vector_model',model.trim());}catch{/* Optional preference. */}
     const controller=new AbortController();
     const timeout=window.setTimeout(()=>controller.abort(),180000);
@@ -235,7 +251,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
   const groupIds=groupMoveSelection?.source===graphic?groupMoveSelection?.ids??[]:[];
   const moveTargets=groupMoveTool
     ? groupIds.flatMap(id=>graphic?.paths[id]?[{id,path:graphic.paths[id]}]:[])
-    : path?[{id:selected,path}]:[];
+     : path&&canvasEditable?[{id:selected,path}]:[];
   const directMove=useVectorDirectMove({
     enabled:moveTool&&!newPath&&!busy&&!svgPending&&!viewport.hand&&moveTargets.length>0,
     targets:moveTargets,
@@ -244,8 +260,10 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
         if(!graphic||groupMoveSelection?.source!==graphic)return;
         const after=applyVectorGroupMove(graphic,groupIds,edits);
         if(!after)return;
-        dispatch({type:'update',apply:old=>old.graphic===graphic?{...old,graphic:after}:old});
-        setGroupMoveSelection({source:after,ids:groupIds});
+        const next=prepareArtworkEdit(graphic,after);
+        if(!next||next===graphic)return;
+        dispatch({type:'update',apply:old=>old.graphic===graphic?{...old,graphic:next}:old});
+        setGroupMoveSelection({source:next,ids:groupIds});
         return;
       }
       const edit=edits[0];
@@ -255,7 +273,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
     },
   });
   const directTransform=useVectorDirectTransform({
-    enabled:transformTool&&!busy&&!svgPending,path,
+    enabled:transformTool&&canvasEditable&&!busy&&!svgPending,path:canvasEditable?path:undefined,
     onCommit:(before,after)=>{
       setGraphic(g=>g&&g.paths[selected]===before?{...g,paths:g.paths.map((p,i)=>i===selected?after:p)}:g);
 
@@ -282,7 +300,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
         const path=old.graphic?.paths.length??0;
         if(path>=40)return old;
         const graphic=old.graphic?{...old.graphic,paths:[...old.graphic.paths,added]}:{title:'New vector graphic',paths:[added]};
-        return {graphic,selection:{path,node:0,contour:0}};
+        return {graphic:prepareArtworkEdit(old.graphic,graphic),selection:{path,node:0,contour:0}};
       }});
     },
     onExit:()=>{setCanvasTool('edit');setSnapGuides([]);},
@@ -298,8 +316,9 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
   const marqueePaths=useMemo(()=>marqueeTool?vectorGuideMarqueeCandidates(graphic):[],[graphic,marqueeTool]);
   const selectedMarquee=marqueeSelection&&marqueeSelection.source===graphic?marqueeSelection.ids:[];
   const groupPlan=marqueeTool?vectorGroupMovePlan(graphic,selectedMarquee):undefined;
+  const groupBlocked=Boolean(groupPlan?.ids.some(id=>graphic?.paths[id]?.locked));
   function startGroupMove(){
-    if(!graphic||!groupPlan||groupPlan.ids.length<2)return;
+    if(!graphic||!groupPlan||groupPlan.ids.length<2||groupBlocked)return;
     setGroupMoveSelection({source:graphic,ids:groupPlan.ids});
     setCanvasTool('groupMove');setSnapGuides([]);
   }
@@ -370,12 +389,13 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
           }} onKeyUp={event=>{if(transformTool)directTransform.keyUp(event);else if(shapeMode)shape.keyUp(event);else if(moveTool)directMove.keyUp(event);}} className="w-full max-h-[60vh] aspect-square bg-[#10141b] border border-white/15 rounded-lg touch-none"
           onPointerDown={event=>{if(pencilTool)pencil.down(event);else if(measureTool)measure.down(event);else if(marqueeTool)marquee.down(event);else if(shapeMode)shape.down(event);else if(activeCanvasTool==='pen')pen.down(event);}} onPointerLeave={()=>{if(measureTool)measure.leave();}}
           onPointerMove={event=>{if(viewport.move(event)||directTransform.move(event)||directMove.move(event)||busy)return;if(pencilTool){pencil.move(event);return;}if(measureTool){measure.move(event);return;}if(marqueeTool){marquee.move(event);return;}if(shapeMode){shape.move(event);return;}if(activeCanvasTool==='pen'){pen.move(event);return;}const m=drag.current,p=point(event);if(!m||!p)return;
+            if(!canvasEditable)return;
             if(m.kind==='node'||handleMode==='corner') {const next=m.kind==='node'?snapPoint(p,event.altKey,m.node):p;setGraphic(g=>g&&moveVectorPoint(g,selected,m.node,m.kind,next[0],next[1],contour));return;}
             if(path){const side=m.kind;pathAction(()=>editContour(moveVectorHandle({...path,nodes:editNodes},m.node,side,[p[0],p[1]],handleMode).nodes));}}}
           onPointerUp={event=>{if(viewport.end(event)||directTransform.up(event)||directMove.up(event)||marquee.up(event)||pencil.up(event))return;drag.current=null;finishGesture('drag',true);setSnapGuides([]);if(shapeMode)shape.up(event);else if(activeCanvasTool==='pen')pen.up(event);}} onPointerCancel={event=>{if(viewport.end(event)||directTransform.cancelPointer(event)||directMove.cancelPointer(event)||marquee.cancelPointer(event)||pencil.cancelPointer(event))return;drag.current=null;finishGesture('drag',false);setSnapGuides([]);if(shapeMode)shape.cancelPointer(event);else if(activeCanvasTool==='pen')pen.cancelPointer(event);}} onLostPointerCapture={event=>{if(viewport.end(event)||directTransform.cancelPointer(event)||directMove.cancelPointer(event)||marquee.cancelPointer(event)||pencil.cancelPointer(event))return;drag.current=null;finishGesture('drag',false);setSnapGuides([]);if(shapeMode)shape.cancelPointer(event);else if(activeCanvasTool==='pen')pen.cancelPointer(event);}}>
 
-          <defs>{graphic?.paths.map((p,i)=>p.gradient&&p.closed?<VectorGradientPaint key={`gradient-${i}`} id={`forge-g${i}`} gradient={p.gradient}/>:null)}
-            {graphic?.paths.map((staticPath,i)=>{
+          <defs>{visiblePaths.map(({path:p,index:i})=>p.gradient&&p.closed?<VectorGradientPaint key={`gradient-${i}`} id={`forge-g${i}`} gradient={p.gradient}/>:null)}
+            {visiblePaths.map(({path:staticPath,index:i})=>{
               const p=canvasPaintPath(staticPath,i);
               const id=`forge-effect-${i}`,effect=vectorPathEffect(p,id);
               return effect?.kind==='inner-lighting'?<VectorInnerLightingFilter key={`inner-lighting-${i}`} id={id} innerShadow={p.innerShadow}
@@ -386,11 +406,11 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
             })}
             {clipPlan?.definitions.map(c=><clipPath key={c.id} id={c.id} clipPathUnits="userSpaceOnUse"><path d={c.d} clipRule={c.rule}/></clipPath>)}
           </defs>
-          <g {...(graphic?.paths.some(p=>p.appearance?.blendMode!==undefined)?VECTOR_BLEND_ISOLATION_PROPS:{})}>
-            {graphic?.paths.map((staticPath,i)=>{
+          <g {...(visiblePaths.some(({path:p})=>p.appearance?.blendMode!==undefined)?VECTOR_BLEND_ISOLATION_PROPS:{})}>
+            {visiblePaths.map(({path:staticPath,index:i})=>{
               const p=canvasPaintPath(staticPath,i);
               const effect=vectorPathEffect(p,`forge-effect-${i}`);
-              const target=moveTool&&!viewport.hand&&!newPath&&(groupMoveTool?groupIds.includes(i):i===selected);
+              const target=moveTool&&!viewport.hand&&!newPath&&(groupMoveTool?groupIds.includes(i):i===selected&&canvasEditable);
               const maskHit=target&&!groupMoveTool&&clipSource&&!visibleVectorPaint(p);
               const fillRule=maskHit?(p.fillRule??graphic?.clips?.find(c=>c.source===i)?.rule):p.fillRule;
               const paint=p.paintStack&&!maskHit?<g clipPath={clipPlan?.references[i]}><VectorPaintLayers stack={p.paintStack} closed={p.closed} fillRule={p.fillRule}
@@ -434,9 +454,9 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
             unitsPerPixel={transformUnitsPerPixel} onStart={(event,mode)=>{directTransform.down(event,svg.current,mode);}}/>}
           {shape.preview&&<path data-vector-shape-draft d={pathData(shape.preview)} fill={shape.preview.fill} {...vectorStrokeProps(shape.preview)} opacity={.6} pointerEvents="none"/>}
           {shape.crosshair&&<circle cx={shape.crosshair.x} cy={shape.crosshair.y} r={5} stroke="#ffffff" fill="none" pointerEvents="none"/>}
-          {activeCanvasTool==='edit'&&markers.map(m=>m.kind==='node'?null:<line key={m.kind} x1={editNodes[m.node].x} y1={editNodes[m.node].y} x2={m.x} y2={m.y} stroke="#fff" strokeWidth={2} pointerEvents="none"/>)}
-          {(activeCanvasTool==='edit'||activeCanvasTool==='pen')&&markers.map(m=><circle key={m.node+m.kind} cx={m.x} cy={m.y} r={m.kind==='node'?13:10} fill={m.kind==='node'?'#66e0c2':'white'} stroke="#141820" strokeWidth={3}
-            aria-label={`Point ${m.node+1} ${m.kind}`} onPointerDown={event=>{if(activeCanvasTool!=='edit'||busy)return;event.stopPropagation();svg.current?.focus({preventScroll:true});beginGesture('drag');setActiveNode(m.node);drag.current=m;svg.current?.setPointerCapture(event.pointerId);}}/>)}
+          {canvasEditable&&activeCanvasTool==='edit'&&markers.map(m=>m.kind==='node'?null:<line key={m.kind} x1={editNodes[m.node].x} y1={editNodes[m.node].y} x2={m.x} y2={m.y} stroke="#fff" strokeWidth={2} pointerEvents="none"/>)}
+          {canvasEditable&&(activeCanvasTool==='edit'||activeCanvasTool==='pen')&&markers.map(m=><circle key={m.node+m.kind} cx={m.x} cy={m.y} r={m.kind==='node'?13:10} fill={m.kind==='node'?'#66e0c2':'white'} stroke="#141820" strokeWidth={3}
+            aria-label={`Point ${m.node+1} ${m.kind}`} onPointerDown={event=>{if(activeCanvasTool!=='edit'||busy||!canvasEditable)return;event.stopPropagation();svg.current?.focus({preventScroll:true});beginGesture('drag');setActiveNode(m.node);drag.current=m;svg.current?.setPointerCapture(event.pointerId);}}/>)}
         </svg>
         {measureTool?<VectorMeasureReadout measurement={measure.measurement} preview={measure.preview} onReset={measure.clear}/>:
          marqueeTool?<div className="mt-2 space-y-2 text-xs text-white/65" aria-label="Marquee selection">
@@ -446,7 +466,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
             {selectedMarquee.map(i=><button key={i} className={button} type="button" onClick={()=>{
               setSelected(i);setActiveContour(0);setActiveNode(0);setJoinChoice('');setCanvasTool('edit');
             }}>Edit {graphic?.paths[i].name}</button>)}
-            {groupPlan&&groupPlan.ids.length>=2&&<button className={button} type="button" onClick={startGroupMove}>
+            {groupPlan&&groupPlan.ids.length>=2&&<button className={button} type="button" onClick={startGroupMove} disabled={groupBlocked}>
               Move {groupPlan.ids.length} {groupPlan.added.length?'paths as linked group':'selected paths'}
             </button>}
             <button className={button} type="button" onClick={()=>setMarqueeSelection(null)}>Clear path selection</button>
@@ -481,7 +501,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
           {!newPath&&path&&<div className="flex flex-wrap gap-2">
             <button className={button} type="button" aria-pressed={transformTool} disabled={!directTransform.bounds}
               onClick={()=>chooseCanvasTool('transform')}>Rotate or scale on canvas</button>
-            <button className={button} type="button" aria-pressed={activeCanvasTool==='move'} onClick={()=>chooseCanvasTool('move')}>Move selected path on canvas</button>
+            <button className={button} type="button" aria-pressed={activeCanvasTool==='move'} disabled={!canvasEditable} onClick={()=>chooseCanvasTool('move')}>Move selected path on canvas</button>
           </div>}
           {!newPath&&<div className="flex flex-wrap gap-2">
             <button type="button" className={button} aria-pressed={shapeMode==='rectangle'} disabled={(graphic?.paths.length??0)>=40} onClick={()=>chooseCanvasTool('rectangle')}>Draw rectangle on canvas</button>
@@ -495,6 +515,12 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
           }}/>}
           {graphic&&path&&<>
             <label className="block text-sm">Path<select className={field} value={selected} disabled={newPath} onChange={e=>{setSelected(+e.target.value);setActiveNode(0);setJoinChoice('');}}>{graphic.paths.map((p,i)=><option key={i} value={i}>{p.name}</option>)}</select></label>
+            {!newPath&&<VectorPathOutlinePanel paths={graphic.paths} selected={selected}
+              onSelect={index=>{directMove.cancel();directTransform.cancel();setSelected(index);setActiveNode(0);setJoinChoice('');}} onFlag={toggleOutline}/>}
+            {path.locked&&!newPath&&<p role="status" className="text-xs text-white/65">This path is locked. Unlock it in the path outline to edit.</p>}
+            {path.hidden&&!newPath&&<p className="text-xs text-white/65">Hidden from paint and export; mask links are retained.</p>}
+            {!newPath&&<VectorGroupsPanel key={'groups-'+graphic.paths.length} graphic={graphic} onChange={setGraphic}/>}
+            <fieldset disabled={!pathEditable&&!newPath} className="min-w-0 space-y-2">
             {path.contours&&<div className="flex flex-wrap items-center gap-3 text-sm">
               <label>Contour <select aria-label="Vector contour" className={field} value={contour} onChange={e=>{setActiveContour(+e.target.value);setActiveNode(0);}}>
                 {rings.map((_,i)=><option key={i} value={i}>{i===0?'First contour':'Contour '+(i+1)}</option>)}
@@ -564,8 +590,8 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
                 <button className={button} type="button" disabled={editNodes.length<=(path.closed?3:2)} onClick={()=>{
                   editContour(editNodes.filter((_,i)=>i!==activeNode));setActiveNode(Math.max(0,activeNode-1));
                 }}>Delete anchor</button>
-                <button className={button} type="button" disabled={selected===graphic.paths.length-1} onClick={()=>{setGraphic(moveVectorPath(graphic,selected,1));setSelected(selected+1);}}>Bring forward</button>
-                <button className={button} type="button" disabled={selected===0} onClick={()=>{setGraphic(moveVectorPath(graphic,selected,-1));setSelected(selected-1);}}>Send backward</button>
+                <button className={button} type="button" disabled={!vectorPathEditable(graphic.paths[selected+1])} onClick={()=>commitGraphicAt(moveVectorPath(graphic,selected,1),selected+1)}>Bring forward</button>
+                <button className={button} type="button" disabled={!vectorPathEditable(graphic.paths[selected-1])} onClick={()=>commitGraphicAt(moveVectorPath(graphic,selected,-1),selected-1)}>Send backward</button>
               </div>
             </>}
             {!newPath&&<details className="text-sm border border-white/15 rounded-md p-2"><summary className="cursor-pointer">Path joins and handles</summary>
@@ -575,7 +601,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
               <button className={button} type="button" disabled={clipSource||Boolean(path.contours)} onClick={()=>pathAction(()=>{
                 editPath(path.closed?openVectorPathAt(path,activeNode):closeVectorPathAt(path,'start'));setActiveNode(0);
               })}>{path.closed?'Open at selected anchor':'Join ends to close'}</button>
-              {!relatedClip&&!path.closed&&graphic.paths.some((p,i)=>i!==selected&&!p.closed&&!isVectorClipLinked(graphic,i))&&<>
+              {!relatedClip&&!path.closed&&graphic.paths.some((p,i)=>i!==selected&&!p.closed&&vectorPathEditable(p)&&!isVectorClipLinked(graphic,i))&&<>
                 <label className="block mt-2">Join this end to<select className={field} value={joinChoice} onChange={e=>setJoinChoice(e.target.value)}>
                   <option value="">Choose another path</option>{graphic.paths.flatMap((p,i)=>i===selected||p.closed||isVectorClipLinked(graphic,i)?[]:[
                     <option key={i+'s'} value={i+':start'}>{p.name} · start</option>,
@@ -592,7 +618,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
               </>}
             </details>}
             {!newPath&&<VectorClipLinkPanel key={'clip-'+selected} graphic={graphic} target={selected}
-              disabled={busy||svgPending||Boolean(history.state.pending)||directMove.preview.length>0||Boolean(directTransform.preview||shape.preview)}
+              disabled={!pathEditable||busy||svgPending||Boolean(history.state.pending)||directMove.preview.length>0||Boolean(directTransform.preview||shape.preview)}
               onChange={(before,after)=>{dispatch({type:'update',apply:old=>old.graphic===before?{...old,graphic:after}:old});setAssetError('');}}/>}
             {!newPath&&!path.paintStack&&<VectorStrokeControls key={'stroke-'+selected} style={path.strokeStyle} width={path.width} onChange={strokeStyle=>editPath({strokeStyle})}/>}
             {!newPath&&!busy&&!svgPending&&<VectorArtboardArrangementPanel key={'arrange-'+selected+'-'+graphic.paths.length} graphic={graphic} activeIndex={selected} safeFrame={guide?.safe} onChange={setGraphic} onGhosts={setRepeatGhosts}/>}
@@ -615,6 +641,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
             {!newPath&&!relatedClip&&<VectorSymmetryPanel key={'symmetry-'+selected} graphic={graphic} index={selected} onApply={(next,index)=>{commitGraphicAt(replaceVectorPathsPreservingClips(graphic,next.paths),index);setJoinChoice('');}}/>}
             {!newPath&&<VectorPathRepairPanel key={'repair-'+selected} graphic={graphic} index={selected} onApply={(next,index)=>{commitGraphicAt(next,index);setJoinChoice('');}}/>}
             {!newPath&&graphic.paths.length>1&&<button className={button} type="button" onClick={()=>{commitGraphicAt(remapVectorClips(graphic,graphic.paths.flatMap((_,i)=>i===selected?[]:[i])),0);}}>Remove path</button>}
+            </fieldset>
           </>}
         </fieldset>
         <div className="space-y-2 border-t border-white/15 pt-3">
@@ -629,7 +656,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
         </div>
         {path&&!newPath&&<form className="space-y-2 border-t border-white/15 pt-3" onSubmit={e=>void generate(e,true)}>
           <label className="block text-sm">Change only {path.name}<textarea className={field} rows={2} maxLength={3000} required value={revisePrompt} disabled={busy} onChange={e=>setRevisePrompt(e.target.value)} placeholder="Make this part wider and leave the other parts alone"/></label>
-          <button type="submit" className={button} disabled={busy||relatedClip||Boolean(path.contours)||!model.trim()||!revisePrompt.trim()}>Revise selected path</button>
+          <button type="submit" className={button} disabled={busy||!pathEditable||relatedClip||Boolean(path.contours)||!model.trim()||!revisePrompt.trim()}>Revise selected path</button>
         </form>}
         <VectorForgeDocumentPanel graphic={graphic} onOpen={openCopy} disabled={busy||svgPending||newPath}/>
         <VectorForgeSvgExportPanel selectedPathIndex={selected} graphic={graphic} artboard={guide?.frame} disabled={busy||svgPending||newPath}/>

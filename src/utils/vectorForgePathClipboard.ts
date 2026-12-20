@@ -15,12 +15,13 @@ function checkSize(text:unknown):asserts text is string{
  if(typeof text!=='string'||text.length>VECTOR_PATH_CLIPBOARD_MAX_BYTES||new TextEncoder().encode(text).byteLength>VECTOR_PATH_CLIPBOARD_MAX_BYTES)
   throw Error('Copied path data must be 256 KiB or smaller.');
 }
+const omitPathId=({pathId:_id,locked:_lock,...path}:VectorPath)=>path;
 function makeFragment(paths:unknown,clips?:unknown):VectorPathClipboardFragment{
  if(!Array.isArray(paths)||paths.length<1||paths.length>VECTOR_PATH_CLIPBOARD_MAX_PATHS)
   throw Error(`Choose 1–${VECTOR_PATH_CLIPBOARD_MAX_PATHS} paths.`);
  // The native document validator owns allowed geometry, paint, stops and stroke schema.
  const checked=createKinoVectorDocument({title:'Copied paths',paths,clips:clips as VectorClip[]|undefined}).graphic;
- return {format:VECTOR_PATH_CLIPBOARD_FORMAT,version:VECTOR_PATH_CLIPBOARD_VERSION,paths:checked.paths,...(checked.clips?{clips:checked.clips}:{})};
+ return {format:VECTOR_PATH_CLIPBOARD_FORMAT,version:VECTOR_PATH_CLIPBOARD_VERSION,paths:checked.paths.map(omitPathId),...(checked.clips?{clips:checked.clips}:{})};
 }
 export function serializeVectorPathClipboard(graphic:VectorGraphic,selection:readonly number[]):string{
  if(!Array.isArray(selection)||selection.length<1||selection.length>VECTOR_PATH_CLIPBOARD_MAX_PATHS||

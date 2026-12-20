@@ -30,13 +30,13 @@ function checkStrokeStyle(raw:unknown){
  object(raw,['cap','join','dash','dashOffset','miterLimit','opacity'],'stroke style');
 }
 function checkGraphic(value:unknown):VectorGraphic{
- const row=object(value,['title','description','paths','clips'],'drawing');
+ const row=object(value,['title','description','paths','clips','groups'],'drawing');
  if(row.clips!==undefined){
   for(const clip of array(row.clips,0,40,'SVG clip links'))object(clip,['target','source','rule'],'SVG clip link');
  }
  const paths=array(row.paths,1,40,'drawing paths');
  const strokeFlags=paths.map(raw=>{
-  const p=object(raw,['name','closed','fill','stroke','width','nodes','gradient','strokeStyle','contours','fillRule','appearance','shadow','glow','paintStack','cornerRadius','innerShadow'],'path');
+  const p=object(raw,['name','closed','fill','stroke','width','nodes','gradient','strokeStyle','contours','fillRule','appearance','shadow','glow','paintStack','cornerRadius','innerShadow','pathId','hidden','locked'],'path');
   const rings=[array(p.nodes,2,48,'path points'),...(p.contours===undefined?[]:array(p.contours,1,7,'path contours').map(ring=>array(ring,3,48,'contour points')))];
   for(const node of rings.flat()){
    const part=object(node,['x','y','in','out'],'point');
@@ -69,6 +69,7 @@ function checkGraphic(value:unknown):VectorGraphic{
   if(p.glow!==undefined)object(p.glow,['mode','color','radius','opacity'],'path glow');
   return {stroke:p.strokeStyle!==undefined,contours:p.contours!==undefined,fillRule:p.fillRule!==undefined};
  });
+ if(row.groups!==undefined)for(const raw of array(row.groups,0,20,'path groups'))object(raw,['id','name','members'],'path group');
  const canonical=validateVectorGraphic(row);
  for(let i=0;i<strokeFlags.length;i++){
   if(strokeFlags[i].stroke&&(canonical.paths[i] as MaybeStyledPath).strokeStyle===undefined)

@@ -31,6 +31,7 @@ export function recoveryDrawing(graphic:VectorGraphic):VectorGraphic{
   ...(path.shadow===undefined?{}:{shadow:path.shadow}),
   ...(path.glow===undefined?{}:{glow:path.glow}),
   ...(path.innerShadow===undefined?{}:{innerShadow:path.innerShadow}),
+  ...(path.hidden?{hidden:true}:{}),...(path.locked?{locked:true}:{}),
  }));
  return createKinoVectorDocument({title:TITLE,paths,...(graphic.clips===undefined?{}:{clips:graphic.clips})}).graphic;
 }
@@ -49,7 +50,7 @@ export function parseVectorRecovery(raw:string|null):RecoveryRecord{
   if(typeof draft.capturedAt!=='number'||!Number.isSafeInteger(draft.capturedAt)||draft.capturedAt<0||draft.capturedAt>8.64e15)
    throw Error('Invalid capture time.');
   const {graphic}=parseKinoVectorDocument(JSON.stringify({format:KINOVECTOR_FORMAT,version:KINOVECTOR_VERSION,graphic:draft.graphic}));
-  if(graphic.title!==TITLE||graphic.description!==undefined||graphic.paths.some((path,i)=>path.name!==name(i)))
+  if(graphic.title!==TITLE||graphic.description!==undefined||graphic.groups!==undefined||graphic.paths.some((path,i)=>path.name!==name(i)||path.pathId!==undefined))
    throw Error('Unexpected drawing metadata.');
   return {version:1,enabled:true,draft:{capturedAt:draft.capturedAt,graphic}};
  }catch{throw Error('Stored recovery could not be validated. No drawing was restored or overwritten.');}

@@ -43,7 +43,7 @@ export function vectorPaintExtent(path:VectorPath,includeStroke=true){
  return {minX:minX-strokePad,maxX:maxX+strokePad,minY:minY-strokePad,maxY:maxY+strokePad};
 }
 export function visibleVectorPaint(path:VectorPath){
- if(path.appearance?.opacity===0)return false;
+ if(path.hidden||path.appearance?.opacity===0)return false;
  if(path.paintStack)return vectorPaintStackVisible(path.paintStack,path.closed);
  if(vectorStrokeVisible(path))return true;
  if(!path.closed)return false;

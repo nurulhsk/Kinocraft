@@ -27,7 +27,7 @@ export function vectorGroupMovePlan(graphic:VectorGraphic|undefined,ids:readonly
 /** Commit a complete linked batch or reject it; clip indexes and unselected paths are preserved. */
 export function applyVectorGroupMove(graphic:VectorGraphic,ids:readonly number[],edits:readonly VectorMoveEdit<number>[]):VectorGraphic|undefined{
   const plan=vectorGroupMovePlan(graphic,ids);
-  if(!plan||plan.added.length||plan.ids.length!==edits.length)return;
+  if(!plan||plan.added.length||plan.ids.length!==edits.length||plan.ids.some(id=>graphic.paths[id].locked))return;
   const expected=new Set(plan.ids);
   if(!edits.every(e=>expected.delete(e.id))||expected.size)return;
   const next=applyVectorMoveEdits(graphic.paths.map((path,id)=>({id,path})),edits);

@@ -2,6 +2,8 @@ import {validateVectorInnerShadow,type VectorInnerShadow} from './vectorInnerSha
 import {VECTOR_COMPOSITION_BRIEF,assertGeneratedArtwork,VectorCompositionError,vectorCompositionRetry} from './vectorComposition';
 import {validateVectorCornerRadius,vectorRoundedPathData} from './vectorCornerRadius';
 import {validateVectorPaintStack,vectorPaintStackSvg,type VectorPaintEntry} from './vectorPaintStack';
+import {readPathOutlineFields,visibleOutlineRows,type OutlineFields} from './vectorPathOutline';
+import {validateVectorGroups,type VectorGroup} from './vectorGroup';
 import {validateVectorPathAppearance,vectorPathAppearanceAttributes,VECTOR_BLEND_ISOLATION_ATTRIBUTES,type VectorPathAppearance} from './vectorPathAppearance';
 import {validateVectorShadow,type VectorShadow} from './vectorShadow';
 import {validateVectorGlow,type VectorGlow} from './vectorGlow';
@@ -17,8 +19,8 @@ export type VectorNode = { x:number; y:number; in?:[number,number]; out?:[number
 export type VectorFillRule='evenodd'|'nonzero';
 export const MAX_VECTOR_CONTOURS=8;
 export const MAX_VECTOR_COMPOUND_NODES=240;
-export type VectorPath = { name:string; nodes:VectorNode[]; contours?:VectorNode[][]; fillRule?:VectorFillRule; closed:boolean; fill:string; stroke:string; width:number; gradient?:VectorGradient; strokeStyle?:VectorStrokeStyle; appearance?:VectorPathAppearance; shadow?:VectorShadow; glow?:VectorGlow; paintStack?:VectorPaintEntry[]; cornerRadius?:number; innerShadow?:VectorInnerShadow };
-export type VectorGraphic = { title:string; description?:string; paths:VectorPath[]; clips?:VectorClip[] };
+export type VectorPath = OutlineFields & { name:string; nodes:VectorNode[]; contours?:VectorNode[][]; fillRule?:VectorFillRule; closed:boolean; fill:string; stroke:string; width:number; gradient?:VectorGradient; strokeStyle?:VectorStrokeStyle; appearance?:VectorPathAppearance; shadow?:VectorShadow; glow?:VectorGlow; paintStack?:VectorPaintEntry[]; cornerRadius?:number; innerShadow?:VectorInnerShadow };
+export type VectorGraphic = { title:string; description?:string; paths:VectorPath[]; clips?:VectorClip[]; groups?:VectorGroup[] };
 
 const color = /^(?:#[\da-f]{6}|none)$/i;
 const number = (v: unknown, min:number, max:number): number => {
@@ -77,13 +79,14 @@ export function validateVectorGraphic(value:unknown):VectorGraphic {
      });
      if(total>MAX_VECTOR_COMPOUND_NODES)throw new Error('Compound path has too many editable anchors.');
     }
-    return {name:name(p.name),closed:p.closed,gradient,...(strokeStyle?{strokeStyle}:{}),fill:!paintStack&&p.closed?paint(p.fill):'none',
+    return {...readPathOutlineFields(p),name:name(p.name),closed:p.closed,gradient,...(strokeStyle?{strokeStyle}:{}),fill:!paintStack&&p.closed?paint(p.fill):'none',
       stroke:paintStack?'none':paint(p.stroke),width:paintStack?0:number(p.width,0,80),nodes:p.nodes.map(readNode),...(contours?{contours}:{}),
       ...(p.fillRule?{fillRule:p.fillRule}:{}),...(appearance?{appearance}:{}),...(shadow?{shadow}:{}),...(glow?{glow}:{}),...(paintStack?{paintStack}:{}),...(innerShadow?{innerShadow}:{}),...(cornerRadius===undefined?{}:{cornerRadius})};
   });
   const clips=validateVectorClips(doc.clips,paths);
+  const groups=validateVectorGroups(paths,doc.groups);
   return {title:name(doc.title),...(doc.description===undefined?{}:{description:vectorMetadataText(doc.description,VECTOR_DESCRIPTION_MAX,'description')}),
-   paths,...(clips?{clips}:{})};
+   paths,...(clips?{clips}:{}),...(groups?{groups}:{})};
 }
 
 function contourData(nodes:VectorNode[],closed:boolean):string {
@@ -108,13 +111,14 @@ export function vectorSvg(graphic:VectorGraphic):string {
   const doc=validateVectorGraphic(graphic);
   const plan=vectorClipPlan(doc,'forge',pathData);
   const clipSources=new Set(doc.clips?.map(c=>c.source));
-  const defs=doc.paths.map((p,i)=>(p.gradient?vectorGradientSvg(p.gradient,`g${i}`):'')+vectorPathEffectSvg(p,`effect-${i}`)).join('')+vectorClipDefsSvg(plan);
+  const visible=visibleOutlineRows(doc.paths);
+  const defs=visible.map(({path:p,index:i})=>(p.gradient?vectorGradientSvg(p.gradient,`g${i}`):'')+vectorPathEffectSvg(p,`effect-${i}`)).join('')+vectorClipDefsSvg(plan);
   const clipAttribute=(i:number)=>plan.references[i]?' clip-path="'+plan.references[i]+'"':'';
   const onlyMask=(p:VectorPath,i:number)=>clipSources.has(i)&&!visibleVectorPaint(p);
   const title=(text:string)=>'<title>'+vectorEncodeSvgText(text,VECTOR_TITLE_MAX,'title')+'</title>';
   const description=doc.description===undefined?'':'<desc>'+vectorEncodeSvgText(doc.description,VECTOR_DESCRIPTION_MAX,'description')+'</desc>';
-  const isolate=doc.paths.some(p=>p.appearance?.blendMode!==undefined);
-  const paths=doc.paths.map((p,i)=>{
+  const isolate=visible.some(({path:p})=>p.appearance?.blendMode!==undefined);
+  const paths=visible.map(({path:p,index:i})=>{
    if(onlyMask(p,i))return '';
    const paint=p.paintStack?'<g'+clipAttribute(i)+'>'+title(p.name)+vectorPaintStackSvg(p.paintStack,p.closed,`g${i}-stack`,pathData(p),p.fillRule)+'</g>':`<path d="${pathData(p)}" fill="${p.gradient?`url(#g${i})`:p.fill}" ${vectorStrokeAttributes(p)}${fillRuleAttribute(p)}${clipAttribute(i)}>${title(p.name)}</path>`;
    const effect=vectorPathEffect(p,`effect-${i}`);

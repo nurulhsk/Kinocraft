@@ -93,3 +93,28 @@ test('composite preserves stack order, deduplicates the clip shape and retains i
  for(const invalid of [[],[0,0],[4],[1.5],[-1]])assert.throws(()=>compositeVectorExportGraphic(source,invalid));
  assert.throws(()=>compositeVectorExportGraphic({title:'Large',paths:Array(21).fill(unselected)},Array.from({length:21},(_,i)=>i)),/20 distinct/);
 });
+
+test('selected/composite export accepts native group metadata and keeps hidden paint-stack mask geometry',async()=>{
+ const {groupVectorPaths}=await import('./vectorGroup');
+ const {setOutlineFlag}=await import('./vectorPathOutline');
+ const {vectorSvg}=await import('./vectorForge');
+ const {createVectorSvgFile}=await import('./vectorForgeSvgExport');
+ const rectangle=(name:string,x:number,y:number,w:number,h:number):VectorPath=>({name,closed:true,fill:'none',stroke:'none',width:0,
+  nodes:[{x,y},{x:x+w,y},{x:x+w,y:y+h},{x,y:y+h}]});
+ const paint={...rectangle('Subject',100,100,600,600),paintStack:[{kind:'fill' as const,color:'#bc0033'}]};
+ const mask={...rectangle('Stencil',220,250,200,100),cornerRadius:18,paintStack:[{kind:'stroke' as const,stroke:'#00ee77',width:70}]};
+ const graphic=groupVectorPaths({title:'Project',paths:[paint,mask],clips:[{source:1,target:0,rule:'evenodd'}]},[0,1],'g1','Group');
+ const hidden=setOutlineFlag(graphic,graphic.paths[1].pathId!,'hidden',true);
+ for(const selected of [selectedVectorExportGraphic(hidden,0),compositeVectorExportGraphic(hidden,[0,1])]){
+  assert.equal(selected.groups,undefined);
+  const svg=vectorSvg(selected);
+  assert.match(svg,/<clipPath [^>]+><path d="[^"]* C /);
+  assert.equal(svg.match(/<clipPath [^>]+><path d="([^"]+)/)?.[1],vectorSvg(hidden).match(/<clipPath [^>]+><path d="([^"]+)/)?.[1]);
+  assert.match(svg,/#bc0033/);assert.doesNotMatch(svg,/#00ee77/);
+  const tight=createVectorSvgFile(selected,{mode:'tight',background:'transparent',longEdge:512});
+  assert.deepEqual(tight.frame,{x:220,y:250,width:200,height:100});
+ }
+ const whole=createVectorSvgFile(hidden,{mode:'tight',background:'transparent',longEdge:512});
+ assert.deepEqual(whole.frame,{x:220,y:250,width:200,height:100}); // mask stroke cannot enlarge crop
+ assert.throws(()=>selectedVectorExportGraphic(hidden,1),/Show the selected path/);
+});

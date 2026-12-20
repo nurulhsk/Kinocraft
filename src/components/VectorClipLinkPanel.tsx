@@ -25,6 +25,7 @@ export function VectorClipLinkPanel({graphic,target,onChange,disabled=false}:{
  const targetIsMask=Boolean(graphic.clips?.some(c=>c.source===target));
  const canMake=!disabled&&!targetIsMask&&sources.length>0;
  const chosen=source!==''&&sources.includes(Number(source));
+ const canHide=canMake&&chosen&&!graphic.paths[Number(source)]?.locked&&!graphic.paths[Number(source)]?.hidden;
  function invalidate(){setPending(undefined);setError('');setStatus('');}
  function preview(action:VectorClipEdit){
   invalidate();
@@ -47,7 +48,7 @@ export function VectorClipLinkPanel({graphic,target,onChange,disabled=false}:{
    <p className="text-xs text-white/65">Choose a closed layer. Only the selected artwork is clipped; the mask’s own paint stays unchanged by default.</p>
    <label className="block text-xs">Mask path
     <select aria-label="Mask path" className={select} disabled={!canMake} value={chosen?source:''} onChange={event=>{
-     invalidate();const value=event.target.value;setSource(value);
+     invalidate();setHide(false);const value=event.target.value;setSource(value);
      setRule(value===''?'nonzero':graphic.paths[Number(value)].fillRule??'nonzero');
     }}>
      <option value="">Choose a closed mask</option>
@@ -61,10 +62,10 @@ export function VectorClipLinkPanel({graphic,target,onChange,disabled=false}:{
     </select>
    </label>
    <label className="flex items-center gap-2 text-xs">
-    <input type="checkbox" checked={hide} disabled={!canMake||!chosen} onChange={event=>{invalidate();setHide(event.target.checked);}}/> Hide the mask’s own paint
+    <input type="checkbox" checked={hide&&canHide} disabled={!canHide} onChange={event=>{invalidate();setHide(event.target.checked);}}/> Hide the mask’s own paint
    </label>
    {hide&&<p className="text-xs text-white/65">Sets mask opacity to zero without deleting paint. Removing the link does not restore opacity; use Undo vector edit or Path appearance.</p>}
-   <button className={button} type="button" disabled={!canMake||!chosen} onClick={()=>preview({kind:'link',source:Number(source),rule,hideMaskPaint:hide})}>Preview clipping</button>
+   <button className={button} type="button" disabled={!canMake||!chosen} onClick={()=>preview({kind:'link',source:Number(source),rule,hideMaskPaint:hide&&canHide})}>Preview clipping</button>
   </>}
   {existing&&<button className={button} type="button" disabled={disabled} onClick={()=>preview({kind:'unlink'})}>Preview removing clip</button>}
   {draft&&<div className="space-y-2 rounded border border-white/15 p-2">

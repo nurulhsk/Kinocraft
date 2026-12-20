@@ -54,11 +54,11 @@ export function VectorForgeSvgExportPanel({graphic,artboard,selectedPathIndex,di
    </div>
    {scope==='composite'&&graphic&&<fieldset className="space-y-2" aria-label="Composite paths">
      <legend className="text-xs font-semibold">Paths to export together</legend>
-     <p className="text-xs text-white/65">One file in drawing order. Linked clip shapes stay hidden unless checked. Editing the drawing clears these choices.</p>
+     <p className="text-xs text-white/65">One file in drawing order. Hidden paths stay out of the export. Clip masks are kept for selected artwork. Editing the drawing clears these choices.</p>
      <div className="grid max-h-36 gap-1 overflow-auto">
       {graphic.paths.map((path,index)=><label key={index} className="text-xs">
-       <input type="checkbox" checked={chosen.includes(index)} disabled={!chosen.includes(index)&&chosen.length>=MAX_COMPOSITE_EXPORT_PATHS}
-        onChange={event=>setChoice({graphic,indices:event.target.checked?[...chosen,index]:chosen.filter(i=>i!==index)})}/> {index+1}. {path.name}
+       <input type="checkbox" checked={chosen.includes(index)} disabled={path.hidden||!chosen.includes(index)&&chosen.length>=MAX_COMPOSITE_EXPORT_PATHS}
+        onChange={event=>setChoice({graphic,indices:event.target.checked?[...chosen,index]:chosen.filter(i=>i!==index)})}/> {index+1}. {path.name}{path.hidden?' · Hidden':''}
       </label>)}
      </div>
      <div className="flex items-center gap-2"><output aria-live="polite" className="text-xs">{chosen.length} of {MAX_COMPOSITE_EXPORT_PATHS} paths chosen</output>

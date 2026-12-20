@@ -9,6 +9,7 @@ export function editableVectorMaskIndices(graphic:VectorGraphic,target:number):n
 
 /** Pure preview: changes are not committed until the caller accepts the returned snapshot. */
 export function previewVectorClipEdit(graphic:VectorGraphic,target:number,action:VectorClipEdit):VectorGraphic{
+ if(graphic.paths[target]?.locked)throw Error('Unlock the target path before editing its clip.');
  const existing=graphic.clips?.find(link=>link.target===target);
  if(action.kind==='unlink'){
   if(!existing)throw Error('This path has no clipping link to remove.');
@@ -18,7 +19,8 @@ export function previewVectorClipEdit(graphic:VectorGraphic,target:number,action
  }
  if(!editableVectorMaskIndices(graphic,target).includes(action.source))throw Error('Choose a different closed path that is not itself clipped.');
  const mask=graphic.paths[action.source];
- const hide=action.hideMaskPaint&&mask.appearance?.opacity!==0;
+ const hide=action.hideMaskPaint&&!mask.hidden&&mask.appearance?.opacity!==0;
+ if(hide&&mask.locked)throw Error('Unlock the mask before changing its paint.');
  if(existing?.source===action.source&&(existing.rule??'nonzero')===action.rule&&!hide)throw Error('The clipping link is already set this way.');
  let next=setVectorClip(graphic,target,action.source,action.rule);
  if(hide){
