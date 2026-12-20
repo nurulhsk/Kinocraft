@@ -9,7 +9,7 @@ export function VectorRecolorPanel<T extends RecolorArtwork>({graphic,onApply,re
   const [threshold,setThreshold]=useState(0);
   const [mode,setMode]=useState<RecolorMode>('replace');
   const [show,setShow]=useState(true);
-  const palette=useMemo(()=>vectorArtworkSwatches(graphic),[graphic]);
+  const palette=useMemo(()=>vectorArtworkSwatches(graphic,true),[graphic]);
   const source=palette.some(item=>item.color===swatch)?swatch:palette[0]?.color;
   const diff=useMemo(()=>source?previewVectorRecolor(graphic,{from:source,to:target,threshold,mode}):undefined,
     [graphic,source,target,threshold,mode]);
@@ -30,7 +30,7 @@ export function VectorRecolorPanel<T extends RecolorArtwork>({graphic,onApply,re
       {threshold>0&&<label>Matching shades <select value={mode} onChange={e=>setMode(e.target.value as RecolorMode)}>
         <option value="replace">Use replacement color</option><option value="shift">Keep shade differences</option>
       </select></label>}
-      <p className="text-xs">Applies to fills, strokes and gradient stops, including hidden paints. Opacity stays unchanged.</p>
+      <p className="text-xs">Only visible, unlocked paths are recolored. Opacity, lighting, and protected paths stay unchanged.</p>
       <button type="button" aria-pressed={show} onClick={()=>setShow(value=>!value)}>{show?'Hide preview':'Show preview'}</button>
       {show&&before&&after&&<div className="grid grid-cols-2 gap-2">
         <figure><img src={before} alt="Original artwork" className="w-full"/><figcaption>Before</figcaption></figure>

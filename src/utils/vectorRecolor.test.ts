@@ -57,3 +57,22 @@ test('returns the original object for no-op and rejects invalid input',()=>{
  assert.throws(()=>previewVectorRecolor(art,{from:'none',to:'#aabbcc'}),/swatches/);
  assert.throws(()=>previewVectorRecolor(art,{from:'#aabbcc',to:'#aabbcc',threshold:Infinity}),/similarity/);
 });
+
+test('Recolor on a shared color changes editable members and never previews locked or hidden paths',()=>{
+ const color='#bb5500';
+ const unlocked={fill:color,stroke:'none'};
+ const locked={fill:color,stroke:'#777777',locked:true};
+ const hidden={fill:color,stroke:'#88aa11',hidden:true};
+ const groups=[{id:'members',name:'One mixed group',members:['u','l','h']}];
+ const art={paths:[unlocked,locked,hidden],groups};
+ assert.deepEqual(vectorArtworkSwatches(art,true),[{color,count:1}]);
+ const next=previewVectorRecolor(art,{from:color,to:'#4455bb'});
+ assert.equal(next.changeCount,1);
+ assert.equal(next.pathCount,1);
+ assert.deepEqual(next.swatches,[{from:color,to:'#4455bb',count:1}]);
+ assert.equal(next.artwork.paths[0].fill,'#4455bb');
+ assert.equal(next.artwork.paths[1],locked);
+ assert.equal(next.artwork.paths[2],hidden);
+ assert.equal(next.artwork.groups,groups);
+ assert.equal(previewVectorRecolor({paths:[locked,hidden]},{from:color,to:'#4455bb'}).changeCount,0);
+});

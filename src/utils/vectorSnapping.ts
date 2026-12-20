@@ -1,13 +1,15 @@
 export type SnapPoint={x:number;y:number};
 export type SnapAnchor=SnapPoint&{pathIndex:number;nodeIndex:number};
 export type SnapMatrix={a:number;b:number;c:number;d:number};
-export type SnapSource='anchor'|'artboard'|'grid';
+export type SnapSource='anchor'|'artboard'|'safeArea'|'grid';
 export type SnapGuide={axis:'x'|'y';value:number;source:SnapSource;target?:SnapAnchor};
+export type SnapFrame={x:number;y:number;width:number;height:number};
 export type SnapOptions={
   matrix:SnapMatrix;
   anchors?:readonly SnapAnchor[];
   exclude?:Pick<SnapAnchor,'pathIndex'|'nodeIndex'>;
-  artboard?:boolean|{x:number;y:number;width:number;height:number};
+  artboard?:boolean|SnapFrame;
+  safeArea?:SnapFrame;
   existingAnchors?:boolean;
   grid?:false|number;
   bypass?:boolean;
@@ -15,7 +17,7 @@ export type SnapOptions={
   size?:number;
 };
 type Candidate=Omit<SnapGuide,'axis'>&{distance:number};
-const rank:Record<SnapSource,number>={anchor:0,artboard:1,grid:2};
+const rank:Record<SnapSource,number>={anchor:0,artboard:1,safeArea:2,grid:3};
 const EPSILON=1e-9;
 const number=(value:number)=>Number.isFinite(value);
 
@@ -45,6 +47,13 @@ function nearest(
     const extent=typeof frame==='object'?frame[axis==='x'?'width':'height']:size;
     if(number(origin)&&number(extent)&&extent>0)
       for(const value of [origin,origin+extent/2,origin+extent])consider(value,'artboard');
+  }
+  if(options.safeArea){
+    const origin=options.safeArea[axis],extent=options.safeArea[axis==='x'?'width':'height'];
+    if(number(origin)&&number(extent)&&extent>0){
+      consider(origin,'safeArea');
+      consider(origin+extent,'safeArea');
+    }
   }
   if (typeof options.grid==='number' && options.grid>0 && number(options.grid)){
     const units=current/options.grid, steps=Math.floor(size/options.grid);

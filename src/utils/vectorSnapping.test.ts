@@ -39,3 +39,23 @@ test('artboard can follow visible non-square frame rather than hidden canvas edg
   assert.deepEqual(snapVectorAnchor({x:104,y:674},{matrix:identity,artboard:frame}).point,{x:100,y:670});
   assert.deepEqual(snapVectorAnchor({x:3,y:3},{matrix:identity,artboard:frame}).guides,[]);
 });
+
+test('snaps to inner safe edges rather than an unrelated grid across artboard zoom',()=>{
+  const frame={x:100,y:220,width:800,height:450};
+  const safeArea={x:204,y:278.5,width:592,height:333};
+  const at=(x:number,y:number,scale:number)=>snapVectorAnchor({x,y},{matrix:{a:scale,b:0,c:0,d:scale},artboard:frame,safeArea,grid:50});
+  assert.deepEqual(at(205,610,2),{point:{x:204,y:611.5},guides:[
+    {axis:'x',value:204,source:'safeArea'},{axis:'y',value:611.5,source:'safeArea'},
+  ]});
+  assert.equal(at(208.01,570,2).point.x,208.01);
+  assert.equal(at(215,570,.5).point.x,204);
+});
+test('safe guide edges never duplicate frame or steal exact anchor ties, and bypass disables all',()=>{
+ const frame={x:100,y:220,width:800,height:450};
+ const same=snapVectorAnchor({x:100,y:220},{matrix:identity,artboard:frame,safeArea:frame});
+ assert.deepEqual(same.guides.map(g=>g.source),['artboard','artboard']);
+ const anchor={x:204,y:317,pathIndex:0,nodeIndex:0};
+ const opts={matrix:identity,artboard:frame,safeArea:{x:204,y:278.5,width:592,height:333},anchors:[anchor]};
+ assert.equal(snapVectorAnchor({x:204,y:290},opts).guides[0].source,'anchor');
+ assert.deepEqual(snapVectorAnchor({x:204,y:290},{...opts,bypass:true}).guides,[]);
+});

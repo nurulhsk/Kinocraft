@@ -5,6 +5,7 @@ export interface RecolorPath {
   fill:string; stroke:string; gradient?:VectorGradient;paintStack?:VectorPaintEntry[];locked?:boolean;hidden?:boolean;
 }
 export interface RecolorArtwork { paths:RecolorPath[] }
+const canRecolorPath=(path:RecolorPath)=>!path.locked&&!path.hidden;
 export type RecolorMode='replace'|'shift';
 export interface RecolorOptions { from:string;to:string;threshold?:number;mode?:RecolorMode }
 type Lab=[number,number,number];
@@ -92,7 +93,7 @@ function mapPath(path:RecolorPath,paint:(value:string)=>string):RecolorPath{
 export function vectorArtworkSwatches(art:RecolorArtwork,editableOnly=false):Array<{color:string;count:number}>{
   const counts=new Map<string,number>();
   for(const path of art.paths){
-    if(editableOnly&&(path.locked||path.hidden))continue;
+    if(editableOnly&&!canRecolorPath(path))continue;
     mapPath(path,value=>{
     if(HEX.test(value)){
       const key=value.toLowerCase();
@@ -115,7 +116,7 @@ export function previewVectorSwatchMap<T extends RecolorArtwork>(art:T, rows:rea
  }
  let pathCount=0,changeCount=0;
  const paths=mapStable(art.paths,path=>{
-  if(path.locked||path.hidden)return path;
+  if(!canRecolorPath(path))return path;
   const next=mapPath(path,value=>{
    const key=value.toLowerCase(),replacement=map.get(key);
    if(!replacement||replacement===key)return value;
@@ -140,6 +141,7 @@ export function previewVectorRecolor<T extends RecolorArtwork>(art:T, options:Re
   const evaluated=new Map<string,string>();
   let pathCount=0,changeCount=0;
   const paths=mapStable(art.paths,path=>{
+    if(!canRecolorPath(path))return path;
     const revised=mapPath(path,value=>{
       if(!HEX.test(value)||from===to)return value;
       const key=value.toLowerCase();

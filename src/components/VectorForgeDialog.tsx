@@ -157,7 +157,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
     const matrix=svg.current?.getScreenCTM();
     if(!matrix||!snap||bypass){setSnapGuides([]);return [raw[0],raw[1]];}
     const anchors=graphic?.paths.flatMap((path,pathIndex)=>path.hidden?[]:vectorContours(path).flat().map((node,i)=>({x:node.x,y:node.y,pathIndex,nodeIndex:i})))??[];
-    const result=snapVectorAnchor({x:raw[0],y:raw[1]},{matrix,anchors,artboard:guide?.frame??true,grid:50,exclude:nodeIndex===undefined?undefined:{pathIndex:selected,nodeIndex:rings.slice(0,contour).reduce((count,nodes)=>count+nodes.length,0)+nodeIndex}});
+    const result=snapVectorAnchor({x:raw[0],y:raw[1]},{matrix,anchors,artboard:guide?.frame??true,safeArea:guide?.safe,grid:50,exclude:nodeIndex===undefined?undefined:{pathIndex:selected,nodeIndex:rings.slice(0,contour).reduce((count,nodes)=>count+nodes.length,0)+nodeIndex}});
     setSnapGuides(result.guides);return [result.point.x,result.point.y];
   }
   const [error,setError]=useState('');
@@ -787,7 +787,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
                 setGraphic({...graphic,paths:[...graphic.paths,next]});setSelected(graphic.paths.length);setActiveNode(0);
               })}>Create offset copy</button>
             </details>}
-            {!newPath&&<VectorTransformPanel key={'transform-'+selected} graphic={graphic} pathIndex={selected} onChange={setGraphic}/>}
+            {!newPath&&<VectorTransformPanel key={'transform-'+selected} graphic={graphic} pathIndex={selected} disabled={busy||svgPending||!!history.state.pending} onChange={setGraphic}/>}
             {!newPath&&<VectorPathArcPanel key={'arc-'+selected} graphic={graphic} index={selected} onApply={(next,index)=>{setGraphic(next);setSelected(index);setActiveContour(0);setActiveNode(0);setJoinChoice('');}}/>}
             {!newPath&&<VectorBooleanPanel key={'boolean-'+selected} graphic={graphic} index={selected} onChange={(next,index)=>{setGraphic(next);setSelected(index);setActiveNode(0);}}/>}
             {!newPath&&relatedClip&&<p className="text-xs text-white/65">Mirror and radial copies are unavailable for linked artwork. Copy the path and mask together to preserve their link.</p>}
