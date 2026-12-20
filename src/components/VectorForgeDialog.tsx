@@ -1,3 +1,7 @@
+import { VectorForgePathClipboardPanel } from './VectorForgePathClipboardPanel';
+import { VectorPathRepairPanel } from './VectorPathRepairPanel';
+import { VectorArtboardArrangementPanel } from './VectorArtboardArrangementPanel';
+import type { RepeatGhost } from '../utils/vectorRepeat';
 import { VectorForgePngTracePanel } from './VectorForgePngTracePanel';
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, PointerEvent } from 'react';
@@ -45,6 +49,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
   const [model,setModel]=useState(()=>{try{return sessionStorage.getItem('kinocraft_vector_model')??'';}catch{return '';}});
   const [graphic,setGraphic]=useState(initial);
   const [selected,setSelected]=useState(0);
+  const [repeatGhosts,setRepeatGhosts]=useState<RepeatGhost[]>([]);
   const [activeNode,setActiveNode]=useState(0);
   const [activeContour,setActiveContour]=useState(0);
   const [pointUndo,setPointUndo]=useState<{index:number;before:VectorPath;after:VectorPath}|null>(null);
@@ -179,6 +184,9 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
             <rect {...guide.frame} stroke="#ffffff" strokeWidth={2} strokeDasharray="12 8"/>
             <rect {...guide.safe} stroke="#65e1c5" strokeWidth={2} strokeDasharray="6 6"/>
           </g>}
+          {!newPath&&repeatGhosts.length>0&&<g aria-label="Repeat draft outline" pointerEvents="none">
+            {repeatGhosts.map(g=><path key={`${g.row}:${g.column}`} d={pathData(g.path)} fill={g.path.closed?'#56d3f5':'none'} fillRule={g.path.fillRule} fillOpacity={.15} stroke="#56d3f5" strokeWidth={2} strokeDasharray="5 5" vectorEffect="non-scaling-stroke"/>)}
+          </g>}
           <VectorSnapGuides guides={snapGuides}/>
           {!newPath&&markers.map(m=>m.kind==='node'?null:<line key={m.kind} x1={editNodes[m.node].x} y1={editNodes[m.node].y} x2={m.x} y2={m.y} stroke="#fff" strokeWidth={2} pointerEvents="none"/>)}
           {markers.map(m=><circle key={m.node+m.kind} cx={m.x} cy={m.y} r={m.kind==='node'?13:10} fill={m.kind==='node'?'#66e0c2':'white'} stroke="#141820" strokeWidth={3}
@@ -287,6 +295,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
               </>}
             </details>}
             {!newPath&&<VectorStrokeControls key={'stroke-'+selected} style={path.strokeStyle} width={path.width} onChange={strokeStyle=>editPath({strokeStyle})}/>}
+            {!newPath&&!busy&&!svgPending&&<VectorArtboardArrangementPanel key={'arrange-'+selected+'-'+graphic.paths.length} graphic={graphic} activeIndex={selected} safeFrame={guide?.safe} onChange={setGraphic} onGhosts={setRepeatGhosts}/>}
             {!newPath&&<VectorLayoutPanel key={'layout-'+graphic.paths.length} graphic={graphic} activeIndex={selected} onChange={setGraphic}/>}
             {!newPath&&path.closed&&!path.contours&&path.nodes.every(n=>!n.in&&!n.out)&&<details className="text-sm border border-white/15 rounded-md p-2">
               <summary className="cursor-pointer">Offset flat outline</summary>
@@ -302,6 +311,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
             {!newPath&&<VectorTransformPanel key={'transform-'+selected} graphic={graphic} pathIndex={selected} onChange={setGraphic}/>}
             {!newPath&&<VectorPathArcPanel key={'arc-'+selected} graphic={graphic} index={selected} onApply={(next,index)=>{setGraphic(next);setSelected(index);setActiveContour(0);setActiveNode(0);setJoinChoice('');}}/>}
             {!newPath&&<VectorBooleanPanel key={'boolean-'+selected} graphic={graphic} index={selected} onChange={(next,index)=>{setGraphic(next);setSelected(index);setActiveNode(0);}}/>}
+            {!newPath&&<VectorPathRepairPanel key={'repair-'+selected} graphic={graphic} index={selected} onApply={(next,index)=>{setGraphic(next);setSelected(index);setActiveContour(0);setActiveNode(0);setJoinChoice('');}}/>}
             {!newPath&&graphic.paths.length>1&&<button className={button} type="button" onClick={()=>{setGraphic({...graphic,paths:graphic.paths.filter((_,i)=>i!==selected)});setSelected(0);setActiveNode(0);}}>Remove path</button>}
           </>}
         </fieldset>
@@ -310,6 +320,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
             onChange={event=>{const file=event.currentTarget.files?.[0];event.currentTarget.value='';if(file)void openSvg(file);}}/></label>
           <VectorForgePngTracePanel onOpen={openCopy} disabled={busy||svgPending||newPath}/>
           <VectorGraphicLibraryPanel graphic={graphic} onOpen={openCopy} disabled={busy||svgPending||newPath}/>
+          <VectorForgePathClipboardPanel graphic={graphic} selectedIndex={selected} disabled={busy||svgPending||newPath} onAppend={(next,first)=>{setGraphic(next);setSelected(first);setActiveContour(0);setActiveNode(0);setAlternatives([]);setRevisionUndo(null);setJoinChoice('');setAssetError('');}}/>
           <VectorForgePresetsPanel graphic={graphic} path={path} onChangePath={editPath} onGuide={setArtboard} disabled={busy||svgPending||newPath}/>
           {assetError&&<p className="text-sm text-red-300" role="alert">{assetError}</p>}
         </div>
