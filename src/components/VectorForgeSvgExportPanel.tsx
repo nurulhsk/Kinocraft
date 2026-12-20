@@ -1,3 +1,4 @@
+import { VectorForgeSpriteExport } from './VectorForgeSpriteExport';
 import { VectorForgePngExportButton } from './VectorForgePngExportButton';
 import {useMemo,useState} from 'react';
 import {compositeVectorExportGraphic,MAX_COMPOSITE_EXPORT_PATHS,selectedVectorExportGraphic} from '../utils/vectorSelectedExport';
@@ -64,6 +65,8 @@ export function VectorForgeSvgExportPanel({graphic,artboard,selectedPathIndex,di
      <div className="flex items-center gap-2"><output aria-live="polite" className="text-xs">{chosen.length} of {MAX_COMPOSITE_EXPORT_PATHS} paths chosen</output>
       <button type="button" className={button} disabled={!chosen.length} onClick={()=>setChoice({graphic,indices:[]})}>Clear choices</button></div>
     </fieldset>}
+   {scope==='composite'&&graphic&&<VectorForgeSpriteExport graphic={graphic} selected={chosen}
+    options={{mode,artboard,longEdge:Number(size),padding:padding===''?NaN:Number(padding),background:'transparent'}}/>}
    {scope==='selected'&&<p className="text-xs text-white/65">
     Exports the selected path with every compound contour. A linked clip is kept without painting the clip source. Blend effects can look different without other paths.
    </p>}
