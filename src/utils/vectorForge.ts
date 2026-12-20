@@ -1,3 +1,4 @@
+import {vectorDesignBriefInstruction,type VectorDesignBrief} from './vectorDesignBrief';
 import {validateVectorInnerShadow,type VectorInnerShadow} from './vectorInnerShadow';
 import {VECTOR_COMPOSITION_BRIEF,assertGeneratedArtwork,VectorCompositionError,vectorCompositionRetry} from './vectorComposition';
 import {validateVectorCornerRadius,vectorRoundedPathData} from './vectorCornerRadius';
@@ -183,7 +184,7 @@ export function replaceVectorPath(document:VectorGraphic,index:number,output:Vec
   return {...document,paths:document.paths.map((path,i)=>i===index?{...replacement,name:original.name}:path)};
 }
 
-export async function generateVectorGraphic(prompt:string, model:string, signal:AbortSignal, revision?:VectorRevision):Promise<VectorGraphic>{
+export async function generateVectorGraphic(prompt:string, model:string, signal:AbortSignal, revision?:VectorRevision, designBrief?:VectorDesignBrief):Promise<VectorGraphic>{
   if(!prompt.trim()||prompt.length>3000||!model.trim()||model.length>120) throw new Error('Enter a drawing description and the name of an installed local model.');
   const normalized=model.trim();
   if (!/^[a-z0-9][a-z0-9_./:-]*$/i.test(normalized) || /(?:^|[/:_-])cloud(?:$|[/:_-])/i.test(normalized)) {
@@ -204,6 +205,7 @@ export async function generateVectorGraphic(prompt:string, model:string, signal:
   }
   const target=revision?.graphic.paths[revision.index];
   if(revision&&(!Number.isInteger(revision.index)||!target))throw new Error('Select a path to revise.');
+  const layoutConstraints=!revision&&designBrief?'\n'+vectorDesignBriefInstruction(designBrief):'';
   const revisedSchema={...VECTOR_OUTPUT_SCHEMA,properties:{...VECTOR_OUTPUT_SCHEMA.properties,paths:{...VECTOR_OUTPUT_SCHEMA.properties.paths,maxItems:1}}};
   const context=target&&revision?JSON.stringify({
     instruction:prompt.trim(),
@@ -219,6 +221,7 @@ export async function generateVectorGraphic(prompt:string, model:string, signal:
       model:exact,format:target?revisedSchema:VECTOR_OUTPUT_SCHEMA,stream:false,options:{temperature:attempt ? .15 : .35,num_predict:target?3200:8000},
       messages:[{role:'system',content:VECTOR_SYSTEM_PROMPT+
         (target?'\nRevise ONLY the selected path supplied in the user data. Return exactly one path. Keep unaffected connections, placement and style unless the instruction explicitly requests a change. Neighbors are context only; never redraw or emit them.':'\n'+VECTOR_COMPOSITION_BRIEF)+
+        layoutConstraints+
         (correction?'\nCorrection for this retry: '+correction:'')},{role:'user',content:context}],
     })}).catch((e:unknown)=>{
       if(signal.aborted) throw e;

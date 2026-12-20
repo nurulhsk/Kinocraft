@@ -1,3 +1,6 @@
+import { VectorAppearanceCopyPanel } from './VectorAppearanceCopyPanel';
+import { VectorForgeBriefControls } from './VectorForgeBriefControls';
+import { DEFAULT_VECTOR_DESIGN_BRIEF } from '../utils/vectorDesignBrief';
 import { VectorInnerShadowControls } from './VectorInnerShadowControls';
 import { VectorInnerLightingFilter } from './VectorInnerLightingFilter';
 import { VectorCornerRadiusControls } from './VectorCornerRadiusControls';
@@ -79,6 +82,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
   const request=useRef<AbortController|null>(null);
   const drag=useRef<Marker|null>(null);
   const [prompt,setPrompt]=useState('');
+  const [designBrief,setDesignBrief]=useState(DEFAULT_VECTOR_DESIGN_BRIEF);
   const [treatment,setTreatment]=useState<VectorTreatment>('clean');
   const [compare,setCompare]=useState(false);
   const [alternatives,setAlternatives]=useState<{treatment:VectorTreatment;graphic:VectorGraphic}[]>([]);
@@ -212,7 +216,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
           if(controller.signal.aborted)break;
           setDraftStep(`Drawing treatment ${i+1} of 2…`);
           try{
-            const draft=await generateVectorGraphic(treatedVectorPrompt(prompt,style),model,controller.signal);
+            const draft=await generateVectorGraphic(treatedVectorPrompt(prompt,style),model,controller.signal,undefined,designBrief);
             if(!controller.signal.aborted&&!drafts.some(item=>vectorDataUrl(item.graphic)===vectorDataUrl(draft)))drafts.push({treatment:style,graphic:draft});
           }catch(e){if(!controller.signal.aborted)issues.push(e instanceof Error?e.message:'Drawing failed.');}
         }
@@ -224,7 +228,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
       }else{
         // Keep the default single drawing request compatible with the previous generator.
         const brief=treatment==='clean'?prompt:treatedVectorPrompt(prompt,treatment);
-        const result=await generateVectorGraphic(brief,model,controller.signal);
+        const result=await generateVectorGraphic(brief,model,controller.signal,undefined,designBrief);
         if(!controller.signal.aborted)openCopy(result);
       }
     }catch(e){
@@ -480,6 +484,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
           <p className="text-xs text-white/65">Local generation is a preview and requires an installed Ollama model. Nothing is sent to a cloud API.</p>
           <label className="block text-sm">Describe the graphic<textarea value={prompt} maxLength={3000} required onChange={e=>setPrompt(e.target.value)} className={field} rows={3} placeholder="A tall blue tank with a domed top, a narrow base, and two copper outlets"/></label>
           <label className="block text-sm">Installed local Ollama model<input value={model} maxLength={120} required onChange={e=>setModel(e.target.value)} className={field} placeholder="Enter the model name"/></label>
+          <VectorForgeBriefControls value={designBrief} onChange={setDesignBrief} disabled={busy}/>
           <label className="block text-sm">Drawing treatment<select className={field} value={treatment} disabled={busy} onChange={e=>setTreatment(e.target.value as VectorTreatment)}>
             {Object.entries(VECTOR_TREATMENTS).map(([key,style])=><option key={key} value={key}>{style.label}</option>)}
           </select></label>
@@ -556,6 +561,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
               <summary className="cursor-pointer">Corners</summary>
               <VectorCornerRadiusControls path={path} onChange={cornerRadius=>editPath({cornerRadius})}/>
             </details>}
+            {!newPath&&<VectorAppearanceCopyPanel graphic={graphic} index={selected} disabled={busy||svgPending} onApply={setGraphic}/>}
             {!newPath&&<details className="text-sm border border-white/15 rounded-md p-2">
               <summary className="cursor-pointer">Path appearance and lighting</summary>
               <VectorPathAppearanceControls appearance={path.appearance}
