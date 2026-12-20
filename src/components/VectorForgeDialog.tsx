@@ -1,3 +1,5 @@
+import {VectorComparisonViewport,VectorComparisonPreview} from './VectorTreatmentComparison';
+import {VectorCandidateStructure} from './VectorCandidateStructure';
 import {cancelVectorComparison,retryableVectorVariant,runVectorComparison,vectorComparisonSlots,type VariantState} from '../utils/vectorVariantComparison';
 import { VectorAppearanceCopyPanel } from './VectorAppearanceCopyPanel';
 import { VectorForgeBriefControls } from './VectorForgeBriefControls';
@@ -73,7 +75,7 @@ import { VectorSymmetryPanel } from './VectorSymmetryPanel';
 import { useVectorHistory } from './useVectorHistory';
 import type { VectorSelection } from '../utils/vectorHistory';
 import { VectorPathArcPanel } from './VectorPathArcPanel';
-import { generateVectorGraphic, validateVectorGraphic, replaceVectorContour, vectorContours, moveVectorPoint, moveVectorPath, pathData, splitVectorSegment, vectorDataUrl, type VectorGraphic, type VectorPath } from '../utils/vectorForge';
+import { generateVectorGraphic, validateVectorGraphic, replaceVectorContour, vectorContours, moveVectorPoint, moveVectorPath, pathData, splitVectorSegment, vectorDataUrl, type VectorGraphic, type VectorPath, type VectorGenerationPhase } from '../utils/vectorForge';
 
 type Marker = { node:number; kind:'node'|'in'|'out'; x:number; y:number };
 const button='rounded-md border border-white/20 px-3 py-2 text-sm hover:bg-white/10 disabled:opacity-40';
@@ -220,6 +222,17 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
       setError('');
     }else setError(reason);
   }
+  function reportGenerationPhase(controller:AbortController, subject:string){
+    return (phase:VectorGenerationPhase)=>{
+      if(!currentRequest(controller)||controller.signal.aborted)return;
+      switch(phase){
+        case 'connecting': setDraftStep(`Checking installed local model for ${subject}…`); break;
+        case 'drawing': setDraftStep(`Drawing ${subject}…`); break;
+        case 'validating': setDraftStep(`Checking editable artwork for ${subject}…`); break;
+        case 'correcting': setDraftStep(`The first response for ${subject} was not usable. Asking the local model to correct it…`); break;
+      }
+    };
+  }
   function beginGeneration(){
     const controller=new AbortController();
     request.current=controller;setBusy(true);setError('');
@@ -235,7 +248,8 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
     try{
       await runVectorComparison({
         slots:batch.slots,only,signal:controller.signal,
-        draw:(style,signal)=>generateVectorGraphic(treatedVectorPrompt(batch.brief,style),batch.model,signal,undefined,batch.designBrief),
+        draw:(style,signal)=>generateVectorGraphic(treatedVectorPrompt(batch.brief,style),batch.model,signal,undefined,batch.designBrief,
+          reportGenerationPhase(controller,VECTOR_TREATMENTS[style].label.toLowerCase())),
         identical:(a,b)=>{
           // Layer/title names do not make two visually equivalent alternatives distinct.
           const anonymous=(g:VectorGraphic)=>vectorDataUrl({...g,title:'Variant',description:undefined,
@@ -245,8 +259,6 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
         publish:next=>{
           if(request.current!==controller||comparison.current!==batch)return;
           batch.slots=next;setVariants(next);
-          const active=next.find(slot=>slot.kind==='running');
-          if(active)setDraftStep(`Drawing ${VECTOR_TREATMENTS[active.treatment].label.toLowerCase()}…`);
         },
       });
     }finally{finish();}
@@ -271,13 +283,15 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
     const {controller,finish}=beginGeneration();
     try{
       if(revise&&graphic&&path){
-        const result=await generateVectorGraphic(revisePrompt,model,controller.signal,{graphic,index:selected});
+        const result=await generateVectorGraphic(revisePrompt,model,controller.signal,{graphic,index:selected},undefined,
+          reportGenerationPhase(controller,'the selected path'));
         if(currentRequest(controller)&&!controller.signal.aborted){
           setGraphic(result);setActiveNode(0);
         }
       }else{
         const brief=treatment==='clean'?prompt:treatedVectorPrompt(prompt,treatment);
-        const result=await generateVectorGraphic(brief,model,controller.signal,undefined,designBrief);
+        const result=await generateVectorGraphic(brief,model,controller.signal,undefined,designBrief,
+          reportGenerationPhase(controller,'your illustration'));
         if(currentRequest(controller)&&!controller.signal.aborted)openCopy(result);
       }
     }catch(e){
@@ -570,19 +584,22 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
             {Object.entries(VECTOR_TREATMENTS).map(([key,style])=><option key={key} value={key}>{style.label}</option>)}
           </select></label>
           <label className="block text-sm"><input type="checkbox" checked={compare} onChange={e=>setCompare(e.target.checked)} disabled={busy}/> Compare two styles</label>
-          <button className={button} disabled={busy||svgPending} type="submit">{busy?(draftStep||'Drawing…'):compare?'Draw two alternatives':'Generate vector'}</button>
+          <button className={button} disabled={busy||svgPending} type="submit">{busy?'Drawing…':compare?'Draw two alternatives':'Generate vector'}</button>
           {busy&&<button className={button} type="button" onClick={()=>cancelGeneration()}>Cancel drawing</button>}
+          <p aria-live="polite" aria-atomic="true" className="text-xs text-white/75">{draftStep}</p>
           {error&&<p role="alert" className="text-sm text-red-300">{error}</p>}
         </form>
         {variants.length>0&&<section aria-label="Drawing alternatives" className="space-y-2">
           <p className="text-sm">Your current drawing stays unchanged until you use an alternative.</p>
-          <div className="grid grid-cols-2 gap-2">{variants.map(slot=>{
+          <VectorComparisonViewport disabled={!variants.some(slot=>slot.kind==='ready')}>
+<div className="grid grid-cols-2 gap-2">{variants.map(slot=>{
             const label=VECTOR_TREATMENTS[slot.treatment].label;
             return <div key={slot.treatment} className="space-y-2 rounded-md border border-white/15 p-2">
-              {slot.kind==='ready'?<button className={button} type="button" onClick={()=>{cancelGeneration();openCopy(slot.artwork);}}>
-                <img className="w-full aspect-square object-contain" alt="" src={vectorDataUrl(slot.artwork)}/>
-                Use {label}
-              </button>:<>
+              {slot.kind==='ready'?<>
+                <VectorComparisonPreview graphic={slot.artwork} label={label}/>
+                <VectorCandidateStructure graphic={slot.artwork} label={label}/>
+                <button className={button} type="button" onClick={()=>{cancelGeneration();openCopy(slot.artwork);}}>Use {label}
+              </button></>:<>
                 <p className="text-sm">{label}</p>
                 <p className="text-xs text-white/65" role="status">{slot.kind==='queued'?'Waiting…':slot.kind==='running'?'Drawing…':
                   slot.kind==='duplicate'?'This matched the other drawing.':slot.kind==='cancelled'?'Stopped.':'Could not finish this drawing.'}</p>
@@ -591,6 +608,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
               </>}
             </div>;
           })}</div>
+          </VectorComparisonViewport>
           <button className={button} type="button" onClick={()=>{cancelGeneration();clearComparison();}}>Keep current drawing</button>
         </section>}
         <fieldset disabled={busy||svgPending} className="space-y-2 border-t border-white/15 pt-3">

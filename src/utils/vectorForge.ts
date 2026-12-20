@@ -184,12 +184,21 @@ export function replaceVectorPath(document:VectorGraphic,index:number,output:Vec
   return {...document,paths:document.paths.map((path,i)=>i===index?{...replacement,name:original.name}:path)};
 }
 
-export async function generateVectorGraphic(prompt:string, model:string, signal:AbortSignal, revision?:VectorRevision, designBrief?:VectorDesignBrief):Promise<VectorGraphic>{
+export type VectorGenerationPhase='connecting'|'drawing'|'validating'|'correcting';
+
+export async function generateVectorGraphic(prompt:string, model:string, signal:AbortSignal, revision?:VectorRevision,
+  designBrief?:VectorDesignBrief, onPhase?:(phase:VectorGenerationPhase)=>void):Promise<VectorGraphic>{
+  const publish=(phase:VectorGenerationPhase)=>{
+    signal.throwIfAborted();
+    onPhase?.(phase);
+    signal.throwIfAborted();
+  };
   if(!prompt.trim()||prompt.length>3000||!model.trim()||model.length>120) throw new Error('Enter a drawing description and the name of an installed local model.');
   const normalized=model.trim();
   if (!/^[a-z0-9][a-z0-9_./:-]*$/i.test(normalized) || /(?:^|[/:_-])cloud(?:$|[/:_-])/i.test(normalized)) {
     throw new Error('Choose an installed offline model, not an Ollama cloud model.');
   }
+  publish('connecting');
   const installed=await fetch('http://localhost:11434/api/tags',{
     credentials:'omit',redirect:'error',signal,
   }).catch((e:unknown)=>{
@@ -217,6 +226,7 @@ export async function generateVectorGraphic(prompt:string, model:string, signal:
   }):prompt.trim();
   let correction="";
   for(let attempt=0;attempt<2;attempt++){
+    publish(attempt===0?'drawing':'correcting');
     const response=await fetch('http://localhost:11434/api/chat',{method:'POST',credentials:'omit',redirect:'error',signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({
       model:exact,format:target?revisedSchema:VECTOR_OUTPUT_SCHEMA,stream:false,options:{temperature:attempt ? .15 : .35,num_predict:target?3200:8000},
       messages:[{role:'system',content:VECTOR_SYSTEM_PROMPT+
@@ -229,6 +239,7 @@ export async function generateVectorGraphic(prompt:string, model:string, signal:
     });
     if(!response.ok) throw new Error('Local model request failed (HTTP '+response.status+'). Check the installed model name.');
     const result=await response.json() as {message?:{content?:string}};
+    publish('validating');
     try {
       const output=readGeneratedDrawing(result.message?.content,revision?.index===undefined?18:.01);
       return revision ? replaceVectorPath(revision.graphic,revision.index,output) : output;
