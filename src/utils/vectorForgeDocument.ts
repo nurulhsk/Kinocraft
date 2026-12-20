@@ -18,11 +18,12 @@ function array(value:unknown,min:number,max:number,label:string):unknown[]{
  return value;
 }
 function checkGraphic(value:unknown):VectorGraphic{
- const row=object(value,['title','paths'],'drawing');
+ const row=object(value,['title','description','paths'],'drawing');
  const paths=array(row.paths,1,40,'drawing paths');
  const strokeFlags=paths.map(raw=>{
-  const p=object(raw,['name','closed','fill','stroke','width','nodes','gradient','strokeStyle'],'path');
-  for(const node of array(p.nodes,2,48,'path points')){
+  const p=object(raw,['name','closed','fill','stroke','width','nodes','gradient','strokeStyle','contours','fillRule'],'path');
+  const rings=[array(p.nodes,2,48,'path points'),...(p.contours===undefined?[]:array(p.contours,1,7,'path contours').map(ring=>array(ring,3,48,'contour points')))];
+  for(const node of rings.flat()){
    const part=object(node,['x','y','in','out'],'point');
    if(part.in!==undefined)array(part.in,2,2,'incoming handle');
    if(part.out!==undefined)array(part.out,2,2,'outgoing handle');
@@ -39,12 +40,13 @@ function checkGraphic(value:unknown):VectorGraphic{
    }
   }
   if(p.strokeStyle!==undefined)object(p.strokeStyle,['cap','join','dash','dashOffset','miterLimit','opacity'],'stroke style');
-  return p.strokeStyle!==undefined;
+  return {stroke:p.strokeStyle!==undefined,contours:p.contours!==undefined,fillRule:p.fillRule!==undefined};
  });
  const canonical=validateVectorGraphic(row);
  for(let i=0;i<strokeFlags.length;i++){
-  if(strokeFlags[i]&&(canonical.paths[i] as MaybeStyledPath).strokeStyle===undefined)
+  if(strokeFlags[i].stroke&&(canonical.paths[i] as MaybeStyledPath).strokeStyle===undefined)
    throw Error('This version of Vector Forge does not support the file’s stroke settings. Open in a newer version to avoid losing them.');
+  if((strokeFlags[i].contours&&!canonical.paths[i].contours)||(strokeFlags[i].fillRule&&!canonical.paths[i].fillRule))throw Error('This file needs compound path support.');
  }
  return canonical;
 }

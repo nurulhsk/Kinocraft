@@ -6,7 +6,7 @@ export function VectorBooleanPanel({graphic,index,onChange}:{graphic:VectorGraph
   const [other,setOther]=useState('');
   const [error,setError]=useState('');
   const selected=graphic.paths[index];
-  const eligible=(p?:VectorPath)=>Boolean(p?.closed&&p.nodes.length>=3&&p.nodes.every(n=>!n.in&&!n.out));
+  const eligible=(p?:VectorPath)=>Boolean(p?.closed&&!p.contours&&p.nodes.length>=3&&p.nodes.every(n=>!n.in&&!n.out));
   const choices=graphic.paths.flatMap((p,i)=>i!==index&&eligible(p)?[{p,i}]:[]);
   if(!selected||!eligible(selected)||!choices.length)return null;
   function apply(op:VectorBooleanOperation){

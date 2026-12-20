@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {importSvgToVectorGraphic} from './vectorSvgImport';
-import {moveVectorPoint,vectorSvg} from './vectorForge';
+import {moveVectorPoint,validateVectorGraphic,vectorSvg} from './vectorForge';
 
 const wrap=(text:string,attrs='viewBox="0 0 100 100"')=>'<svg '+attrs+'>'+text+'</svg>';
 test('imports straight, relative, repeated, and closed commands as editor nodes',()=>{
@@ -27,22 +27,22 @@ test('converts SVG quarter-turn and radius-zero arcs into editable segments',()=
  assert.equal(p.nodes[2].in,undefined);
 });
 test('letterboxes shifted non-square viewBox, inherits paint, and supports basic shapes',()=>{
- const input='<g fill="rgb(1, 2, 3)" stroke="#fc0" stroke-width="2"><rect x="-10" width="10" height="10"/><circle cx="0" cy="10" r="5"/><ellipse cx="10" cy="10" rx="4" ry="2"/><line x1="-10" x2="25" y1="1" y2="1"/><polygon points="0,0 2,1 3,5"/></g>';
+ const input='<g fill="rgb(1, 2, 3)" stroke="#fc0" stroke-width="2"><rect x="-10" y="4" width="10" height="10"/><circle cx="0" cy="10" r="5"/><ellipse cx="10" cy="10" rx="4" ry="2"/><line x1="-10" x2="25" y1="4" y2="4"/><polygon points="0,4 2,5 3,7"/></g>';
  const d=importSvgToVectorGraphic(wrap(input,'xmlns="http://www.w3.org/2000/svg" viewBox="-10 0 50 20"'),'Sketch');
  assert.equal(d.title,'Sketch');assert.equal(d.paths.length,5);
- assert.deepEqual(d.paths[0].nodes[0],{x:0,y:300});assert.equal(d.paths[0].fill,'#010203');assert.equal(d.paths[0].stroke,'#ffcc00');assert.equal(d.paths[0].width,40);
+ assert.deepEqual(d.paths[0].nodes[0],{x:0,y:380});assert.equal(d.paths[0].fill,'#010203');assert.equal(d.paths[0].stroke,'#ffcc00');assert.equal(d.paths[0].width,40);
  assert.equal(d.paths[3].fill,'none');
 });
 test('rejects external references, event handlers, script, styles, entities and nested svg',()=>{
  for(const input of [
   '<script>bad()</script>','<image href="https://example.org/x"/>','<g onload="bad()"/>',
-  '<path d="M1 1H5V5Z" fill="url(https://example.org/x)"/>','<path d="M1 1H5V5Z" style="fill:red"/>',
+  '<path d="M1 1H5V5Z" fill="url(https://example.org/x)"/>','<path d="M1 1H5V5Z" style="filter:none"/>',
   '<foreignObject/>','<g id="&#x41;"/>','<svg xmlns="https://example.org"/>','</g>','<g id="a" id="b"/>',
  ])assert.throws(()=>importSvgToVectorGraphic(wrap(input)),/SVG import/);
  assert.throws(()=>importSvgToVectorGraphic('<!DOCTYPE svg SYSTEM "file:///etc/passwd">'+wrap('<rect width="5" height="5"/>')),/SVG import/);
 });
 test('fails closed on unsupported topology, clipping and oversized input',()=>{
- for(const d of ['M1 1 H50 V50 Z M2 2 H8 V8 Z','M-1 5 H25 V50 Z','M1 1, H5 V5 Z','M1 1 Q2 2','M1 1 A5 5 0 2 0 9 9']){
+ for(const d of ['M1 1 H50 V50 Z M2 2 H8 V8','M-1 5 H25 V50 Z','M1 1, H5 V5 Z','M1 1 Q2 2','M1 1 A5 5 0 2 0 9 9']){
   assert.throws(()=>importSvgToVectorGraphic(wrap('<path d="'+d+'"/>')));
  }
  assert.throws(()=>importSvgToVectorGraphic(wrap('<rect transform="rotate(10)" width="10" height="10"/>')),/outside/);
@@ -137,4 +137,141 @@ test('rejects stroke paint injection, unsupported stroke styles and nonvisible s
   assert.throws(()=>importSvgToVectorGraphic(wrap('<path fill="none" d="M10 10L50 50" stroke="red" '+attrs+'/>')));
  const solid=importSvgToVectorGraphic(wrap('<path fill="none" d="M10 10L50 50" stroke="red" stroke-dasharray="0 0"/>'));
  assert.equal(solid.paths[0].strokeStyle?.dash,undefined);
+});
+
+test('round-trips Unicode document title, description, and stable layer labels as escaped text',()=>{
+ const title='বাংলা & <Desk> "A"';
+ const description='A real reference image.\nLiteral: &lt;script&gt; <script>alert(2)</script>';
+ const d={title,description,paths:[
+  {name:'পাতা <1> & বাসা',closed:true,nodes:[{x:90,y:90},{x:900,y:90},{x:900,y:900}],fill:'#11aaff',stroke:'none',width:0},
+  {name:'Another "part"',closed:false,nodes:[{x:50,y:20},{x:850,y:820}],fill:'none',stroke:'#ff8800',width:4},
+ ]};
+ const svg=vectorSvg(d);
+ assert.ok(svg.includes('<title>বাংলা &amp; &lt;Desk&gt; &quot;A&quot;</title>'));
+ assert.ok(svg.includes('&amp;lt;script&amp;gt; &lt;script&gt;alert(2)&lt;/script&gt;'));
+ assert.ok(!svg.includes('<script>'));
+ const imported=importSvgToVectorGraphic(svg,'fallback-from-filename');
+ assert.equal(imported.title,title);
+ assert.equal(imported.description,description);
+ assert.deepEqual(imported.paths.map(p=>p.name),d.paths.map(p=>p.name));
+ assert.equal(vectorSvg(imported),svg);
+});
+
+test('element title wins over ID; missing layer names use collision-free friendly fallbacks',()=>{
+ const svg=wrap('<rect width="5" height="5"><title>Rect 1</title></rect><rect width="5" height="5"/><line id="shield-edge" stroke="red" x2="20"/><rect id="my-rect" width="8" height="8"><title>Panel &apos;A&apos;</title></rect><rect width="5" height="5"/>');
+ const imported=importSvgToVectorGraphic(svg,'fallback');
+ assert.equal(imported.title,'fallback');
+ assert.deepEqual(imported.paths.map(p=>p.name),['Rect 1','Rect 2','shield-edge',"Panel 'A'",'Rect 3']);
+});
+
+test('only bounded title and descriptor text is accepted; markup and entity expansion are rejected',()=>{
+ for(const metadata of ['<title><script>alert(1)</script></title>','<title onmouseover="bad()">Name</title>',
+  '<title>&unknown;</title>','<title>&#x41;</title>','<title>bad\u0000name</title>','<title>A</title><title>B</title>',
+  '<desc>A</desc><desc>B</desc>','<desc>'+('x'.repeat(501))+'</desc>','<g><title>Unsupported group metadata</title></g>']){
+  assert.throws(()=>importSvgToVectorGraphic(wrap(metadata+'<rect width="5" height="5"/>')));
+ }
+ const probe=importSvgToVectorGraphic(wrap('<title>&amp;lt;</title><rect width="5" height="5"/>'));
+ assert.equal(probe.title,'&lt;');
+});
+
+test('one compound layer preserves same-direction even–odd holes and independent cubic editing',()=>{
+ const svg=wrap('<g fill-rule="evenodd"><path d="M10 10H90V90H10Z M35 35 C40 20 55 20 60 35 V65 H35Z" fill="#aabbcc" stroke="#fedcba"/></g>');
+ const doc=importSvgToVectorGraphic(svg);
+ const p=doc.paths[0];
+ assert.equal(doc.paths.length,1);
+ assert.equal(p.contours?.length,1);
+ assert.equal(p.fillRule,'evenodd');
+ assert.deepEqual(p.contours?.[0][0].out,[400,200]);
+ const moved=moveVectorPoint(doc,0,0,'node',360,370,1);
+ assert.deepEqual(moved.paths[0].nodes,p.nodes);
+ assert.deepEqual(moved.paths[0].contours?.[0][0],{x:360,y:370,in:undefined,out:[410,220]});
+ const output=vectorSvg(moved);
+ assert.match(output,/fill-rule="evenodd"/);
+ assert.equal((output.match(/<path /g)??[]).length,1);
+ assert.match(output,/Z M 360 370 C /);
+ assert.deepEqual(importSvgToVectorGraphic(output),validateVectorGraphic(moved));
+});
+test('preserves nonzero winding and compound geometry caps, rejects mixed open/closed fills',()=>{
+ const d='M2 2H90V90H2Z M30 30V70H70V30Z M40 40H60V60H40Z';
+ const doc=importSvgToVectorGraphic(wrap('<path fill-rule="nonzero" d="'+d+'"/>'));
+ assert.equal(doc.paths[0].fillRule,'nonzero');
+ assert.deepEqual(doc.paths[0].contours?.[0].map(p=>[p.x,p.y]),[[300,300],[300,700],[700,700],[700,300]]);
+ assert.equal(doc.paths[0].contours?.length,2);
+ assert.throws(()=>importSvgToVectorGraphic(wrap('<path d="'+d+' M20 20H40V55"/>')),/explicitly closed/);
+ assert.throws(()=>importSvgToVectorGraphic(wrap('<path d="'+('M20 20H40V55Z '.repeat(9))+'"/>')),/8 editable contours/);
+ assert.throws(()=>importSvgToVectorGraphic(wrap('<path fill-rule="unknown" d="'+d+'"/>')),/fill rule/);
+});
+
+test('allowlisted CSS overrides SVG presentation attributes, inherits through groups, and preserves editable paint',()=>{
+ const source=wrap('<g fill="#ff0000" stroke="#ffffff" style="FILL: rgb(0, 12, 20); stroke: #f00; stroke-width: 2; stroke-linecap: square; stroke-opacity: 40%;"><rect width="20" height="20" fill="blue" stroke-opacity="50%" style="fill: #abc; stroke-opacity: .75; fill: #234567"/><rect x="40" width="20" height="20"/></g>');
+ const d=importSvgToVectorGraphic(source);
+ assert.deepEqual(d.paths.map(p=>[p.fill,p.stroke,p.width,p.strokeStyle?.cap,p.strokeStyle?.opacity]),[
+  ['#234567','#ff0000',20,'square',.75],['#000c14','#ff0000',20,'square',.4],
+ ]);
+ assert.doesNotMatch(vectorSvg(d),/style=/);
+});
+
+test('allowlisted inline paint can style gradient stops and preserve SVG winding',()=>{
+ const d=importSvgToVectorGraphic(wrap('<defs><linearGradient id="gr"><stop offset="0" stop-color="red" style="stop-color: rgb(0, 0, 255); stop-opacity: 60%;"/><stop offset="1" style="stop-color: #f00"/></linearGradient></defs><path style="fill-rule: evenodd" fill="url(#gr)" d="M10 10H90V90H10Z M30 30H70V70H30Z"/>'));
+ assert.equal(d.paths[0].fillRule,'evenodd');
+ assert.equal(d.paths[0].contours?.length,1);
+ assert.deepEqual(d.paths[0].gradient,{kind:'linear',angle:0,stops:[{color:'#0000ff',offset:0,opacity:.6},{color:'#ff0000',offset:1}]});
+});
+
+test('rejects CSS URLs even in overridden declarations or as local references; no general stylesheets',()=>{
+ for(const css of [
+  'fill: url(https://bad.test/a); fill: red',
+  'fill: url(#safe)',
+  'fill: u\\72l(https://bad.test)',
+  'fill: u/**/rl(#safe)',
+  'fill: var(--brand)',
+  'fill: red!important',
+  'stroke: rgba(1,2,3,.5)',
+  'stroke-width: calc(2px + 1px)',
+  'font-family: local',
+  'stroke: #abc; background: red',
+  '@import "https://bad.test"',
+  'fill: red; unknown: x; fill: red',
+  'fill-Rule: invalid',
+  'stop-color: red',
+ ])assert.throws(()=>importSvgToVectorGraphic(wrap("<rect width='20' height='20' style='"+css+"'/>")));
+ assert.throws(()=>importSvgToVectorGraphic(wrap('<style>path{fill:red}</style><path d="M10 10 H20 V20 Z"/>')));
+ assert.throws(()=>importSvgToVectorGraphic(wrap('<rect style="fill:red" style="fill:blue" width="10" height="10"/>')),/duplicate/);
+});
+
+test('physical SVG viewport and viewBox preserve meet alignment without stretching the editable shapes',()=>{
+ const rect='<rect x="10" y="20" width="20" height="15"/>';
+ const options='width="200px" height="100" viewBox="0 0 100 100"';
+ const a=importSvgToVectorGraphic(wrap(rect,options));
+ const b=importSvgToVectorGraphic(wrap(rect,options+' preserveAspectRatio="xMaxYMin meet"'));
+ const c=importSvgToVectorGraphic(wrap(rect,options+' preserveAspectRatio="xMinYMax"'));
+ assert.deepEqual(a.paths[0].nodes[0],{x:300,y:350});
+ assert.deepEqual(a.paths[0].nodes[2],{x:400,y:425});
+ assert.deepEqual(b.paths[0].nodes[0],{x:550,y:350});
+ assert.deepEqual(c.paths[0].nodes[0],{x:50,y:350});
+ const intrinsic=importSvgToVectorGraphic(wrap(rect,'width="200" viewBox="0 0 100 100"'));
+ assert.deepEqual(intrinsic.paths[0].nodes[0],{x:100,y:200});
+});
+
+test('none and visible slice map correctly; clip-dependent shapes and nonuniform stroke fail closed',()=>{
+ const viewport='width="200" height="100" viewBox="0 0 100 100"';
+ const rect='<rect x="10" y="30" width="20" height="30"/>';
+ const none=importSvgToVectorGraphic(wrap(rect,viewport+' preserveAspectRatio="none"'));
+ const slice=importSvgToVectorGraphic(wrap(rect,viewport+' preserveAspectRatio="xMidYMid slice"'));
+ assert.deepEqual(none.paths[0].nodes[0],{x:100,y:400});
+ assert.deepEqual(none.paths[0].nodes[2],{x:300,y:550});
+ assert.deepEqual(slice.paths[0].nodes[0],{x:100,y:300});
+ assert.deepEqual(slice.paths[0].nodes[2],{x:300,y:600});
+ assert.throws(()=>importSvgToVectorGraphic(wrap('<rect x="10" y="20" width="20" height="30"/>',viewport+' preserveAspectRatio="xMidYMid slice"')),/needs clipping/);
+ assert.throws(()=>importSvgToVectorGraphic(wrap('<path d="M10 30 C10 15 30 15 30 30 H40 V50 H10Z"/>',viewport+' preserveAspectRatio="xMidYMid slice"')),/needs clipping/);
+ assert.throws(()=>importSvgToVectorGraphic(wrap('<rect x="10" y="30" width="20" height="30" stroke="#fff"/>',viewport+' preserveAspectRatio="none"')),/non-uniform stroke/);
+});
+
+test('rejects invalid viewport settings, accepts hidden exported overflow, and honors alternate control origin',()=>{
+ const rect='<rect x="5" y="10" width="20" height="30"/>';
+ const good=importSvgToVectorGraphic(wrap(rect,'width="200" height="100" viewBox="-5 -10 100 100" overflow="hidden" preserveAspectRatio="xMinYMin meet"'));
+ assert.deepEqual(good.paths[0].nodes[0],{x:50,y:350});
+ for(const attrs of ['width="0" height="100"','width="100%" height="100"','viewBox="0 0 -10 20"','viewBox=""',
+  'viewBox="0 0 100 100" preserveAspectRatio="fit"','viewBox="0 0 100 100" preserveAspectRatio="xMidYMid crop"','overflow="visible"'])
+  assert.throws(()=>importSvgToVectorGraphic(wrap(rect,attrs)));
 });

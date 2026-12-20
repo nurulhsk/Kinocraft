@@ -21,7 +21,7 @@ import { VectorForgeSvgExportPanel } from './VectorForgeSvgExportPanel';
 import { useVectorPen } from './useVectorPen';
 import { VectorTransformPanel } from './VectorTransformPanel';
 import { VectorBooleanPanel } from './VectorBooleanPanel';
-import { generateVectorGraphic, validateVectorGraphic, moveVectorPoint, moveVectorPath, pathData, splitVectorSegment, vectorDataUrl, type VectorGraphic, type VectorPath } from '../utils/vectorForge';
+import { generateVectorGraphic, validateVectorGraphic, replaceVectorContour, vectorContours, moveVectorPoint, moveVectorPath, pathData, splitVectorSegment, vectorDataUrl, type VectorGraphic, type VectorPath } from '../utils/vectorForge';
 
 type Marker = { node:number; kind:'node'|'in'|'out'; x:number; y:number };
 const button='rounded-md border border-white/20 px-3 py-2 text-sm hover:bg-white/10 disabled:opacity-40';
@@ -43,6 +43,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
   const [graphic,setGraphic]=useState(initial);
   const [selected,setSelected]=useState(0);
   const [activeNode,setActiveNode]=useState(0);
+  const [activeContour,setActiveContour]=useState(0);
   const [handleMode,setHandleMode]=useState<VectorHandleMode>('corner');
   const [joinChoice,setJoinChoice]=useState('');
   const [svgPending,setSvgPending]=useState(false);
@@ -57,15 +58,19 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
   function snapPoint(raw:readonly [number,number], bypass:boolean, nodeIndex?:number):[number,number]{
     const matrix=svg.current?.getScreenCTM();
     if(!matrix||!snap||bypass){setSnapGuides([]);return [raw[0],raw[1]];}
-    const anchors=graphic?.paths.flatMap((path,pathIndex)=>path.nodes.map((node,i)=>({x:node.x,y:node.y,pathIndex,nodeIndex:i})))??[];
-    const result=snapVectorAnchor({x:raw[0],y:raw[1]},{matrix,anchors,artboard:guide?.frame??true,grid:50,exclude:nodeIndex===undefined?undefined:{pathIndex:selected,nodeIndex}});
+    const anchors=graphic?.paths.flatMap((path,pathIndex)=>vectorContours(path).flat().map((node,i)=>({x:node.x,y:node.y,pathIndex,nodeIndex:i})))??[];
+    const result=snapVectorAnchor({x:raw[0],y:raw[1]},{matrix,anchors,artboard:guide?.frame??true,grid:50,exclude:nodeIndex===undefined?undefined:{pathIndex:selected,nodeIndex:rings.slice(0,contour).reduce((count,nodes)=>count+nodes.length,0)+nodeIndex}});
     setSnapGuides(result.guides);return [result.point.x,result.point.y];
   }
   const [error,setError]=useState('');
   const [newPath,setNewPath]=useState(false);
   const [replacing,setReplacing]=useState(Boolean(initial));
   const path=graphic?.paths[selected];
-  const openCopy=(next:VectorGraphic)=>{setGraphic(next);setSelected(0);setActiveNode(0);setReplacing(false);setAlternatives([]);setRevisionUndo(null);setNewPath(false);setJoinChoice('');setAssetError('');};
+  const rings=path?vectorContours(path):[];
+  const contour=activeContour<rings.length?activeContour:0;
+  const editNodes=rings[contour]??[];
+  useEffect(()=>setActiveContour(0),[selected,path?.contours?.length]);
+  const openCopy=(next:VectorGraphic)=>{setGraphic(next);setSelected(0);setActiveContour(0);setActiveNode(0);setReplacing(false);setAlternatives([]);setRevisionUndo(null);setNewPath(false);setJoinChoice('');setAssetError('');};
   async function openSvg(file:File){
     if(file.size>256_000){setAssetError('Choose an SVG smaller than 256 KB.');return;}
     setSvgPending(true);setAssetError('');
@@ -85,9 +90,10 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
     return [Math.min(1000,Math.max(0,Math.round(p.x))),Math.min(1000,Math.max(0,Math.round(p.y)))] as const;
   }
   const editPath=(patch:Partial<VectorPath>)=>setGraphic(g=>g&&({...g,paths:g.paths.map((p,i)=>i===selected?{...p,...patch}:p)}));
+  const editContour=(nodes:VectorPath['nodes'])=>setGraphic(g=>g&&({...g,paths:g.paths.map((p,i)=>i===selected?replaceVectorContour(p,contour,nodes):p)}));
   async function generate(event:FormEvent, revise=false){
     event.preventDefault();
-    if(request.current||svgPending||(revise&&(!graphic||!path||newPath)))return;
+    if(request.current||svgPending||(revise&&(!graphic||!path||newPath||path.contours)))return;
     try{sessionStorage.setItem('kinocraft_vector_model',model.trim());}catch{/* Optional preference. */}
     const controller=new AbortController();
     const timeout=window.setTimeout(()=>controller.abort(),180000);
@@ -145,10 +151,10 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
       setSelected(0);setActiveNode(0);setNewPath(false);
     },
   });
-  const markers:Marker[]=path?.nodes.flatMap((n,i):Marker[]=>[
+  const markers:Marker[]=editNodes.flatMap((n,i):Marker[]=>[
     {node:i,kind:'node',x:n.x,y:n.y},
     ...(i===activeNode?(['in','out'] as const).flatMap(kind=>n[kind]?[{node:i,kind,x:n[kind]![0],y:n[kind]![1]}]:[]):[]),
-  ])??[];
+  ]);
   const ready=graphic?.paths.length&&graphic.paths.every(p=>p.nodes.length>=(p.closed?3:2));
   return <dialog ref={dialog} aria-label="Vector Forge" onCancel={e=>{e.preventDefault();onClose();}} className="m-auto max-h-[94vh] w-[min(920px,96vw)] rounded-xl bg-[#1a1e27] text-white p-5 border border-white/15 backdrop:bg-black/75 overflow-auto">
     <header className="flex justify-between gap-3 items-center mb-4"><h2 className="text-xl font-semibold">Vector Forge</h2><button type="button" className={button} onClick={onClose}>Close</button></header>
@@ -159,18 +165,18 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
         <svg ref={svg} aria-label="Vector preview" viewBox={viewport.viewBox} onPointerDownCapture={viewport.down} tabIndex={newPath?0:undefined} onKeyDown={pen.keyDown} className="w-full max-h-[60vh] aspect-square bg-[#10141b] border border-white/15 rounded-lg touch-none"
           onPointerDown={pen.down}
           onPointerMove={event=>{if(viewport.move(event)||busy)return;if(newPath){pen.move(event);return;}const m=drag.current,p=point(event);if(!m||!p)return;
-            if(m.kind==='node'||handleMode==='corner') {const next=m.kind==='node'?snapPoint(p,event.altKey,m.node):p;setGraphic(g=>g&&moveVectorPoint(g,selected,m.node,m.kind,next[0],next[1]));return;}
-            if(path){const side=m.kind;pathAction(()=>editPath(moveVectorHandle(path,m.node,side,[p[0],p[1]],handleMode)));}}}
+            if(m.kind==='node'||handleMode==='corner') {const next=m.kind==='node'?snapPoint(p,event.altKey,m.node):p;setGraphic(g=>g&&moveVectorPoint(g,selected,m.node,m.kind,next[0],next[1],contour));return;}
+            if(path){const side=m.kind;pathAction(()=>editContour(moveVectorHandle({...path,nodes:editNodes},m.node,side,[p[0],p[1]],handleMode).nodes));}}}
           onPointerUp={event=>{if(viewport.end(event))return;drag.current=null;setSnapGuides([]);pen.up(event);}} onPointerCancel={event=>{if(viewport.end(event))return;drag.current=null;setSnapGuides([]);pen.cancelPointer(event);}} onLostPointerCapture={event=>{if(viewport.end(event))return;drag.current=null;setSnapGuides([]);pen.cancelPointer(event);}}>
 
           <defs>{graphic?.paths.map((p,i)=>p.gradient&&p.closed?<VectorGradientPaint key={i} id={`forge-g${i}`} gradient={p.gradient}/>:null)}</defs>
-          {graphic?.paths.map((p,i)=><path key={i} d={pathData(i===selected&&pen.previewNodes?{...p,nodes:pen.previewNodes}:p)} fill={p.gradient&&p.closed?`url(#forge-g${i})`:p.fill} {...vectorStrokeProps(p)} pointerEvents="none"/>)}
+          {graphic?.paths.map((p,i)=><path key={i} d={pathData(i===selected&&pen.previewNodes?{...p,nodes:pen.previewNodes}:p)} fill={p.gradient&&p.closed?`url(#forge-g${i})`:p.fill} fillRule={p.fillRule} {...vectorStrokeProps(p)} pointerEvents="none"/>)}
           {guide&&<g aria-hidden="true" pointerEvents="none" fill="none">
             <rect {...guide.frame} stroke="#ffffff" strokeWidth={2} strokeDasharray="12 8"/>
             <rect {...guide.safe} stroke="#65e1c5" strokeWidth={2} strokeDasharray="6 6"/>
           </g>}
           <VectorSnapGuides guides={snapGuides}/>
-          {!newPath&&markers.map(m=>m.kind==='node'?null:<line key={m.kind} x1={path?.nodes[m.node].x} y1={path?.nodes[m.node].y} x2={m.x} y2={m.y} stroke="#fff" strokeWidth={2} pointerEvents="none"/>)}
+          {!newPath&&markers.map(m=>m.kind==='node'?null:<line key={m.kind} x1={editNodes[m.node].x} y1={editNodes[m.node].y} x2={m.x} y2={m.y} stroke="#fff" strokeWidth={2} pointerEvents="none"/>)}
           {markers.map(m=><circle key={m.node+m.kind} cx={m.x} cy={m.y} r={m.kind==='node'?13:10} fill={m.kind==='node'?'#66e0c2':'white'} stroke="#141820" strokeWidth={3}
             aria-label={`Point ${m.node+1} ${m.kind}`} onPointerDown={event=>{if(newPath||busy)return;event.stopPropagation();setActiveNode(m.node);drag.current=m;svg.current?.setPointerCapture(event.pointerId);}}/>)}
         </svg>
@@ -205,8 +211,16 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
           }}/>}
           {graphic&&path&&<>
             <label className="block text-sm">Path<select className={field} value={selected} disabled={newPath} onChange={e=>{setSelected(+e.target.value);setActiveNode(0);setJoinChoice('');}}>{graphic.paths.map((p,i)=><option key={i} value={i}>{p.name}</option>)}</select></label>
+            {path.contours&&<div className="flex flex-wrap items-center gap-3 text-sm">
+              <label>Contour <select aria-label="Vector contour" className={field} value={contour} onChange={e=>{setActiveContour(+e.target.value);setActiveNode(0);}}>
+                {rings.map((_,i)=><option key={i} value={i}>{i===0?'First contour':'Contour '+(i+1)}</option>)}
+              </select></label>
+              <label>Fill rule <select aria-label="Vector fill rule" className={field} value={path.fillRule??'nonzero'} onChange={e=>editPath({fillRule:e.target.value==='evenodd'?'evenodd':'nonzero'})}>
+                <option value="nonzero">Nonzero winding</option><option value="evenodd">Even–odd</option>
+              </select></label>
+            </div>}
             <div className="flex flex-wrap items-center gap-3 text-sm">
-              <label><input type="checkbox" checked={path.closed} disabled={path.nodes.length<3} onChange={e=>editPath({closed:e.target.checked,fill:e.target.checked?'#1f766c':'none',gradient:undefined})}/> Close shape</label>
+              <label><input type="checkbox" checked={path.closed} disabled={Boolean(path.contours)||path.nodes.length<3} onChange={e=>editPath({closed:e.target.checked,fill:e.target.checked?'#1f766c':'none',gradient:undefined})}/> Close shape</label>
               <label>Fill <input aria-label="Fill color" type="color" disabled={!path.closed} value={path.fill==='none'?'#1f766c':path.fill} onChange={e=>editPath({fill:e.target.value})}/></label>
               <label>Stroke <input aria-label="Stroke color" type="color" value={path.stroke==='none'?'#66e0c2':path.stroke} onChange={e=>editPath({stroke:e.target.value,width:path.width||4})}/></label>
               <label>Width <input type="number" min={0} max={80} className="bg-black/25 w-16" value={path.width} onChange={e=>editPath({width:Math.max(0,Math.min(80,+e.target.value))})}/></label>
@@ -215,20 +229,20 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
               <label><input type="checkbox" checked={Boolean(path.gradient)} onChange={e=>editPath({gradient:e.target.checked?{from:path.fill==='none'?'#1f766c':path.fill,to:'#0d263f',angle:90}:undefined})}/> Gradient</label>
               {path.gradient&&<VectorGradientControls gradient={path.gradient} onChange={gradient=>editPath({gradient})}/>}
             </div>}
-            {!newPath&&path.nodes[activeNode]&&<button className={button} type="button" onClick={()=>{
-              const n=path.nodes[activeNode];editPath({nodes:path.nodes.map((other,i)=>i===activeNode?{...n,in:n.in??[n.x-55,n.y],out:n.out??[n.x+55,n.y]}:other)});
+            {!newPath&&editNodes[activeNode]&&<button className={button} type="button" onClick={()=>{
+              const n=editNodes[activeNode];editContour(editNodes.map((other,i)=>i===activeNode?{...n,in:n.in??[n.x-55,n.y],out:n.out??[n.x+55,n.y]}:other));
             }}>Add curve handles</button>}
             {!newPath&&<>
               <label className="block text-sm">Anchor point <select className={field} value={activeNode} onChange={e=>setActiveNode(+e.target.value)}>
-                {path.nodes.map((_,i)=><option key={i} value={i}>Point {i+1}</option>)}
+                {editNodes.map((_,i)=><option key={i} value={i}>Point {i+1}</option>)}
               </select></label>
               <div className="flex flex-wrap gap-2">
-                <button className={button} type="button" disabled={path.nodes.length>=48||(!path.closed&&activeNode===path.nodes.length-1)} onClick={()=>{
-                  const result=splitVectorSegment(path,activeNode);
+                <button className={button} type="button" disabled={editNodes.length>=48||(!path.closed&&activeNode===editNodes.length-1)} onClick={()=>{
+                  const result=splitVectorSegment(path,activeNode,.5,contour);
                   if(result!==path){editPath(result);setActiveNode(activeNode+1);}
                 }}>Insert anchor</button>
-                <button className={button} type="button" disabled={path.nodes.length<=(path.closed?3:2)} onClick={()=>{
-                  editPath({nodes:path.nodes.filter((_,i)=>i!==activeNode)});setActiveNode(Math.max(0,activeNode-1));
+                <button className={button} type="button" disabled={editNodes.length<=(path.closed?3:2)} onClick={()=>{
+                  editContour(editNodes.filter((_,i)=>i!==activeNode));setActiveNode(Math.max(0,activeNode-1));
                 }}>Delete anchor</button>
                 <button className={button} type="button" disabled={selected===graphic.paths.length-1} onClick={()=>{setGraphic(moveVectorPath(graphic,selected,1));setSelected(selected+1);}}>Bring forward</button>
                 <button className={button} type="button" disabled={selected===0} onClick={()=>{setGraphic(moveVectorPath(graphic,selected,-1));setSelected(selected-1);}}>Send backward</button>
@@ -238,7 +252,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
               <label className="block mt-2">Handle mode<select className={field} value={handleMode} onChange={e=>setHandleMode(e.target.value as VectorHandleMode)}>
                 <option value="corner">Independent</option><option value="smooth">Smooth</option><option value="symmetric">Symmetric</option>
               </select></label>
-              <button className={button} type="button" onClick={()=>pathAction(()=>{
+              <button className={button} type="button" disabled={Boolean(path.contours)} onClick={()=>pathAction(()=>{
                 editPath(path.closed?openVectorPathAt(path,activeNode):closeVectorPathAt(path,'start'));setActiveNode(0);
               })}>{path.closed?'Open at selected anchor':'Join ends to close'}</button>
               {!path.closed&&graphic.paths.some((p,i)=>i!==selected&&!p.closed)&&<>
@@ -259,7 +273,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
             </details>}
             {!newPath&&<VectorStrokeControls key={'stroke-'+selected} style={path.strokeStyle} width={path.width} onChange={strokeStyle=>editPath({strokeStyle})}/>}
             {!newPath&&<VectorLayoutPanel key={'layout-'+graphic.paths.length} graphic={graphic} activeIndex={selected} onChange={setGraphic}/>}
-            {!newPath&&path.closed&&path.nodes.every(n=>!n.in&&!n.out)&&<details className="text-sm border border-white/15 rounded-md p-2">
+            {!newPath&&path.closed&&!path.contours&&path.nodes.every(n=>!n.in&&!n.out)&&<details className="text-sm border border-white/15 rounded-md p-2">
               <summary className="cursor-pointer">Offset flat outline</summary>
               <label className="block mt-2">Outline offset <input type="number" className={field} value={offsetDistance} onChange={e=>setOffsetDistance(e.target.value)}/></label>
               <p className="text-xs text-white/65 my-2">Positive expands; negative insets. The original is kept.</p>
@@ -284,7 +298,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
         </div>
         {path&&!newPath&&<form className="space-y-2 border-t border-white/15 pt-3" onSubmit={e=>void generate(e,true)}>
           <label className="block text-sm">Change only {path.name}<textarea className={field} rows={2} maxLength={3000} required value={revisePrompt} disabled={busy} onChange={e=>setRevisePrompt(e.target.value)} placeholder="Make this part wider and leave the other parts alone"/></label>
-          <button type="submit" className={button} disabled={busy||!model.trim()||!revisePrompt.trim()}>Revise selected path</button>
+          <button type="submit" className={button} disabled={busy||Boolean(path.contours)||!model.trim()||!revisePrompt.trim()}>Revise selected path</button>
           {revisionUndo&&graphic?.paths[revisionUndo.index]===revisionUndo.after&&<button className={button} type="button" disabled={busy} onClick={()=>{
             setGraphic(g=>g&&({...g,paths:g.paths.map((p,i)=>i===revisionUndo.index?revisionUndo.before:p)}));setRevisionUndo(null);setActiveNode(0);
           }}>Undo prompt revision</button>}

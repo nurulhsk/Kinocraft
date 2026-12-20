@@ -1,10 +1,14 @@
+import {VECTOR_DESCRIPTION_MAX,VECTOR_TITLE_MAX,vectorEncodeSvgText,vectorMetadataText} from './vectorSvgMetadata';
 import { validateVectorStroke, vectorStrokeAttributes, vectorStrokeVisible, type VectorStrokeStyle } from './vectorStroke';
 import { validateVectorGradient, vectorGradientSvg, type VectorGradient } from './vectorGradient';
 export type { VectorGradient } from './vectorGradient';
 export { gradientBounds } from './vectorGradient';
 export type VectorNode = { x:number; y:number; in?:[number,number]; out?:[number,number] };
-export type VectorPath = { name:string; nodes:VectorNode[]; closed:boolean; fill:string; stroke:string; width:number; gradient?:VectorGradient; strokeStyle?:VectorStrokeStyle };
-export type VectorGraphic = { title:string; paths:VectorPath[] };
+export type VectorFillRule='evenodd'|'nonzero';
+export const MAX_VECTOR_CONTOURS=8;
+export const MAX_VECTOR_COMPOUND_NODES=240;
+export type VectorPath = { name:string; nodes:VectorNode[]; contours?:VectorNode[][]; fillRule?:VectorFillRule; closed:boolean; fill:string; stroke:string; width:number; gradient?:VectorGradient; strokeStyle?:VectorStrokeStyle };
+export type VectorGraphic = { title:string; description?:string; paths:VectorPath[] };
 
 const color = /^(?:#[\da-f]{6}|none)$/i;
 const number = (v: unknown, min:number, max:number): number => {
@@ -15,10 +19,7 @@ const record = (v: unknown): Record<string,unknown> => {
   if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('Invalid vector object.');
   return v as Record<string,unknown>;
 };
-const name = (v:unknown) => {
-  if (typeof v !== 'string' || !v.trim() || v.length>100) throw new Error('Invalid vector name.');
-  return v.trim();
-};
+const name = (v:unknown) => vectorMetadataText(v,VECTOR_TITLE_MAX,'name');
 const point = (v:unknown): [number,number] => {
   if (!Array.isArray(v) || v.length!==2) throw new Error('Invalid curve handle.');
   return [number(v[0],-1000,2000),number(v[1],-1000,2000)];
@@ -28,21 +29,44 @@ const paint = (v:unknown) => {
   return v;
 };
 
+const readNode=(raw:unknown):VectorNode=>{
+ const n=record(raw);
+ return {x:number(n.x,0,1000),y:number(n.y,0,1000),...(n.in===undefined?{}:{in:point(n.in)}),...(n.out===undefined?{}:{out:point(n.out)})};
+};
+export const vectorContours=(path:VectorPath):readonly VectorNode[][]=>[path.nodes,...(path.contours??[])];
+export function replaceVectorContour(path:VectorPath,index:number,nodes:VectorNode[]):VectorPath{
+ if(index===0)return {...path,nodes};
+ if(!path.contours||!Number.isInteger(index)||index<1||index>path.contours.length)return path;
+ return {...path,contours:path.contours.map((n,i)=>i===index-1?nodes:n)};
+}
 export function validateVectorGraphic(value:unknown):VectorGraphic {
   const doc=record(value);
   if(!Array.isArray(doc.paths)||doc.paths.length<1||doc.paths.length>40) throw new Error('A drawing must have 1 to 40 paths.');
-  return {title:name(doc.title),paths:doc.paths.map(raw=>{
+  return {title:name(doc.title),...(doc.description===undefined?{}:{description:vectorMetadataText(doc.description,VECTOR_DESCRIPTION_MAX,'description')}),paths:doc.paths.map(raw=>{
     const p=record(raw);
     if(typeof p.closed!=='boolean'||!Array.isArray(p.nodes)||p.nodes.length<(p.closed?3:2)||p.nodes.length>48) throw new Error('Invalid path length.');
     const gradient=p.closed&&p.gradient!==undefined?validateVectorGradient(p.gradient):undefined;
-    return {name:name(p.name),closed:p.closed,gradient,...(p.strokeStyle===undefined?{}:{strokeStyle:validateVectorStroke(p.strokeStyle)}),fill:p.closed?paint(p.fill):'none',stroke:paint(p.stroke),width:number(p.width,0,80),nodes:p.nodes.map(raw=>{
-      const n=record(raw);
-      return {x:number(n.x,0,1000),y:number(n.y,0,1000),...(n.in===undefined?{}:{in:point(n.in)}),...(n.out===undefined?{}:{out:point(n.out)})};
-    })};
+    const strokeStyle=p.strokeStyle===undefined?undefined:validateVectorStroke(p.strokeStyle);
+    if(p.fillRule!==undefined&&p.fillRule!=='evenodd'&&p.fillRule!=='nonzero')throw new Error('Invalid path fill rule.');
+    let contours:VectorNode[][]|undefined;
+    if(p.contours!==undefined){
+     if(!p.closed||!Array.isArray(p.contours)||p.contours.length<1||p.contours.length>=MAX_VECTOR_CONTOURS)
+      throw new Error('A compound path needs 2–8 closed contours.');
+     let total=p.nodes.length;
+     contours=p.contours.map(nodes=>{
+      if(!Array.isArray(nodes)||nodes.length<3||nodes.length>48)throw new Error('Invalid closed contour length.');
+      total+=nodes.length;
+      return nodes.map(readNode);
+     });
+     if(total>MAX_VECTOR_COMPOUND_NODES)throw new Error('Compound path has too many editable anchors.');
+    }
+    return {name:name(p.name),closed:p.closed,gradient,...(strokeStyle?{strokeStyle}:{}),fill:p.closed?paint(p.fill):'none',
+      stroke:paint(p.stroke),width:number(p.width,0,80),nodes:p.nodes.map(readNode),...(contours?{contours}:{}),
+      ...(p.fillRule?{fillRule:p.fillRule}:{})};
   })};
 }
 
-export function pathData({nodes,closed}:VectorPath):string {
+function contourData(nodes:VectorNode[],closed:boolean):string {
   if (!nodes.length) return '';
   const first=nodes[0];
   let d=`M ${first.x} ${first.y}`;
@@ -53,22 +77,31 @@ export function pathData({nodes,closed}:VectorPath):string {
   return d+(closed?' Z':'');
 }
 
+export function pathData(path:VectorPath):string {
+ const first=contourData(path.nodes,path.closed);
+ return path.contours?.length?[first,...path.contours.map(nodes=>contourData(nodes,true))].join(' '):first;
+}
+const fillRuleAttribute=(p:VectorPath)=>p.fillRule?' fill-rule="'+p.fillRule+'"':'';
 export function vectorSvg(graphic:VectorGraphic):string {
   const doc=validateVectorGraphic(graphic);
   const defs=doc.paths.map((p,i)=>p.gradient?vectorGradientSvg(p.gradient,`g${i}`):'').join('');
-  return '<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000" viewBox="0 0 1000 1000"><defs>'+defs+'</defs>'+doc.paths.map((p,i)=>`<path d="${pathData(p)}" fill="${p.gradient?`url(#g${i})`:p.fill}" ${vectorStrokeAttributes(p)}/>`).join('')+'</svg>';
+  const title=(text:string)=>'<title>'+vectorEncodeSvgText(text,VECTOR_TITLE_MAX,'title')+'</title>';
+  const description=doc.description===undefined?'':'<desc>'+vectorEncodeSvgText(doc.description,VECTOR_DESCRIPTION_MAX,'description')+'</desc>';
+  return '<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000" viewBox="0 0 1000 1000">'+
+   title(doc.title)+description+'<defs>'+defs+'</defs>'+
+   doc.paths.map((p,i)=>`<path d="${pathData(p)}" fill="${p.gradient?`url(#g${i})`:p.fill}" ${vectorStrokeAttributes(p)}${fillRuleAttribute(p)}>${title(p.name)}</path>`).join('')+'</svg>';
 }
 
 export const vectorDataUrl = (graphic:VectorGraphic) => 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(vectorSvg(graphic));
 
-export function moveVectorPoint(graphic:VectorGraphic, p:number, i:number, kind:'node'|'in'|'out', x:number,y:number):VectorGraphic {
-  return {...graphic,paths:graphic.paths.map((path,pi)=>pi!==p?path:{...path,nodes:path.nodes.map((node,ni)=>{
+export function moveVectorPoint(graphic:VectorGraphic, p:number, i:number, kind:'node'|'in'|'out', x:number,y:number,contour=0):VectorGraphic {
+  return {...graphic,paths:graphic.paths.map((path,pi)=>pi!==p?path:replaceVectorContour(path,contour,(vectorContours(path)[contour]??[]).map((node,ni)=>{
     if(ni!==i)return node;
     if(kind!=='node')return {...node,[kind]:[Math.max(-1000,Math.min(2000,x)),Math.max(-1000,Math.min(2000,y))]};
     const nx=Math.max(0,Math.min(1000,x)),ny=Math.max(0,Math.min(1000,y));
     const shift=(pt?:[number,number]):[number,number]|undefined => pt&&[Math.max(-1000,Math.min(2000,pt[0]+nx-node.x)),Math.max(-1000,Math.min(2000,pt[1]+ny-node.y))];
     return {x:nx,y:ny,in:shift(node.in),out:shift(node.out)};
-  })})};
+  })))};
 }
 
 export const VECTOR_SYSTEM_PROMPT = `Draw an original professional vector illustration from the user's description. Return JSON only, schema {title:string,paths:[{name:string,closed:boolean,fill:"#rrggbb"|"none",stroke:"#rrggbb"|"none",width:number,gradient?:{from:"#rrggbb",to:"#rrggbb",angle:number},nodes:[{x:number,y:number,in?:[number,number],out?:[number,number]}]}]}. Draw on 1000x1000. Each path is an independent editable part. Nodes are anchors; in/out are absolute cubic handles. Paths are ordered back to front. Use a coherent limited palette, balanced whitespace, intentional highlights, gradients and shadows, and actual distinct geometry specific to the request. No text, SVG markup, images, URLs, or templates. Keep all anchors in frame and leave margins; at most 40 paths, 48 nodes per path. Do not describe the picture; draw it using the coordinates.`;
@@ -100,7 +133,7 @@ export function readGeneratedDrawing(raw:unknown,minimumSpan=18):VectorGraphic{
   if(!doc.paths.some(p=>(p.closed&&(p.fill!=='none'||p.gradient))||vectorStrokeVisible(p))){
     throw new Error('At least one path must have visible paint.');
   }
-  const anchors=doc.paths.flatMap(p=>p.nodes);
+  const anchors=doc.paths.flatMap(p=>vectorContours(p).flat());
   const box=(key:'x'|'y')=>Math.max(...anchors.map(n=>n[key]))-Math.min(...anchors.map(n=>n[key]));
   if(Math.max(box('x'),box('y'))<minimumSpan)throw new Error('The graphic must occupy a meaningful area of the canvas.');
   return doc;
@@ -171,8 +204,9 @@ type XY=[number,number];
 const lerpPoint=(a:XY,b:XY,t:number):XY=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
 
 /** Insert an anchor by splitting a segment without changing the visible curve. */
-export function splitVectorSegment(path:VectorPath, index:number, t=.5):VectorPath{
-  const {nodes,closed}=path;
+export function splitVectorSegment(path:VectorPath, index:number, t=.5, contour=0):VectorPath{
+  const nodes=vectorContours(path)[contour],closed=contour>0||path.closed;
+  if(!nodes||(path.contours&&vectorContours(path).reduce((n,c)=>n+c.length,0)>=MAX_VECTOR_COMPOUND_NODES))return path;
   if(!Number.isInteger(index)||index<0||index>=nodes.length-Number(!closed)||nodes.length>=48||
     !Number.isFinite(t)||t<=0||t>=1)return path;
   const end=(index+1)%nodes.length,a=nodes[index],b=nodes[end];
@@ -191,7 +225,7 @@ export function splitVectorSegment(path:VectorPath, index:number, t=.5):VectorPa
     result[end]={...b,in:r};
     result.splice(index+1,0,{x,y,in:left,out:right});
   }
-  return {...path,nodes:result};
+  return replaceVectorContour(path,contour,result);
 }
 
 export function moveVectorPath(graphic:VectorGraphic,index:number,direction:-1|1):VectorGraphic{

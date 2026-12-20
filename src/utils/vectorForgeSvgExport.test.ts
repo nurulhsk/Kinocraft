@@ -55,3 +55,12 @@ test('reject unsafe or out-of-bounds values and no invented crop for blank artwo
  assert.throws(()=>createVectorSvgFile(art,{...tight,mode:'artboard',artboard:{x:1,y:0,width:1000,height:1000}}));
  assert.throws(()=>createVectorSvgFile({title:'Empty ink',paths:[{...curve,stroke:'none'}]},tight),/visible/);
 });
+
+test('tight crop includes every contour of a compound native layer',()=>{
+ const graphic={title:'Compound',paths:[{name:'Rings',closed:true,fill:'#aabbcc',stroke:'none',width:0,fillRule:'evenodd' as const,
+  nodes:[{x:100,y:100},{x:150,y:100},{x:150,y:150},{x:100,y:150}],
+  contours:[[{x:220,y:200},{x:350,y:200},{x:350,y:300},{x:220,y:300}]]}]};
+ const file=createVectorSvgFile(graphic,{mode:'tight',longEdge:500,background:'transparent'});
+ assert.deepEqual(file.frame,{x:100,y:100,width:250,height:200});
+ assert.match(file.svg,/fill-rule="evenodd"/);
+});

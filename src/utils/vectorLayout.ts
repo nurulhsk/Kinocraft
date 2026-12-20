@@ -1,3 +1,4 @@
+import {vectorContours} from './vectorForge';
 import type {VectorGraphic,VectorPath} from './vectorForge';
 import {transformVectorPath,type TransformResult} from './vectorTransform';
 export type LayoutAxis='x'|'y';
@@ -20,14 +21,17 @@ function roots(a:number,b:number,c:number,d:number){
 /** Exact geometry bounds: cubic extrema, not the bounding box of control handles. Stroke is excluded. */
 export function vectorGeometryBounds(path:VectorPath):VectorBounds|undefined{
  if(path.nodes.length<(path.closed?3:2))return;
- const xs=path.nodes.map(n=>n.x),ys=path.nodes.map(n=>n.y);
- for(let i=0;i<path.nodes.length-1+Number(path.closed);i++){
-  const a=path.nodes[i],b=path.nodes[(i+1)%path.nodes.length];
+ const xs:number[]=[],ys:number[]=[];
+ for(const ring of vectorContours(path)){
+ xs.push(...ring.map(n=>n.x));ys.push(...ring.map(n=>n.y));
+ for(let i=0;i<ring.length-1+Number(path.closed);i++){
+  const a=ring[i],b=ring[(i+1)%ring.length];
   for(let axis=0;axis<2;axis++){
    const from=axis?a.y:a.x,to=axis?b.y:b.x,h1=a.out?.[axis]??from,h2=b.in?.[axis]??to;
    if(![from,to,h1,h2].every(Number.isFinite))return;
    for(const t of roots(from,h1,h2,to))if(t>0&&t<1)(axis?ys:xs).push(cubic(from,h1,h2,to,t));
   }
+ }
  }
  return {left:Math.min(...xs),right:Math.max(...xs),top:Math.min(...ys),bottom:Math.max(...ys)};
 }

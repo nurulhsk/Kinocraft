@@ -1,3 +1,4 @@
+import {vectorContours} from './vectorForge';
 import type {VectorGraphic, VectorNode, VectorPath} from './vectorForge';
 
 export type TransformPoint = readonly [number, number];
@@ -13,9 +14,10 @@ const inRange=(n:number,min:number,max:number)=>Number.isFinite(n)&&n>=min&&n<=m
 
 /** Anchor bounds, deliberately independent of stroke, gradient and protruding handles. */
 export function vectorAnchorBounds(path:VectorPath):Bounds | undefined {
- if(!path.nodes.length||!path.nodes.every(n=>inRange(n.x,0,1000)&&inRange(n.y,0,1000)))return;
- return {left:Math.min(...path.nodes.map(n=>n.x)), top:Math.min(...path.nodes.map(n=>n.y)),
-         right:Math.max(...path.nodes.map(n=>n.x)), bottom:Math.max(...path.nodes.map(n=>n.y))};
+ const nodes=vectorContours(path).flat();
+ if(!nodes.length||!nodes.every(n=>inRange(n.x,0,1000)&&inRange(n.y,0,1000)))return;
+ return {left:Math.min(...nodes.map(n=>n.x)), top:Math.min(...nodes.map(n=>n.y)),
+         right:Math.max(...nodes.map(n=>n.x)), bottom:Math.max(...nodes.map(n=>n.y))};
 }
 
 function affine(t:VectorTransform, fallback:TransformPoint):Affine|undefined {
@@ -54,14 +56,19 @@ export function transformVectorPath(graphic:VectorGraphic,index:number,transform
   const tx=snap(a*x+c*y+e,lo,hi),ty=snap(b*x+d*y+f,lo,hi);
   if(inRange(tx,lo,hi)&&inRange(ty,lo,hi))return [tx,ty];
  };
+ const rings:VectorNode[][]=[];
+ for(const ring of vectorContours(path)){
  const nodes:VectorNode[]=[];
- for (const orig of path.nodes) {
+ for (const orig of ring) {
   const p=apply(orig.x,orig.y,0,1000);
   if(!p)return bad('Transform would move an anchor outside the artboard.');
   const ci=orig.in&&apply(...orig.in,-1000,2000), co=orig.out&&apply(...orig.out,-1000,2000);
   if((orig.in&&!ci)||(orig.out&&!co)) return bad('Transform would move a curve handle outside the editable range.');
   nodes.push({x:p[0],y:p[1],...(ci?{in:ci}:{}),...(co?{out:co}:{})});
  }
+ rings.push(nodes);
+ }
+ const [nodes,...contours]=rings;
  // Paint options remain independent of geometry, including stroke width and gradient angle.
- return {ok:true,graphic:{...graphic,paths:graphic.paths.map((other,i)=>i===index?{...other,nodes}:other)}};
+ return {ok:true,graphic:{...graphic,paths:graphic.paths.map((other,i)=>i===index?{...other,nodes,...(path.contours?{contours}:{})}:other)}};
 }

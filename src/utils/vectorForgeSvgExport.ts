@@ -1,4 +1,4 @@
-import {validateVectorGraphic,vectorSvg,type VectorGraphic,type VectorPath} from './vectorForge';
+import {validateVectorGraphic,vectorContours,vectorSvg,type VectorGraphic,type VectorPath} from './vectorForge';
 
 type OptionalStrokeStyle={cap?:string;join?:string;miterLimit?:number;opacity?:number};
 const strokeStyle=(path:VectorPath)=>(path as VectorPath & {strokeStyle?:OptionalStrokeStyle}).strokeStyle;
@@ -31,13 +31,16 @@ function bezierExtremes(p0:number,p1:number,p2:number,p3:number){
  return values;
 }
 function pathExtent(path:VectorPath){
- const {nodes,closed}=path;
- let minX=nodes[0].x,maxX=nodes[0].x,minY=nodes[0].y,maxY=nodes[0].y;
- for(let i=1;i<nodes.length+Number(closed);i++){
+ let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
+ for(const nodes of vectorContours(path)){
+  minX=Math.min(minX,nodes[0].x);maxX=Math.max(maxX,nodes[0].x);
+  minY=Math.min(minY,nodes[0].y);maxY=Math.max(maxY,nodes[0].y);
+ for(let i=1;i<nodes.length+Number(path.closed);i++){
   const a=nodes[i-1],b=nodes[i%nodes.length];
   const xs=a.out||b.in?bezierExtremes(a.x,a.out?.[0]??a.x,b.in?.[0]??b.x,b.x):[a.x,b.x];
   const ys=a.out||b.in?bezierExtremes(a.y,a.out?.[1]??a.y,b.in?.[1]??b.y,b.y):[a.y,b.y];
   minX=Math.min(minX,...xs);maxX=Math.max(maxX,...xs);minY=Math.min(minY,...ys);maxY=Math.max(maxY,...ys);
+ }
  }
  // Safe envelope for round/bevel and conservative for square caps and miter joins.
  const style=strokeStyle(path);
