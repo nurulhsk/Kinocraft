@@ -1,10 +1,11 @@
-import { Clapperboard, FolderOpen, LayoutTemplate, Library, Share2 } from 'lucide-react';
+import { Clapperboard, FolderOpen, LayoutTemplate, Library, PenTool, Share2 } from 'lucide-react';
 import type { StudioView } from '../types/studio';
 
 interface TopBarProps {
   activeView: StudioView;
   onSelectView: (view: StudioView) => void;
   onOpenExport: () => void;
+  onOpenVectorForge?: () => void;
 }
 
 const NAV_ITEMS: Array<{ id: StudioView; label: string; icon: typeof Clapperboard }> = [
@@ -14,7 +15,7 @@ const NAV_ITEMS: Array<{ id: StudioView; label: string; icon: typeof Clapperboar
   { id: 'projects', label: 'Projects', icon: FolderOpen },
 ];
 
-export function TopBar({ activeView, onSelectView, onOpenExport }: TopBarProps) {
+export function TopBar({ activeView, onSelectView, onOpenExport, onOpenVectorForge }: TopBarProps) {
   return (
     <>
       {/* Desktop & Mobile Top App Bar — Strict 3-zone contract */}
@@ -60,7 +61,10 @@ export function TopBar({ activeView, onSelectView, onOpenExport }: TopBarProps) 
         </nav>
 
         {/* Zone 3: 1 primary action */}
-        <div className="flex items-center shrink-0">
+        <div className="flex items-center gap-2 shrink-0">
+          {onOpenVectorForge && <button type="button" aria-label="Vector Forge" onClick={onOpenVectorForge} className="min-h-[38px] px-2 md:px-3 rounded-lg border border-white/15 flex items-center gap-2 text-sm hover:bg-white/10">
+            <PenTool className="w-4 h-4" aria-hidden="true"/><span className="hidden sm:inline">Vector Forge</span>
+          </button>}
           <button
             type="button"
             onClick={onOpenExport}

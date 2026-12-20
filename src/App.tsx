@@ -11,6 +11,8 @@ import { StageCanvas } from './components/StageCanvas';
 import { TemplatesView } from './components/TemplatesView';
 import { TimelineBar } from './components/TimelineBar';
 import { TopBar } from './components/TopBar';
+import { VectorForgeDialog } from './components/VectorForgeDialog';
+import { vectorDataUrl, type VectorGraphic } from './utils/vectorForge';
 import { VoxScoreModal } from './components/VoxScoreModal';
 import { AUDIO_TRACKS } from './data/library';
 import {
@@ -103,6 +105,7 @@ export default function App() {
   const [activeProjectId, setActiveProjectId] = useState<string>(() => loadInitialProjects()[0].id);
   const [activeView, setActiveView] = useState<StudioView>('editor');
   const [activeSceneIndex, setActiveSceneIndex] = useState(0);
+  const [vectorForgeOpen, setVectorForgeOpen] = useState(false);
   const [selectedElementId, setSelectedElementId] = useState<string | null>(null);
   const [focusedBridgeToIndex, setFocusedBridgeToIndex] = useState<number | null>(null);
   const [bridgeFocusTick, setBridgeFocusTick] = useState(0);
@@ -893,6 +896,7 @@ export default function App() {
   // Pro studio keyboard shortcuts in Editor (Undo/Redo, Space play/pause, Duplicate, Arrow nudge)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (vectorForgeOpen) return;
       if (activeView !== 'editor' || isExportOpen || isPulseCutOpen || isVoxScoreOpen) return;
       const target = e.target as HTMLElement | null;
       const tag = target?.tagName?.toLowerCase();
@@ -958,6 +962,7 @@ export default function App() {
           setIsPlaying(false);
           setActiveView(view);
         }}
+        onOpenVectorForge={activeView==='editor' ? () => { setIsPlaying(false); setVectorForgeOpen(true); } : undefined}
         onOpenExport={() => {
           setIsPlaying(false);
           setIsExportOpen(true);
@@ -1320,6 +1325,26 @@ export default function App() {
           </div>
         </div>
       )}
+
+      {vectorForgeOpen && <VectorForgeDialog
+        initial={selectedElement?.locked ? undefined : selectedElement?.vectorGraphic}
+        onClose={() => setVectorForgeOpen(false)}
+        onApply={(graphic: VectorGraphic, replacing: boolean) => {
+          const patch = { vectorGraphic: graphic, imageUrl: vectorDataUrl(graphic), label: graphic.title };
+          if (replacing && selectedElement?.vectorGraphic && !selectedElement.locked) {
+            handleUpdateElement(selectedElement.id, patch, true);
+          } else {
+            const id = crypto.randomUUID();
+            const element: CanvasElement = { ...patch, id, type: 'image', diagram: true, x: 15, y: 12, width: 70, height: 76, color: '#ffffff', fontSize: 18, opacity: 1, animation: 'none', delay: 0, zIndex: 1 };
+            mutateActiveProject(project => ({ ...project, scenes: project.scenes.map((scene, index) => index !== safeSceneIndex ? scene : {
+              ...scene, elements: [...scene.elements, { ...element, zIndex: Math.max(0, ...scene.elements.map(e => e.zIndex)) + 1 }],
+            }) }));
+            setSelectedElementId(id);
+            showToast('Vector added to ' + activeScene.title);
+          }
+          setVectorForgeOpen(false);
+        }}
+      />}
 
       {/* PulseCut Voiceover Auto-Scenes Studio Modal */}
       <PulseCutModal
