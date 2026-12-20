@@ -1,5 +1,7 @@
+import { validateVectorGradient, vectorGradientSvg, type VectorGradient } from './vectorGradient';
+export type { VectorGradient } from './vectorGradient';
+export { gradientBounds } from './vectorGradient';
 export type VectorNode = { x:number; y:number; in?:[number,number]; out?:[number,number] };
-export type VectorGradient = { from:string; to:string; angle:number };
 export type VectorPath = { name:string; nodes:VectorNode[]; closed:boolean; fill:string; stroke:string; width:number; gradient?:VectorGradient };
 export type VectorGraphic = { title:string; paths:VectorPath[] };
 
@@ -31,9 +33,7 @@ export function validateVectorGraphic(value:unknown):VectorGraphic {
   return {title:name(doc.title),paths:doc.paths.map(raw=>{
     const p=record(raw);
     if(typeof p.closed!=='boolean'||!Array.isArray(p.nodes)||p.nodes.length<(p.closed?3:2)||p.nodes.length>48) throw new Error('Invalid path length.');
-    const gr=p.gradient===undefined?undefined:record(p.gradient);
-    const gradient=p.closed&&gr?{from:paint(gr.from),to:paint(gr.to),angle:number(gr.angle,0,360)}:undefined;
-    if (gradient&&(gradient.from==='none'||gradient.to==='none')) throw new Error('Gradient stops need colors.');
+    const gradient=p.closed&&p.gradient!==undefined?validateVectorGradient(p.gradient):undefined;
     return {name:name(p.name),closed:p.closed,gradient,fill:p.closed?paint(p.fill):'none',stroke:paint(p.stroke),width:number(p.width,0,80),nodes:p.nodes.map(raw=>{
       const n=record(raw);
       return {x:number(n.x,0,1000),y:number(n.y,0,1000),...(n.in===undefined?{}:{in:point(n.in)}),...(n.out===undefined?{}:{out:point(n.out)})};
@@ -52,19 +52,9 @@ export function pathData({nodes,closed}:VectorPath):string {
   return d+(closed?' Z':'');
 }
 
-export function gradientBounds(angle:number) {
-  const radians=angle*Math.PI/180;
-  const dx=Math.cos(radians)*50,dy=Math.sin(radians)*50;
-  return {x1:`${50-dx}%`,y1:`${50-dy}%`,x2:`${50+dx}%`,y2:`${50+dy}%`};
-}
-
 export function vectorSvg(graphic:VectorGraphic):string {
   const doc=validateVectorGraphic(graphic);
-  const defs=doc.paths.map((p,i)=>{
-    if(!p.gradient)return '';
-    const b=gradientBounds(p.gradient.angle);
-    return `<linearGradient id="g${i}" x1="${b.x1}" y1="${b.y1}" x2="${b.x2}" y2="${b.y2}"><stop offset="0" stop-color="${p.gradient.from}"/><stop offset="1" stop-color="${p.gradient.to}"/></linearGradient>`;
-  }).join('');
+  const defs=doc.paths.map((p,i)=>p.gradient?vectorGradientSvg(p.gradient,`g${i}`):'').join('');
   return '<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000" viewBox="0 0 1000 1000"><defs>'+defs+'</defs>'+doc.paths.map((p,i)=>`<path d="${pathData(p)}" fill="${p.gradient?`url(#g${i})`:p.fill}" stroke="${p.stroke}" stroke-width="${p.width}" stroke-linecap="round" stroke-linejoin="round"/>`).join('')+'</svg>';
 }
 
@@ -103,7 +93,7 @@ export const VECTOR_OUTPUT_SCHEMA={
   },
 };
 
-export function readGeneratedDrawing(raw:unknown):VectorGraphic{
+export function readGeneratedDrawing(raw:unknown,minimumSpan=18):VectorGraphic{
   if(typeof raw!=='string'||raw.length>250000)throw new Error('Return one bounded JSON drawing.');
   const doc=validateVectorGraphic(JSON.parse(raw));
   if(!doc.paths.some(p=>(p.closed&&(p.fill!=='none'||p.gradient))||(p.stroke!=='none'&&p.width>0))){
@@ -111,11 +101,20 @@ export function readGeneratedDrawing(raw:unknown):VectorGraphic{
   }
   const anchors=doc.paths.flatMap(p=>p.nodes);
   const box=(key:'x'|'y')=>Math.max(...anchors.map(n=>n[key]))-Math.min(...anchors.map(n=>n[key]));
-  if(Math.max(box('x'),box('y'))<18)throw new Error('The graphic must occupy a meaningful area of the canvas.');
+  if(Math.max(box('x'),box('y'))<minimumSpan)throw new Error('The graphic must occupy a meaningful area of the canvas.');
   return doc;
 }
 
-export async function generateVectorGraphic(prompt:string, model:string, signal:AbortSignal):Promise<VectorGraphic>{
+type VectorRevision={graphic:VectorGraphic; index:number};
+
+export function replaceVectorPath(document:VectorGraphic,index:number,output:VectorGraphic):VectorGraphic {
+  const original=document.paths[index];
+  if(!Number.isInteger(index)||!original||output.paths.length!==1) throw new Error('A revision must replace exactly the selected path.');
+  const replacement=validateVectorGraphic(output).paths[0];
+  return {...document,paths:document.paths.map((path,i)=>i===index?{...replacement,name:original.name}:path)};
+}
+
+export async function generateVectorGraphic(prompt:string, model:string, signal:AbortSignal, revision?:VectorRevision):Promise<VectorGraphic>{
   if(!prompt.trim()||prompt.length>3000||!model.trim()||model.length>120) throw new Error('Enter a drawing description and the name of an installed local model.');
   const normalized=model.trim();
   if (!/^[a-z0-9][a-z0-9_./:-]*$/i.test(normalized) || /(?:^|[/:_-])cloud(?:$|[/:_-])/i.test(normalized)) {
@@ -134,17 +133,33 @@ export async function generateVectorGraphic(prompt:string, model:string, signal:
   if(!local || typeof local.size!=='number' || !Number.isFinite(local.size) || local.size<10000000 || local.remote_model || local.remote_host){
     throw new Error('Install the model weights on this computer first. Cloud models are not used.');
   }
+  const target=revision?.graphic.paths[revision.index];
+  if(revision&&(!Number.isInteger(revision.index)||!target))throw new Error('Select a path to revise.');
+  const revisedSchema={...VECTOR_OUTPUT_SCHEMA,properties:{...VECTOR_OUTPUT_SCHEMA.properties,paths:{...VECTOR_OUTPUT_SCHEMA.properties.paths,maxItems:1}}};
+  const context=target&&revision?JSON.stringify({
+    instruction:prompt.trim(),
+    selectedPath:target,
+    neighbors:revision.graphic.paths.flatMap((p,i)=>i===revision.index?[]:[{
+      name:p.name, position:i<revision.index?'behind':'in front',
+      bounds:[Math.min(...p.nodes.map(n=>n.x)),Math.min(...p.nodes.map(n=>n.y)),Math.max(...p.nodes.map(n=>n.x)),Math.max(...p.nodes.map(n=>n.y))],
+    }]),
+  }):prompt.trim();
   for(let attempt=0;attempt<2;attempt++){
     const response=await fetch('http://localhost:11434/api/chat',{method:'POST',credentials:'omit',redirect:'error',signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({
-      model:exact,format:VECTOR_OUTPUT_SCHEMA,stream:false,options:{temperature:attempt?.15:.35,num_predict:8000},
-      messages:[{role:'system',content:VECTOR_SYSTEM_PROMPT+(attempt?'\nYour last drawing was invalid or effectively empty. Return valid complete geometry, paint visible parts, and occupy the canvas.':'')},{role:'user',content:prompt.trim()}],
+      model:exact,format:target?revisedSchema:VECTOR_OUTPUT_SCHEMA,stream:false,options:{temperature:attempt ? .15 : .35,num_predict:target?3200:8000},
+      messages:[{role:'system',content:VECTOR_SYSTEM_PROMPT+
+        (target?'\nRevise ONLY the selected path supplied in the user data. Return exactly one path. Keep unaffected connections, placement and style unless the instruction explicitly requests a change. Neighbors are context only; never redraw or emit them.':'')+
+        (attempt?'\nYour last drawing was invalid. Return complete visible geometry and obey the path count.':'')},{role:'user',content:context}],
     })}).catch((e:unknown)=>{
       if(signal.aborted) throw e;
       throw new Error('KinoCraft could not reach local Ollama. Start it and allow this app origin in OLLAMA_ORIGINS. No cloud service was used.');
     });
     if(!response.ok) throw new Error('Local model request failed (HTTP '+response.status+'). Check the installed model name.');
     const result=await response.json() as {message?:{content?:string}};
-    try{return readGeneratedDrawing(result.message?.content);}catch{
+    try {
+      const output=readGeneratedDrawing(result.message?.content,revision?.index===undefined?18:.01);
+      return revision ? replaceVectorPath(revision.graphic,revision.index,output) : output;
+    } catch {
       if(attempt)throw new Error('The model did not return a visible, editable drawing. Try a more specific description or another installed model.');
     }
   }

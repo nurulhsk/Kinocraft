@@ -9,3 +9,10 @@ Start Ollama on the same computer as the browser, with a compatible model instal
 A model responding successfully does not imply the graphic is good. Review the preview before adding it. Model choice and quality across subjects and languages have not yet been validated. The editor does not yet offer Illustrator-equivalent controls or automatic narrated use by PulseCut. Existing PulseCut graphics are unchanged.
 
 Use **Insert anchor** to split the next segment without changing its shape, or **Delete anchor** to simplify it. **Bring forward** and **Send backward** change internal part stacking, without changing the scene's other layers. Prompt generation sends a constrained drawing schema and retries once if the response cannot produce a visible drawing.
+
+- **Revise selected path** uses the same installed local model to change that single part. It keeps the other paths and their stacking order intact. Use **Undo prompt revision** before applying if the suggestion is not useful.
+- **Open editable SVG** imports supported solid paths and basic shapes from a local file. Unsupported transforms, effects, gradients, filled compound holes, and active or remote SVG content are rejected rather than flattened or silently discarded.
+- **Transform path** moves, rotates, scales, or flips the selected path. **Path joins and handles** opens closed paths at an anchor, joins open endpoints, and offers independent, smooth, and symmetric curve handles.
+- **Combine flat shapes** supports convex straight-edged polygons. It replaces two selected paths with editable fill pieces; it does not yet perform curved/concave Boolean operations or preserve mixed strokes and paint.
+- **Saved drawings** stores reusable copies in this browser. Open a saved copy as a new graphic; it does not overwrite the original project layer.
+- The gradient inspector supports 2–12 color stops, their opacity and position, and linear and radial styles.

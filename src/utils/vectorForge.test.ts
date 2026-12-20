@@ -46,3 +46,15 @@ test('layer stacking is stable and blank model output cannot be added',async()=>
  assert.throws(()=>readGeneratedDrawing(JSON.stringify({...art,paths:[{...art.paths[0],gradient:undefined,stroke:'none',fill:'none'}]})),/visible paint/);
  assert.equal(readGeneratedDrawing(JSON.stringify(art)).title,art.title);
 });
+
+test('a single-path revision leaves unrelated geometry, styling and sequence intact',async()=>{
+ const {replaceVectorPath}=await import('./vectorForge');
+ const mask={...art.paths[0],name:'Unchanged outline',fill:'none'};
+ const before={...art,paths:[mask,art.paths[0]]};
+ const changed={...art,paths:[{...art.paths[0],name:'Suggested name',stroke:'#4499aa',width:22}]};
+ const after=replaceVectorPath(before,1,changed);
+ assert.equal(after.title,before.title);assert.equal(after.paths[0],mask);
+ assert.equal(after.paths[1].name,before.paths[1].name);assert.equal(after.paths[1].width,22);
+ assert.equal(before.paths[1].width,5);
+ assert.throws(()=>replaceVectorPath(before,1,before),/exactly the selected path/);
+});
