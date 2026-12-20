@@ -1,3 +1,4 @@
+import {VectorClipLinkPanel} from './VectorClipLinkPanel';
 import {visibleVectorPaint} from '../utils/vectorPaintExtent';
 import { VectorForgeRecoveryPanel, useVectorForgeRecovery } from './VectorForgeRecoveryPanel';
 import {VectorPaintLayers} from './VectorPaintLayers';
@@ -471,6 +472,9 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
                 })}>Join paths</button>
               </>}
             </details>}
+            {!newPath&&<VectorClipLinkPanel key={'clip-'+selected} graphic={graphic} target={selected}
+              disabled={busy||svgPending||Boolean(history.state.pending)||directMove.preview.length>0||Boolean(directTransform.preview||shape.preview)}
+              onChange={(before,after)=>{dispatch({type:'update',apply:old=>old.graphic===before?{...old,graphic:after}:old});setAssetError('');}}/>}
             {!newPath&&!path.paintStack&&<VectorStrokeControls key={'stroke-'+selected} style={path.strokeStyle} width={path.width} onChange={strokeStyle=>editPath({strokeStyle})}/>}
             {!newPath&&!busy&&!svgPending&&<VectorArtboardArrangementPanel key={'arrange-'+selected+'-'+graphic.paths.length} graphic={graphic} activeIndex={selected} safeFrame={guide?.safe} onChange={setGraphic} onGhosts={setRepeatGhosts}/>}
             {!newPath&&<VectorLayoutPanel key={'layout-'+graphic.paths.length} graphic={graphic} activeIndex={selected} onChange={setGraphic}/>}
@@ -509,7 +513,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
           <button type="submit" className={button} disabled={busy||relatedClip||Boolean(path.contours)||!model.trim()||!revisePrompt.trim()}>Revise selected path</button>
         </form>}
         <VectorForgeDocumentPanel graphic={graphic} onOpen={openCopy} disabled={busy||svgPending||newPath}/>
-        <VectorForgeSvgExportPanel graphic={graphic} artboard={guide?.frame} disabled={busy||svgPending||newPath}/>
+        <VectorForgeSvgExportPanel selectedPathIndex={selected} graphic={graphic} artboard={guide?.frame} disabled={busy||svgPending||newPath}/>
         {ready&&graphic&&!newPath&&<a className={button+' inline-block mr-2'} href={vectorDataUrl(graphic)} download="kinocraft-vector.svg">Download SVG</a>}
         <button type="button" disabled={!ready||busy||newPath||svgPending} className={button+' bg-[#075e52]'} onClick={()=>{if(graphic){onApply(graphic,replacing);recovery.applied();}}}>{replacing?'Update vector layer':'Add vector to scene'}</button>
       </div>
