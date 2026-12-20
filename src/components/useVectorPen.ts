@@ -10,6 +10,7 @@ type PenOptions = {
   onNodes:(nodes:VectorNode[])=>void;
   onFinish:()=>void;
   onCancel:()=>void;
+  snapAnchor?:(point:VectorPenPoint,event:PointerEvent<SVGSVGElement>)=>VectorPenPoint;
 };
 function svgPoint(event:PointerEvent<SVGSVGElement>):VectorPenPoint|undefined{
   const matrix=event.currentTarget.getScreenCTM();
@@ -19,7 +20,7 @@ function svgPoint(event:PointerEvent<SVGSVGElement>):VectorPenPoint|undefined{
 }
 const screenPoint=(e:PointerEvent<SVGSVGElement>):VectorPenPoint=>[e.clientX,e.clientY];
 
-export function useVectorPen({enabled,nodes,onNodes,onFinish,onCancel}:PenOptions){
+export function useVectorPen({enabled,nodes,onNodes,onFinish,onCancel,snapAnchor}:PenOptions){
   const gesture=useRef<VectorPenGesture|null>(null);
   const owner=useRef<SVGSVGElement|null>(null);
   const [preview,setPreview]=useState<VectorNode|null>(null);
@@ -43,7 +44,7 @@ export function useVectorPen({enabled,nodes,onNodes,onFinish,onCancel}:PenOption
     e.currentTarget.focus({preventScroll:true});
     e.currentTarget.setPointerCapture(e.pointerId);
     owner.current=e.currentTarget;
-    update(beginVectorPen(e.pointerId,p,screenPoint(e)));
+    update(beginVectorPen(e.pointerId,snapAnchor?.(p,e)??p,screenPoint(e)));
   }
   function move(e:PointerEvent<SVGSVGElement>){
     const current=gesture.current;

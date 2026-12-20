@@ -12,6 +12,11 @@ import { VectorLayoutPanel } from './VectorLayoutPanel';
 import { VectorStrokeControls } from './VectorStrokeControls';
 import { vectorStrokeProps } from '../utils/vectorStroke';
 import { offsetVectorPolygon } from '../utils/vectorOffset';
+import { useVectorViewport } from './useVectorViewport';
+import { VectorViewportControls } from './VectorViewportControls';
+import { VectorSnapGuides } from './VectorSnapGuides';
+import { snapVectorAnchor, type SnapGuide } from '../utils/vectorSnapping';
+import { VectorForgeSvgExportPanel } from './VectorForgeSvgExportPanel';
 import { useVectorPen } from './useVectorPen';
 import { VectorTransformPanel } from './VectorTransformPanel';
 import { VectorBooleanPanel } from './VectorBooleanPanel';
@@ -44,8 +49,18 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
   const [offsetDistance,setOffsetDistance]=useState('20');
   const [artboard,setArtboard]=useState<ArtboardSpec|null>(null);
   const guide=artboard?artboardGuide(artboard):null;
-  const [error,setError]=useState('');
+  const [snap,setSnap]=useState(false);
+  const [snapGuides,setSnapGuides]=useState<SnapGuide[]>([]);
   const [busy,setBusy]=useState(false);
+  const viewport=useVectorViewport({svg,enabled:!busy&&!svgPending,frame:guide?.frame});
+  function snapPoint(raw:readonly [number,number], bypass:boolean, nodeIndex?:number):[number,number]{
+    const matrix=svg.current?.getScreenCTM();
+    if(!matrix||!snap||bypass){setSnapGuides([]);return [raw[0],raw[1]];}
+    const anchors=graphic?.paths.flatMap((path,pathIndex)=>path.nodes.map((node,i)=>({x:node.x,y:node.y,pathIndex,nodeIndex:i})))??[];
+    const result=snapVectorAnchor({x:raw[0],y:raw[1]},{matrix,anchors,artboard:guide?.frame??true,grid:50,exclude:nodeIndex===undefined?undefined:{pathIndex:selected,nodeIndex}});
+    setSnapGuides(result.guides);return [result.point.x,result.point.y];
+  }
+  const [error,setError]=useState('');
   const [newPath,setNewPath]=useState(false);
   const [replacing,setReplacing]=useState(Boolean(initial));
   const path=graphic?.paths[selected];
@@ -119,7 +134,8 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
     setGraphic(g=>g?{...g,paths:[...g.paths,next]}:{title:'Original vector',paths:[next]});
   }
   const pen=useVectorPen({
-    enabled:newPath&&!busy&&!svgPending&&Boolean(path),nodes:path?.nodes??[],
+    enabled:newPath&&!busy&&!svgPending&&Boolean(path)&&!viewport.hand,nodes:path?.nodes??[],
+    snapAnchor:(p,event)=>snapPoint(p,event.altKey),
     onNodes:nodes=>{editPath({nodes});setActiveNode(Math.max(0,nodes.length-1));},
     onFinish:()=>setNewPath(false),
     onCancel:()=>{
@@ -137,12 +153,14 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
     <header className="flex justify-between gap-3 items-center mb-4"><h2 className="text-xl font-semibold">Vector Forge</h2><button type="button" className={button} onClick={onClose}>Close</button></header>
     <div className="grid gap-4 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
       <div>
-        <svg ref={svg} aria-label="Vector preview" viewBox="0 0 1000 1000" tabIndex={newPath?0:undefined} onKeyDown={pen.keyDown} className="w-full max-h-[60vh] aspect-square bg-[#10141b] border border-white/15 rounded-lg touch-none"
+        <VectorViewportControls view={viewport.view} hand={viewport.hand} disabled={busy||svgPending} onHand={viewport.setHand} onZoom={viewport.zoom} onFit={viewport.fit} onReset={viewport.reset}/>
+        <label className="block text-xs my-2"><input type="checkbox" checked={snap} onChange={e=>{setSnap(e.target.checked);if(!e.target.checked)setSnapGuides([]);}}/> Snap anchors · Alt temporarily bypasses</label>
+        <svg ref={svg} aria-label="Vector preview" viewBox={viewport.viewBox} onPointerDownCapture={viewport.down} tabIndex={newPath?0:undefined} onKeyDown={pen.keyDown} className="w-full max-h-[60vh] aspect-square bg-[#10141b] border border-white/15 rounded-lg touch-none"
           onPointerDown={pen.down}
-          onPointerMove={event=>{if(busy)return;if(newPath){pen.move(event);return;}const m=drag.current,p=point(event);if(!m||!p)return;
-            if(m.kind==='node'||handleMode==='corner') {setGraphic(g=>g&&moveVectorPoint(g,selected,m.node,m.kind,p[0],p[1]));return;}
+          onPointerMove={event=>{if(viewport.move(event)||busy)return;if(newPath){pen.move(event);return;}const m=drag.current,p=point(event);if(!m||!p)return;
+            if(m.kind==='node'||handleMode==='corner') {const next=m.kind==='node'?snapPoint(p,event.altKey,m.node):p;setGraphic(g=>g&&moveVectorPoint(g,selected,m.node,m.kind,next[0],next[1]));return;}
             if(path){const side=m.kind;pathAction(()=>editPath(moveVectorHandle(path,m.node,side,[p[0],p[1]],handleMode)));}}}
-          onPointerUp={event=>{drag.current=null;pen.up(event);}} onPointerCancel={event=>{drag.current=null;pen.cancelPointer(event);}} onLostPointerCapture={event=>{drag.current=null;pen.cancelPointer(event);}}>
+          onPointerUp={event=>{if(viewport.end(event))return;drag.current=null;setSnapGuides([]);pen.up(event);}} onPointerCancel={event=>{if(viewport.end(event))return;drag.current=null;setSnapGuides([]);pen.cancelPointer(event);}} onLostPointerCapture={event=>{if(viewport.end(event))return;drag.current=null;setSnapGuides([]);pen.cancelPointer(event);}}>
 
           <defs>{graphic?.paths.map((p,i)=>p.gradient&&p.closed?<VectorGradientPaint key={i} id={`forge-g${i}`} gradient={p.gradient}/>:null)}</defs>
           {graphic?.paths.map((p,i)=><path key={i} d={pathData(i===selected&&pen.previewNodes?{...p,nodes:pen.previewNodes}:p)} fill={p.gradient&&p.closed?`url(#forge-g${i})`:p.fill} {...vectorStrokeProps(p)} pointerEvents="none"/>)}
@@ -150,6 +168,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
             <rect {...guide.frame} stroke="#ffffff" strokeWidth={2} strokeDasharray="12 8"/>
             <rect {...guide.safe} stroke="#65e1c5" strokeWidth={2} strokeDasharray="6 6"/>
           </g>}
+          <VectorSnapGuides guides={snapGuides}/>
           {!newPath&&markers.map(m=>m.kind==='node'?null:<line key={m.kind} x1={path?.nodes[m.node].x} y1={path?.nodes[m.node].y} x2={m.x} y2={m.y} stroke="#fff" strokeWidth={2} pointerEvents="none"/>)}
           {markers.map(m=><circle key={m.node+m.kind} cx={m.x} cy={m.y} r={m.kind==='node'?13:10} fill={m.kind==='node'?'#66e0c2':'white'} stroke="#141820" strokeWidth={3}
             aria-label={`Point ${m.node+1} ${m.kind}`} onPointerDown={event=>{if(newPath||busy)return;event.stopPropagation();setActiveNode(m.node);drag.current=m;svg.current?.setPointerCapture(event.pointerId);}}/>)}
@@ -269,6 +288,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
             setGraphic(g=>g&&({...g,paths:g.paths.map((p,i)=>i===revisionUndo.index?revisionUndo.before:p)}));setRevisionUndo(null);setActiveNode(0);
           }}>Undo prompt revision</button>}
         </form>}
+        <VectorForgeSvgExportPanel graphic={graphic} artboard={guide?.frame} disabled={busy||svgPending||newPath}/>
         {ready&&graphic&&!newPath&&<a className={button+' inline-block mr-2'} href={vectorDataUrl(graphic)} download="kinocraft-vector.svg">Download SVG</a>}
         <button type="button" disabled={!ready||busy||newPath||svgPending} className={button+' bg-[#075e52]'} onClick={()=>graphic&&onApply(graphic,replacing)}>{replacing?'Update vector layer':'Add vector to scene'}</button>
       </div>
