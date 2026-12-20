@@ -1,8 +1,6 @@
-import {validateVectorGraphic,vectorContours,vectorSvg,type VectorGraphic,type VectorPath} from './vectorForge';
-
-type OptionalStrokeStyle={cap?:string;join?:string;miterLimit?:number;opacity?:number};
-const strokeStyle=(path:VectorPath)=>(path as VectorPath & {strokeStyle?:OptionalStrokeStyle}).strokeStyle;
-const vectorStrokeVisible=(path:VectorPath)=>path.stroke.toLowerCase()!=='none'&&path.width>0&&(strokeStyle(path)?.opacity??1)>0;
+import {validateVectorGraphic,vectorSvg,type VectorGraphic} from './vectorForge';
+import {visibleVectorPaint,vectorEffectExtent} from './vectorPaintExtent';
+const eps=1e-9;
 
 export type VectorExportFrame={x:number;y:number;width:number;height:number};
 export type VectorExportOptions={
@@ -14,54 +12,11 @@ export type VectorExportOptions={
 };
 export type VectorSvgFile={svg:string;width:number;height:number;frame:VectorExportFrame;filename:string};
 
-const eps=1e-9;
-const solveQuadratic=(a:number,b:number,c:number)=>{
- if(Math.abs(a)<eps)return Math.abs(b)<eps?[]:[-c/b];
- const discriminant=b*b-4*a*c;
- if(discriminant< -eps)return [];
- if(Math.abs(discriminant)<eps)return [-b/(2*a)];
- // The second root via c/q avoids cancellation for shallow extrema.
- const q=-.5*(b+(b>=0?1:-1)*Math.sqrt(discriminant));
- return [q/a,c/q];
-};
-function bezierExtremes(p0:number,p1:number,p2:number,p3:number){
- const a=-p0+3*p1-3*p2+p3,b=3*p0-6*p1+3*p2,c=-3*p0+3*p1;
- const values=[p0,p3];
- for(const t of solveQuadratic(3*a,2*b,c))if(t>0&&t<1)values.push(((a*t+b)*t+c)*t+p0);
- return values;
-}
-function pathExtent(path:VectorPath){
- let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
- for(const nodes of vectorContours(path)){
-  minX=Math.min(minX,nodes[0].x);maxX=Math.max(maxX,nodes[0].x);
-  minY=Math.min(minY,nodes[0].y);maxY=Math.max(maxY,nodes[0].y);
- for(let i=1;i<nodes.length+Number(path.closed);i++){
-  const a=nodes[i-1],b=nodes[i%nodes.length];
-  const xs=a.out||b.in?bezierExtremes(a.x,a.out?.[0]??a.x,b.in?.[0]??b.x,b.x):[a.x,b.x];
-  const ys=a.out||b.in?bezierExtremes(a.y,a.out?.[1]??a.y,b.in?.[1]??b.y,b.y):[a.y,b.y];
-  minX=Math.min(minX,...xs);maxX=Math.max(maxX,...xs);minY=Math.min(minY,...ys);maxY=Math.max(maxY,...ys);
- }
- }
- // Safe envelope for round/bevel and conservative for square caps and miter joins.
- const style=strokeStyle(path);
- const strokePad=vectorStrokeVisible(path)?path.width/2*Math.max(
-  style?.cap==='square'?Math.SQRT2:1,
-  style?.join==='miter'?(style.miterLimit??4):1,
- ):0;
- return {minX:minX-strokePad,maxX:maxX+strokePad,minY:minY-strokePad,maxY:maxY+strokePad};
-}
-function visible(path:VectorPath){
- if(vectorStrokeVisible(path))return true;
- if(!path.closed)return false;
- return path.gradient
-  ? !path.gradient.kind||path.gradient.stops.some(stop=>(stop.opacity??1)>0)
-  : path.fill!=='none';
-}
 const floor=(x:number)=>Math.floor(x*1e6)/1e6;
 const ceil=(x:number)=>Math.ceil(x*1e6)/1e6;
 function cropDrawing(doc:VectorGraphic,padding:number):VectorExportFrame{
  if(typeof padding!=='number'||!Number.isFinite(padding)||padding<0||padding>250)throw Error('Crop padding must be 0–250 drawing units.');
- const bounds=doc.paths.filter(visible).map(pathExtent);
+ const bounds=doc.paths.filter(visibleVectorPaint).map(vectorEffectExtent);
  if(!bounds.length)throw Error('Tight crop needs at least one visible filled or stroked path.');
  const left=Math.min(...bounds.map(b=>b.minX))-padding,right=Math.max(...bounds.map(b=>b.maxX))+padding;
  const top=Math.min(...bounds.map(b=>b.minY))-padding,bottom=Math.max(...bounds.map(b=>b.maxY))+padding;

@@ -1,5 +1,10 @@
+import {validateVectorPathAppearance,vectorPathAppearanceAttributes,VECTOR_BLEND_ISOLATION_ATTRIBUTES,type VectorPathAppearance} from './vectorPathAppearance';
+import {validateVectorShadow,type VectorShadow} from './vectorShadow';
+import {validateVectorGlow,type VectorGlow} from './vectorGlow';
+import {vectorPathEffect,vectorPathEffectSvg} from './vectorPathEffects';
+import {visibleVectorPaint} from './vectorPaintExtent';
 import {VECTOR_DESCRIPTION_MAX,VECTOR_TITLE_MAX,vectorEncodeSvgText,vectorMetadataText} from './vectorSvgMetadata';
-import { validateVectorStroke, vectorStrokeAttributes, vectorStrokeVisible, type VectorStrokeStyle } from './vectorStroke';
+import { validateVectorStroke, vectorStrokeAttributes, type VectorStrokeStyle } from './vectorStroke';
 import { validateVectorGradient, vectorGradientSvg, type VectorGradient } from './vectorGradient';
 export type { VectorGradient } from './vectorGradient';
 export { gradientBounds } from './vectorGradient';
@@ -7,7 +12,7 @@ export type VectorNode = { x:number; y:number; in?:[number,number]; out?:[number
 export type VectorFillRule='evenodd'|'nonzero';
 export const MAX_VECTOR_CONTOURS=8;
 export const MAX_VECTOR_COMPOUND_NODES=240;
-export type VectorPath = { name:string; nodes:VectorNode[]; contours?:VectorNode[][]; fillRule?:VectorFillRule; closed:boolean; fill:string; stroke:string; width:number; gradient?:VectorGradient; strokeStyle?:VectorStrokeStyle };
+export type VectorPath = { name:string; nodes:VectorNode[]; contours?:VectorNode[][]; fillRule?:VectorFillRule; closed:boolean; fill:string; stroke:string; width:number; gradient?:VectorGradient; strokeStyle?:VectorStrokeStyle; appearance?:VectorPathAppearance; shadow?:VectorShadow; glow?:VectorGlow };
 export type VectorGraphic = { title:string; description?:string; paths:VectorPath[] };
 
 const color = /^(?:#[\da-f]{6}|none)$/i;
@@ -47,6 +52,9 @@ export function validateVectorGraphic(value:unknown):VectorGraphic {
     if(typeof p.closed!=='boolean'||!Array.isArray(p.nodes)||p.nodes.length<(p.closed?3:2)||p.nodes.length>48) throw new Error('Invalid path length.');
     const gradient=p.closed&&p.gradient!==undefined?validateVectorGradient(p.gradient):undefined;
     const strokeStyle=p.strokeStyle===undefined?undefined:validateVectorStroke(p.strokeStyle);
+    const appearance=validateVectorPathAppearance(p.appearance);
+    const shadow=validateVectorShadow(p.shadow);
+    const glow=validateVectorGlow(p.glow);
     if(p.fillRule!==undefined&&p.fillRule!=='evenodd'&&p.fillRule!=='nonzero')throw new Error('Invalid path fill rule.');
     let contours:VectorNode[][]|undefined;
     if(p.contours!==undefined){
@@ -62,7 +70,7 @@ export function validateVectorGraphic(value:unknown):VectorGraphic {
     }
     return {name:name(p.name),closed:p.closed,gradient,...(strokeStyle?{strokeStyle}:{}),fill:p.closed?paint(p.fill):'none',
       stroke:paint(p.stroke),width:number(p.width,0,80),nodes:p.nodes.map(readNode),...(contours?{contours}:{}),
-      ...(p.fillRule?{fillRule:p.fillRule}:{})};
+      ...(p.fillRule?{fillRule:p.fillRule}:{}),...(appearance?{appearance}:{}),...(shadow?{shadow}:{}),...(glow?{glow}:{})};
   })};
 }
 
@@ -84,12 +92,19 @@ export function pathData(path:VectorPath):string {
 const fillRuleAttribute=(p:VectorPath)=>p.fillRule?' fill-rule="'+p.fillRule+'"':'';
 export function vectorSvg(graphic:VectorGraphic):string {
   const doc=validateVectorGraphic(graphic);
-  const defs=doc.paths.map((p,i)=>p.gradient?vectorGradientSvg(p.gradient,`g${i}`):'').join('');
+  const defs=doc.paths.map((p,i)=>(p.gradient?vectorGradientSvg(p.gradient,`g${i}`):'')+vectorPathEffectSvg(p,`effect-${i}`)).join('');
   const title=(text:string)=>'<title>'+vectorEncodeSvgText(text,VECTOR_TITLE_MAX,'title')+'</title>';
   const description=doc.description===undefined?'':'<desc>'+vectorEncodeSvgText(doc.description,VECTOR_DESCRIPTION_MAX,'description')+'</desc>';
+  const isolate=doc.paths.some(p=>p.appearance?.blendMode!==undefined);
+  const paths=doc.paths.map((p,i)=>{
+   const paint=`<path d="${pathData(p)}" fill="${p.gradient?`url(#g${i})`:p.fill}" ${vectorStrokeAttributes(p)}${fillRuleAttribute(p)}>${title(p.name)}</path>`;
+   const effect=vectorPathEffect(p,`effect-${i}`);
+   const visual=effect?`<g filter="${effect.filter}">${paint}</g>`:paint;
+   return p.appearance?`<g${vectorPathAppearanceAttributes(p.appearance)}>${visual}</g>`:visual;
+  }).join('');
   return '<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000" viewBox="0 0 1000 1000">'+
    title(doc.title)+description+'<defs>'+defs+'</defs>'+
-   doc.paths.map((p,i)=>`<path d="${pathData(p)}" fill="${p.gradient?`url(#g${i})`:p.fill}" ${vectorStrokeAttributes(p)}${fillRuleAttribute(p)}>${title(p.name)}</path>`).join('')+'</svg>';
+   (isolate?'<g'+VECTOR_BLEND_ISOLATION_ATTRIBUTES+'>'+paths+'</g>':paths)+'</svg>';
 }
 
 export const vectorDataUrl = (graphic:VectorGraphic) => 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(vectorSvg(graphic));
@@ -130,7 +145,7 @@ export const VECTOR_OUTPUT_SCHEMA={
 export function readGeneratedDrawing(raw:unknown,minimumSpan=18):VectorGraphic{
   if(typeof raw!=='string'||raw.length>250000)throw new Error('Return one bounded JSON drawing.');
   const doc=validateVectorGraphic(JSON.parse(raw));
-  if(!doc.paths.some(p=>(p.closed&&(p.fill!=='none'||p.gradient))||vectorStrokeVisible(p))){
+  if(!doc.paths.some(visibleVectorPaint)){
     throw new Error('At least one path must have visible paint.');
   }
   const anchors=doc.paths.flatMap(p=>vectorContours(p).flat());

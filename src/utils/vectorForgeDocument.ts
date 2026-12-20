@@ -21,7 +21,7 @@ function checkGraphic(value:unknown):VectorGraphic{
  const row=object(value,['title','description','paths'],'drawing');
  const paths=array(row.paths,1,40,'drawing paths');
  const strokeFlags=paths.map(raw=>{
-  const p=object(raw,['name','closed','fill','stroke','width','nodes','gradient','strokeStyle','contours','fillRule'],'path');
+  const p=object(raw,['name','closed','fill','stroke','width','nodes','gradient','strokeStyle','contours','fillRule','appearance','shadow','glow'],'path');
   const rings=[array(p.nodes,2,48,'path points'),...(p.contours===undefined?[]:array(p.contours,1,7,'path contours').map(ring=>array(ring,3,48,'contour points')))];
   for(const node of rings.flat()){
    const part=object(node,['x','y','in','out'],'point');
@@ -40,6 +40,9 @@ function checkGraphic(value:unknown):VectorGraphic{
    }
   }
   if(p.strokeStyle!==undefined)object(p.strokeStyle,['cap','join','dash','dashOffset','miterLimit','opacity'],'stroke style');
+  if(p.appearance!==undefined)object(p.appearance,['opacity','blendMode'],'path appearance');
+  if(p.shadow!==undefined)object(p.shadow,['color','offsetX','offsetY','blur','opacity'],'drop shadow');
+  if(p.glow!==undefined)object(p.glow,['mode','color','radius','opacity'],'path glow');
   return {stroke:p.strokeStyle!==undefined,contours:p.contours!==undefined,fillRule:p.fillRule!==undefined};
  });
  const canonical=validateVectorGraphic(row);

@@ -4,6 +4,12 @@ import { VectorArtboardArrangementPanel } from './VectorArtboardArrangementPanel
 import type { RepeatGhost } from '../utils/vectorRepeat';
 import { VectorForgePngTracePanel } from './VectorForgePngTracePanel';
 import { useEffect, useRef, useState } from 'react';
+import {VectorGlowControls,VectorGlowFilter} from './VectorGlowControls';
+import {VectorShadowControls,VectorShadowFilter} from './VectorShadowControls';
+import {VectorLightingFilter} from './VectorLightingFilter';
+import {VectorPathAppearanceControls} from './VectorPathAppearanceControls';
+import {vectorPathAppearanceProps,VECTOR_BLEND_ISOLATION_PROPS} from '../utils/vectorPathAppearance';
+import {vectorPathEffect} from '../utils/vectorPathEffects';
 import type { FormEvent, PointerEvent } from 'react';
 import { VectorGradientPaint, VectorGradientControls } from './VectorGradientControls';
 import { VectorGraphicLibraryPanel } from './VectorGraphicLibraryPanel';
@@ -178,8 +184,24 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
             if(path){const side=m.kind;pathAction(()=>editContour(moveVectorHandle({...path,nodes:editNodes},m.node,side,[p[0],p[1]],handleMode).nodes));}}}
           onPointerUp={event=>{if(viewport.end(event))return;drag.current=null;setSnapGuides([]);pen.up(event);}} onPointerCancel={event=>{if(viewport.end(event))return;drag.current=null;setSnapGuides([]);pen.cancelPointer(event);}} onLostPointerCapture={event=>{if(viewport.end(event))return;drag.current=null;setSnapGuides([]);pen.cancelPointer(event);}}>
 
-          <defs>{graphic?.paths.map((p,i)=>p.gradient&&p.closed?<VectorGradientPaint key={i} id={`forge-g${i}`} gradient={p.gradient}/>:null)}</defs>
-          {graphic?.paths.map((p,i)=><path key={i} d={pathData(i===selected&&pen.previewNodes?{...p,nodes:pen.previewNodes}:p)} fill={p.gradient&&p.closed?`url(#forge-g${i})`:p.fill} fillRule={p.fillRule} {...vectorStrokeProps(p)} pointerEvents="none"/>)}
+          <defs>{graphic?.paths.map((p,i)=>p.gradient&&p.closed?<VectorGradientPaint key={`gradient-${i}`} id={`forge-g${i}`} gradient={p.gradient}/>:null)}
+            {graphic?.paths.map((staticPath,i)=>{
+              const p=i===selected&&pen.previewNodes?{...staticPath,nodes:pen.previewNodes}:staticPath;
+              const id=`forge-effect-${i}`,effect=vectorPathEffect(p,id);
+              return effect?.kind==='lighting'?<VectorLightingFilter key={`lighting-${i}`} id={id} shadow={p.shadow} glow={p.glow} region={effect.region}/>:
+                effect?.kind==='shadow'?<VectorShadowFilter key={`shadow-${i}`} id={id} shadow={p.shadow} region={effect.region}/>:
+                effect?.kind==='glow'?<VectorGlowFilter key={`glow-${i}`} id={id} glow={p.glow} region={effect.region}/>:null;
+            })}
+          </defs>
+          <g {...(graphic?.paths.some(p=>p.appearance?.blendMode!==undefined)?VECTOR_BLEND_ISOLATION_PROPS:{})}>
+            {graphic?.paths.map((staticPath,i)=>{
+              const p=i===selected&&pen.previewNodes?{...staticPath,nodes:pen.previewNodes}:staticPath;
+              const effect=vectorPathEffect(p,`forge-effect-${i}`);
+              const paint=<path d={pathData(p)} fill={p.gradient&&p.closed?`url(#forge-g${i})`:p.fill} fillRule={p.fillRule} {...vectorStrokeProps(p)} pointerEvents="none"/>;
+              const visual=effect?<g filter={effect.filter}>{paint}</g>:paint;
+              return <g key={i} {...vectorPathAppearanceProps(p.appearance)}>{visual}</g>;
+            })}
+          </g>
           {guide&&<g aria-hidden="true" pointerEvents="none" fill="none">
             <rect {...guide.frame} stroke="#ffffff" strokeWidth={2} strokeDasharray="12 8"/>
             <rect {...guide.safe} stroke="#65e1c5" strokeWidth={2} strokeDasharray="6 6"/>
@@ -241,6 +263,12 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
               <label><input type="checkbox" checked={Boolean(path.gradient)} onChange={e=>editPath({gradient:e.target.checked?{from:path.fill==='none'?'#1f766c':path.fill,to:'#0d263f',angle:90}:undefined})}/> Gradient</label>
               {path.gradient&&<VectorGradientControls gradient={path.gradient} onChange={gradient=>editPath({gradient})}/>}
             </div>}
+            {!newPath&&<details className="text-sm border border-white/15 rounded-md p-2">
+              <summary className="cursor-pointer">Path appearance and lighting</summary>
+              <VectorPathAppearanceControls appearance={path.appearance} onChange={appearance=>editPath({appearance})}/>
+              <VectorShadowControls shadow={path.shadow} onChange={shadow=>editPath({shadow})}/>
+              <VectorGlowControls glow={path.glow} onChange={glow=>editPath({glow})}/>
+            </details>}
             {!newPath&&editNodes[activeNode]&&<button className={button} type="button" onClick={()=>{
               const n=editNodes[activeNode];editContour(editNodes.map((other,i)=>i===activeNode?{...n,in:n.in??[n.x-55,n.y],out:n.out??[n.x+55,n.y]}:other));
             }}>Add curve handles</button>}

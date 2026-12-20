@@ -42,7 +42,7 @@ export function VectorForgeSvgExportPanel({graphic,artboard,disabled=false}:{
     <label className="text-xs"><input type="checkbox" checked={transparent} onChange={event=>setTransparent(event.target.checked)}/> Transparent background</label>
     {!transparent&&<label className="text-xs">SVG background color <input type="color" value={matte} onChange={event=>setMatte(event.target.value)}/></label>}
    </div>
-   <p className="text-xs text-white/65">Output sizing keeps vectors sharp. Crop adds room for rounded caps, square caps, and joins; extreme miters may leave extra space. Only the download changes.</p>
+   <p className="text-xs text-white/65">Output sizing keeps vectors sharp. Tight crop includes stroke joins, outer glows, and drop shadows; large effects may leave extra space. Only the download changes.</p>
    {result.problem&&<p role="alert" className="text-xs text-red-300">{result.problem}</p>}
    {result.file&&result.url&&<>
     <div className="flex items-center justify-center overflow-hidden rounded border border-white/10 p-2" style={transparentChecker}>
