@@ -71,3 +71,20 @@ test('reject entry overflow, storage quota errors and an unfinished drawing with
  storage.setItem(VECTOR_GRAPHIC_LIBRARY_KEY,'a'.repeat(1_000_001));
  assert.throws(()=>listSavedVectorGraphics(storage),/exceed the local library/);
 });
+
+test('saved drawing search folds case and Unicode while preserving saved order and copies',async()=>{
+ const {filterSavedVectorGraphics}=await import('./vectorGraphicLibrary');
+ const {downloadKinoVectorDocument,parseKinoVectorDocument}=await import('./vectorForgeDocument');
+ const storage=memoryStorage();
+ const first=saveVectorGraphic(storage,graphic,'Café আলো');
+ const second=saveVectorGraphic(storage,graphic,'মেঘের ছবি');
+ const baseline=listSavedVectorGraphics(storage);
+ const before=storage.getItem(VECTOR_GRAPHIC_LIBRARY_KEY);
+ assert.deepEqual(filterSavedVectorGraphics(baseline,'CAFE\u0301 আলো').map(item=>item.id),[first.id]);
+ assert.deepEqual(filterSavedVectorGraphics(baseline,' ছবি ').map(item=>item.id),[second.id]);
+ assert.deepEqual(filterSavedVectorGraphics(baseline,' '),baseline);
+ assert.deepEqual(filterSavedVectorGraphics(baseline,'missing'),[]);
+ const file=downloadKinoVectorDocument(copySavedVectorGraphic(storage,first.id));
+ assert.deepEqual(parseKinoVectorDocument(file.json).graphic,first.graphic);
+ assert.equal(storage.getItem(VECTOR_GRAPHIC_LIBRARY_KEY),before);
+});

@@ -52,6 +52,12 @@ export function listSavedVectorGraphics(storage:StorageAdapter):SavedVectorGraph
   return readDocument(storage).items.sort((a,b)=>b.updatedAt-a.updatedAt||a.id.localeCompare(b.id));
 }
 
+/** Normalize both sides without altering the saved title, ordering, or identity. */
+export function filterSavedVectorGraphics(items:readonly SavedVectorGraphic[],query:string):SavedVectorGraphic[]{
+  const folded=query.trim().normalize('NFKC').toLowerCase();
+  return items.filter(item=>!folded||item.graphic.title.normalize('NFKC').toLowerCase().includes(folded));
+}
+
 export function saveVectorGraphic(storage:StorageAdapter,graphic:VectorGraphic,title=graphic.title):SavedVectorGraphic{
   const doc=readDocument(storage);
   if(doc.items.length>=MAX_VECTOR_LIBRARY_ITEMS)throw Error(`You can save up to ${MAX_VECTOR_LIBRARY_ITEMS} drawings in this browser.`);

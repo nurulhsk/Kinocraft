@@ -422,3 +422,27 @@ test('native paint/visibility markers cannot be reused as ordinary or arbitrary 
  assert.throws(()=>importSvgToVectorGraphic(wrap('<path data-kinocraft-stack-key="stack-0" d="M10 10H50V50Z"/>')),/Reserved/);
  assert.throws(()=>importSvgToVectorGraphic(wrap('<path id="forge-clip-source-1" opacity="0" d="M10 10H50V50Z"/><rect width="20" height="20"/>')),/must be linked/);
 });
+
+test('imports inherited and overridden standard fill opacity as editable paint without dimming stroke',()=>{
+ const source=wrap('<g fill="#ff0000" fill-opacity="40%" stroke="#122233" stroke-width="1" stroke-opacity="80%"><rect x="12" y="12" width="24" height="24"/><rect x="45" y="12" width="20" height="20" fill-opacity=".8" style="fill-opacity: 0.25"/><rect x="75" y="12" width="12" height="12" fill-opacity="1"/></g>');
+ const parsed=importSvgToVectorGraphic(source);
+ assert.deepEqual(parsed.paths[0].paintStack?.map(p=>p.kind==='stroke'?[p.kind,p.strokeStyle?.opacity]:[p.kind,p.opacity]),[['fill',.4],['stroke',.8]]);
+ assert.equal(parsed.paths[1].paintStack?.[0].kind,'fill');
+ assert.equal(parsed.paths[1].paintStack?.[0].kind==='fill'&&parsed.paths[1].paintStack[0].opacity,.25);
+ assert.equal(parsed.paths[2].paintStack,undefined);
+ assert.equal(parsed.paths[2].fill,'#ff0000');
+ const reopened=importSvgToVectorGraphic(vectorSvg(parsed));
+ assert.deepEqual(reopened.paths.map(p=>p.paintStack),parsed.paths.map(p=>p.paintStack));
+});
+test('retains gradient stop alpha and zero fill with separately visible stroke; rejects invalid opacity',()=>{
+ const source=wrap('<defs><linearGradient id="paint"><stop offset="0" stop-color="#550000" stop-opacity=".75"/><stop offset="1" stop-color="#ff9999"/></linearGradient></defs><rect x="10" y="12" width="25" height="20" fill="url(#paint)" fill-opacity="25%"/><rect x="46" y="12" width="20" height="20" fill="red" fill-opacity="0" stroke="blue" stroke-width="1"/>');
+ const parsed=importSvgToVectorGraphic(source);
+ const fill=parsed.paths[0].paintStack?.[0];
+ assert.equal(fill?.kind,'gradient');
+ assert.ok(fill?.kind==='gradient'&&fill.gradient.kind==='linear');
+ assert.equal(fill.opacity,.25);assert.equal(fill.gradient.stops[0].opacity,.75);
+ assert.equal(parsed.paths[1].paintStack?.[0].kind==='fill'&&parsed.paths[1].paintStack[0].opacity,0);
+ assert.deepEqual(importSvgToVectorGraphic(vectorSvg(parsed)).paths.map(p=>p.paintStack),parsed.paths.map(p=>p.paintStack));
+ assert.throws(()=>importSvgToVectorGraphic(wrap('<rect width="10" height="10" fill-opacity="0"/>')),/no visible geometry/);
+ for(const v of ['-0.1','101%','bad'])assert.throws(()=>importSvgToVectorGraphic(wrap(`<rect width="10" height="10" fill-opacity="${v}"/>`)));
+});

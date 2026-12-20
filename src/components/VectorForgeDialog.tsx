@@ -1,3 +1,4 @@
+import {vectorCanvasSoloIndex,vectorCanvasVisibleRows} from '../utils/vectorCanvasSolo';
 import {VectorCanvasKeyHelp} from "./VectorCanvasKeyHelp";
 import {isVectorCanvasHelpKey} from "../utils/vectorCanvasKeys";
 import {VectorAnchorConvertPanel} from './VectorAnchorConvertPanel';
@@ -12,6 +13,7 @@ import { VectorInnerLightingFilter } from './VectorInnerLightingFilter';
 import { VectorCornerRadiusControls } from './VectorCornerRadiusControls';
 import {VectorClipLinkPanel} from './VectorClipLinkPanel';
 import {VectorPathOutlinePanel} from './VectorPathOutlinePanel';
+import {reverseVectorPath,reversedVectorAnchor} from '../utils/vectorPathDirection';
 import {initializeOutline,prepareOutlineEdit,setOutlineFlag,vectorPathEditable,visibleOutlineRows} from '../utils/vectorPathOutline';
 import {VectorGroupsPanel} from './VectorGroupsPanel';
 import {reconcileGroupedArtwork} from '../utils/vectorGroup';
@@ -181,12 +183,13 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
   function snapPoint(raw:readonly [number,number], bypass:boolean, nodeIndex?:number):[number,number]{
     const matrix=svg.current?.getScreenCTM();
     if(!matrix||!snap||bypass){setSnapGuides([]);return [raw[0],raw[1]];}
-    const anchors=graphic?.paths.flatMap((path,pathIndex)=>path.hidden?[]:vectorContours(path).flat().map((node,i)=>({x:node.x,y:node.y,pathIndex,nodeIndex:i})))??[];
+    const anchors=graphic?.paths.flatMap((path,pathIndex)=>path.hidden||(soloIndex!==undefined&&pathIndex!==soloIndex)?[]:vectorContours(path).flat().map((node,i)=>({x:node.x,y:node.y,pathIndex,nodeIndex:i})))??[];
     const result=snapVectorAnchor({x:raw[0],y:raw[1]},{matrix,anchors,artboard:guide?.frame??true,safeArea:guide?.safe,grid:50,exclude:nodeIndex===undefined?undefined:{pathIndex:selected,nodeIndex:rings.slice(0,contour).reduce((count,nodes)=>count+nodes.length,0)+nodeIndex}});
     setSnapGuides(result.guides);return [result.point.x,result.point.y];
   }
   const [error,setError]=useState('');
   const [newPath,setNewPath]=useState(false);
+  const [soloRequested,setSoloRequested]=useState(false);
   const [canvasTool,setCanvasTool]=useState<'edit'|'move'|'groupMove'|'transform'|'measure'|'marquee'|'pencil'|'anchorLasso'|ShapeDragMode>('edit');
   const activeCanvasTool=viewport.hand?'hand':newPath?'pen':canvasTool;
   const groupMoveTool=activeCanvasTool==='groupMove';
@@ -206,6 +209,11 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
   const pathEditable=vectorPathEditable(path);
   const canvasEditable=pathEditable&&!path?.hidden;
   const visiblePaths=graphic?visibleOutlineRows(graphic.paths):[];
+  const canSoloTool=activeCanvasTool==='edit'||activeCanvasTool==='hand';
+  const soloIndex=vectorCanvasSoloIndex(graphic?.paths,selected,soloRequested,canSoloTool);
+  const soloAvailable=vectorCanvasSoloIndex(graphic?.paths,selected,true,canSoloTool)!==undefined;
+  const canvasRows=vectorCanvasVisibleRows(visiblePaths,soloIndex);
+  useEffect(()=>{if(soloRequested&&!soloAvailable)setSoloRequested(false);},[soloAvailable,soloRequested]);
   const clipSource=Boolean(graphic?.clips?.some(c=>c.source===selected));
   const clippedTarget=Boolean(graphic?.clips?.some(c=>c.target===selected));
   const relatedClip=graphic?isVectorClipLinked(graphic,selected):false;
@@ -247,7 +255,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
     }
   }
 
-  const openCopy=(next:VectorGraphic)=>{setCanvasTool('edit');viewport.setHand(false);setSnapGuides([]);gesture.current=null;opacityCanceled.current=false;drag.current=null;dispatch({type:'reset',snapshot:{graphic:initializeOutline(next),selection:{path:0,node:0,contour:0}}});setReplacing(false);clearComparison();setNewPath(false);setJoinChoice('');setAssetError('');};
+  const openCopy=(next:VectorGraphic)=>{setSoloRequested(false);setCanvasTool('edit');viewport.setHand(false);setSnapGuides([]);gesture.current=null;opacityCanceled.current=false;drag.current=null;dispatch({type:'reset',snapshot:{graphic:initializeOutline(next),selection:{path:0,node:0,contour:0}}});setReplacing(false);clearComparison();setNewPath(false);setJoinChoice('');setAssetError('');};
   async function openSvg(file:File){
     if(file.size>256_000){setAssetError('Choose an SVG smaller than 256 KB.');return;}
     setSvgPending(true);setAssetError('');
@@ -557,6 +565,9 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
           }}>Canvas shortcuts</button>
         {canvasKeyHelp&&<VectorCanvasKeyHelp id={canvasKeyHelpId} tool={activeCanvasTool} onClose={closeCanvasKeyHelp}/>}
         </div>
+        <button className={button} type="button" aria-pressed={soloIndex!==undefined} disabled={busy||svgPending||!!history.state.pending||!soloAvailable}
+          onClick={()=>{setSoloRequested(value=>!value);setSnapGuides([]);}}>Solo selected path</button>
+        {soloIndex!==undefined&&<p role="status" className="text-xs text-white/70">Canvas only: {path?.name}. Other paths and exports are unchanged. Blends may look different without context.</p>}
         <label className="block text-xs my-2"><input type="checkbox" checked={snap} onChange={e=>{setSnap(e.target.checked);if(!e.target.checked)setSnapGuides([]);}}/> Snap anchors · Alt temporarily bypasses</label>
         <svg ref={svg} aria-label="Vector preview" viewBox={viewport.viewBox} onPointerDownCapture={viewport.down} tabIndex={0} aria-keyshortcuts={activeCanvasTool==='edit'&&canvasEditable&&!relatedClip?'? ArrowUp ArrowDown ArrowLeft ArrowRight Shift+ArrowUp Shift+ArrowDown Shift+ArrowLeft Shift+ArrowRight':'?'}
           onKeyDown={event=>{
@@ -608,8 +619,8 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
             })}
             {clipPlan?.definitions.map(c=><clipPath key={c.id} id={c.id} clipPathUnits="userSpaceOnUse"><path d={c.d} clipRule={c.rule}/></clipPath>)}
           </defs>
-          <g {...(visiblePaths.some(({path:p})=>p.appearance?.blendMode!==undefined)?VECTOR_BLEND_ISOLATION_PROPS:{})}>
-            {visiblePaths.map(({path:staticPath,index:i})=>{
+          <g {...(canvasRows.some(({path:p})=>p.appearance?.blendMode!==undefined)?VECTOR_BLEND_ISOLATION_PROPS:{})}>
+            {canvasRows.map(({path:staticPath,index:i})=>{
               const p=canvasPaintPath(staticPath,i);
               const effect=vectorPathEffect(p,`forge-effect-${i}`);
               const target=moveTool&&!viewport.hand&&!newPath&&(groupMoveTool?groupIds.includes(i):i===selected&&canvasEditable);
@@ -619,7 +630,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
                 id={`forge-g${i}-stack`} d={pathData(p)} moveTarget={target?{name:p.name,down:event=>{directMove.down(event,svg.current,i);}}:undefined}/></g>:
                 <path d={pathData(p)} fill={p.gradient&&p.closed?`url(#forge-g${i})`:p.fill} fillRule={fillRule} clipPath={clipPlan?.references[i]} {...vectorStrokeProps(p)} pointerEvents={target?(maskHit?'fill':'visiblePainted'):'none'} className={target?'cursor-move':undefined} onPointerDown={target?event=>{directMove.down(event,svg.current,i);}:undefined} data-vector-selected-move-target={target?'true':undefined}/>;
               const visual=effect?<g filter={effect.filter}>{paint}</g>:paint;
-              return <g key={i} {...vectorPathAppearanceProps(p.appearance)}>{visual}</g>;
+              return <g key={i} data-vector-canvas-path={i} {...vectorPathAppearanceProps(p.appearance)}>{visual}</g>;
             })}
           </g>
           {guide&&<g aria-hidden="true" pointerEvents="none" fill="none">
@@ -847,6 +858,15 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
                   setGraphic(g=>g===graphic&&g.paths[selected]===before
                     ?{...g,paths:g.paths.map((p,i)=>i===selected?after:p)}:g);
                 }}/>}
+              <button className={button} type="button" disabled={!canvasEditable||Boolean(history.state.pending)}
+                title="Reverse curve traversal without moving its anchors. Stroke dash direction may change."
+                onClick={()=>pathAction(()=>{
+                  if(!canvasEditable||gesture.current||history.state.pending)return;
+                  const next=prepareArtworkEdit(graphic,{...graphic,paths:graphic.paths.map((part,i)=>i===selected?reverseVectorPath(part):part)});
+                  if(!next||next===graphic)return;
+                  dispatch({type:'update',apply:old=>old.graphic===graphic?{graphic:next,
+                    selection:{...old.selection,node:reversedVectorAnchor(activeNode,editNodes.length,anchorClosed)}}:old});
+                })}>Reverse path direction</button>
               <button className={button} type="button" disabled={clipSource||Boolean(path.contours)} onClick={()=>pathAction(()=>{
                 editPath(path.closed?openVectorPathAt(path,activeNode):closeVectorPathAt(path,'start'));setActiveNode(0);
               })}>{path.closed?'Open at selected anchor':'Join ends to close'}</button>

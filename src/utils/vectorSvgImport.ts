@@ -4,6 +4,7 @@ import {unpackNativeSvgClipStacks} from './vectorSvgNativeClipStack';
 import {isVectorNativeClipSourceId} from './vectorClip';
 import {validateVectorPathAppearance} from './vectorPathAppearance';
 import {visibleVectorPaint} from './vectorPaintExtent';
+import {promoteVectorPaintStack} from './vectorPaintStack';
 import {resolveSvgClips,svgClipId,svgClipRule,svgNativeClipSourceRef,validateSvgClipDeclaration,type SvgClipShape} from './vectorSvgClipImport';
 import {expandVectorSvgLocalUses} from './vectorSvgLocalUse';
 import {vectorSvgRootViewport, needsVectorSvgViewportClip, type VectorSvgViewportFrame} from './vectorSvgViewport';
@@ -20,7 +21,7 @@ import {validateVectorStroke,vectorStrokeVisible,type VectorStrokeStyle} from '.
 import {VECTOR_DESCRIPTION_MAX,VECTOR_TITLE_MAX,vectorDecodeSvgText} from './vectorSvgMetadata';
 
 type Attributes=Record<string,string>;
-type Paint={fill:string;gradientId?:string;stroke:string;width:number;style:VectorStrokeStyle;fillRule?:VectorFillRule};
+type Paint={fill:string;fillOpacity?:number;gradientId?:string;stroke:string;width:number;style:VectorStrokeStyle;fillRule?:VectorFillRule};
 type KnownGradient={tag:'linearGradient'|'radialGradient';attributes:Attributes;stops:VectorGradientStop[]};
 type Point=[number,number];
 
@@ -172,7 +173,7 @@ function pathNodes(d:string):Subpath[]{
  return paths;
 }
 
-const palette=['fill','stroke','stroke-width','stroke-linecap','stroke-linejoin','stroke-dasharray','stroke-dashoffset','stroke-miterlimit','stroke-opacity','fill-rule'];
+const palette=['fill','fill-opacity','stroke','stroke-width','stroke-linecap','stroke-linejoin','stroke-dasharray','stroke-dashoffset','stroke-miterlimit','stroke-opacity','fill-rule'];
 const idPattern='[A-Za-z_][A-Za-z_0-9-]{0,99}';
 const gradientRef=new RegExp('^url\\(\\s*#('+idPattern+')\\s*\\)$');
 const gradientIdPattern=new RegExp('^'+idPattern+'$');
@@ -296,7 +297,7 @@ export function importSvgToVectorGraphic(svg:string,title='Imported SVG'):Vector
  const symbolViewports:[number,number][]=[];
  const nativeGradients=unpackNativeSvgGradients(native.source);
  source=expandVectorSvgLocalUses(nativeGradients.source,readAttributes,(w,h)=>symbolViewports.push([w,h])-1);
- type ImportedPath=VectorPath&{gradientId?:string;clipId?:string;elementId?:string;kind:string;symbolFrames?:VectorSvgViewportFrame[]};
+ type ImportedPath=VectorPath&{gradientId?:string;fillOpacity?:number;clipId?:string;elementId?:string;kind:string;symbolFrames?:VectorSvgViewportFrame[]};
  const clipDefinitions=new Map<string,SvgClipShape>();
  const stack:{tag:string;paint:Paint;matrix:VectorSvgMatrix;gradient?:KnownGradient;parts?:ImportedPath[];hasTitle?:boolean;symbolFrames?:VectorSvgViewportFrame[];clip?:{id:string;rule:VectorFillRule;sourceRef?:string}}[]=[],paths:ImportedPath[]=[];
  let embeddedTitle:string|undefined,description:string|undefined,nativeGroups:string|undefined;
@@ -393,7 +394,9 @@ export function importSvgToVectorGraphic(svg:string,title='Imported SVG'):Vector
   const ref=a.fill===undefined?previous.gradientId:gradientRef.exec(a.fill.trim())?.[1];
   const fillRule=a['fill-rule']??previous.fillRule;
   if(fillRule!==undefined&&fillRule!=='evenodd'&&fillRule!=='nonzero')return fail('Invalid SVG fill rule.');
-  const paint:Paint={fill:ref?'none':color(a.fill,previous.fill),gradientId:ref,fillRule,
+  const fillOpacity=a['fill-opacity']===undefined?previous.fillOpacity:gradientNumber(a['fill-opacity'],1);
+  if(fillOpacity!==undefined&&(fillOpacity<0||fillOpacity>1))return fail('SVG fill opacity must be between 0 and 1 (0–100%).');
+  const paint:Paint={fillOpacity,fill:ref?'none':color(a.fill,previous.fill),gradientId:ref,fillRule,
    stroke:color(a.stroke,previous.stroke),width:attrNumber(a['stroke-width'])??previous.width,style:readStroke(a,previous.style)};
   let gradient:KnownGradient|undefined,parts:ImportedPath[]|undefined;
   if(gradientTag){
@@ -431,7 +434,7 @@ export function importSvgToVectorGraphic(svg:string,title='Imported SVG'):Vector
     if(a.opacity!=='0'||!a.id||!isVectorNativeClipSourceId(a.id))return fail('Only an explicitly hidden native mask can carry SVG path opacity.');
     appearance=validateVectorPathAppearance({opacity:0,...(blend===undefined?{}:{blendMode:blend})});
    }
-   const contours=shape(tag,a),filled=paint.fill!=='none'||Boolean(paint.gradientId);
+   const contours=shape(tag,a),filled=(paint.fillOpacity??1)>0&&(paint.fill!=='none'||Boolean(paint.gradientId));
    if(stack&&(contours.some(c=>c.closed!==stack.closed)||a['fill-rule']!==stack.rule))return fail('Native stacked path geometry does not match its paint data.');
    parts=[];
    const compound=contours.length>1&&contours.every(c=>c.closed);
@@ -475,7 +478,7 @@ export function importSvgToVectorGraphic(svg:string,title='Imported SVG'):Vector
     const nativePathId=a['data-kinocraft-path-id']??stack?.pathId;
     if(nativePathId!==undefined&&(!nativeGroups||(!compound&&contours.length!==1)))return fail('Native SVG group members need one editable path.');
     const attrs:ImportedPath={name:a.id?.trim().slice(0,VECTOR_TITLE_MAX)||'',kind:tag,symbolFrames,closed:c.closed,...(nativePathId===undefined?{}:{pathId:nativePathId}),
-     fill:c.closed?paint.fill:'none',gradientId:c.closed?paint.gradientId:undefined,stroke:paint.stroke,
+     fill:c.closed?paint.fill:'none',gradientId:c.closed?paint.gradientId:undefined,...(c.closed&&paint.fillOpacity!==undefined?{fillOpacity:paint.fillOpacity}:{}),stroke:paint.stroke,
      width:strokeWidth,strokeStyle,nodes,clipId,elementId:a.id,...(appearance?{appearance}:{}),...(stack?{paintStack:stack.paints}:{}),...(paint.fillRule?{fillRule:paint.fillRule}:{})};
     if(compound&&parts.length){rings.push(nodes);continue;}
     if(paths.length>=40)return fail('A drawing cannot exceed 40 editable paths.');
@@ -514,8 +517,13 @@ export function importSvgToVectorGraphic(svg:string,title='Imported SVG'):Vector
   }
   if(needsVectorSvgViewportClip(viewport,box,strokePadding))return fail('Artwork needs clipping at an inset SVG viewport, which cannot be preserved as editable paths.');
  }
- if(!resolved.some(visibleVectorPaint))return fail('There is no visible geometry to import.');
- const clips=resolveSvgClips(resolved,paths.map(p=>p.clipId),clipDefinitions,paths.map(p=>p.elementId));
+ const editable=resolved.map(({fillOpacity,...p}):VectorPath=>{
+  if(p.paintStack||fillOpacity===undefined||fillOpacity===1||!p.closed||(p.fill==='none'&&!p.gradient))return p;
+  const paintStack=promoteVectorPaintStack(p).paintStack.map(paint=>paint.kind==='fill'||paint.kind==='gradient'?{...paint,opacity:fillOpacity}:paint);
+  return {...p,fill:'none',gradient:undefined,stroke:'none',width:0,strokeStyle:undefined,paintStack};
+ });
+ if(!editable.some(visibleVectorPaint))return fail('There is no visible geometry to import.');
+ const clips=resolveSvgClips(editable,paths.map(p=>p.clipId),clipDefinitions,paths.map(p=>p.elementId));
  if(paths.some((p,i)=>p.appearance?.opacity===0&&!clips?.some(c=>c.source===i)))return fail('An explicitly hidden SVG mask must be linked to editable artwork.');
- return validateVectorGraphic({title:embeddedTitle??title,description,paths:resolved,clips,groups:decodeNativeSvgGroups(nativeGroups,resolved)});
+ return validateVectorGraphic({title:embeddedTitle??title,description,paths:editable,clips,groups:decodeNativeSvgGroups(nativeGroups,editable)});
 }

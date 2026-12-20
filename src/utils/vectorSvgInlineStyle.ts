@@ -1,7 +1,7 @@
 /** Parse only supported SVG presentation declarations. Never delegates to a CSS parser or DOM. */
 const presentationProperties=new Set([
  'fill','fill-rule','stroke','stroke-width','stroke-linecap','stroke-linejoin','stroke-dasharray',
- 'stroke-dashoffset','stroke-miterlimit','stroke-opacity','stop-color','stop-opacity',
+ 'stroke-dashoffset','stroke-miterlimit','stroke-opacity','fill-opacity','stop-color','stop-opacity',
 ]);
 const paintProperties=new Set(['fill','stroke','stop-color']);
 const permittedChars=/^[a-z0-9#.,%+\- \t\r\n]+$/;
