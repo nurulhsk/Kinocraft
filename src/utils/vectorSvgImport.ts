@@ -1,3 +1,5 @@
+import {resolveSvgClips,svgClipId,svgClipRule,validateSvgClipDeclaration,type SvgClipShape} from './vectorSvgClipImport';
+import {expandVectorSvgLocalUses} from './vectorSvgLocalUse';
 import {vectorSvgRootViewport, needsVectorSvgViewportClip, type VectorSvgViewportFrame} from './vectorSvgViewport';
 import {vectorGeometryBounds} from './vectorLayout';
 import {readVectorSvgInlineStyle} from './vectorSvgInlineStyle';
@@ -212,17 +214,19 @@ function readGradient(spec:KnownGradient):VectorGradient{
  if(Math.abs(angle-nearest)<1e-9)angle=nearest%360;
  return validateVectorGradient({kind:'linear',angle,stops});
 }
+const clipShapeAttrs=['clip-path','clip-rule'];
 const attributes:Record<string,string[]>={
  svg:['xmlns','viewBox','width','height','preserveAspectRatio','overflow','version','id',...palette],
  g:['transform','id',...palette],
- path:['transform','d','id',...palette],
- rect:['transform','x','y','width','height','id',...palette],
- circle:['transform','cx','cy','r','id',...palette],
- ellipse:['transform','cx','cy','rx','ry','id',...palette],
- line:['transform','x1','y1','x2','y2','id',...palette],
- polygon:['transform','points','id',...palette],
- polyline:['transform','points','id',...palette],
+ path:[...clipShapeAttrs,'transform','d','id',...palette],
+ rect:[...clipShapeAttrs,'transform','x','y','width','height','id',...palette],
+ circle:[...clipShapeAttrs,'transform','cx','cy','r','id',...palette],
+ ellipse:[...clipShapeAttrs,'transform','cx','cy','rx','ry','id',...palette],
+ line:[...clipShapeAttrs,'transform','x1','y1','x2','y2','id',...palette],
+ polygon:[...clipShapeAttrs,'transform','points','id',...palette],
+ polyline:[...clipShapeAttrs,'transform','points','id',...palette],
  defs:[],
+ clipPath:['id','clipPathUnits','clip-rule'],
  linearGradient:['id','x1','y1','x2','y2','gradientUnits','spreadMethod'],
  radialGradient:['id','cx','cy','r','fx','fy','fr','gradientUnits','spreadMethod'],
  stop:['offset','stop-color','stop-opacity'],
@@ -279,8 +283,10 @@ export function importSvgToVectorGraphic(svg:string,title='Imported SVG'):Vector
  let source=svg.replace(/^\uFEFF/,'').trim().replace(/^<\?xml\s+version\s*=\s*['"]1\.[01]['"](?:\s+encoding\s*=\s*['"]UTF-8['"])?\s*\?>/i,'').trim();
  source=source.replace(/<!--(?:[^-]|-(?!-))*-->/g,'').trim();
  if(/<\?|<!/.test(source))return fail('Declarations and executable markup are not accepted.');
- type ImportedPath=VectorPath&{gradientId?:string;kind:string};
- const stack:{tag:string;paint:Paint;matrix:VectorSvgMatrix;gradient?:KnownGradient;parts?:ImportedPath[];hasTitle?:boolean}[]=[],paths:ImportedPath[]=[];
+ source=expandVectorSvgLocalUses(source,readAttributes);
+ type ImportedPath=VectorPath&{gradientId?:string;clipId?:string;kind:string};
+ const clipDefinitions=new Map<string,SvgClipShape>();
+ const stack:{tag:string;paint:Paint;matrix:VectorSvgMatrix;gradient?:KnownGradient;parts?:ImportedPath[];hasTitle?:boolean;clip?:{id:string;rule:VectorFillRule}}[]=[],paths:ImportedPath[]=[];
  let embeddedTitle:string|undefined,description:string|undefined;
  const gradients=new Map<string,KnownGradient>(),ids=new Set<string>();
  let started=false,tagCount=0,viewportMatrix=identityVectorSvgMatrix;
@@ -312,7 +318,9 @@ export function importSvgToVectorGraphic(svg:string,title='Imported SVG'):Vector
   source=source.slice(m[0].length);
   const [,closing,tag,attrText='',selfClosing]=m;
   if(closing){
-   if(attrText.trim()||selfClosing||stack.pop()?.tag!==tag)return fail('Mismatched closing tag.');
+   const open=stack.pop();
+   if(attrText.trim()||selfClosing||open?.tag!==tag)return fail('Mismatched closing tag.');
+   if(open.clip&&!clipDefinitions.has(open.clip.id))return fail('Clip path needs exactly one closed shape.');
    continue;
   }
   if(!stack.length&&(started||tag!=='svg'))return fail('Expected one SVG root.');
@@ -320,9 +328,9 @@ export function importSvgToVectorGraphic(svg:string,title='Imported SVG'):Vector
   const parent=stack.at(-1);
   const gradientTag=tag==='linearGradient'||tag==='radialGradient';
   if(tag==='defs'?parent?.tag!=='svg':
-    gradientTag?parent?.tag!=='defs':
+    gradientTag||tag==='clipPath'?parent?.tag!=='defs':
     tag==='stop'?!parent?.gradient:
-    tag!=='svg'&&parent?.tag!=='svg'&&parent?.tag!=='g')return fail('Unsupported SVG element hierarchy.');
+    tag!=='svg'&&parent?.tag!=='svg'&&parent?.tag!=='g'&&parent?.tag!=='clipPath')return fail('Unsupported SVG element hierarchy.');
   const a=readAttributes(tag,attrText);
   const matrix=multiplyVectorSvgMatrix(parent?.matrix??identityVectorSvgMatrix,parseVectorSvgTransform(a.transform));
   const effective=multiplyVectorSvgMatrix(viewportMatrix,matrix);
@@ -330,6 +338,37 @@ export function importSvgToVectorGraphic(svg:string,title='Imported SVG'):Vector
   if(a.id!==undefined){
    if(ids.has(a.id))return fail('Duplicate SVG identifier.');
    ids.add(a.id);
+  }
+  let clip:{id:string;rule:VectorFillRule}|undefined;
+  if(tag==='clipPath'){
+   if(selfClosing)return fail('Empty clip path.');
+   clip={id:validateSvgClipDeclaration(a.id,a.clipPathUnits),rule:svgClipRule(a['clip-rule'])};
+  }
+  if(parent?.clip){
+   if(!['path','rect','circle','ellipse','polygon','polyline'].includes(tag)||clipDefinitions.has(parent.clip.id)||
+     Object.keys(a).some(k=>k==='transform'||k==='clip-path'||palette.includes(k))){
+    return fail('Clip path needs one untransformed closed shape, not paint or nested references.');
+   }
+   const rings=shape(tag,a);
+   if(rings.length<1||rings.length>MAX_VECTOR_CONTOURS||rings.some(c=>!c.closed))return fail('Every clip contour must be explicitly closed.');
+   const nodes=rings.map(c=>{
+    const raw=c.nodes.length===2&&c.nodes.some(n=>n.in||n.out)?splitTwoNodeLoop(c.nodes):c.nodes;
+    return raw.map(n=>{
+     const [x,y]=fitHere(n.x,n.y);
+     return {x:anchor(x),y:anchor(y),...(n.in?{in:fitHere(...n.in)}:{}),...(n.out?{out:fitHere(...n.out)}:{})};
+    });
+   });
+   const rule=svgClipRule(a['clip-rule'],parent.clip.rule);
+   const path={name:('Clip · '+parent.clip.id).slice(0,VECTOR_TITLE_MAX),nodes:nodes[0],...(nodes.length>1?{contours:nodes.slice(1)}:{}),
+    closed:true,fill:'none',stroke:'none',width:0};
+   if(nodes.some(r=>r.length<3))return fail('Clip contours need at least three editable anchors.');
+   clipDefinitions.set(parent.clip.id,{rule,path});
+   if(!selfClosing)stack.push({tag,paint:parent.paint,matrix});
+   continue;
+  }
+  const clipId=svgClipId(a['clip-path']);
+  if(clipId&&matrix.some((n,i)=>Math.abs(n-identityVectorSvgMatrix[i])>1e-10)){
+   return fail('Clipping transformed SVG targets is unsupported.');
   }
   const previous=parent?.paint??{fill:'#000000',stroke:'none',width:1,style:{cap:'butt',join:'miter'} as VectorStrokeStyle};
   const ref=a.fill===undefined?previous.gradientId:gradientRef.exec(a.fill.trim())?.[1];
@@ -360,10 +399,11 @@ export function importSvgToVectorGraphic(svg:string,title='Imported SVG'):Vector
    const box=a.viewBox===undefined?undefined:tokenList(a.viewBox).map(v=>number(v));
    const root=vectorSvgRootViewport(attrNumber(a.width),attrNumber(a.height),box,a.preserveAspectRatio);
    viewportMatrix=root.matrix;viewport=root.frame;
-  } else if(tag!=='g'&&tag!=='defs'&&!gradientTag&&tag!=='stop'){
+  } else if(tag!=='g'&&tag!=='defs'&&!gradientTag&&tag!=='stop'&&tag!=='clipPath'){
    const contours=shape(tag,a),filled=paint.fill!=='none'||Boolean(paint.gradientId);
    parts=[];
    const compound=contours.length>1&&contours.every(c=>c.closed);
+   if(clipId&&contours.length>1&&!compound)return fail('Mixed open contours on clipped targets are unsupported.');
    if(compound&&contours.length>MAX_VECTOR_CONTOURS)return fail('A compound path cannot exceed 8 editable contours.');
    if(contours.length>1&&filled&&!compound)return fail('Every contour in a filled compound path must be explicitly closed.');
    const rings:VectorNode[][]=[];
@@ -402,20 +442,20 @@ export function importSvgToVectorGraphic(svg:string,title='Imported SVG'):Vector
     });
     const attrs:ImportedPath={name:a.id?.trim().slice(0,VECTOR_TITLE_MAX)||'',kind:tag,closed:c.closed,
      fill:c.closed?paint.fill:'none',gradientId:c.closed?paint.gradientId:undefined,stroke:paint.stroke,
-     width:strokeWidth,strokeStyle,nodes,...(paint.fillRule?{fillRule:paint.fillRule}:{})};
+     width:strokeWidth,strokeStyle,nodes,clipId,...(paint.fillRule?{fillRule:paint.fillRule}:{})};
     if(compound&&parts.length){rings.push(nodes);continue;}
     if(paths.length>=40)return fail('A drawing cannot exceed 40 editable paths.');
     paths.push(attrs);parts.push(attrs);
    }
    if(compound&&parts.length)parts[0].contours=rings;
   }
-  if(!selfClosing)stack.push({tag,paint,matrix,gradient,parts});
+  if(!selfClosing)stack.push({tag,paint,matrix,gradient,parts,clip});
   if(stack.length>16)return fail('SVG groups are nested too deeply.');
  }
  if(stack.length)return fail('Unclosed SVG element.');
  const definitions=new Map([...gradients].map(([id,g])=>[id,readGradient(g)]));
  const names=new Set(paths.map(p=>p.name).filter(Boolean)),next=new Map<string,number>();
- const resolved=paths.map(({gradientId,kind,...p})=>{
+ const resolved=paths.map(({gradientId,clipId:_clipId,kind,...p})=>{
   if(!p.name){
    const friendly=kind[0].toUpperCase()+kind.slice(1);
    let n=next.get(kind)??1;
@@ -437,5 +477,6 @@ export function importSvgToVectorGraphic(svg:string,title='Imported SVG'):Vector
   if(needsVectorSvgViewportClip(viewport,box,strokePadding))return fail('Artwork needs clipping at an inset SVG viewport, which cannot be preserved as editable paths.');
  }
  if(!resolved.some(p=>(p.closed&&(p.fill!=='none'||p.gradient))||vectorStrokeVisible(p)))return fail('There is no visible geometry to import.');
- return validateVectorGraphic({title:embeddedTitle??title,description,paths:resolved});
+ const clips=resolveSvgClips(resolved,paths.map(p=>p.clipId),clipDefinitions);
+ return validateVectorGraphic({title:embeddedTitle??title,description,paths:resolved,clips});
 }

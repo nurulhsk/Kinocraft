@@ -1,9 +1,11 @@
+import {visibleVectorPaint} from '../utils/vectorPaintExtent';
 import { VectorForgeRecoveryPanel, useVectorForgeRecovery } from './VectorForgeRecoveryPanel';
 import { VectorForgePathClipboardPanel } from './VectorForgePathClipboardPanel';
 import { VectorPathRepairPanel } from './VectorPathRepairPanel';
 import { VectorArtboardArrangementPanel } from './VectorArtboardArrangementPanel';
 import type { RepeatGhost } from '../utils/vectorRepeat';
 import { VectorForgePngTracePanel } from './VectorForgePngTracePanel';
+import {isVectorClipLinked,remapVectorClips,replaceVectorPathsPreservingClips,vectorClipPlan} from '../utils/vectorClip';
 import { useEffect, useRef, useState } from 'react';
 import {VectorGlowControls,VectorGlowFilter} from './VectorGlowControls';
 import {VectorShadowControls,VectorShadowFilter} from './VectorShadowControls';
@@ -96,6 +98,9 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
   const [replacing,setReplacing]=useState(Boolean(initial));
   const recovery=useVectorForgeRecovery(graphic,initial,!busy&&!svgPending);
   const path=graphic?.paths[selected];
+  const clipSource=Boolean(graphic?.clips?.some(c=>c.source===selected));
+  const clippedTarget=Boolean(graphic?.clips?.some(c=>c.target===selected));
+  const relatedClip=graphic?isVectorClipLinked(graphic,selected):false;
   const rings=path?vectorContours(path):[];
   const contour=activeContour<rings.length?activeContour:0;
   const editNodes=rings[contour]??[];
@@ -123,7 +128,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
   const editContour=(nodes:VectorPath['nodes'])=>setGraphic(g=>g&&({...g,paths:g.paths.map((p,i)=>i===selected?replaceVectorContour(p,contour,nodes):p)}));
   async function generate(event:FormEvent, revise=false){
     event.preventDefault();
-    if(request.current||svgPending||(revise&&(!graphic||!path||newPath||path.contours)))return;
+    if(request.current||svgPending||(revise&&(!graphic||!path||newPath||path.contours||relatedClip)))return;
     try{sessionStorage.setItem('kinocraft_vector_model',model.trim());}catch{/* Optional preference. */}
     const controller=new AbortController();
     const timeout=window.setTimeout(()=>controller.abort(),180000);
@@ -177,8 +182,8 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
     onNodes:nodes=>{editPath({nodes});setActiveNode(Math.max(0,nodes.length-1));},
     onFinish:()=>setNewPath(false),
     onCancel:()=>{
-      const remaining=graphic?.paths.filter((_,i)=>i!==selected)??[];
-      setGraphic(graphic&&remaining.length?{...graphic,paths:remaining}:undefined);
+      const order=graphic?.paths.flatMap((_,i)=>i===selected?[]:[i])??[];
+      setGraphic(graphic&&order.length?remapVectorClips(graphic,order):undefined);
       setSelected(0);setActiveNode(0);setNewPath(false);
     },
   });
@@ -203,6 +208,8 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
   const movingPath=directMove.preview.find(item=>item.id===selected)?.after;
   const canvasPaintPath=(p:VectorPath,i:number):VectorPath=>
     i!==selected?p:pen.previewNodes?{...p,nodes:pen.previewNodes}:movingPath??directTransform.preview??p;
+  const canvasGraphic=graphic?{...graphic,paths:graphic.paths.map(canvasPaintPath)}:undefined;
+  const clipPlan=canvasGraphic?vectorClipPlan(canvasGraphic,'forge-preview',pathData):undefined;
   function chooseCanvasTool(next:'move'|'transform'|ShapeDragMode){
     if(newPath)return;
     viewport.setHand(false);setSnapGuides([]);
@@ -264,13 +271,16 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
                 effect?.kind==='shadow'?<VectorShadowFilter key={`shadow-${i}`} id={id} shadow={p.shadow} region={effect.region}/>:
                 effect?.kind==='glow'?<VectorGlowFilter key={`glow-${i}`} id={id} glow={p.glow} region={effect.region}/>:null;
             })}
+            {clipPlan?.definitions.map(c=><clipPath key={c.id} id={c.id} clipPathUnits="userSpaceOnUse"><path d={c.d} clipRule={c.rule}/></clipPath>)}
           </defs>
           <g {...(graphic?.paths.some(p=>p.appearance?.blendMode!==undefined)?VECTOR_BLEND_ISOLATION_PROPS:{})}>
             {graphic?.paths.map((staticPath,i)=>{
               const p=canvasPaintPath(staticPath,i);
               const effect=vectorPathEffect(p,`forge-effect-${i}`);
               const target=i===selected&&moveTool&&!viewport.hand&&!newPath;
-              const paint=<path d={pathData(p)} fill={p.gradient&&p.closed?`url(#forge-g${i})`:p.fill} fillRule={p.fillRule} {...vectorStrokeProps(p)} pointerEvents={target?'visiblePainted':'none'} className={target?'cursor-move':undefined} onPointerDown={target?event=>{directMove.down(event,svg.current,i);}:undefined} data-vector-selected-move-target={target?'true':undefined}/>;
+              const maskHit=target&&clipSource&&!visibleVectorPaint(p);
+              const fillRule=maskHit?(p.fillRule??graphic?.clips?.find(c=>c.source===i)?.rule):p.fillRule;
+              const paint=<path d={pathData(p)} fill={p.gradient&&p.closed?`url(#forge-g${i})`:p.fill} fillRule={fillRule} clipPath={clipPlan?.references[i]} {...vectorStrokeProps(p)} pointerEvents={target?(maskHit?'fill':'visiblePainted'):'none'} className={target?'cursor-move':undefined} onPointerDown={target?event=>{directMove.down(event,svg.current,i);}:undefined} data-vector-selected-move-target={target?'true':undefined}/>;
               const visual=effect?<g filter={effect.filter}>{paint}</g>:paint;
               return <g key={i} {...vectorPathAppearanceProps(p.appearance)}>{visual}</g>;
             })}
@@ -347,7 +357,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
               </select></label>
             </div>}
             <div className="flex flex-wrap items-center gap-3 text-sm">
-              <label><input type="checkbox" checked={path.closed} disabled={Boolean(path.contours)||path.nodes.length<3} onChange={e=>editPath({closed:e.target.checked,fill:e.target.checked?'#1f766c':'none',gradient:undefined})}/> Close shape</label>
+              <label><input type="checkbox" checked={path.closed} disabled={clipSource||Boolean(path.contours)||path.nodes.length<3} onChange={e=>editPath({closed:e.target.checked,fill:e.target.checked?'#1f766c':'none',gradient:undefined})}/> Close shape</label>
               <label>Fill <input aria-label="Fill color" type="color" disabled={!path.closed} value={path.fill==='none'?'#1f766c':path.fill} onChange={e=>editPath({fill:e.target.value})}/></label>
               <label>Stroke <input aria-label="Stroke color" type="color" value={path.stroke==='none'?'#66e0c2':path.stroke} onChange={e=>editPath({stroke:e.target.value,width:path.width||4})}/></label>
               <label>Width <input type="number" min={0} max={80} className="bg-black/25 w-16" value={path.width} onChange={e=>editPath({width:Math.max(0,Math.min(80,+e.target.value))})}/></label>
@@ -359,8 +369,10 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
             {!newPath&&<details className="text-sm border border-white/15 rounded-md p-2">
               <summary className="cursor-pointer">Path appearance and lighting</summary>
               <VectorPathAppearanceControls appearance={path.appearance} onChange={appearance=>editPath({appearance})}/>
-              <VectorShadowControls shadow={path.shadow} onChange={shadow=>editPath({shadow})}/>
-              <VectorGlowControls glow={path.glow} onChange={glow=>editPath({glow})}/>
+              {clippedTarget?<p className="mt-2 text-xs text-white/65" role="status">Shadow and glow are unavailable on clipped artwork. They remain available on other paths.</p>:<>
+                <VectorShadowControls shadow={path.shadow} onChange={shadow=>editPath({shadow})}/>
+                <VectorGlowControls glow={path.glow} onChange={glow=>editPath({glow})}/>
+              </>}
             </details>}
             {!newPath&&editNodes[activeNode]&&<button className={button} type="button" onClick={()=>{
               const n=editNodes[activeNode];editContour(editNodes.map((other,i)=>i===activeNode?{...n,in:n.in??[n.x-55,n.y],out:n.out??[n.x+55,n.y]}:other));
@@ -396,21 +408,21 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
               <label className="block mt-2">Handle mode<select className={field} value={handleMode} onChange={e=>setHandleMode(e.target.value as VectorHandleMode)}>
                 <option value="corner">Independent</option><option value="smooth">Smooth</option><option value="symmetric">Symmetric</option>
               </select></label>
-              <button className={button} type="button" disabled={Boolean(path.contours)} onClick={()=>pathAction(()=>{
+              <button className={button} type="button" disabled={clipSource||Boolean(path.contours)} onClick={()=>pathAction(()=>{
                 editPath(path.closed?openVectorPathAt(path,activeNode):closeVectorPathAt(path,'start'));setActiveNode(0);
               })}>{path.closed?'Open at selected anchor':'Join ends to close'}</button>
-              {!path.closed&&graphic.paths.some((p,i)=>i!==selected&&!p.closed)&&<>
+              {!relatedClip&&!path.closed&&graphic.paths.some((p,i)=>i!==selected&&!p.closed&&!isVectorClipLinked(graphic,i))&&<>
                 <label className="block mt-2">Join this end to<select className={field} value={joinChoice} onChange={e=>setJoinChoice(e.target.value)}>
-                  <option value="">Choose another path</option>{graphic.paths.flatMap((p,i)=>i===selected||p.closed?[]:[
+                  <option value="">Choose another path</option>{graphic.paths.flatMap((p,i)=>i===selected||p.closed||isVectorClipLinked(graphic,i)?[]:[
                     <option key={i+'s'} value={i+':start'}>{p.name} · start</option>,
                     <option key={i+'e'} value={i+':end'}>{p.name} · end</option>,
                   ])}
                 </select></label>
                 <button className={button} type="button" disabled={!joinChoice} onClick={()=>pathAction(()=>{
                   const [raw,end]=joinChoice.split(':');const j=Number(raw);
-                  const other=graphic.paths[j];if(!other||j===selected)throw new Error('Choose another open path.');
+                  const other=graphic.paths[j];if(!other||j===selected||isVectorClipLinked(graphic,j))throw new Error('Choose another open path without a clip.');
                   const joined=joinVectorPaths(path,activeNode===0?'start':'end',other,end==='end'?'end':'start');
-                  setGraphic({...graphic,paths:graphic.paths.flatMap((part,i)=>i===j?[]:[i===selected?joined:part])});
+                  setGraphic(replaceVectorPathsPreservingClips(graphic,graphic.paths.flatMap((part,i)=>i===j?[]:[i===selected?joined:part])));
                   setSelected(selected-Number(j<selected));setActiveNode(0);setJoinChoice('');
                 })}>Join paths</button>
               </>}
@@ -418,7 +430,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
             {!newPath&&<VectorStrokeControls key={'stroke-'+selected} style={path.strokeStyle} width={path.width} onChange={strokeStyle=>editPath({strokeStyle})}/>}
             {!newPath&&!busy&&!svgPending&&<VectorArtboardArrangementPanel key={'arrange-'+selected+'-'+graphic.paths.length} graphic={graphic} activeIndex={selected} safeFrame={guide?.safe} onChange={setGraphic} onGhosts={setRepeatGhosts}/>}
             {!newPath&&<VectorLayoutPanel key={'layout-'+graphic.paths.length} graphic={graphic} activeIndex={selected} onChange={setGraphic}/>}
-            {!newPath&&path.closed&&!path.contours&&path.nodes.every(n=>!n.in&&!n.out)&&<details className="text-sm border border-white/15 rounded-md p-2">
+            {!newPath&&!relatedClip&&path.closed&&!path.contours&&path.nodes.every(n=>!n.in&&!n.out)&&<details className="text-sm border border-white/15 rounded-md p-2">
               <summary className="cursor-pointer">Offset flat outline</summary>
               <label className="block mt-2">Outline offset <input type="number" className={field} value={offsetDistance} onChange={e=>setOffsetDistance(e.target.value)}/></label>
               <p className="text-xs text-white/65 my-2">Positive expands; negative insets. The original is kept.</p>
@@ -432,9 +444,10 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
             {!newPath&&<VectorTransformPanel key={'transform-'+selected} graphic={graphic} pathIndex={selected} onChange={setGraphic}/>}
             {!newPath&&<VectorPathArcPanel key={'arc-'+selected} graphic={graphic} index={selected} onApply={(next,index)=>{setGraphic(next);setSelected(index);setActiveContour(0);setActiveNode(0);setJoinChoice('');}}/>}
             {!newPath&&<VectorBooleanPanel key={'boolean-'+selected} graphic={graphic} index={selected} onChange={(next,index)=>{setGraphic(next);setSelected(index);setActiveNode(0);}}/>}
-            {!newPath&&<VectorSymmetryPanel key={'symmetry-'+selected} graphic={graphic} index={selected} onApply={(next,index)=>{setGraphic(next);setSelected(index);setActiveContour(0);setActiveNode(0);setJoinChoice('');}}/>}
+            {!newPath&&relatedClip&&<p className="text-xs text-white/65">Mirror and radial copies are unavailable for linked artwork. Copy the path and mask together to preserve their link.</p>}
+            {!newPath&&!relatedClip&&<VectorSymmetryPanel key={'symmetry-'+selected} graphic={graphic} index={selected} onApply={(next,index)=>{setGraphic(replaceVectorPathsPreservingClips(graphic,next.paths));setSelected(index);setActiveContour(0);setActiveNode(0);setJoinChoice('');}}/>}
             {!newPath&&<VectorPathRepairPanel key={'repair-'+selected} graphic={graphic} index={selected} onApply={(next,index)=>{setGraphic(next);setSelected(index);setActiveContour(0);setActiveNode(0);setJoinChoice('');}}/>}
-            {!newPath&&graphic.paths.length>1&&<button className={button} type="button" onClick={()=>{setGraphic({...graphic,paths:graphic.paths.filter((_,i)=>i!==selected)});setSelected(0);setActiveNode(0);}}>Remove path</button>}
+            {!newPath&&graphic.paths.length>1&&<button className={button} type="button" onClick={()=>{setGraphic(remapVectorClips(graphic,graphic.paths.flatMap((_,i)=>i===selected?[]:[i])));setSelected(0);setActiveNode(0);}}>Remove path</button>}
           </>}
         </fieldset>
         <div className="space-y-2 border-t border-white/15 pt-3">
@@ -449,7 +462,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
         </div>
         {path&&!newPath&&<form className="space-y-2 border-t border-white/15 pt-3" onSubmit={e=>void generate(e,true)}>
           <label className="block text-sm">Change only {path.name}<textarea className={field} rows={2} maxLength={3000} required value={revisePrompt} disabled={busy} onChange={e=>setRevisePrompt(e.target.value)} placeholder="Make this part wider and leave the other parts alone"/></label>
-          <button type="submit" className={button} disabled={busy||Boolean(path.contours)||!model.trim()||!revisePrompt.trim()}>Revise selected path</button>
+          <button type="submit" className={button} disabled={busy||relatedClip||Boolean(path.contours)||!model.trim()||!revisePrompt.trim()}>Revise selected path</button>
           {revisionUndo&&graphic?.paths[revisionUndo.index]===revisionUndo.after&&<button className={button} type="button" disabled={busy} onClick={()=>{
             setGraphic(g=>g&&({...g,paths:g.paths.map((p,i)=>i===revisionUndo.index?revisionUndo.before:p)}));setRevisionUndo(null);setActiveNode(0);
           }}>Undo prompt revision</button>}

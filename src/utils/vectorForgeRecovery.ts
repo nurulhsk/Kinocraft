@@ -29,7 +29,7 @@ export function recoveryDrawing(graphic:VectorGraphic):VectorGraphic{
   ...(path.shadow===undefined?{}:{shadow:path.shadow}),
   ...(path.glow===undefined?{}:{glow:path.glow}),
  }));
- return createKinoVectorDocument({title:TITLE,paths}).graphic;
+ return createKinoVectorDocument({title:TITLE,paths,...(graphic.clips===undefined?{}:{clips:graphic.clips})}).graphic;
 }
 export function recoverySignature(graphic:VectorGraphic|undefined):string{
  return graphic?JSON.stringify(recoveryDrawing(graphic)):'';

@@ -1,3 +1,4 @@
+import {isVectorClipLinked,replaceVectorPathsPreservingClips} from '../utils/vectorClip';
 import {useState} from 'react';
 import {vectorBoolean, type VectorBooleanOperation} from '../utils/vectorBoolean';
 import {validateVectorGraphic, type VectorGraphic, type VectorPath} from '../utils/vectorForge';
@@ -7,12 +8,12 @@ export function VectorBooleanPanel({graphic,index,onChange}:{graphic:VectorGraph
   const [error,setError]=useState('');
   const selected=graphic.paths[index];
   const eligible=(p?:VectorPath)=>Boolean(p?.closed&&!p.contours&&p.nodes.length>=3&&p.nodes.every(n=>!n.in&&!n.out));
-  const choices=graphic.paths.flatMap((p,i)=>i!==index&&eligible(p)?[{p,i}]:[]);
-  if(!selected||!eligible(selected)||!choices.length)return null;
+  const choices=graphic.paths.flatMap((p,i)=>i!==index&&eligible(p)&&!isVectorClipLinked(graphic,i)?[{p,i}]:[]);
+  if(!selected||!eligible(selected)||isVectorClipLinked(graphic,index)||!choices.length)return null;
   function apply(op:VectorBooleanOperation){
     const j=other===''?choices[0]?.i:Number(other);
     const b=j===undefined?undefined:graphic.paths[j];
-    if(!b||j===index||!eligible(b))return;
+    if(!b||j===index||!eligible(b)||isVectorClipLinked(graphic,j))return;
     try{
       const polygons=vectorBoolean(op,selected.nodes,b.nodes);
       if(!polygons.length)throw new Error('This operation would leave no visible shape. The drawing was not changed.');
@@ -26,8 +27,9 @@ export function VectorBooleanPanel({graphic,index,onChange}:{graphic:VectorGraph
         if(i===index){nextIndex=index-Number(j<index);return nextPaths;}
         return [p];
       });
-      validateVectorGraphic({...graphic,paths});
-      onChange({...graphic,paths},nextIndex);
+      const next=replaceVectorPathsPreservingClips(graphic,paths);
+      validateVectorGraphic(next);
+      onChange(next,nextIndex);
       setError('');
     }catch(e){setError(e instanceof Error?e.message:'Could not combine these shapes.');}
   }

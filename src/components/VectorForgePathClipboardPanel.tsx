@@ -94,6 +94,7 @@ export function VectorForgePathClipboardPanel({graphic,selectedIndex,onAppend,di
     maxLength={VECTOR_PATH_CLIPBOARD_MAX_BYTES+1} onChange={event=>{setPaste(event.target.value);setPreview(undefined);setProblem('');}}/></label>
    <button type="button" className={button} disabled={!paste.trim()} onClick={inspect}>Review pasted paths</button>
    {preview&&<div className="space-y-1 rounded border border-white/15 p-2">
+    {preview.clips?.length? <p className="text-xs">Clipped paths and their editable masks stay linked.</p>:null}
     <p className="text-xs">Will add {preview.paths.length} {preview.paths.length===1?'path':'paths'} without replacing existing artwork.</p>
     <ul className="max-h-24 overflow-auto text-xs">{preview.paths.map((path,i)=><li key={i}>{path.name}</li>)}</ul>
     <button type="button" className={button} onClick={append}>Add pasted paths</button>

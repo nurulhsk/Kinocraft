@@ -37,3 +37,16 @@ test('repeating a compound preserves fill rule and transforms secondary contours
  assert.ok(r.ok);assert.equal(r.ghosts[0].path.fillRule,'evenodd');
  assert.deepEqual(r.ghosts[0].path.contours?.[0][0],{x:460,y:320});
 });
+test('repeat cannot create unclipped duplicates from either end of a clip; unrelated repeats keep the links',()=>{
+ const other={...p,name:'Free path'},mask={...p,name:'Mask',fill:'none',stroke:'none',width:0};
+ const clipped:VectorGraphic={title:'Repeat and clips',paths:[p,mask,other],clips:[{target:0,source:1}]};
+ const before=structuredClone(clipped);
+ for(const index of [0,1]){
+  const r=previewVectorRepeat(clipped,index,plan),applied=applyVectorRepeat(clipped,index,plan);
+  assert.equal(r.ok,false);assert.equal(applied.ok,false);
+  if(!r.ok)assert.match(r.message,/clipped artwork or its mask/);
+ }
+ const r=applyVectorRepeat(clipped,2,plan);
+ assert.ok(r.ok);assert.equal(r.graphic.paths.length,8);assert.deepEqual(r.graphic.clips,clipped.clips);
+ assert.deepEqual(clipped,before);
+});

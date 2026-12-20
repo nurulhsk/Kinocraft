@@ -64,3 +64,32 @@ test('tight crop includes every contour of a compound native layer',()=>{
  assert.deepEqual(file.frame,{x:100,y:100,width:250,height:200});
  assert.match(file.svg,/fill-rule="evenodd"/);
 });
+
+test('tight framing bounds the clipped paint, includes every compound clip contour, and omits the invisible source',()=>{
+ const art={title:'Mask export',paths:[
+  {name:'Paint',closed:true,nodes:[{x:0,y:0},{x:1000,y:0},{x:1000,y:1000},{x:0,y:1000}],fill:'#1188aa',stroke:'none',width:0},
+  {name:'Hidden clip',closed:true,nodes:[{x:200,y:150},{x:350,y:150},{x:350,y:450},{x:200,y:450}],
+   contours:[[{x:400,y:200},{x:600,y:200},{x:600,y:350},{x:400,y:350}]],fill:'none',stroke:'none',width:0},
+ ],clips:[{target:0,source:1,rule:'evenodd' as const}]};
+ const result=createVectorSvgFile(art,{mode:'tight',longEdge:400,background:'transparent'});
+ assert.deepEqual(result.frame,{x:200,y:150,width:400,height:300});
+ assert.equal(result.width,400);assert.equal(result.height,300);
+ assert.match(result.svg,/clip-path="url\(#forge-clip-0\)"/);
+ assert.match(result.svg,/clip-rule="evenodd"/);
+ assert.doesNotMatch(result.svg,/<title>Hidden clip<\/title>/);
+});
+
+test('tight SVG export intersects clipped paint but includes the full extent of unrelated live lighting',()=>{
+ const box=(x:number,y:number,w:number,h:number)=>[{x,y},{x:x+w,y},{x:x+w,y:y+h},{x,y:y+h}];
+ const art={title:'Clip and lighting',paths:[
+  {name:'Paint',closed:true,nodes:box(0,0,1000,1000),fill:'#1188aa',stroke:'none',width:0},
+  {name:'Mask',closed:true,nodes:box(200,150,400,300),fill:'none',stroke:'none',width:0},
+  {name:'Other lit path',closed:true,nodes:box(700,200,10,20),fill:'#119999',stroke:'none',width:0,
+   shadow:{color:'#224466',offsetX:60,offsetY:10,blur:10,opacity:.8}},
+ ],clips:[{target:0,source:1,rule:'evenodd' as const}]};
+ const result=createVectorSvgFile(art,{mode:'tight',longEdge:610,background:'transparent'});
+ assert.deepEqual(result.frame,{x:200,y:150,width:610,height:300});
+ assert.match(result.svg,/clip-path="url\(#forge-clip-0\)"/);
+ assert.match(result.svg,/filter="url\(#effect-2\)"/);
+ assert.match(result.svg,/id="effect-2"/);
+});

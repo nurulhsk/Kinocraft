@@ -51,6 +51,8 @@ const adjust=(min:number,max:number,frameMin:number,frameMax:number,axis:'start'
 export function arrangeVectorArtboard<T extends VectorGraphic>(graphic:T,indices:readonly number[],op:ArtboardPlacement):Result<T>{
  const selected=[...new Set(indices)];
  if(!selected.length||selected.some(i=>!Number.isInteger(i)||!graphic.paths[i]))return fail('Select valid artwork to place.');
+ const chosen=new Set(selected);
+ if(graphic.clips?.some(c=>chosen.has(c.target)!==chosen.has(c.source)))return fail('Select the clipped artwork and every path sharing its mask before placing them.');
  const rows=selected.map(i=>graphic.paths[i] as OutlinePath);
  if(rows.some(p=>p.locked||p.hidden))return fail('Show and unlock every selected path before placing artwork.');
  const {x,y,width,height}=op.rect;
@@ -76,7 +78,7 @@ export function arrangeVectorArtboard<T extends VectorGraphic>(graphic:T,indices
   return [nx,ny];
  };
  try {
-  const chosen=new Set(selected),paths=graphic.paths.map((path,i)=>{
+  const paths=graphic.paths.map((path,i)=>{
    if(!chosen.has(i))return path;
    const ring=(nodes:VectorNode[])=>nodes.map(node=>{
     const [x,y]=apply(node.x,node.y,0,1000);

@@ -45,3 +45,12 @@ test('fit and place keep secondary contours joined to the primary artwork',()=>{
  assert.ok(r.ok);assert.equal(r.graphic.paths[0].fillRule,'evenodd');
  assert.deepEqual(r.graphic.paths[0].contours?.[0][0],{x:450,y:440});
 });
+test('artboard placement only transforms complete shared-mask selections, retaining every clip',()=>{
+ const mask={...box,name:'Window',fill:'none'};
+ const g:VectorGraphic={title:'Fit clipped art',paths:[curve,box,mask],clips:[{target:0,source:2},{target:1,source:2}]};
+ const partial=arrangeVectorArtboard(g,[1,2],fit);
+ assert.equal(partial.ok,false);if(!partial.ok)assert.match(partial.message,/every path sharing its mask/);
+ const complete=arrangeVectorArtboard(g,[0,1,2],fit);
+ assert.ok(complete.ok);assert.deepEqual(complete.graphic.clips,g.clips);
+ assert.deepEqual(complete.graphic.paths[1].nodes,complete.graphic.paths[2].nodes);
+});

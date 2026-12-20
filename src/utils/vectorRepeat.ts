@@ -1,3 +1,4 @@
+import {isVectorClipLinked} from './vectorClip';
 import {validateVectorGraphic,type VectorGraphic,type VectorNode,type VectorPath} from './vectorForge';
 import {vectorGeometryBounds} from './vectorLayout';
 type PathWithOutline=VectorPath&{pathId?:string;hidden?:boolean;locked?:boolean};
@@ -17,6 +18,7 @@ const roundEdges=(v:number,lo:number,hi:number)=>Math.abs(v-lo)<1e-8?lo:Math.abs
 export function previewVectorRepeat(graphic:VectorGraphic,pathIndex:number,grid:RepeatGrid):Preview {
  const source=(Number.isInteger(pathIndex)?graphic.paths[pathIndex]:undefined) as PathWithOutline|undefined;
  if(!source||source.hidden||source.locked)return fail('Select a visible, unlocked path to repeat.');
+ if(isVectorClipLinked(graphic,pathIndex))return fail('Repeat cannot duplicate clipped artwork or its mask as a single path.');
  if(!Number.isInteger(grid.rows)||!Number.isInteger(grid.columns)||grid.rows<1||grid.columns<1||
     grid.rows>40||grid.columns>40||!validStep(grid.columnStep)||!validStep(grid.rowStep))return fail('Enter valid grid dimensions, spacing, rotation and positive scale.');
  const count=grid.rows*grid.columns-1;

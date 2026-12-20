@@ -1,3 +1,4 @@
+import {isVectorClipLinked,replaceUnlinkedVectorPath} from '../utils/vectorClip';
 import {useState} from 'react';
 import {pathData,validateVectorGraphic,type VectorGraphic,type VectorPath} from '../utils/vectorForge';
 import {vectorStrokeProps} from '../utils/vectorStroke';
@@ -32,7 +33,8 @@ export function VectorPathArcPanel({graphic,index,onApply}:{graphic:VectorGraphi
   const [error,setError]=useState('');
   const path=graphic.paths[index];
   if(!path)return null;
-  const unsupported=path.contours?.length?'Select a single open contour to trim or divide. Compound paths are not supported.':
+  const unsupported=isVectorClipLinked(graphic,index)?'Remove this path’s clipping link before trimming or dividing it.':
+    path.contours?.length?'Select a single open contour to trim or divide. Compound paths are not supported.':
     path.closed?'Select an open path to trim or divide.':
     path.strokeStyle?.dash?.length?'Remove the dash pattern before trimming or dividing.':'';
   const draft=!unsupported&&rawDraft?.source===graphic&&rawDraft.index===index?rawDraft:undefined;
@@ -54,7 +56,7 @@ export function VectorPathArcPanel({graphic,index,onApply}:{graphic:VectorGraphi
         pieces=result.pieces;cuts=[result.location];status=`Two editable paths divided at ${Number(divide)}%.`;
       }
       // Validate the complete drawing, then preserve untouched paths by reference.
-      const candidate={...graphic,paths:[...graphic.paths.slice(0,index),...pieces,...graphic.paths.slice(index+1)]};
+      const candidate=replaceUnlinkedVectorPath(graphic,index,pieces);
       validateVectorGraphic(candidate);
       setDraft({source:graphic,index,next:candidate,pieces,cuts,status});
     }catch(e){setError(e instanceof Error?e.message:'Could not preview this path operation.');}

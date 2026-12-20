@@ -1,3 +1,4 @@
+import {isVectorClipLinked,replaceUnlinkedVectorPath} from '../utils/vectorClip';
 import {useId,useState} from 'react';
 import {VectorGradientPaint} from './VectorGradientControls';
 import {pathData,validateVectorGraphic,type VectorGraphic,type VectorPath} from '../utils/vectorForge';
@@ -36,7 +37,9 @@ export function VectorPathRepairPanel({graphic,index,onApply}:{graphic:VectorGra
   const [error,setError]=useState('');
   const path=graphic.paths[index];
   if(!path)return null;
-  const unsupported=path.contours?.length?'Select a single contour. Path Repair leaves compound paths and their holes unchanged.':
+  const clipLinked=isVectorClipLinked(graphic,index);
+  const unsupported=clipLinked?'Path Repair leaves clipped artwork and shared masks unchanged.':
+    path.contours?.length?'Select a single contour. Path Repair leaves compound paths and their holes unchanged.':
     mode==='seam'&&!path.closed?'Seam split needs a closed path.':
     mode==='seam'&&path.strokeStyle?.dash?.length?'Remove the dash pattern before splitting a closed seam.':'';
   const draft=!unsupported&&rawDraft?.source===graphic&&rawDraft.index===index?rawDraft:undefined;
@@ -56,14 +59,14 @@ export function VectorPathRepairPanel({graphic,index,onApply}:{graphic:VectorGra
         replacement=splitClosedVectorPath(path,first,second);
         summary='Two editable closed paths. The original curves are retained; the new seam is straight.';
       }
-      const next={...graphic,paths:[...graphic.paths.slice(0,index),...replacement,...graphic.paths.slice(index+1)]};
+      const next=replaceUnlinkedVectorPath(graphic,index,replacement);
       validateVectorGraphic(next);
       setDraft({source:graphic,index,next,replacement,summary});
     }catch(e){setError(e instanceof Error?e.message:'Could not preview this path repair.');}
   }
   return <details className="text-sm border border-white/15 rounded-md p-2">
     <summary className="cursor-pointer">Path Repair</summary>
-    {path.contours?.length?<p role="status" className="text-xs text-white/65 mt-2">{unsupported}</p>:<>
+    {clipLinked||path.contours?.length?<p role="status" className="text-xs text-white/65 mt-2">{unsupported}</p>:<>
       <p className="text-xs text-white/65 my-2">Preview an exact curve cleanup or a new seam before editing the drawing.</p>
       <label className="block">Repair operation
         <select className={field} value={mode} onChange={e=>{setMode(e.target.value==='seam'?'seam':'simplify');invalidate();}}>

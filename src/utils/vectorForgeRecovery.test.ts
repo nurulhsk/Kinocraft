@@ -71,3 +71,23 @@ test('unavailable browser storage never reports success or changes existing cont
  assert.throws(()=>writeVectorRecovery(limited,raw,emptyVectorRecovery(true)),/Browser storage/);
  assert.equal(store.getItem(),raw);
 });
+
+test('recovery keeps validated local clip indices without names, hrefs, or dangling links',()=>{
+ const target={...imported.paths[0],shadow:undefined,glow:undefined};
+ const source={...target,name:'private mask path',fill:'none',stroke:'none',width:0,gradient:undefined};
+ const g:VectorGraphic={...imported,paths:[target,source],clips:[{target:0,source:1,rule:'evenodd'}]};
+ const captured=recoveryDrawing(g);
+ assert.deepEqual(captured.clips,g.clips);
+ assert.equal(captured.paths[1].name,'Path 2');
+ assert.ok(!JSON.stringify(captured).includes('private'));
+ assert.notEqual(recoverySignature(g),recoverySignature({...g,clips:undefined}));
+ const store=memory();
+ const valid=writeVectorRecovery(store,null,{...emptyVectorRecovery(true),draft:{capturedAt:10,graphic:captured}});
+ assert.deepEqual(parseVectorRecovery(valid).draft?.graphic.clips,g.clips);
+ for(const clip of [{target:0,source:42},{target:0,source:1,href:'https://private.example'},
+  {target:0,source:0},{target:1,source:0,rule:'invalid'}]){
+  const corrupt=JSON.parse(valid);corrupt.draft.graphic.clips=[clip];
+  assert.throws(()=>parseVectorRecovery(JSON.stringify(corrupt)),/could not be validated/);
+  assert.equal(store.getItem(),valid);
+ }
+});

@@ -18,7 +18,10 @@ function array(value:unknown,min:number,max:number,label:string):unknown[]{
  return value;
 }
 function checkGraphic(value:unknown):VectorGraphic{
- const row=object(value,['title','description','paths'],'drawing');
+ const row=object(value,['title','description','paths','clips'],'drawing');
+ if(row.clips!==undefined){
+  for(const clip of array(row.clips,0,40,'SVG clip links'))object(clip,['target','source','rule'],'SVG clip link');
+ }
  const paths=array(row.paths,1,40,'drawing paths');
  const strokeFlags=paths.map(raw=>{
   const p=object(raw,['name','closed','fill','stroke','width','nodes','gradient','strokeStyle','contours','fillRule','appearance','shadow','glow'],'path');

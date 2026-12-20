@@ -79,7 +79,7 @@ test('compound contour, gradient alpha and stroke settings survive an editable f
  assert.equal(compound.contours?.[0][0].out?.[0],260);
 });
 
-test('clipped compound fragments keep current opacity/blend, editable lighting and native SVG appearance',()=>{
+test('compound fragments keep current opacity/blend, editable lighting and native SVG appearance',()=>{
  const compound:VectorPath={...body,fillRule:'evenodd',
   contours:[[{x:250,y:220,out:[260,225]},{x:310,y:230,in:[300,225]},{x:260,y:280}]],
   appearance:{opacity:.73,blendMode:'multiply'},
@@ -99,4 +99,23 @@ test('clipped compound fragments keep current opacity/blend, editable lighting a
  assert.match(rendered,/mix-blend-mode:\s*multiply/);
  const unsafe=text.replace('#11bbee','url(https://invalid.example)');
  assert.throws(()=>appendVectorPathClipboard(target,unsafe));
+});
+test('clipboard retains and offsets incoming clips without overwriting destination clips or metadata',()=>{
+ const mask:VectorPath={...body,name:'Window',fill:'none',stroke:'none',width:0,gradient:undefined};
+ const clipped:VectorGraphic={title:'Shared',description:'Keep native info',paths:[body,outline,mask],
+  clips:[{target:0,source:2,rule:'evenodd'},{target:1,source:2}]};
+ assert.throws(()=>serializeVectorPathClipboard(clipped,[0]),/together/);
+ assert.throws(()=>serializeVectorPathClipboard(clipped,[2]),/at least one path/);
+ const copy=serializeVectorPathClipboard(clipped,[2,0]);
+ assert.deepEqual(parseVectorPathClipboard(copy).clips,[{target:0,source:1,rule:'evenodd'}]);
+ const result=appendVectorPathClipboard(clipped,copy);
+ assert.equal(result.graphic.description,clipped.description);
+ assert.deepEqual(result.graphic.clips,[...clipped.clips!,{target:3,source:4,rule:'evenodd'}]);
+ assert.equal(result.graphic.paths[0],body);
+ const plain=appendVectorPathClipboard(clipped,serializeVectorPathClipboard(drawing,[0]));
+ assert.deepEqual(plain.graphic.clips,clipped.clips);
+ const bad=JSON.parse(copy);bad.clips[0].source=999;
+ assert.throws(()=>appendVectorPathClipboard(clipped,JSON.stringify(bad)),/another path/);
+ const badRef=JSON.parse(copy);badRef.clips[0].href='https://unauthorized.example/';
+ assert.throws(()=>parseVectorPathClipboard(JSON.stringify(badRef)),/Unsupported field/);
 });

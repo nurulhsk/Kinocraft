@@ -67,3 +67,36 @@ test('size and geometry bounded before accepting file; malformed path count and 
   {x:-1,y:50},{x:0,y:0},{x:70,y:20},
  ]}]}));
 });
+
+test('native document preserves closed clip geometry and rejects unknown/invalid clip fields atomically',()=>{
+ const nodes=[{x:10,y:10},{x:40,y:10},{x:40,y:60}];
+ const path={name:'Target',closed:true,nodes,fill:'#12a480',stroke:'none',width:0};
+ const maskContours=[nodes.map(p=>({x:p.x+1,y:p.y+1}))];
+ const drawing={title:'Clipped drawing',paths:[path,{...path,name:'Mask',fill:'none',contours:maskContours}],
+  clips:[{target:0,source:1,rule:'evenodd' as const}]};
+ const first=downloadKinoVectorDocument(drawing);
+ const reopened=parseKinoVectorDocument(first.json);
+ assert.deepEqual(reopened.graphic.clips,drawing.clips);
+ assert.deepEqual(reopened.graphic.paths[1].contours,maskContours);
+ for(const clips of [
+  [{target:0,source:99}], [{target:0,source:0}], [{target:0,source:1},{target:1,source:0}],
+  [{target:0,source:1,rule:'bad'}], [{target:0,source:1,href:'https://unauthorized.example/x'}],
+ ]){
+  const tampered=JSON.parse(first.json);tampered.graphic.clips=clips;
+  assert.throws(()=>parseKinoVectorDocument(JSON.stringify(tampered)));
+ }
+});
+
+test('native document round-trips independent lighting and clipping together, but does not silently strip a clipped target effect',()=>{
+ const nodes=[{x:10,y:10},{x:40,y:10},{x:40,y:60}];
+ const path={name:'Target',closed:true,nodes,fill:'#12a480',stroke:'none',width:0};
+ const effect={color:'#223344',offsetX:10,offsetY:14,blur:5,opacity:.5};
+ const drawing={title:'Clipped & lit',paths:[path,{...path,name:'Mask',fill:'none'},{...path,name:'Lighting',shadow:effect}],
+  clips:[{target:0,source:1,rule:'evenodd' as const}]};
+ const native=downloadKinoVectorDocument(drawing);
+ const reopened=parseKinoVectorDocument(native.json);
+ assert.deepEqual(reopened.graphic.clips,drawing.clips);
+ assert.deepEqual(reopened.graphic.paths[2].shadow,effect);
+ const bad=JSON.parse(native.json);bad.graphic.paths[0].shadow=effect;
+ assert.throws(()=>parseKinoVectorDocument(JSON.stringify(bad)),/not supported on clipped artwork/);
+});

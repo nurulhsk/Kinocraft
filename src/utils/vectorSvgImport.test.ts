@@ -275,3 +275,82 @@ test('rejects invalid viewport settings, accepts hidden exported overflow, and h
   'viewBox="0 0 100 100" preserveAspectRatio="fit"','viewBox="0 0 100 100" preserveAspectRatio="xMidYMid crop"','overflow="visible"'])
   assert.throws(()=>importSvgToVectorGraphic(wrap(rect,attrs)));
 });
+
+test('local use clones a reusable shape into independently editable geometry using use-site cascade and transform',()=>{
+ const source=wrap('<defs><path id="petal" d="M1 1 H8 V8 H1 Z"><title>Petal</title></path></defs><use href="#petal" x="2px" y="3" transform="translate(10 20) scale(2)" fill="blue"><title>First petal</title></use><g fill="orange"><use href="#petal" x="40" style="stroke: #fff; stroke-width: 2"/></g>');
+ const d=importSvgToVectorGraphic(source);
+ assert.deepEqual(d.paths.map(p=>[p.name,p.fill,p.stroke]),[['First petal','#0000ff','none'],['Petal','#ffa500','#ffffff']]);
+ assert.deepEqual(d.paths[0].nodes[0],{x:160,y:280});
+ assert.deepEqual(d.paths[1].nodes[0],{x:410,y:10});
+ const edited=moveVectorPoint(d,0,0,'node',200,300);
+ assert.deepEqual(edited.paths[1],d.paths[1]);
+ assert.doesNotMatch(vectorSvg(edited),/<use\b/);
+});
+
+test('visible and nested reusable groups retain per-shape color and clone-safe ID labels',()=>{
+ const content='<g id="pair" fill="green"><circle id="ball" cx="10" cy="10" r="3"/><path id="outline" d="M15 10 H20 V15 Z" fill="red"/></g>'+
+  '<defs><g id="nested"><use href="#pair" y="25"/></g></defs><use xlink:href="#nested" x="35" style="fill: blue; stroke: orange"/>';
+ const d=importSvgToVectorGraphic(wrap(content,'xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 100 100"'));
+ assert.deepEqual(d.paths.map(p=>p.name),['ball','outline','ball','outline']);
+ assert.deepEqual(d.paths.map(p=>p.fill),['#008000','#ff0000','#008000','#ff0000']);
+ assert.deepEqual(d.paths.map(p=>p.stroke),['none','none','#ffa500','#ffa500']);
+ assert.deepEqual(d.paths[2].nodes[0],{x:480,y:350,in:[480,333.4314575050762],out:[480,366.5685424949238]});
+});
+
+test('local use references resolve forward, retain local gradient fills and cannot execute or load external SVG',()=>{
+ const d=importSvgToVectorGraphic(wrap('<use href="#body" x="10" fill="url(#r)"/><defs><linearGradient id="r"><stop offset="0" stop-color="red"/><stop offset="1" stop-color="blue"/></linearGradient><rect id="body" x="5" y="5" width="20" height="20"/></defs>'));
+ assert.equal(d.paths.length,1);
+ assert.equal(d.paths[0].gradient?.kind,'linear');
+ for(const href of ['https://example.org/f.svg#shape','file:///tmp/secret#shape','//example.org/#shape','data:image/svg+xml;base64,YQ==','javascript:foo','#missing']) {
+  assert.throws(()=>importSvgToVectorGraphic(wrap('<use href="'+href+'"/>')));
+ }
+ for(const xml of [
+  '<defs><g id="cycle"><use href="#cycle"/></g></defs><use href="#cycle"/>',
+  '<defs><g id="a"><use href="#b"/></g><g id="b"><use href="#a"/></g></defs><use href="#a"/>',
+  '<defs><image id="a" href="https://example.org/"/></defs><use href="#a"/>',
+  '<defs><rect id="a" width="10" height="10" onload="bad()"/></defs><use href="#a"/>',
+  '<defs><rect id="a" width="10" height="10"/><rect id="a" width="20" height="20"/></defs><use href="#a"/>',
+  '<defs><rect id="a" width="10" height="10"/></defs><use xlink:href="#a"/>',
+  '<defs><rect id="a" width="10" height="10"/></defs><use href="#a" stroke="url(https://example.org/x)"/>',
+  '<defs><rect id="a" width="10" height="10"/></defs>'+('<use href="#a"/>'.repeat(41)),
+ ])assert.throws(()=>importSvgToVectorGraphic(wrap(xml)));
+});
+
+
+test('local SVG clips become editable invisible mask geometry and validated clip data',()=>{
+ const svg=wrap('<defs><clipPath id="window"><rect x="25" y="25" width="50" height="50"/></clipPath></defs><rect x="10" y="10" width="80" height="80" fill="#f00" clip-path="url(#window)"/><path d="M10 70H90" stroke="blue" fill="none" clip-path="url(#window)"/>');
+ const imported=importSvgToVectorGraphic(svg);
+ assert.equal(imported.paths.length,3);
+ assert.deepEqual(imported.clips,[{target:0,source:2,rule:'nonzero'},{target:1,source:2,rule:'nonzero'}]);
+ assert.equal(imported.paths[2].fill,'none');
+ assert.deepEqual(imported.paths[2].nodes[0],{x:250,y:250});
+ const exported=vectorSvg(imported);
+ assert.match(exported,/<clipPath id="forge-clip-0" clipPathUnits="userSpaceOnUse">/);
+ assert.match(exported,/clip-path="url\(#forge-clip-0\)"/);
+ assert.doesNotMatch(exported,/<title>Clip · window<\/title>/);
+ const again=importSvgToVectorGraphic(exported);
+ assert.deepEqual(again.paths.slice(2).map(p=>p.nodes),[imported.paths[2].nodes]);
+ assert.deepEqual(again.clips,imported.clips);
+ assert.equal(importSvgToVectorGraphic(vectorSvg(again)).paths.length,3);
+});
+test('keeps clip rule and cubic compound holes when a clip is declared forward',()=>{
+ const svg=wrap('<rect clip-path="url(#ring)" x="5" y="5" width="90" height="90"/><defs><clipPath id="ring" clip-rule="nonzero"><path clip-rule="evenodd" d="M10 10 H90 V90 H10Z M30 35 C30 18 70 18 70 35 V65 H30Z"/></clipPath></defs>');
+ const imported=importSvgToVectorGraphic(svg);
+ assert.deepEqual(imported.clips,[{target:0,source:1,rule:'evenodd'}]);
+ assert.equal(imported.paths[1].contours?.length,1);
+ assert.deepEqual(imported.paths[1].contours![0][0].out,[300,180]);
+ assert.match(vectorSvg(imported),/clip-rule="evenodd"/);
+});
+test('rejects unsupported clips instead of silently displaying unclipped art',()=>{
+ for(const def of [
+  '<clipPath id="a" clipPathUnits="objectBoundingBox"><rect width="1" height="1"/></clipPath>',
+  '<clipPath id="a" transform="translate(1 2)"><rect width="10" height="10"/></clipPath>',
+  '<clipPath id="a"><rect width="10" height="10" transform="scale(2)"/></clipPath>',
+  '<clipPath id="a"><rect width="10" height="10"/><rect width="20" height="20"/></clipPath>',
+  '<clipPath id="a"><g><rect width="10" height="10"/></g></clipPath>',
+  '<clipPath id="a"><rect width="10" height="10" clip-path="url(#a)"/></clipPath>',
+  '<clipPath id="a"><path d="M1 1H5V5"/></clipPath>','<clipPath id="a"/>','',
+ ])assert.throws(()=>importSvgToVectorGraphic(wrap('<defs>'+def+'</defs><rect width="70" height="70" clip-path="url(#a)"/>')));
+ assert.throws(()=>importSvgToVectorGraphic(wrap('<rect width="70" height="70" clip-path="url(https://unauthorized.example/a#b)"/>')));
+ assert.throws(()=>importSvgToVectorGraphic(wrap('<defs><clipPath id="a"><rect width="40" height="40"/></clipPath></defs><g transform="translate(1 2)"><rect width="70" height="70" clip-path="url(#a)"/></g>')));
+});

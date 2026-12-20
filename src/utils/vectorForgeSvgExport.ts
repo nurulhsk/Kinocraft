@@ -1,5 +1,5 @@
 import {validateVectorGraphic,vectorSvg,type VectorGraphic} from './vectorForge';
-import {visibleVectorPaint,vectorEffectExtent} from './vectorPaintExtent';
+import {visibleVectorPaint,vectorEffectExtent,vectorPaintExtent} from './vectorPaintExtent';
 const eps=1e-9;
 
 export type VectorExportFrame={x:number;y:number;width:number;height:number};
@@ -16,7 +16,18 @@ const floor=(x:number)=>Math.floor(x*1e6)/1e6;
 const ceil=(x:number)=>Math.ceil(x*1e6)/1e6;
 function cropDrawing(doc:VectorGraphic,padding:number):VectorExportFrame{
  if(typeof padding!=='number'||!Number.isFinite(padding)||padding<0||padding>250)throw Error('Crop padding must be 0–250 drawing units.');
- const bounds=doc.paths.filter(visibleVectorPaint).map(vectorEffectExtent);
+ const linked=new Map(doc.clips?.map(c=>[c.target,c.source]));
+ const bounds=doc.paths.flatMap((path,index)=>{
+  if(!visibleVectorPaint(path))return [];
+  const b=vectorEffectExtent(path),source=linked.get(index);
+  if(source===undefined)return [b];
+  // Crop against the geometry bounds of the mask only. Do not include the mask's
+  // own painted stroke/fill treatment in the clip extent; holes may leave margin.
+  const mask=vectorPaintExtent({...doc.paths[source],stroke:'none',width:0});
+  const overlap={minX:Math.max(b.minX,mask.minX),minY:Math.max(b.minY,mask.minY),
+   maxX:Math.min(b.maxX,mask.maxX),maxY:Math.min(b.maxY,mask.maxY)};
+  return overlap.minX<=overlap.maxX&&overlap.minY<=overlap.maxY?[overlap]:[];
+ });
  if(!bounds.length)throw Error('Tight crop needs at least one visible filled or stroked path.');
  const left=Math.min(...bounds.map(b=>b.minX))-padding,right=Math.max(...bounds.map(b=>b.maxX))+padding;
  const top=Math.min(...bounds.map(b=>b.minY))-padding,bottom=Math.max(...bounds.map(b=>b.maxY))+padding;
