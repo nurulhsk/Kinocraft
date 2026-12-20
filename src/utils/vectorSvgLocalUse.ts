@@ -1,4 +1,5 @@
-import {multiplyVectorSvgMatrix,parseVectorSvgTransform} from './vectorSvgTransform';
+import {vectorSvgRootViewport} from './vectorSvgViewport';
+import {multiplyVectorSvgMatrix,parseVectorSvgTransform,type VectorSvgMatrix} from './vectorSvgTransform';
 import {VECTOR_TITLE_MAX,vectorDecodeSvgText,vectorEncodeSvgText} from './vectorSvgMetadata';
 
 type Attr={name:string;value:string;raw:string};
@@ -6,8 +7,8 @@ type Node={tag:string;attrs:Attr[];kids:Node[];text?:string};
 type ReadAttrs=(tag:string,source:string)=>Record<string,string>;
 const figures=new Set(['path','rect','circle','ellipse','line','polygon','polyline']);
 const gradients=new Set(['linearGradient','radialGradient']);
-const known=new Set(['svg','defs','g','use','title','desc','stop','clipPath',...figures,...gradients]);
-const isTarget=(node:Node)=>node.tag==='g'||figures.has(node.tag);
+const known=new Set(['svg','defs','g','use','symbol','title','desc','stop','clipPath',...figures,...gradients]);
+const isTarget=(node:Node)=>node.tag==='g'||node.tag==='symbol'||figures.has(node.tag);
 const value=(node:Node,key:string)=>node.attrs.find(a=>a.name===key)?.value;
 const format=(attrs:readonly Attr[])=>attrs.map(a=>a.raw).join('');
 const fragment=/^#([A-Za-z_][A-Za-z_0-9-]{0,99})$/;
@@ -68,11 +69,31 @@ function offset(raw:string|undefined):number{
  return v;
 }
 
-const useOnly=new Set(['href','xlink:href','x','y','id','transform']);
+const useOnly=new Set(['href','xlink:href','x','y','id','transform','width','height']);
+const symbolOnly=new Set(['id','viewBox','preserveAspectRatio','overflow']);
+const viewportMarker='data-kinocraft-symbol-viewport';
+const matrixAttr=(m:VectorSvgMatrix)=>' transform="matrix('+m.map(v=>v.toString()).join(' ')+')"';
+function viewBox(n:Node){
+ const raw=value(n,'viewBox')?.trim();
+ if(!raw||/(?:^,|,$|,\s*,|px)/.test(raw))return fail('SVG symbol requires an explicit four-number viewBox.');
+ const box=raw.split(/(?:\s*,\s*|\s+)/).map(offset);
+ if(box.length!==4||box[2]<=0||box[3]<=0)return fail('SVG symbol requires positive viewBox dimensions.');
+ return box;
+}
+function instanceViewport(use:Node,symbol:Node){
+ const w=offset(value(use,'width')),h=offset(value(use,'height'));
+ if(w<=0||h<=0)return fail('SVG symbol use requires explicit positive width and height.');
+ const projected=vectorSvgRootViewport(w,h,viewBox(symbol),value(symbol,'preserveAspectRatio'));
+ const {matrix:m,frame}=projected, factor=Math.max(w,h)/1000;
+ const matrix:VectorSvgMatrix=[m[0]*factor,0,0,m[3]*factor,(m[4]-frame.left)*factor,(m[5]-frame.top)*factor];
+ if(matrix.some(v=>!Number.isFinite(v)||Math.abs(v)>1e8))return fail('SVG symbol viewport scale is out of editable range.');
+ return {matrix,w,h,overflow:value(symbol,'overflow')};
+}
 
 /** Expand local SVG use references purely as bounded data before ordinary SVG validation. */
-export function expandVectorSvgLocalUses(source:string,readAttrs:ReadAttrs):string{
- if(!/<use(?:[\s/>])/.test(source))return source;
+export function expandVectorSvgLocalUses(source:string,readAttrs:ReadAttrs,registerViewport?:(w:number,h:number)=>number):string{
+ if(new RegExp('\\b'+viewportMarker+'\\s*=').test(source))return fail('Reserved SVG symbol attribute.');
+ if(!/<(?:use|symbol)(?:[\s/>])/.test(source))return source;
  const root=parse(source),ids=new Map<string,Node>(),uses:Node[]=[];
  const hasXlink=value(root,'xmlns:xlink')===xlink;
  if(value(root,'xmlns:xlink')!==undefined&&!hasXlink)return fail('Unsupported SVG xlink namespace.');
@@ -85,10 +106,10 @@ export function expandVectorSvgLocalUses(source:string,readAttrs:ReadAttrs):stri
   const tag=n.tag;
   if(!parent?tag!=='svg':
     tag==='defs'||tag==='desc'?parent.tag!=='svg':
-    gradients.has(tag)||tag==='clipPath'?parent.tag!=='defs':
+    gradients.has(tag)||tag==='clipPath'||tag==='symbol'?parent.tag!=='defs':
     tag==='stop'?!gradients.has(parent.tag):
-    tag==='title'?!['svg','use',...figures].includes(parent.tag):
-    !['svg','g','defs','clipPath'].includes(parent.tag)||tag==='svg'||(parent.tag==='clipPath'&&!figures.has(tag)))return fail('Unsupported reusable SVG hierarchy.');
+    tag==='title'?!['svg','use','symbol',...figures].includes(parent.tag):
+    !['svg','g','defs','clipPath','symbol'].includes(parent.tag)||tag==='svg'||(parent.tag==='clipPath'&&!figures.has(tag)))return fail('Unsupported reusable SVG hierarchy.');
   if(tag==='title'||tag==='desc'){
    if(n.text===undefined)return fail('Only plain SVG metadata text is allowed.');
    vectorDecodeSvgText(n.text,tag==='title'?VECTOR_TITLE_MAX:500,tag);
@@ -101,6 +122,16 @@ export function expandVectorSvgLocalUses(source:string,readAttrs:ReadAttrs):stri
    if(attrs.stroke&&/url\s*\(/i.test(attrs.stroke))return fail('SVG use stroke cannot reference an external file.');
    offset(value(n,'x'));offset(value(n,'y'));
    parseVectorSvgTransform(value(n,'transform'));
+  }else if(tag==='symbol'){
+   const overflow=value(n,'overflow');
+   if(!id||!fragment.test('#'+id)||(overflow!==undefined&&overflow!=='visible'&&overflow!=='hidden')||
+     !n.kids.some(k=>k.tag!=='title')||n.kids.filter(k=>k.tag==='title').length>1)return fail('Unsupported SVG symbol definition.');
+   viewBox(n);
+   vectorSvgRootViewport(undefined,undefined,viewBox(n),value(n,'preserveAspectRatio'));
+   const a=readAttrs('g',format(n.attrs.filter(a=>!symbolOnly.has(a.name))));
+   if(a.transform!==undefined||a[viewportMarker]!==undefined||
+     (a.fill&&/url\s*\(/i.test(a.fill)&&!/^url\(\s*#[A-Za-z_][A-Za-z_0-9-]*\s*\)$/.test(a.fill))||
+     (a.stroke&&/url\s*\(/i.test(a.stroke)))return fail('Unsupported SVG symbol transform or paint.');
   }else{
    const attrs=readAttrs(tag,format(n.attrs.filter(a=>tag!=='svg'||a.name!=='xmlns:xlink')));
    if(attrs.fill&&/url\s*\(/i.test(attrs.fill)&&!/^url\(\s*#[A-Za-z_][A-Za-z_0-9-]*\s*\)$/.test(attrs.fill))
@@ -118,6 +149,8 @@ export function expandVectorSvgLocalUses(source:string,readAttrs:ReadAttrs):stri
   if(!id||(legacy!==undefined&&(!hasXlink||href!==undefined)))return fail('SVG use needs one local #id reference, never an external URL.');
   const target=ids.get(id);
   if(!target||!isTarget(target))return fail('SVG use target must be a declared supported shape or group.');
+  if(target.tag==='symbol')instanceViewport(n,target);
+  else if(value(n,'width')!==undefined||value(n,'height')!==undefined)return fail('SVG use width and height are supported only for symbols.');
   targets.set(n,target);
  }
  const visiting=new Set<Node>(),checked=new Set<Node>();
@@ -138,7 +171,7 @@ export function expandVectorSvgLocalUses(source:string,readAttrs:ReadAttrs):stri
   if(size>250000)return fail('Expanded SVG is too large.');
   pieces.push(raw);
  };
- function render(n:Node,cloned=false,usedTitle?:string,depth=0){
+ function render(n:Node,cloned=false,usedTitle?:string,depth=0,symbolName?:string){
   if(++count>230||depth>14)return fail('Too many expanded SVG elements or nested references.');
   if(n.tag==='title'||n.tag==='desc'){append('<'+n.tag+'>'+n.text+'</'+n.tag+'>');return;}
   if(n.tag==='use'){
@@ -146,8 +179,22 @@ export function expandVectorSvgLocalUses(source:string,readAttrs:ReadAttrs):stri
    const ownAttrs=format(n.attrs.filter(a=>!useOnly.has(a.name)));
    const ownTitle=n.kids[0]?.text;
    const label=ownTitle?vectorDecodeSvgText(ownTitle,VECTOR_TITLE_MAX,'use title'):value(n,'id')?.trim().slice(0,VECTOR_TITLE_MAX)||undefined;
-   append('<g'+ownAttrs+' transform="matrix('+transformed.map(v=>v.toString()).join(' ')+')">');
-   render(targets.get(n)!,true,label,depth+1);
+   const target=targets.get(n)!;
+   if(target.tag==='symbol'){
+    const viewport=instanceViewport(n,target);
+    const symbolTitle=target.kids.find(k=>k.tag==='title')?.text;
+    const name=label??symbolName??(symbolTitle?vectorDecodeSvgText(symbolTitle,VECTOR_TITLE_MAX,'symbol title'):value(target,'id'));
+    const bound=viewport.overflow==='visible'?'':' '+viewportMarker+'="'+(registerViewport?.(viewport.w,viewport.h)??fail('Symbol viewport validation is unavailable.'))+'"';
+    append('<g'+ownAttrs+matrixAttr(transformed)+bound+'><g'+format(target.attrs.filter(a=>!symbolOnly.has(a.name)))+matrixAttr(viewport.matrix)+'>');
+    let i=0;
+    for(const child of target.kids)if(child.tag!=='title'){
+     i++;
+     render(child,true,undefined,depth+2,i===1?name:name?.slice(0,VECTOR_TITLE_MAX-5)+' '+i);
+    }
+    append('</g></g>');return;
+   }
+   append('<g'+ownAttrs+matrixAttr(transformed)+'>');
+   render(target,true,label,depth+1);
    append('</g>');return;
   }
   const attrs=format(n.attrs.filter(a=>(n.tag!=='svg'||a.name!=='xmlns:xlink')&&(!cloned||a.name!=='id')));
@@ -155,10 +202,14 @@ export function expandVectorSvgLocalUses(source:string,readAttrs:ReadAttrs):stri
   const kids=n.tag==='defs'?n.kids.filter(k=>gradients.has(k.tag)||k.tag==='clipPath'):n.kids;
   const authorTitle=kids.find(k=>k.tag==='title');
   if(cloned&&figures.has(n.tag)&&(!authorTitle||usedTitle)){
-   const label=usedTitle??value(n,'id')?.trim().slice(0,VECTOR_TITLE_MAX);
+   const label=usedTitle??symbolName??value(n,'id')?.trim().slice(0,VECTOR_TITLE_MAX);
    if(label)append('<title>'+vectorEncodeSvgText(label,VECTOR_TITLE_MAX,'path name')+'</title>');
   }
-  for(const k of kids)if(!(usedTitle&&figures.has(n.tag)&&k===authorTitle))render(k,cloned,undefined,depth+1);
+  let index=0;
+  for(const k of kids)if(!(usedTitle&&figures.has(n.tag)&&k===authorTitle)){
+   const subName=symbolName&&k.tag!=='title'?(++index===1?symbolName:symbolName.slice(0,VECTOR_TITLE_MAX-5)+' '+index):undefined;
+   render(k,cloned,undefined,depth+1,subName);
+  }
   append('</'+n.tag+'>');
  }
  render(root);return pieces.join('');
