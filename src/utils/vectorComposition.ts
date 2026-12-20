@@ -11,6 +11,8 @@ export const VECTOR_COMPOSITION_BRIEF = [
 ].join('\n');
 
 const retryInstructions={
+ revisionPaint:'The replacement would make the selected path invisible with its original paint. Keep the original paint usable. If it is filled, its contour must enclose a visible area on the canvas; temporary response strokes do not count.',
+
  revisionShape:'Return one contour only and keep the path open or closed as supplied. Do not change its topology.',
  revision:'Return exactly one path: the replacement for the selected path. Do not redraw or emit its neighbors.',
  format:'Return exactly one valid JSON object matching the response format. No markdown, analysis, extra fields or unfinished objects.',

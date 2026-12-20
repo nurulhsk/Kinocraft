@@ -2,7 +2,7 @@ import {encodeNativeSvgGroups} from './vectorSvgGroups';
 import {hiddenNativeClipAttributes,vectorSvgNativeClipStack} from './vectorSvgNativeClipStack';
 import {vectorDesignBriefInstruction,type VectorDesignBrief} from './vectorDesignBrief';
 import {validateVectorInnerShadow,type VectorInnerShadow} from './vectorInnerShadow';
-import {VECTOR_COMPOSITION_BRIEF,assertGeneratedArtwork,VectorCompositionError,vectorCompositionRetry} from './vectorComposition';
+import {VECTOR_COMPOSITION_BRIEF,assertGeneratedArtwork,generatedArtworkFootprint,VectorCompositionError,vectorCompositionRetry} from './vectorComposition';
 import {validateVectorCornerRadius,vectorRoundedPathData} from './vectorCornerRadius';
 import {validateVectorPaintStack,vectorPaintStackSvg,type VectorPaintEntry} from './vectorPaintStack';
 import {readPathOutlineFields,stripPathOutline,visibleOutlineRows,type OutlineFields} from './vectorPathOutline';
@@ -219,7 +219,13 @@ export function replaceVectorPath(document:VectorGraphic,index:number,output:Vec
   if(mode==='shape'){
     if(replacement.closed!==original.closed||original.contours||replacement.contours)
       throw new VectorCompositionError('revisionShape','Shape-only revision must keep the selected path open or closed as it was, as one contour.');
-    return {...document,paths:document.paths.map((path,i)=>i===index?{...original,nodes:replacement.nodes}:path)};
+    const changed={...original,nodes:replacement.nodes};
+    // The temporary paint used to validate a response may show geometry that
+    // the actual retained paint cannot render (for example a stroked line).
+    const painted=(path:VectorPath)=>generatedArtworkFootprint({title:document.title,paths:[path]});
+    if(painted(original)&&!painted(changed))
+      throw new VectorCompositionError('revisionPaint','The changed geometry would leave the original paint invisible.');
+    return {...document,paths:document.paths.map((path,i)=>i===index?changed:path)};
   }
   // Geometry/paint come from the model; identity and visibility belong to the edited document.
   const {pathId,hidden,locked,name}=original;
@@ -294,6 +300,8 @@ export async function generateVectorGraphic(prompt:string, model:string, signal:
       if(attempt){
         if(error instanceof VectorCompositionError&&error.code==='revisionShape')throw new Error(
           'The revision still changed whether the path was open or closed, or added a contour. No artwork was changed.');
+        if(error instanceof VectorCompositionError&&error.code==='revisionPaint')throw new Error(
+          'The revised shape would make the original paint invisible. No artwork was changed.');
         const pathNumber=error instanceof VectorCompositionError?error.pathNumber:undefined;
         if(pathNumber!==undefined)throw new Error(`The response still has invalid geometry or paint in path ${pathNumber}. No artwork was changed.`);
         throw new Error('The model did not return a visible, editable drawing. Try a more specific description or another installed model.');
