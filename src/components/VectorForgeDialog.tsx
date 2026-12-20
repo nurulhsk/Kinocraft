@@ -1,3 +1,4 @@
+import {VectorAnchorConvertPanel} from './VectorAnchorConvertPanel';
 import {VectorComparisonViewport,VectorComparisonPreview} from './VectorTreatmentComparison';
 import {VectorCandidateStructure} from './VectorCandidateStructure';
 import {cancelVectorComparison,retryableVectorVariant,runVectorComparison,vectorComparisonSlots,type VariantState} from '../utils/vectorVariantComparison';
@@ -70,6 +71,7 @@ import { VectorDirectTransformHandles } from './VectorDirectTransformHandles';
 import { useVectorDragShape } from './useVectorDragShape';
 import type { ShapeDragMode } from '../utils/vectorDragShape';
 import { VectorPointInspector } from './VectorPointInspector';
+import {moveVectorLassoAnchors} from '../utils/vectorLassoMove';
 import { VectorTransformPanel } from './VectorTransformPanel';
 import { VectorBooleanPanel } from './VectorBooleanPanel';
 import { VectorSymmetryPanel } from './VectorSymmetryPanel';
@@ -459,7 +461,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
           <button className={button} type="button" aria-pressed={marqueeTool} disabled={busy||svgPending||newPath||!graphic?.paths.length} onClick={()=>chooseCanvasTool('marquee')}>Select paths with marquee</button>
         </div>
         <label className="block text-xs my-2"><input type="checkbox" checked={snap} onChange={e=>{setSnap(e.target.checked);if(!e.target.checked)setSnapGuides([]);}}/> Snap anchors · Alt temporarily bypasses</label>
-        <svg ref={svg} aria-label="Vector preview" viewBox={viewport.viewBox} onPointerDownCapture={viewport.down} tabIndex={activeCanvasTool==='edit'?-1:0}
+        <svg ref={svg} aria-label="Vector preview" viewBox={viewport.viewBox} onPointerDownCapture={viewport.down} tabIndex={0} aria-keyshortcuts={activeCanvasTool==='edit'&&canvasEditable&&!relatedClip?'ArrowUp ArrowDown ArrowLeft ArrowRight Shift+ArrowUp Shift+ArrowDown Shift+ArrowLeft Shift+ArrowRight':undefined}
           onKeyDown={event=>{
             if(event.key==='Escape'&&cancelCanvasTool()){event.preventDefault();event.stopPropagation();return;}
             if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='z'&&(directTransform.cancel()||directMove.cancel()||shape.cancelDraft()||pencil.cancelDraft()||marquee.cancel()||lassoMove.cancel()||lasso.cancelDraft())){
@@ -470,6 +472,21 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
             if(shapeMode){shape.keyDown(event);return;}
             if(transformTool){directTransform.keyDown(event);return;}
             if(moveTool){directMove.keyDown(event);return;}
+            if(activeCanvasTool==='edit'&&event.target===event.currentTarget&&!event.altKey&&!event.ctrlKey&&!event.metaKey&&
+              (event.key==='ArrowUp'||event.key==='ArrowDown'||event.key==='ArrowLeft'||event.key==='ArrowRight')){
+              event.preventDefault();event.stopPropagation();
+              if(event.repeat||newPath||!canvasEditable||relatedClip||busy||svgPending||gesture.current)return;
+              const step=event.shiftKey?10:1;
+              const x=event.key==='ArrowLeft'?-step:event.key==='ArrowRight'?step:0;
+              const y=event.key==='ArrowUp'?-step:event.key==='ArrowDown'?step:0;
+              setGraphic(g=>{
+                if(!g||g.paths[selected]?.pathId!==path?.pathId)return g;
+                const edit=moveVectorLassoAnchors(g,selected,contour,[activeNode],{x,y});
+                if(!('path'in edit)||!edit.changed)return g;
+                return {...g,paths:g.paths.map((part,i)=>i===selected?edit.path:part)};
+              });
+              return;
+            }
             if(activeCanvasTool==='pen')pen.keyDown(event);
           }} onKeyUp={event=>{if(lassoTool){if(canvasEditable)lassoMove.keyUp(event);}else if(transformTool)directTransform.keyUp(event);else if(shapeMode)shape.keyUp(event);else if(moveTool)directMove.keyUp(event);}} className="w-full max-h-[60vh] aspect-square bg-[#10141b] border border-white/15 rounded-lg touch-none"
           onPointerDown={event=>{if(lassoTool){if(canvasEditable)lasso.down(event);}else if(pencilTool)pencil.down(event);else if(measureTool)measure.down(event);else if(marqueeTool)marquee.down(event);else if(shapeMode)shape.down(event);else if(activeCanvasTool==='pen')pen.down(event);}} onPointerLeave={()=>{if(measureTool)measure.leave();}}
@@ -572,7 +589,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
             <button className={button} type="button" onClick={()=>setMarqueeSelection(null)}>Clear path selection</button>
           </div>}
           {groupPlan&&groupPlan.added.length>0&&<p>Includes these linked masks or targets: {groupPlan.added.map(i=>graphic?.paths[i].name).join(', ')}.</p>}
-        </div>:<p className="mt-2 text-xs text-white/65">{activeCanvasTool==='hand'?'Drag to pan; no artwork is edited.':activeCanvasTool==='pen'?'Click for a corner, or drag to draw a curve.':pencilTool?'Drag to draw a freehand stroke. Release to add editable anchors; Escape cancels.':shapeMode?'Drag to draw. Shift locks proportions; Alt draws from center. Keyboard: arrows move, Enter sets points, Escape cancels.':transformTool?'Drag a corner to scale or the top handle to rotate. Shift locks scale proportions or snaps rotation to 15°. Escape cancels.':groupMoveTool?(groupIds.length?`Drag selected artwork to move ${groupIds.length} paths together. Shift locks the axis; Escape cancels.`:'The drawing changed. Select paths again to move a group.'):moveTool?'Drag the selected path to move it. Shift locks the axis; Escape cancels.':'Drag anchors or curve handles to change the shape.'}</p>}
+        </div>:<p className="mt-2 text-xs text-white/65">{activeCanvasTool==='hand'?'Drag to pan; no artwork is edited.':activeCanvasTool==='pen'?'Click for a corner, or drag to draw a curve.':pencilTool?'Drag to draw a freehand stroke. Release to add editable anchors; Escape cancels.':shapeMode?'Drag to draw. Shift locks proportions; Alt draws from center. Keyboard: arrows move, Enter sets points, Escape cancels.':transformTool?'Drag a corner to scale or the top handle to rotate. Shift locks scale proportions or snaps rotation to 15°. Escape cancels.':groupMoveTool?(groupIds.length?`Drag selected artwork to move ${groupIds.length} paths together. Shift locks the axis; Escape cancels.`:'The drawing changed. Select paths again to move a group.'):moveTool?'Drag the selected path to move it. Shift locks the axis; Escape cancels.':(canvasEditable&&!relatedClip?'Drag anchors or curve handles. Focus the canvas and use arrow keys to move the selected anchor by 1 unit; hold Shift for 10.':'Drag anchors or curve handles to change the shape.')}</p>}
         {transformTool&&directTransform.error&&<p role="status" className="mt-1 text-xs text-red-300">{directTransform.error}</p>}
       </div>
       <div className="space-y-3">
@@ -717,6 +734,14 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
               <label className="block mt-2">Handle mode<select className={field} value={handleMode} onChange={e=>setHandleMode(e.target.value as VectorHandleMode)}>
                 <option value="corner">Independent</option><option value="smooth">Smooth</option><option value="symmetric">Symmetric</option>
               </select></label>
+              {editNodes[activeNode]&&<VectorAnchorConvertPanel key={selected+':'+contour+':'+activeNode}
+                graphic={graphic} index={selected} contour={contour} node={activeNode}
+                disabled={!canvasEditable||relatedClip||busy||svgPending}
+                onApply={(before,after)=>{
+                  if(!canvasEditable||relatedClip||busy||svgPending||gesture.current)return;
+                  setGraphic(g=>g===graphic&&g.paths[selected]===before
+                    ?{...g,paths:g.paths.map((p,i)=>i===selected?after:p)}:g);
+                }}/>}
               <button className={button} type="button" disabled={clipSource||Boolean(path.contours)} onClick={()=>pathAction(()=>{
                 editPath(path.closed?openVectorPathAt(path,activeNode):closeVectorPathAt(path,'start'));setActiveNode(0);
               })}>{path.closed?'Open at selected anchor':'Join ends to close'}</button>
