@@ -1,3 +1,5 @@
+import {isVectorClipLinked} from './vectorClip';
+import {vectorPathEditable} from './vectorPathOutline';
 import {vectorContours} from './vectorForge';
 import type {VectorGraphic,VectorPath} from './vectorForge';
 import {transformVectorPath,type TransformResult} from './vectorTransform';
@@ -36,11 +38,20 @@ export function vectorGeometryBounds(path:VectorPath):VectorBounds|undefined{
  return {left:Math.min(...xs),right:Math.max(...xs),top:Math.min(...ys),bottom:Math.max(...ys)};
 }
 
+export const VECTOR_LAYOUT_CLIP_MESSAGE='Align and distribute cannot move a clip source or target. Remove its clip link first, or leave it unselected.';
+export function vectorLayoutRestriction(graphic:VectorGraphic,index:number):string{
+ const path=Number.isInteger(index)?graphic.paths[index]:undefined;
+ if(!path)return 'Select existing paths.';
+ if(isVectorClipLinked(graphic,index))return VECTOR_LAYOUT_CLIP_MESSAGE;
+ if(!vectorPathEditable(path)||path.hidden)return 'Unlock and show this path before aligning or distributing.';
+ return '';
+}
+
 type Operation={kind:'align';axis:LayoutAxis;edge:AlignEdge;to:'canvas'|'selection'}|{kind:'distribute';axis:LayoutAxis};
 export function layoutVectorPaths(graphic:VectorGraphic,indices:readonly number[],operation:Operation):TransformResult{
  const fail=(message:string):TransformResult=>({ok:false,message});
  const ids=[...new Set(indices)];
- if(!ids.every(i=>Number.isInteger(i)&&i>=0&&i<graphic.paths.length))return fail('Select existing paths.');
+ for(const index of ids){const restriction=vectorLayoutRestriction(graphic,index);if(restriction)return fail(restriction);}
  const minimum=operation.kind==='distribute'?3:operation.to==='selection'?2:1;
  if(ids.length<minimum)return fail(`Select at least ${minimum} path${minimum===1?'':'s'}.`);
  const values:{i:number;start:number;end:number}[]=[];

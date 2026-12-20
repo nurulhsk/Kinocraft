@@ -35,3 +35,24 @@ test('boundary failures and invalid selections never publish partial edits',()=>
  assert.equal(layoutVectorPaths(g,[1,2],{kind:'distribute',axis:'y'}).ok,false);
  assert.deepEqual(graphic,snapshot);
 });
+
+test('clip source and target are both rejected before any partial alignment or distribution',()=>{
+ const graphic:VectorGraphic={...g,paths:[...g.paths,{...g.paths[0],name:'Mask',closed:true,nodes:[{x:100,y:50},{x:200,y:50},{x:150,y:200}],stroke:'none',locked:true}],clips:[{source:3,target:0,rule:'evenodd'}]};
+ const before=structuredClone(graphic);
+ for(const i of [0,3]){
+  const align=layoutVectorPaths(graphic,[1,i],{kind:'align',axis:'x',edge:'end',to:'canvas'});
+  assert.equal(align.ok,false);if(!align.ok)assert.match(align.message,/Remove its clip link/);
+  const distribute=layoutVectorPaths(graphic,[1,2,i],{kind:'distribute',axis:'x'});
+  assert.equal(distribute.ok,false);
+ }
+ assert.deepEqual(graphic,before);
+});
+test('unrelated paths still align while preserving locked mask, target and group identities',()=>{
+ const paths=g.paths.map((p,i)=>({...p,pathId:'p'+i}));
+ const clips=[{source:2,target:0,rule:'evenodd' as const}],groups=[{id:'group',name:'Named group',members:['p0','p1']}];
+ const graphic:VectorGraphic={...g,paths,clips,groups};
+ const after=layoutVectorPaths(graphic,[1],{kind:'align',axis:'x',edge:'end',to:'canvas'});
+ assert.ok(after.ok);assert.equal(after.graphic.paths[1].nodes.at(-1)?.x,1000);
+ assert.equal(after.graphic.paths[0],paths[0]);assert.equal(after.graphic.paths[2],paths[2]);
+ assert.equal(after.graphic.clips,clips);assert.equal(after.graphic.groups,groups);
+});
