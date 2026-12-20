@@ -1,3 +1,4 @@
+import {vectorInnerShadowActive} from './vectorInnerShadow';
 import type {VectorGraphic,VectorPath} from './vectorForge';
 
 /** Artboard-space clipping. Refers to path indices; order changes must call remapVectorClips. */
@@ -20,6 +21,7 @@ export function validateVectorClips(value:unknown, paths:readonly VectorPath[]):
   const paint=paths[target];
   if((paint.shadow?.opacity??0)>0||((paint.glow?.opacity??0)>0&&(paint.glow?.radius??0)>0))
    throw Error('Shadow and glow are not supported on clipped artwork. The drawing was not changed.');
+  if(vectorInnerShadowActive(paint.innerShadow))throw Error('Inner shadow is not supported on clipped artwork. The drawing was not changed.');
   if(targets.has(target))throw Error('Only one clip is supported per path.');
   if(rule!==undefined&&rule!=='nonzero'&&rule!=='evenodd')throw Error('Invalid clipping rule.');
   targets.add(target);

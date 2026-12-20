@@ -1,3 +1,5 @@
+import { VectorInnerShadowControls } from './VectorInnerShadowControls';
+import { VectorInnerLightingFilter } from './VectorInnerLightingFilter';
 import { VectorCornerRadiusControls } from './VectorCornerRadiusControls';
 import {VectorClipLinkPanel} from './VectorClipLinkPanel';
 import {visibleVectorPaint} from '../utils/vectorPaintExtent';
@@ -305,7 +307,9 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
             {graphic?.paths.map((staticPath,i)=>{
               const p=canvasPaintPath(staticPath,i);
               const id=`forge-effect-${i}`,effect=vectorPathEffect(p,id);
-              return effect?.kind==='lighting'?<VectorLightingFilter key={`lighting-${i}`} id={id} shadow={p.shadow} glow={p.glow} region={effect.region}/>:
+              return effect?.kind==='inner-lighting'?<VectorInnerLightingFilter key={`inner-lighting-${i}`} id={id} innerShadow={p.innerShadow}
+                shadow={p.shadow} glow={p.glow} region={effect.region}/>:
+                effect?.kind==='lighting'?<VectorLightingFilter key={`lighting-${i}`} id={id} shadow={p.shadow} glow={p.glow} region={effect.region}/>:
                 effect?.kind==='shadow'?<VectorShadowFilter key={`shadow-${i}`} id={id} shadow={p.shadow} region={effect.region}/>:
                 effect?.kind==='glow'?<VectorGlowFilter key={`glow-${i}`} id={id} glow={p.glow} region={effect.region}/>:null;
             })}
@@ -423,9 +427,10 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
                 onChange={appearance=>{if(!opacityCanceled.current)editPath({appearance});}}
                 onOpacityStart={()=>{opacityCanceled.current=false;beginGesture('opacity');}}
                 onOpacityEnd={commit=>{opacityCanceled.current=false;finishGesture('opacity',commit);}}/>
-              {clippedTarget?<p className="mt-2 text-xs text-white/65" role="status">Shadow and glow are unavailable on clipped artwork. They remain available on other paths.</p>:<>
+              {clippedTarget?<p className="mt-2 text-xs text-white/65" role="status">Drop shadow, inner shadow and glow are unavailable on clipped artwork. They remain available on other paths.</p>:<>
                 <VectorShadowControls shadow={path.shadow} onChange={shadow=>editPath({shadow})}/>
                 <VectorGlowControls glow={path.glow} onChange={glow=>editPath({glow})}/>
+                <VectorInnerShadowControls innerShadow={path.innerShadow} onChange={innerShadow=>editPath({innerShadow})}/>
               </>}
             </details>}
             {!newPath&&editNodes[activeNode]&&<button className={button} type="button" onClick={()=>{

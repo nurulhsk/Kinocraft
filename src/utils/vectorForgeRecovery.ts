@@ -30,6 +30,7 @@ export function recoveryDrawing(graphic:VectorGraphic):VectorGraphic{
   ...(path.appearance===undefined?{}:{appearance:path.appearance}),
   ...(path.shadow===undefined?{}:{shadow:path.shadow}),
   ...(path.glow===undefined?{}:{glow:path.glow}),
+  ...(path.innerShadow===undefined?{}:{innerShadow:path.innerShadow}),
  }));
  return createKinoVectorDocument({title:TITLE,paths,...(graphic.clips===undefined?{}:{clips:graphic.clips})}).graphic;
 }

@@ -1,3 +1,4 @@
+import {validateVectorInnerShadow,type VectorInnerShadow} from './vectorInnerShadow';
 import {VECTOR_COMPOSITION_BRIEF,assertGeneratedArtwork,VectorCompositionError,vectorCompositionRetry} from './vectorComposition';
 import {validateVectorCornerRadius,vectorRoundedPathData} from './vectorCornerRadius';
 import {validateVectorPaintStack,vectorPaintStackSvg,type VectorPaintEntry} from './vectorPaintStack';
@@ -16,7 +17,7 @@ export type VectorNode = { x:number; y:number; in?:[number,number]; out?:[number
 export type VectorFillRule='evenodd'|'nonzero';
 export const MAX_VECTOR_CONTOURS=8;
 export const MAX_VECTOR_COMPOUND_NODES=240;
-export type VectorPath = { name:string; nodes:VectorNode[]; contours?:VectorNode[][]; fillRule?:VectorFillRule; closed:boolean; fill:string; stroke:string; width:number; gradient?:VectorGradient; strokeStyle?:VectorStrokeStyle; appearance?:VectorPathAppearance; shadow?:VectorShadow; glow?:VectorGlow; paintStack?:VectorPaintEntry[]; cornerRadius?:number };
+export type VectorPath = { name:string; nodes:VectorNode[]; contours?:VectorNode[][]; fillRule?:VectorFillRule; closed:boolean; fill:string; stroke:string; width:number; gradient?:VectorGradient; strokeStyle?:VectorStrokeStyle; appearance?:VectorPathAppearance; shadow?:VectorShadow; glow?:VectorGlow; paintStack?:VectorPaintEntry[]; cornerRadius?:number; innerShadow?:VectorInnerShadow };
 export type VectorGraphic = { title:string; description?:string; paths:VectorPath[]; clips?:VectorClip[] };
 
 const color = /^(?:#[\da-f]{6}|none)$/i;
@@ -60,6 +61,7 @@ export function validateVectorGraphic(value:unknown):VectorGraphic {
     const appearance=validateVectorPathAppearance(p.appearance);
     const shadow=validateVectorShadow(p.shadow);
     const glow=validateVectorGlow(p.glow);
+    const innerShadow=validateVectorInnerShadow(p.innerShadow);
     const cornerRadius=validateVectorCornerRadius(p.cornerRadius);
     if(cornerRadius!==undefined&&p.contours!==undefined)throw new Error('Live corner rounding does not support compound paths.');
     if(p.fillRule!==undefined&&p.fillRule!=='evenodd'&&p.fillRule!=='nonzero')throw new Error('Invalid path fill rule.');
@@ -77,7 +79,7 @@ export function validateVectorGraphic(value:unknown):VectorGraphic {
     }
     return {name:name(p.name),closed:p.closed,gradient,...(strokeStyle?{strokeStyle}:{}),fill:!paintStack&&p.closed?paint(p.fill):'none',
       stroke:paintStack?'none':paint(p.stroke),width:paintStack?0:number(p.width,0,80),nodes:p.nodes.map(readNode),...(contours?{contours}:{}),
-      ...(p.fillRule?{fillRule:p.fillRule}:{}),...(appearance?{appearance}:{}),...(shadow?{shadow}:{}),...(glow?{glow}:{}),...(paintStack?{paintStack}:{}),...(cornerRadius===undefined?{}:{cornerRadius})};
+      ...(p.fillRule?{fillRule:p.fillRule}:{}),...(appearance?{appearance}:{}),...(shadow?{shadow}:{}),...(glow?{glow}:{}),...(paintStack?{paintStack}:{}),...(innerShadow?{innerShadow}:{}),...(cornerRadius===undefined?{}:{cornerRadius})};
   });
   const clips=validateVectorClips(doc.clips,paths);
   return {title:name(doc.title),...(doc.description===undefined?{}:{description:vectorMetadataText(doc.description,VECTOR_DESCRIPTION_MAX,'description')}),
