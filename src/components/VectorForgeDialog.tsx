@@ -16,6 +16,7 @@ import { useVectorViewport } from './useVectorViewport';
 import { VectorViewportControls } from './VectorViewportControls';
 import { VectorSnapGuides } from './VectorSnapGuides';
 import { snapVectorAnchor, type SnapGuide } from '../utils/vectorSnapping';
+import { VectorForgeDocumentPanel } from './VectorForgeDocumentPanel';
 import { VectorForgeSvgExportPanel } from './VectorForgeSvgExportPanel';
 import { useVectorPen } from './useVectorPen';
 import { VectorTransformPanel } from './VectorTransformPanel';
@@ -288,6 +289,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
             setGraphic(g=>g&&({...g,paths:g.paths.map((p,i)=>i===revisionUndo.index?revisionUndo.before:p)}));setRevisionUndo(null);setActiveNode(0);
           }}>Undo prompt revision</button>}
         </form>}
+        <VectorForgeDocumentPanel graphic={graphic} onOpen={openCopy} disabled={busy||svgPending||newPath}/>
         <VectorForgeSvgExportPanel graphic={graphic} artboard={guide?.frame} disabled={busy||svgPending||newPath}/>
         {ready&&graphic&&!newPath&&<a className={button+' inline-block mr-2'} href={vectorDataUrl(graphic)} download="kinocraft-vector.svg">Download SVG</a>}
         <button type="button" disabled={!ready||busy||newPath||svgPending} className={button+' bg-[#075e52]'} onClick={()=>graphic&&onApply(graphic,replacing)}>{replacing?'Update vector layer':'Add vector to scene'}</button>

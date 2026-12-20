@@ -1,3 +1,4 @@
+import { VectorForgePngExportButton } from './VectorForgePngExportButton';
 import {useMemo,useState} from 'react';
 import type {VectorGraphic} from '../utils/vectorForge';
 import {createVectorSvgFile,type VectorExportFrame,type VectorExportOptions} from '../utils/vectorForgeSvgExport';
@@ -49,6 +50,9 @@ export function VectorForgeSvgExportPanel({graphic,artboard,disabled=false}:{
     </div>
     <output className="block text-xs text-white/80" aria-label="SVG output size">{result.file.width} × {result.file.height} px</output>
     <a className={button+' inline-block'} href={result.url} download={result.file.filename}>Download configured SVG</a>
+    {graphic&&<VectorForgePngExportButton graphic={graphic}
+      options={{mode,artboard,longEdge:Number(size),padding:padding===''?NaN:Number(padding),background:transparent?'transparent':matte}}
+      disabled={disabled}/>}
    </>}
   </fieldset>}
  </section>;
