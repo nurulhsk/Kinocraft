@@ -11,6 +11,7 @@ export const VECTOR_COMPOSITION_BRIEF = [
 ].join('\n');
 
 const retryInstructions={
+ revision:'Return exactly one path: the replacement for the selected path. Do not redraw or emit its neighbors.',
  format:'Return exactly one valid JSON object matching the response format. No markdown, analysis, extra fields or unfinished objects.',
  geometry:'Use valid bounded anchors and absolute cubic handles. Closed paths need at least three anchors; open paths need at least two. Use only supported paints.',
  blank:'The drawing had no visible paint on the artboard. Use filled closed shapes with area or visible stroked paths for the subject. Do not count invisible construction paths as artwork.',
@@ -19,11 +20,18 @@ const retryInstructions={
 type Failure=keyof typeof retryInstructions;
 
 export class VectorCompositionError extends Error {
- constructor(readonly code:Failure,message:string){super(message);this.name='VectorCompositionError';}
+ readonly pathNumber?:number;
+ constructor(readonly code:Failure,message:string,pathNumber?:number){
+  super(message);this.name='VectorCompositionError';
+  if(code==='geometry'&&typeof pathNumber==='number'&&Number.isInteger(pathNumber)&&pathNumber>=1&&pathNumber<=40)this.pathNumber=pathNumber;
+ }
 }
 /** Fixed local reasons; model text and parse errors never get copied into a retry prompt. */
 export function vectorCompositionRetry(error:unknown):string{
- return retryInstructions[error instanceof VectorCompositionError?error.code:'geometry'];
+ const local=error instanceof VectorCompositionError?error:undefined;
+ const instruction=retryInstructions[local?.code??'geometry'];
+ return local?.pathNumber===undefined ? instruction :
+  `The previous response had invalid vector geometry or paint in path ${local.pathNumber} (1-based drawing order). Correct that path and return the complete requested result. ${instruction}`;
 }
 
 function hasVisibleStroke(path:VectorPath){

@@ -53,36 +53,45 @@ export function replaceVectorContour(path:VectorPath,index:number,nodes:VectorNo
  return {...path,contours:path.contours.map((n,i)=>i===index-1?nodes:n)};
 }
 export function validateVectorGraphic(value:unknown):VectorGraphic {
+  return validateDrawing(value,false);
+}
+
+function validateDrawing(value:unknown,reportPath:boolean):VectorGraphic {
   const doc=record(value);
   if(!Array.isArray(doc.paths)||doc.paths.length<1||doc.paths.length>40) throw new Error('A drawing must have 1 to 40 paths.');
-  const paths=doc.paths.map((raw):VectorPath=>{
-    const p=record(raw);
-    if(typeof p.closed!=='boolean'||!Array.isArray(p.nodes)||p.nodes.length<(p.closed?3:2)||p.nodes.length>48) throw new Error('Invalid path length.');
-    const paintStack=p.paintStack===undefined?undefined:validateVectorPaintStack(p.paintStack);
-    const gradient=!paintStack&&p.closed&&p.gradient!==undefined?validateVectorGradient(p.gradient):undefined;
-    const strokeStyle=paintStack||p.strokeStyle===undefined?undefined:validateVectorStroke(p.strokeStyle);
-    const appearance=validateVectorPathAppearance(p.appearance);
-    const shadow=validateVectorShadow(p.shadow);
-    const glow=validateVectorGlow(p.glow);
-    const innerShadow=validateVectorInnerShadow(p.innerShadow);
-    const cornerRadius=validateVectorCornerRadius(p.cornerRadius);
-    if(cornerRadius!==undefined&&p.contours!==undefined)throw new Error('Live corner rounding does not support compound paths.');
-    if(p.fillRule!==undefined&&p.fillRule!=='evenodd'&&p.fillRule!=='nonzero')throw new Error('Invalid path fill rule.');
-    let contours:VectorNode[][]|undefined;
-    if(p.contours!==undefined){
-     if(!p.closed||!Array.isArray(p.contours)||p.contours.length<1||p.contours.length>=MAX_VECTOR_CONTOURS)
-      throw new Error('A compound path needs 2–8 closed contours.');
-     let total=p.nodes.length;
-     contours=p.contours.map(nodes=>{
-      if(!Array.isArray(nodes)||nodes.length<3||nodes.length>48)throw new Error('Invalid closed contour length.');
-      total+=nodes.length;
-      return nodes.map(readNode);
-     });
-     if(total>MAX_VECTOR_COMPOUND_NODES)throw new Error('Compound path has too many editable anchors.');
+  const paths=doc.paths.map((raw,index):VectorPath=>{
+    try{
+      const p=record(raw);
+      if(typeof p.closed!=='boolean'||!Array.isArray(p.nodes)||p.nodes.length<(p.closed?3:2)||p.nodes.length>48) throw new Error('Invalid path length.');
+      const paintStack=p.paintStack===undefined?undefined:validateVectorPaintStack(p.paintStack);
+      const gradient=!paintStack&&p.closed&&p.gradient!==undefined?validateVectorGradient(p.gradient):undefined;
+      const strokeStyle=paintStack||p.strokeStyle===undefined?undefined:validateVectorStroke(p.strokeStyle);
+      const appearance=validateVectorPathAppearance(p.appearance);
+      const shadow=validateVectorShadow(p.shadow);
+      const glow=validateVectorGlow(p.glow);
+      const innerShadow=validateVectorInnerShadow(p.innerShadow);
+      const cornerRadius=validateVectorCornerRadius(p.cornerRadius);
+      if(cornerRadius!==undefined&&p.contours!==undefined)throw new Error('Live corner rounding does not support compound paths.');
+      if(p.fillRule!==undefined&&p.fillRule!=='evenodd'&&p.fillRule!=='nonzero')throw new Error('Invalid path fill rule.');
+      let contours:VectorNode[][]|undefined;
+      if(p.contours!==undefined){
+       if(!p.closed||!Array.isArray(p.contours)||p.contours.length<1||p.contours.length>=MAX_VECTOR_CONTOURS)
+        throw new Error('A compound path needs 2–8 closed contours.');
+       let total=p.nodes.length;
+       contours=p.contours.map(nodes=>{
+        if(!Array.isArray(nodes)||nodes.length<3||nodes.length>48)throw new Error('Invalid closed contour length.');
+        total+=nodes.length;
+        return nodes.map(readNode);
+       });
+       if(total>MAX_VECTOR_COMPOUND_NODES)throw new Error('Compound path has too many editable anchors.');
+      }
+      return {...readPathOutlineFields(p),name:name(p.name),closed:p.closed,gradient,...(strokeStyle?{strokeStyle}:{}),fill:!paintStack&&p.closed?paint(p.fill):'none',
+        stroke:paintStack?'none':paint(p.stroke),width:paintStack?0:number(p.width,0,80),nodes:p.nodes.map(readNode),...(contours?{contours}:{}),
+        ...(p.fillRule?{fillRule:p.fillRule}:{}),...(appearance?{appearance}:{}),...(shadow?{shadow}:{}),...(glow?{glow}:{}),...(paintStack?{paintStack}:{}),...(innerShadow?{innerShadow}:{}),...(cornerRadius===undefined?{}:{cornerRadius})};
+    }catch(error){
+      if(reportPath)throw new VectorCompositionError('geometry','A path contains invalid vector geometry or paint.',index+1);
+      throw error;
     }
-    return {...readPathOutlineFields(p),name:name(p.name),closed:p.closed,gradient,...(strokeStyle?{strokeStyle}:{}),fill:!paintStack&&p.closed?paint(p.fill):'none',
-      stroke:paintStack?'none':paint(p.stroke),width:paintStack?0:number(p.width,0,80),nodes:p.nodes.map(readNode),...(contours?{contours}:{}),
-      ...(p.fillRule?{fillRule:p.fillRule}:{}),...(appearance?{appearance}:{}),...(shadow?{shadow}:{}),...(glow?{glow}:{}),...(paintStack?{paintStack}:{}),...(innerShadow?{innerShadow}:{}),...(cornerRadius===undefined?{}:{cornerRadius})};
   });
   const clips=validateVectorClips(doc.clips,paths);
   const groups=validateVectorGroups(paths,doc.groups);
@@ -170,7 +179,10 @@ export function readGeneratedDrawing(raw:unknown,minimumSpan=18):VectorGraphic{
   if(typeof raw!=='string'||raw.length>250000)throw new VectorCompositionError('format','Return one bounded JSON drawing.');
   let value:unknown,doc:VectorGraphic;
   try{value=JSON.parse(raw);}catch{throw new VectorCompositionError('format','Return one valid JSON drawing.');}
-  try{doc=validateVectorGraphic(value);}catch{throw new VectorCompositionError('geometry','The drawing contains invalid vector geometry or paint.');}
+  try{doc=validateDrawing(value,true);}catch(error){
+    if(error instanceof VectorCompositionError)throw error;
+    throw new VectorCompositionError('geometry','The drawing contains invalid vector geometry or paint.');
+  }
   assertGeneratedArtwork(doc,minimumSpan);
   return doc;
 }
@@ -242,10 +254,15 @@ export async function generateVectorGraphic(prompt:string, model:string, signal:
     publish('validating');
     try {
       const output=readGeneratedDrawing(result.message?.content,revision?.index===undefined?18:.01);
+      if(revision&&output.paths.length!==1)throw new VectorCompositionError('revision','A revision must replace exactly the selected path.');
       return revision ? replaceVectorPath(revision.graphic,revision.index,output) : output;
     } catch(error) {
       correction=vectorCompositionRetry(error);
-      if(attempt)throw new Error('The model did not return a visible, editable drawing. Try a more specific description or another installed model.');
+      if(attempt){
+        const pathNumber=error instanceof VectorCompositionError?error.pathNumber:undefined;
+        if(pathNumber!==undefined)throw new Error(`The response still has invalid geometry or paint in path ${pathNumber}. No artwork was changed.`);
+        throw new Error('The model did not return a visible, editable drawing. Try a more specific description or another installed model.');
+      }
     }
   }
   throw new Error('No drawing returned.');
