@@ -23,6 +23,7 @@ import {VectorRecolorPanel} from './VectorRecolorPanel';
 import {promoteVectorPaintStack} from '../utils/vectorPaintStack';
 import { VectorForgePathClipboardPanel } from './VectorForgePathClipboardPanel';
 import { VectorPathRepairPanel } from './VectorPathRepairPanel';
+import { VectorStraightRepairPanel } from './VectorStraightRepairPanel';
 import { VectorKnifePanel } from './VectorKnifePanel';
 import { VectorArtboardArrangementPanel } from './VectorArtboardArrangementPanel';
 import type { RepeatGhost } from '../utils/vectorRepeat';
@@ -888,6 +889,11 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
             {!newPath&&relatedClip&&<p className="text-xs text-white/65">Mirror and radial copies are unavailable for linked artwork. Copy the path and mask together to preserve their link.</p>}
             {!newPath&&!relatedClip&&<VectorSymmetryPanel key={'symmetry-'+selected} graphic={graphic} index={selected} onApply={(next,index)=>{commitGraphicAt(replaceVectorPathsPreservingClips(graphic,next.paths),index);setJoinChoice('');}}/>}
             {!newPath&&<VectorPathRepairPanel key={'repair-'+selected} graphic={graphic} index={selected} onApply={(next,index)=>{commitGraphicAt(next,index);setJoinChoice('');}}/>}
+            {!newPath&&<VectorStraightRepairPanel key={'straight-repair-'+selected} graphic={graphic} index={selected} anchor={activeNode} disabled={!!history.state.pending} onApply={(proposed,node)=>dispatch({type:'update',apply:old=>{
+              if(old.graphic!==graphic||(old.selection.path??0)!==selected)return old;
+              const next=prepareArtworkEdit(old.graphic,proposed);
+              return !next||next===old.graphic?old:{graphic:next,selection:{path:selected,node,contour:0}};
+            }})}/>}
             {!newPath&&<VectorKnifePanel key={'knife-'+selected} graphic={graphic} index={selected} disabled={!!history.state.pending} onApply={(next,index)=>{commitGraphicAt(next,index);setJoinChoice('');}}/>}
             {!newPath&&graphic.paths.length>1&&<button className={button} type="button" onClick={()=>{commitGraphicAt(remapVectorClips(graphic,graphic.paths.flatMap((_,i)=>i===selected?[]:[i])),0);}}>Remove path</button>}
             </fieldset>
