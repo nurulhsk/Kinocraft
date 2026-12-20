@@ -3,7 +3,7 @@ import {validateVectorInnerShadow,type VectorInnerShadow} from './vectorInnerSha
 import {VECTOR_COMPOSITION_BRIEF,assertGeneratedArtwork,VectorCompositionError,vectorCompositionRetry} from './vectorComposition';
 import {validateVectorCornerRadius,vectorRoundedPathData} from './vectorCornerRadius';
 import {validateVectorPaintStack,vectorPaintStackSvg,type VectorPaintEntry} from './vectorPaintStack';
-import {readPathOutlineFields,visibleOutlineRows,type OutlineFields} from './vectorPathOutline';
+import {readPathOutlineFields,stripPathOutline,visibleOutlineRows,type OutlineFields} from './vectorPathOutline';
 import {validateVectorGroups,type VectorGroup} from './vectorGroup';
 import {validateVectorPathAppearance,vectorPathAppearanceAttributes,VECTOR_BLEND_ISOLATION_ATTRIBUTES,type VectorPathAppearance} from './vectorPathAppearance';
 import {validateVectorShadow,type VectorShadow} from './vectorShadow';
@@ -192,8 +192,12 @@ type VectorRevision={graphic:VectorGraphic; index:number};
 export function replaceVectorPath(document:VectorGraphic,index:number,output:VectorGraphic):VectorGraphic {
   const original=document.paths[index];
   if(!Number.isInteger(index)||!original||output.paths.length!==1) throw new Error('A revision must replace exactly the selected path.');
-  const replacement=validateVectorGraphic(output).paths[0];
-  return {...document,paths:document.paths.map((path,i)=>i===index?{...replacement,name:original.name}:path)};
+  const replacement=stripPathOutline(validateVectorGraphic(output).paths[0]);
+  // Geometry/paint come from the model; identity and visibility belong to the edited document.
+  const {pathId,hidden,locked,name}=original;
+  const changed={...replacement,name,...(pathId!==undefined?{pathId}:{}),
+    ...(hidden!==undefined?{hidden}:{}),...(locked!==undefined?{locked}:{})};
+  return {...document,paths:document.paths.map((path,i)=>i===index?changed:path)};
 }
 
 export type VectorGenerationPhase='connecting'|'drawing'|'validating'|'correcting';
