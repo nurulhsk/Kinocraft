@@ -34,6 +34,7 @@ import {VectorPathAppearanceControls} from './VectorPathAppearanceControls';
 import {vectorPathAppearanceProps,VECTOR_BLEND_ISOLATION_PROPS} from '../utils/vectorPathAppearance';
 import {vectorPathEffect} from '../utils/vectorPathEffects';
 import type { FormEvent, PointerEvent } from 'react';
+import { VectorPaletteHarmonyPanel } from './VectorPaletteHarmonyPanel';
 import { VectorGradientPaint, VectorGradientControls } from './VectorGradientControls';
 import { VectorGraphicLibraryPanel } from './VectorGraphicLibraryPanel';
 import { importSvgToVectorGraphic } from '../utils/vectorSvgImport';
@@ -682,6 +683,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
               {path.paintStack?<VectorPaintStackControls key={selected} stack={path.paintStack} closed={path.closed} onChange={paintStack=>editPath({paintStack})}/>:
                 <button className={button} type="button" onClick={()=>editPath(promoteVectorPaintStack(path))}>Enable multiple paints</button>}
             </details>}
+            {!newPath&&<VectorPaletteHarmonyPanel graphic={graphic} onApply={setGraphic}/>}
             {!newPath&&<details className="text-sm border border-white/15 rounded-md p-2" onToggle={event=>setRecolorOpen(event.currentTarget.open)}>
               <summary className="cursor-pointer">Artwork recoloring</summary>
               {recolorOpen&&<VectorRecolorPanel graphic={graphic} renderPreview={vectorDataUrl} onApply={next=>setGraphic(next)}/>}

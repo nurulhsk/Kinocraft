@@ -2,7 +2,7 @@ import type {VectorGradient} from './vectorGradient';
 import type {VectorPaintEntry} from './vectorPaintStack';
 
 export interface RecolorPath {
-  fill:string; stroke:string; gradient?:VectorGradient;paintStack?:VectorPaintEntry[];
+  fill:string; stroke:string; gradient?:VectorGradient;paintStack?:VectorPaintEntry[];locked?:boolean;hidden?:boolean;
 }
 export interface RecolorArtwork { paths:RecolorPath[] }
 export type RecolorMode='replace'|'shift';
@@ -14,7 +14,8 @@ const linear=(v:number)=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4;
 const gamma=(v:number)=>v<=.0031308?v*12.92:1.055*v**(1/2.4)-.055;
 const clamp=(v:number)=>Math.max(0,Math.min(1,v));
 
-function toOKLab(hex:string):Lab {
+export function vectorColorToOKLab(hex:string):Lab {
+  if(!HEX.test(hex))throw new Error('Select a six-digit swatch.');
   const [r,g,b]=[1,3,5].map(i=>linear(parseInt(hex.slice(i,i+2),16)/255));
   const l=Math.cbrt(.4122214708*r+.5363325363*g+.0514459929*b);
   const m=Math.cbrt(.2119034982*r+.6806995451*g+.1073969566*b);
@@ -22,16 +23,33 @@ function toOKLab(hex:string):Lab {
   return [.2104542553*l+.7936177850*m-.0040720468*s,
     1.9779984951*l-2.4285922050*m+.4505937099*s,.0259040371*l+.7827717662*m-.8086757660*s];
 }
-function fromOKLab([L,a,b]:Lab):string{
+function linearRgb([L,a,b]:Lab):[number,number,number]{
   const l=(L+.3963377774*a+.2158037573*b)**3,m=(L-.1055613458*a-.0638541728*b)**3,s=(L-.0894841775*a-1.2914855480*b)**3;
-  const rgb=[4.0767416621*l-3.3077115913*m+.2309699292*s,-1.2684380046*l+2.6097574011*m-.3413193965*s,
+  return [4.0767416621*l-3.3077115913*m+.2309699292*s,-1.2684380046*l+2.6097574011*m-.3413193965*s,
     -.0041960863*l-.7034186147*m+1.7076147010*s];
-  return '#'+rgb.map(value=>Math.round(gamma(clamp(value))*255).toString(16).padStart(2,'0')).join('');
+}
+function fromOKLab(lab:Lab):string{
+  return '#'+linearRgb(lab).map(value=>Math.round(gamma(clamp(value))*255).toString(16).padStart(2,'0')).join('');
+}
+
+/** Retain requested lightness and hue; reduce chroma only if outside the sRGB gamut. */
+export function vectorColorFromOKLCH(lightness:number,chroma:number,hue:number):string{
+  if(![lightness,chroma,hue].every(Number.isFinite)||lightness<0||lightness>1||chroma<0||chroma>.5)
+    throw new Error('Invalid palette color.');
+  const toLab=(amount:number):Lab=>[lightness,Math.cos(hue)*amount,Math.sin(hue)*amount];
+  const fits=(amount:number)=>linearRgb(toLab(amount)).every(c=>c>=-1e-7&&c<=1+1e-7);
+  if(fits(chroma))return fromOKLab(toLab(chroma));
+  let lo=0,hi=chroma;
+  for(let k=0;k<14;k++){
+    const middle=(lo+hi)/2;
+    if(fits(middle))lo=middle;else hi=middle;
+  }
+  return fromOKLab(toLab(lo));
 }
 
 export function vectorColorDistance(a:string,b:string):number{
   if(!HEX.test(a)||!HEX.test(b))throw new Error('Select a six-digit swatch.');
-  const x=toOKLab(a), y=toOKLab(b);
+  const x=vectorColorToOKLab(a), y=vectorColorToOKLab(b);
   return 100*Math.hypot(x[0]-y[0],x[1]-y[1],x[2]-y[2]);
 }
 
@@ -71,16 +89,42 @@ function mapPath(path:RecolorPath,paint:(value:string)=>string):RecolorPath{
   return fill===path.fill&&stroke===path.stroke&&gradient===path.gradient?path:{...path,fill,stroke,...(gradient?{gradient}:{})};
 }
 
-export function vectorArtworkSwatches(art:RecolorArtwork):Array<{color:string;count:number}>{
+export function vectorArtworkSwatches(art:RecolorArtwork,editableOnly=false):Array<{color:string;count:number}>{
   const counts=new Map<string,number>();
-  for(const path of art.paths)mapPath(path,value=>{
+  for(const path of art.paths){
+    if(editableOnly&&(path.locked||path.hidden))continue;
+    mapPath(path,value=>{
     if(HEX.test(value)){
       const key=value.toLowerCase();
       counts.set(key,(counts.get(key)??0)+1);
     }
     return value;
-  });
+    });
+  }
   return Array.from(counts,([color,count])=>({color,count})).sort((a,b)=>b.count-a.count||a.color.localeCompare(b.color));
+}
+
+/** A color map is applied in one traversal. Replacement colors are never remapped again. */
+export function previewVectorSwatchMap<T extends RecolorArtwork>(art:T, rows:readonly {from:string;to:string}[]){
+ const map=new Map<string,string>();
+ for(const row of rows){
+  if(!HEX.test(row.from)||!HEX.test(row.to))throw new Error('Choose six-digit palette swatches.');
+  const from=row.from.toLowerCase(),to=row.to.toLowerCase();
+  if(map.has(from))throw new Error('Choose each source swatch only once.');
+  map.set(from,to);
+ }
+ let pathCount=0,changeCount=0;
+ const paths=mapStable(art.paths,path=>{
+  if(path.locked||path.hidden)return path;
+  const next=mapPath(path,value=>{
+   const key=value.toLowerCase(),replacement=map.get(key);
+   if(!replacement||replacement===key)return value;
+   changeCount++;return replacement;
+  });
+  if(next!==path)pathCount++;
+  return next;
+ });
+ return {artwork:paths===art.paths?art:{...art,paths},pathCount,changeCount};
 }
 
 export function previewVectorRecolor<T extends RecolorArtwork>(art:T, options:RecolorOptions):{
@@ -91,7 +135,7 @@ export function previewVectorRecolor<T extends RecolorArtwork>(art:T, options:Re
   if(!Number.isFinite(threshold)||threshold<0||threshold>30)throw new Error('Color similarity must be 0–30.');
   const mode=options.mode??'replace';
   if(mode!=='replace'&&mode!=='shift')throw new Error('Unknown color transform.');
-  const from=options.from.toLowerCase(),to=options.to.toLowerCase(),start=toOKLab(from),end=toOKLab(to);
+  const from=options.from.toLowerCase(),to=options.to.toLowerCase(),start=vectorColorToOKLab(from),end=vectorColorToOKLab(to);
   const changes=new Map<string,{to:string;count:number}>();
   const evaluated=new Map<string,string>();
   let pathCount=0,changeCount=0;
@@ -101,7 +145,7 @@ export function previewVectorRecolor<T extends RecolorArtwork>(art:T, options:Re
       const key=value.toLowerCase();
       let result=evaluated.get(key);
       if(result===undefined){
-        const current=toOKLab(key);
+        const current=vectorColorToOKLab(key);
         const distance=100*Math.hypot(current[0]-start[0],current[1]-start[1],current[2]-start[2]);
         result=key===from?to:(threshold>0&&distance<=threshold?(mode==='replace'?to:
           fromOKLab([current[0]+end[0]-start[0],current[1]+end[1]-start[1],current[2]+end[2]-start[2]])):key);

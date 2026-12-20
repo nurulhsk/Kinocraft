@@ -1,6 +1,7 @@
 import type { ChangeEvent } from 'react';
 import {
   addVectorGradientStop, editableVectorGradient, MAX_GRADIENT_STOPS, vectorGradientDefinition,
+  MAX_VECTOR_GRADIENT_MIDPOINT,MIN_VECTOR_GRADIENT_MIDPOINT,VECTOR_GRADIENT_EASINGS,type VectorGradientEasing,
   type EditableVectorGradient, type VectorGradient, type VectorGradientStop,
 } from '../utils/vectorGradient';
 
@@ -12,6 +13,7 @@ export function VectorGradientPaint({gradient,id}:{gradient:VectorGradient;id:st
     : <linearGradient id={id} {...def.attributes}>{stops}</linearGradient>;
 }
 
+const curveLabels:Record<VectorGradientEasing,string>={linear:'Linear',smooth:'Smooth', 'ease-in':'Ease in', 'ease-out':'Ease out'};
 export function VectorGradientControls({gradient,onChange}:{
   gradient:VectorGradient; onChange:(next:EditableVectorGradient)=>void;
 }) {
@@ -52,6 +54,16 @@ export function VectorGradientControls({gradient,onChange}:{
         </div>
         {field(`Stop ${index+1} position`,Math.round(stop.offset*100),0,100,offset=>updateStop(index,{offset:offset/100}))}
         {field(`Stop ${index+1} opacity`,Math.round((stop.opacity??1)*100),0,100,opacity=>updateStop(index,{opacity:opacity/100}))}
+        {index+1<current.stops.length&&current.stops[index+1].offset>stop.offset&&<details className="text-xs">
+          <summary>Transition after stop {index+1}</summary>
+          {field(`Stop ${index+1} midpoint`,Math.round((stop.midpoint??.5)*100),MIN_VECTOR_GRADIENT_MIDPOINT*100,
+            MAX_VECTOR_GRADIENT_MIDPOINT*100,midpoint=>updateStop(index,{midpoint:midpoint===50?undefined:midpoint/100}))}
+          <label>Stop {index+1} easing <select aria-label={`Stop ${index+1} easing`} value={stop.easing??'linear'} onChange={e=>updateStop(index,{easing:e.target.value==='linear'?undefined:e.target.value as VectorGradientEasing})}>
+            {VECTOR_GRADIENT_EASINGS.map(curve=><option key={curve} value={curve}>{curveLabels[curve]}</option>)}
+          </select></label>
+          <button type="button" disabled={!stop.midpoint&&!stop.easing}
+            onClick={()=>updateStop(index,{midpoint:undefined,easing:undefined})}>Reset transition after stop {index+1}</button>
+        </details>}
       </li>)}
     </ol>
     <button type="button" onClick={()=>onChange(addVectorGradientStop(current))}

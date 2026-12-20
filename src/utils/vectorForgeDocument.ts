@@ -23,7 +23,7 @@ function checkGradient(raw:unknown){
  else{
   if(shape!=='linear'&&shape!=='radial')throw Error('Unknown gradient type.');
   const g=object(raw,shape==='linear'?['kind','angle','stops']:['kind','centerX','centerY','radius','stops'],'gradient');
-  for(const stop of array(g.stops,2,12,'gradient stops'))object(stop,['offset','color','opacity'],'gradient stop');
+  for(const stop of array(g.stops,2,12,'gradient stops'))object(stop,['offset','color','opacity','midpoint','easing'],'gradient stop');
  }
 }
 function checkStrokeStyle(raw:unknown){
