@@ -1,9 +1,13 @@
+import {useRef} from 'react';
 import {validateVectorPathAppearance,VECTOR_BLEND_MODES,type VectorPathAppearance,type VectorBlendMode} from '../utils/vectorPathAppearance';
 
 const modeLabel:Record<VectorBlendMode,string>={normal:'Normal',multiply:'Multiply',screen:'Screen',overlay:'Overlay'};
-export function VectorPathAppearanceControls({appearance,onChange}:{
+export function VectorPathAppearanceControls({appearance,onChange,onOpacityStart,onOpacityEnd}:{
   appearance?:VectorPathAppearance;onChange:(value:VectorPathAppearance|undefined)=>void;
+  onOpacityStart?:()=>void;onOpacityEnd?:(commit:boolean)=>void;
 }){
+  const pointer=useRef<number|null>(null);
+  const stop=(id:number,commit:boolean)=>{if(pointer.current!==id)return;pointer.current=null;onOpacityEnd?.(commit);};
   const current=appearance??{};
   const opacity=Math.round((current.opacity??1)*100);
   const patch=(value:VectorPathAppearance)=>onChange(validateVectorPathAppearance({...current,...value}));
@@ -15,7 +19,11 @@ export function VectorPathAppearanceControls({appearance,onChange}:{
       </select>
     </label>
     <label className="flex items-center justify-between gap-2">Path opacity
-      <input type="range" min={0} max={100} value={opacity} onChange={e=>patch({opacity:Number(e.target.value)/100})}/>
+      <input type="range" min={0} max={100} value={opacity}
+        onPointerDown={e=>{if(e.button!==0||pointer.current!==null)return;pointer.current=e.pointerId;
+          if(onOpacityStart){onOpacityStart();e.currentTarget.setPointerCapture?.(e.pointerId);}}}
+        onPointerUp={e=>stop(e.pointerId,true)} onPointerCancel={e=>stop(e.pointerId,false)} onLostPointerCapture={e=>stop(e.pointerId,false)}
+        onChange={e=>patch({opacity:Number(e.target.value)/100})}/>
       <output>{opacity}%</output>
     </label>
     <p className="text-xs">Blends the whole path and its paints with paths behind it, not the editor background.</p>

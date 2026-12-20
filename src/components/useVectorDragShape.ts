@@ -92,9 +92,13 @@ export function useVectorDragShape({mode,onAdd,onExit,snapStart,radius,style}:Op
     if(session.current?.pointerId!==e.pointerId)return false;
     clear();return true;
   }
+  function cancelDraft(){
+    if(!session.current)return false;
+    clear();return true;
+  }
   function cancel(){
     if(!mode)return false;
-    if(session.current)clear();else onExit();
+    if(!cancelDraft())onExit();
     return true;
   }
   function keyboardModifiers(e:KeyboardEvent<SVGSVGElement>){
@@ -131,6 +135,6 @@ export function useVectorDragShape({mode,onAdd,onExit,snapStart,radius,style}:Op
   return {
     preview:active?asShape(active)||null:null,
     crosshair:mode&&keyboardVisible?keyboardPoint:null,
-    down,move,up,cancelPointer,cancel,keyDown,keyUp:keyboardModifiers,
+    down,move,up,cancelPointer,cancel,cancelDraft,keyDown,keyUp:keyboardModifiers,
   };
 }
