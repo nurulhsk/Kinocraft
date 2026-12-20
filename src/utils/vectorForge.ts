@@ -237,6 +237,19 @@ export function replaceVectorPath(document:VectorGraphic,index:number,output:Vec
 
 export type VectorGenerationPhase='connecting'|'drawing'|'validating'|'correcting';
 
+const localModelListError='Local Ollama did not return a readable model list. Check that Ollama is running on port 11434.';
+const localModelDrawingError='Local Ollama did not return a readable drawing response. No artwork was changed.';
+
+async function readLocalModelResponse(response:Response,signal:AbortSignal,message:string):Promise<Record<string,unknown>>{
+  let value:unknown;
+  try{value=await response.json();}
+  catch{signal.throwIfAborted();throw new Error(message);}
+  signal.throwIfAborted();
+  if(!value||typeof value!=='object'||Array.isArray(value))throw new Error(message);
+  return value as Record<string,unknown>;
+}
+
+
 export async function generateVectorGraphic(prompt:string, model:string, signal:AbortSignal, revision?:VectorRevision,
   designBrief?:VectorDesignBrief, onPhase?:(phase:VectorGenerationPhase)=>void):Promise<VectorGraphic>{
   const publish=(phase:VectorGenerationPhase)=>{
@@ -257,7 +270,8 @@ export async function generateVectorGraphic(prompt:string, model:string, signal:
     throw new Error('Start local Ollama and allow this app origin in OLLAMA_ORIGINS. No cloud service was used.');
   });
   if(!installed.ok) throw new Error('Could not list local Ollama models.');
-  const list=await installed.json() as {models?: Array<{name?:string;size?:number;remote_model?:string;remote_host?:string}>};
+  const list=await readLocalModelResponse(installed,signal,localModelListError);
+  if(!Array.isArray(list.models))throw new Error(localModelListError);
   const exact=normalized.split('/').at(-1)?.includes(':')?normalized:normalized+':latest';
   const local=Array.isArray(list.models)?list.models.find(m=>m?.name===exact):undefined;
   if(!local || typeof local.size!=='number' || !Number.isFinite(local.size) || local.size<10000000 || local.remote_model || local.remote_host){
@@ -290,10 +304,12 @@ export async function generateVectorGraphic(prompt:string, model:string, signal:
       throw new Error('KinoCraft could not reach local Ollama. Start it and allow this app origin in OLLAMA_ORIGINS. No cloud service was used.');
     });
     if(!response.ok) throw new Error('Local model request failed (HTTP '+response.status+'). Check the installed model name.');
-    const result=await response.json() as {message?:{content?:string}};
+    const result=await readLocalModelResponse(response,signal,localModelDrawingError);
+    if(!result.message||typeof result.message!=='object'||Array.isArray(result.message))throw new Error(localModelDrawingError);
+    const {content}=result.message as Record<string,unknown>;
     publish('validating');
     try {
-      const output=readGeneratedDrawing(result.message?.content,revision?.index===undefined?18:.01);
+      const output=readGeneratedDrawing(content,revision?.index===undefined?18:.01);
       if(revision&&output.paths.length!==1)throw new VectorCompositionError('revision','A revision must replace exactly the selected path.');
       return revision ? replaceVectorPath(revision.graphic,revision.index,output,revision.mode) : output;
     } catch(error) {
