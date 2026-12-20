@@ -1,0 +1,41 @@
+import {useId,useState} from 'react';
+import {layoutVectorPaths,type AlignEdge,type LayoutAxis} from '../utils/vectorLayout';
+import type {VectorGraphic} from '../utils/vectorForge';
+type Props={graphic:VectorGraphic;activeIndex:number;onChange:(graphic:VectorGraphic)=>void};
+const button='rounded border border-white/20 px-2 py-1 hover:bg-white/10 disabled:opacity-40';
+export function VectorLayoutPanel({graphic,activeIndex,onChange}:Props){
+ const [indexSet,setIndexSet]=useState<number[]>([]);
+ const [axis,setAxis]=useState<LayoutAxis>('x');
+ const [target,setTarget]=useState<'canvas'|'selection'>('canvas');
+ const [error,setError]=useState('');
+ const id=useId();
+ const checked=indexSet.filter(i=>graphic.paths[i]);
+ const selected=checked.length?checked:[activeIndex];
+ const run=(kind:'align'|'distribute',edge:AlignEdge='center')=>{
+  const result=layoutVectorPaths(graphic,selected,kind==='align'?{kind,axis,edge,to:target}:{kind,axis});
+  if(result.ok){onChange(result.graphic);setError('');}else setError(result.message);
+ };
+ return <details className="rounded border border-white/15 p-2 text-sm">
+  <summary className="cursor-pointer">Align and distribute paths</summary>
+  <fieldset className="mt-2 max-h-32 overflow-auto" aria-describedby={id}>
+   <legend>Paths</legend>
+   <p id={id} className="text-xs text-white/65">If none are checked, use the active path. Distribution needs at least 3.</p>
+   {graphic.paths.map((path,i)=><label key={i} className="block"><input type="checkbox" checked={checked.includes(i)}
+    onChange={event=>{setIndexSet(previous=>event.target.checked?[...previous,i]:previous.filter(id=>id!==i));setError('');}}/> {i+1}. {path.name}</label>)}
+  </fieldset>
+  <div className="my-2 flex flex-wrap gap-2">
+   <label>Axis <select className="bg-[#1a1e27]" value={axis} onChange={event=>setAxis(event.target.value as LayoutAxis)}>
+    <option value="x">Horizontal</option><option value="y">Vertical</option>
+   </select></label>
+   <label>Align to <select className="bg-[#1a1e27]" value={target} onChange={event=>setTarget(event.target.value as typeof target)}>
+    <option value="canvas">Artboard</option><option value="selection">Selection</option>
+   </select></label>
+  </div>
+  <div className="flex flex-wrap gap-2">
+   {(['start','center','end'] as const).map((edge,i)=><button key={edge} className={button} type="button" disabled={target==='selection'&&selected.length<2}
+    onClick={()=>run('align',edge)}>Align {(axis==='x'?['left','center','right']:['top','middle','bottom'])[i]}</button>)}
+   <button className={button} type="button" disabled={selected.length<3} onClick={()=>run('distribute')}>Distribute equal gaps</button>
+  </div>
+  {error&&<p className="mt-2 text-red-300" role="alert">{error}</p>}
+ </details>;
+}

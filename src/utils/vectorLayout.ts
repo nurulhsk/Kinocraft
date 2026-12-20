@@ -1,0 +1,70 @@
+import type {VectorGraphic,VectorPath} from './vectorForge';
+import {transformVectorPath,type TransformResult} from './vectorTransform';
+export type LayoutAxis='x'|'y';
+export type AlignEdge='start'|'center'|'end';
+export type VectorBounds={left:number;right:number;top:number;bottom:number};
+
+function cubic(a:number,b:number,c:number,d:number,t:number){
+ const s=1-t;
+ return s*s*s*a+3*s*s*t*b+3*s*t*t*c+t*t*t*d;
+}
+function roots(a:number,b:number,c:number,d:number){
+ const [x,y,z]=[-a+3*b-3*c+d,2*(a-2*b+c),b-a];
+ if(Math.abs(x)<1e-10)return Math.abs(y)<1e-10?[]:[-z/y];
+ const discriminant=y*y-4*x*z;
+ if(discriminant<0)return [];
+ const q=-.5*(y+Math.sign(y||1)*Math.sqrt(discriminant));
+ return q===0?[0]:[q/x,z/q];
+}
+
+/** Exact geometry bounds: cubic extrema, not the bounding box of control handles. Stroke is excluded. */
+export function vectorGeometryBounds(path:VectorPath):VectorBounds|undefined{
+ if(path.nodes.length<(path.closed?3:2))return;
+ const xs=path.nodes.map(n=>n.x),ys=path.nodes.map(n=>n.y);
+ for(let i=0;i<path.nodes.length-1+Number(path.closed);i++){
+  const a=path.nodes[i],b=path.nodes[(i+1)%path.nodes.length];
+  for(let axis=0;axis<2;axis++){
+   const from=axis?a.y:a.x,to=axis?b.y:b.x,h1=a.out?.[axis]??from,h2=b.in?.[axis]??to;
+   if(![from,to,h1,h2].every(Number.isFinite))return;
+   for(const t of roots(from,h1,h2,to))if(t>0&&t<1)(axis?ys:xs).push(cubic(from,h1,h2,to,t));
+  }
+ }
+ return {left:Math.min(...xs),right:Math.max(...xs),top:Math.min(...ys),bottom:Math.max(...ys)};
+}
+
+type Operation={kind:'align';axis:LayoutAxis;edge:AlignEdge;to:'canvas'|'selection'}|{kind:'distribute';axis:LayoutAxis};
+export function layoutVectorPaths(graphic:VectorGraphic,indices:readonly number[],operation:Operation):TransformResult{
+ const fail=(message:string):TransformResult=>({ok:false,message});
+ const ids=[...new Set(indices)];
+ if(!ids.every(i=>Number.isInteger(i)&&i>=0&&i<graphic.paths.length))return fail('Select existing paths.');
+ const minimum=operation.kind==='distribute'?3:operation.to==='selection'?2:1;
+ if(ids.length<minimum)return fail(`Select at least ${minimum} path${minimum===1?'':'s'}.`);
+ const values:{i:number;start:number;end:number}[]=[];
+ for(const i of ids){
+  const b=vectorGeometryBounds(graphic.paths[i]);
+  if(!b)return fail('Finish the selected paths first.');
+  values.push(operation.axis==='x'?{i,start:b.left,end:b.right}:{i,start:b.top,end:b.bottom});
+ }
+ const pos=(start:number,end:number,edge:AlignEdge)=>edge==='start'?start:edge==='end'?end:(start+end)/2;
+ const deltas=new Map<number,number>();
+ if(operation.kind==='align'){
+  const target=operation.to==='canvas'?pos(0,1000,operation.edge):
+   pos(Math.min(...values.map(v=>v.start)),Math.max(...values.map(v=>v.end)),operation.edge);
+  for(const v of values)deltas.set(v.i,target-pos(v.start,v.end,operation.edge));
+ }else{
+  values.sort((a,b)=>a.start-b.start||a.i-b.i);
+  const first=values[0],last=values.at(-1)!;
+  const gap=(last.end-first.start-values.reduce((sum,v)=>sum+v.end-v.start,0))/(values.length-1);
+  if(gap< -1e-8)return fail('Not enough space for equal gaps. Move the outer paths farther apart.');
+  let next=first.end+gap;
+  for(const v of values.slice(1,-1)){deltas.set(v.i,next-v.start);next+=v.end-v.start+gap;}
+ }
+ let result=graphic;
+ for(const [i,delta] of deltas){
+  if(Math.abs(delta)<1e-8)continue;
+  const next=transformVectorPath(result,i,{kind:'translate',x:operation.axis==='x'?delta:0,y:operation.axis==='y'?delta:0});
+  if(!next.ok)return next;
+  result=next.graphic;
+ }
+ return {ok:true,graphic:result};
+}

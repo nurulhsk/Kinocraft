@@ -4,6 +4,8 @@ export type VectorBooleanOperation = 'union' | 'subtract' | 'intersect';
 
 const EPS = 1e-8;
 const MAX_VERTICES = 64;
+const MAX_CELLS = 2048;
+const MAX_PAIR_CHECKS = 150_000;
 const MAX_COORDINATE = 100_000;
 const cross = (a: VectorPoint, b: VectorPoint, p: VectorPoint) =>
   (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
@@ -22,17 +24,63 @@ function normalize(polygon: VectorPolygon): VectorPoint[] {
   const points = polygon.map(p => ({x:p.x, y:p.y}));
   if (near(points[0], points[points.length - 1])) points.pop();
   if (points.length < 3 || points.length > MAX_VERTICES) throw new RangeError('Expected 3–64 distinct polygon vertices.');
+  if (points.some((point, i) => points.some((other, j) => i > j && near(point, other)))) {
+    throw new Error('Polygon must not repeat or touch a vertex.');
+  }
+  for (let i = 0; i < points.length; i++) {
+    const a = points[i], b = points[(i + 1) % points.length];
+    for (let j = i + 2; j < points.length; j++) {
+      if (i === 0 && j === points.length - 1) continue;
+      if (segmentsTouch(a, b, points[j], points[(j + 1) % points.length])) {
+        throw new Error('Polygon sides must not cross or touch each other.');
+      }
+    }
+  }
   const area = signedArea(points);
   if (Math.abs(area) <= EPS) throw new Error('Polygon must enclose an area.');
   if (area < 0) points.reverse();
-  for (let i = 0; i < points.length; i++) {
-    const j = (i + 1) % points.length;
-    const a = points[i], b = points[j], length = Math.hypot(b.x - a.x, b.y - a.y);
-    if (length <= EPS || points.some((point, k) => k !== i && k !== j && cross(a, b, point) / length <= EPS)) {
-      throw new Error('Vector boolean requires a simple, strictly convex polygon (no repeated or collinear vertices).');
+  for (let i = points.length - 1; i >= 0 && points.length > 3; i--) {
+    const a = points[(i + points.length - 1) % points.length], b = points[i];
+    const c = points[(i + 1) % points.length];
+    const dot = (b.x - a.x) * (c.x - b.x) + (b.y - a.y) * (c.y - b.y);
+    if (turn(a, b, c) === 0) {
+      if (dot <= 0) throw new Error('Polygon sides must not double back.');
+      points.splice(i, 1);
     }
   }
+  if (points.length < 3) throw new Error('Polygon must enclose an area.');
   return points;
+}
+function turn(a: VectorPoint, b: VectorPoint, c: VectorPoint): -1 | 0 | 1 {
+  const d = cross(a, b, c) / Math.hypot(b.x - a.x, b.y - a.y);
+  return d > EPS ? 1 : d < -EPS ? -1 : 0;
+}
+function segmentsTouch(a: VectorPoint, b: VectorPoint, c: VectorPoint, d: VectorPoint): boolean {
+  if (Math.max(a.x,b.x) + EPS < Math.min(c.x,d.x) || Math.max(c.x,d.x) + EPS < Math.min(a.x,b.x) ||
+      Math.max(a.y,b.y) + EPS < Math.min(c.y,d.y) || Math.max(c.y,d.y) + EPS < Math.min(a.y,b.y)) return false;
+  return turn(a,b,c) * turn(a,b,d) <= 0 && turn(c,d,a) * turn(c,d,b) <= 0;
+}
+function toConvexCells(points: VectorPoint[]): VectorPoint[][] {
+  if (points.every((p,i) => turn(p, points[(i+1)%points.length],points[(i+2)%points.length]) > 0)) return [points];
+  const remaining = [...points], cells: VectorPoint[][] = [];
+  while (remaining.length > 3) {
+    const i = remaining.findIndex((b, index) => {
+      const a = remaining[(index+remaining.length-1)%remaining.length], c = remaining[(index+1)%remaining.length];
+      return turn(a,b,c) > 0 && !remaining.some(p => p !== a && p !== b && p !== c &&
+        turn(a,b,p) >= 0 && turn(b,c,p) >= 0 && turn(c,a,p) >= 0);
+    });
+    if (i < 0) throw new Error('Could not safely triangulate this polygon. Simplify nearly touching corners.');
+    cells.push([remaining[(i+remaining.length-1)%remaining.length],remaining[i],remaining[(i+1)%remaining.length]]);
+    remaining.splice(i,1);
+  }
+  if (signedArea(remaining) <= EPS) throw new Error('Could not safely triangulate this polygon.');
+  cells.push(remaining);
+  const partitionArea = cells.reduce((sum, cell) => sum + signedArea(cell), 0);
+  const inputArea = signedArea(points);
+  if (Math.abs(inputArea - partitionArea) > Math.max(EPS, inputArea * 1e-10)) {
+    throw new Error('Could not preserve the polygon area during triangulation.');
+  }
+  return cells;
 }
 function clip(polygon: VectorPolygon, a: VectorPoint, b: VectorPoint, side: 1 | -1): VectorPoint[] {
   if (polygon.length === 0) return [];
@@ -80,34 +128,72 @@ function partition(subject: VectorPoint[], cutter: VectorPoint[]) {
   return { inside, outside };
 }
 
+type Bounds = { minX: number; maxX: number; minY: number; maxY: number };
+function bounds(p: VectorPolygon): Bounds {
+  const result = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
+  for (const v of p) {
+    result.minX = Math.min(result.minX,v.x); result.maxX = Math.max(result.maxX,v.x);
+    result.minY = Math.min(result.minY,v.y); result.maxY = Math.max(result.maxY,v.y);
+  }
+  return result;
+}
+function mayOverlap(a: Bounds, b: Bounds): boolean {
+  return a.minX < b.maxX && b.minX < a.maxX && a.minY < b.maxY && b.minY < a.maxY;
+}
+
 /**
- * Compute a filled region for two strictly convex closed straight-edge polygons.
+ * Compute a filled region for two simple closed straight-edge polygons.
  * Ring closure is implicit (a repeated closing point is accepted). Each returned ring
  * is counterclockwise with no repeated end point; rings have disjoint interiors.
  * Use the rings together as one fill; separate strokes expose internal partition edges.
- * Does not accept curves, concave inputs, holes, or self-intersections.
+ * An input ring cannot itself contain holes, curves, or self-intersections.
  */
 export function vectorBoolean(
   operation: VectorBooleanOperation,
   left: VectorPolygon,
   right: VectorPolygon,
 ): VectorPoint[][] {
+  if (operation !== 'union' && operation !== 'subtract' && operation !== 'intersect') throw new Error('Unsupported vector boolean operation.');
   const a = normalize(left), b = normalize(right);
-  switch (operation) {
-    case 'union': {
-      const pieces = partition(b, a);
-      return pieces.inside.length ? [a, ...pieces.outside] : [a, b];
+  if (!mayOverlap(bounds(a),bounds(b))) return operation === 'union' ? [a,b] : operation === 'subtract' ? [a] : [];
+  const source = (operation === 'union' ? toConvexCells(b) : toConvexCells(a)).map(poly=>({poly,box:bounds(poly)}));
+  const cutters = (operation === 'union' ? toConvexCells(a) : toConvexCells(b)).map(poly=>({poly,box:bounds(poly)}));
+  const complexityError = () => new Error('This combination is too complex. Simplify the shapes and try again.');
+  let comparisons = 0;
+  let touched = false;
+  let cells: VectorPoint[][] = [];
+  if (operation === 'intersect') {
+    for (const subject of source) for (const cutter of cutters) {
+      if (++comparisons > MAX_PAIR_CHECKS) throw complexityError();
+      if (!mayOverlap(subject.box,cutter.box)) continue;
+      const {inside} = partition(subject.poly,cutter.poly);
+      if (inside.length) cells.push(inside);
+      if (cells.length > MAX_CELLS) throw complexityError();
     }
-    case 'subtract': {
-      const pieces = partition(a, b);
-      return pieces.inside.length ? pieces.outside : [a];
-    }
-    case 'intersect': {
-      const { inside } = partition(a, b);
-      return inside.length ? [inside] : [];
-    }
-    default: throw new Error('Unsupported vector boolean operation.');
+    return cells;
   }
+  let surviving = source;
+  for (const cutter of cutters) {
+    const next: typeof source = [];
+    for (const subject of surviving) {
+      if (++comparisons > MAX_PAIR_CHECKS) throw complexityError();
+      if (!mayOverlap(subject.box,cutter.box)) {
+        next.push(subject);
+      } else {
+        const {inside,outside} = partition(subject.poly,cutter.poly);
+        if (!inside.length) next.push(subject);
+        else {
+          touched = true;
+          for (const poly of outside) next.push({poly,box:bounds(poly)});
+        }
+      }
+      if (next.length + Number(operation === 'union') > MAX_CELLS) throw complexityError();
+    }
+    surviving = next;
+  }
+  if (!touched) return operation === 'union' ? [a,b] : [a];
+  cells = surviving.map(({poly})=>poly);
+  return operation === 'union' ? [a,...cells] : cells;
 }
 
 /** Converts the decomposition into one compound SVG fill path; render without stroke. */

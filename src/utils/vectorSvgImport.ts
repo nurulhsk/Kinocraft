@@ -1,7 +1,14 @@
 import {validateVectorGraphic,type VectorGraphic,type VectorNode,type VectorPath} from './vectorForge';
+import {MAX_GRADIENT_STOPS,validateVectorGradient,type VectorGradient,type VectorGradientStop} from './vectorGradient';
+
+import {applyVectorSvgMatrix,identityVectorSvgMatrix,multiplyVectorSvgMatrix,parseVectorSvgTransform,
+ preservesVectorSvgGradient,vectorSvgStrokeScale,type VectorSvgMatrix} from './vectorSvgTransform';
+
+import {validateVectorStroke,vectorStrokeVisible,type VectorStrokeStyle} from './vectorStroke';
 
 type Attributes=Record<string,string>;
-type Paint={fill:string;stroke:string;width:number};
+type Paint={fill:string;gradientId?:string;stroke:string;width:number;style:VectorStrokeStyle};
+type KnownGradient={tag:'linearGradient'|'radialGradient';attributes:Attributes;stops:VectorGradientStop[]};
 type Point=[number,number];
 
 const numeric='[+-]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?';
@@ -24,7 +31,7 @@ function color(raw:string|undefined,fallback:string){
  if(Object.hasOwn(names,normalized))return names[normalized];
  const rgb=/^rgb\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)$/.exec(normalized);
  if(rgb&&rgb.slice(1).every(x=>+x<=255))return '#'+rgb.slice(1).map(x=>(+x).toString(16).padStart(2,'0')).join('');
- return fail('Only solid colors and none are supported; gradients, URLs and opacity are not imported.');
+ return fail('Expected a solid color or none.');
 }
 
 function tokenList(raw:string,commands=false){
@@ -152,17 +159,68 @@ function pathNodes(d:string):Subpath[]{
  return paths;
 }
 
-const palette=['fill','stroke','stroke-width'];
+const palette=['fill','stroke','stroke-width','stroke-linecap','stroke-linejoin','stroke-dasharray','stroke-dashoffset','stroke-miterlimit','stroke-opacity'];
+const idPattern='[A-Za-z_][A-Za-z_0-9-]{0,99}';
+const gradientRef=new RegExp('^url\\(\\s*#('+idPattern+')\\s*\\)$');
+const gradientIdPattern=new RegExp('^'+idPattern+'$');
+function gradientNumber(raw:string|undefined,fallback:number){
+ if(raw===undefined)return fallback;
+ const value=raw.trim(),percent=value.endsWith('%');
+ return number(percent?value.slice(0,-1):value)/(percent?100:1);
+}
+const gradientPercent=(raw:string|undefined,fallback:number)=>raw?.trim().endsWith('%')?number(raw.trim().slice(0,-1)):gradientNumber(raw,fallback)*100;
+function readStroke(a:Attributes,parent:VectorStrokeStyle):VectorStrokeStyle{
+ const dash=a['stroke-dasharray']?.trim(),offset=a['stroke-dashoffset']?.trim();
+ let values=parent.dash;
+ if(dash!==undefined){
+  values=dash==='none'?undefined:tokenList(dash.replace(/px(?=(?:[\s,]|$))/g,'')).map(n=>number(n));
+  if(values&&(values.some(n=>n<0)||!values.length))return fail('Invalid stroke dash array.');
+  if(values?.every(n=>n===0))values=undefined; // SVG treats an all-zero pattern as a solid line.
+ }
+ return {
+  cap:(a['stroke-linecap']??parent.cap) as VectorStrokeStyle['cap'],
+  join:(a['stroke-linejoin']??parent.join) as VectorStrokeStyle['join'],
+  ...(values?{dash:values}:{}),
+  dashOffset:offset===undefined?parent.dashOffset:number(offset.replace(/px$/,'')),
+  miterLimit:a['stroke-miterlimit']===undefined?parent.miterLimit:number(a['stroke-miterlimit'].trim()),
+  opacity:a['stroke-opacity']===undefined?parent.opacity:gradientNumber(a['stroke-opacity'],1),
+ };
+}
+function readGradient(spec:KnownGradient):VectorGradient{
+ const a=spec.attributes,stops=spec.stops;
+ if(a.gradientUnits&&a.gradientUnits!=='objectBoundingBox')return fail('Only object-bounding-box gradients are editable.');
+ if(a.spreadMethod&&a.spreadMethod!=='pad')return fail('Repeating and reflecting gradients are unsupported.');
+ if(spec.tag==='radialGradient'){
+  const x=gradientNumber(a.cx,.5),y=gradientNumber(a.cy,.5);
+  const fx=gradientNumber(a.fx,x),fy=gradientNumber(a.fy,y);
+  if(Math.abs(x-fx)>1e-8||Math.abs(y-fy)>1e-8||gradientNumber(a.fr,0)!==0)return fail('Only centered radial gradient focal points are editable.');
+  return validateVectorGradient({kind:'radial',centerX:gradientPercent(a.cx,.5),centerY:gradientPercent(a.cy,.5),radius:gradientPercent(a.r,.5),stops});
+ }
+ const x1=gradientNumber(a.x1,0),x2=gradientNumber(a.x2,1),y1=gradientNumber(a.y1,0),y2=gradientNumber(a.y2,0);
+ // Linear ramps in the editor use an angle, centered in the box with unit-length vector.
+ // A translation perpendicular to that vector has no effect (e.g. SVG defaults to y=0).
+ const dx=x2-x1,dy=y2-y1,length=Math.hypot(dx,dy);
+ const projection=(x1-.5)*dx+(y1-.5)*dy;
+ if(Math.abs(length-1)>1e-7||Math.abs(projection+.5)>1e-7)return fail('This linear gradient has custom endpoints; Vector Forge supports centered, full-length gradients.');
+ let angle=(Math.atan2(dy,dx)*180/Math.PI+360)%360;
+ const nearest=Math.round(angle*1e10)/1e10;
+ if(Math.abs(angle-nearest)<1e-9)angle=nearest%360;
+ return validateVectorGradient({kind:'linear',angle,stops});
+}
 const attributes:Record<string,string[]>={
  svg:['xmlns','viewBox','width','height','version','id',...palette],
- g:['id',...palette],
- path:['d','id',...palette],
- rect:['x','y','width','height','id',...palette],
- circle:['cx','cy','r','id',...palette],
- ellipse:['cx','cy','rx','ry','id',...palette],
- line:['x1','y1','x2','y2','id',...palette],
- polygon:['points','id',...palette],
- polyline:['points','id',...palette],
+ g:['transform','id',...palette],
+ path:['transform','d','id',...palette],
+ rect:['transform','x','y','width','height','id',...palette],
+ circle:['transform','cx','cy','r','id',...palette],
+ ellipse:['transform','cx','cy','rx','ry','id',...palette],
+ line:['transform','x1','y1','x2','y2','id',...palette],
+ polygon:['transform','points','id',...palette],
+ polyline:['transform','points','id',...palette],
+ defs:[],
+ linearGradient:['id','x1','y1','x2','y2','gradientUnits','spreadMethod'],
+ radialGradient:['id','cx','cy','r','fx','fy','fr','gradientUnits','spreadMethod'],
+ stop:['offset','stop-color','stop-opacity'],
 };
 function readAttributes(tag:string,input:string):Attributes{
  const attrs:Attributes=Object.create(null);
@@ -210,7 +268,8 @@ export function importSvgToVectorGraphic(svg:string,title='Imported SVG'):Vector
  let source=svg.replace(/^\uFEFF/,'').trim().replace(/^<\?xml\s+version\s*=\s*['"]1\.[01]['"](?:\s+encoding\s*=\s*['"]UTF-8['"])?\s*\?>/i,'').trim();
  source=source.replace(/<!--(?:[^-]|-(?!-))*-->/g,'').trim();
  if(/[&]|<\?|<!/.test(source))return fail('Entities, declarations and executable markup are not accepted.');
- const stack:{tag:string;paint:Paint}[]=[],paths:VectorPath[]=[];
+ const stack:{tag:string;paint:Paint;matrix:VectorSvgMatrix;gradient?:KnownGradient}[]=[],paths:Array<VectorPath&{gradientId?:string}>=[];
+ const gradients=new Map<string,KnownGradient>(),ids=new Set<string>();
  let started=false,tagCount=0,scale=1,offsetX=0,offsetY=0;
  const fit=(x:number,y:number):Point=>[x*scale+offsetX,y*scale+offsetY];
  const anchor=(value:number)=>{
@@ -220,7 +279,7 @@ export function importSvgToVectorGraphic(svg:string,title='Imported SVG'):Vector
  const attrNumber=(v:string|undefined)=>v===undefined?undefined:number(v.replace(/px$/,''));
  while((source=source.trimStart()).length){
   const m=/^<(\/?)([A-Za-z][A-Za-z0-9]*)(\s[^<>]*?)?(\/?)>/.exec(source);
-  if(!m||!Object.hasOwn(attributes,m[2])||++tagCount>512)return fail('Only SVG, groups, paths and basic shapes are supported.');
+  if(!m||!Object.hasOwn(attributes,m[2])||++tagCount>512)return fail('Only SVG, groups, local gradients, paths and basic shapes are supported.');
   source=source.slice(m[0].length);
   const [,closing,tag,attrText='',selfClosing]=m;
   if(closing){
@@ -229,10 +288,38 @@ export function importSvgToVectorGraphic(svg:string,title='Imported SVG'):Vector
   }
   if(!stack.length&&(started||tag!=='svg'))return fail('Expected one SVG root.');
   if(stack.length&&tag==='svg')return fail('Nested SVG is unsupported.');
-  if(stack.length&&!['svg','g'].includes(stack.at(-1)!.tag))return fail('Shapes cannot have descendants.');
+  const parent=stack.at(-1);
+  const gradientTag=tag==='linearGradient'||tag==='radialGradient';
+  if(tag==='defs'?parent?.tag!=='svg':
+    gradientTag?parent?.tag!=='defs':
+    tag==='stop'?!parent?.gradient:
+    tag!=='svg'&&parent?.tag!=='svg'&&parent?.tag!=='g')return fail('Unsupported SVG element hierarchy.');
   const a=readAttributes(tag,attrText);
-  const previous=stack.at(-1)?.paint??{fill:'#000000',stroke:'none',width:1};
-  const paint={fill:color(a.fill,previous.fill),stroke:color(a.stroke,previous.stroke),width:attrNumber(a['stroke-width'])??previous.width};
+  const matrix=multiplyVectorSvgMatrix(parent?.matrix??identityVectorSvgMatrix,parseVectorSvgTransform(a.transform));
+  const fitHere=(x:number,y:number)=>fit(...applyVectorSvgMatrix(matrix,x,y));
+  if(a.id!==undefined){
+   if(ids.has(a.id))return fail('Duplicate SVG identifier.');
+   ids.add(a.id);
+  }
+  const previous=parent?.paint??{fill:'#000000',stroke:'none',width:1,style:{cap:'butt',join:'miter'} as VectorStrokeStyle};
+  const ref=a.fill===undefined?previous.gradientId:gradientRef.exec(a.fill.trim())?.[1];
+  const paint:Paint={fill:ref?'none':color(a.fill,previous.fill),gradientId:ref,
+   stroke:color(a.stroke,previous.stroke),width:attrNumber(a['stroke-width'])??previous.width,style:readStroke(a,previous.style)};
+  let gradient:KnownGradient|undefined;
+  if(gradientTag){
+   if(!a.id||!gradientIdPattern.test(a.id)||gradients.size>=40)return fail('Invalid or excessive gradient identifiers.');
+   gradient={tag,attributes:a,stops:[]};gradients.set(a.id,gradient);
+  }
+  if(tag==='stop'){
+   const stops=parent!.gradient!.stops;
+   if(stops.length>=MAX_GRADIENT_STOPS)return fail('A gradient has too many stops.');
+   const next=gradientNumber(a.offset,0),opacity=gradientNumber(a['stop-opacity'],1);
+   const stopColor=color(a['stop-color'],'#000000');
+   if(stopColor==='none'||next<0||next>1||opacity<0||opacity>1)return fail('Gradient stops need a valid color, offset and opacity.');
+   // SVG clamps out-of-order stops to the previous offset; do not sort authored input.
+   const offset=Math.max(stops.at(-1)?.offset??0,next);
+   stops.push({offset,color:stopColor,...(opacity===1?{}:{opacity})});
+  }
   if(paint.width<0)return fail('Stroke width cannot be negative.');
   if(tag==='svg'){
    started=true;
@@ -241,37 +328,57 @@ export function importSvgToVectorGraphic(svg:string,title='Imported SVG'):Vector
    if(box.length!==4||box[2]<=0||box[3]<=0)return fail('The viewBox needs positive dimensions.');
    scale=1000/Math.max(box[2],box[3]);
    offsetX=(1000-box[2]*scale)/2-box[0]*scale;offsetY=(1000-box[3]*scale)/2-box[1]*scale;
-  } else if(tag!=='g'){
-   const contours=shape(tag,a);
-   if(contours.length>1&&paint.fill!=='none')return fail('Filled paths with multiple contours are unsupported (holes must be preserved).');
+  } else if(tag!=='g'&&tag!=='defs'&&!gradientTag&&tag!=='stop'){
+   const contours=shape(tag,a),filled=paint.fill!=='none'||Boolean(paint.gradientId);
+   if(contours.length>1&&filled)return fail('Filled paths with multiple contours are unsupported (holes must be preserved).');
    for(const c of contours){
     // SVG applies fill to an open non-collinear contour; this cannot be represented
     // without also closing its editable stroke. Do not silently change such geometry.
-    if(!c.closed&&c.nodes.length>2&&paint.fill!=='none'){
+    if(!c.closed&&c.nodes.length>2&&filled){
      if(paint.stroke!=='none')return fail('Open paths with both fill and stroke are unsupported.');
      c.closed=true;
     }
-    if(!c.closed&&c.nodes.length===2&&paint.fill!=='none'&&tag!=='line'&&(c.nodes[0].out||c.nodes[1].in)){
+    if(!c.closed&&c.nodes.length===2&&filled&&tag!=='line'&&(c.nodes[0].out||c.nodes[1].in)){
      return fail('A filled open curve cannot be imported faithfully.');
     }
     if(c.closed&&c.nodes.length===2){
      if(!c.nodes.some(n=>n.in||n.out))return fail('A closed path must enclose a shape.');
      c.nodes=splitTwoNodeLoop(c.nodes);
     }
-    const strokeWidth=paint.stroke==='none'?0:paint.width*scale;
+    if(c.closed&&paint.gradientId&&!preservesVectorSvgGradient(matrix)){
+     return fail('A rotated, reflected or skewed object-bounding-box gradient cannot be preserved.');
+    }
+    const hasStroke=paint.stroke!=='none'&&paint.width>0&&(paint.style.opacity??1)>0;
+    const strokeScale=hasStroke?scale*vectorSvgStrokeScale(matrix):scale;
+    const strokeWidth=paint.stroke==='none'?0:paint.width*strokeScale;
+    const style=paint.style;
+    const strokeStyle=validateVectorStroke({
+     cap:style.cap??'butt',join:style.join??'miter',
+     ...(style.dash?{dash:style.dash.map(n=>n*strokeScale),
+      ...(style.dashOffset===undefined?{}:{dashOffset:style.dashOffset*strokeScale})}:{}),
+     ...(style.join==='miter'&&style.miterLimit!==undefined?{miterLimit:style.miterLimit}:{}),
+     ...(style.opacity===undefined?{}:{opacity:style.opacity}),
+    });
     if(strokeWidth>80)return fail('The normalized stroke exceeds the editor limit.');
     if(paths.length>=40)return fail('A drawing cannot exceed 40 editable paths.');
     paths.push({name:a.id?.trim().slice(0,100)||tag+' '+(paths.length+1),closed:c.closed,
-     fill:c.closed?paint.fill:'none',stroke:paint.stroke,width:strokeWidth,nodes:c.nodes.map(n=>{
-      const [x,y]=fit(n.x,n.y);
-      return {x:anchor(x),y:anchor(y),...(n.in?{in:fit(...n.in)}:{}),...(n.out?{out:fit(...n.out)}:{})};
+     fill:c.closed?paint.fill:'none',gradientId:c.closed?paint.gradientId:undefined,stroke:paint.stroke,width:strokeWidth,strokeStyle,nodes:c.nodes.map(n=>{
+      const [x,y]=fitHere(n.x,n.y);
+      return {x:anchor(x),y:anchor(y),...(n.in?{in:fitHere(...n.in)}:{}),...(n.out?{out:fitHere(...n.out)}:{})};
      })});
    }
   }
-  if(!selfClosing)stack.push({tag,paint});
+  if(!selfClosing)stack.push({tag,paint,matrix,gradient});
   if(stack.length>16)return fail('SVG groups are nested too deeply.');
  }
  if(stack.length)return fail('Unclosed SVG element.');
- if(!paths.some(p=>(p.closed&&p.fill!=='none')||(p.stroke!=='none'&&p.width>0)))return fail('There is no visible geometry to import.');
- return validateVectorGraphic({title,paths});
+ const definitions=new Map([...gradients].map(([id,g])=>[id,readGradient(g)]));
+ const resolved=paths.map(({gradientId,...p})=>{
+  if(!gradientId)return p;
+  const gradient=definitions.get(gradientId);
+  if(!gradient)return fail('A referenced local gradient was not found.');
+  return {...p,gradient};
+ });
+ if(!resolved.some(p=>(p.closed&&(p.fill!=='none'||p.gradient))||vectorStrokeVisible(p)))return fail('There is no visible geometry to import.');
+ return validateVectorGraphic({title,paths:resolved});
 }

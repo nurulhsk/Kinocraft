@@ -4,9 +4,18 @@ import { VectorGradientPaint, VectorGradientControls } from './VectorGradientCon
 import { VectorGraphicLibraryPanel } from './VectorGraphicLibraryPanel';
 import { importSvgToVectorGraphic } from '../utils/vectorSvgImport';
 import { openVectorPathAt, closeVectorPathAt, joinVectorPaths, moveVectorHandle, type VectorHandleMode } from '../utils/vectorPathOps';
+import { VECTOR_TREATMENTS, treatedVectorPrompt, alternateTreatment, type VectorTreatment } from '../utils/vectorTreatment';
+import { VectorPrimitivePanel } from './VectorPrimitivePanel';
+import { VectorForgePresetsPanel } from './VectorForgePresetsPanel';
+import { artboardGuide, type ArtboardSpec } from '../utils/vectorForgePresets';
+import { VectorLayoutPanel } from './VectorLayoutPanel';
+import { VectorStrokeControls } from './VectorStrokeControls';
+import { vectorStrokeProps } from '../utils/vectorStroke';
+import { offsetVectorPolygon } from '../utils/vectorOffset';
+import { useVectorPen } from './useVectorPen';
 import { VectorTransformPanel } from './VectorTransformPanel';
 import { VectorBooleanPanel } from './VectorBooleanPanel';
-import { generateVectorGraphic, moveVectorPoint, moveVectorPath, pathData, splitVectorSegment, vectorDataUrl, type VectorGraphic, type VectorPath } from '../utils/vectorForge';
+import { generateVectorGraphic, validateVectorGraphic, moveVectorPoint, moveVectorPath, pathData, splitVectorSegment, vectorDataUrl, type VectorGraphic, type VectorPath } from '../utils/vectorForge';
 
 type Marker = { node:number; kind:'node'|'in'|'out'; x:number; y:number };
 const button='rounded-md border border-white/20 px-3 py-2 text-sm hover:bg-white/10 disabled:opacity-40';
@@ -18,6 +27,10 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
   const request=useRef<AbortController|null>(null);
   const drag=useRef<Marker|null>(null);
   const [prompt,setPrompt]=useState('');
+  const [treatment,setTreatment]=useState<VectorTreatment>('clean');
+  const [compare,setCompare]=useState(false);
+  const [alternatives,setAlternatives]=useState<{treatment:VectorTreatment;graphic:VectorGraphic}[]>([]);
+  const [draftStep,setDraftStep]=useState('');
   const [revisePrompt,setRevisePrompt]=useState('');
   const [revisionUndo,setRevisionUndo]=useState<{index:number;before:VectorPath;after:VectorPath}|null>(null);
   const [model,setModel]=useState(()=>{try{return sessionStorage.getItem('kinocraft_vector_model')??'';}catch{return '';}});
@@ -28,12 +41,15 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
   const [joinChoice,setJoinChoice]=useState('');
   const [svgPending,setSvgPending]=useState(false);
   const [assetError,setAssetError]=useState('');
+  const [offsetDistance,setOffsetDistance]=useState('20');
+  const [artboard,setArtboard]=useState<ArtboardSpec|null>(null);
+  const guide=artboard?artboardGuide(artboard):null;
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(false);
   const [newPath,setNewPath]=useState(false);
   const [replacing,setReplacing]=useState(Boolean(initial));
   const path=graphic?.paths[selected];
-  const openCopy=(next:VectorGraphic)=>{setGraphic(next);setSelected(0);setActiveNode(0);setReplacing(false);setRevisionUndo(null);setNewPath(false);setJoinChoice('');setAssetError('');};
+  const openCopy=(next:VectorGraphic)=>{setGraphic(next);setSelected(0);setActiveNode(0);setReplacing(false);setAlternatives([]);setRevisionUndo(null);setNewPath(false);setJoinChoice('');setAssetError('');};
   async function openSvg(file:File){
     if(file.size>256_000){setAssetError('Choose an SVG smaller than 256 KB.');return;}
     setSvgPending(true);setAssetError('');
@@ -61,17 +77,39 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
     const timeout=window.setTimeout(()=>controller.abort(),180000);
     request.current=controller;setBusy(true);setError('');
     try{
-      const result=await generateVectorGraphic(revise?revisePrompt:prompt,model,controller.signal,revise&&graphic?{graphic,index:selected}:undefined);
-      if(!controller.signal.aborted){
-        if(revise&&path){setRevisionUndo({index:selected,before:path,after:result.paths[selected]});}
-        else{setSelected(0);setNewPath(false);setReplacing(false);setRevisionUndo(null);}
-        setGraphic(result);setActiveNode(0);
+      if(revise&&graphic&&path){
+        const result=await generateVectorGraphic(revisePrompt,model,controller.signal,{graphic,index:selected});
+        if(!controller.signal.aborted){
+          setRevisionUndo({index:selected,before:path,after:result.paths[selected]});
+          setGraphic(result);setActiveNode(0);setAlternatives([]);
+        }
+      }else if(compare){
+        const drafts:{treatment:VectorTreatment;graphic:VectorGraphic}[]=[];
+        const issues:string[]=[];
+        for(const [i,style] of [treatment,alternateTreatment(treatment)].entries()){
+          if(controller.signal.aborted)break;
+          setDraftStep(`Drawing treatment ${i+1} of 2…`);
+          try{
+            const draft=await generateVectorGraphic(treatedVectorPrompt(prompt,style),model,controller.signal);
+            if(!controller.signal.aborted&&!drafts.some(item=>vectorDataUrl(item.graphic)===vectorDataUrl(draft)))drafts.push({treatment:style,graphic:draft});
+          }catch(e){if(!controller.signal.aborted)issues.push(e instanceof Error?e.message:'Drawing failed.');}
+        }
+        if(drafts.length){
+          setAlternatives(drafts);
+          if(drafts.length<2)setError('Only one distinct drawing was produced. You can still use it.');
+        }else if(controller.signal.aborted){throw new Error('Drawing cancelled.');}
+        else throw new Error(issues[0]??'No drawings were returned.');
+      }else{
+        // Keep the default single drawing request compatible with the previous generator.
+        const brief=treatment==='clean'?prompt:treatedVectorPrompt(prompt,treatment);
+        const result=await generateVectorGraphic(brief,model,controller.signal);
+        if(!controller.signal.aborted)openCopy(result);
       }
     }catch(e){
       if(request.current===controller) setError(controller.signal.aborted?'Local generation cancelled or timed out.':e instanceof Error?e.message:'Could not generate the drawing.');
     }finally{
       window.clearTimeout(timeout);
-      if(request.current===controller){request.current=null;setBusy(false);}
+      if(request.current===controller){request.current=null;setBusy(false);setDraftStep('');}
     }
   }
   function startPath(){
@@ -80,6 +118,16 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
     setSelected(graphic?.paths.length??0);setActiveNode(0);setNewPath(true);
     setGraphic(g=>g?{...g,paths:[...g.paths,next]}:{title:'Original vector',paths:[next]});
   }
+  const pen=useVectorPen({
+    enabled:newPath&&!busy&&!svgPending&&Boolean(path),nodes:path?.nodes??[],
+    onNodes:nodes=>{editPath({nodes});setActiveNode(Math.max(0,nodes.length-1));},
+    onFinish:()=>setNewPath(false),
+    onCancel:()=>{
+      const remaining=graphic?.paths.filter((_,i)=>i!==selected)??[];
+      setGraphic(graphic&&remaining.length?{...graphic,paths:remaining}:undefined);
+      setSelected(0);setActiveNode(0);setNewPath(false);
+    },
+  });
   const markers:Marker[]=path?.nodes.flatMap((n,i):Marker[]=>[
     {node:i,kind:'node',x:n.x,y:n.y},
     ...(i===activeNode?(['in','out'] as const).flatMap(kind=>n[kind]?[{node:i,kind,x:n[kind]![0],y:n[kind]![1]}]:[]):[]),
@@ -89,31 +137,52 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
     <header className="flex justify-between gap-3 items-center mb-4"><h2 className="text-xl font-semibold">Vector Forge</h2><button type="button" className={button} onClick={onClose}>Close</button></header>
     <div className="grid gap-4 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
       <div>
-        <svg ref={svg} aria-label="Vector preview" viewBox="0 0 1000 1000" className="w-full max-h-[60vh] aspect-square bg-[#10141b] border border-white/15 rounded-lg touch-none"
-          onPointerDown={event=>{if(busy||!newPath||!path||path.nodes.length>=48)return;const p=point(event);if(p){editPath({nodes:[...path.nodes,{x:p[0],y:p[1]}]});setActiveNode(path.nodes.length);}}}
-          onPointerMove={event=>{if(busy)return;const m=drag.current,p=point(event);if(!m||!p)return;
+        <svg ref={svg} aria-label="Vector preview" viewBox="0 0 1000 1000" tabIndex={newPath?0:undefined} onKeyDown={pen.keyDown} className="w-full max-h-[60vh] aspect-square bg-[#10141b] border border-white/15 rounded-lg touch-none"
+          onPointerDown={pen.down}
+          onPointerMove={event=>{if(busy)return;if(newPath){pen.move(event);return;}const m=drag.current,p=point(event);if(!m||!p)return;
             if(m.kind==='node'||handleMode==='corner') {setGraphic(g=>g&&moveVectorPoint(g,selected,m.node,m.kind,p[0],p[1]));return;}
             if(path){const side=m.kind;pathAction(()=>editPath(moveVectorHandle(path,m.node,side,[p[0],p[1]],handleMode)));}}}
-          onPointerUp={()=>{drag.current=null;}} onPointerCancel={()=>{drag.current=null;}} onLostPointerCapture={()=>{drag.current=null;}}>
+          onPointerUp={event=>{drag.current=null;pen.up(event);}} onPointerCancel={event=>{drag.current=null;pen.cancelPointer(event);}} onLostPointerCapture={event=>{drag.current=null;pen.cancelPointer(event);}}>
+
           <defs>{graphic?.paths.map((p,i)=>p.gradient&&p.closed?<VectorGradientPaint key={i} id={`forge-g${i}`} gradient={p.gradient}/>:null)}</defs>
-          {graphic?.paths.map((p,i)=><path key={i} d={pathData(p)} fill={p.gradient&&p.closed?`url(#forge-g${i})`:p.fill} stroke={p.stroke} strokeWidth={p.width} strokeLinecap="round" strokeLinejoin="round" pointerEvents="none"/>)}
+          {graphic?.paths.map((p,i)=><path key={i} d={pathData(i===selected&&pen.previewNodes?{...p,nodes:pen.previewNodes}:p)} fill={p.gradient&&p.closed?`url(#forge-g${i})`:p.fill} {...vectorStrokeProps(p)} pointerEvents="none"/>)}
+          {guide&&<g aria-hidden="true" pointerEvents="none" fill="none">
+            <rect {...guide.frame} stroke="#ffffff" strokeWidth={2} strokeDasharray="12 8"/>
+            <rect {...guide.safe} stroke="#65e1c5" strokeWidth={2} strokeDasharray="6 6"/>
+          </g>}
           {!newPath&&markers.map(m=>m.kind==='node'?null:<line key={m.kind} x1={path?.nodes[m.node].x} y1={path?.nodes[m.node].y} x2={m.x} y2={m.y} stroke="#fff" strokeWidth={2} pointerEvents="none"/>)}
           {markers.map(m=><circle key={m.node+m.kind} cx={m.x} cy={m.y} r={m.kind==='node'?13:10} fill={m.kind==='node'?'#66e0c2':'white'} stroke="#141820" strokeWidth={3}
             aria-label={`Point ${m.node+1} ${m.kind}`} onPointerDown={event=>{if(newPath||busy)return;event.stopPropagation();setActiveNode(m.node);drag.current=m;svg.current?.setPointerCapture(event.pointerId);}}/>)}
         </svg>
-        <p className="mt-2 text-xs text-white/65">{newPath?'Click the canvas to place points.':'Drag anchors or curve handles to change the shape.'}</p>
+        <p className="mt-2 text-xs text-white/65">{newPath?'Click for a corner, or drag to draw a curve.':'Drag anchors or curve handles to change the shape.'}</p>
       </div>
       <div className="space-y-3">
         <form className="space-y-2" onSubmit={e=>void generate(e)}>
           <p className="text-xs text-white/65">Local generation is a preview and requires an installed Ollama model. Nothing is sent to a cloud API.</p>
           <label className="block text-sm">Describe the graphic<textarea value={prompt} maxLength={3000} required onChange={e=>setPrompt(e.target.value)} className={field} rows={3} placeholder="A tall blue tank with a domed top, a narrow base, and two copper outlets"/></label>
           <label className="block text-sm">Installed local Ollama model<input value={model} maxLength={120} required onChange={e=>setModel(e.target.value)} className={field} placeholder="Enter the model name"/></label>
-          <button className={button} disabled={busy} type="submit">{busy?'Drawing…':'Generate vector'}</button>
+          <label className="block text-sm">Drawing treatment<select className={field} value={treatment} disabled={busy} onChange={e=>setTreatment(e.target.value as VectorTreatment)}>
+            {Object.entries(VECTOR_TREATMENTS).map(([key,style])=><option key={key} value={key}>{style.label}</option>)}
+          </select></label>
+          <label className="block text-sm"><input type="checkbox" checked={compare} onChange={e=>setCompare(e.target.checked)} disabled={busy}/> Compare two styles</label>
+          <button className={button} disabled={busy||svgPending} type="submit">{busy?(draftStep||'Drawing…'):compare?'Draw two alternatives':'Generate vector'}</button>
           {busy&&<button className={button} type="button" onClick={()=>request.current?.abort()}>Cancel drawing</button>}
           {error&&<p role="alert" className="text-sm text-red-300">{error}</p>}
         </form>
+        {alternatives.length>0&&<section aria-label="Drawing alternatives" className="space-y-2">
+          <p className="text-sm">Choose a drawing to edit. Your current drawing has not changed.</p>
+          <div className="grid grid-cols-2 gap-2">{alternatives.map(item=><button key={item.treatment} className={button} type="button" disabled={busy} onClick={()=>openCopy(item.graphic)}>
+            <img className="w-full aspect-square object-contain" alt="" src={vectorDataUrl(item.graphic)}/>
+            <span>{VECTOR_TREATMENTS[item.treatment].label}</span>
+          </button>)}</div>
+          <button type="button" className={button} disabled={busy} onClick={()=>setAlternatives([])}>Keep current drawing</button>
+        </section>}
         <fieldset disabled={busy||svgPending} className="space-y-2 border-t border-white/15 pt-3">
-          {newPath?<button className={button} disabled={!path||path.nodes.length<2} onClick={()=>setNewPath(false)}>Finish path</button>:<button className={button} disabled={(graphic?.paths.length??0)>=40} onClick={startPath}>Draw new path</button>}
+          {newPath?<div className="flex flex-wrap gap-2"><button className={button} disabled={!path||path.nodes.length<2} onClick={pen.finish}>Finish path</button><button className={button} disabled={!path?.nodes.length&&!pen.preview} onClick={pen.undo}>Undo point</button><button className={button} onClick={pen.cancel}>Cancel path</button></div>:<button className={button} disabled={(graphic?.paths.length??0)>=40} onClick={startPath}>Draw new path</button>}
+          {!newPath&&<VectorPrimitivePanel disabled={busy||svgPending||(graphic?.paths.length??0)>=40} onAdd={added=>{
+            setSelected(graphic?.paths.length??0);setActiveNode(0);setJoinChoice('');
+            setGraphic(g=>g?{...g,paths:[...g.paths,added]}:{title:'New vector graphic',paths:[added]});
+          }}/>}
           {graphic&&path&&<>
             <label className="block text-sm">Path<select className={field} value={selected} disabled={newPath} onChange={e=>{setSelected(+e.target.value);setActiveNode(0);setJoinChoice('');}}>{graphic.paths.map((p,i)=><option key={i} value={i}>{p.name}</option>)}</select></label>
             <div className="flex flex-wrap items-center gap-3 text-sm">
@@ -168,8 +237,21 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
                 })}>Join paths</button>
               </>}
             </details>}
-            {!newPath&&<VectorTransformPanel key={selected} graphic={graphic} pathIndex={selected} onChange={setGraphic}/>}
-            {!newPath&&<VectorBooleanPanel key={selected} graphic={graphic} index={selected} onChange={(next,index)=>{setGraphic(next);setSelected(index);setActiveNode(0);}}/>}
+            {!newPath&&<VectorStrokeControls key={'stroke-'+selected} style={path.strokeStyle} width={path.width} onChange={strokeStyle=>editPath({strokeStyle})}/>}
+            {!newPath&&<VectorLayoutPanel key={'layout-'+graphic.paths.length} graphic={graphic} activeIndex={selected} onChange={setGraphic}/>}
+            {!newPath&&path.closed&&path.nodes.every(n=>!n.in&&!n.out)&&<details className="text-sm border border-white/15 rounded-md p-2">
+              <summary className="cursor-pointer">Offset flat outline</summary>
+              <label className="block mt-2">Outline offset <input type="number" className={field} value={offsetDistance} onChange={e=>setOffsetDistance(e.target.value)}/></label>
+              <p className="text-xs text-white/65 my-2">Positive expands; negative insets. The original is kept.</p>
+              <button type="button" className={button} disabled={!offsetDistance.trim()||graphic.paths.length>=40} onClick={()=>pathAction(()=>{
+                const nodes=offsetVectorPolygon(path.nodes,Number(offsetDistance),{join:'miter',miterLimit:4});
+                const next={...path,name:(path.name+' · offset').slice(0,100),nodes};
+                validateVectorGraphic({...graphic,paths:[...graphic.paths,next]});
+                setGraphic({...graphic,paths:[...graphic.paths,next]});setSelected(graphic.paths.length);setActiveNode(0);
+              })}>Create offset copy</button>
+            </details>}
+            {!newPath&&<VectorTransformPanel key={'transform-'+selected} graphic={graphic} pathIndex={selected} onChange={setGraphic}/>}
+            {!newPath&&<VectorBooleanPanel key={'boolean-'+selected} graphic={graphic} index={selected} onChange={(next,index)=>{setGraphic(next);setSelected(index);setActiveNode(0);}}/>}
             {!newPath&&graphic.paths.length>1&&<button className={button} type="button" onClick={()=>{setGraphic({...graphic,paths:graphic.paths.filter((_,i)=>i!==selected)});setSelected(0);setActiveNode(0);}}>Remove path</button>}
           </>}
         </fieldset>
@@ -177,6 +259,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
           <label className="block text-sm">Open editable SVG<input aria-label="Open editable SVG" type="file" accept=".svg,image/svg+xml" disabled={busy||svgPending} className={field}
             onChange={event=>{const file=event.currentTarget.files?.[0];event.currentTarget.value='';if(file)void openSvg(file);}}/></label>
           <VectorGraphicLibraryPanel graphic={graphic} onOpen={openCopy} disabled={busy||svgPending||newPath}/>
+          <VectorForgePresetsPanel graphic={graphic} path={path} onChangePath={editPath} onGuide={setArtboard} disabled={busy||svgPending||newPath}/>
           {assetError&&<p className="text-sm text-red-300" role="alert">{assetError}</p>}
         </div>
         {path&&!newPath&&<form className="space-y-2 border-t border-white/15 pt-3" onSubmit={e=>void generate(e,true)}>

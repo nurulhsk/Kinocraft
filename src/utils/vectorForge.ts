@@ -1,8 +1,9 @@
+import { validateVectorStroke, vectorStrokeAttributes, vectorStrokeVisible, type VectorStrokeStyle } from './vectorStroke';
 import { validateVectorGradient, vectorGradientSvg, type VectorGradient } from './vectorGradient';
 export type { VectorGradient } from './vectorGradient';
 export { gradientBounds } from './vectorGradient';
 export type VectorNode = { x:number; y:number; in?:[number,number]; out?:[number,number] };
-export type VectorPath = { name:string; nodes:VectorNode[]; closed:boolean; fill:string; stroke:string; width:number; gradient?:VectorGradient };
+export type VectorPath = { name:string; nodes:VectorNode[]; closed:boolean; fill:string; stroke:string; width:number; gradient?:VectorGradient; strokeStyle?:VectorStrokeStyle };
 export type VectorGraphic = { title:string; paths:VectorPath[] };
 
 const color = /^(?:#[\da-f]{6}|none)$/i;
@@ -34,7 +35,7 @@ export function validateVectorGraphic(value:unknown):VectorGraphic {
     const p=record(raw);
     if(typeof p.closed!=='boolean'||!Array.isArray(p.nodes)||p.nodes.length<(p.closed?3:2)||p.nodes.length>48) throw new Error('Invalid path length.');
     const gradient=p.closed&&p.gradient!==undefined?validateVectorGradient(p.gradient):undefined;
-    return {name:name(p.name),closed:p.closed,gradient,fill:p.closed?paint(p.fill):'none',stroke:paint(p.stroke),width:number(p.width,0,80),nodes:p.nodes.map(raw=>{
+    return {name:name(p.name),closed:p.closed,gradient,...(p.strokeStyle===undefined?{}:{strokeStyle:validateVectorStroke(p.strokeStyle)}),fill:p.closed?paint(p.fill):'none',stroke:paint(p.stroke),width:number(p.width,0,80),nodes:p.nodes.map(raw=>{
       const n=record(raw);
       return {x:number(n.x,0,1000),y:number(n.y,0,1000),...(n.in===undefined?{}:{in:point(n.in)}),...(n.out===undefined?{}:{out:point(n.out)})};
     })};
@@ -55,7 +56,7 @@ export function pathData({nodes,closed}:VectorPath):string {
 export function vectorSvg(graphic:VectorGraphic):string {
   const doc=validateVectorGraphic(graphic);
   const defs=doc.paths.map((p,i)=>p.gradient?vectorGradientSvg(p.gradient,`g${i}`):'').join('');
-  return '<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000" viewBox="0 0 1000 1000"><defs>'+defs+'</defs>'+doc.paths.map((p,i)=>`<path d="${pathData(p)}" fill="${p.gradient?`url(#g${i})`:p.fill}" stroke="${p.stroke}" stroke-width="${p.width}" stroke-linecap="round" stroke-linejoin="round"/>`).join('')+'</svg>';
+  return '<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000" viewBox="0 0 1000 1000"><defs>'+defs+'</defs>'+doc.paths.map((p,i)=>`<path d="${pathData(p)}" fill="${p.gradient?`url(#g${i})`:p.fill}" ${vectorStrokeAttributes(p)}/>`).join('')+'</svg>';
 }
 
 export const vectorDataUrl = (graphic:VectorGraphic) => 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(vectorSvg(graphic));
@@ -96,7 +97,7 @@ export const VECTOR_OUTPUT_SCHEMA={
 export function readGeneratedDrawing(raw:unknown,minimumSpan=18):VectorGraphic{
   if(typeof raw!=='string'||raw.length>250000)throw new Error('Return one bounded JSON drawing.');
   const doc=validateVectorGraphic(JSON.parse(raw));
-  if(!doc.paths.some(p=>(p.closed&&(p.fill!=='none'||p.gradient))||(p.stroke!=='none'&&p.width>0))){
+  if(!doc.paths.some(p=>(p.closed&&(p.fill!=='none'||p.gradient))||vectorStrokeVisible(p))){
     throw new Error('At least one path must have visible paint.');
   }
   const anchors=doc.paths.flatMap(p=>p.nodes);

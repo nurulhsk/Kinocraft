@@ -33,7 +33,7 @@ export function VectorBooleanPanel({graphic,index,onChange}:{graphic:VectorGraph
   }
   return <details className="text-sm border border-white/15 rounded-md p-2">
     <summary className="cursor-pointer">Combine flat shapes</summary>
-    <p className="text-xs text-white/65 mt-2">For convex polygons with straight sides. Both paths are replaced by the result as editable fills.</p>
+    <p className="text-xs text-white/65 mt-2">For simple polygons with straight sides, including concave outlines. Both paths are replaced by the result as editable fills.</p>
     <label className="block mt-2">Second shape <select value={other||String(choices[0].i)} onChange={e=>setOther(e.target.value)} className="bg-[#12151c] border border-white/20 w-full rounded p-1">
       {choices.map(({p,i})=><option key={i} value={i}>{p.name}</option>)}
     </select></label>
