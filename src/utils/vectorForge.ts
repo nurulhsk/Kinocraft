@@ -1,3 +1,4 @@
+import {VECTOR_COMPOSITION_BRIEF,assertGeneratedArtwork,VectorCompositionError,vectorCompositionRetry} from './vectorComposition';
 import {validateVectorCornerRadius,vectorRoundedPathData} from './vectorCornerRadius';
 import {validateVectorPaintStack,vectorPaintStackSvg,type VectorPaintEntry} from './vectorPaintStack';
 import {validateVectorPathAppearance,vectorPathAppearanceAttributes,VECTOR_BLEND_ISOLATION_ATTRIBUTES,type VectorPathAppearance} from './vectorPathAppearance';
@@ -159,14 +160,11 @@ export const VECTOR_OUTPUT_SCHEMA={
 };
 
 export function readGeneratedDrawing(raw:unknown,minimumSpan=18):VectorGraphic{
-  if(typeof raw!=='string'||raw.length>250000)throw new Error('Return one bounded JSON drawing.');
-  const doc=validateVectorGraphic(JSON.parse(raw));
-  if(!doc.paths.some(visibleVectorPaint)){
-    throw new Error('At least one path must have visible paint.');
-  }
-  const anchors=doc.paths.flatMap(p=>vectorContours(p).flat());
-  const box=(key:'x'|'y')=>Math.max(...anchors.map(n=>n[key]))-Math.min(...anchors.map(n=>n[key]));
-  if(Math.max(box('x'),box('y'))<minimumSpan)throw new Error('The graphic must occupy a meaningful area of the canvas.');
+  if(typeof raw!=='string'||raw.length>250000)throw new VectorCompositionError('format','Return one bounded JSON drawing.');
+  let value:unknown,doc:VectorGraphic;
+  try{value=JSON.parse(raw);}catch{throw new VectorCompositionError('format','Return one valid JSON drawing.');}
+  try{doc=validateVectorGraphic(value);}catch{throw new VectorCompositionError('geometry','The drawing contains invalid vector geometry or paint.');}
+  assertGeneratedArtwork(doc,minimumSpan);
   return doc;
 }
 
@@ -209,12 +207,13 @@ export async function generateVectorGraphic(prompt:string, model:string, signal:
       bounds:[Math.min(...p.nodes.map(n=>n.x)),Math.min(...p.nodes.map(n=>n.y)),Math.max(...p.nodes.map(n=>n.x)),Math.max(...p.nodes.map(n=>n.y))],
     }]),
   }):prompt.trim();
+  let correction="";
   for(let attempt=0;attempt<2;attempt++){
     const response=await fetch('http://localhost:11434/api/chat',{method:'POST',credentials:'omit',redirect:'error',signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({
       model:exact,format:target?revisedSchema:VECTOR_OUTPUT_SCHEMA,stream:false,options:{temperature:attempt ? .15 : .35,num_predict:target?3200:8000},
       messages:[{role:'system',content:VECTOR_SYSTEM_PROMPT+
-        (target?'\nRevise ONLY the selected path supplied in the user data. Return exactly one path. Keep unaffected connections, placement and style unless the instruction explicitly requests a change. Neighbors are context only; never redraw or emit them.':'')+
-        (attempt?'\nYour last drawing was invalid. Return complete visible geometry and obey the path count.':'')},{role:'user',content:context}],
+        (target?'\nRevise ONLY the selected path supplied in the user data. Return exactly one path. Keep unaffected connections, placement and style unless the instruction explicitly requests a change. Neighbors are context only; never redraw or emit them.':'\n'+VECTOR_COMPOSITION_BRIEF)+
+        (correction?'\nCorrection for this retry: '+correction:'')},{role:'user',content:context}],
     })}).catch((e:unknown)=>{
       if(signal.aborted) throw e;
       throw new Error('KinoCraft could not reach local Ollama. Start it and allow this app origin in OLLAMA_ORIGINS. No cloud service was used.');
@@ -224,7 +223,8 @@ export async function generateVectorGraphic(prompt:string, model:string, signal:
     try {
       const output=readGeneratedDrawing(result.message?.content,revision?.index===undefined?18:.01);
       return revision ? replaceVectorPath(revision.graphic,revision.index,output) : output;
-    } catch {
+    } catch(error) {
+      correction=vectorCompositionRetry(error);
       if(attempt)throw new Error('The model did not return a visible, editable drawing. Try a more specific description or another installed model.');
     }
   }
