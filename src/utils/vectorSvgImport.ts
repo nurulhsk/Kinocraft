@@ -1,3 +1,4 @@
+import {unpackNativeSvgGradients} from './vectorSvgNativeGradient';
 import {decodeNativeSvgGroups} from './vectorSvgGroups';
 import {unpackNativeSvgClipStacks} from './vectorSvgNativeClipStack';
 import {isVectorNativeClipSourceId} from './vectorClip';
@@ -293,7 +294,8 @@ export function importSvgToVectorGraphic(svg:string,title='Imported SVG'):Vector
   return fail('Only exact native Vector Forge patterns can reopen as editable SVG. Use the editable .kinovector.json file for other paint styles.');
  }
  const symbolViewports:[number,number][]=[];
- source=expandVectorSvgLocalUses(native.source,readAttributes,(w,h)=>symbolViewports.push([w,h])-1);
+ const nativeGradients=unpackNativeSvgGradients(native.source);
+ source=expandVectorSvgLocalUses(nativeGradients.source,readAttributes,(w,h)=>symbolViewports.push([w,h])-1);
  type ImportedPath=VectorPath&{gradientId?:string;clipId?:string;elementId?:string;kind:string;symbolFrames?:VectorSvgViewportFrame[]};
  const clipDefinitions=new Map<string,SvgClipShape>();
  const stack:{tag:string;paint:Paint;matrix:VectorSvgMatrix;gradient?:KnownGradient;parts?:ImportedPath[];hasTitle?:boolean;symbolFrames?:VectorSvgViewportFrame[];clip?:{id:string;rule:VectorFillRule;sourceRef?:string}}[]=[],paths:ImportedPath[]=[];
@@ -485,7 +487,7 @@ export function importSvgToVectorGraphic(svg:string,title='Imported SVG'):Vector
   if(stack.length>16)return fail('SVG groups are nested too deeply.');
  }
  if(stack.length)return fail('Unclosed SVG element.');
- const definitions=new Map([...gradients].map(([id,g])=>[id,readGradient(g)]));
+ const definitions=new Map([...gradients].map(([id,g])=>[id,nativeGradients.descriptors.get(id)??readGradient(g)]));
  const names=new Set(paths.map(p=>p.name).filter(Boolean)),next=new Map<string,number>();
  const resolved=paths.map(({gradientId,clipId:_clipId,elementId:_id,kind,symbolFrames:_symbolFrames,...p})=>{
   if(!p.name){

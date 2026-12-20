@@ -104,7 +104,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
     (canvasKeyFrom.current==='canvas'?svg.current:canvasKeyButton.current)?.focus({preventScroll:true});
   };
   const request=useRef<AbortController|null>(null);
-  const drag=useRef<Marker|null>(null);
+  const drag=useRef<(Marker&{pointerId:number;screenX:number;screenY:number})|null>(null);
   const [prompt,setPrompt]=useState('');
   const [designBrief,setDesignBrief]=useState(DEFAULT_VECTOR_DESIGN_BRIEF);
   const [treatment,setTreatment]=useState<VectorTreatment>('clean');
@@ -509,6 +509,21 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
     if(moveTool||transformTool){setCanvasTool('edit');return true;}
     return false;
   }
+  function sampleMarkerDrag(event:PointerEvent<SVGSVGElement>){
+    const m=drag.current;
+    if(!m||m.pointerId!==event.pointerId||!canvasEditable||busy||
+      (m.screenX===event.clientX&&m.screenY===event.clientY))return;
+    const p=point(event);
+    if(!p)return;
+    m.screenX=event.clientX;m.screenY=event.clientY;
+    if(m.kind==='node'||handleMode==='corner'){
+      const next=m.kind==='node'?snapPoint(p,event.altKey,m.node):p;
+      setGraphic(g=>g&&moveVectorPoint(g,selected,m.node,m.kind,next[0],next[1],contour));
+    }else if(path){
+      const side=m.kind;
+      pathAction(()=>editContour(moveVectorHandle({...path,nodes:editNodes},m.node,side,[p[0],p[1]],handleMode).nodes));
+    }
+  }
   const markers:Marker[]=editNodes.flatMap((n,i):Marker[]=>[
     {node:i,kind:'node',x:n.x,y:n.y},
     ...(i===activeNode?(['in','out'] as const).flatMap(kind=>n[kind]?[{node:i,kind,x:n[kind]![0],y:n[kind]![1]}]:[]):[]),
@@ -577,11 +592,8 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
             if(activeCanvasTool==='pen')pen.keyDown(event);
           }} onKeyUp={event=>{if(lassoTool){if(canvasEditable)lassoMove.keyUp(event);}else if(transformTool)directTransform.keyUp(event);else if(shapeMode)shape.keyUp(event);else if(moveTool)directMove.keyUp(event);}} className="w-full max-h-[60vh] aspect-square bg-[#10141b] border border-white/15 rounded-lg touch-none"
           onPointerDown={event=>{if(lassoTool){if(canvasEditable)lasso.down(event);}else if(pencilTool)pencil.down(event);else if(measureTool)measure.down(event);else if(marqueeTool)marquee.down(event);else if(shapeMode)shape.down(event);else if(activeCanvasTool==='pen')pen.down(event);}} onPointerLeave={()=>{if(measureTool)measure.leave();}}
-          onPointerMove={event=>{if(viewport.move(event)||directTransform.move(event)||directMove.move(event)||lassoMove.move(event)||busy)return;if(lassoTool){if(canvasEditable)lasso.move(event);return;}if(pencilTool){pencil.move(event);return;}if(measureTool){measure.move(event);return;}if(marqueeTool){marquee.move(event);return;}if(shapeMode){shape.move(event);return;}if(activeCanvasTool==='pen'){pen.move(event);return;}const m=drag.current,p=point(event);if(!m||!p)return;
-            if(!canvasEditable)return;
-            if(m.kind==='node'||handleMode==='corner') {const next=m.kind==='node'?snapPoint(p,event.altKey,m.node):p;setGraphic(g=>g&&moveVectorPoint(g,selected,m.node,m.kind,next[0],next[1],contour));return;}
-            if(path){const side=m.kind;pathAction(()=>editContour(moveVectorHandle({...path,nodes:editNodes},m.node,side,[p[0],p[1]],handleMode).nodes));}}}
-          onPointerUp={event=>{if(viewport.end(event)||directTransform.up(event)||directMove.up(event)||marquee.up(event)||pencil.up(event)||lassoMove.up(event)||lasso.up(event))return;drag.current=null;finishGesture('drag',true);setSnapGuides([]);if(shapeMode)shape.up(event);else if(activeCanvasTool==='pen')pen.up(event);}} onPointerCancel={event=>{if(viewport.end(event)||directTransform.cancelPointer(event)||directMove.cancelPointer(event)||marquee.cancelPointer(event)||pencil.cancelPointer(event)||lassoMove.cancelPointer(event)||lasso.cancelPointer(event))return;drag.current=null;finishGesture('drag',false);setSnapGuides([]);if(shapeMode)shape.cancelPointer(event);else if(activeCanvasTool==='pen')pen.cancelPointer(event);}} onLostPointerCapture={event=>{if(viewport.end(event)||directTransform.cancelPointer(event)||directMove.cancelPointer(event)||marquee.cancelPointer(event)||pencil.cancelPointer(event)||lassoMove.cancelPointer(event)||lasso.cancelPointer(event))return;drag.current=null;finishGesture('drag',false);setSnapGuides([]);if(shapeMode)shape.cancelPointer(event);else if(activeCanvasTool==='pen')pen.cancelPointer(event);}}>
+          onPointerMove={event=>{if(viewport.move(event)||directTransform.move(event)||directMove.move(event)||lassoMove.move(event)||busy)return;if(lassoTool){if(canvasEditable)lasso.move(event);return;}if(pencilTool){pencil.move(event);return;}if(measureTool){measure.move(event);return;}if(marqueeTool){marquee.move(event);return;}if(shapeMode){shape.move(event);return;}if(activeCanvasTool==='pen'){pen.move(event);return;}sampleMarkerDrag(event);}}
+          onPointerUp={event=>{if(viewport.end(event)||directTransform.up(event)||directMove.up(event)||marquee.up(event)||pencil.up(event)||lassoMove.up(event)||lasso.up(event))return;if(drag.current&&drag.current.pointerId!==event.pointerId)return;sampleMarkerDrag(event);drag.current=null;finishGesture('drag',true);setSnapGuides([]);if(shapeMode)shape.up(event);else if(activeCanvasTool==='pen')pen.up(event);}} onPointerCancel={event=>{if(viewport.end(event)||directTransform.cancelPointer(event)||directMove.cancelPointer(event)||marquee.cancelPointer(event)||pencil.cancelPointer(event)||lassoMove.cancelPointer(event)||lasso.cancelPointer(event))return;if(drag.current&&drag.current.pointerId!==event.pointerId)return;drag.current=null;finishGesture('drag',false);setSnapGuides([]);if(shapeMode)shape.cancelPointer(event);else if(activeCanvasTool==='pen')pen.cancelPointer(event);}} onLostPointerCapture={event=>{if(viewport.end(event)||directTransform.cancelPointer(event)||directMove.cancelPointer(event)||marquee.cancelPointer(event)||pencil.cancelPointer(event)||lassoMove.cancelPointer(event)||lasso.cancelPointer(event))return;if(drag.current&&drag.current.pointerId!==event.pointerId)return;drag.current=null;finishGesture('drag',false);setSnapGuides([]);if(shapeMode)shape.cancelPointer(event);else if(activeCanvasTool==='pen')pen.cancelPointer(event);}}>
 
           <defs>{visiblePaths.map(({path:p,index:i})=>p.gradient&&p.closed?<VectorGradientPaint key={`gradient-${i}`} id={`forge-g${i}`} gradient={p.gradient}/>:null)}
             {visiblePaths.map(({path:staticPath,index:i})=>{
@@ -654,7 +666,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
           {shape.crosshair&&<circle cx={shape.crosshair.x} cy={shape.crosshair.y} r={5} stroke="#ffffff" fill="none" pointerEvents="none"/>}
           {canvasEditable&&activeCanvasTool==='edit'&&markers.map(m=>m.kind==='node'?null:<line key={m.kind} x1={editNodes[m.node].x} y1={editNodes[m.node].y} x2={m.x} y2={m.y} stroke="#fff" strokeWidth={2} pointerEvents="none"/>)}
           {canvasEditable&&(activeCanvasTool==='edit'||activeCanvasTool==='pen')&&markers.map(m=><circle key={m.node+m.kind} cx={m.x} cy={m.y} r={m.kind==='node'?13:10} fill={m.kind==='node'?'#66e0c2':'white'} stroke="#141820" strokeWidth={3}
-            aria-label={`Point ${m.node+1} ${m.kind}`} onPointerDown={event=>{if(activeCanvasTool!=='edit'||busy||!canvasEditable)return;event.stopPropagation();svg.current?.focus({preventScroll:true});beginGesture('drag');setActiveNode(m.node);drag.current=m;svg.current?.setPointerCapture(event.pointerId);}}/>)}
+            aria-label={`Point ${m.node+1} ${m.kind}`} onPointerDown={event=>{if(activeCanvasTool!=='edit'||busy||!canvasEditable||drag.current||!event.isPrimary||event.button!==0)return;event.stopPropagation();svg.current?.focus({preventScroll:true});beginGesture('drag');setActiveNode(m.node);drag.current={...m,pointerId:event.pointerId,screenX:event.clientX,screenY:event.clientY};svg.current?.setPointerCapture(event.pointerId);}}/>)}
         </svg>
         {lassoTool?<div className="mt-2 space-y-1 text-xs text-white/65" aria-label="Anchor lasso">
           {!canvasEditable?<p role="status">Unlock and show this path in the outline before selecting or moving anchors.</p>:<>

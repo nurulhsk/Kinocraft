@@ -1,3 +1,4 @@
+import {vectorSvgPortableGradient} from './vectorSvgNativeGradient';
 import {encodeNativeSvgGroups} from './vectorSvgGroups';
 import {hiddenNativeClipAttributes,vectorSvgNativeClipStack} from './vectorSvgNativeClipStack';
 import {vectorDesignBriefInstruction,type VectorDesignBrief} from './vectorDesignBrief';
@@ -15,7 +16,7 @@ import {visibleVectorPaint} from './vectorPaintExtent';
 import {validateVectorClips,vectorClipPlan,vectorClipDefsSvg,vectorNativeClipSourceId,remapVectorClips,type VectorClip} from './vectorClip';
 import {VECTOR_DESCRIPTION_MAX,VECTOR_TITLE_MAX,vectorEncodeSvgText,vectorMetadataText} from './vectorSvgMetadata';
 import { validateVectorStroke, vectorStrokeAttributes, type VectorStrokeStyle } from './vectorStroke';
-import { validateVectorGradient, vectorGradientSvg, type VectorGradient } from './vectorGradient';
+import { validateVectorGradient, type VectorGradient } from './vectorGradient';
 export type { VectorGradient } from './vectorGradient';
 export { gradientBounds } from './vectorGradient';
 export type VectorNode = { x:number; y:number; in?:[number,number]; out?:[number,number] };
@@ -132,7 +133,7 @@ export function vectorSvg(graphic:VectorGraphic):string {
    path.appearance?.opacity===0||path.pathId!==undefined||path.paintStack!==undefined);
   const emittedSourceIds=new Set(exported.filter(({index})=>clipSources.has(index)).map(({index})=>vectorNativeClipSourceId(index)));
   for(const definition of plan.definitions)if(definition.sourceRef&&!emittedSourceIds.has(definition.sourceRef))delete definition.sourceRef;
-  const defs=exported.map(({path:p,index:i})=>(p.gradient?vectorGradientSvg(p.gradient,`g${i}`):'')+vectorPathEffectSvg(p,`effect-${i}`)).join('')+vectorClipDefsSvg(plan);
+  const defs=exported.map(({path:p,index:i})=>(p.gradient?vectorSvgPortableGradient(p.gradient,`g${i}`):'')+vectorPathEffectSvg(p,`effect-${i}`)).join('')+vectorClipDefsSvg(plan);
   const clipAttribute=(i:number)=>plan.references[i]?' clip-path="'+plan.references[i]+'"':'';
   const sourceId=(i:number)=>clipSources.has(i)?' id="'+vectorNativeClipSourceId(i)+'"':'';
   const title=(text:string)=>'<title>'+vectorEncodeSvgText(text,VECTOR_TITLE_MAX,'title')+'</title>';
