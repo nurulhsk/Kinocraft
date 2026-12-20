@@ -222,6 +222,8 @@ export interface CanvasElement {
   exitAnimation?: ExitAnimation;
   soundFx?: LayerSoundFx;
   imageUrl?: string;
+  /** Transparent editable diagram layer; ordinary image layers remain framed. */
+  diagram?: boolean;
   shapeKind?: 'rect' | 'circle' | 'arrow' | 'pill-bar' | 'divider';
   graphicShapeKind?: GraphicShapeKind;
   glyphKind?: VectorGlyphKind;
@@ -237,6 +239,8 @@ export interface CanvasElement {
   zIndex: number;
 }
 
+export interface SceneCaptionRow {text:string;startSec:number;endSec:number}
+
 export interface Scene {
   id: string;
   title: string;
@@ -248,6 +252,7 @@ export interface Scene {
   transition: TransitionType;
   transitionDuration?: number; // seconds (0.2 - 1.5), defaults to 0.55
   caption: string;
+  captionRows?: SceneCaptionRow[];
   /** Optional indices of words manually toggled for accent emphasis in this scene's caption */
   captionHighlightedWords?: number[];
   elements: CanvasElement[];

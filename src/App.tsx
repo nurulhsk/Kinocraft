@@ -1323,6 +1323,7 @@ export default function App() {
 
       {/* PulseCut Voiceover Auto-Scenes Studio Modal */}
       <PulseCutModal
+        aspectRatio={activeProject.aspectRatio}
         isOpen={isPulseCutOpen}
         existingVoiceover={activeProject.voiceover}
         customLibraryAssets={customAssets}

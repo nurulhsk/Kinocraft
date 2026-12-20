@@ -1,3 +1,5 @@
+import {buildNarratedProcessScene,readProcessCues,type ProcessCue} from '../utils/editorialProcess';
+import type {AspectRatio} from '../types/studio';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AudioWaveform,
@@ -69,6 +71,7 @@ const sessionUploadedMediaVault: UploadedMediaItem[] = [];
 let voDbHydrated = false;
 
 interface PulseCutModalProps {
+  aspectRatio?: AspectRatio;
   isOpen: boolean;
   existingVoiceover?: VoiceoverTrackMeta | null;
   customLibraryAssets?: LibraryAsset[];
@@ -141,6 +144,7 @@ export function PulseCutModal({
   isOpen,
   existingVoiceover,
   customLibraryAssets = [],
+  aspectRatio = '16:9',
   onClose,
   onApplyGeneratedScenes,
 }: PulseCutModalProps) {
@@ -163,6 +167,20 @@ export function PulseCutModal({
   const [profile, setProfile] = useState<AcousticProfile | null>(null);
   const [isDecoding, setIsDecoding] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [processTimings,setProcessTimings] = useState<{audio:string;cues:ProcessCue[]}|null>(null);
+  const [processNotice,setProcessNotice] = useState('');
+  useEffect(()=>{setProcessTimings(null);setProcessNotice('');},[audioUrl]);
+  const activeProcess=processTimings?.audio===audioUrl?processTimings:null;
+  const importProcessTimings=async(file:File)=>{
+    setProcessTimings(null);
+    try{
+      if(file.size>128_000)throw Error('Word timing JSON must be smaller than 128 KB.');
+      const parsed=readProcessCues(JSON.parse(await file.text()));
+      if(!profile||!buildNarratedProcessScene(parsed,profile.durationSec,aspectRatio,'timing-check'))
+        throw Error('Use exact timed captions for one explicit 3–4-step water process covering this recording. Other narration still uses ordinary PulseCut.');
+      setProcessTimings({audio:audioUrl,cues:parsed});setProcessNotice('Word timings loaded. Build to create the editable process diagram offline.');
+    }catch(error){setProcessNotice(error instanceof Error?error.message:'Could not read word timing JSON.');}
+  };
 
   // Smart AI Director state
   const [isSmartDirecting, setIsSmartDirecting] = useState(false);
@@ -802,10 +820,15 @@ export function PulseCutModal({
 
   const handleGenerate = () => {
     if (!analysis || !profile || !audioUrl) return;
+    const processScene=activeProcess?buildNarratedProcessScene(activeProcess.cues,profile.durationSec,aspectRatio,`process-${crypto.randomUUID()}`):undefined;
+    if(activeProcess&&(!processScene||!replaceExisting)){
+      setProcessNotice(replaceExisting?'The word timings no longer match this audio.':'Use Replace timeline for this audio-aligned build, or clear the optional word timing file.');
+      return;
+    }
     voiceoverPlayer.stop();
     setIsAuditioning(false);
 
-    const scenes =
+    const scenes = processScene ? [processScene] :
       smartPlans && smartPlans.length === analysis.segments.length
         ? compileSmartDirectedScenes({
             blueprints: analysis.segments,
@@ -825,7 +848,7 @@ export function PulseCutModal({
       pauseTimes: analysis.pauses.map((p) => p.midSec),
       cutMode,
       visualStyle,
-      transcript: transcript.trim() || undefined,
+      transcript: processScene?.caption ?? (transcript.trim() || undefined),
     };
 
     onApplyGeneratedScenes({
@@ -1652,6 +1675,15 @@ export function PulseCutModal({
                 </div>
               )}
 
+              {profile && <div className="space-y-1 text-xs text-[#9AA3B2]">
+                <label>Optional: word-timed process JSON
+                  <input type="file" accept=".json,application/json" aria-label="Word-timed process JSON"
+                    onChange={event=>{const file=event.currentTarget.files?.[0];event.currentTarget.value='';if(file)void importProcessTimings(file);}} />
+                </label>
+                {activeProcess&&<button type="button" onClick={()=>{setProcessTimings(null);setProcessNotice('');}}>Clear word timings</button>}
+                {processNotice&&<div role="status">{processNotice}</div>}
+                <p>Caption rows must include text, startSec, endSec, and matching wordTimes. No upload or online transcription.</p>
+              </div>}
               {/* Live Auto-Generated Scene Blueprint Grid */}
               <div className="space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1822,7 +1854,7 @@ export function PulseCutModal({
             >
               <Sparkles className="w-4 h-4" aria-hidden="true" />
               <span>
-                {analysis
+                {activeProcess ? 'Build Offline Process Diagram' : analysis
                   ? smartPlans
                     ? `Build ${analysis.segments.length} Smart Directed Scenes`
                     : `Build ${analysis.segments.length} Synced Scenes`

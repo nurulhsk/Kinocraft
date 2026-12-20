@@ -1,3 +1,4 @@
+import {captionAtSceneTime} from '../utils/captionEngine';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
@@ -90,6 +91,8 @@ export function StageCanvas({
   onDropLibraryAsset,
   onDropExternalFiles,
 }: StageCanvasProps) {
+  const timedCaption=captionAtSceneTime(scene,scene.captionRows||isPlaying ? sceneLocalTime : Math.min(scene.duration*.32,Math.max(.25,sceneLocalTime)));
+
   const stageRef = useRef<HTMLDivElement | null>(null);
   const [stageWidthPx, setStageWidthPx] = useState(640);
   const [showSafeZones, setShowSafeZones] = useState(false);
@@ -698,13 +701,13 @@ export function StageCanvas({
             </div>
           )}
 
-          {showCaptions && scene.caption.trim() && (
+          {showCaptions && timedCaption?.text.trim() && (
             <CaptionRenderer
-              caption={scene.caption}
-              sceneDuration={scene.duration}
-              localTime={isPlaying ? sceneLocalTime : Math.min(scene.duration * 0.32, Math.max(0.25, sceneLocalTime))}
+              caption={timedCaption.text}
+              sceneDuration={timedCaption.duration}
+              localTime={timedCaption.time}
               styleConfig={captionStyle}
-              manualHighlights={scene.captionHighlightedWords}
+              manualHighlights={timedCaption.highlights}
               stageWidthPx={stageWidthPx}
               isPlaying={isPlaying}
             />
@@ -1171,6 +1174,7 @@ function StageElementRenderer({
       );
 
     case 'image':
+      if(el.diagram&&el.imageUrl) return <img src={el.imageUrl} alt={el.label} className="w-full h-full object-contain pointer-events-none" />;
       return (
         <div className="w-full h-full rounded-xl overflow-hidden border border-white/12 bg-[#1B1F29]">
           {el.imageUrl ? (

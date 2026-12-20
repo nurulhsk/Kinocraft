@@ -6,6 +6,7 @@ import type {
   VideoProject,
 } from '../types/studio';
 import {
+  captionAtSceneTime,
   computeCaptionFrameAtTime,
   createDefaultCaptionStyle,
   getCaptionFontCss,
@@ -165,14 +166,15 @@ export function drawSceneToCanvas(
   }
 
   // 3. Kinetic Voiceover Captions overlay
-  if (showCaptions && scene.caption.trim()) {
+  const timedCaption=captionAtSceneTime(scene,localTime);
+  if (showCaptions && timedCaption?.text.trim()) {
     const capStyle = captionStyle ?? createDefaultCaptionStyle('karaoke-pill');
     const frame = computeCaptionFrameAtTime(
-      scene.caption,
-      scene.duration,
-      localTime,
+      timedCaption.text,
+      timedCaption.duration,
+      timedCaption.time,
       capStyle,
-      scene.captionHighlightedWords
+      timedCaption.highlights
     );
     const wordsToRender =
       capStyle.wordAnimation === 'type-reveal'
@@ -556,6 +558,14 @@ function drawElement(
     }
 
     case 'image': {
+      if(el.diagram){
+        const img=el.imageUrl?imageCache.get(el.imageUrl):undefined;
+        if(img?.width&&img?.height){
+          const scale=Math.min(w/img.width,h/img.height),dw=img.width*scale,dh=img.height*scale;
+          ctx.drawImage(img,x+(w-dw)/2,y+(h-dh)/2,dw,dh);
+        }
+        break;
+      }
       ctx.save();
       drawRoundedRect(ctx, x, y, w, h, 20 * unit);
       ctx.clip();
