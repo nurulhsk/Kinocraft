@@ -4,7 +4,7 @@ import type {VectorGraphic,VectorPath} from './vectorForge';
 /** Artboard-space clipping. Refers to path indices; order changes must call remapVectorClips. */
 export type VectorClip={target:number;source:number;rule?:'nonzero'|'evenodd'};
 export type ClippedVectorGraphic=VectorGraphic&{clips?:VectorClip[]};
-export type ClipDefinition={id:string;d:string;rule:'nonzero'|'evenodd'};
+export type ClipDefinition={id:string;d:string;rule:'nonzero'|'evenodd';sourceRef?:string};
 export type ClipPlan={definitions:ClipDefinition[];references:(string|undefined)[]};
 const maxPaths=40;
 const validIndex=(index:unknown,length:number):index is number=>typeof index==='number'&&Number.isInteger(index)&&index>=0&&index<length;
@@ -68,7 +68,10 @@ export function remapVectorClips(graphic:ClippedVectorGraphic,oldIndices:readonl
 }
 
 /** Shared declarative plan for SVG in React preview and serialized SVG export. */
-export function vectorClipPlan(graphic:ClippedVectorGraphic,prefix:string,toPathData:(p:VectorPath)=>string):ClipPlan{
+export const vectorNativeClipSourceId=(index:number)=>'forge-clip-source-'+index;
+export const isVectorNativeClipSourceId=(id:string)=>/^forge-clip-source-(?:[0-9]|[1-3][0-9])$/.test(id);
+
+export function vectorClipPlan(graphic:ClippedVectorGraphic,prefix:string,toPathData:(p:VectorPath)=>string,nativeSourceIds=false):ClipPlan{
  if(!/^[A-Za-z][A-Za-z0-9_-]{0,80}$/.test(prefix))throw Error('Invalid vector clip SVG ID prefix.');
  const references:(string|undefined)[]=Array.from({length:graphic.paths.length});
  const definitions:ClipDefinition[]=[],sources=new Map<string,string>();
@@ -77,7 +80,7 @@ export function vectorClipPlan(graphic:ClippedVectorGraphic,prefix:string,toPath
   let id=sources.get(key);
   if(!id){
    id=prefix+'-clip-'+clip.target;sources.set(key,id);
-   definitions.push({id,d:toPathData(graphic.paths[clip.source]),rule});
+   definitions.push({id,d:toPathData(graphic.paths[clip.source]),rule,...(nativeSourceIds?{sourceRef:vectorNativeClipSourceId(clip.source)}:{})});
   }
   references[clip.target]='url(#'+id+')';
  }
@@ -86,5 +89,9 @@ export function vectorClipPlan(graphic:ClippedVectorGraphic,prefix:string,toPath
 
 const attribute=(v:string)=>v.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 export function vectorClipDefsSvg(plan:ClipPlan):string{
- return plan.definitions.map(({id,d,rule})=>`<clipPath id="${attribute(id)}" clipPathUnits="userSpaceOnUse"><path d="${attribute(d)}" clip-rule="${rule==='evenodd'?'evenodd':'nonzero'}" /></clipPath>`).join('');
+ return plan.definitions.map(({id,d,rule,sourceRef})=>{
+  if(sourceRef!==undefined&&!isVectorNativeClipSourceId(sourceRef))throw Error('Invalid native clip source identifier.');
+  const marker=sourceRef?' data-kinocraft-source="'+sourceRef+'"':'';
+  return `<clipPath id="${attribute(id)}" clipPathUnits="userSpaceOnUse"${marker}><path d="${attribute(d)}" clip-rule="${rule==='evenodd'?'evenodd':'nonzero'}" /></clipPath>`;
+ }).join('');
 }

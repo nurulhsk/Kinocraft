@@ -1,4 +1,9 @@
-import {resolveSvgClips,svgClipId,svgClipRule,validateSvgClipDeclaration,type SvgClipShape} from './vectorSvgClipImport';
+import {decodeNativeSvgGroups} from './vectorSvgGroups';
+import {unpackNativeSvgClipStacks} from './vectorSvgNativeClipStack';
+import {isVectorNativeClipSourceId} from './vectorClip';
+import {validateVectorPathAppearance} from './vectorPathAppearance';
+import {visibleVectorPaint} from './vectorPaintExtent';
+import {resolveSvgClips,svgClipId,svgClipRule,svgNativeClipSourceRef,validateSvgClipDeclaration,type SvgClipShape} from './vectorSvgClipImport';
 import {expandVectorSvgLocalUses} from './vectorSvgLocalUse';
 import {vectorSvgRootViewport, needsVectorSvgViewportClip, type VectorSvgViewportFrame} from './vectorSvgViewport';
 import {vectorGeometryBounds} from './vectorLayout';
@@ -216,9 +221,9 @@ function readGradient(spec:KnownGradient):VectorGradient{
 }
 const clipShapeAttrs=['clip-path','clip-rule'];
 const attributes:Record<string,string[]>={
- svg:['xmlns','viewBox','width','height','preserveAspectRatio','overflow','version','id',...palette],
+ svg:['data-kinocraft-groups','xmlns','viewBox','width','height','preserveAspectRatio','overflow','version','id',...palette],
  g:['data-kinocraft-symbol-viewport','transform','id',...palette],
- path:[...clipShapeAttrs,'transform','d','id',...palette],
+ path:['data-kinocraft-path-id','opacity','data-kinocraft-mask-blend','data-kinocraft-stack-key',...clipShapeAttrs,'transform','d','id',...palette],
  rect:[...clipShapeAttrs,'transform','x','y','width','height','id',...palette],
  circle:[...clipShapeAttrs,'transform','cx','cy','r','id',...palette],
  ellipse:[...clipShapeAttrs,'transform','cx','cy','rx','ry','id',...palette],
@@ -226,7 +231,7 @@ const attributes:Record<string,string[]>={
  polygon:[...clipShapeAttrs,'transform','points','id',...palette],
  polyline:[...clipShapeAttrs,'transform','points','id',...palette],
  defs:[],
- clipPath:['id','clipPathUnits','clip-rule'],
+ clipPath:['id','clipPathUnits','clip-rule','data-kinocraft-source'],
  linearGradient:['id','x1','y1','x2','y2','gradientUnits','spreadMethod'],
  radialGradient:['id','cx','cy','r','fx','fy','fr','gradientUnits','spreadMethod'],
  stop:['offset','stop-color','stop-opacity'],
@@ -283,12 +288,16 @@ export function importSvgToVectorGraphic(svg:string,title='Imported SVG'):Vector
  let source=svg.replace(/^\uFEFF/,'').trim().replace(/^<\?xml\s+version\s*=\s*['"]1\.[01]['"](?:\s+encoding\s*=\s*['"]UTF-8['"])?\s*\?>/i,'').trim();
  source=source.replace(/<!--(?:[^-]|-(?!-))*-->/g,'').trim();
  if(/<\?|<!/.test(source))return fail('Declarations and executable markup are not accepted.');
+ if(/<pattern(?:[\s/>])|\sdata-kinocraft-uneditable-paint\s*=\s*["']pattern["']/.test(source)){
+  return fail('Pattern paint renders in SVG, but is not editable on SVG import. Use the editable .kinovector.json file.');
+ }
+ const native=unpackNativeSvgClipStacks(source);
  const symbolViewports:[number,number][]=[];
- source=expandVectorSvgLocalUses(source,readAttributes,(w,h)=>symbolViewports.push([w,h])-1);
- type ImportedPath=VectorPath&{gradientId?:string;clipId?:string;kind:string;symbolFrames?:VectorSvgViewportFrame[]};
+ source=expandVectorSvgLocalUses(native.source,readAttributes,(w,h)=>symbolViewports.push([w,h])-1);
+ type ImportedPath=VectorPath&{gradientId?:string;clipId?:string;elementId?:string;kind:string;symbolFrames?:VectorSvgViewportFrame[]};
  const clipDefinitions=new Map<string,SvgClipShape>();
- const stack:{tag:string;paint:Paint;matrix:VectorSvgMatrix;gradient?:KnownGradient;parts?:ImportedPath[];hasTitle?:boolean;symbolFrames?:VectorSvgViewportFrame[];clip?:{id:string;rule:VectorFillRule}}[]=[],paths:ImportedPath[]=[];
- let embeddedTitle:string|undefined,description:string|undefined;
+ const stack:{tag:string;paint:Paint;matrix:VectorSvgMatrix;gradient?:KnownGradient;parts?:ImportedPath[];hasTitle?:boolean;symbolFrames?:VectorSvgViewportFrame[];clip?:{id:string;rule:VectorFillRule;sourceRef?:string}}[]=[],paths:ImportedPath[]=[];
+ let embeddedTitle:string|undefined,description:string|undefined,nativeGroups:string|undefined;
  const gradients=new Map<string,KnownGradient>(),ids=new Set<string>();
  let started=false,tagCount=0,viewportMatrix=identityVectorSvgMatrix;
  let viewport:VectorSvgViewportFrame={left:0,top:0,right:1000,bottom:1000};
@@ -347,14 +356,14 @@ export function importSvgToVectorGraphic(svg:string,title='Imported SVG'):Vector
    if(ids.has(a.id))return fail('Duplicate SVG identifier.');
    ids.add(a.id);
   }
-  let clip:{id:string;rule:VectorFillRule}|undefined;
+  let clip:{id:string;rule:VectorFillRule;sourceRef?:string}|undefined;
   if(tag==='clipPath'){
    if(selfClosing)return fail('Empty clip path.');
-   clip={id:validateSvgClipDeclaration(a.id,a.clipPathUnits),rule:svgClipRule(a['clip-rule'])};
+   clip={id:validateSvgClipDeclaration(a.id,a.clipPathUnits),rule:svgClipRule(a['clip-rule']),sourceRef:svgNativeClipSourceRef(a['data-kinocraft-source'])};
   }
   if(parent?.clip){
    if(!['path','rect','circle','ellipse','polygon','polyline'].includes(tag)||clipDefinitions.has(parent.clip.id)||
-     Object.keys(a).some(k=>k==='transform'||k==='clip-path'||palette.includes(k))){
+     Object.keys(a).some(k=>k==='transform'||k==='clip-path'||k==='opacity'||k.startsWith('data-kinocraft-')||palette.includes(k))){
     return fail('Clip path needs one untransformed closed shape, not paint or nested references.');
    }
    const rings=shape(tag,a);
@@ -370,7 +379,7 @@ export function importSvgToVectorGraphic(svg:string,title='Imported SVG'):Vector
    const path={name:('Clip · '+parent.clip.id).slice(0,VECTOR_TITLE_MAX),nodes:nodes[0],...(nodes.length>1?{contours:nodes.slice(1)}:{}),
     closed:true,fill:'none',stroke:'none',width:0};
    if(nodes.some(r=>r.length<3))return fail('Clip contours need at least three editable anchors.');
-   clipDefinitions.set(parent.clip.id,{rule,path});
+   clipDefinitions.set(parent.clip.id,{rule,path,sourceRef:parent.clip.sourceRef});
    if(!selfClosing)stack.push({tag,paint:parent.paint,matrix});
    continue;
   }
@@ -402,13 +411,26 @@ export function importSvgToVectorGraphic(svg:string,title='Imported SVG'):Vector
   if(paint.width<0)return fail('Stroke width cannot be negative.');
   if(tag==='svg'){
    started=true;
+   nativeGroups=a['data-kinocraft-groups'];
    if(a.xmlns&&a.xmlns!=='http://www.w3.org/2000/svg')return fail('Invalid SVG namespace.');
    if(a.overflow!==undefined&&a.overflow!=='hidden')return fail('Only the default clipped SVG viewport is supported.');
    const box=a.viewBox===undefined?undefined:tokenList(a.viewBox).map(v=>number(v));
    const root=vectorSvgRootViewport(attrNumber(a.width),attrNumber(a.height),box,a.preserveAspectRatio);
    viewportMatrix=root.matrix;viewport=root.frame;
   } else if(tag!=='g'&&tag!=='defs'&&!gradientTag&&tag!=='stop'&&tag!=='clipPath'){
+   const packed=a['data-kinocraft-stack-key'];
+   const stack=packed===undefined?undefined:native.descriptors.get(packed);
+   if(packed!==undefined&&(!stack||effective.some((n,i)=>Math.abs(n-identityVectorSvgMatrix[i])>1e-8))){
+    return fail('Native clipped paint stacks require the full, untransformed drawing viewport.');
+   }
+   const blend=a['data-kinocraft-mask-blend'];
+   let appearance:VectorPath['appearance'];
+   if(a.opacity!==undefined||blend!==undefined){
+    if(a.opacity!=='0'||!a.id||!isVectorNativeClipSourceId(a.id))return fail('Only an explicitly hidden native mask can carry SVG path opacity.');
+    appearance=validateVectorPathAppearance({opacity:0,...(blend===undefined?{}:{blendMode:blend})});
+   }
    const contours=shape(tag,a),filled=paint.fill!=='none'||Boolean(paint.gradientId);
+   if(stack&&(contours.some(c=>c.closed!==stack.closed)||a['fill-rule']!==stack.rule))return fail('Native stacked path geometry does not match its paint data.');
    parts=[];
    const compound=contours.length>1&&contours.every(c=>c.closed);
    if(clipId&&contours.length>1&&!compound)return fail('Mixed open contours on clipped targets are unsupported.');
@@ -448,9 +470,11 @@ export function importSvgToVectorGraphic(svg:string,title='Imported SVG'):Vector
      const [x,y]=fitHere(n.x,n.y);
      return {x:anchor(x),y:anchor(y),...(n.in?{in:fitHere(...n.in)}:{}),...(n.out?{out:fitHere(...n.out)}:{})};
     });
-    const attrs:ImportedPath={name:a.id?.trim().slice(0,VECTOR_TITLE_MAX)||'',kind:tag,symbolFrames,closed:c.closed,
+    const nativePathId=a['data-kinocraft-path-id']??stack?.pathId;
+    if(nativePathId!==undefined&&(!nativeGroups||(!compound&&contours.length!==1)))return fail('Native SVG group members need one editable path.');
+    const attrs:ImportedPath={name:a.id?.trim().slice(0,VECTOR_TITLE_MAX)||'',kind:tag,symbolFrames,closed:c.closed,...(nativePathId===undefined?{}:{pathId:nativePathId}),
      fill:c.closed?paint.fill:'none',gradientId:c.closed?paint.gradientId:undefined,stroke:paint.stroke,
-     width:strokeWidth,strokeStyle,nodes,clipId,...(paint.fillRule?{fillRule:paint.fillRule}:{})};
+     width:strokeWidth,strokeStyle,nodes,clipId,elementId:a.id,...(appearance?{appearance}:{}),...(stack?{paintStack:stack.paints}:{}),...(paint.fillRule?{fillRule:paint.fillRule}:{})};
     if(compound&&parts.length){rings.push(nodes);continue;}
     if(paths.length>=40)return fail('A drawing cannot exceed 40 editable paths.');
     paths.push(attrs);parts.push(attrs);
@@ -463,7 +487,7 @@ export function importSvgToVectorGraphic(svg:string,title='Imported SVG'):Vector
  if(stack.length)return fail('Unclosed SVG element.');
  const definitions=new Map([...gradients].map(([id,g])=>[id,readGradient(g)]));
  const names=new Set(paths.map(p=>p.name).filter(Boolean)),next=new Map<string,number>();
- const resolved=paths.map(({gradientId,clipId:_clipId,kind,symbolFrames:_symbolFrames,...p})=>{
+ const resolved=paths.map(({gradientId,clipId:_clipId,elementId:_id,kind,symbolFrames:_symbolFrames,...p})=>{
   if(!p.name){
    const friendly=kind[0].toUpperCase()+kind.slice(1);
    let n=next.get(kind)??1;
@@ -488,7 +512,8 @@ export function importSvgToVectorGraphic(svg:string,title='Imported SVG'):Vector
   }
   if(needsVectorSvgViewportClip(viewport,box,strokePadding))return fail('Artwork needs clipping at an inset SVG viewport, which cannot be preserved as editable paths.');
  }
- if(!resolved.some(p=>(p.closed&&(p.fill!=='none'||p.gradient))||vectorStrokeVisible(p)))return fail('There is no visible geometry to import.');
- const clips=resolveSvgClips(resolved,paths.map(p=>p.clipId),clipDefinitions);
- return validateVectorGraphic({title:embeddedTitle??title,description,paths:resolved,clips});
+ if(!resolved.some(visibleVectorPaint))return fail('There is no visible geometry to import.');
+ const clips=resolveSvgClips(resolved,paths.map(p=>p.clipId),clipDefinitions,paths.map(p=>p.elementId));
+ if(paths.some((p,i)=>p.appearance?.opacity===0&&!clips?.some(c=>c.source===i)))return fail('An explicitly hidden SVG mask must be linked to editable artwork.');
+ return validateVectorGraphic({title:embeddedTitle??title,description,paths:resolved,clips,groups:decodeNativeSvgGroups(nativeGroups,resolved)});
 }

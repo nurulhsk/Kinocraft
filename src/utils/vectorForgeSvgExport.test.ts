@@ -93,3 +93,40 @@ test('tight SVG export intersects clipped paint but includes the full extent of 
  assert.match(result.svg,/filter="url\(#effect-2\)"/);
  assert.match(result.svg,/id="effect-2"/);
 });
+
+test('configured exports preserve the exact canonical SVG group table without carrying arbitrary root attributes',async()=>{
+ const {vectorSvg}=await import('./vectorForge');
+ const {importSvgToVectorGraphic}=await import('./vectorSvgImport');
+ const {groupVectorPaths,transformVectorGroup}=await import('./vectorGroup');
+ const flat='<svg viewBox="0 0 1000 1000"><rect id="Front" x="120" y="120" width="210" height="180" fill="#bb2200"/>'+
+  '<rect id="Between" x="220" y="240" width="170" height="130" fill="#22bb33"/>'+
+  '<rect id="End" x="310" y="340" width="200" height="180" fill="#2255ff"/></svg>';
+ const group=groupVectorPaths(importSvgToVectorGraphic(flat),[0,2],'pair','গোষ্ঠী & "<part>"');
+ const simple=vectorSvg(group);
+ const table=/ data-kinocraft-groups="[^"]+"/.exec(simple)?.[0];
+ assert.ok(table);
+ for(const options of [
+  {mode:'drawing' as const,longEdge:1250,background:'transparent'},
+  {mode:'tight' as const,longEdge:900,padding:2,background:'transparent'},
+  {mode:'artboard' as const,longEdge:1000,background:'transparent',artboard:{x:0,y:0,width:900,height:900}},
+ ]){
+  const {svg}=createVectorSvgFile(group,options);
+  assert.ok(svg.split('>')[0].includes(table));
+  assert.doesNotMatch(svg,/<part>/);
+  const reopened=importSvgToVectorGraphic(svg);
+  assert.deepEqual(reopened.groups,group.groups);
+  assert.deepEqual(reopened.paths.map(p=>p.name),['Front','Between','End']);
+  assert.deepEqual(reopened.paths.map(p=>p.fill),['#bb2200','#22bb33','#2255ff']);
+  if(options.mode==='drawing'){
+   const moved=transformVectorGroup(reopened,'pair',{kind:'translate',x:25,y:0});
+   assert.ok(moved.ok);
+   assert.deepEqual(moved.graphic.paths.map((p,i)=>p.nodes[0].x-reopened.paths[i].nodes[0].x),[25,0,25]);
+  }
+ }
+ const {svg}=createVectorSvgFile(group,{mode:'drawing',longEdge:1000,background:'#ffffff'});
+ const withMatte=importSvgToVectorGraphic(svg);
+ assert.deepEqual(withMatte.groups,group.groups);
+ assert.deepEqual(withMatte.paths.slice(1).map(p=>p.name),['Front','Between','End']);
+ assert.equal(withMatte.paths[0].fill,'#ffffff');
+ assert.doesNotMatch(createVectorSvgFile(art,{mode:'drawing',longEdge:1000,background:'transparent'}).svg,/data-kinocraft-groups/);
+});

@@ -49,7 +49,7 @@ test('native Group preserves proper IDs, strict names and editable compounds; re
  const g=groupVectorPaths(artwork,[0,1],'group-1','দুটো');
  const round=parseKinoVectorDocument(JSON.stringify(createKinoVectorDocument(g))).graphic;
  assert.deepEqual(round.groups,g.groups);
- assert.equal(vectorSvg(round),vectorSvg(artwork));
+ assert.equal(vectorSvg(round).replace(/ data-kinocraft-(?:groups|path-id)="[^"]*"/g,''),vectorSvg(artwork));
  const moved=transformVectorGroup(round,'group-1',{kind:'translate',x:20,y:10});assert.ok(moved.ok);
  assert.deepEqual(moved.graphic.paths[0].contours?.[0][0],{x:160,y:210});
  assert.equal(recoveryDrawing(moved.graphic).groups,undefined);

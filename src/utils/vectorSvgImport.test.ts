@@ -354,3 +354,71 @@ test('rejects unsupported clips instead of silently displaying unclipped art',()
  assert.throws(()=>importSvgToVectorGraphic(wrap('<rect width="70" height="70" clip-path="url(https://unauthorized.example/a#b)"/>')));
  assert.throws(()=>importSvgToVectorGraphic(wrap('<defs><clipPath id="a"><rect width="40" height="40"/></clipPath></defs><g transform="translate(1 2)"><rect width="70" height="70" clip-path="url(#a)"/></g>')));
 });
+
+test('native full SVG preserves one visible painted mask, two clip rules, and all layer names on reimport',()=>{
+ const square=(x:number,y:number,w:number)=>[{x,y},{x:x+w,y},{x:x+w,y:y+w},{x,y:y+w}];
+ const doc={
+  title:'Paint & local masks',
+  paths:[
+   {name:'Red target',closed:true,fill:'#aa2211',stroke:'none',width:0,nodes:square(100,100,780)},
+   {name:'Blue target',closed:true,fill:'#1122aa',stroke:'none',width:0,nodes:square(200,200,700)},
+   {name:'Visible & shared mask',closed:true,fill:'#ffaa00',stroke:'#884422',width:5,
+    nodes:square(250,250,400),contours:[square(330,330,120)]},
+  ],
+  clips:[{target:0,source:2,rule:'evenodd' as const},{target:1,source:2,rule:'nonzero' as const}],
+ };
+ const exported=vectorSvg(doc);
+ assert.equal((exported.match(/data-kinocraft-source="forge-clip-source-2"/g)??[]).length,2);
+ assert.equal((exported.match(/<path id="forge-clip-source-2"/g)??[]).length,1);
+ const imported=importSvgToVectorGraphic(exported);
+ assert.deepEqual(imported.paths.map(p=>p.name),doc.paths.map(p=>p.name));
+ assert.deepEqual(imported.clips,doc.clips);
+ assert.equal(imported.paths[2].fill,'#ffaa00');
+ assert.equal(imported.paths[2].stroke,'#884422');
+ assert.equal(vectorSvg(imported),exported);
+ const moved=moveVectorPoint(imported,2,0,'node',274,280);
+ assert.notEqual(vectorSvg(moved),exported);
+ assert.deepEqual(importSvgToVectorGraphic(vectorSvg(moved)).clips,doc.clips);
+});
+test('rejects dangling, malformed or mismatched native clip source markers instead of selecting another layer',()=>{
+ const clip='<defs><clipPath id="mask" data-kinocraft-source="forge-clip-source-1"><path d="M3 3 H20 V20 H3 Z"/></clipPath></defs>';
+ const target='<rect x="0" y="0" width="80" height="80" clip-path="url(#mask)"/>';
+ const source='<rect id="forge-clip-source-1" x="3" y="3" width="17" height="17" fill="none"/>';
+ for(const xml of [clip+target,clip+target+source.replace('width="17"','width="18"'),
+  clip.replace('forge-clip-source-1','https://unauthorized.example/clip')+target+source,
+  clip+target+source+source,
+  clip+target+source.replace('fill="none"','clip-path="url(#mask)"')]){
+  assert.throws(()=>importSvgToVectorGraphic(wrap(xml)));
+ }
+ assert.deepEqual(importSvgToVectorGraphic(wrap(clip+target+source)).clips,[{target:0,source:1,rule:'nonzero'}]);
+});
+
+test('native SVG reimports a deliberately hidden shared authored mask and a clipped multi-paint target as editable data',()=>{
+ const box=(x:number,y:number,w:number)=>[{x,y},{x:x+w,y},{x:x+w,y:y+w},{x,y:y+w}];
+ const graphic={title:'Hidden shared native mask',paths:[
+  {name:'Blue but hidden',nodes:box(250,250,450),contours:[box(380,380,120)],closed:true,fill:'#2266bb',stroke:'#002233',width:4,
+   appearance:{opacity:0,blendMode:'multiply' as const}},
+  {name:'Layered',nodes:box(70,90,850),closed:true,fill:'none',stroke:'none',width:0,paintStack:[
+   {kind:'fill' as const,color:'#2255aa',opacity:.8},
+   {kind:'gradient' as const,gradient:{kind:'radial' as const,centerX:48,centerY:46,radius:55,stops:[{color:'#ffee84',offset:0},{color:'#11aaee',offset:1,opacity:.31}]}},
+   {kind:'stroke' as const,stroke:'#aa7733',width:6,strokeStyle:{dash:[8,3],dashOffset:-1}},
+   {kind:'fill' as const,color:'#dd4422',enabled:false as const},
+  ]},
+  {name:'Other target',nodes:box(100,160,700),closed:true,fill:'#ee446b',stroke:'none',width:0},
+ ],clips:[{source:0,target:1,rule:'evenodd' as const},{source:0,target:2,rule:'nonzero' as const}]};
+ const svg=vectorSvg(graphic),round=importSvgToVectorGraphic(svg);
+ assert.match(svg,/data-kinocraft-paint-stack=/);
+ assert.match(svg,/id="forge-clip-source-0"[^>]*opacity="0"/);
+ assert.deepEqual(round.paths[0].appearance,graphic.paths[0].appearance);
+ assert.equal(round.paths[0].fill,'#2266bb');
+ assert.deepEqual(round.paths[1].paintStack,graphic.paths[1].paintStack);
+ assert.deepEqual(round.clips,graphic.clips);
+ assert.equal(vectorSvg(round),svg);
+ assert.throws(()=>importSvgToVectorGraphic(svg.replace('fill="#2255aa"','fill="#2255ab"')),/does not match its rendered layers/);
+ assert.throws(()=>importSvgToVectorGraphic(svg.replace('data-kinocraft-paint-stack="','data-kinocraft-paint-stack="x')),/Invalid native SVG paint metadata/);
+});
+test('native paint/visibility markers cannot be reused as ordinary or arbitrary authored SVG data',()=>{
+ assert.throws(()=>importSvgToVectorGraphic(wrap('<rect width="60" height="60" opacity="0"/>')),/Unsupported/);
+ assert.throws(()=>importSvgToVectorGraphic(wrap('<path data-kinocraft-stack-key="stack-0" d="M10 10H50V50Z"/>')),/Reserved/);
+ assert.throws(()=>importSvgToVectorGraphic(wrap('<path id="forge-clip-source-1" opacity="0" d="M10 10H50V50Z"/><rect width="20" height="20"/>')),/must be linked/);
+});

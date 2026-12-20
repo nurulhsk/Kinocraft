@@ -56,9 +56,17 @@ export function createVectorSvgFile(graphic:VectorGraphic,options:VectorExportOp
  const canonical=vectorSvg(doc);
  const endOfRoot=canonical.indexOf('>');
  if(!canonical.startsWith('<svg ')||endOfRoot<0||!canonical.endsWith('</svg>'))throw Error('Vector Forge returned an invalid SVG document.');
+ // A viewport change must not orphan path IDs by stripping the document's
+ // editable group table. Carry only this explicitly allowlisted canonical key.
+ const root=canonical.slice(0,endOfRoot);
+ const groups=/\sdata-kinocraft-groups="([^"]+)"(?=\s|$)/.exec(root)?.[1];
+ if(groups!==undefined&&(groups.length>40000||!/^(?:[A-Za-z0-9_.!~*'()-]|%[0-9A-F]{2})+$/.test(groups))){
+  throw Error('Vector Forge returned invalid SVG group metadata.');
+ }
+ const editableRoot=groups===undefined?'':' data-kinocraft-groups="'+groups+'"';
  const body=canonical.slice(endOfRoot+1,-6);
  const background=options.background.toLowerCase()==='transparent'?'':`<rect x="${format(f.x)}" y="${format(f.y)}" width="${format(f.width)}" height="${format(f.height)}" fill="${options.background}"/>`;
- const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="${frame}" overflow="hidden">${background}${body}</svg>`;
+ const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="${frame}" overflow="hidden"${editableRoot}>${background}${body}</svg>`;
  // Filenames may use Unicode letters but never slash, controls, quotes or executable extensions.
  const filename=(doc.title.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'-').replace(/^-|-$/g,'').slice(0,55)||'vector-drawing')+'.svg';
  return {svg,width,height,frame:f,filename};

@@ -1,3 +1,5 @@
+import {encodeNativeSvgGroups} from './vectorSvgGroups';
+import {hiddenNativeClipAttributes,vectorSvgNativeClipStack} from './vectorSvgNativeClipStack';
 import {vectorDesignBriefInstruction,type VectorDesignBrief} from './vectorDesignBrief';
 import {validateVectorInnerShadow,type VectorInnerShadow} from './vectorInnerShadow';
 import {VECTOR_COMPOSITION_BRIEF,assertGeneratedArtwork,VectorCompositionError,vectorCompositionRetry} from './vectorComposition';
@@ -10,7 +12,7 @@ import {validateVectorShadow,type VectorShadow} from './vectorShadow';
 import {validateVectorGlow,type VectorGlow} from './vectorGlow';
 import {vectorPathEffect,vectorPathEffectSvg} from './vectorPathEffects';
 import {visibleVectorPaint} from './vectorPaintExtent';
-import {validateVectorClips,vectorClipPlan,vectorClipDefsSvg,remapVectorClips,type VectorClip} from './vectorClip';
+import {validateVectorClips,vectorClipPlan,vectorClipDefsSvg,vectorNativeClipSourceId,remapVectorClips,type VectorClip} from './vectorClip';
 import {VECTOR_DESCRIPTION_MAX,VECTOR_TITLE_MAX,vectorEncodeSvgText,vectorMetadataText} from './vectorSvgMetadata';
 import { validateVectorStroke, vectorStrokeAttributes, type VectorStrokeStyle } from './vectorStroke';
 import { validateVectorGradient, vectorGradientSvg, type VectorGradient } from './vectorGradient';
@@ -119,23 +121,40 @@ export function pathData(path:VectorPath):string {
 const fillRuleAttribute=(p:VectorPath)=>p.fillRule?' fill-rule="'+p.fillRule+'"':'';
 export function vectorSvg(graphic:VectorGraphic):string {
   const doc=validateVectorGraphic(graphic);
-  const plan=vectorClipPlan(doc,'forge',pathData);
-  const clipSources=new Set(doc.clips?.map(c=>c.source));
   const visible=visibleOutlineRows(doc.paths);
-  const defs=visible.map(({path:p,index:i})=>(p.gradient?vectorGradientSvg(p.gradient,`g${i}`):'')+vectorPathEffectSvg(p,`effect-${i}`)).join('')+vectorClipDefsSvg(plan);
+  const visibleIndices=new Set(visible.map(({index})=>index));
+  const visibleClips=doc.clips?.filter(clip=>visibleIndices.has(clip.target));
+  const plan=vectorClipPlan({...doc,clips:visibleClips},'forge',pathData,true);
+  const clipSources=new Set(visibleClips?.map(c=>c.source));
+  // An implicit, geometry-only stencil needs only its definition. Keep authored
+  // source paint, explicit opacity hiding, or native path identity editable.
+  const exported=visible.filter(({path,index})=>!clipSources.has(index)||visibleVectorPaint(path)||
+   path.appearance?.opacity===0||path.pathId!==undefined||path.paintStack!==undefined);
+  const emittedSourceIds=new Set(exported.filter(({index})=>clipSources.has(index)).map(({index})=>vectorNativeClipSourceId(index)));
+  for(const definition of plan.definitions)if(definition.sourceRef&&!emittedSourceIds.has(definition.sourceRef))delete definition.sourceRef;
+  const defs=exported.map(({path:p,index:i})=>(p.gradient?vectorGradientSvg(p.gradient,`g${i}`):'')+vectorPathEffectSvg(p,`effect-${i}`)).join('')+vectorClipDefsSvg(plan);
   const clipAttribute=(i:number)=>plan.references[i]?' clip-path="'+plan.references[i]+'"':'';
-  const onlyMask=(p:VectorPath,i:number)=>clipSources.has(i)&&!visibleVectorPaint(p);
+  const sourceId=(i:number)=>clipSources.has(i)?' id="'+vectorNativeClipSourceId(i)+'"':'';
   const title=(text:string)=>'<title>'+vectorEncodeSvgText(text,VECTOR_TITLE_MAX,'title')+'</title>';
   const description=doc.description===undefined?'':'<desc>'+vectorEncodeSvgText(doc.description,VECTOR_DESCRIPTION_MAX,'description')+'</desc>';
-  const isolate=visible.some(({path:p})=>p.appearance?.blendMode!==undefined);
-  const paths=visible.map(({path:p,index:i})=>{
-   if(onlyMask(p,i))return '';
-   const paint=p.paintStack?'<g'+clipAttribute(i)+'>'+title(p.name)+vectorPaintStackSvg(p.paintStack,p.closed,`g${i}-stack`,pathData(p),p.fillRule,p.nodes[0])+'</g>':`<path d="${pathData(p)}" fill="${p.gradient?`url(#g${i})`:p.fill}" ${vectorStrokeAttributes(p)}${fillRuleAttribute(p)}${clipAttribute(i)}>${title(p.name)}</path>`;
+  const isolate=exported.some(({path:p,index:i})=>p.appearance?.blendMode!==undefined&&!(clipSources.has(i)&&p.appearance.opacity===0));
+  const groupMetadata=encodeNativeSvgGroups(doc,exported.map(({path})=>path));
+  const paths=exported.map(({path:p,index:i})=>{
+   const hiddenMask=clipSources.has(i)&&p.appearance?.opacity===0;
+   const source=clipSources.has(i)?vectorNativeClipSourceId(i):undefined;
+   const target=plan.references[i]?.slice(5,-1);
+   const pattern=p.paintStack?.some(entry=>entry.kind==='pattern')??false;
    const effect=vectorPathEffect(p,`effect-${i}`);
+   if(p.paintStack&&!pattern&&(!p.appearance||hiddenMask)&&!effect){
+    return vectorSvgNativeClipStack({id:`g${i}-stack`,d:pathData(p),closed:p.closed,name:p.name,paints:p.paintStack,
+     sourceId:source,clipId:target,pathId:groupMetadata.pathId(p.pathId),rule:p.fillRule,hidden:hiddenMask?p.appearance:undefined});
+   }
+   const patternMarker=pattern?' data-kinocraft-uneditable-paint="pattern"':'';
+   const paint=p.paintStack?'<g'+sourceId(i)+clipAttribute(i)+(hiddenMask?' opacity="0"':'')+patternMarker+'>'+title(p.name)+vectorPaintStackSvg(p.paintStack,p.closed,`g${i}-stack`,pathData(p),p.fillRule,p.nodes[0])+'</g>':`<path${sourceId(i)} d="${pathData(p)}" fill="${p.gradient?`url(#g${i})`:p.fill}" ${vectorStrokeAttributes(p)}${fillRuleAttribute(p)}${clipAttribute(i)}${hiddenMask?hiddenNativeClipAttributes(p.appearance):''}${groupMetadata.pathAttribute(p.pathId)}>${title(p.name)}</path>`;
    const visual=effect?`<g filter="${effect.filter}">${paint}</g>`:paint;
-   return p.appearance?`<g${vectorPathAppearanceAttributes(p.appearance)}>${visual}</g>`:visual;
+   return p.appearance&&!hiddenMask?`<g${vectorPathAppearanceAttributes(p.appearance)}>${visual}</g>`:visual;
   }).join('');
-  return '<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000" viewBox="0 0 1000 1000">'+
+  return '<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000" viewBox="0 0 1000 1000"'+groupMetadata.rootAttribute+'>'+
    title(doc.title)+description+'<defs>'+defs+'</defs>'+
    (isolate?'<g'+VECTOR_BLEND_ISOLATION_ATTRIBUTES+'>'+paths+'</g>':paths)+'</svg>';
 }
