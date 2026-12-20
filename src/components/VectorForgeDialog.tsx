@@ -1,3 +1,4 @@
+import { VectorForgePngTracePanel } from './VectorForgePngTracePanel';
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, PointerEvent } from 'react';
 import { VectorGradientPaint, VectorGradientControls } from './VectorGradientControls';
@@ -19,8 +20,10 @@ import { snapVectorAnchor, type SnapGuide } from '../utils/vectorSnapping';
 import { VectorForgeDocumentPanel } from './VectorForgeDocumentPanel';
 import { VectorForgeSvgExportPanel } from './VectorForgeSvgExportPanel';
 import { useVectorPen } from './useVectorPen';
+import { VectorPointInspector } from './VectorPointInspector';
 import { VectorTransformPanel } from './VectorTransformPanel';
 import { VectorBooleanPanel } from './VectorBooleanPanel';
+import { VectorPathArcPanel } from './VectorPathArcPanel';
 import { generateVectorGraphic, validateVectorGraphic, replaceVectorContour, vectorContours, moveVectorPoint, moveVectorPath, pathData, splitVectorSegment, vectorDataUrl, type VectorGraphic, type VectorPath } from '../utils/vectorForge';
 
 type Marker = { node:number; kind:'node'|'in'|'out'; x:number; y:number };
@@ -44,6 +47,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
   const [selected,setSelected]=useState(0);
   const [activeNode,setActiveNode]=useState(0);
   const [activeContour,setActiveContour]=useState(0);
+  const [pointUndo,setPointUndo]=useState<{index:number;before:VectorPath;after:VectorPath}|null>(null);
   const [handleMode,setHandleMode]=useState<VectorHandleMode>('corner');
   const [joinChoice,setJoinChoice]=useState('');
   const [svgPending,setSvgPending]=useState(false);
@@ -236,6 +240,17 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
               <label className="block text-sm">Anchor point <select className={field} value={activeNode} onChange={e=>setActiveNode(+e.target.value)}>
                 {editNodes.map((_,i)=><option key={i} value={i}>Point {i+1}</option>)}
               </select></label>
+              {editNodes[activeNode]&&<details className="text-sm border border-white/15 rounded-md p-2">
+                <summary className="cursor-pointer">Precise anchor coordinates</summary>
+                <VectorPointInspector path={path} contour={contour} index={activeNode} onCommit={(before,after)=>{
+                  setGraphic(g=>g&&g.paths[selected]===before?{...g,paths:g.paths.map((p,i)=>i===selected?after:p)}:g);
+                  setPointUndo({index:selected,before,after});
+                }}/>
+                {pointUndo?.index===selected&&pointUndo.after===path&&<button className={button} type="button" onClick={()=>{
+                  setGraphic(g=>g&&g.paths[selected]===pointUndo.after?{...g,paths:g.paths.map((p,i)=>i===selected?pointUndo.before:p)}:g);
+                  setPointUndo(null);
+                }}>Undo point coordinates</button>}
+              </details>}
               <div className="flex flex-wrap gap-2">
                 <button className={button} type="button" disabled={editNodes.length>=48||(!path.closed&&activeNode===editNodes.length-1)} onClick={()=>{
                   const result=splitVectorSegment(path,activeNode,.5,contour);
@@ -285,6 +300,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
               })}>Create offset copy</button>
             </details>}
             {!newPath&&<VectorTransformPanel key={'transform-'+selected} graphic={graphic} pathIndex={selected} onChange={setGraphic}/>}
+            {!newPath&&<VectorPathArcPanel key={'arc-'+selected} graphic={graphic} index={selected} onApply={(next,index)=>{setGraphic(next);setSelected(index);setActiveContour(0);setActiveNode(0);setJoinChoice('');}}/>}
             {!newPath&&<VectorBooleanPanel key={'boolean-'+selected} graphic={graphic} index={selected} onChange={(next,index)=>{setGraphic(next);setSelected(index);setActiveNode(0);}}/>}
             {!newPath&&graphic.paths.length>1&&<button className={button} type="button" onClick={()=>{setGraphic({...graphic,paths:graphic.paths.filter((_,i)=>i!==selected)});setSelected(0);setActiveNode(0);}}>Remove path</button>}
           </>}
@@ -292,6 +308,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
         <div className="space-y-2 border-t border-white/15 pt-3">
           <label className="block text-sm">Open editable SVG<input aria-label="Open editable SVG" type="file" accept=".svg,image/svg+xml" disabled={busy||svgPending} className={field}
             onChange={event=>{const file=event.currentTarget.files?.[0];event.currentTarget.value='';if(file)void openSvg(file);}}/></label>
+          <VectorForgePngTracePanel onOpen={openCopy} disabled={busy||svgPending||newPath}/>
           <VectorGraphicLibraryPanel graphic={graphic} onOpen={openCopy} disabled={busy||svgPending||newPath}/>
           <VectorForgePresetsPanel graphic={graphic} path={path} onChangePath={editPath} onGuide={setArtboard} disabled={busy||svgPending||newPath}/>
           {assetError&&<p className="text-sm text-red-300" role="alert">{assetError}</p>}
