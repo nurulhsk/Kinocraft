@@ -22,3 +22,27 @@ test('rejects executable paints, nonfinite coordinates and degenerate closed geo
  assert.throws(()=>validateVectorGraphic({...art,paths:[{...art.paths[0],nodes:[{x:NaN,y:1},{x:1,y:2},{x:3,y:4}]}]}));
  assert.throws(()=>validateVectorGraphic({...art,paths:[{...art.paths[0],nodes:art.paths[0].nodes.slice(0,2)}]}));
 });
+
+test('inserting an anchor subdivides the cubic without changing its silhouette',async()=>{
+ const {splitVectorSegment}=await import('./vectorForge');
+ const p=art.paths[0], original=p.nodes;
+ const result=splitVectorSegment(p,0);
+ assert.equal(result.nodes.length,4);
+ assert.equal(original.length,3);
+ assert.deepEqual(result.nodes[0].out,[150,110]);
+ assert.deepEqual(result.nodes[1],{x:500,y:65,in:[325,65],out:[675,65]});
+ assert.deepEqual(result.nodes[2].in,[850,110]);
+ assert.equal(splitVectorSegment(p,-1),p);
+ const closing=splitVectorSegment(p,2);
+ assert.deepEqual(closing.nodes[3],{x:300,y:540});
+});
+
+test('layer stacking is stable and blank model output cannot be added',async()=>{
+ const {moveVectorPath,readGeneratedDrawing}=await import('./vectorForge');
+ const second={...art.paths[0],name:'Shadow'};
+ const doc={...art,paths:[...art.paths,second]};
+ assert.deepEqual(moveVectorPath(doc,0,1).paths.map(p=>p.name),['Shadow','Body']);
+ assert.equal(moveVectorPath(doc,0,-1),doc);
+ assert.throws(()=>readGeneratedDrawing(JSON.stringify({...art,paths:[{...art.paths[0],gradient:undefined,stroke:'none',fill:'none'}]})),/visible paint/);
+ assert.equal(readGeneratedDrawing(JSON.stringify(art)).title,art.title);
+});

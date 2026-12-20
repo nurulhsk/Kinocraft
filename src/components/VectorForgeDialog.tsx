@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, PointerEvent } from 'react';
-import { generateVectorGraphic, gradientBounds, moveVectorPoint, pathData, vectorDataUrl, type VectorGraphic, type VectorPath } from '../utils/vectorForge';
+import { generateVectorGraphic, gradientBounds, moveVectorPoint, moveVectorPath, pathData, splitVectorSegment, vectorDataUrl, type VectorGraphic, type VectorPath } from '../utils/vectorForge';
 
 type Marker = { node:number; kind:'node'|'in'|'out'; x:number; y:number };
 const button='rounded-md border border-white/20 px-3 py-2 text-sm hover:bg-white/10 disabled:opacity-40';
@@ -103,6 +103,22 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
             {!newPath&&path.nodes[activeNode]&&<button className={button} type="button" onClick={()=>{
               const n=path.nodes[activeNode];editPath({nodes:path.nodes.map((other,i)=>i===activeNode?{...n,in:n.in??[n.x-55,n.y],out:n.out??[n.x+55,n.y]}:other)});
             }}>Add curve handles</button>}
+            {!newPath&&<>
+              <label className="block text-sm">Anchor point <select className={field} value={activeNode} onChange={e=>setActiveNode(+e.target.value)}>
+                {path.nodes.map((_,i)=><option key={i} value={i}>Point {i+1}</option>)}
+              </select></label>
+              <div className="flex flex-wrap gap-2">
+                <button className={button} type="button" disabled={path.nodes.length>=48||(!path.closed&&activeNode===path.nodes.length-1)} onClick={()=>{
+                  const result=splitVectorSegment(path,activeNode);
+                  if(result!==path){editPath(result);setActiveNode(activeNode+1);}
+                }}>Insert anchor</button>
+                <button className={button} type="button" disabled={path.nodes.length<=(path.closed?3:2)} onClick={()=>{
+                  editPath({nodes:path.nodes.filter((_,i)=>i!==activeNode)});setActiveNode(Math.max(0,activeNode-1));
+                }}>Delete anchor</button>
+                <button className={button} type="button" disabled={selected===graphic.paths.length-1} onClick={()=>{setGraphic(moveVectorPath(graphic,selected,1));setSelected(selected+1);}}>Bring forward</button>
+                <button className={button} type="button" disabled={selected===0} onClick={()=>{setGraphic(moveVectorPath(graphic,selected,-1));setSelected(selected-1);}}>Send backward</button>
+              </div>
+            </>}
             {!newPath&&graphic.paths.length>1&&<button className={button} type="button" onClick={()=>{setGraphic({...graphic,paths:graphic.paths.filter((_,i)=>i!==selected)});setSelected(0);setActiveNode(0);}}>Remove path</button>}
           </>}
         </div>

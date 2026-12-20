@@ -82,6 +82,39 @@ export function moveVectorPoint(graphic:VectorGraphic, p:number, i:number, kind:
 
 export const VECTOR_SYSTEM_PROMPT = `Draw an original professional vector illustration from the user's description. Return JSON only, schema {title:string,paths:[{name:string,closed:boolean,fill:"#rrggbb"|"none",stroke:"#rrggbb"|"none",width:number,gradient?:{from:"#rrggbb",to:"#rrggbb",angle:number},nodes:[{x:number,y:number,in?:[number,number],out?:[number,number]}]}]}. Draw on 1000x1000. Each path is an independent editable part. Nodes are anchors; in/out are absolute cubic handles. Paths are ordered back to front. Use a coherent limited palette, balanced whitespace, intentional highlights, gradients and shadows, and actual distinct geometry specific to the request. No text, SVG markup, images, URLs, or templates. Keep all anchors in frame and leave margins; at most 40 paths, 48 nodes per path. Do not describe the picture; draw it using the coordinates.`;
 
+const finiteNumber=(minimum:number,maximum:number)=>({type:'number',minimum,maximum});
+const vectorName={type:'string',minLength:1,maxLength:100};
+const strokePaint={type:'string',pattern:'^(#[0-9a-fA-F]{6}|none)$'};
+const handle={type:'array',items:finiteNumber(-1000,2000),minItems:2,maxItems:2};
+export const VECTOR_OUTPUT_SCHEMA={
+  type:'object',additionalProperties:false,required:['title','paths'],properties:{
+    title:vectorName,paths:{type:'array',minItems:1,maxItems:40,items:{
+      type:'object',additionalProperties:false,required:['name','closed','nodes','fill','stroke','width'],
+      properties:{name:vectorName,closed:{type:'boolean'},fill:strokePaint,stroke:strokePaint,width:finiteNumber(0,80),
+        gradient:{type:'object',additionalProperties:false,required:['from','to','angle'],properties:{
+          from:{type:'string',pattern:'^#[0-9a-fA-F]{6}$'},to:{type:'string',pattern:'^#[0-9a-fA-F]{6}$'},angle:finiteNumber(0,360),
+        }},
+        nodes:{type:'array',minItems:2,maxItems:48,items:{
+          type:'object',additionalProperties:false,required:['x','y'],
+          properties:{x:finiteNumber(0,1000),y:finiteNumber(0,1000),in:handle,out:handle},
+        }},
+      },
+    }},
+  },
+};
+
+export function readGeneratedDrawing(raw:unknown):VectorGraphic{
+  if(typeof raw!=='string'||raw.length>250000)throw new Error('Return one bounded JSON drawing.');
+  const doc=validateVectorGraphic(JSON.parse(raw));
+  if(!doc.paths.some(p=>(p.closed&&(p.fill!=='none'||p.gradient))||(p.stroke!=='none'&&p.width>0))){
+    throw new Error('At least one path must have visible paint.');
+  }
+  const anchors=doc.paths.flatMap(p=>p.nodes);
+  const box=(key:'x'|'y')=>Math.max(...anchors.map(n=>n[key]))-Math.min(...anchors.map(n=>n[key]));
+  if(Math.max(box('x'),box('y'))<18)throw new Error('The graphic must occupy a meaningful area of the canvas.');
+  return doc;
+}
+
 export async function generateVectorGraphic(prompt:string, model:string, signal:AbortSignal):Promise<VectorGraphic>{
   if(!prompt.trim()||prompt.length>3000||!model.trim()||model.length>120) throw new Error('Enter a drawing description and the name of an installed local model.');
   const normalized=model.trim();
@@ -101,13 +134,54 @@ export async function generateVectorGraphic(prompt:string, model:string, signal:
   if(!local || typeof local.size!=='number' || !Number.isFinite(local.size) || local.size<10000000 || local.remote_model || local.remote_host){
     throw new Error('Install the model weights on this computer first. Cloud models are not used.');
   }
-  const response=await fetch('http://localhost:11434/api/chat',{method:'POST',credentials:'omit',redirect:'error',signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({model:exact,format:'json',stream:false,options:{temperature:0.3,num_predict:6000},messages:[{role:'system',content:VECTOR_SYSTEM_PROMPT},{role:'user',content:prompt.trim()}]})}).catch((e:unknown)=>{
-    if(signal.aborted) throw e;
-    throw new Error('KinoCraft could not reach local Ollama. Start it and allow this app origin in OLLAMA_ORIGINS. No cloud service was used.');
-  });
-  if(!response.ok) throw new Error('Local model request failed (HTTP '+response.status+'). Check the installed model name.');
-  const result=await response.json() as {message?:{content?:string}};
-  const raw=result.message?.content;
-  if(typeof raw!=='string'||raw.length>250000) throw new Error('The local model did not return a usable vector drawing.');
-  try{return validateVectorGraphic(JSON.parse(raw));}catch{throw new Error('The model returned invalid geometry. Try again with a more specific description.');}
+  for(let attempt=0;attempt<2;attempt++){
+    const response=await fetch('http://localhost:11434/api/chat',{method:'POST',credentials:'omit',redirect:'error',signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({
+      model:exact,format:VECTOR_OUTPUT_SCHEMA,stream:false,options:{temperature:attempt?.15:.35,num_predict:8000},
+      messages:[{role:'system',content:VECTOR_SYSTEM_PROMPT+(attempt?'\nYour last drawing was invalid or effectively empty. Return valid complete geometry, paint visible parts, and occupy the canvas.':'')},{role:'user',content:prompt.trim()}],
+    })}).catch((e:unknown)=>{
+      if(signal.aborted) throw e;
+      throw new Error('KinoCraft could not reach local Ollama. Start it and allow this app origin in OLLAMA_ORIGINS. No cloud service was used.');
+    });
+    if(!response.ok) throw new Error('Local model request failed (HTTP '+response.status+'). Check the installed model name.');
+    const result=await response.json() as {message?:{content?:string}};
+    try{return readGeneratedDrawing(result.message?.content);}catch{
+      if(attempt)throw new Error('The model did not return a visible, editable drawing. Try a more specific description or another installed model.');
+    }
+  }
+  throw new Error('No drawing returned.');
+}
+
+type XY=[number,number];
+const lerpPoint=(a:XY,b:XY,t:number):XY=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+
+/** Insert an anchor by splitting a segment without changing the visible curve. */
+export function splitVectorSegment(path:VectorPath, index:number, t=.5):VectorPath{
+  const {nodes,closed}=path;
+  if(!Number.isInteger(index)||index<0||index>=nodes.length-Number(!closed)||nodes.length>=48||
+    !Number.isFinite(t)||t<=0||t>=1)return path;
+  const end=(index+1)%nodes.length,a=nodes[index],b=nodes[end];
+  const aPos:XY=[a.x,a.y], bPos:XY=[b.x,b.y];
+  const result=nodes.slice();
+  if(!a.out&&!b.in){
+    const [x,y]=lerpPoint(aPos,bPos,t);
+    result.splice(index+1,0,{x,y});
+  }else{
+    const c=a.out??aPos,d=b.in??bPos;
+    const p=lerpPoint(aPos,c,t),q=lerpPoint(c,d,t),r=lerpPoint(d,bPos,t);
+    const left=lerpPoint(p,q,t),right=lerpPoint(q,r,t);
+    const [x,y]=lerpPoint(left,right,t);
+    if(x<0||x>1000||y<0||y>1000)return path;
+    result[index]={...a,out:p};
+    result[end]={...b,in:r};
+    result.splice(index+1,0,{x,y,in:left,out:right});
+  }
+  return {...path,nodes:result};
+}
+
+export function moveVectorPath(graphic:VectorGraphic,index:number,direction:-1|1):VectorGraphic{
+  const dest=index+direction;
+  if(!Number.isInteger(index)||index<0||index>=graphic.paths.length||dest<0||dest>=graphic.paths.length)return graphic;
+  const paths=graphic.paths.slice();
+  [paths[dest],paths[index]]=[paths[index],paths[dest]];
+  return {...graphic,paths};
 }
