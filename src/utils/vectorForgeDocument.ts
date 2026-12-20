@@ -57,6 +57,7 @@ function checkGraphic(value:unknown):VectorGraphic{
      const entry=object(raw,['kind','enabled','gradient','opacity'],'stack gradient');
      checkGradient(entry.gradient);
     }else if(kind==='fill')object(raw,['kind','enabled','color','opacity'],'stack fill');
+    else if(kind==='pattern')object(raw,['kind','enabled','pattern','opacity'],'stack pattern');
     else if(kind==='stroke'){
      const entry=object(raw,['kind','enabled','stroke','width','strokeStyle'],'stack stroke');
      if(entry.strokeStyle!==undefined)checkStrokeStyle(entry.strokeStyle);

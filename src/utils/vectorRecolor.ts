@@ -56,6 +56,10 @@ function mapPath(path:RecolorPath,paint:(value:string)=>string):RecolorPath{
         const gradient=mapGradient(entry.gradient,paint);
         return gradient===entry.gradient?entry:{...entry,gradient};
       }
+      if(entry.kind==='pattern'){
+        const foreground=paint(entry.pattern.foreground),background=paint(entry.pattern.background);
+        return foreground===entry.pattern.foreground&&background===entry.pattern.background?entry:{...entry,pattern:{...entry.pattern,foreground,background}};
+      }
       if(entry.kind==='stroke'){
         const stroke=paint(entry.stroke);return stroke===entry.stroke?entry:{...entry,stroke};
       }

@@ -1,13 +1,15 @@
+import {validateVectorPattern,vectorPatternSvg,type VectorPattern,type VectorPatternOrigin} from './vectorPattern';
 import { editableVectorGradient, validateVectorGradient, vectorGradientSvg, type VectorGradient } from './vectorGradient';
 import { validateVectorStroke, vectorStrokeAttributes, vectorStrokeProps, vectorStrokeVisible, type VectorStrokeStyle } from './vectorStroke';
 
 export const MAX_VECTOR_PAINTS = 6;
-type Layer = {index:number; props:import('react').SVGProps<SVGPathElement>; paint:VectorPaintEntry; gradientId?:string};
+type Layer = {index:number; props:import('react').SVGProps<SVGPathElement>; paint:VectorPaintEntry; gradientId?:string; patternId?:string};
 
 type Common = { enabled?:false };
 export type VectorPaintEntry =
   | Common & {kind:'fill'; color:string; opacity?:number}
   | Common & {kind:'gradient'; gradient:VectorGradient; opacity?:number}
+  | Common & {kind:'pattern'; pattern:VectorPattern; opacity?:number}
   | Common & {kind:'stroke'; stroke:string; width:number; strokeStyle?:VectorStrokeStyle};
 
 type LegacyPaint = {
@@ -30,13 +32,14 @@ export function validateVectorPaintStack(value:unknown):VectorPaintEntry[] {
     const p=entry as Record<string,unknown>;
     if(p.enabled!==undefined&&typeof p.enabled!=='boolean')throw new Error('Invalid paint visibility.');
     const state=p.enabled===false?{enabled:false as const}:{};
-    const allowed=['kind','enabled',...(p.kind==='fill'?['color','opacity']:p.kind==='gradient'?['gradient','opacity']:['stroke','width','strokeStyle'])];
+    const allowed=['kind','enabled',...(p.kind==='fill'?['color','opacity']:p.kind==='gradient'?['gradient','opacity']:p.kind==='pattern'?['pattern','opacity']:['stroke','width','strokeStyle'])];
     if(Object.keys(p).some(key=>!allowed.includes(key)))throw new Error('Unknown field in vector paint.');
     if(p.kind==='stroke')return {...state,kind:'stroke',stroke:color(p.stroke),width:number(p.width,0,80,'stroke width'),
       ...(p.strokeStyle===undefined?{}:{strokeStyle:validateVectorStroke(p.strokeStyle)})};
     const opacity=p.opacity===undefined?{}:{opacity:number(p.opacity,0,1,'opacity')};
     if(p.kind==='fill')return {...state,...opacity,kind:'fill',color:color(p.color)};
     if(p.kind==='gradient')return {...state,...opacity,kind:'gradient',gradient:validateVectorGradient(p.gradient)};
+    if(p.kind==='pattern')return {...state,...opacity,kind:'pattern',pattern:validateVectorPattern(p.pattern)};
     throw new Error('Unknown vector paint type.');
   });
 }
@@ -69,18 +72,20 @@ export function vectorPaintDefinition(entries:readonly VectorPaintEntry[],closed
     if(!closed||(entry.opacity??1)===0)return [];
     if(entry.kind==='gradient'&&editableVectorGradient(entry.gradient).stops.every(stop=>stop.opacity===0))return [];
     const gradientId=`${id}-paint-${index}`;
-    return [{index,props:{fill:entry.kind==='fill'?entry.color:`url(#${gradientId})`,stroke:'none',fillOpacity:entry.opacity},
-      paint:entry,...(entry.kind==='gradient'?{gradientId}:{})}];
+    const patternId=`${id}-pattern-${index}`;
+    return [{index,props:{fill:entry.kind==='fill'?entry.color:`url(#${entry.kind==='pattern'?patternId:gradientId})`,stroke:'none',fillOpacity:entry.opacity},
+      paint:entry,...(entry.kind==='gradient'?{gradientId}:entry.kind==='pattern'?{patternId}:{})}];
   });
 }
 
 /** Receives geometry only from Vector Forge's validated pathData. */
-export function vectorPaintStackSvg(entries:readonly VectorPaintEntry[],closed:boolean,id:string,d:string,fillRule?:'evenodd'|'nonzero'):string{
+export function vectorPaintStackSvg(entries:readonly VectorPaintEntry[],closed:boolean,id:string,d:string,fillRule?:'evenodd'|'nonzero',origin?:VectorPatternOrigin):string{
   if(!/^[MLCZ\d\s.eE+\-]*$/.test(d))throw new Error('Invalid Vector Forge geometry.');
   if(fillRule!==undefined&&fillRule!=='evenodd'&&fillRule!=='nonzero')throw new Error('Invalid vector paint fill rule.');
   const layers=vectorPaintDefinition(entries,closed,id);
-  const gradients=layers.flatMap(layer=>layer.paint.kind==='gradient'?[vectorGradientSvg(layer.paint.gradient,layer.gradientId!)]:[]).join('');
-  return `<g>${gradients?`<defs>${gradients}</defs>`:''}${layers.map(layer=>layer.paint.kind==='stroke'?
+  const defs=layers.flatMap(layer=>layer.paint.kind==='gradient'?[vectorGradientSvg(layer.paint.gradient,layer.gradientId!)]:
+    layer.paint.kind==='pattern'?[vectorPatternSvg(layer.paint.pattern,layer.patternId!,origin)]:[]).join('');
+  return `<g>${defs?`<defs>${defs}</defs>`:''}${layers.map(layer=>layer.paint.kind==='stroke'?
     `<path d="${d}" fill="none" ${vectorStrokeAttributes(layer.paint)}/>`:
     `<path d="${d}" fill="${layer.props.fill}" stroke="none"${fillRule?` fill-rule="${fillRule}"`:''}${layer.paint.opacity===undefined?'':` fill-opacity="${layer.paint.opacity}"`}/>`).join('')}</g>`;
 }

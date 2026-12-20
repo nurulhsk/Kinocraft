@@ -1,3 +1,5 @@
+import {DEFAULT_VECTOR_PATTERN} from '../utils/vectorPattern';
+import {VectorPatternControls} from './VectorPatternControls';
 import {useState} from 'react';
 import {MAX_VECTOR_PAINTS,moveVectorPaint,type VectorPaintEntry} from '../utils/vectorPaintStack';
 import {VectorGradientControls} from './VectorGradientControls';
@@ -15,7 +17,7 @@ export function VectorPaintStackControls({stack,closed,onChange}:{
   function add(kind:VectorPaintEntry['kind']){
     if(stack.length>=MAX_VECTOR_PAINTS||(kind!=='stroke'&&!closed))return;
     const next:VectorPaintEntry=kind==='fill'?{kind:'fill',color:'#1f766c'}:kind==='gradient'?
-      {kind:'gradient',gradient:{from:'#1f766c',to:'#0d263f',angle:90}}:{kind:'stroke',stroke:'#66e0c2',width:6};
+      {kind:'gradient',gradient:{from:'#1f766c',to:'#0d263f',angle:90}}:kind==='pattern'?{kind:'pattern',pattern:{...DEFAULT_VECTOR_PATTERN}}:{kind:'stroke',stroke:'#66e0c2',width:6};
     onChange([...stack,next]);
   }
   return <fieldset className="space-y-2">
@@ -37,7 +39,7 @@ export function VectorPaintStackControls({stack,closed,onChange}:{
           <VectorStrokeControls width={p.width} style={p.strokeStyle} onChange={strokeStyle=>change(index,{...p,strokeStyle})}/>
         </>:<>
           {p.kind==='fill'?<label>Fill color <input type="color" value={p.color} onChange={e=>change(index,{...p,color:e.target.value})}/></label>:
-            <VectorGradientControls gradient={p.gradient} onChange={gradient=>change(index,{...p,gradient})}/>}
+            p.kind==='gradient'?<VectorGradientControls gradient={p.gradient} onChange={gradient=>change(index,{...p,gradient})}/>:<VectorPatternControls pattern={p.pattern} onChange={pattern=>change(index,{...p,pattern})}/>}
           <label>Fill opacity <input type="range" min={0} max={100} value={Math.round((p.opacity??1)*100)}
             onChange={e=>change(index,{...p,opacity:Number(e.target.value)/100})}/><output>{Math.round((p.opacity??1)*100)}%</output></label>
         </>}
@@ -46,6 +48,7 @@ export function VectorPaintStackControls({stack,closed,onChange}:{
     <div className="flex flex-wrap gap-2">
       <button type="button" disabled={!closed||stack.length>=MAX_VECTOR_PAINTS} onClick={()=>add('fill')}>Add solid fill</button>
       <button type="button" disabled={!closed||stack.length>=MAX_VECTOR_PAINTS} onClick={()=>add('gradient')}>Add gradient fill</button>
+      <button type="button" disabled={!closed||stack.length>=MAX_VECTOR_PAINTS} onClick={()=>add('pattern')}>Add pattern fill</button>
       <button type="button" disabled={stack.length>=MAX_VECTOR_PAINTS} onClick={()=>add('stroke')}>Add stroke</button>
     </div>
   </fieldset>;

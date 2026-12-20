@@ -121,7 +121,7 @@ export function vectorSvg(graphic:VectorGraphic):string {
   const isolate=visible.some(({path:p})=>p.appearance?.blendMode!==undefined);
   const paths=visible.map(({path:p,index:i})=>{
    if(onlyMask(p,i))return '';
-   const paint=p.paintStack?'<g'+clipAttribute(i)+'>'+title(p.name)+vectorPaintStackSvg(p.paintStack,p.closed,`g${i}-stack`,pathData(p),p.fillRule)+'</g>':`<path d="${pathData(p)}" fill="${p.gradient?`url(#g${i})`:p.fill}" ${vectorStrokeAttributes(p)}${fillRuleAttribute(p)}${clipAttribute(i)}>${title(p.name)}</path>`;
+   const paint=p.paintStack?'<g'+clipAttribute(i)+'>'+title(p.name)+vectorPaintStackSvg(p.paintStack,p.closed,`g${i}-stack`,pathData(p),p.fillRule,p.nodes[0])+'</g>':`<path d="${pathData(p)}" fill="${p.gradient?`url(#g${i})`:p.fill}" ${vectorStrokeAttributes(p)}${fillRuleAttribute(p)}${clipAttribute(i)}>${title(p.name)}</path>`;
    const effect=vectorPathEffect(p,`effect-${i}`);
    const visual=effect?`<g filter="${effect.filter}">${paint}</g>`:paint;
    return p.appearance?`<g${vectorPathAppearanceAttributes(p.appearance)}>${visual}</g>`:visual;
