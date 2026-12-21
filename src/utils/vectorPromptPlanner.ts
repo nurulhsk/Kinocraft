@@ -718,7 +718,7 @@ function shield(d:Drawing):VectorGenerationContract['parts']{
  d.shadow(310,848,380,36);
  d.path('shield-outer','Shield',outline(0),a.dark,{gradient:grad(a.base,a.dark,110)});
  d.path('shield-inner','Shield / inner field',outline(38),a.base,{gradient:{kind:'radial',centerX:38,centerY:26,radius:92,stops:[{offset:0,color:a.light},{offset:.55,color:a.base},{offset:1,color:a.dark}]}});
- d.path('shield-band','Shield / top band',[{x:322,y:300,out:[420,262]},{x:678,y:300,in:[580,262],out:[672,380]},{x:500,y:452,in:[620,428],out:[380,428]},{x:328,y:380,in:[322,340]}],'#f2e3c8',{gradient:grad('#fdf3dc','#dec39c'),appearance:{opacity:.95}});
+ d.path('shield-band','Shield / top band',[{x:330,y:292,out:[420,262]},{x:670,y:292,in:[580,262],out:[664,348]},{x:500,y:404,in:[606,384],out:[394,384]},{x:336,y:348,in:[332,320]}],'#f2e3c8',{gradient:grad('#fdf3dc','#dec39c'),appearance:{opacity:.95}});
  const star:[number,number][]=[];
  for(let i=0;i<10;i++){const t=-Math.PI/2+i*Math.PI/5,r=i%2?46:112;star.push([500+r*Math.cos(t),560+r*Math.sin(t)]);}
  d.poly('star','Star emblem',star,'#f0bd45',{gradient:grad('#ffe89a','#dd9426',110)});
@@ -778,16 +778,16 @@ function magnifier(d:Drawing):VectorGenerationContract['parts']{
 function key(d:Drawing):VectorGenerationContract['parts']{
  const a=d.brief.accent;
  d.shadow(235,830,530,38);
- d.oval('bow','Key bow',196,268,344,344,'none',{stroke:a.base,width:64});
- d.oval('bow-shade','Key bow / shade',196,268,344,344,'none',{stroke:a.dark,width:64,appearance:{opacity:.18}});
- d.oval('bow-highlight','Key bow / highlight',238,302,120,54,'#ffffff',{appearance:{opacity:.55}});
- d.box('shaft','Key shaft',500,404,344,72,34,a.base,{gradient:grad(a.light,a.base,95)});
- d.box('shaft-groove','Key shaft / groove',540,432,252,15,7,a.dark,{appearance:{opacity:.4}});
- d.box('collar-1','Key collar / 1',522,382,42,116,16,a.dark,{gradient:grad(a.base,a.dark,0)});
- d.box('collar-2','Key collar / 2',588,392,30,96,13,a.dark,{gradient:grad(a.base,a.dark,0),appearance:{opacity:.85}});
+ d.oval('bow','Key bow',150,300,280,280,'none',{stroke:a.base,width:56});
+ d.oval('bow-shade','Key bow / shade',150,300,280,280,'none',{stroke:a.dark,width:56,appearance:{opacity:.18}});
+ d.oval('bow-highlight','Key bow / highlight',190,332,104,46,'#ffffff',{appearance:{opacity:.55}});
+ d.box('shaft','Key shaft',410,404,434,72,34,a.base,{gradient:grad(a.light,a.base,95)});
+ d.box('shaft-groove','Key shaft / groove',470,432,330,15,7,a.dark,{appearance:{opacity:.4}});
+ d.box('collar-1','Key collar / 1',440,382,42,116,16,a.dark,{gradient:grad(a.base,a.dark,0)});
+ d.box('collar-2','Key collar / 2',506,392,30,96,13,a.dark,{gradient:grad(a.base,a.dark,0),appearance:{opacity:.85}});
  d.poly('tooth-1','Key tooth / 1',[[716,476],[782,476],[782,596],[716,596]],a.base,{gradient:grad(a.light,a.base,100)});
  d.poly('tooth-2','Key tooth / 2',[[796,476],[844,476],[844,556],[796,556]],a.dark,{gradient:grad(a.base,a.dark,100)});
- d.box('shine','Key shaft / shine',556,414,230,16,8,'#ffffff',{appearance:{opacity:.55}});
+ d.box('shine','Key shaft / shine',480,414,320,16,8,'#ffffff',{appearance:{opacity:.55}});
  [[252,196,30],[806,300,24]].forEach(([x,y,r],i)=>d.poly('sparkle-'+i,'Sparkle / '+(i+1),[[x,y-r],[x+r*.24,y-r*.24],[x+r,y],[x+r*.24,y+r*.24],[x,y+r],[x-r*.24,y+r*.24],[x-r,y],[x-r*.24,y-r*.24]],'#e8bd62',{gradient:grad('#ffe9a8','#c99634')}));
  d.oval('dot','Key / dot',742,646,26,26,a.light,{appearance:{opacity:.85}});
  return [{name:'Key bow',minPaths:3,colors:[a.base],minSpan:320},{name:'Key shaft',minPaths:3},{name:'Key tooth',minPaths:2},{name:'Key collar',minPaths:2}];
@@ -908,7 +908,7 @@ const variantSky:Record<VectorSceneVariant,[string,string,string]>={ // sky top,
  day:['#9fd3ec','#eef7ee','#f0bd45'],night:['#101c33','#2c4066','#f2ecd8'],
  sunset:['#7a5aa0','#f6b26b','#ffdf9e'],monsoon:['#6d8798','#c3d2d8','#d8e2e6'],
  festive:['#8fd0ee','#fdf3d8','#f0bd45'],minimal:['#e6e1d4','#f7f4ec','#d9c9a8']};
-export function planVectorBackground(kind:VectorBackgroundKind,variant:VectorSceneVariant):VectorDrawingDirection{
+export function planVectorBackground(kind:VectorBackgroundKind,variant:VectorSceneVariant,options:{celestial?:boolean}={}):VectorDrawingDirection{
  const v:VectorSceneVariant=kind==='night'?'night':kind==='space'&&(variant==='day'||variant==='minimal')?'night':variant;
  const [top,bottom,celestial]=variantSky[v];
  const brief:Brief={subject:'sun',accent:palette(celestial),shadow:false,modern:false,prompt:kind+' background'};
@@ -922,7 +922,9 @@ export function planVectorBackground(kind:VectorBackgroundKind,variant:VectorSce
   d.path('bg-planet','Background land / planet',[{x:60,y:1000},{x:60,y:880,out:[320,800]},{x:680,y:880,in:[500,820],out:[830,830]},{x:940,y:900,in:[900,870]},{x:940,y:1000}],'#3d6a9c',{gradient:grad('#7fb2d8','#2c4f78',95)});
   d.path('bg-planet-glow','Background land / planet glow',[{x:60,y:884,out:[320,804]},{x:680,y:884,in:[500,824],out:[830,834]},{x:940,y:904,in:[900,874],out:[820,884]},{x:500,y:884,in:[700,856],out:[300,856]},{x:120,y:900,in:[90,892]}],'#bfe6ff',{appearance:{opacity:.5}});
  }else{
-  if(dark){
+  if(options.celestial===false){
+   // The celestial body is a staged subject; do not draw a second one.
+  }else if(dark){
    d.oval('bg-moon','Background celestial / moon',742,96,128,128,celestial,{gradient:grad('#ffffff',celestial,120)});
    d.oval('bg-moon-shade','Background celestial / moon shade',782,84,112,112,top,{appearance:{opacity:.85}});
    [[150,140,22],[330,90,16],[540,160,19],[880,300,15]].forEach(([x,y,r],i)=>
@@ -962,7 +964,7 @@ export function planVectorBackground(kind:VectorBackgroundKind,variant:VectorSce
   flagColors.forEach((c,i)=>{const x=150+i*170,y=104+Math.sin(i/4*Math.PI)*36;
    d.poly('bg-flag-'+i,'Background bunting / flag '+(i+1),[[x,y],[x+76,y+8],[x+38,y+76]],c,{gradient:grad('#ffffff',c,110)});});
  }
- const parts:VectorGenerationContract['parts'][number][]=[{name:'Background sky',minPaths:1},...(kind==='space'?[]:[{name:'Background celestial',minPaths:1}])];
+ const parts:VectorGenerationContract['parts'][number][]=[{name:'Background sky',minPaths:1},...(kind==='space'||options.celestial===false?[]:[{name:'Background celestial',minPaths:1}])];
  if(kind==='space')parts.push({name:'Background stars',minPaths:3},{name:'Background land',minPaths:2});
  else{
   parts.push({name:'Background clouds',minPaths:2});
@@ -1031,21 +1033,20 @@ export function composeVectorScenePlan(input:{
    slot:{x:0,y:0,width:40,height:40},zIndex:10+index,zone};
  });
  const sky=plans.filter(p=>p.zone==='sky'),main=plans.filter(p=>p.zone!=='sky');
- const placeRow=(row:VectorSceneSubjectPlan[],top:number,height:number)=>{
+ const placeRow=(row:VectorSceneSubjectPlan[],baseline:number,maxHeight:number)=>{
   if(!row.length)return;
-  const weights=row.map(p=>wideSubjects.has(p.subject)?1.35:p.subject==='person'?0.62:1);
-  const total=weights.reduce((n,w)=>n+w,0),gap=2,usable=96-gap*(row.length-1);
-  let x=2;
+  const weights=row.map(p=>wideSubjects.has(p.subject)?1.3:p.subject==='person'?0.8:1);
+  const total=weights.reduce((n,w)=>n+w,0),gap=1.5,usable=97-gap*(row.length-1);
+  let x=1.5;
   row.forEach((plan,i)=>{
-   const width=Math.min(62,usable*weights[i]/total);
-   const h=height*(wideSubjects.has(plan.subject)?0.92:1);
-   plan.slot={x:Number(x.toFixed(2)),y:Number((top+height-h).toFixed(2)),width:Number(width.toFixed(2)),height:Number(h.toFixed(2))};
+   const width=Math.min(maxHeight,usable*weights[i]/total);
+   plan.slot={x:Number(x.toFixed(2)),y:Number((baseline-width).toFixed(2)),width:Number(width.toFixed(2)),height:Number(width.toFixed(2))};
    x+=width+gap;
   });
  };
- if(sky.length&&main.length){placeRow(sky,2,34);placeRow(main,34,60);}
- else if(sky.length)placeRow(sky,10,62);
- else placeRow(main,16,78);
+ if(sky.length&&main.length){placeRow(sky,40,38);placeRow(main,97,58);}
+ else if(sky.length)placeRow(sky,72,64);
+ else placeRow(main,97,72);
  // Self-repair: shrink slots until pairwise overlap is sane (max 3 passes).
  for(let pass=0;pass<3;pass++){
   let worst=0;
@@ -1064,7 +1065,7 @@ export function composeVectorScenePlan(input:{
    plan.slot.y=Number((bottom-plan.slot.height).toFixed(2));
   }
  }
- return {variant:input.variant,background:{kind:input.background,direction:planVectorBackground(input.background,input.variant)},subjects:plans};
+ return {variant:input.variant,background:{kind:input.background,direction:planVectorBackground(input.background,input.variant,{celestial:!subjects.some(entry=>entry.subject==='sun')})},subjects:plans};
 }
 export interface VectorSceneQuality{ok:boolean;issues:string[];totalPaths:number;maxGraphicPaths:number}
 /** In-engine quality self-check: budgets, bounds, overlap and contrast.
@@ -1100,11 +1101,14 @@ export function assessVectorSceneQuality(scene:{
  }
  const luminance=(hex:string)=>{const [r,g,b]=rgbOf(hex);return (0.2126*r+0.7152*g+0.0722*b)/255;};
  const skyPath=scene.backgroundGraphic.paths.find(p=>p.name==='Background sky');
- const skyLum=skyPath&&skyPath.fill!=='none'?luminance(skyPath.fill):0.5;
+ const skyColors=skyPath?.gradient&&'stops' in skyPath.gradient?skyPath.gradient.stops.map(stop=>stop.color)
+  :skyPath?.gradient?[skyPath.gradient.from,skyPath.gradient.to]
+  :skyPath&&skyPath.fill!=='none'?[skyPath.fill]:['#808080'];
+ const skyLums=skyColors.map(luminance),skyLum=skyLums.reduce((n,v)=>n+v,0)/skyLums.length;
  for(const subject of scene.subjects){
   const fills=subject.graphic.paths.map(p=>p.fill).filter(f=>f&&f!=='none'&&/^#/.test(f));
   if(!fills.length)continue;
-  const separated=fills.filter(f=>Math.abs(luminance(f)-skyLum)>=0.16).length/fills.length;
+  const separated=fills.filter(f=>Math.abs(luminance(f)-skyLum)>=0.16||skyLums.some(bg=>Math.abs(luminance(f)-bg)>=0.3)).length/fills.length;
   if(separated<0.3)issues.push(subject.subject+' has too little contrast against the background');
  }
  return {ok:issues.length===0,issues,totalPaths,maxGraphicPaths};

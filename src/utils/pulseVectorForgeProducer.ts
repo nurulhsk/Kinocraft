@@ -384,7 +384,7 @@ export function directPulseVectorScene(request: PulseVectorForgeRequest): PulseV
   const plan = composeVectorScenePlan({
     subjects: expanded.map(entry => ({
       subject: entry.subject,
-      prompt: `A polished detailed ${(entry.accent ?? accent) ? (entry.accent ?? accent) + ' ' : ''}${entry.subject}`,
+      prompt: `A polished detailed ${entry.accent ? entry.accent + ' ' : ''}${entry.subject}`,
     })),
     background: background.kind,
     variant,
