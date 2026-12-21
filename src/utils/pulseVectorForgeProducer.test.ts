@@ -1,0 +1,86 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { directPulseVectorGraphic, pulseVectorForgeElements } from './pulseVectorForgeProducer';
+import { compileVectorForgeDirection, vectorDirectionManifest } from './vectorDirectedDrawing';
+import { buildOfflinePlans, compileOfflineScenes } from './offlineDirector';
+
+test('PulseCut directs Vector Forge from a caption with addressable animated parts', () => {
+  const production = directPulseVectorGraphic({
+    caption: 'The rocket launches toward the satellite in orbit.',
+    durationSec: 5,
+    accentColor: '#B6DCA0',
+  });
+  assert.ok(production);
+  assert.equal(production.subject, 'satellite'); // specific subject wins deterministically
+  assert.ok(production.graphic.paths.length >= 14);
+  assert.ok(production.manifest.length >= 3);
+  // Every manifest layer owns real paths, back-to-front, with timing intent.
+  const owned = production.manifest.flatMap(entry => entry.pathIds);
+  assert.equal(new Set(owned).size, owned.length);
+  assert.ok(owned.every(id => production.graphic.paths.some(path => path.pathId === id)));
+  assert.deepEqual(production.manifest.map(entry => entry.zIndex), [...production.manifest.map(entry => entry.zIndex)].sort((a, b) => a - b));
+  for (const entry of production.manifest) {
+    assert.ok(entry.bounds.right > entry.bounds.left && entry.bounds.bottom > entry.bounds.top);
+    assert.ok(entry.animation);
+    assert.ok((entry.animation.delaySec ?? 0) >= 0 && (entry.animation.delaySec ?? 0) < 5);
+  }
+  assert.deepEqual(production.direction.timing, { startSec: 0, durationSec: 5 });
+  assert.deepEqual(production.direction.palette, ['#b6dca0']);
+  // The issued direction is executable through the contract, deterministically.
+  assert.deepEqual(compileVectorForgeDirection(production.direction).graphic, production.graphic);
+  assert.deepEqual(vectorDirectionManifest(production.direction, production.graphic), production.manifest);
+  assert.deepEqual(
+    directPulseVectorGraphic({ caption: 'The rocket launches toward the satellite in orbit.', durationSec: 5, accentColor: '#B6DCA0' }),
+    production,
+  );
+});
+
+test('producer honestly declines captions with no supported subject', () => {
+  assert.equal(directPulseVectorGraphic({ caption: 'Humanity has forgotten its purpose.', durationSec: 4 }), null);
+  assert.equal(directPulseVectorGraphic({ caption: '', durationSec: 4 }), null);
+  assert.equal(directPulseVectorGraphic({ caption: 'A camera appears.', durationSec: 0 }), null);
+});
+
+test('Bengali caption subjects are directed too', () => {
+  const production = directPulseVectorGraphic({ caption: 'রকেট মহাকাশে উড়ে যায়।', durationSec: 4 });
+  assert.ok(production);
+  assert.equal(production.subject, 'rocket');
+  assert.ok(production.manifest.some(entry => entry.animation?.loop === 'pulse')); // exhaust flame lives
+});
+
+test('part elements are independent editable scene layers on directed timing', () => {
+  const production = directPulseVectorGraphic({ caption: 'A camera records the moment.', durationSec: 6, accentColor: '#81D9F4' });
+  assert.ok(production);
+  const elements = pulseVectorForgeElements(production, { x: 61, y: 18, width: 34, height: 58 }, 'scene-1', 2);
+  assert.equal(elements.length, production.manifest.length);
+  assert.equal(new Set(elements.map(element => element.id)).size, elements.length);
+  for (const [index, element] of elements.entries()) {
+    assert.equal(element.type, 'image');
+    assert.equal(element.diagram, true);
+    assert.ok(element.vectorGraphic && element.vectorGraphic.paths.length >= 1);
+    assert.match(element.imageUrl ?? '', /^data:image\/svg\+xml/);
+    assert.equal(element.zIndex, 2 + index);
+    assert.deepEqual(element.clipWindow, { start: 0, end: 6 });
+    assert.ok(element.delay >= 0 && element.delay < 6);
+    assert.ok((element.animDuration ?? 0) >= 0.2 && (element.animDuration ?? 0) <= 2.5);
+  }
+  // Layers are staggered, not one flat whole-element entrance.
+  assert.ok(new Set(elements.map(element => element.delay)).size > 1);
+});
+
+test('offline director wiring is additive: off by default, layered when enabled', () => {
+  const blueprints = [{ index: 0, caption: 'The rocket launches into space.', durationSec: 5, sceneSeed: 1, headline: 'Rocket' }] as unknown as Parameters<typeof buildOfflinePlans>[0];
+  const plans = buildOfflinePlans(blueprints, 'documentary');
+  const plain = compileOfflineScenes(blueprints, plans, 'documentary', false);
+  assert.ok(!plain[0].elements.some(element => element.label.startsWith('Vector Forge /')));
+  const directed = compileOfflineScenes(blueprints, plans, 'documentary', false, { vectorForgeGraphics: true });
+  const layers = directed[0].elements.filter(element => element.label.startsWith('Vector Forge /'));
+  assert.ok(layers.length >= 3);
+  assert.ok(layers.every(element => element.vectorGraphic && element.imageUrl));
+  assert.equal(directed[0].caption, plain[0].caption);
+  assert.equal(directed[0].duration, plain[0].duration);
+  // Unsupported captions keep the existing treatment even when enabled.
+  const abstract = [{ index: 0, caption: 'Humanity has forgotten its purpose.', durationSec: 5, sceneSeed: 2, headline: 'Purpose' }] as unknown as Parameters<typeof buildOfflinePlans>[0];
+  const abstractScenes = compileOfflineScenes(abstract, buildOfflinePlans(abstract, 'documentary'), 'documentary', false, { vectorForgeGraphics: true });
+  assert.ok(!abstractScenes[0].elements.some(element => element.label.startsWith('Vector Forge /')));
+});

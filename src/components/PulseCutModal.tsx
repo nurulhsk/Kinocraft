@@ -645,7 +645,7 @@ export function PulseCutModal({
 
     const generationAnalysis = analysis;
     const generationPlans = buildOfflinePlans(generationAnalysis.segments, visualStyle);
-    let scenes = processScene ? [processScene] : compileOfflineScenes(generationAnalysis.segments,generationPlans,visualStyle,false);
+    let scenes = processScene ? [processScene] : compileOfflineScenes(generationAnalysis.segments,generationPlans,visualStyle,false,{vectorForgeGraphics:true});
     if (!processScene && subtitleCues.length) {
       const spans = cueSceneSpans(subtitleCues, profile.durationSec);
       if(scenes.length!==spans.length)throw Error('Scene count does not match the subtitle timing. Existing timeline was not changed.');

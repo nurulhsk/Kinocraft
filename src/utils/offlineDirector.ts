@@ -2,6 +2,7 @@ import type { CanvasElement, Scene, VoiceoverVisualStyle } from '../types/studio
 import type { SceneSegmentBlueprint } from './voiceoverEngine';
 import type { SmartDirectedScenePlan } from './smartDirectorEngine';
 import { autoScoreSceneFoley } from './kinetiFoley';
+import { directPulseVectorGraphic, pulseVectorForgeElements } from './pulseVectorForgeProducer';
 
 // Only literal transcript facts are used. No guessed numerical datasets or semantic API calls.
 const themes = {
@@ -64,7 +65,7 @@ export function buildOfflinePlans(blueprints: readonly SceneSegmentBlueprint[], 
   });
 }
 
-export function compileOfflineScenes(blueprints: readonly SceneSegmentBlueprint[], plans: readonly SmartDirectedScenePlan[], style: VoiceoverVisualStyle, foley: boolean): Scene[] {
+export function compileOfflineScenes(blueprints: readonly SceneSegmentBlueprint[], plans: readonly SmartDirectedScenePlan[], style: VoiceoverVisualStyle, foley: boolean, options: { vectorForgeGraphics?: boolean } = {}): Scene[] {
   if (plans.length !== blueprints.length) throw new Error('Offline storyboard is out of sync.');
   const theme = themes[style];
   const uid = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
@@ -97,8 +98,20 @@ export function compileOfflineScenes(blueprints: readonly SceneSegmentBlueprint[
       add('body','Narration context',7,50,86,30,{text:clip(plan.caption,160),fontSize:28,delay:late});
     } else {
       const flip = i % 2 === 1;
-      if (plan.lucideIconName) add('vector-icon','Topic illustration',flip?7:67,25,26,40,{lucideIconName:plan.lucideIconName,color:theme.accent,animation:'zoom-in'});
-      add('heading','Narration excerpt',plan.lucideIconName && flip?39:7,23,plan.lucideIconName?54:86,52,{text:clip(plan.caption,100),fontSize:34,animation:'slide-up',delay:late});
+      // PulseCut -> Vector Forge: when enabled and the caption literally names a
+      // supported subject, Vector Forge draws a layered illustrated graphic and
+      // each directed part becomes its own animatable scene layer. Otherwise the
+      // existing topic-icon treatment stands, unchanged.
+      const production = options.vectorForgeGraphics
+        ? directPulseVectorGraphic({caption:plan.caption,durationSec:bp.durationSec,accentColor:theme.accent})
+        : null;
+      if (production) {
+        elements.push(...pulseVectorForgeElements(production,{x:flip?5:61,y:18,width:34,height:58},id,elements.length));
+        add('heading','Narration excerpt',flip?45:7,23,48,52,{text:clip(plan.caption,100),fontSize:34,animation:'slide-up',delay:late});
+      } else {
+        if (plan.lucideIconName) add('vector-icon','Topic illustration',flip?7:67,25,26,40,{lucideIconName:plan.lucideIconName,color:theme.accent,animation:'zoom-in'});
+        add('heading','Narration excerpt',plan.lucideIconName && flip?39:7,23,plan.lucideIconName?54:86,52,{text:clip(plan.caption,100),fontSize:34,animation:'slide-up',delay:late});
+      }
     }
     const scene:Scene = {id,title:clip(plan.caption,45),duration:bp.durationSec,backgroundType:'solid',backgroundColor:theme.background,transition:'cut',caption:bp.caption,elements};
     return foley ? {...scene,elements:autoScoreSceneFoley(scene)} : scene;

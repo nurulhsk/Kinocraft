@@ -1,0 +1,251 @@
+import type { CanvasElement, EntranceAnimation, LoopAnimation } from '../types/studio';
+import { generatedArtworkFootprint } from './vectorComposition';
+import {
+  compileVectorForgeDirection,
+  vectorDirectionManifest,
+  type VectorAnimationIntent,
+  type VectorDrawingDirection,
+  type VectorLayerManifestEntry,
+  type VectorPartDirection,
+  type VectorPartRole,
+} from './vectorDirectedDrawing';
+import { vectorDataUrl, type VectorGraphic, type VectorPath } from './vectorForge';
+import { planVectorPrompt } from './vectorPromptPlanner';
+
+/**
+ * PulseCut -> Vector Forge producer.
+ *
+ * PulseCut decides, from a scene caption, whether a layered illustrated graphic
+ * belongs in the scene and exactly what it should be; Vector Forge executes the
+ * direction deterministically offline. No external AI model or API is involved:
+ * subject detection is a bounded keyword grammar over the caption (English plus
+ * the Bengali/Hindi topic words the offline director already recognises), and
+ * drawing is the offline procedural planner. When no supported subject is
+ * literally present, the producer returns null and the caller keeps its
+ * existing treatment — it never substitutes an unrelated illustration.
+ */
+
+export interface PulseVectorForgeRequest {
+  caption: string;
+  /** Scene duration in seconds; part animation timing is scaled to fit. */
+  durationSec: number;
+  /** Scene accent as #rrggbb; becomes the artwork's main accent when valid. */
+  accentColor?: string;
+  /** Scene-relative start of the graphic, seconds. Defaults to 0. */
+  startSec?: number;
+}
+
+export interface PulseVectorForgeProduction {
+  subject: string;
+  /** The exact instruction PulseCut issued to Vector Forge. */
+  direction: VectorDrawingDirection;
+  graphic: VectorGraphic;
+  /** Addressable layers, back-to-front, each with animation/timing intent. */
+  manifest: readonly VectorLayerManifestEntry[];
+}
+
+/** Caption keyword -> planner subject phrase. Ordered specific-first so that,
+ * for example, "light bulb" wins over "light" and "wall clock" over "clock".
+ * Subjects the planner cannot draw yet simply fail planning and yield null. */
+const SUBJECTS: readonly { subject: string; rx: RegExp }[] = [
+  { subject: 'light bulb', rx: /\b(light ?bulb|bulb|idea)\b|বাল্ব|बल्ब/iu },
+  { subject: 'wall clock', rx: /\b(clock|time|hour|minute|deadline|schedule)\b|ঘড়ি|সময়|घड़ी|समय/iu },
+  { subject: 'potted plant', rx: /\b(plant|plants|seedling|sapling|growth|grow|growing)\b|গাছ|চারা|पौधा/iu },
+  { subject: 'camera', rx: /\b(camera|photograph|photography|photo|lens)\b|ক্যামেরা|ছবি|कैमरा|तस्वीर/iu },
+  { subject: 'satellite', rx: /\b(satellite|orbit|orbital)\b|উপগ্রহ|उपग्रह/iu },
+  { subject: 'rocket', rx: /\b(rocket|spaceship|spacecraft|launch|space)\b|রকেট|মহাকাশ|रॉकेट|अंतरिक्ष/iu },
+  { subject: 'tree', rx: /\b(tree|trees|forest|forests|deforestation|jungle)\b|বন|জঙ্গল|जंगल|पेड़/iu },
+  { subject: 'mountain', rx: /\b(mountain|mountains|peak|peaks|hill|hills|himalaya\w*)\b|পাহাড়|পর্বত|पहाड़|पर्वत/iu },
+  { subject: 'river', rx: /\b(river|rivers|stream|waterfall)\b|নদী|নদ|नदी/iu },
+  { subject: 'ocean wave', rx: /\b(ocean|sea|wave|waves|tide|coast|beach)\b|সমুদ্র|ঢেউ|समुद्र|लहर/iu },
+  { subject: 'sun', rx: /\b(sun|sunlight|solar|sunrise|sunset|daylight)\b|সূর্য|রোদ|सूर्य|धूप/iu },
+  { subject: 'rain cloud', rx: /\b(rain|raining|cloud|clouds|storm|monsoon|weather)\b|বৃষ্টি|মেঘ|ঝড়|बारिश|बादल|तूफान/iu },
+  { subject: 'city skyline', rx: /\b(city|cities|urban|skyline|skyscraper|buildings?)\b|শহর|নগর|शहर|इमारत/iu },
+  { subject: 'house', rx: /\b(house|houses|home|homes|housing|village)\b|বাড়ি|ঘর|গ্রাম|घर|गाँव/iu },
+  { subject: 'bridge', rx: /\b(bridge|bridges)\b|সেতু|पुल/iu },
+  { subject: 'factory', rx: /\b(factory|factories|industrial|industry|manufacturing|plant workers?)\b|কারখানা|शिल्प|कारखाना/iu },
+  { subject: 'farm', rx: /\b(farm|farms|farmer|farmers|agriculture|crop|crops|field|fields)\b|কৃষি|ফসল|মাঠ|किसान|फसल|खेत/iu },
+  { subject: 'car', rx: /\b(car|cars|vehicle|vehicles|traffic|road|roads)\b|গাড়ি|রাস্তা|गाड़ी|सड़क/iu },
+  { subject: 'train', rx: /\b(train|trains|railway|rail|station)\b|ট্রেন|রেল|ट्रेन|रेल/iu },
+  { subject: 'boat', rx: /\b(boat|boats|ship|ships|ferry|sail\w*)\b|নৌকা|জাহাজ|नाव|जहाज/iu },
+  { subject: 'airplane', rx: /\b(airplane|aeroplane|plane|flight|flights|airport|aviation)\b|বিমান|हवाई|विमान/iu },
+  { subject: 'book', rx: /\b(book|books|reading|library|education|school|students?|learn\w*)\b|বই|শিক্ষা|স্কুল|किताब|शिक्षा|स्कूल/iu },
+  { subject: 'smartphone', rx: /\b(smartphone|phone|mobile|app|apps)\b|ফোন|मोबाइल|फ़ोन/iu },
+  { subject: 'laptop', rx: /\b(laptop|computer|computers|software|internet|technology|digital|network)\b|কম্পিউটার|প্রযুক্তি|कंप्यूटर|तकनीक/iu },
+  { subject: 'coin', rx: /\b(money|coin|coins|cost|price|profit|wealth|tax|budget|income)\b|টাকা|অর্থ|লাভ|पैसा|धन|लाभ/iu },
+  { subject: 'bar chart', rx: /\b(chart|graph|data|statistics|percent\w*|growth rate|market|economy|economic)\b|তথ্য|বাজার|অর্থনীতি|डेटा|बाज़ार|अर्थव्यवस्था/iu },
+  { subject: 'heart', rx: /\b(heart|health|hospital|patients?|disease|medical|doctor)\b|হৃদয়|স্বাস্থ্য|হাসপাতাল|दिल|स्वास्थ्य|अस्पताल/iu },
+  { subject: 'brain', rx: /\b(brain|mind|memory|thinking|intelligence|psychology)\b|মস্তিষ্ক|মন|दिमाग|मन/iu },
+  { subject: 'globe', rx: /\b(globe|earth|world|global|planet|countries|country|climate)\b|পৃথিবী|বিশ্ব|দেশ|जलवायु|दुनिया|देश|पृथ्वी/iu },
+  { subject: 'gear', rx: /\b(gear|gears|machine|machines|mechanism|engine|engineering)\b|যন্ত্র|मशीन|इंजन/iu },
+  { subject: 'shield', rx: /\b(shield|security|protect\w*|safety|defen[cs]e)\b|নিরাপত্তা|সুরক্ষা|सुरक्षा|रक्षा/iu },
+  { subject: 'speech bubble', rx: /\b(speech|talk|talking|conversation|voice|language|story|stories)\b|কথা|ভাষা|গল্প|बात|भाषा|कहानी/iu },
+  { subject: 'map pin', rx: /\b(map|location|place|places|region|district|destination)\b|মানচিত্র|জায়গা|এলাকা|नक्शा|जगह|क्षेत्र/iu },
+  { subject: 'magnifying glass', rx: /\b(search|searching|research|study|studies|discover\w*|investigat\w*)\b|গবেষণা|খোঁজ|शोध|खोज/iu },
+  { subject: 'key', rx: /\b(key|keys|unlock\w*|access|password)\b|চাবি|चाबी/iu },
+  { subject: 'trophy', rx: /\b(trophy|win|wins|winning|champion|award|success|victory)\b|জয়|সাফল্য|जीत|सफलता/iu },
+  { subject: 'person', rx: /\b(person|people|human|humans|man|woman|men|women|worker|workers|community|communities)\b|মানুষ|লোক|সমাজ|लोग|समाज|इंसान/iu },
+];
+
+const hex = /^#[\da-f]{6}$/i;
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+
+function roleFor(name: string): VectorPartRole {
+  const key = name.toLowerCase();
+  if (/shadow/.test(key)) return 'shadow';
+  if (/glass|highlight|glint|reflection|shine|glow/.test(key)) return 'highlight';
+  if (/flame|filament|hand|marker|band|accent|indicator|light/.test(key)) return 'accent';
+  if (/body|frame|face|pot|foliage|panel|dish|housing/.test(key)) return 'subject';
+  return 'detail';
+}
+
+function animationFor(name: string, role: VectorPartRole, index: number, count: number, durationSec: number): VectorAnimationIntent {
+  const entrance = clamp(durationSec * 0.35, 0.45, 1.4);
+  const delaySec = count <= 1 ? 0 : (entrance * 0.55 * index) / (count - 1);
+  const key = name.toLowerCase();
+  const base = { delaySec: Number(delaySec.toFixed(3)), durationSec: Number(clamp(entrance * 0.7, 0.3, 1).toFixed(3)), easing: 'ease-out' as const };
+  if (role === 'shadow') return { ...base, kind: 'fade', delaySec: 0 };
+  if (/flame|glow|filament/.test(key)) return { ...base, kind: 'pop', loop: 'pulse' };
+  if (/glass|highlight|glint|reflection|shine/.test(key)) return { ...base, kind: 'fade', loop: 'shimmer' };
+  if (/foliage|leaf|leaves|wave|cloud/.test(key)) return { ...base, kind: 'rise', loop: 'sway' };
+  if (/hand|marker|dial|gear/.test(key)) return { ...base, kind: 'rotate-in' };
+  if (role === 'subject') return { ...base, kind: 'rise' };
+  if (role === 'accent') return { ...base, kind: 'pop', easing: 'spring' };
+  return { ...base, kind: 'fade' };
+}
+
+function paletteOfPaths(paths: readonly VectorPath[]): string[] {
+  const colors: string[] = [];
+  const add = (color: string | undefined) => {
+    if (color && hex.test(color) && !colors.includes(color.toLowerCase()) && colors.length < 6) colors.push(color.toLowerCase());
+  };
+  for (const path of paths) {
+    add(path.fill);
+    if (path.gradient && 'stops' in path.gradient) for (const stop of path.gradient.stops) add(stop.color);
+    else if (path.gradient) { add(path.gradient.from); add(path.gradient.to); }
+    add(path.stroke);
+  }
+  return colors;
+}
+
+const slug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'part';
+
+/**
+ * Direct Vector Forge to draw the illustrated graphic for one scene caption.
+ * Returns null when the caption names no supported subject — the existing
+ * scene treatment then stands, unchanged.
+ */
+export function directPulseVectorGraphic(request: PulseVectorForgeRequest): PulseVectorForgeProduction | null {
+  const caption = typeof request.caption === 'string' ? request.caption.trim() : '';
+  if (!caption || !(request.durationSec > 0)) return null;
+  const match = SUBJECTS.find(entry => entry.rx.test(caption));
+  if (!match) return null;
+  const accent = request.accentColor && hex.test(request.accentColor) ? request.accentColor.toLowerCase() : undefined;
+  const prompt = `A polished detailed ${accent ? accent + ' ' : ''}${match.subject}`;
+  let planned: VectorDrawingDirection;
+  try {
+    planned = planVectorPrompt(prompt);
+  } catch {
+    return null; // Planner cannot draw this subject yet; never substitute.
+  }
+  const graphic = compileVectorForgeDirection(planned).graphic;
+  const requirementNames = (planned.requirements?.parts ?? []).map(part => part.name);
+  const names = [...new Set([
+    ...(graphic.paths.some(path => path.name === 'Ground shadow') ? ['Ground shadow'] : []),
+    ...requirementNames,
+  ])];
+  if (!names.length) return null;
+  const parts: VectorPartDirection[] = names.map((name, index) => {
+    const key = name.normalize('NFC').toLowerCase();
+    const owned = graphic.paths.filter(path => {
+      const pathName = path.name.normalize('NFC').trim().toLowerCase();
+      return pathName === key || pathName.startsWith(key + ' / ');
+    });
+    const footprint = generatedArtworkFootprint({ title: graphic.title, paths: owned });
+    const role = roleFor(name);
+    return {
+      id: slug(name),
+      name,
+      role,
+      ...(footprint ? {
+        placement: {
+          left: clamp(footprint.minX - 12, 0, 999),
+          top: clamp(footprint.minY - 12, 0, 999),
+          right: clamp(footprint.maxX + 12, 1, 1000),
+          bottom: clamp(footprint.maxY + 12, 1, 1000),
+        },
+      } : {}),
+      palette: paletteOfPaths(owned),
+      zIndex: index,
+      animation: animationFor(name, role, index, names.length, request.durationSec),
+    };
+  });
+  const startSec = clamp(request.startSec ?? 0, 0, Math.max(0, request.durationSec - 0.1));
+  const direction: VectorDrawingDirection = {
+    ...planned,
+    description: caption,
+    parts,
+    timing: { startSec, durationSec: Number((request.durationSec - startSec).toFixed(3)) },
+    ...(accent ? { palette: [accent] } : {}),
+  };
+  // Recompile through the full contract so the issued direction is proven
+  // executable and every directed part owns real, addressable paths.
+  const compiled = compileVectorForgeDirection(direction).graphic;
+  return { subject: match.subject, direction, graphic: compiled, manifest: vectorDirectionManifest(direction, compiled) };
+}
+
+const ENTRANCE: Record<string, EntranceAnimation> = {
+  none: 'none', fade: 'fade', rise: 'slide-up', fall: 'slide-down',
+  'slide-left': 'slide-left', 'slide-right': 'slide-right', pop: 'pop',
+  'zoom-in': 'zoom-in', 'rotate-in': 'rotate-in', 'draw-on': 'blur-in',
+  float: 'fade', pulse: 'pop', sway: 'fade', 'spin-slow': 'rotate-in', shimmer: 'blur-in',
+};
+
+/**
+ * Turn a production into scene layers: one editable element per directed part,
+ * all sharing the artwork box so the illustration stays registered while every
+ * layer animates on its own PulseCut-directed timing.
+ */
+export function pulseVectorForgeElements(
+  production: PulseVectorForgeProduction,
+  box: { x: number; y: number; width: number; height: number },
+  idPrefix: string,
+  baseZIndex: number,
+): CanvasElement[] {
+  const timing = production.direction.timing;
+  return production.manifest.map((entry, index) => {
+    const owned = production.graphic.paths.filter(path => entry.pathIds.includes(path.pathId ?? ''));
+    const groups = (production.graphic.groups ?? []).filter(group => group.members.every(member => entry.pathIds.includes(member)));
+    const ownedIndices = production.graphic.paths.flatMap((path, pathIndex) => entry.pathIds.includes(path.pathId ?? '') ? [pathIndex] : []);
+    const clips = (production.graphic.clips ?? [])
+      .filter(clip => ownedIndices.includes(clip.target) && ownedIndices.includes(clip.source))
+      .map(clip => ({ ...clip, target: ownedIndices.indexOf(clip.target), source: ownedIndices.indexOf(clip.source) }));
+    const partGraphic: VectorGraphic = {
+      title: `${production.graphic.title} — ${entry.name}`,
+      paths: owned,
+      ...(groups.length ? { groups } : {}),
+      ...(clips.length ? { clips } : {}),
+    };
+    const intent = entry.animation;
+    const loop: LoopAnimation | undefined = intent?.loop && intent.loop !== 'none' ? intent.loop : undefined;
+    return {
+      id: `${idPrefix}-vf-${entry.id}`,
+      type: 'image',
+      label: `Vector Forge / ${entry.name}`,
+      x: box.x, y: box.y, width: box.width, height: box.height,
+      color: entry.palette?.[0] ?? '#F4F6F8',
+      fontSize: 30,
+      opacity: 1,
+      animation: ENTRANCE[intent?.kind ?? 'fade'] ?? 'fade',
+      easing: intent?.easing ?? 'ease-out',
+      animDuration: clamp(intent?.durationSec ?? 0.55, 0.2, 2.5),
+      delay: Number(((timing?.startSec ?? 0) + (intent?.delaySec ?? 0)).toFixed(3)),
+      ...(loop ? { loopAnimation: loop } : {}),
+      ...(timing ? { clipWindow: { start: timing.startSec, end: timing.startSec + timing.durationSec } } : {}),
+      zIndex: baseZIndex + index,
+      vectorGraphic: partGraphic,
+      imageUrl: vectorDataUrl(partGraphic),
+      diagram: true,
+    } satisfies CanvasElement;
+  });
+}
