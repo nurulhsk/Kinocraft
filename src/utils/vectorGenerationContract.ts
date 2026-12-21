@@ -25,7 +25,7 @@ export function freezeVectorGenerationContract(input:VectorGenerationContract):R
   if(!input||!Array.isArray(input.parts)||!input.parts.length||input.parts.length>12)
     throw Error('A vector direction must specify 1–12 required parts.');
   const names=new Set<string>();
-  const parts=input.parts.map(part=>{
+  const parts:VectorPartRequirement[]=input.parts.map(part=>{
     if(!part||typeof part.name!=='string'||!part.name.trim()||part.name.trim().length>80||/[\p{Cc}\p{Cf}]/u.test(part.name))
       throw Error('Each required vector part needs a short name.');
     const name=part.name.trim(),key=normalize(name);
@@ -37,12 +37,12 @@ export function freezeVectorGenerationContract(input:VectorGenerationContract):R
     const region=part.region;
     if(region&&(![region.left,region.top,region.right,region.bottom].every(coordinate)||region.left>=region.right||region.top>=region.bottom))
       throw Error('A vector part region must be a positive rectangle inside the artwork.');
-    if(part.colors&&(!Array.isArray(part.colors)||part.colors.length>8||part.colors.some(c=>typeof c!=='string'||!hex.test(c))))
+    if(part.colors&&(!Array.isArray(part.colors)||part.colors.length>8||part.colors.some((c:string)=>typeof c!=='string'||!hex.test(c))))
       throw Error('Required vector colors must be six-digit hex values.');
     return Object.freeze({name,minPaths,minSpan,...(region?{region:Object.freeze({...region})}:{}),
-      ...(part.colors?{colors:Object.freeze([...new Set(part.colors.map(c=>c.toLowerCase()))])}:{})});
+      ...(part.colors?{colors:Object.freeze([...new Set<string>(part.colors.map((c:string)=>c.toLowerCase()))])}:{})});
   });
-  if(parts.reduce((n,part)=>n+part.minPaths,0)>40)throw Error('Required editable parts exceed the drawing path budget.');
+  if(parts.reduce((n,part)=>n+(part.minPaths??1),0)>40)throw Error('Required editable parts exceed the drawing path budget.');
   return Object.freeze({parts:Object.freeze(parts)});
 }
 
