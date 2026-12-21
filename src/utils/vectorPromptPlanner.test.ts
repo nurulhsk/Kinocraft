@@ -118,3 +118,77 @@ test('composes two new families within the path budget',()=>{
  assert.deepEqual(g,generateOfflineVectorFromPrompt('a green tree next to a red house').graphic);
  assert.throws(()=>generateOfflineVectorFromPrompt('a person next to a teal camera'),/40 editable path limit/);
 });
+
+const phase3Families:[string,string][]=[
+ ['farm','Barn'],['brain','Brain'],['shield','Shield'],['speech bubble','Speech bubble'],
+ ['map pin','Map pin'],['magnifying glass','Lens rim'],['key','Key bow'],['trophy','Trophy cup'],['river','River']
+];
+for(const [subject,part] of phase3Families)test('phase3 family: '+subject,()=>{
+ const prompt='a '+subject,direction=planVectorPrompt(prompt),result=generateOfflineVectorFromPrompt(prompt);
+ assert.ok(result.graphic.paths.length>=14&&result.graphic.paths.length<=20,result.graphic.paths.length+' paths');
+ assert.equal(new Set(result.graphic.paths.map(p=>p.pathId)).size,result.graphic.paths.length);
+ assert.deepEqual(result,generateOfflineVectorFromPrompt(prompt));
+ assert.ok((direction.requirements?.parts.length??0)>=2);
+ for(const required of direction.requirements!.parts)
+  assert.ok(result.graphic.paths.some(p=>p.name===required.name||p.name.startsWith(required.name+' / ')),required.name);
+ assert.ok(result.graphic.paths.some(p=>p.name===part||p.name.startsWith(part+' / ')));
+ assert.notEqual(vectorSvg(result.graphic),vectorSvg(generateOfflineVectorFromPrompt('a purple '+subject).graphic));
+});
+test('phase3 families keep honest rejection and bridge-over-river still works',()=>{
+ for(const prompt of ['a farm with unicorn','a brain without folds','a key and a trophy and a shield and a river and a farm'])
+  assert.throws(()=>generateOfflineVectorFromPrompt(prompt),Error,prompt);
+ assert.equal(generateOfflineVectorFromPrompt('a suspension bridge with cables and towers over a river').graphic.title,'Bridge illustration');
+});
+
+import {planVectorBackground,planVectorScenePrompt,composeVectorScenePlan,applyVectorSceneVariant,assessVectorSceneQuality} from './vectorPromptPlanner';
+import {compileVectorForgeDirection} from './vectorDirectedDrawing';
+test('scene backgrounds compile within budget for every kind and variant',()=>{
+ for(const kind of ['sky','sea','city','night','field','space'] as const)
+  for(const variant of ['day','night','sunset','monsoon','festive','minimal'] as const){
+   const direction=planVectorBackground(kind,variant);
+   const graphic=compileVectorForgeDirection(direction).graphic;
+   assert.ok(graphic.paths.length>=5&&graphic.paths.length<=24,kind+'/'+variant+' '+graphic.paths.length);
+   assert.equal(new Set(graphic.paths.map(p=>p.pathId)).size,graphic.paths.length);
+  }
+});
+test('single prompt stages a composed scene with background, slots and variant',()=>{
+ const plan=planVectorScenePrompt('a boat and a house by the sea at sunset');
+ assert.equal(plan.background.kind,'sea');
+ assert.equal(plan.variant,'sunset');
+ assert.deepEqual(plan.subjects.map(s=>s.subject),['boat','house']);
+ for(const subject of plan.subjects){
+  assert.ok(subject.slot.width>=8&&subject.slot.height>=8);
+  assert.ok(subject.slot.x>=0&&subject.slot.x+subject.slot.width<=102);
+ }
+ assert.deepEqual(plan,planVectorScenePrompt('a boat and a house by the sea at sunset'));
+ const counted=planVectorScenePrompt('two trees and a car in the city at night');
+ assert.deepEqual(counted.subjects.map(s=>s.subject),['tree','tree','car']);
+ assert.equal(counted.background.kind,'city');
+ assert.equal(counted.variant,'night');
+ assert.throws(()=>planVectorScenePrompt('an elephant and a house by the sea'));
+});
+test('variant recolour is deterministic, coherent and geometry-preserving',()=>{
+ const graphic=generateOfflineVectorFromPrompt('a red house').graphic;
+ for(const variant of ['night','sunset','monsoon','festive','minimal'] as const){
+  const recoloured=applyVectorSceneVariant(graphic,variant);
+  assert.deepEqual(recoloured,applyVectorSceneVariant(graphic,variant));
+  assert.notEqual(vectorSvg(recoloured),vectorSvg(graphic));
+  assert.deepEqual(recoloured.paths.map(p=>p.nodes),graphic.paths.map(p=>p.nodes));
+  assert.deepEqual(recoloured.paths.map(p=>p.name),graphic.paths.map(p=>p.name));
+ }
+ assert.equal(applyVectorSceneVariant(graphic,'day'),graphic);
+});
+test('scene quality self-check passes composed scenes and flags broken ones',()=>{
+ const plan=composeVectorScenePlan({
+  subjects:[{subject:'boat',prompt:'a boat'},{subject:'house',prompt:'a house'},{subject:'rain cloud',prompt:'a rain cloud'}],
+  background:'sea',variant:'monsoon'});
+ const quality=assessVectorSceneQuality({
+  backgroundGraphic:compileVectorForgeDirection(plan.background.direction).graphic,
+  subjects:plan.subjects.map(s=>({subject:s.subject,graphic:applyVectorSceneVariant(compileVectorForgeDirection(s.direction).graphic,'monsoon'),slot:s.slot}))});
+ assert.equal(quality.ok,true,quality.issues.join('; '));
+ assert.ok(quality.maxGraphicPaths<=40&&quality.totalPaths<=140);
+ const broken=assessVectorSceneQuality({
+  backgroundGraphic:compileVectorForgeDirection(plan.background.direction).graphic,
+  subjects:[{subject:'boat',graphic:compileVectorForgeDirection(plan.subjects[0].direction).graphic,slot:{x:90,y:90,width:40,height:40}}]});
+ assert.equal(broken.ok,false);
+});

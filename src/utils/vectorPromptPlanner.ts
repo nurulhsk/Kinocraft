@@ -5,7 +5,7 @@ import type {VectorGenerationContract} from './vectorGenerationContract';
 
 // Offline semantic planner. Its procedural component vocabulary is deliberately bounded;
 // unrecognized concepts must fail rather than substitute an unrelated stock illustration.
-type Subject='camera'|'rocket'|'plant'|'clock'|'bulb'|'satellite'|'person'|'tree'|'mountain'|'wave'|'sun'|'cloud'|'city'|'house'|'bridge'|'factory'|'car'|'train'|'boat'|'airplane'|'book'|'smartphone'|'laptop'|'coin'|'chart'|'heart'|'globe'|'gear';
+type Subject='camera'|'rocket'|'plant'|'clock'|'bulb'|'satellite'|'person'|'tree'|'mountain'|'wave'|'sun'|'cloud'|'city'|'house'|'bridge'|'factory'|'car'|'train'|'boat'|'airplane'|'book'|'smartphone'|'laptop'|'coin'|'chart'|'heart'|'globe'|'gear'|'farm'|'brain'|'shield'|'speech'|'pin'|'magnifier'|'key'|'trophy'|'river';
 type Paint=Omit<VectorPath,'name'|'nodes'|'closed'|'contours'|'pathId'|'hidden'|'locked'>;
 type Accent={base:string;light:string;dark:string};
 const colors:Record<string,string>={teal:'#398f91',blue:'#4379c8',red:'#c84b54',green:'#4d9161',purple:'#8c61b7',orange:'#da8946',yellow:'#d3a83c',pink:'#cf7299',black:'#353d4d',white:'#e7e9e6',silver:'#a4b5bd',gold:'#c7a05b'};
@@ -18,7 +18,9 @@ const synonyms:Record<Subject,RegExp>={camera:/\b(camera|photographic camera)\b/
  person:/\b(person|human figure|human|figure|man|woman)\b/i,tree:/\btree\b/i,mountain:/\b(mountain|mountains|mountain peak)\b/i,wave:/\b(ocean wave|sea wave|waves|wave|ocean)\b/i,sun:/\bsun\b/i,cloud:/\b(rain cloud|rainy cloud|storm cloud|cloud with rain)\b/i,
  city:/\b(city skyline|skyline|cityscape|city|buildings|building)\b/i,house:/\b(house|home|cottage)\b/i,bridge:/\bbridge\b/i,factory:/\bfactory\b/i,car:/\b(car|automobile|vehicle)\b/i,train:/\b(train|locomotive)\b/i,
  boat:/\b(boat|sailboat|yacht)\b/i,airplane:/\b(airplane|aeroplane|aircraft|plane|jet)\b/i,book:/\bbook\b/i,smartphone:/\b(smartphone|mobile phone|cellphone|phone)\b/i,laptop:/\b(laptop|notebook computer|computer)\b/i,
- coin:/\b(coins|coin|money)\b/i,chart:/\b(bar chart|bar graph|chart|graph)\b/i,heart:/\bheart\b/i,globe:/\b(globe|planet earth|earth|world)\b/i,gear:/\b(gears|gear|cogwheel|cog)\b/i};
+ coin:/\b(coins|coin|money)\b/i,chart:/\b(bar chart|bar graph|chart|graph)\b/i,heart:/\bheart\b/i,globe:/\b(globe|planet earth|earth|world)\b/i,gear:/\b(gears|gear|cogwheel|cog)\b/i,
+ farm:/\b(farm|farmland|farmhouse|barn)\b/i,brain:/\bbrain\b/i,shield:/\b(shield|crest shield)\b/i,speech:/\b(speech bubble|chat bubble|speech balloon)\b/i,
+ pin:/\b(map pin|location pin|map marker)\b/i,magnifier:/\b(magnifying glass|magnifier)\b/i,key:/\b(key|door key)\b/i,trophy:/\b(trophy|cup trophy|winner cup)\b/i,river:/\b(river|stream)\b/i};
 // Grammar covers subject, palette, style and background. Some detailed named features
 // are inherent in a subject, but unsupported residual clauses are not silently accepted.
 const words=new Set('a an the create make draw design render illustration graphic vector polished professional detailed high quality high-end realistic smooth clean modern vintage retro large big small tall of in with on and style colored colour color transparent background no text editable parts individually all soft shadow without shadows isolated standalone'.split(' '));
@@ -50,14 +52,24 @@ const details:Record<Subject,string[]>={
  chart:'chart graph bar bars rising growth trend data axis axes statistics analytics increasing upward arrow line'.split(' '),
  heart:'heart love health pulse heartbeat ecg medical care beating badge'.split(' '),
  globe:'globe earth world planet continents continent land sea seas map countries country stand meridian'.split(' '),
- gear:'gear gears cog cogwheel teeth tooth mechanical machinery settings engineering rotating machine industrial'.split(' ')
+ gear:'gear gears cog cogwheel teeth tooth mechanical machinery settings engineering rotating machine industrial'.split(' '),
+ farm:'farm farmland farmhouse barn field fields crops crop rows row soil fence fences hay wheat rice paddy harvest rural countryside'.split(' '),
+ brain:'brain mind thinking thought thoughts memory intelligence neural neurons neuron folds fold pink'.split(' '),
+ shield:'shield crest protection protective safety defense defence emblem star border guard'.split(' '),
+ speech:'speech chat bubble balloon talk talking conversation message dots dot tail'.split(' '),
+ pin:'map location pin marker place destination point ring centre center'.split(' '),
+ magnifier:'magnifying glass magnifier lens handle search searching zoom rim reflection'.split(' '),
+ key:'key door golden ring bow teeth tooth shaft unlock lock'.split(' '),
+ trophy:'trophy cup winner winning award champion gold handles handle stem base star laurel'.split(' '),
+ river:'river stream water banks bank flowing flow reeds reed stones stone trees tree hills hill bridge'.split(' ')
 };
 export function interpretVectorPrompt(prompt:string):Brief{
  if(typeof prompt!=='string'||!prompt.trim()||prompt.length>500)throw Error('Enter a short illustration prompt.');
  const normalized=prompt.normalize('NFKC').toLowerCase().replace(/[–—]/g,'-');
  if(/[^a-z0-9#\s.,!?;:'’()-]/i.test(normalized))throw Error('Offline prompt grammar currently accepts English text only.');
- const matched=(Object.keys(synonyms) as Subject[]).filter(s=>synonyms[s].test(normalized));
- if(matched.length!==1)throw Error('Choose a supported subject: camera, rocket, potted plant, clock, light bulb, satellite, person, tree, mountain, ocean wave, sun, rain cloud, city skyline, house, bridge, factory, car, train, boat, airplane, book, smartphone, laptop, coin, bar chart, heart, globe or gear.');
+ let matched=(Object.keys(synonyms) as Subject[]).filter(s=>synonyms[s].test(normalized));
+ if(matched.length===2&&matched.includes('bridge')&&matched.includes('river')&&/\bbridge\b[^.]*\b(?:over|across)\b[^.]*\briver\b/.test(normalized))matched=['bridge'];
+ if(matched.length!==1)throw Error('Choose a supported subject: camera, rocket, potted plant, clock, light bulb, satellite, person, tree, mountain, ocean wave, sun, rain cloud, city skyline, house, bridge, factory, car, train, boat, airplane, book, smartphone, laptop, coin, bar chart, heart, globe, gear, farm, brain, shield, speech bubble, map pin, magnifying glass, key, trophy or river.');
  const subject=matched[0];
  // Do not silently ignore explicit exclusions or arbitrary style requests.
  const residual=normalized.replace(/\b(?:no text|transparent background|without (?:a )?shadow|no shadows?)\b/g,'');
@@ -71,7 +83,7 @@ export function interpretVectorPrompt(prompt:string):Brief{
  const check=residual.replace(/#[0-9a-f]{6}\b/g,'').match(/[a-z]+(?:-[a-z]+)?|\d+/g)??[];
  const unsupported=check.filter(w=>!allowed.has(w));
  if(unsupported.length)throw Error('Unsupported prompt detail: '+[...new Set(unsupported)].slice(0,5).join(', ')+'. No substitute drawing was generated.');
- const defaults:Record<Subject,string>={camera:colors.teal,rocket:colors.red,plant:colors.green,clock:colors.blue,bulb:colors.gold,satellite:colors.blue,person:colors.teal,tree:colors.green,mountain:colors.blue,wave:colors.blue,sun:colors.yellow,cloud:colors.blue,city:colors.blue,house:colors.red,bridge:colors.teal,factory:colors.orange,car:colors.red,train:colors.blue,boat:colors.teal,airplane:colors.blue,book:colors.purple,smartphone:colors.teal,laptop:colors.blue,coin:colors.gold,chart:colors.green,heart:colors.red,globe:colors.blue,gear:colors.teal};
+ const defaults:Record<Subject,string>={camera:colors.teal,rocket:colors.red,plant:colors.green,clock:colors.blue,bulb:colors.gold,satellite:colors.blue,person:colors.teal,tree:colors.green,mountain:colors.blue,wave:colors.blue,sun:colors.yellow,cloud:colors.blue,city:colors.blue,house:colors.red,bridge:colors.teal,factory:colors.orange,car:colors.red,train:colors.blue,boat:colors.teal,airplane:colors.blue,book:colors.purple,smartphone:colors.teal,laptop:colors.blue,coin:colors.gold,chart:colors.green,heart:colors.red,globe:colors.blue,gear:colors.teal,farm:colors.green,brain:colors.pink,shield:colors.blue,speech:colors.teal,pin:colors.red,magnifier:colors.blue,key:colors.gold,trophy:colors.gold,river:colors.blue};
  return {subject,accent:palette(selected[0]??defaults[subject]),shadow:!/(?:without (?:a )?shadow|no shadows?)/.test(normalized),modern:/\bmodern\b/.test(normalized),prompt:prompt.trim()};
 }
 class Drawing {
@@ -269,12 +281,17 @@ function tree(d:Drawing):VectorGenerationContract['parts']{
  d.poly('branch-right','Trunk / branch right',[[508,540],[648,408],[664,426],[514,568]],'#75502f',{gradient:grad('#96683f','#5d3c20',0)});
  d.path('trunk','Trunk',[{x:462,y:838,out:[470,690]},{x:480,y:515},{x:520,y:515},{x:538,y:838,in:[530,690],out:[516,854]},{x:484,y:854,in:[470,850]}],'#7c5233',{gradient:grad('#a06c42','#5a3820',0)});
  d.poly('trunk-shade','Trunk / shade',[[504,545],[520,515],[538,838],[512,842]],'#3f2716',{appearance:{opacity:.35}});
- d.oval('canopy-back-left','Canopy / back left',205,285,300,270,a.dark,{gradient:grad(a.base,a.dark,120)});
- d.oval('canopy-back-right','Canopy / back right',495,285,300,270,a.dark,{gradient:grad(a.base,a.dark,60)});
- d.oval('canopy-top','Canopy / top',350,128,300,282,a.base,{gradient:grad(a.light,a.base,115)});
- d.oval('canopy-left','Canopy / left',235,350,290,252,a.base,{gradient:grad(a.light,a.dark,125)});
- d.oval('canopy-right','Canopy / right',475,350,290,252,a.base,{gradient:grad(a.light,a.dark,55)});
- d.oval('canopy-front','Canopy / front',355,300,290,262,a.light,{gradient:grad(a.light,a.base,110)});
+ const blob=(id:string,name:string,cx:number,cy:number,r:number,fill:string,style:Partial<Paint>={})=>{
+  const pts:VectorNode[]=[];
+  for(let i=0;i<8;i++){const t=i*Math.PI/4,rr=r*(i%2?0.86:1);pts.push({x:cx+rr*Math.cos(t),y:cy+rr*0.88*Math.sin(t)});}
+  d.path(id,name,pts.map((pt,i)=>{const n=pts[(i+1)%8];return {...pt,out:[(pt.x+n.x)/2+(pt.x-cx)*.16,(pt.y+n.y)/2+(pt.y-cy)*.16]};}),fill,style);
+ };
+ blob('canopy-back-left','Canopy / back left',355,420,168,a.dark,{gradient:grad(a.base,a.dark,120)});
+ blob('canopy-back-right','Canopy / back right',645,420,168,a.dark,{gradient:grad(a.base,a.dark,60)});
+ blob('canopy-top','Canopy / top',500,268,168,a.base,{gradient:grad(a.light,a.base,115)});
+ blob('canopy-left','Canopy / left',380,476,158,a.base,{gradient:grad(a.light,a.dark,125)});
+ blob('canopy-right','Canopy / right',620,476,158,a.base,{gradient:grad(a.light,a.dark,55)});
+ blob('canopy-front','Canopy / front',500,430,162,a.light,{gradient:grad(a.light,a.base,110)});
  d.oval('canopy-shade','Canopy / shade',330,468,340,132,a.dark,{appearance:{opacity:.22}});
  d.oval('canopy-highlight-1','Canopy / highlight 1',332,202,92,42,'#ffffff',{appearance:{opacity:.35}});
  d.oval('canopy-highlight-2','Canopy / highlight 2',565,318,72,34,'#ffffff',{appearance:{opacity:.3}});
@@ -322,7 +339,8 @@ function sun(d:Drawing):VectorGenerationContract['parts']{
  for(let i=0;i<8;i++){
   const t=i*Math.PI/4-Math.PI/2,outer=d.brief.modern?282:(i%2?268:304),inner=202,w=.115;
   const p=(r:number,dt:number):[number,number]=>[cx+r*Math.cos(t+dt),cy+r*Math.sin(t+dt)];
-  d.poly('ray-'+i,'Sun ray / '+(i+1),[p(inner,-w),p(outer,0),p(inner,w)],i%2?a.base:a.dark,{gradient:grad(a.light,a.base,Math.round((t*180/Math.PI+90+360)%360))});
+  const [ax,ay]=p(inner,-w),[bx,by]=p(outer,0),[cx2,cy2]=p(inner,w),[mx,my]=p(inner-26,0);
+  d.path('ray-'+i,'Sun ray / '+(i+1),[{x:ax,y:ay,out:p(outer-34,-w*.72)},{x:bx,y:by,in:p(outer-12,-w*.3),out:p(outer-12,w*.3)},{x:cx2,y:cy2,in:p(outer-34,w*.72),out:[mx,my]},{x:mx,y:my,in:[mx,my],out:[ax,ay]}],i%2?a.base:a.dark,{gradient:grad(a.light,a.base,Math.round((t*180/Math.PI+90+360)%360))});
  }
  d.oval('disc','Sun disc',298,258,404,404,a.base,{gradient:{kind:'radial',centerX:36,centerY:32,radius:88,stops:[{offset:0,color:'#fff7d6'},{offset:.45,color:a.light},{offset:1,color:a.base}]}});
  d.oval('disc-inner','Sun disc / inner',344,304,312,312,a.light,{gradient:grad(a.light,a.base,120),appearance:{opacity:.55}});
@@ -439,8 +457,10 @@ function car(d:Drawing):VectorGenerationContract['parts']{
  d.box('taillight','Taillight',150,618,27,36,8,'#b83a3a',{gradient:grad('#e87a6a','#8c2626')});
  d.box('grille','Grille',826,660,31,42,10,'#46566a',{gradient:grad('#71839a','#334254',0)});
  d.box('bumper','Bumper',148,716,704,27,13,'#54687c',{gradient:grad('#8aa0b4','#3d4f63')});
- d.oval('wheel-rear','Wheel / rear',233,663,134,134,'#26313f',{gradient:grad('#4a5a6c','#1a232f',120)});
- d.oval('wheel-front','Wheel / front',638,663,134,134,'#26313f',{gradient:grad('#4a5a6c','#1a232f',120)});
+ d.oval('arch-rear','Car body / rear wheel arch',218,648,164,164,'#22303f',{appearance:{opacity:.9}});
+ d.oval('arch-front','Car body / front wheel arch',623,648,164,164,'#22303f',{appearance:{opacity:.9}});
+ d.oval('wheel-rear','Wheel / rear',233,663,134,134,'#26313f',{gradient:{kind:'radial',centerX:50,centerY:50,radius:52,stops:[{offset:0,color:'#e8f0f4'},{offset:.3,color:'#a9bcc9'},{offset:.42,color:'#2c3a4a'},{offset:.82,color:'#26313f'},{offset:1,color:'#141c26'}]},stroke:'#46566a',width:6});
+ d.oval('wheel-front','Wheel / front',638,663,134,134,'#26313f',{gradient:{kind:'radial',centerX:50,centerY:50,radius:52,stops:[{offset:0,color:'#e8f0f4'},{offset:.3,color:'#a9bcc9'},{offset:.42,color:'#2c3a4a'},{offset:.82,color:'#26313f'},{offset:1,color:'#141c26'}]},stroke:'#46566a',width:6});
  d.oval('hubcap-rear','Wheel / rear hubcap',271,701,58,58,'#c8d6de',{gradient:grad('#f4f8fa','#8aa2b0',120)});
  d.oval('hubcap-front','Wheel / front hubcap',676,701,58,58,'#c8d6de',{gradient:grad('#f4f8fa','#8aa2b0',120)});
  return [{name:'Car body',minPaths:5,colors:[a.base],minSpan:640},{name:'Window',minPaths:2},{name:'Wheel',minPaths:4},{name:'Headlight'}];
@@ -458,7 +478,7 @@ function train(d:Drawing):VectorGenerationContract['parts']{
  d.box('door','Train body / door',606,392,60,240,13,a.dark,{appearance:{opacity:.45}});
  d.box('stripe','Train body / stripe',155,544,690,35,13,'#fdf3dc',{appearance:{opacity:.92}});
  d.oval('headlight','Headlight',790,584,44,44,'#ffe9a8',{gradient:grad('#fffbe0','#e8a94e')});
- [232,452,672].forEach((x,i)=>d.oval('wheel-'+i,'Wheel / '+(i+1),x,663,106,106,'#26313f',{gradient:grad('#4a5a6c','#1a232f',120)}));
+ [232,452,672].forEach((x,i)=>d.oval('wheel-'+i,'Wheel / '+(i+1),x,663,106,106,'#26313f',{gradient:{kind:'radial',centerX:50,centerY:50,radius:52,stops:[{offset:0,color:'#d8e4ea'},{offset:.34,color:'#93a9ba'},{offset:.44,color:'#2c3a4a'},{offset:.82,color:'#26313f'},{offset:1,color:'#141c26'}]},stroke:'#46566a',width:5}));
  [178,458,718].forEach((x,i)=>d.box('sleeper-'+i,'Track / sleeper '+(i+1),x,790,56,36,6,'#7a5a3e',{gradient:grad('#a07a52','#5d4128')}));
  d.box('rail-upper','Track / rail upper',108,776,784,15,7,'#71839a',{gradient:grad('#c2d0da','#54687c')});
  d.box('rail-lower','Track / rail lower',108,812,784,15,7,'#5d7186',{gradient:grad('#a9bcc9','#46566a')});
@@ -654,7 +674,161 @@ function gear(d:Drawing):VectorGenerationContract['parts']{
  d.oval('hub-hole','Hub / centre hole',464,434,72,72,'#f7f2e4',{gradient:grad('#ffffff','#dccdb2',120)});
  return [{name:'Gear tooth',minPaths:8},{name:'Gear ring',minPaths:3,colors:[a.base],minSpan:380},{name:'Hub',minPaths:2},{name:'Small gear',minPaths:2}];
 }
-const composers={camera,rocket,plant,clock,bulb,satellite,person,tree,mountain,wave,sun,cloud,city,house,bridge,factory,car,train,boat,airplane,book,smartphone,laptop,coin,chart,heart,globe,gear};
+function farm(d:Drawing):VectorGenerationContract['parts']{
+ const a=d.brief.accent;
+ d.shadow(165,842,670,38);
+ d.path('field-back','Field / back',[{x:110,y:850},{x:110,y:640,out:[320,596]},{x:560,y:622,in:[440,648],out:[700,592]},{x:890,y:640,in:[800,612]},{x:890,y:850}],a.base,{gradient:grad(a.light,a.base,100)});
+ d.path('field-front','Field / front',[{x:110,y:850},{x:110,y:744,out:[330,712]},{x:560,y:738,in:[450,764],out:[700,710]},{x:890,y:746,in:[800,724]},{x:890,y:850}],a.dark,{gradient:grad(a.base,a.dark,95),appearance:{opacity:.55}});
+ [[250,850,392,648],[500,850,500,640],[750,850,608,648]].forEach(([x1,y1,x2,y2],i)=>
+  d.poly('crop-row-'+i,'Field / crop row '+(i+1),[[x1-26,y1],[x2-9,y2],[x2+9,y2],[x1+26,y1]],'#e8d98a',{gradient:grad('#f6ecc0','#cdb45e'),appearance:{opacity:.8}}));
+ d.box('silo','Silo',662,330,96,316,42,'#b9c8d2',{gradient:grad('#eef4f6','#8aa2b0',0)});
+ d.path('silo-cap','Silo / cap',[{x:656,y:356,out:[676,292]},{x:710,y:272,in:[692,280],out:[728,280]},{x:764,y:356,in:[744,292]}],'#8a5f4a',{gradient:grad('#b07c5c','#6e4630')});
+ d.box('barn','Barn',300,452,330,218,14,'#b3503f',{gradient:grad('#d97a5e','#8c3a2c',100)});
+ d.poly('barn-roof','Barn / roof',[[268,470],[388,356],[542,356],[662,470],[592,470],[542,402],[388,402],[338,470]],'#6e4630',{gradient:grad('#96684a','#54351f')});
+ d.box('barn-door','Barn / door',418,540,94,130,10,'#7e4230',{gradient:grad('#a05a40','#5d2f20')});
+ d.poly('barn-door-cross','Barn / door cross',[[418,540],[512,670],[496,670],[418,556],[418,654],[496,540],[512,540],[434,670],[418,670]],'#f2e3c8',{appearance:{opacity:.9}});
+ d.oval('barn-window','Barn / window',442,452,46,46,'#ffe9a8',{gradient:grad('#fffbe0','#e8a94e'),stroke:'#6e4630',width:6});
+ d.box('fence-rail','Fence / rail',128,700,744,15,7,'#8a5f3a',{gradient:grad('#b07c4c','#684226')});
+ [168,462,756].forEach((x,i)=>d.box('fence-post-'+i,'Fence / post '+(i+1),x,668,24,92,7,'#7a5233',{gradient:grad('#a06c42','#5a3820',0)}));
+ d.oval('hay-bale','Hay bale',716,716,128,96,'#e3c26a',{gradient:grad('#f6e2a0','#c49a3e',115)});
+ d.oval('hay-bale-ring','Hay bale / ring',748,734,64,60,'none',{stroke:'#b98a34',width:7,appearance:{opacity:.7}});
+ return [{name:'Field',minPaths:5,colors:[a.base],minSpan:640},{name:'Barn',minPaths:5,minSpan:300},{name:'Silo',minPaths:2},{name:'Fence',minPaths:4}];
+}
+function brain(d:Drawing):VectorGenerationContract['parts']{
+ const a=d.brief.accent;
+ d.shadow(300,838,400,38);
+ d.path('brain-main','Brain',[{x:500,y:214,out:[430,178],in:[570,178]},{x:352,y:268,in:[386,222],out:[292,300]},{x:288,y:420,in:[282,352],out:[282,486]},{x:372,y:574,in:[318,544],out:[430,606]},{x:500,y:592,in:[462,592],out:[538,592]},{x:628,y:574,in:[570,606],out:[682,544]},{x:712,y:420,in:[718,486],out:[718,352]},{x:648,y:268,in:[708,300],out:[614,222]}],a.base,{gradient:{kind:'radial',centerX:36,centerY:28,radius:90,stops:[{offset:0,color:a.light},{offset:.55,color:a.base},{offset:1,color:a.dark}]}});
+ d.path('brain-right','Brain / right hemisphere',[{x:500,y:214,out:[570,178]},{x:648,y:268,in:[614,222],out:[708,300]},{x:712,y:420,in:[718,352],out:[718,486]},{x:628,y:574,in:[682,544],out:[570,606]},{x:500,y:592}],a.dark,{appearance:{opacity:.22}});
+ d.stroke('brain-centre','Brain / centre fold',[{x:500,y:226},{x:488,y:360},{x:512,y:470},{x:500,y:584}],a.dark,8);
+ const folds:[number,number,number,number][]=[[360,330,448,300],[348,446,442,470],[392,540,466,512],[640,330,552,300],[652,446,558,470],[608,540,534,512]];
+ folds.forEach(([x1,y1,x2,y2],i)=>d.stroke('fold-'+i,'Brain fold / '+(i+1),[{x:x1,y:y1,out:[(x1+x2)/2,y1-34]},{x:x2,y:y2,in:[(x1+x2)/2,y2+30]}],a.dark,9));
+ d.box('stem','Brain stem',466,584,68,104,26,a.dark,{gradient:grad(a.base,a.dark,0)});
+ d.oval('highlight','Brain / highlight',362,262,120,56,'#ffffff',{appearance:{opacity:.5}});
+ [[222,268,34],[792,330,27]].forEach(([x,y,r],i)=>d.poly('sparkle-'+i,'Sparkle / '+(i+1),[[x,y-r],[x+r*.24,y-r*.24],[x+r,y],[x+r*.24,y+r*.24],[x,y+r],[x-r*.24,y+r*.24],[x-r,y],[x-r*.24,y-r*.24]],'#e8bd62',{gradient:grad('#ffe9a8','#c99634')}));
+ [[238,470],[764,512]].forEach(([x,y],i)=>d.oval('dot-'+i,'Brain / dot '+(i+1),x,y,24,24,a.light,{appearance:{opacity:.85}}));
+ return [{name:'Brain',minPaths:4,colors:[a.base],minSpan:380},{name:'Brain fold',minPaths:6},{name:'Brain stem'}];
+}
+function shield(d:Drawing):VectorGenerationContract['parts']{
+ const a=d.brief.accent;
+ const outline=(k:number):VectorNode[]=>[
+  {x:500,y:168+k,in:[500,168+k],out:[500,168+k]},
+  {x:742-k,y:252+k*.4,in:[640-k*.4,208+k*.6],out:[742-k,420]},
+  {x:500,y:826-k,in:[742-k,640],out:[258+k,640]},
+  {x:258+k,y:252+k*.4,in:[258+k,420],out:[360+k*.4,208+k*.6]}];
+ d.shadow(310,848,380,36);
+ d.path('shield-outer','Shield',outline(0),a.dark,{gradient:grad(a.base,a.dark,110)});
+ d.path('shield-inner','Shield / inner field',outline(38),a.base,{gradient:{kind:'radial',centerX:38,centerY:26,radius:92,stops:[{offset:0,color:a.light},{offset:.55,color:a.base},{offset:1,color:a.dark}]}});
+ d.path('shield-band','Shield / top band',[{x:322,y:300,out:[420,262]},{x:678,y:300,in:[580,262],out:[672,380]},{x:500,y:452,in:[620,428],out:[380,428]},{x:328,y:380,in:[322,340]}],'#f2e3c8',{gradient:grad('#fdf3dc','#dec39c'),appearance:{opacity:.95}});
+ const star:[number,number][]=[];
+ for(let i=0;i<10;i++){const t=-Math.PI/2+i*Math.PI/5,r=i%2?46:112;star.push([500+r*Math.cos(t),560+r*Math.sin(t)]);}
+ d.poly('star','Star emblem',star,'#f0bd45',{gradient:grad('#ffe89a','#dd9426',110)});
+ d.path('shield-shade','Shield / shade',[{x:610,y:262,out:[692,330]},{x:690,y:520,in:[700,430],out:[640,660]},{x:540,y:780,in:[600,720],out:[610,620]},{x:628,y:420,in:[636,520],out:[620,330]}],a.dark,{appearance:{opacity:.22}});
+ d.oval('shield-highlight','Shield / highlight',356,300,96,52,'#ffffff',{appearance:{opacity:.45}});
+ [[500,214],[330,300],[670,300],[500,772]].forEach(([x,y],i)=>d.oval('rivet-'+i,'Shield / rivet '+(i+1),x-13,y-13,26,26,'#e8bd62',{gradient:grad('#ffe9a8','#b98a34',120)}));
+ [[252,640],[276,716],[748,640],[724,716]].forEach(([x,y],i)=>d.path('laurel-'+i,'Laurel / leaf '+(i+1),[{x,y,out:[x+(i<2?-38:38),y-16]},{x:x+(i<2?-52:52),y:y-58,in:[x+(i<2?-30:30),y-52],out:[x+(i<2?-14:14),y-30]},{x,y:y-6,in:[x+(i<2?-6:6),y-22]}],'#5f8a5e',{gradient:grad('#93b984','#46684a')}));
+ return [{name:'Shield',minPaths:6,colors:[a.base],minSpan:420},{name:'Star emblem'},{name:'Laurel',minPaths:4}];
+}
+function speech(d:Drawing):VectorGenerationContract['parts']{
+ const a=d.brief.accent;
+ d.shadow(255,842,490,38);
+ d.path('bubble-tail','Speech bubble / tail',[{x:330,y:640},{x:262,y:800,out:[300,760]},{x:452,y:668,in:[396,700]}],a.dark,{gradient:grad(a.base,a.dark,100)});
+ d.box('bubble','Speech bubble',172,196,656,478,96,a.base,{gradient:{kind:'radial',centerX:34,centerY:26,radius:95,stops:[{offset:0,color:a.light},{offset:.55,color:a.base},{offset:1,color:a.dark}]}});
+ d.box('bubble-inner','Speech bubble / inner',206,230,588,410,76,'#ffffff',{gradient:grad('#ffffff','#e8f0f2',110),appearance:{opacity:.92}});
+ d.oval('bubble-highlight','Speech bubble / highlight',252,262,150,58,'#ffffff',{appearance:{opacity:.75}});
+ [342,464,586].forEach((x,i)=>d.oval('dot-'+i,'Message dot / '+(i+1),x,382,72,72,i===1?a.dark:a.base,{gradient:grad(a.light,a.dark,120)}));
+ d.box('bubble-line','Speech bubble / line',322,528,356,26,13,a.light,{appearance:{opacity:.8}});
+ d.path('small-tail','Small bubble / tail',[{x:716,y:742},{x:778,y:842,out:[748,806]},{x:640,y:764,in:[688,786]}],a.light,{gradient:grad(a.light,a.base,100)});
+ d.box('small-bubble','Small bubble',596,646,252,150,62,a.light,{gradient:grad(a.light,a.base,110)});
+ [650,712,774].forEach((x,i)=>d.oval('small-dot-'+i,'Small bubble / dot '+(i+1),x,700,34,34,'#ffffff',{appearance:{opacity:.95}}));
+ [[196,150,30],[826,196,24]].forEach(([x,y,r],i)=>d.poly('sparkle-'+i,'Sparkle / '+(i+1),[[x,y-r],[x+r*.24,y-r*.24],[x+r,y],[x+r*.24,y+r*.24],[x,y+r],[x-r*.24,y+r*.24],[x-r,y],[x-r*.24,y-r*.24]],'#e8bd62',{gradient:grad('#ffe9a8','#c99634')}));
+ return [{name:'Speech bubble',minPaths:4,colors:[a.base],minSpan:580},{name:'Message dot',minPaths:3},{name:'Small bubble',minPaths:4}];
+}
+function pin(d:Drawing):VectorGenerationContract['parts']{
+ const a=d.brief.accent;
+ d.shadow(235,850,530,36);
+ d.box('map','Map',158,238,684,574,42,'#e9e2c8',{gradient:grad('#fdf6dc','#dccfa6',110)});
+ d.poly('map-park','Map / park',[[196,300],[392,272],[452,420],[330,520],[196,470]],'#9dbb8a',{gradient:grad('#c2d8ae','#7ba068',110)});
+ d.path('map-river','Map / river',[{x:158,y:660,out:[320,612]},{x:520,y:668,in:[430,700],out:[640,612]},{x:842,y:646,in:[760,700],out:[842,700]},{x:842,y:812},{x:158,y:812}],'#8fc3d8',{gradient:grad('#c2e2ee','#5d9ab8'),appearance:{opacity:.85}});
+ d.poly('map-road-1','Map / road 1',[[158,560],[842,428],[842,466],[158,606]],'#ffffff',{appearance:{opacity:.9}});
+ d.poly('map-road-2','Map / road 2',[[560,238],[640,812],[596,812],[500,238]],'#ffffff',{appearance:{opacity:.75}});
+ d.oval('pulse-ring','Pulse ring',356,560,288,86,'none',{stroke:a.base,width:9,appearance:{opacity:.45}});
+ d.oval('pulse-ring-inner','Pulse ring / inner',404,578,192,56,'none',{stroke:a.base,width:7,appearance:{opacity:.65}});
+ d.path('pin-body','Map pin',[{x:500,y:628,out:[428,540],in:[572,540]},{x:352,y:372,in:[352,478],out:[352,286]},{x:500,y:196,in:[416,196],out:[584,196]},{x:648,y:372,in:[648,286],out:[648,478]}],a.base,{gradient:{kind:'radial',centerX:36,centerY:28,radius:90,stops:[{offset:0,color:a.light},{offset:.55,color:a.base},{offset:1,color:a.dark}]}});
+ d.oval('pin-hole','Map pin / centre',428,300,144,144,'#ffffff',{gradient:grad('#ffffff','#e2ecf2',120)});
+ d.oval('pin-dot','Map pin / dot',472,344,56,56,a.dark,{gradient:grad(a.base,a.dark,120)});
+ d.oval('pin-highlight','Map pin / highlight',404,252,82,44,'#ffffff',{appearance:{opacity:.6}});
+ [[262,356],[724,330]].forEach(([x,y],i)=>d.oval('marker-'+i,'Map / marker '+(i+1),x,y,30,30,'#e8bd62',{gradient:grad('#ffe9a8','#b98a34',120),stroke:'#ffffff',width:5}));
+ return [{name:'Map pin',minPaths:4,colors:[a.base],minSpan:280},{name:'Map',minPaths:5,minSpan:600},{name:'Pulse ring',minPaths:2}];
+}
+function magnifier(d:Drawing):VectorGenerationContract['parts']{
+ const a=d.brief.accent;
+ d.shadow(255,845,490,38);
+ d.poly('handle','Handle',[[592,600],[668,524],[848,728],[764,812]],'#7a5233',{gradient:grad('#a06c42','#54351f',100)});
+ d.poly('handle-grip','Handle / grip',[[700,618],[764,682],[724,724],[658,658]],a.dark,{gradient:grad(a.base,a.dark,100)});
+ d.oval('rim','Lens rim',168,148,536,536,a.base,{gradient:grad(a.light,a.dark,120)});
+ d.oval('rim-inner','Lens rim / inner',204,184,464,464,a.dark,{gradient:grad(a.base,a.dark,120)});
+ d.oval('glass','Lens glass',228,208,416,416,'#cfeaf2',{gradient:{kind:'radial',centerX:34,centerY:28,radius:90,stops:[{offset:0,color:'#ffffff'},{offset:.45,color:'#d8f0f6'},{offset:1,color:'#8fc3d8'}]}});
+ [[318,452,110],[418,392,170],[518,322,240]].forEach(([x,y,h],i)=>d.box('found-bar-'+i,'Found chart / bar '+(i+1),x,y,62,h,12,a.base,{gradient:grad(a.light,a.base,95),appearance:{opacity:.9}}));
+ d.box('found-axis','Found chart / axis',296,560,300,13,6,'#46566a',{appearance:{opacity:.8}});
+ d.path('reflection','Lens glass / reflection',[{x:292,y:470,out:[306,338]},{x:420,y:248,in:[362,268],out:[438,238]},{x:444,y:276,in:[452,258],out:[386,318]},{x:326,y:478,in:[340,404],out:[312,492]}],'#ffffff',{appearance:{opacity:.6}});
+ d.oval('highlight','Lens glass / highlight',332,282,84,44,'#ffffff',{appearance:{opacity:.75}});
+ [[206,132,28],[742,238,22]].forEach(([x,y,r],i)=>d.poly('sparkle-'+i,'Sparkle / '+(i+1),[[x,y-r],[x+r*.24,y-r*.24],[x+r,y],[x+r*.24,y+r*.24],[x,y+r],[x-r*.24,y+r*.24],[x-r,y],[x-r*.24,y-r*.24]],'#e8bd62',{gradient:grad('#ffe9a8','#c99634')}));
+ return [{name:'Lens rim',minPaths:2,colors:[a.base],minSpan:480},{name:'Lens glass',minPaths:3},{name:'Handle',minPaths:2},{name:'Found chart',minPaths:4}];
+}
+function key(d:Drawing):VectorGenerationContract['parts']{
+ const a=d.brief.accent;
+ d.shadow(235,830,530,38);
+ d.oval('bow','Key bow',196,268,344,344,'none',{stroke:a.base,width:64});
+ d.oval('bow-shade','Key bow / shade',196,268,344,344,'none',{stroke:a.dark,width:64,appearance:{opacity:.18}});
+ d.oval('bow-highlight','Key bow / highlight',238,302,120,54,'#ffffff',{appearance:{opacity:.55}});
+ d.box('shaft','Key shaft',500,404,344,72,34,a.base,{gradient:grad(a.light,a.base,95)});
+ d.box('shaft-groove','Key shaft / groove',540,432,252,15,7,a.dark,{appearance:{opacity:.4}});
+ d.box('collar-1','Key collar / 1',522,382,42,116,16,a.dark,{gradient:grad(a.base,a.dark,0)});
+ d.box('collar-2','Key collar / 2',588,392,30,96,13,a.dark,{gradient:grad(a.base,a.dark,0),appearance:{opacity:.85}});
+ d.poly('tooth-1','Key tooth / 1',[[716,476],[782,476],[782,596],[716,596]],a.base,{gradient:grad(a.light,a.base,100)});
+ d.poly('tooth-2','Key tooth / 2',[[796,476],[844,476],[844,556],[796,556]],a.dark,{gradient:grad(a.base,a.dark,100)});
+ d.box('shine','Key shaft / shine',556,414,230,16,8,'#ffffff',{appearance:{opacity:.55}});
+ [[252,196,30],[806,300,24]].forEach(([x,y,r],i)=>d.poly('sparkle-'+i,'Sparkle / '+(i+1),[[x,y-r],[x+r*.24,y-r*.24],[x+r,y],[x+r*.24,y+r*.24],[x,y+r],[x-r*.24,y+r*.24],[x-r,y],[x-r*.24,y-r*.24]],'#e8bd62',{gradient:grad('#ffe9a8','#c99634')}));
+ d.oval('dot','Key / dot',742,646,26,26,a.light,{appearance:{opacity:.85}});
+ return [{name:'Key bow',minPaths:3,colors:[a.base],minSpan:320},{name:'Key shaft',minPaths:3},{name:'Key tooth',minPaths:2},{name:'Key collar',minPaths:2}];
+}
+function trophy(d:Drawing):VectorGenerationContract['parts']{
+ const a=d.brief.accent;
+ d.shadow(300,852,400,36);
+ d.path('handle-left','Handle / left',[{x:330,y:308,out:[238,322]},{x:252,y:486,in:[228,420],out:[282,528]},{x:386,y:540,in:[330,532]}],'none',{stroke:a.base,width:42});
+ d.path('handle-right','Handle / right',[{x:670,y:308,out:[762,322]},{x:748,y:486,in:[772,420],out:[718,528]},{x:614,y:540,in:[670,532]}],'none',{stroke:a.base,width:42});
+ d.path('cup','Trophy cup',[{x:318,y:238},{x:682,y:238,out:[682,420]},{x:612,y:576,in:[668,520],out:[566,612]},{x:500,y:626,in:[538,620],out:[462,620]},{x:388,y:576,in:[434,612],out:[332,520]},{x:318,y:238,in:[318,420]}],a.base,{gradient:{kind:'radial',centerX:36,centerY:24,radius:95,stops:[{offset:0,color:'#fff3cf'},{offset:.42,color:a.light},{offset:1,color:a.base}]}});
+ d.box('cup-rim','Trophy cup / rim',300,206,400,52,24,a.dark,{gradient:grad(a.base,a.dark,95)});
+ d.path('cup-shade','Trophy cup / shade',[{x:592,y:262,out:[596,420]},{x:540,y:592,in:[576,528],out:[512,612]},{x:500,y:620,out:[540,560]},{x:556,y:420,in:[548,520],out:[562,330]}],a.dark,{appearance:{opacity:.2}});
+ const star:[number,number][]=[];
+ for(let i=0;i<10;i++){const t=-Math.PI/2+i*Math.PI/5,r=i%2?34:84;star.push([500+r*Math.cos(t),412+r*Math.sin(t)]);}
+ d.poly('star','Star emblem',star,'#ffffff',{gradient:grad('#ffffff','#f0d9a0',110),appearance:{opacity:.95}});
+ d.oval('cup-highlight','Trophy cup / highlight',368,292,92,50,'#ffffff',{appearance:{opacity:.55}});
+ d.poly('stem','Trophy stem',[[462,620],[538,620],[560,716],[440,716]],a.dark,{gradient:grad(a.base,a.dark,0)});
+ d.box('base','Trophy base',372,710,256,58,16,a.base,{gradient:grad(a.light,a.base,95)});
+ d.box('base-plate','Trophy base / plate',332,764,336,46,15,'#46566a',{gradient:grad('#71839a','#334254')});
+ [[300,690],[700,690]].forEach(([x,y],i)=>d.path('laurel-'+i,'Laurel / '+(i+1),[{x,y,out:[x+(i?-52:52),y-70]},{x:x+(i?18:-18),y:y-150,in:[x+(i?44:-44),y-128],out:[x+(i?6:-6),y-84]},{x:x+(i?34:-34),y:y-26,in:[x+(i?22:-22),y-58]}],'#5f8a5e',{gradient:grad('#93b984','#46684a')}));
+ [[232,214,30],[772,250,24]].forEach(([x,y,r],i)=>d.poly('sparkle-'+i,'Sparkle / '+(i+1),[[x,y-r],[x+r*.24,y-r*.24],[x+r,y],[x+r*.24,y+r*.24],[x,y+r],[x-r*.24,y+r*.24],[x-r,y],[x-r*.24,y-r*.24]],'#e8bd62',{gradient:grad('#ffe9a8','#c99634')}));
+ return [{name:'Trophy cup',minPaths:4,colors:[a.base],minSpan:340},{name:'Handle',minPaths:2},{name:'Star emblem'},{name:'Trophy base',minPaths:2}];
+}
+function river(d:Drawing):VectorGenerationContract['parts']{
+ const a=d.brief.accent;
+ d.shadow(165,848,670,36);
+ d.path('hill-left','Hill / left',[{x:105,y:700,out:[130,470]},{x:300,y:330,in:[210,380],out:[400,300]},{x:520,y:470,in:[470,380],out:[560,560]},{x:560,y:700}],'#6d9a68',{gradient:grad('#a8c496','#4f7757',110)});
+ d.path('hill-right','Hill / right',[{x:470,y:700,out:[500,500]},{x:650,y:360,in:[570,410],out:[760,330]},{x:895,y:520,in:[850,420],out:[895,600]},{x:895,y:700}],'#5f8a5e',{gradient:grad('#93b984','#46684a',70)});
+ d.oval('cloud-1','Cloud / 1',212,196,216,96,'#ffffff',{gradient:grad('#ffffff','#c9dcea'),appearance:{opacity:.95}});
+ d.oval('cloud-2','Cloud / 2',596,156,256,108,'#ffffff',{gradient:grad('#ffffff','#c9dcea'),appearance:{opacity:.9}});
+ d.path('bank-back','River bank / back',[{x:105,y:856},{x:105,y:668,out:[340,620]},{x:660,y:656,in:[500,690],out:[800,622]},{x:895,y:664,in:[860,640]},{x:895,y:856}],'#7d9471',{gradient:grad('#a8bd93','#5d7a58')});
+ d.path('river-body','River',[{x:408,y:856,out:[430,760]},{x:368,y:700,in:[396,724],out:[330,664]},{x:420,y:606,in:[370,624],out:[486,574]},{x:580,y:856,in:[540,730]}],a.base,{gradient:grad(a.light,a.base,100)});
+ d.path('river-highlight','River / highlight',[{x:452,y:856,out:[466,768]},{x:424,y:708,in:[448,732],out:[402,676]},{x:462,y:624,in:[430,644],out:[500,606]},{x:528,y:856,in:[506,742]}],'#ffffff',{appearance:{opacity:.4}});
+ [[452,742],[500,800]].forEach(([x,y],i)=>d.oval('foam-'+i,'Foam / '+(i+1),x,y,74,24,'#eef8fd',{appearance:{opacity:.9}}));
+ [196,252,742].forEach((x,i)=>d.stroke('reed-'+i,'Reed / '+(i+1),[{x,y:800},{x:x+(i===1?-14:16),y:690}],'#46684a',9));
+ [[300,812],[668,826]].forEach(([x,y],i)=>d.poly('stone-'+i,'Stone / '+(i+1),[[x,y],[x+34,y-30],[x+72,y],[x+50,y+18],[x+18,y+18]],'#8b98a3',{gradient:grad('#c3ced6','#6d7c88')}));
+ d.oval('tree-canopy','Tree / canopy',690,452,150,128,'#5f8a5e',{gradient:grad('#93b984','#46684a',110)});
+ d.poly('tree-trunk','Tree / trunk',[[754,566],[776,566],[782,668],[748,668]],'#7c5233',{gradient:grad('#a06c42','#5a3820',0)});
+ return [{name:'River',minPaths:2,colors:[a.base],minSpan:240},{name:'Hill',minPaths:2,minSpan:520},{name:'River bank'},{name:'Reed',minPaths:3}];
+}
+const composers={camera,rocket,plant,clock,bulb,satellite,person,tree,mountain,wave,sun,cloud,city,house,bridge,factory,car,train,boat,airplane,book,smartphone,laptop,coin,chart,heart,globe,gear,farm,brain,shield,speech,pin,magnifier,key,trophy,river};
 function planSingleVectorPrompt(prompt:string):VectorDrawingDirection{
  const brief=interpretVectorPrompt(prompt),drawing=new Drawing(brief);
  const parts=composers[brief.subject](drawing);
@@ -714,4 +888,254 @@ export function planVectorPrompt(prompt:string):VectorDrawingDirection{
 // coordinates, SVG or hand-authored drawing commands at inference time.
 export function generateOfflineVectorFromPrompt(prompt:string){
  return compileVectorForgeDirection(planVectorPrompt(prompt));
+}
+
+/** ---- Phase 3: staged scene composition (background + composed subjects) ----
+ * A scene is a composition of independently directed graphics: one background
+ * plus 1–4 subjects, each within the existing 40-path editable budget, each
+ * part addressable/animatable. The engine composes, varies and quality-checks
+ * by itself from a single prompt/caption — no human help at generation time. */
+export type VectorSceneVariant='day'|'night'|'sunset'|'monsoon'|'festive'|'minimal';
+export type VectorBackgroundKind='sky'|'sea'|'city'|'night'|'field'|'space';
+export interface VectorSceneSlot{x:number;y:number;width:number;height:number}
+export interface VectorSceneSubjectPlan{subject:string;prompt:string;direction:VectorDrawingDirection;slot:VectorSceneSlot;zIndex:number;zone:'sky'|'main'|'water'}
+export interface VectorScenePlan{
+ variant:VectorSceneVariant;
+ background:{kind:VectorBackgroundKind;direction:VectorDrawingDirection};
+ subjects:VectorSceneSubjectPlan[];
+}
+const variantSky:Record<VectorSceneVariant,[string,string,string]>={ // sky top, sky bottom, celestial
+ day:['#9fd3ec','#eef7ee','#f0bd45'],night:['#101c33','#2c4066','#f2ecd8'],
+ sunset:['#7a5aa0','#f6b26b','#ffdf9e'],monsoon:['#6d8798','#c3d2d8','#d8e2e6'],
+ festive:['#8fd0ee','#fdf3d8','#f0bd45'],minimal:['#e6e1d4','#f7f4ec','#d9c9a8']};
+export function planVectorBackground(kind:VectorBackgroundKind,variant:VectorSceneVariant):VectorDrawingDirection{
+ const v:VectorSceneVariant=kind==='night'?'night':kind==='space'&&(variant==='day'||variant==='minimal')?'night':variant;
+ const [top,bottom,celestial]=variantSky[v];
+ const brief:Brief={subject:'sun',accent:palette(celestial),shadow:false,modern:false,prompt:kind+' background'};
+ const d=new Drawing(brief),dark=v==='night'||kind==='space';
+ d.box('bg-sky','Background sky',0,0,1000,1000,0,top,{gradient:grad(top,bottom,95)});
+ if(kind==='space'){
+  [[180,180,26],[420,120,20],[700,220,30],[860,120,18]].forEach(([x,y,r],i)=>
+   d.poly('bg-star-'+i,'Background stars / '+(i+1),[[x,y-r],[x+r*.24,y-r*.24],[x+r,y],[x+r*.24,y+r*.24],[x,y+r],[x-r*.24,y+r*.24],[x-r,y],[x-r*.24,y-r*.24]],'#ffffff',{appearance:{opacity:.9}}));
+  d.oval('bg-nebula-1','Background sky / nebula 1',120,300,380,180,'#5a4a8c',{appearance:{opacity:.35}});
+  d.oval('bg-nebula-2','Background sky / nebula 2',560,180,360,160,'#2c6a8c',{appearance:{opacity:.3}});
+  d.path('bg-planet','Background land / planet',[{x:60,y:1000},{x:60,y:880,out:[320,800]},{x:680,y:880,in:[500,820],out:[830,830]},{x:940,y:900,in:[900,870]},{x:940,y:1000}],'#3d6a9c',{gradient:grad('#7fb2d8','#2c4f78',95)});
+  d.path('bg-planet-glow','Background land / planet glow',[{x:60,y:884,out:[320,804]},{x:680,y:884,in:[500,824],out:[830,834]},{x:940,y:904,in:[900,874],out:[820,884]},{x:500,y:884,in:[700,856],out:[300,856]},{x:120,y:900,in:[90,892]}],'#bfe6ff',{appearance:{opacity:.5}});
+ }else{
+  if(dark){
+   d.oval('bg-moon','Background celestial / moon',742,96,128,128,celestial,{gradient:grad('#ffffff',celestial,120)});
+   d.oval('bg-moon-shade','Background celestial / moon shade',782,84,112,112,top,{appearance:{opacity:.85}});
+   [[150,140,22],[330,90,16],[540,160,19],[880,300,15]].forEach(([x,y,r],i)=>
+    d.poly('bg-star-'+i,'Background stars / '+(i+1),[[x,y-r],[x+r*.24,y-r*.24],[x+r,y],[x+r*.24,y+r*.24],[x,y+r],[x-r*.24,y+r*.24],[x-r,y],[x-r*.24,y-r*.24]],'#ffffff',{appearance:{opacity:.9}}));
+  }else{
+   d.oval('bg-sun-glow','Background celestial / glow',716,72,220,220,celestial,{appearance:{opacity:.3}});
+   d.oval('bg-sun','Background celestial / sun',762,118,128,128,celestial,{gradient:{kind:'radial',centerX:38,centerY:34,radius:88,stops:[{offset:0,color:'#fff7d6'},{offset:.55,color:celestial},{offset:1,color:mix(celestial,'#c96a2c',.45)}]}});
+  }
+  const cloudFill=dark?'#33465e':v==='monsoon'?'#93a9b8':'#ffffff';
+  d.oval('bg-cloud-1','Background clouds / 1',96,120,300,104,cloudFill,{gradient:grad(cloudFill,mix(cloudFill,'#5d7a94',.35)),appearance:{opacity:.92}});
+  d.oval('bg-cloud-2','Background clouds / 2',420,196,252,88,cloudFill,{gradient:grad(cloudFill,mix(cloudFill,'#5d7a94',.35)),appearance:{opacity:.8}});
+  if(kind==='sea'){
+   d.path('bg-sea','Background water / sea',[{x:0,y:1000},{x:0,y:640,out:[240,600]},{x:520,y:636,in:[380,668],out:[700,600]},{x:1000,y:640,in:[880,668]},{x:1000,y:1000}],dark?'#1d3d5c':'#3d7ca8',{gradient:grad(dark?'#2c587e':'#7fb8d8',dark?'#122a44':'#2c5f84',95)});
+   d.path('bg-sea-foam','Background water / foam',[{x:0,y:652,out:[240,612]},{x:520,y:648,in:[380,680],out:[700,612]},{x:1000,y:652,in:[880,680],out:[820,686]},{x:560,y:682,in:[740,700],out:[380,660]},{x:140,y:690,in:[260,700],out:[60,676]}],'#eef8fd',{appearance:{opacity:.85}});
+   d.box('bg-sea-glint','Background water / glint',700,720,190,16,8,'#ffffff',{appearance:{opacity:.4}});
+  }else if(kind==='city'){
+   const sil=dark?'#1a2a44':'#5d7a94',sil2=dark?'#24365c':'#7d97ad';
+   d.poly('bg-city-back','Background city / back skyline',[[0,1000],[0,560],[90,560],[90,470],[190,470],[190,600],[300,600],[300,430],[410,430],[410,580],[530,580],[530,460],[640,460],[640,610],[760,610],[760,480],[870,480],[870,590],[1000,590],[1000,1000]],sil2,{gradient:grad(sil2,sil,95),appearance:{opacity:.8}});
+   d.poly('bg-city-front','Background city / front skyline',[[0,1000],[0,700],[130,700],[130,610],[260,610],[260,730],[420,730],[420,630],[580,630],[580,740],[730,740],[730,640],[870,640],[870,720],[1000,720],[1000,1000]],sil,{gradient:grad(sil,mix(sil,'#0e1a2c',.5),95)});
+   [[70,760],[330,790],[660,800],[920,780]].forEach(([x,y],i)=>d.box('bg-window-'+i,'Background city / lit window '+(i+1),x,y,30,40,5,dark?'#ffe9a8':'#fdf3dc',{appearance:{opacity:.9}}));
+   d.box('bg-street','Background land / street',0,940,1000,60,0,dark?'#141f33':'#46566a',{gradient:grad('#5d7186','#2c3a4a')});
+  }else if(kind==='field'){
+   d.path('bg-field','Background land / field',[{x:0,y:1000},{x:0,y:620,out:[300,576]},{x:640,y:612,in:[470,646],out:[830,580]},{x:1000,y:622,in:[930,600]},{x:1000,y:1000}],v==='monsoon'?'#5d8560':'#7da86a',{gradient:grad(v==='monsoon'?'#86ad7c':'#a8c496',v==='monsoon'?'#3e6244':'#557a4c',95)});
+   [[220,1000,420,640],[500,1000,500,632],[780,1000,580,640]].forEach(([x1,y1,x2,y2],i)=>
+    d.poly('bg-row-'+i,'Background land / crop row '+(i+1),[[x1-30,y1],[x2-10,y2],[x2+10,y2],[x1+30,y1]],'#e8d98a',{appearance:{opacity:.55}}));
+   d.box('bg-fence','Background land / fence rail',0,700,1000,14,7,'#8a5f3a',{appearance:{opacity:.8}});
+  }else{
+   d.path('bg-hill-back','Background land / back hill',[{x:0,y:1000},{x:0,y:680,out:[220,580]},{x:520,y:660,in:[380,700],out:[700,590]},{x:1000,y:690,in:[880,640]},{x:1000,y:1000}],dark?'#243d33':'#8ab07e',{gradient:grad(dark?'#33544a':'#b2cc9e',dark?'#182a24':'#5f8a5e',95),appearance:{opacity:.9}});
+   d.path('bg-ground','Background land / ground',[{x:0,y:1000},{x:0,y:790,out:[300,742]},{x:640,y:786,in:[470,820],out:[830,748]},{x:1000,y:792,in:[930,770]},{x:1000,y:1000}],dark?'#1c332a':'#6d9a5e',{gradient:grad(dark?'#2c4a3c':'#93b984',dark?'#12241c':'#46684a',95)});
+  }
+ }
+ if(v==='monsoon'){
+  [140,360,580,800].forEach((x,i)=>d.stroke('bg-rain-'+i,'Background rain / streak '+(i+1),[{x,y:250+i*36},{x:x-56,y:430+i*36}],'#cfe6f2',9));
+ }else if(v==='festive'){
+  d.stroke('bg-bunting-string','Background bunting / string',[{x:40,y:60,out:[320,150]},{x:520,y:150,in:[420,168],out:[720,150]},{x:960,y:60,in:[860,120]}],'#7a5233',6);
+  const flagColors=['#c84b54','#e8a94e','#4d9161','#4379c8','#cf7299'];
+  flagColors.forEach((c,i)=>{const x=150+i*170,y=104+Math.sin(i/4*Math.PI)*36;
+   d.poly('bg-flag-'+i,'Background bunting / flag '+(i+1),[[x,y],[x+76,y+8],[x+38,y+76]],c,{gradient:grad('#ffffff',c,110)});});
+ }
+ const parts:VectorGenerationContract['parts'][number][]=[{name:'Background sky',minPaths:1},...(kind==='space'?[]:[{name:'Background celestial',minPaths:1}])];
+ if(kind==='space')parts.push({name:'Background stars',minPaths:3},{name:'Background land',minPaths:2});
+ else{
+  parts.push({name:'Background clouds',minPaths:2});
+  if(kind==='sea')parts.push({name:'Background water',minPaths:2});
+  else if(kind==='city')parts.push({name:'Background city',minPaths:2});
+  else parts.push({name:'Background land',minPaths:2});
+  if(dark)parts.push({name:'Background stars',minPaths:3});
+ }
+ if(v==='monsoon')parts.push({name:'Background rain',minPaths:3});
+ if(v==='festive')parts.push({name:'Background bunting',minPaths:4});
+ return {version:1,title:'Scene background ('+kind+', '+v+')',description:kind+' background in '+v+' light',commands:d.commands,requirements:{parts}};
+}
+const rgbOf=(hex:string):[number,number,number]=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)) as [number,number,number];
+const hexOf=(rgb:number[])=>'#'+rgb.map(n=>Math.max(0,Math.min(255,Math.round(n))).toString(16).padStart(2,'0')).join('');
+export function variantColor(hex:string,variant:VectorSceneVariant):string{
+ if(!/^#[\da-f]{6}$/i.test(hex)||variant==='day')return hex;
+ const [r,g,b]=rgbOf(hex),grey=(r+g+b)/3;
+ const desat=(n:number)=>grey+(n-grey)*.55,sat=(n:number)=>grey+(n-grey)*1.3;
+ const toward=(target:string,n:number,base:number[])=>{const t=rgbOf(target);return hexOf(base.map((v,i)=>v*(1-n)+t[i]*n));};
+ switch(variant){
+  case 'night':return toward('#16233d',.42,[r,g,b].map(desat));
+  case 'sunset':return toward('#e88a4e',.26,[r*1.06,g*.96,b*.82]);
+  case 'monsoon':return toward('#5d7a84',.32,[r,g,b].map(desat));
+  case 'festive':return hexOf([r,g,b].map(sat).map(n=>n*1.05));
+  case 'minimal':return toward('#e8e4da',.52,[r,g,b].map(n=>grey+(n-grey)*.3));
+ }
+}
+/** Recolour a whole graphic coherently for a scene variant. Deterministic;
+ * geometry, names and layer identity are untouched. */
+export function applyVectorSceneVariant(graphic:import('./vectorForge').VectorGraphic,variant:VectorSceneVariant):import('./vectorForge').VectorGraphic{
+ if(variant==='day')return graphic;
+ const c=(hex:string)=>variantColor(hex,variant);
+ const paths=graphic.paths.map(path=>structuredClone(path));
+ for(const path of paths){
+  if(path.fill&&path.fill!=='none')path.fill=c(path.fill);
+  if(path.stroke&&path.stroke!=='none')path.stroke=c(path.stroke);
+  if(path.gradient){
+   if('stops' in path.gradient)path.gradient.stops=path.gradient.stops.map(stop=>({...stop,color:c(stop.color)}));
+   else{path.gradient.from=c(path.gradient.from);path.gradient.to=c(path.gradient.to);}
+  }
+  if(path.paintStack)path.paintStack=path.paintStack.map(layer=>
+   layer.kind==='gradient'?{...layer,gradient:'stops' in layer.gradient?{...layer.gradient,stops:layer.gradient.stops.map(stop=>({...stop,color:c(stop.color)}))}:{...layer.gradient,from:c(layer.gradient.from),to:c(layer.gradient.to)}}
+   :layer.kind==='pattern'?{...layer,pattern:{...layer.pattern,foreground:layer.pattern.foreground==='none'?'none':c(layer.pattern.foreground),background:layer.pattern.background==='none'?'none':c(layer.pattern.background)}}
+   :layer);
+  if(path.shadow)path.shadow={...path.shadow,color:c(path.shadow.color)};
+  if(path.glow)path.glow={...path.glow,color:c(path.glow.color)};
+ }
+ return {...graphic,paths};
+}
+const skySubjects=new Set(['sun','rain cloud','airplane','satellite','rocket']);
+const waterSubjects=new Set(['boat','ocean wave']);
+const wideSubjects=new Set(['city skyline','mountain','bridge','train','factory','globe','farm','river']);
+export const vectorSubjectZone=(subject:string):'sky'|'main'|'water'=>
+ skySubjects.has(subject)?'sky':waterSubjects.has(subject)?'water':'main';
+/** Automatic composition: background + subjects staged by zone with placement,
+ * scale and z-order, then self-checked and repaired (slot shrink) in-engine. */
+export function composeVectorScenePlan(input:{
+ subjects:{subject:string;prompt:string}[];
+ background:VectorBackgroundKind;variant:VectorSceneVariant;
+}):VectorScenePlan{
+ const subjects=input.subjects.slice(0,4);
+ if(!subjects.length)throw Error('A scene needs at least one supported subject.');
+ const plans:VectorSceneSubjectPlan[]=subjects.map((entry,index)=>{
+  const zone=vectorSubjectZone(entry.subject);
+  return {subject:entry.subject,prompt:entry.prompt,direction:planSingleVectorPrompt(entry.prompt),
+   slot:{x:0,y:0,width:40,height:40},zIndex:10+index,zone};
+ });
+ const sky=plans.filter(p=>p.zone==='sky'),main=plans.filter(p=>p.zone!=='sky');
+ const placeRow=(row:VectorSceneSubjectPlan[],top:number,height:number)=>{
+  if(!row.length)return;
+  const weights=row.map(p=>wideSubjects.has(p.subject)?1.35:p.subject==='person'?0.62:1);
+  const total=weights.reduce((n,w)=>n+w,0),gap=2,usable=96-gap*(row.length-1);
+  let x=2;
+  row.forEach((plan,i)=>{
+   const width=Math.min(62,usable*weights[i]/total);
+   const h=height*(wideSubjects.has(plan.subject)?0.92:1);
+   plan.slot={x:Number(x.toFixed(2)),y:Number((top+height-h).toFixed(2)),width:Number(width.toFixed(2)),height:Number(h.toFixed(2))};
+   x+=width+gap;
+  });
+ };
+ if(sky.length&&main.length){placeRow(sky,2,34);placeRow(main,34,60);}
+ else if(sky.length)placeRow(sky,10,62);
+ else placeRow(main,16,78);
+ // Self-repair: shrink slots until pairwise overlap is sane (max 3 passes).
+ for(let pass=0;pass<3;pass++){
+  let worst=0;
+  for(let i=0;i<plans.length;i++)for(let j=i+1;j<plans.length;j++){
+   const a=plans[i].slot,b=plans[j].slot;
+   const ox=Math.max(0,Math.min(a.x+a.width,b.x+b.width)-Math.max(a.x,b.x));
+   const oy=Math.max(0,Math.min(a.y+a.height,b.y+b.height)-Math.max(a.y,b.y));
+   worst=Math.max(worst,(ox*oy)/Math.min(a.width*a.height,b.width*b.height));
+  }
+  if(worst<=0.45)break;
+  for(const plan of plans){
+   const cx=plan.slot.x+plan.slot.width/2,bottom=plan.slot.y+plan.slot.height;
+   plan.slot.width=Number((plan.slot.width*.88).toFixed(2));
+   plan.slot.height=Number((plan.slot.height*.94).toFixed(2));
+   plan.slot.x=Number((cx-plan.slot.width/2).toFixed(2));
+   plan.slot.y=Number((bottom-plan.slot.height).toFixed(2));
+  }
+ }
+ return {variant:input.variant,background:{kind:input.background,direction:planVectorBackground(input.background,input.variant)},subjects:plans};
+}
+export interface VectorSceneQuality{ok:boolean;issues:string[];totalPaths:number;maxGraphicPaths:number}
+/** In-engine quality self-check: budgets, bounds, overlap and contrast.
+ * The engine reports (and compose repairs) its own output; no human check. */
+export function assessVectorSceneQuality(scene:{
+ backgroundGraphic:import('./vectorForge').VectorGraphic;
+ subjects:{subject:string;graphic:import('./vectorForge').VectorGraphic;slot:VectorSceneSlot}[];
+}):VectorSceneQuality{
+ const issues:string[]=[];
+ const graphics=[scene.backgroundGraphic,...scene.subjects.map(s=>s.graphic)];
+ const totalPaths=graphics.reduce((n,g)=>n+g.paths.length,0);
+ const maxGraphicPaths=Math.max(...graphics.map(g=>g.paths.length));
+ if(maxGraphicPaths>40)issues.push('a graphic exceeds the 40-path editable budget');
+ if(totalPaths>140)issues.push('scene path total '+totalPaths+' exceeds the 140 performance budget');
+ const ids=new Set<string>();
+ for(const [index,graphic] of graphics.entries())
+  for(const path of graphic.paths){
+   const key=index+':'+(path.pathId??path.name);
+   if(ids.has(key))issues.push('duplicate path identity '+key);
+   ids.add(key);
+  }
+ for(const subject of scene.subjects){
+  const s=subject.slot;
+  if(s.x<-2||s.y<-2||s.x+s.width>102||s.y+s.height>102)issues.push(subject.subject+' slot leaves the frame');
+  if(s.width<8||s.height<8)issues.push(subject.subject+' slot is too small to read');
+ }
+ for(let i=0;i<scene.subjects.length;i++)for(let j=i+1;j<scene.subjects.length;j++){
+  const a=scene.subjects[i].slot,b=scene.subjects[j].slot;
+  const ox=Math.max(0,Math.min(a.x+a.width,b.x+b.width)-Math.max(a.x,b.x));
+  const oy=Math.max(0,Math.min(a.y+a.height,b.y+b.height)-Math.max(a.y,b.y));
+  if((ox*oy)/Math.min(a.width*a.height,b.width*b.height)>0.62)
+   issues.push(scene.subjects[i].subject+' and '+scene.subjects[j].subject+' overlap too much');
+ }
+ const luminance=(hex:string)=>{const [r,g,b]=rgbOf(hex);return (0.2126*r+0.7152*g+0.0722*b)/255;};
+ const skyPath=scene.backgroundGraphic.paths.find(p=>p.name==='Background sky');
+ const skyLum=skyPath&&skyPath.fill!=='none'?luminance(skyPath.fill):0.5;
+ for(const subject of scene.subjects){
+  const fills=subject.graphic.paths.map(p=>p.fill).filter(f=>f&&f!=='none'&&/^#/.test(f));
+  if(!fills.length)continue;
+  const separated=fills.filter(f=>Math.abs(luminance(f)-skyLum)>=0.16).length/fills.length;
+  if(separated<0.3)issues.push(subject.subject+' has too little contrast against the background');
+ }
+ return {ok:issues.length===0,issues,totalPaths,maxGraphicPaths};
+}
+/** Single-prompt scene grammar (English): subjects joined by "and"/commas,
+ * with optional setting and mood phrases. Unsupported parts throw honestly. */
+export function planVectorScenePrompt(prompt:string):VectorScenePlan{
+ if(typeof prompt!=='string'||!prompt.trim()||prompt.length>500)throw Error('Enter a short scene prompt.');
+ let text=prompt.trim().replace(/\.$/,'');
+ let variant:VectorSceneVariant='day',background:VectorBackgroundKind='sky';
+ const setting:[RegExp,VectorBackgroundKind][]=[
+  [/\b(?:by|on|at) the (?:sea|ocean|coast|beach)\b/i,'sea'],[/\bin the city\b/i,'city'],
+  [/\bin space\b/i,'space'],[/\b(?:in a field|on a farm|in the fields)\b/i,'field'],[/\bat night\b/i,'night']];
+ for(const [rx,kind] of setting)if(rx.test(text)){background=kind;text=text.replace(rx,'');break;}
+ const moods:[RegExp,VectorSceneVariant][]=[
+  [/\b(?:at night|night)\b/i,'night'],[/\b(?:at sunset|at sunrise|sunset|sunrise|dusk|dawn)\b/i,'sunset'],
+  [/\b(?:monsoon|in the rain|rainy)\b/i,'monsoon'],[/\b(?:festive|festival)\b/i,'festive'],[/\bminimal\b/i,'minimal']];
+ for(const [rx,v] of moods)if(rx.test(text)){variant=v;text=text.replace(rx,'');break;}
+ if(background==='night')variant='night';
+ const counts:Record<string,number>={two:2,three:3,four:4};
+ const subjects:{subject:string;prompt:string}[]=[];
+ for(const segment of text.split(/\s+and\s+|,/i).map(s=>s.trim()).filter(Boolean)){
+  const countMatch=segment.match(/\b(two|three|four)\b/i);
+  const single=segment.replace(/\b(two|three|four)\b/i,'')
+   .replace(/\b(trees|houses|boats|cars|mountains|clouds|coins|books|keys|farms|rivers|bridges|factories|cities)\b/gi,
+    w=>({trees:'tree',houses:'house',boats:'boat',cars:'car',mountains:'mountain',clouds:'rain cloud',coins:'coin',books:'book',keys:'key',farms:'farm',rivers:'river',bridges:'bridge',factories:'factory',cities:'city skyline'} as Record<string,string>)[w.toLowerCase()]).trim();
+  const direction=planSingleVectorPrompt(single); // throws honestly on unsupported
+  const subject=direction.title.replace(/ illustration$/,'').toLowerCase();
+  const count=countMatch?counts[countMatch[1].toLowerCase()]:1;
+  for(let i=0;i<count&&subjects.length<4;i++)subjects.push({subject,prompt:single});
+ }
+ if(!subjects.length)throw Error('Choose at least one supported subject for the scene.');
+ return composeVectorScenePlan({subjects,background,variant});
 }
