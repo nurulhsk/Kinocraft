@@ -425,6 +425,7 @@ function detectVariant(caption: string): VectorSceneVariant {
 function detectBackground(caption: string, subjects: string[], variant: VectorSceneVariant): { kind: VectorBackgroundKind; explicit: boolean } {
   if (/\b(space|orbit|orbital|planet|stars?)\b|মহাকাশ|अंतरिक्ष/iu.test(caption) || subjects.includes('satellite') && subjects.includes('rocket')) return { kind: 'space', explicit: true };
   if (/\b(sea|ocean|coast|beach|shore)\b|সমুদ্রে|সমুদ্র|উপকূল|समुद्र में|समुद्र|samundar/iu.test(caption) || subjects.includes('ocean wave') || subjects.includes('whale') || subjects.includes('fishing boat')) return { kind: 'sea', explicit: true };
+  if (/\b(laboratory|lab|hospital|clinic|office|interior|inside)\b|হাসপাতাল|অস্পতাল|अस्पताल|प्रयोगशाला/iu.test(caption) || subjects.includes('dna') || subjects.includes('virus') || subjects.includes('microscope') || subjects.includes('scientist')) return { kind: 'studio', explicit: true };
   if (/\b(city|urban|town)\b|শহরে|শহর|নগর|शहर में|शहर|sheher/iu.test(caption) || subjects.includes('city skyline') || subjects.includes('bazaar') || subjects.includes('crowd')) return { kind: 'city', explicit: true };
   if (/\b(farm|field|fields|crop|crops|savanna|jungle|village)\b|মাঠে|মাঠ|খেত|গ্রামে|গ্রাম|जंगल|गाँव में|गाँव|खेत|gaon/iu.test(caption) || subjects.includes('farm') || subjects.includes('rice paddy') || subjects.includes('tea garden')) return { kind: 'field', explicit: true };
   if (variant === 'night') return { kind: 'night', explicit: true };
@@ -504,10 +505,44 @@ export function directPulseVectorScene(request: PulseVectorForgeRequest): PulseV
     const production = productionFromDirection(
       subjectPlan.direction, subjectPlan.subject, caption, request.durationSec, stagger, accent);
     if (!production) return null;
+    // Scene grounding (Phase 6): a subject's own habitat ground slab is
+    // silenced inside a staged scene — the subject stands in the scene's
+    // landscape instead of on a floating strip. Single graphics keep it.
+    const grounded = recolorProduction(production, variant);
+    grounded.graphic = {
+      ...grounded.graphic,
+      paths: grounded.graphic.paths.map(path =>
+        path.pathId === 'ground' || path.pathId === 'ground-strata'
+          ? { ...path, appearance: { ...path.appearance, opacity: 0 } }
+          : path),
+    };
+    // Content-crop staging: subjects are drawn on a 1000-unit canvas with
+    // air around them; scale the slot so the subject itself fills its
+    // staged area (cinematic framing, not a small figure in empty sky).
+    const visible = grounded.graphic.paths.filter(path =>
+      (path.appearance?.opacity ?? 1) > .05 && !/shadow/i.test(path.name));
+    const xs = visible.flatMap(path => path.nodes.map(n => n.x));
+    const ys = visible.flatMap(path => path.nodes.map(n => n.y));
+    let slot = subjectPlan.slot;
+    if (xs.length && ys.length) {
+      const minX = Math.min(...xs), maxX = Math.max(...xs);
+      const minY = Math.min(...ys), maxY = Math.max(...ys);
+      const contentH = Math.max(120, maxY - minY), contentW = Math.max(120, maxX - minX);
+      const boost = Math.min(1.85, 1000 / contentH, 1000 / contentW * 1.25, 106 / slot.height, 112 / slot.width, (slot.y + slot.height + 10) / slot.height);
+      if (boost > 1.08) {
+        const w = slot.width * boost, h = slot.height * boost;
+        const cx = slot.x + slot.width / 2, bottom = slot.y + slot.height;
+        slot = {
+          x: Number(Math.max(-18, Math.min(118 - w, cx - w / 2 - ((minX + maxX) / 2 - 500) / 1000 * w)).toFixed(2)),
+          y: Number(Math.max(-10, Math.min(114 - h, bottom - h + (1000 - maxY) / 1000 * h)).toFixed(2)),
+          width: Number(w.toFixed(2)), height: Number(h.toFixed(2)),
+        };
+      }
+    }
     subjects.push({
       subject: subjectPlan.subject,
-      production: recolorProduction(production, variant),
-      slot: subjectPlan.slot,
+      production: grounded,
+      slot,
       zIndex: subjectPlan.zIndex,
     });
   }

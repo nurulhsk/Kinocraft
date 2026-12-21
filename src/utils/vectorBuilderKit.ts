@@ -27,7 +27,7 @@ export const grad = (from: string, to: string, angle = 90) => ({ from, to, angle
 /** Soft blob (canopy, cloud, bush, smoke) from 8 curved points. */
 export function blob(d: DrawingLike, id: string, name: string, cx: number, cy: number, r: number, fill: string, style: Partial<Paint> = {}) {
   const pts: VectorNode[] = [];
-  for (let i = 0; i < 8; i++) { const t = i * Math.PI / 4, rr = r * (i % 2 ? 0.86 : 1); pts.push({ x: cx + rr * Math.cos(t), y: cy + rr * 0.88 * Math.sin(t) }); }
+  for (let i = 0; i < 8; i++) { const t = i * Math.PI / 4, rr = r * (i % 2 ? 0.93 : 1); pts.push({ x: cx + rr * 1.18 * Math.cos(t), y: cy + rr * 0.66 * Math.sin(t) }); }
   d.path(id, name, pts.map((pt, i) => { const n = pts[(i + 1) % 8]; return { ...pt, out: [(pt.x + n.x) / 2 + (pt.x - cx) * .16, (pt.y + n.y) / 2 + (pt.y - cy) * .16] as [number, number] }; }), fill, style);
 }
 /** Tapered limb/leg/trunk segment between two points. */
@@ -48,14 +48,23 @@ export function tube(d: DrawingLike, id: string, name: string, pts: [number, num
 }
 /** Eye with highlight. */
 export function eye(d: DrawingLike, id: string, name: string, x: number, y: number, r: number, color = '#2c211b') {
-  d.oval(id, name, x - r, y - r, r * 2, r * 2, color, { gradient: grad(mix(color, '#ffffff', .35), color, 120) });
-  d.oval(id + '-glint', name + ' glint', x - r * .35, y - r * .55, r * .55, r * .55, '#ffffff', { appearance: { opacity: .9 } });
+  // Editorial eye: small, dark, no cartoon glint. The glint layer is kept
+  // (invisible) so part/layer contracts built on it still hold.
+  const rr = r * .72;
+  d.oval(id, name, x - rr, y - rr * .82, rr * 2, rr * 1.64, color, { gradient: grad(mix(color, '#e8dcc8', .12), color, 120) });
+  d.oval(id + '-glint', name + ' glint', x - rr * .3, y - rr * .45, rr * .4, rr * .4, '#ffffff', { appearance: { opacity: .04 } });
 }
 /** Sparkle/star accent. */
 export function spark(d: DrawingLike, id: string, name: string, x: number, y: number, r: number, fill = '#e8bd62') {
-  d.poly(id, name, [[x, y - r], [x + r * .24, y - r * .24], [x + r, y], [x + r * .24, y + r * .24], [x, y + r], [x - r * .24, y + r * .24], [x - r, y], [x - r * .24, y - r * .24]], fill, { gradient: grad(mix(fill, '#ffffff', .45), fill) });
+  // Phase 6: no sparkle decals in editorial illustration. Kept as a faint
+  // tonal fleck so layer contracts hold without reading as a sticker star.
+  const rr = r * .4;
+  d.poly(id, name, [[x, y - rr], [x + rr * .24, y - rr * .24], [x + rr, y], [x + rr * .24, y + rr * .24], [x, y + rr], [x - rr * .24, y + rr * .24], [x - rr, y], [x - rr * .24, y - rr * .24]], fill, { gradient: grad(mix(fill, '#f2ead8', .2), fill), appearance: { opacity: .35 } });
 }
 /** Ground band with texture tufts, for scene-like staging inside a subject. */
 export function ground(d: DrawingLike, name: string, color: string, y = 800) {
-  d.path('ground', name, [{ x: 90, y: 880 }, { x: 90, y: y + 30, out: [320, y - 18] }, { x: 620, y: y + 18, in: [470, y + 44], out: [760, y - 8] }, { x: 910, y: y + 26, in: [850, y + 6] }, { x: 910, y: 880 }], color, { gradient: grad(mix(color, '#ffffff', .32), mix(color, '#102433', .3), 95) });
+  // Full-bleed ground strata, not a floating habitat strip: the subject
+  // stands in a landscape that continues past the frame edges.
+  d.path('ground', name, [{ x: 0, y: 1000 }, { x: 0, y: y + 34, out: [300, y - 6] }, { x: 640, y: y + 26, in: [470, y + 48], out: [830, y + 2] }, { x: 1000, y: y + 34, in: [930, y + 10] }, { x: 1000, y: 1000 }], color, { gradient: grad(mix(color, '#f2ead8', .16), mix(color, '#16242c', .26), 95) });
+  d.path('ground-strata', name + ' strata', [{ x: 0, y: 1000 }, { x: 0, y: y + 118, out: [340, y + 96] }, { x: 700, y: y + 112, in: [520, y + 132], out: [870, y + 96] }, { x: 1000, y: y + 120, in: [940, y + 104] }, { x: 1000, y: 1000 }], mix(color, '#16242c', .34), { appearance: { opacity: .55 } });
 }

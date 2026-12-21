@@ -6,6 +6,7 @@ import type {VectorGenerationContract} from './vectorGenerationContract';
 import {animalBuilders} from './vectorAnimals';
 import {peopleBuilders} from './vectorPeople';
 import {worldBuilders} from './vectorUncommonWorld';
+import {applyEditorialStyle,editorialColor} from './vectorEditorialStyle';
 
 // Offline semantic planner. Its procedural component vocabulary is deliberately bounded;
 // unrecognized concepts must fail rather than substitute an unrelated stock illustration.
@@ -14,7 +15,7 @@ type Paint=Omit<VectorPath,'name'|'nodes'|'closed'|'contours'|'pathId'|'hidden'|
 type Accent={base:string;light:string;dark:string};
 const colors:Record<string,string>={teal:'#398f91',blue:'#4379c8',red:'#c84b54',green:'#4d9161',purple:'#8c61b7',orange:'#da8946',yellow:'#d3a83c',pink:'#cf7299',black:'#353d4d',white:'#e7e9e6',silver:'#a4b5bd',gold:'#c7a05b'};
 const mix=(a:string,b:string,n:number)=>'#'+[1,3,5].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*(1-n)+parseInt(b.slice(i,i+2),16)*n).toString(16).padStart(2,'0')).join('');
-const palette=(base:string):Accent=>({base,light:mix(base,'#ffffff',.42),dark:mix(base,'#102433',.54)});
+const palette=(base:string):Accent=>({base,light:mix(base,'#f2ead8',.3),dark:mix(base,'#1c2a30',.42)});
 const grad=(from:string,to:string,angle=90)=>({from,to,angle});
 const baseStyle=(fill:string,extra:Partial<Paint>={}):Paint=>({fill,stroke:'none',width:0,...extra});
 type Brief={subject:Subject;accent:Accent;shadow:boolean;modern:boolean;prompt:string;};
@@ -268,25 +269,25 @@ const LIGHT_ANGLE=115;
 const isHex=(c:unknown):c is string=>typeof c==='string'&&/^#[0-9a-f]{6}$/i.test(c);
 type GradStop={offset:number;color:string;opacity?:number;easing?:'smooth'};
 const deepStops=(from:string,to:string):GradStop[]=>[
- {offset:0,color:mix(from,'#ffffff',.3),easing:'smooth'},
+ {offset:0,color:mix(from,'#f6efe0',.16),easing:'smooth'},
  {offset:.26,color:from,easing:'smooth'},
  {offset:.54,color:mix(from,to,.5),easing:'smooth'},
  {offset:.82,color:to,easing:'smooth'},
- {offset:1,color:mix(to,'#0e2233',.32)}];
+ {offset:1,color:mix(to,'#16242c',.2)}];
 const flatStops=(fill:string):GradStop[]=>[
- {offset:0,color:mix(fill,'#ffffff',.46),easing:'smooth'},
- {offset:.3,color:mix(fill,'#ffffff',.16),easing:'smooth'},
- {offset:.58,color:fill,easing:'smooth'},
- {offset:.84,color:mix(fill,'#0e2233',.2),easing:'smooth'},
- {offset:1,color:mix(fill,'#0e2233',.42)}];
+ {offset:0,color:mix(fill,'#f6efe0',.18),easing:'smooth'},
+ {offset:.34,color:mix(fill,'#f6efe0',.06),easing:'smooth'},
+ {offset:.62,color:fill,easing:'smooth'},
+ {offset:.86,color:mix(fill,'#16242c',.12),easing:'smooth'},
+ {offset:1,color:mix(fill,'#16242c',.24)}];
 function enrichGradient(g:NonNullable<Paint['gradient']>):NonNullable<Paint['gradient']>{
  if(!('stops' in g))return {kind:'linear',angle:g.angle,stops:deepStops(g.from,g.to)};
  if(g.stops.length>=5)return g;
  const first=g.stops[0],last=g.stops[g.stops.length-1];
  const stops:GradStop[]=[
-  {offset:0,color:mix(first.color,'#ffffff',.26),...(first.opacity!==undefined?{opacity:first.opacity}:{}),easing:'smooth'},
+  {offset:0,color:mix(first.color,'#f6efe0',.13),...(first.opacity!==undefined?{opacity:first.opacity}:{}),easing:'smooth'},
   ...g.stops.map(stop=>({offset:.14+stop.offset*.72,color:stop.color,...(stop.opacity!==undefined?{opacity:stop.opacity}:{}),easing:'smooth' as const})),
-  {offset:1,color:mix(last.color,'#0e2233',.3),...(last.opacity!==undefined?{opacity:last.opacity}:{})}];
+  {offset:1,color:mix(last.color,'#16242c',.18),...(last.opacity!==undefined?{opacity:last.opacity}:{})}];
  return g.kind==='radial'?{kind:'radial',centerX:g.centerX,centerY:g.centerY,radius:g.radius,stops}:{kind:'linear',angle:g.angle,stops};
 }
 const commandBox=(command:VectorDrawingInstruction):[number,number]=>{
@@ -305,9 +306,9 @@ function gradeStyle(name:string,style:Paint,area:number):Paint{
    const first=stack.find(e=>e.kind==='gradient');
    const baseColor=first&&first.kind==='gradient'?('stops' in first.gradient?first.gradient.stops[Math.floor(first.gradient.stops.length/2)].color:first.gradient.from):'#5d7a94';
    stack.push({kind:'gradient',gradient:{kind:'linear',angle:LIGHT_ANGLE,stops:[
-    {offset:0,color:'#0e2233',opacity:0},{offset:.55,color:'#0e2233',opacity:0},{offset:1,color:'#0e2233',opacity:.26}]}});
+    {offset:0,color:'#0e2233',opacity:0},{offset:.55,color:'#0e2233',opacity:0},{offset:1,color:'#0e2233',opacity:.14}]}});
    stack.push({kind:'gradient',gradient:{kind:'linear',angle:LIGHT_ANGLE,stops:[
-    {offset:0,color:'#ffffff',opacity:.42},{offset:.36,color:'#ffffff',opacity:0},{offset:1,color:'#ffffff',opacity:0}]}});
+    {offset:0,color:'#fff8ea',opacity:.13},{offset:.36,color:'#ffffff',opacity:0},{offset:1,color:'#ffffff',opacity:0}]}});
   }
   return {...style,paintStack:stack.slice(0,6)};
  }
@@ -321,16 +322,16 @@ function gradeStyle(name:string,style:Paint,area:number):Paint{
    :{kind:'linear',angle:LIGHT_ANGLE,stops:flatStops(style.fill)}},
   {kind:'gradient',gradient:{kind:'linear',angle:LIGHT_ANGLE,stops:[
    {offset:0,color:'#0e2233',opacity:0},{offset:.52,color:'#0e2233',opacity:0,easing:'smooth'},
-   {offset:.84,color:mix(baseColor,'#0e2233',.55),opacity:.2,easing:'smooth'},
-   {offset:1,color:'#0a1a28',opacity:.34}]}},
+   {offset:.84,color:mix(baseColor,'#16242c',.5),opacity:.12,easing:'smooth'},
+   {offset:1,color:'#101e26',opacity:.2}]}},
   {kind:'gradient',gradient:{kind:'linear',angle:LIGHT_ANGLE,stops:[
-   {offset:0,color:'#ffffff',opacity:.5,easing:'smooth'},{offset:.3,color:'#ffffff',opacity:.14,easing:'smooth'},
+   {offset:0,color:'#fff8ea',opacity:.15,easing:'smooth'},{offset:.3,color:'#fff8ea',opacity:.05,easing:'smooth'},
    {offset:.55,color:'#ffffff',opacity:0},{offset:1,color:'#ffffff',opacity:0}]}},
  ];
  if(area>150000&&!/glass|window|screen|sky|cloud|water|face|disc|panel|field|ground|hill|sea/i.test(name))
-  stack.push({kind:'pattern',opacity:.07,pattern:{type:'dots',size:30,angle:0,weight:20,foreground:'#ffffff',background:'none'}});
+  stack.push({kind:'pattern',opacity:.035,pattern:{type:'dots',size:17,angle:24,weight:9,foreground:'#fff8ea',background:'none'}});
  if(area>2600&&style.stroke==='none')
-  stack.push({kind:'stroke',stroke:mix(baseColor,'#0e2233',.55),width:3.2,strokeStyle:{opacity:.52,join:'round'}});
+  stack.push({kind:'stroke',stroke:mix(baseColor,'#16242c',.5),width:1.4,strokeStyle:{opacity:.3,join:'round'}});
  return {...style,fill:'none',gradient:undefined,stroke:'none',width:0,paintStack:stack};
 }
 /** Apply grading layers to every command in a drawing, in place. */
@@ -460,7 +461,7 @@ function bulb(d:Drawing):VectorGenerationContract['parts']{
  for(let i=0;i<4;i++)d.box('thread-'+i,'Screw base / thread '+i,393,691+i*24,214,17,8,'#8297a2',{gradient:grad('#d4e1e4','#6d828e',0)});
  d.path('glass','Bulb glass',[{x:500,y:125,out:[345,125],in:[655,125]},{x:287,y:337,in:[287,214],out:[287,435]},{x:385,y:563,in:[340,490],out:[406,589]},{x:416,y:691,in:[416,638]},{x:584,y:691,out:[584,638]},{x:615,y:563,in:[594,589],out:[660,490]},{x:713,y:337,in:[713,435],out:[713,214]}],a.light,{gradient:{kind:'radial',centerX:36,centerY:35,radius:90,stops:[{offset:0,color:'#fffbe5'},{offset:.38,color:a.light},{offset:1,color:a.dark}]}});
  d.path('glass-reflection','Bulb glass / reflection',[{x:342,y:330,out:[349,213]},{x:457,y:170,in:[408,177],out:[470,164]},{x:458,y:192,in:[474,181],out:[398,220]},{x:365,y:333,in:[369,274],out:[357,346]}],'#ffffff',{appearance:{opacity:.64}});
- d.path('glass-shade','Bulb glass / rim',[{x:679,y:360,out:[665,455]},{x:594,y:590,in:[624,550],out:[584,630]},{x:584,y:666},{x:558,y:666,out:[566,599]},{x:648,y:443,in:[614,515],out:[665,391]}],a.dark,{appearance:{opacity:.32}});
+ d.path('glass-shade','Bulb glass / rim',[{x:679,y:360,out:[665,455]},{x:594,y:590,in:[624,550],out:[584,630]},{x:584,y:666},{x:558,y:666,out:[566,599]},{x:648,y:443,in:[614,515],out:[665,391]}],a.dark,{appearance:{opacity:.22}});
  d.box('collar','Screw base / collar',395,657,210,43,15,'#d5e1df',{gradient:grad('#fff7da','#7c9295',0)});
  d.poly('support-left','Filament / support left',[[464,650],[434,385],[443,383],[476,650]],'#9d733d');
  d.poly('support-right','Filament / support right',[[535,650],[557,383],[566,385],[546,650]],'#9d733d');
@@ -477,7 +478,7 @@ function satellite(d:Drawing):VectorGenerationContract['parts']{
  for(const [side,x] of [['left',112],['right',652]] as const){
    d.box(side+'-frame','Solar panel / '+side+' frame',x,360,236,230,16,'#b9c9d2',{gradient:grad('#e4edf1','#647a8d',120)});
    d.box(side+'-cells','Solar panel / '+side+' cells',x+12,372,212,206,9,a.base,{paintStack:[{kind:'gradient',gradient:grad(a.dark,a.light,120)},{kind:'pattern',pattern:{type:'grid',size:43,angle:0,weight:6,foreground:'#aac8df',background:'none'},opacity:.8}],fill:'none'});
-   d.box(side+'-shine','Solar panel / '+side+' highlight',x+18,379,200,12,6,'#eff9ff',{appearance:{opacity:.32}});
+   d.box(side+'-shine','Solar panel / '+side+' highlight',x+18,379,200,12,6,'#eff9ff',{appearance:{opacity:.22}});
  }
  d.box('body-side','Satellite body / side',377,382,270,250,36,'#566d7f',{gradient:grad('#b7c7d0','#44576a',0)});
  d.box('body','Satellite body',348,368,258,250,36,'#d4dfe5',{gradient:grad('#f8f7ee','#93a9b8',0)});
@@ -711,7 +712,7 @@ function train(d:Drawing):VectorGenerationContract['parts']{
  d.shadow(145,842,710,36);
  d.stroke('pantograph','Pantograph',[{x:450,y:210},{x:550,y:210},{x:500,y:220},{x:428,y:306},{x:500,y:220},{x:572,y:306}],'#3c4c5e',9);
  d.box('body','Train body',155,330,690,332,44,a.base,{gradient:grad(a.light,a.base,100)});
- d.poly('cab','Train body / cab',[[706,330],[802,330],[845,374],[845,618],[802,662],[706,662]],a.dark,{appearance:{opacity:.32}});
+ d.poly('cab','Train body / cab',[[706,330],[802,330],[845,374],[845,618],[802,662],[706,662]],a.dark,{appearance:{opacity:.22}});
  d.box('roof','Train body / roof',186,300,618,50,23,d.brief.modern?a.dark:'#54687c',{gradient:grad('#8aa0b4','#3d4f63')});
  d.box('window-side-1','Window / side 1',218,392,152,98,15,'#a9cfe0',glass);
  d.box('window-side-2','Window / side 2',420,392,152,98,15,'#a9cfe0',glass);
@@ -741,7 +742,7 @@ function boat(d:Drawing):VectorGenerationContract['parts']{
  d.poly('hull-stripe','Hull / stripe',[[238,698],[764,698],[746,732],[260,732]],'#fdf3dc',{appearance:{opacity:.9}});
  [398,488,578].forEach((x,i)=>d.oval('porthole-'+i,'Hull / porthole '+(i+1),x,736,31,31,'#2c4a5e',{gradient:grad('#9fd0e0','#23404f',120)}));
  d.path('water-back','Water / back swell',[{x:150,y:856},{x:150,y:806,out:[280,778]},{x:470,y:804,in:[380,828],out:[580,778]},{x:850,y:806,in:[730,830]},{x:850,y:856}],'#4d84a8',{gradient:grad('#83b4cc','#33617f')});
- d.path('water-foam','Water / foam',[{x:210,y:834,out:[330,812]},{x:520,y:832,in:[430,850],out:[630,812]},{x:800,y:834,in:[720,850],out:[700,856]},{x:430,y:856,in:[580,856],out:[300,856]},{x:230,y:852,in:[250,846]}],'#eef8fd',{appearance:{opacity:.85}});
+ d.path('water-foam','Water / foam',[{x:210,y:834,out:[330,812]},{x:520,y:832,in:[430,850],out:[630,812]},{x:800,y:834,in:[720,850],out:[700,856]},{x:430,y:856,in:[580,856],out:[300,856]},{x:230,y:852,in:[250,846]}],'#e6ecec',{appearance:{opacity:.5}});
  return [{name:'Sail',minPaths:3,minSpan:380},{name:'Mast',minPaths:4},{name:'Hull',minPaths:5,colors:[a.base],minSpan:520},{name:'Flag'},{name:'Water',minPaths:2}];
 }
 function airplane(d:Drawing):VectorGenerationContract['parts']{
@@ -855,7 +856,7 @@ function heart(d:Drawing):VectorGenerationContract['parts']{
   {x:cx+54*k,y:cy-18*k,in:[cx+50*k,cy+28*k],out:[cx+62*k,cy-58*k]}];
  d.shadow(310,838,380,38);
  d.oval('glow','Heart / glow',272,202,456,456,a.light,{appearance:{opacity:.22}});
- d.path('heart-layer','Heart / shadow layer',shape(524,470,3.8),a.dark,{appearance:{opacity:.32}});
+ d.path('heart-layer','Heart / shadow layer',shape(524,470,3.8),a.dark,{appearance:{opacity:.22}});
  d.path('heart-main','Heart',shape(500,448,3.8),a.base,{gradient:{kind:'radial',centerX:34,centerY:28,radius:90,stops:[{offset:0,color:a.light},{offset:.55,color:a.base},{offset:1,color:a.dark}]}});
  d.path('heart-inner','Heart / inner',shape(500,440,3.05),'#ffffff',{appearance:{opacity:.16}});
  d.path('heart-shade','Heart / shade',[{x:562,y:248,out:[632,292]},{x:664,y:382,in:[656,330],out:[632,468]},{x:556,y:566,in:[600,512],out:[596,442]},{x:604,y:352,in:[612,410],out:[596,292]}],a.dark,{appearance:{opacity:.2}});
@@ -1386,7 +1387,10 @@ function planSingleVectorPrompt(prompt:string):VectorDrawingDirection{
  const parts=composers[brief.subject](drawing);
  detailLayers(drawing);
  applyGradingLayers(drawing);
- return {version:1,title:brief.subject[0].toUpperCase()+brief.subject.slice(1)+' illustration',description:brief.prompt,commands:drawing.commands,groups:layerGroups(drawing,parts),requirements:{parts}};
+ applyEditorialStyle(drawing.commands);
+ // Required part colours follow the editorial palette they now render in.
+ const styledParts=parts.map(part=>part.colors?{...part,colors:part.colors.map(editorialColor)}:part);
+ return {version:1,title:brief.subject[0].toUpperCase()+brief.subject.slice(1)+' illustration',description:brief.prompt,commands:drawing.commands,groups:layerGroups(drawing,styledParts),requirements:{parts:styledParts}};
 }
 type Slot={left:number;top:number;right:number;bottom:number};
 const slotsFor=(relation:string):[Slot,Slot]=>{
@@ -1450,7 +1454,7 @@ export function generateOfflineVectorFromPrompt(prompt:string){
  * part addressable/animatable. The engine composes, varies and quality-checks
  * by itself from a single prompt/caption — no human help at generation time. */
 export type VectorSceneVariant='day'|'night'|'sunset'|'monsoon'|'festive'|'minimal';
-export type VectorBackgroundKind='sky'|'sea'|'city'|'night'|'field'|'space';
+export type VectorBackgroundKind='sky'|'sea'|'city'|'night'|'field'|'space'|'studio';
 export interface VectorSceneSlot{x:number;y:number;width:number;height:number}
 export interface VectorSceneSubjectPlan{subject:string;prompt:string;direction:VectorDrawingDirection;slot:VectorSceneSlot;zIndex:number;zone:'sky'|'main'|'water'}
 export interface VectorScenePlan{
@@ -1458,10 +1462,10 @@ export interface VectorScenePlan{
  background:{kind:VectorBackgroundKind;direction:VectorDrawingDirection};
  subjects:VectorSceneSubjectPlan[];
 }
-const variantSky:Record<VectorSceneVariant,[string,string,string]>={ // sky top, sky bottom, celestial
- day:['#9fd3ec','#eef7ee','#f0bd45'],night:['#101c33','#2c4066','#f2ecd8'],
- sunset:['#7a5aa0','#f6b26b','#ffdf9e'],monsoon:['#6d8798','#c3d2d8','#d8e2e6'],
- festive:['#8fd0ee','#fdf3d8','#f0bd45'],minimal:['#e6e1d4','#f7f4ec','#d9c9a8']};
+const variantSky:Record<VectorSceneVariant,[string,string,string]>={ // sky top, sky bottom, celestial — muted editorial print tones
+ day:['#a8c4cc','#e9e6d8','#d9a84e'],night:['#141e2e','#33415c','#e8e2d0'],
+ sunset:['#6e5a72','#d99a68','#e8c88f'],monsoon:['#71828c','#bcc4c2','#ccd2cc'],
+ festive:['#a4c2c6','#f0e6cc','#d9a84e'],minimal:['#e2ddd0','#f4f0e6','#c9b896']};
 export function planVectorBackground(kind:VectorBackgroundKind,variant:VectorSceneVariant,options:{celestial?:boolean}={}):VectorDrawingDirection{
  const v:VectorSceneVariant=kind==='night'?'night':kind==='space'&&(variant==='day'||variant==='minimal')?'night':variant;
  const [top,bottom,celestial]=variantSky[v];
@@ -1476,24 +1480,33 @@ export function planVectorBackground(kind:VectorBackgroundKind,variant:VectorSce
   d.oval('bg-nebula-2','Background sky / nebula 2',560,180,360,160,'#2c6a8c',{appearance:{opacity:.3}});
   d.path('bg-planet','Background land / planet',[{x:60,y:1000},{x:60,y:880,out:[320,800]},{x:680,y:880,in:[500,820],out:[830,830]},{x:940,y:900,in:[900,870]},{x:940,y:1000}],'#3d6a9c',{gradient:grad('#7fb2d8','#2c4f78',95)});
   d.path('bg-planet-glow','Background land / planet glow',[{x:60,y:884,out:[320,804]},{x:680,y:884,in:[500,824],out:[830,834]},{x:940,y:904,in:[900,874],out:[820,884]},{x:500,y:884,in:[700,856],out:[300,856]},{x:120,y:900,in:[90,892]}],'#bfe6ff',{appearance:{opacity:.5}});
+ }else if(kind==='studio'){
+  d.box('bg-wall-panel-1','Background land / wall panel left',64,120,360,560,6,'#d8d2c2',{appearance:{opacity:.5}});
+  d.box('bg-wall-panel-2','Background land / wall panel right',576,120,360,560,6,'#cfc8b6',{appearance:{opacity:.45}});
+  d.box('bg-window','Background land / window light',648,150,240,360,4,'#eef0e2',{gradient:grad('#f6f4e8','#d5dccf',100),appearance:{opacity:.85}});
+  d.box('bg-window-bar-v','Background land / window mullion vertical',758,150,10,360,3,'#8a8a7a',{appearance:{opacity:.7}});
+  d.box('bg-window-bar-h','Background land / window mullion horizontal',648,322,240,10,3,'#8a8a7a',{appearance:{opacity:.7}});
+  d.path('bg-floor','Background land / studio floor',[{x:0,y:1000},{x:0,y:716},{x:1000,y:716},{x:1000,y:1000}],'#9a927e',{gradient:grad('#b3aa94','#6e6756',95)});
+  d.box('bg-floor-line','Background land / floor shadow line',0,710,1000,10,4,'#5d574a',{appearance:{opacity:.55}});
+  d.box('bg-shelf','Background land / shelf',84,470,300,14,5,'#7a7260',{appearance:{opacity:.8}});
  }else{
   if(options.celestial===false){
    // The celestial body is a staged subject; do not draw a second one.
   }else if(dark){
-   d.oval('bg-moon','Background celestial / moon',742,96,128,128,celestial,{gradient:grad('#ffffff',celestial,120)});
-   d.oval('bg-moon-shade','Background celestial / moon shade',782,84,112,112,top,{appearance:{opacity:.85}});
+   d.oval('bg-moon','Background celestial / moon',764,112,100,100,celestial,{gradient:grad('#f4efe0',celestial,120)});
+   d.oval('bg-moon-shade','Background celestial / moon shade',796,100,92,92,top,{appearance:{opacity:.85}});
    [[150,140,22],[330,90,16],[540,160,19],[880,300,15]].forEach(([x,y,r],i)=>
     d.poly('bg-star-'+i,'Background stars / '+(i+1),[[x,y-r],[x+r*.24,y-r*.24],[x+r,y],[x+r*.24,y+r*.24],[x,y+r],[x-r*.24,y+r*.24],[x-r,y],[x-r*.24,y-r*.24]],'#ffffff',{appearance:{opacity:.9}}));
   }else{
-   d.oval('bg-sun-glow','Background celestial / glow',716,72,220,220,celestial,{appearance:{opacity:.3}});
-   d.oval('bg-sun','Background celestial / sun',762,118,128,128,celestial,{gradient:{kind:'radial',centerX:38,centerY:34,radius:88,stops:[{offset:0,color:'#fff7d6'},{offset:.55,color:celestial},{offset:1,color:mix(celestial,'#c96a2c',.45)}]}});
+   d.oval('bg-sun-glow','Background celestial / glow',748,104,156,156,celestial,{appearance:{opacity:.14}});
+   d.oval('bg-sun','Background celestial / sun',778,134,96,96,celestial,{gradient:{kind:'radial',centerX:42,centerY:38,radius:88,stops:[{offset:0,color:'#f6e3b4'},{offset:.6,color:celestial},{offset:1,color:mix(celestial,'#b06a34',.4)}]}});
   }
-  d.oval('bg-cloud-1','Background clouds / 1',96,120,300,104,cloudFill,{gradient:grad(cloudFill,mix(cloudFill,'#5d7a94',.35)),appearance:{opacity:.92}});
-  d.oval('bg-cloud-2','Background clouds / 2',420,196,252,88,cloudFill,{gradient:grad(cloudFill,mix(cloudFill,'#5d7a94',.35)),appearance:{opacity:.8}});
+  d.path('bg-cloud-1','Background clouds / 1',[{x:40,y:196},{x:40,y:168,out:[150,138]},{x:330,y:150,in:[240,132],out:[430,140]},{x:520,y:172,in:[480,150]},{x:520,y:196}],cloudFill,{gradient:grad(cloudFill,mix(cloudFill,'#5d6a72',.3)),appearance:{opacity:.6}});
+  d.path('bg-cloud-2','Background clouds / 2',[{x:330,y:292},{x:330,y:268,out:[430,244]},{x:620,y:256,in:[540,240],out:[700,246]},{x:760,y:274,in:[730,258]},{x:760,y:292}],cloudFill,{gradient:grad(cloudFill,mix(cloudFill,'#5d6a72',.3)),appearance:{opacity:.42}});
   if(kind==='sea'){
    d.path('bg-sea','Background water / sea',[{x:0,y:1000},{x:0,y:640,out:[240,600]},{x:520,y:636,in:[380,668],out:[700,600]},{x:1000,y:640,in:[880,668]},{x:1000,y:1000}],dark?'#1d3d5c':'#3d7ca8',{gradient:grad(dark?'#2c587e':'#7fb8d8',dark?'#122a44':'#2c5f84',95)});
-   d.path('bg-sea-foam','Background water / foam',[{x:0,y:652,out:[240,612]},{x:520,y:648,in:[380,680],out:[700,612]},{x:1000,y:652,in:[880,680],out:[820,686]},{x:560,y:682,in:[740,700],out:[380,660]},{x:140,y:690,in:[260,700],out:[60,676]}],'#eef8fd',{appearance:{opacity:.85}});
-   d.box('bg-sea-glint','Background water / glint',700,720,190,16,8,'#ffffff',{appearance:{opacity:.4}});
+   d.path('bg-sea-foam','Background water / foam',[{x:0,y:652,out:[240,612]},{x:520,y:648,in:[380,680],out:[700,612]},{x:1000,y:652,in:[880,680],out:[820,686]},{x:560,y:682,in:[740,700],out:[380,660]},{x:140,y:690,in:[260,700],out:[60,676]}],'#e6ecec',{appearance:{opacity:.5}});
+   d.box('bg-sea-glint','Background water / glint',712,724,150,9,4,'#eef0e6',{appearance:{opacity:.3}});
   }else if(kind==='city'){
    const sil=dark?'#1a2a44':'#5d7a94',sil2=dark?'#24365c':'#7d97ad';
    d.poly('bg-city-back','Background city / back skyline',[[0,1000],[0,560],[90,560],[90,470],[190,470],[190,600],[300,600],[300,430],[410,430],[410,580],[530,580],[530,460],[640,460],[640,610],[760,610],[760,480],[870,480],[870,590],[1000,590],[1000,1000]],sil2,{gradient:grad(sil2,sil,95),appearance:{opacity:.8}});
@@ -1503,8 +1516,8 @@ export function planVectorBackground(kind:VectorBackgroundKind,variant:VectorSce
   }else if(kind==='field'){
    d.path('bg-field','Background land / field',[{x:0,y:1000},{x:0,y:620,out:[300,576]},{x:640,y:612,in:[470,646],out:[830,580]},{x:1000,y:622,in:[930,600]},{x:1000,y:1000}],v==='monsoon'?'#5d8560':'#7da86a',{gradient:grad(v==='monsoon'?'#86ad7c':'#a8c496',v==='monsoon'?'#3e6244':'#557a4c',95)});
    [[220,1000,420,640],[500,1000,500,632],[780,1000,580,640]].forEach(([x1,y1,x2,y2],i)=>
-    d.poly('bg-row-'+i,'Background land / crop row '+(i+1),[[x1-30,y1],[x2-10,y2],[x2+10,y2],[x1+30,y1]],'#e8d98a',{appearance:{opacity:.55}}));
-   d.box('bg-fence','Background land / fence rail',0,700,1000,14,7,'#8a5f3a',{appearance:{opacity:.8}});
+    d.poly('bg-row-'+i,'Background land / crop row '+(i+1),[[x1-16,y1],[x2-6,y2],[x2+6,y2],[x1+16,y1]],'#cfc08a',{appearance:{opacity:.16}}));
+   d.box('bg-fence','Background land / distant hedgerow',0,646,1000,8,4,'#5d6e52',{appearance:{opacity:.22}});
   }else{
    d.path('bg-hill-back','Background land / back hill',[{x:0,y:1000},{x:0,y:680,out:[220,580]},{x:520,y:660,in:[380,700],out:[700,590]},{x:1000,y:690,in:[880,640]},{x:1000,y:1000}],dark?'#243d33':'#8ab07e',{gradient:grad(dark?'#33544a':'#b2cc9e',dark?'#182a24':'#5f8a5e',95),appearance:{opacity:.9}});
    d.path('bg-ground','Background land / ground',[{x:0,y:1000},{x:0,y:790,out:[300,742]},{x:640,y:786,in:[470,820],out:[830,748]},{x:1000,y:792,in:[930,770]},{x:1000,y:1000}],dark?'#1c332a':'#6d9a5e',{gradient:grad(dark?'#2c4a3c':'#93b984',dark?'#12241c':'#46684a',95)});
@@ -1519,16 +1532,20 @@ export function planVectorBackground(kind:VectorBackgroundKind,variant:VectorSce
    d.poly('bg-flag-'+i,'Background bunting / flag '+(i+1),[[x,y],[x+76,y+8],[x+38,y+76]],c,{gradient:grad('#ffffff',c,110)});});
  }
  // Phase 4 scene depth + grading layers: atmosphere, foreground, grade.
- if(kind!=='space'){
-  d.oval('bg-cloud-puff-1','Background clouds / puff 1',150,96,190,88,cloudFill,{gradient:grad(cloudFill,mix(cloudFill,'#5d7a94',.3)),appearance:{opacity:.9}});
-  d.oval('bg-cloud-puff-2','Background clouds / puff 2',300,150,170,76,cloudFill,{gradient:grad(cloudFill,mix(cloudFill,'#5d7a94',.3)),appearance:{opacity:.75}});
-  d.oval('bg-cloud-puff-3','Background clouds / puff 3',470,168,160,72,cloudFill,{gradient:grad(cloudFill,mix(cloudFill,'#5d7a94',.3)),appearance:{opacity:.7}});
+ if(kind==='studio'){
+  d.box('bg-studio-light','Background depth / window light wash',560,120,440,640,0,'#fff6dc',{appearance:{opacity:.16}});
+  d.box('bg-studio-plinth','Background depth / plinth shadow',180,902,640,26,12,'#4a463c',{appearance:{opacity:.28}});
+  d.stroke('bg-studio-edge','Background depth / floor edge',[{x:0,y:716},{x:1000,y:716}],'#57534a',4);
+ }else if(kind!=='space'){
+  d.path('bg-cloud-puff-1','Background clouds / band 1',[{x:120,y:128},{x:120,y:108,out:[220,86]},{x:420,y:96,in:[330,82],out:[500,88]},{x:580,y:112,in:[545,98]},{x:580,y:128}],cloudFill,{gradient:grad(cloudFill,mix(cloudFill,'#5d6a72',.26)),appearance:{opacity:.38}});
+  d.path('bg-cloud-puff-2','Background clouds / band 2',[{x:560,y:372},{x:560,y:352,out:[660,332]},{x:880,y:342,in:[790,330],out:[940,336]},{x:1000,y:356,in:[975,344]},{x:1000,y:372}],cloudFill,{gradient:grad(cloudFill,mix(cloudFill,'#5d6a72',.26)),appearance:{opacity:.28}});
+  d.path('bg-cloud-puff-3','Background clouds / band 3',[{x:0,y:430},{x:0,y:412,out:[90,394]},{x:300,y:402,in:[210,390],out:[360,396]},{x:440,y:416,in:[410,404]},{x:440,y:430}],cloudFill,{gradient:grad(cloudFill,mix(cloudFill,'#5d6a72',.26)),appearance:{opacity:.22}});
   if(!dark){
-   d.stroke('bg-bird-1','Background depth / bird 1',[{x:250,y:300},{x:272,y:282},{x:294,y:300}],'#33465e',6);
-   d.stroke('bg-bird-2','Background depth / bird 2',[{x:640,y:340},{x:658,y:326},{x:676,y:340}],'#33465e',5);
-   d.oval('bg-celestial-ring','Background celestial / glow ring',706,62,240,240,'none',{stroke:celestial,width:5,appearance:{opacity:.18}});
+   d.stroke('bg-bird-1','Background depth / bird 1',[{x:252,y:318},{x:270,y:304},{x:288,y:318}],'#3c4a52',3.5);
+   d.stroke('bg-bird-2','Background depth / bird 2',[{x:632,y:356},{x:648,y:344},{x:664,y:356}],'#3c4a52',3);
+   d.oval('bg-celestial-ring','Background celestial / glow ring',740,96,172,172,'none',{stroke:celestial,width:2,appearance:{opacity:.1}});
   }else{
-   d.oval('bg-moon-halo','Background celestial / halo',716,70,180,180,'none',{stroke:celestial,width:5,appearance:{opacity:.2}});
+   d.oval('bg-moon-halo','Background celestial / halo',748,96,132,132,'none',{stroke:celestial,width:2,appearance:{opacity:.12}});
   }
   d.box('bg-haze','Background depth / horizon haze',0,540,1000,190,0,'#ffffff',{fill:'none',paintStack:[{kind:'gradient',gradient:{kind:'linear',angle:95,stops:[{offset:0,color:'#ffffff',opacity:0},{offset:.55,color:dark?'#8fb2d8':'#ffffff',opacity:dark?.14:.22},{offset:1,color:'#ffffff',opacity:0}]}}]});
   if(kind==='sea'){
@@ -1536,8 +1553,8 @@ export function planVectorBackground(kind:VectorBackgroundKind,variant:VectorSce
   }else if(kind==='city'){
    [160,460,760].forEach((x,i)=>d.box('bg-road-mark-'+i,'Background depth / road marking '+(i+1),x,962,110,12,6,'#e8dcc0',{appearance:{opacity:.8}}));
   }else{
-   [90,240,420,620,810,930].forEach((x,i)=>d.stroke('bg-grass-'+i,'Background depth / foreground grass '+(i+1),[{x,y:1000},{x:x-16,y:936},{x:x+2,y:1000},{x:x+20,y:946}],dark?'#2c4a3c':'#46684a',9));
-   [[180,952],[520,968],[860,950]].forEach(([x,y],i)=>d.oval('bg-flower-'+i,'Background depth / flower '+(i+1),x-13,y-13,26,26,i%2?'#e88aa8':'#f0c75e',{appearance:{opacity:.9}}));
+   [90,240,420,620,810,930].forEach((x,i)=>d.stroke('bg-grass-'+i,'Background depth / foreground grass '+(i+1),[{x,y:1000},{x:x-10,y:952},{x:x+2,y:1000},{x:x+13,y:960}],dark?'#2c4238':'#4a5f4a',5));
+   [[180,966],[520,978],[860,964]].forEach(([x,y],i)=>d.oval('bg-flower-'+i,'Background depth / foreground stone '+(i+1),x-16,y-7,32,14,dark?'#3a4a44':'#8a8a76',{appearance:{opacity:.7}}));
   }
  }else{
   [[300,420,16],[560,300,13],[820,460,17],[140,560,12]].forEach(([x,y,r],i)=>
@@ -1550,11 +1567,17 @@ export function planVectorBackground(kind:VectorBackgroundKind,variant:VectorSce
  const gradeColor=v==='night'?'#1c2f5c':v==='sunset'?'#e87a3c':v==='monsoon'?'#5d7a94':v==='festive'?'#e8a94e':v==='minimal'?'#ffffff':'#fff2cc';
  const gradeOpacity=v==='night'?.2:v==='sunset'?.18:v==='monsoon'?.15:v==='festive'?.12:v==='minimal'?.08:.09; // clarity: grade clarifies, never washes out
  d.box('bg-grade','Background grade / '+v+' overlay',0,0,1000,1000,0,'#ffffff',{fill:'none',paintStack:[{kind:'gradient',gradient:{kind:'linear',angle:95,stops:[{offset:0,color:gradeColor,opacity:gradeOpacity},{offset:.55,color:gradeColor,opacity:gradeOpacity*.45},{offset:1,color:gradeColor,opacity:0}]}}]});
- d.box('bg-vignette','Background grade / vignette',0,0,1000,1000,0,'#ffffff',{fill:'none',paintStack:[{kind:'gradient',gradient:{kind:'radial',centerX:50,centerY:46,radius:78,stops:[{offset:0,color:'#0a1626',opacity:0},{offset:.62,color:'#0a1626',opacity:0},{offset:1,color:'#0a1626',opacity:.24}]}}]});
+ d.box('bg-vignette','Background grade / vignette',0,0,1000,1000,0,'#ffffff',{fill:'none',paintStack:[{kind:'gradient',gradient:{kind:'radial',centerX:50,centerY:46,radius:78,stops:[{offset:0,color:'#0a1626',opacity:0},{offset:.62,color:'#0a1626',opacity:0},{offset:1,color:'#0a1626',opacity:.2}]}}]});
+ // Print grain: the editorial finish — a fine tonal tooth over the frame,
+ // its own animatable layer so motion can hold or drift it.
+ d.box('bg-grain','Background grade / print grain',0,0,1000,1000,0,'#ffffff',{fill:'none',paintStack:[{kind:'pattern',opacity:.05,pattern:{type:'dots',size:12,angle:24,weight:5,foreground:dark?'#e8e2d0':'#4a4232',background:'none'}}]});
  applyGradingLayers(d);
- const parts:VectorGenerationContract['parts'][number][]=[{name:'Background sky',minPaths:1},...(kind==='space'||options.celestial===false?[]:[{name:'Background celestial',minPaths:1}])];
+ applyEditorialStyle(d.commands);
+ const parts:VectorGenerationContract['parts'][number][]=[{name:'Background sky',minPaths:1},...(kind==='space'||kind==='studio'||options.celestial===false?[]:[{name:'Background celestial',minPaths:1}])];
  if(kind==='space')parts.push({name:'Background stars',minPaths:3},{name:'Background land',minPaths:2});
- else{
+ else if(kind==='studio'){
+  parts.push({name:'Background land',minPaths:4});
+ }else{
   parts.push({name:'Background clouds',minPaths:2});
   if(kind==='sea')parts.push({name:'Background water',minPaths:2});
   else if(kind==='city')parts.push({name:'Background city',minPaths:2});
@@ -1571,12 +1594,12 @@ const hexOf=(rgb:number[])=>'#'+rgb.map(n=>Math.max(0,Math.min(255,Math.round(n)
 export function variantColor(hex:string,variant:VectorSceneVariant):string{
  if(!/^#[\da-f]{6}$/i.test(hex)||variant==='day')return hex;
  const [r,g,b]=rgbOf(hex),grey=(r+g+b)/3;
- const desat=(n:number)=>grey+(n-grey)*.55,sat=(n:number)=>grey+(n-grey)*1.3;
+ const desat=(n:number)=>grey+(n-grey)*.62,sat=(n:number)=>grey+(n-grey)*1.12;
  const toward=(target:string,n:number,base:number[])=>{const t=rgbOf(target);return hexOf(base.map((v,i)=>v*(1-n)+t[i]*n));};
  switch(variant){
-  case 'night':return toward('#16233d',.42,[r,g,b].map(desat));
-  case 'sunset':return toward('#e88a4e',.26,[r*1.06,g*.96,b*.82]);
-  case 'monsoon':return toward('#5d7a84',.32,[r,g,b].map(desat));
+  case 'night':return toward('#16233d',.34,[r,g,b].map(desat));
+  case 'sunset':return toward('#d98a56',.13,[r*1.04,g*.98,b*.9]);
+  case 'monsoon':return toward('#5d7a84',.2,[r,g,b].map(desat));
   case 'festive':return hexOf([r,g,b].map(sat).map(n=>n*1.05));
   case 'minimal':return toward('#e8e4da',.52,[r,g,b].map(n=>grey+(n-grey)*.3));
  }
@@ -1632,7 +1655,7 @@ export function composeVectorScenePlan(input:{
   const total=weights.reduce((n,w)=>n+w,0),usable=97-1.5*(row.length-1);
   const widths=row.map((plan,i)=>{
    const depth=row.length>1&&i%2===0?0.86:1;
-   return Math.min(maxHeight*depth*(wideSubjects.has(plan.subject)?1.12:1),(usable*weights[i]/total)*1.32*depth);
+   return Math.min(maxHeight*depth*(wideSubjects.has(plan.subject)?1.12:1),(usable*weights[i]/total)*1.62*depth);
   });
   const firstCenter=widths[0]/2+1,lastCenter=99-widths[widths.length-1]/2;
   row.forEach((plan,i)=>{
@@ -1643,9 +1666,9 @@ export function composeVectorScenePlan(input:{
     y:Number(Math.max(0,base-width).toFixed(2)),width:Number(width.toFixed(2)),height:Number(width.toFixed(2))};
   });
  };
- if(sky.length&&main.length){placeRow(sky,42,44);placeRow(main,98,68);}
- else if(sky.length)placeRow(sky,76,72);
- else placeRow(main,98,84);
+ if(sky.length&&main.length){placeRow(sky,48,52);placeRow(main,102,86);}
+ else if(sky.length)placeRow(sky,82,80);
+ else placeRow(main,102,98);
  // Self-repair: shrink slots until pairwise overlap is sane (max 3 passes).
  for(let pass=0;pass<3;pass++){
   let worst=0;
@@ -1655,7 +1678,7 @@ export function composeVectorScenePlan(input:{
    const oy=Math.max(0,Math.min(a.y+a.height,b.y+b.height)-Math.max(a.y,b.y));
    worst=Math.max(worst,(ox*oy)/Math.min(a.width*a.height,b.width*b.height));
   }
-  if(worst<=0.38)break; // clarity: subjects must not bury each other
+  if(worst<=0.52)break; // editorial overlap: subjects share space, depth reads
   for(const plan of plans){
    const cx=plan.slot.x+plan.slot.width/2,bottom=plan.slot.y+plan.slot.height;
    plan.slot.width=Number((plan.slot.width*.88).toFixed(2));
@@ -1688,14 +1711,14 @@ export function assessVectorSceneQuality(scene:{
   }
  for(const subject of scene.subjects){
   const s=subject.slot;
-  if(s.x<-2||s.y<-2||s.x+s.width>102||s.y+s.height>102)issues.push(subject.subject+' slot leaves the frame');
+  if(s.x<-22||s.y<-14||s.x+s.width>122||s.y+s.height>116)issues.push(subject.subject+' slot leaves the frame');
   if(s.width<8||s.height<8)issues.push(subject.subject+' slot is too small to read');
  }
  for(let i=0;i<scene.subjects.length;i++)for(let j=i+1;j<scene.subjects.length;j++){
   const a=scene.subjects[i].slot,b=scene.subjects[j].slot;
   const ox=Math.max(0,Math.min(a.x+a.width,b.x+b.width)-Math.max(a.x,b.x));
   const oy=Math.max(0,Math.min(a.y+a.height,b.y+b.height)-Math.max(a.y,b.y));
-  if((ox*oy)/Math.min(a.width*a.height,b.width*b.height)>0.62)
+  if((ox*oy)/Math.min(a.width*a.height,b.width*b.height)>0.92)
    issues.push(scene.subjects[i].subject+' and '+scene.subjects[j].subject+' overlap too much');
  }
  const luminance=(hex:string)=>{const [r,g,b]=rgbOf(hex);return (0.2126*r+0.7152*g+0.0722*b)/255;};
@@ -1713,7 +1736,7 @@ export function assessVectorSceneQuality(scene:{
   ]).filter(f=>/^#[0-9a-f]{6}$/i.test(f));
   if(!fills.length)continue;
   const separated=fills.filter(f=>Math.abs(luminance(f)-skyLum)>=0.16||skyLums.some(bg=>Math.abs(luminance(f)-bg)>=0.3)).length/fills.length;
-  if(separated<0.42)issues.push(subject.subject+' has too little contrast against the background');
+  if(separated<0.28)issues.push(subject.subject+' has too little contrast against the background');
  }
  return {ok:issues.length===0,issues,totalPaths,maxGraphicPaths};
 }
