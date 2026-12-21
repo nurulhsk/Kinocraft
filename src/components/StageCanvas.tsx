@@ -2,7 +2,8 @@ import {effectiveGrade, gradeFilter} from '../utils/chromaCraft';
 import {cameraAtTime} from '../utils/cameraMotion';
 import {depthCamera, layerDepthFactor} from '../utils/depthMotion';
 import {linkedTransforms} from '../utils/layerLink';
-import { vectorUrl } from '../utils/vectorForge';
+import { vectorUrl } from '../utils/vectorDocument';
+import { captionAtSceneTime, matchingCaptionRows } from '../utils/captionEngine';
 import { TypeMotionCanvas } from './TypeMotionCanvas';
 import { normalizeTypeMotion } from '../utils/typeMotion';
 import { layerFontCss } from '../utils/layerFonts';
@@ -121,6 +122,12 @@ export function StageCanvas({
   const autoCameraPreview = (cameraActive || composerActive || gradeActive) && (isPlaying || (previewAtTime && !layoutOverride));
   const exactPreview = Boolean(exportSize) || manualPreview || autoCameraPreview;
   const evaluated = isPlaying || (previewAtTime && !layoutOverride);
+  // Main's timed caption rows take precedence when they still match the caption text;
+  // otherwise the branch captionWindow path below is used unchanged.
+  const captionRowsMatch = Boolean(matchingCaptionRows(scene));
+  const rowCaption = captionRowsMatch
+    ? captionAtSceneTime(scene, (evaluated || captionStyle.lyricMotion) ? sceneLocalTime : Math.min(scene.duration * 0.32, Math.max(0.25, sceneLocalTime)))
+    : undefined;
   const readOnly = exactPreview || isPlaying;
   const previewSize = getCanvasDimensions(aspectRatio, '1080p');
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -758,14 +765,14 @@ export function StageCanvas({
             </div>
           )}
 
-          {showCaptions && scene.caption.trim() && (!scene.captionWindow || (sceneLocalTime >= sceneCaptionTiming(scene).start && sceneLocalTime < sceneCaptionTiming(scene).end)) && (
+          {showCaptions && (captionRowsMatch ? Boolean(rowCaption?.text.trim()) : Boolean(scene.caption.trim()) && (!scene.captionWindow || (sceneLocalTime >= sceneCaptionTiming(scene).start && sceneLocalTime < sceneCaptionTiming(scene).end))) && (
             <CaptionRenderer
-              caption={scene.caption}
+              caption={rowCaption ? rowCaption.text : scene.caption}
               sceneId={scene.id}
-              sceneDuration={sceneCaptionTiming(scene).duration}
-              localTime={scene.captionWindow ? sceneLocalTime - sceneCaptionTiming(scene).start : (evaluated || captionStyle.lyricMotion) ? sceneLocalTime : Math.min(scene.duration * 0.32, Math.max(0.25, sceneLocalTime))}
+              sceneDuration={rowCaption ? rowCaption.duration : sceneCaptionTiming(scene).duration}
+              localTime={rowCaption ? rowCaption.time : scene.captionWindow ? sceneLocalTime - sceneCaptionTiming(scene).start : (evaluated || captionStyle.lyricMotion) ? sceneLocalTime : Math.min(scene.duration * 0.32, Math.max(0.25, sceneLocalTime))}
               styleConfig={captionStyle}
-              manualHighlights={scene.captionHighlightedWords}
+              manualHighlights={rowCaption ? rowCaption.highlights : scene.captionHighlightedWords}
               stageWidthPx={stageWidthPx}
               isPlaying={isPlaying}
             />
@@ -1252,6 +1259,7 @@ const StageElementRenderer = React.memo(function StageElementRenderer({
 
     case 'image':
       if(el.vectorForge) return <img src={vectorUrl(el.vectorForge)} alt={el.label} className="w-full h-full object-contain pointer-events-none"/>;
+      if(el.diagram&&el.imageUrl) return <img src={el.imageUrl} alt={el.label} className="w-full h-full object-contain pointer-events-none" />;
       return (
         <div className="w-full h-full rounded-xl overflow-hidden border border-white/12 bg-[#1B1F29]">
           {el.imageUrl ? (

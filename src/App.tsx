@@ -25,6 +25,7 @@ import { StageCanvas } from './components/StageCanvas';
 import { TemplatesView } from './components/TemplatesView';
 import { TimelineBar } from './components/TimelineBar';
 import { TopBar } from './components/TopBar';
+import { vectorDataUrl, type VectorGraphic } from './utils/vectorForge';
 import { AUDIO_TRACKS } from './data/library';
 import {
   cloneTemplateToProject,
@@ -84,6 +85,7 @@ const ChromaCraftModal = lazy(() => import('./components/ChromaCraftModal').then
 const EditorialStudioModal = lazy(() => import('./components/EditorialStudioModal').then(module => ({ default: module.EditorialStudioModal })));
 const AssetVaultModal = lazy(() => import('./components/AssetVaultModal').then(module => ({ default: module.AssetVaultModal })));
 const VectorForgeModal = lazy(() => import('./components/VectorForgeModal').then(module => ({ default: module.VectorForgeModal })));
+const VectorForgeDialog = lazy(() => import('./components/VectorForgeDialog').then(module => ({ default: module.VectorForgeDialog })));
 const AudioMasterModal = lazy(() => import('./components/AudioMasterModal').then(module => ({ default: module.AudioMasterModal })));
 const DesignSenseModal = lazy(() => import('./components/DesignSenseModal').then(module => ({ default: module.DesignSenseModal })));
 const KinoDirectorModal = lazy(() => import('./components/KinoDirectorModal').then(module => ({ default: module.KinoDirectorModal })));
@@ -168,6 +170,7 @@ export default function App() {
   const [isChromaOpen,setIsChromaOpen]=useState(false);
   const [isAudioMasterOpen,setIsAudioMasterOpen]=useState(false);
   const [vectorForgeMode,setVectorForgeMode]=useState<'new'|'edit'|null>(null);
+  const [vectorForgeOpen, setVectorForgeOpen] = useState(false);
   const [isDesignSenseOpen, setIsDesignSenseOpen] = useState(false);
   const [isKinoDirectorOpen, setIsKinoDirectorOpen] = useState(false);
   const [liveMusicGain, setLiveMusicGain] = useState(0.66);
@@ -194,7 +197,7 @@ export default function App() {
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [recoverBackup, setRecoverBackup] = useState(false);
   const [allowMissingMedia, setAllowMissingMedia] = useState(false);
-  const mediaInUse = isExportOpen || isPulseCutOpen || isVoxScoreOpen || isCaptionStudioOpen || isAssetVaultOpen || isEditorialOpen || isChromaOpen || isAudioMasterOpen || Boolean(vectorForgeMode) || isDesignSenseOpen || isKinoDirectorOpen || isPlaying || Boolean(previewingAudioId);
+  const mediaInUse = isExportOpen || isPulseCutOpen || isVoxScoreOpen || isCaptionStudioOpen || isAssetVaultOpen || isEditorialOpen || isChromaOpen || isAudioMasterOpen || Boolean(vectorForgeMode) || vectorForgeOpen || isDesignSenseOpen || isKinoDirectorOpen || isPlaying || Boolean(previewingAudioId);
   const lastSavedMedia = useRef<{projects:VideoProject[]; past:VideoProject[]; future:VideoProject[]} | null>(null);
   useEffect(() => {
     let live = true;
@@ -1040,7 +1043,7 @@ export default function App() {
   // Pro studio keyboard shortcuts in Editor (Undo/Redo, Space play/pause, Duplicate, Arrow nudge)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (document.querySelector('dialog[data-studio-launcher][open]') || activeView !== 'editor' || isExportOpen || isPulseCutOpen || isVoxScoreOpen || isCaptionStudioOpen || isKinoDirectorOpen || isDesignSenseOpen || isAudioMasterOpen || vectorForgeMode || isAssetVaultOpen || isEditorialOpen || isChromaOpen) return;
+      if (document.querySelector('dialog[data-studio-launcher][open]') || activeView !== 'editor' || isExportOpen || isPulseCutOpen || isVoxScoreOpen || isCaptionStudioOpen || isKinoDirectorOpen || isDesignSenseOpen || isAudioMasterOpen || vectorForgeMode || vectorForgeOpen || isAssetVaultOpen || isEditorialOpen || isChromaOpen) return;
       if (mobileSheet !== 'none' || shouldIgnoreEditorShortcut(e)) return;
 
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
@@ -1125,6 +1128,7 @@ export default function App() {
       <TopBar
         activeView={activeView}
         onSelectView={selectView}
+        onOpenVectorForge={activeView==='editor' ? () => { setIsPlaying(false); setVectorForgeOpen(true); } : undefined}
         onOpenExport={openExport}
       />
 
@@ -1482,6 +1486,25 @@ export default function App() {
       {isEditorialOpen && <DeferredStudio open={isEditorialOpen} onClose={()=>setIsEditorialOpen(false)}><EditorialStudioModal onClose={()=>setIsEditorialOpen(false)} onAdd={a=>{addLibraryAssetToScene(a);setIsEditorialOpen(false);}}/></DeferredStudio>}
       {isAssetVaultOpen && <DeferredStudio open={isAssetVaultOpen} onClose={()=>setIsAssetVaultOpen(false)}><AssetVaultModal assets={customAssets} selected={selectedElement} favorites={favoriteAssetIds} onFavorite={handleToggleFavoriteAsset} onSave={a=>setCustomAssets(old=>[a,...old.filter(x=>x.id!==a.id)])} onRemove={id=>{setCustomAssets(old=>old.filter(x=>x.id!==id));setFavoriteList(old=>old.filter(x=>x!==id));}} onAdd={a=>{addLibraryAssetToScene(a);setIsAssetVaultOpen(false);}} onBackground={url=>{mutateActiveProject(p=>({...p,scenes:p.scenes.map((s,i)=>i===safeSceneIndex?{...s,backgroundType:'image',backgroundImage:url}:s)}));setIsAssetVaultOpen(false);showToast('Background applied');}} onMusic={a=>{const url=createManagedMediaUrl(a.blob);mutateActiveProject(p=>({...p,audioTrackId:null,audioMuted:false,backgroundMusic:{...(p.backgroundMusic??createDefaultBackgroundMusicConfig(null)),enabled:true,source:'custom',narrativeContinuity:false,trackId:null,customName:a.name,customAudioUrl:url,customWaveform:undefined}}));setIsAssetVaultOpen(false);showToast('Custom soundtrack applied');}} onClose={()=>setIsAssetVaultOpen(false)}/></DeferredStudio>}
       {vectorForgeMode && <DeferredStudio open={Boolean(vectorForgeMode)} onClose={()=>setVectorForgeMode(null)}><VectorForgeModal initial={vectorForgeMode==='edit'?selectedElement?.vectorForge:undefined} onClose={()=>setVectorForgeMode(null)} onApply={doc=>{if(vectorForgeMode==='edit'){if(selectedElement?.vectorForge&&!selectedElement.locked)handleUpdateElement(selectedElement.id,{vectorForge:doc},true);}else addLibraryAssetToScene({id:'vectorforge-'+Date.now(),name:'Custom vector',category:'Graphics',industry:'General',tags:['vector'],description:'Editable vector illustration',elementTemplate:{type:'image',label:'Custom vector',width:40,height:50,color:'#72B8AE',fontSize:24,opacity:1,animation:'none',delay:0,vectorForge:doc}});setVectorForgeMode(null);}}/></DeferredStudio>}
+      {vectorForgeOpen && <DeferredStudio open={vectorForgeOpen} onClose={() => setVectorForgeOpen(false)}><VectorForgeDialog
+        initial={selectedElement?.locked ? undefined : selectedElement?.vectorGraphic}
+        onClose={() => setVectorForgeOpen(false)}
+        onApply={(graphic: VectorGraphic, replacing: boolean) => {
+          const patch = { vectorGraphic: graphic, imageUrl: vectorDataUrl(graphic), label: graphic.title };
+          if (replacing && selectedElement?.vectorGraphic && !selectedElement.locked) {
+            handleUpdateElement(selectedElement.id, patch, true);
+          } else {
+            const id = crypto.randomUUID();
+            const element: CanvasElement = { ...patch, id, type: 'image', diagram: true, x: 15, y: 12, width: 70, height: 76, color: '#ffffff', fontSize: 18, opacity: 1, animation: 'none', delay: 0, zIndex: 1 };
+            mutateActiveProject(project => ({ ...project, scenes: project.scenes.map((scene, index) => index !== safeSceneIndex ? scene : {
+              ...scene, elements: [...scene.elements, { ...element, zIndex: Math.max(0, ...scene.elements.map(e => e.zIndex)) + 1 }],
+            }) }));
+            setSelectedElementId(id);
+            showToast('Vector added to ' + activeScene.title);
+          }
+          setVectorForgeOpen(false);
+        }}
+      /></DeferredStudio>}
       {isAudioMasterOpen && <DeferredStudio open={isAudioMasterOpen} onClose={()=>setIsAudioMasterOpen(false)}><AudioMasterModal project={activeProject} onClose={()=>setIsAudioMasterOpen(false)} onApply={audioMaster=>{mutateActiveProject(p=>({...p,audioMaster}));setIsAudioMasterOpen(false);showToast("AudioMaster settings applied");}}/></DeferredStudio>}
       {isDesignSenseOpen && <DeferredStudio open={isDesignSenseOpen} onClose={()=>setIsDesignSenseOpen(false)}><DesignSenseModal onApplyStyle={(style,options)=>{mutateActiveProject(p=>applyVisualStyle(p,style,options));setIsDesignSenseOpen(false);showToast("Visual system applied");}} project={activeProject} onClose={()=>setIsDesignSenseOpen(false)} onApply={ids=>{mutateActiveProject(p=>applyLayoutFixes(p,ids));setIsDesignSenseOpen(false);showToast('DesignSense: selected fixes applied');}}/></DeferredStudio>}
       {isKinoDirectorOpen && <DeferredStudio open={isKinoDirectorOpen} onClose={()=>setIsKinoDirectorOpen(false)}><KinoDirectorModal project={activeProject} onClose={()=>setIsKinoDirectorOpen(false)} onApply={options=>{mutateActiveProject(p=>directProject(p,options).project);setIsKinoDirectorOpen(false);showToast('KinoDirector: selected changes applied');}}/></DeferredStudio>}

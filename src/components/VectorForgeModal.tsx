@@ -1,6 +1,6 @@
 import {buildDetailedIllustration,DETAIL_FAMILIES,type DetailFamily} from '../utils/proceduralIllustrationsV2';
 import {useState} from 'react';
-import {PROCEDURAL_ILLUSTRATIONS,createProceduralIllustration,ILLUSTRATIONS, ILLUSTRATION_CATEGORIES, ILLUSTRATION_PALETTES, createIllustration, type IllustrationPalette, newVector,vectorUrl,vectorSvg,importVectorSvg,VECTOR_SHAPES, type VectorDocument,type VectorPath} from '../utils/vectorForge';
+import {PROCEDURAL_ILLUSTRATIONS,createProceduralIllustration,ILLUSTRATIONS, ILLUSTRATION_CATEGORIES, ILLUSTRATION_PALETTES, createIllustration, type IllustrationPalette, newVector,vectorUrl,vectorSvg,importVectorSvg,VECTOR_SHAPES, type VectorDocument,type VectorPath} from '../utils/vectorDocument';
 const button='rounded border border-white/15 bg-white/5 px-3 py-2 text-xs hover:bg-white/10 disabled:opacity-40';
 const field='w-full bg-[#10151D] border border-white/15 rounded p-2 text-sm';
 export function VectorForgeModal({initial,onClose,onApply}:{initial?:VectorDocument;onClose:()=>void;onApply:(doc:VectorDocument)=>void}){

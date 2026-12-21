@@ -2,7 +2,7 @@ import {drawGraded,effectiveGrade} from './chromaCraft';
 import {drawParticles,normalizeParticles} from './particleForge';
 import { applyDepthMotion, layerDepthFactor } from './depthMotion';
 import { applyLinkedTransforms } from './layerLink';
-import { drawVector } from './vectorForge';
+import { drawVector } from './vectorDocument';
 import { drawTypeMotion, normalizeTypeMotion } from './typeMotion';
 import { layerCanvasFont, requireLayerFonts } from './layerFonts';
 import { requireCaptionFont } from './captionFonts';
@@ -25,6 +25,8 @@ import type {
   VideoProject,
 } from '../types/studio';
 import {
+  captionAtSceneTime,
+  matchingCaptionRows,
   computeCaptionFrameAtTime,
   createDefaultCaptionStyle,
   getCaptionFontCss,
@@ -216,17 +218,24 @@ export function drawSceneToCanvas(
 
   // 3. Kinetic Voiceover Captions overlay
   const captionTiming = sceneCaptionTiming(scene);
-  if (showCaptions && scene.caption.trim() && (!scene.captionWindow || (localTime >= captionTiming.start && localTime < captionTiming.end))) {
+  // Main's timed caption rows take precedence when they still match the caption text;
+  // otherwise the branch captionWindow path is used unchanged.
+  const captionRowsMatch = Boolean(matchingCaptionRows(scene));
+  const rowCaption = captionRowsMatch ? captionAtSceneTime(scene, localTime) : undefined;
+  const activeCaption = rowCaption
+    ? { text: rowCaption.text, duration: rowCaption.duration, time: rowCaption.time, highlights: rowCaption.highlights }
+    : { text: scene.caption, duration: captionTiming.duration, time: localTime - captionTiming.start, highlights: scene.captionHighlightedWords };
+  if (showCaptions && (captionRowsMatch ? Boolean(rowCaption?.text.trim()) : Boolean(scene.caption.trim()) && (!scene.captionWindow || (localTime >= captionTiming.start && localTime < captionTiming.end)))) {
     const capStyle = captionStyle ?? createDefaultCaptionStyle('karaoke-pill');
     if (capStyle.lyricMotion) {
-      drawLyricMotion(ctx, scene.caption, captionTiming.duration, localTime-captionTiming.start, width, height, capStyle, scene.captionHighlightedWords, scene.id);
+      drawLyricMotion(ctx, activeCaption.text, activeCaption.duration, activeCaption.time, width, height, capStyle, activeCaption.highlights, scene.id);
     } else {
     const frame = computeCaptionFrameAtTime(
-      scene.caption,
-      captionTiming.duration,
-      localTime - captionTiming.start,
+      activeCaption.text,
+      activeCaption.duration,
+      activeCaption.time,
       capStyle,
-      scene.captionHighlightedWords
+      activeCaption.highlights
     );
     // Reserve future word positions even for progressive reveal.
     const wordsToRender = frame.visibleWords;
@@ -635,6 +644,14 @@ function drawElement(
 
     case 'image': {
       if (el.vectorForge) { drawVector(ctx,el.vectorForge,x,y,w,h); break; }
+      if(el.diagram){
+        const img=el.imageUrl?imageCache.get(el.imageUrl):undefined;
+        if(img?.width&&img?.height){
+          const scale=Math.min(w/img.width,h/img.height),dw=img.width*scale,dh=img.height*scale;
+          ctx.drawImage(img,x+(w-dw)/2,y+(h-dh)/2,dw,dh);
+        }
+        break;
+      }
       ctx.save();
       drawRoundedRect(ctx, x, y, w, h, 20 * unit);
       ctx.clip();

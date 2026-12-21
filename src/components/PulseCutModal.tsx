@@ -1,4 +1,5 @@
 import { executePulsePlan } from '../utils/pulseExecution';
+import {buildNarratedProcessScene,readProcessCues,type ProcessCue} from '../utils/editorialProcess';
 import { assertGeneratedScenes, readBoundedImage } from '../utils/pulseGenerationSafety';
 import { readPulsePreferences, enablePulsePreferences, resetPulsePreferences } from '../utils/pulsePreferences';
 import { getBuiltInAssetCatalog } from '../data/assetCatalog';
@@ -171,6 +172,20 @@ export function PulseCutModal({
   const [profile, setProfile] = useState<AcousticProfile | null>(null);
   const [isDecoding, setIsDecoding] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [processTimings,setProcessTimings] = useState<{audio:string;cues:ProcessCue[]}|null>(null);
+  const [processNotice,setProcessNotice] = useState('');
+  useEffect(()=>{setProcessTimings(null);setProcessNotice('');},[audioUrl]);
+  const activeProcess=processTimings?.audio===audioUrl?processTimings:null;
+  const importProcessTimings=async(file:File)=>{
+    setProcessTimings(null);
+    try{
+      if(file.size>128_000)throw Error('Word timing JSON must be smaller than 128 KB.');
+      const parsed=readProcessCues(JSON.parse(await file.text()));
+      if(!profile||!buildNarratedProcessScene(parsed,profile.durationSec,ratio,'timing-check'))
+        throw Error('Use exact timed captions for one explicit 3–4-step water process covering this recording. Other narration still uses ordinary PulseCut.');
+      setProcessTimings({audio:audioUrl,cues:parsed});setProcessNotice('Word timings loaded. Build to create the editable process diagram offline.');
+    }catch(error){setProcessNotice(error instanceof Error?error.message:'Could not read word timing JSON.');}
+  };
 
   const [adaptive, setAdaptive] = useState(()=>readPulsePreferences().enabled);
   const [enableAutoFoley, setEnableAutoFoley] = useState(true);
@@ -615,7 +630,12 @@ export function PulseCutModal({
   };
 
   const handleGenerate = async () => {
-    if (!analysis || !profile || !audioUrl || subtitleError || localTranscribing || isDecoding || generationJob.current || (!transcript.trim() && !subtitleCues.length)) return;
+    if (!analysis || !profile || !audioUrl || subtitleError || localTranscribing || isDecoding || generationJob.current || (!activeProcess && !transcript.trim() && !subtitleCues.length)) return;
+    const processScene=activeProcess?buildNarratedProcessScene(activeProcess.cues,profile.durationSec,ratio,`process-${crypto.randomUUID()}`):undefined;
+    if(activeProcess&&!processScene){
+      setProcessNotice('The word timings no longer match this audio.');
+      return;
+    }
     const controller=new AbortController();generationJob.current=controller;setGenerating(true);setVaultStatus('');
     const check=()=>{controller.signal.throwIfAborted();if(generationJob.current!==controller)throw new DOMException('Cancelled','AbortError');};
     setErrorMsg(null);
@@ -625,8 +645,8 @@ export function PulseCutModal({
 
     const generationAnalysis = analysis;
     const generationPlans = buildOfflinePlans(generationAnalysis.segments, visualStyle);
-    let scenes = compileOfflineScenes(generationAnalysis.segments,generationPlans,visualStyle,false);
-    if (subtitleCues.length) {
+    let scenes = processScene ? [processScene] : compileOfflineScenes(generationAnalysis.segments,generationPlans,visualStyle,false);
+    if (!processScene && subtitleCues.length) {
       const spans = cueSceneSpans(subtitleCues, profile.durationSec);
       if(scenes.length!==spans.length)throw Error('Scene count does not match the subtitle timing. Existing timeline was not changed.');
       scenes = scenes.map((scene, i) => ({...scene, duration: spans[i].durationSec, caption: spans[i].caption, captionWindow: spans[i].captionWindow, transition: 'cut'}));
@@ -634,7 +654,7 @@ export function PulseCutModal({
     // Optional and bounded: no bulk library download, no third-party AI service.
     // The user explicitly opts in. Network errors never prevent offline direction.
     const discovered:LibraryAsset[]=[];
-    if(useVaultDiscovery){
+    if(useVaultDiscovery&&!processScene){
       const cueTexts=(subtitleCues.length?subtitleCues.map(c=>c.text):generationAnalysis.segments.map(s=>s.caption??''))
         .map(t=>t.replace(/[^\p{L}\p{M}\p{N}\s-]/gu,' ').trim()).filter(t=>t.length>=4);
       const unique=[...new Set(cueTexts.map(t=>t.split(/\s+/).slice(0,5).join(' ')))].slice(0,3);
@@ -660,11 +680,16 @@ export function PulseCutModal({
       setVaultStatus(discovered.length?`${discovered.length} assets found and saved. Review licenses before publishing.`:'No suitable assets found; continuing with local graphics.');
     }
     check();
-    const execution=executePulsePlan([scenes,[...discovered,...customLibraryAssets,...getBuiltInAssetCatalog()],generationAnalysis.beats,generationAnalysis.pauses,ratio,subtitleCues,readPulsePreferences()],enableAutoFoley);
-    scenes=execution.scenes;
-    assertGeneratedScenes(scenes,profile.durationSec,subtitleCues);
-    check();
-    if (execution.issues.some(issue => !issue.corrected)) console.warn('PulseCut quality inspection', execution.issues.filter(issue => !issue.corrected));
+    if (processScene) {
+      // Main's offline process diagram is already audio-timed via captionRows; director execution must not retime it.
+      assertGeneratedScenes(scenes,profile.durationSec,[]);
+    } else {
+      const execution=executePulsePlan([scenes,[...discovered,...customLibraryAssets,...getBuiltInAssetCatalog()],generationAnalysis.beats,generationAnalysis.pauses,ratio,subtitleCues,readPulsePreferences()],enableAutoFoley);
+      scenes=execution.scenes;
+      assertGeneratedScenes(scenes,profile.durationSec,subtitleCues);
+      check();
+      if (execution.issues.some(issue => !issue.corrected)) console.warn('PulseCut quality inspection', execution.issues.filter(issue => !issue.corrected));
+    }
     const voiceoverMeta: VoiceoverTrackMeta = {
       name: audioName || 'Uploaded Voiceover',
       audioUrl,
@@ -674,7 +699,7 @@ export function PulseCutModal({
       pauseTimes: generationAnalysis.pauses.map((p) => p.midSec),
       cutMode,
       visualStyle,
-      transcript: (subtitleCues.length ? subtitleCues.map(c => c.text).join(' ') : transcript.trim()) || undefined,
+      transcript: processScene?.caption ?? ((subtitleCues.length ? subtitleCues.map(c => c.text).join(' ') : transcript.trim()) || undefined),
       subtitleCues: subtitleCues.length ? subtitleCues : undefined,
     };
 
@@ -1238,6 +1263,15 @@ export function PulseCutModal({
                 onChange={next => { setSubtitleCues(next); clearSmartDirection(); }}
                 onSeek={time => { if (!Number.isFinite(time)) return; const t = Math.max(0, Math.min(profile!.durationSec, time)); setAuditionTime(t); voiceoverPlayer.play(audioUrl, t, 1, false); voiceoverPlayer.seek(t); setIsAuditioning(true); }}/>
               {subtitleCues.length > 0 && <p className="text-xs text-emerald-300">Subtitle-locked mode: scene timing follows cue starts; manual cuts are ignored. Building replaces existing timeline scenes to keep the voiceover at time zero.</p>}
+              {profile && <div className="space-y-1 text-xs text-[#9AA3B2]">
+                <label>Optional: word-timed process JSON
+                  <input type="file" accept=".json,application/json" aria-label="Word-timed process JSON"
+                    onChange={event=>{const file=event.currentTarget.files?.[0];event.currentTarget.value='';if(file)void importProcessTimings(file);}} />
+                </label>
+                {activeProcess&&<button type="button" onClick={()=>{setProcessTimings(null);setProcessNotice('');}}>Clear word timings</button>}
+                {processNotice&&<div role="status">{processNotice}</div>}
+                <p>Caption rows must include text, startSec, endSec, and matching wordTimes. No upload or online transcription.</p>
+              </div>}
               <details className="rounded-xl border border-[#262D3D] bg-[#0F1117] p-3">
                 <summary className="cursor-pointer text-xs font-medium text-[#CBD5E1]">Timing preview · {analysis.segments.length} provisional windows</summary>
                 <p className="mt-2 text-xs text-[#9AA3B2]">Scene windows follow the local acoustic analysis and subtitle timing.</p>
@@ -1282,13 +1316,13 @@ export function PulseCutModal({
             </button>
             <button
               type="button"
-              disabled={generating || !analysis || isDecoding || localTranscribing || !!subtitleError || (!transcript.trim() && !subtitleCues.length)}
+              disabled={generating || !analysis || isDecoding || localTranscribing || !!subtitleError || (!activeProcess && !transcript.trim() && !subtitleCues.length)}
               onClick={()=>void handleGenerate()}
               data-testid="pulsecut-build-scenes-btn"
               className="min-h-[44px] flex-1 sm:flex-none justify-center px-5 rounded-lg bg-[#FF5722] hover:bg-[#FF6B3D] disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold inline-flex items-center gap-2 cursor-pointer transition-colors"
             >
               <Sparkles className="w-4 h-4" aria-hidden="true" />
-              <span>{generating?'Building…':'Build scenes'}</span>
+              <span>{generating?'Building…':activeProcess?'Build Offline Process Diagram':'Build scenes'}</span>
             </button>
           </div>
         </div>

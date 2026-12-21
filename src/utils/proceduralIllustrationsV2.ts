@@ -1,4 +1,4 @@
-import type {VectorDocument,VectorPath} from './vectorForge';
+import type {VectorDocument,VectorPath} from './vectorDocument';
 
 /** Deterministic native-vector scene grammar. No network, image assets or AI. */
 export const DETAIL_FAMILIES = ['factory','forest','aquifer','watershed','solar','wind','cell','circuit','wetland','soil','treatment','geartrain','earth'] as const;

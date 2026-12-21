@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {layerToAsset,validateAudio,vaultMatches,AUDIO_LIMIT} from './assetVault';
-import {newVector} from './vectorForge';
+import {newVector} from './vectorDocument';
 import type {CanvasElement} from '../types/studio';
 const layer:CanvasElement={id:'old',type:'image',label:'Test',x:2,y:3,zIndex:5,width:30,height:40,color:'#fff',fontSize:24,opacity:1,animation:'none',delay:0,locked:true,hidden:true,vectorForge:newVector()};
 test('snapshot removes identity, location and lock state',()=>{const a=layerToAsset(layer,'Saved');assert.equal(a.name,'Saved');for(const key of ['id','x','y','zIndex','locked','hidden'])assert.ok(!(key in a.elementTemplate));});

@@ -2,7 +2,7 @@ import type {CanvasElement,Scene} from '../types/studio';
 import type {UploadedMediaItem} from './smartDirectorEngine';
 import {validateComposition} from '../../pulseDirectorContract.mjs';
 import {normalizeTracks} from './motionComposer';
-import {validateVector,type VectorDocument} from './vectorForge';
+import {validateVector,type VectorDocument} from './vectorDocument';
 export interface DirectedLayer {label:string;kind:'vector'|'text'|'media';x:number;y:number;width:number;height:number;color:string;text?:string;mediaId?:string;fontSize?:number;viewBox?:VectorDocument['viewBox'];paths?:VectorDocument['paths'];motion?:{property:string;at:number;value:number}[]}
 export interface DirectedComposition {background:string;layers:DirectedLayer[];camera?:{fromX:number;fromY:number;fromZoom:number;toX:number;toY:number;toZoom:number};grade?:{exposure:number;contrast:number;saturation:number;warmth:number}}
 export function compileComposition(scene:Scene,composition:DirectedComposition,media:UploadedMediaItem[]):Scene{

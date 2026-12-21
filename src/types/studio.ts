@@ -1,3 +1,4 @@
+import type { VectorGraphic } from '../utils/vectorForge';
 export type AspectRatio = '9:16' | '16:9' | '1:1' | '4:5';
 
 export type StudioView = 'editor' | 'templates' | 'library' | 'projects';
@@ -234,7 +235,10 @@ export interface CanvasElement {
   exitAnimation?: ExitAnimation;
   soundFx?: LayerSoundFx;
   imageUrl?: string;
-  vectorForge?: import('../utils/vectorForge').VectorDocument;
+  vectorForge?: import('../utils/vectorDocument').VectorDocument;
+  vectorGraphic?: VectorGraphic;
+  /** Transparent editable diagram layer; ordinary image layers remain framed. */
+  diagram?: boolean;
   shapeKind?: 'rect' | 'circle' | 'arrow' | 'pill-bar' | 'divider';
   graphicShapeKind?: GraphicShapeKind;
   glyphKind?: VectorGlyphKind;
@@ -259,6 +263,8 @@ export interface CanvasElement {
   zIndex: number;
 }
 
+export interface SceneCaptionRow {text:string;startSec:number;endSec:number}
+
 export interface Scene {
   colorGrade?: import('../utils/chromaCraft').ColorGrade;
   cameraMotion?: import('../utils/cameraMotion').CameraMotion;
@@ -274,6 +280,7 @@ export interface Scene {
   transitionSource?: 'manual' | 'smart';
   transitionReason?: string;
   caption: string;
+  captionRows?: SceneCaptionRow[];
   /** Optional scene-relative subtitle visibility window (seconds). */
   captionWindow?: { startSec: number; endSec: number };
   /** Optional indices of words manually toggled for accent emphasis in this scene's caption */

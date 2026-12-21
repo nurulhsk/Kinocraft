@@ -1,6 +1,6 @@
 import type {CanvasElement,Scene,AspectRatio} from '../types/studio';
-import type {VectorPath,VectorDocument} from './vectorForge';
-import {validateVector} from './vectorForge';
+import type {VectorPath,VectorDocument} from './vectorDocument';
+import {validateVector} from './vectorDocument';
 import {illustrationSeed} from './proceduralIllustrationsV2';
 import {autoScoreSceneFoley} from './kinetiFoley';
 import type {MotionTracks} from './motionComposer';

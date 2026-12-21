@@ -1,5 +1,5 @@
 import type {CanvasElement, LibraryAsset} from '../types/studio';
-import {vectorUrl} from './vectorForge';
+import {vectorUrl} from './vectorDocument';
 export interface VaultAudio {id:string; name:string; blob:Blob; createdAt:string; tags:string[]}
 export const AUDIO_LIMIT=50*1024*1024;
 export const vaultMatches=(name:string,tags:string[],query:string)=>query.toLowerCase().trim().split(/\s+/).every(t=>`${name} ${tags.join(' ')}`.toLowerCase().includes(t));

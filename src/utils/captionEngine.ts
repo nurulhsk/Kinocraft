@@ -608,8 +608,21 @@ export function exportProjectSubtitles(
   let cursorSec = 0;
   let cueNum = 1;
 
+  const addCue=(start:number,end:number,text:string)=>{
+    const timeline=`${formatSubtitleTimestamp(start,sep)} --> ${formatSubtitleTimestamp(end,sep)}`;
+    cues.push(format==='srt'?`${cueNum}\n${timeline}\n${text}`:`${timeline}\n${text}`);
+    cueNum++;
+  };
   for (const scene of scenes) {
     const dur = sceneDurationSec(scene);
+    const sourceRows=matchingCaptionRows(scene);
+    if(sourceRows){
+      for(const row of sourceRows){
+        const start=Math.max(0,row.startSec),end=Math.min(dur,row.endSec);
+        if(end>start)addCue(cursorSec+start,cursorSec+end,row.text);
+      }
+      cursorSec+=dur;continue;
+    }
     if (scene.captionWindow) {
       const timing = sceneCaptionTiming(scene);
       if (scene.caption.trim() && timing.duration > 0) {
@@ -648,4 +661,19 @@ export function exportProjectSubtitles(
     return `WEBVTT\n\n${cues.join('\n\n')}\n`;
   }
   return `${cues.join('\n\n')}\n`;
+}
+
+// A deliberate transcript text edit must not silently reassociate old verified word timings.
+export function matchingCaptionRows(scene:Pick<Scene,'caption'|'captionRows'>){
+ const normalize=(text:string)=>text.trim().replace(/\s+/g,' ');
+ const rows=scene.captionRows;
+ return rows?.length&&normalize(rows.map(row=>row.text).join(' '))===normalize(scene.caption)?rows:undefined;
+}
+
+/** Resolve separate source caption rows while retaining the existing untimed scene-caption path. */
+export function captionAtSceneTime(scene:Pick<import('../types/studio').Scene,'caption'|'captionRows'|'duration'|'captionHighlightedWords'>,time:number){
+ const rows=matchingCaptionRows(scene);
+ if(!rows)return {text:scene.caption,time,duration:scene.duration,highlights:scene.captionHighlightedWords};
+ const row=rows.find(row=>time>=row.startSec&&time<row.endSec);
+ return row?{text:row.text,time:time-row.startSec,duration:row.endSec-row.startSec,highlights:undefined}:undefined;
 }

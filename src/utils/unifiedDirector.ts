@@ -1,5 +1,5 @@
 import type {Scene, CanvasElement} from '../types/studio';
-import {createIllustration,validateVector} from './vectorForge';
+import {createIllustration,validateVector} from './vectorDocument';
 import {buildDetailedIllustration,DETAIL_FAMILIES,illustrationSeed,type DetailFamily} from './proceduralIllustrationsV2';
 import {defaultGeo,readGeo} from './geoMotion';
 import {defaultData,readData} from './dataMotion';
