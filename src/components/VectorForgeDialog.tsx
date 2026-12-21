@@ -1,3 +1,4 @@
+import {generateOfflineVectorFromPrompt} from '../utils/vectorPromptPlanner';
 import {VectorCanvasBackdropControls} from './VectorCanvasBackdropControls';
 import {vectorCanvasBackdropFill,DEFAULT_VECTOR_CUSTOM_BACKDROP,type VectorCanvasBackdrop} from '../utils/vectorCanvasBackdrop';
 import {useVectorCanvasPick} from './useVectorCanvasPick';
@@ -115,6 +116,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
   const request=useRef<AbortController|null>(null);
   const drag=useRef<(Marker&{pointerId:number;screenX:number;screenY:number})|null>(null);
   const [prompt,setPrompt]=useState('');
+  const [generationEngine,setGenerationEngine]=useState<'offline'|'local-model'>('offline');
   const [designBrief,setDesignBrief]=useState(DEFAULT_VECTOR_DESIGN_BRIEF);
   const [treatment,setTreatment]=useState<VectorTreatment>('clean');
   const [compare,setCompare]=useState(false);
@@ -351,6 +353,17 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
   async function generate(event:FormEvent, revise=false){
     event.preventDefault();
     if(request.current||svgPending||(revise&&(!graphic||!pathEditable||!path||newPath||path.contours||relatedClip)))return;
+    if(!revise&&generationEngine==='offline'){
+      clearComparison();
+      setError('');
+      try {
+        const result=generateOfflineVectorFromPrompt(prompt);
+        openCopy(result.graphic);
+      }catch(e){
+        setError(e instanceof Error?e.message:'Could not interpret the offline illustration prompt.');
+      }
+      return;
+    }
     try{sessionStorage.setItem('kinocraft_vector_model',model.trim());}catch{/* Optional preference. */}
     if(compare&&!revise){
       const slots=vectorComparisonSlots<VectorGraphic>(treatment);
@@ -743,15 +756,20 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
       </div>
       <div className="space-y-3">
         <form className="space-y-2" onSubmit={e=>void generate(e)}>
-          <p className="text-xs text-white/65">Local generation is a preview and requires an installed Ollama model. Nothing is sent to a cloud API.</p>
-          <label className="block text-sm">Describe the graphic<textarea value={prompt} maxLength={3000} required onChange={e=>setPrompt(e.target.value)} className={field} rows={3} placeholder="A tall blue tank with a domed top, a narrow base, and two copper outlets"/></label>
+          <label className="block text-sm">Generation engine<select className={field} value={generationEngine} disabled={busy} onChange={e=>setGenerationEngine(e.target.value as 'offline'|'local-model')}>
+            <option value="offline">Offline procedural planner (no model)</option>
+            <option value="local-model">Optional installed local model</option>
+          </select></label>
+          <p className="text-xs text-white/65">{generationEngine==='offline'?'Offline preview supports six object families, accent colors and two-object spatial instructions within the current path limit. Unsupported prompts are rejected without replacing the drawing.':'Local model generation requires an installed Ollama model. Nothing is sent to a cloud API.'}</p>
+          <label className="block text-sm">Describe the graphic<textarea value={prompt} maxLength={3000} required onChange={e=>setPrompt(e.target.value)} className={field} rows={3} placeholder={generationEngine==='offline'?'A polished teal camera':'A tall blue tank with a domed top, a narrow base, and two copper outlets'}/></label>
+          {generationEngine==='local-model'&&<>
           <label className="block text-sm">Installed local Ollama model<input value={model} maxLength={120} required onChange={e=>setModel(e.target.value)} className={field} placeholder="Enter the model name"/></label>
           <VectorForgeBriefControls value={designBrief} onChange={setDesignBrief} disabled={busy} referenceColors={vectorGenerationReferenceColors(graphic)}/>
           <label className="block text-sm">Drawing treatment<select className={field} value={treatment} disabled={busy} onChange={e=>setTreatment(e.target.value as VectorTreatment)}>
             {Object.entries(VECTOR_TREATMENTS).map(([key,style])=><option key={key} value={key}>{style.label}</option>)}
           </select></label>
-          <label className="block text-sm"><input type="checkbox" checked={compare} onChange={e=>setCompare(e.target.checked)} disabled={busy}/> Compare two styles</label>
-          <button className={button} disabled={busy||svgPending} type="submit">{busy?'Drawing…':compare?'Draw two alternatives':'Generate vector'}</button>
+          <label className="block text-sm"><input type="checkbox" checked={compare} onChange={e=>setCompare(e.target.checked)} disabled={busy}/> Compare two styles</label></>}
+          <button className={button} disabled={busy||svgPending} type="submit">{busy?'Drawing…':generationEngine==='local-model'&&compare?'Draw two alternatives':'Generate vector'}</button>
           {busy&&<button className={button} type="button" onClick={()=>cancelGeneration()}>Cancel drawing</button>}
           <p aria-live="polite" aria-atomic="true" className="text-xs text-white/75">{draftStep}</p>
           {error&&<p role="alert" className="text-sm text-red-300">{error}</p>}
@@ -1000,3 +1018,4 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
     </div>
   </dialog>;
 }
+
