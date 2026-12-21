@@ -75,6 +75,7 @@ import { browserVectorGuideAnchors, vectorGuideMarqueeCandidates } from '../util
 import { snapVectorAnchor, type SnapGuide } from '../utils/vectorSnapping';
 import { VectorForgeDocumentPanel } from './VectorForgeDocumentPanel';
 import { VectorForgeSvgExportPanel } from './VectorForgeSvgExportPanel';
+import { VectorTextToolPanel } from './VectorTextToolPanel';
 import { useVectorPen } from './useVectorPen';
 import { useVectorPencil } from './useVectorPencil';
 import { useVectorDirectMove } from './useVectorDirectMove';
@@ -1012,6 +1013,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
           <button type="submit" className={button} disabled={busy||!pathEditable||relatedClip||Boolean(path.contours)||!model.trim()||!revisePrompt.trim()}>Revise selected path</button>
         </form>}
         <VectorForgeDocumentPanel graphic={graphic} onOpen={openCopy} disabled={busy||svgPending||newPath}/>
+        <VectorTextToolPanel graphic={graphic} disabled={busy||svgPending||newPath}/>
         <VectorForgeSvgExportPanel selectedPathIndex={selected} graphic={graphic} artboard={guide?.frame} disabled={busy||svgPending||newPath}/>
         {ready&&graphic&&!newPath&&<a className={button+' inline-block mr-2'} href={vectorDataUrl(graphic)} download="kinocraft-vector.svg">Download SVG</a>}
         <button type="button" disabled={!ready||busy||newPath||svgPending} className={button+' bg-[#075e52]'} onClick={()=>{if(graphic){onApply(graphic,replacing);recovery.applied();}}}>{replacing?'Update vector layer':'Add vector to scene'}</button>
