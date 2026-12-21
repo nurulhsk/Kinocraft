@@ -224,13 +224,13 @@ const slotsFor=(relation:string):[Slot,Slot]=>{
 };
 /** Scene layout is independent from the object vocabulary. All original paths remain
  * editable, with stable per-object IDs and logical groups; never flatten or simplify.
- * Keep the existing native document budget until the editor supports larger drawings. */
-function composeTwo(prompt:string,left:VectorDrawingDirection,right:VectorDrawingDirection,relation:string):VectorDrawingDirection{
- const directions=[left,right];
+ * Respect the native 128-path budget without dropping detail. */
+function composeScene(prompt:string,directions:VectorDrawingDirection[],relation:string):VectorDrawingDirection{
  if(directions.reduce((n,d)=>n+d.commands.length,0)>MAX_VECTOR_PATHS)throw Error('This scene exceeds the current 128 editable path limit; no detail was discarded. Generate the objects separately.');
  const commands:VectorDrawingInstruction[]=[],parts:VectorGenerationContract['parts'][number][]=[],groups:NonNullable<VectorDrawingDirection['groups']>=[];
  directions.forEach((dir,i)=>{
-  const slot=slotsFor(relation)[i],original=compileVectorForgeDirection(dir).graphic,extent=generatedArtworkFootprint(original);
+  const slot:Slot=directions.length===2?slotsFor(relation)[i]:({left:55+(i%2)*465,top:55+Math.floor(i/2)*(directions.length===3?440:465),right:480+(i%2)*465,bottom:directions.length===3?475+Math.floor(i/2)*440:480+Math.floor(i/2)*465});
+  const original=compileVectorForgeDirection(dir).graphic,extent=generatedArtworkFootprint(original);
   if(!extent)throw Error('Empty source object.');
   const s=Math.min((slot.right-slot.left)/(extent.maxX-extent.minX),(slot.bottom-slot.top)/(extent.maxY-extent.minY));
   const tx=(slot.left+slot.right)/2-s*(extent.maxX+extent.minX)/2,ty=(slot.top+slot.bottom)/2-s*(extent.maxY+extent.minY)/2;
@@ -255,6 +255,13 @@ function composeTwo(prompt:string,left:VectorDrawingDirection,right:VectorDrawin
 }
 export function planVectorPrompt(prompt:string):VectorDrawingDirection{
  if(typeof prompt!=='string'||!prompt.trim()||prompt.length>500)throw Error('Enter an illustration prompt of up to 500 characters.');
+ // Split only when every segment is a recognized subject; otherwise retain single-object parsing.
+ const segments=prompt.split(/\s+(?:and|next to)\s+|\s*,\s*(?:and\s+)?/i).map(p=>p.trim()).filter(Boolean);
+ if(segments.length>=3&&segments.length<=4){
+  try{return composeScene(prompt,segments.map(planSingleVectorPrompt),'grid');}catch(e){
+   if(e instanceof Error&&/128 editable path limit/.test(e.message))throw e;
+  }
+ }
  // Parse relations only when both sides independently conform to the subject grammar.
  // Ordinary phrases such as "lens and shutter" keep their original single-object meaning.
  for(const match of prompt.matchAll(/\s+(to the left of|to the right of|left of|right of|above|below|next to|and)\s+/gi)){
@@ -262,7 +269,7 @@ export function planVectorPrompt(prompt:string):VectorDrawingDirection{
   let first:VectorDrawingDirection,second:VectorDrawingDirection;
   try{first=planSingleVectorPrompt(prompt.slice(0,start));second=planSingleVectorPrompt(prompt.slice(end));}
   catch{continue;}
-  return composeTwo(prompt,first,second,match[1].toLowerCase());
+  return composeScene(prompt,[first,second],match[1].toLowerCase());
  }
  return planSingleVectorPrompt(prompt);
 }
