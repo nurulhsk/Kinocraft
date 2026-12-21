@@ -5,7 +5,7 @@ import type {VectorGenerationContract} from './vectorGenerationContract';
 
 // Offline semantic planner. Its procedural component vocabulary is deliberately bounded;
 // unrecognized concepts must fail rather than substitute an unrelated stock illustration.
-type Subject='camera'|'rocket'|'plant'|'clock'|'bulb'|'satellite';
+type Subject='camera'|'rocket'|'plant'|'clock'|'bulb'|'satellite'|'person'|'tree'|'mountain'|'wave'|'sun'|'cloud'|'city'|'house'|'bridge'|'factory'|'car'|'train'|'boat'|'airplane'|'book'|'smartphone'|'laptop'|'coin'|'chart'|'heart'|'globe'|'gear';
 type Paint=Omit<VectorPath,'name'|'nodes'|'closed'|'contours'|'pathId'|'hidden'|'locked'>;
 type Accent={base:string;light:string;dark:string};
 const colors:Record<string,string>={teal:'#398f91',blue:'#4379c8',red:'#c84b54',green:'#4d9161',purple:'#8c61b7',orange:'#da8946',yellow:'#d3a83c',pink:'#cf7299',black:'#353d4d',white:'#e7e9e6',silver:'#a4b5bd',gold:'#c7a05b'};
@@ -14,24 +14,50 @@ const palette=(base:string):Accent=>({base,light:mix(base,'#ffffff',.42),dark:mi
 const grad=(from:string,to:string,angle=90)=>({from,to,angle});
 const baseStyle=(fill:string,extra:Partial<Paint>={}):Paint=>({fill,stroke:'none',width:0,...extra});
 type Brief={subject:Subject;accent:Accent;shadow:boolean;modern:boolean;prompt:string;};
-const synonyms:Record<Subject,RegExp>={camera:/\b(camera|photographic camera)\b/i,rocket:/\b(rocket|spaceship|spacecraft)\b/i,plant:/\b(plant|houseplant|potted plant)\b/i,clock:/\b(clock|wall clock)\b/i,bulb:/\b(light bulb|lightbulb|bulb)\b/i,satellite:/\b(satellite|space satellite)\b/i};
+const synonyms:Record<Subject,RegExp>={camera:/\b(camera|photographic camera)\b/i,rocket:/\b(rocket|spaceship|spacecraft)\b/i,plant:/\b(plant|houseplant|potted plant)\b/i,clock:/\b(clock|wall clock)\b/i,bulb:/\b(light bulb|lightbulb|bulb)\b/i,satellite:/\b(satellite|space satellite)\b/i,
+ person:/\b(person|human figure|human|figure|man|woman)\b/i,tree:/\btree\b/i,mountain:/\b(mountain|mountains|mountain peak)\b/i,wave:/\b(ocean wave|sea wave|waves|wave|ocean)\b/i,sun:/\bsun\b/i,cloud:/\b(rain cloud|rainy cloud|storm cloud|cloud with rain)\b/i,
+ city:/\b(city skyline|skyline|cityscape|city|buildings|building)\b/i,house:/\b(house|home|cottage)\b/i,bridge:/\bbridge\b/i,factory:/\bfactory\b/i,car:/\b(car|automobile|vehicle)\b/i,train:/\b(train|locomotive)\b/i,
+ boat:/\b(boat|sailboat|yacht)\b/i,airplane:/\b(airplane|aeroplane|aircraft|plane|jet)\b/i,book:/\bbook\b/i,smartphone:/\b(smartphone|mobile phone|cellphone|phone)\b/i,laptop:/\b(laptop|notebook computer|computer)\b/i,
+ coin:/\b(coins|coin|money)\b/i,chart:/\b(bar chart|bar graph|chart|graph)\b/i,heart:/\bheart\b/i,globe:/\b(globe|planet earth|earth|world)\b/i,gear:/\b(gears|gear|cogwheel|cog)\b/i};
 // Grammar covers subject, palette, style and background. Some detailed named features
 // are inherent in a subject, but unsupported residual clauses are not silently accepted.
-const words=new Set('a an the create make draw design render illustration graphic vector polished professional detailed high quality high-end realistic smooth clean modern vintage retro of in with on and style colored colour color transparent background no text editable parts individually all soft shadow without shadows isolated standalone'.split(' '));
+const words=new Set('a an the create make draw design render illustration graphic vector polished professional detailed high quality high-end realistic smooth clean modern vintage retro large big small tall of in with on and style colored colour color transparent background no text editable parts individually all soft shadow without shadows isolated standalone'.split(' '));
 const details:Record<Subject,string[]>={
  camera:'camera photographic rounded metal metallic body leather grip layered optical lens colored reflections reflection shutter viewfinder exposure dial'.split(' '),
  rocket:'rocket spaceship spacecraft space launch nose cone fins fin exhaust flame flames window porthole'.split(' '),
  plant:'plant houseplant potted pot ceramic leaves leaf foliage stems stem'.split(' '),
  clock:'clock wall analog round hands hour minute second markers face dial'.split(' '),
  bulb:'light bulb lightbulb glass glowing filament screw base socket incandescent'.split(' '),
- satellite:'satellite space solar panels panel antenna dish receiver metallic body solar-powered'.split(' ')
+ satellite:'satellite space solar panels panel antenna dish receiver metallic body solar-powered'.split(' '),
+ person:'person human figure man woman standing smiling happy wearing shirt trousers pants shoes shoe hair arms arm legs leg head face eyes eye cheeks cheek belt'.split(' '),
+ tree:'tree trunk branches branch leaves leaf canopy foliage fruit fruits apples apple oak roots root'.split(' '),
+ mountain:'mountain mountains peak peaks summit summits snow snowy snowcap alpine rocky rocks rock pine pines foothills foothill trail trees'.split(' '),
+ wave:'wave waves ocean sea water foam foamy crest curl curling spray surf splashing splash'.split(' '),
+ sun:'sun sunshine sunny sunlight solar rays ray glowing glow bright sparkles sparkle warm'.split(' '),
+ cloud:'cloud clouds rain rainy storm lightning thunder raindrops raindrop drops drop droplets droplet grey gray'.split(' '),
+ city:'city skyline cityscape buildings building skyscrapers skyscraper towers tower windows window urban downtown rooftops rooftop antenna street'.split(' '),
+ house:'house home cottage roof chimney door windows window garden bush bushes path walls wall cozy'.split(' '),
+ bridge:'bridge suspension cables cable towers tower deck river water span steel crossing over across'.split(' '),
+ factory:'factory industrial chimney smokestack smoke windows window roof manufacturing warehouse'.split(' '),
+ car:'car automobile vehicle sedan wheels wheel windows window headlights headlight doors door sleek driving'.split(' '),
+ train:'train locomotive railway railroad tracks track wheels wheel windows window passenger electric pantograph'.split(' '),
+ boat:'boat sailboat yacht sails sail mast hull flag sea water sailing floating'.split(' '),
+ airplane:'airplane aeroplane aircraft plane jet wings wing tail engines engine windows window fuselage nose flying flight sky'.split(' '),
+ book:'book open pages page cover bookmark reading story novel textbook text lines line illustration'.split(' '),
+ smartphone:'smartphone phone mobile cellphone screen touchscreen apps app icons icon display device'.split(' '),
+ laptop:'laptop computer notebook screen keyboard display trackpad device'.split(' '),
+ coin:'coin coins money golden currency stack stacked star emblem shiny shine'.split(' '),
+ chart:'chart graph bar bars rising growth trend data axis axes statistics analytics increasing upward arrow line'.split(' '),
+ heart:'heart love health pulse heartbeat ecg medical care beating badge'.split(' '),
+ globe:'globe earth world planet continents continent land sea seas map countries country stand meridian'.split(' '),
+ gear:'gear gears cog cogwheel teeth tooth mechanical machinery settings engineering rotating machine industrial'.split(' ')
 };
 export function interpretVectorPrompt(prompt:string):Brief{
  if(typeof prompt!=='string'||!prompt.trim()||prompt.length>500)throw Error('Enter a short illustration prompt.');
  const normalized=prompt.normalize('NFKC').toLowerCase().replace(/[–—]/g,'-');
  if(/[^a-z0-9#\s.,!?;:'’()-]/i.test(normalized))throw Error('Offline prompt grammar currently accepts English text only.');
  const matched=(Object.keys(synonyms) as Subject[]).filter(s=>synonyms[s].test(normalized));
- if(matched.length!==1)throw Error('Choose a supported subject: camera, rocket, potted plant, clock, light bulb or satellite.');
+ if(matched.length!==1)throw Error('Choose a supported subject: camera, rocket, potted plant, clock, light bulb, satellite, person, tree, mountain, ocean wave, sun, rain cloud, city skyline, house, bridge, factory, car, train, boat, airplane, book, smartphone, laptop, coin, bar chart, heart, globe or gear.');
  const subject=matched[0];
  // Do not silently ignore explicit exclusions or arbitrary style requests.
  const residual=normalized.replace(/\b(?:no text|transparent background|without (?:a )?shadow|no shadows?)\b/g,'');
@@ -45,7 +71,7 @@ export function interpretVectorPrompt(prompt:string):Brief{
  const check=residual.replace(/#[0-9a-f]{6}\b/g,'').match(/[a-z]+(?:-[a-z]+)?|\d+/g)??[];
  const unsupported=check.filter(w=>!allowed.has(w));
  if(unsupported.length)throw Error('Unsupported prompt detail: '+[...new Set(unsupported)].slice(0,5).join(', ')+'. No substitute drawing was generated.');
- const defaults:Record<Subject,string>={camera:colors.teal,rocket:colors.red,plant:colors.green,clock:colors.blue,bulb:colors.gold,satellite:colors.blue};
+ const defaults:Record<Subject,string>={camera:colors.teal,rocket:colors.red,plant:colors.green,clock:colors.blue,bulb:colors.gold,satellite:colors.blue,person:colors.teal,tree:colors.green,mountain:colors.blue,wave:colors.blue,sun:colors.yellow,cloud:colors.blue,city:colors.blue,house:colors.red,bridge:colors.teal,factory:colors.orange,car:colors.red,train:colors.blue,boat:colors.teal,airplane:colors.blue,book:colors.purple,smartphone:colors.teal,laptop:colors.blue,coin:colors.gold,chart:colors.green,heart:colors.red,globe:colors.blue,gear:colors.teal};
  return {subject,accent:palette(selected[0]??defaults[subject]),shadow:!/(?:without (?:a )?shadow|no shadows?)/.test(normalized),modern:/\bmodern\b/.test(normalized),prompt:prompt.trim()};
 }
 class Drawing {
@@ -62,6 +88,9 @@ class Drawing {
  }
  poly(id:string,name:string,points:[number,number][],fill:string,style:Partial<Paint>={}){
   this.path(id,name,points.map(([x,y])=>({x,y})),fill,style);
+ }
+ stroke(id:string,name:string,nodes:VectorNode[],color:string,width:number){
+  this.commands.push({kind:'path',path:{pathId:id,name,nodes,closed:false,...baseStyle('none',{stroke:color,width})}});
  }
  shadow(x:number,y:number,w:number,h:number){
   if(this.brief.shadow){
@@ -210,7 +239,422 @@ function satellite(d:Drawing):VectorGenerationContract['parts']{
  d.oval('feed','Antenna / feed',497,126,36,36,'#d7ab53',{gradient:grad('#fff1bd','#a97c32')});
  return [{name:'Satellite body',minPaths:5},{name:'Solar panel',minPaths:5,colors:[a.light]},{name:'Antenna',minPaths:4}];
 }
-const composers={camera,rocket,plant,clock,bulb,satellite};
+function person(d:Drawing):VectorGenerationContract['parts']{
+ const a=d.brief.accent,skin='#c68863';
+ d.shadow(300,855,400,42);
+ d.poly('leg-left','Leg / left',[[438,585],[492,585],[486,835],[424,835]],'#3d4c63',{gradient:grad('#5a6d88','#2e3c50',0)});
+ d.poly('leg-right','Leg / right',[[508,585],[562,585],[576,835],[514,835]],'#46566e',{gradient:grad('#66788f','#33435a',0)});
+ d.box('shoe-left','Leg / left shoe',398,828,104,38,16,d.brief.modern?a.dark:'#2c3444',{gradient:grad('#55627a','#232b3a')});
+ d.box('shoe-right','Leg / right shoe',508,828,104,38,16,d.brief.modern?a.dark:'#2c3444',{gradient:grad('#55627a','#232b3a')});
+ d.poly('arm-left','Arm / left',[[392,378],[348,402],[296,596],[332,614],[386,452]],skin,{gradient:grad('#dfa87e','#b27652',0)});
+ d.poly('arm-right','Arm / right',[[608,378],[652,402],[704,596],[668,614],[614,452]],skin,{gradient:grad('#b27652','#dfa87e',0)});
+ d.poly('sleeve-left','Arm / left sleeve',[[400,348],[338,380],[320,456],[390,456]],a.dark,{gradient:grad(a.base,a.dark,0)});
+ d.poly('sleeve-right','Arm / right sleeve',[[600,348],[662,380],[680,456],[610,456]],a.dark,{gradient:grad(a.dark,a.base,0)});
+ d.box('neck','Head / neck',472,292,56,58,14,'#b27652',{gradient:grad('#cf9a70','#a06a48',0)});
+ d.path('torso','Torso',[{x:385,y:360,out:[400,470]},{x:435,y:602},{x:565,y:602},{x:615,y:360,in:[600,470],out:[575,332]},{x:440,y:330,in:[425,332]}],a.base,{gradient:grad(a.light,a.base,0)});
+ d.poly('collar','Torso / collar',[[462,330],[538,330],[500,384]],d.brief.modern?a.dark:'#f3ead8',{gradient:grad('#fff8e8','#d9c9a8')});
+ d.oval('head','Head',408,108,184,204,skin,{gradient:grad('#eec09a','#bd7f57',125)});
+ d.path('hair','Head / hair',[{x:406,y:222,out:[402,128]},{x:500,y:94,in:[448,96],out:[552,96]},{x:594,y:222,in:[598,128],out:[572,168]},{x:500,y:148,in:[548,158],out:[452,158]},{x:428,y:172,in:[420,196]}],'#3a2a22',{gradient:grad('#5d4433','#2c1f18',110)});
+ d.oval('eye-left','Head / eye left',452,208,16,22,'#2c211b');
+ d.oval('eye-right','Head / eye right',532,208,16,22,'#2c211b');
+ d.oval('cheek-left','Head / cheek left',428,246,36,19,'#e59a7d',{appearance:{opacity:.5}});
+ d.oval('cheek-right','Head / cheek right',536,246,36,19,'#e59a7d',{appearance:{opacity:.5}});
+ d.stroke('smile','Head / smile',[{x:466,y:254,out:[478,274]},{x:500,y:280,in:[488,280],out:[512,280]},{x:534,y:254,in:[522,274]}],'#7a4632',7);
+ return [{name:'Head',minPaths:6,minSpan:160},{name:'Torso',minPaths:2,colors:[a.base],minSpan:220},{name:'Arm',minPaths:4},{name:'Leg',minPaths:4}];
+}
+function tree(d:Drawing):VectorGenerationContract['parts']{
+ const a=d.brief.accent;
+ d.shadow(275,820,450,42);
+ d.poly('branch-left','Trunk / branch left',[[492,560],[360,420],[378,402],[500,520]],'#6b4630',{gradient:grad('#8a5f40','#54351f',0)});
+ d.poly('branch-right','Trunk / branch right',[[508,540],[648,408],[664,426],[514,568]],'#75502f',{gradient:grad('#96683f','#5d3c20',0)});
+ d.path('trunk','Trunk',[{x:462,y:838,out:[470,690]},{x:480,y:515},{x:520,y:515},{x:538,y:838,in:[530,690],out:[516,854]},{x:484,y:854,in:[470,850]}],'#7c5233',{gradient:grad('#a06c42','#5a3820',0)});
+ d.poly('trunk-shade','Trunk / shade',[[504,545],[520,515],[538,838],[512,842]],'#3f2716',{appearance:{opacity:.35}});
+ d.oval('canopy-back-left','Canopy / back left',205,285,300,270,a.dark,{gradient:grad(a.base,a.dark,120)});
+ d.oval('canopy-back-right','Canopy / back right',495,285,300,270,a.dark,{gradient:grad(a.base,a.dark,60)});
+ d.oval('canopy-top','Canopy / top',350,128,300,282,a.base,{gradient:grad(a.light,a.base,115)});
+ d.oval('canopy-left','Canopy / left',235,350,290,252,a.base,{gradient:grad(a.light,a.dark,125)});
+ d.oval('canopy-right','Canopy / right',475,350,290,252,a.base,{gradient:grad(a.light,a.dark,55)});
+ d.oval('canopy-front','Canopy / front',355,300,290,262,a.light,{gradient:grad(a.light,a.base,110)});
+ d.oval('canopy-shade','Canopy / shade',330,468,340,132,a.dark,{appearance:{opacity:.22}});
+ d.oval('canopy-highlight-1','Canopy / highlight 1',332,202,92,42,'#ffffff',{appearance:{opacity:.35}});
+ d.oval('canopy-highlight-2','Canopy / highlight 2',565,318,72,34,'#ffffff',{appearance:{opacity:.3}});
+ const fruit=d.brief.modern?'#e8b64c':'#d95f43';
+ [[318,398],[608,452],[482,282]].forEach(([x,y],i)=>d.oval('fruit-'+i,'Fruit / '+(i+1),x,y,31,31,fruit,{gradient:grad('#f6c177','#b8432c',120)}));
+ return [{name:'Canopy',minPaths:8,colors:[a.light],minSpan:520},{name:'Trunk',minPaths:4,minSpan:320},{name:'Fruit',minPaths:3}];
+}
+function mountain(d:Drawing):VectorGenerationContract['parts']{
+ const a=d.brief.accent;
+ d.shadow(170,835,660,40);
+ d.path('ground','Ground',[{x:115,y:845},{x:115,y:762,out:[320,728]},{x:560,y:752,in:[430,770],out:[700,730]},{x:885,y:758,in:[800,742]},{x:885,y:845}],'#7d9471',{gradient:grad('#a8bd93','#5d7a58')});
+ d.poly('peak-back','Mountain / back peak',[[468,724],[650,298],[832,724]],'#7e97ad',{gradient:grad('#b9cbdc','#5d7a94',0)});
+ d.poly('peak-main','Mountain / main peak',[[168,742],[430,208],[692,742]],a.base,{gradient:grad(a.light,a.base,0)});
+ d.poly('peak-facet','Mountain / main facet',[[430,208],[692,742],[472,742]],a.dark,{appearance:{opacity:.3}});
+ d.poly('ridge-highlight','Mountain / ridge highlight',[[430,208],[454,332],[438,340],[418,242]],'#ffffff',{appearance:{opacity:.5}});
+ d.poly('snowcap-main','Snowcap / main',[[430,208],[487,326],[453,300],[426,342],[398,298],[370,324]],'#f7fbff',{gradient:grad('#ffffff','#c9dcea')});
+ d.poly('snowcap-back','Snowcap / back',[[650,298],[694,394],[663,372],[641,404],[618,370],[600,392]],'#eef6fc',{gradient:grad('#ffffff','#bfd4e6')});
+ d.oval('foothill-left','Foothill / left',108,662,384,174,'#5f8560',{gradient:grad('#93b184','#46684c',110)});
+ d.oval('foothill-right','Foothill / right',518,678,384,158,'#4f7757',{gradient:grad('#82a377','#3a5c43',70)});
+ [[252,738],[722,748],[612,770]].forEach(([x,y],i)=>d.poly('pine-'+i,'Pine tree / '+(i+1),[[x,y-72],[x+23,y-26],[x+10,y-26],[x+27,y+14],[x+6,y+14],[x+6,y+36],[x-6,y+36],[x-6,y+14],[x-27,y+14],[x-10,y-26],[x-23,y-26]],'#33543e',{gradient:grad('#4d7a58','#274233')}));
+ d.poly('trail','Trail',[[452,848],[498,722],[520,722],[544,848]],'#e8dcc0',{appearance:{opacity:.85}});
+ d.poly('rock-1','Rock / 1',[[300,812],[338,778],[372,812],[350,830],[316,830]],'#8b98a3',{gradient:grad('#c3ced6','#6d7c88')});
+ d.poly('rock-2','Rock / 2',[[648,818],[682,788],[714,818],[692,834],[664,834]],'#7e8d99',{gradient:grad('#b6c3cd','#5f7180')});
+ return [{name:'Mountain',minPaths:4,colors:[a.base],minSpan:480},{name:'Snowcap',minPaths:2},{name:'Foothill',minPaths:2},{name:'Pine tree',minPaths:3}];
+}
+function wave(d:Drawing):VectorGenerationContract['parts']{
+ const a=d.brief.accent;
+ d.shadow(190,838,620,38);
+ d.path('wave-body','Wave / body',[{x:170,y:842,out:[182,640]},{x:212,y:518,in:[196,408],out:[252,356]},{x:382,y:228,in:[286,286],out:[472,172]},{x:650,y:164,in:[556,148],out:[756,188]},{x:816,y:302,in:[802,248],out:[792,372]},{x:688,y:396,in:[742,402],out:[618,382]},{x:586,y:522,in:[558,452],out:[618,624]},{x:762,y:842,in:[702,732]}],a.base,{gradient:grad(a.light,a.base,105)});
+ d.path('wave-shade','Wave / deep shade',[{x:586,y:522,out:[618,624]},{x:762,y:842},{x:618,y:842},{x:556,y:638,in:[566,570]}],a.dark,{appearance:{opacity:.28}});
+ d.path('wave-inner','Wave / inner curl',[{x:298,y:842,out:[308,660]},{x:332,y:538,in:[330,430],out:[382,378]},{x:462,y:318,in:[414,338],out:[538,272]},{x:624,y:258,in:[572,252],out:[678,278]},{x:702,y:332,in:[700,306],out:[662,378]},{x:608,y:392,in:[632,392],out:[596,470]},{x:682,y:842,in:[646,640]}],a.light,{gradient:grad(a.light,a.base,100),appearance:{opacity:.55}});
+ d.path('wave-stripe','Wave / stripe',[{x:238,y:652,out:[360,586]},{x:560,y:584,in:[470,574],out:[612,596]},{x:642,y:652,in:[620,630],out:[520,642]},{x:300,y:704,in:[420,700],out:[262,686]}],a.light,{appearance:{opacity:.45}});
+ d.path('crest-highlight','Wave / crest highlight',[{x:252,y:502,out:[282,378]},{x:392,y:236,in:[338,282],out:[420,222]},{x:448,y:244,in:[428,252],out:[386,312]},{x:300,y:524,in:[332,424],out:[278,540]}],'#ffffff',{appearance:{opacity:.5}});
+ d.path('foam-crest','Foam / crest',[{x:356,y:254,out:[420,196]},{x:540,y:152,in:[470,164],out:[642,142]},{x:762,y:206,in:[700,168],out:[812,244]},{x:828,y:304,in:[828,272],out:[788,320]},{x:724,y:252,in:[762,292],out:[688,224]},{x:560,y:206,in:[632,196],out:[486,210]},{x:414,y:282,in:[452,240],out:[382,292]},{x:366,y:308,in:[352,286]}],'#f4fbff',{gradient:grad('#ffffff','#cfe6f2')});
+ [[756,358,46,31],[696,430,35,25],[802,442,29,21]].forEach(([x,y,w,h],i)=>d.oval('foam-bubble-'+i,'Foam / bubble '+(i+1),x,y,w,h,'#f4fbff',{appearance:{opacity:.92}}));
+ [[842,232],[788,162],[688,102]].forEach(([x,y],i)=>d.oval('spray-'+i,'Spray / drop '+(i+1),x,y,20,30,a.light,{gradient:grad('#ffffff',a.base)}));
+ d.path('front-swell','Wave / front swell',[{x:118,y:846},{x:118,y:762,out:[230,724]},{x:402,y:758,in:[320,786],out:[500,726]},{x:682,y:752,in:[590,782],out:[790,728]},{x:882,y:764,in:[842,748]},{x:882,y:846}],d.brief.modern?a.dark:'#2c5a7c',{gradient:grad(a.base,a.dark,95)});
+ d.path('front-foam','Foam / front',[{x:118,y:770,out:[230,732]},{x:402,y:766,in:[320,794],out:[500,734]},{x:682,y:760,in:[590,790],out:[790,736]},{x:882,y:772,in:[842,756],out:[800,790]},{x:640,y:788,in:[740,800],out:[520,772]},{x:300,y:796,in:[420,806],out:[200,782]},{x:118,y:796,in:[150,788]}],'#eef8fd',{appearance:{opacity:.9}});
+ return [{name:'Wave',minPaths:5,colors:[a.base],minSpan:560},{name:'Foam',minPaths:5},{name:'Spray',minPaths:3}];
+}
+function sun(d:Drawing):VectorGenerationContract['parts']{
+ const a=d.brief.accent,cx=500,cy=460;
+ d.shadow(320,850,360,36);
+ d.oval('glow','Sun disc / glow',232,192,536,536,a.light,{appearance:{opacity:.25}});
+ for(let i=0;i<8;i++){
+  const t=i*Math.PI/4-Math.PI/2,outer=d.brief.modern?282:(i%2?268:304),inner=202,w=.115;
+  const p=(r:number,dt:number):[number,number]=>[cx+r*Math.cos(t+dt),cy+r*Math.sin(t+dt)];
+  d.poly('ray-'+i,'Sun ray / '+(i+1),[p(inner,-w),p(outer,0),p(inner,w)],i%2?a.base:a.dark,{gradient:grad(a.light,a.base,Math.round((t*180/Math.PI+90+360)%360))});
+ }
+ d.oval('disc','Sun disc',298,258,404,404,a.base,{gradient:{kind:'radial',centerX:36,centerY:32,radius:88,stops:[{offset:0,color:'#fff7d6'},{offset:.45,color:a.light},{offset:1,color:a.base}]}});
+ d.oval('disc-inner','Sun disc / inner',344,304,312,312,a.light,{gradient:grad(a.light,a.base,120),appearance:{opacity:.55}});
+ d.oval('disc-ring','Sun disc / ring',320,280,360,360,'none',{stroke:a.dark,width:6,appearance:{opacity:.35}});
+ d.oval('disc-highlight','Sun disc / highlight',382,328,112,58,'#ffffff',{appearance:{opacity:.65}});
+ [[202,212,44],[802,298,34]].forEach(([x,y,r],i)=>d.poly('sparkle-'+i,'Sparkle / '+(i+1),[[x,y-r],[x+r*.24,y-r*.24],[x+r,y],[x+r*.24,y+r*.24],[x,y+r],[x-r*.24,y+r*.24],[x-r,y],[x-r*.24,y-r*.24]],a.dark,{gradient:grad(a.light,a.dark)}));
+ return [{name:'Sun disc',minPaths:4,colors:[a.base],minSpan:380},{name:'Sun ray',minPaths:8},{name:'Sparkle',minPaths:2}];
+}
+function cloud(d:Drawing):VectorGenerationContract['parts']{
+ const a=d.brief.accent,puff={gradient:grad('#ffffff','#b9c9d6',105)};
+ d.shadow(285,835,430,38);
+ d.poly('bolt','Lightning bolt',[[518,542],[428,716],[492,716],[452,848],[592,664],[522,664],[578,542]],'#f0bd45',{gradient:grad('#ffe89a','#dd9426')});
+ d.oval('cloud-left','Cloud / left puff',182,358,282,192,'#dbe6ee',puff);
+ d.oval('cloud-top-left','Cloud / upper left puff',252,296,204,154,'#e6eef4',puff);
+ d.oval('cloud-top','Cloud / top puff',330,232,342,244,'#eef4f8',puff);
+ d.oval('cloud-right','Cloud / right puff',544,342,282,202,'#dbe6ee',puff);
+ d.box('cloud-base','Cloud / base',212,402,576,134,d.brief.modern?26:64,'#cfdde8',{gradient:grad('#f4f8fb','#a9bfd0')});
+ d.oval('cloud-shade','Cloud / shade',258,468,484,82,'#7d97ab',{appearance:{opacity:.2}});
+ d.oval('cloud-highlight','Cloud / highlight',358,272,192,62,'#ffffff',{appearance:{opacity:.85}});
+ [[252,606],[348,662],[640,618],[726,678],[298,738],[682,758]].forEach(([x,y],i)=>d.path('raindrop-'+i,'Raindrop / '+(i+1),[{x:x+13,y,out:[x+26,y+24]},{x:x+26,y:y+34,in:[x+26,y+48],out:[x+18,y+56]},{x,y:y+34,in:[x+8,y+56],out:[x,y+48]}],a.base,{gradient:grad(a.light,a.base)}));
+ return [{name:'Cloud',minPaths:7,minSpan:560},{name:'Raindrop',minPaths:6,colors:[a.base]},{name:'Lightning bolt'}];
+}
+function city(d:Drawing):VectorGenerationContract['parts']{
+ const a=d.brief.accent,glass=d.brief.modern?'#bfe3ee':'#ffe3a1';
+ d.shadow(150,838,700,38);
+ d.box('building-back-left','Building / back left',150,330,150,500,10,'#7d93a8',{gradient:grad('#a9bfd0','#5d768c')});
+ d.box('building-back-center','Building / back centre',330,238,172,592,10,'#6d87a0',{gradient:grad('#9db4c8','#4f6a84')});
+ d.box('building-back-right','Building / back right',638,298,162,532,10,'#8299ae',{gradient:grad('#b2c4d4','#637d94')});
+ const front=(id:string,name:string,x:number,y:number,w:number,h:number)=>d.box(id,name,x,y,w,h,12,a.base,{fill:'none',paintStack:[{kind:'gradient',gradient:grad(a.base,a.dark,100)},{kind:'pattern',opacity:.5,pattern:{type:'grid',size:46,angle:0,weight:10,foreground:'#eaf4f8',background:'none'}}]});
+ front('building-front-left','Building / front left',222,428,192,402);
+ front('building-front-center','Building / front centre',452,356,202,474);
+ front('building-front-right','Building / front right',678,458,182,372);
+ [[262,478],[338,562],[498,416],[574,518],[718,518],[788,608]].forEach(([x,y],i)=>d.box('window-'+i,'Window / lit '+(i+1),x,y,34,44,6,glass,{gradient:grad('#fff6d8','#e8a94e')}));
+ d.poly('antenna','Antenna / mast',[[548,356],[559,356],[553,252]],'#3c4c5e');
+ d.oval('beacon','Antenna / beacon',542,232,22,22,'#d95f43',{gradient:grad('#ffb08a','#b83a26')});
+ d.box('entrance','Building / entrance',522,740,62,90,8,'#2e3c4c',{gradient:grad('#54687c','#22303f')});
+ d.box('street','Street',108,822,784,34,14,'#46566a',{gradient:grad('#68798e','#334254')});
+ return [{name:'Building',minPaths:7,colors:[a.base],minSpan:560},{name:'Window',minPaths:6},{name:'Antenna',minPaths:2}];
+}
+function house(d:Drawing):VectorGenerationContract['parts']{
+ const a=d.brief.accent,glass={gradient:grad('#cfeaf2','#5d8aa8',120)};
+ d.shadow(210,838,580,38);
+ d.box('chimney','Chimney',648,238,74,234,8,'#a85f4a',{gradient:grad('#cf8668','#7e4230',0)});
+ d.box('chimney-cap','Chimney / cap',636,218,98,32,8,'#6e4a3a',{gradient:grad('#96705a','#54382c')});
+ d.box('wall','Wall / front',255,468,490,362,18,'#f2e3c8',{gradient:grad('#fdf3dc','#dec39c',100)});
+ d.poly('wall-side','Wall / side',[[745,468],[802,520],[802,830],[745,830]],'#d9bd94',{gradient:grad('#ecd6ae','#bfa078',0)});
+ if(d.brief.modern){
+  d.poly('roof','Roof',[[222,492],[778,492],[742,414],[258,414]],a.base,{gradient:grad(a.light,a.base)});
+  d.box('roof-ridge','Roof / ridge',252,394,496,24,10,a.dark,{gradient:grad(a.base,a.dark)});
+ }else{
+  d.poly('roof','Roof',[[212,494],[500,260],[788,494]],a.base,{gradient:grad(a.light,a.base,0)});
+  d.oval('roof-ridge','Roof / ridge',460,246,80,32,a.dark,{gradient:grad(a.base,a.dark)});
+ }
+ d.poly('roof-shade','Roof / shade',d.brief.modern?[[742,414],[778,492],[640,492],[640,414]]:[[500,260],[788,494],[638,494]],a.dark,{appearance:{opacity:.25}});
+ d.box('window-left','Window / left',300,558,106,106,12,'#9fc6d8',glass);
+ d.box('window-right','Window / right',594,558,106,106,12,'#9fc6d8',glass);
+ d.box('window-left-bar','Window / left bar',349,558,8,106,4,'#f7efdc');
+ d.box('window-right-bar','Window / right bar',643,558,8,106,4,'#f7efdc');
+ d.box('door','Door',452,618,96,212,14,a.dark,{gradient:grad(a.base,a.dark,100)});
+ d.box('door-window','Door / window',472,642,56,64,10,'#b9dcea',glass);
+ d.oval('door-knob','Door / knob',524,720,17,17,'#e8bd62',{gradient:grad('#ffe9a8','#b98a34')});
+ d.poly('walkway','Path / walkway',[[462,830],[538,830],[576,894],[424,894]],'#c9b48c',{gradient:grad('#e2d4b8','#b3a07e')});
+ d.oval('bush-left','Bush / left',212,742,154,96,'#5f8a5e',{gradient:grad('#93b984','#46684a',115)});
+ d.oval('bush-right','Bush / right',648,742,164,96,'#54805a',{gradient:grad('#86ad7c','#3e6244',65)});
+ return [{name:'Roof',minPaths:3,colors:[a.base],minSpan:520},{name:'Wall',minPaths:2},{name:'Door',minPaths:3},{name:'Window',minPaths:4},{name:'Chimney',minPaths:2}];
+}
+function bridge(d:Drawing):VectorGenerationContract['parts']{
+ const a=d.brief.accent;
+ d.shadow(150,852,700,34);
+ d.path('water','Water',[{x:105,y:856},{x:105,y:738,out:[260,706]},{x:460,y:736,in:[360,762],out:[580,706]},{x:895,y:738,in:[760,762]},{x:895,y:856}],'#4d84a8',{gradient:grad('#83b4cc','#33617f')});
+ d.box('water-highlight','Water / highlight',228,782,210,15,7,'#ffffff',{appearance:{opacity:.45}});
+ d.box('pier-left','Pier / left',292,598,44,152,8,'#71808f',{gradient:grad('#9fb0bd','#556575',0)});
+ d.box('pier-right','Pier / right',664,598,44,152,8,'#71808f',{gradient:grad('#9fb0bd','#556575',0)});
+ d.box('tower-left','Tower / left',288,248,52,422,10,a.base,{gradient:grad(a.light,a.base,0)});
+ d.box('tower-right','Tower / right',660,248,52,422,10,a.base,{gradient:grad(a.base,a.dark,0)});
+ d.box('tower-left-cap','Tower / left cap',276,226,76,34,10,a.dark,{gradient:grad(a.base,a.dark)});
+ d.box('tower-right-cap','Tower / right cap',648,226,76,34,10,a.dark,{gradient:grad(a.base,a.dark)});
+ d.stroke('cable-left','Cable / main left',[{x:112,y:546,out:[200,420]},{x:314,y:252,in:[252,330]}],a.dark,9);
+ d.stroke('cable-center','Cable / main centre',[{x:314,y:252,out:[400,470]},{x:500,y:536,in:[452,522],out:[548,522]},{x:686,y:252,in:[600,470]}],a.dark,9);
+ d.stroke('cable-right','Cable / main right',[{x:686,y:252,out:[748,330]},{x:888,y:546,in:[800,420]}],a.dark,9);
+ [[378,428],[438,498],[500,534],[562,498],[622,428]].forEach(([x,y],i)=>d.box('suspender-'+i,'Cable / suspender '+(i+1),x-3,y,7,558-y,3,a.dark,{appearance:{opacity:.8}}));
+ d.box('railing','Bridge deck / railing',105,534,790,15,7,d.brief.modern?a.light:'#e8dcc0',{gradient:grad('#ffffff','#c9b48c')});
+ d.box('deck','Bridge deck',105,556,790,42,14,'#3d4c5e',{gradient:grad('#5d7186','#2c3a4a')});
+ return [{name:'Bridge deck',minPaths:2,minSpan:700},{name:'Tower',minPaths:4,colors:[a.base]},{name:'Cable',minPaths:8},{name:'Water',minPaths:2},{name:'Pier',minPaths:2}];
+}
+function factory(d:Drawing):VectorGenerationContract['parts']{
+ const a=d.brief.accent,glass={gradient:grad(d.brief.modern?'#d8f0f6':'#cfe0ea','#5d84a0',120)};
+ d.shadow(165,838,670,38);
+ [[664,148,88,58],[714,102,106,70],[784,62,90,58]].forEach(([x,y,w,h],i)=>d.oval('smoke-'+i,'Smoke / puff '+(i+1),x,y,w,h,'#b9c4cc',{gradient:grad('#e8eef2','#93a5b1'),appearance:{opacity:.88}}));
+ d.poly('chimney','Chimney',[[660,642],[676,236],[738,236],[752,642]],'#a85f4a',{gradient:grad('#cf8668','#7e4230',0)});
+ d.box('chimney-band','Chimney / band',671,298,72,36,6,a.base,{gradient:grad(a.light,a.base,0)});
+ d.box('side-wing','Factory building / side wing',608,538,232,294,14,'#93a5b1',{gradient:grad('#c2d0d8','#728694',100)});
+ d.box('main-hall','Factory building / main hall',165,498,472,334,16,a.base,{gradient:grad(a.light,a.base,100)});
+ d.poly('sawtooth-roof','Factory building / sawtooth roof',[[165,502],[248,416],[332,502],[416,416],[500,502],[584,416],[637,502]],a.dark,{gradient:grad(a.base,a.dark)});
+ [[205,556],[332,556],[205,688],[332,688]].forEach(([x,y],i)=>d.box('window-'+i,'Window / '+(i+1),x,y,80,84,10,'#a9c8da',glass));
+ d.box('door','Factory building / door',526,666,78,166,10,'#334254',{gradient:grad('#54687c','#263242')});
+ d.poly('pipe','Pipe / connector',[[632,596],[744,596],[744,624],[632,624]],'#7d8f9c',{gradient:grad('#b6c6d0','#5f7282')});
+ d.box('tank','Storage tank',734,596,74,236,34,'#b9c8d2',{gradient:grad('#eef4f6','#8aa2b0',0)});
+ d.box('tank-band','Storage tank / band',734,668,74,17,8,a.dark,{gradient:grad(a.base,a.dark,0)});
+ return [{name:'Factory building',minPaths:4,colors:[a.base],minSpan:440},{name:'Chimney',minPaths:2},{name:'Smoke',minPaths:3},{name:'Window',minPaths:4}];
+}
+function car(d:Drawing):VectorGenerationContract['parts']{
+ const a=d.brief.accent,top=d.brief.modern?460:446,glass={gradient:grad('#d4eef6','#5d8aa8',120)};
+ d.shadow(155,800,690,42);
+ d.path('cabin','Car body / cabin',[{x:298,y:570,out:[330,500]},{x:382,y:top,in:[352,top+8],out:[470,top-4]},{x:618,y:top,in:[540,top-4],out:[664,top+24]},{x:708,y:570,in:[684,516]}],a.dark,{gradient:grad(a.base,a.dark,100)});
+ d.poly('window-rear','Window / rear',[[402,top+24],[498,top+24],[498,552],[344,552]],'#a9cfe0',glass);
+ d.poly('window-front','Window / front windscreen',[[522,top+24],[608,top+24],[670,552],[522,552]],'#b9dcea',glass);
+ d.path('body','Car body',[{x:150,y:692,out:[152,622]},{x:300,y:564,in:[210,578],out:[470,556]},{x:702,y:564,in:[580,556],out:[796,580]},{x:858,y:692,in:[848,628],out:[852,724]},{x:168,y:736,in:[820,736],out:[152,724]}],a.base,{gradient:grad(a.light,a.base,95)});
+ d.box('roof-highlight','Car body / roof highlight',398,top-8,216,16,8,a.light,{appearance:{opacity:.8}});
+ d.poly('door','Car body / door',[[428,586],[586,586],[586,716],[428,716]],a.dark,{appearance:{opacity:.18}});
+ d.box('door-handle','Car body / door handle',534,610,46,13,6,'#2e3c4c');
+ d.box('stripe','Car body / side stripe',176,670,648,16,8,'#fdf3dc',{appearance:{opacity:.75}});
+ d.oval('headlight','Headlight',798,616,50,32,'#ffe9a8',{gradient:grad('#fffbe0','#e8a94e')});
+ d.box('taillight','Taillight',150,618,27,36,8,'#b83a3a',{gradient:grad('#e87a6a','#8c2626')});
+ d.box('grille','Grille',826,660,31,42,10,'#46566a',{gradient:grad('#71839a','#334254',0)});
+ d.box('bumper','Bumper',148,716,704,27,13,'#54687c',{gradient:grad('#8aa0b4','#3d4f63')});
+ d.oval('wheel-rear','Wheel / rear',233,663,134,134,'#26313f',{gradient:grad('#4a5a6c','#1a232f',120)});
+ d.oval('wheel-front','Wheel / front',638,663,134,134,'#26313f',{gradient:grad('#4a5a6c','#1a232f',120)});
+ d.oval('hubcap-rear','Wheel / rear hubcap',271,701,58,58,'#c8d6de',{gradient:grad('#f4f8fa','#8aa2b0',120)});
+ d.oval('hubcap-front','Wheel / front hubcap',676,701,58,58,'#c8d6de',{gradient:grad('#f4f8fa','#8aa2b0',120)});
+ return [{name:'Car body',minPaths:5,colors:[a.base],minSpan:640},{name:'Window',minPaths:2},{name:'Wheel',minPaths:4},{name:'Headlight'}];
+}
+function train(d:Drawing):VectorGenerationContract['parts']{
+ const a=d.brief.accent,glass={gradient:grad('#d4eef6','#5d8aa8',120)};
+ d.shadow(145,842,710,36);
+ d.stroke('pantograph','Pantograph',[{x:450,y:210},{x:550,y:210},{x:500,y:220},{x:428,y:306},{x:500,y:220},{x:572,y:306}],'#3c4c5e',9);
+ d.box('body','Train body',155,330,690,332,44,a.base,{gradient:grad(a.light,a.base,100)});
+ d.poly('cab','Train body / cab',[[706,330],[802,330],[845,374],[845,618],[802,662],[706,662]],a.dark,{appearance:{opacity:.32}});
+ d.box('roof','Train body / roof',186,300,618,50,23,d.brief.modern?a.dark:'#54687c',{gradient:grad('#8aa0b4','#3d4f63')});
+ d.box('window-side-1','Window / side 1',218,392,152,98,15,'#a9cfe0',glass);
+ d.box('window-side-2','Window / side 2',420,392,152,98,15,'#a9cfe0',glass);
+ d.box('window-windscreen','Window / windscreen',724,382,94,112,17,'#b9dcea',glass);
+ d.box('door','Train body / door',606,392,60,240,13,a.dark,{appearance:{opacity:.45}});
+ d.box('stripe','Train body / stripe',155,544,690,35,13,'#fdf3dc',{appearance:{opacity:.92}});
+ d.oval('headlight','Headlight',790,584,44,44,'#ffe9a8',{gradient:grad('#fffbe0','#e8a94e')});
+ [232,452,672].forEach((x,i)=>d.oval('wheel-'+i,'Wheel / '+(i+1),x,663,106,106,'#26313f',{gradient:grad('#4a5a6c','#1a232f',120)}));
+ [178,458,718].forEach((x,i)=>d.box('sleeper-'+i,'Track / sleeper '+(i+1),x,790,56,36,6,'#7a5a3e',{gradient:grad('#a07a52','#5d4128')}));
+ d.box('rail-upper','Track / rail upper',108,776,784,15,7,'#71839a',{gradient:grad('#c2d0da','#54687c')});
+ d.box('rail-lower','Track / rail lower',108,812,784,15,7,'#5d7186',{gradient:grad('#a9bcc9','#46566a')});
+ return [{name:'Train body',minPaths:5,colors:[a.base],minSpan:640},{name:'Window',minPaths:3},{name:'Wheel',minPaths:3},{name:'Track',minPaths:5}];
+}
+function boat(d:Drawing):VectorGenerationContract['parts']{
+ const a=d.brief.accent;
+ d.shadow(210,838,580,36);
+ d.path('sail-main','Sail / main',[{x:512,y:202,out:[590,380]},{x:738,y:612,in:[650,520]},{x:512,y:612}],'#fbf6ea',{gradient:grad('#ffffff','#dccdb2',100)});
+ d.path('sail-jib','Sail / jib',[{x:478,y:248,out:[420,420]},{x:298,y:612,in:[380,530]},{x:478,y:612}],d.brief.modern?a.light:'#e8ddc4',{gradient:grad('#ffffff',a.light,80)});
+ d.path('sail-shade','Sail / main shade',[{x:512,y:202,out:[548,400]},{x:604,y:612,in:[566,500]},{x:512,y:612}],a.base,{appearance:{opacity:.16}});
+ d.stroke('rigging','Mast / rigging',[{x:498,y:188},{x:302,y:612}],'#5d6b78',5);
+ d.stroke('backstay','Mast / backstay',[{x:498,y:188},{x:758,y:612}],'#5d6b78',5);
+ d.box('mast','Mast',490,172,17,472,7,'#7a5233',{gradient:grad('#a06c42','#5a3820',0)});
+ d.box('boom','Mast / boom',490,596,264,16,7,'#8a5f3a',{gradient:grad('#b07c4c','#684226')});
+ d.poly('flag','Flag',[[507,176],[578,197],[507,224]],a.base,{gradient:grad(a.light,a.dark,0)});
+ d.box('cabin','Cabin',428,610,152,60,15,'#f2e3c8',{gradient:grad('#fdf3dc','#dec39c')});
+ d.path('hull','Hull',[{x:212,y:666,out:[300,700]},{x:788,y:666,in:[700,700],out:[762,740]},{x:716,y:792,in:[640,806],out:[470,812]},{x:326,y:792,in:[420,812],out:[262,744]}],a.base,{gradient:grad(a.light,a.base,95)});
+ d.poly('hull-stripe','Hull / stripe',[[238,698],[764,698],[746,732],[260,732]],'#fdf3dc',{appearance:{opacity:.9}});
+ [398,488,578].forEach((x,i)=>d.oval('porthole-'+i,'Hull / porthole '+(i+1),x,736,31,31,'#2c4a5e',{gradient:grad('#9fd0e0','#23404f',120)}));
+ d.path('water-back','Water / back swell',[{x:150,y:856},{x:150,y:806,out:[280,778]},{x:470,y:804,in:[380,828],out:[580,778]},{x:850,y:806,in:[730,830]},{x:850,y:856}],'#4d84a8',{gradient:grad('#83b4cc','#33617f')});
+ d.path('water-foam','Water / foam',[{x:210,y:834,out:[330,812]},{x:520,y:832,in:[430,850],out:[630,812]},{x:800,y:834,in:[720,850],out:[700,856]},{x:430,y:856,in:[580,856],out:[300,856]},{x:230,y:852,in:[250,846]}],'#eef8fd',{appearance:{opacity:.85}});
+ return [{name:'Sail',minPaths:3,minSpan:380},{name:'Mast',minPaths:4},{name:'Hull',minPaths:5,colors:[a.base],minSpan:520},{name:'Flag'},{name:'Water',minPaths:2}];
+}
+function airplane(d:Drawing):VectorGenerationContract['parts']{
+ const a=d.brief.accent,glass={gradient:grad('#a9d4e4','#33566e',120)};
+ d.shadow(180,820,640,38);
+ d.poly('wing-far','Wing / far',[[472,542],[348,692],[432,702],[548,578]],'#5d7186',{gradient:grad('#8aa0b4','#46566a',100)});
+ d.box('engine-far','Engine / far',328,638,90,45,21,'#46566a',{gradient:grad('#71839a','#2e3c4c')});
+ d.path('tail-fin','Tail fin',[{x:202,y:474,out:[222,392]},{x:252,y:298,in:[238,330],out:[292,292]},{x:334,y:300,in:[312,296],out:[348,392]},{x:362,y:474,in:[356,430]}],a.base,{gradient:grad(a.light,a.dark,100)});
+ d.poly('stabilizer','Tail fin / stabilizer',[[214,542],[118,626],[186,642],[292,572]],a.dark,{gradient:grad(a.base,a.dark,100)});
+ d.path('fuselage','Fuselage',[{x:184,y:480,out:[258,432]},{x:432,y:418,in:[338,418],out:[624,418]},{x:860,y:502,in:[792,436],out:[858,548]},{x:702,y:590,in:[802,582],out:[562,598]},{x:320,y:590,in:[432,598],out:[244,562]}],'#eef4f6',{gradient:grad('#ffffff',a.light,95)});
+ d.path('nose-shade','Fuselage / nose shade',[{x:742,y:446,out:[806,462]},{x:860,y:502,in:[838,478],out:[856,542]},{x:796,y:576,in:[828,560],out:[762,540]},{x:736,y:492,in:[728,468]}],a.base,{appearance:{opacity:.22}});
+ d.path('stripe','Fuselage / stripe',[{x:228,y:538,out:[430,556]},{x:838,y:528,in:[650,552],out:[830,548]},{x:760,y:578,in:[560,592],out:[400,584]},{x:252,y:572,in:[320,580],out:[236,556]}],d.brief.modern?a.dark:a.base,{gradient:grad(a.light,a.dark,0)});
+ [378,438,498,558,618].forEach((x,i)=>d.oval('window-'+i,'Window / '+(i+1),x,476,27,21,'#33566e',glass));
+ d.poly('cockpit','Window / cockpit',[[732,460],[802,486],[732,502]],'#33566e',glass);
+ d.box('door','Fuselage / door',298,466,43,94,17,'none',{stroke:'#8aa0b0',width:5});
+ d.poly('wing-main','Wing / main',[[502,556],[388,762],[502,770],[624,582]],a.base,{gradient:grad(a.light,a.dark,105)});
+ d.box('engine-main','Engine / main',442,664,108,54,25,'#54687c',{gradient:grad('#93a9ba','#3d4f63')});
+ return [{name:'Fuselage',minPaths:4,colors:[a.light],minSpan:620},{name:'Wing',minPaths:2},{name:'Window',minPaths:6},{name:'Tail fin',minPaths:2},{name:'Engine',minPaths:2}];
+}
+function book(d:Drawing):VectorGenerationContract['parts']{
+ const a=d.brief.accent,page={gradient:grad('#fffaf0','#e8dcc0',100)};
+ d.shadow(230,830,540,38);
+ d.path('cover','Book cover',[{x:500,y:332,out:[420,292]},{x:298,y:274,in:[356,282],out:[252,282]},{x:212,y:302,in:[232,288],out:[212,520]},{x:212,y:738,in:[212,620],out:[360,762]},{x:500,y:788,in:[430,776],out:[570,776]},{x:788,y:738,in:[640,762],out:[788,620]},{x:788,y:302,in:[788,520],out:[768,288]},{x:702,y:274,in:[748,282],out:[644,282]}],a.base,{gradient:grad(a.light,a.base,100)});
+ d.poly('bookmark','Bookmark',[[638,730],[638,858],[667,830],[696,858],[696,724]],d.brief.modern?a.dark:'#c84b54',{gradient:grad('#e88a92','#9c323c')});
+ d.path('page-left','Page / left',[{x:500,y:358,out:[430,322]},{x:320,y:306,in:[372,314],out:[282,314]},{x:248,y:330,in:[264,318],out:[248,520]},{x:248,y:706,in:[248,600],out:[380,730]},{x:500,y:754,in:[440,742]}],'#fbf3df',page);
+ d.path('page-right','Page / right',[{x:500,y:358,out:[570,322]},{x:680,y:306,in:[628,314],out:[718,314]},{x:752,y:330,in:[736,318],out:[752,520]},{x:752,y:706,in:[752,600],out:[620,730]},{x:500,y:754,in:[560,742]}],'#f7ecd4',page);
+ d.poly('spine-shade','Page / spine shade',[[487,358],[513,358],[513,754],[487,754]],'#c9b48c',{appearance:{opacity:.55}});
+ [[286,402],[286,458],[286,514],[564,562],[564,618]].forEach(([x,y],i)=>d.box('text-line-'+i,'Page / text line '+(i+1),x,y,152,15,7,'#8a94a0',{appearance:{opacity:.55}}));
+ d.box('illustration-frame','Page / illustration frame',558,384,168,144,13,a.light,{gradient:grad(a.light,a.base,120)});
+ d.oval('illustration-sun','Page / illustration sun',614,410,56,56,'#f0bd45',{gradient:grad('#ffe89a','#dd9426')});
+ d.poly('illustration-hill','Page / illustration hill',[[574,528],[642,464],[712,528]],'#5f8a5e',{gradient:grad('#93b984','#46684a')});
+ d.poly('page-edge-left','Page / left edge',[[248,706],[500,754],[500,770],[248,724]],'#dcc9a2');
+ d.poly('page-edge-right','Page / right edge',[[752,706],[500,754],[500,770],[752,724]],'#d2ba90');
+ return [{name:'Book cover',colors:[a.base],minSpan:540},{name:'Page',minPaths:10},{name:'Bookmark'}];
+}
+function smartphone(d:Drawing):VectorGenerationContract['parts']{
+ const a=d.brief.accent,inset=d.brief.modern?22:34;
+ d.shadow(355,862,290,34);
+ d.box('button-volume','Button / volume',686,328,15,94,7,'#54687c',{gradient:grad('#8aa0b4','#3d4f63',0)});
+ d.box('button-power','Button / power',686,444,15,66,7,'#54687c',{gradient:grad('#8aa0b4','#3d4f63',0)});
+ d.box('body','Phone body',315,130,370,722,d.brief.modern?62:50,'#2e3c4c',{gradient:grad('#54687c','#1f2a38',110)});
+ d.box('screen','Screen',315+inset,130+inset,370-2*inset,722-2*inset,38,a.base,{gradient:grad(a.light,a.base,115)});
+ d.oval('wallpaper','Screen / wallpaper glow',404,232,192,192,'#ffffff',{appearance:{opacity:.22}});
+ d.poly('highlight','Screen / highlight',[[362,798],[558,184],[638,184],[472,798]],'#ffffff',{appearance:{opacity:.14}});
+ d.box('notch','Phone body / notch',448,130+inset,104,27,13,'#22303f');
+ d.oval('front-camera','Phone body / front camera',491,136+inset,17,17,'#6fb6c9',{gradient:grad('#d8f4fa','#33566e')});
+ const icons=['#e88a6a','#7fb069','#5d8aa8','#c9a0c8','#e8bd62','#6fb6a8'];
+ icons.forEach((c,i)=>d.box('app-icon-'+i,'Screen / app icon '+(i+1),380+(i%3)*89,332+Math.floor(i/3)*102,63,63,17,c,{gradient:grad('#ffffff',c,120)}));
+ d.box('dock','Screen / dock',364,732,272,66,21,'#ffffff',{appearance:{opacity:.28}});
+ d.box('home-indicator','Screen / home indicator',454,806,92,11,5,'#ffffff',{appearance:{opacity:.85}});
+ return [{name:'Phone body',minPaths:3,minSpan:640},{name:'Screen',minPaths:9,colors:[a.base]},{name:'Button',minPaths:2}];
+}
+function laptop(d:Drawing):VectorGenerationContract['parts']{
+ const a=d.brief.accent,inset=d.brief.modern?16:26;
+ d.shadow(215,845,570,36);
+ d.box('bezel','Screen / bezel',235,172,530,394,d.brief.modern?18:28,'#2e3c4c',{gradient:grad('#54687c','#1f2a38',110)});
+ d.box('display','Screen / display',235+inset,172+inset,530-2*inset,394-2*inset,14,a.base,{gradient:grad(a.light,a.base,115)});
+ d.box('title-bar','Screen / title bar',235+inset,172+inset,530-2*inset,44,14,'#ffffff',{appearance:{opacity:.85}});
+ d.box('sidebar','Screen / sidebar',235+inset,216+inset,120,350-2*inset,10,'#ffffff',{appearance:{opacity:.28}});
+ [282,342,402].forEach((y,i)=>d.oval('sidebar-item-'+i,'Screen / sidebar item '+(i+1),235+inset+38,y,24,24,'#ffffff',{appearance:{opacity:.85}}));
+ d.poly('highlight','Screen / highlight',[[330,540],[560,214],[640,214],[440,540]],'#ffffff',{appearance:{opacity:.13}});
+ [[408,268],[408,302]].forEach(([x,y],i)=>d.box('content-line-'+i,'Screen / content line '+(i+1),x,y,292,16,8,'#ffffff',{appearance:{opacity:.75}}));
+ [[424,426,80],[504,381,125],[584,326,180]].forEach(([x,y,h],i)=>d.box('chart-bar-'+i,'Screen / chart bar '+(i+1),x,y,54,h,9,'#ffffff',{gradient:grad('#ffffff','#d8e8ee'),appearance:{opacity:.95}}));
+ d.oval('webcam','Screen / webcam',489,180,22,22,'#6fb6c9',{gradient:grad('#d8f4fa','#33566e')});
+ d.box('hinge','Keyboard base / hinge',298,556,404,28,11,'#71839a',{gradient:grad('#a9bcc9','#54687c')});
+ d.path('base','Keyboard base',[{x:218,y:588},{x:782,y:588},{x:848,y:702,in:[820,660]},{x:152,y:702,out:[180,660]}],'#b9c8d2',{fill:'none',paintStack:[{kind:'gradient',gradient:grad('#eef4f6','#93a9ba')},{kind:'pattern',opacity:.32,pattern:{type:'dots',size:27,angle:0,weight:17,foreground:'#54687c',background:'none'}}]});
+ d.box('trackpad','Keyboard base / trackpad',434,624,132,54,13,'#ffffff',{appearance:{opacity:.55}});
+ return [{name:'Screen',minPaths:12,colors:[a.base],minSpan:480},{name:'Keyboard base',minPaths:3,minSpan:620}];
+}
+function coin(d:Drawing):VectorGenerationContract['parts']{
+ const a=d.brief.accent;
+ d.shadow(300,845,400,38);
+ d.oval('coin-left','Coin / behind left',202,298,302,302,a.dark,{gradient:grad(a.base,a.dark,120)});
+ d.oval('coin-right','Coin / behind right',518,378,282,282,a.dark,{gradient:grad(a.light,a.dark,60)});
+ d.oval('coin-main','Coin / main',284,212,432,432,a.base,{gradient:{kind:'radial',centerX:35,centerY:30,radius:90,stops:[{offset:0,color:'#fff3cf'},{offset:.42,color:a.light},{offset:1,color:a.base}]}});
+ d.oval('coin-rim','Coin / rim',311,239,378,378,'none',{stroke:a.dark,width:10,appearance:{opacity:.55}});
+ d.oval('coin-field','Coin / inner field',348,276,304,304,a.light,{gradient:grad(a.light,a.base,120),appearance:{opacity:.5}});
+ for(let i=0;i<8;i++){
+  const t=i*Math.PI/4;
+  d.oval('rim-dot-'+i,'Coin / rim dot '+(i+1),500+174*Math.cos(t)-9,428+174*Math.sin(t)-9,18,18,a.dark,{appearance:{opacity:.7}});
+ }
+ const star:[number,number][]=[];
+ for(let i=0;i<10;i++){
+  const t=-Math.PI/2+i*Math.PI/5,r=i%2?40:98;
+  star.push([500+r*Math.cos(t),428+r*Math.sin(t)]);
+ }
+ d.poly('star','Star emblem',star,d.brief.modern?a.light:a.dark,{gradient:grad(a.base,a.dark,110)});
+ d.path('highlight','Coin / highlight',[{x:358,y:332,out:[392,268]},{x:512,y:238,in:[452,242],out:[478,262]},{x:430,y:292,in:[470,278],out:[398,306]},{x:376,y:356,in:[368,346]}],'#ffffff',{appearance:{opacity:.55}});
+ d.path('shade','Coin / shade',[{x:642,y:524,out:[622,596]},{x:500,y:640,in:[568,636],out:[536,612]},{x:596,y:520,in:[580,578],out:[614,556]}],a.dark,{appearance:{opacity:.2}});
+ return [{name:'Coin',minPaths:10,colors:[a.base],minSpan:400},{name:'Star emblem'}];
+}
+function chart(d:Drawing):VectorGenerationContract['parts']{
+ const a=d.brief.accent;
+ d.shadow(230,845,540,36);
+ d.box('panel','Chart panel',175,172,650,654,d.brief.modern?20:38,'#f7f2e4',{gradient:grad('#fffaf0','#e6dcc4',110)});
+ [300,440,580].forEach((y,i)=>d.box('gridline-'+i,'Gridline / '+(i+1),255,y,502,8,4,'#7d8f9c',{appearance:{opacity:.2}}));
+ [[285,565,170],[410,475,260],[535,375,360],[660,255,480]].forEach(([x,y,h],i)=>d.box('bar-'+i,'Bar / '+(i+1),x,y,82,h,d.brief.modern?20:12,a.base,{gradient:grad(a.light,a.base,95)}));
+ d.box('axis-vertical','Axis / vertical',238,232,14,516,7,'#46566a',{gradient:grad('#71839a','#334254',0)});
+ d.box('axis-horizontal','Axis / horizontal',238,733,562,14,7,'#46566a',{gradient:grad('#71839a','#334254')});
+ d.stroke('trend','Trend line',[{x:326,y:540},{x:451,y:450},{x:576,y:350},{x:698,y:234}],a.dark,11);
+ d.poly('trend-arrow','Trend line / arrow head',[[668,216],[730,194],[718,256]],a.dark,{gradient:grad(a.base,a.dark)});
+ [[326,540],[451,450],[576,350],[698,234]].forEach(([x,y],i)=>d.oval('data-point-'+i,'Data point / '+(i+1),x-13,y-13,26,26,'#ffffff',{stroke:a.dark,width:5}));
+ return [{name:'Bar',minPaths:4,colors:[a.base],minSpan:420},{name:'Axis',minPaths:2},{name:'Trend line',minPaths:2},{name:'Data point',minPaths:4},{name:'Gridline',minPaths:3}];
+}
+function heart(d:Drawing):VectorGenerationContract['parts']{
+ const a=d.brief.accent;
+ const shape=(cx:number,cy:number,k:number):VectorNode[]=>[
+  {x:cx,y:cy-32*k,in:[cx+28*k,cy-78*k],out:[cx-28*k,cy-78*k]},
+  {x:cx-54*k,y:cy-18*k,in:[cx-62*k,cy-58*k],out:[cx-50*k,cy+28*k]},
+  {x:cx,y:cy+58*k,in:[cx-30*k,cy+34*k],out:[cx+30*k,cy+34*k]},
+  {x:cx+54*k,y:cy-18*k,in:[cx+50*k,cy+28*k],out:[cx+62*k,cy-58*k]}];
+ d.shadow(310,838,380,38);
+ d.oval('glow','Heart / glow',272,202,456,456,a.light,{appearance:{opacity:.22}});
+ d.path('heart-layer','Heart / shadow layer',shape(524,470,3.8),a.dark,{appearance:{opacity:.32}});
+ d.path('heart-main','Heart',shape(500,448,3.8),a.base,{gradient:{kind:'radial',centerX:34,centerY:28,radius:90,stops:[{offset:0,color:a.light},{offset:.55,color:a.base},{offset:1,color:a.dark}]}});
+ d.path('heart-inner','Heart / inner',shape(500,440,3.05),'#ffffff',{appearance:{opacity:.16}});
+ d.path('heart-shade','Heart / shade',[{x:562,y:248,out:[632,292]},{x:664,y:382,in:[656,330],out:[632,468]},{x:556,y:566,in:[600,512],out:[596,442]},{x:604,y:352,in:[612,410],out:[596,292]}],a.dark,{appearance:{opacity:.2}});
+ d.oval('heart-highlight','Heart / highlight',382,282,88,48,'#ffffff',{appearance:{opacity:.6}});
+ d.stroke('pulse','Pulse line',[{x:328,y:455},{x:420,y:455},{x:455,y:382},{x:505,y:528},{x:540,y:438},{x:576,y:455},{x:676,y:455}],'#ffffff',13);
+ d.path('small-heart-left','Small heart / left',shape(252,302,.85),a.light,{gradient:grad(a.light,a.base,110)});
+ d.path('small-heart-right','Small heart / right',shape(768,276,.7),a.base,{gradient:grad(a.light,a.dark,110)});
+ [[248,522,31],[772,472,25]].forEach(([x,y,r],i)=>d.poly('sparkle-'+i,'Sparkle / '+(i+1),[[x,y-r],[x+r*.24,y-r*.24],[x+r,y],[x+r*.24,y+r*.24],[x,y+r],[x-r*.24,y+r*.24],[x-r,y],[x-r*.24,y-r*.24]],'#e8bd62',{gradient:grad('#ffe9a8','#c99634')}));
+ [[202,418],[806,362]].forEach(([x,y],i)=>d.oval('dot-'+i,'Heart / dot '+(i+1),x,y,22,22,a.light,{appearance:{opacity:.8}}));
+ d.oval('badge','Medical badge',646,596,152,152,'#ffffff',{gradient:grad('#ffffff','#e2ecf2',120),stroke:d.brief.modern?a.dark:a.base,width:6});
+ d.box('badge-cross-vertical','Medical badge / cross vertical',700,630,45,84,10,a.base,{gradient:grad(a.light,a.base)});
+ d.box('badge-cross-horizontal','Medical badge / cross horizontal',681,650,84,45,10,a.base,{gradient:grad(a.light,a.base,0)});
+ return [{name:'Heart',minPaths:6,colors:[a.base],minSpan:380},{name:'Pulse line'},{name:'Medical badge',minPaths:3},{name:'Small heart',minPaths:2}];
+}
+function globe(d:Drawing):VectorGenerationContract['parts']{
+ const a=d.brief.accent;
+ d.shadow(300,855,400,34);
+ d.stroke('axis-rod','Globe / axis rod',[{x:388,y:716},{x:612,y:184}],'#54687c',12);
+ d.oval('meridian','Meridian ring',250,180,500,500,'none',{stroke:a.dark,width:9,appearance:{opacity:.5}});
+ d.oval('sphere','Globe',272,202,456,456,a.base,{gradient:{kind:'radial',centerX:34,centerY:28,radius:90,stops:[{offset:0,color:'#eaf7ff'},{offset:.38,color:a.light},{offset:.72,color:a.base},{offset:1,color:a.dark}]}});
+ const land={gradient:grad('#93b984','#46684a',115)};
+ d.poly('continent-1','Globe / continent 1',[[330,302],[392,272],[448,292],[456,342],[408,402],[340,390],[306,342]],'#6d9a68',land);
+ d.poly('continent-2','Globe / continent 2',[[472,458],[532,430],[582,468],[574,528],[522,576],[462,542],[444,494]],'#5f8a5e',land);
+ d.poly('continent-3','Globe / continent 3',[[590,302],[650,318],[668,368],[632,410],[580,398],[562,344]],'#7aa873',land);
+ d.poly('continent-4','Globe / continent 4',[[418,592],[486,576],[508,622],[462,656],[412,632]],'#54805a',land);
+ d.path('ice-cap','Globe / ice cap',[{x:404,y:232,out:[452,206]},{x:596,y:232,in:[548,206],out:[560,258]},{x:500,y:272,in:[548,262],out:[452,262]},{x:432,y:256,in:[420,244]}],'#ffffff',{appearance:{opacity:.92}});
+ d.oval('latitude-upper','Globe / latitude upper',302,302,396,148,'none',{stroke:'#ffffff',width:5,appearance:{opacity:.45}});
+ d.oval('latitude-lower','Globe / latitude lower',302,428,396,148,'none',{stroke:'#ffffff',width:5,appearance:{opacity:.4}});
+ d.oval('longitude','Globe / longitude',414,202,172,456,'none',{stroke:'#ffffff',width:5,appearance:{opacity:.4}});
+ d.oval('highlight','Globe / highlight',358,272,112,62,'#ffffff',{appearance:{opacity:.55}});
+ d.oval('axis-knob','Globe / axis knob',600,160,35,35,'#e8bd62',{gradient:grad('#ffe9a8','#b98a34')});
+ d.box('stand-stem','Stand / stem',481,656,38,122,13,'#54687c',{gradient:grad('#8aa0b4','#3d4f63',0)});
+ d.box('stand-base','Stand / base',364,770,272,44,19,d.brief.modern?a.base:a.dark,{gradient:grad(a.base,a.dark)});
+ d.box('stand-foot','Stand / foot',328,806,344,31,15,'#46566a',{gradient:grad('#71839a','#334254')});
+ return [{name:'Globe',minPaths:9,colors:[a.base],minSpan:430},{name:'Stand',minPaths:3},{name:'Meridian ring'}];
+}
+function gear(d:Drawing):VectorGenerationContract['parts']{
+ const a=d.brief.accent,cx=500,cy=470;
+ d.shadow(300,850,400,36);
+ const small:[number,number][]=[];
+ for(let i=0;i<32;i++){
+  const t=i*Math.PI/16,r=[106,106,82,82][i%4];
+  small.push([738+r*Math.cos(t),268+r*Math.sin(t)]);
+ }
+ d.poly('small-gear','Small gear',small,d.brief.modern?a.light:a.dark,{gradient:grad(a.base,a.dark,115),appearance:{opacity:.92}});
+ d.oval('small-gear-hub','Small gear / hub',702,232,72,72,'#e8eef2',{gradient:grad('#ffffff','#a9bcc9',120)});
+ for(let i=0;i<8;i++){
+  const t=i*Math.PI/4,ux=Math.cos(t),uy=Math.sin(t),vx=-uy,vy=ux;
+  const p=(r:number,w:number):[number,number]=>[cx+r*ux+w*vx,cy+r*uy+w*vy];
+  d.poly('tooth-'+i,'Gear tooth / '+(i+1),[p(184,-45),p(252,-38),p(252,38),p(184,45)],a.base,{gradient:grad(a.light,a.dark,Math.round((t*180/Math.PI+90+360)%360))});
+ }
+ d.oval('ring','Gear ring',298,268,404,404,a.base,{gradient:grad(a.light,a.base,120)});
+ d.oval('ring-inner','Gear ring / inner disc',358,328,284,284,a.light,{gradient:grad(a.light,a.base,120),appearance:{opacity:.6}});
+ d.path('ring-highlight','Gear ring / highlight',[{x:368,y:382,out:[398,318]},{x:512,y:286,in:[452,292],out:[486,312]},{x:420,y:356,in:[462,338],out:[398,368]},{x:384,y:410,in:[376,398]}],'#ffffff',{appearance:{opacity:.5}});
+ d.path('ring-shade','Gear ring / shade',[{x:632,y:556,out:[612,626]},{x:500,y:668,in:[568,664],out:[536,640]},{x:596,y:552,in:[580,608],out:[614,590]}],a.dark,{appearance:{opacity:.2}});
+ d.oval('hub','Hub',424,394,152,152,'#54687c',{gradient:grad('#93a9ba','#334254',120)});
+ d.oval('hub-hole','Hub / centre hole',464,434,72,72,'#f7f2e4',{gradient:grad('#ffffff','#dccdb2',120)});
+ return [{name:'Gear tooth',minPaths:8},{name:'Gear ring',minPaths:3,colors:[a.base],minSpan:380},{name:'Hub',minPaths:2},{name:'Small gear',minPaths:2}];
+}
+const composers={camera,rocket,plant,clock,bulb,satellite,person,tree,mountain,wave,sun,cloud,city,house,bridge,factory,car,train,boat,airplane,book,smartphone,laptop,coin,chart,heart,globe,gear};
 function planSingleVectorPrompt(prompt:string):VectorDrawingDirection{
  const brief=interpretVectorPrompt(prompt),drawing=new Drawing(brief);
  const parts=composers[brief.subject](drawing);

@@ -64,3 +64,57 @@ test('never discards paths to force an over-budget scene',()=>{
  assert.throws(()=>generateOfflineVectorFromPrompt('a red rocket next to a teal camera'),/40 editable path limit/);
  assert.throws(()=>generateOfflineVectorFromPrompt('a gold light bulb left of a blue satellite above a plant'));
 });
+
+const newFamilies:[string,string][]=[
+ ['person','Head'],['tree','Canopy'],['mountain','Mountain'],['ocean wave','Wave'],['sun','Sun disc'],
+ ['rain cloud','Cloud'],['city skyline','Building'],['house','Roof'],['bridge','Tower'],['factory','Factory building'],
+ ['car','Car body'],['train','Train body'],['sailboat','Sail'],['airplane','Fuselage'],['book','Book cover'],
+ ['smartphone','Screen'],['laptop','Screen'],['coin','Coin'],['bar chart','Bar'],['heart','Heart'],
+ ['globe','Globe'],['gear','Gear tooth']
+];
+for(const [subject,part] of newFamilies)test('offline family: '+subject,()=>{
+ const prompt='a '+subject,direction=planVectorPrompt(prompt),result=generateOfflineVectorFromPrompt(prompt);
+ assert.ok(result.graphic.paths.length>=14&&result.graphic.paths.length<=20,result.graphic.paths.length+' paths');
+ assert.equal(new Set(result.graphic.paths.map(p=>p.pathId)).size,result.graphic.paths.length);
+ assert.deepEqual(result,generateOfflineVectorFromPrompt(prompt));
+ assert.ok(vectorSvg(result.graphic).includes('<path'));
+ assert.ok((direction.requirements?.parts.length??0)>=2);
+ for(const required of direction.requirements!.parts)
+  assert.ok(result.graphic.paths.some(p=>p.name===required.name||p.name.startsWith(required.name+' / ')),required.name);
+ assert.ok(result.graphic.paths.some(p=>p.name===part||p.name.startsWith(part+' / ')));
+ assert.notEqual(vectorSvg(result.graphic),vectorSvg(generateOfflineVectorFromPrompt('a purple '+subject).graphic));
+ for(const i of [0,Math.floor(result.graphic.paths.length/2),result.graphic.paths.length-1]){
+  const moved=transformVectorPath(result.graphic,i,{kind:'translate',x:1,y:1});
+  assert.equal(moved.ok,true);
+  if(moved.ok)for(let j=0;j<result.graphic.paths.length;j++)if(j!==i)assert.equal(moved.graphic.paths[j],result.graphic.paths[j]);
+ }
+});
+test('new family shadow toggle and detailed natural prompts',()=>{
+ const tree=generateOfflineVectorFromPrompt('a green tree with trunk and leaves and fruit').graphic;
+ const bare=generateOfflineVectorFromPrompt('a green tree without shadow').graphic;
+ assert.ok(tree.paths.some(p=>p.pathId==='ground-shadow'));
+ assert.ok(!bare.paths.some(p=>p.pathId==='ground-shadow'));
+ for(const p of ['a person standing and smiling','a mountain with snowcap and pine trees','a suspension bridge with cables and towers over a river','a heart with pulse and medical badge','a modern city skyline with buildings and windows'])
+  assert.ok(generateOfflineVectorFromPrompt(p).graphic.paths.length>=14,p);
+});
+test('new family synonyms do not swallow neighbouring subjects',()=>{
+ assert.equal(generateOfflineVectorFromPrompt('a houseplant').graphic.title,'Plant illustration');
+ assert.equal(generateOfflineVectorFromPrompt('a house').graphic.title,'House illustration');
+ assert.equal(generateOfflineVectorFromPrompt('a plane').graphic.title,'Airplane illustration');
+ assert.equal(generateOfflineVectorFromPrompt('a car').graphic.title,'Car illustration');
+ assert.equal(generateOfflineVectorFromPrompt('a camera').graphic.title,'Camera illustration');
+});
+test('new families keep honest rejection of unsupported prompts',()=>{
+ for(const prompt of ['a tree with unicorn','a cloud','a ship','a desktop computer','a house with a car','a smartphone without screen','a red blue tree'])
+  assert.throws(()=>generateOfflineVectorFromPrompt(prompt),Error,prompt);
+});
+test('composes two new families within the path budget',()=>{
+ const g=generateOfflineVectorFromPrompt('a green tree next to a red house').graphic;
+ assert.equal(g.groups?.length,2);
+ assert.ok(g.paths.length<=40);
+ assert.equal(new Set(g.paths.map(p=>p.pathId)).size,g.paths.length);
+ assert.ok(g.paths.some(p=>p.pathId?.startsWith('obj1-')&&p.name.includes('Canopy')));
+ assert.ok(g.paths.some(p=>p.pathId?.startsWith('obj2-')&&p.name.includes('Roof')));
+ assert.deepEqual(g,generateOfflineVectorFromPrompt('a green tree next to a red house').graphic);
+ assert.throws(()=>generateOfflineVectorFromPrompt('a person next to a teal camera'),/40 editable path limit/);
+});
