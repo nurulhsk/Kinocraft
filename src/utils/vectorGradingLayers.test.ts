@@ -5,24 +5,26 @@ import { compileVectorForgeDirection } from './vectorDirectedDrawing';
 import { validateVectorGraphic, vectorSvg, MAX_VECTOR_PATHS } from './vectorForge';
 import { directPulseVectorScene, pulseVectorSceneElements } from './pulseVectorForgeProducer';
 
-/** Phase 4: deep grading layers. Every family carries many named paths plus
- * per-path paint-stack grading (multi-stop base, form shade, rim light),
- * named layer groups, and scenes carry depth layers. (Phase 7: the grade
- * overlay/vignette wash was removed with the editorial redesign — the
- * original bright look carries no wash over subjects.) */
-test('families carry deep grading layers and named groups', () => {
+/** Phase 9 owner correction: flat 2D vector illustration, not 3D. Solid
+ * flat fills, at most one flat shade tone per shape, no glossy highlight
+ * washes, no multi-stop gradient volume modelling, no rim light, no soft
+ * drop shadows. Animatable layer count is kept through detail/part layers
+ * and named groups, not volumetric grading. */
+test('families are flat with detail/part layers and named groups', () => {
   for (const subject of ['camera', 'rocket', 'house', 'tree', 'key', 'trophy']) {
     const graphic = generateOfflineVectorFromPrompt('a polished detailed ' + subject).graphic;
     assert.ok(graphic.paths.length >= 20, subject + ' paths ' + graphic.paths.length);
-    assert.ok(vectorLayerCount(graphic) >= graphic.paths.length * 1.8,
+    assert.ok(vectorLayerCount(graphic) >= graphic.paths.length * 1.3,
       subject + ' layers ' + vectorLayerCount(graphic));
     assert.ok((graphic.groups?.length ?? 0) >= 2, subject + ' groups');
-    const stacked = graphic.paths.filter(p => (p.paintStack?.length ?? 0) >= 3);
-    assert.ok(stacked.length >= 8, subject + ' graded paths ' + stacked.length);
-    // Grading gradients are multi-stop, not two-stop flat washes.
-    const multiStop = graphic.paths.some(p => (p.paintStack ?? []).some(layer =>
-      layer.kind === 'gradient' && 'stops' in layer.gradient && layer.gradient.stops.length >= 5));
-    assert.ok(multiStop, subject + ' multi-stop grading');
+    // Flat: no gradient volume modelling anywhere in the artwork.
+    for (const path of graphic.paths) {
+      assert.ok(!path.gradient, subject + ' gradient on ' + path.name);
+      assert.ok(!(path.paintStack ?? []).some(layer => layer.kind === 'gradient' || layer.kind === 'pattern'),
+        subject + ' gradient/pattern paint on ' + path.name);
+      assert.ok(!path.shadow && !path.glow && !path.innerShadow,
+        subject + ' soft shadow/glow effect on ' + path.name);
+    }
     assert.ok(vectorSvg(graphic).includes('<path'));
   }
 });
@@ -48,7 +50,7 @@ test('backgrounds carry depth layers and no grade wash for every kind', () => {
     const graphic = compileVectorForgeDirection(planVectorBackground(kind, 'sunset')).graphic;
     assert.ok(graphic.paths.some(p => p.name.startsWith('Background depth')), kind + ' depth');
     assert.ok(!graphic.paths.some(p => p.name.startsWith('Background grade')), kind + ' no grade wash');
-    assert.ok(vectorLayerCount(graphic) > graphic.paths.length, kind + ' grading layers');
+    assert.ok(vectorLayerCount(graphic) > graphic.paths.length, kind + ' flat detail layers');
   }
 });
 

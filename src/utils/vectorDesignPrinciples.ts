@@ -105,8 +105,7 @@ export function speechBubble(text: string, speaker: 'left' | 'right' = 'left'): 
     oval('bubble-shadow', 'Speech bubble / shadow', x + 14, y + h - 26, w - 28, 52, '#0c1e2a', { appearance: { opacity: 0.16 } }),
     poly('bubble-tail', 'Speech bubble / tail',
       [[tailX - 42, y + h - 34], [tailX + 46, y + h - 34], [tailX + (speaker === 'left' ? -66 : 66), y + h + 92]], '#ffffff'),
-    box('bubble-body', 'Speech bubble / body', x, y, w, h, 64, '#ffffff',
-      { gradient: { kind: 'linear', angle: 95, stops: [{ offset: 0, color: '#ffffff' }, { offset: 1, color: '#eef4fa' }] } }),
+    box('bubble-body', 'Speech bubble / body', x, y, w, h, 64, '#ffffff'),
     box('bubble-accent', 'Speech bubble / accent', x + 36, y + 22, 46, 10, 5, '#e2703a'),
   ]);
   return { graphic, lines, fontSize };
@@ -121,8 +120,7 @@ export function titleMoment(text: string, dark = true): TitleMoment {
   const fontSize = lines.some(l => l.length > 14) ? 92 : 112;
   const bg = dark ? '#14304d' : '#2e7fb8';
   const graphic = compile('Title moment', [
-    box('title-bg', 'Title / background', 0, 0, 1000, 1000, 0, bg,
-      { gradient: { kind: 'linear', angle: 115, stops: [{ offset: 0, color: dark ? '#1d4a6e' : '#57a8d8' }, { offset: 1, color: dark ? '#0e2238' : '#1f6f9e' }] } }),
+    box('title-bg', 'Title / background', 0, 0, 1000, 1000, 0, bg),
     oval('title-blob-1', 'Title / shape 1', 0, 560, 420, 420, dark ? '#1f6f66' : '#f0bd45', { appearance: { opacity: 0.5 } }),
     oval('title-blob-2', 'Title / shape 2', 640, 0, 360, 360, '#e2703a', { appearance: { opacity: 0.45 } }),
     oval('title-blob-3', 'Title / shape 3', 720, 700, 260, 260, '#ffffff', { appearance: { opacity: 0.14 } }),
@@ -142,11 +140,8 @@ export function screenProp(text: string, kind: 'phone' | 'monitor' = 'phone'): S
   const x = (1000 - w) / 2, y = (1000 - h) / 2 - (kind === 'monitor' ? 40 : 0);
   const commands: VectorDrawingInstruction[] = [
     oval('screen-shadow', 'Screen / shadow', x + 20, y + h - 30, w - 40, 56, '#0c1e2a', { appearance: { opacity: 0.2 } }),
-    box('screen-body', 'Screen / body', x, y, w, h, kind === 'phone' ? 56 : 28, '#1c2733',
-      { gradient: { kind: 'linear', angle: 115, stops: [{ offset: 0, color: '#33465e' }, { offset: 1, color: '#141f2c' }] } }),
-    box('screen-display', 'Screen / display', x + 26, y + 26, w - 52, h - 52, kind === 'phone' ? 40 : 18, '#0e2a44',
-      { gradient: { kind: 'linear', angle: 95, stops: [{ offset: 0, color: '#17507e' }, { offset: 1, color: '#0a2038' }] } }),
-    box('screen-glint', 'Screen / glint', x + 44, y + 44, w * 0.34, h * 0.5, 30, '#ffffff', { appearance: { opacity: 0.1 } }),
+    box('screen-body', 'Screen / body', x, y, w, h, kind === 'phone' ? 56 : 28, '#1c2733'),
+    box('screen-display', 'Screen / display', x + 26, y + 26, w - 52, h - 52, kind === 'phone' ? 40 : 18, '#0e2a44'),
     oval('screen-dot', 'Screen / indicator', x + w / 2 - 13, y + h - 44, 26, 26, '#7fe0c3'),
   ];
   if (kind === 'monitor') {

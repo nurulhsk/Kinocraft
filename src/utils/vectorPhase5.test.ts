@@ -14,13 +14,13 @@ const NEW_FAMILIES = ['elephant','giraffe','tiger','whale','eagle','fish','bee',
   'parliament','court','hospital','bazaar','vault','crash','hourglass','domino','puzzle','magnet','anchor','crown','mask','scales'];
 
 describe('Phase 5 uncommon families', () => {
-  it('all 68 new families generate deep-layered illustrations', () => {
+  it('all 68 new families generate flat detail-layered illustrations', () => {
     expect(NEW_FAMILIES).toHaveLength(68);
     for (const subject of NEW_FAMILIES) {
       const graphic = generateOfflineVectorFromPrompt('A polished detailed ' + subject).graphic;
       expect(graphic.paths.length).toBeGreaterThanOrEqual(28);
       expect(graphic.paths.length).toBeLessThanOrEqual(80);
-      expect(vectorLayerCount(graphic)).toBeGreaterThanOrEqual(60);
+      expect(vectorLayerCount(graphic)).toBeGreaterThanOrEqual(40); // Phase 9 flat: detail/part layers, no volumetric grading paints
     }
   });
 });

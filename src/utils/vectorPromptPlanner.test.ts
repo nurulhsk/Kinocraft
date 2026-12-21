@@ -75,7 +75,7 @@ const newFamilies:[string,string][]=[
 for(const [subject,part] of newFamilies)test('offline family: '+subject,()=>{
  const prompt='a '+subject,direction=planVectorPrompt(prompt),result=generateOfflineVectorFromPrompt(prompt);
  assert.ok(result.graphic.paths.length>=20&&result.graphic.paths.length<=50,result.graphic.paths.length+' paths');
- assert.ok(vectorLayerCount(result.graphic)>=40,'grading layers '+vectorLayerCount(result.graphic));
+ assert.ok(vectorLayerCount(result.graphic)>=28,'flat detail layers '+vectorLayerCount(result.graphic)); // Phase 9 flat: detail/part layers, no volumetric grading paints
  assert.ok((result.graphic.groups?.length??0)>=2,'named layer groups');
  assert.equal(new Set(result.graphic.paths.map(p=>p.pathId)).size,result.graphic.paths.length);
  assert.deepEqual(result,generateOfflineVectorFromPrompt(prompt));
@@ -118,7 +118,7 @@ test('composes two new families within the path budget',()=>{
  assert.ok(g.paths.some(p=>p.pathId?.startsWith('obj1-')&&p.name.includes('Canopy')));
  assert.ok(g.paths.some(p=>p.pathId?.startsWith('obj2-')&&p.name.includes('Roof')));
  assert.deepEqual(g,generateOfflineVectorFromPrompt('a green tree next to a red house').graphic);
- assert.throws(()=>generateOfflineVectorFromPrompt('a person next to a teal camera'),/80 editable path limit/);
+ assert.throws(()=>generateOfflineVectorFromPrompt('an elephant next to a camera'),/80 editable path limit/);
 });
 
 const phase3Families:[string,string][]=[
@@ -128,7 +128,7 @@ const phase3Families:[string,string][]=[
 for(const [subject,part] of phase3Families)test('phase3 family: '+subject,()=>{
  const prompt='a '+subject,direction=planVectorPrompt(prompt),result=generateOfflineVectorFromPrompt(prompt);
  assert.ok(result.graphic.paths.length>=20&&result.graphic.paths.length<=50,result.graphic.paths.length+' paths');
- assert.ok(vectorLayerCount(result.graphic)>=40,'grading layers '+vectorLayerCount(result.graphic));
+ assert.ok(vectorLayerCount(result.graphic)>=28,'flat detail layers '+vectorLayerCount(result.graphic)); // Phase 9 flat: detail/part layers, no volumetric grading paints
  assert.ok((result.graphic.groups?.length??0)>=2,'named layer groups');
  assert.equal(new Set(result.graphic.paths.map(p=>p.pathId)).size,result.graphic.paths.length);
  assert.deepEqual(result,generateOfflineVectorFromPrompt(prompt));

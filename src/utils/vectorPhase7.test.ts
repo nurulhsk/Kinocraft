@@ -16,21 +16,23 @@ describe('Phase 7 original style restored, polished', () => {
     assert.ok(!names.some(n => /grade|vignette|grain/i.test(n)), 'no grade wash/vignette/grain');
     const sky = bg.commands.find(c => (c.kind === 'primitive' ? c.name : c.path.name) === 'Background sky')!;
     const style = sky.kind === 'primitive' ? sky.style : sky.path;
-    const stops = style.gradient && 'stops' in style.gradient ? style.gradient.stops.map(s => s.color) : [];
-    assert.ok(stops.includes('#9fd3ec'), 'original day sky top ' + stops.join(','));
+    // Phase 9 flat: sky is one solid flat fill in the original top colour.
+    const skyFill = style.fill !== 'none' ? style.fill
+      : style.paintStack?.find(layer => layer.kind === 'fill')?.color;
+    assert.equal(skyFill, '#9fd3ec', 'original day sky, flat');
+    assert.ok(!style.gradient, 'no gradient volume modelling');
   });
-  it('families keep deep animatable layers without glossy white washes', () => {
+  it('families keep flat animatable detail layers without glossy washes', () => {
     for (const subject of ['person', 'tree', 'house', 'elephant', 'farmer', 'volcano', 'rickshaw']) {
       const graphic = generateOfflineVectorFromPrompt('A polished detailed ' + subject).graphic;
       assert.ok(graphic.paths.length >= 20, subject);
-      assert.ok(vectorLayerCount(graphic) >= 50, subject + ' layers ' + vectorLayerCount(graphic));
+      assert.ok(vectorLayerCount(graphic) >= 40, subject + ' layers ' + vectorLayerCount(graphic));
       for (const path of graphic.paths) {
         const xs = path.nodes.map(n => n.x), ys = path.nodes.map(n => n.y);
         if (Math.max(...xs) - Math.min(...xs) < 300 || Math.max(...ys) - Math.min(...ys) < 300) continue;
+        assert.ok(!path.gradient, subject + ' flat: no gradient on ' + path.name);
         for (const layer of path.paintStack ?? [])
-          if (layer.kind === 'gradient' && 'stops' in layer.gradient)
-            for (const stop of layer.gradient.stops)
-              if (stop.color === '#ffffff') assert.ok((stop.opacity ?? 1) <= .25, subject + ' gloss wash');
+          assert.ok(layer.kind !== 'gradient', subject + ' flat: no gradient paint on ' + path.name);
       }
     }
   });

@@ -1,6 +1,11 @@
 import {directPulseVectorScene, detectSceneSubjectsForDirector} from './pulseVectorForgeProducer';
 import {titleMomentElements, type VectorPresentation} from './vectorDesignPrinciples';
 import type {VectorStagingVariant} from './vectorPromptPlanner';
+import {
+  assignSemanticTokens, chooseContrastDirection, chooseSceneTemplate, motionDirection,
+  textTierFor, typographyElementsForCaption,
+  type ContrastDirection, type MotionDirection, type SceneTemplate, type TextTier,
+} from './vectorSceneTemplates';
 
 /**
  * PulseCut scene-decision intelligence (Phase 5): deterministic, offline,
@@ -35,6 +40,17 @@ export interface PulseSegmentDecision {
   presentation: VectorPresentation;
   /** Fast explainer rhythm: hard cut / pop-in / graphic wipe timing. */
   rhythm: 'hard-cut' | 'pop-in' | 'graphic-wipe';
+  /** Phase 9: template, typography tier (explicit-only, never burned into
+   * the illustration), contrast direction, semantic tokens, motion. */
+  template: SceneTemplate;
+  textTier: TextTier;
+  contrastDirection: ContrastDirection;
+  semanticTokens: Record<string, string>;
+  motion: MotionDirection;
+  /** Narration timing estimate + visual beats (new visual every few sec). */
+  timing: { startSec: number; endSec: number; durationSec: number; visualBeatsSec: number[] };
+  chapter?: string;
+  callbackSceneIndex?: number;
   reasons: string[];
 }
 
@@ -61,10 +77,17 @@ const ABSTRACT_RX = /\b(freedom|justice|truth|power|money|time|love|fear|hope|sy
 const TURN_RX = /\b(but|however|yet|suddenly|until)\b|কিন্তু|তবু|হঠাৎ|लेकिन|मगर|अचानक|lekin|magar|achanak/iu;
 const HOOK_RX = /\?|\b(imagine|what if|never|secret)\b|কল্পনা|রহস্য|कल्पना|सोचिए|रहस्य|sochiye/iu;
 
+const CHAPTER_RX = /^(?:chapter|part|section)\s+\d+|^(?:अध्याय|भाग)\s*[\d०-९]+|^(?:অধ্যায়|পর্ব)\s*[\d০-৯]+/iu;
+const estimateNarrationSec = (caption: string) =>
+  Math.max(2.5, caption.trim().split(/\s+/).filter(Boolean).length / 2.4);
+
 export function directPulseScript(captions: readonly string[]): PulseSegmentDecision[] {
   const seenSubjects = new Map<string, number>();
   let previousMode: string | null = null;
   let previousSubjects: string[] = [];
+  let semanticTokens: Record<string, string> = {};
+  let clockSec = 0;
+  let chapterCount = 0;
   return captions.map((caption, index) => {
     const reasons: string[] = [];
     const position = captions.length <= 1 ? 0 : index / (captions.length - 1);
@@ -105,22 +128,58 @@ export function directPulseScript(captions: readonly string[]): PulseSegmentDeci
       : topicShift ? 'wipe'
       : arc === 'turn' ? 'zoom-through' : index === 0 ? 'cut' : 'dissolve';
     reasons.push('transition: ' + transition);
-    // Phase 8 principles: presentation + staging + rhythm from caption type.
+    // Phase 8/9 principles. Owner correction: no speech-bubble/caption text
+    // in illustrations — dialogue is a staged scene, typography is separate.
+    const choice = chooseSceneTemplate(caption);
+    const template = choice.template;
     const presentation: VectorPresentation = mode === 'typography' ? 'title'
-      : rhetoric === 'quote' ? 'speech-bubble'
-      : rhetoric === 'statistic' ? 'diagram'
+      : template === 'data-diagram' || rhetoric === 'statistic' ? 'diagram'
       : /\b(app|screen|data|notification)\b|অ্যাপ|ऐप|डेटा/iu.test(caption) ? 'screen'
       : 'scene';
-    const staging: VectorStagingVariant = presentation === 'speech-bubble' ? 'text-space'
+    const staging: VectorStagingVariant = template === 'metaphor-prop' ? 'scale-contrast'
       : rhetoric === 'comparison' && subjects.length >= 2 ? 'scale-contrast'
-      : arc === 'turn' && subjects.length >= 2 ? 'thirds'
+      : (arc === 'turn' || template === 'dialogue') && subjects.length >= 2 ? 'thirds'
       : 'balanced';
     const rhythm = transition === 'wipe' ? 'graphic-wipe' as const
       : presentation !== 'scene' ? 'pop-in' as const : 'hard-cut' as const;
     reasons.push('presentation: ' + presentation + ', staging: ' + staging + ', rhythm: ' + rhythm);
+    // Phase 9: semantic tokens consistent across the script, contrast
+    // direction alternating by template/index, motion + rhythm timing.
+    semanticTokens = assignSemanticTokens(subjects, semanticTokens);
+    const contrast = chooseContrastDirection({
+      template, mapStyle: choice.mapStyle, sceneIndex: index, caption, staging});
+    const durationSec = Number(estimateNarrationSec(caption).toFixed(2));
+    const visualBeatsSec: number[] = [];
+    for (let beat = 0; beat < durationSec; beat += 3.5) visualBeatsSec.push(Number(beat.toFixed(2)));
+    const timing = {
+      startSec: Number(clockSec.toFixed(2)),
+      endSec: Number((clockSec + durationSec).toFixed(2)),
+      durationSec, visualBeatsSec,
+    };
+    clockSec += durationSec;
+    let chapter: string | undefined;
+    if (CHAPTER_RX.test(caption.trim())) chapter = caption.trim().split(/[।.!?\n]/)[0].slice(0, 60);
+    else if (index === 0) chapter = 'Chapter 1';
+    else if (topicShift && index / Math.max(1, captions.length - 1) > 0.25) {
+      chapterCount++;
+      chapter = 'Chapter ' + (chapterCount + 1);
+    }
+    if (chapter) reasons.push('chapter marker: ' + chapter);
+    const callbackSubject = callback
+      ? subjects.find(subject => seenSubjects.has(subject) && index - (seenSubjects.get(subject) ?? 0) > 1)
+      : undefined;
+    const callbackSceneIndex = callbackSubject !== undefined ? seenSubjects.get(callbackSubject) : undefined;
+    const motion = motionDirection({
+      template, durationSec, sceneIndex: index, topicShift,
+      callbackSceneIndex, callbackSubjects: callbackSubject ? [callbackSubject] : undefined});
+    reasons.push('template: ' + template + ' (' + choice.reason + '), contrast: ' + contrast.direction);
     const decision: PulseSegmentDecision = {
       index, caption, arc, tone, rhetoric, concrete, topicShift, callback,
       sceneNeeded: mode !== 'none', mode, subjects, variant, transition, staging, presentation, rhythm,
+      template, textTier: textTierFor(choice, caption), contrastDirection: contrast.direction,
+      semanticTokens: {...semanticTokens}, motion, timing,
+      ...(chapter ? {chapter} : {}),
+      ...(callbackSceneIndex !== undefined ? {callbackSceneIndex} : {}),
       reasons: reasons.filter(Boolean),
     };
     for (const s of subjects) if (!seenSubjects.has(s)) seenSubjects.set(s, index);
@@ -129,17 +188,31 @@ export function directPulseScript(captions: readonly string[]): PulseSegmentDeci
   });
 }
 
-/** Execute decisions: render scene productions where the mode needs one. */
-export function executePulseScript(captions: readonly string[], durationSec = 6) {
+/** Execute decisions: render scene productions where the mode needs one.
+ * Typography (title/data pill/kinetic/date/source) is a separate function,
+ * produced only when explicitly requested via options.typography — never
+ * burned into illustration scenes by default (owner correction). */
+export function executePulseScript(
+  captions: readonly string[], durationSec = 6, options: {typography?: boolean} = {},
+) {
   return directPulseScript(captions).map(decision => {
     let production: unknown = null;
-    if (decision.mode === 'scene') {
-      production = directPulseVectorScene({caption: decision.caption, durationSec,
-        staging: decision.staging, presentation: decision.presentation});
-    } else if (decision.presentation === 'title') {
-      production = {titleElements: titleMomentElements(decision.caption,
-        {x: 0, y: 0, width: 100, height: 100}, 'pulse-title-' + decision.index, 0)};
+    if (decision.mode === 'scene' || decision.template !== 'scene') {
+      production = directPulseVectorScene({
+        caption: decision.caption, durationSec,
+        staging: decision.staging, presentation: decision.presentation,
+        template: decision.template, contrastDirection: decision.contrastDirection,
+        semanticTokens: decision.semanticTokens, sceneIndex: decision.index,
+        callbackSceneIndex: decision.callbackSceneIndex, topicShift: decision.topicShift,
+      });
     }
-    return {...decision, production};
+    const typography = options.typography
+      ? (decision.presentation === 'title'
+        ? {tier: 'kinetic' as const, elements: titleMomentElements(decision.caption,
+          {x: 0, y: 0, width: 100, height: 100}, 'pulse-title-' + decision.index, 0)}
+        : typographyElementsForCaption(decision.caption,
+          {x: 0, y: 0, width: 100, height: 100}, 'pulse-type-' + decision.index, 0))
+      : null;
+    return {...decision, production, typography};
   });
 }

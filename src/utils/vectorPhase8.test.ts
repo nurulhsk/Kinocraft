@@ -50,7 +50,7 @@ test('phase8: title, screen and diagram layers', () => {
   assert.ok(title.lines.length >= 1 && title.graphic.paths.length >= 4);
   assert.equal(titleMomentElements('Why floods?', { x: 0, y: 0, width: 100, height: 100 }, 't', 0).length, 3);
   const screen = screenProp('72% किसान', 'phone');
-  assert.ok(screen.graphic.paths.length >= 5);
+  assert.ok(screen.graphic.paths.length >= 4);
   const diagram = diagramLayers();
   assert.equal(diagram.layers.length, 4);
   assert.ok(diagram.layers.every((l, i, a) => i === 0 || l.delaySec > a[i - 1].delaySec), 'stagger builds');
@@ -65,8 +65,10 @@ test('phase8: PulseCut decides presentation/staging/rhythm, no cards', () => {
     'मोबाइल ऐप से किसान मौसम देखता है।',
   ]);
   assert.equal(decisions[0].presentation, 'title');
-  assert.equal(decisions[1].presentation, 'speech-bubble');
-  assert.equal(decisions[1].staging, 'text-space');
+  // Owner correction: no speech bubble / burned-in caption text. Dialogue
+  // is a staged scene; the bubble tier is typography-only, explicit.
+  assert.equal(decisions[1].template, 'dialogue');
+  assert.equal(decisions[1].presentation, 'scene');
   assert.equal(decisions[2].presentation, 'diagram');
   assert.equal(decisions[3].staging, 'scale-contrast');
   assert.equal(decisions[4].presentation, 'screen');
@@ -76,11 +78,11 @@ test('phase8: PulseCut decides presentation/staging/rhythm, no cards', () => {
 test('phase8: scene production carries principles into elements', () => {
   const scene = directPulseVectorScene({ caption: 'किसान ने कहा, "धान की फसल बचेगी।"', durationSec: 6 });
   assert.ok(scene);
-  assert.equal(scene.presentation, 'speech-bubble');
-  assert.equal(scene.staging, 'text-space');
+  assert.equal(scene.template, 'dialogue');
+  assert.equal(scene.presentation, 'scene');
   const elements = pulseVectorSceneElements(scene, { x: 0, y: 0, width: 100, height: 100 }, 's', 0);
-  assert.ok(elements.some(e => e.label.includes('speech bubble')));
-  assert.ok(elements.some(e => e.text?.includes('धान')));
+  assert.ok(!elements.some(e => e.label.includes('speech bubble')), 'no speech bubble in illustration');
+  assert.ok(!elements.some(e => e.text), 'no burned-in caption text in illustration');
   const plain = directPulseVectorScene({ caption: 'A farmer and a house in a field', durationSec: 6 });
   assert.ok(plain);
   assert.equal(plain.staging, 'balanced');

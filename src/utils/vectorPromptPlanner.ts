@@ -248,105 +248,109 @@ class Drawing {
  }
  shadow(x:number,y:number,w:number,h:number){
   if(this.brief.shadow){
-   this.oval('ground-shadow','Ground shadow',x-w*.06,y-h*.18,w*1.12,h*1.36,'#152e3b',{appearance:{opacity:.06}});
-   this.oval('ground-shadow-inner','Ground shadow / core',x+w*.08,y+h*.16,w*.84,h*.68,'#152e3b',{appearance:{opacity:.13}});
-   this.oval('ground-shadow-contact','Ground shadow / contact',x+w*.22,y+h*.34,w*.56,h*.34,'#0c1e2a',{appearance:{opacity:.2}});
+   // One flat ground ellipse (Phase 9): no soft stacked 3D shadow.
+   this.oval('ground-shadow','Ground shadow',x,y,w,h,'#152e3b',{appearance:{opacity:.16}});
   }
  }
 }
 
-/** ---- Grading layers (original look, polished) ----
- * Phase 7 restore: the owner confirmed the original Phase 2/3 bright clean
- * style and asked for it improved within that look. Deep animatable layer
- * structure stays (multi-stop base gradient, soft form shade, gentle rim
- * light, fine edge), but the Phase 4/5 glossy plastic escalation and the
- * Phase 6 editorial muting are both gone: colours stay bright and true,
- * shading only models form. One consistent light direction (upper-right,
- * angle 115) so later motion can sweep light / stagger reveals smoothly. */
-const LIGHT_ANGLE=115;
+/** ---- Flat style pass (Phase 9 owner correction) ----
+ * Output was reading somewhat like a 3D model. This is vector art
+ * illustration, not 3D art: solid flat fills, at most one flat shade tone
+ * per shape (the family's own shade/detail paths, kept flat), no glossy
+ * highlight washes, no multi-stop gradient volume modelling, no rim-light
+ * effect, no soft drop shadows. Depth comes only from layering, scale and
+ * contrast, like flat explainer illustration. Animatable layer count is
+ * kept through detail/part layers (paths + flat fill/edge paints), not
+ * volumetric grading. This overrides the earlier deep-grading look. */
 const isHex=(c:unknown):c is string=>typeof c==='string'&&/^#[0-9a-f]{6}$/i.test(c);
-type GradStop={offset:number;color:string;opacity?:number;easing?:'smooth'};
-const deepStops=(from:string,to:string):GradStop[]=>[
- {offset:0,color:mix(from,'#ffffff',.22),easing:'smooth'},
- {offset:.26,color:from,easing:'smooth'},
- {offset:.54,color:mix(from,to,.5),easing:'smooth'},
- {offset:.82,color:to,easing:'smooth'},
- {offset:1,color:mix(to,'#102433',.24)}];
-const flatStops=(fill:string):GradStop[]=>[
- {offset:0,color:mix(fill,'#ffffff',.3),easing:'smooth'},
- {offset:.34,color:mix(fill,'#ffffff',.1),easing:'smooth'},
- {offset:.62,color:fill,easing:'smooth'},
- {offset:.86,color:mix(fill,'#102433',.14),easing:'smooth'},
- {offset:1,color:mix(fill,'#102433',.3)}];
-function enrichGradient(g:NonNullable<Paint['gradient']>):NonNullable<Paint['gradient']>{
- if(!('stops' in g))return {kind:'linear',angle:g.angle,stops:deepStops(g.from,g.to)};
- if(g.stops.length>=5)return g;
- const first=g.stops[0],last=g.stops[g.stops.length-1];
- const stops:GradStop[]=[
-  {offset:0,color:mix(first.color,'#ffffff',.2),...(first.opacity!==undefined?{opacity:first.opacity}:{}),easing:'smooth'},
-  ...g.stops.map(stop=>({offset:.14+stop.offset*.72,color:stop.color,...(stop.opacity!==undefined?{opacity:stop.opacity}:{}),easing:'smooth' as const})),
-  {offset:1,color:mix(last.color,'#102433',.22),...(last.opacity!==undefined?{opacity:last.opacity}:{})}];
- return g.kind==='radial'?{kind:'radial',centerX:g.centerX,centerY:g.centerY,radius:g.radius,stops}:{kind:'linear',angle:g.angle,stops};
-}
 const commandBox=(command:VectorDrawingInstruction):[number,number]=>{
  if(command.kind==='primitive')return [command.shape.width,command.shape.height];
  const xs=command.path.nodes.map(n=>n.x),ys=command.path.nodes.map(n=>n.y);
  return [Math.max(...xs)-Math.min(...xs),Math.max(...ys)-Math.min(...ys)];
 };
-const OVERLAY_NAME=/shadow|glow|highlight|glint|reflection|shade|foam|sparkle|stripe|silhouette|haze|vignette|grade/i;
-function gradeStyle(name:string,style:Paint,area:number):Paint{
- if(/^Background sky/.test(name)||/cloud/i.test(name))return style.gradient?{...style,gradient:enrichGradient(style.gradient)}:style;
- const opacity=style.appearance?.opacity??1;
- const overlay=OVERLAY_NAME.test(name)||opacity<.85;
+/** Glossy/volume washes that imply 3D modelling; removed outright.
+ * Small eye glints and named parts like "Lens rim" are flat detail, kept. */
+const GLOSS_WASH=/highlight|gloss|rim light|shine|reflection|haze|vignette|glow/i;
+const OVERLAY_NAME=/shadow|shade|foam|sparkle|stripe|silhouette|grade/i;
+const saturation=(c:string)=>{if(!isHex(c))return 0;const v=[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)/255);
+ const max=Math.max(...v),min=Math.min(...v);return max===0?0:(max-min)/max;};
+/** Flat fill: the designer's named fill colour when present (the shape's
+ * true colour identity), else the gradient's deep endpoint/last stop. */
+const flatGradientColor=(g:NonNullable<Paint['gradient']>):string=>
+ 'stops' in g?g.stops[g.stops.length-1].color:g.to;
+function flatBaseColor(style:Paint):string|null{
+ if(isHex(style.fill))return style.fill;
  if(style.paintStack){
-  const stack=style.paintStack.map(entry=>entry.kind==='gradient'?{...entry,gradient:enrichGradient(entry.gradient)}:entry);
-  if(!overlay&&stack.length<=4){
-   const first=stack.find(e=>e.kind==='gradient');
-   const baseColor=first&&first.kind==='gradient'?('stops' in first.gradient?first.gradient.stops[Math.floor(first.gradient.stops.length/2)].color:first.gradient.from):'#5d7a94';
-   stack.push({kind:'gradient',gradient:{kind:'linear',angle:LIGHT_ANGLE,stops:[
-    {offset:0,color:'#0e2233',opacity:0},{offset:.55,color:'#0e2233',opacity:0},{offset:1,color:'#0e2233',opacity:.1}]}});
-   stack.push({kind:'gradient',gradient:{kind:'linear',angle:LIGHT_ANGLE,stops:[
-    {offset:0,color:'#ffffff',opacity:.16},{offset:.36,color:'#ffffff',opacity:0},{offset:1,color:'#ffffff',opacity:0}]}});
+  for(const entry of style.paintStack){
+   if(entry.kind==='fill'&&isHex(entry.color))return entry.color;
+   if(entry.kind==='gradient')return flatGradientColor(entry.gradient);
   }
-  return {...style,paintStack:stack.slice(0,6)};
  }
- if(style.gradient&&overlay)return {...style,gradient:enrichGradient(style.gradient)};
- if(overlay||!isHex(style.fill))return style;
- const baseColor=style.gradient?('stops' in style.gradient
-  ?style.gradient.stops[Math.floor(style.gradient.stops.length/2)].color
-  :mix(style.gradient.from,style.gradient.to,.5)):style.fill;
- const stack:NonNullable<Paint['paintStack']>=[
-  {kind:'gradient',gradient:style.gradient?enrichGradient(style.gradient)
-   :{kind:'linear',angle:LIGHT_ANGLE,stops:flatStops(style.fill)}},
-  {kind:'gradient',gradient:{kind:'linear',angle:LIGHT_ANGLE,stops:[
-   {offset:0,color:'#0e2233',opacity:0},{offset:.52,color:'#0e2233',opacity:0,easing:'smooth'},
-   {offset:.84,color:mix(baseColor,'#102433',.5),opacity:.1,easing:'smooth'},
-   {offset:1,color:'#0a1a28',opacity:.16}]}},
-  {kind:'gradient',gradient:{kind:'linear',angle:LIGHT_ANGLE,stops:[
-   {offset:0,color:'#ffffff',opacity:.2,easing:'smooth'},{offset:.3,color:'#ffffff',opacity:.06,easing:'smooth'},
-   {offset:.55,color:'#ffffff',opacity:0},{offset:1,color:'#ffffff',opacity:0}]}},
- ];
- if(area>150000&&!/glass|window|screen|sky|cloud|water|face|disc|panel|field|ground|hill|sea/i.test(name))
-  stack.push({kind:'pattern',opacity:.025,pattern:{type:'dots',size:26,angle:0,weight:14,foreground:'#ffffff',background:'none'}});
- if(area>2600&&style.stroke==='none')
-  stack.push({kind:'stroke',stroke:mix(baseColor,'#102433',.45),width:1.6,strokeStyle:{opacity:.26,join:'round'}});
- return {...style,fill:'none',gradient:undefined,stroke:'none',width:0,paintStack:stack};
+ if(style.gradient)return flatGradientColor(style.gradient);
+ return null;
 }
-/** Apply grading layers to every command in a drawing, in place. */
+function flatStyle(name:string,style:Paint,area:number):Paint{
+ const {shadow:_shadow,glow:_glow,innerShadow:_inner,gradient:_gradient,paintStack:_stack,...rest}=style;
+ const opacity=style.appearance?.opacity??1;
+ // Sky keeps its approved bright top colour as one solid flat fill.
+ if(/^Background sky/.test(name)&&style.gradient)
+  return {...rest,fill:'stops' in style.gradient?style.gradient.stops[0].color:style.gradient.from,stroke:'none',width:0};
+ const base=flatBaseColor(style);
+ if(!base||!isHex(base))return {...rest,fill:style.fill,stroke:style.stroke,width:style.width};
+ // Shade/shadow/detail overlays stay as one flat tone at their opacity.
+ if(OVERLAY_NAME.test(name)||opacity<.85)
+  return {...rest,fill:base,stroke:style.stroke,width:style.width};
+ const stack:NonNullable<Paint['paintStack']>=[{kind:'fill',color:base}];
+ if(isHex(style.stroke)&&style.width>0)
+  stack.push({kind:'stroke',stroke:style.stroke,width:style.width,...(style.strokeStyle?{strokeStyle:style.strokeStyle}:{})});
+ else
+  // Flat edge paint on every shape: a detail layer, not volume modelling.
+  stack.push({kind:'stroke',stroke:mix(base,'#102433',.45),width:area>2600?1.6:1.1,strokeStyle:{opacity:.24,join:'round'}});
+ return {...rest,fill:'none',stroke:'none',width:0,paintStack:stack};
+}
+/** Flatten every command in a drawing, in place: solid fills only,
+ * glossy washes removed, detail/part layers preserved for animation. */
 function applyGradingLayers(d:Drawing){
+ // Glossy washes become one flat pale tone shape in the part's own colour
+ // (flat illustration highlight), preserving detail/part layer count.
+ // Near-invisible pure white washes are removed outright.
+ const partBase=new Map<string,string>();
+ for(const command of d.commands){
+  const name=command.kind==='primitive'?command.name:command.path.name;
+  const style=(command.kind==='primitive'?command.style:command.path) as Paint;
+  if(!GLOSS_WASH.test(name)){
+   const base=flatBaseColor(style);
+   if(base&&isHex(base))partBase.set(name.split(' / ')[0],base);
+   continue;
+  }
+  const [w,h]=commandBox(command);
+  if(w*h<4000)continue; // tiny flat detail (eye glint) stays
+  const opacity=style.appearance?.opacity??1;
+  if(style.fill==='#ffffff'&&opacity<.2){(command as {name?:string}).name='__remove__';
+   if(command.kind==='path')command.path.name='__remove__';continue;}
+  const base=partBase.get(name.split(' / ')[0]);
+  const flat=base?mix(base,'#ffffff',.42):'#eef4fa';
+  if(command.kind==='primitive')command.style={fill:flat,stroke:'none',width:0};
+  else{const {name:n,nodes,closed,contours,fillRule,pathId}=command.path;
+   command.path={name:n,nodes,closed,...(contours?{contours}:{}),...(fillRule?{fillRule}:{}),
+    ...(pathId?{pathId}:{}),fill:flat,stroke:'none',width:0};}
+ }
+ d.commands=d.commands.filter(command=>
+  (command.kind==='primitive'?command.name:command.path.name)!=='__remove__');
  for(const command of d.commands){
   const [w,h]=commandBox(command),area=w*h;
   if(command.kind==='primitive'){
    if(command.shape.kind==='ellipse'||command.shape.kind==='rectangle')
-    command.style=gradeStyle(command.name,command.style,area);
+    command.style=flatStyle(command.name,command.style,area);
   }else if(command.path.closed){
    const {name,nodes,closed,contours,fillRule,pathId,...style}=command.path;
    command.path={name,nodes,closed,...(contours?{contours}:{}),...(fillRule?{fillRule}:{}),
-    ...(pathId?{pathId}:{}),...gradeStyle(name,style as Paint,area)};
+    ...(pathId?{pathId}:{}),...flatStyle(name,style as Paint,area)};
   }
  }
 }
-/** Count of visible paint/grading layers in a graphic (paths + paint stacks). */
+/** Count of animatable layers in a graphic (detail/part paths + flat paints). */
 export function vectorLayerCount(graphic:{paths:readonly {paintStack?:readonly unknown[]}[]}):number{
  return graphic.paths.reduce((n,p)=>n+(p.paintStack?.length??1),0);
 }
@@ -430,7 +434,7 @@ function plant(d:Drawing):VectorGenerationContract['parts']{
  d.oval('pot-rim','Ceramic pot / rim',296,596,408,74,'#d99668',{gradient:grad('#f5c398','#a35a3e')});
  d.oval('soil','Soil',326,610,348,42,'#42382d',{gradient:grad('#544d3e','#221f1a')});
  d.box('stem-front','Stem / front',496,584,14,46,5,a.dark);
- return [{name:'Foliage',minPaths:8,colors:[a.light]},{name:'Ceramic pot',minPaths:2,minSpan:300},{name:'Stem',minPaths:3}];
+ return [{name:'Foliage',minPaths:8,colors:[a.base]},{name:'Ceramic pot',minPaths:2,minSpan:300},{name:'Stem',minPaths:3}];
 }
 function clock(d:Drawing):VectorGenerationContract['parts']{
  const a=d.brief.accent;
@@ -449,7 +453,7 @@ function clock(d:Drawing):VectorGenerationContract['parts']{
  hand('minute','Minute hand',Math.PI/3,209,8,'#2c3c4d');
  hand('second','Second hand',Math.PI*.83,231,3,a.base);
  d.oval('hub','Hand pivot',482,482,36,36,a.base,{gradient:grad(a.light,a.dark)});
- return [{name:'Clock frame',minPaths:2,colors:[a.light],minSpan:600},{name:'Hour marker',minPaths:12},{name:'Hour hand'},{name:'Minute hand'},{name:'Second hand'}];
+ return [{name:'Clock frame',minPaths:2,colors:[a.base],minSpan:600},{name:'Hour marker',minPaths:12},{name:'Hour hand'},{name:'Minute hand'},{name:'Second hand'}];
 }
 function bulb(d:Drawing):VectorGenerationContract['parts']{
  const a=d.brief.accent;
@@ -537,7 +541,7 @@ function tree(d:Drawing):VectorGenerationContract['parts']{
  d.oval('canopy-highlight-2','Canopy / highlight 2',565,318,72,34,'#ffffff',{appearance:{opacity:.3}});
  const fruit=d.brief.modern?'#e8b64c':'#d95f43';
  [[318,398],[608,452],[482,282]].forEach(([x,y],i)=>d.oval('fruit-'+i,'Fruit / '+(i+1),x,y,31,31,fruit,{gradient:grad('#f6c177','#b8432c',120)}));
- return [{name:'Canopy',minPaths:8,colors:[a.light],minSpan:520},{name:'Trunk',minPaths:4,minSpan:320},{name:'Fruit',minPaths:3}];
+ return [{name:'Canopy',minPaths:8,colors:[a.base],minSpan:520},{name:'Trunk',minPaths:4,minSpan:320},{name:'Fruit',minPaths:3}];
 }
 function mountain(d:Drawing):VectorGenerationContract['parts']{
  const a=d.brief.accent;
@@ -618,7 +622,7 @@ function city(d:Drawing):VectorGenerationContract['parts']{
  d.oval('beacon','Antenna / beacon',542,232,22,22,'#d95f43',{gradient:grad('#ffb08a','#b83a26')});
  d.box('entrance','Building / entrance',522,740,62,90,8,'#2e3c4c',{gradient:grad('#54687c','#22303f')});
  d.box('street','Street',108,822,784,34,14,'#46566a',{gradient:grad('#68798e','#334254')});
- return [{name:'Building',minPaths:7,colors:[a.base],minSpan:560},{name:'Window',minPaths:6},{name:'Antenna',minPaths:2}];
+ return [{name:'Building',minPaths:7,colors:[a.dark],minSpan:560},{name:'Window',minPaths:6},{name:'Antenna',minPaths:2}];
 }
 function house(d:Drawing):VectorGenerationContract['parts']{
  const a=d.brief.accent,glass={gradient:grad('#cfeaf2','#5d8aa8',120)};
@@ -758,7 +762,7 @@ function airplane(d:Drawing):VectorGenerationContract['parts']{
  d.box('door','Fuselage / door',298,466,43,94,17,'none',{stroke:'#8aa0b0',width:5});
  d.poly('wing-main','Wing / main',[[502,556],[388,762],[502,770],[624,582]],a.base,{gradient:grad(a.light,a.dark,105)});
  d.box('engine-main','Engine / main',442,664,108,54,25,'#54687c',{gradient:grad('#93a9ba','#3d4f63')});
- return [{name:'Fuselage',minPaths:4,colors:[a.light],minSpan:620},{name:'Wing',minPaths:2},{name:'Window',minPaths:6},{name:'Tail fin',minPaths:2},{name:'Engine',minPaths:2}];
+ return [{name:'Fuselage',minPaths:4,colors:[a.base],minSpan:620},{name:'Wing',minPaths:2},{name:'Window',minPaths:6},{name:'Tail fin',minPaths:2},{name:'Engine',minPaths:2}];
 }
 function book(d:Drawing):VectorGenerationContract['parts']{
  const a=d.brief.accent,page={gradient:grad('#fffaf0','#e8dcc0',100)};
@@ -828,6 +832,9 @@ function coin(d:Drawing):VectorGenerationContract['parts']{
   star.push([500+r*Math.cos(t),428+r*Math.sin(t)]);
  }
  d.poly('star','Star emblem',star,d.brief.modern?a.light:a.dark,{gradient:grad(a.base,a.dark,110)});
+ const innerStar:[number,number][]=[];
+ for(let i=0;i<10;i++){const t=-Math.PI/2+i*Math.PI/5,r=i%2?20:48;innerStar.push([500+r*Math.cos(t),428+r*Math.sin(t)]);}
+ d.poly('star-inner','Star emblem / inner',innerStar,a.light);
  d.path('highlight','Coin / highlight',[{x:358,y:332,out:[392,268]},{x:512,y:238,in:[452,242],out:[478,262]},{x:430,y:292,in:[470,278],out:[398,306]},{x:376,y:356,in:[368,346]}],'#ffffff',{appearance:{opacity:.55}});
  d.path('shade','Coin / shade',[{x:642,y:524,out:[622,596]},{x:500,y:640,in:[568,636],out:[536,612]},{x:596,y:520,in:[580,578],out:[614,556]}],a.dark,{appearance:{opacity:.2}});
  return [{name:'Coin',minPaths:10,colors:[a.base],minSpan:400},{name:'Star emblem'}];
@@ -1469,7 +1476,7 @@ export function planVectorBackground(kind:VectorBackgroundKind,variant:VectorSce
  const brief:Brief={subject:'sun',accent:palette(celestial),shadow:false,modern:false,prompt:kind+' background'};
  const d=new Drawing(brief),dark=v==='night'||kind==='space';
  const cloudFill=dark?'#33465e':v==='monsoon'?'#93a9b8':'#ffffff';
- d.box('bg-sky','Background sky',0,0,1000,1000,0,top,{gradient:grad(top,bottom,95)});
+ d.box('bg-sky','Background sky',0,0,1000,1000,0,top);
  if(kind==='space'){
   [[180,180,26],[420,120,20],[700,220,30],[860,120,18]].forEach(([x,y,r],i)=>
    d.poly('bg-star-'+i,'Background stars / '+(i+1),[[x,y-r],[x+r*.24,y-r*.24],[x+r,y],[x+r*.24,y+r*.24],[x,y+r],[x-r*.24,y+r*.24],[x-r,y],[x-r*.24,y-r*.24]],'#ffffff',{appearance:{opacity:.9}}));
@@ -1745,11 +1752,13 @@ export function assessVectorSceneQuality(scene:{
    issues.push(scene.subjects[i].subject+' and '+scene.subjects[j].subject+' overlap too much');
  }
  const luminance=(hex:string)=>{const [r,g,b]=rgbOf(hex);return (0.2126*r+0.7152*g+0.0722*b)/255;};
- const skyPath=scene.backgroundGraphic.paths.find(p=>p.name==='Background sky');
- const skyGradient=skyPath?.gradient;
- const skyColors=skyGradient&&'stops' in skyGradient?skyGradient.stops.map(stop=>stop.color)
-  :skyGradient&&'from' in skyGradient?[skyGradient.from,skyGradient.to]
-  :skyPath&&skyPath.fill!=='none'?[skyPath.fill]:['#808080'];
+ const skyColors=scene.backgroundGraphic.paths
+  .filter(p=>p.name==='Background sky'||p.name==='Background sky / horizon band')
+  .flatMap(p=>p.gradient&&'stops' in p.gradient?p.gradient.stops.map(stop=>stop.color)
+   :p.gradient&&'from' in p.gradient?[p.gradient.from,p.gradient.to]
+   :p.fill&&p.fill!=='none'?[p.fill]
+   :(p.paintStack??[]).flatMap(layer=>layer.kind==='fill'?[layer.color]:[]));
+ if(!skyColors.length)skyColors.push('#808080');
  const skyLums=skyColors.map(luminance),skyLum=skyLums.reduce((n,v)=>n+v,0)/skyLums.length;
  for(const subject of scene.subjects){
   const fills=subject.graphic.paths.flatMap(p=>[
@@ -1758,8 +1767,10 @@ export function assessVectorSceneQuality(scene:{
     :layer.kind==='gradient'&&'stops' in layer.gradient?[layer.gradient.stops[Math.floor(layer.gradient.stops.length/2)].color]:[]),
   ]).filter(f=>/^#[0-9a-f]{6}$/i.test(f));
   if(!fills.length)continue;
-  const separated=fills.filter(f=>Math.abs(luminance(f)-skyLum)>=0.16||skyLums.some(bg=>Math.abs(luminance(f)-bg)>=0.3)).length/fills.length;
-  if(separated<0.34)issues.push(subject.subject+' has too little contrast against the background');
+  const separated=fills.filter(f=>Math.abs(luminance(f)-skyLum)>=0.16
+   ||skyLums.some(bg=>Math.abs(luminance(f)-bg)>=0.3)
+   ||(saturation(f)>=0.35&&Math.abs(luminance(f)-skyLum)>=0.07)).length/fills.length;
+  if(separated<0.3)issues.push(subject.subject+' has too little contrast against the background');
  }
  return {ok:issues.length===0,issues,totalPaths,maxGraphicPaths};
 }

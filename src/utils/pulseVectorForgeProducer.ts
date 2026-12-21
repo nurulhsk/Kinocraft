@@ -11,9 +11,15 @@ import {
 } from './vectorDirectedDrawing';
 import { vectorDataUrl, type VectorGraphic, type VectorPath } from './vectorForge';
 import {
-  diagramElements, mutedBackgroundGraphic, saturatedHeroGraphic, screenPropElements,
-  speechBubbleElements, type VectorPresentation,
+  diagramElements, screenPropElements, type VectorPresentation,
 } from './vectorDesignPrinciples';
+import {
+  applyContrastDirection, assignSemanticTokens, chooseContrastDirection, chooseSceneTemplate,
+  extractDate, extractSource, extractStat, mapScene, mapSceneElements, motionDirection,
+  photoFrameGraphic, semanticTokenFor, splitDividerGraphic, textTierFor,
+  type ContrastDirection, type ContrastMeta, type MapStyle, type MotionDirection,
+  type SceneTemplate, type TemplateChoice, type TextTier,
+} from './vectorSceneTemplates';
 import {
   applyVectorSceneVariant,
   assessVectorSceneQuality,
@@ -52,6 +58,19 @@ export interface PulseVectorForgeRequest {
   staging?: VectorStagingVariant;
   /** Phase 8 presentation principle; auto-decided from caption when absent. */
   presentation?: VectorPresentation;
+  /** Phase 9 scene template; PulseCut-directed, deterministic default. */
+  template?: SceneTemplate;
+  /** Phase 9 contrast direction; engine-chosen when absent. */
+  contrastDirection?: ContrastDirection;
+  /** Phase 9 map style override. */
+  mapStyle?: MapStyle;
+  /** Phase 9 semantic colour tokens from the script (actor/topic identity). */
+  semanticTokens?: Readonly<Record<string, string>>;
+  /** Position in the script; drives alternating contrast/camera rhythm. */
+  sceneIndex?: number;
+  /** Earlier scene to reuse assets from when the script returns (callback). */
+  callbackSceneIndex?: number;
+  topicShift?: boolean;
 }
 
 export interface PulseVectorForgeProduction {
@@ -386,6 +405,17 @@ export interface PulseVectorSceneProduction {
   background: { kind: VectorBackgroundKind; production: PulseVectorForgeProduction };
   subjects: PulseVectorSceneSubject[];
   quality: VectorSceneQuality;
+  /** Phase 9 direction metadata: template, single text tier, contrast
+   * direction with before/after measures, semantic tokens, motion. */
+  template: SceneTemplate;
+  templateReason: string;
+  textTier: TextTier;
+  contrast: ContrastMeta;
+  semanticTokens: Record<string, string>;
+  motion: MotionDirection;
+  mapStyle?: MapStyle;
+  propSubject?: string;
+  components: { date?: string; source?: string; stat?: string };
 }
 /** Named living subjects the planner cannot draw yet. Fidelity rule: if a
  * caption names one, decline rather than stage a scene missing it. */
@@ -444,13 +474,22 @@ function detectBackground(caption: string, subjects: string[], variant: VectorSc
   if (/\b(village|forest|mountain|river|garden|park)\b|গ্রাম|বন|পাহাড়|নদী/iu.test(caption)) return { kind: 'sky', explicit: true };
   return { kind: 'sky', explicit: false };
 }
-function clarityBoost(production: PulseVectorForgeProduction, variant: VectorSceneVariant): PulseVectorForgeProduction {
+function clarityBoost(production: PulseVectorForgeProduction, variant: VectorSceneVariant,
+  skyLuminance = 0.6): PulseVectorForgeProduction {
   const boosted = recolorProduction(production, variant === 'day' ? 'minimal' : variant);
+  // Contrast-aware repair: darken+saturate against a light sky, lighten
+  // against a dark sky — flat separation by value, never a muddy wash.
   const lift = (hex: string) => {
     if (!/^#[\da-f]{6}$/i.test(hex)) return hex;
     const n = parseInt(hex.slice(1), 16);
-    const ch = (v: number) => Math.round(v + (255 - v) * 0.22).toString(16).padStart(2, '0');
-    return '#' + ch(n >> 16 & 255) + ch(n >> 8 & 255) + ch(n & 255);
+    const channels = [n >> 16 & 255, n >> 8 & 255, n & 255];
+    const grey = (channels[0] + channels[1] + channels[2]) / 3;
+    const ch = (v: number) => {
+      const saturated = grey + (v - grey) * 1.35;
+      const shifted = skyLuminance > 0.42 ? saturated * 0.72 : saturated + (255 - saturated) * 0.22;
+      return Math.round(Math.max(0, Math.min(255, shifted))).toString(16).padStart(2, '0');
+    };
+    return '#' + channels.map(ch).join('');
   };
   const paths = boosted.graphic.paths.map(path => {
     const copy = structuredClone(path);
@@ -476,11 +515,34 @@ function recolorProduction(production: PulseVectorForgeProduction, variant: Vect
     })),
   };
 }
+/** Manual production for template graphics (map): manifest per path so
+ * every region/label layer stays independently animatable. */
+function productionFromGraphic(
+  subject: string, graphic: VectorGraphic, caption: string, durationSec: number,
+): PulseVectorForgeProduction {
+  const paths = graphic.paths.map((path, index) => ({ ...path, pathId: path.pathId ?? `tpl-${index}` }));
+  const full: VectorGraphic = { ...graphic, paths };
+  return {
+    subject,
+    direction: {
+      version: 1, title: graphic.title, description: caption, commands: [],
+      timing: { startSec: 0, durationSec },
+    },
+    graphic: full,
+    manifest: paths.map((path, index) => ({
+      id: path.pathId!, name: path.name, zIndex: index, pathIds: [path.pathId!],
+      bounds: { left: 0, top: 0, right: 1000, bottom: 1000 },
+    })),
+  };
+}
+
 /**
  * Direct a full staged scene from one caption/prompt, or return null when
  * the caption does not name a composable scene (the single-graphic or
  * existing treatment then stands). Zero manual intervention: parsing,
  * composition, variation and quality self-check all happen in-engine.
+ * Phase 9: PulseCut also chooses a scene template, one text tier, a
+ * contrast direction, semantic colour tokens and motion metadata.
  */
 export function directPulseVectorScene(request: PulseVectorForgeRequest): PulseVectorSceneProduction | null {
   const caption = typeof request.caption === 'string' ? request.caption.trim() : '';
@@ -493,55 +555,121 @@ export function directPulseVectorScene(request: PulseVectorForgeRequest): PulseV
   const totalCount = detected.reduce((n, d) => n + d.count, 0);
   const ranked = totalCount <= 4 ? detected
     : [...detected].sort((a, b) => Number(settingImplied.has(a.subject)) - Number(settingImplied.has(b.subject)));
-  const expanded: DetectedSubject[] = [];
-  const rankedFiltered = ranked;
+  let expanded: DetectedSubject[] = [];
   for (const entry of ranked) for (let i = 0; i < entry.count && expanded.length < 4; i++) expanded.push(entry);
   const variant = detectVariant(caption);
   const background = detectBackground(caption, detected.map(d => d.subject), variant);
+  // Phase 9: template first — it drives presentation, staging and text tier.
+  const autoChoice = chooseSceneTemplate(caption);
+  const choice: TemplateChoice = request.template && request.template !== autoChoice.template
+    ? {
+      template: request.template, reason: 'PulseCut-directed template: ' + request.template,
+      ...(request.template === 'map' ? { mapStyle: request.mapStyle ?? autoChoice.mapStyle ?? 'dark-highlight' } : {}),
+      ...(request.template === 'metaphor-prop' ? { propSubject: autoChoice.propSubject ?? 'anchor' } : {}),
+      ...(request.template === 'split-screen'
+        ? { splitMapSide: autoChoice.splitMapSide ?? false, splitPhotoFrame: autoChoice.splitPhotoFrame ?? true } : {}),
+    }
+    : { ...autoChoice, ...(request.mapStyle ? { mapStyle: request.mapStyle } : {}) };
+  const template = choice.template;
+  if (template === 'metaphor-prop' && choice.propSubject) {
+    const others = expanded.filter(entry => entry.subject !== choice.propSubject).slice(0, 2);
+    expanded = [{ subject: choice.propSubject, index: -1, count: 1 },
+      ...(others.length ? others : [{ subject: 'person', index: -1, count: 1 }])];
+  }
+  if (template === 'map') expanded = expanded.filter(entry => entry.subject !== 'map pin').slice(0, 1);
+  if (template === 'split-screen' && choice.splitMapSide && choice.splitPhotoFrame) expanded = [];
   // Phase 8: PulseCut chooses presentation + staging from caption type.
-  const presentation: VectorPresentation = request.presentation ??
-    (/["“”]|\b(says|said|asks|asked|tells|shouts)\b|বললেন|বলেছেন|জিজ্ঞেস|कहा|पूछा|bola|kaha/iu.test(caption) ? 'speech-bubble'
-    : /\d+\s*(%|percent)|শতাংশ|प्रतिशत|pratishat/iu.test(caption) ? 'diagram'
-    : /\b(app|screen|data|notification)\b|অ্যাপ|ऐप|डेटा/iu.test(caption) ? 'screen'
+  // Owner correction: no speech-bubble/caption text in illustrations.
+  // Dialogue is a staged scene; typography is a separate explicit function.
+  const presentation: VectorPresentation = request.presentation === 'speech-bubble' ? 'scene'
+    : request.presentation ??
+    (template === 'data-diagram' ? 'diagram'
+    : template === 'scene' && /\b(app|screen|data|notification)\b|অ্যাপ|ऐप|डेटा/iu.test(caption) ? 'screen'
     : 'scene');
   const staging: VectorStagingVariant = request.staging ??
-    (presentation === 'speech-bubble' ? 'text-space'
+    (template === 'dialogue' && expanded.length >= 2 ? 'thirds'
+    : template === 'metaphor-prop' ? 'scale-contrast'
     : expanded.length >= 2 && /\b(than|compared|versus|vs|bigger|smaller|giant|tiny)\b|চেয়ে|तुलना|से ज़्यादा/iu.test(caption) ? 'scale-contrast'
     : 'balanced');
-  const isScene = expanded.length >= 2 || (expanded.length === 1 && (background.explicit || variant !== 'day'));
+  const templateScene = template !== 'scene';
+  const isScene = templateScene || expanded.length >= 2
+    || (expanded.length === 1 && (background.explicit || variant !== 'day'));
   if (!isScene) return null;
   const accent = request.accentColor && hex.test(request.accentColor) ? request.accentColor.toLowerCase() : undefined;
+  const semanticTokens = assignSemanticTokens(
+    expanded.map(entry => entry.subject), request.semanticTokens ?? {});
+  const heroToken = expanded.length ? semanticTokenFor(expanded[0].subject, semanticTokens) : undefined;
+  const planEntries = expanded.filter(entry => presentation !== 'screen' || entry.subject !== 'smartphone');
+  // Template scenes may carry no subjects (map, split map+photo, data,
+  // kinetic): plan the background with a placeholder, then drop it.
+  // Kinetic statements darken a real setting scene (house + tree).
+  const dropPlanSubjects = planEntries.length === 0 && template !== 'kinetic-statement';
+  const effectiveEntries = planEntries.length ? planEntries
+    : template === 'kinetic-statement'
+      ? [{ subject: 'house', index: -1, count: 1 }, { subject: 'tree', index: -1, count: 1 }]
+      : [{ subject: 'house', index: -1, count: 1 }];
   const plan = composeVectorScenePlan({
-    subjects: expanded.filter(entry => presentation !== 'screen' || entry.subject !== 'smartphone').map(entry => ({
+    subjects: effectiveEntries.map(entry => ({
       subject: entry.subject,
-      prompt: `A polished detailed ${entry.accent ? entry.accent + ' ' : ''}${entry.subject}`,
+      prompt: `A polished detailed ${'accent' in entry && entry.accent ? entry.accent + ' ' : ''}${entry.subject}`,
     })),
     background: background.kind,
     variant,
     staging,
   });
-  let backgroundProduction = productionFromDirection(
-    plan.background.direction, 'background', caption, request.durationSec, 0, accent);
-  if (!backgroundProduction) return null;
-  if (staging !== 'balanced' || presentation !== 'scene') {
-    // Saturation-contrast principle: quiet background, saturated hero.
-    backgroundProduction = { ...backgroundProduction, graphic: mutedBackgroundGraphic(backgroundProduction.graphic) };
+  let backgroundProduction: PulseVectorForgeProduction | null;
+  if (template === 'map') {
+    backgroundProduction = productionFromGraphic('map',
+      mapScene(choice.mapStyle ?? 'dark-highlight', heroToken).graphic, caption, request.durationSec);
+  } else {
+    backgroundProduction = productionFromDirection(
+      plan.background.direction, 'background', caption, request.durationSec, 0, accent);
   }
+  if (!backgroundProduction) return null;
   const subjects: PulseVectorSceneSubject[] = [];
-  for (const [index, subjectPlan] of plan.subjects.entries()) {
+  for (const [index, subjectPlan] of (dropPlanSubjects ? [] : plan.subjects).entries()) {
     const stagger = Math.min(index * 0.35, Math.max(0, request.durationSec * 0.4));
     const production = productionFromDirection(
       subjectPlan.direction, subjectPlan.subject, caption, request.durationSec, stagger, accent);
     if (!production) return null;
+    let slot = subjectPlan.slot;
+    if (template === 'map') slot = { x: 3, y: 56, width: 27, height: 42 };
+    if (template === 'split-screen') {
+      const rightSide = choice.splitMapSide ? true : index > 0 && !choice.splitPhotoFrame;
+      slot = {
+        x: (rightSide ? 54 : 2) + (slot.x / 100) * 44,
+        y: slot.y, width: slot.width * 0.46, height: slot.height,
+      };
+    }
     subjects.push({
       subject: subjectPlan.subject,
-      production: index === 0 && (staging !== 'balanced' || presentation !== 'scene')
-        ? { ...recolorProduction(production, variant), graphic: saturatedHeroGraphic(recolorProduction(production, variant).graphic) }
-        : recolorProduction(production, variant),
-      slot: subjectPlan.slot,
+      production: recolorProduction(production, variant),
+      slot,
       zIndex: subjectPlan.zIndex,
     });
   }
+  // Phase 9 contrast direction: chosen by value+saturation rules, recorded
+  // with before/after measures. Map grounds are already designed saturated
+  // or muted, so they are measured, not recoloured.
+  const contrastChoice = request.contrastDirection
+    ? { direction: request.contrastDirection, reason: 'PulseCut-directed contrast: ' + request.contrastDirection }
+    : chooseContrastDirection({
+      template, mapStyle: choice.mapStyle, sceneIndex: request.sceneIndex, caption, staging,
+    });
+  const contrastApplied = applyContrastDirection(
+    backgroundProduction.graphic,
+    subjects[0]?.production.graphic ?? null,
+    template === 'map' ? 'balanced' : contrastChoice.direction,
+    contrastChoice.reason);
+  if (template !== 'map') {
+    backgroundProduction = { ...backgroundProduction, graphic: contrastApplied.background };
+    if (subjects[0] && contrastApplied.hero) {
+      subjects[0] = { ...subjects[0], production: { ...subjects[0].production, graphic: contrastApplied.hero } };
+    }
+  }
+  const contrast: ContrastMeta = template === 'map'
+    ? { ...contrastApplied.meta, direction: contrastChoice.direction }
+    : contrastApplied.meta;
   let quality = assessVectorSceneQuality({
     backgroundGraphic: backgroundProduction.graphic,
     subjects: subjects.map(s => ({ subject: s.subject, graphic: s.production.graphic, slot: s.slot })),
@@ -550,13 +678,33 @@ export function directPulseVectorScene(request: PulseVectorForgeRequest): PulseV
   // Clarity repair: weak separation gets a lightening pass so subjects
   // read instantly against the background (never a muddy wash-out).
   if (!quality.ok && quality.issues.some(issue => /contrast/.test(issue))) {
-    for (const subject of subjects) subject.production = clarityBoost(subject.production, variant);
+    const skyPath = backgroundProduction.graphic.paths.find(p => p.name === 'Background sky');
+    const skyColor = skyPath?.fill && skyPath.fill !== 'none' ? skyPath.fill
+      : skyPath?.paintStack?.find(l => l.kind === 'fill')?.color;
+    const skyLum = skyColor && hex.test(skyColor)
+      ? (0.2126 * parseInt(skyColor.slice(1, 3), 16) + 0.7152 * parseInt(skyColor.slice(3, 5), 16)
+        + 0.0722 * parseInt(skyColor.slice(5, 7), 16)) / 255 : 0.6;
+    for (const subject of subjects) subject.production = clarityBoost(subject.production, variant, skyLum);
     quality = assessVectorSceneQuality({
       backgroundGraphic: backgroundProduction.graphic,
       subjects: subjects.map(s => ({ subject: s.subject, graphic: s.production.graphic, slot: s.slot })),
       staging,
     });
   }
+  const components = {
+    ...(extractDate(caption) ? { date: extractDate(caption)! } : {}),
+    ...(extractSource(caption) ? { source: extractSource(caption)! } : {}),
+    ...(extractStat(caption) ? { stat: extractStat(caption)! } : {}),
+  };
+  const motion = motionDirection({
+    template, durationSec: request.durationSec, sceneIndex: request.sceneIndex,
+    partNames: subjects.flatMap(s => s.production.manifest.map(entry => entry.name)),
+    topicShift: request.topicShift,
+    callbackSceneIndex: request.callbackSceneIndex,
+    callbackSubjects: request.callbackSceneIndex !== undefined ? subjects.map(s => s.subject) : undefined,
+    mapHighlight: template === 'map' || choice.splitMapSide
+      ? mapScene(choice.mapStyle ?? 'dark-highlight').highlightBounds : undefined,
+  });
   return {
     variant,
     staging,
@@ -565,10 +713,20 @@ export function directPulseVectorScene(request: PulseVectorForgeRequest): PulseV
     background: { kind: background.kind, production: backgroundProduction },
     subjects,
     quality,
+    template,
+    templateReason: choice.reason,
+    textTier: textTierFor(choice, caption),
+    contrast,
+    semanticTokens,
+    motion,
+    ...(choice.mapStyle ? { mapStyle: choice.mapStyle } : {}),
+    ...(choice.propSubject ? { propSubject: choice.propSubject } : {}),
+    components,
   };
 }
 /** Scene layers: background full-frame, then each subject in its staged slot,
- * every part independently animatable on its directed staggered timing. */
+ * every part independently animatable on its directed staggered timing.
+ * Phase 9 overlays follow the template and its single text tier. */
 export function pulseVectorSceneElements(
   scene: PulseVectorSceneProduction,
   box: { x: number; y: number; width: number; height: number },
@@ -587,14 +745,44 @@ export function pulseVectorSceneElements(
       subject.production, slotBox, `${idPrefix}-s${index}`, baseZIndex + 10 + index * 10));
   });
   const overlayZ = baseZIndex + 100;
-  if (scene.presentation === 'speech-bubble') {
-    elements.push(...speechBubbleElements(scene.caption, box, idPrefix, overlayZ, 'left'));
+  const heroToken = scene.subjects.length
+    ? semanticTokenFor(scene.subjects[0].subject, scene.semanticTokens) : '#e2703a';
+  const choice = chooseSceneTemplate(scene.caption);
+  // Owner correction: illustrations carry NO burned-in caption text — no
+  // speech bubble, data pill, kinetic letters, date banner, source pill or
+  // in-world caption. Those are typography-function outputs, explicit only
+  // (typographyElementsForCaption), never scene defaults. Graphic overlays
+  // (map, split divider, photo frame, diagram layers, screen prop) remain.
+  if (scene.template === 'split-screen') {
+    if (choice.splitMapSide) {
+      // Map graphic only; labels are typography, not burned into the scene.
+      elements.push(mapSceneElements(scene.caption, scene.mapStyle ?? 'dark-highlight',
+        { x: box.x, y: box.y, width: box.width * 0.52, height: box.height },
+        idPrefix, overlayZ, heroToken)[0]);
+    }
+    if (choice.splitPhotoFrame) {
+      const frame = photoFrameGraphic();
+      elements.push({
+        id: `${idPrefix}-photo-frame`, type: 'image', label: 'Explainer / photo frame slot (user media)',
+        ...box, zIndex: overlayZ + 5, color: '#1d3557', fontSize: 30, opacity: 1,
+        animation: 'slide-right', easing: 'ease-out', animDuration: 0.5, delay: 0.45,
+        vectorGraphic: frame, imageUrl: vectorDataUrl(frame), diagram: true,
+      } as CanvasElement);
+    }
+    const divider = splitDividerGraphic();
+    elements.push({
+      id: `${idPrefix}-split-divider`, type: 'image', label: 'Explainer / split divider',
+      ...box, zIndex: overlayZ + 8, color: '#f0bd45', fontSize: 30, opacity: 1,
+      animation: 'fade', easing: 'ease-out', animDuration: 0.35, delay: 0.2,
+      vectorGraphic: divider, imageUrl: vectorDataUrl(divider), diagram: true,
+    } as CanvasElement);
   } else if (scene.presentation === 'diagram') {
-    elements.push(...diagramElements(box, idPrefix, overlayZ));
+    elements.push(...diagramElements(box, idPrefix, overlayZ, heroToken));
   } else if (scene.presentation === 'screen') {
-    elements.push(...screenPropElements(scene.caption,
+    // Screen prop graphic only — no caption text burned onto the screen.
+    elements.push(screenPropElements(scene.caption,
       { x: box.x + box.width * 0.58, y: box.y + box.height * 0.08, width: box.width * 0.4, height: box.height * 0.84 },
-      idPrefix, overlayZ, 'phone'));
+      idPrefix, overlayZ, 'phone')[0]);
   }
   return elements;
 }
