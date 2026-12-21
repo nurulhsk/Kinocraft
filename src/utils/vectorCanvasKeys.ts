@@ -19,6 +19,7 @@ const bindings:Record<VectorCanvasHelpTool,{name:string;rows:readonly KeyRow[]}>
  edit:{name:'Edit anchors',rows:[
   ['Arrow keys','Move the selected editable anchor and its handles by 1 artboard unit.'],
   ['Shift + Arrow keys','Move the selected editable anchor and its handles by 10 artboard units.'],
+  ['Page Up / Page Down','Select the previous or next shown path without leaving the canvas.'],
   ['Alt / Option + drag','Temporarily bypass anchor snapping.'],
  ]},
  hand:{name:'Hand',rows:[['Esc','Leave the Hand tool.']]},
@@ -42,4 +43,15 @@ export type VectorCanvasHelpKey={key:string;altKey:boolean;ctrlKey:boolean;metaK
 /** Only the canvas key handler calls this; global/text field keyboard shortcuts are not intercepted. */
 export function isVectorCanvasHelpKey(event:VectorCanvasHelpKey){
  return event.key==='?'&&!event.altKey&&!event.ctrlKey&&!event.metaKey&&!event.isComposing;
+}
+
+export function vectorCanvasPathDirection(event:VectorCanvasHelpKey&{shiftKey:boolean}): -1|1|undefined{
+ if(event.altKey||event.ctrlKey||event.metaKey||event.shiftKey||event.isComposing)return;
+ return event.key==='PageUp'?-1:event.key==='PageDown'?1:undefined;
+}
+export function vectorCanvasRelativePath(shown:readonly number[],current:number,direction:-1|1):number|undefined{
+ if(!shown.length)return;
+ const index=shown.indexOf(current);
+ if(index<0)return direction===1?shown[0]:shown[shown.length-1];
+ return shown[(index+direction+shown.length)%shown.length];
 }

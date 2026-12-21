@@ -47,10 +47,22 @@ export function vectorLayoutRestriction(graphic:VectorGraphic,index:number):stri
  return '';
 }
 
-type Operation={kind:'align';axis:LayoutAxis;edge:AlignEdge;to:'canvas'|'selection'}|{kind:'distribute';axis:LayoutAxis};
+export function vectorLayoutKeyRestriction(graphic:VectorGraphic,index:number){
+ const key=graphic.paths[index];
+ if(!key||key.hidden)return 'Select a visible path to use as the fixed reference.';
+ if(isVectorClipLinked(graphic,index))return 'Choose an unclipped path as the fixed reference.';
+ return '';
+}
+type AlignTarget={to:'canvas'|'selection'}|{to:'key';key:number};
+type Operation=({kind:'align';axis:LayoutAxis;edge:AlignEdge}&AlignTarget)|{kind:'distribute';axis:LayoutAxis};
 export function layoutVectorPaths(graphic:VectorGraphic,indices:readonly number[],operation:Operation):TransformResult{
  const fail=(message:string):TransformResult=>({ok:false,message});
- const ids=[...new Set(indices)];
+ const key=operation.kind==='align'&&operation.to==='key'?operation.key:undefined;
+ if(key!==undefined){
+  const restriction=vectorLayoutKeyRestriction(graphic,key);
+  if(restriction)return fail(restriction);
+ }
+ const ids=[...new Set(indices)].filter(index=>index!==key);
  for(const index of ids){const restriction=vectorLayoutRestriction(graphic,index);if(restriction)return fail(restriction);}
  const minimum=operation.kind==='distribute'?3:operation.to==='selection'?2:1;
  if(ids.length<minimum)return fail(`Select at least ${minimum} path${minimum===1?'':'s'}.`);
@@ -63,8 +75,12 @@ export function layoutVectorPaths(graphic:VectorGraphic,indices:readonly number[
  const pos=(start:number,end:number,edge:AlignEdge)=>edge==='start'?start:edge==='end'?end:(start+end)/2;
  const deltas=new Map<number,number>();
  if(operation.kind==='align'){
-  const target=operation.to==='canvas'?pos(0,1000,operation.edge):
-   pos(Math.min(...values.map(v=>v.start)),Math.max(...values.map(v=>v.end)),operation.edge);
+  const keyBounds=key===undefined?undefined:vectorGeometryBounds(graphic.paths[key]);
+  if(key!==undefined&&!keyBounds)return fail('Finish the fixed reference path first.');
+  const target=keyBounds
+   ? operation.axis==='x'?pos(keyBounds.left,keyBounds.right,operation.edge):pos(keyBounds.top,keyBounds.bottom,operation.edge)
+   : operation.to==='canvas'?pos(0,1000,operation.edge):
+    pos(Math.min(...values.map(v=>v.start)),Math.max(...values.map(v=>v.end)),operation.edge);
   for(const v of values)deltas.set(v.i,target-pos(v.start,v.end,operation.edge));
  }else{
   values.sort((a,b)=>a.start-b.start||a.i-b.i);

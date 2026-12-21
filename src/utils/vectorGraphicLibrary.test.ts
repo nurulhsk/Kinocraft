@@ -88,3 +88,27 @@ test('saved drawing search folds case and Unicode while preserving saved order a
  assert.deepEqual(parseKinoVectorDocument(file.json).graphic,first.graphic);
  assert.equal(storage.getItem(VECTOR_GRAPHIC_LIBRARY_KEY),before);
 });
+
+test('local categories combine with title filters without altering artwork, then travel in append-only backups',async()=>{
+ const {filterSavedVectorGraphics,listVectorLibraryCategories,setSavedVectorCategory,createVectorLibraryBackup,mergeVectorLibraryBackup,previewVectorLibraryRestore}=await import('./vectorGraphicLibrary');
+ const source=memoryStorage(),local=memoryStorage();
+ const copy=saveVectorGraphic(source,graphic,'Café আলো'),fresh=saveVectorGraphic(source,graphic,'মেঘ ছবি');
+ setSavedVectorCategory(source,copy.id,' Café   প্রকল্প ');setSavedVectorCategory(source,fresh.id,'CAFE\u0301 প্রকল্প');
+ const filed=listSavedVectorGraphics(source);
+ assert.deepEqual(listVectorLibraryCategories(filed),[{id:'topic:café প্রকল্প',label:'Café প্রকল্প'}]);
+ assert.deepEqual(filterSavedVectorGraphics(filed,'ছবি','topic:café প্রকল্প').map(item=>item.id),[fresh.id]);
+ assert.deepEqual(copySavedVectorGraphic(source,copy.id),copy.graphic);
+ assert.throws(()=>setSavedVectorCategory(source,copy.id,'X\nY'),/single-line/);
+ const localDuplicate=saveVectorGraphic(local,graphic,'Café আলো');setSavedVectorCategory(local,localDuplicate.id,'Keep');
+ const backup=createVectorLibraryBackup(source),before=local.getItem(VECTOR_GRAPHIC_LIBRARY_KEY);
+ assert.doesNotMatch(backup,/createdAt|updatedAt/);
+ assert.deepEqual(previewVectorLibraryRestore(local,backup),{titles:['মেঘ ছবি'],available:23,duplicates:1});
+ assert.equal(local.getItem(VECTOR_GRAPHIC_LIBRARY_KEY),before);
+ assert.deepEqual(mergeVectorLibraryBackup(local,backup),{added:1,duplicates:1});
+ assert.equal(listSavedVectorGraphics(local).find(item=>item.id===localDuplicate.id)?.category,'Keep');
+ assert.equal(listSavedVectorGraphics(local).find(item=>item.graphic.title==='মেঘ ছবি')?.category,'Café প্রকল্প');
+ const updated=local.getItem(VECTOR_GRAPHIC_LIBRARY_KEY);
+ assert.deepEqual(mergeVectorLibraryBackup(local,backup),{added:0,duplicates:2});
+ assert.throws(()=>mergeVectorLibraryBackup(local,backup.replace('"version":1','"version":9')),/not a supported/);
+ assert.equal(local.getItem(VECTOR_GRAPHIC_LIBRARY_KEY),updated);
+});

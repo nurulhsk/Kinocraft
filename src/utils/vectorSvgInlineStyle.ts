@@ -1,9 +1,9 @@
 /** Parse only supported SVG presentation declarations. Never delegates to a CSS parser or DOM. */
 const presentationProperties=new Set([
- 'fill','fill-rule','stroke','stroke-width','stroke-linecap','stroke-linejoin','stroke-dasharray',
- 'stroke-dashoffset','stroke-miterlimit','stroke-opacity','fill-opacity','stop-color','stop-opacity',
+ 'color','fill','fill-rule','stroke','stroke-width','stroke-linecap','stroke-linejoin','stroke-dasharray',
+ 'stroke-dashoffset','stroke-miterlimit','stroke-opacity','fill-opacity','paint-order','stop-color','stop-opacity',
 ]);
-const paintProperties=new Set(['fill','stroke','stop-color']);
+const paintProperties=new Set(['color','fill','stroke','stop-color']);
 const permittedChars=/^[a-z0-9#.,%+\- \t\r\n]+$/;
 const rgbFunction=/^rgb\([ \t\r\n]*\d{1,3}[ \t\r\n]*,[ \t\r\n]*\d{1,3}[ \t\r\n]*,[ \t\r\n]*\d{1,3}[ \t\r\n]*\)$/;
 const error=(detail:string):never=>{throw new Error('SVG import: '+detail);};

@@ -1,3 +1,8 @@
+import type {VectorGraphic} from './vectorForge';
+import {visibleVectorPaint} from './vectorPaintExtent';
+import {vectorArtworkSwatches} from './vectorRecolor';
+import {vectorStrokeVisible} from './vectorStroke';
+
 export const VECTOR_BRIEF_INTENTS={
  standalone:{label:'Standalone asset',instruction:'Build one recognizable subject that can be placed over varied scenes. Keep intentional margins, separate its main forms and accents, and avoid incidental scenery.'},
  diagram:{label:'Explainer diagram',instruction:'Organize a clear reading order around the described relationships. Give each meaningful part a distinct editable path and purposeful spacing; only add connectors when they clarify a specified relationship.'},
@@ -15,14 +20,43 @@ export type VectorDesignBrief={
  intent:keyof typeof VECTOR_BRIEF_INTENTS;
  background:keyof typeof VECTOR_BRIEF_BACKGROUNDS;
  labels:keyof typeof VECTOR_BRIEF_LABELS;
+ palette?:readonly string[];
 };
 export const DEFAULT_VECTOR_DESIGN_BRIEF:VectorDesignBrief={intent:'standalone',background:'transparent',labels:'none'};
+
+const MAX_REFERENCE_COLORS=6;
+function validatedPalette(input:VectorDesignBrief['palette']):readonly string[]|undefined{
+ if(input===undefined)return;
+ if(!Array.isArray(input)||input.length>MAX_REFERENCE_COLORS||input.some(hex=>typeof hex!=='string'||!/^#[a-f0-9]{6}$/i.test(hex)))
+  throw Error('Use up to six six-digit reference colors.');
+ const unique=[...new Set(input.map(hex=>hex.toLowerCase()))];
+ return unique.length?Object.freeze(unique):undefined;
+}
+
+export function freezeVectorDesignBrief(brief:VectorDesignBrief):Readonly<VectorDesignBrief>{
+ return Object.freeze({...brief,palette:validatedPalette(brief.palette)});
+}
+
+/** Read only visible authored paints; no path names, coordinates or source art enter the brief. */
+export function vectorGenerationReferenceColors(graphic:VectorGraphic|undefined):readonly string[]{
+ if(!graphic)return [];
+ const paths=graphic.paths.filter(visibleVectorPaint).map(path=>({
+  ...path,fill:path.closed&&!path.gradient?path.fill:'none',
+  stroke:vectorStrokeVisible(path)?path.stroke:'none',
+  paintStack:path.paintStack?.filter(entry=>entry.enabled!==false&&(entry.kind==='stroke'
+    ?vectorStrokeVisible(entry):path.closed&&(entry.opacity??1)>0)),
+ }));
+ return vectorArtworkSwatches({paths}).slice(0,MAX_REFERENCE_COLORS).map(swatch=>swatch.color);
+}
 
 export function vectorDesignBriefInstruction(brief:VectorDesignBrief):string{
  if(!Object.hasOwn(VECTOR_BRIEF_INTENTS,brief.intent)||!Object.hasOwn(VECTOR_BRIEF_BACKGROUNDS,brief.background)||!Object.hasOwn(VECTOR_BRIEF_LABELS,brief.labels))
   throw Error('Choose supported design brief options.');
+ const palette=validatedPalette(brief.palette);
  return [
   'Apply these layout constraints without replacing the user-provided subject or the chosen drawing treatment.',
   VECTOR_BRIEF_INTENTS[brief.intent].instruction,VECTOR_BRIEF_BACKGROUNDS[brief.background].instruction,VECTOR_BRIEF_LABELS[brief.labels].instruction,
+  ...(palette?['Use these reference swatches as the primary palette: '+palette.join(', ')+
+   '. Use the colors to separate important forms, with lighter or darker variants as needed for contrast. Do not add shapes just to use every swatch.']:[]),
  ].join('\n');
 }

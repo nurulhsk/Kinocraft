@@ -16,7 +16,7 @@ import {visibleVectorPaint} from './vectorPaintExtent';
 import {validateVectorClips,vectorClipPlan,vectorClipDefsSvg,vectorNativeClipSourceId,remapVectorClips,type VectorClip} from './vectorClip';
 import {VECTOR_DESCRIPTION_MAX,VECTOR_TITLE_MAX,vectorEncodeSvgText,vectorMetadataText} from './vectorSvgMetadata';
 import { validateVectorStroke, vectorStrokeAttributes, type VectorStrokeStyle } from './vectorStroke';
-import { validateVectorGradient, type VectorGradient } from './vectorGradient';
+import { MAX_GRADIENT_STOPS, validateVectorGradient, type VectorGradient } from './vectorGradient';
 export type { VectorGradient } from './vectorGradient';
 export { gradientBounds } from './vectorGradient';
 export type VectorNode = { x:number; y:number; in?:[number,number]; out?:[number,number] };
@@ -175,28 +175,54 @@ export function moveVectorPoint(graphic:VectorGraphic, p:number, i:number, kind:
   })))};
 }
 
-export const VECTOR_SYSTEM_PROMPT = `Draw an original professional vector illustration from the user's description. Return JSON only, schema {title:string,paths:[{name:string,closed:boolean,fill:"#rrggbb"|"none",stroke:"#rrggbb"|"none",width:number,gradient?:{from:"#rrggbb",to:"#rrggbb",angle:number},nodes:[{x:number,y:number,in?:[number,number],out?:[number,number]}]}]}. Draw on 1000x1000. Each path is an independent editable part. Nodes are anchors; in/out are absolute cubic handles. Paths are ordered back to front. Use a coherent limited palette, balanced whitespace, intentional highlights, gradients and shadows, and actual distinct geometry specific to the request. No text, SVG markup, images, URLs, or templates. Keep all anchors in frame and leave margins; at most 40 paths, 48 nodes per path. Do not describe the picture; draw it using the coordinates.`;
+export const VECTOR_SYSTEM_PROMPT = `Draw an original professional vector illustration from the user's description. Return JSON only: a title and paths as defined by the supplied response schema. Draw on 1000x1000. Each path is an independent editable part. Nodes are anchors; in/out are absolute cubic handles. Paths are ordered back to front. Use a coherent limited palette, balanced whitespace, intentional highlights, gradients and shadows, and distinct geometry specific to the request. No text, SVG markup, images, URLs, or templates. Keep anchors in frame and leave margins; at most 40 paths and 48 nodes per contour. Do not describe the picture; draw it using the coordinates.`;
+const VECTOR_COMPOUND_GENERATION_PROMPT = `For an actual hole, ring, cutout, or opening that must stay transparent, use one closed compound path: put the outer loop in nodes and each inner loop in the contours array, with fillRule:"evenodd". Put each inner loop wholly inside its outer loop; do not simulate transparency with a white or background-colored cover. Use a simple path when no opening is needed. A compound path allows 2–8 closed contours total and at most 240 anchors combined. For editable shading, optionally use gradient {kind:"linear",angle,stops:[{offset,color,opacity?}]} with 2–12 stops and offsets from 0 to 1, or a legacy two-color gradient {from,to,angle}. When the design calls for rounded volume, a localized highlight or a vignette, use an editable radial gradient {kind:"radial",centerX,centerY,radius,stops}: center coordinates are percentages from 0 to 100 within the painted shape, and radius is 1 to 200 percent. Prefer directional linear shading for flat surfaces; the style or description can call for no gradient at all.`;
 
 const finiteNumber=(minimum:number,maximum:number)=>({type:'number',minimum,maximum});
 const vectorName={type:'string',minLength:1,maxLength:100};
+const hexPaint={type:'string',pattern:'^#[0-9a-fA-F]{6}$'};
 const strokePaint={type:'string',pattern:'^(#[0-9a-fA-F]{6}|none)$'};
 const handle={type:'array',items:finiteNumber(-1000,2000),minItems:2,maxItems:2};
-export const VECTOR_OUTPUT_SCHEMA={
+const anchorSchema={
+  type:'object',additionalProperties:false,required:['x','y'],
+  properties:{x:finiteNumber(0,1000),y:finiteNumber(0,1000),in:handle,out:handle},
+};
+const simpleGradient={
+  type:'object',additionalProperties:false,required:['from','to','angle'],
+  properties:{from:hexPaint,to:hexPaint,angle:finiteNumber(0,360)},
+};
+const generatedGradientStops={type:'array',minItems:2,maxItems:MAX_GRADIENT_STOPS,items:{
+  type:'object',additionalProperties:false,required:['offset','color'],
+  properties:{offset:finiteNumber(0,1),color:hexPaint,opacity:finiteNumber(0,1)},
+}};
+const linearGradient={
+  type:'object',additionalProperties:false,required:['kind','angle','stops'],
+  properties:{kind:{type:'string',enum:['linear']},angle:finiteNumber(0,360),stops:generatedGradientStops},
+};
+const radialGradient={
+  type:'object',additionalProperties:false,required:['kind','centerX','centerY','radius','stops'],
+  properties:{kind:{type:'string',enum:['radial']},centerX:finiteNumber(0,100),centerY:finiteNumber(0,100),
+    radius:finiteNumber(1,200),stops:generatedGradientStops},
+};
+const basePathProperties={
+  name:vectorName,closed:{type:'boolean'},fill:strokePaint,stroke:strokePaint,width:finiteNumber(0,80),
+  gradient:simpleGradient,nodes:{type:'array',minItems:2,maxItems:48,items:anchorSchema},
+};
+const vectorOutput=(pathProperties:object,maxPaths:number)=>({
   type:'object',additionalProperties:false,required:['title','paths'],properties:{
-    title:vectorName,paths:{type:'array',minItems:1,maxItems:40,items:{
+    title:vectorName,paths:{type:'array',minItems:1,maxItems:maxPaths,items:{
       type:'object',additionalProperties:false,required:['name','closed','nodes','fill','stroke','width'],
-      properties:{name:vectorName,closed:{type:'boolean'},fill:strokePaint,stroke:strokePaint,width:finiteNumber(0,80),
-        gradient:{type:'object',additionalProperties:false,required:['from','to','angle'],properties:{
-          from:{type:'string',pattern:'^#[0-9a-fA-F]{6}$'},to:{type:'string',pattern:'^#[0-9a-fA-F]{6}$'},angle:finiteNumber(0,360),
-        }},
-        nodes:{type:'array',minItems:2,maxItems:48,items:{
-          type:'object',additionalProperties:false,required:['x','y'],
-          properties:{x:finiteNumber(0,1000),y:finiteNumber(0,1000),in:handle,out:handle},
-        }},
-      },
+      properties:pathProperties,
     }},
   },
-};
+});
+export const VECTOR_OUTPUT_SCHEMA=vectorOutput({
+  ...basePathProperties,
+  fillRule:{type:'string',enum:['evenodd','nonzero']},
+  contours:{type:'array',minItems:1,maxItems:MAX_VECTOR_CONTOURS-1,items:{...basePathProperties.nodes,minItems:3}},
+  gradient:{anyOf:[simpleGradient,linearGradient,radialGradient]},
+},40);
+const SINGLE_VECTOR_REVISION_SCHEMA=vectorOutput(basePathProperties,1);
 
 export function readGeneratedDrawing(raw:unknown,minimumSpan=18):VectorGraphic{
   if(typeof raw!=='string'||raw.length>250000)throw new VectorCompositionError('format','Return one bounded JSON drawing.');
@@ -280,7 +306,6 @@ export async function generateVectorGraphic(prompt:string, model:string, signal:
   const target=revision?.graphic.paths[revision.index];
   if(revision&&(!Number.isInteger(revision.index)||!target))throw new Error('Select a path to revise.');
   const layoutConstraints=!revision&&designBrief?'\n'+vectorDesignBriefInstruction(designBrief):'';
-  const revisedSchema={...VECTOR_OUTPUT_SCHEMA,properties:{...VECTOR_OUTPUT_SCHEMA.properties,paths:{...VECTOR_OUTPUT_SCHEMA.properties.paths,maxItems:1}}};
   const context=target&&revision?JSON.stringify({
     instruction:prompt.trim(),
     selectedPath:target,
@@ -293,9 +318,9 @@ export async function generateVectorGraphic(prompt:string, model:string, signal:
   for(let attempt=0;attempt<2;attempt++){
     publish(attempt===0?'drawing':'correcting');
     const response=await fetch('http://localhost:11434/api/chat',{method:'POST',credentials:'omit',redirect:'error',signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({
-      model:exact,format:target?revisedSchema:VECTOR_OUTPUT_SCHEMA,stream:false,options:{temperature:attempt ? .15 : .35,num_predict:target?3200:8000},
+      model:exact,format:target?SINGLE_VECTOR_REVISION_SCHEMA:VECTOR_OUTPUT_SCHEMA,stream:false,options:{temperature:attempt ? .15 : .35,num_predict:target?3200:8000},
       messages:[{role:'system',content:VECTOR_SYSTEM_PROMPT+
-        (target?'\nRevise ONLY the selected path supplied in the user data. Return exactly one path. Keep unaffected connections, placement and style unless the instruction explicitly requests a change. Neighbors are context only; never redraw or emit them.':'\n'+VECTOR_COMPOSITION_BRIEF)+
+        (target?'\nRevise ONLY the selected path supplied in the user data. Return exactly one path. Keep unaffected connections, placement and style unless the instruction explicitly requests a change. Neighbors are context only; never redraw or emit them. Return a single, simple path; do not add contours.':'\n'+VECTOR_COMPOUND_GENERATION_PROMPT+'\n'+VECTOR_COMPOSITION_BRIEF)+
         (target&&revision?.mode==='shape'?'\nShape-only mode: change anchors and handles only. Keep exactly one contour and keep the selected path open or closed as supplied. The editor will retain its existing paint, effects and layer metadata. Return valid temporary visible paint to validate the replacement geometry.':'')+
         layoutConstraints+
         (correction?'\nCorrection for this retry: '+correction:'')},{role:'user',content:context}],
@@ -310,7 +335,7 @@ export async function generateVectorGraphic(prompt:string, model:string, signal:
     publish('validating');
     try {
       const output=readGeneratedDrawing(content,revision?.index===undefined?18:.01);
-      if(revision&&output.paths.length!==1)throw new VectorCompositionError('revision','A revision must replace exactly the selected path.');
+      if(revision&&(output.paths.length!==1||output.paths[0].contours))throw new VectorCompositionError('revision','A revision must replace exactly the selected path.');
       return revision ? replaceVectorPath(revision.graphic,revision.index,output,revision.mode) : output;
     } catch(error) {
       correction=vectorCompositionRetry(error);

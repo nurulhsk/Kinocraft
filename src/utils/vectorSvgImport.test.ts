@@ -446,3 +446,48 @@ test('retains gradient stop alpha and zero fill with separately visible stroke; 
  assert.throws(()=>importSvgToVectorGraphic(wrap('<rect width="10" height="10" fill-opacity="0"/>')),/no visible geometry/);
  for(const v of ['-0.1','101%','bad'])assert.throws(()=>importSvgToVectorGraphic(wrap(`<rect width="10" height="10" fill-opacity="${v}"/>`)));
 });
+
+test('preserves inherited and inline stroke-first paint order with independent alpha',()=>{
+ const svg=wrap('<defs><linearGradient id="g"><stop stop-color="red"/><stop offset="1" stop-color="blue"/></linearGradient></defs><g paint-order="stroke" fill-opacity=".5" stroke="#111111" stroke-width="1"><rect x="12" y="12" width="15" height="15" fill="url(#g)"/><rect x="40" y="12" width="15" height="15" fill="red" paint-order="fill stroke markers" style="paint-order: markers stroke"/><rect x="68" y="12" width="15" height="15" fill="red" paint-order="normal"/></g>');
+ const doc=importSvgToVectorGraphic(svg);
+ assert.deepEqual(doc.paths.map(p=>p.paintStack?.map(paint=>paint.kind)),[['stroke','gradient'],['stroke','fill'],['fill','stroke']]);
+ assert.ok(doc.paths[0].paintStack?.[1].kind==='gradient');assert.equal(doc.paths[0].paintStack[1].opacity,.5);
+ assert.deepEqual(importSvgToVectorGraphic(vectorSvg(doc)),doc);
+});
+test('paint-order does not weaken unsupported SVG markers or nonuniform strokes',()=>{
+ for(const bad of ['stroke stroke','foo','normal fill','stroke, fill',''])assert.throws(()=>importSvgToVectorGraphic(wrap(`<rect width="10" height="10" paint-order="${bad}"/>`)),/paint-order/);
+ assert.throws(()=>importSvgToVectorGraphic(wrap('<path d="M10 10 H30 V40 Z" stroke="blue" marker-start="url(#a)" paint-order="stroke"/>')),/marker-start/);
+ assert.throws(()=>importSvgToVectorGraphic(wrap('<rect x="10" y="20" width="20" height="20" transform="scale(2 1)" stroke="blue" paint-order="stroke"/>')),/non-uniform stroke/);
+});
+test('resolves inherited currentColor for editable fill and stroke with inline overrides',()=>{
+ const svg=wrap('<g color="#2663a5" fill="currentColor" stroke="currentColor" stroke-width="1"><rect x="10" y="12" width="15" height="15"/><rect x="40" y="12" width="15" height="15" color="orange" style="color: rgb(50, 200, 90); fill: inherit"/><rect x="68" y="12" width="15" height="15" color="currentColor" fill="red"/></g>');
+ const parsed=importSvgToVectorGraphic(svg);
+ assert.deepEqual(parsed.paths.map(p=>[p.fill,p.stroke]),[['#2663a5','#2663a5'],['#32c85a','#32c85a'],['#ff0000','#2663a5']]);
+ assert.deepEqual(importSvgToVectorGraphic(vectorSvg(parsed)),parsed);
+});
+test('currentColor on a gradient stop resolves at its definition, not the stroke/fill consumer',()=>{
+ const svg=wrap('<defs color="#23568a"><linearGradient id="g" style="color: inherit"><stop stop-color="currentColor" stop-opacity=".4"/><stop offset="1" style="color: #cc8800; stop-color: currentColor"/></linearGradient></defs><rect x="10" y="10" width="60" height="35" color="orange" fill="url(#g)"/>','viewBox="0 0 100 100" color="#113355"');
+ const p=importSvgToVectorGraphic(svg).paths[0];
+ assert.ok(p.gradient?.kind==='linear');
+ assert.deepEqual(p.gradient.stops,[{offset:0,color:'#23568a',opacity:.4},{offset:1,color:'#cc8800'}]);
+ for(const illegal of ['none','var(--theme)','url(#swatch)','#1234'])assert.throws(()=>importSvgToVectorGraphic(wrap(`<rect width="20" height="20" color="${illegal}" fill="currentColor"/>`)));
+});
+test('independent local use clones resolve use-site currentColor',()=>{
+ const svg=wrap('<defs><rect id="tile" x="10" y="10" width="18" height="18" fill="currentColor" stroke="currentColor" stroke-width="1"/></defs><use href="#tile" color="#1255aa"/><use href="#tile" x="35" style="color: #cc8800"/>');
+ assert.deepEqual(importSvgToVectorGraphic(svg).paths.map(p=>[p.fill,p.stroke]),[['#1255aa','#1255aa'],['#cc8800','#cc8800']]);
+});
+test('resolves inherited absolute stroke/dash units and mixed inline units across similarity scaling',()=>{
+ const svg=wrap('<g transform="translate(150 0) scale(2)" stroke="#cc4422" fill="none" stroke-width="9pt" stroke-dasharray=".125in, 0.635cm 25.4Q 1pc" stroke-dashoffset="-6PT"><path d="M100 200 H250"/><path d="M100 300 H250" style="stroke-width: 2.54mm; stroke-dashoffset: -.125in"/></g>','viewBox="0 0 1000 1000"');
+ const doc=importSvgToVectorGraphic(svg),[a,b]=doc.paths;
+ const near=(x:number,y:number)=>assert.ok(Math.abs(x-y)<1e-10);
+ near(a.width,24);near(b.width,19.2);
+ a.strokeStyle?.dash?.forEach((length,i)=>near(length,[24,48,48,32][i]));
+ near(a.strokeStyle!.dashOffset!,-16);near(b.strokeStyle!.dashOffset!,-24);
+ assert.deepEqual(importSvgToVectorGraphic(vectorSvg(doc)),doc);
+});
+test('stroke lengths reject viewport- or font-relative values, malformed lists and negative width',()=>{
+ for(const attribute of ['stroke-width="5%"','stroke-width="1em"','stroke-width="10vh"','stroke-width="-1mm"',
+  'stroke-dasharray="5mm, ,3pt"','stroke-dasharray="1cm2px"','stroke-dasharray="1pt -2pt"','stroke-dashoffset="5%"']){
+  assert.throws(()=>importSvgToVectorGraphic(wrap(`<path d="M10 10 H50" fill="none" stroke="red" ${attribute}/>`)));
+ }
+});

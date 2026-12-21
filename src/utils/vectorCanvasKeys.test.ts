@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {isVectorCanvasHelpKey,vectorCanvasHelp} from './vectorCanvasKeys';
+import {isVectorCanvasHelpKey,vectorCanvasHelp,vectorCanvasPathDirection,vectorCanvasRelativePath} from './vectorCanvasKeys';
 
 test('question mark is intentionally opt-in and does not collide with modified or IME input',()=>{
  const base={key:'?',altKey:false,ctrlKey:false,metaKey:false,isComposing:false};
@@ -22,4 +22,17 @@ test('normal Edit documents its own anchor increments, not shape or ruler moveme
  assert.ok(edit.some(([key,action])=>key==='Arrow keys'&&action.includes('anchor and its handles by 1 artboard unit')));
  assert.ok(edit.some(([key,action])=>key==='Shift + Arrow keys'&&action.includes('anchor and its handles by 10 artboard units')));
  assert.ok(!edit.some(([key])=>key.includes('Ctrl')||key.includes('⌘')));
+});
+
+test('canvas path navigation rejects modified/IME input and moves through shown order',()=>{
+ const base={altKey:false,ctrlKey:false,metaKey:false,shiftKey:false,isComposing:false};
+ assert.equal(vectorCanvasPathDirection({...base,key:'PageUp'}),-1);
+ assert.equal(vectorCanvasPathDirection({...base,key:'PageDown'}),1);
+ assert.equal(vectorCanvasPathDirection({...base,key:'PageDown',shiftKey:true}),undefined);
+ assert.equal(vectorCanvasPathDirection({...base,key:'PageDown',isComposing:true}),undefined);
+ assert.equal(vectorCanvasPathDirection({...base,key:'ArrowDown'}),undefined);
+ assert.equal(vectorCanvasRelativePath([1,3,8],8,1),1);
+ assert.equal(vectorCanvasRelativePath([1,3,8],3,-1),1);
+ assert.equal(vectorCanvasRelativePath([1,3,8],2,-1),8);
+ assert.equal(vectorCanvasRelativePath([],2,1),undefined);
 });
