@@ -1101,8 +1101,9 @@ export function assessVectorSceneQuality(scene:{
  }
  const luminance=(hex:string)=>{const [r,g,b]=rgbOf(hex);return (0.2126*r+0.7152*g+0.0722*b)/255;};
  const skyPath=scene.backgroundGraphic.paths.find(p=>p.name==='Background sky');
- const skyColors=skyPath?.gradient&&'stops' in skyPath.gradient?skyPath.gradient.stops.map(stop=>stop.color)
-  :skyPath?.gradient?[skyPath.gradient.from,skyPath.gradient.to]
+ const skyGradient=skyPath?.gradient;
+ const skyColors=skyGradient&&'stops' in skyGradient?skyGradient.stops.map(stop=>stop.color)
+  :skyGradient&&'from' in skyGradient?[skyGradient.from,skyGradient.to]
   :skyPath&&skyPath.fill!=='none'?[skyPath.fill]:['#808080'];
  const skyLums=skyColors.map(luminance),skyLum=skyLums.reduce((n,v)=>n+v,0)/skyLums.length;
  for(const subject of scene.subjects){
