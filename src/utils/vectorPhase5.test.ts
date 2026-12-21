@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 const expect=(v:any)=>({toBe:(e:any)=>assert.equal(v,e),toBeTruthy:()=>assert.ok(v),toBeNull:()=>assert.equal(v,null),not:{toBeNull:()=>assert.ok(v!==null)},toHaveLength:(n:number)=>assert.equal(v.length,n),toBeGreaterThanOrEqual:(n:number)=>assert.ok(v>=n,String(v)),toBeLessThanOrEqual:(n:number)=>assert.ok(v<=n,String(v)),toBeGreaterThan:(n:number)=>assert.ok(v>n,String(v))});
 import {generateOfflineVectorFromPrompt, vectorLayerCount} from './vectorPromptPlanner';
 import {directPulseVectorScene} from './pulseVectorForgeProducer';
-import {planVectorCard, detectPresentationMode} from './vectorCards';
 import {compileVectorForgeDirection} from './vectorDirectedDrawing';
 import {directPulseScript} from './pulseSceneDirector';
 
@@ -57,27 +56,6 @@ describe('Phase 5 trilingual held-out prompts (written before building)', () => 
   });
 });
 
-describe('Phase 5 presentation modes', () => {
-  it('same subject renders in every card mode, layered with animation intent', () => {
-    for (const mode of ['floating-card', 'cutout', 'overlay-badge', 'polaroid', 'news-clipping'] as const) {
-      const card = planVectorCard('elephant', mode, mode === 'news-clipping' ? 'news' : 'paper');
-      expect(card.layers.length).toBeGreaterThanOrEqual(2);
-      expect(card.animation).toBeTruthy();
-      for (const element of card.elements)
-        expect(compileVectorForgeDirection(element.direction).graphic.paths.length).toBeLessThanOrEqual(80);
-    }
-  });
-  it('mode cues work in English, Bengali and Hindi', () => {
-    expect(detectPresentationMode('breaking news headline')).toBe('news-clipping');
-    expect(detectPresentationMode('খবরের কার্ড')).toBe('news-clipping');
-    expect(detectPresentationMode('खबर का कार्ड')).toBe('news-clipping');
-    expect(detectPresentationMode('a floating card')).toBe('floating-card');
-    expect(detectPresentationMode('ভাসমান কার্ড')).toBe('floating-card');
-    expect(detectPresentationMode('sticker cutout')).toBe('cutout');
-    expect(detectPresentationMode('elephant in the savanna')).toBe('scene');
-  });
-});
-
 describe('PulseCut scene director', () => {
   const hindiScript = [
     'क्या आप जानते हैं, इस गाँव में हर साल बाढ़ क्यों आती है?',
@@ -107,11 +85,11 @@ describe('PulseCut scene director', () => {
       expect(decisions[0].arc).toBe('hook');
       expect(decisions.some(d => d.mode === 'scene')).toBe(true);
     });
-  it('statistic lines become data visuals, quotes become news cards', () => {
+  it('statistic lines become data visuals, quotes stay full scenes (no cards)', () => {
     const [stat, quote] = directPulseScript([
       '70 percent of farmers lost their crop this year.',
       '“We will rebuild,” the farmer said.']);
     expect(stat.mode).toBe('data-visual');
-    expect(quote.mode).toBe('news-clipping');
+    expect(quote.mode).toBe('scene');
   });
 });

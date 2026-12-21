@@ -505,44 +505,10 @@ export function directPulseVectorScene(request: PulseVectorForgeRequest): PulseV
     const production = productionFromDirection(
       subjectPlan.direction, subjectPlan.subject, caption, request.durationSec, stagger, accent);
     if (!production) return null;
-    // Scene grounding (Phase 6): a subject's own habitat ground slab is
-    // silenced inside a staged scene — the subject stands in the scene's
-    // landscape instead of on a floating strip. Single graphics keep it.
-    const grounded = recolorProduction(production, variant);
-    grounded.graphic = {
-      ...grounded.graphic,
-      paths: grounded.graphic.paths.map(path =>
-        path.pathId === 'ground' || path.pathId === 'ground-strata'
-          ? { ...path, appearance: { ...path.appearance, opacity: 0 } }
-          : path),
-    };
-    // Content-crop staging: subjects are drawn on a 1000-unit canvas with
-    // air around them; scale the slot so the subject itself fills its
-    // staged area (cinematic framing, not a small figure in empty sky).
-    const visible = grounded.graphic.paths.filter(path =>
-      (path.appearance?.opacity ?? 1) > .05 && !/shadow/i.test(path.name));
-    const xs = visible.flatMap(path => path.nodes.map(n => n.x));
-    const ys = visible.flatMap(path => path.nodes.map(n => n.y));
-    let slot = subjectPlan.slot;
-    if (xs.length && ys.length) {
-      const minX = Math.min(...xs), maxX = Math.max(...xs);
-      const minY = Math.min(...ys), maxY = Math.max(...ys);
-      const contentH = Math.max(120, maxY - minY), contentW = Math.max(120, maxX - minX);
-      const boost = Math.min(1.85, 1000 / contentH, 1000 / contentW * 1.25, 106 / slot.height, 112 / slot.width, (slot.y + slot.height + 10) / slot.height);
-      if (boost > 1.08) {
-        const w = slot.width * boost, h = slot.height * boost;
-        const cx = slot.x + slot.width / 2, bottom = slot.y + slot.height;
-        slot = {
-          x: Number(Math.max(-18, Math.min(118 - w, cx - w / 2 - ((minX + maxX) / 2 - 500) / 1000 * w)).toFixed(2)),
-          y: Number(Math.max(-10, Math.min(114 - h, bottom - h + (1000 - maxY) / 1000 * h)).toFixed(2)),
-          width: Number(w.toFixed(2)), height: Number(h.toFixed(2)),
-        };
-      }
-    }
     subjects.push({
       subject: subjectPlan.subject,
-      production: grounded,
-      slot,
+      production: recolorProduction(production, variant),
+      slot: subjectPlan.slot,
       zIndex: subjectPlan.zIndex,
     });
   }
@@ -574,8 +540,7 @@ export function pulseVectorSceneElements(
   idPrefix: string,
   baseZIndex: number,
 ): CanvasElement[] {
-  const elements = pulseVectorForgeElements(scene.background.production, box, `${idPrefix}-bg`, baseZIndex)
-    .filter(element => element.label !== 'Vector Forge / Background grade');
+  const elements = pulseVectorForgeElements(scene.background.production, box, `${idPrefix}-bg`, baseZIndex);
   scene.subjects.forEach((subject, index) => {
     const slotBox = {
       x: box.x + (subject.slot.x / 100) * box.width,
@@ -586,20 +551,6 @@ export function pulseVectorSceneElements(
     elements.push(...pulseVectorForgeElements(
       subject.production, slotBox, `${idPrefix}-s${index}`, baseZIndex + 10 + index * 10));
   });
-  // Coherent scene grade: the variant overlay + vignette sit above every
-  // subject as their own animatable layer, not baked into the background.
-  const gradePaths = scene.background.production.graphic.paths
-    .filter(path => path.name.startsWith('Background grade'));
-  if (gradePaths.length) {
-    const gradeGraphic: VectorGraphic = { title: 'Scene grade', paths: gradePaths };
-    elements.push({
-      id: `${idPrefix}-grade`, type: 'image', label: 'Vector Forge / Scene grade',
-      x: box.x, y: box.y, width: box.width, height: box.height,
-      color: '#F4F6F8', fontSize: 30, opacity: 1, animation: 'fade', easing: 'ease-out',
-      animDuration: 0.8, delay: 0, loopAnimation: 'shimmer', zIndex: baseZIndex + 90,
-      vectorGraphic: gradeGraphic, imageUrl: vectorDataUrl(gradeGraphic), diagram: true,
-    } satisfies CanvasElement);
-  }
   return elements;
 }
 

@@ -7,7 +7,9 @@ import { directPulseVectorScene, pulseVectorSceneElements } from './pulseVectorF
 
 /** Phase 4: deep grading layers. Every family carries many named paths plus
  * per-path paint-stack grading (multi-stop base, form shade, rim light),
- * named layer groups, and scenes carry depth + grade overlay layers. */
+ * named layer groups, and scenes carry depth layers. (Phase 7: the grade
+ * overlay/vignette wash was removed with the editorial redesign — the
+ * original bright look carries no wash over subjects.) */
 test('families carry deep grading layers and named groups', () => {
   for (const subject of ['camera', 'rocket', 'house', 'tree', 'key', 'trophy']) {
     const graphic = generateOfflineVectorFromPrompt('a polished detailed ' + subject).graphic;
@@ -41,25 +43,20 @@ test('path budget is 80 and pre-existing 40-path drawings stay valid', () => {
   assert.throws(() => validateVectorGraphic(eightyOne), /80/);
 });
 
-test('backgrounds carry depth and grade layers for every kind', () => {
+test('backgrounds carry depth layers and no grade wash for every kind', () => {
   for (const kind of ['sky', 'sea', 'city', 'field', 'night', 'space'] as const) {
     const graphic = compileVectorForgeDirection(planVectorBackground(kind, 'sunset')).graphic;
     assert.ok(graphic.paths.some(p => p.name.startsWith('Background depth')), kind + ' depth');
-    assert.ok(graphic.paths.filter(p => p.name.startsWith('Background grade')).length >= 2, kind + ' grade');
+    assert.ok(!graphic.paths.some(p => p.name.startsWith('Background grade')), kind + ' no grade wash');
     assert.ok(vectorLayerCount(graphic) > graphic.paths.length, kind + ' grading layers');
   }
 });
 
-test('scene grade overlay is its own top animatable element', () => {
+test('scene elements are background plus subjects, no grade overlay element', () => {
   const scene = directPulseVectorScene({ caption: 'A house and two trees at sunset', durationSec: 6 });
   assert.ok(scene);
   const elements = pulseVectorSceneElements(scene, { x: 5, y: 8, width: 90, height: 84 }, 'p4', 1);
-  const grade = elements.find(e => e.label === 'Vector Forge / Scene grade');
-  assert.ok(grade, 'grade element exists');
-  assert.equal(grade.zIndex, Math.max(...elements.map(e => e.zIndex)));
-  assert.ok(grade.vectorGraphic!.paths.every(p => p.name.startsWith('Background grade')));
-  // Grade is not duplicated inside the background elements.
-  const bgPaths = elements.filter(e => e.id.startsWith('p4-bg'))
-    .flatMap(e => e.vectorGraphic!.paths);
-  assert.ok(!bgPaths.some(p => p.name.startsWith('Background grade')));
+  assert.ok(!elements.some(e => e.label === 'Vector Forge / Scene grade'));
+  assert.ok(elements.length >= scene.subjects.length + 1);
+  assert.ok(elements.every(e => e.vectorGraphic && e.imageUrl));
 });

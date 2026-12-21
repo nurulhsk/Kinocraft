@@ -73,20 +73,19 @@ const lerp = (a: Pt, b: Pt, t: number): Pt => [a[0] + (b[0] - a[0]) * t, a[1] + 
 function figure(d: DrawingLike, o: FigureOpts): Anchors {
   const lean = o.lean ?? 0;
   const hx = o.cx + lean;
-  // Editorial proportions (Phase 6): no toy heads. Declared head size is
-  // normalised down; the head sits higher so neck/shoulders read adult.
-  const rx = o.headRx * .6, ry = o.headRy * .66;
-  const headY = o.headY - (o.headRy - ry) * .12;
-  o = { ...o, shoulderHalf: o.shoulderHalf * .82, hipHalf: o.hipHalf * .86 };
+  // Phase 7 polish within the original friendly style: head a touch smaller
+  // and cleaner than the first people set, never the Phase 6 adult redesign.
+  const rx = o.headRx * .88, ry = o.headRy * .9;
+  const headY = o.headY - (o.headRy - ry) * .1;
   const shoulderL: Pt = [hx - o.shoulderHalf, o.shoulderY];
   const shoulderR: Pt = [hx + o.shoulderHalf, o.shoulderY];
   const hipL: Pt = [o.cx - o.hipHalf, o.hipY];
   const hipR: Pt = [o.cx + o.hipHalf, o.hipY];
-  const armW = (o.armW ?? 46) * .72;
-  const legW = (o.legW ?? 66) * .76;
-  const skinLight = mix(o.skin, '#f6e8d8', .16);
+  const armW = o.armW ?? 46;
+  const legW = o.legW ?? 66;
+  const skinLight = mix(o.skin, '#ffffff', .28);
   const skinDark = mix(o.skin, '#5d3a24', .35);
-  const hairGrad = { gradient: grad(mix(o.hair, '#e8dcc8', .14), o.hair, 115) };
+  const hairGrad = { gradient: grad(mix(o.hair, '#ffffff', .3), o.hair, 115) };
 
   // Long hair falls behind the shoulders, so it is drawn first.
   if (o.hairStyle === 'long') {
@@ -102,56 +101,56 @@ function figure(d: DrawingLike, o: FigureOpts): Anchors {
   if (o.hairStyle === 'ponytail') {
     tube(d, 'hair-tail', 'Head / hair ponytail',
       [[hx + rx * .78, headY - ry * .6], [hx + rx + 42, headY + ry * .25], [hx + rx + 20, o.shoulderY + 96]],
-      30, o.hair, hairGrad);
+      46, o.hair, hairGrad);
   }
 
   // Legs and shoes (tapered tubes read as trousers, dhoti or bare legs).
-  const legGrad = { gradient: grad(mix(o.legs, '#f2ead8', .14), mix(o.legs, '#16242c', .2), 100) };
+  const legGrad = { gradient: grad(mix(o.legs, '#ffffff', .3), mix(o.legs, '#102433', .28), 100) };
   tube(d, 'leg-left', 'Leg / left', [[o.cx - o.hipHalf * .55, o.hipY - 8], o.legL.knee, o.legL.foot], legW, o.legs, legGrad);
   tube(d, 'leg-right', 'Leg / right', [[o.cx + o.hipHalf * .55, o.hipY - 8], o.legR.knee, o.legR.foot], legW, o.legs,
-    { gradient: grad(mix(o.legs, '#f2ead8', .08), mix(o.legs, '#16242c', .3), 80) });
-  const shoeGrad = { gradient: grad(mix(o.shoe, '#f2ead8', .16), mix(o.shoe, '#16242c', .26)) };
-  d.box('shoe-left', 'Leg / left shoe', o.legL.foot[0] - 42, o.legL.foot[1] - 4, 88, 26, 9, o.shoe, shoeGrad);
-  d.box('shoe-right', 'Leg / right shoe', o.legR.foot[0] - 42, o.legR.foot[1] - 4, 88, 26, 9, o.shoe, shoeGrad);
+    { gradient: grad(mix(o.legs, '#ffffff', .18), mix(o.legs, '#102433', .4), 80) });
+  const shoeGrad = { gradient: grad(mix(o.shoe, '#ffffff', .35), mix(o.shoe, '#102433', .35)) };
+  d.box('shoe-left', 'Leg / left shoe', o.legL.foot[0] - 50, o.legL.foot[1] - 8, 100, 36, 16, o.shoe, shoeGrad);
+  d.box('shoe-right', 'Leg / right shoe', o.legR.foot[0] - 50, o.legR.foot[1] - 8, 100, 36, 16, o.shoe, shoeGrad);
 
   // Arms tucked behind the torso at the shoulder, sleeves over upper arms.
   const armGrad = { gradient: grad(skinLight, skinDark, 100) };
-  const sleeveGrad = { gradient: grad(mix(o.sleeve, '#f2ead8', .15), mix(o.sleeve, '#16242c', .22), 95) };
+  const sleeveGrad = { gradient: grad(mix(o.sleeve, '#ffffff', .32), mix(o.sleeve, '#102433', .3), 95) };
   const sleeveLen = o.sleeveLen ?? .78;
   tube(d, 'arm-left', 'Arm / left', [shoulderL, o.armL.elbow, o.armL.hand], armW, o.skin, armGrad);
   tube(d, 'arm-right', 'Arm / right', [shoulderR, o.armR.elbow, o.armR.hand], armW, o.skin,
     { gradient: grad(skinDark, skinLight, 80) });
   limb(d, 'sleeve-left', 'Arm / left sleeve', shoulderL[0], shoulderL[1],
-    ...lerp(shoulderL, o.armL.elbow, sleeveLen), armW + 15, armW + 8, o.sleeve, sleeveGrad);
+    ...lerp(shoulderL, o.armL.elbow, sleeveLen), armW + 30, armW + 16, o.sleeve, sleeveGrad);
   limb(d, 'sleeve-right', 'Arm / right sleeve', shoulderR[0], shoulderR[1],
-    ...lerp(shoulderR, o.armR.elbow, sleeveLen), armW + 15, armW + 8, o.sleeve, sleeveGrad);
-  d.oval('hand-left', 'Arm / left hand', o.armL.hand[0] - 15, o.armL.hand[1] - 20, 31, 42, o.skin, armGrad);
-  d.oval('hand-right', 'Arm / right hand', o.armR.hand[0] - 15, o.armR.hand[1] - 20, 31, 42, o.skin, armGrad);
+    ...lerp(shoulderR, o.armR.elbow, sleeveLen), armW + 30, armW + 16, o.sleeve, sleeveGrad);
+  d.oval('hand-left', 'Arm / left hand', o.armL.hand[0] - 24, o.armL.hand[1] - 26, 48, 54, o.skin, armGrad);
+  d.oval('hand-right', 'Arm / right hand', o.armR.hand[0] - 24, o.armR.hand[1] - 26, 48, 54, o.skin, armGrad);
 
   // Neck, torso with a soft side shade, then the head over the neck.
-  d.box('neck', 'Head / neck', hx - 19, headY + ry - 30, 38, 74, 12, skinDark,
+  d.box('neck', 'Head / neck', hx - 25, headY + ry - 34, 50, 72, 16, skinDark,
     { gradient: grad(o.skin, skinDark, 0) });
   d.path('torso', 'Torso', [
     { x: shoulderL[0], y: o.shoulderY, out: [shoulderL[0] - 8, o.shoulderY + 130] },
     { x: hipL[0], y: o.hipY, in: [hipL[0] - 14, o.hipY - 90] },
     { x: hipR[0], y: o.hipY, out: [hipR[0] + 14, o.hipY - 90] },
     { x: shoulderR[0], y: o.shoulderY, in: [shoulderR[0] + 8, o.shoulderY + 130], out: [hx + o.shoulderHalf * .45, o.shoulderY - 26] },
-    { x: hx, y: o.shoulderY + 13, in: [hx + o.shoulderHalf * .3, o.shoulderY + 2], out: [hx - o.shoulderHalf * .3, o.shoulderY + 2] },
+    { x: hx, y: o.shoulderY + 30, in: [hx + o.shoulderHalf * .3, o.shoulderY + 8], out: [hx - o.shoulderHalf * .3, o.shoulderY + 8] },
     { x: shoulderL[0], y: o.shoulderY, in: [hx - o.shoulderHalf * .45, o.shoulderY - 26] },
-  ], o.torso, { gradient: grad(mix(o.torso, '#f2ead8', .16), mix(o.torso, '#16242c', .2), 105) });
+  ], o.torso, { gradient: grad(mix(o.torso, '#ffffff', .34), mix(o.torso, '#102433', .26), 105) });
   d.poly('torso-shade', 'Torso / shade',
     [[hx + o.shoulderHalf * .52, o.shoulderY + 6], [shoulderR[0], o.shoulderY], [hipR[0], o.hipY], [o.cx + o.hipHalf * .45, o.hipY]],
-    '#16242c', { appearance: { opacity: .1 } });
+    '#102433', { appearance: { opacity: .16 } });
 
-  d.oval('ear-left', 'Head / ear left', hx - rx - 8, headY - 4, 18, 30, o.skin, armGrad);
-  d.oval('ear-right', 'Head / ear right', hx + rx - 10, headY - 4, 18, 30, o.skin, armGrad);
+  d.oval('ear-left', 'Head / ear left', hx - rx - 15, headY - 8, 32, 48, o.skin, armGrad);
+  d.oval('ear-right', 'Head / ear right', hx + rx - 17, headY - 8, 32, 48, o.skin, armGrad);
   d.oval('head', 'Head', hx - rx, headY - ry, rx * 2, ry * 2, o.skin,
-    { gradient: grad(mix(o.skin, '#f6e8d8', .18), mix(o.skin, '#6e4230', .22), 125) });
+    { gradient: grad(mix(o.skin, '#ffffff', .38), mix(o.skin, '#7a4632', .3), 125) });
 
   // Hair: cap styles share one swept hairline; curly/wild are blob tufts;
   // 'sides' leaves the crown to a hat, cap or helmet drawn by the builder.
   if (o.hairStyle === 'bun') {
-    d.oval('hair-bun', 'Head / hair bun', hx + rx * .3, headY - ry - 24, 42, 38, o.hair, hairGrad);
+    d.oval('hair-bun', 'Head / hair bun', hx + rx * .34, headY - ry - 34, 66, 60, o.hair, hairGrad);
   }
   if (o.hairStyle === 'curly' || o.hairStyle === 'wild') {
     const r = rx * (o.hairStyle === 'wild' ? .62 : .52);
@@ -177,12 +176,12 @@ function figure(d: DrawingLike, o: FigureOpts): Anchors {
   d.stroke('brow-left', 'Head / brow left', [
     { x: hx - rx * .6, y: headY - ry * .28, out: [hx - rx * .42, headY - ry * .4] },
     { x: hx - rx * .18, y: headY - ry * .32, in: [hx - rx * .3, headY - ry * .38] },
-  ], brow, 4.5);
+  ], brow, 8);
   d.stroke('brow-right', 'Head / brow right', [
     { x: hx + rx * .18, y: headY - ry * .32, out: [hx + rx * .3, headY - ry * .38] },
     { x: hx + rx * .6, y: headY - ry * .28, in: [hx + rx * .42, headY - ry * .4] },
-  ], brow, 4.5);
-  const eyeR = Math.max(4.2, rx * .075);
+  ], brow, 8);
+  const eyeR = Math.max(7.5, rx * .095);
   eye(d, 'eye-left', 'Head / eye left', hx - rx * .38, headY + ry * .02, eyeR);
   eye(d, 'eye-right', 'Head / eye right', hx + rx * .38, headY + ry * .02, eyeR);
   d.stroke('nose', 'Head / nose', [
@@ -190,25 +189,25 @@ function figure(d: DrawingLike, o: FigureOpts): Anchors {
     { x: hx - 5, y: headY + ry * .32, in: [hx + 4, headY + ry * .34] },
   ], mix(o.skin, '#7a4632', .6), 6);
   const cheek = mix(o.skin, '#e58a6d', .55);
-  d.oval('cheek-left', 'Head / cheek shade left', hx - rx * .8, headY + ry * .3, rx * .4, ry * .18, cheek,
-    { appearance: { opacity: .12 } });
-  d.oval('cheek-right', 'Head / cheek shade right', hx + rx * .4, headY + ry * .3, rx * .4, ry * .18, cheek,
-    { appearance: { opacity: .12 } });
+  d.oval('cheek-left', 'Head / cheek left', hx - rx * .82, headY + ry * .26, rx * .44, ry * .2, cheek,
+    { appearance: { opacity: .3 } });
+  d.oval('cheek-right', 'Head / cheek right', hx + rx * .38, headY + ry * .26, rx * .44, ry * .2, cheek,
+    { appearance: { opacity: .3 } });
   if (o.smile === 'open') {
     d.path('smile', 'Head / open smile', [
       { x: hx - rx * .34, y: headY + ry * .4, out: [hx - rx * .2, headY + ry * .72] },
       { x: hx, y: headY + ry * .76, in: [hx - rx * .12, headY + ry * .76], out: [hx + rx * .12, headY + ry * .76] },
       { x: hx + rx * .34, y: headY + ry * .4, in: [hx + rx * .2, headY + ry * .72] },
     ], '#7a3b2e', { gradient: grad('#9a5240', '#5d2a20') });
-    d.oval('tongue', 'Head / tongue', hx - rx * .12, headY + ry * .6, rx * .24, ry * .1, '#c08a7a',
-      { appearance: { opacity: .35 } });
+    d.oval('tongue', 'Head / tongue', hx - rx * .17, headY + ry * .58, rx * .34, ry * .16, '#e58a7d',
+      { appearance: { opacity: .9 } });
   } else {
-    const dip = o.smile === 'gentle' ? .05 : .09;
+    const dip = o.smile === 'gentle' ? .12 : .2;
     d.stroke('smile', 'Head / smile', [
-      { x: hx - rx * .27, y: headY + ry * .46, out: [hx - rx * .14, headY + ry * (.46 + dip)] },
-      { x: hx, y: headY + ry * (.47 + dip), in: [hx - rx * .1, headY + ry * (.47 + dip)], out: [hx + rx * .1, headY + ry * (.47 + dip)] },
-      { x: hx + rx * .27, y: headY + ry * .46, in: [hx + rx * .14, headY + ry * (.46 + dip)] },
-    ], '#6e4230', 4);
+      { x: hx - rx * .36, y: headY + ry * .42, out: [hx - rx * .18, headY + ry * (.42 + dip)] },
+      { x: hx, y: headY + ry * (.44 + dip), in: [hx - rx * .12, headY + ry * (.44 + dip)], out: [hx + rx * .12, headY + ry * (.44 + dip)] },
+      { x: hx + rx * .36, y: headY + ry * .42, in: [hx + rx * .18, headY + ry * (.42 + dip)] },
+    ], '#7a4632', 7);
   }
 
   return {
@@ -383,13 +382,13 @@ function elderly(d: DrawingLike): Parts {
     { gradient: grad(mix(a.light, '#ffffff', .4), a.base, 120) });
   // Round glasses, a forehead wrinkle, and the cane in the right hand.
   const gy = f.head[1] + 2;
-  d.oval('glasses-left', 'Glasses / lens left', f.head[0] - 40, gy - 21, 42, 42, 'none',
-    { stroke: '#4a3a30', width: 4 });
-  d.oval('glasses-right', 'Glasses / lens right', f.head[0] + 2, gy - 21, 42, 42, 'none',
-    { stroke: '#4a3a30', width: 4 });
+  d.oval('glasses-left', 'Glasses / lens left', f.head[0] - 62, gy - 34, 68, 68, 'none',
+    { stroke: '#4a3a30', width: 7 });
+  d.oval('glasses-right', 'Glasses / lens right', f.head[0] + 0, gy - 34, 68, 68, 'none',
+    { stroke: '#4a3a30', width: 7 });
   d.stroke('glasses-bridge', 'Glasses / bridge', [
-    { x: f.head[0] - 1, y: gy - 8 }, { x: f.head[0] + 4, y: gy - 8 },
-  ], '#4a3a30', 4);
+    { x: f.head[0] - 2, y: gy - 16 }, { x: f.head[0] + 6, y: gy - 16 },
+  ], '#4a3a30', 7);
   d.stroke('wrinkle', 'Head / forehead wrinkle', [
     { x: f.head[0] - 34, y: f.head[1] - 52, out: [f.head[0], f.head[1] - 60] },
     { x: f.head[0] + 34, y: f.head[1] - 52, in: [f.head[0] + 14, f.head[1] - 58] },
@@ -437,25 +436,25 @@ function farmer(d: DrawingLike): Parts {
     legR: { knee: [534, 716], foot: [566, 822] },
   });
   // Straw hat, shoulder towel, moustache.
-  d.oval('hat-brim', 'Hat / brim', f.head[0] - 108, f.head[1] - 62, 216, 38, '#e0bd76',
+  d.oval('hat-brim', 'Hat / brim', f.head[0] - 158, f.head[1] - 88, 316, 58, '#e0bd76',
     { gradient: grad('#f4dc9e', '#b98f42', 95) });
   d.path('hat-crown', 'Hat / crown', [
-    { x: f.head[0] - 56, y: f.head[1] - 46, out: [f.head[0] - 54, f.head[1] - 96] },
-    { x: f.head[0], y: f.head[1] - 104, in: [f.head[0] - 28, f.head[1] - 108], out: [f.head[0] + 28, f.head[1] - 108] },
-    { x: f.head[0] + 56, y: f.head[1] - 46, in: [f.head[0] + 54, f.head[1] - 96] },
+    { x: f.head[0] - 88, y: f.head[1] - 62, out: [f.head[0] - 84, f.head[1] - 140] },
+    { x: f.head[0], y: f.head[1] - 152, in: [f.head[0] - 44, f.head[1] - 156], out: [f.head[0] + 44, f.head[1] - 156] },
+    { x: f.head[0] + 88, y: f.head[1] - 62, in: [f.head[0] + 84, f.head[1] - 140] },
   ], '#e8c984', { gradient: grad('#f7e3aa', '#c49c4c', 110) });
   d.poly('hat-band', 'Hat / band',
-    [[f.head[0] - 56, f.head[1] - 56], [f.head[0] + 56, f.head[1] - 56],
-     [f.head[0] + 57, f.head[1] - 40], [f.head[0] - 57, f.head[1] - 40]], a.dark,
+    [[f.head[0] - 88, f.head[1] - 76], [f.head[0] + 88, f.head[1] - 76],
+     [f.head[0] + 90, f.head[1] - 54], [f.head[0] - 90, f.head[1] - 54]], a.dark,
     { gradient: grad(a.base, a.dark) });
   d.poly('towel', 'Torso / shoulder towel',
     [[372, 352], [428, 338], [448, 520], [392, 536]], '#f2ead6',
     { gradient: grad('#fffaf0', '#d8c9a4', 100) });
   d.stroke('moustache', 'Head / moustache', [
-    { x: f.head[0] - 23, y: f.head[1] + 27, out: [f.head[0] - 9, f.head[1] + 21] },
-    { x: f.head[0], y: f.head[1] + 26, in: [f.head[0] - 4, f.head[1] + 23], out: [f.head[0] + 4, f.head[1] + 23] },
-    { x: f.head[0] + 23, y: f.head[1] + 27, in: [f.head[0] + 9, f.head[1] + 21] },
-  ], '#241812', 7);
+    { x: f.head[0] - 36, y: f.head[1] + 40, out: [f.head[0] - 14, f.head[1] + 30] },
+    { x: f.head[0], y: f.head[1] + 38, in: [f.head[0] - 6, f.head[1] + 34], out: [f.head[0] + 6, f.head[1] + 34] },
+    { x: f.head[0] + 36, y: f.head[1] + 40, in: [f.head[0] + 14, f.head[1] + 30] },
+  ], '#241812', 11);
   // Sickle raised in the right hand; grain basket at the left foot.
   limb(d, 'sickle-handle', 'Sickle / handle', f.handR[0] - 8, f.handR[1] + 26, f.handR[0] + 34, f.handR[1] - 52,
     20, 16, '#7d5527', { gradient: grad('#a87c46', '#5d3f1c', 0) });
@@ -617,11 +616,11 @@ function fisherman(d: DrawingLike): Parts {
   });
   // Cap, open vest panels, beard.
   d.path('cap-dome', 'Cap / dome', [
-    { x: f.head[0] - 56, y: f.head[1] - 42, out: [f.head[0] - 54, f.head[1] - 94] },
-    { x: f.head[0], y: f.head[1] - 102, in: [f.head[0] - 29, f.head[1] - 106], out: [f.head[0] + 29, f.head[1] - 106] },
-    { x: f.head[0] + 56, y: f.head[1] - 42, in: [f.head[0] + 54, f.head[1] - 94] },
+    { x: f.head[0] - 90, y: f.head[1] - 58, out: [f.head[0] - 86, f.head[1] - 138] },
+    { x: f.head[0], y: f.head[1] - 150, in: [f.head[0] - 46, f.head[1] - 154], out: [f.head[0] + 46, f.head[1] - 154] },
+    { x: f.head[0] + 90, y: f.head[1] - 58, in: [f.head[0] + 86, f.head[1] - 138] },
   ], '#c9a44e', { gradient: grad('#e8c984', '#9c7a30', 110) });
-  d.oval('cap-brim', 'Cap / brim', f.head[0] - 72, f.head[1] - 54, 144, 28, '#a8843a',
+  d.oval('cap-brim', 'Cap / brim', f.head[0] - 104, f.head[1] - 74, 208, 40, '#a8843a',
     { gradient: grad('#d9b968', '#7d5f22') });
   d.poly('vest-left', 'Torso / vest left',
     [[368, 362], [438, 392], [446, 602], [372, 602]], '#5d4630',
@@ -630,11 +629,11 @@ function fisherman(d: DrawingLike): Parts {
     [[560, 362], [492, 392], [486, 602], [560, 602]], '#54402a',
     { gradient: grad('#75593c', '#382a1a', 80) });
   d.path('beard', 'Head / beard', [
-    { x: f.head[0] - 40, y: f.head[1] + 22, out: [f.head[0] - 38, f.head[1] + 64] },
-    { x: f.head[0], y: f.head[1] + 78, in: [f.head[0] - 20, f.head[1] + 75], out: [f.head[0] + 20, f.head[1] + 75] },
-    { x: f.head[0] + 40, y: f.head[1] + 22, in: [f.head[0] + 38, f.head[1] + 64], out: [f.head[0] + 26, f.head[1] + 39] },
-    { x: f.head[0], y: f.head[1] + 42, in: [f.head[0] + 14, f.head[1] + 45], out: [f.head[0] - 14, f.head[1] + 45] },
-    { x: f.head[0] - 26, y: f.head[1] + 39, in: [f.head[0] - 31, f.head[1] + 34] },
+    { x: f.head[0] - 62, y: f.head[1] + 34, out: [f.head[0] - 58, f.head[1] + 96] },
+    { x: f.head[0], y: f.head[1] + 116, in: [f.head[0] - 30, f.head[1] + 112], out: [f.head[0] + 30, f.head[1] + 112] },
+    { x: f.head[0] + 62, y: f.head[1] + 34, in: [f.head[0] + 58, f.head[1] + 96], out: [f.head[0] + 40, f.head[1] + 58] },
+    { x: f.head[0], y: f.head[1] + 62, in: [f.head[0] + 22, f.head[1] + 66], out: [f.head[0] - 22, f.head[1] + 66] },
+    { x: f.head[0] - 40, y: f.head[1] + 58, in: [f.head[0] - 48, f.head[1] + 50] },
   ], '#20150f', { gradient: grad('#453126', '#150d08', 110) });
   // Rod from both hands to the upper right, line and fish dangling.
   limb(d, 'rod', 'Fishing rod / rod', 352, 642, 884, 176, 13, 6, '#8a6a42',
@@ -693,15 +692,15 @@ function worker(d: DrawingLike): Parts {
   });
   // Hard hat with ridge and brim.
   d.path('helmet-dome', 'Helmet / dome', [
-    { x: f.head[0] - 58, y: f.head[1] - 38, out: [f.head[0] - 57, f.head[1] - 98] },
-    { x: f.head[0], y: f.head[1] - 108, in: [f.head[0] - 31, f.head[1] - 111], out: [f.head[0] + 31, f.head[1] - 111] },
-    { x: f.head[0] + 58, y: f.head[1] - 38, in: [f.head[0] + 57, f.head[1] - 98] },
+    { x: f.head[0] - 94, y: f.head[1] - 52, out: [f.head[0] - 92, f.head[1] - 146] },
+    { x: f.head[0], y: f.head[1] - 160, in: [f.head[0] - 50, f.head[1] - 164], out: [f.head[0] + 50, f.head[1] - 164] },
+    { x: f.head[0] + 94, y: f.head[1] - 52, in: [f.head[0] + 92, f.head[1] - 146] },
   ], '#f2b83b', { gradient: grad('#ffd97a', '#c98f1d', 115) });
   d.poly('helmet-ridge', 'Helmet / ridge',
-    [[f.head[0] - 11, f.head[1] - 106], [f.head[0] + 11, f.head[1] - 106],
-     [f.head[0] + 14, f.head[1] - 42], [f.head[0] - 14, f.head[1] - 42]], '#e0a52c',
+    [[f.head[0] - 17, f.head[1] - 158], [f.head[0] + 17, f.head[1] - 158],
+     [f.head[0] + 22, f.head[1] - 60], [f.head[0] - 22, f.head[1] - 60]], '#e0a52c',
     { gradient: grad('#f7cd66', '#b57f16', 0) });
-  d.oval('helmet-brim', 'Helmet / brim', f.head[0] - 76, f.head[1] - 52, 152, 30, '#e8ac2e',
+  d.oval('helmet-brim', 'Helmet / brim', f.head[0] - 116, f.head[1] - 70, 232, 42, '#e8ac2e',
     { gradient: grad('#f9d976', '#b57f16') });
   // Hi-vis vest in the accent colour with a reflective band, tool belt.
   d.poly('vest-left', 'Torso / vest left',

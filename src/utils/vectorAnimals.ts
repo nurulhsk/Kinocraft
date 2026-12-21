@@ -46,9 +46,9 @@ function elephant(d: DrawingLike): Parts {
     d.stroke(`wrinkle-${i}`, `Body / flank wrinkle ${i + 1}`, [{ x: x1, y: y1, out: [(x1 + x2) / 2, y1 + 26] }, { x: x2, y: y2 }], dark, 7));
   d.path('blanket', 'Blanket / saddle blanket', [
     { x: 372, y: 330, out: [440, 296] }, { x: 548, y: 322, in: [500, 300], out: [566, 380] },
-    { x: 552, y: 462, in: [560, 430], out: [470, 488] }, { x: 386, y: 468, in: [430, 484], out: [366, 400] }], '#8a6a52',
-    { gradient: grad('#a8876a', '#6e5240', 100) });
-  d.stroke('blanket-trim', 'Blanket / trim', [{ x: 388, y: 452 }, { x: 470, y: 472 }, { x: 550, y: 446 }], '#5d4634', 7);
+    { x: 552, y: 462, in: [560, 430], out: [470, 488] }, { x: 386, y: 468, in: [430, 484], out: [366, 400] }], a.base,
+    { gradient: grad(a.light, a.base, 100) });
+  d.stroke('blanket-trim', 'Blanket / trim', [{ x: 388, y: 452 }, { x: 470, y: 472 }, { x: 550, y: 446 }], a.dark, 10);
   spark(d, 'blanket-motif', 'Blanket / motif', 466, 388, 34, a.light);
   limb(d, 'leg-near-back', 'Leg / near back', 322, 580, 316, 812, 118, 96, hide, { gradient: grad(light, dark, 0) });
   limb(d, 'leg-near-front', 'Leg / near front', 566, 580, 572, 812, 118, 96, hide, { gradient: grad(light, dark, 0) });
@@ -68,8 +68,8 @@ function elephant(d: DrawingLike): Parts {
     { gradient: grad(hide, dark, 125) });
   d.path('inner-ear', 'Head / inner ear', [
     { x: 660, y: 372, out: [612, 368] }, { x: 602, y: 446, in: [606, 404], out: [604, 500] },
-    { x: 650, y: 536, in: [622, 526], out: [680, 520] }, { x: 682, y: 452, in: [680, 500], out: [686, 404] }], '#a88a84',
-    { gradient: grad('#bfa49c', '#8a6e68', 120) });
+    { x: 650, y: 536, in: [622, 526], out: [680, 520] }, { x: 682, y: 452, in: [680, 500], out: [686, 404] }], '#c99a94',
+    { gradient: grad('#e3bcb2', '#a97a72', 120) });
   d.oval('cheek-shade', 'Head / cheek shade', 700, 470, 104, 76, dark, op(.25));
   eye(d, 'eye', 'Head / eye', 730, 424, 15);
   d.stroke('brow', 'Head / brow ridge', [{ x: 700, y: 398 }, { x: 732, y: 390 }, { x: 760, y: 400 }], dark, 8);
@@ -621,8 +621,8 @@ function horse(d: DrawingLike): Parts {
   d.stroke('neck-shade', 'Body / neck shade', [{ x: 652, y: 500 }, { x: 726, y: 380 }, { x: 782, y: 306 }], dark, 12);
   d.path('blanket', 'Blanket / saddle blanket', [
     { x: 398, y: 372, out: [466, 348] }, { x: 552, y: 366, in: [512, 350], out: [568, 424] },
-    { x: 556, y: 500, in: [564, 466], out: [476, 522] }, { x: 412, y: 504, in: [452, 518], out: [392, 436] }], '#8a6a52',
-    { gradient: grad('#a8876a', '#6e5240', 100) });
+    { x: 556, y: 500, in: [564, 466], out: [476, 522] }, { x: 412, y: 504, in: [452, 518], out: [392, 436] }], a.base,
+    { gradient: grad(a.light, a.base, 100) });
   d.stroke('blanket-trim', 'Blanket / trim', [{ x: 414, y: 488 }, { x: 484, y: 506 }, { x: 554, y: 484 }], a.dark, 10);
   spark(d, 'blanket-motif', 'Blanket / motif', 482, 428, 30, a.light);
   limb(d, 'leg-near-back-upper', 'Leg / near back thigh', 344, 540, 314, 686, 92, 54, hide, { gradient: grad(light, dark, 0) });
@@ -751,8 +751,8 @@ function camel(d: DrawingLike): Parts {
     d.stroke(`hump-fur-${i}`, `Body / hump fur ${i + 1}`, [{ x: x1, y: y1 }, { x: x2, y: y2 }], dark, 8));
   d.path('blanket', 'Blanket / saddle blanket', [
     { x: 398, y: 398, out: [466, 374] }, { x: 548, y: 392, in: [510, 376], out: [564, 450] },
-    { x: 552, y: 524, in: [560, 490], out: [474, 546] }, { x: 410, y: 528, in: [450, 542], out: [392, 460] }], '#8a6a52',
-    { gradient: grad('#a8876a', '#6e5240', 100) });
+    { x: 552, y: 524, in: [560, 490], out: [474, 546] }, { x: 410, y: 528, in: [450, 542], out: [392, 460] }], a.base,
+    { gradient: grad(a.light, a.base, 100) });
   d.stroke('blanket-trim', 'Blanket / trim', [{ x: 412, y: 512 }, { x: 482, y: 530 }, { x: 550, y: 508 }], a.dark, 10);
   [[436, 534], [522, 534]].forEach(([x, y], i) =>
     d.poly(`tassel-${i}`, `Blanket / tassel ${i + 1}`, [[x - 13, y], [x + 13, y], [x, y + 44]], a.dark, { gradient: grad(a.base, a.dark) }));

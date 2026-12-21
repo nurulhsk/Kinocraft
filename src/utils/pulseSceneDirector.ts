@@ -1,19 +1,18 @@
 import {directPulseVectorScene, detectSceneSubjectsForDirector} from './pulseVectorForgeProducer';
-import {detectPresentationMode, detectCardStyle, planVectorCard, type VectorPresentationMode} from './vectorCards';
 
 /**
  * PulseCut scene-decision intelligence (Phase 5): deterministic, offline,
  * no AI. Reads a whole script's meaning and feeling (ভাব) across captions —
  * narrative arc, topic continuity/shifts, emotional tone, rhetorical type,
  * concrete vs abstract — then decides per segment whether a scene is
- * needed, in which presentation mode, with which subjects/setting/mood/
+ * needed, with which subjects/setting/mood/
  * transition, recording reasons so every decision is explainable.
  * Bengali/Hindi/English cues; Hindi strongest.
  */
 export type PulseArcPhase = 'hook' | 'setup' | 'conflict' | 'turn' | 'resolution';
 export type PulseTone = 'hope' | 'fear' | 'loss' | 'wonder' | 'anger' | 'relief' | 'neutral';
 export type PulseRhetoric = 'question' | 'statistic' | 'quote' | 'example' | 'cause-effect' | 'comparison' | 'list' | 'warning' | 'call-to-action' | 'narration';
-export type PulseTransition = 'cut' | 'dissolve' | 'wipe' | 'zoom-through' | 'match-cut' | 'card-float';
+export type PulseTransition = 'cut' | 'dissolve' | 'wipe' | 'zoom-through' | 'match-cut';
 
 export interface PulseSegmentDecision {
   index: number;
@@ -25,7 +24,7 @@ export interface PulseSegmentDecision {
   topicShift: boolean;
   callback: boolean;
   sceneNeeded: boolean;
-  mode: VectorPresentationMode | 'data-visual' | 'typography' | 'none';
+  mode: 'scene' | 'data-visual' | 'typography' | 'none';
   subjects: string[];
   variant: string;
   transition: PulseTransition;
@@ -81,24 +80,22 @@ export function directPulseScript(captions: readonly string[]): PulseSegmentDeci
     if (callback) reasons.push('callback to earlier subject');
     if (!concrete && ABSTRACT_RX.test(caption)) reasons.push('abstract line: metaphor/typography treatment');
 
+    // Phase 7 (owner): card/floating presentation is forgotten — a full
+    // staged scene is the presentation. Variety comes from subject, setting,
+    // mood and transition, never from card modes.
     let mode: PulseSegmentDecision['mode'];
-    const cued = detectPresentationMode(caption);
-    if (cued !== 'scene') { mode = cued; reasons.push('caption explicitly cues ' + cued); }
-    else if (rhetoric === 'statistic') { mode = 'data-visual'; reasons.push('statistic needs data visual, not a scene'); }
-    else if (rhetoric === 'quote') { mode = 'news-clipping'; reasons.push('quote reads as news clipping card'); }
-    else if (rhetoric === 'question' && arc === 'hook') { mode = 'typography'; reasons.push('hook question lands as typography moment'); }
-    else if (!concrete) { mode = ABSTRACT_RX.test(caption) ? 'floating-card' : 'none'; reasons.push(concrete ? '' : 'no concrete subject detected'); }
-    else if (subjects.length >= 2 || arc === 'conflict' || arc === 'turn') { mode = 'scene'; reasons.push(subjects.length + ' concrete subject(s): full staged scene'); }
-    else { mode = 'floating-card'; reasons.push('single subject: floating card over main screen'); }
-    // Avoid visual monotony: never three identical modes in a row.
-    if (mode === previousMode && index >= 2 && mode === 'scene' && subjects.length <= 2) {
-      mode = 'floating-card'; reasons.push('varied from previous scene to avoid monotony');
+    if (rhetoric === 'statistic') { mode = 'data-visual'; reasons.push('statistic needs data visual, not a scene'); }
+    else if (rhetoric === 'question' && arc === 'hook' && !concrete) { mode = 'typography'; reasons.push('hook question lands as typography moment'); }
+    else if (!concrete) { mode = ABSTRACT_RX.test(caption) ? 'typography' : 'none'; reasons.push('no concrete subject detected'); }
+    else { mode = 'scene'; reasons.push(subjects.length + ' concrete subject(s): full staged scene'); }
+    if (mode === previousMode && index >= 2 && mode === 'scene') {
+      reasons.push('same presentation as previous segment: vary mood/transition instead');
     }
     const variant = tone === 'fear' || tone === 'loss' ? 'night'
       : tone === 'hope' || tone === 'relief' ? 'sunset'
       : tone === 'wonder' ? 'festive' : 'day';
     const transition: PulseTransition = callback ? 'match-cut'
-      : topicShift ? 'wipe' : mode === 'floating-card' || mode === 'overlay-badge' ? 'card-float'
+      : topicShift ? 'wipe'
       : arc === 'turn' ? 'zoom-through' : index === 0 ? 'cut' : 'dissolve';
     reasons.push('transition: ' + transition);
     const decision: PulseSegmentDecision = {
@@ -112,18 +109,12 @@ export function directPulseScript(captions: readonly string[]): PulseSegmentDeci
   });
 }
 
-/** Execute decisions: render scene/card productions where the mode needs one. */
+/** Execute decisions: render scene productions where the mode needs one. */
 export function executePulseScript(captions: readonly string[], durationSec = 6) {
   return directPulseScript(captions).map(decision => {
     let production: unknown = null;
     if (decision.mode === 'scene') {
       production = directPulseVectorScene({caption: decision.caption, durationSec});
-    } else if (decision.subjects.length > 0 && ['floating-card', 'cutout', 'overlay-badge', 'polaroid', 'news-clipping'].includes(decision.mode)) {
-      try {
-        production = planVectorCard(decision.subjects[0],
-          decision.mode as Exclude<VectorPresentationMode, 'scene'>,
-          detectCardStyle(decision.caption, decision.mode as VectorPresentationMode));
-      } catch { production = null; }
     }
     return {...decision, production};
   });
