@@ -1452,8 +1452,10 @@ export type VectorSceneVariant='day'|'night'|'sunset'|'monsoon'|'festive'|'minim
 export type VectorBackgroundKind='sky'|'sea'|'city'|'night'|'field'|'space'|'studio';
 export interface VectorSceneSlot{x:number;y:number;width:number;height:number}
 export interface VectorSceneSubjectPlan{subject:string;prompt:string;direction:VectorDrawingDirection;slot:VectorSceneSlot;zIndex:number;zone:'sky'|'main'|'water'}
+export type VectorStagingVariant='balanced'|'scale-contrast'|'text-space'|'thirds';
 export interface VectorScenePlan{
  variant:VectorSceneVariant;
+ staging:VectorStagingVariant;
  background:{kind:VectorBackgroundKind;direction:VectorDrawingDirection};
  subjects:VectorSceneSubjectPlan[];
 }
@@ -1633,7 +1635,9 @@ export const vectorSubjectZone=(subject:string):'sky'|'main'|'water'=>
 export function composeVectorScenePlan(input:{
  subjects:{subject:string;prompt:string}[];
  background:VectorBackgroundKind;variant:VectorSceneVariant;
+ staging?:VectorStagingVariant;
 }):VectorScenePlan{
+ const staging=input.staging??'balanced';
  const subjects=input.subjects.slice(0,4);
  if(!subjects.length)throw Error('A scene needs at least one supported subject.');
  const plans:VectorSceneSubjectPlan[]=subjects.map((entry,index)=>{
@@ -1667,6 +1671,25 @@ export function composeVectorScenePlan(input:{
  if(sky.length&&main.length){placeRow(sky,42,42);placeRow(main,98,64);}
  else if(sky.length)placeRow(sky,76,68);
  else placeRow(main,98,70);
+ // Phase 8 design principles (own identity): staging variants PulseCut can
+ // direct. Balanced = approved original row. Scale-contrast = oversized
+ // cropped foreground hero + small mid figure(s). Text-space reserves the
+ // top of frame for a speech bubble/title. Thirds puts the hero on a
+ // rule-of-thirds intersection with supporting subjects opposite.
+ if(staging==='scale-contrast'&&main.length){
+  const hero=main[0];
+  hero.slot={x:-14,y:16,width:82,height:82};hero.zIndex=30;
+  main.slice(1).forEach((plan,i)=>{const w=30-i*4;plan.slot={x:64+i*4,y:98-w,width:w,height:w};plan.zIndex=12+i;});
+  sky.forEach((plan,i)=>{plan.slot={x:62+i*20,y:4,width:26,height:26};});
+ }else if(staging==='text-space'){
+  const row=[...sky,...main];
+  row.forEach((plan,i)=>{const w=Math.min(46,88/row.length);const total=w*row.length+2*(row.length-1);
+   plan.slot={x:(100-total)/2+i*(w+2),y:98-w,width:w,height:w};});
+ }else if(staging==='thirds'&&main.length){
+  const hero=main[0];hero.slot={x:2,y:34,width:62,height:62};hero.zIndex=20;
+  main.slice(1).forEach((plan,i)=>{const w=34-i*5;plan.slot={x:66,y:64-w+i*8,width:w,height:w};});
+  sky.forEach((plan,i)=>{plan.slot={x:70+i*16,y:6,width:24,height:24};});
+ }
  // Self-repair: shrink slots until pairwise overlap is sane (max 3 passes).
  for(let pass=0;pass<3;pass++){
   let worst=0;
@@ -1685,7 +1708,7 @@ export function composeVectorScenePlan(input:{
    plan.slot.y=Number((bottom-plan.slot.height).toFixed(2));
   }
  }
- return {variant:input.variant,background:{kind:input.background,direction:planVectorBackground(input.background,input.variant,{celestial:!subjects.some(entry=>entry.subject==='sun')})},subjects:plans};
+ return {variant:input.variant,staging,background:{kind:input.background,direction:planVectorBackground(input.background,input.variant,{celestial:!subjects.some(entry=>entry.subject==='sun')})},subjects:plans};
 }
 export interface VectorSceneQuality{ok:boolean;issues:string[];totalPaths:number;maxGraphicPaths:number}
 /** In-engine quality self-check: budgets, bounds, overlap and contrast.
@@ -1693,6 +1716,7 @@ export interface VectorSceneQuality{ok:boolean;issues:string[];totalPaths:number
 export function assessVectorSceneQuality(scene:{
  backgroundGraphic:import('./vectorForge').VectorGraphic;
  subjects:{subject:string;graphic:import('./vectorForge').VectorGraphic;slot:VectorSceneSlot}[];
+ staging?:VectorStagingVariant;
 }):VectorSceneQuality{
  const issues:string[]=[];
  const graphics=[scene.backgroundGraphic,...scene.subjects.map(s=>s.graphic)];
@@ -1709,7 +1733,8 @@ export function assessVectorSceneQuality(scene:{
   }
  for(const subject of scene.subjects){
   const s=subject.slot;
-  if(s.x<-2||s.y<-2||s.x+s.width>102||s.y+s.height>102)issues.push(subject.subject+' slot leaves the frame');
+  const crop=scene.staging==='scale-contrast'?26:2;
+  if(s.x<-crop||s.y<-2||s.x+s.width>100+crop||s.y+s.height>102)issues.push(subject.subject+' slot leaves the frame');
   if(s.width<8||s.height<8)issues.push(subject.subject+' slot is too small to read');
  }
  for(let i=0;i<scene.subjects.length;i++)for(let j=i+1;j<scene.subjects.length;j++){

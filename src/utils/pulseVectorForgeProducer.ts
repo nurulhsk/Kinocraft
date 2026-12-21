@@ -11,6 +11,10 @@ import {
 } from './vectorDirectedDrawing';
 import { vectorDataUrl, type VectorGraphic, type VectorPath } from './vectorForge';
 import {
+  diagramElements, mutedBackgroundGraphic, saturatedHeroGraphic, screenPropElements,
+  speechBubbleElements, type VectorPresentation,
+} from './vectorDesignPrinciples';
+import {
   applyVectorSceneVariant,
   assessVectorSceneQuality,
   composeVectorScenePlan,
@@ -20,6 +24,7 @@ import {
   type VectorSceneQuality,
   type VectorSceneSlot,
   type VectorSceneVariant,
+  type VectorStagingVariant,
 } from './vectorPromptPlanner';
 
 /**
@@ -43,6 +48,10 @@ export interface PulseVectorForgeRequest {
   accentColor?: string;
   /** Scene-relative start of the graphic, seconds. Defaults to 0. */
   startSec?: number;
+  /** Phase 8 staging principle; PulseCut-directed, deterministic default. */
+  staging?: VectorStagingVariant;
+  /** Phase 8 presentation principle; auto-decided from caption when absent. */
+  presentation?: VectorPresentation;
 }
 
 export interface PulseVectorForgeProduction {
@@ -371,6 +380,9 @@ export interface PulseVectorSceneSubject {
 }
 export interface PulseVectorSceneProduction {
   variant: VectorSceneVariant;
+  staging: VectorStagingVariant;
+  presentation: VectorPresentation;
+  caption: string;
   background: { kind: VectorBackgroundKind; production: PulseVectorForgeProduction };
   subjects: PulseVectorSceneSubject[];
   quality: VectorSceneQuality;
@@ -482,23 +494,39 @@ export function directPulseVectorScene(request: PulseVectorForgeRequest): PulseV
   const ranked = totalCount <= 4 ? detected
     : [...detected].sort((a, b) => Number(settingImplied.has(a.subject)) - Number(settingImplied.has(b.subject)));
   const expanded: DetectedSubject[] = [];
+  const rankedFiltered = ranked;
   for (const entry of ranked) for (let i = 0; i < entry.count && expanded.length < 4; i++) expanded.push(entry);
   const variant = detectVariant(caption);
   const background = detectBackground(caption, detected.map(d => d.subject), variant);
+  // Phase 8: PulseCut chooses presentation + staging from caption type.
+  const presentation: VectorPresentation = request.presentation ??
+    (/["“”]|\b(says|said|asks|asked|tells|shouts)\b|বললেন|বলেছেন|জিজ্ঞেস|कहा|पूछा|bola|kaha/iu.test(caption) ? 'speech-bubble'
+    : /\d+\s*(%|percent)|শতাংশ|प्रतिशत|pratishat/iu.test(caption) ? 'diagram'
+    : /\b(app|screen|data|notification)\b|অ্যাপ|ऐप|डेटा/iu.test(caption) ? 'screen'
+    : 'scene');
+  const staging: VectorStagingVariant = request.staging ??
+    (presentation === 'speech-bubble' ? 'text-space'
+    : expanded.length >= 2 && /\b(than|compared|versus|vs|bigger|smaller|giant|tiny)\b|চেয়ে|तुलना|से ज़्यादा/iu.test(caption) ? 'scale-contrast'
+    : 'balanced');
   const isScene = expanded.length >= 2 || (expanded.length === 1 && (background.explicit || variant !== 'day'));
   if (!isScene) return null;
   const accent = request.accentColor && hex.test(request.accentColor) ? request.accentColor.toLowerCase() : undefined;
   const plan = composeVectorScenePlan({
-    subjects: expanded.map(entry => ({
+    subjects: expanded.filter(entry => presentation !== 'screen' || entry.subject !== 'smartphone').map(entry => ({
       subject: entry.subject,
       prompt: `A polished detailed ${entry.accent ? entry.accent + ' ' : ''}${entry.subject}`,
     })),
     background: background.kind,
     variant,
+    staging,
   });
-  const backgroundProduction = productionFromDirection(
+  let backgroundProduction = productionFromDirection(
     plan.background.direction, 'background', caption, request.durationSec, 0, accent);
   if (!backgroundProduction) return null;
+  if (staging !== 'balanced' || presentation !== 'scene') {
+    // Saturation-contrast principle: quiet background, saturated hero.
+    backgroundProduction = { ...backgroundProduction, graphic: mutedBackgroundGraphic(backgroundProduction.graphic) };
+  }
   const subjects: PulseVectorSceneSubject[] = [];
   for (const [index, subjectPlan] of plan.subjects.entries()) {
     const stagger = Math.min(index * 0.35, Math.max(0, request.durationSec * 0.4));
@@ -507,7 +535,9 @@ export function directPulseVectorScene(request: PulseVectorForgeRequest): PulseV
     if (!production) return null;
     subjects.push({
       subject: subjectPlan.subject,
-      production: recolorProduction(production, variant),
+      production: index === 0 && (staging !== 'balanced' || presentation !== 'scene')
+        ? { ...recolorProduction(production, variant), graphic: saturatedHeroGraphic(recolorProduction(production, variant).graphic) }
+        : recolorProduction(production, variant),
       slot: subjectPlan.slot,
       zIndex: subjectPlan.zIndex,
     });
@@ -515,6 +545,7 @@ export function directPulseVectorScene(request: PulseVectorForgeRequest): PulseV
   let quality = assessVectorSceneQuality({
     backgroundGraphic: backgroundProduction.graphic,
     subjects: subjects.map(s => ({ subject: s.subject, graphic: s.production.graphic, slot: s.slot })),
+    staging,
   });
   // Clarity repair: weak separation gets a lightening pass so subjects
   // read instantly against the background (never a muddy wash-out).
@@ -523,10 +554,14 @@ export function directPulseVectorScene(request: PulseVectorForgeRequest): PulseV
     quality = assessVectorSceneQuality({
       backgroundGraphic: backgroundProduction.graphic,
       subjects: subjects.map(s => ({ subject: s.subject, graphic: s.production.graphic, slot: s.slot })),
+      staging,
     });
   }
   return {
     variant,
+    staging,
+    presentation,
+    caption,
     background: { kind: background.kind, production: backgroundProduction },
     subjects,
     quality,
@@ -551,6 +586,16 @@ export function pulseVectorSceneElements(
     elements.push(...pulseVectorForgeElements(
       subject.production, slotBox, `${idPrefix}-s${index}`, baseZIndex + 10 + index * 10));
   });
+  const overlayZ = baseZIndex + 100;
+  if (scene.presentation === 'speech-bubble') {
+    elements.push(...speechBubbleElements(scene.caption, box, idPrefix, overlayZ, 'left'));
+  } else if (scene.presentation === 'diagram') {
+    elements.push(...diagramElements(box, idPrefix, overlayZ));
+  } else if (scene.presentation === 'screen') {
+    elements.push(...screenPropElements(scene.caption,
+      { x: box.x + box.width * 0.58, y: box.y + box.height * 0.08, width: box.width * 0.4, height: box.height * 0.84 },
+      idPrefix, overlayZ, 'phone'));
+  }
   return elements;
 }
 

@@ -1,4 +1,6 @@
 import {directPulseVectorScene, detectSceneSubjectsForDirector} from './pulseVectorForgeProducer';
+import {titleMomentElements, type VectorPresentation} from './vectorDesignPrinciples';
+import type {VectorStagingVariant} from './vectorPromptPlanner';
 
 /**
  * PulseCut scene-decision intelligence (Phase 5): deterministic, offline,
@@ -28,6 +30,11 @@ export interface PulseSegmentDecision {
   subjects: string[];
   variant: string;
   transition: PulseTransition;
+  /** Phase 8 design principles, PulseCut-directed per segment. */
+  staging: VectorStagingVariant;
+  presentation: VectorPresentation;
+  /** Fast explainer rhythm: hard cut / pop-in / graphic wipe timing. */
+  rhythm: 'hard-cut' | 'pop-in' | 'graphic-wipe';
   reasons: string[];
 }
 
@@ -98,9 +105,22 @@ export function directPulseScript(captions: readonly string[]): PulseSegmentDeci
       : topicShift ? 'wipe'
       : arc === 'turn' ? 'zoom-through' : index === 0 ? 'cut' : 'dissolve';
     reasons.push('transition: ' + transition);
+    // Phase 8 principles: presentation + staging + rhythm from caption type.
+    const presentation: VectorPresentation = mode === 'typography' ? 'title'
+      : rhetoric === 'quote' ? 'speech-bubble'
+      : rhetoric === 'statistic' ? 'diagram'
+      : /\b(app|screen|data|notification)\b|অ্যাপ|ऐप|डेटा/iu.test(caption) ? 'screen'
+      : 'scene';
+    const staging: VectorStagingVariant = presentation === 'speech-bubble' ? 'text-space'
+      : rhetoric === 'comparison' && subjects.length >= 2 ? 'scale-contrast'
+      : arc === 'turn' && subjects.length >= 2 ? 'thirds'
+      : 'balanced';
+    const rhythm = transition === 'wipe' ? 'graphic-wipe' as const
+      : presentation !== 'scene' ? 'pop-in' as const : 'hard-cut' as const;
+    reasons.push('presentation: ' + presentation + ', staging: ' + staging + ', rhythm: ' + rhythm);
     const decision: PulseSegmentDecision = {
       index, caption, arc, tone, rhetoric, concrete, topicShift, callback,
-      sceneNeeded: mode !== 'none', mode, subjects, variant, transition,
+      sceneNeeded: mode !== 'none', mode, subjects, variant, transition, staging, presentation, rhythm,
       reasons: reasons.filter(Boolean),
     };
     for (const s of subjects) if (!seenSubjects.has(s)) seenSubjects.set(s, index);
@@ -114,7 +134,11 @@ export function executePulseScript(captions: readonly string[], durationSec = 6)
   return directPulseScript(captions).map(decision => {
     let production: unknown = null;
     if (decision.mode === 'scene') {
-      production = directPulseVectorScene({caption: decision.caption, durationSec});
+      production = directPulseVectorScene({caption: decision.caption, durationSec,
+        staging: decision.staging, presentation: decision.presentation});
+    } else if (decision.presentation === 'title') {
+      production = {titleElements: titleMomentElements(decision.caption,
+        {x: 0, y: 0, width: 100, height: 100}, 'pulse-title-' + decision.index, 0)};
     }
     return {...decision, production};
   });
