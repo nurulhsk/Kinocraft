@@ -1,5 +1,5 @@
 import {compileVectorForgeDirection,type VectorDrawingDirection,type VectorDrawingInstruction} from './vectorDirectedDrawing';
-import type {VectorPath,VectorNode} from './vectorForge';
+import {MAX_VECTOR_PATHS,type VectorPath,type VectorNode} from './vectorForge';
 import {generatedArtworkFootprint} from './vectorComposition';
 import type {VectorGenerationContract} from './vectorGenerationContract';
 
@@ -227,7 +227,7 @@ const slotsFor=(relation:string):[Slot,Slot]=>{
  * Keep the existing native document budget until the editor supports larger drawings. */
 function composeTwo(prompt:string,left:VectorDrawingDirection,right:VectorDrawingDirection,relation:string):VectorDrawingDirection{
  const directions=[left,right];
- if(directions.reduce((n,d)=>n+d.commands.length,0)>40)throw Error('This scene exceeds the current 40 editable path limit; no detail was discarded. Generate the objects separately.');
+ if(directions.reduce((n,d)=>n+d.commands.length,0)>MAX_VECTOR_PATHS)throw Error('This scene exceeds the current 128 editable path limit; no detail was discarded. Generate the objects separately.');
  const commands:VectorDrawingInstruction[]=[],parts:VectorGenerationContract['parts'][number][]=[],groups:NonNullable<VectorDrawingDirection['groups']>=[];
  directions.forEach((dir,i)=>{
   const slot=slotsFor(relation)[i],original=compileVectorForgeDirection(dir).graphic,extent=generatedArtworkFootprint(original);
