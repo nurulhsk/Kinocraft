@@ -66,6 +66,23 @@ test('larger two-object scenes preserve all editable paths',()=>{
  assert.equal(g.groups?.length,2);
  assert.equal(new Set(g.paths.map(p=>p.pathId)).size,g.paths.length);
 });
-test('rejects unsupported three-object grammar rather than dropping an object',()=>{
+test('three objects retain distinct editable groups and IDs',()=>{
+ const prompt='a red rocket, a blue camera and a green plant';
+ const g=generateOfflineVectorFromPrompt(prompt).graphic;
+ assert.equal(g.groups?.length,3);
+ assert.equal(g.description,prompt);
+ assert.ok(g.paths.length<=128);
+ assert.equal(new Set(g.paths.map(p=>p.pathId)).size,g.paths.length);
+ for(let i=1;i<=3;i++)assert.ok(g.groups?.find(group=>group.id==='object-'+i)?.members.length);
+ assert.deepEqual(g,generateOfflineVectorFromPrompt(prompt).graphic);
+});
+test('four objects retain independent editable groups',()=>{
+ const g=generateOfflineVectorFromPrompt('a red rocket, a blue camera, a green plant and a yellow bulb').graphic;
+ assert.equal(g.groups?.length,4);
+ assert.ok(g.paths.length<=128);
+ assert.equal(new Set(g.paths.map(p=>p.pathId)).size,g.paths.length);
+ for(let i=1;i<=4;i++)assert.ok(g.groups?.find(group=>group.id==='object-'+i)?.members.every(id=>id.startsWith('obj'+i+'-')));
+});
+test('rejects unsupported chained spatial grammar instead of silently dropping an object',()=>{
  assert.throws(()=>generateOfflineVectorFromPrompt('a gold light bulb left of a blue satellite above a plant'));
 });
