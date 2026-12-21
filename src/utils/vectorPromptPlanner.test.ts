@@ -43,7 +43,7 @@ test('composes two objects with independent palette, identity, geometry and grou
  const prompt='A gold light bulb to the left of a blue satellite';
  const g=generateOfflineVectorFromPrompt(prompt).graphic;
  assert.equal(g.groups?.length,2);
- assert.ok(g.paths.length<=40);
+ assert.ok(g.paths.length<=128);
  assert.equal(new Set(g.paths.map(p=>p.pathId)).size,g.paths.length);
  assert.ok(center(g,'object-1')[0]<center(g,'object-2')[0]);
  assert.ok(g.paths.some(p=>p.pathId?.startsWith('obj1-')&&p.name.includes('Bulb glass')));
@@ -60,7 +60,12 @@ test('respects right, above, below, and repeated subject instances',()=>{
  assert.equal(g.groups?.length,2);
  assert.ok(g.paths.some(p=>p.pathId?.startsWith('obj2-')));
 });
-test('never discards paths to force an over-budget scene',()=>{
- assert.throws(()=>generateOfflineVectorFromPrompt('a red rocket next to a teal camera'),/40 editable path limit/);
+test('larger two-object scenes preserve all editable paths',()=>{
+ const g=generateOfflineVectorFromPrompt('a red rocket next to a teal camera').graphic;
+ assert.ok(g.paths.length>40&&g.paths.length<=128);
+ assert.equal(g.groups?.length,2);
+ assert.equal(new Set(g.paths.map(p=>p.pathId)).size,g.paths.length);
+});
+test('rejects unsupported three-object grammar rather than dropping an object',()=>{
  assert.throws(()=>generateOfflineVectorFromPrompt('a gold light bulb left of a blue satellite above a plant'));
 });
