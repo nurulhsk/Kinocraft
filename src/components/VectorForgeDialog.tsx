@@ -760,7 +760,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
             <option value="offline">Offline procedural planner (no model)</option>
             <option value="local-model">Optional installed local model</option>
           </select></label>
-          <p className="text-xs text-white/65">{generationEngine==='offline'?'Offline preview supports six object families, accent colors and two-object spatial instructions within the current path limit. Unsupported prompts are rejected without replacing the drawing.':'Local model generation requires an installed Ollama model. Nothing is sent to a cloud API.'}</p>
+          <p className="text-xs text-white/65">{generationEngine==='offline'?'Offline procedural planner (the default; no model or network) draws layered, editable illustrated families with accent colors and two-object spatial instructions within the current path limit. Unsupported prompts are rejected without replacing the drawing.':'Optional local model generation requires an installed Ollama model and is never required. Nothing is sent to a cloud API.'}</p>
           <label className="block text-sm">Describe the graphic<textarea value={prompt} maxLength={3000} required onChange={e=>setPrompt(e.target.value)} className={field} rows={3} placeholder={generationEngine==='offline'?'A polished teal camera':'A tall blue tank with a domed top, a narrow base, and two copper outlets'}/></label>
           {generationEngine==='local-model'&&<>
           <label className="block text-sm">Installed local Ollama model<input value={model} maxLength={120} required onChange={e=>setModel(e.target.value)} className={field} placeholder="Enter the model name"/></label>
