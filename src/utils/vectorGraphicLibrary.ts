@@ -95,6 +95,20 @@ export function saveVectorGraphic(storage:StorageAdapter,graphic:VectorGraphic,t
   return item;
 }
 
+/** Replace the saved artwork only after the caller confirmed both revisions. */
+export function updateSavedVectorGraphic(storage:StorageAdapter,expected:SavedVectorGraphic,draft:VectorGraphic):void{
+  const doc=readDocument(storage);
+  const saved=doc.items.find(item=>item.id===expected.id);
+  if(!saved)throw Error('This saved drawing is no longer available.');
+  // Compare normalized content and category as well as dates: two operations
+  // can share a timestamp, and filing a drawing deliberately doesn't change it.
+  if(JSON.stringify(saved)!==JSON.stringify(expected))throw Error('The saved copy changed. Cancel and review it again before updating.');
+  const graphic=createKinoVectorDocument({...draft,title:saved.graphic.title}).graphic;
+  if(JSON.stringify(graphic)===JSON.stringify(saved.graphic))return;
+  const next={...saved,graphic,updatedAt:Math.max(Date.now(),saved.updatedAt)};
+  writeDocument(storage,{...doc,items:doc.items.map(item=>item.id===saved.id?next:item)});
+}
+
 export function renameSavedVectorGraphic(storage:StorageAdapter,id:string,title:string):void{
   const doc=readDocument(storage);
   const match=doc.items.find(item=>item.id===id);
