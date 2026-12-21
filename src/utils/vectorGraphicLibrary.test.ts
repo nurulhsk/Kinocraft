@@ -112,3 +112,33 @@ test('local categories combine with title filters without altering artwork, then
  assert.throws(()=>mergeVectorLibraryBackup(local,backup.replace('"version":1','"version":9')),/not a supported/);
  assert.equal(local.getItem(VECTOR_GRAPHIC_LIBRARY_KEY),updated);
 });
+
+test('explicit saved updates preserve catalog identity and refuse concurrent metadata or drawing changes',async()=>{
+ const {listSavedVectorGraphics,setSavedVectorCategory,updateSavedVectorGraphic}=await import('./vectorGraphicLibrary');
+ const storage=memoryStorage();
+ const first=saveVectorGraphic(storage,graphic,'Approved archive title');
+ const other=saveVectorGraphic(storage,graphic,'Other source');
+ setSavedVectorCategory(storage,first.id,'Project group');
+ const archived=listSavedVectorGraphics(storage).find(item=>item.id===first.id)!;
+ const draft={...graphic,title:'Untitled active drawing',paths:graphic.paths.map(p=>({...p,fill:'#2255cc'}))};
+ const draftBefore=JSON.stringify(draft);
+ updateSavedVectorGraphic(storage,archived,draft);
+ const result=listSavedVectorGraphics(storage),same=result.find(item=>item.id===first.id)!;
+ assert.equal(same.graphic.paths[0].fill,'#2255cc');
+ assert.equal(same.graphic.title,'Approved archive title');
+ assert.equal(same.category,'Project group');assert.equal(same.createdAt,first.createdAt);
+ assert.deepEqual(result.find(item=>item.id===other.id)?.graphic,other.graphic);
+ assert.equal(JSON.stringify(draft),draftBefore);
+ const updated=storage.getItem(VECTOR_GRAPHIC_LIBRARY_KEY);
+ assert.throws(()=>updateSavedVectorGraphic(storage,archived,draft),/saved copy changed/);
+ assert.equal(storage.getItem(VECTOR_GRAPHIC_LIBRARY_KEY),updated);
+ setSavedVectorCategory(storage,first.id,'Filed elsewhere');
+ const filed=storage.getItem(VECTOR_GRAPHIC_LIBRARY_KEY);
+ assert.throws(()=>updateSavedVectorGraphic(storage,same,draft),/saved copy changed/);
+ assert.equal(storage.getItem(VECTOR_GRAPHIC_LIBRARY_KEY),filed);
+ const fresh=listSavedVectorGraphics(storage).find(item=>item.id===first.id)!;
+ updateSavedVectorGraphic(storage,fresh,draft);
+ assert.equal(storage.getItem(VECTOR_GRAPHIC_LIBRARY_KEY),filed);
+ assert.throws(()=>updateSavedVectorGraphic(storage,fresh,{...draft,paths:[]}));
+ assert.equal(storage.getItem(VECTOR_GRAPHIC_LIBRARY_KEY),filed);
+});
