@@ -21,13 +21,13 @@ const heldOut: {
   { prompt: 'রাতে শহরে কারখানা আর গাড়ি', subjects: ['city skyline', 'factory', 'car'], variant: 'night', background: 'city' },
   { prompt: 'সূর্য আর পাহাড়ের পাশে নৌকা', subjects: ['sun', 'mountain', 'boat'] },
   { prompt: 'A rocket and a satellite above the earth', subjects: ['rocket', 'satellite', 'globe'], background: 'space' },
-  { prompt: 'Children reading a book under a tree', subjects: ['person', 'book', 'tree'] },
-  { prompt: 'বাজারে টাকা আর চার্ট', subjects: ['coin', 'bar chart'] },
-  { prompt: 'A doctor with a heart and a shield in a hospital', subjects: ['person', 'heart', 'shield'] },
+  { prompt: 'Children reading a book under a tree', subjects: ['child', 'book', 'tree'] }, // Phase 5: child family
+  { prompt: 'বাজারে টাকা আর চার্ট', subjects: ['bazaar', 'coin', 'bar chart'] }, // Phase 5: bazaar subject
+  { prompt: 'A doctor with a heart and a shield in a hospital', subjects: ['doctor', 'heart', 'shield', 'hospital'] },
   { prompt: 'Three boats on the ocean at sunrise', subjects: ['boat', 'boat', 'boat', 'ocean wave'], variant: 'sunset', background: 'sea' },
-  { prompt: 'A farmer in a green field with rain clouds', subjects: ['person', 'farm', 'rain cloud'], variant: 'monsoon', background: 'field' },
+  { prompt: 'A farmer in a green field with rain clouds', subjects: ['farmer', 'farm', 'rain cloud'], variant: 'monsoon', background: 'field' },
   { prompt: 'মোবাইল আর ল্যাপটপ দিয়ে প্রযুক্তি', subjects: ['smartphone', 'laptop'] },
-  { prompt: 'An elephant and a giraffe in a forest', subjects: null },
+  { prompt: 'An elephant and a giraffe in a forest', subjects: ['elephant', 'giraffe', 'tree'] }, // Phase 5 capability expansion
   { prompt: 'A house with a red roof next to two trees and a car', subjects: ['house', 'tree', 'tree', 'car'] },
   { prompt: 'ঝড়ে সমুদ্রে নৌকা আর ঢেউ', subjects: ['rain cloud', 'ocean wave', 'boat'], variant: 'monsoon', background: 'sea' },
 ];

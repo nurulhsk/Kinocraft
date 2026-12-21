@@ -58,26 +58,94 @@ export interface PulseVectorForgeProduction {
  * for example, "light bulb" wins over "light" and "wall clock" over "clock".
  * Subjects the planner cannot draw yet simply fail planning and yield null. */
 const SUBJECTS: readonly { subject: string; rx: RegExp }[] = [
+  { subject: 'fishing boat', rx: /\b(fishing boat|fishing boats)\b|মাছ ধরার নৌকা|मछली पकड़ने की नाव|machhli pakadne ki naav/iu },
+  { subject: 'wind turbine', rx: /\b(wind turbine|wind turbines|windmill)\b|বায়ুকল|पवन चक्की|pawan chakki/iu },
+  { subject: 'solar panel', rx: /\b(solar panel|solar panels|solar power)\b|সৌর প্যানেল|सौर पैनल|solar panel/iu },
+  { subject: 'oil rig', rx: /\b(oil rig|oil platform)\b|তেলের প্ল্যাটফর্ম|तेल रिग/iu },
+  { subject: 'bullock cart', rx: /\b(bullock cart|ox cart)\b|গরুর গাড়ি|बैलगाड़ी|bailgadi/iu },
+  { subject: 'tea garden', rx: /\b(tea garden|tea plantation)\b|চা বাগান|चाय बागान|chai bagan/iu },
+  { subject: 'rice paddy', rx: /\b(rice paddy|paddy field|rice field)\b|ধানক্ষেত|ধান ক্ষেত|धान का खेत|dhaan ka khet/iu },
+  { subject: 'balloon', rx: /\b(hot air balloon|balloon)\b|বেলুন|गुब्बारा|gubbara/iu },
+  { subject: 'elephant', rx: /\b(elephant|elephants)\b|হাতি|हाथी|haathi/iu },
+  { subject: 'giraffe', rx: /\b(giraffe|giraffes)\b|জিরাফ|जिराफ़|jiraf/iu },
+  { subject: 'tiger', rx: /\b(tiger|tigers)\b|বাঘ|बाघ|baagh/iu },
+  { subject: 'whale', rx: /\b(whale|whales)\b|তিমি|व्हेल/iu },
+  { subject: 'eagle', rx: /\b(eagle|eagles)\b|ঈগল|गरुड़|बाज़ पक्षी|baaz pakshi/iu },
+  { subject: 'fish', rx: /\b(fish|fishes)\b|মাছ|मछली|machhli/iu },
+  { subject: 'bee', rx: /\b(bee|bees|honeybee)\b|মৌমাছি|मधुमक्खी|madhumakkhi/iu },
+  { subject: 'snake', rx: /\b(snake|snakes|cobra)\b|সাপ|সাপের|साँप|saanp/iu },
+  { subject: 'cow', rx: /\b(cow|cows|cattle)\b|গরু|गाय|gaay/iu },
+  { subject: 'goat', rx: /\b(goat|goats)\b|ছাগল|बकरी|bakri/iu },
+  { subject: 'horse', rx: /\b(horse|horses)\b|ঘোড়া|घोड़ा|ghoda/iu },
+  { subject: 'monkey', rx: /\b(monkey|monkeys)\b|বানর|बंदर|bandar/iu },
+  { subject: 'camel', rx: /\b(camel|camels)\b|উট|ऊँट|oont/iu },
+  { subject: 'woman', rx: /\b(woman|women|lady)\b|মহিলা|নারী|महिला|औरत|mahila|aurat/iu },
+  { subject: 'child', rx: /\b(child|children|kid|kids)\b|শিশু|বাচ্চা|बच्चा|बच्चे|bachcha/iu },
+  { subject: 'elderly', rx: /\b(elderly|old man|old woman|senior citizen)\b|বৃদ্ধ|বুড়ো|बूढ़ा|बुज़ुर्ग|buddha|buzurg/iu },
+  { subject: 'farmer', rx: /\b(farmer|farmers)\b|কৃষক|কৃষকের|किसान|kisan/iu },
+  { subject: 'doctor', rx: /\b(doctor|doctors|physician)\b|ডাক্তার|डॉक्टर|doctor/iu },
+  { subject: 'teacher', rx: /\b(teacher|teachers)\b|শিক্ষক|শিক্ষিকা|शिक्षक|अध्यापक|shikshak/iu },
+  { subject: 'fisherman', rx: /\b(fisherman|fishermen|fisher)\b|জেলে|জেলের|मछुआरा|machhuaara/iu },
+  { subject: 'worker', rx: /\b(worker|workers|labourer|laborer)\b|শ্রমিক|मज़दूर|mazdoor/iu },
+  { subject: 'scientist', rx: /\b(scientist|scientists|researcher)\b|বিজ্ঞানী|वैज्ञानिक|vaigyanik/iu },
+  { subject: 'volcano', rx: /\b(volcano|volcanic eruption)\b|আগ্নেয়গিরি|ज्वालामुखी|jwalaamukhi/iu },
+  { subject: 'glacier', rx: /\b(glacier|iceberg|melting ice)\b|হিমবাহ|ग्लेशियर|हिमनद/iu },
+  { subject: 'waterfall', rx: /\b(waterfall|waterfalls)\b|ঝরনা|झरना|jharna/iu },
+  { subject: 'desert', rx: /\b(desert|dunes)\b|মরুভূমি|रेगिस्तान|registaan/iu },
+  { subject: 'coral', rx: /\b(coral reef|coral)\b|প্রবাল|मूँगा|moonga/iu },
+  { subject: 'dna', rx: /\b(dna|double helix)\b|ডিএনএ|डीएनए/iu },
+  { subject: 'atom', rx: /\b(atom|atomic)\b|পরমাণু|परमाणु|parmanu/iu },
+  { subject: 'virus', rx: /\b(virus|bacteria|germ|infection)\b|ভাইরাস|वायरस|virus/iu },
+  { subject: 'telescope', rx: /\b(telescope)\b|টেলিস্কোপ|दूरबीन|doorbeen/iu },
+  { subject: 'microscope', rx: /\b(microscope)\b|অণুবীক্ষণ|सूक्ष्मदर्शी/iu },
+  { subject: 'dam', rx: /\b(dam|hydroelectric)\b|বাঁধ|बाँध|baandh/iu },
+  { subject: 'submarine', rx: /\b(submarine)\b|ডুবোজাহাজ|पनडुब्बी|pandoobbi/iu },
+  { subject: 'lighthouse', rx: /\b(lighthouse)\b|বাতিঘর|प्रकाश स्तंभ/iu },
+  { subject: 'drone', rx: /\b(drone|drones)\b|ড্রোন|ड्रोन|drone/iu },
+  { subject: 'robot', rx: /\b(robot|robots)\b|রোবট|रोबोट|robot/iu },
+  { subject: 'temple', rx: /\b(temple|ancient temple|ruins)\b|মন্দির|मंदिर|mandir/iu },
+  { subject: 'pyramid', rx: /\b(pyramid|pyramids)\b|পিরামিড|पिरामिड|piramid/iu },
+  { subject: 'hut', rx: /\b(hut|village hut|thatched hut)\b|কুঁড়েঘর|झोपड़ी|jhopdi/iu },
+  { subject: 'rickshaw', rx: /\b(rickshaw|rickshaws)\b|রিকশা|रिक्शा|rickshaw/iu },
+  { subject: 'flood', rx: /\b(flood|floods|flooding|flooded)\b|বন্যা|বন্যায়|बाढ़|baadh/iu },
+  { subject: 'drought', rx: /\b(drought|cracked earth|dry land)\b|খরা|খরায়|सूखा|सूखे|sookha/iu },
+  { subject: 'wildfire', rx: /\b(wildfire|forest fire)\b|দাবানল|जंगल की आग|jungle ki aag/iu },
+  { subject: 'earthquake', rx: /\b(earthquake|earthquakes)\b|ভূমিকম্প|भूकंप|bhookamp/iu },
+  { subject: 'crowd', rx: /\b(crowd|protest|protesters|protesting)\b|ভিড়|প্রতিবাদ|भीड़|प्रदर्शन|bheed|pradarshan/iu },
+  { subject: 'parliament', rx: /\b(parliament)\b|সংসদ|संसद|samsad/iu },
+  { subject: 'court', rx: /\b(court|courtroom|gavel|justice system)\b|আদালত|अदालत|adaalat/iu },
+  { subject: 'hospital', rx: /\b(hospital|hospitals)\b|হাসপাতাল|अस्पताल|aspataal/iu },
+  { subject: 'bazaar', rx: /\b(bazaar|market|markets)\b|বাজার|बाज़ार|bazaar/iu },
+  { subject: 'vault', rx: /\b(bank vault|vault)\b|ভল্ট|तिजोरी|tijori/iu },
+  { subject: 'crash', rx: /\b(stock crash|market crash|crash|crashing)\b|ধস|शेयर बाज़ार गिरा|bazaar gira/iu },
+  { subject: 'hourglass', rx: /\b(hourglass|sand timer|running out of time)\b|বালিঘড়ি|रेत घड़ी/iu },
+  { subject: 'domino', rx: /\b(domino|dominoes|domino effect)\b|ডমিনো|डोमिनो/iu },
+  { subject: 'puzzle', rx: /\b(puzzle|jigsaw)\b|ধাঁধা|पहेली|paheli/iu },
+  { subject: 'magnet', rx: /\b(magnet|magnets|attraction)\b|চুম্বক|चुंबक|chumbak/iu },
+  { subject: 'anchor', rx: /\b(anchor|anchors)\b|নোঙর|लंगर|langar/iu },
+  { subject: 'crown', rx: /\b(crown|king|queen|royal)\b|মুকুট|राजा|मुकुट|mukut/iu },
+  { subject: 'mask', rx: /\b(mask|masks)\b|মুখোশ|मुखौटा|mukhauta/iu },
+  { subject: 'scales', rx: /\b(balance scales|weighing scales|scales of justice|balance)\b|দাঁড়িপাল্লা|तराज़ू|taraazu/iu },
   { subject: 'light bulb', rx: /\b(light ?bulb|bulb|idea)\b|বাল্ব|बल्ब/iu },
   { subject: 'wall clock', rx: /\b(clock|time|hour|minute|deadline|schedule)\b|ঘড়ি|সময়|घड़ी|समय/iu },
-  { subject: 'potted plant', rx: /\b(plant|plants|seedling|sapling|growth|grow|growing)\b|গাছ|চারা|पौधा/iu },
+  { subject: 'potted plant', rx: /\b(plant|plants|seedling|sapling|growth|grow|growing)\b|চারা|पौधा/iu },
   { subject: 'camera', rx: /\b(camera|photograph|photography|photo|lens)\b|ক্যামেরা|ছবি|कैमरा|तस्वीर/iu },
   { subject: 'satellite', rx: /\b(satellite|orbit|orbital)\b|উপগ্রহ|उपग्रह/iu },
   { subject: 'rocket', rx: /\b(rocket|spaceship|spacecraft|launch|space)\b|রকেট|মহাকাশ|रॉकेट|अंतरिक्ष/iu },
-  { subject: 'tree', rx: /\b(tree|trees|forest|forests|deforestation|jungle)\b|বন|জঙ্গল|जंगल|पेड़/iu },
+  { subject: 'tree', rx: /\b(tree|trees|forest|forests|deforestation|jungle)\b|গাছ|বন|জঙ্গল|जंगल|पेड़|ped/iu },
   { subject: 'mountain', rx: /\b(mountain|mountains|peak|peaks|hill|hills|himalaya\w*)\b|পাহাড়|পর্বত|पहाड़|पर्वत/iu },
   { subject: 'river', rx: /\b(river|rivers|stream|waterfall)\b|নদী|নদ|नदी/iu },
   { subject: 'ocean wave', rx: /\b(ocean|sea|wave|waves|tide|coast|beach)\b|সমুদ্র|ঢেউ|समुद्र|लहर/iu },
   { subject: 'sun', rx: /\b(sun|sunlight|solar|sunrise|sunset|daylight)\b|সূর্য|রোদ|सूर्य|धूप/iu },
   { subject: 'rain cloud', rx: /\b(rain|raining|cloud|clouds|storm|monsoon|weather)\b|বৃষ্টি|মেঘ|ঝড়|बारिश|बादल|तूफान/iu },
   { subject: 'city skyline', rx: /\b(city|cities|urban|skyline|skyscraper|buildings?)\b|শহর|নগর|शहर|इमारत/iu },
-  { subject: 'house', rx: /\b(house|houses|home|homes|housing|village)\b|বাড়ি|ঘর|গ্রাম|घर|गाँव/iu },
+  { subject: 'house', rx: /\b(house|houses|home|homes|housing|village)\b|বাড়ি|ঘর|গ্রাম|घर|गाँव|gaon/iu },
   { subject: 'bridge', rx: /\b(bridge|bridges)\b|সেতু|पुल/iu },
   { subject: 'factory', rx: /\b(factory|factories|industrial|industry|manufacturing|plant workers?)\b|কারখানা|शिल्प|कारखाना/iu },
   { subject: 'farm', rx: /\b(farm|farms|agriculture|crop|crops|field|fields)\b|কৃষি|ফসল|মাঠ|फसल|खेत/iu },
   { subject: 'car', rx: /\b(car|cars|vehicle|vehicles|traffic|road|roads)\b|গাড়ি|রাস্তা|गाड़ी|सड़क/iu },
   { subject: 'train', rx: /\b(train|trains|railway|rail|station)\b|ট্রেন|রেল|ट्रेन|रेल/iu },
-  { subject: 'boat', rx: /\b(boat|boats|ship|ships|ferry|sail\w*)\b|নৌকা|জাহাজ|नाव|जहाज/iu },
+  { subject: 'boat', rx: /\b(boat|boats|ship|ships|ferry|sail\w*)\b|নৌকা|জাহাজ|नाव|जहाज|naav/iu },
   { subject: 'airplane', rx: /\b(airplane|aeroplane|plane|flight|flights|airport|aviation)\b|বিমান|हवाई|विमान/iu },
   { subject: 'book', rx: /\b(book|books|reading|library|education|school|learn\w*)\b|বই|শিক্ষা|স্কুল|किताब|शिक्षा|स्कूल/iu },
   { subject: 'smartphone', rx: /\b(smartphone|phone|mobile|app|apps)\b|ফোন|মোবাইল|मोबाइल|फ़ोन/iu },
@@ -309,16 +377,18 @@ export interface PulseVectorSceneProduction {
 }
 /** Named living subjects the planner cannot draw yet. Fidelity rule: if a
  * caption names one, decline rather than stage a scene missing it. */
-const UNSUPPORTED_SUBJECTS = /\b(elephant|giraffe|lion|tiger|dog|cat|horse|cow|fish|bird|monkey|bear|deer|snake|butterfly|ant|bee)\b|হাতি|বাঘ|সিংহ|কুকুর|বিড়াল|ঘোড়া|গরু|মাছ|পাখি|हाथी|बाघ|कुत्ता|बिल्ली|घोड़ा|मछली/iu;
+const UNSUPPORTED_SUBJECTS = /\b(lion|dog|cat|bird|bear|deer|butterfly|ant|astronaut)\b|সিংহ|কুকুর|বিড়াল|পাখি|ভালুক|হরিণ|প্রজাপতি|পিঁপড়ে|महाकाश यात्री|सिंह|कुत्ता|बिल्ली|भालू|हिरण|तितली|चींटी/iu;
 const COLOR_WORDS: Record<string, string> = {
   red: '#c84b54', blue: '#4379c8', green: '#4d9161', teal: '#398f91', purple: '#8c61b7',
   orange: '#da8946', yellow: '#d3a83c', pink: '#cf7299', gold: '#c7a05b', black: '#353d4d',
-  লাল: '#c84b54', নীল: '#4379c8', সবুজ: '#4d9161', হলুদ: '#d3a83c',
+  লাল: '#c84b54', নীল: '#4379c8', সবুজ: '#4d9161', হলুদ: '#d3a83c', কমলা: '#da8946', গোলাপি: '#cf7299', সোনালি: '#c7a05b', কালো: '#353d4d', সাদা: '#e7e9e6',
+  लाल: '#c84b54', नीला: '#4379c8', नीली: '#4379c8', हरा: '#4d9161', हरी: '#4d9161', पीला: '#d3a83c', पीली: '#d3a83c', नारंगी: '#da8946', गुलाबी: '#cf7299', सुनहरा: '#c7a05b', काला: '#353d4d', सफ़ेद: '#e7e9e6',
+  laal: '#c84b54', neela: '#4379c8', hara: '#4d9161', peela: '#d3a83c', gulabi: '#cf7299',
 };
 const COUNT_WORDS: [RegExp, number][] = [
-  [/(?:\b(?:two|pair of)\b|দুটি|দুই|दो)(?:\s+\S+)?\s*$/iu, 2],
-  [/(?:\bthree\b|তিনটি|তিন|तीन)(?:\s+\S+)?\s*$/iu, 3],
-  [/(?:\bfour\b|চারটি|চার|चार)(?:\s+\S+)?\s*$/iu, 4],
+  [/(?:\b(?:two|pair of)\b|দুটি|দুইটা|দুই|दो|do)(?:\s+\S+)?\s*$/iu, 2],
+  [/(?:\bthree\b|তিনটি|তিনটা|তিন|तीन|teen)(?:\s+\S+)?\s*$/iu, 3],
+  [/(?:\bfour\b|চারটি|চারটা|চার|चार|chaar)(?:\s+\S+)?\s*$/iu, 4],
 ];
 interface DetectedSubject { subject: string; index: number; count: number; accent?: string }
 function detectSceneSubjects(caption: string): DetectedSubject[] {
@@ -334,6 +404,7 @@ function detectSceneSubjects(caption: string): DetectedSubject[] {
       const before = caption.slice(Math.max(0, index - 42), index);
       // "by/on/at the sea" names the setting, not a wave subject.
       if (entry.subject === 'ocean wave' && /^(sea|ocean)$/i.test(match[0]) && /\b(?:by|at|near)\s+(?:the\s+)?$/i.test(before)) continue;
+      if (entry.subject === 'sun' && /sunrise|sunset/i.test(match[0])) continue;
       const count = COUNT_WORDS.find(([countRx]) => countRx.test(before))?.[1] ?? 1;
       const colorWord = Object.keys(COLOR_WORDS).find(word =>
         new RegExp(`(^|\\s)${word}(\\s+\\S+){0,2}\\s*$`, 'iu').test(before.trimEnd() + ' ') ||
@@ -344,21 +415,42 @@ function detectSceneSubjects(caption: string): DetectedSubject[] {
   return found.sort((a, b) => a.index - b.index).map(({ span: _span, ...rest }) => rest);
 }
 function detectVariant(caption: string): VectorSceneVariant {
-  if (/\b(night|midnight|moonlight)\b|রাতে|রাত|রাত্রি|रात/iu.test(caption)) return 'night';
-  if (/\b(monsoon|rain|raining|storm|thunder)\b|বর্ষা|বৃষ্টি|ঝড়|बारिश|तूफान/iu.test(caption)) return 'monsoon';
-  if (/\b(sunset|sunrise|dusk|dawn|evening)\b|সূর্যাস্ত|সূর্যোদয়|সন্ধ্যা|ভোর|शाम|सुबह/iu.test(caption)) return 'sunset';
+  if (/\b(night|midnight|moonlight)\b|রাতে|রাত|রাত্রি|रात में|रात|raat/iu.test(caption)) return 'night';
+  if (/\b(monsoon|rain|raining|storm|thunder|flood|flooding)\b|বর্ষা|বৃষ্টি|ঝড়|বন্যা|बारिश|तूफान|बाढ़|baarish|baadh/iu.test(caption)) return 'monsoon';
+  if (/\b(sunset|sunrise|dusk|dawn|evening)\b|সূর্যাস্ত|সূর্যোদয়|সন্ধ্যায়|সন্ধ্যা|ভোর|शाम को|शाम|सुबह|shaam/iu.test(caption)) return 'sunset';
   if (/\b(festive|festival|celebration)\b|উৎসব|ঈদ|পূজা|त्योहार/iu.test(caption)) return 'festive';
   if (/\bminimal(ist)?\b/iu.test(caption)) return 'minimal';
   return 'day';
 }
 function detectBackground(caption: string, subjects: string[], variant: VectorSceneVariant): { kind: VectorBackgroundKind; explicit: boolean } {
   if (/\b(space|orbit|orbital|planet|stars?)\b|মহাকাশ|अंतरिक्ष/iu.test(caption) || subjects.includes('satellite') && subjects.includes('rocket')) return { kind: 'space', explicit: true };
-  if (/\b(sea|ocean|coast|beach|shore)\b|সমুদ্র|উপকূল|समुद्र/iu.test(caption) || subjects.includes('ocean wave')) return { kind: 'sea', explicit: true };
-  if (/\b(city|urban|town)\b|শহর|নগর|शहर/iu.test(caption) || subjects.includes('city skyline')) return { kind: 'city', explicit: true };
-  if (/\b(farm|field|fields|crop|crops)\b|মাঠ|খেত|खेत/iu.test(caption) || subjects.includes('farm')) return { kind: 'field', explicit: true };
+  if (/\b(sea|ocean|coast|beach|shore)\b|সমুদ্রে|সমুদ্র|উপকূল|समुद्र में|समुद्र|samundar/iu.test(caption) || subjects.includes('ocean wave') || subjects.includes('whale') || subjects.includes('fishing boat')) return { kind: 'sea', explicit: true };
+  if (/\b(city|urban|town)\b|শহরে|শহর|নগর|शहर में|शहर|sheher/iu.test(caption) || subjects.includes('city skyline') || subjects.includes('bazaar') || subjects.includes('crowd')) return { kind: 'city', explicit: true };
+  if (/\b(farm|field|fields|crop|crops|savanna|jungle|village)\b|মাঠে|মাঠ|খেত|গ্রামে|গ্রাম|जंगल|गाँव में|गाँव|खेत|gaon/iu.test(caption) || subjects.includes('farm') || subjects.includes('rice paddy') || subjects.includes('tea garden')) return { kind: 'field', explicit: true };
   if (variant === 'night') return { kind: 'night', explicit: true };
   if (/\b(village|forest|mountain|river|garden|park)\b|গ্রাম|বন|পাহাড়|নদী/iu.test(caption)) return { kind: 'sky', explicit: true };
   return { kind: 'sky', explicit: false };
+}
+function clarityBoost(production: PulseVectorForgeProduction, variant: VectorSceneVariant): PulseVectorForgeProduction {
+  const boosted = recolorProduction(production, variant === 'day' ? 'minimal' : variant);
+  const lift = (hex: string) => {
+    if (!/^#[\da-f]{6}$/i.test(hex)) return hex;
+    const n = parseInt(hex.slice(1), 16);
+    const ch = (v: number) => Math.round(v + (255 - v) * 0.22).toString(16).padStart(2, '0');
+    return '#' + ch(n >> 16 & 255) + ch(n >> 8 & 255) + ch(n & 255);
+  };
+  const paths = boosted.graphic.paths.map(path => {
+    const copy = structuredClone(path);
+    if (copy.fill && copy.fill !== 'none') copy.fill = lift(copy.fill);
+    if (copy.gradient && 'stops' in copy.gradient) copy.gradient.stops = copy.gradient.stops.map(st => ({ ...st, color: lift(st.color) }));
+    else if (copy.gradient) { copy.gradient.from = lift(copy.gradient.from); copy.gradient.to = lift(copy.gradient.to); }
+    for (const layer of copy.paintStack ?? []) {
+      if (layer.kind === 'fill') layer.color = lift(layer.color);
+      else if (layer.kind === 'gradient' && 'stops' in layer.gradient) layer.gradient.stops = layer.gradient.stops.map(st => ({ ...st, color: lift(st.color) }));
+    }
+    return copy;
+  });
+  return { ...boosted, graphic: { ...boosted.graphic, paths } };
 }
 function recolorProduction(production: PulseVectorForgeProduction, variant: VectorSceneVariant): PulseVectorForgeProduction {
   if (variant === 'day') return production;
@@ -382,8 +474,14 @@ export function directPulseVectorScene(request: PulseVectorForgeRequest): PulseV
   if (!caption || !(request.durationSec > 0)) return null;
   if (UNSUPPORTED_SUBJECTS.test(caption)) return null;
   const detected = detectSceneSubjects(caption);
+  // Concrete subjects outrank setting-implied ones (weather/village words)
+  // when the stage is full, so a named crowd is never crowded out by rain.
+  const settingImplied = new Set(['rain cloud', 'house', 'sun', 'tree', 'city skyline']);
+  const totalCount = detected.reduce((n, d) => n + d.count, 0);
+  const ranked = totalCount <= 4 ? detected
+    : [...detected].sort((a, b) => Number(settingImplied.has(a.subject)) - Number(settingImplied.has(b.subject)));
   const expanded: DetectedSubject[] = [];
-  for (const entry of detected) for (let i = 0; i < entry.count && expanded.length < 4; i++) expanded.push(entry);
+  for (const entry of ranked) for (let i = 0; i < entry.count && expanded.length < 4; i++) expanded.push(entry);
   const variant = detectVariant(caption);
   const background = detectBackground(caption, detected.map(d => d.subject), variant);
   const isScene = expanded.length >= 2 || (expanded.length === 1 && (background.explicit || variant !== 'day'));
@@ -417,9 +515,10 @@ export function directPulseVectorScene(request: PulseVectorForgeRequest): PulseV
     backgroundGraphic: backgroundProduction.graphic,
     subjects: subjects.map(s => ({ subject: s.subject, graphic: s.production.graphic, slot: s.slot })),
   });
-  // In-engine repair: weak contrast gets one stronger variation pass.
-  if (!quality.ok && variant !== 'day' && quality.issues.some(issue => /contrast/.test(issue))) {
-    for (const subject of subjects) subject.production = recolorProduction(subject.production, variant);
+  // Clarity repair: weak separation gets a lightening pass so subjects
+  // read instantly against the background (never a muddy wash-out).
+  if (!quality.ok && quality.issues.some(issue => /contrast/.test(issue))) {
+    for (const subject of subjects) subject.production = clarityBoost(subject.production, variant);
     quality = assessVectorSceneQuality({
       backgroundGraphic: backgroundProduction.graphic,
       subjects: subjects.map(s => ({ subject: s.subject, graphic: s.production.graphic, slot: s.slot })),
@@ -467,4 +566,10 @@ export function pulseVectorSceneElements(
     } satisfies CanvasElement);
   }
   return elements;
+}
+
+/** Subject names PulseCut's scene director uses for script understanding. */
+export function detectSceneSubjectsForDirector(caption: string): string[] {
+  if (UNSUPPORTED_SUBJECTS.test(caption)) return [];
+  return detectSceneSubjects(caption).map(d => d.subject);
 }

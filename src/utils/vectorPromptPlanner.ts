@@ -3,10 +3,13 @@ import {compileVectorForgeDirection,type VectorDrawingDirection,type VectorDrawi
 import type {VectorPath,VectorNode} from './vectorForge';
 import {generatedArtworkFootprint} from './vectorComposition';
 import type {VectorGenerationContract} from './vectorGenerationContract';
+import {animalBuilders} from './vectorAnimals';
+import {peopleBuilders} from './vectorPeople';
+import {worldBuilders} from './vectorUncommonWorld';
 
 // Offline semantic planner. Its procedural component vocabulary is deliberately bounded;
 // unrecognized concepts must fail rather than substitute an unrelated stock illustration.
-type Subject='camera'|'rocket'|'plant'|'clock'|'bulb'|'satellite'|'person'|'tree'|'mountain'|'wave'|'sun'|'cloud'|'city'|'house'|'bridge'|'factory'|'car'|'train'|'boat'|'airplane'|'book'|'smartphone'|'laptop'|'coin'|'chart'|'heart'|'globe'|'gear'|'farm'|'brain'|'shield'|'speech'|'pin'|'magnifier'|'key'|'trophy'|'river';
+type Subject='camera'|'rocket'|'plant'|'clock'|'bulb'|'satellite'|'person'|'tree'|'mountain'|'wave'|'sun'|'cloud'|'city'|'house'|'bridge'|'factory'|'car'|'train'|'boat'|'airplane'|'book'|'smartphone'|'laptop'|'coin'|'chart'|'heart'|'globe'|'gear'|'farm'|'brain'|'shield'|'speech'|'pin'|'magnifier'|'key'|'trophy'|'river'|'elephant'|'giraffe'|'tiger'|'whale'|'eagle'|'fish'|'bee'|'snake'|'cow'|'goat'|'horse'|'monkey'|'camel'|'woman'|'child'|'elderly'|'farmer'|'doctor'|'teacher'|'fisherman'|'worker'|'scientist'|'volcano'|'glacier'|'waterfall'|'desert'|'coral'|'dna'|'atom'|'virus'|'telescope'|'microscope'|'dam'|'windturbine'|'solarpanel'|'oilrig'|'submarine'|'lighthouse'|'balloon'|'drone'|'robot'|'temple'|'pyramid'|'hut'|'rickshaw'|'bullockcart'|'fishingboat'|'teagarden'|'ricepaddy'|'flood'|'drought'|'wildfire'|'earthquake'|'crowd'|'parliament'|'court'|'hospital'|'bazaar'|'vault'|'crash'|'hourglass'|'domino'|'puzzle'|'magnet'|'anchor'|'crown'|'mask'|'scales';
 type Paint=Omit<VectorPath,'name'|'nodes'|'closed'|'contours'|'pathId'|'hidden'|'locked'>;
 type Accent={base:string;light:string;dark:string};
 const colors:Record<string,string>={teal:'#398f91',blue:'#4379c8',red:'#c84b54',green:'#4d9161',purple:'#8c61b7',orange:'#da8946',yellow:'#d3a83c',pink:'#cf7299',black:'#353d4d',white:'#e7e9e6',silver:'#a4b5bd',gold:'#c7a05b'};
@@ -16,12 +19,80 @@ const grad=(from:string,to:string,angle=90)=>({from,to,angle});
 const baseStyle=(fill:string,extra:Partial<Paint>={}):Paint=>({fill,stroke:'none',width:0,...extra});
 type Brief={subject:Subject;accent:Accent;shadow:boolean;modern:boolean;prompt:string;};
 const synonyms:Record<Subject,RegExp>={camera:/\b(camera|photographic camera)\b/i,rocket:/\b(rocket|spaceship|spacecraft)\b/i,plant:/\b(plant|houseplant|potted plant)\b/i,clock:/\b(clock|wall clock)\b/i,bulb:/\b(light bulb|lightbulb|bulb)\b/i,satellite:/\b(satellite|space satellite)\b/i,
- person:/\b(person|human figure|human|figure|man|woman)\b/i,tree:/\btree\b/i,mountain:/\b(mountain|mountains|mountain peak)\b/i,wave:/\b(ocean wave|sea wave|waves|wave|ocean)\b/i,sun:/\bsun\b/i,cloud:/\b(rain cloud|rainy cloud|storm cloud|cloud with rain)\b/i,
+ person:/\b(person|human figure|human|figure)\b/i,tree:/\btree\b/i,mountain:/\b(mountain|mountains|mountain peak)\b/i,wave:/\b(ocean wave|sea wave|waves|wave|ocean)\b/i,sun:/\bsun\b/i,cloud:/\b(rain cloud|rainy cloud|storm cloud|cloud with rain)\b/i,
  city:/\b(city skyline|skyline|cityscape|city|buildings|building)\b/i,house:/\b(house|home|cottage)\b/i,bridge:/\bbridge\b/i,factory:/\bfactory\b/i,car:/\b(car|automobile|vehicle)\b/i,train:/\b(train|locomotive)\b/i,
  boat:/\b(boat|sailboat|yacht)\b/i,airplane:/\b(airplane|aeroplane|aircraft|plane|jet)\b/i,book:/\bbook\b/i,smartphone:/\b(smartphone|mobile phone|cellphone|phone)\b/i,laptop:/\b(laptop|notebook computer|computer)\b/i,
  coin:/\b(coins|coin|money)\b/i,chart:/\b(bar chart|bar graph|chart|graph)\b/i,heart:/\bheart\b/i,globe:/\b(globe|planet earth|earth|world)\b/i,gear:/\b(gears|gear|cogwheel|cog)\b/i,
  farm:/\b(farm|farmland|farmhouse|barn)\b/i,brain:/\bbrain\b/i,shield:/\b(shield|crest shield)\b/i,speech:/\b(speech bubble|chat bubble|speech balloon)\b/i,
- pin:/\b(map pin|location pin|map marker)\b/i,magnifier:/\b(magnifying glass|magnifier)\b/i,key:/\b(key|door key)\b/i,trophy:/\b(trophy|cup trophy|winner cup)\b/i,river:/\b(river|stream)\b/i};
+ pin:/\b(map pin|location pin|map marker)\b/i,magnifier:/\b(magnifying glass|magnifier)\b/i,key:/\b(key|door key)\b/i,trophy:/\b(trophy|cup trophy|winner cup)\b/i,river:/\b(river|stream)\b/i,
+ elephant:/\b(elephant|elephants)\b/i,
+ giraffe:/\b(giraffe|giraffes)\b/i,
+ tiger:/\b(tiger|tigers)\b/i,
+ whale:/\b(whale|whales)\b/i,
+ eagle:/\b(eagle|eagles)\b/i,
+ fish:/\b(fish|fishes)\b/i,
+ bee:/\b(bee|bees|honeybee)\b/i,
+ snake:/\b(snake|snakes|cobra)\b/i,
+ cow:/\b(cow|cows|cattle)\b/i,
+ goat:/\b(goat|goats)\b/i,
+ horse:/\b(horse|horses)\b/i,
+ monkey:/\b(monkey|monkeys)\b/i,
+ camel:/\b(camel|camels)\b/i,
+ woman:/\b(woman|women|lady)\b/i,
+ child:/\b(child|children|kid|boy|girl)\b/i,
+ elderly:/\b(elderly|elderly person|old man|old woman|senior)\b/i,
+ farmer:/\b(farmer|farmers)\b/i,
+ doctor:/\b(doctor|doctors|physician)\b/i,
+ teacher:/\b(teacher|teachers)\b/i,
+ fisherman:/\b(fisherman|fishermen|fisher)\b/i,
+ worker:/\b(worker|workers|labourer|laborer)\b/i,
+ scientist:/\b(scientist|scientists|researcher)\b/i,
+ volcano:/\b(volcano|volcanoes|volcanic eruption)\b/i,
+ glacier:/\b(glacier|glaciers|iceberg)\b/i,
+ waterfall:/\b(waterfall|waterfalls)\b/i,
+ desert:/\b(desert|deserts|dunes)\b/i,
+ coral:/\b(coral|coral reef|reef)\b/i,
+ dna:/\b(dna|dna helix|double helix)\b/i,
+ atom:/\b(atom|atoms|atomic)\b/i,
+ virus:/\b(virus|viruses|bacteria|germ)\b/i,
+ telescope:/\b(telescope|telescopes)\b/i,
+ microscope:/\b(microscope|microscopes)\b/i,
+ dam:/\b(dam|dams|hydroelectric dam)\b/i,
+ windturbine:/\b(wind turbine|wind turbines|windmill)\b/i,
+ solarpanel:/\b(solar panel|solar panels|solar power)\b/i,
+ oilrig:/\b(oil rig|oil rigs|oil platform)\b/i,
+ submarine:/\b(submarine|submarines)\b/i,
+ lighthouse:/\b(lighthouse|lighthouses)\b/i,
+ balloon:/\b(balloon|hot air balloon|hot-air balloon|balloons)\b/i,
+ drone:/\b(drone|drones)\b/i,
+ robot:/\b(robot|robots)\b/i,
+ temple:/\b(temple|temples|ancient temple|ruins)\b/i,
+ pyramid:/\b(pyramid|pyramids)\b/i,
+ hut:/\b(hut|huts|village hut|thatched hut)\b/i,
+ rickshaw:/\b(rickshaw|rickshaws|auto rickshaw)\b/i,
+ bullockcart:/\b(bullock cart|bullock carts|ox cart)\b/i,
+ fishingboat:/\b(fishing boat|fishing boats)\b/i,
+ teagarden:/\b(tea garden|tea gardens|tea plantation)\b/i,
+ ricepaddy:/\b(rice paddy|rice paddies|paddy field)\b/i,
+ flood:/\b(flood|floods|flooded village|flooding)\b/i,
+ drought:/\b(drought|droughts|cracked earth|dry land)\b/i,
+ wildfire:/\b(wildfire|wildfires|forest fire)\b/i,
+ earthquake:/\b(earthquake|earthquakes)\b/i,
+ crowd:/\b(crowd|crowds|protest crowd|protesters)\b/i,
+ parliament:/\b(parliament|parliament building)\b/i,
+ court:/\b(court|courtroom|gavel|courthouse)\b/i,
+ hospital:/\b(hospital|hospitals)\b/i,
+ bazaar:/\b(bazaar|bazaars|market|markets)\b/i,
+ vault:/\b(vault|bank vault|vaults)\b/i,
+ crash:/\b(crash|stock crash|market crash|crashing chart)\b/i,
+ hourglass:/\b(hourglass|hourglasses|sand timer)\b/i,
+ domino:/\b(domino|dominoes|domino effect)\b/i,
+ puzzle:/\b(puzzle|puzzle piece|jigsaw)\b/i,
+ magnet:/\b(magnet|magnets)\b/i,
+ anchor:/\b(anchor|anchors)\b/i,
+ crown:/\b(crown|crowns)\b/i,
+ mask:/\b(mask|masks)\b/i,
+ scales:/\b(scales|balance scales|weighing scales|justice scales)\b/i};
 // Grammar covers subject, palette, style and background. Some detailed named features
 // are inherent in a subject, but unsupported residual clauses are not silently accepted.
 const words=new Set('a an the create make draw design render illustration graphic vector polished professional detailed high quality high-end realistic smooth clean modern vintage retro large big small tall of in with on and style colored colour color transparent background no text editable parts individually all soft shadow without shadows isolated standalone'.split(' '));
@@ -62,15 +133,85 @@ const details:Record<Subject,string[]>={
  magnifier:'magnifying glass magnifier lens handle search searching zoom rim reflection'.split(' '),
  key:'key door golden ring bow teeth tooth shaft unlock lock'.split(' '),
  trophy:'trophy cup winner winning award champion gold handles handle stem base star laurel'.split(' '),
- river:'river stream water banks bank flowing flow reeds reed stones stone trees tree hills hill bridge'.split(' ')
+ river:'river stream water banks bank flowing flow reeds reed stones stone trees tree hills hill bridge'.split(' '),
+ elephant:'elephant illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ giraffe:'giraffe illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ tiger:'tiger illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ whale:'whale illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ eagle:'eagle illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ fish:'fish illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ bee:'bee illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ snake:'snake illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ cow:'cow illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ goat:'goat illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ horse:'horse illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ monkey:'monkey illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ camel:'camel illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ woman:'woman illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ child:'child illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ elderly:'elderly illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ farmer:'farmer illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ doctor:'doctor illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ teacher:'teacher illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ fisherman:'fisherman illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ worker:'worker illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ scientist:'scientist illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ volcano:'volcano illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ glacier:'glacier illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ waterfall:'waterfall illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ desert:'desert illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ coral:'coral illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ dna:'dna illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ atom:'atom illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ virus:'virus illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ telescope:'telescope illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ microscope:'microscope illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ dam:'dam illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ windturbine:'wind turbine illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ solarpanel:'solar panel illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ oilrig:'oil rig illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ submarine:'submarine illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ lighthouse:'lighthouse illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ balloon:'balloon illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ drone:'drone illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ robot:'robot illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ temple:'temple illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ pyramid:'pyramid illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ hut:'hut illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ rickshaw:'rickshaw illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ bullockcart:'bullock cart illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ fishingboat:'fishing boat illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ teagarden:'tea garden illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ ricepaddy:'rice paddy illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ flood:'flood illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ drought:'drought illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ wildfire:'wildfire illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ earthquake:'earthquake illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ crowd:'crowd illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ parliament:'parliament illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ court:'court illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ hospital:'hospital illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ bazaar:'bazaar illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ vault:'vault illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ crash:'crash illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ hourglass:'hourglass illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ domino:'domino illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ puzzle:'puzzle illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ magnet:'magnet illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ anchor:'anchor illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ crown:'crown illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ mask:'mask illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ scales:'scales illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' ')
 };
 export function interpretVectorPrompt(prompt:string):Brief{
  if(typeof prompt!=='string'||!prompt.trim()||prompt.length>500)throw Error('Enter a short illustration prompt.');
  const normalized=prompt.normalize('NFKC').toLowerCase().replace(/[–—]/g,'-');
  if(/[^a-z0-9#\s.,!?;:'’()-]/i.test(normalized))throw Error('Offline prompt grammar currently accepts English text only.');
  let matched=(Object.keys(synonyms) as Subject[]).filter(s=>synonyms[s].test(normalized));
+ if(matched.length===2&&matched.includes('satellite')&&matched.includes('solarpanel'))matched=['satellite'];
+ if(matched.length===2&&matched.includes('fishingboat')&&matched.includes('boat'))matched=['fishingboat'];
  if(matched.length===2&&matched.includes('bridge')&&matched.includes('river')&&/\bbridge\b[^.]*\b(?:over|across)\b[^.]*\briver\b/.test(normalized))matched=['bridge'];
- if(matched.length!==1)throw Error('Choose a supported subject: camera, rocket, potted plant, clock, light bulb, satellite, person, tree, mountain, ocean wave, sun, rain cloud, city skyline, house, bridge, factory, car, train, boat, airplane, book, smartphone, laptop, coin, bar chart, heart, globe, gear, farm, brain, shield, speech bubble, map pin, magnifying glass, key, trophy or river.');
+ if(matched.length!==1)throw Error('Choose a supported subject (105 families incl. animals, people, uncommon documentary subjects); unsupported subjects are never substituted.');
  const subject=matched[0];
  // Do not silently ignore explicit exclusions or arbitrary style requests.
  const residual=normalized.replace(/\b(?:no text|transparent background|without (?:a )?shadow|no shadows?)\b/g,'');
@@ -84,7 +225,7 @@ export function interpretVectorPrompt(prompt:string):Brief{
  const check=residual.replace(/#[0-9a-f]{6}\b/g,'').match(/[a-z]+(?:-[a-z]+)?|\d+/g)??[];
  const unsupported=check.filter(w=>!allowed.has(w));
  if(unsupported.length)throw Error('Unsupported prompt detail: '+[...new Set(unsupported)].slice(0,5).join(', ')+'. No substitute drawing was generated.');
- const defaults:Record<Subject,string>={camera:colors.teal,rocket:colors.red,plant:colors.green,clock:colors.blue,bulb:colors.gold,satellite:colors.blue,person:colors.teal,tree:colors.green,mountain:colors.blue,wave:colors.blue,sun:colors.yellow,cloud:colors.blue,city:colors.blue,house:colors.red,bridge:colors.teal,factory:colors.orange,car:colors.red,train:colors.blue,boat:colors.teal,airplane:colors.blue,book:colors.purple,smartphone:colors.teal,laptop:colors.blue,coin:colors.gold,chart:colors.green,heart:colors.red,globe:colors.blue,gear:colors.teal,farm:colors.green,brain:colors.pink,shield:colors.blue,speech:colors.teal,pin:colors.red,magnifier:colors.blue,key:colors.gold,trophy:colors.gold,river:colors.blue};
+ const defaults:Record<Subject,string>={camera:colors.teal,rocket:colors.red,plant:colors.green,clock:colors.blue,bulb:colors.gold,satellite:colors.blue,person:colors.teal,tree:colors.green,mountain:colors.blue,wave:colors.blue,sun:colors.yellow,cloud:colors.blue,city:colors.blue,house:colors.red,bridge:colors.teal,factory:colors.orange,car:colors.red,train:colors.blue,boat:colors.teal,airplane:colors.blue,book:colors.purple,smartphone:colors.teal,laptop:colors.blue,coin:colors.gold,chart:colors.green,heart:colors.red,globe:colors.blue,gear:colors.teal,farm:colors.green,brain:colors.pink,shield:colors.blue,speech:colors.teal,pin:colors.red,magnifier:colors.blue,key:colors.gold,trophy:colors.gold,river:colors.blue,elephant:colors.blue,giraffe:colors.orange,tiger:colors.orange,whale:colors.blue,eagle:colors.orange,fish:colors.teal,bee:colors.yellow,snake:colors.green,cow:colors.red,goat:colors.orange,horse:colors.orange,monkey:colors.green,camel:colors.orange,woman:colors.pink,child:colors.yellow,elderly:colors.purple,farmer:colors.green,doctor:colors.teal,teacher:colors.purple,fisherman:colors.blue,worker:colors.orange,scientist:colors.teal,volcano:colors.red,glacier:colors.blue,waterfall:colors.blue,desert:colors.orange,coral:colors.pink,dna:colors.purple,atom:colors.blue,virus:colors.green,telescope:colors.purple,microscope:colors.teal,dam:colors.blue,windturbine:colors.teal,solarpanel:colors.blue,oilrig:colors.orange,submarine:colors.yellow,lighthouse:colors.red,balloon:colors.red,drone:colors.teal,robot:colors.silver,temple:colors.orange,pyramid:colors.gold,hut:colors.green,rickshaw:colors.yellow,bullockcart:colors.orange,fishingboat:colors.teal,teagarden:colors.green,ricepaddy:colors.green,flood:colors.blue,drought:colors.orange,wildfire:colors.red,earthquake:colors.orange,crowd:colors.red,parliament:colors.blue,court:colors.purple,hospital:colors.teal,bazaar:colors.orange,vault:colors.gold,crash:colors.red,hourglass:colors.gold,domino:colors.purple,puzzle:colors.teal,magnet:colors.red,anchor:colors.blue,crown:colors.gold,mask:colors.purple,scales:colors.gold};
  return {subject,accent:palette(selected[0]??defaults[subject]),shadow:!/(?:without (?:a )?shadow|no shadows?)/.test(normalized),modern:/\bmodern\b/.test(normalized),prompt:prompt.trim()};
 }
 class Drawing {
@@ -189,7 +330,7 @@ function gradeStyle(name:string,style:Paint,area:number):Paint{
  if(area>150000&&!/glass|window|screen|sky|cloud|water|face|disc|panel|field|ground|hill|sea/i.test(name))
   stack.push({kind:'pattern',opacity:.07,pattern:{type:'dots',size:30,angle:0,weight:20,foreground:'#ffffff',background:'none'}});
  if(area>2600&&style.stroke==='none')
-  stack.push({kind:'stroke',stroke:mix(baseColor,'#0e2233',.45),width:2.4,strokeStyle:{opacity:.38,join:'round'}});
+  stack.push({kind:'stroke',stroke:mix(baseColor,'#0e2233',.55),width:3.2,strokeStyle:{opacity:.52,join:'round'}});
  return {...style,fill:'none',gradient:undefined,stroke:'none',width:0,paintStack:stack};
 }
 /** Apply grading layers to every command in a drawing, in place. */
@@ -1221,7 +1362,7 @@ function detailLayers(d:Drawing){
  }
 }
 
-const composers={camera,rocket,plant,clock,bulb,satellite,person,tree,mountain,wave,sun,cloud,city,house,bridge,factory,car,train,boat,airplane,book,smartphone,laptop,coin,chart,heart,globe,gear,farm,brain,shield,speech,pin,magnifier,key,trophy,river};
+const composers={camera,rocket,plant,clock,bulb,satellite,person,tree,mountain,wave,sun,cloud,city,house,bridge,factory,car,train,boat,airplane,book,smartphone,laptop,coin,chart,heart,globe,gear,farm,brain,shield,speech,pin,magnifier,key,trophy,river,...animalBuilders,...peopleBuilders,...worldBuilders} as Record<Subject,(d:Drawing)=>VectorGenerationContract['parts']>;
 
 /** Named animatable layer groups: one group per requirement part (longest
  * name match wins), so motion can move/parallax whole parts smoothly. */
@@ -1407,9 +1548,9 @@ export function planVectorBackground(kind:VectorBackgroundKind,variant:VectorSce
  }
  d.oval('bg-contact-shadow','Background depth / contact shadow',260,918,480,54,'#0c1e2a',{appearance:{opacity:.16}});
  const gradeColor=v==='night'?'#1c2f5c':v==='sunset'?'#e87a3c':v==='monsoon'?'#5d7a94':v==='festive'?'#e8a94e':v==='minimal'?'#ffffff':'#fff2cc';
- const gradeOpacity=v==='night'?.26:v==='sunset'?.24:v==='monsoon'?.2:v==='festive'?.16:v==='minimal'?.1:.12;
+ const gradeOpacity=v==='night'?.2:v==='sunset'?.18:v==='monsoon'?.15:v==='festive'?.12:v==='minimal'?.08:.09; // clarity: grade clarifies, never washes out
  d.box('bg-grade','Background grade / '+v+' overlay',0,0,1000,1000,0,'#ffffff',{fill:'none',paintStack:[{kind:'gradient',gradient:{kind:'linear',angle:95,stops:[{offset:0,color:gradeColor,opacity:gradeOpacity},{offset:.55,color:gradeColor,opacity:gradeOpacity*.45},{offset:1,color:gradeColor,opacity:0}]}}]});
- d.box('bg-vignette','Background grade / vignette',0,0,1000,1000,0,'#ffffff',{fill:'none',paintStack:[{kind:'gradient',gradient:{kind:'radial',centerX:50,centerY:46,radius:78,stops:[{offset:0,color:'#0a1626',opacity:0},{offset:.62,color:'#0a1626',opacity:0},{offset:1,color:'#0a1626',opacity:.34}]}}]});
+ d.box('bg-vignette','Background grade / vignette',0,0,1000,1000,0,'#ffffff',{fill:'none',paintStack:[{kind:'gradient',gradient:{kind:'radial',centerX:50,centerY:46,radius:78,stops:[{offset:0,color:'#0a1626',opacity:0},{offset:.62,color:'#0a1626',opacity:0},{offset:1,color:'#0a1626',opacity:.24}]}}]});
  applyGradingLayers(d);
  const parts:VectorGenerationContract['parts'][number][]=[{name:'Background sky',minPaths:1},...(kind==='space'||options.celestial===false?[]:[{name:'Background celestial',minPaths:1}])];
  if(kind==='space')parts.push({name:'Background stars',minPaths:3},{name:'Background land',minPaths:2});
@@ -1463,9 +1604,9 @@ export function applyVectorSceneVariant(graphic:import('./vectorForge').VectorGr
  }
  return {...graphic,paths};
 }
-const skySubjects=new Set(['sun','rain cloud','airplane','satellite','rocket']);
-const waterSubjects=new Set(['boat','ocean wave']);
-const wideSubjects=new Set(['city skyline','mountain','bridge','train','factory','globe','farm','river']);
+const skySubjects=new Set(['sun','rain cloud','airplane','satellite','rocket','balloon','drone','eagle','bee']);
+const waterSubjects=new Set(['boat','ocean wave','whale','fish','fishingboat','submarine','coral']);
+const wideSubjects=new Set(['city skyline','mountain','bridge','train','factory','globe','farm','river','volcano','glacier','desert','dam','parliament','bazaar','crowd','ricepaddy','teagarden','flood','wildfire','earthquake','elephant','giraffe','whale','hospital','temple','pyramid']);
 export const vectorSubjectZone=(subject:string):'sky'|'main'|'water'=>
  skySubjects.has(subject)?'sky':waterSubjects.has(subject)?'water':'main';
 /** Automatic composition: background + subjects staged by zone with placement,
@@ -1491,7 +1632,7 @@ export function composeVectorScenePlan(input:{
   const total=weights.reduce((n,w)=>n+w,0),usable=97-1.5*(row.length-1);
   const widths=row.map((plan,i)=>{
    const depth=row.length>1&&i%2===0?0.86:1;
-   return Math.min(maxHeight*depth*(wideSubjects.has(plan.subject)?1.12:1),(usable*weights[i]/total)*1.5*depth);
+   return Math.min(maxHeight*depth*(wideSubjects.has(plan.subject)?1.12:1),(usable*weights[i]/total)*1.32*depth);
   });
   const firstCenter=widths[0]/2+1,lastCenter=99-widths[widths.length-1]/2;
   row.forEach((plan,i)=>{
@@ -1514,7 +1655,7 @@ export function composeVectorScenePlan(input:{
    const oy=Math.max(0,Math.min(a.y+a.height,b.y+b.height)-Math.max(a.y,b.y));
    worst=Math.max(worst,(ox*oy)/Math.min(a.width*a.height,b.width*b.height));
   }
-  if(worst<=0.58)break;
+  if(worst<=0.38)break; // clarity: subjects must not bury each other
   for(const plan of plans){
    const cx=plan.slot.x+plan.slot.width/2,bottom=plan.slot.y+plan.slot.height;
    plan.slot.width=Number((plan.slot.width*.88).toFixed(2));
@@ -1572,7 +1713,7 @@ export function assessVectorSceneQuality(scene:{
   ]).filter(f=>/^#[0-9a-f]{6}$/i.test(f));
   if(!fills.length)continue;
   const separated=fills.filter(f=>Math.abs(luminance(f)-skyLum)>=0.16||skyLums.some(bg=>Math.abs(luminance(f)-bg)>=0.3)).length/fills.length;
-  if(separated<0.3)issues.push(subject.subject+' has too little contrast against the background');
+  if(separated<0.42)issues.push(subject.subject+' has too little contrast against the background');
  }
  return {ok:issues.length===0,issues,totalPaths,maxGraphicPaths};
 }

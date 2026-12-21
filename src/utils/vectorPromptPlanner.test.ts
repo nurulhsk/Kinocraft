@@ -23,7 +23,7 @@ test('semantic colors and shadow toggle affect geometry/paint',()=>{
  assert.ok(!blue.graphic.paths.some(p=>p.pathId==='ground-shadow'));
 });
 test('unsupported subject and qualifiers cannot pass as good-looking substitutes',()=>{
- for(const prompt of ['elephant','camera and rocket','camera on a beach','clock without hands','rocket with unicorn','blue red camera','plant on a white background'])assert.throws(()=>generateOfflineVectorFromPrompt(prompt));
+ for(const prompt of ['unicorn','camera and rocket','camera on a beach','clock without hands','rocket with unicorn','blue red camera','plant on a white background'])assert.throws(()=>generateOfflineVectorFromPrompt(prompt));
 });
 
 test('new subjects are drawn from plain prompts with native editable parts',()=>{
@@ -169,7 +169,7 @@ test('single prompt stages a composed scene with background, slots and variant',
  assert.deepEqual(counted.subjects.map(s=>s.subject),['tree','tree','car']);
  assert.equal(counted.background.kind,'city');
  assert.equal(counted.variant,'night');
- assert.throws(()=>planVectorScenePrompt('an elephant and a house by the sea'));
+ assert.throws(()=>planVectorScenePrompt('a unicorn and a house by the sea')); // Phase 5: elephant supported, unicorn still honest decline
 });
 test('variant recolour is deterministic, coherent and geometry-preserving',()=>{
  const graphic=generateOfflineVectorFromPrompt('a red house').graphic;

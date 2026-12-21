@@ -105,7 +105,8 @@ test('PulseCut stages a full scene from one caption: background, subjects, varia
 });
 test('scene producer declines single subjects without setting and unsupported subjects', () => {
   assert.equal(directPulseVectorScene({ caption: 'A camera records the moment.', durationSec: 5 }), null);
-  assert.equal(directPulseVectorScene({ caption: 'An elephant beside a house and a tree.', durationSec: 5 }), null);
+  assert.ok(directPulseVectorScene({ caption: 'An elephant beside a house and a tree.', durationSec: 5 })); // Phase 5: elephant now supported
+  assert.equal(directPulseVectorScene({ caption: 'A lion beside a house and a tree.', durationSec: 5 }), null);
   assert.equal(directPulseVectorScene({ caption: 'Humanity has forgotten its purpose.', durationSec: 5 }), null);
 });
 test('offline director stages scenes when enabled, unchanged when not', () => {
