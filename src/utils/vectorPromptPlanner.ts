@@ -257,10 +257,10 @@ export function planVectorPrompt(prompt:string):VectorDrawingDirection{
  if(typeof prompt!=='string'||!prompt.trim()||prompt.length>500)throw Error('Enter an illustration prompt of up to 500 characters.');
  // Split only when every segment is a recognized subject; otherwise retain single-object parsing.
  const segments=prompt.split(/\s+(?:and|next to)\s+|\s*,\s*(?:and\s+)?/i).map(p=>p.trim()).filter(Boolean);
- if(segments.length>=3&&segments.length<=4){
-  try{return composeScene(prompt,segments.map(planSingleVectorPrompt),'grid');}catch(e){
-   if(e instanceof Error&&/128 editable path limit/.test(e.message))throw e;
-  }
+ if(segments.length>=3){
+  if(segments.length>4)throw Error('Offline scene planner supports up to four objects; no objects were discarded.');
+  // Do not fall back to a partial scene if one of the requested objects is unsupported.
+  return composeScene(prompt,segments.map(planSingleVectorPrompt),'grid');
  }
  // Parse relations only when both sides independently conform to the subject grammar.
  // Ordinary phrases such as "lens and shutter" keep their original single-object meaning.
