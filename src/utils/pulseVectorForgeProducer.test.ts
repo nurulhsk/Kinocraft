@@ -84,3 +84,37 @@ test('offline director wiring is additive: off by default, layered when enabled'
   const abstractScenes = compileOfflineScenes(abstract, buildOfflinePlans(abstract, 'documentary'), 'documentary', false, { vectorForgeGraphics: true });
   assert.ok(!abstractScenes[0].elements.some(element => element.label.startsWith('Vector Forge /')));
 });
+
+import { directPulseVectorScene, pulseVectorSceneElements } from './pulseVectorForgeProducer';
+test('PulseCut stages a full scene from one caption: background, subjects, variant, staggered layers', () => {
+  const scene = directPulseVectorScene({ caption: 'A boat and a house under storm clouds by the sea', durationSec: 6, accentColor: '#B6DCA0' });
+  assert.ok(scene);
+  assert.equal(scene.background.kind, 'sea');
+  assert.equal(scene.variant, 'monsoon');
+  assert.deepEqual(scene.subjects.map(s => s.subject), ['boat', 'house', 'rain cloud']);
+  assert.equal(scene.quality.ok, true, scene.quality.issues.join('; '));
+  const elements = pulseVectorSceneElements(scene, { x: 5, y: 8, width: 90, height: 84 }, 'scene-x', 1);
+  assert.ok(elements.length >= 10);
+  assert.ok(elements.every(e => e.vectorGraphic && e.imageUrl && e.diagram));
+  assert.ok(new Set(elements.map(e => e.delay)).size > 2, 'background, subjects and parts stagger');
+  // Background layers sit behind subject layers.
+  const bgZ = Math.max(...elements.filter(e => e.label.includes('Background')).map(e => e.zIndex));
+  const subjectZ = Math.min(...elements.filter(e => !e.label.includes('Background')).map(e => e.zIndex));
+  assert.ok(bgZ < subjectZ);
+  assert.deepEqual(directPulseVectorScene({ caption: 'A boat and a house under storm clouds by the sea', durationSec: 6, accentColor: '#B6DCA0' }), scene);
+});
+test('scene producer declines single subjects without setting and unsupported subjects', () => {
+  assert.equal(directPulseVectorScene({ caption: 'A camera records the moment.', durationSec: 5 }), null);
+  assert.equal(directPulseVectorScene({ caption: 'An elephant beside a house and a tree.', durationSec: 5 }), null);
+  assert.equal(directPulseVectorScene({ caption: 'Humanity has forgotten its purpose.', durationSec: 5 }), null);
+});
+test('offline director stages scenes when enabled, unchanged when not', () => {
+  const blueprints = [{ index: 0, caption: 'Boats and houses face the storm by the sea.', durationSec: 6, sceneSeed: 3, headline: 'Storm' }] as unknown as Parameters<typeof buildOfflinePlans>[0];
+  const plans = buildOfflinePlans(blueprints, 'documentary');
+  const plain = compileOfflineScenes(blueprints, plans, 'documentary', false);
+  assert.ok(!plain[0].elements.some(element => element.label.startsWith('Vector Forge /')));
+  const directed = compileOfflineScenes(blueprints, plans, 'documentary', false, { vectorForgeGraphics: true });
+  const layers = directed[0].elements.filter(element => element.label.startsWith('Vector Forge /'));
+  assert.ok(layers.length >= 8);
+  assert.ok(layers.some(element => element.label.includes('Background')));
+});

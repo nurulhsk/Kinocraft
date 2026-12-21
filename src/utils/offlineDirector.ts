@@ -2,7 +2,7 @@ import type { CanvasElement, Scene, VoiceoverVisualStyle } from '../types/studio
 import type { SceneSegmentBlueprint } from './voiceoverEngine';
 import type { SmartDirectedScenePlan } from './smartDirectorEngine';
 import { autoScoreSceneFoley } from './kinetiFoley';
-import { directPulseVectorGraphic, pulseVectorForgeElements } from './pulseVectorForgeProducer';
+import { directPulseVectorGraphic, directPulseVectorScene, pulseVectorForgeElements, pulseVectorSceneElements } from './pulseVectorForgeProducer';
 
 // Only literal transcript facts are used. No guessed numerical datasets or semantic API calls.
 const themes = {
@@ -102,10 +102,19 @@ export function compileOfflineScenes(blueprints: readonly SceneSegmentBlueprint[
       // supported subject, Vector Forge draws a layered illustrated graphic and
       // each directed part becomes its own animatable scene layer. Otherwise the
       // existing topic-icon treatment stands, unchanged.
-      const production = options.vectorForgeGraphics
+      // A caption naming a composable scene (multiple subjects, or a subject
+      // in a setting/mood) is staged as background + composed subjects;
+      // otherwise the single directed graphic below stands.
+      const sceneProduction = options.vectorForgeGraphics
+        ? directPulseVectorScene({caption:plan.caption,durationSec:bp.durationSec,accentColor:theme.accent})
+        : null;
+      const production = !sceneProduction && options.vectorForgeGraphics
         ? directPulseVectorGraphic({caption:plan.caption,durationSec:bp.durationSec,accentColor:theme.accent})
         : null;
-      if (production) {
+      if (sceneProduction) {
+        elements.push(...pulseVectorSceneElements(sceneProduction,{x:flip?5:40,y:14,width:55,height:72},id,elements.length));
+        add('heading','Narration excerpt',flip?65:7,23,28,52,{text:clip(plan.caption,100),fontSize:32,animation:'slide-up',delay:late});
+      } else if (production) {
         elements.push(...pulseVectorForgeElements(production,{x:flip?5:61,y:18,width:34,height:58},id,elements.length));
         add('heading','Narration excerpt',flip?45:7,23,48,52,{text:clip(plan.caption,100),fontSize:34,animation:'slide-up',delay:late});
       } else {
