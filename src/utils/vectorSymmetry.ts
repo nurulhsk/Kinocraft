@@ -1,3 +1,4 @@
+import {MAX_VECTOR_PATHS} from './vectorLimits';
 import {validateVectorGraphic,vectorContours,type VectorGraphic,type VectorNode,type VectorPath} from './vectorForge';
 import {transformVectorPath,type TransformPoint} from './vectorTransform';
 
@@ -74,7 +75,7 @@ export function cloneVectorSymmetry(graphic:VectorGraphic,index:number,symmetry:
       return result.graphic.paths[0];
     };
   }else throw new Error('Unsupported vector symmetry.');
-  if(graphic.paths.length+count>40)throw new Error('Symmetry would exceed the 40-path drawing limit.');
+  if(graphic.paths.length+count>MAX_VECTOR_PATHS)throw new Error('Symmetry would exceed the 80-path drawing limit.');
   for(let i=1;i<=count;i++){
     const clone=makeClone(i);
     const name=`${source.name.slice(0,80)} · ${symmetry.kind==='reflect'?'Reflection':`Sector ${i+1}`}`;

@@ -1,3 +1,4 @@
+import {MAX_VECTOR_PATHS} from './vectorLimits';
 import {unpackNativeSvgGradients} from './vectorSvgNativeGradient';
 import {decodeNativeSvgGroups} from './vectorSvgGroups';
 import {unpackNativeSvgClipStacks} from './vectorSvgNativeClipStack';
@@ -124,7 +125,7 @@ function pathNodes(d:string):Subpath[]{
   if(op==='M'){
    [x,y]=position();p={nodes:[{x,y}],closed:false};paths.push(p);
    command=relative?'l':'L';prev='M';lastQ=undefined;
-   if(paths.length>40)return fail('Too many contours.');
+   if(paths.length>MAX_VECTOR_PATHS)return fail('Too many contours.');
    continue;
   }
   if(!p||p.closed)return fail('Start each contour with M.');
@@ -511,7 +512,7 @@ export function importSvgToVectorGraphic(svg:string,title='Imported SVG'):Vector
      fill:c.closed?resolveCurrentColor(paint.fill,currentColor):'none',gradientId:c.closed?paint.gradientId:undefined,...(c.closed&&paint.fillOpacity!==undefined?{fillOpacity:paint.fillOpacity}:{}),...(c.closed&&paint.strokeBelowFill?{strokeBelowFill:true}:{}),stroke:resolveCurrentColor(paint.stroke,currentColor),
      width:strokeWidth,strokeStyle,nodes,clipId,elementId:a.id,...(appearance?{appearance}:{}),...(stack?{paintStack:stack.paints}:{}),...(paint.fillRule?{fillRule:paint.fillRule}:{})};
     if(compound&&parts.length){rings.push(nodes);continue;}
-    if(paths.length>=40)return fail('A drawing cannot exceed 40 editable paths.');
+    if(paths.length>=MAX_VECTOR_PATHS)return fail('A drawing cannot exceed 80 editable paths.');
     paths.push(attrs);parts.push(attrs);
    }
    if(compound&&parts.length)parts[0].contours=rings;

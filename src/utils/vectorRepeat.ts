@@ -1,3 +1,4 @@
+import {MAX_VECTOR_PATHS} from './vectorLimits';
 import {isVectorClipLinked} from './vectorClip';
 import {validateVectorGraphic,type VectorGraphic,type VectorNode,type VectorPath} from './vectorForge';
 import {vectorGeometryBounds} from './vectorLayout';
@@ -23,7 +24,7 @@ export function previewVectorRepeat(graphic:VectorGraphic,pathIndex:number,grid:
     grid.rows>40||grid.columns>40||!validStep(grid.columnStep)||!validStep(grid.rowStep))return fail('Enter valid grid dimensions, spacing, rotation and positive scale.');
  const count=grid.rows*grid.columns-1;
  if(count<1)return fail('A repeat needs at least 2 cells.');
- if(graphic.paths.length+count>40)return fail('This repeat would exceed the 40-path limit.');
+ if(graphic.paths.length+count>MAX_VECTOR_PATHS)return fail('This repeat would exceed the 80-path limit.');
  const bounds=vectorGeometryBounds(source);
  if(!bounds)return fail('Finish drawing the selected path before repeating.');
  const [px,py]=grid.pivot??[(bounds.left+bounds.right)/2,(bounds.top+bounds.bottom)/2];

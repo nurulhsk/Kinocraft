@@ -49,9 +49,9 @@ test('any out-of-bounds output aborts atomically, and document limit includes or
   const initial=JSON.stringify(graphic);
   const edge:VectorGraphic={...graphic,paths:[{...path,nodes:[{x:900,y:970,out:[910,975]},{x:925,y:960},{x:920,y:970}]}]};
   assert.throws(()=>clone(edge,0,{kind:'radial',pivot:[950,970],sectors:4}),/outside the artboard/);
-  const crowded={...graphic,paths:Array.from({length:39},()=>path)};
-  assert.equal(clone(crowded,0,{kind:'reflect',axis:[[500,0],[500,1000]]}).graphic.paths.length,40);
-  assert.throws(()=>clone(crowded,0,{kind:'radial',pivot:[500,500],sectors:3}),/40-path/);
+  const crowded={...graphic,paths:Array.from({length:79},()=>path)};
+  assert.equal(clone(crowded,0,{kind:'reflect',axis:[[500,0],[500,1000]]}).graphic.paths.length,80);
+  assert.throws(()=>clone(crowded,0,{kind:'radial',pivot:[500,500],sectors:3}),/80-path/);
   assert.throws(()=>clone(graphic,0,{kind:'reflect',axis:[[500,500],[500,500]]}),/distinct/);
   assert.throws(()=>clone(graphic,0,{kind:'radial',pivot:[500,500],sectors:2.5}),/sectors/);
   const handle={...graphic,paths:[{...path,nodes:[{...path.nodes[0],out:[2000,0] as [number,number]},...path.nodes.slice(1)]}]};

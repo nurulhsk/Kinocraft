@@ -1,3 +1,4 @@
+import {MAX_VECTOR_PATHS} from '../utils/vectorLimits';
 import {generateOfflineVectorFromPrompt} from '../utils/vectorPromptPlanner';
 import {VectorCanvasBackdropControls} from './VectorCanvasBackdropControls';
 import {vectorCanvasBackdropFill,DEFAULT_VECTOR_CUSTOM_BACKDROP,type VectorCanvasBackdrop} from '../utils/vectorCanvasBackdrop';
@@ -967,7 +968,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
               <summary className="cursor-pointer">Offset flat outline</summary>
               <label className="block mt-2">Outline offset <input type="number" className={field} value={offsetDistance} onChange={e=>setOffsetDistance(e.target.value)}/></label>
               <p className="text-xs text-white/65 my-2">Positive expands; negative insets. The original is kept.</p>
-              <button type="button" className={button} disabled={!offsetDistance.trim()||graphic.paths.length>=40} onClick={()=>pathAction(()=>{
+              <button type="button" className={button} disabled={!offsetDistance.trim()||graphic.paths.length>=MAX_VECTOR_PATHS} onClick={()=>pathAction(()=>{
                 const nodes=offsetVectorPolygon(path.nodes,Number(offsetDistance),{join:'miter',miterLimit:4});
                 const next={...path,name:(path.name+' · offset').slice(0,100),nodes};
                 validateVectorGraphic({...graphic,paths:[...graphic.paths,next]});

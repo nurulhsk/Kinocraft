@@ -55,9 +55,9 @@ test('caps at 20 paths per fragment, 40 per drawing, and 256 KiB including UTF-8
  assert.throws(()=>parseVectorPathClipboard(payload(Array(21).fill(body))),/1–20/);
  assert.throws(()=>parseVectorPathClipboard('a'.repeat(VECTOR_PATH_CLIPBOARD_MAX_BYTES+1)),/256 KiB/);
  assert.throws(()=>parseVectorPathClipboard('ব'.repeat(VECTOR_PATH_CLIPBOARD_MAX_BYTES/2)),/256 KiB/);
- const atCapacity={title:'Full',paths:Array(40).fill(body)};
- assert.throws(()=>appendVectorPathClipboard(atCapacity,serializeVectorPathClipboard(drawing,[0])),/40 paths/);
- assert.equal(atCapacity.paths.length,40);
+ const atCapacity={title:'Full',paths:Array(80).fill(body)};
+ assert.throws(()=>appendVectorPathClipboard(atCapacity,serializeVectorPathClipboard(drawing,[0])),/80 paths/);
+ assert.equal(atCapacity.paths.length,80);
 });
 
 test('compound contour, gradient alpha and stroke settings survive an editable fragment and paste',()=>{

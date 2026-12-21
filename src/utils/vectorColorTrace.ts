@@ -1,3 +1,4 @@
+import {MAX_VECTOR_PATHS} from './vectorLimits';
 import {MAX_VECTOR_COMPOUND_NODES,MAX_VECTOR_CONTOURS,validateVectorGraphic,type VectorGraphic,type VectorNode,type VectorPath} from './vectorForge';
 import {TRACE_MAX_EDGE,traceVectorInk} from './vectorInkTrace';
 
@@ -135,7 +136,7 @@ export function traceFlatVectorColors(pixels:ColorTracePixels,options:ColorTrace
    const contours=[o.nodes,...o.holes];
    if(contours.length>MAX_VECTOR_CONTOURS||contours.reduce((n,loop)=>n+loop.length,0)>MAX_VECTOR_COMPOUND_NODES)
     throw Error('A color region exceeds the editable compound-path limit. Try a simpler logo or more simplification.');
-   if(paths.length>=40)throw Error('This needs more than 40 editable color regions. Try fewer colors or a simpler logo.');
+   if(paths.length>=MAX_VECTOR_PATHS)throw Error('This needs more than 80 editable color regions. Try fewer colors or a simpler logo.');
    paths.push({name:`${color} · region ${j+1}`,closed:true,fill:color,stroke:'none',width:0,nodes:o.nodes,
     ...(contours.length>1?{contours:o.holes,fillRule:'evenodd' as const}:{})});
   }

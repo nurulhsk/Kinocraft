@@ -1,3 +1,4 @@
+import {MAX_VECTOR_PATHS} from './vectorLimits';
 import {isVectorNativeClipSourceId,validateVectorClips,type VectorClip} from './vectorClip';
 import {pathData,type VectorFillRule,type VectorPath} from './vectorForge';
 
@@ -43,7 +44,7 @@ export function resolveSvgClips(paths:VectorPath[],refs:readonly (string|undefin
      return fail('Native clip source geometry does not match the clip definition.');
     }
    }else{
-    if(paths.length>=40)return fail('The drawing and clipping sources exceed 40 editable paths.');
+    if(paths.length>=MAX_VECTOR_PATHS)return fail('The drawing and clipping sources exceed 80 editable paths.');
     source=paths.length;paths.push(definition.path);
    }
    sources.set(id,source);

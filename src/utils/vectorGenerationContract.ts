@@ -1,3 +1,4 @@
+import {MAX_VECTOR_PATHS} from './vectorLimits';
 import { generatedArtworkFootprint } from './vectorComposition';
 import { editableVectorGradient } from './vectorGradient';
 import { visibleVectorPaint } from './vectorPaintExtent';
@@ -32,7 +33,7 @@ export function freezeVectorGenerationContract(input:VectorGenerationContract):R
     if(names.has(key))throw Error('Required vector part names must be distinct.');
     names.add(key);
     const minPaths=part.minPaths??1,minSpan=part.minSpan??18;
-    if(!Number.isInteger(minPaths)||minPaths<1||minPaths>40||!coordinate(minSpan)||minSpan<=0)
+    if(!Number.isInteger(minPaths)||minPaths<1||minPaths>MAX_VECTOR_PATHS||!coordinate(minSpan)||minSpan<=0)
       throw Error('Invalid required vector part geometry limits.');
     const region=part.region;
     if(region&&(![region.left,region.top,region.right,region.bottom].every(coordinate)||region.left>=region.right||region.top>=region.bottom))
@@ -42,7 +43,7 @@ export function freezeVectorGenerationContract(input:VectorGenerationContract):R
     return Object.freeze({name,minPaths,minSpan,...(region?{region:Object.freeze({...region})}:{}),
       ...(part.colors?{colors:Object.freeze([...new Set<string>(part.colors.map((c:string)=>c.toLowerCase()))])}:{})});
   });
-  if(parts.reduce((n,part)=>n+(part.minPaths??1),0)>40)throw Error('Required editable parts exceed the drawing path budget.');
+  if(parts.reduce((n,part)=>n+(part.minPaths??1),0)>MAX_VECTOR_PATHS)throw Error('Required editable parts exceed the drawing path budget.');
   return Object.freeze({parts:Object.freeze(parts)});
 }
 

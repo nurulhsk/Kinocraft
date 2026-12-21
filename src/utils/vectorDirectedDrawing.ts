@@ -1,3 +1,4 @@
+import {MAX_VECTOR_PATHS} from './vectorLimits';
 import { assertGeneratedArtwork, generatedArtworkFootprint } from './vectorComposition';
 import { createKinoVectorDocument,type KinoVectorDocument } from './vectorForgeDocument';
 import { makeVectorPrimitive,type VectorPrimitiveSpec } from './vectorPrimitives';
@@ -154,8 +155,8 @@ export function vectorDirectionManifest(direction:VectorDrawingDirection,graphic
 
 /** Pure execution of a PulseCut drawing direction: no AI calls, network, templates or random output. */
 export function compileVectorForgeDirection(direction:VectorDrawingDirection):KinoVectorDocument{
- if(!direction||direction.version!==1||!Array.isArray(direction.commands)||direction.commands.length<1||direction.commands.length>40)
-  throw Error('Expected a version 1 drawing direction with 1–40 editable commands.');
+ if(!direction||direction.version!==1||!Array.isArray(direction.commands)||direction.commands.length<1||direction.commands.length>MAX_VECTOR_PATHS)
+  throw Error('Expected a version 1 drawing direction with 1–80 editable commands.');
  freezeVectorPartDirections(direction);
  const paths=direction.commands.map((command,index)=>{
   try{

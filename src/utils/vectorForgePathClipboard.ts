@@ -57,7 +57,7 @@ export function appendVectorPathClipboard(current:VectorGraphic|undefined,text:s
  const fragment=parseVectorPathClipboard(text);
  const firstNewIndex=current?.paths.length??0;
  if(firstNewIndex+fragment.paths.length>MAX_DRAWING_PATHS)
-  throw Error('A drawing can hold up to 40 paths. Copy fewer paths or open an empty drawing.');
+  throw Error('A drawing can hold up to 80 paths. Copy fewer paths or open an empty drawing.');
  // Incoming paths are new validated copies. Leave the destination's existing path entries untouched.
  const paths=[...(current?.paths??[]),...fragment.paths];
  const clips=validateVectorClips([...(current?.clips??[]),...(fragment.clips??[]).map(c=>({...c,target:c.target+firstNewIndex,source:c.source+firstNewIndex}))],paths);

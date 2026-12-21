@@ -1,3 +1,4 @@
+import {MAX_VECTOR_PATHS} from './vectorLimits';
 import {validateVectorGraphic,type VectorGraphic,type VectorPath} from './vectorForge';
 
 export const KINOVECTOR_FORMAT='kinocraft.vector-forge';
@@ -34,7 +35,7 @@ function checkGraphic(value:unknown):VectorGraphic{
  if(row.clips!==undefined){
   for(const clip of array(row.clips,0,40,'SVG clip links'))object(clip,['target','source','rule'],'SVG clip link');
  }
- const paths=array(row.paths,1,40,'drawing paths');
+ const paths=array(row.paths,1,MAX_VECTOR_PATHS,'drawing paths');
  const strokeFlags=paths.map(raw=>{
   const p=object(raw,['name','closed','fill','stroke','width','nodes','gradient','strokeStyle','contours','fillRule','appearance','shadow','glow','paintStack','cornerRadius','innerShadow','pathId','hidden','locked'],'path');
   const rings=[array(p.nodes,2,48,'path points'),...(p.contours===undefined?[]:array(p.contours,1,7,'path contours').map(ring=>array(ring,3,48,'contour points')))];

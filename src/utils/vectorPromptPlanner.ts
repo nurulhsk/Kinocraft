@@ -1,3 +1,4 @@
+import {MAX_VECTOR_PATHS} from './vectorLimits';
 import {compileVectorForgeDirection,type VectorDrawingDirection,type VectorDrawingInstruction} from './vectorDirectedDrawing';
 import type {VectorPath,VectorNode} from './vectorForge';
 import {generatedArtworkFootprint} from './vectorComposition';
@@ -845,7 +846,7 @@ const slotsFor=(relation:string):[Slot,Slot]=>{
  * Keep the existing native document budget until the editor supports larger drawings. */
 function composeTwo(prompt:string,left:VectorDrawingDirection,right:VectorDrawingDirection,relation:string):VectorDrawingDirection{
  const directions=[left,right];
- if(directions.reduce((n,d)=>n+d.commands.length,0)>40)throw Error('This scene exceeds the current 40 editable path limit; no detail was discarded. Generate the objects separately.');
+ if(directions.reduce((n,d)=>n+d.commands.length,0)>MAX_VECTOR_PATHS)throw Error('This scene exceeds the current 80 editable path limit; no detail was discarded. Generate the objects separately.');
  const commands:VectorDrawingInstruction[]=[],parts:VectorGenerationContract['parts'][number][]=[],groups:NonNullable<VectorDrawingDirection['groups']>=[];
  directions.forEach((dir,i)=>{
   const slot=slotsFor(relation)[i],original=compileVectorForgeDirection(dir).graphic,extent=generatedArtworkFootprint(original);
@@ -892,7 +893,7 @@ export function generateOfflineVectorFromPrompt(prompt:string){
 
 /** ---- Phase 3: staged scene composition (background + composed subjects) ----
  * A scene is a composition of independently directed graphics: one background
- * plus 1–4 subjects, each within the existing 40-path editable budget, each
+ * plus 1–4 subjects, each within the existing 80-path editable budget, each
  * part addressable/animatable. The engine composes, varies and quality-checks
  * by itself from a single prompt/caption — no human help at generation time. */
 export type VectorSceneVariant='day'|'night'|'sunset'|'monsoon'|'festive'|'minimal';
@@ -1078,7 +1079,7 @@ export function assessVectorSceneQuality(scene:{
  const graphics=[scene.backgroundGraphic,...scene.subjects.map(s=>s.graphic)];
  const totalPaths=graphics.reduce((n,g)=>n+g.paths.length,0);
  const maxGraphicPaths=Math.max(...graphics.map(g=>g.paths.length));
- if(maxGraphicPaths>40)issues.push('a graphic exceeds the 40-path editable budget');
+ if(maxGraphicPaths>MAX_VECTOR_PATHS)issues.push('a graphic exceeds the 80-path editable budget');
  if(totalPaths>140)issues.push('scene path total '+totalPaths+' exceeds the 140 performance budget');
  const ids=new Set<string>();
  for(const [index,graphic] of graphics.entries())
