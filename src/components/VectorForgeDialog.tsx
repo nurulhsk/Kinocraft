@@ -474,7 +474,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
     setCanvasTool(tool);
   }
   const shape=useVectorDragShape({
-    mode: !busy&&!svgPending&&(graphic?.paths.length??0)<40?shapeMode:null,
+    mode: !busy&&!svgPending&&(graphic?.paths.length??0)<MAX_VECTOR_PATHS?shapeMode:null,
     snapStart:(p,event)=>{const [x,y]=snapPoint([p.x,p.y],event.altKey);return {x,y};},
     onAdd:added=>{
       setJoinChoice('');
@@ -509,7 +509,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
     onSelect:ids=>{if(graphic)setMarqueeSelection({source:graphic,ids});},
   });
   const pencil=useVectorPencil({
-    enabled:pencilTool&&!busy&&!svgPending&&(graphic?.paths.length??0)<40,
+    enabled:pencilTool&&!busy&&!svgPending&&(graphic?.paths.length??0)<MAX_VECTOR_PATHS,
     onExit:()=>setCanvasTool('edit'),
     onAdd:added=>{
       setJoinChoice('');

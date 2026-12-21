@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {generateOfflineVectorFromPrompt,planVectorPrompt} from './vectorPromptPlanner';
+import {generateOfflineVectorFromPrompt,planVectorPrompt,vectorLayerCount} from './vectorPromptPlanner';
 import {vectorSvg} from './vectorForge';
 import {transformVectorPath} from './vectorTransform';
 const inputs=['A polished vintage teal camera with rounded metal body and layered optical lens, transparent background, no text','A red rocket with flame and porthole','A green potted plant with ceramic pot','A modern blue wall clock with hands and markers'];
@@ -43,7 +43,7 @@ test('composes two objects with independent palette, identity, geometry and grou
  const prompt='A gold light bulb to the left of a blue satellite';
  const g=generateOfflineVectorFromPrompt(prompt).graphic;
  assert.equal(g.groups?.length,2);
- assert.ok(g.paths.length<=40);
+ assert.ok(g.paths.length<=80);
  assert.equal(new Set(g.paths.map(p=>p.pathId)).size,g.paths.length);
  assert.ok(center(g,'object-1')[0]<center(g,'object-2')[0]);
  assert.ok(g.paths.some(p=>p.pathId?.startsWith('obj1-')&&p.name.includes('Bulb glass')));
@@ -61,7 +61,7 @@ test('respects right, above, below, and repeated subject instances',()=>{
  assert.ok(g.paths.some(p=>p.pathId?.startsWith('obj2-')));
 });
 test('never discards paths to force an over-budget scene',()=>{
- assert.throws(()=>generateOfflineVectorFromPrompt('a red rocket next to a teal camera'),/40 editable path limit/);
+ assert.throws(()=>generateOfflineVectorFromPrompt('a red rocket next to a teal camera'),/80 editable path limit/);
  assert.throws(()=>generateOfflineVectorFromPrompt('a gold light bulb left of a blue satellite above a plant'));
 });
 
@@ -74,7 +74,9 @@ const newFamilies:[string,string][]=[
 ];
 for(const [subject,part] of newFamilies)test('offline family: '+subject,()=>{
  const prompt='a '+subject,direction=planVectorPrompt(prompt),result=generateOfflineVectorFromPrompt(prompt);
- assert.ok(result.graphic.paths.length>=14&&result.graphic.paths.length<=20,result.graphic.paths.length+' paths');
+ assert.ok(result.graphic.paths.length>=20&&result.graphic.paths.length<=50,result.graphic.paths.length+' paths');
+ assert.ok(vectorLayerCount(result.graphic)>=40,'grading layers '+vectorLayerCount(result.graphic));
+ assert.ok((result.graphic.groups?.length??0)>=2,'named layer groups');
  assert.equal(new Set(result.graphic.paths.map(p=>p.pathId)).size,result.graphic.paths.length);
  assert.deepEqual(result,generateOfflineVectorFromPrompt(prompt));
  assert.ok(vectorSvg(result.graphic).includes('<path'));
@@ -111,12 +113,12 @@ test('new families keep honest rejection of unsupported prompts',()=>{
 test('composes two new families within the path budget',()=>{
  const g=generateOfflineVectorFromPrompt('a green tree next to a red house').graphic;
  assert.equal(g.groups?.length,2);
- assert.ok(g.paths.length<=40);
+ assert.ok(g.paths.length<=80);
  assert.equal(new Set(g.paths.map(p=>p.pathId)).size,g.paths.length);
  assert.ok(g.paths.some(p=>p.pathId?.startsWith('obj1-')&&p.name.includes('Canopy')));
  assert.ok(g.paths.some(p=>p.pathId?.startsWith('obj2-')&&p.name.includes('Roof')));
  assert.deepEqual(g,generateOfflineVectorFromPrompt('a green tree next to a red house').graphic);
- assert.throws(()=>generateOfflineVectorFromPrompt('a person next to a teal camera'),/40 editable path limit/);
+ assert.throws(()=>generateOfflineVectorFromPrompt('a person next to a teal camera'),/80 editable path limit/);
 });
 
 const phase3Families:[string,string][]=[
@@ -125,7 +127,9 @@ const phase3Families:[string,string][]=[
 ];
 for(const [subject,part] of phase3Families)test('phase3 family: '+subject,()=>{
  const prompt='a '+subject,direction=planVectorPrompt(prompt),result=generateOfflineVectorFromPrompt(prompt);
- assert.ok(result.graphic.paths.length>=14&&result.graphic.paths.length<=20,result.graphic.paths.length+' paths');
+ assert.ok(result.graphic.paths.length>=20&&result.graphic.paths.length<=50,result.graphic.paths.length+' paths');
+ assert.ok(vectorLayerCount(result.graphic)>=40,'grading layers '+vectorLayerCount(result.graphic));
+ assert.ok((result.graphic.groups?.length??0)>=2,'named layer groups');
  assert.equal(new Set(result.graphic.paths.map(p=>p.pathId)).size,result.graphic.paths.length);
  assert.deepEqual(result,generateOfflineVectorFromPrompt(prompt));
  assert.ok((direction.requirements?.parts.length??0)>=2);
@@ -147,7 +151,7 @@ test('scene backgrounds compile within budget for every kind and variant',()=>{
   for(const variant of ['day','night','sunset','monsoon','festive','minimal'] as const){
    const direction=planVectorBackground(kind,variant);
    const graphic=compileVectorForgeDirection(direction).graphic;
-   assert.ok(graphic.paths.length>=5&&graphic.paths.length<=24,kind+'/'+variant+' '+graphic.paths.length);
+   assert.ok(graphic.paths.length>=12&&graphic.paths.length<=36,kind+'/'+variant+' '+graphic.paths.length);
    assert.equal(new Set(graphic.paths.map(p=>p.pathId)).size,graphic.paths.length);
   }
 });
@@ -186,7 +190,7 @@ test('scene quality self-check passes composed scenes and flags broken ones',()=
   backgroundGraphic:compileVectorForgeDirection(plan.background.direction).graphic,
   subjects:plan.subjects.map(s=>({subject:s.subject,graphic:applyVectorSceneVariant(compileVectorForgeDirection(s.direction).graphic,'monsoon'),slot:s.slot}))});
  assert.equal(quality.ok,true,quality.issues.join('; '));
- assert.ok(quality.maxGraphicPaths<=40&&quality.totalPaths<=140);
+ assert.ok(quality.maxGraphicPaths<=80&&quality.totalPaths<=300);
  const broken=assessVectorSceneQuality({
   backgroundGraphic:compileVectorForgeDirection(plan.background.direction).graphic,
   subjects:[{subject:'boat',graphic:compileVectorForgeDirection(plan.subjects[0].direction).graphic,slot:{x:90,y:90,width:40,height:40}}]});

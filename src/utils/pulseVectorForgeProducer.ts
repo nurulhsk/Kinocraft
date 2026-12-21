@@ -119,6 +119,8 @@ function animationFor(name: string, role: VectorPartRole, index: number, count: 
     if (/rain/.test(key)) return { ...base, kind: 'fall', delaySec: 0, loop: 'bob' };
     if (/cloud|stars|bunting/.test(key)) return { ...base, kind: 'fade', delaySec: 0, loop: 'sway' };
     if (/celestial/.test(key)) return { ...base, kind: 'fade', delaySec: 0, loop: 'shimmer' };
+    if (/grade/.test(key)) return { ...base, kind: 'fade', delaySec: 0, loop: 'shimmer' };
+    if (/depth/.test(key)) return { ...base, kind: 'fade', delaySec: 0, loop: 'sway' };
     return { ...base, kind: 'fade', delaySec: 0 };
   }
   if (role === 'shadow') return { ...base, kind: 'fade', delaySec: 0 };
@@ -141,6 +143,12 @@ function paletteOfPaths(paths: readonly VectorPath[]): string[] {
     if (path.gradient && 'stops' in path.gradient) for (const stop of path.gradient.stops) add(stop.color);
     else if (path.gradient) { add(path.gradient.from); add(path.gradient.to); }
     add(path.stroke);
+    for (const layer of path.paintStack ?? []) {
+      if (layer.kind === 'fill') add(layer.color);
+      else if (layer.kind === 'stroke') add(layer.stroke);
+      else if (layer.kind === 'gradient' && 'stops' in layer.gradient)
+        add(layer.gradient.stops[Math.floor(layer.gradient.stops.length / 2)]?.color);
+    }
   }
   return colors;
 }
@@ -432,7 +440,8 @@ export function pulseVectorSceneElements(
   idPrefix: string,
   baseZIndex: number,
 ): CanvasElement[] {
-  const elements = pulseVectorForgeElements(scene.background.production, box, `${idPrefix}-bg`, baseZIndex);
+  const elements = pulseVectorForgeElements(scene.background.production, box, `${idPrefix}-bg`, baseZIndex)
+    .filter(element => element.label !== 'Vector Forge / Background grade');
   scene.subjects.forEach((subject, index) => {
     const slotBox = {
       x: box.x + (subject.slot.x / 100) * box.width,
@@ -443,5 +452,19 @@ export function pulseVectorSceneElements(
     elements.push(...pulseVectorForgeElements(
       subject.production, slotBox, `${idPrefix}-s${index}`, baseZIndex + 10 + index * 10));
   });
+  // Coherent scene grade: the variant overlay + vignette sit above every
+  // subject as their own animatable layer, not baked into the background.
+  const gradePaths = scene.background.production.graphic.paths
+    .filter(path => path.name.startsWith('Background grade'));
+  if (gradePaths.length) {
+    const gradeGraphic: VectorGraphic = { title: 'Scene grade', paths: gradePaths };
+    elements.push({
+      id: `${idPrefix}-grade`, type: 'image', label: 'Vector Forge / Scene grade',
+      x: box.x, y: box.y, width: box.width, height: box.height,
+      color: '#F4F6F8', fontSize: 30, opacity: 1, animation: 'fade', easing: 'ease-out',
+      animDuration: 0.8, delay: 0, loopAnimation: 'shimmer', zIndex: baseZIndex + 90,
+      vectorGraphic: gradeGraphic, imageUrl: vectorDataUrl(gradeGraphic), diagram: true,
+    } satisfies CanvasElement);
+  }
   return elements;
 }

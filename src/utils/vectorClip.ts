@@ -69,7 +69,7 @@ export function remapVectorClips(graphic:ClippedVectorGraphic,oldIndices:readonl
 
 /** Shared declarative plan for SVG in React preview and serialized SVG export. */
 export const vectorNativeClipSourceId=(index:number)=>'forge-clip-source-'+index;
-export const isVectorNativeClipSourceId=(id:string)=>/^forge-clip-source-(?:[0-9]|[1-3][0-9])$/.test(id);
+export const isVectorNativeClipSourceId=(id:string)=>/^forge-clip-source-(?:[0-9]|[1-7][0-9])$/.test(id);
 
 export function vectorClipPlan(graphic:ClippedVectorGraphic,prefix:string,toPathData:(p:VectorPath)=>string,nativeSourceIds=false):ClipPlan{
  if(!/^[A-Za-z][A-Za-z0-9_-]{0,80}$/.test(prefix))throw Error('Invalid vector clip SVG ID prefix.');

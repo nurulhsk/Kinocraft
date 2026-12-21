@@ -46,7 +46,7 @@ test('fails closed on unsupported topology, clipping and oversized input',()=>{
   assert.throws(()=>importSvgToVectorGraphic(wrap('<path d="'+d+'"/>')));
  }
  assert.throws(()=>importSvgToVectorGraphic(wrap('<rect transform="rotate(10)" width="10" height="10"/>')),/outside/);
- assert.throws(()=>importSvgToVectorGraphic(wrap('<rect width="10" height="10"/>'.repeat(41))),/40/);
+ assert.throws(()=>importSvgToVectorGraphic(wrap('<rect width="10" height="10"/>'.repeat(81))),/80/);
  assert.throws(()=>importSvgToVectorGraphic(' '.repeat(250001)),/250 KB/);
 });
 test('preserves a two-anchor closed cubic loop with a De Casteljau split',()=>{
@@ -312,7 +312,7 @@ test('local use references resolve forward, retain local gradient fills and cann
   '<defs><rect id="a" width="10" height="10"/><rect id="a" width="20" height="20"/></defs><use href="#a"/>',
   '<defs><rect id="a" width="10" height="10"/></defs><use xlink:href="#a"/>',
   '<defs><rect id="a" width="10" height="10"/></defs><use href="#a" stroke="url(https://example.org/x)"/>',
-  '<defs><rect id="a" width="10" height="10"/></defs>'+('<use href="#a"/>'.repeat(41)),
+  '<defs><rect id="a" width="10" height="10"/></defs>'+('<use href="#a"/>'.repeat(81)),
  ])assert.throws(()=>importSvgToVectorGraphic(wrap(xml)));
 });
 

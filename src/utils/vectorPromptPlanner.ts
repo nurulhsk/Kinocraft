@@ -107,11 +107,110 @@ class Drawing {
  }
  shadow(x:number,y:number,w:number,h:number){
   if(this.brief.shadow){
-   this.oval('ground-shadow','Ground shadow',x,y,w,h,'#152e3b',{appearance:{opacity:.08}});
-   this.oval('ground-shadow-inner','Ground shadow / core',x+w*.12,y+h*.24,w*.76,h*.52,'#152e3b',{appearance:{opacity:.14}});
+   this.oval('ground-shadow','Ground shadow',x-w*.06,y-h*.18,w*1.12,h*1.36,'#152e3b',{appearance:{opacity:.06}});
+   this.oval('ground-shadow-inner','Ground shadow / core',x+w*.08,y+h*.16,w*.84,h*.68,'#152e3b',{appearance:{opacity:.13}});
+   this.oval('ground-shadow-contact','Ground shadow / contact',x+w*.22,y+h*.34,w*.56,h*.34,'#0c1e2a',{appearance:{opacity:.2}});
   }
  }
 }
+
+/** ---- Phase 4: deep grading layers ----
+ * Owner review: quality was too thin, too few layers. Every substantial
+ * filled path now carries a paint-stack of grading layers — multi-stop base
+ * gradient, form shade, rim light, subtle texture on large forms and an edge
+ * stroke — all under one consistent light direction (upper-right, angle 115),
+ * so later motion can sweep light / stagger reveals smoothly. Paint-stack
+ * layers are editable in Vector Forge like any other paint; the path itself
+ * stays one named, addressable layer. Overlay paths (highlight/shade/glow…)
+ * only get richer gradient stops, never a second grading pass. */
+const LIGHT_ANGLE=115;
+const isHex=(c:unknown):c is string=>typeof c==='string'&&/^#[0-9a-f]{6}$/i.test(c);
+type GradStop={offset:number;color:string;opacity?:number;easing?:'smooth'};
+const deepStops=(from:string,to:string):GradStop[]=>[
+ {offset:0,color:mix(from,'#ffffff',.3),easing:'smooth'},
+ {offset:.26,color:from,easing:'smooth'},
+ {offset:.54,color:mix(from,to,.5),easing:'smooth'},
+ {offset:.82,color:to,easing:'smooth'},
+ {offset:1,color:mix(to,'#0e2233',.32)}];
+const flatStops=(fill:string):GradStop[]=>[
+ {offset:0,color:mix(fill,'#ffffff',.46),easing:'smooth'},
+ {offset:.3,color:mix(fill,'#ffffff',.16),easing:'smooth'},
+ {offset:.58,color:fill,easing:'smooth'},
+ {offset:.84,color:mix(fill,'#0e2233',.2),easing:'smooth'},
+ {offset:1,color:mix(fill,'#0e2233',.42)}];
+function enrichGradient(g:NonNullable<Paint['gradient']>):NonNullable<Paint['gradient']>{
+ if(!('stops' in g))return {kind:'linear',angle:g.angle,stops:deepStops(g.from,g.to)};
+ if(g.stops.length>=5)return g;
+ const first=g.stops[0],last=g.stops[g.stops.length-1];
+ const stops:GradStop[]=[
+  {offset:0,color:mix(first.color,'#ffffff',.26),...(first.opacity!==undefined?{opacity:first.opacity}:{}),easing:'smooth'},
+  ...g.stops.map(stop=>({offset:.14+stop.offset*.72,color:stop.color,...(stop.opacity!==undefined?{opacity:stop.opacity}:{}),easing:'smooth' as const})),
+  {offset:1,color:mix(last.color,'#0e2233',.3),...(last.opacity!==undefined?{opacity:last.opacity}:{})}];
+ return g.kind==='radial'?{kind:'radial',centerX:g.centerX,centerY:g.centerY,radius:g.radius,stops}:{kind:'linear',angle:g.angle,stops};
+}
+const commandBox=(command:VectorDrawingInstruction):[number,number]=>{
+ if(command.kind==='primitive')return [command.shape.width,command.shape.height];
+ const xs=command.path.nodes.map(n=>n.x),ys=command.path.nodes.map(n=>n.y);
+ return [Math.max(...xs)-Math.min(...xs),Math.max(...ys)-Math.min(...ys)];
+};
+const OVERLAY_NAME=/shadow|glow|highlight|glint|reflection|shade|foam|sparkle|stripe|silhouette|haze|vignette|grade/i;
+function gradeStyle(name:string,style:Paint,area:number):Paint{
+ if(/^Background sky/.test(name)||/cloud/i.test(name))return style.gradient?{...style,gradient:enrichGradient(style.gradient)}:style;
+ const opacity=style.appearance?.opacity??1;
+ const overlay=OVERLAY_NAME.test(name)||opacity<.85;
+ if(style.paintStack){
+  const stack=style.paintStack.map(entry=>entry.kind==='gradient'?{...entry,gradient:enrichGradient(entry.gradient)}:entry);
+  if(!overlay&&stack.length<=4){
+   const first=stack.find(e=>e.kind==='gradient');
+   const baseColor=first&&first.kind==='gradient'?('stops' in first.gradient?first.gradient.stops[Math.floor(first.gradient.stops.length/2)].color:first.gradient.from):'#5d7a94';
+   stack.push({kind:'gradient',gradient:{kind:'linear',angle:LIGHT_ANGLE,stops:[
+    {offset:0,color:'#0e2233',opacity:0},{offset:.55,color:'#0e2233',opacity:0},{offset:1,color:'#0e2233',opacity:.26}]}});
+   stack.push({kind:'gradient',gradient:{kind:'linear',angle:LIGHT_ANGLE,stops:[
+    {offset:0,color:'#ffffff',opacity:.42},{offset:.36,color:'#ffffff',opacity:0},{offset:1,color:'#ffffff',opacity:0}]}});
+  }
+  return {...style,paintStack:stack.slice(0,6)};
+ }
+ if(style.gradient&&overlay)return {...style,gradient:enrichGradient(style.gradient)};
+ if(overlay||!isHex(style.fill))return style;
+ const baseColor=style.gradient?('stops' in style.gradient
+  ?style.gradient.stops[Math.floor(style.gradient.stops.length/2)].color
+  :mix(style.gradient.from,style.gradient.to,.5)):style.fill;
+ const stack:NonNullable<Paint['paintStack']>=[
+  {kind:'gradient',gradient:style.gradient?enrichGradient(style.gradient)
+   :{kind:'linear',angle:LIGHT_ANGLE,stops:flatStops(style.fill)}},
+  {kind:'gradient',gradient:{kind:'linear',angle:LIGHT_ANGLE,stops:[
+   {offset:0,color:'#0e2233',opacity:0},{offset:.52,color:'#0e2233',opacity:0,easing:'smooth'},
+   {offset:.84,color:mix(baseColor,'#0e2233',.55),opacity:.2,easing:'smooth'},
+   {offset:1,color:'#0a1a28',opacity:.34}]}},
+  {kind:'gradient',gradient:{kind:'linear',angle:LIGHT_ANGLE,stops:[
+   {offset:0,color:'#ffffff',opacity:.5,easing:'smooth'},{offset:.3,color:'#ffffff',opacity:.14,easing:'smooth'},
+   {offset:.55,color:'#ffffff',opacity:0},{offset:1,color:'#ffffff',opacity:0}]}},
+ ];
+ if(area>150000&&!/glass|window|screen|sky|cloud|water|face|disc|panel|field|ground|hill|sea/i.test(name))
+  stack.push({kind:'pattern',opacity:.07,pattern:{type:'dots',size:30,angle:0,weight:20,foreground:'#ffffff',background:'none'}});
+ if(area>2600&&style.stroke==='none')
+  stack.push({kind:'stroke',stroke:mix(baseColor,'#0e2233',.45),width:2.4,strokeStyle:{opacity:.38,join:'round'}});
+ return {...style,fill:'none',gradient:undefined,stroke:'none',width:0,paintStack:stack};
+}
+/** Apply grading layers to every command in a drawing, in place. */
+function applyGradingLayers(d:Drawing){
+ for(const command of d.commands){
+  const [w,h]=commandBox(command),area=w*h;
+  if(command.kind==='primitive'){
+   if(command.shape.kind==='ellipse'||command.shape.kind==='rectangle')
+    command.style=gradeStyle(command.name,command.style,area);
+  }else if(command.path.closed){
+   const {name,nodes,closed,contours,fillRule,pathId,...style}=command.path;
+   command.path={name,nodes,closed,...(contours?{contours}:{}),...(fillRule?{fillRule}:{}),
+    ...(pathId?{pathId}:{}),...gradeStyle(name,style as Paint,area)};
+  }
+ }
+}
+/** Count of visible paint/grading layers in a graphic (paths + paint stacks). */
+export function vectorLayerCount(graphic:{paths:readonly {paintStack?:readonly unknown[]}[]}):number{
+ return graphic.paths.reduce((n,p)=>n+(p.paintStack?.length??1),0);
+}
+
 function camera(d:Drawing):VectorGenerationContract['parts']{
  const a=d.brief.accent,r=d.brief.modern?27:54;
  d.shadow(155,750,690,50);
@@ -829,11 +928,324 @@ function river(d:Drawing):VectorGenerationContract['parts']{
  d.poly('tree-trunk','Tree / trunk',[[754,566],[776,566],[782,668],[748,668]],'#7c5233',{gradient:grad('#a06c42','#5a3820',0)});
  return [{name:'River',minPaths:2,colors:[a.base],minSpan:240},{name:'Hill',minPaths:2,minSpan:520},{name:'River bank'},{name:'Reed',minPaths:3}];
 }
+/** Phase 4 detail layers: each family gains named, addressable detail paths
+ * under its existing part names (so PulseCut part layers keep owning them),
+ * lifting every family into the high-20s/low-30s of paths before grading. */
+function detailLayers(d:Drawing){
+ const a=d.brief.accent;
+ const dot=(id:string,name:string,x:number,y:number,r:number,fill:string,op=.85)=>
+  d.oval('detail-'+id,name,x-r,y-r,r*2,r*2,fill,{gradient:grad(mix(fill,'#ffffff',.4),fill,120),appearance:{opacity:op}});
+ const spark=(id:string,name:string,x:number,y:number,r:number,fill='#e8bd62')=>
+  d.poly('detail-'+id,name,[[x,y-r],[x+r*.24,y-r*.24],[x+r,y],[x+r*.24,y+r*.24],[x,y+r],[x-r*.24,y+r*.24],[x-r,y],[x-r*.24,y-r*.24]],fill,{gradient:grad(mix(fill,'#ffffff',.45),fill)});
+ const line=(id:string,name:string,pts:[number,number][],color:string,w=6)=>
+  d.stroke('detail-'+id,name,pts.map(([x,y])=>({x,y})),color,w);
+ switch(d.brief.subject){
+ case 'camera':
+  [[196,356],[792,356],[196,664],[792,664]].forEach(([x,y],i)=>dot('screw-'+i,'Camera body / screw '+(i+1),x,y,10,'#d6e4dc'));
+  for(let i=0;i<8;i++){const t=i*Math.PI/4;d.box('detail-focus-tick-'+i,'Optical lens / focus tick '+(i+1),470+188*Math.cos(t)-3,544+188*Math.sin(t)-3,7,7,3,'#e8f0e4',{appearance:{opacity:.8}});}
+  dot('red-dot','Camera body / red dot',742,470,13,'#c84b54');
+  d.box('detail-hot-shoe','Camera body / hot shoe',452,206,96,22,6,'#46566a',{gradient:grad('#8aa0b4','#334254')});
+  line('strap-left','Camera body / strap left',[[150,360],[104,470],[132,610]],a.dark,12);
+  line('strap-right','Camera body / strap right',[[850,360],[896,470],[868,610]],a.dark,12);
+  break;
+ case 'rocket':
+  [[430,470],[570,470],[430,570],[570,570]].forEach(([x,y],i)=>dot('rivet-'+i,'Rocket body / rivet '+(i+1),x,y,8,'#8aa2b0'));
+  d.poly('detail-fin-stripe-l','Fin / left stripe',[[330,640],[392,668],[380,696],[312,668]],'#ffffff',{appearance:{opacity:.5}});
+  d.poly('detail-fin-stripe-r','Fin / right stripe',[[670,640],[608,668],[620,696],[688,668]],'#ffffff',{appearance:{opacity:.5}});
+  [[392,806],[608,806],[500,884]].forEach(([x,y],i)=>spark('flame-spark-'+i,'Exhaust flame / spark '+(i+1),x,y,20,'#f0a04e'));
+  [[330,780,64,34],[606,780,64,34],[436,842,128,44]].forEach(([x,y,w,h],i)=>
+   d.oval('detail-smoke-'+i,'Exhaust flame / smoke '+(i+1),x,y,w,h,'#c8d4dc',{appearance:{opacity:.55}}));
+  spark('star-1','Rocket body / star 1',238,268,24);spark('star-2','Rocket body / star 2',768,352,18);
+  break;
+ case 'plant':
+  [[392,318],[612,300],[452,470],[566,486]].forEach(([x,y],i)=>
+   d.oval('detail-leaflet-'+i,'Foliage / leaflet '+(i+1),x-44,y-24,88,48,a.light,{gradient:grad(a.light,a.base,115),appearance:{opacity:.85}}));
+  d.box('detail-pot-band','Ceramic pot / band',330,706,340,26,12,'#8c4b35',{appearance:{opacity:.55}});
+  d.oval('detail-saucer','Ceramic pot / saucer',292,792,416,44,'#a35a3e',{gradient:grad('#cf8668','#7e4230')});
+  [[392,628],[500,618],[608,628]].forEach(([x,y],i)=>dot('pebble-'+i,'Soil / pebble '+(i+1),x,y,13,'#8a7a63'));
+  [[330,760],[500,748],[670,760]].forEach(([x,y],i)=>dot('pot-dot-'+i,'Ceramic pot / dot '+(i+1),x,y,11,'#f2d8b8',.8));
+  break;
+ case 'clock':
+  for(let i=0;i<12;i++){const t=i*Math.PI/6;dot('minute-dot-'+i,'Hour marker / minute dot '+(i+1),500+196*Math.sin(t),500-196*Math.cos(t),6,'#7d97ab',.8);}
+  d.oval('detail-face-ring','Clock face / inner ring',262,262,476,476,'none',{stroke:a.base,width:5,appearance:{opacity:.35}});
+  d.oval('detail-glass','Clock face / glass highlight',330,292,190,86,'#ffffff',{appearance:{opacity:.4}});
+  dot('hub-cap','Hand pivot / cap',500,500,10,'#ffffff');
+  spark('sparkle','Clock frame / sparkle',806,238,22);
+  break;
+ case 'bulb':
+  for(let i=0;i<8;i++){const t=i*Math.PI/4-Math.PI/2;
+   line('ray-'+i,'Bulb glass / ray '+(i+1),[[500+268*Math.cos(t),380+268*Math.sin(t)],[500+318*Math.cos(t),380+318*Math.sin(t)]],a.base,10);}
+  d.oval('detail-glow-ring','Bulb glass / glow ring',196,76,608,608,'none',{stroke:a.light,width:7,appearance:{opacity:.4}});
+  [[452,712],[452,748]].forEach(([x,y],i)=>d.box('detail-thread-shine-'+i,'Screw base / thread shine '+(i+1),x,y,96,8,4,'#ffffff',{appearance:{opacity:.55}}));
+  spark('sparkle','Bulb glass / sparkle',806,238,24);
+  break;
+ case 'satellite':
+  for(let i=0;i<6;i++){dot('cell-dot-l-'+i,'Solar panel / left cell dot '+(i+1),160+(i%3)*62,420+Math.floor(i/3)*92,8,'#eaf6ff',.8);
+   dot('cell-dot-r-'+i,'Solar panel / right cell dot '+(i+1),700+(i%3)*62,420+Math.floor(i/3)*92,8,'#eaf6ff',.8);}
+  [[386,398],[620,398],[386,600],[620,600]].forEach(([x,y],i)=>dot('rivet-'+i,'Satellite body / rivet '+(i+1),x,y,8,'#71839a'));
+  line('signal-1','Antenna / signal arc 1',[[548,96],[596,66],[648,84]],a.base,8);
+  line('signal-2','Antenna / signal arc 2',[[566,62],[628,22],[694,48]],a.light,8);
+  spark('star','Satellite body / star',196,238,20);
+  break;
+ case 'person':
+  d.oval('detail-ear-l','Head / ear left',398,216,26,40,'#c68863',{gradient:grad('#dfa87e','#b27652')});
+  d.oval('detail-ear-r','Head / ear right',576,216,26,40,'#c68863',{gradient:grad('#dfa87e','#b27652')});
+  line('brow-l','Head / brow left',[[448,192],[472,186]],'#3a2a22',7);
+  line('brow-r','Head / brow right',[[528,186],[552,192]],'#3a2a22',7);
+  line('nose','Head / nose',[[500,218],[494,240],[506,244]],'#a06a48',6);
+  d.path('detail-hair-shine','Head / hair shine',[{x:448,y:132,out:[486,112]},{x:548,y:128,in:[516,114],out:[524,142]},{x:470,y:150,in:[506,140],out:[458,144]}],'#ffffff',{appearance:{opacity:.35}});
+  [452,500,548].forEach((y,i)=>dot('button-'+i,'Torso / button '+(i+1),500,y,9,'#ffffff'));
+  d.box('detail-belt','Torso / belt',432,580,136,24,9,'#3a2f28',{gradient:grad('#5d4a3a','#2c211b')});
+  d.box('detail-pocket','Torso / pocket',448,486,52,44,8,a.dark,{appearance:{opacity:.5}});
+  d.box('detail-sole-l','Leg / left sole',398,856,104,13,6,'#141c26');
+  d.box('detail-sole-r','Leg / right sole',508,856,104,13,6,'#141c26');
+  break;
+ case 'tree':
+  [[300,330],[430,240],[580,238],[706,338],[356,520],[648,520],[500,360],[500,540]].forEach(([x,y],i)=>
+   d.oval('detail-leaf-cluster-'+i,'Canopy / leaf cluster '+(i+1),x-52,y-36,104,72,i%2?a.light:a.base,{gradient:grad(a.light,a.base,115),appearance:{opacity:.8}}));
+  [[452,700],[486,640],[522,720]].forEach(([x,y],i)=>line('bark-'+i,'Trunk / bark line '+(i+1),[[x,y],[x+8,y+84]],'#3f2716',6));
+  d.poly('detail-root-l','Trunk / root left',[[470,838],[398,866],[452,872],[492,848]],'#6b4630',{gradient:grad('#8a5f40','#54351f')});
+  d.poly('detail-root-r','Trunk / root right',[[530,838],[602,866],[548,872],[508,848]],'#6b4630',{gradient:grad('#8a5f40','#54351f')});
+  [300,420,580,700].forEach((x,i)=>line('grass-'+i,'Trunk / grass tuft '+(i+1),[[x,862],[x-12,818],[x+4,862],[x+18,824]],a.dark,7));
+  break;
+ case 'mountain':
+  [[330,330],[520,430],[640,420]].forEach(([x,y],i)=>line('slope-'+i,'Mountain / slope line '+(i+1),[[x,y],[x+52,y+92]],'#ffffff',6));
+  [[196,724],[806,720],[452,782]].forEach(([x,y],i)=>d.poly('detail-pine-'+i,'Pine tree / extra '+(i+1),[[x,y-64],[x+21,y-22],[x+9,y-22],[x+24,y+12],[x+5,y+12],[x+5,y+32],[x-5,y+32],[x-5,y+12],[x-24,y+12],[x-9,y-22],[x-21,y-22]],'#2c4a38',{gradient:grad('#4d7a58','#223c2c')}));
+  d.oval('detail-cloud-1','Mountain / cloud 1',150,196,220,72,'#ffffff',{appearance:{opacity:.9}});
+  d.oval('detail-cloud-2','Mountain / cloud 2',640,150,240,78,'#ffffff',{appearance:{opacity:.85}});
+  line('bird-1','Mountain / bird 1',[[250,150],[272,132],[294,150]],'#33465e',6);
+  line('bird-2','Mountain / bird 2',[[700,110],[718,96],[736,110]],'#33465e',5);
+  spark('snow-sparkle','Snowcap / sparkle',430,252,18,'#ffffff');
+  break;
+ case 'wave':
+  [[300,560],[430,470],[560,430],[660,560]].forEach(([x,y],i)=>dot('bubble-'+i,'Foam / bubble extra '+(i+1),x,y,13,'#ffffff',.75));
+  [240,420,600].forEach((x,i)=>line('water-line-'+i,'Wave / water line '+(i+1),[[x,796],[x+120,796]],'#ffffff',7));
+  [[820,300],[852,380],[760,240]].forEach(([x,y],i)=>dot('droplet-'+i,'Spray / droplet '+(i+1),x,y,11,a.light));
+  d.path('detail-crest-curl','Foam / crest curl',[{x:620,y:210,out:[690,220]},{x:720,y:300,in:[706,262],out:[668,330]},{x:620,y:330,in:[664,330],out:[640,272]}],'#ffffff',{appearance:{opacity:.65}});
+  break;
+ case 'sun':
+  d.oval('detail-corona-1','Sun disc / corona ring 1',252,212,496,496,'none',{stroke:a.light,width:8,appearance:{opacity:.45}});
+  d.oval('detail-corona-2','Sun disc / corona ring 2',206,166,588,588,'none',{stroke:a.base,width:6,appearance:{opacity:.28}});
+  for(let i=0;i<8;i++){const t=i*Math.PI/4-Math.PI/2+Math.PI/8;
+   line('ray-line-'+i,'Sun ray / line '+(i+1),[[500+238*Math.cos(t),460+238*Math.sin(t)],[500+292*Math.cos(t),460+292*Math.sin(t)]],a.base,9);}
+  spark('sparkle-3','Sparkle / 3',720,640,26);spark('sparkle-4','Sparkle / 4',268,660,20);
+  break;
+ case 'cloud':
+  d.oval('detail-puff-1','Cloud / puff extra 1',300,300,190,120,'#f4f8fb',{gradient:grad('#ffffff','#c3d4e0',110)});
+  d.oval('detail-puff-2','Cloud / puff extra 2',520,286,200,126,'#eef4f8',{gradient:grad('#ffffff','#b9c9d6',110)});
+  [[196,700],[420,760],[584,724],[772,600]].forEach(([x,y],i)=>
+   d.path('detail-raindrop-'+i,'Raindrop / extra '+(i+1),[{x:x+12,y,out:[x+24,y+22]},{x:x+24,y:y+32,in:[x+24,y+44],out:[x+16,y+52]},{x,y:y+32,in:[x+8,y+52],out:[x,y+44]}],a.base,{gradient:grad(a.light,a.base)}));
+  line('wind-1','Cloud / wind line 1',[[150,560],[300,548]],'#9db8c8',8);
+  line('wind-2','Cloud / wind line 2',[[700,540],[852,528]],'#9db8c8',8);
+  break;
+ case 'city':
+  for(let i=0;i<12;i++)d.box('detail-window-'+i,'Window / grid '+(i+1),258+(i%4)*118,470+Math.floor(i/4)*104,32,42,6,i%3?'#fdf3dc':'#bfe3ee',{appearance:{opacity:.9}});
+  d.box('detail-roof-box-1','Building / rooftop box 1',368,206,64,34,6,'#54687c',{gradient:grad('#8aa0b4','#3d4f63')});
+  d.box('detail-roof-box-2','Building / rooftop box 2',692,266,58,32,6,'#54687c',{gradient:grad('#8aa0b4','#3d4f63')});
+  [220,500,780].forEach((x,i)=>{line('lamp-post-'+i,'Street / lamp post '+(i+1),[[x,822],[x,748]],'#334254',7);dot('lamp-'+i,'Street / lamp '+(i+1),x,738,14,'#ffe9a8');});
+  [300,500,700].forEach((x,i)=>d.box('detail-road-mark-'+i,'Street / road marking '+(i+1),x,834,72,10,5,'#ffffff',{appearance:{opacity:.7}}));
+  break;
+ case 'house':
+  [330,420,510,600].forEach((x,i)=>line('roof-tile-'+i,'Roof / tile line '+(i+1),[[x,470],[500+(x-500)*.32,300]],a.dark,6));
+  d.box('detail-curtain-l','Window / left curtain',300,558,34,106,10,'#f6e8ee',{appearance:{opacity:.85}});
+  d.box('detail-curtain-r','Window / right curtain',666,558,34,106,10,'#f6e8ee',{appearance:{opacity:.85}});
+  [[286,806],[352,822],[652,822],[718,806]].forEach(([x,y],i)=>dot('flower-'+i,'Bush / flower '+(i+1),x,y,13,i%2?'#e88aa8':'#f0c75e'));
+  [[452,862],[500,880]].forEach(([x,y],i)=>d.oval('detail-stone-'+i,'Path / stepping stone '+(i+1),x-34,y-12,68,24,'#b8a888',{gradient:grad('#e2d4b8','#9c8c6c')}));
+  [[690,180,64,40],[730,132,84,50]].forEach(([x,y,w,h],i)=>d.oval('detail-smoke-'+i,'Chimney / smoke '+(i+1),x,y,w,h,'#d8e2e8',{appearance:{opacity:.8}}));
+  d.box('detail-step','Door / step',438,824,124,20,8,'#9c8c6c',{gradient:grad('#c9b48c','#7d6c4e')});
+  break;
+ case 'bridge':
+  [348,408,468,532,592,652].forEach((x,i)=>{const y=252+Math.round(284*Math.pow((x-500)/210,2)*.62);
+   d.box('detail-suspender-'+i,'Cable / suspender extra '+(i+1),x-3,Math.min(y,540),6,558-Math.min(y,540),3,a.dark,{appearance:{opacity:.65}});});
+  [220,500,780].forEach((x,i)=>{line('lamp-post-'+i,'Bridge deck / lamp post '+(i+1),[[x,534],[x,470]],'#334254',7);dot('lamp-'+i,'Bridge deck / lamp '+(i+1),x,460,14,'#ffe9a8');});
+  [260,500,720].forEach((x,i)=>line('ripple-'+i,'Water / ripple '+(i+1),[[x,800],[x+110,800]],'#ffffff',7));
+  d.box('detail-tower-window-l','Tower / left window',302,330,24,54,8,'#fdf3dc',{appearance:{opacity:.9}});
+  d.box('detail-tower-window-r','Tower / right window',674,330,24,54,8,'#fdf3dc',{appearance:{opacity:.9}});
+  break;
+ case 'factory':
+  [[205,622],[332,622],[648,596],[648,688]].forEach(([x,y],i)=>d.box('detail-window-'+i,'Window / extra '+(i+1),x,y,72,58,9,'#b9dcea',{gradient:grad('#eaf6fc','#5d84a0',120)}));
+  [250,360,470].forEach((x,i)=>d.box('detail-vent-'+i,'Factory building / roof vent '+(i+1),x,452,44,30,7,'#54687c',{gradient:grad('#8aa0b4','#3d4f63')}));
+  d.box('detail-crate-1','Factory building / crate 1',196,760,72,72,8,'#b07c4c',{gradient:grad('#cf9c66','#7d552e')});
+  d.box('detail-crate-2','Factory building / crate 2',282,782,58,50,8,'#9c6c3e',{gradient:grad('#bd8c56','#684226')});
+  line('pipe-vertical','Pipe / vertical',[[700,596],[700,760]],'#7d8f9c',16);
+  [[618,196,70,44],[676,150,86,52]].forEach(([x,y,w,h],i)=>d.oval('detail-smoke-'+i,'Smoke / extra puff '+(i+1),x,y,w,h,'#c8d4dc',{appearance:{opacity:.75}}));
+  break;
+ case 'car':
+  line('door-line','Car body / door outline',[[428,586],[428,716],[586,716],[586,586]],a.dark,5);
+  d.oval('detail-mirror','Car body / mirror',688,540,44,30,'#334254',{gradient:grad('#71839a','#263242')});
+  [[300,730],[705,730]].forEach(([x,y],i)=>{for(let j=0;j<3;j++){const t=j*Math.PI/3;
+   line('spoke-'+i+'-'+j,'Wheel / spoke '+(i*3+j+1),[[x-44*Math.cos(t),y-44*Math.sin(t)],[x+44*Math.cos(t),y+44*Math.sin(t)]],'#54687c',8);}});
+  d.box('detail-exhaust','Car body / exhaust',128,742,44,20,9,'#71839a',{gradient:grad('#a9bcc9','#4c5e70')});
+  [260,500,740].forEach((x,i)=>d.box('detail-road-'+i,'Car body / road marking '+(i+1),x,824,96,12,6,'#e8dcc0',{appearance:{opacity:.85}}));
+  break;
+ case 'train':
+  [238,330,422].forEach((x,i)=>d.box('detail-window-'+i,'Window / extra '+(i+1),x,522,68,62,11,'#b9dcea',{gradient:grad('#eaf6fc','#5d8aa8',120)}));
+  d.box('detail-door-window','Train body / door window',618,420,36,72,9,'#b9dcea',{gradient:grad('#eaf6fc','#5d8aa8',120)});
+  dot('headlight','Train body / headlight',812,586,17,'#ffe9a8');
+  dot('taillight','Train body / taillight',182,586,14,'#e87a6a');
+  [250,420,590].forEach((x,i)=>d.box('detail-bogie-'+i,'Wheel / bogie '+(i+1),x,700,110,34,12,'#334254',{gradient:grad('#54687c','#22303f')}));
+  for(let i=0;i<7;i++)d.box('detail-sleeper-'+i,'Track / sleeper '+(i+1),190+i*96,806,54,16,6,'#7a5233',{appearance:{opacity:.9}});
+  break;
+ case 'boat':
+  line('sail-seam-1','Sail / seam 1',[[528,300],[600,520]],a.dark,5);
+  line('sail-seam-2','Sail / seam 2',[[496,340],[420,540]],a.dark,5);
+  d.poly('detail-flag','Sail / flag',[[500,150],[566,168],[500,192]],'#c84b54',{gradient:grad('#e87a6a','#a83a44')});
+  [300,500,700].forEach((x,i)=>line('wave-line-'+i,'Hull / wave line '+(i+1),[[x,826],[x+110,826]],'#ffffff',7));
+  line('bird-1','Sail / bird 1',[[240,220],[262,202],[284,220]],'#33465e',6);
+  line('bird-2','Sail / bird 2',[[730,180],[748,166],[766,180]],'#33465e',5);
+  d.box('detail-hull-stripe','Hull / stripe',262,700,476,16,8,'#fdf3dc',{appearance:{opacity:.7}});
+  break;
+ case 'airplane':
+  for(let i=0;i<7;i++)dot('window-'+i,'Window / cabin '+(i+1),330+i*58,486,13,'#d8f0f6');
+  d.poly('detail-tail-logo','Tail / logo',[[250,360],[306,392],[250,424],[228,392]],'#ffffff',{appearance:{opacity:.85}});
+  line('contrail-1','Fuselage / contrail 1',[[150,560],[330,548]],'#ffffff',10);
+  line('contrail-2','Fuselage / contrail 2',[[180,610],[360,600]],'#ffffff',8);
+  d.oval('detail-cloud-1','Fuselage / cloud 1',180,680,260,84,'#ffffff',{appearance:{opacity:.92}});
+  d.oval('detail-cloud-2','Fuselage / cloud 2',600,700,300,92,'#ffffff',{appearance:{opacity:.88}});
+  dot('beacon','Fuselage / beacon',520,438,11,'#e87a6a');
+  break;
+ case 'book':
+  [452,508].forEach((y,i)=>d.box('detail-text-l-'+i,'Page / text line extra L'+(i+1),286,y,152,15,7,'#8a94a0',{appearance:{opacity:.5}}));
+  [402,458,514].forEach((y,i)=>d.box('detail-text-r-'+i,'Page / text line extra R'+(i+1),564,y,152,15,7,'#8a94a0',{appearance:{opacity:.5}}));
+  d.box('detail-illustration','Page / illustration',596,300,96,76,10,a.light,{gradient:grad('#ffffff',a.light,120),appearance:{opacity:.9}});
+  spark('sparkle-1','Book cover / sparkle 1',238,238,24);spark('sparkle-2','Book cover / sparkle 2',772,238,19);
+  d.poly('detail-ribbon-tail','Bookmark / tail',[[648,700],[688,700],[668,786]],'#c84b54',{gradient:grad('#e87a6a','#a83a44')});
+  break;
+ case 'smartphone':
+  d.box('detail-status','Screen / status bar',364,196,272,26,13,'#ffffff',{appearance:{opacity:.35}});
+  d.box('detail-widget','Screen / widget',364,244,272,72,18,'#ffffff',{appearance:{opacity:.4}});
+  ['#7fb069','#e8bd62','#c9a0c8'].forEach((c,i)=>d.box('detail-app-icon-'+i,'Screen / app icon extra '+(i+1),380+i*89,536,63,63,17,c,{gradient:grad('#ffffff',c,120)}));
+  [420,500,580].forEach((x,i)=>dot('dock-dot-'+i,'Screen / dock dot '+(i+1),x,765,16,'#ffffff',.9));
+  d.box('detail-speaker','Phone body / speaker',462,842,76,9,4,'#71839a');
+  break;
+ case 'laptop':
+  for(let i=0;i<8;i++)d.box('detail-key-'+i,'Keyboard base / key '+(i+1),300+i*52,606,38,20,6,'#54687c',{appearance:{opacity:.65}});
+  ['#e87a6a','#e8bd62','#7fb069'].forEach((c,i)=>dot('window-button-'+i,'Screen / window button '+(i+1),282+i*36,222,10,c));
+  [420,500,580].forEach((x,i)=>d.box('detail-dock-icon-'+i,'Screen / dock icon '+(i+1),x,486,44,44,12,'#ffffff',{appearance:{opacity:.85}}));
+  d.box('detail-logo','Keyboard base / logo',486,640,28,28,8,a.base,{gradient:grad(a.light,a.base,120)});
+  break;
+ case 'coin':
+  for(let i=0;i<8;i++){const t=i*Math.PI/4+Math.PI/8;dot('rim-dot-extra-'+i,'Coin / rim dot extra '+(i+1),500+196*Math.cos(t),428+196*Math.sin(t),9,a.dark,.65);}
+  spark('sparkle-1','Coin / sparkle 1',238,238,26);spark('sparkle-2','Coin / sparkle 2',782,300,20);spark('sparkle-3','Coin / sparkle 3',720,640,22);
+  line('edge-line-1','Coin / edge line 1',[[330,620],[470,668]],a.dark,6);
+  line('edge-line-2','Coin / edge line 2',[[560,656],[684,596]],a.dark,6);
+  break;
+ case 'chart':
+  [[326,540],[451,450],[576,350],[698,230]].forEach(([x,y],i)=>d.box('detail-bar-cap-'+i,'Bar / cap '+(i+1),x-41,y-18,82,18,8,a.light,{gradient:grad('#ffffff',a.light)}));
+  [370,510,650].forEach((y,i)=>d.box('detail-gridline-'+i,'Gridline / extra '+(i+1),255,y,502,7,3,'#7d8f9c',{appearance:{opacity:.16}}));
+  [[210,206],[790,206],[210,794],[790,794]].forEach(([x,y],i)=>dot('panel-screw-'+i,'Chart panel / screw '+(i+1),x,y,9,'#9db0bc'));
+  spark('sparkle','Trend line / sparkle',762,168,22);
+  break;
+ case 'heart':
+  line('pulse-glow','Pulse line / glow',[[328,455],[420,455],[455,382],[505,528],[540,438],[576,455],[676,455]],'#ffffff',24);
+  [[300,640],[700,640],[500,150]].forEach(([x,y],i)=>spark('sparkle-extra-'+i,'Sparkle / extra '+(i+1),x,y,20));
+  d.oval('detail-badge-ring','Medical badge / ring',632,582,180,180,'none',{stroke:a.light,width:7,appearance:{opacity:.6}});
+  [[352,352],[648,352]].forEach(([x,y],i)=>dot('cheek-'+i,'Heart / cheek '+(i+1),x,y,18,'#ffffff',.35));
+  break;
+ case 'globe':
+  [[380,470],[620,520],[500,340]].forEach(([x,y],i)=>d.oval('detail-cloud-wisp-'+i,'Globe / cloud wisp '+(i+1),x-70,y-20,140,40,'#ffffff',{appearance:{opacity:.55}}));
+  [[210,240],[800,220],[760,560]].forEach(([x,y],i)=>spark('star-'+i,'Globe / star '+(i+1),x,y,18));
+  d.poly('detail-continent-5','Globe / continent 5',[[330,520],[392,500],[420,548],[372,596],[322,566]],'#6d9a68',{gradient:grad('#93b984','#46684a',115)});
+  [430,500,570].forEach((x,i)=>dot('stand-screw-'+i,'Stand / screw '+(i+1),x,822,8,'#d8e2e8'));
+  break;
+ case 'gear':
+  for(let i=0;i<6;i++){const t=i*Math.PI/3;dot('bolt-'+i,'Hub / bolt '+(i+1),500+104*Math.cos(t),470+104*Math.sin(t),13,'#334254');}
+  spark('sparkle-1','Gear ring / sparkle 1',252,300,22);spark('sparkle-2','Gear ring / sparkle 2',768,640,19);
+  d.oval('detail-small-hole','Small gear / centre hole',714,244,48,48,'#f7f2e4',{gradient:grad('#ffffff','#dccdb2',120)});
+  line('motion-arc-1','Gear ring / motion arc 1',[[250,360],[300,268],[420,214]],a.light,9);
+  line('motion-arc-2','Gear ring / motion arc 2',[[750,580],[700,672],[580,726]],a.light,9);
+  break;
+ case 'farm':
+  [220,360,640,780].forEach((x,i)=>line('crop-tuft-'+i,'Field / crop tuft '+(i+1),[[x,806],[x-14,756],[x+2,806],[x+18,762]],'#46684a',8));
+  [300,610].forEach((x,i)=>d.box('detail-fence-post-'+i,'Fence / post extra '+(i+1),x,668,24,92,7,'#7a5233',{gradient:grad('#a06c42','#5a3820',0)}));
+  [350,410,550,610].forEach((x,i)=>line('barn-plank-'+i,'Barn / plank '+(i+1),[[x,470],[x,660]],'#7e4230',5));
+  d.poly('detail-path','Field / dirt path',[[452,850],[488,672],[520,672],[560,850]],'#d9c49a',{gradient:grad('#ecd9b2','#bfa078'),appearance:{opacity:.9}});
+  spark('sun-sparkle','Barn / sparkle',238,300,22);
+  break;
+ case 'brain':
+  [[420,360,500,330],[580,360,500,330],[420,500,500,530],[580,500,500,530]].forEach(([x1,y1,x2,y2],i)=>
+   line('fold-extra-'+i,'Brain fold / extra '+(i+1),[[x1,y1],[(x1+x2)/2,y1-26],[x2,y2]],a.dark,8));
+  [[360,330],[500,300],[640,330],[430,470],[570,470]].forEach(([x,y],i)=>dot('node-'+i,'Brain / node '+(i+1),x,y,12,'#ffffff',.85));
+  line('link-1','Brain / link 1',[[360,330],[500,300],[640,330]],'#ffffff',5);
+  line('link-2','Brain / link 2',[[430,470],[570,470]],'#ffffff',5);
+  break;
+ case 'shield':
+  [[420,252],[580,252],[500,724]].forEach(([x,y],i)=>dot('rivet-'+i,'Shield / rivet '+(i+1),x,y,11,'#ffffff',.85));
+  [0,1,2].forEach(i=>{d.oval('detail-laurel-l-'+i,'Shield / laurel left '+(i+1),222,600-i*76,54,30,'#5f8a5e',{gradient:grad('#93b984','#46684a',115)});
+   d.oval('detail-laurel-r-'+i,'Shield / laurel right '+(i+1),724,600-i*76,54,30,'#5f8a5e',{gradient:grad('#93b984','#46684a',65)});});
+  d.box('detail-banner','Shield / banner',388,692,224,42,16,'#f2e3c8',{gradient:grad('#fff6dc','#d9c49a')});
+  spark('sparkle','Shield / sparkle',782,238,22);
+  break;
+ case 'speech':
+  [[378,418],[500,418],[622,418]].forEach(([x,y],i)=>dot('dot-ring-'+i,'Speech bubble / dot ring '+(i+1),x,y,34,a.light,.5));
+  d.oval('detail-small-bubble-1','Speech bubble / small bubble 1',196,596,120,84,a.light,{gradient:grad('#ffffff',a.light,115),appearance:{opacity:.9}});
+  d.oval('detail-small-bubble-2','Speech bubble / small bubble 2',700,620,96,68,a.base,{gradient:grad(a.light,a.base,115),appearance:{opacity:.85}});
+  spark('sparkle-1','Speech bubble / sparkle 1',238,238,22);spark('sparkle-2','Speech bubble / sparkle 2',786,300,18);
+  break;
+ case 'pin':
+  d.oval('detail-compass','Map / compass ring',726,668,84,84,'none',{stroke:a.dark,width:6,appearance:{opacity:.55}});
+  line('compass-needle','Map / compass needle',[[768,684],[768,736]],a.dark,7);
+  dot('marker-extra-1','Map / marker extra 1',272,640,14,'#c84b54');
+  dot('marker-extra-2','Map / marker extra 2',700,520,14,'#4379c8');
+  line('route','Map / route',[[272,640],[420,580],[560,610],[700,520]],a.dark,6);
+  spark('sparkle-1','Map pin / sparkle 1',262,262,22);spark('sparkle-2','Map pin / sparkle 2',752,300,18);
+  break;
+ case 'magnifier':
+  [0,1,2].forEach(i=>line('grip-'+i,'Handle / grip line '+(i+1),[[640+i*36,640+i*36],[700+i*36,580+i*36]],'#3a2a22',8));
+  [[380,380],[500,470],[420,560]].forEach(([x,y],i)=>dot('searched-dot-'+i,'Lens / searched dot '+(i+1),x,y,16,a.light,.8));
+  spark('sparkle-1','Lens / sparkle 1',300,268,22);spark('sparkle-2','Lens / sparkle 2',640,300,18);
+  d.oval('detail-lens-ring','Lens / inner ring',300,230,340,340,'none',{stroke:'#ffffff',width:6,appearance:{opacity:.5}});
+  break;
+ case 'key':
+  d.box('detail-tooth-extra-1','Key tooth / extra 1',636,476,42,84,10,a.base,{gradient:grad(a.light,a.dark)});
+  dot('tooth-dot','Key tooth / dot',749,640,13,a.light,.85);
+  d.oval('detail-bow-ring','Key bow / inner ring',196,346,188,188,'none',{stroke:a.dark,width:8,appearance:{opacity:.45}});
+  spark('sparkle-3','Key / sparkle 3',500,238,20);
+  [560,640].forEach((x,i)=>dot('shaft-dot-'+i,'Key shaft / dot '+(i+1),x,438,10,a.dark,.7));
+  break;
+ case 'trophy':
+  [0,1,2].forEach(i=>{d.oval('detail-laurel-l-'+i,'Laurel / leaf left '+(i+1),204,640-i*64,58,32,'#5f8a5e',{gradient:grad('#93b984','#46684a',115)});
+   d.oval('detail-laurel-r-'+i,'Laurel / leaf right '+(i+1),738,640-i*64,58,32,'#5f8a5e',{gradient:grad('#93b984','#46684a',65)});});
+  d.box('detail-cup-band','Trophy cup / band',402,540,196,22,11,a.dark,{appearance:{opacity:.45}});
+  d.box('detail-plaque-line','Trophy base / plaque line',452,782,96,10,5,'#f2e3c8',{appearance:{opacity:.9}});
+  [[300,180],[700,180],[500,120]].forEach(([x,y],i)=>spark('confetti-'+i,'Trophy cup / confetti '+(i+1),x,y,18,i%2?'#c84b54':'#4379c8'));
+  break;
+ case 'river':
+  [150,820].forEach((x,i)=>line('reed-extra-'+i,'Reed / extra '+(i+1),[[x,812],[x+(i?-18:18),700]],'#46684a',9));
+  [430,500,570].forEach((x,i)=>line('ripple-'+i,'River / ripple '+(i+1),[[x,770+i*36],[x+76,770+i*36]],'#ffffff',7));
+  d.oval('detail-tree-canopy-2','Tree / canopy extra',176,500,132,112,'#54805a',{gradient:grad('#86ad7c','#3e6244',115)});
+  d.poly('detail-tree-trunk-2','Tree / trunk extra',[[232,596],[252,596],[258,690],[226,690]],'#7c5233',{gradient:grad('#a06c42','#5a3820',0)});
+  line('bird-1','River / bird 1',[[360,150],[380,134],[400,150]],'#33465e',6);
+  line('bird-2','River / bird 2',[[620,116],[636,104],[652,116]],'#33465e',5);
+  break;
+ }
+}
+
 const composers={camera,rocket,plant,clock,bulb,satellite,person,tree,mountain,wave,sun,cloud,city,house,bridge,factory,car,train,boat,airplane,book,smartphone,laptop,coin,chart,heart,globe,gear,farm,brain,shield,speech,pin,magnifier,key,trophy,river};
+
+/** Named animatable layer groups: one group per requirement part (longest
+ * name match wins), so motion can move/parallax whole parts smoothly. */
+function layerGroups(d:Drawing,parts:readonly {name:string}[]){
+ const names=[...new Set(['Ground shadow',...parts.map(part=>part.name)])]
+  .sort((x,y)=>y.length-x.length);
+ const byPart=new Map<string,string[]>();
+ for(const command of d.commands){
+  const name=command.kind==='primitive'?command.name:command.path.name;
+  const id=command.kind==='primitive'?command.id:command.path.pathId;
+  if(!id)continue;
+  const part=names.find(n=>name===n||name.startsWith(n+' / '));
+  if(!part)continue;
+  byPart.set(part,[...(byPart.get(part)??[]),id]);
+ }
+ return [...byPart.entries()].filter(([,members])=>members.length>=2).slice(0,20)
+  .map(([name,members])=>({id:'group-'+name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''),name,members}));
+}
 function planSingleVectorPrompt(prompt:string):VectorDrawingDirection{
  const brief=interpretVectorPrompt(prompt),drawing=new Drawing(brief);
  const parts=composers[brief.subject](drawing);
- return {version:1,title:brief.subject[0].toUpperCase()+brief.subject.slice(1)+' illustration',description:brief.prompt,commands:drawing.commands,requirements:{parts}};
+ detailLayers(drawing);
+ applyGradingLayers(drawing);
+ return {version:1,title:brief.subject[0].toUpperCase()+brief.subject.slice(1)+' illustration',description:brief.prompt,commands:drawing.commands,groups:layerGroups(drawing,parts),requirements:{parts}};
 }
 type Slot={left:number;top:number;right:number;bottom:number};
 const slotsFor=(relation:string):[Slot,Slot]=>{
@@ -914,6 +1326,7 @@ export function planVectorBackground(kind:VectorBackgroundKind,variant:VectorSce
  const [top,bottom,celestial]=variantSky[v];
  const brief:Brief={subject:'sun',accent:palette(celestial),shadow:false,modern:false,prompt:kind+' background'};
  const d=new Drawing(brief),dark=v==='night'||kind==='space';
+ const cloudFill=dark?'#33465e':v==='monsoon'?'#93a9b8':'#ffffff';
  d.box('bg-sky','Background sky',0,0,1000,1000,0,top,{gradient:grad(top,bottom,95)});
  if(kind==='space'){
   [[180,180,26],[420,120,20],[700,220,30],[860,120,18]].forEach(([x,y,r],i)=>
@@ -934,7 +1347,6 @@ export function planVectorBackground(kind:VectorBackgroundKind,variant:VectorSce
    d.oval('bg-sun-glow','Background celestial / glow',716,72,220,220,celestial,{appearance:{opacity:.3}});
    d.oval('bg-sun','Background celestial / sun',762,118,128,128,celestial,{gradient:{kind:'radial',centerX:38,centerY:34,radius:88,stops:[{offset:0,color:'#fff7d6'},{offset:.55,color:celestial},{offset:1,color:mix(celestial,'#c96a2c',.45)}]}});
   }
-  const cloudFill=dark?'#33465e':v==='monsoon'?'#93a9b8':'#ffffff';
   d.oval('bg-cloud-1','Background clouds / 1',96,120,300,104,cloudFill,{gradient:grad(cloudFill,mix(cloudFill,'#5d7a94',.35)),appearance:{opacity:.92}});
   d.oval('bg-cloud-2','Background clouds / 2',420,196,252,88,cloudFill,{gradient:grad(cloudFill,mix(cloudFill,'#5d7a94',.35)),appearance:{opacity:.8}});
   if(kind==='sea'){
@@ -965,6 +1377,40 @@ export function planVectorBackground(kind:VectorBackgroundKind,variant:VectorSce
   flagColors.forEach((c,i)=>{const x=150+i*170,y=104+Math.sin(i/4*Math.PI)*36;
    d.poly('bg-flag-'+i,'Background bunting / flag '+(i+1),[[x,y],[x+76,y+8],[x+38,y+76]],c,{gradient:grad('#ffffff',c,110)});});
  }
+ // Phase 4 scene depth + grading layers: atmosphere, foreground, grade.
+ if(kind!=='space'){
+  d.oval('bg-cloud-puff-1','Background clouds / puff 1',150,96,190,88,cloudFill,{gradient:grad(cloudFill,mix(cloudFill,'#5d7a94',.3)),appearance:{opacity:.9}});
+  d.oval('bg-cloud-puff-2','Background clouds / puff 2',300,150,170,76,cloudFill,{gradient:grad(cloudFill,mix(cloudFill,'#5d7a94',.3)),appearance:{opacity:.75}});
+  d.oval('bg-cloud-puff-3','Background clouds / puff 3',470,168,160,72,cloudFill,{gradient:grad(cloudFill,mix(cloudFill,'#5d7a94',.3)),appearance:{opacity:.7}});
+  if(!dark){
+   d.stroke('bg-bird-1','Background depth / bird 1',[{x:250,y:300},{x:272,y:282},{x:294,y:300}],'#33465e',6);
+   d.stroke('bg-bird-2','Background depth / bird 2',[{x:640,y:340},{x:658,y:326},{x:676,y:340}],'#33465e',5);
+   d.oval('bg-celestial-ring','Background celestial / glow ring',706,62,240,240,'none',{stroke:celestial,width:5,appearance:{opacity:.18}});
+  }else{
+   d.oval('bg-moon-halo','Background celestial / halo',716,70,180,180,'none',{stroke:celestial,width:5,appearance:{opacity:.2}});
+  }
+  d.box('bg-haze','Background depth / horizon haze',0,540,1000,190,0,'#ffffff',{fill:'none',paintStack:[{kind:'gradient',gradient:{kind:'linear',angle:95,stops:[{offset:0,color:'#ffffff',opacity:0},{offset:.55,color:dark?'#8fb2d8':'#ffffff',opacity:dark?.14:.22},{offset:1,color:'#ffffff',opacity:0}]}}]});
+  if(kind==='sea'){
+   [180,460,720].forEach((x,i)=>d.stroke('bg-wave-line-'+i,'Background depth / wave line '+(i+1),[{x,y:846+i*44},{x:x+150,y:846+i*44}],'#ffffff',8));
+  }else if(kind==='city'){
+   [160,460,760].forEach((x,i)=>d.box('bg-road-mark-'+i,'Background depth / road marking '+(i+1),x,962,110,12,6,'#e8dcc0',{appearance:{opacity:.8}}));
+  }else{
+   [90,240,420,620,810,930].forEach((x,i)=>d.stroke('bg-grass-'+i,'Background depth / foreground grass '+(i+1),[{x,y:1000},{x:x-16,y:936},{x:x+2,y:1000},{x:x+20,y:946}],dark?'#2c4a3c':'#46684a',9));
+   [[180,952],[520,968],[860,950]].forEach(([x,y],i)=>d.oval('bg-flower-'+i,'Background depth / flower '+(i+1),x-13,y-13,26,26,i%2?'#e88aa8':'#f0c75e',{appearance:{opacity:.9}}));
+  }
+ }else{
+  [[300,420,16],[560,300,13],[820,460,17],[140,560,12]].forEach(([x,y,r],i)=>
+   d.poly('bg-star-extra-'+i,'Background stars / extra '+(i+1),[[x,y-r],[x+r*.24,y-r*.24],[x+r,y],[x+r*.24,y+r*.24],[x,y+r],[x-r*.24,y+r*.24],[x-r,y],[x-r*.24,y-r*.24]],'#ffffff',{appearance:{opacity:.85}}));
+  d.poly('bg-rock-left','Background depth / foreground rock left',[[0,1000],[0,920],[120,884],[230,936],[260,1000]],'#1c2a44',{gradient:grad('#33465e','#101c30',95)});
+  d.poly('bg-rock-right','Background depth / foreground rock right',[[1000,1000],[1000,906],[884,872],[770,928],[742,1000]],'#1c2a44',{gradient:grad('#33465e','#101c30',95)});
+  d.oval('bg-planet-halo','Background depth / planet halo',120,796,760,150,'none',{stroke:'#7fb2d8',width:6,appearance:{opacity:.4}});
+ }
+ d.oval('bg-contact-shadow','Background depth / contact shadow',260,918,480,54,'#0c1e2a',{appearance:{opacity:.16}});
+ const gradeColor=v==='night'?'#1c2f5c':v==='sunset'?'#e87a3c':v==='monsoon'?'#5d7a94':v==='festive'?'#e8a94e':v==='minimal'?'#ffffff':'#fff2cc';
+ const gradeOpacity=v==='night'?.26:v==='sunset'?.24:v==='monsoon'?.2:v==='festive'?.16:v==='minimal'?.1:.12;
+ d.box('bg-grade','Background grade / '+v+' overlay',0,0,1000,1000,0,'#ffffff',{fill:'none',paintStack:[{kind:'gradient',gradient:{kind:'linear',angle:95,stops:[{offset:0,color:gradeColor,opacity:gradeOpacity},{offset:.55,color:gradeColor,opacity:gradeOpacity*.45},{offset:1,color:gradeColor,opacity:0}]}}]});
+ d.box('bg-vignette','Background grade / vignette',0,0,1000,1000,0,'#ffffff',{fill:'none',paintStack:[{kind:'gradient',gradient:{kind:'radial',centerX:50,centerY:46,radius:78,stops:[{offset:0,color:'#0a1626',opacity:0},{offset:.62,color:'#0a1626',opacity:0},{offset:1,color:'#0a1626',opacity:.34}]}}]});
+ applyGradingLayers(d);
  const parts:VectorGenerationContract['parts'][number][]=[{name:'Background sky',minPaths:1},...(kind==='space'||options.celestial===false?[]:[{name:'Background celestial',minPaths:1}])];
  if(kind==='space')parts.push({name:'Background stars',minPaths:3},{name:'Background land',minPaths:2});
  else{
@@ -976,7 +1422,8 @@ export function planVectorBackground(kind:VectorBackgroundKind,variant:VectorSce
  }
  if(v==='monsoon')parts.push({name:'Background rain',minPaths:3});
  if(v==='festive')parts.push({name:'Background bunting',minPaths:4});
- return {version:1,title:'Scene background ('+kind+', '+v+')',description:kind+' background in '+v+' light',commands:d.commands,requirements:{parts}};
+ parts.push({name:'Background depth',minPaths:3},{name:'Background grade',minPaths:2});
+ return {version:1,title:'Scene background ('+kind+', '+v+')',description:kind+' background in '+v+' light',commands:d.commands,groups:layerGroups(d,parts),requirements:{parts}};
 }
 const rgbOf=(hex:string):[number,number,number]=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)) as [number,number,number];
 const hexOf=(rgb:number[])=>'#'+rgb.map(n=>Math.max(0,Math.min(255,Math.round(n))).toString(16).padStart(2,'0')).join('');
@@ -1009,7 +1456,8 @@ export function applyVectorSceneVariant(graphic:import('./vectorForge').VectorGr
   if(path.paintStack)path.paintStack=path.paintStack.map(layer=>
    layer.kind==='gradient'?{...layer,gradient:'stops' in layer.gradient?{...layer.gradient,stops:layer.gradient.stops.map(stop=>({...stop,color:c(stop.color)}))}:{...layer.gradient,from:c(layer.gradient.from),to:c(layer.gradient.to)}}
    :layer.kind==='pattern'?{...layer,pattern:{...layer.pattern,foreground:layer.pattern.foreground==='none'?'none':c(layer.pattern.foreground),background:layer.pattern.background==='none'?'none':c(layer.pattern.background)}}
-   :layer);
+   :layer.kind==='fill'?{...layer,color:c(layer.color)}
+   :{...layer,stroke:c(layer.stroke)});
   if(path.shadow)path.shadow={...path.shadow,color:c(path.shadow.color)};
   if(path.glow)path.glow={...path.glow,color:c(path.glow.color)};
  }
@@ -1036,18 +1484,27 @@ export function composeVectorScenePlan(input:{
  const sky=plans.filter(p=>p.zone==='sky'),main=plans.filter(p=>p.zone!=='sky');
  const placeRow=(row:VectorSceneSubjectPlan[],baseline:number,maxHeight:number)=>{
   if(!row.length)return;
+  // Depth staging: alternate back/front rows — back subjects smaller and
+  // higher, front subjects larger and lower, with gentle overlap so the
+  // scene reads as layered space instead of a baseline lineup.
   const weights=row.map(p=>wideSubjects.has(p.subject)?1.3:p.subject==='person'?0.8:1);
-  const total=weights.reduce((n,w)=>n+w,0),gap=1.5,usable=97-gap*(row.length-1);
-  let x=1.5;
+  const total=weights.reduce((n,w)=>n+w,0),usable=97-1.5*(row.length-1);
+  const widths=row.map((plan,i)=>{
+   const depth=row.length>1&&i%2===0?0.86:1;
+   return Math.min(maxHeight*depth*(wideSubjects.has(plan.subject)?1.12:1),(usable*weights[i]/total)*1.5*depth);
+  });
+  const firstCenter=widths[0]/2+1,lastCenter=99-widths[widths.length-1]/2;
   row.forEach((plan,i)=>{
-   const width=Math.min(maxHeight,usable*weights[i]/total);
-   plan.slot={x:Number(x.toFixed(2)),y:Number((baseline-width).toFixed(2)),width:Number(width.toFixed(2)),height:Number(width.toFixed(2))};
-   x+=width+gap;
+   const width=widths[i],depth=row.length>1&&i%2===0?0.86:1;
+   const center=row.length===1?50:firstCenter+(lastCenter-firstCenter)*i/(row.length-1);
+   const base=baseline-(depth<1?7:0);
+   plan.slot={x:Number(Math.max(0,Math.min(100-width,center-width/2)).toFixed(2)),
+    y:Number(Math.max(0,base-width).toFixed(2)),width:Number(width.toFixed(2)),height:Number(width.toFixed(2))};
   });
  };
- if(sky.length&&main.length){placeRow(sky,40,38);placeRow(main,97,58);}
- else if(sky.length)placeRow(sky,72,64);
- else placeRow(main,97,72);
+ if(sky.length&&main.length){placeRow(sky,42,44);placeRow(main,98,68);}
+ else if(sky.length)placeRow(sky,76,72);
+ else placeRow(main,98,84);
  // Self-repair: shrink slots until pairwise overlap is sane (max 3 passes).
  for(let pass=0;pass<3;pass++){
   let worst=0;
@@ -1057,7 +1514,7 @@ export function composeVectorScenePlan(input:{
    const oy=Math.max(0,Math.min(a.y+a.height,b.y+b.height)-Math.max(a.y,b.y));
    worst=Math.max(worst,(ox*oy)/Math.min(a.width*a.height,b.width*b.height));
   }
-  if(worst<=0.45)break;
+  if(worst<=0.58)break;
   for(const plan of plans){
    const cx=plan.slot.x+plan.slot.width/2,bottom=plan.slot.y+plan.slot.height;
    plan.slot.width=Number((plan.slot.width*.88).toFixed(2));
@@ -1080,7 +1537,7 @@ export function assessVectorSceneQuality(scene:{
  const totalPaths=graphics.reduce((n,g)=>n+g.paths.length,0);
  const maxGraphicPaths=Math.max(...graphics.map(g=>g.paths.length));
  if(maxGraphicPaths>MAX_VECTOR_PATHS)issues.push('a graphic exceeds the 80-path editable budget');
- if(totalPaths>140)issues.push('scene path total '+totalPaths+' exceeds the 140 performance budget');
+ if(totalPaths>300)issues.push('scene path total '+totalPaths+' exceeds the 300 performance budget');
  const ids=new Set<string>();
  for(const [index,graphic] of graphics.entries())
   for(const path of graphic.paths){
@@ -1108,7 +1565,11 @@ export function assessVectorSceneQuality(scene:{
   :skyPath&&skyPath.fill!=='none'?[skyPath.fill]:['#808080'];
  const skyLums=skyColors.map(luminance),skyLum=skyLums.reduce((n,v)=>n+v,0)/skyLums.length;
  for(const subject of scene.subjects){
-  const fills=subject.graphic.paths.map(p=>p.fill).filter(f=>f&&f!=='none'&&/^#/.test(f));
+  const fills=subject.graphic.paths.flatMap(p=>[
+   ...(p.fill&&p.fill!=='none'&&/^#/.test(p.fill)?[p.fill]:[]),
+   ...(p.paintStack??[]).flatMap(layer=>layer.kind==='fill'?[layer.color]
+    :layer.kind==='gradient'&&'stops' in layer.gradient?[layer.gradient.stops[Math.floor(layer.gradient.stops.length/2)].color]:[]),
+  ]).filter(f=>/^#[0-9a-f]{6}$/i.test(f));
   if(!fills.length)continue;
   const separated=fills.filter(f=>Math.abs(luminance(f)-skyLum)>=0.16||skyLums.some(bg=>Math.abs(luminance(f)-bg)>=0.3)).length/fills.length;
   if(separated<0.3)issues.push(subject.subject+' has too little contrast against the background');
