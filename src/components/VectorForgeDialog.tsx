@@ -973,8 +973,9 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
           </>}
         </fieldset>
         <div className="space-y-2 border-t border-white/15 pt-3">
-          <label className="block text-sm">Open editable SVG<input aria-label="Open editable SVG" type="file" accept=".svg,image/svg+xml" disabled={busy||svgPending} className={field}
+          <label className="block text-sm">Open editable SVG<input aria-label="Open editable SVG" aria-describedby="forge-svg-curve-help" type="file" accept=".svg,image/svg+xml" disabled={busy||svgPending} className={field}
             onChange={event=>{const file=event.currentTarget.files?.[0];event.currentTarget.value='';if(file)void openSvg(file);}}/></label>
+          <p id="forge-svg-curve-help" className="text-xs text-white/65">SVG arcs and rounded rectangles become editable cubic approximations. Rounded rectangle radii must use absolute units.</p>
           <VectorForgePngTracePanel onOpen={openCopy} disabled={busy||svgPending||newPath}/>
           <VectorForgeRecoveryPanel recovery={recovery} onRestore={openCopy} disabled={busy||svgPending||newPath}/>
           <VectorGraphicLibraryPanel graphic={graphic} onOpen={openCopy} disabled={busy||svgPending||newPath||!!history.state.pending}
