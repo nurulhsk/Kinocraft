@@ -5,7 +5,11 @@ import {
   drawForegroundFrame, drawLeadingLines, framingForSetting, hierarchyValues,
   leadingLinesFor, negativeSpaceFor, placeHero, placeSecondary,
   scaleContrastOf, thirdsPoints, thumbnailReadability, valueOf,
-  valueSeparation, type CompositionInput,
+  valueSeparation, auditComposition, detailDensityCap, focalContrast,
+  hierarchyBudgetFor, isElementAllowedInSetting, measureNegativeSpace,
+  quietBackgroundFill, scaleRelationships, sceneTypeForSetting,
+  suppressClutter, MAX_SUPPORTING,
+  type CompositionElement, type CompositionInput,
 } from './drawingComposition';
 import { D } from './sentenceDraw';
 import { SETTING_PALETTE_PRESETS, type SettingPalette } from './sentenceSettings';
@@ -234,4 +238,189 @@ test('compositionLayers emits sentenceDraw layers, framing frontmost', () => {
   assert.match(layers[1].name, /Foreground frame branch/);
   assert.ok(layers[1].delay > layers[0].delay);
   for (const layer of layers) assert.ok(layer.paths.length >= 3);
+});
+
+// ------------------------------------------------ composition clarity
+
+const heroEl: CompositionElement = {
+  kind: 'coin-stack', role: 'hero', cx: 0.36, baseY: 0.9, h: 0.58, w: 0.3,
+  fill: '#2e1c0e', relevance: 1,
+};
+
+test('hierarchy budget: 1 hero, max 2 supporting, sparkles earned only', () => {
+  for (const sceneType of ['portrait', 'object', 'interior', 'place', 'landscape', 'crowd', 'abstract'] as const) {
+    const b = hierarchyBudgetFor({ sceneType });
+    assert.equal(b.hero, 1);
+    assert.ok(b.maxSupporting <= MAX_SUPPORTING, sceneType);
+    assert.ok(b.minNegativeRatio >= 0.3, sceneType);
+  }
+  assert.equal(hierarchyBudgetFor({ setting: 'kitchen' }).maxSparkles, 0);
+  assert.equal(hierarchyBudgetFor({ setting: 'field', emotion: 'joy' }).maxSparkles, 2);
+  assert.equal(hierarchyBudgetFor({ setting: 'field', emotion: 'grief' }).maxSparkles, 0);
+  assert.ok(hierarchyBudgetFor({ emotion: 'lonely' }).minNegativeRatio >= 0.55);
+  assert.equal(hierarchyBudgetFor({ shot: 'close-up' }).maxSupporting, 1);
+  // Detail density is tightest where the hero fills the frame.
+  assert.ok(detailDensityCap({ sceneType: 'portrait' }).maxBackgroundElements
+    < detailDensityCap({ sceneType: 'landscape' }).maxBackgroundElements);
+  assert.equal(sceneTypeForSetting('kitchen'), 'interior');
+  assert.equal(sceneTypeForSetting('field'), 'landscape');
+  assert.equal(sceneTypeForSetting('field', 'close-up'), 'portrait');
+});
+
+test('scale relationships cap details below hero and floor people', () => {
+  const sc = scaleRelationships(0.58, { setting: 'kitchen' });
+  assert.ok(sc.detailMaxH <= 0.58 * 0.55 + 1e-9);
+  assert.ok(sc.supportingMaxH < 0.58 && sc.supportingIdealH < sc.supportingMaxH);
+  assert.ok(sc.personMinH >= 0.26, `person floor ${sc.personMinH}`);
+  assert.ok(sc.personIdealH > sc.personMinH && sc.personMaxH < 0.58);
+  assert.ok(sc.backgroundMaxH < 0.58);
+});
+
+test('suppressClutter drops wrong-scene road/fence/tent, keeps them at home', () => {
+  const els: CompositionElement[] = [heroEl,
+    { kind: 'road', role: 'setting-prop', h: 0.2, relevance: 0.3 },
+    { kind: 'fence', role: 'setting-prop', h: 0.18, relevance: 0.3 },
+    { kind: 'tent', role: 'supporting', h: 0.3, relevance: 0.4 }];
+  const kitchen = suppressClutter(els, { setting: 'kitchen' });
+  assert.deepEqual(kitchen.kept.map((e) => e.kind), ['coin-stack']);
+  assert.ok(kitchen.dropped.every((d) => d.reason === 'wrong-setting'));
+  // A sentence that explicitly names the road keeps it (as a subject).
+  const named = suppressClutter(
+    [heroEl, { kind: 'road', role: 'supporting', h: 0.3, relevance: 1, explicit: true }],
+    { setting: 'kitchen' });
+  assert.equal(named.kept.length, 2);
+  assert.ok(isElementAllowedInSetting({ kind: 'tent', role: 'supporting', h: 0.3 }, 'field'));
+  assert.ok(!isElementAllowedInSetting({ kind: 'tent', role: 'supporting', h: 0.3 }, 'classroom'));
+  assert.ok(isElementAllowedInSetting({ kind: 'cracked-pot', role: 'detail', h: 0.3 }, 'kitchen'));
+});
+
+test('suppressClutter: one hero, two supporting, most relevant win', () => {
+  const els: CompositionElement[] = [heroEl,
+    { kind: 'second-hero', role: 'hero', cx: 0.7, h: 0.5, relevance: 0.9 },
+    { kind: 'cracked-pot', role: 'detail', cx: 0.68, h: 0.62, relevance: 0.95 },
+    { kind: 'grocery-bag', role: 'detail', cx: 0.85, h: 0.4, relevance: 0.8 },
+    { kind: 'receipt', role: 'detail', cx: 0.15, h: 0.34, relevance: 0.6 },
+    { kind: 'receipt', role: 'detail', cx: 0.2, h: 0.3, relevance: 0.5 }];
+  const { kept, dropped } = suppressClutter(els, { setting: 'kitchen' });
+  assert.equal(kept.filter((e) => e.role === 'hero').length, 1);
+  assert.equal(kept.filter((e) => e.role === 'detail').length, 2);
+  assert.ok(dropped.some((d) => d.reason === 'extra-hero'));
+  assert.ok(dropped.some((d) => d.reason === 'over-budget' && d.element.kind === 'receipt'));
+  // The giant detail survives only by shrinking below the hero.
+  const pot = kept.find((e) => e.kind === 'cracked-pot')!;
+  assert.ok(pot.h <= 0.58 * 0.55 + 1e-9, `pot h ${pot.h}`);
+  assert.ok(pot.adjusted?.some((a) => a.includes('giant detail')));
+});
+
+test('suppressClutter: random sparkles go, earned sparkles stay small and clear', () => {
+  const random = suppressClutter([heroEl,
+    { kind: 'sparkle-a', role: 'sparkle', cx: 0.8, baseY: 0.3, h: 0.05, relevance: 0.2 },
+    { kind: 'sparkle-b', role: 'sparkle', cx: 0.15, baseY: 0.25, h: 0.04, relevance: 0.1 }],
+  { setting: 'kitchen' });
+  assert.equal(random.kept.length, 1);
+  assert.ok(random.dropped.every((d) => d.reason === 'random-sparkle'));
+
+  const earned = suppressClutter([heroEl,
+    { kind: 'sun-sparkle', role: 'sparkle', cx: 0.85, baseY: 0.2, h: 0.12, relevance: 0.9 },
+    { kind: 'hero-sparkle', role: 'sparkle', cx: 0.36, baseY: 0.5, h: 0.05, relevance: 0.9 }],
+  { setting: 'field', emotion: 'joy' });
+  const kept = earned.kept.filter((e) => e.role === 'sparkle');
+  assert.equal(kept.length, 1);
+  assert.ok(kept[0].h <= 0.06, 'sparkle shrunk to cap');
+  assert.ok(earned.dropped.some((d) => d.element.kind === 'hero-sparkle'));
+});
+
+test('suppressClutter: tiny people grow or go, loud background is quieted', () => {
+  const { kept, dropped } = suppressClutter([heroEl,
+    { kind: 'witness', role: 'person', cx: 0.78, baseY: 0.95, h: 0.14, relevance: 0.8 },
+    { kind: 'bystander', role: 'person', cx: 0.9, baseY: 0.95, h: 0.12, relevance: 0.2 },
+    { kind: 'dark-fence', role: 'background', cx: 0.85, baseY: 0.8, h: 0.4, w: 0.3, fill: '#1a1208', relevance: 0.3 }],
+  { setting: 'field', backgroundFill: '#f7e3bc' });
+  const witness = kept.find((e) => e.kind === 'witness')!;
+  assert.ok(witness.h >= 0.26, `witness grown to ${witness.h}`);
+  assert.ok(dropped.some((d) => d.element.kind === 'bystander' && d.reason === 'too-small-to-read'));
+  const fence = kept.find((e) => e.kind === 'dark-fence');
+  if (fence) {
+    assert.ok(valueSeparation(fence.fill!, '#f7e3bc') <= 0.21, 'background quieted');
+    assert.ok(fence.adjusted?.some((a) => a.includes('quieted')));
+  }
+});
+
+test('negative space is enforced by dropping least relevant clutter', () => {
+  const crowd: CompositionElement[] = [heroEl,
+    ...[0.08, 0.24, 0.55, 0.72, 0.9].map((cx, i): CompositionElement => ({
+      kind: `bg-${i}`, role: 'background', cx, baseY: 0.95, h: 0.75, w: 0.52, relevance: 0.2,
+    }))];
+  assert.ok(measureNegativeSpace(crowd) < 0.3);
+  const { kept, dropped, budget } = suppressClutter(crowd, { setting: 'field', emotion: 'lonely' });
+  assert.ok(measureNegativeSpace(kept) >= budget.minNegativeRatio - 0.01,
+    `kept negative ${measureNegativeSpace(kept)} vs floor ${budget.minNegativeRatio}`);
+  assert.ok(dropped.some((d) => d.reason === 'negative-space'));
+  assert.ok(kept.some((e) => e.role === 'hero'));
+});
+
+test('focal contrast: hero must out-separate every competitor', () => {
+  const fc = focalContrast('#2e1c0e', '#f7e3bc', [
+    { kind: 'fence', fill: '#241608' }, { kind: 'hill', fill: '#c9a86a' }]);
+  assert.equal(fc.strongest?.kind, 'fence');
+  assert.ok(fc.margin < 0.13, `margin ${fc.margin}`);
+  const quiet = quietBackgroundFill('#241608', '#f7e3bc', 0.2);
+  assert.ok(valueSeparation(quiet, '#f7e3bc') <= 0.21);
+  assert.equal(quietBackgroundFill('#c9a86a', '#f7e3bc', 0.45), '#c9a86a');
+});
+
+test('auditComposition scores the cluttered round-1 frame as failing, clean frame passing', () => {
+  const cluttered = auditComposition([heroEl,
+    { kind: 'road', role: 'setting-prop', h: 0.2, relevance: 0.3 },
+    { kind: 'cracked-pot', role: 'detail', cx: 0.68, h: 0.62, relevance: 0.9 },
+    { kind: 'grocery-bag', role: 'detail', cx: 0.85, h: 0.5, relevance: 0.8 },
+    { kind: 'receipt', role: 'detail', cx: 0.12, h: 0.4, relevance: 0.6 },
+    { kind: 'witness', role: 'person', cx: 0.9, baseY: 0.95, h: 0.13, relevance: 0.7 },
+    { kind: 'sparkle-a', role: 'sparkle', cx: 0.8, baseY: 0.25, h: 0.05, relevance: 0.1 }],
+  { setting: 'kitchen', backgroundFill: '#f7e3bc' });
+  assert.ok(!cluttered.pass && cluttered.score < 60, JSON.stringify(cluttered.violations));
+  assert.ok(cluttered.violations.some((v) => v.includes('road')));
+  assert.ok(cluttered.violations.some((v) => v.includes('too small to read')));
+  assert.ok(cluttered.dropped.length >= 3);
+  assert.equal(cluttered.fixes.length, cluttered.violations.length);
+
+  const clean = auditComposition([heroEl,
+    { kind: 'cracked-pot', role: 'detail', cx: 0.7, baseY: 0.92, h: 0.3, w: 0.18, fill: '#a9713f', relevance: 0.9 }],
+  { setting: 'kitchen', backgroundFill: '#f7e3bc' });
+  assert.ok(clean.pass && clean.score >= 85, JSON.stringify(clean));
+  assert.ok(clean.focalMargin !== null && clean.focalMargin > 0.13);
+});
+
+test('thumbnail clarity part punishes clutter census', () => {
+  const clean = thumbnailReadability({
+    heroFill: '#2e1c0e', backgroundFill: '#f7e3bc', heroHeight: 0.58, heroWidth: 0.25,
+    supportingCount: 1, detailCount: 1, sparkleCount: 0, negativeRatio: 0.55,
+  });
+  const cluttered = thumbnailReadability({
+    heroFill: '#2e1c0e', backgroundFill: '#f7e3bc', heroHeight: 0.58, heroWidth: 0.25,
+    supportingCount: 4, detailCount: 5, sparkleCount: 3, negativeRatio: 0.15,
+  });
+  assert.equal(clean.parts.clarity, 100);
+  assert.ok(cluttered.parts.clarity < 40 && cluttered.score < clean.score);
+  assert.ok(cluttered.issues.some((i) => i.includes('supporting elements compete')));
+});
+
+test('composeScene wires the budget: capped secondary, quiet interior, clarity report', () => {
+  const plan = composeScene({ ...base, setting: 'field', secondaryCount: 5 });
+  assert.equal(plan.secondary.length, MAX_SUPPORTING);
+  assert.equal(plan.budget.hero, 1);
+  assert.ok(plan.clarity.pass, JSON.stringify(plan.clarity.violations));
+  assert.equal(plan.thumbnail.parts.clarity, 100);
+
+  // Interior shadow line: one band, not band + duplicate shadow wedge.
+  const interior = composeScene({ ...base, setting: 'home-interior' });
+  assert.equal(interior.leadingLines.length, 1);
+  // Close-up: no foreground framing competing with the face.
+  assert.equal(composeScene({ ...base, setting: 'field', shot: 'close-up' }).framing, 'none');
+  // Hero readability floor outside deliberate lonely wide shots.
+  assert.ok(placeHero({ ...base, shot: 'wide', emotion: 'calm' }).h >= 0.36);
+  // Caller-supplied elements are audited in the plan.
+  const audited = composeScene({ ...base, setting: 'kitchen', elements: [heroEl,
+    { kind: 'tent', role: 'supporting', h: 0.4, relevance: 0.4 }] });
+  assert.ok(audited.clarity.violations.some((v) => v.includes('tent')));
 });

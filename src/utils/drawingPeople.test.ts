@@ -4,7 +4,7 @@ import { D } from './sentenceDraw';
 import {
   drawPerson, drawPersonGroup, personHero, personFromText,
   personEmotionFromText, personPoseFromText, shadeColor,
-  PERSON_POSES, PERSON_EMOTIONS, PERSON_OUTFITS, PERSON_HAIRS, SKIN_TONES,
+  PERSON_POSES, PERSON_EMOTIONS, PERSON_OUTFITS, PERSON_HAIRS, PERSON_GENDERS, SKIN_TONES,
   type PersonOptions,
 } from './drawingPeople';
 import type { VectorPath } from './vectorForge';
@@ -264,4 +264,119 @@ test('script following: pose, emotion, outfit and age read from the sentence', (
   const d = new D(true);
   assertWellFormed(drawPerson(d, 0.5, 0.92, 0.55, personFromText(sentence)), 'from text');
   assert.equal(personFromText(sentence, { emotion: 'sad' }).emotion, 'sad');
+});
+
+test('action poses: waiting shades eyes, casting-net throws a mesh, saving drops a coin in a jar', () => {
+  const d = new D(true);
+  const waiting = drawPerson(d, 0.5, 0.92, 0.55, { pose: 'waiting', outfit: 'dress', gender: 'female', hair: 'long' });
+  assertWellFormed(waiting, 'waiting');
+  const handR = waiting.find((p) => p.name === 'Person hand right');
+  const head = waiting.find((p) => p.name === 'Person head');
+  assert.ok(handR && head);
+  const cy = (p: VectorPath) => p.nodes.reduce((a, n) => a + n.y, 0) / p.nodes.length;
+  assert.ok(cy(handR) < cy(head), 'waiting hand is up at the brow, shading the eyes');
+
+  const casting = drawPerson(d, 0.5, 0.92, 0.55, { pose: 'casting-net', outfit: 'kurta', gender: 'male', footwear: 'barefoot' });
+  assertWellFormed(casting, 'casting-net');
+  const cn = names(casting);
+  assert.ok(cn.filter((n) => n.includes('casting net radial')).length >= 8, 'net has radial mesh');
+  assert.ok(cn.filter((n) => n.includes('casting net ring')).length >= 3, 'net has ring mesh');
+  assert.ok(cn.some((n) => n.includes('casting net rim')) && cn.some((n) => n.includes('casting net weight')), 'weighted rim');
+  const castBox = bbox(casting);
+  const standBox = bbox(drawPerson(d, 0.5, 0.92, 0.55, { pose: 'standing' }));
+  assert.ok(castBox.x1 - castBox.x0 > (standBox.x1 - standBox.x0) * 1.5, 'cast spreads far wider than standing');
+
+  const saving = drawPerson(d, 0.5, 0.92, 0.55, { pose: 'saving', outfit: 'sari', gender: 'female', hair: 'bun' });
+  assertWellFormed(saving, 'saving');
+  const sn = names(saving);
+  for (const part of ['savings jar', 'savings jar lid', 'savings jar slot', 'savings coin falling', 'savings box']) {
+    assert.ok(sn.some((n) => n.includes(part)), `saving has ${part}`);
+  }
+  // New poses also hold up in portrait and mirrored.
+  for (const pose of ['waiting', 'casting-net', 'saving'] as const) {
+    assertWellFormed(drawPerson(new D(false), 0.5, 0.92, 0.55, { pose, facing: -1 }), `portrait mirrored ${pose}`);
+  }
+});
+
+test('hands are readable: oriented palm, finger separations and thumb on both hands', () => {
+  const d = new D(true);
+  for (const pose of PERSON_POSES) {
+    const ns = names(drawPerson(d, 0.5, 0.92, 0.55, { pose }));
+    for (const side of ['left', 'right']) {
+      assert.ok(ns.includes(`Person hand ${side}`), `${pose} hand ${side}`);
+      assert.ok(ns.filter((n) => n.startsWith(`Person hand fingers ${side}`)).length >= 3, `${pose} fingers ${side}`);
+      assert.ok(ns.includes(`Person hand thumb ${side}`), `${pose} thumb ${side}`);
+    }
+  }
+});
+
+test('gender and age variety: shoulder/hip widths, jaw, lashes, beard', () => {
+  const d = new D(true);
+  assert.deepEqual(PERSON_GENDERS, ['female', 'male', 'neutral']);
+  const widthOf = (gender: PersonOptions['gender'], part: string) => {
+    const p = drawPerson(d, 0.5, 0.92, 0.55, { gender, outfit: 'shirt-pants', shadow: false })
+      .find((q) => q.name === part);
+    assert.ok(p, part);
+    const bb = bbox([p]);
+    return bb.x1 - bb.x0;
+  };
+  assert.ok(widthOf('male', 'Person shirt') > widthOf('female', 'Person shirt'), 'male shoulders broader');
+  const female = names(drawPerson(d, 0.5, 0.92, 0.55, { gender: 'female', outfit: 'dress' }));
+  assert.ok(female.some((n) => n.includes('lash')), 'female lashes');
+  const bearded = names(drawPerson(d, 0.5, 0.92, 0.55, { gender: 'male', beard: true, age: 'elder' }));
+  assert.ok(bearded.includes('Person beard'), 'elder beard drawn');
+  const childBeard = names(drawPerson(d, 0.5, 0.92, 0.55, { beard: true, age: 'child' }));
+  assert.ok(!childBeard.includes('Person beard'), 'no beard on a child');
+  for (const gender of PERSON_GENDERS) {
+    for (const age of ['adult', 'child', 'elder'] as const) {
+      assertWellFormed(drawPerson(d, 0.5, 0.92, 0.55, { gender, age, pose: 'waiting' }), `${gender}/${age}`);
+    }
+  }
+});
+
+test('variant de-duplicates figures: stance and palette change deterministically', () => {
+  const d = new D(true);
+  const figures = [0, 1, 2].map((variant) =>
+    JSON.stringify(drawPerson(d, 0.5, 0.92, 0.55, { variant }).map((p) => [p.name, p.fill, p.nodes])));
+  assert.equal(new Set(figures).size, 3, 'variants 0/1/2 are three different figures');
+  assert.deepEqual(
+    drawPerson(d, 0.5, 0.92, 0.55, { variant: 5 }),
+    drawPerson(d, 0.5, 0.92, 0.55, { variant: 5 }),
+    'same variant, same figure',
+  );
+  // Explicit colours still win over the variant palette.
+  const fixed = drawPerson(d, 0.5, 0.92, 0.55, { variant: 3, topColor: '#123456' });
+  assert.equal(fixed.find((p) => p.name === 'Person shirt')?.fill, '#123456');
+});
+
+test('hair is strands, not a slab; emotion extras read at small scale', () => {
+  const d = new D(true);
+  for (const hair of ['short', 'long', 'wavy', 'braid', 'bun'] as const) {
+    const ns = names(drawPerson(d, 0.5, 0.92, 0.55, { hair }));
+    assert.ok(ns.filter((n) => n.includes('strand')).length >= 3, `${hair} has strand lines`);
+  }
+  assert.ok(names(drawPerson(d, 0.5, 0.92, 0.55, { hair: 'short' })).some((n) => n.includes('sideburn')));
+  assert.ok(names(drawPerson(d, 0.5, 0.92, 0.55, { hair: 'braid' })).filter((n) => n.includes('braid cross')).length >= 5);
+  assert.ok(names(drawPerson(d, 0.5, 0.92, 0.55, { emotion: 'sad' })).includes('Person tear'));
+  assert.ok(names(drawPerson(d, 0.5, 0.92, 0.55, { emotion: 'happy' })).some((n) => n.includes('cheek raise')));
+  assert.ok(names(drawPerson(d, 0.5, 0.92, 0.55, { emotion: 'afraid' })).some((n) => n.includes('forehead crease')));
+});
+
+test('script following: waiting, casting-net and saving read from the sentence', () => {
+  assert.equal(personPoseFromText('She waited by the road, watching for the bus.'), 'waiting');
+  assert.equal(personPoseFromText('The fisherman cast his net into the river.'), 'casting-net');
+  assert.equal(personPoseFromText('He saved a coin in the jar every week.'), 'saving');
+  assert.equal(personPoseFromText('The old man sat and waited.'), 'sitting', 'seated waiting stays sitting');
+
+  const fisher = personFromText('The fisherman cast his net at dawn, full of hope.');
+  assert.equal(fisher.pose, 'casting-net');
+  assert.equal(fisher.gender, 'male');
+  assert.equal(fisher.footwear, 'barefoot');
+  const saver = personFromText('The mother was saving coins in a jar for her daughter.');
+  assert.equal(saver.pose, 'saving');
+  assert.equal(saver.gender, 'female');
+  assert.equal(saver.outfit, 'sari');
+  const d = new D(true);
+  assertWellFormed(drawPerson(d, 0.5, 0.92, 0.55, fisher), 'fisherman from text');
+  assertWellFormed(drawPerson(d, 0.5, 0.92, 0.55, saver), 'saver from text');
 });

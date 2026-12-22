@@ -34,14 +34,14 @@ test('standard density raises detail without clutter, for every family and varia
   for (const family of ALL) {
     for (const variant of [0, 1, 2]) {
       const shapes = enrichHero(family, PALETTE, { variant });
-      assert.ok(shapes.length >= 6 && shapes.length <= 22,
+      assert.ok(shapes.length >= 6 && shapes.length <= 16,
         `${family} v${variant}: ${shapes.length} shapes`);
       const light = enrichHero(family, PALETTE, { variant, density: 'light' });
       const rich = enrichHero(family, PALETTE, { variant, density: 'rich' });
       assert.ok(light.length >= 3, `${family} v${variant}: light core ${light.length}`);
       assert.ok(light.length <= shapes.length && shapes.length <= rich.length,
         `${family} v${variant}: density ordering`);
-      assert.ok(rich.length <= 30, `${family} v${variant}: rich ${rich.length}`);
+      assert.ok(rich.length <= 24, `${family} v${variant}: rich ${rich.length}`);
       // Names unique within a family so layers stay addressable.
       assert.equal(new Set(shapes.map((s) => s.name)).size, shapes.length,
         `${family} v${variant}: duplicate shape names`);
@@ -89,8 +89,16 @@ test('aliases resolve, unknown families return no invented clutter', () => {
 
 test('palette tints detail; invalid colours fall back instead of leaking', () => {
   const warm = enrichHero('crowd', { ...PALETTE, accent: '#ff0000' });
-  assert.ok(warm.some((s) => s.kind !== 'line' && s.fill === '#ff0000'),
-    'accent should reach the banner prop');
+  const banner = warm.find((s) => s.name === 'Crowd banner prop');
+  assert.ok(banner, 'banner prop present');
+  if (banner && banner.kind !== 'line') {
+    // Accent reaches the banner but quietened toward the far tone:
+    // still red-dominant, never a full-strength rival to the hero.
+    const n = parseInt(banner.fill.slice(1), 16);
+    assert.ok(((n >> 16) & 255) > 200 && ((n >> 8) & 255) < 120,
+      `banner fill ${banner.fill} should stay red-dominant`);
+    assert.notEqual(banner.fill, '#ff0000');
+  }
   const broken = enrichHero('crowd', { accent: 'red;evil', ink: 'url(x)' });
   for (const s of broken) {
     const paint = s.kind === 'line' ? s.stroke : s.fill;
@@ -186,4 +194,85 @@ test('heroDetailPaths converts descriptors to flat VectorPaths in both frames', 
   // Unknown family converts to nothing.
   assert.deepEqual(heroDetailPaths(d, 0.5, 0.9, 0.55, 'nope', PALETTE),
     { under: [], over: [] });
+});
+
+test('composition law: supporting objects capped, quiet, clustered whole', () => {
+  const key = (s: HeroDetailShape) => s.cluster ?? s.name.replace(/ \d+$/, '');
+  for (const family of ALL) {
+    for (const variant of [0, 1, 2]) {
+      const std = enrichHero(family, PALETTE, { variant });
+      const rich = enrichHero(family, PALETTE, { variant, density: 'rich' });
+      const light = enrichHero(family, PALETTE, { variant, density: 'light' });
+      // At most a few supporting objects; the hero owns the frame.
+      const propClusters = (a: HeroDetailShape[]) =>
+        new Set(a.filter((x) => x.role === 'prop').map(key)).size;
+      assert.ok(propClusters(std) <= 3, `${family} v${variant}: std prop clusters`);
+      assert.ok(propClusters(rich) <= 4, `${family} v${variant}: rich prop clusters`);
+      // Tier-1 matched detail is identical at every density: the
+      // composition pass never moves, rescales or drops hero detail.
+      const core = (a: HeroDetailShape[]) =>
+        a.filter((x) => x.tier === 1).map((x) => JSON.stringify(x)).sort();
+      assert.deepEqual(core(std), core(light), `${family} v${variant}: tier-1 drift`);
+      assert.deepEqual(core(rich), core(light), `${family} v${variant}: tier-1 drift rich`);
+      // Scale caps on every over-layer supporting cluster.
+      const groups = new Map<string, HeroDetailShape[]>();
+      for (const x of rich) groups.set(key(x), [...(groups.get(key(x)) ?? []), x]);
+      for (const [name, members] of groups) {
+        if (!members.some((x) => x.role === 'prop')) continue;
+        if (members.every((x) => x.depth === 'under')) continue;
+        const pts = members.flatMap(coords);
+        const w = Math.max(...pts.map((q) => q[0])) - Math.min(...pts.map((q) => q[0]));
+        const h = Math.max(...pts.map((q) => q[1])) - Math.min(...pts.map((q) => q[1]));
+        assert.ok(h <= 0.301, `${family} v${variant} ${name}: prop height ${h}`);
+        if (h > 0.1) {
+          assert.ok(w <= 0.581, `${family} v${variant} ${name}: prop width ${w}`);
+          assert.ok(w * h <= 0.066, `${family} v${variant} ${name}: prop area ${w * h}`);
+        }
+      }
+      for (const x of rich) {
+        if (x.kind === 'sparkle') assert.ok(x.r <= 0.036, `${family}: sparkle rival`);
+        if (x.kind === 'line' && x.role === 'prop') {
+          assert.ok(x.width <= 0.034, `${family} ${x.name}: prop stroke rival`);
+        }
+      }
+    }
+  }
+  // Clusters are kept whole or dropped whole: never half a lamp,
+  // never three dentils of seven.
+  const bankRich = enrichHero('bank', PALETTE, { density: 'rich' });
+  assert.equal(bankRich.filter((x) => x.name.startsWith('Entablature dentil')).length, 5);
+  for (const side of ['left', 'right']) {
+    const lamp = bankRich.filter((x) => x.cluster === `Step lamp ${side}`);
+    assert.equal(lamp.length, 3, `step lamp ${side} whole`);
+  }
+  // Paired props are asymmetric: one side clearly secondary.
+  const lampH = (side: string) => {
+    const pts = bankRich.filter((x) => x.cluster === `Step lamp ${side}`).flatMap(coords);
+    return Math.max(...pts.map((q) => q[1])) - Math.min(...pts.map((q) => q[1]));
+  };
+  assert.ok(lampH('right') < lampH('left') * 0.85, 'lamp pair should be asymmetric');
+  // The one deliberate supporting prop survives standard density.
+  assert.ok(enrichHero('microscope', PALETTE).some((x) => x.name === 'Flask prop'));
+});
+
+test('anchor-quality curves: arcs and free curves are not joined sticks', () => {
+  const seam = enrichHero('rocket', PALETTE).find((x) => x.name === 'Hull seam upper');
+  assert.ok(seam && seam.kind === 'line' && seam.points.length >= 16,
+    'arc seam should sample finely');
+  const steam = enrichHero('food-plate', PALETTE).find((x) => x.name === 'Steam curl left');
+  assert.ok(steam && steam.kind === 'line' && steam.points.length >= 9,
+    'steam curl should be a sampled curve');
+  if (steam?.kind === 'line') {
+    // No sharp kink anywhere along the curl.
+    for (let i = 1; i < steam.points.length - 1; i++) {
+      const [a, b, c] = [steam.points[i - 1], steam.points[i], steam.points[i + 1]];
+      const v1 = [b[0] - a[0], b[1] - a[1]], v2 = [c[0] - b[0], c[1] - b[1]];
+      const cos = (v1[0] * v2[0] + v1[1] * v2[1])
+        / (Math.hypot(...v1) * Math.hypot(...v2) || 1);
+      assert.ok(cos > 0.7, `steam kink at ${i}: cos=${cos}`);
+    }
+  }
+  // Discrete rings stay discrete: five bolts, not a sampled arc of dots.
+  assert.equal(enrichHero('tractor', PALETTE)
+    .filter((x) => x.name.startsWith('Rear wheel bolt')).length, 5);
 });

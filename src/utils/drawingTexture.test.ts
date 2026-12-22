@@ -3,11 +3,14 @@ import assert from 'node:assert/strict';
 import { D, L, type Composition, type Pt } from './sentenceDraw';
 import { STYLES } from './sentenceStyle';
 import {
-  EMOTION_GRADES, EMOTION_TEXTURES, emotionTexture,
-  grainOverlay, gradeColor, gradeComposition, gradePalette, gradePaths,
-  gradeSettingPalette, hatchFill, hatchInPolygon, lightSteps, luminance,
-  mixColor, rimLightBand, shadeColor, shadowBands, stippleFill,
-  stippleInPolygon, texturedShape, valueSteps,
+  EMOTION_GRADES, EMOTION_TEXTURES, PALETTE_TOPICS, auditPalette, chromaOf,
+  contrastRatio, designedPalette, designedPaletteForSetting, emotionTexture,
+  enforceValueHierarchy, focalGrain, grainOverlay, gradeColor,
+  gradeComposition, gradePalette, gradePaths, gradeSettingPalette,
+  harmonyColors, hatchFill, hatchInPolygon, hueOf, isSparkleNoise,
+  lightSteps, luminance, mixColor, paletteForScript, rimLightBand,
+  saturationOf, shadeColor, shadowBands, stippleFill, stippleInPolygon,
+  texturedShape, topicForScript, valueSteps, withoutSparkleNoise,
   type EmotionGrade,
 } from './drawingTexture';
 
@@ -118,7 +121,7 @@ test('grain: two inks alternate, seeded, region respected, capped', () => {
   assert.deepEqual(grainOverlay(d, 'Paper', '#2e3a4a', { altColor: '#ffffff', density: 100, seed: 2 }), grain);
   const patch = grainOverlay(d, 'Sky', '#2e3a4a', { density: 60, region: { x: 0, y: 0, w: 1, h: 0.3 } });
   for (const p of patch) for (const n of p.nodes) assert.ok(n.y <= d.OY + 0.32 * d.H, 'grain inside region');
-  assert.ok(grainOverlay(d, 'Paper', '#000000', { density: 99999 }).length <= 800, 'grain capped');
+  assert.ok(grainOverlay(d, 'Paper', '#000000', { density: 99999 }).length <= 240, 'grain capped — tooth, not confetti');
 });
 
 test('flat value steps are discrete and ordered', () => {
@@ -167,7 +170,9 @@ test('emotion grades move colour the way the feeling reads', () => {
   // Joy: warmer and more saturated.
   const joy = gradeColor(base, 'joy');
   assert.ok(channels(joy).r - channels(joy).b > channels(base).r - channels(base).b, 'joy warms');
-  assert.ok(sat(joy) > sat(base), 'joy saturates');
+  // Chroma, not HSV saturation: joy also lifts lightness, which lowers
+  // (max-min)/max even as the colour gets more colourful.
+  assert.ok(chromaOf(joy) > chromaOf(base), 'joy saturates');
   // Sorrow: desaturated and bluer.
   const sorrow = gradeColor('#c96f2e', 'sorrow');
   assert.ok(sat(sorrow) < sat('#c96f2e') * 0.75, 'sorrow desaturates');
@@ -281,4 +286,181 @@ test('descriptors complete and distinct; bad colour rejected', () => {
   assert.throws(() => gradeColor('red', 'joy'), TypeError);
   assert.throws(() => hatchInPolygon(new D(true), 'X', SQUARE, 'none'), TypeError);
   assert.deepEqual(hatchInPolygon(new D(true), 'X', [[0, 0], [1, 1]], '#000000'), [], 'degenerate shape is empty, not a crash');
+});
+
+test('designed palettes: every topic audits clean, hero leads, bg quiet', () => {
+  for (const topic of PALETTE_TOPICS) {
+    const p = designedPalette(topic);
+    const audit = auditPalette(p);
+    assert.deepEqual(audit.issues, [], `${topic} hierarchy clean`);
+    assert.equal(p.topic, topic);
+    // Superset of SettingPalette: all six legacy roles present as hex.
+    for (const role of ['sky', 'far', 'mid', 'ground', 'accent', 'wall'] as const) {
+      assert.match(p[role], HEX, `${topic}.${role}`);
+    }
+    // Hero is the most colourful role and reads against sky + ground.
+    for (const role of ['sky', 'far', 'mid', 'ground', 'wall', 'support'] as const) {
+      assert.ok(chromaOf(p.hero) >= chromaOf(p[role]) - 0.04,
+        `${topic}: hero chroma leads over ${role}`);
+    }
+    assert.ok(contrastRatio(p.hero, p.sky) >= 2.4, `${topic}: hero vs sky`);
+    assert.ok(contrastRatio(p.hero, p.ground) >= 1.5, `${topic}: hero vs ground`);
+    // Value ladder: light scenes descend sky>far>mid>ground, dark ascend.
+    if (p.tone === 'light') {
+      assert.ok(luminance(p.sky) > luminance(p.far) && luminance(p.far) > luminance(p.mid)
+        && luminance(p.mid) > luminance(p.ground), `${topic}: light value ladder`);
+    } else {
+      assert.ok(luminance(p.mid) > luminance(p.far) && luminance(p.far) > luminance(p.sky),
+        `${topic}: dark value ladder`);
+      assert.ok(luminance(p.hero) > luminance(p.mid), `${topic}: hero brightest in dark scene`);
+    }
+    // Derived steps agree with their base.
+    assert.ok(luminance(p.heroDark) < luminance(p.hero) && luminance(p.heroLight) > luminance(p.hero));
+    assert.ok(luminance(p.waterDeep) < luminance(p.water));
+    // Emotion grades keep the ladder broadly intact (sorrow may mute
+    // accent-vs-ground, but background never becomes a saturated block).
+    for (const e of EMOTIONS) {
+      const graded = designedPalette(topic, e);
+      const issues = auditPalette(graded).issues;
+      assert.ok(!issues.some((i) => i.startsWith('background-too-saturated')),
+        `${topic}/${e}: no saturated background (${issues})`);
+      assert.ok(!issues.some((i) => i.includes('grey')),
+        `${topic}/${e}: no grey-dominant ground/floor (${issues})`);
+      assert.equal(graded.emotion, e);
+    }
+  }
+});
+
+test('semantic colour: sea is water, interior floor is warm, script picks topic', () => {
+  const sea = designedPalette('sea-coast');
+  assert.ok(channels(sea.water).b > channels(sea.water).g, 'sea water is blue-family');
+  assert.ok(hueOf(sea.mid) > 165 && hueOf(sea.mid) < 230, 'sea mid is teal-blue, not field green');
+  const home = designedPalette('interior-home');
+  assert.ok(channels(home.floor).r > channels(home.floor).b, 'interior floor warm');
+  assert.ok(saturationOf(home.floor) > 0.25, 'interior floor is material, not grey');
+
+  assert.equal(topicForScript('The fisherman watched the tide over the sea'), 'sea-coast');
+  assert.equal(topicForScript('সমুদ্রের ঢেউ নৌকাকে ভাসিয়ে নিল'), 'sea-coast');
+  assert.equal(topicForScript('समुद्र की लहरें नाव को ले गईं'), 'sea-coast');
+  assert.equal(topicForScript('The bank loan ate her salary and budget'), 'money-editorial');
+  assert.equal(topicForScript('Centuries ago the king built this monument'), 'history-heritage');
+  assert.equal(topicForScript('A rocket carried the satellite into orbit'), 'cosmic-science');
+  assert.equal(paletteForScript('village farmer harvests the paddy field').topic, 'field-village');
+
+  // Repair path: a green-field palette used at a riverbank becomes water;
+  // a grey-road palette used indoors becomes a warm floor.
+  const greenField = { sky: '#bfe3f2', far: '#8fc7a8', mid: '#4e9a6b', ground: '#7a9a52', accent: '#e4572e', wall: '#f6ecd8' };
+  const river = designedPaletteForSetting('riverbank', greenField);
+  assert.ok(channels(river.water).b >= channels(river.water).g, 'riverbank water corrected to blue');
+  assert.ok(!auditPalette(river).issues.some((i) => i.startsWith('sea-')), 'no sea-reads-green after repair');
+  const greyRoad = { sky: '#eef1f6', far: '#b9c4d6', mid: '#5b6b82', ground: '#555552', accent: '#e8a13a', wall: '#f7f8fa' };
+  const interior = designedPaletteForSetting('home-interior', greyRoad);
+  assert.ok(saturationOf(interior.ground) > 0.18 && channels(interior.ground).r > channels(interior.ground).b,
+    'interior ground warmed from road grey');
+  assert.deepEqual(auditPalette(interior, { setting: 'home-interior' }).issues, []);
+  // No base: the setting's own designed palette.
+  assert.equal(designedPaletteForSetting('hospital-room').topic, 'clinical-care');
+  assert.equal(designedPaletteForSetting('night-street').tone, 'dark');
+});
+
+test('enforceValueHierarchy repairs saturated blocks; audit names the failures', () => {
+  const bad = { sky: '#1e90ff', far: '#00c853', mid: '#ffea00', ground: '#808080', accent: '#9e9e9e', wall: '#ff4081' };
+  const before = auditPalette(bad);
+  assert.equal(before.ok, false);
+  assert.ok(before.issues.some((i) => i.startsWith('background-too-saturated')), before.issues.join(','));
+  assert.ok(before.issues.includes('ground-grey-dominant'), before.issues.join(','));
+
+  const fixed = enforceValueHierarchy(bad);
+  assert.ok(chromaOf(fixed.sky) < chromaOf(bad.sky) * 0.6, 'sky block quieted');
+  assert.ok(luminance(fixed.sky) > luminance(fixed.far) && luminance(fixed.far) > luminance(fixed.mid)
+    && luminance(fixed.mid) > luminance(fixed.ground), 'value ladder restored');
+  assert.ok(saturationOf(fixed.ground) > saturationOf(bad.ground), 'grey ground re-coloured warm');
+  assert.deepEqual(bad.sky, '#1e90ff', 'input not mutated');
+  assert.deepEqual(enforceValueHierarchy(bad, { strength: 0 }), bad, 'strength 0 is identity');
+
+  // Already-designed palettes pass through near-identical (clamp, not repaint).
+  const designed = designedPalette('field-village');
+  const again = enforceValueHierarchy(designed);
+  for (const role of ['sky', 'far', 'mid', 'ground', 'accent', 'wall'] as const) {
+    assert.equal(again[role], designed[role], `${role} unchanged when already in hierarchy`);
+  }
+  // Neutral grading through the live path still repairs hierarchy.
+  const graded = gradeSettingPalette(STYLES['folk-earthy'].palette, 'neutral', { strength: 0.45 });
+  assert.ok(chromaOf(graded.far) <= chromaOf(STYLES['folk-earthy'].palette.far), 'far quieted by grading');
+  assert.ok(contrastRatio(graded.accent, graded.sky) >= 2.4, 'accent leads after grading');
+  // Opting out grades colours exactly as given.
+  assert.deepEqual(
+    gradeSettingPalette(STYLES['folk-earthy'].palette, 'neutral', { valueHierarchy: false }),
+    STYLES['folk-earthy'].palette);
+});
+
+test('harmony rules place hues by scheme and assign value by role', () => {
+  const comp = harmonyColors('#2f7285', 'complementary');
+  const hueGap = Math.abs(((hueOf(comp.accent) - hueOf(comp.base) + 540) % 360) - 180);
+  assert.ok(Math.abs(hueGap - 180) < 12, `complementary accent opposite base (${hueGap})`);
+  assert.ok(chromaOf(comp.accent) > chromaOf(comp.support), 'accent more colourful than support');
+  assert.ok(luminance(comp.paper) > 0.85 && luminance(comp.ink) < 0.2, 'paper/ink at the poles');
+  const mono = harmonyColors('#8a6238', 'monochromatic');
+  assert.ok(Math.abs(hueOf(mono.accent) - hueOf(mono.base)) < 12, 'monochromatic stays in family');
+  const tri = harmonyColors('#b8432f', 'triadic');
+  for (const c of Object.values(tri)) assert.match(c, HEX);
+  assert.ok(contrastRatio(comp.accent, comp.paper) > 2.4, 'harmony accent reads on paper');
+});
+
+test('texture only where the eye goes: focal grain/hatch/stipple, no sparkle', () => {
+  const d = new D(true);
+  const centroid = (paths: { nodes: { x: number; y: number }[] }[]) => {
+    const ns = paths.flatMap((p) => p.nodes);
+    return {
+      x: (ns.reduce((a, n) => a + n.x, 0) / ns.length - d.OX) / d.W,
+      y: (ns.reduce((a, n) => a + n.y, 0) / ns.length - d.OY) / d.H,
+    };
+  };
+  const focal = focalGrain(d, 'Paper', '#3a2413', [0.25, 0.3], { altColor: '#ffffff', density: 120, seed: 4 });
+  const c = centroid(focal);
+  assert.ok(Math.hypot(c.x - 0.25, c.y - 0.3) < 0.16, `grain gathers at focus (${c.x},${c.y})`);
+  // Muted inks: the white alt ink never survives as sparkle white.
+  for (const p of focal) assert.notEqual(p.fill, '#ffffff', 'no sparkle-white grain');
+  const inks = [...new Set(focal.map((p) => p.fill))];
+  assert.equal(inks.length, 2);
+  assert.ok(contrastRatio(inks[0], inks[1]) < 2.2, 'grain inks low-contrast against each other');
+
+  const full: Pt[] = [[0.05, 0.05], [0.95, 0.05], [0.95, 0.95], [0.05, 0.95]];
+  const evenHatch = hatchInPolygon(d, 'Wall', full, '#5f4626', { seed: 2 });
+  const focalHatch = hatchInPolygon(d, 'Wall', full, '#5f4626', { seed: 2, focus: [0.3, 0.35], focusRadius: 0.22 });
+  assert.ok(focalHatch.length < evenHatch.length, 'focal hatch covers less of the shape');
+  for (const p of focalHatch) for (const n of p.nodes) {
+    const fx = (n.x - d.OX) / d.W, fy = (n.y - d.OY) / d.H;
+    assert.ok(Math.hypot((fx - 0.3) * d.W / d.S, (fy - 0.35) * d.H / d.S) < 0.26,
+      'hatch node inside focal disc');
+  }
+  const focalStipple = stippleInPolygon(d, 'Ground', full, '#6e4a26',
+    { density: 90, seed: 3, focus: [0.7, 0.7], focusRadius: 0.25 });
+  const sc = centroid(focalStipple);
+  assert.ok(Math.hypot(sc.x - 0.7, sc.y - 0.7) < 0.22, `stipple gathers at focus (${sc.x},${sc.y})`);
+
+  // Sparkle noise is strippable; meaningful paths untouched.
+  const paths = [
+    d.poly('Hero', SQUARE, '#c96f2e'),
+    d.sparkle('Layer detail sparkle 1', 0.2, 0.2, 0.03, '#ffd968'),
+    d.sparkle('Metaphor sparkle', 0.8, 0.16, 0.035, '#c96f2e'),
+    d.sparkle('Hero glint sparkle', 0.5, 0.4, 0.02, '#ffd968'),
+  ];
+  assert.ok(isSparkleNoise(paths[1]) && !isSparkleNoise(paths[0]));
+  assert.deepEqual(withoutSparkleNoise(paths).map((p) => p.name), ['Hero']);
+  assert.deepEqual(withoutSparkleNoise(paths, { keep: /glint/ }).map((p) => p.name),
+    ['Hero', 'Hero glint sparkle']);
+});
+
+test('gradePaths quiets large background blocks, keeps small hero colour', () => {
+  const d = new D(true);
+  const backdrop: Pt[] = [[0, 0], [1, 0], [1, 0.62], [0, 0.62]];
+  const heroSq: Pt[] = [[0.42, 0.4], [0.58, 0.4], [0.58, 0.72], [0.42, 0.72]];
+  const paths = [d.poly('Sky block', backdrop, '#1e90ff'), d.poly('Hero', heroSq, '#e4572e')];
+  const graded = gradePaths(paths, 'neutral');
+  assert.ok(chromaOf(graded[0].fill) < chromaOf('#1e90ff') * 0.55, 'large saturated block muted');
+  assert.ok(luminance(graded[0].fill) > 0.6, 'light block pushed quiet-light');
+  assert.equal(graded[1].fill, '#e4572e', 'small hero fill keeps its colour');
+  const raw = gradePaths(paths, 'neutral', { valueHierarchy: false });
+  assert.equal(raw[0].fill, '#1e90ff', 'opt-out leaves blocks as drawn');
 });

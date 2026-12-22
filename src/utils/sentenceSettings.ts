@@ -407,15 +407,11 @@ const riverbank: Painter = (d, p, s) => ({
     d.ground('Riverbank river band', 0.5, tint(p.sky, 0.15), 0.015, s + 2),
     ...[0.12, 0.38, 0.66].map((x, i) => d.line(`Riverbank ripple ${i + 1}`,
       [[x, 0.58 + i * 0.05], [x + 0.09, 0.565 + i * 0.05], [x + 0.18, 0.58 + i * 0.05]], tint(p.wall, 0.55), 0.008)),
-    d.poly('Riverbank boat hull', [[0.6, 0.66], [0.88, 0.66], [0.82, 0.74], [0.66, 0.74]], shade(p.mid, 0.25)),
-    d.line('Riverbank boat mast', [[0.74, 0.66], [0.74, 0.4]], shade(p.ground, 0.4), 0.011),
-    d.poly('Riverbank boat sail', [[0.75, 0.42], [0.75, 0.64], [0.86, 0.64]], tint(p.wall, 0.5)),
-    d.poly('Riverbank boat sail small', [[0.73, 0.46], [0.73, 0.64], [0.64, 0.64]], p.accent),
     ...[0, 1, 2, 3].map((i) => d.rect(`Riverbank ghat step ${i + 1}`, 0.02 + i * 0.045, 0.62 + i * 0.055, 0.3 - i * 0.02, 0.045, 0.004,
       tint(p.ground, 0.15 + i * 0.08))),
   ],
   front: [
-    d.ground('Riverbank near bank', 0.82, p.ground, 0.02, s + 5),
+    d.ground('Riverbank near bank', 0.92, p.ground, 0.012, s + 5),
     ...[0.08, 0.14, 0.9, 0.96].map((x, i) => d.line(`Riverbank reed ${i + 1}`,
       [[x, 0.94], [x + (i % 2 ? 0.02 : -0.015), 0.76]], shade(p.mid, 0.15), 0.01)),
     ...[0.08, 0.96].map((x, i) => d.ellipse(`Riverbank reed head ${i + 1}`, x + (i ? 0.02 : -0.015), 0.75, 0.014, 0.03, shade(p.accent, 0.15))),
@@ -679,7 +675,7 @@ export function drawSetting(
 /* --------------------------- hero → settings --------------------------- */
 
 const HERO_SETTINGS: Record<string, SceneSetting[]> = {
-  'money-coins': ['market', 'kitchen', 'home-interior', 'office', 'bank-hall', 'street'],
+  'money-coins': ['bank-hall', 'kitchen', 'home-interior', 'office', 'market', 'library', 'street'],
   bank: ['bank-hall', 'office', 'street', 'home-interior'],
   smartphone: ['street', 'home-interior', 'office', 'station'],
   computer: ['office', 'home-interior', 'library', 'classroom'],
@@ -704,9 +700,9 @@ const HERO_SETTINGS: Record<string, SceneSetting[]> = {
   'village-home': ['field', 'riverbank', 'garden', 'home-interior'],
   train: ['station', 'street', 'field'],
   'car-road': ['street', 'station', 'night-street', 'market'],
-  'ship-boat': ['riverbank', 'garden', 'field'],
-  'river-bend': ['riverbank', 'field', 'garden'],
-  'ocean-wave': ['riverbank', 'garden', 'field'],
+  'ship-boat': ['riverbank'],
+  'river-bend': ['riverbank'],
+  'ocean-wave': ['riverbank'],
   'water-drop': ['riverbank', 'kitchen', 'garden', 'field'],
   'worker-tools': ['workshop', 'field', 'street'],
   'lightbulb-idea': ['workshop', 'office', 'library', 'home-interior'],
