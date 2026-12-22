@@ -8,6 +8,7 @@ import {resolvePulseConflicts} from './pulseConflictResolution';
 import {directPulseAudio} from './pulseAudioDirection';
 import {orchestratePulse, type PulseStage} from './pulseOrchestration';
 import {planPulseEngineInstructions, executePulseEnginePlan} from './pulseEngineContract';
+import {decideAutonomousSequence, statsFromPalette} from './chromaAutonomous';
 /** Single entry point for generated scenes; manual editing never calls this. */
 export function executePulsePlan(args: Parameters<typeof directPulseLayers>, enableAutoFoley:boolean) {
  const issues:PulseQualityIssue[]=[];const suppressed=new Set<string>();
@@ -20,5 +21,16 @@ export function executePulsePlan(args: Parameters<typeof directPulseLayers>, ena
  const {scenes,completed}=orchestratePulse(directPulseLayers(...args),stages);
  const enginePlan=planPulseEngineInstructions(scenes.map(s=>s.caption));
  const engineReport=executePulseEnginePlan(enginePlan,{scenes});
- return {scenes,enginePlan,engineReport,audioEmotion:planPulseEmotion(scenes),issues:[...issues,...inspectPulseDesign(scenes),...inspectPulseAudio(scenes)],suppressedCameraIds:[...suppressed],completedStages:['layer-direction',...completed,'final-diagnostics']};
+ // ChromaCraft autonomous grading (owner: autonomous system,
+ // DaVinci-style, manual = override). PulseCut generation applies
+ // the decided grade journey scene by scene with continuity; a
+ // scene that already carries a grade (manual look or an explicit
+ // disabled override) is never touched, and manual editing / old
+ // projects never call this path, so their look cannot change.
+ const chromaDecisions=decideAutonomousSequence(enginePlan.decisions.map((d,i)=>({
+  tone:d.tone, arc:d.arc, topicShift:d.topicShift,
+  stats:scenes[i]?statsFromPalette(scenes[i].backgroundColor,scenes[i].elements.filter(e=>!e.hidden).map(e=>e.color)):undefined,
+ })));
+ const gradedScenes=scenes.map((scene,i)=>scene.colorGrade||!chromaDecisions[i]?scene:{...scene,colorGrade:chromaDecisions[i].grade});
+ return {scenes:gradedScenes,enginePlan,engineReport,chromaDecisions,audioEmotion:planPulseEmotion(scenes),issues:[...issues,...inspectPulseDesign(scenes),...inspectPulseAudio(scenes)],suppressedCameraIds:[...suppressed],completedStages:['layer-direction',...completed,'final-diagnostics']};
 }

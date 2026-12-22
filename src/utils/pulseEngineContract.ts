@@ -1,7 +1,7 @@
 import type { Scene } from '../types/studio';
 import { listEngineCapabilities, resolveEngineId } from './engineCapabilityRegistry';
 import { directPulseScript, type PulseSegmentDecision } from './pulseSceneDirector';
-import { effectiveGrade, gradeFilter } from './chromaCraft';
+import { decideAutonomousGrade, statsFromPalette, type ChromaTone } from './chromaAutonomous';
 import { cameraAtTime, defaultCamera } from './cameraMotion';
 import { depthCamera } from './depthMotion';
 import { physicsOffset, DEFAULT_PHYSICS } from './physicsMotion';
@@ -263,8 +263,17 @@ export function planPulseEngineInstructions(
         { id: 'depth-motion', intent: 'parallax depth from layer order',
           payload: { factor: d.mode === 'scene' ? 1 : 0.4 }, constraints: ['flat layers only'] },
       ]);
-    add(d, 'chroma-craft', 'support', 55, 'colour grade for tone',
-      { look: gradeForTone(d.tone), tone: d.tone }, `${d.tone} tone grade`, [],
+    // ChromaCraft grades autonomously (owner: autonomous system,
+    // DaVinci-style professional grading, manual = override only).
+    // PulseCut instructs tone/arc; ChromaCraft itself decides the
+    // grade from scene analysis with shot-to-shot continuity.
+    add(d, 'chroma-craft', 'support', 55, 'autonomous colour grade',
+      { look: gradeForTone(d.tone), tone: d.tone, arc: d.arc, autonomous: true, mode: 'autonomous' },
+      `${d.tone} tone, ${d.arc} arc: ChromaCraft decides the grade autonomously`,
+      ['autonomous grade decided by ChromaCraft from tone, arc and scene analysis',
+       'shot-to-shot colour continuity across segments',
+       'manual grade override always wins',
+       'captions stay readable'],
       [`seg${d.index}:${primary}`]);
     // Audio engine: one instruction, sub-tasks in pipeline order —
     // music and foley first, master mix last, as before.
@@ -317,6 +326,9 @@ export function validatePulseEnginePlan(plan: PulseEnginePlan): string[] {
     }
     if (!(ins.timing.endSec > ins.timing.startSec)) problems.push(`${ins.id}: empty timing window`);
     if (ins.role === 'primary') primaries.set(ins.segmentIndex, (primaries.get(ins.segmentIndex) ?? 0) + 1);
+    if (ins.engine === 'chroma-craft' && !/autonomous/.test(ins.constraints.join(' '))) {
+      problems.push(`${ins.id}: chroma-craft must carry the autonomous-grading constraint`);
+    }
     if (ins.engine === 'vector-forge') {
       const joined = ins.constraints.join(' ');
       if (!/no speech bubbles/.test(joined)) problems.push(`${ins.id}: missing no-speech-bubble constraint`);
@@ -416,9 +428,19 @@ export const defaultPulseEngineExecutors: Record<PulseEngineId, PulseEngineExecu
     const settings = normalizeTypeMotion(DEFAULT_TYPE_MOTION) ?? DEFAULT_TYPE_MOTION;
     return `kinetic type evaluated (word progress ${typeProgress(0.3, 0, 4, settings).toFixed(2)})`;
   },
-  'chroma-craft': ins => {
-    const grade = effectiveGrade(undefined, undefined);
-    return `${String(ins.payload.look)} look directed for ${String(ins.payload.tone)} tone (base filter ${gradeFilter(grade)})`;
+  'chroma-craft': (ins, ctx) => {
+    const scene = ctx.scenes[ins.segmentIndex];
+    if (scene?.colorGrade) return 'manual grade override preserved; autonomous grade not applied';
+    const stats = scene
+      ? statsFromPalette(scene.backgroundColor, scene.elements.filter(e => !e.hidden).map(e => e.color))
+      : undefined;
+    const decision = decideAutonomousGrade({
+      tone: String(ins.payload.tone ?? 'neutral') as ChromaTone,
+      arc: String(ins.payload.arc ?? 'build'),
+      stats,
+    });
+    const g = decision.grade;
+    return `autonomous ${decision.look} grade decided (exposure ${g.exposure.toFixed(2)}, contrast ${Math.round(g.contrast)}, saturation ${Math.round(g.saturation)}, curve ${g.curve?.toFixed(2)}, rolloff ${g.rolloff?.toFixed(2)}); ${decision.reasons[1] ?? decision.reasons[0]}`;
   },
   'audio-engine': (ins, _ctx, sub) => {
     if (sub.id === 'vox-score') {
