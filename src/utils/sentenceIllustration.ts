@@ -318,7 +318,7 @@ function cleanWord(): Composition {
         ellipse('Droplet one', 150, 660, 20, 30, '#7fc8e8'),
         ellipse('Droplet two', 420, 676, 16, 24, '#a5dcf2'),
         ellipse('Droplet shine', 143, 648, 6, 10, '#ffffff'),
-      ], 'pop', 0.2, 'sway'),
+      ], 'pop', 0.2, 'pulse'),
       L('Meadow', [
         groundBand('Meadow hill', 742, '#8fd0a0', 40),
         groundBand('Meadow front', 856, '#4d9e68', 30),
@@ -704,7 +704,7 @@ function guardianNature(): Composition {
         ellipse('Fruit three', 268, 428, 14, 14, '#e8834f'),
         ellipse('Fruit four', 438, 404, 13, 13, '#f2c14e'),
         ...leaf('Canopy leaf', 120, 470, 40, '#66bb7a', -1),
-      ], 'zoom-in', 0.14, 'sway'),
+      ], 'zoom-in', 0.14, 'pulse'),
       L('Sheltered ground', [
         groundBand('Meadow', 848, '#66b873', 30),
         groundBand('Meadow front', 936, '#3f9455', 20),
@@ -993,7 +993,7 @@ function cleanWordL(): Composition {
         ellipse('Droplet one', 372, 420, 17, 26, '#7fc8e8'),
         ellipse('Droplet two', 632, 428, 14, 21, '#a5dcf2'),
         ellipse('Droplet shine', 366, 410, 5, 9, '#ffffff'),
-      ], 'pop', 0.2, 'sway'),
+      ], 'pop', 0.2, 'pulse'),
       L('Meadow', [
         groundBand('Meadow hill', 452, '#8fd0a0', 34),
         groundBand('Meadow front', 512, '#4d9e68', 24),
@@ -1339,7 +1339,7 @@ function guardianNatureL(): Composition {
         ellipse('Fruit three', 392, 258, 14, 14, '#e8834f'),
         ellipse('Fruit four', 586, 230, 13, 13, '#f2c14e'),
         ...leaf('Canopy leaf', 196, 300, 40, '#66bb7a', -1),
-      ], 'zoom-in', 0.14, 'sway'),
+      ], 'zoom-in', 0.14, 'pulse'),
       L('Sheltered ground', [
         groundBand('Meadow', 494, '#66b873', 26),
         groundBand('Meadow front', 538, '#3f9455', 18),
@@ -1540,7 +1540,28 @@ export function sentenceIllustrationElements(
     hashCaption(caption) + sceneIndex,
   );
   setLayout(false);
+  // Proper continuous animation, not static slides: entrance stagger
+  // per layer (above), then parallax motion tracks for the whole scene —
+  // background drifts least, foreground most, scale always >1 so the
+  // full-bleed frame never reveals an edge. Hero layers also breathe
+  // (pulse loop) and the camera pushes in gently (scene level).
+  const layerCount = Math.max(1, composition.layers.length - 1);
   const elements: CanvasElement[] = composition.layers.map((layer, i) => {
+    const depth = i / layerCount;
+    const motionTracks = {
+      scale: [
+        { at: 0, value: 1.015 + depth * 0.012, easing: 'smooth' as const },
+        { at: 1, value: 1.045 + depth * 0.05, easing: 'smooth' as const },
+      ],
+      x: [
+        { at: 0, value: 0.4 - depth * 0.8, easing: 'smooth' as const },
+        { at: 1, value: -0.4 + depth * 0.8, easing: 'smooth' as const },
+      ],
+      y: [
+        { at: 0, value: 0.3 - depth * 0.35, easing: 'smooth' as const },
+        { at: 1, value: -0.3 + depth * 0.2, easing: 'smooth' as const },
+      ],
+    };
     const graphic: VectorGraphic = {
       title: `Sentence illustration / ${family} / ${layer.name}`,
       paths: layer.paths,
@@ -1554,7 +1575,8 @@ export function sentenceIllustrationElements(
       fontSize: 30, opacity: 1,
       animation: layer.animation, easing: 'ease-out',
       animDuration: 0.55, delay: layer.delay,
-      ...(layer.loop ? { loopAnimation: layer.loop } : {}),
+      ...(layer.loop ? { loopAnimation: layer.loop, loopSpeed: 0.7 } : {}),
+      motionTracks,
       zIndex: baseZIndex + i * 10,
       vectorGraphic: graphic,
       imageUrl: vectorDataUrl(graphic),
@@ -1570,6 +1592,11 @@ export function sentenceIllustrationElements(
       x: spec.x, y: spec.y, width: spec.width, height: spec.height,
       text: spec.text, color: spec.color, fontSize: spec.fontSize, opacity: 1,
       animation: 'pop', easing: 'spring', animDuration: 0.5, delay: spec.delay,
+      motionTracks: { scale: [
+        { at: 0, value: 1, easing: 'smooth' as const },
+        { at: 0.55, value: 1.045, easing: 'smooth' as const },
+        { at: 1, value: 1.02, easing: 'smooth' as const },
+      ] },
       zIndex: baseZIndex + 100 + i,
     });
   });
