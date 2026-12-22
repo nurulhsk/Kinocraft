@@ -491,3 +491,21 @@ test('stroke lengths reject viewport- or font-relative values, malformed lists a
   assert.throws(()=>importSvgToVectorGraphic(wrap(`<path d="M10 10 H50" fill="none" stroke="red" ${attribute}/>`)));
  }
 });
+
+test('rounded rectangle produces editable quarter cubics in SVG dash order and roundtrips',()=>{
+ const doc=importSvgToVectorGraphic(wrap('<rect x="120" y="180" width="300" height="220" rx="30" ry="55" fill="#12498a" stroke="#117799" stroke-width="4" stroke-dasharray="18 10" stroke-dashoffset="-3"/>','viewBox="0 0 1000 1000"'));
+ const p=doc.paths[0],k=4/3*Math.tan(Math.PI/8);
+ assert.deepEqual(p.nodes.map(n=>[n.x,n.y]),[[150,180],[390,180],[420,235],[420,345],[390,400],[150,400],[120,345],[120,235]]);
+ assert.deepEqual(p.nodes[1].out,[390+30*k,180]);assert.equal(p.nodes[2].in?.[0],420);assert.ok(Math.abs(p.nodes[2].in![1]-(235-55*k))<1e-10);
+ assert.equal(p.strokeStyle?.dashOffset,-3);
+ assert.deepEqual(importSvgToVectorGraphic(vectorSvg(doc)),doc);
+});
+test('uses radius fallback, absolute units, independent half-extent clamping, without duplicate tangents',()=>{
+ const doc=importSvgToVectorGraphic(wrap('<rect x="50" y="80" width="200" height="60" rx="40px"/><rect x="380" y="240" width="120" height="160" rx="100" ry="100"/><rect x="600" y="600" width="100" height="50" ry="6pt" rx="auto"/><rect x="700" y="700" width="100" height="50" rx="18" ry="0"/>','viewBox="0 0 1000 1000"'));
+ const [capsule,ellipse,fallback,flat]=doc.paths;
+ assert.equal(capsule.nodes.length,6);assert.equal(ellipse.nodes.length,4);
+ assert.equal(ellipse.nodes.filter(n=>n.in&&n.out).length,4);assert.equal(new Set(ellipse.nodes.map(n=>n.x+':'+n.y)).size,4);
+ assert.deepEqual([fallback.nodes[0].x,fallback.nodes[2].y],[608,608]);
+ assert.ok(flat.nodes.every(n=>!n.in&&!n.out));
+ for(const raw of ['-10','20%','2em'])assert.throws(()=>importSvgToVectorGraphic(wrap(`<rect x="10" y="10" width="40" height="30" rx="${raw}"/>`)),/radius|radii/);
+});
