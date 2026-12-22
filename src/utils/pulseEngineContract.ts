@@ -15,6 +15,7 @@ import { readGeo } from './geoMotion';
 import { defaultParts, SCENE_GRAPHICS } from './sceneBuilder';
 import { VECTOR_GRAPHICS } from './vectorMotion';
 import { defaultDocumentary } from './documentaryStudio';
+import { analyzePulseScript, type PulseBrainPlan } from './pulseAdvancedDirector';
 
 /**
  * PulseCut <-> engine communication contract (owner order, 2026-12-22):
@@ -105,6 +106,9 @@ export interface PulseEnginePlan {
   version: 1;
   decisions: PulseSegmentDecision[];
   instructions: PulseEngineInstruction[];
+  /** Most-advanced whole-script brain: energy/emotion journey, motifs,
+   * confidence, retention beats and QC repairs (2026-12-22). */
+  brain: PulseBrainPlan;
 }
 
 export interface PulseEngineReportEntry {
@@ -149,6 +153,7 @@ export function planPulseEngineInstructions(
   captions: readonly string[],
 ): PulseEnginePlan {
   const decisions = directPulseScript(captions);
+  const brain = analyzePulseScript(decisions);
   const instructions: PulseEngineInstruction[] = [];
   const add = (
     d: PulseSegmentDecision, engine: PulseEngineId,
@@ -159,7 +164,9 @@ export function planPulseEngineInstructions(
   ) => instructions.push({
     id: `seg${d.index}:${engine}`, engine, segmentIndex: d.index, role, priority,
     timing: { startSec: d.timing.startSec, endSec: d.timing.endSec, beatsSec: d.timing.visualBeatsSec },
-    intent, payload, constraints, dependsOn, fallback: 'preserve-existing', reason,
+    intent, payload: { ...payload, brain: brain.segments[d.index] }, constraints: brain.segments[d.index]?.clarifyNeeded
+      ? [...constraints, 'ambiguous line: do not invent subjects/data; preserve existing or approved asset only']
+      : constraints, dependsOn, fallback: 'preserve-existing', reason,
     subTasks: subTasks ?? [{ id: engine, intent, payload, constraints }],
   });
 
@@ -291,7 +298,7 @@ export function planPulseEngineInstructions(
   }
   instructions.sort((a, b) =>
     a.segmentIndex - b.segmentIndex || b.priority - a.priority);
-  return { version: 1, decisions, instructions };
+  return { version: 1, decisions, instructions, brain };
 }
 
 /** Validate a plan before any engine runs. Pure; returns every problem. */
@@ -340,6 +347,9 @@ export function validatePulseEnginePlan(plan: PulseEnginePlan): string[] {
     for (const dep of ins.dependsOn) {
       if (!ids.has(dep)) problems.push(`${ins.id}: missing dependency ${dep}`);
     }
+  }
+  if (plan.brain && plan.brain.segments.length !== plan.decisions.length) {
+    problems.push('brain segment count does not match decisions');
   }
   for (const d of plan.decisions) {
     if ((primaries.get(d.index) ?? 0) !== 1) {
