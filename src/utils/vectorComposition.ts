@@ -1,3 +1,4 @@
+import {MAX_VECTOR_PATHS} from './vectorLimits';
 import {vectorPaintExtent,visibleVectorPaint} from './vectorPaintExtent';
 import {vectorStrokeVisible} from './vectorStroke';
 import type {VectorGraphic,VectorPath} from './vectorForge';
@@ -26,7 +27,7 @@ export class VectorCompositionError extends Error {
  readonly pathNumber?:number;
  constructor(readonly code:Failure,message:string,pathNumber?:number){
   super(message);this.name='VectorCompositionError';
-  if(code==='geometry'&&typeof pathNumber==='number'&&Number.isInteger(pathNumber)&&pathNumber>=1&&pathNumber<=40)this.pathNumber=pathNumber;
+  if(code==='geometry'&&typeof pathNumber==='number'&&Number.isInteger(pathNumber)&&pathNumber>=1&&pathNumber<=MAX_VECTOR_PATHS)this.pathNumber=pathNumber;
  }
 }
 /** Fixed local reasons; model text and parse errors never get copied into a retry prompt. */

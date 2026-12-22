@@ -157,7 +157,7 @@ export function splitOpenVectorBezierWithBlade(graphic:VectorGraphic,index:numbe
   const hits=scan(source,blade);
   const crossings=hits.filter(h=>h.kind==='crossing');
   if(!crossings.length)return {graphic,pieceIndices:[],hits};
-  if(graphic.paths.length+crossings.length>MAX_VECTOR_PATHS)throw new Error('Blade cuts would exceed the drawing’s 80-path limit.');
+  if(graphic.paths.length+crossings.length>MAX_VECTOR_PATHS)throw new Error(`Blade cuts would exceed the drawing’s ${MAX_VECTOR_PATHS}-path limit.`);
   const result:VectorNode[][]=[];
   let current:VectorNode[]=[];
   const nodes=source.nodes;

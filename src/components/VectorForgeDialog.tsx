@@ -401,7 +401,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
   }
   function startPath(){
     setCanvasTool('edit');viewport.setHand(false);
-    if((graphic?.paths.length??0)>=40)return;
+    if((graphic?.paths.length??0)>=MAX_VECTOR_PATHS)return;
     const next:VectorPath={name:'Drawn path '+((graphic?.paths.length??0)+1),nodes:[],closed:false,fill:'none',stroke:'#66e0c2',width:8};
     beginGesture('pen');setSelected(graphic?.paths.length??0);setActiveNode(0);setNewPath(true);
     setGraphic(g=>g?{...g,paths:[...g.paths,next]}:{title:'Original vector',paths:[next]});
@@ -481,7 +481,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
       setJoinChoice('');
       dispatch({type:'update',apply:old=>{
         const path=old.graphic?.paths.length??0;
-        if(path>=40)return old;
+        if(path>=MAX_VECTOR_PATHS)return old;
         const graphic=old.graphic?{...old.graphic,paths:[...old.graphic.paths,added]}:{title:'New vector graphic',paths:[added]};
         return {graphic:prepareArtworkEdit(old.graphic,graphic),selection:{path,node:0,contour:0}};
       }});
@@ -516,7 +516,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
       setJoinChoice('');
       dispatch({type:'update',apply:old=>{
         const path=old.graphic?.paths.length??0;
-        if(path>=40)return old;
+        if(path>=MAX_VECTOR_PATHS)return old;
         const graphic=old.graphic?{...old.graphic,paths:[...old.graphic.paths,added]}:{title:'New vector graphic',paths:[added]};
         return {graphic,selection:{path,node:0,contour:0}};
       }});
@@ -762,8 +762,8 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
             <option value="offline">Offline procedural planner (no model)</option>
             <option value="local-model">Optional installed local model</option>
           </select></label>
-          <p className="text-xs text-white/65">{generationEngine==='offline'?'Offline procedural planner (the default; no model or network) draws layered, editable illustrated families with accent colors and two-object spatial instructions within the current path limit. Unsupported prompts are rejected without replacing the drawing.':'Optional local model generation requires an installed Ollama model and is never required. Nothing is sent to a cloud API.'}</p>
-          <label className="block text-sm">Describe the graphic<textarea value={prompt} maxLength={3000} required onChange={e=>setPrompt(e.target.value)} className={field} rows={3} placeholder={generationEngine==='offline'?'A polished teal camera':'A tall blue tank with a domed top, a narrow base, and two copper outlets'}/></label>
+          <p className="text-xs text-white/65">{generationEngine==='offline'?'Offline procedural planner (the default; no model or network) draws layered, editable illustrated families (105 families, named-part colors, compact/large camera lenses, 3/5/7/9 plant leaves, clock times showing HH:MM:SS) with accent colors, two-object spatial instructions and up to four supported grouped objects within the current path limit. Unsupported prompts are rejected without replacing the drawing.':'Optional local model generation requires an installed Ollama model and is never required. Nothing is sent to a cloud API.'}</p>
+          <label className="block text-sm">Describe the graphic<textarea value={prompt} maxLength={3000} required onChange={e=>setPrompt(e.target.value)} className={field} rows={3} placeholder={generationEngine==='offline'?'A teal camera with gold lens':'A tall blue tank with a domed top, a narrow base, and two copper outlets'}/></label>
           {generationEngine==='local-model'&&<>
           <label className="block text-sm">Installed local Ollama model<input value={model} maxLength={120} required onChange={e=>setModel(e.target.value)} className={field} placeholder="Enter the model name"/></label>
           <VectorForgeBriefControls value={designBrief} onChange={setDesignBrief} disabled={busy} referenceColors={vectorGenerationReferenceColors(graphic)}/>
@@ -799,21 +799,21 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
           <button className={button} type="button" onClick={()=>{cancelGeneration();clearComparison();}}>Keep current drawing</button>
         </section>}
         <fieldset disabled={busy||svgPending} className="space-y-2 border-t border-white/15 pt-3">
-          {newPath?<div className="flex flex-wrap gap-2"><button className={button} disabled={!path||path.nodes.length<2} onClick={pen.finish}>Finish path</button><button className={button} disabled={!path?.nodes.length&&!pen.preview} onClick={pen.undo}>Undo point</button><button className={button} onClick={pen.cancel}>Cancel path</button></div>:<button className={button} disabled={(graphic?.paths.length??0)>=40} onClick={startPath}>Draw new path</button>}
+          {newPath?<div className="flex flex-wrap gap-2"><button className={button} disabled={!path||path.nodes.length<2} onClick={pen.finish}>Finish path</button><button className={button} disabled={!path?.nodes.length&&!pen.preview} onClick={pen.undo}>Undo point</button><button className={button} onClick={pen.cancel}>Cancel path</button></div>:<button className={button} disabled={(graphic?.paths.length??0)>=MAX_VECTOR_PATHS} onClick={startPath}>Draw new path</button>}
           {!newPath&&path&&<div className="flex flex-wrap gap-2">
             <button className={button} type="button" aria-pressed={transformTool} disabled={!directTransform.bounds}
               onClick={()=>chooseCanvasTool('transform')}>Rotate or scale on canvas</button>
             <button className={button} type="button" aria-pressed={activeCanvasTool==='move'} disabled={!canvasEditable} onClick={()=>chooseCanvasTool('move')}>Move selected path on canvas</button>
           </div>}
           {!newPath&&<div className="flex flex-wrap gap-2">
-            <button type="button" className={button} aria-pressed={shapeMode==='rectangle'} disabled={(graphic?.paths.length??0)>=40} onClick={()=>chooseCanvasTool('rectangle')}>Draw rectangle on canvas</button>
-            <button type="button" className={button} aria-pressed={shapeMode==='ellipse'} disabled={(graphic?.paths.length??0)>=40} onClick={()=>chooseCanvasTool('ellipse')}>Draw ellipse on canvas</button>
+            <button type="button" className={button} aria-pressed={shapeMode==='rectangle'} disabled={(graphic?.paths.length??0)>=MAX_VECTOR_PATHS} onClick={()=>chooseCanvasTool('rectangle')}>Draw rectangle on canvas</button>
+            <button type="button" className={button} aria-pressed={shapeMode==='ellipse'} disabled={(graphic?.paths.length??0)>=MAX_VECTOR_PATHS} onClick={()=>chooseCanvasTool('ellipse')}>Draw ellipse on canvas</button>
           </div>}
           {!newPath&&path&&<button type="button" className={button} aria-pressed={lassoTool} disabled={!canvasEditable}
             onClick={()=>chooseCanvasTool('anchorLasso')}>Lasso anchors</button>}
-          {!newPath&&<button type="button" className={button} aria-pressed={pencilTool} disabled={(graphic?.paths.length??0)>=40}
+          {!newPath&&<button type="button" className={button} aria-pressed={pencilTool} disabled={(graphic?.paths.length??0)>=MAX_VECTOR_PATHS}
             onClick={()=>chooseCanvasTool('pencil')}>Draw freehand with Pencil</button>}
-          {!newPath&&<VectorPrimitivePanel disabled={busy||svgPending||(graphic?.paths.length??0)>=40} onAdd={added=>{
+          {!newPath&&<VectorPrimitivePanel disabled={busy||svgPending||(graphic?.paths.length??0)>=MAX_VECTOR_PATHS} onAdd={added=>{
             setGraphic(g=>g?{...g,paths:[...g.paths,added]}:{title:'New vector graphic',paths:[added]});
             setSelected(graphic?.paths.length??0);setActiveNode(0);setJoinChoice('');
           }}/>}
@@ -993,8 +993,9 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
           </>}
         </fieldset>
         <div className="space-y-2 border-t border-white/15 pt-3">
-          <label className="block text-sm">Open editable SVG<input aria-label="Open editable SVG" type="file" accept=".svg,image/svg+xml" disabled={busy||svgPending} className={field}
+          <label className="block text-sm">Open editable SVG<input aria-label="Open editable SVG" aria-describedby="forge-svg-curve-help" type="file" accept=".svg,image/svg+xml" disabled={busy||svgPending} className={field}
             onChange={event=>{const file=event.currentTarget.files?.[0];event.currentTarget.value='';if(file)void openSvg(file);}}/></label>
+          <p id="forge-svg-curve-help" className="text-xs text-white/65">SVG arcs and rounded rectangles become editable cubic approximations. Artboard, shapes and local symbol positions support absolute SVG units (px, mm, cm, in, Q, pt, pc).</p>
           <VectorForgePngTracePanel onOpen={openCopy} disabled={busy||svgPending||newPath}/>
           <VectorForgeRecoveryPanel recovery={recovery} onRestore={openCopy} disabled={busy||svgPending||newPath}/>
           <VectorGraphicLibraryPanel graphic={graphic} onOpen={openCopy} disabled={busy||svgPending||newPath||!!history.state.pending}

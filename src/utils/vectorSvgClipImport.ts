@@ -44,7 +44,7 @@ export function resolveSvgClips(paths:VectorPath[],refs:readonly (string|undefin
      return fail('Native clip source geometry does not match the clip definition.');
     }
    }else{
-    if(paths.length>=MAX_VECTOR_PATHS)return fail('The drawing and clipping sources exceed 80 editable paths.');
+    if(paths.length>=MAX_VECTOR_PATHS)return fail(`The drawing and clipping sources exceed ${MAX_VECTOR_PATHS} editable paths.`);
     source=paths.length;paths.push(definition.path);
    }
    sources.set(id,source);

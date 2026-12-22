@@ -23,7 +23,7 @@ test('semantic colors and shadow toggle affect geometry/paint',()=>{
  assert.ok(!blue.graphic.paths.some(p=>p.pathId==='ground-shadow'));
 });
 test('unsupported subject and qualifiers cannot pass as good-looking substitutes',()=>{
- for(const prompt of ['unicorn','camera and rocket','camera on a beach','clock without hands','rocket with unicorn','blue red camera','plant on a white background'])assert.throws(()=>generateOfflineVectorFromPrompt(prompt));
+ for(const prompt of ['unicorn','camera on a beach','clock without hands','rocket with unicorn','blue red camera','plant on a white background'])assert.throws(()=>generateOfflineVectorFromPrompt(prompt));
 });
 
 test('new subjects are drawn from plain prompts with native editable parts',()=>{
@@ -43,7 +43,7 @@ test('composes two objects with independent palette, identity, geometry and grou
  const prompt='A gold light bulb to the left of a blue satellite';
  const g=generateOfflineVectorFromPrompt(prompt).graphic;
  assert.equal(g.groups?.length,2);
- assert.ok(g.paths.length<=80);
+ assert.ok(g.paths.length<=128);
  assert.equal(new Set(g.paths.map(p=>p.pathId)).size,g.paths.length);
  assert.ok(center(g,'object-1')[0]<center(g,'object-2')[0]);
  assert.ok(g.paths.some(p=>p.pathId?.startsWith('obj1-')&&p.name.includes('Bulb glass')));
@@ -61,7 +61,9 @@ test('respects right, above, below, and repeated subject instances',()=>{
  assert.ok(g.paths.some(p=>p.pathId?.startsWith('obj2-')));
 });
 test('never discards paths to force an over-budget scene',()=>{
- assert.throws(()=>generateOfflineVectorFromPrompt('a red rocket next to a teal camera'),/80 editable path limit/);
+ // Union budget is 128: rocket+camera (87 paths) and elephant+camera now fit.
+ assert.ok(generateOfflineVectorFromPrompt('a red rocket next to a teal camera').graphic.paths.length>80);
+ assert.throws(()=>generateOfflineVectorFromPrompt('elephant, elephant, elephant and elephant'),/128 editable path limit/);
  assert.throws(()=>generateOfflineVectorFromPrompt('a gold light bulb left of a blue satellite above a plant'));
 });
 
@@ -113,12 +115,12 @@ test('new families keep honest rejection of unsupported prompts',()=>{
 test('composes two new families within the path budget',()=>{
  const g=generateOfflineVectorFromPrompt('a green tree next to a red house').graphic;
  assert.equal(g.groups?.length,2);
- assert.ok(g.paths.length<=80);
+ assert.ok(g.paths.length<=128);
  assert.equal(new Set(g.paths.map(p=>p.pathId)).size,g.paths.length);
  assert.ok(g.paths.some(p=>p.pathId?.startsWith('obj1-')&&p.name.includes('Canopy')));
  assert.ok(g.paths.some(p=>p.pathId?.startsWith('obj2-')&&p.name.includes('Roof')));
  assert.deepEqual(g,generateOfflineVectorFromPrompt('a green tree next to a red house').graphic);
- assert.throws(()=>generateOfflineVectorFromPrompt('an elephant next to a camera'),/80 editable path limit/);
+ assert.ok(generateOfflineVectorFromPrompt('an elephant next to a camera').graphic.paths.length<=128);
 });
 
 const phase3Families:[string,string][]=[
@@ -190,9 +192,75 @@ test('scene quality self-check passes composed scenes and flags broken ones',()=
   backgroundGraphic:compileVectorForgeDirection(plan.background.direction).graphic,
   subjects:plan.subjects.map(s=>({subject:s.subject,graphic:applyVectorSceneVariant(compileVectorForgeDirection(s.direction).graphic,'monsoon'),slot:s.slot}))});
  assert.equal(quality.ok,true,quality.issues.join('; '));
- assert.ok(quality.maxGraphicPaths<=80&&quality.totalPaths<=300);
+ assert.ok(quality.maxGraphicPaths<=128&&quality.totalPaths<=300);
  const broken=assessVectorSceneQuality({
   backgroundGraphic:compileVectorForgeDirection(plan.background.direction).graphic,
   subjects:[{subject:'boat',graphic:compileVectorForgeDirection(plan.subjects[0].direction).graphic,slot:{x:90,y:90,width:40,height:40}}]});
  assert.equal(broken.ok,false);
+});
+
+// ---- Planner union: main's capabilities alongside the 105 families ----
+const paintOf=(g:ReturnType<typeof generateOfflineVectorFromPrompt>['graphic'],id:string)=>{
+ const path=g.paths.find(p=>p.pathId===id)!;
+ return JSON.stringify({fill:path.fill,stroke:path.stroke,paintStack:path.paintStack,gradient:path.gradient});
+};
+test('union: three and four objects retain distinct editable groups and IDs',()=>{
+ const three=generateOfflineVectorFromPrompt('a red rocket, a blue camera and a green plant').graphic;
+ assert.equal(three.groups?.length,3);assert.ok(three.paths.length<=128);
+ assert.equal(new Set(three.paths.map(p=>p.pathId)).size,three.paths.length);
+ const four=generateOfflineVectorFromPrompt('a red rocket, a blue camera, a green plant and a yellow bulb').graphic;
+ assert.equal(four.groups?.length,4);assert.ok(four.paths.length<=128);
+ assert.equal(new Set(four.paths.map(p=>p.pathId)).size,four.paths.length);
+ for(let i=1;i<=4;i++)assert.ok(four.groups?.find(group=>group.id==='object-'+i)?.members.every(id=>id.startsWith('obj'+i+'-')));
+ assert.equal(generateOfflineVectorFromPrompt('camera and rocket').graphic.groups?.length,2);
+});
+test('union: independent named part colors preserve unrelated geometry',()=>{
+ const plain=generateOfflineVectorFromPrompt('a teal camera').graphic;
+ const colored=generateOfflineVectorFromPrompt('a teal camera with gold lens').graphic;
+ assert.equal(colored.paths.length,plain.paths.length);
+ assert.deepEqual(colored.paths.map(p=>p.nodes),plain.paths.map(p=>p.nodes));
+ assert.ok(paintOf(colored,'lens-glass').includes('#c7a05b'));
+ assert.ok(vectorSvg(colored).includes('#c7a05b'));
+ assert.ok(paintOf(generateOfflineVectorFromPrompt('a red rocket with #18aabb flame').graphic,'flame-outer').includes('#18aabb'));
+ assert.ok(paintOf(generateOfflineVectorFromPrompt('a green plant with blue pot').graphic,'pot-body').includes('#4379c8'));
+ assert.ok(paintOf(generateOfflineVectorFromPrompt('a blue clock with purple hour hand').graphic,'hour').includes('#8c61b7'));
+ assert.equal(generateOfflineVectorFromPrompt('a gold light bulb with red filament').graphic.paths.find(p=>p.pathId==='filament')!.stroke,'#c84b54');
+ assert.ok(paintOf(generateOfflineVectorFromPrompt('a blue satellite with orange solar panels').graphic,'left-cells').includes('#da8946'));
+ const scene=generateOfflineVectorFromPrompt('a teal camera with gold lens next to a red rocket with blue flame').graphic;
+ assert.ok(paintOf(scene,'obj1-lens-glass').includes('#c7a05b'));
+ assert.ok(paintOf(scene,'obj2-flame-outer').includes('#4379c8'));
+ for(const prompt of ['a red rocket with blue flame and green flame','a teal camera with blue unicorn','a blue red camera'])
+  assert.throws(()=>generateOfflineVectorFromPrompt(prompt));
+});
+test('union: clock time, leaf count and lens size drive real geometry',()=>{
+ const g=generateOfflineVectorFromPrompt('a blue clock showing 3:30:15').graphic;
+ const angle=(id:string)=>{const n=g.paths.find(p=>p.pathId===id)!.nodes;
+  const x=(n[1].x+n[2].x)/2-500,y=(n[1].y+n[2].y)/2-500;
+  return (Math.atan2(x,-y)*180/Math.PI+360)%360;};
+ assert.ok(Math.abs(angle('hour')-105.125)<1e-7);
+ assert.ok(Math.abs(angle('minute')-181.5)<1e-7);
+ assert.ok(Math.abs(angle('second')-90)<1e-7);
+ assert.throws(()=>generateOfflineVectorFromPrompt('clock showing 25:00'));
+ for(const count of [3,5,7,9]){
+  const plant=generateOfflineVectorFromPrompt('a green plant with '+count+' leaves').graphic;
+  assert.equal(plant.paths.filter(p=>p.pathId?.startsWith('leaf-')).length,count);
+  assert.equal(plant.paths.filter(p=>p.pathId?.startsWith('vein-')).length,count);
+ }
+ assert.throws(()=>generateOfflineVectorFromPrompt('plant with 20 leaves'));
+ const standard=generateOfflineVectorFromPrompt('teal camera').graphic;
+ const span=(x:typeof standard)=>{const p=x.paths.find(p=>p.pathId==='lens-mount')!;
+  return Math.max(...p.nodes.map(n=>n.x))-Math.min(...p.nodes.map(n=>n.x));};
+ const small=generateOfflineVectorFromPrompt('teal camera with compact lens').graphic;
+ const large=generateOfflineVectorFromPrompt('teal camera with large lens').graphic;
+ assert.ok(Math.abs(span(small)/span(standard)-.8)<1e-7);
+ assert.ok(Math.abs(span(large)/span(standard)-1.1)<1e-7);
+ assert.deepEqual(small.paths.find(p=>p.pathId==='body'),standard.paths.find(p=>p.pathId==='body'));
+ assert.throws(()=>generateOfflineVectorFromPrompt('camera with compact lens and large lens'));
+ const scene=generateOfflineVectorFromPrompt('a teal camera with large lens next to a green plant with 9 leaves').graphic;
+ assert.equal(scene.groups?.length,2);
+ assert.equal(scene.paths.filter(p=>p.pathId?.startsWith('obj2-leaf-')).length,9);
+});
+test('union: 105 families still work beside main subjects',()=>{
+ for(const prompt of ['elephant','a farmer','camera and elephant'])
+  assert.ok(generateOfflineVectorFromPrompt(prompt).graphic.paths.length>=20,prompt);
 });

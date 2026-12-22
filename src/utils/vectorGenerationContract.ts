@@ -20,11 +20,12 @@ export interface VectorPartRequirement {
 export interface VectorGenerationContract { parts: readonly VectorPartRequirement[]; }
 const normalize = (value:string) => value.normalize('NFC').trim().toLowerCase();
 const coordinate = (n:unknown) => typeof n==='number'&&Number.isFinite(n)&&n>=0&&n<=1000;
+const MAX_REQUIRED_PARTS=20; // Four objects, at most five required parts per object (planner union).
 const hex = /^#[\da-f]{6}$/i;
 
 export function freezeVectorGenerationContract(input:VectorGenerationContract):Readonly<VectorGenerationContract>{
-  if(!input||!Array.isArray(input.parts)||!input.parts.length||input.parts.length>12)
-    throw Error('A vector direction must specify 1–12 required parts.');
+  if(!input||!Array.isArray(input.parts)||!input.parts.length||input.parts.length>MAX_REQUIRED_PARTS)
+    throw Error(`A vector direction must specify 1–${MAX_REQUIRED_PARTS} required parts.`);
   const names=new Set<string>();
   const parts:VectorPartRequirement[]=input.parts.map(part=>{
     if(!part||typeof part.name!=='string'||!part.name.trim()||part.name.trim().length>80||/[\p{Cc}\p{Cf}]/u.test(part.name))

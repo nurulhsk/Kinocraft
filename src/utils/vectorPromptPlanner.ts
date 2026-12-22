@@ -17,7 +17,20 @@ const mix=(a:string,b:string,n:number)=>'#'+[1,3,5].map(i=>Math.round(parseInt(a
 const palette=(base:string):Accent=>({base,light:mix(base,'#f2ead8',.3),dark:mix(base,'#1c2a30',.42)});
 const grad=(from:string,to:string,angle=90)=>({from,to,angle});
 const baseStyle=(fill:string,extra:Partial<Paint>={}):Paint=>({fill,stroke:'none',width:0,...extra});
-type Brief={subject:Subject;accent:Accent;shadow:boolean;modern:boolean;prompt:string;};
+type PartColorRule={aliases:readonly string[];requirement:string;targets:RegExp};
+// Planner union: main's named-part colors for the original six subjects,
+// alongside the feature branch's 105 families (which keep their own palettes).
+const partColorRules:Partial<Record<Subject,readonly PartColorRule[]>>={
+ camera:[{aliases:['optical lens','lens'],requirement:'Optical lens',targets:/^lens-(glass|ring|ridge|inner)$/},{aliases:['shutter release','shutter'],requirement:'Shutter release',targets:/^shutter$/}],
+ rocket:[{aliases:['exhaust flames','exhaust flame','flames','flame'],requirement:'Exhaust flame',targets:/^flame-(outer|inner)$/},{aliases:['porthole','window'],requirement:'Porthole',targets:/^porthole-glass$/},{aliases:['nose cone'],requirement:'Nose cone',targets:/^nose$/}],
+ plant:[{aliases:['ceramic pot','pot'],requirement:'Ceramic pot',targets:/^pot-(body|rim)$/},{aliases:['foliage','leaves','leaf'],requirement:'Foliage',targets:/^(leaf-|vein-)/}],
+ clock:[{aliases:['clock face','face','dial'],requirement:'Clock face',targets:/^face$/},{aliases:['hour hand'],requirement:'Hour hand',targets:/^hour$/},{aliases:['minute hand'],requirement:'Minute hand',targets:/^minute$/}],
+ bulb:[{aliases:['bulb glass','glass'],requirement:'Bulb glass',targets:/^glass$/},{aliases:['screw base','base','socket'],requirement:'Screw base',targets:/^thread-body$/},{aliases:['filament'],requirement:'Filament',targets:/^filament$/}],
+ satellite:[{aliases:['solar panels','solar panel','panels','panel'],requirement:'Solar panel',targets:/^(left|right)-cells$/},{aliases:['antenna dish','antenna','dish'],requirement:'Antenna',targets:/^dish(-face)?$/}],
+};
+type AssignedPart={rule:PartColorRule;accent:Accent};
+type Geometry={clockTime?:[number,number,number];leafCount?:number;lensScale?:number};
+type Brief={subject:Subject;accent:Accent;partColors:readonly AssignedPart[];geometry:Geometry;shadow:boolean;modern:boolean;prompt:string;};
 const synonyms:Record<Subject,RegExp>={camera:/\b(camera|photographic camera)\b/i,rocket:/\b(rocket|spaceship|spacecraft)\b/i,plant:/\b(plant|houseplant|potted plant)\b/i,clock:/\b(clock|wall clock)\b/i,bulb:/\b(light bulb|lightbulb|bulb)\b/i,satellite:/\b(satellite|space satellite)\b/i,
  person:/\b(person|human figure|human|figure)\b/i,tree:/\btree\b/i,mountain:/\b(mountain|mountains|mountain peak)\b/i,wave:/\b(ocean wave|sea wave|waves|wave|ocean)\b/i,sun:/\bsun\b/i,cloud:/\b(rain cloud|rainy cloud|storm cloud|cloud with rain)\b/i,
  city:/\b(city skyline|skyline|cityscape|city|buildings|building)\b/i,house:/\b(house|home|cottage)\b/i,bridge:/\bbridge\b/i,factory:/\bfactory\b/i,car:/\b(car|automobile|vehicle)\b/i,train:/\b(train|locomotive)\b/i,
@@ -95,12 +108,12 @@ const synonyms:Record<Subject,RegExp>={camera:/\b(camera|photographic camera)\b/
  scales:/\b(scales|balance scales|weighing scales|justice scales)\b/i};
 // Grammar covers subject, palette, style and background. Some detailed named features
 // are inherent in a subject, but unsupported residual clauses are not silently accepted.
-const words=new Set('a an the create make draw design render illustration graphic vector polished professional detailed high quality high-end realistic smooth clean modern vintage retro large big small tall of in with on and style colored colour color transparent background no text editable parts individually all soft shadow without shadows isolated standalone'.split(' '));
+const words=new Set('a an the create make draw design render illustration graphic vector polished professional detailed high quality high-end realistic smooth clean modern vintage retro large big small tall of in with on and style colored colour color transparent background no text editable parts individually all soft shadow without shadows isolated standalone showing set compact'.split(' '));
 const details:Record<Subject,string[]>={
- camera:'camera photographic rounded metal metallic body leather grip layered optical lens colored reflections reflection shutter viewfinder exposure dial'.split(' '),
+ camera:'camera photographic rounded metal metallic body leather grip layered optical lens colored reflections reflection shutter release viewfinder exposure dial compact'.split(' '),
  rocket:'rocket spaceship spacecraft space launch nose cone fins fin exhaust flame flames window porthole'.split(' '),
  plant:'plant houseplant potted pot ceramic leaves leaf foliage stems stem'.split(' '),
- clock:'clock wall analog round hands hour minute second markers face dial'.split(' '),
+ clock:'clock wall analog round hands hand hour minute second markers face dial'.split(' '),
  bulb:'light bulb lightbulb glass glowing filament screw base socket incandescent'.split(' '),
  satellite:'satellite space solar panels panel antenna dish receiver metallic body solar-powered'.split(' '),
  person:'person human figure man woman standing smiling happy wearing shirt trousers pants shoes shoe hair arms arm legs leg head face eyes eye cheeks cheek belt'.split(' '),
@@ -214,19 +227,47 @@ export function interpretVectorPrompt(prompt:string):Brief{
  if(matched.length!==1)throw Error('Choose a supported subject (105 families incl. animals, people, uncommon documentary subjects); unsupported subjects are never substituted.');
  const subject=matched[0];
  // Do not silently ignore explicit exclusions or arbitrary style requests.
- const residual=normalized.replace(/\b(?:no text|transparent background|without (?:a )?shadow|no shadows?)\b/g,'');
+ let residual=normalized.replace(/\b(?:no text|transparent background|without (?:a )?shadow|no shadows?)\b/g,'');
  if(/\b(?:without|no|not|except)\b/.test(residual))throw Error('That exclusion is not supported by the offline planner yet.');
- const hexColors=normalized.match(/#[0-9a-f]{6}\b/g)??[];
- const named=Object.keys(colors).filter(c=>new RegExp('\\b'+c+'\\b').test(normalized));
+ const geometry:Geometry={};
+ // Numerical directives (main) are applied to real editable geometry. Invalid or
+ // repeated directives are rejected rather than producing a default illustration.
+ if(subject==='clock')residual=residual.replace(/\b(?:showing|set to|at)\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\b/g,(_all,h,m,s)=>{
+  const time:[number,number,number]=[Number(h),Number(m),Number(s??0)];
+  if(time[0]>23||time[1]>59||time[2]>59||geometry.clockTime)throw Error('Specify one valid clock time (HH:MM or HH:MM:SS).');
+  geometry.clockTime=time;return '';
+ });
+ if(subject==='plant')residual=residual.replace(/\b(\d+)\s+leaves\b/g,(_all,n)=>{
+  const count=Number(n);
+  if(![3,5,7,9].includes(count)||geometry.leafCount!==undefined)throw Error('Choose one leaf count: 3, 5, 7 or 9.');
+  geometry.leafCount=count;return 'leaves';
+ });
+ if(subject==='camera')residual=residual.replace(/\b(compact|large)\s+(?:optical\s+)?lens\b/g,(_all,size)=>{
+  if(geometry.lensScale!==undefined)throw Error('Choose one lens size.');
+  geometry.lensScale=size==='compact'?.80:1.10;return 'lens';
+ });
+ const rules=partColorRules[subject]??[],partColors:AssignedPart[]=[];
+ const aliases=rules.flatMap(rule=>rule.aliases).sort((a,b)=>b.length-a.length);
+ const colorToken='(?:#[0-9a-f]{6}|\\b(?:'+Object.keys(colors).join('|')+')\\b)';
+ const basePrompt=aliases.length?residual.replace(new RegExp('('+colorToken+')\\s+('+aliases.map(a=>a.replace(/ /g,'\\s+')).join('|')+')\\b','g'),(_match,color:string,part:string)=>{
+  const rule=rules.find(r=>r.aliases.includes(part.replace(/\s+/g,' ')))!;
+  const rgb=color.startsWith('#')?color:colors[color];
+  const previous=partColors.find(p=>p.rule===rule);
+  if(previous&&previous.accent.base!==rgb)throw Error('A required part cannot have two conflicting colors.');
+  if(!previous)partColors.push({rule,accent:palette(rgb)});
+  return part;
+ }):residual;
+ const hexColors=basePrompt.match(/#[0-9a-f]{6}\b/g)??[];
+ const named=Object.keys(colors).filter(c=>new RegExp('\\b'+c+'\\b').test(basePrompt));
  const selected=[...new Set([...hexColors,...named.map(c=>colors[c])])];
- if(selected.length>1)throw Error('Offline planner accepts one main accent color; independent part colors are not supported yet.');
+ if(selected.length>1)throw Error('Use one main accent and explicitly name each separately colored supported part.');
  if(/\b(?:background)\b/.test(residual))throw Error('Only a transparent background is currently supported.');
  const allowed=new Set([...words,...details[subject],...Object.keys(colors)]);
- const check=residual.replace(/#[0-9a-f]{6}\b/g,'').match(/[a-z]+(?:-[a-z]+)?|\d+/g)??[];
+ const check=basePrompt.replace(/#[0-9a-f]{6}\b/g,'').match(/[a-z]+(?:-[a-z]+)?|\d+/g)??[];
  const unsupported=check.filter(w=>!allowed.has(w));
  if(unsupported.length)throw Error('Unsupported prompt detail: '+[...new Set(unsupported)].slice(0,5).join(', ')+'. No substitute drawing was generated.');
  const defaults:Record<Subject,string>={camera:colors.teal,rocket:colors.red,plant:colors.green,clock:colors.blue,bulb:colors.gold,satellite:colors.blue,person:colors.teal,tree:colors.green,mountain:colors.blue,wave:colors.blue,sun:colors.yellow,cloud:colors.blue,city:colors.blue,house:colors.red,bridge:colors.teal,factory:colors.orange,car:colors.red,train:colors.blue,boat:colors.teal,airplane:colors.blue,book:colors.purple,smartphone:colors.teal,laptop:colors.blue,coin:colors.gold,chart:colors.green,heart:colors.red,globe:colors.blue,gear:colors.teal,farm:colors.green,brain:colors.pink,shield:colors.blue,speech:colors.teal,pin:colors.red,magnifier:colors.blue,key:colors.gold,trophy:colors.gold,river:colors.blue,elephant:colors.blue,giraffe:colors.orange,tiger:colors.orange,whale:colors.blue,eagle:colors.orange,fish:colors.teal,bee:colors.yellow,snake:colors.green,cow:colors.red,goat:colors.orange,horse:colors.orange,monkey:colors.green,camel:colors.orange,woman:colors.pink,child:colors.yellow,elderly:colors.purple,farmer:colors.green,doctor:colors.teal,teacher:colors.purple,fisherman:colors.blue,worker:colors.orange,scientist:colors.teal,volcano:colors.red,glacier:colors.blue,waterfall:colors.blue,desert:colors.orange,coral:colors.pink,dna:colors.purple,atom:colors.blue,virus:colors.green,telescope:colors.purple,microscope:colors.teal,dam:colors.blue,windturbine:colors.teal,solarpanel:colors.blue,oilrig:colors.orange,submarine:colors.yellow,lighthouse:colors.red,balloon:colors.red,drone:colors.teal,robot:colors.silver,temple:colors.orange,pyramid:colors.gold,hut:colors.green,rickshaw:colors.yellow,bullockcart:colors.orange,fishingboat:colors.teal,teagarden:colors.green,ricepaddy:colors.green,flood:colors.blue,drought:colors.orange,wildfire:colors.red,earthquake:colors.orange,crowd:colors.red,parliament:colors.blue,court:colors.purple,hospital:colors.teal,bazaar:colors.orange,vault:colors.gold,crash:colors.red,hourglass:colors.gold,domino:colors.purple,puzzle:colors.teal,magnet:colors.red,anchor:colors.blue,crown:colors.gold,mask:colors.purple,scales:colors.gold};
- return {subject,accent:palette(selected[0]??defaults[subject]),shadow:!/(?:without (?:a )?shadow|no shadows?)/.test(normalized),modern:/\bmodern\b/.test(normalized),prompt:prompt.trim()};
+ return {subject,accent:palette(selected[0]??defaults[subject]),partColors,geometry,shadow:!/(?:without (?:a )?shadow|no shadows?)/.test(normalized),modern:/\bmodern\b/.test(normalized),prompt:prompt.trim()};
 }
 class Drawing {
  commands:VectorDrawingInstruction[]=[];
@@ -383,7 +424,19 @@ function camera(d:Drawing):VectorGenerationContract['parts']{
  d.path('reflection','Optical lens / reflection',[{x:366,y:510,out:[371,449]},{x:450,y:433,in:[410,431],out:[480,431]},{x:492,y:446,in:[495,438],out:[461,451]},{x:390,y:510,in:[417,465],out:[374,533]}],'#c3edcb',{appearance:{opacity:.55}});
  d.oval('highlight','Optical lens / highlight',399,460,37,21,'#eff8dc',{appearance:{opacity:.8}});
  d.oval('lower-reflection','Optical lens / lower reflection',524,600,35,17,'#7bd2c6');
- return [{name:'Camera body',colors:[a.base],minSpan:600},{name:'Optical lens',minPaths:7,minSpan:360},{name:'Shutter release'}];
+ const lensScale=d.brief.geometry.lensScale??1;
+ if(lensScale!==1){
+  const ids=/^(lens-|reflection$|highlight$|lower-reflection$|detail-focus-tick-)/,cx=469.5,cy=543.5;
+  const point=(x:number,y:number):[number,number]=>[cx+(x-cx)*lensScale,cy+(y-cy)*lensScale];
+  for(const c of d.commands){
+   if(c.kind==='primitive'&&ids.test(c.id)&&(c.shape.kind==='ellipse'||c.shape.kind==='rectangle')){
+    [c.shape.x,c.shape.y]=point(c.shape.x,c.shape.y);c.shape.width*=lensScale;c.shape.height*=lensScale;
+   }else if(c.kind==='path'&&ids.test(c.path.pathId??'')){
+    c.path.nodes=c.path.nodes.map(n=>{const [x,y]=point(n.x,n.y);return {...n,x,y,...(n.in?{in:point(...n.in)}:{}),...(n.out?{out:point(...n.out)}:{})};});
+   }
+  }
+ }
+ return [{name:'Camera body',colors:[a.base],minSpan:600},{name:'Optical lens',minPaths:7,minSpan:360*lensScale},{name:'Shutter release'}];
 }
 function rocket(d:Drawing):VectorGenerationContract['parts']{
  const a=d.brief.accent;
@@ -425,16 +478,18 @@ function plant(d:Drawing):VectorGenerationContract['parts']{
  d.poly('stem-main','Stem / main',[[490,657],[502,208],[514,208],[511,657]],a.dark);
  d.poly('stem-left','Stem / left',[[498,583],[313,395],[321,385],[508,563]],a.dark);
  d.poly('stem-right','Stem / right',[[503,530],[683,344],[691,352],[511,551]],a.dark);
+ const leafCount=d.brief.geometry.leafCount??5;
  leaf('top',[507,126],[507,398],82);
  leaf('upper-left',[266,229],[504,479],78);
  leaf('upper-right',[752,211],[511,451],78);
- leaf('left',[218,412],[503,606],72);
- leaf('right',[799,386],[508,591],73);
+ if(leafCount>=5){leaf('left',[218,412],[503,606],72);leaf('right',[799,386],[508,591],73);}
+ if(leafCount>=7){leaf('middle-left',[184,320],[500,538],58);leaf('middle-right',[816,297],[508,505],58);}
+ if(leafCount>=9){leaf('lower-left',[245,537],[503,650],49);leaf('lower-right',[765,515],[508,633],49);}
  d.path('pot-body','Ceramic pot',[{x:305,y:630},{x:362,y:799,out:[384,818]},{x:638,y:799,in:[616,818]},{x:695,y:630}],'#bd744f',{gradient:grad('#ebaf86','#8c4b35',0)});
  d.oval('pot-rim','Ceramic pot / rim',296,596,408,74,'#d99668',{gradient:grad('#f5c398','#a35a3e')});
  d.oval('soil','Soil',326,610,348,42,'#42382d',{gradient:grad('#544d3e','#221f1a')});
  d.box('stem-front','Stem / front',496,584,14,46,5,a.dark);
- return [{name:'Foliage',minPaths:8,colors:[a.base]},{name:'Ceramic pot',minPaths:2,minSpan:300},{name:'Stem',minPaths:3}];
+ return [{name:'Foliage',minPaths:(d.brief.geometry.leafCount??5)*2,colors:[a.base]},{name:'Ceramic pot',minPaths:2,minSpan:300},{name:'Stem',minPaths:3}];
 }
 function clock(d:Drawing):VectorGenerationContract['parts']{
  const a=d.brief.accent;
@@ -449,9 +504,10 @@ function clock(d:Drawing):VectorGenerationContract['parts']{
  const hand=(id:string,name:string,theta:number,length:number,w:number,fill:string)=>{
   const x=Math.sin(theta),y=-Math.cos(theta);d.poly(id,name,[[500-y*w,500+x*w],[500+x*length-y*w*.4,500+y*length+x*w*.4],[500+x*length+y*w*.4,500+y*length-x*w*.4],[500+y*w,500-x*w]],fill);
  };
- hand('hour','Hour hand',-Math.PI/3,145,13,'#2c3c4d');
- hand('minute','Minute hand',Math.PI/3,209,8,'#2c3c4d');
- hand('second','Second hand',Math.PI*.83,231,3,a.base);
+ const time=d.brief.geometry.clockTime;
+ hand('hour','Hour hand',time?((time[0]%12)+time[1]/60+time[2]/3600)*Math.PI/6:-Math.PI/3,145,13,'#2c3c4d');
+ hand('minute','Minute hand',time?(time[1]+time[2]/60)*Math.PI/30:Math.PI/3,209,8,'#2c3c4d');
+ hand('second','Second hand',time?time[2]*Math.PI/30:Math.PI*.83,231,3,a.base);
  d.oval('hub','Hand pivot',482,482,36,36,a.base,{gradient:grad(a.light,a.dark)});
  return [{name:'Clock frame',minPaths:2,colors:[a.base],minSpan:600},{name:'Hour marker',minPaths:12},{name:'Hour hand'},{name:'Minute hand'},{name:'Second hand'}];
 }
@@ -1387,11 +1443,39 @@ function layerGroups(d:Drawing,parts:readonly {name:string}[]){
  return [...byPart.entries()].filter(([,members])=>members.length>=2).slice(0,20)
   .map(([name,members])=>({id:'group-'+name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''),name,members}));
 }
-function planSingleVectorPrompt(prompt:string):VectorDrawingDirection{
+/** Semantic part colors (main) change only the named native paths/paints,
+ * after the flat grading pass, so geometry and unrelated paints are untouched.
+ * Paint stacks keep their pattern/edge paints; only fill/gradient paints recolor. */
+function applyAssignedPartColors(d:Drawing,parts:VectorGenerationContract['parts'][number][]){
+ for(const {rule,accent} of d.brief.partColors){
+  const matches=d.commands.filter(c=>rule.targets.test(c.kind==='primitive'?c.id:c.path.pathId??''));
+  if(!matches.length)throw Error('The requested colored part is not supported by this drawing.');
+  for(const command of matches){
+   const paint=(command.kind==='primitive'?command.style:command.path) as Paint;
+   if(paint.paintStack){
+    paint.paintStack=paint.paintStack.map(entry=>{
+     if(entry.kind==='fill')return {...entry,color:accent.base};
+     if(entry.kind==='gradient')return {...entry,gradient:{kind:'linear' as const,angle:90,stops:[{offset:0,color:accent.light},{offset:1,color:accent.base}]}};
+     return entry;
+    });
+   }else if(paint.fill==='none'){
+    if(paint.stroke!=='none'&&paint.width>0)paint.stroke=accent.base;
+   }else{
+    paint.fill=accent.base;
+    if(paint.gradient)paint.gradient=grad(accent.light,accent.base);
+   }
+  }
+  const index=parts.findIndex(part=>part.name===rule.requirement);
+  if(index<0)parts.push({name:rule.requirement,colors:[accent.base]});
+  else parts[index]={...parts[index],colors:[accent.base]};
+ }
+}
+function planSingleVectorPrompt(prompt:string,detail=true):VectorDrawingDirection{
  const brief=interpretVectorPrompt(prompt),drawing=new Drawing(brief);
- const parts=composers[brief.subject](drawing);
- detailLayers(drawing);
+ const parts=[...composers[brief.subject](drawing)];
+ if(detail)detailLayers(drawing);
  applyGradingLayers(drawing);
+ applyAssignedPartColors(drawing,parts);
  return {version:1,title:brief.subject[0].toUpperCase()+brief.subject.slice(1)+' illustration',description:brief.prompt,commands:drawing.commands,groups:layerGroups(drawing,parts),requirements:{parts}};
 }
 type Slot={left:number;top:number;right:number;bottom:number};
@@ -1403,12 +1487,12 @@ const slotsFor=(relation:string):[Slot,Slot]=>{
 /** Scene layout is independent from the object vocabulary. All original paths remain
  * editable, with stable per-object IDs and logical groups; never flatten or simplify.
  * Keep the existing native document budget until the editor supports larger drawings. */
-function composeTwo(prompt:string,left:VectorDrawingDirection,right:VectorDrawingDirection,relation:string):VectorDrawingDirection{
- const directions=[left,right];
- if(directions.reduce((n,d)=>n+d.commands.length,0)>MAX_VECTOR_PATHS)throw Error('This scene exceeds the current 80 editable path limit; no detail was discarded. Generate the objects separately.');
+function composeScene(prompt:string,directions:VectorDrawingDirection[],relation:string):VectorDrawingDirection{
+ if(directions.reduce((n,d)=>n+d.commands.length,0)>MAX_VECTOR_PATHS)throw Error(`This scene exceeds the current ${MAX_VECTOR_PATHS} editable path limit; no detail was discarded. Generate the objects separately.`);
  const commands:VectorDrawingInstruction[]=[],parts:VectorGenerationContract['parts'][number][]=[],groups:NonNullable<VectorDrawingDirection['groups']>=[];
  directions.forEach((dir,i)=>{
-  const slot=slotsFor(relation)[i],original=compileVectorForgeDirection(dir).graphic,extent=generatedArtworkFootprint(original);
+  const slot:Slot=directions.length===2?slotsFor(relation)[i]:({left:55+(i%2)*465,top:55+Math.floor(i/2)*(directions.length===3?440:465),right:480+(i%2)*465,bottom:directions.length===3?475+Math.floor(i/2)*440:480+Math.floor(i/2)*465});
+  const original=compileVectorForgeDirection(dir).graphic,extent=generatedArtworkFootprint(original);
   if(!extent)throw Error('Empty source object.');
   const s=Math.min((slot.right-slot.left)/(extent.maxX-extent.minX),(slot.bottom-slot.top)/(extent.maxY-extent.minY));
   const tx=(slot.left+slot.right)/2-s*(extent.maxX+extent.minX)/2,ty=(slot.top+slot.bottom)/2-s*(extent.maxY+extent.minY)/2;
@@ -1433,6 +1517,22 @@ function composeTwo(prompt:string,left:VectorDrawingDirection,right:VectorDrawin
 }
 export function planVectorPrompt(prompt:string):VectorDrawingDirection{
  if(typeof prompt!=='string'||!prompt.trim()||prompt.length>500)throw Error('Enter an illustration prompt of up to 500 characters.');
+ // Three/four grouped objects (main): split only when every segment is a
+ // recognized subject; otherwise retain single-object parsing below.
+ const segments=prompt.split(/\s+(?:and|next to)\s+|\s*,\s*(?:and\s+)?/i).map(s=>s.trim()).filter(Boolean);
+ const subjectSegments=segments.filter(segment=>Object.values(synonyms).some(pattern=>pattern.test(segment)));
+ if(segments.length>=3&&subjectSegments.length>=2){
+  if(segments.length>4)throw Error('Offline scene planner supports up to four objects; no objects were discarded.');
+  // Do not fall back to a partial scene if one requested object is unsupported.
+  const directions=segments.map(segment=>planSingleVectorPrompt(segment));
+  if(directions.reduce((n,d)=>n+d.commands.length,0)<=MAX_VECTOR_PATHS)
+   return composeScene(prompt,directions,'grid');
+  // Feature detail layers would bust the 128-path budget at four objects:
+  // re-plan without decorative detail layers only; every composer path,
+  // part color and geometry directive is preserved. Single-object and
+  // fitting scenes always keep full detail.
+  return composeScene(prompt,segments.map(segment=>planSingleVectorPrompt(segment,false)),'grid');
+ }
  // Parse relations only when both sides independently conform to the subject grammar.
  // Ordinary phrases such as "lens and shutter" keep their original single-object meaning.
  for(const match of prompt.matchAll(/\s+(to the left of|to the right of|left of|right of|above|below|next to|and)\s+/gi)){
@@ -1440,7 +1540,7 @@ export function planVectorPrompt(prompt:string):VectorDrawingDirection{
   let first:VectorDrawingDirection,second:VectorDrawingDirection;
   try{first=planSingleVectorPrompt(prompt.slice(0,start));second=planSingleVectorPrompt(prompt.slice(end));}
   catch{continue;}
-  return composeTwo(prompt,first,second,match[1].toLowerCase());
+  return composeScene(prompt,[first,second],match[1].toLowerCase());
  }
  return planSingleVectorPrompt(prompt);
 }
@@ -1452,7 +1552,7 @@ export function generateOfflineVectorFromPrompt(prompt:string){
 
 /** ---- Phase 3: staged scene composition (background + composed subjects) ----
  * A scene is a composition of independently directed graphics: one background
- * plus 1–4 subjects, each within the existing 80-path editable budget, each
+ * plus 1–4 subjects, each within the existing 128-path editable budget, each
  * part addressable/animatable. The engine composes, varies and quality-checks
  * by itself from a single prompt/caption — no human help at generation time. */
 export type VectorSceneVariant='day'|'night'|'sunset'|'monsoon'|'festive'|'minimal';
@@ -1473,7 +1573,7 @@ const variantSky:Record<VectorSceneVariant,[string,string,string]>={ // sky top,
 export function planVectorBackground(kind:VectorBackgroundKind,variant:VectorSceneVariant,options:{celestial?:boolean}={}):VectorDrawingDirection{
  const v:VectorSceneVariant=kind==='night'?'night':kind==='space'&&(variant==='day'||variant==='minimal')?'night':variant;
  const [top,bottom,celestial]=variantSky[v];
- const brief:Brief={subject:'sun',accent:palette(celestial),shadow:false,modern:false,prompt:kind+' background'};
+ const brief:Brief={subject:'sun',accent:palette(celestial),partColors:[],geometry:{},shadow:false,modern:false,prompt:kind+' background'};
  const d=new Drawing(brief),dark=v==='night'||kind==='space';
  const cloudFill=dark?'#33465e':v==='monsoon'?'#93a9b8':'#ffffff';
  d.box('bg-sky','Background sky',0,0,1000,1000,0,top);
@@ -1729,7 +1829,7 @@ export function assessVectorSceneQuality(scene:{
  const graphics=[scene.backgroundGraphic,...scene.subjects.map(s=>s.graphic)];
  const totalPaths=graphics.reduce((n,g)=>n+g.paths.length,0);
  const maxGraphicPaths=Math.max(...graphics.map(g=>g.paths.length));
- if(maxGraphicPaths>MAX_VECTOR_PATHS)issues.push('a graphic exceeds the 80-path editable budget');
+ if(maxGraphicPaths>MAX_VECTOR_PATHS)issues.push(`a graphic exceeds the ${MAX_VECTOR_PATHS}-path editable budget`);
  if(totalPaths>300)issues.push('scene path total '+totalPaths+' exceeds the 300 performance budget');
  const ids=new Set<string>();
  for(const [index,graphic] of graphics.entries())

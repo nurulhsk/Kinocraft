@@ -1,3 +1,4 @@
+import {MAX_VECTOR_PATHS} from './vectorLimits';
 import {vectorSvg} from './vectorForge';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
@@ -51,13 +52,13 @@ test('reject out-of-range selection, duplicate indices, unreadable input, unknow
   assert.throws(()=>parseVectorPathClipboard(text));
  }
 });
-test('caps at 20 paths per fragment, 40 per drawing, and 256 KiB including UTF-8',()=>{
+test('caps at 20 paths per fragment, 128 per drawing, and 256 KiB including UTF-8',()=>{
  assert.throws(()=>parseVectorPathClipboard(payload(Array(21).fill(body))),/1–20/);
  assert.throws(()=>parseVectorPathClipboard('a'.repeat(VECTOR_PATH_CLIPBOARD_MAX_BYTES+1)),/256 KiB/);
  assert.throws(()=>parseVectorPathClipboard('ব'.repeat(VECTOR_PATH_CLIPBOARD_MAX_BYTES/2)),/256 KiB/);
- const atCapacity={title:'Full',paths:Array(80).fill(body)};
- assert.throws(()=>appendVectorPathClipboard(atCapacity,serializeVectorPathClipboard(drawing,[0])),/80 paths/);
- assert.equal(atCapacity.paths.length,80);
+ const atCapacity={title:'Full',paths:Array(MAX_VECTOR_PATHS).fill(body)};
+ assert.throws(()=>appendVectorPathClipboard(atCapacity,serializeVectorPathClipboard(drawing,[0])),/128 paths/);
+ assert.equal(atCapacity.paths.length,MAX_VECTOR_PATHS);
 });
 
 test('compound contour, gradient alpha and stroke settings survive an editable fragment and paste',()=>{

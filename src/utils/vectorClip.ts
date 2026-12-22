@@ -1,3 +1,4 @@
+import {MAX_VECTOR_PATHS} from './vectorLimits';
 import {vectorInnerShadowActive} from './vectorInnerShadow';
 import type {VectorGraphic,VectorPath} from './vectorForge';
 
@@ -6,7 +7,7 @@ export type VectorClip={target:number;source:number;rule?:'nonzero'|'evenodd'};
 export type ClippedVectorGraphic=VectorGraphic&{clips?:VectorClip[]};
 export type ClipDefinition={id:string;d:string;rule:'nonzero'|'evenodd';sourceRef?:string};
 export type ClipPlan={definitions:ClipDefinition[];references:(string|undefined)[]};
-const maxPaths=40;
+const maxPaths=MAX_VECTOR_PATHS;
 const validIndex=(index:unknown,length:number):index is number=>typeof index==='number'&&Number.isInteger(index)&&index>=0&&index<length;
 
 export function validateVectorClips(value:unknown, paths:readonly VectorPath[]):VectorClip[]|undefined{

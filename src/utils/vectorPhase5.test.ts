@@ -19,7 +19,7 @@ describe('Phase 5 uncommon families', () => {
     for (const subject of NEW_FAMILIES) {
       const graphic = generateOfflineVectorFromPrompt('A polished detailed ' + subject).graphic;
       expect(graphic.paths.length).toBeGreaterThanOrEqual(28);
-      expect(graphic.paths.length).toBeLessThanOrEqual(80);
+      expect(graphic.paths.length).toBeLessThanOrEqual(128);
       expect(vectorLayerCount(graphic)).toBeGreaterThanOrEqual(40); // Phase 9 flat: detail/part layers, no volumetric grading paints
     }
   });

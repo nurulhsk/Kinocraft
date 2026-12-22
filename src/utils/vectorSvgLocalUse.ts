@@ -1,3 +1,4 @@
+import {parseVectorSvgAbsoluteLength} from './vectorSvgLengths';
 import {vectorSvgRootViewport} from './vectorSvgViewport';
 import {multiplyVectorSvgMatrix,parseVectorSvgTransform,type VectorSvgMatrix} from './vectorSvgTransform';
 import {VECTOR_TITLE_MAX,vectorDecodeSvgText,vectorEncodeSvgText} from './vectorSvgMetadata';
@@ -62,11 +63,11 @@ function parse(source:string):Node{
 }
 
 function offset(raw:string|undefined):number{
- if(raw===undefined)return 0;
- if(!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?(?:px)?$/.test(raw.trim()))return fail('SVG use x/y need finite unitless or pixel offsets.');
- const v=Number(raw.trim().replace(/px$/,''));
- if(!Number.isFinite(v)||Math.abs(v)>1e8)return fail('SVG use offset out of range.');
- return v;
+ return raw===undefined?0:parseVectorSvgAbsoluteLength(raw,'use position/size');
+}
+function viewBoxNumber(raw:string):number{
+ if(!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(raw)||!Number.isFinite(Number(raw))||Math.abs(Number(raw))>1e8)return fail('SVG symbol requires bounded unitless viewBox coordinates.');
+ return Number(raw);
 }
 
 const useOnly=new Set(['href','xlink:href','x','y','id','transform','width','height']);
@@ -76,7 +77,7 @@ const matrixAttr=(m:VectorSvgMatrix)=>' transform="matrix('+m.map(v=>v.toString(
 function viewBox(n:Node){
  const raw=value(n,'viewBox')?.trim();
  if(!raw||/(?:^,|,$|,\s*,|px)/.test(raw))return fail('SVG symbol requires an explicit four-number viewBox.');
- const box=raw.split(/(?:\s*,\s*|\s+)/).map(offset);
+ const box=raw.split(/(?:\s*,\s*|\s+)/).map(viewBoxNumber);
  if(box.length!==4||box[2]<=0||box[3]<=0)return fail('SVG symbol requires positive viewBox dimensions.');
  return box;
 }

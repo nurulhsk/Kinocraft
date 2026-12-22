@@ -56,7 +56,7 @@ export function VectorPathRepairPanel({graphic,index,onApply}:{graphic:VectorGra
         replacement=[result.path];
         summary=`${result.removedCount} redundant ${result.removedCount===1?'anchor':'anchors'} removed without reshaping the curve.`;
       }else{
-        if(graphic.paths.length>=MAX_VECTOR_PATHS)throw new Error('Seam split would exceed the drawing’s 80-path limit.');
+        if(graphic.paths.length>=MAX_VECTOR_PATHS)throw new Error(`Seam split would exceed the drawing’s ${MAX_VECTOR_PATHS}-path limit.`);
         replacement=splitClosedVectorPath(path,first,second);
         summary='Two editable closed paths. The original curves are retained; the new seam is straight.';
       }

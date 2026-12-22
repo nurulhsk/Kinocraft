@@ -136,7 +136,7 @@ export function cutVectorPolygonWithKnife(graphic:VectorGraphic,index:number,lin
   if(restriction)throw new Error(restriction);
   const source=validateVectorGraphic(graphic).paths[index];
   const {pieces,seams}=buildPieces(source.nodes.map(point),line);
-  if(graphic.paths.length-1+pieces.length>MAX_VECTOR_PATHS)throw new Error('This cut would exceed the drawing’s 80-path limit.');
+  if(graphic.paths.length-1+pieces.length>MAX_VECTOR_PATHS)throw new Error(`This cut would exceed the drawing’s ${MAX_VECTOR_PATHS}-path limit.`);
   const replacement=pieces.map((nodes,i):VectorPath=>({...source,name:`${source.name.slice(0,80)} · Cut ${i+1}`,
     nodes:nodes.map(([x,y])=>({x,y}))}));
   const result=replaceVectorKnifePieces(graphic,index,replacement);

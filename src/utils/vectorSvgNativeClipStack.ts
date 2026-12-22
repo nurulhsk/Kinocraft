@@ -1,3 +1,4 @@
+import {MAX_VECTOR_PATHS} from './vectorLimits';
 import {vectorSvgGroupPathId} from './vectorSvgGroups';
 import {isVectorNativeClipSourceId} from './vectorClip';
 import {validateVectorPaintStack,vectorPaintStackSvg,type VectorPaintEntry} from './vectorPaintStack';
@@ -8,8 +9,8 @@ type NativeClipStack={
  id:string;d:string;closed:boolean;name:string;paints:VectorPaintEntry[];
  pathId?:string;sourceId?:string;clipId?:string;rule?:'evenodd'|'nonzero';hidden?:VectorPathAppearance;
 };
-const stackId=/^g(?:[0-9]|[1-7][0-9])-stack$/;
-const clipId=/^forge-clip-(?:[0-9]|[1-7][0-9])$/;
+const stackId=/^g(?:[0-9]|[1-9][0-9]|1[0-1][0-9]|12[0-7])-stack$/;
+const clipId=/^forge-clip-(?:[0-9]|[1-9][0-9]|1[0-1][0-9]|12[0-7])$/;
 const MAX_PAYLOAD=24000;
 const fail=(message:string):never=>{throw new Error('SVG import: '+message);};
 const keys=['id','d','closed','name','paints','sourceId','clipId','rule','hidden','pathId'];
@@ -62,7 +63,7 @@ export function unpackNativeSvgClipStacks(source:string){
  while(rest.includes(marker)){
   const at=rest.indexOf(marker), start=rest.lastIndexOf('<g',at);
   const end=rest.indexOf('"',at+marker.length);
-  if(start<0||end<0||end-at>MAX_PAYLOAD+marker.length||descriptors.size>=40)return fail('Invalid native SVG paint stack.');
+  if(start<0||end<0||end-at>MAX_PAYLOAD+marker.length||descriptors.size>=MAX_VECTOR_PATHS)return fail('Invalid native SVG paint stack.');
   let p:NativeClipStack;
   try{p=stackData(JSON.parse(decodeURIComponent(rest.slice(at+marker.length,end))));}
   catch{return fail('Invalid native SVG paint metadata.');}

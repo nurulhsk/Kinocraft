@@ -29,20 +29,20 @@ test('families are flat with detail/part layers and named groups', () => {
   }
 });
 
-test('path budget is 80 and pre-existing 40-path drawings stay valid', () => {
-  assert.equal(MAX_VECTOR_PATHS, 80);
+test('path budget is 128 (planner union) and pre-existing 40-path drawings stay valid', () => {
+  assert.equal(MAX_VECTOR_PATHS, 128);
   const base = generateOfflineVectorFromPrompt('a camera').graphic;
   const forty = { ...base, paths: base.paths.slice(0, 40), groups: undefined };
   assert.equal(validateVectorGraphic(forty).paths.length, 40);
-  const eightyOne = {
+  const overBudget = {
     title: 'crowded',
-    paths: Array.from({ length: 81 }, (_, i) => ({
+    paths: Array.from({ length: 129 }, (_, i) => ({
       name: 'p' + i, closed: true,
       nodes: [{ x: 10, y: 10 }, { x: 60, y: 10 }, { x: 60, y: 60 }],
       fill: '#4379c8', stroke: 'none', width: 0,
     })),
   };
-  assert.throws(() => validateVectorGraphic(eightyOne), /80/);
+  assert.throws(() => validateVectorGraphic(overBudget), /128/);
 });
 
 test('backgrounds carry depth layers and no grade wash for every kind', () => {

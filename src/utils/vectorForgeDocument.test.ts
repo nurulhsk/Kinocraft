@@ -1,3 +1,4 @@
+import {MAX_VECTOR_PATHS} from './vectorLimits';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {validateVectorGraphic,vectorSvg,type VectorGraphic,type VectorPath} from './vectorForge';
@@ -62,7 +63,8 @@ test('rejects raw SVG, JSON of other types, wrong schema versions, unknown media
 test('size and geometry bounded before accepting file; malformed path count and shape bounds fail',()=>{
  assert.throws(()=>parseKinoVectorDocument('a'.repeat(KINOVECTOR_MAX_BYTES+1)),/1 MiB/);
  assert.throws(()=>parseKinoVectorDocument('ব'.repeat(KINOVECTOR_MAX_BYTES/2)),/1 MiB/);
- assert.throws(()=>createKinoVectorDocument({...drawing,paths:Array(81).fill(drawing.paths[0])}),/length/);
+ assert.equal(createKinoVectorDocument({...drawing,paths:Array(MAX_VECTOR_PATHS).fill(drawing.paths[0])}).graphic.paths.length,MAX_VECTOR_PATHS);
+ assert.throws(()=>createKinoVectorDocument({...drawing,paths:Array(MAX_VECTOR_PATHS+1).fill(drawing.paths[0])}),/length/);
  assert.throws(()=>createKinoVectorDocument({...drawing,paths:[{...drawing.paths[0],nodes:[
   {x:-1,y:50},{x:0,y:0},{x:70,y:20},
  ]}]}));

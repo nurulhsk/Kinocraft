@@ -1,3 +1,4 @@
+import {MAX_VECTOR_PATHS} from './vectorLimits';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {generateVectorGraphic,readGeneratedDrawing,validateVectorGraphic,type VectorGraphic} from './vectorForge';
@@ -15,10 +16,10 @@ const reply=(doc:unknown)=>new Response(JSON.stringify({message:{content:JSON.st
 test('structured failures report bounded local 1-based indices and preserve strict editor errors',()=>{
  assert.throws(()=>readGeneratedDrawing(JSON.stringify(firstBad)),(e:unknown)=>e instanceof VectorCompositionError&&e.pathNumber===2&&!e.message.includes(sentinel));
  assert.throws(()=>validateVectorGraphic(firstBad),(e:unknown)=>e instanceof Error&&!(e instanceof VectorCompositionError));
- for(const bound of [0,41,Infinity,1.5])assert.doesNotMatch(vectorCompositionRetry(new VectorCompositionError('geometry',sentinel,bound)),/1-based|DO NOT ECHO/);
+ for(const bound of [0,MAX_VECTOR_PATHS+1,Infinity,1.5])assert.doesNotMatch(vectorCompositionRetry(new VectorCompositionError('geometry',sentinel,bound)),/1-based|DO NOT ECHO/);
  assert.throws(()=>readGeneratedDrawing(JSON.stringify({title:sentinel,paths:[]})),(e:unknown)=>e instanceof VectorCompositionError&&e.pathNumber===undefined);
  const invalidPaint={...vessel,fill:'invalid paint'};
- assert.throws(()=>readGeneratedDrawing(JSON.stringify({title:'Forty',paths:[...Array(39).fill(vessel),invalidPaint]})),(e:unknown)=>e instanceof VectorCompositionError&&e.pathNumber===40);
+ assert.throws(()=>readGeneratedDrawing(JSON.stringify({title:'Full path budget',paths:[...Array(MAX_VECTOR_PATHS-1).fill(vessel),invalidPaint]})),(e:unknown)=>e instanceof VectorCompositionError&&e.pathNumber===MAX_VECTOR_PATHS);
 });
 test('actual localhost correction names a failed path but never copies raw content',async t=>{
  const sent:string[]=[];

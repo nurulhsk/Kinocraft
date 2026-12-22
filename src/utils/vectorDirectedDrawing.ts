@@ -156,7 +156,7 @@ export function vectorDirectionManifest(direction:VectorDrawingDirection,graphic
 /** Pure execution of a PulseCut drawing direction: no AI calls, network, templates or random output. */
 export function compileVectorForgeDirection(direction:VectorDrawingDirection):KinoVectorDocument{
  if(!direction||direction.version!==1||!Array.isArray(direction.commands)||direction.commands.length<1||direction.commands.length>MAX_VECTOR_PATHS)
-  throw Error('Expected a version 1 drawing direction with 1–80 editable commands.');
+  throw Error(`Expected a version 1 drawing direction with 1–${MAX_VECTOR_PATHS} editable commands.`);
  freezeVectorPartDirections(direction);
  const paths=direction.commands.map((command,index)=>{
   try{

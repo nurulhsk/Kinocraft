@@ -48,3 +48,11 @@ test('symbols fail closed for remote and recursive references, unsafe attributes
   symbol('', '<image href="https://example.invalid/remote.png"/>')+good,
  ])assert.throws(()=>importSvgToVectorGraphic(svg(bad)),/SVG import:/);
 });
+
+test('physical offsets and viewport dimensions on local symbol instances retain exact editable geometry',()=>{
+ const physical=importSvgToVectorGraphic(svg(symbol()+'<use href="#tile" x="1in" y="72pt" width="5.08cm" height="25.4mm" fill="#aa5522"/>'));
+ const pixel=importSvgToVectorGraphic(svg(symbol()+'<use href="#tile" x="96" y="96" width="192" height="96" fill="#aa5522"/>'));
+ assert.deepEqual(physical,pixel);
+ assert.deepEqual(importSvgToVectorGraphic(svg('<defs><rect id="r" width="20" height="10"/></defs><use href="#r" x="6pc" y="25.4mm"/>')),importSvgToVectorGraphic(svg('<defs><rect id="r" width="20" height="10"/></defs><use href="#r" x="96" y="96"/>')));
+ assert.throws(()=>importSvgToVectorGraphic(svg('<defs><symbol id="tile" viewBox="0 0 100mm 50"><rect width="10" height="10"/></symbol></defs><use href="#tile" width="1in" height="1in"/>')),/viewBox/);
+});

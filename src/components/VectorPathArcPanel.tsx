@@ -52,7 +52,7 @@ export function VectorPathArcPanel({graphic,index,onApply}:{graphic:VectorGraphi
         pieces=[result.path];cuts=[result.start,result.end];status=`Keep ${Number(first)}%–${Number(last)}% of the path.`;
       }else{
         if(!divide.trim())throw new Error('Enter a divide percentage.');
-        if(graphic.paths.length>=MAX_VECTOR_PATHS)throw new Error('Divide would exceed the drawing’s 80-path limit.');
+        if(graphic.paths.length>=MAX_VECTOR_PATHS)throw new Error(`Divide would exceed the drawing’s ${MAX_VECTOR_PATHS}-path limit.`);
         const result=splitVectorPathAtArc(path,{fraction:Number(divide)/100});
         pieces=result.pieces;cuts=[result.location];status=`Two editable paths divided at ${Number(divide)}%.`;
       }

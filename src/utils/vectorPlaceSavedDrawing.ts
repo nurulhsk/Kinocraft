@@ -14,7 +14,7 @@ export function savedDrawingCenter(drawing:VectorGraphic){
 export function placeSavedDrawing(current:VectorGraphic,saved:VectorGraphic,center:{x:number;y:number}){
  if([center.x,center.y].some(v=>!Number.isFinite(v)||v<0||v>1000))throw Error('Enter a center with X and Y from 0 to 1000.');
  const source=validateVectorGraphic(saved),offset=current.paths.length;
- if(offset+source.paths.length>MAX_VECTOR_PATHS)throw Error('This drawing would exceed the 80-path limit.');
+ if(offset+source.paths.length>MAX_VECTOR_PATHS)throw Error(`This drawing would exceed the ${MAX_VECTOR_PATHS}-path limit.`);
  if((current.groups?.length??0)+(source.groups?.length??0)>20)throw Error('This drawing would exceed the 20-group limit.');
  const origin=savedDrawingCenter(source);
  const moved=source.paths.map((_,i)=>{
