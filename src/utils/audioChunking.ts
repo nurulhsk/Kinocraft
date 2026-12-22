@@ -164,7 +164,7 @@ export function buildSceneDirectionBatches<
   batchSize = 16
 ): SceneDirectionBatch<T>[] {
   if (segments.length === 0) return [];
-  const safeBatchSize = Math.max(4, Math.min(20, batchSize));
+  const safeBatchSize = Math.max(1, Math.min(20, Math.floor(batchSize)));
   const totalBatches = Math.ceil(segments.length / safeBatchSize);
   const batches: SceneDirectionBatch<T>[] = [];
 

@@ -1,3 +1,5 @@
+import { memo } from 'react';
+import { AnimatedGraphicCanvas } from './AnimatedGraphicCanvas';
 import { ArrowRight, Check, Type } from 'lucide-react';
 import type { LibraryAsset } from '../types/studio';
 import {
@@ -6,7 +8,7 @@ import {
   ProceduralSceneSvg,
 } from './ProceduralVisuals';
 
-export function AssetPreviewThumb({
+function AssetPreviewThumbImpl({
   asset,
   compact = false,
 }: {
@@ -20,6 +22,8 @@ export function AssetPreviewThumb({
       <img
         src={asset.thumbnailUrl}
         alt={asset.name}
+        loading="lazy"
+        decoding="async"
         referrerPolicy="no-referrer"
         className="w-full h-full object-cover rounded-md"
       />
@@ -80,6 +84,8 @@ export function AssetPreviewThumb({
         </div>
       );
 
+    case 'animated-graphic':
+      return <AnimatedGraphicCanvas graphic={tpl} time={1.2} hoverPlay />;
     case 'pattern-visual':
       return (
         <div className="w-full h-full rounded-md overflow-hidden border border-white/10">
@@ -428,3 +434,5 @@ export function AssetPreviewThumb({
       );
   }
 }
+
+export const AssetPreviewThumb = memo(AssetPreviewThumbImpl);

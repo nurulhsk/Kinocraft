@@ -1,0 +1,39 @@
+TAP version 13
+# mp4 24 24/1 1.000000 aac
+# Subtest: mp4: 24 frames with synchronized audio
+ok 1 - mp4: 24 frames with synchronized audio
+  ---
+  duration_ms: 569.480799
+  type: 'test'
+  ...
+# webm 24 24/1 1.008000 opus
+# Subtest: webm: 24 frames with synchronized audio
+ok 2 - webm: 24 frames with synchronized audio
+  ---
+  duration_ms: 604.485553
+  type: 'test'
+  ...
+# Subtest: incomplete export and cancellation
+ok 3 - incomplete export and cancellation
+  ---
+  duration_ms: 196.575769
+  type: 'test'
+  ...
+# Subtest: reject invalid settings
+ok 4 - reject invalid settings
+  ---
+  duration_ms: 0.416296
+  type: 'test'
+  ...
+1..4
+# tests 4
+# suites 0
+# pass 4
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1434.141753
+
+Isolated Chromium test (actual compiled application Canvas renderer and OfflineAudioContext; mocked HTTP transport): 24 rendered frames, 13 distinct PNGs, 48000 stereo samples, PCM peak 3690, repeated offline mix byte-identical. Actual PNGs and WAV encoded by OfflineEncoder and independently probed: H.264 24 decoded frames at 24 fps, 1.000000 seconds; AAC stream 1.000000 seconds. Full Express/React application not tested because npm dependencies unavailable.
+Core export TypeScript dependency graph checked with global TypeScript 5.8.3.

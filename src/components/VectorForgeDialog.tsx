@@ -75,6 +75,7 @@ import { browserVectorGuideAnchors, vectorGuideMarqueeCandidates } from '../util
 import { snapVectorAnchor, type SnapGuide } from '../utils/vectorSnapping';
 import { VectorForgeDocumentPanel } from './VectorForgeDocumentPanel';
 import { VectorForgeSvgExportPanel } from './VectorForgeSvgExportPanel';
+import { VectorTextToolPanel } from './VectorTextToolPanel';
 import { useVectorPen } from './useVectorPen';
 import { useVectorPencil } from './useVectorPencil';
 import { useVectorDirectMove } from './useVectorDirectMove';
@@ -761,7 +762,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
             <option value="offline">Offline procedural planner (no model)</option>
             <option value="local-model">Optional installed local model</option>
           </select></label>
-          <p className="text-xs text-white/65">{generationEngine==='offline'?'Offline preview supports six object families, named-part colors, compact/large camera lenses, 3/5/7/9 plant leaves, clock times (showing HH:MM:SS), two-object spatial instructions and up to four supported grouped objects within the current path limit. Unsupported prompts are rejected without replacing the drawing.':'Local model generation requires an installed Ollama model. Nothing is sent to a cloud API.'}</p>
+          <p className="text-xs text-white/65">{generationEngine==='offline'?'Offline procedural planner (the default; no model or network) draws layered, editable illustrated families (105 families, named-part colors, compact/large camera lenses, 3/5/7/9 plant leaves, clock times showing HH:MM:SS) with accent colors, two-object spatial instructions and up to four supported grouped objects within the current path limit. Unsupported prompts are rejected without replacing the drawing.':'Optional local model generation requires an installed Ollama model and is never required. Nothing is sent to a cloud API.'}</p>
           <label className="block text-sm">Describe the graphic<textarea value={prompt} maxLength={3000} required onChange={e=>setPrompt(e.target.value)} className={field} rows={3} placeholder={generationEngine==='offline'?'A teal camera with gold lens':'A tall blue tank with a domed top, a narrow base, and two copper outlets'}/></label>
           {generationEngine==='local-model'&&<>
           <label className="block text-sm">Installed local Ollama model<input value={model} maxLength={120} required onChange={e=>setModel(e.target.value)} className={field} placeholder="Enter the model name"/></label>
@@ -1013,6 +1014,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
           <button type="submit" className={button} disabled={busy||!pathEditable||relatedClip||Boolean(path.contours)||!model.trim()||!revisePrompt.trim()}>Revise selected path</button>
         </form>}
         <VectorForgeDocumentPanel graphic={graphic} onOpen={openCopy} disabled={busy||svgPending||newPath}/>
+        <VectorTextToolPanel graphic={graphic} disabled={busy||svgPending||newPath}/>
         <VectorForgeSvgExportPanel selectedPathIndex={selected} graphic={graphic} artboard={guide?.frame} disabled={busy||svgPending||newPath}/>
         {ready&&graphic&&!newPath&&<a className={button+' inline-block mr-2'} href={vectorDataUrl(graphic)} download="kinocraft-vector.svg">Download SVG</a>}
         <button type="button" disabled={!ready||busy||newPath||svgPending} className={button+' bg-[#075e52]'} onClick={()=>{if(graphic){onApply(graphic,replacing);recovery.applied();}}}>{replacing?'Update vector layer':'Add vector to scene'}</button>

@@ -1,0 +1,47 @@
+TAP version 13
+# Subtest: original font preserved when no override
+ok 1 - original font preserved when no override
+  ---
+  duration_ms: 1.014909
+  type: 'test'
+  ...
+# Subtest: custom family keeps existing weight and size
+ok 2 - custom family keeps existing weight and size
+  ---
+  duration_ms: 0.341947
+  type: 'test'
+  ...
+# Subtest: uploaded family resolves to same caption font ID
+ok 3 - uploaded family resolves to same caption font ID
+  ---
+  duration_ms: 0.311529
+  type: 'test'
+  ...
+# Subtest: nontext and independent graphics excluded
+ok 4 - nontext and independent graphics excluded
+  ---
+  duration_ms: 0.260588
+  type: 'test'
+  ...
+# Subtest: ordinary text and data labels supported
+ok 5 - ordinary text and data labels supported
+  ---
+  duration_ms: 0.216735
+  type: 'test'
+  ...
+# Subtest: built-in fonts need no database for export
+ok 6 - built-in fonts need no database for export
+  ---
+  duration_ms: 0.253188
+  type: 'test'
+  ...
+1..6
+# tests 6
+# suites 0
+# pass 6
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 72.504774
+116 TypeScript/TSX modules syntax checked, zero syntax errors. Full dependency-based typecheck, browser UI and encoded export not tested.

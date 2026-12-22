@@ -1,0 +1,193 @@
+{ count: 131, errors: 0 }
+TAP version 13
+# Subtest: disabled projects unchanged
+ok 1 - disabled projects unchanged
+  ---
+  duration_ms: 2.277182
+  type: 'test'
+  ...
+# Subtest: speech reduces music and foley but not narration
+ok 2 - speech reduces music and foley but not narration
+  ---
+  duration_ms: 0.323807
+  type: 'test'
+  ...
+# Subtest: no fabricated speech with missing voice
+ok 3 - no fabricated speech with missing voice
+  ---
+  duration_ms: 0.247737
+  type: 'test'
+  ...
+# Subtest: no speech outside track
+ok 4 - no speech outside track
+  ---
+  duration_ms: 0.23043
+  type: 'test'
+  ...
+# Subtest: voice only zeroes accompaniment
+ok 5 - voice only zeroes accompaniment
+  ---
+  duration_ms: 0.311964
+  type: 'test'
+  ...
+# Subtest: invalid controls sanitized
+ok 6 - invalid controls sanitized
+  ---
+  duration_ms: 0.200452
+  type: 'test'
+  ...
+# Subtest: music adjustment does not mutate original reaction
+ok 7 - music adjustment does not mutate original reaction
+  ---
+  duration_ms: 1.605382
+  type: 'test'
+  ...
+# Subtest: muted voice does not trigger extra duck
+ok 8 - muted voice does not trigger extra duck
+  ---
+  duration_ms: 0.158598
+  type: 'test'
+  ...
+# Subtest: linear interpolation and endpoint hold
+ok 9 - linear interpolation and endpoint hold
+  ---
+  duration_ms: 1.380077
+  type: 'test'
+  ...
+# Subtest: hold switches exactly at next key
+ok 10 - hold switches exactly at next key
+  ---
+  duration_ms: 0.328389
+  type: 'test'
+  ...
+# Subtest: easing applies per segment
+ok 11 - easing applies per segment
+  ---
+  duration_ms: 0.275097
+  type: 'test'
+  ...
+# Subtest: invalid keys, limits, duplicates and sorting
+ok 12 - invalid keys, limits, duplicates and sorting
+  ---
+  duration_ms: 1.169801
+  type: 'test'
+  ...
+# Subtest: independent tracks and normalized duration
+ok 13 - independent tracks and normalized duration
+  ---
+  duration_ms: 2.739993
+  type: 'test'
+  ...
+# Subtest: legacy pose identity
+ok 14 - legacy pose identity
+  ---
+  duration_ms: 1.661405
+  type: 'test'
+  ...
+# Subtest: editing immutable, replacement and deletion
+ok 15 - editing immutable, replacement and deletion
+  ---
+  duration_ms: 0.395079
+  type: 'test'
+  ...
+# Subtest: JSON preset roundtrip
+ok 16 - JSON preset roundtrip
+  ---
+  duration_ms: 0.25108
+  type: 'test'
+  ...
+# Subtest: linear cubic follows input
+ok 17 - linear cubic follows input
+  ---
+  duration_ms: 3.555693
+  type: 'test'
+  ...
+# Subtest: custom cubic can overshoot
+ok 18 - custom cubic can overshoot
+  ---
+  duration_ms: 0.340994
+  type: 'test'
+  ...
+# Subtest: spring overshoots and settles at exact endpoint
+ok 19 - spring overshoots and settles at exact endpoint
+  ---
+  duration_ms: 0.242855
+  type: 'test'
+  ...
+# Subtest: curve sanitization
+ok 20 - curve sanitization
+  ---
+  duration_ms: 2.040387
+  type: 'test'
+  ...
+# Subtest: custom curve survives JSON and editing
+ok 21 - custom curve survives JSON and editing
+  ---
+  duration_ms: 0.552733
+  type: 'test'
+  ...
+# Subtest: pose clamps opacity and scale overshoot
+ok 22 - pose clamps opacity and scale overshoot
+  ---
+  duration_ms: 0.437396
+  type: 'test'
+  ...
+# Subtest: segment easing preserves endpoint timing
+ok 23 - segment easing preserves endpoint timing
+  ---
+  duration_ms: 0.186332
+  type: 'test'
+  ...
+# Subtest: optional and invalid settings preserve legacy rendering
+ok 24 - optional and invalid settings preserve legacy rendering
+  ---
+  duration_ms: 0.809318
+  type: 'test'
+  ...
+# Subtest: all presets normalize and bound invalid inputs
+ok 25 - all presets normalize and bound invalid inputs
+  ---
+  duration_ms: 0.420366
+  type: 'test'
+  ...
+# Subtest: character and word segmentation, Bengali and Hindi shaping
+ok 26 - character and word segmentation, Bengali and Hindi shaping
+  ---
+  duration_ms: 16.478839
+  type: 'test'
+  ...
+# Subtest: stagger and reverse order
+ok 27 - stagger and reverse order
+  ---
+  duration_ms: 0.302731
+  type: 'test'
+  ...
+# Subtest: counter supports decimals and suffix, final exact text
+ok 28 - counter supports decimals and suffix, final exact text
+  ---
+  duration_ms: 0.272688
+  type: 'test'
+  ...
+# Subtest: line wrap preserves explicit line breaks
+ok 29 - line wrap preserves explicit line breaks
+  ---
+  duration_ms: 0.374728
+  type: 'test'
+  ...
+# Subtest: all effects balance canvas save and restore and draw deterministically
+ok 30 - all effects balance canvas save and restore and draw deterministically
+  ---
+  duration_ms: 2.226731
+  type: 'test'
+  ...
+1..30
+# tests 30
+# suites 0
+# pass 30
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 201.401222
+Strict standalone typeMotion.ts type check passed.
+Headless Chromium smoke test timed out; no browser rendering result claimed.

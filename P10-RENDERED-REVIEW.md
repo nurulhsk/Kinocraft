@@ -1,0 +1,4 @@
+# P10 — Scene-aware rendered review
+P9 remains intact. Shared-layout export now samples the midpoint of each scene with an available encoded frame, capped at 240 evenly distributed scenes. Pixel warnings are attributed to scene and frame and returned on the final batch only. Export modal exposes the report without blocking download. Existing legacy export does not gain this report. No new dependencies or API keys.
+
+Validation: node --test pulseFrameInspection.test.mjs layoutFrameBatch.test.mjs (12 passed). No full TypeScript build, Chromium/FFmpeg integration or Windows runtime verification performed. This is post-render pixel review, not semantic artistic evaluation, automatic scene reconstruction, or pre-export revision. Dark/minimal imagery may be intentional. Sampling can miss defects and skips scenes with no encoded frame.

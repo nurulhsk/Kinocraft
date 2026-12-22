@@ -1,0 +1,179 @@
+TAP version 13
+# (node:142545) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:142545) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: all 19 entries have explicit access or no route
+ok 1 - all 19 entries have explicit access or no route
+  ---
+  duration_ms: 6.374345
+  type: 'test'
+  ...
+# Subtest: known current access and empty fallback
+ok 2 - known current access and empty fallback
+  ---
+  duration_ms: 1.147056
+  type: 'test'
+  ...
+# Subtest: reject unsupported, malformed and inherited keys
+ok 3 - reject unsupported, malformed and inherited keys
+  ---
+  duration_ms: 5.756937
+  type: 'test'
+  ...
+# Subtest: reject duplicates and excessive template routes
+ok 4 - reject duplicates and excessive template routes
+  ---
+  duration_ms: 0.634972
+  type: 'test'
+  ...
+# (node:142546) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:142546) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: valid scene scoped command
+ok 5 - valid scene scoped command
+  ---
+  duration_ms: 34.56241
+  type: 'test'
+  ...
+# Subtest: reject wrong target, operation, fallback, family and duplicate
+ok 6 - reject wrong target, operation, fallback, family and duplicate
+  ---
+  duration_ms: 0.687203
+  type: 'test'
+  ...
+# Subtest: reject unknown or inherited family
+ok 7 - reject unknown or inherited family
+  ---
+  duration_ms: 0.486191
+  type: 'test'
+  ...
+# Subtest: approved visible unlinked template required
+ok 8 - approved visible unlinked template required
+  ---
+  duration_ms: 4.852143
+  type: 'test'
+  ...
+# Subtest: reject ambiguous catalog identity and repeated asset IDs across engine families
+ok 9 - reject ambiguous catalog identity and repeated asset IDs across engine families
+  ---
+  duration_ms: 0.517546
+  type: 'test'
+  ...
+# (node:142547) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:142547) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: compatible camera preserved
+ok 10 - compatible camera preserved
+  ---
+  duration_ms: 1.555891
+  type: 'test'
+  ...
+# Subtest: final layout clipping suppresses camera only
+ok 11 - final layout clipping suppresses camera only
+  ---
+  duration_ms: 26.645395
+  type: 'test'
+  ...
+# Subtest: semantic tracks win over camera
+ok 12 - semantic tracks win over camera
+  ---
+  duration_ms: 0.236032
+  type: 'test'
+  ...
+# Subtest: multiple visuals and native exit block camera
+ok 13 - multiple visuals and native exit block camera
+  ---
+  duration_ms: 0.26882
+  type: 'test'
+  ...
+# Subtest: disabled camera and no camera untouched
+ok 14 - disabled camera and no camera untouched
+  ---
+  duration_ms: 0.170865
+  type: 'test'
+  ...
+# (node:142606) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:142606) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: chapter uses supplied title and subtitle
+ok 15 - chapter uses supplied title and subtitle
+  ---
+  duration_ms: 7.006682
+  type: 'test'
+  ...
+# Subtest: quotation preserves text and marks attribution unverified
+ok 16 - quotation preserves text and marks attribution unverified
+  ---
+  duration_ms: 6.203375
+  type: 'test'
+  ...
+# Subtest: timeline uses only supplied ordered events
+ok 17 - timeline uses only supplied ordered events
+  ---
+  duration_ms: 5.220756
+  type: 'test'
+  ...
+# Subtest: reject malformed or uncertain directions
+ok 18 - reject malformed or uncertain directions
+  ---
+  duration_ms: 4.508018
+  type: 'test'
+  ...
+# Subtest: approved visible template required and malformed editorial clauses never split
+ok 19 - approved visible template required and malformed editorial clauses never split
+  ---
+  duration_ms: 1.882075
+  type: 'test'
+  ...
+# (node:142636) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:142636) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: integrated visual routing preserves data and timing through quality, conflicts and Foley
+ok 20 - integrated visual routing preserves data and timing through quality, conflicts and Foley
+  ---
+  duration_ms: 199.841499
+  type: 'test'
+  ...
+# Subtest: Foley opt-out and deterministic execution
+ok 21 - Foley opt-out and deterministic execution
+  ---
+  duration_ms: 26.802355
+  type: 'test'
+  ...
+# Subtest: missing approved template falls back without fabricated data
+ok 22 - missing approved template falls back without fabricated data
+  ---
+  duration_ms: 2.207864
+  type: 'test'
+  ...
+# Subtest: emotional direction is available even with Foley disabled and does not change timing
+ok 23 - emotional direction is available even with Foley disabled and does not change timing
+  ---
+  duration_ms: 1.473203
+  type: 'test'
+  ...
+# Subtest: ambiguous approved template identity falls back without injecting chart data
+ok 24 - ambiguous approved template identity falls back without injecting chart data
+  ---
+  duration_ms: 5.896431
+  type: 'test'
+  ...
+1..24
+# tests 24
+# suites 0
+# pass 24
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 7245.172887

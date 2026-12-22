@@ -184,3 +184,23 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Scoped typography override; never affects Inspector or caption UI. */
+.kinocraft-layer-font, .kinocraft-layer-font * { font-family: var(--layer-font-family) !important; }
+
+/* Mobile preview uses the available well rather than the desktop max-height rules.
+   Export-size canvases do not receive these classes. */
+@media (max-width: 1023px) {
+  .kc-mobile-stage-well { container-type: size; }
+  .kc-mobile-stage { width: min(100cqw, calc(100cqh * var(--kc-ratio))) !important; height: auto !important; max-width: none !important; max-height: none !important; flex: none; }
+}
+
+/* PulseCut: the fieldset is not a scroll container. Give the dialog a definite
+   height, allow the middle flex item to shrink, and preserve native touch scrolling. */
+.kc-pulse-overlay { height: 100vh; height: 100dvh; }
+.kc-pulse-dialog { height: 100%; min-height: 0; max-height: 100%; }
+.kc-pulse-scroll { -webkit-overflow-scrolling: touch; }
+.kc-pulse-footer { padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+@media (min-width: 768px) {
+  .kc-pulse-dialog { height: min(92dvh, 100%); }
+}

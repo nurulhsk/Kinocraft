@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {routePulseEngine,routePulseEngines} from './pulseEngineRouting';
+import type {LibraryAsset} from '../types/studio';
+const catalog=['ds-chapter','ds-quote','ds-timeline'].map(kind=>({id:kind,elementTemplate:{type:'animated-graphic',graphicKind:kind}} as LibraryAsset));
+const route=(text:string)=>routePulseEngine(text,catalog,6)?.elementTemplate;
+test('chapter uses supplied title and subtitle',()=>{const a=route('Chapter 2: The Industrial Age; A changing world');assert.equal(a?.graphicKind,'ds-chapter');assert.equal(a?.documentary?.date,'2');assert.equal(a?.documentary?.body,'A changing world');assert.equal(a?.documentary?.source,'');});
+test('quotation preserves text and marks attribution unverified',()=>{const a=route('Quotation: “A changing world.” — Example Author');assert.equal(a?.graphicKind,'ds-quote');assert.equal(a?.documentary?.body,'A changing world.');assert.match(a?.documentary?.source??'',/unverified/);});
+test('timeline uses only supplied ordered events',()=>{const a=route('Historical timeline: 1900: First event; 1920: Second event');assert.equal(a?.graphicKind,'ds-timeline');assert.equal(a?.documentary?.entries,'1900 | First event\n1920 | Second event');});
+test('reject malformed or uncertain directions',()=>{for(const s of ['Chapter 0: Example','Quotation: “Example quote”','Historical timeline: 1920: First event; 1900: Second event','Historical timeline: 1900: First event; 1900: Second event','Chapter 2: hypothetical example'])assert.equal(route(s),undefined);});
+test('approved visible template required and malformed editorial clauses never split',()=>{assert.equal(routePulseEngine('Chapter 2: Example',[],6),undefined);assert.equal(routePulseEngine('Chapter 2: Example',[{...catalog[0],elementTemplate:{...catalog[0].elementTemplate,hidden:true}}],6),undefined);assert.deepEqual(routePulseEngines('Historical timeline: 1900: First event; Chapter 2: Example',catalog,6),[]);});

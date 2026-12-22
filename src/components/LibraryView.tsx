@@ -16,6 +16,7 @@ import {
   ASSET_CATEGORIES,
   INDUSTRY_PACKS,
   getBuiltInAssetCatalog,
+  getCuratedAssetCatalog,
   getCatalogCategoryCounts,
 } from '../data/assetCatalog';
 import { AUDIO_TRACKS } from '../data/library';
@@ -59,11 +60,12 @@ export function LibraryView({
   onSelectAudioTrack,
   onToggleAudioPreview,
 }: LibraryViewProps) {
-  const catalog = useMemo(() => getBuiltInAssetCatalog(), []);
+  const fullCatalog = useMemo(() => getBuiltInAssetCatalog(), []);
+  const catalog = useMemo(() => getCuratedAssetCatalog(fullCatalog), [fullCatalog]);
   const categoryCounts = useMemo(() => getCatalogCategoryCounts(catalog), [catalog]);
   const importInputRef = useRef<HTMLInputElement | null>(null);
 
-  const [category, setCategory] = useState<AssetCategory | 'All' | 'Imported'>('All');
+  const [category, setCategory] = useState<AssetCategory | 'All' | 'Imported'>('Graphics');
   const [industry, setIndustry] = useState<string>('All');
   const [animation, setAnimation] = useState<EntranceAnimation | 'all'>('all');
   const [favoritesOnly, setFavoritesOnly] = useState(false);
@@ -73,7 +75,7 @@ export function LibraryView({
 
   const result = useMemo(
     () =>
-      filterMergedAssetCatalog(catalog, customAssets, {
+      filterMergedAssetCatalog(favoritesOnly ? fullCatalog : catalog, customAssets, {
         category,
         industry,
         animation,
@@ -83,7 +85,7 @@ export function LibraryView({
         page,
         pageSize: PAGE_SIZE,
       }),
-    [catalog, customAssets, category, industry, animation, query, favoritesOnly, favoriteAssetIds, page]
+    [fullCatalog, catalog, customAssets, category, industry, animation, query, favoritesOnly, favoriteAssetIds, page]
   );
 
   const rangeStart = result.totalMatches === 0 ? 0 : (result.currentPage - 1) * PAGE_SIZE + 1;
@@ -246,6 +248,7 @@ export function LibraryView({
                   type="button"
                   onClick={() => {
                     setFavoritesOnly((prev) => !prev);
+                setCategory('All');
                     setPage(1);
                   }}
                   aria-pressed={favoritesOnly}

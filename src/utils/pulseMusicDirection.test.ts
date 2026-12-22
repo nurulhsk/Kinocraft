@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {directPulseMusic} from './pulseMusicDirection';
+import {planPulseEmotion} from './pulseEmotion';
+import {createDefaultBackgroundMusicConfig} from './voxScoreEngine';
+const scenes=[{id:'a',caption:'Peaceful morning',duration:8},{id:'b',caption:'Emergency',duration:2}];
+const cues=planPulseEmotion(scenes);
+test('duration weighted existing bed',()=>{const m=directPulseMusic(scenes,cues,true,undefined,null);assert.equal(m?.trackId,'track-lofi-focus');assert.equal(m?.profile,'ambient-breathe');assert.equal(m?.baseVolume,.22);});
+test('opt in and preserve existing selection',()=>{assert.equal(directPulseMusic(scenes,cues,false,undefined,null),undefined);assert.equal(directPulseMusic(scenes,cues,true,createDefaultBackgroundMusicConfig(),null),undefined);assert.equal(directPulseMusic(scenes,cues,true,undefined,'track-minimal-beat'),undefined);});
+test('mixed emotion uses neutral bed',()=>assert.equal(directPulseMusic(scenes.map(s=>({...s,duration:4})),cues,true,undefined,null)?.profile,'podcast-pocket'));
+test('empty or invalid duration no selection',()=>{assert.equal(directPulseMusic([],[],true,undefined,null),undefined);assert.equal(directPulseMusic([{id:'a',duration:NaN}],cues,true,undefined,null),undefined);});

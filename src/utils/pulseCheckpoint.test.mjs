@@ -1,0 +1,9 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {checkpointKey,readCheckpoint,saveCheckpoint,clearCheckpoint,orderedBatchScenes} from './pulseCheckpoint.mjs';
+const storage = new Map();
+globalThis.localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)};
+test('identity includes inputs and is stable',async()=>{assert.equal(await checkpointKey({a:1}),await checkpointKey({a:1}));assert.notEqual(await checkpointKey({a:1}),await checkpointKey({a:2}));});
+test('save, reload, reject unrelated input and clear',async()=>{const story={groups:[]};const batches=[{scenes:[]}];assert.equal(saveCheckpoint('one',story,batches),true);assert.deepEqual(readCheckpoint('one').batches,batches);assert.equal(readCheckpoint('two'),null);const fresh=await import('./pulseCheckpoint.mjs?reload');assert.deepEqual(fresh.readCheckpoint('one').story,story);clearCheckpoint('two');assert.ok(readCheckpoint('one'));clearCheckpoint('one');assert.equal(readCheckpoint('one'),null);assert.equal(fresh.readCheckpoint('one'),null);});
+test('storage failure preserves in-session data',()=>{const old=globalThis.localStorage;globalThis.localStorage={setItem(){throw Error('quota')},getItem(){throw Error('blocked')}};try{assert.equal(saveCheckpoint('fallback',{},[]),false);assert.ok(readCheckpoint('fallback'));clearCheckpoint('fallback');assert.equal(readCheckpoint('fallback'),null);}finally{globalThis.localStorage=old;}});
+test('batch ordering and validation reject missing, duplicate and absent composition',()=>{const a={sceneIndex:0,composition:{}},b={sceneIndex:1,composition:{}};assert.deepEqual(orderedBatchScenes({scenes:[b,a]},2),[a,b]);for(const scenes of [[a],[a,a],[a,{sceneIndex:1}],[a,b,b]])assert.throws(()=>orderedBatchScenes({scenes},2));});

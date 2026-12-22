@@ -1,0 +1,298 @@
+TAP version 13
+# (node:191047) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:191047) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: CAPTION_TEMPLATES provides 10 distinct broadcast and viral creator caption templates
+ok 1 - CAPTION_TEMPLATES provides 10 distinct broadcast and viral creator caption templates
+  ---
+  duration_ms: 2.209104
+  type: 'test'
+  ...
+# Subtest: buildTimedCaptionWords produces monotonic word spans and detects keywords plus manual highlights
+ok 2 - buildTimedCaptionWords produces monotonic word spans and detects keywords plus manual highlights
+  ---
+  duration_ms: 1.851234
+  type: 'test'
+  ...
+# Subtest: computeCaptionFrameAtTime chunks words accurately and advances activeWordIndex over time
+ok 3 - computeCaptionFrameAtTime chunks words accurately and advances activeWordIndex over time
+  ---
+  duration_ms: 1.027351
+  type: 'test'
+  ...
+# Subtest: exportProjectSubtitles generates valid SRT and WebVTT files across multi-scene timelines
+ok 4 - exportProjectSubtitles generates valid SRT and WebVTT files across multi-scene timelines
+  ---
+  duration_ms: 1.603738
+  type: 'test'
+  ...
+# (node:191048) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:191048) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: legacy caption defaults remain neutral
+ok 5 - legacy caption defaults remain neutral
+  ---
+  duration_ms: 2.080957
+  type: 'test'
+  ...
+# Subtest: advanced transforms clamp malformed inputs and preserve zero opacity
+ok 6 - advanced transforms clamp malformed inputs and preserve zero opacity
+  ---
+  duration_ms: 0.2848
+  type: 'test'
+  ...
+# Subtest: caption windows clamp both edges and preserve nonzero duration
+ok 7 - caption windows clamp both edges and preserve nonzero duration
+  ---
+  duration_ms: 3.135093
+  type: 'test'
+  ...
+# Subtest: explicit timing survives subtitle export
+ok 8 - explicit timing survives subtitle export
+  ---
+  duration_ms: 0.731136
+  type: 'test'
+  ...
+# Subtest: literal batch replacement preserves multilingual text and dollar symbols
+ok 9 - literal batch replacement preserves multilingual text and dollar symbols
+  ---
+  duration_ms: 0.267587
+  type: 'test'
+  ...
+# (node:191050) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:191050) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: disabled by default
+ok 10 - disabled by default
+  ---
+  duration_ms: 1.668933
+  type: 'test'
+  ...
+# Subtest: normalizes invalid inputs
+ok 11 - normalizes invalid inputs
+  ---
+  duration_ms: 0.286699
+  type: 'test'
+  ...
+# Subtest: scene override can disable global grade
+ok 12 - scene override can disable global grade
+  ---
+  duration_ms: 0.203348
+  type: 'test'
+  ...
+# Subtest: scene inherits global grade
+ok 13 - scene inherits global grade
+  ---
+  duration_ms: 1.022312
+  type: 'test'
+  ...
+# Subtest: all nine looks valid
+ok 14 - all nine looks valid
+  ---
+  duration_ms: 0.819138
+  type: 'test'
+  ...
+# Subtest: palette deterministic and bounded
+ok 15 - palette deterministic and bounded
+  ---
+  duration_ms: 0.727256
+  type: 'test'
+  ...
+# Subtest: disabled rendering bypasses buffer
+ok 16 - disabled rendering bypasses buffer
+  ---
+  duration_ms: 0.353322
+  type: 'test'
+  ...
+# (node:191094) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:191094) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: documentary entries preserve supplied order and text, including multilingual text
+ok 17 - documentary entries preserve supplied order and text, including multilingual text
+  ---
+  duration_ms: 1.568527
+  type: 'test'
+  ...
+# Subtest: documentary input bounds and empty data
+ok 18 - documentary input bounds and empty data
+  ---
+  duration_ms: 0.347934
+  type: 'test'
+  ...
+# Subtest: reveal clamps time and sequences cards independently
+ok 19 - reveal clamps time and sequences cards independently
+  ---
+  duration_ms: 0.203236
+  type: 'test'
+  ...
+# Subtest: defaults use placeholders and serialize independently
+ok 20 - defaults use placeholders and serialize independently
+  ---
+  duration_ms: 1.043109
+  type: 'test'
+  ...
+# (node:191104) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:191104) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: fourteen unique layouts extend original six
+ok 21 - fourteen unique layouts extend original six
+  ---
+  duration_ms: 2.779975
+  type: 'test'
+  ...
+# Subtest: entry templates match their controls
+ok 22 - entry templates match their controls
+  ---
+  duration_ms: 1.421487
+  type: 'test'
+  ...
+# Subtest: draw ds-brief
+ok 23 - draw ds-brief
+  ---
+  duration_ms: 2.167255
+  type: 'test'
+  ...
+# Subtest: draw ds-comparison
+ok 24 - draw ds-comparison
+  ---
+  duration_ms: 0.883033
+  type: 'test'
+  ...
+# Subtest: draw ds-verification
+ok 25 - draw ds-verification
+  ---
+  duration_ms: 0.596082
+  type: 'test'
+  ...
+# Subtest: draw ds-metric
+ok 26 - draw ds-metric
+  ---
+  duration_ms: 0.375129
+  type: 'test'
+  ...
+# Subtest: draw ds-chapter
+ok 27 - draw ds-chapter
+  ---
+  duration_ms: 0.478522
+  type: 'test'
+  ...
+# Subtest: draw ds-correction
+ok 28 - draw ds-correction
+  ---
+  duration_ms: 0.324438
+  type: 'test'
+  ...
+# Subtest: draw ds-process
+ok 29 - draw ds-process
+  ---
+  duration_ms: 0.832258
+  type: 'test'
+  ...
+# Subtest: draw ds-stakeholders
+ok 30 - draw ds-stakeholders
+  ---
+  duration_ms: 1.493552
+  type: 'test'
+  ...
+# Subtest: draw ds-research
+ok 31 - draw ds-research
+  ---
+  duration_ms: 0.425943
+  type: 'test'
+  ...
+# Subtest: draw ds-limitations
+ok 32 - draw ds-limitations
+  ---
+  duration_ms: 0.212342
+  type: 'test'
+  ...
+# Subtest: draw ds-source-compare
+ok 33 - draw ds-source-compare
+  ---
+  duration_ms: 0.193608
+  type: 'test'
+  ...
+# Subtest: draw ds-factcheck
+ok 34 - draw ds-factcheck
+  ---
+  duration_ms: 0.14519
+  type: 'test'
+  ...
+# Subtest: draw ds-dataset
+ok 35 - draw ds-dataset
+  ---
+  duration_ms: 0.120826
+  type: 'test'
+  ...
+# Subtest: draw ds-excerpt
+ok 36 - draw ds-excerpt
+  ---
+  duration_ms: 0.13177
+  type: 'test'
+  ...
+# (node:191130) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:191130) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: optional and invalid settings preserve legacy rendering
+ok 37 - optional and invalid settings preserve legacy rendering
+  ---
+  duration_ms: 0.880214
+  type: 'test'
+  ...
+# Subtest: all presets normalize and bound invalid inputs
+ok 38 - all presets normalize and bound invalid inputs
+  ---
+  duration_ms: 0.338028
+  type: 'test'
+  ...
+# Subtest: character and word segmentation, Bengali and Hindi shaping
+ok 39 - character and word segmentation, Bengali and Hindi shaping
+  ---
+  duration_ms: 15.093521
+  type: 'test'
+  ...
+# Subtest: stagger and reverse order
+ok 40 - stagger and reverse order
+  ---
+  duration_ms: 0.274926
+  type: 'test'
+  ...
+# Subtest: counter supports decimals and suffix, final exact text
+ok 41 - counter supports decimals and suffix, final exact text
+  ---
+  duration_ms: 0.252257
+  type: 'test'
+  ...
+# Subtest: line wrap preserves explicit line breaks
+ok 42 - line wrap preserves explicit line breaks
+  ---
+  duration_ms: 0.347401
+  type: 'test'
+  ...
+# Subtest: all effects balance canvas save and restore and draw deterministically
+ok 43 - all effects balance canvas save and restore and draw deterministically
+  ---
+  duration_ms: 1.050479
+  type: 'test'
+  ...
+1..43
+# tests 43
+# suites 0
+# pass 43
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2625.816098

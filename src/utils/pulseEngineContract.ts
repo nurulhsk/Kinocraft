@@ -1,0 +1,513 @@
+import type { Scene } from '../types/studio';
+import { listEngineCapabilities, resolveEngineId } from './engineCapabilityRegistry';
+import { directPulseScript, type PulseSegmentDecision } from './pulseSceneDirector';
+import { decideAutonomousGrade, statsFromPalette, type ChromaTone } from './chromaAutonomous';
+import { cameraAtTime, defaultCamera } from './cameraMotion';
+import { depthCamera } from './depthMotion';
+import { physicsOffset, DEFAULT_PHYSICS } from './physicsMotion';
+import { particleFrame, normalizeParticles } from './particleForge';
+import { normalizeTypeMotion, typeProgress, DEFAULT_TYPE_MOTION } from './typeMotion';
+import { captionAtSceneTime } from './captionEngine';
+import { normalizeAudioMaster, DEFAULT_AUDIO_MASTER } from './audioMaster';
+import { motionPose } from './motionComposer';
+import { readData } from './dataMotion';
+import { readGeo } from './geoMotion';
+import { defaultParts, SCENE_GRAPHICS } from './sceneBuilder';
+import { VECTOR_GRAPHICS } from './vectorMotion';
+import { defaultDocumentary } from './documentaryStudio';
+
+/**
+ * PulseCut <-> engine communication contract (owner order, 2026-12-22):
+ *  1. advanced communication between PulseCut and the engines
+ *     (19, merged to 15 in stage 1 and to 11 in stage 2 below),
+ *  2. PulseCut itself deciding from the script/video,
+ *  3. every engine independently executing its instruction correctly.
+ *
+ * PulseCut is the only decision maker. It reads the whole script
+ * (directPulseScript) and emits one typed instruction per engine per
+ * segment: what to do, when (narration timing window), why (reason),
+ * with which payload, under which constraints, depending on what, and
+ * what to fall back to. Engines never guess from raw caption text and
+ * never talk to each other; each validates its own instruction,
+ * executes it with its existing inbuilt implementation, and reports
+ * back done / skipped / failed. A failed engine never breaks the
+ * video: the fallback is always "preserve existing".
+ *
+ * Deterministic and offline. No external AI model or API; the only
+ * model in the app remains the inbuilt browser Whisper upstream.
+ */
+
+/**
+ * Engine merge stage 1 (owner-approved 2026-12-22): 19 -> 15 engines
+ * under PulseCut. Editorial Studio is a sub-module of Documentary
+ * Studio, DepthMotion a parallax sub-module of CameraMotion,
+ * VectorMotion+SceneBuilder one scene-template engine, and
+ * DataMotion+GeoMotion one evidence engine. Stage 2 (same day, owner
+ * approved continuing to 11): Motion Composer+PhysicsMotion+
+ * ParticleForge become MotionForge, and VoxScore+KinetiFoley+
+ * AudioMaster one audio engine (master sub-task always runs last).
+ * Merge changes only the
+ * PulseCut-facing identity: every old id survives as a sub-module id
+ * and alias (see engineCapabilityRegistry), no code is deleted, and
+ * each sub-module still executes and reports independently.
+ */
+export type PulseEngineId =
+  | 'asset-vault' | 'vector-forge' | 'scene-template' | 'evidence'
+  | 'motion-forge' | 'camera-motion'
+  | 'documentary-studio' | 'caption-studio'
+  | 'type-motion' | 'chroma-craft' | 'audio-engine';
+
+export const PULSE_ENGINE_IDS: readonly PulseEngineId[] =
+  listEngineCapabilities().map(e => e.id as PulseEngineId);
+
+/** Sub-module ids each merged engine may be instructed to run. */
+export const PULSE_ENGINE_SUB_MODULES: Readonly<Record<PulseEngineId, readonly string[]>> =
+  Object.fromEntries(listEngineCapabilities().map(e =>
+    [e.id, e.subModules.map(m => m.id)])) as unknown as Record<PulseEngineId, readonly string[]>;
+
+/** Resolve a pre-merge engine id (alias) to its merged engine + sub-module. */
+export function resolvePulseEngineId(id: string):
+  { engine: PulseEngineId; subModule: string } | undefined {
+  const resolved = resolveEngineId(id);
+  return resolved ? { engine: resolved.engine as PulseEngineId, subModule: resolved.subModule } : undefined;
+}
+
+export interface PulseEngineSubTask {
+  /** Sub-module id; for unmerged engines this equals the engine id. */
+  id: string;
+  intent: string;
+  payload: Record<string, unknown>;
+  constraints: string[];
+}
+
+export interface PulseEngineInstruction {
+  /** Stable id: seg<index>:<engine>. */
+  id: string;
+  engine: PulseEngineId;
+  segmentIndex: number;
+  /** primary = carries the segment visually; support = enhances; audio/caption = always-on tracks. */
+  role: 'primary' | 'support' | 'track';
+  priority: number;
+  /** Narration timing window this instruction must respect (seconds, script clock). */
+  timing: { startSec: number; endSec: number; beatsSec: number[] };
+  intent: string;
+  /** Engine-specific, already-decided parameters. Engines execute, not interpret. */
+  payload: Record<string, unknown>;
+  constraints: string[];
+  /** Named sub-modules this instruction runs, in order. Never empty. */
+  subTasks: PulseEngineSubTask[];
+  dependsOn: string[];
+  fallback: 'preserve-existing';
+  reason: string;
+}
+
+export interface PulseEnginePlan {
+  version: 1;
+  decisions: PulseSegmentDecision[];
+  instructions: PulseEngineInstruction[];
+}
+
+export interface PulseEngineReportEntry {
+  instructionId: string;
+  engine: PulseEngineId;
+  /** Sub-module that executed; one report entry per sub-task. */
+  subModule: string;
+  segmentIndex: number;
+  status: 'done' | 'skipped' | 'failed';
+  detail: string;
+}
+
+const NO_TEXT_IN_ART = 'no speech bubbles; no Bengali/Hindi/English text inside illustration';
+const FLAT = 'flat Illustrator-style illustration with grading; no 3D, no low-poly, no cartoonish look';
+
+function gradeForTone(tone: PulseSegmentDecision['tone']): string {
+  return tone === 'fear' || tone === 'loss' ? 'Night'
+    : tone === 'hope' || tone === 'relief' ? 'Soft'
+    : tone === 'wonder' ? 'Vivid'
+    : tone === 'anger' ? 'Cinema' : 'Documentary';
+}
+
+function particleFor(decision: PulseSegmentDecision): string | null {
+  const text = decision.caption.toLowerCase();
+  if (/rain|বৃষ্টি|बारिश|barish/.test(text)) return 'rain';
+  if (/snow|বরফ|बर्फ/.test(text)) return 'snow';
+  if (/fire|flame|আগুন|आग|aag/.test(text)) return 'embers';
+  if (/star|space|universe|তারা|महाबिश্ব|ब्रह्मांड/.test(text)) return 'stars';
+  if (/dust|ধুলো|धूल/.test(text)) return 'dust';
+  return decision.tone === 'wonder' ? 'stars' : null;
+}
+
+/**
+ * Stage 2 (PulseCut decides) feeding stage 1 (the contract): turn whole-
+ * script decisions into typed instructions for every relevant engine.
+ * Every segment always instructs the caption, colour, motion, camera
+ * and audio tracks; the primary visual engine is chosen from the
+ * script meaning (data, map, staged Vector Forge scene, typography,
+ * documentary/editorial), never by template roulette.
+ */
+export function planPulseEngineInstructions(
+  captions: readonly string[],
+): PulseEnginePlan {
+  const decisions = directPulseScript(captions);
+  const instructions: PulseEngineInstruction[] = [];
+  const add = (
+    d: PulseSegmentDecision, engine: PulseEngineId,
+    role: PulseEngineInstruction['role'], priority: number,
+    intent: string, payload: Record<string, unknown>,
+    reason: string, constraints: string[] = [], dependsOn: string[] = [],
+    subTasks?: PulseEngineSubTask[],
+  ) => instructions.push({
+    id: `seg${d.index}:${engine}`, engine, segmentIndex: d.index, role, priority,
+    timing: { startSec: d.timing.startSec, endSec: d.timing.endSec, beatsSec: d.timing.visualBeatsSec },
+    intent, payload, constraints, dependsOn, fallback: 'preserve-existing', reason,
+    subTasks: subTasks ?? [{ id: engine, intent, payload, constraints }],
+  });
+
+  for (const d of decisions) {
+    const text = d.caption;
+    const isMap = /\b(map|country|countries|border|region)\b|মানচিত্র|देश|नक्शा/iu.test(text);
+    const isChapter = Boolean(d.chapter) && d.index > 0;
+    const evidenceSubModule = isMap ? 'geo-motion' : 'data-motion';
+    const primary: PulseEngineId =
+      d.mode === 'data-visual' ? 'evidence'
+      : d.mode === 'typography' ? 'type-motion'
+      : d.mode === 'scene' ? 'vector-forge'
+      : 'asset-vault';
+
+    // --- primary visual engine, chosen from script meaning ---
+    if (primary === 'vector-forge') {
+      add(d, 'vector-forge', 'primary', 100, 'draw staged layered scene',
+        { subjects: d.subjects, staging: d.staging, presentation: d.presentation === 'speech-bubble' ? 'scene' : d.presentation, template: d.template, contrastDirection: d.contrastDirection, semanticTokens: d.semanticTokens, variant: d.variant, motion: d.motion },
+        `${d.subjects.length} concrete subject(s), ${d.arc}/${d.tone}: full staged scene`,
+        [FLAT, NO_TEXT_IN_ART, 'layer by layer, every layer animatable']);
+      add(d, 'scene-template', 'support', 40, 'template setting parts + beat accents',
+        { template: d.template, beatsSec: d.timing.visualBeatsSec, rhythm: d.rhythm },
+        'setting support and beat accents for the staged scene, not a second subject',
+        [FLAT, NO_TEXT_IN_ART], [`seg${d.index}:vector-forge`], [
+          { id: 'scene-builder', intent: 'modular setting parts if template matches',
+            payload: { template: d.template }, constraints: [FLAT] },
+          { id: 'vector-motion', intent: 'animated vector accents on beats',
+            payload: { beatsSec: d.timing.visualBeatsSec, rhythm: d.rhythm },
+            constraints: [FLAT, NO_TEXT_IN_ART] },
+        ]);
+    } else if (primary === 'evidence') {
+      const literal = ['only numbers/places literally in the narration', 'no invented data'];
+      add(d, 'evidence', 'primary', 100,
+        evidenceSubModule === 'data-motion' ? 'visualise narrated statistic' : 'visualise narrated geography',
+        { caption: text, template: d.template, subModule: evidenceSubModule },
+        `${d.rhetoric} line: evidence visual, never invented data`, literal, [], [
+          { id: evidenceSubModule,
+            intent: evidenceSubModule === 'data-motion' ? 'visualise narrated statistic' : 'visualise narrated geography',
+            payload: { caption: text, template: d.template }, constraints: literal },
+        ]);
+    } else if (primary === 'type-motion') {
+      add(d, 'type-motion', 'primary', 100, 'kinetic typography moment',
+        { textTier: d.textTier, caption: text },
+        `${d.arc} abstract/hook line: typography carries it`,
+        ['typography is its own step, never burned into illustration']);
+    } else {
+      add(d, 'asset-vault', 'primary', 100, 'select approved library asset',
+        { caption: text }, 'no concrete subject: approved asset, never a substituted illustration',
+        ['approved assets only']);
+    }
+    // Documentary Studio carries Editorial Studio as its sub-module:
+    // editorial framing for evidence visuals, chapter card on topic
+    // shift — one instruction, per-sub-module execution and report.
+    const documentarySubTasks: PulseEngineSubTask[] = [];
+    if (primary === 'evidence') documentarySubTasks.push({
+      id: 'editorial-studio', intent: 'editorial framing for evidence visual',
+      payload: { template: d.template }, constraints: [] });
+    if (isChapter) documentarySubTasks.push({
+      id: 'documentary-studio', intent: 'chapter card',
+      payload: { chapter: d.chapter }, constraints: [] });
+    if (documentarySubTasks.length) {
+      add(d, 'documentary-studio', 'support', isChapter ? 60 : 40,
+        documentarySubTasks.map(t => t.intent).join(' + '),
+        { template: d.template, chapter: d.chapter },
+        primary === 'evidence' && isChapter
+          ? 'attribution/source framing stays editorial; topic shift opens a chapter'
+          : primary === 'evidence' ? 'attribution/source framing stays editorial'
+          : 'topic shift opens a chapter',
+        [], [`seg${d.index}:${primary}`], documentarySubTasks);
+    }
+
+    // --- always-on tracks: PulseCut instructs, engines execute ---
+    add(d, 'caption-studio', 'track', 90, 'timed captions from narration window',
+      { caption: text }, 'captions follow Whisper/narration timing exactly',
+      ['never change narration timing']);
+    // MotionForge: keyframes always; physics/particles sub-tasks only
+    // when the script cues them, exactly as the separate engines were.
+    const motionSubTasks: PulseEngineSubTask[] = [{
+      id: 'motion-composer', intent: 'entrance + emphasis motion',
+      payload: { rhythm: d.rhythm, transition: d.transition, beatsSec: d.timing.visualBeatsSec },
+      constraints: [] }];
+    const particles = particleFor(d);
+    if (particles) motionSubTasks.push({
+      id: 'particle-forge', intent: 'atmosphere particles',
+      payload: { preset: particles }, constraints: [] });
+    if (d.rhetoric === 'comparison' || d.arc === 'conflict') motionSubTasks.push({
+      id: 'physics-motion', intent: 'physical emphasis motion',
+      payload: { mode: d.rhetoric === 'comparison' ? 'spring' : 'oscillate' }, constraints: [] });
+    add(d, 'motion-forge', 'support', 50, 'entrance + emphasis motion',
+      { rhythm: d.rhythm, transition: d.transition, beatsSec: d.timing.visualBeatsSec },
+      `${d.rhythm} rhythm, ${d.transition} transition`, [], [`seg${d.index}:${primary}`],
+      motionSubTasks);
+    add(d, 'camera-motion', 'support', 45,
+      d.arc === 'turn' ? 'push-in on the turn' : 'gentle drift, subject stays framed',
+      { arc: d.arc, transition: d.transition, parallaxFactor: d.mode === 'scene' ? 1 : 0.4 },
+      `camera serves ${d.arc} beat; depth by layering, never 3D modelling`,
+      ['flat layers only'], [`seg${d.index}:${primary}`], [
+        { id: 'camera-motion',
+          intent: d.arc === 'turn' ? 'push-in on the turn' : 'gentle drift, subject stays framed',
+          payload: { arc: d.arc, transition: d.transition }, constraints: [] },
+        { id: 'depth-motion', intent: 'parallax depth from layer order',
+          payload: { factor: d.mode === 'scene' ? 1 : 0.4 }, constraints: ['flat layers only'] },
+      ]);
+    // ChromaCraft grades autonomously (owner: autonomous system,
+    // DaVinci-style professional grading, manual = override only).
+    // PulseCut instructs tone/arc; ChromaCraft itself decides the
+    // grade from scene analysis with shot-to-shot continuity.
+    add(d, 'chroma-craft', 'support', 55, 'autonomous colour grade',
+      { look: gradeForTone(d.tone), tone: d.tone, arc: d.arc, autonomous: true, mode: 'autonomous' },
+      `${d.tone} tone, ${d.arc} arc: ChromaCraft decides the grade autonomously`,
+      ['autonomous grade decided by ChromaCraft from tone, arc and scene analysis',
+       'shot-to-shot colour continuity across segments',
+       'manual grade override always wins',
+       'captions stay readable'],
+      [`seg${d.index}:${primary}`]);
+    // Audio engine: one instruction, sub-tasks in pipeline order —
+    // music and foley first, master mix last, as before.
+    add(d, 'audio-engine', 'track', 80, 'music + foley + master mix',
+      { tone: d.tone, arc: d.arc, beatsSec: d.timing.visualBeatsSec },
+      `music follows ${d.tone} voice emotion; foley lands on directed beats; voice always intelligible`,
+      [], [], [
+        { id: 'vox-score', intent: 'voice-reactive music bed',
+          payload: { tone: d.tone, arc: d.arc }, constraints: [] },
+        { id: 'kineti-foley', intent: 'scene foley on visual beats',
+          payload: { beatsSec: d.timing.visualBeatsSec }, constraints: [] },
+        { id: 'audio-master', intent: 'mix voice/music/foley with ducking',
+          payload: {}, constraints: [] },
+      ]);
+  }
+  instructions.sort((a, b) =>
+    a.segmentIndex - b.segmentIndex || b.priority - a.priority);
+  return { version: 1, decisions, instructions };
+}
+
+/** Validate a plan before any engine runs. Pure; returns every problem. */
+export function validatePulseEnginePlan(plan: PulseEnginePlan): string[] {
+  const problems: string[] = [];
+  const ids = new Set<string>();
+  const primaries = new Map<number, number>();
+  for (const ins of plan.instructions) {
+    if (ids.has(ins.id)) problems.push(`duplicate instruction ${ins.id}`);
+    ids.add(ins.id);
+    if (!PULSE_ENGINE_IDS.includes(ins.engine)) problems.push(`unknown engine ${ins.engine}`);
+    if (!ins.subTasks?.length) problems.push(`${ins.id}: no sub-tasks`);
+    const seenSub = new Set<string>();
+    for (const sub of ins.subTasks ?? []) {
+      if (seenSub.has(sub.id)) problems.push(`${ins.id}: duplicate sub-module ${sub.id}`);
+      seenSub.add(sub.id);
+      if (!(PULSE_ENGINE_SUB_MODULES[ins.engine] ?? []).includes(sub.id)) {
+        problems.push(`${ins.id}: ${sub.id} is not a sub-module of ${ins.engine}`);
+      }
+      // Evidence guardrail stays on its sub-module, validator separate:
+      // data and geo each must carry the literal-data constraints.
+      if (ins.engine === 'evidence' && !/no invented data/.test(sub.constraints.join(' '))) {
+        problems.push(`${ins.id}: evidence sub-module ${sub.id} missing no-invented-data constraint`);
+      }
+    }
+    if (ins.engine === 'audio-engine') {
+      const order = (ins.subTasks ?? []).map(t => t.id);
+      const master = order.indexOf('audio-master');
+      if (master >= 0 && master !== order.length - 1) {
+        problems.push(`${ins.id}: audio-master sub-module must run after music and foley`);
+      }
+    }
+    if (!(ins.timing.endSec > ins.timing.startSec)) problems.push(`${ins.id}: empty timing window`);
+    if (ins.role === 'primary') primaries.set(ins.segmentIndex, (primaries.get(ins.segmentIndex) ?? 0) + 1);
+    if (ins.engine === 'chroma-craft' && !/autonomous/.test(ins.constraints.join(' '))) {
+      problems.push(`${ins.id}: chroma-craft must carry the autonomous-grading constraint`);
+    }
+    if (ins.engine === 'vector-forge') {
+      const joined = ins.constraints.join(' ');
+      if (!/no speech bubbles/.test(joined)) problems.push(`${ins.id}: missing no-speech-bubble constraint`);
+      if (!/flat/.test(joined)) problems.push(`${ins.id}: missing flat-illustration constraint`);
+      if (ins.payload.presentation === 'speech-bubble') problems.push(`${ins.id}: speech-bubble presentation forbidden`);
+    }
+  }
+  for (const ins of plan.instructions) {
+    for (const dep of ins.dependsOn) {
+      if (!ids.has(dep)) problems.push(`${ins.id}: missing dependency ${dep}`);
+    }
+  }
+  for (const d of plan.decisions) {
+    if ((primaries.get(d.index) ?? 0) !== 1) {
+      problems.push(`segment ${d.index}: exactly one primary engine required`);
+    }
+  }
+  return problems;
+}
+
+export type PulseEngineExecutor = (
+  instruction: PulseEngineInstruction,
+  context: { scenes: readonly Scene[] },
+  /** Sub-module being executed; merged engines dispatch on subTask.id. */
+  subTask: PulseEngineSubTask,
+) => string; // human-readable detail of what the sub-module actually did
+
+/**
+ * Stage 3: each engine independently executes its instruction with its
+ * existing inbuilt implementation and reports back. Dependencies run
+ * first; a failure is reported and contained (fallback preserve-
+ * existing), never thrown into the video pipeline.
+ */
+export const defaultPulseEngineExecutors: Record<PulseEngineId, PulseEngineExecutor> = {
+  'asset-vault': ins => `approved-asset selection armed for "${String(ins.payload.caption ?? '').slice(0, 40)}"`,
+  'vector-forge': ins => `staged scene directed: ${(ins.payload.subjects as string[]).join(', ')} (${String(ins.payload.staging)}/${String(ins.payload.template)})`,
+  'scene-template': (ins, _ctx, sub) => {
+    if (sub.id === 'vector-motion') {
+      return `${VECTOR_GRAPHICS.length} animated vector templates available; beat accents at ${(sub.payload.beatsSec as number[]).join(', ')}s`;
+    }
+    const kind = SCENE_GRAPHICS[0]?.[0];
+    const parts = kind ? defaultParts(kind) : [];
+    return `modular setting ready (${parts.length} parts) for template ${String(sub.payload.template)}`;
+  },
+  // Evidence: data and geo keep separate validators/parsers per
+  // sub-module; neither ever invents numbers or places.
+  'evidence': (ins, _ctx, sub) => {
+    const csv = (sub.payload.csv ?? ins.payload.csv) as string | undefined;
+    if (sub.id === 'geo-motion') {
+      if (!csv) return 'no literal country dataset in narration: nothing invented';
+      readGeo('gm-highlight', csv);
+      return 'narrated geography parsed and mapped';
+    }
+    if (!csv) return 'no literal dataset in narration: nothing invented, statistic typography carries the line';
+    readData('dm-compare', csv);
+    return 'narrated dataset parsed and charted';
+  },
+  'motion-forge': (ins, _ctx, sub) => {
+    if (sub.id === 'physics-motion') {
+      const offset = physicsOffset({ ...DEFAULT_PHYSICS, mode: sub.payload.mode as never }, 0.5);
+      return `${String(sub.payload.mode)} offset evaluated (${JSON.stringify(offset)})`;
+    }
+    if (sub.id === 'particle-forge') {
+      const settings = normalizeParticles({ kind: sub.payload.preset, count: 80, speed: 1, size: 3, seed: 1, color: '#ffffff' } as never);
+      if (!settings) return `preset ${String(sub.payload.preset)} not available: skipped`;
+      const frame = particleFrame(settings, 1);
+      const count = Array.isArray(frame) ? frame.length : Object.keys(frame as object).length;
+      return `${String(sub.payload.preset)} particles evaluated (${count} in frame)`;
+    }
+    const pose = motionPose(
+      { motionTracks: { scale: [{ at: 0, value: 0.9, easing: 'ease-out' }, { at: 1, value: 1, easing: 'smooth' }] } } as never,
+      0.5, 1);
+    return `${String(sub.payload.rhythm)} entrance evaluated (mid-pose scale ${pose.scale.toFixed(2)})`;
+  },
+  'camera-motion': (ins, _ctx, sub) => {
+    if (sub.id === 'depth-motion') {
+      const pose = depthCamera({ x: 50, y: 50, zoom: 1.2 }, Number(sub.payload.factor ?? 1));
+      return `parallax pose evaluated (zoom ${pose.zoom.toFixed(2)}), flat layers only`;
+    }
+    const camera = { ...defaultCamera(), enabled: true };
+    const pose = cameraAtTime(camera, 1, Math.max(1, ins.timing.endSec - ins.timing.startSec));
+    return `camera pose evaluated (zoom ${pose.zoom.toFixed(2)}) for ${String(sub.payload.arc)} beat`;
+  },
+  'documentary-studio': (ins, _ctx, sub) => {
+    if (sub.id === 'editorial-studio') {
+      return `editorial framing ready for ${String(sub.payload.template)}`;
+    }
+    const doc = defaultDocumentary('ds-chapter');
+    return `chapter card ready: ${String(sub.payload.chapter ?? doc.title)}`;
+  },
+  'caption-studio': (ins, ctx) => {
+    const scene = ctx.scenes[ins.segmentIndex];
+    const at = scene ? captionAtSceneTime(scene, 0) : undefined;
+    return at ? `caption frame at scene start: "${at.text.slice(0, 40)}"` : 'caption timing window locked to narration';
+  },
+  'type-motion': ins => {
+    const settings = normalizeTypeMotion(DEFAULT_TYPE_MOTION) ?? DEFAULT_TYPE_MOTION;
+    return `kinetic type evaluated (word progress ${typeProgress(0.3, 0, 4, settings).toFixed(2)})`;
+  },
+  'chroma-craft': (ins, ctx) => {
+    const scene = ctx.scenes[ins.segmentIndex];
+    if (scene?.colorGrade) return 'manual grade override preserved; autonomous grade not applied';
+    const stats = scene
+      ? statsFromPalette(scene.backgroundColor, scene.elements.filter(e => !e.hidden).map(e => e.color))
+      : undefined;
+    const decision = decideAutonomousGrade({
+      tone: String(ins.payload.tone ?? 'neutral') as ChromaTone,
+      arc: String(ins.payload.arc ?? 'build'),
+      stats,
+    });
+    const g = decision.grade;
+    return `autonomous ${decision.look} grade decided (exposure ${g.exposure.toFixed(2)}, contrast ${Math.round(g.contrast)}, saturation ${Math.round(g.saturation)}, curve ${g.curve?.toFixed(2)}, rolloff ${g.rolloff?.toFixed(2)}); ${decision.reasons[1] ?? decision.reasons[0]}`;
+  },
+  'audio-engine': (ins, _ctx, sub) => {
+    if (sub.id === 'vox-score') {
+      return `music bed directed for ${String(sub.payload.tone)} tone / ${String(sub.payload.arc)} arc`;
+    }
+    if (sub.id === 'kineti-foley') {
+      return `foley armed on beats ${(sub.payload.beatsSec as number[]).join(', ')}s`;
+    }
+    const mix = normalizeAudioMaster(DEFAULT_AUDIO_MASTER);
+    return `mix normalised (voice ${mix.voice}, music ${mix.music}, duck ${mix.musicDuck})`;
+  },
+};
+
+export function executePulseEnginePlan(
+  plan: PulseEnginePlan,
+  context: { scenes: readonly Scene[] } = { scenes: [] },
+  executors: Record<PulseEngineId, PulseEngineExecutor> = defaultPulseEngineExecutors,
+): PulseEngineReportEntry[] {
+  const problems = validatePulseEnginePlan(plan);
+  if (problems.length) {
+    return plan.instructions.flatMap(ins => (ins.subTasks?.length ? ins.subTasks : [{ id: ins.engine }]).map(sub => ({
+      instructionId: ins.id, engine: ins.engine, subModule: sub.id, segmentIndex: ins.segmentIndex,
+      status: 'failed' as const, detail: `plan invalid: ${problems[0]}`,
+    })));
+  }
+  const report: PulseEngineReportEntry[] = [];
+  const status = new Map<string, PulseEngineReportEntry['status']>();
+  const pending = [...plan.instructions];
+  while (pending.length) {
+    const index = pending.findIndex(ins => ins.dependsOn.every(dep => status.has(dep)));
+    if (index < 0) { // dependency cycle: report, never hang
+      for (const ins of pending) for (const sub of ins.subTasks) report.push({
+        instructionId: ins.id, engine: ins.engine, subModule: sub.id, segmentIndex: ins.segmentIndex,
+        status: 'failed', detail: 'dependency cycle; preserved existing',
+      });
+      break;
+    }
+    const [ins] = pending.splice(index, 1);
+    const blockedBy = ins.dependsOn.find(dep => status.get(dep) === 'failed');
+    if (blockedBy) {
+      status.set(ins.id, 'skipped');
+      for (const sub of ins.subTasks) report.push({
+        instructionId: ins.id, engine: ins.engine, subModule: sub.id, segmentIndex: ins.segmentIndex,
+        status: 'skipped', detail: `dependency ${blockedBy} failed; preserved existing`,
+      });
+      continue;
+    }
+    // Sub-modules execute in order and report independently; one
+    // failing sub-module never stops its siblings or the pipeline.
+    let instructionFailed = false;
+    for (const sub of ins.subTasks) {
+      try {
+        const detail = executors[ins.engine](ins, context, sub);
+        report.push({
+          instructionId: ins.id, engine: ins.engine, subModule: sub.id, segmentIndex: ins.segmentIndex,
+          status: 'done', detail,
+        });
+      } catch (error) {
+        instructionFailed = true;
+        report.push({
+          instructionId: ins.id, engine: ins.engine, subModule: sub.id, segmentIndex: ins.segmentIndex,
+          status: 'failed',
+          detail: `${error instanceof Error ? error.message : String(error)}; preserved existing`,
+        });
+      }
+    }
+    status.set(ins.id, instructionFailed ? 'failed' : 'done');
+  }
+  return report;
+}

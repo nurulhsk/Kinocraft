@@ -1,0 +1,7 @@
+# PulseCut procedural illustration upgrade — Phase 1
+
+The offline unified director now generates native vector documents using a deterministic scene-ID and narration seed instead of loading the same fixed drawing. Thirteen topic families are supported. The existing script and SRT workflows enable this director by default; uncheck it to retain original scene direction. Existing topic routing, subtitle timing, project storage and rendering are unchanged. VectorForge now has a manual family selector, seed variation button, preview and apply control. Original illustration library remains available.
+
+The new geometry is conceptual, not a measured model. All paths remain editable through VectorForge. Whole-layer animation remains unchanged; independent component animation and general semantic understanding are not implemented. Some families have only three structural modes; repeated layouts can still occur. Unsupported narration retains the original fallback. No new dependencies or AI services are required.
+
+Validation: standalone TypeScript compilation of the new geometry module and existing vector utility succeeded. 3,900 generated documents passed native vector validation and serialization. See PHASE1-TEST-RESULTS.txt for counts. Added regression tests for the geometry and director; full application tests, browser build and preview/export parity have not been verified because dependencies are not installed. Existing encoder/batching tests were also attempted; nine passed and the export pipeline test file could not load its dependency.

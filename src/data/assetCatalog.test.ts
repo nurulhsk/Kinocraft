@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { GRAPHICS } from '../utils/animatedGraphics';
 import {
   ALL_LUCIDE_ICON_NAMES,
   ASSET_CATEGORIES,
@@ -87,4 +88,24 @@ test('every asset template has valid normalized stage bounds', () => {
     assert.ok(tpl.height >= 6 && tpl.height <= 92, `Invalid height on ${asset.id}: ${tpl.height}`);
     assert.ok(tpl.opacity > 0 && tpl.opacity <= 1, `Invalid opacity on ${asset.id}`);
   }
+});
+
+test('curated library keeps original illustrations and removes redundant structural variants', async () => {
+  const { getCuratedAssetCatalog } = await import('./assetCatalog');
+  const full = getBuiltInAssetCatalog();
+  const curated = getCuratedAssetCatalog(full);
+  assert.ok(curated.length < full.length);
+  const registeredKinds = GRAPHICS.map(([kind]) => kind);
+  const curatedGraphics = curated.filter(a => a.elementTemplate.type === 'animated-graphic');
+  assert.equal(new Set(registeredKinds).size, registeredKinds.length, 'Graphic registry must not contain duplicate kinds');
+  assert.deepEqual(
+    curatedGraphics.map(a => a.elementTemplate.graphicKind).sort(),
+    [...registeredKinds].sort(),
+    'Curated library must retain exactly one of every registered animated graphic'
+  );
+  assert.ok(curatedGraphics.length >= 26, 'Original illustration library must not shrink');
+  assert.equal(curated.filter(a => a.category === 'Data Blocks' && a.elementTemplate.type === 'funnel-chart').length, 1);
+  const patterns = curated.filter(a => a.elementTemplate.type === 'pattern-visual');
+  assert.equal(new Set(patterns.map(a => a.elementTemplate.patternKind)).size, patterns.length);
+  assert.ok(curated.every(a => full.some(b => b.id === a.id)));
 });

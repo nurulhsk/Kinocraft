@@ -1,0 +1,28 @@
+TAP version 13
+# Subtest: 26 distinct graphic mechanisms animate deterministically and honor zero speed
+ok 1 - 26 distinct graphic mechanisms animate deterministically and honor zero speed
+  ---
+  duration_ms: 15.799024
+  type: 'test'
+  ...
+# Subtest: VectorMotion channels freeze independently and combined freeze is deterministic
+ok 2 - VectorMotion channels freeze independently and combined freeze is deterministic
+  ---
+  duration_ms: 5.302403
+  type: 'test'
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 2
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 78.621418
+vm-water-treatment raster animation/determinism PASS
+vm-power-station raster animation/determinism PASS
+vm-blood-circulation raster animation/determinism PASS
+vm-container-port raster animation/determinism PASS
+vm-soil-erosion raster animation/determinism PASS
+vm-assembly-robot raster animation/determinism PASS

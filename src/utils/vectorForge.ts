@@ -1,5 +1,4 @@
 import {MAX_VECTOR_PATHS} from './vectorLimits';
-export {MAX_VECTOR_PATHS} from './vectorLimits';
 import {vectorSvgPortableGradient} from './vectorSvgNativeGradient';
 import {encodeNativeSvgGroups} from './vectorSvgGroups';
 import {hiddenNativeClipAttributes,vectorSvgNativeClipStack} from './vectorSvgNativeClipStack';
@@ -21,6 +20,7 @@ import { MAX_DASH_VALUES,VECTOR_STROKE_CAPS,VECTOR_STROKE_JOINS,validateVectorSt
 import {VECTOR_PATTERN_TYPES} from './vectorPattern';
 import { MAX_GRADIENT_STOPS, validateVectorGradient, type VectorGradient } from './vectorGradient';
 export type { VectorGradient } from './vectorGradient';
+export { MAX_VECTOR_PATHS } from './vectorLimits';
 export { gradientBounds } from './vectorGradient';
 export type VectorNode = { x:number; y:number; in?:[number,number]; out?:[number,number] };
 export type VectorFillRule='evenodd'|'nonzero';
@@ -439,3 +439,23 @@ export function moveVectorPath(graphic:VectorGraphic,index:number,direction:-1|1
   [order[dest],order[index]]=[order[index],order[dest]];
   return remapVectorClips(graphic,order);
 }
+
+// Branch-preserved illustration/document model (vectorDocument.ts), exposed through
+// Vector Forge so the engine registry entry point and existing imports keep working
+// alongside the node-based VectorGraphic model above. Neither model replaces the other.
+import { createIllustration as createDocumentIllustration } from './vectorDocument';
+export const createIllustration = createDocumentIllustration;
+export {
+  createProceduralIllustration,
+  drawVector,
+  importVectorSvg,
+  newVector,
+  validateVector,
+  vectorUrl,
+  ILLUSTRATIONS,
+  ILLUSTRATION_CATEGORIES,
+  ILLUSTRATION_PALETTES,
+  PROCEDURAL_ILLUSTRATIONS,
+  VECTOR_SHAPES,
+} from './vectorDocument';
+export type { IllustrationCategory, IllustrationPalette, VectorDocument } from './vectorDocument';

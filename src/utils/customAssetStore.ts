@@ -15,6 +15,15 @@ export const ALLOWED_IMPORT_IMAGE_MIMES = new Set([
 
 export const MAX_CUSTOM_ASSET_FILE_BYTES = 25 * 1024 * 1024; // 25 MB per file
 
+export function resolveImportImageMime(name:string,type:string):string {
+  const declared=type.trim().toLowerCase();
+  const extension=name.toLowerCase().split('.').pop() ?? '';
+  const known:Record<string,string>={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',gif:'image/gif',svg:'image/svg+xml'};
+  return declared && declared!=='application/octet-stream' ? declared : known[extension] ?? '';
+}
+/** Preserve alpha for PNG and WebP when resizing; never relabel JPEG as WebP. */
+export function optimizedImageMime(mime:string):string {return mime==='image/png'||mime==='image/webp'?'image/png':'image/jpeg';}
+
 export function cleanImportedAssetName(filename: string): string {
   const withoutExt = filename.replace(/\.[^/.]+$/, '');
   const normalized = withoutExt
@@ -211,22 +220,45 @@ export function filterMergedAssetCatalog(
 // Browser Image Reading & IndexedDB Persistence (Supports High-Res Imports)
 // ─────────────────────────────────────────────────────────────────────────────
 
-function readFileAsDataUrl(file: File): Promise<string> {
+function readBlobAsDataUrl(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
-    reader.onerror = () => reject(new Error(`Could not read ${file.name}`));
-    reader.readAsDataURL(file);
+    reader.onload = () => typeof reader.result==='string' && reader.result.startsWith('data:') ? resolve(reader.result) : reject(Error('Image serialization failed'));
+    reader.onerror = () => reject(reader.error ?? Error('Image read failed'));
+    reader.onabort = () => reject(Error('Image read cancelled'));
+    reader.readAsDataURL(blob);
   });
 }
 
 function loadImageElement(src: string, name: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error(`Invalid or corrupted image: ${name}`));
-    img.src = src;
+    const cleanup=()=>{clearTimeout(timer);img.onload=null;img.onerror=null;};
+    const fail=()=>{cleanup();img.removeAttribute('src');reject(Error(`Invalid, corrupted or timed out image: ${name}`));};
+    const timer=setTimeout(fail,30000);
+    img.onload=()=>{cleanup();resolve(img);};
+    img.onerror=fail;
+    img.src=src;
   });
+}
+
+/** Calculate the raster target without upscaling tiny dimensions. */
+export function optimizedRasterSize(width:number,height:number,maxEdge=1600):{width:number;height:number}{
+  if(!Number.isFinite(width)||!Number.isFinite(height)||width<=0||height<=0||!Number.isFinite(maxEdge)||maxEdge<1)throw Error('Invalid image dimensions');
+  const scale=Math.min(1,maxEdge/Math.max(width,height));
+  return {width:Math.max(1,Math.round(width*scale)),height:Math.max(1,Math.round(height*scale))};
+}
+
+async function resizeRaster(img:HTMLImageElement,mime:string):Promise<Blob>{
+  const canvas=document.createElement('canvas');
+  const size=optimizedRasterSize(img.naturalWidth,img.naturalHeight);
+  canvas.width=size.width;canvas.height=size.height;
+  try{
+    const ctx=canvas.getContext('2d');
+    if(!ctx)throw Error('Image resize unavailable');
+    ctx.drawImage(img,0,0,size.width,size.height);
+    return await new Promise<Blob>((resolve,reject)=>{canvas.toBlob(blob=>blob?.size?resolve(blob):reject(Error('Image encoding failed')),optimizedImageMime(mime),0.88);});
+  }finally{canvas.width=0;canvas.height=0;}
 }
 
 export async function importImageFilesToLibraryAssets(
@@ -234,69 +266,41 @@ export async function importImageFilesToLibraryAssets(
 ): Promise<{ assets: LibraryAsset[]; rejected: string[] }> {
   const assets: LibraryAsset[] = [];
   const rejected: string[] = [];
-
   for (const file of files) {
-    const mime = (file.type || '').toLowerCase();
-    const isSvgExt = file.name.toLowerCase().endsWith('.svg');
-    const resolvedMime = isSvgExt ? 'image/svg+xml' : mime;
-
-    if (!ALLOWED_IMPORT_IMAGE_MIMES.has(resolvedMime)) {
-      rejected.push(`${file.name} (unsupported type)`);
-      continue;
-    }
-    if (file.size > MAX_CUSTOM_ASSET_FILE_BYTES) {
-      rejected.push(`${file.name} (exceeds 25 MB limit)`);
-      continue;
-    }
-
-    try {
-      const rawDataUrl = await readFileAsDataUrl(file);
-      if (!rawDataUrl) {
-        rejected.push(`${file.name} (empty file)`);
-        continue;
+    const resolvedMime=resolveImportImageMime(file.name,file.type||'');
+    if(!ALLOWED_IMPORT_IMAGE_MIMES.has(resolvedMime)){rejected.push(`${file.name} (unsupported type)`);continue;}
+    if(!file.size){rejected.push(`${file.name} (empty file)`);continue;}
+    if(file.size>MAX_CUSTOM_ASSET_FILE_BYTES){rejected.push(`${file.name} (exceeds 25 MB limit)`);continue;}
+    let url:string|undefined;
+    let img:HTMLImageElement|undefined;
+    try{
+      // Decode from a temporary object URL, not an expanded base64 string.
+      const typed=file.type===resolvedMime?file:file.slice(0,file.size,resolvedMime);
+      url=URL.createObjectURL(typed);
+      img=await loadImageElement(url,file.name);
+      const natW=img.naturalWidth,natH=img.naturalHeight;
+      if(!natW||!natH)throw Error('Invalid image dimensions');
+      const needsResize=resolvedMime!=='image/svg+xml'&&resolvedMime!=='image/gif'&&(Math.max(natW,natH)>1600||file.size>2_500_000);
+      let output:Blob=typed;
+      if(needsResize){
+        const encoded=await resizeRaster(img,resolvedMime);
+        // Do not inflate an otherwise already small raster by changing its encoding.
+        if(Math.max(natW,natH)>1600||encoded.size<typed.size)output=encoded;
       }
-
-      const img = await loadImageElement(rawDataUrl, file.name);
-      const natW = img.naturalWidth || 800;
-      const natH = img.naturalHeight || 600;
-
-      // Preserve PNG transparency, GIFs, and crisp SVGs; optimize oversized raster photos > 1800px
-      let finalDataUrl = rawDataUrl;
-      const maxEdge = 1600;
-      const needsDownscale =
-        resolvedMime !== 'image/svg+xml' &&
-        resolvedMime !== 'image/gif' &&
-        (Math.max(natW, natH) > maxEdge || file.size > 2_500_000);
-
-      if (needsDownscale && typeof document !== 'undefined') {
-        const scale = Math.min(1, maxEdge / Math.max(natW, natH));
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.max(32, Math.round(natW * scale));
-        canvas.height = Math.max(32, Math.round(natH * scale));
-        const ctx = canvas.getContext('2d');
-        if (ctx) {
-          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-          const outMime = resolvedMime === 'image/png' ? 'image/png' : 'image/jpeg';
-          finalDataUrl = canvas.toDataURL(outMime, 0.88);
-        }
-      }
-
-      assets.push(
-        createImportedLibraryAsset({
-          name: file.name,
-          dataUrl: finalDataUrl,
-          naturalWidth: natW,
-          naturalHeight: natH,
-          mimeType: resolvedMime,
-          fileSize: file.size,
-        })
-      );
-    } catch {
-      rejected.push(`${file.name} (could not decode)`);
+      if(output.size>MAX_CUSTOM_ASSET_FILE_BYTES)throw Error('Optimized asset exceeds size limit');
+      // Free the temporary decode source before serializing the final durable format.
+      img.removeAttribute('src');img=undefined;
+      URL.revokeObjectURL(url);url=undefined;
+      const finalDataUrl=await readBlobAsDataUrl(output);
+      assets.push(createImportedLibraryAsset({name:file.name,dataUrl:finalDataUrl,naturalWidth:natW,naturalHeight:natH,mimeType:output.type||resolvedMime,fileSize:file.size}));
+    }catch{
+      rejected.push(`${file.name} (could not prepare image)`);
+    }finally{
+      img?.removeAttribute('src');
+      if(url)URL.revokeObjectURL(url);
     }
   }
-
-  return { assets, rejected };
+  return {assets,rejected};
 }
 
 const DB_NAME = 'kinocraft_custom_assets_v1';
@@ -314,8 +318,10 @@ function openAssetsDb(): Promise<IDBDatabase | null> {
           db.createObjectStore(STORE_NAME, { keyPath: 'id' });
         }
       };
-      req.onsuccess = () => resolve(req.result);
+      let blocked=false;
+      req.onsuccess = () => {if(blocked){req.result.close();return;}req.result.onversionchange=()=>req.result.close();resolve(req.result);};
       req.onerror = () => resolve(null);
+      req.onblocked = () => {blocked=true;resolve(null);};
     } catch {
       resolve(null);
     }
@@ -352,48 +358,25 @@ export async function loadCustomAssetsFromDb(): Promise<LibraryAsset[]> {
   return [];
 }
 
-export async function saveCustomAssetsToDb(assets: LibraryAsset[]): Promise<void> {
-  const db = await openAssetsDb();
-  if (db) {
-    try {
-      await new Promise<void>((resolve, reject) => {
-        const tx = db.transaction(STORE_NAME, 'readwrite');
-        const store = tx.objectStore(STORE_NAME);
-        for (const asset of assets) {
-          store.put(asset);
-        }
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error);
-      });
-      db.close();
-      return;
-    } catch {
-      db.close();
-    }
-  }
-
-  try {
-    localStorage.setItem(FALLBACK_LS_KEY, JSON.stringify(assets.slice(0, 20)));
-  } catch {
-    // Ignore quota errors
-  }
+/** All library mutations complete durably before the UI reports success. */
+async function mutateVisualStore(run:(store:IDBObjectStore)=>void):Promise<void> {
+ const db=await openAssetsDb();if(!db)throw Error('Asset storage unavailable. Check browser storage or close other Kinocraft tabs.');
+ try{await new Promise<void>((resolve,reject)=>{const tx=db.transaction(STORE_NAME,'readwrite');tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error??Error('Asset storage aborted'));tx.onerror=()=>reject(tx.error??Error('Asset storage failed'));try{run(tx.objectStore(STORE_NAME));}catch(error){tx.abort();reject(error);}});}finally{db.close();}
+}
+export async function saveCustomAssetsToDb(assets:LibraryAsset[]):Promise<void>{
+ if(!assets.length)return;
+ await mutateVisualStore(store=>{for(const asset of assets)store.put(asset);});
+}
+export async function deleteCustomAssetFromDb(assetId:string):Promise<void>{
+ await mutateVisualStore(store=>{store.delete(assetId);});
+}
+export async function writeVaultVisual(asset:LibraryAsset|string):Promise<void>{
+ if(typeof asset==='string')await deleteCustomAssetFromDb(asset);else await saveCustomAssetsToDb([asset]);
 }
 
-export async function deleteCustomAssetFromDb(assetId: string): Promise<void> {
-  const db = await openAssetsDb();
-  if (db) {
-    try {
-      await new Promise<void>((resolve, reject) => {
-        const tx = db.transaction(STORE_NAME, 'readwrite');
-        const store = tx.objectStore(STORE_NAME);
-        store.delete(assetId);
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error);
-      });
-      db.close();
-      return;
-    } catch {
-      db.close();
-    }
-  }
+/** Remove old personal library records without touching saved project scene media. */
+export async function clearLegacyVaultVisuals():Promise<void>{
+ const db=await openAssetsDb();if(!db)throw Error('Asset storage unavailable');
+ try{await new Promise<void>((resolve,reject)=>{const tx=db.transaction(STORE_NAME,'readwrite');tx.objectStore(STORE_NAME).clear();tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});}finally{db.close();}
+ try{localStorage.removeItem(FALLBACK_LS_KEY);}catch{/* storage unavailable */}
 }

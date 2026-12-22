@@ -1,0 +1,89 @@
+TAP version 13
+# node:internal/modules/esm/get_format:219
+#   throw new ERR_UNKNOWN_FILE_EXTENSION(ext, filepath);
+#         ^
+# TypeError [ERR_UNKNOWN_FILE_EXTENSION]: Unknown file extension ".ts" for /mnt/data/p71/src/utils/exportFramePipeline.ts
+#     at Object.getFileProtocolModuleFormat [as file:] (node:internal/modules/esm/get_format:219:9)
+#     at defaultGetFormat (node:internal/modules/esm/get_format:245:36)
+#     at defaultLoad (node:internal/modules/esm/load:120:22)
+#     at async ModuleLoader.loadAndTranslate (node:internal/modules/esm/loader:580:32) {
+#   code: 'ERR_UNKNOWN_FILE_EXTENSION'
+# }
+# Node.js v22.16.0
+# Subtest: exportFramePipeline.test.mjs
+not ok 1 - exportFramePipeline.test.mjs
+  ---
+  duration_ms: 204.669315
+  type: 'test'
+  location: '/mnt/data/p71/exportFramePipeline.test.mjs:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: exact timestamps and final partial batch
+ok 2 - exact timestamps and final partial batch
+  ---
+  duration_ms: 10.118359
+  type: 'test'
+  ...
+# Subtest: invalid batch sizes and order rejected
+ok 3 - invalid batch sizes and order rejected
+  ---
+  duration_ms: 9.22828
+  type: 'test'
+  ...
+# Subtest: cancellation after capture prevents encoding
+ok 4 - cancellation after capture prevents encoding
+  ---
+  duration_ms: 1.178767
+  type: 'test'
+  ...
+# Subtest: encoder failure stops subsequent capture
+ok 5 - encoder failure stops subsequent capture
+  ---
+  duration_ms: 0.520764
+  type: 'test'
+  ...
+# mp4 24 24/1 1.000000 aac
+# Subtest: mp4: 24 frames with synchronized audio
+ok 6 - mp4: 24 frames with synchronized audio
+  ---
+  duration_ms: 1779.048945
+  type: 'test'
+  ...
+# webm 24 24/1 1.008000 opus
+# Subtest: webm: 24 frames with synchronized audio
+ok 7 - webm: 24 frames with synchronized audio
+  ---
+  duration_ms: 1633.6951
+  type: 'test'
+  ...
+# Subtest: incomplete export and cancellation
+ok 8 - incomplete export and cancellation
+  ---
+  duration_ms: 363.901968
+  type: 'test'
+  ...
+# Subtest: reject invalid settings
+ok 9 - reject invalid settings
+  ---
+  duration_ms: 0.802775
+  type: 'test'
+  ...
+# Subtest: PCM chunks enforce sequence and exact total sample count
+ok 10 - PCM chunks enforce sequence and exact total sample count
+  ---
+  duration_ms: 1755.328117
+  type: 'test'
+  ...
+1..10
+# tests 10
+# suites 0
+# pass 9
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 5683.563101

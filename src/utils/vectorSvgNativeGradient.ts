@@ -2,7 +2,7 @@ import {MAX_VECTOR_PATHS} from './vectorLimits';
 import {validateVectorGradient,vectorGradientSvg,type EditableVectorGradient,type VectorGradient} from './vectorGradient';
 
 const marker=' data-kinocraft-gradient-transition="';
-const nativeId=/^g(?:[0-9]|[1-3][0-9])$/;
+const nativeId=/^g(?:[0-9]|[1-9][0-9]|1[0-1][0-9]|12[0-7])$/; // g0..g127, one per editable path
 const MAX_PAYLOAD=8192;
 const fail=(detail:string):never=>{throw Error('SVG import: '+detail);};
 
@@ -29,7 +29,7 @@ export function unpackNativeSvgGradients(source:string){
   const at=rest.indexOf(marker),start=Math.max(rest.lastIndexOf('<linearGradient ',at),rest.lastIndexOf('<radialGradient ',at));
   const end=rest.indexOf('"',at+marker.length);
   if(start<0||end<0||end-at>MAX_PAYLOAD+marker.length||descriptors.size>=MAX_VECTOR_PATHS*6)return fail('Invalid native gradient metadata.');
-  const id=/^<(?:linearGradient|radialGradient) id="(g(?:[0-9]|[1-3][0-9]))"/.exec(rest.slice(start,at))?.[1];
+  const id=/^<(?:linearGradient|radialGradient) id="(g(?:[0-9]|[1-9][0-9]|1[0-1][0-9]|12[0-7]))"/.exec(rest.slice(start,at))?.[1];
   if(!id||descriptors.has(id))return fail('Invalid or duplicate native gradient identifier.');
   let gradient:EditableVectorGradient|undefined;
   try{gradient=transitionGradient(JSON.parse(decodeURIComponent(rest.slice(at+marker.length,end))));}

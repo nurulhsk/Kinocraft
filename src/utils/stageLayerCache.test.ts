@@ -1,0 +1,11 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {sameLayerVisual,sortStageLayers} from './stageLayerCache';
+import type {CanvasElement} from '../types/studio';
+const el = {id:'test',type:'heading',text:'Hello'} as CanvasElement;
+const a = {el,graphicTime:0,displayText:'Hello',textScale:1,isEditing:false,onFinishEdit:()=>{}};
+test('static visual survives time and callback updates',()=>assert.equal(sameLayerVisual(a,{...a,graphicTime:2,onFinishEdit:()=>{}}),true));
+test('animation time is not ignored for animated graphics or unknown types',()=>{for(const type of ['animated-graphic','future-type']) {const b={...a,el:{...el,type} as CanvasElement};assert.equal(sameLayerVisual(b,{...b,graphicTime:1}),false);assert.equal(sameLayerVisual(b,{...b}),true);}});
+test('changed element, text or scale invalidates',()=>{for(const b of [{...a,el:{...el,color:'red'}},{...a,displayText:'Hel'},{...a,textScale:2}])assert.equal(sameLayerVisual(a,b),false);});
+test('editing always refreshes callbacks and entering/leaving edit invalidates',()=>{const b={...a,isEditing:true};assert.equal(sameLayerVisual(a,b),false);assert.equal(sameLayerVisual(b,a),false);assert.equal(sameLayerVisual(b,{...b}),false);});
+test('sort preserves stable ties and original project array',()=>{const list=[{id:'a',zIndex:3},{id:'b',zIndex:1},{id:'c',zIndex:1}];assert.deepEqual(sortStageLayers(list).map(x=>x.id),['b','c','a']);assert.deepEqual(list.map(x=>x.id),['a','b','c']);});

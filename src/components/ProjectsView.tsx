@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Copy, FolderOpen, Plus, Search, Trash2 } from 'lucide-react';
+import {buildProjectBackup,restoreProjectBackup} from '../utils/projectBackup';
 import type { VideoProject } from '../types/studio';
 import { formatTimecode, getTotalDuration } from '../utils/timeline';
 
@@ -10,6 +11,7 @@ interface ProjectsViewProps {
   onCreateBlank: () => void;
   onDuplicateProject: (projectId: string) => void;
   onDeleteProject: (projectId: string) => void;
+  onRestoreProject: (project: VideoProject) => void;
 }
 
 export function ProjectsView({
@@ -19,8 +21,15 @@ export function ProjectsView({
   onCreateBlank,
   onDuplicateProject,
   onDeleteProject,
+  onRestoreProject,
 }: ProjectsViewProps) {
   const [query, setQuery] = useState('');
+  const [backupBusy,setBackupBusy]=useState(false);
+  const backupLock=useRef(false);
+  const [backupStatus,setBackupStatus]=useState('');
+  async function backup(project:VideoProject){if(backupLock.current)return;backupLock.current=true;setBackupBusy(true);setBackupStatus('Preparing portable backup…');try{const {blob,remoteCount}=await buildProjectBackup(project);const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=(project.name.replace(/[^\p{L}\p{N} _-]/gu,'_').slice(0,80)||'project')+'.kinocraft.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);setBackupStatus('Backup prepared. Check your downloads.'+(remoteCount?' External URLs remain linked, not embedded.':''));}catch(e){setBackupStatus(String(e));}finally{backupLock.current=false;setBackupBusy(false);}}
+  async function restore(file:File){if(backupLock.current)return;backupLock.current=true;setBackupBusy(true);setBackupStatus('Checking backup…');try{const p=await restoreProjectBackup(file);onRestoreProject(p);setBackupStatus('Restored as a separate project. Check autosave status.');}catch(e){setBackupStatus(String(e));}finally{backupLock.current=false;setBackupBusy(false);}}
+
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -43,7 +52,7 @@ export function ProjectsView({
               Your Explainer Projects
             </h1>
             <p className="text-sm md:text-base text-[#9AA3B2]">
-              All edits are saved locally on your device. Reopen any draft, duplicate for a new aspect ratio, or start fresh.
+              Projects are stored in this browser on your device. Check autosave status before leaving and download a backup to protect important work.
             </p>
           </div>
           <button
@@ -56,6 +65,12 @@ export function ProjectsView({
           </button>
         </div>
 
+        <section className="rounded-xl border border-[#252A36] bg-[#151820] p-4 space-y-2">
+          <h2 className="text-sm font-semibold text-[#F4F6F8]">Project protection</h2>
+          <p className="text-xs text-[#9AA3B2]">Download a portable project backup from its card. Restore a backup as a separate project without replacing existing work.</p>
+          <label className="inline-block text-sm text-[#FF946E] cursor-pointer">Restore project backup <input type="file" accept=".json" disabled={backupBusy} onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)void restore(f);}} className="block text-xs mt-2"/></label>
+          <p role="status" className="text-xs text-[#CBD5E1]">{backupStatus}</p>
+        </section>
         {/* Search */}
         <div className="flex items-center justify-between gap-4">
           <p className="text-xs text-[#9AA3B2] tabular-nums">
@@ -156,6 +171,7 @@ export function ProjectsView({
                       </p>
                     </div>
 
+                    <button type="button" disabled={backupBusy} onClick={()=>void backup(proj)} className="text-xs text-[#FF946E] text-left disabled:opacity-40">Download project backup</button>
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
@@ -176,7 +192,7 @@ export function ProjectsView({
                       <button
                         type="button"
                         onClick={() => onDeleteProject(proj.id)}
-                        disabled={projects.length <= 1}
+                        disabled={backupBusy || projects.length <= 1}
                         aria-label={`Delete ${proj.name}`}
                         className="min-w-[40px] min-h-[40px] rounded-lg bg-[#1D222D] hover:bg-[#DC2626] disabled:opacity-30 disabled:cursor-not-allowed text-[#CBD5E1] hover:text-white flex items-center justify-center cursor-pointer transition-colors"
                       >

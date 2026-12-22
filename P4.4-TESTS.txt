@@ -1,0 +1,167 @@
+TAP version 13
+# (node:227482) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:227482) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: all choreography roles compile to ordered bounded native tracks
+ok 1 - all choreography roles compile to ordered bounded native tracks
+  ---
+  duration_ms: 7.962835
+  type: 'test'
+  ...
+# Subtest: cascade holds later layers invisible until their reveal
+ok 2 - cascade holds later layers invisible until their reveal
+  ---
+  duration_ms: 0.359572
+  type: 'test'
+  ...
+# Subtest: handoff holds outgoing invisible and incoming visible at end
+ok 3 - handoff holds outgoing invisible and incoming visible at end
+  ---
+  duration_ms: 1.095186
+  type: 'test'
+  ...
+# Subtest: compiled tracks and registry copies are independent
+ok 4 - compiled tracks and registry copies are independent
+  ---
+  duration_ms: 4.743804
+  type: 'test'
+  ...
+# (node:227483) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:227483) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: fits entrance to clip and preserves base opacity
+ok 5 - fits entrance to clip and preserves base opacity
+  ---
+  duration_ms: 2.788478
+  type: 'test'
+  ...
+# Subtest: intensity and rotation direction preserve base rotation
+ok 6 - intensity and rotation direction preserve base rotation
+  ---
+  duration_ms: 2.078346
+  type: 'test'
+  ...
+# Subtest: rejects invalid controls and unknown presets
+ok 7 - rejects invalid controls and unknown presets
+  ---
+  duration_ms: 1.060505
+  type: 'test'
+  ...
+# Subtest: stagger fits all roles into short clip
+ok 8 - stagger fits all roles into short clip
+  ---
+  duration_ms: 6.058984
+  type: 'test'
+  ...
+# (node:227484) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:227484) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: opening pushes in, closing pulls out
+ok 9 - opening pushes in, closing pulls out
+  ---
+  duration_ms: 13.960077
+  type: 'test'
+  ...
+# Subtest: reflective language pulls out and urgency pushes in more
+ok 10 - reflective language pulls out and urgency pushes in more
+  ---
+  duration_ms: 0.264488
+  type: 'test'
+  ...
+# Subtest: protects comparisons, continuations, short scenes and multiple layers
+ok 11 - protects comparisons, continuations, short scenes and multiple layers
+  ---
+  duration_ms: 0.200622
+  type: 'test'
+  ...
+# Subtest: avoids repeated moves, clipped framing and late entrances
+ok 12 - avoids repeated moves, clipped framing and late entrances
+  ---
+  duration_ms: 0.299606
+  type: 'test'
+  ...
+# Subtest: camera avoids competing authored translation and rotation
+ok 13 - camera avoids competing authored translation and rotation
+  ---
+  duration_ms: 0.312529
+  type: 'test'
+  ...
+# Subtest: camera rejects invalid geometry, rotation and competing loop
+ok 14 - camera rejects invalid geometry, rotation and competing loop
+  ---
+  duration_ms: 0.225829
+  type: 'test'
+  ...
+# (node:227533) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:227533) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: oscillation preserves rotation and clip timing
+ok 15 - oscillation preserves rotation and clip timing
+  ---
+  duration_ms: 2.819198
+  type: 'test'
+  ...
+# Subtest: turning point receives bounded accent
+ok 16 - turning point receives bounded accent
+  ---
+  duration_ms: 1.112848
+  type: 'test'
+  ...
+# Subtest: protect existing tracks and uncertain or crowded scenes
+ok 17 - protect existing tracks and uncertain or crowded scenes
+  ---
+  duration_ms: 1.585348
+  type: 'test'
+  ...
+# Subtest: shared accent fits aligned independent icons without changing entrances
+ok 18 - shared accent fits aligned independent icons without changing entrances
+  ---
+  duration_ms: 1.90149
+  type: 'test'
+  ...
+# Subtest: shared accent rejects overlap and unequal clip windows
+ok 19 - shared accent rejects overlap and unequal clip windows
+  ---
+  duration_ms: 2.129796
+  type: 'test'
+  ...
+# (node:227541) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:227541) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: reflective entrances prefer restrained zoom without pop
+ok 20 - reflective entrances prefer restrained zoom without pop
+  ---
+  duration_ms: 1.443563
+  type: 'test'
+  ...
+# Subtest: semantic direction takes precedence over reflective mood
+ok 21 - semantic direction takes precedence over reflective mood
+  ---
+  duration_ms: 0.29021
+  type: 'test'
+  ...
+# Subtest: match cut rejects non-neutral motion endpoints
+ok 22 - match cut rejects non-neutral motion endpoints
+  ---
+  duration_ms: 0.309844
+  type: 'test'
+  ...
+1..22
+# tests 22
+# suites 0
+# pass 22
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1582.532452

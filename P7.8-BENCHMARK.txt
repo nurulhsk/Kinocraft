@@ -1,0 +1,10 @@
+
+> react-example@0.0.0 benchmark:render
+> node scripts/benchmark-render.mjs
+
+{"platform":"linux","cores":4,"freeBytes":4532191232,"fixture":{"frames":60,"fps":30,"width":720,"height":720},"note":"Repeated PNG fixture; no browser rendering. RSS is Node only."}
+{"format":"mp4","codec":"h264","seconds":1.9464906989999997,"framesPerSecond":30.824704187297023,"nodeRssBytes":29097984,"verified":true}
+{"format":"webm","codec":"vp9","seconds":2.7849206680000003,"framesPerSecond":21.544599345118577,"nodeRssBytes":32636928,"verified":true}
+{"syntheticSchedulerWorkers":1,"seconds":1.0025323229999994,"verified":true,"note":"Simulated 10ms asynchronous capture, not Chromium"}
+{"syntheticSchedulerWorkers":2,"seconds":0.508489665,"verified":true,"note":"Simulated 10ms asynchronous capture, not Chromium"}
+{"syntheticSchedulerWorkers":4,"seconds":0.22381523000000014,"verified":true,"note":"Simulated 10ms asynchronous capture, not Chromium"}

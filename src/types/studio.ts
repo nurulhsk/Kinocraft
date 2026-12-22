@@ -20,6 +20,7 @@ export type ElementType =
   | 'comparison'
   | 'vector-icon'
   | 'graphic-shape'
+  | 'animated-graphic'
   | 'pattern-visual'
   | 'ui-toast'
   | 'browser-card'
@@ -80,7 +81,8 @@ export type LayerSfxPreset =
   | 'data-chime'
   | 'digital-glitch'
   | 'warm-bell'
-  | 'vinyl-shimmer';
+  | 'vinyl-shimmer'
+  | import('../utils/proFoley').ProFoleyId;
 
 export type LayerSfxTrigger = 'on-enter' | 'on-exit' | 'enter-and-exit' | 'loop-pulse';
 
@@ -95,6 +97,8 @@ export interface LayerSoundFx {
   brightness: number; // 0 - 1 low-pass filter cutoff
   spatialPan: number | 'auto'; // 'auto' or -1 (left) to +1 (right)
   delayOffsetMs: number; // -150 to +300 ms
+  /** Optional smart scoring anchor; legacy projects continue to use the entrance time. */
+  cueAnchor?: 'first-impact';
 }
 
 export type TransitionType =
@@ -212,17 +216,26 @@ export interface CanvasElement {
   accentValue?: string;
   color: string;
   bgColor?: string;
+  fontFamily?: CaptionFontFamily; // optional per-layer override; absent retains original design
+  typeMotion?: import('../utils/typeMotion').TypeMotionSettings;
   fontSize: number; // px reference at 1080p scale
   opacity: number; // 0 - 1
   animation: EntranceAnimation;
   easing?: MotionEasing;
   animDuration?: number; // seconds (0.2 - 2.5), defaults to 0.55
-  delay: number; // seconds within scene
+  physicsMotion?: import('../utils/physicsMotion').PhysicsSettings;
+  layerLink?: import('../utils/layerLink').LayerLink;
+  particleForge?: import('../utils/particleForge').ParticleSettings;
+  depthMotion?: import('../utils/depthMotion').DepthMotion;
+  motionTracks?: import('../utils/motionComposer').MotionTracks;
+  clipWindow?: { start: number; end: number }; // scene-relative visibility; absent means full scene
+  delay: number; // seconds within clip
   loopAnimation?: LoopAnimation;
   loopSpeed?: number; // multiplier (0.5 - 2.5), defaults to 1
   exitAnimation?: ExitAnimation;
   soundFx?: LayerSoundFx;
   imageUrl?: string;
+  vectorForge?: import('../utils/vectorDocument').VectorDocument;
   vectorGraphic?: VectorGraphic;
   /** Transparent editable diagram layer; ordinary image layers remain framed. */
   diagram?: boolean;
@@ -234,6 +247,15 @@ export interface CanvasElement {
   badgeStyle?: 'card' | 'outline' | 'minimal' | 'solid';
   patternKind?: PatternVisualKind;
   visualSeed?: number;
+  graphicKind?: import('../utils/animatedGraphics').AnimatedGraphicKind;
+  documentary?: import('../utils/documentaryStudio').DocumentaryData;
+  geoMotion?: import('../utils/geoMotion').GeoMotionData;
+  dataMotion?: import('../utils/dataMotion').DataMotionData;
+  sceneParts?: import('../utils/sceneBuilder').ScenePart[];
+  graphicSpeed?: number;
+  graphicFlowSpeed?: number;
+  graphicMechanismSpeed?: number;
+  graphicIntensity?: number;
   secondaryColor?: string;
   chartValues?: number[];
   chartLabels?: string[];
@@ -244,6 +266,8 @@ export interface CanvasElement {
 export interface SceneCaptionRow {text:string;startSec:number;endSec:number}
 
 export interface Scene {
+  colorGrade?: import('../utils/chromaCraft').ColorGrade;
+  cameraMotion?: import('../utils/cameraMotion').CameraMotion;
   id: string;
   title: string;
   duration: number; // seconds (1 - 12)
@@ -253,8 +277,12 @@ export interface Scene {
   backgroundImage?: string;
   transition: TransitionType;
   transitionDuration?: number; // seconds (0.2 - 1.5), defaults to 0.55
+  transitionSource?: 'manual' | 'smart';
+  transitionReason?: string;
   caption: string;
   captionRows?: SceneCaptionRow[];
+  /** Optional scene-relative subtitle visibility window (seconds). */
+  captionWindow?: { startSec: number; endSec: number };
   /** Optional indices of words manually toggled for accent emphasis in this scene's caption */
   captionHighlightedWords?: number[];
   elements: CanvasElement[];
@@ -280,12 +308,13 @@ export type CaptionWordAnimation =
   | 'type-reveal'
   | 'fade-smooth';
 
-export type CaptionFontFamily = 'display' | 'sans' | 'mono' | 'serif';
+export type CaptionFontFamily = 'display' | 'sans' | 'mono' | 'serif' | `custom-${string}`;
 export type CaptionTextCase = 'normal' | 'uppercase' | 'title';
 export type CaptionShadowStyle = 'none' | 'soft' | 'deep-3d' | 'neon';
 export type CaptionPositionPreset = 'top' | 'middle' | 'bottom';
 
 export interface CaptionStyleConfig {
+  lyricMotion?: import('../utils/lyricMotion').LyricSettings;
   templateId: CaptionTemplateId;
   wordAnimation: CaptionWordAnimation;
   fontFamily: CaptionFontFamily;
@@ -312,6 +341,9 @@ export interface CaptionStyleConfig {
   wordsPerChunk: number; // 2 - 12 (12 = full sentence)
   autoEmphasizeKeywords: boolean;
   showSpeakingDot: boolean;
+  horizontalOffsetPct?: number; // relative to existing alignment
+  captionHeightScale?: number;
+  captionOpacity?: number;
 }
 
 export interface AudioTrack {
@@ -338,6 +370,7 @@ export interface BackgroundMusicConfig {
   customName?: string;
   customAudioUrl?: string;
   customWaveform?: number[];
+  narrativeContinuity?: boolean; // opt-in automatic music intensity
   baseVolume: number; // 0 - 1
   reactiveEnabled: boolean;
   profile: VoxScoreProfileId;
@@ -387,9 +420,17 @@ export interface VoiceoverTrackMeta {
   cutMode: VoiceoverCutMode;
   visualStyle: VoiceoverVisualStyle;
   transcript?: string;
+  subtitleCues?: Array<{startSec: number; endSec: number; text: string; wordTimes?: Array<{startSec: number; endSec: number; text: string}>}>;
+}
+
+export interface AudioMasterConfig {
+  enabled:boolean; voice:number; music:number; foley:number; musicDuck:number; foleyDuck:number; headroom:number;
 }
 
 export interface VideoProject {
+  colorGrade?: import('../utils/chromaCraft').ColorGrade;
+  chromaPalette?: {hue:number;kind:'analogous'|'complementary'|'triadic'};
+  audioMaster?: AudioMasterConfig;
   id: string;
   name: string;
   category: string;
@@ -473,6 +514,7 @@ export interface LibraryAsset {
     | 'ui-toast'
     | 'callout'
     | 'vector-icon'
+    | 'animated-graphic'
     | 'pattern-visual'
     | 'image';
   isCustom?: boolean;

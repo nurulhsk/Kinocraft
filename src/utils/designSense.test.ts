@@ -1,0 +1,11 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {reviewProject,applyLayoutFixes,contrastRatio} from './designSense';import type {CanvasElement,VideoProject} from '../types/studio';
+const layer=(o:Partial<CanvasElement>={}):CanvasElement=>({id:'a',type:'heading',label:'Title',x:95,y:20,width:20,height:10,color:'#ffffff',fontSize:32,opacity:1,animation:'none',delay:0,zIndex:1,...o});
+const project=(elements:CanvasElement[]):VideoProject=>({id:'p',name:'Test',category:'Test',aspectRatio:'16:9',updatedAt:'',audioTrackId:null,audioVolume:1,audioMuted:false,showCaptions:false,scenes:[{id:'s',title:'Scene',duration:5,backgroundType:'solid',backgroundColor:'#000000',transition:'none' as VideoProject['scenes'][number]['transition'],caption:'',elements}]});
+test('contrast math',()=>assert.equal(contrastRatio('#ffffff','#000000'),21));
+test('selected bounds correction is immutable',()=>{const p=project([layer()]);const i=reviewProject(p).find(i=>i.fix)!;assert.equal(applyLayoutFixes(p,[i.id]).scenes[0].elements[0].x,80);assert.equal(p.scenes[0].elements[0].x,95);});
+test('locked and animated layers protected',()=>{for(const o of [{locked:true},{rotation:20},{loopAnimation:'float' as const}])assert.ok(!reviewProject(project([layer(o)])).some(i=>i.fix));});
+test('hidden layers ignored',()=>assert.equal(reviewProject(project([layer({hidden:true})])).length,0));
+test('no fix if collision increases',()=>assert.ok(!reviewProject(project([layer(),layer({id:'b',x:75,width:15})])).some(i=>i.fix))); 
+test('text overlap is advisory',()=>assert.ok(reviewProject(project([layer({x:20}),layer({id:'b',x:21})])).some(i=>i.title==='Possible text overlap'&&!i.fix))); 
+test('nonoverlapping clip times ignored',()=>assert.ok(!reviewProject(project([layer({x:20,clipWindow:{start:0,end:1}}),layer({id:'b',x:21,clipWindow:{start:2,end:3}})])).some(i=>i.title==='Possible text overlap')));
+test('unselected findings do not modify layers',()=>{const p=project([layer()]);assert.equal(applyLayoutFixes(p,[]).scenes[0],p.scenes[0]);});

@@ -1,0 +1,437 @@
+TAP version 13
+# Subtest: batched edits preserve the latest state and atomic undo/redo
+ok 1 - batched edits preserve the latest state and atomic undo/redo
+  ---
+  duration_ms: 1.898345
+  type: 'test'
+  ...
+# Subtest: undo cannot copy another project into active project
+ok 2 - undo cannot copy another project into active project
+  ---
+  duration_ms: 0.268928
+  type: 'test'
+  ...
+# Subtest: new recorded edit invalidates redo and history stays bounded
+ok 3 - new recorded edit invalidates redo and history stays bounded
+  ---
+  duration_ms: 0.473389
+  type: 'test'
+  ...
+# Subtest: non-recorded edits do not create history entries and missing IDs are ignored
+ok 4 - non-recorded edits do not create history entries and missing IDs are ignored
+  ---
+  duration_ms: 0.247225
+  type: 'test'
+  ...
+# Subtest: getTotalDuration sums scene durations accurately
+ok 5 - getTotalDuration sums scene durations accurately
+  ---
+  duration_ms: 0.855364
+  type: 'test'
+  ...
+# Subtest: getSceneAtTime resolves active scene, local time, and progress
+ok 6 - getSceneAtTime resolves active scene, local time, and progress
+  ---
+  duration_ms: 0.267915
+  type: 'test'
+  ...
+# Subtest: getSceneStartTime computes cumulative offsets
+ok 7 - getSceneStartTime computes cumulative offsets
+  ---
+  duration_ms: 0.125525
+  type: 'test'
+  ...
+# Subtest: reorderItems moves scenes immutably without mutating original array
+ok 8 - reorderItems moves scenes immutably without mutating original array
+  ---
+  duration_ms: 1.645471
+  type: 'test'
+  ...
+# Subtest: formatTimecode formats minutes, seconds, and tenths consistently
+ok 9 - formatTimecode formats minutes, seconds, and tenths consistently
+  ---
+  duration_ms: 0.143572
+  type: 'test'
+  ...
+# Subtest: computeElementAnimationState supports entrance, continuous loop, and exit motions
+ok 10 - computeElementAnimationState supports entrance, continuous loop, and exit motions
+  ---
+  duration_ms: 0.501141
+  type: 'test'
+  ...
+# Subtest: evaluateEasing and sampleEasingCurve compute distinct professional motion curves
+ok 11 - evaluateEasing and sampleEasingCurve compute distinct professional motion curves
+  ---
+  duration_ms: 0.571815
+  type: 'test'
+  ...
+# Subtest: snapPosition magnetically centers elements within threshold and clamps bounds
+ok 12 - snapPosition magnetically centers elements within threshold and clamps bounds
+  ---
+  duration_ms: 0.2099
+  type: 'test'
+  ...
+# Subtest: getCanvasDimensions produces exact social export resolutions
+ok 13 - getCanvasDimensions produces exact social export resolutions
+  ---
+  duration_ms: 0.340613
+  type: 'test'
+  ...
+# Subtest: indexed lookup matches original timeline at boundaries and interior samples
+ok 14 - indexed lookup matches original timeline at boundaries and interior samples
+  ---
+  duration_ms: 51.073987
+  type: 'test'
+  ...
+# Subtest: new index reflects scene reorder and duration changes
+ok 15 - new index reflects scene reorder and duration changes
+  ---
+  duration_ms: 0.226605
+  type: 'test'
+  ...
+# Subtest: timeline handles invalid timestamps and exact boundaries consistently
+ok 16 - timeline handles invalid timestamps and exact boundaries consistently
+  ---
+  duration_ms: 0.103593
+  type: 'test'
+  ...
+# Subtest: transport preserves elapsed wall time across slow frames
+ok 17 - transport preserves elapsed wall time across slow frames
+  ---
+  duration_ms: 1.161176
+  type: 'test'
+  ...
+# Subtest: seeking rebases playback to the selected time
+ok 18 - seeking rebases playback to the selected time
+  ---
+  duration_ms: 0.224502
+  type: 'test'
+  ...
+# Subtest: negative offsets and backwards timestamps do not create negative playback
+ok 19 - negative offsets and backwards timestamps do not create negative playback
+  ---
+  duration_ms: 0.148219
+  type: 'test'
+  ...
+1..19
+# tests 19
+# suites 0
+# pass 19
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 115.581129
+TAP version 13
+# Subtest: valid example
+ok 1 - valid example
+  ---
+  duration_ms: 1.500046
+  type: 'test'
+  ...
+# Subtest: reject invalid timing
+ok 2 - reject invalid timing
+  ---
+  duration_ms: 0.241166
+  type: 'test'
+  ...
+# Subtest: reject invalid motion
+ok 3 - reject invalid motion
+  ---
+  duration_ms: 0.325791
+  type: 'test'
+  ...
+# Subtest: deterministic seeking
+ok 4 - deterministic seeking
+  ---
+  duration_ms: 0.183021
+  type: 'test'
+  ...
+# Subtest: frame clock endpoints and invalid input
+ok 5 - frame clock endpoints and invalid input
+  ---
+  duration_ms: 0.954921
+  type: 'test'
+  ...
+# Subtest: unwired engines are never reported active
+ok 6 - unwired engines are never reported active
+  ---
+  duration_ms: 3.056465
+  type: 'test'
+  ...
+# (node:5638) ExperimentalWarning: Type Stripping is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: overlaps next frame preparation with ordered upload, max one active per stage
+ok 7 - overlaps next frame preparation with ordered upload, max one active per stage
+  ---
+  duration_ms: 38.990205
+  type: 'test'
+  ...
+# Subtest: failed upload settles preparation and stops further uploads
+ok 8 - failed upload settles preparation and stops further uploads
+  ---
+  duration_ms: 6.533902
+  type: 'test'
+  ...
+# Subtest: failed preparation settles outstanding upload
+ok 9 - failed preparation settles outstanding upload
+  ---
+  duration_ms: 3.789278
+  type: 'test'
+  ...
+# Subtest: abort prevents additional uploads
+ok 10 - abort prevents additional uploads
+  ---
+  duration_ms: 0.375896
+  type: 'test'
+  ...
+# Subtest: single frame and empty sequence
+ok 11 - single frame and empty sequence
+  ---
+  duration_ms: 0.192775
+  type: 'test'
+  ...
+# Subtest: pipelined PNG frames retain chronological order through real MP4 encoder
+ok 12 - pipelined PNG frames retain chronological order through real MP4 encoder
+  ---
+  duration_ms: 522.80598
+  type: 'test'
+  ...
+# Subtest: exact timestamps and final partial batch
+ok 13 - exact timestamps and final partial batch
+  ---
+  duration_ms: 1.325248
+  type: 'test'
+  ...
+# Subtest: invalid batch sizes and order rejected
+ok 14 - invalid batch sizes and order rejected
+  ---
+  duration_ms: 0.973678
+  type: 'test'
+  ...
+# Subtest: cancellation after capture prevents encoding
+ok 15 - cancellation after capture prevents encoding
+  ---
+  duration_ms: 0.409395
+  type: 'test'
+  ...
+# Subtest: encoder failure stops subsequent capture
+ok 16 - encoder failure stops subsequent capture
+  ---
+  duration_ms: 0.239494
+  type: 'test'
+  ...
+# mp4 24 24/1 1.000000 aac
+# Subtest: mp4: 24 frames with synchronized audio
+ok 17 - mp4: 24 frames with synchronized audio
+  ---
+  duration_ms: 659.76317
+  type: 'test'
+  ...
+# webm 24 24/1 1.008000 opus
+# Subtest: webm: 24 frames with synchronized audio
+ok 18 - webm: 24 frames with synchronized audio
+  ---
+  duration_ms: 690.722102
+  type: 'test'
+  ...
+# Subtest: incomplete export and cancellation
+ok 19 - incomplete export and cancellation
+  ---
+  duration_ms: 213.606921
+  type: 'test'
+  ...
+# Subtest: reject invalid settings
+ok 20 - reject invalid settings
+  ---
+  duration_ms: 0.464806
+  type: 'test'
+  ...
+# Subtest: PCM chunks enforce sequence and exact total sample count
+ok 21 - PCM chunks enforce sequence and exact total sample count
+  ---
+  duration_ms: 521.111752
+  type: 'test'
+  ...
+# Subtest: default Nemotron, configurable fallback and no placeholder key
+ok 22 - default Nemotron, configurable fallback and no placeholder key
+  ---
+  duration_ms: 1.515289
+  type: 'test'
+  ...
+# Subtest: request uses server credential and text-only chat format
+ok 23 - request uses server credential and text-only chat format
+  ---
+  duration_ms: 1.48898
+  type: 'test'
+  ...
+# Subtest: quota errors do not expose credentials
+ok 24 - quota errors do not expose credentials
+  ---
+  duration_ms: 0.468973
+  type: 'test'
+  ...
+# Subtest: reject truncated output
+ok 25 - reject truncated output
+  ---
+  duration_ms: 0.293194
+  type: 'test'
+  ...
+# Subtest: vision opt-in sends actual image bytes
+ok 26 - vision opt-in sends actual image bytes
+  ---
+  duration_ms: 0.351269
+  type: 'test'
+  ...
+# Subtest: timeout has a clear provider-specific HTTP 504 error
+ok 27 - timeout has a clear provider-specific HTTP 504 error
+  ---
+  duration_ms: 0.305091
+  type: 'test'
+  ...
+# Subtest: timeout during response body is also identified
+ok 28 - timeout during response body is also identified
+  ---
+  duration_ms: 0.330719
+  type: 'test'
+  ...
+# Subtest: configurable timeout is bounded and defaults to five minutes
+ok 29 - configurable timeout is bounded and defaults to five minutes
+  ---
+  duration_ms: 0.174478
+  type: 'test'
+  ...
+# Subtest: original animated vector accepted
+ok 30 - original animated vector accepted
+  ---
+  duration_ms: 1.594686
+  type: 'test'
+  ...
+# Subtest: reject injected SVG and offstage motion
+ok 31 - reject injected SVG and offstage motion
+  ---
+  duration_ms: 0.504536
+  type: 'test'
+  ...
+# Subtest: reject overlapping text and unknown media
+ok 32 - reject overlapping text and unknown media
+  ---
+  duration_ms: 0.441182
+  type: 'test'
+  ...
+# Subtest: story plan must partition all windows exactly once
+ok 33 - story plan must partition all windows exactly once
+  ---
+  duration_ms: 0.39927
+  type: 'test'
+  ...
+# Subtest: director requires complete unique scenes and preserves caption
+ok 34 - director requires complete unique scenes and preserves caption
+  ---
+  duration_ms: 0.589561
+  type: 'test'
+  ...
+# Subtest: repairs malformed motion without replacing original illustration
+ok 35 - repairs malformed motion without replacing original illustration
+  ---
+  duration_ms: 1.475269
+  type: 'test'
+  ...
+# Subtest: invalid motion container does not destroy otherwise valid scene
+ok 36 - invalid motion container does not destroy otherwise valid scene
+  ---
+  duration_ms: 0.221647
+  type: 'test'
+  ...
+# Subtest: repair preserves valid motion and rejects unsafe geometry separately
+ok 37 - repair preserves valid motion and rejects unsafe geometry separately
+  ---
+  duration_ms: 2.211958
+  type: 'test'
+  ...
+# Subtest: repair text sizes and numeric labels while preserving artwork and captions
+ok 38 - repair text sizes and numeric labels while preserving artwork and captions
+  ---
+  duration_ms: 0.756167
+  type: 'test'
+  ...
+# Subtest: missing font size and oversized labels repaired
+ok 39 - missing font size and oversized labels repaired
+  ---
+  duration_ms: 0.672543
+  type: 'test'
+  ...
+# Subtest: empty optional labels omitted, invalid artwork still rejected
+ok 40 - empty optional labels omitted, invalid artwork still rejected
+  ---
+  duration_ms: 0.426971
+  type: 'test'
+  ...
+# Subtest: valid labels unchanged; bounds remain strictly validated
+ok 41 - valid labels unchanged; bounds remain strictly validated
+  ---
+  duration_ms: 0.240665
+  type: 'test'
+  ...
+# Subtest: text-only scene triggers targeted AI correction, not template fallback
+ok 42 - text-only scene triggers targeted AI correction, not template fallback
+  ---
+  duration_ms: 0.437797
+  type: 'test'
+  ...
+# Subtest: persistently missing artwork remains rejected
+ok 43 - persistently missing artwork remains rejected
+  ---
+  duration_ms: 0.344789
+  type: 'test'
+  ...
+# Subtest: valid first response is not regenerated
+ok 44 - valid first response is not regenerated
+  ---
+  duration_ms: 0.172304
+  type: 'test'
+  ...
+# Subtest: identity includes inputs and is stable
+ok 45 - identity includes inputs and is stable
+  ---
+  duration_ms: 8.623771
+  type: 'test'
+  ...
+# Subtest: save, reload, reject unrelated input and clear
+ok 46 - save, reload, reject unrelated input and clear
+  ---
+  duration_ms: 4.7308
+  type: 'test'
+  ...
+# Subtest: storage failure preserves in-session data
+ok 47 - storage failure preserves in-session data
+  ---
+  duration_ms: 0.251992
+  type: 'test'
+  ...
+# Subtest: batch ordering and validation reject missing, duplicate and absent composition
+ok 48 - batch ordering and validation reject missing, duplicate and absent composition
+  ---
+  duration_ms: 0.538746
+  type: 'test'
+  ...
+1..48
+# tests 48
+# suites 0
+# pass 48
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2239.74641
+Full typecheck blocker:
+
+> react-example@0.0.0 lint
+> tsc --noEmit
+
+error TS2688: Cannot find type definition file for 'node'.
+  The file is in the program because:
+    Entry point of type library 'node' specified in compilerOptions
+error TS2688: Cannot find type definition file for 'vite/client'.
+  The file is in the program because:
+    Entry point of type library 'vite/client' specified in compilerOptions

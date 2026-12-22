@@ -1,0 +1,2 @@
+# PulseCut local-only change
+Removed OpenRouter client, cloud planning/direction/configuration routes, API key and model settings, and cloud generation UI. Build scenes now invokes the existing local storyboard compiler. Existing Whisper files and configuration, VoxScore, KinetiFoley and other engines are unchanged. The existing local compiler does not automatically match imported photos; it is not a new AssetVault-first director. Historical documentation may describe removed functionality. Full dependency build and browser testing were not performed.

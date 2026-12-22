@@ -1,0 +1,122 @@
+TAP version 13
+# (node:75120) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:75120) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: disabled projects unchanged
+ok 1 - disabled projects unchanged
+  ---
+  duration_ms: 9.585898
+  type: 'test'
+  ...
+# Subtest: speech reduces music and foley but not narration
+ok 2 - speech reduces music and foley but not narration
+  ---
+  duration_ms: 0.549532
+  type: 'test'
+  ...
+# Subtest: no fabricated speech with missing voice
+ok 3 - no fabricated speech with missing voice
+  ---
+  duration_ms: 0.157491
+  type: 'test'
+  ...
+# Subtest: no speech outside track
+ok 4 - no speech outside track
+  ---
+  duration_ms: 0.126286
+  type: 'test'
+  ...
+# Subtest: voice only zeroes accompaniment
+ok 5 - voice only zeroes accompaniment
+  ---
+  duration_ms: 0.461105
+  type: 'test'
+  ...
+# Subtest: invalid controls sanitized
+ok 6 - invalid controls sanitized
+  ---
+  duration_ms: 0.509515
+  type: 'test'
+  ...
+# Subtest: music adjustment does not mutate original reaction
+ok 7 - music adjustment does not mutate original reaction
+  ---
+  duration_ms: 0.361427
+  type: 'test'
+  ...
+# Subtest: muted voice does not trigger extra duck
+ok 8 - muted voice does not trigger extra duck
+  ---
+  duration_ms: 0.1957
+  type: 'test'
+  ...
+# Subtest: existing strong VoxScore duck is not compounded
+ok 9 - existing strong VoxScore duck is not compounded
+  ---
+  duration_ms: 0.56783
+  type: 'test'
+  ...
+# Subtest: weak existing duck receives only residual attenuation
+ok 10 - weak existing duck receives only residual attenuation
+  ---
+  duration_ms: 1.037319
+  type: 'test'
+  ...
+# Subtest: no existing duck uses full master target
+ok 11 - no existing duck uses full master target
+  ---
+  duration_ms: 0.248693
+  type: 'test'
+  ...
+# Subtest: zero music trim remains silent
+ok 12 - zero music trim remains silent
+  ---
+  duration_ms: 0.160864
+  type: 'test'
+  ...
+# Subtest: quiet narration does not add ducking
+ok 13 - quiet narration does not add ducking
+  ---
+  duration_ms: 0.476159
+  type: 'test'
+  ...
+# (node:75121) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:75121) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: VOXSCORE_PROFILES defines 5 distinct voice-reactive music profiles with valid acoustic ranges
+ok 14 - VOXSCORE_PROFILES defines 5 distinct voice-reactive music profiles with valid acoustic ranges
+  ---
+  duration_ms: 1.926189
+  type: 'test'
+  ...
+# Subtest: computeVoxScoreReactionAtTime ducks music and carves 2.2kHz vocal pocket during speech, then blooms during pauses
+ok 15 - computeVoxScoreReactionAtTime ducks music and carves 2.2kHz vocal pocket during speech, then blooms during pauses
+  ---
+  duration_ms: 6.481363
+  type: 'test'
+  ...
+# Subtest: predictive lookahead ducks music BEFORE speech onset and auto-sheds lead melody stem
+ok 16 - predictive lookahead ducks music BEFORE speech onset and auto-sheds lead melody stem
+  ---
+  duration_ms: 1.028331
+  type: 'test'
+  ...
+# Subtest: fade-in, fade-out, reactive bypass, and timeline automation curve generation work accurately
+ok 17 - fade-in, fade-out, reactive bypass, and timeline automation curve generation work accurately
+  ---
+  duration_ms: 14.812039
+  type: 'test'
+  ...
+1..17
+# tests 17
+# suites 0
+# pass 17
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3823.117643

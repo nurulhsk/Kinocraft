@@ -1,0 +1,70 @@
+TAP version 13
+# Subtest: default Nemotron, configurable fallback and no placeholder key
+ok 1 - default Nemotron, configurable fallback and no placeholder key
+  ---
+  duration_ms: 1.404917
+  type: 'test'
+  ...
+# Subtest: request uses server credential and text-only chat format
+ok 2 - request uses server credential and text-only chat format
+  ---
+  duration_ms: 0.626845
+  type: 'test'
+  ...
+# Subtest: quota errors do not expose credentials
+ok 3 - quota errors do not expose credentials
+  ---
+  duration_ms: 1.420111
+  type: 'test'
+  ...
+# Subtest: reject truncated output
+ok 4 - reject truncated output
+  ---
+  duration_ms: 0.270678
+  type: 'test'
+  ...
+# Subtest: vision opt-in sends actual image bytes
+ok 5 - vision opt-in sends actual image bytes
+  ---
+  duration_ms: 0.38518
+  type: 'test'
+  ...
+# Subtest: original animated vector accepted
+ok 6 - original animated vector accepted
+  ---
+  duration_ms: 1.042831
+  type: 'test'
+  ...
+# Subtest: reject injected SVG and offstage motion
+ok 7 - reject injected SVG and offstage motion
+  ---
+  duration_ms: 0.303688
+  type: 'test'
+  ...
+# Subtest: reject overlapping text and unknown media
+ok 8 - reject overlapping text and unknown media
+  ---
+  duration_ms: 1.351387
+  type: 'test'
+  ...
+# Subtest: story plan must partition all windows exactly once
+ok 9 - story plan must partition all windows exactly once
+  ---
+  duration_ms: 0.290718
+  type: 'test'
+  ...
+# Subtest: director requires complete unique scenes and preserves caption
+ok 10 - director requires complete unique scenes and preserves caption
+  ---
+  duration_ms: 0.384179
+  type: 'test'
+  ...
+1..10
+# tests 10
+# suites 0
+# pass 10
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 72.718734

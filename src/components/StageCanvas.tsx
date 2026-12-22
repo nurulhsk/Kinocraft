@@ -1,5 +1,18 @@
-import {captionAtSceneTime} from '../utils/captionEngine';
-import React, { useEffect, useRef, useState } from 'react';
+import {effectiveGrade, gradeFilter} from '../utils/chromaCraft';
+import {cameraAtTime} from '../utils/cameraMotion';
+import {depthCamera, layerDepthFactor} from '../utils/depthMotion';
+import {linkedTransforms} from '../utils/layerLink';
+import { vectorUrl } from '../utils/vectorDocument';
+import { captionAtSceneTime, matchingCaptionRows } from '../utils/captionEngine';
+import { TypeMotionCanvas } from './TypeMotionCanvas';
+import { normalizeTypeMotion } from '../utils/typeMotion';
+import { layerFontCss } from '../utils/layerFonts';
+import { motionPose } from '../utils/motionComposer';
+import { clipVisible, clipWindow } from '../utils/layerClips';
+import { AnimatedGraphicCanvas } from './AnimatedGraphicCanvas';
+import { sceneCaptionTiming } from '../utils/subtitles';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { sameLayerVisual, sortStageLayers } from '../utils/stageLayerCache';
 import {
   ArrowRight,
   Captions,
@@ -18,11 +31,13 @@ import type {
   CaptionStyleConfig,
   LibraryAsset,
   Scene,
+  VideoProject,
 } from '../types/studio';
 import {
   clampElementBounds,
   computeElementAnimationState,
   snapPosition,
+  getCanvasDimensions,
 } from '../utils/timeline';
 import {
   computeBridgeTransitionFrames,
@@ -36,6 +51,12 @@ import {
 } from './ProceduralVisuals';
 
 interface StageCanvasProps {
+  project: VideoProject;
+  /** Fixed logical stage size for the offline compositor; editor chrome is omitted. */
+  exportSize?: {width:number; height:number};
+  projectTime: number;
+  previewAtTime: boolean;
+  strictTimingPreview?: number;
   projectName: string;
   aspectRatio: AspectRatio;
   scene: Scene;
@@ -68,6 +89,7 @@ const ASPECT_OPTIONS: Array<{ id: AspectRatio; label: string }> = [
 ];
 
 export function StageCanvas({
+  project, previewAtTime, strictTimingPreview = 0, exportSize,
   projectName,
   aspectRatio,
   scene,
@@ -91,10 +113,27 @@ export function StageCanvas({
   onDropLibraryAsset,
   onDropExternalFiles,
 }: StageCanvasProps) {
-  const timedCaption=captionAtSceneTime(scene,scene.captionRows||isPlaying ? sceneLocalTime : Math.min(scene.duration*.32,Math.max(.25,sceneLocalTime)));
-
+  const [manualPreview, setExactPreview] = useState(false);
+  const [layoutOverride, setLayoutOverride] = useState(false);
+  useEffect(() => { if (isPlaying || strictTimingPreview > 0) setLayoutOverride(false); }, [isPlaying, strictTimingPreview]);
+  const cameraActive = Boolean(scene.cameraMotion?.enabled || previousScene?.cameraMotion?.enabled);
+  const composerActive = Boolean(scene.elements.some(el => el.layerLink || el.physicsMotion || Object.values(el.motionTracks ?? {}).some(keys => keys.length)) || previousScene?.elements.some(el => el.layerLink || el.physicsMotion || Object.values(el.motionTracks ?? {}).some(keys => keys.length)));
+  const gradeActive = effectiveGrade(project.colorGrade,scene.colorGrade).enabled || Boolean(previousScene && effectiveGrade(project.colorGrade,previousScene.colorGrade).enabled);
+  const autoCameraPreview = (cameraActive || composerActive || gradeActive) && (isPlaying || (previewAtTime && !layoutOverride));
+  const exactPreview = Boolean(exportSize) || manualPreview || autoCameraPreview;
+  const evaluated = isPlaying || (previewAtTime && !layoutOverride);
+  // Main's timed caption rows take precedence when they still match the caption text;
+  // otherwise the branch captionWindow path below is used unchanged.
+  const captionRowsMatch = Boolean(matchingCaptionRows(scene));
+  const rowCaption = captionRowsMatch
+    ? captionAtSceneTime(scene, (evaluated || captionStyle.lyricMotion) ? sceneLocalTime : Math.min(scene.duration * 0.32, Math.max(0.25, sceneLocalTime)))
+    : undefined;
+  const readOnly = exactPreview || isPlaying;
+  const previewSize = getCanvasDimensions(aspectRatio, '1080p');
   const stageRef = useRef<HTMLDivElement | null>(null);
-  const [stageWidthPx, setStageWidthPx] = useState(640);
+  const stageSettings=useRef<HTMLDialogElement>(null);
+  const [stageWidthPx, setStageWidthPx] = useState(exportSize?.width ?? 640);
+  const [stageHeightPx, setStageHeightPx] = useState(exportSize?.height ?? 360);
   const [showSafeZones, setShowSafeZones] = useState(false);
   const [showGrid, setShowGrid] = useState(false);
   const [isDragOver, setIsDragOver] = useState(false);
@@ -102,21 +141,29 @@ export function StageCanvas({
   const [inlineEditingId, setInlineEditingId] = useState<string | null>(null);
 
   useEffect(() => {
+    if (exportSize) { setStageWidthPx(exportSize.width); setStageHeightPx(exportSize.height); return; }
     const node = stageRef.current;
     if (!node || typeof ResizeObserver === 'undefined') return;
     const updateSize = () => {
       const rect = node.getBoundingClientRect();
       if (rect.width > 0) setStageWidthPx(rect.width);
+      if (rect.height > 0) setStageHeightPx(rect.height);
     };
     updateSize();
     const ro = new ResizeObserver(updateSize);
     ro.observe(node);
     return () => ro.disconnect();
-  }, [aspectRatio]);
+  }, [aspectRatio, exportSize?.width, exportSize?.height]);
 
+  useEffect(() => { if (readOnly) { setInlineEditingId(null); setSnapGuides({x:false,y:false}); setIsDragOver(false); } }, [readOnly]);
+
+  const [dragDraft, setDragDraft] = useState<{sceneId:string; elementId:string; patch:Partial<CanvasElement>} | null>(null);
   const dragStateRef = useRef<{
     mode: 'move' | 'resize';
+    pointerId: number;
+    sceneId: string;
     elementId: string;
+    patch: Partial<CanvasElement>;
     startClientX: number;
     startClientY: number;
     origX: number;
@@ -126,12 +173,18 @@ export function StageCanvas({
     moved: boolean;
   } | null>(null);
 
+  useEffect(() => {
+    dragStateRef.current = null;
+    setDragDraft(null);
+    setSnapGuides({x:false,y:false});
+  }, [scene.id, readOnly]);
+
   const handleElementPointerDown = (
     e: React.PointerEvent,
     el: CanvasElement,
     mode: 'move' | 'resize'
   ) => {
-    if (inlineEditingId === el.id) return;
+    if (readOnly || inlineEditingId === el.id || !e.isPrimary || e.button !== 0 || dragStateRef.current) return;
     e.stopPropagation();
     onSelectElement(el.id);
     if (el.locked) return;
@@ -141,7 +194,10 @@ export function StageCanvas({
 
     dragStateRef.current = {
       mode,
+      pointerId: e.pointerId,
+      sceneId: scene.id,
       elementId: el.id,
+      patch: {},
       startClientX: e.clientX,
       startClientY: e.clientY,
       origX: el.x,
@@ -155,16 +211,16 @@ export function StageCanvas({
   const handleElementPointerMove = (e: React.PointerEvent) => {
     const drag = dragStateRef.current;
     const stage = stageRef.current;
-    if (!drag || !stage) return;
+    if (readOnly || !drag || !stage || drag.pointerId !== e.pointerId || drag.sceneId !== scene.id) return;
+    e.stopPropagation();
 
     const rect = stage.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return;
 
     const dxPct = ((e.clientX - drag.startClientX) / rect.width) * 100;
     const dyPct = ((e.clientY - drag.startClientY) / rect.height) * 100;
-    if (Math.abs(dxPct) > 0.3 || Math.abs(dyPct) > 0.3) {
-      drag.moved = true;
-    }
+    if (!drag.moved && Math.abs(dxPct) <= 0.3 && Math.abs(dyPct) <= 0.3) return;
+    drag.moved = true;
 
     if (drag.mode === 'move') {
       const snapped = snapPosition(
@@ -174,7 +230,7 @@ export function StageCanvas({
         drag.origH
       );
       setSnapGuides({ x: snapped.snappedX, y: snapped.snappedY });
-      onUpdateElement(drag.elementId, { x: snapped.x, y: snapped.y }, false);
+      drag.patch = { x: snapped.x, y: snapped.y };
     } else {
       const clamped = clampElementBounds(
         drag.origX,
@@ -182,32 +238,29 @@ export function StageCanvas({
         drag.origW + dxPct,
         drag.origH + dyPct
       );
-      onUpdateElement(
-        drag.elementId,
-        { width: clamped.width, height: clamped.height },
-        false
-      );
+      drag.patch = { width: clamped.width, height: clamped.height };
     }
+    setDragDraft({sceneId: drag.sceneId, elementId: drag.elementId, patch: drag.patch});
   };
 
-  const handleElementPointerUp = () => {
+  const finishElementPointer = (e: React.PointerEvent, commit: boolean) => {
     const drag = dragStateRef.current;
-    if (drag && drag.moved) {
-      const current = scene.elements.find((item) => item.id === drag.elementId);
-      if (current) {
-        onUpdateElement(
-          current.id,
-          { x: current.x, y: current.y, width: current.width, height: current.height },
-          true
-        );
-      }
-    }
+    if (!drag || drag.pointerId !== e.pointerId) return;
+    e.stopPropagation();
     dragStateRef.current = null;
+    setDragDraft(null);
     setSnapGuides({ x: false, y: false });
+    if (!commit || readOnly || !drag.moved || drag.sceneId !== scene.id) return;
+    const current = scene.elements.find(item => item.id === drag.elementId);
+    if (!current || current.locked) return;
+    if (Object.entries(drag.patch).some(([key,value]) => current[key as keyof CanvasElement] !== value)) {
+      onUpdateElement(current.id, drag.patch, true);
+    }
   };
 
   const handleStageDragOver = (e: React.DragEvent) => {
     e.preventDefault();
+    if (readOnly) { e.dataTransfer.dropEffect = 'none'; return; }
     e.dataTransfer.dropEffect = 'copy';
     if (!isDragOver) setIsDragOver(true);
   };
@@ -219,6 +272,7 @@ export function StageCanvas({
   const handleStageDrop = (e: React.DragEvent) => {
     e.preventDefault();
     setIsDragOver(false);
+    if (readOnly) return;
     const stage = stageRef.current;
     if (!stage) return;
 
@@ -261,7 +315,7 @@ export function StageCanvas({
 
   const transitionDuration = getTransitionDuration(scene);
   const isInBridgeTransition =
-    isPlaying && previousScene !== null && transitionDuration > 0 && sceneLocalTime < transitionDuration;
+    evaluated && previousScene !== null && transitionDuration > 0 && sceneLocalTime < transitionDuration;
   const bridgeFrames = isInBridgeTransition
     ? computeBridgeTransitionFrames(scene.transition, sceneLocalTime / transitionDuration)
     : null;
@@ -279,7 +333,7 @@ export function StageCanvas({
     if (inc.clipInsetRightPct > 0.05) {
       sceneTransitionStyle.clipPath = `inset(0 ${inc.clipInsetRightPct.toFixed(2)}% 0 0)`;
     }
-  } else if (isPlaying && transitionDuration > 0 && sceneLocalTime < transitionDuration) {
+  } else if (evaluated && transitionDuration > 0 && sceneLocalTime < transitionDuration) {
     // First-scene entrance polish when there is no preceding scene
     const introFrames = computeBridgeTransitionFrames(
       scene.transition,
@@ -303,7 +357,26 @@ export function StageCanvas({
     if (out.blurPx > 0.05) outgoingBridgeStyle.filter = `blur(${out.blurPx.toFixed(2)}px)`;
   }
 
-  const sortedElements = [...scene.elements].sort((a, b) => a.zIndex - b.zIndex);
+  const camera = evaluated && scene.cameraMotion?.enabled ? cameraAtTime(scene.cameraMotion, sceneLocalTime, scene.duration) : undefined;
+  const grade = evaluated ? gradeFilter(effectiveGrade(project.colorGrade, scene.colorGrade)) : 'none';
+  const cameraTransform = (c: NonNullable<typeof camera>) => `translate(${(50-c.x)*stageWidthPx*c.zoom/100}px, ${(50-c.y)*stageHeightPx*c.zoom/100}px) scale(${c.zoom})`;
+  const layerTransform = (el: CanvasElement, x: number, y: number) => {
+    if (!evaluated || (!camera && !el.layerLink)) return '';
+    const cx = (x + el.width/2)*stageWidthPx/100, cy = (y + el.height/2)*stageHeightPx/100;
+    const parts = [`translate(${-cx}px, ${-cy}px)`];
+    if (camera) {
+      const c = depthCamera(camera, layerDepthFactor(scene, el));
+      parts.push(`translate(${stageWidthPx/2}px, ${stageHeightPx/2}px) scale(${c.zoom}) translate(${-c.x*stageWidthPx/100}px, ${-c.y*stageHeightPx/100}px)`);
+    }
+    if (el.layerLink) for (const p of linkedTransforms(scene, el, sceneLocalTime, stageWidthPx, stageHeightPx, Math.min(stageWidthPx,stageHeightPx)/1080)) {
+      parts.push(`translate(${p.x}px, ${p.y}px) rotate(${p.rotation}rad) scale(${p.scale}) translate(${-p.anchorX}px, ${-p.anchorY}px)`);
+    }
+    parts.push(`translate(${cx}px, ${cy}px)`);
+    return parts.join(' ');
+  };
+
+  const sortedElements = useMemo(() => sortStageLayers(scene.elements), [scene.elements]);
+  const sortedPreviousElements = useMemo(() => previousScene ? sortStageLayers(previousScene.elements) : [], [previousScene?.elements]);
 
   return (
     <section
@@ -311,7 +384,7 @@ export function StageCanvas({
       className="flex-1 flex flex-col min-w-0 bg-[#0F1115] overflow-hidden"
     >
       {/* Compact Workspace Utility Bar */}
-      <div className="px-3 md:px-5 py-2.5 border-b border-[#252A36] bg-[#13161D] flex flex-wrap items-center justify-between gap-2 shrink-0">
+      {!exportSize && <div className="hidden lg:flex px-2 lg:px-5 py-1 lg:py-2.5 border-b border-[#252A36] bg-[#13161D] flex-col lg:flex-row lg:flex-wrap lg:items-center justify-between gap-1 lg:gap-2 shrink-0">
         <div className="flex items-center gap-2 min-w-0">
           <label htmlFor="project-title-input" className="sr-only">
             Project name
@@ -321,7 +394,7 @@ export function StageCanvas({
             type="text"
             value={projectName}
             onChange={(e) => onChangeProjectName(e.target.value)}
-            className="bg-transparent hover:bg-[#1B1F29] focus:bg-[#1B1F29] border border-transparent focus:border-[#FF5722] rounded-md px-2 py-1 text-sm font-medium text-[#F4F6F8] w-44 sm:w-56 truncate focus:outline-none transition-colors"
+            className="bg-transparent hover:bg-[#1B1F29] focus:bg-[#1B1F29] border border-transparent focus:border-[#FF5722] rounded-md px-2 py-1 text-sm font-medium text-[#F4F6F8] w-full lg:w-44 xl:w-56 min-h-[32px] truncate focus:outline-none transition-colors"
           />
           <span className="hidden sm:inline text-xs text-[#6B7486]" aria-hidden="true">
             ·
@@ -331,11 +404,11 @@ export function StageCanvas({
           </span>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-2 overflow-x-auto lg:flex-wrap lg:overflow-visible">
           <div
             role="group"
             aria-label="Video aspect ratio"
-            className="flex items-center bg-[#0F1115] border border-[#252A36] rounded-lg p-0.5"
+            className="shrink-0 flex items-center bg-[#0F1115] border border-[#252A36] rounded-lg p-0.5"
           >
             {ASPECT_OPTIONS.map((opt) => {
               const active = aspectRatio === opt.id;
@@ -357,13 +430,16 @@ export function StageCanvas({
             })}
           </div>
 
-          <div className="flex items-center gap-1">
+          <div className="shrink-0 flex items-center gap-1">
+            <button type="button" onClick={() => { if (exactPreview) { setExactPreview(false); if (autoCameraPreview) setLayoutOverride(true); } else { setExactPreview(true); } }} disabled={isPlaying && (cameraActive || composerActive || gradeActive)} aria-pressed={exactPreview} title="Preview using the Edit Layout renderer; switch off to edit layers" className={`px-2 py-2 rounded border text-[10px] ${exactPreview ? 'border-[#FF5722] text-[#FF6B3D]' : 'border-[#252A36] text-[#CBD5E1]'}`}>
+              {isPlaying && (cameraActive || composerActive || gradeActive) ? 'Render preview active' : exactPreview ? 'Edit layout' : 'Render preview'}
+            </button>
             <button
               type="button"
               onClick={onUndo}
               disabled={!canUndo}
               aria-label="Undo change"
-              className="min-w-[34px] min-h-[34px] rounded-lg border border-[#252A36] bg-[#181C24] hover:border-[#3A4356] disabled:opacity-40 disabled:cursor-not-allowed text-[#F4F6F8] flex items-center justify-center cursor-pointer transition-colors"
+              className="min-w-[42px] min-h-[42px] lg:min-w-[34px] lg:min-h-[34px] rounded-lg border border-[#252A36] bg-[#181C24] hover:border-[#3A4356] disabled:opacity-40 disabled:cursor-not-allowed text-[#F4F6F8] flex items-center justify-center cursor-pointer transition-colors"
             >
               <Undo2 className="w-4 h-4" />
             </button>
@@ -372,7 +448,7 @@ export function StageCanvas({
               onClick={onRedo}
               disabled={!canRedo}
               aria-label="Redo change"
-              className="min-w-[34px] min-h-[34px] rounded-lg border border-[#252A36] bg-[#181C24] hover:border-[#3A4356] disabled:opacity-40 disabled:cursor-not-allowed text-[#F4F6F8] flex items-center justify-center cursor-pointer transition-colors"
+              className="min-w-[42px] min-h-[42px] lg:min-w-[34px] lg:min-h-[34px] rounded-lg border border-[#252A36] bg-[#181C24] hover:border-[#3A4356] disabled:opacity-40 disabled:cursor-not-allowed text-[#F4F6F8] flex items-center justify-center cursor-pointer transition-colors"
             >
               <Redo2 className="w-4 h-4" />
             </button>
@@ -382,7 +458,7 @@ export function StageCanvas({
               aria-pressed={showCaptions}
               aria-label="Toggle video captions"
               title="Toggle captions"
-              className={`min-w-[34px] min-h-[34px] rounded-lg border flex items-center justify-center cursor-pointer transition-colors ${
+              className={`min-w-[42px] min-h-[42px] lg:min-w-[34px] lg:min-h-[34px] rounded-lg border flex items-center justify-center cursor-pointer transition-colors ${
                 showCaptions
                   ? 'border-[#FF5722]/70 bg-[#FF5722]/15 text-[#FF6B3D]'
                   : 'border-[#252A36] bg-[#181C24] text-[#9AA3B2] hover:text-[#F4F6F8]'
@@ -396,7 +472,7 @@ export function StageCanvas({
               aria-pressed={showGrid}
               aria-label="Toggle alignment grid"
               title="Toggle alignment grid"
-              className={`min-w-[34px] min-h-[34px] rounded-lg border flex items-center justify-center cursor-pointer transition-colors ${
+              className={`min-w-[42px] min-h-[42px] lg:min-w-[34px] lg:min-h-[34px] rounded-lg border flex items-center justify-center cursor-pointer transition-colors ${
                 showGrid
                   ? 'border-[#FF5722]/70 bg-[#FF5722]/15 text-[#FF6B3D]'
                   : 'border-[#252A36] bg-[#181C24] text-[#9AA3B2] hover:text-[#F4F6F8]'
@@ -410,7 +486,7 @@ export function StageCanvas({
               aria-pressed={showSafeZones}
               aria-label="Toggle social safe zone guides"
               title="Toggle social safe zones"
-              className={`min-w-[34px] min-h-[34px] rounded-lg border flex items-center justify-center cursor-pointer transition-colors ${
+              className={`min-w-[42px] min-h-[42px] lg:min-w-[34px] lg:min-h-[34px] rounded-lg border flex items-center justify-center cursor-pointer transition-colors ${
                 showSafeZones
                   ? 'border-[#FF5722]/70 bg-[#FF5722]/15 text-[#FF6B3D]'
                   : 'border-[#252A36] bg-[#181C24] text-[#9AA3B2] hover:text-[#F4F6F8]'
@@ -422,10 +498,12 @@ export function StageCanvas({
         </div>
       </div>
 
+      }
       {/* Stage Viewport Well */}
       <div
-        className="flex-1 min-h-[260px] flex items-center justify-center p-4 md:p-6 overflow-hidden relative"
+        className={exportSize ? "relative overflow-hidden" : "kc-mobile-stage-well flex-1 min-h-[160px] lg:min-h-[260px] flex items-center justify-center p-2 lg:p-6 overflow-hidden relative"}
         onClick={() => {
+          if (readOnly) return;
           onSelectElement(null);
           setInlineEditingId(null);
         }}
@@ -440,17 +518,18 @@ export function StageCanvas({
           onDragLeave={handleStageDragLeave}
           onDrop={handleStageDrop}
           style={{
-            ...stageAspectStyle,
+            ...(exportSize ? {width:exportSize.width,height:exportSize.height,flexShrink:0} : {...stageAspectStyle,"--kc-ratio":previewSize.width/previewSize.height}),
             backgroundColor: isInBridgeTransition ? '#07090D' : scene.backgroundColor,
             backgroundImage:
               !isInBridgeTransition && scene.backgroundType === 'gradient' && scene.backgroundGradient
                 ? scene.backgroundGradient
                 : undefined,
           }}
-          className={`relative rounded-xl overflow-hidden shadow-2xl shadow-black/50 border transition-colors select-none ${
+          className={exportSize ? "relative overflow-hidden select-none" : `kc-mobile-stage relative rounded-sm lg:rounded-xl overflow-hidden shadow-2xl shadow-black/50 border transition-colors select-none ${
             isDragOver ? 'border-[#FF5722] ring-2 ring-[#FF5722]/40' : 'border-[#2D3444]'
           }`}
         >
+          {/* Shared layout renderer: preview never covers it with an export canvas. */}
           {/* Outgoing Scene A Snapshot during Active Scene-Bridge Transition */}
           {isInBridgeTransition && previousScene && bridgeFrames && (
             <div
@@ -477,9 +556,8 @@ export function StageCanvas({
                   <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-black/45" />
                 </>
               )}
-              {previousScene.elements
-                .filter((el) => !el.hidden)
-                .sort((a, b) => a.zIndex - b.zIndex)
+              {sortedPreviousElements
+                .filter((el) => !el.hidden && clipVisible(el, previousScene.duration, previousScene.duration))
                 .map((el) => (
                   <div
                     key={el.id}
@@ -493,30 +571,9 @@ export function StageCanvas({
                     }}
                     className="absolute overflow-hidden"
                   >
-                    {el.type === 'image' && el.imageUrl ? (
-                      <img
-                        src={el.imageUrl}
-                        alt=""
-                        referrerPolicy="no-referrer"
-                        className="w-full h-full object-cover rounded-xl"
-                      />
-                    ) : el.text ? (
-                      <div
-                        style={{
-                          color: el.color,
-                          backgroundColor: el.bgColor,
-                          fontSize: `${Math.max(10, el.fontSize * textScale)}px`,
-                        }}
-                        className="w-full h-full px-2 py-1 rounded-lg font-display font-bold leading-tight truncate"
-                      >
-                        {el.text}
-                      </div>
-                    ) : (
-                      <div
-                        style={{ backgroundColor: el.bgColor || `${el.color}33` }}
-                        className="w-full h-full rounded-xl border border-white/10"
-                      />
-                    )}
+                    <div className={layerFontCss(el) ? "kinocraft-layer-font contents" : "contents"} style={layerFontCss(el) ? {"--layer-font-family":layerFontCss(el)} as React.CSSProperties : undefined}>
+                      <StageElementRenderer el={el} graphicTime={Math.max(0,previousScene.duration-clipWindow(el,previousScene.duration).start-el.delay)} displayText={el.text??''} textScale={textScale} isEditing={false} onFinishEdit={()=>{}} />
+                    </div>
                   </div>
                 ))}
             </div>
@@ -536,8 +593,10 @@ export function StageCanvas({
                   }
                 : {}),
               ...sceneTransitionStyle,
+              filter: [sceneTransitionStyle.filter, grade === "none" ? undefined : grade].filter(Boolean).join(" ") || undefined,
             }}
           >
+            {camera && <div aria-hidden="true" className="absolute inset-0 pointer-events-none" style={{backgroundColor:scene.backgroundColor, backgroundImage:scene.backgroundType==='gradient'?scene.backgroundGradient:undefined,transform:cameraTransform(camera)}} />}
             {scene.backgroundType === 'image' && scene.backgroundImage && (
               <>
                 <img
@@ -545,6 +604,7 @@ export function StageCanvas({
                   alt=""
                   referrerPolicy="no-referrer"
                   className="absolute inset-0 w-full h-full object-cover pointer-events-none"
+                  style={camera ? {transform:cameraTransform(camera)} : undefined}
                 />
                 <div
                   aria-hidden="true"
@@ -553,53 +613,50 @@ export function StageCanvas({
               </>
             )}
             {sortedElements
-              .filter((el) => !el.hidden)
-              .map((el) => {
-                const isSelected = selectedElementId === el.id && !isPlaying;
-                const anim = isPlaying
-                  ? computeElementAnimationState(el, sceneLocalTime, scene.duration)
-                  : {
-                      opacity: el.opacity,
-                      translateX: 0,
-                      translateY: 0,
-                      scale: 1,
-                      rotationDelta: 0,
-                      blurPx: 0,
-                    };
+              .filter((el) => !el.hidden && (!evaluated || clipVisible(el, sceneLocalTime, scene.duration)))
+              .map((sourceElement) => {
+                const el = !readOnly && dragDraft?.sceneId === scene.id && dragDraft.elementId === sourceElement.id ? {...sourceElement,...dragDraft.patch} : sourceElement;
+                const isSelected = selectedElementId === el.id && !readOnly;
+                const window = clipWindow(el, scene.duration);
+                const clipTime = Math.max(0, sceneLocalTime - window.start);
+                const pose = evaluated && (!isSelected || strictTimingPreview || isPlaying) && !layoutOverride ? motionPose(el, clipTime, window.end - window.start) : {x:el.x,y:el.y,rotation:el.rotation??0,opacity:el.opacity,scale:1};
+                const anim = evaluated && (!isSelected || strictTimingPreview || isPlaying)
+                  ? computeElementAnimationState({...el, opacity:pose.opacity}, clipTime, window.end - window.start)
+                  : { opacity: el.opacity, translateX: 0, translateY: 0, scale: 1, rotationDelta: 0, blurPx: 0, visibleTextLength: undefined };
 
                 const rawText = el.text ?? '';
                 const displayText =
-                  isPlaying && anim.visibleTextLength !== undefined
+                  anim.visibleTextLength !== undefined
                     ? rawText.slice(0, anim.visibleTextLength)
                     : rawText;
 
-                const rot = (el.rotation ?? 0) + anim.rotationDelta;
+                const rot = pose.rotation + anim.rotationDelta;
 
                 return (
                   <div
                     key={el.id}
                     data-testid={`stage-element-${el.id}`}
-                    role="button"
-                    tabIndex={0}
+                    role={readOnly ? undefined : "button"}
+                    tabIndex={readOnly ? -1 : 0}
                     aria-label={`${el.label}: ${el.text || el.type}`}
                     onClick={(e) => {
                       e.stopPropagation();
-                      onSelectElement(el.id);
+                      if (!readOnly) onSelectElement(el.id);
                     }}
                     onDoubleClick={(e) => {
                       e.stopPropagation();
                       if (
-                        !el.locked &&
+                        !readOnly && !el.locked &&
                         el.type !== 'image' &&
                         el.type !== 'shape' &&
                         el.type !== 'graphic-shape' &&
-                        el.type !== 'pattern-visual'
+                        el.type !== 'pattern-visual' && el.type !== 'animated-graphic'
                       ) {
                         setInlineEditingId(el.id);
                       }
                     }}
                     onKeyDown={(e) => {
-                      if (e.key === 'Delete' || e.key === 'Backspace') {
+                      if (!readOnly && (e.key === 'Delete' || e.key === 'Backspace')) {
                         if (inlineEditingId !== el.id && !el.locked) {
                           e.preventDefault();
                           onDeleteElement(el.id);
@@ -608,36 +665,41 @@ export function StageCanvas({
                     }}
                     onPointerDown={(e) => handleElementPointerDown(e, el, 'move')}
                     onPointerMove={handleElementPointerMove}
-                    onPointerUp={handleElementPointerUp}
+                    onPointerUp={e => finishElementPointer(e, true)}
+                     onPointerCancel={e => finishElementPointer(e, false)}
+                     onLostPointerCapture={e => finishElementPointer(e, false)}
                     style={{
-                      left: `${el.x}%`,
-                      top: `${el.y}%`,
+                      left: `${pose.x}%`,
+                      top: `${pose.y}%`,
                       width: `${el.width}%`,
                       height: `${el.height}%`,
                       zIndex: el.zIndex,
                       opacity: anim.opacity,
                       filter: anim.blurPx > 0.2 ? `blur(${anim.blurPx.toFixed(1)}px)` : undefined,
-                      transform: `translate3d(${anim.translateX}px, ${anim.translateY}px, 0) rotate(${rot}deg) scale(${anim.scale})`,
+                      transform: `${layerTransform(el, pose.x, pose.y)} translate3d(${anim.translateX}px, ${anim.translateY}px, 0) rotate(${rot}deg) scale(${anim.scale * pose.scale})`,
                       touchAction: 'none',
                     }}
                     className={`absolute rounded-lg transition-shadow ${
-                      el.locked ? 'cursor-default' : 'cursor-grab active:cursor-grabbing'
+                      readOnly || el.locked ? 'cursor-default' : 'cursor-grab active:cursor-grabbing'
                     } ${
                       isSelected
                         ? 'ring-2 ring-[#FF5722] ring-offset-1 ring-offset-[#0F1115]'
-                        : 'hover:ring-1 hover:ring-white/35'
+                        : readOnly ? '' : 'hover:ring-1 hover:ring-white/35'
                     }`}
                   >
-                    <StageElementRenderer
+                    <div className={layerFontCss(el) ? "kinocraft-layer-font contents" : "contents"} style={layerFontCss(el) ? { "--layer-font-family": layerFontCss(el) } as React.CSSProperties : undefined}>
+                    {evaluated && (!isSelected || strictTimingPreview || isPlaying) && (readOnly || inlineEditingId !== el.id) && (el.type==='heading'||el.type==='body') && normalizeTypeMotion(el.typeMotion) ? <TypeMotionCanvas element={el} time={clipTime-Math.max(0,el.delay??0)} unit={Math.min(stageWidthPx,stageWidthPx*previewSize.height/previewSize.width)/1080} /> : <StageElementRenderer
                       el={el}
+                      graphicTime={Math.max(0, clipTime - el.delay)}
                       displayText={displayText}
                       textScale={textScale}
-                      isEditing={inlineEditingId === el.id}
+                      isEditing={!readOnly && inlineEditingId === el.id}
                       onFinishEdit={(nextText) => {
                         onUpdateElement(el.id, { text: nextText }, true);
                         setInlineEditingId(null);
                       }}
-                    />
+                    />}
+                    </div>
 
                     {isSelected && (
                       <>
@@ -670,7 +732,9 @@ export function StageCanvas({
                               tabIndex={0}
                               onPointerDown={(e) => handleElementPointerDown(e, el, 'resize')}
                               onPointerMove={handleElementPointerMove}
-                              onPointerUp={handleElementPointerUp}
+                              onPointerUp={e => finishElementPointer(e, true)}
+                     onPointerCancel={e => finishElementPointer(e, false)}
+                     onLostPointerCapture={e => finishElementPointer(e, false)}
                               className="absolute -bottom-1.5 -right-1.5 w-3.5 h-3.5 rounded-sm bg-[#FF5722] border-2 border-white cursor-nwse-resize z-20"
                             />
                           </>
@@ -690,7 +754,7 @@ export function StageCanvas({
             />
           )}
 
-          {showGrid && (
+          {!readOnly && showGrid && (
             <div aria-hidden="true" className="absolute inset-0 pointer-events-none z-35">
               <div className="absolute inset-y-0 left-1/3 w-px bg-white/15" />
               <div className="absolute inset-y-0 left-2/3 w-px bg-white/15" />
@@ -701,32 +765,33 @@ export function StageCanvas({
             </div>
           )}
 
-          {showCaptions && timedCaption?.text.trim() && (
+          {showCaptions && (captionRowsMatch ? Boolean(rowCaption?.text.trim()) : Boolean(scene.caption.trim()) && (!scene.captionWindow || (sceneLocalTime >= sceneCaptionTiming(scene).start && sceneLocalTime < sceneCaptionTiming(scene).end))) && (
             <CaptionRenderer
-              caption={timedCaption.text}
-              sceneDuration={timedCaption.duration}
-              localTime={timedCaption.time}
+              caption={rowCaption ? rowCaption.text : scene.caption}
+              sceneId={scene.id}
+              sceneDuration={rowCaption ? rowCaption.duration : sceneCaptionTiming(scene).duration}
+              localTime={rowCaption ? rowCaption.time : scene.captionWindow ? sceneLocalTime - sceneCaptionTiming(scene).start : (evaluated || captionStyle.lyricMotion) ? sceneLocalTime : Math.min(scene.duration * 0.32, Math.max(0.25, sceneLocalTime))}
               styleConfig={captionStyle}
-              manualHighlights={timedCaption.highlights}
+              manualHighlights={rowCaption ? rowCaption.highlights : scene.captionHighlightedWords}
               stageWidthPx={stageWidthPx}
               isPlaying={isPlaying}
             />
           )}
 
-          {snapGuides.x && (
+          {!readOnly && snapGuides.x && (
             <div
               aria-hidden="true"
               className="absolute top-0 bottom-0 left-1/2 w-px bg-[#FF5722] pointer-events-none z-40"
             />
           )}
-          {snapGuides.y && (
+          {!readOnly && snapGuides.y && (
             <div
               aria-hidden="true"
               className="absolute left-0 right-0 top-1/2 h-px bg-[#FF5722] pointer-events-none z-40"
             />
           )}
 
-          {showSafeZones && (
+          {!readOnly && showSafeZones && (
             <div aria-hidden="true" className="absolute inset-0 pointer-events-none z-40">
               <div className="absolute inset-x-[8%] top-[10%] bottom-[18%] border border-dashed border-[#FF5722]/75 rounded-md" />
               <span className="absolute top-[11%] left-[10%] text-[10px] font-mono text-[#FF6B3D] bg-[#0F1115]/80 px-1.5 py-0.5 rounded">
@@ -735,7 +800,7 @@ export function StageCanvas({
             </div>
           )}
 
-          {isDragOver && (
+          {!readOnly && isDragOver && (
             <div className="absolute inset-0 bg-[#FF5722]/10 flex items-center justify-center pointer-events-none z-50">
               <span className="px-3 py-1.5 rounded-lg bg-[#0F1115]/90 border border-[#FF5722] text-xs font-medium text-white">
                 Drop asset on canvas
@@ -744,21 +809,40 @@ export function StageCanvas({
           )}
         </div>
       </div>
+      {!exportSize&&<div className="lg:hidden shrink-0 h-12 flex items-center justify-between px-3 gap-2 bg-[#101216] border-t border-white/5">
+        <select aria-label="Mobile video aspect ratio" value={aspectRatio} onChange={e=>onChangeAspectRatio(e.target.value as AspectRatio)} className="h-10 px-2 bg-[#1A1D23] rounded-lg border border-white/10 text-xs font-medium">{ASPECT_OPTIONS.map(opt=><option key={opt.id} value={opt.id}>{opt.label}</option>)}</select>
+        <div className="flex items-center gap-1">
+          <button type="button" aria-label="Undo mobile change" onClick={onUndo} disabled={!canUndo} className="w-10 h-10 grid place-items-center rounded-lg disabled:opacity-25 active:bg-white/10"><Undo2 className="w-5 h-5"/></button>
+          <button type="button" aria-label="Redo mobile change" onClick={onRedo} disabled={!canRedo} className="w-10 h-10 grid place-items-center rounded-lg disabled:opacity-25 active:bg-white/10"><Redo2 className="w-5 h-5"/></button>
+        </div>
+        <button type="button" aria-label="Preview settings" onClick={()=>stageSettings.current?.showModal()} className="h-10 px-2 text-xs text-[#CBD5E1] flex gap-1.5 items-center rounded-lg active:bg-white/10"><Grid3X3 className="w-4 h-4"/>View</button>
+        <dialog ref={stageSettings} className="m-auto w-[min(340px,calc(100%_-_24px))] rounded-2xl border border-white/15 bg-[#191D24] text-white p-4 backdrop:bg-black/70">
+          <div className="flex items-center justify-between mb-3"><h2 className="font-semibold">Preview settings</h2><button type="button" className="min-h-11 px-3 text-sm" onClick={()=>stageSettings.current?.close()}>Done</button></div>
+          <div className="grid gap-2">
+            <button type="button" disabled={isPlaying&&(cameraActive||composerActive||gradeActive)} aria-pressed={exactPreview} onClick={()=>{if(exactPreview){setExactPreview(false);if(autoCameraPreview)setLayoutOverride(true);}else setExactPreview(true);}} className="min-h-11 text-left px-3 rounded-lg bg-white/5">Render preview: {exactPreview?'On':'Off'}</button>
+            <button type="button" aria-pressed={showCaptions} onClick={onToggleCaptions} className="min-h-11 text-left px-3 rounded-lg bg-white/5">Captions: {showCaptions?'On':'Off'}</button>
+            <button type="button" aria-pressed={showGrid} onClick={()=>setShowGrid(v=>!v)} className="min-h-11 text-left px-3 rounded-lg bg-white/5">Alignment grid: {showGrid?'On':'Off'}</button>
+            <button type="button" aria-pressed={showSafeZones} onClick={()=>setShowSafeZones(v=>!v)} className="min-h-11 text-left px-3 rounded-lg bg-white/5">Safe zones: {showSafeZones?'On':'Off'}</button>
+          </div>
+        </dialog>
+      </div>}
     </section>
   );
 }
 
 interface StageElementRendererProps {
   el: CanvasElement;
+  graphicTime: number;
   displayText: string;
   textScale: number;
   isEditing: boolean;
   onFinishEdit: (nextText: string) => void;
 }
 
-function StageElementRenderer({
+const StageElementRenderer = React.memo(function StageElementRenderer({
   el,
   displayText,
+  graphicTime,
   textScale,
   isEditing,
   onFinishEdit,
@@ -1174,6 +1258,7 @@ function StageElementRenderer({
       );
 
     case 'image':
+      if(el.vectorForge) return <img src={vectorUrl(el.vectorForge)} alt={el.label} className="w-full h-full object-contain pointer-events-none"/>;
       if(el.diagram&&el.imageUrl) return <img src={el.imageUrl} alt={el.label} className="w-full h-full object-contain pointer-events-none" />;
       return (
         <div className="w-full h-full rounded-xl overflow-hidden border border-white/12 bg-[#1B1F29]">
@@ -1457,6 +1542,8 @@ function StageElementRenderer({
       );
     }
 
+    case 'animated-graphic':
+      return <AnimatedGraphicCanvas graphic={el} time={graphicTime} />;
     case 'pattern-visual':
       return (
         <div className="w-full h-full rounded-xl overflow-hidden border border-white/12">
@@ -1503,4 +1590,4 @@ function StageElementRenderer({
         </div>
       );
   }
-}
+}, sameLayerVisual);

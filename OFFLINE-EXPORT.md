@@ -1,0 +1,12 @@
+# Offline export reliability upgrade
+
+Base: Kinocraft-Stability-Update.zip. The existing Inspector, optional timeline, classic workspace, scene renderer and real-time WebM exporter are retained. Export now defaults to offline MP4; offline WebM and the original real-time WebM remain selectable. Existing resolution, FPS, platform preset, caption and cover options remain. Output settings are locked during a render so the result cannot be mislabeled.
+
+## Windows installation
+Install FFmpeg (including ffprobe) once: `winget install --id Gyan.FFmpeg --exact`. Reopen PowerShell, check `ffmpeg -version` and `ffprobe -version`, then `npm install` and `npm run dev`. Open the local server on localhost or 127.0.0.1. No new npm dependencies. Optional environment variables KINOCRAFT_FFMPEG and KINOCRAFT_FFPROBE point to custom executables.
+
+## Architecture
+The browser renders numbered PNG frames with the existing shared Canvas renderer at i/fps and sends each in order to a local FFmpeg process. OfflineAudioContext mixes narration, custom/library background music and Foley with sample-based scheduling before encoding. The server checks frame order and dimensions; FFprobe verifies packet count, dimensions, rate, audio presence and duration before output. Encoding uses software H.264/AAC for MP4 and VP9/Opus for WebM. Audio is rounded to the video frame grid; codec padding may differ by a few milliseconds. Temporary files are removed on completion/cancellation and stale sessions expire. Localhost-only export API, one active job. FFmpeg binary is not bundled.
+
+## Limits / validation
+Up to 30 minutes at existing 720p/1080p and 24/30/60 fps. Software encoding and PNG transfer may be slow; audio mix and final download require memory proportional to duration and output size. Browser must remain running; background throttling can slow processing but does not determine timestamps. Cancellation during offline audio rendering may wait until that stage completes. The original real-time mode retains its inherent real-time limitations. Full React/Express app integration, Windows-specific environment and large-project export were not verified here. See OFFLINE-EXPORT-TESTS.txt and OFFLINE-EXPORT-REGRESSION.txt. Run `node --test offlineEncoder.test.mjs` for real encoder tests; `npm test`, `npm run lint`, `npm run build` once npm dependencies installed. The included regression results cover 95 selected tests; custom asset storage, smart director and catalog tests were excluded.

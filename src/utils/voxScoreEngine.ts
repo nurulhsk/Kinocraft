@@ -1,3 +1,7 @@
+import { sampleNarrationPeak, boundedEnvelopeCount, validEnvelopeMarkers } from './narrationEnvelope';
+import {planMusicContinuity,musicContinuityGain,type MusicDirectionPoint} from './pulseMusicContinuity';
+import { loopDrift } from './unifiedSync';
+import { sceneDurationSec } from './subtitles';
 import type {
   AudioTrack,
   BackgroundMusicConfig,
@@ -134,6 +138,7 @@ export function applyVoxScoreProfile(
 }
 
 export interface VoiceEnvelopeData {
+  musicDirection?: MusicDirectionPoint[];
   source: 'voiceover' | 'caption-cadence';
   durationSec: number;
   samples: number[];
@@ -152,32 +157,23 @@ export function extractVoiceEnvelopeCurve(
   scenes: Scene[],
   sampleCount = 96
 ): VoiceEnvelopeData {
-  const count = Math.max(16, sampleCount);
+  const count = boundedEnvelopeCount(sampleCount);
   const timelineDuration = Math.max(1, getTotalDuration(scenes));
 
-  if (voiceover && voiceover.waveform.length > 0 && voiceover.durationSec > 0) {
+  if (voiceover && voiceover.waveform?.length > 0 && Number.isFinite(voiceover.durationSec) && voiceover.durationSec > 0) {
     const src = voiceover.waveform;
     const samples: number[] = [];
     for (let i = 0; i < count; i++) {
       const timeSec = (i / Math.max(1, count - 1)) * timelineDuration;
-      if (timeSec > voiceover.durationSec) {
-        samples.push(0.04);
-        continue;
-      }
-      const norm = timeSec / voiceover.durationSec;
-      const exactIdx = norm * (src.length - 1);
-      const lo = Math.floor(exactIdx);
-      const hi = Math.min(src.length - 1, lo + 1);
-      const frac = exactIdx - lo;
-      const val = src[lo] * (1 - frac) + src[hi] * frac;
-      samples.push(Math.max(0, Math.min(1, Number(val.toFixed(4)))));
+      samples.push(Number(sampleNarrationPeak(src,voiceover.durationSec,timeSec).toFixed(4)));
     }
     return {
+      musicDirection: planMusicContinuity(scenes),
       source: 'voiceover',
       durationSec: timelineDuration,
       samples,
-      pauseTimes: voiceover.pauseTimes,
-      beatTimes: voiceover.beatTimes,
+      pauseTimes: validEnvelopeMarkers(voiceover.pauseTimes,Math.min(timelineDuration,voiceover.durationSec)),
+      beatTimes: validEnvelopeMarkers(voiceover.beatTimes,Math.min(timelineDuration,voiceover.durationSec)),
     };
   }
 
@@ -189,7 +185,7 @@ export function extractVoiceEnvelopeCurve(
   let cursor = 0;
   const sceneSpans = scenes.map((s) => {
     const start = cursor;
-    const dur = Math.max(0.5, s.duration);
+    const dur = sceneDurationSec(s);
     cursor += dur;
     return { start, end: cursor, dur, words: s.caption.trim().split(/\s+/).filter(Boolean).length };
   });
@@ -206,7 +202,7 @@ export function extractVoiceEnvelopeCurve(
 
   for (let i = 0; i < count; i++) {
     const timeSec = (i / Math.max(1, count - 1)) * timelineDuration;
-    const span = sceneSpans.find((s) => timeSec >= s.start && timeSec <= s.end) ?? sceneSpans[0];
+    const span = sceneSpans.find((s) => timeSec >= s.start && timeSec <= s.end);
     if (!span || span.words === 0) {
       samples.push(0.06);
       continue;
@@ -222,6 +218,7 @@ export function extractVoiceEnvelopeCurve(
   }
 
   return {
+    musicDirection: planMusicContinuity(scenes),
     source: 'caption-cadence',
     durationSec: timelineDuration,
     samples,
@@ -394,7 +391,7 @@ export function computeVoxScoreReactionAtTime(params: {
     voiceActivity: Number(voiceActivity.toFixed(3)),
     isPauseBloom,
     isBeatAccent,
-    targetGain,
+    targetGain: config.narrativeContinuity && config.source === 'library' ? targetGain * musicContinuityGain(envelope.musicDirection,t) : targetGain,
     duckReductionDb,
     vocalPocketCutDb,
     lowpassHz: Math.max(2200, Math.min(16000, lowpassHz)),
@@ -423,7 +420,7 @@ export function computeVoxScoreTimelineCurve(
   envelope: VoiceEnvelopeData;
   points: VoxScoreCurvePoint[];
 } {
-  const count = Math.max(16, sampleCount);
+  const count = boundedEnvelopeCount(sampleCount);
   const totalDuration = Math.max(1, getTotalDuration(scenes));
   const envelope = extractVoiceEnvelopeCurve(voiceover, scenes, count);
   const points: VoxScoreCurvePoint[] = [];
@@ -457,14 +454,19 @@ export function computeVoxScoreTimelineCurve(
  *     -> Master Reactive Gain
  *     -> Soft Dynamics Compressor -> Destination
  */
-class VoxScoreAudioEngine {
-  private ctx: AudioContext | null = null;
+export class VoxScoreAudioEngine {
+  constructor(private readonly exportContext?: AudioContext | OfflineAudioContext, private readonly output?: AudioNode) {}
+  private ctx: AudioContext | OfflineAudioContext | null = null;
   private busInput: GainNode | null = null;
   private toneFilter: BiquadFilterNode | null = null;
   private vocalPocketFilter: BiquadFilterNode | null = null;
   private masterGain: GainNode | null = null;
   private compressor: DynamicsCompressorNode | null = null;
 
+  private clockStep: ((time?: number) => void) | null = null;
+  private clockStepSeconds = 0;
+  private lastClockStep = -1;
+  private libraryBus: GainNode | null = null;
   private synthTimer: number | null = null;
   private step = 0;
   private activeMode: 'none' | 'library' | 'custom' = 'none';
@@ -487,7 +489,7 @@ class VoxScoreAudioEngine {
     phase: 'steady',
   };
 
-  private ensureGraph(): AudioContext | null {
+  private ensureGraph(): AudioContext | OfflineAudioContext | null {
     if (typeof window === 'undefined') return null;
     const AudioCtx =
       window.AudioContext ||
@@ -495,7 +497,7 @@ class VoxScoreAudioEngine {
     if (!AudioCtx) return null;
 
     if (!this.ctx) {
-      this.ctx = new AudioCtx();
+      this.ctx = this.exportContext ?? new AudioCtx();
       this.busInput = this.ctx.createGain();
       this.busInput.gain.value = 1;
 
@@ -523,10 +525,10 @@ class VoxScoreAudioEngine {
       this.toneFilter.connect(this.vocalPocketFilter);
       this.vocalPocketFilter.connect(this.masterGain);
       this.masterGain.connect(this.compressor);
-      this.compressor.connect(this.ctx.destination);
+      this.compressor.connect(this.output ?? this.ctx.destination);
     }
 
-    if (this.ctx.state === 'suspended') {
+    if (this.ctx instanceof AudioCtx && this.ctx.state === 'suspended') {
       void this.ctx.resume().catch(() => {});
     }
     return this.ctx;
@@ -534,7 +536,10 @@ class VoxScoreAudioEngine {
 
   public startLibraryTrack(
     track: AudioTrack,
-    initialReaction?: VoxScoreReactionState
+    initialReaction?: VoxScoreReactionState,
+    startTimeSec = 0,
+    offline?: { duration: number; reaction: (time: number) => VoxScoreReactionState; offset?: number },
+    projectClock = false
   ): void {
     this.stop();
     const ctx = this.ensureGraph();
@@ -542,7 +547,7 @@ class VoxScoreAudioEngine {
 
     this.activeMode = 'library';
     this.activeTrack = track;
-    this.step = 0;
+    this.step = Math.floor(startTimeSec / Math.max(0.15, 30 / track.bpm));
 
     if (initialReaction) {
       this.updateReaction(initialReaction, true);
@@ -551,9 +556,10 @@ class VoxScoreAudioEngine {
     // 8th-note studio pulse derived from track BPM
     const stepMs = Math.max(150, Math.round((60 / track.bpm) * 500));
 
-    const playStep = () => {
+    if (projectClock) { this.libraryBus = ctx.createGain(); this.libraryBus.connect(this.busInput); }
+    const playStep = (scheduledTime?: number) => {
       if (!this.ctx || !this.busInput || this.activeMode !== 'library' || !this.activeTrack) return;
-      const now = this.ctx.currentTime;
+      const now = scheduledTime ?? this.ctx.currentTime;
       const dur = stepMs / 1000;
       const notes = this.activeTrack.notes;
       const noteFreq = notes[this.step % notes.length];
@@ -573,7 +579,7 @@ class VoxScoreAudioEngine {
         g.gain.linearRampToValueAtTime(peak, now + 0.02);
         g.gain.exponentialRampToValueAtTime(0.0008, now + dur * 1.8);
         osc.connect(g);
-        g.connect(this.busInput);
+        g.connect(this.libraryBus ?? this.busInput);
         osc.start(now);
         osc.stop(now + dur * 1.85);
       }
@@ -593,7 +599,7 @@ class VoxScoreAudioEngine {
           g.gain.linearRampToValueAtTime(peak, now + dur * 0.6);
           g.gain.exponentialRampToValueAtTime(0.0006, now + dur * 3.8);
           osc.connect(g);
-          g.connect(this.busInput);
+          g.connect(this.libraryBus ?? this.busInput);
           osc.start(now);
           osc.stop(now + dur * 3.9);
         });
@@ -610,7 +616,7 @@ class VoxScoreAudioEngine {
         g.gain.exponentialRampToValueAtTime(Math.max(0.002, peak), now + 0.018);
         g.gain.exponentialRampToValueAtTime(0.0006, now + dur * 0.88);
         osc.connect(g);
-        g.connect(this.busInput);
+        g.connect(this.libraryBus ?? this.busInput);
         osc.start(now);
         osc.stop(now + dur * 0.92);
       }
@@ -627,14 +633,39 @@ class VoxScoreAudioEngine {
         kg.gain.setValueAtTime(Math.max(0.002, peak), now);
         kg.gain.exponentialRampToValueAtTime(0.0006, now + 0.11);
         kick.connect(kg);
-        kg.connect(this.busInput);
+        kg.connect(this.libraryBus ?? this.busInput);
         kick.start(now);
         kick.stop(now + 0.12);
       }
     };
 
-    playStep();
-    this.synthTimer = window.setInterval(playStep, stepMs);
+    if (offline) {
+      const offset = offline.offset ?? 0;
+      const stepSec = stepMs / 1000;
+      const first = Math.ceil(offset / stepSec - 1e-9);
+      this.step = first;
+      for (let i = first; i * stepSec < offset + offline.duration; i++) {
+        const t = i * stepSec;
+        this.currentReaction = offline.reaction(t);
+        playStep(Math.max(0,t-offset));
+      }
+    } else if (projectClock) {
+      this.clockStep = playStep; this.clockStepSeconds = stepMs / 1000; this.lastClockStep = -1;
+    } else {
+      playStep();
+      this.synthTimer = window.setInterval(() => playStep(), stepMs);
+    }
+  }
+
+  public startBuffer(buffer: AudioBuffer, reaction: VoxScoreReactionState, offset = 0): AudioBufferSourceNode {
+    this.stop();
+    const ctx = this.ensureGraph();
+    if (!ctx || !this.busInput) throw new Error('Music audio graph unavailable');
+    this.activeMode = 'custom';
+    this.updateReaction(reaction, true);
+    const source = ctx.createBufferSource();
+    source.buffer = buffer; source.loop = true; source.connect(this.busInput); source.start(0,offset % buffer.duration);
+    return source;
   }
 
   public startCustomAudio(
@@ -646,6 +677,7 @@ class VoxScoreAudioEngine {
     const ctx = this.ensureGraph();
     if (!ctx || !this.busInput) return;
 
+    if (!('createMediaElementSource' in ctx)) throw new Error('Live music requires a real-time audio context');
     this.activeMode = 'custom';
     if (!this.customAudioEl || this.customUrl !== url) {
       if (this.customAudioEl) {
@@ -685,23 +717,40 @@ class VoxScoreAudioEngine {
    * Smoothly modulates master gain, 2.2 kHz vocal-pocket EQ cut, and lowpass filter
    * in real time with zero audio clicks.
    */
-  public updateReaction(reaction: VoxScoreReactionState, immediate = false): void {
+  public updateReaction(reaction: VoxScoreReactionState, immediate = false, scheduledTime?: number): void {
     this.currentReaction = reaction;
     if (!this.ctx || !this.masterGain || !this.vocalPocketFilter || !this.toneFilter) return;
 
-    const now = this.ctx.currentTime;
+    const now = scheduledTime ?? this.ctx.currentTime;
     const tc = immediate ? 0.015 : reaction.phase === 'speech-duck' ? 0.045 : 0.12;
     const gainValue =
       this.activeMode === 'custom'
-        ? Math.max(0.0001, reaction.targetGain)
-        : Math.max(0.0001, reaction.targetGain * 0.62);
+        ? (Number.isFinite(reaction.targetGain)?Math.max(0,Math.min(1,reaction.targetGain)):0)
+        : (Number.isFinite(reaction.targetGain)?Math.max(0,Math.min(1,reaction.targetGain))*0.62:0);
 
     this.masterGain.gain.setTargetAtTime(gainValue, now, tc);
     this.vocalPocketFilter.gain.setTargetAtTime(reaction.vocalPocketCutDb, now, tc);
     this.toneFilter.frequency.setTargetAtTime(reaction.lowpassHz, now, tc);
   }
 
+  /** Editor transport only; audition and offline synthesis retain their existing paths. */
+  public syncProjectTime(time: number): void {
+    if (this.clockStep && this.clockStepSeconds > 0) {
+      const step = Math.floor(time / this.clockStepSeconds);
+      if (step !== this.lastClockStep) { this.step = step; this.lastClockStep = step; this.clockStep(); }
+    }
+    const el = this.customAudioEl;
+    if (this.activeMode !== 'custom' || !el || !Number.isFinite(el.duration) || el.duration <= 0 || el.seeking) return;
+    const target = time % el.duration;
+    const drift = loopDrift(el.currentTime, target, el.duration);
+    if (Math.abs(drift) > .08) { try { el.currentTime = target; } catch { return; } el.playbackRate = 1; }
+    else el.playbackRate = Math.abs(drift) > .02 ? Math.max(.97, Math.min(1.03, 1 + drift * .4)) : 1;
+  }
+
   public stop(): void {
+    this.clockStep = null;
+    this.libraryBus?.disconnect(); this.libraryBus = null;
+    if (this.customAudioEl) this.customAudioEl.playbackRate = 1;
     if (this.synthTimer !== null) {
       window.clearInterval(this.synthTimer);
       this.synthTimer = null;

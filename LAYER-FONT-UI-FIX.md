@@ -1,0 +1,1 @@
+Layer font UI correction: Font Family is visible only on heading and body layers. The single selector contains original font, built-in fonts and all active saved custom fonts. Custom font management remains in Caption Studio. Existing font overrides on other layer types remain rendered for backward compatibility. No renderer or export changes.

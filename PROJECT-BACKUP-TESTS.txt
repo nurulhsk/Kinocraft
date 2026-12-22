@@ -1,0 +1,52 @@
+TAP version 13
+# Subtest: portable backup round trip creates separate identity and preserves project details
+ok 1 - portable backup round trip creates separate identity and preserves project details
+  ---
+  duration_ms: 5.59152
+  type: 'test'
+  ...
+# Subtest: shared blob media is embedded once and restored with same replacement URL
+ok 2 - shared blob media is embedded once and restored with same replacement URL
+  ---
+  duration_ms: 48.383946
+  type: 'test'
+  ...
+# Subtest: expired blob references block backup
+ok 3 - expired blob references block backup
+  ---
+  duration_ms: 1.416221
+  type: 'test'
+  ...
+# Subtest: missing manifest record blocks restore
+ok 4 - missing manifest record blocks restore
+  ---
+  duration_ms: 0.617555
+  type: 'test'
+  ...
+# Subtest: unsupported format and invalid scene rejected
+ok 5 - unsupported format and invalid scene rejected
+  ---
+  duration_ms: 0.304916
+  type: 'test'
+  ...
+# Subtest: remote references are reported and retained without network access
+ok 6 - remote references are reported and retained without network access
+  ---
+  duration_ms: 0.635261
+  type: 'test'
+  ...
+# Subtest: custom font references deduplicate
+ok 7 - custom font references deduplicate
+  ---
+  duration_ms: 0.130876
+  type: 'test'
+  ...
+1..7
+# tests 7
+# suites 0
+# pass 7
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 128.810499

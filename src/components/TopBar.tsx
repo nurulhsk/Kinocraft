@@ -1,4 +1,5 @@
-import { Clapperboard, FolderOpen, LayoutTemplate, Library, PenTool, Share2 } from 'lucide-react';
+import { memo } from 'react';
+import { ChevronLeft, Clapperboard, FolderOpen, LayoutTemplate, Library, PenTool, Share2 } from 'lucide-react';
 import type { StudioView } from '../types/studio';
 
 interface TopBarProps {
@@ -15,16 +16,17 @@ const NAV_ITEMS: Array<{ id: StudioView; label: string; icon: typeof Clapperboar
   { id: 'projects', label: 'Projects', icon: FolderOpen },
 ];
 
-export function TopBar({ activeView, onSelectView, onOpenExport, onOpenVectorForge }: TopBarProps) {
+function TopBarImpl({ activeView, onSelectView, onOpenExport, onOpenVectorForge }: TopBarProps) {
   return (
     <>
       {/* Desktop & Mobile Top App Bar — Strict 3-zone contract */}
-      <header className="sticky top-0 z-30 h-[52px] md:h-14 w-full bg-[#12151C]/95 backdrop-blur-md border-b border-[#252A36] px-4 md:px-6 flex items-center justify-between gap-8">
+      <header className={`${activeView==='editor'?'hidden lg:flex':'flex'} sticky top-0 z-30 shrink-0 min-h-[48px] lg:h-14 w-full bg-[#12151C]/95 backdrop-blur-md border-b border-[#252A36] px-3 md:px-6 items-center justify-between gap-2 lg:gap-8`}>
         {/* Zone 1: Single text element wordmark */}
+        {activeView==='editor'&&<button type="button" onClick={()=>onSelectView('projects')} className="lg:hidden min-h-[44px] flex items-center gap-1 text-sm text-[#CBD5E1]" aria-label="Back to projects"><ChevronLeft className="w-5 h-5"/>Projects</button>}
         <button
           type="button"
           onClick={() => onSelectView('editor')}
-          className="font-display text-lg font-bold tracking-tight text-[#F4F6F8] hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF5722] rounded"
+          className={`${activeView==='editor'?'hidden lg:block':'block'} font-display text-lg font-bold tracking-tight text-[#F4F6F8] hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF5722] rounded`}
         >
           KinoCraft
         </button>
@@ -32,7 +34,7 @@ export function TopBar({ activeView, onSelectView, onOpenExport, onOpenVectorFor
         {/* Zone 2: 4 concise single-line nav links (desktop) */}
         <nav
           aria-label="Primary Studio Navigation"
-          className="hidden md:flex items-center gap-7"
+          className={activeView==='editor'?"hidden lg:flex items-center gap-7":"hidden md:flex items-center gap-7"}
         >
           {NAV_ITEMS.map((item) => {
             const isActive = activeView === item.id;
@@ -77,7 +79,7 @@ export function TopBar({ activeView, onSelectView, onOpenExport, onOpenVectorFor
       </header>
 
       {/* Mobile Android Bottom Navigation Bar (56px height; 52 + 56 = 108px <= 15% of 844px) */}
-      <nav
+      {activeView!=='editor'&&<nav
         aria-label="Mobile Bottom Navigation"
         className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-14 bg-[#12151C]/95 backdrop-blur-md border-t border-[#252A36] grid grid-cols-4 items-center px-1"
       >
@@ -101,7 +103,9 @@ export function TopBar({ activeView, onSelectView, onOpenExport, onOpenVectorFor
             </button>
           );
         })}
-      </nav>
+      </nav>}
     </>
   );
 }
+
+export const TopBar = memo(TopBarImpl);

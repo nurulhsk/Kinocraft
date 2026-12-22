@@ -5,6 +5,7 @@ import {useMemo,useState} from 'react';
 import {compositeVectorExportGraphic,MAX_COMPOSITE_EXPORT_PATHS,selectedVectorExportGraphic} from '../utils/vectorSelectedExport';
 import type {VectorGraphic} from '../utils/vectorForge';
 import {createVectorSvgFile,type VectorExportFrame,type VectorExportOptions} from '../utils/vectorForgeSvgExport';
+import {createVectorPdf} from '../utils/vectorPdfExport';
 
 const field='rounded-md border border-white/20 bg-[#12151c] px-2 py-1.5 text-xs';
 const button='rounded-md border border-white/20 px-2 py-1.5 text-xs hover:bg-white/10 disabled:opacity-40';
@@ -92,6 +93,12 @@ export function VectorForgeSvgExportPanel({graphic,artboard,selectedPathIndex,di
     </div>
     <output className="block text-xs text-white/80" aria-label="SVG output size">{result.file.width} × {result.file.height} px</output>
     <a className={button+' inline-block'} href={result.url} download={result.file.filename}>Download configured SVG</a>
+    {result.artwork&&<button type="button" className={button} onClick={()=>{
+      const pdf=createVectorPdf(result.artwork!);
+      const url=URL.createObjectURL(new Blob([pdf.bytes as BlobPart],{type:'application/pdf'}));
+      const link=document.createElement('a');link.href=url;link.download='vector-forge.pdf';link.click();
+      setTimeout(()=>URL.revokeObjectURL(url),4000);
+    }}>Download PDF</button>}
     {result.artwork&&<VectorForgePngExportButton key={scope==='selected'?`selected-${selectedPathIndex}`:scope==='composite'?`composite-${chosen.join(',')}`:'whole'} graphic={result.artwork}
       options={settings}
       disabled={disabled}/>}

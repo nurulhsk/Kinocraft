@@ -1,0 +1,1007 @@
+TAP version 13
+# (node:160595) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:160595) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: original animated vector accepted
+ok 1 - original animated vector accepted
+  ---
+  duration_ms: 6.382414
+  type: 'test'
+  ...
+# Subtest: reject injected SVG and offstage motion
+ok 2 - reject injected SVG and offstage motion
+  ---
+  duration_ms: 0.57406
+  type: 'test'
+  ...
+# Subtest: reject overlapping text and unknown media
+ok 3 - reject overlapping text and unknown media
+  ---
+  duration_ms: 0.653572
+  type: 'test'
+  ...
+# Subtest: story plan must partition all windows exactly once
+ok 4 - story plan must partition all windows exactly once
+  ---
+  duration_ms: 0.425375
+  type: 'test'
+  ...
+# Subtest: director requires complete unique scenes and preserves caption
+ok 5 - director requires complete unique scenes and preserves caption
+  ---
+  duration_ms: 0.483331
+  type: 'test'
+  ...
+# Subtest: repairs malformed motion without replacing original illustration
+ok 6 - repairs malformed motion without replacing original illustration
+  ---
+  duration_ms: 1.539528
+  type: 'test'
+  ...
+# Subtest: invalid motion container does not destroy otherwise valid scene
+ok 7 - invalid motion container does not destroy otherwise valid scene
+  ---
+  duration_ms: 0.167138
+  type: 'test'
+  ...
+# Subtest: repair preserves valid motion and rejects unsafe geometry separately
+ok 8 - repair preserves valid motion and rejects unsafe geometry separately
+  ---
+  duration_ms: 7.497856
+  type: 'test'
+  ...
+# Subtest: repair text sizes and numeric labels while preserving artwork and captions
+ok 9 - repair text sizes and numeric labels while preserving artwork and captions
+  ---
+  duration_ms: 0.574676
+  type: 'test'
+  ...
+# Subtest: missing font size and oversized labels repaired
+ok 10 - missing font size and oversized labels repaired
+  ---
+  duration_ms: 0.432576
+  type: 'test'
+  ...
+# Subtest: empty optional labels omitted, invalid artwork still rejected
+ok 11 - empty optional labels omitted, invalid artwork still rejected
+  ---
+  duration_ms: 0.190588
+  type: 'test'
+  ...
+# Subtest: valid labels unchanged; bounds remain strictly validated
+ok 12 - valid labels unchanged; bounds remain strictly validated
+  ---
+  duration_ms: 0.232071
+  type: 'test'
+  ...
+# Subtest: text-only scene triggers targeted AI correction, not template fallback
+ok 13 - text-only scene triggers targeted AI correction, not template fallback
+  ---
+  duration_ms: 0.510678
+  type: 'test'
+  ...
+# Subtest: persistently missing artwork remains rejected
+ok 14 - persistently missing artwork remains rejected
+  ---
+  duration_ms: 0.2222
+  type: 'test'
+  ...
+# Subtest: valid first response is not regenerated
+ok 15 - valid first response is not regenerated
+  ---
+  duration_ms: 0.087825
+  type: 'test'
+  ...
+# Subtest: smart director compiler remains available independently of PulseCut layout planner
+ok 16 - smart director compiler remains available independently of PulseCut layout planner
+  ---
+  duration_ms: 36.10003
+  type: 'test'
+  ...
+# (node:160596) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:160596) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: all choreography roles compile to ordered bounded native tracks
+ok 17 - all choreography roles compile to ordered bounded native tracks
+  ---
+  duration_ms: 29.919139
+  type: 'test'
+  ...
+# Subtest: cascade holds later layers invisible until their reveal
+ok 18 - cascade holds later layers invisible until their reveal
+  ---
+  duration_ms: 1.306154
+  type: 'test'
+  ...
+# Subtest: handoff holds outgoing invisible and incoming visible at end
+ok 19 - handoff holds outgoing invisible and incoming visible at end
+  ---
+  duration_ms: 0.478311
+  type: 'test'
+  ...
+# Subtest: compiled tracks and registry copies are independent
+ok 20 - compiled tracks and registry copies are independent
+  ---
+  duration_ms: 0.788154
+  type: 'test'
+  ...
+# (node:160598) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:160598) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: fits entrance to clip and preserves base opacity
+ok 21 - fits entrance to clip and preserves base opacity
+  ---
+  duration_ms: 2.340698
+  type: 'test'
+  ...
+# Subtest: intensity and rotation direction preserve base rotation
+ok 22 - intensity and rotation direction preserve base rotation
+  ---
+  duration_ms: 0.573706
+  type: 'test'
+  ...
+# Subtest: rejects invalid controls and unknown presets
+ok 23 - rejects invalid controls and unknown presets
+  ---
+  duration_ms: 0.924648
+  type: 'test'
+  ...
+# Subtest: stagger fits all roles into short clip
+ok 24 - stagger fits all roles into short clip
+  ---
+  duration_ms: 1.642332
+  type: 'test'
+  ...
+# (node:160647) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:160647) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: motion definitions have unique identities and valid normalized tracks
+ok 25 - motion definitions have unique identities and valid normalized tracks
+  ---
+  duration_ms: 5.740761
+  type: 'test'
+  ...
+# Subtest: preset instances are independent and unknown IDs are rejected
+ok 26 - preset instances are independent and unknown IDs are rejected
+  ---
+  duration_ms: 0.807287
+  type: 'test'
+  ...
+# Subtest: entrance and exit groups have distinct tracks and correct opacity endpoints
+ok 27 - entrance and exit groups have distinct tracks and correct opacity endpoints
+  ---
+  duration_ms: 0.701259
+  type: 'test'
+  ...
+# Subtest: expressive presets are distinct and separate from transitions
+ok 28 - expressive presets are distinct and separate from transitions
+  ---
+  duration_ms: 4.845381
+  type: 'test'
+  ...
+# Subtest: growth and decline hold changed magnitude while accents return to neutral
+ok 29 - growth and decline hold changed magnitude while accents return to neutral
+  ---
+  duration_ms: 0.747264
+  type: 'test'
+  ...
+# (node:160668) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:160668) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# {"hits":80,"total":80,"misses":[],"elapsedMs":131.87632200000007}
+# {"scenes":120,"catalog":5017,"elapsedMs":595.864998,"heapUsedMiB":29.23540496826172}
+# Subtest: R8 controlled semantic and geometry benchmark
+ok 30 - R8 controlled semantic and geometry benchmark
+  ---
+  duration_ms: 132.900195
+  type: 'test'
+  ...
+# Subtest: R8 large synthetic catalog and 120-scene determinism
+ok 31 - R8 large synthetic catalog and 120-scene determinism
+  ---
+  duration_ms: 1080.386511
+  type: 'test'
+  ...
+# (node:160674) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:160674) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: near-equal candidates favor usable geometry
+ok 32 - near-equal candidates favor usable geometry
+  ---
+  duration_ms: 2.083543
+  type: 'test'
+  ...
+# Subtest: strong relevance lead is protected
+ok 33 - strong relevance lead is protected
+  ---
+  duration_ms: 0.269248
+  type: 'test'
+  ...
+# Subtest: empty shortlist and bounded candidate count
+ok 34 - empty shortlist and bounded candidate count
+  ---
+  duration_ms: 0.509374
+  type: 'test'
+  ...
+# Subtest: near-tied candidates prefer established outline style
+ok 35 - near-tied candidates prefer established outline style
+  ---
+  duration_ms: 1.112695
+  type: 'test'
+  ...
+# Subtest: style does not override stronger relevance
+ok 36 - style does not override stronger relevance
+  ---
+  duration_ms: 0.311743
+  type: 'test'
+  ...
+# (node:160702) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:160702) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: explicit causal subjects only
+ok 37 - explicit causal subjects only
+  ---
+  duration_ms: 10.83858
+  type: 'test'
+  ...
+# Subtest: cause reaches full size at effect entry, response follows, clips unchanged
+ok 38 - cause reaches full size at effect entry, response follows, clips unchanged
+  ---
+  duration_ms: 0.998642
+  type: 'test'
+  ...
+# Subtest: protects existing accents, short windows, mismatched subjects and routes
+ok 39 - protects existing accents, short windows, mismatched subjects and routes
+  ---
+  duration_ms: 0.448784
+  type: 'test'
+  ...
+# Subtest: director selects causal pair and applies sequential motion
+ok 40 - director selects causal pair and applies sequential motion
+  ---
+  duration_ms: 28.37388
+  type: 'test'
+  ...
+# (node:160727) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:160727) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: opposing subjects share an absolute choreography window without changing clips
+ok 41 - opposing subjects share an absolute choreography window without changing clips
+  ---
+  duration_ms: 19.305683
+  type: 'test'
+  ...
+# Subtest: rejects uncertainty, mismatched subjects, same direction, routed and short scenes
+ok 42 - rejects uncertainty, mismatched subjects, same direction, routed and short scenes
+  ---
+  duration_ms: 7.077788
+  type: 'test'
+  ...
+# (node:160761) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:160761) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: opening pushes in, closing pulls out
+ok 43 - opening pushes in, closing pulls out
+  ---
+  duration_ms: 5.524178
+  type: 'test'
+  ...
+# Subtest: reflective language pulls out and urgency pushes in more
+ok 44 - reflective language pulls out and urgency pushes in more
+  ---
+  duration_ms: 0.209436
+  type: 'test'
+  ...
+# Subtest: protects comparisons, continuations, short scenes and multiple layers
+ok 45 - protects comparisons, continuations, short scenes and multiple layers
+  ---
+  duration_ms: 0.11911
+  type: 'test'
+  ...
+# Subtest: avoids repeated moves, clipped framing and late entrances
+ok 46 - avoids repeated moves, clipped framing and late entrances
+  ---
+  duration_ms: 0.1221
+  type: 'test'
+  ...
+# Subtest: camera avoids competing authored translation and rotation
+ok 47 - camera avoids competing authored translation and rotation
+  ---
+  duration_ms: 0.2187
+  type: 'test'
+  ...
+# (node:160778) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:160778) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: semantic direction overrides variety and preferences
+ok 48 - semantic direction overrides variety and preferences
+  ---
+  duration_ms: 2.043435
+  type: 'test'
+  ...
+# Subtest: reflective mood protects native choice from learned preference
+ok 49 - reflective mood protects native choice from learned preference
+  ---
+  duration_ms: 0.359713
+  type: 'test'
+  ...
+# Subtest: engine routing protects layout, camera, tracks and carry
+ok 50 - engine routing protects layout, camera, tracks and carry
+  ---
+  duration_ms: 0.110679
+  type: 'test'
+  ...
+# Subtest: ordinary scene permits preferences and camera; list protects layout
+ok 51 - ordinary scene permits preferences and camera; list protects layout
+  ---
+  duration_ms: 0.101153
+  type: 'test'
+  ...
+# (node:160810) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:160810) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: script compilation through illustration pass replaces text-only scenes
+ok 52 - script compilation through illustration pass replaces text-only scenes
+  ---
+  duration_ms: 174.041059
+  type: 'test'
+  ...
+# Subtest: SRT timings survive offline plan compilation and final visual pass
+ok 53 - SRT timings survive offline plan compilation and final visual pass
+  ---
+  duration_ms: 39.841055
+  type: 'test'
+  ...
+# Subtest: actual coordinator cannot bypass illustrated subjects with evidence or location cards
+ok 54 - actual coordinator cannot bypass illustrated subjects with evidence or location cards
+  ---
+  duration_ms: 60.768684
+  type: 'test'
+  ...
+# (node:160816) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:160816) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: clause boundaries prevent unrelated sense evidence
+ok 55 - clause boundaries prevent unrelated sense evidence
+  ---
+  duration_ms: 1.717551
+  type: 'test'
+  ...
+# Subtest: near evidence outranks equally numerous distant evidence
+ok 56 - near evidence outranks equally numerous distant evidence
+  ---
+  duration_ms: 0.306476
+  type: 'test'
+  ...
+# Subtest: new senses resolve without guessing when evidence is absent
+ok 57 - new senses resolve without guessing when evidence is absent
+  ---
+  duration_ms: 0.214024
+  type: 'test'
+  ...
+# (node:160836) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:160836) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: filters clustered beats and pauses
+ok 58 - filters clustered beats and pauses
+  ---
+  duration_ms: 2.206655
+  type: 'test'
+  ...
+# Subtest: uses distinct assets and preserves caption timing
+ok 59 - uses distinct assets and preserves caption timing
+  ---
+  duration_ms: 44.000555
+  type: 'test'
+  ...
+# Subtest: unmatched narration uses abstract library asset rather than text
+ok 60 - unmatched narration uses abstract library asset rather than text
+  ---
+  duration_ms: 3.58795
+  type: 'test'
+  ...
+# Subtest: native animation evaluator changes asset opacity and position
+ok 61 - native animation evaluator changes asset opacity and position
+  ---
+  duration_ms: 2.076504
+  type: 'test'
+  ...
+# Subtest: only literal statistic adds text
+ok 62 - only literal statistic adds text
+  ---
+  duration_ms: 1.374302
+  type: 'test'
+  ...
+# Subtest: three relevant assets follow spoken order rather than beats
+ok 63 - three relevant assets follow spoken order rather than beats
+  ---
+  duration_ms: 4.071585
+  type: 'test'
+  ...
+# Subtest: Hindi and Bengali concepts select visual assets
+ok 64 - Hindi and Bengali concepts select visual assets
+  ---
+  duration_ms: 6.438343
+  type: 'test'
+  ...
+# Subtest: duplicate visual identity is not repeated
+ok 65 - duplicate visual identity is not repeated
+  ---
+  duration_ms: 0.601466
+  type: 'test'
+  ...
+# Subtest: leading silence and breath pauses do not trigger semantic reveals
+ok 66 - leading silence and breath pauses do not trigger semantic reveals
+  ---
+  duration_ms: 0.911225
+  type: 'test'
+  ...
+# Subtest: three clean concepts survive short scenes and shared modifiers
+ok 67 - three clean concepts survive short scenes and shared modifiers
+  ---
+  duration_ms: 0.908237
+  type: 'test'
+  ...
+# Subtest: single focal clause does not add incidental assets
+ok 68 - single focal clause does not add incidental assets
+  ---
+  duration_ms: 0.908715
+  type: 'test'
+  ...
+# Subtest: four explicit list items are not capped at three
+ok 69 - four explicit list items are not capped at three
+  ---
+  duration_ms: 0.611676
+  type: 'test'
+  ...
+# Subtest: all list assets hold through trailing breath until next scene
+ok 70 - all list assets hold through trailing breath until next scene
+  ---
+  duration_ms: 0.855914
+  type: 'test'
+  ...
+# Subtest: final scene fades only with sufficient post-speech tail
+ok 71 - final scene fades only with sufficient post-speech tail
+  ---
+  duration_ms: 0.587786
+  type: 'test'
+  ...
+# Subtest: fast entrances become recognizable within 100ms and vary without fades
+ok 72 - fast entrances become recognizable within 100ms and vary without fades
+  ---
+  duration_ms: 0.626549
+  type: 'test'
+  ...
+# Subtest: abstract fallback uses directional motion instead of fade
+ok 73 - abstract fallback uses directional motion instead of fade
+  ---
+  duration_ms: 0.280743
+  type: 'test'
+  ...
+# Subtest: recognized word timing overrides estimates and anticipation across scene offsets
+ok 74 - recognized word timing overrides estimates and anticipation across scene offsets
+  ---
+  duration_ms: 0.837245
+  type: 'test'
+  ...
+# Subtest: edited cue text cannot reuse mismatched recognized timestamps
+ok 75 - edited cue text cannot reuse mismatched recognized timestamps
+  ---
+  duration_ms: 0.831815
+  type: 'test'
+  ...
+# Subtest: contrast selects one focal asset per clause
+ok 76 - contrast selects one focal asset per clause
+  ---
+  duration_ms: 0.495739
+  type: 'test'
+  ...
+# Subtest: explicit absence does not introduce the absent object
+ok 77 - explicit absence does not introduce the absent object
+  ---
+  duration_ms: 0.386769
+  type: 'test'
+  ...
+# Subtest: recurring subject keeps visual identity across scenes
+ok 78 - recurring subject keeps visual identity across scenes
+  ---
+  duration_ms: 0.408814
+  type: 'test'
+  ...
+# Subtest: composition fits all assets without overlap or caption intrusion
+ok 79 - composition fits all assets without overlap or caption intrusion
+  ---
+  duration_ms: 2.228018
+  type: 'test'
+  ...
+# Subtest: explicit phrase prefers relevant illustration over identical icon
+ok 80 - explicit phrase prefers relevant illustration over identical icon
+  ---
+  duration_ms: 0.86542
+  type: 'test'
+  ...
+# Subtest: growth and decline use meaningful native entrance and editable scale motion
+ok 81 - growth and decline use meaningful native entrance and editable scale motion
+  ---
+  duration_ms: 0.743372
+  type: 'test'
+  ...
+# Subtest: compatible recurring subject at boundary avoids replaying entrance
+ok 82 - compatible recurring subject at boundary avoids replaying entrance
+  ---
+  duration_ms: 1.502606
+  type: 'test'
+  ...
+# Subtest: continuity does not advance delayed spoken entrances or suppress changed layouts
+ok 83 - continuity does not advance delayed spoken entrances or suppress changed layouts
+  ---
+  duration_ms: 1.289084
+  type: 'test'
+  ...
+# Subtest: approved DataMotion comparison replaces duplicate statistic and uses only narrated values
+ok 84 - approved DataMotion comparison replaces duplicate statistic and uses only narrated values
+  ---
+  duration_ms: 1.175875
+  type: 'test'
+  ...
+# Subtest: unsupported or missing templates preserve original asset path
+ok 85 - unsupported or missing templates preserve original asset path
+  ---
+  duration_ms: 1.702901
+  type: 'test'
+  ...
+# Subtest: GeoMotion uses only explicit validated country names
+ok 86 - GeoMotion uses only explicit validated country names
+  ---
+  duration_ms: 1.21009
+  type: 'test'
+  ...
+# Subtest: existing VectorMotion and SceneBuilder templates route exact subjects
+ok 87 - existing VectorMotion and SceneBuilder templates route exact subjects
+  ---
+  duration_ms: 0.85012
+  type: 'test'
+  ...
+# Subtest: editorial claim retains attribution without inventing evidence
+ok 88 - editorial claim retains attribution without inventing evidence
+  ---
+  duration_ms: 0.713253
+  type: 'test'
+  ...
+# Subtest: knowledge graph distinguishes bank senses using nearby context
+ok 89 - knowledge graph distinguishes bank senses using nearby context
+  ---
+  duration_ms: 0.831594
+  type: 'test'
+  ...
+# Subtest: knowledge graph maps compound concepts without adding a modifier layer
+ok 90 - knowledge graph maps compound concepts without adding a modifier layer
+  ---
+  duration_ms: 0.25872
+  type: 'test'
+  ...
+# Subtest: ambiguous term without context retains literal fallback
+ok 91 - ambiguous term without context retains literal fallback
+  ---
+  duration_ms: 0.308338
+  type: 'test'
+  ...
+# Subtest: story idiom selects approved metaphor instead of literal filler
+ok 92 - story idiom selects approved metaphor instead of literal filler
+  ---
+  duration_ms: 0.576543
+  type: 'test'
+  ...
+# Subtest: story idiom without approved metaphor falls back to literal selection
+ok 93 - story idiom without approved metaphor falls back to literal selection
+  ---
+  duration_ms: 0.3183
+  type: 'test'
+  ...
+# Subtest: negated idiom does not override literal subject
+ok 94 - negated idiom does not override literal subject
+  ---
+  duration_ms: 0.252385
+  type: 'test'
+  ...
+# Subtest: independent map and comparison coordinate two approved engines in one scene
+ok 95 - independent map and comparison coordinate two approved engines in one scene
+  ---
+  duration_ms: 1.146107
+  type: 'test'
+  ...
+# Subtest: multi-engine routing rejects missing templates, negation and short scenes
+ok 96 - multi-engine routing rejects missing templates, negation and short scenes
+  ---
+  duration_ms: 1.136052
+  type: 'test'
+  ...
+# Subtest: multi-engine routing avoids splitting attributed claims
+ok 97 - multi-engine routing avoids splitting attributed claims
+  ---
+  duration_ms: 0.451455
+  type: 'test'
+  ...
+# Subtest: contrast resolves repeated ambiguous word independently in each clause
+ok 98 - contrast resolves repeated ambiguous word independently in each clause
+  ---
+  duration_ms: 0.480552
+  type: 'test'
+  ...
+# Subtest: OQ4 ignores opening discourse filler when selecting a focal visual
+ok 99 - OQ4 ignores opening discourse filler when selecting a focal visual
+  ---
+  duration_ms: 0.334658
+  type: 'test'
+  ...
+# Subtest: OQ4 suppresses explicit synonymous restatement but preserves distinct alternatives
+ok 100 - OQ4 suppresses explicit synonymous restatement but preserves distinct alternatives
+  ---
+  duration_ms: 0.634468
+  type: 'test'
+  ...
+# Subtest: OQ5 explicit same-subject reference preserves the selected asset
+ok 101 - OQ5 explicit same-subject reference preserves the selected asset
+  ---
+  duration_ms: 0.422359
+  type: 'test'
+  ...
+# Subtest: P1.2 curated complete phrase retrieves an otherwise unmatched icon
+ok 102 - P1.2 curated complete phrase retrieves an otherwise unmatched icon
+  ---
+  duration_ms: 0.399613
+  type: 'test'
+  ...
+# Subtest: P1.2 partial curated phrase does not make unrelated asset eligible
+ok 103 - P1.2 partial curated phrase does not make unrelated asset eligible
+  ---
+  duration_ms: 0.262051
+  type: 'test'
+  ...
+# (node:160855) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:160855) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: oscillation preserves rotation and clip timing
+ok 104 - oscillation preserves rotation and clip timing
+  ---
+  duration_ms: 11.105602
+  type: 'test'
+  ...
+# Subtest: turning point receives bounded accent
+ok 105 - turning point receives bounded accent
+  ---
+  duration_ms: 0.687553
+  type: 'test'
+  ...
+# Subtest: protect existing tracks and uncertain or crowded scenes
+ok 106 - protect existing tracks and uncertain or crowded scenes
+  ---
+  duration_ms: 8.47644
+  type: 'test'
+  ...
+# (node:160885) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:160885) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: explicit chapter boundaries
+ok 107 - explicit chapter boundaries
+  ---
+  duration_ms: 31.819879
+  type: 'test'
+  ...
+# Subtest: sustained topic shift after eight scenes
+ok 108 - sustained topic shift after eight scenes
+  ---
+  duration_ms: 0.416157
+  type: 'test'
+  ...
+# Subtest: short tangent does not create chapter
+ok 109 - short tangent does not create chapter
+  ---
+  duration_ms: 0.293454
+  type: 'test'
+  ...
+# Subtest: recent repetition penalty decays
+ok 110 - recent repetition penalty decays
+  ---
+  duration_ms: 0.372799
+  type: 'test'
+  ...
+# (node:160908) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:160908) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: reflective entrances prefer restrained zoom without pop
+ok 111 - reflective entrances prefer restrained zoom without pop
+  ---
+  duration_ms: 4.396862
+  type: 'test'
+  ...
+# Subtest: semantic direction takes precedence over reflective mood
+ok 112 - semantic direction takes precedence over reflective mood
+  ---
+  duration_ms: 0.476419
+  type: 'test'
+  ...
+# Subtest: match cut rejects non-neutral motion endpoints
+ok 113 - match cut rejects non-neutral motion endpoints
+  ---
+  duration_ms: 0.374427
+  type: 'test'
+  ...
+# (node:160924) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:160924) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: candidate scoring rejects unsafe or overlapping layouts
+ok 114 - candidate scoring rejects unsafe or overlapping layouts
+  ---
+  duration_ms: 1.985436
+  type: 'test'
+  ...
+# Subtest: optimizer never scores below baseline and improves at least one layout
+ok 115 - optimizer never scores below baseline and improves at least one layout
+  ---
+  duration_ms: 25.811672
+  type: 'test'
+  ...
+# Subtest: protected narrative layouts retain baseline
+ok 116 - protected narrative layouts retain baseline
+  ---
+  duration_ms: 0.230691
+  type: 'test'
+  ...
+# (node:160948) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:160948) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: opt-in and three corrections required
+ok 117 - opt-in and three corrections required
+  ---
+  duration_ms: 1.78298
+  type: 'test'
+  ...
+# Subtest: ignores unrelated edits and non-directed layers
+ok 118 - ignores unrelated edits and non-directed layers
+  ---
+  duration_ms: 0.27226
+  type: 'test'
+  ...
+# Subtest: storage unavailable safely defaults
+ok 119 - storage unavailable safely defaults
+  ---
+  duration_ms: 1.312379
+  type: 'test'
+  ...
+# Subtest: correction away from a learned entrance reduces its evidence
+ok 120 - correction away from a learned entrance reduces its evidence
+  ---
+  duration_ms: 0.231434
+  type: 'test'
+  ...
+# (node:160954) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:160954) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: valid composition unchanged
+ok 121 - valid composition unchanged
+  ---
+  duration_ms: 3.697972
+  type: 'test'
+  ...
+# Subtest: repairs bounds and invisible asset without changing timing or input
+ok 122 - repairs bounds and invisible asset without changing timing or input
+  ---
+  duration_ms: 0.67087
+  type: 'test'
+  ...
+# Subtest: repack collisions and preserve aspect and count
+ok 123 - repack collisions and preserve aspect and count
+  ---
+  duration_ms: 2.873167
+  type: 'test'
+  ...
+# Subtest: invalid timing and empty scenes reported not invented
+ok 124 - invalid timing and empty scenes reported not invented
+  ---
+  duration_ms: 0.739234
+  type: 'test'
+  ...
+# Subtest: statistic reserve and engine payload preserved
+ok 125 - statistic reserve and engine payload preserved
+  ---
+  duration_ms: 0.477587
+  type: 'test'
+  ...
+# Subtest: sequential clips can reuse the same position without repacking
+ok 126 - sequential clips can reuse the same position without repacking
+  ---
+  duration_ms: 0.364002
+  type: 'test'
+  ...
+# Subtest: reports explicit scale clipping without altering choreography
+ok 127 - reports explicit scale clipping without altering choreography
+  ---
+  duration_ms: 0.512823
+  type: 'test'
+  ...
+# Subtest: reports interior gap but not opening hold
+ok 128 - reports interior gap but not opening hold
+  ---
+  duration_ms: 6.976443
+  type: 'test'
+  ...
+# Subtest: invalid key order reported without rewriting tracks
+ok 129 - invalid key order reported without rewriting tracks
+  ---
+  duration_ms: 0.460155
+  type: 'test'
+  ...
+# (node:160978) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:160978) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: ordinary repeated entrance varies
+ok 130 - ordinary repeated entrance varies
+  ---
+  duration_ms: 2.380936
+  type: 'test'
+  ...
+# Subtest: protected direction and emphasis retain priority
+ok 131 - protected direction and emphasis retain priority
+  ---
+  duration_ms: 0.495789
+  type: 'test'
+  ...
+# Subtest: reflective pace slower, short clips bounded
+ok 132 - reflective pace slower, short clips bounded
+  ---
+  duration_ms: 0.191468
+  type: 'test'
+  ...
+# (node:160995) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:160995) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: explicit references retain identity
+ok 133 - explicit references retain identity
+  ---
+  duration_ms: 2.884616
+  type: 'test'
+  ...
+# Subtest: ambiguous, negative and chapter-boundary references are rejected
+ok 134 - ambiguous, negative and chapter-boundary references are rejected
+  ---
+  duration_ms: 0.191223
+  type: 'test'
+  ...
+# (node:161013) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:161013) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: explicit state change only
+ok 135 - explicit state change only
+  ---
+  duration_ms: 10.146119
+  type: 'test'
+  ...
+# Subtest: source fades after target entry, clips preserved
+ok 136 - source fades after target entry, clips preserved
+  ---
+  duration_ms: 4.685095
+  type: 'test'
+  ...
+# Subtest: protects routes, accents, short windows and unmatched assets
+ok 137 - protects routes, accents, short windows and unmatched assets
+  ---
+  duration_ms: 0.529792
+  type: 'test'
+  ...
+# Subtest: director selects states not transition verb
+ok 138 - director selects states not transition verb
+  ---
+  duration_ms: 32.147943
+  type: 'test'
+  ...
+# (node:161025) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:161025) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: known editorial illustrations share a style
+ok 139 - known editorial illustrations share a style
+  ---
+  duration_ms: 1.552917
+  type: 'test'
+  ...
+# Subtest: custom and mixed groups do not imply a style
+ok 140 - custom and mixed groups do not imply a style
+  ---
+  duration_ms: 0.435444
+  type: 'test'
+  ...
+# (node:161037) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:161037) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: mixed media establishes focal hierarchy safely
+ok 141 - mixed media establishes focal hierarchy safely
+  ---
+  duration_ms: 2.286562
+  type: 'test'
+  ...
+# Subtest: protects lists, routed scenes and narrative relationships
+ok 142 - protects lists, routed scenes and narrative relationships
+  ---
+  duration_ms: 0.229042
+  type: 'test'
+  ...
+# (node:161065) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:161065) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: native geometry, motion, timing and deterministic output across 448 builds
+ok 143 - native geometry, motion, timing and deterministic output across 448 builds
+  ---
+  duration_ms: 1360.029738
+  type: 'test'
+  ...
+# Subtest: repeated industry concepts use different construction topology
+ok 144 - repeated industry concepts use different construction topology
+  ---
+  duration_ms: 2.753139
+  type: 'test'
+  ...
+# Subtest: unsupported topics become explicitly marked abstract visuals; real charts survive
+ok 145 - unsupported topics become explicitly marked abstract visuals; real charts survive
+  ---
+  duration_ms: 1.119412
+  type: 'test'
+  ...
+1..145
+# tests 145
+# suites 0
+# pass 145
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 13456.295948

@@ -1,0 +1,103 @@
+TAP version 13
+# (node:65170) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:65170) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: recognizes explicit emotional cues
+ok 1 - recognizes explicit emotional cues
+  ---
+  duration_ms: 9.23308
+  type: 'test'
+  ...
+# Subtest: neutral on ambiguous, negated or unsupported cues
+ok 2 - neutral on ambiguous, negated or unsupported cues
+  ---
+  duration_ms: 2.763616
+  type: 'test'
+  ...
+# Subtest: intensity progression resets at chapter boundary
+ok 3 - intensity progression resets at chapter boundary
+  ---
+  duration_ms: 0.632102
+  type: 'test'
+  ...
+# Subtest: deterministic, repeated words do not inflate evidence
+ok 4 - deterministic, repeated words do not inflate evidence
+  ---
+  duration_ms: 0.8669
+  type: 'test'
+  ...
+# Subtest: invalid duration neutral
+ok 5 - invalid duration neutral
+  ---
+  duration_ms: 0.360534
+  type: 'test'
+  ...
+# (node:65176) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:65176) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: duration weighted existing bed
+ok 6 - duration weighted existing bed
+  ---
+  duration_ms: 2.139202
+  type: 'test'
+  ...
+# Subtest: opt in and preserve existing selection
+ok 7 - opt in and preserve existing selection
+  ---
+  duration_ms: 0.175073
+  type: 'test'
+  ...
+# Subtest: mixed emotion uses neutral bed
+ok 8 - mixed emotion uses neutral bed
+  ---
+  duration_ms: 0.135492
+  type: 'test'
+  ...
+# Subtest: empty or invalid duration no selection
+ok 9 - empty or invalid duration no selection
+  ---
+  duration_ms: 0.103025
+  type: 'test'
+  ...
+# (node:65177) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:65177) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: VOXSCORE_PROFILES defines 5 distinct voice-reactive music profiles with valid acoustic ranges
+ok 10 - VOXSCORE_PROFILES defines 5 distinct voice-reactive music profiles with valid acoustic ranges
+  ---
+  duration_ms: 9.565083
+  type: 'test'
+  ...
+# Subtest: computeVoxScoreReactionAtTime ducks music and carves 2.2kHz vocal pocket during speech, then blooms during pauses
+ok 11 - computeVoxScoreReactionAtTime ducks music and carves 2.2kHz vocal pocket during speech, then blooms during pauses
+  ---
+  duration_ms: 2.71174
+  type: 'test'
+  ...
+# Subtest: predictive lookahead ducks music BEFORE speech onset and auto-sheds lead melody stem
+ok 12 - predictive lookahead ducks music BEFORE speech onset and auto-sheds lead melody stem
+  ---
+  duration_ms: 0.770024
+  type: 'test'
+  ...
+# Subtest: fade-in, fade-out, reactive bypass, and timeline automation curve generation work accurately
+ok 13 - fade-in, fade-out, reactive bypass, and timeline automation curve generation work accurately
+  ---
+  duration_ms: 3.31149
+  type: 'test'
+  ...
+1..13
+# tests 13
+# suites 0
+# pass 13
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2680.230092

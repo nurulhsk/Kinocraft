@@ -148,3 +148,5 @@ test('computeBridgeTransitionFrames produces distinct outgoing and incoming fram
   assert.equal(cutStart.outgoing.opacity, 0);
   assert.equal(cutStart.incoming.opacity, 1);
 });
+
+test('malformed transition keys and progress are safe',()=>{for(const value of ['constructor','__proto__','toString']){assert.equal(normalizeTransitionType(value as Parameters<typeof normalizeTransitionType>[0]),'dissolve');}assert.deepEqual(computeBridgeTransitionFrames('dissolve',NaN),computeBridgeTransitionFrames('dissolve',0));});

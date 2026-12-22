@@ -136,7 +136,7 @@ export const TRANSITION_ITEM_MAP: Record<CanonicalTransitionType, TransitionGall
  */
 export function normalizeTransitionType(transition?: TransitionType): CanonicalTransitionType {
   if (!transition || transition === 'fade') return 'dissolve';
-  if (transition in TRANSITION_ITEM_MAP) {
+  if (Object.prototype.hasOwnProperty.call(TRANSITION_ITEM_MAP,transition)) {
     return transition as CanonicalTransitionType;
   }
   return 'dissolve';
@@ -254,7 +254,7 @@ export function computeBridgeTransitionFrames(
   rawProgress: number
 ): BridgeTransitionFrames {
   const canonical = normalizeTransitionType(transition);
-  const p = Math.max(0, Math.min(1, rawProgress));
+  const p = Number.isFinite(rawProgress)?Math.max(0,Math.min(1,rawProgress)):0;
   const smooth = easeInOutCubic(p);
   const crisp = easeOutQuart(p);
 

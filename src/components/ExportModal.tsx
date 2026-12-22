@@ -3,7 +3,10 @@ import { Check, Copy, Download, Film, Image as ImageIcon, X } from 'lucide-react
 import { SOCIAL_EXPORT_PRESETS } from '../data/library';
 import type { AspectRatio, SocialExportPreset, VideoProject } from '../types/studio';
 import { formatTimecode, getCanvasDimensions, getTotalDuration } from '../utils/timeline';
+import {readRecovery,type RecoverySession} from '../utils/editorRecovery';
+import { renderProjectOffline,recoverEditorExport,discardEditorExport } from '../utils/offlineVideoExporter';
 import { exportCoverPng, renderProjectToWebM } from '../utils/videoExporter';
+import { normalizeExportProgress } from '../utils/exportProgress';
 
 interface ExportModalProps {
   isOpen: boolean;
@@ -30,20 +33,46 @@ export function ExportModal({
   );
   const [copiedCaption, setCopiedCaption] = useState(false);
 
+  const cloudFrontend = import.meta.env.VITE_KINOCRAFT_BROWSER_ONLY === 'true';
+  const hostedEditorUrl = (()=>{try{const url=new URL(import.meta.env.VITE_KINOCRAFT_HOSTED_EDITOR_URL || '');return url.protocol==='https:'&&!url.username&&!url.password?url.href:null;}catch{return null;}})();
+  const [engine, setEngine] = useState<'mp4' | 'webm' | 'legacy'>(cloudFrontend ? 'legacy' : 'mp4');
+  const [repairGeneratedColors,setRepairGeneratedColors]=useState(false);
   const [rendering, setRendering] = useState(false);
   const [progress, setProgress] = useState(0);
+  const [cancelling,setCancelling]=useState(false);
+  const [downloading,setDownloading]=useState(false);
+  const operationLock=useRef(false);
   const [renderError, setRenderError] = useState<string | null>(null);
   const [exportResult, setExportResult] = useState<{
     url: string;
+    authenticated?:boolean;
     filename: string;
     sizeKb: number;
     extension: string;
+    width: number;
+    height: number;
+    inspection?: {index:number;sceneIndex?:number;flags:string[]}[];
+    sampleCount?:number;
+    repair?:{attempted:number;accepted:{sceneIndex:number;frame:number;layers:number}[]};
   } | null>(null);
 
+  const [recoverable,setRecoverable]=useState(false);
+  const [recovery,setRecovery]=useState<RecoverySession|undefined>();
+  const [recoveryReady,setRecoveryReady]=useState(false);
+  useEffect(()=>{if(!isOpen)return;if(cloudFrontend){setRecovery(undefined);setRecoveryReady(true);return;}let active=true;setRecoveryReady(false);readRecovery().then(v=>{if(active){setRecovery(v);setRecoveryReady(true);}}).catch(e=>{if(active)setRenderError(String(e));});return()=>{active=false;};},[isOpen,cloudFrontend]);
+  const exportAbort = useRef<AbortController | null>(null);
   const previousUrlRef = useRef<string | null>(null);
+  const previousDownloadRef = useRef<string | null>(null);
+  const releasePreviousDownload = () => {
+    if (previousUrlRef.current) { URL.revokeObjectURL(previousUrlRef.current); previousUrlRef.current = null; }
+    const url=previousDownloadRef.current;
+    previousDownloadRef.current=null;
+    if(url)void fetch(url.replace(/\/download$/,''),{method:'DELETE',keepalive:true,signal:AbortSignal.timeout(5000)}).catch(()=>{});
+  };
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || operationLock.current) return;
+    releasePreviousDownload();setExportResult(null);setProgress(0);
     const match =
       SOCIAL_EXPORT_PRESETS.find((p) => p.aspectRatio === project.aspectRatio) ||
       SOCIAL_EXPORT_PRESETS[0];
@@ -58,9 +87,8 @@ export function ExportModal({
 
   useEffect(() => {
     return () => {
-      if (previousUrlRef.current) {
-        URL.revokeObjectURL(previousUrlRef.current);
-      }
+      exportAbort.current?.abort();
+      releasePreviousDownload();
     };
   }, []);
 
@@ -73,10 +101,14 @@ export function ExportModal({
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/(^-|-$)/g, '') || 'explainer-video';
 
+  const invalidateResult=()=>{releasePreviousDownload();setExportResult(null);setProgress(0);setRenderError(null);};
+  const cancelExport=()=>{if(exportAbort.current){setCancelling(true);exportAbort.current.abort();}};
   const handleSelectPreset = (preset: SocialExportPreset) => {
+    if(operationLock.current)return;
     setSelectedPreset(preset);
     setResolution(preset.recommendedResolution);
     setFps(preset.recommendedFps);
+    releasePreviousDownload();
     setExportResult(null);
     setProgress(0);
     setCaptionCopy(
@@ -84,38 +116,69 @@ export function ExportModal({
     );
   };
 
-  const handleRenderVideo = async () => {
-    setRendering(true);
-    setProgress(4);
+  const handleRenderVideo = async (resume=false) => {
+    if(cloudFrontend && (resume || engine!=='legacy')){setRenderError('This export requires a connected rendering server. Choose Browser WebM.');return;}
+    if(operationLock.current)return;
+    operationLock.current=true;
+    const controller = new AbortController();
+    exportAbort.current = controller;
+    setRendering(true);setCancelling(false);
+    setProgress(0);
     setRenderError(null);
+    releasePreviousDownload();
     setExportResult(null);
     try {
-      const result = await renderProjectToWebM(project, {
+      const settings = {
         aspectRatio: selectedPreset.aspectRatio,
         resolution,
         fps,
-        onProgress: (pct) => setProgress(pct),
-      });
+        signal: controller.signal,
+        onProgress: (pct: number) => {if(!controller.signal.aborted)setProgress(previous=>normalizeExportProgress(previous,pct));},
+      };
+      const result = resume || (recoverable && engine!=='legacy' && !repairGeneratedColors) ? await recoverEditorExport(project,{...settings,format:engine==='legacy'?'mp4':engine},resume) : engine === 'legacy' ? await renderProjectToWebM(project, settings) : await renderProjectOffline(project, {...settings, format: engine,repairGeneratedColors});
+      if(controller.signal.aborted)throw Error('Export cancelled');
       if (previousUrlRef.current) {
         URL.revokeObjectURL(previousUrlRef.current);
       }
-      const url = URL.createObjectURL(result.blob);
-      previousUrlRef.current = url;
-      const filename = `${safeSlug}-${selectedPreset.id}.${result.extension}`;
+      const filename = `${resume && recovery ? recovery.project.name.toLowerCase().replace(/[^a-z0-9]+/g,'-').slice(0,100) || 'recovered-video' : safeSlug}-${selectedPreset.id}.${result.extension}`;
+      const url = 'blob' in result ? URL.createObjectURL(result.blob) : `${result.url}?filename=${encodeURIComponent(filename)}`;
+      previousUrlRef.current = 'blob' in result ? url : null;
+      previousDownloadRef.current = 'blob' in result || 'authenticated' in result ? null : result.url;
       setExportResult({
         url,
+        authenticated:'authenticated' in result,
         filename,
-        sizeKb: Math.max(1, Math.round(result.blob.size / 1024)),
+        sizeKb: Math.max(1, Math.round(('blob' in result ? result.blob.size : result.size) / 1024)),
         extension: result.extension,
+        width: resume&&recovery?recovery.settings.width:dims.width,
+        height: resume&&recovery?recovery.settings.height:dims.height,
+        ...("inspection" in result ? {inspection:result.inspection,sampleCount:result.sampleCount,repair:result.repair}:{}),
       });
+      setProgress(100);
     } catch (err) {
-      setRenderError(err instanceof Error ? err.message : 'Unable to render video in this browser.');
+      setRenderError(controller.signal.aborted?'Export cancelled. You can try again.':err instanceof Error ? err.message : 'Unable to render video in this browser.');
     } finally {
-      setRendering(false);
+      if(!cloudFrontend){try{setRecovery(await readRecovery());}catch(e){setRenderError(String(e));}}
+      exportAbort.current = null;operationLock.current=false;
+      setRendering(false);setCancelling(false);
     }
   };
 
+  const streamSavedExport = async () => {
+    if(operationLock.current||!recovery||!exportResult?.authenticated)return;
+    const picker=(window as unknown as {showSaveFilePicker?: (options:{suggestedName:string})=>Promise<{createWritable:()=>Promise<WritableStream<Uint8Array>>}>}).showSaveFilePicker;
+    if(!picker){setRenderError('Direct-to-disk downloads require a browser supporting the File System Access API.');return;}
+    operationLock.current=true;setDownloading(true);setRenderError(null);
+    try{
+      const handle=await picker.call(window,{suggestedName:exportResult.filename});
+      const response=await fetch('/api/offline-export/'+recovery.id+'/download',{headers:{'x-export-token':recovery.token},cache:'no-store'});
+      if(!response.ok||!response.body)throw Error('Authenticated download failed');
+      await response.body.pipeTo(await handle.createWritable());
+    }catch(e){if(!(e instanceof DOMException&&e.name==='AbortError'))setRenderError(String(e));}finally{operationLock.current=false;setDownloading(false);}
+  };
   const handleDownloadCover = async () => {
+    if(operationLock.current)return;
+    operationLock.current=true;setDownloading(true);
     try {
       const blob = await exportCoverPng(project, selectedPreset.aspectRatio, resolution);
       const url = URL.createObjectURL(blob);
@@ -123,10 +186,10 @@ export function ExportModal({
       a.href = url;
       a.download = `${safeSlug}-cover.png`;
       a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
     } catch {
       setRenderError('Could not generate cover PNG.');
-    }
+    }finally{operationLock.current=false;setDownloading(false);}
   };
 
   const handleCopyCaption = async () => {
@@ -135,8 +198,8 @@ export function ExportModal({
       setCopiedCaption(true);
       setTimeout(() => setCopiedCaption(false), 1800);
     } catch {
-      setCopiedCaption(true);
-      setTimeout(() => setCopiedCaption(false), 1800);
+      setCopiedCaption(false);
+      setRenderError('Clipboard access failed. Select and copy the caption manually.');
     }
   };
 
@@ -146,7 +209,7 @@ export function ExportModal({
       aria-modal="true"
       aria-labelledby="export-modal-title"
       className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-end md:items-center justify-center p-0 md:p-6"
-      onClick={onClose}
+      onClick={() => { if (!operationLock.current) onClose(); }}
     >
       <div
         onClick={(e) => e.stopPropagation()}
@@ -164,7 +227,7 @@ export function ExportModal({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={() => { if (!operationLock.current) onClose(); }}
             aria-label="Close export modal"
             className="min-w-[40px] min-h-[40px] rounded-lg bg-[#1D222D] hover:bg-[#2A3142] text-[#CBD5E1] flex items-center justify-center cursor-pointer transition-colors"
           >
@@ -174,6 +237,14 @@ export function ExportModal({
 
         {/* Scrollable Body */}
         <div className="flex-1 overflow-y-auto studio-scroll p-5 md:p-6 space-y-6">
+          {!cloudFrontend && recovery && <section data-testid="interrupted-export" className="rounded-lg border border-[#FF5722] p-3 text-sm text-[#F4F6F8]">
+            <p>Saved export: {recovery.project.name}. Resume uses the original snapshot, not current edits.</p>
+            <div className="flex gap-3 mt-2">
+              <button disabled={rendering||downloading} onClick={()=>void handleRenderVideo(true)}>Resume export</button>
+              <button disabled={rendering||downloading} onClick={async()=>{if(operationLock.current)return;operationLock.current=true;setDownloading(true);try{await discardEditorExport();invalidateResult();setRecovery(undefined);}catch(e){setRenderError(String(e));}finally{operationLock.current=false;setDownloading(false);}}}>Discard saved export</button>
+            </div>
+          </section>}
+          {!cloudFrontend && <label className="flex gap-2 text-xs text-[#CBD5E1]"><input type="checkbox" checked={recoverable} disabled={rendering||downloading||!!recovery||engine==='legacy'||repairGeneratedColors||!recoveryReady} onChange={e=>setRecoverable(e.target.checked)}/> Keep a recoverable export checkpoint (local browser storage)</label>}
           {/* Social Platform Presets */}
           <div className="space-y-2.5">
             <span className="block text-xs font-semibold text-[#9AA3B2]">
@@ -186,6 +257,7 @@ export function ExportModal({
                   <button
                     key={preset.id}
                     type="button"
+                    disabled={rendering||downloading}
                     onClick={() => handleSelectPreset(preset)}
                     aria-pressed={active}
                     className={`p-3 rounded-xl border text-left transition-colors cursor-pointer ${
@@ -209,6 +281,7 @@ export function ExportModal({
               {selectedPreset.aspectRatio !== project.aspectRatio && (
                 <button
                   type="button"
+                  disabled={rendering||downloading}
                   onClick={() => onApplyAspectRatio(selectedPreset.aspectRatio)}
                   className="text-[#FF6B3D] hover:underline font-medium cursor-pointer"
                 >
@@ -230,7 +303,8 @@ export function ExportModal({
               <select
                 id="export-resolution"
                 value={resolution}
-                onChange={(e) => setResolution(e.target.value as '720p' | '1080p')}
+                disabled={rendering||downloading}
+                onChange={(e) => {if(operationLock.current)return;invalidateResult();setResolution(e.target.value as '720p' | '1080p');}}
                 className="w-full h-10 px-3 rounded-lg bg-[#0F1115] border border-[#2A303E] text-sm text-[#F4F6F8] focus:outline-none focus:border-[#FF5722]"
               >
                 <option value="1080p">1080p Full HD</option>
@@ -248,7 +322,8 @@ export function ExportModal({
               <select
                 id="export-fps"
                 value={fps}
-                onChange={(e) => setFps(Number(e.target.value) as 24 | 30 | 60)}
+                disabled={rendering||downloading}
+                onChange={(e) => {if(operationLock.current)return;invalidateResult();setFps(Number(e.target.value) as 24 | 30 | 60);}}
                 className="w-full h-10 px-3 rounded-lg bg-[#0F1115] border border-[#2A303E] text-sm font-mono tabular-nums text-[#F4F6F8] focus:outline-none focus:border-[#FF5722]"
               >
                 <option value={24}>24 fps · Cinema</option>
@@ -265,6 +340,17 @@ export function ExportModal({
             </div>
           </div>
 
+          <div>
+            <label htmlFor="export-engine" className="block text-xs font-medium text-[#9AA3B2] mb-1.5">Export engine</label>
+            <select id="export-engine" disabled={rendering||downloading} value={engine} onChange={e => {if(operationLock.current)return;invalidateResult();setEngine(e.target.value as typeof engine);}} className="w-full h-10 px-3 rounded-lg bg-[#0F1115] border border-[#2A303E] text-sm text-[#F4F6F8]">
+              <option value="mp4" disabled={cloudFrontend}>Edit Layout MP4 (Chromium + FFmpeg)</option>
+              <option value="webm" disabled={cloudFrontend}>Edit Layout WebM (Chromium + FFmpeg)</option>
+              <option value="legacy">Browser WebM (real-time; may differ visually)</option>
+            </select>
+            {cloudFrontend && <div className="space-y-1 text-xs text-[#CBD5E1]"><p>Online mode: browser WebM export is available. MP4 and shared-layout export require a hosted rendering editor.</p>{hostedEditorUrl&&<p><a href={hostedEditorUrl} target="_blank" rel="noopener noreferrer" className="underline text-[#FF946E]">Open private rendering editor</a> · Download a project backup here and restore it there; browser storage is separate.</p>}</div>}
+            {engine !== 'legacy' && <p className="text-xs text-[#9AA3B2] mt-1">Uses the Edit Layout renderer for every frame. Requires Chromium (npm run install:renderer), FFmpeg and FFprobe. Up to 30 minutes.</p>}
+          </div>
+          {engine !== 'legacy' && <label className="flex gap-2 text-xs text-[#CBD5E1]"><input type="checkbox" checked={repairGeneratedColors} disabled={rendering||downloading} onChange={e=>{if(operationLock.current)return;invalidateResult();setRepairGeneratedColors(e.target.checked);}}/> Experimental export-only repair of generated text colors (up to 8 scenes; editor unchanged)</label>}
           {/* Social Post Caption Builder */}
           <div className="space-y-2 pt-2 border-t border-[#232834]">
             <div className="flex items-center justify-between">
@@ -311,11 +397,13 @@ export function ExportModal({
                 <div className="space-y-2">
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-[#F4F6F8] font-medium">
-                      Rendering {selectedPreset.platform} video...
+                      {cancelling?'Cancelling export…':progress===0?'Preparing media…':progress>=95?'Finalizing video…':`Rendering ${selectedPreset.platform} video…`}
                     </span>
                     <span className="font-mono text-[#FF6B3D] tabular-nums">{progress}%</span>
                   </div>
-                  <div className="h-2 w-full rounded-full bg-[#222735] overflow-hidden">
+                  <p className="text-[11px] text-[#9AA3B2]">{engine === 'legacy' ? 'Real-time recording: keep this tab visible. Export takes approximately the video duration.' : 'Rendering the original Edit Layout in Chromium and encoding with FFmpeg. Keep Kinocraft open until complete.'}</p>
+                  <button type="button" onClick={cancelExport} disabled={cancelling} className="min-h-[40px] text-xs text-[#FCA5A5] underline disabled:opacity-40">{cancelling?'Cancelling…':'Cancel export'}</button>
+                  <div role="progressbar" aria-label="Video export progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress} className="h-2 w-full rounded-full bg-[#222735] overflow-hidden">
                     <div
                       className="h-full bg-[#FF5722] transition-all duration-150"
                       style={{ width: `${progress}%` }}
@@ -328,6 +416,17 @@ export function ExportModal({
                 <p className="text-sm text-[#FCA5A5]">{renderError}</p>
               )}
 
+              {exportResult && !rendering && exportResult.sampleCount !== undefined && (
+                <details className="text-xs text-[#9AA3B2] border border-[#252A36] rounded-lg p-3">
+                  <summary className="cursor-pointer">Rendered-frame review: {exportResult.inspection?.length ?? 0} flagged of {exportResult.sampleCount} sampled frames</summary>
+                  {exportResult.repair && <p className="mt-2">Repair: {exportResult.repair.accepted.length} accepted of {exportResult.repair.attempted} inspected candidates. {exportResult.repair.accepted.map(r=>`Scene ${r.sceneIndex+1} (${r.layers} layers)`).join(', ')}</p>}
+                  <p className="mt-2">Pixel diagnostics only. Dark or minimal scenes may be intentional; unflagged frames are not certified.</p>
+                  <div className="max-h-40 overflow-y-auto mt-2">
+                    {exportResult.inspection?.map(item => <p key={item.index}>{item.sceneIndex !== undefined ? `Scene ${item.sceneIndex+1} · ` : ''}Frame {item.index+1}: {item.flags.join(', ')}</p>)}
+                  </div>
+                </details>
+              )}
+
               {exportResult && !rendering && (
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
@@ -335,17 +434,17 @@ export function ExportModal({
                       Export ready to share
                     </p>
                     <p className="text-xs text-[#9AA3B2] font-mono tabular-nums">
-                      {exportResult.filename} · {exportResult.sizeKb} KB · {dims.width}×{dims.height}
+                      {exportResult.filename} · {exportResult.sizeKb} KB · {exportResult.width}×{exportResult.height}
                     </p>
                   </div>
-                  <a
+                  {exportResult.authenticated ? <button type="button" disabled={downloading} onClick={()=>void streamSavedExport()}>{downloading?'Saving video…':'Stream saved video to disk'}</button> : <a
                     href={exportResult.url}
                     download={exportResult.filename}
                     className="min-h-[40px] px-4 py-2 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors"
                   >
                     <Download className="w-4 h-4" aria-hidden="true" />
                     <span>Download .{exportResult.extension}</span>
-                  </a>
+                  </a>}
                 </div>
               )}
             </div>
@@ -356,6 +455,7 @@ export function ExportModal({
         <div className="px-5 md:px-6 py-4 border-t border-[#252A36] bg-[#12151C] flex flex-wrap items-center justify-between gap-3 shrink-0">
           <button
             type="button"
+            disabled={rendering||downloading}
             onClick={handleDownloadCover}
             className="min-h-[42px] px-3.5 py-2 rounded-lg bg-[#1D222D] hover:bg-[#272E3D] text-xs font-semibold text-[#F4F6F8] inline-flex items-center gap-2 whitespace-nowrap cursor-pointer transition-colors"
           >
@@ -365,12 +465,12 @@ export function ExportModal({
 
           <button
             type="button"
-            disabled={rendering}
-            onClick={handleRenderVideo}
+            disabled={rendering||downloading||(!cloudFrontend&&!!recovery)}
+            onClick={()=>void handleRenderVideo()}
             className="min-h-[42px] px-5 py-2 rounded-lg bg-[#FF5722] hover:bg-[#FF6B3D] disabled:opacity-60 text-white text-sm font-semibold inline-flex items-center gap-2 whitespace-nowrap cursor-pointer transition-colors"
           >
             <Film className="w-4 h-4" aria-hidden="true" />
-            <span>{rendering ? `Rendering ${progress}%...` : 'Render & Export Video'}</span>
+            <span>{cancelling?'Cancelling…':rendering ? `Rendering ${progress}%...` : 'Render & Export Video'}</span>
           </button>
         </div>
       </div>

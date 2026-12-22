@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { LYRIC_LAYOUTS, LYRIC_ANIMATIONS, LYRIC_PRESETS, normalizeLyric, revealGraphemes, lyricMotionAt, parseLyricLrc } from './lyricMotion';
+import { createDefaultCaptionStyle, applyCaptionTemplate } from './captionEngine';
+import { validateCues } from './subtitles';
+test('unique lyric layouts and animations',()=>{assert.equal(new Set(LYRIC_LAYOUTS).size,30);assert.equal(new Set(LYRIC_ANIMATIONS).size,15);assert.equal(new Set(LYRIC_PRESETS.map(p=>p.layout)).size,30)});
+test('invalid settings normalized',()=>{const s=normalizeLyric({size:Infinity,x:-100,rotation:90});assert.equal(s.size,1);assert.equal(s.x,0);assert.equal(s.rotation,45)});
+test('grapheme reveal does not cut Indic syllables',()=>{assert.equal(revealGraphemes('কি',.5),'কি');assert.equal(revealGraphemes('कि',.5),'कि');assert.equal(revealGraphemes('কি',0),'')});
+test('motion is deterministic and finite',()=>{for(const a of LYRIC_ANIMATIONS){const v=lyricMotionAt(a,.3,1,2,1);assert.deepEqual(v,lyricMotionAt(a,.3,1,2,1));assert.ok(Object.values(v).every(Number.isFinite))}});
+test('standard preset exits lyric mode without changing its base style',()=>{const base=createDefaultCaptionStyle();assert.deepEqual(applyCaptionTemplate({...base,lyricMotion:normalizeLyric()},'karaoke-pill'),base)});
+test('LRC timing and multilingual text',()=>{const cues=parseLyricLrc('[00:01.25]হৃদয়ে\n[00:03.50]कुछ बातें',5);assert.equal(cues[0].startSec,1.25);assert.equal(cues[0].endSec,3.5);assert.equal(cues[1].text,'कुछ बातें');assert.equal(validateCues(cues,5),null)});

@@ -1,0 +1,13 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {depthFactor,depthCamera,applyDepthMotion,layerDepthFactor} from './depthMotion';
+import {makeLink} from './layerLink';
+import type {CanvasElement,Scene} from '../types/studio';
+const camera={x:65,y:40,zoom:2};
+test('legacy plane stays identical',()=>{assert.equal(depthFactor(),1);assert.deepEqual(depthCamera(camera,1),camera);});
+test('screen fixed plane cancels camera',()=>assert.deepEqual(depthCamera(camera,0),{x:50,y:50,zoom:1}));
+test('foreground exaggerates motion',()=>assert.deepEqual(depthCamera(camera,2),{x:80,y:30,zoom:3}));
+test('far plane attenuates motion',()=>assert.deepEqual(depthCamera(camera,.5),{x:57.5,y:45,zoom:1.5}));
+test('invalid and extreme factors are sanitized',()=>{assert.equal(depthFactor({factor:NaN}),1);assert.equal(depthFactor({factor:99}),2);assert.equal(depthFactor({factor:-1}),0);});
+test('inverse camera transform maps to desired plane',()=>{const calls:unknown[]=[];applyDepthMotion({translate:(...v)=>{calls.push(['translate',...v]);},scale:(...v)=>{calls.push(['scale',...v]);}},camera,0,1000,500);assert.deepEqual(calls,[['translate',650,200],['scale',.5,.5],['translate',-500,-250]]);});
+test('normal plane requires no transform',()=>{applyDepthMotion({translate:()=>assert.fail(),scale:()=>assert.fail()},camera,1,100,100);});
+test('nested links inherit root plane',()=>{const a={id:'a',x:0,y:0,width:10,height:10,depthMotion:{factor:.3}} as CanvasElement;const b={...a,id:'b',depthMotion:{factor:2},layerLink:makeLink(a)};const c={...b,id:'c',layerLink:makeLink(b)};const s={elements:[a,b,c]} as Scene;assert.equal(layerDepthFactor(s,c),.3);assert.equal(layerDepthFactor(s,b),.3);});

@@ -1,0 +1,60 @@
+TAP version 13
+# mp4 24 24/1 1.000000 aac
+# Subtest: mp4: 24 frames with synchronized audio
+ok 1 - mp4: 24 frames with synchronized audio
+  ---
+  duration_ms: 3027.867376
+  type: 'test'
+  ...
+# webm 24 24/1 1.008000 opus
+# Subtest: webm: 24 frames with synchronized audio
+ok 2 - webm: 24 frames with synchronized audio
+  ---
+  duration_ms: 2233.234162
+  type: 'test'
+  ...
+# Subtest: incomplete export and cancellation
+ok 3 - incomplete export and cancellation
+  ---
+  duration_ms: 621.270523
+  type: 'test'
+  ...
+# Subtest: reject invalid settings
+ok 4 - reject invalid settings
+  ---
+  duration_ms: 0.463891
+  type: 'test'
+  ...
+# Subtest: PCM chunks enforce sequence and exact total sample count
+ok 5 - PCM chunks enforce sequence and exact total sample count
+  ---
+  duration_ms: 2286.617251
+  type: 'test'
+  ...
+# Subtest: hardware selection is opt-in and MP4 only
+ok 6 - hardware selection is opt-in and MP4 only
+  ---
+  duration_ms: 0.437859
+  type: 'test'
+  ...
+# Subtest: hardware probe selects usable encoder at actual resolution
+ok 7 - hardware probe selects usable encoder at actual resolution
+  ---
+  duration_ms: 0.509957
+  type: 'test'
+  ...
+# Subtest: all failed hardware probes fall back to software
+ok 8 - all failed hardware probes fall back to software
+  ---
+  duration_ms: 0.270279
+  type: 'test'
+  ...
+1..8
+# tests 8
+# suites 0
+# pass 8
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 8376.536504

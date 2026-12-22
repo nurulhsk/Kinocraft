@@ -1,0 +1,208 @@
+TAP version 13
+# (node:163723) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:163723) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: all choreography roles compile to ordered bounded native tracks
+ok 1 - all choreography roles compile to ordered bounded native tracks
+  ---
+  duration_ms: 2.284311
+  type: 'test'
+  ...
+# Subtest: cascade holds later layers invisible until their reveal
+ok 2 - cascade holds later layers invisible until their reveal
+  ---
+  duration_ms: 0.350657
+  type: 'test'
+  ...
+# Subtest: handoff holds outgoing invisible and incoming visible at end
+ok 3 - handoff holds outgoing invisible and incoming visible at end
+  ---
+  duration_ms: 1.385456
+  type: 'test'
+  ...
+# Subtest: compiled tracks and registry copies are independent
+ok 4 - compiled tracks and registry copies are independent
+  ---
+  duration_ms: 0.581569
+  type: 'test'
+  ...
+# (node:163724) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:163724) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: fits entrance to clip and preserves base opacity
+ok 5 - fits entrance to clip and preserves base opacity
+  ---
+  duration_ms: 1.52029
+  type: 'test'
+  ...
+# Subtest: intensity and rotation direction preserve base rotation
+ok 6 - intensity and rotation direction preserve base rotation
+  ---
+  duration_ms: 0.272286
+  type: 'test'
+  ...
+# Subtest: rejects invalid controls and unknown presets
+ok 7 - rejects invalid controls and unknown presets
+  ---
+  duration_ms: 0.28652
+  type: 'test'
+  ...
+# Subtest: stagger fits all roles into short clip
+ok 8 - stagger fits all roles into short clip
+  ---
+  duration_ms: 21.084614
+  type: 'test'
+  ...
+# (node:163725) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:163725) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: motion definitions have unique identities and valid normalized tracks
+ok 9 - motion definitions have unique identities and valid normalized tracks
+  ---
+  duration_ms: 5.049205
+  type: 'test'
+  ...
+# Subtest: preset instances are independent and unknown IDs are rejected
+ok 10 - preset instances are independent and unknown IDs are rejected
+  ---
+  duration_ms: 7.052971
+  type: 'test'
+  ...
+# Subtest: entrance and exit groups have distinct tracks and correct opacity endpoints
+ok 11 - entrance and exit groups have distinct tracks and correct opacity endpoints
+  ---
+  duration_ms: 7.482863
+  type: 'test'
+  ...
+# Subtest: expressive presets are distinct and separate from transitions
+ok 12 - expressive presets are distinct and separate from transitions
+  ---
+  duration_ms: 1.094301
+  type: 'test'
+  ...
+# Subtest: growth and decline hold changed magnitude while accents return to neutral
+ok 13 - growth and decline hold changed magnitude while accents return to neutral
+  ---
+  duration_ms: 5.402226
+  type: 'test'
+  ...
+# (node:163782) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:163782) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: all registered presets and choreography roles fit ordinary clips
+ok 14 - all registered presets and choreography roles fit ordinary clips
+  ---
+  duration_ms: 9.803918
+  type: 'test'
+  ...
+# Subtest: rejects unsafe values and renderer precision collisions
+ok 15 - rejects unsafe values and renderer precision collisions
+  ---
+  duration_ms: 4.372793
+  type: 'test'
+  ...
+# Subtest: rejects fitted keys too close for native renderer
+ok 16 - rejects fitted keys too close for native renderer
+  ---
+  duration_ms: 0.28833
+  type: 'test'
+  ...
+# (node:163783) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:163783) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: oscillation preserves rotation and clip timing
+ok 17 - oscillation preserves rotation and clip timing
+  ---
+  duration_ms: 2.341173
+  type: 'test'
+  ...
+# Subtest: turning point receives bounded accent
+ok 18 - turning point receives bounded accent
+  ---
+  duration_ms: 0.65864
+  type: 'test'
+  ...
+# Subtest: protect existing tracks and uncertain or crowded scenes
+ok 19 - protect existing tracks and uncertain or crowded scenes
+  ---
+  duration_ms: 0.17481
+  type: 'test'
+  ...
+# (node:163815) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:163815) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: valid composition unchanged
+ok 20 - valid composition unchanged
+  ---
+  duration_ms: 5.578146
+  type: 'test'
+  ...
+# Subtest: repairs bounds and invisible asset without changing timing or input
+ok 21 - repairs bounds and invisible asset without changing timing or input
+  ---
+  duration_ms: 0.317787
+  type: 'test'
+  ...
+# Subtest: repack collisions and preserve aspect and count
+ok 22 - repack collisions and preserve aspect and count
+  ---
+  duration_ms: 0.308743
+  type: 'test'
+  ...
+# Subtest: invalid timing and empty scenes reported not invented
+ok 23 - invalid timing and empty scenes reported not invented
+  ---
+  duration_ms: 0.306978
+  type: 'test'
+  ...
+# Subtest: statistic reserve and engine payload preserved
+ok 24 - statistic reserve and engine payload preserved
+  ---
+  duration_ms: 0.24683
+  type: 'test'
+  ...
+# Subtest: sequential clips can reuse the same position without repacking
+ok 25 - sequential clips can reuse the same position without repacking
+  ---
+  duration_ms: 0.255105
+  type: 'test'
+  ...
+# Subtest: reports explicit scale clipping without altering choreography
+ok 26 - reports explicit scale clipping without altering choreography
+  ---
+  duration_ms: 0.35721
+  type: 'test'
+  ...
+# Subtest: reports interior gap but not opening hold
+ok 27 - reports interior gap but not opening hold
+  ---
+  duration_ms: 0.161316
+  type: 'test'
+  ...
+# Subtest: invalid key order reported without rewriting tracks
+ok 28 - invalid key order reported without rewriting tracks
+  ---
+  duration_ms: 0.27468
+  type: 'test'
+  ...
+1..28
+# tests 28
+# suites 0
+# pass 28
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2611.779105

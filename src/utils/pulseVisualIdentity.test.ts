@@ -1,0 +1,8 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {preservePulseIdentity} from './pulseVisualIdentity';import type {Scene,CanvasElement,LibraryAsset} from '../types/studio';
+const e:CanvasElement={id:'offline-new-directed-0',label:'AssetVault · Tree',type:'vector-icon',x:20,y:20,width:30,height:30,color:'#ffffff',opacity:1,fontSize:20,animation:'fade',delay:0,zIndex:0,badgeStyle:'minimal'};
+const s:Scene={id:'offline-new',title:'Tree',caption:'tree',duration:4,backgroundType:'solid',backgroundColor:'#111111',transition:'cut',elements:[e]};
+const a:LibraryAsset={id:'tree',name:'Tree',category:'Visuals',industry:'Education',tags:[],description:'',elementTemplate:{...e,color:'#222222'}};
+const old:Scene={...s,id:'offline-old',elements:[{...e,id:'offline-old-directed-0',color:'#B9D58B'}]};
+test('retains corrected recurring icon color without changing geometry or input',()=>{assert.deepEqual(preservePulseIdentity(s,[e],[a],old,[a],true,false),[{...e,color:'#B9D58B'}]);assert.equal(e.color,'#ffffff');});
+test('protects chapter boundaries, backgrounds, custom assets and original colors',()=>{for(const result of [preservePulseIdentity(s,[e],[a],old,[a],false,false),preservePulseIdentity(s,[e],[a],old,[a],true,true),preservePulseIdentity({...s,backgroundColor:'#222222'},[e],[a],old,[a],true,false),preservePulseIdentity(s,[e],[{...a,isCustom:true}],old,[a],true,false),preservePulseIdentity(s,[e],[a],{...old,elements:[{...old.elements[0],color:'#333333'}]},[a],true,false)])assert.deepEqual(result,[e]);const original={...e,color:'#222222'};assert.deepEqual(preservePulseIdentity(s,[original],[a],old,[a],true,false),[original]);});

@@ -1,3 +1,4 @@
+import {compileComposition,type DirectedComposition} from './legacyDirectedComposition';
 import type {
   CanvasElement,
   GraphicShapeKind,
@@ -194,6 +195,7 @@ export interface UploadedMediaItem {
 
 export interface SmartDirectedScenePlan {
   sceneIndex: number;
+  composition?: DirectedComposition;
   caption: string;
   headline: string;
   subcopy: string;
@@ -248,7 +250,8 @@ function clampText(val: unknown, maxLen: number, fallback = ''): string {
 export function normalizeDirectorPlans(
   rawScenes: unknown,
   blueprints: SceneSegmentBlueprint[],
-  validMediaIds: Set<string>
+  validMediaIds: Set<string>,
+  preserveDirection = false
 ): SmartDirectedScenePlan[] {
   const inputArr = Array.isArray(rawScenes) ? rawScenes : [];
   const byIndex = new Map<number, Record<string, unknown>>();
@@ -270,13 +273,14 @@ export function normalizeDirectorPlans(
   return blueprints.map((bp, idx) => {
     const raw = byIndex.get(idx) ?? {};
 
-    const rawMediaId =
+    const compositionMedia = (raw.composition as DirectedComposition | undefined)?.layers?.find(l=>l.kind==='media')?.mediaId;
+    const rawMediaId = compositionMedia ?? (
       typeof raw.matchedMediaId === 'string' && raw.matchedMediaId.trim()
         ? raw.matchedMediaId.trim()
-        : null;
+        : null);
     const hasValidMediaMatch = rawMediaId !== null && validMediaIds.has(rawMediaId);
     const visualSource: 'uploaded-media' | 'built-in-graphics' =
-      hasValidMediaMatch && raw.visualSource !== 'built-in-graphics'
+      hasValidMediaMatch && (compositionMedia || raw.visualSource !== 'built-in-graphics')
         ? 'uploaded-media'
         : 'built-in-graphics';
 
@@ -299,7 +303,7 @@ export function normalizeDirectorPlans(
     }
 
     // Prevent consecutive duplicate layouts when built-in graphics are chosen
-    if (visualSource === 'built-in-graphics' && layoutId === prevLayout) {
+    if (!preserveDirection && visualSource === 'built-in-graphics' && layoutId === prevLayout) {
       const builtInPool = VALID_SMART_LAYOUT_IDS.filter(
         (id) => id !== 'media-hero-showcase' && id !== 'media-split-story' && id !== prevLayout
       );
@@ -328,7 +332,7 @@ export function normalizeDirectorPlans(
     let transition: CanonicalTransitionType = VALID_TRANSITIONS.includes(rawTransition)
       ? rawTransition
       : VALID_TRANSITIONS[idx % 6];
-    if (transition === prevTransition) {
+    if (!preserveDirection && transition === prevTransition) {
       transition = VALID_TRANSITIONS[(VALID_TRANSITIONS.indexOf(transition) + 1) % 6];
     }
     prevTransition = transition;
@@ -336,7 +340,7 @@ export function normalizeDirectorPlans(
     const rawEasing = raw.easing as MotionEasing;
     const easing: MotionEasing = VALID_EASINGS.includes(rawEasing) ? rawEasing : bp.easing;
 
-    const caption = clampText(raw.caption, 220, bp.caption);
+    const caption = preserveDirection ? bp.caption : clampText(raw.caption, 220, bp.caption);
     const headline = clampText(raw.headline, 48, bp.headline);
     const subcopy = clampText(raw.subcopy, 110, caption);
     const mediaMatchReason = clampText(
@@ -378,6 +382,7 @@ export function normalizeDirectorPlans(
 
     return {
       sceneIndex: idx,
+      composition: raw.composition as DirectedComposition | undefined,
       caption,
       headline,
       subcopy,
@@ -484,6 +489,12 @@ export function compileSmartDirectedScenes(params: {
     if (!plan) {
       const [fallbackScene] = buildScenesFromBlueprints([bp], visualStyle, idx);
       return fallbackScene;
+    }
+
+    // Original compositions never enter the legacy layout compiler.
+    if (plan.composition) {
+      const scene = compileComposition({id:`smart-scene-${uid}-${idx}`,title:plan.headline,duration:bp.durationSec,backgroundType:'solid',backgroundColor:plan.composition.background,transition:plan.transition as TransitionType,caption:bp.caption,captionHighlightedWords:resolveCaptionHighlightIndices(bp.caption,plan.highlightedWords),elements:[]},plan.composition,uploadedMedia);
+      return enableAutoFoley ? {...scene,elements:autoScoreSceneFoley(scene,true)} : scene;
     }
 
     const beat0 = bp.beatOffsetsSec[0] !== undefined ? Math.min(0.24, bp.beatOffsetsSec[0]) : 0.05;
@@ -783,7 +794,7 @@ export function compileSmartDirectedScenes(params: {
     if (enableAutoFoley) {
       scene = {
         ...scene,
-        elements: autoScoreSceneFoley(scene),
+        elements: autoScoreSceneFoley(scene, true),
       };
     }
 

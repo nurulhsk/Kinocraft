@@ -1,0 +1,2 @@
+# Optimization 1: isolate non-transport UI
+Memoize the asset dock, asset thumbnails, navigation and studio launcher. Stabilize their callbacks using React useCallback with relevant dependencies. The mobile and desktop dock share handlers. Stage, timeline, audio timing and export remain unchanged. No dependency added. This is a targeted optimization, not a full playback state refactor. Syntax checks and five encoder tests passed; browser profiling and full build remain unverified (dependencies unavailable).

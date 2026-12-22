@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { useMemo, useRef, useState } from 'react';
 import {
   AudioWaveform,
@@ -17,6 +18,7 @@ import {
 import {
   ASSET_CATEGORIES,
   getBuiltInAssetCatalog,
+  getCuratedAssetCatalog,
 } from '../data/assetCatalog';
 import { AUDIO_TRACKS } from '../data/library';
 import type {
@@ -51,7 +53,7 @@ interface AssetDockProps {
   onOpenVoxScore: () => void;
 }
 
-export function AssetDock({
+function AssetDockImpl({
   activeAudioTrackId,
   backgroundMusic,
   voiceover,
@@ -68,11 +70,12 @@ export function AssetDock({
   onOpenPulseCut,
   onOpenVoxScore,
 }: AssetDockProps) {
-  const catalog = useMemo(() => getBuiltInAssetCatalog(), []);
+  const fullCatalog = useMemo(() => getBuiltInAssetCatalog(), []);
+  const catalog = useMemo(() => getCuratedAssetCatalog(fullCatalog), [fullCatalog]);
   const importInputRef = useRef<HTMLInputElement | null>(null);
 
   const [mode, setMode] = useState<DockMode>('Assets');
-  const [category, setCategory] = useState<AssetCategory | 'All' | 'Imported'>('All');
+  const [category, setCategory] = useState<AssetCategory | 'All' | 'Imported'>('Graphics');
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
@@ -80,7 +83,7 @@ export function AssetDock({
 
   const searchResult = useMemo(
     () =>
-      filterMergedAssetCatalog(catalog, customAssets, {
+      filterMergedAssetCatalog(favoritesOnly ? fullCatalog : catalog, customAssets, {
         category,
         query,
         favoritesOnly,
@@ -88,7 +91,7 @@ export function AssetDock({
         page,
         pageSize: DOCK_PAGE_SIZE,
       }),
-    [catalog, customAssets, category, query, favoritesOnly, favoriteAssetIds, page]
+    [fullCatalog, catalog, customAssets, category, query, favoritesOnly, favoriteAssetIds, page]
   );
 
   const filteredAudio = useMemo(() => {
@@ -203,6 +206,7 @@ export function AssetDock({
               type="button"
               onClick={() => {
                 setFavoritesOnly((prev) => !prev);
+                setCategory('All');
                 setPage(1);
               }}
               aria-pressed={favoritesOnly}
@@ -225,7 +229,7 @@ export function AssetDock({
             aria-hidden="true"
           />
           <label htmlFor="dock-asset-search" className="sr-only">
-            Search 5,000+ built-in assets
+            Browse curated graphics & assets
           </label>
           <input
             id="dock-asset-search"
@@ -235,7 +239,7 @@ export function AssetDock({
               setQuery(e.target.value);
               setPage(1);
             }}
-            placeholder={mode === 'Audio' ? 'Search audio loops...' : 'Search 5,000+ assets...'}
+            placeholder={mode === 'Audio' ? 'Search audio loops...' : 'Search graphics, icons, charts...'}
             className="w-full h-9 pl-9 pr-3 rounded-lg bg-[#0F1115] border border-[#2A303E] text-xs text-[#F4F6F8] placeholder:text-[#6B7486] focus:outline-none focus:border-[#FF5722] transition-colors"
           />
         </div>
@@ -509,7 +513,7 @@ export function AssetDock({
         )}
       </div>
 
-      {/* Compact Pagination Footer for 5,200+ Assets */}
+      {/* Compact Pagination Footer */}
       {mode === 'Assets' && searchResult.totalMatches > 0 && (
         <div className="px-3.5 py-2 border-t border-[#252A36] bg-[#12151C] flex items-center justify-between gap-2 shrink-0">
           <span className="font-mono text-[11px] text-[#9AA3B2] tabular-nums">
@@ -543,3 +547,5 @@ export function AssetDock({
     </aside>
   );
 }
+
+export const AssetDock = memo(AssetDockImpl);

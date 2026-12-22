@@ -1,0 +1,48 @@
+TAP version 13
+# (node:1019) ExperimentalWarning: Type Stripping is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: overlaps next frame preparation with ordered upload, max one active per stage
+ok 1 - overlaps next frame preparation with ordered upload, max one active per stage
+  ---
+  duration_ms: 40.775418
+  type: 'test'
+  ...
+# Subtest: failed upload settles preparation and stops further uploads
+ok 2 - failed upload settles preparation and stops further uploads
+  ---
+  duration_ms: 6.714525
+  type: 'test'
+  ...
+# Subtest: failed preparation settles outstanding upload
+ok 3 - failed preparation settles outstanding upload
+  ---
+  duration_ms: 2.94975
+  type: 'test'
+  ...
+# Subtest: abort prevents additional uploads
+ok 4 - abort prevents additional uploads
+  ---
+  duration_ms: 0.432149
+  type: 'test'
+  ...
+# Subtest: single frame and empty sequence
+ok 5 - single frame and empty sequence
+  ---
+  duration_ms: 0.372559
+  type: 'test'
+  ...
+# Subtest: pipelined PNG frames retain chronological order through real MP4 encoder
+ok 6 - pipelined PNG frames retain chronological order through real MP4 encoder
+  ---
+  duration_ms: 701.963779
+  type: 'test'
+  ...
+1..6
+# tests 6
+# suites 0
+# pass 6
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 947.41976

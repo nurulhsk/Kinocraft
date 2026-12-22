@@ -1,0 +1,185 @@
+TAP version 13
+# Subtest: default Nemotron, configurable fallback and no placeholder key
+ok 1 - default Nemotron, configurable fallback and no placeholder key
+  ---
+  duration_ms: 1.391647
+  type: 'test'
+  ...
+# Subtest: request uses server credential and text-only chat format
+ok 2 - request uses server credential and text-only chat format
+  ---
+  duration_ms: 0.668838
+  type: 'test'
+  ...
+# Subtest: quota errors do not expose credentials
+ok 3 - quota errors do not expose credentials
+  ---
+  duration_ms: 0.552142
+  type: 'test'
+  ...
+# Subtest: reject truncated output
+ok 4 - reject truncated output
+  ---
+  duration_ms: 0.210107
+  type: 'test'
+  ...
+# Subtest: vision opt-in sends actual image bytes
+ok 5 - vision opt-in sends actual image bytes
+  ---
+  duration_ms: 0.519513
+  type: 'test'
+  ...
+# Subtest: original animated vector accepted
+ok 6 - original animated vector accepted
+  ---
+  duration_ms: 0.950042
+  type: 'test'
+  ...
+# Subtest: reject injected SVG and offstage motion
+ok 7 - reject injected SVG and offstage motion
+  ---
+  duration_ms: 0.3717
+  type: 'test'
+  ...
+# Subtest: reject overlapping text and unknown media
+ok 8 - reject overlapping text and unknown media
+  ---
+  duration_ms: 0.96859
+  type: 'test'
+  ...
+# Subtest: story plan must partition all windows exactly once
+ok 9 - story plan must partition all windows exactly once
+  ---
+  duration_ms: 0.308115
+  type: 'test'
+  ...
+# Subtest: director requires complete unique scenes and preserves caption
+ok 10 - director requires complete unique scenes and preserves caption
+  ---
+  duration_ms: 0.373112
+  type: 'test'
+  ...
+1..10
+# tests 10
+# suites 0
+# pass 10
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 58.128985
+TAP version 13
+# (node:4881) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/tmp/pulse-ts-loader.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: encodeDownsampledMonoWav produces a valid compact RIFF WAVE header and downsampled PCM payload
+ok 1 - encodeDownsampledMonoWav produces a valid compact RIFF WAVE header and downsampled PCM payload
+  ---
+  duration_ms: 23.83803
+  type: 'test'
+  ...
+# Subtest: sliceMonoPcmIntoWavChunks cleanly slices a 5-minute voiceover into compact chunks under 2MB each
+ok 2 - sliceMonoPcmIntoWavChunks cleanly slices a 5-minute voiceover into compact chunks under 2MB each
+  ---
+  duration_ms: 140.763495
+  type: 'test'
+  ...
+# Subtest: buildSceneDirectionBatches splits a 64-scene long video into batches with full transcript coverage
+ok 3 - buildSceneDirectionBatches splits a 64-scene long video into batches with full transcript coverage
+  ---
+  duration_ms: 1.187489
+  type: 'test'
+  ...
+# Subtest: sliceTranscriptForWindow handles empty and full-range windows safely
+ok 4 - sliceTranscriptForWindow handles empty and full-range windows safely
+  ---
+  duration_ms: 0.203456
+  type: 'test'
+  ...
+# Subtest: two-shot batches stay small for original composition generation
+ok 5 - two-shot batches stay small for original composition generation
+  ---
+  duration_ms: 0.823571
+  type: 'test'
+  ...
+# (node:4882) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/tmp/pulse-ts-loader.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: offline plans use exact captions, literal figures and explicit comparisons
+ok 6 - offline plans use exact captions, literal figures and explicit comparisons
+  ---
+  duration_ms: 6.705747
+  type: 'test'
+  ...
+# Subtest: all four styles preserve timing, caption, coherent palette and unique editable layer IDs
+ok 7 - all four styles preserve timing, caption, coherent palette and unique editable layer IDs
+  ---
+  duration_ms: 7.202105
+  type: 'test'
+  ...
+# Subtest: mismatched plan counts are rejected
+ok 8 - mismatched plan counts are rejected
+  ---
+  duration_ms: 0.427134
+  type: 'test'
+  ...
+# Subtest: foley option does not change scene timing
+ok 9 - foley option does not change scene timing
+  ---
+  duration_ms: 10.367005
+  type: 'test'
+  ...
+# Subtest: industrial narration selects a factory and abstract narration omits unrelated icons
+ok 10 - industrial narration selects a factory and abstract narration omits unrelated icons
+  ---
+  duration_ms: 0.270778
+  type: 'test'
+  ...
+# Subtest: explicit discourse relations preserve both clauses and original connector
+ok 11 - explicit discourse relations preserve both clauses and original connector
+  ---
+  duration_ms: 0.753335
+  type: 'test'
+  ...
+# Subtest: uncertain or negated causation is not promoted to factual diagrams
+ok 12 - uncertain or negated causation is not promoted to factual diagrams
+  ---
+  duration_ms: 0.277869
+  type: 'test'
+  ...
+# (node:4883) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/tmp/pulse-ts-loader.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: normalizeDirectorPlans binds valid uploaded media, rejects unknown IDs, and avoids consecutive duplicate built-in layouts
+ok 13 - normalizeDirectorPlans binds valid uploaded media, rejects unknown IDs, and avoids consecutive duplicate built-in layouts
+  ---
+  duration_ms: 33.141341
+  type: 'test'
+  ...
+# Subtest: compileSmartDirectedScenes builds editable scenes with matched uploaded images, semantic built-in layers, highlighted captions, and KinetiFoley SFX
+ok 14 - compileSmartDirectedScenes builds editable scenes with matched uploaded images, semantic built-in layers, highlighted captions, and KinetiFoley SFX
+  ---
+  duration_ms: 19.510357
+  type: 'test'
+  ...
+# Subtest: resolveCaptionHighlightIndices matches case-insensitive spoken keywords accurately
+ok 15 - resolveCaptionHighlightIndices matches case-insensitive spoken keywords accurately
+  ---
+  duration_ms: 0.182846
+  type: 'test'
+  ...
+# Subtest: AI composition bypasses legacy layouts, retains exact duration and caption, and animates an editable object
+ok 16 - AI composition bypasses legacy layouts, retains exact duration and caption, and animates an editable object
+  ---
+  duration_ms: 13.041717
+  type: 'test'
+  ...
+1..16
+# tests 16
+# suites 0
+# pass 16
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1359.774815

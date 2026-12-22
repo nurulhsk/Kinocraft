@@ -1,0 +1,12 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {layerToAsset,validateAudio,vaultMatches,AUDIO_LIMIT} from './assetVault';
+import {newVector} from './vectorDocument';
+import type {CanvasElement} from '../types/studio';
+const layer:CanvasElement={id:'old',type:'image',label:'Test',x:2,y:3,zIndex:5,width:30,height:40,color:'#fff',fontSize:24,opacity:1,animation:'none',delay:0,locked:true,hidden:true,vectorForge:newVector()};
+test('snapshot removes identity, location and lock state',()=>{const a=layerToAsset(layer,'Saved');assert.equal(a.name,'Saved');for(const key of ['id','x','y','zIndex','locked','hidden'])assert.ok(!(key in a.elementTemplate));});
+test('snapshot preserves vector and deep copies it',()=>{const a=layerToAsset(layer,'');assert.equal(a.name,'Test');assert.deepEqual(a.elementTemplate.vectorForge,layer.vectorForge);assert.notEqual(a.elementTemplate.vectorForge,layer.vectorForge);assert.match(a.thumbnailUrl!,/^data:image\/svg/);});
+test('temporary image URLs rejected',()=>assert.throws(()=>layerToAsset({...layer,imageUrl:'blob:temporary'},'x')));
+test('multi token search case insensitive',()=>{assert.ok(vaultMatches('Blue River',['water','nature'],'river WATER'));assert.ok(!vaultMatches('Blue River',['water'],'city'));assert.ok(vaultMatches('a',[],' '));});
+test('valid audio extension and size',()=>{validateAudio({name:'a.MP3',size:1024});validateAudio({name:'a.wav',size:AUDIO_LIMIT});});
+test('invalid extension and size rejected',()=>{for(const x of [{name:'a.exe',size:10},{name:'a.wav',size:0},{name:'a.wav',size:AUDIO_LIMIT+1}])assert.throws(()=>validateAudio(x));});

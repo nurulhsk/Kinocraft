@@ -1,0 +1,216 @@
+name: P14 candidate CI
+on:
+  push:
+    branches: [release/p14-candidate]
+  pull_request:
+    branches: [release/p14-candidate]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: p14-ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  validation:
+    if: github.ref == 'refs/heads/release/p14-candidate' || github.base_ref == 'release/p14-candidate'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 180
+    env:
+      KINOCRAFT_TREE_BUDGET_MIB: ${{ vars.KINOCRAFT_TREE_BUDGET_MIB || '4096' }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Install locked dependencies
+        id: install
+        run: npm ci
+      - name: Install FFmpeg (Linux)
+        if: steps.install.outcome == 'success' && runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Install FFmpeg (Windows)
+        if: steps.install.outcome == 'success' && runner.os == 'Windows'
+        run: choco install ffmpeg -y --no-progress
+      - name: Verify media tools
+        if: steps.install.outcome == 'success' && !cancelled()
+        run: |
+          ffmpeg -version
+          ffprobe -version
+      - name: TypeScript validation
+        if: steps.install.outcome == 'success' && !cancelled()
+        run: npm run lint
+      - name: Application regression tests
+        if: steps.install.outcome == 'success' && !cancelled()
+        run: npm test
+      - name: Engine regression tests
+        if: steps.install.outcome == 'success' && !cancelled()
+        shell: bash
+        run: |
+          failed=0
+          for suite in test:export test:recovery test:graphics test:production-tools test:pulsecut-director test:render-safety test:security; do
+            npm run "$suite" || failed=1
+          done
+          exit "$failed"
+      - name: Encoder benchmark
+        if: steps.install.outcome == 'success' && !cancelled()
+        run: npm run benchmark:render
+      - name: Production build
+        id: build
+        if: steps.install.outcome == 'success' && !cancelled()
+        run: npm run build
+      - name: Install Chromium (Linux)
+        if: steps.build.outcome == 'success' && runner.os == 'Linux' && !cancelled()
+        run: npx --no-install playwright install --with-deps chromium
+      - name: Install Chromium (Windows)
+        if: steps.build.outcome == 'success' && runner.os == 'Windows' && !cancelled()
+        run: npx --no-install playwright install chromium
+      - name: Production browser and sustained AV validation
+        if: steps.build.outcome == 'success' && !cancelled()
+        run: node scripts/p14-production-e2e.mjs
+      - name: Extended production stress (5, 15, 30 minutes)
+        if: steps.build.outcome == 'success' && !cancelled()
+        shell: bash
+        env:
+          KINOCRAFT_EXTENDED: '1'
+        run: |
+          failed=0
+          for seconds in 300 900 1800; do
+            KINOCRAFT_TEST_SECONDS="$seconds" node scripts/p14-production-e2e.mjs || failed=1
+          done
+          exit "$failed"
+      - name: Animated project endurance and parity
+        if: steps.build.outcome == 'success' && !cancelled()
+        env:
+          KINOCRAFT_EXTENDED: '1'
+          KINOCRAFT_ANIMATED: '1'
+        run: node scripts/p14-production-e2e.mjs
+      - name: Five-minute animated layout endurance
+        if: steps.build.outcome == 'success' && !cancelled()
+        env:
+          KINOCRAFT_EXTENDED: '1'
+          KINOCRAFT_ANIMATED: '1'
+          KINOCRAFT_LONG_ANIMATED: '1'
+        run: node scripts/p14-production-e2e.mjs
+      - name: Fifteen and thirty minute animated layout endurance
+        if: steps.build.outcome == 'success' && !cancelled()
+        shell: bash
+        env:
+          KINOCRAFT_EXTENDED: '1'
+          KINOCRAFT_ANIMATED: '1'
+          KINOCRAFT_LONG_ANIMATED: '1'
+        run: |
+          failed=0
+          for seconds in 900 1800; do
+            KINOCRAFT_ANIMATED_SECONDS="$seconds" node scripts/p14-production-e2e.mjs || failed=1
+          done
+          exit "$failed"
+      - name: Durable checkpoint process crash recovery
+        if: steps.build.outcome == 'success' && !cancelled()
+        run: node scripts/p14-crash-recovery.mjs
+      - name: Production server crash and authenticated recovery
+        if: steps.build.outcome == 'success' && !cancelled()
+        run: node scripts/p14-production-recovery.mjs
+      - name: Editor shared-layout crash recovery
+        if: steps.build.outcome == 'success' && !cancelled()
+        run: node scripts/p14-editor-recovery.mjs
+      - name: Editor initiated crash recovery
+        if: steps.build.outcome == 'success' && !cancelled()
+        env:
+          KINOCRAFT_EDITOR_INITIATED: '1'
+        run: node scripts/p14-editor-recovery.mjs
+      - name: Upload performance reports
+        if: steps.build.outcome == 'success' && !cancelled()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: p14-performance-${{ matrix.os }}
+          path: p14-performance/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload build
+        if: steps.build.outcome == 'success' && !cancelled()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: kinocraft-p14-${{ matrix.os }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+  dependency-audit:
+    if: github.ref == 'refs/heads/release/p14-candidate' || github.base_ref == 'release/p14-candidate'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: '24'
+      - name: Verify lockfile provenance
+        run: |
+          node <<'NODE'
+          const { packages } = require('./package-lock.json');
+          const trusted = v => {
+            if (!v || typeof v.resolved !== 'string' || typeof v.integrity !== 'string') return false;
+            try {
+              const u = new URL(v.resolved);
+              return u.origin === 'https://registry.npmjs.org' && !u.username && !u.password &&
+                /^sha512-[A-Za-z0-9+/]{86}==$/.test(v.integrity);
+            } catch { return false; }
+          };
+          let direct = 0, bundled = 0;
+          for (const [p, v] of Object.entries(packages)) {
+            if (!p) continue;
+            if (trusted(v)) { direct++; continue; }
+            const i = p.lastIndexOf('/node_modules/');
+            const parent = i >= 0 ? packages[p.slice(0, i)] : undefined;
+            const name = i >= 0 ? p.slice(i + '/node_modules/'.length) : '';
+            if (v.inBundle === true && !v.resolved && !v.integrity && trusted(parent) &&
+                Array.isArray(parent.bundleDependencies) && parent.bundleDependencies.includes(name) &&
+                typeof v.version === 'string' && v.version.length > 0) {
+              bundled++; continue;
+            }
+            throw Error('Unapproved dependency provenance: ' + p);
+          }
+          console.log('Verified registry entries: ' + direct + '; parent-integrity-covered bundles: ' + bundled);
+          NODE
+      - name: Generate CycloneDX SBOM
+        id: sbom
+        run: npm sbom --package-lock-only --sbom-format=cyclonedx --sbom-type=application > npm-sbom.cdx.json
+      - name: Reconcile SBOM inventory
+        if: steps.sbom.outcome == 'success' && !cancelled()
+        run: node scripts/reconcile-sbom.mjs
+      - name: Upload SBOM reconciliation
+        if: steps.sbom.outcome == 'success' && !cancelled()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: npm-sbom-reconciliation
+          path: npm-sbom-reconciliation.json
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload SBOM
+        if: steps.sbom.outcome == 'success' && !cancelled()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: npm-sbom
+          path: npm-sbom.cdx.json
+          if-no-files-found: error
+          retention-days: 14
+      - name: Audit locked dependencies (high and critical gate)
+        if: ${{ !cancelled() }}
+        id: audit
+        run: npm audit --audit-level=high --json > npm-audit.json
+      - name: Upload audit report
+        if: steps.audit.outcome != 'skipped' && !cancelled()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: npm-audit
+          path: npm-audit.json
+          if-no-files-found: error
+          retention-days: 14

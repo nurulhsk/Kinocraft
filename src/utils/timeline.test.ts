@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  createTimelineIndex,
   clampElementBounds,
   computeElementAnimationState,
   evaluateEasing,
@@ -205,4 +206,34 @@ test('getCanvasDimensions produces exact social export resolutions', () => {
   assert.deepEqual(getCanvasDimensions('16:9', '720p'), { width: 1280, height: 720 });
   assert.deepEqual(getCanvasDimensions('1:1', '1080p'), { width: 1080, height: 1080 });
   assert.deepEqual(getCanvasDimensions('4:5', '1080p'), { width: 1080, height: 1350 });
+});
+
+test('indexed lookup matches original timeline at boundaries and interior samples', () => {
+  const scenes = Array.from({length: 1000}, (_, i) => ({...sampleScenes[i % sampleScenes.length], id: `long-${i}`, duration: (i % 17 + 1) / 10}));
+  const index = createTimelineIndex(scenes);
+  assert.equal(index.total, getTotalDuration(scenes));
+  for (let i = 0; i < scenes.length; i++) {
+    const start = getSceneStartTime(scenes, i);
+    assert.equal(index.start(i), start);
+    for (const t of [start - 0.000001, start, start + 0.01]) assert.deepEqual(index.at(t), getSceneAtTime(scenes,t));
+  }
+  assert.deepEqual(index.at(index.total),getSceneAtTime(scenes,index.total));
+  assert.equal(createTimelineIndex([]).at(0),null);
+});
+test('new index reflects scene reorder and duration changes', () => {
+  const changed = [{...sampleScenes[1], duration: 12}, sampleScenes[0]];
+  const index = createTimelineIndex(changed);
+  assert.equal(index.start(1), 12);
+  assert.deepEqual(index.at(12), getSceneAtTime(changed,12));
+});
+
+test('timeline handles invalid timestamps and exact boundaries consistently',()=>{
+ const index=createTimelineIndex(sampleScenes);
+ assert.equal(index.at(NaN)?.sceneIndex,0);
+ assert.equal(index.at(-Infinity)?.localTime,0);
+ assert.equal(index.at(Infinity)?.progress,1);
+ assert.equal(index.at(3)?.sceneIndex,1);
+ assert.equal(index.at(3)?.localTime,0);
+ assert.equal(index.at(7.5)?.sceneIndex,2);
+ assert.equal(index.at(10)?.localTime,2.5);
 });

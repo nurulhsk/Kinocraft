@@ -1,0 +1,4 @@
+# Editorial Studio 1.0
+Based on AssetVault 1.0. Open Editorial Studio above the editor, select one of 14 layouts (6 existing documentary and 8 new editorial), enter your own text and sources, preview the reveal with the slider, and add to the current scene. Edit later in the existing Documentary settings section. New layouts also appear in the graphics catalog. Existing graphics rendering and project storage are reused. No new dependencies.
+
+The new layouts are news brief, side-by-side comparison, claim/evidence/assessment, key figure, chapter opener, correction notice, event sequence and stakeholder perspectives. Text is manually supplied, not verified or automatically sourced. Long text can be abbreviated or scaled down; preview before export. No photo clipping, source web lookup or automatic fact checking is included. Tests exercise drawing commands, not pixels or browser interaction. Full type checking, browser interaction and encoded export were not verified.

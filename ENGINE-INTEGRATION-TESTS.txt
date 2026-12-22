@@ -1,0 +1,160 @@
+TAP version 13
+# Subtest: frame clock endpoints and invalid input
+ok 1 - frame clock endpoints and invalid input
+  ---
+  duration_ms: 0.739248
+  type: 'test'
+  ...
+# Subtest: unwired engines are never reported active
+ok 2 - unwired engines are never reported active
+  ---
+  duration_ms: 2.736035
+  type: 'test'
+  ...
+# Subtest: default Nemotron, configurable fallback and no placeholder key
+ok 3 - default Nemotron, configurable fallback and no placeholder key
+  ---
+  duration_ms: 2.696266
+  type: 'test'
+  ...
+# Subtest: request uses server credential and text-only chat format
+ok 4 - request uses server credential and text-only chat format
+  ---
+  duration_ms: 2.196102
+  type: 'test'
+  ...
+# Subtest: quota errors do not expose credentials
+ok 5 - quota errors do not expose credentials
+  ---
+  duration_ms: 0.664377
+  type: 'test'
+  ...
+# Subtest: reject truncated output
+ok 6 - reject truncated output
+  ---
+  duration_ms: 0.46432
+  type: 'test'
+  ...
+# Subtest: vision opt-in sends actual image bytes
+ok 7 - vision opt-in sends actual image bytes
+  ---
+  duration_ms: 0.58556
+  type: 'test'
+  ...
+# Subtest: timeout has a clear provider-specific HTTP 504 error
+ok 8 - timeout has a clear provider-specific HTTP 504 error
+  ---
+  duration_ms: 0.447144
+  type: 'test'
+  ...
+# Subtest: timeout during response body is also identified
+ok 9 - timeout during response body is also identified
+  ---
+  duration_ms: 0.467725
+  type: 'test'
+  ...
+# Subtest: configurable timeout is bounded and defaults to five minutes
+ok 10 - configurable timeout is bounded and defaults to five minutes
+  ---
+  duration_ms: 0.292725
+  type: 'test'
+  ...
+# Subtest: original animated vector accepted
+ok 11 - original animated vector accepted
+  ---
+  duration_ms: 1.182476
+  type: 'test'
+  ...
+# Subtest: reject injected SVG and offstage motion
+ok 12 - reject injected SVG and offstage motion
+  ---
+  duration_ms: 0.42385
+  type: 'test'
+  ...
+# Subtest: reject overlapping text and unknown media
+ok 13 - reject overlapping text and unknown media
+  ---
+  duration_ms: 0.309941
+  type: 'test'
+  ...
+# Subtest: story plan must partition all windows exactly once
+ok 14 - story plan must partition all windows exactly once
+  ---
+  duration_ms: 0.227287
+  type: 'test'
+  ...
+# Subtest: director requires complete unique scenes and preserves caption
+ok 15 - director requires complete unique scenes and preserves caption
+  ---
+  duration_ms: 0.429669
+  type: 'test'
+  ...
+# Subtest: repairs malformed motion without replacing original illustration
+ok 16 - repairs malformed motion without replacing original illustration
+  ---
+  duration_ms: 1.327112
+  type: 'test'
+  ...
+# Subtest: invalid motion container does not destroy otherwise valid scene
+ok 17 - invalid motion container does not destroy otherwise valid scene
+  ---
+  duration_ms: 0.207739
+  type: 'test'
+  ...
+# Subtest: repair preserves valid motion and rejects unsafe geometry separately
+ok 18 - repair preserves valid motion and rejects unsafe geometry separately
+  ---
+  duration_ms: 0.35713
+  type: 'test'
+  ...
+# Subtest: repair text sizes and numeric labels while preserving artwork and captions
+ok 19 - repair text sizes and numeric labels while preserving artwork and captions
+  ---
+  duration_ms: 0.641674
+  type: 'test'
+  ...
+# Subtest: missing font size and oversized labels repaired
+ok 20 - missing font size and oversized labels repaired
+  ---
+  duration_ms: 0.407185
+  type: 'test'
+  ...
+# Subtest: empty optional labels omitted, invalid artwork still rejected
+ok 21 - empty optional labels omitted, invalid artwork still rejected
+  ---
+  duration_ms: 0.211985
+  type: 'test'
+  ...
+# Subtest: valid labels unchanged; bounds remain strictly validated
+ok 22 - valid labels unchanged; bounds remain strictly validated
+  ---
+  duration_ms: 0.200378
+  type: 'test'
+  ...
+# Subtest: text-only scene triggers targeted AI correction, not template fallback
+ok 23 - text-only scene triggers targeted AI correction, not template fallback
+  ---
+  duration_ms: 0.640241
+  type: 'test'
+  ...
+# Subtest: persistently missing artwork remains rejected
+ok 24 - persistently missing artwork remains rejected
+  ---
+  duration_ms: 0.287157
+  type: 'test'
+  ...
+# Subtest: valid first response is not regenerated
+ok 25 - valid first response is not regenerated
+  ---
+  duration_ms: 0.167519
+  type: 'test'
+  ...
+1..25
+# tests 25
+# suites 0
+# pass 25
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 103.660485

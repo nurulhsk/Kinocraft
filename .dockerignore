@@ -1,0 +1,10 @@
+.git
+.github
+node_modules
+dist
+build
+coverage
+.env*
+*.log
+.render-temp
+graphics.mp4

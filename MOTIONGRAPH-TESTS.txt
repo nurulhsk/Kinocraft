@@ -1,0 +1,137 @@
+TAP version 13
+# Subtest: linear interpolation and endpoint hold
+ok 1 - linear interpolation and endpoint hold
+  ---
+  duration_ms: 1.198649
+  type: 'test'
+  ...
+# Subtest: hold switches exactly at next key
+ok 2 - hold switches exactly at next key
+  ---
+  duration_ms: 0.22461
+  type: 'test'
+  ...
+# Subtest: easing applies per segment
+ok 3 - easing applies per segment
+  ---
+  duration_ms: 0.304023
+  type: 'test'
+  ...
+# Subtest: invalid keys, limits, duplicates and sorting
+ok 4 - invalid keys, limits, duplicates and sorting
+  ---
+  duration_ms: 1.30124
+  type: 'test'
+  ...
+# Subtest: independent tracks and normalized duration
+ok 5 - independent tracks and normalized duration
+  ---
+  duration_ms: 0.659019
+  type: 'test'
+  ...
+# Subtest: legacy pose identity
+ok 6 - legacy pose identity
+  ---
+  duration_ms: 1.235641
+  type: 'test'
+  ...
+# Subtest: editing immutable, replacement and deletion
+ok 7 - editing immutable, replacement and deletion
+  ---
+  duration_ms: 0.500986
+  type: 'test'
+  ...
+# Subtest: JSON preset roundtrip
+ok 8 - JSON preset roundtrip
+  ---
+  duration_ms: 0.328279
+  type: 'test'
+  ...
+# Subtest: linear cubic follows input
+ok 9 - linear cubic follows input
+  ---
+  duration_ms: 2.928346
+  type: 'test'
+  ...
+# Subtest: custom cubic can overshoot
+ok 10 - custom cubic can overshoot
+  ---
+  duration_ms: 0.176864
+  type: 'test'
+  ...
+# Subtest: spring overshoots and settles at exact endpoint
+ok 11 - spring overshoots and settles at exact endpoint
+  ---
+  duration_ms: 0.197946
+  type: 'test'
+  ...
+# Subtest: curve sanitization
+ok 12 - curve sanitization
+  ---
+  duration_ms: 1.565137
+  type: 'test'
+  ...
+# Subtest: custom curve survives JSON and editing
+ok 13 - custom curve survives JSON and editing
+  ---
+  duration_ms: 0.526509
+  type: 'test'
+  ...
+# Subtest: pose clamps opacity and scale overshoot
+ok 14 - pose clamps opacity and scale overshoot
+  ---
+  duration_ms: 0.429016
+  type: 'test'
+  ...
+# Subtest: segment easing preserves endpoint timing
+ok 15 - segment easing preserves endpoint timing
+  ---
+  duration_ms: 0.166885
+  type: 'test'
+  ...
+# Subtest: disabled, frozen and invalid physics produce zero offset
+ok 16 - disabled, frozen and invalid physics produce zero offset
+  ---
+  duration_ms: 2.080289
+  type: 'test'
+  ...
+# Subtest: all six modes are deterministic, finite, begin at base pose and move
+ok 17 - all six modes are deterministic, finite, begin at base pose and move
+  ---
+  duration_ms: 0.756218
+  type: 'test'
+  ...
+# Subtest: bounce is continuous at impact and settles
+ok 18 - bounce is continuous at impact and settles
+  ---
+  duration_ms: 0.188457
+  type: 'test'
+  ...
+# Subtest: zero restitution stops at first impact
+ok 19 - zero restitution stops at first impact
+  ---
+  duration_ms: 0.114153
+  type: 'test'
+  ...
+# Subtest: normalization clamps invalid input
+ok 20 - normalization clamps invalid input
+  ---
+  duration_ms: 0.19051
+  type: 'test'
+  ...
+# Subtest: physics adds to animated pose without changing base properties
+ok 21 - physics adds to animated pose without changing base properties
+  ---
+  duration_ms: 2.143274
+  type: 'test'
+  ...
+1..21
+# tests 21
+# suites 0
+# pass 21
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 91.516386
+TypeScript transpilation syntax check: 121 modules, 0 errors. Not a full typecheck.

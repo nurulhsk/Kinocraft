@@ -1,0 +1,151 @@
+TAP version 13
+# (node:18723) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/tmp/kino-loader.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: compatible camera preserved
+ok 1 - compatible camera preserved
+  ---
+  duration_ms: 1.264208
+  type: 'test'
+  ...
+# Subtest: final layout clipping suppresses camera only
+ok 2 - final layout clipping suppresses camera only
+  ---
+  duration_ms: 8.667603
+  type: 'test'
+  ...
+# Subtest: semantic tracks win over camera
+ok 3 - semantic tracks win over camera
+  ---
+  duration_ms: 0.271271
+  type: 'test'
+  ...
+# Subtest: multiple visuals and native exit block camera
+ok 4 - multiple visuals and native exit block camera
+  ---
+  duration_ms: 0.191663
+  type: 'test'
+  ...
+# Subtest: disabled camera and no camera untouched
+ok 5 - disabled camera and no camera untouched
+  ---
+  duration_ms: 0.156752
+  type: 'test'
+  ...
+# (node:18724) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/tmp/kino-loader.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: integrated visual routing preserves data and timing through quality, conflicts and Foley
+ok 6 - integrated visual routing preserves data and timing through quality, conflicts and Foley
+  ---
+  duration_ms: 48.205613
+  type: 'test'
+  ...
+# Subtest: Foley opt-out and deterministic execution
+ok 7 - Foley opt-out and deterministic execution
+  ---
+  duration_ms: 10.534224
+  type: 'test'
+  ...
+# Subtest: missing approved template falls back without fabricated data
+ok 8 - missing approved template falls back without fabricated data
+  ---
+  duration_ms: 1.212593
+  type: 'test'
+  ...
+# Subtest: emotional direction is available even with Foley disabled and does not change timing
+ok 9 - emotional direction is available even with Foley disabled and does not change timing
+  ---
+  duration_ms: 0.928522
+  type: 'test'
+  ...
+# Subtest: ambiguous approved template identity falls back without injecting chart data
+ok 10 - ambiguous approved template identity falls back without injecting chart data
+  ---
+  duration_ms: 1.093327
+  type: 'test'
+  ...
+# Subtest: active pipeline reports dependency order and respects Foley opt-out
+ok 11 - active pipeline reports dependency order and respects Foley opt-out
+  ---
+  duration_ms: 4.125929
+  type: 'test'
+  ...
+# (node:18725) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/tmp/kino-loader.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: dependencies execute before consumers
+ok 12 - dependencies execute before consumers
+  ---
+  duration_ms: 2.115307
+  type: 'test'
+  ...
+# Subtest: invalid graph never executes stages
+ok 13 - invalid graph never executes stages
+  ---
+  duration_ms: 0.610393
+  type: 'test'
+  ...
+# Subtest: rejects timing and identity changes
+ok 14 - rejects timing and identity changes
+  ---
+  duration_ms: 0.329677
+  type: 'test'
+  ...
+# (node:18813) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/tmp/kino-loader.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: revision improves contrast and size without mutating input or timing
+ok 15 - revision improves contrast and size without mutating input or timing
+  ---
+  duration_ms: 2.698389
+  type: 'test'
+  ...
+# Subtest: manual and locked layers remain untouched
+ok 16 - manual and locked layers remain untouched
+  ---
+  duration_ms: 0.221187
+  type: 'test'
+  ...
+# (node:18814) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/tmp/kino-loader.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: ambiguous words do not default to literal illustrations
+ok 17 - ambiguous words do not default to literal illustrations
+  ---
+  duration_ms: 1.651402
+  type: 'test'
+  ...
+# Subtest: contrast separates competing meanings
+ok 18 - contrast separates competing meanings
+  ---
+  duration_ms: 30.405749
+  type: 'test'
+  ...
+# Subtest: Hindi and Bengali phrases preserve token positions
+ok 19 - Hindi and Bengali phrases preserve token positions
+  ---
+  duration_ms: 1.214656
+  type: 'test'
+  ...
+# Subtest: abstract phrases resolve to curated representations
+ok 20 - abstract phrases resolve to curated representations
+  ---
+  duration_ms: 0.227116
+  type: 'test'
+  ...
+# Subtest: unknown words are not incorrectly marked ambiguous
+ok 21 - unknown words are not incorrectly marked ambiguous
+  ---
+  duration_ms: 0.18951
+  type: 'test'
+  ...
+1..21
+# tests 21
+# suites 0
+# pass 21
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 4143.878605

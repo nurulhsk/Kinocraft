@@ -1,0 +1,232 @@
+TAP version 13
+# Subtest: disabled projects unchanged
+ok 1 - disabled projects unchanged
+  ---
+  duration_ms: 2.249136
+  type: 'test'
+  ...
+# Subtest: speech reduces music and foley but not narration
+ok 2 - speech reduces music and foley but not narration
+  ---
+  duration_ms: 0.430849
+  type: 'test'
+  ...
+# Subtest: no fabricated speech with missing voice
+ok 3 - no fabricated speech with missing voice
+  ---
+  duration_ms: 0.398393
+  type: 'test'
+  ...
+# Subtest: no speech outside track
+ok 4 - no speech outside track
+  ---
+  duration_ms: 0.181022
+  type: 'test'
+  ...
+# Subtest: voice only zeroes accompaniment
+ok 5 - voice only zeroes accompaniment
+  ---
+  duration_ms: 0.295965
+  type: 'test'
+  ...
+# Subtest: invalid controls sanitized
+ok 6 - invalid controls sanitized
+  ---
+  duration_ms: 0.210947
+  type: 'test'
+  ...
+# Subtest: music adjustment does not mutate original reaction
+ok 7 - music adjustment does not mutate original reaction
+  ---
+  duration_ms: 1.855774
+  type: 'test'
+  ...
+# Subtest: muted voice does not trigger extra duck
+ok 8 - muted voice does not trigger extra duck
+  ---
+  duration_ms: 0.206138
+  type: 'test'
+  ...
+# Subtest: contrast math
+ok 9 - contrast math
+  ---
+  duration_ms: 1.069748
+  type: 'test'
+  ...
+# Subtest: selected bounds correction is immutable
+ok 10 - selected bounds correction is immutable
+  ---
+  duration_ms: 0.73533
+  type: 'test'
+  ...
+# Subtest: locked and animated layers protected
+ok 11 - locked and animated layers protected
+  ---
+  duration_ms: 0.40472
+  type: 'test'
+  ...
+# Subtest: hidden layers ignored
+ok 12 - hidden layers ignored
+  ---
+  duration_ms: 0.118291
+  type: 'test'
+  ...
+# Subtest: no fix if collision increases
+ok 13 - no fix if collision increases
+  ---
+  duration_ms: 0.326623
+  type: 'test'
+  ...
+# Subtest: text overlap is advisory
+ok 14 - text overlap is advisory
+  ---
+  duration_ms: 1.238059
+  type: 'test'
+  ...
+# Subtest: nonoverlapping clip times ignored
+ok 15 - nonoverlapping clip times ignored
+  ---
+  duration_ms: 0.256144
+  type: 'test'
+  ...
+# Subtest: unselected findings do not modify layers
+ok 16 - unselected findings do not modify layers
+  ---
+  duration_ms: 0.186586
+  type: 'test'
+  ...
+# Subtest: FOLEY_PRESETS provides 112 distinct procedural foley presets across 11 categories
+ok 17 - FOLEY_PRESETS provides 112 distinct procedural foley presets across 11 categories
+  ---
+  duration_ms: 1.397581
+  type: 'test'
+  ...
+# Subtest: computeLayerPhysicsAudioProfile couples stereo pan to X position and body pitch to element size
+ok 18 - computeLayerPhysicsAudioProfile couples stereo pan to X position and body pitch to element size
+  ---
+  duration_ms: 1.343712
+  type: 'test'
+  ...
+# Subtest: computeLayerPhysicsAudioProfile couples Bounce, Elastic, and Typewriter physics accurately
+ok 19 - computeLayerPhysicsAudioProfile couples Bounce, Elastic, and Typewriter physics accurately
+  ---
+  duration_ms: 0.572701
+  type: 'test'
+  ...
+# Subtest: collectFoleyCuesInWindow fires enter, exit, and loop-pulse cues deterministically without hidden layers
+ok 20 - collectFoleyCuesInWindow fires enter, exit, and loop-pulse cues deterministically without hidden layers
+  ---
+  duration_ms: 1.040706
+  type: 'test'
+  ...
+# Subtest: legacyScoreSceneFoley assigns original sounds to every layer immutably
+ok 21 - legacyScoreSceneFoley assigns original sounds to every layer immutably
+  ---
+  duration_ms: 1.808508
+  type: 'test'
+  ...
+# Subtest: recent global Foley cues span short scenes without replaying stale events
+ok 22 - recent global Foley cues span short scenes without replaying stale events
+  ---
+  duration_ms: 1.574781
+  type: 'test'
+  ...
+# Subtest: smart scorer respects graphic context, silence, timing and existing manual settings
+ok 23 - smart scorer respects graphic context, silence, timing and existing manual settings
+  ---
+  duration_ms: 2.590448
+  type: 'test'
+  ...
+# Subtest: smart gravity cue is placed at clip-relative first impact, not entrance
+ok 24 - smart gravity cue is placed at clip-relative first impact, not entrance
+  ---
+  duration_ms: 0.561543
+  type: 'test'
+  ...
+# Subtest: smart scoring preserves muted and locked effects, attenuates caption intervals and explicitly rescores templates
+ok 25 - smart scoring preserves muted and locked effects, attenuates caption intervals and explicitly rescores templates
+  ---
+  duration_ms: 1.095099
+  type: 'test'
+  ...
+# Subtest: manual bridge and scene timing preserved; input immutable
+ok 26 - manual bridge and scene timing preserved; input immutable
+  ---
+  duration_ms: 4.89812
+  type: 'test'
+  ...
+# Subtest: older bridges protected by default
+ok 27 - older bridges protected by default
+  ---
+  duration_ms: 0.273695
+  type: 'test'
+  ...
+# Subtest: unselected scenes unchanged
+ok 28 - unselected scenes unchanged
+  ---
+  duration_ms: 0.333933
+  type: 'test'
+  ...
+# Subtest: energetic duration cap
+ok 29 - energetic duration cap
+  ---
+  duration_ms: 0.684287
+  type: 'test'
+  ...
+# Subtest: music disabled by default and no music created without voiceover
+ok 30 - music disabled by default and no music created without voiceover
+  ---
+  duration_ms: 0.203946
+  type: 'test'
+  ...
+# Subtest: caption warnings are advisory
+ok 31 - caption warnings are advisory
+  ---
+  duration_ms: 0.158666
+  type: 'test'
+  ...
+# Subtest: existing disabled Foley and locked layers are preserved
+ok 32 - existing disabled Foley and locked layers are preserved
+  ---
+  duration_ms: 0.447434
+  type: 'test'
+  ...
+# Subtest: music adjustment is opt-in and does not replace track
+ok 33 - music adjustment is opt-in and does not replace track
+  ---
+  duration_ms: 0.316118
+  type: 'test'
+  ...
+# Subtest: VOXSCORE_PROFILES defines 5 distinct voice-reactive music profiles with valid acoustic ranges
+ok 34 - VOXSCORE_PROFILES defines 5 distinct voice-reactive music profiles with valid acoustic ranges
+  ---
+  duration_ms: 0.850749
+  type: 'test'
+  ...
+# Subtest: computeVoxScoreReactionAtTime ducks music and carves 2.2kHz vocal pocket during speech, then blooms during pauses
+ok 35 - computeVoxScoreReactionAtTime ducks music and carves 2.2kHz vocal pocket during speech, then blooms during pauses
+  ---
+  duration_ms: 1.793517
+  type: 'test'
+  ...
+# Subtest: predictive lookahead ducks music BEFORE speech onset and auto-sheds lead melody stem
+ok 36 - predictive lookahead ducks music BEFORE speech onset and auto-sheds lead melody stem
+  ---
+  duration_ms: 0.384143
+  type: 'test'
+  ...
+# Subtest: fade-in, fade-out, reactive bypass, and timeline automation curve generation work accurately
+ok 37 - fade-in, fade-out, reactive bypass, and timeline automation curve generation work accurately
+  ---
+  duration_ms: 1.590355
+  type: 'test'
+  ...
+1..37
+# tests 37
+# suites 0
+# pass 37
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 174.838997

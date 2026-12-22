@@ -5,6 +5,8 @@ import {
   computeStageSizeForImage,
   createImportedLibraryAsset,
   filterMergedAssetCatalog,
+  resolveImportImageMime,
+  optimizedImageMime,
 } from './customAssetStore';
 import { getBuiltInAssetCatalog } from '../data/assetCatalog';
 
@@ -94,3 +96,6 @@ test('filterMergedAssetCatalog prioritizes imported assets in All and isolates t
   assert.equal(queryImported.totalMatches, 1);
   assert.equal(queryImported.items[0].id, 'custom-logo');
 });
+
+test('mobile files with missing MIME use recognized extensions only',()=>{assert.equal(resolveImportImageMime('photo.PNG',''),'image/png');assert.equal(resolveImportImageMime('icon.webp','application/octet-stream'),'image/webp');assert.equal(resolveImportImageMime('photo.png','text/plain'),'text/plain');assert.equal(resolveImportImageMime('unknown.bin',''),'');});
+test('resizing preserves transparent raster formats',()=>{assert.equal(optimizedImageMime('image/webp'),'image/png');assert.equal(optimizedImageMime('image/png'),'image/png');assert.equal(optimizedImageMime('image/jpeg'),'image/jpeg');});

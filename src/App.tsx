@@ -1,19 +1,31 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Layers, PlusSquare, SlidersHorizontal, X } from 'lucide-react';
+import { shouldIgnoreEditorShortcut } from './utils/editorShortcuts';
+import {directPulseMusic} from './utils/pulseMusicDirection';
+import {planPulseEmotion} from './utils/pulseEmotion';
+import { recordPulseCorrection } from './utils/pulsePreferences';
+import { createProjectHistory, projectHistoryReducer, undoTarget, redoTarget } from './utils/projectHistory';
+import { PreviewPacer, parsePreviewProfile, type PreviewProfile } from './utils/previewPerformance';
+import { DeferredStudio } from './components/DeferredStudio';
+import { StudioLauncher } from './components/StudioLauncher';
+import { cloneLinkedLayers } from './utils/layerLink';
+import { masterGains, masterMusic } from './utils/audioMaster';
+import { applyLayoutFixes, applyVisualStyle } from './utils/designSense';
+import { directProject } from './utils/kinoDirector';
+import { smartBridgeProject } from './utils/smartBridge';
+import { LayerTimeline } from './components/LayerTimeline';
+import { canPatchLayer } from './utils/stability';
+import { loadProjects, recoverLegacyVoiceovers, saveProjects, releaseUnusedProjectUrls, createManagedMediaUrl } from './utils/projectStore';
+import { createSaveTrigger, shouldWarnBeforeLeaving } from './utils/autosaveLifecycle';
+import { lazy, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { Captions, Layers, Maximize2, Minimize2, Music, PlusSquare, SlidersHorizontal, X } from 'lucide-react';
 import { AssetDock } from './components/AssetDock';
-import { CaptionStudioModal } from './components/CaptionStudioModal';
-import { ExportModal } from './components/ExportModal';
 import { InspectorPanel } from './components/InspectorPanel';
 import { LibraryView } from './components/LibraryView';
 import { ProjectsView } from './components/ProjectsView';
-import { PulseCutModal } from './components/PulseCutModal';
 import { StageCanvas } from './components/StageCanvas';
 import { TemplatesView } from './components/TemplatesView';
 import { TimelineBar } from './components/TimelineBar';
 import { TopBar } from './components/TopBar';
-import { VectorForgeDialog } from './components/VectorForgeDialog';
 import { vectorDataUrl, type VectorGraphic } from './utils/vectorForge';
-import { VoxScoreModal } from './components/VoxScoreModal';
 import { AUDIO_TRACKS } from './data/library';
 import {
   cloneTemplateToProject,
@@ -47,27 +59,44 @@ import {
   saveCustomAssetsToDb,
 } from './utils/customAssetStore';
 import {
-  autoScoreSceneFoley,
-  collectFoleyCuesInWindow,
-  kinetiFoleyEngine,
+  autoScoreSceneFoley, legacyScoreSceneFoley,
+  createRecentFoleyIndex,
+  kinetiFoleyEngine, KinetiFoleyAudioEngine,
 } from './utils/kinetiFoley';
 import {
-  getSceneAtTime,
+  createTimelineIndex,
   getSceneStartTime,
-  getTotalDuration,
   reorderItems,
 } from './utils/timeline';
 import {
   getTransitionLabel,
   type CanonicalTransitionType,
 } from './utils/transitions';
-import { voiceoverPlayer } from './utils/voiceoverPlayer';
+import { VoiceoverAudioPlayer } from './utils/voiceoverPlayer';
+import { UnifiedSync } from './utils/unifiedSync';
 import {
   computeVoxScoreReactionAtTime,
   createDefaultBackgroundMusicConfig,
   extractVoiceEnvelopeCurve,
-  voxScoreEngine,
+  VoxScoreAudioEngine,
 } from './utils/voxScoreEngine';
+
+const ChromaCraftModal = lazy(() => import('./components/ChromaCraftModal').then(module => ({ default: module.ChromaCraftModal })));
+const EditorialStudioModal = lazy(() => import('./components/EditorialStudioModal').then(module => ({ default: module.EditorialStudioModal })));
+const AssetVaultModal = lazy(() => import('./components/AssetVaultModal').then(module => ({ default: module.AssetVaultModal })));
+const VectorForgeModal = lazy(() => import('./components/VectorForgeModal').then(module => ({ default: module.VectorForgeModal })));
+const VectorForgeDialog = lazy(() => import('./components/VectorForgeDialog').then(module => ({ default: module.VectorForgeDialog })));
+const AudioMasterModal = lazy(() => import('./components/AudioMasterModal').then(module => ({ default: module.AudioMasterModal })));
+const DesignSenseModal = lazy(() => import('./components/DesignSenseModal').then(module => ({ default: module.DesignSenseModal })));
+const KinoDirectorModal = lazy(() => import('./components/KinoDirectorModal').then(module => ({ default: module.KinoDirectorModal })));
+const PulseCutModal = lazy(() => import('./components/PulseCutModal').then(module => ({ default: module.PulseCutModal })));
+const VoxScoreModal = lazy(() => import('./components/VoxScoreModal').then(module => ({ default: module.VoxScoreModal })));
+const CaptionStudioModal = lazy(() => import('./components/CaptionStudioModal').then(module => ({ default: module.CaptionStudioModal })));
+const ExportModal = lazy(() => import('./components/ExportModal').then(module => ({ default: module.ExportModal })));
+
+const voiceoverPlayer = new VoiceoverAudioPlayer();
+const voxScoreEngine = new VoxScoreAudioEngine();
+const playbackFoley = new KinetiFoleyAudioEngine();
 
 const STORAGE_KEY = 'kinocraft_projects_v1';
 const FAVORITES_STORAGE_KEY = 'kinocraft_favorites_v1';
@@ -101,11 +130,12 @@ function loadInitialProjects(): VideoProject[] {
 }
 
 export default function App() {
-  const [projects, setProjects] = useState<VideoProject[]>(loadInitialProjects);
+  const [projectState, dispatchProject] = useReducer(projectHistoryReducer, undefined, () => createProjectHistory(loadInitialProjects()));
+  const {projects, past:pastHistory, future:futureHistory} = projectState;
+  const setProjects = useCallback((update: VideoProject[] | ((previous:VideoProject[])=>VideoProject[])) => dispatchProject({type:'replace',update}), []);
   const [activeProjectId, setActiveProjectId] = useState<string>(() => loadInitialProjects()[0].id);
   const [activeView, setActiveView] = useState<StudioView>('editor');
   const [activeSceneIndex, setActiveSceneIndex] = useState(0);
-  const [vectorForgeOpen, setVectorForgeOpen] = useState(false);
   const [selectedElementId, setSelectedElementId] = useState<string | null>(null);
   const [focusedBridgeToIndex, setFocusedBridgeToIndex] = useState<number | null>(null);
   const [bridgeFocusTick, setBridgeFocusTick] = useState(0);
@@ -116,19 +146,39 @@ export default function App() {
   // Playback state
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
+  const [previewProfile, setPreviewProfile] = useState<PreviewProfile>(() => {
+    try { return parsePreviewProfile(localStorage.getItem('kinocraft.previewProfile')); } catch { return 'original'; }
+  });
+  const previewProfileRef = useRef(previewProfile);
+  previewProfileRef.current = previewProfile;
+  const changePreviewProfile = useCallback((profile: PreviewProfile) => {
+    setPreviewProfile(profile);
+    try { localStorage.setItem('kinocraft.previewProfile', profile); } catch { /* preference only */ }
+  }, []);
   const [previewingAudioId, setPreviewingAudioId] = useState<string | null>(null);
 
   // History for Undo/Redo of active project
-  const [pastHistory, setPastHistory] = useState<VideoProject[]>([]);
-  const [futureHistory, setFutureHistory] = useState<VideoProject[]>([]);
+
 
   // Modals & Mobile bottom sheets
   const [isExportOpen, setIsExportOpen] = useState(false);
   const [isPulseCutOpen, setIsPulseCutOpen] = useState(false);
   const [isVoxScoreOpen, setIsVoxScoreOpen] = useState(false);
   const [isCaptionStudioOpen, setIsCaptionStudioOpen] = useState(false);
+  const [isAssetVaultOpen,setIsAssetVaultOpen]=useState(false);
+  const [isEditorialOpen,setIsEditorialOpen]=useState(false);
+  const [isChromaOpen,setIsChromaOpen]=useState(false);
+  const [isAudioMasterOpen,setIsAudioMasterOpen]=useState(false);
+  const [vectorForgeMode,setVectorForgeMode]=useState<'new'|'edit'|null>(null);
+  const [vectorForgeOpen, setVectorForgeOpen] = useState(false);
+  const [isDesignSenseOpen, setIsDesignSenseOpen] = useState(false);
+  const [isKinoDirectorOpen, setIsKinoDirectorOpen] = useState(false);
   const [liveMusicGain, setLiveMusicGain] = useState(0.66);
   const [mobileSheet, setMobileSheet] = useState<'none' | 'assets' | 'inspector'>('none');
+  const [mobileLayers, setMobileLayers] = useState(false);
+  const [mobileFocus, setMobileFocus] = useState(false);
+  const mobileLayerRef = useRef<HTMLDivElement>(null);
+  useEffect(()=>{if(mobileSheet==='none')return;const close=(e:KeyboardEvent)=>{if(e.key==='Escape')setMobileSheet('none');};window.addEventListener('keydown',close);return()=>window.removeEventListener('keydown',close);},[mobileSheet]);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const toastTimerRef = useRef<number | null>(null);
@@ -138,14 +188,62 @@ export default function App() {
     toastTimerRef.current = window.setTimeout(() => setToastMessage(null), 2400);
   }, []);
 
-  // Persist projects and favorites to localStorage
+  const [storageReady, setStorageReady] = useState(false);
+  const [saveStatus, setSaveStatus] = useState('Loading projects…');
+  const [previewAtTime, setPreviewAtTime] = useState(false);
+  const [layerTimingPreview, setLayerTimingPreview] = useState(0);
+  const saveQueue = useRef<Promise<unknown>>(Promise.resolve());
+  const [saveAttempt, setSaveAttempt] = useState(0);
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const [recoverBackup, setRecoverBackup] = useState(false);
+  const [allowMissingMedia, setAllowMissingMedia] = useState(false);
+  const mediaInUse = isExportOpen || isPulseCutOpen || isVoxScoreOpen || isCaptionStudioOpen || isAssetVaultOpen || isEditorialOpen || isChromaOpen || isAudioMasterOpen || Boolean(vectorForgeMode) || vectorForgeOpen || isDesignSenseOpen || isKinoDirectorOpen || isPlaying || Boolean(previewingAudioId);
+  const lastSavedMedia = useRef<{projects:VideoProject[]; past:VideoProject[]; future:VideoProject[]} | null>(null);
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(projects));
-    } catch {
-      // Ignore storage quota errors
-    }
-  }, [projects]);
+    let live = true;
+    setSaveStatus('Loading projects…');
+    loadProjects(recoverBackup, allowMissingMedia).then(async restored => {
+      const recovered = await recoverLegacyVoiceovers(restored ?? loadInitialProjects());
+      if (!live) return;
+      setProjects(recovered); setActiveProjectId(recovered[0].id);
+      setStorageReady(true);
+    }).catch(error => { if (live) setSaveStatus(`Storage unavailable: ${String(error)}`); });
+    return () => { live = false; };
+  }, [loadAttempt, recoverBackup, allowMissingMedia]);
+  useEffect(() => {
+    if (!storageReady) return;
+    setSaveStatus('Saving…');
+    let live = true;
+    const trigger = createSaveTrigger(() => {
+      const job = saveQueue.current.catch(() => {}).then(() => saveProjects(projects, [...pastHistory, ...futureHistory]));
+      saveQueue.current = job;
+      job.then(result => { if (live) { lastSavedMedia.current = result.missingMedia ? null : {projects, past:pastHistory, future:futureHistory}; setSaveStatus(result.missingMedia ? `Project data saved; ${result.missingMedia} missing media file(s). Reattach expired imports.` : 'Saved locally'); } }, error => { if (live) setSaveStatus(`NOT SAVED: ${String(error)}`); });
+    });
+    const timer = window.setTimeout(trigger.flush, 250);
+    const onVisibility = () => { if (document.visibilityState === 'hidden') trigger.flush(); };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', trigger.flush);
+    if (document.visibilityState === 'hidden') trigger.flush();
+    return () => {
+      live = false;
+      trigger.cancel();
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', trigger.flush);
+    };
+  }, [projects, storageReady, saveAttempt, pastHistory, futureHistory]);
+
+  useEffect(() => {
+    const saved=lastSavedMedia.current;
+    if (!mediaInUse && saveStatus==='Saved locally' && saved?.projects===projects && saved.past===pastHistory && saved.future===futureHistory) releaseUnusedProjectUrls(projects,[...pastHistory,...futureHistory]);
+  },[mediaInUse,saveStatus,projects,pastHistory,futureHistory]);
+
+  useEffect(() => {
+    if (!shouldWarnBeforeLeaving(saveStatus)) return;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ''; };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [saveStatus]);
 
   useEffect(() => {
     try {
@@ -157,11 +255,11 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
-    void loadCustomAssetsFromDb().then((loaded) => {
-      if (active && loaded.length > 0) {
-        setCustomAssets(loaded);
-      }
-    });
+    void (async()=>{
+      // Library data is never cleared automatically on startup.
+      const loaded=await loadCustomAssetsFromDb();
+      if(active)setCustomAssets(old=>[...old,...loaded.filter(a=>!old.some(b=>b.id===a.id))]);
+    })().catch(error=>{if(active)showToast('Could not load asset library: '+String(error));});
     return () => {
       active = false;
     };
@@ -176,11 +274,14 @@ export default function App() {
   }, []);
 
   const handleDeleteCustomAsset = useCallback(
-    (assetId: string) => {
-      setCustomAssets((prev) => prev.filter((a) => a.id !== assetId));
-      setFavoriteList((prev) => prev.filter((id) => id !== assetId));
-      void deleteCustomAssetFromDb(assetId);
-      showToast('Removed imported asset from library');
+    async (assetId: string) => {
+      if(!window.confirm('Remove this asset from the library? Existing scene copies remain.'))return;
+      try {
+        await deleteCustomAssetFromDb(assetId);
+        setCustomAssets((prev) => prev.filter((a) => a.id !== assetId));
+        setFavoriteList((prev) => prev.filter((id) => id !== assetId));
+        showToast('Removed imported asset from library');
+      } catch(error) {showToast('Asset not removed: '+String(error));}
     },
     [showToast]
   );
@@ -214,10 +315,8 @@ export default function App() {
     [activeBackgroundMusic.trackId, activeProject.audioTrackId]
   );
 
-  const totalDuration = useMemo(
-    () => getTotalDuration(activeProject.scenes),
-    [activeProject.scenes]
-  );
+  const timelineIndex = useMemo(() => createTimelineIndex(activeProject.scenes), [activeProject.scenes]);
+  const totalDuration = timelineIndex.total;
 
   const voiceEnvelope = useMemo(
     () => extractVoiceEnvelopeCurve(activeProject.voiceover, activeProject.scenes, 96),
@@ -227,24 +326,17 @@ export default function App() {
   // Helper to update the active project cleanly with optional Undo history push
   const mutateActiveProject = useCallback(
     (updater: (proj: VideoProject) => VideoProject, recordHistory = true) => {
-      setProjects((prev) =>
-        prev.map((p) => {
-          if (p.id !== activeProject.id) return p;
-          if (recordHistory) {
-            setPastHistory((h) => [...h.slice(-24), p]);
-            setFutureHistory([]);
-          }
-          const updated = updater(p);
-          return { ...updated, updatedAt: 'Just now' };
-        })
-      );
+      dispatchProject({type:'edit', id:activeProject.id, update:updater, record:recordHistory});
     },
     [activeProject.id]
   );
 
+  const recentFoley = useMemo(() => createRecentFoleyIndex(activeProject.scenes), [activeProject.scenes]);
+  const playbackLatest = useRef({recentFoley, scenes: activeProject.scenes, envelope: voiceEnvelope, timelineIndex});
+  playbackLatest.current = {recentFoley, scenes: activeProject.scenes, envelope: voiceEnvelope, timelineIndex};
+
   // Playback clock synced to active project scenes & audio
   const rafRef = useRef<number | null>(null);
-  const lastFrameRef = useRef<number>(0);
 
   useEffect(() => {
     if (!isPlaying) {
@@ -252,98 +344,97 @@ export default function App() {
       if (!previewingAudioId) audioSynth.stop();
       voxScoreEngine.stop();
       voiceoverPlayer.pause();
+      playbackFoley.stopLive();
       return;
     }
 
+    if(document.visibilityState==='hidden'){setIsPlaying(false);return;}
     const startOffset = currentTime >= totalDuration ? 0 : currentTime;
+    setPreviewAtTime(true);
 
-    // 1. Start main Voiceover track if present
-    if (activeProject.voiceover?.audioUrl) {
-      voiceoverPlayer.play(
-        activeProject.voiceover.audioUrl,
-        startOffset,
-        activeProject.audioVolume,
-        activeProject.audioMuted
-      );
+    let live = true;
+    let voiceFailed = false;
+    let voicePending = Boolean(activeProject.voiceover?.audioUrl && startOffset < activeProject.voiceover.durationSec);
+    const voiceUrl = startOffset < (activeProject.voiceover?.durationSec ?? 0) ? activeProject.voiceover?.audioUrl : undefined;
+    const sync = new UnifiedSync(startOffset, performance.now(), Boolean(voiceUrl));
+    if (voiceUrl) {
+      voiceoverPlayer.play(voiceUrl, startOffset, masterGains(activeProject,startOffset).voice, activeProject.audioMuted, true)
+        .then(() => { if (live) voicePending = false; }, error => { if (live) { voicePending = false; voiceFailed = true; showToast(`Voiceover playback failed: ${String(error)}`); } });
     }
 
     // 2. Simultaneously start VoxScore™ Adaptive Background Music (reacts live to voiceover!)
-    const initMusicReaction = computeVoxScoreReactionAtTime({
+    const initMusicReaction = masterMusic(activeProject,computeVoxScoreReactionAtTime({
       config: activeBackgroundMusic,
       envelope: voiceEnvelope,
       timeSec: startOffset,
       totalDurationSec: totalDuration,
-    });
+    }));
     setLiveMusicGain(initMusicReaction.targetGain);
 
-    if (activeBackgroundMusic.enabled && !activeProject.audioMuted) {
+    const startMusic = (time: number) => { if (activeBackgroundMusic.enabled && !activeProject.audioMuted && (!activeProject.audioMaster?.enabled || (activeProject.audioMaster.music>0 && activeProject.audioMaster.headroom>0))) {
+      const reaction = masterMusic(activeProject,computeVoxScoreReactionAtTime({config:activeBackgroundMusic,envelope:playbackLatest.current.envelope,timeSec:time,totalDurationSec:totalDuration}));
       if (activeBackgroundMusic.source === 'custom' && activeBackgroundMusic.customAudioUrl) {
-        voxScoreEngine.startCustomAudio(
-          activeBackgroundMusic.customAudioUrl,
-          startOffset,
-          initMusicReaction
-        );
+        voxScoreEngine.startCustomAudio(activeBackgroundMusic.customAudioUrl, time, reaction);
       } else if (activeAudioTrack) {
-        voxScoreEngine.startLibraryTrack(activeAudioTrack, initMusicReaction);
+        voxScoreEngine.startLibraryTrack(activeAudioTrack, reaction, time, undefined, true);
       }
-    }
+    } };
+    let audioStarted = false;
 
-    lastFrameRef.current = performance.now();
-    let lastUiCommit = 0;
+    const previewPacer = new PreviewPacer();
+    let lastCommittedScene: number | undefined;
     let simTime = startOffset;
-    const initSlice = getSceneAtTime(activeProject.scenes, simTime);
-    let prevSceneIdx = initSlice ? initSlice.sceneIndex : 0;
-    let prevLocalTime = initSlice ? Math.max(0, initSlice.localTime - 0.001) : 0;
-
-    // Trigger any exact-zero cues at the playback start point
-    if (initSlice && !activeProject.audioMuted && initSlice.localTime <= 0.02) {
-      const startCues = collectFoleyCuesInWindow(initSlice.scene, -0.001, 0.001);
-      startCues.forEach((cue) => kinetiFoleyEngine.triggerCue(cue, activeProject.audioVolume));
-    }
+    let previousFoleyTime = startOffset - .001;
 
     const tick = (now: number) => {
-      const dt = Math.min(0.1, (now - lastFrameRef.current) / 1000);
-      lastFrameRef.current = now;
-      simTime += dt;
+      if (!live) return;
+      const sample = sync.sample(now, voiceUrl ? (voiceFailed ? {state:'failed',time:simTime} : voicePending ? {state:'buffering',time:simTime} : voiceoverPlayer.syncState(voiceUrl)) : undefined);
+      if (sample.state === 'failed') {
+        showToast('Voiceover playback unavailable. Check audio and resume.');
+        voiceoverPlayer.pause(); voxScoreEngine.stop(); playbackFoley.stopLive();
+        setIsPlaying(false); return;
+      }
+      if (sample.state === 'buffering') {
+        if (audioStarted) { voxScoreEngine.stop(); playbackFoley.stopLive(); audioStarted = false; }
+        rafRef.current = requestAnimationFrame(tick); return;
+      }
+      simTime = sample.time;
+      if (!audioStarted) { audioStarted = true; startMusic(simTime); }
 
       if (simTime >= totalDuration) {
-        setCurrentTime(0);
-        setActiveSceneIndex(0);
+        setCurrentTime(totalDuration);
+        setActiveSceneIndex(playbackLatest.current.scenes.length - 1);
         setIsPlaying(false);
         audioSynth.stop();
         voxScoreEngine.stop();
         voiceoverPlayer.stop();
+        playbackFoley.stopLive();
         return;
       }
 
       // Live frame-accurate VoxScore™ Voice-Reactive Music DSP update
-      const liveReaction = computeVoxScoreReactionAtTime({
+      const liveReaction = masterMusic(activeProject,computeVoxScoreReactionAtTime({
         config: activeBackgroundMusic,
-        envelope: voiceEnvelope,
+        envelope: playbackLatest.current.envelope,
         timeSec: simTime,
         totalDurationSec: totalDuration,
-      });
+      }));
       if (activeBackgroundMusic.enabled && !activeProject.audioMuted) {
         voxScoreEngine.updateReaction(liveReaction);
+        voxScoreEngine.syncProjectTime(simTime);
       }
 
       // Trigger frame-accurate per-layer KinetiFoley spatial sound cues
-      const liveSlice = getSceneAtTime(activeProject.scenes, simTime);
-      if (liveSlice && !activeProject.audioMuted) {
-        if (liveSlice.sceneIndex !== prevSceneIdx) {
-          const entryCues = collectFoleyCuesInWindow(liveSlice.scene, -0.001, liveSlice.localTime);
-          entryCues.forEach((cue) => kinetiFoleyEngine.triggerCue(cue, activeProject.audioVolume));
-        } else if (liveSlice.localTime > prevLocalTime) {
-          const cues = collectFoleyCuesInWindow(liveSlice.scene, prevLocalTime, liveSlice.localTime);
-          cues.forEach((cue) => kinetiFoleyEngine.triggerCue(cue, activeProject.audioVolume));
-        }
-        prevSceneIdx = liveSlice.sceneIndex;
-        prevLocalTime = liveSlice.localTime;
+      const liveSlice = playbackLatest.current.timelineIndex.at(simTime);
+      if (!activeProject.audioMuted) {
+        for (const cue of playbackLatest.current.recentFoley(previousFoleyTime, simTime)) playbackFoley.triggerCue(cue, masterGains(activeProject,cue.cueTimeSec).foley);
       }
+      previousFoleyTime = Math.max(previousFoleyTime, simTime);
 
-      // Throttle React state updates cleanly to ~20fps during preview
-      if (now - lastUiCommit >= 48) {
-        lastUiCommit = now;
+      // Sample the original stage at a reduced cadence only during playback.
+      // Scene boundaries bypass the cadence; audio and Foley still run on every tick.
+      if (previewPacer.shouldCommit(now, previewProfileRef.current, liveSlice?.sceneIndex !== lastCommittedScene)) {
+        lastCommittedScene = liveSlice?.sceneIndex;
         setCurrentTime(simTime);
         setLiveMusicGain(liveReaction.targetGain);
         if (liveSlice) {
@@ -354,45 +445,67 @@ export default function App() {
       rafRef.current = requestAnimationFrame(tick);
     };
 
+    // Mobile browsers may suspend RAF while audio continues. Pause synchronously
+    // on backgrounding, preserving the last synchronized project position.
+    const pauseForBackground=()=>{
+      if(!live)return;
+      live=false;
+      if(rafRef.current!==null)cancelAnimationFrame(rafRef.current);
+      rafRef.current=null;
+      voiceoverPlayer.pause();audioSynth.stop();voxScoreEngine.stop();playbackFoley.stopLive();
+      const time=Math.max(0,Math.min(totalDuration,simTime));
+      setCurrentTime(time);
+      const slice=playbackLatest.current.timelineIndex.at(time);
+      if(slice)setActiveSceneIndex(slice.sceneIndex);
+      setIsPlaying(false);
+    };
+    const onVisibility=()=>{if(document.visibilityState==='hidden')pauseForBackground();};
+    document.addEventListener('visibilitychange',onVisibility);
+    window.addEventListener('pagehide',pauseForBackground);
     rafRef.current = requestAnimationFrame(tick);
     return () => {
+      document.removeEventListener('visibilitychange',onVisibility);
+      window.removeEventListener('pagehide',pauseForBackground);
+      live = false;
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
       audioSynth.stop();
       voxScoreEngine.stop();
       voiceoverPlayer.pause();
+      playbackFoley.stopLive();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     isPlaying,
     activeProject.id,
     activeProject.audioMuted,
+    activeProject.audioVolume,
+    activeProject.audioMaster,
     activeProject.audioTrackId,
     activeProject.voiceover?.audioUrl,
+    activeProject.voiceover?.durationSec,
     activeBackgroundMusic,
-    voiceEnvelope,
     totalDuration,
   ]);
 
   // Compute local scene time for playback animations
-  const sceneStartSec = getSceneStartTime(activeProject.scenes, safeSceneIndex);
+  const sceneStartSec = timelineIndex.start(safeSceneIndex);
   const sceneLocalTime = Math.max(0, currentTime - sceneStartSec);
 
   // Undo / Redo handlers
-  const handleUndo = () => {
-    if (pastHistory.length === 0) return;
-    const previous = pastHistory[pastHistory.length - 1];
-    setPastHistory((h) => h.slice(0, -1));
-    setFutureHistory((f) => [activeProject, ...f.slice(0, 24)]);
-    setProjects((prev) => prev.map((p) => (p.id === activeProject.id ? previous : p)));
+  const focusScene = useCallback((scenes:Scene[],index:number) => {
+    setIsPlaying(false);setPreviewingAudioId(null);setLayerTimingPreview(0);setPreviewAtTime(false);
+    setActiveSceneIndex(index);setSelectedElementId(null);setFocusedBridgeToIndex(null);
+    setCurrentTime(getSceneStartTime(scenes,index));
+  },[]);
+  const applyHistory = (type:'undo'|'redo') => {
+    const target=(type==='undo'?undoTarget:redoTarget)(projectState,activeProject.id);
+    if(!target||!target.scenes.length)return;
+    const sameScene=target.scenes.findIndex(s=>s.id===activeScene.id);
+    dispatchProject({type,id:activeProject.id});
+    focusScene(target.scenes,sameScene>=0?sameScene:Math.min(safeSceneIndex,target.scenes.length-1));
   };
-
-  const handleRedo = () => {
-    if (futureHistory.length === 0) return;
-    const next = futureHistory[0];
-    setFutureHistory((f) => f.slice(1));
-    setPastHistory((h) => [...h.slice(-24), activeProject]);
-    setProjects((prev) => prev.map((p) => (p.id === activeProject.id ? next : p)));
-  };
+  const handleUndo=()=>applyHistory('undo');
+  const handleRedo=()=>applyHistory('redo');
 
   // Add library asset to current scene (either tapped or dropped at x,y)
   const addLibraryAssetToScene = useCallback(
@@ -438,8 +551,8 @@ export default function App() {
       try {
         const { assets, rejected } = await importImageFilesToLibraryAssets(files);
         if (assets.length > 0) {
+          await saveCustomAssetsToDb(assets);
           setCustomAssets((prev) => [...assets, ...prev]);
-          void saveCustomAssetsToDb(assets);
           if (dropCoords) {
             const first = assets[0];
             const clampedX = Math.max(0, Math.min(100 - first.elementTemplate.width, dropCoords.x - first.elementTemplate.width / 2));
@@ -451,9 +564,11 @@ export default function App() {
             );
           }
         }
-        if (rejected.length > 0 && assets.length === 0) {
-          showToast(`Could not import: ${rejected[0]}`);
+        if (rejected.length > 0) {
+          showToast(assets.length ? `Imported ${assets.length}; skipped ${rejected.length}: ${rejected[0]}` : `Could not import: ${rejected[0]}`);
         }
+      } catch(error) {
+        showToast('Import not saved: '+String(error));
       } finally {
         setIsImportingAssets(false);
       }
@@ -463,6 +578,9 @@ export default function App() {
 
   const handleUpdateElement = useCallback(
     (elementId: string, patch: Partial<CanvasElement>, commitHistory = true) => {
+      const target = activeScene.elements.find(el => el.id === elementId);
+      if (!target || !canPatchLayer(target, patch)) return;
+      if(commitHistory && patch.animation !== undefined) recordPulseCorrection(target,patch);
       mutateActiveProject(
         (proj) => ({
           ...proj,
@@ -471,7 +589,7 @@ export default function App() {
               ? {
                   ...scene,
                   elements: scene.elements.map((el) =>
-                    el.id === elementId ? { ...el, ...patch } : el
+                    el.id === elementId && canPatchLayer(el, patch) ? { ...el, ...patch } : el
                   ),
                 }
               : scene
@@ -480,16 +598,18 @@ export default function App() {
         commitHistory
       );
     },
-    [mutateActiveProject, safeSceneIndex]
+    [mutateActiveProject, safeSceneIndex, activeScene.elements]
   );
 
   const handleDeleteElement = useCallback(
     (elementId: string) => {
+      const target = activeScene.elements.find(el => el.id === elementId);
+      if (!target || target.locked) return;
       mutateActiveProject((proj) => ({
         ...proj,
         scenes: proj.scenes.map((scene, idx) =>
           idx === safeSceneIndex
-            ? { ...scene, elements: scene.elements.filter((el) => el.id !== elementId) }
+            ? { ...scene, elements: scene.elements.filter((el) => el.id !== elementId || el.locked) }
             : scene
         ),
       }));
@@ -497,13 +617,13 @@ export default function App() {
         setSelectedElementId(null);
       }
     },
-    [mutateActiveProject, safeSceneIndex, selectedElementId]
+    [mutateActiveProject, safeSceneIndex, selectedElementId, activeScene.elements]
   );
 
   const handleDuplicateElement = useCallback(
     (elementId: string) => {
       const target = activeScene.elements.find((e) => e.id === elementId);
-      if (!target) return;
+      if (!target || target.locked) return;
       const newId = `el-${Date.now().toString(36)}`;
       const maxZ = activeScene.elements.reduce((m, e) => Math.max(m, e.zIndex), 0);
       const clone: CanvasElement = {
@@ -533,7 +653,7 @@ export default function App() {
           return {
             ...scene,
             elements: scene.elements.map((el) =>
-              el.id === elementId
+              el.id === elementId && !el.locked
                 ? { ...el, zIndex: Math.max(1, el.zIndex + (direction === 'up' ? 1 : -1)) }
                 : el
             ),
@@ -554,19 +674,20 @@ export default function App() {
     [mutateActiveProject, safeSceneIndex]
   );
 
-  const handleAutoFoleyScene = useCallback(() => {
-    const scoredElements = autoScoreSceneFoley(activeScene);
+  const handleAutoFoleyScene = useCallback((mode: 'smart' | 'classic' | 'replace' = 'smart') => {
+    if(mode==='replace'&&!window.confirm('Re-score all unlocked, enabled sound effects in this scene? Manually assigned effects may be replaced. Muted and locked effects are retained.'))return;
+    const scoredElements = (mode==='classic'?legacyScoreSceneFoley(activeScene):autoScoreSceneFoley(activeScene,mode==='replace')).map((el, index) => activeScene.elements[index].locked ? activeScene.elements[index] : el);
+    const changed=scoredElements.filter((el,i)=>el.soundFx!==activeScene.elements[i].soundFx);
+    if(!changed.length){showToast('No new SFX needed; existing assignments preserved.');return;}
     mutateActiveProject((proj) => ({
       ...proj,
       scenes: proj.scenes.map((s, idx) =>
         idx === safeSceneIndex ? { ...s, elements: scoredElements } : s
       ),
     }));
-    const first = scoredElements[0];
-    if (first) {
-      kinetiFoleyEngine.playLayerElement(first, 'enter', activeProject.audioVolume);
-    }
-    showToast(`Auto-scored KinetiFoley SFX on ${scoredElements.length} layers`);
+    const first = changed.find(e=>e.soundFx?.enabled);
+    if (first) kinetiFoleyEngine.playLayerElement(first, 'enter', activeProject.audioVolume);
+    showToast(`${mode==='classic'?'Classic':'Smart'} Foley: ${scoredElements.filter(e=>e.soundFx?.enabled&&!e.hidden).length} active layer effects`);
   }, [activeProject.audioVolume, activeScene, mutateActiveProject, safeSceneIndex, showToast]);
 
   const handleClearSceneFoley = useCallback(() => {
@@ -574,7 +695,7 @@ export default function App() {
       ...proj,
       scenes: proj.scenes.map((s, idx) =>
         idx === safeSceneIndex
-          ? { ...s, elements: s.elements.map((el) => ({ ...el, soundFx: undefined })) }
+          ? { ...s, elements: s.elements.map((el) => el.locked ? el : ({ ...el, soundFx: undefined })) }
           : s
       ),
     }));
@@ -605,6 +726,7 @@ export default function App() {
                 ...s,
                 transition,
                 transitionDuration: duration !== undefined ? duration : s.transitionDuration,
+                transitionSource: 'manual', transitionReason: undefined,
               }
             : s
         ),
@@ -628,6 +750,7 @@ export default function App() {
                 ...s,
                 transition,
                 transitionDuration: duration,
+                transitionSource: 'manual', transitionReason: undefined,
               }
         ),
       }));
@@ -635,6 +758,15 @@ export default function App() {
     },
     [mutateActiveProject, showToast]
   );
+
+  const handleSmartBridges = useCallback((target?: number) => {
+    if (activeProject.scenes.length < 2) return;
+    if (target === undefined && !window.confirm('Smart-score all bridges? Existing manual bridges marked in this version are protected. Older unmarked transitions may be replaced. You can undo the operation.')) return;
+    if (target !== undefined && activeProject.scenes[target]?.transitionSource === 'manual' && !window.confirm('Replace this manually selected transition with a smart recommendation?')) return;
+    if (target !== undefined && (target < 1 || target >= activeProject.scenes.length)) return;
+    mutateActiveProject(proj => ({...proj, scenes: smartBridgeProject(proj.scenes, target)}));
+    showToast(target === undefined ? 'Smart Bridge: project scored; manual bridges preserved' : 'Smart Bridge recommendation applied');
+  }, [activeProject.scenes, mutateActiveProject, showToast]);
 
   const handlePreviewBridge = useCallback(
     (toSceneIndex: number) => {
@@ -652,15 +784,17 @@ export default function App() {
   );
 
   // Scene timeline actions
-  const handleSelectScene = (index: number) => {
+  const handleSelectScene = useCallback((index: number) => {
+    setLayerTimingPreview(0);
+    setPreviewAtTime(false);
     setIsPlaying(false);
     setActiveSceneIndex(index);
     setSelectedElementId(null);
     setFocusedBridgeToIndex(null);
     setCurrentTime(getSceneStartTime(activeProject.scenes, index));
-  };
+  }, [activeProject.scenes]);
 
-  const handleAddScene = () => {
+  const handleAddScene = useCallback(() => {
     const num = activeProject.scenes.length + 1;
     const newScene: Scene = {
       id: `scene-${Date.now().toString(36)}`,
@@ -695,14 +829,11 @@ export default function App() {
       ...proj,
       scenes: [...proj.scenes, newScene],
     }));
-    const newIndex = activeProject.scenes.length;
-    setActiveSceneIndex(newIndex);
-    setSelectedElementId(null);
-    setCurrentTime(totalDuration);
+    focusScene([...activeProject.scenes,newScene],activeProject.scenes.length);
     showToast(`Added Scene ${num}`);
-  };
+  }, [activeProject.scenes, mutateActiveProject, focusScene, showToast]);
 
-  const handleDuplicateScene = (index: number) => {
+  const handleDuplicateScene = useCallback((index: number) => {
     const source = activeProject.scenes[index];
     if (!source) return;
     const suffix = Date.now().toString(36);
@@ -710,41 +841,44 @@ export default function App() {
       ...source,
       id: `scene-${suffix}`,
       title: `${source.title} Copy`,
-      elements: source.elements.map((el, eIdx) => ({
-        ...el,
-        id: `el-${suffix}-${eIdx}`,
-      })),
+      elements: cloneLinkedLayers(source.elements, eIdx => `el-${suffix}-${eIdx}`),
     };
     mutateActiveProject((proj) => {
       const next = [...proj.scenes];
       next.splice(index + 1, 0, clone);
       return { ...proj, scenes: next };
     });
-    setActiveSceneIndex(index + 1);
-    setSelectedElementId(null);
-  };
+    const next=[...activeProject.scenes];next.splice(index+1,0,clone);
+    focusScene(next,index+1);
+  }, [activeProject.scenes, mutateActiveProject, focusScene]);
 
-  const handleDeleteScene = (index: number) => {
-    if (activeProject.scenes.length <= 1) return;
-    mutateActiveProject((proj) => ({
-      ...proj,
-      scenes: proj.scenes.filter((_, idx) => idx !== index),
-    }));
-    const nextIdx = Math.max(0, Math.min(activeSceneIndex, activeProject.scenes.length - 2));
-    setActiveSceneIndex(nextIdx);
-    setSelectedElementId(null);
-  };
+  const handleDeleteScene = useCallback((index: number) => {
+    if(activeProject.scenes.length<=1||!Number.isInteger(index)||index<0||index>=activeProject.scenes.length)return;
+    const next=activeProject.scenes.filter((_,idx)=>idx!==index);
+    const sameScene=next.findIndex(s=>s.id===activeScene.id);
+    mutateActiveProject(proj=>({...proj,scenes:proj.scenes.filter((_,idx)=>idx!==index)}));
+    focusScene(next,sameScene>=0?sameScene:Math.min(index,next.length-1));
+  }, [activeProject.scenes, activeScene.id, mutateActiveProject, focusScene]);
 
-  const handleReorderScenes = (fromIndex: number, toIndex: number) => {
+  const handleReorderScenes = useCallback((fromIndex: number, toIndex: number) => {
+    const scenes = activeProject.scenes;
+    if (!Number.isInteger(fromIndex) || !Number.isInteger(toIndex) || fromIndex < 0 || toIndex < 0 || fromIndex >= scenes.length || toIndex >= scenes.length || fromIndex === toIndex) return;
+    const reordered = reorderItems(scenes, fromIndex, toIndex);
     mutateActiveProject((proj) => ({
       ...proj,
       scenes: reorderItems(proj.scenes, fromIndex, toIndex),
     }));
+    setIsPlaying(false);
+    setLayerTimingPreview(0);
+    setPreviewAtTime(false);
     setActiveSceneIndex(toIndex);
-  };
+    setSelectedElementId(null);
+    setFocusedBridgeToIndex(null);
+    setCurrentTime(getSceneStartTime(reordered, toIndex));
+  }, [mutateActiveProject, activeProject.scenes]);
 
   // Audio handlers
-  const handleToggleAudioPreview = (track: AudioTrack) => {
+  const handleToggleAudioPreview = useCallback((track: AudioTrack) => {
     if (previewingAudioId === track.id) {
       audioSynth.stop();
       setPreviewingAudioId(null);
@@ -753,9 +887,9 @@ export default function App() {
       audioSynth.start(track, activeProject.audioVolume);
       setPreviewingAudioId(track.id);
     }
-  };
+  }, [previewingAudioId, activeProject.audioVolume]);
 
-  const handleSelectAudioTrack = (track: AudioTrack) => {
+  const handleSelectAudioTrack = useCallback((track: AudioTrack) => {
     mutateActiveProject((proj) => ({
       ...proj,
       audioTrackId: track.id,
@@ -764,18 +898,19 @@ export default function App() {
         ...(proj.backgroundMusic ?? createDefaultBackgroundMusicConfig(track.id)),
         enabled: true,
         source: 'library',
+        narrativeContinuity: false,
         trackId: track.id,
       },
     }));
     showToast(`Soundtrack set to "${track.title}" (VoxScore Reactive ON)`);
-  };
+  }, [mutateActiveProject, showToast]);
 
   const handleApplyBackgroundMusic = (nextConfig: BackgroundMusicConfig) => {
     mutateActiveProject((proj) => ({
       ...proj,
       audioTrackId: nextConfig.source === 'library' ? nextConfig.trackId : proj.audioTrackId,
       audioMuted: false,
-      backgroundMusic: nextConfig,
+      backgroundMusic: {...nextConfig,narrativeContinuity:false},
     }));
     setLiveMusicGain(nextConfig.baseVolume);
     showToast(
@@ -796,8 +931,6 @@ export default function App() {
     setSelectedElementId(null);
     setCurrentTime(0);
     setIsPlaying(false);
-    setPastHistory([]);
-    setFutureHistory([]);
     setActiveView('editor');
     showToast(`Loaded "${template.name}" into Editor`);
   };
@@ -810,8 +943,6 @@ export default function App() {
     setSelectedElementId(null);
     setCurrentTime(0);
     setIsPlaying(false);
-    setPastHistory([]);
-    setFutureHistory([]);
     setActiveView('editor');
     showToast('Started a new blank video');
   };
@@ -822,8 +953,6 @@ export default function App() {
     setSelectedElementId(null);
     setCurrentTime(0);
     setIsPlaying(false);
-    setPastHistory([]);
-    setFutureHistory([]);
     setActiveView('editor');
   };
 
@@ -839,7 +968,7 @@ export default function App() {
       scenes: source.scenes.map((s, sIdx) => ({
         ...s,
         id: `scene-${suffix}-${sIdx}`,
-        elements: s.elements.map((e, eIdx) => ({ ...e, id: `el-${suffix}-${sIdx}-${eIdx}` })),
+        elements: cloneLinkedLayers(s.elements, eIdx => `el-${suffix}-${sIdx}-${eIdx}`),
       })),
     };
     setProjects((prev) => [copy, ...prev]);
@@ -848,10 +977,14 @@ export default function App() {
 
   const handleDeleteProject = (projectId: string) => {
     if (projects.length <= 1) return;
+    const target = projects.find(p=>p.id===projectId);
+    if (!target || !window.confirm(`Delete "${target.name}"? Download a project backup first if you want to keep a portable copy.`)) return;
     const remaining = projects.filter((p) => p.id !== projectId);
     setProjects(remaining);
     if (activeProjectId === projectId) {
       setActiveProjectId(remaining[0].id);
+        setIsPlaying(false);
+      setCurrentTime(0);
       setActiveSceneIndex(0);
       setSelectedElementId(null);
     }
@@ -859,11 +992,19 @@ export default function App() {
   };
 
   const handleSeek = (timeSec: number) => {
+    setPreviewAtTime(true);
+    // Scrubbing pauses transport to avoid racing the pointer and audio.
+    setIsPlaying(false);
+    timeSec = Math.max(0, Math.min(totalDuration, timeSec));
+    if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+    voiceoverPlayer.pause();
+    voxScoreEngine.stop();
+    playbackFoley.stopLive();
     setCurrentTime(timeSec);
     if (activeProject.voiceover?.audioUrl) {
       voiceoverPlayer.seek(timeSec);
     }
-    const slice = getSceneAtTime(activeProject.scenes, timeSec);
+    const slice = timelineIndex.at(timeSec);
     if (slice) {
       setActiveSceneIndex(slice.sceneIndex);
     }
@@ -873,36 +1014,37 @@ export default function App() {
     scenes,
     voiceover,
     replaceExisting,
+    autoMusic,
   }: {
     scenes: Scene[];
     voiceover: VoiceoverTrackMeta;
     replaceExisting: boolean;
+    autoMusic?: boolean;
   }) => {
-    mutateActiveProject((proj) => ({
+    mutateActiveProject((proj) => {
+      const music=directPulseMusic(scenes,planPulseEmotion(scenes),Boolean(autoMusic && replaceExisting),proj.backgroundMusic,proj.audioTrackId);
+      return {
       ...proj,
+      ...(music?{backgroundMusic:music,audioTrackId:music.trackId}:{}),
       voiceover,
       audioMuted: false,
       showCaptions: true,
       scenes: replaceExisting ? scenes : [...proj.scenes, ...scenes],
-    }));
+    };});
     setIsPulseCutOpen(false);
     setActiveSceneIndex(replaceExisting ? 0 : activeProject.scenes.length);
     setSelectedElementId(null);
     setCurrentTime(replaceExisting ? 0 : totalDuration);
     setIsPlaying(false);
-    showToast(`PulseCut built ${scenes.length} voiceover-synced scenes`);
+    const reviewCount = scenes.filter(s=>s.elements.some(e=>e.label.startsWith("Review needed ·"))).length;
+    showToast(`PulseCut built ${scenes.length} scenes · ${scenes.reduce((n,s)=>n+s.elements.filter(e=>e.vectorForge).length,0)} vector layers${reviewCount ? ` · ${reviewCount} need illustration review` : ""}`);
   };
 
   // Pro studio keyboard shortcuts in Editor (Undo/Redo, Space play/pause, Duplicate, Arrow nudge)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (vectorForgeOpen) return;
-      if (activeView !== 'editor' || isExportOpen || isPulseCutOpen || isVoxScoreOpen) return;
-      const target = e.target as HTMLElement | null;
-      const tag = target?.tagName?.toLowerCase();
-      if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable) {
-        return;
-      }
+      if (document.querySelector('dialog[data-studio-launcher][open]') || activeView !== 'editor' || isExportOpen || isPulseCutOpen || isVoxScoreOpen || isCaptionStudioOpen || isKinoDirectorOpen || isDesignSenseOpen || isAudioMasterOpen || vectorForgeMode || vectorForgeOpen || isAssetVaultOpen || isEditorialOpen || isChromaOpen) return;
+      if (mobileSheet !== 'none' || shouldIgnoreEditorShortcut(e)) return;
 
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
         e.preventDefault();
@@ -954,26 +1096,61 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   });
 
+  // Stable callbacks keep memoized non-transport UI out of playback renders.
+  const selectView = useCallback((view: StudioView) => { setIsPlaying(false); setMobileSheet('none'); setMobileFocus(false); setMobileLayers(false); setActiveView(view); }, []);
+  const openExport = useCallback(() => { setIsPlaying(false); setIsExportOpen(true); }, []);
+  const retrySave = useCallback(() => setSaveAttempt(n => n + 1), []);
+  const editVector = useCallback(() => { setIsPlaying(false); setPreviewingAudioId(null); setVectorForgeMode('edit'); }, []);
+  const openPulseCut = useCallback(() => { setMobileSheet('none'); setIsPlaying(false); setIsPulseCutOpen(true); }, []);
+  const openVoxScore = useCallback(() => { setMobileSheet('none'); setIsPlaying(false); setIsVoxScoreOpen(true); }, []);
+  const importDockAssets = useCallback((files: FileList | File[]) => { void handleImportAssets(files); }, [handleImportAssets]);
+  const addDockAsset = useCallback((asset: LibraryAsset) => addLibraryAssetToScene(asset), [addLibraryAssetToScene]);
+  const launchStudio = useCallback((id: import('./utils/studioLauncher').StudioToolId) => {
+            setIsPlaying(false);setPreviewingAudioId(null);
+            switch(id){
+              case 'director':setIsKinoDirectorOpen(true);break;
+              case 'design':setIsDesignSenseOpen(true);break;
+              case 'audio':setIsAudioMasterOpen(true);break;
+              case 'vector':setVectorForgeMode('new');break;
+              case 'assets':setIsAssetVaultOpen(true);break;
+              case 'editorial':setIsEditorialOpen(true);break;
+              case 'chroma':setIsChromaOpen(true);break;
+              case 'pulse':setIsPulseCutOpen(true);break;
+              case 'vox':setIsVoxScoreOpen(true);break;
+              case 'caption':setIsCaptionStudioOpen(true);break;
+            }
+  }, []);
+
+  if (!storageReady) return <div role="status" className="p-8 bg-[#0F1115] text-white min-h-screen">{saveStatus}{saveStatus.startsWith('Storage unavailable') && <div className="mt-4"><p>Existing project data has not been overwritten. Close other Kinocraft tabs or check browser storage, then retry.</p><button type="button" className="mt-3 underline" onClick={() => { setRecoverBackup(false); setAllowMissingMedia(false); setLoadAttempt(n => n + 1); }}>Retry loading</button><button type="button" className="mt-3 ml-4 underline" onClick={() => { if (window.confirm('Restore the previous saved snapshot? More recent changes may be lost.')) { setRecoverBackup(true); setAllowMissingMedia(false); setLoadAttempt(n => n + 1); } }}>Restore previous snapshot</button>{saveStatus.includes('referenced media file(s) missing') && <button type="button" className="mt-3 ml-4 underline" onClick={() => { if (window.confirm('Open the incomplete current projects to reattach missing media? The existing recovery backup will be preserved.')) { setRecoverBackup(false); setAllowMissingMedia(true); setLoadAttempt(n => n + 1); } }}>Open incomplete projects</button>}</div>}</div>;
+
   return (
-    <div className="min-h-screen h-screen w-full flex flex-col bg-[#0F1115] text-[#F4F6F8] overflow-hidden">
+    <div className="h-dvh w-full min-w-0 flex flex-col bg-[#0F1115] text-[#F4F6F8] overflow-hidden">
       <TopBar
         activeView={activeView}
-        onSelectView={(view) => {
-          setIsPlaying(false);
-          setActiveView(view);
-        }}
+        onSelectView={selectView}
         onOpenVectorForge={activeView==='editor' ? () => { setIsPlaying(false); setVectorForgeOpen(true); } : undefined}
-        onOpenExport={() => {
-          setIsPlaying(false);
-          setIsExportOpen(true);
-        }}
+        onOpenExport={openExport}
       />
+
+      {activeView !== 'editor' && <div role="status" className="shrink-0 px-4 py-2 text-xs bg-[#191D26] border-b border-[#252A36] flex flex-wrap items-center gap-3"><span className={shouldWarnBeforeLeaving(saveStatus)?'text-amber-300':'text-[#CBD5E1]'}>{saveStatus}</span>{saveStatus.startsWith('NOT SAVED') && <button type="button" className="underline text-[#FF946E]" onClick={retrySave}>Retry save</button>}</div>}
 
       {/* Main Studio Views */}
       {activeView === 'editor' && (
-        <div className="flex-1 flex flex-col min-h-0 pb-14 md:pb-0">
+        <div className="flex-1 flex flex-col min-h-0 min-w-0">
+          <div className="flex-1 min-h-0 min-w-0 flex flex-col overflow-y-auto overscroll-contain lg:overflow-hidden">
+          <StudioLauncher
+            projectName={activeProject.name}
+            onBackToProjects={()=>selectView('projects')}
+            onRenameProject={name=>dispatchProject({type:'rename',id:activeProject.id,name})}
+            onExport={openExport}
+            previewProfile={previewProfile}
+            onPreviewProfileChange={changePreviewProfile}
+            saveStatus={saveStatus}
+            onRetrySave={saveStatus.startsWith('NOT SAVED') ? retrySave : undefined}
+            onLaunch={launchStudio} onEditVector={selectedElement?.vectorForge&&!selectedElement.locked?editVector:undefined}
+          />
           {/* Desktop 3-Column Studio Body + Responsive Mobile Stack */}
-          <div className="flex-1 flex min-h-0 overflow-hidden">
+          <div className="flex-1 flex min-h-[220px] min-w-0 lg:min-h-0 overflow-hidden">
             {/* Left Dock (Desktop) */}
             <div className="hidden lg:block w-[276px] shrink-0 h-full">
               <AssetDock
@@ -984,25 +1161,23 @@ export default function App() {
                 favoriteAssetIds={favoriteAssetIds}
                 customAssets={customAssets}
                 isImportingAssets={isImportingAssets}
-                onImportAssets={(files) => void handleImportAssets(files)}
+                onImportAssets={importDockAssets}
                 onDeleteCustomAsset={handleDeleteCustomAsset}
                 onToggleFavoriteAsset={handleToggleFavoriteAsset}
-                onAddAsset={(asset) => addLibraryAssetToScene(asset)}
+                onAddAsset={addDockAsset}
                 onSelectAudioTrack={handleSelectAudioTrack}
                 onToggleAudioPreview={handleToggleAudioPreview}
-                onOpenPulseCut={() => {
-                  setIsPlaying(false);
-                  setIsPulseCutOpen(true);
-                }}
-                onOpenVoxScore={() => {
-                  setIsPlaying(false);
-                  setIsVoxScoreOpen(true);
-                }}
+                onOpenPulseCut={openPulseCut}
+                onOpenVoxScore={openVoxScore}
               />
             </div>
 
             {/* Center Stage */}
             <StageCanvas
+              project={activeProject}
+              projectTime={currentTime}
+              previewAtTime={previewAtTime}
+              strictTimingPreview={layerTimingPreview}
               projectName={activeProject.name}
               aspectRatio={activeProject.aspectRatio}
               scene={activeScene}
@@ -1012,11 +1187,11 @@ export default function App() {
               showCaptions={activeProject.showCaptions}
               captionStyle={activeCaptionStyle}
               selectedElementId={selectedElementId}
-              canUndo={pastHistory.length > 0}
-              canRedo={futureHistory.length > 0}
+              canUndo={Boolean(undoTarget(projectState,activeProject.id))}
+              canRedo={Boolean(redoTarget(projectState,activeProject.id))}
               customAssets={customAssets}
               onChangeProjectName={(name) =>
-                mutateActiveProject((p) => ({ ...p, name }), false)
+                dispatchProject({type:'rename',id:activeProject.id,name})
               }
               onChangeAspectRatio={(ratio: AspectRatio) =>
                 mutateActiveProject((p) => ({ ...p, aspectRatio: ratio }))
@@ -1036,6 +1211,8 @@ export default function App() {
             {/* Right Inspector (Desktop) */}
             <div className="hidden lg:block w-[284px] shrink-0 h-full">
               <InspectorPanel
+                sceneLocalTime={sceneLocalTime}
+                onSeekSceneTime={time=>handleSeek(sceneStartSec+Math.min(time,Math.max(0,activeScene.duration-0.000001)))}
                 scenes={activeProject.scenes}
                 activeSceneIndex={safeSceneIndex}
                 scene={activeScene}
@@ -1051,6 +1228,7 @@ export default function App() {
                 onUpdateScene={handleUpdateScene}
                 onApplyBridgeTransition={handleApplyBridgeTransition}
                 onApplyTransitionAll={handleApplyTransitionAll}
+                onSmartBridges={handleSmartBridges}
                 onPreviewBridge={handlePreviewBridge}
                 onAddScene={handleAddScene}
                 onAutoFoleyScene={handleAutoFoleyScene}
@@ -1094,37 +1272,15 @@ export default function App() {
             </div>
           </div>
 
-          {/* Mobile/Tablet Quick Sheet Triggers (Thumb Zone above Timeline) */}
-          <div className="lg:hidden flex items-center gap-2 px-3 py-2 bg-[#13161D] border-t border-[#252A36] shrink-0">
-            <button
-              type="button"
-              onClick={() => setMobileSheet('assets')}
-              className="flex-1 min-h-[40px] px-3 rounded-lg bg-[#1D222D] hover:bg-[#272E3D] text-xs font-semibold text-[#F4F6F8] inline-flex items-center justify-center gap-1.5 cursor-pointer"
-            >
-              <PlusSquare className="w-4 h-4 text-[#FF5722]" aria-hidden="true" />
-              <span>Add Assets</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setMobileSheet('inspector')}
-              className="flex-1 min-h-[40px] px-3 rounded-lg bg-[#1D222D] hover:bg-[#272E3D] text-xs font-semibold text-[#F4F6F8] inline-flex items-center justify-center gap-1.5 cursor-pointer"
-            >
-              {selectedElement ? (
-                <>
-                  <SlidersHorizontal className="w-4 h-4 text-[#FF5722]" aria-hidden="true" />
-                  <span>Edit {selectedElement.label}</span>
-                </>
-              ) : (
-                <>
-                  <Layers className="w-4 h-4 text-[#9AA3B2]" aria-hidden="true" />
-                  <span>Scene Style</span>
-                </>
-              )}
-            </button>
+          <div ref={mobileLayerRef} className={mobileFocus?'hidden lg:block':'block'}>
+          <LayerTimeline open={mobileLayers} onOpenChange={setMobileLayers} scene={activeScene} time={sceneLocalTime} selected={selectedElementId}
+            onSeek={(t)=>{setLayerTimingPreview(n => n + 1);handleSeek(sceneStartSec+Math.min(t,Math.max(0,activeScene.duration-0.000001)));}} onSelect={setSelectedElementId}
+            onUpdate={(id,patch)=>{setIsPlaying(false);setLayerTimingPreview(n => n + 1);setPreviewAtTime(true);handleUpdateElement(id,patch);}}
+            onDuplicate={handleDuplicateElement} onDelete={handleDeleteElement}/>
           </div>
-
           {/* Multi-Scene Bottom Timeline */}
           <TimelineBar
+            compactPreview={mobileFocus}
             scenes={activeProject.scenes}
             activeSceneIndex={safeSceneIndex}
             focusedBridgeToIndex={focusedBridgeToIndex}
@@ -1142,7 +1298,7 @@ export default function App() {
             }}
             onSeek={handleSeek}
             onSelectScene={handleSelectScene}
-            onSelectBridge={handleSelectBridge}
+            onSelectBridge={index=>{handleSelectBridge(index);if(window.matchMedia("(max-width: 1023px)").matches)setMobileSheet("inspector");}}
             onAddScene={handleAddScene}
             onDuplicateScene={handleDuplicateScene}
             onDeleteScene={handleDeleteScene}
@@ -1152,19 +1308,24 @@ export default function App() {
               voiceoverPlayer.setMuted(nextMuted);
               mutateActiveProject((p) => ({ ...p, audioMuted: nextMuted }));
             }}
-            onOpenPulseCut={() => {
-              setIsPlaying(false);
-              setIsPulseCutOpen(true);
-            }}
-            onOpenVoxScore={() => {
-              setIsPlaying(false);
-              setIsVoxScoreOpen(true);
-            }}
+            onOpenPulseCut={openPulseCut}
+            onOpenVoxScore={openVoxScore}
             onOpenCaptionStudio={() => {
               setIsPlaying(false);
               setIsCaptionStudioOpen(true);
             }}
           />
+          </div>
+          <nav aria-label="Mobile editing tools" className="lg:hidden shrink-0 grid grid-cols-6 gap-1 px-1 pt-1 pb-[max(6px,env(safe-area-inset-bottom))] border-t border-[#303746] bg-[#161A23]">
+            {[
+              {label:'Media',Icon:PlusSquare,action:()=>{setIsPlaying(false);setMobileSheet('assets');},active:mobileSheet==='assets'},
+              {label:'Edit',Icon:SlidersHorizontal,action:()=>{setIsPlaying(false);setMobileSheet('inspector');},active:mobileSheet==='inspector'},
+              {label:'Text',Icon:Captions,action:()=>{setIsPlaying(false);setIsCaptionStudioOpen(true);},active:false},
+              {label:'Audio',Icon:Music,action:openVoxScore,active:false},
+              {label:'Layers',Icon:Layers,action:()=>{setMobileFocus(false);setMobileLayers(!mobileLayers);if(!mobileLayers)requestAnimationFrame(()=>mobileLayerRef.current?.scrollIntoView({block:'nearest'}));},active:mobileLayers&&!mobileFocus},
+              {label:mobileFocus?'Timeline':'Focus',Icon:mobileFocus?Minimize2:Maximize2,action:()=>setMobileFocus(v=>!v),active:mobileFocus}
+            ].map(({label,Icon,action,active})=><button key={label} type="button" aria-pressed={active} onClick={action} className={`min-w-0 min-h-[52px] flex flex-col items-center justify-center gap-1 rounded-lg text-[10px] font-semibold ${active?'bg-[#34241F] text-[#FF946E]':'text-[#CBD5E1] active:bg-[#272E3D]'}`}><Icon className="w-5 h-5" aria-hidden="true"/><span>{label}</span></button>)}
+          </nav>
         </div>
       )}
 
@@ -1183,7 +1344,7 @@ export default function App() {
           favoriteAssetIds={favoriteAssetIds}
           customAssets={customAssets}
           isImportingAssets={isImportingAssets}
-          onImportAssets={(files) => void handleImportAssets(files)}
+          onImportAssets={importDockAssets}
           onDeleteCustomAsset={handleDeleteCustomAsset}
           onToggleFavoriteAsset={handleToggleFavoriteAsset}
           onAddAssetAndOpenEditor={(asset) => {
@@ -1203,6 +1364,7 @@ export default function App() {
           onCreateBlank={handleCreateBlankProject}
           onDuplicateProject={handleDuplicateProject}
           onDeleteProject={handleDeleteProject}
+          onRestoreProject={project=>setProjects(prev=>[project,...prev])}
         />
       )}
 
@@ -1217,11 +1379,10 @@ export default function App() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full h-[76vh] bg-[#151820] rounded-t-3xl border-t border-[#2A303E] flex flex-col overflow-hidden"
+            className="w-full h-[min(82dvh,720px)] pb-[env(safe-area-inset-bottom)] bg-[#151820] rounded-t-2xl border-t border-[#2A303E] flex flex-col overflow-hidden"
           >
             <div className="pt-2.5 pb-1 flex items-center justify-between px-4 shrink-0">
-              <div className="w-10" />
-              <div className="w-10 h-1.5 rounded-full bg-[#3A4356]" aria-hidden="true" />
+              <h2 className="text-sm font-semibold">{mobileSheet==='assets'?'Add media':selectedElement?'Layer properties':'Scene properties'}</h2>
               <button
                 type="button"
                 onClick={() => setMobileSheet('none')}
@@ -1241,26 +1402,20 @@ export default function App() {
                   favoriteAssetIds={favoriteAssetIds}
                   customAssets={customAssets}
                   isImportingAssets={isImportingAssets}
-                  onImportAssets={(files) => void handleImportAssets(files)}
+                  onImportAssets={importDockAssets}
                   onDeleteCustomAsset={handleDeleteCustomAsset}
                   onToggleFavoriteAsset={handleToggleFavoriteAsset}
-                  onAddAsset={(asset) => addLibraryAssetToScene(asset)}
+                  onAddAsset={asset=>{addDockAsset(asset);setMobileSheet('none');}}
                   onSelectAudioTrack={handleSelectAudioTrack}
                   onToggleAudioPreview={handleToggleAudioPreview}
-                  onOpenPulseCut={() => {
-                    setMobileSheet('none');
-                    setIsPlaying(false);
-                    setIsPulseCutOpen(true);
-                  }}
-                  onOpenVoxScore={() => {
-                    setMobileSheet('none');
-                    setIsPlaying(false);
-                    setIsVoxScoreOpen(true);
-                  }}
+                  onOpenPulseCut={openPulseCut}
+                  onOpenVoxScore={openVoxScore}
                 />
               ) : (
                 <InspectorPanel
-                  scenes={activeProject.scenes}
+                  sceneLocalTime={sceneLocalTime}
+                onSeekSceneTime={time=>handleSeek(sceneStartSec+Math.min(time,Math.max(0,activeScene.duration-0.000001)))}
+                scenes={activeProject.scenes}
                   activeSceneIndex={safeSceneIndex}
                   scene={activeScene}
                   selectedElement={selectedElement}
@@ -1275,6 +1430,7 @@ export default function App() {
                   onUpdateScene={handleUpdateScene}
                   onApplyBridgeTransition={handleApplyBridgeTransition}
                   onApplyTransitionAll={handleApplyTransitionAll}
+                onSmartBridges={handleSmartBridges}
                   onPreviewBridge={(toIdx) => {
                     setMobileSheet('none');
                     handlePreviewBridge(toIdx);
@@ -1326,7 +1482,11 @@ export default function App() {
         </div>
       )}
 
-      {vectorForgeOpen && <VectorForgeDialog
+      {isChromaOpen && <DeferredStudio open={isChromaOpen} onClose={()=>setIsChromaOpen(false)}><ChromaCraftModal onApplyStyle={(style,options)=>{mutateActiveProject(p=>applyVisualStyle(p,style,options));setIsChromaOpen(false);showToast("Visual system applied");}} project={activeProject} sceneId={activeScene.id} onClose={()=>setIsChromaOpen(false)} onApply={draft=>{mutateActiveProject(p=>({...p,colorGrade:draft.colorGrade,chromaPalette:draft.chromaPalette,scenes:p.scenes.map(s=>({...s,colorGrade:draft.scenes.find(d=>d.id===s.id)?.colorGrade}))}));setIsChromaOpen(false);showToast("ChromaCraft settings applied");}}/></DeferredStudio>}
+      {isEditorialOpen && <DeferredStudio open={isEditorialOpen} onClose={()=>setIsEditorialOpen(false)}><EditorialStudioModal onClose={()=>setIsEditorialOpen(false)} onAdd={a=>{addLibraryAssetToScene(a);setIsEditorialOpen(false);}}/></DeferredStudio>}
+      {isAssetVaultOpen && <DeferredStudio open={isAssetVaultOpen} onClose={()=>setIsAssetVaultOpen(false)}><AssetVaultModal assets={customAssets} selected={selectedElement} favorites={favoriteAssetIds} onFavorite={handleToggleFavoriteAsset} onSave={a=>setCustomAssets(old=>[a,...old.filter(x=>x.id!==a.id)])} onRemove={id=>{setCustomAssets(old=>old.filter(x=>x.id!==id));setFavoriteList(old=>old.filter(x=>x!==id));}} onAdd={a=>{addLibraryAssetToScene(a);setIsAssetVaultOpen(false);}} onBackground={url=>{mutateActiveProject(p=>({...p,scenes:p.scenes.map((s,i)=>i===safeSceneIndex?{...s,backgroundType:'image',backgroundImage:url}:s)}));setIsAssetVaultOpen(false);showToast('Background applied');}} onMusic={a=>{const url=createManagedMediaUrl(a.blob);mutateActiveProject(p=>({...p,audioTrackId:null,audioMuted:false,backgroundMusic:{...(p.backgroundMusic??createDefaultBackgroundMusicConfig(null)),enabled:true,source:'custom',narrativeContinuity:false,trackId:null,customName:a.name,customAudioUrl:url,customWaveform:undefined}}));setIsAssetVaultOpen(false);showToast('Custom soundtrack applied');}} onClose={()=>setIsAssetVaultOpen(false)}/></DeferredStudio>}
+      {vectorForgeMode && <DeferredStudio open={Boolean(vectorForgeMode)} onClose={()=>setVectorForgeMode(null)}><VectorForgeModal initial={vectorForgeMode==='edit'?selectedElement?.vectorForge:undefined} onClose={()=>setVectorForgeMode(null)} onApply={doc=>{if(vectorForgeMode==='edit'){if(selectedElement?.vectorForge&&!selectedElement.locked)handleUpdateElement(selectedElement.id,{vectorForge:doc},true);}else addLibraryAssetToScene({id:'vectorforge-'+Date.now(),name:'Custom vector',category:'Graphics',industry:'General',tags:['vector'],description:'Editable vector illustration',elementTemplate:{type:'image',label:'Custom vector',width:40,height:50,color:'#72B8AE',fontSize:24,opacity:1,animation:'none',delay:0,vectorForge:doc}});setVectorForgeMode(null);}}/></DeferredStudio>}
+      {vectorForgeOpen && <DeferredStudio open={vectorForgeOpen} onClose={() => setVectorForgeOpen(false)}><VectorForgeDialog
         initial={selectedElement?.locked ? undefined : selectedElement?.vectorGraphic}
         onClose={() => setVectorForgeOpen(false)}
         onApply={(graphic: VectorGraphic, replacing: boolean) => {
@@ -1344,19 +1504,26 @@ export default function App() {
           }
           setVectorForgeOpen(false);
         }}
-      />}
-
+      /></DeferredStudio>}
+      {isAudioMasterOpen && <DeferredStudio open={isAudioMasterOpen} onClose={()=>setIsAudioMasterOpen(false)}><AudioMasterModal project={activeProject} onClose={()=>setIsAudioMasterOpen(false)} onApply={audioMaster=>{mutateActiveProject(p=>({...p,audioMaster}));setIsAudioMasterOpen(false);showToast("AudioMaster settings applied");}}/></DeferredStudio>}
+      {isDesignSenseOpen && <DeferredStudio open={isDesignSenseOpen} onClose={()=>setIsDesignSenseOpen(false)}><DesignSenseModal onApplyStyle={(style,options)=>{mutateActiveProject(p=>applyVisualStyle(p,style,options));setIsDesignSenseOpen(false);showToast("Visual system applied");}} project={activeProject} onClose={()=>setIsDesignSenseOpen(false)} onApply={ids=>{mutateActiveProject(p=>applyLayoutFixes(p,ids));setIsDesignSenseOpen(false);showToast('DesignSense: selected fixes applied');}}/></DeferredStudio>}
+      {isKinoDirectorOpen && <DeferredStudio open={isKinoDirectorOpen} onClose={()=>setIsKinoDirectorOpen(false)}><KinoDirectorModal project={activeProject} onClose={()=>setIsKinoDirectorOpen(false)} onApply={options=>{mutateActiveProject(p=>directProject(p,options).project);setIsKinoDirectorOpen(false);showToast('KinoDirector: selected changes applied');}}/></DeferredStudio>}
       {/* PulseCut Voiceover Auto-Scenes Studio Modal */}
+      <DeferredStudio retain open={isPulseCutOpen} onClose={()=>setIsPulseCutOpen(false)}>
       <PulseCutModal
-        aspectRatio={activeProject.aspectRatio}
         isOpen={isPulseCutOpen}
         existingVoiceover={activeProject.voiceover}
         customLibraryAssets={customAssets}
+        onVaultAssetSaved={a=>setCustomAssets(old=>[a,...old.filter(x=>x.id!==a.id)])}
         onClose={() => setIsPulseCutOpen(false)}
+        ratio={activeProject.aspectRatio}
+        onApplyScriptScenes={(scenes,replace)=>{mutateActiveProject(p=>({...p,showCaptions:true,scenes:replace?scenes:[...p.scenes,...scenes]}));setIsPlaying(false);setActiveSceneIndex(replace?0:activeProject.scenes.length);setSelectedElementId(null);setCurrentTime(replace?0:totalDuration);setIsPulseCutOpen(false);showToast(`Built ${scenes.length} script scenes · ${scenes.reduce((n,s)=>n+s.elements.filter(e=>e.vectorForge).length,0)} vector layers · ${scenes.filter(s=>s.elements.some(e=>e.label.startsWith("Review needed ·"))).length} need review`);}}
         onApplyGeneratedScenes={handleApplyPulseCutScenes}
       />
+      </DeferredStudio>
 
       {/* VoxScore Voice-Reactive Background Music Studio Modal */}
+      <DeferredStudio retain open={isVoxScoreOpen} onClose={()=>setIsVoxScoreOpen(false)}>
       <VoxScoreModal
         isOpen={isVoxScoreOpen}
         config={activeBackgroundMusic}
@@ -1366,9 +1533,17 @@ export default function App() {
         onApplyConfig={handleApplyBackgroundMusic}
         onOpenPulseCut={() => setIsPulseCutOpen(true)}
       />
+      </DeferredStudio>
 
       {/* Voiceover Caption Studio Modal */}
+      <DeferredStudio retain open={isCaptionStudioOpen} onClose={()=>setIsCaptionStudioOpen(false)}>
       <CaptionStudioModal
+        onBuildSong={({scenes,voiceover,captionStyle})=>{
+          setIsPlaying(false);
+          mutateActiveProject(p=>({...p,scenes,voiceover,captionStyle,showCaptions:true,audioTrackId:null,backgroundMusic: {...createDefaultBackgroundMusicConfig(null),enabled:false},audioMuted:false,audioVolume:1}));
+          setActiveSceneIndex(0);setSelectedElementId(null);setCurrentTime(0);setIsCaptionStudioOpen(false);showToast(`Built ${scenes.length} synchronized lyric scenes`);
+        }}
+        lyricAudioUrl={activeProject.voiceover?.audioUrl}
         isOpen={isCaptionStudioOpen}
         projectName={activeProject.name}
         aspectRatio={activeProject.aspectRatio}
@@ -1390,19 +1565,22 @@ export default function App() {
                 ...s,
                 caption: upd.caption,
                 captionHighlightedWords: upd.captionHighlightedWords,
+                ...(Object.prototype.hasOwnProperty.call(upd, 'captionWindow') ? {captionWindow: upd.captionWindow ?? undefined} : {}),
               };
             }),
           }));
           setIsCaptionStudioOpen(false);
           showToast(
             nextShow
-              ? `Caption Studio applied (${CAPTION_TEMPLATE_MAP[nextStyle.templateId].name})`
+              ? `Caption Studio applied (${nextStyle.lyricMotion ? 'LyricMotion' : CAPTION_TEMPLATE_MAP[nextStyle.templateId].name})`
               : 'Captions hidden for this project'
           );
         }}
       />
+      </DeferredStudio>
 
       {/* Social Media Export Studio Modal */}
+      <DeferredStudio retain open={isExportOpen} onClose={()=>setIsExportOpen(false)}>
       <ExportModal
         isOpen={isExportOpen}
         project={activeProject}
@@ -1412,6 +1590,7 @@ export default function App() {
           showToast(`Stage updated to ${ratio}`);
         }}
       />
+      </DeferredStudio>
 
       {/* Quiet Action Feedback Toast */}
       {toastMessage && (

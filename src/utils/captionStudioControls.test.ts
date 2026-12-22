@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { captionAdvancedStyle, editCaptionWindow, replaceCaptionText } from './captionStudioControls';
+import { createDefaultCaptionStyle, exportProjectSubtitles } from './captionEngine';
+import type { Scene } from '../types/studio';
+const scene: Scene = {id:'s',title:'Test',duration:5,caption:'বাংলা text',elements:[],backgroundType:'solid',backgroundColor:'#000000',transition:'cut'};
+test('legacy caption defaults remain neutral',()=>assert.deepEqual(captionAdvancedStyle(createDefaultCaptionStyle()),{xOffsetPct:0,heightScale:1,opacity:1}));
+test('advanced transforms clamp malformed inputs and preserve zero opacity',()=>assert.deepEqual(captionAdvancedStyle({...createDefaultCaptionStyle(),horizontalOffsetPct:100,captionHeightScale:NaN,captionOpacity:0}),{xOffsetPct:40,heightScale:1,opacity:0}));
+test('caption windows clamp both edges and preserve nonzero duration',()=>{const first=editCaptionWindow(scene,'start',3);assert.deepEqual(first,{startSec:3,endSec:5});const second=editCaptionWindow({...scene,captionWindow:first},'end',2);assert.ok(second.endSec>second.startSec && second.endSec<=5);assert.equal(scene.duration,5);});
+test('explicit timing survives subtitle export',()=>{const output=exportProjectSubtitles([{...scene,captionWindow:{startSec:1.25,endSec:3.5}}],'srt');assert.match(output,/00:00:01,250 --> 00:00:03,500/);assert.match(output,/বাংলা text/);});
+test('literal batch replacement preserves multilingual text and dollar symbols',()=>{assert.equal(replaceCaptionText('বাংলা বাংলা','বাংলা','$&'),'$& $&');assert.equal(replaceCaptionText('हिंदी','','x'),'हिंदी');});

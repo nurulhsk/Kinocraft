@@ -1,0 +1,432 @@
+TAP version 13
+# Subtest: 34 distinct graphic mechanisms animate deterministically and honor zero speed
+ok 1 - 34 distinct graphic mechanisms animate deterministically and honor zero speed
+  ---
+  duration_ms: 37.234058
+  type: 'test'
+  ...
+# Subtest: VectorMotion channels freeze independently and combined freeze is deterministic
+ok 2 - VectorMotion channels freeze independently and combined freeze is deterministic
+  ---
+  duration_ms: 5.111648
+  type: 'test'
+  ...
+# Subtest: encodeDownsampledMonoWav produces a valid compact RIFF WAVE header and downsampled PCM payload
+ok 3 - encodeDownsampledMonoWav produces a valid compact RIFF WAVE header and downsampled PCM payload
+  ---
+  duration_ms: 18.967397
+  type: 'test'
+  ...
+# Subtest: sliceMonoPcmIntoWavChunks cleanly slices a 5-minute voiceover into compact chunks under 2MB each
+ok 4 - sliceMonoPcmIntoWavChunks cleanly slices a 5-minute voiceover into compact chunks under 2MB each
+  ---
+  duration_ms: 68.468562
+  type: 'test'
+  ...
+# Subtest: buildSceneDirectionBatches splits a 64-scene long video into batches with full transcript coverage
+ok 5 - buildSceneDirectionBatches splits a 64-scene long video into batches with full transcript coverage
+  ---
+  duration_ms: 0.831623
+  type: 'test'
+  ...
+# Subtest: sliceTranscriptForWindow handles empty and full-range windows safely
+ok 6 - sliceTranscriptForWindow handles empty and full-range windows safely
+  ---
+  duration_ms: 0.16621
+  type: 'test'
+  ...
+# Subtest: CAPTION_TEMPLATES provides 10 distinct broadcast and viral creator caption templates
+ok 7 - CAPTION_TEMPLATES provides 10 distinct broadcast and viral creator caption templates
+  ---
+  duration_ms: 1.108669
+  type: 'test'
+  ...
+# Subtest: buildTimedCaptionWords produces monotonic word spans and detects keywords plus manual highlights
+ok 8 - buildTimedCaptionWords produces monotonic word spans and detects keywords plus manual highlights
+  ---
+  duration_ms: 0.752293
+  type: 'test'
+  ...
+# Subtest: computeCaptionFrameAtTime chunks words accurately and advances activeWordIndex over time
+ok 9 - computeCaptionFrameAtTime chunks words accurately and advances activeWordIndex over time
+  ---
+  duration_ms: 1.71971
+  type: 'test'
+  ...
+# Subtest: exportProjectSubtitles generates valid SRT and WebVTT files across multi-scene timelines
+ok 10 - exportProjectSubtitles generates valid SRT and WebVTT files across multi-scene timelines
+  ---
+  duration_ms: 1.497535
+  type: 'test'
+  ...
+# Subtest: drag trimming clamps to neighbors and preserves original source
+ok 11 - drag trimming clamps to neighbors and preserves original source
+  ---
+  duration_ms: 1.227419
+  type: 'test'
+  ...
+# Subtest: drag trimming rounds to milliseconds and clamps to audio duration
+ok 12 - drag trimming rounds to milliseconds and clamps to audio duration
+  ---
+  duration_ms: 1.023341
+  type: 'test'
+  ...
+# node:internal/modules/cjs/loader:1404
+#   throw err;
+#   ^
+# Error: Cannot find module '../data/assetCatalog'
+# Require stack:
+# - /tmp/kino-layer-tests/src/utils/customAssetStore.test.js
+#     at Function._resolveFilename (node:internal/modules/cjs/loader:1401:15)
+#     at defaultResolveImpl (node:internal/modules/cjs/loader:1057:19)
+#     at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1062:22)
+#     at Function._load (node:internal/modules/cjs/loader:1211:37)
+#     at TracingChannel.traceSync (node:diagnostics_channel:322:14)
+#     at wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+#     at Module.require (node:internal/modules/cjs/loader:1487:12)
+#     at require (node:internal/modules/helpers:135:16)
+#     at Object.<anonymous> (/tmp/kino-layer-tests/src/utils/customAssetStore.test.js:9:24)
+#     at Module._compile (node:internal/modules/cjs/loader:1730:14) {
+#   code: 'MODULE_NOT_FOUND',
+#   requireStack: [ '/tmp/kino-layer-tests/src/utils/customAssetStore.test.js' ]
+# }
+# Node.js v22.16.0
+# Subtest: /tmp/kino-layer-tests/src/utils/customAssetStore.test.js
+not ok 5 - /tmp/kino-layer-tests/src/utils/customAssetStore.test.js
+  ---
+  duration_ms: 38.549824
+  type: 'test'
+  location: '/tmp/kino-layer-tests/src/utils/customAssetStore.test.js:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: CSV accepts BOM, quoted commas, escaped quotes, CRLF and embedded newlines
+ok 14 - CSV accepts BOM, quoted commas, escaped quotes, CRLF and embedded newlines
+  ---
+  duration_ms: 2.046662
+  type: 'test'
+  ...
+# Subtest: CSV rejects malformed, nonnumeric, negative and ragged data
+ok 15 - CSV rejects malformed, nonnumeric, negative and ragged data
+  ---
+  duration_ms: 0.729038
+  type: 'test'
+  ...
+# Subtest: linear interpolation preserves endpoints and series values
+ok 16 - linear interpolation preserves endpoints and series values
+  ---
+  duration_ms: 0.532031
+  type: 'test'
+  ...
+# Subtest: treemap areas proportional to input
+ok 17 - treemap areas proportional to input
+  ---
+  duration_ms: 0.259471
+  type: 'test'
+  ...
+# Subtest: default data valid and serializable for each graphic
+ok 18 - default data valid and serializable for each graphic
+  ---
+  duration_ms: 1.369232
+  type: 'test'
+  ...
+# Subtest: FOLEY_PRESETS provides 12 distinct procedural foley presets across 4 categories
+ok 19 - FOLEY_PRESETS provides 12 distinct procedural foley presets across 4 categories
+  ---
+  duration_ms: 0.867576
+  type: 'test'
+  ...
+# Subtest: computeLayerPhysicsAudioProfile couples stereo pan to X position and body pitch to element size
+ok 20 - computeLayerPhysicsAudioProfile couples stereo pan to X position and body pitch to element size
+  ---
+  duration_ms: 0.719103
+  type: 'test'
+  ...
+# Subtest: computeLayerPhysicsAudioProfile couples Bounce, Elastic, and Typewriter physics accurately
+ok 21 - computeLayerPhysicsAudioProfile couples Bounce, Elastic, and Typewriter physics accurately
+  ---
+  duration_ms: 0.290778
+  type: 'test'
+  ...
+# Subtest: collectFoleyCuesInWindow fires enter, exit, and loop-pulse cues deterministically without hidden layers
+ok 22 - collectFoleyCuesInWindow fires enter, exit, and loop-pulse cues deterministically without hidden layers
+  ---
+  duration_ms: 0.561095
+  type: 'test'
+  ...
+# Subtest: autoScoreSceneFoley assigns cohesive enabled soundFx to every layer immutably
+ok 23 - autoScoreSceneFoley assigns cohesive enabled soundFx to every layer immutably
+  ---
+  duration_ms: 0.352701
+  type: 'test'
+  ...
+# Subtest: legacy layers fill the scene
+ok 24 - legacy layers fill the scene
+  ---
+  duration_ms: 1.373508
+  type: 'test'
+  ...
+# Subtest: trimmed clips are visible only inside window
+ok 25 - trimmed clips are visible only inside window
+  ---
+  duration_ms: 0.135824
+  type: 'test'
+  ...
+# Subtest: movement preserves duration and clamps
+ok 26 - movement preserves duration and clamps
+  ---
+  duration_ms: 0.187833
+  type: 'test'
+  ...
+# Subtest: trim respects minimum length and boundaries
+ok 27 - trim respects minimum length and boundaries
+  ---
+  duration_ms: 0.177027
+  type: 'test'
+  ...
+# Subtest: snap uses nearest edge
+ok 28 - snap uses nearest edge
+  ---
+  duration_ms: 0.149945
+  type: 'test'
+  ...
+# Subtest: shortened scene clamps stale windows
+ok 29 - shortened scene clamps stale windows
+  ---
+  duration_ms: 0.114472
+  type: 'test'
+  ...
+# Subtest: offline plans use exact captions, literal figures and explicit comparisons
+ok 30 - offline plans use exact captions, literal figures and explicit comparisons
+  ---
+  duration_ms: 4.295328
+  type: 'test'
+  ...
+# Subtest: all four styles preserve timing, caption, coherent palette and unique editable layer IDs
+ok 31 - all four styles preserve timing, caption, coherent palette and unique editable layer IDs
+  ---
+  duration_ms: 4.188317
+  type: 'test'
+  ...
+# Subtest: mismatched plan counts are rejected
+ok 32 - mismatched plan counts are rejected
+  ---
+  duration_ms: 0.47843
+  type: 'test'
+  ...
+# Subtest: foley option does not change scene timing
+ok 33 - foley option does not change scene timing
+  ---
+  duration_ms: 0.550359
+  type: 'test'
+  ...
+# Subtest: every component renders, respects visibility and freezes at zero speed
+ok 34 - every component renders, respects visibility and freezes at zero speed
+  ---
+  duration_ms: 6.015508
+  type: 'test'
+  ...
+# Subtest: independent component transforms and layer order affect render
+ok 35 - independent component transforms and layer order affect render
+  ---
+  duration_ms: 0.79729
+  type: 'test'
+  ...
+# Subtest: SRT preserves multilingual text, milliseconds, multiline cues, BOM and CRLF
+ok 36 - SRT preserves multilingual text, milliseconds, multiline cues, BOM and CRLF
+  ---
+  duration_ms: 1.823005
+  type: 'test'
+  ...
+# Subtest: SRT rejects overlapping, reversed, malformed and out-of-duration timing
+ok 37 - SRT rejects overlapping, reversed, malformed and out-of-duration timing
+  ---
+  duration_ms: 0.733264
+  type: 'test'
+  ...
+# Subtest: script alignment follows active speech and preserves words
+ok 38 - script alignment follows active speech and preserves words
+  ---
+  duration_ms: 0.65749
+  type: 'test'
+  ...
+# Subtest: cue locks preserve gaps, total duration and exact SRT export through scene generation
+ok 39 - cue locks preserve gaps, total duration and exact SRT export through scene generation
+  ---
+  duration_ms: 7.853366
+  type: 'test'
+  ...
+# Subtest: sub-half-second scene intervals do not drift
+ok 40 - sub-half-second scene intervals do not drift
+  ---
+  duration_ms: 0.622557
+  type: 'test'
+  ...
+# Subtest: getTotalDuration sums scene durations accurately
+ok 41 - getTotalDuration sums scene durations accurately
+  ---
+  duration_ms: 1.145184
+  type: 'test'
+  ...
+# Subtest: getSceneAtTime resolves active scene, local time, and progress
+ok 42 - getSceneAtTime resolves active scene, local time, and progress
+  ---
+  duration_ms: 0.359311
+  type: 'test'
+  ...
+# Subtest: getSceneStartTime computes cumulative offsets
+ok 43 - getSceneStartTime computes cumulative offsets
+  ---
+  duration_ms: 0.184237
+  type: 'test'
+  ...
+# Subtest: reorderItems moves scenes immutably without mutating original array
+ok 44 - reorderItems moves scenes immutably without mutating original array
+  ---
+  duration_ms: 1.030151
+  type: 'test'
+  ...
+# Subtest: formatTimecode formats minutes, seconds, and tenths consistently
+ok 45 - formatTimecode formats minutes, seconds, and tenths consistently
+  ---
+  duration_ms: 1.083331
+  type: 'test'
+  ...
+# Subtest: computeElementAnimationState supports entrance, continuous loop, and exit motions
+ok 46 - computeElementAnimationState supports entrance, continuous loop, and exit motions
+  ---
+  duration_ms: 0.674896
+  type: 'test'
+  ...
+# Subtest: evaluateEasing and sampleEasingCurve compute distinct professional motion curves
+ok 47 - evaluateEasing and sampleEasingCurve compute distinct professional motion curves
+  ---
+  duration_ms: 0.834867
+  type: 'test'
+  ...
+# Subtest: snapPosition magnetically centers elements within threshold and clamps bounds
+ok 48 - snapPosition magnetically centers elements within threshold and clamps bounds
+  ---
+  duration_ms: 0.264338
+  type: 'test'
+  ...
+# Subtest: getCanvasDimensions produces exact social export resolutions
+ok 49 - getCanvasDimensions produces exact social export resolutions
+  ---
+  duration_ms: 0.532402
+  type: 'test'
+  ...
+# Subtest: TRANSITION_GALLERY_ITEMS defines 8 distinct visual transitions including Dissolve, Slide, and Zoom
+ok 50 - TRANSITION_GALLERY_ITEMS defines 8 distinct visual transitions including Dissolve, Slide, and Zoom
+  ---
+  duration_ms: 1.085795
+  type: 'test'
+  ...
+# Subtest: normalizeTransitionType maps legacy fade to dissolve and getTransitionDuration clamps cleanly
+ok 51 - normalizeTransitionType maps legacy fade to dissolve and getTransitionDuration clamps cleanly
+  ---
+  duration_ms: 0.228494
+  type: 'test'
+  ...
+# Subtest: getSceneBridges lists every adjacent two-scene bridge mapped to the incoming scene
+ok 52 - getSceneBridges lists every adjacent two-scene bridge mapped to the incoming scene
+  ---
+  duration_ms: 0.262315
+  type: 'test'
+  ...
+# Subtest: resolveInspectorBridge selects outgoing bridge on Scene 1, supports In/Out on middle scenes, and respects focused bridge
+ok 53 - resolveInspectorBridge selects outgoing bridge on Scene 1, supports In/Out on middle scenes, and respects focused bridge
+  ---
+  duration_ms: 0.495966
+  type: 'test'
+  ...
+# Subtest: computeBridgeTransitionFrames produces distinct outgoing and incoming frames for each transition
+ok 54 - computeBridgeTransitionFrames produces distinct outgoing and incoming frames for each transition
+  ---
+  duration_ms: 0.428145
+  type: 'test'
+  ...
+# Subtest: transport preserves elapsed wall time across slow frames
+ok 55 - transport preserves elapsed wall time across slow frames
+  ---
+  duration_ms: 0.725933
+  type: 'test'
+  ...
+# Subtest: seeking rebases playback to the selected time
+ok 56 - seeking rebases playback to the selected time
+  ---
+  duration_ms: 0.115884
+  type: 'test'
+  ...
+# Subtest: negative offsets and backwards timestamps do not create negative playback
+ok 57 - negative offsets and backwards timestamps do not create negative playback
+  ---
+  duration_ms: 0.102995
+  type: 'test'
+  ...
+# Subtest: extractAcousticFeatures and detectPausesAndBeats accurately find silence pauses and vocal beats
+ok 58 - extractAcousticFeatures and detectPausesAndBeats accurately find silence pauses and vocal beats
+  ---
+  duration_ms: 48.700486
+  type: 'test'
+  ...
+# Subtest: analyzeVoiceoverToBlueprints scales scene count dynamically with audio structure and cut mode
+ok 59 - analyzeVoiceoverToBlueprints scales scene count dynamically with audio structure and cut mode
+  ---
+  duration_ms: 50.818144
+  type: 'test'
+  ...
+# Subtest: buildScenesFromBlueprints produces valid editable scenes synced to total audio duration
+ok 60 - buildScenesFromBlueprints produces valid editable scenes synced to total audio duration
+  ---
+  duration_ms: 34.905105
+  type: 'test'
+  ...
+# Subtest: matchIconForText maps semantic voiceover concepts to real Lucide icon names
+ok 61 - matchIconForText maps semantic voiceover concepts to real Lucide icon names
+  ---
+  duration_ms: 0.137638
+  type: 'test'
+  ...
+# Subtest: PulseCut avoids repeating scene layouts back-to-back and generates distinct storyboards for different uploaded voiceovers
+ok 62 - PulseCut avoids repeating scene layouts back-to-back and generates distinct storyboards for different uploaded voiceovers
+  ---
+  duration_ms: 76.432875
+  type: 'test'
+  ...
+# Subtest: VOXSCORE_PROFILES defines 5 distinct voice-reactive music profiles with valid acoustic ranges
+ok 63 - VOXSCORE_PROFILES defines 5 distinct voice-reactive music profiles with valid acoustic ranges
+  ---
+  duration_ms: 0.877781
+  type: 'test'
+  ...
+# Subtest: computeVoxScoreReactionAtTime ducks music and carves 2.2kHz vocal pocket during speech, then blooms during pauses
+ok 64 - computeVoxScoreReactionAtTime ducks music and carves 2.2kHz vocal pocket during speech, then blooms during pauses
+  ---
+  duration_ms: 1.790896
+  type: 'test'
+  ...
+# Subtest: predictive lookahead ducks music BEFORE speech onset and auto-sheds lead melody stem
+ok 65 - predictive lookahead ducks music BEFORE speech onset and auto-sheds lead melody stem
+  ---
+  duration_ms: 1.039726
+  type: 'test'
+  ...
+# Subtest: fade-in, fade-out, reactive bypass, and timeline automation curve generation work accurately
+ok 66 - fade-in, fade-out, reactive bypass, and timeline automation curve generation work accurately
+  ---
+  duration_ms: 1.456523
+  type: 'test'
+  ...
+1..66
+# tests 66
+# suites 0
+# pass 65
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 581.992963

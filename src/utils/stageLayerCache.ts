@@ -1,0 +1,30 @@
+import type { CanvasElement } from '../types/studio';
+
+// The caller memoizes the immutable scene array. Never sort project data in place.
+export function sortStageLayers<T extends { zIndex: number }>(elements: readonly T[]): T[] {
+  return [...elements].sort((a, b) => a.zIndex - b.zIndex);
+}
+
+interface LayerVisualProps {
+  el: CanvasElement;
+  graphicTime: number;
+  displayText: string;
+  textScale: number;
+  isEditing: boolean;
+  onFinishEdit: (text: string) => void;
+}
+
+// Explicit whitelist: unknown future layer types must not silently freeze.
+const staticTypes = new Set<CanvasElement['type']>([
+  'heading', 'body', 'callout', 'metric', 'stat-pair', 'step-badge', 'chart',
+  'funnel-chart', 'device-frame', 'browser-card', 'chat-bubble', 'shape',
+  'graphic-shape', 'image', 'donut-chart', 'line-chart', 'progress-bar',
+  'checklist', 'process-flow', 'comparison', 'vector-icon', 'pattern-visual', 'ui-toast',
+]);
+
+export function sameLayerVisual(a: LayerVisualProps, b: LayerVisualProps): boolean {
+  if (a.el !== b.el || a.displayText !== b.displayText || a.textScale !== b.textScale || a.isEditing !== b.isEditing) return false;
+  // Editing always receives current callbacks; animated graphics receive exact time.
+  if (a.isEditing || b.isEditing) return false;
+  return staticTypes.has(b.el.type) || Object.is(a.graphicTime, b.graphicTime);
+}

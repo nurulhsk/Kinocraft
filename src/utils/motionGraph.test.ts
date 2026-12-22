@@ -1,0 +1,8 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {easingProgress,normalizeTracks,normalizeCurve,sampleTrack,motionPose,putKey} from './motionComposer';import type {CanvasElement} from '../types/studio';
+test('linear cubic follows input',()=>{for(let i=0;i<=100;i++){const t=i/100;assert.ok(Math.abs(easingProgress('bezier',t,[0,0,1,1])-t)<1e-6);}});
+test('custom cubic can overshoot',()=>assert.ok(easingProgress('bezier',.65,[.25,2,.6,1])>1));
+test('spring overshoots and settles at exact endpoint',()=>{assert.ok(easingProgress('spring',.26)>1);assert.equal(easingProgress('spring',0),0);assert.equal(easingProgress('spring',1),1);assert.ok(Math.abs(easingProgress('spring',.99999)-1)<.001);});
+test('curve sanitization',()=>{assert.deepEqual(normalizeCurve([2,-9,-1,9]),[1,-2,0,3]);assert.deepEqual(normalizeCurve([NaN,0,1,1]),[.25,.1,.25,1]);});
+test('custom curve survives JSON and editing',()=>{const t=putKey(undefined,'x',{at:0,value:0,easing:'bezier',curve:[.2,.8,.4,1]});assert.deepEqual(normalizeTracks(JSON.parse(JSON.stringify(t))),t);});
+test('pose clamps opacity and scale overshoot',()=>{const el={x:0,y:0,motionTracks:{opacity:[{at:0,value:0,easing:'bezier',curve:[.25,2,.6,1]},{at:1,value:1,easing:'linear'}],scale:[{at:0,value:1,easing:'bezier',curve:[.25,-2,.6,-2]},{at:1,value:8,easing:'linear'}]}} as CanvasElement;const p=motionPose(el,.65,1);assert.equal(p.opacity,1);assert.ok(motionPose(el,.2,1).scale>=.01);});
+test('segment easing preserves endpoint timing',()=>{assert.equal(sampleTrack([{at:.2,value:0,easing:'bezier',curve:[.2,.8,.4,1]},{at:.8,value:10,easing:'linear'}],.8,0),10);});

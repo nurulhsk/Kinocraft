@@ -1,0 +1,260 @@
+TAP version 13
+# (node:184741) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:184741) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: legacy and disabled camera are identity
+ok 1 - legacy and disabled camera are identity
+  ---
+  duration_ms: 5.942067
+  type: 'test'
+  ...
+# Subtest: smooth interpolation is deterministic and holds endpoints
+ok 2 - smooth interpolation is deterministic and holds endpoints
+  ---
+  duration_ms: 0.612888
+  type: 'test'
+  ...
+# Subtest: motion window holds before and after interval
+ok 3 - motion window holds before and after interval
+  ---
+  duration_ms: 0.278836
+  type: 'test'
+  ...
+# Subtest: focus clamps at every zoom to avoid exposing edges
+ok 4 - focus clamps at every zoom to avoid exposing edges
+  ---
+  duration_ms: 0.541
+  type: 'test'
+  ...
+# Subtest: transform centers requested focus
+ok 5 - transform centers requested focus
+  ---
+  duration_ms: 0.519926
+  type: 'test'
+  ...
+# Subtest: invalid numeric values remain finite
+ok 6 - invalid numeric values remain finite
+  ---
+  duration_ms: 0.480181
+  type: 'test'
+  ...
+# (node:184742) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:184742) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# node:internal/modules/run_main:123
+#     triggerUncaughtException(
+#     ^
+# Error: Cannot find package 'gsap' imported from /mnt/data/p34/src/utils/motionComposer.ts
+#     at packageResolve (/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/dist-raw/node-internal-modules-esm-resolve.js:757:9)
+#     at moduleResolve (/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/dist-raw/node-internal-modules-esm-resolve.js:798:18)
+#     at Object.defaultResolve (/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/dist-raw/node-internal-modules-esm-resolve.js:912:11)
+#     at /opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/src/esm.ts:218:35
+#     at entrypointFallback (/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/src/esm.ts:168:34)
+#     at /opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/src/esm.ts:217:14
+#     at addShortCircuitFlag (/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/src/esm.ts:409:21)
+#     at resolve (/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/src/esm.ts:197:12)
+#     at nextResolve (node:internal/modules/esm/hooks:748:28)
+#     at Hooks.resolve (node:internal/modules/esm/hooks:240:30)
+# Node.js v22.16.0
+# Subtest: src/utils/depthMotion.test.ts
+not ok 2 - src/utils/depthMotion.test.ts
+  ---
+  duration_ms: 1852.778314
+  type: 'test'
+  location: '/mnt/data/p34/src/utils/depthMotion.test.ts:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# (node:184748) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:184748) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: all choreography roles compile to ordered bounded native tracks
+ok 8 - all choreography roles compile to ordered bounded native tracks
+  ---
+  duration_ms: 10.6021
+  type: 'test'
+  ...
+# Subtest: cascade holds later layers invisible until their reveal
+ok 9 - cascade holds later layers invisible until their reveal
+  ---
+  duration_ms: 0.564521
+  type: 'test'
+  ...
+# Subtest: handoff holds outgoing invisible and incoming visible at end
+ok 10 - handoff holds outgoing invisible and incoming visible at end
+  ---
+  duration_ms: 1.875265
+  type: 'test'
+  ...
+# Subtest: compiled tracks and registry copies are independent
+ok 11 - compiled tracks and registry copies are independent
+  ---
+  duration_ms: 13.092323
+  type: 'test'
+  ...
+# (node:184805) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:184805) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: fits entrance to clip and preserves base opacity
+ok 12 - fits entrance to clip and preserves base opacity
+  ---
+  duration_ms: 9.955599
+  type: 'test'
+  ...
+# Subtest: intensity and rotation direction preserve base rotation
+ok 13 - intensity and rotation direction preserve base rotation
+  ---
+  duration_ms: 0.470723
+  type: 'test'
+  ...
+# Subtest: rejects invalid controls and unknown presets
+ok 14 - rejects invalid controls and unknown presets
+  ---
+  duration_ms: 0.549166
+  type: 'test'
+  ...
+# Subtest: stagger fits all roles into short clip
+ok 15 - stagger fits all roles into short clip
+  ---
+  duration_ms: 1.190407
+  type: 'test'
+  ...
+# (node:184826) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:184826) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: motion definitions have unique identities and valid normalized tracks
+ok 16 - motion definitions have unique identities and valid normalized tracks
+  ---
+  duration_ms: 2.578411
+  type: 'test'
+  ...
+# Subtest: preset instances are independent and unknown IDs are rejected
+ok 17 - preset instances are independent and unknown IDs are rejected
+  ---
+  duration_ms: 0.491175
+  type: 'test'
+  ...
+# Subtest: entrance and exit groups have distinct tracks and correct opacity endpoints
+ok 18 - entrance and exit groups have distinct tracks and correct opacity endpoints
+  ---
+  duration_ms: 0.564873
+  type: 'test'
+  ...
+# Subtest: expressive presets are distinct and separate from transitions
+ok 19 - expressive presets are distinct and separate from transitions
+  ---
+  duration_ms: 1.251556
+  type: 'test'
+  ...
+# Subtest: growth and decline hold changed magnitude while accents return to neutral
+ok 20 - growth and decline hold changed magnitude while accents return to neutral
+  ---
+  duration_ms: 0.821281
+  type: 'test'
+  ...
+# (node:184833) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:184833) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: all registered presets and choreography roles fit ordinary clips
+ok 21 - all registered presets and choreography roles fit ordinary clips
+  ---
+  duration_ms: 8.169992
+  type: 'test'
+  ...
+# Subtest: rejects unsafe values and renderer precision collisions
+ok 22 - rejects unsafe values and renderer precision collisions
+  ---
+  duration_ms: 0.333457
+  type: 'test'
+  ...
+# Subtest: rejects fitted keys too close for native renderer
+ok 23 - rejects fitted keys too close for native renderer
+  ---
+  duration_ms: 0.21851
+  type: 'test'
+  ...
+# (node:184859) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:184859) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# Subtest: all presets generate finite deterministic frames
+ok 24 - all presets generate finite deterministic frames
+  ---
+  duration_ms: 24.40016
+  type: 'test'
+  ...
+# Subtest: time and seed alter frames
+ok 25 - time and seed alter frames
+  ---
+  duration_ms: 0.852838
+  type: 'test'
+  ...
+# Subtest: zero speed freezes
+ok 26 - zero speed freezes
+  ---
+  duration_ms: 0.658255
+  type: 'test'
+  ...
+# Subtest: limits and defaults
+ok 27 - limits and defaults
+  ---
+  duration_ms: 0.193248
+  type: 'test'
+  ...
+# (node:184878) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/esm.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:184878) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated.
+# (Use `node --trace-deprecation ...` to show where the warning was created)
+# node:internal/modules/run_main:123
+#     triggerUncaughtException(
+#     ^
+# Error: Cannot find package 'gsap' imported from /mnt/data/p34/src/utils/motionComposer.ts
+#     at packageResolve (/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/dist-raw/node-internal-modules-esm-resolve.js:757:9)
+#     at moduleResolve (/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/dist-raw/node-internal-modules-esm-resolve.js:798:18)
+#     at Object.defaultResolve (/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/dist-raw/node-internal-modules-esm-resolve.js:912:11)
+#     at /opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/src/esm.ts:218:35
+#     at entrypointFallback (/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/src/esm.ts:168:34)
+#     at /opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/src/esm.ts:217:14
+#     at addShortCircuitFlag (/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/src/esm.ts:409:21)
+#     at resolve (/opt/nvm/versions/node/v22.16.0/lib/node_modules/ts-node/src/esm.ts:197:12)
+#     at nextResolve (node:internal/modules/esm/hooks:748:28)
+#     at Hooks.resolve (node:internal/modules/esm/hooks:240:30)
+# Node.js v22.16.0
+# Subtest: src/utils/physicsMotion.test.ts
+not ok 8 - src/utils/physicsMotion.test.ts
+  ---
+  duration_ms: 567.479129
+  type: 'test'
+  location: '/mnt/data/p34/src/utils/physicsMotion.test.ts:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+1..28
+# tests 28
+# suites 0
+# pass 26
+# fail 2
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3385.893933
