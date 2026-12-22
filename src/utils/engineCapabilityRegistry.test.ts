@@ -7,4 +7,4 @@ test('unique complete inventory with actual exported source entry points',()=>{
  for(const e of entries){assert.ok(Object.values(e).every(Boolean));const source=readFileSync(new URL(`./${e.module}.ts`,import.meta.url),'utf8');assert.match(source,new RegExp(`export (?:async )?(?:function|const) ${e.entry}\\b`));}
 });
 test('group filtering and defensive copies',()=>{assert.equal(listEngineCapabilities('audio').length,3);const e=getEngineCapability('asset-vault')!;e.name='changed';assert.equal(getEngineCapability('asset-vault')?.name,'AssetVault');assert.equal(getEngineCapability('unknown'),undefined);});
-test('director access does not imply full routing',()=>{assert.equal(getEngineCapability('data-motion')?.director,'narrow');assert.equal(getEngineCapability('motion-composer')?.director,'partial');assert.equal(getEngineCapability('kineti-foley')?.director,'integrated');});
+test('every engine is PulseCut-directed through the contract',()=>{for(const e of listEngineCapabilities())assert.ok(['integrated','partial'].includes(e.director),e.id);assert.equal(getEngineCapability('vector-forge')?.director,'integrated');});

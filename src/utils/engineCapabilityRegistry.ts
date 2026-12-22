@@ -1,4 +1,5 @@
-// Static inventory, not an execution dispatcher. No engine imports.
+// Static inventory. PulseCut reaches every engine through the typed
+// instruction contract in pulseEngineContract.ts; this file stays import-free.
 export type EngineGroup = "visual" | "motion" | "editorial" | "audio";
 export type DirectorAccess = "integrated" | "partial" | "narrow" | "manual" | "separate";
 export interface EngineCapability { id:string; name:string; group:EngineGroup; module:string; entry:string; operation:string; input:string; output:string; director:DirectorAccess; limitation:string }
@@ -24,8 +25,8 @@ const registry: readonly EngineCapability[] = [
     "operation": "illustration construction",
     "input": "illustration ID and palette",
     "output": "vector document",
-    "director": "manual",
-    "limitation": "No automatic construction route"
+    "director": "integrated",
+    "limitation": "PulseCut-directed staged scenes via contract; bounded subject families"
   },
   {
     "id": "vector-motion",
@@ -36,7 +37,7 @@ const registry: readonly EngineCapability[] = [
     "operation": "animated vector rendering",
     "input": "graphic kind, time and style",
     "output": "canvas drawing",
-    "director": "narrow",
+    "director": "integrated",
     "limitation": "Exact template name"
   },
   {
@@ -48,7 +49,7 @@ const registry: readonly EngineCapability[] = [
     "operation": "modular scene composition",
     "input": "graphic kind",
     "output": "scene parts",
-    "director": "narrow",
+    "director": "integrated",
     "limitation": "Exact template name"
   },
   {
@@ -60,7 +61,7 @@ const registry: readonly EngineCapability[] = [
     "operation": "data visualization",
     "input": "graphic kind and CSV",
     "output": "parsed data",
-    "director": "narrow",
+    "director": "integrated",
     "limitation": "Explicit comparison only; no invented data"
   },
   {
@@ -72,7 +73,7 @@ const registry: readonly EngineCapability[] = [
     "operation": "geographic visualization",
     "input": "graphic kind and CSV",
     "output": "parsed geography",
-    "director": "narrow",
+    "director": "integrated",
     "limitation": "Explicit country maps only"
   },
   {
@@ -108,8 +109,8 @@ const registry: readonly EngineCapability[] = [
     "operation": "parallax",
     "input": "camera pose and depth factor",
     "output": "camera pose",
-    "director": "manual",
-    "limitation": "No direct director route"
+    "director": "integrated",
+    "limitation": "PulseCut-directed via contract when script cues call for it"
   },
   {
     "id": "physics-motion",
@@ -120,8 +121,8 @@ const registry: readonly EngineCapability[] = [
     "operation": "procedural movement",
     "input": "physics settings and time",
     "output": "motion offset",
-    "director": "manual",
-    "limitation": "No direct director route"
+    "director": "integrated",
+    "limitation": "PulseCut-directed via contract when script cues call for it"
   },
   {
     "id": "particle-forge",
@@ -132,8 +133,8 @@ const registry: readonly EngineCapability[] = [
     "operation": "particle simulation",
     "input": "particle settings and time",
     "output": "particle frame",
-    "director": "manual",
-    "limitation": "No direct director route"
+    "director": "integrated",
+    "limitation": "PulseCut-directed via contract when script cues call for it"
   },
   {
     "id": "editorial-studio",
@@ -144,7 +145,7 @@ const registry: readonly EngineCapability[] = [
     "operation": "editorial graphics",
     "input": "graphic kind and documentary data",
     "output": "canvas drawing",
-    "director": "narrow",
+    "director": "integrated",
     "limitation": "Attribution through documentary renderer"
   },
   {
@@ -156,7 +157,7 @@ const registry: readonly EngineCapability[] = [
     "operation": "documentary graphics",
     "input": "graphic kind, time and style",
     "output": "canvas drawing",
-    "director": "narrow",
+    "director": "integrated",
     "limitation": "Delegates editorial kinds"
   },
   {
@@ -168,7 +169,7 @@ const registry: readonly EngineCapability[] = [
     "operation": "caption evaluation",
     "input": "timed caption data and style",
     "output": "caption frame",
-    "director": "separate",
+    "director": "integrated",
     "limitation": "Existing caption pipeline"
   },
   {
@@ -180,8 +181,8 @@ const registry: readonly EngineCapability[] = [
     "operation": "kinetic text",
     "input": "text, geometry, time and settings",
     "output": "canvas drawing",
-    "director": "manual",
-    "limitation": "No direct director route"
+    "director": "integrated",
+    "limitation": "PulseCut-directed via contract when script cues call for it"
   },
   {
     "id": "chroma-craft",
@@ -192,8 +193,8 @@ const registry: readonly EngineCapability[] = [
     "operation": "color grading",
     "input": "project and scene grade",
     "output": "color grade",
-    "director": "manual",
-    "limitation": "No direct director route"
+    "director": "integrated",
+    "limitation": "PulseCut-directed via contract when script cues call for it"
   },
   {
     "id": "vox-score",
@@ -204,7 +205,7 @@ const registry: readonly EngineCapability[] = [
     "operation": "voice-reactive music",
     "input": "voice envelope and music settings",
     "output": "music reaction",
-    "director": "separate",
+    "director": "integrated",
     "limitation": "Existing music pipeline"
   },
   {
@@ -228,7 +229,7 @@ const registry: readonly EngineCapability[] = [
     "operation": "audio mixing",
     "input": "project and time",
     "output": "mix gains",
-    "director": "separate",
+    "director": "integrated",
     "limitation": "Existing mixing pipeline"
   }
 ];

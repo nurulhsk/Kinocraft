@@ -7,6 +7,7 @@ import {inspectPulseQuality, type PulseQualityIssue} from './pulseQuality';
 import {resolvePulseConflicts} from './pulseConflictResolution';
 import {directPulseAudio} from './pulseAudioDirection';
 import {orchestratePulse, type PulseStage} from './pulseOrchestration';
+import {planPulseEngineInstructions, executePulseEnginePlan} from './pulseEngineContract';
 /** Single entry point for generated scenes; manual editing never calls this. */
 export function executePulsePlan(args: Parameters<typeof directPulseLayers>, enableAutoFoley:boolean) {
  const issues:PulseQualityIssue[]=[];const suppressed=new Set<string>();
@@ -17,5 +18,7 @@ export function executePulsePlan(args: Parameters<typeof directPulseLayers>, ena
  ];
  if(enableAutoFoley)stages.push({id:'foley',after:['camera-arbitration'],run:directPulseAudio});
  const {scenes,completed}=orchestratePulse(directPulseLayers(...args),stages);
- return {scenes,audioEmotion:planPulseEmotion(scenes),issues:[...issues,...inspectPulseDesign(scenes),...inspectPulseAudio(scenes)],suppressedCameraIds:[...suppressed],completedStages:['layer-direction',...completed,'final-diagnostics']};
+ const enginePlan=planPulseEngineInstructions(scenes.map(s=>s.caption));
+ const engineReport=executePulseEnginePlan(enginePlan,{scenes});
+ return {scenes,enginePlan,engineReport,audioEmotion:planPulseEmotion(scenes),issues:[...issues,...inspectPulseDesign(scenes),...inspectPulseAudio(scenes)],suppressedCameraIds:[...suppressed],completedStages:['layer-direction',...completed,'final-diagnostics']};
 }
