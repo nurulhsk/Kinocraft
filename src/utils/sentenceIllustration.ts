@@ -1,5 +1,8 @@
 import type { CanvasElement, EntranceAnimation, LoopAnimation } from '../types/studio';
 import { vectorDataUrl, type VectorGraphic, type VectorPath } from './vectorForge';
+import { generalComposition, matchGeneral } from './sentenceGeneral';
+
+export { qcConsecutiveStructure, planGeneral } from './sentenceGeneral';
 
 /**
  * Sentence illustration families (owner verdict 2026-12-22).
@@ -1532,14 +1535,35 @@ export function sentenceIllustrationElements(
   idPrefix: string,
   baseZIndex: number,
   aspectRatio: '9:16' | '16:9' | '1:1' | '4:5' = '9:16',
-): { family: SentenceIllustrationFamily; elements: CanvasElement[]; background: string } {
-  const family = sentenceIllustrationFamily(caption);
+): { family: string; elements: CanvasElement[]; background: string; signature: string } {
+  const specific = sentenceIllustrationFamily(caption);
   const landscape = aspectRatio === '16:9';
-  setLayout(landscape);
-  const composition = (landscape ? BUILDERS_LANDSCAPE : BUILDERS)[family](
-    hashCaption(caption) + sceneIndex,
-  );
-  setLayout(false);
+  // Generality (owner verdict 2026-12-22): the seeded landscape/city/
+  // editorial fallbacks repeated one image in different colours for any
+  // non-"clean" audio. Those captions now go through the general
+  // meaning-matched engine: designed hero per sentence, structural
+  // layout/variant rotation, QC signature (palette excluded).
+  const general = matchGeneral(caption);
+  const useGeneral =
+    specific === 'landscape' || specific === 'city' || specific === 'editorial'
+    || (general.score >= 4 && !/\bclean\b/i.test(caption)
+      && ['word-corporate', 'clean-word', 'industrial', 'clean-transportation',
+        'clean-technology', 'clean-energy', 'clean-future'].includes(specific));
+  let family: string = specific;
+  let signature = `${specific}|specific`;
+  let composition: Composition;
+  if (useGeneral) {
+    const g = generalComposition(caption, sceneIndex, landscape);
+    family = g.family;
+    signature = g.signature;
+    composition = g.composition;
+  } else {
+    setLayout(landscape);
+    composition = (landscape ? BUILDERS_LANDSCAPE : BUILDERS)[specific](
+      hashCaption(caption) + sceneIndex,
+    );
+    setLayout(false);
+  }
   // Proper continuous animation, not static slides: entrance stagger
   // per layer (above), then parallax motion tracks for the whole scene —
   // background drifts least, foreground most, scale always >1 so the
@@ -1600,5 +1624,5 @@ export function sentenceIllustrationElements(
       zIndex: baseZIndex + 100 + i,
     });
   });
-  return { family, elements, background: composition.background };
+  return { family, elements, background: composition.background, signature };
 }

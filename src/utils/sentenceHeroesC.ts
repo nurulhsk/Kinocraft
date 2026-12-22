@@ -1,0 +1,945 @@
+import type { D, HeroFn } from './sentenceDraw';
+import type { VectorPath } from './vectorForge';
+
+/**
+ * Sentence heroes, set C: nature, animals, places and everyday life.
+ *
+ * Every hero is drawn in a local isotropic unit space: u runs left/right,
+ * v runs up from the base (0 at baseY, 1 at the top of the hero height h).
+ * One unit is h*H physical pixels on both axes (width factor (h*H)/W, as in
+ * person()), so proportions hold in 16:9 and 9:16. Flat cel-shaded planes,
+ * limited palette, no gradients, no text. Variant 0/1/2 changes a real
+ * structural detail of the subject, not just its colour.
+ */
+
+type UV = [number, number];
+
+function kit(d: D, cx: number, baseY: number, h: number) {
+  const w = (h * d.H) / d.W;
+  const X = (u: number) => cx + u * w;
+  const Y = (v: number) => baseY - v * h;
+  const pts = (a: UV[]): UV[] => a.map(([u, v]) => [X(u), Y(v)]);
+  const rad = (r: number) => (r * h * d.H) / d.S;
+  return {
+    w, X, Y,
+    poly: (n: string, a: UV[], f: string) => d.poly(n, pts(a), f),
+    blob: (n: string, a: UV[], f: string) => d.blob(n, pts(a), f),
+    ell: (n: string, u: number, v: number, ru: number, rv: number, f: string, stroke = 'none', sw = 0) =>
+      d.ellipse(n, X(u), Y(v), rad(ru), rad(rv), f, stroke, rad(sw)),
+    circ: (n: string, u: number, v: number, r: number, f: string) =>
+      d.ellipse(n, X(u), Y(v), rad(r), rad(r), f),
+    /** Rounded rect given by left u, top v, width/height in units. */
+    rect: (n: string, u: number, vTop: number, wu: number, hv: number, r: number, f: string) =>
+      d.rect(n, X(u), Y(vTop), wu * w, hv * h, r * w, f),
+    line: (n: string, a: UV[], c: string, wd: number) => d.line(n, pts(a), c, rad(wd)),
+    spark: (n: string, u: number, v: number, r: number, f: string) => d.sparkle(n, X(u), Y(v), rad(r), f),
+  };
+}
+type K = ReturnType<typeof kit>;
+
+/** Star / spiky disc points around (cu, cv), alternating outer/inner radius. */
+function star(cu: number, cv: number, rOut: number, rIn: number, spikes: number, rot = Math.PI / 2): UV[] {
+  const a: UV[] = [];
+  for (let i = 0; i < spikes * 2; i++) {
+    const r = i % 2 === 0 ? rOut : rIn;
+    const t = rot + (i / (spikes * 2)) * Math.PI * 2;
+    a.push([cu + Math.cos(t) * r, cv + Math.sin(t) * r]);
+  }
+  return a;
+}
+
+/* ------------------------------------------------------------------ wave */
+const oceanWave: HeroFn = (d, cx, baseY, h, variant) => {
+  const k = kit(d, cx, baseY, h);
+  const p: VectorPath[] = [];
+  if (variant === 1) {
+    // A second, smaller crest rising behind the main wave.
+    p.push(k.blob('Back wave', [[-0.88, 0.1], [-0.9, 0.55], [-0.68, 0.9], [-0.3, 1.0], [0.02, 0.88], [-0.05, 0.6], [-0.3, 0.66], [-0.42, 0.4], [-0.3, 0.12]], '#7fc4d8'));
+    p.push(k.blob('Back wave foam', [[-0.68, 0.9], [-0.3, 1.02], [0.04, 0.9], [-0.08, 0.78], [-0.38, 0.84], [-0.58, 0.76]], '#eaf7fa'));
+  }
+  p.push(k.blob('Wave body', [[-0.82, 0], [-0.85, 0.38], [-0.63, 0.74], [-0.26, 0.94], [0.22, 1.0], [0.62, 0.89], [0.83, 0.63], [0.72, 0.36], [0.83, 0.16], [0.82, 0]], '#146b8a'));
+  p.push(k.blob('Wave shade plane', [[-0.82, 0], [-0.85, 0.38], [-0.63, 0.74], [-0.36, 0.89], [-0.3, 0.5], [-0.42, 0.16], [-0.36, 0]], '#0d4f6b'));
+  p.push(k.blob('Wave inner curl', [[-0.02, 0.14], [0.04, 0.58], [0.34, 0.82], [0.68, 0.71], [0.73, 0.45], [0.5, 0.55], [0.3, 0.5], [0.24, 0.24]], '#2a9db8'));
+  if (variant === 2) {
+    // Hollow barrel tunnel through the curl.
+    p.push(k.ell('Barrel tunnel', 0.22, 0.42, 0.27, 0.25, '#083d54'));
+    p.push(k.ell('Barrel tunnel light', 0.3, 0.46, 0.16, 0.15, '#1b7d9c'));
+  }
+  p.push(k.blob('Foam crest', [[-0.63, 0.74], [-0.26, 0.97], [0.22, 1.03], [0.62, 0.91], [0.85, 0.64], [0.68, 0.59], [0.44, 0.78], [0.04, 0.83], [-0.36, 0.78], [-0.56, 0.61]], '#ffffff'));
+  p.push(k.poly('Foam fingers', [[0.56, 0.79], [0.88, 0.73], [0.68, 0.62], [0.9, 0.52], [0.66, 0.47], [0.84, 0.33], [0.58, 0.35], [0.5, 0.6]], '#eaf7fa'));
+  p.push(k.line('Wave stripe upper', [[-0.55, 0.52], [-0.2, 0.66], [0.2, 0.66]], '#7fc4d8', 0.035));
+  p.push(k.line('Wave stripe lower', [[-0.6, 0.3], [-0.15, 0.42], [0.35, 0.38]], '#2a9db8', 0.035));
+  p.push(k.blob('Base foam', [[-0.84, 0.03], [-0.5, 0.13], [-0.1, 0.04], [0.3, 0.14], [0.65, 0.05], [0.84, 0.11], [0.84, 0], [-0.84, 0]], '#dff2f7'));
+  p.push(k.circ('Foam bubble left', -0.48, 0.2, 0.045, '#ffffff'));
+  p.push(k.circ('Foam bubble right', 0.52, 0.22, 0.055, '#ffffff'));
+  p.push(k.circ('Foam bubble crest', 0.12, 0.9, 0.04, '#ffffff'));
+  const spray: UV[] = variant === 1 ? [[0.78, 0.92], [0.9, 0.8]] : [[0.72, 0.98], [0.88, 0.88], [0.94, 0.7]];
+  spray.forEach(([u, v], i) => p.push(k.circ(`Spray drop ${i + 1}`, u, v, 0.035 - i * 0.006, '#bfe6f2')));
+  return p;
+};
+
+/* ------------------------------------------------------------------ ship */
+const shipBoat: HeroFn = (d, cx, baseY, h, variant) => {
+  const k = kit(d, cx, baseY, h);
+  const p: VectorPath[] = [];
+  if (variant === 0) {
+    p.push(k.line('Rigging bow', [[0.02, 0.97], [0.66, 0.34]], '#5b4632', 0.014));
+    p.push(k.line('Rigging stern', [[0.02, 0.97], [-0.62, 0.34]], '#5b4632', 0.014));
+    p.push(k.poly('Main sail', [[0.07, 0.36], [0.07, 0.94], [0.6, 0.4]], '#f6ecd8'));
+    p.push(k.poly('Main sail shade', [[0.07, 0.36], [0.07, 0.94], [0.3, 0.52]], '#e3d3b4'));
+    p.push(k.poly('Fore sail', [[-0.03, 0.38], [-0.03, 0.86], [-0.52, 0.42]], '#e8836b'));
+    p.push(k.poly('Fore sail shade', [[-0.03, 0.38], [-0.03, 0.86], [-0.26, 0.5]], '#d96a50'));
+    p.push(k.rect('Mast', -0.015, 0.99, 0.045, 0.66, 0.01, '#6b4a35'));
+    p.push(k.poly('Flag', [[0.03, 0.99], [0.26, 0.94], [0.03, 0.88]], '#c8433c'));
+  } else if (variant === 1) {
+    p.push(k.circ('Smoke puff large', -0.34, 0.92, 0.11, '#cfd6da'));
+    p.push(k.circ('Smoke puff small', -0.52, 0.99, 0.075, '#e3e8eb'));
+    p.push(k.rect('Funnel', -0.2, 0.86, 0.17, 0.34, 0.02, '#37414a'));
+    p.push(k.rect('Funnel band', -0.2, 0.86, 0.17, 0.09, 0.02, '#c8433c'));
+    p.push(k.rect('Cabin block', -0.48, 0.62, 0.78, 0.3, 0.03, '#f2ede2'));
+    p.push(k.rect('Cabin roof', -0.52, 0.66, 0.86, 0.06, 0.02, '#8a5a3b'));
+    [-0.36, -0.14, 0.08].forEach((u, i) => p.push(k.rect(`Cabin window ${i + 1}`, u, 0.56, 0.12, 0.12, 0.02, '#2a6b8a')));
+    p.push(k.rect('Bridge mast', 0.42, 0.82, 0.035, 0.5, 0.01, '#6b4a35'));
+    p.push(k.poly('Bridge flag', [[0.46, 0.82], [0.66, 0.77], [0.46, 0.72]], '#2a6b8a'));
+  } else {
+    // Fishing boat: wheelhouse, lantern pole, draped net and crates.
+    p.push(k.rect('Wheelhouse', -0.42, 0.66, 0.44, 0.34, 0.03, '#f2ede2'));
+    p.push(k.rect('Wheelhouse roof', -0.47, 0.7, 0.54, 0.06, 0.02, '#146b8a'));
+    p.push(k.rect('Wheelhouse window', -0.32, 0.6, 0.24, 0.14, 0.02, '#2a6b8a'));
+    p.push(k.rect('Lantern pole', 0.34, 0.88, 0.035, 0.56, 0.01, '#6b4a35'));
+    p.push(k.circ('Lantern glow', 0.36, 0.82, 0.075, '#f4c95d'));
+    p.push(k.circ('Lantern core', 0.36, 0.82, 0.04, '#f8e3a1'));
+    p.push(k.blob('Fishing net', [[0.42, 0.6], [0.78, 0.52], [0.8, 0.3], [0.55, 0.24], [0.4, 0.38]], '#8fae94'));
+    p.push(k.line('Net mesh a', [[0.44, 0.56], [0.78, 0.34]], '#5f7f66', 0.012));
+    p.push(k.line('Net mesh b', [[0.78, 0.5], [0.46, 0.3]], '#5f7f66', 0.012));
+    p.push(k.rect('Fish crate', 0.06, 0.44, 0.24, 0.13, 0.015, '#b07a45'));
+    p.push(k.rect('Fish crate top', 0.06, 0.44, 0.24, 0.04, 0.015, '#8a5a3b'));
+  }
+  p.push(k.blob('Hull', [[-0.74, 0.34], [0.74, 0.34], [0.58, 0.08], [0.3, 0.02], [-0.42, 0.02], [-0.62, 0.1]], '#8a5a3b'));
+  p.push(k.blob('Hull shade', [[0.1, 0.34], [0.74, 0.34], [0.58, 0.08], [0.3, 0.02], [0.08, 0.02]], '#71472c'));
+  p.push(k.rect('Deck rim', -0.76, 0.38, 1.52, 0.07, 0.02, '#c8433c'));
+  [-0.42, -0.12, 0.18].forEach((u, i) => {
+    p.push(k.circ(`Porthole ${i + 1}`, u, 0.2, 0.045, '#f4c95d'));
+  });
+  p.push(k.blob('Water at hull', [[-0.88, 0.05], [-0.55, 0.13], [-0.2, 0.05], [0.18, 0.13], [0.52, 0.05], [0.88, 0.11], [0.88, 0], [-0.88, 0]], '#2a9db8'));
+  p.push(k.circ('Wake foam', 0.68, 0.1, 0.04, '#dff2f7'));
+  return p;
+};
+
+/* ------------------------------------------------------------------ fish */
+const fish: HeroFn = (d, cx, baseY, h, variant) => {
+  const k = kit(d, cx, baseY, h);
+  const p: VectorPath[] = [];
+  if (variant === 2) {
+    // Round puffer fish with spikes and spots.
+    p.push(k.poly('Puffer spikes', star(-0.05, 0.52, 0.52, 0.42, 14), '#d9a441'));
+    p.push(k.circ('Puffer body', -0.05, 0.52, 0.42, '#f0c35c'));
+    p.push(k.ell('Puffer belly', -0.05, 0.34, 0.3, 0.2, '#f8e3a1'));
+    p.push(k.blob('Puffer side fin', [[-0.42, 0.52], [-0.66, 0.66], [-0.62, 0.38], [-0.44, 0.4]], '#e8836b'));
+    p.push(k.blob('Puffer tail fin', [[0.34, 0.52], [0.66, 0.72], [0.6, 0.52], [0.66, 0.32]], '#e8836b'));
+    [[-0.28, 0.72], [0.08, 0.8], [-0.34, 0.42], [0.16, 0.62]].forEach(([u, v], i) =>
+      p.push(k.circ(`Puffer spot ${i + 1}`, u, v, 0.035, '#c98a2d')));
+    p.push(k.circ('Puffer eye white', -0.3, 0.62, 0.07, '#ffffff'));
+    p.push(k.circ('Puffer eye', -0.31, 0.62, 0.038, '#263238'));
+    p.push(k.ell('Puffer mouth', -0.46, 0.46, 0.05, 0.035, '#b0623a'));
+  } else {
+    const shark = variant === 1;
+    const body = shark ? '#7d93a4' : '#e8836b';
+    const shade = shark ? '#5d7484' : '#d96a50';
+    const belly = shark ? '#e8eef1' : '#f6c177';
+    p.push(k.blob('Tail fin', shark
+      ? [[-0.62, 0.52], [-0.92, 0.86], [-0.84, 0.52], [-0.9, 0.2], [-0.62, 0.42]]
+      : [[-0.6, 0.5], [-0.9, 0.78], [-0.8, 0.5], [-0.9, 0.22], [-0.6, 0.44]], shade));
+    p.push(k.blob('Dorsal fin', shark
+      ? [[-0.12, 0.78], [0.02, 1.0], [0.3, 0.76]]
+      : [[-0.2, 0.76], [0.02, 0.94], [0.28, 0.74]], shade));
+    p.push(k.blob('Fish body', [[-0.68, 0.5], [-0.42, 0.78], [0.16, 0.84], [0.6, 0.68], [0.82, 0.5], [0.6, 0.32], [0.16, 0.16], [-0.42, 0.22]], body));
+    p.push(k.blob('Fish belly', [[-0.5, 0.34], [0.1, 0.22], [0.58, 0.32], [0.76, 0.46], [0.5, 0.42], [-0.1, 0.38], [-0.44, 0.44]], belly));
+    if (shark) {
+      p.push(k.poly('Shark teeth', [[0.52, 0.42], [0.58, 0.34], [0.63, 0.42], [0.68, 0.34], [0.73, 0.43], [0.78, 0.38], [0.8, 0.46], [0.55, 0.47]], '#ffffff'));
+      p.push(k.line('Gill slit one', [[0.34, 0.68], [0.3, 0.5], [0.34, 0.34]], shade, 0.02));
+      p.push(k.line('Gill slit two', [[0.22, 0.7], [0.18, 0.5], [0.22, 0.32]], shade, 0.02));
+    } else {
+      [-0.34, -0.08, 0.18].forEach((u, i) =>
+        p.push(k.blob(`Body stripe ${i + 1}`, [[u, 0.8], [u + 0.1, 0.78], [u + 0.08, 0.5], [u + 0.1, 0.22], [u, 0.2], [u + 0.02, 0.5]], '#f6ecd8')));
+    }
+    p.push(k.blob('Pectoral fin', [[0.18, 0.42], [-0.08, 0.2], [0.14, 0.16], [0.32, 0.34]], shade));
+    p.push(k.line('Gill curve', [[0.42, 0.72], [0.36, 0.5], [0.42, 0.3]], shade, 0.022));
+    p.push(k.circ('Fish eye white', 0.58, 0.6, 0.06, '#ffffff'));
+    p.push(k.circ('Fish eye', 0.6, 0.6, 0.032, '#263238'));
+    p.push(k.ell('Fish mouth', 0.78, 0.47, 0.045, 0.028, shade));
+  }
+  [[0.72, 0.86, 0.05], [0.86, 0.98, 0.035], [0.58, 0.96, 0.028]].forEach(([u, v, r], i) =>
+    p.push(k.ell(`Bubble ${i + 1}`, u, v, r, r, '#dff2f7', '#9fd3e4', 0.012)));
+  return p;
+};
+
+/* -------------------------------------------------------------- elephant */
+const elephant: HeroFn = (d, cx, baseY, h, variant) => {
+  const k = kit(d, cx, baseY, h);
+  const p: VectorPath[] = [];
+  const skin = '#8d9aa8', shade = '#71808f', deep = '#5d6c7a';
+  // Far legs, then body, then near legs.
+  p.push(k.rect('Far front leg', -0.3, 0.42, 0.15, 0.42, 0.03, shade));
+  p.push(k.rect('Far back leg', 0.42, 0.42, 0.15, 0.42, 0.03, shade));
+  p.push(k.blob('Elephant body', [[-0.48, 0.8], [-0.12, 0.97], [0.42, 0.95], [0.68, 0.79], [0.67, 0.46], [0.36, 0.33], [-0.26, 0.33], [-0.54, 0.5]], skin));
+  p.push(k.blob('Body shade plane', [[0.2, 0.94], [0.42, 0.95], [0.68, 0.79], [0.67, 0.46], [0.36, 0.33], [0.18, 0.36]], shade));
+  if (variant === 1) {
+    // Decorated blanket and head cloth.
+    p.push(k.blob('Back blanket', [[-0.18, 0.93], [0.34, 0.93], [0.44, 0.6], [0.36, 0.5], [-0.1, 0.5], [-0.2, 0.66]], '#c8433c'));
+    p.push(k.blob('Blanket trim', [[-0.1, 0.56], [0.36, 0.56], [0.36, 0.5], [-0.1, 0.5]], '#f4c95d'));
+    p.push(k.circ('Blanket motif', 0.13, 0.74, 0.07, '#f4c95d'));
+    p.push(k.blob('Head cloth', [[-0.78, 0.86], [-0.52, 0.99], [-0.28, 0.9], [-0.34, 0.76], [-0.62, 0.74], [-0.78, 0.78]], '#2a6b8a'));
+  }
+  p.push(k.rect('Near front leg', -0.42, 0.4, 0.17, 0.4, 0.03, skin));
+  p.push(k.rect('Near back leg', 0.3, 0.4, 0.17, 0.4, 0.03, skin));
+  [-0.38, -0.28].forEach((u, i) => p.push(k.ell(`Toenail ${i + 1}`, u, 0.035, 0.032, 0.028, '#e8e2d4')));
+  p.push(k.line('Tail', [[0.67, 0.72], [0.76, 0.44], [0.74, 0.26]], deep, 0.035));
+  p.push(k.blob('Tail tuft', [[0.68, 0.3], [0.8, 0.3], [0.78, 0.12], [0.7, 0.14]], deep));
+  p.push(k.ell('Elephant head', -0.54, 0.68, 0.29, 0.31, skin));
+  p.push(k.blob('Big ear', [[-0.34, 0.92], [-0.08, 0.86], [-0.04, 0.56], [-0.2, 0.4], [-0.4, 0.52], [-0.44, 0.76]], shade));
+  p.push(k.blob('Inner ear', [[-0.3, 0.84], [-0.14, 0.79], [-0.12, 0.58], [-0.24, 0.5], [-0.34, 0.62]], '#b8a6a0'));
+  if (variant === 2) {
+    // Trunk raised high, spraying water.
+    p.push(k.blob('Raised trunk', [[-0.76, 0.66], [-0.95, 0.82], [-0.92, 1.0], [-0.76, 1.02], [-0.72, 0.84], [-0.58, 0.72]], skin));
+    [[-0.86, 1.06], [-0.66, 1.1], [-0.5, 1.04], [-0.6, 0.94]].forEach(([u, v], i) =>
+      p.push(k.circ(`Spray drop ${i + 1}`, u, v, 0.032, '#7fc4d8')));
+  } else {
+    p.push(k.blob('Trunk', [[-0.78, 0.64], [-0.9, 0.36], [-0.84, 0.1], [-0.66, 0.05], [-0.6, 0.3], [-0.58, 0.6]], skin));
+    p.push(k.line('Trunk crease', [[-0.82, 0.34], [-0.68, 0.32]], shade, 0.018));
+    p.push(k.line('Trunk crease low', [[-0.8, 0.18], [-0.66, 0.16]], shade, 0.018));
+  }
+  p.push(k.poly('Tusk', [[-0.68, 0.52], [-0.94, 0.4], [-0.66, 0.42]], '#f6ecd8'));
+  p.push(k.circ('Elephant eye', -0.6, 0.72, 0.03, '#263238'));
+  if (variant === 0) {
+    p.push(k.poly('Grass tuft', [[-0.72, 0], [-0.66, 0.14], [-0.6, 0.02], [-0.54, 0.16], [-0.48, 0]], '#6fae5a'));
+    p.push(k.poly('Grass tuft right', [[0.52, 0], [0.58, 0.12], [0.64, 0.02], [0.7, 0.14], [0.76, 0]], '#6fae5a'));
+  }
+  return p;
+};
+
+/* -------------------------------------------------------------- cow/goat */
+const cowGoat: HeroFn = (d, cx, baseY, h, variant) => {
+  const p: VectorPath[] = [];
+  const goat = variant !== 0;
+  // Variant 2: the goat stands up on a rock.
+  const lift = variant === 2 ? 0.17 : 0;
+  const k = kit(d, cx, baseY - lift * h, h * (1 - lift));
+  if (variant === 2) {
+    const g = kit(d, cx, baseY, h);
+    p.push(g.blob('Rock', [[-0.72, 0], [-0.62, 0.14], [-0.25, 0.2], [0.3, 0.18], [0.68, 0.1], [0.74, 0]], '#9a938a'));
+    p.push(g.blob('Rock shade', [[0.05, 0.19], [0.3, 0.18], [0.68, 0.1], [0.74, 0], [0.1, 0]], '#7d766c'));
+    p.push(g.poly('Rock grass', [[-0.6, 0.02], [-0.55, 0.14], [-0.49, 0.03], [-0.44, 0.15], [-0.39, 0.02]], '#6fae5a'));
+  }
+  const coat = goat ? '#e8e0d0' : '#f2ede2';
+  const shade = goat ? '#cbbfa8' : '#d8cfbc';
+  const patch = goat ? '#a97c50' : '#5b4632';
+  p.push(k.rect('Far front leg', 0.34, 0.4, 0.09, 0.4, 0.02, shade));
+  p.push(k.rect('Far back leg', -0.5, 0.4, 0.09, 0.4, 0.02, shade));
+  p.push(k.blob('Animal body', [[-0.62, 0.72], [-0.3, 0.86], [0.34, 0.86], [0.58, 0.74], [0.56, 0.46], [0.3, 0.36], [-0.38, 0.36], [-0.62, 0.5]], coat));
+  p.push(k.blob('Body patch large', [[-0.44, 0.82], [-0.12, 0.86], [-0.02, 0.62], [-0.2, 0.48], [-0.46, 0.56]], patch));
+  p.push(k.blob('Body patch small', [[0.22, 0.8], [0.44, 0.76], [0.42, 0.56], [0.2, 0.6]], patch));
+  if (!goat) {
+    p.push(k.ell('Udder', -0.34, 0.34, 0.13, 0.1, '#e8b4a6'));
+    p.push(k.ell('Udder teat', -0.38, 0.25, 0.028, 0.045, '#d99a8a'));
+    p.push(k.ell('Udder teat two', -0.27, 0.25, 0.028, 0.045, '#d99a8a'));
+  }
+  p.push(k.rect('Near front leg', 0.44, 0.38, 0.1, 0.38, 0.02, coat));
+  p.push(k.rect('Near back leg', -0.42, 0.38, 0.1, 0.38, 0.02, coat));
+  p.push(k.rect('Front hoof', 0.44, 0.045, 0.1, 0.045, 0.01, '#5b4632'));
+  p.push(k.rect('Back hoof', -0.42, 0.045, 0.1, 0.045, 0.01, '#5b4632'));
+  p.push(k.line('Tail', [[-0.62, 0.74], [-0.72, 0.44], [-0.7, 0.28]], shade, 0.03));
+  p.push(k.blob('Tail tuft', [[-0.76, 0.32], [-0.64, 0.32], [-0.66, 0.14], [-0.74, 0.16]], patch));
+  // Head, facing right.
+  p.push(k.blob('Neck', [[0.42, 0.84], [0.66, 0.88], [0.7, 0.56], [0.48, 0.48]], coat));
+  p.push(k.blob('Ear far', [[0.56, 0.9], [0.38, 0.98], [0.42, 0.84], [0.56, 0.8]], shade));
+  if (goat) {
+    p.push(k.line('Curved horn far', [[0.6, 0.94], [0.44, 1.02], [0.34, 0.94]], '#8a7355', 0.045));
+    p.push(k.line('Curved horn near', [[0.68, 0.96], [0.54, 1.06], [0.42, 0.99]], '#a98a63', 0.05));
+  } else {
+    p.push(k.blob('Horn far', [[0.56, 0.92], [0.42, 1.02], [0.5, 0.86]], '#d8c9a8'));
+    p.push(k.blob('Horn near', [[0.7, 0.94], [0.6, 1.06], [0.64, 0.88]], '#e8dcc0'));
+  }
+  p.push(k.blob('Head', [[0.54, 0.92], [0.78, 0.94], [0.9, 0.8], [0.88, 0.6], [0.68, 0.52], [0.54, 0.66]], coat));
+  p.push(k.blob('Ear near', [[0.58, 0.86], [0.4, 0.8], [0.46, 0.68], [0.6, 0.72]], patch));
+  p.push(k.ell('Muzzle', 0.82, 0.62, 0.11, 0.1, goat ? '#d8c3ae' : '#e8b4a6'));
+  p.push(k.circ('Nostril', 0.86, 0.64, 0.02, '#8a5a4a'));
+  p.push(k.circ('Animal eye', 0.7, 0.8, 0.03, '#263238'));
+  if (goat) {
+    p.push(k.blob('Goat beard', [[0.74, 0.54], [0.86, 0.54], [0.82, 0.34], [0.76, 0.4]], shade));
+  } else {
+    p.push(k.rect('Bell strap', 0.56, 0.62, 0.07, 0.16, 0.01, '#c8433c'));
+    p.push(k.circ('Neck bell', 0.6, 0.42, 0.055, '#f4c95d'));
+  }
+  return p;
+};
+
+/* ------------------------------------------------------------------ bird */
+const bird: HeroFn = (d, cx, baseY, h, variant) => {
+  const k = kit(d, cx, baseY, h);
+  const p: VectorPath[] = [];
+  if (variant === 2) {
+    // Front-facing owl on a branch.
+    p.push(k.blob('Branch', [[-0.8, 0.1], [-0.2, 0.16], [0.5, 0.14], [0.82, 0.2], [0.82, 0.1], [0.3, 0.04], [-0.5, 0.02], [-0.8, 0.04]], '#6b4a35'));
+    p.push(k.poly('Ear tuft left', [[-0.34, 0.9], [-0.42, 1.04], [-0.18, 0.96]], '#8a5a3b'));
+    p.push(k.poly('Ear tuft right', [[0.34, 0.9], [0.42, 1.04], [0.18, 0.96]], '#8a5a3b'));
+    p.push(k.ell('Owl body', 0, 0.55, 0.4, 0.44, '#a97c50'));
+    p.push(k.blob('Owl wing left', [[-0.38, 0.78], [-0.5, 0.44], [-0.34, 0.2], [-0.24, 0.5]], '#8a5a3b'));
+    p.push(k.blob('Owl wing right', [[0.38, 0.78], [0.5, 0.44], [0.34, 0.2], [0.24, 0.5]], '#8a5a3b'));
+    p.push(k.ell('Owl belly', 0, 0.4, 0.24, 0.26, '#e8d9bc'));
+    p.push(k.circ('Face disc left', -0.16, 0.76, 0.15, '#f2e6cc'));
+    p.push(k.circ('Face disc right', 0.16, 0.76, 0.15, '#f2e6cc'));
+    p.push(k.circ('Owl eye left', -0.16, 0.76, 0.055, '#263238'));
+    p.push(k.circ('Owl eye right', 0.16, 0.76, 0.055, '#263238'));
+    p.push(k.poly('Owl beak', [[-0.06, 0.66], [0.06, 0.66], [0, 0.56]], '#e8a13a'));
+    p.push(k.line('Owl foot left', [[-0.14, 0.16], [-0.14, 0.1]], '#e8a13a', 0.03));
+    p.push(k.line('Owl foot right', [[0.14, 0.16], [0.14, 0.1]], '#e8a13a', 0.03));
+    p.push(k.blob('Branch leaf', [[0.58, 0.2], [0.78, 0.3], [0.72, 0.12], [0.58, 0.12]], '#6fae5a'));
+    return p;
+  }
+  if (variant === 1) {
+    // Bird in flight, wings raised.
+    p.push(k.blob('Far wing', [[-0.05, 0.62], [-0.5, 0.98], [-0.78, 0.94], [-0.44, 0.56], [-0.12, 0.48]], '#2a6b8a'));
+    p.push(k.blob('Tail feathers', [[-0.42, 0.44], [-0.82, 0.52], [-0.78, 0.34], [-0.86, 0.22], [-0.44, 0.3]], '#2a6b8a'));
+    p.push(k.blob('Flying body', [[-0.48, 0.42], [-0.1, 0.64], [0.4, 0.66], [0.66, 0.52], [0.44, 0.34], [-0.12, 0.28]], '#3a8fb7'));
+    p.push(k.blob('Flying breast', [[0.08, 0.4], [0.44, 0.5], [0.62, 0.5], [0.44, 0.34], [0.12, 0.3]], '#f2e6cc'));
+    p.push(k.blob('Near wing', [[-0.02, 0.6], [0.1, 1.0], [0.44, 1.02], [0.34, 0.62], [0.12, 0.5]], '#57a8c9'));
+    p.push(k.line('Wing feather line', [[0.08, 0.66], [0.2, 0.92]], '#2a6b8a', 0.02));
+    p.push(k.circ('Bird head', 0.56, 0.6, 0.16, '#3a8fb7'));
+    p.push(k.poly('Bird beak', [[0.7, 0.64], [0.92, 0.56], [0.7, 0.5]], '#e8a13a'));
+    p.push(k.circ('Bird eye', 0.6, 0.64, 0.03, '#263238'));
+    p.push(k.line('Tucked legs', [[0.05, 0.3], [-0.12, 0.2]], '#e8a13a', 0.025));
+    p.push(k.blob('Cloud below', [[-0.7, 0.12], [-0.5, 0.2], [-0.15, 0.18], [0.1, 0.22], [0.42, 0.16], [0.6, 0.08], [0.2, 0.03], [-0.4, 0.03]], '#e3eef4'));
+    return p;
+  }
+  // Perched songbird on a leafy branch.
+  p.push(k.blob('Branch', [[-0.85, 0.16], [-0.3, 0.24], [0.4, 0.26], [0.85, 0.34], [0.85, 0.24], [0.3, 0.16], [-0.5, 0.1], [-0.85, 0.08]], '#6b4a35'));
+  p.push(k.blob('Leaf cluster left', [[-0.78, 0.3], [-0.6, 0.46], [-0.44, 0.3], [-0.58, 0.18]], '#6fae5a'));
+  p.push(k.blob('Leaf cluster right', [[0.52, 0.36], [0.74, 0.5], [0.82, 0.3], [0.62, 0.24]], '#57a047'));
+  p.push(k.blob('Long tail', [[-0.18, 0.44], [-0.62, 0.12], [-0.5, 0.04], [-0.06, 0.3]], '#2a6b8a'));
+  p.push(k.blob('Perched body', [[-0.26, 0.42], [-0.22, 0.74], [0.12, 0.9], [0.42, 0.78], [0.4, 0.48], [0.08, 0.34]], '#e8836b'));
+  p.push(k.blob('Perched breast', [[0.12, 0.44], [0.36, 0.62], [0.4, 0.48], [0.16, 0.36]], '#f6c177'));
+  p.push(k.blob('Folded wing', [[-0.18, 0.72], [0.14, 0.82], [0.3, 0.6], [0.02, 0.44], [-0.2, 0.52]], '#c85a41'));
+  p.push(k.line('Wing feather line', [[-0.08, 0.68], [0.16, 0.56]], '#a84a34', 0.02));
+  p.push(k.circ('Songbird head', 0.34, 0.84, 0.17, '#e8836b'));
+  p.push(k.poly('Crest feathers', [[0.24, 0.98], [0.16, 1.1], [0.34, 1.02], [0.34, 1.12], [0.44, 1.0]], '#c85a41'));
+  p.push(k.poly('Songbird beak', [[0.49, 0.88], [0.72, 0.8], [0.49, 0.74]], '#e8a13a'));
+  p.push(k.circ('Songbird eye', 0.4, 0.88, 0.03, '#263238'));
+  p.push(k.line('Leg left', [[0.08, 0.36], [0.06, 0.24]], '#8a5a3b', 0.025));
+  p.push(k.line('Leg right', [[0.22, 0.38], [0.24, 0.26]], '#8a5a3b', 0.025));
+  return p;
+};
+
+/* ------------------------------------------------------------- farm crop */
+const farmCrop: HeroFn = (d, cx, baseY, h, variant) => {
+  const k = kit(d, cx, baseY, h);
+  const p: VectorPath[] = [];
+  // Ploughed soil rows the crop grows from.
+  p.push(k.poly('Soil row back', [[-0.85, 0.16], [0.85, 0.16], [0.95, 0.02], [-0.95, 0.02]], '#8a5a3b'));
+  p.push(k.poly('Soil row front', [[-0.95, 0.06], [0.95, 0.06], [1.0, 0], [-1.0, 0]], '#71472c'));
+  p.push(k.line('Furrow line', [[-0.9, 0.11], [0.9, 0.11]], '#5d3a22', 0.018));
+  const stalks = [-0.55, 0, 0.55];
+  stalks.forEach((u, i) => {
+    const top = variant === 2 ? 0.78 : 0.92;
+    p.push(k.line(`Stalk ${i + 1}`, [[u, 0.08], [u + (i - 1) * 0.04, top]], '#4e7d3a', 0.035));
+    p.push(k.blob(`Leaf left ${i + 1}`, [[u, 0.42], [u - 0.3, 0.56], [u - 0.34, 0.36], [u - 0.08, 0.3]], '#6fae5a'));
+    p.push(k.blob(`Leaf right ${i + 1}`, [[u, 0.55], [u + 0.3, 0.7], [u + 0.34, 0.5], [u + 0.08, 0.44]], '#57a047'));
+  });
+  if (variant === 0) {
+    // Wheat ears: paired grains up each stalk head.
+    stalks.forEach((u, i) => {
+      const tx = u + (i - 1) * 0.04;
+      [0.8, 0.93].forEach((v, j) => {
+        p.push(k.ell(`Wheat grain ${i + 1}-${j + 1} left`, tx - 0.055, v, 0.045, 0.075, '#e8b84b'));
+        p.push(k.ell(`Wheat grain ${i + 1}-${j + 1} right`, tx + 0.055, v, 0.045, 0.075, '#d9a441'));
+      });
+    });
+  } else if (variant === 1) {
+    // Corn cobs in green husks, tassels on top.
+    stalks.forEach((u, i) => {
+      const tx = u + (i - 1) * 0.04;
+      p.push(k.line(`Corn tassel ${i + 1}`, [[tx, 0.92], [tx - 0.08, 1.04]], '#d9c27a', 0.02));
+      p.push(k.ell(`Corn cob ${i + 1}`, u + 0.13, 0.62, 0.07, 0.16, '#f4c95d'));
+      p.push(k.blob(`Corn husk ${i + 1}`, [[u + 0.05, 0.52], [u + 0.2, 0.5], [u + 0.24, 0.34], [u + 0.1, 0.36]], '#6fae5a'));
+      p.push(k.line(`Corn kernel rows ${i + 1}`, [[u + 0.13, 0.74], [u + 0.13, 0.52]], '#d9a441', 0.015));
+    });
+  } else {
+    // Sunflower heads.
+    stalks.forEach((u, i) => {
+      const tx = u + (i - 1) * 0.04;
+      p.push(k.poly(`Sunflower petals ${i + 1}`, star(tx, 0.86, 0.21, 0.14, 12), '#f4c95d'));
+      p.push(k.circ(`Sunflower centre ${i + 1}`, tx, 0.86, 0.11, '#6b4a35'));
+      p.push(k.circ(`Sunflower seeds ${i + 1}`, tx - 0.03, 0.89, 0.045, '#8a5a3b'));
+    });
+  }
+  return p;
+};
+
+/* --------------------------------------------------------------- tractor */
+const tractor: HeroFn = (d, cx, baseY, h, variant) => {
+  const k = kit(d, cx, baseY, h);
+  const p: VectorPath[] = [];
+  const red = '#c8433c', darkRed = '#a8342f';
+  if (variant === 2) {
+    // Trailer loaded with hay, hitched behind.
+    p.push(k.blob('Hay load', [[-0.98, 0.52], [-0.8, 0.72], [-0.52, 0.7], [-0.44, 0.52]], '#e8b84b'));
+    p.push(k.rect('Trailer bed', -0.98, 0.52, 0.56, 0.16, 0.02, '#8a5a3b'));
+    p.push(k.rect('Trailer rail', -0.98, 0.56, 0.56, 0.05, 0.01, '#71472c'));
+    p.push(k.circ('Trailer wheel', -0.72, 0.15, 0.15, '#37414a'));
+    p.push(k.circ('Trailer hub', -0.72, 0.15, 0.06, '#cfd6da'));
+    p.push(k.line('Tow bar', [[-0.44, 0.4], [-0.2, 0.34]], '#37414a', 0.03));
+  }
+  // Wheels first so the body overlaps their tops.
+  p.push(k.circ('Rear wheel', -0.28, 0.3, 0.3, '#37414a'));
+  p.push(k.ell('Rear tyre ring', -0.28, 0.3, 0.23, 0.23, 'none', '#232b32', 0.035));
+  p.push(k.circ('Rear hub', -0.28, 0.3, 0.13, '#f4c95d'));
+  p.push(k.circ('Rear axle', -0.28, 0.3, 0.05, '#37414a'));
+  p.push(k.circ('Front wheel', 0.58, 0.18, 0.18, '#37414a'));
+  p.push(k.circ('Front hub', 0.58, 0.18, 0.08, '#f4c95d'));
+  // Chassis and bonnet.
+  p.push(k.rect('Chassis', -0.42, 0.48, 1.1, 0.12, 0.03, darkRed));
+  p.push(k.blob('Bonnet', [[0.02, 0.72], [0.62, 0.72], [0.76, 0.62], [0.76, 0.44], [0.02, 0.44]], red));
+  p.push(k.rect('Grille', 0.68, 0.68, 0.09, 0.24, 0.02, '#37414a'));
+  p.push(k.circ('Headlight', 0.62, 0.64, 0.045, '#f8e3a1'));
+  p.push(k.blob('Rear fender', [[-0.62, 0.52], [-0.5, 0.72], [-0.08, 0.72], [0.02, 0.52], [-0.1, 0.6], [-0.46, 0.6]], red));
+  p.push(k.rect('Exhaust pipe', 0.14, 0.98, 0.05, 0.3, 0.015, '#37414a'));
+  p.push(k.circ('Exhaust smoke', 0.1, 1.04, 0.055, '#cfd6da'));
+  if (variant === 0) {
+    // Enclosed cab with glasshouse.
+    p.push(k.rect('Cab frame', -0.52, 0.98, 0.52, 0.52, 0.04, red));
+    p.push(k.rect('Cab glass', -0.46, 0.92, 0.4, 0.34, 0.03, '#bfe0ee'));
+    p.push(k.line('Cab glass pillar', [[-0.26, 0.92], [-0.26, 0.58]], red, 0.03));
+    p.push(k.rect('Cab roof', -0.56, 1.02, 0.6, 0.06, 0.02, darkRed));
+    p.push(k.rect('Cab step', -0.08, 0.34, 0.18, 0.05, 0.01, '#37414a'));
+  } else {
+    // Open station: seat, steering wheel and driver.
+    p.push(k.line('Steering column', [[0.02, 0.66], [-0.12, 0.8]], '#37414a', 0.03));
+    p.push(k.ell('Steering wheel', -0.16, 0.82, 0.09, 0.09, 'none', '#37414a', 0.028));
+    p.push(k.rect('Seat', -0.44, 0.62, 0.3, 0.07, 0.02, '#5b4632'));
+    p.push(k.rect('Seat back', -0.46, 0.82, 0.07, 0.24, 0.02, '#5b4632'));
+    if (variant === 1) {
+      const w = (h * d.H) / d.W;
+      p.push(...d.person('Driver', cx - 0.28 * w, baseY - h * 0.56, h * 0.46, '#c98a5e', '#2a6b8a', '#1f4f66'));
+    }
+  }
+  return p;
+};
+
+/* ---------------------------------------------------------- village home */
+const villageHome: HeroFn = (d, cx, baseY, h, variant) => {
+  const k = kit(d, cx, baseY, h);
+  const p: VectorPath[] = [];
+  p.push(k.poly('Yard path', [[-0.14, 0.14], [0.16, 0.14], [0.3, 0], [-0.3, 0]], '#d8c3a0'));
+  p.push(k.rect('House walls', -0.56, 0.62, 1.12, 0.52, 0.02, '#f2e2c4'));
+  p.push(k.rect('Wall shade plane', 0.3, 0.62, 0.26, 0.52, 0.02, '#e3cda6'));
+  if (variant === 1) {
+    // Tiled roof, porch on pillars, chimney smoke.
+    p.push(k.circ('Chimney smoke', 0.48, 1.0, 0.06, '#e3e8eb'));
+    p.push(k.rect('Chimney', 0.38, 0.98, 0.14, 0.24, 0.015, '#a85f4a'));
+    p.push(k.poly('Tiled roof', [[-0.78, 0.62], [0, 1.0], [0.78, 0.62]], '#c85a41'));
+    p.push(k.poly('Roof shade', [[0, 1.0], [0.78, 0.62], [0.3, 0.62]], '#a84a34'));
+    p.push(k.line('Tile rows', [[-0.5, 0.76], [0.5, 0.76]], '#a84a34', 0.02));
+    p.push(k.rect('Porch roof', -0.72, 0.56, 1.44, 0.06, 0.02, '#8a5a3b'));
+    p.push(k.rect('Porch pillar left', -0.66, 0.5, 0.06, 0.4, 0.01, '#8a5a3b'));
+    p.push(k.rect('Porch pillar right', 0.6, 0.5, 0.06, 0.4, 0.01, '#8a5a3b'));
+  } else {
+    // Thick thatched roof with straw strokes.
+    p.push(k.blob('Thatched roof', [[-0.8, 0.58], [-0.52, 0.92], [-0.1, 1.0], [0.44, 0.96], [0.8, 0.58], [0.5, 0.66], [-0.5, 0.66]], '#c9a24b'));
+    p.push(k.blob('Thatch shade', [[0.1, 0.99], [0.44, 0.96], [0.8, 0.58], [0.5, 0.66], [0.12, 0.68]], '#a9823a'));
+    p.push(k.rect('Roof ridge', -0.34, 1.0, 0.68, 0.06, 0.025, '#8a6a2d'));
+    if (variant === 0) [-0.5, -0.22, 0.08, 0.38].forEach((u, i) =>
+      p.push(k.line(`Straw stroke ${i + 1}`, [[u, 0.9], [u - 0.1, 0.68]], '#a9823a', 0.018)));
+  }
+  // Arched door and two windows.
+  p.push(k.blob('Door', [[-0.13, 0.1], [-0.13, 0.4], [0, 0.5], [0.13, 0.4], [0.13, 0.1]], '#8a5a3b'));
+  p.push(k.line('Door planks', [[0, 0.46], [0, 0.12]], '#71472c', 0.018));
+  p.push(k.circ('Door knob', 0.07, 0.28, 0.022, '#f4c95d'));
+  [-0.44, 0.32].forEach((u, i) => {
+    p.push(k.rect(`Window ${i + 1}`, u, 0.52, 0.2, 0.2, 0.02, '#7fb8cc'));
+    p.push(k.line(`Window cross ${i + 1}`, [[u + 0.1, 0.52], [u + 0.1, 0.32]], '#8a5a3b', 0.02));
+  });
+  if (variant === 2) {
+    // Haystack and a fence beside the hut.
+    p.push(k.blob('Haystack', [[0.62, 0.1], [0.72, 0.52], [0.84, 0.62], [0.96, 0.5], [1.0, 0.1]], '#e8b84b'));
+    p.push(k.line('Haystack bands', [[0.68, 0.34], [0.97, 0.34]], '#c9962e', 0.02));
+    p.push(k.line('Fence rail', [[-1.0, 0.3], [-0.66, 0.3]], '#8a5a3b', 0.035));
+    [-0.96, -0.82, -0.68].forEach((u, i) => p.push(k.rect(`Fence post ${i + 1}`, u, 0.38, 0.045, 0.38, 0.01, '#a97c50')));
+  }
+  p.push(k.ell('Bush left', -0.66, 0.14, 0.16, 0.12, '#6fae5a'));
+  p.push(k.ell('Bush right', 0.66, 0.13, 0.15, 0.11, '#57a047'));
+  p.push(k.circ('Flower dot', -0.62, 0.18, 0.028, '#e8836b'));
+  p.push(k.circ('Flower dot two', 0.7, 0.16, 0.028, '#f4c95d'));
+  return p;
+};
+
+/* ------------------------------------------------------------ city towers */
+const cityTowers: HeroFn = (d, cx, baseY, h, variant) => {
+  const k = kit(d, cx, baseY, h);
+  const p: VectorPath[] = [];
+  p.push(k.rect('Street band', -0.95, 0.07, 1.9, 0.07, 0.01, '#5d6c7a'));
+  const towers: { u: number; w: number; top: number; c: string; s: string }[] = [
+    { u: -0.88, w: 0.5, top: 0.78, c: '#7d93a4', s: '#63798a' },
+    { u: -0.3, w: 0.6, top: variant === 2 ? 0.82 : 1.0, c: '#a8b8c4', s: '#8799a8' },
+    { u: 0.38, w: 0.5, top: 0.66, c: '#8fa3b3', s: '#71879a' },
+  ];
+  towers.forEach((t, i) => {
+    p.push(k.rect(`Tower ${i + 1}`, t.u, t.top, t.w, t.top - 0.06, 0.015, t.c));
+    p.push(k.rect(`Tower ${i + 1} shade`, t.u + t.w - 0.13, t.top, 0.13, t.top - 0.06, 0.015, t.s));
+    p.push(k.rect(`Tower ${i + 1} parapet`, t.u - 0.02, t.top + 0.035, t.w + 0.04, 0.04, 0.01, t.s));
+  });
+  // Lit windows, a sparse grid so the count stays in range.
+  const lit: UV[] = variant === 1
+    ? [[-0.74, 0.64], [-0.52, 0.46], [-0.14, 0.84], [0.08, 0.62], [-0.14, 0.4], [0.52, 0.5]]
+    : [[-0.74, 0.64], [-0.52, 0.64], [-0.74, 0.42], [-0.14, 0.86], [0.08, 0.86], [-0.14, 0.62], [0.08, 0.4], [0.52, 0.5], [0.68, 0.32]];
+  lit.forEach(([u, v], i) => p.push(k.rect(`Lit window ${i + 1}`, u, v, 0.1, 0.12, 0.012, '#f4c95d')));
+  p.push(k.blob('Entrance arch', [[-0.11, 0.06], [-0.11, 0.24], [0, 0.3], [0.11, 0.24], [0.11, 0.06]], '#37414a'));
+  if (variant === 0) {
+    p.push(k.line('Antenna', [[0, 1.03], [0, 1.16]], '#37414a', 0.02));
+    p.push(k.circ('Antenna light', 0, 1.17, 0.028, '#c8433c'));
+    p.push(k.rect('Roof water tank', -0.78, 0.94, 0.2, 0.13, 0.03, '#a85f4a'));
+  } else if (variant === 1) {
+    // Tower crane lifting a beam over the middle tower.
+    p.push(k.line('Crane mast', [[0.62, 0.06], [0.62, 1.12]], '#e8a13a', 0.04));
+    p.push(k.line('Crane jib', [[0.28, 1.12], [0.98, 1.12]], '#e8a13a', 0.035));
+    p.push(k.line('Crane tie', [[0.62, 1.2], [0.3, 1.12]], '#c9822e', 0.018));
+    p.push(k.line('Crane cable', [[0.34, 1.12], [0.34, 0.9]], '#37414a', 0.014));
+    p.push(k.rect('Lifted beam', 0.18, 0.9, 0.34, 0.07, 0.01, '#8a5a3b'));
+    p.push(k.rect('Crane counterweight', 0.9, 1.1, 0.12, 0.16, 0.01, '#5d6c7a'));
+  } else {
+    // Domed centre tower with a sky-bridge to its neighbour.
+    p.push(k.blob('Tower dome', [[-0.34, 0.85], [-0.2, 1.02], [0, 1.08], [0.2, 1.02], [0.34, 0.85]], '#2a6b8a'));
+    p.push(k.line('Dome spire', [[0, 1.08], [0, 1.18]], '#f4c95d', 0.025));
+    p.push(k.rect('Sky bridge', 0.28, 0.62, 0.14, 0.12, 0.02, '#bfe0ee'));
+    p.push(k.rect('Sky bridge frame', 0.28, 0.65, 0.14, 0.035, 0.01, '#63798a'));
+  }
+  return p;
+};
+
+/* --------------------------------------------------------------- car road */
+const carRoad: HeroFn = (d, cx, baseY, h, variant) => {
+  const k = kit(d, cx, baseY, h);
+  const p: VectorPath[] = [];
+  p.push(k.poly('Road', [[-1.0, 0.15], [1.0, 0.15], [1.05, 0], [-1.05, 0]], '#4a5560'));
+  [-0.72, -0.24, 0.24, 0.72].forEach((u, i) => p.push(k.rect(`Road dash ${i + 1}`, u, 0.085, 0.26, 0.035, 0.01, '#f2ede2')));
+  const wheel = (u: number, v: number, r: number, n: string) => {
+    p.push(k.circ(`${n} tyre`, u, v, r, '#263238'));
+    p.push(k.circ(`${n} hub`, u, v, r * 0.48, '#cfd6da'));
+  };
+  if (variant === 1) {
+    // Bus: tall boxy body, row of windows, folding door.
+    p.push(k.rect('Bus body', -0.85, 0.92, 1.7, 0.66, 0.09, '#e8a13a'));
+    p.push(k.rect('Bus stripe', -0.85, 0.44, 1.7, 0.1, 0.02, '#c9822e'));
+    [-0.72, -0.38, -0.04, 0.3].forEach((u, i) => p.push(k.rect(`Bus window ${i + 1}`, u, 0.84, 0.26, 0.24, 0.03, '#bfe0ee')));
+    p.push(k.rect('Bus door', 0.6, 0.84, 0.2, 0.52, 0.02, '#d98f2e'));
+    p.push(k.line('Bus door split', [[0.7, 0.84], [0.7, 0.34]], '#a86a1e', 0.018));
+    p.push(k.circ('Bus headlight', 0.8, 0.38, 0.04, '#f8e3a1'));
+    wheel(-0.52, 0.24, 0.15, 'Bus rear wheel');
+    wheel(0.52, 0.24, 0.15, 'Bus front wheel');
+    p.push(k.rect('Bus stop pole', 0.95, 0.78, 0.035, 0.63, 0.01, '#5d6c7a'));
+    p.push(k.circ('Bus stop sign', 0.97, 0.84, 0.09, '#2a6b8a'));
+    p.push(k.circ('Bus stop sign core', 0.97, 0.84, 0.045, '#ffffff'));
+  } else if (variant === 2) {
+    // Truck: cargo box and cab.
+    p.push(k.rect('Cargo box', -0.92, 0.94, 1.05, 0.62, 0.03, '#e8e2d4'));
+    p.push(k.line('Cargo box ribs', [[-0.6, 0.94], [-0.6, 0.34]], '#c9bfa8', 0.025));
+    p.push(k.line('Cargo box ribs two', [[-0.28, 0.94], [-0.28, 0.34]], '#c9bfa8', 0.025));
+    p.push(k.blob('Truck cab', [[0.18, 0.32], [0.18, 0.78], [0.5, 0.78], [0.78, 0.56], [0.86, 0.44], [0.86, 0.32]], '#2a6b8a'));
+    p.push(k.poly('Cab window', [[0.28, 0.7], [0.48, 0.7], [0.68, 0.55], [0.28, 0.55]], '#bfe0ee'));
+    p.push(k.rect('Truck bumper', 0.8, 0.38, 0.1, 0.09, 0.02, '#37414a'));
+    p.push(k.circ('Truck headlight', 0.8, 0.47, 0.04, '#f8e3a1'));
+    wheel(-0.62, 0.22, 0.15, 'Truck rear wheel');
+    wheel(-0.28, 0.22, 0.15, 'Truck mid wheel');
+    wheel(0.58, 0.22, 0.15, 'Truck front wheel');
+  } else {
+    // Sedan with a roadside tree.
+    p.push(k.rect('Tree trunk', -0.92, 0.52, 0.07, 0.37, 0.02, '#6b4a35'));
+    p.push(k.circ('Tree canopy', -0.88, 0.72, 0.24, '#57a047'));
+    p.push(k.circ('Tree canopy light', -0.98, 0.82, 0.15, '#6fae5a'));
+    p.push(k.blob('Car body', [[-0.72, 0.3], [-0.74, 0.48], [-0.5, 0.56], [0.42, 0.56], [0.74, 0.46], [0.78, 0.32], [0.6, 0.26], [-0.55, 0.26]], '#c8433c'));
+    p.push(k.blob('Car cabin', [[-0.42, 0.54], [-0.24, 0.8], [0.18, 0.82], [0.44, 0.56]], '#a8342f'));
+    p.push(k.poly('Car window rear', [[-0.34, 0.58], [-0.2, 0.76], [-0.02, 0.76], [-0.02, 0.58]], '#bfe0ee'));
+    p.push(k.poly('Car window front', [[0.04, 0.58], [0.04, 0.76], [0.18, 0.76], [0.36, 0.58]], '#bfe0ee'));
+    p.push(k.line('Car door outline', [[-0.06, 0.54], [-0.06, 0.3], [0.34, 0.3]], '#8f2b28', 0.018));
+    p.push(k.rect('Car door handle', 0.2, 0.5, 0.1, 0.03, 0.01, '#8f2b28'));
+    p.push(k.ell('Car headlight', 0.72, 0.44, 0.06, 0.04, '#f8e3a1'));
+    p.push(k.rect('Car mirror', 0.4, 0.62, 0.09, 0.06, 0.02, '#8f2b28'));
+    wheel(-0.44, 0.24, 0.14, 'Car rear wheel');
+    wheel(0.48, 0.24, 0.14, 'Car front wheel');
+  }
+  return p;
+};
+
+/* ------------------------------------------------------------- food plate */
+const foodPlate: HeroFn = (d, cx, baseY, h, variant) => {
+  const k = kit(d, cx, baseY, h);
+  const p: VectorPath[] = [];
+  p.push(k.ell('Plate shadow', 0, 0.1, 0.86, 0.2, '#d8cfbc'));
+  p.push(k.ell('Plate', 0, 0.16, 0.88, 0.24, '#f2ede2'));
+  p.push(k.ell('Plate inner', 0, 0.18, 0.7, 0.18, '#e3d9c6'));
+  if (variant === 1) {
+    // Domed cloche with steam curls.
+    p.push(k.blob('Cloche dome', [[-0.62, 0.2], [-0.56, 0.52], [-0.24, 0.74], [0.24, 0.74], [0.56, 0.52], [0.62, 0.2]], '#b8c4cc'));
+    p.push(k.blob('Cloche shade', [[0.08, 0.73], [0.24, 0.74], [0.56, 0.52], [0.62, 0.2], [0.3, 0.2], [0.18, 0.5]], '#93a5b1'));
+    p.push(k.blob('Cloche highlight', [[-0.44, 0.34], [-0.36, 0.58], [-0.2, 0.66], [-0.26, 0.4]], '#e8eef1'));
+    p.push(k.rect('Cloche handle stem', -0.03, 0.82, 0.06, 0.1, 0.02, '#5d6c7a'));
+    p.push(k.circ('Cloche handle', 0, 0.86, 0.07, '#37414a'));
+    p.push(k.line('Steam curl left', [[-0.24, 0.86], [-0.32, 0.96], [-0.22, 1.05]], '#b8c4cc', 0.03));
+    p.push(k.line('Steam curl right', [[0.24, 0.86], [0.16, 0.96], [0.26, 1.05]], '#b8c4cc', 0.03));
+    p.push(k.ell('Cloche rim', 0, 0.2, 0.66, 0.07, '#93a5b1'));
+  } else if (variant === 2) {
+    // Thali: small bowls around rice and flatbread.
+    p.push(k.blob('Rice mound', [[-0.34, 0.2], [-0.28, 0.42], [0.02, 0.52], [0.3, 0.42], [0.34, 0.2]], '#ffffff'));
+    p.push(k.circ('Flatbread', 0.44, 0.34, 0.2, '#e8c98a'));
+    p.push(k.circ('Flatbread spot', 0.4, 0.38, 0.05, '#c9962e'));
+    const bowls: [number, number, string][] = [[-0.52, 0.42, '#c85a41'], [-0.08, 0.58, '#e8a13a'], [0.42, 0.6, '#6fae5a']];
+    bowls.forEach(([u, v, c], i) => {
+      p.push(k.ell(`Thali bowl ${i + 1}`, u, v, 0.17, 0.09, '#8a5a3b'));
+      p.push(k.ell(`Thali dish ${i + 1}`, u, v + 0.035, 0.14, 0.065, c));
+    });
+    p.push(k.circ('Thali garnish', -0.08, 0.62, 0.03, '#57a047'));
+    p.push(k.line('Spoon handle', [[0.62, 0.18], [0.88, 0.42]], '#93a5b1', 0.035));
+    p.push(k.ell('Spoon head', 0.92, 0.48, 0.07, 0.1, '#b8c4cc'));
+  } else {
+    // Open plate: rice, curry, vegetables and a fried egg.
+    p.push(k.blob('Rice mound', [[-0.56, 0.2], [-0.5, 0.48], [-0.16, 0.62], [0.16, 0.5], [0.14, 0.2]], '#ffffff'));
+    p.push(k.blob('Rice shade', [[-0.1, 0.6], [0.16, 0.5], [0.14, 0.2], [-0.08, 0.2]], '#ece4d2'));
+    p.push(k.blob('Curry pool', [[0.12, 0.22], [0.2, 0.44], [0.52, 0.46], [0.66, 0.3], [0.5, 0.2]], '#d96a2e'));
+    p.push(k.ell('Fried egg white', 0.38, 0.52, 0.17, 0.11, '#ffffff'));
+    p.push(k.circ('Egg yolk', 0.38, 0.54, 0.06, '#f4a93c'));
+    [[-0.38, 0.56, '#6fae5a'], [-0.2, 0.66, '#c8433c'], [0.02, 0.58, '#57a047'], [0.56, 0.36, '#6fae5a']].forEach(([u, v, c], i) =>
+      p.push(k.circ(`Vegetable piece ${i + 1}`, u as number, v as number, 0.045, c as string)));
+    p.push(k.line('Steam curl', [[-0.2, 0.74], [-0.28, 0.86], [-0.18, 0.96]], '#cfd6da', 0.03));
+    p.push(k.line('Fork handle', [[-0.88, 0.16], [-0.66, 0.44]], '#93a5b1', 0.035));
+    p.push(k.line('Fork tines', [[-0.66, 0.44], [-0.6, 0.58]], '#93a5b1', 0.05));
+  }
+  return p;
+};
+
+/* ------------------------------------------------------------- water drop */
+const waterDrop: HeroFn = (d, cx, baseY, h, variant) => {
+  const k = kit(d, cx, baseY, h);
+  const p: VectorPath[] = [];
+  const drop = (kk: K, cu: number, base: number, s: number, name: string) => {
+    kk && p.push(kk.blob(name, [
+      [cu, base + s], [cu + 0.3 * s, base + 0.68 * s], [cu + 0.48 * s, base + 0.38 * s],
+      [cu + 0.4 * s, base + 0.13 * s], [cu, base], [cu - 0.4 * s, base + 0.13 * s],
+      [cu - 0.48 * s, base + 0.38 * s], [cu - 0.3 * s, base + 0.68 * s],
+    ], '#2a9db8'));
+  };
+  if (variant === 1) {
+    // Tap dripping into a basin.
+    p.push(k.rect('Tap riser pipe', -0.62, 1.0, 0.14, 0.78, 0.03, '#93a5b1'));
+    p.push(k.rect('Tap arm', -0.62, 1.0, 0.72, 0.14, 0.03, '#b8c4cc'));
+    p.push(k.rect('Tap spout', -0.02, 0.92, 0.16, 0.2, 0.03, '#93a5b1'));
+    p.push(k.rect('Tap handle stem', -0.6, 1.08, 0.1, 0.1, 0.02, '#5d6c7a'));
+    p.push(k.rect('Tap handle bar', -0.78, 1.12, 0.46, 0.07, 0.03, '#c8433c'));
+    drop(k, 0.06, 0.42, 0.34, 'Falling drop');
+    p.push(k.ell('Drop highlight', -0.02, 0.56, 0.035, 0.07, '#dff2f7'));
+    p.push(k.blob('Basin', [[-0.66, 0.3], [0.78, 0.3], [0.62, 0.06], [-0.5, 0.06]], '#7d93a4'));
+    p.push(k.ell('Basin water', 0.06, 0.3, 0.66, 0.09, '#7fc4d8'));
+    p.push(k.ell('Basin ripple', 0.06, 0.3, 0.3, 0.045, 'none', '#dff2f7', 0.018));
+    p.push(k.rect('Basin foot', -0.2, 0.06, 0.52, 0.06, 0.02, '#5d6c7a'));
+    return p;
+  }
+  if (variant === 2) {
+    // Drop splashing into a puddle with a crown splash.
+    drop(k, 0, 0.34, 0.62, 'Splashing drop');
+    p.push(k.ell('Drop highlight', -0.13, 0.6, 0.05, 0.1, '#dff2f7'));
+    p.push(k.poly('Crown splash', [[-0.55, 0.14], [-0.48, 0.38], [-0.3, 0.2], [-0.16, 0.44], [0, 0.24], [0.16, 0.44], [0.3, 0.2], [0.48, 0.38], [0.55, 0.14]], '#57b8d4'));
+    p.push(k.ell('Puddle', 0, 0.1, 0.82, 0.13, '#2a9db8'));
+    p.push(k.ell('Puddle ripple', 0, 0.1, 0.52, 0.075, 'none', '#bfe6f2', 0.02));
+    p.push(k.ell('Puddle ripple outer', 0, 0.1, 0.72, 0.105, 'none', '#7fc4d8', 0.018));
+    [[-0.62, 0.52], [0.62, 0.52], [-0.44, 0.68], [0.46, 0.7]].forEach(([u, v], i) =>
+      p.push(k.circ(`Splash droplet ${i + 1}`, u, v, 0.04, '#57b8d4')));
+    return p;
+  }
+  // One big drop with a wave inside, over ripples.
+  drop(k, 0, 0.14, 0.86, 'Water drop');
+  p.push(k.blob('Drop shade plane', [[0.08, 0.92], [0.26, 0.68], [0.42, 0.42], [0.34, 0.22], [0.06, 0.16]], '#1b7d9c'));
+  p.push(k.blob('Wave inside drop', [[-0.36, 0.3], [-0.14, 0.44], [0.12, 0.34], [0.36, 0.44], [0.38, 0.26], [0.1, 0.18], [-0.24, 0.18]], '#7fc4d8'));
+  p.push(k.ell('Drop highlight', -0.18, 0.62, 0.06, 0.13, '#dff2f7'));
+  p.push(k.circ('Drop bubble', 0.16, 0.56, 0.04, '#bfe6f2'));
+  p.push(k.circ('Drop bubble small', -0.04, 0.72, 0.028, '#bfe6f2'));
+  p.push(k.ell('Ripple inner', 0, 0.08, 0.5, 0.08, 'none', '#57b8d4', 0.022));
+  p.push(k.ell('Ripple outer', 0, 0.08, 0.76, 0.115, 'none', '#9fd3e4', 0.02));
+  p.push(k.circ('Side droplet left', -0.62, 0.42, 0.045, '#57b8d4'));
+  p.push(k.circ('Side droplet right', 0.64, 0.56, 0.038, '#57b8d4'));
+  p.push(k.spark('Drop sparkle', 0.52, 0.88, 0.07, '#f4c95d'));
+  return p;
+};
+
+/* ------------------------------------------------------------- fire flame */
+const fireFlame: HeroFn = (d, cx, baseY, h, variant) => {
+  const k = kit(d, cx, baseY, h);
+  const p: VectorPath[] = [];
+  const flame = (s: number, base: number, c: string, name: string, lean = 0) =>
+    k.blob(name, [
+      [lean, base + s], [0.22 * s + lean, base + 0.72 * s], [0.42 * s, base + 0.46 * s],
+      [0.38 * s, base + 0.16 * s], [0, base], [-0.38 * s, base + 0.16 * s],
+      [-0.44 * s, base + 0.44 * s], [-0.24 * s + lean, base + 0.7 * s],
+    ], c);
+  if (variant === 1) {
+    // Candle in a holder.
+    p.push(k.circ('Candle glow', 0, 0.72, 0.34, '#f8e3a1'));
+    p.push(k.rect('Candle body', -0.17, 0.52, 0.34, 0.42, 0.03, '#f2e6cc'));
+    p.push(k.rect('Candle shade', 0.05, 0.52, 0.12, 0.42, 0.03, '#e3d3b4'));
+    p.push(k.blob('Wax drips', [[-0.17, 0.52], [0.17, 0.52], [0.17, 0.44], [0.08, 0.38], [0.02, 0.46], [-0.08, 0.36], [-0.14, 0.46], [-0.17, 0.44]], '#ffffff'));
+    p.push(k.line('Candle wick', [[0, 0.52], [0, 0.58]], '#37414a', 0.02));
+    p.push(flame(0.42, 0.56, '#e86a2e', 'Candle flame outer', 0.03));
+    p.push(flame(0.28, 0.57, '#f4a93c', 'Candle flame inner', 0.02));
+    p.push(flame(0.15, 0.58, '#f8e3a1', 'Candle flame core'));
+    p.push(k.ell('Candle holder dish', 0, 0.1, 0.42, 0.09, '#8a5a3b'));
+    p.push(k.rect('Candle holder stem', -0.07, 0.1, 0.14, 0.08, 0.02, '#71472c'));
+    p.push(k.spark('Candle sparkle', 0.42, 0.88, 0.06, '#f4c95d'));
+    p.push(k.spark('Candle sparkle two', -0.44, 0.76, 0.045, '#f4c95d'));
+    return p;
+  }
+  const tall = variant === 2;
+  p.push(k.line('Smoke curl left', [[-0.18, tall ? 0.98 : 0.88], [-0.3, 1.02], [-0.2, 1.12]], '#b8c4cc', 0.035));
+  p.push(k.line('Smoke curl right', [[0.2, tall ? 0.94 : 0.84], [0.1, 1.0], [0.22, 1.1]], '#cfd6da', 0.03));
+  p.push(flame(tall ? 0.88 : 0.78, 0.16, '#d94f2e', 'Flame outer', 0.04));
+  p.push(flame(tall ? 0.64 : 0.56, 0.17, '#e86a2e', 'Flame middle', -0.03));
+  p.push(flame(tall ? 0.42 : 0.36, 0.18, '#f4a93c', 'Flame inner', 0.02));
+  p.push(flame(0.22, 0.18, '#f8e3a1', 'Flame core'));
+  if (tall) {
+    // Bonfire: teepee logs inside a ring of stones.
+    p.push(k.poly('Teepee log left', [[-0.5, 0.04], [-0.06, 0.44], [0.02, 0.4], [-0.34, 0.02]], '#6b4a35'));
+    p.push(k.poly('Teepee log right', [[0.5, 0.04], [0.06, 0.44], [-0.02, 0.4], [0.34, 0.02]], '#8a5a3b'));
+    [-0.66, -0.4, -0.13, 0.14, 0.42, 0.68].forEach((u, i) =>
+      p.push(k.ell(`Fire stone ${i + 1}`, u, 0.06, 0.13, 0.075, i % 2 ? '#9a938a' : '#7d766c')));
+  } else {
+    // Campfire: crossed logs with cut ends.
+    p.push(k.poly('Log left', [[-0.66, 0.16], [0.3, 0.3], [0.36, 0.18], [-0.56, 0.03]], '#6b4a35'));
+    p.push(k.poly('Log right', [[0.66, 0.16], [-0.3, 0.3], [-0.36, 0.18], [0.56, 0.03]], '#8a5a3b'));
+    p.push(k.circ('Log end left', -0.62, 0.1, 0.07, '#d8c3a0'));
+    p.push(k.circ('Log end right', 0.62, 0.1, 0.07, '#d8c3a0'));
+    p.push(k.circ('Log end ring', -0.62, 0.1, 0.035, '#b89a6e'));
+  }
+  [[-0.5, 0.62], [0.52, 0.72], [-0.36, 0.86], [0.4, 0.5]].forEach(([u, v], i) =>
+    p.push(k.spark(`Ember ${i + 1}`, u, v, 0.04, '#f4a93c')));
+  p.push(k.ell('Ash bed', 0, 0.03, 0.62, 0.05, '#5d5148'));
+  return p;
+};
+
+/* ------------------------------------------------------------- storm rain */
+const stormRain: HeroFn = (d, cx, baseY, h, variant) => {
+  const k = kit(d, cx, baseY, h);
+  const p: VectorPath[] = [];
+  const cloud = (base: number, dark: string, light: string) => {
+    p.push(k.blob('Storm cloud', [[-0.8, base], [-0.84, base + 0.2], [-0.58, base + 0.36], [-0.24, base + 0.3], [0.02, base + 0.44], [0.4, base + 0.4], [0.68, base + 0.28], [0.84, base + 0.12], [0.78, base]], dark));
+    p.push(k.blob('Storm cloud light', [[-0.58, base + 0.36], [-0.24, base + 0.3], [0.02, base + 0.44], [0.4, base + 0.4], [0.3, base + 0.26], [-0.2, base + 0.2], [-0.5, base + 0.24]], light));
+  };
+  const rain = (n: number, top: number, bottom: number) => {
+    for (let i = 0; i < n; i++) {
+      const u = -0.72 + (i * 1.44) / Math.max(1, n - 1);
+      const drop = (i % 3) * 0.05;
+      p.push(k.line(`Rain streak ${i + 1}`, [[u, top - drop], [u - 0.09, bottom - drop]], '#57b8d4', 0.028));
+    }
+  };
+  if (variant === 2) {
+    // Tornado funnel under the storm cloud.
+    cloud(0.68, '#5d6c7a', '#7d93a4');
+    p.push(k.blob('Tornado funnel', [[-0.52, 0.7], [0.52, 0.7], [0.3, 0.46], [0.14, 0.24], [0.2, 0.08], [-0.04, 0.06], [-0.1, 0.26], [-0.3, 0.48]], '#93a5b1'));
+    p.push(k.line('Funnel swirl upper', [[-0.4, 0.58], [0.38, 0.54]], '#71879a', 0.035));
+    p.push(k.line('Funnel swirl lower', [[-0.2, 0.36], [0.2, 0.33]], '#71879a', 0.03));
+    p.push(k.ell('Dust cloud', 0.05, 0.07, 0.55, 0.09, '#c9bfa8'));
+    p.push(k.ell('Dust cloud puff', -0.4, 0.1, 0.24, 0.08, '#d8cdb4'));
+    [[-0.66, 0.4], [0.7, 0.48], [-0.56, 0.2], [0.62, 0.24]].forEach(([u, v], i) =>
+      p.push(k.circ(`Debris speck ${i + 1}`, u, v, 0.03, '#8a7355')));
+    rain(4, 0.62, 0.44);
+    return p;
+  }
+  cloud(0.6, '#5d6c7a', '#7d93a4');
+  if (variant === 1) {
+    // Figure sheltering under an umbrella.
+    rain(6, 0.56, 0.4);
+    p.push(k.blob('Umbrella canopy', [[-0.62, 0.42], [-0.44, 0.64], [0, 0.72], [0.44, 0.64], [0.62, 0.42], [0.42, 0.48], [0.2, 0.42], [0, 0.48], [-0.2, 0.42], [-0.42, 0.48]], '#c8433c'));
+    p.push(k.blob('Umbrella shade', [[0.06, 0.71], [0.44, 0.64], [0.62, 0.42], [0.42, 0.48], [0.2, 0.42], [0.08, 0.5]], '#a8342f'));
+    p.push(k.line('Umbrella shaft', [[0, 0.72], [0, 0.24], [0.1, 0.18]], '#37414a', 0.03));
+    p.push(k.circ('Sheltering head', -0.02, 0.36, 0.09, '#c98a5e'));
+    p.push(k.blob('Raincoat', [[-0.16, 0.04], [-0.13, 0.28], [0.1, 0.28], [0.15, 0.04]], '#f4c95d'));
+    p.push(k.ell('Puddle', 0, 0.04, 0.62, 0.06, '#7fc4d8'));
+    p.push(k.ell('Puddle ripple', 0.3, 0.04, 0.2, 0.03, 'none', '#dff2f7', 0.015));
+    return p;
+  }
+  // Cloud, slanted rain, lightning bolt and a puddle.
+  rain(7, 0.54, 0.3);
+  p.push(k.poly('Lightning bolt', [[0.16, 0.62], [-0.08, 0.3], [0.06, 0.3], [-0.14, 0.04], [0.3, 0.38], [0.14, 0.38], [0.34, 0.62]], '#f4c95d'));
+  p.push(k.poly('Lightning shade', [[0.16, 0.62], [0.06, 0.3], [0.14, 0.38], [0.34, 0.62]], '#e8a13a'));
+  p.push(k.ell('Storm puddle', -0.3, 0.05, 0.52, 0.07, '#7fc4d8'));
+  p.push(k.ell('Puddle ripple', -0.3, 0.05, 0.3, 0.04, 'none', '#dff2f7', 0.016));
+  p.push(k.line('Wind gust', [[-0.9, 0.78], [-0.62, 0.84], [-0.44, 0.78]], '#b8c4cc', 0.03));
+  return p;
+};
+
+/* --------------------------------------------------------------- sun heat */
+const sunHeat: HeroFn = (d, cx, baseY, h, variant) => {
+  const p: VectorPath[] = [];
+  const w0 = (h * d.H) / d.W;
+  const sun = (k: K, cu: number, cv: number, r: number) => {
+    p.push(k.poly('Sun rays', star(cu, cv, r * 1.55, r * 1.12, 12), '#f4a93c'));
+    p.push(k.circ('Sun disc', cu, cv, r, '#f8c94b'));
+    p.push(k.circ('Sun core', cu - r * 0.16, cv + r * 0.16, r * 0.62, '#fbd97a'));
+  };
+  if (variant === 1) {
+    // Fierce sun over cracked dry ground with a cactus.
+    const k = kit(d, cx - 0.3 * w0, baseY, h);
+    sun(k, 0, 0.72, 0.27);
+    p.push(k.poly('Dry ground', [[-0.55, 0.18], [1.35, 0.18], [1.4, 0], [-0.6, 0]], '#e3cda6'));
+    p.push(k.line('Ground crack one', [[-0.3, 0.14], [-0.05, 0.08], [0.18, 0.12]], '#b89a6e', 0.02));
+    p.push(k.line('Ground crack two', [[0.45, 0.15], [0.68, 0.07], [0.92, 0.11]], '#b89a6e', 0.02));
+    p.push(k.line('Heat shimmer', [[-0.42, 0.34], [-0.3, 0.44], [-0.42, 0.54]], '#f4a93c', 0.028));
+    p.push(k.line('Heat shimmer two', [[0.34, 0.32], [0.46, 0.42], [0.34, 0.52]], '#f4a93c', 0.028));
+    const g = kit(d, cx + 0.52 * w0, baseY, h);
+    p.push(g.blob('Cactus trunk', [[-0.11, 0.16], [-0.11, 0.62], [0, 0.7], [0.11, 0.62], [0.11, 0.16]], '#57a047'));
+    p.push(g.blob('Cactus arm left', [[-0.11, 0.44], [-0.3, 0.44], [-0.3, 0.62], [-0.2, 0.62], [-0.2, 0.54], [-0.11, 0.54]], '#4e8f3e'));
+    p.push(g.blob('Cactus arm right', [[0.11, 0.36], [0.3, 0.36], [0.3, 0.52], [0.2, 0.52], [0.2, 0.46], [0.11, 0.46]], '#6fae5a'));
+    p.push(g.circ('Cactus flower', 0, 0.72, 0.05, '#e8836b'));
+    return p;
+  }
+  if (variant === 2) {
+    // Sun beside a thermometer with the mercury high.
+    const k = kit(d, cx - 0.38 * w0, baseY, h);
+    sun(k, 0, 0.66, 0.3);
+    p.push(k.line('Heat shimmer', [[-0.3, 0.16], [-0.18, 0.26], [-0.3, 0.36]], '#f4a93c', 0.028));
+    const t = kit(d, cx + 0.48 * w0, baseY, h);
+    p.push(t.rect('Thermometer tube', -0.09, 0.96, 0.18, 0.72, 0.08, '#e8eef1'));
+    p.push(t.rect('Mercury column', -0.04, 0.88, 0.08, 0.56, 0.035, '#d94f2e'));
+    p.push(t.circ('Thermometer bulb', 0, 0.18, 0.16, '#d94f2e'));
+    p.push(t.circ('Bulb highlight', -0.05, 0.23, 0.05, '#f08a6b'));
+    [0.82, 0.66, 0.5].forEach((v, i) => p.push(t.line(`Thermometer tick ${i + 1}`, [[0.12, v], [0.26, v]], '#5d6c7a', 0.025)));
+    return p;
+  }
+  const k = kit(d, cx, baseY, h);
+  sun(k, 0, 0.62, 0.34);
+  p.push(k.line('Heat shimmer left', [[-0.5, 0.06], [-0.38, 0.18], [-0.5, 0.3]], '#f4a93c', 0.032));
+  p.push(k.line('Heat shimmer centre', [[0, 0.02], [0.12, 0.14], [0, 0.26]], '#f4a93c', 0.032));
+  p.push(k.line('Heat shimmer right', [[0.5, 0.06], [0.62, 0.18], [0.5, 0.3]], '#f4a93c', 0.032));
+  p.push(k.spark('Sun sparkle', 0.68, 0.92, 0.06, '#f4c95d'));
+  p.push(k.spark('Sun sparkle two', -0.7, 0.84, 0.045, '#f4c95d'));
+  return p;
+};
+
+/* ------------------------------------------------------------ family home */
+const familyHome: HeroFn = (d, cx, baseY, h, variant) => {
+  const k = kit(d, cx, baseY, h);
+  const p: VectorPath[] = [];
+  const w = (h * d.H) / d.W;
+  p.push(k.poly('Garden path', [[-0.12, 0.16], [0.14, 0.16], [0.3, 0], [-0.3, 0]], '#d8c3a0'));
+  p.push(k.rect('Family house walls', -0.62, 0.66, 1.24, 0.52, 0.02, '#f6ecd8'));
+  p.push(k.rect('House shade plane', 0.36, 0.66, 0.26, 0.52, 0.02, '#e8d9bc'));
+  p.push(k.poly('Family house roof', [[-0.82, 0.66], [0, 1.02], [0.82, 0.66]], '#c85a41'));
+  p.push(k.poly('Roof shade plane', [[0, 1.02], [0.82, 0.66], [0.36, 0.66]], '#a84a34'));
+  p.push(k.rect('House chimney', 0.42, 0.98, 0.13, 0.2, 0.015, '#a85f4a'));
+  p.push(k.blob('House door', [[-0.11, 0.14], [-0.11, 0.42], [0.01, 0.52], [0.13, 0.42], [0.13, 0.14]], '#8a5a3b'));
+  p.push(k.rect('House window', -0.5, 0.56, 0.22, 0.2, 0.02, '#7fb8cc'));
+  p.push(k.line('Window cross', [[-0.39, 0.56], [-0.39, 0.36]], '#8a5a3b', 0.02));
+  p.push(k.ell('Garden bush', 0.72, 0.14, 0.17, 0.12, '#6fae5a'));
+  if (variant === 1) {
+    // Grandparent with a cane, a child, and the family dog.
+    p.push(...d.person('Grandparent', cx - 0.42 * w, baseY, h * 0.52, '#c98a5e', '#7d6a9e', '#5d4f7a'));
+    p.push(k.line('Walking cane', [[-0.24, 0.3], [-0.18, 0.02]], '#6b4a35', 0.028));
+    p.push(...d.person('Child', cx + 0.02 * w, baseY, h * 0.36, '#d99a6b', '#e8a13a', '#c9822e'));
+    p.push(k.blob('Dog body', [[0.3, 0.16], [0.34, 0.3], [0.62, 0.3], [0.68, 0.18], [0.6, 0.12], [0.36, 0.12]], '#c98a5e'));
+    p.push(k.circ('Dog head', 0.7, 0.3, 0.1, '#c98a5e'));
+    p.push(k.blob('Dog ear', [[0.64, 0.38], [0.74, 0.38], [0.72, 0.24], [0.64, 0.28]], '#8a5a3b'));
+    p.push(k.line('Dog tail', [[0.32, 0.26], [0.2, 0.38]], '#c98a5e', 0.04));
+    p.push(k.rect('Dog leg front', 0.58, 0.14, 0.05, 0.14, 0.015, '#b07a45'));
+    p.push(k.rect('Dog leg back', 0.36, 0.14, 0.05, 0.14, 0.015, '#b07a45'));
+  } else {
+    // Two parents and a child in front of the house.
+    p.push(...d.person('Parent one', cx - 0.44 * w, baseY, h * 0.56, '#c98a5e', '#2a6b8a', '#1f4f66'));
+    p.push(...d.person('Parent two', cx + 0.44 * w, baseY, h * 0.54, '#d99a6b', '#c85a7a', '#a84a64'));
+    p.push(...d.person('Child', cx, baseY, h * 0.38, '#d99a6b', '#f4c95d', '#d9a441'));
+    if (variant === 2) {
+      // Porch awning and hanging lantern over the family.
+      p.push(k.rect('Porch awning', -0.7, 0.62, 1.4, 0.06, 0.02, '#57a047'));
+      p.push(k.line('Lantern cord', [[0.58, 0.62], [0.58, 0.52]], '#5d6c7a', 0.016));
+      p.push(k.circ('Porch lantern', 0.58, 0.47, 0.055, '#f4c95d'));
+    }
+  }
+  if (variant === 0) {
+    p.push(k.circ('Garden flower', -0.72, 0.1, 0.035, '#e8836b'));
+    p.push(k.circ('Garden flower two', 0.82, 0.2, 0.03, '#f4c95d'));
+  }
+  return p;
+};
+
+/* ------------------------------------------------------------- child play */
+const childPlay: HeroFn = (d, cx, baseY, h, variant) => {
+  const k = kit(d, cx, baseY, h);
+  const p: VectorPath[] = [];
+  const skin = '#c98a5e', hair = '#2e2620', shirt = '#e86a2e', pants = '#2a6b8a';
+  /** Child figure; arm/leg endpoints and head centre vary with the game. */
+  const child = (hx: number, hy: number, armL: UV, armR: UV, legL: UV, legR: UV, hipY: number) => {
+    p.push(k.line('Child leg left', [[hx - 0.04, hipY], legL], pants, 0.11));
+    p.push(k.line('Child leg right', [[hx + 0.04, hipY], legR], pants, 0.11));
+    p.push(k.ell('Child shoe left', legL[0] + 0.03, legL[1], 0.07, 0.04, '#c8433c'));
+    p.push(k.ell('Child shoe right', legR[0] + 0.03, legR[1], 0.07, 0.04, '#c8433c'));
+    p.push(k.blob('Child torso', [[hx - 0.15, hipY - 0.02], [hx - 0.13, hy - 0.16], [hx + 0.13, hy - 0.16], [hx + 0.15, hipY - 0.02]], shirt));
+    p.push(k.line('Child arm left', [[hx - 0.11, hy - 0.2], armL], skin, 0.085));
+    p.push(k.line('Child arm right', [[hx + 0.11, hy - 0.2], armR], skin, 0.085));
+    p.push(k.circ('Child hand left', armL[0], armL[1], 0.045, skin));
+    p.push(k.circ('Child hand right', armR[0], armR[1], 0.045, skin));
+    p.push(k.circ('Child head', hx, hy, 0.15, skin));
+    p.push(k.blob('Child hair', [[hx - 0.15, hy + 0.04], [hx - 0.12, hy + 0.16], [hx + 0.04, hy + 0.2], [hx + 0.15, hy + 0.08], [hx + 0.1, hy + 0.02], [hx - 0.02, hy + 0.08], [hx - 0.1, hy + 0.02]], hair));
+    p.push(k.circ('Child eye', hx + 0.06, hy, 0.02, '#263238'));
+    p.push(k.line('Child smile', [[hx + 0.02, hy - 0.07], [hx + 0.08, hy - 0.09]], '#8a4a2e', 0.018));
+  };
+  if (variant === 1) {
+    // Flying a kite.
+    p.push(k.blob('Play cloud', [[-0.9, 0.78], [-0.72, 0.9], [-0.42, 0.9], [-0.3, 0.8], [-0.5, 0.72], [-0.8, 0.72]], '#e3eef4'));
+    p.push(k.poly('Kite', [[0.52, 1.04], [0.78, 0.8], [0.52, 0.56], [0.26, 0.8]], '#c8433c'));
+    p.push(k.poly('Kite panel', [[0.52, 1.04], [0.78, 0.8], [0.52, 0.8]], '#f4c95d'));
+    p.push(k.line('Kite spar', [[0.26, 0.8], [0.78, 0.8]], '#8f2b28', 0.016));
+    p.push(k.line('Kite tail', [[0.52, 0.56], [0.42, 0.4], [0.54, 0.26]], '#5d6c7a', 0.016));
+    [[0.47, 0.47], [0.47, 0.33]].forEach(([u, v], i) =>
+      p.push(k.poly(`Kite bow ${i + 1}`, [[u - 0.06, v + 0.04], [u + 0.06, v + 0.04], [u, v - 0.04]], '#57a8c9')));
+    child(-0.3, 0.66, [-0.58, 0.44], [0.02, 0.72], [-0.48, 0.04], [-0.14, 0.04], 0.34);
+    p.push(k.line('Kite string', [[0.02, 0.72], [0.4, 0.76]], '#5d6c7a', 0.014));
+    p.push(k.poly('Grass tuft', [[-0.72, 0], [-0.66, 0.12], [-0.6, 0.02], [-0.54, 0.13], [-0.48, 0]], '#6fae5a'));
+  } else if (variant === 2) {
+    // On a swing.
+    p.push(k.line('Swing frame left', [[-0.72, 0], [-0.44, 0.98]], '#8a5a3b', 0.05));
+    p.push(k.line('Swing frame right', [[0.72, 0], [0.44, 0.98]], '#8a5a3b', 0.05));
+    p.push(k.line('Swing top bar', [[-0.56, 0.98], [0.56, 0.98]], '#71472c', 0.055));
+    p.push(k.line('Swing rope left', [[-0.24, 0.98], [-0.2, 0.42]], '#5d6c7a', 0.022));
+    p.push(k.line('Swing rope right', [[0.24, 0.98], [0.2, 0.42]], '#5d6c7a', 0.022));
+    child(0, 0.72, [-0.2, 0.56], [0.2, 0.56], [0.24, 0.18], [0.34, 0.24], 0.44);
+    p.push(k.rect('Swing seat', -0.26, 0.42, 0.52, 0.055, 0.02, '#c8433c'));
+    p.push(k.ell('Ground shadow', 0, 0.03, 0.6, 0.05, '#d8cfbc'));
+    p.push(k.poly('Grass tuft', [[0.52, 0], [0.58, 0.12], [0.64, 0.02], [0.7, 0.13], [0.76, 0]], '#6fae5a'));
+  } else {
+    // Kicking a ball.
+    p.push(k.line('Ball motion arc', [[0.34, 0.34], [0.56, 0.44], [0.76, 0.42]], '#b8c4cc', 0.025));
+    child(-0.28, 0.78, [-0.62, 0.58], [0.02, 0.66], [-0.4, 0.04], [0.08, 0.22], 0.46);
+    p.push(k.circ('Play ball', 0.34, 0.17, 0.17, '#ffffff'));
+    p.push(k.poly('Ball patch', star(0.34, 0.17, 0.085, 0.045, 5), '#37414a'));
+    p.push(k.blob('Ball patch side', [[0.44, 0.3], [0.5, 0.22], [0.42, 0.16], [0.38, 0.26]], '#c8433c'));
+    p.push(k.poly('Grass tuft', [[-0.78, 0], [-0.72, 0.13], [-0.66, 0.02], [-0.6, 0.14], [-0.54, 0]], '#6fae5a'));
+    p.push(k.poly('Grass tuft right', [[0.62, 0], [0.68, 0.12], [0.74, 0.02], [0.8, 0.13], [0.86, 0]], '#57a047'));
+    p.push(k.spark('Play sparkle', 0.66, 0.72, 0.055, '#f4c95d'));
+  }
+  return p;
+};
+
+export const HEROES_C: Record<string, HeroFn> = {
+  'ocean-wave': oceanWave,
+  'ship-boat': shipBoat,
+  fish,
+  elephant,
+  'cow-goat': cowGoat,
+  bird,
+  'farm-crop': farmCrop,
+  tractor,
+  'village-home': villageHome,
+  'city-towers': cityTowers,
+  'car-road': carRoad,
+  'food-plate': foodPlate,
+  'water-drop': waterDrop,
+  'fire-flame': fireFlame,
+  'storm-rain': stormRain,
+  'sun-heat': sunHeat,
+  'family-home': familyHome,
+  'child-play': childPlay,
+};
