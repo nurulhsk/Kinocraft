@@ -7,10 +7,15 @@ import {animalBuilders} from './vectorAnimals';
 import {peopleBuilders} from './vectorPeople';
 import {worldBuilders} from './vectorUncommonWorld';
 import {designedCloudNodes,horizonNodes,scenePalettes} from './vectorShapeLanguage';
+import {sceneDepthPaths} from './vectorSceneDepth';
+import {groundDetail,groundDetailPalette} from './vectorGroundDetail';
+import {gradedPalette,toScenePalette} from './vectorPaletteGrade';
+import {buildAnimalFamily,type AnimalFamilyKind} from './vectorAnimalFamilies';
+import {defaultNaturePalettes,designedHouse,designedMountain,designedRiver,designedSun,designedTree} from './vectorNatureFamilies';
 
 // Offline semantic planner. Its procedural component vocabulary is deliberately bounded;
 // unrecognized concepts must fail rather than substitute an unrelated stock illustration.
-type Subject='camera'|'rocket'|'plant'|'clock'|'bulb'|'satellite'|'person'|'tree'|'mountain'|'wave'|'sun'|'cloud'|'city'|'house'|'bridge'|'factory'|'car'|'train'|'boat'|'airplane'|'book'|'smartphone'|'laptop'|'coin'|'chart'|'heart'|'globe'|'gear'|'farm'|'brain'|'shield'|'speech'|'pin'|'magnifier'|'key'|'trophy'|'river'|'elephant'|'giraffe'|'tiger'|'whale'|'eagle'|'fish'|'bee'|'snake'|'cow'|'goat'|'horse'|'monkey'|'camel'|'woman'|'child'|'elderly'|'farmer'|'doctor'|'teacher'|'fisherman'|'worker'|'scientist'|'volcano'|'glacier'|'waterfall'|'desert'|'coral'|'dna'|'atom'|'virus'|'telescope'|'microscope'|'dam'|'windturbine'|'solarpanel'|'oilrig'|'submarine'|'lighthouse'|'balloon'|'drone'|'robot'|'temple'|'pyramid'|'hut'|'rickshaw'|'bullockcart'|'fishingboat'|'teagarden'|'ricepaddy'|'flood'|'drought'|'wildfire'|'earthquake'|'crowd'|'parliament'|'court'|'hospital'|'bazaar'|'vault'|'crash'|'hourglass'|'domino'|'puzzle'|'magnet'|'anchor'|'crown'|'mask'|'scales';
+type Subject='camera'|'rocket'|'plant'|'clock'|'bulb'|'satellite'|'person'|'tree'|'mountain'|'wave'|'sun'|'cloud'|'city'|'house'|'bridge'|'factory'|'car'|'train'|'boat'|'airplane'|'book'|'smartphone'|'laptop'|'coin'|'chart'|'heart'|'globe'|'gear'|'farm'|'brain'|'shield'|'speech'|'pin'|'magnifier'|'key'|'trophy'|'river'|'elephant'|'bird'|'deer'|'butterfly'|'giraffe'|'tiger'|'whale'|'eagle'|'fish'|'bee'|'snake'|'cow'|'goat'|'horse'|'monkey'|'camel'|'woman'|'child'|'elderly'|'farmer'|'doctor'|'teacher'|'fisherman'|'worker'|'scientist'|'volcano'|'glacier'|'waterfall'|'desert'|'coral'|'dna'|'atom'|'virus'|'telescope'|'microscope'|'dam'|'windturbine'|'solarpanel'|'oilrig'|'submarine'|'lighthouse'|'balloon'|'drone'|'robot'|'temple'|'pyramid'|'hut'|'rickshaw'|'bullockcart'|'fishingboat'|'teagarden'|'ricepaddy'|'flood'|'drought'|'wildfire'|'earthquake'|'crowd'|'parliament'|'court'|'hospital'|'bazaar'|'vault'|'crash'|'hourglass'|'domino'|'puzzle'|'magnet'|'anchor'|'crown'|'mask'|'scales';
 type Paint=Omit<VectorPath,'name'|'nodes'|'closed'|'contours'|'pathId'|'hidden'|'locked'>;
 type Accent={base:string;light:string;dark:string};
 const colors:Record<string,string>={teal:'#398f91',blue:'#4379c8',red:'#c84b54',green:'#4d9161',purple:'#8c61b7',orange:'#da8946',yellow:'#d3a83c',pink:'#cf7299',black:'#353d4d',white:'#e7e9e6',silver:'#a4b5bd',gold:'#c7a05b'};
@@ -40,6 +45,9 @@ const synonyms:Record<Subject,RegExp>={camera:/\b(camera|photographic camera)\b/
  farm:/\b(farm|farmland|farmhouse|barn)\b/i,brain:/\bbrain\b/i,shield:/\b(shield|crest shield)\b/i,speech:/\b(speech bubble|chat bubble|speech balloon)\b/i,
  pin:/\b(map pin|location pin|map marker)\b/i,magnifier:/\b(magnifying glass|magnifier)\b/i,key:/\b(key|door key)\b/i,trophy:/\b(trophy|cup trophy|winner cup)\b/i,river:/\b(river|stream)\b/i,
  elephant:/\b(elephant|elephants)\b/i,
+ bird:/\b(bird|birds|songbird)\b/i,
+ deer:/\b(deer|stag|doe)\b/i,
+ butterfly:/\b(butterfly|butterflies)\b/i,
  giraffe:/\b(giraffe|giraffes)\b/i,
  tiger:/\b(tiger|tigers)\b/i,
  whale:/\b(whale|whales)\b/i,
@@ -149,6 +157,9 @@ const details:Record<Subject,string[]>={
  trophy:'trophy cup winner winning award champion gold handles handle stem base star laurel'.split(' '),
  river:'river stream water banks bank flowing flow reeds reed stones stone trees tree hills hill bridge'.split(' '),
  elephant:'elephant illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ butterfly:'butterfly illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ deer:'deer illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
+ bird:'bird illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
  giraffe:'giraffe illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
  tiger:'tiger illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
  whale:'whale illustrated scene detailed layered standing walking sitting flying swimming erupting melting flowing growing protesting working pointing carrying wearing holding smiling happy old young big small tall ancient modern rural urban coastal mountain river sea ocean sky field village city night sunset sunrise rain storm water ground trees people crowd'.split(' '),
@@ -267,7 +278,7 @@ export function interpretVectorPrompt(prompt:string):Brief{
  const check=basePrompt.replace(/#[0-9a-f]{6}\b/g,'').match(/[a-z]+(?:-[a-z]+)?|\d+/g)??[];
  const unsupported=check.filter(w=>!allowed.has(w));
  if(unsupported.length)throw Error('Unsupported prompt detail: '+[...new Set(unsupported)].slice(0,5).join(', ')+'. No substitute drawing was generated.');
- const defaults:Record<Subject,string>={camera:colors.teal,rocket:colors.red,plant:colors.green,clock:colors.blue,bulb:colors.gold,satellite:colors.blue,person:colors.teal,tree:colors.green,mountain:colors.blue,wave:colors.blue,sun:colors.yellow,cloud:colors.blue,city:colors.blue,house:colors.red,bridge:colors.teal,factory:colors.orange,car:colors.red,train:colors.blue,boat:colors.teal,airplane:colors.blue,book:colors.purple,smartphone:colors.teal,laptop:colors.blue,coin:colors.gold,chart:colors.green,heart:colors.red,globe:colors.blue,gear:colors.teal,farm:colors.green,brain:colors.pink,shield:colors.blue,speech:colors.teal,pin:colors.red,magnifier:colors.blue,key:colors.gold,trophy:colors.gold,river:colors.blue,elephant:colors.blue,giraffe:colors.orange,tiger:colors.orange,whale:colors.blue,eagle:colors.orange,fish:colors.teal,bee:colors.yellow,snake:colors.green,cow:colors.red,goat:colors.orange,horse:colors.orange,monkey:colors.green,camel:colors.orange,woman:colors.pink,child:colors.yellow,elderly:colors.purple,farmer:colors.green,doctor:colors.teal,teacher:colors.purple,fisherman:colors.blue,worker:colors.orange,scientist:colors.teal,volcano:colors.red,glacier:colors.blue,waterfall:colors.blue,desert:colors.orange,coral:colors.pink,dna:colors.purple,atom:colors.blue,virus:colors.green,telescope:colors.purple,microscope:colors.teal,dam:colors.blue,windturbine:colors.teal,solarpanel:colors.blue,oilrig:colors.orange,submarine:colors.yellow,lighthouse:colors.red,balloon:colors.red,drone:colors.teal,robot:colors.silver,temple:colors.orange,pyramid:colors.gold,hut:colors.green,rickshaw:colors.yellow,bullockcart:colors.orange,fishingboat:colors.teal,teagarden:colors.green,ricepaddy:colors.green,flood:colors.blue,drought:colors.orange,wildfire:colors.red,earthquake:colors.orange,crowd:colors.red,parliament:colors.blue,court:colors.purple,hospital:colors.teal,bazaar:colors.orange,vault:colors.gold,crash:colors.red,hourglass:colors.gold,domino:colors.purple,puzzle:colors.teal,magnet:colors.red,anchor:colors.blue,crown:colors.gold,mask:colors.purple,scales:colors.gold};
+ const defaults:Record<Subject,string>={camera:colors.teal,rocket:colors.red,plant:colors.green,clock:colors.blue,bulb:colors.gold,satellite:colors.blue,person:colors.teal,tree:colors.green,mountain:colors.blue,wave:colors.blue,sun:colors.yellow,cloud:colors.blue,city:colors.blue,house:colors.red,bridge:colors.teal,factory:colors.orange,car:colors.red,train:colors.blue,boat:colors.teal,airplane:colors.blue,book:colors.purple,smartphone:colors.teal,laptop:colors.blue,coin:colors.gold,chart:colors.green,heart:colors.red,globe:colors.blue,gear:colors.teal,farm:colors.green,brain:colors.pink,shield:colors.blue,speech:colors.teal,pin:colors.red,magnifier:colors.blue,key:colors.gold,trophy:colors.gold,river:colors.blue,elephant:colors.blue,bird:colors.teal,deer:colors.orange,butterfly:colors.purple,giraffe:colors.orange,tiger:colors.orange,whale:colors.blue,eagle:colors.orange,fish:colors.teal,bee:colors.yellow,snake:colors.green,cow:colors.red,goat:colors.orange,horse:colors.orange,monkey:colors.green,camel:colors.orange,woman:colors.pink,child:colors.yellow,elderly:colors.purple,farmer:colors.green,doctor:colors.teal,teacher:colors.purple,fisherman:colors.blue,worker:colors.orange,scientist:colors.teal,volcano:colors.red,glacier:colors.blue,waterfall:colors.blue,desert:colors.orange,coral:colors.pink,dna:colors.purple,atom:colors.blue,virus:colors.green,telescope:colors.purple,microscope:colors.teal,dam:colors.blue,windturbine:colors.teal,solarpanel:colors.blue,oilrig:colors.orange,submarine:colors.yellow,lighthouse:colors.red,balloon:colors.red,drone:colors.teal,robot:colors.silver,temple:colors.orange,pyramid:colors.gold,hut:colors.green,rickshaw:colors.yellow,bullockcart:colors.orange,fishingboat:colors.teal,teagarden:colors.green,ricepaddy:colors.green,flood:colors.blue,drought:colors.orange,wildfire:colors.red,earthquake:colors.orange,crowd:colors.red,parliament:colors.blue,court:colors.purple,hospital:colors.teal,bazaar:colors.orange,vault:colors.gold,crash:colors.red,hourglass:colors.gold,domino:colors.purple,puzzle:colors.teal,magnet:colors.red,anchor:colors.blue,crown:colors.gold,mask:colors.purple,scales:colors.gold};
  return {subject,accent:palette(selected[0]??defaults[subject]),partColors,geometry,shadow:!/(?:without (?:a )?shadow|no shadows?)/.test(normalized),modern:/\bmodern\b/.test(normalized),prompt:prompt.trim()};
 }
 class Drawing {
@@ -288,6 +299,7 @@ class Drawing {
  stroke(id:string,name:string,nodes:VectorNode[],color:string,width:number){
   this.commands.push({kind:'path',path:{pathId:id,name,nodes,closed:false,...baseStyle('none',{stroke:color,width})}});
  }
+ addPath(path:VectorPath){this.commands.push({kind:'path',path:structuredClone(path)});}
  shadow(x:number,y:number,w:number,h:number){
   if(this.brief.shadow){
    // One flat ground ellipse (Phase 9): no soft stacked 3D shadow.
@@ -1137,6 +1149,9 @@ function river(d:Drawing):VectorGenerationContract['parts']{
  * under its existing part names (so PulseCut part layers keep owning them),
  * lifting every family into the high-20s/low-30s of paths before grading. */
 function detailLayers(d:Drawing){
+ // Designed-family subjects carry their own matched detail; the generic
+ // scatter layer would only add machine-joined clutter on top of them.
+ if(['bird','deer','butterfly','tree','mountain','sun','house','river'].includes(d.brief.subject))return;
  const a=d.brief.accent;
  const dot=(id:string,name:string,x:number,y:number,r:number,fill:string,op=.85)=>
   d.oval('detail-'+id,name,x-r,y-r,r*2,r*2,fill,{gradient:grad(mix(fill,'#ffffff',.4),fill,120),appearance:{opacity:op}});
@@ -1426,7 +1441,83 @@ function detailLayers(d:Drawing){
  }
 }
 
-const composers={camera,rocket,plant,clock,bulb,satellite,person,tree,mountain,wave,sun,cloud,city,house,bridge,factory,car,train,boat,airplane,book,smartphone,laptop,coin,chart,heart,globe,gear,farm,brain,shield,speech,pin,magnifier,key,trophy,river,...animalBuilders,...peopleBuilders,...worldBuilders} as Record<Subject,(d:Drawing)=>VectorGenerationContract['parts']>;
+
+/** Designed-family subjects (2026-12-22 improve): matched-parts animal
+ * families placed as one deliberate composition in the frame. */
+function animalFamilySubject(kind:AnimalFamilyKind){
+ return (d:Drawing):VectorGenerationContract['parts']=>{
+  const paths=buildAnimalFamily(kind,{x:140,y:170,w:720,h:660});
+  const counts=new Map<string,number>();
+  paths.forEach((path,i)=>{
+   const part=path.name.split(' / ')[0];
+   if(!/highlight|glow|shadow/i.test(path.name))counts.set(part,(counts.get(part)??0)+1);
+   d.addPath({...path,pathId:kind+'-'+i});
+  });
+  return [...counts.entries()].map(([name,count])=>({name,minPaths:count}));
+ };
+}
+const bird=animalFamilySubject('bird');
+const deer=animalFamilySubject('deer');
+const butterfly=animalFamilySubject('butterfly');
+
+/** Designed nature families (2026-12-22 improve) as subject composers:
+ * one curve language, matched parts, human proportions. */
+function natureSubject(family:keyof typeof defaultNaturePalettes,build:(box:{x:number;y:number;w:number;h:number},palette:{main:string;shade:string;light:string;accent:string;detail:string})=>VectorPath[],box:{x:number;y:number;w:number;h:number}){
+ return (d:Drawing):VectorGenerationContract['parts']=>{
+  const a=d.brief.accent;
+  const base=family==='house'
+   ?{main:'#c25e3a',shade:'#7e3524',light:'#f2c14e',accent:'#a83e28',detail:'#3f6b34'}
+   :defaultNaturePalettes[family];
+  // Accent prompt colour tints the family palette (a purple tree reads
+  // purple) while the family's graded relationships stay intact.
+  const palette={...base,main:mix(base.main,a.base,.32),shade:mix(base.shade,a.dark,.22)};
+  d.shadow(box.x+50,box.y+box.h-34,box.w-100,36);
+  const rename=(name:string)=>{
+   if(family==='tree'){
+    if(/canopy|fruit/.test(name))return name.replace('Tree / ','Canopy / ');
+    return name.replace('Tree / ','Trunk / ');
+   }
+   if(family==='sun'){
+    if(/disc/.test(name))return name.replace('Sun / ','Sun disc / ');
+    return name.replace('Sun / ','Sun ray / ');
+   }
+   if(family==='house'&&/roof/.test(name))return name.replace('House / ','Roof / ');
+   return name;
+  };
+  const paths=build(box,palette).map(path=>({...path,name:rename(path.name)}));
+  // Designed ground detail around the subject (clustered, intent-placed)
+  // lifts detail density; the sun gets cloud family + ray dots instead.
+  if(family==='sun'){
+   paths.push({name:'Cloud / left',nodes:designedCloudNodes(90,700,330,140),closed:true,fill:'#f4f8fb',stroke:'none',width:0});
+   paths.push({name:'Cloud / right',nodes:designedCloudNodes(600,740,320,130,true),closed:true,fill:'#e8f1f6',stroke:'none',width:0});
+   for(let i=0;i<12;i++){
+    const t=i*Math.PI/6;
+    paths.push({name:'Sun ray / dot '+(i+1),nodes:[{x:500+330*Math.cos(t),y:410+330*Math.sin(t)}].flatMap(c=>[
+     {x:c.x-13,y:c.y},{x:c.x,y:c.y-13},{x:c.x+13,y:c.y},{x:c.x,y:c.y+13}]),closed:true,
+     fill:i%2?a.light:a.base,stroke:'none',width:0});
+   }
+  }else{
+   const detail=groundDetail(groundDetailPalette(scenePalettes.day),
+    {x:40,y:box.y+box.h-190,width:920,height:190},
+    {subjectX:500,baselineY:box.y+box.h-20,density:.55,path:false,framingLeaves:false,wind:.3,lightX:760});
+   const capped=detail.filter((_,i)=>i%2===0).slice(0,20);
+   paths.push(...capped.map(path=>({...path,name:path.name.replace('Ground detail','Ground')})));
+  }
+  const counts=new Map<string,number>();
+  paths.forEach((path,i)=>{
+   const part=path.name.split(' / ')[0];
+   if(!/highlight|glow|shadow/i.test(path.name))counts.set(part,(counts.get(part)??0)+1);
+   d.addPath({...path,pathId:'nature-'+i});
+  });
+  return [...counts.entries()].map(([name,count])=>({name,minPaths:count}));
+ };
+}
+const designedTreeSubject=natureSubject('tree',(b,p)=>designedTree(b,p),{x:170,y:110,w:660,h:760});
+const designedMountainSubject=natureSubject('mountain',(b,p)=>designedMountain(b,p),{x:90,y:170,w:820,h:680});
+const designedSunSubject=natureSubject('sun',(b,p)=>designedSun(b,p),{x:220,y:130,w:560,h:560});
+const designedHouseSubject=natureSubject('house',(b,p)=>designedHouse(b,p),{x:150,y:150,w:700,h:720});
+const designedRiverSubject=natureSubject('river',(b,p)=>designedRiver(b,p),{x:110,y:180,w:780,h:680});
+const composers={bird,deer,butterfly,tree:designedTreeSubject,mountain:designedMountainSubject,sun:designedSunSubject,house:designedHouseSubject,river:designedRiverSubject,camera,rocket,plant,clock,bulb,satellite,person,wave,cloud,city,bridge,factory,car,train,boat,airplane,book,smartphone,laptop,coin,chart,heart,globe,gear,farm,brain,shield,speech,pin,magnifier,key,trophy,...animalBuilders,...peopleBuilders,...worldBuilders} as Record<Subject,(d:Drawing)=>VectorGenerationContract['parts']>;
 
 /** Named animatable layer groups: one group per requirement part (longest
  * name match wins), so motion can move/parallax whole parts smoothly. */
@@ -1577,14 +1668,27 @@ export function planVectorBackground(kind:VectorBackgroundKind,variant:VectorSce
  const [top,bottom,celestial]=variantSky[v];
  const brief:Brief={subject:'sun',accent:palette(celestial),partColors:[],geometry:{},shadow:false,modern:false,prompt:kind+' background'};
  const d=new Drawing(brief),dark=v==='night'||kind==='space';
- const pal=scenePalettes[v];
+ const graded=gradedPalette(v);
+ const pal={...toScenePalette(graded),skyTop:v==='day'?top:graded.sky[1],skyGlow:graded.sky[2],hillFar:graded.land[1]};
  const cloudFill=pal.cloud;
- d.box('bg-sky','Background sky',0,0,1000,1000,0,top);
- if(kind!=='space'&&kind!=='studio'){
-  // Graded sky: curved horizon glow layers in one hue journey — never
-  // hard horizontal stripes. Each layer is one long matched curve.
-  d.path('bg-sky-light-1','Background sky / light 1',horizonNodes(400,12,0.4),mix(top,pal.skyGlow,.22));
-  d.path('bg-sky-light-2','Background sky / light 2',horizonNodes(560,10,2.6),mix(top,pal.skyGlow,.45));
+ const landScene=kind==='field'||kind==='sky'||kind==='night';
+ if(landScene){
+  // Designed depth (2026-12-22 improve): sky value steps as large
+  // asymmetric shapes, distant ridge with a focal dip, scalloped
+  // tree-line hill, bowl ground — no broad flat bands, no stripes.
+  // Colours come from the richer graded palette for this variant.
+  for(const layer of sceneDepthPaths(pal,{focalX:560,horizonY:656})){
+   const name=layer.name==='sky'?'Background sky'
+    :layer.name.startsWith('sky-')?'Background sky / '+layer.name.slice(4)
+    :'Background land / '+layer.name;
+   d.addPath({...layer,name,pathId:'bg-'+layer.name});
+  }
+ }else{
+  d.box('bg-sky','Background sky',0,0,1000,1000,0,top);
+  if(kind!=='space'&&kind!=='studio'){
+   d.path('bg-sky-light-1','Background sky / light 1',horizonNodes(400,12,0.4),mix(top,pal.skyGlow,.22));
+   d.path('bg-sky-light-2','Background sky / light 2',horizonNodes(560,10,2.6),mix(top,pal.skyGlow,.45));
+  }
  }
  if(kind==='space'){
   [[180,180,26],[420,120,20],[700,220,30],[860,120,18]].forEach(([x,y,r],i)=>
@@ -1618,8 +1722,8 @@ export function planVectorBackground(kind:VectorBackgroundKind,variant:VectorSce
    [[150,140,22],[330,90,16],[540,160,19],[880,300,15]].forEach(([x,y,r],i)=>
     d.poly('bg-star-'+i,'Background stars / '+(i+1),[[x,y-r],[x+r*.24,y-r*.24],[x+r,y],[x+r*.24,y+r*.24],[x,y+r],[x-r*.24,y+r*.24],[x-r,y],[x-r*.24,y-r*.24]],'#ffffff',{appearance:{opacity:.9}}));
   }else{
-   d.oval('bg-sun-glow','Background celestial / glow',716,72,220,220,celestial,{appearance:{opacity:.3}});
-   d.oval('bg-sun','Background celestial / sun',762,118,128,128,celestial,{gradient:{kind:'radial',centerX:38,centerY:34,radius:88,stops:[{offset:0,color:'#fff7d6'},{offset:.55,color:celestial},{offset:1,color:mix(celestial,'#c96a2c',.45)}]}});
+   d.oval('bg-sun-glow','Background celestial / glow',764,114,168,168,celestial,{appearance:{opacity:.28}});
+   d.oval('bg-sun','Background celestial / sun',796,146,104,104,celestial,{gradient:{kind:'radial',centerX:38,centerY:34,radius:88,stops:[{offset:0,color:'#fff7d6'},{offset:.55,color:celestial},{offset:1,color:mix(celestial,'#c96a2c',.45)}]}});
   }
   // One designed cloud family (matched lobe rhythm, shared baseline) at
   // two scales/depths — far cloud in the far tone, near cloud lit cream.
@@ -1635,11 +1739,8 @@ export function planVectorBackground(kind:VectorBackgroundKind,variant:VectorSce
    d.poly('bg-city-front','Background city / front skyline',[[0,1000],[0,700],[130,700],[130,610],[260,610],[260,730],[420,730],[420,630],[580,630],[580,740],[730,740],[730,640],[870,640],[870,720],[1000,720],[1000,1000]],sil,{gradient:grad(sil,mix(sil,'#0e1a2c',.5),95)});
    [[70,760],[330,790],[660,800],[920,780]].forEach(([x,y],i)=>d.box('bg-window-'+i,'Background city / lit window '+(i+1),x,y,30,40,5,dark?'#ffe9a8':'#fdf3dc',{appearance:{opacity:.9}}));
    d.box('bg-street','Background land / street',0,940,1000,60,0,dark?'#141f33':'#46566a',{gradient:grad('#5d7186','#2c3a4a')});
-  }else if(kind==='field'){
-   // Matched rolling layers: far hill in the graded far tone, near field
-   // below it — same curve language, deliberate value step between them.
-   d.path('bg-hill-far','Background land / far hill',horizonNodes(648,22,0.9),pal.hillFar);
-   d.path('bg-field','Background land / field',horizonNodes(706,24,2.1),pal.ground);
+  }else if(landScene){
+   // Hills/ground already drawn as designed depth layers above.
   }else{
    d.path('bg-hill-back','Background land / back hill',horizonNodes(668,34,0.9),pal.hillFar);
    d.path('bg-ground','Background land / ground',horizonNodes(782,24,2.1),pal.ground);
@@ -1661,19 +1762,28 @@ export function planVectorBackground(kind:VectorBackgroundKind,variant:VectorSce
  }else if(kind!=='space'){
   // Third cloud of the same family, small and far — placed clear of the
   // others, never a mismatched puff overlapping behind a cloud.
-  d.path('bg-cloud-3','Background clouds / 3',designedCloudNodes(96,282,168,76),pal.cloudFar,{appearance:{opacity:.75}});
+  d.path('bg-cloud-3','Background clouds / 3',designedCloudNodes(118,248,168,76),pal.cloudFar,{appearance:{opacity:.75}});
   if(!dark){
-   d.stroke('bg-bird-1','Background depth / bird 1',[{x:250,y:300},{x:272,y:282},{x:294,y:300}],'#33465e',6);
-   d.stroke('bg-bird-2','Background depth / bird 2',[{x:640,y:340},{x:658,y:326},{x:676,y:340}],'#33465e',5);
-   d.oval('bg-celestial-ring','Background celestial / glow ring',706,62,240,240,'none',{stroke:celestial,width:5,appearance:{opacity:.18}});
+   d.oval('bg-celestial-ring','Background celestial / glow ring',756,106,184,184,'none',{stroke:celestial,width:5,appearance:{opacity:.18}});
   }else{
    d.oval('bg-moon-halo','Background celestial / halo',716,70,180,180,'none',{stroke:celestial,width:5,appearance:{opacity:.2}});
   }
-  d.box('bg-haze','Background depth / horizon haze',0,540,1000,190,0,'#ffffff',{fill:'none',paintStack:[{kind:'gradient',gradient:{kind:'linear',angle:95,stops:[{offset:0,color:'#ffffff',opacity:0},{offset:.55,color:dark?'#8fb2d8':'#ffffff',opacity:dark?.14:.22},{offset:1,color:'#ffffff',opacity:0}]}}]});
+  if(!landScene)d.box('bg-haze','Background depth / horizon haze',0,540,1000,190,0,'#ffffff',{fill:'none',paintStack:[{kind:'gradient',gradient:{kind:'linear',angle:95,stops:[{offset:0,color:'#ffffff',opacity:0},{offset:.55,color:dark?'#8fb2d8':'#ffffff',opacity:dark?.14:.22},{offset:1,color:'#ffffff',opacity:0}]}}]});
   if(kind==='sea'){
    [180,460,720].forEach((x,i)=>d.stroke('bg-wave-line-'+i,'Background depth / wave line '+(i+1),[{x,y:846+i*44},{x:x+150,y:846+i*44}],'#ffffff',8));
   }else if(kind==='city'){
    [160,460,760].forEach((x,i)=>d.box('bg-road-mark-'+i,'Background depth / road marking '+(i+1),x,962,110,12,6,'#e8dcc0',{appearance:{opacity:.8}}));
+  }else if(landScene){
+   // Clustered, intent-placed ground detail (grass families, flower
+   // clusters, stones, bushes, framing leaves) concentrated near the
+   // subject baseline — never uniform scatter. Density kept moderate
+   // so the whole scene stays inside the 128-path budget.
+   const detail=groundDetail(groundDetailPalette(pal,{stone:'#8d9299',stoneDeep:'#6f767e'}),{x:0,y:700,width:1000,height:300},
+    {subjectX:210,baselineY:928,density:.55,path:false,stones:false,wind:.35,lightX:826});
+   const cap=dark?10:v==='festive'?15:17;
+   const capped=detail.length<=cap?detail:detail.filter((_,i)=>i%Math.ceil(detail.length/cap)===0).slice(0,cap);
+   capped.forEach((path,i)=>d.addPath({...path,
+    name:path.name.replace('Ground detail','Background depth'),pathId:'bg-detail-'+i}));
   }else{
    [110,360,640,900].forEach((x,i)=>[-1,0,1].forEach((k,j)=>
     d.poly('bg-grass-'+i+'-'+j,'Background depth / foreground grass '+(i*3+j+1),
