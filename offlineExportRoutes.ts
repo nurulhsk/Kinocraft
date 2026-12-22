@@ -151,7 +151,8 @@ export function registerOfflineExport(app: express.Express) {
         try{await writeFile(file,fingerprint,{flag:'wx',mode:0o600});}
         catch(e){if((e as NodeJS.ErrnoException).code!=='EEXIST')throw e;const st=await lstat(file);if(!st.isFile()||st.isSymbolicLink()||st.size!==64||await readFile(file,'utf8')!==fingerprint)throw Error('Recovery layout snapshot differs');}
       }
-      renderer=await LayoutFrameRenderer.create(`http://${req.get('host')}`,req.body,encoder.settings.width,encoder.settings.height);
+      // A resumed checkpoint locks the encoder to its stored frame format.
+      renderer=await LayoutFrameRenderer.create(`http://${req.get('host')}`,req.body,encoder.settings.width,encoder.settings.height,encoder.frameFormat??'jpeg');
       if(jobs.get(req.params.id)!==entry||res.destroyed){await renderer.dispose();throw Error('Export cancelled');}
       entry.samples=new Map(planSceneSamples(req.body.project.scenes,encoder.settings.fps,encoder.settings.frames).map(s=>[s.index,s.sceneIndex]));
       const repair=req.body.repairGeneratedColors===true ? await reviewSceneCandidates({scenes:req.body.project.scenes,samples:Array.from(entry.samples,([index,sceneIndex])=>({index,sceneIndex})),fps:encoder.settings.fps,renderer,inspect:inspectRenderedFrame,check:()=>{if(jobs.get(req.params.id)!==entry||res.destroyed)throw Error("Export cancelled");}}):null;

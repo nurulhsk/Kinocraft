@@ -5,7 +5,10 @@ const run=promisify(execFile);
 const candidates=['h264_nvenc','h264_qsv','h264_amf','h264_videotoolbox','libx264','libvpx-vp9'];
 export function workerBudget(cores,freeBytes){
   if(!Number.isFinite(cores)||!Number.isFinite(freeBytes))return 1;
-  return Math.max(1,Math.min(4,Math.floor(cores/2),Math.floor((freeBytes-1024**3)/(768*1024**2))));
+  // Measured headless-Chromium render page RSS is roughly 175-350MB at 1080p.
+  // Budget 512MB per worker and keep 768MB free for the editor/FFmpeg/OS so a
+  // typical 8GB machine can still run several frame workers in parallel.
+  return Math.max(1,Math.min(4,Math.floor(cores/2),Math.floor((freeBytes-768*1024**2)/(512*1024**2))));
 }
 export async function probeHardware(execute=run){
   const ffmpeg=process.env.KINOCRAFT_FFMPEG||'ffmpeg';

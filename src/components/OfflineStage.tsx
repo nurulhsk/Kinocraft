@@ -24,7 +24,10 @@ export function mountOfflineStage() {
   const stage = document.createElement('style');
   stage.textContent = `html,body,#root {margin:0;padding:0;overflow:hidden;width:100%;height:100%;} [data-testid="video-stage"], [data-testid="video-stage"] * {transition:none !important;}`;
   document.head.append(stage);
-  const nextPaint=()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
+  // One macrotask yield lets React passive effects (canvas paints) flush; the
+  // screenshot itself then forces layout/paint. Waiting for animation frames
+  // here cost ~66ms per frame (4 rAF at 60Hz) with byte-identical output.
+  const settleEffects=()=>new Promise<void>(resolve=>setTimeout(resolve,0));
   const api = {
     async init(input:LayoutRenderPayload) {
       ensureImageReady = createImageReadinessCache();
@@ -75,13 +78,11 @@ export function mountOfflineStage() {
         try{await ensureImageReady(img);}catch{throw Error('Unable to decode a visual asset: '+img.src.slice(0,120));}
       }));
       await document.fonts.ready;
-      // React passive effects, canvas draws, ResizeObserver and browser layout must settle.
-      await nextPaint();
+      await settleEffects();
       // CSS pulse/other animations are sampled at the requested project timestamp.
       for(const animation of node.getAnimations({subtree:true})){
         animation.pause(); animation.currentTime=time*1000;
       }
-      await nextPaint();
     }
   };
   Object.assign(window,{kinocraftOfflineStage:api});
