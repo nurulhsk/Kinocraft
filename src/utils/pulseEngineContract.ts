@@ -24,6 +24,7 @@ import { planAutonomousType, type TypeSegmentPlan } from './typeIntelligence';
 import { planAutonomousEvidence, type EvidenceSegmentPlan } from './evidenceIntelligence';
 import { planAutonomousDocumentary, type DocumentarySegmentPlan } from './documentaryIntelligence';
 import { planAutonomousSceneTemplate, type SceneTemplateSegmentPlan } from './sceneTemplateIntelligence';
+import { planAutonomousAssets, type AssetSegmentPlan } from './assetVaultIntelligence';
 
 /**
  * PulseCut <-> engine communication contract (owner order, 2026-12-22):
@@ -173,6 +174,7 @@ export function planPulseEngineInstructions(
   const evidencePlan = planAutonomousEvidence(decisions, brain.segments);
   const documentaryPlan = planAutonomousDocumentary(decisions, brain.segments);
   const sceneTemplatePlan = planAutonomousSceneTemplate(decisions, brain.segments);
+  const assetPlan = planAutonomousAssets(decisions, brain.segments);
   const instructions: PulseEngineInstruction[] = [];
   const add = (
     d: PulseSegmentDecision, engine: PulseEngineId,
@@ -242,9 +244,12 @@ export function planPulseEngineInstructions(
          'autonomous kinetic type decided from arc, energy and numbers',
          'emphasis scale capped; manual type settings always win']);
     } else {
+      const asset = assetPlan.segments[d.index];
       add(d, 'asset-vault', 'primary', 100, 'select approved library asset',
-        { caption: text }, 'no concrete subject: approved asset, never a substituted illustration',
-        ['approved assets only']);
+        { caption: text, assetPlan: asset, autonomous: true }, 'no concrete subject: approved asset, never a substituted illustration',
+        ['approved assets only',
+         'autonomous asset selection from narration subjects with variety window',
+         'no approved match: preserve existing, never substitute unapproved']);
     }
     // Documentary Studio carries Editorial Studio as its sub-module:
     // editorial framing for evidence visuals, chapter card on topic
@@ -424,6 +429,11 @@ export function validatePulseEnginePlan(plan: PulseEnginePlan): string[] {
       if (!/autonomous template/.test(ins.constraints.join(' '))) problems.push(`${ins.id}: scene-template must carry the autonomous-template constraint`);
       const st = ins.payload.sceneTemplate as SceneTemplateSegmentPlan | undefined;
       if (!st || !Number.isFinite(st.partBudget)) problems.push(`${ins.id}: scene-template missing decided template plan`);
+    }
+    if (ins.engine === 'asset-vault') {
+      if (!/approved assets only/.test(ins.constraints.join(' '))) problems.push(`${ins.id}: asset-vault must use approved assets only`);
+      const a = ins.payload.assetPlan as AssetSegmentPlan | undefined;
+      if (!a || a.requireApproved !== true) problems.push(`${ins.id}: asset-vault missing approved-only asset plan`);
     }
     if (ins.engine === 'chroma-craft' && !/autonomous/.test(ins.constraints.join(' '))) {
       problems.push(`${ins.id}: chroma-craft must carry the autonomous-grading constraint`);
