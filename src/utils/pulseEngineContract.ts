@@ -22,6 +22,7 @@ import { planAutonomousCamera, type CameraSegmentPlan } from './cameraIntelligen
 import { planAutonomousCaptions, type CaptionSegmentPlan } from './captionIntelligence';
 import { planAutonomousType, type TypeSegmentPlan } from './typeIntelligence';
 import { planAutonomousEvidence, type EvidenceSegmentPlan } from './evidenceIntelligence';
+import { planAutonomousDocumentary, type DocumentarySegmentPlan } from './documentaryIntelligence';
 
 /**
  * PulseCut <-> engine communication contract (owner order, 2026-12-22):
@@ -169,6 +170,7 @@ export function planPulseEngineInstructions(
   const captionPlan = planAutonomousCaptions(decisions, brain.segments);
   const typePlan = planAutonomousType(decisions, brain.segments);
   const evidencePlan = planAutonomousEvidence(decisions, brain.segments);
+  const documentaryPlan = planAutonomousDocumentary(decisions, brain.segments);
   const instructions: PulseEngineInstruction[] = [];
   const add = (
     d: PulseSegmentDecision, engine: PulseEngineId,
@@ -241,22 +243,25 @@ export function planPulseEngineInstructions(
     // Documentary Studio carries Editorial Studio as its sub-module:
     // editorial framing for evidence visuals, chapter card on topic
     // shift — one instruction, per-sub-module execution and report.
+    const documentary = documentaryPlan.segments[d.index];
     const documentarySubTasks: PulseEngineSubTask[] = [];
-    if (primary === 'evidence') documentarySubTasks.push({
+    if (primary === 'evidence' || documentary.treatment === 'editorial-frame') documentarySubTasks.push({
       id: 'editorial-studio', intent: 'editorial framing for evidence visual',
-      payload: { template: d.template }, constraints: [] });
-    if (isChapter) documentarySubTasks.push({
-      id: 'documentary-studio', intent: 'chapter card',
-      payload: { chapter: d.chapter }, constraints: [] });
+      payload: { template: d.template, documentary }, constraints: [] });
+    if (isChapter || documentary.treatment === 'quote-card' || documentary.treatment === 'lower-third' || documentary.treatment === 'document-reveal') documentarySubTasks.push({
+      id: 'documentary-studio', intent: documentary.treatment,
+      payload: { chapter: d.chapter, documentary }, constraints: [] });
     if (documentarySubTasks.length) {
       add(d, 'documentary-studio', 'support', isChapter ? 60 : 40,
         documentarySubTasks.map(t => t.intent).join(' + '),
-        { template: d.template, chapter: d.chapter },
+        { template: d.template, chapter: d.chapter, documentary, autonomous: true },
         primary === 'evidence' && isChapter
           ? 'attribution/source framing stays editorial; topic shift opens a chapter'
           : primary === 'evidence' ? 'attribution/source framing stays editorial'
           : 'topic shift opens a chapter',
-        [], [`seg${d.index}:${primary}`], documentarySubTasks);
+        ['autonomous documentary treatment from literal narration cues only',
+         'never invent facts, names, dates or sources',
+         'manual documentary settings always win'], [`seg${d.index}:${primary}`], documentarySubTasks);
     }
 
     // --- always-on tracks: PulseCut instructs, engines execute ---
@@ -404,6 +409,11 @@ export function validatePulseEnginePlan(plan: PulseEnginePlan): string[] {
       const e = ins.payload.evidencePlan as EvidenceSegmentPlan | undefined;
       if (!e) problems.push(`${ins.id}: evidence missing decided evidence plan`);
     }
+    if (ins.engine === 'documentary-studio') {
+      if (!/never invent facts/.test(ins.constraints.join(' '))) problems.push(`${ins.id}: documentary-studio must never invent facts`);
+      const doc = ins.payload.documentary as DocumentarySegmentPlan | undefined;
+      if (!doc) problems.push(`${ins.id}: documentary-studio missing decided documentary plan`);
+    }
     if (ins.engine === 'chroma-craft' && !/autonomous/.test(ins.constraints.join(' '))) {
       problems.push(`${ins.id}: chroma-craft must carry the autonomous-grading constraint`);
     }
@@ -499,8 +509,9 @@ export const defaultPulseEngineExecutors: Record<PulseEngineId, PulseEngineExecu
     if (sub.id === 'editorial-studio') {
       return `editorial framing ready for ${String(sub.payload.template)}`;
     }
-    const doc = defaultDocumentary('ds-chapter');
-    return `chapter card ready: ${String(sub.payload.chapter ?? doc.title)}`;
+const doc = defaultDocumentary('ds-chapter');
+    const plan = (sub.payload.documentary ?? ins.payload.documentary) as DocumentarySegmentPlan | undefined;
+    return plan ? `autonomous ${plan.treatment} ready (reveal ${plan.revealPacingSec}s): ${String(sub.payload.chapter ?? plan.chapterTitle ?? doc.title)}` : `chapter card ready: ${String(sub.payload.chapter ?? doc.title)}`;
   },
   'caption-studio': (ins, ctx) => {
     const scene = ctx.scenes[ins.segmentIndex];
