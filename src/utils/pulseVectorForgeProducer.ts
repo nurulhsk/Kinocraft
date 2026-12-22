@@ -32,6 +32,10 @@ import {
   type VectorSceneVariant,
   type VectorStagingVariant,
 } from './vectorPromptPlanner';
+import {
+  assessVectorForgeScene, flattenVectorGraphic, isFlatVectorGraphic, planVectorForgeScene, repairSlotsForCaption,
+  type CaptionSafeArea, type VectorForgePlan, type VectorForgeQc,
+} from './vectorForgeIntelligence';
 
 /**
  * PulseCut -> Vector Forge producer.
@@ -71,6 +75,20 @@ export interface PulseVectorForgeRequest {
   /** Earlier scene to reuse assets from when the script returns (callback). */
   callbackSceneIndex?: number;
   topicShift?: boolean;
+  /** Vector Forge intelligence: previous scene signature for variety. */
+  previousSceneSignature?: string;
+  /** Manual staging wins over variety reframing when true. */
+  manualStaging?: boolean;
+  /** ChromaCraft grade awareness for palette harmony. */
+  gradeLook?: string;
+  gradeArcPosition?: number;
+  /** Reserve caption negative-space (opt-in until sample verdict). */
+  captionSafeArea?: CaptionSafeArea;
+  motifSubjects?: readonly string[];
+  namedPartColors?: Readonly<Record<string, string>>;
+  /** Flat 2D only: solid colour, no gradients/shadows/volumetric shading.
+   * Defaults to true — Vector Forge never makes 3D-looking illustration. */
+  flatStyle?: boolean;
 }
 
 export interface PulseVectorForgeProduction {
@@ -348,7 +366,7 @@ export function pulseVectorForgeElements(
   baseZIndex: number,
 ): CanvasElement[] {
   const timing = production.direction.timing;
-  return production.manifest.map((entry, index) => {
+  return production.manifest.filter(entry => production.graphic.paths.some(path => entry.pathIds.includes(path.pathId ?? ''))).map((entry, index) => {
     const owned = production.graphic.paths.filter(path => entry.pathIds.includes(path.pathId ?? ''));
     const groups = (production.graphic.groups ?? []).filter(group => group.members.every(member => entry.pathIds.includes(member)));
     const ownedIndices = production.graphic.paths.flatMap((path, pathIndex) => entry.pathIds.includes(path.pathId ?? '') ? [pathIndex] : []);
@@ -416,6 +434,9 @@ export interface PulseVectorSceneProduction {
   mapStyle?: MapStyle;
   propSubject?: string;
   components: { date?: string; source?: string; stat?: string };
+  /** Vector Forge own intelligence: composition plan + self-QC verdict. */
+  intelligence: VectorForgePlan;
+  qc: VectorForgeQc;
 }
 /** Named living subjects the planner cannot draw yet. Fidelity rule: if a
  * caption names one, decline rather than stage a scene missing it. */
@@ -591,6 +612,24 @@ export function directPulseVectorScene(request: PulseVectorForgeRequest): PulseV
     : template === 'metaphor-prop' ? 'scale-contrast'
     : expanded.length >= 2 && /\b(than|compared|versus|vs|bigger|smaller|giant|tiny)\b|চেয়ে|तुलना|से ज़्यादा/iu.test(caption) ? 'scale-contrast'
     : 'balanced');
+  // Vector Forge intelligence: composition plan from the instruction.
+  // Manual staging wins; a repeated subject set is reframed, never repeated.
+  const intelligence = planVectorForgeScene({
+    caption,
+    subjects: expanded.map(e => ({ subject: e.subject, count: e.count, ...('accent' in e && e.accent ? { accent: e.accent } : {}) })),
+    variant,
+    ...(request.manualStaging ? { staging } : {}),
+    sceneIndex: request.sceneIndex,
+    previousSignature: request.previousSceneSignature,
+    motifSubjects: request.motifSubjects,
+    gradeLook: request.gradeLook,
+    gradeArcPosition: request.gradeArcPosition,
+    captionSafeArea: request.captionSafeArea ?? 'none',
+    namedPartColors: request.namedPartColors,
+  });
+  const effectiveStaging: VectorStagingVariant =
+    !request.manualStaging && request.previousSceneSignature && intelligence.staging !== staging
+      ? intelligence.staging : staging;
   const templateScene = template !== 'scene';
   const isScene = templateScene || expanded.length >= 2
     || (expanded.length === 1 && (background.explicit || variant !== 'day'));
@@ -615,7 +654,7 @@ export function directPulseVectorScene(request: PulseVectorForgeRequest): PulseV
     })),
     background: background.kind,
     variant,
-    staging,
+    staging: effectiveStaging,
   });
   let backgroundProduction: PulseVectorForgeProduction | null;
   if (template === 'map') {
@@ -673,7 +712,7 @@ export function directPulseVectorScene(request: PulseVectorForgeRequest): PulseV
   let quality = assessVectorSceneQuality({
     backgroundGraphic: backgroundProduction.graphic,
     subjects: subjects.map(s => ({ subject: s.subject, graphic: s.production.graphic, slot: s.slot })),
-    staging,
+    staging: effectiveStaging,
   });
   // Clarity repair: weak separation gets a lightening pass so subjects
   // read instantly against the background (never a muddy wash-out).
@@ -688,8 +727,41 @@ export function directPulseVectorScene(request: PulseVectorForgeRequest): PulseV
     quality = assessVectorSceneQuality({
       backgroundGraphic: backgroundProduction.graphic,
       subjects: subjects.map(s => ({ subject: s.subject, graphic: s.production.graphic, slot: s.slot })),
-      staging,
+      staging: effectiveStaging,
     });
+  }
+  // Flat 2D guarantee (default): strip volumetric shading so the scene can
+  // never read as 3D / low-poly / pseudo-3D. Manual opt-out only.
+  if (request.flatStyle !== false) {
+    backgroundProduction = { ...backgroundProduction, graphic: flattenVectorGraphic(backgroundProduction.graphic) };
+    for (const subject of subjects) {
+      subject.production = { ...subject.production, graphic: flattenVectorGraphic(subject.production.graphic) };
+    }
+  }
+  // Caption negative-space repair (opt-in) + self-QC against instruction.
+  let qcRepairs: string[] = [];
+  if (request.captionSafeArea && request.captionSafeArea !== 'none' && template === 'scene') {
+    const repaired = repairSlotsForCaption(subjects.map(s => s.slot), request.captionSafeArea);
+    repaired.slots.forEach((slot, i) => { subjects[i] = { ...subjects[i], slot }; });
+    qcRepairs = repaired.repairs;
+  }
+  const qc: VectorForgeQc = {
+    ...assessVectorForgeScene({
+      expectedSubjects: expanded.map(e => e.subject),
+      producedSubjects: subjects.map(s => s.subject),
+      background: backgroundProduction.graphic,
+      subjects: subjects.map(s => ({ subject: s.subject, graphic: s.production.graphic, slot: s.slot })),
+      namedPartColors: request.namedPartColors,
+      gradeLook: request.gradeLook,
+      gradeArcPosition: request.gradeArcPosition,
+      captionSafeArea: request.captionSafeArea ?? 'none',
+    }),
+    repairs: qcRepairs,
+  };
+  if (request.flatStyle !== false
+    && ![backgroundProduction.graphic, ...subjects.map(s => s.production.graphic)].every(isFlatVectorGraphic)) {
+    qc.issues.push('non-flat shading remains (gradient/shadow/glow): would read as 3D');
+    qc.ok = false;
   }
   const components = {
     ...(extractDate(caption) ? { date: extractDate(caption)! } : {}),
@@ -707,7 +779,7 @@ export function directPulseVectorScene(request: PulseVectorForgeRequest): PulseV
   });
   return {
     variant,
-    staging,
+    staging: effectiveStaging,
     presentation,
     caption,
     background: { kind: background.kind, production: backgroundProduction },
@@ -722,6 +794,8 @@ export function directPulseVectorScene(request: PulseVectorForgeRequest): PulseV
     ...(choice.mapStyle ? { mapStyle: choice.mapStyle } : {}),
     ...(choice.propSubject ? { propSubject: choice.propSubject } : {}),
     components,
+    intelligence: { ...intelligence, staging: effectiveStaging },
+    qc,
   };
 }
 /** Scene layers: background full-frame, then each subject in its staged slot,

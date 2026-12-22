@@ -195,6 +195,7 @@ export function directPulseScript(captions: readonly string[]): PulseSegmentDeci
 export function executePulseScript(
   captions: readonly string[], durationSec = 6, options: {typography?: boolean} = {},
 ) {
+  let previousSceneSignature: string | undefined;
   return directPulseScript(captions).map(decision => {
     let production: unknown = null;
     if (decision.mode === 'scene' || decision.template !== 'scene') {
@@ -204,7 +205,11 @@ export function executePulseScript(
         template: decision.template, contrastDirection: decision.contrastDirection,
         semanticTokens: decision.semanticTokens, sceneIndex: decision.index,
         callbackSceneIndex: decision.callbackSceneIndex, topicShift: decision.topicShift,
+        previousSceneSignature,
+        motifSubjects: decision.callback ? decision.subjects : undefined,
       });
+      const produced = production as { intelligence?: { variety?: { signature?: string } } } | null;
+      if (produced?.intelligence?.variety?.signature) previousSceneSignature = produced.intelligence.variety.signature;
     }
     const typography = options.typography
       ? (decision.presentation === 'title'
