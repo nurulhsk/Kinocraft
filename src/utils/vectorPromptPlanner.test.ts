@@ -113,3 +113,38 @@ test('part colors are explicit, bounded, conflict checked and object-local',()=>
  const scene=generateOfflineVectorFromPrompt('a teal camera with gold lens next to a red rocket with blue flame').graphic;
  assert.equal(scene.groups!.length,2);assert.equal(scene.paths.find(p=>p.pathId==='obj1-lens-glass')!.fill,'#c7a05b');assert.equal(scene.paths.find(p=>p.pathId==='obj2-flame-outer')!.fill,'#4379c8');
 });
+
+test('clock time drives three independent editable hands with exact angles',()=>{
+ const g=generateOfflineVectorFromPrompt('a blue clock showing 3:30:15').graphic;
+ const angle=(id:string)=>{
+  const n=g.paths.find(p=>p.pathId===id)!.nodes;
+  const x=(n[1].x+n[2].x)/2-500,y=(n[1].y+n[2].y)/2-500;
+  return (Math.atan2(x,-y)*180/Math.PI+360)%360;
+ };
+ assert.ok(Math.abs(angle('hour')-105.125)<1e-7);
+ assert.ok(Math.abs(angle('minute')-181.5)<1e-7);
+ assert.ok(Math.abs(angle('second')-90)<1e-7);
+ assert.throws(()=>generateOfflineVectorFromPrompt('clock showing 25:00'));
+ assert.throws(()=>generateOfflineVectorFromPrompt('clock showing 12:60'));
+});
+test('leaf count generates exact independent editable leaves and veins',()=>{
+ for(const count of [3,5,7,9]){
+  const g=generateOfflineVectorFromPrompt('a green plant with '+count+' leaves').graphic;
+  assert.equal(g.paths.filter(p=>p.pathId?.startsWith('leaf-')).length,count);
+  assert.equal(g.paths.filter(p=>p.pathId?.startsWith('vein-')).length,count);
+ }
+ assert.throws(()=>generateOfflineVectorFromPrompt('plant with 20 leaves'));
+});
+test('lens size modifies actual coordinates without touching unrelated camera paths',()=>{
+ const standard=generateOfflineVectorFromPrompt('teal camera').graphic;
+ const small=generateOfflineVectorFromPrompt('teal camera with compact lens').graphic;
+ const large=generateOfflineVectorFromPrompt('teal camera with large lens').graphic;
+ const span=(g:typeof standard)=>{const p=g.paths.find(p=>p.pathId==='lens-mount')!;return Math.max(...p.nodes.map(n=>n.x))-Math.min(...p.nodes.map(n=>n.x));};
+ assert.ok(Math.abs(span(small)/span(standard)-.8)<1e-7);
+ assert.ok(Math.abs(span(large)/span(standard)-1.1)<1e-7);
+ assert.deepEqual(small.paths.find(p=>p.pathId==='body'),standard.paths.find(p=>p.pathId==='body'));
+ assert.throws(()=>generateOfflineVectorFromPrompt('camera with compact lens and large lens'));
+ const scene=generateOfflineVectorFromPrompt('a teal camera with large lens next to a green plant with 9 leaves').graphic;
+ assert.equal(scene.groups?.length,2);
+ assert.equal(scene.paths.filter(p=>p.pathId?.startsWith('obj2-leaf-')).length,9);
+});

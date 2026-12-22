@@ -23,7 +23,8 @@ const partColorRules:Readonly<Record<Subject,readonly PartColorRule[]>>={
  satellite:[{aliases:['solar panels','solar panel','panels','panel'],requirement:'Solar panel',targets:/^(left|right)-cells$/},{aliases:['antenna dish','antenna','dish'],requirement:'Antenna',targets:/^dish(-face)?$/}],
 };
 type AssignedPart={rule:PartColorRule;accent:Accent};
-type Brief={subject:Subject;accent:Accent;partColors:readonly AssignedPart[];shadow:boolean;modern:boolean;prompt:string;};
+type Geometry={clockTime?:[number,number,number];leafCount?:number;lensScale?:number};
+type Brief={subject:Subject;accent:Accent;partColors:readonly AssignedPart[];geometry:Geometry;shadow:boolean;modern:boolean;prompt:string;};
 const synonyms:Record<Subject,RegExp>={camera:/\b(camera|photographic camera)\b/i,rocket:/\b(rocket|spaceship|spacecraft)\b/i,plant:/\b(plant|houseplant|potted plant)\b/i,clock:/\b(clock|wall clock)\b/i,bulb:/\b(light bulb|lightbulb|bulb)\b/i,satellite:/\b(satellite|space satellite)\b/i};
 // Grammar covers subject, palette, style and background. Some detailed named features
 // are inherent in a subject, but unsupported residual clauses are not silently accepted.
@@ -44,8 +45,25 @@ export function interpretVectorPrompt(prompt:string):Brief{
  if(matched.length!==1)throw Error('Choose a supported subject: camera, rocket, potted plant, clock, light bulb or satellite.');
  const subject=matched[0];
  // Do not silently ignore explicit exclusions or arbitrary style requests.
- const residual=normalized.replace(/\b(?:no text|transparent background|without (?:a )?shadow|no shadows?)\b/g,'');
+ let residual=normalized.replace(/\b(?:no text|transparent background|without (?:a )?shadow|no shadows?)\b/g,'');
  if(/\b(?:without|no|not|except)\b/.test(residual))throw Error('That exclusion is not supported by the offline planner yet.');
+ const geometry:Geometry={};
+ // Numerical directives are applied to real editable geometry. Invalid or repeated
+ // directives are rejected rather than producing an unrelated default illustration.
+ if(subject==='clock')residual=residual.replace(/\b(?:showing|set to|at)\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\b/g,(_all,h,m,s)=>{
+  const time:[number,number,number]=[Number(h),Number(m),Number(s??0)];
+  if(time[0]>23||time[1]>59||time[2]>59||geometry.clockTime)throw Error('Specify one valid clock time (HH:MM or HH:MM:SS).');
+  geometry.clockTime=time;return '';
+ });
+ if(subject==='plant')residual=residual.replace(/\b(\d+)\s+leaves\b/g,(_all,n)=>{
+  const count=Number(n);
+  if(![3,5,7,9].includes(count)||geometry.leafCount!==undefined)throw Error('Choose one leaf count: 3, 5, 7 or 9.');
+  geometry.leafCount=count;return 'leaves';
+ });
+ if(subject==='camera')residual=residual.replace(/\b(compact|large)\s+(?:optical\s+)?lens\b/g,(_all,size)=>{
+  if(geometry.lensScale!==undefined)throw Error('Choose one lens size.');
+  geometry.lensScale=size==='compact'?.80:1.10;return 'lens';
+ });
  const rules=partColorRules[subject],partColors:AssignedPart[]=[];
  const aliases=rules.flatMap(rule=>rule.aliases).sort((a,b)=>b.length-a.length);
  const colorToken='(?:#[0-9a-f]{6}|\\b(?:'+Object.keys(colors).join('|')+')\\b)';
@@ -68,7 +86,7 @@ export function interpretVectorPrompt(prompt:string):Brief{
  const unsupported=check.filter(w=>!allowed.has(w));
  if(unsupported.length)throw Error('Unsupported prompt detail: '+[...new Set(unsupported)].slice(0,5).join(', ')+'. No substitute drawing was generated.');
  const defaults:Record<Subject,string>={camera:colors.teal,rocket:colors.red,plant:colors.green,clock:colors.blue,bulb:colors.gold,satellite:colors.blue};
- return {subject,accent:palette(selected[0]??defaults[subject]),partColors,shadow:!/(?:without (?:a )?shadow|no shadows?)/.test(normalized),modern:/\bmodern\b/.test(normalized),prompt:prompt.trim()};
+ return {subject,accent:palette(selected[0]??defaults[subject]),partColors,geometry,shadow:!/(?:without (?:a )?shadow|no shadows?)/.test(normalized),modern:/\bmodern\b/.test(normalized),prompt:prompt.trim()};
 }
 class Drawing {
  commands:VectorDrawingInstruction[]=[];
@@ -120,7 +138,19 @@ function camera(d:Drawing):VectorGenerationContract['parts']{
  d.path('reflection','Optical lens / reflection',[{x:366,y:510,out:[371,449]},{x:450,y:433,in:[410,431],out:[480,431]},{x:492,y:446,in:[495,438],out:[461,451]},{x:390,y:510,in:[417,465],out:[374,533]}],'#c3edcb',{appearance:{opacity:.55}});
  d.oval('highlight','Optical lens / highlight',399,460,37,21,'#eff8dc',{appearance:{opacity:.8}});
  d.oval('lower-reflection','Optical lens / lower reflection',524,600,35,17,'#7bd2c6');
- return [{name:'Camera body',colors:[a.base],minSpan:600},{name:'Optical lens',minPaths:7,minSpan:360},{name:'Shutter release'}];
+ const lensScale=d.brief.geometry.lensScale??1;
+ if(lensScale!==1){
+  const ids=/^(lens-|reflection$|highlight$|lower-reflection$)/,cx=469.5,cy=543.5;
+  const point=(x:number,y:number):[number,number]=>[cx+(x-cx)*lensScale,cy+(y-cy)*lensScale];
+  for(const c of d.commands){
+   if(c.kind==='primitive'&&ids.test(c.id)&&c.shape.kind==='ellipse'){
+    [c.shape.x,c.shape.y]=point(c.shape.x,c.shape.y);c.shape.width*=lensScale;c.shape.height*=lensScale;
+   }else if(c.kind==='path'&&ids.test(c.path.pathId??'')){
+    c.path.nodes=c.path.nodes.map(n=>{const [x,y]=point(n.x,n.y);return {...n,x,y,...(n.in?{in:point(...n.in)}:{}),...(n.out?{out:point(...n.out)}:{})};});
+   }
+  }
+ }
+ return [{name:'Camera body',colors:[a.base],minSpan:600},{name:'Optical lens',minPaths:7,minSpan:360*lensScale},{name:'Shutter release'}];
 }
 function rocket(d:Drawing):VectorGenerationContract['parts']{
  const a=d.brief.accent;
@@ -165,13 +195,15 @@ function plant(d:Drawing):VectorGenerationContract['parts']{
  leaf('top',[507,126],[507,398],82);
  leaf('upper-left',[266,229],[504,479],78);
  leaf('upper-right',[752,211],[511,451],78);
- leaf('left',[218,412],[503,606],72);
- leaf('right',[799,386],[508,591],73);
+ const count=d.brief.geometry.leafCount??5;
+ if(count>=5){leaf('left',[218,412],[503,606],72);leaf('right',[799,386],[508,591],73);}
+ if(count>=7){leaf('middle-left',[184,320],[500,538],58);leaf('middle-right',[816,297],[508,505],58);}
+ if(count>=9){leaf('lower-left',[245,537],[503,650],49);leaf('lower-right',[765,515],[508,633],49);}
  d.path('pot-body','Ceramic pot',[{x:305,y:630},{x:362,y:799,out:[384,818]},{x:638,y:799,in:[616,818]},{x:695,y:630}],'#bd744f',{gradient:grad('#ebaf86','#8c4b35',0)});
  d.oval('pot-rim','Ceramic pot / rim',296,596,408,74,'#d99668',{gradient:grad('#f5c398','#a35a3e')});
  d.oval('soil','Soil',326,610,348,42,'#42382d',{gradient:grad('#544d3e','#221f1a')});
  d.box('stem-front','Stem / front',496,584,14,46,5,a.dark);
- return [{name:'Foliage',minPaths:8,colors:[a.light]},{name:'Ceramic pot',minPaths:2,minSpan:300},{name:'Stem',minPaths:3}];
+ return [{name:'Foliage',minPaths:count*2,colors:[a.light]},{name:'Ceramic pot',minPaths:2,minSpan:300},{name:'Stem',minPaths:3}];
 }
 function clock(d:Drawing):VectorGenerationContract['parts']{
  const a=d.brief.accent;
@@ -186,9 +218,10 @@ function clock(d:Drawing):VectorGenerationContract['parts']{
  const hand=(id:string,name:string,theta:number,length:number,w:number,fill:string)=>{
   const x=Math.sin(theta),y=-Math.cos(theta);d.poly(id,name,[[500-y*w,500+x*w],[500+x*length-y*w*.4,500+y*length+x*w*.4],[500+x*length+y*w*.4,500+y*length-x*w*.4],[500+y*w,500-x*w]],fill);
  };
- hand('hour','Hour hand',-Math.PI/3,145,13,'#2c3c4d');
- hand('minute','Minute hand',Math.PI/3,209,8,'#2c3c4d');
- hand('second','Second hand',Math.PI*.83,231,3,a.base);
+ const time=d.brief.geometry.clockTime;
+ hand('hour','Hour hand',time?((time[0]%12)+time[1]/60+time[2]/3600)*Math.PI/6:-Math.PI/3,145,13,'#2c3c4d');
+ hand('minute','Minute hand',time?(time[1]+time[2]/60)*Math.PI/30:Math.PI/3,209,8,'#2c3c4d');
+ hand('second','Second hand',time?time[2]*Math.PI/30:Math.PI*.83,231,3,a.base);
  d.oval('hub','Hand pivot',482,482,36,36,a.base,{gradient:grad(a.light,a.dark)});
  return [{name:'Clock frame',minPaths:2,colors:[a.light],minSpan:600},{name:'Hour marker',minPaths:12},{name:'Hour hand'},{name:'Minute hand'},{name:'Second hand'}];
 }
