@@ -1259,7 +1259,7 @@ const StageElementRenderer = React.memo(function StageElementRenderer({
 
     case 'image':
       if(el.vectorForge) return <img src={vectorUrl(el.vectorForge)} alt={el.label} className="w-full h-full object-contain pointer-events-none"/>;
-      if(el.diagram&&el.imageUrl) return <img src={el.imageUrl} alt={el.label} className="w-full h-full object-contain pointer-events-none" />;
+      if(el.diagram&&el.imageUrl) return <img src={el.imageUrl} alt={el.label} className={`w-full h-full ${el.fullBleed?'object-cover':'object-contain'} pointer-events-none`} />;
       return (
         <div className="w-full h-full rounded-xl overflow-hidden border border-white/12 bg-[#1B1F29]">
           {el.imageUrl ? (

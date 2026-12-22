@@ -239,6 +239,9 @@ export interface CanvasElement {
   vectorGraphic?: VectorGraphic;
   /** Transparent editable diagram layer; ordinary image layers remain framed. */
   diagram?: boolean;
+  /** Full-bleed artwork: cover-crops to fill the whole frame edge-to-edge
+   * (vertical sentence illustrations), instead of letterboxing. */
+  fullBleed?: boolean;
   shapeKind?: 'rect' | 'circle' | 'arrow' | 'pill-bar' | 'divider';
   graphicShapeKind?: GraphicShapeKind;
   glyphKind?: VectorGlyphKind;

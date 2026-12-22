@@ -1,4 +1,4 @@
-import type { CanvasElement, EntranceAnimation, MotionEasing, Scene } from '../types/studio';
+import type { AspectRatio, CanvasElement, EntranceAnimation, MotionEasing, Scene } from '../types/studio';
 import {
   executePulseEnginePlan, planPulseEngineInstructions,
   type PulseEngineInstruction, type PulseEnginePlan, type PulseEngineReportEntry,
@@ -20,6 +20,7 @@ import type { CaptionSegmentPlan } from './captionIntelligence';
 import type { EvidenceSegmentPlan } from './evidenceIntelligence';
 import type { DocumentarySegmentPlan } from './documentaryIntelligence';
 import type { SceneTemplateSegmentPlan } from './sceneTemplateIntelligence';
+import { sentenceIllustrationElements } from './sentenceIllustration';
 
 /**
  * PulseCut scene application: the missing half of the engine contract.
@@ -271,6 +272,7 @@ function applyVectorForge(
   scene: Scene, ins: PulseEngineInstruction, caption: string,
   decision: PulseEnginePlan['decisions'][number] | undefined,
   applied: string[], tag: string,
+  aspectRatio?: AspectRatio,
 ): void {
   const subjects = stringList(ins.payload.subjects);
   // No detected subject (generic narration, unsupported named subject,
@@ -280,6 +282,50 @@ function applyVectorForge(
   // scene below so every built scene gets a new illustration.
   const prefix = `${scene.id}-pulse-vf-${ins.segmentIndex}`;
   if (scene.elements.some(e => e.id.startsWith(prefix))) return; // already applied
+  // Full-frame (owner verdict 2026-12-22): the illustration must MATCH
+  // the sentence and fill the whole frame edge-to-edge — 16:9 landscape
+  // and vertical alike, never a small centred panel on empty background
+  // with stray side elements. A semantic sentence family replaces the
+  // generic icon/setting treatment; generic layers are hidden, never
+  // deleted, so they stay editable.
+  if (aspectRatio
+    && !scene.elements.some(e => e.fullBleed && !e.hidden)
+    && scene.backgroundType !== 'image' && !scene.backgroundImage) {
+    const { family, elements, background } = sentenceIllustrationElements(
+      caption, ins.segmentIndex, prefix, 1, aspectRatio,
+    );
+    const taken = new Set(scene.elements.map(e => e.id));
+    for (const el of elements) {
+      if (taken.has(el.id)) el.id = uniqueId(scene, el.id);
+      taken.add(el.id);
+    }
+    for (const el of scene.elements) {
+      el.zIndex += 200;
+      if (el.locked) continue;
+      const generic = el.label.startsWith('AssetVault · ')
+        || /^(Illustration stage|Color accent|Character ·|Subject ·|Topic illustration|Decorative pattern|Accent rule)/.test(el.label)
+        || el.label === 'PulseCut kinetic headline'
+        || (el.vectorGraphic && !el.fullBleed)
+        || ((el.type === 'heading' || el.type === 'body')
+          && (el.text ?? '').trim().length > 0
+          && caption.trim().startsWith((el.text ?? '').replace(/…$/, '').trim().slice(0, 24)));
+      if (generic) el.hidden = true;
+    }
+    // Full-bleed framing: a gentle push-in only. The generic camera plan
+    // zooms hard enough to crop the illustration edges and word layers.
+    scene.cameraMotion = {
+      enabled: true,
+      from: { x: 50, y: 50, zoom: 1 },
+      to: { x: 50, y: 48, zoom: 1.045 },
+      easing: 'smooth', start: 0, end: 100,
+    };
+    scene.backgroundType = 'solid';
+    scene.backgroundColor = background;
+    scene.backgroundGradient = undefined;
+    scene.elements.push(...elements);
+    applied.push(`${tag}: sentence illustration "${family}" full-bleed ${aspectRatio} (${elements.length} layers) matching "${caption.slice(0, 48)}"`);
+    return;
+  }
   const vectorLayers = scene.elements.filter(e => e.vectorForge || e.vectorGraphic);
   const alreadyDrawn = vectorLayers.some(e => {
     const haystack = `${e.id} ${e.label}`.toLowerCase();
@@ -550,6 +596,7 @@ function applySceneTemplate(scene: Scene, ins: PulseEngineInstruction, applied: 
 export function applyPulseEngineDecisions(
   scenes: Scene[],
   captions?: readonly string[],
+  aspectRatio?: AspectRatio,
 ): PulseSceneApplyResult {
   const plan = planPulseEngineInstructions(captions ?? scenes.map(s => s.caption));
   const report = executePulseEnginePlan(plan, { scenes });
@@ -587,7 +634,7 @@ export function applyPulseEngineDecisions(
         applyCaption(scene, ins, applied, tag);
         break;
       case 'vector-forge':
-        applyVectorForge(scene, ins, caption, plan.decisions[ins.segmentIndex], applied, tag);
+        applyVectorForge(scene, ins, caption, plan.decisions[ins.segmentIndex], applied, tag, aspectRatio);
         break;
       case 'evidence':
         evidenceElement(scene, ins, applied, tag);
@@ -620,8 +667,10 @@ export function applyPulseEngineDecisions(
   // background ("still same"). Every built scene gets a designed
   // Vector Forge illustration unless it already carries one.
   out.forEach((scene, segmentIndex) => {
-    const hasIllustration = scene.elements.some(e =>
-      !e.hidden && (e.vectorForge || e.vectorGraphic || e.label.startsWith('Vector Forge /')));
+    const hasIllustration = aspectRatio
+      ? scene.elements.some(e => !e.hidden && e.fullBleed)
+      : scene.elements.some(e =>
+        !e.hidden && (e.vectorForge || e.vectorGraphic || e.label.startsWith('Vector Forge /')));
     if (hasIllustration) return;
     applyVectorForge(scene, {
       id: `seg${segmentIndex}:vector-forge-guarantee`,
@@ -634,7 +683,7 @@ export function applyPulseEngineDecisions(
     } as PulseEngineInstruction,
     captions?.[segmentIndex] ?? scene.caption,
     plan.decisions[segmentIndex], applied,
-    `scene ${segmentIndex + 1} (${scene.id})`);
+    `scene ${segmentIndex + 1} (${scene.id})`, aspectRatio);
   });
 
   return { scenes: out, plan, report, applied };

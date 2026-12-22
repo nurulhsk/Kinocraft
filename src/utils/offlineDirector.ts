@@ -1,4 +1,5 @@
-import type { CanvasElement, Scene, VoiceoverVisualStyle } from '../types/studio';
+import type { AspectRatio, CanvasElement, Scene, VoiceoverVisualStyle } from '../types/studio';
+import { sentenceIllustrationElements } from './sentenceIllustration';
 import type { SceneSegmentBlueprint } from './voiceoverEngine';
 import type { SmartDirectedScenePlan } from './smartDirectorEngine';
 import { autoScoreSceneFoley } from './kinetiFoley';
@@ -65,7 +66,7 @@ export function buildOfflinePlans(blueprints: readonly SceneSegmentBlueprint[], 
   });
 }
 
-export function compileOfflineScenes(blueprints: readonly SceneSegmentBlueprint[], plans: readonly SmartDirectedScenePlan[], style: VoiceoverVisualStyle, foley: boolean, options: { vectorForgeGraphics?: boolean } = {}): Scene[] {
+export function compileOfflineScenes(blueprints: readonly SceneSegmentBlueprint[], plans: readonly SmartDirectedScenePlan[], style: VoiceoverVisualStyle, foley: boolean, options: { vectorForgeGraphics?: boolean; aspectRatio?: AspectRatio } = {}): Scene[] {
   if (plans.length !== blueprints.length) throw new Error('Offline storyboard is out of sync.');
   const theme = themes[style];
   const uid = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
@@ -105,6 +106,16 @@ export function compileOfflineScenes(blueprints: readonly SceneSegmentBlueprint[
       // A caption naming a composable scene (multiple subjects, or a subject
       // in a setting/mood) is staged as background + composed subjects;
       // otherwise the single directed graphic below stands.
+      // Sentence-matched illustration fills the whole frame edge-to-edge
+      // in 16:9 and vertical alike (owner verdict 2026-12-22), no side
+      // box, no centred panel, no letterbox.
+      if (options.aspectRatio && options.vectorForgeGraphics) {
+        elements.forEach(el=>{el.hidden=true;});
+        const { elements: art, background } = sentenceIllustrationElements(plan.caption, i, id, elements.length, options.aspectRatio);
+        elements.push(...art);
+        const scene: Scene = {id,title:clip(plan.caption,45),duration:bp.durationSec,backgroundType:'solid',backgroundColor:background,transition:'cut',caption:bp.caption,elements};
+        return foley ? {...scene,elements:autoScoreSceneFoley(scene)} : scene;
+      }
       const sceneProduction = options.vectorForgeGraphics
         ? directPulseVectorScene({caption:plan.caption,durationSec:bp.durationSec,accentColor:theme.accent})
         : null;

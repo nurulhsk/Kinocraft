@@ -366,6 +366,48 @@ export function detectPausesAndBeats(
   return { pauses, beats };
 }
 
+/**
+ * Sentence-first scene units (owner verdict 2026-12-22): when a transcript
+ * is present, scenes follow the SENTENCES, not acoustic segments — one
+ * scene per sentence, with list/long sentences split at their commas so
+ * each spoken item ("clean energy", "clean technology", ...) gets its own
+ * matching scene, and a transformation ("an industrial corporation
+ * becomes a guardian of nature") split into subject scene + result scene.
+ * Acoustic pauses only TIME these units; they never invent or merge them.
+ */
+export function splitTranscriptIntoSceneUnits(transcript: string): string[] {
+  const cleaned = transcript.replace(/\s+/g, ' ').trim();
+  if (!cleaned) return [];
+  const sentences = cleaned
+    .split(/(?<=[.!?\u0964])\s+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const units: string[] = [];
+  const pushUnit = (raw: string) => {
+    const unit = raw.replace(/^[,;:\s]+|[,;:\s]+$/g, '').trim();
+    if (!unit) return;
+    // Transformation: subject scene, then result scene.
+    const m = unit.match(/^(.+?)\s+(?:becomes|became|turns into|turned into)\s+(.+)$/i);
+    if (m && m[1].split(/\s+/).length >= 3 && m[2].split(/\s+/).length >= 3) {
+      units.push(m[1].trim(), m[2].trim());
+      return;
+    }
+    units.push(unit);
+  };
+  for (const sentence of sentences) {
+    const clauses = sentence
+      .split(/(?<=[,;:])\s+/)
+      .map((c) => c.trim())
+      .filter(Boolean);
+    const listLike = clauses.length >= 3
+      || (clauses.length >= 2 && sentence.length > 58)
+      || (clauses.length >= 2 && clauses.every((c) => c.split(/\s+/).length <= 5));
+    if (listLike) clauses.forEach(pushUnit);
+    else pushUnit(sentence);
+  }
+  return units;
+}
+
 function splitScriptClauses(transcript: string): string[] {
   const cleaned = transcript.replace(/\s+/g, ' ').trim();
   if (!cleaned) return [];
@@ -639,6 +681,74 @@ export function analyzeVoiceoverToBlueprints(
   );
   const audioTopic = humanizeAudioTopic(settings.audioName);
 
+  // Sentence-first mode: a transcript decides WHAT the scenes are (one per
+  // sentence / list item); acoustic pauses only decide WHEN each starts.
+  // Manual cuts and timed subtitle cues keep their existing authority.
+  const sentenceUnits = !timedSpans && settings.transcript && !(settings.manualCutsSec?.length)
+    ? splitTranscriptIntoSceneUnits(settings.transcript)
+    : [];
+  const sentenceMode = sentenceUnits.length >= 2
+    && totalSec / sentenceUnits.length >= 0.55;
+  const sentenceCuts: { timeSec: number; pauseMs: number }[] = [];
+  if (sentenceMode) {
+    // Short list-item pauses (~150ms) matter here, below the cut threshold.
+    const finePauses = detectPausesAndBeats(
+      profile, Math.min(110, settings.minPauseMs), settings.beatSensitivity,
+    ).pauses;
+    const removedCuts = settings.removedCutsSec ?? [];
+    // Spoken weight: characters plus a per-unit breath allowance.
+    const weights = sentenceUnits.map((u) => u.replace(/\s/g, '').length + 7);
+    const totalWeight = weights.reduce((a, b) => a + b, 0);
+    const expected: number[] = [];
+    let cum = 0;
+    for (let i = 0; i < weights.length - 1; i++) {
+      cum += weights[i];
+      expected.push((cum / totalWeight) * totalSec);
+    }
+    // DP: choose one boundary per unit gap, preferring real pause
+    // midpoints near the expected position, monotonic with >=0.5s scenes.
+    interface Choice { timeSec: number; pauseMs: number; cost: number; prev: number }
+    let layer: Choice[] = [{ timeSec: 0, pauseMs: 0, cost: 0, prev: -1 }];
+    const layers: Choice[][] = [layer];
+    for (let i = 0; i < expected.length; i++) {
+      const exp = expected[i];
+      const options = new Map<number, number>();
+      options.set(Number(exp.toFixed(2)), 0);
+      for (const pause of finePauses) {
+        if (Math.abs(pause.midSec - exp) > 1.7) continue;
+        if (removedCuts.some((r) => Math.abs(r - pause.midSec) < 0.3)) continue;
+        options.set(pause.midSec, pause.durationMs);
+      }
+      const next: Choice[] = [];
+      for (const [timeSec, pauseMs] of options) {
+        if (timeSec < 0.5 || timeSec > totalSec - 0.5) continue;
+        let best: Choice | null = null;
+        layer.forEach((prevChoice, prevIndex) => {
+          if (timeSec - prevChoice.timeSec < 0.5) return;
+          const cost = prevChoice.cost + Math.abs(timeSec - exp)
+            + (pauseMs > 0 ? -0.35 : 0.45);
+          if (!best || cost < best.cost) {
+            best = { timeSec, pauseMs, cost, prev: prevIndex };
+          }
+        });
+        if (best) next.push(best);
+      }
+      layer = next.length ? next : [{
+        timeSec: Number(Math.min(totalSec - 0.5, Math.max(0.5, exp)).toFixed(2)),
+        pauseMs: 0, cost: 1e9, prev: 0,
+      }];
+      layers.push(layer);
+    }
+    let cursor = layer.reduce((bi, c, i) => (c.cost < layer[bi].cost ? i : bi), 0);
+    const chosen: { timeSec: number; pauseMs: number }[] = [];
+    for (let i = layers.length - 1; i >= 1; i--) {
+      const choice = layers[i][cursor];
+      chosen.unshift({ timeSec: choice.timeSec, pauseMs: choice.pauseMs });
+      cursor = Math.max(0, choice.prev);
+    }
+    sentenceCuts.push(...chosen);
+  }
+
   const minSegSec =
     settings.cutMode === 'beats' ? 1.15 : settings.cutMode === 'hybrid' ? 1.35 : 1.7;
   const maxSegSec =
@@ -712,7 +822,7 @@ export function analyzeVoiceoverToBlueprints(
   // Enforce maxSegSec: subdivide any overly long unbroken span at its strongest internal beat
   // Scales dynamically with totalSec so 10-minute, 30-minute, or hour-long videos segment smoothly.
   const maxSafetyLoops = Math.max(24, Math.ceil(totalSec / Math.max(1.5, maxSegSec)) * 2);
-  let changed = !timedSpans;
+  let changed = !timedSpans && !sentenceMode;
   let safetyLoops = 0;
   while (changed && safetyLoops < maxSafetyLoops) {
     changed = false;
@@ -749,9 +859,14 @@ export function analyzeVoiceoverToBlueprints(
   if (timedSpans) {
     selected.splice(0, selected.length, ...timedSpans.slice(1).map(s => ({timeSec: s.startSec, score: 2, reason: 'manual' as const, pauseMs: 0})));
   }
+  if (sentenceMode) {
+    selected.splice(0, selected.length, ...sentenceCuts.map(c => ({
+      timeSec: c.timeSec, score: 2, reason: 'pause' as const, pauseMs: c.pauseMs,
+    })));
+  }
   const cutTimesSec = selected.map((s) => s.timeSec);
   const boundaries = [0, ...cutTimesSec, totalSec];
-  const clauses = !timedSpans && settings.transcript ? splitScriptClauses(settings.transcript) : [];
+  const clauses = sentenceMode ? sentenceUnits : !timedSpans && settings.transcript ? splitScriptClauses(settings.transcript) : [];
 
   const rawSegments = boundaries.slice(0, -1).map((startSec, idx) => {
     const endSec = boundaries[idx + 1];
