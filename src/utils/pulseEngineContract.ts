@@ -23,6 +23,7 @@ import { planAutonomousCaptions, type CaptionSegmentPlan } from './captionIntell
 import { planAutonomousType, type TypeSegmentPlan } from './typeIntelligence';
 import { planAutonomousEvidence, type EvidenceSegmentPlan } from './evidenceIntelligence';
 import { planAutonomousDocumentary, type DocumentarySegmentPlan } from './documentaryIntelligence';
+import { planAutonomousSceneTemplate, type SceneTemplateSegmentPlan } from './sceneTemplateIntelligence';
 
 /**
  * PulseCut <-> engine communication contract (owner order, 2026-12-22):
@@ -171,6 +172,7 @@ export function planPulseEngineInstructions(
   const typePlan = planAutonomousType(decisions, brain.segments);
   const evidencePlan = planAutonomousEvidence(decisions, brain.segments);
   const documentaryPlan = planAutonomousDocumentary(decisions, brain.segments);
+  const sceneTemplatePlan = planAutonomousSceneTemplate(decisions, brain.segments);
   const instructions: PulseEngineInstruction[] = [];
   const add = (
     d: PulseSegmentDecision, engine: PulseEngineId,
@@ -204,14 +206,18 @@ export function planPulseEngineInstructions(
         { subjects: d.subjects, staging: d.staging, presentation: d.presentation === 'speech-bubble' ? 'scene' : d.presentation, template: d.template, contrastDirection: d.contrastDirection, semanticTokens: d.semanticTokens, variant: d.variant, motion: d.motion },
         `${d.subjects.length} concrete subject(s), ${d.arc}/${d.tone}: full staged scene`,
         [FLAT, NO_TEXT_IN_ART, 'layer by layer, every layer animatable']);
+      const sceneTemplate = sceneTemplatePlan.segments[d.index];
       add(d, 'scene-template', 'support', 40, 'template setting parts + beat accents',
-        { template: d.template, beatsSec: d.timing.visualBeatsSec, rhythm: d.rhythm },
+        { template: d.template, beatsSec: d.timing.visualBeatsSec, rhythm: d.rhythm, sceneTemplate, autonomous: true },
         'setting support and beat accents for the staged scene, not a second subject',
-        [FLAT, NO_TEXT_IN_ART], [`seg${d.index}:vector-forge`], [
+        [FLAT, NO_TEXT_IN_ART,
+         'autonomous template composition decided from subjects, tone and energy',
+         'setting support only, never a second subject; parts avoid caption band'],
+        [`seg${d.index}:${primary}`], [
           { id: 'scene-builder', intent: 'modular setting parts if template matches',
-            payload: { template: d.template }, constraints: [FLAT] },
+            payload: { template: d.template, sceneTemplate }, constraints: [FLAT] },
           { id: 'vector-motion', intent: 'animated vector accents on beats',
-            payload: { beatsSec: d.timing.visualBeatsSec, rhythm: d.rhythm },
+            payload: { beatsSec: d.timing.visualBeatsSec, rhythm: d.rhythm, sceneTemplate },
             constraints: [FLAT, NO_TEXT_IN_ART] },
         ]);
     } else if (primary === 'evidence') {
@@ -414,6 +420,11 @@ export function validatePulseEnginePlan(plan: PulseEnginePlan): string[] {
       const doc = ins.payload.documentary as DocumentarySegmentPlan | undefined;
       if (!doc) problems.push(`${ins.id}: documentary-studio missing decided documentary plan`);
     }
+    if (ins.engine === 'scene-template') {
+      if (!/autonomous template/.test(ins.constraints.join(' '))) problems.push(`${ins.id}: scene-template must carry the autonomous-template constraint`);
+      const st = ins.payload.sceneTemplate as SceneTemplateSegmentPlan | undefined;
+      if (!st || !Number.isFinite(st.partBudget)) problems.push(`${ins.id}: scene-template missing decided template plan`);
+    }
     if (ins.engine === 'chroma-craft' && !/autonomous/.test(ins.constraints.join(' '))) {
       problems.push(`${ins.id}: chroma-craft must carry the autonomous-grading constraint`);
     }
@@ -462,7 +473,8 @@ export const defaultPulseEngineExecutors: Record<PulseEngineId, PulseEngineExecu
     }
     const kind = SCENE_GRAPHICS[0]?.[0];
     const parts = kind ? defaultParts(kind) : [];
-    return `modular setting ready (${parts.length} parts) for template ${String(sub.payload.template)}`;
+    const st = (sub.payload.sceneTemplate ?? ins.payload.sceneTemplate) as SceneTemplateSegmentPlan | undefined;
+    return st ? `autonomous modular setting ready (${parts.length} parts, budget ${st.partBudget}, density ${st.density}) for template ${String(sub.payload.template)}` : `modular setting ready (${parts.length} parts) for template ${String(sub.payload.template)}`;
   },
   // Evidence: data and geo keep separate validators/parsers per
   // sub-module; neither ever invents numbers or places.
