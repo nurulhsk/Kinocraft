@@ -18,6 +18,7 @@ import { defaultDocumentary } from './documentaryStudio';
 import { analyzePulseScript, type PulseBrainPlan } from './pulseAdvancedDirector';
 import { planAutonomousAudioMix, type AudioSegmentMix } from './audioEngineIntelligence';
 import { planAutonomousMotion, type MotionSegmentPlan } from './motionForgeIntelligence';
+import { planAutonomousCamera, type CameraSegmentPlan } from './cameraIntelligence';
 
 /**
  * PulseCut <-> engine communication contract (owner order, 2026-12-22):
@@ -161,6 +162,7 @@ export function planPulseEngineInstructions(
   // level, manual override wins downstream).
   const audioPlan = planAutonomousAudioMix(decisions, brain.segments);
   const motionPlan = planAutonomousMotion(decisions, brain.segments, decisions.map(d => particleFor(d)));
+  const cameraPlan = planAutonomousCamera(decisions, brain.segments);
   const instructions: PulseEngineInstruction[] = [];
   const add = (
     d: PulseSegmentDecision, engine: PulseEngineId,
@@ -270,16 +272,20 @@ export function planPulseEngineInstructions(
        'motion-comfort caps: bounded overshoot and physics amplitude',
        'manual motion tracks always win'], [`seg${d.index}:${primary}`],
       motionSubTasks);
+    const camera = cameraPlan.segments[d.index];
     add(d, 'camera-motion', 'support', 45,
-      d.arc === 'turn' ? 'push-in on the turn' : 'gentle drift, subject stays framed',
-      { arc: d.arc, transition: d.transition, parallaxFactor: d.mode === 'scene' ? 1 : 0.4 },
+      `${camera.shotScale} ${camera.move}, subject stays framed`,
+      { arc: d.arc, transition: d.transition, parallaxFactor: camera.parallaxFactor, camera, autonomous: true },
       `camera serves ${d.arc} beat; depth by layering, never 3D modelling`,
-      ['flat layers only'], [`seg${d.index}:${primary}`], [
+      ['flat layers only',
+       'autonomous camera decided from arc, energy and subject count',
+       'subject framed above caption band; zoom travel capped',
+       'manual camera always wins'], [`seg${d.index}:${primary}`], [
         { id: 'camera-motion',
-          intent: d.arc === 'turn' ? 'push-in on the turn' : 'gentle drift, subject stays framed',
-          payload: { arc: d.arc, transition: d.transition }, constraints: [] },
+          intent: `${camera.shotScale} ${camera.move}`,
+          payload: { arc: d.arc, transition: d.transition, camera }, constraints: [] },
         { id: 'depth-motion', intent: 'parallax depth from layer order',
-          payload: { factor: d.mode === 'scene' ? 1 : 0.4 }, constraints: ['flat layers only'] },
+          payload: { factor: camera.parallaxFactor, camera }, constraints: ['flat layers only'] },
       ]);
     // ChromaCraft grades autonomously (owner: autonomous system,
     // DaVinci-style professional grading, manual = override only).
@@ -362,6 +368,11 @@ export function validatePulseEnginePlan(plan: PulseEnginePlan): string[] {
       if (!/autonomous motion/.test(ins.constraints.join(' '))) problems.push(`${ins.id}: motion-forge must carry the autonomous-motion constraint`);
       const m = ins.payload.motion as MotionSegmentPlan | undefined;
       if (!m || !Number.isFinite(m.entranceMs)) problems.push(`${ins.id}: motion-forge missing decided motion plan`);
+    }
+    if (ins.engine === 'camera-motion') {
+      if (!/autonomous camera/.test(ins.constraints.join(' '))) problems.push(`${ins.id}: camera-motion must carry the autonomous-camera constraint`);
+      const c = ins.payload.camera as CameraSegmentPlan | undefined;
+      if (!c || !Number.isFinite(c.toZoom)) problems.push(`${ins.id}: camera-motion missing decided camera plan`);
     }
     if (ins.engine === 'chroma-craft' && !/autonomous/.test(ins.constraints.join(' '))) {
       problems.push(`${ins.id}: chroma-craft must carry the autonomous-grading constraint`);
@@ -451,7 +462,8 @@ export const defaultPulseEngineExecutors: Record<PulseEngineId, PulseEngineExecu
     }
     const camera = { ...defaultCamera(), enabled: true };
     const pose = cameraAtTime(camera, 1, Math.max(1, ins.timing.endSec - ins.timing.startSec));
-    return `camera pose evaluated (zoom ${pose.zoom.toFixed(2)}) for ${String(sub.payload.arc)} beat`;
+    const cam = (sub.payload.camera ?? ins.payload.camera) as CameraSegmentPlan | undefined;
+    return cam ? `autonomous ${cam.shotScale} ${cam.move} zoom ${cam.fromZoom}->${cam.toZoom} target ${cam.targetX},${cam.targetY} (pose zoom ${pose.zoom.toFixed(2)})` : `camera pose evaluated (zoom ${pose.zoom.toFixed(2)}) for ${String(sub.payload.arc)} beat`;
   },
   'documentary-studio': (ins, _ctx, sub) => {
     if (sub.id === 'editorial-studio') {
