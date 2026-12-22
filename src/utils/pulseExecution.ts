@@ -10,7 +10,7 @@ import {orchestratePulse, type PulseStage} from './pulseOrchestration';
 import {applyPulseEngineDecisions} from './pulseSceneApply';
 import {decideAutonomousSequence, statsFromPalette} from './chromaAutonomous';
 /** Single entry point for generated scenes; manual editing never calls this. */
-export function executePulsePlan(args: Parameters<typeof directPulseLayers>, enableAutoFoley:boolean, qwenDirection?: readonly import('./qwenDirector').QwenSceneDirection[] | null) {
+export function executePulsePlan(args: Parameters<typeof directPulseLayers>, enableAutoFoley:boolean, localDirection?: readonly import('./localDirector').LocalSceneDirection[] | null) {
  const issues:PulseQualityIssue[]=[];const suppressed=new Set<string>();
  const stages:PulseStage[]=[
   {id:'visual-quality',after:[],run:s=>{const r=inspectPulseQuality(s);issues.push(...r.issues);return r.scenes;}},
@@ -26,7 +26,7 @@ export function executePulsePlan(args: Parameters<typeof directPulseLayers>, ena
  // grade = override) decisions to the generated scenes. Manual
  // editing / old projects never call this path, so their look and
  // layout cannot change.
- const applied=applyPulseEngineDecisions(scenes,undefined,args[4],qwenDirection);
+ const applied=applyPulseEngineDecisions(scenes,undefined,args[4],localDirection);
  const enginePlan=applied.plan;
  const engineReport=applied.report;
  // Kept for return-shape compatibility: the ChromaCraft autonomous
