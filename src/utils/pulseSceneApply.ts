@@ -86,6 +86,10 @@ const accentOf = (scene: Scene): string => {
 
 function applyCamera(scene: Scene, ins: PulseEngineInstruction, applied: string[], tag: string): void {
   if (scene.cameraMotion?.enabled) return; // manual camera wins
+  // Typographic motion graphics: camera locked, type moves — the
+  // camera-motion instruction must not add a whole-frame move on top
+  // of the typographic layout (it runs after the primary engine).
+  if (ins.payload.style === 'typographic') return;
   const cam = ins.payload.camera as CameraSegmentPlan | undefined;
   if (!cam || !Number.isFinite(cam.fromZoom) || !Number.isFinite(cam.toZoom)) return;
   // Restraint: default drift/hold is not an earned whole-frame move.
@@ -300,7 +304,7 @@ function applyVectorForge(
   if (aspectRatio
     && !scene.elements.some(e => e.fullBleed && !e.hidden)
     && scene.backgroundType !== 'image' && !scene.backgroundImage) {
-    const { family, elements, background, cameraMotion: storyCamera } = sentenceIllustrationElements(
+    const { family, elements, background, cameraMotion: storyCamera, enginePlan } = sentenceIllustrationElements(
       caption, ins.segmentIndex, prefix, 1, aspectRatio,
       { captions: allCaptions, index: ins.segmentIndex, visualHint: localDirection ? localVisualHint(localDirection) : undefined },
     );
@@ -327,15 +331,20 @@ function applyVectorForge(
     // camera authored by the user always wins.
     // local model direction, when the user enabled it, chooses the camera;
     // the ~1/3 budget pass below still restrains it. Manual wins.
+    // Typographic motion graphics: camera stays locked (type moves,
+    // camera does not) — a local-director move must not override the
+    // restraint; only a manual user camera wins.
     scene.cameraMotion = manualCamera
-      ?? (localDirection ? localCameraMotion(localDirection.camera) : storyCamera);
+      ?? (family.startsWith('typographic-')
+        ? undefined
+        : localDirection ? localCameraMotion(localDirection.camera) : storyCamera);
     if (storyCamera && storyCameraScenes) storyCameraScenes.add(ins.segmentIndex);
     if (localDirection) applied.push(`${tag}: ${directionSource} ${localDirection.intention}/${localDirection.emotion} "${localDirection.subject}" in ${localDirection.setting}, camera ${localDirection.camera}`);
     scene.backgroundType = 'solid';
     scene.backgroundColor = background;
     scene.backgroundGradient = undefined;
     scene.elements.push(...elements);
-    applied.push(`${tag}: sentence illustration "${family}" full-bleed ${aspectRatio} (${elements.length} layers) matching "${caption.slice(0, 48)}"`);
+    applied.push(`${tag}: sentence illustration "${family}" full-bleed ${aspectRatio} (${elements.length} layers) matching "${caption.slice(0, 48)}"${enginePlan ? ` — engines: ${enginePlan.engines.map(e => `${e.engine} (${e.role})`).join('; ')}` : ''}`);
     return;
   }
   const vectorLayers = scene.elements.filter(e => e.vectorForge || e.vectorGraphic);

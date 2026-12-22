@@ -4,6 +4,10 @@ import { generalComposition, matchGeneral } from './sentenceGeneral';
 import { analyzeIntention, type IntentionContext } from './sentenceIntention';
 import { analyzeWorld, worldComposition } from './sentenceWorld';
 import { analyzeStoryMotion, applyStoryMotion, cameraMotionFor } from './storyMotion';
+import {
+  analyzeTypographicScript, typographicElements,
+  type TypographicSceneEnginePlan,
+} from './typographicStyle';
 import type { CameraMotion } from './cameraMotion';
 export { analyzeIntention };
 export { analyzeWorld, qcWorldJourney } from './sentenceWorld';
@@ -1543,7 +1547,7 @@ export function sentenceIllustrationElements(
   baseZIndex: number,
   aspectRatio: '9:16' | '16:9' | '1:1' | '4:5' = '9:16',
   ctx: IntentionContext = {},
-): { family: string; elements: CanvasElement[]; background: string; signature: string; intention: string; cameraMotion?: CameraMotion; world?: string } {
+): { family: string; elements: CanvasElement[]; background: string; signature: string; intention: string; cameraMotion?: CameraMotion; world?: string; enginePlan?: TypographicSceneEnginePlan } {
   const specific = sentenceIllustrationFamily(caption);
   const landscape = aspectRatio === '16:9';
   // Generality (owner verdict 2026-12-22): the seeded landscape/city/
@@ -1577,6 +1581,38 @@ export function sentenceIllustrationElements(
   // deep/dark/pressure/silence modify the world. Detection is strict
   // so money/climate/clean scripts are never hijacked.
   const captions = ctx.captions?.length ? [...ctx.captions] : [caption];
+  // Style follows the script (owner 2026-12-22): tech/news/product/
+  // launch/comparison/pricing/benchmark scripts are vertical
+  // typographic motion graphics (bold headlines, pattern backgrounds,
+  // pill badges, icon/list builds, split comparison, counting bar
+  // chart, pricing cards, gauge, ≠ scene, karaoke captions), not
+  // illustrations. Detection is whole-script and strict, so
+  // illustration/world scripts below are untouched. Typographic
+  // elements carry their own pop/slide/stagger motion: the generic
+  // story-motion/parallax pass must NOT be applied (parallax scale
+  // would break the type layout) and the camera stays locked —
+  // motion comes from the elements, never a whole-frame move.
+  if (captions.length >= 3) {
+    const typo = analyzeTypographicScript(captions);
+    if (typo.enabled) {
+      const t = typographicElements(
+        caption, sceneIndex, idPrefix, baseZIndex, aspectRatio,
+        { captions, index: ctx.index ?? sceneIndex },
+      );
+      return {
+        family: t.family.startsWith('typographic-') ? t.family : `typographic-${t.family}`,
+        elements: t.elements,
+        background: t.background,
+        signature: t.signature,
+        intention: intention.intention,
+        cameraMotion: undefined,
+        world: undefined,
+        // PulseCut directs all engines together in this style; surface
+        // which engine did what so the apply report can state it.
+        enginePlan: t.enginePlan,
+      };
+    }
+  }
   const world = captions.length >= 3 ? analyzeWorld(captions) : null;
   if (world?.world) {
     const w = worldComposition(caption, ctx.index ?? sceneIndex, landscape, captions);
