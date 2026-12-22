@@ -51,11 +51,12 @@ test('PulseCut decisions actually land on scenes built from a 4-line script', ()
     assert.equal(scene.duration, input[i].duration);
     assert.equal(scene.caption, input[i].caption);
     assert.deepEqual(scene.captionWindow, input[i].captionWindow);
-    // Camera + grade decided and applied everywhere.
-    assert.equal(scene.cameraMotion?.enabled, true, `scene ${i + 1} camera`);
-    assert.equal(scene.cameraMotion?.easing, 'smooth');
-    assert.ok(Number.isFinite(scene.cameraMotion?.from.zoom));
-    assert.ok(Number.isFinite(scene.cameraMotion?.to.zoom));
+    // Camera restraint: locked unless earned within budget; grade everywhere.
+    if (scene.cameraMotion) {
+      assert.equal(scene.cameraMotion.easing, 'smooth');
+      assert.ok(Number.isFinite(scene.cameraMotion.from.zoom));
+      assert.ok(Number.isFinite(scene.cameraMotion.to.zoom));
+    }
     assert.ok(scene.colorGrade, `scene ${i + 1} grade`);
     // Unique element ids after insertions.
     assert.equal(new Set(scene.elements.map(e => e.id)).size, scene.elements.length);
@@ -137,7 +138,7 @@ test('manual overrides win over PulseCut decisions', () => {
   assert.equal(scenes[0].elements.find(e => e.id === 'scene-1-heading')?.animation, 'none');
   assert.deepEqual(scenes[1].colorGrade, manualGrade);
   // ...while untouched scenes still receive their decisions.
-  assert.equal(scenes[2].cameraMotion?.enabled, true);
+  assert.ok(scenes.filter((sc) => sc.cameraMotion?.enabled).length <= 2, 'camera budget across video');
   assert.ok(scenes[2].colorGrade);
 });
 
@@ -179,7 +180,7 @@ test('audio-built scenes with no detected subject still get a new illustration e
   scenes.forEach((scene, i) => {
     const vector = scene.elements.filter(e => !e.hidden && e.label.startsWith('Vector Forge /'));
     assert.ok(vector.length >= 4, `scene ${i + 1} vector layers ${vector.length}`);
-    assert.equal(scene.cameraMotion?.enabled, true, `scene ${i + 1} camera`);
+    assert.ok(!scene.cameraMotion || scene.cameraMotion.enabled, `scene ${i + 1} camera locked or earned`);
     assert.ok(scene.colorGrade, `scene ${i + 1} grade`);
     // Generic pattern fallback hidden, not deleted.
     assert.equal(scene.elements.find(e => e.id === `audio-${i + 1}-icon`)?.hidden, true);

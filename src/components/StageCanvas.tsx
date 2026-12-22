@@ -593,7 +593,7 @@ export function StageCanvas({
                   }
                 : {}),
               ...sceneTransitionStyle,
-              willChange: evaluated ? 'transform, filter' : undefined,
+              willChange: evaluated && sceneTransitionStyle.transform ? 'transform' : undefined,
               contain: 'paint',
               filter: [sceneTransitionStyle.filter, grade === "none" ? undefined : grade].filter(Boolean).join(" ") || undefined,
             }}
@@ -681,7 +681,6 @@ export function StageCanvas({
                       opacity: anim.opacity,
                       filter: anim.blurPx > 0.2 ? `blur(${anim.blurPx.toFixed(1)}px)` : undefined,
                       transform: `${evaluated ? `translate3d(${pose.x*stageWidthPx/100}px, ${pose.y*stageHeightPx/100}px, 0) ` : ''}${layerTransform(el, pose.x, pose.y)} translate3d(${anim.translateX}px, ${anim.translateY}px, 0) rotate(${rot}deg) scale(${anim.scale * pose.scale})`,
-                      willChange: evaluated ? 'transform, opacity' : undefined,
                       backfaceVisibility: 'hidden',
                       touchAction: 'none',
                     }}
