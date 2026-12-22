@@ -1,6 +1,24 @@
 import { blob, eye, grad, ground, limb, mix, spark, tube } from './vectorBuilderKit';
 import type { Builder, DrawingLike, Parts } from './vectorBuilderKit';
 import { PenBuilder, alignShapes, ellipseNodes, roundedRectNodes, swatchHarmony, transformNodes, widthProfileOutline } from './vectorIllustratorControls';
+import {
+  elephantBlanketPaths, elephantBodyWrinklePaths, elephantEarPaths,
+  elephantEyePaths, elephantLegWrinklePaths, elephantTailTuftPaths,
+  elephantToenailPaths, elephantTrunkRingPaths,
+} from './vectorElephantDetail';
+import type { VectorPath } from './vectorForge';
+
+/** Emit designed-detail paths through the drawing, renamed into the
+ * part contract (Head/Body/Leg/Blanket/Tail) with stable ids. */
+function emitDetail(d: DrawingLike, paths: VectorPath[], part: string, idPrefix: string) {
+  paths.forEach((path, i) => {
+    const label = path.name.replace(/^Elephant detail \/ /, '');
+    const renamed = { ...path, name: `${part} / ${label}`, pathId: `${idPrefix}-${i}` };
+    if (d.addPath) d.addPath(renamed);
+    else if (renamed.closed) d.path(renamed.pathId, renamed.name, renamed.nodes, renamed.fill);
+    else d.stroke(renamed.pathId, renamed.name, renamed.nodes, renamed.stroke, renamed.width);
+  });
+}
 
 /** Phase 5 animal families for the Vector Forge offline planner. Each builder
  * emits a rich, layered, scene-like illustration (body mass with facet and
@@ -38,7 +56,8 @@ function elephant(d: DrawingLike): Parts {
   const harmony = swatchHarmony('#5d6a9c', 'complementary');
   const [hide, far, deep, panel] = ['#7f8ab5', '#626b8f', '#454e6e', '#6d779e'];
   const rose = '#c48f83', roseDeep = '#a96f66', ivory = '#f3ead8', gold = '#e3b45e';
-  const blanket = mix(a.base, '#17403c', .42), blanketDark = mix(a.dark, '#0f2e2c', .45);
+  const blanket = mix(a.base, '#1d5a52', .30), blanketDark = mix(a.dark, '#123c36', .35);
+  const wrinkleTone = mix(deep, hide, .45);
   const grass = '#5f7a4a', grassDeep = '#47603a', earth = '#c2a06b';
   void harmony;
   // Meadow: matched rolling ground curves (same language as scene hills).
@@ -54,9 +73,8 @@ function elephant(d: DrawingLike): Parts {
   // Tail: width-profile curve with designed tuft.
   d.path('tail', 'Tail / tail',
     widthProfileOutline([[228, 440], [196, 570], [192, 696]], [30, 24, 18]), deep);
-  d.path('tail-tuft', 'Tail / tuft', new PenBuilder()
-    .moveTo(192, 688).curveTo(216, 736, [214, 712]).curveTo(196, 788, [210, 762])
-    .curveTo(172, 742, [180, 766]).curveTo(192, 688, [172, 714]).close(), '#333d4f');
+  emitDetail(d, elephantTailTuftPaths([192, 696], 72,
+    { tailTuft: '#454e6e', tailTuftDeep: '#333d4f' }), 'Tail', 'tail-tuft');
   // Body: pen construction — arched back flowing into chest, tucked belly,
   // rump curve echoing the shoulder. Silhouette first, minimal anchors.
   d.path('body', 'Body / flank', new PenBuilder()
@@ -77,99 +95,74 @@ function elephant(d: DrawingLike): Parts {
   d.path('shoulder-panel', 'Body / shoulder panel', new PenBuilder()
     .moveTo(598, 392).curveTo(706, 440, [656, 398]).curveTo(712, 606, [728, 520])
     .curveTo(612, 596, [664, 630]).curveTo(598, 392, [578, 492]).close(), panel);
-  [[318, 500, 448, 478], [600, 486, 688, 468]].forEach(([x1, y1, x2, y2], i) =>
-    d.stroke(`wrinkle-${i}`, `Body / flank wrinkle ${i + 1}`,
-      [{ x: x1, y: y1, out: [(x1 + x2) / 2, y1 + 26] }, { x: x2, y: y2 }], deep, 7));
-  // Blanket: top edge follows the back curve; patterned textile detail.
-  d.path('blanket', 'Blanket / saddle blanket', new PenBuilder()
-    .moveTo(372, 366).curveTo(556, 358, [464, 350]).curveTo(584, 522, [578, 438])
-    .curveTo(392, 532, [488, 548]).curveTo(372, 362, [360, 448]).close(), blanket);
-  d.path('blanket-band', 'Blanket / border band', new PenBuilder()
-    .moveTo(382, 482).curveTo(584, 474, [484, 500]).curveTo(584, 522, [586, 498])
-    .curveTo(392, 532, [488, 548]).curveTo(382, 482, [384, 508]).close(), blanketDark);
-  [430, 486, 542].forEach((x, i) =>
-    d.poly(`blanket-diamond-${i}`, `Blanket / diamond ${i + 1}`,
-      [[x, 376], [x + 29, 414], [x, 452], [x - 29, 414]], gold));
-  d.poly('blanket-fringe', 'Blanket / fringe',
-    [[396, 532], [416, 532], [406, 568], [436, 536], [456, 536], [446, 572], [476, 540],
-     [496, 540], [486, 574], [516, 540], [536, 538], [526, 572], [554, 534], [574, 530],
-     [564, 564], [582, 524], [500, 548], [424, 544]], gold);
-  d.stroke('blanket-trim', 'Blanket / trim',
-    [{ x: 380, y: 374, out: [472, 352] }, { x: 576, y: 368 }], gold, 8);
+  emitDetail(d, elephantBodyWrinklePaths(
+    { x: 232, y: 292, width: 654, height: 586 },
+    { hideDeep: wrinkleTone }).filter((_, i) => i === 3 || i === 4 || i === 6),
+    'Body', 'body-wrinkle');
+  // Blanket: designed textile — sagging top follows the back, motif
+  // rows ride the drape, fringe rooted on the hem curve.
+  emitDetail(d, elephantBlanketPaths(
+    { x: 366, y: 344, width: 224, height: 196 },
+    { blanket, blanketDark, blanketAccent: gold }),
+    'Blanket', 'blanket-detail');
   // Near legs: width-profile columns with a gentle knee curve; feet aligned
   // on one baseline, toenails as matched ellipses.
   d.path('leg-near-back', 'Leg / near back',
     widthProfileOutline([[306, 576], [296, 712], [302, 848]], [128, 112, 104]), hide);
   d.path('leg-near-front', 'Leg / near front',
     widthProfileOutline([[616, 576], [624, 712], [618, 848]], [128, 112, 104]), hide);
-  [[252, 706, 354, 698], [564, 706, 666, 698]].forEach(([x1, y1, x2, y2], i) =>
-    d.stroke(`leg-band-${i}`, `Leg / wrinkle band ${i + 1}`,
-      [{ x: x1, y: y1, out: [(x1 + x2) / 2, y1 + 15] }, { x: x2, y: y2 }], deep, 7));
+  emitDetail(d, elephantLegWrinklePaths(
+    { x: 242, y: 576, width: 124, height: 302 }, { hideDeep: wrinkleTone }).slice(1, 3),
+    'Leg', 'leg-wrinkle-back');
+  emitDetail(d, elephantLegWrinklePaths(
+    { x: 554, y: 576, width: 124, height: 302 }, { hideDeep: wrinkleTone }).slice(1, 3),
+    'Leg', 'leg-wrinkle-front');
   const feet = alignShapes([
     roundedRectNodes(242, 834, 124, 44, 18), roundedRectNodes(554, 834, 124, 44, 18),
   ], 'bottom');
   d.path('foot-back', 'Leg / back foot', feet[0], panel);
   d.path('foot-front', 'Leg / front foot', feet[1], panel);
-  [[278, 854], [322, 854], [590, 854], [634, 854]].forEach(([x, y], i) =>
-    d.path(`toenail-${i}`, `Leg / toenail ${i + 1}`, ellipseNodes(x, y, 15, 10), ivory));
+  emitDetail(d, elephantToenailPaths(
+    { x: 242, y: 834, width: 124, height: 44 }, { ivory }), 'Leg', 'toenail-back');
+  emitDetail(d, elephantToenailPaths(
+    { x: 554, y: 834, width: 124, height: 44 }, { ivory }), 'Leg', 'toenail-front');
   // Head: domed skull pen curve continuing the back line; cheek panel echo.
   d.path('head', 'Head / skull', new PenBuilder()
     .moveTo(672, 500).curveTo(748, 314, [684, 392]).curveTo(876, 402, [818, 308])
     .curveTo(828, 588, [886, 492]).curveTo(690, 584, [762, 604])
     .curveTo(672, 500, [672, 548]).close(), hide);
-  d.path('cheek-panel', 'Head / cheek panel', new PenBuilder()
-    .moveTo(712, 512).curveTo(812, 500, [758, 484]).curveTo(798, 590, [838, 542])
-    .curveTo(712, 572, [756, 596]).curveTo(712, 512, [700, 544]).close(), panel);
   // Tusk: tapered pen shape emerging under the cheek, matched to trunk base.
   d.path('tusk', 'Head / tusk', new PenBuilder()
     .moveTo(792, 552).curveTo(896, 646, [848, 584]).curveTo(872, 664, [902, 660])
     .curveTo(784, 584, [826, 618]).curveTo(792, 552, [784, 568]).close(), ivory);
-  // Ear: scalloped fan whose outer curve echoes the skull dome; inner ear
-  // is the SAME shape transformed (scale about ear centre) — matched parts.
-  const ear = new PenBuilder()
-    .moveTo(736, 340).curveTo(588, 392, [660, 322]).curveTo(578, 540, [554, 462])
-    .curveTo(662, 640, [600, 618]).curveTo(738, 536, [720, 606])
-    .curveTo(752, 414, [750, 476]).curveTo(736, 332, [748, 374]).close();
-  d.path('ear', 'Head / ear', ear, panel);
-  const innerEar = transformNodes(ear, { scaleX: 0.72, scaleY: 0.78, anchor: [662, 486] });
-  d.path('inner-ear', 'Head / inner ear', innerEar, rose);
-  [[636, 452], [652, 526]].forEach(([x, y], i) =>
-    d.stroke(`ear-arc-${i}`, `Head / ear pattern arc ${i + 1}`,
-      [{ x: x - 34, y: y - 26, out: [x + 6, y - 42] }, { x: x + 30, y: y + 22 }], roseDeep, 7));
-  [[682, 432], [664, 504]].forEach(([x, y], i) =>
-    d.path(`ear-dot-${i}`, `Head / ear pattern dot ${i + 1}`, ellipseNodes(x, y, 8, 8), gold));
-  // Eye: almond ellipse, lid and brow strokes matched to head curve.
-  d.path('eye', 'Head / eye', ellipseNodes(782, 442, 18, 14), '#26303f');
-  d.path('eye-light', 'Head / eye light', ellipseNodes(788, 437, 5, 5), '#ffffff');
-  d.stroke('eyelid', 'Head / eyelid', [{ x: 760, y: 448, out: [784, 428] }, { x: 808, y: 446 }], deep, 7);
-  d.stroke('brow', 'Head / brow ridge', [{ x: 746, y: 414, out: [784, 398] }, { x: 820, y: 412 }], deep, 8);
-  d.stroke('mouth', 'Head / mouth line', [{ x: 788, y: 576, out: [820, 590] }, { x: 848, y: 582 }], deep, 7);
+  // Ear: proportioned fan (0.46 of body height, was swallowing the
+  // blanket), inner ear the same outline offset toward the root,
+  // fold creases radiating from the root — matched parts.
+  emitDetail(d, elephantEarPaths(
+    { x: 232, y: 292, width: 654, height: 586 },
+    { hide, hidePanel: panel, hideDeep: deep, innerEar: rose, innerEarDeep: roseDeep }),
+    'Head', 'ear-detail');
+  // Eye with intent: almond, iris toward facing, lid, brow, lashes.
+  emitDetail(d, elephantEyePaths([782, 442], 34,
+    { hideDeep: deep, eye: '#3a2f28' }), 'Head', 'eye-detail');
+  d.stroke('mouth', 'Head / mouth line', [{ x: 752, y: 588, out: [776, 600] }, { x: 806, y: 594 }], wrinkleTone, 6);
   // Trunk: width-profile outline — strong base tapering to a curled tip,
   // ring bands across it, nostril matched to tip.
   d.path('trunk', 'Head / trunk', widthProfileOutline(
     [[852, 452], [884, 556], [886, 662], [846, 748], [778, 788], [742, 776]],
     [94, 86, 70, 56, 44, 38]), hide);
-  [[864, 582, 908, 568], [868, 676, 906, 660], [830, 750, 864, 726]].forEach(([x1, y1, x2, y2], i) =>
-    d.stroke(`trunk-ring-${i}`, `Head / trunk ring ${i + 1}`, [{ x: x1, y: y1 }, { x: x2, y: y2 }], deep, 8));
+  emitDetail(d, elephantTrunkRingPaths(
+    [[852, 452], [884, 556], [886, 662], [846, 748], [778, 788], [742, 776]],
+    [94, 86, 70, 56, 44, 38], { hideDeep: wrinkleTone }, { count: 5 }),
+    'Head', 'trunk-ring');
   d.path('trunk-tip', 'Head / trunk tip', ellipseNodes(742, 772, 30, 25), panel);
   d.path('trunk-nostril', 'Head / trunk nostril', ellipseNodes(744, 774, 10, 7), deep);
-  // Foreground: solid grass blades in ground tones, one flat flower, stones.
-  [[150, 918, 1], [880, 912, 1.05]].forEach(([x, y, s], t) =>
-    [-1, 0, 1].forEach((k, i) => d.poly(`grass-${t}-${i}`, `Meadow / grass blade ${t * 3 + i + 1}`,
-      [[x + k * 16 * s - 8 * s, y], [x + k * 34 * s, y - (78 - Math.abs(k) * 20) * s], [x + k * 16 * s + 8 * s, y]],
-      i === 1 ? grassDeep : grass)));
-  [0, 72, 144, 216, 288].forEach((deg, i) => {
-    const r = deg * Math.PI / 180;
-    d.path(`flower-0-petal-${i}`, `Meadow / flower 1 petal ${i + 1}`,
-      ellipseNodes(756 + Math.cos(r) * 17, 892 + Math.sin(r) * 17, 13, 13), '#e5b7c8');
-  });
-  d.path('flower-0-centre', 'Meadow / flower 1 centre', ellipseNodes(756, 892, 10, 10), gold);
   d.path('stone-1', 'Meadow / stone 1', ellipseNodes(128, 884, 34, 16), '#9aa3ad');
   d.path('stone-2', 'Meadow / stone 2', ellipseNodes(872, 878, 28, 14), '#8b95a1');
   return [
     { name: 'Body', minPaths: 5, minSpan: 420 }, { name: 'Head', minPaths: 14, minSpan: 260 },
     { name: 'Leg', minPaths: 12, minSpan: 300 }, { name: 'Tail', minPaths: 2, minSpan: 300 },
-    { name: 'Blanket', minPaths: 7, minSpan: 180 }, { name: 'Meadow', minPaths: 12, minSpan: 700 },
+    { name: 'Blanket', minPaths: 7, minSpan: 180 }, { name: 'Meadow', minPaths: 3, minSpan: 700 },
   ];
 }
 function giraffe(d: DrawingLike): Parts {

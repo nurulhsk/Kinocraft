@@ -16,6 +16,8 @@ export interface DrawingLike {
   poly(id: string, name: string, points: [number, number][], fill: string, style?: Partial<Paint>): void;
   stroke(id: string, name: string, nodes: VectorNode[], color: string, width: number): void;
   shadow(x: number, y: number, w: number, h: number): void;
+  /** Add a fully-formed path (designed-family builders). Optional for test doubles. */
+  addPath?(path: VectorPath): void;
 }
 export type Parts = VectorGenerationContract['parts'];
 export type Builder = (d: DrawingLike) => Parts;
