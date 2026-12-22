@@ -151,3 +151,40 @@ test('captions argument drives planning; empty input is a no-op', () => {
   assert.deepEqual(empty.scenes, []);
   assert.deepEqual(empty.applied, []);
 });
+
+test('audio-built scenes with no detected subject still get a new illustration each', () => {
+  // Regression: audio flow (directPulseLayers -> apply) left generic /
+  // unsupported-subject / empty Whisper segments as a lone AssetVault
+  // icon on the same background, because the plan primary was
+  // asset-vault and carried no vector-forge instruction at all.
+  const captions = [
+    'This is the story of a small village',
+    'पक्षी हरे जंगल के ऊपर उड़ रहा है',
+    'Then everything began to change slowly',
+    '',
+  ];
+  const input: Scene[] = captions.map((caption, i) => ({
+    id: `audio-${i + 1}`, title: caption.slice(0, 40), duration: 4,
+    backgroundType: 'solid' as const, backgroundColor: '#14241D',
+    transition: 'cut' as const, caption,
+    elements: [{
+      id: `audio-${i + 1}-icon`, type: 'pattern-visual' as const,
+      label: 'AssetVault · Neural Constellation · Dawn Horizon',
+      x: 20, y: 20, width: 60, height: 50, color: '#B6DCA0', fontSize: 30,
+      opacity: 1, animation: 'fade' as const, easing: 'ease-out' as const,
+      animDuration: 0.35, delay: 0, zIndex: 1,
+    }],
+  }));
+  const { scenes } = applyPulseEngineDecisions(input);
+  scenes.forEach((scene, i) => {
+    const vector = scene.elements.filter(e => !e.hidden && e.label.startsWith('Vector Forge /'));
+    assert.ok(vector.length >= 4, `scene ${i + 1} vector layers ${vector.length}`);
+    assert.equal(scene.cameraMotion?.enabled, true, `scene ${i + 1} camera`);
+    assert.ok(scene.colorGrade, `scene ${i + 1} grade`);
+    // Generic pattern fallback hidden, not deleted.
+    assert.equal(scene.elements.find(e => e.id === `audio-${i + 1}-icon`)?.hidden, true);
+  });
+  // Consecutive scenes are visibly different illustrations.
+  const signatures = scenes.map(s => s.elements.filter(e => e.label.startsWith('Vector Forge /')).map(e => e.label).join('|'));
+  assert.equal(new Set(signatures).size, signatures.length);
+});

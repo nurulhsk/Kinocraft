@@ -273,7 +273,11 @@ function applyVectorForge(
   applied: string[], tag: string,
 ): void {
   const subjects = stringList(ins.payload.subjects);
-  if (!subjects.length) return;
+  // No detected subject (generic narration, unsupported named subject,
+  // empty Whisper segment) must not leave the audio scene as a lone
+  // generic AssetVault icon on the same background — that is exactly
+  // the "still same" audio flow. Fall through to a designed setting
+  // scene below so every built scene gets a new illustration.
   const prefix = `${scene.id}-pulse-vf-${ins.segmentIndex}`;
   if (scene.elements.some(e => e.id.startsWith(prefix))) return; // already applied
   const vectorLayers = scene.elements.filter(e => e.vectorForge || e.vectorGraphic);
@@ -326,7 +330,32 @@ function applyVectorForge(
       }
     }
   } catch {
-    return; // producer declined / failed: preserve existing, never substitute
+    elements = []; // producer declined: designed setting fallback below
+  }
+  if (!elements.length) {
+    // Designed setting fallback, rotated by segment so consecutive
+    // audio scenes are visibly different. The setting is editorial
+    // background only — no narration fact is invented, and any named
+    // subject the planner cannot draw stays present via its existing
+    // AssetVault layer on top.
+    const SETTINGS = [
+      'a village at sunrise with green fields',
+      'a forest beside a river',
+      'a city in the evening',
+      'a farm field under blue sky',
+      'the sea coast at sunset',
+      'a house and tree in the village at dawn',
+    ];
+    try {
+      const production = directPulseVectorScene({
+        ...request,
+        caption: SETTINGS[Math.abs(ins.segmentIndex) % SETTINGS.length],
+      });
+      if (production) {
+        elements = pulseVectorSceneElements(production, { ...CAPTION_SAFE_BOX }, prefix, 1);
+        drawn = production.subjects.map(s => s.subject);
+      }
+    } catch { /* keep existing scene untouched */ }
   }
   if (!elements.length) return;
   // New flat illustration sits behind existing text: shift existing layers
@@ -345,6 +374,9 @@ function applyVectorForge(
     // not deleted, so they remain editable in the layer list.
     for (const el of scene.elements) {
       if (/^(Illustration stage|Color accent|Character ·|Subject ·)/.test(el.label)) el.hidden = true;
+      // Generic abstract pattern fallback from layer direction: the new
+      // designed illustration replaces it visually (hidden, not deleted).
+      if (el.type === 'pattern-visual' && el.label.startsWith('AssetVault · ')) el.hidden = true;
     }
   }
   scene.elements.push(...elements);
@@ -581,6 +613,29 @@ export function applyPulseEngineDecisions(
         break;
     }
   }
+
+  // Guarantee pass: when the plan's primary is asset-vault / evidence /
+  // type-motion there is no vector-forge instruction at all, so an
+  // audio-built scene stayed a lone generic icon on the same
+  // background ("still same"). Every built scene gets a designed
+  // Vector Forge illustration unless it already carries one.
+  out.forEach((scene, segmentIndex) => {
+    const hasIllustration = scene.elements.some(e =>
+      !e.hidden && (e.vectorForge || e.vectorGraphic || e.label.startsWith('Vector Forge /')));
+    if (hasIllustration) return;
+    applyVectorForge(scene, {
+      id: `seg${segmentIndex}:vector-forge-guarantee`,
+      engine: 'vector-forge', segmentIndex, role: 'support', priority: 30,
+      timing: { startSec: 0, endSec: scene.duration, beatsSec: [] },
+      intent: 'designed setting illustration for every built scene',
+      payload: { subjects: [] }, constraints: [], dependsOn: [],
+      fallback: 'preserve-existing', reason: 'no vector-forge instruction in plan',
+      subTasks: [],
+    } as PulseEngineInstruction,
+    captions?.[segmentIndex] ?? scene.caption,
+    plan.decisions[segmentIndex], applied,
+    `scene ${segmentIndex + 1} (${scene.id})`);
+  });
 
   return { scenes: out, plan, report, applied };
 }
