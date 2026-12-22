@@ -3,6 +3,10 @@ import { HEROES_A } from './sentenceHeroesA';
 import { HEROES_B } from './sentenceHeroesB';
 import { HEROES_C } from './sentenceHeroesC';
 import type { VectorPath } from './vectorForge';
+import { analyzeIntention, type IntentionContext, type SentenceIntention } from './sentenceIntention';
+
+export { analyzeIntention };
+export type { SentenceIntention, IntentionContext };
 
 /**
  * General sentence illustration engine (owner verdict 2026-12-22):
@@ -30,7 +34,7 @@ type Rule = [hero: string, setting: Setting, rx: RegExp, weight: number];
 
 const R: Rule[] = [
   // money / business / economy
-  ['money-coins', 'stage', /\b(money|rupee|rupees|dollar|dollars|cash|coin|coins|wealth|rich|poor|poverty|income|salary|wage|wages|debt|loan|price|cost|expensive|cheap|pay|paid|payment|earn|earns|earned|savings|save money)\b/i, 3],
+  ['money-coins', 'stage', /\b(money|rupee|rupees|dollar|dollars|cash|coin|coins|wealth|rich|poor|poverty|income|salary|wage|wages|debt|loan|price|cost|expensive|cheap|pay|paid|payment|earn|earns|earned|savings|save money|saving|borrow\w*|grocer\w*|leak\w*|subscription\w*|charges|orders|rent|fees|spent|spending|budget|fortune|bill|bills|account empties)\b/i, 3],
   ['bank', 'city', /\b(bank|banks|banking|account|deposit|interest rate|central bank)\b/i, 4],
   ['chart-growth', 'stage', /\b(grow|grows|growth|rise|rises|rising|rose|increase|increases|increased|surge|boom|profit|profits|revenue|sales|market|markets|stock|stocks|share|shares|invest|investment|economy|economic|gdp|inflation|percent|percentage|million|billion|trillion)\b/i, 3],
   ['chart-fall', 'stage', /\b(fall|falls|falling|fell|drop|drops|dropped|decline|declines|crash|crisis|recession|loss|losses|collapse|collapsed|shrink|unemployment|jobless)\b/i, 3],
@@ -43,7 +47,7 @@ const R: Rule[] = [
   ['justice-scales', 'interior', /\b(court|judge|justice|law|laws|legal|trial|verdict|guilty|innocent|rights|freedom|equality|protest|protests)\b/i, 3],
   ['soldier-shield', 'field', /\b(war|wars|army|soldier|soldiers|battle|attack|attacks|weapon|weapons|military|defence|defense|enemy|fight|fighting|conflict|violence|killed|border)\b/i, 3],
   ['monument-history', 'meadow', /\b(history|historical|ancient|century|centuries|ruins|monument|heritage|civilization|civilisation|independence|freedom fighter|old times|past|years ago)\b/i, 3],
-  ['clock-time', 'stage', /\b(time|hour|hours|minute|minutes|day|days|night|morning|evening|year|years|wait|waiting|late|early|deadline|moment|moments|slowly|quickly|suddenly|finally|began|begin|begins|started|start)\b/i, 1],
+  ['clock-time', 'stage', /\b(clock|hour|hours|minute|minutes|wait|waiting|deadline)\b/i, 2],
   ['key-lock', 'stage', /\b(secret|secrets|hidden|lock|locked|unlock|key|keys|password|privacy|private|safe|safety|secure|security|closed|open the door)\b/i, 3],
   ['map-globe', 'stage', /\b(world|globe|global|country|countries|nation|nations|map|maps|international|across|everywhere|earth|planet)\b/i, 2],
   ['bridge', 'ocean', /\b(bridge|connect|connects|connected|connection|link|links|between|across the river|join|joined|together)\b/i, 2],
@@ -55,7 +59,7 @@ const R: Rule[] = [
   ['microscope', 'interior', /\b(microscope|bacteria|virus|viruses|cell|cells|lab|laboratory|experiment|experiments|research|scientist|scientists|science|scientific)\b/i, 3],
   ['dna', 'stage', /\b(dna|gene|genes|genetic|genetics|heredity|evolution|species|organism|biology)\b/i, 4],
   ['robot-ai', 'interior', /\b(robot|robots|artificial intelligence|ai|machine learning|algorithm|algorithms|automation|chatbot|neural)\b/i, 4],
-  ['smartphone', 'stage', /\b(phone|phones|smartphone|mobile|app|apps|social media|instagram|youtube|whatsapp|message|messages|call|calls|screen|screens)\b/i, 3],
+  ['smartphone', 'stage', /\b(phone|phones|smartphone|mobile|app|apps|social media|instagram|youtube|whatsapp|message|messages|screen|screens|feed|recommendation|tap|clips|watching|creators|outrage|video|videos)\b/i, 3],
   ['computer', 'interior', /\b(computer|computers|laptop|software|internet|online|website|data|digital|technology|technologies|code|coding|program|programming)\b/i, 3],
   ['satellite', 'space', /\b(satellite|satellites|gps|signal from space|weather satellite)\b/i, 4],
   ['lightbulb-idea', 'stage', /\b(idea|ideas|invent|invented|invention|innovation|innovative|imagine|imagination|think|thinking|thought|thoughts|mind|brain|learn|learned|understand|understood|realise|realize|realised)\b/i, 2],
@@ -68,6 +72,8 @@ const R: Rule[] = [
   ['brain-mind', 'stage', /\b(brain|mental|memory|memories|remember|remembered|forget|forgot|dream|dreams|sleep|sleeping|conscious|psychology|emotion|emotions|feel|feels|feeling|feelings)\b/i, 2],
   // nature / ocean / climate / agriculture / animals
   ['ocean-wave', 'ocean', /\b(ocean|oceans|sea|seas|wave|waves|tide|tides|coast|coastal|beach|shore|island|islands)\b/i, 3],
+  ['ocean-wave', 'ocean', /\b(mangrove\w*|embankment|coastal|shore|sea rises|forest standing in the water)\b/i, 5],
+  ['village-home', 'meadow', /\b(pond|ponds|ghat|tubewell\w*|bathing steps)\b/i, 5],
   ['ship-boat', 'ocean', /\b(ship|ships|boat|boats|sail|sailing|voyage|port|harbour|harbor|fisherman|fishermen|fishing)\b/i, 3],
   ['fish', 'ocean', /\b(fish|fishes|underwater|coral|reef|marine|whale|shark|dolphin)\b/i, 4],
   ['elephant', 'meadow', /\b(elephant|elephants|wildlife|wild animal|jungle|safari|tiger|lion|leopard|rhino)\b/i, 3],
@@ -75,12 +81,12 @@ const R: Rule[] = [
   ['bird', 'meadow', /\b(bird|birds|fly|flies|flying|wings|feather|feathers|nest|pigeon|parrot|crow|eagle|owl)\b/i, 3],
   ['farm-crop', 'field', /\b(farm|farms|farmer|farmers|crop|crops|field|fields|harvest|rice|wheat|grain|grains|seed|seeds|soil|agriculture|grow food|plant|plants|planted)\b/i, 3],
   ['tractor', 'field', /\b(tractor|tractors|plough|plow|machinery in the field)\b/i, 4],
-  ['storm-rain', 'meadow', /\b(rain|rains|raining|storm|storms|flood|floods|monsoon|cloud|clouds|thunder|lightning|cyclone|drought|weather|climate|temperature|heatwave)\b/i, 3],
+  ['storm-rain', 'meadow', /\b(rain|rains|raining|storm|storms|flood|floods|flooded|monsoon|cloud|clouds|thunder|lightning|cyclone\w*|drought|weather|climate|temperature|heatwave|waves slow)\b/i, 3],
   ['sun-heat', 'meadow', /\b(sun|sunlight|sunrise|sunset|hot|heat|summer|warm|warming|global warming|solar)\b/i, 2],
-  ['water-drop', 'stage', /\b(water|river|rivers|lake|lakes|pond|drink|drinking|thirst|well|wells|groundwater|dam|dams|irrigation)\b/i, 3],
+  ['water-drop', 'stage', /\b(water|river|rivers|lake|lakes|pond|ponds|drink|drinking|thirst|well|wells|groundwater|dam|dams|irrigation|mangrove\w*|roots|embankment|ghat|tubewell\w*|silt|granary|monsoon stored|fetch water)\b/i, 3],
   ['fire-flame', 'night', /\b(fire|fires|flame|flames|burn|burns|burning|burnt|smoke|ashes|forest fire|wildfire)\b/i, 3],
   // place / home / city / transport / food / people
-  ['village-home', 'meadow', /\b(village|villages|home|homes|house|houses|hut|huts|courtyard|neighbour|neighbours|neighbor|neighbors|community|family home)\b/i, 2],
+  ['village-home', 'meadow', /\b(village|villages|home|homes|house|houses|hut|huts|courtyard|neighbour|neighbours|neighbor|neighbors|community|family home|coastal village|bedrooms|grain stores)\b/i, 2],
   ['family-home', 'interior', /\b(family|families|mother|father|parents|parent|daughter|son|children|child|baby|babies|husband|wife|marriage|married|wedding|grandmother|grandfather)\b/i, 3],
   ['child-play', 'meadow', /\b(play|playing|played|game|games|toy|toys|childhood|kids|kid|schoolboy|schoolgirl)\b/i, 3],
   ['city-towers', 'city', /\b(city|cities|urban|town|towns|street|streets|building|buildings|skyline|apartment|apartments|traffic|metro)\b/i, 3],
@@ -95,16 +101,31 @@ const PEOPLE_RX = /\b(he|she|they|we|i|people|man|woman|men|women|children|child
 
 /** Meaning match: weighted subject/verb/object patterns; ties broken by
  *  earliest strong pattern. Score 0 = no semantic hero found. */
-export function matchGeneral(caption: string): GeneralMatch {
-  const text = caption.trim();
+const POLYSEMY: [RegExp, string][] = [
+  [/\briver bank\b/gi, 'river shore'], [/\bfilm star\b/gi, 'actor'],
+  [/\bcall it\b/gi, 'name it'], [/\bsun rose\b/gi, 'sunrise'],
+  [/\btrain (your|the|a) mind\b/gi, 'teach mind'],
+  [/\bheart of (our|the|her|his) home\b/gi, 'centre of home'],
+  [/\bheart sank\b/gi, 'grief sorrow'], [/\bwave of anger\b/gi, 'crowd anger'],
+  [/\bdrowned in debt\b/gi, 'debt burden'], [/\bthrough the roof\b/gi, 'very high'],
+  [/\bmarket is a jungle\b/gi, 'market danger'],
+  [/\bbridge between\b/gi, 'connection between'],
+];
+export function matchGeneral(caption: string, contextText = ''): GeneralMatch {
+  let text = caption.trim();
+  for (const [rx, rep] of POLYSEMY) text = text.replace(rx, rep);
+  // Whole-script context at low weight: pronouns/references inherit the
+  // previous sentence's subject instead of falling to an abstract motif.
+  const context = contextText.trim();
   const scores = new Map<string, { score: number; setting: Setting; first: number }>();
   R.forEach(([hero, setting, rx, w], i) => {
     // Count distinct keyword hits: "signed a deal with a partner" is a
     // stronger handshake signal than one stray keyword.
-    const hits = text.match(new RegExp(rx.source, 'gi'))?.length ?? 0;
+    const hits = new Set((text.match(new RegExp(rx.source, 'gi')) ?? []).map(h => h.toLowerCase())).size;
     if (!hits) return;
     const cur = scores.get(hero) ?? { score: 0, setting, first: i };
     cur.score += w + Math.min(2, hits - 1) * 2;
+    if (context && rx.test(context)) cur.score += 1;
     scores.set(hero, cur);
   });
   // Verb+object boosts: direction of change beats the noun alone.
@@ -327,6 +348,7 @@ function abstractHero(d: D, motif: string, pal: typeof PALETTES[number]): Vector
 }
 
 export interface GeneralPlan {
+  intention: SentenceIntention;
   family: string;
   hero: string | null;
   setting: Setting;
@@ -345,8 +367,15 @@ function hash(s: string): number {
 /** Structural plan for one sentence. Layout/variant rotate with scene
  *  index so consecutive scenes differ in structure even when the same
  *  family repeats; palette rotation alone never counts. */
-export function planGeneral(caption: string, sceneIndex: number): GeneralPlan {
-  const m = matchGeneral(caption);
+export function planGeneral(caption: string, sceneIndex: number, ctx: IntentionContext = {}): GeneralPlan {
+  const intention = analyzeIntention(caption, { captions: ctx.captions, index: ctx.index ?? sceneIndex });
+  // Hero from the clause the sentence lands on, in script context —
+  // never the negated span, discarded contrast side, or metaphor vehicle.
+  let m = matchGeneral(intention.focusText, intention.contextText);
+  if (intention.contextText) { // pronoun/fragment/weak focus inherits subject
+    const cm = matchGeneral(intention.contextText);
+    if (!m.hero || cm.score > m.score + 2) m = cm;
+  }
   const h = hash(caption.trim().toLowerCase());
   const layout = (h + sceneIndex) % 4;
   const variant = (Math.floor(h / 7) + sceneIndex) % 3;
@@ -354,8 +383,9 @@ export function planGeneral(caption: string, sceneIndex: number): GeneralPlan {
   const family = m.hero ?? `abstract-${ABSTRACT_MOTIFS[(h + sceneIndex) % ABSTRACT_MOTIFS.length]}`;
   const setting: Setting = m.hero ? m.setting : (['meadow', 'stage', 'night', 'field'] as Setting[])[(h + sceneIndex) % 4];
   return {
+    intention,
     family, hero: m.hero, setting, layout, variant, palette,
-    signature: `${family}|${setting}|L${layout}|V${variant}`,
+    signature: `${family}|${setting}|L${layout}|V${variant}|${intention.intention}`,
   };
 }
 
@@ -375,9 +405,9 @@ export function qcConsecutiveStructure(captions: string[]): { index: number; sig
   return violations;
 }
 
-export function generalComposition(caption: string, sceneIndex: number, landscape: boolean): { family: string; composition: Composition; signature: string } {
-  const plan = planGeneral(caption, sceneIndex);
-  const m = matchGeneral(caption);
+export function generalComposition(caption: string, sceneIndex: number, landscape: boolean, ctx: IntentionContext = {}): { family: string; composition: Composition; signature: string } {
+  const plan = planGeneral(caption, sceneIndex, ctx);
+  const m = matchGeneral(plan.intention.focusText, plan.intention.contextText);
   const d = new D(landscape);
   const pal = PALETTES[plan.palette];
   const seed = (hash(caption) % 89) + sceneIndex * 3;
@@ -406,11 +436,77 @@ export function generalComposition(caption: string, sceneIndex: number, landscap
       support.push(...d.person('Witness two', 0.85, 0.94, 0.32, '#8a5a3b', '#7a3b4f', '#5d2c3c'));
     }
   }
+  // Intention composition: the frame argues what the sentence does.
+  const inten = plan.intention;
+  const relationPaths: VectorPath[] = [];
+  const overlayPaths: VectorPath[] = [];
+  let heroDelay = 0.16;
+  if ((inten.intention === 'contrast' || inten.intention === 'cause' || inten.intention === 'question')
+    && inten.otherText) {
+    // Two-hero relation: other side left/smaller, focus right/larger,
+    // divider for contrast, arrow for cause, inquiry dots for question.
+    const other = matchGeneral(inten.otherText, inten.contextText);
+    if (other.hero && HEROES[other.hero]) {
+      relationPaths.push(...HEROES[other.hero](d, 0.24, 0.9, landscape ? 0.42 : 0.3, (plan.variant + 1) % 3));
+    }
+    if (inten.intention === 'contrast') {
+      relationPaths.push(d.rect('Contrast divider', 0.492, 0.08, 0.016, 0.8, 0.008, '#ffffff'));
+      relationPaths.push(d.ellipse('Contrast badge', 0.5, 0.16, 0.045, 0.045, pal.accent));
+    } else if (inten.intention === 'cause') {
+      relationPaths.push(d.line('Cause arrow shaft', [[0.38, 0.52], [0.56, 0.52]], pal.accent, 0.014));
+      relationPaths.push(d.poly('Cause arrow head', [[0.56, 0.46], [0.63, 0.52], [0.56, 0.58]], pal.accent));
+    } else {
+      [0.42, 0.5, 0.58].forEach((x, i) =>
+        overlayPaths.push(d.ellipse(`Inquiry dot ${i}`, x, 0.14 + i * 0.02, 0.016, 0.016, pal.accent)));
+    }
+    // Shift focus hero right so both sides read.
+    if (plan.hero && HEROES[plan.hero]) {
+      heroPaths.length = 0;
+      heroPaths.push(...HEROES[plan.hero](d, 0.72, 0.92, landscape ? 0.56 : 0.38, plan.variant));
+    }
+  }
+  if (inten.intention === 'warning') {
+    // Danger framing: warning triangle, amber/red frame — future risk.
+    overlayPaths.push(d.poly('Warning triangle', [[0.86, 0.06], [0.95, 0.22], [0.77, 0.22]], '#f2c14e', '#a03d3d', 0.008));
+    overlayPaths.push(d.rect('Warning bar', 0.852, 0.12, 0.016, 0.055, 0.006, '#a03d3d'));
+    overlayPaths.push(d.ellipse('Warning dot', 0.86, 0.195, 0.01, 0.01, '#a03d3d'));
+    overlayPaths.push(d.rect('Danger frame top', 0, 0, 1, 0.025, 0, '#a03d3d'));
+  } else if (inten.intention === 'negation') {
+    // Crossed badge for the denied span; affirmed hero stays present.
+    overlayPaths.push(d.ellipse('Negation ring', 0.88, 0.14, 0.055, 0.055, 'none', '#a03d3d', 0.012));
+    overlayPaths.push(d.line('Negation slash', [[0.845, 0.185], [0.915, 0.095]], '#a03d3d', 0.012));
+  } else if (inten.intention === 'reveal') {
+    heroDelay = 0.42; // hero arrives late — unveiling
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      overlayPaths.push(d.line(`Reveal ray ${i}`,
+        [[0.5 + Math.cos(a) * 0.2, 0.42 + Math.sin(a) * 0.2],
+         [0.5 + Math.cos(a) * 0.3, 0.42 + Math.sin(a) * 0.3]], '#ffd968', 0.01));
+    }
+    overlayPaths.push(d.poly('Reveal curtain left', [[0, 0], [0.14, 0], [0.08, 1], [0, 1]], pal.ground));
+    overlayPaths.push(d.poly('Reveal curtain right', [[1, 0], [0.86, 0], [0.92, 1], [1, 1]], pal.ground));
+  } else if (inten.intention === 'metaphor') {
+    // Symbolic ring isolates the subject-as-symbol on its stage.
+    overlayPaths.push(d.ellipse('Metaphor ring', 0.5, 0.44, 0.34, 0.34, 'none', pal.accent, 0.01));
+    overlayPaths.push(d.sparkle('Metaphor sparkle', 0.8, 0.16, 0.035, pal.accent));
+    overlayPaths.push(d.sparkle('Metaphor sparkle two', 0.2, 0.22, 0.025, '#ffd968'));
+  } else if (inten.intention === 'conclusion') {
+    heroDelay = 0.34;
+    overlayPaths.push(d.ellipse('Conclusion sun', 0.5, 0.16, 0.07, 0.07, '#ffd968'));
+    overlayPaths.push(d.sparkle('Conclusion sparkle', 0.5, 0.16, 0.11, pal.accent));
+    overlayPaths.push(d.rect('Conclusion step', 0.3, 0.93, 0.4, 0.04, 0.01, pal.ground));
+  } else if (inten.intention === 'question') {
+    [0.42, 0.5, 0.58].forEach((x, i) =>
+      overlayPaths.push(d.ellipse(`Inquiry dot ${i}`, x, 0.14 + i * 0.02, 0.016, 0.016, pal.accent)));
+  }
   const rawLayers = [
     L('Setting background', back, 'fade', 0),
     L('Setting midground', mid, 'slide-up', 0.08),
-    L(`Hero ${plan.family}`, heroPaths, 'zoom-in', 0.16, 'pulse'),
+    ...(relationPaths.length ? [L(`Relation ${inten.intention}`, relationPaths, 'slide-left' as const, 0.12)] : []),
+    L(`Hero ${plan.family}`, heroPaths, inten.intention === 'warning' ? 'slide-down' : 'zoom-in', heroDelay,
+      inten.intention === 'warning' ? 'heartbeat' : 'pulse'),
     L('Foreground and people', [...front, ...support], 'slide-up', 0.28),
+    ...(overlayPaths.length ? [L(`Intention ${inten.intention}`, overlayPaths, 'pop' as const, heroDelay + 0.08)] : []),
   ];
   // No near-empty layers: enrich thin layers with setting detail so
   // every animated layer carries real structure.
