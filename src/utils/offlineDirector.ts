@@ -111,9 +111,9 @@ export function compileOfflineScenes(blueprints: readonly SceneSegmentBlueprint[
       // box, no centred panel, no letterbox.
       if (options.aspectRatio && options.vectorForgeGraphics) {
         elements.forEach(el=>{el.hidden=true;});
-        const { elements: art, background } = sentenceIllustrationElements(plan.caption, i, id, elements.length, options.aspectRatio, { captions: plans.map(p2 => p2.caption), index: i });
+        const { elements: art, background, cameraMotion } = sentenceIllustrationElements(plan.caption, i, id, elements.length, options.aspectRatio, { captions: plans.map(p2 => p2.caption), index: i });
         elements.push(...art);
-        const scene: Scene = {id,title:clip(plan.caption,45),duration:bp.durationSec,backgroundType:'solid',backgroundColor:background,transition:'cut',caption:bp.caption,elements};
+        const scene: Scene = {id,title:clip(plan.caption,45),duration:bp.durationSec,backgroundType:'solid',backgroundColor:background,transition:'cut',caption:bp.caption,elements,...(cameraMotion?{cameraMotion}:{})};
         return foley ? {...scene,elements:autoScoreSceneFoley(scene)} : scene;
       }
       const sceneProduction = options.vectorForgeGraphics
