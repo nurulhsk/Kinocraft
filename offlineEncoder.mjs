@@ -28,6 +28,27 @@ export async function selectMp4Encoder(settings, enabled=process.env.KINOCRAFT_H
   }
   return software;
 }
+// Detect a PNG or JPEG frame and its dimensions from the header bytes.
+export function parseFrameHeader(bytes) {
+  if(!Buffer.isBuffer(bytes)||bytes.length<24) return null;
+  if(bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])))
+    return {format:'png',width:bytes.readUInt32BE(16),height:bytes.readUInt32BE(20)};
+  if(bytes[0]===0xff&&bytes[1]===0xd8){
+    let offset=2;
+    while(offset+9<bytes.length){
+      if(bytes[offset]!==0xff) return null;
+      let marker=bytes[offset+1];
+      while(marker===0xff){offset++;marker=bytes[offset+1];}
+      if(marker===0xd9||marker===0x01||(marker>=0xd0&&marker<=0xd8)){offset+=2;continue;}
+      const length=bytes.readUInt16BE(offset+2);
+      if(length<2||offset+2+length>bytes.length) return null;
+      if(marker===0xc0||marker===0xc1||marker===0xc2)
+        return {format:'jpeg',width:bytes.readUInt16BE(offset+7),height:bytes.readUInt16BE(offset+5)};
+      offset+=2+length;
+    }
+  }
+  return null;
+}
 export class OfflineEncoder {
   static async create(settings) {
     const s = validateSettings(settings);
@@ -41,6 +62,7 @@ export class OfflineEncoder {
   }
   constructor(settings,dir) {
     this.settings=settings; this.dir=dir; this.output=join(dir,`video.${settings.format}`); this.count=0; this.audioReady=!settings.audio; this.busy=false; this.closed=false; this.stderr=''; this.audioSamples=0; this.probeAbort=new AbortController();
+    this.queue=[]; this.queuedBytes=0; this.adding=false; this.writing=false; this.writerError=null; this.waiters=[]; this.frameFormat=null;
   }
   async setAudio(bytes) {
     if (this.closed || this.child || !this.settings.audio || this.audioReady || this.busy || this.audioSamples) throw new Error('Unexpected audio upload');
@@ -69,12 +91,14 @@ export class OfflineEncoder {
     if (!this.audioReady || this.closed) throw new Error('Export session not ready');
     if (this.child) return;
     const s=this.settings;
-    const args=['-hide_banner','-loglevel','error','-xerror','-y','-f','image2pipe','-framerate',String(s.fps),'-c:v','png','-i','pipe:0'];
+    const args=['-hide_banner','-loglevel','error','-xerror','-y','-f','image2pipe','-framerate',String(s.fps),'-c:v',this.frameFormat==='jpeg'?'mjpeg':'png','-i','pipe:0'];
     if(s.audio) args.push('-i',join(this.dir,'audio.wav'));
     args.push('-map','0:v:0'); if(s.audio) args.push('-map','1:a:0');
     if(s.format==='mp4') args.push(...(this.mp4EncoderArgs??['-c:v','libx264','-preset','veryfast','-crf','18']),'-pix_fmt','yuv420p','-movflags','+faststart',...(s.audio?['-c:a','aac','-b:a','192k']:[]));
     else args.push('-c:v','libvpx-vp9','-deadline','good','-cpu-used','4','-crf','24','-b:v','0','-pix_fmt','yuv420p',...(s.audio?['-c:a','libopus','-b:a','160k']:[]));
-    args.push('-vf',`scale=${s.width}:${s.height}:flags=lanczos`,'-r',String(s.fps),'-t',String(s.frames/s.fps),this.output);
+    // Frames are validated at exactly the output dimensions before queueing,
+    // so no scale filter pass is needed here.
+    args.push('-r',String(s.fps),'-t',String(s.frames/s.fps),this.output);
     const child=spawn(process.env.KINOCRAFT_FFMPEG || 'ffmpeg',args,{windowsHide:true,stdio:['pipe','ignore','pipe']}); this.child=child;
     child.stderr.on('data',b=>{this.stderr=(this.stderr+b.toString()).slice(-8000)});
     child.stdin.on('error',()=>{});
@@ -83,27 +107,62 @@ export class OfflineEncoder {
       child.once('close',code=>code===0?resolve():reject(new Error(`FFmpeg failed (${code}): ${this.stderr}`)));
     }); this.done.catch(()=>{});
   }
-  async addFrame(index,bytes) {
-    if(this.closed || this.busy || index!==this.count || index>=this.settings.frames) throw new Error('Unexpected frame sequence');
-    if(!Buffer.isBuffer(bytes)||bytes.length<24||!bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))||bytes.readUInt32BE(16)!==this.settings.width||bytes.readUInt32BE(20)!==this.settings.height) throw new Error('Invalid PNG frame dimensions');
-    this.busy=true;
+  // Frames are queued (bounded) and written to FFmpeg by a background pump,
+  // so Chromium capture of the next frames overlaps FFmpeg consuming and
+  // encoding the previous ones instead of blocking on the pipe each frame.
+  notifyWaiters() { const waiters=this.waiters; this.waiters=[]; for(const resolve of waiters) resolve(); }
+  waitForChange() { return new Promise(resolve=>this.waiters.push(resolve)); }
+  async pump() {
+    if(this.writing) return;
+    this.writing=true;
     try {
-      this.start();
-      await new Promise((resolve,reject)=>{
-        const child=this.child;
-        const cleanup=()=>{child.off('error',onError);child.off('close',onClose);};
-        const onError=e=>{cleanup();reject(e);};
-        const onClose=()=>onError(new Error(`FFmpeg stopped: ${this.stderr}`));
-        child.once('error',onError);child.once('close',onClose);
-        if(child.exitCode!==null || child.stdin.destroyed){onClose();return;}
-        child.stdin.write(bytes,e=>{cleanup();e?reject(e):resolve();});
-      });
-      this.count++;
-    } finally {this.busy=false;}
+      while(this.queue.length && !this.closed && !this.writerError) {
+        const bytes=this.queue[0];
+        await new Promise((resolve,reject)=>{
+          const child=this.child;
+          const cleanup=()=>{child.off('error',onError);child.off('close',onClose);};
+          const onError=e=>{cleanup();reject(e);};
+          const onClose=()=>onError(new Error(`FFmpeg stopped: ${this.stderr}`));
+          child.once('error',onError);child.once('close',onClose);
+          if(child.exitCode!==null || child.stdin.destroyed){onClose();return;}
+          child.stdin.write(bytes,e=>{cleanup();e?reject(e):resolve();});
+        });
+        this.queue.shift(); this.queuedBytes-=bytes.length; this.notifyWaiters();
+      }
+    } catch(e) {
+      if(!this.closed && !this.writerError) this.writerError=e;
+      this.queue=[]; this.queuedBytes=0; this.notifyWaiters();
+    } finally { this.writing=false; this.notifyWaiters(); }
+  }
+  async addFrame(index,bytes) {
+    if(this.closed || this.adding || index!==this.count || index>=this.settings.frames) throw new Error('Unexpected frame sequence');
+    const header=parseFrameHeader(bytes);
+    if(!header||header.width!==this.settings.width||header.height!==this.settings.height) throw new Error('Invalid frame dimensions');
+    // The first frame locks the pipe codec for the whole session (checkpoint
+    // replays keep their original format; see layout renderer selection).
+    if(this.frameFormat&&header.format!==this.frameFormat) throw new Error('Mixed frame formats in one export');
+    if(this.writerError) throw this.writerError;
+    const locking=!this.frameFormat;
+    this.frameFormat??=header.format;
+    try{this.start();}catch(e){if(locking)this.frameFormat=null;throw e;}
+    this.adding=true;
+    try {
+      // Backpressure: at most 8 frames / 64MiB waiting for FFmpeg.
+      while(this.queue.length>=8 || (this.queue.length>0 && this.queuedBytes+bytes.length>64*1024*1024)) {
+        await this.waitForChange();
+        if(this.closed) throw new Error('Unexpected frame sequence');
+        if(this.writerError) throw this.writerError;
+      }
+      this.queue.push(bytes); this.queuedBytes+=bytes.length; this.count++;
+      void this.pump();
+    } finally { this.adding=false; }
   }
   async finish() {
-    if(this.closed || this.busy || this.count!==this.settings.frames) throw new Error('Incomplete export');
+    if(this.closed || this.adding || this.count!==this.settings.frames) throw new Error('Incomplete export');
     this.busy=true;
+    while((this.queue.length || this.writing) && !this.writerError && !this.closed) await this.waitForChange();
+    if(this.writerError) throw this.writerError;
+    if(this.closed) throw new Error('Incomplete export');
     this.child.stdin.end(); await this.done;
     if (!(await stat(this.output)).size) throw new Error('FFmpeg produced an empty file');
     const {stdout} = await run(process.env.KINOCRAFT_FFPROBE || 'ffprobe', ['-v','error','-count_packets','-show_streams','-show_format','-of','json',this.output], {windowsHide:true,timeout:600000,maxBuffer:1024*1024,signal:this.probeAbort.signal});
@@ -117,6 +176,7 @@ export class OfflineEncoder {
   }
   async disposeResources() {
     this.closed=true; this.probeAbort.abort();
+    this.queue=[]; this.queuedBytes=0; this.notifyWaiters();
     if(this.child){this.child.stdin.destroy(); if(this.child.exitCode===null)this.child.kill(); await this.done.catch(()=>{});}
     await rm(this.dir,{recursive:true,force:true,maxRetries:3,retryDelay:100});
   }

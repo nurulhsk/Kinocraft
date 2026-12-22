@@ -38,3 +38,22 @@ test('concurrent cancellation shares cleanup completion and removes temporary fi
  const j=await OfflineEncoder.create({width:720,height:720,fps:30,frames:30,format:'mp4',audio:false});
  try{await j.addFrame(0,png('blue'));const a=j.dispose(),b=j.dispose();assert.equal(a,b);await Promise.all([a,b]);await assert.rejects(stat(j.dir),{code:'ENOENT'});await assert.rejects(j.addFrame(1,png('blue')),/sequence/);}finally{await j.dispose();}
 });
+
+test('queued frames stay bounded and finish drains them in order',async()=>{
+ const job=await OfflineEncoder.create({width:720,height:720,fps:30,frames:24,format:'mp4',audio:false});
+ try{const a=png('red'),b=png('blue');
+  for(let i=0;i<24;i++){await job.addFrame(i,i<12?a:b);assert.ok(job.queue.length<=8,'queue bound');assert.equal(job.count,i+1);}
+  const p=probe(await job.finish());assert.equal(Number(p.streams.find(s=>s.codec_type==='video').nb_read_frames),24);
+ }finally{await job.dispose();}
+});
+
+test('JPEG frames encode and mixed formats are rejected',async()=>{
+ const jpeg=color=>execFileSync('ffmpeg',['-v','error','-f','lavfi','-i',`color=c=${color}:s=720x720`,'-frames:v','1','-threads','1','-f','image2pipe','-c:v','mjpeg','-q:v','2','pipe:1']);
+ const job=await OfflineEncoder.create({width:720,height:720,fps:30,frames:24,format:'mp4',audio:false});
+ try{const a=jpeg('red'),b=jpeg('blue');
+  await job.addFrame(0,a);assert.equal(job.frameFormat,'jpeg');
+  await assert.rejects(job.addFrame(1,png('red')),/Mixed frame formats/);
+  for(let i=1;i<24;i++)await job.addFrame(i,i<12?a:b);
+  const p=probe(await job.finish());assert.equal(Number(p.streams.find(s=>s.codec_type==='video').nb_read_frames),24);
+ }finally{await job.dispose();}
+});

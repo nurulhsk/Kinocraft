@@ -348,7 +348,7 @@ export function ExportModal({
               <option value="legacy">Browser WebM (real-time; may differ visually)</option>
             </select>
             {cloudFrontend && <div className="space-y-1 text-xs text-[#CBD5E1]"><p>Online mode: browser WebM export is available. MP4 and shared-layout export require a hosted rendering editor.</p>{hostedEditorUrl&&<p><a href={hostedEditorUrl} target="_blank" rel="noopener noreferrer" className="underline text-[#FF946E]">Open private rendering editor</a> · Download a project backup here and restore it there; browser storage is separate.</p>}</div>}
-            {engine !== 'legacy' && <p className="text-xs text-[#9AA3B2] mt-1">Uses the Edit Layout renderer for every frame. Requires Chromium (npm run install:renderer), FFmpeg and FFprobe. Up to 30 minutes.</p>}
+            {engine !== 'legacy' && <p className="text-xs text-[#9AA3B2] mt-1">Uses the Edit Layout renderer for every frame, rendered in parallel. Requires Chromium (npm run install:renderer), FFmpeg and FFprobe. Videos up to 30 minutes long.</p>}
           </div>
           {engine !== 'legacy' && <label className="flex gap-2 text-xs text-[#CBD5E1]"><input type="checkbox" checked={repairGeneratedColors} disabled={rendering||downloading} onChange={e=>{if(operationLock.current)return;invalidateResult();setRepairGeneratedColors(e.target.checked);}}/> Experimental export-only repair of generated text colors (up to 8 scenes; editor unchanged)</label>}
           {/* Social Post Caption Builder */}
