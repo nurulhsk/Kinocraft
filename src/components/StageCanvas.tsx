@@ -359,7 +359,7 @@ export function StageCanvas({
 
   const camera = evaluated && scene.cameraMotion?.enabled ? cameraAtTime(scene.cameraMotion, sceneLocalTime, scene.duration) : undefined;
   const grade = evaluated ? gradeFilter(effectiveGrade(project.colorGrade, scene.colorGrade)) : 'none';
-  const cameraTransform = (c: NonNullable<typeof camera>) => `translate(${(50-c.x)*stageWidthPx*c.zoom/100}px, ${(50-c.y)*stageHeightPx*c.zoom/100}px) scale(${c.zoom})`;
+  const cameraTransform = (c: NonNullable<typeof camera>) => `translate3d(${(50-c.x)*stageWidthPx*c.zoom/100}px, ${(50-c.y)*stageHeightPx*c.zoom/100}px, 0) scale(${c.zoom})`;
   const layerTransform = (el: CanvasElement, x: number, y: number) => {
     if (!evaluated || (!camera && !el.layerLink)) return '';
     const cx = (x + el.width/2)*stageWidthPx/100, cy = (y + el.height/2)*stageHeightPx/100;
@@ -593,6 +593,8 @@ export function StageCanvas({
                   }
                 : {}),
               ...sceneTransitionStyle,
+              willChange: evaluated ? 'transform, filter' : undefined,
+              contain: 'paint',
               filter: [sceneTransitionStyle.filter, grade === "none" ? undefined : grade].filter(Boolean).join(" ") || undefined,
             }}
           >
@@ -669,17 +671,21 @@ export function StageCanvas({
                      onPointerCancel={e => finishElementPointer(e, false)}
                      onLostPointerCapture={e => finishElementPointer(e, false)}
                     style={{
-                      left: `${pose.x}%`,
-                      top: `${pose.y}%`,
+                      // Smoothness: during playback position by transform
+                      // only (no per-frame left/top layout thrash).
+                      left: evaluated ? 0 : `${pose.x}%`,
+                      top: evaluated ? 0 : `${pose.y}%`,
                       width: `${el.width}%`,
                       height: `${el.height}%`,
                       zIndex: el.zIndex,
                       opacity: anim.opacity,
                       filter: anim.blurPx > 0.2 ? `blur(${anim.blurPx.toFixed(1)}px)` : undefined,
-                      transform: `${layerTransform(el, pose.x, pose.y)} translate3d(${anim.translateX}px, ${anim.translateY}px, 0) rotate(${rot}deg) scale(${anim.scale * pose.scale})`,
+                      transform: `${evaluated ? `translate3d(${pose.x*stageWidthPx/100}px, ${pose.y*stageHeightPx/100}px, 0) ` : ''}${layerTransform(el, pose.x, pose.y)} translate3d(${anim.translateX}px, ${anim.translateY}px, 0) rotate(${rot}deg) scale(${anim.scale * pose.scale})`,
+                      willChange: evaluated ? 'transform, opacity' : undefined,
+                      backfaceVisibility: 'hidden',
                       touchAction: 'none',
                     }}
-                    className={`absolute rounded-lg transition-shadow ${
+                    className={`absolute rounded-lg ${evaluated ? '' : 'transition-shadow'} ${
                       readOnly || el.locked ? 'cursor-default' : 'cursor-grab active:cursor-grabbing'
                     } ${
                       isSelected

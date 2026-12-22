@@ -159,7 +159,7 @@ interface Signals {
 }
 
 const LEXICON: Record<keyof Signals, RegExp> = {
-  descent: /\b(descend\w*|sink\w*|sank|deep\w*|deeper|below|beneath|underwater|drown\w*|plunge\w*|abyss|sea ?floor|ocean floor|bottom of|down into|falls? into|falling into|drop\w* into|darkness below|गहरा\w*|गहराई|डूब\w*|नीचे|गভীর|ডুবে|নিচে|তলদেশ)\b/gi,
+  descent: /\b(descend\w*|sink\w*|sank|deep\w*|deeper|below|beneath|underwater|drown\w*|plunge\w*|abyss|sea ?floor|ocean floor|bottom of|down into|metres down|meters down|down,|falls? into|falling into|drop\w* into|darkness below|गहरा\w*|गहराई|डूब\w*|नीचे|गভীর|ডুবে|নিচে|তলদেশ)\b/gi,
   ascent: /\b(ris\w+|rose|surface|emerg\w+|climb\w*|lift\w*|hope|dawn|recover\w*|restor\w*|rebuild\w*|return\w* of (?:the )?light|up into|ऊपर|उठ\w*|उम्मीद|উপরে|উঠ\w*|আশা|ভোর)\b/gi,
   danger: /\b(danger\w*|warning|beware|risk|threat\w*|destroy\w*|collapse\w*|crash\w*|poison\w*|trap\w*|storm|cyclone|flood|die|died|death|खतरा|चेतावनी|বিপদ|সতর্ক)\b/gi,
   grief: /\b(grief|mourning|sorrow|sad\w*|lonely|alone|empty|gone|memory|remember\w*|loss|lost|दुख|शोक|দুঃখ|শোক|স্মৃতি)\b/gi,
@@ -287,7 +287,7 @@ function directScene(inp: SceneInput): MotionDirection {
     tone: intention.tone, arcPhase: intention.arc,
     depthStart: round4(inp.depthStart), depthEnd: round4(inp.depthEnd),
     tension: inp.tension,
-    camera: { move: 'push-in', amount: 0.035, easing: 'settle', holdBefore: 0, tiltDeg: 0 },
+    camera: { move: 'push-in', amount: 0.09, easing: 'settle', holdBefore: 0, tiltDeg: 0 },
     subject: { motion: 'drift', dx: 0, dy: 0, scaleFrom: 1, scaleTo: 1, shake: 0 },
     parallax: { background: 0.2, midground: 0.45, foreground: 0.8, subject: 1 },
     particles: { direction: 'still', speed: 0, kindHint: null },
@@ -310,66 +310,66 @@ function directScene(inp: SceneInput): MotionDirection {
     d.reason = 'question: held frame, slight tilt, stillness';
   } else if (kind === 'warning') {
     // The only shake in the film, and restrained: dread, not disaster.
-    d.camera = { move: 'push-in', amount: 0.05, easing: 'hold-then-move', holdBefore: 0.2, tiltDeg: 0.4 };
+    d.camera = { move: 'push-in', amount: 0.10, easing: 'hold-then-move', holdBefore: 0.2, tiltDeg: 0.4 };
     d.subject = { motion: 'shake', dx: 0, dy: 0, scaleFrom: 1, scaleTo: 1.02, shake: 0.35 };
     d.entrance = 'fade'; d.loop = 'heartbeat'; d.tempo = 1.1; d.easing = 'hold-then-move';
     d.particles = { direction: 'outward', speed: 0.7, kindHint: s.water ? 'bubbles' : 'dust' };
     d.light = { from: inp.lightStart, to: round4(Math.min(inp.lightEnd, inp.lightStart * 0.94)) };
     d.reason = 'warning: restrained shake, heartbeat, slow push-in';
   } else if (kind === 'reveal') {
-    d.camera = { move: 'push-in', amount: 0.07, easing: 'hold-then-move', holdBefore: 0.35, tiltDeg: 0 };
+    d.camera = { move: 'push-in', amount: 0.12, easing: 'hold-then-move', holdBefore: 0.35, tiltDeg: 0 };
     d.subject = { motion: 'settle', dx: 0, dy: -0.6, scaleFrom: 0.985, scaleTo: 1.03, shake: 0 };
     d.entrance = 'blur-in'; d.loop = 'none'; d.tempo = 0.75; d.easing = 'hold-then-move';
     d.light = { from: inp.lightStart, to: round4(Math.min(1, Math.max(inp.lightEnd, inp.lightStart * 1.06))) };
     d.reason = 'reveal: held beat, then slow push-in as light lifts';
   } else if (kind === 'contrast') {
     const dirSign = inp.contrastFlip ? -1 : 1;
-    d.camera = { move: dirSign > 0 ? 'pan-right' : 'pan-left', amount: 6, easing: 'settle', holdBefore: 0.1, tiltDeg: 0 };
+    d.camera = { move: dirSign > 0 ? 'pan-right' : 'pan-left', amount: 10, easing: 'settle', holdBefore: 0.1, tiltDeg: 0 };
     d.subject = { motion: 'advance', dx: 2.2 * dirSign, dy: 0, scaleFrom: 1, scaleTo: 1, shake: 0 };
     d.entrance = dirSign > 0 ? 'slide-right' : 'slide-left';
     d.loop = 'none'; d.tempo = 0.95; d.easing = 'settle';
     d.reason = 'contrast: lateral pan from the other side to the focus side';
   } else if (kind === 'cause') {
     // Follow the arrow: cause on the left drives effect to the right.
-    d.camera = { move: 'pan-right', amount: 4, easing: 'settle', holdBefore: 0.05, tiltDeg: 0 };
+    d.camera = { move: 'pan-right', amount: 9, easing: 'settle', holdBefore: 0.05, tiltDeg: 0 };
     d.subject = { motion: 'follow-arrow', dx: 3.2, dy: 0, scaleFrom: 1, scaleTo: 1.015, shake: 0 };
     d.entrance = 'slide-right'; d.loop = 'none'; d.tempo = 1; d.easing = 'anticipate-settle';
     d.particles = { direction: 'right', speed: 0.8, kindHint: null };
     d.reason = 'cause: motion follows the arrow, cause to effect';
   } else if (kind === 'conclusion' || (inp.isLast && intention.tone === 'hope')) {
-    d.camera = { move: rising || s.ascent ? 'track-up' : 'pull-back', amount: rising || s.ascent ? 4 : 0.045, easing: 'settle', holdBefore: 0.1, tiltDeg: 0 };
+    d.camera = { move: rising || s.ascent ? 'track-up' : 'pull-back', amount: rising || s.ascent ? 9 : 0.10, easing: 'settle', holdBefore: 0.1, tiltDeg: 0 };
     d.subject = { motion: 'settle', dx: 0, dy: -1.2, scaleFrom: 1, scaleTo: 1.01, shake: 0 };
     d.entrance = 'fade'; d.loop = 'none'; d.tempo = 0.8; d.easing = 'anticipate-settle';
     d.light = { from: inp.lightStart, to: round4(Math.min(1, Math.max(inp.lightEnd, inp.lightStart + 0.05))) };
     d.particles = { direction: 'down', speed: 0.35, kindHint: 'pollen' };
     d.reason = 'conclusion: rise and settle, light returns, frame opens';
   } else if (grief && !sinking) {
-    d.camera = { move: 'pull-back', amount: 0.025, easing: 'gentle-drift', holdBefore: 0.15, tiltDeg: 0 };
+    d.camera = { move: 'pull-back', amount: 0.08, easing: 'gentle-drift', holdBefore: 0.15, tiltDeg: 0 };
     d.subject = { motion: 'drift', dx: 0, dy: 0.5, scaleFrom: 1, scaleTo: 0.995, shake: 0 };
     d.entrance = 'fade'; d.loop = 'drift'; d.tempo = 0.55; d.easing = 'gentle-drift';
     d.particles = { direction: 'down', speed: 0.2, kindHint: 'dust' };
     stillness();
     d.reason = 'grief/silence: near-still slow drift, frame recedes';
   } else if (joyful && !sinking) {
-    d.camera = { move: 'push-in', amount: 0.05, easing: 'anticipate-settle', holdBefore: 0, tiltDeg: 0 };
+    d.camera = { move: 'push-in', amount: 0.10, easing: 'anticipate-settle', holdBefore: 0, tiltDeg: 0 };
     d.subject = { motion: 'sway', dx: 0.8, dy: -1, scaleFrom: 0.99, scaleTo: 1.025, shake: 0 };
     d.entrance = 'zoom-in'; d.loop = 'sway'; d.tempo = 1.3; d.easing = 'anticipate-settle';
     d.particles = { direction: 'up', speed: 1.1, kindHint: s.water ? 'bubbles' : 'embers' };
     d.light = { from: inp.lightStart, to: round4(Math.min(1, Math.max(inp.lightEnd, inp.lightStart + 0.03))) };
     d.reason = 'joy/energy: livelier sway and tempo, smooth overshoot';
   } else if (kind === 'negation') {
-    d.camera = { move: 'pull-back', amount: 0.04, easing: 'settle', holdBefore: 0.1, tiltDeg: 0 };
+    d.camera = { move: 'pull-back', amount: 0.11, easing: 'settle', holdBefore: 0.1, tiltDeg: 0 };
     d.subject = { motion: 'recede', dx: 0, dy: 0.4, scaleFrom: 1.02, scaleTo: 0.99, shake: 0 };
     d.entrance = 'fade'; d.loop = 'none'; d.tempo = 0.85; d.easing = 'settle';
     d.reason = 'negation: denied thing recedes, frame pulls back';
   } else if (s.journey > 0) {
-    d.camera = { move: 'pan-right', amount: 5, easing: 'gentle-drift', holdBefore: 0, tiltDeg: 0 };
+    d.camera = { move: 'pan-right', amount: 10, easing: 'gentle-drift', holdBefore: 0, tiltDeg: 0 };
     d.subject = { motion: 'advance', dx: 2.6, dy: 0, scaleFrom: 1, scaleTo: 1, shake: 0 };
     d.entrance = 'slide-right'; d.loop = 'drift'; d.tempo = 0.95; d.easing = 'gentle-drift';
     d.particles = { direction: 'left', speed: 0.5, kindHint: s.water ? 'bubbles' : 'pollen' };
     d.reason = 'journey: travelling pan, world streams past';
   } else if (kind === 'metaphor') {
-    d.camera = { move: 'push-in', amount: 0.04, easing: 'gentle-drift', holdBefore: 0.1, tiltDeg: 0 };
+    d.camera = { move: 'push-in', amount: 0.11, easing: 'gentle-drift', holdBefore: 0.1, tiltDeg: 0 };
     d.subject = { motion: 'drift', dx: 0.4, dy: -0.4, scaleFrom: 1, scaleTo: 1.015, shake: 0 };
     d.entrance = 'blur-in'; d.loop = s.wind ? 'sway' : 'drift'; d.tempo = 0.8; d.easing = 'gentle-drift';
     d.reason = 'metaphor: slow drift into the image';
@@ -382,10 +382,10 @@ function directScene(inp: SceneInput): MotionDirection {
     const sinkDy = round4(1.2 + 3.4 * Math.max(0, inp.depthEnd - inp.depthStart) + (deep ? 0.8 : 0));
     // A reveal/conclusion keeps its own camera even at depth; only the
     // particles and light below still follow the descent.
-    if (kind !== 'question' && kind !== 'warning' && kind !== 'reveal' && kind !== 'conclusion') {
+    if (kind !== 'question' && kind !== 'warning' && kind !== 'reveal' && kind !== 'conclusion' && kind !== 'contrast' && kind !== 'cause') {
       d.camera = {
         move: s.descent >= 2 ? 'track-down' : 'tilt-down',
-        amount: s.descent >= 2 ? 6 : 3.5,
+        amount: s.descent >= 2 ? 10 : 8,
         easing: 'slow-sink', holdBefore: 0, tiltDeg: 0,
       };
       d.subject = { motion: 'sink', dx: 0, dy: sinkDy, scaleFrom: 1, scaleTo: 0.985, shake: 0 };
@@ -401,7 +401,7 @@ function directScene(inp: SceneInput): MotionDirection {
     };
     d.light = { from: inp.lightStart, to: inp.lightEnd };
   } else if (rising && kind !== 'question' && kind !== 'warning' && kind !== 'conclusion') {
-    d.camera = { move: 'track-up', amount: 4.5, easing: 'settle', holdBefore: 0.05, tiltDeg: 0 };
+    d.camera = { move: 'track-up', amount: 9, easing: 'settle', holdBefore: 0.05, tiltDeg: 0 };
     d.subject = { motion: 'rise', dx: 0, dy: -2, scaleFrom: 0.99, scaleTo: 1.02, shake: 0 };
     d.entrance = 'slide-up'; d.easing = 'anticipate-settle'; d.tempo = Math.max(d.tempo, 0.85);
     d.particles = { direction: 'down', speed: 0.4, kindHint: s.water ? 'bubbles' : 'pollen' };
@@ -537,8 +537,8 @@ export function motionTracksForLayer(
     : role === 'particles' ? 0.15
     : 0.3 + 0.55 * dep;
 
-  const dxTotal = sub.dx * subjectShare - camDx * parallax * 0.55;
-  const dyTotal = sub.dy * subjectShare - camDy * parallax * 0.4;
+  const dxTotal = sub.dx * subjectShare - camDx * parallax * 0.25;
+  const dyTotal = sub.dy * subjectShare - camDy * parallax * 0.15;
 
   const tracks: MotionTracks = {};
 
@@ -627,7 +627,17 @@ export function loopAnimationFor(direction: MotionDirection, role: LayerRole): L
  */
 export function cameraMotionFor(direction: MotionDirection): CameraMotion | undefined {
   const cam = direction.camera;
-  if (cam.move === 'hold' || cam.amount <= 0) return undefined;
+  // Whole-screen camera (owner 2026-12-22: "did add any zoom, slide
+  // up or down or side of the whole screen?"). Every scene moves the
+  // WHOLE frame visibly — zoom in/out and/or slide up/down/side, all
+  // layers together (parallax via depth planes), caption screen-fixed
+  // outside this transform. Overscan zoom keeps edges covered.
+  if (cam.move === 'hold') {
+    // Question: slow whole-screen zoom-in while it hangs.
+    return { enabled: true, easing: 'smooth', start: 10, end: 100,
+      from: { x: 50, y: 50, zoom: 1.05 }, to: { x: 50, y: 49, zoom: 1.12 } };
+  }
+  if (cam.amount <= 0) return undefined;
   const easing: CameraMotion['easing'] =
     cam.easing === 'settle' || cam.easing === 'anticipate-settle' ? 'ease-out' : 'smooth';
   const start = Math.round(clamp(cam.holdBefore, 0, 0.6) * 100);
@@ -640,13 +650,16 @@ export function cameraMotionFor(direction: MotionDirection): CameraMotion | unde
     case 'pan-right': case 'pan-left': {
       const half = cam.amount / 2;
       const s = cam.move === 'pan-right' ? 1 : -1;
-      return { ...base, from: { x: 50 - half * s, y: 50, zoom: 1.09 }, to: { x: 50 + half * s, y: 50, zoom: 1.09 } };
+      return { ...base, from: { x: 50 - half * s, y: 50, zoom: 1.14 }, to: { x: 50 + half * s, y: 50, zoom: 1.18 } };
     }
     case 'track-down': case 'track-up': case 'tilt-down': case 'tilt-up': {
       const half = cam.amount / 2;
       const s = cam.move.endsWith('down') ? 1 : -1;
-      const zoom = cam.move.startsWith('track') ? 1.1 : 1.06;
-      return { ...base, from: { x: 50, y: 50 - half * s, zoom }, to: { x: 50, y: 50 + half * s, zoom } };
+      // Slide + zoom together: descending pushes in as frame slides
+      // down; ascending pulls out as frame slides up.
+      const fromZoom = s > 0 ? 1.10 : 1.18;
+      const toZoom = s > 0 ? 1.18 : 1.10;
+      return { ...base, from: { x: 50, y: 50 - half * s, zoom: fromZoom }, to: { x: 50, y: 50 + half * s, zoom: toZoom } };
     }
     default:
       return undefined;

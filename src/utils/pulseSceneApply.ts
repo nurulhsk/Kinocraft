@@ -316,10 +316,19 @@ function applyVectorForge(
     // Full-bleed framing: a gentle push-in only. The generic camera plan
     // zooms hard enough to crop the illustration edges and word layers.
     // Story-meaning camera direction wins over the generic push-in.
+    // Whole-screen move every scene, alternating by meaning/index:
+    // zoom-in, slide-down+zoom, slide-side, zoom-out (caption fixed).
+    const alt = ins.segmentIndex % 4;
     scene.cameraMotion = storyCamera ?? {
       enabled: true,
-      from: { x: 50, y: 50, zoom: 1 },
-      to: { x: 50, y: 48, zoom: 1.045 },
+      from: alt === 1 ? { x: 50, y: 45, zoom: 1.10 }
+        : alt === 2 ? { x: 45, y: 50, zoom: 1.14 }
+        : alt === 3 ? { x: 50, y: 50, zoom: 1.12 }
+        : { x: 50, y: 50, zoom: 1.02 },
+      to: alt === 1 ? { x: 50, y: 55, zoom: 1.18 }
+        : alt === 2 ? { x: 55, y: 50, zoom: 1.18 }
+        : alt === 3 ? { x: 50, y: 48, zoom: 1.04 }
+        : { x: 50, y: 49, zoom: 1.11 },
       easing: 'smooth', start: 0, end: 100,
     };
     scene.backgroundType = 'solid';
