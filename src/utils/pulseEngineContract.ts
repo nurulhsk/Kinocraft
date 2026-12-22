@@ -25,6 +25,7 @@ import { planAutonomousEvidence, type EvidenceSegmentPlan } from './evidenceInte
 import { planAutonomousDocumentary, type DocumentarySegmentPlan } from './documentaryIntelligence';
 import { planAutonomousSceneTemplate, type SceneTemplateSegmentPlan } from './sceneTemplateIntelligence';
 import { planAutonomousAssets, type AssetSegmentPlan } from './assetVaultIntelligence';
+import { analyzeTypographicScript, typographicEnginePlan } from './typographicStyle';
 
 /**
  * PulseCut <-> engine communication contract (owner order, 2026-12-22):
@@ -175,6 +176,20 @@ export function planPulseEngineInstructions(
   const documentaryPlan = planAutonomousDocumentary(decisions, brain.segments);
   const sceneTemplatePlan = planAutonomousSceneTemplate(decisions, brain.segments);
   const assetPlan = planAutonomousAssets(decisions, brain.segments);
+  // Style follows the script (owner 2026-12-22): a tech/news/product/
+  // launch/comparison/pricing/benchmark script is directed as vertical
+  // typographic motion graphics by ALL engines together, selected by
+  // script need — Type Motion headlines, Evidence figures, Scene
+  // Template cards/layouts, Caption Studio karaoke pill, MotionForge
+  // builds, Camera Motion locked, ChromaCraft colour, Audio Engine
+  // sync, Documentary Studio badges; Vector Forge only icons/shapes/
+  // pattern. This is the typographic-director sub-module under
+  // type-motion/scene-template, not a 12th engine: the contract keeps
+  // the same 11 engines and one primary per segment, and every
+  // instruction for such a script carries style:'typographic' plus
+  // the per-scene engine assignments so the direction is explicit.
+  const typoAnalysis = captions.length >= 3 ? analyzeTypographicScript(captions) : null;
+  const typoPlans = typoAnalysis?.enabled ? typographicEnginePlan(captions) : null;
   const instructions: PulseEngineInstruction[] = [];
   const add = (
     d: PulseSegmentDecision, engine: PulseEngineId,
@@ -185,9 +200,30 @@ export function planPulseEngineInstructions(
   ) => instructions.push({
     id: `seg${d.index}:${engine}`, engine, segmentIndex: d.index, role, priority,
     timing: { startSec: d.timing.startSec, endSec: d.timing.endSec, beatsSec: d.timing.visualBeatsSec },
-    intent, payload: { ...payload, brain: brain.segments[d.index] }, constraints: brain.segments[d.index]?.clarifyNeeded
-      ? [...constraints, 'ambiguous line: do not invent subjects/data; preserve existing or approved asset only']
-      : constraints, dependsOn, fallback: 'preserve-existing', reason,
+    intent,
+    payload: {
+      ...payload, brain: brain.segments[d.index],
+      ...(typoPlans ? {
+        style: 'typographic',
+        typographic: {
+          director: 'typographic-director (type-motion/scene-template sub-module)',
+          template: typoPlans[d.index]?.template,
+          accent: typoAnalysis?.accent, subject: typoAnalysis?.subject,
+          camera: 'locked', captionTemplate: 'karaoke-pill',
+          engines: typoPlans[d.index]?.engines ?? [],
+        },
+      } : {}),
+    },
+    constraints: [
+      ...constraints,
+      ...(typoPlans
+        ? ['typographic style: PulseCut directs all engines together for this scene; camera locked, karaoke caption pill clear at bottom, Vector Forge icons/shapes only']
+        : []),
+      ...(brain.segments[d.index]?.clarifyNeeded
+        ? ['ambiguous line: do not invent subjects/data; preserve existing or approved asset only']
+        : []),
+    ],
+    dependsOn, fallback: 'preserve-existing', reason,
     subTasks: subTasks ?? [{ id: engine, intent, payload, constraints }],
   });
 
