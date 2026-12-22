@@ -16,6 +16,7 @@ import { defaultParts, SCENE_GRAPHICS } from './sceneBuilder';
 import { VECTOR_GRAPHICS } from './vectorMotion';
 import { defaultDocumentary } from './documentaryStudio';
 import { analyzePulseScript, type PulseBrainPlan } from './pulseAdvancedDirector';
+import { planAutonomousAudioMix, type AudioSegmentMix } from './audioEngineIntelligence';
 
 /**
  * PulseCut <-> engine communication contract (owner order, 2026-12-22):
@@ -154,6 +155,10 @@ export function planPulseEngineInstructions(
 ): PulseEnginePlan {
   const decisions = directPulseScript(captions);
   const brain = analyzePulseScript(decisions);
+  // Audio Engine decides its own mix autonomously from PulseCut's
+  // tone/arc/energy instruction (owner: autonomous professional
+  // level, manual override wins downstream).
+  const audioPlan = planAutonomousAudioMix(decisions, brain.segments);
   const instructions: PulseEngineInstruction[] = [];
   const add = (
     d: PulseSegmentDecision, engine: PulseEngineId,
@@ -283,17 +288,24 @@ export function planPulseEngineInstructions(
        'captions stay readable'],
       [`seg${d.index}:${primary}`]);
     // Audio engine: one instruction, sub-tasks in pipeline order —
-    // music and foley first, master mix last, as before.
+    // music and foley first, master mix last, as before. The engine
+    // decides the mix autonomously (ducking, loudness, EQ pocket,
+    // compression, ambience, transition) from tone/arc/energy;
+    // voice intelligibility is the hard constraint.
+    const mix = audioPlan.segments[d.index];
     add(d, 'audio-engine', 'track', 80, 'music + foley + master mix',
-      { tone: d.tone, arc: d.arc, beatsSec: d.timing.visualBeatsSec },
+      { tone: d.tone, arc: d.arc, beatsSec: d.timing.visualBeatsSec, mix, master: audioPlan.master, autonomous: true },
       `music follows ${d.tone} voice emotion; foley lands on directed beats; voice always intelligible`,
-      [], [], [
+      ['autonomous mix decided by Audio Engine from tone, arc, energy and speech density',
+       'voice intelligibility first: ducking and EQ pocket protect narration',
+       'manual AudioMaster override always wins',
+       'directed silence is respected'], [], [
         { id: 'vox-score', intent: 'voice-reactive music bed',
-          payload: { tone: d.tone, arc: d.arc }, constraints: [] },
+          payload: { tone: d.tone, arc: d.arc, mix }, constraints: [] },
         { id: 'kineti-foley', intent: 'scene foley on visual beats',
-          payload: { beatsSec: d.timing.visualBeatsSec }, constraints: [] },
+          payload: { beatsSec: d.timing.visualBeatsSec, mix }, constraints: [] },
         { id: 'audio-master', intent: 'mix voice/music/foley with ducking',
-          payload: {}, constraints: [] },
+          payload: { mix, master: audioPlan.master }, constraints: [] },
       ]);
   }
   instructions.sort((a, b) =>
@@ -329,6 +341,13 @@ export function validatePulseEnginePlan(plan: PulseEnginePlan): string[] {
       const master = order.indexOf('audio-master');
       if (master >= 0 && master !== order.length - 1) {
         problems.push(`${ins.id}: audio-master sub-module must run after music and foley`);
+      }
+      if (!/autonomous mix/.test(ins.constraints.join(' '))) {
+        problems.push(`${ins.id}: audio-engine must carry the autonomous-mix constraint`);
+      }
+      const mix = ins.payload.mix as AudioSegmentMix | undefined;
+      if (!mix || !Number.isFinite(mix.duckDepthDb) || !Number.isFinite(mix.loudnessTargetLufs)) {
+        problems.push(`${ins.id}: audio-engine missing decided mix (ducking/loudness)`);
       }
     }
     if (!(ins.timing.endSec > ins.timing.startSec)) problems.push(`${ins.id}: empty timing window`);
@@ -453,14 +472,21 @@ export const defaultPulseEngineExecutors: Record<PulseEngineId, PulseEngineExecu
     return `autonomous ${decision.look} grade decided (exposure ${g.exposure.toFixed(2)}, contrast ${Math.round(g.contrast)}, saturation ${Math.round(g.saturation)}, curve ${g.curve?.toFixed(2)}, rolloff ${g.rolloff?.toFixed(2)}); ${decision.reasons[1] ?? decision.reasons[0]}`;
   },
   'audio-engine': (ins, _ctx, sub) => {
+    const mix = (sub.payload.mix ?? ins.payload.mix) as AudioSegmentMix | undefined;
     if (sub.id === 'vox-score') {
-      return `music bed directed for ${String(sub.payload.tone)} tone / ${String(sub.payload.arc)} arc`;
+      if (!mix) return `music bed directed for ${String(sub.payload.tone)} tone / ${String(sub.payload.arc)} arc`;
+      return mix.silence
+        ? 'directed silence: music bed stands down'
+        : `music bed ${mix.musicLevel} for ${String(sub.payload.tone)}/${String(sub.payload.arc)}, duck ${mix.duckDepthDb}dB (attack ${mix.duckAttackMs}ms, release ${mix.duckReleaseMs}ms, lookahead ${mix.duckLookaheadMs}ms), EQ pocket ${mix.eqPocket.gainDb}dB @ ${mix.eqPocket.freqHz}Hz`;
     }
     if (sub.id === 'kineti-foley') {
-      return `foley armed on beats ${(sub.payload.beatsSec as number[]).join(', ')}s`;
+      if (!mix) return `foley armed on beats ${(sub.payload.beatsSec as number[]).join(', ')}s`;
+      return `foley budget ${mix.foleyBudget} at level ${mix.foleyLevel} on beats ${(sub.payload.beatsSec as number[]).join(', ')}s, ambience ${mix.ambienceDb}dB, transition ${mix.transition}`;
     }
-    const mix = normalizeAudioMaster(DEFAULT_AUDIO_MASTER);
-    return `mix normalised (voice ${mix.voice}, music ${mix.music}, duck ${mix.musicDuck})`;
+    const master = normalizeAudioMaster(
+      (sub.payload.master as never) ?? DEFAULT_AUDIO_MASTER);
+    if (!mix) return `mix normalised (voice ${master.voice}, music ${master.music}, duck ${master.musicDuck})`;
+    return `autonomous master (voice ${master.voice}, music ${master.music}, foley ${master.foley}, duck ${master.musicDuck}) loudness ${mix.loudnessTargetLufs} LUFS, ceiling ${mix.truePeakCeilingDbtp} dBTP, voice comp ${mix.voiceChain.compRatio}:1 @ ${mix.voiceChain.compThresholdDb}dB`;
   },
 };
 
