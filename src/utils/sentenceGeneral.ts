@@ -248,9 +248,11 @@ function hash(s: string): number {
 
 function planOne(caption: string, sceneIndex: number, ctx: IntentionContext, used: Set<string>, usedSettings: Set<string>): GeneralPlan {
   const intention = analyzeIntention(caption, { captions: ctx.captions, index: ctx.index ?? sceneIndex });
-  let m = matchGeneral(intention.focusText, intention.contextText);
-  if (intention.contextText) {
-    const cm = matchGeneral(intention.contextText);
+  const hint = ctx.visualHint?.trim() ?? '';
+  let m = matchGeneral(intention.focusText, [intention.contextText, hint].filter(Boolean).join(' '));
+  const contextForHero = hint || intention.contextText;
+  if (contextForHero) {
+    const cm = matchGeneral(contextForHero);
     if (!m.hero || cm.score > m.score + 2) m = cm;
   }
   const h = hash(caption.trim().toLowerCase());

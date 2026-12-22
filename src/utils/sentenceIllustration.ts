@@ -1552,7 +1552,7 @@ export function sentenceIllustrationElements(
   // meaning-matched engine: designed hero per sentence, structural
   // layout/variant rotation, QC signature (palette excluded).
   const intention = analyzeIntention(caption, { captions: ctx.captions, index: ctx.index ?? sceneIndex });
-  const general = matchGeneral(intention.focusText, intention.contextText);
+  const general = matchGeneral(intention.focusText, [intention.contextText, ctx.visualHint ?? ''].filter(Boolean).join(' '));
   // Intention beats the specific-family veto: contrast/negation/warning/
   // cause/reveal/metaphor/conclusion sentences argue something the
   // hand-authored clean scenes cannot express. Clean asserted plainly

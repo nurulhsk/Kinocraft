@@ -21,6 +21,7 @@ import type { EvidenceSegmentPlan } from './evidenceIntelligence';
 import type { DocumentarySegmentPlan } from './documentaryIntelligence';
 import type { SceneTemplateSegmentPlan } from './sceneTemplateIntelligence';
 import { sentenceIllustrationElements } from './sentenceIllustration';
+import { qwenCameraMotion, qwenVisualHint, type QwenSceneDirection } from './qwenDirector';
 
 /**
  * PulseCut scene application: the missing half of the engine contract.
@@ -86,6 +87,8 @@ function applyCamera(scene: Scene, ins: PulseEngineInstruction, applied: string[
   if (scene.cameraMotion?.enabled) return; // manual camera wins
   const cam = ins.payload.camera as CameraSegmentPlan | undefined;
   if (!cam || !Number.isFinite(cam.fromZoom) || !Number.isFinite(cam.toZoom)) return;
+  // Restraint: default drift/hold is not an earned whole-frame move.
+  if (cam.move === 'gentle-drift' || cam.move === 'static-hold' || cam.move === 'match-move') return;
   const targetX = clamp(num(cam.targetX, 50), 0, 100);
   const targetY = clamp(num(cam.targetY, 44), 0, 100);
   scene.cameraMotion = {
@@ -274,6 +277,9 @@ function applyVectorForge(
   applied: string[], tag: string,
   aspectRatio?: AspectRatio,
   allCaptions?: readonly string[],
+  manualCamera?: Scene['cameraMotion'],
+  storyCameraScenes?: Set<number>,
+  qwenDirection?: QwenSceneDirection,
 ): void {
   const subjects = stringList(ins.payload.subjects);
   // No detected subject (generic narration, unsupported named subject,
@@ -294,7 +300,7 @@ function applyVectorForge(
     && scene.backgroundType !== 'image' && !scene.backgroundImage) {
     const { family, elements, background, cameraMotion: storyCamera } = sentenceIllustrationElements(
       caption, ins.segmentIndex, prefix, 1, aspectRatio,
-      { captions: allCaptions, index: ins.segmentIndex },
+      { captions: allCaptions, index: ins.segmentIndex, visualHint: qwenDirection ? qwenVisualHint(qwenDirection) : undefined },
     );
     const taken = new Set(scene.elements.map(e => e.id));
     for (const el of elements) {
@@ -313,24 +319,16 @@ function applyVectorForge(
           && caption.trim().startsWith((el.text ?? '').replace(/…$/, '').trim().slice(0, 24)));
       if (generic) el.hidden = true;
     }
-    // Full-bleed framing: a gentle push-in only. The generic camera plan
-    // zooms hard enough to crop the illustration edges and word layers.
-    // Story-meaning camera direction wins over the generic push-in.
-    // Whole-screen move every scene, alternating by meaning/index:
-    // zoom-in, slide-down+zoom, slide-side, zoom-out (caption fixed).
-    const alt = ins.segmentIndex % 4;
-    scene.cameraMotion = storyCamera ?? {
-      enabled: true,
-      from: alt === 1 ? { x: 50, y: 45, zoom: 1.10 }
-        : alt === 2 ? { x: 45, y: 50, zoom: 1.14 }
-        : alt === 3 ? { x: 50, y: 50, zoom: 1.12 }
-        : { x: 50, y: 50, zoom: 1.02 },
-      to: alt === 1 ? { x: 50, y: 55, zoom: 1.18 }
-        : alt === 2 ? { x: 55, y: 50, zoom: 1.18 }
-        : alt === 3 ? { x: 50, y: 48, zoom: 1.04 }
-        : { x: 50, y: 49, zoom: 1.11 },
-      easing: 'smooth', start: 0, end: 100,
-    };
+    // Camera restraint (owner 2026-12-22): whole-frame zoom/slide only
+    // where the story direction earned it within budget. Locked scenes
+    // get NO camera — never an alternating fallback move. A manual
+    // camera authored by the user always wins.
+    // Qwen direction, when the user enabled it, chooses the camera;
+    // the ~1/3 budget pass below still restrains it. Manual wins.
+    scene.cameraMotion = manualCamera
+      ?? (qwenDirection ? qwenCameraMotion(qwenDirection.camera) : storyCamera);
+    if (storyCamera && storyCameraScenes) storyCameraScenes.add(ins.segmentIndex);
+    if (qwenDirection) applied.push(`${tag}: qwen-director ${qwenDirection.intention}/${qwenDirection.emotion} "${qwenDirection.subject}" in ${qwenDirection.setting}, camera ${qwenDirection.camera}`);
     scene.backgroundType = 'solid';
     scene.backgroundColor = background;
     scene.backgroundGradient = undefined;
@@ -609,6 +607,7 @@ export function applyPulseEngineDecisions(
   scenes: Scene[],
   captions?: readonly string[],
   aspectRatio?: AspectRatio,
+  qwenDirection?: readonly QwenSceneDirection[] | null,
 ): PulseSceneApplyResult {
   const plan = planPulseEngineInstructions(captions ?? scenes.map(s => s.caption));
   const report = executePulseEnginePlan(plan, { scenes });
@@ -626,6 +625,8 @@ export function applyPulseEngineDecisions(
   })));
 
   const preExisting = out.map(scene => new Set(scene.elements.map(e => e.id)));
+  const manualCameras = out.map(scene => scene.cameraMotion?.enabled ? structuredClone(scene.cameraMotion) : undefined);
+  const storyCameraScenes = new Set<number>();
 
   for (const ins of plan.instructions) {
     const scene = out[ins.segmentIndex];
@@ -646,7 +647,7 @@ export function applyPulseEngineDecisions(
         applyCaption(scene, ins, applied, tag);
         break;
       case 'vector-forge':
-        applyVectorForge(scene, ins, caption, plan.decisions[ins.segmentIndex], applied, tag, aspectRatio, captions ?? scenes.map(s2 => s2.caption));
+        applyVectorForge(scene, ins, caption, plan.decisions[ins.segmentIndex], applied, tag, aspectRatio, captions ?? scenes.map(s2 => s2.caption), manualCameras[ins.segmentIndex], storyCameraScenes, qwenDirection?.[ins.segmentIndex]);
         break;
       case 'evidence':
         evidenceElement(scene, ins, applied, tag);
@@ -695,8 +696,43 @@ export function applyPulseEngineDecisions(
     } as PulseEngineInstruction,
     captions?.[segmentIndex] ?? scene.caption,
     plan.decisions[segmentIndex], applied,
-    `scene ${segmentIndex + 1} (${scene.id})`, aspectRatio);
+    `scene ${segmentIndex + 1} (${scene.id})`, aspectRatio,
+    captions ?? scenes.map(s2 => s2.caption), manualCameras[segmentIndex], storyCameraScenes, qwenDirection?.[segmentIndex]);
   });
+
+  // Camera budget across the whole video (owner 2026-12-22): at most
+  // ~1/3 of scenes move whole-frame, never the same move consecutively.
+  // Manual cameras are the user's choice and are never removed.
+  {
+    const n = out.length;
+    const budget = n <= 2 ? 1 : Math.max(1, Math.floor(n / 3));
+    const signature = (i: number): string => {
+      const c = out[i].cameraMotion!;
+      const dx = c.to.x - c.from.x, dy = c.to.y - c.from.y, dz = c.to.zoom - c.from.zoom;
+      return Math.abs(dy) >= Math.abs(dx) && Math.abs(dy) >= 4 ? (dy > 0 ? 'slide-down' : 'slide-up')
+        : Math.abs(dx) >= 4 ? (dx > 0 ? 'slide-right' : 'slide-left')
+        : dz >= 0 ? 'zoom-in' : 'zoom-out';
+    };
+    const magnitude = (i: number): number => {
+      const c = out[i].cameraMotion!;
+      return Math.abs(c.to.zoom - c.from.zoom) + (Math.abs(c.to.x - c.from.x) + Math.abs(c.to.y - c.from.y)) / 100;
+    };
+    const candidates = out.map((_, i) => i)
+      .filter((i) => out[i].cameraMotion?.enabled && !manualCameras[i] && magnitude(i) > 0.01)
+      .sort((a, b) => Number(storyCameraScenes.has(b)) - Number(storyCameraScenes.has(a))
+        || magnitude(b) - magnitude(a) || a - b);
+    const kept = new Set<number>();
+    for (const i of candidates) {
+      if (kept.size >= budget) break;
+      if ([i - 1, i + 1].some((j) => kept.has(j) && signature(j) === signature(i))) continue;
+      kept.add(i);
+    }
+    candidates.forEach((i) => {
+      if (kept.has(i)) return;
+      out[i].cameraMotion = undefined;
+      applied.push(`scene ${i + 1} (${out[i].id}): camera locked by ~1/3 budget/repeat rule; layer motion only`);
+    });
+  }
 
   return { scenes: out, plan, report, applied };
 }
