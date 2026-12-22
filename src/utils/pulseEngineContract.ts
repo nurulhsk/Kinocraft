@@ -20,6 +20,7 @@ import { planAutonomousAudioMix, type AudioSegmentMix } from './audioEngineIntel
 import { planAutonomousMotion, type MotionSegmentPlan } from './motionForgeIntelligence';
 import { planAutonomousCamera, type CameraSegmentPlan } from './cameraIntelligence';
 import { planAutonomousCaptions, type CaptionSegmentPlan } from './captionIntelligence';
+import { planAutonomousType, type TypeSegmentPlan } from './typeIntelligence';
 
 /**
  * PulseCut <-> engine communication contract (owner order, 2026-12-22):
@@ -165,6 +166,7 @@ export function planPulseEngineInstructions(
   const motionPlan = planAutonomousMotion(decisions, brain.segments, decisions.map(d => particleFor(d)));
   const cameraPlan = planAutonomousCamera(decisions, brain.segments);
   const captionPlan = planAutonomousCaptions(decisions, brain.segments);
+  const typePlan = planAutonomousType(decisions, brain.segments);
   const instructions: PulseEngineInstruction[] = [];
   const add = (
     d: PulseSegmentDecision, engine: PulseEngineId,
@@ -219,10 +221,13 @@ export function planPulseEngineInstructions(
             payload: { caption: text, template: d.template }, constraints: literal },
         ]);
     } else if (primary === 'type-motion') {
+      const type = typePlan.segments[d.index];
       add(d, 'type-motion', 'primary', 100, 'kinetic typography moment',
-        { textTier: d.textTier, caption: text },
+        { textTier: d.textTier, caption: text, typePlan: type, autonomous: true },
         `${d.arc} abstract/hook line: typography carries it`,
-        ['typography is its own step, never burned into illustration']);
+        ['typography is its own step, never burned into illustration',
+         'autonomous kinetic type decided from arc, energy and numbers',
+         'emphasis scale capped; manual type settings always win']);
     } else {
       add(d, 'asset-vault', 'primary', 100, 'select approved library asset',
         { caption: text }, 'no concrete subject: approved asset, never a substituted illustration',
@@ -385,6 +390,11 @@ export function validatePulseEnginePlan(plan: PulseEnginePlan): string[] {
       const c = ins.payload.captionPlan as CaptionSegmentPlan | undefined;
       if (!c || !Number.isFinite(c.charsPerSecond)) problems.push(`${ins.id}: caption-studio missing decided caption plan`);
     }
+    if (ins.engine === 'type-motion') {
+      if (!/never burned into illustration/.test(ins.constraints.join(' '))) problems.push(`${ins.id}: type-motion must stay out of illustration`);
+      const t = ins.payload.typePlan as TypeSegmentPlan | undefined;
+      if (!t || !Number.isFinite(t.durationMs)) problems.push(`${ins.id}: type-motion missing decided type plan`);
+    }
     if (ins.engine === 'chroma-craft' && !/autonomous/.test(ins.constraints.join(' '))) {
       problems.push(`${ins.id}: chroma-craft must carry the autonomous-grading constraint`);
     }
@@ -492,7 +502,8 @@ const cap = ins.payload.captionPlan as CaptionSegmentPlan | undefined;
   },
   'type-motion': ins => {
     const settings = normalizeTypeMotion(DEFAULT_TYPE_MOTION) ?? DEFAULT_TYPE_MOTION;
-    return `kinetic type evaluated (word progress ${typeProgress(0.3, 0, 4, settings).toFixed(2)})`;
+    const t = ins.payload.typePlan as TypeSegmentPlan | undefined;
+    return t ? `autonomous ${t.effect} kinetic type (${t.split} split, ${t.durationMs}ms, stagger ${t.staggerMs}ms, emphasis x${t.emphasisScale})` : `kinetic type evaluated (word progress ${typeProgress(0.3, 0, 4, settings).toFixed(2)})`;
   },
   'chroma-craft': (ins, ctx) => {
     const scene = ctx.scenes[ins.segmentIndex];
