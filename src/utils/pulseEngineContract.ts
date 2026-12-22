@@ -17,6 +17,7 @@ import { VECTOR_GRAPHICS } from './vectorMotion';
 import { defaultDocumentary } from './documentaryStudio';
 import { analyzePulseScript, type PulseBrainPlan } from './pulseAdvancedDirector';
 import { planAutonomousAudioMix, type AudioSegmentMix } from './audioEngineIntelligence';
+import { planAutonomousMotion, type MotionSegmentPlan } from './motionForgeIntelligence';
 
 /**
  * PulseCut <-> engine communication contract (owner order, 2026-12-22):
@@ -159,6 +160,7 @@ export function planPulseEngineInstructions(
   // tone/arc/energy instruction (owner: autonomous professional
   // level, manual override wins downstream).
   const audioPlan = planAutonomousAudioMix(decisions, brain.segments);
+  const motionPlan = planAutonomousMotion(decisions, brain.segments, decisions.map(d => particleFor(d)));
   const instructions: PulseEngineInstruction[] = [];
   const add = (
     d: PulseSegmentDecision, engine: PulseEngineId,
@@ -249,20 +251,24 @@ export function planPulseEngineInstructions(
       ['never change narration timing']);
     // MotionForge: keyframes always; physics/particles sub-tasks only
     // when the script cues them, exactly as the separate engines were.
+    const motion = motionPlan.segments[d.index];
     const motionSubTasks: PulseEngineSubTask[] = [{
       id: 'motion-composer', intent: 'entrance + emphasis motion',
-      payload: { rhythm: d.rhythm, transition: d.transition, beatsSec: d.timing.visualBeatsSec },
+      payload: { rhythm: d.rhythm, transition: d.transition, beatsSec: d.timing.visualBeatsSec, motion },
       constraints: [] }];
     const particles = particleFor(d);
     if (particles) motionSubTasks.push({
       id: 'particle-forge', intent: 'atmosphere particles',
-      payload: { preset: particles }, constraints: [] });
+      payload: { preset: particles, motion }, constraints: [] });
     if (d.rhetoric === 'comparison' || d.arc === 'conflict') motionSubTasks.push({
       id: 'physics-motion', intent: 'physical emphasis motion',
-      payload: { mode: d.rhetoric === 'comparison' ? 'spring' : 'oscillate' }, constraints: [] });
+      payload: { mode: motion.physics === 'none' ? 'spring' : motion.physics, motion }, constraints: [] });
     add(d, 'motion-forge', 'support', 50, 'entrance + emphasis motion',
-      { rhythm: d.rhythm, transition: d.transition, beatsSec: d.timing.visualBeatsSec },
-      `${d.rhythm} rhythm, ${d.transition} transition`, [], [`seg${d.index}:${primary}`],
+      { rhythm: d.rhythm, transition: d.transition, beatsSec: d.timing.visualBeatsSec, motion, autonomous: true },
+      `${d.rhythm} rhythm, ${d.transition} transition`,
+      ['autonomous motion decided by MotionForge from rhythm, arc and energy',
+       'motion-comfort caps: bounded overshoot and physics amplitude',
+       'manual motion tracks always win'], [`seg${d.index}:${primary}`],
       motionSubTasks);
     add(d, 'camera-motion', 'support', 45,
       d.arc === 'turn' ? 'push-in on the turn' : 'gentle drift, subject stays framed',
@@ -352,6 +358,11 @@ export function validatePulseEnginePlan(plan: PulseEnginePlan): string[] {
     }
     if (!(ins.timing.endSec > ins.timing.startSec)) problems.push(`${ins.id}: empty timing window`);
     if (ins.role === 'primary') primaries.set(ins.segmentIndex, (primaries.get(ins.segmentIndex) ?? 0) + 1);
+    if (ins.engine === 'motion-forge') {
+      if (!/autonomous motion/.test(ins.constraints.join(' '))) problems.push(`${ins.id}: motion-forge must carry the autonomous-motion constraint`);
+      const m = ins.payload.motion as MotionSegmentPlan | undefined;
+      if (!m || !Number.isFinite(m.entranceMs)) problems.push(`${ins.id}: motion-forge missing decided motion plan`);
+    }
     if (ins.engine === 'chroma-craft' && !/autonomous/.test(ins.constraints.join(' '))) {
       problems.push(`${ins.id}: chroma-craft must carry the autonomous-grading constraint`);
     }
@@ -416,6 +427,7 @@ export const defaultPulseEngineExecutors: Record<PulseEngineId, PulseEngineExecu
     return 'narrated dataset parsed and charted';
   },
   'motion-forge': (ins, _ctx, sub) => {
+    const motion = (sub.payload.motion ?? ins.payload.motion) as MotionSegmentPlan | undefined;
     if (sub.id === 'physics-motion') {
       const offset = physicsOffset({ ...DEFAULT_PHYSICS, mode: sub.payload.mode as never }, 0.5);
       return `${String(sub.payload.mode)} offset evaluated (${JSON.stringify(offset)})`;
@@ -430,7 +442,7 @@ export const defaultPulseEngineExecutors: Record<PulseEngineId, PulseEngineExecu
     const pose = motionPose(
       { motionTracks: { scale: [{ at: 0, value: 0.9, easing: 'ease-out' }, { at: 1, value: 1, easing: 'smooth' }] } } as never,
       0.5, 1);
-    return `${String(sub.payload.rhythm)} entrance evaluated (mid-pose scale ${pose.scale.toFixed(2)})`;
+    return motion ? `autonomous ${motion.entrance} entrance ${motion.entranceMs}ms, ${motion.emphasis} emphasis on beats ${motion.emphasisAtSec.join(', ') || 'none'}, stagger ${motion.staggerMs}ms ${motion.staggerDirection}, overshoot ${motion.overshoot} (mid-pose scale ${pose.scale.toFixed(2)})` : `${String(sub.payload.rhythm)} entrance evaluated (mid-pose scale ${pose.scale.toFixed(2)})`;
   },
   'camera-motion': (ins, _ctx, sub) => {
     if (sub.id === 'depth-motion') {
