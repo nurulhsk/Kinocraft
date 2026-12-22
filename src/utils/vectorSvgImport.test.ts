@@ -511,3 +511,29 @@ test('uses radius fallback, absolute units, independent half-extent clamping, wi
  assert.ok(flat.nodes.every(n=>!n.in&&!n.out));
  for(const raw of ['-10','20%','2em'])assert.throws(()=>importSvgToVectorGraphic(wrap(`<rect x="10" y="10" width="40" height="30" rx="${raw}"/>`)),/radius|radii/);
 });
+
+test('physical SVG shape dimensions produce editable geometry in CSS pixel units',()=>{
+ const doc=importSvgToVectorGraphic(wrap('<rect x="1in" y="25.4mm" width="2in" height="72pt" rx="6pc" ry="10mm"/><circle cx="5in" cy="5.08cm" r="12.7mm"/><ellipse cx="6in" cy="2in" rx="1in" ry="36pt"/><line x1="1in" y1="288pt" x2="76.2mm" y2="4in" stroke="black"/>','viewBox="0 0 1000 1000"'));
+ const [rect,circle,ellipse,line]=doc.paths;
+ assert.ok(Math.abs(rect.nodes[0].x-192)<1e-9);assert.ok(Math.abs(rect.nodes[0].y-96)<1e-9);
+ assert.ok(Math.abs(circle.nodes[0].x-528)<1e-9);assert.ok(Math.abs(circle.nodes[0].y-192)<1e-9);
+ assert.ok(Math.abs(ellipse.nodes[0].x-672)<1e-9);assert.ok(Math.abs(ellipse.nodes[1].y-240)<1e-9);
+ assert.ok(Math.abs(line.nodes[0].x-96)<1e-9);assert.ok(Math.abs(line.nodes[0].y-384)<1e-9);assert.ok(Math.abs(line.nodes[1].x-288)<1e-9);assert.ok(Math.abs(line.nodes[1].y-384)<1e-9);
+ assert.deepEqual(importSvgToVectorGraphic(vectorSvg(doc)),doc);
+});
+test('physical dimensions support safe affine transforms and reject unsupported relative or invalid dimensions',()=>{
+ const doc=importSvgToVectorGraphic(wrap('<g transform="translate(50 50) scale(2)"><rect x="1in" y="6pt" width="12pt" height="1pc"/><circle cx="100Q" cy="100Q" r="4Q"/></g>','viewBox="0 0 1000 1000"'));
+ assert.deepEqual([doc.paths[0].nodes[0].x,doc.paths[0].nodes[0].y],[242,66]);
+ assert.ok(Math.abs(doc.paths[1].nodes[0].x-(50+2*(104*96/101.6)))<1e-8);
+ for(const raw of ['20%','2em','-1mm','1e100in','2in foo']) assert.throws(()=>importSvgToVectorGraphic(wrap(`<rect x="10" y="10" width="${raw}" height="30"/>`)),/length|dimensions|number|range/);
+});
+
+test('physical SVG artboard dimensions preserve the same viewport and clipping rules as CSS pixels',()=>{
+ const art='<rect x="10" y="20" width="30" height="40"/>';
+ const physical=importSvgToVectorGraphic(wrap(art,'width="2in" height="25.4mm" viewBox="0 0 100 100"'));
+ const pixels=importSvgToVectorGraphic(wrap(art,'width="192" height="96" viewBox="0 0 100 100"'));
+ assert.deepEqual(physical,pixels);
+ const implied=importSvgToVectorGraphic(wrap('<rect x="24pt" y="0" width="1in" height="25.4mm"/>','width="2in" height="1in"'));
+ assert.ok(Math.abs(implied.paths[0].nodes[0].x-1000/6)<1e-8);
+ for(const width of ['50%','2em','-1in','0mm','1e100cm'])assert.throws(()=>importSvgToVectorGraphic(wrap(art,`width="${width}" height="1in"`)),/viewport|length/);
+});

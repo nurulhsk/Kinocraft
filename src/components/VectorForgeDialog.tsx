@@ -761,8 +761,8 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
             <option value="offline">Offline procedural planner (no model)</option>
             <option value="local-model">Optional installed local model</option>
           </select></label>
-          <p className="text-xs text-white/65">{generationEngine==='offline'?'Offline preview supports six object families, accent colors and two-object spatial instructions and up to four supported grouped objects within the current path limit. Unsupported prompts are rejected without replacing the drawing.':'Local model generation requires an installed Ollama model. Nothing is sent to a cloud API.'}</p>
-          <label className="block text-sm">Describe the graphic<textarea value={prompt} maxLength={3000} required onChange={e=>setPrompt(e.target.value)} className={field} rows={3} placeholder={generationEngine==='offline'?'A polished teal camera':'A tall blue tank with a domed top, a narrow base, and two copper outlets'}/></label>
+          <p className="text-xs text-white/65">{generationEngine==='offline'?'Offline preview supports six object families, independent colors for supported named parts and two-object spatial instructions and up to four supported grouped objects within the current path limit. Unsupported prompts are rejected without replacing the drawing.':'Local model generation requires an installed Ollama model. Nothing is sent to a cloud API.'}</p>
+          <label className="block text-sm">Describe the graphic<textarea value={prompt} maxLength={3000} required onChange={e=>setPrompt(e.target.value)} className={field} rows={3} placeholder={generationEngine==='offline'?'A teal camera with gold lens':'A tall blue tank with a domed top, a narrow base, and two copper outlets'}/></label>
           {generationEngine==='local-model'&&<>
           <label className="block text-sm">Installed local Ollama model<input value={model} maxLength={120} required onChange={e=>setModel(e.target.value)} className={field} placeholder="Enter the model name"/></label>
           <VectorForgeBriefControls value={designBrief} onChange={setDesignBrief} disabled={busy} referenceColors={vectorGenerationReferenceColors(graphic)}/>
@@ -994,7 +994,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
         <div className="space-y-2 border-t border-white/15 pt-3">
           <label className="block text-sm">Open editable SVG<input aria-label="Open editable SVG" aria-describedby="forge-svg-curve-help" type="file" accept=".svg,image/svg+xml" disabled={busy||svgPending} className={field}
             onChange={event=>{const file=event.currentTarget.files?.[0];event.currentTarget.value='';if(file)void openSvg(file);}}/></label>
-          <p id="forge-svg-curve-help" className="text-xs text-white/65">SVG arcs and rounded rectangles become editable cubic approximations. Rounded rectangle radii must use absolute units.</p>
+          <p id="forge-svg-curve-help" className="text-xs text-white/65">SVG arcs and rounded rectangles become editable cubic approximations. Artboard, shapes and local symbol positions support absolute SVG units (px, mm, cm, in, Q, pt, pc).</p>
           <VectorForgePngTracePanel onOpen={openCopy} disabled={busy||svgPending||newPath}/>
           <VectorForgeRecoveryPanel recovery={recovery} onRestore={openCopy} disabled={busy||svgPending||newPath}/>
           <VectorGraphicLibraryPanel graphic={graphic} onOpen={openCopy} disabled={busy||svgPending||newPath||!!history.state.pending}

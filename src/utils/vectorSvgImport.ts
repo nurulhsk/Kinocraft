@@ -1,3 +1,4 @@
+import {parseVectorSvgAbsoluteLength as svgLength} from './vectorSvgLengths';
 import {MAX_VECTOR_PATHS} from './vectorLimits';
 import {unpackNativeSvgGradients} from './vectorSvgNativeGradient';
 import {decodeNativeSvgGroups} from './vectorSvgGroups';
@@ -200,15 +201,6 @@ function strokeBelowFill(raw:string|undefined,inherited=false):boolean{
  const phases=[...tokens,...SVG_PAINT_PHASES.filter(phase=>!tokens.includes(phase))];
  return phases.indexOf('stroke')<phases.indexOf('fill');
 }
-const svgUnitToPx:Record<string,number>={px:1,in:96,cm:96/2.54,mm:96/25.4,q:96/101.6,pt:96/72,pc:16};
-const svgLengthPattern=new RegExp('^('+numeric+')(px|in|cm|mm|q|pt|pc)?$','i');
-function svgLength(raw:string,feature='stroke'):number{
- const parsed=svgLengthPattern.exec(raw.trim());
- if(!parsed)return fail('Use absolute SVG '+feature+' lengths (unitless, px, in, cm, mm, Q, pt or pc).');
- const px=number(parsed[1])*svgUnitToPx[parsed[2]?.toLowerCase()??'px'];
- if(Math.abs(px)>1e8)return fail('SVG '+feature+' length is outside the supported range.');
- return px;
-}
 function readStroke(a:Attributes,parent:VectorStrokeStyle):VectorStrokeStyle{
  const dash=a['stroke-dasharray']?.trim(),offset=a['stroke-dashoffset']?.trim();
  let values=parent.dash;
@@ -319,7 +311,7 @@ function svgRoundedRectangle(x:number,y:number,w:number,h:number,a:Attributes):V
 }
 function shape(tag:string,a:Attributes):Subpath[]{
  if(tag==='path')return pathNodes(a.d??'');
- const get=(key:string,base=0)=>number(a[key],base);
+ const get=(key:string,base=0)=>a[key]===undefined?base:svgLength(a[key],tag+' '+key);
  if(tag==='rect'){
   const x=get('x'),y=get('y'),w=get('width'),h=get('height');
   if(w<=0||h<=0)return fail('A rectangle needs positive dimensions.');
@@ -366,7 +358,7 @@ export function importSvgToVectorGraphic(svg:string,title='Imported SVG'):Vector
   if(value<-.00001||value>1000.00001)return fail('A path extends outside its viewBox.');
   return Math.max(0,Math.min(1000,value));
  };
- const attrNumber=(v:string|undefined)=>v===undefined?undefined:number(v.replace(/px$/,''));
+ const attrNumber=(v:string|undefined)=>v===undefined?undefined:svgLength(v,'viewport');
  while((source=source.trimStart()).length){
   const metadata=/^<(title|desc)\s*>([^<]*)<\/\1\s*>/.exec(source);
   if(metadata){

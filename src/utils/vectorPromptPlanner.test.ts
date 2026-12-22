@@ -91,3 +91,25 @@ test('plain paired supported subjects remain editable rather than being rejected
  const g=generateOfflineVectorFromPrompt('camera and rocket').graphic;
  assert.equal(g.groups?.length,2);assert.ok(g.paths.length>40&&g.paths.length<=128);
 });
+
+test('independent named part colors preserve all unrelated path geometry and paints',()=>{
+ const plain=generateOfflineVectorFromPrompt('a teal camera').graphic;
+ const colored=generateOfflineVectorFromPrompt('a teal camera with gold lens').graphic;
+ assert.equal(colored.paths.length,plain.paths.length);
+ assert.deepEqual(colored.paths.map(p=>p.nodes),plain.paths.map(p=>p.nodes));
+ const unchanged=colored.paths.filter(p=>!/^lens-(glass|ring|ridge|inner)$/.test(p.pathId??''));
+ assert.deepEqual(unchanged,plain.paths.filter(p=>!/^lens-(glass|ring|ridge|inner)$/.test(p.pathId??'')));
+ const glass=colored.paths.find(p=>p.pathId==='lens-glass')!;
+ assert.equal(glass.fill,'#c7a05b');assert.ok(vectorSvg(colored).includes('#c7a05b'));
+ assert.equal(generateOfflineVectorFromPrompt('a red rocket with #18aabb flame').graphic.paths.find(p=>p.pathId==='flame-outer')!.fill,'#18aabb');
+ assert.equal(generateOfflineVectorFromPrompt('a green plant with blue pot').graphic.paths.find(p=>p.pathId==='pot-body')!.fill,'#4379c8');
+ assert.equal(generateOfflineVectorFromPrompt('a blue clock with purple hour hand').graphic.paths.find(p=>p.pathId==='hour')!.fill,'#8c61b7');
+ assert.equal(generateOfflineVectorFromPrompt('a gold light bulb with red filament').graphic.paths.find(p=>p.pathId==='filament')!.stroke,'#c84b54');
+ const satellite=generateOfflineVectorFromPrompt('a blue satellite with orange solar panels').graphic;
+ assert.ok(JSON.stringify(satellite.paths.find(p=>p.pathId==='left-cells')!.paintStack).includes('#da8946'));
+});
+test('part colors are explicit, bounded, conflict checked and object-local',()=>{
+ for(const prompt of ['a red rocket with blue flame and green flame','a teal camera with blue unicorn','a blue red camera'])assert.throws(()=>generateOfflineVectorFromPrompt(prompt));
+ const scene=generateOfflineVectorFromPrompt('a teal camera with gold lens next to a red rocket with blue flame').graphic;
+ assert.equal(scene.groups!.length,2);assert.equal(scene.paths.find(p=>p.pathId==='obj1-lens-glass')!.fill,'#c7a05b');assert.equal(scene.paths.find(p=>p.pathId==='obj2-flame-outer')!.fill,'#4379c8');
+});

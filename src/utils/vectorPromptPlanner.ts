@@ -1,5 +1,5 @@
 import {compileVectorForgeDirection,type VectorDrawingDirection,type VectorDrawingInstruction} from './vectorDirectedDrawing';
-import {MAX_VECTOR_PATHS,type VectorPath,type VectorNode} from './vectorForge';
+import {MAX_VECTOR_PATHS,type VectorPath,type VectorNode,type VectorGradient} from './vectorForge';
 import {generatedArtworkFootprint} from './vectorComposition';
 import type {VectorGenerationContract} from './vectorGenerationContract';
 
@@ -13,16 +13,26 @@ const mix=(a:string,b:string,n:number)=>'#'+[1,3,5].map(i=>Math.round(parseInt(a
 const palette=(base:string):Accent=>({base,light:mix(base,'#ffffff',.42),dark:mix(base,'#102433',.54)});
 const grad=(from:string,to:string,angle=90)=>({from,to,angle});
 const baseStyle=(fill:string,extra:Partial<Paint>={}):Paint=>({fill,stroke:'none',width:0,...extra});
-type Brief={subject:Subject;accent:Accent;shadow:boolean;modern:boolean;prompt:string;};
+type PartColorRule={aliases:readonly string[];requirement:string;targets:RegExp};
+const partColorRules:Readonly<Record<Subject,readonly PartColorRule[]>>={
+ camera:[{aliases:['optical lens','lens'],requirement:'Optical lens',targets:/^lens-(glass|ring|ridge|inner)$/},{aliases:['shutter release','shutter'],requirement:'Shutter release',targets:/^shutter$/}],
+ rocket:[{aliases:['exhaust flames','exhaust flame','flames','flame'],requirement:'Exhaust flame',targets:/^flame-(outer|inner)$/},{aliases:['porthole','window'],requirement:'Porthole',targets:/^porthole-glass$/},{aliases:['nose cone'],requirement:'Nose cone',targets:/^nose$/}],
+ plant:[{aliases:['ceramic pot','pot'],requirement:'Ceramic pot',targets:/^pot-(body|rim)$/},{aliases:['foliage','leaves','leaf'],requirement:'Foliage',targets:/^(leaf-|vein-)/}],
+ clock:[{aliases:['clock face','face','dial'],requirement:'Clock face',targets:/^face$/},{aliases:['hour hand'],requirement:'Hour hand',targets:/^hour$/},{aliases:['minute hand'],requirement:'Minute hand',targets:/^minute$/}],
+ bulb:[{aliases:['bulb glass','glass'],requirement:'Bulb glass',targets:/^glass$/},{aliases:['screw base','base','socket'],requirement:'Screw base',targets:/^thread-body$/},{aliases:['filament'],requirement:'Filament',targets:/^filament$/}],
+ satellite:[{aliases:['solar panels','solar panel','panels','panel'],requirement:'Solar panel',targets:/^(left|right)-cells$/},{aliases:['antenna dish','antenna','dish'],requirement:'Antenna',targets:/^dish(-face)?$/}],
+};
+type AssignedPart={rule:PartColorRule;accent:Accent};
+type Brief={subject:Subject;accent:Accent;partColors:readonly AssignedPart[];shadow:boolean;modern:boolean;prompt:string;};
 const synonyms:Record<Subject,RegExp>={camera:/\b(camera|photographic camera)\b/i,rocket:/\b(rocket|spaceship|spacecraft)\b/i,plant:/\b(plant|houseplant|potted plant)\b/i,clock:/\b(clock|wall clock)\b/i,bulb:/\b(light bulb|lightbulb|bulb)\b/i,satellite:/\b(satellite|space satellite)\b/i};
 // Grammar covers subject, palette, style and background. Some detailed named features
 // are inherent in a subject, but unsupported residual clauses are not silently accepted.
 const words=new Set('a an the create make draw design render illustration graphic vector polished professional detailed high quality high-end realistic smooth clean modern vintage retro of in with on and style colored colour color transparent background no text editable parts individually all soft shadow without shadows isolated standalone'.split(' '));
 const details:Record<Subject,string[]>={
- camera:'camera photographic rounded metal metallic body leather grip layered optical lens colored reflections reflection shutter viewfinder exposure dial'.split(' '),
+ camera:'camera photographic rounded metal metallic body leather grip layered optical lens colored reflections reflection shutter release viewfinder exposure dial'.split(' '),
  rocket:'rocket spaceship spacecraft space launch nose cone fins fin exhaust flame flames window porthole'.split(' '),
  plant:'plant houseplant potted pot ceramic leaves leaf foliage stems stem'.split(' '),
- clock:'clock wall analog round hands hour minute second markers face dial'.split(' '),
+ clock:'clock wall analog round hands hand hour minute second markers face dial'.split(' '),
  bulb:'light bulb lightbulb glass glowing filament screw base socket incandescent'.split(' '),
  satellite:'satellite space solar panels panel antenna dish receiver metallic body solar-powered'.split(' ')
 };
@@ -36,17 +46,29 @@ export function interpretVectorPrompt(prompt:string):Brief{
  // Do not silently ignore explicit exclusions or arbitrary style requests.
  const residual=normalized.replace(/\b(?:no text|transparent background|without (?:a )?shadow|no shadows?)\b/g,'');
  if(/\b(?:without|no|not|except)\b/.test(residual))throw Error('That exclusion is not supported by the offline planner yet.');
- const hexColors=normalized.match(/#[0-9a-f]{6}\b/g)??[];
- const named=Object.keys(colors).filter(c=>new RegExp('\\b'+c+'\\b').test(normalized));
+ const rules=partColorRules[subject],partColors:AssignedPart[]=[];
+ const aliases=rules.flatMap(rule=>rule.aliases).sort((a,b)=>b.length-a.length);
+ const colorToken='(?:#[0-9a-f]{6}|\\b(?:'+Object.keys(colors).join('|')+')\\b)';
+ const partPattern=new RegExp('('+colorToken+')\\s+('+aliases.map(a=>a.replace(/ /g,'\\s+')).join('|')+')\\b','g');
+ const basePrompt=residual.replace(partPattern,(_match,color:string,part:string)=>{
+  const rule=rules.find(r=>r.aliases.includes(part.replace(/\s+/g,' ')))!;
+  const rgb=color.startsWith('#')?color:colors[color];
+  const previous=partColors.find(p=>p.rule===rule);
+  if(previous&&previous.accent.base!==rgb)throw Error('A required part cannot have two conflicting colors.');
+  if(!previous)partColors.push({rule,accent:palette(rgb)});
+  return part;
+ });
+ const hexColors=basePrompt.match(/#[0-9a-f]{6}\b/g)??[];
+ const named=Object.keys(colors).filter(c=>new RegExp('\\b'+c+'\\b').test(basePrompt));
  const selected=[...new Set([...hexColors,...named.map(c=>colors[c])])];
- if(selected.length>1)throw Error('Offline planner accepts one main accent color; independent part colors are not supported yet.');
+ if(selected.length>1)throw Error('Use one main accent and explicitly name each separately colored supported part.');
  if(/\b(?:background)\b/.test(residual))throw Error('Only a transparent background is currently supported.');
  const allowed=new Set([...words,...details[subject],...Object.keys(colors)]);
  const check=residual.replace(/#[0-9a-f]{6}\b/g,'').match(/[a-z]+(?:-[a-z]+)?|\d+/g)??[];
  const unsupported=check.filter(w=>!allowed.has(w));
  if(unsupported.length)throw Error('Unsupported prompt detail: '+[...new Set(unsupported)].slice(0,5).join(', ')+'. No substitute drawing was generated.');
  const defaults:Record<Subject,string>={camera:colors.teal,rocket:colors.red,plant:colors.green,clock:colors.blue,bulb:colors.gold,satellite:colors.blue};
- return {subject,accent:palette(selected[0]??defaults[subject]),shadow:!/(?:without (?:a )?shadow|no shadows?)/.test(normalized),modern:/\bmodern\b/.test(normalized),prompt:prompt.trim()};
+ return {subject,accent:palette(selected[0]??defaults[subject]),partColors,shadow:!/(?:without (?:a )?shadow|no shadows?)/.test(normalized),modern:/\bmodern\b/.test(normalized),prompt:prompt.trim()};
 }
 class Drawing {
  commands:VectorDrawingInstruction[]=[];
@@ -210,10 +232,41 @@ function satellite(d:Drawing):VectorGenerationContract['parts']{
  d.oval('feed','Antenna / feed',497,126,36,36,'#d7ab53',{gradient:grad('#fff1bd','#a97c32')});
  return [{name:'Satellite body',minPaths:5},{name:'Solar panel',minPaths:5,colors:[a.light]},{name:'Antenna',minPaths:4}];
 }
+function recolorPartGradient(g:VectorGradient,a:Accent):VectorGradient{
+ if(g.kind===undefined)return {...g,from:a.light,to:a.base};
+ const stops=g.stops.map((stop,i)=>({...stop,color:i===0?a.light:i===1?a.base:a.dark}));
+ return {...g,stops};
+}
+/** Semantic color directives change only the named native paths/paints, not geometry or other objects. */
+function applyAssignedPartColor(command:VectorDrawingInstruction,a:Accent):void{
+ const paint=command.kind==='primitive'?command.style:command.path;
+ if(paint.paintStack){
+  paint.paintStack=paint.paintStack.map(entry=>{
+   if(entry.kind==='gradient')return {...entry,gradient:recolorPartGradient(entry.gradient,a)};
+   if(entry.kind==='fill')return {...entry,color:a.base};
+   if(entry.kind==='stroke')return {...entry,stroke:a.base};
+   return entry;
+  });
+ }else if(paint.fill==='none'){
+  if(paint.stroke!=='none'&&paint.width>0)paint.stroke=a.base;
+ }else{
+  paint.fill=a.base;
+  if(paint.gradient)paint.gradient=recolorPartGradient(paint.gradient,a);
+ }
+}
 const composers={camera,rocket,plant,clock,bulb,satellite};
 function planSingleVectorPrompt(prompt:string):VectorDrawingDirection{
  const brief=interpretVectorPrompt(prompt),drawing=new Drawing(brief);
- const parts=composers[brief.subject](drawing);
+ const parts=[...composers[brief.subject](drawing)];
+ for(const assignment of brief.partColors){
+  const {rule,accent}=assignment;
+  const matches=drawing.commands.filter(c=>rule.targets.test(c.kind==='primitive'?c.id:c.path.pathId??''));
+  if(!matches.length)throw Error('The requested colored part is not supported by this drawing.');
+  for(const command of matches)applyAssignedPartColor(command,accent);
+  const index=parts.findIndex(p=>p.name===rule.requirement);
+  if(index<0)parts.push({name:rule.requirement,colors:[accent.base]});
+  else parts[index]={...parts[index],colors:[accent.base]};
+ }
  return {version:1,title:brief.subject[0].toUpperCase()+brief.subject.slice(1)+' illustration',description:brief.prompt,commands:drawing.commands,requirements:{parts}};
 }
 type Slot={left:number;top:number;right:number;bottom:number};
