@@ -16,7 +16,11 @@ if args.prepare:
     sys.exit(0)
 if not args.audio:
     parser.error('audio required')
-segments, info = model.transcribe(args.audio, language=None if args.language == 'auto' else args.language, beam_size=3, vad_filter=True, word_timestamps=True)
+# Bengali/Hindi: wider beam, no conditioning on previous text (stops
+# hallucination loops), script initial prompt; task stays transcribe
+# so the original script is preserved. English path unchanged.
+_prompts = {'bn': 'বাংলা ভাষায় সঠিকভাবে লিখুন।', 'hi': 'हिंदी भाषा में सही ढंग से लिखें।', 'ar': 'اكتب باللغة العربية بشكل صحيح.'}
+segments, info = model.transcribe(args.audio, language=None if args.language == 'auto' else args.language, beam_size=5 if args.language in ('bn', 'hi', 'ar') else 3, vad_filter=True, word_timestamps=True, task='transcribe', condition_on_previous_text=args.language not in ('bn', 'hi', 'ar'), initial_prompt=_prompts.get(args.language))
 cues = []
 for segment in segments:
     words = segment.words or []
