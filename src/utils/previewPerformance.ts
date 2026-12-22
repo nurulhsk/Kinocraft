@@ -28,7 +28,9 @@ export class PreviewPacer {
       else if (this.average < 19) this.adaptiveInterval = 16;
       else if (this.average < 29 && this.adaptiveInterval === 41) this.adaptiveInterval = 33;
     }
-    const interval = profile === 'original' ? 16 : profile === 'balanced' ? 33 : profile === 'economy' ? 41 : this.adaptiveInterval;
+    // Original = every rAF tick. A 16ms gate beats against 16.67ms rAF
+    // and drops commits in a stutter pattern during zoom/slide.
+    const interval = profile === 'original' ? 0 : profile === 'balanced' ? 33 : profile === 'economy' ? 41 : this.adaptiveInterval;
     if (!force && now - this.last < interval) return false;
     this.last = now; return true;
   }

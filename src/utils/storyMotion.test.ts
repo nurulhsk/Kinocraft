@@ -70,7 +70,7 @@ test('warning shake only on the warning; question holds still', () => {
   assert.equal(q.subject.dy, 0);
   assert.equal(q.loop, 'none');
   assert.ok(q.parallax.foreground < 0.1, 'parallax near-locked in stillness');
-  assert.equal(cameraMotionFor(q), undefined, 'a hold means no camera move at all');
+  const qcam = cameraMotionFor(q)!; assert.ok(qcam.to.zoom - qcam.from.zoom >= 0.05, 'question slow whole-screen zoom-in');
 });
 
 test('no pulse loop, pop or bounce by default anywhere', () => {
@@ -174,4 +174,24 @@ test('whole-script arc, determinism, empty input', () => {
   ]);
   assert.ok(['ascent', 'descent-ascent'].includes(ascent.arc));
   assert.ok(ascent.scenes.at(-1)!.light.to >= ascent.scenes[0].light.to, 'light recovers on ascent');
+});
+
+test('whole-screen camera: visible zoom/slide every scene, by meaning', () => {
+  const story = analyzeStoryMotion([
+    'The net slips beneath the waves.',
+    'It sinks deeper into the dark sea.',
+    'Then the divers discovered a forest under the sea.',
+    'The city grows richer, but the village grows poorer.',
+    'In the end, hope returns and the reef rises.',
+  ]);
+  const cams = story.scenes.map((d) => cameraMotionFor(d)!);
+  assert.ok(cams.every((c) => c?.enabled), 'every scene whole-screen camera');
+  assert.ok(cams[1].to.y - cams[1].from.y >= 8 && cams[1].to.zoom > cams[1].from.zoom, 'descent slide down + zoom in');
+  assert.ok(cams[2].to.zoom - cams[2].from.zoom >= 0.10, 'reveal zoom in');
+  assert.ok(Math.abs(cams[3].to.x - cams[3].from.x) >= 8, 'contrast slide side');
+  assert.ok(cams[4].to.y < cams[4].from.y || cams[4].to.zoom < cams[4].from.zoom, 'conclusion slide up / zoom out');
+  for (const c of cams) {
+    assert.ok(Math.min(c.from.zoom, c.to.zoom) >= 1, 'overscan, no empty edges');
+    assert.ok(Math.abs(c.to.zoom - c.from.zoom) >= 0.05 || Math.abs(c.to.x - c.from.x) >= 8 || Math.abs(c.to.y - c.from.y) >= 8, 'move is visible, not tiny');
+  }
 });
