@@ -292,7 +292,7 @@ function applyVectorForge(
   if (aspectRatio
     && !scene.elements.some(e => e.fullBleed && !e.hidden)
     && scene.backgroundType !== 'image' && !scene.backgroundImage) {
-    const { family, elements, background } = sentenceIllustrationElements(
+    const { family, elements, background, cameraMotion: storyCamera } = sentenceIllustrationElements(
       caption, ins.segmentIndex, prefix, 1, aspectRatio,
       { captions: allCaptions, index: ins.segmentIndex },
     );
@@ -315,7 +315,8 @@ function applyVectorForge(
     }
     // Full-bleed framing: a gentle push-in only. The generic camera plan
     // zooms hard enough to crop the illustration edges and word layers.
-    scene.cameraMotion = {
+    // Story-meaning camera direction wins over the generic push-in.
+    scene.cameraMotion = storyCamera ?? {
       enabled: true,
       from: { x: 50, y: 50, zoom: 1 },
       to: { x: 50, y: 48, zoom: 1.045 },

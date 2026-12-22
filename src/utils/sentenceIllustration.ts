@@ -2,7 +2,12 @@ import type { CanvasElement, EntranceAnimation, LoopAnimation } from '../types/s
 import { vectorDataUrl, type VectorGraphic, type VectorPath } from './vectorForge';
 import { generalComposition, matchGeneral } from './sentenceGeneral';
 import { analyzeIntention, type IntentionContext } from './sentenceIntention';
+import { analyzeWorld, worldComposition } from './sentenceWorld';
+import { analyzeStoryMotion, applyStoryMotion, cameraMotionFor } from './storyMotion';
+import type { CameraMotion } from './cameraMotion';
 export { analyzeIntention };
+export { analyzeWorld, qcWorldJourney } from './sentenceWorld';
+export { analyzeStoryMotion } from './storyMotion';
 
 export { qcConsecutiveStructure, planGeneral } from './sentenceGeneral';
 
@@ -1538,7 +1543,7 @@ export function sentenceIllustrationElements(
   baseZIndex: number,
   aspectRatio: '9:16' | '16:9' | '1:1' | '4:5' = '9:16',
   ctx: IntentionContext = {},
-): { family: string; elements: CanvasElement[]; background: string; signature: string; intention: string } {
+): { family: string; elements: CanvasElement[]; background: string; signature: string; intention: string; cameraMotion?: CameraMotion; world?: string } {
   const specific = sentenceIllustrationFamily(caption);
   const landscape = aspectRatio === '16:9';
   // Generality (owner verdict 2026-12-22): the seeded landscape/city/
@@ -1565,7 +1570,20 @@ export function sentenceIllustrationElements(
   let family: string = specific;
   let signature = `${specific}|specific`;
   let composition: Composition;
-  if (useGeneral) {
+  // Whole-script world first (owner 2026-12-22): a sea-depth script is
+  // ONE continuous underwater world progressing surface->abyss, not a
+  // literal picture of each word. When the whole script is a journey
+  // through a world, every scene is a logical moment in that world;
+  // deep/dark/pressure/silence modify the world. Detection is strict
+  // so money/climate/clean scripts are never hijacked.
+  const captions = ctx.captions?.length ? [...ctx.captions] : [caption];
+  const world = captions.length >= 3 ? analyzeWorld(captions) : null;
+  if (world?.world) {
+    const w = worldComposition(caption, ctx.index ?? sceneIndex, landscape, captions);
+    family = w.family;
+    signature = w.signature;
+    composition = w.composition;
+  } else if (useGeneral) {
     const g = generalComposition(caption, sceneIndex, landscape, ctx);
     family = g.family;
     signature = g.signature;
@@ -1637,5 +1655,18 @@ export function sentenceIllustrationElements(
       zIndex: baseZIndex + 100 + i,
     });
   });
-  return { family, elements, background: composition.background, signature, intention: intention.intention };
+  // Meaning-driven motion (owner 2026-12-22: animation was very bad):
+  // whole story understood first, then per-scene direction — descent
+  // sinks slowly with particles drifting up and light fading, warning
+  // shakes, reveal pushes in slowly, question holds. No generic
+  // pulse/bounce on everything.
+  const story = analyzeStoryMotion(captions);
+  const direction = story.scenes[Math.min(ctx.index ?? sceneIndex, story.scenes.length - 1)];
+  const directed = direction ? applyStoryMotion(elements, direction) : elements;
+  return {
+    family, elements: directed, background: composition.background, signature,
+    intention: intention.intention,
+    cameraMotion: direction ? cameraMotionFor(direction) : undefined,
+    world: world?.world ?? undefined,
+  };
 }
