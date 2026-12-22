@@ -199,20 +199,20 @@ function strokeBelowFill(raw:string|undefined,inherited=false):boolean{
  const phases=[...tokens,...SVG_PAINT_PHASES.filter(phase=>!tokens.includes(phase))];
  return phases.indexOf('stroke')<phases.indexOf('fill');
 }
-const strokeUnitToPx:Record<string,number>={px:1,in:96,cm:96/2.54,mm:96/25.4,q:96/101.6,pt:96/72,pc:16};
-const strokeLengthPattern=new RegExp('^('+numeric+')(px|in|cm|mm|q|pt|pc)?$','i');
-function strokeLength(raw:string):number{
- const parsed=strokeLengthPattern.exec(raw.trim());
- if(!parsed)return fail('Use absolute SVG stroke lengths (unitless, px, in, cm, mm, Q, pt or pc).');
- const px=number(parsed[1])*strokeUnitToPx[parsed[2]?.toLowerCase()??'px'];
- if(Math.abs(px)>1e8)return fail('SVG stroke length is outside the supported range.');
+const svgUnitToPx:Record<string,number>={px:1,in:96,cm:96/2.54,mm:96/25.4,q:96/101.6,pt:96/72,pc:16};
+const svgLengthPattern=new RegExp('^('+numeric+')(px|in|cm|mm|q|pt|pc)?$','i');
+function svgLength(raw:string,feature='stroke'):number{
+ const parsed=svgLengthPattern.exec(raw.trim());
+ if(!parsed)return fail('Use absolute SVG '+feature+' lengths (unitless, px, in, cm, mm, Q, pt or pc).');
+ const px=number(parsed[1])*svgUnitToPx[parsed[2]?.toLowerCase()??'px'];
+ if(Math.abs(px)>1e8)return fail('SVG '+feature+' length is outside the supported range.');
  return px;
 }
 function readStroke(a:Attributes,parent:VectorStrokeStyle):VectorStrokeStyle{
  const dash=a['stroke-dasharray']?.trim(),offset=a['stroke-dashoffset']?.trim();
  let values=parent.dash;
  if(dash!==undefined){
-  values=dash==='none'?undefined:dash.split(/[ \t\r\n]*,[ \t\r\n]*|[ \t\r\n]+/).map(strokeLength);
+  values=dash==='none'?undefined:dash.split(/[ \t\r\n]*,[ \t\r\n]*|[ \t\r\n]+/).map(length=>svgLength(length));
   if(values&&(values.some(n=>n<0)||!values.length))return fail('Invalid stroke dash array.');
   if(values?.every(n=>n===0))values=undefined; // SVG treats an all-zero pattern as a solid line.
  }
@@ -220,7 +220,7 @@ function readStroke(a:Attributes,parent:VectorStrokeStyle):VectorStrokeStyle{
   cap:(a['stroke-linecap']??parent.cap) as VectorStrokeStyle['cap'],
   join:(a['stroke-linejoin']??parent.join) as VectorStrokeStyle['join'],
   ...(values?{dash:values}:{}),
-  dashOffset:offset===undefined?parent.dashOffset:strokeLength(offset),
+  dashOffset:offset===undefined?parent.dashOffset:svgLength(offset),
   miterLimit:a['stroke-miterlimit']===undefined?parent.miterLimit:number(a['stroke-miterlimit'].trim()),
   opacity:a['stroke-opacity']===undefined?parent.opacity:gradientNumber(a['stroke-opacity'],1),
  };
@@ -251,7 +251,7 @@ const attributes:Record<string,string[]>={
  svg:['data-kinocraft-groups','xmlns','viewBox','width','height','preserveAspectRatio','overflow','version','id',...palette],
  g:['data-kinocraft-symbol-viewport','transform','id',...palette],
  path:['data-kinocraft-path-id','opacity','data-kinocraft-mask-blend','data-kinocraft-stack-key',...clipShapeAttrs,'transform','d','id',...palette],
- rect:[...clipShapeAttrs,'transform','x','y','width','height','id',...palette],
+ rect:[...clipShapeAttrs,'transform','x','y','width','height','rx','ry','id',...palette],
  circle:[...clipShapeAttrs,'transform','cx','cy','r','id',...palette],
  ellipse:[...clipShapeAttrs,'transform','cx','cy','rx','ry','id',...palette],
  line:[...clipShapeAttrs,'transform','x1','y1','x2','y2','id',...palette],
@@ -284,13 +284,45 @@ function readAttributes(tag:string,input:string):Attributes{
  return attrs;
 }
 
+const QUARTER_CUBIC_K=0.5522847498307936; // 4/3 · tan(π/8), also used by circles.
+
+function svgRoundedRectangle(x:number,y:number,w:number,h:number,a:Attributes):VectorNode[]{
+ const axis=(raw:string|undefined)=>raw===undefined||raw.trim()==='auto'?undefined:svgLength(raw,'rect radius');
+ const authoredX=axis(a.rx),authoredY=axis(a.ry);
+ if((authoredX??0)<0||(authoredY??0)<0)return fail('Rounded SVG rectangle radii cannot be negative.');
+ const rx=Math.min(authoredX??authoredY??0,w/2),ry=Math.min(authoredY??authoredX??0,h/2);
+ const right=x+w,bottom=y+h;
+ if(!rx||!ry)return [{x,y},{x:right,y},{x:right,y:bottom},{x,y:bottom}];
+ const hx=QUARTER_CUBIC_K*rx,hy=QUARTER_CUBIC_K*ry;
+ const leftTangent=x+rx,topTangent=y+ry;
+ const rightTangent=rx===w/2?leftTangent:right-rx,bottomTangent=ry===h/2?topTangent:bottom-ry;
+ // Follow the SVG rect path's top-edge start and clockwise order, including
+ // when a radius consumes the entire edge and adjacent tangent points coincide.
+ const nodes:VectorNode[]=[
+  {x:leftTangent,y,in:[leftTangent-hx,y]},
+  {x:rightTangent,y,out:[rightTangent+hx,y]},
+  {x:right,y:topTangent,in:[right,topTangent-hy]},
+  {x:right,y:bottomTangent,out:[right,bottomTangent+hy]},
+  {x:rightTangent,y:bottom,in:[rightTangent+hx,bottom]},
+  {x:leftTangent,y:bottom,out:[leftTangent-hx,bottom]},
+  {x,y:bottomTangent,in:[x,bottomTangent+hy]},
+  {x,y:topTangent,out:[x,topTangent-hy]},
+ ];
+ const editable:VectorNode[]=[];
+ for(const n of nodes){
+  const previous=editable.at(-1);
+  if(previous?.x===n.x&&previous.y===n.y)Object.assign(previous,n);
+  else editable.push(n);
+ }
+ return editable;
+}
 function shape(tag:string,a:Attributes):Subpath[]{
  if(tag==='path')return pathNodes(a.d??'');
  const get=(key:string,base=0)=>number(a[key],base);
  if(tag==='rect'){
   const x=get('x'),y=get('y'),w=get('width'),h=get('height');
   if(w<=0||h<=0)return fail('A rectangle needs positive dimensions.');
-  return [{closed:true,nodes:[{x,y},{x:x+w,y},{x:x+w,y:y+h},{x,y:y+h}]}];
+  return [{closed:true,nodes:svgRoundedRectangle(x,y,w,h,a)}];
  }
  if(tag==='line')return [{closed:false,nodes:[{x:get('x1'),y:get('y1')},{x:get('x2'),y:get('y2')}]}];
  if(tag==='polygon'||tag==='polyline'){
@@ -299,7 +331,7 @@ function shape(tag:string,a:Attributes):Subpath[]{
   const nodes=points.filter((_,i)=>i%2===0).map((p,i)=>({x:number(p),y:number(points[2*i+1])}));
   return [{nodes,closed:tag==='polygon'}];
  }
- const x=get('cx'),y=get('cy'),rx=get(tag==='circle'?'r':'rx'),ry=get(tag==='circle'?'r':'ry'),k=0.5522847498307936;
+ const x=get('cx'),y=get('cy'),rx=get(tag==='circle'?'r':'rx'),ry=get(tag==='circle'?'r':'ry'),k=QUARTER_CUBIC_K;
  if(rx<=0||ry<=0)return fail('A circle or ellipse needs positive radii.');
  return [{closed:true,nodes:[
   {x:x+rx,y,in:[x+rx,y-k*ry],out:[x+rx,y+k*ry]},
@@ -427,7 +459,7 @@ export function importSvgToVectorGraphic(svg:string,title='Imported SVG'):Vector
   const fillOpacity=a['fill-opacity']===undefined?previous.fillOpacity:gradientNumber(a['fill-opacity'],1);
   if(fillOpacity!==undefined&&(fillOpacity<0||fillOpacity>1))return fail('SVG fill opacity must be between 0 and 1 (0–100%).');
   const paint:Paint={currentColor,fillOpacity,strokeBelowFill:strokeBelowFill(a['paint-order'],previous.strokeBelowFill),fill:ref?'none':relativeColor(fillValue,previous.fill),gradientId:ref,fillRule,
-   stroke:relativeColor(a.stroke,previous.stroke),width:a['stroke-width']===undefined?previous.width:strokeLength(a['stroke-width']),style:readStroke(a,previous.style)};
+   stroke:relativeColor(a.stroke,previous.stroke),width:a['stroke-width']===undefined?previous.width:svgLength(a['stroke-width']),style:readStroke(a,previous.style)};
   let gradient:KnownGradient|undefined,parts:ImportedPath[]|undefined;
   if(gradientTag){
    if(!a.id||!gradientIdPattern.test(a.id)||gradients.size>=40)return fail('Invalid or excessive gradient identifiers.');
