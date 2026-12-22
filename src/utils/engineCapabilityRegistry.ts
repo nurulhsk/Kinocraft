@@ -1,8 +1,9 @@
 // Static inventory. PulseCut reaches every engine through the typed
 // instruction contract in pulseEngineContract.ts; this file stays import-free.
 //
-// Engine merge stage 1 (owner-approved 2026-12-22): 19 -> 15 engines
-// under PulseCut. Merge = one PulseCut-facing engine identity with
+// Engine merge (owner-approved 2026-12-22): stage 1 took 19 -> 15
+// engines under PulseCut, stage 2 takes 15 -> 11 (MotionForge and
+// the audio engine). Merge = one PulseCut-facing engine identity with
 // named sub-modules; no capability or code is deleted. Every old
 // engine id survives as a sub-module id and as an alias, so saved
 // projects, panels and presets keep working unchanged.
@@ -142,18 +143,20 @@ const registry: readonly EngineCapability[] = [
     ]
   },
   {
-    "id": "motion-composer",
-    "name": "Motion Composer",
+    "id": "motion-forge",
+    "name": "MotionForge (Motion Composer + PhysicsMotion + ParticleForge)",
     "group": "motion",
     "module": "motionComposer",
     "entry": "motionPose",
-    "operation": "keyframe evaluation",
+    "operation": "motion at time t (keyframes + physics + particles)",
     "input": "layer, time and duration",
     "output": "motion pose",
     "director": "partial",
-    "limitation": "Two library presets automatically selected",
+    "limitation": "Each sub-module keeps its own renderer/settings; PulseCut sends one motion instruction with sub-tasks",
     "aliases": [
-      "motion-composer"
+      "motion-composer",
+      "physics-motion",
+      "particle-forge"
     ],
     "subModules": [
       {
@@ -165,6 +168,26 @@ const registry: readonly EngineCapability[] = [
         "input": "layer, time and duration",
         "output": "motion pose",
         "limitation": "Two library presets automatically selected"
+      },
+      {
+        "id": "physics-motion",
+        "name": "PhysicsMotion",
+        "module": "physicsMotion",
+        "entry": "physicsOffset",
+        "operation": "procedural movement",
+        "input": "physics settings and time",
+        "output": "motion offset",
+        "limitation": "PulseCut-directed via contract when script cues call for it"
+      },
+      {
+        "id": "particle-forge",
+        "name": "ParticleForge",
+        "module": "particleForge",
+        "entry": "particleFrame",
+        "operation": "particle simulation",
+        "input": "particle settings and time",
+        "output": "particle frame",
+        "limitation": "PulseCut-directed via contract when script cues call for it"
       }
     ]
   },
@@ -202,60 +225,6 @@ const registry: readonly EngineCapability[] = [
         "operation": "parallax",
         "input": "camera pose and depth factor",
         "output": "camera pose",
-        "limitation": "PulseCut-directed via contract when script cues call for it"
-      }
-    ]
-  },
-  {
-    "id": "physics-motion",
-    "name": "PhysicsMotion",
-    "group": "motion",
-    "module": "physicsMotion",
-    "entry": "physicsOffset",
-    "operation": "procedural movement",
-    "input": "physics settings and time",
-    "output": "motion offset",
-    "director": "integrated",
-    "limitation": "PulseCut-directed via contract when script cues call for it",
-    "aliases": [
-      "physics-motion"
-    ],
-    "subModules": [
-      {
-        "id": "physics-motion",
-        "name": "PhysicsMotion",
-        "module": "physicsMotion",
-        "entry": "physicsOffset",
-        "operation": "procedural movement",
-        "input": "physics settings and time",
-        "output": "motion offset",
-        "limitation": "PulseCut-directed via contract when script cues call for it"
-      }
-    ]
-  },
-  {
-    "id": "particle-forge",
-    "name": "ParticleForge",
-    "group": "motion",
-    "module": "particleForge",
-    "entry": "particleFrame",
-    "operation": "particle simulation",
-    "input": "particle settings and time",
-    "output": "particle frame",
-    "director": "integrated",
-    "limitation": "PulseCut-directed via contract when script cues call for it",
-    "aliases": [
-      "particle-forge"
-    ],
-    "subModules": [
-      {
-        "id": "particle-forge",
-        "name": "ParticleForge",
-        "module": "particleForge",
-        "entry": "particleFrame",
-        "operation": "particle simulation",
-        "input": "particle settings and time",
-        "output": "particle frame",
         "limitation": "PulseCut-directed via contract when script cues call for it"
       }
     ]
@@ -380,18 +349,20 @@ const registry: readonly EngineCapability[] = [
     ]
   },
   {
-    "id": "vox-score",
-    "name": "VoxScore",
+    "id": "audio-engine",
+    "name": "Audio Engine (VoxScore + KinetiFoley + AudioMaster)",
     "group": "audio",
     "module": "voxScoreEngine",
     "entry": "computeVoxScoreReactionAtTime",
-    "operation": "voice-reactive music",
+    "operation": "voice-reactive music + foley + final mix",
     "input": "voice envelope and music settings",
     "output": "music reaction",
     "director": "integrated",
-    "limitation": "Existing music pipeline",
+    "limitation": "Internal order preserved: music and foley first, master mix last",
     "aliases": [
-      "vox-score"
+      "vox-score",
+      "kineti-foley",
+      "audio-master"
     ],
     "subModules": [
       {
@@ -403,24 +374,7 @@ const registry: readonly EngineCapability[] = [
         "input": "voice envelope and music settings",
         "output": "music reaction",
         "limitation": "Existing music pipeline"
-      }
-    ]
-  },
-  {
-    "id": "kineti-foley",
-    "name": "KinetiFoley",
-    "group": "audio",
-    "module": "kinetiFoley",
-    "entry": "autoScoreSceneFoley",
-    "operation": "automatic sound effects",
-    "input": "scene and reservations",
-    "output": "scored layers",
-    "director": "integrated",
-    "limitation": "Existing scoring policy",
-    "aliases": [
-      "kineti-foley"
-    ],
-    "subModules": [
+      },
       {
         "id": "kineti-foley",
         "name": "KinetiFoley",
@@ -430,24 +384,7 @@ const registry: readonly EngineCapability[] = [
         "input": "scene and reservations",
         "output": "scored layers",
         "limitation": "Existing scoring policy"
-      }
-    ]
-  },
-  {
-    "id": "audio-master",
-    "name": "AudioMaster",
-    "group": "audio",
-    "module": "audioMaster",
-    "entry": "masterGains",
-    "operation": "audio mixing",
-    "input": "project and time",
-    "output": "mix gains",
-    "director": "integrated",
-    "limitation": "Existing mixing pipeline",
-    "aliases": [
-      "audio-master"
-    ],
-    "subModules": [
+      },
       {
         "id": "audio-master",
         "name": "AudioMaster",

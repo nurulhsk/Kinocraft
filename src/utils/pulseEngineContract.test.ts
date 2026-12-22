@@ -19,14 +19,14 @@ test('PulseCut instructs engines from the whole script, one primary per segment'
     const primary = plan.instructions.filter(i => i.segmentIndex === d.index && i.role === 'primary');
     assert.equal(primary.length, 1, `segment ${d.index}`);
     // always-on tracks are instructed every segment
-    for (const engine of ['caption-studio', 'vox-score', 'kineti-foley', 'audio-master', 'chroma-craft', 'camera-motion', 'motion-composer'] as const) {
+    for (const engine of ['caption-studio', 'audio-engine', 'chroma-craft', 'camera-motion', 'motion-forge'] as const) {
       assert.ok(plan.instructions.some(i => i.segmentIndex === d.index && i.engine === engine), `${engine} seg ${d.index}`);
     }
   }
   // statistic line is evidence-led, not a staged scene
   const statPrimary = plan.instructions.find(i => i.segmentIndex === 1 && i.role === 'primary');
   assert.ok(['evidence', 'vector-forge'].includes(statPrimary!.engine));
-  assert.equal(PULSE_ENGINE_IDS.length, 15);
+  assert.equal(PULSE_ENGINE_IDS.length, 11);
 });
 
 test('every instruction is typed, timed, reasoned and falls back safely', () => {
@@ -54,10 +54,9 @@ test('engines execute independently and report back; failures are contained', ()
   assert.ok(report.every(r => r.subModule.length > 0));
   assert.ok(report.every(r => r.status === 'done'), JSON.stringify(report.filter(r => r.status !== 'done')));
   assert.ok(report.every(r => r.detail.length > 3));
-  // dependency order: audio-master runs after vox-score and kineti-foley
-  const order = report.map(r => r.instructionId);
-  assert.ok(order.indexOf('seg0:audio-master') > order.indexOf('seg0:vox-score'));
-  assert.ok(order.indexOf('seg0:audio-master') > order.indexOf('seg0:kineti-foley'));
+  // audio sub-module order: master runs after music and foley
+  const seg0Audio = report.filter(r => r.instructionId === 'seg0:audio-engine').map(r => r.subModule);
+  assert.deepEqual(seg0Audio, ['vox-score', 'kineti-foley', 'audio-master']);
 });
 
 test('a broken engine never breaks the plan', async () => {
@@ -83,7 +82,7 @@ test('merge stage 1: merged engines carry sub-tasks, old ids are aliases', () =>
   ]);
   assert.deepEqual(validatePulseEnginePlan(plan), []);
   const engines = new Set(plan.instructions.map(i => i.engine));
-  for (const gone of ['vector-motion', 'scene-builder', 'data-motion', 'geo-motion', 'depth-motion', 'editorial-studio']) {
+  for (const gone of ['vector-motion', 'scene-builder', 'data-motion', 'geo-motion', 'depth-motion', 'editorial-studio', 'motion-composer', 'physics-motion', 'particle-forge', 'vox-score', 'kineti-foley', 'audio-master']) {
     assert.ok(!engines.has(gone as never), gone);
   }
   const scene = plan.instructions.find(i => i.engine === 'scene-template');
@@ -107,4 +106,31 @@ test('merge stage 1: merged engines carry sub-tasks, old ids are aliases', () =>
   assert.ok(report.every(r => r.status === 'done'), JSON.stringify(report.filter(r => r.status !== 'done')));
   assert.ok(report.some(r => r.engine === 'scene-template' && r.subModule === 'vector-motion'));
   assert.ok(report.some(r => r.engine === 'camera-motion' && r.subModule === 'depth-motion'));
+});
+test('merge stage 2: MotionForge and audio engine, 11 engines total', () => {
+  const plan = planPulseEngineInstructions(script);
+  assert.deepEqual(validatePulseEnginePlan(plan), []);
+  assert.equal(PULSE_ENGINE_IDS.length, 11);
+  for (const d of plan.decisions) {
+    const audio = plan.instructions.find(i => i.segmentIndex === d.index && i.engine === 'audio-engine');
+    assert.deepEqual(audio!.subTasks.map(t => t.id), ['vox-score', 'kineti-foley', 'audio-master']);
+    const motion = plan.instructions.find(i => i.segmentIndex === d.index && i.engine === 'motion-forge');
+    assert.equal(motion!.subTasks[0].id, 'motion-composer');
+  }
+  // rain cue adds the particle sub-task; conflict/comparison adds physics
+  const rain = plan.instructions.find(i => i.segmentIndex === 0 && i.engine === 'motion-forge');
+  assert.ok(rain!.subTasks.some(t => t.id === 'particle-forge'));
+  assert.deepEqual(resolvePulseEngineId('particle-forge'),
+    { engine: 'motion-forge', subModule: 'particle-forge' });
+  assert.deepEqual(resolvePulseEngineId('audio-master'),
+    { engine: 'audio-engine', subModule: 'audio-master' });
+  const report = executePulseEnginePlan(plan);
+  assert.ok(report.every(r => r.status === 'done'), JSON.stringify(report.filter(r => r.status !== 'done')));
+  assert.ok(report.some(r => r.engine === 'motion-forge' && r.subModule === 'particle-forge'));
+  assert.ok(report.some(r => r.engine === 'audio-engine' && r.subModule === 'audio-master'));
+  // master not last is rejected
+  const broken = structuredClone(plan);
+  const audio = broken.instructions.find(i => i.engine === 'audio-engine')!;
+  audio.subTasks.reverse();
+  assert.ok(validatePulseEnginePlan(broken).some(p => /audio-master/.test(p)));
 });

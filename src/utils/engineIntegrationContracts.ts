@@ -3,14 +3,17 @@ export type RouteMode='asset'|'template'|'motion'|'foley'|'contract';
 // Every engine is reachable: legacy direct routes keep their mode, the
 // rest are instructed through the PulseCut engine contract
 // (pulseEngineContract.ts), which validates payloads before execution.
-// Engine merge stage 1 (2026-12-22): 15 PulseCut-facing engines.
-// Pre-merge ids remain valid aliases resolving to their merged engine
-// (editorial-studio -> documentary-studio, depth-motion ->
-// camera-motion, vector-motion/scene-builder -> scene-template,
-// data-motion/geo-motion -> evidence), so saved plans keep working.
-const routes:Readonly<Record<string,RouteMode>>=Object.freeze({'asset-vault':'asset','scene-template':'template','evidence':'template','documentary-studio':'template','motion-composer':'motion','camera-motion':'motion','kineti-foley':'foley','vector-forge':'contract','physics-motion':'contract','particle-forge':'contract','caption-studio':'contract','type-motion':'contract','chroma-craft':'contract','vox-score':'contract','audio-master':'contract'});
+// Engine merge (2026-12-22): stage 1 19 -> 15, stage 2 15 -> 11
+// PulseCut-facing engines. Pre-merge ids remain valid aliases
+// resolving to their merged engine (editorial-studio ->
+// documentary-studio, depth-motion -> camera-motion,
+// vector-motion/scene-builder -> scene-template, data-motion/
+// geo-motion -> evidence, motion-composer/physics-motion/
+// particle-forge -> motion-forge, vox-score/kineti-foley/
+// audio-master -> audio-engine), so saved plans keep working.
+const routes:Readonly<Record<string,RouteMode>>=Object.freeze({'asset-vault':'asset','scene-template':'template','evidence':'template','documentary-studio':'template','motion-forge':'motion','camera-motion':'motion','vector-forge':'contract','caption-studio':'contract','type-motion':'contract','chroma-craft':'contract','audio-engine':'contract'});
 // Alias routes keep the mode the old engine had, for saved plans.
-const aliasRoutes:Readonly<Record<string,RouteMode>>=Object.freeze({'vector-motion':'template','scene-builder':'template','data-motion':'template','geo-motion':'template','depth-motion':'contract','editorial-studio':'contract'});
+const aliasRoutes:Readonly<Record<string,RouteMode>>=Object.freeze({'vector-motion':'template','scene-builder':'template','data-motion':'template','geo-motion':'template','depth-motion':'contract','editorial-studio':'contract','motion-composer':'motion','physics-motion':'contract','particle-forge':'contract','vox-score':'contract','kineti-foley':'foley','audio-master':'contract'});
 export function listIntegrationContracts(){return listEngineCapabilities().map(e=>({...e,route:routes[e.id]??null,fallback:'preserve-existing' as const}));}
 export function validateEnginePlan(input:unknown):{ok:boolean;reason?:string}{
  // Up to 19 entries: a saved pre-merge plan may list sub-modules.

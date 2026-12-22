@@ -19,7 +19,7 @@ import { defaultDocumentary } from './documentaryStudio';
 /**
  * PulseCut <-> engine communication contract (owner order, 2026-12-22):
  *  1. advanced communication between PulseCut and the engines
- *     (19, merged to 15 in stage 1 below),
+ *     (19, merged to 15 in stage 1 and to 11 in stage 2 below),
  *  2. PulseCut itself deciding from the script/video,
  *  3. every engine independently executing its instruction correctly.
  *
@@ -42,18 +42,20 @@ import { defaultDocumentary } from './documentaryStudio';
  * under PulseCut. Editorial Studio is a sub-module of Documentary
  * Studio, DepthMotion a parallax sub-module of CameraMotion,
  * VectorMotion+SceneBuilder one scene-template engine, and
- * DataMotion+GeoMotion one evidence engine. Merge changes only the
+ * DataMotion+GeoMotion one evidence engine. Stage 2 (same day, owner
+ * approved continuing to 11): Motion Composer+PhysicsMotion+
+ * ParticleForge become MotionForge, and VoxScore+KinetiFoley+
+ * AudioMaster one audio engine (master sub-task always runs last).
+ * Merge changes only the
  * PulseCut-facing identity: every old id survives as a sub-module id
  * and alias (see engineCapabilityRegistry), no code is deleted, and
  * each sub-module still executes and reports independently.
  */
 export type PulseEngineId =
   | 'asset-vault' | 'vector-forge' | 'scene-template' | 'evidence'
-  | 'motion-composer' | 'camera-motion'
-  | 'physics-motion' | 'particle-forge'
+  | 'motion-forge' | 'camera-motion'
   | 'documentary-studio' | 'caption-studio'
-  | 'type-motion' | 'chroma-craft' | 'vox-score' | 'kineti-foley'
-  | 'audio-master';
+  | 'type-motion' | 'chroma-craft' | 'audio-engine';
 
 export const PULSE_ENGINE_IDS: readonly PulseEngineId[] =
   listEngineCapabilities().map(e => e.id as PulseEngineId);
@@ -233,9 +235,23 @@ export function planPulseEngineInstructions(
     add(d, 'caption-studio', 'track', 90, 'timed captions from narration window',
       { caption: text }, 'captions follow Whisper/narration timing exactly',
       ['never change narration timing']);
-    add(d, 'motion-composer', 'support', 50, 'entrance + emphasis motion',
+    // MotionForge: keyframes always; physics/particles sub-tasks only
+    // when the script cues them, exactly as the separate engines were.
+    const motionSubTasks: PulseEngineSubTask[] = [{
+      id: 'motion-composer', intent: 'entrance + emphasis motion',
+      payload: { rhythm: d.rhythm, transition: d.transition, beatsSec: d.timing.visualBeatsSec },
+      constraints: [] }];
+    const particles = particleFor(d);
+    if (particles) motionSubTasks.push({
+      id: 'particle-forge', intent: 'atmosphere particles',
+      payload: { preset: particles }, constraints: [] });
+    if (d.rhetoric === 'comparison' || d.arc === 'conflict') motionSubTasks.push({
+      id: 'physics-motion', intent: 'physical emphasis motion',
+      payload: { mode: d.rhetoric === 'comparison' ? 'spring' : 'oscillate' }, constraints: [] });
+    add(d, 'motion-forge', 'support', 50, 'entrance + emphasis motion',
       { rhythm: d.rhythm, transition: d.transition, beatsSec: d.timing.visualBeatsSec },
-      `${d.rhythm} rhythm, ${d.transition} transition`, [], [`seg${d.index}:${primary}`]);
+      `${d.rhythm} rhythm, ${d.transition} transition`, [], [`seg${d.index}:${primary}`],
+      motionSubTasks);
     add(d, 'camera-motion', 'support', 45,
       d.arc === 'turn' ? 'push-in on the turn' : 'gentle drift, subject stays framed',
       { arc: d.arc, transition: d.transition, parallaxFactor: d.mode === 'scene' ? 1 : 0.4 },
@@ -250,24 +266,19 @@ export function planPulseEngineInstructions(
     add(d, 'chroma-craft', 'support', 55, 'colour grade for tone',
       { look: gradeForTone(d.tone), tone: d.tone }, `${d.tone} tone grade`, [],
       [`seg${d.index}:${primary}`]);
-    const particles = particleFor(d);
-    if (particles) {
-      add(d, 'particle-forge', 'support', 25, 'atmosphere particles',
-        { preset: particles }, `script cue: ${particles}`, [],
-        [`seg${d.index}:${primary}`]);
-    }
-    if (d.rhetoric === 'comparison' || d.arc === 'conflict') {
-      add(d, 'physics-motion', 'support', 25, 'physical emphasis motion',
-        { mode: d.rhetoric === 'comparison' ? 'spring' : 'oscillate' },
-        `${d.rhetoric} line gets physical emphasis`, [], [`seg${d.index}:${primary}`]);
-    }
-    add(d, 'vox-score', 'track', 70, 'voice-reactive music bed',
-      { tone: d.tone, arc: d.arc }, `music follows ${d.tone} voice emotion`);
-    add(d, 'kineti-foley', 'track', 65, 'scene foley on visual beats',
-      { beatsSec: d.timing.visualBeatsSec }, 'foley lands on directed beats, not randomly');
-    add(d, 'audio-master', 'track', 80, 'mix voice/music/foley with ducking',
-      {}, 'voice always intelligible over music and foley', [],
-      [`seg${d.index}:vox-score`, `seg${d.index}:kineti-foley`]);
+    // Audio engine: one instruction, sub-tasks in pipeline order —
+    // music and foley first, master mix last, as before.
+    add(d, 'audio-engine', 'track', 80, 'music + foley + master mix',
+      { tone: d.tone, arc: d.arc, beatsSec: d.timing.visualBeatsSec },
+      `music follows ${d.tone} voice emotion; foley lands on directed beats; voice always intelligible`,
+      [], [], [
+        { id: 'vox-score', intent: 'voice-reactive music bed',
+          payload: { tone: d.tone, arc: d.arc }, constraints: [] },
+        { id: 'kineti-foley', intent: 'scene foley on visual beats',
+          payload: { beatsSec: d.timing.visualBeatsSec }, constraints: [] },
+        { id: 'audio-master', intent: 'mix voice/music/foley with ducking',
+          payload: {}, constraints: [] },
+      ]);
   }
   instructions.sort((a, b) =>
     a.segmentIndex - b.segmentIndex || b.priority - a.priority);
@@ -295,6 +306,13 @@ export function validatePulseEnginePlan(plan: PulseEnginePlan): string[] {
       // data and geo each must carry the literal-data constraints.
       if (ins.engine === 'evidence' && !/no invented data/.test(sub.constraints.join(' '))) {
         problems.push(`${ins.id}: evidence sub-module ${sub.id} missing no-invented-data constraint`);
+      }
+    }
+    if (ins.engine === 'audio-engine') {
+      const order = (ins.subTasks ?? []).map(t => t.id);
+      const master = order.indexOf('audio-master');
+      if (master >= 0 && master !== order.length - 1) {
+        problems.push(`${ins.id}: audio-master sub-module must run after music and foley`);
       }
     }
     if (!(ins.timing.endSec > ins.timing.startSec)) problems.push(`${ins.id}: empty timing window`);
@@ -356,11 +374,22 @@ export const defaultPulseEngineExecutors: Record<PulseEngineId, PulseEngineExecu
     readData('dm-compare', csv);
     return 'narrated dataset parsed and charted';
   },
-  'motion-composer': ins => {
+  'motion-forge': (ins, _ctx, sub) => {
+    if (sub.id === 'physics-motion') {
+      const offset = physicsOffset({ ...DEFAULT_PHYSICS, mode: sub.payload.mode as never }, 0.5);
+      return `${String(sub.payload.mode)} offset evaluated (${JSON.stringify(offset)})`;
+    }
+    if (sub.id === 'particle-forge') {
+      const settings = normalizeParticles({ kind: sub.payload.preset, count: 80, speed: 1, size: 3, seed: 1, color: '#ffffff' } as never);
+      if (!settings) return `preset ${String(sub.payload.preset)} not available: skipped`;
+      const frame = particleFrame(settings, 1);
+      const count = Array.isArray(frame) ? frame.length : Object.keys(frame as object).length;
+      return `${String(sub.payload.preset)} particles evaluated (${count} in frame)`;
+    }
     const pose = motionPose(
       { motionTracks: { scale: [{ at: 0, value: 0.9, easing: 'ease-out' }, { at: 1, value: 1, easing: 'smooth' }] } } as never,
       0.5, 1);
-    return `${String(ins.payload.rhythm)} entrance evaluated (mid-pose scale ${pose.scale.toFixed(2)})`;
+    return `${String(sub.payload.rhythm)} entrance evaluated (mid-pose scale ${pose.scale.toFixed(2)})`;
   },
   'camera-motion': (ins, _ctx, sub) => {
     if (sub.id === 'depth-motion') {
@@ -370,17 +399,6 @@ export const defaultPulseEngineExecutors: Record<PulseEngineId, PulseEngineExecu
     const camera = { ...defaultCamera(), enabled: true };
     const pose = cameraAtTime(camera, 1, Math.max(1, ins.timing.endSec - ins.timing.startSec));
     return `camera pose evaluated (zoom ${pose.zoom.toFixed(2)}) for ${String(sub.payload.arc)} beat`;
-  },
-  'physics-motion': ins => {
-    const offset = physicsOffset({ ...DEFAULT_PHYSICS, mode: ins.payload.mode as never }, 0.5);
-    return `${String(ins.payload.mode)} offset evaluated (${JSON.stringify(offset)})`;
-  },
-  'particle-forge': ins => {
-    const settings = normalizeParticles({ kind: ins.payload.preset, count: 80, speed: 1, size: 3, seed: 1, color: '#ffffff' } as never);
-    if (!settings) return `preset ${String(ins.payload.preset)} not available: skipped`;
-    const frame = particleFrame(settings, 1);
-    const count = Array.isArray(frame) ? frame.length : Object.keys(frame as object).length;
-    return `${String(ins.payload.preset)} particles evaluated (${count} in frame)`;
   },
   'documentary-studio': (ins, _ctx, sub) => {
     if (sub.id === 'editorial-studio') {
@@ -402,9 +420,13 @@ export const defaultPulseEngineExecutors: Record<PulseEngineId, PulseEngineExecu
     const grade = effectiveGrade(undefined, undefined);
     return `${String(ins.payload.look)} look directed for ${String(ins.payload.tone)} tone (base filter ${gradeFilter(grade)})`;
   },
-  'vox-score': ins => `music bed directed for ${String(ins.payload.tone)} tone / ${String(ins.payload.arc)} arc`,
-  'kineti-foley': ins => `foley armed on beats ${(ins.payload.beatsSec as number[]).join(', ')}s`,
-  'audio-master': () => {
+  'audio-engine': (ins, _ctx, sub) => {
+    if (sub.id === 'vox-score') {
+      return `music bed directed for ${String(sub.payload.tone)} tone / ${String(sub.payload.arc)} arc`;
+    }
+    if (sub.id === 'kineti-foley') {
+      return `foley armed on beats ${(sub.payload.beatsSec as number[]).join(', ')}s`;
+    }
     const mix = normalizeAudioMaster(DEFAULT_AUDIO_MASTER);
     return `mix normalised (voice ${mix.voice}, music ${mix.music}, duck ${mix.musicDuck})`;
   },
