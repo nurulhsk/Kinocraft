@@ -7,6 +7,11 @@ import { analyzeIntention, type IntentionContext, type SentenceIntention } from 
 import { detailForSentence, drawDetail, type DetailKind } from './sentenceDetails';
 import { drawSetting, settingsForHero, type SceneSetting } from './sentenceSettings';
 import { styleForScript, styleForScene, type StyleProfile } from './sentenceStyle';
+import { drawPerson, personFromText } from './drawingPeople';
+import { heroDetailPaths } from './drawingHeroDetail';
+import { cloudBank, designedTree, groundTexture } from './drawingEnvironment';
+import { gradeSettingPalette, grainOverlay, type EmotionGrade } from './drawingTexture';
+import { drawForegroundFrame, framingForSetting } from './drawingComposition';
 
 export type { SceneSetting };
 export type CameraShot = 'wide' | 'close-up' | 'over-shoulder' | 'top-down' | 'low-angle';
@@ -350,7 +355,12 @@ export function generalComposition(caption: string, sceneIndex: number, landscap
   const plan = planGeneral(caption, sceneIndex, ctx);
   const m = matchGeneral(plan.intention.focusText, plan.intention.contextText);
   const d = new D(landscape);
-  const pal = plan.style.palette;
+  // Emotion colour grading follows the script (flat steps, no gradient).
+  const gradeMap: Record<string, EmotionGrade> = {
+    warning: 'fear', negation: 'sorrow', conclusion: 'hope', reveal: 'hope', question: 'neutral',
+  };
+  const pal = gradeSettingPalette(plan.style.palette,
+    gradeMap[plan.intention.intention] ?? 'neutral', { strength: 0.45 });
   const seed = (hash(caption) % 89) + sceneIndex * 3;
   const { back, mid, front, bg } = drawSetting(d, plan.setting, pal, seed);
 
@@ -387,10 +397,15 @@ export function generalComposition(caption: string, sceneIndex: number, landscap
     lay.cx = lay.cx < 0.5 ? 0.24 : 0.76;
     lay.baseY = 0.92;
   }
+  const heroWithDetail = (cx: number, baseY: number, h: number): VectorPath[] => {
+    if (!plan.hero || !HEROES[plan.hero]) return [];
+    const det = heroDetailPaths(d, cx, baseY, h, plan.hero, pal, { variant: plan.variant });
+    return [...det.under, ...HEROES[plan.hero](d, cx, baseY, h, plan.variant), ...det.over];
+  };
   const heroPaths: VectorPath[] = plan.details.length >= 2
     ? [] // detail objects carry the sentence; generic hero would repeat
     : plan.hero && HEROES[plan.hero]
-      ? HEROES[plan.hero](d, lay.cx, lay.baseY, lay.h, plan.variant)
+      ? heroWithDetail(lay.cx, lay.baseY, lay.h)
       : abstractHero(d, plan.family.replace('abstract-', ''), pal);
   if (plan.camera === 'top-down') {
     // Tabletop plane under objects — top-down reads instantly.
@@ -409,10 +424,13 @@ export function generalComposition(caption: string, sceneIndex: number, landscap
 
   const support: VectorPath[] = [];
   if (m.people && plan.hero) {
+    // Proper figures: pose/emotion/clothing read from the sentence.
     const px = plan.layout === 1 ? 0.78 : plan.layout === 2 ? 0.22 : 0.16;
-    support.push(...d.person('Witness', px, 0.94, 0.34, '#c68863', '#31435c', '#22304a'));
+    support.push(...drawPerson(d, px, 0.95, landscape ? 0.42 : 0.3,
+      { ...personFromText(caption), name: 'Witness' }));
     if (plan.layout === 0 || plan.layout === 3) {
-      support.push(...d.person('Witness two', 0.85, 0.94, 0.32, '#8a5a3b', '#7a3b4f', '#5d2c3c'));
+      support.push(...drawPerson(d, 0.87, 0.95, landscape ? 0.38 : 0.27,
+        { ...personFromText(caption), name: 'Witness two', facing: -1, skinTone: 4 }));
     }
   }
   // Intention composition: the frame argues what the sentence does.
@@ -441,7 +459,7 @@ export function generalComposition(caption: string, sceneIndex: number, landscap
     // Shift focus hero right so both sides read.
     if (plan.hero && HEROES[plan.hero] && plan.details.length < 2) {
       heroPaths.length = 0;
-      heroPaths.push(...HEROES[plan.hero](d, 0.72, 0.92, landscape ? 0.5 : 0.34, plan.variant));
+      heroPaths.push(...heroWithDetail(0.72, 0.92, landscape ? 0.5 : 0.34));
     }
   }
   if (inten.intention === 'warning') {
@@ -478,6 +496,26 @@ export function generalComposition(caption: string, sceneIndex: number, landscap
     [0.42, 0.5, 0.58].forEach((x, i) =>
       overlayPaths.push(d.ellipse(`Inquiry dot ${i}`, x, 0.14 + i * 0.02, 0.016, 0.016, pal.accent)));
   }
+  // Layered environment enrichment: designed clouds/trees/ground texture
+  // outdoors, foreground framing opposite the hero, light paper grain.
+  const outdoor = ['street', 'market', 'field', 'night-street', 'rooftop', 'riverbank', 'garden', 'station']
+    .includes(plan.setting);
+  const envPaths: VectorPath[] = [];
+  if (outdoor) {
+    envPaths.push(...cloudBank(d, pal, { cy: 0.08, count: 2, scale: 0.42, seed }));
+    const species = (['round', 'pine', 'palm', 'willow', 'banyan', 'acacia', 'birch', 'blossom'] as const)[seed % 8];
+    envPaths.push(...designedTree(d, species, pal,
+      { cx: lay.cx < 0.5 ? 0.93 : 0.07, baseY: 0.9, height: 0.42, seed, depth: 'midground' }));
+    envPaths.push(...groundTexture(d, plan.setting === 'riverbank' ? 'sand' : 'grass', pal,
+      { y: 0.88, density: 0.5, seed }));
+  }
+  const frameKind = framingForSetting(plan.setting,
+    inten.intention === 'warning' ? 'warning' : 'neutral', plan.variant);
+  const framePaths = frameKind === 'branch' && plan.camera !== 'top-down'
+    ? drawForegroundFrame(d, frameKind, pal, lay.cx < 0.5 ? 'right' : 'left') : [];
+  const grainPaths = grainOverlay(d, 'Paper grain', pal.ground,
+    { altColor: '#ffffff', density: 32, seed });
+
   const rawLayers = [
     L('Setting background', back, 'fade', 0),
     L('Setting midground', mid, 'slide-up', 0.08),
@@ -485,12 +523,24 @@ export function generalComposition(caption: string, sceneIndex: number, landscap
     L(`Hero ${plan.family}`, heroPaths, inten.intention === 'warning' ? 'slide-down' : 'zoom-in', heroDelay,
       inten.intention === 'warning' ? 'heartbeat' : 'pulse'),
     ...(detailPaths.length ? [L(`Sentence details ${plan.details.join(' ')}`, detailPaths, 'pop' as const, heroDelay + 0.06)] : []),
+    ...(envPaths.length ? [L('Environment detail', envPaths, 'fade' as const, 0.2)] : []),
     L('Foreground and people', [...front, ...support], 'slide-up', 0.28),
+    ...(framePaths.length ? [L(`Foreground frame ${frameKind}`, framePaths, 'fade' as const, 0.32)] : []),
     ...(overlayPaths.length ? [L(`Intention ${inten.intention}`, overlayPaths, 'pop' as const, heroDelay + 0.08)] : []),
+    L('Paper grain', grainPaths, 'fade', 0.4),
   ];
   // No near-empty layers: enrich thin layers with setting detail so
   // every animated layer carries real structure.
-  const layers = rawLayers.map((layer, li) => {
+  // Path budget: no layer may exceed the drawing limit (128 paths).
+  const chunked = rawLayers.flatMap((layer) => {
+    if (layer.paths.length <= 110) return [layer];
+    const parts = [];
+    for (let i = 0; i < layer.paths.length; i += 110) {
+      parts.push({ ...layer, name: `${layer.name} ${parts.length + 1}`, paths: layer.paths.slice(i, i + 110) });
+    }
+    return parts;
+  });
+  const layers = chunked.map((layer, li) => {
     if (layer.paths.length >= 3) return layer;
     const extra: VectorPath[] = [
       d.sparkle(`Layer detail sparkle ${li}`, 0.12 + li * 0.22, 0.2 + li * 0.08, 0.03, pal.accent),
