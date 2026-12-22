@@ -24,8 +24,28 @@ import type { VectorPath } from './vectorForge';
  * Density is tiered so detail never becomes clutter: tier 1 is the
  * matched overlay core, tier 2 adds props/texture, tier 3 is sparkle
  * and micro marks. `density: 'light' | 'standard' | 'rich'` (default
- * standard) selects tiers 1 / 1-2 / 1-3. Standard stays within
- * 6-22 shapes and rich within 30 for every family (asserted in tests).
+ * standard) selects tiers 1 / 1-2 / 1-3.
+ *
+ * Composition law (round 2 — one hero, everything else supporting):
+ * detail is concentrated on the hero's focal area, never spread
+ * evenly over the frame. A composition pass (composeDetail) enforces
+ * it for every recipe, present and future:
+ *   - tier-1 matched parts are never moved, rescaled or dropped —
+ *     they sit on the hero and define the focal centre;
+ *   - supporting objects are capped in scale (over-layer prop
+ *     clusters: height <= 0.30, width <= 0.58, bbox area <= 0.065 of
+ *     the hero box) and quietened toward the scene's far tone, so a
+ *     pot, lamp or clipboard can never rival the hero;
+ *   - budgets: standard <= 16 shapes and <= 3 prop clusters, rich
+ *     <= 24 and <= 4 — far, low-priority clusters are dropped whole
+ *     (never half a lamp or three dentils of nine), which leaves
+ *     deliberate negative space instead of detail everywhere;
+ *   - paired props are authored asymmetric (one side smaller), so
+ *     the eye lands on the hero, not on twin decorations;
+ *   - curves are anchor-quality: arcs sample at <= 9 degrees per
+ *     segment and free curves go through curve() (Catmull-Rom), so
+ *     no polygonal joined-shape silhouettes.
+ * All of it is asserted in tests for every family and variant.
  *
  * Integration (sentenceGeneral-style composition):
  *
@@ -76,6 +96,13 @@ interface ShapeBase {
   tier: 1 | 2 | 3;
   /** 'under' draws behind the hero; default 'over'. */
   depth?: 'under' | 'over';
+  /**
+   * Multi-part supporting object this shape belongs to (a lamp is
+   * post + globe + shine). The composition pass scales, quietens and
+   * budgets clusters whole, so matched parts never split apart.
+   * Numbered repeats ("Dentil 1..7") cluster by name automatically.
+   */
+  cluster?: string;
 }
 
 /**
@@ -147,7 +174,8 @@ const ell = (name: string, role: HeroDetailRole, tier: Tier, u: number, v: numbe
   ru: number, rv: number, fill: string, extra?: Partial<ShapeBase> & { stroke?: string; strokeWidth?: number }): S =>
   ({ kind: 'ellipse', name, role, tier, u, v, ru, rv, fill, ...extra });
 const dot = (name: string, tier: Tier, u: number, v: number, r: number, fill: string,
-  role: HeroDetailRole = 'rivet'): S => ell(name, role, tier, u, v, r, r, fill);
+  role: HeroDetailRole = 'rivet', extra?: Partial<ShapeBase>): S =>
+  ell(name, role, tier, u, v, r, r, fill, extra);
 /** u = left edge, v = top edge. */
 const rect = (name: string, role: HeroDetailRole, tier: Tier, u: number, v: number,
   w: number, h: number, r: number, fill: string, extra?: Partial<ShapeBase>): S =>
@@ -162,56 +190,105 @@ const line = (name: string, role: HeroDetailRole, tier: Tier, points: UV[],
 const spark = (name: string, tier: Tier, u: number, v: number, r: number, fill: string): S =>
   ({ kind: 'sparkle', name, role: 'sparkle', tier, u, v, r, fill });
 
-/** Ellipse arc points, angles in degrees, 90 = top. */
-const arc = (cu: number, cv: number, ru: number, rv: number, a0: number, a1: number, n = 8): UV[] =>
+/** Ellipse arc points, angles in degrees, 90 = top. Segments are
+ * capped at 9 degrees so arcs render as curves, not joined chords;
+ * `n` is a floor, never a licence for a polygonal silhouette. */
+const arc = (cu: number, cv: number, ru: number, rv: number, a0: number, a1: number, n = 8): UV[] => {
+  const seg = Math.min(32, Math.max(n, Math.ceil(Math.abs(a1 - a0) / 9)));
+  return Array.from({ length: seg + 1 }, (_, i) => {
+    const a = ((a0 + ((a1 - a0) * i) / seg) * Math.PI) / 180;
+    return [cu + Math.cos(a) * ru, cv + Math.sin(a) * rv] as UV;
+  });
+};
+
+/** Exactly n+1 discrete anchor points on an ellipse — for rivet and
+ * bolt rings, where arc()'s curve sampling would mint dozens of dots. */
+const ring = (cu: number, cv: number, ru: number, rv: number, a0: number, a1: number, n: number): UV[] =>
   Array.from({ length: n + 1 }, (_, i) => {
     const a = ((a0 + ((a1 - a0) * i) / n) * Math.PI) / 180;
     return [cu + Math.cos(a) * ru, cv + Math.sin(a) * rv] as UV;
   });
 
+/** Smooth free curve through anchor points (Catmull-Rom, sampled).
+ * For steam, cables, shimmer — anything authored as a curve must not
+ * render as three straight sticks joined at angles. */
+const curve = (pts: UV[], per = 5): UV[] => {
+  if (pts.length < 3) return pts;
+  const ext = [pts[0], ...pts, pts[pts.length - 1]];
+  const out: UV[] = [];
+  for (let i = 1; i < ext.length - 2; i++) {
+    const [p0, p1, p2, p3] = [ext[i - 1], ext[i], ext[i + 1], ext[i + 2]];
+    for (let j = 0; j < per; j++) {
+      const t = j / per, t2 = t * t, t3 = t2 * t;
+      out.push([0, 1].map((k) => 0.5 * (2 * p1[k] + (-p0[k] + p2[k]) * t
+        + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t2
+        + (-p0[k] + 3 * p1[k] - 3 * p2[k] + p3[k]) * t3)) as UV);
+    }
+  }
+  out.push(pts[pts.length - 1]);
+  return out;
+};
+
 const rivets = (name: string, tier: Tier, pts: UV[], r: number, fill: string): S[] =>
-  pts.map(([u, v], i) => dot(`${name} ${i + 1}`, tier, u, v, r, fill));
+  pts.map(([u, v], i) => dot(`${name} ${i + 1}`, tier, u, v, r, fill, 'rivet', { cluster: name }));
+
+/** Tag a multi-part supporting object so it composes as one cluster. */
+const cl = (cluster: string, shapes: S[]): S[] => shapes.map((s) => ({ ...s, cluster }));
 
 /** Flat diagonal reflection plane inside a glass rect (left, bottom, w, h). */
 const glassReflection = (name: string, tier: Tier, u: number, vBot: number,
   w: number, h: number, fill = '#eaf6fb'): S =>
   poly(name, 'reflection', tier, [
-    [u + w * 0.08, vBot + h * 0.06], [u + w * 0.42, vBot + h * 0.94],
-    [u + w * 0.62, vBot + h * 0.94], [u + w * 0.28, vBot + h * 0.06],
+    [u + w * 0.12, vBot + h * 0.12], [u + w * 0.44, vBot + h * 0.88],
+    [u + w * 0.62, vBot + h * 0.88], [u + w * 0.3, vBot + h * 0.12],
   ], fill);
 
 /* Small reusable props, authored around a baseline anchor (u, 0). */
 
-const grassTuft = (name: string, tier: Tier, u: number, s: number, fill: string): S =>
-  poly(name, 'prop', tier, [
-    [u - 0.07 * s, 0], [u - 0.045 * s, 0.13 * s], [u - 0.015 * s, 0.02 * s],
-    [u + 0.01 * s, 0.16 * s], [u + 0.04 * s, 0.02 * s], [u + 0.065 * s, 0.11 * s],
-    [u + 0.08 * s, 0],
-  ], fill);
+/* Supporting props are authored small on purpose: the hero owns the
+ * silhouette, props only ground it. Builders bake in the reduction so
+ * no call site can accidentally field a rival object. */
+const grassTuft = (name: string, tier: Tier, u: number, s0: number, fill: string): S => {
+  const s = s0 * 0.85;
+  // Three graded blades leaning one way — a tuft, not a saw edge.
+  return poly(name, 'prop', tier, [
+    [u - 0.055 * s, 0], [u - 0.04 * s, 0.11 * s], [u - 0.012 * s, 0.015 * s],
+    [u + 0.008 * s, 0.145 * s], [u + 0.032 * s, 0.015 * s], [u + 0.055 * s, 0.09 * s],
+    [u + 0.065 * s, 0],
+  ], fill, { cluster: name });
+};
 
-const plantPot = (name: string, tier: Tier, u: number, s: number, pot: string, leaf: string): S[] => [
-  blob(`${name} leaves`, 'prop', tier, [
-    [u - 0.07 * s, 0.16 * s], [u - 0.09 * s, 0.3 * s], [u - 0.02 * s, 0.26 * s],
-    [u, 0.38 * s], [u + 0.03 * s, 0.26 * s], [u + 0.09 * s, 0.3 * s], [u + 0.07 * s, 0.16 * s],
-  ], leaf),
-  poly(`${name} pot`, 'prop', tier, [
-    [u - 0.075 * s, 0.17 * s], [u + 0.075 * s, 0.17 * s],
-    [u + 0.055 * s, 0], [u - 0.055 * s, 0],
-  ], pot),
-  rect(`${name} pot rim`, 'prop', tier, u - 0.085 * s, 0.2 * s, 0.17 * s, 0.04 * s, 0.01, shade(pot, 0.8)),
-];
+const plantPot = (name: string, tier: Tier, u: number, s0: number, pot: string, leaf: string): S[] => {
+  const s = s0 * 0.78;
+  return cl(name, [
+    // Three deliberate leaf lobes over a rim matched to the pot mouth.
+    blob(`${name} leaves`, 'prop', tier, [
+      [u - 0.055 * s, 0.17 * s], [u - 0.085 * s, 0.27 * s], [u - 0.03 * s, 0.25 * s],
+      [u - 0.012 * s, 0.36 * s], [u + 0.018 * s, 0.25 * s], [u + 0.08 * s, 0.28 * s],
+      [u + 0.055 * s, 0.17 * s],
+    ], leaf),
+    poly(`${name} pot`, 'prop', tier, [
+      [u - 0.068 * s, 0.16 * s], [u + 0.068 * s, 0.16 * s],
+      [u + 0.05 * s, 0], [u - 0.05 * s, 0],
+    ], pot),
+    rect(`${name} pot rim`, 'prop', tier, u - 0.076 * s, 0.19 * s, 0.152 * s, 0.035 * s, 0.01, shade(pot, 0.8)),
+  ]);
+};
 
-const coinProp = (name: string, tier: Tier, u: number, v: number, r: number): S[] => [
+const coinProp = (name: string, tier: Tier, u: number, v: number, r: number): S[] => cl(name, [
   dot(name, tier, u, v, r, '#f2b63c', 'prop'),
   ell(`${name} ring`, 'prop', tier, u, v, r * 0.66, r * 0.66, 'none',
     { stroke: '#c98a1e', strokeWidth: 0.011 }),
-];
+]);
 
-const lampProp = (name: string, tier: Tier, u: number, s: number, post: string): S[] => [
-  line(`${name} post`, 'prop', tier, [[u, 0], [u, 0.3 * s]], post, 0.022),
-  dot(`${name} globe`, tier, u, 0.36 * s, 0.05 * s, '#ffe9a8', 'prop'),
-  dot(`${name} globe shine`, 3, u - 0.018 * s, 0.375 * s, 0.016 * s, '#fff8e0', 'highlight'),
-];
+const lampProp = (name: string, tier: Tier, u: number, s0: number, post: string): S[] => {
+  const s = s0 * 0.82;
+  return cl(name, [
+    line(`${name} post`, 'prop', tier, [[u, 0], [u, 0.28 * s]], post, 0.018),
+    dot(`${name} globe`, tier, u, 0.325 * s, 0.044 * s, '#ffe9a8', 'prop'),
+    dot(`${name} globe shine`, 3, u - 0.015 * s, 0.34 * s, 0.013 * s, '#fff8e0', 'highlight'),
+  ]);
+};
 
 const starDots = (name: string, tier: Tier, pts: UV[], fill: string): S[] =>
   pts.map(([u, v], i) => dot(`${name} ${i + 1}`, tier, u, v, 0.014, fill, 'sparkle'));
@@ -234,7 +311,7 @@ const RECIPES: Record<string, Recipe> = {
   'money-coins': (p, v) => [
     // Rivet dots seated on the great coin's rim (centre -0.02,0.66 r0.30).
     ...rivets('Great coin rim rivet', 1,
-      arc(-0.02, 0.66, 0.245, 0.245, 200, 340, 4), 0.013, GOLD_D),
+      ring(-0.02, 0.66, 0.245, 0.245, 200, 340, 4), 0.013, GOLD_D),
     line('Great coin inner seam', 'seam', 1, arc(-0.02, 0.66, 0.17, 0.17, 215, 325, 6), GOLD_D, 0.01),
     // Edge ticks on the front-left coin stack.
     ...[0.055, 0.137, 0.219].map((y, i) =>
@@ -249,9 +326,11 @@ const RECIPES: Record<string, Recipe> = {
       ...coinProp('Tumbling coin small', 2, 0.2, 0.2, 0.045),
     ] : [
       // Banknote tucked behind the right stack, medallion only, no print.
-      poly('Banknote prop', 'prop', 2,
-        [[0.16, 0.1], [0.2, 0.3], [0.42, 0.34], [0.44, 0.14]], '#7fae7a'),
-      dot('Banknote medallion', 2, 0.31, 0.22, 0.045, PAPER, 'prop'),
+      ...cl('Banknote prop', [
+        poly('Banknote prop', 'prop', 2,
+          [[0.18, 0.1], [0.21, 0.27], [0.4, 0.3], [0.42, 0.14]], '#7fae7a'),
+        dot('Banknote medallion', 2, 0.3, 0.2, 0.04, PAPER, 'prop'),
+      ]),
     ]),
     spark('Coin glint', 3, 0.16, 0.88, 0.04, p.highlight),
     spark('Coin glint small', 3, -0.38, 0.44, 0.03, GOLD_L),
@@ -262,8 +341,8 @@ const RECIPES: Record<string, Recipe> = {
     ...[-0.34, -0.14, 0.14, 0.34].map((x, i) =>
       line(`Column fluting ${i + 1}`, 'seam', 1, [[x, 0.64], [x, 0.24]], '#d8c9a8', 0.011)),
     // Dentil row under the entablature (top 0.80, height 0.08).
-    ...Array.from({ length: 9 }, (_, i) =>
-      rect(`Entablature dentil ${i + 1}`, 'texture', 3, -0.38 + i * 0.09, 0.755, 0.04, 0.03, 0.004, '#c9b995')),
+    ...Array.from({ length: 5 }, (_, i) =>
+      rect(`Entablature dentil ${i + 1}`, 'texture', 3, -0.32 + i * 0.16, 0.755, 0.06, 0.03, 0.004, '#c9b995')),
     line('Pediment seam left', 'seam', 2, [[-0.3, 0.825], [-0.02, 0.925]], '#d8c9a8', 0.01),
     line('Pediment seam right', 'seam', 2, [[0.3, 0.825], [0.02, 0.925]], '#d8c9a8', 0.01),
     glassReflection('Window reflection left', 1, -0.275, 0.32, 0.07, 0.26),
@@ -272,7 +351,7 @@ const RECIPES: Record<string, Recipe> = {
       ? [spark('Hall lamp glint', 2, 0, 0.44, 0.045, GOLD_L)]
       : rivets('Door stud', 2, [[-0.045, 0.46], [0.045, 0.46], [-0.045, 0.18], [0.045, 0.18]], 0.011, GOLD)),
     ...lampProp('Step lamp left', 2, -0.44, 0.85, p.ink),
-    ...lampProp('Step lamp right', 2, 0.44, 0.85, p.ink),
+    ...lampProp('Step lamp right', 2, 0.44, 0.66, p.ink),
     line('Step edge highlight', 'highlight', 3, [[-0.44, 0.058], [0.44, 0.058]], '#e8ddc8', 0.01),
   ],
 
@@ -301,10 +380,10 @@ const RECIPES: Record<string, Recipe> = {
     line('Dome rib right', 'seam', 2, arc(0, 0.7, 0.17, 0.25, 20, 160, 8), '#315557', 0.011),
     ...[-0.3, -0.18, 0.18, 0.3].map((x, i) =>
       line(`Window mullion ${i + 1}`, 'seam', 1, [[x, 0.45], [x, 0.24]], '#e3d5b8', 0.01)),
-    ...Array.from({ length: 7 }, (_, i) =>
-      rect(`Cornice dentil ${i + 1}`, 'texture', 2, -0.36 + i * 0.12, 0.575, 0.05, 0.028, 0.004, '#a99a7d')),
+    ...Array.from({ length: 5 }, (_, i) =>
+      rect(`Cornice dentil ${i + 1}`, 'texture', 2, -0.32 + i * 0.16, 0.575, 0.06, 0.028, 0.004, '#a99a7d')),
     ...lampProp('Forecourt lamp left', 2, -0.44, 0.8, p.ink),
-    ...lampProp('Forecourt lamp right', 2, 0.44, 0.8, p.ink),
+    ...lampProp('Forecourt lamp right', 2, 0.44, 0.62, p.ink),
     ...rivets('Door stud', 3, [[-0.04, 0.36], [0.04, 0.36]], 0.01, GOLD),
   ],
 
@@ -343,10 +422,12 @@ const RECIPES: Record<string, Recipe> = {
     ] : [
       line('Capital seam', 'seam', 2, [[-0.14, 0.755], [0.14, 0.755]], '#a99a7d', 0.011),
     ]),
-    blob('Ivy sprig', 'prop', 2, [
-      [-0.42, 0], [-0.44, 0.14], [-0.36, 0.2], [-0.34, 0.08], [-0.3, 0],
-    ], LEAF_D),
-    ...rivets('Ivy leaf', 3, [[-0.39, 0.12], [-0.35, 0.05]], 0.02, LEAF),
+    ...cl('Ivy sprig', [
+      blob('Ivy sprig', 'prop', 2, [
+        [-0.42, 0], [-0.435, 0.12], [-0.37, 0.17], [-0.35, 0.07], [-0.31, 0],
+      ], LEAF_D),
+      ...rivets('Ivy leaf', 3, [[-0.39, 0.1], [-0.355, 0.045]], 0.017, LEAF),
+    ]),
     ...lampProp('Memorial lamp', 2, 0.43, 0.8, p.ink),
     grassTuft('Stone grass', 3, -0.28, 0.8, LEAF),
   ],
@@ -357,7 +438,7 @@ const RECIPES: Record<string, Recipe> = {
       line('Face glass reflection', 'reflection', 1,
         arc(fx, cy, cr * 0.72, cr * 0.72, 105, 155, 5), '#cfe0e2', 0.026),
       ...rivets('Rim screw', 1,
-        arc(fx, cy, cr * 0.93, cr * 0.93, 0, 270, 3), 0.012, STEEL),
+        ring(fx, cy, cr * 0.93, cr * 0.93, 0, 270, 3), 0.012, STEEL),
       dot('Centre pin shine', 2, fx - 0.01, cy + 0.012, 0.01, '#e88a7a', 'highlight'),
       ...(v === 0 ? [
         line('Case wood seam', 'seam', 2, [[-0.24, 0.96], [-0.24, 0.06]], '#59391d', 0.011),
@@ -392,10 +473,12 @@ const RECIPES: Record<string, Recipe> = {
     line('Sleeve stitch left', 'seam', 1, [[-0.42, 0.9], [-0.26, 0.52]], '#5b7d99', 0.011),
     line('Sleeve stitch right', 'seam', 1, [[0.42, 0.9], [0.26, 0.52]], '#a84a5e', 0.011),
     ...rivets('Cuff button', 1, [[-0.17, 0.56], [0.17, 0.56]], 0.014, GOLD_D),
-    line('Clasp crease', 'texture', 2, [[-0.1, 0.34], [0.02, 0.3], [0.12, 0.34]], '#8a5a3a', 0.01),
-    poly('Agreement paper prop', 'prop', 2,
-      [[-0.3, 0.02], [0.28, 0.06], [0.32, 0.0], [-0.26, 0.0]], PAPER),
-    dot('Agreement seal prop', 2, 0.18, 0.035, 0.032, RED, 'prop'),
+    line('Clasp crease', 'texture', 2, curve([[-0.1, 0.34], [0.02, 0.3], [0.12, 0.34]]), '#8a5a3a', 0.01),
+    ...cl('Agreement paper', [
+      poly('Agreement paper prop', 'prop', 2,
+        [[-0.24, 0.02], [0.22, 0.055], [0.26, 0.0], [-0.2, 0.0]], PAPER),
+      dot('Agreement seal prop', 2, 0.15, 0.032, 0.028, RED, 'prop'),
+    ]),
     spark('Handshake glint', 3, 0, 0.8, 0.04, p.highlight),
   ],
 
@@ -403,9 +486,11 @@ const RECIPES: Record<string, Recipe> = {
     ...rivets('Crowd hair shine', 1, [[-0.28, 0.56], [0, 0.6], [0.28, 0.56]], 0.018, '#6b5138'),
     ...[-0.3, 0, 0.3].map((x, i) =>
       line(`Crowd collar seam ${i + 1}`, 'seam', 2, arc(x, 0.3, 0.09, 0.06, 200, 340, 5), shade(p.mid, 0.8), 0.011)),
-    poly('Crowd banner prop', 'prop', 2,
-      [[-0.44, 0.98], [-0.44, 0.86], [-0.2, 0.9], [-0.2, 1.0]], p.accent),
-    line('Crowd banner pole', 'prop', 2, [[-0.44, 0.7], [-0.44, 0.99]], WOOD_D, 0.018),
+    ...cl('Crowd banner', [
+      poly('Crowd banner prop', 'prop', 2,
+        [[-0.44, 0.96], [-0.44, 0.87], [-0.26, 0.9], [-0.26, 0.98]], p.accent),
+      line('Crowd banner pole', 'prop', 2, [[-0.44, 0.72], [-0.44, 0.97]], WOOD_D, 0.016),
+    ]),
     spark('Crowd glint left', 3, -0.4, 0.68, 0.032, p.highlight),
     spark('Crowd glint right', 3, 0.4, 0.68, 0.032, p.highlight),
   ],
@@ -416,9 +501,11 @@ const RECIPES: Record<string, Recipe> = {
     ...rivets('Toolbox rivet', 1, [[-0.3, 0.05], [0.2, 0.05]], 0.014, STEEL),
     line('Toolbox seam', 'seam', 2, [[-0.32, 0.115], [0.22, 0.115]], '#7e2a24', 0.011),
     // Wrench prop leaning at the toolbox.
-    line('Wrench prop shaft', 'prop', 2, [[0.34, 0.02], [0.42, 0.22]], STEEL_D, 0.032),
-    ell('Wrench prop jaw', 'prop', 2, 0.43, 0.25, 0.045, 0.045, 'none',
-      { stroke: STEEL_D, strokeWidth: 0.026 }),
+    ...cl('Wrench prop', [
+      line('Wrench prop shaft', 'prop', 2, [[0.35, 0.02], [0.41, 0.18]], STEEL_D, 0.028),
+      ell('Wrench prop jaw', 'prop', 2, 0.42, 0.21, 0.038, 0.038, 'none',
+        { stroke: STEEL_D, strokeWidth: 0.022 }),
+    ]),
     ...rivets('Ground bolt', 3, [[-0.42, 0.03], [0.3, 0.025]], 0.016, STEEL),
   ],
 
@@ -432,9 +519,11 @@ const RECIPES: Record<string, Recipe> = {
       line('Buckle highlight', 'highlight', 2, [[-0.06, 0.405], [0.06, 0.405]], GOLD_L, 0.012),
       ...(v === 1 ? [glassReflection('Laptop screen reflection', 2, -0.12, 0.45, 0.24, 0.13)] : []),
       // Pen and paper props at the base.
-      poly('Paper prop', 'prop', 2, [[0.28, 0.02], [0.46, 0.1], [0.46, 0.0], [0.3, 0.0]], PAPER),
-      line('Pen prop', 'prop', 2, [[-0.44, 0.03], [-0.3, 0.1]], p.accentDark, 0.024),
-      dot('Pen prop tip', 2, -0.29, 0.105, 0.014, p.ink, 'prop'),
+      poly('Paper prop', 'prop', 2, [[0.3, 0.02], [0.45, 0.08], [0.45, 0.0], [0.32, 0.0]], PAPER),
+      ...cl('Pen prop', [
+        line('Pen prop', 'prop', 2, [[-0.43, 0.03], [-0.32, 0.09]], p.accentDark, 0.022),
+        dot('Pen prop tip', 2, -0.31, 0.095, 0.013, p.ink, 'prop'),
+      ]),
     ];
   },
 
@@ -446,17 +535,19 @@ const RECIPES: Record<string, Recipe> = {
     ...(v === 2 ? starDots('Orbit star', 3, [[-0.42, 0.92], [0.4, 0.7]], p.highlight) : []),
     spark('Globe glint', 3, -0.3, 0.9, 0.036, p.highlight),
     // Compass prop at the stand foot (needle only, no letters).
-    dot('Compass prop', 2, 0.36, 0.07, 0.06, PAPER, 'prop'),
-    ell('Compass prop rim', 'prop', 2, 0.36, 0.07, 0.06, 0.06, 'none',
-      { stroke: GOLD_D, strokeWidth: 0.014 }),
-    poly('Compass needle', 'prop', 2, [[0.36, 0.115], [0.375, 0.07], [0.36, 0.025], [0.345, 0.07]], RED),
+    ...cl('Compass prop', [
+      dot('Compass prop', 2, 0.36, 0.06, 0.05, PAPER, 'prop'),
+      ell('Compass prop rim', 'prop', 2, 0.36, 0.06, 0.05, 0.05, 'none',
+        { stroke: GOLD_D, strokeWidth: 0.013 }),
+      poly('Compass needle', 'prop', 2, [[0.36, 0.098], [0.373, 0.06], [0.36, 0.022], [0.347, 0.06]], RED),
+    ]),
   ],
 
   bridge: (p, v) => {
     const deckY = v === 2 ? 0.62 : 0.47;
     return [
-      ...Array.from({ length: 7 }, (_, i) =>
-        dot(`Deck rivet ${i + 1}`, 1, -0.39 + i * 0.13, deckY - 0.035, 0.011, STEEL)),
+      ...rivets('Deck rivet', 1,
+        Array.from({ length: 5 }, (_, i) => [-0.36 + i * 0.18, deckY - 0.035] as UV), 0.011, STEEL),
       line('Deck edge highlight', 'highlight', 1, [[-0.45, deckY - 0.005], [0.45, deckY - 0.005]], STEEL, 0.01),
       ...(v === 1 ? [
         ...rivets('Tower rivet', 2, [[-0.3, 0.86], [0.3, 0.86], [-0.3, 0.6], [0.3, 0.6]], 0.012, GOLD_L),
@@ -464,7 +555,7 @@ const RECIPES: Record<string, Recipe> = {
         line('Arch seam', 'seam', 2, arc(0, 0.16, 0.34, 0.3, 25, 155, 9), '#b7a888', 0.012),
       ]),
       // Lamp props on the deck ends and water ticks below.
-      ...lampProp('Deck lamp left', 2, -0.42, 0.7, p.ink).map((s) =>
+      ...lampProp('Deck lamp left', 2, -0.42, 0.55, p.ink).map((s) =>
         s.kind === 'line' ? { ...s, points: s.points.map(([u, y]) => [u, y + deckY] as UV) }
           : s.kind === 'ellipse' ? { ...s, v: s.v + deckY } : s),
       ...[-0.3, -0.05, 0.22].map((x, i) =>
@@ -496,8 +587,10 @@ function chartDetail(p: Pal, v: number, accent: string, growth: boolean): S[] {
     ...[0.4, 0.56, 0.72].map((y, i) =>
       line(`Axis tick ${i + 1}`, 'texture', 2, [[-0.36, y], [-0.32, y]], p.ink, 0.011)),
     // Marker + eraser resting on the board ledge (board bottom 0.14).
-    rect('Marker prop', 'prop', 2, -0.3, 0.165, 0.16, 0.035, 0.014, accent),
-    rect('Marker prop cap', 'prop', 2, -0.3, 0.165, 0.045, 0.035, 0.012, p.ink),
+    ...cl('Marker prop', [
+      rect('Marker prop', 'prop', 2, -0.3, 0.165, 0.16, 0.035, 0.014, accent),
+      rect('Marker prop cap', 'prop', 2, -0.3, 0.165, 0.045, 0.035, 0.012, p.ink),
+    ]),
     rect('Eraser prop', 'prop', 2, 0.16, 0.16, 0.11, 0.03, 0.01, '#e8b4c4'),
   ];
   if (growth && v !== 1) {
@@ -543,7 +636,7 @@ Object.assign(RECIPES, {
       out.push(poly('Window reflection', 'reflection', 1,
         [[-0.055, 0.6], [-0.01, 0.7], [0.02, 0.7], [-0.025, 0.6]], '#eaf6fb'));
       out.push(...rivets('Window rim rivet', 2,
-        arc(0, 0.64, 0.088, 0.088, 30, 330, 5).filter((_, i) => i % 2 === 0), 0.009, '#146b6d'));
+        ring(0, 0.64, 0.088, 0.088, 30, 270, 2), 0.009, '#146b6d'));
     }
     if (v === 0) {
       out.push(
@@ -589,8 +682,10 @@ Object.assign(RECIPES, {
     line('Finder scope seam', 'seam', 2, [[-0.08, 0.7], [0.06, 0.8]], '#e0a93e', 0.013),
     line('Ground board seam', 'seam', 2, [[-0.4, 0.03], [0.4, 0.03]], WOOD_D, 0.01),
     // Star chart prop on the ground board (paper + dots, no print).
-    poly('Star chart prop', 'prop', 2, [[0.3, 0.02], [0.52, 0.1], [0.54, 0.0], [0.32, 0.0]], PAPER),
-    ...rivets('Star chart dot', 3, [[0.38, 0.045], [0.46, 0.06], [0.42, 0.025]], 0.009, p.accentDark),
+    ...cl('Star chart prop', [
+      poly('Star chart prop', 'prop', 2, [[0.32, 0.02], [0.5, 0.085], [0.52, 0.0], [0.34, 0.0]], PAPER),
+      ...rivets('Star chart dot', 3, [[0.39, 0.04], [0.46, 0.055], [0.42, 0.022]], 0.009, p.accentDark),
+    ]),
     ...starDots('Telescope star', 3, [[-0.52, 0.92], [0.56, 0.84]], p.highlight)
       .map((s) => ({ ...s, depth: 'under' as const })),
   ],
@@ -598,7 +693,7 @@ Object.assign(RECIPES, {
   microscope: (p, v) => {
     const out: S[] = [
       // Grip ticks around the focus knob at (0.30, 0.34) r 0.065.
-      ...rivets('Focus knob grip', 1, arc(0.3, 0.34, 0.052, 0.052, 0, 315, 7), 0.009, '#146b6d'),
+      ...rivets('Focus knob grip', 1, ring(0.3, 0.34, 0.052, 0.052, 0, 300, 5), 0.009, '#146b6d'),
       line('Tube ring seam', 'seam', 1, [[-0.19, 0.82], [-0.05, 0.88]], STEEL_D, 0.014),
       line('Tube highlight', 'highlight', 2, [[-0.2, 0.88], [-0.08, 0.58]], '#ffffff', 0.016),
       rect('Stage clip', 'texture', 1, -0.34, 0.478, 0.16, 0.022, 0.008, STEEL),
@@ -608,13 +703,13 @@ Object.assign(RECIPES, {
     ];
     if (v !== 2) {
       // Erlenmeyer flask prop standing on the base, left of the mirror.
-      out.push(
+      out.push(...cl('Flask prop', [
         poly('Flask prop', 'prop', 2,
           [[-0.4, 0.13], [-0.36, 0.24], [-0.36, 0.3], [-0.3, 0.3], [-0.3, 0.24], [-0.26, 0.13]], '#cfeef7'),
         poly('Flask prop liquid', 'prop', 2,
           [[-0.385, 0.13], [-0.355, 0.2], [-0.305, 0.2], [-0.275, 0.13]], '#7fc4d8'),
         dot('Flask prop bubble', 3, -0.33, 0.16, 0.011, '#ffffff', 'highlight'),
-      );
+      ]));
     } else {
       out.push(...rivets('Cell bubble dot', 3, [[0.36, 0.92], [0.5, 0.78]], 0.016, '#e88a7a'));
     }
@@ -627,8 +722,10 @@ Object.assign(RECIPES, {
       [[-0.2, 0.78], [0.2, 0.62], [-0.2, 0.46], [0.2, 0.3]], 0.02, p.highlight),
     line('Strand highlight', 'highlight', 1, arc(0, 0.55, 0.27, 0.42, 100, 150, 6), '#bfe8e8', 0.016),
     // Petri dish prop at the foot of the helix.
-    ell('Petri dish prop', 'prop', 2, -0.42, 0.05, 0.13, 0.04, '#cfeef7'),
-    ell('Petri culture prop', 'prop', 2, -0.42, 0.055, 0.09, 0.026, '#f2a7a7'),
+    ...cl('Petri dish prop', [
+      ell('Petri dish prop', 'prop', 2, -0.42, 0.045, 0.11, 0.035, '#cfeef7'),
+      ell('Petri culture prop', 'prop', 2, -0.42, 0.05, 0.076, 0.023, '#f2a7a7'),
+    ]),
     ...rivets('Culture dot', 3, [[-0.46, 0.06], [-0.38, 0.05]], 0.012, '#c96a84'),
     spark('DNA glint', 3, 0.4, 0.92, 0.034, p.highlight),
   ],
@@ -644,9 +741,11 @@ Object.assign(RECIPES, {
       line('Wheel tread right', 'texture', 2, arc(0.2, 0.09, 0.07, 0.07, 200, 340, 6), STEEL_D, 0.014),
     ] : []),
     // Charging cable prop curling from the foot.
-    line('Charging cable prop', 'prop', 2,
-      [[0.24, 0.04], [0.42, 0.02], [0.5, 0.08], [0.44, 0.14]], p.ink, 0.02),
-    dot('Cable plug prop', 2, 0.44, 0.15, 0.022, p.accent, 'prop'),
+    ...cl('Charging cable prop', [
+      line('Charging cable prop', 'prop', 2,
+        curve([[0.24, 0.04], [0.4, 0.015], [0.48, 0.07], [0.43, 0.13]]), p.ink, 0.018),
+      dot('Cable plug prop', 2, 0.43, 0.14, 0.02, p.accent, 'prop'),
+    ]),
     spark('Antenna glint', 3, 0.08, 0.98, 0.03, p.highlight),
   ],
 
@@ -671,9 +770,11 @@ Object.assign(RECIPES, {
       dot('Notification badge shine', 3, 0.19, 0.85, 0.01, '#f2a7a7', 'highlight'),
       // Charging cable + earbud props at the foot.
       line('Charging cable prop', 'prop', 2,
-        [[0, 0.02], [0.04, -0.01], [0.24, 0.0], [0.34, 0.05]], p.ink, 0.018),
-      dot('Earbud prop left', 2, -0.38, 0.05, 0.035, PAPER, 'prop'),
-      dot('Earbud prop right', 2, -0.3, 0.035, 0.03, '#dfe7ec', 'prop'),
+        curve([[0, 0.02], [0.05, -0.005], [0.22, 0.0], [0.32, 0.045]]), p.ink, 0.017),
+      ...cl('Earbud prop', [
+        dot('Earbud prop left', 2, -0.37, 0.045, 0.031, PAPER, 'prop'),
+        dot('Earbud prop right', 2, -0.3, 0.032, 0.026, '#dfe7ec', 'prop'),
+      ]),
       spark('Phone glint', 3, 0.32, 0.94, 0.032, p.highlight),
     ];
   },
@@ -690,11 +791,13 @@ Object.assign(RECIPES, {
          [frame.u + frame.w - 0.04, frame.bot + frame.h - 0.04]], 0.011, STEEL_D),
       line('Keyboard seam', 'seam', 2, [[-0.4, 0.12], [0.4, 0.12]], STEEL, 0.01),
       // Mug prop beside the keyboard, steam curls label-free.
-      rect('Mug prop', 'prop', 2, 0.52, 0.16, 0.13, 0.16, 0.02, p.accent),
-      ell('Mug prop handle', 'prop', 2, 0.675, 0.09, 0.035, 0.045, 'none',
-        { stroke: p.accentDark, strokeWidth: 0.02 }),
-      line('Mug steam', 'texture', 3, [[0.56, 0.2], [0.54, 0.27], [0.57, 0.33]], STEEL, 0.012),
-      line('Mug steam two', 'texture', 3, [[0.62, 0.2], [0.6, 0.27], [0.63, 0.33]], STEEL, 0.012),
+      ...cl('Mug prop', [
+        rect('Mug prop', 'prop', 2, 0.53, 0.135, 0.11, 0.135, 0.018, p.accent),
+        ell('Mug prop handle', 'prop', 2, 0.662, 0.075, 0.03, 0.038, 'none',
+          { stroke: p.accentDark, strokeWidth: 0.018 }),
+        line('Mug steam', 'texture', 3, curve([[0.565, 0.17], [0.55, 0.23], [0.575, 0.29]]), STEEL, 0.011),
+        line('Mug steam two', 'texture', 3, curve([[0.615, 0.17], [0.6, 0.23], [0.625, 0.29]]), STEEL, 0.011),
+      ]),
     ];
   },
 
@@ -714,8 +817,10 @@ Object.assign(RECIPES, {
     // Bookmark ribbon + pencil props (no print anywhere).
     poly('Bookmark ribbon prop', 'prop', 2,
       [[0.3, 0.42], [0.38, 0.42], [0.38, 0.12], [0.34, 0.18], [0.3, 0.12]], RED),
-    line('Pencil prop', 'prop', 2, [[-0.56, 0.03], [-0.38, 0.12]], p.accent, 0.03),
-    poly('Pencil prop tip', 'prop', 2, [[-0.38, 0.12], [-0.33, 0.15], [-0.4, 0.08]], PAPER),
+    ...cl('Pencil prop', [
+      line('Pencil prop', 'prop', 2, [[-0.54, 0.03], [-0.4, 0.1]], p.accent, 0.026),
+      poly('Pencil prop tip', 'prop', 2, [[-0.4, 0.1], [-0.355, 0.125], [-0.415, 0.065]], PAPER),
+    ]),
     spark('Book glint', 3, 0.5, 0.92, 0.034, p.highlight),
   ],
 
@@ -725,21 +830,29 @@ Object.assign(RECIPES, {
       line(`Window mullion ${i + 1}`, 'seam', 1, [[x, 0.44], [x, 0.3]], PAPER, 0.01)),
     glassReflection('Window reflection', 2, -0.66, 0.3, 0.13, 0.16),
     // Flag + bicycle-free yard props: bench and ball.
-    line('Flag pole prop', 'prop', 2, [[0.86, 0], [0.86, 0.52]], STEEL_D, 0.018),
-    poly('Flag prop', 'prop', 2, [[0.86, 0.52], [1.02, 0.47], [0.86, 0.42]], p.accent),
-    rect('Bench prop seat', 'prop', 2, -0.92, 0.14, 0.3, 0.035, 0.01, WOOD),
-    line('Bench prop leg left', 'prop', 2, [[-0.88, 0.1], [-0.88, 0]], WOOD_D, 0.02),
-    line('Bench prop leg right', 'prop', 2, [[-0.68, 0.1], [-0.68, 0]], WOOD_D, 0.02),
-    dot('Yard ball prop', 3, 0.62, 0.05, 0.05, RED, 'prop'),
-    line('Yard ball seam', 'seam', 3, arc(0.62, 0.05, 0.05, 0.05, 60, 300, 6), PAPER, 0.01),
+    ...cl('Flag prop', [
+      line('Flag pole prop', 'prop', 2, [[0.86, 0], [0.86, 0.42]], STEEL_D, 0.016),
+      poly('Flag prop', 'prop', 2, [[0.86, 0.42], [0.99, 0.38], [0.86, 0.34]], p.accent),
+    ]),
+    ...cl('Bench prop', [
+      rect('Bench prop seat', 'prop', 2, -0.9, 0.115, 0.26, 0.03, 0.01, WOOD),
+      line('Bench prop leg left', 'prop', 2, [[-0.86, 0.085], [-0.86, 0]], WOOD_D, 0.018),
+      line('Bench prop leg right', 'prop', 2, [[-0.68, 0.085], [-0.68, 0]], WOOD_D, 0.018),
+    ]),
+    ...cl('Yard ball prop', [
+      dot('Yard ball prop', 3, 0.62, 0.042, 0.042, RED, 'prop'),
+      line('Yard ball seam', 'seam', 3, arc(0.62, 0.042, 0.042, 0.042, 60, 300, 6), PAPER, 0.01),
+    ]),
   ],
 
   'hospital-heart': (p, v) => v === 1 ? [
     line('Heart highlight', 'highlight', 1, arc(0, 0.62, 0.24, 0.26, 100, 155, 6), '#f2a7a7', 0.028),
     ...rivets('Chestpiece rivet', 1, [[0.41, 0.4], [0.41, 0.28]], 0.011, STEEL_D),
-    rect('Clipboard prop', 'prop', 2, -0.62, 0.34, 0.24, 0.34, 0.02, '#b07a45'),
-    rect('Clipboard paper prop', 'prop', 2, -0.59, 0.31, 0.18, 0.27, 0.01, PAPER),
-    rect('Clipboard clip prop', 'prop', 2, -0.54, 0.36, 0.08, 0.04, 0.01, STEEL),
+    ...cl('Clipboard prop', [
+      rect('Clipboard prop', 'prop', 2, -0.6, 0.3, 0.21, 0.3, 0.018, '#b07a45'),
+      rect('Clipboard paper prop', 'prop', 2, -0.575, 0.275, 0.16, 0.24, 0.01, PAPER),
+      rect('Clipboard clip prop', 'prop', 2, -0.535, 0.315, 0.07, 0.035, 0.01, STEEL),
+    ]),
     spark('Heart glint', 3, 0.4, 0.92, 0.034, p.highlight),
   ] : [
     ...[-0.5, -0.18, 0.18, 0.5].map((x, i) =>
@@ -747,7 +860,7 @@ Object.assign(RECIPES, {
     glassReflection('Door reflection', 1, -0.17, 0.06, 0.34, 0.28),
     line('Roof band seam', 'seam', 2, [[-0.76, 0.86], [0.76, 0.86]], '#1d5f6d', 0.011),
     ...plantPot('Entrance plant left', 2, -0.5, 0.9, '#b06a3b', LEAF),
-    ...plantPot('Entrance plant right', 2, 0.5, 0.9, '#b06a3b', LEAF_D),
+    ...plantPot('Entrance plant right', 2, 0.5, 0.7, '#b06a3b', LEAF_D),
     ...(v === 2 ? [
       line('Ambulance wheel tread back', 'texture', 2, arc(-0.4, 0.11, 0.075, 0.075, 200, 340, 6), STEEL_D, 0.014),
       line('Ambulance wheel tread front', 'texture', 2, arc(0.36, 0.11, 0.075, 0.075, 200, 340, 6), STEEL_D, 0.014),
@@ -773,8 +886,10 @@ Object.assign(RECIPES, {
     // Label stays blank: one accent band, no print.
     rect('Label accent band', 'texture', 2, -0.26, 0.66, 0.52, 0.045, 0.01, p.accent),
     line('Tablet score line', 'texture', 2, [[0.01, 0.08], [0.15, 0.08]], STEEL, 0.011),
-    dot('Capsule prop', 2, -0.46, 0.06, 0.045, RED, 'prop'),
-    ell('Capsule prop half', 'prop', 2, -0.435, 0.06, 0.022, 0.045, PAPER),
+    ...cl('Capsule prop', [
+      dot('Capsule prop', 2, -0.46, 0.055, 0.04, RED, 'prop'),
+      ell('Capsule prop half', 'prop', 2, -0.44, 0.055, 0.02, 0.04, PAPER),
+    ]),
   ],
 
   'brain-mind': (p) => [
@@ -782,9 +897,11 @@ Object.assign(RECIPES, {
     ...rivets('Thought spark dot', 1, [[-0.5, 0.86], [-0.58, 0.72]], 0.02, p.highlight),
     spark('Brain glint', 3, 0.52, 0.98, 0.036, p.highlight),
     // Open book prop under the brain.
-    poly('Book prop left', 'prop', 2, [[-0.34, 0.1], [0, 0.14], [0, 0.0], [-0.34, 0.0]], PAPER),
-    poly('Book prop right', 'prop', 2, [[0, 0.14], [0.34, 0.1], [0.34, 0.0], [0, 0.0]], '#f2ead9'),
-    line('Book prop spine', 'seam', 2, [[0, 0.14], [0, 0.0]], '#c9b995', 0.012),
+    ...cl('Book prop', [
+      poly('Book prop left', 'prop', 2, [[-0.29, 0.085], [0, 0.12], [0, 0.0], [-0.29, 0.0]], PAPER),
+      poly('Book prop right', 'prop', 2, [[0, 0.12], [0.29, 0.085], [0.29, 0.0], [0, 0.0]], '#f2ead9'),
+      line('Book prop spine', 'seam', 2, [[0, 0.12], [0, 0.0]], '#c9b995', 0.011),
+    ]),
   ],
 
   satellite: (p, v) => [
@@ -808,8 +925,10 @@ Object.assign(RECIPES, {
       line(`Wheel tread ${i + 1}`, 'texture', 2, arc(x, 0.13, 0.09, 0.09, 200, 340, 6), STEEL_D, 0.014)),
     // Platform lamp + luggage props.
     ...lampProp('Platform lamp', 2, 0.88, 1.1, p.ink),
-    rect('Luggage prop', 'prop', 2, -0.94, 0.2, 0.2, 0.2, 0.02, p.accentDark),
-    line('Luggage prop strap', 'seam', 2, [[-0.84, 0.2], [-0.84, 0.0]], p.ink, 0.014),
+    ...cl('Luggage prop', [
+      rect('Luggage prop', 'prop', 2, -0.92, 0.16, 0.16, 0.16, 0.018, p.accentDark),
+      line('Luggage prop strap', 'seam', 2, [[-0.84, 0.16], [-0.84, 0.0]], p.ink, 0.013),
+    ]),
   ],
 
   airplane: (p) => [
@@ -831,9 +950,11 @@ Object.assign(RECIPES, {
     ...rivets('Grip dot', 2, [[0.42, 0.6], [0.42, 0.5], [0.42, 0.4]], 0.012, '#37474f'),
     dot('Shutter shine', 2, 0.38, 0.82, 0.014, '#ffffff', 'highlight'),
     // Film strip prop at the foot (frames only, no print).
-    rect('Film strip prop', 'prop', 2, -0.62, 0.12, 0.5, 0.12, 0.01, p.ink),
-    ...[0, 1, 2].map((i) =>
-      rect(`Film frame prop ${i + 1}`, 'prop', 2, -0.58 + i * 0.16, 0.1, 0.11, 0.08, 0.008, '#bfe3f2')),
+    ...cl('Film strip prop', [
+      rect('Film strip prop', 'prop', 2, -0.6, 0.1, 0.42, 0.1, 0.01, p.ink),
+      ...[0, 1, 2].map((i) =>
+        rect(`Film frame prop ${i + 1}`, 'prop', 2, -0.565 + i * 0.135, 0.085, 0.095, 0.07, 0.008, '#bfe3f2')),
+    ]),
     spark('Flash glint', 3, -0.44, 0.88, 0.04, p.highlight),
   ],
 } satisfies Record<string, Recipe>);
@@ -849,9 +970,11 @@ Object.assign(RECIPES, {
     ...[-0.7, -0.2, 0.36].map((x, i) =>
       line(`Water tick ${i + 1}`, 'texture', 2, [[x, 0.07], [x + 0.2, 0.07]], '#7fc4d8', 0.015)),
     // Shell prop on the shore line.
-    blob('Shell prop', 'prop', 2,
-      [[0.72, 0.0], [0.74, 0.09], [0.84, 0.12], [0.9, 0.05], [0.88, 0.0]], '#f2c4b0'),
-    line('Shell prop seam', 'seam', 3, [[0.81, 0.11], [0.81, 0.01]], '#d99a7a', 0.01),
+    ...cl('Shell prop', [
+      blob('Shell prop', 'prop', 2,
+        [[0.73, 0.0], [0.75, 0.075], [0.83, 0.1], [0.88, 0.04], [0.86, 0.0]], '#f2c4b0'),
+      line('Shell prop seam', 'seam', 3, [[0.805, 0.09], [0.805, 0.01]], '#d99a7a', 0.01),
+    ]),
     spark('Wave glint', 3, -0.52, 0.9, 0.036, p.highlight),
   ],
 
@@ -863,9 +986,11 @@ Object.assign(RECIPES, {
     ...[-0.8, -0.5, 0.5].map((x, i) =>
       line(`Wake tick ${i + 1}`, 'texture', 2, [[x, 0.06], [x + 0.18, 0.06]], '#dff2f7', 0.014)),
     // Life ring prop hung on the rail (segments only, no print).
-    ell('Life ring prop', 'prop', 2, 0.62, 0.52, 0.085, 0.085, PAPER),
-    ell('Life ring prop hole', 'prop', 2, 0.62, 0.52, 0.042, 0.042, p.sky),
-    ...rivets('Life ring segment', 2, [[0.62, 0.6], [0.62, 0.44], [0.545, 0.52], [0.695, 0.52]], 0.02, RED),
+    ...cl('Life ring prop', [
+      ell('Life ring prop', 'prop', 2, 0.62, 0.52, 0.07, 0.07, PAPER),
+      ell('Life ring prop hole', 'prop', 2, 0.62, 0.52, 0.035, 0.035, p.sky),
+      ...rivets('Life ring segment', 2, [[0.62, 0.585], [0.62, 0.455], [0.555, 0.52], [0.685, 0.52]], 0.017, RED),
+    ]),
     spark('Lantern glint', 3, 0.52, 0.92, 0.032, p.highlight),
   ],
 
@@ -890,11 +1015,13 @@ Object.assign(RECIPES, {
       dot('Eye shine', 1, 0.615, 0.615, 0.011, '#ffffff', 'highlight'),
       ...seaweedProps(),
       // Small fry silhouette prop, lower left, behind the hero.
-      blob('Fry prop', 'prop', 2,
-        [[-0.88, 0.16], [-0.72, 0.22], [-0.58, 0.16], [-0.72, 0.1]], shade(p.mid, 1.2),
-        { depth: 'under' }),
-      poly('Fry prop tail', 'prop', 2,
-        [[-0.86, 0.16], [-0.96, 0.22], [-0.96, 0.1]], shade(p.mid, 1.2), { depth: 'under' }),
+      ...cl('Fry prop', [
+        blob('Fry prop', 'prop', 2,
+          [[-0.86, 0.15], [-0.73, 0.2], [-0.62, 0.15], [-0.73, 0.1]], shade(p.mid, 1.2),
+          { depth: 'under' }),
+        poly('Fry prop tail', 'prop', 2,
+          [[-0.84, 0.15], [-0.93, 0.2], [-0.93, 0.1]], shade(p.mid, 1.2), { depth: 'under' }),
+      ]),
     ];
   },
 
@@ -924,8 +1051,10 @@ Object.assign(RECIPES, {
       line('Hoof shine back', 'highlight', 2, [[-0.4, 0.035], [-0.34, 0.035]], '#8a7355', 0.01),
       grassTuft('Pasture grass left', 2, -0.84, 1.1, LEAF),
       grassTuft('Pasture grass right', 2, -0.66, 0.85, LEAF_D),
-      dot('Pasture flower', 3, -0.8, 0.13, 0.026, '#e8836b', 'prop'),
-      dot('Pasture flower centre', 3, -0.8, 0.13, 0.011, GOLD, 'prop'),
+      ...cl('Pasture flower', [
+        dot('Pasture flower', 3, -0.8, 0.12, 0.023, '#e8836b', 'prop'),
+        dot('Pasture flower centre', 3, -0.8, 0.12, 0.01, GOLD, 'prop'),
+      ]),
     ];
     if (goat) {
       out.push(
@@ -940,12 +1069,12 @@ Object.assign(RECIPES, {
     }
     // Feed bucket prop at the head side, clear of the muzzle (0.82,0.62).
     const bx = v === 2 ? 0.9 : 0.84;
-    out.push(
+    out.push(...cl('Feed bucket prop', [
       poly('Feed bucket prop', 'prop', 2,
-        [[bx - 0.09, 0.16], [bx + 0.09, 0.16], [bx + 0.07, 0], [bx - 0.07, 0]], p.accentDark),
-      line('Feed bucket handle', 'prop', 2, arc(bx, 0.16, 0.085, 0.07, 15, 165, 7), STEEL_D, 0.014),
-      ell('Feed bucket fodder', 'prop', 2, bx, 0.165, 0.08, 0.028, '#a8c686'),
-    );
+        [[bx - 0.078, 0.14], [bx + 0.078, 0.14], [bx + 0.06, 0], [bx - 0.06, 0]], p.accentDark),
+      line('Feed bucket handle', 'prop', 2, arc(bx, 0.14, 0.074, 0.06, 15, 165, 7), STEEL_D, 0.013),
+      ell('Feed bucket fodder', 'prop', 2, bx, 0.145, 0.07, 0.024, '#a8c686'),
+    ]));
     return out;
   },
 
@@ -957,12 +1086,17 @@ Object.assign(RECIPES, {
           shade(p.mid, 0.85), 0.011)),
       dot('Eye shine', 1, eye[0] + 0.012, eye[1] + 0.012, 0.01, '#ffffff', 'highlight'),
       // Branch + leaves prop under the bird, nest at the side.
-      line('Branch prop', 'prop', 2, [[-0.9, 0.12], [0.9, 0.16]], WOOD_D, 0.045, { depth: 'under' }),
-      blob('Branch leaves prop', 'prop', 2,
-        [[-0.92, 0.14], [-0.88, 0.3], [-0.72, 0.34], [-0.68, 0.18]], LEAF, { depth: 'under' }),
-      blob('Nest prop', 'prop', 2,
-        [[0.62, 0.18], [0.66, 0.3], [0.86, 0.3], [0.9, 0.18], [0.76, 0.13]], '#a97c50'),
-      ell('Nest egg prop', 'prop', 2, 0.76, 0.29, 0.045, 0.035, '#bfe3f2'),
+      ...cl('Branch prop', [
+        line('Branch prop', 'prop', 2, curve([[-0.78, 0.11], [-0.3, 0.135], [0.3, 0.145], [0.78, 0.16]]),
+          WOOD_D, 0.032, { depth: 'under' }),
+        blob('Branch leaves prop', 'prop', 2,
+          [[-0.84, 0.13], [-0.8, 0.26], [-0.66, 0.29], [-0.62, 0.16]], LEAF, { depth: 'under' }),
+      ]),
+      ...cl('Nest prop', [
+        blob('Nest prop', 'prop', 2,
+          [[0.64, 0.17], [0.68, 0.27], [0.84, 0.27], [0.87, 0.17], [0.755, 0.13]], '#a97c50'),
+        ell('Nest egg prop', 'prop', 2, 0.755, 0.26, 0.04, 0.031, '#bfe3f2'),
+      ]),
       spark('Bird glint', 3, -0.62, 0.92, 0.034, p.highlight),
     ];
   },
@@ -973,17 +1107,19 @@ Object.assign(RECIPES, {
     ...[-0.8, -0.28, 0.28, 0.8].map((x, i) =>
       line(`Furrow tick ${i + 1}`, 'ground', 2, [[x, 0.045], [x + 0.16, 0.045]], shade(p.ground, 1.35), 0.016)),
     // Watering can prop at the field edge.
-    poly('Watering can prop', 'prop', 2,
-      [[0.72, 0.2], [0.9, 0.2], [0.9, 0.02], [0.72, 0.02]], '#2a7f8f'),
-    line('Watering can spout', 'prop', 2, [[0.72, 0.14], [0.58, 0.24]], '#1d5f6d', 0.032),
-    line('Watering can handle', 'prop', 2, arc(0.81, 0.2, 0.07, 0.06, 15, 165, 6), '#1d5f6d', 0.016),
-    ...rivets('Water drop prop', 3, [[0.54, 0.18], [0.5, 0.1]], 0.014, '#7fc4d8'),
+    ...cl('Watering can prop', [
+      poly('Watering can prop', 'prop', 2,
+        [[0.74, 0.17], [0.89, 0.17], [0.89, 0.02], [0.74, 0.02]], '#2a7f8f'),
+      line('Watering can spout', 'prop', 2, [[0.74, 0.12], [0.62, 0.2]], '#1d5f6d', 0.028),
+      line('Watering can handle', 'prop', 2, arc(0.815, 0.17, 0.06, 0.05, 15, 165, 6), '#1d5f6d', 0.015),
+    ]),
+    ...rivets('Water drop prop', 3, [[0.58, 0.15], [0.55, 0.09]], 0.013, '#7fc4d8'),
     grassTuft('Field grass', 3, -0.88, 0.9, LEAF),
   ],
 
   tractor: (p, v) => [
-    ...rivets('Rear wheel bolt', 1, arc(-0.28, 0.3, 0.085, 0.085, 0, 300, 5), 0.016, STEEL_D),
-    ...rivets('Front wheel bolt', 2, arc(0.58, 0.18, 0.05, 0.05, 0, 300, 5), 0.013, STEEL_D),
+    ...rivets('Rear wheel bolt', 1, ring(-0.28, 0.3, 0.085, 0.085, 0, 288, 4), 0.016, STEEL_D),
+    ...rivets('Front wheel bolt', 2, ring(0.58, 0.18, 0.05, 0.05, 0, 288, 4), 0.013, STEEL_D),
     line('Rear tyre tread', 'texture', 1, arc(-0.28, 0.3, 0.27, 0.27, 190, 350, 8), '#232b32', 0.02),
     line('Front tyre tread', 'texture', 2, arc(0.58, 0.18, 0.155, 0.155, 190, 350, 7), '#232b32', 0.016),
     ...(v !== 2 ? [glassReflection('Cab glass reflection', 1, -0.46, 0.58, 0.4, 0.34)] : []),
@@ -1001,8 +1137,8 @@ Object.assign(RECIPES, {
     ...[-0.63, -0.05, 0.58].map((x, i) =>
       line(`Tower seam ${i + 1}`, 'seam', 1, [[x, 0.6], [x, 0.16]], '#63798a', 0.011)),
     glassReflection('Tower window reflection', 2, -0.2, 0.74, 0.1, 0.12),
-    ...lampProp('Street lamp left', 2, -0.94, 1.15, p.ink),
-    ...lampProp('Street lamp right', 2, 0.94, 1.15, p.ink),
+    ...lampProp('Street lamp left', 2, -0.94, 1.05, p.ink),
+    ...lampProp('Street lamp right', 2, 0.94, 0.82, p.ink),
     ...[-0.7, -0.24, 0.24, 0.7].map((x, i) =>
       line(`Street dash ${i + 1}`, 'ground', 2, [[x, 0.035], [x + 0.18, 0.035]], PAPER, 0.016)),
     ...rivets('Roof rivet', 3, [[-0.8, 0.8], [0.8, 0.68]], 0.013, STEEL),
@@ -1013,8 +1149,8 @@ Object.assign(RECIPES, {
       line('Car door seam', 'seam', 1, [[0.08, 0.56], [0.08, 0.3], [0.36, 0.3]], shade(RED, 0.7), 0.012),
       glassReflection('Car window reflection', 1, -0.1, 0.58, 0.24, 0.18),
       line('Car handle highlight', 'highlight', 1, [[0.21, 0.515], [0.29, 0.515]], '#f2a7a7', 0.01),
-      ...rivets('Wheel bolt rear', 2, arc(-0.52, 0.18, 0.06, 0.06, 0, 300, 5), 0.013, STEEL_D),
-      ...rivets('Wheel bolt front', 2, arc(0.52, 0.18, 0.06, 0.06, 0, 300, 5), 0.013, STEEL_D),
+      ...rivets('Wheel bolt rear', 2, ring(-0.52, 0.18, 0.06, 0.06, 45, 315, 3), 0.013, STEEL_D),
+      ...rivets('Wheel bolt front', 2, ring(0.52, 0.18, 0.06, 0.06, 45, 315, 3), 0.013, STEEL_D),
     ] : v === 1 ? [
       ...rivets('Bus rivet row', 1, [-0.7, -0.35, 0, 0.35, 0.7].map((x) => [x, 0.34] as UV), 0.012, '#a86a1c'),
       glassReflection('Bus window reflection', 2, -0.72, 0.6, 0.26, 0.24),
@@ -1024,8 +1160,10 @@ Object.assign(RECIPES, {
     ]),
     dot('Headlight shine', 1, 0.71, 0.46, 0.013, '#ffffff', 'highlight'),
     // Traffic cone prop on the road.
-    poly('Traffic cone prop', 'prop', 2, [[-0.94, 0.22], [-0.86, 0.22], [-0.82, 0.0], [-0.98, 0.0]], '#f07f2e'),
-    rect('Traffic cone band', 'prop', 2, -0.945, 0.13, 0.09, 0.04, 0.008, PAPER),
+    ...cl('Traffic cone prop', [
+      poly('Traffic cone prop', 'prop', 2, [[-0.93, 0.18], [-0.865, 0.18], [-0.835, 0.0], [-0.965, 0.0]], '#f07f2e'),
+      rect('Traffic cone band', 'prop', 2, -0.935, 0.105, 0.075, 0.035, 0.008, PAPER),
+    ]),
   ],
 
   'food-plate': (p, v) => [
@@ -1037,11 +1175,13 @@ Object.assign(RECIPES, {
       ...rivets('Garnish dot', 1, [[-0.3, 0.3], [0.12, 0.36], [0.52, 0.28]], 0.02, LEAF),
     ]),
     // Steam curls + cutlery props, label-free.
-    line('Steam curl left', 'texture', 1, [[-0.24, 0.62], [-0.28, 0.74], [-0.22, 0.86]], STEEL, 0.016),
-    line('Steam curl right', 'texture', 2, [[0.2, 0.62], [0.16, 0.74], [0.22, 0.86]], STEEL, 0.016),
-    line('Fork prop', 'prop', 2, [[-0.92, 0.02], [-0.88, 0.3]], STEEL_D, 0.024),
-    ...[-0.915, -0.885, -0.855].map((x, i) =>
-      line(`Fork tine ${i + 1}`, 'prop', 2, [[x, 0.3], [x + 0.01, 0.4]], STEEL_D, 0.012)),
+    line('Steam curl left', 'texture', 1, curve([[-0.24, 0.62], [-0.29, 0.74], [-0.22, 0.85]]), STEEL, 0.015),
+    line('Steam curl right', 'texture', 2, curve([[0.2, 0.62], [0.15, 0.74], [0.22, 0.85]]), STEEL, 0.015),
+    ...cl('Fork prop', [
+      line('Fork prop', 'prop', 2, [[-0.91, 0.02], [-0.88, 0.26]], STEEL_D, 0.022),
+      ...[-0.905, -0.88, -0.855].map((x, i) =>
+        line(`Fork tine ${i + 1}`, 'prop', 2, [[x, 0.26], [x + 0.008, 0.34]], STEEL_D, 0.011)),
+    ]),
     spark('Plate glint', 3, 0.78, 0.5, 0.032, p.highlight),
   ],
 
@@ -1056,9 +1196,11 @@ Object.assign(RECIPES, {
       { stroke: '#bfe6f2', strokeWidth: 0.013 }),
     dot('Side droplet prop', 2, -0.72, 0.3, 0.04, '#7fc4d8', 'prop'),
     // Leaf prop floating on the ripple.
-    blob('Leaf prop', 'prop', 2,
-      [[0.52, 0.06], [0.62, 0.16], [0.76, 0.14], [0.7, 0.04], [0.58, 0.02]], LEAF),
-    line('Leaf prop vein', 'seam', 3, [[0.54, 0.05], [0.72, 0.12]], LEAF_D, 0.01),
+    ...cl('Leaf prop', [
+      blob('Leaf prop', 'prop', 2,
+        [[0.54, 0.055], [0.63, 0.14], [0.75, 0.125], [0.7, 0.04], [0.59, 0.02]], LEAF),
+      line('Leaf prop vein', 'seam', 3, curve([[0.56, 0.05], [0.65, 0.08], [0.72, 0.11]]), LEAF_D, 0.01),
+    ]),
     spark('Drop glint', 3, -0.42, 0.92, 0.034, p.highlight),
   ],
 
@@ -1073,9 +1215,11 @@ Object.assign(RECIPES, {
       line('Log seam right', 'seam', 2, [[0.56, 0.14], [0.2, 0.08]], WOOD_D, 0.012),
     ]),
     // Kettle prop beside the fire / candle.
-    blob('Kettle prop', 'prop', 2,
-      [[0.66, 0.02], [0.64, 0.16], [0.74, 0.24], [0.88, 0.22], [0.92, 0.1], [0.9, 0.02]], STEEL_D),
-    line('Kettle prop handle', 'prop', 2, arc(0.78, 0.22, 0.09, 0.08, 15, 165, 6), p.ink, 0.016),
+    ...cl('Kettle prop', [
+      blob('Kettle prop', 'prop', 2,
+        [[0.68, 0.02], [0.67, 0.13], [0.75, 0.2], [0.87, 0.185], [0.9, 0.09], [0.88, 0.02]], STEEL_D),
+      line('Kettle prop handle', 'prop', 2, arc(0.785, 0.19, 0.075, 0.065, 15, 165, 6), p.ink, 0.015),
+    ]),
     spark('Flame glint', 3, 0.34, 0.88, 0.034, p.highlight),
   ],
 
@@ -1083,14 +1227,16 @@ Object.assign(RECIPES, {
     line('Cloud belly seam', 'seam', 1, arc(0, 0.72, 0.55, 0.16, 205, 335, 8), shade(p.mid, 0.8), 0.014),
     ...[-0.62, -0.3, 0.05, 0.4, 0.68].map((x, i) =>
       line(`Rain streak ${i + 1}`, 'texture', 1, [[x, 0.42], [x - 0.05, 0.28]], '#7fc4d8', 0.015)),
-    ell('Puddle ripple prop', 'prop', 2, -0.5, 0.05, 0.2, 0.04, 'none',
-      { stroke: '#7fc4d8', strokeWidth: 0.014 }),
-    ell('Puddle ripple prop two', 'prop', 2, 0.48, 0.04, 0.24, 0.045, 'none',
-      { stroke: '#a8d8e8', strokeWidth: 0.014 }),
-    // Umbrella prop leaning at the edge.
-    blob('Umbrella prop', 'prop', 2,
-      [[0.68, 0.34], [0.74, 0.48], [0.88, 0.52], [0.98, 0.4], [0.96, 0.32], [0.82, 0.36]], RED),
-    line('Umbrella prop shaft', 'prop', 2, [[0.83, 0.38], [0.8, 0.02]], WOOD_D, 0.018),
+    ell('Puddle ripple prop', 'prop', 2, -0.52, 0.045, 0.16, 0.034, 'none',
+      { stroke: '#7fc4d8', strokeWidth: 0.013 }),
+    ell('Puddle ripple prop two', 'prop', 2, 0.42, 0.038, 0.19, 0.038, 'none',
+      { stroke: '#a8d8e8', strokeWidth: 0.013 }),
+    // Umbrella prop leaning at the edge, well under hero scale.
+    ...cl('Umbrella prop', [
+      blob('Umbrella prop', 'prop', 2,
+        [[0.72, 0.28], [0.77, 0.4], [0.89, 0.43], [0.97, 0.34], [0.95, 0.27], [0.84, 0.3]], RED),
+      line('Umbrella prop shaft', 'prop', 2, [[0.85, 0.32], [0.82, 0.02]], WOOD_D, 0.016),
+    ]),
   ],
 
   'sun-heat': (p) => [
@@ -1098,7 +1244,7 @@ Object.assign(RECIPES, {
     ...rivets('Sun spot', 1, [[-0.16, 0.66], [0.2, 0.46]], 0.032, '#f0a13c'),
     ...[-0.72, 0.72].map((x, i) =>
       line(`Heat shimmer ${i + 1}`, 'texture', 2,
-        [[x, 0.1], [x + 0.04, 0.2], [x, 0.3], [x + 0.04, 0.4]], '#f0bd8e', 0.015)),
+        curve([[x, 0.1], [x + 0.04, 0.2], [x, 0.3], [x + 0.04, 0.4]]), '#f0bd8e', 0.015)),
     grassTuft('Dry grass left', 2, -0.88, 1, '#c9a24b'),
     grassTuft('Dry grass right', 2, 0.88, 0.9, '#d9b45e'),
     spark('Sun glint', 3, 0.5, 0.98, 0.04, p.highlight),
@@ -1133,8 +1279,8 @@ function seaweedProps(): S[] {
       [u + 0.05, hgt * 0.6], [u + 0.045, hgt * 0.3], [u + 0.05, 0],
     ], fill, { depth: 'under' });
   return [
-    weed('Seaweed prop left', -0.84, 0.34, LEAF_D),
-    weed('Seaweed prop right', 0.86, 0.28, LEAF),
+    weed('Seaweed prop left', -0.84, 0.27, LEAF_D),
+    weed('Seaweed prop right', 0.86, 0.21, LEAF),
     ...rivets('Sand pebble', 3, [[-0.6, 0.03], [0.62, 0.025]], 0.024, '#d8c3a0'),
   ];
 }
@@ -1152,26 +1298,32 @@ function houseDetail(p: Pal, v: number, family: boolean): S[] {
     glassReflection('Window reflection', 1, family ? -0.5 : -0.44, 0.32, 0.2, 0.2),
     ...rivets('Door hinge', 1, [[-0.1, 0.42], [-0.1, 0.2]], 0.012, STEEL_D),
     // Stepping stones on the yard path + flower pots flanking the door.
-    ...[[0, 0.09, 0.13], [-0.03, 0.035, 0.16]].map(([x, y, r], i) =>
-      ell(`Stepping stone ${i + 1}`, 'ground', 2, x, y, r, 0.028, '#c9b995')),
+    ...cl('Stepping stone', [[0, 0.085, 0.11], [-0.03, 0.032, 0.14]].map(([x, y, r], i) =>
+      ell(`Stepping stone ${i + 1}`, 'ground', 2, x, y, r, 0.024, '#c9b995'))),
     ...plantPot('Door plant left', 2, -0.3, 0.85, '#b06a3b', LEAF),
-    ...plantPot('Door plant right', 2, 0.3, 0.85, '#b06a3b', LEAF_D),
+    ...plantPot('Door plant right', 2, 0.3, 0.66, '#b06a3b', LEAF_D),
     // Hanging lantern beside the door.
-    line('Lantern cord', 'prop', 2, [[0.24, 0.58], [0.24, 0.5]], STEEL_D, 0.012),
-    dot('Lantern prop', 2, 0.24, 0.45, 0.042, '#f4c95d', 'prop'),
-    dot('Lantern prop shine', 3, 0.228, 0.462, 0.013, '#fff3cf', 'highlight'),
+    ...cl('Lantern prop', [
+      line('Lantern cord', 'prop', 2, [[0.24, 0.58], [0.24, 0.51]], STEEL_D, 0.011),
+      dot('Lantern prop', 2, 0.24, 0.465, 0.037, '#f4c95d', 'prop'),
+      dot('Lantern prop shine', 3, 0.23, 0.476, 0.011, '#fff3cf', 'highlight'),
+    ]),
   ];
   if (family) {
     out.push(
-      rect('Mailbox prop', 'prop', 2, 0.82, 0.34, 0.18, 0.13, 0.04, p.accentDark),
-      line('Mailbox prop post', 'prop', 2, [[0.91, 0.21], [0.91, 0]], WOOD_D, 0.026),
-      rect('Mailbox flag prop', 'prop', 3, 0.97, 0.4, 0.035, 0.09, 0.01, RED),
+      ...cl('Mailbox prop', [
+        rect('Mailbox prop', 'prop', 2, 0.83, 0.29, 0.15, 0.11, 0.035, p.accentDark),
+        line('Mailbox prop post', 'prop', 2, [[0.905, 0.18], [0.905, 0]], WOOD_D, 0.023),
+        rect('Mailbox flag prop', 'prop', 3, 0.96, 0.34, 0.03, 0.075, 0.01, RED),
+      ]),
     );
   } else if (v !== 2) {
     out.push(
-      line('Fence rail prop', 'prop', 2, [[-0.98, 0.26], [-0.7, 0.26]], WOOD, 0.03),
-      ...[-0.95, -0.82, -0.7].map((x, i) =>
-        rect(`Fence post prop ${i + 1}`, 'prop', 2, x, 0.34, 0.045, 0.34, 0.01, '#a97c50')),
+      ...cl('Fence prop', [
+        line('Fence rail prop', 'prop', 2, [[-0.96, 0.2], [-0.72, 0.2]], WOOD, 0.026),
+        ...[-0.94, -0.83, -0.73].map((x, i) =>
+          rect(`Fence post prop ${i + 1}`, 'prop', 2, x, 0.26, 0.04, 0.26, 0.01, '#a97c50')),
+      ]),
     );
   }
   return out;
@@ -1214,6 +1366,150 @@ export function resolveHeroDetailFamily(family: string): string | null {
 
 const TIER_CAP: Record<HeroDetailDensity, number> = { light: 1, standard: 2, rich: 3 };
 
+/* ------------------------------------------------------------------ */
+/* Composition pass — one hero, everything else supporting             */
+/* ------------------------------------------------------------------ */
+
+/** Scale caps for an over-layer supporting-object cluster, in hero
+ * units. Flat ground/perch spans (height <= 0.10) are exempt from the
+ * width cap; under-layer clusters sit behind the hero already. */
+const PROP_MAX_H = 0.3, PROP_MAX_W = 0.58, PROP_MAX_AREA = 0.065;
+const BUDGET: Record<HeroDetailDensity, { shapes: number; propClusters: number }> = {
+  light: { shapes: 99, propClusters: 0 },
+  standard: { shapes: 16, propClusters: 3 },
+  rich: { shapes: 24, propClusters: 4 },
+};
+
+type BBox = { u0: number; u1: number; v0: number; v1: number };
+const bboxOf = (s: S): BBox => {
+  switch (s.kind) {
+    case 'ellipse': return { u0: s.u - s.ru, u1: s.u + s.ru, v0: s.v - s.rv, v1: s.v + s.rv };
+    case 'rect': return { u0: s.u, u1: s.u + s.w, v0: s.v - s.h, v1: s.v };
+    case 'sparkle': return { u0: s.u - s.r, u1: s.u + s.r, v0: s.v - s.r, v1: s.v + s.r };
+    default: {
+      const us = s.points.map((q) => q[0]), vs = s.points.map((q) => q[1]);
+      return { u0: Math.min(...us), u1: Math.max(...us), v0: Math.min(...vs), v1: Math.max(...vs) };
+    }
+  }
+};
+const clusterKey = (s: S): string => s.cluster ?? s.name.replace(/ \d+$/, '');
+
+/** Blend a flat colour toward another (supporting objects sit back). */
+function mix(hex: string, toward: string, f: number): string {
+  if (!HEX.test(hex)) return hex;
+  const a = parseInt(hex.slice(1), 16), b = parseInt(toward.slice(1), 16);
+  const ch = (sh: number) => Math.round(((a >> sh) & 255) * (1 - f) + ((b >> sh) & 255) * f);
+  return `#${((ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).padStart(6, '0')}`;
+}
+
+/** Uniformly rescale a shape about an anchor (cluster bottom-centre,
+ * so a shrunk prop keeps its ground contact and matched parts). */
+function scaleShape(s: S, k: number, au: number, av: number): S {
+  const X = (u: number) => au + (u - au) * k, Y = (v: number) => av + (v - av) * k;
+  switch (s.kind) {
+    case 'ellipse': return { ...s, u: X(s.u), v: Y(s.v), ru: s.ru * k, rv: s.rv * k,
+      strokeWidth: s.strokeWidth === undefined ? undefined : s.strokeWidth * k };
+    case 'rect': return { ...s, u: X(s.u), v: Y(s.v), w: s.w * k, h: s.h * k, r: s.r * k };
+    case 'sparkle': return { ...s, u: X(s.u), v: Y(s.v), r: s.r * k };
+    case 'line': return { ...s, points: s.points.map(([u, v]) => [X(u), Y(v)] as UV), width: s.width * k };
+    default: return { ...s, points: s.points.map(([u, v]) => [X(u), Y(v)] as UV) };
+  }
+}
+
+const ROLE_RANK: Record<HeroDetailRole, number> = {
+  reflection: 0, seam: 0, highlight: 0, rivet: 0, prop: 1, texture: 2, ground: 3, sparkle: 4,
+};
+
+/**
+ * Enforce the composition law on one recipe's shapes: cap supporting
+ * scale, quieten supporting colour, then spend the shape budget from
+ * the focal centre outward, dropping whole clusters. Tier-1 matched
+ * parts pass through untouched — they are the hero's own detail.
+ */
+function composeDetail(shapes: S[], pal: Pal, density: HeroDetailDensity): S[] {
+  const clusters = new Map<string, S[]>();
+  for (const s of shapes) {
+    const key = clusterKey(s);
+    clusters.set(key, [...(clusters.get(key) ?? []), s]);
+  }
+  // Focal centre: where the matched tier-1 detail lives.
+  const core = shapes.filter((s) => s.tier === 1);
+  const focal: UV = core.length
+    ? [core.reduce((a, s) => a + (bboxOf(s).u0 + bboxOf(s).u1) / 2, 0) / core.length,
+       core.reduce((a, s) => a + (bboxOf(s).v0 + bboxOf(s).v1) / 2, 0) / core.length]
+    : [0, 0.5];
+
+  interface Cluster { key: string; shapes: S[]; tier: number; rank: number; dist: number; isProp: boolean }
+  const composed: Cluster[] = [];
+  for (const [key, members] of clusters) {
+    let out = members;
+    const isProp = members.some((s) => s.role === 'prop');
+    const under = members.every((s) => s.depth === 'under');
+    if (isProp && !under && members.every((s) => s.tier > 1)) {
+      const boxes = members.map(bboxOf);
+      const u0 = Math.min(...boxes.map((b) => b.u0)), u1 = Math.max(...boxes.map((b) => b.u1));
+      const v0 = Math.min(...boxes.map((b) => b.v0)), v1 = Math.max(...boxes.map((b) => b.v1));
+      const w = u1 - u0, h = v1 - v0;
+      let k = Math.min(1, PROP_MAX_H / Math.max(h, 1e-6));
+      if (h > 0.1) k = Math.min(k, PROP_MAX_W / Math.max(w, 1e-6),
+        Math.sqrt(PROP_MAX_AREA / Math.max(w * h, 1e-6)));
+      if (k < 1) out = out.map((s) => scaleShape(s, k, (u0 + u1) / 2, v0));
+    }
+    // Quieten: supporting colour steps back toward the far tone;
+    // sparkles shrink to a glint, prop strokes to a support weight.
+    out = out.map((s) => {
+      if (s.tier === 1) return s;
+      const f = s.tier === 3 ? 0.28 : 0.2;
+      let t = s;
+      if ((s.role === 'prop' || s.role === 'ground' || s.role === 'sparkle')) {
+        t = t.kind === 'line' ? { ...t, stroke: mix(t.stroke, pal.far, f) }
+          : { ...t, fill: mix(t.fill, pal.far, f) };
+      }
+      if (t.kind === 'sparkle') t = { ...t, r: Math.min(t.r, 0.036) };
+      if (t.kind === 'line' && t.role === 'prop') t = { ...t, width: Math.min(t.width, 0.034) };
+      if (t.kind === 'ellipse' && t.stroke) t = { ...t, stroke: mix(t.stroke, pal.far, f) };
+      return t;
+    });
+    const boxes = out.map(bboxOf);
+    const cu = (Math.min(...boxes.map((b) => b.u0)) + Math.max(...boxes.map((b) => b.u1))) / 2;
+    const cv = (Math.min(...boxes.map((b) => b.v0)) + Math.max(...boxes.map((b) => b.v1))) / 2;
+    composed.push({
+      key, shapes: out,
+      tier: Math.min(...members.map((s) => s.tier)),
+      rank: isProp ? 1 : Math.min(...members.map((s) => ROLE_RANK[s.role])),
+      dist: Math.hypot(cu - focal[0], cv - focal[1]),
+      isProp,
+    });
+  }
+
+  // Spend the budget focal-first; a cluster is kept whole or not at
+  // all, and tier-1 matched detail is always kept.
+  const budget = BUDGET[density];
+  const ordered = [...composed].sort((a, b) =>
+    a.tier - b.tier || a.rank - b.rank || a.dist - b.dist || a.key.localeCompare(b.key));
+  const kept = new Set<string>();
+  let used = 0, propClusters = 0;
+  for (const c of ordered) {
+    const fits = used + c.shapes.length <= budget.shapes
+      && (!c.isProp || propClusters < budget.propClusters);
+    if (c.tier === 1 || fits) {
+      kept.add(c.key);
+      used += c.shapes.length;
+      if (c.isProp) propClusters++;
+    }
+  }
+  const byKey = new Map(composed.map((c) => [c.key, c.shapes]));
+  const emitted = new Set<string>();
+  const result: S[] = [];
+  for (const s of shapes) { // recipe order, composed shapes
+    const key = clusterKey(s);
+    if (!kept.has(key) || emitted.has(key)) continue;
+    emitted.add(key);
+    result.push(...(byKey.get(key) ?? []));
+  }
+  return result;
+}
+
 /**
  * Extra detail shapes for a hero family, in hero-local units.
  * Unknown families return [] — the caller keeps the hero alone rather
@@ -1227,9 +1523,11 @@ export function enrichHero(
   const id = resolveHeroDetailFamily(family);
   if (!id) return [];
   const variant = ((Math.round(options?.variant ?? 0) % 3) + 3) % 3;
-  const cap = TIER_CAP[options?.density ?? 'standard'] ?? 2;
-  return RECIPES[id](resolvePalette(palette), variant)
-    .filter((s) => s.tier <= cap);
+  const density = options?.density ?? 'standard';
+  const cap = TIER_CAP[density] ?? 2;
+  const pal = resolvePalette(palette);
+  return composeDetail(
+    RECIPES[id](pal, variant).filter((s) => s.tier <= cap), pal, density);
 }
 
 /* ------------------------------------------------------------------ */

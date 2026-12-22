@@ -19,6 +19,26 @@ import type { VectorPath } from './vectorForge';
  * the preset's layers) to get foreground / midground / background depth
  * tags with parallax factors, so a hero can sit between midground and
  * foreground and a camera move can shift each plane by its factor.
+ *
+ * Round-2 coherence contract (the flaws this fixes: sea scenes on green
+ * land with a fence/tent, a road running through a bank/interior,
+ * random trees/clouds, settings unrelated to the sentence):
+ *  - Every preset is built from an explicit `environmentPlan`: one
+ *    horizon, one ground plane (water / sand / earth / road / floor /
+ *    field), and allow/forbid lists. Sea = water to a straight horizon
+ *    with waves and NO land, fence, tent, tree or building; interior /
+ *    bank-interior = wall + floor plane and NO road, sky, cloud or
+ *    tree; village = earth path (never asphalt), huts and one shade
+ *    tree; city = sidewalk + curb + road plane the buildings stand on.
+ *  - Objects stand ON their plane: baseY sits on the ground/shore/
+ *    sidewalk/floor line, never in water or floating past the horizon.
+ *  - Backgrounds stay quiet: one cloud family per bank (never a mix of
+ *    every kind), 2-3 clouds, low-contrast far plane, centre left open
+ *    for the hero, foreground texture sparse and centre-cleared.
+ *  - `environmentKindForSentence` maps sentence words to a coherent
+ *    preset (sea words beat village/green, bank/interior beat road),
+ *    and `settingCoherenceViolations` QC-checks any path list against
+ *    a plan's forbidden elements.
  */
 
 export type EnvDepth = 'background' | 'midground' | 'foreground';
@@ -174,6 +194,14 @@ export function designedTree(
   const dark = shade(p.mid, 0.22), mid = p.mid, light = tint(p.mid, 0.28);
   const shadow = d.ellipse(`${name} ground shadow`, cx + u * 0.05, baseY - h * 0.012,
     R(d, h * 0.17), R(d, h * 0.028), shade(p.ground, 0.18));
+  // Matched base: root flare triangles meet the trunk foot exactly, so
+  // the tree is planted on its ground plane instead of pasted over it.
+  const rootFlare = (halfW: number): VectorPath[] => [-1, 1].map((sgn, i) =>
+    d.poly(`${name} root flare ${i + 1}`, [
+      [cx + sgn * u * halfW * 0.55, baseY - h * 0.07],
+      [cx + sgn * u * halfW * 1.9, baseY],
+      [cx + sgn * u * halfW * 0.4, baseY],
+    ], shade(trunk, 0.18)));
   const lobe = (n: string, x: number, y: number, r: number, fill: string, squash = 0.86) =>
     d.ellipse(n, x, y, R(d, r * 1.18), R(d, r * squash), fill);
   const taperedTrunk = (topY: number, wBase: number, wTop: number, fill = trunk) =>
@@ -204,7 +232,7 @@ export function designedTree(
         return d.poly(n, pts, fill);
       };
       return [
-        shadow,
+        shadow, ...rootFlare(0.04),
         d.rect(`${name} trunk`, cx - u * 0.035, baseY - h * 0.18, u * 0.07, h * 0.18, 0.003, trunk),
         tier(`${name} tier low`, baseY - h * 0.14, baseY - h * 0.58, 0.3, dark),
         tier(`${name} tier mid`, baseY - h * 0.42, baseY - h * 0.8, 0.235, mid),
@@ -224,12 +252,12 @@ export function designedTree(
         const midX = topX + Math.cos(a) * X(d, len * 0.55);
         const midY = topY + Math.sin(a) * len * 0.5 - h * 0.05;
         fronds.push(d.poly(`${name} frond ${i + 1}`, [
-          [topX, topY], [midX, midY - h * 0.02], [tipX, tipY],
-          [midX, midY + h * 0.035],
+          [topX, topY], [midX, midY - h * 0.045], [tipX, tipY],
+          [midX, midY + h * 0.055],
         ], i % 2 ? mid : dark));
       });
       return [
-        shadow,
+        shadow, ...rootFlare(0.05),
         d.blob(`${name} curved trunk`, [
           [cx - u * 0.045, baseY], [cx - u * 0.01, baseY - h * 0.45],
           [topX - u * 0.03, topY + h * 0.04], [topX + u * 0.035, topY + h * 0.02],
@@ -256,7 +284,7 @@ export function designedTree(
           i % 2 ? mid : light, 0.009));
       }
       return [
-        shadow, taperedTrunk(baseY - h * 0.55, 0.07, 0.035),
+        shadow, ...rootFlare(0.07), taperedTrunk(baseY - h * 0.55, 0.07, 0.035),
         ...branches(baseY - h * 0.5, 0.2, domeY),
         lobe(`${name} canopy shade`, cx + u * 0.05, domeY + h * 0.03, h * 0.3, dark, 0.72),
         lobe(`${name} canopy`, cx - u * 0.03, domeY - h * 0.03, h * 0.3, mid, 0.74),
@@ -270,7 +298,7 @@ export function designedTree(
           [[cx + u * o, baseY - h * 0.62], [cx + u * o * 1.04, baseY - h * 0.3],
            [cx + u * o * 1.08, baseY]], shade(trunk, 0.15), 0.01));
       return [
-        shadow, taperedTrunk(baseY - h * 0.6, 0.13, 0.07),
+        shadow, ...rootFlare(0.07), taperedTrunk(baseY - h * 0.6, 0.13, 0.07),
         d.poly(`${name} trunk shade plane`, [
           [cx + u * 0.02, baseY], [cx + u * 0.03, baseY - h * 0.6],
           [cx + u * 0.07, baseY - h * 0.6], [cx + u * 0.13, baseY],
@@ -285,7 +313,7 @@ export function designedTree(
     }
     case 'acacia': {
       return [
-        shadow, taperedTrunk(baseY - h * 0.52, 0.055, 0.028),
+        shadow, ...rootFlare(0.07), taperedTrunk(baseY - h * 0.52, 0.055, 0.028),
         ...[-1, -0.45, 0.45, 1].map((s, i) => d.line(`${name} fork branch ${i + 1}`,
           [[cx, baseY - h * 0.5], [cx + s * u * 0.2, baseY - h * 0.66],
            [cx + s * u * 0.36, baseY - h * 0.76]], trunk, 0.01)),
@@ -308,7 +336,7 @@ export function designedTree(
           h * r, i % 2 ? light : mid, 0.9));
       });
       return [
-        shadow,
+        shadow, ...rootFlare(0.035),
         d.poly(`${name} pale trunk`, [
           [cx - u * 0.032, baseY], [cx - u * 0.016, baseY - h * 0.72],
           [cx + u * 0.016, baseY - h * 0.72], [cx + u * 0.032, baseY],
@@ -329,7 +357,7 @@ export function designedTree(
           R(d, h * 0.02), R(d, h * 0.013), bloom));
       }
       return [
-        shadow, taperedTrunk(baseY - h * 0.54, 0.065, 0.032, shade(p.ground, 0.45)),
+        shadow, ...rootFlare(0.07), taperedTrunk(baseY - h * 0.54, 0.065, 0.032, shade(p.ground, 0.45)),
         ...branches(baseY - h * 0.48, 0.24, baseY - h * 0.72),
         lobe(`${name} blossom shade`, cx + u * 0.06, baseY - h * 0.72, h * 0.3, bloomDark),
         lobe(`${name} blossom canopy`, cx - u * 0.04, baseY - h * 0.8, h * 0.3, bloom),
@@ -339,19 +367,21 @@ export function designedTree(
       ];
     }
     default: { // round
-      const fruit: VectorPath[] = [];
-      for (let i = 0; i < 6; i++) {
-        fruit.push(d.ellipse(`${name} fruit ${i + 1}`,
-          cx + jit(seed, i + 60, u * 0.24), baseY - h * (0.66 + h01(seed, i + 70) * 0.26),
+      // Fruit sits at designed offsets inside the canopy silhouette
+      // (never floating outside it); seed only nudges within the lobe.
+      const fruit: VectorPath[] = [[-0.2, 0.78], [-0.05, 0.9], [0.14, 0.82],
+        [-0.14, 0.68], [0.05, 0.72], [0.24, 0.9]].map(([o, t], i) =>
+        d.ellipse(`${name} fruit ${i + 1}`,
+          cx + u * o + jit(seed, i + 60, u * 0.02), baseY - h * t,
           R(d, h * 0.024), R(d, h * 0.024), p.accent));
-      }
       return [
-        shadow, taperedTrunk(baseY - h * 0.56, 0.075, 0.038),
+        shadow, ...rootFlare(0.07), taperedTrunk(baseY - h * 0.56, 0.075, 0.038),
         d.poly(`${name} trunk shade plane`, [
           [cx + u * 0.012, baseY], [cx + u * 0.014, baseY - h * 0.56],
           [cx + u * 0.038, baseY - h * 0.56], [cx + u * 0.075, baseY],
         ], shade(trunk, 0.28)),
         ...branches(baseY - h * 0.5, 0.22, baseY - h * 0.74),
+        lobe(`${name} canopy underside`, cx + u * 0.02, baseY - h * 0.66, h * 0.3, shade(p.mid, 0.34), 0.5),
         lobe(`${name} canopy shade`, cx + u * 0.07, baseY - h * 0.72, h * 0.32, dark),
         lobe(`${name} canopy`, cx - u * 0.04, baseY - h * 0.8, h * 0.32, mid),
         lobe(`${name} canopy light`, cx - u * 0.16, baseY - h * 0.9, h * 0.18, light),
@@ -414,8 +444,10 @@ export function designedBuilding(
   /* roof per kind */
   if (kind === 'house') {
     out.push(
-      d.rect(`${name} chimney`, x + w * 0.68, baseY - h - h * 0.02, w * 0.11, roofH * 0.75, 0.003,
+      d.rect(`${name} chimney`, x + w * 0.68, baseY - h - h * 0.02, w * 0.11, roofH * 0.9, 0.003,
         shade(p.mid, 0.25)),
+      d.rect(`${name} chimney cap`, x + w * 0.655, baseY - h - h * 0.035, w * 0.16, h * 0.025, 0.003,
+        shade(p.mid, 0.45)),
       d.poly(`${name} gable roof`, [
         [x - w * 0.07, wallTop + wallH * 0.02], [x + w * 0.5, baseY - h],
         [x + w * 1.07, wallTop + wallH * 0.02],
@@ -424,8 +456,12 @@ export function designedBuilding(
         [x + w * 0.5, baseY - h], [x + w * 1.07, wallTop + wallH * 0.02],
         [x + w * 0.5, wallTop + wallH * 0.02],
       ], shade(p.accent, 0.3)),
-      d.line(`${name} roof ridge`, [[x + w * 0.5, baseY - h], [x + w * 0.5, wallTop]],
-        shade(p.accent, 0.4), 0.007),
+      // Eave line sits exactly on the wall top: roof and wall are one
+      // matched assembly, and nothing crosses the attic window.
+      d.line(`${name} roof eave line`, [[x - w * 0.07, wallTop + wallH * 0.02],
+        [x + w * 1.07, wallTop + wallH * 0.02]], shade(p.accent, 0.42), 0.008),
+      d.ellipse(`${name} ridge finial`, x + w * 0.5, baseY - h - h * 0.012,
+        R(d, h * 0.016), R(d, h * 0.016), shade(p.accent, 0.4)),
       ...[0.3, 0.55, 0.8].map((t, i) => d.line(`${name} roof tile line ${i + 1}`,
         [[x + w * (0.5 - 0.55 * t), baseY - h + roofH * t],
          [x + w * (0.5 + 0.55 * t), baseY - h + roofH * t]],
@@ -435,7 +471,7 @@ export function designedBuilding(
     );
   } else if (kind === 'hut') {
     for (let i = 0; i < 3; i++) {
-      const t = i / 3, y0 = baseY - h + roofH * t, spread = 0.62 - t * 0.1;
+      const t = i / 3, y0 = baseY - h + roofH * t, spread = 0.46 + t * 0.22; // widens downward
       out.push(d.poly(`${name} thatch layer ${i + 1}`, [
         [x + w * (0.5 - spread), y0 + roofH * 0.42], [x + w * 0.5, y0],
         [x + w * (0.5 + spread), y0 + roofH * 0.42],
@@ -483,15 +519,20 @@ export function designedBuilding(
   const floors = opts.floors ?? (kind === 'tower' ? 5 : kind === 'apartment' ? 3 : 1);
   const cols = kind === 'tower' ? 2 : kind === 'apartment' ? 3 : kind === 'shop' ? 1 : 2;
   const litRatio = opts.litRatio ?? 0.35;
+  // Matched parts: the window grid ends above the door head, and the
+  // shop storefront window occupies only the wall left of its door —
+  // windows and door never overlap (round-1 shop/hut windows did).
+  const doorHeadY = baseY - wallH * (kind === 'hut' ? 0.52 : 0.34);
   const winAreaTop = wallTop + wallH * (kind === 'shop' ? 0.38 : 0.1);
-  const winAreaH = wallH * (kind === 'shop' ? 0.34 : 0.58);
+  const winAreaH = Math.min(wallH * (kind === 'shop' ? 0.34 : 0.58),
+    Math.max(wallH * 0.18, doorHeadY - winAreaTop - wallH * 0.04));
   const cellW = (w * 0.84) / cols, cellH = winAreaH / floors;
   let wi = 0;
   for (let row = 0; row < floors; row++) {
     for (let col = 0; col < cols; col++) {
       wi++;
-      const wx = x + w * 0.08 + col * cellW + cellW * 0.18;
-      const ww = cellW * 0.64;
+      const wx = kind === 'shop' ? x + w * 0.08 : x + w * 0.08 + col * cellW + cellW * 0.18;
+      const ww = kind === 'shop' ? w * 0.52 : cellW * 0.64;
       const wy = winAreaTop + row * cellH + cellH * 0.16;
       const wh = cellH * 0.68;
       const lit = h01(seed, wi * 3) < litRatio;
@@ -512,6 +553,12 @@ export function designedBuilding(
           d.line(`${name} balcony rail ${col + 1}`,
             [[wx - ww * 0.18, wy + wh * 0.82], [wx + ww * 1.18, wy + wh * 0.82]],
             shade(p.ground, 0.35), 0.006),
+          d.line(`${name} balcony post ${col + 1} left`,
+            [[wx - ww * 0.14, wy + wh * 0.82], [wx - ww * 0.14, wy + wh * 1.12]],
+            shade(p.ground, 0.35), 0.005),
+          d.line(`${name} balcony post ${col + 1} right`,
+            [[wx + ww * 1.14, wy + wh * 0.82], [wx + ww * 1.14, wy + wh * 1.12]],
+            shade(p.ground, 0.35), 0.005),
         );
       }
       if ((kind === 'apartment' || kind === 'tower') && h01(seed, wi * 7) < 0.4) {
@@ -674,23 +721,40 @@ export interface CloudBankOptions extends EnvElementOptions {
   cy?: number;
   count?: number;
   scale?: number;
+  /** The one cloud family for the whole bank; default picked by seed. */
+  kind?: CloudKind;
+  /** x to keep clouds clear of (the sun); nearby clouds shift inward. */
+  avoidX?: number;
 }
 
-/** A family row of clouds across the sky — kinds and sizes cycle by seed. */
+/**
+ * A quiet family row of clouds: ONE kind for the whole bank (round 1
+ * cycled puff+streak+tower+flat+wisp in a single sky — random clouds),
+ * a shared baseline with only a whisper of height variation, sizes
+ * tapering toward the edges, and scale/height clamped so a caller
+ * asking for scale 0.42 cannot fill the sky with giant blobs.
+ */
 export function cloudBank(
   d: D, palette: SettingPalette, opts: CloudBankOptions = {},
 ): VectorPath[] {
   const seed = opts.seed ?? 1;
-  const count = opts.count ?? 4;
-  const base = opts.scale ?? 0.09;
+  const count = Math.max(1, Math.min(4, Math.round(opts.count ?? 3)));
+  const kind = opts.kind ?? CLOUD_KINDS[Math.abs(Math.round(seed)) % CLOUD_KINDS.length];
+  const base = Math.max(0.045, Math.min(0.12, opts.scale ?? 0.085));
+  const cy = Math.max(0.07, Math.min(0.22, opts.cy ?? 0.13));
   const out: VectorPath[] = [];
   for (let i = 0; i < count; i++) {
-    const kind = CLOUD_KINDS[(i + Math.abs(Math.round(seed))) % CLOUD_KINDS.length];
+    const t = count === 1 ? 0.5 : i / (count - 1);
+    let cx = 0.16 + t * 0.68 + jit(seed, i, 0.015);
+    if (opts.avoidX !== undefined && Math.abs(cx - opts.avoidX) < 0.2) {
+      cx += cx < 0.5 ? 0.24 : -0.24; // step away from the sun disc
+    }
     out.push(...designedCloud(d, kind, palette, {
       name: `${opts.name ?? 'cloud bank'} ${kind} ${i + 1}`,
-      cx: 0.08 + (i / Math.max(1, count - 1)) * 0.84 + jit(seed, i, 0.03),
-      cy: (opts.cy ?? 0.13) + jit(seed, i + 10, 0.035),
-      scale: base * (0.75 + h01(seed, i + 20) * 0.6),
+      cx,
+      cy: cy + (i % 2) * 0.018 + jit(seed, i + 10, 0.008),
+      // Largest near the middle of the bank, smaller at the edges.
+      scale: base * (0.78 + 0.34 * (1 - Math.abs(t - 0.5) * 2)),
       seed: seed + i, depth: opts.depth,
     }));
   }
@@ -707,6 +771,19 @@ export interface GroundOptions extends EnvElementOptions {
   y: number;
   /** Pattern density multiplier; default 1. */
   density?: number;
+  /**
+   * Half-width (frame fraction, at the bottom row) of a centre column
+   * kept free of pattern marks — where the hero / path stands, so the
+   * foreground texture never fights the subject. Default 0.
+   */
+  clearCentre?: number;
+  /**
+   * Draw the ground band itself (default true). Presets that already
+   * laid a full ground plane in an earlier layer pass false so the
+   * foreground adds only pattern marks, never repainting over the
+   * feet of midground buildings/trees.
+   */
+  band?: boolean;
 }
 
 /**
@@ -728,7 +805,18 @@ export function groundTexture(
     : kind === 'snow' ? tint(p.wall, 0.5)
     : kind === 'paved' ? tint(p.ground, 0.18)
     : p.ground;
-  const out: VectorPath[] = [d.ground(`${name} band`, y, base, 0.014, seed)];
+  // Ground-plane logic: built / dry planes (paved, dirt, sand, field)
+  // meet the horizon in one straight line at exactly `y` — objects with
+  // baseY === y stand on it. Only grass/snow roll gently.
+  const rolling = kind === 'grass' || kind === 'snow';
+  const out: VectorPath[] = (opts.band ?? true)
+    ? [rolling
+      ? d.ground(`${name} band`, y, base, 0.008, seed)
+      : d.poly(`${name} band`, [[-0.06, y], [1.06, y], [1.06, 1.06], [-0.06, 1.06]], base)]
+    : [];
+  if ((opts.band ?? true) && !rolling) {
+    out.push(d.line(`${name} horizon line`, [[-0.02, y], [1.02, y]], shade(base, 0.22), 0.006));
+  }
   const rows = [0.1, 0.3, 0.55, 0.82]; // fraction of band depth, near rows bigger
   const rowY = (t: number) => y + (1.0 - y) * t;
 
@@ -769,6 +857,8 @@ export function groundTexture(
     const count = Math.round((5 + ri * 3) * density);
     for (let i = 0; i < count; i++) {
       const mx = 0.02 + h01(seed, ri * 40 + i) * 0.96;
+      const clear = (opts.clearCentre ?? 0) * (0.35 + 0.65 * t);
+      if (clear > 0 && Math.abs(mx - 0.5) < clear) continue;
       const my = rowY(t) + jit(seed, ri * 40 + i + 15, 0.012);
       const s = 0.012 + t * 0.03; // mark size grows toward viewer
       const tag = `${ri + 1}-${i + 1}`;
@@ -818,13 +908,18 @@ export interface WaterOptions extends EnvElementOptions {
   y: number;
   /** Band bottom y; default 1.02 (to frame bottom). */
   bottomY?: number;
+  /** x of the sun/moon reflection column; dashes align under it. */
+  sunX?: number;
 }
 
 /**
- * Water band with designed flat waves: crest lines in offset rows that
- * grow toward the viewer, foam scallops on the shore edge, sparse
- * accent reflection dashes. Sea gets big crests + foam, river diagonal
- * flow lines, pond concentric rings + lily pads.
+ * Water band with designed flat waves. Sea/lake meet the sky in one
+ * straight horizon line at exactly `y` (no wavy top edge, no foam on
+ * the horizon — foam belongs to a shore, so it appears only where the
+ * band ends at a shoreline, `bottomY` above the frame bottom, or on
+ * river/pond banks). Crest rows grow toward the viewer (perspective),
+ * reflection dashes align in one column under `sunX`. River gets
+ * diagonal flow lines, pond concentric rings + lily pads.
  */
 export function waterWaves(
   d: D, kind: WaterKind, palette: SettingPalette, opts: WaterOptions,
@@ -836,9 +931,12 @@ export function waterWaves(
   const bottom = opts.bottomY ?? 1.02;
   const base = mix(p.sky, p.far, kind === 'pond' ? 0.3 : 0.42);
   const crest = tint(p.wall, 0.6);
+  const openWater = kind === 'sea' || kind === 'lake';
   const topPts: Pt[] = [];
   for (let i = 0; i <= 12; i++) {
-    topPts.push([-0.06 + (i / 12) * 1.12, y + Math.sin(i * 1.3 + seed) * 0.008]);
+    // Open water: dead-straight horizon. River/pond banks may waver.
+    topPts.push([-0.06 + (i / 12) * 1.12,
+      openWater ? y : y + Math.sin(i * 1.3 + seed) * 0.008]);
   }
   const out: VectorPath[] = [
     d.poly(`${name} band`, [...topPts, [1.06, bottom], [-0.06, bottom]], base),
@@ -847,12 +945,21 @@ export function waterWaves(
       [1.06, bottom], [-0.06, bottom],
     ], shade(base, 0.14)),
   ];
-  // Foam scallops along the shore edge.
-  const foamCount = kind === 'sea' ? 11 : 8;
-  for (let i = 0; i < foamCount; i++) {
-    const fx = 0.02 + (i / (foamCount - 1)) * 0.96 + jit(seed, i, 0.015);
-    out.push(d.ellipse(`${name} foam scallop ${i + 1}`, fx, y + 0.012 + (i % 2) * 0.012,
-      R(d, kind === 'sea' ? 0.035 : 0.026), R(d, 0.009), crest));
+  if (openWater) {
+    out.push(d.line(`${name} horizon line`, [[-0.02, y], [1.02, y]], tint(crest, 0.15), 0.007));
+  }
+  // Foam scallops only at a real shore: the band's bottom edge when it
+  // ends at a shoreline, or the near bank of a river/pond. Never on a
+  // sea/lake horizon.
+  const shoreY = openWater ? (bottom < 0.98 ? bottom : null) : y + 0.012;
+  if (shoreY !== null) {
+    const foamCount = kind === 'sea' ? 11 : 8;
+    for (let i = 0; i < foamCount; i++) {
+      const fx = 0.02 + (i / (foamCount - 1)) * 0.96 + jit(seed, i, 0.015);
+      out.push(d.ellipse(`${name} foam scallop ${i + 1}`, fx,
+        shoreY - 0.006 + (i % 2) * 0.012,
+        R(d, kind === 'sea' ? 0.035 : 0.026), R(d, 0.009), crest));
+    }
   }
   if (kind === 'pond') {
     [0.3, 0.52, 0.76].forEach((t, i) => {
@@ -885,11 +992,14 @@ export function waterWaves(
       }
       out.push(d.line(`${name} wave crest ${r + 1}-${sIdx + 1}`, pts, crest, 0.006 + t * 0.005));
     }
-    // Sparse warm reflection dashes between crest rows.
-    for (let sIdx = 0; sIdx < 3; sIdx++) {
-      const sx = 0.12 + h01(seed, r * 30 + sIdx + 5) * 0.76;
+    // Reflection dashes form one column under the sun (matched parts:
+    // same centre x every row, widening toward the viewer).
+    const sunX = opts.sunX ?? 0.72;
+    for (let sIdx = 0; sIdx < 2; sIdx++) {
+      const halfW = 0.02 + t * 0.045 + sIdx * 0.012;
+      const cxr = sunX + jit(seed, r * 30 + sIdx + 5, 0.012);
       out.push(d.line(`${name} reflection dash ${r + 1}-${sIdx + 1}`,
-        [[sx, ry + 0.028], [sx + 0.05 + t * 0.04, ry + 0.028]],
+        [[cxr - halfW, ry + 0.028 + sIdx * 0.02], [cxr + halfW, ry + 0.028 + sIdx * 0.02]],
         tint(p.accent, 0.5), 0.007));
     }
   }
@@ -1093,16 +1203,324 @@ export function streetProp(
 /* --------------------------- environment presets --------------------- */
 
 export type EnvironmentKind =
-  | 'village' | 'city-street' | 'forest' | 'mountain-lake' | 'coast' | 'field';
+  | 'village' | 'city-street' | 'forest' | 'mountain-lake' | 'coast'
+  | 'sea' | 'riverbank' | 'field' | 'interior' | 'bank-interior';
 export const ENVIRONMENT_KINDS: EnvironmentKind[] = [
-  'village', 'city-street', 'forest', 'mountain-lake', 'coast', 'field',
+  'village', 'city-street', 'forest', 'mountain-lake', 'coast',
+  'sea', 'riverbank', 'field', 'interior', 'bank-interior',
 ];
+
+export type GroundPlaneKind =
+  | 'earth' | 'road' | 'grass' | 'water' | 'sand' | 'field-rows' | 'floor';
+
+/**
+ * The coherence plan every preset is built from: ONE horizon, ONE
+ * ground plane, the tree/cloud families that belong there, and the
+ * element names that must never appear. Integrators should pick a
+ * preset (or check enrichment paths against `forbidden`) instead of
+ * sprinkling random trees/clouds/ground over an unrelated setting.
+ */
+export interface EnvironmentPlan {
+  kind: EnvironmentKind;
+  /** y-fraction of the horizon / wall-floor line. */
+  horizonY: number;
+  groundPlane: GroundPlaneKind;
+  /** True when the scene has open sky (false indoors). */
+  sky: boolean;
+  /** The one cloud family for this sky, or null indoors. */
+  cloudKind: CloudKind | null;
+  /** Tree species that belong in this setting (empty = no trees). */
+  treeSpecies: TreeSpecies[];
+  allowed: string[];
+  /** Lowercase name fragments that must never appear in this setting. */
+  forbidden: string[];
+}
+
+const PLANS: Record<EnvironmentKind, EnvironmentPlan> = {
+  village: {
+    kind: 'village', horizonY: 0.62, groundPlane: 'earth', sky: true,
+    cloudKind: 'puff', treeSpecies: ['banyan', 'round', 'blossom'],
+    allowed: ['earth path', 'house', 'hut', 'banyan', 'fence', 'planter'],
+    forbidden: ['asphalt', 'road dash', 'tower', 'sea', 'wave crest', 'shop', 'bus-stop'],
+  },
+  'city-street': {
+    kind: 'city-street', horizonY: 0.68, groundPlane: 'road', sky: true,
+    cloudKind: 'streak', treeSpecies: ['round'],
+    allowed: ['sidewalk', 'curb', 'road', 'apartment', 'shop', 'lamp', 'bench'],
+    forbidden: ['grass tuft', 'hut', 'fence', 'wave crest', 'thatch', 'earth path'],
+  },
+  forest: {
+    kind: 'forest', horizonY: 0.66, groundPlane: 'grass', sky: true,
+    cloudKind: 'puff', treeSpecies: ['pine', 'willow', 'birch', 'round'],
+    allowed: ['pine', 'willow', 'birch', 'earth path', 'grass'],
+    forbidden: ['building', 'road', 'shop', 'tower', 'wave crest', 'fence'],
+  },
+  'mountain-lake': {
+    kind: 'mountain-lake', horizonY: 0.56, groundPlane: 'water', sky: true,
+    cloudKind: 'puff', treeSpecies: ['pine'],
+    allowed: ['mountain', 'lake', 'shore', 'pine', 'hut'],
+    forbidden: ['fence', 'planter', 'road', 'tower', 'shop', 'signpost'],
+  },
+  coast: {
+    kind: 'coast', horizonY: 0.42, groundPlane: 'sand', sky: true,
+    cloudKind: 'flat', treeSpecies: ['palm'],
+    allowed: ['sea', 'shore', 'sand', 'palm', 'beach hut'],
+    forbidden: ['fence', 'planter', 'bush', 'signpost', 'road', 'grass tuft', 'tent'],
+  },
+  sea: {
+    kind: 'sea', horizonY: 0.44, groundPlane: 'water', sky: true,
+    cloudKind: 'flat', treeSpecies: [],
+    allowed: ['sea', 'horizon', 'wave crest', 'reflection'],
+    forbidden: ['fence', 'tent', 'hut', 'tree', 'building', 'grass', 'land',
+      'road', 'planter', 'bush', 'signpost', 'earth path'],
+  },
+  riverbank: {
+    kind: 'riverbank', horizonY: 0.58, groundPlane: 'water', sky: true,
+    cloudKind: 'puff', treeSpecies: ['round', 'willow'],
+    allowed: ['river', 'bank', 'reeds', 'round tree', 'earth path'],
+    forbidden: ['fence', 'tent', 'road', 'tower', 'shop', 'sea'],
+  },
+  field: {
+    kind: 'field', horizonY: 0.6, groundPlane: 'field-rows', sky: true,
+    cloudKind: 'puff', treeSpecies: ['acacia', 'banyan', 'round'],
+    allowed: ['crop row', 'farmhouse', 'banyan', 'acacia', 'fence'],
+    forbidden: ['road', 'tower', 'wave crest', 'shop', 'sea'],
+  },
+  interior: {
+    kind: 'interior', horizonY: 0.72, groundPlane: 'floor', sky: false,
+    cloudKind: null, treeSpecies: [],
+    allowed: ['wall', 'floor', 'window', 'door', 'rug', 'sofa', 'lamp', 'plant'],
+    forbidden: ['road', 'cloud', 'tree', 'sky', 'street', 'wave', 'fence', 'grass'],
+  },
+  'bank-interior': {
+    kind: 'bank-interior', horizonY: 0.74, groundPlane: 'floor', sky: false,
+    cloudKind: null, treeSpecies: [],
+    allowed: ['wall', 'floor', 'counter', 'column', 'queue', 'window', 'plant'],
+    forbidden: ['road', 'cloud', 'tree', 'sky', 'street', 'wave', 'fence',
+      'grass', 'asphalt'],
+  },
+};
+
+/** The coherence plan for a preset (fresh copy; safe to mutate). */
+export function environmentPlan(kind: EnvironmentKind): EnvironmentPlan {
+  const plan = PLANS[kind];
+  return { ...plan, treeSpecies: [...plan.treeSpecies],
+    allowed: [...plan.allowed], forbidden: [...plan.forbidden] };
+}
+
+/** Tree species that belong in a setting — never a random species. */
+export function treeSpeciesForEnvironment(kind: EnvironmentKind): TreeSpecies[] {
+  return [...PLANS[kind].treeSpecies];
+}
+
+/**
+ * QC: name fragments from the plan's forbidden list that appear in a
+ * path list (e.g. a fence or tent inside a sea scene, a road inside a
+ * bank). Empty array = coherent.
+ */
+export function settingCoherenceViolations(
+  kind: EnvironmentKind, paths: VectorPath[],
+): string[] {
+  const bad = PLANS[kind].forbidden;
+  const found = new Set<string>();
+  for (const path of paths) {
+    const name = path.name.toLowerCase();
+    for (const frag of bad) if (name.includes(frag)) found.add(frag);
+  }
+  return [...found];
+}
+
+/**
+ * Map a sentence to the coherent preset its words actually describe,
+ * or null when it names no setting (never invent one). Priority is
+ * the fix for round-1 incoherence: riverbank before bank, sea words
+ * beat village/green, bank/interior beat road/street. English plus
+ * common Bengali/Hindi setting words; negated mentions are skipped.
+ */
+export function environmentKindForSentence(text: string): EnvironmentKind | null {
+  const t = ` ${text.toLowerCase()} `;
+  const negated = (idx: number) =>
+    /\b(no|not|never|without|away from)\b[^.]{0,24}$/.test(t.slice(Math.max(0, idx - 32), idx))
+    || /(না|নয়|नहीं)\s*$/.test(t.slice(Math.max(0, idx - 8), idx));
+  const rules: [EnvironmentKind, RegExp][] = [
+    ['riverbank', /(?<![a-z])(riverbank|river bank|river|stream|নদী|नदी)(?![a-z])/],
+    ['bank-interior', /(?<![a-z])(bank|ব্যাংক|बैंक)(?![a-z])/],
+    ['sea', /(?<![a-z])(sea|ocean|open water|ship|boat|sail|fisherman|সমুদ্র|সাগর|समुद्र|सागर)(?![a-z])/],
+    ['coast', /(?<![a-z])(beach|coast|shore|seashore|সমুদ্রতীর|तट)(?![a-z])/],
+    ['interior', /(?<![a-z])(inside|interior|room|kitchen|office|classroom|hospital|library|workshop|at home|ঘরে|রান্নাঘর|कमरा|रसोई)(?![a-z])/],
+    ['village', /(?<![a-z])(village|গ্রাম|गाँव|गांव)(?![a-z])/],
+    ['forest', /(?<![a-z])(forest|jungle|woods|বন|জঙ্গল|जंगल)(?![a-z])/],
+    ['mountain-lake', /(?<![a-z])(mountain|lake|hill|পাহাড়|झील|पहाड़)(?![a-z])/],
+    ['field', /(?<![a-z])(field|farm|crop|harvest|ক্ষেত|মাঠ|खेत)(?![a-z])/],
+    ['city-street', /(?<![a-z])(city|street|road|market|station|traffic|শহর|রাস্তা|शहर|सड़क)(?![a-z])/],
+    ['interior', /(?<![a-z])(home|house|বাড়ি|ঘর|घर)(?![a-z])/],
+  ];
+  for (const [kind, rx] of rules) {
+    const m = rx.exec(t);
+    if (m && !negated(m.index)) return kind;
+  }
+  return null;
+}
+
+/* ------------------------- ground-plane builders --------------------- */
 
 function sunDisc(d: D, p: SettingPalette, cx: number, cy: number, r: number): VectorPath[] {
   return [
-    d.ellipse('Sun halo disc', cx, cy, R(d, r * 1.7), R(d, r * 1.7), tint(p.accent, 0.72)),
+    d.ellipse('Sun halo disc', cx, cy, R(d, r * 1.55), R(d, r * 1.55), tint(p.accent, 0.74)),
     d.ellipse('Sun disc', cx, cy, R(d, r), R(d, r), tint(p.accent, 0.38)),
   ];
+}
+
+/** Quiet sky: sun + ONE cloud family, 2 clouds, centre kept open. */
+function quietSky(d: D, p: SettingPalette, plan: EnvironmentPlan, seed: number,
+  sunX: number, sunY = 0.14): VectorPath[] {
+  return [
+    d.sky(p.sky), ...sunDisc(d, p, sunX, sunY, 0.042),
+    ...(plan.cloudKind
+      ? cloudBank(d, p, { seed, cy: 0.11, count: 2, scale: 0.075, kind: plan.cloudKind, avoidX: sunX })
+      : []),
+  ];
+}
+
+/** Full ground plane from the horizon to the frame bottom. */
+function groundPlane(d: D, name: string, horizonY: number, fill: string): VectorPath[] {
+  return [
+    d.poly(`${name} ground plane`, [[-0.06, horizonY], [1.06, horizonY],
+      [1.06, 1.06], [-0.06, 1.06]], fill),
+    d.line(`${name} horizon line`, [[-0.02, horizonY], [1.02, horizonY]],
+      shade(fill, 0.2), 0.006),
+  ];
+}
+
+/**
+ * A path/road/runner strip in perspective: narrow at the horizon,
+ * wide at the viewer, centred on the vanishing x. This is the plane
+ * logic that keeps a village earth path, a city road and an interior
+ * runner each in their own setting instead of one generic road.
+ */
+function perspectiveStrip(d: D, name: string, topY: number, topCx: number,
+  topHalf: number, bottomCx: number, bottomHalf: number, fill: string): VectorPath[] {
+  return [
+    d.poly(name, [[topCx - topHalf, topY], [topCx + topHalf, topY],
+      [bottomCx + bottomHalf, 1.04], [bottomCx - bottomHalf, 1.04]], fill),
+    d.line(`${name} edge left`, [[topCx - topHalf, topY], [bottomCx - bottomHalf, 1.02]],
+      shade(fill, 0.28), 0.007),
+    d.line(`${name} edge right`, [[topCx + topHalf, topY], [bottomCx + bottomHalf, 1.02]],
+      shade(fill, 0.28), 0.007),
+  ];
+}
+
+/** Village/riverbank earth path with stepping stones down its centre. */
+function earthPath(d: D, p: SettingPalette, horizonY: number, seed: number): VectorPath[] {
+  const out = perspectiveStrip(d, 'Earth path', horizonY, 0.5, 0.032, 0.5, 0.16,
+    tint(p.ground, 0.34));
+  [0.18, 0.42, 0.68, 0.92].forEach((t, i) => {
+    const y = horizonY + (1 - horizonY) * t;
+    out.push(d.ellipse(`Earth path stepping stone ${i + 1}`,
+      0.5 + jit(seed, i + 3, 0.02) * t, y, R(d, 0.018 + t * 0.035),
+      R(d, 0.007 + t * 0.013), tint(p.wall, 0.15)));
+  });
+  return out;
+}
+
+/** City road plane: sidewalk the buildings stand on, curb, asphalt, dashes. */
+function roadPlane(d: D, p: SettingPalette, sidewalkY: number, curbY: number): VectorPath[] {
+  const out: VectorPath[] = [
+    d.poly('City sidewalk plane', [[-0.06, sidewalkY], [1.06, sidewalkY],
+      [1.06, curbY], [-0.06, curbY]], tint(p.ground, 0.38)),
+    d.line('City sidewalk seam line', [[-0.02, (sidewalkY + curbY) / 2],
+      [1.02, (sidewalkY + curbY) / 2]], shade(p.ground, 0.05), 0.005),
+    d.poly('City asphalt road plane', [[-0.06, curbY], [1.06, curbY],
+      [1.06, 1.06], [-0.06, 1.06]], shade(p.ground, 0.32)),
+    d.line('City curb line', [[-0.02, curbY], [1.02, curbY]], tint(p.wall, 0.3), 0.01),
+  ];
+  // Dashes shrink toward the curb: perspective rows, centre lane only.
+  [[0.865, 0.055], [0.925, 0.085], [0.985, 0.12]].forEach(([y, half], row) => {
+    [-0.62, 0, 0.62].forEach((o, i) => {
+      out.push(d.line(`City road dash ${row + 1}-${i + 1}`,
+        [[0.5 + o * (0.55 + row * 0.22) - half / 2, y],
+         [0.5 + o * (0.55 + row * 0.22) + half / 2, y]], tint(p.wall, 0.45), 0.009 + row * 0.003));
+    });
+  });
+  return out;
+}
+
+/**
+ * Interior shell: wall plane, ceiling line, skirting at the wall/floor
+ * join, floor plane with board seams converging to a vanishing point,
+ * and a matched window (frame, glass, mullions, sill, curtains) whose
+ * parts all align. No sky/cloud/tree/road can enter an interior.
+ */
+function interiorShell(d: D, p: SettingPalette, floorY: number, bank: boolean): {
+  back: VectorPath[]; mid: VectorPath[]; front: VectorPath[];
+} {
+  const name = bank ? 'Bank interior' : 'Interior';
+  const back: VectorPath[] = [
+    d.poly(`${name} wall plane`, [[-0.06, -0.06], [1.06, -0.06],
+      [1.06, floorY], [-0.06, floorY]], p.wall),
+    d.rect(`${name} ceiling band`, -0.06, -0.06, 1.12, 0.1, 0, shade(p.wall, 0.12)),
+    d.line(`${name} ceiling line`, [[-0.02, 0.045], [1.02, 0.045]], shade(p.wall, 0.3), 0.007),
+    // Window assembly, left of centre; every part shares its frame box.
+    d.rect(`${name} window frame`, 0.07, 0.14, 0.24, 0.4, 0.008, shade(p.mid, 0.3)),
+    d.rect(`${name} window glass`, 0.09, 0.16, 0.2, 0.36, 0.004, tint(p.sky, 0.3)),
+    d.line(`${name} window mullion vertical`, [[0.19, 0.16], [0.19, 0.52]], shade(p.mid, 0.3), 0.008),
+    d.line(`${name} window mullion horizontal`, [[0.09, 0.34], [0.29, 0.34]], shade(p.mid, 0.3), 0.008),
+    d.line(`${name} window sill`, [[0.055, 0.555], [0.325, 0.555]], shade(p.mid, 0.4), 0.01),
+    d.poly(`${name} curtain left`, [[0.045, 0.11], [0.1, 0.11], [0.09, 0.56], [0.05, 0.56]], p.accent),
+    d.poly(`${name} curtain right`, [[0.28, 0.11], [0.335, 0.11], [0.33, 0.56], [0.29, 0.56]],
+      shade(p.accent, 0.15)),
+    // Framed picture, right of centre (flat shapes, no text).
+    d.rect(`${name} picture frame`, 0.66, 0.15, 0.2, 0.26, 0.006, shade(p.mid, 0.35)),
+    d.rect(`${name} picture scene`, 0.685, 0.175, 0.15, 0.21, 0.003, tint(p.far, 0.35)),
+    d.ellipse(`${name} picture disc`, 0.73, 0.24, R(d, 0.028), R(d, 0.028), p.accent),
+    d.poly(`${name} picture hill`, [[0.685, 0.385], [0.76, 0.28], [0.835, 0.385]], p.mid),
+  ];
+  if (bank) {
+    // Columns stand on the floor line, capitals under the ceiling band.
+    [0.42, 0.58].forEach((cx, i) => {
+      back.push(
+        d.rect(`${name} column ${i + 1}`, cx - 0.028, 0.1, 0.056, floorY - 0.1, 0.004,
+          shade(p.wall, 0.14)),
+        d.line(`${name} column edge ${i + 1}`, [[cx + 0.028, 0.1], [cx + 0.028, floorY]],
+          shade(p.wall, 0.32), 0.006),
+        d.rect(`${name} column capital ${i + 1}`, cx - 0.04, 0.08, 0.08, 0.035, 0.003,
+          shade(p.mid, 0.2)),
+        d.rect(`${name} column base ${i + 1}`, cx - 0.04, floorY - 0.045, 0.08, 0.045, 0.003,
+          shade(p.mid, 0.25)),
+      );
+    });
+  }
+  const mid: VectorPath[] = [
+    d.poly(`${name} floor plane`, [[-0.06, floorY], [1.06, floorY],
+      [1.06, 1.06], [-0.06, 1.06]], shade(p.ground, 0.08)),
+    d.line(`${name} skirting line`, [[-0.02, floorY], [1.02, floorY]],
+      shade(p.mid, 0.4), 0.012),
+  ];
+  // Floorboard seams converge to the vanishing point on the floor line.
+  for (let i = 0; i < 7; i++) {
+    const bx = -0.18 + i * 0.23;
+    mid.push(d.line(`${name} floorboard seam ${i + 1}`,
+      [[0.5 + (bx - 0.5) * 0.08, floorY + 0.01], [bx, 1.03]],
+      shade(p.ground, 0.3), 0.005));
+  }
+  [0.35, 0.65].forEach((t, i) => {
+    const y = floorY + (1 - floorY) * t;
+    mid.push(d.line(`${name} floorboard cross seam ${i + 1}`,
+      [[-0.02, y], [1.02, y]], shade(p.ground, 0.22), 0.005));
+  });
+  const front: VectorPath[] = [
+    // Home gets a rug; the bank gets a runner (added by its preset).
+    ...(bank ? [] : [
+      d.ellipse(`${name} rug`, 0.5, 0.93, R(d, 0.3), R(d, 0.065), tint(p.accent, 0.42)),
+      d.ellipse(`${name} rug inner`, 0.5, 0.93, R(d, 0.21), R(d, 0.042), tint(p.wall, 0.3)),
+    ]),
+    d.poly(`${name} plant pot`, [[0.03, 0.88], [0.11, 0.88], [0.098, 0.99], [0.042, 0.99]],
+      shade(p.accent, 0.2)),
+    d.ellipse(`${name} plant foliage shade`, 0.085, 0.8, R(d, 0.055), R(d, 0.07), shade(p.mid, 0.2)),
+    d.ellipse(`${name} plant foliage`, 0.06, 0.77, R(d, 0.055), R(d, 0.075), p.mid),
+    d.ellipse(`${name} plant foliage light`, 0.04, 0.73, R(d, 0.035), R(d, 0.05), tint(p.mid, 0.3)),
+  ];
+  return { back, mid, front };
 }
 
 function framingBushes(d: D, p: SettingPalette, seed: number): VectorPath[] {
@@ -1110,33 +1528,39 @@ function framingBushes(d: D, p: SettingPalette, seed: number): VectorPath[] {
   const out: VectorPath[] = [];
   ([0.02, 0.98] as const).forEach((cx, side) => {
     out.push(
-      d.ellipse(`Foreground bush ${side + 1} shade`, cx, 1.0, R(d, 0.17), R(d, 0.11), shade(fp.mid, 0.25)),
-      d.ellipse(`Foreground bush ${side + 1}`, cx + (side ? -0.03 : 0.03), 0.97,
-        R(d, 0.14), R(d, 0.1), fp.mid),
-      d.ellipse(`Foreground bush ${side + 1} light`, cx + (side ? -0.06 : 0.06), 0.94,
-        R(d, 0.08), R(d, 0.06), tint(fp.mid, 0.3)),
+      d.ellipse(`Foreground bush ${side + 1} shade`, cx, 1.0, R(d, 0.15), R(d, 0.095), shade(fp.mid, 0.25)),
+      d.ellipse(`Foreground bush ${side + 1}`, cx + (side ? -0.025 : 0.025), 0.975,
+        R(d, 0.12), R(d, 0.085), fp.mid),
+      d.ellipse(`Foreground bush ${side + 1} light`, cx + (side ? -0.05 : 0.05), 0.95,
+        R(d, 0.07), R(d, 0.05), tint(fp.mid, 0.3)),
     );
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 2; i++) {
       out.push(d.ellipse(`Foreground bush ${side + 1} flower ${i + 1}`,
-        cx + jit(seed, side * 10 + i, 0.05), 0.95 + jit(seed, side * 10 + i + 4, 0.025),
-        R(d, 0.014), R(d, 0.014), fp.accent));
+        cx + jit(seed, side * 10 + i, 0.04), 0.96 + jit(seed, side * 10 + i + 4, 0.02),
+        R(d, 0.012), R(d, 0.012), fp.accent));
     }
   });
   return out;
 }
 
 /**
- * A whole layered environment preset: background sky / clouds / distant
- * forms (parallax 0.15), midground buildings / trees / water (0.45),
- * foreground ground texture / props / framing (1.0). The centre stays
- * comparatively open so a hero can stand between midground and
- * foreground. Deterministic per seed; palette drives the mood.
+ * A whole layered environment preset built from its coherence plan:
+ * quiet background (one cloud family, low-contrast far plane), a
+ * midground whose objects stand ON the plan's ground plane at its
+ * horizon, and a sparse foreground that never repaints over their
+ * feet. The centre stays open for the hero. Deterministic per seed;
+ * palette drives the mood. See `environmentPlan` for each contract:
+ * sea is water to a straight horizon (no land/fence/tent/tree),
+ * interior and bank-interior are wall + floor (no road/sky/cloud),
+ * village is an earth path (never asphalt), city buildings stand on
+ * the sidewalk above a curb and road plane.
  */
 export function composeEnvironment(
   d: D, kind: EnvironmentKind, palette: SettingPalette, seed = 1,
 ): EnvironmentLayers {
   const p = palette;
-  const bgSky = [d.sky(p.sky)];
+  const plan = PLANS[kind];
+  const horizon = plan.horizonY;
   let back: VectorPath[] = [];
   let mid: VectorPath[] = [];
   let front: VectorPath[] = [];
@@ -1144,127 +1568,241 @@ export function composeEnvironment(
   switch (kind) {
     case 'village':
       back = [
-        ...bgSky, ...sunDisc(d, p, 0.85, 0.14, 0.05),
-        ...cloudBank(d, p, { seed, cy: 0.12, count: 4 }),
-        ...mountainRange(d, p, { name: 'Village far mountains', baseY: 0.56, height: 0.3, seed, peaks: 5 }),
-        ...designedTree(d, 'round', p, { name: 'Village far tree', cx: 0.5, baseY: 0.6, height: 0.2, seed, depth: 'background' }),
+        ...quietSky(d, p, plan, seed, 0.85),
+        ...mountainRange(d, p, { name: 'Village far hills', baseY: horizon, height: 0.17, seed, peaks: 4, snow: false }),
+        ...groundPlane(d, 'Village earth', horizon, mix(p.ground, p.mid, 0.25)),
       ];
       mid = [
-        ...designedBuilding(d, 'house', p, { name: 'Village house left', x: 0.03, baseY: 0.8, width: 0.24, height: 0.34, seed }),
-        ...designedBuilding(d, 'hut', p, { name: 'Village hut right', x: 0.74, baseY: 0.8, width: 0.22, height: 0.3, seed: seed + 2 }),
-        ...designedTree(d, 'banyan', p, { name: 'Village banyan', cx: 0.36, baseY: 0.82, height: 0.44, seed }),
-        ...designedTree(d, 'blossom', p, { name: 'Village blossom tree', cx: 0.64, baseY: 0.82, height: 0.36, seed: seed + 3 }),
+        ...earthPath(d, p, horizon, seed),
+        ...designedBuilding(d, 'house', p, { name: 'Village house left', x: 0.02, baseY: 0.84, width: 0.23, height: 0.33, seed }),
+        ...designedBuilding(d, 'hut', p, { name: 'Village hut right', x: 0.77, baseY: 0.84, width: 0.21, height: 0.29, seed: seed + 2 }),
+        ...designedTree(d, 'banyan', p, { name: 'Village banyan', cx: 0.32, baseY: 0.86, height: 0.4, seed }),
+        ...designedTree(d, 'round', p, { name: 'Village shade tree', cx: 0.68, baseY: 0.85, height: 0.27, seed: seed + 3 }),
       ];
       front = [
-        ...groundTexture(d, 'dirt', p, { name: 'Village dirt ground', y: 0.8, seed }),
-        ...streetProp(d, 'fence', p, { name: 'Village fence', cx: 0.16, baseY: 0.97, height: 0.13, seed }),
-        ...streetProp(d, 'planter', p, { name: 'Village planter', cx: 0.86, baseY: 0.98, height: 0.16, seed }),
-        ...framingBushes(d, p, seed),
+        ...groundTexture(d, 'dirt', p, { name: 'Village dirt ground', y: 0.84, seed, density: 0.4, clearCentre: 0.18, band: false }),
+        ...streetProp(d, 'fence', p, { name: 'Village fence', cx: 0.15, baseY: 0.97, height: 0.11, seed }),
+        ...streetProp(d, 'planter', p, { name: 'Village planter', cx: 0.88, baseY: 0.98, height: 0.14, seed }),
       ];
       break;
     case 'city-street':
       back = [
-        ...bgSky, ...sunDisc(d, p, 0.12, 0.13, 0.045),
-        ...cloudBank(d, p, { seed, cy: 0.1, count: 3, scale: 0.07 }),
-        ...designedBuilding(d, 'tower', p, { name: 'City far tower left', x: 0.3, baseY: 0.72, width: 0.13, height: 0.52, seed, depth: 'background' }),
-        ...designedBuilding(d, 'tower', p, { name: 'City far tower right', x: 0.58, baseY: 0.72, width: 0.11, height: 0.44, seed: seed + 2, depth: 'background' }),
-        ...designedBuilding(d, 'apartment', p, { name: 'City far block', x: 0.44, baseY: 0.72, width: 0.16, height: 0.34, seed: seed + 4, depth: 'background' }),
+        ...quietSky(d, p, plan, seed, 0.12, 0.12),
+        ...designedBuilding(d, 'tower', p, { name: 'City far tower left', x: 0.34, baseY: horizon, width: 0.12, height: 0.46, seed, depth: 'background' }),
+        ...designedBuilding(d, 'tower', p, { name: 'City far tower right', x: 0.56, baseY: horizon, width: 0.1, height: 0.38, seed: seed + 2, depth: 'background' }),
       ];
       mid = [
-        ...designedBuilding(d, 'apartment', p, { name: 'City apartment left', x: 0.0, baseY: 0.82, width: 0.27, height: 0.46, seed }),
-        ...designedBuilding(d, 'shop', p, { name: 'City shop right', x: 0.72, baseY: 0.82, width: 0.28, height: 0.36, seed: seed + 1 }),
-        ...designedTree(d, 'round', p, { name: 'City street tree', cx: 0.36, baseY: 0.84, height: 0.34, seed }),
-        ...streetProp(d, 'lamp', p, { name: 'City mid lamp', cx: 0.64, baseY: 0.84, height: 0.38, seed, depth: 'midground' }),
+        ...roadPlane(d, p, horizon, 0.8),
+        ...designedBuilding(d, 'apartment', p, { name: 'City apartment left', x: 0.0, baseY: 0.8, width: 0.27, height: 0.44, seed }),
+        ...designedBuilding(d, 'shop', p, { name: 'City shop right', x: 0.73, baseY: 0.8, width: 0.27, height: 0.34, seed: seed + 1 }),
+        ...designedTree(d, 'round', p, { name: 'City street tree', cx: 0.335, baseY: 0.8, height: 0.3, seed }),
+        ...streetProp(d, 'lamp', p, { name: 'City sidewalk lamp', cx: 0.64, baseY: 0.8, height: 0.34, seed, depth: 'midground' }),
+        ...streetProp(d, 'bench', p, { name: 'City sidewalk bench', cx: 0.46, baseY: 0.805, height: 0.09, seed, depth: 'midground' }),
+        ...streetProp(d, 'bin', p, { name: 'City sidewalk bin', cx: 0.57, baseY: 0.805, height: 0.11, seed, depth: 'midground' }),
       ];
       front = [
-        ...groundTexture(d, 'paved', p, { name: 'City paved ground', y: 0.82, seed }),
-        ...streetProp(d, 'bench', p, { name: 'City bench', cx: 0.18, baseY: 0.98, height: 0.15, seed }),
-        ...streetProp(d, 'hydrant', p, { name: 'City hydrant', cx: 0.52, baseY: 0.99, height: 0.13, seed }),
-        ...streetProp(d, 'bin', p, { name: 'City bin', cx: 0.84, baseY: 0.98, height: 0.16, seed }),
-        ...streetProp(d, 'bus-stop', p, { name: 'City bus stop', cx: 0.68, baseY: 0.97, height: 0.3, seed }),
+        ...streetProp(d, 'lamp', p, { name: 'City foreground lamp', cx: 0.045, baseY: 1.0, height: 0.48, seed }),
+        ...streetProp(d, 'hydrant', p, { name: 'City curb hydrant', cx: 0.9, baseY: 0.9, height: 0.13, seed }),
       ];
       break;
     case 'forest':
       back = [
-        ...bgSky, ...sunDisc(d, p, 0.5, 0.12, 0.05),
-        ...cloudBank(d, p, { seed, cy: 0.11, count: 3 }),
-        ...mountainRange(d, p, { name: 'Forest far ridge', baseY: 0.54, height: 0.26, seed, peaks: 4 }),
-        ...[0.12, 0.3, 0.68, 0.88].map((cx, i) => designedTree(d, 'pine', p, {
-          name: `Forest far pine ${i + 1}`, cx, baseY: 0.66, height: 0.3 + (i % 2) * 0.05,
-          seed: seed + i, depth: 'background',
+        ...quietSky(d, p, plan, seed, 0.5, 0.12),
+        ...mountainRange(d, p, { name: 'Forest far ridge', baseY: horizon, height: 0.2, seed, peaks: 4, snow: false }),
+        ...groundPlane(d, 'Forest grass', horizon, mix(p.ground, p.mid, 0.4)),
+        ...[0.16, 0.38, 0.66, 0.86].map((cx, i) => designedTree(d, 'pine', p, {
+          name: `Forest far pine ${i + 1}`, cx, baseY: horizon + 0.04,
+          height: 0.24 + (i % 2) * 0.04, seed: seed + i, depth: 'background',
         })).flat(),
       ];
       mid = [
-        ...designedTree(d, 'pine', p, { name: 'Forest pine left', cx: 0.1, baseY: 0.86, height: 0.58, seed }),
-        ...designedTree(d, 'willow', p, { name: 'Forest willow', cx: 0.34, baseY: 0.86, height: 0.46, seed: seed + 1 }),
-        ...designedTree(d, 'birch', p, { name: 'Forest birch', cx: 0.66, baseY: 0.86, height: 0.5, seed: seed + 2 }),
-        ...designedTree(d, 'round', p, { name: 'Forest round tree', cx: 0.9, baseY: 0.86, height: 0.48, seed: seed + 3 }),
+        ...earthPath(d, p, horizon, seed),
+        ...designedTree(d, 'pine', p, { name: 'Forest pine left', cx: 0.1, baseY: 0.87, height: 0.55, seed }),
+        ...designedTree(d, 'willow', p, { name: 'Forest willow', cx: 0.3, baseY: 0.86, height: 0.42, seed: seed + 1 }),
+        ...designedTree(d, 'birch', p, { name: 'Forest birch', cx: 0.72, baseY: 0.86, height: 0.46, seed: seed + 2 }),
+        ...designedTree(d, 'round', p, { name: 'Forest round tree', cx: 0.92, baseY: 0.87, height: 0.44, seed: seed + 3 }),
       ];
       front = [
-        ...groundTexture(d, 'grass', p, { name: 'Forest grass ground', y: 0.84, seed }),
-        ...designedTree(d, 'pine', p, { name: 'Forest framing pine', cx: 0.01, baseY: 1.02, height: 0.72, seed: seed + 5, depth: 'foreground' }),
+        ...groundTexture(d, 'grass', p, { name: 'Forest grass ground', y: 0.85, seed, density: 0.5, clearCentre: 0.16, band: false }),
         ...framingBushes(d, p, seed),
       ];
       break;
     case 'mountain-lake':
       back = [
-        ...bgSky, ...sunDisc(d, p, 0.16, 0.13, 0.05),
-        ...cloudBank(d, p, { seed, cy: 0.11, count: 4 }),
-        ...mountainRange(d, p, { name: 'Lake snow mountains', baseY: 0.58, height: 0.42, seed, peaks: 5, snow: true }),
+        ...quietSky(d, p, plan, seed, 0.16),
+        ...mountainRange(d, p, { name: 'Lake snow mountains', baseY: horizon, height: 0.4, seed, peaks: 5, snow: true }),
       ];
       mid = [
-        ...waterWaves(d, 'lake', p, { name: 'Mountain lake', y: 0.58, bottomY: 0.88, seed }),
-        ...designedTree(d, 'pine', p, { name: 'Lake pine left', cx: 0.08, baseY: 0.72, height: 0.4, seed }),
-        ...designedTree(d, 'pine', p, { name: 'Lake pine right', cx: 0.93, baseY: 0.74, height: 0.36, seed: seed + 2 }),
-        ...designedBuilding(d, 'hut', p, { name: 'Lake shore hut', x: 0.78, baseY: 0.72, width: 0.16, height: 0.22, seed }),
+        ...waterWaves(d, 'lake', p, { name: 'Mountain lake', y: horizon, bottomY: 0.86, seed, sunX: 0.16 }),
+        // Near shore: the only land, and everything stands on it.
+        ...groundPlane(d, 'Lake near shore', 0.86, mix(p.ground, p.mid, 0.35)),
+        ...designedTree(d, 'pine', p, { name: 'Lake shore pine left', cx: 0.08, baseY: 0.94, height: 0.38, seed }),
+        ...designedTree(d, 'pine', p, { name: 'Lake shore pine right', cx: 0.95, baseY: 0.94, height: 0.34, seed: seed + 2 }),
+        ...designedBuilding(d, 'hut', p, { name: 'Lake shore hut', x: 0.76, baseY: 0.93, width: 0.15, height: 0.2, seed }),
       ];
       front = [
-        ...groundTexture(d, 'grass', p, { name: 'Lake shore grass', y: 0.88, seed }),
-        ...streetProp(d, 'fence', p, { name: 'Lake shore fence', cx: 0.2, baseY: 0.99, height: 0.12, seed }),
-        ...streetProp(d, 'planter', p, { name: 'Lake planter', cx: 0.84, baseY: 0.99, height: 0.15, seed }),
+        ...groundTexture(d, 'grass', p, { name: 'Lake shore grass', y: 0.88, seed, density: 0.35, clearCentre: 0.18, band: false }),
+        ...[0.22, 0.34, 0.62].map((cx, i) => d.ellipse(`Lake shore stone ${i + 1}`,
+          cx, 0.9 + (i % 2) * 0.03, R(d, 0.03), R(d, 0.013), tint(p.ground, 0.35))),
         ...framingBushes(d, p, seed),
       ];
       break;
     case 'coast':
       back = [
-        ...bgSky, ...sunDisc(d, p, 0.78, 0.15, 0.06),
-        ...cloudBank(d, p, { seed, cy: 0.12, count: 4 }),
-        ...waterWaves(d, 'sea', p, { name: 'Coast sea', y: 0.46, bottomY: 0.78, seed, depth: 'background' }),
+        ...quietSky(d, p, plan, seed, 0.78, 0.15),
+        ...waterWaves(d, 'sea', p, { name: 'Coast sea', y: horizon, bottomY: 0.76, seed, sunX: 0.78, depth: 'background' }),
       ];
       mid = [
-        ...designedTree(d, 'palm', p, { name: 'Coast palm left', cx: 0.12, baseY: 0.86, height: 0.52, seed }),
-        ...designedTree(d, 'palm', p, { name: 'Coast palm right', cx: 0.88, baseY: 0.86, height: 0.46, seed: seed + 2 }),
-        ...designedBuilding(d, 'hut', p, { name: 'Coast beach hut', x: 0.66, baseY: 0.84, width: 0.18, height: 0.26, seed }),
-        ...waterWaves(d, 'sea', p, { name: 'Coast shore waves', y: 0.76, bottomY: 0.86, seed: seed + 3 }),
+        d.poly('Coast wet sand shore plane', [[-0.06, 0.76], [1.06, 0.76],
+          [1.06, 0.84], [-0.06, 0.84]], shade(tint(p.ground, 0.28), 0.1)),
+        ...groundPlane(d, 'Coast dry sand', 0.84, tint(p.ground, 0.45)),
+        ...designedTree(d, 'palm', p, { name: 'Coast palm left', cx: 0.11, baseY: 0.93, height: 0.5, seed }),
+        ...designedTree(d, 'palm', p, { name: 'Coast palm right', cx: 0.93, baseY: 0.93, height: 0.44, seed: seed + 2 }),
+        ...designedBuilding(d, 'hut', p, { name: 'Coast beach hut', x: 0.66, baseY: 0.91, width: 0.17, height: 0.24, seed }),
       ];
       front = [
-        ...groundTexture(d, 'sand', p, { name: 'Coast sand', y: 0.86, seed }),
-        ...streetProp(d, 'signpost', p, { name: 'Coast signpost', cx: 0.3, baseY: 0.99, height: 0.24, seed }),
-        ...streetProp(d, 'planter', p, { name: 'Coast planter', cx: 0.58, baseY: 0.99, height: 0.14, seed }),
-        ...framingBushes(d, p, seed),
+        ...groundTexture(d, 'sand', p, { name: 'Coast sand', y: 0.85, seed, density: 0.4, clearCentre: 0.16, band: false }),
+        ...[0.24, 0.4, 0.58].map((cx, i) => d.ellipse(`Coast shell ${i + 1}`,
+          cx, 0.92 + (i % 2) * 0.035, R(d, 0.018), R(d, 0.01), tint(p.accent, 0.45))),
+        ...[0.05, 0.2, 0.86].map((cx, i) => d.poly(`Coast dune tuft ${i + 1}`, [
+          [cx - 0.02, 0.97], [cx - 0.012, 0.91], [cx - 0.004, 0.97],
+          [cx + 0.004, 0.9], [cx + 0.012, 0.97], [cx + 0.02, 0.92], [cx + 0.026, 0.97],
+        ], shade(p.mid, 0.1))),
       ];
       break;
-    default: // field
+    case 'sea':
+      // Pure open water: sky, straight horizon, waves. No land, fence,
+      // tent, tree or building anywhere in the frame.
+      back = quietSky(d, p, plan, seed, 0.78, 0.15);
+      mid = waterWaves(d, 'sea', p, { name: 'Open sea', y: horizon, bottomY: 1.02, seed, sunX: 0.78 });
+      front = [
+        ...[0.08, 0.42, 0.74].map((sx, i) => d.line(`Sea foreground wave crest ${i + 1}`,
+          [[sx, 0.9], [sx + 0.07, 0.875], [sx + 0.14, 0.9], [sx + 0.2, 0.885]],
+          tint(p.wall, 0.6), 0.011)),
+        ...[0.18, 0.52, 0.84].map((sx, i) => d.line(`Sea near wave crest ${i + 1}`,
+          [[sx, 0.975], [sx + 0.08, 0.95], [sx + 0.16, 0.975]],
+          tint(p.wall, 0.5), 0.013)),
+        ...[0.14, 0.38, 0.62, 0.86].map((cx, i) => d.ellipse(`Sea foreground foam scallop ${i + 1}`,
+          cx, 0.995, R(d, 0.05), R(d, 0.012), tint(p.wall, 0.65))),
+      ];
+      break;
+    case 'riverbank':
       back = [
-        ...bgSky, ...sunDisc(d, p, 0.14, 0.14, 0.055),
-        ...cloudBank(d, p, { seed, cy: 0.12, count: 4 }),
-        ...mountainRange(d, p, { name: 'Field far hills', baseY: 0.52, height: 0.2, seed, peaks: 4, snow: false }),
-        ...designedTree(d, 'acacia', p, { name: 'Field far acacia', cx: 0.82, baseY: 0.58, height: 0.24, seed, depth: 'background' }),
+        ...quietSky(d, p, plan, seed, 0.84),
+        ...mountainRange(d, p, { name: 'Riverbank far hills', baseY: horizon, height: 0.16, seed, peaks: 4, snow: false }),
+        d.poly('Riverbank far bank plane', [[-0.06, horizon], [1.06, horizon],
+          [1.06, 0.66], [-0.06, 0.66]], mix(p.ground, p.mid, 0.45)),
+        ...designedTree(d, 'round', p, { name: 'Riverbank far tree left', cx: 0.16, baseY: 0.66, height: 0.2, seed, depth: 'background' }),
+        ...designedTree(d, 'willow', p, { name: 'Riverbank far tree right', cx: 0.82, baseY: 0.66, height: 0.22, seed: seed + 2, depth: 'background' }),
       ];
       mid = [
-        ...designedBuilding(d, 'house', p, { name: 'Field farmhouse', x: 0.04, baseY: 0.76, width: 0.22, height: 0.3, seed }),
-        ...designedTree(d, 'banyan', p, { name: 'Field banyan', cx: 0.88, baseY: 0.78, height: 0.42, seed }),
-        ...designedTree(d, 'round', p, { name: 'Field round tree', cx: 0.62, baseY: 0.76, height: 0.3, seed: seed + 2 }),
+        ...waterWaves(d, 'river', p, { name: 'Riverbank river', y: 0.66, bottomY: 0.88, seed, sunX: 0.84 }),
+        ...groundPlane(d, 'Riverbank near bank', 0.88, mix(p.ground, p.mid, 0.4)),
+        ...earthPath(d, p, 0.88, seed),
+        ...designedTree(d, 'round', p, { name: 'Riverbank round tree', cx: 0.13, baseY: 0.95, height: 0.42, seed }),
+        ...designedTree(d, 'willow', p, { name: 'Riverbank willow', cx: 0.89, baseY: 0.94, height: 0.37, seed: seed + 1 }),
       ];
       front = [
-        ...groundTexture(d, 'field-rows', p, { name: 'Field crop ground', y: 0.76, seed }),
-        ...streetProp(d, 'fence', p, { name: 'Field fence', cx: 0.14, baseY: 0.98, height: 0.13, seed }),
+        ...groundTexture(d, 'grass', p, { name: 'Riverbank bank grass', y: 0.89, seed, density: 0.4, clearCentre: 0.16, band: false }),
+        ...[0.24, 0.3, 0.7, 0.76].map((cx, i) => d.line(`Riverbank reeds ${i + 1}`,
+          [[cx, 0.9], [cx + (i % 2 ? 0.012 : -0.012), 0.82]], shade(p.mid, 0.15), 0.008)),
+        ...[0.38, 0.62].map((cx, i) => d.ellipse(`Riverbank bank stone ${i + 1}`,
+          cx, 0.93, R(d, 0.028), R(d, 0.012), tint(p.ground, 0.35))),
+      ];
+      break;
+    case 'field':
+      back = [
+        ...quietSky(d, p, plan, seed, 0.14),
+        ...mountainRange(d, p, { name: 'Field far hills', baseY: horizon, height: 0.15, seed, peaks: 4, snow: false }),
+        ...designedTree(d, 'acacia', p, { name: 'Field far acacia', cx: 0.6, baseY: horizon + 0.03, height: 0.2, seed, depth: 'background' }),
+      ];
+      mid = [
+        ...groundTexture(d, 'field-rows', p, { name: 'Field crop ground', y: horizon, seed }),
+        ...designedBuilding(d, 'house', p, { name: 'Field farmhouse', x: 0.03, baseY: 0.8, width: 0.22, height: 0.3, seed }),
+        ...designedTree(d, 'banyan', p, { name: 'Field banyan', cx: 0.88, baseY: 0.82, height: 0.4, seed }),
+      ];
+      front = [
+        ...groundTexture(d, 'grass', p, { name: 'Field edge grass', y: 0.87, seed, density: 0.35, clearCentre: 0.2, band: false }),
+        ...streetProp(d, 'fence', p, { name: 'Field fence', cx: 0.14, baseY: 0.98, height: 0.12, seed }),
         ...framingBushes(d, p, seed),
       ];
       break;
+    case 'interior': {
+      const shell = interiorShell(d, p, horizon, false);
+      back = shell.back;
+      mid = [
+        ...shell.mid,
+        // Door stands on the floor line; sofa and lamp on the floor plane.
+        d.rect('Interior door frame', 0.885, 0.24, 0.1, horizon - 0.24, 0.006, shade(p.mid, 0.35)),
+        d.rect('Interior door', 0.895, 0.255, 0.08, horizon - 0.255, 0.004, shade(p.mid, 0.12)),
+        d.rect('Interior door panel', 0.91, 0.3, 0.05, 0.16, 0.004, tint(p.mid, 0.22)),
+        d.ellipse('Interior door knob', 0.905, 0.5, R(d, 0.012), R(d, 0.012), p.accent),
+        d.rect('Interior sofa back', 0.14, 0.58, 0.36, 0.14, 0.025, p.mid),
+        d.rect('Interior sofa seat', 0.12, 0.7, 0.4, 0.09, 0.02, tint(p.mid, 0.18)),
+        d.rect('Interior sofa arm left', 0.1, 0.62, 0.06, 0.17, 0.02, shade(p.mid, 0.15)),
+        d.rect('Interior sofa arm right', 0.48, 0.62, 0.06, 0.17, 0.02, shade(p.mid, 0.15)),
+        d.rect('Interior cushion accent', 0.19, 0.62, 0.09, 0.09, 0.018, p.accent),
+        d.rect('Interior cushion pale', 0.34, 0.62, 0.09, 0.09, 0.018, tint(p.far, 0.45)),
+        d.line('Interior floor lamp stem', [[0.62, 0.79], [0.62, 0.44]], shade(p.ground, 0.3), 0.01),
+        d.poly('Interior floor lamp shade', [[0.575, 0.44], [0.665, 0.44], [0.645, 0.34], [0.595, 0.34]],
+          tint(p.accent, 0.35)),
+        d.ellipse('Interior floor lamp base', 0.62, 0.79, R(d, 0.035), R(d, 0.01), shade(p.ground, 0.35)),
+      ];
+      front = [
+        ...shell.front,
+        d.rect('Interior side table top', 0.83, 0.85, 0.14, 0.028, 0.006, shade(p.mid, 0.25)),
+        d.line('Interior side table legs', [[0.85, 0.878], [0.85, 0.97], [0.95, 0.97], [0.95, 0.878]],
+          shade(p.mid, 0.35), 0.01),
+        d.rect('Interior book on table', 0.865, 0.818, 0.075, 0.032, 0.004, p.accent),
+        d.rect('Interior book pages', 0.87, 0.824, 0.065, 0.012, 0.002, tint(p.wall, 0.5)),
+      ];
+      break;
+    }
+    case 'bank-interior': {
+      const shell = interiorShell(d, p, horizon, true);
+      back = shell.back;
+      mid = [
+        ...shell.mid,
+        // Counter stands on the floor plane; panels and top slab match
+        // its box. No road can run through this room.
+        d.rect('Bank interior counter body', 0.2, 0.6, 0.6, 0.18, 0.006, shade(p.mid, 0.15)),
+        d.rect('Bank interior counter top', 0.18, 0.575, 0.64, 0.035, 0.006, tint(p.wall, 0.3)),
+        d.rect('Bank interior counter shade plane', 0.68, 0.6, 0.12, 0.18, 0, shade(p.mid, 0.32)),
+        ...[0.26, 0.42, 0.58].map((x, i) =>
+          d.rect(`Bank interior counter panel ${i + 1}`, x, 0.635, 0.11, 0.1, 0.004, tint(p.mid, 0.25))),
+        d.line('Bank interior counter kick line', [[0.2, 0.765], [0.8, 0.765]], shade(p.ground, 0.4), 0.008),
+        // Teller partitions sit on the counter top, frames matched to
+        // the counter panels below them.
+        ...[0.26, 0.42, 0.58].map((x, i) =>
+          d.rect(`Bank interior teller partition ${i + 1}`, x, 0.44, 0.11, 0.135, 0.004,
+            tint(p.sky, 0.35))),
+        ...[0.26, 0.42, 0.58].map((x, i) =>
+          d.line(`Bank interior teller partition frame ${i + 1}`,
+            [[x, 0.44], [x + 0.11, 0.44], [x + 0.11, 0.575], [x, 0.575], [x, 0.44]],
+            shade(p.mid, 0.35), 0.007)),
+        d.rect('Bank interior counter bell', 0.47, 0.545, 0.06, 0.03, 0.01, p.accent),
+        d.ellipse('Bank interior counter bell dome', 0.5, 0.548, R(d, 0.026), R(d, 0.018),
+          tint(p.accent, 0.3)),
+      ];
+      front = [
+        ...perspectiveStrip(d, 'Bank interior runner', 0.8, 0.5, 0.085, 0.5, 0.19,
+          tint(p.accent, 0.35)),
+        ...shell.front,
+        // Queue posts + sagging rope in front of the counter.
+        ...[0.3, 0.7].map((cx, i) => d.line(`Bank interior queue post ${i + 1}`,
+          [[cx, 0.96], [cx, 0.84]], shade(p.ground, 0.45), 0.012)),
+        ...[0.3, 0.7].map((cx, i) => d.ellipse(`Bank interior queue post ball ${i + 1}`,
+          cx, 0.835, R(d, 0.016), R(d, 0.016), p.accent)),
+        ...[0.3, 0.7].map((cx, i) => d.ellipse(`Bank interior queue post base ${i + 1}`,
+          cx, 0.962, R(d, 0.035), R(d, 0.01), shade(p.ground, 0.4))),
+        d.line('Bank interior queue rope', [[0.3, 0.85], [0.5, 0.885], [0.7, 0.85]],
+          shade(p.accent, 0.15), 0.011),
+      ];
+      break;
+    }
   }
 
-  return composeLayers(p.sky, [
+  return composeLayers(plan.sky ? p.sky : p.wall, [
     envLayer(`${kind} background`, 'background', back),
     envLayer(`${kind} midground`, 'midground', mid),
     envLayer(`${kind} foreground`, 'foreground', front),

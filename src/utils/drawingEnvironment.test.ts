@@ -7,8 +7,10 @@ import {
   BUILDING_KINDS, CLOUD_KINDS, ENVIRONMENT_KINDS, GROUND_KINDS, PARALLAX_BY_DEPTH,
   STREET_PROP_KINDS, TREE_SPECIES, WATER_KINDS,
   cloudBank, composeEnvironment, composeLayers, depthPalette, designedBuilding,
-  designedCloud, designedTree, envLayer, flattenEnvironment, groundTexture,
-  mountainRange, parallaxOffset, streetProp, waterWaves,
+  designedCloud, designedTree, envLayer, environmentKindForSentence,
+  environmentPlan, flattenEnvironment, groundTexture, mountainRange,
+  parallaxOffset, settingCoherenceViolations, streetProp,
+  treeSpeciesForEnvironment, waterWaves,
 } from './drawingEnvironment';
 
 const PAL: SettingPalette = { ...SETTING_PALETTE_PRESETS.freshDaylight };
@@ -170,7 +172,14 @@ test('water waves: crests, foam, reflections; pond rings and lilies', () => {
   for (const kind of WATER_KINDS) {
     const paths = waterWaves(new D(true), kind, PAL, { y: 0.55, seed: 4 });
     assert.ok(paths.length >= 12, `${kind} water rich (${paths.length})`);
-    assert.match(paths.map((p) => p.name).join('|'), /foam scallop/, `${kind} foam`);
+    // Foam belongs to a shore: river/pond banks foam, open sea/lake
+    // running to the frame bottom must NOT foam on the horizon.
+    if (kind === 'river' || kind === 'pond') {
+      assert.match(paths.map((p) => p.name).join('|'), /foam scallop/, `${kind} shore foam`);
+    } else {
+      assert.doesNotMatch(paths.map((p) => p.name).join('|'), /foam/, `${kind} no horizon foam`);
+      assert.match(paths.map((p) => p.name).join('|'), /horizon line/, `${kind} horizon`);
+    }
     assertFlatValid(paths, `${kind} water`);
     sigs.add(sig(paths));
   }
@@ -251,7 +260,8 @@ test('every environment preset is a rich layered scene, distinct and determinist
       assert.ok(env.foreground.paths.length >= 10, `${kind} foreground rich`);
       const all = flattenEnvironment(env);
       assert.ok(all.length >= 40, `${kind} total paths (${all.length})`);
-      assert.equal(env.bg, PAL.sky, `${kind} bg from palette`);
+      assert.equal(env.bg, environmentPlan(kind).sky ? PAL.sky : PAL.wall,
+        `${kind} bg: sky outdoors, wall indoors`);
       assertFlatValid(all, `${kind} preset`);
       sigs.add(sig(all));
     }
@@ -277,4 +287,209 @@ test('palette drives mood: same preset, different preset palettes, different fil
   const geom = (env: ReturnType<typeof composeEnvironment>) => JSON.stringify(
     flattenEnvironment(env).map((p) => p.nodes.map((n) => [Math.round(n.x), Math.round(n.y)])));
   assert.equal(geom(day), geom(dusk), 'palette changes colour, not drawing');
+});
+
+/* ---------------- round 2: setting coherence ---------------- */
+
+const bbox = (paths: VectorPath[], rx: RegExp) => {
+  const nodes = paths.filter((p) => rx.test(p.name)).flatMap((p) => p.nodes);
+  return {
+    x0: Math.min(...nodes.map((n) => n.x)), x1: Math.max(...nodes.map((n) => n.x)),
+    y0: Math.min(...nodes.map((n) => n.y)), y1: Math.max(...nodes.map((n) => n.y)),
+  };
+};
+/** Landscape frame fractions from node coords (D(true): 1000x562 at y+219). */
+const yFrac = (y: number) => (y - 219) / 562;
+
+test('coherence: every preset obeys its plan, both orientations', () => {
+  for (const landscape of [true, false]) {
+    for (const kind of ENVIRONMENT_KINDS) {
+      const env = composeEnvironment(new D(landscape), kind, PAL, 7);
+      assert.deepEqual(settingCoherenceViolations(kind, flattenEnvironment(env)), [],
+        `${kind} has no forbidden elements`);
+      const plan = environmentPlan(kind);
+      assert.ok(plan.horizonY > 0.3 && plan.horizonY < 0.85, `${kind} horizon placed`);
+      assert.equal(plan.sky, plan.cloudKind !== null, `${kind} clouds only under sky`);
+      if (!plan.sky) assert.deepEqual(plan.treeSpecies, [], `${kind} no indoor trees`);
+    }
+  }
+  assert.deepEqual(treeSpeciesForEnvironment('sea'), []);
+  assert.deepEqual(treeSpeciesForEnvironment('coast'), ['palm']);
+  // Plan copies are safe to mutate.
+  const plan = environmentPlan('village');
+  plan.forbidden.length = 0;
+  assert.ok(environmentPlan('village').forbidden.length > 0);
+});
+
+test('coherence: sea is water to a straight horizon — no land/fence/tent/tree', () => {
+  const env = composeEnvironment(new D(true), 'sea', PAL, 3);
+  const all = flattenEnvironment(env);
+  const names = all.map((p) => p.name).join('|');
+  assert.match(names, /Open sea horizon line/);
+  assert.match(names, /Open sea wave crest 4-/);
+  assert.doesNotMatch(names, /fence|tent|hut|tree|building|grass|land|road|planter|bush/i);
+  // Horizon line is dead straight at the plan horizon.
+  const horizon = all.find((p) => p.name === 'Open sea horizon line')!;
+  for (const n of horizon.nodes) assert.ok(Math.abs(yFrac(n.y) - 0.44) < 0.01, 'straight horizon');
+  // Water band spans horizon to frame bottom.
+  const band = bbox(all, /^Open sea band$/);
+  assert.ok(Math.abs(yFrac(band.y0) - 0.44) < 0.01 && yFrac(band.y1) > 0.98, 'water plane');
+  assert.equal(environmentPlan('sea').groundPlane, 'water');
+});
+
+test('coherence: interior and bank are wall + floor — no road/sky/cloud/tree', () => {
+  for (const kind of ['interior', 'bank-interior'] as const) {
+    const env = composeEnvironment(new D(true), kind, PAL, 3);
+    const all = flattenEnvironment(env);
+    const names = all.map((p) => p.name).join('|');
+    assert.match(names, /wall plane/);
+    assert.match(names, /floor plane/);
+    assert.match(names, /skirting line/);
+    assert.match(names, /floorboard seam/);
+    assert.doesNotMatch(names, /road|cloud|tree|sky|street|wave|fence|grass|asphalt/i);
+    assert.equal(env.bg, PAL.wall, `${kind} bg is wall, not sky`);
+    assert.equal(environmentPlan(kind).groundPlane, 'floor');
+    // Skirting sits exactly on the wall/floor join (the plan horizon).
+    const skirt = all.find((p) => /skirting line$/.test(p.name))!;
+    for (const n of skirt.nodes) {
+      assert.ok(Math.abs(yFrac(n.y) - environmentPlan(kind).horizonY) < 0.01, 'floor line');
+    }
+  }
+  const bank = flattenEnvironment(composeEnvironment(new D(true), 'bank-interior', PAL, 3));
+  assert.match(bank.map((p) => p.name).join('|'), /counter body.*queue rope/s);
+  const home = flattenEnvironment(composeEnvironment(new D(true), 'interior', PAL, 3));
+  assert.match(home.map((p) => p.name).join('|'), /sofa back.*rug/s);
+});
+
+test('coherence: village earth path, city road plane, objects stand on their plane', () => {
+  const village = flattenEnvironment(composeEnvironment(new D(true), 'village', PAL, 5));
+  const vNames = village.map((p) => p.name).join('|');
+  assert.match(vNames, /Earth path/);
+  assert.match(vNames, /stepping stone/);
+  assert.doesNotMatch(vNames, /asphalt|road dash|tower|shop/i);
+  // Earth path narrows toward the horizon (perspective plane logic).
+  const path = village.find((p) => p.name === 'Earth path')!;
+  const topW = Math.abs(path.nodes[1].x - path.nodes[0].x);
+  const botW = Math.abs(path.nodes[2].x - path.nodes[3].x);
+  assert.ok(botW > topW * 3, 'path widens toward viewer');
+  assert.ok(Math.abs(yFrac(path.nodes[0].y) - 0.62) < 0.01, 'path starts at horizon');
+
+  const city = flattenEnvironment(composeEnvironment(new D(true), 'city-street', PAL, 5));
+  const cNames = city.map((p) => p.name).join('|');
+  assert.match(cNames, /sidewalk plane.*asphalt road plane.*curb line.*road dash/s);
+  assert.doesNotMatch(cNames, /grass tuft|hut|thatch|earth path/i);
+  // Apartment wall bottom = curb line: building stands on the sidewalk.
+  const wall = bbox(city, /^City apartment left wall$/);
+  assert.ok(Math.abs(yFrac(wall.y1) - 0.8) < 0.02, 'building base on sidewalk');
+
+  // Coast: palms/hut stand on dry sand below the shoreline, not in sea.
+  const coast = flattenEnvironment(composeEnvironment(new D(true), 'coast', PAL, 5));
+  assert.doesNotMatch(coast.map((p) => p.name).join('|'), /fence|planter|bush|signpost|tent/i);
+  const palm = bbox(coast, /^Coast palm left curved trunk$/);
+  assert.ok(yFrac(palm.y1) > 0.9, 'palm planted in sand');
+  // Mountain lake: hut/pines on the near shore, below the water band.
+  const lake = flattenEnvironment(composeEnvironment(new D(true), 'mountain-lake', PAL, 5));
+  assert.doesNotMatch(lake.map((p) => p.name).join('|'), /fence|planter|road/i);
+  const hut = bbox(lake, /^Lake shore hut wall$/);
+  assert.ok(yFrac(hut.y1) > 0.9, 'hut on shore, not in lake');
+});
+
+test('coherence: quiet backgrounds — one cloud family, at most two clouds', () => {
+  for (const kind of ENVIRONMENT_KINDS) {
+    const all = flattenEnvironment(composeEnvironment(new D(true), kind, PAL, 9));
+    const cloudNames = all.map((p) => p.name).filter((n) => n.includes('cloud bank'));
+    const families = new Set(cloudNames.map((n) => n.split(' ')[2]));
+    const clouds = new Set(cloudNames.map((n) => n.split(' ').slice(2, 4).join(' ')));
+    assert.ok(families.size <= 1, `${kind} one cloud family (${[...families]})`);
+    assert.ok(clouds.size <= 2, `${kind} quiet sky (${clouds.size} clouds)`);
+  }
+  // A bank is one family even when the caller asks for huge scale:
+  // scale and height are clamped so clouds cannot fill the sky.
+  const bank = cloudBank(new D(true), PAL, { seed: 2, count: 4, scale: 0.42, cy: 0.5 });
+  const kinds = new Set(bank.map((p) => p.name.split(' ')[2]));
+  assert.equal(kinds.size, 1, 'bank single family');
+  const bb = bbox(bank, /cloud bank/);
+  assert.ok(yFrac(bb.y1) < 0.42, `clouds stay in upper sky (${yFrac(bb.y1)})`);
+  assert.ok(cloudBank(new D(true), PAL, { count: 99 }).length
+    <= cloudBank(new D(true), PAL, { count: 4 }).length, 'count clamped');
+});
+
+test('matched parts: building windows never overlap the door; thatch widens down', () => {
+  const d = new D(true);
+  for (const kind of BUILDING_KINDS) {
+    const paths = designedBuilding(d, kind, PAL,
+      { x: 0.3, baseY: 0.9, width: 0.34, height: 0.55, seed: 4 });
+    const win = bbox(paths, / window \d+$/);
+    const door = bbox(paths, / door$/);
+    const overlap = win.x0 < door.x1 && door.x0 < win.x1 && win.y0 < door.y1 && door.y0 < win.y1;
+    assert.equal(overlap, false, `${kind} windows clear of door`);
+  }
+  const hut = designedBuilding(d, 'hut', PAL,
+    { x: 0.3, baseY: 0.9, width: 0.34, height: 0.55, seed: 4 });
+  const widths = [1, 2, 3].map((i) => {
+    const b = bbox(hut, new RegExp(`thatch layer ${i}$`));
+    return b.x1 - b.x0;
+  });
+  assert.ok(widths[0] < widths[1] && widths[1] < widths[2], 'thatch layers widen downward');
+  const house = designedBuilding(d, 'house', PAL,
+    { x: 0.3, baseY: 0.9, width: 0.34, height: 0.55, seed: 4 });
+  assert.match(house.map((p) => p.name).join('|'), /chimney cap.*roof eave line/s);
+});
+
+test('matched parts: trees planted with root flare, fruit inside canopy', () => {
+  const d = new D(true);
+  for (const species of TREE_SPECIES) {
+    const paths = designedTree(d, species, PAL, { cx: 0.5, baseY: 0.9, height: 0.55, seed: 7 });
+    assert.match(paths.map((p) => p.name).join('|'), /root flare 1.*root flare 2/s, species);
+  }
+  const round = designedTree(d, 'round', PAL, { cx: 0.5, baseY: 0.9, height: 0.55, seed: 7 });
+  const canopy = bbox(round, /canopy( shade| light| right)?$/);
+  const fruit = bbox(round, /fruit \d+$/);
+  assert.ok(fruit.x0 >= canopy.x0 && fruit.x1 <= canopy.x1
+    && fruit.y0 >= canopy.y0 && fruit.y1 <= canopy.y1, 'fruit inside canopy');
+});
+
+test('ground plane logic: straight horizon, centre kept clear, band optional', () => {
+  const d = new D(true);
+  const paved = groundTexture(d, 'paved', PAL, { y: 0.72, seed: 6 });
+  const band = paved.find((p) => /band$/.test(p.name))!;
+  assert.ok(Math.abs(yFrac(Math.min(...band.nodes.map((n) => n.y))) - 0.72) < 0.01,
+    'paved plane meets horizon exactly');
+  assert.match(paved.map((p) => p.name).join('|'), /horizon line/);
+  const cleared = groundTexture(d, 'grass', PAL,
+    { y: 0.8, seed: 6, density: 2, clearCentre: 0.2, band: false });
+  assert.ok(!cleared.some((p) => /band$/.test(p.name)), 'band:false adds marks only');
+  for (const tuft of cleared.filter((p) => /tuft/.test(p.name))) {
+    const cx = tuft.nodes.reduce((a, n) => a + n.x, 0) / tuft.nodes.length / 1000;
+    assert.ok(Math.abs(cx - 0.5) > 0.06, `centre clear of tufts (${cx})`);
+  }
+  // Water reflection dashes share one column under the sun.
+  const sea = waterWaves(d, 'sea', PAL, { y: 0.44, seed: 4, sunX: 0.78 });
+  for (const dash of sea.filter((p) => /reflection dash/.test(p.name))) {
+    const cx = dash.nodes.reduce((a, n) => a + n.x, 0) / dash.nodes.length / 1000;
+    assert.ok(Math.abs(cx - 0.78) < 0.03, `reflection column aligned (${cx})`);
+  }
+  // Foam appears where the sea band ends at a shoreline.
+  const shore = waterWaves(d, 'sea', PAL, { y: 0.42, bottomY: 0.76, seed: 4 });
+  const foam = bbox(shore, /foam scallop/);
+  assert.ok(yFrac(foam.y0) > 0.7, 'foam at shoreline, not horizon');
+});
+
+test('sentence → coherent setting: sea beats village, bank beats road', () => {
+  assert.equal(environmentKindForSentence('The boat crossed the sea at dawn'), 'sea');
+  assert.equal(environmentKindForSentence('In the village by the sea, she waited'), 'sea');
+  assert.equal(environmentKindForSentence('He deposited money in the bank'), 'bank-interior');
+  assert.equal(environmentKindForSentence('The road to the bank was long'), 'bank-interior');
+  assert.equal(environmentKindForSentence('They sat on the riverbank'), 'riverbank');
+  assert.equal(environmentKindForSentence('She cooked in the kitchen'), 'interior');
+  assert.equal(environmentKindForSentence('A quiet village morning'), 'village');
+  assert.equal(environmentKindForSentence('Traffic filled the city street'), 'city-street');
+  assert.equal(environmentKindForSentence('Waves washed the beach'), 'coast');
+  assert.equal(environmentKindForSentence('সমুদ্রের ঢেউ উঠল'), 'sea');
+  assert.equal(environmentKindForSentence('ग्राम में सुबह हुई'), null); // ग्राम not in word list
+  assert.equal(environmentKindForSentence('गाँव में सुबह हुई'), 'village');
+  assert.equal(environmentKindForSentence('ব্যাংকে টাকা রাখল'), 'bank-interior');
+  assert.equal(environmentKindForSentence('No sea could stop him, the village slept'), 'village');
+  assert.equal(environmentKindForSentence('Time changes everything'), null);
+  assert.equal(environmentKindForSentence(''), null);
 });

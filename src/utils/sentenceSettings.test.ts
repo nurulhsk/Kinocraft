@@ -101,7 +101,7 @@ test('palette drives mood: same setting, very different looks, no fixed house st
 
 test('settingsForHero gives plausible varied settings per hero family', () => {
   assert.deepEqual(settingsForHero('money-coins'),
-    ['market', 'kitchen', 'home-interior', 'office', 'bank-hall', 'street']);
+    ['bank-hall', 'kitchen', 'home-interior', 'office', 'market', 'library', 'street']);
   assert.deepEqual(settingsForHero('smartphone'),
     ['street', 'home-interior', 'office', 'station']);
   assert.deepEqual(settingsForHero('farm-crop'), ['field', 'garden', 'market']);
@@ -130,5 +130,5 @@ test('settingsForHero gives plausible varied settings per hero family', () => {
   assert.equal(covered.size, ALL.length, 'all 16 settings reachable via heroes');
   // Returned lists are copies, not shared mutable state.
   settingsForHero('money-coins').pop();
-  assert.equal(settingsForHero('money-coins').length, 6);
+  assert.equal(settingsForHero('money-coins').length, 7);
 });

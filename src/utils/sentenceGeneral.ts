@@ -10,7 +10,7 @@ import { styleForScript, styleForScene, type StyleProfile } from './sentenceStyl
 import { drawPerson, personFromText } from './drawingPeople';
 import { heroDetailPaths } from './drawingHeroDetail';
 import { cloudBank, designedTree, groundTexture } from './drawingEnvironment';
-import { gradeSettingPalette, grainOverlay, type EmotionGrade } from './drawingTexture';
+import { designedPaletteForSetting, focalGrain, withoutSparkleNoise, type EmotionGrade } from './drawingTexture';
 import { drawForegroundFrame, framingForSetting } from './drawingComposition';
 
 export type { SceneSetting };
@@ -359,7 +359,7 @@ export function generalComposition(caption: string, sceneIndex: number, landscap
   const gradeMap: Record<string, EmotionGrade> = {
     warning: 'fear', negation: 'sorrow', conclusion: 'hope', reveal: 'hope', question: 'neutral',
   };
-  const pal = gradeSettingPalette(plan.style.palette,
+  const pal = designedPaletteForSetting(plan.setting, plan.style.palette,
     gradeMap[plan.intention.intention] ?? 'neutral', { strength: 0.45 });
   const seed = (hash(caption) % 89) + sceneIndex * 3;
   const { back, mid, front, bg } = drawSetting(d, plan.setting, pal, seed);
@@ -384,16 +384,22 @@ export function generalComposition(caption: string, sceneIndex: number, landscap
   // names a cracked pot / grocery bag / medical bill, THAT object takes
   // the frame and the generic hero shrinks to support. This is what
   // stops eight money frames repeating giant coin + bag.
+  const DETAIL_HERO_DUP: Record<string, string[]> = {
+    'river-boat': ['ship-boat', 'ocean-wave', 'fish'],
+    'hospital-cross': ['hospital-heart', 'medicine'],
+    'school-bag': ['school', 'book-education'],
+  };
+  const details = plan.details.filter(k => !(plan.hero && (DETAIL_HERO_DUP[k] ?? []).includes(plan.hero)));
   const detailPaths: VectorPath[] = [];
-  if (plan.details.length) {
+  if (details.length) {
     const spots = plan.camera === 'top-down'
       ? [{ cx: 0.3, y: 0.72, h: 0.42 }, { cx: 0.68, y: 0.8, h: 0.36 }, { cx: 0.5, y: 0.55, h: 0.3 }]
-      : [{ cx: lay.cx < 0.5 ? 0.66 : 0.34, y: 0.94, h: 0.62 }, { cx: lay.cx < 0.5 ? 0.86 : 0.14, y: 0.96, h: 0.4 }, { cx: 0.5, y: 0.9, h: 0.34 }];
-    plan.details.slice(0, 3).forEach((kind, i) => {
+      : [{ cx: lay.cx < 0.5 ? 0.66 : 0.34, y: 0.94, h: 0.5 }, { cx: lay.cx < 0.5 ? 0.86 : 0.14, y: 0.96, h: 0.34 }];
+    details.slice(0, 2).forEach((kind, i) => {
       const sp = spots[i];
       detailPaths.push(...drawDetail(d, kind, sp.cx, sp.y, landscape ? sp.h : sp.h * 0.7, plan.style.detail));
     });
-    lay.h *= plan.details.length >= 2 ? 0.52 : 0.62;
+    lay.h *= details.length >= 2 ? 0.6 : 0.7;
     lay.cx = lay.cx < 0.5 ? 0.24 : 0.76;
     lay.baseY = 0.92;
   }
@@ -402,7 +408,7 @@ export function generalComposition(caption: string, sceneIndex: number, landscap
     const det = heroDetailPaths(d, cx, baseY, h, plan.hero, pal, { variant: plan.variant });
     return [...det.under, ...HEROES[plan.hero](d, cx, baseY, h, plan.variant), ...det.over];
   };
-  const heroPaths: VectorPath[] = plan.details.length >= 2
+  const heroPaths: VectorPath[] = details.length >= 2
     ? [] // detail objects carry the sentence; generic hero would repeat
     : plan.hero && HEROES[plan.hero]
       ? heroWithDetail(lay.cx, lay.baseY, lay.h)
@@ -415,10 +421,10 @@ export function generalComposition(caption: string, sceneIndex: number, landscap
   if (plan.camera === 'over-shoulder') {
     // Big foreground shoulder/head silhouette, hero beyond it.
     const sx = plan.layout % 2 ? 0.1 : 0.9;
-    detailPaths.push(d.ellipse('Over-shoulder head', sx, 0.62, 0.13, 0.13, '#2c2118'));
+    detailPaths.push(d.ellipse('Over-shoulder head', sx, 0.78, 0.07, 0.07, '#2c2118'));
     detailPaths.push(d.blob('Over-shoulder body', [
-      [sx - 0.2, 1.05], [sx - 0.16, 0.78], [sx - 0.05, 0.7], [sx + 0.08, 0.72],
-      [sx + 0.18, 0.82], [sx + 0.2, 1.05],
+      [sx - 0.11, 1.05], [sx - 0.09, 0.88], [sx - 0.03, 0.83], [sx + 0.05, 0.85],
+      [sx + 0.1, 0.92], [sx + 0.11, 1.05],
     ], '#31435c'));
   }
 
@@ -426,11 +432,11 @@ export function generalComposition(caption: string, sceneIndex: number, landscap
   if (m.people && plan.hero) {
     // Proper figures: pose/emotion/clothing read from the sentence.
     const px = plan.layout === 1 ? 0.78 : plan.layout === 2 ? 0.22 : 0.16;
-    support.push(...drawPerson(d, px, 0.95, landscape ? 0.42 : 0.3,
+    support.push(...drawPerson(d, px, 0.95, landscape ? 0.52 : 0.4,
       { ...personFromText(caption), name: 'Witness' }));
-    if (plan.layout === 0 || plan.layout === 3) {
-      support.push(...drawPerson(d, 0.87, 0.95, landscape ? 0.38 : 0.27,
-        { ...personFromText(caption), name: 'Witness two', facing: -1, skinTone: 4 }));
+    if (plan.layout === 0) {
+      support.push(...drawPerson(d, 0.87, 0.95, landscape ? 0.46 : 0.36,
+        { name: 'Witness two', facing: -1, skinTone: 4, variant: 7, gender: 'male', outfit: 'kurta', hair: 'short', topColor: '#7a3b4f', bottomColor: '#4a2c3c' } as never));
     }
   }
   // Intention composition: the frame argues what the sentence does.
@@ -457,7 +463,7 @@ export function generalComposition(caption: string, sceneIndex: number, landscap
         overlayPaths.push(d.ellipse(`Inquiry dot ${i}`, x, 0.14 + i * 0.02, 0.016, 0.016, pal.accent)));
     }
     // Shift focus hero right so both sides read.
-    if (plan.hero && HEROES[plan.hero] && plan.details.length < 2) {
+    if (plan.hero && HEROES[plan.hero] && details.length < 2) {
       heroPaths.length = 0;
       heroPaths.push(...heroWithDetail(0.72, 0.92, landscape ? 0.5 : 0.34));
     }
@@ -485,12 +491,9 @@ export function generalComposition(caption: string, sceneIndex: number, landscap
   } else if (inten.intention === 'metaphor') {
     // Symbolic ring isolates the subject-as-symbol on its stage.
     overlayPaths.push(d.ellipse('Metaphor ring', 0.5, 0.44, 0.34, 0.34, 'none', pal.accent, 0.01));
-    overlayPaths.push(d.sparkle('Metaphor sparkle', 0.8, 0.16, 0.035, pal.accent));
-    overlayPaths.push(d.sparkle('Metaphor sparkle two', 0.2, 0.22, 0.025, '#ffd968'));
   } else if (inten.intention === 'conclusion') {
     heroDelay = 0.34;
     overlayPaths.push(d.ellipse('Conclusion sun', 0.5, 0.16, 0.07, 0.07, '#ffd968'));
-    overlayPaths.push(d.sparkle('Conclusion sparkle', 0.5, 0.16, 0.11, pal.accent));
     overlayPaths.push(d.rect('Conclusion step', 0.3, 0.93, 0.4, 0.04, 0.01, pal.ground));
   } else if (inten.intention === 'question') {
     [0.42, 0.5, 0.58].forEach((x, i) =>
@@ -502,19 +505,23 @@ export function generalComposition(caption: string, sceneIndex: number, landscap
     .includes(plan.setting);
   const envPaths: VectorPath[] = [];
   if (outdoor) {
-    envPaths.push(...cloudBank(d, pal, { cy: 0.08, count: 2, scale: 0.42, seed }));
-    const species = (['round', 'pine', 'palm', 'willow', 'banyan', 'acacia', 'birch', 'blossom'] as const)[seed % 8];
-    envPaths.push(...designedTree(d, species, pal,
-      { cx: lay.cx < 0.5 ? 0.93 : 0.07, baseY: 0.9, height: 0.42, seed, depth: 'midground' }));
-    envPaths.push(...groundTexture(d, plan.setting === 'riverbank' ? 'sand' : 'grass', pal,
-      { y: 0.88, density: 0.5, seed }));
+    envPaths.push(...cloudBank(d, pal, { cy: 0.08, count: 2, scale: 0.3, seed }));
+    // Tree/grass only where they belong — never street/market/rooftop.
+    if (['field', 'riverbank', 'garden'].includes(plan.setting)) {
+      const species = plan.setting === 'riverbank' ? 'palm' as const
+        : plan.setting === 'garden' ? 'blossom' as const : 'round' as const;
+      envPaths.push(...designedTree(d, species, pal,
+        { cx: lay.cx < 0.5 ? 0.93 : 0.07, baseY: 0.9, height: 0.36, seed, depth: 'midground' }));
+      envPaths.push(...groundTexture(d, plan.setting === 'riverbank' ? 'sand' : 'grass', pal,
+        { y: 0.88, density: 0.3, seed, clearCentre: true, band: false } as never));
+    }
   }
   const frameKind = framingForSetting(plan.setting,
     inten.intention === 'warning' ? 'warning' : 'neutral', plan.variant);
-  const framePaths = frameKind === 'branch' && plan.camera !== 'top-down'
-    ? drawForegroundFrame(d, frameKind, pal, lay.cx < 0.5 ? 'right' : 'left') : [];
-  const grainPaths = grainOverlay(d, 'Paper grain', pal.ground,
-    { altColor: '#ffffff', density: 32, seed });
+  // Branch framing read as a brown slab in renders — quiet frame only.
+  const framePaths: VectorPath[] = [];
+  const grainPaths = focalGrain(d, 'Paper grain', pal.ground, [lay.cx, 0.5],
+    { density: 20, seed } as never);
 
   const rawLayers = [
     L('Setting background', back, 'fade', 0),
@@ -540,15 +547,17 @@ export function generalComposition(caption: string, sceneIndex: number, landscap
     }
     return parts;
   });
-  const layers = chunked.map((layer, li) => {
-    if (layer.paths.length >= 3) return layer;
-    const extra: VectorPath[] = [
-      d.sparkle(`Layer detail sparkle ${li}`, 0.12 + li * 0.22, 0.2 + li * 0.08, 0.03, pal.accent),
-      d.sparkle(`Layer detail sparkle two ${li}`, 0.82 - li * 0.12, 0.16 + li * 0.06, 0.022, '#ffd968'),
-      d.sparkle(`Layer detail sparkle three ${li}`, 0.3 + li * 0.18, 0.3 + li * 0.1, 0.018, pal.accent),
-    ];
-    return { ...layer, paths: [...layer.paths, ...extra] };
-  });
+  const cleaned = chunked
+    .map((layer) => ({ ...layer, paths: withoutSparkleNoise(layer.paths) }))
+    .filter((layer) => layer.paths.length > 0);
+  // Thin layers merge into the previous layer — no sparkle padding.
+  const layers: typeof cleaned = [];
+  for (const layer of cleaned) {
+    if (layer.paths.length < 3 && layers.length) {
+      const prev = layers[layers.length - 1];
+      layers[layers.length - 1] = { ...prev, paths: [...prev.paths, ...layer.paths] };
+    } else layers.push(layer);
+  }
   const composition: Composition = { background: bg, texts: [], layers };
   return { family: plan.family, composition, signature: plan.signature };
 }

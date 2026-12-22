@@ -12,14 +12,25 @@ import type { VectorPath } from './vectorForge';
  * stays within about u = +/-0.46 and height within v = 0..1, so a figure
  * drops into any hero slot: drawPerson(d, cx, baseY, h, options).
  *
- * Proportions are adult-realistic (head ~1/7 of height, shoulders wider
- * than hips, knee at mid-leg); child and elder ages adjust head size,
- * leg length and posture. Pose sets the skeleton, emotion sets head /
+ * Proportions are illustration-readable rather than photographic: the
+ * head is ~1/6 of height and hands, feet and facial features are drawn
+ * large enough to read when the figure is small beside a hero object.
+ * Shoulders are wider than hips, the knee sits at mid-leg, and no pose
+ * is a stiff frontal T: standing is a contrapposto (shoulders and hips
+ * counter-tilted, weight on one leg), walking strides with counter-
+ * swinging arms, and the action poses (waiting, casting a net, saving)
+ * lean and twist the whole skeleton. Child and elder ages adjust head
+ * size, leg length and posture; gender adjusts shoulder/hip/waist
+ * widths and jaw shape. Pose sets the skeleton, emotion sets head /
  * shoulder carriage plus brows, eyes and mouth (and, for standing, the
- * arms), outfit and hair are layered over the same skeleton.
+ * arms), outfit and hair are layered over the same skeleton. A numeric
+ * `variant` deterministically re-poses/re-colours the figure so the
+ * same person is never stamped out twice in one scene.
  */
 
-export type PersonPose = 'standing' | 'walking' | 'sitting' | 'reaching' | 'holding';
+export type PersonPose =
+  | 'standing' | 'walking' | 'sitting' | 'reaching' | 'holding'
+  | 'waiting' | 'casting-net' | 'saving';
 export type PersonEmotion = 'neutral' | 'happy' | 'sad' | 'afraid' | 'hopeful';
 export type PersonOutfit = 'shirt-pants' | 'dress' | 'sari' | 'kurta';
 export type PersonHair = 'short' | 'long' | 'braid' | 'bun' | 'curly' | 'wavy' | 'bald';
@@ -27,11 +38,15 @@ export type PersonFootwear = 'shoes' | 'sandals' | 'barefoot';
 export type PersonAge = 'adult' | 'child' | 'elder';
 export type PersonBuild = 'slim' | 'regular' | 'broad';
 export type PersonProp = 'none' | 'book' | 'basket' | 'bundle';
+export type PersonGender = 'female' | 'male' | 'neutral';
 
-export const PERSON_POSES: PersonPose[] = ['standing', 'walking', 'sitting', 'reaching', 'holding'];
+export const PERSON_POSES: PersonPose[] = [
+  'standing', 'walking', 'sitting', 'reaching', 'holding', 'waiting', 'casting-net', 'saving',
+];
 export const PERSON_EMOTIONS: PersonEmotion[] = ['neutral', 'happy', 'sad', 'afraid', 'hopeful'];
 export const PERSON_OUTFITS: PersonOutfit[] = ['shirt-pants', 'dress', 'sari', 'kurta'];
 export const PERSON_HAIRS: PersonHair[] = ['short', 'long', 'braid', 'bun', 'curly', 'wavy', 'bald'];
+export const PERSON_GENDERS: PersonGender[] = ['female', 'male', 'neutral'];
 
 export interface SkinTone { base: string; shade: string; highlight: string; blush: string }
 /** Six-step skin range, lightest to deepest, each with its flat shade step. */
@@ -65,6 +80,16 @@ export interface PersonOptions {
   footwear?: PersonFootwear;
   age?: PersonAge;
   build?: PersonBuild;
+  /** Shoulder/hip/waist widths and jaw shape. Default 'neutral'. */
+  gender?: PersonGender;
+  /** Flat beard along the jaw (adult/elder). Default false. */
+  beard?: boolean;
+  /**
+   * Deterministic variety seed: re-poses a neutral standing figure
+   * (relaxed / hand-on-hip / arms folded), flips the hair parting and,
+   * when colours are not given explicitly, picks the clothing palette.
+   */
+  variant?: number;
   /** Index into SKIN_TONES (0..5) or a '#rrggbb' base colour. Default 3. */
   skinTone?: number | string;
   hairColor?: string;
@@ -181,30 +206,32 @@ interface Skeleton {
   toeL: number; toeR: number; // toe direction/length factor per foot
 }
 
-function skeleton(pose: PersonPose, emotion: PersonEmotion): Skeleton {
+function skeleton(pose: PersonPose, emotion: PersonEmotion, variant = 0): Skeleton {
+  // Contrapposto default: shoulders tilt one way, hips the other, weight
+  // on the straight left leg, right knee soft with the foot turned out.
   const base: Skeleton = {
-    head: [0, 0.925], neck: [0, 0.835], shoulderC: [0, 0.815], hipC: [0, 0.53],
-    shoulderL: [-0.145, 0.815], shoulderR: [0.145, 0.815],
-    elbowL: [-0.185, 0.66], elbowR: [0.185, 0.66], handL: [-0.17, 0.53], handR: [0.17, 0.53],
-    hipL: [-0.065, 0.53], hipR: [0.065, 0.53],
-    kneeL: [-0.07, 0.285], kneeR: [0.07, 0.285],
-    ankleL: [-0.075, 0.055], ankleR: [0.075, 0.055],
-    headTilt: 0, toeL: -0.55, toeR: 0.55,
+    head: [0.012, 0.915], neck: [0.006, 0.822], shoulderC: [0, 0.802], hipC: [-0.008, 0.528],
+    shoulderL: [-0.158, 0.812], shoulderR: [0.158, 0.792],
+    elbowL: [-0.198, 0.655], elbowR: [0.192, 0.645], handL: [-0.178, 0.52], handR: [0.165, 0.512],
+    hipL: [-0.072, 0.536], hipR: [0.058, 0.52],
+    kneeL: [-0.078, 0.29], kneeR: [0.085, 0.282],
+    ankleL: [-0.082, 0.055], ankleR: [0.118, 0.055],
+    headTilt: 0.008, toeL: -0.45, toeR: 0.85,
   };
   if (pose === 'walking') {
     Object.assign(base, {
-      head: [0.035, 0.92], neck: [0.025, 0.83], shoulderC: [0.02, 0.81], hipC: [0, 0.535],
-      shoulderL: [-0.115, 0.805], shoulderR: [0.155, 0.815],
-      elbowL: [-0.11, 0.66], handL: [-0.175, 0.55], // back arm swings back
-      elbowR: [0.105, 0.65], handR: [0.165, 0.52], // front arm swings forward
+      head: [0.038, 0.912], neck: [0.028, 0.822], shoulderC: [0.022, 0.802], hipC: [0, 0.535],
+      shoulderL: [-0.122, 0.795], shoulderR: [0.168, 0.81],
+      elbowL: [-0.12, 0.665], handL: [-0.205, 0.575], // back arm swings back
+      elbowR: [0.115, 0.645], handR: [0.195, 0.545], // front arm swings forward
       hipL: [-0.04, 0.535], kneeL: [-0.105, 0.27], ankleL: [-0.2, 0.095], // trailing leg, heel lifted
       hipR: [0.04, 0.535], kneeR: [0.13, 0.3], ankleR: [0.215, 0.06], // leading leg
       headTilt: 0.012, toeL: 0.8, toeR: 1,
     });
   } else if (pose === 'sitting') {
     Object.assign(base, {
-      head: [0, 0.875], neck: [0, 0.785], shoulderC: [0, 0.765], hipC: [0, 0.46],
-      shoulderL: [-0.145, 0.765], shoulderR: [0.145, 0.765],
+      head: [0.008, 0.868], neck: [0.004, 0.778], shoulderC: [0, 0.758], hipC: [0, 0.46],
+      shoulderL: [-0.158, 0.766], shoulderR: [0.158, 0.75],
       elbowL: [-0.175, 0.6], handL: [-0.125, 0.465], // hands resting on knees
       elbowR: [0.175, 0.6], handR: [0.125, 0.465],
       hipL: [-0.07, 0.46], kneeL: [-0.135, 0.44], ankleL: [-0.145, 0.055],
@@ -213,33 +240,78 @@ function skeleton(pose: PersonPose, emotion: PersonEmotion): Skeleton {
     });
   } else if (pose === 'reaching') {
     Object.assign(base, {
-      head: [0.02, 0.94], neck: [0.012, 0.85], shoulderC: [0.015, 0.83], hipC: [0, 0.545],
-      shoulderL: [-0.125, 0.82], shoulderR: [0.155, 0.84],
+      head: [0.022, 0.928], neck: [0.014, 0.84], shoulderC: [0.016, 0.822], hipC: [0, 0.545],
+      shoulderL: [-0.135, 0.812], shoulderR: [0.168, 0.834],
       elbowL: [-0.175, 0.68], handL: [-0.195, 0.555], // counter-balance arm
-      elbowR: [0.26, 0.925], handR: [0.35, 0.99], // reaching up and out
+      elbowR: [0.27, 0.915], handR: [0.355, 0.985], // reaching up and out
       hipL: [-0.06, 0.545], kneeL: [-0.085, 0.3], ankleL: [-0.1, 0.055],
       hipR: [0.06, 0.545], kneeR: [0.09, 0.31], ankleR: [0.115, 0.075], // on tiptoe
       headTilt: 0.02, toeL: -0.4, toeR: 0.9,
     });
   } else if (pose === 'holding') {
     Object.assign(base, {
-      elbowL: [-0.175, 0.63], handL: [-0.06, 0.575],
-      elbowR: [0.175, 0.63], handR: [0.06, 0.575],
-      headTilt: 0,
+      head: [0.004, 0.912], headTilt: 0.004,
+      elbowL: [-0.19, 0.625], handL: [-0.062, 0.578],
+      elbowR: [0.19, 0.625], handR: [0.062, 0.578],
+    });
+  } else if (pose === 'waiting') {
+    // Scanning the distance: one hand shades the eyes, the other arm
+    // folds across the waist gripping the elbow, toe tapping crossed.
+    Object.assign(base, {
+      head: [0.02, 0.918], neck: [0.012, 0.825], shoulderC: [0.004, 0.805], hipC: [-0.01, 0.528],
+      shoulderL: [-0.154, 0.798], shoulderR: [0.162, 0.812],
+      elbowL: [-0.205, 0.64], handL: [0.045, 0.605], // folded across waist
+      elbowR: [0.25, 0.705], handR: [0.1, 0.928], // shading the eyes
+      hipL: [-0.074, 0.534], kneeL: [-0.08, 0.29], ankleL: [-0.084, 0.055],
+      hipR: [0.056, 0.522], kneeR: [0.005, 0.285], ankleR: [-0.145, 0.062], // crossed, toe down
+      headTilt: 0.02, toeL: -0.4, toeR: -0.9,
+    });
+  } else if (pose === 'casting-net') {
+    // Mid-throw twist: both arms swept wide and up, shoulders rotated
+    // against the hips, front leg braced bent, back leg driving.
+    Object.assign(base, {
+      head: [0.045, 0.905], neck: [0.035, 0.815], shoulderC: [0.028, 0.795], hipC: [0, 0.522],
+      shoulderL: [-0.125, 0.822], shoulderR: [0.182, 0.768],
+      elbowL: [-0.275, 0.875], handL: [-0.375, 0.965],
+      elbowR: [0.295, 0.845], handR: [0.395, 0.925],
+      hipL: [-0.062, 0.53], kneeL: [-0.165, 0.295], ankleL: [-0.245, 0.055],
+      hipR: [0.062, 0.515], kneeR: [0.175, 0.315], ankleR: [0.245, 0.055],
+      headTilt: 0.022, toeL: -0.9, toeR: 1,
+    });
+  } else if (pose === 'saving') {
+    // Leaning over the savings jar on its box, coin pinched above the
+    // mouth, free hand braced on the bent knee.
+    Object.assign(base, {
+      head: [0.085, 0.862], neck: [0.072, 0.772], shoulderC: [0.062, 0.75], hipC: [-0.012, 0.52],
+      shoulderL: [-0.09, 0.762], shoulderR: [0.215, 0.738],
+      elbowL: [-0.165, 0.6], handL: [-0.085, 0.44], // braced toward knee
+      elbowR: [0.265, 0.615], handR: [0.272, 0.505], // dropping the coin
+      hipL: [-0.08, 0.528], kneeL: [-0.115, 0.285], ankleL: [-0.13, 0.055],
+      hipR: [0.052, 0.512], kneeR: [0.135, 0.3], ankleR: [0.155, 0.055],
+      headTilt: 0.026, toeL: -0.6, toeR: 0.8,
     });
   } else {
     // Standing: emotion carries the arms.
     if (emotion === 'happy') Object.assign(base, {
-      elbowL: [-0.205, 0.7], handL: [-0.245, 0.815], elbowR: [0.205, 0.7], handR: [0.245, 0.815],
+      elbowL: [-0.22, 0.705], handL: [-0.265, 0.83], elbowR: [0.22, 0.695], handR: [0.262, 0.845],
     });
     else if (emotion === 'sad') Object.assign(base, {
-      elbowL: [-0.165, 0.64], handL: [-0.04, 0.5], elbowR: [0.165, 0.64], handR: [0.04, 0.5],
+      elbowL: [-0.175, 0.635], handL: [-0.042, 0.498], elbowR: [0.175, 0.635], handR: [0.042, 0.498],
     });
     else if (emotion === 'afraid') Object.assign(base, {
-      elbowL: [-0.195, 0.66], handL: [-0.105, 0.785], elbowR: [0.195, 0.66], handR: [0.105, 0.785],
+      elbowL: [-0.21, 0.655], handL: [-0.112, 0.79], elbowR: [0.21, 0.655], handR: [0.112, 0.79],
     });
     else if (emotion === 'hopeful') Object.assign(base, {
-      elbowL: [-0.195, 0.68], handL: [-0.235, 0.665], elbowR: [0.18, 0.6], handR: [0.045, 0.705],
+      elbowL: [-0.21, 0.675], handL: [-0.252, 0.66], elbowR: [0.192, 0.6], handR: [0.048, 0.71],
+    });
+    else if (variant % 3 === 1) Object.assign(base, {
+      // Hand on hip, elbow cocked out.
+      elbowR: [0.245, 0.63], handR: [0.105, 0.545],
+    });
+    else if (variant % 3 === 2) Object.assign(base, {
+      // Arms folded across the chest.
+      elbowL: [-0.205, 0.615], handL: [0.025, 0.685],
+      elbowR: [0.205, 0.6], handR: [-0.025, 0.65],
     });
   }
   // Emotion carriage: head and shoulders rise, slump or brace.
@@ -264,7 +336,7 @@ function skeleton(pose: PersonPose, emotion: PersonEmotion): Skeleton {
 /* Face: brows, eyes, nose, mouth carry the emotion                    */
 /* ------------------------------------------------------------------ */
 
-function face(f: F, name: string, s: Skeleton, emotion: PersonEmotion, skin: SkinTone, headRu: number, headRv: number): VectorPath[] {
+function face(f: F, name: string, s: Skeleton, emotion: PersonEmotion, skin: SkinTone, headRu: number, headRv: number, gender: PersonGender = 'neutral'): VectorPath[] {
   const [hu, hv] = s.head;
   const t = s.headTilt;
   const eyeY = hv + headRv * 0.08;
@@ -285,15 +357,15 @@ function face(f: F, name: string, s: Skeleton, emotion: PersonEmotion, skin: Ski
     const label = side < 0 ? 'left' : 'right';
     if (emotion === 'afraid') {
       o.push(
-        f.ell(`${name} eye white ${label}`, ex, eyeY, headRu * 0.21, headRv * 0.2, '#fdfaf2'),
-        f.circ(`${name} eye ${label}`, ex + gaze[emotion][0], eyeY + gaze[emotion][1], headRu * 0.1, INK),
+        f.ell(`${name} eye white ${label}`, ex, eyeY, headRu * 0.24, headRv * 0.23, '#fdfaf2'),
+        f.circ(`${name} eye ${label}`, ex + gaze[emotion][0], eyeY + gaze[emotion][1], headRu * 0.115, INK),
       );
     } else if (emotion === 'happy') {
       // Smiling closed-eye arcs.
-      o.push(f.line(`${name} eye ${label}`, arcPts(ex, eyeY - headRv * 0.06, headRu * 0.2, headRv * 0.16, 15, 165), INK, 0.011));
+      o.push(f.line(`${name} eye ${label}`, arcPts(ex, eyeY - headRv * 0.06, headRu * 0.23, headRv * 0.18, 15, 165), INK, 0.014));
     } else {
       o.push(
-        f.ell(`${name} eye ${label}`, ex, eyeY, headRu * 0.15, headRv * 0.17, INK),
+        f.ell(`${name} eye ${label}`, ex, eyeY, headRu * 0.17, headRv * 0.2, INK),
         f.circ(`${name} eye shine ${label}`, ex + headRu * 0.05, eyeY + headRv * 0.07, headRu * 0.05, '#ffffff'),
       );
       if (emotion === 'sad') {
@@ -309,7 +381,13 @@ function face(f: F, name: string, s: Skeleton, emotion: PersonEmotion, skin: Ski
       [ex - side * headRu * 0.24, browY + headRv * inner[emotion]],
       [ex, browY + headRv * Math.max(inner[emotion], outer[emotion]) * 0.8],
       [ex + side * headRu * 0.26, browY + headRv * outer[emotion]],
-    ], INK, 0.013));
+    ], INK, gender === 'male' ? 0.019 : 0.015));
+    if (gender === 'female' && emotion !== 'happy') {
+      // Two short lash strokes at the outer corner.
+      o.push(f.line(`${name} lash ${label}`, [
+        [ex + side * headRu * 0.16, eyeY + headRv * 0.12], [ex + side * headRu * 0.3, eyeY + headRv * 0.22],
+      ], INK, 0.01));
+    }
   }
   // Nose: one soft flat stroke.
   o.push(f.line(`${name} nose`, [
@@ -319,7 +397,7 @@ function face(f: F, name: string, s: Skeleton, emotion: PersonEmotion, skin: Ski
   ], skin.shade, 0.011));
   // Mouth.
   const my = hv - headRv * 0.52;
-  const mw = headRu * 0.34;
+  const mw = headRu * (gender === 'female' ? 0.4 : 0.36);
   if (emotion === 'happy') {
     o.push(
       f.blob(`${name} mouth`, arcPts(hu + t, my + headRv * 0.1, mw, headRv * 0.3, 195, 345), '#8a4636'),
@@ -332,7 +410,24 @@ function face(f: F, name: string, s: Skeleton, emotion: PersonEmotion, skin: Ski
   } else if (emotion === 'hopeful') {
     o.push(f.line(`${name} mouth`, arcPts(hu + t, my + headRv * 0.06, mw * 0.9, headRv * 0.24, 205, 335), '#8a4636', 0.013));
   } else {
-    o.push(f.line(`${name} mouth`, arcPts(hu + t, my + headRv * 0.04, mw * 0.8, headRv * 0.16, 210, 330), '#8a4636', 0.012));
+    o.push(f.line(`${name} mouth`, arcPts(hu + t, my + headRv * 0.04, mw * 0.8, headRv * 0.16, 210, 330), '#8a4636', 0.013));
+  }
+  // Emotion extras that read at small scale.
+  if (emotion === 'sad') {
+    o.push(f.blob(`${name} tear`, [
+      [hu + t - eyeDx, eyeY - headRv * 0.24], [hu + t - eyeDx + headRu * 0.11, eyeY - headRv * 0.44],
+      [hu + t - eyeDx, eyeY - headRv * 0.56], [hu + t - eyeDx - headRu * 0.11, eyeY - headRv * 0.44],
+    ], '#7db8d9'));
+  } else if (emotion === 'happy') {
+    for (const side of [-1, 1] as const) {
+      o.push(f.line(`${name} cheek raise ${side < 0 ? 'left' : 'right'}`,
+        arcPts(hu + t + side * eyeDx * 1.15, hv - headRv * 0.3, headRu * 0.22, headRv * 0.14, 200, 340), skin.shade, 0.011));
+    }
+  } else if (emotion === 'afraid') {
+    o.push(
+      f.line(`${name} forehead crease`, arcPts(hu + t, hv + headRv * 0.34, headRu * 0.42, headRv * 0.16, 35, 145), skin.shade, 0.01),
+      f.line(`${name} forehead crease lower`, arcPts(hu + t, hv + headRv * 0.24, headRu * 0.36, headRv * 0.14, 40, 140), skin.shade, 0.009),
+    );
   }
   return o;
 }
@@ -347,16 +442,29 @@ function hairBack(f: F, name: string, s: Skeleton, hair: PersonHair, color: stri
   if (hair === 'long' || hair === 'wavy') {
     const hem = hair === 'long' ? s.hipC[1] + 0.02 : s.shoulderC[1] - 0.1;
     const w = headRu * 1.45;
+    const wave = hair === 'wavy' ? 0.028 : 0.014;
+    const hemPts: UV[] = [];
+    for (let i = 0; i <= 6; i++) {
+      hemPts.push([hu + w - (2 * w * i) / 6, hem + (i % 2 ? wave : -wave * 0.4)]);
+    }
+    const strands: VectorPath[] = [];
+    for (let i = 0; i < 4; i++) {
+      const u = hu - w * 0.72 + i * w * 0.48;
+      strands.push(f.line(`${name} hair back strand ${i + 1}`, [
+        [u, hv + headRv * 0.55], [u + (i % 2 ? wave : -wave), (hv + hem) / 2], [u, hem + 0.03],
+      ], i % 2 ? shade : shadeColor(color, 0.3), 0.011));
+    }
     return [
       f.blob(`${name} hair back`, [
-        [hu - w, hem], [hu - w * 1.05, hv - headRv * 0.2], [hu - headRu, hv + headRv * 0.75],
-        [hu, hv + headRv * 1.12], [hu + headRu, hv + headRv * 0.75],
-        [hu + w * 1.05, hv - headRv * 0.2], [hu + w, hem],
-        [hu + w * 0.45, hem + 0.035], [hu, hem - 0.01], [hu - w * 0.45, hem + 0.035],
+        [hu - w, hem], [hu - w * 1.08, hv - headRv * 0.2], [hu - headRu, hv + headRv * 0.78],
+        [hu, hv + headRv * 1.14], [hu + headRu, hv + headRv * 0.78],
+        [hu + w * 1.08, hv - headRv * 0.2], [hu + w, hem],
+        ...hemPts.slice(1, -1),
       ], color),
       f.blob(`${name} hair back shade`, [
-        [hu + w * 0.35, hem], [hu + w * 0.55, hv], [hu + w * 1.05, hv - headRv * 0.2], [hu + w, hem],
+        [hu + w * 0.35, hem], [hu + w * 0.55, hv], [hu + w * 1.08, hv - headRv * 0.2], [hu + w, hem],
       ], shade),
+      ...strands,
     ];
   }
   if (hair === 'braid') {
@@ -370,7 +478,7 @@ function hairBack(f: F, name: string, s: Skeleton, hair: PersonHair, color: stri
   return [];
 }
 
-function hairFront(f: F, name: string, s: Skeleton, hair: PersonHair, color: string, headRu: number, headRv: number): VectorPath[] {
+function hairFront(f: F, name: string, s: Skeleton, hair: PersonHair, color: string, headRu: number, headRv: number, variant = 0): VectorPath[] {
   const [hu, hv] = s.head;
   const t = s.headTilt;
   const shade = shadeColor(color, -0.25);
@@ -391,7 +499,7 @@ function hairFront(f: F, name: string, s: Skeleton, hair: PersonHair, color: str
     return o;
   }
   // Cap with a shaped hairline: side part for short, centre part otherwise.
-  const part = hair === 'short' ? 0.35 : 0;
+  const part = hair === 'short' ? (variant % 2 ? -0.35 : 0.35) : 0;
   o.push(f.blob(`${name} hair`, [
     [hu - headRu * 1.04, hv + headRv * 0.02], [hu - headRu * 1.02, hv + headRv * 0.62],
     [hu - headRu * 0.45, hv + headRv * 1.06], [hu + headRu * 0.45, hv + headRv * 1.06],
@@ -408,11 +516,29 @@ function hairFront(f: F, name: string, s: Skeleton, hair: PersonHair, color: str
     f.line(`${name} hair highlight`, arcPts(hu + t - headRu * 0.15, hv + headRv * 0.35, headRu * 0.68, headRv * 0.6, 65, 135), light, 0.013),
     f.line(`${name} hair strand`, arcPts(hu + t + headRu * 0.25, hv + headRv * 0.3, headRu * 0.6, headRv * 0.58, 45, 105), shade, 0.01),
   );
+  // Strand fan from the parting so the cap never reads as a dark slab.
+  for (let i = 0; i < 5; i++) {
+    const a = -0.75 + i * 0.375;
+    o.push(f.line(`${name} hair strand line ${i + 1}`, [
+      [hu + headRu * part, hv + headRv * 0.56],
+      [hu + headRu * (part + a * 0.55), hv + headRv * (0.88 - Math.abs(a) * 0.18)],
+      [hu + headRu * a * 1.28, hv + headRv * (0.42 - Math.abs(a) * 0.34)],
+    ], i % 2 ? shade : light, 0.01));
+  }
+  if (hair === 'short') {
+    for (const side of [-1, 1] as const) {
+      o.push(f.blob(`${name} sideburn ${side < 0 ? 'left' : 'right'}`, [
+        [hu + side * headRu * 0.98, hv + headRv * 0.3], [hu + side * headRu * 1.04, hv - headRv * 0.18],
+        [hu + side * headRu * 0.82, hv - headRv * 0.3], [hu + side * headRu * 0.8, hv + headRv * 0.22],
+      ], side > 0 ? shade : color));
+    }
+  }
   if (hair === 'bun') {
     o.push(
       f.circ(`${name} hair bun`, hu + headRu * 0.55, hv + headRv * 1.12, headRu * 0.46, color),
       f.circ(`${name} hair bun shade`, hu + headRu * 0.68, hv + headRv * 1.05, headRu * 0.3, shade),
       f.line(`${name} hair bun wrap`, arcPts(hu + headRu * 0.55, hv + headRv * 1.12, headRu * 0.4, headRu * 0.4, 200, 320), light, 0.012),
+      f.line(`${name} hair bun strand`, [[hu + headRu * 0.3, hv + headRv * 1.3], [hu + headRu * 0.62, hv + headRv * 1.42], [hu + headRu * 0.85, hv + headRv * 1.22]], shade, 0.01),
     );
   }
   if (hair === 'long' || hair === 'wavy') {
@@ -427,6 +553,11 @@ function hairFront(f: F, name: string, s: Skeleton, hair: PersonHair, color: str
         [hu + side * headRu * 0.62, hv - drop - 0.03],
         [hu + side * headRu * 0.7, hv - headRv * 0.2],
       ], side > 0 ? shade : color));
+      o.push(f.line(`${name} hair front strand line ${label}`, [
+        [hu + side * headRu * 0.92, hv + headRv * 0.3],
+        [hu + side * headRu * 1.0, hv - drop * 0.45],
+        [hu + side * headRu * 0.85, hv - drop - 0.01],
+      ], side > 0 ? color : light, 0.01));
     }
   }
   if (hair === 'braid') {
@@ -435,8 +566,11 @@ function hairFront(f: F, name: string, s: Skeleton, hair: PersonHair, color: str
     for (let i = 0; i < 6; i++) {
       const v = top[1] - i * 0.052;
       const u = top[0] + Math.sin(i * 1.4) * 0.012 - i * 0.004;
-      const r = 0.034 - i * 0.0035;
-      o.push(f.ell(`${name} braid segment ${i + 1}`, u, v, r, r * 1.25, i % 2 ? shade : color));
+      const r = 0.04 - i * 0.004;
+      o.push(f.ell(`${name} braid segment ${i + 1}`, u, v, r, r * 1.3, i % 2 ? shade : color));
+      o.push(f.line(`${name} braid cross ${i + 1}`, [
+        [u - r * 0.75, v + r * (i % 2 ? -0.7 : 0.7)], [u + r * 0.75, v + r * (i % 2 ? 0.7 : -0.7)],
+      ], i % 2 ? color : shade, 0.011));
     }
     const endV = top[1] - 6 * 0.052;
     o.push(
@@ -502,6 +636,104 @@ function foot(f: F, name: string, ankle: UV, toeDir: number, footwear: PersonFoo
 }
 
 /* ------------------------------------------------------------------ */
+/* Hand: oriented palm, three finger strokes and a thumb               */
+/* ------------------------------------------------------------------ */
+
+function drawHand(f: F, name: string, side: 'left' | 'right', elbow: UV, wrist: UV, skin: SkinTone): VectorPath[] {
+  let dx = wrist[0] - elbow[0], dy = wrist[1] - elbow[1];
+  const len = Math.hypot(dx, dy) || 1;
+  dx /= len; dy /= len;
+  const px = -dy, py = dx; // perpendicular
+  const palm: UV = [wrist[0] + dx * 0.028, wrist[1] + dy * 0.028];
+  const tip: UV = [wrist[0] + dx * 0.072, wrist[1] + dy * 0.072];
+  const wHalf = 0.03;
+  const o: VectorPath[] = [
+    f.blob(`${name} hand ${side}`, [
+      [wrist[0] - px * wHalf * 0.8, wrist[1] - py * wHalf * 0.8],
+      [palm[0] - px * wHalf, palm[1] - py * wHalf],
+      [tip[0] - px * wHalf * 0.72, tip[1] - py * wHalf * 0.72],
+      [tip[0] + dx * 0.012, tip[1] + dy * 0.012],
+      [tip[0] + px * wHalf * 0.72, tip[1] + py * wHalf * 0.72],
+      [palm[0] + px * wHalf, palm[1] + py * wHalf],
+      [wrist[0] + px * wHalf * 0.8, wrist[1] + py * wHalf * 0.8],
+    ], skin.base),
+  ];
+  // Three finger separations fanning from the fingertip edge.
+  for (let i = 0; i < 3; i++) {
+    const off = (i - 1) * wHalf * 0.48;
+    o.push(f.line(`${name} hand fingers ${side} ${i + 1}`, [
+      [tip[0] + px * off - dx * 0.03, tip[1] + py * off - dy * 0.03],
+      [tip[0] + px * off * 1.1 + dx * 0.004, tip[1] + py * off * 1.1 + dy * 0.004],
+    ], skin.shade, 0.0085));
+  }
+  const thumbSide = side === 'left' ? 1 : -1;
+  o.push(f.line(`${name} hand thumb ${side}`, [
+    [palm[0] + px * wHalf * thumbSide, palm[1] + py * wHalf * thumbSide],
+    [palm[0] + px * wHalf * 1.55 * thumbSide + dx * 0.026, palm[1] + py * wHalf * 1.55 * thumbSide + dy * 0.026],
+  ], skin.shade, 0.012));
+  return o;
+}
+
+/* ------------------------------------------------------------------ */
+/* Action props: cast net fan, savings jar                             */
+/* ------------------------------------------------------------------ */
+
+/** Net billowing between the two thrown hands: radial + ring mesh, weighted rim. */
+function castNet(f: F, name: string, handL: UV, handR: UV): VectorPath[] {
+  const o: VectorPath[] = [];
+  const rim: UV[] = [];
+  const N = 9;
+  for (let i = 0; i <= N; i++) {
+    const t = i / N;
+    const u = handL[0] + (handR[0] - handL[0]) * t;
+    // Rim is the far edge of the thrown disc: it bellies down and out
+    // below the hands, weighted edge lowest at the centre.
+    const v = handL[1] + (handR[1] - handL[1]) * t - Math.sin(t * Math.PI) * 0.34 - 0.02;
+    rim.push([Math.max(-0.46, Math.min(0.46, u * 1.12)), Math.max(0.3, v)]);
+  }
+  const hub: UV = [(handL[0] + handR[0]) / 2, Math.max(handL[1], handR[1]) - 0.04];
+  for (let i = 0; i <= N; i++) {
+    o.push(f.line(`${name} casting net radial ${i + 1}`, [hub, lerp(hub, rim[i], 0.55), rim[i]], '#8a97a3', 0.0075));
+  }
+  for (let ring = 1; ring <= 3; ring++) {
+    const pts = rim.map((p) => lerp(hub, p, ring / 3.4));
+    o.push(f.line(`${name} casting net ring ${ring}`, pts, '#a7b4bd', 0.0065));
+  }
+  o.push(f.line(`${name} casting net rim`, rim, '#6d7c87', 0.011));
+  rim.forEach(([u, v], i) => {
+    o.push(f.circ(`${name} casting net weight ${i + 1}`, u, v - 0.012, 0.011, '#4a5a66'));
+  });
+  return o;
+}
+
+/** Coin dropping into a savings jar on a low box, under the saving hand. */
+function savingsJar(f: F, name: string, handR: UV, accent: string): VectorPath[] {
+  const cx = handR[0];
+  return [
+    f.rect(`${name} savings box`, cx - 0.085, 0.3, 0.17, 0.3, 0.01, '#8a5a33'),
+    f.rect(`${name} savings box shade`, cx + 0.02, 0.3, 0.065, 0.3, 0.01, '#6d4525'),
+    f.line(`${name} savings box plank`, [[cx - 0.085, 0.15], [cx + 0.085, 0.15]], '#6d4525', 0.01),
+    f.blob(`${name} savings jar`, [
+      [cx - 0.052, 0.3], [cx - 0.062, 0.38], [cx - 0.038, 0.445], [cx + 0.038, 0.445],
+      [cx + 0.062, 0.38], [cx + 0.052, 0.3],
+    ], '#bfe0ea'),
+    f.blob(`${name} savings jar shade`, [
+      [cx + 0.012, 0.3], [cx + 0.02, 0.445], [cx + 0.038, 0.445], [cx + 0.062, 0.38], [cx + 0.052, 0.3],
+    ], '#93c2d4'),
+    f.rect(`${name} savings jar lid`, cx - 0.045, 0.468, 0.09, 0.026, 0.008, shadeColor(accent, -0.15)),
+    f.line(`${name} savings jar slot`, [[cx - 0.024, 0.462], [cx + 0.024, 0.462]], '#26313d', 0.01),
+    f.circ(`${name} savings coin 1`, cx - 0.028, 0.335, 0.02, '#f2b63c'),
+    f.circ(`${name} savings coin 2`, cx + 0.012, 0.33, 0.022, '#e09a1e'),
+    f.circ(`${name} savings coin 3`, cx - 0.006, 0.362, 0.019, '#f6c95c'),
+    // The coin leaving the fingers, with two motion ticks.
+    f.circ(`${name} savings coin falling`, cx, handR[1] - 0.045, 0.021, '#f2b63c'),
+    f.line(`${name} savings coin shine`, [[cx - 0.01, handR[1] - 0.035], [cx + 0.008, handR[1] - 0.052]], '#fdf3d0', 0.008),
+    f.line(`${name} savings motion tick left`, [[cx - 0.045, handR[1] - 0.02], [cx - 0.045, handR[1] - 0.055]], '#8a97a3', 0.008),
+    f.line(`${name} savings motion tick right`, [[cx + 0.045, handR[1] - 0.02], [cx + 0.045, handR[1] - 0.055]], '#8a97a3', 0.008),
+  ];
+}
+
+/* ------------------------------------------------------------------ */
 /* Held prop                                                           */
 /* ------------------------------------------------------------------ */
 
@@ -555,20 +787,23 @@ export function drawPerson(d: D, cx: number, baseY: number, h: number, options: 
   const build = options.build ?? 'regular';
   const name = options.name ?? 'Person';
   const skin = skinOf(options.skinTone);
+  const variant = Math.abs(Math.round(options.variant ?? 0)) || 0;
+  const gender = options.gender ?? 'neutral';
+  const palette = CLOTHING_PALETTES[variant % CLOTHING_PALETTES.length];
   const hairColor = options.hairColor ?? (age === 'elder' ? '#c9c9c9' : HAIR_COLORS[0]);
-  const top = options.topColor ?? CLOTHING_PALETTES[0].top;
-  const bottom = options.bottomColor ?? CLOTHING_PALETTES[0].bottom;
-  const accent = options.accentColor ?? CLOTHING_PALETTES[0].accent;
+  const top = options.topColor ?? palette.top;
+  const bottom = options.bottomColor ?? palette.bottom;
+  const accent = options.accentColor ?? palette.accent;
   const shoe = options.shoeColor ?? '#4a3b32';
   const f = frame(d, cx, baseY, h, options.facing === -1 ? -1 : 1);
-  const s = skeleton(pose, emotion);
+  const s = skeleton(pose, emotion, variant);
 
   // Age / build scaling of the adult skeleton.
   const bw = build === 'slim' ? 0.88 : build === 'broad' ? 1.18 : 1;
-  const headRu = age === 'child' ? 0.08 : 0.062 * (build === 'broad' ? 1.05 : 1);
-  const headRv = age === 'child' ? 0.095 : 0.075;
+  const headRu = age === 'child' ? 0.088 : 0.07 * (build === 'broad' ? 1.05 : 1);
+  const headRv = age === 'child' ? 0.102 : 0.082;
   if (age === 'child') {
-    s.head = [s.head[0], Math.min(0.905, s.head[1] - 0.02)];
+    s.head = [s.head[0], Math.min(0.895, s.head[1] - 0.02)];
     s.neck = [s.neck[0], s.neck[1] - 0.035];
     s.shoulderC = [s.shoulderC[0], s.shoulderC[1] - 0.04];
     s.shoulderL = [s.shoulderL[0] * 0.92, s.shoulderL[1] - 0.04];
@@ -589,9 +824,9 @@ export function drawPerson(d: D, cx: number, baseY: number, h: number, options: 
   for (const key of ['shoulderL', 'shoulderR', 'elbowL', 'elbowR', 'handL', 'handR', 'hipL', 'hipR'] as const) {
     s[key] = [s[key][0] * spread, s[key][1]];
   }
-  const shoulderW = 0.145 * bw;
-  const waistW = 0.098 * bw;
-  const hipW = 0.11 * bw;
+  const shoulderW = (gender === 'male' ? 0.172 : gender === 'female' ? 0.15 : 0.16) * bw;
+  const waistW = (gender === 'female' ? 0.088 : gender === 'male' ? 0.108 : 0.098) * bw;
+  const hipW = (gender === 'female' ? 0.128 : gender === 'male' ? 0.104 : 0.114) * bw;
   const topShade = shadeColor(top, -0.24);
   const topLight = shadeColor(top, 0.2);
   const bottomShade = shadeColor(bottom, -0.24);
@@ -612,7 +847,7 @@ export function drawPerson(d: D, cx: number, baseY: number, h: number, options: 
 
   const skirtOutfit = outfit === 'dress' || outfit === 'sari';
   const legColor = outfit === 'shirt-pants' || outfit === 'kurta' ? bottom : skin.base;
-  const legW = outfit === 'shirt-pants' || outfit === 'kurta' ? 0.098 * bw : 0.07;
+  const legW = outfit === 'shirt-pants' || outfit === 'kurta' ? 0.108 * bw : 0.078;
 
   // Back leg, then front leg (left is the far side when striding).
   const leg = (side: 'left' | 'right', hip: UV, knee: UV, ankle: UV, toeDir: number) => {
@@ -622,7 +857,10 @@ export function drawPerson(d: D, cx: number, baseY: number, h: number, options: 
       outfit === 'shirt-pants' || outfit === 'kurta' ? bottomShade : skin.shade));
     if (outfit === 'shirt-pants' || outfit === 'kurta') {
       // Crease line and cuff.
-      o.push(f.line(`${name} trouser crease ${side}`, [lerp(hip, knee, 0.25), lerp(knee, ankle, 0.7)], bottomShade, 0.01));
+      o.push(f.line(`${name} trouser crease ${side}`, [lerp(hip, knee, 0.25), lerp(knee, ankle, 0.7)], bottomShade, 0.011));
+      o.push(f.line(`${name} trouser knee fold ${side}`, [
+        [knee[0] - legW * 0.42, knee[1] + 0.012], [knee[0], knee[1] - 0.008], [knee[0] + legW * 0.42, knee[1] + 0.012],
+      ], bottomShade, 0.01));
       const cuffA = lerp(knee, ankle, 0.82);
       o.push(limb(f, `${name} trouser cuff ${side}`, [cuffA, ankle], legW * 0.72, legW * 0.68, shadeColor(bottom, 0.12)));
     }
@@ -637,25 +875,27 @@ export function drawPerson(d: D, cx: number, baseY: number, h: number, options: 
   // Back arm (left) behind torso, front arm (right) after it.
   const arm = (side: 'left' | 'right', shoulder: UV, elbow: UV, hand: UV) => {
     const sleeveEnd = lerp(shoulder, elbow, outfit === 'sari' ? 0.42 : 0.62);
-    o.push(limb(f, `${name} arm ${side}`, [shoulder, elbow, hand], 0.068 * bw, 0.05, skin.base));
-    o.push(limbShade(f, `${name} arm ${side} shade`, [elbow, hand], 0.058, 0.05, skin.shade));
+    o.push(limb(f, `${name} arm ${side}`, [shoulder, elbow, hand], 0.076 * bw, 0.056, skin.base));
+    o.push(limbShade(f, `${name} arm ${side} shade`, [elbow, hand], 0.066, 0.056, skin.shade));
     o.push(limb(f, `${name} sleeve ${side}`, [shoulder, lerp(shoulder, elbow, 0.3), sleeveEnd],
       0.088 * bw, 0.078 * bw, outfit === 'sari' ? accent : top));
     o.push(limb(f, `${name} sleeve cuff ${side}`, [lerp(shoulder, elbow, 0.52), sleeveEnd],
       0.082 * bw, 0.08 * bw, outfit === 'sari' ? shadeColor(accent, -0.2) : topShade));
-    // Hand: palm blob plus a thumb notch line.
-    o.push(f.ell(`${name} hand ${side}`, hand[0], hand[1], 0.032, 0.04, skin.base));
-    o.push(f.line(`${name} hand thumb ${side}`,
-      [[hand[0] - 0.018, hand[1] + 0.015], [hand[0] - 0.03, hand[1] - 0.012]], skin.shade, 0.009));
+    const foldAt = lerp(shoulder, elbow, 0.38);
+    o.push(f.line(`${name} sleeve fold ${side}`, [
+      [foldAt[0] - 0.032, foldAt[1] + 0.02], [foldAt[0], foldAt[1] - 0.012], [foldAt[0] + 0.032, foldAt[1] + 0.02],
+    ], outfit === 'sari' ? shadeColor(accent, -0.25) : topShade, 0.01));
+    o.push(...drawHand(f, name, side, elbow, hand, skin));
   };
   arm('left', s.shoulderL, s.elbowL, s.handL);
 
   /* Torso + outfit -------------------------------------------------- */
   const sc = s.shoulderC, hc = s.hipC;
   const waistV = hc[1] + (sc[1] - hc[1]) * 0.42;
+  const tiltL = s.shoulderL[1] - sc[1], tiltR = s.shoulderR[1] - sc[1];
   const torsoPts = (hemV: number, hemW: number): UV[] => [
-    [sc[0] - shoulderW, sc[1] - 0.015], [sc[0] - shoulderW * 0.55, sc[1] + 0.028],
-    [sc[0] + shoulderW * 0.55, sc[1] + 0.028], [sc[0] + shoulderW, sc[1] - 0.015],
+    [sc[0] - shoulderW, sc[1] - 0.015 + tiltL], [sc[0] - shoulderW * 0.55, sc[1] + 0.028 + tiltL * 0.5],
+    [sc[0] + shoulderW * 0.55, sc[1] + 0.028 + tiltR * 0.5], [sc[0] + shoulderW, sc[1] - 0.015 + tiltR],
     [hc[0] + waistW, waistV], [hc[0] + hemW, hemV], [hc[0] - hemW, hemV], [hc[0] - waistW, waistV],
   ];
   const torsoShade = (hemV: number, hemW: number): UV[] => [
@@ -663,12 +903,19 @@ export function drawPerson(d: D, cx: number, baseY: number, h: number, options: 
     [hc[0] + waistW, waistV], [hc[0] + hemW, hemV], [hc[0] + hemW * 0.25, hemV],
     [hc[0] + waistW * 0.3, waistV],
   ];
-  const folds = (hemV: number, color: string, n = 3) => {
+  const folds = (hemV: number, color: string, n = 4) => {
     for (let i = 0; i < n; i++) {
-      const u = hc[0] + (i - (n - 1) / 2) * waistW * 0.55;
-      o.push(f.line(`${name} fold ${i + 1}`,
-        [[u, waistV + 0.03], [u + (i - 1) * 0.012, (waistV + hemV) / 2], [u + (i - 1) * 0.02, hemV + 0.025]], color, 0.01));
+      const t = n === 1 ? 0 : (i / (n - 1)) * 2 - 1;
+      const u = hc[0] + t * waistW * 0.78;
+      o.push(f.line(`${name} fold ${i + 1}`, [
+        [u, waistV + 0.035], [u + t * 0.016, (waistV + hemV) / 2 + 0.02],
+        [u + t * 0.026, hemV + 0.03],
+      ], color, 0.0105));
     }
+    // One diagonal stress fold from waist to opposite hem.
+    o.push(f.line(`${name} fold diagonal`, [
+      [hc[0] - waistW * 0.7, waistV + 0.02], [hc[0], (waistV + hemV) / 2], [hc[0] + waistW * 0.75, hemV + 0.035],
+    ], color, 0.009));
   };
 
   if (outfit === 'shirt-pants') {
@@ -715,7 +962,7 @@ export function drawPerson(d: D, cx: number, baseY: number, h: number, options: 
     for (let i = 0; i < 3; i++) {
       o.push(f.circ(`${name} kurta button ${i + 1}`, sc[0], sc[1] - 0.035 - i * 0.05, 0.01, accent));
     }
-    folds(hemV, topShade, 4);
+    folds(hemV, topShade, 5);
   } else if (outfit === 'dress') {
     const hemV = pose === 'sitting' ? 0.26 : 0.315;
     const hemW = hipW * 1.95;
@@ -811,6 +1058,9 @@ export function drawPerson(d: D, cx: number, baseY: number, h: number, options: 
     );
   }
 
+  if (pose === 'casting-net') o.push(...castNet(f, name, s.handL, s.handR));
+  if (pose === 'saving') o.push(...savingsJar(f, name, s.handR, accent));
+
   /* Neck, head, face, hair ------------------------------------------ */
   o.push(
     f.blob(`${name} neck`, [
@@ -820,12 +1070,14 @@ export function drawPerson(d: D, cx: number, baseY: number, h: number, options: 
   );
   // Head: oval with a soft jaw, one shade step on the right.
   const [hu, hv] = s.head;
+  const jaw = gender === 'female' ? 0.3 : gender === 'male' ? 0.52 : 0.4;
+  const cheek = gender === 'female' ? 0.76 : gender === 'male' ? 0.88 : 0.82;
   o.push(f.blob(`${name} head`, [
-    [hu - headRu * 0.82, hv - headRv * 0.72], [hu - headRu, hv - headRv * 0.1],
+    [hu - headRu * cheek, hv - headRv * 0.72], [hu - headRu, hv - headRv * 0.1],
     [hu - headRu * 0.88, hv + headRv * 0.62], [hu - headRu * 0.4, hv + headRv],
     [hu + headRu * 0.4, hv + headRv], [hu + headRu * 0.88, hv + headRv * 0.62],
-    [hu + headRu, hv - headRv * 0.1], [hu + headRu * 0.82, hv - headRv * 0.72],
-    [hu + headRu * 0.38, hv - headRv], [hu - headRu * 0.38, hv - headRv],
+    [hu + headRu, hv - headRv * 0.1], [hu + headRu * cheek, hv - headRv * 0.72],
+    [hu + headRu * jaw, hv - headRv], [hu - headRu * jaw, hv - headRv],
   ], skin.base));
   o.push(f.blob(`${name} head shade`, [
     [hu + headRu * 0.35, hv - headRv * 0.92], [hu + headRu * 0.6, hv + headRv * 0.85],
@@ -833,8 +1085,20 @@ export function drawPerson(d: D, cx: number, baseY: number, h: number, options: 
     [hu + headRu * 0.82, hv - headRv * 0.72], [hu + headRu * 0.38, hv - headRv],
   ], skin.shade));
   o.push(f.ell(`${name} head highlight`, hu - headRu * 0.42, hv + headRv * 0.38, headRu * 0.34, headRv * 0.4, skin.highlight));
-  o.push(...face(f, name, s, emotion, skin, headRu, headRv));
-  o.push(...hairFront(f, name, s, hair, hairColor, headRu, headRv));
+  o.push(...face(f, name, s, emotion, skin, headRu, headRv, gender));
+  if (options.beard && age !== 'child') {
+    o.push(f.blob(`${name} beard`, [
+      [hu - headRu * 0.86, hv - headRv * 0.18], [hu - headRu * 0.78, hv - headRv * 0.78],
+      [hu - headRu * 0.35, hv - headRv * 1.14], [hu + headRu * 0.35, hv - headRv * 1.14],
+      [hu + headRu * 0.78, hv - headRv * 0.78], [hu + headRu * 0.86, hv - headRv * 0.18],
+      [hu + headRu * 0.55, hv - headRv * 0.52], [hu, hv - headRv * 0.62],
+      [hu - headRu * 0.55, hv - headRv * 0.52],
+    ], hairColor));
+    o.push(f.line(`${name} beard strand`, [
+      [hu - headRu * 0.3, hv - headRv * 0.66], [hu - headRu * 0.22, hv - headRv * 1.02],
+    ], shadeColor(hairColor, 0.3), 0.01));
+  }
+  o.push(...hairFront(f, name, s, hair, hairColor, headRu, headRv, variant));
   if (age === 'elder') {
     // Soft forehead line, flat stroke.
     o.push(f.line(`${name} forehead line`,
@@ -849,7 +1113,7 @@ export function personHero(options: PersonOptions = {}): HeroFn {
   return (d, cx, baseY, h, variant) => {
     const poses: PersonPose[] = ['standing', 'walking', 'reaching'];
     const pose = options.pose ?? poses[((variant % 3) + 3) % 3];
-    return drawPerson(d, cx, baseY, h, { ...options, pose });
+    return drawPerson(d, cx, baseY, h, { variant: options.pose ? 0 : variant, ...options, pose });
   };
 }
 
@@ -865,6 +1129,8 @@ export function drawPersonGroup(
   const n = Math.max(1, Math.min(8, Math.round(count) || 1));
   const hairs: PersonHair[] = ['short', 'braid', 'bun', 'curly', 'long', 'wavy', 'short', 'braid'];
   const outfits: PersonOutfit[] = ['shirt-pants', 'sari', 'dress', 'kurta', 'sari', 'shirt-pants', 'kurta', 'dress'];
+  const genders: PersonGender[] = ['male', 'female', 'female', 'male', 'female', 'male', 'male', 'female'];
+  const builds: PersonBuild[] = ['regular', 'slim', 'regular', 'broad', 'slim', 'broad', 'regular', 'slim'];
   const out: VectorPath[] = [];
   const spacing = 0.36 * h * (d.H / d.W);
   for (let i = 0; i < n; i++) {
@@ -876,7 +1142,11 @@ export function drawPersonGroup(
       outfit: options.outfit ?? outfits[i % outfits.length],
       hair: options.hair ?? hairs[i % hairs.length],
       footwear: options.footwear,
-      age: child ? 'child' : options.age,
+      gender: options.gender ?? genders[i % genders.length],
+      build: options.build ?? builds[i % builds.length],
+      variant: options.variant ?? i,
+      beard: options.beard ?? (i === 3),
+      age: child ? 'child' : options.age ?? (n >= 4 && i === 2 ? 'elder' : 'adult'),
       skinTone: options.skinTone ?? (i * 2 + 1) % SKIN_TONES.length,
       hairColor: options.hairColor ?? HAIR_COLORS[i % 4],
       topColor: options.topColor ?? palette.top,
@@ -898,16 +1168,20 @@ const has = (text: string, words: string[]) =>
   words.some((w) => new RegExp(`\\b${w}\\b`, 'i').test(text));
 
 export function personEmotionFromText(text: string): PersonEmotion {
-  if (has(text, ['afraid', 'fear', 'feared', 'frightened', 'scared', 'terrified', 'panic', 'dread', 'trembl\\w*'])) return 'afraid';
+  if (has(text, ['afraid', 'fear', 'fearful', 'feared', 'frightened', 'scared', 'terrified', 'panic', 'dread', 'trembl\\w*'])) return 'afraid';
   if (has(text, ['sad', 'sorrow', 'grief', 'cried', 'crying', 'tears', 'lonely', 'lost', 'poor', 'hunger', 'hungry', 'suffer\\w*', 'pain'])) return 'sad';
   if (has(text, ['hope', 'hoped', 'hopeful', 'dream', 'dreamed', 'wish', 'wished', 'tomorrow', 'dawn', 'light', 'believ\\w*'])) return 'hopeful';
-  if (has(text, ['happy', 'joy', 'laugh\\w*', 'smile[ds]?', 'celebrat\\w*', 'festival', 'won', 'success', 'free'])) return 'happy';
+  if (has(text, ['happy', 'joy', 'joyful', 'delight\\w*', 'laugh\\w*', 'smile[ds]?', 'celebrat\\w*', 'festival', 'won', 'success', 'free'])) return 'happy';
   return 'neutral';
 }
 
 export function personPoseFromText(text: string): PersonPose {
+  if (has(text, ['net', 'fisherman', 'fishing', 'cast', 'casting', 'threw'])) return 'casting-net';
+  if (has(text, ['saving', 'saved', 'save', 'coin\\w*', 'jar', 'piggy', 'deposit\\w*'])) return 'saving';
+  if (has(text, ['sat', 'sit\\w*', 'seated', 'bench', 'chair'])) return 'sitting';
+  if (has(text, ['wait\\w*', 'watch\\w* for', 'looking for', 'stood waiting'])) return 'waiting';
   if (has(text, ['walk\\w*', 'ran', 'run\\w*', 'journey', 'travel\\w*', 'went', 'came', 'return\\w*', 'march\\w*', 'road', 'path'])) return 'walking';
-  if (has(text, ['sat', 'sit\\w*', 'seated', 'rest\\w*', 'wait\\w*', 'bench', 'chair'])) return 'sitting';
+  if (has(text, ['rest\\w*'])) return 'waiting';
   if (has(text, ['reach\\w*', 'stretch\\w*', 'raised', 'lift\\w*', 'grab\\w*', 'climb\\w*'])) return 'reaching';
   if (has(text, ['held', 'hold\\w*', 'carr\\w*', 'basket', 'book', 'bundle', 'gather\\w*', 'picked'])) return 'holding';
   return 'standing';
@@ -924,8 +1198,9 @@ export function personFromText(text: string, overrides: PersonOptions = {}): Per
   for (let i = 0; i < t.length; i++) hash = (hash * 31 + t.charCodeAt(i)) >>> 0;
   const palette = CLOTHING_PALETTES[hash % CLOTHING_PALETTES.length];
   const female = has(t, ['woman', 'women', 'mother', 'grandmother', 'sister', 'wife', 'she', 'her', 'girl', 'daughter', 'widow', 'aunt']);
-  const male = has(t, ['man', 'men', 'father', 'grandfather', 'brother', 'husband', 'he', 'his', 'boy', 'son', 'farmer', 'worker', 'king', 'prince']);
-  const child = has(t, ['child', 'children', 'girl', 'boy', 'daughter', 'son', 'little', 'young']);
+  const male = has(t, ['man', 'men', 'father', 'grandfather', 'brother', 'husband', 'he', 'his', 'boy', 'son', 'farmer', 'worker', 'king', 'prince', 'fisherman']);
+  const adultRole = has(t, ['woman', 'women', 'mother', 'father', 'man', 'men', 'wife', 'husband', 'grandmother', 'grandfather', 'farmer', 'worker', 'fisherman', 'widow', 'aunt']);
+  const child = !adultRole && has(t, ['child', 'children', 'girl', 'boy', 'daughter', 'son', 'little', 'young']);
   const elder = has(t, ['old', 'elder', 'grandmother', 'grandfather', 'aged', 'wrinkl\\w*']);
   const village = has(t, ['village', 'field', 'river', 'harvest', 'crop', 'rice', 'earth', 'soil', 'hut', 'goat', 'cow']);
   const outfit: PersonOutfit = female
@@ -937,12 +1212,16 @@ export function personFromText(text: string, overrides: PersonOptions = {}): Per
   const prop: PersonProp = has(t, ['book', 'read\\w*', 'letter', 'school', 'stud\\w*']) ? 'book'
     : has(t, ['basket', 'harvest', 'gather\\w*', 'fruit', 'market']) ? 'basket'
     : has(t, ['bundle', 'cloth', 'carried', 'carry\\w*']) ? 'bundle' : 'none';
+  const pose = personPoseFromText(t);
   return {
-    pose: personPoseFromText(t),
+    pose,
     emotion: personEmotionFromText(t),
-    outfit,
+    outfit: pose === 'casting-net' && !female ? 'kurta' : outfit,
     hair,
-    footwear: village ? 'sandals' : 'shoes',
+    gender: female ? 'female' : male ? 'male' : 'neutral',
+    beard: elder && male && hash % 2 === 0,
+    variant: hash,
+    footwear: pose === 'casting-net' ? 'barefoot' : village ? 'sandals' : 'shoes',
     age: elder ? 'elder' : child ? 'child' : 'adult',
     skinTone: hash % SKIN_TONES.length,
     hairColor: elder ? '#c9c9c9' : HAIR_COLORS[hash % 4],
