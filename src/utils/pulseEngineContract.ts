@@ -19,6 +19,7 @@ import { analyzePulseScript, type PulseBrainPlan } from './pulseAdvancedDirector
 import { planAutonomousAudioMix, type AudioSegmentMix } from './audioEngineIntelligence';
 import { planAutonomousMotion, type MotionSegmentPlan } from './motionForgeIntelligence';
 import { planAutonomousCamera, type CameraSegmentPlan } from './cameraIntelligence';
+import { planAutonomousCaptions, type CaptionSegmentPlan } from './captionIntelligence';
 
 /**
  * PulseCut <-> engine communication contract (owner order, 2026-12-22):
@@ -163,6 +164,7 @@ export function planPulseEngineInstructions(
   const audioPlan = planAutonomousAudioMix(decisions, brain.segments);
   const motionPlan = planAutonomousMotion(decisions, brain.segments, decisions.map(d => particleFor(d)));
   const cameraPlan = planAutonomousCamera(decisions, brain.segments);
+  const captionPlan = planAutonomousCaptions(decisions, brain.segments);
   const instructions: PulseEngineInstruction[] = [];
   const add = (
     d: PulseSegmentDecision, engine: PulseEngineId,
@@ -248,9 +250,13 @@ export function planPulseEngineInstructions(
     }
 
     // --- always-on tracks: PulseCut instructs, engines execute ---
+    const caption = captionPlan.segments[d.index];
     add(d, 'caption-studio', 'track', 90, 'timed captions from narration window',
-      { caption: text }, 'captions follow Whisper/narration timing exactly',
-      ['never change narration timing']);
+      { caption: text, captionPlan: caption, autonomous: true }, 'captions follow Whisper/narration timing exactly',
+      ['never change narration timing',
+       'autonomous captions decided from pacing, language and emphasis inside the fixed window',
+       'reading-speed QC by chunking, never by retiming',
+       'manual caption style always wins']);
     // MotionForge: keyframes always; physics/particles sub-tasks only
     // when the script cues them, exactly as the separate engines were.
     const motion = motionPlan.segments[d.index];
@@ -374,6 +380,11 @@ export function validatePulseEnginePlan(plan: PulseEnginePlan): string[] {
       const c = ins.payload.camera as CameraSegmentPlan | undefined;
       if (!c || !Number.isFinite(c.toZoom)) problems.push(`${ins.id}: camera-motion missing decided camera plan`);
     }
+    if (ins.engine === 'caption-studio') {
+      if (!/never change narration timing/.test(ins.constraints.join(' '))) problems.push(`${ins.id}: caption-studio must never change narration timing`);
+      const c = ins.payload.captionPlan as CaptionSegmentPlan | undefined;
+      if (!c || !Number.isFinite(c.charsPerSecond)) problems.push(`${ins.id}: caption-studio missing decided caption plan`);
+    }
     if (ins.engine === 'chroma-craft' && !/autonomous/.test(ins.constraints.join(' '))) {
       problems.push(`${ins.id}: chroma-craft must carry the autonomous-grading constraint`);
     }
@@ -475,7 +486,9 @@ export const defaultPulseEngineExecutors: Record<PulseEngineId, PulseEngineExecu
   'caption-studio': (ins, ctx) => {
     const scene = ctx.scenes[ins.segmentIndex];
     const at = scene ? captionAtSceneTime(scene, 0) : undefined;
-    return at ? `caption frame at scene start: "${at.text.slice(0, 40)}"` : 'caption timing window locked to narration';
+const cap = ins.payload.captionPlan as CaptionSegmentPlan | undefined;
+    const head = cap ? `autonomous ${cap.style} captions, ${cap.chunks} chunk(s), ${cap.charsPerSecond} cps, emphasis ${cap.emphasisWords.join('/') || 'none'}; ` : '';
+    return head + (at ? `caption frame at scene start: "${at.text.slice(0, 40)}"` : 'caption timing window locked to narration');
   },
   'type-motion': ins => {
     const settings = normalizeTypeMotion(DEFAULT_TYPE_MOTION) ?? DEFAULT_TYPE_MOTION;
