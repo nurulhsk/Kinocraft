@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  assessPaletteHarmony, assessVectorForgeScene, planVectorForgeScene,
+  assessPaletteHarmony, assessVectorForgeScene, flattenVectorGraphic, isFlatVectorGraphic, planVectorForgeScene,
   repairSlotsForCaption, sceneSignature,
 } from './vectorForgeIntelligence';
 import { directPulseVectorScene } from './pulseVectorForgeProducer';
@@ -112,4 +112,15 @@ test('union planner capabilities still work under the intelligence layer', () =>
     });
     assert.ok(!qc.issues.some(i => /forbidden|budget/.test(i)), prompt + ': ' + qc.issues.join('; '));
   }
+});
+
+test('flat 2D only: produced scenes carry no gradient/shadow/glow volumetric shading', () => {
+  const scene = directPulseVectorScene({ caption: 'A farmer beside a house and a tree in the village', durationSec: 6 });
+  assert.ok(scene);
+  for (const g of [scene.background.production.graphic, ...scene.subjects.map(s => s.production.graphic)]) {
+    assert.ok(isFlatVectorGraphic(g), 'scene graphic must be flat solid colour');
+    assert.ok(g.paths.every(p => !/highlight|glint|shadow|glow/i.test(p.name)));
+  }
+  const shaded = generateOfflineVectorFromPrompt('a teal camera with gold lens').graphic;
+  assert.ok(isFlatVectorGraphic(flattenVectorGraphic(shaded)));
 });

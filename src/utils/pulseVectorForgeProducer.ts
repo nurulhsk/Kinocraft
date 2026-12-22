@@ -33,7 +33,7 @@ import {
   type VectorStagingVariant,
 } from './vectorPromptPlanner';
 import {
-  assessVectorForgeScene, planVectorForgeScene, repairSlotsForCaption,
+  assessVectorForgeScene, flattenVectorGraphic, isFlatVectorGraphic, planVectorForgeScene, repairSlotsForCaption,
   type CaptionSafeArea, type VectorForgePlan, type VectorForgeQc,
 } from './vectorForgeIntelligence';
 
@@ -86,6 +86,9 @@ export interface PulseVectorForgeRequest {
   captionSafeArea?: CaptionSafeArea;
   motifSubjects?: readonly string[];
   namedPartColors?: Readonly<Record<string, string>>;
+  /** Flat 2D only: solid colour, no gradients/shadows/volumetric shading.
+   * Defaults to true — Vector Forge never makes 3D-looking illustration. */
+  flatStyle?: boolean;
 }
 
 export interface PulseVectorForgeProduction {
@@ -363,7 +366,7 @@ export function pulseVectorForgeElements(
   baseZIndex: number,
 ): CanvasElement[] {
   const timing = production.direction.timing;
-  return production.manifest.map((entry, index) => {
+  return production.manifest.filter(entry => production.graphic.paths.some(path => entry.pathIds.includes(path.pathId ?? ''))).map((entry, index) => {
     const owned = production.graphic.paths.filter(path => entry.pathIds.includes(path.pathId ?? ''));
     const groups = (production.graphic.groups ?? []).filter(group => group.members.every(member => entry.pathIds.includes(member)));
     const ownedIndices = production.graphic.paths.flatMap((path, pathIndex) => entry.pathIds.includes(path.pathId ?? '') ? [pathIndex] : []);
@@ -727,6 +730,14 @@ export function directPulseVectorScene(request: PulseVectorForgeRequest): PulseV
       staging: effectiveStaging,
     });
   }
+  // Flat 2D guarantee (default): strip volumetric shading so the scene can
+  // never read as 3D / low-poly / pseudo-3D. Manual opt-out only.
+  if (request.flatStyle !== false) {
+    backgroundProduction = { ...backgroundProduction, graphic: flattenVectorGraphic(backgroundProduction.graphic) };
+    for (const subject of subjects) {
+      subject.production = { ...subject.production, graphic: flattenVectorGraphic(subject.production.graphic) };
+    }
+  }
   // Caption negative-space repair (opt-in) + self-QC against instruction.
   let qcRepairs: string[] = [];
   if (request.captionSafeArea && request.captionSafeArea !== 'none' && template === 'scene') {
@@ -747,6 +758,11 @@ export function directPulseVectorScene(request: PulseVectorForgeRequest): PulseV
     }),
     repairs: qcRepairs,
   };
+  if (request.flatStyle !== false
+    && ![backgroundProduction.graphic, ...subjects.map(s => s.production.graphic)].every(isFlatVectorGraphic)) {
+    qc.issues.push('non-flat shading remains (gradient/shadow/glow): would read as 3D');
+    qc.ok = false;
+  }
   const components = {
     ...(extractDate(caption) ? { date: extractDate(caption)! } : {}),
     ...(extractSource(caption) ? { source: extractSource(caption)! } : {}),

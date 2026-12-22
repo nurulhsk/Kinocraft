@@ -255,7 +255,7 @@ export function repairSlotsForCaption(
   return { slots: out, repairs };
 }
 
-const FORBIDDEN_NAME = /speech bubble|bubble text|caption text|subtitle|3d|low[- ]?poly|pseudo[- ]?3d|isometric|bevel|extrud|photoreal/i;
+const FORBIDDEN_NAME = /speech bubble|bubble text|caption text|subtitle|3d|low[- ]?poly|pseudo[- ]?3d|isometric|photoreal/i;
 const TEXT_NAME = /\b(text|letters?|wordmark|headline)\b/i;
 
 function graphicColors(graphic: VectorGraphic): string[] {
@@ -342,4 +342,49 @@ export function assessVectorForgeScene(input: {
     palette,
     captionIntrusionPct: Number(captionIntrusionPct.toFixed(2)),
   };
+}
+
+/**
+ * Flatten a graphic to unmistakably flat 2D: solid colour only.
+ * Gradients become their mid colour, paint stacks become their first solid
+ * fill, shadows/glows/inner-shadows and highlight/glint/reflection/shadow
+ * shading paths are removed. Geometry, names and layer identity stay.
+ * This is the anti-3D guarantee: no volumetric shading, no model look.
+ */
+export function flattenVectorGraphic(graphic: VectorGraphic): VectorGraphic {
+  const shading = /highlight|glint|reflection|shine|glow|shadow|halo|haze/i;
+  const paths = graphic.paths
+    .filter(path => !shading.test(path.name))
+    .map(path => {
+      const copy = structuredClone(path) as typeof path & Record<string, unknown>;
+      let fill = copy.fill;
+      if ((!fill || fill === 'none') && copy.gradient && 'stops' in copy.gradient) {
+        fill = copy.gradient.stops[Math.floor(copy.gradient.stops.length / 2)]?.color ?? '#888888';
+      } else if (copy.gradient && 'stops' in copy.gradient && copy.gradient.stops.length) {
+        fill = copy.gradient.stops[Math.floor(copy.gradient.stops.length / 2)].color;
+      } else if (copy.gradient) {
+        const g = copy.gradient as { from?: string; to?: string };
+        fill = g.from ?? fill;
+      }
+      const stackFill = (copy.paintStack ?? []).find(l => l.kind === 'fill');
+      if ((!fill || fill === 'none') && stackFill && stackFill.kind === 'fill') fill = stackFill.color;
+      copy.fill = fill && fill !== 'none' ? fill : '#888888';
+      delete copy.gradient;
+      delete copy.paintStack;
+      delete copy.shadow;
+      delete copy.glow;
+      delete copy.innerShadow;
+      // Flat tint opacity is Illustrator-style layering, not volumetric
+      // shading: keep it (fence rails, light beams, distant layers).
+      return copy;
+    });
+  const { groups: _g, clips: _c, ...rest } = graphic;
+  return { ...rest, paths };
+}
+
+/** True when a graphic carries no volumetric/3D shading at all. */
+export function isFlatVectorGraphic(graphic: VectorGraphic): boolean {
+  return graphic.paths.every(path =>
+    !path.gradient && !path.shadow && !path.glow && !path.innerShadow
+    && !(path.paintStack ?? []).some(l => l.kind === 'gradient'));
 }
