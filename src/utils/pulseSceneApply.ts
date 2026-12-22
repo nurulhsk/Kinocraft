@@ -21,7 +21,7 @@ import type { EvidenceSegmentPlan } from './evidenceIntelligence';
 import type { DocumentarySegmentPlan } from './documentaryIntelligence';
 import type { SceneTemplateSegmentPlan } from './sceneTemplateIntelligence';
 import { sentenceIllustrationElements } from './sentenceIllustration';
-import { qwenCameraMotion, qwenVisualHint, type QwenSceneDirection } from './qwenDirector';
+import { localCameraMotion, localVisualHint, type LocalSceneDirection } from './localDirector';
 
 /**
  * PulseCut scene application: the missing half of the engine contract.
@@ -279,7 +279,7 @@ function applyVectorForge(
   allCaptions?: readonly string[],
   manualCamera?: Scene['cameraMotion'],
   storyCameraScenes?: Set<number>,
-  qwenDirection?: QwenSceneDirection,
+  localDirection?: LocalSceneDirection,
 ): void {
   const subjects = stringList(ins.payload.subjects);
   // No detected subject (generic narration, unsupported named subject,
@@ -300,7 +300,7 @@ function applyVectorForge(
     && scene.backgroundType !== 'image' && !scene.backgroundImage) {
     const { family, elements, background, cameraMotion: storyCamera } = sentenceIllustrationElements(
       caption, ins.segmentIndex, prefix, 1, aspectRatio,
-      { captions: allCaptions, index: ins.segmentIndex, visualHint: qwenDirection ? qwenVisualHint(qwenDirection) : undefined },
+      { captions: allCaptions, index: ins.segmentIndex, visualHint: localDirection ? localVisualHint(localDirection) : undefined },
     );
     const taken = new Set(scene.elements.map(e => e.id));
     for (const el of elements) {
@@ -323,12 +323,12 @@ function applyVectorForge(
     // where the story direction earned it within budget. Locked scenes
     // get NO camera — never an alternating fallback move. A manual
     // camera authored by the user always wins.
-    // Qwen direction, when the user enabled it, chooses the camera;
+    // local model direction, when the user enabled it, chooses the camera;
     // the ~1/3 budget pass below still restrains it. Manual wins.
     scene.cameraMotion = manualCamera
-      ?? (qwenDirection ? qwenCameraMotion(qwenDirection.camera) : storyCamera);
+      ?? (localDirection ? localCameraMotion(localDirection.camera) : storyCamera);
     if (storyCamera && storyCameraScenes) storyCameraScenes.add(ins.segmentIndex);
-    if (qwenDirection) applied.push(`${tag}: qwen-director ${qwenDirection.intention}/${qwenDirection.emotion} "${qwenDirection.subject}" in ${qwenDirection.setting}, camera ${qwenDirection.camera}`);
+    if (localDirection) applied.push(`${tag}: local-director ${localDirection.intention}/${localDirection.emotion} "${localDirection.subject}" in ${localDirection.setting}, camera ${localDirection.camera}`);
     scene.backgroundType = 'solid';
     scene.backgroundColor = background;
     scene.backgroundGradient = undefined;
@@ -607,7 +607,7 @@ export function applyPulseEngineDecisions(
   scenes: Scene[],
   captions?: readonly string[],
   aspectRatio?: AspectRatio,
-  qwenDirection?: readonly QwenSceneDirection[] | null,
+  localDirection?: readonly LocalSceneDirection[] | null,
 ): PulseSceneApplyResult {
   const plan = planPulseEngineInstructions(captions ?? scenes.map(s => s.caption));
   const report = executePulseEnginePlan(plan, { scenes });
@@ -647,7 +647,7 @@ export function applyPulseEngineDecisions(
         applyCaption(scene, ins, applied, tag);
         break;
       case 'vector-forge':
-        applyVectorForge(scene, ins, caption, plan.decisions[ins.segmentIndex], applied, tag, aspectRatio, captions ?? scenes.map(s2 => s2.caption), manualCameras[ins.segmentIndex], storyCameraScenes, qwenDirection?.[ins.segmentIndex]);
+        applyVectorForge(scene, ins, caption, plan.decisions[ins.segmentIndex], applied, tag, aspectRatio, captions ?? scenes.map(s2 => s2.caption), manualCameras[ins.segmentIndex], storyCameraScenes, localDirection?.[ins.segmentIndex]);
         break;
       case 'evidence':
         evidenceElement(scene, ins, applied, tag);
@@ -697,7 +697,7 @@ export function applyPulseEngineDecisions(
     captions?.[segmentIndex] ?? scene.caption,
     plan.decisions[segmentIndex], applied,
     `scene ${segmentIndex + 1} (${scene.id})`, aspectRatio,
-    captions ?? scenes.map(s2 => s2.caption), manualCameras[segmentIndex], storyCameraScenes, qwenDirection?.[segmentIndex]);
+    captions ?? scenes.map(s2 => s2.caption), manualCameras[segmentIndex], storyCameraScenes, localDirection?.[segmentIndex]);
   });
 
   // Camera budget across the whole video (owner 2026-12-22): at most

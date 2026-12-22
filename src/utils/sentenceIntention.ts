@@ -17,7 +17,7 @@ export type Intention =
 export interface IntentionContext {
   captions?: readonly string[];
   index?: number;
-  /** Optional Qwen director subject/setting/style hint for hero matching. */
+  /** Optional Local director subject/setting/style hint for hero matching. */
   visualHint?: string;
 }
 

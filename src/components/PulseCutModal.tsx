@@ -1,5 +1,6 @@
 import { executePulsePlan } from '../utils/pulseExecution';
-import { qwenDirectorEnabled, runQwenDirector, setQwenDirectorEnabled } from '../utils/qwenDirectorClient';
+import { localDirectorEnabled, runLocalDirector, setLocalDirectorEnabled } from '../utils/localDirectorClient';
+import { LOCAL_MODEL_NAME, LOCAL_MODEL_SIZE_MB } from '../utils/localDirector';
 import {buildNarratedProcessScene,readProcessCues,type ProcessCue} from '../utils/editorialProcess';
 import { assertGeneratedScenes, readBoundedImage } from '../utils/pulseGenerationSafety';
 import { readPulsePreferences, enablePulsePreferences, resetPulsePreferences } from '../utils/pulsePreferences';
@@ -193,10 +194,10 @@ export function PulseCutModal({
   const [autoMusic,setAutoMusic]=useState(false);
   const [useVaultDiscovery,setUseVaultDiscovery]=useState(false);
   const [vaultStatus,setVaultStatus]=useState('');
-  // Optional Qwen 0.5B local director: OFF by default, model downloads
+  // Optional local model local director: OFF by default, model downloads
   // only when enabled + building; toggle off deletes the model cache.
-  const [useQwen,setUseQwen]=useState(()=>qwenDirectorEnabled());
-  const [qwenStatus,setQwenStatus]=useState('');
+  const [useLocalDirector,setUseLocalDirector]=useState(()=>localDirectorEnabled());
+  const [localDirectorStatus,setLocalDirectorStatus]=useState('');
   const [generating,setGenerating]=useState(false);
   const generationJob=useRef<AbortController|null>(null);
   useEffect(()=>{if(!isOpen){generationJob.current?.abort();generationJob.current=null;setGenerating(false);setVaultStatus('');}return()=>{generationJob.current?.abort();generationJob.current=null;};},[isOpen]);
@@ -685,20 +686,20 @@ export function PulseCutModal({
       setVaultStatus(discovered.length?`${discovered.length} assets found and saved. Review licenses before publishing.`:'No suitable assets found; continuing with local graphics.');
     }
     check();
-    let qwenDirection=null;
-    if(useQwen&&!processScene){
+    let localDirection=null;
+    if(useLocalDirector&&!processScene){
       const captions=scenes.map(scene=>scene.caption);
-      setQwenStatus('Qwen director starting…');
-      const result=await runQwenDirector(captions,setQwenStatus);
+      setLocalDirectorStatus('Local director starting…');
+      const result=await runLocalDirector(captions,setLocalDirectorStatus);
       check();
-      qwenDirection=result.direction;
-      setQwenStatus(result.status);
+      localDirection=result.direction;
+      setLocalDirectorStatus(result.status);
     }
     if (processScene) {
       // Main's offline process diagram is already audio-timed via captionRows; director execution must not retime it.
       assertGeneratedScenes(scenes,profile.durationSec,[]);
     } else {
-      const execution=executePulsePlan([scenes,[...discovered,...customLibraryAssets,...getBuiltInAssetCatalog()],generationAnalysis.beats,generationAnalysis.pauses,ratio,subtitleCues,readPulsePreferences()],enableAutoFoley,qwenDirection);
+      const execution=executePulsePlan([scenes,[...discovered,...customLibraryAssets,...getBuiltInAssetCatalog()],generationAnalysis.beats,generationAnalysis.pauses,ratio,subtitleCues,readPulsePreferences()],enableAutoFoley,localDirection);
       scenes=execution.scenes;
       assertGeneratedScenes(scenes,profile.durationSec,subtitleCues);
       check();
@@ -1308,12 +1309,12 @@ export function PulseCutModal({
               <span>Automatic sound effects</span>
             </label>
             <label className="inline-flex items-center gap-2 text-xs text-[#CBD5E1]"><input type="checkbox" checked={autoMusic} onChange={e=>setAutoMusic(e.target.checked)}/> Auto music (if no track selected)</label>
-            <label className="inline-flex items-center gap-2 text-xs text-[#CBD5E1]"><input type="checkbox" checked={useQwen} onChange={e=>{const on=e.target.checked;setUseQwen(on);void setQwenDirectorEnabled(on).then(()=>setQwenStatus(on?'Qwen 0.5B director on. First build downloads ~483 MB, then it runs on this device.':'Qwen director off and model removed. Rule-based direction only.'));}}/> Qwen 0.5B local director (optional, ~483 MB download, on-device)</label>
+            <label className="inline-flex items-center gap-2 text-xs text-[#CBD5E1]"><input type="checkbox" checked={useLocalDirector} onChange={e=>{const on=e.target.checked;setUseLocalDirector(on);void setLocalDirectorEnabled(on).then(()=>setLocalDirectorStatus(on?`${LOCAL_MODEL_NAME} director on. First build downloads ~${LOCAL_MODEL_SIZE_MB} MB, then it runs on this device.`:'Local director off and model removed. Rule-based direction only.'));}}/> {LOCAL_MODEL_NAME} local director (optional, ~{LOCAL_MODEL_SIZE_MB} MB download, on-device)</label>
             <label className="inline-flex items-center gap-2 text-xs text-[#CBD5E1]"><input type="checkbox" checked={adaptive} onChange={e=>{if(enablePulsePreferences(e.target.checked))setAdaptive(e.target.checked);else setErrorMsg("Local preferences could not be saved.");}}/> Learn entrance preferences</label>
             <button type="button" className="text-xs text-[#CBD5E1]" onClick={()=>{if(!resetPulsePreferences())setErrorMsg("Local preferences could not be reset.");else setErrorMsg(null);}}>Reset learned preferences</button>
           </fieldset>
         {vaultStatus&&<p role="status" className="px-5 py-2 text-xs text-amber-300">{vaultStatus}</p>}
-        {qwenStatus&&<p role="status" className="px-5 py-2 text-xs text-amber-300">{qwenStatus}</p>}
+        {localDirectorStatus&&<p role="status" className="px-5 py-2 text-xs text-amber-300">{localDirectorStatus}</p>}
         {generating&&<p role="status" className="px-5 py-2 text-xs text-[#CBD5E1]">Building scenes. Existing timeline remains unchanged until generation succeeds.</p>}
         {errorMsg && <div role="alert" className="px-5 py-2 text-xs text-[#CBD5E1]">{errorMsg}</div>}
         </div>
