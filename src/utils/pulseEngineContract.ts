@@ -21,6 +21,7 @@ import { planAutonomousMotion, type MotionSegmentPlan } from './motionForgeIntel
 import { planAutonomousCamera, type CameraSegmentPlan } from './cameraIntelligence';
 import { planAutonomousCaptions, type CaptionSegmentPlan } from './captionIntelligence';
 import { planAutonomousType, type TypeSegmentPlan } from './typeIntelligence';
+import { planAutonomousEvidence, type EvidenceSegmentPlan } from './evidenceIntelligence';
 
 /**
  * PulseCut <-> engine communication contract (owner order, 2026-12-22):
@@ -167,6 +168,7 @@ export function planPulseEngineInstructions(
   const cameraPlan = planAutonomousCamera(decisions, brain.segments);
   const captionPlan = planAutonomousCaptions(decisions, brain.segments);
   const typePlan = planAutonomousType(decisions, brain.segments);
+  const evidencePlan = planAutonomousEvidence(decisions, brain.segments);
   const instructions: PulseEngineInstruction[] = [];
   const add = (
     d: PulseSegmentDecision, engine: PulseEngineId,
@@ -211,14 +213,17 @@ export function planPulseEngineInstructions(
             constraints: [FLAT, NO_TEXT_IN_ART] },
         ]);
     } else if (primary === 'evidence') {
-      const literal = ['only numbers/places literally in the narration', 'no invented data'];
+      const literal = ['only numbers/places literally in the narration', 'no invented data',
+        'autonomous evidence decided from literal narration values only',
+        'honest axis: zero baseline for bars, truncation labelled'];
+      const evidence = evidencePlan.segments[d.index];
       add(d, 'evidence', 'primary', 100,
         evidenceSubModule === 'data-motion' ? 'visualise narrated statistic' : 'visualise narrated geography',
-        { caption: text, template: d.template, subModule: evidenceSubModule },
+        { caption: text, template: d.template, subModule: evidenceSubModule, evidencePlan: evidence, autonomous: true },
         `${d.rhetoric} line: evidence visual, never invented data`, literal, [], [
           { id: evidenceSubModule,
             intent: evidenceSubModule === 'data-motion' ? 'visualise narrated statistic' : 'visualise narrated geography',
-            payload: { caption: text, template: d.template }, constraints: literal },
+            payload: { caption: text, template: d.template, evidencePlan: evidence }, constraints: literal },
         ]);
     } else if (primary === 'type-motion') {
       const type = typePlan.segments[d.index];
@@ -394,6 +399,10 @@ export function validatePulseEnginePlan(plan: PulseEnginePlan): string[] {
       if (!/never burned into illustration/.test(ins.constraints.join(' '))) problems.push(`${ins.id}: type-motion must stay out of illustration`);
       const t = ins.payload.typePlan as TypeSegmentPlan | undefined;
       if (!t || !Number.isFinite(t.durationMs)) problems.push(`${ins.id}: type-motion missing decided type plan`);
+    }
+    if (ins.engine === 'evidence') {
+      const e = ins.payload.evidencePlan as EvidenceSegmentPlan | undefined;
+      if (!e) problems.push(`${ins.id}: evidence missing decided evidence plan`);
     }
     if (ins.engine === 'chroma-craft' && !/autonomous/.test(ins.constraints.join(' '))) {
       problems.push(`${ins.id}: chroma-craft must carry the autonomous-grading constraint`);
