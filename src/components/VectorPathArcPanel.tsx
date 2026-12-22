@@ -1,3 +1,4 @@
+import {MAX_VECTOR_PATHS} from '../utils/vectorLimits';
 import {isVectorClipLinked,replaceUnlinkedVectorPath} from '../utils/vectorClip';
 import {useState} from 'react';
 import {pathData,validateVectorGraphic,type VectorGraphic,type VectorPath} from '../utils/vectorForge';
@@ -51,7 +52,7 @@ export function VectorPathArcPanel({graphic,index,onApply}:{graphic:VectorGraphi
         pieces=[result.path];cuts=[result.start,result.end];status=`Keep ${Number(first)}%–${Number(last)}% of the path.`;
       }else{
         if(!divide.trim())throw new Error('Enter a divide percentage.');
-        if(graphic.paths.length>=40)throw new Error('Divide would exceed the drawing’s 40-path limit.');
+        if(graphic.paths.length>=MAX_VECTOR_PATHS)throw new Error(`Divide would exceed the drawing’s ${MAX_VECTOR_PATHS}-path limit.`);
         const result=splitVectorPathAtArc(path,{fraction:Number(divide)/100});
         pieces=result.pieces;cuts=[result.location];status=`Two editable paths divided at ${Number(divide)}%.`;
       }

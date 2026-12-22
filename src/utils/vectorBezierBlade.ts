@@ -1,3 +1,4 @@
+import {MAX_VECTOR_PATHS} from './vectorLimits';
 import {replaceVectorKnifePieces,vectorKnifeTargetRestriction} from './vectorKnifeReplacement';
 import {extractVectorSegmentInterval} from './vectorArcPathSplit';
 import {validateVectorGraphic,type VectorGraphic,type VectorNode,type VectorPath} from './vectorForge';
@@ -156,7 +157,7 @@ export function splitOpenVectorBezierWithBlade(graphic:VectorGraphic,index:numbe
   const hits=scan(source,blade);
   const crossings=hits.filter(h=>h.kind==='crossing');
   if(!crossings.length)return {graphic,pieceIndices:[],hits};
-  if(graphic.paths.length+crossings.length>40)throw new Error('Blade cuts would exceed the drawing’s 40-path limit.');
+  if(graphic.paths.length+crossings.length>MAX_VECTOR_PATHS)throw new Error(`Blade cuts would exceed the drawing’s ${MAX_VECTOR_PATHS}-path limit.`);
   const result:VectorNode[][]=[];
   let current:VectorNode[]=[];
   const nodes=source.nodes;

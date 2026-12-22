@@ -1,3 +1,4 @@
+import {MAX_VECTOR_PATHS} from './vectorLimits';
 import {vectorSvgGroupPathId} from './vectorSvgGroups';
 import {isVectorNativeClipSourceId} from './vectorClip';
 import {validateVectorPaintStack,vectorPaintStackSvg,type VectorPaintEntry} from './vectorPaintStack';
@@ -62,7 +63,7 @@ export function unpackNativeSvgClipStacks(source:string){
  while(rest.includes(marker)){
   const at=rest.indexOf(marker), start=rest.lastIndexOf('<g',at);
   const end=rest.indexOf('"',at+marker.length);
-  if(start<0||end<0||end-at>MAX_PAYLOAD+marker.length||descriptors.size>=40)return fail('Invalid native SVG paint stack.');
+  if(start<0||end<0||end-at>MAX_PAYLOAD+marker.length||descriptors.size>=MAX_VECTOR_PATHS)return fail('Invalid native SVG paint stack.');
   let p:NativeClipStack;
   try{p=stackData(JSON.parse(decodeURIComponent(rest.slice(at+marker.length,end))));}
   catch{return fail('Invalid native SVG paint metadata.');}

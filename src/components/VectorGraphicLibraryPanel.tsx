@@ -5,12 +5,13 @@ import {downloadKinoVectorDocument} from '../utils/vectorForgeDocument';
 import {validateVectorGraphic,vectorDataUrl,type VectorGraphic} from '../utils/vectorForge';
 import {
   copySavedVectorGraphic,filterSavedVectorGraphics,listSavedVectorGraphics,listVectorLibraryCategories,MAX_VECTOR_CATEGORY_CHARS,MAX_VECTOR_LIBRARY_ITEMS,removeSavedVectorGraphic,
-  renameSavedVectorGraphic,saveVectorGraphic,setSavedVectorCategory,VECTOR_GRAPHIC_LIBRARY_KEY,type SavedVectorGraphic,
+  renameSavedVectorGraphic,saveVectorGraphic,setSavedVectorCategory,updateSavedVectorGraphic,VECTOR_GRAPHIC_LIBRARY_KEY,type SavedVectorGraphic,
 } from '../utils/vectorGraphicLibrary';
 
 const button='rounded-md border border-white/20 px-2 py-1.5 text-xs hover:bg-white/10 disabled:opacity-40';
 const input='rounded-md border border-white/20 bg-[#12151c] px-2 py-1.5 text-xs';
-type Pending={kind:'open'|'rename'|'remove'|'place'|'category';id:string};
+type Pending={kind:'open'|'rename'|'remove'|'place'|'category';id:string}
+  | {kind:'update';id:string;saved:SavedVectorGraphic;draft:VectorGraphic};
 
 export function VectorGraphicLibraryPanel({graphic,onOpen,onPlace,disabled=false}:{
   graphic?:VectorGraphic;
@@ -136,12 +137,20 @@ export function VectorGraphicLibraryPanel({graphic,onOpen,onPlace,disabled=false
           {pending?.id!==item.id?<div className="flex flex-wrap gap-1.5">
             <button type="button" className={button} disabled={disabled} onClick={()=>graphic?setPending({kind:'open',id:item.id}):openSaved(item)}>Open editable copy</button>
             {graphic&&<button type="button" className={button} disabled={disabled} onClick={()=>beginPlace(item)}>Place copy</button>}
+            {graphic&&<button type="button" className={button} disabled={disabled||!ready} onClick={()=>{
+              setStatus('');setError('');setPending({kind:'update',id:item.id,saved:item,draft:graphic});
+            }}>Update saved copy</button>}
             <button type="button" className={button} disabled={disabled} onClick={()=>exportSaved(item.id)}>Download editable file</button>
             <button type="button" className={button} disabled={disabled} onClick={()=>{setCategoryDraft(item.category??'');setPending({kind:'category',id:item.id});}}>Set category</button>
             <button type="button" className={button} disabled={disabled} onClick={()=>{setName(item.graphic.title);setPending({kind:'rename',id:item.id});}}>Rename</button>
             <button type="button" className={button} disabled={disabled} onClick={()=>setPending({kind:'remove',id:item.id})}>Remove</button>
           </div>:<div className="flex flex-wrap items-center gap-1.5">
-            {pending.kind==='category'?<>
+            {pending.kind==='update'?<>
+              <p className="basis-full text-xs">Replace the saved artwork in <strong>{pending.saved.graphic.title}</strong> with the open drawing <strong>{pending.draft.title}</strong>? Its saved name and category stay the same. The previous saved artwork will be replaced.</p>
+              {graphic!==pending.draft&&<p role="status" className="basis-full text-xs">The open drawing changed. Cancel and review it again.</p>}
+              <button type="button" className={button} disabled={disabled||graphic!==pending.draft}
+                onClick={()=>{if(graphic===pending.draft)run(()=>updateSavedVectorGraphic(window.localStorage,pending.saved,pending.draft),'Saved copy is up to date. The open drawing is unchanged.');}}>Confirm update saved copy</button>
+            </>:pending.kind==='category'?<>
               <label className="text-xs">Category name <input aria-label="Category name" className={input} maxLength={MAX_VECTOR_CATEGORY_CHARS}
                 value={categoryDraft} onChange={event=>setCategoryDraft(event.target.value)}/></label>
               <button type="button" className={button} disabled={disabled} onClick={()=>run(()=>{

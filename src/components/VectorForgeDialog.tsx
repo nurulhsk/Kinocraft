@@ -1,3 +1,5 @@
+import {MAX_VECTOR_PATHS} from '../utils/vectorLimits';
+import {generateOfflineVectorFromPrompt} from '../utils/vectorPromptPlanner';
 import {VectorCanvasBackdropControls} from './VectorCanvasBackdropControls';
 import {vectorCanvasBackdropFill,DEFAULT_VECTOR_CUSTOM_BACKDROP,type VectorCanvasBackdrop} from '../utils/vectorCanvasBackdrop';
 import {useVectorCanvasPick} from './useVectorCanvasPick';
@@ -115,6 +117,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
   const request=useRef<AbortController|null>(null);
   const drag=useRef<(Marker&{pointerId:number;screenX:number;screenY:number})|null>(null);
   const [prompt,setPrompt]=useState('');
+  const [generationEngine,setGenerationEngine]=useState<'offline'|'local-model'>('offline');
   const [designBrief,setDesignBrief]=useState(DEFAULT_VECTOR_DESIGN_BRIEF);
   const [treatment,setTreatment]=useState<VectorTreatment>('clean');
   const [compare,setCompare]=useState(false);
@@ -351,6 +354,17 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
   async function generate(event:FormEvent, revise=false){
     event.preventDefault();
     if(request.current||svgPending||(revise&&(!graphic||!pathEditable||!path||newPath||path.contours||relatedClip)))return;
+    if(!revise&&generationEngine==='offline'){
+      clearComparison();
+      setError('');
+      try {
+        const result=generateOfflineVectorFromPrompt(prompt);
+        openCopy(result.graphic);
+      }catch(e){
+        setError(e instanceof Error?e.message:'Could not interpret the offline illustration prompt.');
+      }
+      return;
+    }
     try{sessionStorage.setItem('kinocraft_vector_model',model.trim());}catch{/* Optional preference. */}
     if(compare&&!revise){
       const slots=vectorComparisonSlots<VectorGraphic>(treatment);
@@ -386,7 +400,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
   }
   function startPath(){
     setCanvasTool('edit');viewport.setHand(false);
-    if((graphic?.paths.length??0)>=40)return;
+    if((graphic?.paths.length??0)>=MAX_VECTOR_PATHS)return;
     const next:VectorPath={name:'Drawn path '+((graphic?.paths.length??0)+1),nodes:[],closed:false,fill:'none',stroke:'#66e0c2',width:8};
     beginGesture('pen');setSelected(graphic?.paths.length??0);setActiveNode(0);setNewPath(true);
     setGraphic(g=>g?{...g,paths:[...g.paths,next]}:{title:'Original vector',paths:[next]});
@@ -460,13 +474,13 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
     setCanvasTool(tool);
   }
   const shape=useVectorDragShape({
-    mode: !busy&&!svgPending&&(graphic?.paths.length??0)<40?shapeMode:null,
+    mode: !busy&&!svgPending&&(graphic?.paths.length??0)<MAX_VECTOR_PATHS?shapeMode:null,
     snapStart:(p,event)=>{const [x,y]=snapPoint([p.x,p.y],event.altKey);return {x,y};},
     onAdd:added=>{
       setJoinChoice('');
       dispatch({type:'update',apply:old=>{
         const path=old.graphic?.paths.length??0;
-        if(path>=40)return old;
+        if(path>=MAX_VECTOR_PATHS)return old;
         const graphic=old.graphic?{...old.graphic,paths:[...old.graphic.paths,added]}:{title:'New vector graphic',paths:[added]};
         return {graphic:prepareArtworkEdit(old.graphic,graphic),selection:{path,node:0,contour:0}};
       }});
@@ -495,13 +509,13 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
     onSelect:ids=>{if(graphic)setMarqueeSelection({source:graphic,ids});},
   });
   const pencil=useVectorPencil({
-    enabled:pencilTool&&!busy&&!svgPending&&(graphic?.paths.length??0)<40,
+    enabled:pencilTool&&!busy&&!svgPending&&(graphic?.paths.length??0)<MAX_VECTOR_PATHS,
     onExit:()=>setCanvasTool('edit'),
     onAdd:added=>{
       setJoinChoice('');
       dispatch({type:'update',apply:old=>{
         const path=old.graphic?.paths.length??0;
-        if(path>=40)return old;
+        if(path>=MAX_VECTOR_PATHS)return old;
         const graphic=old.graphic?{...old.graphic,paths:[...old.graphic.paths,added]}:{title:'New vector graphic',paths:[added]};
         return {graphic,selection:{path,node:0,contour:0}};
       }});
@@ -743,15 +757,20 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
       </div>
       <div className="space-y-3">
         <form className="space-y-2" onSubmit={e=>void generate(e)}>
-          <p className="text-xs text-white/65">Local generation is a preview and requires an installed Ollama model. Nothing is sent to a cloud API.</p>
-          <label className="block text-sm">Describe the graphic<textarea value={prompt} maxLength={3000} required onChange={e=>setPrompt(e.target.value)} className={field} rows={3} placeholder="A tall blue tank with a domed top, a narrow base, and two copper outlets"/></label>
+          <label className="block text-sm">Generation engine<select className={field} value={generationEngine} disabled={busy} onChange={e=>setGenerationEngine(e.target.value as 'offline'|'local-model')}>
+            <option value="offline">Offline procedural planner (no model)</option>
+            <option value="local-model">Optional installed local model</option>
+          </select></label>
+          <p className="text-xs text-white/65">{generationEngine==='offline'?'Offline preview supports six object families, accent colors and two-object spatial instructions and up to four supported grouped objects within the current path limit. Unsupported prompts are rejected without replacing the drawing.':'Local model generation requires an installed Ollama model. Nothing is sent to a cloud API.'}</p>
+          <label className="block text-sm">Describe the graphic<textarea value={prompt} maxLength={3000} required onChange={e=>setPrompt(e.target.value)} className={field} rows={3} placeholder={generationEngine==='offline'?'A polished teal camera':'A tall blue tank with a domed top, a narrow base, and two copper outlets'}/></label>
+          {generationEngine==='local-model'&&<>
           <label className="block text-sm">Installed local Ollama model<input value={model} maxLength={120} required onChange={e=>setModel(e.target.value)} className={field} placeholder="Enter the model name"/></label>
           <VectorForgeBriefControls value={designBrief} onChange={setDesignBrief} disabled={busy} referenceColors={vectorGenerationReferenceColors(graphic)}/>
           <label className="block text-sm">Drawing treatment<select className={field} value={treatment} disabled={busy} onChange={e=>setTreatment(e.target.value as VectorTreatment)}>
             {Object.entries(VECTOR_TREATMENTS).map(([key,style])=><option key={key} value={key}>{style.label}</option>)}
           </select></label>
-          <label className="block text-sm"><input type="checkbox" checked={compare} onChange={e=>setCompare(e.target.checked)} disabled={busy}/> Compare two styles</label>
-          <button className={button} disabled={busy||svgPending} type="submit">{busy?'Drawing…':compare?'Draw two alternatives':'Generate vector'}</button>
+          <label className="block text-sm"><input type="checkbox" checked={compare} onChange={e=>setCompare(e.target.checked)} disabled={busy}/> Compare two styles</label></>}
+          <button className={button} disabled={busy||svgPending} type="submit">{busy?'Drawing…':generationEngine==='local-model'&&compare?'Draw two alternatives':'Generate vector'}</button>
           {busy&&<button className={button} type="button" onClick={()=>cancelGeneration()}>Cancel drawing</button>}
           <p aria-live="polite" aria-atomic="true" className="text-xs text-white/75">{draftStep}</p>
           {error&&<p role="alert" className="text-sm text-red-300">{error}</p>}
@@ -779,21 +798,21 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
           <button className={button} type="button" onClick={()=>{cancelGeneration();clearComparison();}}>Keep current drawing</button>
         </section>}
         <fieldset disabled={busy||svgPending} className="space-y-2 border-t border-white/15 pt-3">
-          {newPath?<div className="flex flex-wrap gap-2"><button className={button} disabled={!path||path.nodes.length<2} onClick={pen.finish}>Finish path</button><button className={button} disabled={!path?.nodes.length&&!pen.preview} onClick={pen.undo}>Undo point</button><button className={button} onClick={pen.cancel}>Cancel path</button></div>:<button className={button} disabled={(graphic?.paths.length??0)>=40} onClick={startPath}>Draw new path</button>}
+          {newPath?<div className="flex flex-wrap gap-2"><button className={button} disabled={!path||path.nodes.length<2} onClick={pen.finish}>Finish path</button><button className={button} disabled={!path?.nodes.length&&!pen.preview} onClick={pen.undo}>Undo point</button><button className={button} onClick={pen.cancel}>Cancel path</button></div>:<button className={button} disabled={(graphic?.paths.length??0)>=MAX_VECTOR_PATHS} onClick={startPath}>Draw new path</button>}
           {!newPath&&path&&<div className="flex flex-wrap gap-2">
             <button className={button} type="button" aria-pressed={transformTool} disabled={!directTransform.bounds}
               onClick={()=>chooseCanvasTool('transform')}>Rotate or scale on canvas</button>
             <button className={button} type="button" aria-pressed={activeCanvasTool==='move'} disabled={!canvasEditable} onClick={()=>chooseCanvasTool('move')}>Move selected path on canvas</button>
           </div>}
           {!newPath&&<div className="flex flex-wrap gap-2">
-            <button type="button" className={button} aria-pressed={shapeMode==='rectangle'} disabled={(graphic?.paths.length??0)>=40} onClick={()=>chooseCanvasTool('rectangle')}>Draw rectangle on canvas</button>
-            <button type="button" className={button} aria-pressed={shapeMode==='ellipse'} disabled={(graphic?.paths.length??0)>=40} onClick={()=>chooseCanvasTool('ellipse')}>Draw ellipse on canvas</button>
+            <button type="button" className={button} aria-pressed={shapeMode==='rectangle'} disabled={(graphic?.paths.length??0)>=MAX_VECTOR_PATHS} onClick={()=>chooseCanvasTool('rectangle')}>Draw rectangle on canvas</button>
+            <button type="button" className={button} aria-pressed={shapeMode==='ellipse'} disabled={(graphic?.paths.length??0)>=MAX_VECTOR_PATHS} onClick={()=>chooseCanvasTool('ellipse')}>Draw ellipse on canvas</button>
           </div>}
           {!newPath&&path&&<button type="button" className={button} aria-pressed={lassoTool} disabled={!canvasEditable}
             onClick={()=>chooseCanvasTool('anchorLasso')}>Lasso anchors</button>}
-          {!newPath&&<button type="button" className={button} aria-pressed={pencilTool} disabled={(graphic?.paths.length??0)>=40}
+          {!newPath&&<button type="button" className={button} aria-pressed={pencilTool} disabled={(graphic?.paths.length??0)>=MAX_VECTOR_PATHS}
             onClick={()=>chooseCanvasTool('pencil')}>Draw freehand with Pencil</button>}
-          {!newPath&&<VectorPrimitivePanel disabled={busy||svgPending||(graphic?.paths.length??0)>=40} onAdd={added=>{
+          {!newPath&&<VectorPrimitivePanel disabled={busy||svgPending||(graphic?.paths.length??0)>=MAX_VECTOR_PATHS} onAdd={added=>{
             setGraphic(g=>g?{...g,paths:[...g.paths,added]}:{title:'New vector graphic',paths:[added]});
             setSelected(graphic?.paths.length??0);setActiveNode(0);setJoinChoice('');
           }}/>}
@@ -949,7 +968,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
               <summary className="cursor-pointer">Offset flat outline</summary>
               <label className="block mt-2">Outline offset <input type="number" className={field} value={offsetDistance} onChange={e=>setOffsetDistance(e.target.value)}/></label>
               <p className="text-xs text-white/65 my-2">Positive expands; negative insets. The original is kept.</p>
-              <button type="button" className={button} disabled={!offsetDistance.trim()||graphic.paths.length>=40} onClick={()=>pathAction(()=>{
+              <button type="button" className={button} disabled={!offsetDistance.trim()||graphic.paths.length>=MAX_VECTOR_PATHS} onClick={()=>pathAction(()=>{
                 const nodes=offsetVectorPolygon(path.nodes,Number(offsetDistance),{join:'miter',miterLimit:4});
                 const next={...path,name:(path.name+' · offset').slice(0,100),nodes};
                 validateVectorGraphic({...graphic,paths:[...graphic.paths,next]});
@@ -973,8 +992,9 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
           </>}
         </fieldset>
         <div className="space-y-2 border-t border-white/15 pt-3">
-          <label className="block text-sm">Open editable SVG<input aria-label="Open editable SVG" type="file" accept=".svg,image/svg+xml" disabled={busy||svgPending} className={field}
+          <label className="block text-sm">Open editable SVG<input aria-label="Open editable SVG" aria-describedby="forge-svg-curve-help" type="file" accept=".svg,image/svg+xml" disabled={busy||svgPending} className={field}
             onChange={event=>{const file=event.currentTarget.files?.[0];event.currentTarget.value='';if(file)void openSvg(file);}}/></label>
+          <p id="forge-svg-curve-help" className="text-xs text-white/65">SVG arcs and rounded rectangles become editable cubic approximations. Rounded rectangle radii must use absolute units.</p>
           <VectorForgePngTracePanel onOpen={openCopy} disabled={busy||svgPending||newPath}/>
           <VectorForgeRecoveryPanel recovery={recovery} onRestore={openCopy} disabled={busy||svgPending||newPath}/>
           <VectorGraphicLibraryPanel graphic={graphic} onOpen={openCopy} disabled={busy||svgPending||newPath||!!history.state.pending}
@@ -1000,3 +1020,4 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
     </div>
   </dialog>;
 }
+

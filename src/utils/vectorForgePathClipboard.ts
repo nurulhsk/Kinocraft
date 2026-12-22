@@ -1,3 +1,4 @@
+import {MAX_VECTOR_PATHS} from './vectorLimits';
 import {validateVectorClips,type VectorClip} from './vectorClip';
 import type {VectorGraphic,VectorPath} from './vectorForge';
 import {createKinoVectorDocument} from './vectorForgeDocument';
@@ -6,7 +7,7 @@ export const VECTOR_PATH_CLIPBOARD_FORMAT='kinocraft.vector-forge-paths';
 export const VECTOR_PATH_CLIPBOARD_VERSION=1;
 export const VECTOR_PATH_CLIPBOARD_MAX_BYTES=256*1024;
 export const VECTOR_PATH_CLIPBOARD_MAX_PATHS=20;
-const MAX_DRAWING_PATHS=40;
+const MAX_DRAWING_PATHS=MAX_VECTOR_PATHS;
 export type VectorPathClipboardFragment={
  format:typeof VECTOR_PATH_CLIPBOARD_FORMAT;version:typeof VECTOR_PATH_CLIPBOARD_VERSION;paths:VectorPath[];clips?:VectorClip[];
 };
@@ -57,7 +58,7 @@ export function appendVectorPathClipboard(current:VectorGraphic|undefined,text:s
  const fragment=parseVectorPathClipboard(text);
  const firstNewIndex=current?.paths.length??0;
  if(firstNewIndex+fragment.paths.length>MAX_DRAWING_PATHS)
-  throw Error('A drawing can hold up to 40 paths. Copy fewer paths or open an empty drawing.');
+  throw Error(`A drawing can hold up to ${MAX_VECTOR_PATHS} paths. Copy fewer paths or open an empty drawing.`);
  // Incoming paths are new validated copies. Leave the destination's existing path entries untouched.
  const paths=[...(current?.paths??[]),...fragment.paths];
  const clips=validateVectorClips([...(current?.clips??[]),...(fragment.clips??[]).map(c=>({...c,target:c.target+firstNewIndex,source:c.source+firstNewIndex}))],paths);

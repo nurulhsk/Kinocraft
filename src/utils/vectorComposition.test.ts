@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {generateVectorGraphic,readGeneratedDrawing,vectorSvg,type VectorGraphic,type VectorPath} from './vectorForge';
+import {MAX_VECTOR_PATHS,generateVectorGraphic,readGeneratedDrawing,vectorSvg,type VectorGraphic,type VectorPath} from './vectorForge';
 import {generatedArtworkFootprint,VectorCompositionError} from './vectorComposition';
 
 const p=(name:string,x:number,y:number,size:number,fill:string):VectorPath=>({
@@ -53,7 +53,7 @@ test('actual local generation request uses hierarchy brief and bounded diagnosis
  assert.match(first.messages[0].content,/paths back to front/);
  assert.doesNotMatch(first.messages[0].content,/Correction for this retry/);
  assert.match(second.messages[0].content,/Only the visible artwork was too small/);
- assert.equal(first.format.properties.paths.maxItems,40);assert.equal(second.stream,false);
+ assert.equal(first.format.properties.paths.maxItems,MAX_VECTOR_PATHS);assert.equal(second.stream,false);
 });
 test('bounded revision stays path-local; malformed model content is not echoed to retry', async t=>{
  let system='',first='';

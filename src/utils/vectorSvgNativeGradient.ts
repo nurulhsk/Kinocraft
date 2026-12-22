@@ -1,3 +1,4 @@
+import {MAX_VECTOR_PATHS} from './vectorLimits';
 import {validateVectorGradient,vectorGradientSvg,type EditableVectorGradient,type VectorGradient} from './vectorGradient';
 
 const marker=' data-kinocraft-gradient-transition="';
@@ -27,7 +28,7 @@ export function unpackNativeSvgGradients(source:string){
  while(rest.includes(marker)){
   const at=rest.indexOf(marker),start=Math.max(rest.lastIndexOf('<linearGradient ',at),rest.lastIndexOf('<radialGradient ',at));
   const end=rest.indexOf('"',at+marker.length);
-  if(start<0||end<0||end-at>MAX_PAYLOAD+marker.length||descriptors.size>=40)return fail('Invalid native gradient metadata.');
+  if(start<0||end<0||end-at>MAX_PAYLOAD+marker.length||descriptors.size>=MAX_VECTOR_PATHS*6)return fail('Invalid native gradient metadata.');
   const id=/^<(?:linearGradient|radialGradient) id="(g(?:[0-9]|[1-3][0-9]))"/.exec(rest.slice(start,at))?.[1];
   if(!id||descriptors.has(id))return fail('Invalid or duplicate native gradient identifier.');
   let gradient:EditableVectorGradient|undefined;

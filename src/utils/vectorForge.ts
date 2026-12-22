@@ -1,21 +1,24 @@
+import {MAX_VECTOR_PATHS} from './vectorLimits';
+export {MAX_VECTOR_PATHS} from './vectorLimits';
 import {vectorSvgPortableGradient} from './vectorSvgNativeGradient';
 import {encodeNativeSvgGroups} from './vectorSvgGroups';
 import {hiddenNativeClipAttributes,vectorSvgNativeClipStack} from './vectorSvgNativeClipStack';
 import {vectorDesignBriefInstruction,type VectorDesignBrief} from './vectorDesignBrief';
 import {validateVectorInnerShadow,type VectorInnerShadow} from './vectorInnerShadow';
 import {VECTOR_COMPOSITION_BRIEF,assertGeneratedArtwork,generatedArtworkFootprint,VectorCompositionError,vectorCompositionRetry} from './vectorComposition';
-import {validateVectorCornerRadius,vectorRoundedPathData} from './vectorCornerRadius';
-import {validateVectorPaintStack,vectorPaintStackSvg,type VectorPaintEntry} from './vectorPaintStack';
+import {MAX_VECTOR_CORNER_RADIUS,supportsVectorCornerRadius,validateVectorCornerRadius,vectorRoundedPathData} from './vectorCornerRadius';
+import {MAX_VECTOR_PAINTS,validateVectorPaintStack,vectorPaintStackSvg,type VectorPaintEntry} from './vectorPaintStack';
 import {readPathOutlineFields,stripPathOutline,visibleOutlineRows,type OutlineFields} from './vectorPathOutline';
 import {validateVectorGroups,type VectorGroup} from './vectorGroup';
-import {validateVectorPathAppearance,vectorPathAppearanceAttributes,VECTOR_BLEND_ISOLATION_ATTRIBUTES,type VectorPathAppearance} from './vectorPathAppearance';
-import {validateVectorShadow,type VectorShadow} from './vectorShadow';
-import {validateVectorGlow,type VectorGlow} from './vectorGlow';
+import {validateVectorPathAppearance,vectorPathAppearanceAttributes,VECTOR_BLEND_ISOLATION_ATTRIBUTES,VECTOR_BLEND_MODES,type VectorPathAppearance} from './vectorPathAppearance';
+import {MAX_VECTOR_SHADOW_BLUR,MAX_VECTOR_SHADOW_OFFSET,validateVectorShadow,type VectorShadow} from './vectorShadow';
+import {MAX_VECTOR_GLOW_RADIUS,validateVectorGlow,type VectorGlow} from './vectorGlow';
 import {vectorPathEffect,vectorPathEffectSvg} from './vectorPathEffects';
 import {visibleVectorPaint} from './vectorPaintExtent';
 import {validateVectorClips,vectorClipPlan,vectorClipDefsSvg,vectorNativeClipSourceId,remapVectorClips,type VectorClip} from './vectorClip';
 import {VECTOR_DESCRIPTION_MAX,VECTOR_TITLE_MAX,vectorEncodeSvgText,vectorMetadataText} from './vectorSvgMetadata';
-import { validateVectorStroke, vectorStrokeAttributes, type VectorStrokeStyle } from './vectorStroke';
+import { MAX_DASH_VALUES,VECTOR_STROKE_CAPS,VECTOR_STROKE_JOINS,validateVectorStroke, vectorStrokeAttributes, type VectorStrokeStyle } from './vectorStroke';
+import {VECTOR_PATTERN_TYPES} from './vectorPattern';
 import { MAX_GRADIENT_STOPS, validateVectorGradient, type VectorGradient } from './vectorGradient';
 export type { VectorGradient } from './vectorGradient';
 export { gradientBounds } from './vectorGradient';
@@ -61,7 +64,7 @@ export function validateVectorGraphic(value:unknown):VectorGraphic {
 
 function validateDrawing(value:unknown,reportPath:boolean):VectorGraphic {
   const doc=record(value);
-  if(!Array.isArray(doc.paths)||doc.paths.length<1||doc.paths.length>40) throw new Error('A drawing must have 1 to 40 paths.');
+  if(!Array.isArray(doc.paths)||doc.paths.length<1||doc.paths.length>MAX_VECTOR_PATHS) throw new Error('A drawing must have 1 to 128 paths.');
   const paths=doc.paths.map((raw,index):VectorPath=>{
     try{
       const p=record(raw);
@@ -175,8 +178,9 @@ export function moveVectorPoint(graphic:VectorGraphic, p:number, i:number, kind:
   })))};
 }
 
-export const VECTOR_SYSTEM_PROMPT = `Draw an original professional vector illustration from the user's description. Return JSON only: a title and paths as defined by the supplied response schema. Draw on 1000x1000. Each path is an independent editable part. Nodes are anchors; in/out are absolute cubic handles. Paths are ordered back to front. Use a coherent limited palette, balanced whitespace, intentional highlights, gradients and shadows, and distinct geometry specific to the request. No text, SVG markup, images, URLs, or templates. Keep anchors in frame and leave margins; at most 40 paths and 48 nodes per contour. Do not describe the picture; draw it using the coordinates.`;
+export const VECTOR_SYSTEM_PROMPT = `Draw an original professional vector illustration from the user's description. Return JSON only: a title and paths as defined by the supplied response schema. Draw on 1000x1000. Each path is an independent editable part. Nodes are anchors; in/out are absolute cubic handles. Paths are ordered back to front. Use a coherent limited palette, balanced whitespace, intentional highlights, gradients and shadows, and distinct geometry specific to the request. No text, SVG markup, images, URLs, or templates. Keep anchors in frame and leave margins; at most 128 paths and 48 nodes per contour. Do not describe the picture; draw it using the coordinates.`;
 const VECTOR_COMPOUND_GENERATION_PROMPT = `For an actual hole, ring, cutout, or opening that must stay transparent, use one closed compound path: put the outer loop in nodes and each inner loop in the contours array, with fillRule:"evenodd". Put each inner loop wholly inside its outer loop; do not simulate transparency with a white or background-colored cover. Use a simple path when no opening is needed. A compound path allows 2–8 closed contours total and at most 240 anchors combined. For editable shading, optionally use gradient {kind:"linear",angle,stops:[{offset,color,opacity?}]} with 2–12 stops and offsets from 0 to 1, or a legacy two-color gradient {from,to,angle}. When the design calls for rounded volume, a localized highlight or a vignette, use an editable radial gradient {kind:"radial",centerX,centerY,radius,stops}: center coordinates are percentages from 0 to 100 within the painted shape, and radius is 1 to 200 percent. Prefer directional linear shading for flat surfaces; the style or description can call for no gradient at all.`;
+const VECTOR_APPEARANCE_GENERATION_PROMPT = `Honor explicitly requested colors, geometry, parts, quantities and spatial relationships before decorative styling. Use native editable appearance only when it helps fulfill the brief: strokeStyle controls cap, join, dash, dashOffset, miterLimit and stroke opacity; appearance controls whole-path opacity and blendMode. For a solid shape with straight edges, cornerRadius gives live editable rounded corners; do not use it on open, compound or already curved paths. Use shadow, innerShadow and glow for requested lighting instead of extra blurred or raster shapes. For complex surface treatments use paintStack, ordered back to front: one to six native fill, gradient, pattern or stroke paints on the same geometry. With paintStack set base fill and stroke to "none", width to 0, and omit legacy gradient and strokeStyle. Patterns support stripes, dots and grid. Open paths may only use stroke paints, never fills or gradients. Do not add effects that conflict with clean line art or the supplied design. Keep each requested meaningful object independently editable.`;
 
 const finiteNumber=(minimum:number,maximum:number)=>({type:'number',minimum,maximum});
 const vectorName={type:'string',minLength:1,maxLength:100};
@@ -204,6 +208,39 @@ const radialGradient={
   properties:{kind:{type:'string',enum:['radial']},centerX:finiteNumber(0,100),centerY:finiteNumber(0,100),
     radius:finiteNumber(1,200),stops:generatedGradientStops},
 };
+const fullGradient={anyOf:[simpleGradient,linearGradient,radialGradient]};
+const strokeStyleSchema={type:'object',additionalProperties:false,properties:{
+  cap:{type:'string',enum:VECTOR_STROKE_CAPS},join:{type:'string',enum:VECTOR_STROKE_JOINS},
+  dash:{type:'array',minItems:1,maxItems:MAX_DASH_VALUES,items:finiteNumber(0,400)},
+  dashOffset:finiteNumber(-1200,1200),miterLimit:finiteNumber(1,25),opacity:finiteNumber(0,1),
+}};
+const appearanceSchema={type:'object',additionalProperties:false,properties:{
+  opacity:finiteNumber(0,1),blendMode:{type:'string',enum:VECTOR_BLEND_MODES},
+}};
+const shadowSchema={type:'object',additionalProperties:false,required:['color','offsetX','offsetY','blur','opacity'],properties:{
+  color:hexPaint,offsetX:finiteNumber(-MAX_VECTOR_SHADOW_OFFSET,MAX_VECTOR_SHADOW_OFFSET),offsetY:finiteNumber(-MAX_VECTOR_SHADOW_OFFSET,MAX_VECTOR_SHADOW_OFFSET),
+  blur:finiteNumber(0,MAX_VECTOR_SHADOW_BLUR),opacity:finiteNumber(0,1),
+}};
+const glowSchema={type:'object',additionalProperties:false,required:['mode','color','radius','opacity'],properties:{
+  mode:{type:'string',enum:['inner','outer']},color:hexPaint,radius:finiteNumber(0,MAX_VECTOR_GLOW_RADIUS),opacity:finiteNumber(0,1),
+}};
+const patternSchema={type:'object',additionalProperties:false,required:['type','size','angle','weight','foreground','background'],properties:{
+  type:{type:'string',enum:VECTOR_PATTERN_TYPES},size:finiteNumber(12,240),angle:finiteNumber(0,360),
+  weight:finiteNumber(5,95),foreground:hexPaint,background:strokePaint,
+}};
+const paintEntry=(kind:string,required:string[],properties:object)=>({
+  type:'object',additionalProperties:false,required:['kind',...required],properties:{kind:{type:'string',enum:[kind]},...properties},
+});
+const paintStackSchema={type:'array',minItems:1,maxItems:MAX_VECTOR_PAINTS,items:{anyOf:[
+  paintEntry('fill',['color'],{color:hexPaint,opacity:finiteNumber(0,1)}),
+  paintEntry('gradient',['gradient'],{gradient:fullGradient,opacity:finiteNumber(0,1)}),
+  paintEntry('pattern',['pattern'],{pattern:patternSchema,opacity:finiteNumber(0,1)}),
+  paintEntry('stroke',['stroke','width'],{stroke:hexPaint,width:finiteNumber(0,80),strokeStyle:strokeStyleSchema}),
+]}};
+const advancedAppearanceProperties={
+  strokeStyle:strokeStyleSchema,appearance:appearanceSchema,shadow:shadowSchema,innerShadow:shadowSchema,
+  glow:glowSchema,cornerRadius:finiteNumber(0,MAX_VECTOR_CORNER_RADIUS),paintStack:paintStackSchema,
+};
 const basePathProperties={
   name:vectorName,closed:{type:'boolean'},fill:strokePaint,stroke:strokePaint,width:finiteNumber(0,80),
   gradient:simpleGradient,nodes:{type:'array',minItems:2,maxItems:48,items:anchorSchema},
@@ -218,11 +255,13 @@ const vectorOutput=(pathProperties:object,maxPaths:number)=>({
 });
 export const VECTOR_OUTPUT_SCHEMA=vectorOutput({
   ...basePathProperties,
+  ...advancedAppearanceProperties,
   fillRule:{type:'string',enum:['evenodd','nonzero']},
   contours:{type:'array',minItems:1,maxItems:MAX_VECTOR_CONTOURS-1,items:{...basePathProperties.nodes,minItems:3}},
-  gradient:{anyOf:[simpleGradient,linearGradient,radialGradient]},
-},40);
+  gradient:fullGradient,
+},MAX_VECTOR_PATHS);
 const SINGLE_VECTOR_REVISION_SCHEMA=vectorOutput(basePathProperties,1);
+const SINGLE_VECTOR_REDRAW_SCHEMA=vectorOutput({...basePathProperties,...advancedAppearanceProperties,gradient:fullGradient},1);
 
 export function readGeneratedDrawing(raw:unknown,minimumSpan=18):VectorGraphic{
   if(typeof raw!=='string'||raw.length>250000)throw new VectorCompositionError('format','Return one bounded JSON drawing.');
@@ -231,6 +270,18 @@ export function readGeneratedDrawing(raw:unknown,minimumSpan=18):VectorGraphic{
   try{doc=validateDrawing(value,true);}catch(error){
     if(error instanceof VectorCompositionError)throw error;
     throw new VectorCompositionError('geometry','The drawing contains invalid vector geometry or paint.');
+  }
+  // A valid manual document may contain legacy presentation fields that are ignored,
+  // but a generated answer must never silently drop requested native appearances.
+  const rawPaths=(value as {paths:Record<string,unknown>[]}).paths;
+  for(const [index,path] of doc.paths.entries()){
+    const rawPath=rawPaths[index];
+    if((rawPath.gradient!==undefined&&!path.closed)||
+      (path.cornerRadius!==undefined&&!supportsVectorCornerRadius(path))||
+      (path.paintStack&&(rawPath.fill!=='none'||rawPath.stroke!=='none'||rawPath.width!==0||
+        rawPath.gradient!==undefined||rawPath.strokeStyle!==undefined||
+        (!path.closed&&path.paintStack.some(paint=>paint.kind!=='stroke')))))
+      throw new VectorCompositionError('geometry','A path contains incompatible vector appearance fields.',index+1);
   }
   assertGeneratedArtwork(doc,minimumSpan);
   return doc;
@@ -318,10 +369,10 @@ export async function generateVectorGraphic(prompt:string, model:string, signal:
   for(let attempt=0;attempt<2;attempt++){
     publish(attempt===0?'drawing':'correcting');
     const response=await fetch('http://localhost:11434/api/chat',{method:'POST',credentials:'omit',redirect:'error',signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({
-      model:exact,format:target?SINGLE_VECTOR_REVISION_SCHEMA:VECTOR_OUTPUT_SCHEMA,stream:false,options:{temperature:attempt ? .15 : .35,num_predict:target?3200:8000},
+      model:exact,format:target?(revision?.mode==='shape'?SINGLE_VECTOR_REVISION_SCHEMA:SINGLE_VECTOR_REDRAW_SCHEMA):VECTOR_OUTPUT_SCHEMA,stream:false,options:{temperature:attempt ? .15 : .35,num_predict:target?3200:8000},
       messages:[{role:'system',content:VECTOR_SYSTEM_PROMPT+
         (target?'\nRevise ONLY the selected path supplied in the user data. Return exactly one path. Keep unaffected connections, placement and style unless the instruction explicitly requests a change. Neighbors are context only; never redraw or emit them. Return a single, simple path; do not add contours.':'\n'+VECTOR_COMPOUND_GENERATION_PROMPT+'\n'+VECTOR_COMPOSITION_BRIEF)+
-        (target&&revision?.mode==='shape'?'\nShape-only mode: change anchors and handles only. Keep exactly one contour and keep the selected path open or closed as supplied. The editor will retain its existing paint, effects and layer metadata. Return valid temporary visible paint to validate the replacement geometry.':'')+
+        (target&&revision?.mode==='shape'?'\nShape-only mode: change anchors and handles only. Keep exactly one contour and keep the selected path open or closed as supplied. The editor will retain its existing paint, effects and layer metadata. Return valid temporary visible paint to validate the replacement geometry.':'\n'+VECTOR_APPEARANCE_GENERATION_PROMPT)+
         layoutConstraints+
         (correction?'\nCorrection for this retry: '+correction:'')},{role:'user',content:context}],
     })}).catch((e:unknown)=>{
