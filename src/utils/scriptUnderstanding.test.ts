@@ -67,3 +67,37 @@ test('no model needed: deterministic and instant', () => {
   const b = understandScript(MONEY);
   assert.deepEqual(a.directions, b.directions);
 });
+
+const IRONY = [
+  'Oh wonderful, another bill, another fee!',
+  'The clean guardians of the sea dumped plastic into the harbour.',
+  'She was hopeful, but deeply afraid when the dark water reached her door.',
+  'Great, the fleet earns $2.5 billion a year, but 40% of the catch is thrown away.',
+  'Clean where, exactly?',
+];
+const HISTORY = [
+  'In 1857, in a small village, Rina hid a brass key beneath the palace steps, a secret no one knew.',
+  'For thirty years the empire taxed the farmers more than the merchants.',
+  'Rina wanted to free her brother, but the soldiers blocked every road.',
+  'At last, her granddaughter found the brass key and opened the old gate.',
+  'Therefore the village remembers Rina, not the empire.',
+];
+
+test('irony: intended meaning, mixed emotion, numbers, question type', () => {
+  const u = understandScript(IRONY);
+  assert.ok(u.directions.some(d => d.semantics.irony?.isIrony), JSON.stringify(u.directions.map(d=>d.semantics.irony)));
+  assert.ok(u.directions.some(d => d.fineEmotion.mixed));
+  assert.ok(u.directions.some(d => d.semantics.numbers.length >= 2));
+  assert.ok(u.directions.at(-1)?.semantics.questionType);
+  assert.ok(u.directions.every(d => d.shot.shot && d.check.score > 0));
+});
+
+test('history: place/time, comparison, goal/conflict, foreshadow payoff', () => {
+  const u = understandScript(HISTORY);
+  assert.ok(u.directions[0].semantics.timeGround || u.directions[0].semantics.place);
+  assert.ok(u.directions.some(d => d.semantics.comparison));
+  assert.ok(u.directions.some(d => d.semantics.goal || d.semantics.conflict));
+  assert.ok(u.directions.some(d => d.semantics.foreshadowOf != null || d.semantics.payoffOf != null),
+    JSON.stringify(u.directions.map(d=>[d.semantics.foreshadowOf,d.semantics.payoffOf])));
+  assert.ok(u.directions.every(d => d.reasons.some(r => r.startsWith('shot:'))));
+});
