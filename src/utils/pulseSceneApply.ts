@@ -1,0 +1,586 @@
+import type { CanvasElement, EntranceAnimation, MotionEasing, Scene } from '../types/studio';
+import {
+  executePulseEnginePlan, planPulseEngineInstructions,
+  type PulseEngineInstruction, type PulseEnginePlan, type PulseEngineReportEntry,
+} from './pulseEngineContract';
+import { decideAutonomousSequence, statsFromPalette } from './chromaAutonomous';
+import { normalizeParticles, type ParticleSettings } from './particleForge';
+import { normalizeTypeMotion, type TypeMotionSettings } from './typeMotion';
+import {
+  directPulseVectorGraphic, directPulseVectorScene,
+  pulseVectorForgeElements, pulseVectorSceneElements,
+} from './pulseVectorForgeProducer';
+import { defaultData, readData, type DataKind } from './dataMotion';
+import { defaultGeo, readGeo, type GeoKind } from './geoMotion';
+import { defaultDocumentary } from './documentaryStudio';
+import type { CameraSegmentPlan } from './cameraIntelligence';
+import type { MotionSegmentPlan } from './motionForgeIntelligence';
+import type { TypeSegmentPlan } from './typeIntelligence';
+import type { CaptionSegmentPlan } from './captionIntelligence';
+import type { EvidenceSegmentPlan } from './evidenceIntelligence';
+import type { DocumentarySegmentPlan } from './documentaryIntelligence';
+import type { SceneTemplateSegmentPlan } from './sceneTemplateIntelligence';
+
+/**
+ * PulseCut scene application: the missing half of the engine contract.
+ *
+ * planPulseEngineInstructions decides and executePulseEnginePlan reports,
+ * but neither ever touched a scene, so PulseCut "created nothing new"
+ * when building scenes from a script. This module closes the loop:
+ * plan from the captions, execute the report, then ACTUALLY apply each
+ * engine decision to cloned scenes — camera move, entrance motion and
+ * particles, kinetic type, caption emphasis, ChromaCraft grade, a newly
+ * generated flat Vector Forge layer stack, and literal evidence /
+ * documentary elements.
+ *
+ * Guarantees: input scenes are never mutated (deep clone first); scene
+ * id, duration, caption and captionWindow are preserved; manual
+ * overrides win (enabled camera, existing grade, existing typeMotion /
+ * particleForge / caption highlights, locked or hidden layers, manual
+ * motion tracks); numbers and places are never invented — evidence and
+ * documentary elements are built only from literal payload data;
+ * output is deterministic for identical input (no Date/random ids).
+ */
+
+export interface PulseSceneApplyResult {
+  scenes: Scene[];
+  plan: PulseEnginePlan;
+  report: PulseEngineReportEntry[];
+  /** Human-readable per-scene changes actually applied. */
+  applied: string[];
+}
+
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
+const num = (v: unknown, fallback: number): number =>
+  typeof v === 'number' && Number.isFinite(v) ? v : fallback;
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+const r3 = (v: number) => Math.round(v * 1000) / 1000;
+const HEX = /^#[0-9a-f]{6}$/i;
+const hexOr = (v: unknown, fallback: string): string =>
+  typeof v === 'string' && HEX.test(v) ? v : fallback;
+const stringList = (v: unknown): string[] =>
+  Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && x.trim().length > 0) : [];
+
+/** Caption band lives at the bottom; new visual layers stay above it. */
+const CAPTION_SAFE_BOX = { x: 4, y: 8, width: 92, height: 68 } as const;
+
+function uniqueId(scene: Scene, base: string): string {
+  const taken = new Set(scene.elements.map(e => e.id));
+  if (!taken.has(base)) return base;
+  let n = 2;
+  while (taken.has(`${base}-${n}`)) n++;
+  return `${base}-${n}`;
+}
+const maxZ = (scene: Scene): number =>
+  scene.elements.reduce((m, e) => Math.max(m, e.zIndex), 0);
+const accentOf = (scene: Scene): string => {
+  const el = scene.elements.find(e => !e.hidden && HEX.test(e.color ?? ''));
+  return el ? el.color : '#B6DCA0';
+};
+
+/* ---------------- camera-motion ---------------- */
+
+function applyCamera(scene: Scene, ins: PulseEngineInstruction, applied: string[], tag: string): void {
+  if (scene.cameraMotion?.enabled) return; // manual camera wins
+  const cam = ins.payload.camera as CameraSegmentPlan | undefined;
+  if (!cam || !Number.isFinite(cam.fromZoom) || !Number.isFinite(cam.toZoom)) return;
+  const targetX = clamp(num(cam.targetX, 50), 0, 100);
+  const targetY = clamp(num(cam.targetY, 44), 0, 100);
+  scene.cameraMotion = {
+    enabled: true,
+    from: { x: 50, y: 50, zoom: clamp(cam.fromZoom, 1, 4) },
+    to: { x: targetX, y: targetY, zoom: clamp(cam.toZoom, 1, 4) },
+    easing: 'smooth',
+    start: 0,
+    end: 100,
+  };
+  applied.push(`${tag}: camera-motion ${cam.shotScale} ${cam.move} zoom ${cam.fromZoom}->${cam.toZoom} target ${targetX},${targetY} (smooth)`);
+}
+
+/* ---------------- motion-forge (+ particles) ---------------- */
+
+const ENTRANCE_MAP: Record<string, EntranceAnimation> = {
+  rise: 'slide-up', 'slide-up': 'slide-up', 'slide-down': 'slide-down',
+  'slide-left': 'slide-left', 'slide-right': 'slide-right',
+  'scale-pop': 'pop', pop: 'pop', fade: 'fade', 'draw-on': 'blur-in',
+  'drop-settle': 'bounce-in', 'bounce-in': 'bounce-in', 'zoom-in': 'zoom-in',
+  'rotate-in': 'rotate-in', typewriter: 'typewriter', 'blur-in': 'blur-in', none: 'none',
+};
+
+function easingFor(motion: MotionSegmentPlan): MotionEasing {
+  if (motion.physics === 'bounce' || motion.entrance === 'drop-settle') return 'bounce';
+  if (motion.physics === 'spring' || motion.entrance === 'scale-pop') return 'spring';
+  if (motion.overshoot >= 0.1) return 'elastic';
+  return 'ease-out';
+}
+
+function applyMotion(
+  scene: Scene, ins: PulseEngineInstruction, preExisting: ReadonlySet<string>,
+  applied: string[], tag: string,
+): void {
+  const motion = ins.payload.motion as MotionSegmentPlan | undefined;
+  if (!motion) return;
+  const animation = ENTRANCE_MAP[motion.entrance] ?? 'fade';
+  const easing = easingFor(motion);
+  const animDuration = r3(clamp(num(motion.entranceMs, 550) / 1000, 0.2, 2.5));
+  const staggerSec = clamp(num(motion.staggerMs, 0), 0, 500) / 1000;
+
+  // Only layers that existed before this pass: newly generated vector /
+  // evidence layers already carry their own directed staggered timing.
+  const eligible = scene.elements
+    .map((el, index) => ({ el, index }))
+    .filter(({ el }) => preExisting.has(el.id) && !el.locked && !el.hidden
+      && !Object.values(el.motionTracks ?? {}).some(keys => (keys?.length ?? 0) > 0))
+    .sort((a, b) => a.el.zIndex - b.el.zIndex || a.index - b.index);
+  const rankOf = (position: number): number => {
+    if (motion.staggerDirection === 'reverse') return eligible.length - 1 - position;
+    if (motion.staggerDirection === 'center-out') {
+      return Math.abs(position - (eligible.length - 1) / 2);
+    }
+    return position;
+  };
+  let changed = 0;
+  eligible.forEach(({ el }, position) => {
+    const maxDelay = Math.max(0, scene.duration - animDuration);
+    const delay = r3(clamp(rankOf(position) * staggerSec, 0, maxDelay));
+    if (el.animation !== animation || el.easing !== easing
+      || el.animDuration !== animDuration || el.delay !== delay) changed++;
+    el.animation = animation;
+    el.easing = easing;
+    el.animDuration = animDuration;
+    el.delay = delay;
+  });
+  if (changed) {
+    applied.push(`${tag}: motion-forge ${motion.entrance} -> ${animation}/${easing} ${animDuration}s, stagger ${motion.staggerMs}ms ${motion.staggerDirection} on ${changed} layer(s)`);
+  }
+
+  // Particles: sub-task preset wins, then the motion plan's own choice.
+  const particleTask = ins.subTasks.find(t => t.id === 'particle-forge');
+  const preset = (particleTask?.payload.preset ?? motion.particles) as string | null | undefined;
+  if (!preset || scene.elements.some(e => e.particleForge)) return; // manual particles win
+  const settings = normalizeParticles({
+    kind: preset,
+    count: Math.round(40 + clamp(num(motion.particleIntensity, 0.5), 0, 1) * 80),
+    speed: 1, size: 3, seed: ins.segmentIndex + 1, color: '#ffffff',
+  } as ParticleSettings);
+  if (!settings) return;
+  // Hero/full element: largest visible unlocked layer carries the atmosphere.
+  const hero = scene.elements
+    .filter(e => !e.locked && !e.hidden)
+    .sort((a, b) => b.width * b.height - a.width * a.height || a.zIndex - b.zIndex)[0];
+  if (hero) {
+    hero.particleForge = settings;
+    applied.push(`${tag}: particle-forge ${settings.kind} (${settings.count}) on hero layer "${hero.label}"`);
+  } else {
+    const host: CanvasElement = {
+      id: uniqueId(scene, `${scene.id}-pulse-particles`),
+      type: 'shape', label: 'PulseCut particle atmosphere',
+      x: 0, y: 0, width: 100, height: CAPTION_SAFE_BOX.y + CAPTION_SAFE_BOX.height,
+      color: '#ffffff', fontSize: 30, opacity: 1,
+      animation: 'fade', easing: 'ease-out', animDuration: 0.5, delay: 0,
+      shapeKind: 'rect', particleForge: settings, zIndex: maxZ(scene) + 1,
+    };
+    scene.elements.push(host);
+    applied.push(`${tag}: particle-forge ${settings.kind} (${settings.count}) on new full-frame host layer`);
+  }
+}
+
+/* ---------------- type-motion ---------------- */
+
+const TEXT_TYPES = new Set(['heading', 'body', 'callout', 'metric', 'stat-pair', 'step-badge']);
+
+function applyType(
+  scene: Scene, ins: PulseEngineInstruction, preExisting: ReadonlySet<string>,
+  applied: string[], tag: string,
+): void {
+  const type = ins.payload.typePlan as TypeSegmentPlan | undefined;
+  if (!type) return;
+  const targets = scene.elements.filter(el => preExisting.has(el.id) && !el.locked && !el.hidden
+    && TEXT_TYPES.has(el.type) && (el.text ?? '').trim().length > 0);
+  const settingsFor = (el: CanvasElement): TypeMotionSettings | undefined => {
+    // A counter on non-numeric text would never visibly animate.
+    const effect = type.effect === 'counter' && !/\d/.test(el.text ?? '') ? 'scale' : type.effect;
+    return normalizeTypeMotion({
+      effect, split: type.split,
+      duration: clamp(num(type.durationMs, 650) / 1000, 0.1, 5),
+      stagger: clamp(num(type.staggerMs, 65) / 1000, 0, 0.5),
+      distance: 35, reverse: false,
+      accent: hexOr(el.color, '#FF784B'), startValue: 0,
+    });
+  };
+  let changed = 0;
+  for (const el of targets) {
+    if (el.typeMotion) continue; // manual type settings win
+    const settings = settingsFor(el);
+    if (!settings) continue;
+    el.typeMotion = settings;
+    changed++;
+  }
+  if (changed) {
+    applied.push(`${tag}: type-motion ${type.effect} (${type.split} split, ${type.durationMs}ms, stagger ${type.staggerMs}ms) on ${changed} text layer(s)`);
+    return;
+  }
+  if (targets.length) return; // text exists but already carries manual typeMotion
+  // Typography carries this segment and the scene has no text layer yet:
+  // create the headline from the literal caption (never invented copy).
+  const headline: CanvasElement = {
+    id: uniqueId(scene, `${scene.id}-pulse-type-heading`),
+    type: 'heading', label: 'PulseCut kinetic headline',
+    x: 7, y: 24, width: 86, height: 36,
+    text: scene.caption, color: '#F4F6F8', fontSize: 42, opacity: 1,
+    animation: 'fade', easing: 'ease-out', animDuration: 0.5, delay: 0,
+    zIndex: maxZ(scene) + 1,
+  };
+  const settings = settingsFor(headline);
+  if (settings) headline.typeMotion = settings;
+  scene.elements.push(headline);
+  applied.push(`${tag}: type-motion ${type.effect} on new kinetic headline layer`);
+}
+
+/* ---------------- caption-studio ---------------- */
+
+const normalizeWord = (w: string): string =>
+  w.toLowerCase().replace(/^[^\p{L}\p{N}%]+|[^\p{L}\p{N}%]+$/gu, '');
+
+function applyCaption(scene: Scene, ins: PulseEngineInstruction, applied: string[], tag: string): void {
+  if (scene.captionHighlightedWords?.length) return; // manual highlights win
+  const captionPlan = ins.payload.captionPlan as CaptionSegmentPlan | undefined;
+  const emphasis = stringList(captionPlan?.emphasisWords);
+  if (!emphasis.length) return;
+  const words = scene.caption.trim().split(/\s+/).filter(Boolean);
+  const normalized = words.map(normalizeWord);
+  const hits = new Set<number>();
+  for (const phrase of emphasis) {
+    const tokens = phrase.trim().split(/\s+/).map(normalizeWord).filter(Boolean);
+    if (!tokens.length) continue;
+    for (let i = 0; i + tokens.length <= normalized.length; i++) {
+      if (tokens.every((t, j) => normalized[i + j] === t)) {
+        tokens.forEach((_, j) => hits.add(i + j));
+      }
+    }
+  }
+  if (!hits.size) return;
+  scene.captionHighlightedWords = [...hits].sort((a, b) => a - b);
+  applied.push(`${tag}: caption-studio highlighted word(s) ${scene.captionHighlightedWords.map(i => `"${words[i]}"`).join(', ')}`);
+}
+
+/* ---------------- vector-forge ---------------- */
+
+function applyVectorForge(
+  scene: Scene, ins: PulseEngineInstruction, caption: string,
+  decision: PulseEnginePlan['decisions'][number] | undefined,
+  applied: string[], tag: string,
+): void {
+  const subjects = stringList(ins.payload.subjects);
+  if (!subjects.length) return;
+  const prefix = `${scene.id}-pulse-vf-${ins.segmentIndex}`;
+  if (scene.elements.some(e => e.id.startsWith(prefix))) return; // already applied
+  const vectorLayers = scene.elements.filter(e => e.vectorForge || e.vectorGraphic);
+  const alreadyDrawn = vectorLayers.some(e => {
+    const haystack = `${e.id} ${e.label}`.toLowerCase();
+    return subjects.some(s => haystack.includes(s.toLowerCase()));
+  });
+  // A scene that already carries a staged illustration keeps it; adding a
+  // second full scene on top would double-draw the subject.
+  if (alreadyDrawn || vectorLayers.length >= 3) return;
+
+  const semanticTokens: Record<string, string> = {};
+  if (isRecord(ins.payload.semanticTokens)) {
+    for (const [k, v] of Object.entries(ins.payload.semanticTokens)) {
+      if (typeof v === 'string' && HEX.test(v)) semanticTokens[k] = v;
+    }
+  }
+  const accent = hexOr(semanticTokens[subjects[0]], accentOf(scene));
+  const request = {
+    caption,
+    durationSec: scene.duration,
+    accentColor: accent,
+    sceneIndex: ins.segmentIndex,
+    topicShift: decision?.topicShift,
+    callbackSceneIndex: decision?.callbackSceneIndex,
+    semanticTokens,
+    flatStyle: true,
+    captionSafeArea: 'bottom' as const,
+    ...(typeof ins.payload.staging === 'string'
+      ? { staging: ins.payload.staging as Parameters<typeof directPulseVectorScene>[0]['staging'] } : {}),
+    ...(typeof ins.payload.presentation === 'string'
+      ? { presentation: ins.payload.presentation as Parameters<typeof directPulseVectorScene>[0]['presentation'] } : {}),
+    ...(typeof ins.payload.template === 'string'
+      ? { template: ins.payload.template as Parameters<typeof directPulseVectorScene>[0]['template'] } : {}),
+    ...(typeof ins.payload.contrastDirection === 'string'
+      ? { contrastDirection: ins.payload.contrastDirection as Parameters<typeof directPulseVectorScene>[0]['contrastDirection'] } : {}),
+  };
+  let elements: CanvasElement[] = [];
+  let drawn: string[] = [];
+  try {
+    const production = directPulseVectorScene(request);
+    if (production) {
+      elements = pulseVectorSceneElements(production, { ...CAPTION_SAFE_BOX }, prefix, 1);
+      drawn = production.subjects.map(s => s.subject);
+    } else {
+      const graphic = directPulseVectorGraphic(request);
+      if (graphic) {
+        elements = pulseVectorForgeElements(graphic, { x: 20, y: 12, width: 60, height: 60 }, prefix, 1);
+        drawn = [graphic.subject];
+      }
+    }
+  } catch {
+    return; // producer declined / failed: preserve existing, never substitute
+  }
+  if (!elements.length) return;
+  // New flat illustration sits behind existing text: shift existing layers
+  // up together (relative order/manual layering preserved), vector stack
+  // takes the low z range. Ids are made unique against the scene.
+  const taken = new Set(scene.elements.map(e => e.id));
+  for (const el of elements) {
+    if (taken.has(el.id)) el.id = uniqueId(scene, el.id);
+    taken.add(el.id);
+    el.y = clamp(el.y, 0, 100 - Math.min(el.height, 100));
+  }
+  if (scene.elements.length) {
+    for (const el of scene.elements) el.zIndex += 200;
+    // The new illustration replaces the generic explainer placeholder
+    // (stage/character/subject icon) visually; those layers are hidden,
+    // not deleted, so they remain editable in the layer list.
+    for (const el of scene.elements) {
+      if (/^(Illustration stage|Color accent|Character ·|Subject ·)/.test(el.label)) el.hidden = true;
+    }
+  }
+  scene.elements.push(...elements);
+  applied.push(`${tag}: vector-forge created ${elements.length} flat layer(s) for ${drawn.join(', ') || subjects.join(', ')} (caption-safe)`);
+}
+
+/* ---------------- evidence + documentary ---------------- */
+
+function evidenceElement(
+  scene: Scene, ins: PulseEngineInstruction, applied: string[], tag: string,
+): boolean {
+  const csv = [ins.payload.csv, ...ins.subTasks.map(t => t.payload.csv)]
+    .find((v): v is string => typeof v === 'string' && v.trim().length > 0);
+  const evidence = ins.payload.evidencePlan as EvidenceSegmentPlan | undefined;
+  if (scene.elements.some(e => e.dataMotion || e.geoMotion)) return false;
+  const duration = r3(clamp(scene.duration * 0.7, 0.5, Math.max(0.5, scene.duration)));
+  const base: CanvasElement = {
+    id: uniqueId(scene, `${scene.id}-pulse-evidence-${ins.segmentIndex}`),
+    type: 'animated-graphic', label: 'PulseCut evidence visual',
+    x: 6, y: 14, width: 88, height: 58,
+    color: accentOf(scene), secondaryColor: '#f3b866',
+    fontSize: 30, opacity: 1, animation: 'fade', easing: 'ease-out',
+    animDuration: 0.5, delay: 0, graphicSpeed: 1, graphicIntensity: 1,
+    zIndex: maxZ(scene) + 1,
+  };
+  if (csv) {
+    // Literal dataset only, validated by the engine's own parser; an
+    // invalid csv is skipped, never repaired with invented values.
+    const header = csv.trim().split(/\r?\n/)[0]?.toLowerCase().replace(/\s+/g, '') ?? '';
+    const isGeo = ins.payload.subModule === 'geo-motion'
+      || ins.subTasks.some(t => t.id === 'geo-motion');
+    try {
+      if (isGeo) {
+        const kind: GeoKind = header === 'country,value' ? 'gm-choropleth'
+          : header === 'country' ? 'gm-highlight'
+          : header.startsWith('label,fromlon') && header.endsWith(',value') ? 'gm-flow'
+          : header.startsWith('label,fromlon') ? 'gm-route' : 'gm-markers';
+        readGeo(kind, csv);
+        scene.elements.push({
+          ...base, graphicKind: kind,
+          geoMotion: {
+            ...defaultGeo(kind), title: 'Narrated geography', csv, duration,
+            labels: true, simultaneous: true,
+            unit: typeof ins.payload.unit === 'string' ? ins.payload.unit : '',
+          },
+        });
+        applied.push(`${tag}: evidence geo-motion ${kind} element created from literal csv`);
+        return true;
+      }
+      const kind: DataKind = header === 'label,value' ? 'dm-compare'
+        : header === 'source,target,value' ? 'dm-flow' : 'dm-line';
+      readData(kind, csv);
+      scene.elements.push({
+        ...base, graphicKind: kind,
+        dataMotion: {
+          ...defaultData(kind), title: 'Narrated data', csv, duration, labels: true,
+          unit: typeof ins.payload.unit === 'string' ? ins.payload.unit : '',
+        },
+      });
+      applied.push(`${tag}: evidence data-motion ${kind} element created from literal csv`);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  // No literal dataset: a single narrated figure may still be shown
+  // verbatim as a metric — the number is copied, never computed.
+  if (evidence?.kind === 'stat-callout' && evidence.literalNumbers.length === 1) {
+    const figure = evidence.literalNumbers[0];
+    // Already shown as a figure treatment (metric card or a heading that
+    // is exactly the figure); merely appearing inside narration text
+    // does not count — the metric card is the new visual.
+    const shown = scene.elements.some(e =>
+      (e.accentValue ?? '').includes(figure) || (e.text ?? '').trim() === figure);
+    if (shown) return false;
+    scene.elements.push({
+      ...base, type: 'metric', label: 'PulseCut narrated figure',
+      x: 52, y: 16, width: 41, height: 34,
+      text: 'Narrated figure', accentValue: figure, fontSize: 44,
+    });
+    applied.push(`${tag}: evidence metric element created for literal figure "${figure}"`);
+    return true;
+  }
+  return false;
+}
+
+function documentaryElement(
+  scene: Scene, ins: PulseEngineInstruction, applied: string[], tag: string,
+): void {
+  if (scene.elements.some(e => e.documentary)) return;
+  const plan = ins.payload.documentary as DocumentarySegmentPlan | undefined;
+  const chapter = typeof ins.payload.chapter === 'string' && ins.payload.chapter.trim()
+    ? ins.payload.chapter.trim()
+    : plan?.chapterTitle?.trim() || '';
+  const treatment = plan?.treatment
+    ?? (chapter ? 'chapter-card' : 'none');
+  const caption = scene.caption;
+  const duration = r3(clamp(num(plan?.revealPacingSec, scene.duration * 0.6), 0.5, Math.max(0.5, scene.duration)));
+  const base: CanvasElement = {
+    id: uniqueId(scene, `${scene.id}-pulse-documentary-${ins.segmentIndex}`),
+    type: 'animated-graphic', label: 'PulseCut documentary card',
+    x: 6, y: 12, width: 88, height: 52,
+    color: accentOf(scene), secondaryColor: '#f3b866',
+    fontSize: 30, opacity: 1, animation: 'fade', easing: 'ease-out',
+    animDuration: 0.5, delay: 0, graphicSpeed: 1, graphicIntensity: 1,
+    zIndex: maxZ(scene) + 1,
+  };
+  // Every text field is either literal narration or empty: the engine's
+  // placeholder copy ("Add source", sample entries) must never ship.
+  const blank = { body: '', source: '', date: '', entries: '', duration };
+  if (treatment === 'chapter-card' && chapter && caption.toLowerCase().includes(chapter.toLowerCase())) {
+    const number = chapter.match(/\d+/)?.[0] ?? '';
+    scene.elements.push({
+      ...base, graphicKind: 'ds-chapter',
+      documentary: {
+        ...defaultDocumentary('ds-chapter'), ...blank,
+        title: chapter, date: number,
+        highlightLine: plan?.highlightLine ?? -1,
+      },
+    });
+    applied.push(`${tag}: documentary chapter card created for literal chapter "${chapter}"`);
+  } else if (treatment === 'quote-card') {
+    const quote = caption.match(/[“"]([^“”"]{3,180})[”"]/)?.[1]?.trim();
+    if (!quote) return;
+    scene.elements.push({
+      ...base, graphicKind: 'ds-quote',
+      documentary: { ...defaultDocumentary('ds-quote'), ...blank, title: '', body: quote },
+    });
+    applied.push(`${tag}: documentary quote card created from literal quotation`);
+  } else if (treatment === 'document-reveal' && caption.trim()) {
+    scene.elements.push({
+      ...base, graphicKind: 'ds-document',
+      documentary: {
+        ...defaultDocumentary('ds-document'), ...blank, title: '', body: caption.trim(),
+        highlightLine: plan?.highlightLine ?? -1,
+      },
+    });
+    applied.push(`${tag}: documentary document-reveal card created from literal narration`);
+  }
+  // editorial-frame / lower-third carry no literal name or fact to show:
+  // framing stays with the existing layers, nothing is invented.
+}
+
+/* ---------------- scene-template background ---------------- */
+
+function applySceneTemplate(scene: Scene, ins: PulseEngineInstruction, applied: string[], tag: string): void {
+  const templatePlan = ins.payload.sceneTemplate as SceneTemplateSegmentPlan | undefined;
+  const rawPalette = (ins.payload as Record<string, unknown>).palette
+    ?? (templatePlan as unknown as Record<string, unknown> | undefined)?.palette
+    ?? (ins.payload as Record<string, unknown>).colors;
+  const palette = stringList(rawPalette).filter(c => HEX.test(c));
+  const gradient = typeof ins.payload.backgroundGradient === 'string'
+    && /^linear-gradient\(/i.test(ins.payload.backgroundGradient)
+    ? ins.payload.backgroundGradient : undefined;
+  if (!palette.length && !gradient) return; // no palette carried: leave background alone
+  if (scene.backgroundType === 'image' || scene.backgroundImage || scene.backgroundGradient) return;
+  if (gradient || palette.length >= 2) {
+    scene.backgroundType = 'gradient';
+    scene.backgroundGradient = gradient
+      ?? `linear-gradient(135deg, ${palette[0]} 0%, ${palette[1]} 100%)`;
+    applied.push(`${tag}: scene-template background gradient applied (${scene.backgroundGradient})`);
+  } else {
+    scene.backgroundType = 'solid';
+    scene.backgroundColor = palette[0];
+    applied.push(`${tag}: scene-template background colour applied (${palette[0]})`);
+  }
+}
+
+/* ---------------- entry point ---------------- */
+
+export function applyPulseEngineDecisions(
+  scenes: Scene[],
+  captions?: readonly string[],
+): PulseSceneApplyResult {
+  const plan = planPulseEngineInstructions(captions ?? scenes.map(s => s.caption));
+  const report = executePulseEnginePlan(plan, { scenes });
+  const applied: string[] = [];
+  const out: Scene[] = structuredClone(scenes);
+
+  // ChromaCraft autonomous grade journey, decided from the pre-apply
+  // palette exactly as pulseExecution did; a scene that already carries
+  // a grade (manual look or explicit disabled override) is untouched.
+  const chromaDecisions = decideAutonomousSequence(plan.decisions.map((d, i) => ({
+    tone: d.tone, arc: d.arc, topicShift: d.topicShift,
+    stats: out[i]
+      ? statsFromPalette(out[i].backgroundColor, out[i].elements.filter(e => !e.hidden).map(e => e.color))
+      : undefined,
+  })));
+
+  const preExisting = out.map(scene => new Set(scene.elements.map(e => e.id)));
+
+  for (const ins of plan.instructions) {
+    const scene = out[ins.segmentIndex];
+    if (!scene) continue;
+    const tag = `scene ${ins.segmentIndex + 1} (${scene.id})`;
+    const caption = captions?.[ins.segmentIndex] ?? scene.caption;
+    switch (ins.engine) {
+      case 'camera-motion':
+        applyCamera(scene, ins, applied, tag);
+        break;
+      case 'motion-forge':
+        applyMotion(scene, ins, preExisting[ins.segmentIndex], applied, tag);
+        break;
+      case 'type-motion':
+        applyType(scene, ins, preExisting[ins.segmentIndex], applied, tag);
+        break;
+      case 'caption-studio':
+        applyCaption(scene, ins, applied, tag);
+        break;
+      case 'vector-forge':
+        applyVectorForge(scene, ins, caption, plan.decisions[ins.segmentIndex], applied, tag);
+        break;
+      case 'evidence':
+        evidenceElement(scene, ins, applied, tag);
+        break;
+      case 'documentary-studio':
+        documentaryElement(scene, ins, applied, tag);
+        break;
+      case 'scene-template':
+        applySceneTemplate(scene, ins, applied, tag);
+        break;
+      case 'chroma-craft': {
+        const decision = chromaDecisions[ins.segmentIndex];
+        if (!scene.colorGrade && decision) {
+          scene.colorGrade = structuredClone(decision.grade);
+          applied.push(`${tag}: chroma-craft autonomous ${decision.look} grade applied`);
+        }
+        break;
+      }
+      default:
+        // asset-vault / audio-engine: no scene-layer mutation is theirs to
+        // make here (approved-asset selection and the mix live elsewhere);
+        // their decisions are in plan/report for those pipelines.
+        break;
+    }
+  }
+
+  return { scenes: out, plan, report, applied };
+}

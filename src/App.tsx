@@ -1037,7 +1037,7 @@ export default function App() {
     setCurrentTime(replaceExisting ? 0 : totalDuration);
     setIsPlaying(false);
     const reviewCount = scenes.filter(s=>s.elements.some(e=>e.label.startsWith("Review needed ·"))).length;
-    showToast(`PulseCut built ${scenes.length} scenes · ${scenes.reduce((n,s)=>n+s.elements.filter(e=>e.vectorForge).length,0)} vector layers${reviewCount ? ` · ${reviewCount} need illustration review` : ""}`);
+    showToast(`PulseCut built ${scenes.length} scenes · ${scenes.reduce((n,s)=>n+s.elements.filter(e=>e.vectorForge||e.vectorGraphic).length,0)} vector layers${reviewCount ? ` · ${reviewCount} need illustration review` : ""}`);
   };
 
   // Pro studio keyboard shortcuts in Editor (Undo/Redo, Space play/pause, Duplicate, Arrow nudge)
@@ -1517,7 +1517,7 @@ export default function App() {
         onVaultAssetSaved={a=>setCustomAssets(old=>[a,...old.filter(x=>x.id!==a.id)])}
         onClose={() => setIsPulseCutOpen(false)}
         ratio={activeProject.aspectRatio}
-        onApplyScriptScenes={(scenes,replace)=>{mutateActiveProject(p=>({...p,showCaptions:true,scenes:replace?scenes:[...p.scenes,...scenes]}));setIsPlaying(false);setActiveSceneIndex(replace?0:activeProject.scenes.length);setSelectedElementId(null);setCurrentTime(replace?0:totalDuration);setIsPulseCutOpen(false);showToast(`Built ${scenes.length} script scenes · ${scenes.reduce((n,s)=>n+s.elements.filter(e=>e.vectorForge).length,0)} vector layers · ${scenes.filter(s=>s.elements.some(e=>e.label.startsWith("Review needed ·"))).length} need review`);}}
+        onApplyScriptScenes={(scenes,replace)=>{mutateActiveProject(p=>({...p,showCaptions:true,scenes:replace?scenes:[...p.scenes,...scenes]}));setIsPlaying(false);setActiveSceneIndex(replace?0:activeProject.scenes.length);setSelectedElementId(null);setCurrentTime(replace?0:totalDuration);setIsPulseCutOpen(false);showToast(`Built ${scenes.length} script scenes · ${scenes.reduce((n,s)=>n+s.elements.filter(e=>e.vectorForge||e.vectorGraphic).length,0)} vector layers · ${scenes.filter(s=>s.elements.some(e=>e.label.startsWith("Review needed ·"))).length} need review`);}}
         onApplyGeneratedScenes={handleApplyPulseCutScenes}
       />
       </DeferredStudio>

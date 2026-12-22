@@ -7,7 +7,7 @@ import {inspectPulseQuality, type PulseQualityIssue} from './pulseQuality';
 import {resolvePulseConflicts} from './pulseConflictResolution';
 import {directPulseAudio} from './pulseAudioDirection';
 import {orchestratePulse, type PulseStage} from './pulseOrchestration';
-import {planPulseEngineInstructions, executePulseEnginePlan} from './pulseEngineContract';
+import {applyPulseEngineDecisions} from './pulseSceneApply';
 import {decideAutonomousSequence, statsFromPalette} from './chromaAutonomous';
 /** Single entry point for generated scenes; manual editing never calls this. */
 export function executePulsePlan(args: Parameters<typeof directPulseLayers>, enableAutoFoley:boolean) {
@@ -19,18 +19,22 @@ export function executePulsePlan(args: Parameters<typeof directPulseLayers>, ena
  ];
  if(enableAutoFoley)stages.push({id:'foley',after:['camera-arbitration'],run:directPulseAudio});
  const {scenes,completed}=orchestratePulse(directPulseLayers(...args),stages);
- const enginePlan=planPulseEngineInstructions(scenes.map(s=>s.caption));
- const engineReport=executePulseEnginePlan(enginePlan,{scenes});
- // ChromaCraft autonomous grading (owner: autonomous system,
- // DaVinci-style, manual = override). PulseCut generation applies
- // the decided grade journey scene by scene with continuity; a
- // scene that already carries a grade (manual look or an explicit
- // disabled override) is never touched, and manual editing / old
- // projects never call this path, so their look cannot change.
+ // Engine decisions must land on the scenes, not just be reported:
+ // applyPulseEngineDecisions plans from the scene captions, executes
+ // the engine plan and applies camera/motion/type/caption/vector/
+ // documentary/evidence (and ChromaCraft autonomous grading, manual
+ // grade = override) decisions to the generated scenes. Manual
+ // editing / old projects never call this path, so their look and
+ // layout cannot change.
+ const applied=applyPulseEngineDecisions(scenes);
+ const enginePlan=applied.plan;
+ const engineReport=applied.report;
+ // Kept for return-shape compatibility: the ChromaCraft autonomous
+ // grade journey decided for these scenes, computed as before from
+ // the engine plan's tone/arc/topic-shift and each scene's palette.
  const chromaDecisions=decideAutonomousSequence(enginePlan.decisions.map((d,i)=>({
   tone:d.tone, arc:d.arc, topicShift:d.topicShift,
   stats:scenes[i]?statsFromPalette(scenes[i].backgroundColor,scenes[i].elements.filter(e=>!e.hidden).map(e=>e.color)):undefined,
  })));
- const gradedScenes=scenes.map((scene,i)=>scene.colorGrade||!chromaDecisions[i]?scene:{...scene,colorGrade:chromaDecisions[i].grade});
- return {scenes:gradedScenes,enginePlan,engineReport,chromaDecisions,audioEmotion:planPulseEmotion(scenes),issues:[...issues,...inspectPulseDesign(scenes),...inspectPulseAudio(scenes)],suppressedCameraIds:[...suppressed],completedStages:['layer-direction',...completed,'final-diagnostics']};
+ return {scenes:applied.scenes,enginePlan,engineReport,chromaDecisions,audioEmotion:planPulseEmotion(scenes),issues:[...issues,...inspectPulseDesign(scenes),...inspectPulseAudio(scenes)],suppressedCameraIds:[...suppressed],completedStages:['layer-direction',...completed,'final-diagnostics']};
 }
