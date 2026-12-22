@@ -1568,15 +1568,20 @@ export interface VectorScenePlan{
 }
 const variantSky:Record<VectorSceneVariant,[string,string,string]>={ // sky top, sky bottom, celestial — original bright palette (Phase 7 restore)
  day:['#9fd3ec','#eef7ee','#f0bd45'],night:['#101c33','#2c4066','#f2ecd8'],
- sunset:['#7a5aa0','#f6b26b','#ffdf9e'],monsoon:['#6d8798','#c3d2d8','#d8e2e6'],
+ sunset:['#5d689e','#e8905a','#ffd9a0'],monsoon:['#6d8798','#c3d2d8','#d8e2e6'],
  festive:['#8fd0ee','#fdf3d8','#f0bd45'],minimal:['#e6e1d4','#f7f4ec','#d9c9a8']};
 export function planVectorBackground(kind:VectorBackgroundKind,variant:VectorSceneVariant,options:{celestial?:boolean}={}):VectorDrawingDirection{
  const v:VectorSceneVariant=kind==='night'?'night':kind==='space'&&(variant==='day'||variant==='minimal')?'night':variant;
  const [top,bottom,celestial]=variantSky[v];
  const brief:Brief={subject:'sun',accent:palette(celestial),partColors:[],geometry:{},shadow:false,modern:false,prompt:kind+' background'};
  const d=new Drawing(brief),dark=v==='night'||kind==='space';
- const cloudFill=dark?'#33465e':v==='monsoon'?'#93a9b8':'#ffffff';
+ const cloudFill=dark?'#33465e':v==='monsoon'?'#93a9b8':v==='sunset'?'#f6ddc0':'#ffffff';
  d.box('bg-sky','Background sky',0,0,1000,1000,0,top);
+ if(v==='sunset'&&kind!=='space'&&kind!=='studio'){
+  d.box('bg-sky-band-mid','Background sky / mid band',0,352,1000,108,0,'#7d6f92');
+  d.box('bg-sky-band','Background sky / horizon band',0,452,1000,208,0,'#b97a68');
+  d.box('bg-sky-band-low','Background sky / low horizon band',0,580,1000,120,0,'#e8a56f');
+ }
  if(kind==='space'){
   [[180,180,26],[420,120,20],[700,220,30],[860,120,18]].forEach(([x,y,r],i)=>
    d.poly('bg-star-'+i,'Background stars / '+(i+1),[[x,y-r],[x+r*.24,y-r*.24],[x+r,y],[x+r*.24,y+r*.24],[x,y+r],[x-r*.24,y+r*.24],[x-r,y],[x-r*.24,y-r*.24]],'#ffffff',{appearance:{opacity:.9}}));
@@ -1612,8 +1617,15 @@ export function planVectorBackground(kind:VectorBackgroundKind,variant:VectorSce
    d.oval('bg-sun-glow','Background celestial / glow',716,72,220,220,celestial,{appearance:{opacity:.3}});
    d.oval('bg-sun','Background celestial / sun',762,118,128,128,celestial,{gradient:{kind:'radial',centerX:38,centerY:34,radius:88,stops:[{offset:0,color:'#fff7d6'},{offset:.55,color:celestial},{offset:1,color:mix(celestial,'#c96a2c',.45)}]}});
   }
-  d.oval('bg-cloud-1','Background clouds / 1',96,120,300,104,cloudFill,{gradient:grad(cloudFill,mix(cloudFill,'#5d7a94',.35)),appearance:{opacity:.92}});
-  d.oval('bg-cloud-2','Background clouds / 2',420,196,252,88,cloudFill,{gradient:grad(cloudFill,mix(cloudFill,'#5d7a94',.35)),appearance:{opacity:.8}});
+  const cloud=(id:string,name:string,x:number,y:number,w:number,h:number,opacity:number)=>d.path(id,name,[
+   {x:x,y:y+h*.78,out:[x,y+h*.4]},{x:x+w*.16,y:y+h*.42,in:[x+w*.04,y+h*.5],out:[x+w*.2,y+h*.08]},
+   {x:x+w*.42,y:y+h*.16,in:[x+w*.3,y+h*.06],out:[x+w*.54,y+h*.02]},
+   {x:x+w*.68,y:y+h*.34,in:[x+w*.6,y+h*.1],out:[x+w*.8,y+h*.16]},
+   {x:x+w*.9,y:y+h*.58,in:[x+w*.86,y+h*.4],out:[x+w,y+h*.66]},
+   {x:x+w*.94,y:y+h*.86,in:[x+w*.98,y+h*.78],out:[x+w*.7,y+h*.94]},
+   {x:x+w*.3,y:y+h*.92,in:[x+w*.55,y+h*.96],out:[x+w*.12,y+h*.9]}],cloudFill,{appearance:{opacity}});
+  cloud('bg-cloud-1','Background clouds / 1',84,104,330,120,.95);
+  cloud('bg-cloud-2','Background clouds / 2',430,188,270,96,.85);
   if(kind==='sea'){
    d.path('bg-sea','Background water / sea',[{x:0,y:1000},{x:0,y:640,out:[240,600]},{x:520,y:636,in:[380,668],out:[700,600]},{x:1000,y:640,in:[880,668]},{x:1000,y:1000}],dark?'#1d3d5c':'#3d7ca8',{gradient:grad(dark?'#2c587e':'#7fb8d8',dark?'#122a44':'#2c5f84',95)});
    d.path('bg-sea-foam','Background water / foam',[{x:0,y:652,out:[240,612]},{x:520,y:648,in:[380,680],out:[700,612]},{x:1000,y:652,in:[880,680],out:[820,686]},{x:560,y:682,in:[740,700],out:[380,660]},{x:140,y:690,in:[260,700],out:[60,676]}],'#eef8fd',{appearance:{opacity:.85}});
@@ -1625,10 +1637,9 @@ export function planVectorBackground(kind:VectorBackgroundKind,variant:VectorSce
    [[70,760],[330,790],[660,800],[920,780]].forEach(([x,y],i)=>d.box('bg-window-'+i,'Background city / lit window '+(i+1),x,y,30,40,5,dark?'#ffe9a8':'#fdf3dc',{appearance:{opacity:.9}}));
    d.box('bg-street','Background land / street',0,940,1000,60,0,dark?'#141f33':'#46566a',{gradient:grad('#5d7186','#2c3a4a')});
   }else if(kind==='field'){
-   d.path('bg-field','Background land / field',[{x:0,y:1000},{x:0,y:620,out:[300,576]},{x:640,y:612,in:[470,646],out:[830,580]},{x:1000,y:622,in:[930,600]},{x:1000,y:1000}],v==='monsoon'?'#5d8560':'#7da86a',{gradient:grad(v==='monsoon'?'#86ad7c':'#a8c496',v==='monsoon'?'#3e6244':'#557a4c',95)});
-   [[220,1000,420,640],[500,1000,500,632],[780,1000,580,640]].forEach(([x1,y1,x2,y2],i)=>
-    d.poly('bg-row-'+i,'Background land / crop row '+(i+1),[[x1-30,y1],[x2-10,y2],[x2+10,y2],[x1+30,y1]],'#e8d98a',{appearance:{opacity:.5}}));
-   d.box('bg-fence','Background land / fence rail',0,700,1000,14,7,'#8a5f3a',{appearance:{opacity:.55}});
+   d.path('bg-field','Background land / field',[{x:0,y:1000},{x:0,y:620,out:[300,576]},{x:640,y:612,in:[470,646],out:[830,580]},{x:1000,y:622,in:[930,600]},{x:1000,y:1000}],v==='monsoon'?'#5d8560':v==='sunset'?'#7d8a52':'#7da86a',{gradient:grad(v==='monsoon'?'#86ad7c':v==='sunset'?'#a9a869':'#a8c496',v==='monsoon'?'#3e6244':v==='sunset'?'#5c6a42':'#557a4c',95)});
+   [[120,760,340,64],[560,820,400,72],[240,920,520,64]].forEach(([x,y,w,h],i)=>
+    d.oval('bg-field-patch-'+i,'Background land / field patch '+(i+1),x,y,w,h,'#e8d98a',{appearance:{opacity:.14}}));
   }else{
    d.path('bg-hill-back','Background land / back hill',[{x:0,y:1000},{x:0,y:680,out:[220,580]},{x:520,y:660,in:[380,700],out:[700,590]},{x:1000,y:690,in:[880,640]},{x:1000,y:1000}],dark?'#243d33':'#8ab07e',{gradient:grad(dark?'#33544a':'#b2cc9e',dark?'#182a24':'#5f8a5e',95),appearance:{opacity:.9}});
    d.path('bg-ground','Background land / ground',[{x:0,y:1000},{x:0,y:790,out:[300,742]},{x:640,y:786,in:[470,820],out:[830,748]},{x:1000,y:792,in:[930,770]},{x:1000,y:1000}],dark?'#1c332a':'#6d9a5e',{gradient:grad(dark?'#2c4a3c':'#93b984',dark?'#12241c':'#46684a',95)});
@@ -1648,9 +1659,7 @@ export function planVectorBackground(kind:VectorBackgroundKind,variant:VectorSce
   d.oval('bg-studio-plinth','Background depth / plinth shadow',220,908,560,44,'#0c1e2a',{appearance:{opacity:.12}});
   d.stroke('bg-studio-edge','Background depth / floor edge',[{x:0,y:716},{x:1000,y:716}],'#8a6a44',4);
  }else if(kind!=='space'){
-  d.oval('bg-cloud-puff-1','Background clouds / puff 1',150,96,190,88,cloudFill,{gradient:grad(cloudFill,mix(cloudFill,'#5d7a94',.3)),appearance:{opacity:.9}});
-  d.oval('bg-cloud-puff-2','Background clouds / puff 2',300,150,170,76,cloudFill,{gradient:grad(cloudFill,mix(cloudFill,'#5d7a94',.3)),appearance:{opacity:.75}});
-  d.oval('bg-cloud-puff-3','Background clouds / puff 3',470,168,160,72,cloudFill,{gradient:grad(cloudFill,mix(cloudFill,'#5d7a94',.3)),appearance:{opacity:.7}});
+  d.path('bg-cloud-puff-1','Background clouds / puff 1',[{x:150,y:168,out:[150,128]},{x:212,y:104,in:[176,108],out:[248,88]},{x:318,y:118,in:[282,96],out:[352,116]},{x:372,y:160,in:[356,142],out:[330,176]},{x:220,y:180,in:[300,186],out:[172,182]}],cloudFill,{appearance:{opacity:.55}});
   if(!dark){
    d.stroke('bg-bird-1','Background depth / bird 1',[{x:250,y:300},{x:272,y:282},{x:294,y:300}],'#33465e',6);
    d.stroke('bg-bird-2','Background depth / bird 2',[{x:640,y:340},{x:658,y:326},{x:676,y:340}],'#33465e',5);
@@ -1664,7 +1673,9 @@ export function planVectorBackground(kind:VectorBackgroundKind,variant:VectorSce
   }else if(kind==='city'){
    [160,460,760].forEach((x,i)=>d.box('bg-road-mark-'+i,'Background depth / road marking '+(i+1),x,962,110,12,6,'#e8dcc0',{appearance:{opacity:.8}}));
   }else{
-   [90,240,420,620,810,930].forEach((x,i)=>d.stroke('bg-grass-'+i,'Background depth / foreground grass '+(i+1),[{x,y:1000},{x:x-16,y:936},{x:x+2,y:1000},{x:x+20,y:946}],dark?'#2c4a3c':'#46684a',9));
+   [110,360,640,900].forEach((x,i)=>[-1,0,1].forEach((k,j)=>
+    d.poly('bg-grass-'+i+'-'+j,'Background depth / foreground grass '+(i*3+j+1),
+     [[x+k*14-7,1000],[x+k*26,1000-(58-Math.abs(k)*14)],[x+k*14+7,1000]],dark?'#2c4a3c':'#46684a')));
    [[180,952],[520,968],[860,950]].forEach(([x,y],i)=>d.oval('bg-flower-'+i,'Background depth / flower '+(i+1),x-13,y-13,26,26,i%2?'#e88aa8':'#f0c75e',{appearance:{opacity:.9}}));
   }
  }else{
@@ -1703,7 +1714,7 @@ export function variantColor(hex:string,variant:VectorSceneVariant):string{
  const toward=(target:string,n:number,base:number[])=>{const t=rgbOf(target);return hexOf(base.map((v,i)=>v*(1-n)+t[i]*n));};
  switch(variant){
   case 'night':return toward('#16233d',.38,[r,g,b].map(desat));
-  case 'sunset':return toward('#e88a4e',.2,[r*1.05,g*.97,b*.86]);
+  case 'sunset':return toward('#e8905a',.1,[r*1.04,g*.98,b*.9]);
   case 'monsoon':return toward('#5d7a84',.26,[r,g,b].map(desat));
   case 'festive':return hexOf([r,g,b].map(sat).map(n=>n*1.05));
   case 'minimal':return toward('#e8e4da',.52,[r,g,b].map(n=>grey+(n-grey)*.3));

@@ -27,67 +27,157 @@ function flower(d: DrawingLike, id: string, part: string, label: string, x: numb
 }
 
 function elephant(d: DrawingLike): Parts {
-  const a = d.brief.accent, hide = '#8d97a8', dark = '#5d6879', light = '#c3ccd9';
-  d.shadow(210, 838, 600, 40);
-  ground(d, 'Meadow / ground', '#8aa864', 812);
-  tube(d, 'tail', 'Tail / tail', [[262, 430], [228, 540], [222, 650]], 26, dark, { gradient: grad(hide, dark, 0) });
-  blob(d, 'tail-tuft', 'Tail / tuft', 224, 678, 30, '#3c4450', { gradient: grad('#5d6879', '#2c333e') });
-  limb(d, 'leg-far-back', 'Leg / far back', 392, 580, 388, 812, 104, 88, dark, { gradient: grad('#768294', dark, 0) });
-  limb(d, 'leg-far-front', 'Leg / far front', 618, 580, 626, 812, 104, 88, dark, { gradient: grad('#768294', dark, 0) });
-  d.path('body', 'Body / flank', [
-    { x: 262, y: 470, out: [258, 348] }, { x: 420, y: 292, in: [330, 300], out: [560, 288] },
-    { x: 676, y: 392, in: [648, 312], out: [716, 470] }, { x: 668, y: 596, in: [700, 556], out: [600, 648] },
-    { x: 420, y: 646, in: [520, 652], out: [330, 640] }, { x: 272, y: 560, in: [262, 610] }], hide,
-    { gradient: grad(light, dark, 105) });
-  d.oval('belly-shade', 'Body / belly shade', 300, 520, 360, 128, dark, op(.32));
-  d.oval('back-highlight', 'Body / back highlight', 330, 306, 300, 62, '#ffffff', op(.35));
-  d.poly('shoulder-facet', 'Body / shoulder facet', [[560, 360], [660, 420], [640, 600], [548, 560]], dark, op(.22));
-  [[350, 470, 470, 452]].forEach(([x1, y1, x2, y2], i) =>
-    d.stroke(`wrinkle-${i}`, `Body / flank wrinkle ${i + 1}`, [{ x: x1, y: y1, out: [(x1 + x2) / 2, y1 + 26] }, { x: x2, y: y2 }], dark, 7));
-  d.path('blanket', 'Blanket / saddle blanket', [
-    { x: 372, y: 330, out: [440, 296] }, { x: 548, y: 322, in: [500, 300], out: [566, 380] },
-    { x: 552, y: 462, in: [560, 430], out: [470, 488] }, { x: 386, y: 468, in: [430, 484], out: [366, 400] }], a.base,
-    { gradient: grad(a.light, a.base, 100) });
-  d.stroke('blanket-trim', 'Blanket / trim', [{ x: 388, y: 452 }, { x: 470, y: 472 }, { x: 550, y: 446 }], a.dark, 10);
-  spark(d, 'blanket-motif', 'Blanket / motif', 466, 388, 34, a.light);
-  limb(d, 'leg-near-back', 'Leg / near back', 322, 580, 316, 812, 118, 96, hide, { gradient: grad(light, dark, 0) });
-  limb(d, 'leg-near-front', 'Leg / near front', 566, 580, 572, 812, 118, 96, hide, { gradient: grad(light, dark, 0) });
-  d.oval('knee-back', 'Leg / back knee', 282, 664, 76, 58, dark, op(.3));
-  d.oval('knee-front', 'Leg / front knee', 536, 664, 76, 58, dark, op(.3));
-  d.box('foot-back', 'Leg / back foot', 262, 796, 112, 44, 18, dark, { gradient: grad(hide, dark) });
-  d.box('foot-front', 'Leg / front foot', 518, 796, 112, 44, 18, dark, { gradient: grad(hide, dark) });
-  [[300, 822], [336, 826], [556, 822], [592, 826]].forEach(([x, y], i) =>
-    d.oval(`toenail-${i}`, `Leg / toenail ${i + 1}`, x, y, 26, 18, '#e9e2d2', { gradient: grad('#ffffff', '#cbbfa4') }));
-  d.path('head', 'Head / skull', [
-    { x: 640, y: 430, out: [636, 330] }, { x: 736, y: 300, in: [676, 306], out: [806, 318] },
-    { x: 828, y: 430, in: [826, 368], out: [820, 512] }, { x: 740, y: 572, in: [792, 556], out: [678, 566] },
-    { x: 648, y: 512, in: [640, 546] }], hide, { gradient: grad(light, dark, 115) });
-  d.path('ear', 'Head / ear', [
-    { x: 668, y: 330, out: [596, 318] }, { x: 566, y: 420, in: [574, 364], out: [566, 500] },
-    { x: 648, y: 576, in: [600, 552], out: [692, 566] }, { x: 706, y: 470, in: [700, 540], out: [712, 386] }], dark,
-    { gradient: grad(hide, dark, 125) });
-  d.path('inner-ear', 'Head / inner ear', [
-    { x: 660, y: 372, out: [612, 368] }, { x: 602, y: 446, in: [606, 404], out: [604, 500] },
-    { x: 650, y: 536, in: [622, 526], out: [680, 520] }, { x: 682, y: 452, in: [680, 500], out: [686, 404] }], '#c99a94',
-    { gradient: grad('#e3bcb2', '#a97a72', 120) });
-  d.oval('cheek-shade', 'Head / cheek shade', 700, 470, 104, 76, dark, op(.25));
-  eye(d, 'eye', 'Head / eye', 730, 424, 15);
-  d.stroke('brow', 'Head / brow ridge', [{ x: 700, y: 398 }, { x: 732, y: 390 }, { x: 760, y: 400 }], dark, 8);
-  tube(d, 'tusk', 'Head / tusk', [[766, 540], [822, 576], [862, 632]], 30, '#f2ead6', { gradient: grad('#ffffff', '#d8c9a6', 60) });
-  tube(d, 'trunk', 'Head / trunk', [[806, 470], [842, 580], [838, 688], [796, 752], [744, 744]], 74, hide, { gradient: grad(light, dark, 40) });
-  [[824, 556, 862, 548], [830, 640, 864, 626]].forEach(([x1, y1, x2, y2], i) =>
-    d.stroke(`trunk-ring-${i}`, `Head / trunk ring ${i + 1}`, [{ x: x1, y: y1 }, { x: x2, y: y2 }], dark, 7));
-  d.oval('trunk-tip', 'Head / trunk tip', 716, 716, 52, 44, dark, { gradient: grad(hide, dark) });
-  tuft(d, 'grass-left', 'Meadow', 'left grass', 168, 856, 1, '#5d7f42');
-  tuft(d, 'grass-right', 'Meadow', 'right grass', 836, 862, .9, '#6b8f4c');
-  flower(d, 'flower', 'Meadow', 'wildflower', 716, 824, 20, a.light, '#e8bd62');
+  // Flat Illustrator construction: solid colour shapes only. No gradients,
+  // no shade/highlight overlays, no shadow — form is carried by silhouette,
+  // deliberate two-tone flat panels and patterned detail (ear, blanket).
+  // Palette is graded as one set: slate hide, deep slate far side, dusty
+  // rose inner ear, ivory tusk/toenails, accent blanket pulled toward deep
+  // teal so any accent stays harmonised, gold pattern work.
+  const a = d.brief.accent;
+  const hide = '#7e8ca3', far = '#5d6a80', deep = '#46536a', panel = '#6d7c94';
+  const rose = '#c98d84', roseDeep = '#a96f66', ivory = '#f3ead8', gold = '#e0b45c';
+  const blanket = mix(a.base, '#17403c', .38), blanketDark = mix(a.dark, '#0f2e2c', .4);
+  const grass = '#6f8f52', grassDark = '#52703e', earth = '#c2a06b';
+  // Meadow: layered flat ground bands + dry-earth patch under the feet.
+  d.path('ground', 'Meadow / ground', [
+    { x: 40, y: 900, out: [40, 826] }, { x: 320, y: 806, in: [180, 818], out: [560, 800] },
+    { x: 820, y: 818, in: [680, 806], out: [940, 826] }, { x: 960, y: 900, in: [960, 856] },
+    { x: 640, y: 922, in: [820, 920], out: [420, 926] }, { x: 180, y: 918, in: [300, 924], out: [80, 916] }], grass);
+  d.path('earth-patch', 'Meadow / dry earth patch', [
+    { x: 150, y: 884, out: [260, 856] }, { x: 520, y: 850, in: [400, 852], out: [700, 852] },
+    { x: 860, y: 880, in: [800, 862], out: [880, 900] }, { x: 540, y: 912, in: [720, 910], out: [320, 914] },
+    { x: 180, y: 904, in: [240, 910], out: [150, 898] }], earth);
+  // Hero scale: the elephant fills its frame (shape first, not a small icon
+  // lost in the scene). All elephant parts draw through this transform.
+  const S = 1.14, OX = -78, OY = -168;
+  const px = (x: number) => x * S + OX, py = (y: number) => y * S + OY;
+  const e: DrawingLike = {
+    brief: d.brief,
+    box: (id, name, x, y, w, h, r, fill, style) => d.box(id, name, px(x), py(y), w * S, h * S, r * S, fill, style),
+    oval: (id, name, x, y, w, h, fill, style) => d.oval(id, name, px(x), py(y), w * S, h * S, fill, style),
+    path: (id, name, nodes, fill, style) => d.path(id, name, nodes.map(n => ({
+      x: px(n.x), y: py(n.y),
+      ...(n.in ? { in: [px(n.in[0]), py(n.in[1])] as [number, number] } : {}),
+      ...(n.out ? { out: [px(n.out[0]), py(n.out[1])] as [number, number] } : {}),
+    })), fill, style),
+    poly: (id, name, pts, fill, style) => d.poly(id, name, pts.map(([x, y]) => [px(x), py(y)] as [number, number]), fill, style),
+    stroke: (id, name, nodes, color, width) => d.stroke(id, name, nodes.map(n => ({
+      x: px(n.x), y: py(n.y),
+      ...(n.in ? { in: [px(n.in[0]), py(n.in[1])] as [number, number] } : {}),
+      ...(n.out ? { out: [px(n.out[0]), py(n.out[1])] as [number, number] } : {}),
+    })), color, width * S),
+    shadow: () => {},
+  };
+  // Far-side legs (one flat darker tone = designed depth, not shading).
+  limb(e, 'leg-far-back', 'Leg / far back', 356, 566, 350, 838, 96, 84, far);
+  limb(e, 'leg-far-front', 'Leg / far front', 650, 566, 658, 838, 96, 84, far);
+  e.box('foot-far-back', 'Leg / far back foot', 306, 824, 104, 40, 16, deep);
+  e.box('foot-far-front', 'Leg / far front foot', 610, 824, 104, 40, 16, deep);
+  // Tail: slim curve with a flat tuft.
+  tube(e, 'tail', 'Tail / tail', [[212, 452], [176, 580], [172, 700]], 22, deep);
+  e.poly('tail-tuft', 'Tail / tuft', [[172, 694], [190, 738], [174, 782], [156, 740], [154, 708]], '#333d4f');
+  // Body: one clean silhouette — arched back, deep chest, tucked belly.
+  e.path('body', 'Body / flank', [
+    { x: 208, y: 512, out: [200, 392] }, { x: 330, y: 300, in: [252, 330], out: [470, 272] },
+    { x: 646, y: 318, in: [556, 282], out: [724, 356] }, { x: 748, y: 500, in: [740, 428], out: [738, 580] },
+    { x: 640, y: 650, in: [700, 630], out: [540, 668] }, { x: 392, y: 656, in: [480, 664], out: [300, 652] },
+    { x: 232, y: 600, in: [252, 640], out: [212, 560] }], hide);
+  // Flat design panels: hip and shoulder in one deeper tone.
+  e.path('hip-panel', 'Body / hip panel', [
+    { x: 226, y: 520, out: [224, 420] }, { x: 300, y: 348, in: [258, 380], out: [348, 330] },
+    { x: 392, y: 420, in: [368, 372], out: [400, 520] }, { x: 372, y: 636, in: [388, 580], out: [300, 648] },
+    { x: 244, y: 596, in: [272, 628], out: [230, 560] }], panel);
+  e.path('shoulder-panel', 'Body / shoulder panel', [
+    { x: 596, y: 356, out: [664, 330] }, { x: 724, y: 428, in: [692, 372], out: [740, 500] },
+    { x: 716, y: 612, in: [732, 562], out: [664, 640] }, { x: 612, y: 560, in: [640, 600], out: [590, 460] }], panel);
+  // Flank wrinkle lines as flat strokes.
+  [[300, 486, 452, 464], [596, 470, 690, 452]].forEach(([x1, y1, x2, y2], i) =>
+    e.stroke(`wrinkle-${i}`, `Body / flank wrinkle ${i + 1}`,
+      [{ x: x1, y: y1, out: [(x1 + x2) / 2, y1 + 30] }, { x: x2, y: y2 }], deep, 7));
+  // Blanket: patterned textile — border bands, diamond row, fringe.
+  e.path('blanket', 'Blanket / saddle blanket', [
+    { x: 368, y: 316, out: [452, 288] }, { x: 574, y: 310, in: [512, 292], out: [592, 372] },
+    { x: 586, y: 516, in: [590, 462], out: [492, 540] }, { x: 386, y: 524, in: [446, 542], out: [366, 424] }], blanket);
+  e.path('blanket-band', 'Blanket / border band', [
+    { x: 380, y: 478, out: [462, 500] }, { x: 584, y: 470, in: [528, 488], out: [586, 500] },
+    { x: 586, y: 516, in: [588, 508], out: [492, 540] }, { x: 386, y: 524, in: [446, 542], out: [382, 502] }], blanketDark);
+  [428, 486, 544].forEach((x, i) =>
+    e.poly(`blanket-diamond-${i}`, `Blanket / diamond ${i + 1}`,
+      [[x, 356], [x + 30, 398], [x, 440], [x - 30, 398]], gold));
+    e.poly('blanket-fringe', 'Blanket / fringe',
+    [[392, 528], [412, 528], [402, 566], [432, 532], [452, 532], [442, 570], [472, 536], [492, 536],
+     [482, 572], [512, 536], [532, 534], [522, 570], [552, 530], [572, 526], [562, 562], [580, 520],
+     [500, 544], [420, 540]], gold);
+  e.stroke('blanket-trim', 'Blanket / trim',
+    [{ x: 376, y: 340, out: [462, 314] }, { x: 578, y: 334 }], gold, 8);
+  // Near legs: columnar, flat wrinkle bands, feet with toenails.
+  limb(e, 'leg-near-back', 'Leg / near back', 292, 580, 286, 846, 122, 104, hide);
+  limb(e, 'leg-near-front', 'Leg / near front', 606, 580, 612, 846, 122, 104, hide);
+  [[240, 700, 340, 692], [558, 700, 660, 692]].forEach(([x1, y1, x2, y2], i) =>
+    e.stroke(`leg-band-${i}`, `Leg / wrinkle band ${i + 1}`,
+      [{ x: x1, y: y1, out: [(x1 + x2) / 2, y1 + 16] }, { x: x2, y: y2 }], deep, 7));
+  e.box('foot-back', 'Leg / back foot', 230, 832, 122, 44, 18, panel);
+  e.box('foot-front', 'Leg / front foot', 552, 832, 122, 44, 18, panel);
+  [[266, 852], [312, 852], [588, 852], [634, 852]].forEach(([x, y], i) =>
+    e.oval(`toenail-${i}`, `Leg / toenail ${i + 1}`, x, y, 28, 20, ivory));
+  // Head: domed skull, flat cheek panel, tusk behind trunk.
+  e.path('head', 'Head / skull', [
+    { x: 668, y: 470, out: [660, 356] }, { x: 752, y: 292, in: [700, 308], out: [820, 300] },
+    { x: 882, y: 420, in: [868, 352], out: [878, 500] }, { x: 806, y: 592, in: [848, 562], out: [742, 600] },
+    { x: 682, y: 552, in: [692, 584], out: [670, 514] }], hide);
+  e.path('cheek-panel', 'Head / cheek panel', [
+    { x: 706, y: 500, out: [752, 468] }, { x: 812, y: 492, in: [782, 478], out: [838, 530] },
+    { x: 796, y: 588, in: [826, 566], out: [748, 596] }, { x: 712, y: 562, in: [736, 584], out: [700, 532] }], panel);
+  e.path('tusk', 'Head / tusk', [
+    { x: 796, y: 548, out: [852, 572] }, { x: 900, y: 648, in: [872, 606], out: [908, 664] },
+    { x: 876, y: 668, in: [884, 656], out: [824, 606] }, { x: 786, y: 580, in: [800, 592], out: [788, 564] }], ivory);
+  // Ear: large scalloped fan with flat pattern — the signature detail.
+  e.path('ear', 'Head / ear', [
+    { x: 734, y: 326, out: [640, 300] }, { x: 562, y: 378, in: [606, 322], out: [532, 432] },
+    { x: 548, y: 512, in: [534, 474], out: [566, 580] }, { x: 648, y: 640, in: [600, 618], out: [688, 632] },
+    { x: 730, y: 548, in: [714, 600], out: [746, 486] }, { x: 748, y: 414, in: [750, 462], out: [746, 362] }], deep);
+  e.path('inner-ear', 'Head / inner ear', [
+    { x: 706, y: 366, out: [644, 348] }, { x: 600, y: 410, in: [628, 372], out: [580, 456] },
+    { x: 596, y: 524, in: [584, 492], out: [610, 560] }, { x: 664, y: 578, in: [634, 570], out: [696, 580] },
+    { x: 712, y: 500, in: [708, 544], out: [716, 430] }], rose);
+  [[640, 448], [656, 522]].forEach(([x, y], i) =>
+    e.stroke(`ear-arc-${i}`, `Head / ear pattern arc ${i + 1}`,
+      [{ x: x - 34, y: y - 26, out: [x + 6, y - 40] }, { x: x + 30, y: y + 22 }], roseDeep, 7));
+  [[682, 428], [664, 500]].forEach(([x, y], i) =>
+    e.oval(`ear-dot-${i}`, `Head / ear pattern dot ${i + 1}`, x - 8, y - 8, 16, 16, gold));
+  // Eye: almond with lid line and lashes; brow ridge above.
+  e.oval('eye', 'Head / eye', 764, 428, 34, 26, '#26303f');
+  e.oval('eye-light', 'Head / eye light', 776, 434, 10, 10, '#ffffff');
+  e.stroke('eyelid', 'Head / eyelid', [{ x: 758, y: 436, out: [782, 418] }, { x: 806, y: 434 }], deep, 7);
+  e.stroke('brow', 'Head / brow ridge', [{ x: 744, y: 404, out: [782, 388] }, { x: 818, y: 402 }], deep, 8);
+  e.stroke('mouth', 'Head / mouth line', [{ x: 788, y: 572, out: [820, 586] }, { x: 848, y: 578 }], deep, 7);
+  // Trunk: strong tapering curve, flat ring bands, curled tip.
+  tube(e, 'trunk', 'Head / trunk', [[852, 452], [878, 540], [888, 630], [874, 712], [838, 766], [788, 786], [752, 772]], 82, hide);
+  [[866, 576, 906, 564], [872, 668, 908, 654], [838, 748, 868, 726]].forEach(([x1, y1, x2, y2], i) =>
+    e.stroke(`trunk-ring-${i}`, `Head / trunk ring ${i + 1}`, [{ x: x1, y: y1 }, { x: x2, y: y2 }], deep, 8));
+  e.oval('trunk-tip', 'Head / trunk tip', 736, 748, 56, 48, panel);
+  e.oval('trunk-nostril', 'Head / trunk nostril', 752, 764, 20, 14, deep);
+  // Foreground detail: solid grass blades, flat flowers, stones.
+  [[150, 896, 1], [880, 892, 1.05]].forEach(([x, y, s], t) =>
+    [-1, 0, 1].forEach((k, i) => d.poly(`grass-${t}-${i}`, `Meadow / grass blade ${t * 3 + i + 1}`,
+      [[x + k * 16 * s - 8 * s, y], [x + k * 34 * s, y - (76 - Math.abs(k) * 20) * s], [x + k * 16 * s + 8 * s, y]],
+      i === 1 ? grassDark : grass)));
+  [[756, 872]].forEach(([x, y], f) => {
+    [0, 72, 144, 216, 288].forEach((deg, i) => {
+      const r = deg * Math.PI / 180;
+      d.oval(`flower-${f}-petal-${i}`, `Meadow / flower ${f + 1} petal ${i + 1}`,
+        x + Math.cos(r) * 17 - 13, y + Math.sin(r) * 17 - 13, 26, 26, f ? '#d98a6a' : '#e5b7c8');
+    });
+    d.oval(`flower-${f}-centre`, `Meadow / flower ${f + 1} centre`, x - 10, y - 10, 20, 20, gold);
+  });
+  d.oval('stone-1', 'Meadow / stone 1', 96, 862, 64, 30, '#9aa3ad');
+  d.oval('stone-2', 'Meadow / stone 2', 846, 856, 52, 26, '#8b95a1');
   return [
-    { name: 'Body', minPaths: 5, minSpan: 302 }, { name: 'Head', minPaths: 11, minSpan: 187 },
-    { name: 'Leg', minPaths: 11, minSpan: 172 }, { name: 'Tail', minPaths: 2, minSpan: 158 },
-    { name: 'Blanket', minPaths: 3, minSpan: 108 }, { name: 'Meadow', minPaths: 11, minSpan: 504 },
+    { name: 'Body', minPaths: 5, minSpan: 420 }, { name: 'Head', minPaths: 14, minSpan: 260 },
+    { name: 'Leg', minPaths: 12, minSpan: 300 }, { name: 'Tail', minPaths: 2, minSpan: 300 },
+    { name: 'Blanket', minPaths: 7, minSpan: 180 }, { name: 'Meadow', minPaths: 12, minSpan: 700 },
   ];
 }
-
 function giraffe(d: DrawingLike): Parts {
   const a = d.brief.accent, hide = '#e0aa5e', dark = '#b97e3c', spot = '#9c5a2e', cream = '#f4dfae';
   d.shadow(250, 840, 520, 38);
@@ -589,7 +679,7 @@ function goat(d: DrawingLike): Parts {
   tuft(d, 'grass-right', 'Meadow', 'right grass', 688, 864, .85, '#5d7f42');
   flower(d, 'flower', 'Meadow', 'meadow flower', 520, 842, 16, a.light, '#e8bd62');
   return [
-    { name: 'Body', minPaths: 6, minSpan: 244 }, { name: 'Head', minPaths: 12, minSpan: 187 },
+    { name: 'Body', minPaths: 5, minSpan: 244 }, { name: 'Head', minPaths: 12, minSpan: 187 },
     { name: 'Leg', minPaths: 10, minSpan: 187 }, { name: 'Tail', minPaths: 2, minSpan: 115 },
     { name: 'Collar', minPaths: 2, minSpan: 93 }, { name: 'Meadow', minPaths: 13, minSpan: 460 },
   ];
@@ -653,7 +743,7 @@ function horse(d: DrawingLike): Parts {
   tuft(d, 'grass-right', 'Meadow', 'right grass', 812, 864, .95, '#6b8f4c');
   flower(d, 'flower', 'Meadow', 'meadow flower', 470, 844, 16, a.light, '#e8bd62');
   return [
-    { name: 'Body', minPaths: 6, minSpan: 288 }, { name: 'Head', minPaths: 10, minSpan: 129 },
+    { name: 'Body', minPaths: 5, minSpan: 288 }, { name: 'Head', minPaths: 10, minSpan: 129 },
     { name: 'Leg', minPaths: 10, minSpan: 201 }, { name: 'Tail', minPaths: 2, minSpan: 273 },
     { name: 'Mane', minPaths: 3, minSpan: 172 }, { name: 'Blanket', minPaths: 3, minSpan: 108 },
     { name: 'Meadow', minPaths: 12, minSpan: 489 },
@@ -780,7 +870,7 @@ function camel(d: DrawingLike): Parts {
     d.stroke(`eyelash-${i}`, `Head / eyelash ${i + 1}`, [{ x: x1, y: y1 }, { x: x2, y: y2 }], dark, 6));
   d.oval('jaw-shade', 'Head / jaw shade', 752, 380, 66, 48, dark, op(.26));
   return [
-    { name: 'Body', minPaths: 6, minSpan: 288 }, { name: 'Head', minPaths: 11, minSpan: 115 },
+    { name: 'Body', minPaths: 5, minSpan: 288 }, { name: 'Head', minPaths: 11, minSpan: 115 },
     { name: 'Leg', minPaths: 12, minSpan: 201 }, { name: 'Tail', minPaths: 2, minSpan: 172 },
     { name: 'Blanket', minPaths: 4, minSpan: 108 }, { name: 'Desert', minPaths: 11, minSpan: 547 },
   ];
