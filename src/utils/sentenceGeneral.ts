@@ -4,6 +4,13 @@ import { HEROES_B } from './sentenceHeroesB';
 import { HEROES_C } from './sentenceHeroesC';
 import type { VectorPath } from './vectorForge';
 import { analyzeIntention, type IntentionContext, type SentenceIntention } from './sentenceIntention';
+import { detailForSentence, drawDetail, type DetailKind } from './sentenceDetails';
+import { drawSetting, settingsForHero, type SceneSetting } from './sentenceSettings';
+import { styleForScript, styleForScene, type StyleProfile } from './sentenceStyle';
+
+export type { SceneSetting };
+export type CameraShot = 'wide' | 'close-up' | 'over-shoulder' | 'top-down' | 'low-angle';
+const CAMERAS: CameraShot[] = ['wide', 'close-up', 'over-shoulder', 'top-down', 'low-angle'];
 
 export { analyzeIntention };
 export type { SentenceIntention, IntentionContext };
@@ -20,17 +27,18 @@ export type { SentenceIntention, IntentionContext };
 
 export const HEROES: Record<string, HeroFn> = { ...HEROES_A, ...HEROES_B, ...HEROES_C };
 
-export type Setting = 'meadow' | 'interior' | 'night' | 'ocean' | 'city' | 'field' | 'space' | 'stage';
+type CoarseSetting = 'meadow' | 'interior' | 'night' | 'ocean' | 'city' | 'field' | 'space' | 'stage';
+export type Setting = SceneSetting;
 
 export interface GeneralMatch {
   family: string;      // hero key, or 'abstract-<motif>' when unmatched
   hero: string | null;
-  setting: Setting;
+  setting: CoarseSetting;
   score: number;
   people: boolean;     // sentence is about people acting/speaking
 }
 
-type Rule = [hero: string, setting: Setting, rx: RegExp, weight: number];
+type Rule = [hero: string, setting: CoarseSetting, rx: RegExp, weight: number];
 
 const R: Rule[] = [
   // money / business / economy
@@ -117,7 +125,7 @@ export function matchGeneral(caption: string, contextText = ''): GeneralMatch {
   // Whole-script context at low weight: pronouns/references inherit the
   // previous sentence's subject instead of falling to an abstract motif.
   const context = contextText.trim();
-  const scores = new Map<string, { score: number; setting: Setting; first: number }>();
+  const scores = new Map<string, { score: number; setting: CoarseSetting; first: number }>();
   R.forEach(([hero, setting, rx, w], i) => {
     // Count distinct keyword hits: "signed a deal with a partner" is a
     // stronger handshake signal than one stray keyword.
@@ -129,7 +137,7 @@ export function matchGeneral(caption: string, contextText = ''): GeneralMatch {
     scores.set(hero, cur);
   });
   // Verb+object boosts: direction of change beats the noun alone.
-  const boost = (hero: string, setting: Setting, rx: RegExp, w: number) => {
+  const boost = (hero: string, setting: CoarseSetting, rx: RegExp, w: number) => {
     if (!rx.test(text)) return;
     const cur = scores.get(hero) ?? { score: 0, setting, first: 99 };
     cur.score += w;
@@ -154,141 +162,12 @@ export function matchGeneral(caption: string, contextText = ''): GeneralMatch {
   return best;
 }
 
-/* ---------- palettes (structure varies first; palette is secondary) ---------- */
-const PALETTES = [
-  { sky: '#bfe3f2', far: '#8fc3a8', mid: '#5da271', ground: '#3f7d55', accent: '#f2c14e', wall: '#f3e9d2' },
-  { sky: '#f7d9b8', far: '#e0a878', mid: '#c47b4a', ground: '#8a5a35', accent: '#d95f6e', wall: '#f9ecd8' },
-  { sky: '#d8e6f7', far: '#9db8d8', mid: '#6d8fb8', ground: '#46648c', accent: '#f2c14e', wall: '#eef3fa' },
-  { sky: '#e6dcf5', far: '#b8a3d9', mid: '#8a6fc0', ground: '#5d478c', accent: '#ffd968', wall: '#f4eefc' },
-  { sky: '#fdeec9', far: '#f2c98a', mid: '#d99a4e', ground: '#a86f2f', accent: '#3f7d8c', wall: '#fdf6e0' },
-  { sky: '#cfe8dd', far: '#8fc7ae', mid: '#4d9161', ground: '#2f6b45', accent: '#e8834f', wall: '#eef7ee' },
-];
-
-function settingLayers(d: D, setting: Setting, pal: typeof PALETTES[number], seed: number): { back: VectorPath[]; mid: VectorPath[]; front: VectorPath[]; bg: string } {
-  const back: VectorPath[] = [], mid: VectorPath[] = [], front: VectorPath[] = [];
-  let bg = pal.sky;
-  if (setting === 'space' || setting === 'night') {
-    bg = setting === 'space' ? '#141b3d' : '#232a52';
-    back.push(d.sky(bg));
-    for (let i = 0; i < 42; i++) {
-      const x = ((i * 37 + seed * 11) % 100) / 100, y = ((i * 23 + seed * 7) % 62) / 100;
-      back.push(d.sparkle(`Star ${i}`, x, y, 0.008 + (i % 3) * 0.005, i % 4 ? '#ffffff' : '#ffd968'));
-    }
-    back.push(d.ellipse('Moon', 0.84, 0.14, 0.055, 0.055, '#f7eecb'));
-    back.push(d.ellipse('Moon shade', 0.865, 0.125, 0.048, 0.048, bg));
-    if (setting === 'space') {
-      mid.push(d.ellipse('Planet limb', 0.5, 1.32, 0.85, 0.85, '#3f6fb8'));
-      mid.push(d.ellipse('Planet limb light', 0.38, 1.24, 0.7, 0.7, '#5d8fd0'));
-      mid.push(d.ellipse('Planet patch', 0.3, 0.88, 0.09, 0.045, '#7fb069'));
-      mid.push(d.ellipse('Planet patch two', 0.68, 0.93, 0.12, 0.05, '#7fb069'));
-    } else {
-      mid.push(d.ground('Night hills far', 0.68, '#33406e', 0.03, seed));
-      front.push(d.ground('Night ground', 0.82, '#232c50', 0.02, seed + 2));
-      front.push(...d.pine('Night pine left', 0.08, 0.98, 0.34, '#1b2342', '#27325c'));
-      front.push(...d.pine('Night pine right', 0.93, 0.98, 0.4, '#1b2342', '#27325c'));
-    }
-  } else if (setting === 'interior') {
-    bg = pal.wall;
-    back.push(d.sky(bg));
-    // window with view, wall panels, floor — interior structure
-    back.push(d.rect('Window frame', 0.62, 0.08, 0.3, 0.42, 0.015, '#8a5a2b'));
-    back.push(d.rect('Window view', 0.645, 0.105, 0.25, 0.37, 0.01, pal.sky));
-    back.push(d.ellipse('Window sun', 0.82, 0.18, 0.04, 0.04, '#ffd968'));
-    back.push(d.poly('Window hills', [[0.645,0.475],[0.645,0.4],[0.72,0.36],[0.8,0.41],[0.895,0.38],[0.895,0.475]], pal.mid));
-    back.push(d.rect('Window bar vertical', 0.762, 0.105, 0.012, 0.37, 0.003, '#8a5a2b'));
-    back.push(d.rect('Window bar horizontal', 0.645, 0.28, 0.25, 0.014, 0.003, '#8a5a2b'));
-    back.push(d.rect('Wall panel left', 0.05, 0.1, 0.2, 0.3, 0.012, 'none', pal.far, 0.006));
-    back.push(d.rect('Wall picture', 0.09, 0.15, 0.12, 0.16, 0.008, pal.far));
-    back.push(d.ellipse('Picture sun', 0.15, 0.21, 0.028, 0.028, pal.accent));
-    mid.push(d.poly('Floor', [[-0.3, 0.78], [1.3, 0.78], [1.3, 1.3], [-0.3, 1.3]], '#b98a5e'));
-    mid.push(d.poly('Floor shade', [[-0.3, 0.9], [1.3, 0.9], [1.3, 1.3], [-0.3, 1.3]], '#a1764f'));
-    front.push(d.ellipse('Rug', 0.5, 0.95, 0.34, 0.07, pal.mid));
-    front.push(d.ellipse('Rug inner', 0.5, 0.95, 0.26, 0.05, pal.far));
-  } else if (setting === 'ocean') {
-    bg = pal.sky;
-    back.push(d.sky(bg));
-    back.push(d.ellipse('Sun disc', 0.14, 0.14, 0.06, 0.06, '#ffd968'));
-    back.push(d.cloud('Cloud one', 0.72, 0.13, 1, '#ffffff'));
-    back.push(...d.birds('Birds', 0.42, 0.16, 1, '#46648c'));
-    mid.push(d.ground('Sea far', 0.52, '#3f8fb8', 0.018, seed));
-    mid.push(d.ground('Sea mid', 0.64, '#2f74a0', 0.02, seed + 3));
-    front.push(d.ground('Sea front', 0.8, '#1f5a80', 0.022, seed + 6));
-    for (let i = 0; i < 10; i++) {
-      const x = ((i * 29 + seed * 7) % 96) / 100 + 0.02, y = 0.6 + ((i * 13) % 34) / 100;
-      front.push(d.line(`Wave crest ${i}`, [[x - 0.035, y], [x, y - 0.014], [x + 0.035, y]], '#cfeaf7', 0.006));
-    }
-  } else if (setting === 'city') {
-    bg = pal.sky;
-    back.push(d.sky(bg));
-    back.push(d.ellipse('Sun disc', 0.88, 0.12, 0.055, 0.055, '#ffd968'));
-    const towers: [number, number, number, string][] = [
-      [-0.04, 0.16, 0.52, pal.far], [0.1, 0.13, 0.66, pal.mid], [0.72, 0.15, 0.6, pal.mid],
-      [0.86, 0.17, 0.46, pal.far], [0.24, 0.1, 0.4, pal.far], [0.62, 0.1, 0.38, pal.far],
-    ];
-    towers.forEach(([x, w, h, c], i) => {
-      back.push(d.rect(`Tower ${i}`, x, 0.82 - h, w, h, 0.008, c));
-      for (let r = 0; r < 5; r++) for (let col = 0; col < 3; col++) {
-        back.push(d.rect(`Tower ${i} window ${r}-${col}`, x + w * (0.15 + col * 0.3), 0.82 - h + 0.04 + r * (h / 6), w * 0.16, 0.035, 0.004, '#fdf3d0'));
-      }
-    });
-    mid.push(d.poly('Street', [[-0.3, 0.82], [1.3, 0.82], [1.3, 1.3], [-0.3, 1.3]], '#5d6b7a'));
-    front.push(d.poly('Street shade', [[-0.3, 0.94], [1.3, 0.94], [1.3, 1.3], [-0.3, 1.3]], '#47535f'));
-    for (let i = 0; i < 6; i++) front.push(d.rect(`Road dash ${i}`, 0.04 + i * 0.17, 0.9, 0.08, 0.016, 0.006, '#f7e3ac'));
-  } else if (setting === 'field') {
-    bg = pal.sky;
-    back.push(d.sky(bg));
-    back.push(d.ellipse('Sun disc', 0.86, 0.13, 0.06, 0.06, '#ffd968'));
-    back.push(d.cloud('Cloud one', 0.24, 0.12, 1.05, '#ffffff'));
-    back.push(d.ground('Far hills', 0.5, pal.far, 0.035, seed));
-    mid.push(d.ground('Field mid', 0.64, pal.mid, 0.02, seed + 2));
-    // crop rows converging — field structure
-    for (let i = 0; i < 9; i++) {
-      const xTop = 0.14 + i * 0.09, xBot = -0.12 + i * 0.155;
-      front.push(d.line(`Crop row ${i}`, [[xTop, 0.68], [xBot, 1.05]], pal.ground, 0.01));
-    }
-    front.push(d.ground('Field front edge', 0.96, pal.ground, 0.012, seed + 5));
-  } else if (setting === 'stage') {
-    bg = pal.wall;
-    back.push(d.sky(bg));
-    // arch backdrop + steps — editorial stage structure
-    const archPts = (x0: number, x1: number, top: number): [number, number][] => {
-      const pts: [number, number][] = [[x0, 0.86], [x0, top + 0.22]];
-      for (let i = 1; i < 8; i++) {
-        const a = Math.PI - (i / 8) * Math.PI;
-        pts.push([0.5 + Math.cos(a) * (x1 - x0) / 2, top + 0.22 - Math.sin(a) * 0.22]);
-      }
-      pts.push([x1, top + 0.22], [x1, 0.86]);
-      return pts;
-    };
-    back.push(d.poly('Arch backdrop', archPts(0.14, 0.86, 0.04), pal.far));
-    back.push(d.poly('Arch inner', archPts(0.2, 0.8, 0.1), pal.sky));
-    back.push(d.ellipse('Stage sun', 0.5, 0.3, 0.09, 0.09, pal.accent));
-    mid.push(d.poly('Stage floor', [[-0.3, 0.86], [1.3, 0.86], [1.3, 1.3], [-0.3, 1.3]], pal.mid));
-    front.push(d.rect('Step one', 0.22, 0.9, 0.56, 0.045, 0.01, pal.ground));
-    front.push(d.rect('Step two', 0.3, 0.945, 0.4, 0.045, 0.01, pal.mid));
-  } else { // meadow
-    bg = pal.sky;
-    back.push(d.sky(bg));
-    back.push(d.ellipse('Sun disc', 0.13, 0.13, 0.062, 0.062, '#ffd968'));
-    back.push(d.cloud('Cloud one', 0.68, 0.12, 1.1, '#ffffff'));
-    back.push(d.cloud('Cloud two', 0.36, 0.2, 0.75, '#f4fbf2'));
-    back.push(...d.birds('Birds', 0.5, 0.15, 1, '#3f7d55'));
-    back.push(d.ground('Far hills', 0.52, pal.far, 0.04, seed));
-    mid.push(d.ground('Mid meadow', 0.68, pal.mid, 0.025, seed + 2));
-    mid.push(...d.roundTree('Side tree left', 0.07, 0.86, 0.34, pal.ground, pal.mid));
-    mid.push(...d.pine('Side pine right', 0.94, 0.88, 0.36, pal.ground, pal.mid));
-    front.push(d.ground('Front meadow', 0.86, pal.ground, 0.018, seed + 4));
-    front.push(...d.grass('Front grass', 0.99, pal.mid, seed));
-  }
-  return { back, mid, front, bg };
-}
-
 /** Abstract motifs for unmatched sentences — each a different STRUCTURE
  *  (arch / path / doorway / flag / speech / steps / circle window), so
  *  consecutive unmatched scenes never repeat one image recoloured. */
 const ABSTRACT_MOTIFS = ['arch-sun', 'winding-path', 'doorway-light', 'flag-hill', 'speech-bubbles', 'rising-steps', 'circle-window', 'river-bend'] as const;
 
-function abstractHero(d: D, motif: string, pal: typeof PALETTES[number]): VectorPath[] {
+function abstractHero(d: D, motif: string, pal: StyleProfile['palette']): VectorPath[] {
   const p: VectorPath[] = [];
   if (motif === 'arch-sun') {
     p.push(d.blob('Great arch', [[0.24, 0.88], [0.24, 0.4], [0.36, 0.16], [0.5, 0.1], [0.64, 0.16], [0.76, 0.4], [0.76, 0.88]], pal.mid));
@@ -351,10 +230,13 @@ export interface GeneralPlan {
   intention: SentenceIntention;
   family: string;
   hero: string | null;
-  setting: Setting;
+  setting: SceneSetting;
   layout: number;   // 0 centre, 1 hero-left, 2 hero-right, 3 hero-large
   variant: number;  // hero structural variant 0..2
-  palette: number;
+  palette: number;  // legacy index, style palette is authoritative
+  camera: CameraShot;
+  details: DetailKind[];
+  style: StyleProfile;
   signature: string; // structural identity — palette excluded on purpose
 }
 
@@ -364,54 +246,111 @@ function hash(s: string): number {
   return h;
 }
 
-/** Structural plan for one sentence. Layout/variant rotate with scene
- *  index so consecutive scenes differ in structure even when the same
- *  family repeats; palette rotation alone never counts. */
-export function planGeneral(caption: string, sceneIndex: number, ctx: IntentionContext = {}): GeneralPlan {
+function planOne(caption: string, sceneIndex: number, ctx: IntentionContext, used: Set<string>, usedSettings: Set<string>): GeneralPlan {
   const intention = analyzeIntention(caption, { captions: ctx.captions, index: ctx.index ?? sceneIndex });
-  // Hero from the clause the sentence lands on, in script context —
-  // never the negated span, discarded contrast side, or metaphor vehicle.
   let m = matchGeneral(intention.focusText, intention.contextText);
-  if (intention.contextText) { // pronoun/fragment/weak focus inherits subject
+  if (intention.contextText) {
     const cm = matchGeneral(intention.contextText);
     if (!m.hero || cm.score > m.score + 2) m = cm;
   }
   const h = hash(caption.trim().toLowerCase());
-  const layout = (h + sceneIndex) % 4;
-  const variant = (Math.floor(h / 7) + sceneIndex) % 3;
-  const palette = (Math.floor(h / 13) + sceneIndex) % PALETTES.length;
   const family = m.hero ?? `abstract-${ABSTRACT_MOTIFS[(h + sceneIndex) % ABSTRACT_MOTIFS.length]}`;
-  const setting: Setting = m.hero ? m.setting : (['meadow', 'stage', 'night', 'field'] as Setting[])[(h + sceneIndex) % 4];
-  return {
-    intention,
-    family, hero: m.hero, setting, layout, variant, palette,
-    signature: `${family}|${setting}|L${layout}|V${variant}|${intention.intention}`,
-  };
+  const details = detailForSentence(caption);
+  // Style follows the script/audio, never a house template.
+  const baseStyle = styleForScript(ctx.captions?.length ? ctx.captions : [caption]);
+  const style = styleForScene(baseStyle, intention.intention);
+  // Setting candidates: hero-plausible first, then style-preferred, then all.
+  const candidates: SceneSetting[] = [];
+  const plausible = m.hero ? settingsForHero(m.hero) : (style.settings as SceneSetting[]);
+  for (const c of plausible) {
+    if (!candidates.includes(c)) candidates.push(c);
+  }
+  // Greedy whole-video uniqueness: no setting+layout+camera+hero
+  // composition repeats anywhere in the video (owner: "every time
+  // repeat this type is not good"). Arch/stage no longer exists here.
+  let chosen: GeneralPlan | null = null;
+  outer:
+  for (let attempt = 0; attempt < 80; attempt++) {
+    const setting = candidates[(h + sceneIndex + attempt) % candidates.length];
+    const layout = (h + sceneIndex + Math.floor(attempt / 3)) % 4;
+    const camera = CAMERAS[(Math.floor(h / 5) + sceneIndex + Math.floor(attempt / 2)) % CAMERAS.length];
+    const variant = (Math.floor(h / 7) + sceneIndex + attempt) % 3;
+    const signature = `${family}|${setting}|L${layout}|${camera}|V${variant}|${details.join('+') || 'nodetail'}|${intention.intention}`;
+    const compositionKey = `${setting}|L${layout}|${camera}|${family}`;
+    if (used.has(signature) || used.has(compositionKey)) continue;
+    // Prefer a setting not yet used in this video.
+    if (attempt < candidates.length && usedSettings.has(setting)) continue;
+    chosen = {
+      intention, family, hero: m.hero, setting, layout, variant,
+      palette: 0, camera, details, style, signature,
+    };
+    break outer;
+  }
+  if (!chosen) { // exhaustive fallback, still varied by index
+    const setting = candidates[sceneIndex % candidates.length];
+    chosen = {
+      intention, family, hero: m.hero, setting,
+      layout: sceneIndex % 4, variant: sceneIndex % 3, palette: 0,
+      camera: CAMERAS[sceneIndex % CAMERAS.length], details, style,
+      signature: `${family}|${setting}|L${sceneIndex % 4}|${CAMERAS[sceneIndex % CAMERAS.length]}|V${sceneIndex % 3}|${details.join('+') || 'nodetail'}|${intention.intention}|${sceneIndex}`,
+    };
+  }
+  used.add(chosen.signature);
+  used.add(`${chosen.setting}|L${chosen.layout}|${chosen.camera}|${chosen.family}`);
+  usedSettings.add(chosen.setting);
+  return chosen;
+}
+
+/** Plan with whole-video memory: when captions are known, earlier
+ *  scenes are planned first so this scene cannot repeat them. */
+export function planGeneral(caption: string, sceneIndex: number, ctx: IntentionContext = {}): GeneralPlan {
+  const used = new Set<string>();
+  const usedSettings = new Set<string>();
+  if (ctx.captions?.length) {
+    const idx = ctx.index ?? sceneIndex;
+    let plan: GeneralPlan | null = null;
+    for (let i = 0; i <= idx && i < ctx.captions.length; i++) {
+      plan = planOne(ctx.captions[i], i, { captions: ctx.captions, index: i }, used, usedSettings);
+    }
+    if (plan && ctx.captions[idx] === caption) return plan;
+  }
+  return planOne(caption, sceneIndex, ctx, used, usedSettings);
+}
+
+export function planVideo(captions: string[]): GeneralPlan[] {
+  const used = new Set<string>();
+  const usedSettings = new Set<string>();
+  return captions.map((c, i) => planOne(c, i, { captions, index: i }, used, usedSettings));
 }
 
 /**
- * QC (owner rule): consecutive scenes must differ in composition /
- * structure, not only palette. Returns violations with scene indexes.
- * A recolour of the same composition is a violation.
+ * QC (owner rule): NO scene may repeat the same setting+layout+camera+
+ * hero composition anywhere in the video, and no signature may repeat.
+ * A recolour, a badge change, or the same arch+coin+bag is a violation.
  */
-export function qcConsecutiveStructure(captions: string[]): { index: number; signature: string }[] {
+export function qcVideoStructure(captions: string[]): { index: number; signature: string }[] {
+  const plans = planVideo(captions);
   const violations: { index: number; signature: string }[] = [];
-  let prev = '';
-  captions.forEach((caption, i) => {
-    const sig = planGeneral(caption, i).signature;
-    if (sig === prev) violations.push({ index: i, signature: sig });
-    prev = sig;
+  const seen = new Set<string>();
+  plans.forEach((plan, i) => {
+    const key = `${plan.setting}|L${plan.layout}|${plan.camera}|${plan.family}`;
+    if (seen.has(plan.signature) || seen.has(key)) violations.push({ index: i, signature: plan.signature });
+    seen.add(plan.signature); seen.add(key);
   });
   return violations;
+}
+
+export function qcConsecutiveStructure(captions: string[]): { index: number; signature: string }[] {
+  return qcVideoStructure(captions);
 }
 
 export function generalComposition(caption: string, sceneIndex: number, landscape: boolean, ctx: IntentionContext = {}): { family: string; composition: Composition; signature: string } {
   const plan = planGeneral(caption, sceneIndex, ctx);
   const m = matchGeneral(plan.intention.focusText, plan.intention.contextText);
   const d = new D(landscape);
-  const pal = PALETTES[plan.palette];
+  const pal = plan.style.palette;
   const seed = (hash(caption) % 89) + sceneIndex * 3;
-  const { back, mid, front, bg } = settingLayers(d, plan.setting, pal, seed);
+  const { back, mid, front, bg } = drawSetting(d, plan.setting, pal, seed);
 
   // Layout: hero placement/size + support people genuinely move.
   const layouts = [
@@ -423,10 +362,48 @@ export function generalComposition(caption: string, sceneIndex: number, landscap
   const lay = { ...layouts[plan.layout] };
   const WIDE: Record<string, number> = { bridge: 1.3, handshake: 1.25, crowd: 1.2, 'city-towers': 1.15, 'farm-crop': 1.15, 'ocean-wave': 1.2, parliament: 1.15, bank: 1.1 };
   if (plan.hero && WIDE[plan.hero]) lay.h = Math.min(0.82, lay.h * WIDE[plan.hero]);
+  // Camera shot changes framing genuinely, not just position.
+  if (plan.camera === 'close-up') { lay.h = Math.min(0.85, lay.h * 1.3); lay.baseY = 0.98; }
+  if (plan.camera === 'wide') { lay.h *= 0.72; lay.baseY = 0.84; }
+  if (plan.camera === 'low-angle') { lay.h = Math.min(0.8, lay.h * 1.15); lay.baseY = 0.96; }
+  if (plan.camera === 'top-down') { lay.h *= 0.6; lay.baseY = 0.78; }
   if (!landscape) { lay.h *= 0.62; lay.baseY = Math.min(0.92, lay.baseY); }
-  const heroPaths: VectorPath[] = plan.hero && HEROES[plan.hero]
-    ? HEROES[plan.hero](d, lay.cx, lay.baseY, lay.h, plan.variant)
-    : abstractHero(d, plan.family.replace('abstract-', ''), pal);
+  // Sentence-specific detail objects are co-heroes: when the sentence
+  // names a cracked pot / grocery bag / medical bill, THAT object takes
+  // the frame and the generic hero shrinks to support. This is what
+  // stops eight money frames repeating giant coin + bag.
+  const detailPaths: VectorPath[] = [];
+  if (plan.details.length) {
+    const spots = plan.camera === 'top-down'
+      ? [{ cx: 0.3, y: 0.72, h: 0.42 }, { cx: 0.68, y: 0.8, h: 0.36 }, { cx: 0.5, y: 0.55, h: 0.3 }]
+      : [{ cx: lay.cx < 0.5 ? 0.66 : 0.34, y: 0.94, h: 0.62 }, { cx: lay.cx < 0.5 ? 0.86 : 0.14, y: 0.96, h: 0.4 }, { cx: 0.5, y: 0.9, h: 0.34 }];
+    plan.details.slice(0, 3).forEach((kind, i) => {
+      const sp = spots[i];
+      detailPaths.push(...drawDetail(d, kind, sp.cx, sp.y, landscape ? sp.h : sp.h * 0.7, plan.style.detail));
+    });
+    lay.h *= plan.details.length >= 2 ? 0.52 : 0.62;
+    lay.cx = lay.cx < 0.5 ? 0.24 : 0.76;
+    lay.baseY = 0.92;
+  }
+  const heroPaths: VectorPath[] = plan.details.length >= 2
+    ? [] // detail objects carry the sentence; generic hero would repeat
+    : plan.hero && HEROES[plan.hero]
+      ? HEROES[plan.hero](d, lay.cx, lay.baseY, lay.h, plan.variant)
+      : abstractHero(d, plan.family.replace('abstract-', ''), pal);
+  if (plan.camera === 'top-down') {
+    // Tabletop plane under objects — top-down reads instantly.
+    detailPaths.unshift(d.ellipse('Tabletop', 0.5, 0.82, 0.42, 0.16, pal.far));
+    detailPaths.unshift(d.ellipse('Tabletop shade', 0.5, 0.85, 0.42, 0.16, pal.mid));
+  }
+  if (plan.camera === 'over-shoulder') {
+    // Big foreground shoulder/head silhouette, hero beyond it.
+    const sx = plan.layout % 2 ? 0.1 : 0.9;
+    detailPaths.push(d.ellipse('Over-shoulder head', sx, 0.62, 0.13, 0.13, '#2c2118'));
+    detailPaths.push(d.blob('Over-shoulder body', [
+      [sx - 0.2, 1.05], [sx - 0.16, 0.78], [sx - 0.05, 0.7], [sx + 0.08, 0.72],
+      [sx + 0.18, 0.82], [sx + 0.2, 1.05],
+    ], '#31435c'));
+  }
 
   const support: VectorPath[] = [];
   if (m.people && plan.hero) {
@@ -460,9 +437,9 @@ export function generalComposition(caption: string, sceneIndex: number, landscap
         overlayPaths.push(d.ellipse(`Inquiry dot ${i}`, x, 0.14 + i * 0.02, 0.016, 0.016, pal.accent)));
     }
     // Shift focus hero right so both sides read.
-    if (plan.hero && HEROES[plan.hero]) {
+    if (plan.hero && HEROES[plan.hero] && plan.details.length < 2) {
       heroPaths.length = 0;
-      heroPaths.push(...HEROES[plan.hero](d, 0.72, 0.92, landscape ? 0.56 : 0.38, plan.variant));
+      heroPaths.push(...HEROES[plan.hero](d, 0.72, 0.92, landscape ? 0.5 : 0.34, plan.variant));
     }
   }
   if (inten.intention === 'warning') {
@@ -505,6 +482,7 @@ export function generalComposition(caption: string, sceneIndex: number, landscap
     ...(relationPaths.length ? [L(`Relation ${inten.intention}`, relationPaths, 'slide-left' as const, 0.12)] : []),
     L(`Hero ${plan.family}`, heroPaths, inten.intention === 'warning' ? 'slide-down' : 'zoom-in', heroDelay,
       inten.intention === 'warning' ? 'heartbeat' : 'pulse'),
+    ...(detailPaths.length ? [L(`Sentence details ${plan.details.join(' ')}`, detailPaths, 'pop' as const, heroDelay + 0.06)] : []),
     L('Foreground and people', [...front, ...support], 'slide-up', 0.28),
     ...(overlayPaths.length ? [L(`Intention ${inten.intention}`, overlayPaths, 'pop' as const, heroDelay + 0.08)] : []),
   ];
