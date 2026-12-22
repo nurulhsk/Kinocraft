@@ -80,7 +80,7 @@ export function compileOfflineScenes(blueprints: readonly SceneSegmentBlueprint[
     const late = Math.min(.18,bp.durationSec*.15);
     add('pattern-visual','Decorative pattern',0,0,100,100,{patternKind:plan.patternKind,color:theme.accent,bgColor:theme.background,opacity:.12,visualSeed:bp.sceneSeed,animation:'none'});
     add('shape','Accent rule',7,9,15,1.5,{shapeKind:'rect',color:theme.accent,animation:'slide-right'});
-    if (plan.beforeText && plan.afterText) {
+    if (plan.beforeText && plan.afterText && !(options.aspectRatio && options.vectorForgeGraphics)) {
       add('heading','Relationship heading',7,15,86,12,{text:plan.calloutTag ? (analyzeNarrationRelation(plan.caption)?.kind === 'cause' ? 'Cause & consequence' : analyzeNarrationRelation(plan.caption)?.kind === 'sequence' ? 'Sequence' : 'Contrast') : 'Comparison',fontSize:38});
       [plan.beforeText,plan.afterText].forEach((text,j)=>{
         add('shape','Comparison panel',7+j*45,31,41,43,{shapeKind:'rect',color:theme.panel});
@@ -94,7 +94,7 @@ export function compileOfflineScenes(blueprints: readonly SceneSegmentBlueprint[
         }
         add('body','Original narration connector',7,77,86,10,{text:plan.calloutTag,fontSize:24,color:theme.accent,delay:late});
       }
-    } else if (plan.metricValue) {
+    } else if (plan.metricValue && !(options.aspectRatio && options.vectorForgeGraphics)) {
       add('heading','Literal narrated figure',7,16,86,30,{text:clip(plan.metricValue,32),fontSize:64,color:theme.accent,animation:'slide-up'});
       add('body','Narration context',7,50,86,30,{text:clip(plan.caption,160),fontSize:28,delay:late});
     } else {
@@ -111,7 +111,7 @@ export function compileOfflineScenes(blueprints: readonly SceneSegmentBlueprint[
       // box, no centred panel, no letterbox.
       if (options.aspectRatio && options.vectorForgeGraphics) {
         elements.forEach(el=>{el.hidden=true;});
-        const { elements: art, background } = sentenceIllustrationElements(plan.caption, i, id, elements.length, options.aspectRatio);
+        const { elements: art, background } = sentenceIllustrationElements(plan.caption, i, id, elements.length, options.aspectRatio, { captions: plans.map(p2 => p2.caption), index: i });
         elements.push(...art);
         const scene: Scene = {id,title:clip(plan.caption,45),duration:bp.durationSec,backgroundType:'solid',backgroundColor:background,transition:'cut',caption:bp.caption,elements};
         return foley ? {...scene,elements:autoScoreSceneFoley(scene)} : scene;

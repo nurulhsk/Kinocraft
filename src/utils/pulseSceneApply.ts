@@ -273,6 +273,7 @@ function applyVectorForge(
   decision: PulseEnginePlan['decisions'][number] | undefined,
   applied: string[], tag: string,
   aspectRatio?: AspectRatio,
+  allCaptions?: readonly string[],
 ): void {
   const subjects = stringList(ins.payload.subjects);
   // No detected subject (generic narration, unsupported named subject,
@@ -293,6 +294,7 @@ function applyVectorForge(
     && scene.backgroundType !== 'image' && !scene.backgroundImage) {
     const { family, elements, background } = sentenceIllustrationElements(
       caption, ins.segmentIndex, prefix, 1, aspectRatio,
+      { captions: allCaptions, index: ins.segmentIndex },
     );
     const taken = new Set(scene.elements.map(e => e.id));
     for (const el of elements) {
@@ -634,7 +636,7 @@ export function applyPulseEngineDecisions(
         applyCaption(scene, ins, applied, tag);
         break;
       case 'vector-forge':
-        applyVectorForge(scene, ins, caption, plan.decisions[ins.segmentIndex], applied, tag, aspectRatio);
+        applyVectorForge(scene, ins, caption, plan.decisions[ins.segmentIndex], applied, tag, aspectRatio, captions ?? scenes.map(s2 => s2.caption));
         break;
       case 'evidence':
         evidenceElement(scene, ins, applied, tag);

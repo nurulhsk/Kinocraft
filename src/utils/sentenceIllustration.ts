@@ -1,6 +1,8 @@
 import type { CanvasElement, EntranceAnimation, LoopAnimation } from '../types/studio';
 import { vectorDataUrl, type VectorGraphic, type VectorPath } from './vectorForge';
 import { generalComposition, matchGeneral } from './sentenceGeneral';
+import { analyzeIntention, type IntentionContext } from './sentenceIntention';
+export { analyzeIntention };
 
 export { qcConsecutiveStructure, planGeneral } from './sentenceGeneral';
 
@@ -27,7 +29,7 @@ export type SentenceIllustrationFamily =
 
 const FAMILY_RULES: readonly { family: SentenceIllustrationFamily; rx: RegExp }[] = [
   { family: 'clean-where', rx: /\bclean\s+where\b|\bwhere\b[^.?!]*\bclean\b/i },
-  { family: 'question', rx: /\b(question|questions|ask|asking|wonder|wondering|why)\b/i },
+  { family: 'question', rx: /\bhave a question\b|\b(question|questions)\b[^.?!]*\?|\?\s*$|\b(ask|asked|wonder|wondering)\b/i },
   { family: 'guardian-nature', rx: /\b(guardian|guardians|protect\w*|defend\w*)\b[^.?!]*\b(nature|forest|earth|planet|environment)\b|\b(nature|forest|earth|planet|environment)\b[^.?!]*\b(guardian|protect\w*)\b/i },
   { family: 'advertisement-green', rx: /\b(advertisement|advertisements|advert|ad|ads|billboard|poster|campaign|marketing)\b|\bpaint\w*\b[^.?!]*\bgreen\b/i },
   { family: 'product-word', rx: /\b(product|products|package|packaging|brand|brands|bottle|label)\b/i },
@@ -1535,7 +1537,8 @@ export function sentenceIllustrationElements(
   idPrefix: string,
   baseZIndex: number,
   aspectRatio: '9:16' | '16:9' | '1:1' | '4:5' = '9:16',
-): { family: string; elements: CanvasElement[]; background: string; signature: string } {
+  ctx: IntentionContext = {},
+): { family: string; elements: CanvasElement[]; background: string; signature: string; intention: string } {
   const specific = sentenceIllustrationFamily(caption);
   const landscape = aspectRatio === '16:9';
   // Generality (owner verdict 2026-12-22): the seeded landscape/city/
@@ -1543,17 +1546,27 @@ export function sentenceIllustrationElements(
   // non-"clean" audio. Those captions now go through the general
   // meaning-matched engine: designed hero per sentence, structural
   // layout/variant rotation, QC signature (palette excluded).
-  const general = matchGeneral(caption);
+  const intention = analyzeIntention(caption, { captions: ctx.captions, index: ctx.index ?? sceneIndex });
+  const general = matchGeneral(intention.focusText, intention.contextText);
+  // Intention beats the specific-family veto: contrast/negation/warning/
+  // cause/reveal/metaphor/conclusion sentences argue something the
+  // hand-authored clean scenes cannot express. Clean asserted plainly
+  // (clean-where, clean list) keeps its regression scenes.
+  const cleanAsserted = /\bclean\s+(energy|technology|transportation|future|where|word)\b|^\W*clean\W*$/i.test(caption)
+    && !/\b(but|while|smoke|not|never|called it)\b/i.test(caption);
   const useGeneral =
     specific === 'landscape' || specific === 'city' || specific === 'editorial'
-    || (general.score >= 4 && !/\bclean\b/i.test(caption)
+    || (intention.intention !== 'statement' && !cleanAsserted
+      && specific !== 'clean-where'
+      && !(specific === 'question' && /have a question/i.test(caption)))
+    || (general.score >= 4 && !cleanAsserted
       && ['word-corporate', 'clean-word', 'industrial', 'clean-transportation',
-        'clean-technology', 'clean-energy', 'clean-future'].includes(specific));
+        'clean-technology', 'clean-energy', 'clean-future', 'mountains'].includes(specific));
   let family: string = specific;
   let signature = `${specific}|specific`;
   let composition: Composition;
   if (useGeneral) {
-    const g = generalComposition(caption, sceneIndex, landscape);
+    const g = generalComposition(caption, sceneIndex, landscape, ctx);
     family = g.family;
     signature = g.signature;
     composition = g.composition;
@@ -1624,5 +1637,5 @@ export function sentenceIllustrationElements(
       zIndex: baseZIndex + 100 + i,
     });
   });
-  return { family, elements, background: composition.background, signature };
+  return { family, elements, background: composition.background, signature, intention: intention.intention };
 }
