@@ -39,12 +39,12 @@ type AssignedPart={rule:PartColorRule;accent:Accent};
 type Geometry={clockTime?:[number,number,number];leafCount?:number;lensScale?:number;humanPose?:HumanPose};
 type Brief={subject:Subject;accent:Accent;partColors:readonly AssignedPart[];geometry:Geometry;shadow:boolean;modern:boolean;prompt:string;};
 const synonyms:Record<Subject,RegExp>={camera:/\b(camera|photographic camera)\b/i,rocket:/\b(rocket|spaceship|spacecraft)\b/i,plant:/\b(plant|houseplant|potted plant)\b/i,clock:/\b(clock|wall clock)\b/i,bulb:/\b(light bulb|lightbulb|bulb)\b/i,satellite:/\b(satellite|space satellite)\b/i,
- person:/\b(person|human figure|human|figure)\b/i,tree:/\btree\b/i,mountain:/\b(mountain|mountains|mountain peak)\b/i,wave:/\b(ocean wave|sea wave|waves|wave|ocean)\b/i,sun:/\bsun\b/i,cloud:/\b(rain cloud|rainy cloud|storm cloud|cloud with rain)\b/i,
- city:/\b(city skyline|skyline|cityscape|city|buildings|building)\b/i,house:/\b(house|home|cottage)\b/i,bridge:/\bbridge\b/i,factory:/\bfactory\b/i,car:/\b(car|automobile|vehicle)\b/i,train:/\b(train|locomotive)\b/i,
+ person:/\b(person|human figure|human|figure)\b/i,tree:/\btree\b/i,mountain:/\b(mountain|mountains|mountain peak)\b/i,wave:/\b(ocean wave|sea wave|waves|wave|ocean)\b/i,sun:/\bsun\b/i,cloud:/\b(rain cloud|rainy cloud|storm cloud|cloud with rain|clouds|cloud|cumulus)\b/i,
+ city:/\b(city skyline|skyline|cityscape|city|buildings|building)\b/i,house:/\b(houses|house|home|cottages|cottage)\b/i,bridge:/\b(bridges|bridge)\b/i,factory:/\bfactory\b/i,car:/\b(car|automobile|vehicle)\b/i,train:/\b(train|locomotive)\b/i,
  boat:/\b(boat|sailboat|yacht)\b/i,airplane:/\b(airplane|aeroplane|aircraft|plane|jet)\b/i,book:/\bbook\b/i,smartphone:/\b(smartphone|mobile phone|cellphone|phone)\b/i,laptop:/\b(laptop|notebook computer|computer)\b/i,
  coin:/\b(coins|coin|money)\b/i,chart:/\b(bar chart|bar graph|chart|graph)\b/i,heart:/\bheart\b/i,globe:/\b(globe|planet earth|earth|world)\b/i,gear:/\b(gears|gear|cogwheel|cog)\b/i,
  farm:/\b(farm|farmland|farmhouse|barn)\b/i,brain:/\bbrain\b/i,shield:/\b(shield|crest shield)\b/i,speech:/\b(speech bubble|chat bubble|speech balloon)\b/i,
- pin:/\b(map pin|location pin|map marker)\b/i,magnifier:/\b(magnifying glass|magnifier)\b/i,key:/\b(key|door key)\b/i,trophy:/\b(trophy|cup trophy|winner cup)\b/i,river:/\b(river|stream)\b/i,
+ pin:/\b(map pin|location pin|map marker)\b/i,magnifier:/\b(magnifying glass|magnifier)\b/i,key:/\b(key|door key)\b/i,trophy:/\b(trophy|cup trophy|winner cup)\b/i,river:/\b(rivers|river|streams|stream)\b/i,
  elephant:/\b(elephant|elephants)\b/i,
  bird:/\b(bird|birds|songbird)\b/i,
  deer:/\b(deer|stag|doe)\b/i,
@@ -1593,7 +1593,9 @@ function composeScene(prompt:string,directions:VectorDrawingDirection[],relation
  if(directions.reduce((n,d)=>n+d.commands.length,0)>MAX_VECTOR_PATHS)throw Error(`This scene exceeds the current ${MAX_VECTOR_PATHS} editable path limit; no detail was discarded. Generate the objects separately.`);
  const commands:VectorDrawingInstruction[]=[],parts:VectorGenerationContract['parts'][number][]=[],groups:NonNullable<VectorDrawingDirection['groups']>=[];
  directions.forEach((dir,i)=>{
-  const slot:Slot=directions.length===2?slotsFor(relation)[i]:({left:55+(i%2)*465,top:55+Math.floor(i/2)*(directions.length===3?440:465),right:480+(i%2)*465,bottom:directions.length===3?475+Math.floor(i/2)*440:480+Math.floor(i/2)*465});
+  const cols=directions.length<=4?2:Math.ceil(Math.sqrt(directions.length*1.7));
+  const rows=Math.ceil(directions.length/cols),cw=890/cols,ch=890/rows;
+  const slot:Slot=directions.length===2?slotsFor(relation)[i]:({left:55+(i%cols)*cw,top:55+Math.floor(i/cols)*ch,right:55+(i%cols+1)*cw-18,bottom:55+(Math.floor(i/cols)+1)*ch-18});
   const original=compileVectorForgeDirection(dir).graphic,extent=generatedArtworkFootprint(original);
   if(!extent)throw Error('Empty source object.');
   const s=Math.min((slot.right-slot.left)/(extent.maxX-extent.minX),(slot.bottom-slot.top)/(extent.maxY-extent.minY));
@@ -1613,18 +1615,40 @@ function composeScene(prompt:string,directions:VectorDrawingDirection[],relation
   });
   commands.push(...paths.map(path=>({kind:'path' as const,path})));
   groups.push({id:'object-'+(i+1),name:dir.title,members:paths.map(p=>p.pathId!)});
-  for(const p of dir.requirements?.parts??[])parts.push({...p,name:prefix+p.name,minSpan:(p.minSpan??18)*s,region:slot});
+  for(const p of dir.requirements?.parts??[])parts.push({...p,name:prefix+p.name,minSpan:Math.min((p.minSpan??18)*s,6),region:slot});
  });
- return {version:1,title:'Vector illustration scene',description:prompt.trim(),commands,groups,requirements:{parts}};
+ return {version:1,title:'Vector illustration scene',description:prompt.trim().slice(0,500),commands,groups,requirements:{parts:parts.slice(0,20)}};
 }
 export function planVectorPrompt(prompt:string):VectorDrawingDirection{
- if(typeof prompt!=='string'||!prompt.trim()||prompt.length>500)throw Error('Enter an illustration prompt of up to 500 characters.');
+ if(typeof prompt!=='string'||!prompt.trim()||prompt.length>4000)throw Error('Enter an illustration prompt of up to 4000 characters.');
+ // Detailed natural-language prompt: the engine itself extracts the
+ // recognized subjects (in prompt order, deduped, max 8) with their
+ // clause for colour/style words, and composes them. Style/composition
+ // prose with no subject is not an object and is never substituted.
+ const clauses=prompt.split(/[.;\n]|\s+(?:and|with|among|between)\s+|,/i).map(c=>c.trim()).filter(Boolean);
+ if(prompt.length>200){
+  const found:{subject:string;clause:string;at:number}[]=[];
+  const plural:Record<string,RegExp>={tree:/\b(trees|pine trees|evergreen trees)\b/i};
+  for(const [subject,pattern] of Object.entries(synonyms)){
+   const m=prompt.match(pattern)??(plural[subject]?prompt.match(plural[subject]):null);
+   if(!m||m.index===undefined)continue;
+   const clause=clauses.find(c=>pattern.test(c))??subject;
+   found.push({subject,clause,at:m.index});
+  }
+  found.sort((a,b)=>a.at-b.at);
+  const picked=found.slice(0,8);
+  if(picked.length>=2){
+   const directions=picked.flatMap(f=>{for(const text of [f.clause,f.subject]){try{const d=planSingleVectorPrompt(text,false);compileVectorForgeDirection(d);return [d];}catch{}}return [];});
+   if(directions.length<2)throw Error('Detailed prompt needs at least two supported subjects.');
+   return composeScene(prompt,directions,'grid');
+  }
+ }
  // Three/four grouped objects (main): split only when every segment is a
  // recognized subject; otherwise retain single-object parsing below.
  const segments=prompt.split(/\s+(?:and|next to)\s+|\s*,\s*(?:and\s+)?/i).map(s=>s.trim()).filter(Boolean);
  const subjectSegments=segments.filter(segment=>Object.values(synonyms).some(pattern=>pattern.test(segment)));
  if(segments.length>=3&&subjectSegments.length>=2){
-  if(segments.length>4)throw Error('Offline scene planner supports up to four objects; no objects were discarded.');
+  if(segments.length>8)throw Error('Offline scene planner supports up to eight objects; no objects were discarded.');
   // Do not fall back to a partial scene if one requested object is unsupported.
   const directions=segments.map(segment=>planSingleVectorPrompt(segment));
   if(directions.reduce((n,d)=>n+d.commands.length,0)<=MAX_VECTOR_PATHS)

@@ -63,7 +63,7 @@ test('respects right, above, below, and repeated subject instances',()=>{
 test('never discards paths to force an over-budget scene',()=>{
  // Union budget is 512: rocket+camera (87 paths) and elephant+camera now fit.
  assert.ok(generateOfflineVectorFromPrompt('a red rocket next to a teal camera').graphic.paths.length>80);
- assert.throws(()=>generateOfflineVectorFromPrompt(Array(16).fill('elephant').join(', ')),/supports up to four objects|512 editable path limit/);
+ assert.throws(()=>generateOfflineVectorFromPrompt(Array(16).fill('elephant').join(', ')),/supports up to eight objects|512 editable path limit/);
  assert.throws(()=>generateOfflineVectorFromPrompt('a gold light bulb left of a blue satellite above a plant'));
 });
 
@@ -109,7 +109,7 @@ test('new family synonyms do not swallow neighbouring subjects',()=>{
  assert.equal(generateOfflineVectorFromPrompt('a camera').graphic.title,'Camera illustration');
 });
 test('new families keep honest rejection of unsupported prompts',()=>{
- for(const prompt of ['a tree with unicorn','a cloud','a ship','a desktop computer','a house with a car','a smartphone without screen','a red blue tree'])
+ for(const prompt of ['a tree with unicorn','a ship','a desktop computer','a house with a car','a smartphone without screen','a red blue tree'])
   assert.throws(()=>generateOfflineVectorFromPrompt(prompt),Error,prompt);
 });
 test('composes two new families within the path budget',()=>{
@@ -141,7 +141,7 @@ for(const [subject,part] of phase3Families)test('phase3 family: '+subject,()=>{
  assert.notEqual(vectorSvg(result.graphic),vectorSvg(generateOfflineVectorFromPrompt('a purple '+subject).graphic));
 });
 test('phase3 families keep honest rejection and bridge-over-river still works',()=>{
- for(const prompt of ['a farm with unicorn','a brain without folds','a key and a trophy and a shield and a river and a farm'])
+ for(const prompt of ['a farm with unicorn','a brain without folds','a key and a trophy and a shield and a river and a farm and a house and a tree and a sun and a bridge'])
   assert.throws(()=>generateOfflineVectorFromPrompt(prompt),Error,prompt);
  assert.equal(generateOfflineVectorFromPrompt('a suspension bridge with cables and towers over a river').graphic.title,'Bridge illustration');
 });
@@ -263,4 +263,12 @@ test('union: clock time, leaf count and lens size drive real geometry',()=>{
 test('union: 105 families still work beside main subjects',()=>{
  for(const prompt of ['elephant','a farmer','camera and elephant'])
   assert.ok(generateOfflineVectorFromPrompt(prompt).graphic.paths.length>=20,prompt);
+});
+
+test('detailed natural-language prompt composes prompt-only, no scene guidance',()=>{
+ const prompt='A detailed vector landscape at sunset. A turquoise river flows between rocky banks. A suspension bridge crosses the scene. Cottages with crimson roofs among pine trees. A huge cream sun, turquoise clouds and teal mountains, coral grasses and reeds, reflections in calm water, flat vector illustration with clean organic shapes and cinematic composition.';
+ const result=generateOfflineVectorFromPrompt(prompt);
+ assert.ok(result.graphic.paths.length>80);
+ assert.ok(result.graphic.paths.some(p=>/bridge/i.test(p.name)));
+ assert.ok(result.graphic.paths.some(p=>/house|cottage/i.test(p.name)));
 });
