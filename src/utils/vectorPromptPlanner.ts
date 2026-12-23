@@ -1797,8 +1797,7 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
    // Smooth poster sky: one vertical gradient, no visible band edges.
    gradient:/sky$/.test(path.name)?{kind:'linear' as const,angle:90,stops:[{offset:0,color:'#ee9a5f'},{offset:0.55,color:'#f4ae72'},{offset:1,color:'#f9cd96'}]}:undefined,paintStack:undefined}:path),
   'stage-background','Staged background');
- if(peach&&staged.some(e=>e.subject==='cloud')&&/turquoise/i.test(prompt))
-  add([d.blob('Staged sky / Cool sky wash',[[0.52,0],[1,0],[1,0.52],[0.86,0.46],[0.72,0.52],[0.6,0.4],[0.54,0.24]],'#8fc6c2','none',0,0.6)],'stage-sky-wash','cool sky (sky)');
+ // One smooth sky only: no two-tone wash blob / diagonal wedge.
  const has=(subject:Subject)=>staged.some(s=>s.subject===subject);
  const entryOf=(subject:Subject)=>staged.find(s=>s.subject===subject);
  const recolor=(entry:StagedSubject,paths:VectorPath[],tone=0):VectorPath[]=>paths
@@ -1851,7 +1850,7 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
     &&!(entry.subject==='mountain'&&/foothill|pine/i.test(name)),
    ['bridge','cloud'].includes(entry.subject));
   const anchored=entry.subject==='bridge'?paths.map(path=>/pier \/ (left|right)$/i.test(path.name)
-    ?{...path,nodes:path.nodes.map(n=>n.y>Math.max(...path.nodes.map(m=>m.y))-30?{...n,y:Math.min(828,n.y+42),...(n.in?{in:[n.in[0],Math.min(828,n.in[1]+42)] as [number,number]}:{}),...(n.out?{out:[n.out[0],Math.min(828,n.out[1]+42)] as [number,number]}:{})}:n)}:path):paths;
+    ?{...path,nodes:path.nodes.map(n=>n.y>Math.max(...path.nodes.map(m=>m.y))-30?{...n,y:Math.min(880,n.y+95),...(n.in?{in:[n.in[0],Math.min(880,n.in[1]+95)] as [number,number]}:{}),...(n.out?{out:[n.out[0],Math.min(880,n.out[1]+95)] as [number,number]}:{})}:n)}:path):paths;
   add(recolor(entry,anchored,tone),id,label.trim(),true);
   if(entry.subject==='bridge'){const feet=anchored.filter(path=>/pier \/ (left|right)$/i.test(path.name)).flatMap(path=>{
    const xs=path.nodes.map(n=>n.x),ys=path.nodes.map(n=>n.y),cx=(Math.min(...xs)+Math.max(...xs))/2000,by=Math.max(...ys)/1000;
@@ -1905,7 +1904,7 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
  if(/pine|evergreen/i.test(prompt)){
   const forest:VectorPath[]=[];
   [[0.03,0.76,0.56],[0.085,0.76,0.44],[0.135,0.75,0.34],[0.78,0.71,0.38],[0.84,0.72,0.52],[0.90,0.72,0.60],[0.955,0.73,0.48],[0.99,0.74,0.58]].forEach(([x,y,h],i)=>
-   forest.push(...d.pine('Staged mid / Pine forest '+(i+1),x!+seed*0.008*(i%2?1:-1),y!,h!*(1+seed*0.05*(i%2?1:-1)),'#2b4560','#476b8a')));
+   forest.push(...d.pine('Staged mid / Pine forest '+(i+1),x!+seed*0.008*(i%2?1:-1),y!,h!*(1+seed*0.05*(i%2?1:-1)),'#33506c','#52799c')));
   add(forest,'stage-forest','pine forest (mid)');
  }
  // Mid: bridge, then house cluster (plural/cluster/village), then rest.
@@ -1923,7 +1922,7 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
    const grounded=has('river')||has('wave');
    if(grounded)add([d.blob('Staged mid / House bank slope',[[0.52,0.86],[0.6,0.7],[0.72,0.645],[0.86,0.63],[1,0.65],[1,1],[0.66,1],[0.56,0.94]],'#3d5468','none',0,0.45),
     d.poly('Staged mid / House bank facet',[[0.62,0.74],[0.74,0.67],[0.88,0.68],[0.92,0.75],[0.8,0.8],[0.66,0.79]],'#4c677a')],'stage-house-bank','house bank (mid)');
-   const s=grounded?{left:625,top:440,right:935,bottom:650}:e.slot,w=s.right-s.left,h=s.bottom-s.top;
+   const s=grounded?{left:655,top:455,right:925,bottom:645}:e.slot,w=s.right-s.left,h=s.bottom-s.top;
    const at=(fx:number,fy:number,fw:number,fh:number):Slot=>({left:s.left+fx*w,top:s.top+fy*h,right:s.left+(fx+fw)*w,bottom:s.top+(fy+fh)*h});
    placeSubject(e,at(0.50,0.0,0.46,0.68),'stage-house-back','Staged mid: House cluster back ',0);
    placeSubject(e,at(0.24,0.20,0.48,0.80),'stage-house-mid','Staged mid: House cluster mid ',1);
@@ -1954,11 +1953,11 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
  }
  if(/coral|wild grasses|shrubs|grasses/i.test(prompt)){
   [[0.62,0.84],[0.72,0.8],[0.82,0.79],[0.92,0.82],[0.16,0.86],[0.24,0.9]].forEach(([x,y],i)=>
-   fore.push(...d.reedClump('Staged foreground / Coral tuft '+(i+1),x!,y!,0.13,'#d94f52','#9e2f45',i+3,8)));
+   fore.push(...d.reedClump('Staged foreground / Coral tuft '+(i+1),x!,y!,0.10,'#d94f52','#9e2f45',i+3,8)));
  }
  if(/reed|wild grasses|grasses/i.test(prompt)){
-  fore.push(...d.reedClump('Staged foreground / Reeds left',0.04,1.02,0.34-seed*0.02,'#e86a5a','#b03040',3+seed,21));
-  fore.push(...d.reedClump('Staged foreground / Reeds right',0.95,1.02,0.36-seed*0.025,'#e86a5a','#b03040',7+seed,23));
+  fore.push(...d.reedClump('Staged foreground / Reeds left',0.04,1.02,0.26-seed*0.02,'#e86a5a','#b03040',3+seed,21));
+  fore.push(...d.reedClump('Staged foreground / Reeds right',0.95,1.02,0.27-seed*0.025,'#e86a5a','#b03040',7+seed,23));
   fore.push(...d.reedClump('Staged foreground / Reeds centre',0.76,1.03,0.17-seed*0.015,'#d94f52','#9e2f45',13+seed,12));
  }
  // Reflections are drawn in the water layer above, never in the

@@ -165,7 +165,7 @@ export class D {
     // One integrated mass: rim is a hairline offset on the lit side
     // only; no stacked tower blob, no shade oval/disc inside.
     const out: VectorPath[] = [
-      this.blob(`${name} ivory rim`, body(-u(0.004), -v(0.005), 1.007), rim, 'none', 0, 1),
+      this.blob(`${name} ivory rim`, body(-u(0.003), -v(0.009), 1.012), rim, 'none', 0, 1),
       this.blob(name, body(0, 0, 1), fill, 'none', 0, 1),
     ];
     if (shade) {
@@ -176,19 +176,8 @@ export class D {
         .map(([x, y]) => [cx + u(x * 0.86), cy + v(y * 0.8)]);
       out.push(this.blob(`${name} shade`, band, shade, 'none', 0, 0.55));
     }
-    // Ivory crescent strokes tracing two lit lobes.
-    const crescent = (lx: number, ly: number, r: number, label: string) => {
-      const pts: Pt[] = [];
-      for (let i = 0; i <= 6; i++) {
-        const a = Math.PI * (0.95 + (i / 6) * 1.05);
-        pts.push([cx + u(lx*0.86) + Math.cos(a) * u(r*0.86), cy + v(ly * 1.95) + Math.sin(a) * v(r * 1.6)]);
-      }
-      return this.taper(label, pts, pts.map((_, i) => 0.0042 * s * Math.sin(Math.PI * (i / 6)) + 0.0015), rim);
-    };
-    out.push(crescent(-0.055, -0.055, 0.045, `${name} rim crescent left`));
-    out.push(crescent(0.045, -0.06, 0.05, `${name} rim crescent right`));
-    out.push(crescent(-0.115, -0.02, 0.04, `${name} rim crescent lower`));
-    out.push(crescent(0.105, -0.035, 0.038, `${name} rim crescent far`));
+    // No crescent strokes: they read as scribble. The clean offset
+    // rim behind the body is the only lit edge.
     return out;
   }
   /** Layered mountain ridge: rounded overlapping peaks and saddles on
