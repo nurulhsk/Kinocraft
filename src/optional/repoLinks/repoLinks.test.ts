@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { REPO_LINK_CAPABILITIES, cueTransitionPlan, repoCapabilitySummary } from './index';
+import { REPO_LINK_CAPABILITIES, combinedProductionPlan, cueTransitionPlan, repoCapabilitySummary } from './index';
 import type { Scene } from '../../types/studio';
 
 const scene = (caption: string, duration = 4): Scene => ({
@@ -25,6 +25,18 @@ test('cue plan is pure metadata and never mutates scenes', () => {
   assert.ok(plan[1].transitionIn && plan[2].transitionIn);
   assert.equal(JSON.stringify(scenes), before);
   assert.match(repoCapabilitySummary(scenes), /pipeline/);
+});
+
+test('combined plan gathers only the tools turned ON, in order', () => {
+  const plan = combinedProductionPlan([
+    { repo: 'a/one', capability: 'camera', plan: 'Scene 1: slow-push' },
+    { repo: 'b/two', capability: 'cues', plan: 'Scene 1: enter@f0' },
+  ], 3);
+  assert.match(plan, /Scenes read: 3/);
+  assert.match(plan, /Repo tools included: 2 of 16/);
+  assert.ok(plan.indexOf('a/one') < plan.indexOf('b/two'));
+  assert.match(plan, /PulseCut scene building was not changed/);
+  assert.match(combinedProductionPlan([], 0), /No repo tool is ON yet/);
 });
 
 test('wiring: only RepoLinksPanel imports it; PulseCut files never do; no local model', () => {

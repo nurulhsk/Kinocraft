@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import type { Scene } from '../types/studio';
 import {
   AGENT_ROLES, CAMERA_PRESETS, OPTIONAL_GPU_ADAPTER, OPTIONAL_VIDEO_MODEL_ADAPTER,
-  PRODUCTION_PIPELINE, REPO_LINK_CAPABILITIES, cameraPresetFor, consistencyBible,
+  PRODUCTION_PIPELINE, REPO_LINK_CAPABILITIES, cameraPresetFor, combinedProductionPlan, consistencyBible,
   cueTransitionPlan, diagramKindFor, formatTemplate, hookScores, keywordAnchor,
   motionSpecMarkdown, shortsPlan, storyboardShots, templateForTopic,
   translationMemory, variantPlan,
@@ -75,6 +75,21 @@ export function RepoLinksPanel({ scenes }: { scenes: Scene[] }) {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
+  const selected = REPO_LINK_CAPABILITIES.filter(cap => on[cap.repo]);
+  const setAll = (value: boolean) =>
+    setOn(Object.fromEntries(REPO_LINK_CAPABILITIES.map(cap => [cap.repo, value])));
+  const downloadCombined = () => {
+    const text = combinedProductionPlan(
+      selected.map(cap => ({ repo: cap.repo, capability: cap.capability, plan: output(cap.repo) })),
+      scenes.length,
+    );
+    const blob = new Blob([text], { type: 'text/markdown' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'kinocraft-combined-production-plan.md'; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
   const btn = 'rounded-lg border border-white/20 px-2.5 py-1.5 text-xs disabled:opacity-40';
   return (
     <div className="space-y-3">
@@ -82,6 +97,14 @@ export function RepoLinksPanel({ scenes }: { scenes: Scene[] }) {
         The 16 repo tools, wired one by one. They read your current scenes only —
         PulseCut scene building is not touched. Turn a tool on to see its plan.
       </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs text-gray-300">{selected.length} of 16 on</span>
+        <button className={btn} onClick={() => setAll(true)}>Turn all on</button>
+        <button className={btn} onClick={() => setAll(false)}>Turn all off</button>
+        <button className={btn} disabled={!selected.length} onClick={downloadCombined}>
+          Download combined plan
+        </button>
+      </div>
       {REPO_LINK_CAPABILITIES.map(cap => (
         <div key={cap.repo} className="rounded-xl border border-white/10 bg-black/20 p-3">
           <div className="flex flex-wrap items-center gap-2">
