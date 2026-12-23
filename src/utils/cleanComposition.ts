@@ -74,12 +74,14 @@ function luminance(c: string): number {
 
 /** Decorative noise: never carries sentence meaning. Logical place /
  *  object shapes are NOT noise — they are the rich scene. */
-const NOISE = /composed setting (landmark|opening|disc)|abstract|generic shape|darkness (top|bottom|left|right)|vignette|light ray|light cone|fish silhouette|column silhouette|neon window|leaf drift|ambient|foreground (branch|twig|leaf)|window (frame|sill)|doorway|reveal curtain|milky way|landmark rock|caustic|bubble column|speck|sparkle|grain|marine snow|bubble|particle|frost|plankton|starfield|shimmer|bunting|road dash|produce heap|awning stripe|floor lamp|picture (sun|hill)|cushion|rug|plant pot|side table|book on table|seabed rock|coral silhouette|vent glow|passing asteroid|dry grass|desert rock|cave drip|snow speck|glow speck|inquiry dot|reveal ray|metaphor ring|glow halo|pressure ring|warning pulse|conclusion (sun|step|light)|ground shadow|tabletop|over-shoulder/i;
+const NOISE = /circuit|arrow|gauge|ruler|scale bar|split divider|common baseline|motion path|height line|dashed border|question mark|depth marker|composed setting (landmark|opening|disc)|abstract|generic shape|darkness (top|bottom|left|right)|vignette|light ray|light cone|fish silhouette|column silhouette|neon window|leaf drift|ambient|foreground (branch|twig|leaf)|window (frame|sill)|doorway|reveal curtain|milky way|landmark rock|caustic|bubble column|speck|sparkle|grain|marine snow|bubble|particle|frost|plankton|starfield|shimmer|bunting|road dash|produce heap|awning stripe|floor lamp|picture (sun|hill)|cushion|rug|plant pot|side table|book on table|seabed rock|coral silhouette|vent glow|passing asteroid|dry grass|desert rock|cave drip|snow speck|glow speck|inquiry dot|reveal ray|metaphor ring|glow halo|pressure ring|warning pulse|conclusion (sun|step|light)|ground shadow|tabletop|over-shoulder/i;
 const KEEP_SMALL = /eye|porthole|window$|lure|beak|knob/i;
 
 function cleanPaths(paths: VectorPath[]): VectorPath[] {
   return paths.filter(p => {
-    if (NOISE.test(p.name)) return false;
+    // Data-meaning marks stay: a chart's growth/fall arrow and a UI
+    // send icon are content, not relation clutter.
+    if (NOISE.test(p.name) && !/growth arrow|fall arrow|send arrow/i.test(p.name)) return false;
     const b = bboxOf([p]);
     if (!b) return false;
     const w = b.x1 - b.x0, h = b.y1 - b.y0;
@@ -93,9 +95,16 @@ function cleanPaths(paths: VectorPath[]): VectorPath[] {
  *  rich place stays balanced instead of cluttered. */
 function capPaths(paths: VectorPath[], cap: number): VectorPath[] {
   if (paths.length <= cap) return paths;
+  // Texture smalls (stars, motes, grass) are the place's grain: area
+  // ranking alone deletes every one and leaves empty field again.
+  const texture = paths.map((p, i) => ({ p, i }))
+    .filter(r => /distant star|water mote|grass blade|sediment ripple/i.test(r.p.name))
+    .slice(0, Math.floor(cap * 0.45));
+  const keep = new Set(texture.map(r => r.i));
   const ranked = paths.map((p, i) => ({ i, a: pathArea(p) }))
-    .sort((a, b) => b.a - a.a).slice(0, cap).map(r => r.i).sort((a, b) => a - b);
-  return ranked.map(i => paths[i]);
+    .filter(r => !keep.has(r.i))
+    .sort((a, b) => b.a - a.a).slice(0, cap - keep.size).map(r => r.i);
+  return [...keep, ...ranked].sort((a, b) => a - b).map(i => paths[i]);
 }
 
 /** Value separation: hero fills too close to the background are pushed
@@ -106,7 +115,7 @@ function separate(paths: VectorPath[], bg: string): VectorPath[] {
   return paths.map(p => {
     const fix = (c: string) => {
       if (!parse(c)) return c;
-      return Math.abs(luminance(c) - bgL) < 0.3 ? mix(c, toward, 0.68) : c;
+      return Math.abs(luminance(c) - bgL) < 0.16 ? mix(c, toward, 0.34) : c;
     };
     return { ...p, fill: fix(p.fill), stroke: p.stroke === 'none' ? p.stroke : fix(p.stroke) };
   });
@@ -123,8 +132,8 @@ function quiet(paths: VectorPath[], bg: string, amount: number): VectorPath[] {
   }));
 }
 
-function transform(paths: VectorPath[], scale: number, dx: number, dy: number, cx: number, cy: number): VectorPath[] {
-  const tx = (x: number) => Math.round((cx + (x - cx) * scale + dx) * 10) / 10;
+function transform(paths: VectorPath[], scale: number, dx: number, dy: number, cx: number, cy: number, scaleX = scale): VectorPath[] {
+  const tx = (x: number) => Math.round((cx + (x - cx) * scaleX + dx) * 10) / 10;
   const ty = (y: number) => Math.round((cy + (y - cy) * scale + dy) * 10) / 10;
   return paths.map(p => ({
     ...p,
@@ -147,58 +156,80 @@ function transform(paths: VectorPath[], scale: number, dx: number, dy: number, c
 /** Fit paths into a frame-fraction box, aspect preserved, centred. */
 function placeInBox(
   paths: VectorPath[], frame: BBox, box: { x0: number; y0: number; x1: number; y1: number },
+  stretchX = 1,
 ): VectorPath[] {
   const b = bboxOf(paths);
   if (!b || b.x1 <= b.x0 || b.y1 <= b.y0) return paths;
   const fw = frame.x1 - frame.x0, fh = frame.y1 - frame.y0;
   const tw = (box.x1 - box.x0) * fw, th = (box.y1 - box.y0) * fh;
   const scale = Math.min(tw / (b.x1 - b.x0), th / (b.y1 - b.y0));
+  // Wide cinematic subjects (wreck, massif, light shafts) may widen
+  // up to stretchX so they fill a 16:9 frame instead of floating
+  // small in its centre; proportions stay believable below 1.35.
+  const scaleX = Math.min(tw / (b.x1 - b.x0), scale * stretchX);
   const cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
   const tx = frame.x0 + ((box.x0 + box.x1) / 2) * fw - cx;
   const ty = frame.y0 + ((box.y0 + box.y1) / 2) * fh - cy;
-  return transform(paths, scale, tx, ty, cx, cy);
+  return transform(paths, scale, tx, ty, cx, cy, scaleX);
 }
 
 const fade = (paths: VectorPath[], opacity: number): VectorPath[] =>
   paths.map(p => ({ ...p, appearance: { ...p.appearance, opacity } }));
 
 /**
- * Professional density for a logical object: layered gradient shading
- * (light -> base -> shade, same hue), a consistent darkened outline
- * line, inner detail contours on the large parts, and a soft cast
- * shadow on the largest part. Level 1 = hero, 0.6 = secondary/support.
+ * Style emerges from the script (owner 2026-12-23: forcing a style on
+ * graphics ruins them). The whole script's topic/tone/era/place/
+ * emotion chooses a profile (sentenceStyle); this layer only follows
+ * it — flat folk/archival/minimal work stays flat with warm ink,
+ * cosmic/urban work gets luminous shading, editorial stays crisp.
+ * No single house gradient+outline is stamped on every video.
  */
-function enrich(paths: VectorPath[], bg: string, level = 1): VectorPath[] {
+export interface SceneStyle {
+  id: string;
+  palette: { sky: string; far: string; mid: string; ground: string; accent: string; wall: string };
+  detail: { accent: string; accentDark: string; ink: string; lineScale: number };
+  density: number;
+  /** Hash of the whole script: each video distinct, scenes coherent. */
+  scriptSeed: number;
+}
+const FLAT_STYLES = /folk|archival|minimal|warm-home|natural/;
+const LUMINOUS_STYLES = /cosmic|urban|ocean/;
+
+function enrich(paths: VectorPath[], bg: string, level = 1, style?: SceneStyle): VectorPath[] {
+  const flat = style ? FLAT_STYLES.test(style.id) : false;
+  const luminous = style ? LUMINOUS_STYLES.test(style.id) : false;
+  const ink = style?.detail.ink ?? '#10151d';
+  const lineScale = style?.detail.lineScale ?? 1;
+  const gradAmt = flat ? 0.1 : luminous ? 0.34 : 0.22;
   const ranked = paths.map((p, i) => ({ i, a: pathArea(p) }))
     .filter(r => r.a > 6000 && paths[r.i].closed && parse(paths[r.i].fill))
     .sort((a, b) => b.a - a.a);
-  const contourOf = new Map<number, number>(); // path index -> contour count
-  // Flat bands (flood water, seabed) get no inner contour: it reads as
-  // a pool rim / aquarium outline, not as detail.
-  ranked.filter(r => !/water|seabed/i.test(paths[r.i].name))
-    .slice(0, 7).forEach((r, k) => contourOf.set(r.i, k < 3 ? 2 : 1));
   const shadowIdx = ranked[0]?.i;
   const out: VectorPath[] = [];
   paths.forEach((p, i) => {
     const a = pathArea(p);
     let q = p;
     if (p.closed && parse(p.fill) && a > 900 && !/sky|background|field|plane/i.test(p.name)) {
-      const light = mix(p.fill, '#ffffff', 0.3 * level);
-      const shade = mix(p.fill, '#000000', 0.24 * level);
+      const light = mix(p.fill, '#ffffff', gradAmt * level);
+      const shade = mix(p.fill, ink, gradAmt * 0.85 * level);
       q = {
         ...q,
-        gradient: {
-          kind: 'linear' as const, angle: 135,
-          stops: [
-            { offset: 0, color: light }, { offset: 0.55, color: p.fill },
-            { offset: 1, color: shade },
-          ],
-        },
-        stroke: mix(p.fill, '#10151d', 0.52),
-        width: Math.max(p.width, a > 6000 ? 3.4 : 2.2),
+        // Flat styles keep their flat colour planes; shading comes
+        // from the drawing's own facets, not a stamped gradient.
+        ...(flat && a <= 20000 ? {} : {
+          gradient: {
+            kind: 'linear' as const, angle: luminous ? 115 : 135,
+            stops: [
+              { offset: 0, color: light }, { offset: 0.55, color: p.fill },
+              { offset: 1, color: shade },
+            ],
+          },
+        }),
+        stroke: mix(p.fill, ink, flat ? 0.42 : 0.5),
+        width: Math.max(p.width, (a > 6000 ? 2.6 : 1.8) * lineScale),
       };
     } else if (p.closed && parse(p.fill) && a > 240) {
-      q = { ...q, stroke: mix(p.fill, '#10151d', 0.45), width: Math.max(p.width, 1.8) };
+      q = { ...q, stroke: mix(p.fill, ink, 0.42), width: Math.max(p.width, 1.8 * lineScale) };
     }
     if (i === shadowIdx && level >= 1) {
       q = {
@@ -210,24 +241,6 @@ function enrich(paths: VectorPath[], bg: string, level = 1): VectorPath[] {
       };
     }
     out.push(q);
-    const contours = contourOf.get(i) ?? 0;
-    const b = bboxOf([p]);
-    if (contours && b) {
-      const cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
-      for (let k = 0; k < contours; k++) {
-        const s = k === 0 ? 0.84 : 0.66;
-        const inner = transform([{ ...p, gradient: undefined, shadow: undefined }],
-          s, -(b.x1 - b.x0) * 0.02, -(b.y1 - b.y0) * 0.02, cx, cy)[0];
-        out.push({
-          ...inner,
-          name: `${p.name} detail contour ${k + 1}`,
-          fill: 'none',
-          stroke: mix(p.fill, luminance(p.fill) > 0.4 ? '#000000' : '#ffffff', 0.55),
-          width: 2,
-          appearance: { opacity: k === 0 ? 0.22 : 0.14 },
-        });
-      }
-    }
   });
   return out;
 }
@@ -408,7 +421,7 @@ const OBJECT_SYNONYMS: Record<string, RegExp> = {
   submersible: /\b(submersible|submarine|bathyscaphe)\b/i,
   diver: /\b(diver|diving|scuba)\b/i,
   fish: /\b(fish|snailfish|whale|shark|dolphin)\b/i,
-  'farm-crop': /\b(farm\w*|crop|field|paddy|rice|harvest)\b/i,
+  'farm-crop': /\b(farm\w*|crop|field|paddy|harvest)\b/i,
   'village-home': /\b(village|home|house|hut|courtyard)\b/i,
   'storm-rain': /\b(rain|storm|cloud|monsoon|flood)\b/i,
   'money-coins': /\b(coin|money|gold|cash)\b/i,
@@ -444,25 +457,294 @@ const BACK_LAYER = /background|sky|backdrop|far terrain|behind/i;
 const FRONT_LAYER = /foreground|front$|meadow$|street$/i;
 const PERSON_SUBJECT = /\b(farmer|mother|father|children|child|woman|man|girl|boy|teacher|student|worker|diver|astronaut|climber|villager|king|queen)\b/i;
 
-/** Quiet place field + far/mid depth planes. The place illustration
- *  from the engine layers sits on this; it is never an empty flat
- *  single colour. */
-function placeField(d: D, bg: string, seed = 0): VectorPath[] {
-  const dark = luminance(bg) > 0.32;
-  const far = mix(bg, dark ? '#000000' : '#ffffff', 0.1);
-  const mid = mix(bg, dark ? '#000000' : '#ffffff', 0.18);
-  const shift = (seed % 5) * 0.03;
-  return [
-    d.poly('Clean background field', [[-0.3, -0.3], [1.3, -0.3], [1.3, 1.3], [-0.3, 1.3]], bg),
-    d.blob('Far depth plane', [
-      [-0.05, 0.72 + shift], [0.18, 0.6 + shift], [0.42, 0.66], [0.66, 0.58 - shift],
-      [0.88, 0.66], [1.05, 0.62], [1.05, 1.05], [-0.05, 1.05],
-    ], far),
-    d.blob('Midground ground plane', [
-      [-0.05, 0.86], [0.25, 0.8 + shift], [0.55, 0.84], [0.82, 0.79], [1.05, 0.85],
-      [1.05, 1.05], [-0.05, 1.05],
-    ], mid),
+/* ---------------- layered place environment -----------------------
+ * Owner verdict 2026-12-23 (later round): scenes were sparse and
+ * childish — one flat object on an empty field, stray arrows / rulers
+ * / lines explaining the relation like a diagram. A professional
+ * frame is a PLACE: light-graded field, far silhouette plane,
+ * midground ground with texture and logical props at the edges,
+ * foreground framing silhouettes, and the hero staged inside it.
+ * The relation is staged physically (surface above the peak, objects
+ * ordered/scaled, contents spilling from the box) — never drawn as
+ * arrows, gauges, dividers or baselines unless the caption is data.
+ */
+
+export type PlaceKind =
+  | 'deepwater' | 'water' | 'space' | 'mountain' | 'field' | 'forest'
+  | 'desert' | 'city' | 'interior' | 'generic';
+
+export function inferPlaceKind(text: string, bg: string): PlaceKind {
+  const t = text.toLowerCase();
+  if (/\b(underwater|ocean|sea|trench|abyss|seabed|titanic|snailfish|jellyfish|deep|depth|diver|submersible|whale|shark|coral|kelp)\b/.test(t)) return 'deepwater';
+  if (/\b(river|lake|pond|boat|ship|sail|harbour|harbor|flood|shore|beach|wave)\b/.test(t)) return 'water';
+  if (/\b(space|rocket|satellite|planet|mars|moon|star|astronaut|orbit|galaxy|earth)\b/.test(t)) return 'space';
+  if (/\b(mountain|peak|everest|summit|climb|himalaya|alps|valley|pass)\b/.test(t)) return 'mountain';
+  if (/\b(desert|dune|sand|camel|caravan|oasis)\b/.test(t)) return 'desert';
+  if (/\b(forest|jungle|tree|woodland|rainforest)\b/.test(t)) return 'forest';
+  if (/\b(city|street|traffic|building|market|shop|office|school|hospital|station|train|bus|car)\b/.test(t)) return 'city';
+  if (/\b(phone|computer|kitchen|room|home|house|table|box|coins|money|book|desk)\b/.test(t)) return 'interior';
+  if (/\b(field|farm|village|paddy|rice|crop|garden|farmer|goat|hut|rain|butterfly|caterpillar)\b/.test(t)) return 'field';
+  return luminance(bg) < 0.08 ? 'space' : 'generic';
+}
+
+interface PlaceArt { back: VectorPath[]; mid: VectorPath[]; front: VectorPath[] }
+
+const gradField = (d: D, bg: string, topAmt: number, botAmt: number): VectorPath => ({
+  ...d.poly('Place light field', [[-0.3, -0.3], [1.3, -0.3], [1.3, 1.3], [-0.3, 1.3]], bg),
+  gradient: {
+    kind: 'linear' as const, angle: 90,
+    stops: [
+      { offset: 0, color: mix(bg, '#ffffff', topAmt) },
+      { offset: 0.55, color: bg },
+      { offset: 1, color: mix(bg, '#000000', botAmt) },
+    ],
+  },
+});
+
+/** Deterministic pseudo-random in [0,1) for texture placement. */
+const rnd = (seed: number, i: number) => {
+  const x = Math.sin(seed * 127.1 + i * 311.7) * 43758.5453;
+  return x - Math.floor(x);
+};
+
+function placeEnvironment(
+  d: D, bg: string, kind: PlaceKind, seed = 0, depthMetres: number | null = null,
+  style?: SceneStyle,
+): PlaceArt {
+  const dark = luminance(bg) <= 0.32;
+  const density = style?.density ?? 0.65;
+  // Place colours come from the script's own palette family, blended
+  // with the scene field — a sepia history and a neon city must not
+  // share one grey-blue template place.
+  const palFar = style?.palette.far ?? (dark ? '#000000' : '#5a6b7a');
+  const palMid = style?.palette.mid ?? (dark ? '#000000' : '#42586b');
+  const palGround = style?.palette.ground ?? '#000000';
+  const far = kind === 'desert'
+    ? mix(bg, '#d9a05b', 0.5)
+    : mix(mix(bg, palFar, 0.55), dark ? '#000000' : '#5a6b7a', dark ? 0.22 : 0.18);
+  const farLight = mix(bg, '#ffffff', dark ? 0.14 : 0.22);
+  const mid = kind === 'desert'
+    ? mix(bg, '#b57a3d', 0.52)
+    : mix(mix(bg, palMid, 0.5), dark ? '#000000' : '#42586b', dark ? 0.3 : 0.24);
+  const fore = mix(mix(bg, palGround, 0.45), '#000000', dark ? 0.45 : 0.38);
+  const tex = mix(bg, dark ? '#ffffff' : '#000000', 0.28);
+  const shift = (seed % 5) * 0.02;
+  const back: VectorPath[] = [gradField(d, bg, dark ? 0.2 : 0.3, dark ? 0.42 : 0.2)];
+  const midP: VectorPath[] = [];
+  const front: VectorPath[] = [];
+  const ridge = (name: string, y: number, amp: number, color: string, ph: number) => {
+    const pts: [number, number][] = [];
+    for (let i = 0; i <= 14; i++) {
+      pts.push([-0.05 + (i / 14) * 1.1,
+        y + Math.sin(i * 1.35 + ph) * amp + Math.sin(i * 3.1 + ph * 2) * amp * 0.4]);
+    }
+    pts.push([1.05, 1.05], [-0.05, 1.05]);
+    return d.poly(name, pts, color);
+  };
+  const groundTexture = (y: number, n: number, name: string) => {
+    for (let i = 0; i < n; i++) {
+      const x = 0.03 + rnd(seed, i * 3) * 0.94;
+      const yy = y + rnd(seed, i * 3 + 1) * (0.98 - y);
+      const w = 0.02 + rnd(seed, i * 3 + 2) * 0.045;
+      midP.push(...fade([d.line(`${name} stroke ${i}`,
+        [[x, yy], [x + w, yy - 0.006], [x + w * 1.8, yy]], tex, 0.004)], 0.4));
+    }
+  };
+  const rockCluster = (cx: number, baseY: number, s: number, color: string, name: string) => [
+    d.poly(`${name} rock main`, [[cx - 0.07 * s, baseY], [cx - 0.045 * s, baseY - 0.07 * s],
+      [cx + 0.01 * s, baseY - 0.1 * s], [cx + 0.06 * s, baseY - 0.05 * s], [cx + 0.075 * s, baseY]], color),
+    d.poly(`${name} rock facet`, [[cx + 0.01 * s, baseY - 0.1 * s], [cx + 0.06 * s, baseY - 0.05 * s],
+      [cx + 0.075 * s, baseY], [cx + 0.02 * s, baseY]], mix(color, '#000000', 0.25)),
+    d.poly(`${name} rock small`, [[cx + 0.07 * s, baseY], [cx + 0.1 * s, baseY - 0.04 * s],
+      [cx + 0.14 * s, baseY]], mix(color, '#ffffff', 0.12)),
   ];
+
+  if (kind === 'deepwater' || kind === 'water') {
+    const deep = kind === 'deepwater'
+      && (depthMetres === null || depthMetres >= 200);
+    // Light falls from above and dies with depth: broad soft shafts
+    // only in the lit zone, never in the abyss.
+    if (!deep || (depthMetres !== null && depthMetres < 1200)) {
+      for (let i = 0; i < 3; i++) {
+        const x = 0.16 + i * 0.3 + shift;
+        back.push(...fade([d.poly(`Place light shaft ${i}`,
+          [[x, -0.05], [x + 0.09, -0.05], [x + 0.24, 0.85], [x + 0.05, 0.85]],
+          mix(bg, '#ffffff', 0.5))], deep ? 0.1 : 0.2));
+      }
+    }
+    // Distant rock walls / trench sides frame the place.
+    back.push(d.poly('Place far trench wall left',
+      [[-0.05, 0.18], [0.1, 0.3], [0.06, 0.62], [0.13, 1.05], [-0.05, 1.05]], far));
+    back.push(d.poly('Place far trench wall right',
+      [[1.05, 0.14], [0.92, 0.34], [0.96, 0.66], [0.9, 1.05], [1.05, 1.05]], far));
+    back.push(ridge('Place far seabed ridge', 0.8, 0.03, far, seed));
+    midP.push(ridge('Place midground seabed', 0.88, 0.025, mid, seed + 3));
+    groundTexture(0.9, Math.round(6 + density * 8), 'Place sediment');
+    midP.push(...rockCluster(0.09, 0.99, 1.1, mid, 'Place seabed left'));
+    midP.push(...rockCluster(0.9, 1.0, 1.3, mid, 'Place seabed right'));
+    // Suspended motes: tiny, sparse, low opacity — water texture.
+    for (let i = 0; i < Math.round(6 + density * 12); i++) {
+      const x = 0.05 + rnd(seed + 9, i * 2) * 0.9;
+      const y = 0.08 + rnd(seed + 9, i * 2 + 1) * 0.78;
+      back.push(...fade([d.ellipse(`Place water mote ${i}`, x, y,
+        0.004 + rnd(seed, i) * 0.004, 0.004 + rnd(seed, i) * 0.004,
+        mix(bg, '#ffffff', 0.65))], 0.35));
+    }
+    // Foreground kelp/rock silhouettes at the corners only.
+    for (const [cx, flip] of [[0.035, 1], [0.965, -1]] as const) {
+      for (let i = 0; i < 3; i++) {
+        const x = cx + flip * i * 0.022;
+        front.push(...fade([d.blob(`Place foreground kelp ${cx < 0.5 ? 'left' : 'right'} ${i}`,
+          [[x - 0.012, 1.05], [x - 0.02, 0.9 - i * 0.04], [x + flip * 0.012, 0.8 - i * 0.05],
+           [x + 0.014, 0.92 - i * 0.03], [x + 0.012, 1.05]], fore)], 0.82));
+      }
+    }
+    front.push(...rockCluster(0.02, 1.06, 1.6, fore, 'Place foreground left'));
+    front.push(...rockCluster(0.99, 1.07, 1.8, fore, 'Place foreground right'));
+  } else if (kind === 'space') {
+    if (!dark) {
+      back[0] = gradField(d, mix(bg, '#101a38', 0.78), 0.16, 0.3);
+    }
+    for (let i = 0; i < Math.round(20 + density * 40); i++) {
+      const x = rnd(seed + 4, i * 2), y = rnd(seed + 4, i * 2 + 1) * 0.92;
+      const r = 0.0022 + rnd(seed, i) * 0.0042;
+      back.push(...fade([d.ellipse(`Place distant star ${i}`, x, y, r, r,
+        mix(bg, '#ffffff', 0.85))], 0.35 + rnd(seed, i + 50) * 0.55));
+    }
+    // Nebula wash + a distant planet limb low in frame: depth, not clutter.
+    back.push(...fade([d.ellipse('Place nebula wash', 0.82, 0.2, 0.3, 0.17,
+      mix(bg, '#7d5ca8', 0.7))], 0.18));
+    back.push(...fade([d.ellipse('Place nebula wash two', 0.14, 0.72, 0.26, 0.15,
+      mix(bg, '#2c6b8a', 0.7))], 0.16));
+    back.push(d.ellipse('Place distant planet limb', 0.5, 1.32, 0.62, 0.42,
+      mix(bg, '#3d6b94', 0.6)));
+    back.push(...fade([d.ellipse('Place planet limb light', 0.5, 1.3, 0.62, 0.42,
+      'none', mix(bg, '#bfe3f5', 0.7), 0.006)], 0.7));
+    midP.push(...fade([d.ellipse('Place small moon', 0.88, 0.16, 0.045, 0.045,
+      mix(bg, '#e8e2d4', 0.75))], 0.9));
+    front.push(...rockCluster(0.03, 1.08, 1.5, fore, 'Place foreground left'));
+    front.push(...rockCluster(0.98, 1.09, 1.7, fore, 'Place foreground right'));
+  } else if (kind === 'interior') {
+    // A room: back wall with window light, wainscot line, floorboards
+    // in perspective, skirting — objects sit IN a place, not on void.
+    const wall = mix(bg, '#ffffff', dark ? 0.1 : 0.16);
+    back.push(d.poly('Place room back wall', [[-0.05, -0.05], [1.05, -0.05], [1.05, 0.72], [-0.05, 0.72]], wall));
+    back.push(...fade([d.rect('Place window light', 0.7, 0.08, 0.22, 0.42, 0.012,
+      mix(bg, '#bfe0f2', 0.65))], 0.8));
+    back.push(...fade([d.rect('Place window light frame', 0.7, 0.08, 0.22, 0.42, 0.012,
+      'none', mix(bg, '#000000', 0.35), 0.006)], 0.6));
+    back.push(...fade([d.line('Place window light mullion', [[0.81, 0.08], [0.81, 0.5]],
+      mix(bg, '#000000', 0.35), 0.005)], 0.6));
+    back.push(d.rect('Place wall picture frame', 0.07, 0.14, 0.17, 0.24, 0.01,
+      mix(bg, '#6b4a35', 0.55)));
+    back.push(d.rect('Place wall picture scene', 0.085, 0.16, 0.14, 0.2, 0.008,
+      mix(bg, '#a8c8dc', 0.6)));
+    back.push(d.poly('Place wall picture hills', [[0.085, 0.36], [0.13, 0.27], [0.17, 0.32],
+      [0.2, 0.28], [0.225, 0.36]], mix(bg, '#5d8a5c', 0.55)));
+    midP.push(d.poly('Place room floor', [[-0.05, 0.72], [1.05, 0.72], [1.05, 1.05], [-0.05, 1.05]], mid));
+    for (let i = 0; i < 7; i++) {
+      const x = 0.06 + i * 0.15;
+      midP.push(...fade([d.line(`Place floorboard ${i}`,
+        [[x, 0.72], [x - 0.06 + i * 0.02, 1.05]], tex, 0.004)], 0.45));
+    }
+    midP.push(...fade([d.line('Place skirting line', [[-0.05, 0.72], [1.05, 0.72]],
+      mix(bg, '#000000', 0.4), 0.006)], 0.7));
+    // Desk/table surface the objects actually sit on.
+    midP.push(d.poly('Place desk surface', [[-0.05, 0.86], [1.05, 0.86], [1.05, 0.9], [-0.05, 0.9]],
+      mix(bg, '#8a6a4a', 0.5)));
+    midP.push(d.poly('Place desk front', [[-0.05, 0.9], [1.05, 0.9], [1.05, 1.05], [-0.05, 1.05]],
+      mix(bg, '#5d4630', 0.5)));
+    front.push(d.poly('Place foreground floor shade',
+      [[-0.05, 0.94], [0.3, 0.9], [0.7, 0.93], [1.05, 0.9], [1.05, 1.05], [-0.05, 1.05]], fore));
+  } else if (kind === 'city') {
+    // Skyline far, street mid, kerb foreground.
+    let x = -0.04;
+    for (let i = 0; x < 1.04; i++) {
+      const w = 0.07 + rnd(seed, i) * 0.07;
+      const h = 0.34 + rnd(seed, i + 20) * 0.34;
+      back.push(d.rect(`Place skyline block ${i}`, x, 0.78 - h, w, h, 0.004, far));
+      for (let wy = 0; wy < 4; wy++) for (let wx = 0; wx < 2; wx++) {
+        if (rnd(seed, i * 9 + wy * 2 + wx) > 0.45) {
+          back.push(...fade([d.rect(`Place skyline window ${i}-${wy}-${wx}`,
+            x + 0.012 + wx * w * 0.42, 0.78 - h + 0.03 + wy * h * 0.22,
+            w * 0.24, h * 0.12, 0.002, mix(bg, '#ffd98a', 0.7))], 0.75));
+        }
+      }
+      x += w + 0.012;
+    }
+    midP.push(d.poly('Place street', [[-0.05, 0.78], [1.05, 0.78], [1.05, 1.05], [-0.05, 1.05]], mid));
+    groundTexture(0.82, 8, 'Place street');
+    front.push(d.poly('Place foreground kerb',
+      [[-0.05, 0.95], [1.05, 0.92], [1.05, 1.05], [-0.05, 1.05]], fore));
+  } else {
+    // Land places: mountain / field / forest / desert / generic.
+    const sunX = 0.14 + rnd(seed, 77) * 0.72;
+    if (rnd(seed, 78) > 0.25) {
+      back.push(...fade([d.ellipse('Place sun glow disc', sunX, 0.17, 0.11, 0.11,
+        mix(bg, style?.palette.accent ?? '#ffe9a8', 0.55))], 0.35));
+      back.push(d.ellipse('Place sun disc', sunX, 0.17, 0.052, 0.052,
+        mix(bg, '#ffd98a', 0.85)));
+    }
+    const cloudCount = Math.round(density * 3);
+    for (let i = 0; i < cloudCount; i++) {
+      back.push(...fade([d.cloud(`Place far cloud ${i}`,
+        0.14 + rnd(seed, 80 + i) * 0.72, 0.08 + rnd(seed, 90 + i) * 0.14,
+        0.5 + rnd(seed, 95 + i) * 0.45, farLight)], 0.6 + rnd(seed, i) * 0.3));
+    }
+    if (kind === 'mountain') {
+      const peaks: [number, number][] = [[-0.05, 0.78], [0.1, 0.44], [0.2, 0.6], [0.34, 0.34],
+        [0.47, 0.58], [0.62, 0.4], [0.76, 0.62], [0.9, 0.46], [1.05, 0.7], [1.05, 1.05], [-0.05, 1.05]];
+      back.push(d.poly('Place far mountain range', peaks, far));
+      for (const [px, py] of [[0.1, 0.44], [0.34, 0.34], [0.62, 0.4], [0.9, 0.46]] as const) {
+        back.push(d.poly(`Place far snow cap ${px}`,
+          [[px - 0.035, py + 0.07], [px, py], [px + 0.035, py + 0.07],
+           [px + 0.012, py + 0.05], [px, py + 0.08], [px - 0.014, py + 0.05]],
+          mix(bg, '#ffffff', 0.85)));
+      }
+    } else if (kind === 'forest') {
+      back.push(ridge('Place far treeline hill', 0.62, 0.035, far, seed));
+      for (let i = 0; i < 9; i++) {
+        const tx = 0.04 + i * 0.115 + rnd(seed, i) * 0.03;
+        back.push(...d.pine(`Place far pine ${i}`, tx, 0.72, 0.2 + rnd(seed, i + 9) * 0.1, far, farLight));
+      }
+    } else if (kind === 'desert') {
+      back.push(ridge('Place far dune ridge', 0.58, 0.05, far, seed));
+      back.push(ridge('Place far dune ridge two', 0.7, 0.04, mix(far, mid, 0.5), seed + 5));
+    } else {
+      back.push(ridge('Place far hills', 0.64, 0.04, far, seed));
+      if (kind === 'field') {
+        for (let i = 0; i < 5; i++) {
+          const tx = 0.06 + i * 0.22 + rnd(seed, i) * 0.04;
+          back.push(...d.roundTree(`Place far tree ${i}`, tx, 0.74,
+            0.16 + rnd(seed, i + 7) * 0.07, mix(far, '#3d7d4d', 0.5), mix(far, '#6da87d', 0.5)));
+        }
+      }
+    }
+    midP.push(ridge('Place midground ground', 0.82, 0.028, mid, seed + 3));
+    groundTexture(0.85, Math.round(6 + density * 10), 'Place ground');
+    if (kind === 'field' || kind === 'forest' || kind === 'generic') {
+      // Furrow / path strokes converging: ground has direction.
+      for (let i = 0; i < 5; i++) {
+        const x0 = 0.14 + i * 0.18;
+        midP.push(...fade([d.line(`Place ground furrow ${i}`,
+          [[x0, 0.84], [x0 - 0.1 + i * 0.05, 1.02]], tex, 0.005)], 0.4));
+      }
+      midP.push(...d.grass('Place midground grass', 0.97, mix(mid, '#000000', 0.25), seed));
+    }
+    if (kind === 'desert') {
+      midP.push(...rockCluster(0.1, 0.98, 1, mid, 'Place desert left'));
+      midP.push(...rockCluster(0.92, 0.99, 1.2, mid, 'Place desert right'));
+    }
+    // Foreground framing: dark ground lip + corner plants/rocks.
+    front.push(ridge('Place foreground ground lip', 0.96, 0.018, fore, seed + 8));
+    if (kind === 'forest' || kind === 'field' || kind === 'generic') {
+      front.push(...d.grass('Place foreground grass', 1.02, fore, seed + 4));
+    } else {
+      front.push(...rockCluster(0.03, 1.06, 1.5, fore, 'Place foreground left'));
+      front.push(...rockCluster(0.98, 1.07, 1.7, fore, 'Place foreground right'));
+    }
+  }
+  return { back, mid: midP, front };
 }
 
 /** Layered soft ground shadow anchoring the hero in the place. */
@@ -474,124 +756,79 @@ function groundShadow(d: D, frame: BBox, heroBox: BBox, bg: string): VectorPath[
   const color = mix(bg, '#000000', 0.55);
   return [1, 0.72, 0.46].map((s, i) => ({
     ...d.ellipse(`Hero ground shadow ${i + 1}`, cx, cy, rx * s, rx * s * 0.16, color),
-    appearance: { opacity: 0.24 - i * 0.06 },
+    appearance: { opacity: 0.16 - i * 0.04 },
   }));
 }
 
 interface RelationArt { back: VectorPath[]; front: VectorPath[] }
 
-/** The relation itself, drawn generally: waterline/ground line + depth
- *  gauge, split + scale bars, arrow path, container, motion path. */
-/** Subtle depth gauge (owner 2026-12-23): a thin faded rail at the
- *  frame edge with short ticks and a small marker — it states the
- *  depth without dominating the hero. No line across the scene. */
-function depthGauge(d: D, rel: Relation, bg: string, accent: string): VectorPath[] {
-  const gx = 0.958, top = 0.16, height = 0.62;
-  const rail = fade([d.rect('Relation depth gauge rail', gx - 0.004, top, 0.008, height, 0.004,
-    mix(bg, '#ffffff', 0.3), accent, 0.002)], 0.55);
-  const ticks: VectorPath[] = [];
-  for (let i = 0; i <= 6; i++) {
-    const ty = top + (i * height) / 6;
-    ticks.push(d.line(`Relation depth gauge tick ${i}`,
-      [[gx - 0.018, ty], [gx - 0.006, ty]], accent, 0.003));
-  }
-  const p = rel.depthMetres !== null
-    ? Math.min(0.96, Math.max(0.06, Math.log10(rel.depthMetres + 1) / Math.log10(11000)))
-    : 0.55;
-  const my = top + p * height;
-  const marker = d.poly('Relation depth gauge marker',
-    [[gx - 0.032, my - 0.016], [gx - 0.008, my], [gx - 0.032, my + 0.016]], accent);
-  return [...rail, ...fade(ticks, 0.5), ...fade([marker], 0.85)];
-}
-
+/**
+ * Physical staging only (owner 2026-12-23): the surface the hero sits
+ * under, the ground it stands over, the container it is inside.
+ * Order/scale/placement of the two objects states scale, compare,
+ * becomes, causes and moves — no arrows, gauges, dividers, baselines
+ * or scale bars are drawn; those read as diagram clutter, and a depth
+ * number is stated by the caption + darkening place, not a ruler.
+ */
 function relationArt(
   d: D, rel: Relation, bg: string, accent: string,
-  opts: { containerObject?: boolean; earthBelow?: boolean; hasSecondary?: boolean } = {},
+  opts: { containerObject?: boolean; earthBelow?: boolean; hasSecondary?: boolean; medium?: boolean } = {},
 ): RelationArt {
   const back: VectorPath[] = [];
   const front: VectorPath[] = [];
-  const lineColor = accent;
+  void accent; void opts.hasSecondary;
   if (rel.kind === 'depth' || rel.kind === 'under') {
     const y = 0.3;
-    back.push(d.poly('Relation surface field', [[-0.05, -0.05], [1.05, -0.05], [1.05, y], [-0.05, y]],
-      mix(bg, '#ffffff', 0.16)));
-    [0.1, 0.2, 0.32].forEach((amt, i) => {
-      const y0 = y + i * 0.24;
-      back.push(d.poly(`Relation depth field ${i + 1}`,
-        [[-0.05, y0], [1.05, y0], [1.05, Math.min(1.05, y0 + 0.26)], [-0.05, Math.min(1.05, y0 + 0.26)]],
-        mix(bg, '#000000', amt)));
-    });
-    const pts: [number, number][] = [];
-    for (let i = 0; i <= 24; i++) {
-      pts.push([i / 24, y + (rel.medium ? Math.sin(i * 1.7) * 0.008 : 0)]);
-    }
-    front.push(d.line(rel.medium ? 'Relation waterline' : 'Relation ground line', pts, lineColor, 0.007));
-    front.push(...depthGauge(d, rel, bg, accent));
-  } else if (rel.kind === 'above') {
-    if (!opts.earthBelow) {
-      back.push(d.poly('Relation ground field', [[-0.05, 0.66], [1.05, 0.66], [1.05, 1.05], [-0.05, 1.05]],
-        mix(bg, '#000000', 0.16)));
-      front.push(d.line('Relation horizon line', [[0, 0.66], [1, 0.66]], lineColor, 0.006));
+    if (rel.medium || (opts.medium && (rel.depthMetres === null || rel.depthMetres < 200))) {
+      // Lit water above the surface line, deepening below it: the
+      // hero is visibly UNDER a real surface, not under a rule.
+      back.push({
+        ...d.poly('Relation surface field', [[-0.05, -0.05], [1.05, -0.05], [1.05, y], [-0.05, y]],
+          mix(bg, '#bfe3f5', 0.42)),
+        gradient: {
+          kind: 'linear' as const, angle: 90,
+          stops: [
+            { offset: 0, color: mix(bg, '#dff2fb', 0.62) },
+            { offset: 1, color: mix(bg, '#7fc4de', 0.4) },
+          ],
+        },
+      });
+      const wave: [number, number][] = [];
+      for (let i = 0; i <= 28; i++) {
+        wave.push([-0.02 + (i / 28) * 1.04, y + Math.sin(i * 1.45) * 0.009]);
+      }
+      wave.push([1.02, y + 0.035], [-0.02, y + 0.035]);
+      front.push(...fade([d.poly('Relation waterline surface band', wave,
+        mix(bg, '#ffffff', 0.55))], 0.85));
+      // Depth darkening: two translucent veils, deeper = darker.
+      const p = rel.depthMetres !== null
+        ? Math.min(1, Math.log10(rel.depthMetres + 1) / Math.log10(11000)) : 0.55;
+      back.push(...fade([d.poly('Relation depth veil',
+        [[-0.05, y], [1.05, y], [1.05, 1.05], [-0.05, 1.05]], '#04121e')], 0.08 + p * 0.3));
+    } else if (opts.medium) {
+      // Deep water: no surface in frame, only darkening with depth.
+      const p = rel.depthMetres !== null
+        ? Math.min(1, Math.log10(rel.depthMetres + 1) / Math.log10(11000)) : 0.55;
+      back.push(...fade([d.poly('Relation depth veil',
+        [[-0.05, -0.05], [1.05, -0.05], [1.05, 1.05], [-0.05, 1.05]], '#04121e')], 0.08 + p * 0.3));
     } else {
-      // Earth itself is the lower side; only a quiet horizon cue behind it.
-      front.push(...fade([d.line('Relation horizon line', [[0.04, 0.68], [0.96, 0.68]], lineColor, 0.004)], 0.45));
+      back.push(d.poly('Relation earth field', [[-0.05, -0.05], [1.05, -0.05], [1.05, y], [-0.05, y]],
+        mix(bg, '#ffffff', 0.2)));
+      front.push(d.poly('Relation ground surface band',
+        [[-0.05, y - 0.012], [1.05, y - 0.012], [1.05, y + 0.03], [-0.05, y + 0.03]],
+        mix(bg, '#000000', 0.35)));
     }
-    front.push(...fade([
-      d.line('Relation height line', [[0.93, 0.68], [0.93, 0.2]], accent, 0.0035),
-      d.poly('Relation height arrow', [[0.915, 0.22], [0.93, 0.17], [0.945, 0.22]], accent),
-    ], 0.6));
-  } else if (rel.kind === 'scale' || rel.kind === 'compare') {
-    front.push(...fade([d.rect('Relation split divider', 0.496, 0.1, 0.008, 0.76, 0.004,
-      mix(bg, '#ffffff', 0.35))], 0.6));
-    front.push(...fade([d.line('Relation common baseline', [[0.04, 0.9], [0.96, 0.9]], lineColor, 0.005)], 0.7));
-    if (opts.hasSecondary !== false) {
-      // Hero is the left side (caption order), secondary the right.
-      const smallH = 0.2, bigH = 0.42;
-      const heroH = rel.heroSmaller ? smallH : bigH;
-      const secH = rel.heroSmaller ? bigH : smallH;
-      front.push(...fade([
-        d.rect('Relation scale bar hero', 0.045, 0.9 - heroH, 0.016, heroH, 0.006, accent),
-        d.rect('Relation scale bar secondary', 0.94, 0.9 - secH, 0.016, secH, 0.006, accent),
-      ], 0.55));
-    }
-  } else if (rel.kind === 'becomes' || rel.kind === 'causes') {
-    if (opts.hasSecondary !== false) {
-      const pts: [number, number][] = [[0.42, 0.52], [0.47, 0.47], [0.52, 0.47], [0.55, 0.5]];
-      front.push(...fade([
-        d.line(rel.kind === 'becomes' ? 'Relation becomes arrow' : 'Relation causes arrow',
-          pts, accent, 0.009),
-        d.poly('Relation arrow head', [[0.545, 0.45], [0.6, 0.5], [0.545, 0.55]], accent),
-      ], 0.85));
-    }
-    front.push(...fade([d.line('Relation common baseline', [[0.04, 0.9], [0.96, 0.9]], lineColor, 0.004)], 0.6));
-  } else if (rel.kind === 'contains') {
-    if (!opts.containerObject) {
-      // No real container object named: the outline is the container.
-      back.push(d.rect('Relation container field', 0.17, 0.15, 0.66, 0.74, 0.04,
-        mix(bg, '#ffffff', 0.12)));
-      front.push(d.rect('Relation container outline', 0.17, 0.15, 0.66, 0.74, 0.04,
-        'none', accent, 0.008));
-      front.push(...fade([d.rect('Relation container rim', 0.14, 0.1, 0.72, 0.05, 0.025, accent)], 0.8));
-    }
-    // With a drawn box/crate the box itself is the container — an
-    // outline over it (and over the background) is a duplicate.
-  } else if (rel.kind === 'moves') {
-    const pts: [number, number][] = [];
-    for (let i = 0; i <= 16; i++) {
-      const t = i / 16;
-      pts.push([0.2 + t * 0.52, 0.72 - t * 0.34 - Math.sin(t * Math.PI) * 0.08]);
-    }
-    front.push(...fade([{
-      ...d.line('Relation motion path', pts, accent, 0.007),
-      strokeStyle: { dash: [18, 12], cap: 'round' as const },
-    }], 0.8));
-    front.push(...fade([
-      d.poly('Relation motion arrow head', [[0.705, 0.325], [0.76, 0.37], [0.69, 0.41]], accent),
-      d.ellipse('Relation motion start marker', 0.2, 0.72, 0.016, 0.016, accent),
-    ], 0.85));
-    if (rel.depthMetres !== null && rel.depthMetres >= 100) {
-      front.push(...depthGauge(d, rel, bg, accent));
-    }
+  } else if (rel.kind === 'above' && !opts.earthBelow) {
+    back.push(d.poly('Relation ground field',
+      [[-0.05, 0.7], [0.3, 0.66], [0.65, 0.7], [1.05, 0.66], [1.05, 1.05], [-0.05, 1.05]],
+      mix(bg, '#000000', 0.28)));
+  } else if (rel.kind === 'contains' && !opts.containerObject) {
+    back.push(d.rect('Relation container field', 0.17, 0.15, 0.66, 0.74, 0.04,
+      mix(bg, '#ffffff', 0.12)));
+    front.push(d.rect('Relation container outline', 0.17, 0.15, 0.66, 0.74, 0.04,
+      'none', mix(bg, '#000000', 0.45), 0.008));
+    front.push(...fade([d.rect('Relation container rim', 0.14, 0.1, 0.72, 0.05, 0.025,
+      mix(bg, '#000000', 0.3))], 0.8));
   }
   return { back, front };
 }
@@ -599,7 +836,7 @@ function relationArt(
 export function cleanComposition(
   comp: Composition, caption: string, landscape: boolean, sceneIndex = 0,
   backgroundMode?: 'clean' | 'place', directionText = '',
-  proposition?: Proposition,
+  proposition?: Proposition, style?: SceneStyle,
 ): Composition {
   const d = new D(landscape);
   const bg = comp.background;
@@ -609,7 +846,7 @@ export function cleanComposition(
   const layers = comp.layers.map(l => ({ ...l, paths: cleanPaths(l.paths) }))
     .filter(l => l.paths.length > 0);
   if (!layers.length) {
-    return { ...comp, layers: [L('Place background', placeField(d, bg), 'fade', 0)] };
+    return { ...comp, layers: [L('Place background', placeEnvironment(d, bg, inferPlaceKind(caption, bg), (style?.scriptSeed ?? sceneIndex) + sceneIndex * 13, null, style).back, 'fade', 0)] };
   }
 
   const byName = (rx: RegExp) => layers.find(l => rx.test(l.name));
@@ -743,7 +980,7 @@ export function cleanComposition(
     frontPaths.splice(0, frontPaths.length);
   }
 
-  const accent = luminance(bg) > 0.32 ? '#176b6b' : '#e8a13a';
+  const accent = style?.detail.accent ?? (luminance(bg) > 0.32 ? '#176b6b' : '#e8a13a');
 
   // Secondary only when the proposition/caption needs it: a director
   // secondary, a caption-named second object, the general engine's
@@ -758,7 +995,7 @@ export function cleanComposition(
     // secondary too: keep only when the caption names them.
     const text = `${caption} ${directionText}`;
     heroPaths = heroPaths.filter(p =>
-      !(/\bfish\b/i.test(p.name) && !/\b(fish|snailfish|whale|shark|dolphin)\b/i.test(text))
+      !((/distant fish|fish beside|companion fish/i.test(p.name)) && !/\b(fish|snailfish|whale|shark|dolphin)\b/i.test(text))
       && !(/submersible/i.test(p.name) && !/\b(submersible|submarine)\b/i.test(text)));
   }
   const drawnSecondary = rel
@@ -779,9 +1016,23 @@ export function cleanComposition(
         || objectNamed(s.name, caption, directionText)).slice(0, 1)
       : support;
   const supportPaths: VectorPath[] = supportKept
-    .flatMap(s => capPaths(enrich(separate(capPaths(s.paths, 26), bg), bg, 0.5), 32));
+    .flatMap(s => capPaths(enrich(separate(capPaths(s.paths, 26), bg), bg, 0.5, style), 32));
   const supportFinal = rel ? fade(supportPaths, 0.75) : supportPaths;
+  const placeText = `${caption} ${directionText} ${heroLayer.name} `
+    + `${captionHeroKey ?? ''} ${captionSecondaryKey ?? ''} `
+    + layers.map(l => l.name).join(' ');
+  let placeKind = inferPlaceKind(placeText, bg);
+  if (captionHeroKey && captionSecondaryKey) {
+    const keys = [captionHeroKey, captionSecondaryKey];
+    placeKind = keys.some(k => ['smartphone', 'computer', 'box', 'money-coins'].includes(k))
+      ? 'interior'
+      : keys.some(k => ['satellite', 'earth', 'mars'].includes(k)) ? 'space'
+      : keys.includes('ocean-floor') ? 'deepwater'
+      : keys.some(k => ['storm-rain', 'river-flood', 'village-home'].includes(k)) ? 'field'
+      : 'field';
+  }
   const art = rel ? relationArt(d, rel, bg, accent, {
+    medium: placeKind === 'deepwater' || placeKind === 'water',
     containerObject: captionSecondaryKey === 'box',
     earthBelow: captionSecondaryKey === 'earth',
     hasSecondary: Boolean(secondaryPaths),
@@ -789,8 +1040,8 @@ export function cleanComposition(
 
   if (rel) {
     const boxes = {
-      depth: { hero: { x0: 0.06, y0: 0.34, x1: 0.86, y1: 0.9 }, sec: { x0: 0.6, y0: 0.04, x1: 0.88, y1: 0.28 } },
-      under: { hero: { x0: 0.06, y0: 0.34, x1: 0.86, y1: 0.9 }, sec: { x0: 0.6, y0: 0.04, x1: 0.88, y1: 0.28 } },
+      depth: { hero: { x0: 0.02, y0: 0.3, x1: 0.94, y1: 0.97 }, sec: { x0: 0.6, y0: 0.04, x1: 0.88, y1: 0.28 } },
+      under: { hero: { x0: 0.02, y0: 0.3, x1: 0.94, y1: 0.97 }, sec: { x0: 0.6, y0: 0.04, x1: 0.88, y1: 0.28 } },
       above: { hero: { x0: 0.16, y0: 0.04, x1: 0.84, y1: 0.56 }, sec: { x0: 0.3, y0: 0.68, x1: 0.7, y1: 0.95 } },
       // Caption order left to right: subject/hero left, secondary right.
       scale: { hero: { x0: 0.1, y0: 0.16, x1: 0.46, y1: 0.88 }, sec: { x0: 0.54, y0: 0.16, x1: 0.9, y1: 0.88 } },
@@ -805,7 +1056,7 @@ export function cleanComposition(
         boxes.hero = { x0: 0.16, y0: 0.52, x1: 0.4, y1: 0.88 };
         boxes.sec = { x0: 0.5, y0: 0.12, x1: 0.94, y1: 0.88 };
       } else if (rel.kind === 'compare') {
-        boxes.sec = { x0: 0.56, y0: 0.3, x1: 0.9, y1: 0.88 };
+        boxes.sec = { x0: 0.52, y0: 0.18, x1: 0.96, y1: 0.92 };
       }
     }
     if (rel.kind === 'contains' && captionSecondaryKey === 'box') {
@@ -831,10 +1082,22 @@ export function cleanComposition(
       // other side (waterline/gauge, horizon, container), and the hero
       // takes the frame. Never a synthesized person, never a hero copy.
       if (rel.kind !== 'above' && rel.kind !== 'contains') {
-        boxes.hero = { ...boxes.hero, x0: 0.08, x1: rel.kind === 'depth' || rel.kind === 'under' ? 0.88 : 0.92 };
+        boxes.hero = { ...boxes.hero, x0: rel.kind === 'depth' || rel.kind === 'under' ? 0.02 : 0.08, x1: rel.kind === 'depth' || rel.kind === 'under' ? 0.94 : 0.92 };
       }
     }
-    heroPaths = placeInBox(heroPaths, frame, boxes.hero);
+    if ((rel.kind === 'depth' || rel.kind === 'under') && !rel.medium) {
+      boxes.hero = { ...boxes.hero, y0: 0.08 };
+    }
+    heroPaths = placeInBox(heroPaths, frame, boxes.hero,
+      rel.kind === 'depth' || rel.kind === 'under' ? 1.32 : 1.12);
+    if (rel.kind === 'moves' && /\b(mountain|peak|hill|summit)\b/i.test(caption)) {
+      const hb2 = bboxOf(heroPaths);
+      const fh2 = frame.y1 - frame.y0;
+      if (hb2 && (hb2.y1 - frame.y0) / fh2 < 0.86) {
+        heroPaths = transform(heroPaths, 1, 0,
+          (0.92 - (hb2.y1 - frame.y0) / fh2) * fh2, (hb2.x0 + hb2.x1) / 2, hb2.y1);
+      }
+    }
     if ((rel.kind === 'depth' || rel.kind === 'under') && secondaryPaths) {
       // A named secondary travels down with the stated depth.
       const p = rel.depthMetres !== null
@@ -849,6 +1112,13 @@ export function cleanComposition(
     // small hero about its base centre; never shrink the scene to it.
     const hb = bboxOf(heroPaths);
     const fw = frame.x1 - frame.x0, fh = frame.y1 - frame.y0;
+    if (hb && (hb.y1 - frame.y0) / fh < 0.76
+      && !/space|deepwater|water/.test(placeKind)) {
+      // A hero floating in the sky (mountain triangles over the
+      // place range) is grounded onto the place ground.
+      const dy = (0.9 - (hb.y1 - frame.y0) / fh) * fh;
+      heroPaths = transform(heroPaths, 1, 0, dy, (hb.x0 + hb.x1) / 2, hb.y1);
+    }
     if (hb && (hb.x1 - hb.x0) < fw * 0.34 && (hb.y1 - hb.y0) < fh * 0.42) {
       const s = Math.min(1.7, Math.max(fw * 0.42 / Math.max(1, hb.x1 - hb.x0),
         fh * 0.52 / Math.max(1, hb.y1 - hb.y0)));
@@ -856,22 +1126,34 @@ export function cleanComposition(
     }
   }
 
-  heroPaths = enrich(heroPaths, bg, 1);
-  if (secondaryPaths) secondaryPaths = enrich(secondaryPaths, bg, 0.65);
+  heroPaths = enrich(heroPaths, bg, 1, style);
+  if (secondaryPaths) secondaryPaths = enrich(secondaryPaths, bg, 0.65, style);
   const heroBox = bboxOf(heroPaths);
+
+  // Layered place for THIS sentence's world (owner 2026-12-23): far
+  // silhouette plane, textured midground, foreground framing — the
+  // engine's own place paths join it, quieted less than before so
+  // the place actually reads instead of washing into the field.
+  const place = placeEnvironment(d, bg, placeKind,
+    (style?.scriptSeed ?? caption.length) + sceneIndex * 13,
+    rel?.depthMetres ?? null, style);
 
   const out: Layer[] = [
     L('Place background', capPaths([
-      ...placeField(d, bg, caption.length + sceneIndex * 7),
+      ...place.back,
       ...art.back,
-      ...quiet(capPaths(backPaths, 26), bg, 0.52),
-    ], 40), 'fade', 0),
+      ...quiet(capPaths(backPaths.filter(p => !/\b(sky|sun|cloud|hills|far tree|birds|mountains?|shelf|shelves|hanging)\b/i.test(p.name )), 18), bg, 0.45),
+    ], 130), 'fade', 0),
     L('Midground context', capPaths([
-      ...quiet(capPaths(midPaths, 14), bg, 0.5),
+      ...place.mid,
+      ...quiet(capPaths(placeKind === 'interior'
+        ? midPaths.filter(p => !/crop|stalk|furrow|paddy|haystack|shelf|hanging|pan rail/i.test(p.name)
+            || new RegExp(p.name.split(' ')[0], 'i').test(caption))
+        : midPaths, 14), bg, 0.52),
       ...(secondaryPaths ?? []),
       ...supportFinal,
-      ...(heroBox ? groundShadow(d, frame, heroBox, bg) : []),
-    ], 90), 'slide-up', 0.1),
+      ...(heroBox && placeKind !== 'deepwater' && placeKind !== 'space' ? groundShadow(d, frame, heroBox, bg) : []),
+    ], 120), 'slide-up', 0.1),
     {
       name: heroLayer.name, paths: capPaths(heroPaths, 100),
       animation: heroLayer.animation === 'bounce-in' ? 'zoom-in' : heroLayer.animation,
@@ -879,11 +1161,11 @@ export function cleanComposition(
       ...(heroLayer.loop === 'heartbeat' ? { loop: heroLayer.loop } : {}),
     },
   ];
-  const fg = capPaths(quiet(frontPaths, bg, 0.24), 30);
+  const fg = capPaths([...place.front, ...quiet(frontPaths, bg, 0.14)], 60);
   if (fg.length) out.push(L('Foreground depth', fg, 'slide-up', 0.26));
   const relationPaths = [...art.front];
   if (intention) {
-    relationPaths.push(...intention.paths.filter(p => /triangle|bar|dot|ring|slash/i.test(p.name)));
+    relationPaths.push(...intention.paths.filter(p => /slash/i.test(p.name)));
   }
   if (relationPaths.length) {
     out.push(L(relationLayer?.name
@@ -904,6 +1186,15 @@ export function mutedTestQc(caption: string, comp: Composition): { pass: boolean
   if (/darkness|vignette|light ray|pattern|composed setting|abstract/i.test(names)) {
     issues.push('pattern/generic shape present');
   }
+  // Diagram clutter is a failure, not an explanation (owner 2026-12-23).
+  if (/\b(gauge|ruler|scale bar|split divider|common baseline|motion path|height line)\b/i.test(names)
+    || /(?<!growth |fall |send )\barrow\b/i.test(names)) {
+    issues.push('stray diagram mark (arrow/gauge/line) present');
+  }
+  const placePaths = comp.layers
+    .filter(l => /place background|midground|foreground/i.test(l.name))
+    .reduce((n, l) => n + l.paths.length, 0);
+  if (placePaths < 14) issues.push(`place too sparse (${placePaths} place paths)`);
   const layerNames = comp.layers.map(l => l.name);
   if (!layerNames.some(n => /place background/i.test(n))) issues.push('no place background layer');
   if (!layerNames.some(n => /midground/i.test(n))) issues.push('no midground depth layer');
@@ -933,15 +1224,17 @@ export function mutedTestQc(caption: string, comp: Composition): { pass: boolean
   if (/submersible/i.test(names) && !/\b(submersible|submarine)\b/i.test(caption)) {
     issues.push('unnamed submersible secondary present');
   }
-  if (rel) {
-    if (!layerNames.some(n => /^relation/i.test(n))
-      && !/Caption secondary Box/.test(names)) {
-      issues.push(`relation "${rel.kind}" stated but no relation visual`);
+  // Physical relations need their physical other side (surface above,
+  // ground below, container around). Order/scale relations are stated
+  // by the two objects themselves — no diagram mark is required.
+  if (rel && (rel.kind === 'depth' || rel.kind === 'under')) {
+    if (!/relation (waterline|surface field|ground surface|earth field)/i.test(names)) {
+      issues.push(`relation "${rel.kind}" stated but no surface/ground staging`);
     }
-    if (!/relation (waterline|ground line|depth gauge|split|scale bar|becomes|causes|container|motion|horizon)/i.test(names)
-      && !/Caption secondary Box/.test(names)) {
-      issues.push(`relation "${rel.kind}" visual missing from paths`);
-    }
+  }
+  if (rel && rel.kind === 'contains'
+    && !/relation container|Caption secondary Box/i.test(names)) {
+    issues.push('contains stated but no container drawn');
   }
   return { pass: issues.length === 0, issues };
 }

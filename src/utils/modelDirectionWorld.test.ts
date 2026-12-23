@@ -42,8 +42,8 @@ test('her exact sea captions are one underwater world, darkening, no beige/worke
     // Rich layered scene (owner 2026-12-23): quiet place background +
     // midground depth + multiple logical objects, no scatter. Clean
     // never meant an empty single-colour field with one object.
-    assert.match(names, /Clean background field/, `place field scene ${i}`);
-    assert.match(names, /Far depth plane/, `depth plane scene ${i}`);
+    assert.match(names, /Place light field/, `place field scene ${i}`);
+    assert.match(names, /Place (far|midground|distant|nebula)/, `depth plane scene ${i}`);
     assert.doesNotMatch(names, /Bubble|Marine snow|Caustic|Ambient/i, `no scatter scene ${i}`);
   });
   // Everest + Titanic focus present

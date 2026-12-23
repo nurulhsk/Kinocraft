@@ -122,7 +122,7 @@ const TOPIC_RULES: [StyleId, RegExp, number][] = [
   ['archival-sepia', /\b(centuries|century|ancient|history|historical|king|queen|empire|dynasty|ruins|monument|heritage|independence|years ago|old times|past|war|battle|soldiers?|freedom struggle)\b/gi, 3],
   ['cosmic-dark', /\b(rocket|space|planet|mars|moon|stars?|galaxy|universe|satellite|orbit|astronaut|telescope|scientists?|laboratory|microscope|bacteria|virus|dna|gene|robot|artificial intelligence|algorithm)\b/gi, 3],
   ['editorial-modern', /\b(money|salary|bank|market|price|prices|business|company|corporation|economy|investment|savings?|debt|loan|rent|budget|income|profit|stock|shares|subscription|charges|fees|groceries|spending|account)\b/gi, 3],
-  ['natural-green', /\b(climate|forest|river|ocean|sea|rain|flood|monsoon|mangrove|farm|farmer|crop|field|harvest|tree|trees|nature|environment|earth|soil|seed|drought|storm|coast|village pond)\b/gi, 3],
+  ['natural-green', /\b(climate|forest|river|ocean|sea|rain|flood|monsoon|mangrove|farm|farmer|crop|field|harvest|tree|trees|nature|environment|earth|soil|seed|drought|storm|coast|village pond|garden|butterfly|caterpillar|flower|flowers|leaf|leaves|bee|bees)\b/gi, 3],
   ['folk-earthy', /\b(village|villagers?|goat|cow|buffalo|hut|courtyard|pond|ghat|tubewell|clay|earthen|bamboo|paddy|granary|embankment|farmer|harvest|rice field|wet field)\b/gi, 4],
   ['urban-neon', /\b(phone|smartphone|social media|instagram|youtube|app|apps|screen|feed|video|videos|city|metro|traffic|neon|night life|creators?|outrage|clips)\b/gi, 3],
   ['clinical-soft', /\b(hospital|doctor|patient|medicine|vaccine|disease|illness|treatment|surgery|clinic|nurse|health|medical)\b/gi, 3],

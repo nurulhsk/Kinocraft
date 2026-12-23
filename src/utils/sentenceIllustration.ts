@@ -10,6 +10,7 @@ import {
 } from './typographicStyle';
 import type { CameraMotion } from './cameraMotion';
 import { cleanComposition } from './cleanComposition';
+import { styleForScript, styleForScene } from './sentenceStyle';
 export { analyzeIntention };
 export { analyzeWorld, qcWorldJourney } from './sentenceWorld';
 export { analyzeStoryMotion } from './storyMotion';
@@ -1647,7 +1648,16 @@ export function sentenceIllustrationElements(
   // colour field; background illustration only when place is meaning.
   composition = cleanComposition(composition, caption, landscape, ctx.index ?? sceneIndex, ctx.direction?.engines?.vector?.background,
     ctx.direction ? `${ctx.direction.subject} ${ctx.direction.setting} ${ctx.direction.intention} ${ctx.direction.engines?.vector?.draw ?? ''}` : '',
-    ctx.direction ? { action: ctx.direction.action, secondary: ctx.direction.secondary, relation: ctx.direction.relation } : undefined);
+    ctx.direction ? { action: ctx.direction.action, secondary: ctx.direction.secondary, relation: ctx.direction.relation } : undefined,
+    // Style emerges from the whole script (topic/tone/era/place/
+    // emotion), bent per scene by intention — never a house template.
+    (() => {
+      const profile = styleForScene(styleForScript(captions), intention.intention);
+      let seed = 0;
+      const whole = captions.join(' ');
+      for (let i = 0; i < whole.length; i++) seed = (seed * 31 + whole.charCodeAt(i)) % 100000;
+      return { ...profile, scriptSeed: seed };
+    })());
   const layerCount = Math.max(1, composition.layers.length - 1);
   const elements: CanvasElement[] = composition.layers.map((layer, i) => {
     const depth = i / layerCount;

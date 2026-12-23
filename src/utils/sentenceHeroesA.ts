@@ -86,7 +86,7 @@ const moneyCoins: HeroFn = (d, cx, baseY, h, variant) => {
   stack(-0.24, 3, 'Left stack');
   if (v === 0) {
     stack(0.25, 2, 'Right stack');
-    o.push(f.spark('Coin sparkle', 0.38, 0.52, 0.05, '#ffd970'), f.spark('Coin sparkle small', -0.4, 0.86, 0.04, '#ffd970'));
+    o.push(f.circ('Loose coin', 0.42, 0.06, 0.07, '#f2b63c'), f.circ('Loose coin ring', 0.42, 0.06, 0.045, 'none', '#c98a1e', 0.01));
   } else if (v === 1) {
     // Money bag, front right, instead of the second stack.
     o.push(

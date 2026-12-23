@@ -931,8 +931,8 @@ const stormRain: HeroFn = (d, cx, baseY, h, variant) => {
   }
   // Cloud, slanted rain, lightning bolt and a puddle.
   rain(7, 0.54, 0.3);
-  p.push(k.poly('Lightning bolt', [[0.16, 0.62], [-0.08, 0.3], [0.06, 0.3], [-0.14, 0.04], [0.3, 0.38], [0.14, 0.38], [0.34, 0.62]], '#f4c95d'));
-  p.push(k.poly('Lightning shade', [[0.16, 0.62], [0.06, 0.3], [0.14, 0.38], [0.34, 0.62]], '#e8a13a'));
+  p.push(k.poly('Lightning bolt', [[0.2, 0.6], [0.02, 0.36], [0.12, 0.36], [0.0, 0.16], [0.28, 0.42], [0.16, 0.42], [0.3, 0.6]], '#f4c95d'));
+  p.push(k.poly('Lightning shade', [[0.2, 0.6], [0.12, 0.36], [0.16, 0.42], [0.3, 0.6]], '#e8a13a'));
   p.push(k.ell('Storm puddle', -0.3, 0.05, 0.52, 0.07, '#7fc4d8'));
   p.push(k.ell('Puddle ripple', -0.3, 0.05, 0.3, 0.04, 'none', '#dff2f7', 0.016));
   p.push(k.line('Wind gust', [[-0.9, 0.78], [-0.62, 0.84], [-0.44, 0.78]], '#b8c4cc', 0.03));
@@ -1188,8 +1188,9 @@ const riverFlood: HeroFn = (d, cx, baseY, h) => {
   // edge, current lines and ripples around the hut walls.
   p.push(k.poly('River flood water', [[-0.82, 0.4], [-0.45, 0.46], [-0.1, 0.41], [0.25, 0.47], [0.55, 0.42], [0.82, 0.45], [0.82, 0.0], [-0.82, 0.0]], '#2a7db5'));
   p.push(k.poly('River flood water light', [[-0.82, 0.4], [-0.45, 0.46], [-0.1, 0.41], [0.25, 0.47], [0.55, 0.42], [0.82, 0.45], [0.82, 0.32], [0.3, 0.3], [-0.35, 0.31], [-0.82, 0.29]], '#57a8d4'));
-  p.push(k.line('River flood current one', [[-0.68, 0.22], [-0.35, 0.26], [0.0, 0.22]], '#bfe6f2', 0.03));
-  p.push(k.line('River flood current two', [[0.12, 0.13], [0.42, 0.17], [0.7, 0.13]], '#bfe6f2', 0.03));
+  p.push(k.line('River flood current one', [[-0.68, 0.22], [-0.35, 0.25], [0.0, 0.22]], '#8fc8e0', 0.016));
+  p.push(k.line('River flood current two', [[0.12, 0.13], [0.42, 0.16], [0.7, 0.13]], '#8fc8e0', 0.016));
+  p.push(k.poly('River flood water deep band', [[-0.82, 0.16], [0.82, 0.18], [0.82, 0.0], [-0.82, 0.0]], '#1f6396'));
   p.push(k.ell('Flood ripple hut left', -0.4, 0.42, 0.26, 0.035, 'none', '#dff2f7', 0.018));
   p.push(k.ell('Flood ripple hut right', 0.3, 0.44, 0.3, 0.04, 'none', '#dff2f7', 0.018));
   p.push(k.ell('Flood ripple tree', 0.71, 0.4, 0.12, 0.025, 'none', '#dff2f7', 0.015));
@@ -1252,34 +1253,62 @@ const earthHero: HeroFn = (d, cx, baseY, h) => {
 
 const marsHero: HeroFn = (d, cx, baseY, h) => {
   const k = kit(d, cx, baseY, h);
-  const p = planetDisc(k, 'Mars', '#d96a3d', '#b5502a', '#c25530', '#a84a28', true);
+  const p = planetDisc(k, 'Mars', '#d96a3d', '#8a3d28', '#c25530', '#a84a28', false);
   p.push(k.circ('Mars crater rim', -0.18, 0.62, 0.09, '#a84a28'));
   p.push(k.circ('Mars crater', -0.18, 0.62, 0.06, '#8f3d20'));
   p.push(k.circ('Mars crater small', 0.2, 0.38, 0.055, '#a84a28'));
+  p.push(k.circ('Mars crater floor small', 0.2, 0.38, 0.034, '#7d341e'));
   return p;
 };
 
 const oceanFloor: HeroFn = (d, cx, baseY, h) => {
   const k = kit(d, cx, baseY, h);
   const p: VectorPath[] = [];
-  // The unmapped side: dark water, a seabed trench, rocks and a fish,
-  // inside a dashed survey border that was never filled in.
-  p.push(k.poly('Ocean floor water', [[-0.7, 0.98], [0.7, 0.98], [0.7, 0.02], [-0.7, 0.02]], '#12455e'));
-  p.push(k.blob('Ocean floor seabed', [[-0.7, 0.34], [-0.4, 0.44], [-0.12, 0.24], [0.14, 0.18], [0.42, 0.36], [0.7, 0.42], [0.7, 0.02], [-0.7, 0.02]], '#c9b183'));
-  p.push(k.blob('Ocean floor trench shade', [[-0.12, 0.24], [0.14, 0.18], [0.42, 0.36], [0.34, 0.06], [-0.02, 0.04]], '#a98f5f'));
-  p.push(k.poly('Ocean floor rock left', [[-0.6, 0.36], [-0.46, 0.56], [-0.3, 0.4], [-0.36, 0.28]], '#5d6c7a'));
-  p.push(k.poly('Ocean floor rock right', [[0.42, 0.36], [0.56, 0.52], [0.68, 0.36], [0.6, 0.24]], '#4c5a66'));
-  p.push(k.blob('Ocean floor fish body', [[-0.3, 0.7], [-0.02, 0.82], [0.26, 0.75], [0.34, 0.65], [0.08, 0.55], [-0.22, 0.57]], '#e8833d'));
-  p.push(k.poly('Ocean floor fish tail', [[-0.3, 0.7], [-0.52, 0.84], [-0.5, 0.56]], '#c96a2e'));
-  p.push(k.circ('Ocean floor fish eye', 0.2, 0.7, 0.035, '#263238'));
-  const dash = (name: string, a: UV, b: UV) => {
-    const path = k.line(name, [a, b], '#ffffff', 0.022);
-    p.push({ ...path, strokeStyle: { dash: [14, 10], cap: 'round' as const } });
+  // The unseen side: dark water over a sediment plain with rock
+  // outcrops and one pale fish — no survey border, no diagram.
+  p.push(k.blob('Ocean floor water', [[-0.72, 0.86], [-0.4, 1.0], [0.1, 0.96], [0.55, 1.0], [0.72, 0.8], [0.66, 0.3], [0.72, 0.0], [-0.72, 0.0], [-0.66, 0.4]], '#0d3247'));
+  p.push(k.blob('Ocean floor seabed', [[-0.72, 0.3], [-0.42, 0.42], [-0.12, 0.26], [0.16, 0.2], [0.44, 0.36], [0.72, 0.4], [0.72, 0.0], [-0.72, 0.0]], '#8a7a5c'));
+  p.push(k.blob('Ocean floor trench shade', [[-0.12, 0.26], [0.16, 0.2], [0.44, 0.36], [0.34, 0.04], [-0.02, 0.02]], '#6e6046'));
+  p.push(k.poly('Ocean floor rock left', [[-0.62, 0.34], [-0.48, 0.58], [-0.34, 0.44], [-0.38, 0.28]], '#4c5a66'));
+  p.push(k.poly('Ocean floor rock left facet', [[-0.48, 0.58], [-0.34, 0.44], [-0.38, 0.28], [-0.46, 0.34]], '#3a4652'));
+  p.push(k.poly('Ocean floor rock right', [[0.42, 0.34], [0.56, 0.54], [0.7, 0.36], [0.6, 0.22]], '#443c2e'));
+  p.push(k.poly('Ocean floor rock right facet', [[0.56, 0.54], [0.7, 0.36], [0.6, 0.22], [0.52, 0.3]], '#352e22'));
+  for (let i = 0; i < 4; i++) {
+    const u = -0.5 + i * 0.32;
+    p.push(k.line(`Ocean floor sediment ripple ${i}`, [[u, 0.16 + (i % 2) * 0.05], [u + 0.1, 0.19 + (i % 2) * 0.05], [u + 0.2, 0.16 + (i % 2) * 0.05]], '#a8946e', 0.014));
+  }
+  p.push(k.poly('Ocean floor fish tail', [[-0.28, 0.68], [-0.5, 0.82], [-0.46, 0.68], [-0.5, 0.54]], '#8a7a5c'));
+  p.push(k.blob('Ocean floor fish body', [[-0.3, 0.68], [-0.04, 0.8], [0.24, 0.74], [0.36, 0.64], [0.1, 0.54], [-0.2, 0.56]], '#b8a27a'));
+  p.push(k.poly('Ocean floor fish dorsal fin', [[-0.05, 0.78], [0.05, 0.88], [0.14, 0.76]], '#96835e'));
+  p.push(k.line('Ocean floor fish gill', [[0.18, 0.76], [0.14, 0.66], [0.18, 0.57]], '#8a7a5c', 0.014));
+  p.push(k.circ('Ocean floor fish eye', 0.26, 0.68, 0.028, '#1c1810'));
+  return p;
+};
+
+
+const camelHero: HeroFn = (d, cx, baseY, h) => {
+  const k = kit(d, cx, baseY, h);
+  const p: VectorPath[] = [];
+  const one = (u: number, s: number, name: string, load: string) => {
+    p.push(k.line(`${name} leg back far`, [[u - 0.34 * s, 0.34 * s], [u - 0.38 * s, 0.02]], '#a86f36', 0.055 * s));
+    p.push(k.line(`${name} leg front far`, [[u + 0.3 * s, 0.34 * s], [u + 0.36 * s, 0.02]], '#a86f36', 0.055 * s));
+    p.push(k.blob(`${name} body`, [[u - 0.46 * s, 0.42 * s], [u - 0.3 * s, 0.62 * s], [u - 0.08 * s, 0.68 * s],
+      [u + 0.14 * s, 0.6 * s], [u + 0.34 * s, 0.66 * s], [u + 0.46 * s, 0.48 * s], [u + 0.34 * s, 0.32 * s],
+      [u - 0.28 * s, 0.3 * s]], '#c98d4d'));
+    p.push(k.blob(`${name} hump`, [[u - 0.16 * s, 0.64 * s], [u - 0.02 * s, 0.86 * s], [u + 0.16 * s, 0.64 * s]], '#b57a3d'));
+    p.push(k.blob(`${name} neck`, [[u + 0.36 * s, 0.5 * s], [u + 0.56 * s, 0.86 * s], [u + 0.68 * s, 0.86 * s],
+      [u + 0.52 * s, 0.42 * s]], '#c98d4d'));
+    p.push(k.blob(`${name} head`, [[u + 0.56 * s, 0.82 * s], [u + 0.68 * s, 0.94 * s], [u + 0.86 * s, 0.9 * s],
+      [u + 0.84 * s, 0.8 * s], [u + 0.66 * s, 0.78 * s]], '#b57a3d'));
+    p.push(k.circ(`${name} eye`, u + 0.7 * s, 0.88 * s, 0.025 * s, '#2e241a'));
+    p.push(k.line(`${name} leg back`, [[u - 0.26 * s, 0.34 * s], [u - 0.2 * s, 0.02]], '#b57a3d', 0.06 * s));
+    p.push(k.line(`${name} leg front`, [[u + 0.36 * s, 0.36 * s], [u + 0.3 * s, 0.02]], '#b57a3d', 0.06 * s));
+    p.push(k.rect(`${name} load`, u - 0.14 * s, 0.86 * s, 0.3 * s, 0.2 * s, 0.02, load));
+    p.push(k.line(`${name} load strap`, [[u - 0.14 * s, 0.72 * s], [u + 0.16 * s, 0.72 * s]], '#6b4a35', 0.02 * s));
+    p.push(k.line(`${name} tail`, [[u - 0.46 * s, 0.48 * s], [u - 0.54 * s, 0.24 * s]], '#a86f36', 0.03 * s));
   };
-  dash('Ocean floor unmapped border top', [-0.72, 1.0], [0.72, 1.0]);
-  dash('Ocean floor unmapped border bottom', [-0.72, 0.0], [0.72, 0.0]);
-  dash('Ocean floor unmapped border left', [-0.72, 0.0], [-0.72, 1.0]);
-  dash('Ocean floor unmapped border right', [0.72, 0.0], [0.72, 1.0]);
+  one(-0.34, 0.82, 'Caravan camel behind', '#7a3b4f');
+  one(0.24, 1, 'Caravan camel', '#2a6b8a');
   return p;
 };
 
@@ -1320,4 +1349,5 @@ export const SUBJECT_HEROES_C: Record<string, HeroFn> = {
   earth: earthHero,
   mars: marsHero,
   'ocean-floor': oceanFloor,
+  camel: camelHero,
 };

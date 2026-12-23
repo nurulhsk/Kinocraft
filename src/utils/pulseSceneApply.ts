@@ -913,10 +913,18 @@ export function applyPulseEngineDecisions(
       if (!userVisual) {
         try {
           const rows = literalDataRows(captions?.[segmentIndex] ?? scene.caption);
+          // Subject-aware Three.js geometry / literal D3 data, in the
+          // scene's own palette — never a generic cube or forced
+          // dark template whatever the script says.
+          const sceneBg = typeof scene.backgroundColor === 'string' && scene.backgroundColor.startsWith('#')
+            ? scene.backgroundColor : '#101820';
           const svg = renderer.kind === 'three3d'
-            ? buildVaultGraphic('cube', effectiveDirection?.[segmentIndex]?.subject ?? 'Depth scene', [])
+            ? buildVaultGraphic('cube', '', [], {
+              background: sceneBg,
+              subject: `${effectiveDirection?.[segmentIndex]?.subject ?? ''} ${captions?.[segmentIndex] ?? scene.caption}`,
+            })
             : rows.length >= 2
-              ? buildVaultGraphic('bar', 'Narrated figures', rows)
+              ? buildVaultGraphic('bar', '', rows, { background: sceneBg })
               : null;
           if (svg) {
             for (const e of scene.elements) {

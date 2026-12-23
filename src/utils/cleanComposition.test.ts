@@ -71,14 +71,27 @@ test('rich layered scene: quiet place background, multiple objects, depth (owner
   }
 });
 
-test('professional density: gradient shading, outline line, detail contours, ground shadow', () => {
+test('professional density: script-derived shading, outline, real hero detail', () => {
   const r = sentenceIllustrationElements(SEA[3], 3, 't', 0, '16:9', { captions: SEA, index: 3 });
   const hero = r.elements.find(e => !/Place background|Midground|Foreground|Relation/.test(e.label));
   const paths = hero?.vectorGraphic?.paths ?? [];
   assert.ok(paths.some(p => p.gradient), 'layered gradient shading on hero');
   assert.ok(paths.some(p => p.stroke !== 'none' && p.width >= 2), 'consistent outline line');
-  assert.ok(paths.some(p => /detail contour/.test(p.name)), 'detail contour parts');
-  assert.match(allNames(r.elements), /Hero ground shadow/, 'ground shadow anchors hero');
+  // Detail is drawn parts (funnels, portholes, windows), never scaled
+  // copy outlines stamped inside shapes.
+  assert.doesNotMatch(allNames(r.elements), /detail contour/);
+  assert.ok(paths.length >= 25, `hero detail parts ${paths.length}`);
+  assert.doesNotMatch(allNames(r.elements), /Hero ground shadow/, 'no shadow plate underwater');
+  // No diagram clutter anywhere in the sea script.
+  SEA.forEach((caption, i) => {
+    const scene = sentenceIllustrationElements(caption, i, 'sea', 0, '16:9', { captions: SEA, index: i });
+    assert.doesNotMatch(allNames(scene.elements),
+      /\b(arrow|gauge|ruler|scale bar|split divider|common baseline|motion path|height line)\b/i, caption);
+    const placePaths = scene.elements
+      .filter(e => /Place background|Midground|Foreground/.test(e.label))
+      .reduce((n, e) => n + (e.vectorGraphic?.paths.length ?? 0), 0);
+    assert.ok(placePaths >= 20, `${caption} layered place paths ${placePaths}`);
+  });
 });
 
 test('relation detection is general, depth number parsed in metres', () => {
@@ -98,34 +111,32 @@ test('relation detection is general, depth number parsed in metres', () => {
   assert.equal(analyzeRelation('Keep going.', 'diver sinking underwater')?.kind, 'depth');
 });
 
-test('relational composition: hero + secondary/context + relation visual, caption untouched', () => {
+test('relational composition: physical staging, no diagram marks, caption untouched', () => {
   const everest = sentenceIllustrationElements(SEA[0], 0, 'e', 0, '16:9', { captions: SEA, index: 0 });
-  assert.match(allNames(everest.elements), /Relation waterline/);
-  assert.match(allNames(everest.elements), /Relation depth gauge/);
+  assert.match(allNames(everest.elements), /Relation waterline surface band/);
+  assert.match(allNames(everest.elements), /Everest snow cap/);
+  assert.match(allNames(everest.elements), /Everest rock strata/);
+  // Deeper scene = darker place (depth veil stronger), not a ruler.
   const titanic = sentenceIllustrationElements(SEA[3], 3, 't', 0, '16:9', { captions: SEA, index: 3 });
-  const markerY = (els: Elements) => {
-    const p = els.flatMap(e => e.vectorGraphic?.paths ?? [])
-      .find(p => p.name === 'Relation depth gauge marker');
-    return p ? Math.min(...p.nodes.map(n => n.y)) : -1;
-  };
-  assert.ok(markerY(titanic.elements) > markerY(everest.elements),
-    'deeper caption puts the gauge marker lower');
-  const mars = sentenceIllustrationElements(SEA[6], 6, 'm', 0, '16:9', { captions: SEA, index: 6 });
-  assert.match(allNames(mars.elements), /Relation split divider/);
-  assert.match(allNames(mars.elements), /Relation scale bar/);
+  const veilOpacity = (els: Elements) => els.flatMap(e => e.vectorGraphic?.paths ?? [])
+    .find(p => p.name === 'Relation depth veil')?.appearance?.opacity ?? 0;
+  assert.ok(veilOpacity(titanic.elements) > veilOpacity(everest.elements),
+    'deeper caption darkens the place');
+  assert.match(allNames(titanic.elements), /Titanic funnel 3/);
+  assert.match(allNames(titanic.elements), /Titanic debris boiler/);
   const cases: [string, RegExp][] = [
-    ['The new phone is smaller than the old computer.', /Relation scale bar hero/],
-    ['The caterpillar becomes a butterfly.', /Relation becomes arrow/],
-    ['Rain causes the river to flood the village.', /Relation causes arrow/],
+    ['The new phone is smaller than the old computer.', /Caption secondary Computer monitor/],
+    ['The caterpillar becomes a butterfly.', /Caption hero Butterfly/],
+    ['Rain causes the river to flood the village.', /Caption secondary Storm cloud/],
     ['The box contains twelve gold coins.', /Caption secondary Box front face/],
-    ['The satellite floats above the Earth.', /Relation horizon line/],
-    ['The farmer walks to the paddy field at sunrise.', /Relation motion path/],
+    ['The satellite floats above the Earth.', /Caption secondary Earth body/],
+    ['The farmer walks to the paddy field at sunrise.', /Place far|Place midground/],
   ];
   for (const [caption, rx] of cases) {
     const r = sentenceIllustrationElements(caption, 0, 'c', 0, '16:9', {});
     assert.match(allNames(r.elements), rx, caption);
-    assert.ok(layerNames(r.elements).some(n => /^Relation/.test(n))
-      || /Caption secondary Box/.test(allNames(r.elements)), caption);
+    assert.doesNotMatch(allNames(r.elements),
+      /\b(arrow|gauge|ruler|scale bar|split divider|common baseline|motion path|height line)\b/i, caption);
     assert.ok(!r.elements.some(e => e.text === caption), caption);
   }
 });
@@ -158,17 +169,17 @@ test('proposition fields: director secondary is drawn in the relation', () => {
   const r = sentenceIllustrationElements('The farmer ploughs the field at dawn.', 0, 'p', 0, '16:9',
     { direction: direction as never });
   assert.match(allNames(r.elements), /Proposition secondary/);
-  assert.match(allNames(r.elements), /Relation motion path/);
+  assert.doesNotMatch(allNames(r.elements), /motion path|arrow/i);
   // Waterline secondary is the relation visual itself, not a duplicate object.
   const sea = sentenceIllustrationElements(
     'Its peak would still be 2 km underwater.', 0, 's', 0, '16:9',
     { direction: { ...direction, subject: 'Mount Everest peak', action: 'sits submerged',
       relation: 'under', secondary: 'the waterline', setting: 'underwater trench' } as never });
-  assert.match(allNames(sea.elements), /Relation waterline/);
+  assert.match(allNames(sea.elements), /Relation waterline surface band/);
   assert.doesNotMatch(allNames(sea.elements), /Proposition secondary/);
 });
 
-test('owner 2026-12-23: secondary only when named; caption objects drawn, gauge subtle', () => {
+test('owner 2026-12-23: secondary only when named; caption objects drawn, no diagram marks', () => {
   // No submersible (or fish companion) in any sea scene that does not
   // name one; Mars compare is Mars vs ocean floor, not a submersible.
   SEA.forEach((caption, i) => {
@@ -180,17 +191,10 @@ test('owner 2026-12-23: secondary only when named; caption objects drawn, gauge 
     { captions: SEA, index: 6 });
   assert.match(allNames(mars.elements), /Caption hero Mars body/);
   assert.match(allNames(mars.elements), /Caption secondary Ocean floor seabed/);
-  // Depth gauge is a thin faded rail at the frame edge, not a column.
+  // No ruler/gauge at the frame edge: depth is darkness + surface.
   const titanic = sentenceIllustrationElements(SEA[3], 3, 't', 0, '16:9',
     { captions: SEA, index: 3 });
-  const rail = titanic.elements.flatMap(e => e.vectorGraphic?.paths ?? [])
-    .find(p => p.name === 'Relation depth gauge rail');
-  assert.ok(rail, 'gauge rail present');
-  const railXs = rail.nodes.map(n => n.x);
-  assert.ok(Math.max(...railXs) - Math.min(...railXs) <= 12, 'gauge rail thin');
-  assert.ok(Math.min(...railXs) > 900, 'gauge at frame edge');
-  assert.ok((rail.appearance?.opacity ?? 1) <= 0.6, 'gauge faded');
-  assert.doesNotMatch(allNames(titanic.elements), /depth marker line/);
+  assert.doesNotMatch(allNames(titanic.elements), /gauge|ruler|depth marker/i);
   // Caption-named pairs draw those exact catalogue objects.
   const cases: [string, RegExp, RegExp, RegExp][] = [
     ['The new phone is smaller than the old computer.',

@@ -91,6 +91,7 @@ const R: Rule[] = [
   ['fish', 'ocean', /\b(fish|fishes|underwater|coral|reef|marine|whale|shark|dolphin)\b/i, 4],
   ['elephant', 'meadow', /\b(elephant|elephants|wildlife|wild animal|jungle|safari|tiger|lion|leopard|rhino)\b/i, 3],
   ['goat', 'field', /\b(goat|goats)\b/i, 5],
+  ['camel', 'field', /\b(camel|camels|caravan|dunes?|oasis)\b/i, 8],
   ['cow-goat', 'field', /\b(cow|cows|buffalo|cattle|livestock|dairy|milk|hen|hens|chicken|chickens|duck|ducks)\b/i, 3],
   // Carrying/fetching water is a person with a pot or bucket by the
   // water — never a boat (boat only when a boat/ship/sail is named).
@@ -171,6 +172,8 @@ export function matchGeneral(caption: string, contextText = ''): GeneralMatch {
   boost('satellite', 'space', /\bsatellite\b/i, 5);
   boost('storm-rain', 'meadow', /\b(rain|storm|monsoon)\b[^.?!]*\b(flood\w*|village|road|home|field|destroy\w*)\b/i, 5);
   boost('ship-boat', 'ocean', /\b(boat|ship)\b[^.?!]*\b(carried|carry|sail\w*|cross\w*|across)\b/i, 5);
+  boost('soldier-shield', 'field', /\b(soldiers|army|troops|guards?|guarded)\b/i, 5);
+  boost('camel', 'field', /\b(camels?|caravan)\b/i, 6);
   boost('handshake', 'stage', /\b(sign\w*|made|reach\w*)\b[^.?!]*\b(deal|agreement|treaty)\b/i, 5);
   let best: GeneralMatch = {
     family: 'abstract', hero: null, setting: 'stage', score: 0,
@@ -328,6 +331,9 @@ function planOne(caption: string, sceneIndex: number, ctx: IntentionContext, use
         ? /\bvegetables?\b/i.test(subjectText) ? 0
           : /\b(fruit|mango\w*|orange\w*|banana\w*)\b/i.test(subjectText) ? 1
           : /\b(grain|rice|sacks?)\b/i.test(subjectText) ? 2 : rotated
+      : m.hero === 'storm-rain'
+        ? /\bumbrella\b/i.test(subjectText) ? 1
+          : /\b(tornado|cyclone|twister)\b/i.test(subjectText) ? 2 : 0
       : m.hero === 'water-carrier'
         ? /\b(bucket|pail)\b/i.test(subjectText) ? 1
           : /\b(pole|two pots|shoulder)\b/i.test(subjectText) ? 2
@@ -410,12 +416,31 @@ function composedSubjectPaths(d: D, subject: string, setting: string, pal: Style
   const p: VectorPath[] = [];
   const cy = baseY - h * 0.45;
   if (/mountain|peak|everest|hill/.test(t)) {
-    p.push(d.poly('Composed mountain subject', [[cx-0.34,baseY],[cx-0.12,cy],[cx,baseY-h*0.72],[cx+0.16,cy],[cx+0.36,baseY]], pal.mid));
-    p.push(d.poly('Composed mountain snow', [[cx-0.08,baseY-h*0.58],[cx,baseY-h*0.72],[cx+0.09,baseY-h*0.57],[cx+0.03,baseY-h*0.5],[cx-0.03,baseY-h*0.53]], '#ffffff'));
+    // Faceted massif, never a plain triangle: shoulders, light/shade
+    // faces, central ridge, snow cap with gullies, strata, scree.
+    p.push(d.poly('Composed mountain shoulder left', [[cx-0.44,baseY],[cx-0.3,cy+h*0.08],[cx-0.2,baseY]], pal.far));
+    p.push(d.poly('Composed mountain shoulder right', [[cx+0.44,baseY],[cx+0.32,cy+h*0.12],[cx+0.18,baseY]], pal.far));
+    p.push(d.poly('Composed mountain light face', [[cx-0.36,baseY],[cx-0.24,cy+h*0.06],[cx-0.17,cy+h*0.12],[cx-0.09,cy-h*0.14],[cx-0.04,cy-h*0.06],[cx,baseY-h*0.78],[cx,baseY]], pal.mid));
+    p.push(d.poly('Composed mountain shade face', [[cx,baseY-h*0.78],[cx+0.08,cy-h*0.12],[cx+0.13,cy-h*0.02],[cx+0.22,cy+h*0.16],[cx+0.36,baseY],[cx,baseY]], pal.ground));
+    p.push(d.poly('Composed mountain ridge facet', [[cx,baseY-h*0.78],[cx+0.08,cy-h*0.12],[cx+0.04,cy+h*0.2],[cx,baseY]], pal.ground));
+    p.push(d.poly('Composed mountain snow cap', [[cx-0.1,baseY-h*0.6],[cx-0.04,baseY-h*0.68],[cx,baseY-h*0.78],[cx+0.07,baseY-h*0.62],[cx+0.11,baseY-h*0.54],[cx+0.05,baseY-h*0.6],[cx+0.01,baseY-h*0.52],[cx-0.04,baseY-h*0.62]], '#ffffff'));
+    p.push(d.poly('Composed mountain snow gully', [[cx-0.08,baseY-h*0.5],[cx-0.03,baseY-h*0.58],[cx-0.01,baseY-h*0.34],[cx-0.05,baseY-h*0.28]], '#eef4f8'));
+    [0.05,0.18,0.3].forEach((oy,i)=>p.push(d.line(`Composed mountain strata ${i}`,[[cx-0.28+oy*0.3,baseY-h*(0.34-oy)],[cx-0.08,baseY-h*(0.4-oy)],[cx+0.12,baseY-h*(0.36-oy)],[cx+0.27-oy*0.25,baseY-h*(0.3-oy)]],pal.ground,0.008)));
+    p.push(d.poly('Composed mountain scree', [[cx-0.42,baseY],[cx-0.22,baseY-h*0.1],[cx+0.05,baseY-h*0.06],[cx+0.3,baseY-h*0.1],[cx+0.44,baseY]], pal.far));
   } else if (/ship|boat|titanic|wreck|submarine|submersible/.test(t)) {
-    p.push(d.blob('Composed vessel subject', [[cx-0.36,cy],[cx-0.28,cy-h*0.22],[cx+0.24,cy-h*0.24],[cx+0.38,cy],[cx+0.24,cy+h*0.2],[cx-0.26,cy+h*0.2]], pal.ground));
-    p.push(d.rect('Composed vessel deck', cx-0.24, cy-h*0.36, 0.42, h*0.14, 0.01, pal.mid));
-    [-0.14,0.02,0.16].forEach((o,i)=>p.push(d.ellipse(`Composed vessel porthole ${i}`,cx+o,cy,0.025,0.025,pal.accent)));
+    // Liner with tiers, funnels, masts and porthole rows.
+    p.push(d.poly('Composed vessel hull', [[cx-0.42,cy],[cx+0.3,cy-h*0.04],[cx+0.44,cy+h*0.05],[cx+0.34,cy+h*0.2],[cx-0.3,cy+h*0.24],[cx-0.4,cy+h*0.14]], pal.ground));
+    p.push(d.poly('Composed vessel hull bottom', [[cx-0.4,cy+h*0.15],[cx+0.38,cy+h*0.08],[cx+0.34,cy+h*0.2],[cx-0.3,cy+h*0.24]], pal.accent));
+    p.push(d.poly('Composed vessel deck tier', [[cx-0.34,cy],[cx-0.32,cy-h*0.13],[cx+0.26,cy-h*0.16],[cx+0.28,cy-h*0.03]], '#f2ede2'));
+    p.push(d.poly('Composed vessel deck tier two', [[cx-0.28,cy-h*0.13],[cx-0.26,cy-h*0.22],[cx+0.2,cy-h*0.24],[cx+0.22,cy-h*0.15]], '#faf6ea'));
+    [-0.22,-0.08,0.06,0.18].forEach((o,i)=>{
+      p.push(d.poly(`Composed vessel funnel ${i}`, [[cx+o,cy-h*0.22],[cx+o-0.015,cy-h*0.42],[cx+o+0.05,cy-h*0.42],[cx+o+0.065,cy-h*0.22]], '#c98d4d'));
+      p.push(d.poly(`Composed vessel funnel cap ${i}`, [[cx+o-0.015,cy-h*0.42],[cx+o+0.05,cy-h*0.42],[cx+o+0.047,cy-h*0.36],[cx+o-0.01,cy-h*0.36]], '#26313d'));
+    });
+    p.push(d.line('Composed vessel foremast', [[cx+0.34,cy-h*0.02],[cx+0.37,cy-h*0.34]], pal.ground, 0.008));
+    p.push(d.line('Composed vessel aft mast', [[cx-0.37,cy],[cx-0.4,cy-h*0.3]], pal.ground, 0.008));
+    for (let i=0;i<9;i++) p.push(d.ellipse(`Composed vessel porthole ${i}`,cx-0.34+i*0.085,cy+h*0.07-i*0.004,0.014,0.016,'#f4e3b0'));
+    for (let i=0;i<8;i++) p.push(d.ellipse(`Composed vessel deck window ${i}`,cx-0.28+i*0.075,cy-h*0.07,0.011,0.013,'#3d5a74'));
   } else if (/fish|whale|shark|snailfish|creature|animal|bird/.test(t)) {
     p.push(d.blob('Composed creature subject', [[cx-0.32,cy],[cx-0.1,cy-h*0.28],[cx+0.2,cy-h*0.2],[cx+0.34,cy],[cx+0.18,cy+h*0.22],[cx-0.12,cy+h*0.24]], pal.mid));
     p.push(d.poly('Composed creature tail', [[cx-0.3,cy],[cx-0.46,cy-h*0.24],[cx-0.42,cy+h*0.2]], pal.mid));
