@@ -7,7 +7,7 @@ import { executePulsePlan } from '../utils/pulseExecution';
 import {reviewExecutedPulseScenes} from '../utils/reviewExecutedPulseScenes';
 import {retainValidatedGeneration} from '../utils/pulseUiCommit';
 import {assertPulseVisualIntent} from '../utils/pulseVisualIntent';
-import { lastLocalDirectorStatus, localDirectorEnabled, openLocalDirectorSession, setLocalDirectorEnabled, type LocalDirectorSession } from '../utils/localDirectorClient';
+import { lastLocalDirectorStatus, localDirectorEnabled, localModelCached, openLocalDirectorSession, setLocalDirectorEnabled, type LocalDirectorSession } from '../utils/localDirectorClient';
 import { LOCAL_MODEL_NAME, LOCAL_MODEL_SIZE_MB, LOCAL_MODEL_WASM_SIZE_MB } from '../utils/localDirector';
 import { BUILD_STAMP } from '../buildStamp';
 import {buildNarratedProcessScene,readProcessCues,type ProcessCue} from '../utils/editorialProcess';
@@ -209,6 +209,8 @@ export function PulseCutModal({
   // only when enabled + building; toggle off deletes the model cache.
   const [useLocalDirector,setUseLocalDirector]=useState(()=>localDirectorEnabled());
   const [localDirectorStatus,setLocalDirectorStatus]=useState(()=>lastLocalDirectorStatus());
+  const [modelCached,setModelCached]=useState<boolean|null>(null);
+  useEffect(()=>{if(isOpen)void localModelCached().then(setModelCached).catch(()=>setModelCached(false));},[isOpen]);
   const [generating,setGenerating]=useState(false);
   const generationJob=useRef<AbortController|null>(null);
   useEffect(()=>{if(!isOpen){generationJob.current?.abort();generationJob.current=null;setGenerating(false);setVaultStatus('');}return()=>{generationJob.current?.abort();generationJob.current=null;};},[isOpen]);
@@ -1344,7 +1346,7 @@ export function PulseCutModal({
               <span>Automatic sound effects</span>
             </label>
             <label className="inline-flex items-center gap-2 text-xs text-[#CBD5E1]"><input type="checkbox" checked={autoMusic} onChange={e=>setAutoMusic(e.target.checked)}/> Auto music (if no track selected)</label>
-            <label className="inline-flex items-center gap-2 text-xs text-[#CBD5E1]"><input type="checkbox" checked={useLocalDirector} onChange={e=>{const on=e.target.checked;setUseLocalDirector(on);void setLocalDirectorEnabled(on).then(()=>setLocalDirectorStatus(on?`${LOCAL_MODEL_NAME} director on. First build may download ~${LOCAL_MODEL_SIZE_MB}–${LOCAL_MODEL_WASM_SIZE_MB} MB depending on device; inference runs on this device.`:'Local director off and model removed. Rule-based direction only.'));}}/> {LOCAL_MODEL_NAME} local director (optional, ~{LOCAL_MODEL_SIZE_MB}–{LOCAL_MODEL_WASM_SIZE_MB} MB download, on-device)</label>
+            <label className="inline-flex items-center gap-2 text-xs text-[#CBD5E1]"><input type="checkbox" checked={useLocalDirector} onChange={e=>{const on=e.target.checked;setUseLocalDirector(on);void setLocalDirectorEnabled(on).then(()=>setLocalDirectorStatus(on?(modelCached?`${LOCAL_MODEL_NAME} director on. Model already downloaded and cached — no new download.`:`${LOCAL_MODEL_NAME} director on. Downloads once (~${LOCAL_MODEL_SIZE_MB}–${LOCAL_MODEL_WASM_SIZE_MB} MB), then stays cached in this browser.`):'Local director off. Downloaded model stays cached — no re-download next time.'));}}/> {LOCAL_MODEL_NAME} local director (optional, {modelCached?'already downloaded — cached, no new download':`downloads once ~${LOCAL_MODEL_SIZE_MB}–${LOCAL_MODEL_WASM_SIZE_MB} MB, then cached`}, on-device)</label>
             <label className="inline-flex items-center gap-2 text-xs text-[#CBD5E1]"><input type="checkbox" checked={adaptive} onChange={e=>{if(enablePulsePreferences(e.target.checked))setAdaptive(e.target.checked);else setErrorMsg("Local preferences could not be saved.");}}/> Learn entrance preferences</label>
             <button type="button" className="text-xs text-[#CBD5E1]" onClick={()=>{if(!resetPulsePreferences())setErrorMsg("Local preferences could not be reset.");else setErrorMsg(null);}}>Reset learned preferences</button>
           </fieldset>

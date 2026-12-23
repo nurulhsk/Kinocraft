@@ -22,7 +22,7 @@ export async function setLocalDirectorEnabled(enabled: boolean): Promise<void> {
     if (enabled) localStorage.setItem(LOCAL_DIRECTOR_ENABLED_KEY, '1');
     else localStorage.removeItem(LOCAL_DIRECTOR_ENABLED_KEY);
   } catch { /* storage unavailable: stays off */ }
-  if (!enabled) { for(const close of [...activeSessions])close(); await removeLocalModelCache(); }
+  if (!enabled) { for(const close of [...activeSessions])close(); /* Cache kept: model downloads once (owner 2026-12-23). */ }
   else { try { await navigator.storage?.persist?.(); } catch { /* best effort */ } }
 }
 
