@@ -10,8 +10,6 @@ const ALL: SceneSetting[] = [
   'home-interior', 'street', 'market', 'office', 'bank-hall', 'kitchen',
   'field', 'night-street', 'rooftop', 'riverbank', 'classroom',
   'hospital-room', 'workshop', 'garden', 'station', 'library',
-  'tech-studio', 'science-lab', 'village-pond', 'paddy-terrace',
-  'courtyard', 'dry-well', 'canal-bank',
 ];
 
 const PAL: SettingPalette = { ...SETTING_PALETTE_PRESETS.warmEarthy };
@@ -105,15 +103,7 @@ test('settingsForHero gives plausible varied settings per hero family', () => {
   assert.deepEqual(settingsForHero('money-coins'),
     ['bank-hall', 'kitchen', 'home-interior', 'office', 'market', 'library', 'street']);
   assert.deepEqual(settingsForHero('smartphone'),
-    ['tech-studio', 'street', 'home-interior', 'office']);
-  // Subject places: science != village != tech, each village subject own.
-  assert.equal(settingsForHero('microscope')[0], 'science-lab');
-  assert.equal(settingsForHero('paddy-field')[0], 'paddy-terrace');
-  assert.equal(settingsForHero('paper-boats')[0], 'village-pond');
-  assert.equal(settingsForHero('mother-cooking')[0], 'courtyard');
-  assert.equal(settingsForHero('village-well')[0], 'dry-well');
-  assert.equal(settingsForHero('canal-field')[0], 'canal-bank');
-  assert.equal(settingsForHero('village-pond')[0], 'village-pond');
+    ['street', 'home-interior', 'office', 'station']);
   assert.deepEqual(settingsForHero('farm-crop'), ['field', 'garden', 'market']);
   assert.equal(settingsForHero('rocket')[0], 'night-street');
   assert.ok(settingsForHero('rocket').includes('rooftop'));
@@ -131,15 +121,13 @@ test('settingsForHero gives plausible varied settings per hero family', () => {
   // Every returned setting is valid, and heroes collectively cover all settings.
   const covered = new Set<SceneSetting>();
   for (const hero of ['money-coins', 'smartphone', 'farm-crop', 'rocket', 'book-education',
-    'hospital-heart', 'train', 'worker-tools', 'ship-boat', 'school', 'microscope',
-    'paddy-field', 'paper-boats', 'mother-cooking', 'village-well', 'canal-field',
-    'village-pond', null]) {
+    'hospital-heart', 'train', 'worker-tools', 'ship-boat', 'school', null]) {
     for (const s of settingsForHero(hero)) {
       assert.ok(ALL.includes(s), `${s} is a valid setting`);
       covered.add(s);
     }
   }
-  assert.equal(covered.size, ALL.length, 'all settings reachable via heroes');
+  assert.equal(covered.size, ALL.length, 'all 16 settings reachable via heroes');
   // Returned lists are copies, not shared mutable state.
   settingsForHero('money-coins').pop();
   assert.equal(settingsForHero('money-coins').length, 7);

@@ -2,7 +2,6 @@ import {VectorLiveCompoundPanel} from './VectorLiveCompoundPanel';
 import {preserveLiveCompounds} from '../utils/vectorLiveCompound';
 import {MAX_VECTOR_PATHS} from '../utils/vectorLimits';
 import {generateOfflineVectorFromPrompt,parseVectorCompositionPlan,extractStagedSubjects} from '../utils/vectorPromptPlanner';
-import {localDirectorEnabled,openLocalDirectorSession} from '../utils/localDirectorClient';
 import {VectorCanvasBackdropControls} from './VectorCanvasBackdropControls';
 import {vectorCanvasBackdropFill,DEFAULT_VECTOR_CUSTOM_BACKDROP,type VectorCanvasBackdrop} from '../utils/vectorCanvasBackdrop';
 import {useVectorCanvasPick} from './useVectorCanvasPick';
@@ -375,21 +374,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
       clearComparison();
       setError('');
       try {
-        // Qwen routing: when the local director is enabled, Qwen plans
-        // composition (subject position/scale/depth) and the engine
-        // draws from that plan; any failure falls back to rule staging.
-        let plan=null;
-        if(localDirectorEnabled()){
-          const session=openLocalDirectorSession([prompt],()=>{},4*60*1000);
-          try{
-            const subjects=extractStagedSubjects(prompt).map(v=>v.subject);
-            const reply=await session.review([{engine:'vector-forge',requestId:'vector-forge:composition-plan',sceneId:'vector-forge-prompt',
-              context:{prompt:prompt.slice(0,1500),subjects,instruction:'Plan a professional flat vector illustration composition. For each subject give centre x,y as frame fractions 0-1, scale 0.4-2.2 relative to a normal slot, and depth sky|far|mid|foreground. Respect position words in the prompt (upper-left, foreground, lower third). Keep the hero grounded, nothing hiding the hero, believable scale, layered depth, breathing room, no subject cropped by the frame edge unless it is foreground framing. Anchorage is mandatory: houses sit on ground/bank, chimneys break the roof slope, bridge piers end at the waterline with reflection below, never long stilts, deck ends land on banks, supporting subjects stay smaller than the hero, cloud mass stays in its sky corner and never covers half the sky, foreground framing stays low so water/ground reads, trees root at ground level. One focal hero, supporting subjects smaller, depth order sky then far then mid then foreground. Scale adjectives are instructions: enormous/huge/massive subjects get scale above 1.3, small/tiny below 0.8. Reflections and ripples belong inside the water plane only, never on land or banks. Prefer one smooth sky gradient over flat colour bands, and tall rising cloud masses over horizontal blobs. Assign depth so value reads: far subjects lighter and cooler, foreground deeper and larger, hero at mid depth with the strongest contrast; keep warm light against cool shadow and leave quiet negative space around the focal hero. Use ONLY the listed subjects, which come from the prompt: invent nothing, add no decoration, halo, smoke, lamps, birds, path, texture marks or extra trees unless the prompt itself asks for them. Follow the prompt literally: its stated positions, colours, counts and aspect ratio outrank your taste. Before answering, check every subject: right place, right relative size, grounded, not hiding the hero, nothing floating, nothing cropped wrongly; if any check fails, fix the plan, do not explain.'},
-              allowedActions:{correction:{subjects:'array of {subject,x,y,scale,depth} using only the listed subjects'}}} ]);
-            plan=parseVectorCompositionPlan(reply);
-          }catch{plan=null;}finally{session.close();}
-        }
-        const result=generateOfflineVectorFromPrompt(prompt,plan);
+        const result=generateOfflineVectorFromPrompt(prompt,null);
         openCopy(result.graphic);
       }catch(e){
         setError(e instanceof Error?e.message:'Could not interpret the offline illustration prompt.');

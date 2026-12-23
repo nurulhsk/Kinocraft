@@ -1698,7 +1698,7 @@ function stagedSlot(subject:Subject,depth:SceneDepth,hint:string,midIndex:number
  * banks, and detail is ordered by depth (cloud behind ranges, forest
  * behind houses, foreground framing last). Prompt-only: every choice
  * is read from the prompt's own words. */
-/** Composition plan a local model (Qwen) may supply: subject placement
+/** Composition plan: subject placement
  * as frame fractions. The engine still draws every shape itself; the
  * model controls composition/depth/scale, never pixels. */
 export interface VectorCompositionPlan{subjects:{subject:string;x:number;y:number;scale:number;depth?:SceneDepth}[]}

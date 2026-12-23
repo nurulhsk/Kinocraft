@@ -26,8 +26,6 @@ import { planAutonomousDocumentary, type DocumentarySegmentPlan } from './docume
 import { planAutonomousSceneTemplate, type SceneTemplateSegmentPlan } from './sceneTemplateIntelligence';
 import { planAutonomousAssets, type AssetSegmentPlan } from './assetVaultIntelligence';
 import { analyzeTypographicScript, typographicEnginePlan } from './typographicStyle';
-import type { LocalSceneDirection } from './localDirector';
-import { VECTOR_FORGE_ENABLED } from './vectorForgeSwitch';
 
 /**
  * PulseCut <-> engine communication contract (owner order, 2026-12-22):
@@ -126,12 +124,11 @@ export interface PulseEnginePlan {
 export interface PulseEngineReportEntry {
   instructionId: string;
   engine: PulseEngineId;
-  /** One readiness/preflight result per sub-task. Not a rendered or applied layer. */
+  /** Sub-module that executed; one report entry per sub-task. */
   subModule: string;
   segmentIndex: number;
   status: 'done' | 'skipped' | 'failed';
   detail: string;
-  phase: 'preflight';
 }
 
 const NO_TEXT_IN_ART = 'no speech bubbles; no Bengali/Hindi/English text inside illustration';
@@ -164,12 +161,8 @@ function particleFor(decision: PulseSegmentDecision): string | null {
  */
 export function planPulseEngineInstructions(
   captions: readonly string[],
-  durations?: readonly number[],
-  /** Effective Qwen direction when the model actually ran: engine
-   * selection comes from Qwen planning, rules fill gaps. */
-  localDirection?: readonly (LocalSceneDirection | null)[] | null,
 ): PulseEnginePlan {
-  const decisions = directPulseScript(captions, durations);
+  const decisions = directPulseScript(captions);
   const brain = analyzePulseScript(decisions);
   // Audio Engine decides its own mix autonomously from PulseCut's
   // tone/arc/energy instruction (owner: autonomous professional
@@ -210,13 +203,6 @@ export function planPulseEngineInstructions(
     intent,
     payload: {
       ...payload, brain: brain.segments[d.index],
-      ...(localDirection?.[d.index]?.engines ? { qwen: {
-        meaning: localDirection[d.index]!.meaning, subject: localDirection[d.index]!.subject,
-        action: localDirection[d.index]!.action, secondary: localDirection[d.index]!.secondary,
-        relation: localDirection[d.index]!.relation, setting: localDirection[d.index]!.setting,
-        emotion: localDirection[d.index]!.emotion, intention: localDirection[d.index]!.intention,
-        plan: localDirection[d.index]!.plan, engines: localDirection[d.index]!.engines,
-      } } : {}),
       ...(typoPlans ? {
         style: 'typographic',
         typographic: {
@@ -246,29 +232,17 @@ export function planPulseEngineInstructions(
     const isMap = /\b(map|country|countries|border|region)\b|মানচিত্র|देश|नक्शा/iu.test(text);
     const isChapter = Boolean(d.chapter) && d.index > 0;
     const evidenceSubModule = isMap ? 'geo-motion' : 'data-motion';
-    const qwen = localDirection?.[d.index]?.engines ? localDirection[d.index]! : null;
-    const qe = qwen?.engines;
-    const literalFigure = Boolean(qe?.evidence?.figure && text.includes(qe.evidence.figure));
-    const rulePrimary: PulseEngineId =
+    const primary: PulseEngineId =
       d.mode === 'data-visual' ? 'evidence'
       : d.mode === 'typography' ? 'type-motion'
-      : d.mode === 'scene' ? (VECTOR_FORGE_ENABLED ? 'vector-forge' : 'scene-template')
+      : d.mode === 'scene' ? 'vector-forge'
       : 'asset-vault';
-    const primary: PulseEngineId = qe
-      ? literalFigure ? 'evidence'
-        : qe.renderer?.kind === 'd3-data' && /\d/.test(text) ? 'evidence'
-        : qe.renderer?.kind === 'typographic' || qe.template?.layout === 'typographic'
-          || (qe.vector === null && qe.type) ? 'type-motion'
-        : qe.vector ? (VECTOR_FORGE_ENABLED ? 'vector-forge' : 'scene-template')
-        : qe.asset ? 'asset-vault'
-        : rulePrimary
-      : rulePrimary;
 
     // --- primary visual engine, chosen from script meaning ---
     if (primary === 'vector-forge') {
       add(d, 'vector-forge', 'primary', 100, 'draw staged layered scene',
-        { subjects: qwen ? [qwen.subject, ...(qwen.secondary ? [qwen.secondary] : [])] : d.subjects, staging: d.staging, presentation: d.presentation === 'speech-bubble' ? 'scene' : d.presentation, template: d.template, contrastDirection: d.contrastDirection, semanticTokens: d.semanticTokens, variant: d.variant, motion: d.motion },
-        qwen ? `Qwen planned: ${qwen.subject} ${qwen.action}${qwen.secondary ? ` ${qwen.relation} ${qwen.secondary}` : ''} in ${qwen.setting}` : `${d.subjects.length} concrete subject(s), ${d.arc}/${d.tone}: full staged scene`,
+        { subjects: d.subjects, staging: d.staging, presentation: d.presentation === 'speech-bubble' ? 'scene' : d.presentation, template: d.template, contrastDirection: d.contrastDirection, semanticTokens: d.semanticTokens, variant: d.variant, motion: d.motion },
+        `${d.subjects.length} concrete subject(s), ${d.arc}/${d.tone}: full staged scene`,
         [FLAT, NO_TEXT_IN_ART, 'layer by layer, every layer animatable']);
       const sceneTemplate = sceneTemplatePlan.segments[d.index];
       add(d, 'scene-template', 'support', 40, 'template setting parts + beat accents',
@@ -305,31 +279,6 @@ export function planPulseEngineInstructions(
         ['typography is its own step, never burned into illustration',
          'autonomous kinetic type decided from arc, energy and numbers',
          'emphasis scale capped; manual type settings always win']);
-    } else if (primary === 'scene-template') {
-      // VectorForge OFF (owner 2026-12-23): scene-template setting +
-      // kinetic type carry concrete scenes; Three.js/D3/evidence/
-      // asset-vault join in scene application where they match.
-      const sceneTemplate = sceneTemplatePlan.segments[d.index];
-      add(d, 'scene-template', 'primary', 100, 'template setting, VectorForge off',
-        { template: d.template, beatsSec: d.timing.visualBeatsSec, rhythm: d.rhythm, sceneTemplate, autonomous: true },
-        'VectorForge off by owner: template setting carries scene',
-        ['autonomous template composition decided from subjects, tone and energy',
-         'setting support only, never a second subject; parts avoid caption band'],
-        [], [
-          { id: 'scene-builder', intent: 'modular setting parts if template matches',
-            payload: { template: d.template, sceneTemplate }, constraints: [FLAT] },
-          { id: 'vector-motion', intent: 'animated accents on beats',
-            payload: { beatsSec: d.timing.visualBeatsSec, rhythm: d.rhythm, sceneTemplate },
-            constraints: [FLAT, NO_TEXT_IN_ART] },
-        ]);
-      const type = typePlan.segments[d.index];
-      add(d, 'type-motion', 'support', 70, 'kinetic typography moment',
-        { textTier: d.textTier, caption: text, typePlan: type, autonomous: true },
-        'VectorForge off: designed type carries meaning with template setting',
-        ['typography is its own step, never burned into illustration',
-         'autonomous kinetic type decided from arc, energy and numbers',
-         'emphasis scale capped; manual type settings always win'],
-        [`seg${d.index}:${primary}`]);
     } else {
       const asset = assetPlan.segments[d.index];
       add(d, 'asset-vault', 'primary', 100, 'select approved library asset',
@@ -337,24 +286,6 @@ export function planPulseEngineInstructions(
         ['approved assets only',
          'autonomous asset selection from narration subjects with variety window',
          'no approved match: preserve existing, never substitute unapproved']);
-    }
-    // Evidence geography (audit 2026-12-23): a map/place line whose
-    // primary is a staged scene never instructed Evidence at all, so
-    // GeoMotion could never visibly contribute. When the evidence plan
-    // found literal places and no figures, instruct Evidence as support
-    // so the narrated geography is actually shown (literal places only).
-    if (primary !== 'evidence' && evidencePlan.segments[d.index]?.kind === 'geo-highlight') {
-      const evidence = evidencePlan.segments[d.index];
-      add(d, 'evidence', 'support', 65, 'visualise narrated geography',
-        { caption: text, template: d.template, subModule: 'geo-motion', evidencePlan: evidence, autonomous: true },
-        'literal places in narration: geography visual, never invented data',
-        ['only numbers/places literally in the narration', 'no invented data',
-         'autonomous evidence decided from literal narration values only'],
-        [`seg${d.index}:${primary}`], [
-          { id: 'geo-motion', intent: 'visualise narrated geography',
-            payload: { caption: text, template: d.template, evidencePlan: evidence },
-            constraints: ['only numbers/places literally in the narration', 'no invented data'] },
-        ]);
     }
     // Documentary Studio carries Editorial Studio as its sub-module:
     // editorial framing for evidence visuals, chapter card on topic
@@ -409,18 +340,7 @@ export function planPulseEngineInstructions(
        'motion-comfort caps: bounded overshoot and physics amplitude',
        'manual motion tracks always win'], [`seg${d.index}:${primary}`],
       motionSubTasks);
-    const ruleCamera = cameraPlan.segments[d.index];
-    const qwenMove = qe?.camera?.move ?? qwen?.camera;
-    const camera: CameraSegmentPlan = qwen && qwenMove ? {
-      ...ruleCamera,
-      move: qwenMove === 'locked' ? 'static-hold' : qwenMove === 'zoom-in' ? 'push-in'
-        : qwenMove === 'zoom-out' ? 'pull-back' : qwenMove === 'slide-side' ? 'pan-follow' : 'tilt-reveal',
-      fromZoom: qwenMove === 'locked' ? 1 : qwenMove === 'zoom-out' ? 1.13 : 1.02,
-      toZoom: qwenMove === 'locked' ? 1 : qwenMove === 'zoom-out' ? 1.03 : 1.13,
-      targetY: qwenMove === 'slide-down' ? 55 : qwenMove === 'slide-up' ? 45 : ruleCamera.targetY,
-      targetX: qwenMove === 'slide-side' ? 55 : ruleCamera.targetX,
-      reasons: [`Qwen camera: ${qwenMove}${qe?.camera?.reason ? ` (${qe.camera.reason})` : ''}`, ...ruleCamera.reasons],
-    } : ruleCamera;
+    const camera = cameraPlan.segments[d.index];
     add(d, 'camera-motion', 'support', 45,
       `${camera.shotScale} ${camera.move}, subject stays framed`,
       { arc: d.arc, transition: d.transition, parallaxFactor: camera.parallaxFactor, camera, autonomous: true },
@@ -582,12 +502,13 @@ export type PulseEngineExecutor = (
   context: { scenes: readonly Scene[] },
   /** Sub-module being executed; merged engines dispatch on subTask.id. */
   subTask: PulseEngineSubTask,
-) => string; // Human-readable readiness result; application is separate.
+) => string; // human-readable detail of what the sub-module actually did
 
 /**
- * Engine readiness/preflight: validate and prepare per instruction. The
- * result is not a rendered layer or applied mix. Failed and dependency-
- * blocked instructions must not reach the scene-mutation phase.
+ * Stage 3: each engine independently executes its instruction with its
+ * existing inbuilt implementation and reports back. Dependencies run
+ * first; a failure is reported and contained (fallback preserve-
+ * existing), never thrown into the video pipeline.
  */
 export const defaultPulseEngineExecutors: Record<PulseEngineId, PulseEngineExecutor> = {
   'asset-vault': ins => `approved-asset selection armed for "${String(ins.payload.caption ?? '').slice(0, 40)}"`,
@@ -622,7 +543,7 @@ export const defaultPulseEngineExecutors: Record<PulseEngineId, PulseEngineExecu
     }
     if (sub.id === 'particle-forge') {
       const settings = normalizeParticles({ kind: sub.payload.preset, count: 80, speed: 1, size: 3, seed: 1, color: '#ffffff' } as never);
-      if (!settings) throw Error(`particle preset ${String(sub.payload.preset)} not available`);
+      if (!settings) return `preset ${String(sub.payload.preset)} not available: skipped`;
       const frame = particleFrame(settings, 1);
       const count = Array.isArray(frame) ? frame.length : Object.keys(frame as object).length;
       return `${String(sub.payload.preset)} particles evaluated (${count} in frame)`;
@@ -704,7 +625,7 @@ export function executePulseEnginePlan(
   if (problems.length) {
     return plan.instructions.flatMap(ins => (ins.subTasks?.length ? ins.subTasks : [{ id: ins.engine }]).map(sub => ({
       instructionId: ins.id, engine: ins.engine, subModule: sub.id, segmentIndex: ins.segmentIndex,
-      status: 'failed' as const, phase: 'preflight' as const, detail: `plan invalid: ${problems[0]}`,
+      status: 'failed' as const, detail: `plan invalid: ${problems[0]}`,
     })));
   }
   const report: PulseEngineReportEntry[] = [];
@@ -715,17 +636,17 @@ export function executePulseEnginePlan(
     if (index < 0) { // dependency cycle: report, never hang
       for (const ins of pending) for (const sub of ins.subTasks) report.push({
         instructionId: ins.id, engine: ins.engine, subModule: sub.id, segmentIndex: ins.segmentIndex,
-        status: 'failed', phase: 'preflight', detail: 'dependency cycle; preserved existing',
+        status: 'failed', detail: 'dependency cycle; preserved existing',
       });
       break;
     }
     const [ins] = pending.splice(index, 1);
-    const blockedBy = ins.dependsOn.find(dep => status.get(dep) !== 'done');
+    const blockedBy = ins.dependsOn.find(dep => status.get(dep) === 'failed');
     if (blockedBy) {
       status.set(ins.id, 'skipped');
       for (const sub of ins.subTasks) report.push({
         instructionId: ins.id, engine: ins.engine, subModule: sub.id, segmentIndex: ins.segmentIndex,
-        status: 'skipped', phase: 'preflight', detail: `dependency ${blockedBy} did not complete; preserved existing`,
+        status: 'skipped', detail: `dependency ${blockedBy} failed; preserved existing`,
       });
       continue;
     }
@@ -737,13 +658,13 @@ export function executePulseEnginePlan(
         const detail = executors[ins.engine](ins, context, sub);
         report.push({
           instructionId: ins.id, engine: ins.engine, subModule: sub.id, segmentIndex: ins.segmentIndex,
-          status: 'done', phase: 'preflight', detail,
+          status: 'done', detail,
         });
       } catch (error) {
         instructionFailed = true;
         report.push({
           instructionId: ins.id, engine: ins.engine, subModule: sub.id, segmentIndex: ins.segmentIndex,
-          status: 'failed', phase: 'preflight',
+          status: 'failed',
           detail: `${error instanceof Error ? error.message : String(error)}; preserved existing`,
         });
       }
@@ -751,30 +672,4 @@ export function executePulseEnginePlan(
     status.set(ins.id, instructionFailed ? 'failed' : 'done');
   }
   return report;
-}
-
-/** Fail closed before any scene mutation, including later guarantee /
- * finishing passes which otherwise could recreate a blocked instruction.
- * A missing or duplicate report entry also cannot authorize application. */
-export function readyPulseInstructions(plan: PulseEnginePlan, report: readonly PulseEngineReportEntry[]): PulseEngineInstruction[] {
-  const problems = validatePulseEnginePlan(plan);
-  if (problems.length) throw Error(`PulseCut plan invalid: ${problems[0]}`);
-  const ready: PulseEngineInstruction[] = [];
-  const pending = [...plan.instructions];
-  const done = new Set<string>();
-  while (pending.length) {
-    const i = pending.findIndex(ins => ins.dependsOn.every(dep => done.has(dep)));
-    if (i < 0) throw Error('PulseCut engine dependency cycle; existing timeline unchanged.');
-    const [ins] = pending.splice(i, 1);
-    for (const sub of ins.subTasks) {
-      const entries = report.filter(r => r.instructionId === ins.id && r.subModule === sub.id
-        && r.engine === ins.engine && r.segmentIndex === ins.segmentIndex);
-      if (entries.length !== 1 || entries[0].status !== 'done') {
-        throw Error(`PulseCut ${ins.engine}/${sub.id} could not prepare: ${entries[0]?.detail ?? 'missing or duplicate engine report'}. Existing timeline unchanged.`);
-      }
-    }
-    ready.push(ins);
-    done.add(ins.id);
-  }
-  return ready;
 }

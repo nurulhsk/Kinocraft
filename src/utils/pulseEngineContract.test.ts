@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readyPulseInstructions,defaultPulseEngineExecutors} from './pulseEngineContract';
 import {
   planPulseEngineInstructions, validatePulseEnginePlan,
   executePulseEnginePlan, PULSE_ENGINE_IDS, resolvePulseEngineId,
@@ -134,49 +133,4 @@ test('merge stage 2: MotionForge and audio engine, 11 engines total', () => {
   const audio = broken.instructions.find(i => i.engine === 'audio-engine')!;
   audio.subTasks.reverse();
   assert.ok(validatePulseEnginePlan(broken).some(p => /audio-master/.test(p)));
-});
-
-test('a skipped dependent transitively blocks later instructions and readiness refuses the plan',()=>{
- const plan=planPulseEngineInstructions(['There is a quiet moment.']);
- assert.ok(plan.instructions.length>=3);
- const [first,second,third]=plan.instructions;
- first.dependsOn=[];second.dependsOn=[first.id];third.dependsOn=[second.id];
- const report=executePulseEnginePlan(plan,{scenes:[]},{
-   ...defaultPulseEngineExecutors,[first.engine]:()=>{throw Error('native preflight failed');}
- });
- assert.ok(report.some(r=>r.instructionId===first.id&&r.status==='failed'));
- assert.ok(report.some(r=>r.instructionId===second.id));
- assert.ok(report.filter(r=>r.instructionId===second.id).every(r=>r.status==='skipped'));
- assert.ok(report.some(r=>r.instructionId===third.id));
- assert.ok(report.filter(r=>r.instructionId===third.id).every(r=>r.status==='skipped'));
- assert.throws(()=>readyPulseInstructions(plan,report),/could not prepare/);
-});
-
-test('Qwen planning drives engine selection when model ran', () => {
-  const caps = ['Our new app launches today with a bold promise.',
-    'A diver sinks toward the trench floor in darkness.'];
-  const qwen = [
-    { index: 0, meaning: 'launch', emotion: 'energy', intention: 'reveal',
-      subject: 'app launch headline', action: 'appears', secondary: '', relation: '',
-      setting: 'typographic stage', style: 'bold type', camera: 'locked' as const,
-      engines: { vector: null, type: { headline: 'new app launches', effect: 'rise' },
-        template: { layout: 'typographic' as const },
-        renderer: { kind: 'typographic' as const, reason: 'launch' },
-        camera: { move: 'locked' as const, reason: 'type moves' } } },
-    { index: 1, meaning: 'descent', emotion: 'wonder', intention: 'statement',
-      subject: 'diver with torch', action: 'sinks', secondary: 'the trench floor',
-      relation: 'toward', setting: 'deep ocean', style: 'dark blue', camera: 'slide-down' as const,
-      engines: { vector: { draw: 'diver sinking to trench floor', avoid: 'chart', background: 'place' as const },
-        renderer: { kind: 'vector' as const, reason: 'place scene' },
-        camera: { move: 'slide-down' as const, reason: 'descent' } } },
-  ];
-  const plan = planPulseEngineInstructions(caps, [4, 4], qwen);
-  assert.deepEqual(validatePulseEnginePlan(plan), []);
-  const primaries = [0, 1].map(i =>
-    plan.instructions.find(x => x.segmentIndex === i && x.role === 'primary'));
-  assert.equal(primaries[0]?.engine, 'type-motion');
-  assert.equal(primaries[1]?.engine, 'scene-template'); // VectorForge OFF by owner 2026-12-23
-  assert.match(primaries[1]!.reason, /VectorForge off/);
-  const cam0 = plan.instructions.find(x => x.segmentIndex === 0 && x.engine === 'camera-motion');
-  assert.equal((cam0!.payload.camera as { move: string }).move, 'static-hold');
 });

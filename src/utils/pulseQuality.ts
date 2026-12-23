@@ -1,6 +1,5 @@
 import {validateMotionTracks} from './motionValidation';
 import type {CanvasElement, Scene} from '../types/studio';
-import {hasVisiblePulseLayer} from './pulseGenerationSafety';
 export type PulseQualityIssue = {sceneId:string; layerId?:string; code:string; corrected:boolean};
 const finite = Number.isFinite;
 const clamp=(n:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,n));
@@ -49,26 +48,4 @@ export function inspectPulseQuality(input:readonly Scene[]):{scenes:Scene[];issu
   return {...scene,elements};
  });
  return {scenes,issues};
-}
-
-/** Final, read-only validation: never unhide intentionally replaced assets
- * or retime engine-generated content merely to make a report look clean. */
-export function inspectFinalPulseQuality(scenes:readonly Scene[]):PulseQualityIssue[]{
- const issues:PulseQualityIssue[]=[];
- for(const scene of scenes){
-  const report=(code:string,e?:CanvasElement)=>issues.push({sceneId:scene.id,layerId:e?.id,code,corrected:false});
-  const visible=scene.elements.filter(e=>!e.hidden);
-  if(!visible.some(e=>hasVisiblePulseLayer(e,scene.duration)))report('missing-visual');
-  for(const e of visible){
-   if(!Number.isFinite(e.opacity)||e.opacity<0||e.opacity>1)report('opacity-range',e);
-   if(![e.x,e.y,e.width,e.height].every(finite)||e.width<=0||e.height<=0)report('invalid-geometry',e);
-   const c=e.clipWindow;
-   if(c&&(!finite(c.start)||!finite(c.end)||c.start<0||c.end>scene.duration+.003||c.end<=c.start))report('invalid-clip-window',e);
-   for(const code of validateMotionTracks(e.motionTracks??{}))report(code,e);
-  }
-  const assets=visible.filter(visual);
-  const concurrent=(a:CanvasElement,b:CanvasElement)=>Math.min(a.clipWindow?.end??scene.duration,b.clipWindow?.end??scene.duration)>Math.max(a.clipWindow?.start??0,b.clipWindow?.start??0);
-  if(assets.some((a,i)=>assets.slice(i+1).some(b=>overlap(a,b)&&concurrent(a,b))))report('static-overlap');
- }
- return issues;
 }

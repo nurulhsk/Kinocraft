@@ -1,8 +1,6 @@
-import { splitAnimatedIllustrationParts } from './illustrationPartLayers';
-import { gradedPaint } from './gradedPaint';
 import type { CanvasElement, EntranceAnimation, LoopAnimation } from '../types/studio';
 import { vectorDataUrl, type VectorGraphic, type VectorPath } from './vectorForge';
-import { generalComposition, matchGeneral, drawnFamilyRepeatCount } from './sentenceGeneral';
+import { generalComposition, matchGeneral } from './sentenceGeneral';
 import { analyzeIntention, type IntentionContext } from './sentenceIntention';
 import { analyzeWorld, worldComposition } from './sentenceWorld';
 import { analyzeStoryMotion, applyStoryMotion, cameraMotionFor } from './storyMotion';
@@ -11,10 +9,6 @@ import {
   type TypographicSceneEnginePlan,
 } from './typographicStyle';
 import type { CameraMotion } from './cameraMotion';
-import { cleanComposition } from './cleanComposition';
-import { D } from './sentenceDraw';
-import { drawPerson } from './drawingPeople';
-import { styleForScript, styleForScene, primaryVisualType } from './sentenceStyle';
 export { analyzeIntention };
 export { analyzeWorld, qcWorldJourney } from './sentenceWorld';
 export { analyzeStoryMotion } from './storyMotion';
@@ -46,8 +40,8 @@ const FAMILY_RULES: readonly { family: SentenceIllustrationFamily; rx: RegExp }[
   { family: 'clean-where', rx: /\bclean\s+where\b|\bwhere\b[^.?!]*\bclean\b/i },
   { family: 'question', rx: /\bhave a question\b|\b(question|questions)\b[^.?!]*\?|\?\s*$|\b(ask|asked|wonder|wondering)\b/i },
   { family: 'guardian-nature', rx: /\b(guardian|guardians|protect\w*|defend\w*)\b[^.?!]*\b(nature|forest|earth|planet|environment)\b|\b(nature|forest|earth|planet|environment)\b[^.?!]*\b(guardian|protect\w*)\b/i },
-  { family: 'advertisement-green', rx: /\b(advertisement|advertisements|advert|ad|ads|billboard|poster|campaign|marketing)\b[^.?!]*\b(clean|green|sustainable|eco)\b|\b(clean|green|sustainable|eco)\b[^.?!]*\b(advertisement|billboard|poster|campaign|marketing)\b|\bpaint\w*\b[^.?!]*\bgreen\b/i },
-  { family: 'product-word', rx: /\b(product|products|package|packaging|brand|brands|bottle|label)\b[^.?!]*\b(clean|green|sustainable|eco)\b|\b(clean|green|sustainable|eco)\b[^.?!]*\b(product|package|packaging|brand|bottle|label)\b/i },
+  { family: 'advertisement-green', rx: /\b(advertisement|advertisements|advert|ad|ads|billboard|poster|campaign|marketing)\b|\bpaint\w*\b[^.?!]*\bgreen\b/i },
+  { family: 'product-word', rx: /\b(product|products|package|packaging|brand|brands|bottle|label)\b/i },
   { family: 'mountains', rx: /\b(mountain|mountains|peak|peaks|himalaya\w*)\b/i },
   { family: 'clean-transportation', rx: /\b(transportation|transport|vehicle|vehicles|electric car|bus|train|tram|bicycle|bike|traffic|road|roads|journey|travel)\b/i },
   { family: 'clean-technology', rx: /\b(technology|technologies|tech|digital|chip|chips|circuit|software|computer|computers|ai|robot|device|devices|innovation)\b/i },
@@ -58,9 +52,8 @@ const FAMILY_RULES: readonly { family: SentenceIllustrationFamily; rx: RegExp }[
   { family: 'clean-word', rx: /^\W*(clean|pure|fresh|green)\W*$/i },
   { family: 'landscape', rx: /\b(nature|forest|forests|tree|trees|river|ocean|sea|lake|village|farm|field|fields|garden|earth|planet|climate|environment)\b/i },
   { family: 'city', rx: /\b(city|cities|urban|skyline|building|buildings|town|street)\b/i },
-  // No corporate-alone / clean-anywhere fallback: a lone company
-  // noun must not plaque "beautiful", a kitchen-clean sentence
-  // must not plaque giant "CLEAN" (meaningless word).
+  { family: 'word-corporate', rx: /\b(corporation|corporations|corporate|company|companies|business|beautiful word)\b/i },
+  { family: 'clean-word', rx: /\b(clean|pure|fresh|sparkle|sparkles)\b/i },
 ];
 
 /** Semantic family for one sentence caption; editorial fallback is seeded. */
@@ -177,8 +170,24 @@ function birds(name: string, cx: number, cy: number, s: number, color: string): 
   ], color, 4 * s));
 }
 function person(name: string, cx: number, baseY: number, h: number, skin: string, clothes: string, dark: string): VectorPath[] {
-  // Single human ownership (drawingPeople) even on the legacy absolute canvas.
-  return drawPerson(D.absolute(), cx / 1000, baseY / 1000, h / 1000, { name, skinTone: skin, topColor: clothes, bottomColor: dark, hairColor: dark, shadow: false });
+  const headR = h * 0.11;
+  return [
+    ellipse(`${name} head`, cx, baseY - h + headR, headR, headR * 1.08, skin),
+    blob(`${name} hair`, [
+      [cx - headR, baseY - h + headR * 0.9], [cx - headR * 0.9, baseY - h - headR * 0.1],
+      [cx, baseY - h - headR * 0.35], [cx + headR * 0.9, baseY - h - headR * 0.1],
+      [cx + headR, baseY - h + headR * 0.9], [cx + headR * 0.4, baseY - h + headR * 0.35],
+      [cx - headR * 0.4, baseY - h + headR * 0.35],
+    ], dark),
+    blob(`${name} body`, [
+      [cx - h * 0.16, baseY], [cx - h * 0.15, baseY - h * 0.52], [cx - h * 0.1, baseY - h * 0.74],
+      [cx + h * 0.1, baseY - h * 0.74], [cx + h * 0.15, baseY - h * 0.52], [cx + h * 0.16, baseY],
+    ], clothes),
+    blob(`${name} body shade`, [
+      [cx + h * 0.02, baseY], [cx + h * 0.03, baseY - h * 0.74], [cx + h * 0.1, baseY - h * 0.74],
+      [cx + h * 0.15, baseY - h * 0.52], [cx + h * 0.16, baseY],
+    ], dark),
+  ];
 }
 function smoke(name: string, cx: number, cy: number, s: number, fill: string): VectorPath[] {
   return [
@@ -1555,8 +1564,7 @@ export function sentenceIllustrationElements(
   const cleanAsserted = /\bclean\s+(energy|technology|transportation|future|where|word)\b|^\W*clean\W*$/i.test(caption)
     && !/\b(but|while|smoke|not|never|called it)\b/i.test(caption);
   const useGeneral =
-    Boolean(ctx.direction?.plan)
-    || specific === 'landscape' || specific === 'city' || specific === 'editorial'
+    specific === 'landscape' || specific === 'city' || specific === 'editorial'
     || (intention.intention !== 'statement' && !cleanAsserted
       && specific !== 'clean-where'
       && !(specific === 'question' && /have a question/i.test(caption)))
@@ -1584,30 +1592,15 @@ export function sentenceIllustrationElements(
   // story-motion/parallax pass must NOT be applied (parallax scale
   // would break the type layout) and the camera stays locked —
   // motion comes from the elements, never a whole-frame move.
-  if (!ctx.forceIllustration&&captions.length >= 3) {
+  if (captions.length >= 3) {
     const typo = analyzeTypographicScript(captions);
-    // Primary visual-type dispatch (owner 2026-12-23): diagram /
-    // typographic are primary types decided per sentence, not
-    // illustration decorations. A data/system sentence goes diagram,
-    // an abstract claim typographic, even when the whole script is
-    // not a product-launch typographic script; concrete story
-    // sentences stay illustration. Repetition of one generic family
-    // (money-coins, monument-history stamped again) also breaks here.
-    const idx = ctx.index ?? sceneIndex;
-    // Count the family actually DRAWN (money-coins, monument-history
-    // hero keys), not the coarse bucket — the coarse count missed
-    // the stamp entirely when captions sat in different buckets.
-    const repeatedFamily = Math.max(
-      captions.slice(0, idx).filter(c => sentenceIllustrationFamily(c) === specific).length,
-      drawnFamilyRepeatCount(captions, idx));
-    const primary = primaryVisualType(captions, caption, { repeatedFamily });
-    if (typo.enabled || primary.type === 'diagram' || primary.type === 'typographic') {
+    if (typo.enabled) {
       const t = typographicElements(
         caption, sceneIndex, idPrefix, baseZIndex, aspectRatio,
         { captions, index: ctx.index ?? sceneIndex },
       );
       return {
-        family: primary.type === 'diagram' ? `diagram-${t.template}` : t.family.startsWith('typographic-') ? t.family : `typographic-${t.family}`,
+        family: t.family.startsWith('typographic-') ? t.family : `typographic-${t.family}`,
         elements: t.elements,
         background: t.background,
         signature: t.signature,
@@ -1620,15 +1613,9 @@ export function sentenceIllustrationElements(
       };
     }
   }
-  // Direction setting/subject counts toward world detection: model says
-  // underwater abyss, scene must be that world even if caption alone
-  // is a fragment. Augmented captions only for detection/composition.
-  const augCaptions = ctx.directions?.length
-    ? captions.map((c, i) => `${c} ${ctx.directions?.[i]?.subject ?? ''} in ${ctx.directions?.[i]?.setting ?? ''}`)
-    : captions;
-  const world = captions.length >= 3 ? analyzeWorld(augCaptions) : null;
+  const world = captions.length >= 3 ? analyzeWorld(captions) : null;
   if (world?.world) {
-    const w = worldComposition(caption, ctx.index ?? sceneIndex, landscape, augCaptions);
+    const w = worldComposition(caption, ctx.index ?? sceneIndex, landscape, captions);
     family = w.family;
     signature = w.signature;
     composition = w.composition;
@@ -1649,187 +1636,44 @@ export function sentenceIllustrationElements(
   // background drifts least, foreground most, scale always >1 so the
   // full-bleed frame never reveals an edge. Hero layers also breathe
   // (pulse loop) and the camera pushes in gently (scene level).
-  // Clean composition (owner 2026-12-23): one clear hero on a quiet
-  // colour field; background illustration only when place is meaning.
-  composition = cleanComposition(composition, caption, landscape, ctx.index ?? sceneIndex, ctx.direction?.engines?.vector?.background,
-    ctx.direction ? `${ctx.direction.subject} ${ctx.direction.setting} ${ctx.direction.intention} ${ctx.direction.secondary ?? ''} ${ctx.direction.relation ?? ''} ${ctx.direction.engines?.vector?.draw ?? ''}` : '',
-    ctx.direction ? { action: ctx.direction.action, secondary: ctx.direction.secondary, relation: ctx.direction.relation } : undefined,
-    // Style emerges from the whole script (topic/tone/era/place/
-    // emotion), bent per scene by intention — never a house template.
-    (() => {
-      const profile = styleForScene(styleForScript(captions), intention.intention);
-      let seed = 0;
-      const whole = captions.join(' ');
-      for (let i = 0; i < whole.length; i++) seed = (seed * 31 + whole.charCodeAt(i)) % 100000;
-      return { ...profile, scriptSeed: seed };
-    })());
   const layerCount = Math.max(1, composition.layers.length - 1);
-  // Multi-layer parts movement (owner 2026-12-23): a hero is not one
-  // flat card sliding in — its parts move individually. Appendage /
-  // detail paths (tail, fin, wing, arm, head, sail, smoke, glow...)
-  // become their own sublayers with their own loop phase and an
-  // oscillation track, while the body carries the entrance. Place /
-  // midground / foreground layers each drift at their own depth.
-  const partLoop = (name: string): LoopAnimation =>
-    /smoke|flame|glow|lure/i.test(name) ? 'shimmer'
-    : /head|hair|ear/i.test(name) ? 'bob'
-    : 'sway';
-  const elements: CanvasElement[] = composition.layers.flatMap((layer, i) => {
-    const subs = splitAnimatedIllustrationParts(layer);
-    const hasParts = subs.length > 1;
-    return subs.map((sub, subIndex) => {
+  const elements: CanvasElement[] = composition.layers.map((layer, i) => {
     const depth = i / layerCount;
-    // Restrained depth only (owner 2026-12-23: jitter/oversized/forced
-    // motion): background near-locked, foreground drifts a touch; no
-    // whole-frame zoom in every scene. Direction alternates by scene so
-    // consecutive scenes do not move identically.
-    const dir = (composition.layers.length + i) % 2 === 0 ? 1 : -1;
-    // Visible layer animation (owner verdict 2026-12-23: no animation,
-    // one layer): each depth plane travels a clearly readable distance
-    // at its own rate — background least, foreground most (parallax),
-    // hero carries the action. Amplitudes are % of frame; the old
-    // 0.12% drift was literally invisible.
-    const isHeroLayer = !/place background|midground|foreground|secondary|support|relation/i.test(layer.name);
-    const travel = sub.part === 'atmosphere' ? 2.6
-      : /foreground/i.test(layer.name) ? 2.2
-      : isHeroLayer ? 1.6
-      : /secondary|support/i.test(layer.name) ? 1.2
-      : /midground/i.test(layer.name) ? 0.9 : 0.45;
-    const sinkScene = /\b(sink|sinking|descend|dive|diving|deep|depth|down|fall|falling|drop)\b/i.test(caption);
-    const riseScene = /\b(rise|rising|fly|flying|soar|climb|float up|surface)\b/i.test(caption);
     const motionTracks = {
       scale: [
-        { at: 0, value: 1.01 + depth * 0.01, easing: 'smooth' as const },
-        { at: 1, value: 1.03 + depth * 0.035, easing: 'smooth' as const },
+        { at: 0, value: 1.015 + depth * 0.012, easing: 'smooth' as const },
+        { at: 1, value: 1.045 + depth * 0.05, easing: 'smooth' as const },
       ],
       x: [
-        { at: 0, value: dir * travel * 0.5, easing: 'smooth' as const },
-        { at: 0.5, value: 0, easing: 'smooth' as const },
-        { at: 1, value: dir * -travel * 0.5, easing: 'smooth' as const },
+        { at: 0, value: 0.4 - depth * 0.8, easing: 'smooth' as const },
+        { at: 1, value: -0.4 + depth * 0.8, easing: 'smooth' as const },
       ],
-      y: isHeroLayer && sinkScene
-        ? [{ at: 0, value: -1.8, easing: 'smooth' as const }, { at: 1, value: 2.2, easing: 'smooth' as const }]
-        : isHeroLayer && riseScene
-        ? [{ at: 0, value: 1.8, easing: 'smooth' as const }, { at: 1, value: -2.2, easing: 'smooth' as const }]
-        : [
-          { at: 0, value: (0.5 - depth) * 0.9, easing: 'smooth' as const },
-          { at: 0.5, value: (depth - 0.5) * 0.5, easing: 'smooth' as const },
-          { at: 1, value: (depth - 0.5) * 0.9, easing: 'smooth' as const },
-        ],
+      y: [
+        { at: 0, value: 0.3 - depth * 0.35, easing: 'smooth' as const },
+        { at: 1, value: -0.3 + depth * 0.2, easing: 'smooth' as const },
+      ],
     };
     const graphic: VectorGraphic = {
-      title: `Sentence illustration / ${family} / ${sub.name}`.slice(0, 100),
-      // Never crash a build on one out-of-canvas point (birds/storm
-      // scene did): clamp every node into the editable canvas.
-      paths: (styleForScript(captions).visualType ? [...sub.paths] : gradedPaint(sub.paths)).map(p => ({ ...p,
-        width: Number.isFinite(p.width) ? Math.min(Math.max(p.width, 0), 80) : 0,
-        nodes: p.nodes.map(n => ({ ...n, x: Math.min(1000, Math.max(0, n.x)), y: Math.min(1000, Math.max(0, n.y)) })),
-        ...(p.contours ? { contours: p.contours.map(c => c.map(n => ({ ...n, x: Math.min(1000, Math.max(0, n.x)), y: Math.min(1000, Math.max(0, n.y)) }))) } : {}),
-      })),
+      title: `Sentence illustration / ${family} / ${layer.name}`,
+      paths: layer.paths,
     };
-    // Part oscillation with JOINT PIVOTS (owner 2026-12-23): an arm
-    // swings from the shoulder, a leg from the hip, a head nods from
-    // the neck — never rotating around the frame centre, which tore
-    // limbs off the body. The element box is the full frame, so
-    // rotation about the joint is realised as rotation about the
-    // centre plus a compensating translation track:
-    //   T = (J - C) - s*R(theta)*(J - C)
-    // computed per keyframe in frame pixels (aspect-aware), on top of
-    // the body layer's own drift so the limb travels WITH the body.
-    // Walking phase: left leg with right arm, right leg with left arm.
-    const osc = (amp: number, phase: number) => [0, 0.25, 0.5, 0.75, 1].map((at, k) => ({
-      at, value: Math.round(Math.sin((k / 4) * Math.PI * 2 + phase) * amp * 1000) / 1000,
-      easing: 'smooth' as const,
-    }));
-    const sample = (keys: { at: number; value: number }[], at: number) => {
-      if (at <= keys[0].at) return keys[0].value;
-      for (let k = 1; k < keys.length; k++) {
-        if (at <= keys[k].at) {
-          const t = (at - keys[k - 1].at) / Math.max(1e-6, keys[k].at - keys[k - 1].at);
-          const e = t * t * (3 - 2 * t);
-          return keys[k - 1].value + (keys[k].value - keys[k - 1].value) * e;
-        }
-      }
-      return keys[keys.length - 1].value;
-    };
-    const part = sub.part;
-    const rotating = /\b(arm|leg|head|tail|fin|flipper|wing|tentacle|sail|flag|branch|leaf)\b/i.test(part);
-    const phase = /\barm left\b/i.test(part) || /\bleg right\b/i.test(part) ? Math.PI
-      : /\b(arm|leg) right\b|\bleg left\b/i.test(part) ? 0
-      : subIndex * 1.1;
-    const amp = /\barm\b/i.test(part) ? 4 : /\bleg\b/i.test(part) ? 3
-      : /\bhead\b/i.test(part) ? 1.4 : /\b(branch|leaf)\b/i.test(part) ? 1.6 : 3.2;
-    const rotation = rotating ? osc(amp, phase) : undefined;
-    // Pivot in frame percent: landscape band y 219..781, portrait
-    // column x 219..781 of the square vector canvas.
-    const aspect = landscape ? 16 / 9 : 9 / 16;
-    const joint = sub.pivot ? {
-      x: landscape ? sub.pivot.x / 10 : (sub.pivot.x - 219) / 5.62,
-      y: landscape ? (sub.pivot.y - 219) / 5.62 : sub.pivot.y / 10,
-    } : { x: 50, y: 50 };
-    const pivotComp = (at: number, thetaDeg: number) => {
-      const dx = ((joint.x - 50) / 100) * aspect, dy = (joint.y - 50) / 100;
-      const th = (thetaDeg * Math.PI) / 180, sc = sample(motionTracks.scale, at);
-      const rx = sc * (dx * Math.cos(th) - dy * Math.sin(th));
-      const ry = sc * (dx * Math.sin(th) + dy * Math.cos(th));
-      return { x: ((dx - rx) / aspect) * 100, y: (dy - ry) * 100 };
-    };
-    const bobAmp = /^boat\b/i.test(part) ? 0.55 : part === 'rain' ? -1.4
-      : /smoke|flame/i.test(part) ? 0.5 : 0;
-    const partTracks = part ? {
-      ...motionTracks,
-      x: part === 'atmosphere' ? osc(1.8, subIndex * 1.3)
-        : /tail|fin|flipper|wing|tentacle|sail|flag|scarf/i.test(part) && !rotating
-          ? osc(1.15, subIndex * 1.3)
-          : [0, 0.25, 0.5, 0.75, 1].map((at, k) => ({
-              at,
-              value: Math.round((sample(motionTracks.x, at)
-                + (rotation ? pivotComp(at, rotation[k].value).x : 0)) * 1000) / 1000,
-              easing: 'smooth' as const,
-            })),
-      y: part === 'atmosphere' ? osc(-1.6, subIndex * 1.7)
-        : [0, 0.25, 0.5, 0.75, 1].map((at, k) => ({
-            at,
-            value: Math.round((sample(motionTracks.y, at)
-              + (rotation ? pivotComp(at, rotation[k].value).y : 0)
-              + (bobAmp ? Math.sin((k / 4) * Math.PI * 2 + subIndex * 1.7) * bobAmp : 0)) * 1000) / 1000,
-            easing: 'smooth' as const,
-          })),
-      ...(rotation ? { rotation } : {}),
-    } : motionTracks;
-    // A hero split into parts must not float/sway as a body while its
-    // limbs follow other loops (phase differs per element id and the
-    // anatomy tears). Motion tracks carry the life; only opacity
-    // shimmer (smoke/flame/glow) may loop on a part.
-    const layerLoop: LoopAnimation | undefined = hasParts
-      ? (/smoke|flame|glow|lure/i.test(part) ? 'shimmer' : undefined)
-      : part ? partLoop(part)
-      : layer.loop ?? (/foreground/i.test(layer.name) ? 'sway'
-        : /midground/i.test(layer.name) ? 'float' : undefined);
     return {
-      id: `${idPrefix}-sentence-${i}${sub.part ? `-part-${sub.part.replace(/[^a-z0-9]+/gi, '-')}` : ''}`,
+      id: `${idPrefix}-sentence-${i}`,
       type: 'image',
-      label: `Sentence illustration / ${family} / ${sub.name}`,
+      label: `Sentence illustration / ${family} / ${layer.name}`,
       x: 0, y: 0, width: 100, height: 100,
       color: composition.background,
       fontSize: 30, opacity: 1,
       animation: layer.animation, easing: 'ease-out',
-      animDuration: 0.55, delay: layer.delay + (sub.part === 'atmosphere' ? 0.05 : 0),
-      // Layer in/out (owner verdict 2026-12-23): every plane leaves
-      // on its own path at scene end — foreground first, background
-      // last (fade), hero slides with the action direction.
-      exitAnimation: /place background/i.test(layer.name) ? 'fade-out' as const
-        : /foreground|atmosphere/i.test(sub.name) ? 'slide-down-out' as const
-        : sinkScene ? 'slide-down-out' as const : 'zoom-out' as const,
-      ...(layerLoop ? { loopAnimation: layerLoop, loopSpeed: 0.5 + i * 0.14 + subIndex * 0.23 } : {}),
-      motionTracks: partTracks,
-      zIndex: baseZIndex + i * 10 + subIndex,
+      animDuration: 0.55, delay: layer.delay,
+      ...(layer.loop ? { loopAnimation: layer.loop, loopSpeed: 0.7 } : {}),
+      motionTracks,
+      zIndex: baseZIndex + i * 10,
       vectorGraphic: graphic,
       imageUrl: vectorDataUrl(graphic),
       diagram: true,
       fullBleed: true,
     } satisfies CanvasElement;
-    });
   });
   composition.texts.forEach((spec, i) => {
     elements.push({
@@ -1856,7 +1700,7 @@ export function sentenceIllustrationElements(
   const direction = story.scenes[Math.min(ctx.index ?? sceneIndex, story.scenes.length - 1)];
   const directed = direction ? applyStoryMotion(elements, direction) : elements;
   return {
-    family, elements: directed, background: ctx.direction?.plan?.backgroundColour ?? composition.background, signature,
+    family, elements: directed, background: composition.background, signature,
     intention: intention.intention,
     cameraMotion: direction ? cameraMotionFor(direction) : undefined,
     world: world?.world ?? undefined,

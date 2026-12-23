@@ -1,8 +1,7 @@
-import {canonical,words} from './pulseAssetNames';
 import { D, L, type Composition, type HeroFn } from './sentenceDraw';
 import { HEROES_A } from './sentenceHeroesA';
 import { HEROES_B } from './sentenceHeroesB';
-import { HEROES_C, SUBJECT_HEROES_C } from './sentenceHeroesC';
+import { HEROES_C } from './sentenceHeroesC';
 import type { VectorPath } from './vectorForge';
 import { analyzeIntention, type IntentionContext, type SentenceIntention } from './sentenceIntention';
 import { detailForSentence, drawDetail, type DetailKind } from './sentenceDetails';
@@ -31,7 +30,7 @@ export type { SentenceIntention, IntentionContext };
  * the same composition never counts as a different scene (see QC below).
  */
 
-export const HEROES: Record<string, HeroFn> = { ...HEROES_A, ...HEROES_B, ...HEROES_C, ...SUBJECT_HEROES_C };
+export const HEROES: Record<string, HeroFn> = { ...HEROES_A, ...HEROES_B, ...HEROES_C };
 
 type CoarseSetting = 'meadow' | 'interior' | 'night' | 'ocean' | 'city' | 'field' | 'space' | 'stage';
 export type Setting = SceneSetting;
@@ -47,11 +46,10 @@ export interface GeneralMatch {
 type Rule = [hero: string, setting: CoarseSetting, rx: RegExp, weight: number];
 
 const R: Rule[] = [
-  ['riverside-village', 'meadow', /\briver\b[^.?!]*\b(bridge|cottages?|village)\b|\b(suspension bridge)\b|\briverside\b[^.?!]*\b(village|mountain|sunset)\b/i, 20],
   // money / business / economy
   ['money-coins', 'stage', /\b(money|rupee|rupees|dollar|dollars|cash|coin|coins|wealth|rich|poor|poverty|income|salary|wage|wages|debt|loan|price|cost|expensive|cheap|pay|paid|payment|earn|earns|earned|savings|save money|saving|borrow\w*|grocer\w*|leak\w*|subscription\w*|charges|orders|rent|fees|spent|spending|budget|fortune|bill|bills|account empties)\b/i, 3],
   ['bank', 'city', /\b(bank|banks|banking|account|deposit|interest rate|central bank)\b/i, 4],
-  ['chart-growth', 'stage', /\b(grow|grows|growth|rise|rises|rising|rose|increase|increases|increased|surge|boom|profit|profits|revenue|stock|stocks|share|shares|invest|investment|economy|economic|gdp|inflation|percent|percentage|million|billion|trillion)\b/i, 3],
+  ['chart-growth', 'stage', /\b(grow|grows|growth|rise|rises|rising|rose|increase|increases|increased|surge|boom|profit|profits|revenue|sales|market|markets|stock|stocks|share|shares|invest|investment|economy|economic|gdp|inflation|percent|percentage|million|billion|trillion)\b/i, 3],
   ['chart-fall', 'stage', /\b(fall|falls|falling|fell|drop|drops|dropped|decline|declines|crash|crisis|recession|loss|losses|collapse|collapsed|shrink|unemployment|jobless)\b/i, 3],
   ['briefcase-office', 'interior', /\b(job|jobs|office|work|working|career|business|company|companies|corporation|corporate|startup|entrepreneur|meeting|boss|employee|employees)\b/i, 2],
   ['handshake', 'stage', /\b(deal|agreement|agree|agreed|partner|partnership|trade|treaty|promise|promised|trust|contract)\b/i, 3],
@@ -62,16 +60,11 @@ const R: Rule[] = [
   ['justice-scales', 'interior', /\b(court|judge|justice|law|laws|legal|trial|verdict|guilty|innocent|rights|freedom|equality|protest|protests)\b/i, 3],
   ['soldier-shield', 'field', /\b(war|wars|army|soldier|soldiers|battle|attack|attacks|weapon|weapons|military|defence|defense|enemy|fight|fighting|conflict|violence|killed|border)\b/i, 3],
   ['monument-history', 'meadow', /\b(history|historical|ancient|century|centuries|ruins|monument|heritage|civilization|civilisation|independence|freedom fighter|old times|past|years ago)\b/i, 3],
-  ['earth-sun-orbit', 'space', /\bearth\b[^.?!]*\borbit\w*\b[^.?!]*\bsun\b/i, 15],
-  ['sundial', 'stage', /\bsundial\b/i, 8],
-  ['seated-dog', 'meadow', /\b(dog|dogs|puppy|puppies)\b/i, 9],
-  ['dark-sky', 'night', /\b(dark sky|sky darkened|dark clouds)\b/i, 8],
-  ['literal-person', 'meadow', /\b(farmer carr(?:y|ies|ying|ied) (?:a |the )?basket|childhood|little girl|little boy|girl walking|woman walking|person sitting|child walking|moment of silence|silent reflection)\b/i, 9],
   ['clock-time', 'stage', /\b(clock|hour|hours|minute|minutes|wait|waiting|deadline)\b/i, 2],
   ['key-lock', 'stage', /\b(secret|secrets|hidden|lock|locked|unlock|key|keys|password|privacy|private|safe|safety|secure|security|closed|open the door)\b/i, 3],
   ['map-globe', 'stage', /\b(world|globe|global|country|countries|nation|nations|map|maps|international|across|everywhere|earth|planet)\b/i, 2],
-  ['bridge', 'ocean', /\b(bridge|connect|connects|connected|connection|link|links|between|across the river|join|joined)\b/i, 2],
-  ['lighthouse', 'ocean', /\b(lighthouse|guide|guidance|direction|lost|find the way|signal|warning|danger|dangerous|risk|risks)\b/i, 2],
+  ['bridge', 'ocean', /\b(bridge|connect|connects|connected|connection|link|links|between|across the river|join|joined|together)\b/i, 2],
+  ['lighthouse', 'ocean', /\b(lighthouse|guide|guidance|direction|lost|find the way|hope|signal|warning|danger|dangerous|risk|risks)\b/i, 2],
   // science / space / technology
   ['rocket', 'space', /\b(rocket|spacecraft|launch|launched|mission to|orbit|astronaut|space station|mars|moon landing)\b/i, 4],
   ['planet', 'space', /\b(planet|planets|mars|venus|jupiter|saturn|moon|stars|star|galaxy|universe|solar system|astronomy)\b/i, 3],
@@ -95,28 +88,11 @@ const R: Rule[] = [
   ['ocean-wave', 'ocean', /\b(mangrove\w*|embankment|coastal|shore|sea rises|forest standing in the water)\b/i, 5],
   ['village-home', 'meadow', /\b(pond|ponds|ghat|tubewell\w*|bathing steps)\b/i, 5],
   ['ship-boat', 'ocean', /\b(ship|ships|boat|boats|sail|sailing|voyage|port|harbour|harbor|fisherman|fishermen|fishing)\b/i, 3],
-  ['diver', 'ocean', /\b(diver|diving|scuba)\b/i, 6],
   ['fish', 'ocean', /\b(fish|fishes|underwater|coral|reef|marine|whale|shark|dolphin)\b/i, 4],
   ['elephant', 'meadow', /\b(elephant|elephants|wildlife|wild animal|jungle|safari|tiger|lion|leopard|rhino)\b/i, 3],
-  ['goat', 'field', /\b(goat|goats)\b/i, 5],
-  ['camel', 'field', /\b(camel|camels|caravan|dunes?|oasis)\b/i, 8],
-  ['cow-goat', 'field', /\b(cow|cows|buffalo|cattle|livestock|dairy|milk|hen|hens|chicken|chickens|duck|ducks)\b/i, 3],
-  // Carrying/fetching water is a person with a pot or bucket by the
-  // water — never a boat (boat only when a boat/ship/sail is named).
-  ['water-carrier', 'ocean', /\b(carry|carries|carrying|carried|fetch\w*|bring\w*|collect\w*|haul\w*)\b[^.?!]*\b(water|pot|pitcher|bucket|pail|vessel)\b|\b(pot|pitcher|bucket|pail)\b[^.?!]*\b(river|well|pond|tap|water)\b/i, 7],
-  // Selling produce at a market/bazaar is a physical stall with crates
-  // — never a chart (chart only when numbers/growth are named).
-  ['market-stall', 'city', /\b(sell|sells|selling|sold|vendor|stall|shopkeeper|hawk\w*)\b[^.?!]*\b(vegetables?|fruit|produce|goods|market|bazaar|haat|shop)\b|\b(vegetables?|fruit|produce)\b[^.?!]*\b(market|bazaar|haat|stall)\b|\b(market|bazaar|haat)\s+stall\b/i, 6],
-  ['market-stall', 'city', /\b(market|bazaar|haat)\b/i, 3],
+  ['cow-goat', 'field', /\b(cow|cows|goat|goats|buffalo|cattle|livestock|dairy|milk|hen|hens|chicken|chickens|duck|ducks)\b/i, 3],
   ['bird', 'meadow', /\b(bird|birds|fly|flies|flying|wings|feather|feathers|nest|pigeon|parrot|crow|eagle|owl)\b/i, 3],
   ['farm-crop', 'field', /\b(farm|farms|farmer|farmers|crop|crops|field|fields|harvest|rice|wheat|grain|grains|seed|seeds|soil|agriculture|grow food|plant|plants|planted)\b/i, 3],
-  // Village scene heroes: the named place is the scene, people at
-  // true scale inside it (never a giant witness over a generic crop).
-  ['paddy-field', 'field', /\b(paddy|rice field|rice fields|wet field)\b/i, 7],
-  ['paper-boats', 'meadow', /\bpaper boats?\b/i, 8],
-  ['mother-cooking', 'interior', /\b(cook|cooks|cooking|cooked)\b[^.?!]*\b(rice|food|meal|curry|dal)\b|\bmother cooks\b/i, 7],
-  ['canal-field', 'field', /\bcanals?\b/i, 6],
-  ['village-pond', 'meadow', /\bponds?\b/i, 6],
   ['tractor', 'field', /\b(tractor|tractors|plough|plow|machinery in the field)\b/i, 4],
   ['storm-rain', 'meadow', /\b(rain|rains|raining|storm|storms|flood|floods|flooded|monsoon|cloud|clouds|thunder|lightning|cyclone\w*|drought|weather|climate|temperature|heatwave|waves slow)\b/i, 3],
   ['sun-heat', 'meadow', /\b(sun|sunlight|sunrise|sunset|hot|heat|summer|warm|warming|global warming|solar)\b/i, 2],
@@ -132,15 +108,6 @@ const R: Rule[] = [
   ['airplane', 'meadow', /\b(plane|planes|airplane|aeroplane|flight|flights|airport|fly to|flew)\b/i, 4],
   ['food-plate', 'interior', /\b(food|eat|eats|eating|ate|meal|meals|rice and|cook|cooking|kitchen|hungry|hunger|breakfast|lunch|dinner|tea|fruit|fruits|vegetable|vegetables|market food)\b/i, 3],
   ['crowd', 'city', /\b(people|person|man|woman|men|women|crowd|crowds|everyone|everybody|public|society|human|humans|population|millions of people|thousands of people)\b/i, 2],
-  // proposition catalogue subjects (owner 2026-12-23): a named subject
-  // must match its own hero, never an abstract motif or a duplicate.
-  ['caterpillar', 'meadow', /\bcaterpillars?\b/i, 6],
-  ['butterfly', 'meadow', /\bbutterfl(?:y|ies)\b/i, 6],
-  ['river-flood', 'meadow', /\b(river|stream)\b[^.?!]*\bflood\w*\b|\bflood\w*\b[^.?!]*\b(village|homes?|houses?|fields?|roads?)\b|\bflooded village\b/i, 6],
-  ['box', 'stage', /\b(box|crate|chest)\b[^.?!]*\b(contains?|holds?|inside|full of|filled)\b|\b(inside|in) the (box|crate|chest)\b/i, 5],
-  ['earth', 'space', /\b(the earth|planet earth|earth's|above the earth|around the earth|orbit\w* earth)\b/i, 5],
-  ['mars', 'space', /\bmars\b/i, 5],
-  ['ocean-floor', 'ocean', /\b(ocean floor|sea floor|seabed|bottom of (?:our |the )?(?:own )?ocean)\b/i, 6],
 ];
 
 const PEOPLE_RX = /\b(he|she|they|we|i|people|man|woman|men|women|children|child|mother|father|farmer|worker|teacher|student|doctor|king|queen|leader|friend|friends|family|villager|villagers|said|says|asked|told|spoke|speaks|looked|walked|went|came|stood|sat|smiled|laughed|cried)\b/i;
@@ -157,29 +124,8 @@ const POLYSEMY: [RegExp, string][] = [
   [/\bmarket is a jungle\b/gi, 'market danger'],
   [/\bbridge between\b/gi, 'connection between'],
 ];
-const localNarrativeRules:readonly [RegExp,string][]=[
- [/কুকুর|कुत्ता|कुत्ते/u,'dog'],
- [/পাখি|পক্ষী|पक्षी|चिड़िया/u,'bird'],
- [/মস্তিষ্ক|दिमाग|मस्तिष्क/u,'brain'],
- [/আকাশ[^।.!]{0,18}(?:কালো|অন্ধকার)|आकाश[^।.!]{0,18}(?:काला|अंधेरा)/u,'dark sky'],
- [/ছোটবেলা|बचपन/u,'childhood'],
- [/মেয়ে[^।.!]{0,40}হাঁট|लड़की[^।.!]{0,40}चल/u,'little girl walking'],
- [/মেয়ে|মেয়েটি|लड़की/u,'little girl'],
- [/গ্রাম|गाँव|गांव/u,'village'],
- [/পুকুর|तालाब/u,'pond'],
- [/সকাল|সকালে|सुबह/u,'sunrise'],
- [/চুপচাপ[^।.!]{0,18}বস|चुपचाप[^।.!]{0,18}बैठ/u,'person sitting'],
- [/ভাবি|ভাবতে|सोचते|सोचता/u,'brain'],
- [/কেন[^।.!]{0,35}মৃত্যু[^।.!]{0,30}ভয়|मृत्यु[^।.!]{0,30}डर/u,'brain psychology'],
- [/পৃথিবী[^।.!]{0,30}সূর্য[^।.!]{0,40}(?:ঘোরে|ঘুরছে)|पृथ्वी[^।.!]{0,30}सूर्य[^।.!]{0,40}(?:घूमती|चक्कर)/u,'earth orbits sun'],
-];
-const localNarrativeText=(text:string)=>localNarrativeRules.filter(([rx])=>rx.test(text)).map(([,english])=>english).join(' ');
 export function matchGeneral(caption: string, contextText = ''): GeneralMatch {
   let text = caption.trim();
-  const equivalent=words(caption).filter(w=>canonical(w)!==w).map(canonical);
-  const local=localNarrativeText(caption);if(local)text+=' '+local;
-  if(/\bmorning\b/i.test(caption))text+=' sunrise';
-  if(equivalent.length)text+=' '+[...new Set(equivalent)].join(' ');
   for (const [rx, rep] of POLYSEMY) text = text.replace(rx, rep);
   // Whole-script context at low weight: pronouns/references inherit the
   // previous sentence's subject instead of falling to an abstract motif.
@@ -202,27 +148,13 @@ export function matchGeneral(caption: string, contextText = ''): GeneralMatch {
     cur.score += w;
     scores.set(hero, cur);
   };
-  boost('brain-mind','stage',/\bbrain\b/i,8);
-  boost('sun-heat','meadow',/\bmorning\b|\bsunrise\b/i,2);
   boost('chart-fall', 'stage', /\b(market|price|prices|sales|economy|shares?)\b[^.?!]*\b(crash\w*|fell|fall\w*|drop\w*|declin\w*|collapse\w*)\b|\b(crash\w*|collapse\w*)\b[^.?!]*\b(market|economy)\b/i, 6);
-  boost('chart-growth', 'stage', /\b(price|prices|cost|sales|market|income|wages?|revenue|profit)\b[^.?!]*\b(rose|rise\w*|increas\w*|grow\w*|surge\w*|doubl\w*|percent|\d)\b/i, 5);
+  boost('chart-growth', 'stage', /\b(price|prices|cost|sales|market|income|wages?)\b[^.?!]*\b(rose|rise\w*|increas\w*|grow\w*|surge\w*)\b/i, 5);
   boost('bridge', 'ocean', /\b(build|built|building|construct\w*|cross\w*)\b[^.?!]*\bbridge\b|\bbridge\b[^.?!]*\b(river|across)\b/i, 6);
   boost('satellite', 'space', /\bsatellite\b/i, 5);
-  boost('storm-rain', 'meadow', /\b(rain|storm|monsoon)\b[^.?!]*\b(flood\w*|village|road|home|field|destroy\w*)\b/i, 5);
+  boost('storm-rain', 'meadow', /\b(rain|flood\w*|storm|monsoon)\b[^.?!]*\b(flood\w*|village|road|home|field|destroy\w*)\b/i, 5);
   boost('ship-boat', 'ocean', /\b(boat|ship)\b[^.?!]*\b(carried|carry|sail\w*|cross\w*|across)\b/i, 5);
-  boost('soldier-shield', 'field', /\b(soldiers|army|troops|guards?|guarded)\b/i, 5);
-  boost('camel', 'field', /\b(camels?|caravan)\b/i, 6);
   boost('handshake', 'stage', /\b(sign\w*|made|reach\w*)\b[^.?!]*\b(deal|agreement|treaty)\b/i, 5);
-  // Named subject + place beats time/emotion modifiers (muted test):
-  // sunrise/hope/together describe the scene, they are not its hero.
-  boost('paddy-field','field',/\b(farmer|farmers)\b[^.?!]*\b(paddy|field|fields|crop|crops|harvest)\b|\b(paddy|rice field)\b/i,9);
-  boost('paper-boats','meadow',/\b(children|child|kids?)\b[^.?!]*\b(paper boats?|play\w*|sail\w*)\b|\bpaper boats?\b/i,9);
-  boost('village-well','field',/\b(well|wells)\b[^.?!]*\b(dry|empty|no water|worries|worry)\b|\b(dry|empty)\b[^.?!]*\bwell\b/i,9);
-  boost('canal-field','field',/\b(dig\w*|build\w*|make|making)\b[^.?!]*\b(canal|ditch|channel)\b|\bcanal\b[^.?!]*\b(field|village|water|irrigation)\b/i,9);
-  boost('mother-cooking','interior',/\b(cook\w*|cooking)\b[^.?!]*\b(rice|food|meal|curry)\b/i,8);
-  boost('village-pond','meadow',/\b(monsoon|rain|rains)\b[^.?!]*\bpond\b|\bpond\b[^.?!]*\b(rain|monsoon|fills|full)\b/i,8);
-  boost('satellite','space',/\b(solar panels?|satellite|space station)\b/i,8);
-  boost('planet','space',/\bearth\b[^.?!]*\b(small|tiny|blue light|behind|far away)\b/i,8);
   let best: GeneralMatch = {
     family: 'abstract', hero: null, setting: 'stage', score: 0,
     people: PEOPLE_RX.test(text),
@@ -233,30 +165,6 @@ export function matchGeneral(caption: string, contextText = ''): GeneralMatch {
     }
   }
   return best;
-}
-
-/**
- * The family that would actually be DRAWN for a caption (hero key
- * from meaning match on the intention focus), not the coarse
- * specific-family bucket. Repetition counting must use this:
- * money-coins stamped four times was invisible to the coarse count
- * because those captions sat in different coarse buckets
- * (owner verdict 2026-12-23: same image again and again).
- */
-export function drawnFamilyFor(caption: string): string {
-  const intention = analyzeIntention(caption);
-  return matchGeneral(intention.focusText, intention.contextText).family;
-}
-
-/** How many earlier captions would draw the same hero family as
- * this one — the true repetition count for break-the-stamp. */
-export function drawnFamilyRepeatCount(
-  captions: readonly string[], index: number,
-): number {
-  if (index <= 0 || index >= captions.length + 1) return 0;
-  const mine = drawnFamilyFor(captions[index] ?? '');
-  if (mine === 'abstract') return 0;
-  return captions.slice(0, index).filter(c => drawnFamilyFor(c) === mine).length;
 }
 
 /** Abstract motifs for unmatched sentences — each a different STRUCTURE
@@ -347,68 +255,20 @@ function planOne(caption: string, sceneIndex: number, ctx: IntentionContext, use
   const intention = analyzeIntention(caption, { captions: ctx.captions, index: ctx.index ?? sceneIndex });
   const hint = ctx.visualHint?.trim() ?? '';
   let m = matchGeneral(intention.focusText, [intention.contextText, hint].filter(Boolean).join(' '));
-  // Direction authoritative (owner 2026-12-23): model subject/setting
-  // decide hero/setting/style. Caption keyword (dropped->chart,
-  // make->worker) must never override directed subject.
-  const dir = ctx.direction;
-  // Exact local subject words in this caption are stronger than a carried
-  // English context subject. Never turn Bengali water into a previous office.
-  const localConcrete=words(caption).some(w=>canonical(w)!==w&&
-    ['water','river','tree','forest','factory','electricity','sun','moon','home','food'].includes(canonical(w)));
-  const localMatch=localConcrete||localNarrativeText(caption)||/\bmorning\b|\bbrain\b|moment of silence|silent reflection/i.test(caption)?matchGeneral(caption):undefined;
-
-  const continuity=/^(?:then|but|after|the next day|everything)|তারপর|পরের দিন|কিন্তু|সেই মুহূর্ত|लेकिन|अगले दिन|उसके बाद/u.test(caption.trim());
-  const idx=ctx.index??sceneIndex;
-  const previous=continuity&&idx>0?matchGeneral(ctx.captions?.[idx-1]??''):undefined;
-  if(localMatch?.hero)m=localMatch;
-  else if(!matchGeneral(caption).hero&&previous?.hero)m=previous;
-  else if (dir?.subject) {
-    const subjectMatch = matchGeneral(dir.plan?.layers.find(l => l.role === 'hero')?.name ?? dir.subject);
-    const dm = subjectMatch.hero ? subjectMatch : matchGeneral(`${dir.subject} ${dir.setting}`);
-    if (dm.hero) m = { ...dm, people: m.people };
-    else m = { family: 'composed', hero: null, setting: dm.setting, score: 99, people: m.people };
-  } else if (!m.hero && (hint || intention.contextText)) {
-    // Context/hint only fills in an unnamed subject (pronoun scenes);
-    // it must never replace a subject this caption names itself —
-    // that turned goats into the previous scene's crop and a boat
-    // into the previous scene's chart.
-    m = matchGeneral(hint || intention.contextText);
+  const contextForHero = hint || intention.contextText;
+  if (contextForHero) {
+    const cm = matchGeneral(contextForHero);
+    if (!m.hero || cm.score > m.score + 2) m = cm;
   }
   const h = hash(caption.trim().toLowerCase());
-  const family = m.hero ?? (ctx.direction ? `composed-${ctx.direction.setting.toLowerCase().replace(/[^a-z]+/g,'-').slice(0,28)}` : `abstract-${ABSTRACT_MOTIFS[(h + sceneIndex) % ABSTRACT_MOTIFS.length]}`);
+  const family = m.hero ?? `abstract-${ABSTRACT_MOTIFS[(h + sceneIndex) % ABSTRACT_MOTIFS.length]}`;
   const details = detailForSentence(caption);
   // Style follows the script/audio, never a house template.
-  const dirText = ctx.direction ? `${ctx.direction.subject} ${ctx.direction.setting} ${ctx.direction.style}` : '';
-  const baseStyle = dirText
-    ? styleForScript([dirText, ...(ctx.captions ?? [caption])])
-    : styleForScript(ctx.captions?.length ? ctx.captions : [caption]);
+  const baseStyle = styleForScript(ctx.captions?.length ? ctx.captions : [caption]);
   const style = styleForScene(baseStyle, intention.intention);
   // Setting candidates: hero-plausible first, then style-preferred, then all.
   const candidates: SceneSetting[] = [];
-  const HERO_SETTING_OVERRIDE: Record<string, SceneSetting[]> = {
-    goat: ['field', 'garden', 'riverbank'],
-    'seated-dog':['riverbank','garden','field'],
-    'dark-sky':['field','riverbank','night-street'],
-    'literal-person':['field','riverbank','street'],
-    'water-carrier': ['riverbank', 'field', 'garden'],
-    'market-stall': ['market', 'street'],
-    // Subject places are pinned (owner 2026-12-23: same background
-    // still): rotation among generic settings erased subject identity.
-    // Variety comes from layout/camera/seed inside the subject place.
-    'paddy-field': ['paddy-terrace'],
-    'paper-boats': ['village-pond'],
-    'mother-cooking': ['courtyard'],
-    'village-well': ['dry-well'],
-    'canal-field': ['canal-bank'],
-    'village-pond': ['village-pond'],
-    smartphone: ['tech-studio'],
-    computer: ['tech-studio'],
-    'robot-ai': ['tech-studio'],
-    microscope: ['science-lab'],
-  };
-  const plausible = m.hero
-    ? (HERO_SETTING_OVERRIDE[m.hero] ?? settingsForHero(m.hero))
-    : (style.settings as SceneSetting[]);
+  const plausible = m.hero ? settingsForHero(m.hero) : (style.settings as SceneSetting[]);
   for (const c of plausible) {
     if (!candidates.includes(c)) candidates.push(c);
   }
@@ -420,30 +280,8 @@ function planOne(caption: string, sceneIndex: number, ctx: IntentionContext, use
   for (let attempt = 0; attempt < 80; attempt++) {
     const setting = candidates[(h + sceneIndex + attempt) % candidates.length];
     const layout = (h + sceneIndex + Math.floor(attempt / 3)) % 4;
-    // Village scenes are already staged wide scenes: top-down would
-    // shrink them onto a tabletop, over-shoulder would add a giant
-    // foreground head. Eye-level low-angle keeps them grounded.
-    const camera = m.hero && ['paddy-field','paper-boats','mother-cooking','village-well','canal-field','village-pond'].includes(m.hero)
-      ? 'low-angle' as CameraShot
-      : CAMERAS[(Math.floor(h / 5) + sceneIndex + Math.floor(attempt / 2)) % CAMERAS.length];
-    const rotated = (Math.floor(h / 7) + sceneIndex + attempt) % 3;
-    // Variant must match the named subject, not rotation luck: a cow
-    // caption must never draw the goat variant (or vice versa), a
-    // vegetable stall shows vegetables, a bucket is carried as a bucket.
-    const subjectText = `${caption} ${ctx.direction?.subject ?? ''}`;
-    const variant = m.hero === 'cow-goat' ? 0
-      : m.hero === 'market-stall'
-        ? /\bvegetables?\b/i.test(subjectText) ? 0
-          : /\b(fruit|mango\w*|orange\w*|banana\w*)\b/i.test(subjectText) ? 1
-          : /\b(grain|rice|sacks?)\b/i.test(subjectText) ? 2 : rotated
-      : m.hero === 'storm-rain'
-        ? /\bumbrella\b/i.test(subjectText) ? 1
-          : /\b(tornado|cyclone|twister)\b/i.test(subjectText) ? 2 : 0
-      : m.hero === 'water-carrier'
-        ? /\b(bucket|pail)\b/i.test(subjectText) ? 1
-          : /\b(pole|two pots|shoulder)\b/i.test(subjectText) ? 2
-          : /\b(pot|pitcher|vessel|head)\b/i.test(subjectText) ? 0 : rotated
-      : rotated;
+    const camera = CAMERAS[(Math.floor(h / 5) + sceneIndex + Math.floor(attempt / 2)) % CAMERAS.length];
+    const variant = (Math.floor(h / 7) + sceneIndex + attempt) % 3;
     const signature = `${family}|${setting}|L${layout}|${camera}|V${variant}|${details.join('+') || 'nodetail'}|${intention.intention}`;
     const compositionKey = `${setting}|L${layout}|${camera}|${family}`;
     if (used.has(signature) || used.has(compositionKey)) continue;
@@ -459,8 +297,8 @@ function planOne(caption: string, sceneIndex: number, ctx: IntentionContext, use
     const setting = candidates[sceneIndex % candidates.length];
     chosen = {
       intention, family, hero: m.hero, setting,
-      layout: sceneIndex % 4, variant: m.hero === 'cow-goat' ? 0 : sceneIndex % 3, palette: 0,
-      camera: m.hero && ['paddy-field','paper-boats','mother-cooking','village-well','canal-field','village-pond'].includes(m.hero) ? 'low-angle' : CAMERAS[sceneIndex % CAMERAS.length], details, style,
+      layout: sceneIndex % 4, variant: sceneIndex % 3, palette: 0,
+      camera: CAMERAS[sceneIndex % CAMERAS.length], details, style,
       signature: `${family}|${setting}|L${sceneIndex % 4}|${CAMERAS[sceneIndex % CAMERAS.length]}|V${sceneIndex % 3}|${details.join('+') || 'nodetail'}|${intention.intention}|${sceneIndex}`,
     };
   }
@@ -479,7 +317,7 @@ export function planGeneral(caption: string, sceneIndex: number, ctx: IntentionC
     const idx = ctx.index ?? sceneIndex;
     let plan: GeneralPlan | null = null;
     for (let i = 0; i <= idx && i < ctx.captions.length; i++) {
-      plan = planOne(ctx.captions[i], i, { captions: ctx.captions, index: i, direction: ctx.directions?.[i] ?? (i===idx?ctx.direction:undefined), directions: ctx.directions }, used, usedSettings);
+      plan = planOne(ctx.captions[i], i, { captions: ctx.captions, index: i }, used, usedSettings);
     }
     if (plan && ctx.captions[idx] === caption) return plan;
   }
@@ -513,74 +351,6 @@ export function qcConsecutiveStructure(captions: string[]): { index: number; sig
   return qcVideoStructure(captions);
 }
 
-
-/** Catalogue-miss composition: subject shapes in its setting world,
- * never a random worker/chart/abstract motif. */
-function composedSubjectPaths(d: D, subject: string, setting: string, pal: StyleProfile['palette'], cx: number, baseY: number, h: number): VectorPath[] {
-  const t = `${subject} ${setting}`.toLowerCase();
-  const p: VectorPath[] = [];
-  const cy = baseY - h * 0.45;
-  if (/mountain|peak|everest|hill/.test(t)) {
-    // Faceted massif, never a plain triangle: shoulders, light/shade
-    // faces, central ridge, snow cap with gullies, strata, scree.
-    p.push(d.poly('Composed mountain shoulder left', [[cx-0.44,baseY],[cx-0.3,cy+h*0.08],[cx-0.2,baseY]], pal.far));
-    p.push(d.poly('Composed mountain shoulder right', [[cx+0.44,baseY],[cx+0.32,cy+h*0.12],[cx+0.18,baseY]], pal.far));
-    p.push(d.poly('Composed mountain light face', [[cx-0.36,baseY],[cx-0.24,cy+h*0.06],[cx-0.17,cy+h*0.12],[cx-0.09,cy-h*0.14],[cx-0.04,cy-h*0.06],[cx,baseY-h*0.78],[cx,baseY]], pal.mid));
-    p.push(d.poly('Composed mountain shade face', [[cx,baseY-h*0.78],[cx+0.08,cy-h*0.12],[cx+0.13,cy-h*0.02],[cx+0.22,cy+h*0.16],[cx+0.36,baseY],[cx,baseY]], pal.ground));
-    p.push(d.poly('Composed mountain ridge facet', [[cx,baseY-h*0.78],[cx+0.08,cy-h*0.12],[cx+0.04,cy+h*0.2],[cx,baseY]], pal.ground));
-    p.push(d.poly('Composed mountain snow cap', [[cx-0.1,baseY-h*0.6],[cx-0.04,baseY-h*0.68],[cx,baseY-h*0.78],[cx+0.07,baseY-h*0.62],[cx+0.11,baseY-h*0.54],[cx+0.05,baseY-h*0.6],[cx+0.01,baseY-h*0.52],[cx-0.04,baseY-h*0.62]], '#ffffff'));
-    p.push(d.poly('Composed mountain snow gully', [[cx-0.08,baseY-h*0.5],[cx-0.03,baseY-h*0.58],[cx-0.01,baseY-h*0.34],[cx-0.05,baseY-h*0.28]], '#eef4f8'));
-    [0.05,0.18,0.3].forEach((oy,i)=>p.push(d.line(`Composed mountain strata ${i}`,[[cx-0.28+oy*0.3,baseY-h*(0.34-oy)],[cx-0.08,baseY-h*(0.4-oy)],[cx+0.12,baseY-h*(0.36-oy)],[cx+0.27-oy*0.25,baseY-h*(0.3-oy)]],pal.ground,0.008)));
-    p.push(d.poly('Composed mountain scree', [[cx-0.42,baseY],[cx-0.22,baseY-h*0.1],[cx+0.05,baseY-h*0.06],[cx+0.3,baseY-h*0.1],[cx+0.44,baseY]], pal.far));
-  } else if (/ship|boat|titanic|wreck|submarine|submersible/.test(t)) {
-    // Liner with tiers, funnels, masts and porthole rows.
-    p.push(d.poly('Composed vessel hull', [[cx-0.42,cy],[cx+0.3,cy-h*0.04],[cx+0.44,cy+h*0.05],[cx+0.34,cy+h*0.2],[cx-0.3,cy+h*0.24],[cx-0.4,cy+h*0.14]], pal.ground));
-    p.push(d.poly('Composed vessel hull bottom', [[cx-0.4,cy+h*0.15],[cx+0.38,cy+h*0.08],[cx+0.34,cy+h*0.2],[cx-0.3,cy+h*0.24]], pal.accent));
-    p.push(d.poly('Composed vessel deck tier', [[cx-0.34,cy],[cx-0.32,cy-h*0.13],[cx+0.26,cy-h*0.16],[cx+0.28,cy-h*0.03]], '#f2ede2'));
-    p.push(d.poly('Composed vessel deck tier two', [[cx-0.28,cy-h*0.13],[cx-0.26,cy-h*0.22],[cx+0.2,cy-h*0.24],[cx+0.22,cy-h*0.15]], '#faf6ea'));
-    [-0.22,-0.08,0.06,0.18].forEach((o,i)=>{
-      p.push(d.poly(`Composed vessel funnel ${i}`, [[cx+o,cy-h*0.22],[cx+o-0.015,cy-h*0.42],[cx+o+0.05,cy-h*0.42],[cx+o+0.065,cy-h*0.22]], '#c98d4d'));
-      p.push(d.poly(`Composed vessel funnel cap ${i}`, [[cx+o-0.015,cy-h*0.42],[cx+o+0.05,cy-h*0.42],[cx+o+0.047,cy-h*0.36],[cx+o-0.01,cy-h*0.36]], '#26313d'));
-    });
-    p.push(d.line('Composed vessel foremast', [[cx+0.34,cy-h*0.02],[cx+0.37,cy-h*0.34]], pal.ground, 0.008));
-    p.push(d.line('Composed vessel aft mast', [[cx-0.37,cy],[cx-0.4,cy-h*0.3]], pal.ground, 0.008));
-    for (let i=0;i<9;i++) p.push(d.ellipse(`Composed vessel porthole ${i}`,cx-0.34+i*0.085,cy+h*0.07-i*0.004,0.014,0.016,'#f4e3b0'));
-    for (let i=0;i<8;i++) p.push(d.ellipse(`Composed vessel deck window ${i}`,cx-0.28+i*0.075,cy-h*0.07,0.011,0.013,'#3d5a74'));
-  } else if (/fish|whale|shark|snailfish|creature|animal|bird/.test(t)) {
-    p.push(d.blob('Composed creature subject', [[cx-0.32,cy],[cx-0.1,cy-h*0.28],[cx+0.2,cy-h*0.2],[cx+0.34,cy],[cx+0.18,cy+h*0.22],[cx-0.12,cy+h*0.24]], pal.mid));
-    p.push(d.poly('Composed creature tail', [[cx-0.3,cy],[cx-0.46,cy-h*0.24],[cx-0.42,cy+h*0.2]], pal.mid));
-    p.push(d.ellipse('Composed creature eye', cx+0.2, cy-h*0.05, 0.025, 0.025, '#ffffff'));
-  } else if (/planet|mars|moon|star|rocket|space/.test(t)) {
-    p.push(d.ellipse('Composed planet subject', cx, cy, h*0.34, h*0.34, pal.accent));
-    p.push(d.blob('Composed planet land', [[cx-0.14,cy-h*0.12],[cx+0.02,cy-h*0.2],[cx+0.1,cy],[cx-0.06,cy+h*0.1]], pal.mid));
-    p.push(d.ellipse('Composed planet ring', cx, cy, h*0.46, h*0.14, 'none', pal.far, 0.012));
-  } else if (/tree|forest|plant|flower/.test(t)) {
-    p.push(...d.roundTree('Composed tree subject', cx, baseY, h*1.15, pal.ground, pal.mid));
-  } else if (/house|building|city|tower|temple|palace|home|village/.test(t)) {
-    p.push(d.rect('Composed building subject', cx-0.22, cy-h*0.1, 0.44, h*0.62, 0.015, pal.wall));
-    p.push(d.poly('Composed building roof', [[cx-0.27,cy-h*0.1],[cx,cy-h*0.42],[cx+0.27,cy-h*0.1]], pal.accent));
-    [-0.12,0.02].forEach((o,i)=>p.push(d.rect(`Composed building window ${i}`,cx+o,cy+h*0.08,0.09,h*0.16,0.008,pal.mid)));
-    p.push(d.rect('Composed building door', cx-0.045, baseY-h*0.3, 0.09, h*0.3, 0.008, pal.ground));
-  } else if (/person|man|woman|farmer|diver|child|mother|king|queen|worker|teacher/.test(t)) {
-    p.push(...d.person('Composed person subject', cx, baseY, h*1.05, '#c68863', pal.accent, pal.ground));
-  } else {
-    // Landmark silhouette from the setting itself: arch + disc + ground,
-    // tinted by world palette — reads as that place, not random object.
-    p.push(d.blob('Composed setting landmark', [[cx-0.3,baseY],[cx-0.26,cy-h*0.2],[cx,cy-h*0.55],[cx+0.26,cy-h*0.2],[cx+0.3,baseY]], pal.mid));
-    p.push(d.blob('Composed setting opening', [[cx-0.17,baseY],[cx-0.14,cy],[cx,cy-h*0.34],[cx+0.14,cy],[cx+0.17,baseY]], pal.sky));
-    p.push(d.ellipse('Composed setting disc', cx, cy-h*0.05, 0.09, 0.09, pal.accent));
-  }
-  return p;
-}
-
-/** No repeated background pattern template for ANY script/world.
- * Background is clean colour (cleanComposition); place illustration
- * only when place is the meaning. Light only from a real source in
- * the hero itself, never decorative ray trapezoids. */
-function worldFeelingPaths(_d: D, _styleId: string, _setting: string, _pal: StyleProfile['palette'], _seed: number): VectorPath[] {
-  return [];
-}
-
 export function generalComposition(caption: string, sceneIndex: number, landscape: boolean, ctx: IntentionContext = {}): { family: string; composition: Composition; signature: string } {
   const plan = planGeneral(caption, sceneIndex, ctx);
   const m = matchGeneral(plan.intention.focusText, plan.intention.contextText);
@@ -596,39 +366,30 @@ export function generalComposition(caption: string, sceneIndex: number, landscap
 
   // Layout: hero placement/size + support people genuinely move.
   const layouts = [
-    { cx: 0.5, baseY: 0.9, h: 0.66 },
-    { cx: 0.38, baseY: 0.92, h: 0.7 },
-    { cx: 0.62, baseY: 0.92, h: 0.7 },
-    { cx: 0.5, baseY: 0.97, h: 0.82 },
+    { cx: 0.5, baseY: 0.88, h: 0.58 },
+    { cx: 0.36, baseY: 0.9, h: 0.62 },
+    { cx: 0.64, baseY: 0.9, h: 0.62 },
+    { cx: 0.5, baseY: 0.96, h: 0.74 },
   ];
   const lay = { ...layouts[plan.layout] };
-  const WIDE: Record<string, number> = { bridge: 1.3, handshake: 1.25, crowd: 1.2, 'city-towers': 1.15, 'farm-crop': 1.15, 'ocean-wave': 1.2, parliament: 1.15, bank: 1.1, goat: 1.12, 'market-stall': 1.15, 'water-carrier': 1.1 };
+  const WIDE: Record<string, number> = { bridge: 1.3, handshake: 1.25, crowd: 1.2, 'city-towers': 1.15, 'farm-crop': 1.15, 'ocean-wave': 1.2, parliament: 1.15, bank: 1.1 };
   if (plan.hero && WIDE[plan.hero]) lay.h = Math.min(0.82, lay.h * WIDE[plan.hero]);
   // Camera shot changes framing genuinely, not just position.
   if (plan.camera === 'close-up') { lay.h = Math.min(0.85, lay.h * 1.3); lay.baseY = 0.98; }
-  if (plan.camera === 'wide') { lay.h *= 0.82; lay.baseY = 0.88; }
+  if (plan.camera === 'wide') { lay.h *= 0.72; lay.baseY = 0.84; }
   if (plan.camera === 'low-angle') { lay.h = Math.min(0.8, lay.h * 1.15); lay.baseY = 0.96; }
   if (plan.camera === 'top-down') { lay.h *= 0.6; lay.baseY = 0.78; }
-  if (!landscape) { lay.h *= 0.56; lay.baseY = Math.min(0.92, lay.baseY); }
+  if (!landscape) { lay.h *= 0.62; lay.baseY = Math.min(0.92, lay.baseY); }
   // Sentence-specific detail objects are co-heroes: when the sentence
   // names a cracked pot / grocery bag / medical bill, THAT object takes
   // the frame and the generic hero shrinks to support. This is what
   // stops eight money frames repeating giant coin + bag.
   const DETAIL_HERO_DUP: Record<string, string[]> = {
-    'river-boat': ['ship-boat', 'ocean-wave', 'fish', 'water-carrier', 'paper-boats', 'village-pond'],
-    'water-tap': ['water-carrier', 'village-well'],
-    'grocery-bag': ['market-stall'],
-    'shopping-bags': ['market-stall'],
-    'wheat-sheaf': ['farm-crop', 'tractor', 'paddy-field', 'canal-field', 'mother-cooking'],
+    'river-boat': ['ship-boat', 'ocean-wave', 'fish'],
     'hospital-cross': ['hospital-heart', 'medicine'],
     'school-bag': ['school', 'book-education'],
   };
-  // Village scene heroes already contain their named objects; a
-  // detail co-hero would shrink/shift the whole scene off its ground.
-  const VILLAGE_SCENES = ['paddy-field','paper-boats','mother-cooking','village-well','canal-field','village-pond'];
-  const details = (plan.hero && VILLAGE_SCENES.includes(plan.hero) ? [] : plan.details)
-    .filter(k => !(plan.hero && ((DETAIL_HERO_DUP[k] ?? []).includes(plan.hero)||k==='question-sign'))
-    && !(plan.hero==='literal-person'&&k==='wheat-sheaf'&&!/\b(?:wheat|harvest|crops?|grain|paddy)\b/i.test(caption)));
+  const details = plan.details.filter(k => !(plan.hero && (DETAIL_HERO_DUP[k] ?? []).includes(plan.hero)));
   const detailPaths: VectorPath[] = [];
   if (details.length) {
     const spots = plan.camera === 'top-down'
@@ -643,21 +404,15 @@ export function generalComposition(caption: string, sceneIndex: number, landscap
     lay.baseY = 0.92;
   }
   const heroWithDetail = (cx: number, baseY: number, h: number): VectorPath[] => {
-    if(plan.hero==='literal-person'){
-      const description=caption+' '+localNarrativeText(caption)+(/moment of silence|silent reflection/i.test(caption)?' person sitting':'');
-      return drawPerson(d,cx,baseY,h,{...personFromText(description),name:'Narrated person'});
-    }
     if (!plan.hero || !HEROES[plan.hero]) return [];
     const det = heroDetailPaths(d, cx, baseY, h, plan.hero, pal, { variant: plan.variant });
     return [...det.under, ...HEROES[plan.hero](d, cx, baseY, h, plan.variant), ...det.over];
   };
   const heroPaths: VectorPath[] = details.length >= 2
     ? [] // detail objects carry the sentence; generic hero would repeat
-    : plan.hero && (HEROES[plan.hero]||plan.hero==='literal-person')
+    : plan.hero && HEROES[plan.hero]
       ? heroWithDetail(lay.cx, lay.baseY, lay.h)
-      : plan.family.startsWith('composed-')
-        ? composedSubjectPaths(d, ctx.direction?.subject ?? caption, ctx.direction?.setting ?? '', pal, lay.cx, lay.baseY, lay.h)
-        : abstractHero(d, plan.family.replace('abstract-', ''), pal);
+      : abstractHero(d, plan.family.replace('abstract-', ''), pal);
   if (plan.camera === 'top-down') {
     // Tabletop plane under objects — top-down reads instantly.
     detailPaths.unshift(d.ellipse('Tabletop', 0.5, 0.82, 0.42, 0.16, pal.far));
@@ -674,18 +429,13 @@ export function generalComposition(caption: string, sceneIndex: number, landscap
   }
 
   const support: VectorPath[] = [];
-  const heroHasPerson = ['water-carrier', 'market-stall', 'family-home', 'child-play', 'crowd','literal-person','paddy-field','paper-boats','mother-cooking','village-well','canal-field','village-pond']
-    .includes(plan.hero ?? '');
-  if (m.people && plan.hero && !heroHasPerson) {
+  if (m.people && plan.hero) {
     // Proper figures: pose/emotion/clothing read from the sentence.
-    // Correctly sized against the scene (owner 2026-12-23: farmer
-    // huge over the field) — an adult is roughly half the frame
-    // height in landscape, feet on the ground plane, never a giant.
-    const px = plan.layout === 1 ? 0.8 : plan.layout === 2 ? 0.2 : 0.18;
-    support.push(...drawPerson(d, px, 0.94, landscape ? 0.46 : 0.5,
+    const px = plan.layout === 1 ? 0.78 : plan.layout === 2 ? 0.22 : 0.16;
+    support.push(...drawPerson(d, px, 0.95, landscape ? 0.52 : 0.4,
       { ...personFromText(caption), name: 'Witness' }));
     if (plan.layout === 0) {
-      support.push(...drawPerson(d, 0.84, 0.94, landscape ? 0.4 : 0.44,
+      support.push(...drawPerson(d, 0.87, 0.95, landscape ? 0.46 : 0.36,
         { name: 'Witness two', facing: -1, skinTone: 4, variant: 7, gender: 'male', outfit: 'kurta', hair: 'short', topColor: '#7a3b4f', bottomColor: '#4a2c3c' } as never));
     }
   }
@@ -773,11 +523,9 @@ export function generalComposition(caption: string, sceneIndex: number, landscap
   const grainPaths = focalGrain(d, 'Paper grain', pal.ground, [lay.cx, 0.5],
     { density: 20, seed } as never);
 
-  const feelingPaths = worldFeelingPaths(d, plan.style.id, plan.setting, pal, seed);
   const rawLayers = [
     L('Setting background', back, 'fade', 0),
     L('Setting midground', mid, 'slide-up', 0.08),
-    ...(feelingPaths.length ? [L(`World feeling ${plan.style.id}`, feelingPaths, 'fade' as const, 0.1, 'float' as const)] : []),
     ...(relationPaths.length ? [L(`Relation ${inten.intention}`, relationPaths, 'slide-left' as const, 0.12)] : []),
     L(`Hero ${plan.family}`, heroPaths, inten.intention === 'warning' ? 'slide-down' : 'zoom-in', heroDelay,
       inten.intention === 'warning' ? 'heartbeat' : 'pulse'),
@@ -790,12 +538,12 @@ export function generalComposition(caption: string, sceneIndex: number, landscap
   ];
   // No near-empty layers: enrich thin layers with setting detail so
   // every animated layer carries real structure.
-  // Path budget: no layer may exceed the drawing limit (512 paths).
+  // Path budget: no layer may exceed the drawing limit (128 paths).
   const chunked = rawLayers.flatMap((layer) => {
-    if (layer.paths.length <= 460) return [layer];
+    if (layer.paths.length <= 110) return [layer];
     const parts = [];
-    for (let i = 0; i < layer.paths.length; i += 460) {
-      parts.push({ ...layer, name: `${layer.name} ${parts.length + 1}`, paths: layer.paths.slice(i, i + 460) });
+    for (let i = 0; i < layer.paths.length; i += 110) {
+      parts.push({ ...layer, name: `${layer.name} ${parts.length + 1}`, paths: layer.paths.slice(i, i + 110) });
     }
     return parts;
   });

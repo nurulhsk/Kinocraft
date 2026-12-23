@@ -2,8 +2,7 @@
  * Rule-based script understanding — PulseCut intelligence WITHOUT an
  * AI model (owner, 2026-12-22: "Can you make it without ai model").
  *
- * The optional Qwen3-1.7B director stays available, off by default,
- * but the DEFAULT path must understand on its own: whole-script
+ * Rule path understands on its own: whole-script
  * thesis, emotion arc (valence/arousal, negation-aware), entity and
  * pronoun tracking, discourse relations, metaphor/idiom plain
  * meaning, negation scope, rhetorical devices, story-world
@@ -22,7 +21,8 @@ import { analyzeSemantics, type SentenceSemantics } from './scriptSemantics';
 import { analyzeFineEmotion, type FineEmotion } from './emotionDirection';
 import { directShots, type ShotDirection } from './shotDirection';
 import { checkScenes, type SceneCheck } from './sceneSelfCheck';
-import type { LocalCamera, LocalSceneDirection } from './localDirector';
+export type LocalCamera='slide-down'|'zoom-in'|'zoom-out'|'slide-side'|'locked';
+export interface LocalSceneDirection{index:number;meaning:string;emotion:string;intention:string;subject:string;action?:string;secondary?:string;relation?:string;setting:string;style:string;camera:LocalCamera}
 
 export interface RuleSceneDirection extends LocalSceneDirection {
   /** Discourse link to neighbouring sentences — NOT the proposition

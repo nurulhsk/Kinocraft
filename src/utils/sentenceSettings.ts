@@ -40,12 +40,7 @@ export type SettingPalettePreset = keyof typeof SETTING_PALETTE_PRESETS;
 export type SceneSetting =
   | 'home-interior' | 'street' | 'market' | 'office' | 'bank-hall' | 'kitchen'
   | 'field' | 'night-street' | 'rooftop' | 'riverbank' | 'classroom'
-  | 'hospital-room' | 'workshop' | 'garden' | 'station' | 'library'
-  // Subject settings (owner 2026-12-23: science != village != tech,
-  // same background still): each village subject and the tech/science
-  // worlds own a structurally different place.
-  | 'tech-studio' | 'science-lab' | 'village-pond' | 'paddy-terrace'
-  | 'courtyard' | 'dry-well' | 'canal-bank';
+  | 'hospital-room' | 'workshop' | 'garden' | 'station' | 'library';
 
 export interface SettingLayers {
   back: VectorPath[];
@@ -652,206 +647,6 @@ const library: Painter = (d, p, s) => {
   };
 };
 
-
-/* -------- subject settings: genuinely different places -------- */
-
-const techStudio: Painter = (d, p, s) => {
-  const deep = '#dfe9f2', panel = '#ffffff', edge = '#7d9db8';
-  const flip = Math.abs(Math.round(s)) % 2 === 0;
-  const px = flip ? 0.05 : 0.73;
-  return {
-    bg: deep,
-    back: [
-      backdrop(d, 'Tech studio indigo wall', deep, [[-0.3, 0.62], [0.3, 0.62], [0.6, 0.58], [1.3, 0.62]]),
-      d.rect('Tech interface panel far', px, 0.09, 0.22, 0.36, 0.025, panel),
-      d.rect('Tech interface panel edge', px, 0.09, 0.22, 0.36, 0.025, 'none', edge, 0.005),
-      ...[0.16, 0.24, 0.32].map((y, i) => d.rect(`Tech interface row ${i + 1}`,
-        px + 0.03, y, 0.16 - i * 0.035, 0.028, 0.014, tint(panel, 0.4))),
-      d.ellipse('Tech preview disc', flip ? 0.87 : 0.13, 0.2, 0.07, 0.07, mix(deep, '#5ec8b4', 0.55)),
-      d.ellipse('Tech preview ring', flip ? 0.87 : 0.13, 0.2, 0.105, 0.105, 'none', edge, 0.005),
-      floorBand(d, 'Tech studio floor band', 0.62, '#c3d3e2'),
-    ],
-    mid: [
-      ...[0.68, 0.77, 0.86].map((y, i) => d.rect(`Tech timeline track ${i + 1}`,
-        0.05, y, 0.9, 0.045, 0.02, '#eef4f9')),
-      ...[0.68, 0.77, 0.86].map((y, i) => d.rect(`Tech timeline clip ${i + 1}`,
-        0.08 + i * 0.17, y + 0.008, 0.3 - i * 0.05, 0.03, 0.014,
-        [p.accent, '#5ec8b4', '#8ea2ff'][i])),
-    ],
-    front: [
-      d.line('Tech timeline playhead', [[0.42 + j(s, 31, 0.12), 0.64], [0.42 + j(s, 31, 0.12), 0.94]], '#e07a3f', 0.006),
-      ...[0.14, 0.38, 0.62, 0.86].map((x, i) => d.ellipse(`Tech studio node ${i + 1}`,
-        x, 0.1 + (i % 2) * 0.3, 0.009, 0.009, '#7d9db8')),
-      d.ellipse('Tech floor glow', 0.5, 0.96, 0.3, 0.035, '#ffffff'),
-    ],
-  };
-};
-
-const scienceLab: Painter = (d, p, s) => {
-  const aqua = '#d9efe9', teal = '#2e7d74', glass = tint(aqua, 0.55);
-  const flip = Math.abs(Math.round(s)) % 2 === 0;
-  const mx = flip ? 0.16 : 0.84;
-  return {
-    bg: aqua,
-    back: [
-      backdrop(d, 'Science lab aqua wall', aqua, [[-0.3, 0.78], [0.3, 0.78], [0.6, 0.74], [1.3, 0.78]]),
-      d.ellipse('Science molecule orbit wide', mx, 0.24, 0.17, 0.07, 'none', mix(aqua, teal, 0.55), 0.006),
-      d.ellipse('Science molecule orbit tall', mx, 0.24, 0.07, 0.16, 'none', mix(aqua, teal, 0.45), 0.006),
-      d.ellipse('Science molecule nucleus', mx, 0.24, 0.035, 0.035, teal),
-      ...[[-0.16, 0], [0.16, 0.01], [0, -0.15], [0.02, 0.15]].map(([dx, dy], i) =>
-        d.ellipse(`Science molecule electron ${i + 1}`, mx + dx, 0.24 + dy, 0.018, 0.018,
-          i % 2 ? p.accent : '#5ec8b4')),
-      d.rect('Science lab shelf', flip ? 0.68 : 0.06, 0.34, 0.26, 0.02, 0.008, mix(aqua, teal, 0.4)),
-      ...[0, 1, 2].map((i) => {
-        const x = (flip ? 0.71 : 0.09) + i * 0.085;
-        return d.poly(`Science shelf flask ${i + 1}`,
-          [[x, 0.34], [x + 0.012, 0.27], [x + 0.02, 0.24], [x + 0.04, 0.24], [x + 0.048, 0.27], [x + 0.06, 0.34]],
-          i === 1 ? mix(aqua, p.accent, 0.55) : glass);
-      }),
-      floorBand(d, 'Science lab floor band', 0.78, mix(aqua, teal, 0.18)),
-    ],
-    mid: [
-      d.rect('Science bench top', -0.05, 0.78, 1.1, 0.05, 0.008, mix(aqua, teal, 0.35)),
-      ...[0.18, 0.5, 0.82].map((x, i) => d.line(`Science bench seam ${i + 1}`,
-        [[x, 0.85], [x, 1.0]], mix(aqua, teal, 0.45), 0.005)),
-    ],
-    front: [
-      d.poly('Science bench beaker', [[0.05, 0.78], [0.07, 0.64], [0.13, 0.64], [0.15, 0.78]], glass),
-      d.poly('Science beaker liquid', [[0.062, 0.78], [0.075, 0.7], [0.125, 0.7], [0.138, 0.78]], mix(aqua, '#5ec8b4', 0.7)),
-      d.ellipse('Science bench flask round', 0.92, 0.72, 0.045, 0.055, glass),
-      d.rect('Science flask neck', 0.905, 0.6, 0.03, 0.09, 0.008, glass),
-      d.ellipse('Science bench ground sheen', 0.5, 0.95, 0.32, 0.04, tint(aqua, 0.4)),
-    ],
-  };
-};
-
-const villagePondSetting: Painter = (d, p, s) => ({
-  bg: '#b9cdd6',
-  back: [
-    backdrop(d, 'Pond monsoon sky', '#b9cdd6', [[-0.3, 0.5], [0.2, 0.44], [0.5, 0.5], [0.8, 0.43], [1.3, 0.5]]),
-    d.poly('Pond far treeline', [[-0.05, 0.52], [-0.05, 0.42], [0.08, 0.36], [0.2, 0.43], [0.33, 0.35],
-      [0.47, 0.43], [0.6, 0.36], [0.74, 0.43], [0.87, 0.36], [1.05, 0.42], [1.05, 0.52]], '#5e8a68'),
-    d.ellipse('Pond mist band', 0.34 + j(s, 32, 0.04), 0.34, 0.28, 0.045, tint('#b9cdd6', 0.55)),
-    d.ellipse('Pond mist band two', 0.72, 0.42, 0.22, 0.035, tint('#b9cdd6', 0.45)),
-    floorBand(d, 'Pond water ground band', 0.52, '#6f9dab'),
-  ],
-  mid: [
-    d.ellipse('Pond water light', 0.42, 0.72, 0.42, 0.16, '#a8cdd4'),
-    ...[0.2, 0.45, 0.7, 0.86].map((x, i) => d.ellipse(`Pond ripple ${i + 1}`,
-      x + j(s, 33 + i, 0.02), 0.62 + i * 0.09, 0.09, 0.02, 'none', tint('#b9cdd6', 0.7), 0.005)),
-  ],
-  front: [
-    ...[0.04, 0.07, 0.93, 0.96].map((x, i) => d.line(`Pond reed ${i + 1}`,
-      [[x, 1.0], [x + (i % 2 ? 0.02 : -0.015), 0.76]], '#4e7a4a', 0.009)),
-    d.ellipse('Pond reed head left', 0.055, 0.74, 0.013, 0.032, '#8a6a42'),
-    d.ellipse('Pond reed head right', 0.945, 0.74, 0.013, 0.032, '#8a6a42'),
-    d.ellipse('Pond near bank ground', 0.5, 1.02, 0.55, 0.07, '#7cab57'),
-  ],
-});
-
-const paddyTerrace: Painter = (d, p, s) => {
-  const sunX = 0.24 + Math.abs(j(s, 34, 0.3));
-  return {
-    bg: '#f7ddae',
-    back: [
-      backdrop(d, 'Paddy dawn sky', '#f7ddae', [[-0.3, 0.46], [0.3, 0.42], [0.7, 0.46], [1.3, 0.42]]),
-      d.ellipse('Paddy sun glow', sunX, 0.2, 0.12, 0.12, tint('#f7ddae', 0.35)),
-      d.ellipse('Paddy sun disc', sunX, 0.2, 0.055, 0.055, '#f2b84b'),
-      d.cloud('Paddy dawn cloud', 1 - sunX, 0.12, 0.85, tint('#f7ddae', 0.6)),
-      floorBand(d, 'Paddy terrace ground band', 0.46, '#a9c47e'),
-    ],
-    mid: [
-      ...[[0.58, '#93b96b'], [0.72, '#7cab57'], [0.88, '#679c49']].map(([y, c], i) =>
-        d.poly(`Paddy terrace band ${i + 1}`,
-          [[-0.05, y as number], [0.4, (y as number) - 0.015], [1.05, y as number], [1.05, 1.05], [-0.05, 1.05]],
-          c as string)),
-      ...[0.62, 0.76, 0.92].map((y, i) => d.poly(`Paddy water sheen ${i + 1}`,
-        [[0.1 + i * 0.16, y], [0.5 + i * 0.1, y - 0.005], [0.54 + i * 0.1, y + 0.025], [0.14 + i * 0.16, y + 0.03]],
-        '#dff0e2')),
-    ],
-    front: [
-      d.poly('Paddy near bund ground', [[-0.05, 0.97], [0.4, 0.94], [1.05, 0.97], [1.05, 1.05], [-0.05, 1.05]], '#5d8f43'),
-      ...d.grass('Paddy foreground grass', 0.99, '#4e7a3a', Math.round(s)).slice(0, 6),
-    ],
-  };
-};
-
-const courtyardSetting: Painter = (d, p, s) => {
-  const wall = '#f3e2c2', archX = Math.abs(Math.round(s)) % 2 === 0 ? 0.5 : 0.38;
-  return {
-    bg: wall,
-    back: [
-      backdrop(d, 'Courtyard cream wall', wall, [[-0.3, 0.74], [0.3, 0.74], [0.6, 0.7], [1.3, 0.74]]),
-      d.blob('Courtyard opening', [[archX - 0.24, 0.74], [archX - 0.24, 0.34], [archX - 0.12, 0.16],
-        [archX + 0.12, 0.16], [archX + 0.24, 0.34], [archX + 0.24, 0.74]], '#d9b47e'),
-      d.blob('Courtyard opening inner', [[archX - 0.19, 0.74], [archX - 0.19, 0.36], [archX - 0.09, 0.21],
-        [archX + 0.09, 0.21], [archX + 0.19, 0.36], [archX + 0.19, 0.74]], '#c49a62'),
-      d.poly('Courtyard thatch eave', [[-0.05, 0.1], [0.15, 0.14], [0.35, 0.1], [0.55, 0.14],
-        [0.75, 0.1], [0.95, 0.14], [1.05, 0.1], [1.05, -0.05], [-0.05, -0.05]], '#c2a05e'),
-      d.line('Courtyard lamp cord', [[0.84, 0.08], [0.84, 0.24]], '#8a6a42', 0.006),
-      d.poly('Courtyard hanging lamp', [[0.8, 0.24], [0.88, 0.24], [0.865, 0.33], [0.815, 0.33]], '#d98a4a'),
-      floorBand(d, 'Courtyard earth floor band', 0.74, '#d9c49a'),
-    ],
-    mid: [
-      ...[0.1, 0.3, 0.5, 0.7, 0.9].map((x, i) => d.line(`Courtyard swept line ${i + 1}`,
-        [[x, 0.76], [x - 0.04 + i * 0.02, 1.0]], '#b89a6e', 0.005)),
-    ],
-    front: [
-      d.poly('Courtyard clay pot left', [[0.03, 0.86], [0.1, 0.86], [0.115, 0.97], [0.02, 0.97]], '#b06a45'),
-      d.poly('Courtyard clay pot right', [[0.9, 0.88], [0.96, 0.88], [0.97, 0.98], [0.89, 0.98]], '#a85f4a'),
-      d.ellipse('Courtyard ground mat', 0.5, 0.95, 0.3, 0.045, tint(wall, 0.25)),
-    ],
-  };
-};
-
-const dryWellSetting: Painter = (d, p, s) => ({
-  bg: '#f2dfae',
-  back: [
-    backdrop(d, 'Dry well pale sky', '#f2dfae', [[-0.3, 0.54], [0.3, 0.5], [0.7, 0.54], [1.3, 0.5]]),
-    d.ellipse('Dry well sun glow', 0.78, 0.16, 0.11, 0.11, tint('#f2dfae', 0.3)),
-    d.ellipse('Dry well sun disc', 0.78, 0.16, 0.052, 0.052, '#eaa93d'),
-    d.poly('Dry well far ridge', [[-0.05, 0.56], [0.2, 0.48], [0.5, 0.54], [0.8, 0.48], [1.05, 0.54], [1.05, 0.62], [-0.05, 0.62]], '#d9bc8a'),
-    floorBand(d, 'Dry well cracked ground band', 0.56, '#e2cb9f'),
-  ],
-  mid: [
-    d.poly('Dry well earth shade band', [[-0.05, 0.8], [0.4, 0.76], [1.05, 0.82], [1.05, 1.05], [-0.05, 1.05]], '#d3b57e'),
-    ...[0.12, 0.38, 0.64, 0.84].map((x, i) => d.line(`Dry well crack ${i + 1}`,
-      [[x, 0.68 + (i % 2) * 0.14], [x + 0.07, 0.7 + (i % 2) * 0.14], [x + 0.12, 0.67 + (i % 2) * 0.14]],
-      '#b89a5e', 0.005)),
-  ],
-  front: [
-    ...[0.1, 0.32, 0.56, 0.8].map((x, i) => d.line(`Dry well dry tuft ${i + 1}`,
-      [[x, 0.99], [x - 0.02, 0.92], [x, 0.99], [x + 0.02, 0.91]], '#b89a5e', 0.006)),
-    d.ellipse('Dry well stone left', 0.07, 0.95, 0.05, 0.028, '#c4a878'),
-    d.ellipse('Dry well stone right', 0.94, 0.93, 0.06, 0.032, '#c4a878'),
-  ],
-});
-
-const canalBankSetting: Painter = (d, p, s) => {
-  const vx = Math.abs(Math.round(s)) % 2 === 0 ? 0.62 : 0.38;
-  const chanX = vx < 0.5 ? 0.78 : 0.22;
-  return {
-    bg: '#c4e4dc',
-    back: [
-      backdrop(d, 'Canal morning sky', '#c4e4dc', [[-0.3, 0.46], [0.3, 0.42], [0.7, 0.46], [1.3, 0.42]]),
-      d.ellipse('Canal morning sun', 1 - vx, 0.16, 0.05, 0.05, '#f2b84b'),
-      d.cloud('Canal morning cloud', vx, 0.11, 0.85, tint('#c4e4dc', 0.6)),
-      d.poly('Canal far bank line', [[-0.05, 0.48], [0.3, 0.43], [0.7, 0.47], [1.05, 0.44], [1.05, 0.52], [-0.05, 0.52]], '#7cab57'),
-      floorBand(d, 'Canal field ground band', 0.46, '#8fbc66'),
-    ],
-    mid: [
-      ...[-0.1, 0.14, 0.38, 0.62, 0.86, 1.1].map((x, i) => d.line(`Canal field row ${i + 1}`,
-        [[vx + (x - vx) * 0.18, 0.47], [x, 1.02]], '#5d8f43', 0.007)),
-      d.poly('Canal side channel', [[vx, 0.47], [vx + 0.05, 0.47], [chanX + 0.13, 1.05], [chanX - 0.13, 1.05]], '#7fb5b8'),
-      d.poly('Canal side channel light', [[vx + 0.015, 0.47], [vx + 0.035, 0.47], [chanX + 0.045, 1.05], [chanX - 0.045, 1.05]], '#cfe8e2'),
-    ],
-    front: [
-      d.poly('Canal near bank ground', [[-0.05, 0.97], [0.4, 0.94], [1.05, 0.97], [1.05, 1.05], [-0.05, 1.05]], '#679c49'),
-      ...d.grass('Canal bank grass', 0.99, '#4e7a3a', Math.round(s) + 3).slice(0, 6),
-    ],
-  };
-};
-
 const PAINTERS: Record<SceneSetting, Painter> = {
   'home-interior': homeInterior,
   street,
@@ -869,13 +664,6 @@ const PAINTERS: Record<SceneSetting, Painter> = {
   garden,
   station,
   library,
-  'tech-studio': techStudio,
-  'science-lab': scienceLab,
-  'village-pond': villagePondSetting,
-  'paddy-terrace': paddyTerrace,
-  courtyard: courtyardSetting,
-  'dry-well': dryWellSetting,
-  'canal-bank': canalBankSetting,
 };
 
 export function drawSetting(
@@ -889,18 +677,12 @@ export function drawSetting(
 const HERO_SETTINGS: Record<string, SceneSetting[]> = {
   'money-coins': ['bank-hall', 'kitchen', 'home-interior', 'office', 'market', 'library', 'street'],
   bank: ['bank-hall', 'office', 'street', 'home-interior'],
-  smartphone: ['tech-studio', 'street', 'home-interior', 'office'],
-  computer: ['tech-studio', 'office', 'home-interior', 'library'],
+  smartphone: ['street', 'home-interior', 'office', 'station'],
+  computer: ['office', 'home-interior', 'library', 'classroom'],
   'briefcase-office': ['office', 'bank-hall', 'street', 'station'],
   'chart-growth': ['office', 'bank-hall', 'market', 'library'],
   'chart-fall': ['office', 'market', 'bank-hall', 'street'],
   'farm-crop': ['field', 'garden', 'market'],
-  'paddy-field': ['paddy-terrace', 'field', 'riverbank'],
-  'paper-boats': ['village-pond', 'riverbank', 'garden'],
-  'mother-cooking': ['courtyard', 'home-interior', 'kitchen'],
-  'village-well': ['dry-well', 'field', 'garden'],
-  'canal-field': ['canal-bank', 'field', 'riverbank'],
-  'village-pond': ['village-pond', 'riverbank', 'field'],
   tractor: ['field', 'garden', 'street'],
   'cow-goat': ['field', 'garden', 'riverbank'],
   rocket: ['night-street', 'rooftop', 'field'],
@@ -924,8 +706,8 @@ const HERO_SETTINGS: Record<string, SceneSetting[]> = {
   'water-drop': ['riverbank', 'kitchen', 'garden', 'field'],
   'worker-tools': ['workshop', 'field', 'street'],
   'lightbulb-idea': ['workshop', 'office', 'library', 'home-interior'],
-  'robot-ai': ['tech-studio', 'science-lab', 'office', 'workshop'],
-  microscope: ['science-lab', 'classroom', 'library', 'hospital-room'],
+  'robot-ai': ['office', 'workshop', 'library', 'street'],
+  microscope: ['classroom', 'library', 'hospital-room', 'office'],
   'camera-media': ['street', 'market', 'rooftop', 'station'],
   crowd: ['market', 'street', 'station', 'office'],
   city: ['street', 'rooftop', 'office', 'night-street'],

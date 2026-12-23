@@ -1,15 +1,4 @@
-import {directPulseScript} from '../utils/pulseSceneDirector';
-import {analyzePulseScript} from '../utils/pulseAdvancedDirector';
-import {planAutonomousAudioMix} from '../utils/audioEngineIntelligence';
-import {attachPulseAudioMix} from '../utils/pulseAudioRuntime';
-import {directPulseAudio} from '../utils/pulseAudioDirection';
 import { executePulsePlan } from '../utils/pulseExecution';
-import {reviewExecutedPulseScenes} from '../utils/reviewExecutedPulseScenes';
-import {retainValidatedGeneration} from '../utils/pulseUiCommit';
-import {assertPulseVisualIntent} from '../utils/pulseVisualIntent';
-import { lastLocalDirectorStatus, localDirectorEnabled, localModelCached, openLocalDirectorSession, setLocalDirectorEnabled, type LocalDirectorSession } from '../utils/localDirectorClient';
-import { LOCAL_MODEL_NAME, LOCAL_MODEL_SIZE_MB, LOCAL_MODEL_WASM_SIZE_MB } from '../utils/localDirector';
-import { BUILD_STAMP } from '../buildStamp';
 import {buildNarratedProcessScene,readProcessCues,type ProcessCue} from '../utils/editorialProcess';
 import { assertGeneratedScenes, readBoundedImage } from '../utils/pulseGenerationSafety';
 import { readPulsePreferences, enablePulsePreferences, resetPulsePreferences } from '../utils/pulsePreferences';
@@ -80,8 +69,8 @@ interface PulseCutModalProps {
   ratio: AspectRatio;
   onApplyScriptScenes: (scenes: Scene[], replace: boolean) => void;
   existingVoiceover?: VoiceoverTrackMeta | null;
-  manualAudioMaster?:boolean;
   customLibraryAssets?: LibraryAsset[];
+  manualAudioMaster?: boolean;
   onVaultAssetSaved?: (asset: LibraryAsset) => void;
   onClose: () => void;
   onApplyGeneratedScenes: (payload: {
@@ -157,7 +146,6 @@ export function PulseCutModal({
   ratio,
   onApplyScriptScenes,
   existingVoiceover,
-  manualAudioMaster=false,
   customLibraryAssets = [],
   onVaultAssetSaved,
   onClose,
@@ -205,12 +193,6 @@ export function PulseCutModal({
   const [autoMusic,setAutoMusic]=useState(false);
   const [useVaultDiscovery,setUseVaultDiscovery]=useState(false);
   const [vaultStatus,setVaultStatus]=useState('');
-  // Optional local model local director: OFF by default, model downloads
-  // only when enabled + building; toggle off deletes the model cache.
-  const [useLocalDirector,setUseLocalDirector]=useState(()=>localDirectorEnabled());
-  const [localDirectorStatus,setLocalDirectorStatus]=useState(()=>lastLocalDirectorStatus());
-  const [modelCached,setModelCached]=useState<boolean|null>(null);
-  useEffect(()=>{if(isOpen)void localModelCached().then(setModelCached).catch(()=>setModelCached(false));},[isOpen]);
   const [generating,setGenerating]=useState(false);
   const generationJob=useRef<AbortController|null>(null);
   useEffect(()=>{if(!isOpen){generationJob.current?.abort();generationJob.current=null;setGenerating(false);setVaultStatus('');}return()=>{generationJob.current?.abort();generationJob.current=null;};},[isOpen]);
@@ -221,7 +203,7 @@ export function PulseCutModal({
   const [minPauseMs] = useState(240);
   const [beatSensitivity] = useState(0.65);
   const [visualStyle, setVisualStyle] = useState<VoiceoverVisualStyle>(
-    'documentary'
+    existingVoiceover?.visualStyle ?? 'documentary'
   );
   const [transcript, setTranscript] = useState(existingVoiceover?.transcript ?? '');
   const [subtitleCues, setSubtitleCues] = useState<SubtitleCue[]>(existingVoiceover?.subtitleCues ?? []);
@@ -482,7 +464,7 @@ export function PulseCutModal({
   const analysis = acousticAnalysis;
 
   if (!isOpen) return null;
-  if (scriptMode) return <ScriptToSceneModal ratio={ratio} hasVoiceover={Boolean(existingVoiceover)} useLocalDirector={useLocalDirector} assets={customLibraryAssets} onClose={()=>setScriptMode(false)} onApply={onApplyScriptScenes}/>;
+  if (scriptMode) return <ScriptToSceneModal ratio={ratio} hasVoiceover={Boolean(existingVoiceover)} onClose={()=>setScriptMode(false)} onApply={onApplyScriptScenes}/>;
 
   const latestUploadedVo = uploadedVOs[0] ?? null;
   const projectCustomVo =
@@ -655,7 +637,7 @@ export function PulseCutModal({
       setProcessNotice('The word timings no longer match this audio.');
       return;
     }
-    const controller=new AbortController();let localSession:LocalDirectorSession|undefined;generationJob.current=controller;setGenerating(true);setVaultStatus('');
+    const controller=new AbortController();generationJob.current=controller;setGenerating(true);setVaultStatus('');
     const check=()=>{controller.signal.throwIfAborted();if(generationJob.current!==controller)throw new DOMException('Cancelled','AbortError');};
     setErrorMsg(null);
     try {
@@ -664,11 +646,11 @@ export function PulseCutModal({
 
     const generationAnalysis = analysis;
     const generationPlans = buildOfflinePlans(generationAnalysis.segments, visualStyle);
-    let scenes = processScene ? [processScene] : compileOfflineScenes(generationAnalysis.segments,generationPlans,visualStyle,false,{aspectRatio:ratio,deferIllustration:true});
+    let scenes = processScene ? [processScene] : compileOfflineScenes(generationAnalysis.segments,generationPlans,visualStyle,false,{vectorForgeGraphics:true,aspectRatio:ratio});
     if (!processScene && subtitleCues.length) {
       const spans = cueSceneSpans(subtitleCues, profile.durationSec);
       if(scenes.length!==spans.length)throw Error('Scene count does not match the subtitle timing. Existing timeline was not changed.');
-      scenes = scenes.map((scene, i) => ({...scene, duration: spans[i].durationSec, caption: spans[i].caption, captionWindow: spans[i].captionWindow}));
+      scenes = scenes.map((scene, i) => ({...scene, duration: spans[i].durationSec, caption: spans[i].caption, captionWindow: spans[i].captionWindow, transition: 'cut'}));
     }
     // Optional and bounded: no bulk library download, no third-party AI service.
     // The user explicitly opts in. Network errors never prevent offline direction.
@@ -699,37 +681,15 @@ export function PulseCutModal({
       setVaultStatus(discovered.length?`${discovered.length} assets found and saved. Review licenses before publishing.`:'No suitable assets found; continuing with local graphics.');
     }
     check();
-    let localDirection=null;
-    if(useLocalDirector){
-      const captions=scenes.map(scene=>scene.caption);
-      setLocalDirectorStatus('Local director starting…');
-      localSession=openLocalDirectorSession(captions,message=>{if(!controller.signal.aborted&&generationJob.current===controller)setLocalDirectorStatus(message);},Math.min(720000,240000+captions.length*30000),controller.signal); // load+inference on Vega 8 needs scene-scaled time; partials kept on timeout
-      const result=await localSession.direction;
-      check();
-      localDirection=result.direction;
-      setLocalDirectorStatus(result.status);
-    }
-    const preExecutionScenes=structuredClone(scenes);
-    // Fresh build, fresh material (owner 2026-12-23): saved vault
-      // assets from previous videos are not fed into a new build;
-      // vault stays available by explicit import/discovery only.
-      const reviewAssets=[...discovered,...getBuiltInAssetCatalog()];
-    let execution:ReturnType<typeof executePulsePlan>|undefined;
     if (processScene) {
       // Main's offline process diagram is already audio-timed via captionRows; director execution must not retime it.
       assertGeneratedScenes(scenes,profile.durationSec,[]);
-      const decisions=directPulseScript(scenes.map(s=>s.caption),scenes.map(s=>s.duration));
-      scenes=attachPulseAudioMix(scenes,planAutonomousAudioMix(decisions,analyzePulseScript(decisions).segments).segments);
-      if(enableAutoFoley)scenes=directPulseAudio(scenes);
     } else {
-      execution=executePulsePlan([scenes,reviewAssets,generationAnalysis.beats,generationAnalysis.pauses,ratio,subtitleCues,readPulsePreferences()],enableAutoFoley,localDirection);
+      const execution=executePulsePlan([scenes,[...discovered,...customLibraryAssets,...getBuiltInAssetCatalog()],generationAnalysis.beats,generationAnalysis.pauses,ratio,subtitleCues,readPulsePreferences()],enableAutoFoley);
       scenes=execution.scenes;
       assertGeneratedScenes(scenes,profile.durationSec,subtitleCues);
       check();
       if (execution.issues.some(issue => !issue.corrected)) console.warn('PulseCut quality inspection', execution.issues.filter(issue => !issue.corrected));
-      // Per-engine proof log: selected vs not-needed (with reasons) per scene.
-      console.info('PulseCut engine selection', execution.engineSelection.map(l=>({scene:l.sceneIndex+1,selected:l.selected,notNeeded:l.notNeeded})));
-      console.info('PulseCut applied', execution.appliedLog);
     }
     const voiceoverMeta: VoiceoverTrackMeta = {
       name: audioName || 'Uploaded Voiceover',
@@ -744,17 +704,6 @@ export function PulseCutModal({
       subtitleCues: subtitleCues.length ? subtitleCues : undefined,
     };
 
-    const validate=(candidate:Scene[])=>{
-      assertGeneratedScenes(candidate,profile.durationSec,processScene?[]:subtitleCues);
-      if(execution)assertPulseVisualIntent(candidate,execution.visualRequirements);
-    };
-    scenes=await retainValidatedGeneration(scenes,validate,localSession&&localDirection?async candidate=>{
-      const review=await reviewExecutedPulseScenes({scenes:candidate,original:preExecutionScenes,execution,assets:reviewAssets,aspectRatio:ratio,voice:voiceoverMeta,manualAudioMaster,enableAutoFoley,session:localSession!,signal:controller.signal,progress:m=>{check();setLocalDirectorStatus(m);}});
-      check();
-      setLocalDirectorStatus(`Local engine reviews: ${review.reports.filter(r=>r.status==='applied').length} validated corrections, ${review.reports.filter(r=>!['not-needed','no-eligible-output'].includes(r.status)).length} requests.`);
-      return review.scenes;
-    }:undefined,controller.signal,message=>{console.warn('Rejected optional local review; validated generation retained',message);setLocalDirectorStatus('Local review unavailable; validated visuals retained.');});
-    check();
     onApplyGeneratedScenes({
       scenes,
       voiceover: voiceoverMeta,
@@ -762,7 +711,7 @@ export function PulseCutModal({
       autoMusic,
     });
     } catch(err) { if(generationJob.current===controller&&!controller.signal.aborted)setErrorMsg(err instanceof Error ? err.message : String(err)); }
-    finally {localSession?.close();if(generationJob.current===controller){generationJob.current=null;setGenerating(false);}}
+    finally {if(generationJob.current===controller){generationJob.current=null;setGenerating(false);}}
   };
 
   const isDemoActive = audioUrl === ATTACHED_STUDIO_VOICEOVER.audioUrl;
@@ -1346,18 +1295,16 @@ export function PulseCutModal({
               <span>Automatic sound effects</span>
             </label>
             <label className="inline-flex items-center gap-2 text-xs text-[#CBD5E1]"><input type="checkbox" checked={autoMusic} onChange={e=>setAutoMusic(e.target.checked)}/> Auto music (if no track selected)</label>
-            <label className="inline-flex items-center gap-2 text-xs text-[#CBD5E1]"><input type="checkbox" checked={useLocalDirector} onChange={e=>{const on=e.target.checked;setUseLocalDirector(on);void setLocalDirectorEnabled(on).then(()=>setLocalDirectorStatus(on?(modelCached?`${LOCAL_MODEL_NAME} director on. Model already downloaded and cached — no new download.`:`${LOCAL_MODEL_NAME} director on. Downloads once (~${LOCAL_MODEL_SIZE_MB}–${LOCAL_MODEL_WASM_SIZE_MB} MB), then stays cached in this browser.`):'Local director off. Downloaded model stays cached — no re-download next time.'));}}/> {LOCAL_MODEL_NAME} local director (optional, {modelCached?'already downloaded — cached, no new download':`downloads once ~${LOCAL_MODEL_SIZE_MB}–${LOCAL_MODEL_WASM_SIZE_MB} MB, then cached`}, on-device)</label>
             <label className="inline-flex items-center gap-2 text-xs text-[#CBD5E1]"><input type="checkbox" checked={adaptive} onChange={e=>{if(enablePulsePreferences(e.target.checked))setAdaptive(e.target.checked);else setErrorMsg("Local preferences could not be saved.");}}/> Learn entrance preferences</label>
             <button type="button" className="text-xs text-[#CBD5E1]" onClick={()=>{if(!resetPulsePreferences())setErrorMsg("Local preferences could not be reset.");else setErrorMsg(null);}}>Reset learned preferences</button>
           </fieldset>
         {vaultStatus&&<p role="status" className="px-5 py-2 text-xs text-amber-300">{vaultStatus}</p>}
-        {localDirectorStatus&&<p role="status" className="px-5 py-2 text-xs text-amber-300">{localDirectorStatus}</p>}
         {generating&&<p role="status" className="px-5 py-2 text-xs text-[#CBD5E1]">Building scenes. Existing timeline remains unchanged until generation succeeds.</p>}
         {errorMsg && <div role="alert" className="px-5 py-2 text-xs text-[#CBD5E1]">{errorMsg}</div>}
         </div>
         {/* Footer Action Bar */}
         <div className="kc-pulse-footer px-3 md:px-5 pt-2.5 border-t border-[#242A38] bg-[#10131A] flex flex-wrap items-center justify-between gap-2 shrink-0">
-          <span className="hidden sm:block text-xs text-[#9AA3B2]">Replaces timeline · voiceover stays synced · Build {BUILD_STAMP}</span>
+          <span className="hidden sm:block text-xs text-[#9AA3B2]">Replaces timeline · voiceover stays synced</span>
 
 
           <div className="flex w-full sm:w-auto sm:ml-auto items-center gap-2.5">

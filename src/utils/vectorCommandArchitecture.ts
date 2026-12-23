@@ -10,7 +10,7 @@ import { alignPaths, blendPaths, distributePaths, liveCorners, meshGradient, off
  * named, undoable command over editable paths (pen anchors, Pathfinder
  * shape modes, Shape Builder, smart guides, appearance stack) — the
  * same command/history separation professional vector editors use, so
- * generation, manual editing and Qwen direction all speak one language.
+ * generation and manual editing all speak one language.
  * Architecture inspired by open-source vector editors (see NOTICE);
  * all code here is Kinocraft's own, no third-party branding.
  */

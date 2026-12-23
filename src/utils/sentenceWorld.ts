@@ -26,16 +26,13 @@ import { analyzeIntention, type Intention } from './sentenceIntention';
  * must stay with the general engine.
  */
 
-const fade = (paths: VectorPath[], opacity: number): VectorPath[] =>
-  paths.map(p => ({ ...p, appearance: { ...p.appearance, opacity } }));
-
 export type WorldKind =
   | 'underwater' | 'space' | 'mountain' | 'river-forest'
   | 'desert' | 'cave-underground' | 'sky-flight';
 
 export type SubjectKind =
   | 'submersible' | 'diver' | 'rocket' | 'astronaut' | 'climber'
-  | 'boat' | 'canoe' | 'caravan' | 'camel-rider' | 'explorer' | 'satellite'
+  | 'boat' | 'canoe' | 'caravan' | 'camel-rider' | 'explorer'
   | 'balloon' | 'airplane' | 'bird-flock';
 
 /** Environmental state of the world in one scene, all 0..1. These
@@ -179,16 +176,10 @@ const CUES: Record<WorldKind, Cue[]> = {
     ['octopus-squid', 'inhabitant', /\b(octopus|squid)\b/i],
     ['turtle-dolphin', 'inhabitant', /\b(sea turtle|turtle|dolphin|dolphins)\b/i],
     ['fish-plankton', 'inhabitant', /\b(fish|fishes|plankton|krill|marine life|sea creatures?)\b/i],
-    ['diver', 'subject', /\b(diver|divers|scuba|free ?div\w*|deepest dive|tank on (their|his|her) back)\b/i],
+    ['diver', 'subject', /\b(diver|divers|scuba|free ?div\w*)\b/i],
     ['submersible', 'subject', /\b(submersible|submarine|bathyscaphe|bathysphere)\b/i],
-    ['pressure', 'condition', /\b(pressure|crush\w*|soda can|jumbo jets?)\b/i],
-    ['light-fades', 'condition', /\b(light (fades|fading|disappears|vanishes|gone)|sunlight (fades|disappears|never reaches|gone)|no sunlight|red light|make its own light|bioluminescen\w*)\b/i],
-    ['depth-metres', 'condition', /\b\d[\d,]*\s*(meters|metres|km|kilometers|kilometres)\b/i],
-    ['challenger-deep', 'place', /\b(challenger deep|deepest (part|point|trench|ocean)|ocean trench)\b/i],
-    ['titanic-wreck', 'feature', /\b(titanic|shipwreck|wreck)\b/i],
-    ['snailfish', 'inhabitant', /\b(snailfish|deepest fish)\b/i],
-    ['everest', 'feature', /\b(mount everest|everest)\b/i],
-    ['cold-dark', 'condition', /\b(almost freezing|freezing water|resting in the dark|bleed green)\b/i],
+    ['pressure', 'condition', /\b(pressure (of|crush\w*|builds|grows)|crushing pressure)\b/i],
+    ['light-fades', 'condition', /\b(light (fades|fading|disappears|vanishes)|sunlight (fades|disappears|never reaches)|no sunlight)\b/i],
   ],
   space: [
     ['space', 'place', /\b(outer space|into space|in space|deep space)\b/i],
@@ -278,9 +269,8 @@ const JOURNEY: Record<WorldKind, JourneyCue[]> = {
   underwater: [
     ['descend', true, /\b(descend\w*|sank|sink\w*|dive|dives|diving|dove)\b/i],
     ['deeper', true, /\b(deeper|further down|farther down|down into the (deep|dark|depths)|go(es)? down|went down)\b/i],
-    ['below-depth', true, /\b(\d[\d,]*\s*(metres|meters|feet|fathoms)(\s+(below|down|deep))?|depth of|depths of|how deep)\b/i],
-    ['reach-bottom', true, /\b(reach\w* the (bottom|sea ?floor|seabed)|touch\w* the bottom|arriv\w* at the bottom|hit the floor|touch the bottom)\b/i],
-    ['keep-going-down', true, /\b(keep going|down here|hours of sinking|deepest dive)\b/i],
+    ['below-depth', true, /\b(\d+\s*(metres|meters|feet|fathoms) (below|down|deep)|depth of|depths of)\b/i],
+    ['reach-bottom', true, /\b(reach\w* the (bottom|sea ?floor|seabed)|touch\w* the bottom|arriv\w* at the bottom)\b/i],
     ['journey-down', false, /\b(journey (down|into the deep|to the bottom)|voyage down|travel\w* down)\b/i],
     ['below-surface', false, /\b(below the surface|beneath the waves|under the surface|leav\w* the surface)\b/i],
     ['surface-start', false, /\b(from the surface|at the surface|surface of the (sea|ocean)|sunlit surface)\b/i],
@@ -330,11 +320,10 @@ const JOURNEY: Record<WorldKind, JourneyCue[]> = {
 };
 
 const SUBJECTS: Record<WorldKind, [SubjectKind, RegExp][]> = {
-  underwater: [['diver', /\b(diver|divers|scuba|free ?div\w*|deepest dive|tank on (their|his|her) back)\b/i],
+  underwater: [['diver', /\b(diver|divers|scuba|free ?div\w*)\b/i],
     ['submersible', /\b(submersible|submarine|bathyscaphe|bathysphere)\b/i]],
-  space: [['astronaut', /\b(astronaut|cosmonaut)\b/i],
-    ['satellite', /\b(satellite|solar panels?|space station)\b/i],
-    ['rocket', /\b(rocket|spacecraft|space ?ship|capsule|probe)\b/i]],
+  space: [['rocket', /\b(rocket|spacecraft|space ?ship|capsule|probe|satellite|station)\b/i],
+    ['astronaut', /\b(astronaut|cosmonaut)\b/i]],
   mountain: [['climber', /\b(climber|climbers|mountaineer|mountaineers|sherpa|expedition)\b/i]],
   'river-forest': [['canoe', /\b(canoe|raft)\b/i], ['boat', /\b(boat|ferry|explorer|traveller|traveler)\b/i]],
   desert: [['caravan', /\b(caravan|nomad|bedouin|traveller|traveler)\b/i], ['camel-rider', /\b(camel|camels)\b/i]],
@@ -368,20 +357,12 @@ function scoreWorld(world: WorldKind, captions: string[]): WorldScore {
     }
   });
   const th = WORLD_DETECTION_THRESHOLDS;
-  // A repeated strong journey cue across sentences IS the journey
-  // (audit 2026-12-23: her sea script scored 49 with 10 cues in 6/6
-  // sentences, but "200 meters" / "1000 meters" are one distinct
-  // journey label, so the world was rejected and Everest became a
-  // fish). Depth progression stated sentence after sentence must pass.
-  const journeyPasses = (journeyLabels.size >= th.minJourneyCues
-      || (strong >= th.minStrongJourneyCues
-        && journeySentences.size >= Math.min(th.minJourneySentences, captions.length)))
-    && strong >= th.minStrongJourneyCues
-    && journeySentences.size >= Math.min(th.minJourneySentences, captions.length);
   const passes = labels.size >= th.minDistinctCues
     && categories.size >= th.minCategories
     && cueSentences.size >= Math.max(th.minCueSentences, Math.ceil(captions.length * th.minCueSentenceFraction))
-    && journeyPasses;
+    && journeyLabels.size >= th.minJourneyCues
+    && strong >= th.minStrongJourneyCues
+    && journeySentences.size >= Math.min(th.minJourneySentences, captions.length);
   const score = labels.size * 2 + categories.size * 3 + cueSentences.size * 2
     + journeyLabels.size * 3 + strong * 2;
   return {
@@ -516,19 +497,6 @@ function modifiersFor(world: WorldKind, caption: string, t: number): WorldModifi
 interface FocusRule { kind: string; rx: RegExp; minT: number; maxT: number }
 const FOCUS: Record<WorldKind, FocusRule[]> = {
   underwater: [
-    { kind: 'glowing-creatures', rx: /\b(glowing|bioluminescent|glow-in-the-dark)\s+(creatures?|fish|jellyfish|animals?|life)\b|\bcreatures?\s+(that\s+)?(glow\w*|make (their|its) own light)\b/i, minT: 0, maxT: 1 },
-    { kind: 'everest-underwater', rx: /\b(mount everest|everest|peak would still|dropped .* into .* (ocean|trench))\b/i, minT: 0, maxT: 0.45 },
-    { kind: 'sunlight-gone', rx: /\b(sunlight (is )?(gone|disappears|never reaches)|no sunlight|pitch black|total darkness)\b/i, minT: 0.3, maxT: 1 },
-    { kind: 'red-light-loss', rx: /\b(red light|light (almost )?(disappears|fades|faded))\b/i, minT: 0, maxT: 0.7 },
-    { kind: 'bleed-green', rx: /\b(bleed green|cut your hand|blood (looks|appears) green)\b/i, minT: 0, maxT: 0.7 },
-    { kind: 'diver-depth', rx: /\b(deepest dive|tank on (their|his|her) back|human has (ever )?made)\b/i, minT: 0.1, maxT: 0.7 },
-    { kind: 'bioluminescence', rx: /\b(make its own light|own light|bioluminescen\w*)\b/i, minT: 0.35, maxT: 1 },
-    { kind: 'titanic-wreck', rx: /\b(titanic|shipwreck)\b/i, minT: 0.4, maxT: 1 },
-    { kind: 'snailfish', rx: /\b(snailfish|deepest fish)\b/i, minT: 0.35, maxT: 1 },
-    { kind: 'abyss-pressure', rx: /\b(abyss|soda can|crush\w*|pressure could|almost freezing)\b/i, minT: 0.55, maxT: 1 },
-    { kind: 'challenger-deep', rx: /\b(challenger deep|hit the floor|touch the bottom|11,?000 meters)\b/i, minT: 0.7, maxT: 1 },
-    { kind: 'jumbo-weight', rx: /\b(jumbo jets?|weight of .* (car|jets?)|pushes on you)\b/i, minT: 0.6, maxT: 1 },
-    { kind: 'mars-map', rx: /\b(maps? of mars|mars than|bottom of our own ocean)\b/i, minT: 0.55, maxT: 1 },
     { kind: 'whale', rx: /\bwhale\w*\b/i, minT: 0, maxT: 0.45 },
     { kind: 'turtle', rx: /\b(sea )?turtle\w*\b/i, minT: 0, maxT: 0.4 },
     { kind: 'dolphin', rx: /\bdolphin\w*\b/i, minT: 0, maxT: 0.4 },
@@ -541,8 +509,6 @@ const FOCUS: Record<WorldKind, FocusRule[]> = {
     { kind: 'anglerfish', rx: /\banglerfish|angler fish\b/i, minT: 0.55, maxT: 1 },
     { kind: 'vent', rx: /\bhydrothermal vents?|black smokers?\b/i, minT: 0.68, maxT: 1 },
     { kind: 'plankton-glow', rx: /\bplankton|bioluminescen\w*|glowing creatures?\b/i, minT: 0.45, maxT: 1 },
-    { kind: 'boat', rx: /\b(boat|ship|sail\w*|ferry)\b/i, minT: 0, maxT: 0.4 },
-    { kind: 'anglerfish', rx: /\blanternfish\b/i, minT: 0.4, maxT: 1 },
     { kind: 'fish-school', rx: /\b(fish|fishes|school of)\b/i, minT: 0, maxT: 0.6 },
   ],
   space: [
@@ -719,9 +685,6 @@ function subjectFor(world: WorldKind, captions: string[]): SubjectKind {
   let best: SubjectKind = DEFAULT_SUBJECT[world];
   let bestCount = 0;
   for (const [kind, rx] of SUBJECTS[world]) {
-    // Astronaut/satellite own their named scenes (per-scene subject)
-    // but are not the journey vehicle that fills unnamed scenes.
-    if (kind === 'astronaut' || kind === 'satellite') continue;
     const count = (joined.match(new RegExp(rx.source, 'gi')) ?? []).length;
     if (count > bestCount) { best = kind; bestCount = count; }
   }
@@ -741,25 +704,6 @@ function subjectPosition(world: WorldKind, t: number, index: number, n: number) 
   }
 }
 
-/** Metres -> journey t, piecewise: light dies fast, abyss stretches. */
-export function depthProgression(metres: number): number {
-  const pts: [number, number][] = [[0,0.05],[30,0.2],[300,0.4],[1000,0.58],[3800,0.74],[6000,0.84],[8300,0.91],[11000,0.98]];
-  if (metres <= 0) return 0.05;
-  for (let i=1;i<pts.length;i++) {
-    if (metres <= pts[i][0]) {
-      const [x0,y0]=pts[i-1],[x1,y1]=pts[i];
-      const f=(Math.log10(metres+1)-Math.log10(x0+1))/(Math.log10(x1+1)-Math.log10(x0+1));
-      return y0+(y1-y0)*Math.min(1,Math.max(0,f));
-    }
-  }
-  return 0.98;
-}
-export function captionDepthMetres(caption: string): number | null {
-  const m=caption.match(/\b([\d,]+(?:\.\d+)?)\s*(meters|metres|km|kilometers|kilometres)\b/i);
-  if(!m) return null;
-  const v=parseFloat(m[1].replace(/,/g,''));
-  return /km|kilo/i.test(m[2]) ? v*1000 : v;
-}
 function buildScenes(world: WorldKind, captions: string[], subject: SubjectKind): WorldSceneState[] {
   const n = captions.length;
   const step = n > 1 ? Math.min(0.03, 0.72 / (n - 1)) : 0;
@@ -777,13 +721,11 @@ function buildScenes(world: WorldKind, captions: string[], subject: SubjectKind)
     // Closest anchor to the arc wins: "descend through the clouds"
     // names the cloud layer it leaves and the descent it makes — the
     // journey position is the one the arc has reached.
-    const depthM = world === 'underwater' ? captionDepthMetres(caption) : null;
-    const cueValue = depthM !== null ? depthProgression(depthM)
-      : hits.length
+    const cueValue = hits.length
       ? hits.reduce((best, v) => (Math.abs(v - arc) < Math.abs(best - arc) ? v : best), hits[0])
       : null;
     let desired = cueValue !== null ? 0.62 * cueValue + 0.38 * arc : arc;
-    desired = depthM !== null ? Math.min(arc + 0.42, Math.max(arc - 0.42, 0.82 * cueValue! + 0.18 * arc)) : Math.min(arc + 0.3, Math.max(arc - 0.3, desired));
+    desired = Math.min(arc + 0.3, Math.max(arc - 0.3, desired));
     if (index === 0) desired = Math.min(desired, 0.16);
     if (index === n - 1 && n > 1) desired = Math.max(desired, 0.86);
     // Smoothed monotonic: never go back up the journey, never jump more
@@ -798,10 +740,6 @@ function buildScenes(world: WorldKind, captions: string[], subject: SubjectKind)
       modifiers.silence = Math.max(modifiers.silence, Math.min(1, prevModifiers.silence));
     }
     const pos = subjectPosition(world, t, index, n);
-    // A subject named in THIS caption owns this scene; the recurring
-    // subject only fills scenes that name none (astronaut/satellite
-    // scenes must not show the journey rocket instead).
-    const sceneSubject = SUBJECTS[world].find(([, rx]) => rx.test(caption))?.[0] ?? subject;
     const focus = focusFor(world, caption, t);
     const motion = motionForScene(world, caption, index, captions, t, Math.max(step, t - prevT), modifiers);
     const zone = zoneFor(world, t);
@@ -813,7 +751,7 @@ function buildScenes(world: WorldKind, captions: string[], subject: SubjectKind)
     ].join('|');
     states.push({
       index, caption, t, zone, modifiers,
-      subject: { kind: sceneSubject, ...pos }, focus, motion, signature,
+      subject: { kind: subject, ...pos }, focus, motion, signature,
     });
     prevT = t;
     prevModifiers = modifiers;
@@ -870,7 +808,7 @@ const PALETTES: Record<WorldKind, [Palette, Palette, Palette]> = {
   underwater: [
     { bg: '#7fd4e8', far: '#3d9dbd', mid: '#1f7d9e', near: '#14586f', accent: '#ffb454', glow: '#fff3b0' },
     { bg: '#14586f', far: '#0e4257', mid: '#0a3247', near: '#06222f', accent: '#ff9d5c', glow: '#ffe9a8' },
-    { bg: '#0a2e42', far: '#082638', mid: '#0e3a52', near: '#12455f', accent: '#ffd968', glow: '#a8f0ff' },
+    { bg: '#020d18', far: '#041a29', mid: '#062638', near: '#0a3448', accent: '#ffd968', glow: '#a8f0ff' },
   ],
   space: [
     { bg: '#1b2a52', far: '#2c4478', mid: '#16264a', near: '#0d1834', accent: '#ffb454', glow: '#fff3b0' },
@@ -944,37 +882,24 @@ function drawSubject(d: D, kind: SubjectKind, cx: number, cy: number, s: number,
   const dark = '#22304a';
   switch (kind) {
     case 'submersible': return [
-      d.poly('Subject submersible light beam', [[cx + u(0.17), cy - v(0.03)], [cx + u(0.42), cy - v(0.16)], [cx + u(0.42), cy + v(0.18)], [cx + u(0.17), cy + v(0.05)]], mix(pal.bg, '#fff3b0', 0.55)),
-      d.poly('Subject submersible fin', [[cx - u(0.18), cy], [cx - u(0.3), cy - v(0.15)], [cx - u(0.27), cy], [cx - u(0.3), cy + v(0.15)]], '#ff8c42'),
-      d.ellipse('Subject submersible hull', cx, cy, 0.2 * s, 0.12 * s, '#ffd23f'),
-      d.blob('Subject submersible tower', [[cx - u(0.06), cy - v(0.1)], [cx - u(0.04), cy - v(0.2)], [cx + u(0.07), cy - v(0.2)], [cx + u(0.09), cy - v(0.1)]], '#ffffff'),
-      ...[-0.1, 0, 0.1].flatMap((o, i) => [
-        d.ellipse(`Subject submersible porthole rim ${i}`, cx + u(o), cy - v(0.01), 0.042 * s, 0.042 * s, '#ffffff'),
-        d.ellipse(`Subject submersible porthole ${i}`, cx + u(o), cy - v(0.01), 0.03 * s, 0.03 * s, '#35d0e6')]),
-      d.line('Subject submersible skid', [[cx - u(0.13), cy + v(0.17)], [cx + u(0.14), cy + v(0.17)]], '#ffffff', 0.02 * s),
-      d.line('Subject submersible skid strut', [[cx - u(0.08), cy + v(0.11)], [cx - u(0.1), cy + v(0.17)]], '#ffffff', 0.014 * s),
-      d.line('Subject submersible skid strut two', [[cx + u(0.09), cy + v(0.11)], [cx + u(0.11), cy + v(0.17)]], '#ffffff', 0.014 * s),
+      d.poly('Subject light cone', [[cx + u(0.16), cy], [cx + u(0.62), cy - v(0.2)], [cx + u(0.62), cy + v(0.24)]], mix(pal.bg, pal.glow, 0.45)),
+      d.ellipse('Subject submersible hull', cx, cy, 0.19 * s, 0.115 * s, pal.accent),
+      d.blob('Subject submersible tower', [[cx - u(0.05), cy - v(0.1)], [cx - u(0.03), cy - v(0.19)], [cx + u(0.06), cy - v(0.19)], [cx + u(0.08), cy - v(0.1)]], mix(pal.accent, dark, 0.25)),
+      d.poly('Subject submersible fin', [[cx - u(0.17), cy], [cx - u(0.27), cy - v(0.13)], [cx - u(0.25), cy + v(0.02)], [cx - u(0.27), cy + v(0.14)]], mix(pal.accent, dark, 0.35)),
+      ...[-0.09, 0, 0.09].map((o, i) => d.ellipse(`Subject porthole ${i}`, cx + u(o), cy - v(0.01), 0.032 * s, 0.032 * s, pal.glow)),
+      d.line('Subject skid', [[cx - u(0.12), cy + v(0.15)], [cx + u(0.13), cy + v(0.15)]], dark, 0.014 * s),
+      d.line('Subject skid strut', [[cx - u(0.08), cy + v(0.1)], [cx - u(0.1), cy + v(0.15)]], dark, 0.01 * s),
+      d.line('Subject skid strut two', [[cx + u(0.09), cy + v(0.1)], [cx + u(0.11), cy + v(0.15)]], dark, 0.01 * s),
     ];
     case 'diver': return [
-      // Horizontal human silhouette: head+mask right, tank on the back,
-      // two bent arms, two bent legs, two separated yellow fins. Thick
-      // limbs and bright suit/fins so it reads at thumbnail size.
-      d.line('Subject diver arm far', [[cx + u(0.13), cy - v(0.01)], [cx + u(0.05), cy + v(0.13)], [cx + u(0.15), cy + v(0.2)]], '#ffb454', 0.05 * s),
-      d.line('Subject diver leg far', [[cx - u(0.08), cy + v(0.02)], [cx - u(0.24), cy + v(0.09)], [cx - u(0.36), cy + v(0.07)]], '#ffb454', 0.058 * s),
-      d.poly('Subject diver fin far', [[cx - u(0.35), cy + v(0.03)], [cx - u(0.54), cy - v(0.03)], [cx - u(0.55), cy + v(0.08)], [cx - u(0.37), cy + v(0.12)]], '#ffd23f'),
-      d.blob('Subject diver torso', [[cx - u(0.17), cy + v(0.05)], [cx - u(0.08), cy - v(0.07)], [cx + u(0.12), cy - v(0.09)], [cx + u(0.23), cy - v(0.02)], [cx + u(0.18), cy + v(0.07)], [cx - u(0.04), cy + v(0.1)]], '#ffa53d'),
-      d.line('Subject diver belt', [[cx - u(0.1), cy - v(0.06)], [cx - u(0.08), cy + v(0.09)]], '#ffffff', 0.03 * s),
-      d.blob('Subject diver tank', [[cx - u(0.11), cy - v(0.15)], [cx + u(0.09), cy - v(0.17)], [cx + u(0.15), cy - v(0.12)], [cx + u(0.09), cy - v(0.07)], [cx - u(0.09), cy - v(0.06)], [cx - u(0.14), cy - v(0.11)]], '#eef2f5'),
-      d.line('Subject diver tank band', [[cx - u(0.01), cy - v(0.165)], [cx, cy - v(0.065)]], '#ffd23f', 0.035 * s),
-      d.line('Subject diver leg near', [[cx - u(0.1), cy + v(0.06)], [cx - u(0.26), cy + v(0.16)], [cx - u(0.38), cy + v(0.2)]], '#ffa53d', 0.062 * s),
-      d.poly('Subject diver fin near', [[cx - u(0.37), cy + v(0.16)], [cx - u(0.56), cy + v(0.15)], [cx - u(0.55), cy + v(0.27)], [cx - u(0.38), cy + v(0.26)]], '#ffd23f'),
-      d.line('Subject diver arm near', [[cx + u(0.16), cy + v(0.02)], [cx + u(0.25), cy + v(0.12)], [cx + u(0.35), cy + v(0.16)]], '#ffa53d', 0.052 * s),
-      d.ellipse('Subject diver hand near', cx + u(0.36), cy + v(0.16), 0.032 * s, 0.032 * s, '#e8a87c'),
-      d.ellipse('Subject diver head', cx + u(0.3), cy - v(0.04), 0.078 * s, 0.078 * s, '#e8a87c'),
-      d.blob('Subject diver hood', [[cx + u(0.23), cy - v(0.06)], [cx + u(0.26), cy - v(0.12)], [cx + u(0.35), cy - v(0.11)], [cx + u(0.37), cy - v(0.05)], [cx + u(0.3), cy - v(0.07)]], '#ffa53d'),
-      d.blob('Subject diver mask', [[cx + u(0.27), cy - v(0.085)], [cx + u(0.39), cy - v(0.085)], [cx + u(0.4), cy - v(0.02)], [cx + u(0.28), cy - v(0.015)]], '#35d0e6'),
-      d.line('Subject diver mask shine', [[cx + u(0.31), cy - v(0.07)], [cx + u(0.36), cy - v(0.07)]], '#ffffff', 0.016 * s),
-      d.line('Subject diver regulator hose', [[cx + u(0.35), cy + v(0.03)], [cx + u(0.24), cy - v(0.06)], [cx + u(0.13), cy - v(0.11)]], '#ffffff', 0.018 * s),
+      d.poly('Subject diver light cone', [[cx + u(0.2), cy - v(0.05)], [cx + u(0.58), cy - v(0.22)], [cx + u(0.58), cy + v(0.14)]], mix(pal.bg, pal.glow, 0.4)),
+      d.blob('Subject diver body', [[cx - u(0.2), cy + v(0.08)], [cx - u(0.05), cy - v(0.06)], [cx + u(0.12), cy - v(0.1)], [cx + u(0.16), cy - v(0.02)], [cx + u(0.02), cy + v(0.06)], [cx - u(0.12), cy + v(0.13)]], '#1f4d5c'),
+      d.ellipse('Subject diver head', cx + u(0.19), cy - v(0.07), 0.055 * s, 0.055 * s, '#c68863'),
+      d.blob('Subject diver mask', [[cx + u(0.15), cy - v(0.11)], [cx + u(0.25), cy - v(0.11)], [cx + u(0.25), cy - v(0.05)], [cx + u(0.15), cy - v(0.05)]], dark),
+      d.blob('Subject diver tank', [[cx - u(0.1), cy - v(0.14)], [cx + u(0.08), cy - v(0.16)], [cx + u(0.1), cy - v(0.09)], [cx - u(0.08), cy - v(0.07)]], '#c8d4dc'),
+      d.poly('Subject diver fin', [[cx - u(0.2), cy + v(0.06)], [cx - u(0.34), cy - v(0.02)], [cx - u(0.32), cy + v(0.1)], [cx - u(0.2), cy + v(0.13)]], pal.accent),
+      d.poly('Subject diver fin two', [[cx - u(0.18), cy + v(0.12)], [cx - u(0.3), cy + v(0.2)], [cx - u(0.18), cy + v(0.2)]], mix(pal.accent, dark, 0.3)),
+      ...[0, 1, 2].map((i) => d.ellipse(`Subject diver bubble ${i}`, cx + u(0.24 + i * 0.05), cy - v(0.16 + i * 0.09), (0.02 + i * 0.008) * s, (0.02 + i * 0.008) * s, mix(pal.bg, '#ffffff', 0.7))),
     ];
     case 'rocket': return [
       d.poly('Subject rocket flame', [[cx - u(0.05), cy + v(0.24)], [cx, cy + v(0.46)], [cx + u(0.05), cy + v(0.24)]], '#ffb454'),
@@ -995,22 +920,11 @@ function drawSubject(d: D, kind: SubjectKind, cx: number, cy: number, s: number,
       d.line('Subject astronaut leg', [[cx + u(0.04), cy + v(0.2)], [cx + u(0.13), cy + v(0.36)]], '#d8e2e8', 0.055 * s),
       d.line('Subject astronaut tether', [[cx - u(0.14), cy], [cx - u(0.3), cy + v(0.1)], [cx - u(0.42), cy - v(0.02)]], pal.accent, 0.012 * s),
     ];
-    case 'satellite': return [
-      d.rect('Subject satellite panel left', cx - u(0.42), cy - v(0.11), u(0.26), v(0.22), 0.004, '#2b6cb0'),
-      d.rect('Subject satellite panel right', cx + u(0.16), cy - v(0.11), u(0.26), v(0.22), 0.004, '#2b6cb0'),
-      ...[-0.36,-0.28,-0.2,0.22,0.3,0.38].map((o,i)=>d.line(`Subject satellite cell ${i}`,[[cx+u(o),cy-v(0.11)],[cx+u(o),cy+v(0.11)]],'#90cdf4',0.008*s)),
-      d.line('Subject satellite boom left',[[cx-u(0.16),cy],[cx-u(0.08),cy]],'#c8d4dc',0.02*s),
-      d.line('Subject satellite boom right',[[cx+u(0.08),cy],[cx+u(0.16),cy]],'#c8d4dc',0.02*s),
-      d.blob('Subject satellite body',[[cx-u(0.09),cy+v(0.14)],[cx-u(0.09),cy-v(0.14)],[cx+u(0.09),cy-v(0.14)],[cx+u(0.09),cy+v(0.14)]],'#e8edf2'),
-      d.ellipse('Subject satellite dish',cx,cy+v(0.2),0.09*s,0.045*s,'#c8d4dc'),
-      d.line('Subject satellite antenna',[[cx,cy-v(0.14)],[cx,cy-v(0.26)]],'#c8d4dc',0.012*s),
-      d.ellipse('Subject satellite beacon',cx,cy-v(0.28),0.025*s,0.025*s,pal.accent),
-    ];
     case 'climber': case 'explorer': {
       const baseY = cy + v(0.24);
       return [
         ...(kind === 'explorer'
-          ? [d.poly('Subject explorer light cone', [[cx + u(0.05), cy - v(0.2)], [cx + u(0.5), cy - v(0.3)], [cx + u(0.5), cy + v(0.02)]], mix(pal.bg, pal.glow, 0.22))]
+          ? [d.poly('Subject explorer light cone', [[cx + u(0.05), cy - v(0.2)], [cx + u(0.5), cy - v(0.3)], [cx + u(0.5), cy + v(0.02)]], mix(pal.bg, pal.glow, 0.45))]
           : [d.line('Subject climber rope', [[cx - u(0.34), cy + v(0.3)], [cx - u(0.1), cy + v(0.02)], [cx + u(0.02), cy - v(0.04)]], pal.accent, 0.012 * s)]),
         d.blob('Subject pack', [[cx - u(0.13), cy - v(0.12)], [cx - u(0.04), cy - v(0.16)], [cx - u(0.03), cy + v(0.08)], [cx - u(0.12), cy + v(0.1)]], pal.accent),
         ...d.person(`Subject ${kind}`, cx, baseY, v(0.52), '#c68863', kind === 'climber' ? '#c23b2e' : '#2f5d50', dark),
@@ -1062,13 +976,11 @@ function drawSubject(d: D, kind: SubjectKind, cx: number, cy: number, s: number,
       d.ellipse('Subject balloon burner', cx, cy + v(0.13), 0.025 * s, 0.035 * s, '#ffb454'),
     ];
     case 'airplane': return [
-      d.poly('Subject airplane tail fin', [[cx - u(0.3), cy - v(0.04)], [cx - u(0.4), cy - v(0.24)], [cx - u(0.26), cy - v(0.22)], [cx - u(0.18), cy - v(0.06)]], '#ff8c42'),
-      d.blob('Subject airplane fuselage', [[cx - u(0.36), cy + v(0.02)], [cx - u(0.22), cy - v(0.08)], [cx + u(0.18), cy - v(0.09)], [cx + u(0.38), cy - v(0.01)], [cx + u(0.2), cy + v(0.07)], [cx - u(0.2), cy + v(0.08)]], '#ffffff'),
-      d.line('Subject airplane stripe', [[cx - u(0.34), cy + v(0.03)], [cx + u(0.34), cy + v(0.02)]], '#ff8c42', 0.032 * s),
-      d.poly('Subject airplane wing', [[cx - u(0.02), cy + v(0.04)], [cx - u(0.17), cy + v(0.25)], [cx + u(0.01), cy + v(0.25)], [cx + u(0.13), cy + v(0.04)]], '#ff8c42'),
-      d.ellipse('Subject airplane engine', cx - u(0.04), cy + v(0.17), 0.075 * s, 0.04 * s, '#35d0e6'),
-      ...[-0.2, -0.08, 0.04, 0.16].map((o, i) => d.ellipse(`Subject airplane porthole ${i}`, cx + u(o), cy - v(0.035), 0.022 * s, 0.022 * s, '#35d0e6')),
-      d.ellipse('Subject airplane cockpit porthole', cx + u(0.29), cy - v(0.04), 0.038 * s, 0.026 * s, '#35d0e6'),
+      d.blob('Subject airplane body', [[cx - u(0.34), cy + v(0.02)], [cx - u(0.2), cy - v(0.07)], [cx + u(0.18), cy - v(0.08)], [cx + u(0.36), cy - v(0.01)], [cx + u(0.2), cy + v(0.07)], [cx - u(0.2), cy + v(0.08)]], '#eef2f5'),
+      d.poly('Subject airplane wing', [[cx - u(0.02), cy + v(0.04)], [cx - u(0.16), cy + v(0.24)], [cx + u(0.02), cy + v(0.24)], [cx + u(0.12), cy + v(0.04)]], pal.accent),
+      d.poly('Subject airplane tail', [[cx - u(0.32), cy - v(0.02)], [cx - u(0.4), cy - v(0.2)], [cx - u(0.26), cy - v(0.18)], [cx - u(0.2), cy - v(0.05)]], pal.accent),
+      ...[-0.14, -0.04, 0.06, 0.16].map((o, i) => d.ellipse(`Subject airplane window ${i}`, cx + u(o), cy - v(0.025), 0.02 * s, 0.02 * s, '#3d9dbd')),
+      d.line('Subject airplane trail', [[cx - u(0.4), cy + v(0.06)], [cx - u(0.62), cy + v(0.1)]], mix(pal.bg, '#ffffff', 0.65), 0.018 * s),
     ];
     case 'bird-flock': return [0, 1, 2, 3, 4].flatMap((i) => {
       const ox = u((i - 2) * 0.13), oy = v(Math.abs(i - 2) * 0.07 - 0.05);
@@ -1091,390 +1003,7 @@ function drawFocus(d: D, kind: string, cx: number, cy: number, s: number, pal: P
       [cx - u(w * 1.25) * flip, cy], [cx - u(w * 1.35) * flip, cy + v(h * 0.9)]], color),
     d.ellipse(`${name} eye`, cx + u(w * 0.62) * flip, cy - v(h * 0.2), 0.018 * s, 0.018 * s, '#ffffff'),
   ];
-  // Jellyfish + glow fish: translucent bell with inner organs and
-  // radial canals, frilly oral arms, many fine tentacles, a smaller
-  // jellyfish behind for depth. Muted teal/rose, not candy spots.
-  const jellyfishArt = (ox: number, oy: number, sc: number, name: string, bell: string): VectorPath[] => {
-    const w = (t: number) => u(t * sc), h = (t: number) => v(t * sc);
-    return [
-      ...[-0.32,-0.27,-0.22,-0.17,-0.12,-0.07,-0.02,0.03,0.08,0.13,0.18,0.23,0.28,0.32].map((o, i) =>
-        d.line(`${name} tentacle ${i}`,
-          [[cx + ox + w(o), cy + oy + h(0.02)],
-           [cx + ox + w(o + 0.018), cy + oy + h(0.16)],
-           [cx + ox + w(o - 0.012), cy + oy + h(0.32)],
-           [cx + ox + w(o + 0.02), cy + oy + h(0.48 + (i % 3) * 0.05)]],
-          mix(bell, '#8ce8d8', 0.45), 0.0055 * s * sc)),
-      ...[-0.1, -0.035, 0.035, 0.1].map((o, i) =>
-        fade([d.blob(`${name} oral arm ${i}`,
-          [[cx + ox + w(o - 0.024), cy + oy], [cx + ox + w(o + 0.024), cy + oy],
-           [cx + ox + w(o + 0.038), cy + oy + h(0.16)], [cx + ox + w(o), cy + oy + h(0.27)],
-           [cx + ox + w(o - 0.038), cy + oy + h(0.15)]],
-          mix(bell, '#ffffff', 0.3))], 0.75)).flat(),
-      d.blob(`${name} bell`, [[cx + ox - w(0.36), cy + oy + h(0.03)], [cx + ox - w(0.34), cy + oy - h(0.18)],
-        [cx + ox - w(0.18), cy + oy - h(0.32)], [cx + ox + w(0.04), cy + oy - h(0.36)],
-        [cx + ox + w(0.24), cy + oy - h(0.28)], [cx + ox + w(0.34), cy + oy - h(0.12)],
-        [cx + ox + w(0.35), cy + oy + h(0.03)], [cx + ox + w(0.2), cy + oy - h(0.03)],
-        [cx + ox + w(0.05), cy + oy + h(0.02)], [cx + ox - w(0.1), cy + oy - h(0.03)],
-        [cx + ox - w(0.24), cy + oy + h(0.02)]], bell),
-      d.blob(`${name} bell shade`, [[cx + ox + w(0.08), cy + oy - h(0.35)], [cx + ox + w(0.24), cy + oy - h(0.28)],
-        [cx + ox + w(0.34), cy + oy - h(0.12)], [cx + ox + w(0.35), cy + oy + h(0.03)],
-        [cx + ox + w(0.16), cy + oy - h(0.04)]], mix(bell, '#1c3d5c', 0.32)),
-      d.blob(`${name} bell light`, [[cx + ox - w(0.3), cy + oy - h(0.14)], [cx + ox - w(0.16), cy + oy - h(0.3)],
-        [cx + ox - w(0.02), cy + oy - h(0.32)], [cx + ox - w(0.14), cy + oy - h(0.12)]],
-        mix(bell, '#ffffff', 0.45)),
-      ...[[-0.13, -0.17], [0.1, -0.19]].map(([o, oyy], i) =>
-        d.ellipse(`${name} inner organ ${i}`, cx + ox + w(o), cy + oy + h(oyy),
-          0.04 * s * sc, 0.03 * s * sc, mix(bell, '#c44d7d', 0.4))),
-      ...[-0.24, -0.12, 0, 0.12, 0.24].map((o, i) =>
-        d.line(`${name} radial canal ${i}`,
-          [[cx + ox, cy + oy - h(0.3)], [cx + ox + w(o), cy + oy - h(0.02)]],
-          mix(bell, '#ffffff', 0.4), 0.005 * s * sc)),
-    ];
-  };
-  const glowingCreatures = (): VectorPath[] => [
-    ...jellyfishArt(u(0.3), v(-0.2), 0.52, 'Focus distant jellyfish', mix('#7db8cc', pal.bg, 0.35)),
-    ...jellyfishArt(u(-0.16), v(-0.02), 1, 'Focus glowing jellyfish', '#96788f'),
-    d.poly('Focus glow fish tail', [[cx + u(0.2), cy + v(0.24)], [cx + u(0.08), cy + v(0.14)],
-      [cx + u(0.12), cy + v(0.24)], [cx + u(0.08), cy + v(0.34)]], '#2a9d8f'),
-    d.blob('Focus glow fish body', [[cx + u(0.18), cy + v(0.24)], [cx + u(0.3), cy + v(0.14)],
-      [cx + u(0.46), cy + v(0.16)], [cx + u(0.55), cy + v(0.24)], [cx + u(0.46), cy + v(0.33)],
-      [cx + u(0.3), cy + v(0.34)]], '#35b8a8'),
-    d.blob('Focus glow fish belly shade', [[cx + u(0.24), cy + v(0.3)], [cx + u(0.46), cy + v(0.33)],
-      [cx + u(0.3), cy + v(0.34)]], '#1f7d72'),
-    d.poly('Focus glow fish dorsal fin', [[cx + u(0.3), cy + v(0.16)], [cx + u(0.38), cy + v(0.06)],
-      [cx + u(0.44), cy + v(0.17)]], '#2a9d8f'),
-    d.poly('Focus glow fish pectoral fin', [[cx + u(0.36), cy + v(0.27)], [cx + u(0.31), cy + v(0.35)],
-      [cx + u(0.42), cy + v(0.32)]], '#2a9d8f'),
-    ...[0.26,0.31,0.36,0.41,0.46].map((o, i) =>
-      d.ellipse(`Focus glow fish light spot ${i}`, cx + u(o), cy + v(0.285), 0.013 * s, 0.013 * s, '#ffe9a8')),
-    d.line('Focus glow fish gill curve', [[cx + u(0.44), cy + v(0.18)], [cx + u(0.41), cy + v(0.24)],
-      [cx + u(0.44), cy + v(0.31)]], '#1f7d72', 0.01 * s),
-    d.ellipse('Focus glow fish eye', cx + u(0.49), cy + v(0.21), 0.02 * s, 0.02 * s, '#14202e'),
-  ];
   switch (kind) {
-    case 'glowing-creatures': return glowingCreatures();
-    case 'everest-underwater': return [
-      // A real mountain under a real surface: jagged multi-facet rock
-      // massif (light face, shade face, central ridge), snow cap with
-      // gullies, rock strata, scree apron on a sediment seabed. The
-      // peak stops well below the surface band — that gap IS the claim.
-      d.poly('Focus Everest far shoulder left', [[cx - u(0.58), cy + v(0.44)], [cx - u(0.4), cy + v(0.08)],
-        [cx - u(0.3), cy + v(0.2)], [cx - u(0.18), cy + v(0.44)]], '#5d84a6'),
-      d.poly('Focus Everest far shoulder right', [[cx + u(0.58), cy + v(0.44)], [cx + u(0.42), cy + v(0.12)],
-        [cx + u(0.3), cy + v(0.24)], [cx + u(0.16), cy + v(0.44)]], '#4d7294'),
-      d.poly('Focus Everest light face', [[cx - u(0.46), cy + v(0.44)], [cx - u(0.34), cy + v(0.18)],
-        [cx - u(0.27), cy + v(0.24)], [cx - u(0.16), cy - v(0.04)], [cx - u(0.1), cy + v(0.05)],
-        [cx - u(0.03), cy - v(0.2)], [cx + u(0.02), cy - v(0.34)], [cx + u(0.02), cy + v(0.44)]], '#8fb4cc'),
-      d.poly('Focus Everest shade face', [[cx + u(0.02), cy - v(0.34)], [cx + u(0.1), cy - v(0.14)],
-        [cx + u(0.15), cy - v(0.04)], [cx + u(0.24), cy + v(0.14)], [cx + u(0.3), cy + v(0.1)],
-        [cx + u(0.42), cy + v(0.34)], [cx + u(0.46), cy + v(0.44)], [cx + u(0.02), cy + v(0.44)]], '#5d84a6'),
-      d.poly('Focus Everest central ridge facet', [[cx + u(0.02), cy - v(0.34)], [cx + u(0.1), cy - v(0.14)],
-        [cx + u(0.06), cy + v(0.12)], [cx + u(0.02), cy + v(0.44)]], '#46657f'),
-      d.poly('Focus Everest snow cap', [[cx - u(0.09), cy - v(0.18)], [cx - u(0.04), cy - v(0.26)],
-        [cx + u(0.02), cy - v(0.34)], [cx + u(0.07), cy - v(0.2)], [cx + u(0.1), cy - v(0.14)],
-        [cx + u(0.05), cy - v(0.18)], [cx + u(0.02), cy - v(0.12)], [cx - u(0.02), cy - v(0.2)],
-        [cx - u(0.05), cy - v(0.13)]], '#f4f9fc'),
-      d.poly('Focus Everest snow gully left', [[cx - u(0.1), cy - v(0.06)], [cx - u(0.04), cy - v(0.14)],
-        [cx - u(0.02), cy + v(0.08)], [cx - u(0.07), cy + v(0.16)]], '#e8f2f8'),
-      d.poly('Focus Everest snow gully right', [[cx + u(0.12), cy - v(0.04)], [cx + u(0.07), cy - v(0.12)],
-        [cx + u(0.08), cy + v(0.1)], [cx + u(0.14), cy + v(0.16)]], '#d8e8f2'),
-      ...[[-0.3, 0.16], [-0.18, 0.28], [0.12, 0.2], [0.2, 0.32]].map(([o, oy], i) =>
-        d.line(`Focus Everest rock strata ${i}`,
-          [[cx + u(o), cy + v(oy)], [cx + u(o + 0.09), cy + v(oy - 0.025)],
-           [cx + u(o + 0.17), cy + v(oy + 0.01)]],
-          '#6e94b0', 0.009 * s)),
-      d.poly('Focus Everest scree apron', [[cx - u(0.52), cy + v(0.44)], [cx - u(0.3), cy + v(0.34)],
-        [cx, cy + v(0.38)], [cx + u(0.32), cy + v(0.34)], [cx + u(0.54), cy + v(0.44)]], '#7d9db4'),
-      d.poly('Focus Everest seabed sediment', [[cx - u(0.62), cy + v(0.52)], [cx - u(0.34), cy + v(0.43)],
-        [cx + u(0.08), cy + v(0.47)], [cx + u(0.44), cy + v(0.43)], [cx + u(0.62), cy + v(0.52)],
-        [cx + u(0.62), cy + v(0.58)], [cx - u(0.62), cy + v(0.58)]], '#b8a27a'),
-      ...[[-0.44, 0.47, 0.05], [0.38, 0.48, 0.065], [0.5, 0.45, 0.04]].map(([o, oy, r], i) =>
-        d.poly(`Focus Everest seabed rock ${i}`,
-          [[cx + u(o - r), cy + v(oy + r * 0.5)], [cx + u(o), cy + v(oy - r * 0.6)],
-           [cx + u(o + r), cy + v(oy + r * 0.5)]], '#8a7a5c')),
-      // Small distant fish give the water scale; surface band above.
-      ...[[-0.42, -0.24], [-0.32, -0.18], [0.36, -0.26]].flatMap(([o, oy], i) => [
-        d.poly(`Focus Everest distant fish tail ${i}`,
-          [[cx + u(o), cy + v(oy)], [cx + u(o - 0.05), cy + v(oy - 0.035)],
-           [cx + u(o - 0.05), cy + v(oy + 0.035)]], '#d8b45c'),
-        d.blob(`Focus Everest distant fish ${i}`,
-          [[cx + u(o), cy + v(oy)], [cx + u(o + 0.05), cy + v(oy - 0.03)],
-           [cx + u(o + 0.1), cy + v(oy)], [cx + u(o + 0.05), cy + v(oy + 0.03)]], '#e8c46a'),
-      ])];
-    case 'sunlight-gone': return [
-      // No sun, no shafts: the last faint blue disc far above dies,
-      // darkness closes in. Muted test: light is gone.
-      ...fade([d.ellipse('Focus sunlight gone last light disc', cx, cy - v(0.52), 0.16 * s, 0.05 * s, '#7fb8cc')], 0.35),
-      ...fade([d.poly('Focus sunlight gone dying ray', [[cx - u(0.1), cy - v(0.5)], [cx + u(0.1), cy - v(0.5)], [cx + u(0.03), cy - v(0.18)], [cx - u(0.03), cy - v(0.18)]], '#7fb8cc')], 0.12),
-      d.poly('Focus sunlight gone darkness left', [[cx - u(0.62), cy - v(0.55)], [cx - u(0.12), cy - v(0.3)], [cx - u(0.2), cy + v(0.55)], [cx - u(0.62), cy + v(0.55)]], mix(pal.bg, '#000000', 0.55)),
-      d.poly('Focus sunlight gone darkness right', [[cx + u(0.62), cy - v(0.55)], [cx + u(0.12), cy - v(0.3)], [cx + u(0.2), cy + v(0.55)], [cx + u(0.62), cy + v(0.55)]], mix(pal.bg, '#000000', 0.55)),
-      ...[[-0.3, 0.1], [0.28, 0.22], [-0.12, 0.34], [0.4, -0.05]].map(([o, oy], i) =>
-        fade([d.ellipse(`Focus sunlight gone dark mote ${i}`, cx + u(o), cy + v(oy), 0.012 * s, 0.012 * s, '#c8d4dc')], 0.3)).flat()];
-    case 'bleed-green': return [
-      // A hand in blue-green water, droplets leaving the cut reading
-      // green because red light is gone — not red blood.
-      d.blob('Focus bleed green hand palm', [[cx - u(0.3), cy + v(0.18)], [cx - u(0.28), cy - v(0.05)], [cx - u(0.08), cy - v(0.14)], [cx + u(0.12), cy - v(0.1)], [cx + u(0.16), cy + v(0.1)], [cx + u(0.02), cy + v(0.24)], [cx - u(0.18), cy + v(0.26)]], '#c98a64'),
-      ...[[-0.22, -0.3], [-0.08, -0.36], [0.06, -0.34], [0.18, -0.26]].map(([o, oy], i) =>
-        d.line(`Focus bleed green finger ${i}`, [[cx + u(o * 0.7), cy - v(0.1)], [cx + u(o), cy + v(oy)]], '#c98a64', 0.055 * s)),
-      d.line('Focus bleed green cut', [[cx - u(0.12), cy + v(0.02)], [cx + u(0.08), cy - v(0.04)]], '#2e7d5b', 0.02 * s),
-      ...[[0.16, 0.08, 0.035], [0.26, 0.2, 0.028], [0.34, 0.34, 0.022], [0.08, 0.24, 0.02]].map(([o, oy, r], i) =>
-        d.ellipse(`Focus bleed green droplet ${i}`, cx + u(o), cy + v(oy), r * s, r * 1.3 * s, '#3fae7a')),
-      ...fade([d.ellipse('Focus bleed green water tint', cx + u(0.3), cy + v(0.28), 0.22 * s, 0.12 * s, '#3fae7a')], 0.18)];
-    case 'red-light-loss': {
-      // Staged so it reads muted: sun + surface at top, coloured light
-      // shafts entering the water — red dies shallow, orange deeper,
-      // green/blue reach down. The same red fish near the surface is
-      // bright red; deeper it turns dull grey-blue because the red
-      // light that would show its colour is gone. No arrows, no drop.
-      const fishAt = (ox: number, oy: number, sc: number, color: string, name: string): VectorPath[] => [
-        d.poly(`${name} tail`, [[cx + u(ox - 0.1 * sc), cy + v(oy)],
-          [cx + u(ox - 0.19 * sc), cy + v(oy - 0.07 * sc)],
-          [cx + u(ox - 0.16 * sc), cy + v(oy)],
-          [cx + u(ox - 0.19 * sc), cy + v(oy + 0.07 * sc)]], mix(color, '#000000', 0.18)),
-        d.blob(`${name} body`, [[cx + u(ox - 0.11 * sc), cy + v(oy)],
-          [cx + u(ox - 0.02 * sc), cy + v(oy - 0.075 * sc)],
-          [cx + u(ox + 0.1 * sc), cy + v(oy - 0.05 * sc)],
-          [cx + u(ox + 0.17 * sc), cy + v(oy)],
-          [cx + u(ox + 0.1 * sc), cy + v(oy + 0.055 * sc)],
-          [cx + u(ox - 0.02 * sc), cy + v(oy + 0.075 * sc)]], color),
-        d.poly(`${name} dorsal fin`, [[cx + u(ox - 0.02 * sc), cy + v(oy - 0.06 * sc)],
-          [cx + u(ox + 0.04 * sc), cy + v(oy - 0.13 * sc)],
-          [cx + u(ox + 0.08 * sc), cy + v(oy - 0.05 * sc)]], mix(color, '#000000', 0.25)),
-        d.ellipse(`${name} eye`, cx + u(ox + 0.11 * sc), cy + v(oy - 0.02 * sc),
-          0.016 * s * sc, 0.016 * s * sc, '#14202e'),
-      ];
-      const shaft = (x0: number, depth: number, color: string, name: string, op: number) =>
-        fade([d.poly(name, [[cx + u(x0), cy - v(0.34)], [cx + u(x0 + 0.11), cy - v(0.34)],
-          [cx + u(x0 + 0.2), cy + v(depth)], [cx + u(x0 + 0.02), cy + v(depth)]], color)], op);
-      return [
-        d.ellipse('Focus red light sun glow disc', cx - u(0.34), cy - v(0.44), 0.13 * s, 0.13 * s, '#ffe9a8'),
-        d.ellipse('Focus red light sun disc', cx - u(0.34), cy - v(0.44), 0.085 * s, 0.085 * s, '#ffd23f'),
-        ...shaft(-0.42, -0.02, '#e84d3d', 'Focus red light shaft shallow', 0.38),
-        ...shaft(-0.28, 0.14, '#f08a3d', 'Focus orange light shaft', 0.42),
-        ...shaft(-0.14, 0.3, '#e8d44d', 'Focus yellow light shaft', 0.34),
-        ...shaft(0.0, 0.44, '#4db87d', 'Focus green light shaft deep', 0.34),
-        ...shaft(0.14, 0.5, '#3d8cc4', 'Focus blue light shaft deepest', 0.3),
-        // Fading red remnants where the red shaft dies.
-        ...[[-0.3, 0.04], [-0.24, 0.1], [-0.33, 0.14]].map(([o, oy], i) =>
-          fade([d.ellipse(`Focus red light fading remnant ${i}`, cx + u(o), cy + v(oy),
-            0.03 * s, 0.018 * s, '#e84d3d')], 0.28 - i * 0.07)).flat(),
-        ...fishAt(-0.3, -0.2, 0.95, '#e84d3d', 'Focus red fish in sunlight'),
-        ...fishAt(0.02, 0.16, 1.05, '#8a7d84', 'Focus same fish colour lost'),
-        ...fishAt(0.34, 0.38, 0.9, '#3d5a74', 'Focus deep fish in blue dark'),
-        d.blob('Focus red light seabed rise', [[cx - u(0.58), cy + v(0.56)], [cx - u(0.2), cy + v(0.48)],
-          [cx + u(0.25), cy + v(0.52)], [cx + u(0.58), cy + v(0.48)], [cx + u(0.58), cy + v(0.58)],
-          [cx - u(0.58), cy + v(0.58)]], mix(pal.bg, '#000000', 0.35)),
-      ];
-    }
-    case 'diver-depth': return drawSubject(d,'diver',cx,cy,s*1.25,pal).map(p=>({...p,name:p.name.replace('Subject','Focus')}));
-    case 'bioluminescence': return glowingCreatures();
-    case 'titanic-wreck': {
-      // A great liner at rest in the dark, not a toy: long dark hull
-      // with rust-red bottom, tiered white superstructure with window
-      // rows, four buff funnels with black caps, masts, bow and stern,
-      // hull break, rust streaks, sediment and a debris field.
-      const hullY = (o: number) => 0.1 - (o + 0.52) * 0.1; // gentle bow-up tilt
-      const windows = (yOff: number, n: number, x0: number, x1: number, name: string, color: string) =>
-        Array.from({ length: n }, (_, i) => {
-          const o = x0 + (i / Math.max(1, n - 1)) * (x1 - x0);
-          return d.ellipse(`${name} ${i}`, cx + u(o), cy + v(hullY(o) + yOff),
-            0.013 * s, 0.016 * s, color);
-        });
-      return [
-        d.poly('Focus Titanic sediment mound', [[cx - u(0.64), cy + v(0.54)], [cx - u(0.36), cy + v(0.42)],
-          [cx + u(0.05), cy + v(0.47)], [cx + u(0.42), cy + v(0.42)], [cx + u(0.64), cy + v(0.52)],
-          [cx + u(0.64), cy + v(0.6)], [cx - u(0.64), cy + v(0.6)]], '#8a7a5c'),
-        // Debris field: fallen plates, a boiler, scattered wreckage.
-        d.poly('Focus Titanic debris plate left', [[cx - u(0.56), cy + v(0.44)], [cx - u(0.44), cy + v(0.4)],
-          [cx - u(0.4), cy + v(0.47)], [cx - u(0.52), cy + v(0.5)]], '#5c4a3a'),
-        d.ellipse('Focus Titanic debris boiler', cx + u(0.5), cy + v(0.44), 0.055 * s, 0.045 * s, '#6e5640'),
-        d.ellipse('Focus Titanic debris boiler mouth', cx + u(0.53), cy + v(0.44), 0.03 * s, 0.028 * s, '#2e241a'),
-        ...[[-0.3, 0.5], [0.18, 0.52], [0.34, 0.49]].map(([o, oy], i) =>
-          d.poly(`Focus Titanic debris fragment ${i}`,
-            [[cx + u(o - 0.04), cy + v(oy)], [cx + u(o), cy + v(oy - 0.035)],
-             [cx + u(o + 0.045), cy + v(oy)]], '#7d6a4e')),
-        // Hull: black topsides, rust-red bottom, raked bow to the right.
-        d.poly('Focus Titanic hull', [[cx - u(0.52), cy + v(hullY(-0.52))],
-          [cx + u(0.38), cy + v(hullY(0.38))], [cx + u(0.56), cy + v(hullY(0.38) + 0.1)],
-          [cx + u(0.44), cy + v(0.3)], [cx - u(0.34), cy + v(0.38)],
-          [cx - u(0.5), cy + v(0.3)]], '#2e3440'),
-        d.poly('Focus Titanic hull rust bottom', [[cx - u(0.5), cy + v(0.28)],
-          [cx + u(0.46), cy + v(0.2)], [cx + u(0.44), cy + v(0.3)],
-          [cx - u(0.34), cy + v(0.38)], [cx - u(0.5), cy + v(0.3)]], '#8a4a34'),
-        d.line('Focus Titanic hull sheer line',
-          [[cx - u(0.52), cy + v(hullY(-0.52) + 0.015)], [cx + u(0.4), cy + v(hullY(0.4) + 0.015)]],
-          '#c8b18a', 0.012 * s),
-        ...windows(0.07, 13, -0.46, 0.36, 'Focus Titanic porthole row', '#e8d8a8'),
-        ...windows(0.15, 11, -0.42, 0.32, 'Focus Titanic lower porthole', '#b8a888'),
-        // Superstructure tiers with window rows.
-        d.poly('Focus Titanic superstructure tier one', [[cx - u(0.44), cy + v(hullY(-0.44))],
-          [cx - u(0.42), cy + v(hullY(-0.42) - 0.09)], [cx + u(0.34), cy + v(hullY(0.34) - 0.09)],
-          [cx + u(0.36), cy + v(hullY(0.36))]], '#d8d4c8'),
-        d.poly('Focus Titanic superstructure tier two', [[cx - u(0.38), cy + v(hullY(-0.38) - 0.09)],
-          [cx - u(0.36), cy + v(hullY(-0.36) - 0.16)], [cx + u(0.28), cy + v(hullY(0.28) - 0.16)],
-          [cx + u(0.3), cy + v(hullY(0.3) - 0.09)]], '#e6e2d6'),
-        ...windows(-0.045, 12, -0.4, 0.32, 'Focus Titanic deck window', '#3d5a74'),
-        ...windows(-0.125, 10, -0.34, 0.26, 'Focus Titanic upper window', '#3d5a74'),
-        // Bridge front + masts fore and aft.
-        d.poly('Focus Titanic bridge', [[cx + u(0.28), cy + v(hullY(0.28) - 0.16)],
-          [cx + u(0.3), cy + v(hullY(0.3) - 0.22)], [cx + u(0.4), cy + v(hullY(0.4) - 0.2)],
-          [cx + u(0.38), cy + v(hullY(0.38) - 0.1)]], '#efece2'),
-        d.line('Focus Titanic foremast', [[cx + u(0.44), cy + v(hullY(0.44))],
-          [cx + u(0.47), cy + v(hullY(0.44) - 0.34)]], '#8a7a5c', 0.012 * s),
-        d.line('Focus Titanic aft mast', [[cx - u(0.47), cy + v(hullY(-0.47))],
-          [cx - u(0.5), cy + v(hullY(-0.47) - 0.3)]], '#8a7a5c', 0.012 * s),
-        // Four funnels, buff with black caps, raked aft.
-        ...[-0.3, -0.13, 0.04, 0.21].flatMap((o, i) => {
-          const base = hullY(o) - 0.16;
-          return [
-            d.poly(`Focus Titanic funnel ${i}`, [[cx + u(o), cy + v(base)],
-              [cx + u(o - 0.025), cy + v(base - 0.24)], [cx + u(o + 0.065), cy + v(base - 0.24)],
-              [cx + u(o + 0.09), cy + v(base)]], '#c98d4d'),
-            d.poly(`Focus Titanic funnel shade ${i}`, [[cx + u(o + 0.045), cy + v(base - 0.24)],
-              [cx + u(o + 0.065), cy + v(base - 0.24)], [cx + u(o + 0.09), cy + v(base)],
-              [cx + u(o + 0.06), cy + v(base)]], '#a86f36'),
-            d.poly(`Focus Titanic funnel cap ${i}`, [[cx + u(o - 0.025), cy + v(base - 0.24)],
-              [cx + u(o + 0.065), cy + v(base - 0.24)], [cx + u(o + 0.06), cy + v(base - 0.17)],
-              [cx + u(o - 0.018), cy + v(base - 0.17)]], '#1c2129'),
-          ];
-        }),
-        // Hull break + rust streaks: wreck, not a model ship.
-        d.line('Focus Titanic hull break', [[cx + u(0.3), cy + v(hullY(0.3) - 0.02)],
-          [cx + u(0.26), cy + v(0.14)], [cx + u(0.31), cy + v(0.27)]], '#4a3428', 0.01 * s),
-        ...[-0.36, -0.18, 0.02, 0.18].map((o, i) =>
-          fade([d.line(`Focus Titanic rust streak ${i}`,
-            [[cx + u(o), cy + v(hullY(o) + 0.03)], [cx + u(o - 0.015), cy + v(hullY(o) + 0.2)]],
-            '#a85c3a', 0.014 * s)], 0.55)).flat(),
-        // Sediment drifted against the hull.
-        d.poly('Focus Titanic sediment drift', [[cx - u(0.5), cy + v(0.42)], [cx - u(0.2), cy + v(0.34)],
-          [cx + u(0.2), cy + v(0.37)], [cx + u(0.48), cy + v(0.42)], [cx + u(0.2), cy + v(0.47)],
-          [cx - u(0.25), cy + v(0.47)]], '#b8a27a'),
-      ];
-    }
-    case 'abyss-pressure': return [
-      // Crushed soda can, readable: crumpled aluminium body with top
-      // rim and label bands, pressure arrows pressing in from all
-      // sides, ice crystals for near-freezing water.
-      ...[[-0.46,0,1,0],[0.46,0,-1,0],[0,-0.46,0,1],[0,0.46,0,-1]].map(([o,oy,dx,dy],i)=>
-        d.poly(`Focus abyss pressure arrow ${i}`,[
-          [cx+u(o-dy*0.05),cy+v(oy-dx*0.05)],[cx+u(o+dx*0.16-dy*0.05),cy+v(oy+dy*0.16-dx*0.05)],
-          [cx+u(o+dx*0.16-dy*0.11),cy+v(oy+dy*0.16-dx*0.11)],[cx+u(o+dx*0.3),cy+v(oy+dy*0.3)],
-          [cx+u(o+dx*0.16+dy*0.11),cy+v(oy+dy*0.16+dx*0.11)],[cx+u(o+dx*0.16+dy*0.05),cy+v(oy+dy*0.16+dx*0.05)],
-          [cx+u(o+dy*0.05),cy+v(oy+dx*0.05)]],'#ffd23f')),
-      d.poly('Focus crushed soda can',[[cx-u(0.14),cy-v(0.3)],[cx+u(0.16),cy-v(0.26)],[cx+u(0.06),cy-v(0.1)],[cx+u(0.17),cy+v(0.04)],[cx+u(0.07),cy+v(0.17)],[cx+u(0.14),cy+v(0.3)],[cx-u(0.12),cy+v(0.3)],[cx-u(0.06),cy+v(0.13)],[cx-u(0.17),cy+v(0.0)],[cx-u(0.07),cy-v(0.14)]],'#d84f35'),
-      d.ellipse('Focus crushed can top rim',cx+u(0.01),cy-v(0.28),0.15*s,0.035*s,'#cfd6da'),
-      d.line('Focus crushed can white stripe',[[cx-u(0.1),cy-v(0.12)],[cx+u(0.1),cy-v(0.07)]],'#ffffff',0.045*s),
-      d.line('Focus crushed can label stripe',[[cx-u(0.08),cy+v(0.14)],[cx+u(0.09),cy+v(0.18)]],'#ffffff',0.035*s),
-      d.line('Focus crushed can crease',[[cx-u(0.05),cy-v(0.2)],[cx+u(0.04),cy],[cx-u(0.03),cy+v(0.22)]],'#8c2f1f',0.014*s),
-      ...[[-0.36,-0.34],[0.38,-0.3],[-0.4,0.36],[0.36,0.38]].flatMap(([o,oy],i)=>[
-        d.line(`Focus abyss ice crystal ${i}`,[[cx+u(o-0.05),cy+v(oy)],[cx+u(o+0.05),cy+v(oy)]],'#bfe8f5',0.012*s),
-        d.line(`Focus abyss ice crystal cross ${i}`,[[cx+u(o),cy+v(oy-0.05)],[cx+u(o),cy+v(oy+0.05)]],'#bfe8f5',0.012*s)])];
-    case 'snailfish': return [
-      d.poly('Focus snailfish tail fin', [[cx - u(0.18), cy - v(0.02)], [cx - u(0.48), cy - v(0.13)],
-        [cx - u(0.52), cy], [cx - u(0.48), cy + v(0.13)], [cx - u(0.18), cy + v(0.05)]],
-        mix('#e8c8ce', pal.bg, 0.35)),
-      d.blob('Focus snailfish pale body', [[cx - u(0.24), cy - v(0.03)], [cx - u(0.08), cy - v(0.15)],
-        [cx + u(0.16), cy - v(0.16)], [cx + u(0.32), cy - v(0.06)], [cx + u(0.34), cy + v(0.05)],
-        [cx + u(0.18), cy + v(0.15)], [cx - u(0.06), cy + v(0.14)], [cx - u(0.22), cy + v(0.06)]],
-        mix('#f2d8dc', pal.bg, 0.18)),
-      d.blob('Focus snailfish belly shade', [[cx - u(0.06), cy + v(0.14)], [cx + u(0.18), cy + v(0.15)],
-        [cx + u(0.3), cy + v(0.08)], [cx + u(0.1), cy + v(0.06)]], mix('#d8a8b2', pal.bg, 0.3)),
-      d.ellipse('Focus snailfish inner organ', cx + u(0.02), cy + v(0.03), 0.09 * s, 0.065 * s,
-        mix('#c47d8c', pal.bg, 0.3)),
-      d.line('Focus snailfish gill curve', [[cx + u(0.17), cy - v(0.1)], [cx + u(0.13), cy],
-        [cx + u(0.17), cy + v(0.1)]], mix('#b88a94', pal.bg, 0.25), 0.011 * s),
-      d.blob('Focus snailfish pectoral fin', [[cx + u(0.08), cy + v(0.09)], [cx + u(0.2), cy + v(0.24)],
-        [cx + u(0.26), cy + v(0.1)], [cx + u(0.16), cy + v(0.05)]], mix('#e8c8ce', pal.bg, 0.3)),
-      d.blob('Focus snailfish dorsal fin', [[cx - u(0.12), cy - v(0.12)], [cx + u(0.02), cy - v(0.22)],
-        [cx + u(0.12), cy - v(0.13)]], mix('#e8c8ce', pal.bg, 0.35)),
-      d.ellipse('Focus snailfish eye', cx + u(0.24), cy - v(0.04), 0.024 * s, 0.024 * s, '#1c2c3d'),
-      d.ellipse('Focus snailfish eye light', cx + u(0.248), cy - v(0.048), 0.008 * s, 0.008 * s, '#ffffff'),
-      d.line('Focus snailfish mouth', [[cx + u(0.27), cy + v(0.05)], [cx + u(0.33), cy + v(0.04)]],
-        mix('#b88a94', pal.bg, 0.2), 0.009 * s),
-      ...[[-0.34, -0.26], [-0.05, -0.3], [0.28, -0.24], [0.42, 0.14]].map(([o, oy], i) =>
-        fade([d.ellipse(`Focus snailfish water mote ${i}`, cx + u(o), cy + v(oy),
-          0.01 * s, 0.01 * s, pal.glow)], 0.45)).flat()];
-    case 'challenger-deep': return [
-      // Two rock trench walls with strata, V opening between them, and a
-      // yellow submersible with its light on at the very bottom.
-      d.poly('Focus Challenger Deep trench wall left', [[cx - u(0.46), cy - v(0.44)], [cx - u(0.22), cy - v(0.44)], [cx - u(0.14), cy + v(0.28)], [cx - u(0.2), cy + v(0.44)], [cx - u(0.56), cy + v(0.44)]], '#5d4a38'),
-      d.poly('Focus Challenger Deep trench wall right', [[cx + u(0.46), cy - v(0.44)], [cx + u(0.22), cy - v(0.44)], [cx + u(0.14), cy + v(0.28)], [cx + u(0.2), cy + v(0.44)], [cx + u(0.56), cy + v(0.44)]], '#5d4a38'),
-      d.poly('Focus Challenger Deep wall facet left', [[cx - u(0.46), cy - v(0.44)], [cx - u(0.34), cy - v(0.44)], [cx - u(0.25), cy + v(0.08)], [cx - u(0.3), cy + v(0.44)], [cx - u(0.56), cy + v(0.44)]], '#7a6248'),
-      d.poly('Focus Challenger Deep wall facet right', [[cx + u(0.46), cy - v(0.44)], [cx + u(0.34), cy - v(0.44)], [cx + u(0.25), cy + v(0.08)], [cx + u(0.3), cy + v(0.44)], [cx + u(0.56), cy + v(0.44)]], '#7a6248'),
-      ...[-0.2, 0.02, 0.24].flatMap((oy, i) => [
-        d.line(`Focus Challenger Deep strata left ${i}`, [[cx - u(0.5), cy + v(oy)], [cx - u(0.21 - oy * 0.1), cy + v(oy + 0.03)]], '#fff3d8', 0.02 * s),
-        d.line(`Focus Challenger Deep strata right ${i}`, [[cx + u(0.5), cy + v(oy)], [cx + u(0.21 - oy * 0.1), cy + v(oy + 0.03)]], '#fff3d8', 0.02 * s)]),
-      d.ellipse('Focus Challenger Deep floor mound', cx, cy + v(0.41), 0.3 * s, 0.08 * s, '#e8c88a'),
-      d.poly('Focus Challenger Deep submersible light beam', [[cx + u(0.13), cy + v(0.2)], [cx + u(0.36), cy + v(0.43)], [cx + u(0.04), cy + v(0.45)]], '#fff3b0'),
-      d.poly('Focus Challenger Deep submersible fin', [[cx - u(0.16), cy + v(0.2)], [cx - u(0.27), cy + v(0.09)], [cx - u(0.24), cy + v(0.2)], [cx - u(0.27), cy + v(0.31)]], '#ff8c42'),
-      d.ellipse('Focus Challenger Deep submersible hull', cx, cy + v(0.2), 0.18 * s, 0.105 * s, '#ffd23f'),
-      d.blob('Focus Challenger Deep submersible tower', [[cx - u(0.07), cy + v(0.13)], [cx - u(0.05), cy + v(0.05)], [cx + u(0.08), cy + v(0.05)], [cx + u(0.1), cy + v(0.13)]], '#ffffff'),
-      ...[-0.09, 0, 0.09].map((o, i) => d.ellipse(`Focus Challenger Deep submersible porthole ${i}`, cx + u(o), cy + v(0.19), 0.032 * s, 0.032 * s, '#35d0e6')),
-      d.line('Focus Challenger Deep submersible skid', [[cx - u(0.12), cy + v(0.35)], [cx + u(0.13), cy + v(0.35)]], '#ffffff', 0.018 * s)];
-    case 'jumbo-weight': return [
-      // One recognisable jumbo jet (fuselage, swept wing, tail fin,
-      // engine, cabin portholes) pressing down with three fat arrows
-      // onto a small submersible below.
-      ...[-0.32, 0, 0.32].map((o, i) => d.poly(`Focus jumbo weight streak ${i}`,
-        [[cx + u(o - 0.035), cy + v(0.16)], [cx + u(o + 0.035), cy + v(0.16)], [cx + u(o + 0.035), cy + v(0.28)],
-         [cx + u(o + 0.09), cy + v(0.28)], [cx + u(o), cy + v(0.38)], [cx + u(o - 0.09), cy + v(0.28)], [cx + u(o - 0.035), cy + v(0.28)]], '#ffd23f')),
-      d.ellipse('Focus jumbo weight submersible hull', cx, cy + v(0.46), 0.17 * s, 0.075 * s, '#ffd23f'),
-      ...[-0.08, 0, 0.08].map((o, i) => d.ellipse(`Focus jumbo weight submersible porthole ${i}`, cx + u(o), cy + v(0.45), 0.026 * s, 0.026 * s, '#35d0e6')),
-      d.poly('Focus jumbo jet tail fin', [[cx - u(0.44), cy - v(0.2)], [cx - u(0.54), cy - v(0.44)], [cx - u(0.38), cy - v(0.42)], [cx - u(0.28), cy - v(0.24)]], '#ff8c42'),
-      d.poly('Focus jumbo jet tailplane', [[cx - u(0.46), cy - v(0.1)], [cx - u(0.56), cy], [cx - u(0.4), cy], [cx - u(0.34), cy - v(0.08)]], '#ffb454'),
-      d.blob('Focus jumbo jet fuselage', [[cx - u(0.48), cy - v(0.18)], [cx - u(0.34), cy - v(0.3)], [cx + u(0.2), cy - v(0.32)],
-        [cx + u(0.44), cy - v(0.26)], [cx + u(0.55), cy - v(0.18)], [cx + u(0.42), cy - v(0.1)], [cx - u(0.2), cy - v(0.08)], [cx - u(0.44), cy - v(0.1)]], '#ffffff'),
-      d.line('Focus jumbo jet stripe', [[cx - u(0.46), cy - v(0.14)], [cx + u(0.48), cy - v(0.16)]], '#ff8c42', 0.035 * s),
-      d.poly('Focus jumbo jet wing', [[cx + u(0.02), cy - v(0.1)], [cx - u(0.15), cy + v(0.13)], [cx + u(0.02), cy + v(0.15)], [cx + u(0.21), cy - v(0.09)]], '#ff8c42'),
-      d.ellipse('Focus jumbo jet engine', cx - u(0.03), cy + v(0.07), 0.09 * s, 0.045 * s, '#35d0e6'),
-      d.ellipse('Focus jumbo jet engine intake', cx + u(0.04), cy + v(0.07), 0.032 * s, 0.04 * s, '#ffffff'),
-      ...[-0.32, -0.2, -0.08, 0.04, 0.16, 0.28].map((o, i) =>
-        d.ellipse(`Focus jumbo jet cabin porthole ${i}`, cx + u(o), cy - v(0.23), 0.024 * s, 0.024 * s, '#35d0e6')),
-      d.ellipse('Focus jumbo jet cockpit porthole', cx + u(0.43), cy - v(0.22), 0.042 * s, 0.028 * s, '#35d0e6')];
-    case 'mars-map': return [
-      // Left: Mars in clear light — banded, cratered, polar cap,
-      // terminator shading: a world we can see. Right: our own ocean
-      // floor in near-dark — sediment, rocks, a fish passing — the
-      // place we cannot see. Light vs dark states the comparison.
-      d.ellipse('Focus Mars atmosphere glow disc', cx - u(0.27), cy - v(0.03), 0.31 * s, 0.31 * s, '#8a4a3a'),
-      d.ellipse('Focus Mars red planet', cx - u(0.27), cy - v(0.03), 0.285 * s, 0.285 * s, '#c45c3a'),
-      d.blob('Focus Mars dark basalt plain', [[cx - u(0.52), cy + v(0.02)], [cx - u(0.36), cy - v(0.08)],
-        [cx - u(0.14), cy - v(0.04)], [cx - u(0.04), cy + v(0.08)], [cx - u(0.2), cy + v(0.16)],
-        [cx - u(0.44), cy + v(0.14)]], '#9e4630'),
-      d.blob('Focus Mars bright dust region', [[cx - u(0.46), cy - v(0.2)], [cx - u(0.28), cy - v(0.28)],
-        [cx - u(0.1), cy - v(0.18)], [cx - u(0.2), cy - v(0.1)], [cx - u(0.42), cy - v(0.12)]], '#d97d54'),
-      d.blob('Focus Mars polar cap', [[cx - u(0.42), cy - v(0.24)], [cx - u(0.27), cy - v(0.315)],
-        [cx - u(0.12), cy - v(0.24)], [cx - u(0.2), cy - v(0.19)], [cx - u(0.34), cy - v(0.2)]], '#f2ece2'),
-      ...[[-0.4, -0.13, 0.05], [-0.15, 0.1, 0.065], [-0.33, 0.18, 0.04], [-0.2, -0.02, 0.032]].flatMap(([o, oy, r], i) => [
-        d.ellipse(`Focus Mars crater rim ${i}`, cx + u(o), cy + v(oy), r * s, r * 0.82 * s, '#d97d54'),
-        d.ellipse(`Focus Mars crater floor ${i}`, cx + u(o), cy + v(oy), r * 0.62 * s, r * 0.5 * s, '#8a3d28')]),
-      d.blob('Focus Mars terminator shade', [[cx - u(0.06), cy - v(0.24)], [cx + u(0.015), cy - v(0.1)],
-        [cx + u(0.015), cy + v(0.12)], [cx - u(0.08), cy + v(0.22)], [cx - u(0.13), cy + v(0.02)],
-        [cx - u(0.12), cy - v(0.16)]], '#6e3020'),
-      d.blob('Focus Mars limb light', [[cx - u(0.54), cy - v(0.12)], [cx - u(0.5), cy - v(0.22)],
-        [cx - u(0.42), cy - v(0.1)], [cx - u(0.46), cy + v(0.04)]], '#e89a6e'),
-      // Ocean floor: dark sediment plain, rock outcrops, one fish.
-      d.blob('Focus ocean floor dark sediment', [[cx + u(0.06), cy + v(0.34)], [cx + u(0.14), cy + v(0.16)],
-        [cx + u(0.34), cy + v(0.2)], [cx + u(0.52), cy + v(0.14)], [cx + u(0.56), cy + v(0.34)],
-        [cx + u(0.3), cy + v(0.4)]], '#4a4234'),
-      d.poly('Focus ocean floor rock outcrop', [[cx + u(0.1), cy + v(0.3)], [cx + u(0.16), cy + v(0.12)],
-        [cx + u(0.24), cy + v(0.2)], [cx + u(0.26), cy + v(0.32)]], '#3a3428'),
-      d.poly('Focus ocean floor rock outcrop two', [[cx + u(0.42), cy + v(0.32)], [cx + u(0.48), cy + v(0.16)],
-        [cx + u(0.55), cy + v(0.24)], [cx + u(0.56), cy + v(0.34)]], '#443c2e'),
-      ...[[0.2, 0.3], [0.36, 0.33], [0.47, 0.3]].map(([o, oy], i) =>
-        d.line(`Focus ocean floor sediment ripple ${i}`,
-          [[cx + u(o - 0.05), cy + v(oy)], [cx + u(o), cy + v(oy - 0.015)],
-           [cx + u(o + 0.05), cy + v(oy)]], '#6e6046', 0.009 * s)),
-      d.poly('Focus ocean floor fish tail', [[cx + u(0.24), cy - v(0.08)], [cx + u(0.16), cy - v(0.14)],
-        [cx + u(0.18), cy - v(0.08)], [cx + u(0.16), cy - v(0.02)]], '#7d6a4e'),
-      d.blob('Focus ocean floor fish', [[cx + u(0.23), cy - v(0.08)], [cx + u(0.32), cy - v(0.14)],
-        [cx + u(0.44), cy - v(0.08)], [cx + u(0.32), cy - v(0.02)]], '#96835e'),
-      d.ellipse('Focus ocean floor fish eye', cx + u(0.4), cy - v(0.09), 0.014 * s, 0.014 * s, '#1c1810'),
-      // Faint motes in the dark water above the floor.
-      ...[[0.16, -0.26], [0.3, -0.2], [0.44, -0.28], [0.52, -0.16], [0.24, -0.34]].map(([o, oy], i) =>
-        fade([d.ellipse(`Focus ocean floor water mote ${i}`, cx + u(o), cy + v(oy),
-          0.008 * s, 0.008 * s, '#c8d4dc')], 0.4)).flat()];
-    case 'boat': return drawSubject(d,'boat',cx,cy,s*1.3,pal).map(p=>({...p,name:p.name.replace('Subject','Focus')}));
     case 'whale': return [...fishBody('Focus whale', 0.34, 0.13, '#2c5d7d', -1),
       d.poly('Focus whale fin', [[cx, cy + v(0.08)], [cx - u(0.08), cy + v(0.22)], [cx + u(0.08), cy + v(0.12)]], '#2c5d7d'),
       ...[0, 1, 2].map((i) => d.line(`Focus whale spray ${i}`, [[cx - u(0.2), cy - v(0.12)], [cx - u(0.24 + i * 0.05), cy - v(0.26)]], mix(pal.bg, '#ffffff', 0.7), 0.01 * s))];
@@ -1500,12 +1029,16 @@ function drawFocus(d: D, kind: string, cx: number, cy: number, s: number, pal: P
       return [d.blob(`Focus kelp blade ${i}`, [[cx + ox - u(0.03), cy + v(0.24)], [cx + ox - u(0.06), cy - v(0.05)],
         [cx + ox + u(0.02), cy - v(0.3)], [cx + ox + u(0.06), cy - v(0.02)], [cx + ox + u(0.03), cy + v(0.24)]], i % 2 ? '#2a7d57' : '#3da87d')];
     });
-    case 'jellyfish': return [
-      ...jellyfishArt(u(0.3), v(-0.22), 0.55, 'Focus jellyfish distant', mix('#7db8cc', pal.bg, 0.35)),
-      ...jellyfishArt(u(-0.3), v(0.08), 0.7, 'Focus jellyfish companion', mix('#c48cae', pal.bg, 0.2)),
-      ...jellyfishArt(u(0.02), v(-0.06), 1.05, 'Focus jellyfish', '#96788f')];
+    case 'jellyfish': return [0, 1, 2].flatMap((i) => {
+      const ox = u((i - 1) * 0.2), oy = v((i % 2) * 0.14 - 0.08), sc = 1 - i * 0.18;
+      const color = mix('#ff9dc4', pal.glow, 0.35);
+      return [d.blob(`Focus jellyfish bell ${i}`, [[cx + ox - u(0.11 * sc), cy + oy], [cx + ox - u(0.1 * sc), cy + oy - v(0.1 * sc)],
+          [cx + ox, cy + oy - v(0.15 * sc)], [cx + ox + u(0.1 * sc), cy + oy - v(0.1 * sc)], [cx + ox + u(0.11 * sc), cy + oy]], color),
+        ...[-0.06, 0, 0.06].map((o, j) => d.line(`Focus jellyfish tentacle ${i}-${j}`,
+          [[cx + ox + u(o * sc), cy + oy], [cx + ox + u((o + 0.03) * sc), cy + oy + v(0.14 * sc)], [cx + ox + u(o * sc), cy + oy + v(0.27 * sc)]], color, 0.014 * s))];
+    });
     case 'anglerfish': return [
-      d.ellipse('Focus anglerfish glow disc', cx + u(0.2), cy - v(0.24), 0.11 * s, 0.11 * s, mix(pal.bg, pal.glow, 0.5)),
+      d.ellipse('Focus anglerfish glow halo', cx + u(0.2), cy - v(0.24), 0.11 * s, 0.11 * s, mix(pal.bg, pal.glow, 0.5)),
       ...fishBody('Focus anglerfish', 0.24, 0.16, '#1c2c3d', 1),
       d.line('Focus anglerfish lure stalk', [[cx + u(0.05), cy - v(0.14)], [cx + u(0.16), cy - v(0.24)]], '#1c2c3d', 0.012 * s),
       d.ellipse('Focus anglerfish lure', cx + u(0.2), cy - v(0.24), 0.04 * s, 0.04 * s, pal.glow),
@@ -1530,10 +1063,11 @@ function drawFocus(d: D, kind: string, cx: number, cy: number, s: number, pal: P
       d.poly('Focus vent chimney two', [[cx + u(0.08), cy + v(0.26)], [cx + u(0.13), cy + v(0.02)], [cx + u(0.18), cy + v(0.02)], [cx + u(0.2), cy + v(0.26)]], '#3d2c1e'),
       ...[0, 1, 2, 3].map((i) => d.ellipse(`Focus vent smoke ${i}`, cx + u((i % 2) * 0.05 - 0.02), cy - v(0.16 + i * 0.11), (0.05 + i * 0.02) * s, (0.04 + i * 0.016) * s, mix(pal.bg, '#8c94a0', 0.55))),
       ...[0, 1, 2, 3, 4].map((i) => d.ellipse(`Focus vent glow ${i}`, cx + u((i - 2) * 0.06), cy + v(0.24), 0.02 * s, 0.02 * s, '#ff8c42'))];
-    case 'plankton-glow': return glowingCreatures();
-    case 'fish-school': return Array.from({ length: 14 }, (_, i) => {
+    case 'plankton-glow': case 'fish-school': return Array.from({ length: 14 }, (_, i) => {
       const ox = u((rand(i * 7 + 3) - 0.5) * 0.62), oy = v((rand(i * 13 + 5) - 0.5) * 0.44);
-      return d.blob(`Focus school fish ${i}`, [[cx + ox - u(0.045), cy + oy], [cx + ox, cy + oy - v(0.022)],
+      return kind === 'plankton-glow'
+        ? d.ellipse(`Focus plankton glow ${i}`, cx + ox, cy + oy, (0.014 + rand(i) * 0.02) * s, (0.014 + rand(i) * 0.02) * s, pal.glow)
+        : d.blob(`Focus school fish ${i}`, [[cx + ox - u(0.045), cy + oy], [cx + ox, cy + oy - v(0.022)],
             [cx + ox + u(0.05), cy + oy], [cx + ox, cy + oy + v(0.022)]], i % 2 ? '#ffd968' : '#ffb454');
     });
     case 'earth': case 'planet': case 'moon': {
@@ -1717,7 +1251,9 @@ function drawFocus(d: D, kind: string, cx: number, cy: number, s: number, pal: P
 }
 
 function bands(d: D, pal: Palette, name: string): VectorPath[] {
-  return [d.poly(`${name} field`, [[-0.3, -0.3], [1.3, -0.3], [1.3, 1.3], [-0.3, 1.3]], pal.bg)];
+  return [0, 1, 2, 3].map((i) => d.poly(`${name} band ${i}`,
+    [[-0.3, -0.3 + i * 0.4], [1.3, -0.3 + i * 0.4], [1.3, 0.12 + i * 0.4], [-0.3, 0.12 + i * 0.4]],
+    mix(pal.bg, pal.far, i * 0.22)));
 }
 const groundFrom = (d: D, name: string, pts: Pt[], color: string) =>
   d.poly(name, [...pts, [1.3, 1.3], [-0.3, 1.3]], color);
@@ -1725,43 +1261,35 @@ const ceilingFrom = (d: D, name: string, pts: Pt[], color: string) =>
   d.poly(name, [[-0.3, -0.3], [1.3, -0.3], ...[...pts].reverse()], color);
 
 function ambientLife(d: D, world: WorldKind, state: WorldSceneState, pal: Palette): VectorPath[] {
-  // Living midground (owner 2026-12-23: one flat layer, nothing to
-  // see): distant life silhouettes + god rays where light remains.
-  const out: VectorPath[] = [];
   const { t, modifiers } = state;
-  if (world === 'underwater') {
-    if (modifiers.light > 0.25) {
-      for (let i = 0; i < 4; i++) {
-        const x = 0.08 + i * 0.24;
-        out.push(...fade([d.poly(`God ray ${i}`,
-          [[x, -0.05], [x + 0.09, -0.05], [x + 0.24, 0.75], [x + 0.1, 0.75]],
-          mix(pal.bg, '#ffe9a8', 0.55))], 0.1 + modifiers.light * 0.14));
-      }
-    }
-    const fishCount = Math.round(3 + modifiers.density * 6);
-    for (let i = 0; i < fishCount; i++) {
-      const x = wrapX(rand(i * 31 + 7) - t * 0.5);
-      const y = 0.18 + rand(i * 17 + 3) * 0.55;
-      const sc = 0.5 + rand(i * 13) * 0.7;
-      const col = mix(pal.mid, '#0a1c2c', 0.35 + rand(i) * 0.3);
-      out.push(d.poly(`Distant fish tail ${i}`,
-        [[x, y], [x - 0.035 * sc, y - 0.028 * sc], [x - 0.035 * sc, y + 0.028 * sc]], col));
-      out.push(d.blob(`Distant fish ${i}`,
-        [[x, y], [x + 0.04 * sc, y - 0.026 * sc], [x + 0.085 * sc, y], [x + 0.04 * sc, y + 0.026 * sc]], col));
-    }
-    if (modifiers.glow > 0.3) {
-      for (let i = 0; i < 10; i++) {
-        out.push(d.ellipse(`Bioluminescent plankton ${i}`,
-          wrapX(rand(i * 41 + 11) - t * 0.3), 0.15 + rand(i * 29 + 5) * 0.7,
-          0.008, 0.008, mix(pal.glow, '#8ce8d8', 0.5)));
-      }
-    }
-  } else if (world === 'river-forest' || world === 'mountain') {
-    for (let i = 0; i < 5; i++) {
-      const x = wrapX(rand(i * 37 + 9) - t * 0.6);
-      const y = 0.12 + rand(i * 21) * 0.25;
-      out.push(d.line(`Distant bird ${i}`, [[x - 0.03, y], [x, y - 0.018], [x + 0.03, y]],
-        mix(pal.mid, '#14202e', 0.5), 0.006));
+  const out: VectorPath[] = [];
+  const count = Math.max(3, Math.round(modifiers.density * 14));
+  for (let i = 0; i < count; i++) {
+    const x = wrapX(rand(i * 17 + 4) - t * 0.45);
+    const y = 0.14 + rand(i * 29 + 7) * 0.68;
+    if (world === 'underwater') {
+      if (t < 0.42) out.push(d.blob(`Ambient fish ${i}`,
+        [[x - 0.028, y], [x, y - 0.016], [x + 0.032, y], [x, y + 0.016]], mix(pal.mid, '#ffd968', 0.35)));
+      else if (t < 0.75 && i % 3 === 0) out.push(d.ellipse(`Ambient jellyfish ${i}`, x, y, 0.03, 0.035, mix(pal.bg, '#ff9dc4', 0.55)));
+      else out.push(d.ellipse(`Ambient glow speck ${i}`, x, y, 0.011, 0.011, pal.glow));
+    } else if (world === 'space') {
+      out.push(d.sparkle(`Ambient star ${i}`, x, y, 0.012 + rand(i) * 0.014, pal.glow));
+    } else if (world === 'mountain') {
+      if (t < 0.55 && i % 2 === 0) out.push(...d.pine(`Ambient pine ${i}`, x, 0.62 + rand(i * 3) * 0.3, 0.16, pal.near, pal.mid));
+      else out.push(d.ellipse(`Ambient snow speck ${i}`, x, y, 0.01, 0.01, '#ffffff'));
+    } else if (world === 'river-forest') {
+      if (i % 3 === 0) out.push(...d.roundTree(`Ambient tree ${i}`, x, 0.86, 0.34, pal.near, pal.mid));
+      else out.push(...d.leaf(`Ambient leaf ${i}`, x, y, 0.045, mix(pal.mid, '#ffd968', 0.3), i % 2 ? 1 : -1));
+    } else if (world === 'desert') {
+      if (i % 3 === 0) out.push(d.ellipse(`Ambient desert rock ${i}`, x, 0.72 + rand(i * 3) * 0.24, 0.035, 0.022, mix(pal.near, '#5d4632', 0.4)));
+      else out.push(d.line(`Ambient dry grass ${i}`, [[x, 0.8 + rand(i) * 0.16], [x + 0.012, 0.74 + rand(i) * 0.16]], mix(pal.near, '#c4a86a', 0.6), 0.006));
+    } else if (world === 'cave-underground') {
+      if (t < 0.5 && i % 3 === 0) out.push(d.poly(`Ambient bat ${i}`,
+        [[x - 0.035, y], [x, y + 0.014], [x + 0.035, y], [x, y + 0.02]], '#0d0a08'));
+      else out.push(d.ellipse(`Ambient cave drip ${i}`, x, y, 0.008, 0.014, mix(pal.bg, pal.glow, 0.6)));
+    } else {
+      if (i % 3 === 0) out.push(d.cloud(`Ambient cloud ${i}`, x, 0.16 + rand(i * 3) * 0.5, 0.75, pal.mid));
+      else out.push(...d.birds(`Ambient birds ${i}`, x, y * 0.6, 0.7, mix(pal.near, '#22304a', 0.5)));
     }
   }
   return out;
@@ -1774,14 +1302,26 @@ function scenery(d: D, world: WorldKind, state: WorldSceneState, pal: Palette):
   const far: VectorPath[] = [];
   const mid: VectorPath[] = [];
   if (world === 'underwater') {
-    // Clean underwater field: depth colour only, no ray/bubble/fish pattern.
+    // Sun and rays fade as light dies; the surface itself recedes.
+    if (modifiers.light > 0.04) {
+      back.push(d.ellipse('Surface sun', 0.72, -0.04 - t * 0.1, 0.09, 0.09, mix(pal.bg, pal.glow, modifiers.light)));
+      for (let i = 0; i < 5; i++) {
+        const x = 0.16 + i * 0.17;
+        back.push(d.poly(`Light ray ${i}`,
+          [[x, -0.05], [x + 0.07, -0.05], [x + 0.16, 0.1 + modifiers.light * 0.62], [x + 0.02, 0.1 + modifiers.light * 0.62]],
+          mix(pal.bg, pal.glow, modifiers.light * 0.5)));
+      }
+    }
+    if (t < 0.4) far.push(d.line('Surface waves',
+      profile(0.05 - t * 0.14, 0.012, t * 0.6, 3, 20), mix(pal.bg, '#ffffff', 0.65), 0.008));
+    far.push(groundFrom(d, 'Far reef slope', profile(0.8, 0.045, t * 0.35, 7), pal.far));
+    // Same rock arch landmark, drifting past as the subject descends.
+    const ax = wrapX(0.82 - t * 0.95);
+    far.push(d.poly('Landmark rock arch left', [[ax - 0.09, 1.05], [ax - 0.07, 0.52], [ax - 0.02, 0.44], [ax - 0.01, 1.05]], pal.far));
+    far.push(d.poly('Landmark rock arch right', [[ax + 0.1, 1.05], [ax + 0.08, 0.5], [ax + 0.14, 0.46], [ax + 0.16, 1.05]], pal.far));
+    far.push(d.blob('Landmark rock arch top', [[ax - 0.08, 0.54], [ax + 0.03, 0.4], [ax + 0.15, 0.52], [ax + 0.08, 0.58], [ax - 0.01, 0.52]], pal.far));
     // Seabed rises into frame only near the bottom of the journey.
     const seabedY = 1.08 - Math.max(0, t - 0.52) * 0.62;
-    // Distant rock walls frame the water column (layered place, not
-    // an empty field) and drift past as the journey descends.
-    far.push(d.poly('Far rock wall left', [[-0.3, 1.3], [-0.3, 0.1], [0.02, 0.34], [0.1, 0.72], [0.16, 1.3]], mix(pal.far, '#06121e', 0.45)));
-    far.push(d.poly('Far rock wall right', [[1.3, 1.3], [1.3, 0.16], [1.0, 0.4], [0.92, 0.78], [0.86, 1.3]], mix(pal.far, '#06121e', 0.55)));
-    far.push(d.poly('Far ridge silhouette', [[-0.3, 1.3], [-0.3, 0.86], [0.22, 0.76], [0.55, 0.84], [0.85, 0.74], [1.3, 0.88], [1.3, 1.3]], mix(pal.far, '#06121e', 0.3)));
     mid.push(groundFrom(d, 'Seabed', profile(seabedY, 0.028, t * 0.85, 11), pal.near));
     for (let i = 0; i < 6; i++) {
       const x = wrapX(0.08 + i * 0.19 - t * 0.85);
@@ -1925,26 +1465,24 @@ function scenery(d: D, world: WorldKind, state: WorldSceneState, pal: Palette):
 }
 
 function foregroundParticles(d: D, world: WorldKind, state: WorldSceneState, pal: Palette): VectorPath[] {
-  // Foreground plane (was an empty stub — scenes had no front layer):
-  // marine snow / bubbles underwater, dust/snow/pollen elsewhere.
+  const { t, modifiers, motion } = state;
+  // Silence thins the air: fewer particles, slower drift (see motion).
+  const count = Math.max(4, Math.round((7 + modifiers.density * 17) * (1 - modifiers.silence * 0.45)));
+  const [pdx, pdy] = motion.particles.direction;
   const out: VectorPath[] = [];
-  const { t, modifiers } = state;
-  const count = world === 'underwater' ? 26 : 16;
   for (let i = 0; i < count; i++) {
-    const x = wrapX(rand(i * 53 + 13) - t * 0.9);
-    const y = rand(i * 47 + 7);
-    const r = 0.004 + rand(i * 7) * 0.01;
-    const col = world === 'underwater'
-      ? mix(pal.bg, '#ffffff', 0.35 + modifiers.glow * 0.4)
-      : mix(pal.bg, '#ffffff', 0.5);
-    out.push(...fade([d.ellipse(`Foreground particle ${i}`, x, y, r, r, col)], 0.25 + rand(i * 3) * 0.45));
-  }
-  if (world === 'underwater' && modifiers.light > 0.2) {
-    for (let i = 0; i < 7; i++) {
-      const x = wrapX(rand(i * 61 + 17) - t * 0.7);
-      const y = 0.25 + rand(i * 43) * 0.65;
-      out.push(d.ellipse(`Rising bubble ${i}`, x, y, 0.012, 0.012, 'none',
-        mix(pal.bg, '#ffffff', 0.65), 0.004));
+    const x = wrapX(rand(i * 31 + 9) + t * pdx * 0.35);
+    const y = ((rand(i * 37 + 3) + t * pdy * 0.35) % 1 + 1) % 1;
+    if (world === 'desert' || world === 'mountain') {
+      out.push(d.line(`Foreground particle ${i}`, [[x, y], [x + pdx * 0.035, y + pdy * 0.02]],
+        world === 'desert' ? mix(pal.mid, '#ffffff', 0.45) : '#ffffff', 0.007));
+    } else if (world === 'river-forest') {
+      out.push(...d.leaf(`Foreground leaf ${i}`, x, y, 0.035, mix(pal.mid, '#ffd968', 0.35), i % 2 ? 1 : -1));
+    } else {
+      const glowDot = modifiers.glow > 0.45 && i % 3 === 0;
+      out.push(d.ellipse(`Foreground particle ${i}`, x, y,
+        glowDot ? 0.014 : 0.008 + rand(i) * 0.007, glowDot ? 0.014 : 0.008 + rand(i) * 0.007,
+        glowDot ? pal.glow : mix(pal.bg, '#ffffff', 0.55)));
     }
   }
   return out;
@@ -1954,6 +1492,12 @@ function modifierOverlay(d: D, world: WorldKind, state: WorldSceneState, pal: Pa
   const { modifiers, motion, subject } = state;
   const out: VectorPath[] = [];
   // Darkness closes in from the edges — a modifier, not an object.
+  const edge = 0.02 + modifiers.darkness * 0.13;
+  const darkColor = mix(pal.bg, '#000000', 0.35 + modifiers.darkness * 0.6);
+  out.push(d.poly('Darkness top', [[-0.05, -0.05], [1.05, -0.05], [1.05, edge * 0.5], [0.5, edge * 0.22], [-0.05, edge * 0.5]], darkColor));
+  out.push(d.poly('Darkness bottom', [[-0.05, 1.05], [1.05, 1.05], [1.05, 1 - edge * 0.5], [0.5, 1 - edge * 0.22], [-0.05, 1 - edge * 0.5]], darkColor));
+  out.push(d.poly('Darkness left', [[-0.05, -0.05], [edge * 0.55, 0.5], [-0.05, 1.05]], darkColor));
+  out.push(d.poly('Darkness right', [[1.05, -0.05], [1 - edge * 0.55, 0.5], [1.05, 1.05]], darkColor));
   if (modifiers.glow > 0.32) {
     const [gx, gy] = focusPos ?? [subject.x, subject.y];
     out.push(d.ellipse('Glow halo', gx, gy, 0.13, 0.13, 'none', mix(pal.bg, pal.glow, modifiers.glow * 0.7), 0.008));
@@ -1991,7 +1535,7 @@ function modifierOverlay(d: D, world: WorldKind, state: WorldSceneState, pal: Pa
   return out;
 }
 
-const FOCUS_Y: Record<string, number> = { 'everest-underwater':0.5,'titanic-wreck':0.52,'snailfish':0.46,'challenger-deep':0.5,'mars-map':0.5,'abyss-pressure':0.5,'bioluminescence':0.46,'glowing-creatures':0.46,'red-light-loss':0.5,'sunlight-gone':0.5,'bleed-green':0.5,'jumbo-weight':0.5,'diver-depth':0.5,
+const FOCUS_Y: Record<string, number> = {
   coral: 0.74, kelp: 0.62, vent: 0.68, camp: 0.68, glacier: 0.66, flag: 0.4,
   waterfall: 0.52, oasis: 0.66, mirage: 0.68, cactus: 0.66, canyon: 0.54,
   crystal: 0.64, 'underground-lake': 0.72, stalactites: 0.5, 'cloud-sea': 0.72,
@@ -2021,11 +1565,8 @@ export function worldComposition(
   const d = new D(landscape);
   const pal = paletteAt(world, state.t);
   const { back, far, mid } = scenery(d, world, state, pal);
-  const focusOwnsScene = !!state.focus && state.focus !== 'diver-depth';
-  const scale = (landscape ? 1 : 0.84) * state.subject.scale * (focusOwnsScene ? 0.52 : 1);
-  const subjectPaths = drawSubject(d, state.subject.kind,
-    focusOwnsScene ? Math.min(state.subject.x, 0.2) : state.subject.x,
-    focusOwnsScene ? Math.max(state.subject.y, 0.72) : state.subject.y, scale, pal);
+  const scale = (landscape ? 1 : 0.84) * state.subject.scale;
+  const subjectPaths = drawSubject(d, state.subject.kind, state.subject.x, state.subject.y, scale, pal);
   const focusPos: [number, number] | null = state.focus
     ? [state.subject.x < 0.55 ? 0.74 : 0.26, FOCUS_Y[state.focus] ?? 0.44]
     : null;
@@ -2103,7 +1644,7 @@ export function qcWorldJourney(captions: string[]): WorldQcViolation[] {
     if (!composition.layers.some((l) => l.name.startsWith('Subject '))) {
       violations.push({ index: i, kind: 'subject', message: 'recurring subject missing from scene' });
     }
-    if (!composition.layers.some((l) => l.name.startsWith('Subject ') && l.paths.length >= 3)) {
+    if (composition.layers.length < 5 || composition.layers.some((l) => l.paths.length < 3)) {
       violations.push({ index: i, kind: 'structure', message: `thin composition: ${composition.layers.map((l) => l.paths.length).join(',')}` });
     }
   });

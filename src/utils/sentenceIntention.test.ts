@@ -81,9 +81,5 @@ test('intention overlay layers present', () => {
   const s = 'The city grew richer, but the village grew poorer.';
   const { elements, intention } = sentenceIllustrationElements(s, 0, 't', 0, '16:9');
   assert.equal(intention, 'contrast');
-  // Contrast is staged by the two sides themselves; no divider/arrow
-  // diagram mark is drawn between them (owner 2026-12-23).
-  const names = elements.flatMap(e => e.vectorGraphic?.paths.map(p => p.name) ?? []).join(' ');
-  assert.doesNotMatch(names, /divider|arrow|scale bar/i);
-  assert.ok(elements.length >= 3, 'layered contrast scene');
+  assert.ok(elements.some(e => e.label.includes('Relation contrast')));
 });
