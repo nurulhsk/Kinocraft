@@ -1755,6 +1755,7 @@ export function critiqueVectorScene(graphic:{paths:VectorPath[]}):{score:number;
   const n=parseInt(m[1]!,16);return (n>>16)-(n&255);}).filter(v=>Math.abs(v)>24);
  if(warmCool.length>5){const warm=warmCool.filter(v=>v>0).length/warmCool.length;
   if(warm>0.92||warm<0.08){score-=10;issues.push('no warm/cool balance');}}
+ if(graphic.paths.length>80&&!graphic.paths.some(p=>/texture|sparkle|foliage dab/i.test(p.name))){score-=12;issues.push('flat masses: no surface detail');}
  return {score,issues};
 }
 function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=0):VectorDrawingDirection|null{
@@ -1965,6 +1966,42 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
   fore.push(...d.pine('Staged foreground / Pine left framing',-0.03,0.92,0.42,'#1e3049','#3d5a78'));
   fore.push(...d.pine('Staged foreground / Pine right framing',1.04,0.80,0.44,'#1e3049','#3d5a78'));
  }
+ // Surface detail density (general): large flat masses get quiet
+ // texture marks in their own tone family — cloud inner lobes, ridge
+ // slope strokes, water sparkle, foliage dabs — so no area reads as
+ // one plain empty shape. Marks stay inside their surface.
+ const tex:VectorPath[]=[];
+ if(has('cloud'))[[0.62,0.3],[0.74,0.26],[0.84,0.32]].forEach(([x,y],i)=>
+  tex.push(d.blob('Staged sky / Cloud texture lobe '+(i+1),[[x!-0.07,y!+0.02],[x!-0.03,y!-0.03],[x!+0.04,y!-0.02],[x!+0.07,y!+0.03],[x!,y!+0.05]],i%2?'#93cfc9':'#6fb5b0')));
+ if(has('mountain'))[[0.32,0.52],[0.5,0.55],[0.7,0.5]].forEach(([x,y],i)=>
+  tex.push(d.taper('Staged far / Ridge texture '+(i+1),[[x!-0.02,y!],[x!,y!+0.025],[x!+0.015,y!+0.045]],[0.003,0.005,0.002],i%2?'#4a6d84':'#7ea6ab')));
+ if(has('river')||has('wave'))[[0.2,0.86],[0.48,0.9]].forEach(([x,y],i)=>
+  tex.push(...d.reflection('Staged foreground / Water sparkle '+(i+1),x!,y!,0.07,'#dff2ec',2,17+i)));
+ [[0.7,0.82],[0.8,0.8],[0.9,0.81],[0.12,0.88]].forEach(([x,y],i)=>
+  tex.push(d.blob('Staged foreground / Foliage dab '+(i+1),[[x!-0.035,y!],[x!-0.01,y!-0.025],[x!+0.03,y!-0.01],[x!+0.035,y!+0.02],[x!,y!+0.03]],i%2?'#3a6e68':'#27504e')));
+ // Visible atmosphere/framing (general, from prompt words): sunset
+ // halo ring, cropped evergreen framing branches, glowing-window
+ // light spill on the bank, distant birds in an open sky.
+ if(/sunset|sunrise|dusk|glow/i.test(prompt)&&has('sun'))
+  tex.push({...d.ellipse('Staged sky / Sun halo ring',0.262,0.285,0.115,0.172,'none','#f9e3b8',0.012)});
+ if(/branches|framing|foreground/i.test(prompt)){
+  tex.push(...d.pine('Staged foreground / Framing pine top right',1.06,0.34,0.52,'#1e3049','#3d5a78'));
+ }
+ if(/sky|sunset|peaceful|serenity/i.test(prompt))
+  [[0.42,0.2],[0.48,0.17],[0.54,0.22]].forEach(([x,y],i)=>
+   tex.push(d.taper('Staged sky / Distant bird '+(i+1),[[x!-0.02,y!],[x!-0.007,y!-0.012],[x!,y!],[x!+0.007,y!-0.012],[x!+0.02,y!]],[0.0015,0.003,0.002,0.003,0.0015],'#22344d')));
+ // Big atmosphere round (general): chimney smoke curls, bridge deck
+ // lamps, sun reflection column, lit stepping path to the houses.
+ if(has('house'))[[0.69,0.525],[0.795,0.485]].forEach(([x,y],i)=>{
+  tex.push(d.blob('Staged mid / Chimney smoke '+(i+1),[[x!-0.008,y!],[x!+0.012,y!-0.03],[x!+0.04,y!-0.04],[x!+0.05,y!-0.065],[x!+0.025,y!-0.075],[x!,y!-0.05]],'#e8e2d4'));
+  tex.push(d.blob('Staged mid / Chimney smoke wisp '+(i+1),[[x!+0.03,y!-0.07],[x!+0.06,y!-0.085],[x!+0.08,y!-0.11],[x!+0.055,y!-0.12],[x!+0.035,y!-0.1]],'#f2ecdc'));});
+ if(has('bridge'))[0.2,0.32,0.44,0.56].forEach((x,i)=>
+  tex.push(d.ellipse('Staged mid / Bridge lamp '+(i+1),x,0.565,0.008,0.012,'#f7c948')));
+ if(/reflection|reflect/i.test(prompt)&&has('sun'))
+  tex.push(...d.reflection('Staged foreground / Sun reflection column',0.262,0.74,0.2,'#f9e3b8',10,23));
+ if(has('house'))[[0.6,0.8],[0.66,0.77],[0.72,0.75],[0.78,0.73]].forEach(([x,y],i)=>
+  tex.push(d.ellipse('Staged foreground / Lit path stone '+(i+1),x!,y!,0.02,0.012,i%2?'#8a9db2':'#a8b8c8')));
+ if(tex.length)add(tex,'stage-texture','Staged surface texture');
  if(fore.length)add(fore,'stage-detail','Staged foreground detail');
  if(commands.length>MAX_VECTOR_PATHS)throw Error(`This staged scene exceeds the current ${MAX_VECTOR_PATHS} editable path limit; no detail was discarded.`);
  return {version:1,title:'Staged vector scene',description:prompt.trim().slice(0,500),commands,groups,requirements:{parts:parts.slice(0,20)}};
