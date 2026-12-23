@@ -46,7 +46,7 @@ export function prepareVectorFeedback(scenes:readonly Scene[],owners:readonly Ve
   if(JSON.stringify(request).length>12000)continue;
   requests.push(request);bindings.set(i+1,bind);
   engineRequests.push({engine:'vector-forge',requestId:'vector-forge:'+scene.id,sceneId:scene.id,context:request,
-    allowedActions:{correction:'Return null unless a justified geometric relationship needs one small correction. Or return {layer,dx,dy}; layer is one allowed key; dx/dy are artwork units 0–1000 (x right,y down). Move all paths together; never infer pixels, invent objects or alter other layers.',layer:[...bind.keys()],dx:[-60,60],dy:[-60,60],noChange:null}});
+    allowedActions:{correction:'Judge composition from names/bounds only: hero grounded not floating, nothing hiding the hero, scale believable, depth order sky<far<mid<foreground, caption area clear. Return null unless a justified geometric relationship needs one small correction. Or return {layer,dx,dy}; layer is one allowed key; dx/dy are artwork units 0–1000 (x right,y down). Move all paths together; never infer pixels, invent objects or alter other layers.',layer:[...bind.keys()],dx:[-60,60],dy:[-60,60],noChange:null}});
  }
  return {requests,engineRequests,bindings};
 }

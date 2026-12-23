@@ -736,18 +736,22 @@ function bridge(d:Drawing):VectorGenerationContract['parts']{
  d.shadow(150,852,700,34);
  d.path('water','Water',[{x:105,y:856},{x:105,y:738,out:[260,706]},{x:460,y:736,in:[360,762],out:[580,706]},{x:895,y:738,in:[760,762]},{x:895,y:856}],'#4d84a8',{gradient:grad('#83b4cc','#33617f')});
  d.box('water-highlight','Water / highlight',228,782,210,15,7,'#ffffff',{appearance:{opacity:.45}});
- d.box('pier-left','Pier / left',292,598,44,152,8,'#71808f',{gradient:grad('#9fb0bd','#556575',0)});
- d.box('pier-right','Pier / right',664,598,44,152,8,'#71808f',{gradient:grad('#9fb0bd','#556575',0)});
- d.box('tower-left','Tower / left',288,248,52,422,10,a.base,{gradient:grad(a.light,a.base,0)});
- d.box('tower-right','Tower / right',660,248,52,422,10,a.base,{gradient:grad(a.base,a.dark,0)});
- d.box('tower-left-cap','Tower / left cap',276,226,76,34,10,a.dark,{gradient:grad(a.base,a.dark)});
- d.box('tower-right-cap','Tower / right cap',648,226,76,34,10,a.dark,{gradient:grad(a.base,a.dark)});
- d.stroke('cable-left','Cable / main left',[{x:112,y:546,out:[200,420]},{x:314,y:252,in:[252,330]}],a.dark,9);
- d.stroke('cable-center','Cable / main centre',[{x:314,y:252,out:[400,470]},{x:500,y:536,in:[452,522],out:[548,522]},{x:686,y:252,in:[600,470]}],a.dark,9);
- d.stroke('cable-right','Cable / main right',[{x:686,y:252,out:[748,330]},{x:888,y:546,in:[800,420]}],a.dark,9);
- [[378,428],[438,498],[500,534],[562,498],[622,428]].forEach(([x,y],i)=>d.box('suspender-'+i,'Cable / suspender '+(i+1),x-3,y,7,558-y,3,a.dark,{appearance:{opacity:.8}}));
- d.box('railing','Bridge deck / railing',105,534,790,15,7,d.brief.modern?a.light:'#e8dcc0',{gradient:grad('#ffffff','#c9b48c')});
- d.box('deck','Bridge deck',105,556,790,42,14,'#3d4c5e',{gradient:grad('#5d7186','#2c3a4a')});
+ // Slender suspension construction: narrow pillars, delicate cables,
+ // many thin hangers and a narrow deck — a bridge, not two towers.
+ d.box('pier-left','Pier / left',302,598,24,152,6,'#71808f',{gradient:grad('#9fb0bd','#556575',0)});
+ d.box('pier-right','Pier / right',674,598,24,152,6,'#71808f',{gradient:grad('#9fb0bd','#556575',0)});
+ d.box('tower-left','Tower / left',307,248,14,422,5,a.base,{gradient:grad(a.light,a.base,0)});
+ d.box('tower-right','Tower / right',679,248,14,422,5,a.base,{gradient:grad(a.base,a.dark,0)});
+ d.box('tower-left-cap','Tower / left cap',301,232,26,16,5,a.dark,{gradient:grad(a.base,a.dark)});
+ d.box('tower-right-cap','Tower / right cap',673,232,26,16,5,a.dark,{gradient:grad(a.base,a.dark)});
+ d.stroke('cable-left','Cable / main left',[{x:112,y:546,out:[200,420]},{x:314,y:252,in:[252,330]}],a.dark,5);
+ d.stroke('cable-center','Cable / main centre',[{x:314,y:252,out:[400,470]},{x:500,y:536,in:[452,522],out:[548,522]},{x:686,y:252,in:[600,470]}],a.dark,5);
+ d.stroke('cable-right','Cable / main right',[{x:686,y:252,out:[748,330]},{x:888,y:546,in:[800,420]}],a.dark,5);
+ // Hangers follow the main cable curve down to the deck, evenly spaced.
+ for(let i=0;i<15;i++){const x=140+i*51;const cableY=x<314?546-(x-112)*1.45:x>686?252+(x-686)*1.45:536-Math.pow(Math.abs(x-500)/186,2)*284;
+  d.box('suspender-'+i,'Cable / suspender '+(i+1),x-1.5,Math.max(258,cableY),3,558-Math.max(258,cableY),1,a.dark,{appearance:{opacity:.85}});}
+ d.box('railing','Bridge deck / railing',105,542,790,8,4,d.brief.modern?a.light:'#e8dcc0',{gradient:grad('#ffffff','#c9b48c')});
+ d.box('deck','Bridge deck',105,556,790,26,10,'#3d4c5e',{gradient:grad('#5d7186','#2c3a4a')});
  return [{name:'Bridge deck',minPaths:2,minSpan:700},{name:'Tower',minPaths:4,colors:[a.base]},{name:'Cable',minPaths:8},{name:'Water',minPaths:2},{name:'Pier',minPaths:2}];
 }
 function factory(d:Drawing):VectorGenerationContract['parts']{
@@ -1665,76 +1669,171 @@ export function extractStagedSubjects(prompt:string):StagedSubject[]{
  });
 }
 function stagedSlot(subject:Subject,depth:SceneDepth,hint:string,midIndex:number):Slot{
- const left=/left/.test(hint),right=/right/.test(hint),upper=/upper/.test(hint),lower=/lower|foreground/.test(hint);
+ const left=/left/.test(hint),right=/right/.test(hint);
  if(depth==='sky'){
-  if(subject==='sun')return left?{left:40,top:40,right:420,bottom:420}:right?{left:580,top:40,right:960,bottom:420}:{left:310,top:30,right:690,bottom:410};
-  return right?{left:430,top:20,right:990,bottom:430}:left?{left:10,top:20,right:570,bottom:430}:{left:220,top:20,right:780,bottom:400};
+  if(subject==='sun')return left?{left:30,top:50,right:500,bottom:520}:right?{left:560,top:80,right:940,bottom:460}:{left:310,top:70,right:690,bottom:450};
+  return right?{left:430,top:40,right:990,bottom:460}:left?{left:10,top:40,right:570,bottom:460}:{left:220,top:40,right:780,bottom:430};
  }
- if(depth==='far')return{left:0,top:300,right:1000,bottom:660};
- if(subject==='river'||subject==='wave')return{left:0,top:600,right:1000,bottom:1000};
- if(subject==='bridge')return left?{left:0,top:430,right:640,bottom:700}:right?{left:360,top:430,right:1000,bottom:700}:{left:80,top:430,right:920,bottom:700};
+ if(depth==='far')return{left:0,top:330,right:1000,bottom:680};
+ if(subject==='river'||subject==='wave')return{left:0,top:620,right:1000,bottom:1000};
+ if(subject==='bridge')return left?{left:0,top:390,right:620,bottom:690}:right?{left:330,top:390,right:1000,bottom:690}:{left:60,top:390,right:940,bottom:690};
  if(subject==='house'||subject==='hut'||subject==='farm')
-  return right?{left:560,top:380,right:960,bottom:720}:left?{left:40,top:380,right:440,bottom:720}:{left:300,top:380,right:700,bottom:720};
+  return right?{left:520,top:390,right:980,bottom:760}:left?{left:20,top:390,right:480,bottom:760}:{left:280,top:390,right:720,bottom:760};
  if(subject==='tree')return right||midIndex>0?{left:760,top:180,right:1000,bottom:760}:{left:0,top:180,right:240,bottom:760};
  if(depth==='foreground')return{left:340,top:520,right:660,bottom:980};
  const spots:Slot[]=[{left:60,top:420,right:420,bottom:760},{left:580,top:420,right:940,bottom:760},{left:320,top:460,right:680,bottom:800}];
  return spots[midIndex%spots.length];
 }
+/** Staged composition v2 (general): plural/cluster subjects become
+ * overlapping instances at varied scale, far subjects become layered
+ * ranges, a foreground river becomes a lower-third water plane with
+ * banks, and detail is ordered by depth (cloud behind ranges, forest
+ * behind houses, foreground framing last). Prompt-only: every choice
+ * is read from the prompt's own words. */
 function composeStagedScene(prompt:string):VectorDrawingDirection|null{
  const staged=extractStagedSubjects(prompt);
  if(staged.length<3)return null;
  const variant:VectorSceneVariant=/sunset|sunrise|dusk|dawn/i.test(prompt)?'sunset':/night/i.test(prompt)?'night':/monsoon|rain/i.test(prompt)?'monsoon':'day';
  const commands:VectorDrawingInstruction[]=[],groups:NonNullable<VectorDrawingDirection['groups']>=[],parts:VectorGenerationContract['parts'][number][]=[];
+ const d=D.absolute();
+ const add=(paths:VectorPath[],id:string,name:string)=>{
+  const start=commands.length;
+  paths.forEach((path,i)=>commands.push({kind:'path',path:{...path,pathId:id+'-'+i,
+   nodes:path.nodes.map(n=>{const c=(v:number)=>Math.max(0,Math.min(1000,v));
+    return {...n,x:c(n.x),y:c(n.y),...(n.in?{in:[c(n.in[0]),c(n.in[1])] as [number,number]}:{}),...(n.out?{out:[c(n.out[0]),c(n.out[1])] as [number,number]}:{})};})}}));
+  if(paths.length){groups.push({id,name,members:paths.map((_,i)=>id+'-'+i)});
+   if(!parts.some(part=>part.name===paths[0]!.name))parts.push({name:paths[0]!.name,minPaths:1});}
+  return start;
+ };
  const bg=planVectorBackground('sky',variant,{celestial:!staged.some(s=>s.subject==='sun')});
  const bgPlaced=placeDirection(bg,{left:0,top:0,right:1000,bottom:1000},'Staged background: ','stage-bg-',
-  name=>!/contact shadow|celestial \/ glow ring|clouds \/ 3/i.test(name)&&!(staged.some(s=>s.subject==='cloud')&&/background clouds/i.test(name)));
+  name=>!/contact shadow|celestial \/ glow ring|clouds \/ 3|background clouds|background land|background depth/i.test(name));
  const peach=/peach|orange sunset/i.test(prompt);
- commands.push(...bgPlaced.paths.map(path=>({kind:'path' as const,path:peach?{...path,
-  fill:/sky/.test(path.name)?'#f2a56b':/cloud/.test(path.name)?'#7fc4c0':/land|depth/.test(path.name)?'#4a7a7d':path.fill,
-  gradient:undefined,paintStack:undefined}:path})));
- groups.push({id:'stage-background',name:'Staged background',members:bgPlaced.paths.map(p=>p.pathId!)});
- parts.push({name:'Staged background: Background sky',minPaths:1});
- const ordered=[...staged].sort((a,b)=>a.z-b.z);
- ordered.filter(entry=>!(entry.subject==='tree'&&/pine|evergreen/i.test(prompt))&&entry.subject!=='cloud').forEach((entry,i)=>{
+ add(bgPlaced.paths.map(path=>peach?{...path,fill:/sky/.test(path.name)?'#f2a56b':path.fill,gradient:undefined,paintStack:undefined}:path),
+  'stage-background','Staged background');
+ const has=(subject:Subject)=>staged.some(s=>s.subject===subject);
+ const entryOf=(subject:Subject)=>staged.find(s=>s.subject===subject);
+ const recolor=(entry:StagedSubject,paths:VectorPath[],tone=0):VectorPath[]=>paths
+  .filter(path=>!(entry.subject==='mountain'&&/snow/i.test(path.name)&&!/snow/i.test(prompt)))
+  .map(path=>{
+   const flat=(fill:string)=>!path.closed?{...path,stroke:fill,gradient:undefined,paintStack:undefined,appearance:undefined}:{...path,fill,gradient:undefined,paintStack:undefined,stroke:'none',width:0,appearance:undefined};
+   if(entry.subject==='sun')return flat('#f6e7c8');
+   if(entry.subject==='mountain'&&/teal|dusty blue|silhouette/i.test(prompt)){
+    const mains=['#93b8ba','#6d97a3','#587d8c'],shades=['#74a3a8','#4a6d84','#3d6274'];
+    return flat(/shade|seam/i.test(path.name)?shades[tone]!:mains[tone]!);
+   }
+   if(entry.subject==='bridge'&&/navy|dark/i.test(prompt))
+    return /railing/i.test(path.name)?flat('#d8e2e2'):flat('#22344d');
+   if(entry.subject==='house'){
+    if(/roof/i.test(path.name)&&/crimson|red/i.test(prompt))return flat(/shade|tiles/i.test(path.name)?'#8e2434':'#b03040');
+    if(/wall|plinth/i.test(path.name)&&/slate/i.test(prompt))return flat(/plinth/i.test(path.name)?'#35465c':'#46586e');
+    if(/window.*glass/i.test(path.name)&&/golden|amber|glowing/i.test(prompt))return flat('#f7c948');
+    if(/window|door/i.test(path.name))return flat('#2c3a4e');
+    if(/bush/i.test(path.name))return flat('#2f5d5a');
+    if(/chimney/i.test(path.name))return flat('#35465c');
+   }
+   return path;
+  });
+ const placeSubject=(entry:StagedSubject,slot:Slot,id:string,label:string,tone=0)=>{
   let dir:VectorDrawingDirection|null=null;
-  for(const text of [entry.clause,entry.subject]){try{dir=planSingleVectorPrompt(text,text===entry.subject);compileVectorForgeDirection(dir);break;}catch{dir=null;}}
+  for(const text of [entry.clause,entry.subject]){try{dir=planSingleVectorPrompt(text,false);compileVectorForgeDirection(dir);break;}catch{dir=null;}}
   if(!dir)return;
-  const prefix='Staged '+entry.depth+': ';
   const plainSun=entry.subject==='sun'&&/circular|disc|poster|flat/i.test(prompt);
-  const {paths}=placeDirection(dir,entry.slot,prefix,'stage'+i+'-',
-   name=>!/ground shadow|^ground \//i.test(name)&&!(entry.subject==='sun'&&/^cloud \//i.test(name))&&!(plainSun&&/sun ray/i.test(name)),['river','wave','mountain','bridge','cloud'].includes(entry.subject));
-  const recolored=paths.filter(path=>!(entry.subject==='mountain'&&/snow/i.test(path.name)&&!/snow/i.test(prompt))).map(path=>{
-   if(entry.subject==='sun')return{...path,fill:'#f6e7c8',gradient:undefined,paintStack:undefined,stroke:'none',width:0};
-   if(entry.subject==='house'&&/roof/i.test(path.name)&&/crimson|red roof/i.test(prompt))return{...path,fill:'#b03040',gradient:undefined,paintStack:undefined};
-   if(entry.subject==='house'&&/wall/i.test(path.name)&&/slate/i.test(prompt))return{...path,fill:'#4a5d73',gradient:undefined,paintStack:undefined};
-   if(entry.subject==='mountain'&&/teal|dusty blue/i.test(prompt))return{...path,fill:/shade/i.test(path.name)?'#4a6d84':'#6d97a3',gradient:undefined,paintStack:undefined,stroke:'none',width:0};
-   if(entry.subject==='river'&&/turquoise/i.test(prompt))return{...path,fill:/deep/i.test(path.name)?'#2f7f8c':'#57b3b0',gradient:undefined,paintStack:undefined};
-   return path;});
-  commands.push(...recolored.map(path=>({kind:'path' as const,path})));
-  groups.push({id:'stage-'+entry.subject,name:entry.subject+' ('+entry.depth+(entry.hint?', '+entry.hint:'')+')',members:recolored.map(p=>p.pathId!)});
-  if(recolored.length)parts.push({name:recolored[0].name.split(' / ')[0],minPaths:1,region:entry.slot});
- });
- // General staged detail from prompt words: pine forest, foreground
- // reeds and water reflection use the shared pen-point families.
- const d=D.absolute();const extras:VectorPath[]=[];
- if(staged.some(s=>s.subject==='cloud')){
-  const cloud=staged.find(s=>s.subject==='cloud')!;
-  const cx=(cloud.slot.left+cloud.slot.right)/2000,cy=(cloud.slot.top+cloud.slot.bottom)/2000;
-  extras.push(...d.cumulus('Staged foreground / Cumulus',cx,cy,1.5,/turquoise/i.test(prompt)?'#7fc4c0':'#eef4f6','#f7f0dc','#5da8a4'));
+  const {paths}=placeDirection(dir,slot,label,id+'-',
+   name=>!/ground shadow|^ground[ /]|detail/i.test(name)
+    &&!(entry.subject==='sun'&&/^cloud \//i.test(name))
+    &&!(plainSun&&/sun ray/i.test(name))
+    &&!(entry.subject==='bridge'&&has('river')&&/^water/i.test(name))
+    &&!(entry.subject==='house'&&/smoke|garden path|stepping stone/i.test(name))
+    &&!(entry.subject==='mountain'&&/foothill|pine/i.test(name)),
+   ['bridge','cloud'].includes(entry.subject));
+  add(recolor(entry,paths,tone),id,label.trim());
+ };
+ const ordered=[...staged].sort((a,b)=>a.z-b.z);
+ // Sky: sun first, then cloud cluster behind the ranges.
+ ordered.filter(e=>e.depth==='sky'&&e.subject!=='cloud').forEach((e,i)=>placeSubject(e,e.slot,'stage-sky-'+i,'Staged sky: '));
+ if(has('cloud')){
+  const turq=/turquoise/i.test(prompt);
+  const fill=turq?'#7fc4c0':'#eef4f6',shade=turq?'#5da8a4':'#cfdde8';
+  const cluster=/massive|clouds|cumulus|background/i.test(prompt);
+  const clouds:VectorPath[]=[
+   ...d.cumulus('Staged sky / Cumulus main',0.72,0.30,1.12,fill,'#f7f0dc',shade),
+   ...(cluster?[
+    ...d.cumulus('Staged sky / Cumulus horizon left',0.16,0.58,0.72,fill,'#f7f0dc',shade),
+    ...d.cumulus('Staged sky / Cumulus horizon centre',0.42,0.59,0.66,fill,'#f7f0dc',shade),
+    ...d.cumulus('Staged sky / Cumulus horizon right',0.64,0.54,0.55,fill,'#f7f0dc',shade),
+   ]:[]),
+  ];
+  add(clouds,'stage-cloud','cloud (sky)');
  }
+ // Far: overlapping ranges when plural/silhouettes/depth, else one.
+ ordered.filter(e=>e.depth==='far').forEach((e,i)=>{
+  if(e.subject==='mountain'&&/mountains|silhouettes|overlapping|depth|ranges/i.test(prompt)){
+   placeSubject(e,{left:-120,top:425,right:680,bottom:690},'stage-range-back','Staged far: Mountain range back ',0);
+   placeSubject(e,{left:180,top:395,right:1120,bottom:690},'stage-range-mid','Staged far: Mountain range mid ',1);
+   placeSubject(e,{left:460,top:505,right:1160,bottom:710},'stage-range-front','Staged far: Mountain range front ',2);
+  }else placeSubject(e,e.slot,'stage-far-'+i,'Staged far: ');
+ });
+ // River as a lower-third water plane with a curved far bank.
+ if(has('river')||has('wave')){
+  const turq=/turquoise/i.test(prompt);
+  const water:VectorPath[]=[
+   d.poly('Staged foreground / River plane',[[0,0.665],[0.25,0.635],[0.55,0.655],[0.8,0.63],[1,0.66],[1,1],[0,1]],turq?'#57b3b0':'#4d84a8'),
+   d.poly('Staged foreground / River deep channel',[[0,0.78],[0.3,0.74],[0.62,0.77],[1,0.75],[1,1],[0,1]],turq?'#3d8f96':'#33617f'),
+   d.taper('Staged foreground / River far bank',[[0,0.665],[0.25,0.635],[0.55,0.655],[0.8,0.63],[1,0.66]],[0.002,0.003,0.003,0.003,0.002],'#d9e8dd'),
+   ...d.reflection('Staged foreground / River ripples left',0.18,0.72,0.12,'#cfe8e2',5,3),
+   ...d.reflection('Staged foreground / River ripples centre',0.52,0.76,0.16,'#cfe8e2',6,7),
+   ...d.reflection('Staged foreground / River ripples right',0.84,0.72,0.11,'#cfe8e2',5,11),
+  ];
+  add(water,'stage-river','river (foreground)');
+ }
+ // Pine forest behind the mid subjects.
  if(/pine|evergreen/i.test(prompt)){
-  [[0.035,0.72,0.44],[0.095,0.74,0.36],[0.865,0.70,0.42],[0.93,0.72,0.5],[0.985,0.74,0.42]].forEach(([x,y,h],i)=>
-   extras.push(...d.pine('Staged foreground / Pine '+(i+1),x,y,h,'#22344d','#33506e')));
+  const forest:VectorPath[]=[];
+  [[0.035,0.72,0.4],[0.095,0.74,0.33],[0.82,0.72,0.44],[0.89,0.72,0.52],[0.96,0.73,0.44]].forEach(([x,y,h],i)=>
+   forest.push(...d.pine('Staged mid / Pine forest '+(i+1),x!,y!,h!,'#22344d','#33506e')));
+  add(forest,'stage-forest','pine forest (mid)');
+ }
+ // Mid: bridge, then house cluster (plural/cluster/village), then rest.
+ ordered.filter(e=>e.depth==='mid'&&e.subject==='bridge').forEach((e,i)=>placeSubject(e,e.slot,'stage-bridge-'+i,'Staged mid: '));
+ ordered.filter(e=>e.depth==='mid'&&e.subject!=='bridge'&&!(e.subject==='tree'&&/pine|evergreen/i.test(prompt))).forEach((e,i)=>{
+  if((e.subject==='house'||e.subject==='hut')&&/cottages|houses|cluster|village|homes/i.test(prompt)){
+   const s=e.slot,w=s.right-s.left,h=s.bottom-s.top;
+   const at=(fx:number,fy:number,fw:number,fh:number):Slot=>({left:s.left+fx*w,top:s.top+fy*h,right:s.left+(fx+fw)*w,bottom:s.top+(fy+fh)*h});
+   placeSubject(e,at(0.46,0.0,0.54,0.72),'stage-house-back','Staged mid: House cluster back ');
+   placeSubject(e,at(0.20,0.18,0.55,0.82),'stage-house-mid','Staged mid: House cluster mid ');
+   placeSubject(e,at(-0.04,0.34,0.56,0.72),'stage-house-front','Staged mid: House cluster front ');
+  }else placeSubject(e,e.slot,'stage-mid-'+i,'Staged mid: ');
+ });
+ ordered.filter(e=>e.depth==='foreground'&&e.subject!=='river'&&e.subject!=='wave')
+  .forEach((e,i)=>placeSubject(e,e.slot,'stage-fore-'+i,'Staged foreground: '));
+ // Foreground framing: rocky banks, vegetation, reeds, reflections,
+ // cropped evergreen — read from the prompt's foreground words.
+ const fore:VectorPath[]=[];
+ if(/rock|bank|foreground|vegetation/i.test(prompt)){
+  fore.push(d.poly('Staged foreground / Rocky bank right',[[0.58,0.86],[0.7,0.74],[0.86,0.7],[1,0.73],[1,1],[0.72,1],[0.62,0.94]],'#2c3a55'));
+  fore.push(d.poly('Staged foreground / Bank vegetation right',[[0.62,0.86],[0.72,0.76],[0.88,0.72],[1,0.75],[1,0.82],[0.86,0.8],[0.7,0.86]],'#2f5d5a'));
+  fore.push(d.poly('Staged foreground / Rocky bank left',[[0,0.8],[0.14,0.75],[0.28,0.83],[0.33,0.93],[0.2,1],[0,1]],'#2c3a55'));
+  fore.push(d.poly('Staged foreground / Bank vegetation left',[[0,0.84],[0.12,0.79],[0.24,0.86],[0.27,0.93],[0.12,0.96],[0,0.95]],'#2f5d5a'));
+ }
+ if(/coral|wild grasses|shrubs|grasses/i.test(prompt)){
+  [[0.62,0.84],[0.72,0.8],[0.82,0.79],[0.92,0.82],[0.16,0.86],[0.24,0.9]].forEach(([x,y],i)=>
+   fore.push(...d.reedClump('Staged foreground / Coral tuft '+(i+1),x!,y!,0.13,'#d94f52','#9e2f45',i+3,11)));
  }
  if(/reed|wild grasses|grasses/i.test(prompt)){
-  extras.push(...d.reedClump('Staged foreground / Reeds left',0.05,1.0,0.34,'#e86a5a','#b03040',3,18));
-  extras.push(...d.reedClump('Staged foreground / Reeds right',0.95,1.0,0.38,'#e86a5a','#b03040',7,18));
+  fore.push(...d.reedClump('Staged foreground / Reeds left',0.045,1.02,0.42,'#e86a5a','#b03040',3,26));
+  fore.push(...d.reedClump('Staged foreground / Reeds right',0.945,1.02,0.46,'#e86a5a','#b03040',7,28));
+  fore.push(...d.reedClump('Staged foreground / Reeds centre',0.76,1.03,0.22,'#d94f52','#9e2f45',13,15));
  }
- if(/reflection|reflect/i.test(prompt))
-  extras.push(...d.reflection('Staged foreground / Reflection',0.23,0.78,0.13,'#f6e7c8',6,5));
- extras.forEach((path,i)=>commands.push({kind:'path',path:{...path,pathId:'stage-extra-'+i,nodes:path.nodes.map(n=>({...n,x:Math.max(0,Math.min(1000,n.x)),y:Math.max(0,Math.min(1000,n.y))}))}}));
- if(extras.length){groups.push({id:'stage-detail',name:'Staged foreground detail',members:extras.map((_,i)=>'stage-extra-'+i)});
-  parts.push({name:'Staged foreground',minPaths:1});}
+ if(/reflection|reflect/i.test(prompt)){
+  fore.push(...d.reflection('Staged foreground / Sun reflection',0.24,0.79,0.14,'#f6e7c8',7,5));
+  fore.push(d.taper('Staged foreground / Pillar reflection',[[0.485,0.69],[0.487,0.8],[0.485,0.92]],[0.004,0.006,0.003],'#22344d'));
+ }
+ if(/pine|evergreen/i.test(prompt)){
+  fore.push(...d.pine('Staged foreground / Pine left framing',-0.015,0.88,0.56,'#1b2c44','#2c4a66'));
+  fore.push(...d.pine('Staged foreground / Pine right framing',1.03,0.72,0.6,'#1b2c44','#2c4a66'));
+ }
+ if(fore.length)add(fore,'stage-detail','Staged foreground detail');
  if(commands.length>MAX_VECTOR_PATHS)throw Error(`This staged scene exceeds the current ${MAX_VECTOR_PATHS} editable path limit; no detail was discarded.`);
  return {version:1,title:'Staged vector scene',description:prompt.trim().slice(0,500),commands,groups,requirements:{parts:parts.slice(0,20)}};
 }

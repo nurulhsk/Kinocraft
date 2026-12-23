@@ -253,8 +253,8 @@ export function designedTree(
 
 /** Designed ridge stations, left base to right base (fractions). */
 export const MOUNTAIN_RIDGE: readonly Pt[] = [
-  [0.02, 0.88], [0.20, 0.52], [0.30, 0.58], [0.47, 0.08],
-  [0.62, 0.42], [0.70, 0.36], [0.98, 0.88],
+  [0.02, 0.88], [0.20, 0.60], [0.30, 0.64], [0.47, 0.24],
+  [0.62, 0.52], [0.70, 0.46], [0.98, 0.88],
 ];
 
 /** One tiered pine silhouette: three chevron tiers over a short trunk. */
@@ -300,8 +300,8 @@ export function designedMountain(
   // slopes bow a breath outward via handles, as a pen would draw them.
   const ridgeNodes: VectorNode[] = MOUNTAIN_RIDGE.map(([fx, fy], i) => {
     const [x, y] = p(fx, fy);
-    if (i === 1) return { x, y, out: p(0.255, 0.545) };
-    if (i === 4) return { x, y, out: p(0.665, 0.385) };
+    if (i === 1) return { x, y, out: p(0.255, 0.615) };
+    if (i === 4) return { x, y, out: p(0.665, 0.475) };
     return { x, y };
   });
   paths.push(path('Mountain / main ridge', [
@@ -313,13 +313,13 @@ export function designedMountain(
   // curve falling from the peak — one flat tone, designed, not a
   // gradient pretending to be volume.
   paths.push(path('Mountain / shade facet', [
-    { x: p(...peak)[0], y: p(...peak)[1], out: p(0.545, 0.25) },
-    { x: p(0.62, 0.42)[0], y: p(0.62, 0.42)[1], out: p(0.665, 0.385) },
-    { x: p(0.70, 0.36)[0], y: p(0.70, 0.36)[1] },
+    { x: p(...peak)[0], y: p(...peak)[1], out: p(0.545, 0.38) },
+    { x: p(0.62, 0.52)[0], y: p(0.62, 0.52)[1], out: p(0.665, 0.475) },
+    { x: p(0.70, 0.46)[0], y: p(0.70, 0.46)[1] },
     { x: p(0.98, 0.88)[0], y: p(0.98, 0.88)[1] },
     { x: p(0.98, 0.96)[0], y: p(0.98, 0.96)[1] },
     { x: p(0.58, 0.96)[0], y: p(0.58, 0.96)[1], out: p(0.545, 0.72) },
-    { x: p(0.525, 0.52)[0], y: p(0.525, 0.52)[1], out: p(0.50, 0.30) },
+    { x: p(0.525, 0.52)[0], y: p(0.525, 0.52)[1], out: p(0.50, 0.42) },
   ], palette.shade));
 
   // Snow cap: top edges lie ON the ridge slopes (points interpolated
@@ -582,7 +582,7 @@ export function designedRiver(
  */
 export const HOUSE_PROPORTIONS = {
   wall: { x0: 0.22, x1: 0.78, y0: 0.46, y1: 0.845 },
-  roof: { eaveX0: 0.13, eaveX1: 0.87, eaveY: 0.465, peakX: 0.50, peakY: 0.20 },
+  roof: { eaveX0: 0.13, eaveX1: 0.87, eaveY: 0.465, peakX: 0.50, peakY: 0.27 },
   door: { x0: 0.4425, x1: 0.5575, y0: 0.62, y1: 0.845 },
   window: { size: 0.115, y0: 0.545, leftCx: 0.3325, rightCx: 0.6675 },
   chimney: { x0: 0.645, x1: 0.72, topY: 0.145 },

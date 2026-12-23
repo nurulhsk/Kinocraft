@@ -161,10 +161,10 @@ export class D {
     const body = (dx: number, dy: number, k: number): Pt[] =>
       outline.map(([x, y]) => [cx + u(x * k) + dx, cy + v(y * k) + dy]);
     const out: VectorPath[] = [
-      this.blob(`${name} ivory rim`, body(-u(0.007), -v(0.008), 1.015), rim, 'none', 0, 0.55),
-      this.blob(name, body(0, 0, 1), fill, 'none', 0, 0.55),
+      this.blob(`${name} ivory rim`, body(-u(0.009), -v(0.010), 1.02), rim, 'none', 0, 0.52),
+      this.blob(name, body(0, 0, 1), fill, 'none', 0, 0.52),
     ];
-    if (shade) out.push(this.blob(`${name} shade`, body(u(0.035), v(0.02), 0.78), shade, 'none', 0, 0.55));
+    if (shade) out.push(this.blob(`${name} shade`, body(u(0.05), v(0.03), 0.55), shade, 'none', 0, 0.52));
     // Ivory crescent strokes tracing two lit lobes.
     const crescent = (lx: number, ly: number, r: number, label: string) => {
       const pts: Pt[] = [];
@@ -227,7 +227,7 @@ export class D {
   reedClump(name: string, cx: number, baseY: number, h: number, color: string, dark: string, seed = 1, blades = 22): VectorPath[] {
     const out: VectorPath[] = [];
     const rnd = (i: number) => { const x = Math.sin(seed * 91.7 + i * 12.9898) * 43758.5453; return x - Math.floor(x); };
-    const spread = (h * 0.5 * this.H) / this.W;
+    const spread = (h * 0.34 * this.H) / this.W;
     out.push(this.blob(`${name} base mound`,
       [[cx - spread * 0.55, baseY], [cx - spread * 0.3, baseY - h * 0.1], [cx, baseY - h * 0.14],
        [cx + spread * 0.32, baseY - h * 0.09], [cx + spread * 0.55, baseY]], dark, 'none', 0, 0.8));
@@ -236,7 +236,7 @@ export class D {
       const lean = (t - 0.5) * 2;
       const bh = h * (0.55 + rnd(i) * 0.55) * (1 - Math.abs(lean) * 0.25);
       const bx = cx + lean * spread * 0.35;
-      const tipX = bx + lean * spread * (0.5 + rnd(i + 50) * 0.5);
+      const tipX = bx + lean * spread * (0.32 + rnd(i + 50) * 0.34);
       const midX = bx + lean * spread * 0.22;
       const sway = (rnd(i + 90) - 0.5) * spread * 0.22;
       out.push(this.taper(`${name} blade ${i + 1}`,
