@@ -14,7 +14,7 @@ import {gradedPalette,toScenePalette} from './vectorPaletteGrade';
 import {buildAnimalFamily,type AnimalFamilyKind} from './vectorAnimalFamilies';
 import {defaultNaturePalettes,designedHouse,designedMountain,designedRiver,designedSun,designedTree} from './vectorNatureFamilies';
 import {D} from './sentenceDraw';
-import {blendPaths} from './vectorIllustratorTools';
+import {blendPaths,liveCorners,scatterBrush} from './vectorIllustratorTools';
 
 // Offline semantic planner. Its procedural component vocabulary is deliberately bounded;
 // unrecognized concepts must fail rather than substitute an unrelated stock illustration.
@@ -76,7 +76,7 @@ const synonyms:Record<Subject,RegExp>={camera:/\b(camera|photographic camera)\b/
  glacier:/\b(glacier|glaciers|iceberg)\b/i,
  waterfall:/\b(waterfall|waterfalls)\b/i,
  desert:/\b(desert|deserts|dunes)\b/i,
- coral:/\b(coral reef|reef)\b|\bcoral\b(?![-\s](?:red|pink|orange|colou?r))/i,
+ coral:/\b(coral reef|reef)\b|\bcoral\b(?![-\s](?:red|pink|orange|colou?r|vegetation|grasses|grass|shrubs|reeds|flowers|tone|hue))/i,
  dna:/\b(dna|dna helix|double helix)\b/i,
  atom:/\b(atom|atoms|atomic)\b/i,
  virus:/\b(virus|viruses|bacteria|germ)\b/i,
@@ -716,14 +716,17 @@ function house(d:Drawing):VectorGenerationContract['parts']{
   d.poly('roof','Roof',[[222,492],[778,492],[742,414],[258,414]],a.base,{gradient:grad(a.light,a.base)});
   d.box('roof-ridge','Roof / ridge',252,394,496,24,10,a.dark,{gradient:grad(a.base,a.dark)});
  }else{
-  d.poly('roof','Roof',[[212,494],[500,260],[788,494]],a.base,{gradient:grad(a.light,a.base,0)});
-  d.oval('roof-ridge','Roof / ridge',460,246,80,32,a.dark,{gradient:grad(a.base,a.dark)});
+  d.poly('roof','Roof',[[200,500],[500,292],[800,500]],a.base,{gradient:grad(a.light,a.base,0)});
+  d.oval('roof-ridge','Roof / ridge',464,280,72,26,a.dark,{gradient:grad(a.base,a.dark)});
  }
- d.poly('roof-shade','Roof / shade',d.brief.modern?[[742,414],[778,492],[640,492],[640,414]]:[[500,260],[788,494],[638,494]],a.dark,{appearance:{opacity:.25}});
+ d.poly('roof-shade','Roof / shade',d.brief.modern?[[742,414],[778,492],[640,492],[640,414]]:[[500,292],[800,500],[638,500]],a.dark,{appearance:{opacity:.25}});
  d.box('window-left','Window / left',300,558,106,106,12,'#9fc6d8',glass);
  d.box('window-right','Window / right',594,558,106,106,12,'#9fc6d8',glass);
  d.box('window-left-bar','Window / left bar',349,558,8,106,4,'#f7efdc');
  d.box('window-right-bar','Window / right bar',643,558,8,106,4,'#f7efdc');
+ d.box('window-left-hbar','Window / left cross bar',300,607,106,8,4,'#f7efdc');
+ d.box('window-right-hbar','Window / right cross bar',594,607,106,8,4,'#f7efdc');
+ d.box('eave','Roof / eave shadow',232,498,536,14,6,a.dark,{appearance:{opacity:.35}});
  d.box('door','Door',452,618,96,212,14,a.dark,{gradient:grad(a.base,a.dark,100)});
  d.box('door-window','Door / window',472,642,56,64,10,'#b9dcea',glass);
  d.oval('door-knob','Door / knob',524,720,17,17,'#e8bd62',{gradient:grad('#ffe9a8','#b98a34')});
@@ -741,18 +744,18 @@ function bridge(d:Drawing):VectorGenerationContract['parts']{
  // many thin hangers and a narrow deck — a bridge, not two towers.
  d.box('pier-left','Pier / left',302,598,24,152,6,'#71808f',{gradient:grad('#9fb0bd','#556575',0)});
  d.box('pier-right','Pier / right',674,598,24,152,6,'#71808f',{gradient:grad('#9fb0bd','#556575',0)});
- d.box('tower-left','Tower / left',307,248,14,422,5,a.base,{gradient:grad(a.light,a.base,0)});
- d.box('tower-right','Tower / right',679,248,14,422,5,a.base,{gradient:grad(a.base,a.dark,0)});
+ d.box('tower-left','Tower / left',308,248,11,422,4,a.base,{gradient:grad(a.light,a.base,0)});
+ d.box('tower-right','Tower / right',680,248,11,422,4,a.base,{gradient:grad(a.base,a.dark,0)});
  d.box('tower-left-cap','Tower / left cap',301,232,26,16,5,a.dark,{gradient:grad(a.base,a.dark)});
  d.box('tower-right-cap','Tower / right cap',673,232,26,16,5,a.dark,{gradient:grad(a.base,a.dark)});
  d.stroke('cable-left','Cable / main left',[{x:112,y:546,out:[200,420]},{x:314,y:252,in:[252,330]}],a.dark,5);
  d.stroke('cable-center','Cable / main centre',[{x:314,y:252,out:[400,470]},{x:500,y:536,in:[452,522],out:[548,522]},{x:686,y:252,in:[600,470]}],a.dark,5);
  d.stroke('cable-right','Cable / main right',[{x:686,y:252,out:[748,330]},{x:888,y:546,in:[800,420]}],a.dark,5);
  // Hangers follow the main cable curve down to the deck, evenly spaced.
- for(let i=0;i<15;i++){const x=140+i*51;const cableY=x<314?546-(x-112)*1.45:x>686?252+(x-686)*1.45:536-Math.pow(Math.abs(x-500)/186,2)*284;
-  d.box('suspender-'+i,'Cable / suspender '+(i+1),x-1.5,Math.max(258,cableY),3,558-Math.max(258,cableY),1,a.dark,{appearance:{opacity:.85}});}
- d.box('railing','Bridge deck / railing',105,542,790,8,4,d.brief.modern?a.light:'#e8dcc0',{gradient:grad('#ffffff','#c9b48c')});
- d.box('deck','Bridge deck',105,556,790,26,10,'#3d4c5e',{gradient:grad('#5d7186','#2c3a4a')});
+ for(let i=0;i<19;i++){const x=128+i*40.5;const cableY=x<314?546-(x-112)*1.45:x>686?252+(x-686)*1.45:536-Math.pow(Math.abs(x-500)/186,2)*284;
+  d.box('suspender-'+i,'Cable / suspender '+(i+1),x-1,Math.max(258,cableY),2,552-Math.max(258,cableY),1,a.dark,{appearance:{opacity:.85}});}
+ d.box('railing','Bridge deck / railing',105,540,790,5,2,d.brief.modern?a.light:'#e8dcc0',{gradient:grad('#ffffff','#c9b48c')});
+ d.box('deck','Bridge deck',105,552,790,15,6,'#3d4c5e',{gradient:grad('#5d7186','#2c3a4a')});
  return [{name:'Bridge deck',minPaths:2,minSpan:700},{name:'Tower',minPaths:4,colors:[a.base]},{name:'Cable',minPaths:8},{name:'Water',minPaths:2},{name:'Pier',minPaths:2}];
 }
 function factory(d:Drawing):VectorGenerationContract['parts']{
@@ -1828,16 +1831,21 @@ function composeStagedScene(prompt:string):VectorDrawingDirection|null{
   fore.push(d.blob('Staged foreground / Bank vegetation right',[[0.64,0.85],[0.74,0.78],[0.86,0.79],[0.94,0.76],[1,0.79],[0.96,0.84],[0.82,0.85],[0.7,0.88]],'#2f5d5a'));
   fore.push(d.poly('Staged foreground / Rocky bank left',[[0,0.82],[0.08,0.76],[0.15,0.8],[0.22,0.78],[0.3,0.86],[0.34,0.94],[0.2,1],[0,1]],'#2c3a55'));
   fore.push(d.poly('Staged foreground / Bank rock facet left',[[0.08,0.82],[0.15,0.8],[0.2,0.88],[0.12,0.93],[0.05,0.9]],'#3d4f6e'));
+  // Scatter Brush stones along the bank crest + Live Corners facets.
+  fore.push(...scatterBrush(d.ellipse('stone motif',0.5,0.5,0.016,0.009,'#46586e'),
+   [{x:600,y:830},{x:740,y:760},{x:880,y:720},{x:985,y:730}],8,
+   {name:'Staged foreground / Bank scatter stone',scale:[0.6,1.5],rotate:24,colors:['#46586e','#35465c','#58708c'],seed:5}));
+  fore.push(liveCorners(d.poly('Staged foreground / Bank facet rounded',[[0.66,0.9],[0.74,0.84],[0.8,0.9],[0.74,0.96]],'#3d4f6e'),22,'Staged foreground / Bank facet rounded'));
   fore.push(d.blob('Staged foreground / Bank vegetation left',[[0,0.86],[0.1,0.81],[0.2,0.85],[0.26,0.9],[0.14,0.95],[0,0.94]],'#2f5d5a'));
  }
  if(/coral|wild grasses|shrubs|grasses/i.test(prompt)){
   [[0.62,0.84],[0.72,0.8],[0.82,0.79],[0.92,0.82],[0.16,0.86],[0.24,0.9]].forEach(([x,y],i)=>
-   fore.push(...d.reedClump('Staged foreground / Coral tuft '+(i+1),x!,y!,0.13,'#d94f52','#9e2f45',i+3,11)));
+   fore.push(...d.reedClump('Staged foreground / Coral tuft '+(i+1),x!,y!,0.13,'#d94f52','#9e2f45',i+3,8)));
  }
  if(/reed|wild grasses|grasses/i.test(prompt)){
-  fore.push(...d.reedClump('Staged foreground / Reeds left',0.045,1.02,0.42,'#e86a5a','#b03040',3,26));
-  fore.push(...d.reedClump('Staged foreground / Reeds right',0.945,1.02,0.46,'#e86a5a','#b03040',7,28));
-  fore.push(...d.reedClump('Staged foreground / Reeds centre',0.76,1.03,0.22,'#d94f52','#9e2f45',13,15));
+  fore.push(...d.reedClump('Staged foreground / Reeds left',0.045,1.02,0.42,'#e86a5a','#b03040',3,21));
+  fore.push(...d.reedClump('Staged foreground / Reeds right',0.945,1.02,0.46,'#e86a5a','#b03040',7,23));
+  fore.push(...d.reedClump('Staged foreground / Reeds centre',0.76,1.03,0.22,'#d94f52','#9e2f45',13,12));
  }
  if(/reflection|reflect/i.test(prompt)){
   fore.push(...d.reflection('Staged foreground / Sun reflection',0.24,0.79,0.14,'#f6e7c8',7,5));

@@ -126,7 +126,7 @@ export function meshGradient(
   return out;
 }
 
-/** DesignCraft-style geometry: align path bounds to a shared edge/
+/** Align: align path bounds to a shared edge/
  * centre (smart-guide alignment), as editable path transforms. */
 export function alignPaths(paths: VectorPath[], edge: 'left'|'centre-x'|'right'|'top'|'centre-y'|'bottom'): VectorPath[] {
   const bounds = paths.map(p => ({
@@ -167,7 +167,7 @@ export function distributePaths(paths: VectorPath[], axis: 'x'|'y'): VectorPath[
   return out;
 }
 
-/** Global swatch (DesignCraft/Illustrator): recolour every path
+/** Global swatch (Illustrator): recolour every path
  * using `from` to `to` in one edit — palette stays coherent. */
 export function applySwatch(paths: VectorPath[], from: string, to: string): VectorPath[] {
   const norm = (c: string) => c.toLowerCase();
@@ -191,4 +191,88 @@ export class VectorHistory<T> {
   get current(): T | undefined { return this.states[this.index]; }
   get canUndo(): boolean { return this.index > 0; }
   get canRedo(): boolean { return this.index < this.states.length - 1; }
+}
+
+/** Live Corners: round every sharp corner of a closed path with
+ * editable bezier handles (Illustrator Live Corners widget). Radius
+ * is clamped to half the shorter adjacent edge. */
+export function liveCorners(path: VectorPath, radius: number, name: string): VectorPath {
+  const pts = path.nodes;
+  if (pts.length < 3 || radius <= 0) return { ...path, name };
+  const nodes: VectorPath['nodes'] = [];
+  for (let i = 0; i < pts.length; i++) {
+    const prev = pts[(i - 1 + pts.length) % pts.length]!, cur = pts[i]!, next = pts[(i + 1) % pts.length]!;
+    const d1 = Math.hypot(cur.x - prev.x, cur.y - prev.y), d2 = Math.hypot(next.x - cur.x, next.y - cur.y);
+    const r = Math.min(radius, d1 / 2, d2 / 2);
+    if (r < 0.5) { nodes.push({ ...cur }); continue; }
+    const a = { x: cur.x + ((prev.x - cur.x) / (d1 || 1)) * r, y: cur.y + ((prev.y - cur.y) / (d1 || 1)) * r };
+    const b = { x: cur.x + ((next.x - cur.x) / (d2 || 1)) * r, y: cur.y + ((next.y - cur.y) / (d2 || 1)) * r };
+    const k = 0.5523 * r;
+    const ua = { x: (cur.x - a.x) / r, y: (cur.y - a.y) / r }, ub = { x: (b.x - cur.x) / r, y: (b.y - cur.y) / r };
+    nodes.push({ x: a.x, y: a.y, out: [a.x + ua.x * k, a.y + ua.y * k] });
+    nodes.push({ x: b.x, y: b.y, in: [b.x - ub.x * k, b.y - ub.y * k] });
+  }
+  return { ...path, name, nodes, cornerRadius: radius };
+}
+
+/** Scatter Brush: stamp a motif path along a spine with deterministic
+ * size/rotation/colour variation (Illustrator Scatter Brush / Symbol
+ * Sprayer). Every stamp stays an editable path. */
+export function scatterBrush(
+  motif: VectorPath, spine: { x: number; y: number }[], count: number,
+  opts: { name: string; scale?: [number, number]; rotate?: number; colors?: string[]; seed?: number },
+): VectorPath[] {
+  const rnd = (i: number) => { const x = Math.sin(((opts.seed ?? 1) * 91.7) + i * 12.9898) * 43758.5453; return x - Math.floor(x); };
+  const xs = motif.nodes.map(n => n.x), ys = motif.nodes.map(n => n.y);
+  const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+  const [s0, s1] = opts.scale ?? [0.7, 1.3];
+  const out: VectorPath[] = [];
+  for (let i = 0; i < count; i++) {
+    const t = count === 1 ? 0.5 : i / (count - 1);
+    const seg = Math.min(spine.length - 2, Math.floor(t * (spine.length - 1)));
+    const lt = t * (spine.length - 1) - seg;
+    const a = spine[seg]!, b = spine[seg + 1] ?? a;
+    const px = a.x + (b.x - a.x) * lt, py = a.y + (b.y - a.y) * lt;
+    const sc = s0 + rnd(i) * (s1 - s0);
+    const ang = ((rnd(i + 40) - 0.5) * 2 * (opts.rotate ?? 18) * Math.PI) / 180;
+    const cos = Math.cos(ang), sin = Math.sin(ang);
+    const xf = (x: number, y: number) => {
+      const dx = (x - cx) * sc, dy = (y - cy) * sc;
+      return { x: Math.min(1000, Math.max(0, px + dx * cos - dy * sin)), y: Math.min(1000, Math.max(0, py + dx * sin + dy * cos)) };
+    };
+    out.push({
+      ...motif, name: `${opts.name} ${i + 1}`,
+      fill: opts.colors?.length ? opts.colors[i % opts.colors.length]! : motif.fill,
+      gradient: undefined,
+      nodes: motif.nodes.map(n => {
+        const q = xf(n.x, n.y);
+        const hi = n.in ? xf(n.in[0], n.in[1]) : undefined, ho = n.out ? xf(n.out[0], n.out[1]) : undefined;
+        return { x: q.x, y: q.y, ...(hi ? { in: [hi.x, hi.y] as [number, number] } : {}), ...(ho ? { out: [ho.x, ho.y] as [number, number] } : {}) };
+      }),
+    });
+  }
+  return out;
+}
+
+/** Shape Builder divide: split a closed path's bounds into vertical
+ * facet bands with alternating tints — rocky bank / cliff facets from
+ * one silhouette, each band editable (Illustrator Shape Builder). */
+export function shapeBuilderFacets(path: VectorPath, bands: number, name: string): VectorPath[] {
+  const xs = path.nodes.map(n => n.x), ys = path.nodes.map(n => n.y);
+  const l = Math.min(...xs), r = Math.max(...xs), t = Math.min(...ys), b = Math.max(...ys);
+  const out: VectorPath[] = [];
+  for (let i = 0; i < bands; i++) {
+    const x0 = l + ((r - l) * i) / bands, x1 = l + ((r - l) * (i + 1)) / bands;
+    const jag = (i % 2 ? 1 : -1) * (b - t) * 0.06;
+    out.push({
+      name: `${name} facet ${i + 1}`, closed: true, stroke: 'none', width: 0,
+      fill: mixColor(path.fill, i % 2 ? '#ffffff' : '#000000', 0.10),
+      appearance: { opacity: 0.35 },
+      nodes: [
+        { x: x0, y: t + jag }, { x: x1, y: t - jag },
+        { x: x1 - (r - l) * 0.03, y: b }, { x: x0 + (r - l) * 0.03, y: b },
+      ],
+    });
+  }
+  return out;
 }

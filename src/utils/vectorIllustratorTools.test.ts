@@ -30,7 +30,7 @@ test('warp bends centre more than edges; mesh grid patches', () => {
   assert.equal(mesh.length, 4);
 });
 
-test('align/distribute/swatch/history (DesignCraft-style geometry+colour+history)', async () => {
+test('align/distribute/swatch/history', async () => {
   const { alignPaths, distributePaths, applySwatch, VectorHistory } = await import('./vectorIllustratorTools');
   const aligned = alignPaths([square(100, 100, 50, '#111111'), square(300, 200, 50, '#111111')], 'left');
   assert.equal(Math.min(...aligned[1]!.nodes.map(n => n.x)), 100);
@@ -41,4 +41,19 @@ test('align/distribute/swatch/history (DesignCraft-style geometry+colour+history
   const h = new VectorHistory<string>(3);
   h.push('a'); h.push('b'); h.push('c'); h.push('d');
   assert.equal(h.current, 'd'); assert.equal(h.undo(), 'c'); assert.equal(h.redo(), 'd');
+});
+
+test('live corners round sharp corners; scatter brush stamps editable motif; shape builder facets', async () => {
+  const { liveCorners, scatterBrush, shapeBuilderFacets } = await import('./vectorIllustratorTools');
+  const rounded = liveCorners(square(100, 100, 200, '#123456'), 40, 'R');
+  assert.equal(rounded.nodes.length, 8);
+  assert.ok(rounded.nodes.some(n => n.out) && rounded.cornerRadius === 40);
+  const stamps = scatterBrush(square(0, 0, 20, '#111111'), [{ x: 100, y: 500 }, { x: 900, y: 500 }], 12,
+    { name: 'tuft', colors: ['#aa0000', '#00aa00'], seed: 3 });
+  assert.equal(stamps.length, 12);
+  assert.ok(stamps[0]!.nodes[0]!.x < stamps[11]!.nodes[0]!.x);
+  assert.equal(stamps[1]!.fill, '#00aa00');
+  const facets = shapeBuilderFacets(square(100, 100, 400, '#336699'), 5, 'bank');
+  assert.equal(facets.length, 5);
+  assert.notEqual(facets[0]!.fill, facets[1]!.fill);
 });

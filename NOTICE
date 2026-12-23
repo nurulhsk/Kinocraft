@@ -1,0 +1,14 @@
+Kinocraft — third-party notices
+
+VectorForge's command architecture (pen anchors, Pathfinder shape modes,
+Shape Builder, smart guides, appearance stack, undoable commands) was
+informed by studying open-source vector editors, including VectorCraft
+(https://github.com/storytold/vectorcraft), which is dual-licensed under
+the MIT License or the Apache License, Version 2.0, at your option.
+Copyright (c) 2026 ArtCraft Team and the VectorCraft contributors.
+
+No VectorCraft/ArtCraft code, assets, name, wordmark or logos are used
+in Kinocraft; the implementation here is original Kinocraft code. The
+ArtCraft name and logos are trademarks of their owners and are not
+covered by the MIT/Apache licences. This notice is retained for
+attribution of the architectural inspiration.

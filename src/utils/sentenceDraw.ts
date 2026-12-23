@@ -161,7 +161,7 @@ export class D {
     const body = (dx: number, dy: number, k: number): Pt[] =>
       outline.map(([x, y]) => [cx + u(x * k) + dx, cy + v(y * k) + dy]);
     const out: VectorPath[] = [
-      this.blob(`${name} ivory rim`, body(-u(0.009), -v(0.010), 1.02), rim, 'none', 0, 0.52),
+      this.blob(`${name} ivory rim`, body(-u(0.006), -v(0.007), 1.012), rim, 'none', 0, 0.52),
       this.blob(name, body(0, 0, 1), fill, 'none', 0, 0.52),
     ];
     if (shade) {
@@ -170,7 +170,6 @@ export class D {
         [0.14, 0.04], [0.07, 0.052], [0.0, 0.045], [-0.07, 0.055], [-0.125, 0.048]]
         .map(([x, y]) => [cx + u(x), cy + v(y)]);
       out.push(this.blob(`${name} shade`, band, shade, 'none', 0, 0.7));
-      out.push(this.blob(`${name} shade lobe`, body(u(0.07), v(0.012), 0.42), shade, 'none', 0, 0.6));
     }
     // Ivory crescent strokes tracing two lit lobes.
     const crescent = (lx: number, ly: number, r: number, label: string) => {
@@ -279,7 +278,12 @@ export class D {
       out.push(this.taper(`${name} blade ${i + 1}`,
         [[bx, baseY], [midX + sway * 0.3, baseY - bh * 0.38],
          [midX + sway, baseY - bh * 0.72], [tipX + sway, baseY - bh]],
-        [0.03 * h + 0.003, 0.02 * h + 0.002, 0.01 * h + 0.001, 0.0016], i % 3 === 0 ? dark : color));
+        [0.052 * h + 0.004, 0.034 * h + 0.003, 0.016 * h + 0.0015, 0.0022], i % 3 === 0 ? dark : color));
+      // Scatter-brush style secondary blade: shorter, offset, varied.
+      if (i % 2 === 0) out.push(this.taper(`${name} scatter blade ${i + 1}`,
+        [[bx + spread * 0.06, baseY], [midX + sway * 0.6 + spread * 0.05, baseY - bh * 0.34],
+         [tipX + sway * 0.8, baseY - bh * (0.55 + rnd(i + 130) * 0.25)]],
+        [0.04 * h + 0.003, 0.022 * h + 0.002, 0.0018], i % 2 ? color : dark));
       if (i % 4 === 1) {
         out.push(this.taper(`${name} seed tip ${i + 1}`,
           [[tipX, baseY - bh + h * 0.1], [tipX + lean * spread * 0.08, baseY - bh - h * 0.02]],
