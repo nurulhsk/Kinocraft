@@ -23,7 +23,7 @@ import type { SceneTemplateSegmentPlan } from './sceneTemplateIntelligence';
 import { sentenceIllustrationElements } from './sentenceIllustration';
 import { localCameraMotion, localVisualHint, type LocalSceneDirection } from './localDirector';
 import { understandScript } from './scriptUnderstanding';
-import { applySimultaneousEngines, type SimultaneousSceneLog } from './pulseSimultaneous';
+import { applyNeedBasedEngines, type EngineSelectionLog } from './pulseEngineSelection';
 
 /**
  * PulseCut scene application: the missing half of the engine contract.
@@ -52,8 +52,8 @@ export interface PulseSceneApplyResult {
   report: PulseEngineReportEntry[];
   /** Human-readable per-scene changes actually applied. */
   applied: string[];
-  /** Per-scene simultaneous engine layers (all engines at once). */
-  simultaneous: SimultaneousSceneLog[];
+  /** Per-scene need-based engine selection (selected vs not-needed, with reasons). */
+  engineSelection: EngineSelectionLog[];
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
@@ -767,13 +767,14 @@ export function applyPulseEngineDecisions(
     });
   }
 
-  // Simultaneous layering (owner 2026-12-23): every engine contributes
-  // its layer to every scene at once, motion differs per layer role,
-  // colour travels with emotion/arc. Runs last so it re-directs the
-  // layers all earlier sequential instructions created.
-  const simultaneous = applySimultaneousEngines(
+  // Need-based engine selection (owner correction 2026-12-23): all
+  // engines stay available, PulseCut uses one only if the scene
+  // needs it; if not needed it gives nothing. Runs last so it can
+  // judge the layers earlier instructions created, add at most one
+  // earned overlay, and clean up forced overlays from the old pass.
+  const engineSelection = applyNeedBasedEngines(
     out, allCaptions, effectiveDirection, preExisting, applied,
   );
 
-  return { scenes: out, plan, report, applied, simultaneous };
+  return { scenes: out, plan, report, applied, engineSelection };
 }
