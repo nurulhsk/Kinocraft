@@ -13,6 +13,7 @@ import {directPulseAudio} from './pulseAudioDirection';
 import {orchestratePulse, type PulseStage} from './pulseOrchestration';
 import {applyPulseEngineDecisions} from './pulseSceneApply';
 import {applyCueMotionLayers} from './cueMotionLayers';
+import {applyContentRichLayers} from './contentRichLayers';
 import {repoCapabilitySummary} from './repoCapabilities';
 import {decideAutonomousSequence, statsFromPalette} from './chromaAutonomous';
 /** Single entry point for generated scenes; manual editing never calls this. */
@@ -39,7 +40,11 @@ export function executePulsePlan(args: Parameters<typeof directPulseLayers>, ena
  // staggered entrances, story route, foreground depth, varied earned
  // transitions, verify-and-retry gate. VectorForge remains OFF.
  const cueMotion=applyCueMotionLayers(applied.scenes);
- applied.scenes.splice(0,applied.scenes.length,...cueMotion.scenes);
+ // Content-rich world replaces empty typography (owner verdict
+ // 2026-12-23): layered place/subject/props/foreground per caption.
+ const rich=applyContentRichLayers(cueMotion.scenes);
+ applied.scenes.splice(0,applied.scenes.length,...rich.scenes);
+ applied.applied.push(`content-world: score ${rich.score}; gate ${rich.issues.length?rich.issues.join('; '):'pass'}; layers/scene ${rich.scenes.map(s=>s.elements.filter(e=>!e.hidden&&e.label.startsWith('Content world /')).length).join(',')}`);
  applied.applied.push(repoCapabilitySummary(cueMotion.scenes));
  applied.applied.push(`cue-motion: transitions ${cueMotion.scenes.slice(1).map(s=>s.transition).join('/')}; layers/scene ${cueMotion.scenes.map(s=>s.elements.filter(e=>!e.hidden).length).join(',')}; gate ${cueMotion.issues.length?cueMotion.issues.join('; '):'pass'}${cueMotion.retried?' (retried gentler)':''}`);
  // Foley runs LAST, on the final visible layers (audit 2026-12-23):

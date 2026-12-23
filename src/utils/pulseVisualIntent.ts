@@ -44,7 +44,7 @@ export function hasMeaningfulPulseVisual(scene:Scene,ratio?:AspectRatio):boolean
   if(!visible(scene,e))return false;
   if(structured(e))return true;
   if(e.type==='image'&&rasterURL(e.imageUrl)&&!e.vectorGraphic&&!e.vectorForge)return true;
-  if(e.type==='image'&&/^(D3 data|Three\.js 3D) \//.test(e.label)&&e.imageUrl?.startsWith('data:image/svg+xml;utf8,')){
+  if(e.type==='image'&&/^(D3 data|Three\.js 3D|Content world) \//.test(e.label)&&e.imageUrl?.startsWith('data:image/svg+xml;utf8,')){
    try{return /<(?:path|polygon|rect|line)\b/.test(decodeURIComponent(e.imageUrl.slice('data:image/svg+xml;utf8,'.length)));}catch{return false;}
   }
   if(!paintedGraphic(e,ratio))return false;

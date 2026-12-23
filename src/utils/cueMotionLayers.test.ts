@@ -15,7 +15,7 @@ const scene = (caption: string, i: number): Scene => ({
 const SEA = ['Everest peak underwater', 'At 30 meters red light gone', 'At 1000 meters sunlight gone forever',
   'At 3,800 meters Titanic', 'At 8,300 meters snailfish', 'Almost 11,000 meters Challenger Deep', 'Better maps of Mars'];
 
-test('cue motion: transitions varied, layers staggered, route, VF-free, gate passes', () => {
+test('cue motion: transitions varied, layers staggered, no copied overlay, VF-free, gate passes', () => {
   const input = SEA.map(scene);
   const { scenes, issues } = applyCueMotionLayers(input);
   assert.deepEqual(issues, []);
@@ -25,15 +25,15 @@ test('cue motion: transitions varied, layers staggered, route, VF-free, gate pas
   assert.equal(scenes[1].transition, 'slide-up'); // descent
   assert.equal(scenes[6].transition, 'dip-black'); // chapter to Mars
   for (const s of scenes) {
-    assert.ok(s.elements.filter(e => !e.hidden).length >= 14, 'more layers');
-    assert.ok(s.elements.some(e => e.label.startsWith('Story route / step')));
+    assert.ok(s.elements.filter(e => !e.hidden).length >= 12, 'more layers');
+    assert.ok(!s.elements.some(e => /Story route|Word anchor|headline rule/.test(e.label)), 'no copied-reference overlay');
     assert.ok(s.elements.some(e => e.label.includes('foreground depth mote')));
-    assert.ok(s.elements.some(e => e.label.startsWith('Story route / number')), 'numbered route');
-    assert.ok(s.elements.some(e => e.label.startsWith('Word anchor / keyword chip')), 'word chip');
-    assert.ok(s.elements.some(e => e.label.includes('headline rule')), 'headline rule');
-    assert.ok(s.elements.some(e => e.label.startsWith('Evidence / diagram')), 'diagram kind');
+    
+    
+    
+    
     assert.ok(!s.elements.some(e => e.vectorForge));
-    const delays = s.elements.filter(e => !e.label.startsWith('Story route')).map(e => e.delay);
+    const delays = s.elements.map(e => e.delay);
     assert.ok(Math.max(...delays) > Math.min(...delays), 'staggered entrances');
   }
   // Deterministic frame cues.
