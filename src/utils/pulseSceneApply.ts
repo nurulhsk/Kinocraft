@@ -266,7 +266,7 @@ function applyType(
   if (targets.length) return; // text exists but already carries manual typeMotion
   // A full illustration already carries this segment: the caption has
   // its own stream, so no raw-caption headline floats over artwork.
-  const abstractQuestion = /\b(meaning|happiness|freedom|truth|beauty|love|hope|fear|why|what is|what does)\b/i.test(scene.caption);
+  const abstractQuestion = /\?\s*$/.test(scene.caption.trim()) && /\b(meaning|happiness|freedom|truth|beauty|love|hope|fear|why|what is|what does)\b/i.test(scene.caption);
   if (!abstractQuestion && scene.elements.some(el => !el.hidden && el.fullBleed)) return;
   // Typography carries this segment and the scene has no text layer yet:
   // create the headline from the literal caption (never invented copy).

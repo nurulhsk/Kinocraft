@@ -15,7 +15,7 @@ import { CameraMotionPanel } from './CameraMotionPanel';
 import { GeoMotionPanel } from './GeoMotionPanel';
 import { DataMotionPanel } from './DataMotionPanel';
 import { SceneBuilderPanel } from './SceneBuilderPanel';
-import { useEffect, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import {
   AlignCenterHorizontal,
   AlignCenterVertical,
@@ -254,7 +254,7 @@ const BG_IMAGES = [
   { id: 'edu', label: 'Prism Optics', url: GENERATED_MEDIA.eduConcept },
 ];
 
-export function InspectorPanel({
+function InspectorPanelImpl({
   scenes,
   activeSceneIndex,
   scene,
@@ -1646,3 +1646,12 @@ export function InspectorPanel({
     </aside>
   );
 }
+
+// Playback commits currentTime every rAF in App; inspector only needs
+// scene/selection + coarse time. Memo comparator ignores inline
+// callbacks (they capture the same scene while non-function props are
+// unchanged) so the heavy panel does not re-render at 60fps.
+export const InspectorPanel = memo(InspectorPanelImpl, (a, b) => {
+  const ka = Object.keys(a) as (keyof typeof a)[];
+  return ka.every(k => typeof a[k] === 'function' || Object.is(a[k], b[k]));
+});

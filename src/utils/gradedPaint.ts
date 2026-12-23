@@ -21,8 +21,8 @@ export function gradedPaint(paths: readonly VectorPath[]): VectorPath[] {
     const h = (Math.max(...ys) - Math.min(...ys)) / 1000;
     const area = w * h;
     if (area < 0.0004) return p; // specks stay flat
-    const light = shadeColor(p.fill, 0.1);
-    const shade = shadeColor(p.fill, -0.18);
+    const light = shadeColor(p.fill, 0.16);
+    const shade = shadeColor(p.fill, -0.08);
     const glowName = /glow|light|halo|lamp|flame|sun|moon|sparkle|biolum|lantern/i.test(p.name);
     return {
       ...p,

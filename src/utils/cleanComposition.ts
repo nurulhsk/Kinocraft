@@ -211,7 +211,7 @@ function enrich(paths: VectorPath[], bg: string, level = 1, style?: SceneStyle):
     let q = p;
     if (p.closed && parse(p.fill) && a > 900 && !/sky|background|field|plane/i.test(p.name)) {
       const light = mix(p.fill, '#ffffff', gradAmt * level);
-      const shade = mix(p.fill, ink, gradAmt * 0.85 * level);
+      const shade = mix(p.fill, ink, gradAmt * 0.38 * level);
       q = {
         ...q,
         // Flat styles keep their flat colour planes; shading comes
@@ -225,11 +225,11 @@ function enrich(paths: VectorPath[], bg: string, level = 1, style?: SceneStyle):
             ],
           },
         }),
-        stroke: mix(p.fill, ink, flat ? 0.42 : 0.5),
+        stroke: mix(p.fill, ink, flat ? 0.3 : 0.34),
         width: Math.max(p.width, (a > 6000 ? 2.6 : 1.8) * lineScale),
       };
     } else if (p.closed && parse(p.fill) && a > 240) {
-      q = { ...q, stroke: mix(p.fill, ink, 0.42), width: Math.max(p.width, 1.8 * lineScale) };
+      q = { ...q, stroke: mix(p.fill, ink, 0.3), width: Math.max(p.width, 1.8 * lineScale) };
     }
     if (i === shadowIdx && level >= 1) {
       q = {
@@ -263,8 +263,8 @@ function enrich(paths: VectorPath[], bg: string, level = 1, style?: SceneStyle):
         });
         out.push(facet(0.8, -((b.y1 - b.y0) * 0.05), mix(p.fill, '#ffffff', flat ? 0.18 : 0.34),
           flat ? 0.28 : 0.4, 'facet light'));
-        out.push(facet(0.68, (b.y1 - b.y0) * 0.1, mix(p.fill, ink, 0.3),
-          flat ? 0.16 : 0.26, 'facet shade'));
+        out.push(facet(0.68, (b.y1 - b.y0) * 0.1, mix(p.fill, ink, 0.16),
+          flat ? 0.1 : 0.16, 'facet shade'));
       }
     }
   });
@@ -555,7 +555,9 @@ function placeEnvironment(
   const fore = mix(mix(bg, palGround, 0.45), '#000000', dark ? 0.45 : 0.38);
   const tex = mix(bg, dark ? '#ffffff' : '#000000', 0.28);
   const shift = (seed % 5) * 0.02;
-  const back: VectorPath[] = [gradField(d, bg, dark ? 0.2 : 0.3, dark ? 0.42 : 0.2)];
+  const landKind = ['field','forest','generic','mountain'].includes(kind);
+  const skyTints=['#9fd3e8','#ffe3b3','#cdeac0','#f6d7e0','#d7e3f8']; const skyBg = landKind && !dark ? mix(bg, skyTints[Math.abs(seed)%skyTints.length], 0.5) : kind === 'water' && !dark ? mix(bg, '#a8d8ea', 0.5) : bg;
+  const back: VectorPath[] = [gradField(d, skyBg, dark ? 0.2 : 0.34, dark ? 0.42 : 0.12)];
   const midP: VectorPath[] = [];
   const front: VectorPath[] = [];
   const ridge = (name: string, y: number, amp: number, color: string, ph: number) => {
@@ -737,16 +739,17 @@ function placeEnvironment(
       back.push(ridge('Place far dune ridge', 0.58, 0.05, far, seed));
       back.push(ridge('Place far dune ridge two', 0.7, 0.04, mix(far, mid, 0.5), seed + 5));
     } else {
-      back.push(ridge('Place far hills', 0.64, 0.04, far, seed));
+      back.push(ridge('Place far hills', 0.46+rnd(seed,31)*0.14, 0.045, mix(far,'#4d8a5f',0.45), seed));
+      back.push(ridge('Place far hills near', 0.62, 0.035, mix(far,'#3d7d4d',0.55), seed+2));
       if (kind === 'field') {
-        for (let i = 0; i < 5; i++) {
-          const tx = 0.06 + i * 0.22 + rnd(seed, i) * 0.04;
-          back.push(...d.roundTree(`Place far tree ${i}`, tx, 0.74,
-            0.16 + rnd(seed, i + 7) * 0.07, mix(far, '#3d7d4d', 0.5), mix(far, '#6da87d', 0.5)));
+        for (let i = 0; i < 3+Math.floor(rnd(seed,41)*5); i++) {
+          const tx = 0.06 + i * 0.18 + rnd(seed, i) * 0.04;
+          back.push(...d.roundTree(`Place far tree ${i}`, tx, 0.72,
+            0.24 + rnd(seed, i + 7) * 0.09, mix(far, '#2f6b3d', 0.65), mix(far, '#5da86d', 0.65)));
         }
       }
     }
-    midP.push(ridge('Place midground ground', 0.82, 0.028, mid, seed + 3));
+    midP.push(ridge('Place midground ground', kind==='field'||kind==='forest' ? 0.68 : 0.82, 0.028, kind==='field'||kind==='forest' ? mix(mid,'#5d9a4d',0.55) : mid, seed + 3));
     groundTexture(0.85, Math.round(6 + density * 10), 'Place ground');
     if (kind === 'field' || kind === 'forest' || kind === 'generic') {
       // Furrow / path strokes converging: ground has direction.
@@ -861,6 +864,45 @@ function relationArt(
       mix(bg, '#000000', 0.3))], 0.8));
   }
   return { back, front };
+}
+
+
+/** Style treatment (owner 2026-12-23: every illustration becomes same).
+ * Same drawing, different rendering per script style: folk=flat+thick ink,
+ * editorial=thin muted, archival=sepia wash, cosmic/urban=glow on dark,
+ * minimal=sparse pale, clinical/warm=soft. */
+function styleTreatment(paths: VectorPath[], style?: SceneStyle): VectorPath[] {
+  if (!style) return paths;
+  const id = style.id;
+  return paths.map(p => {
+    let q = { ...p };
+    if (id === 'folk-earthy' || id === 'warm-home') {
+      q = { ...q, gradient: undefined, width: p.width ? Math.max(p.width, 3.2) : p.width,
+        stroke: p.stroke !== 'none' ? style.detail.ink : p.stroke };
+    } else if (id === 'editorial-modern' || id === 'minimal-question' || id === 'clinical-soft') {
+      q = { ...q, width: p.width ? Math.min(p.width, 1.6) : p.width,
+        fill: parse(p.fill) ? mix(p.fill, '#8a94a6', id==='minimal-question'?0.35:0.18) : p.fill };
+    } else if (id === 'archival-sepia') {
+      q = { ...q, gradient: undefined,
+        fill: parse(p.fill) ? mix(p.fill, '#b08a4f', 0.42) : p.fill,
+        stroke: p.stroke !== 'none' ? '#4a3418' : p.stroke };
+    } else if (id === 'cosmic-dark' || id === 'urban-neon' || id === 'ocean-deep') {
+      q = { ...q, fill: parse(p.fill) ? mix(p.fill, style.palette.accent, 0.12) : p.fill };
+    } else if (id === 'natural-green') {
+      q = { ...q, fill: parse(p.fill) ? mix(p.fill, '#4d9161', 0.14) : p.fill };
+    } else if (id === 'stark-warning') {
+      q = { ...q, gradient: undefined, fill: parse(p.fill) ? mix(p.fill, '#7a6a52', 0.3) : p.fill,
+        width: p.width ? Math.max(p.width, 3) : p.width };
+    }
+    return q;
+  });
+}
+/** Simpler stylized human (owner 2026-12-23: trying real human is the
+ * problem, not wanted): drop facial/micro detail, keep silhouette,
+ * clothing colour blocks and limb shapes that animate. */
+const HUMAN_MICRO = /\b(eye|eyebrow|nose|mouth|lip|ear|finger|toe|nostril|cheek|chin|jaw|necklace|earring|bangle|hair strand|hair detail|facial|beard detail|wrinkle|knuckle|nail)\b/i;
+function simplifyHuman(paths: VectorPath[]): VectorPath[] {
+  return paths.filter(p => !HUMAN_MICRO.test(p.name));
 }
 
 export function cleanComposition(
@@ -1185,14 +1227,23 @@ export function cleanComposition(
   {
     const hb0 = bboxOf(heroPaths);
     const fw0 = frame.x1 - frame.x0, fh0 = frame.y1 - frame.y0;
-    if (hb0 && ((hb0.x1 - hb0.x0) > fw0 * 0.62 || (hb0.y1 - hb0.y0) > fh0 * 0.68)) {
-      const sc = Math.min(fw0 * 0.62 / Math.max(1, hb0.x1 - hb0.x0),
-        fh0 * 0.68 / Math.max(1, hb0.y1 - hb0.y0));
+    const villageEnv = /paddy-field|paper-boats|mother-cooking|village-well|canal-field|village-pond/i.test(heroLayer.name);
+    const capW = villageEnv ? 0.92 : 0.62, capH = villageEnv ? 0.84 : 0.68;
+    if (hb0 && ((hb0.x1 - hb0.x0) > fw0 * capW || (hb0.y1 - hb0.y0) > fh0 * capH)) {
+      const sc = Math.min(fw0 * capW / Math.max(1, hb0.x1 - hb0.x0),
+        fh0 * capH / Math.max(1, hb0.y1 - hb0.y0));
       heroPaths = transform(heroPaths, sc, 0, 0, (hb0.x0 + hb0.x1) / 2, (hb0.y0 + hb0.y1) / 2);
     }
   }
-  heroPaths = enrich(heroPaths, bg, 1, style);
-  if (secondaryPaths) secondaryPaths = enrich(secondaryPaths, bg, 0.65, style);
+  if (/paddy-field|paper-boats|canal-field|village-pond/i.test(heroLayer.name)) {
+    const hb1 = bboxOf(heroPaths); const fw1 = frame.x1-frame.x0, fh1 = frame.y1-frame.y0;
+    if (hb1 && (hb1.x1-hb1.x0) < fw1*0.86) {
+      const sc = Math.min(1.6, fw1*0.88/Math.max(1,hb1.x1-hb1.x0), fh1*0.7/Math.max(1,hb1.y1-hb1.y0));
+      if (sc > 1.02) heroPaths = transform(heroPaths, sc, 0, 0, (hb1.x0+hb1.x1)/2, hb1.y1);
+    }
+  }
+  heroPaths = styleTreatment(simplifyHuman(enrich(heroPaths, bg, 1, style)), style);
+  if (secondaryPaths) secondaryPaths = styleTreatment(simplifyHuman(enrich(secondaryPaths, bg, 0.65, style)), style);
   const heroBox = bboxOf(heroPaths);
 
   // Layered place for THIS sentence's world (owner 2026-12-23): far
@@ -1210,11 +1261,20 @@ export function cleanComposition(
   // placeEnvironment above is the one place, built for this
   // sentence's world; hero/secondary/support carry the objects.
   void backPaths; void midPaths;
+  const objectOnly = !rel && caption.trim().split(/\s+/).length <= 6
+    && !/\b(village|field|pond|river|forest|city|street|home|kitchen|market|school|ocean|sea|mountain|garden|hut|canal|well)\b/i.test(caption)
+    && sceneIndex % 3 === 2;
+  if (objectOnly) {
+    return { background: bg, texts: comp.texts, layers: [{
+      name: heroLayer.name, paths: capPaths(heroPaths, 100),
+      animation: 'zoom-in' as const, delay: 0.16,
+    }] };
+  }
   const out: Layer[] = [
-    L('Place background', capPaths([
+    L('Place background', capPaths(styleTreatment([
       ...place.back,
       ...art.back,
-    ], 130), 'fade', 0),
+    ], style), 130), 'fade', 0),
     L('Midground context', capPaths([
       ...place.mid,
       ...(riverbank?[d.blob('Place river beside bank',[[0,.77],[.21,.76],[.35,.79],[.23,.87],[.08,.98],[-.04,1.04]],mix(bg,'#3b8395',.65))]:[]),
