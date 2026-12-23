@@ -703,7 +703,7 @@ export function PulseCutModal({
     if(useLocalDirector){
       const captions=scenes.map(scene=>scene.caption);
       setLocalDirectorStatus('Local director starting…');
-      localSession=openLocalDirectorSession(captions,message=>{if(!controller.signal.aborted&&generationJob.current===controller)setLocalDirectorStatus(message);},240000,controller.signal); // Qwen never blocks build >4min; then rule build proceeds
+      localSession=openLocalDirectorSession(captions,message=>{if(!controller.signal.aborted&&generationJob.current===controller)setLocalDirectorStatus(message);},Math.min(720000,240000+captions.length*30000),controller.signal); // load+inference on Vega 8 needs scene-scaled time; partials kept on timeout
       const result=await localSession.direction;
       check();
       localDirection=result.direction;

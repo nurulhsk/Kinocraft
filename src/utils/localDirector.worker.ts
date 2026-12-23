@@ -16,6 +16,9 @@ self.onmessage = async ({ data }: MessageEvent<{ captions?: string[]; cached?: b
  if(!Number.isSafeInteger(requestId)){respond({error:'Invalid local director request identity.'});return;}
  if(running){respond({error:'Engine review worker is busy.'});return;}
  running=true;
+  const heartbeatStarted=Date.now();
+  let phase='loading model';
+  const heartbeat=setInterval(()=>respond({progress:`${LOCAL_MODEL_NAME} ${phase}… elapsed ${Math.round((Date.now()-heartbeatStarted)/1000)}s (slow GPU is still working, not crashed)`}),20000);
   try {
     if(data.review){
       if(!sharedGenerator)throw Error('Local review requested without loaded director.');
@@ -73,7 +76,7 @@ self.onmessage = async ({ data }: MessageEvent<{ captions?: string[]; cached?: b
         });
       }
     };
-    let generator;
+    let generator: any;
     let actualDevice: string = backend.device;
     try {
       generator = await pipeline('text-generation', LOCAL_MODEL_ID, {
@@ -109,7 +112,8 @@ self.onmessage = async ({ data }: MessageEvent<{ captions?: string[]; cached?: b
       const avgMs = batchDurationsMs.reduce((a, b) => a + b, 0) / batchDurationsMs.length;
       return `ETA ~${Math.round((avgMs * remaining) / 1000)}s`;
     };
-    const rows = await directLocalBatches(captions, async ({ system, user }, { from, to }) => {
+    phase='directing scenes';
+    const runBatches=()=>directLocalBatches(captions, async ({ system, user }, { from, to }) => {
       return generator(
         [
           { role: 'system', content: system },
@@ -139,8 +143,18 @@ self.onmessage = async ({ data }: MessageEvent<{ captions?: string[]; cached?: b
         percent: Math.round((to / captions.length) * 100),
       });
     });
+    let rows = await runBatches();
+    if(actualDevice==='webgpu'&&!rows.some(Boolean)){
+      // WebGPU inference crashed/aborted before any usable row:
+      // VectorForge would get nothing. Retry once on WASM q8.
+      respond({progress:`${LOCAL_MODEL_NAME} WebGPU produced no plan (crash/abort); retrying on WASM so VectorForge still gets direction…`,percent:0});
+      phase='reloading on WASM after WebGPU crash';
+      generator = await pipeline('text-generation', LOCAL_MODEL_ID, {device:'wasm',dtype:'q8',progress_callback});
+      actualDevice='wasm';sharedGenerator=generator;phase='directing scenes on WASM';
+      rows = await runBatches();
+    }
     respond({ text: JSON.stringify(rows), elapsedMs: Date.now() - started, device: actualDevice });
   } catch (error) {
     respond({ error: error instanceof Error ? error.message : String(error) });
-  }finally{running=false;}
+  }finally{clearInterval(heartbeat);running=false;}
 };

@@ -164,7 +164,14 @@ export class D {
       this.blob(`${name} ivory rim`, body(-u(0.009), -v(0.010), 1.02), rim, 'none', 0, 0.52),
       this.blob(name, body(0, 0, 1), fill, 'none', 0, 0.52),
     ];
-    if (shade) out.push(this.blob(`${name} shade`, body(u(0.05), v(0.03), 0.55), shade, 'none', 0, 0.52));
+    if (shade) {
+      // Lower shade band following the base, not a centred blob.
+      const band: Pt[] = [[-0.15, 0.02], [-0.08, 0.045], [0.0, 0.035], [0.08, 0.045], [0.155, 0.015],
+        [0.14, 0.04], [0.07, 0.052], [0.0, 0.045], [-0.07, 0.055], [-0.125, 0.048]]
+        .map(([x, y]) => [cx + u(x), cy + v(y)]);
+      out.push(this.blob(`${name} shade`, band, shade, 'none', 0, 0.7));
+      out.push(this.blob(`${name} shade lobe`, body(u(0.07), v(0.012), 0.42), shade, 'none', 0, 0.6));
+    }
     // Ivory crescent strokes tracing two lit lobes.
     const crescent = (lx: number, ly: number, r: number, label: string) => {
       const pts: Pt[] = [];
@@ -176,6 +183,27 @@ export class D {
     };
     out.push(crescent(-0.055, -0.055, 0.045, `${name} rim crescent left`));
     out.push(crescent(0.045, -0.06, 0.05, `${name} rim crescent right`));
+    return out;
+  }
+  /** Layered mountain ridge: rounded overlapping peaks and saddles on
+   * pen curves with a darker facet down one slope — a poster range,
+   * not a sharp triangle. peaks: [x, topY] pairs across the frame. */
+  ridge(name: string, peaks: Pt[], baseY: number, fill: string, shade: string): VectorPath[] {
+    const pts: Pt[] = [[-0.05, baseY]];
+    peaks.forEach(([x, y], i) => {
+      const prev = peaks[i - 1];
+      if (prev) pts.push([(prev[0] + x) / 2, Math.max(prev[1], y) + 0.028]); // saddle
+      pts.push([x - 0.09, y + 0.07], [x - 0.03, y + 0.012], [x, y], [x + 0.035, y + 0.014], [x + 0.095, y + 0.075]);
+    });
+    pts.push([1.05, baseY - 0.06], [1.05, baseY + 0.05], [-0.05, baseY + 0.05]);
+    const out = [this.blob(name, pts, fill, 'none', 0, 0.9)];
+    // Facet shade from the tallest peak down its right slope.
+    const tall = peaks.reduce((a, b) => (b[1] < a[1] ? b : a), peaks[0]!);
+    out.push(this.blob(`${name} facet`, [
+      [tall[0], tall[1] + 0.004], [tall[0] + 0.045, tall[1] + 0.055],
+      [tall[0] + 0.13, baseY - 0.02], [tall[0] + 0.045, baseY],
+      [tall[0] + 0.018, (tall[1] + baseY) / 2],
+    ], shade, 'none', 0, 0.5));
     return out;
   }
   birds(name: string, cx: number, cy: number, s: number, color: string): VectorPath[] {
@@ -220,6 +248,15 @@ export class D {
       this.taper(`${name} stem`, [[cx, baseY], [cx + w * 0.02, baseY - h * 0.22]], [0.035 * h, 0.018 * h], '#3a2c28'),
       this.poly(`${name} silhouette`, silhouette, dark),
     ];
+    // Lit branch sweeps on one side so the silhouette has depth.
+    for (let i = 0; i < 5; i++) {
+      const t = 0.25 + i * 0.16;
+      const y = baseY - h + h * 0.92 * t;
+      const half = w * (0.16 + 0.84 * Math.pow(t, 0.8));
+      out.push(this.taper(`${name} lit sweep ${i + 1}`,
+        [[cx + half * 0.12, y], [cx + half * 0.55, y + h * 0.028], [cx + half * 0.88, y + h * 0.045]],
+        [0.016 * h, 0.02 * h, 0.004 * h], light));
+    }
     return out;
   }
   /** Foreground reed/grass clump: many tapered blades fanning from one

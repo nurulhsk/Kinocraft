@@ -1769,9 +1769,13 @@ function composeStagedScene(prompt:string):VectorDrawingDirection|null{
  // Far: overlapping ranges when plural/silhouettes/depth, else one.
  ordered.filter(e=>e.depth==='far').forEach((e,i)=>{
   if(e.subject==='mountain'&&/mountains|silhouettes|overlapping|depth|ranges/i.test(prompt)){
-   placeSubject(e,{left:-120,top:425,right:680,bottom:690},'stage-range-back','Staged far: Mountain range back ',0);
-   placeSubject(e,{left:180,top:395,right:1120,bottom:690},'stage-range-mid','Staged far: Mountain range mid ',1);
-   placeSubject(e,{left:460,top:505,right:1160,bottom:710},'stage-range-front','Staged far: Mountain range front ',2);
+   // Layered rounded ridges (atmospheric depth), not sharp triangles.
+   const teal=/teal|dusty blue|silhouette/i.test(prompt);
+   const tones=teal?[['#9dbec0','#7ea6ab'],['#6d97a3','#4a6d84'],['#587d8c','#3d6274']]
+    :[['#a8b8c8','#8a9db2'],['#7d94ac','#5d748c'],['#5d748c','#43586c']];
+   add(d.ridge('Staged far / Ridge back',[[0.08,0.5],[0.3,0.42],[0.52,0.5],[0.78,0.44]],0.69,tones[0]![0]!,tones[0]![1]!),'stage-ridge-back','ridge back (far)');
+   add(d.ridge('Staged far / Ridge mid',[[0.22,0.55],[0.46,0.46],[0.68,0.4],[0.92,0.52]],0.7,tones[1]![0]!,tones[1]![1]!),'stage-ridge-mid','ridge mid (far)');
+   add(d.ridge('Staged far / Ridge front',[[0.55,0.58],[0.8,0.52],[1.0,0.6]],0.71,tones[2]![0]!,tones[2]![1]!),'stage-ridge-front','ridge front (far)');
   }else placeSubject(e,e.slot,'stage-far-'+i,'Staged far: ');
  });
  // River as a lower-third water plane with a curved far bank.
@@ -1811,10 +1815,16 @@ function composeStagedScene(prompt:string):VectorDrawingDirection|null{
  // cropped evergreen — read from the prompt's foreground words.
  const fore:VectorPath[]=[];
  if(/rock|bank|foreground|vegetation/i.test(prompt)){
-  fore.push(d.poly('Staged foreground / Rocky bank right',[[0.58,0.86],[0.7,0.74],[0.86,0.7],[1,0.73],[1,1],[0.72,1],[0.62,0.94]],'#2c3a55'));
-  fore.push(d.poly('Staged foreground / Bank vegetation right',[[0.62,0.86],[0.72,0.76],[0.88,0.72],[1,0.75],[1,0.82],[0.86,0.8],[0.7,0.86]],'#2f5d5a'));
-  fore.push(d.poly('Staged foreground / Rocky bank left',[[0,0.8],[0.14,0.75],[0.28,0.83],[0.33,0.93],[0.2,1],[0,1]],'#2c3a55'));
-  fore.push(d.poly('Staged foreground / Bank vegetation left',[[0,0.84],[0.12,0.79],[0.24,0.86],[0.27,0.93],[0.12,0.96],[0,0.95]],'#2f5d5a'));
+  // Irregular rocky bank: jagged crest grounding the mid subjects,
+  // facet planes and scrub patches instead of one flat slab.
+  fore.push(d.poly('Staged foreground / Rocky bank right',[[0.54,0.92],[0.62,0.79],[0.69,0.82],[0.75,0.72],[0.83,0.76],[0.89,0.68],[0.95,0.72],[1,0.69],[1,1],[0.68,1],[0.58,0.95]],'#2c3a55'));
+  fore.push(d.poly('Staged foreground / Bank rock facet right 1',[[0.7,0.83],[0.76,0.74],[0.84,0.78],[0.8,0.88],[0.72,0.9]],'#3d4f6e'));
+  fore.push(d.poly('Staged foreground / Bank rock facet right 2',[[0.86,0.8],[0.9,0.71],[0.97,0.76],[0.95,0.87],[0.88,0.88]],'#46586e'));
+  fore.push(d.poly('Staged foreground / Bank rock facet right 3',[[0.62,0.92],[0.7,0.86],[0.76,0.92],[0.7,0.98],[0.63,0.97]],'#35465c'));
+  fore.push(d.blob('Staged foreground / Bank vegetation right',[[0.64,0.85],[0.74,0.78],[0.86,0.79],[0.94,0.76],[1,0.79],[0.96,0.84],[0.82,0.85],[0.7,0.88]],'#2f5d5a'));
+  fore.push(d.poly('Staged foreground / Rocky bank left',[[0,0.82],[0.08,0.76],[0.15,0.8],[0.22,0.78],[0.3,0.86],[0.34,0.94],[0.2,1],[0,1]],'#2c3a55'));
+  fore.push(d.poly('Staged foreground / Bank rock facet left',[[0.08,0.82],[0.15,0.8],[0.2,0.88],[0.12,0.93],[0.05,0.9]],'#3d4f6e'));
+  fore.push(d.blob('Staged foreground / Bank vegetation left',[[0,0.86],[0.1,0.81],[0.2,0.85],[0.26,0.9],[0.14,0.95],[0,0.94]],'#2f5d5a'));
  }
  if(/coral|wild grasses|shrubs|grasses/i.test(prompt)){
   [[0.62,0.84],[0.72,0.8],[0.82,0.79],[0.92,0.82],[0.16,0.86],[0.24,0.9]].forEach(([x,y],i)=>

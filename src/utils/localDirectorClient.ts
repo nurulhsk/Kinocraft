@@ -115,7 +115,7 @@ export function openLocalDirectorSession(captions:readonly string[],onProgress:(
  // Cumulative rows from finished batches; kept so a timeout returns
  // the scenes Qwen already planned instead of nothing.
  let partialText='';
- let pending:{id:number;expected:'direction'|'review';resolve:(v:any)=>void;reject:(e:Error)=>void;timer:ReturnType<typeof setTimeout>}|undefined;
+ let pending:{id:number;expected:'direction'|'review';resolve:(v:any)=>void;reject:(e:Error)=>void;timer:ReturnType<typeof setTimeout>;extend:()=>void}|undefined;
  let releaseClosed!:()=>void;
  const closedSignal=new Promise<void>(resolve=>{releaseClosed=resolve;});
  const fail=(e:Error)=>{if(pending){const p=pending;pending=undefined;clearTimeout(p.timer);p.reject(e);}};
@@ -144,7 +144,16 @@ export function openLocalDirectorSession(captions:readonly string[],onProgress:(
    }
    fatal('Local director timed out.');
   };
-  pending={id,expected,resolve,reject,timer:setTimeout(onTimeout,ms)};
+  const deadline=Date.now()+Math.min(ms,15*60*1000);
+  pending={id,expected,resolve,reject,timer:setTimeout(onTimeout,ms),extend:()=>{
+   // Slow-but-alive (Vega 8 load/inference heartbeat or partial):
+   // push the deadline out, never past the absolute cap.
+   if(!pending||pending.id!==id)return;
+   const left=deadline+3*60*1000-Date.now();
+   if(left<=0)return;
+   clearTimeout(pending.timer);
+   pending.timer=setTimeout(onTimeout,Math.min(3*60*1000,left));
+  }};
   try{worker.postMessage({...payload,requestId:id});}catch{fatal('Local director worker failed to start.');}
  });
  const cachedHint=async()=>{
@@ -174,6 +183,7 @@ export function openLocalDirectorSession(captions:readonly string[],onProgress:(
     // ignored (previous partial kept), never fatal.
     const hasPartial=pending.expected==='direction'&&typeof data.partialText==='string';
     if(hasPartial&&data.partialText.length<=1000000)partialText=data.partialText;
+    if(hasPartial||typeof data.progress==='string')pending.extend();
     if(typeof data.progress==='string'&&data.progress){
       const now=Date.now();
       // Batch-done lines (with ETA) always surface; load chatter throttles.

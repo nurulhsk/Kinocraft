@@ -305,9 +305,9 @@ test('old full schema still parses exactly; explicit engine nulls preserved', ()
   assert.equal(out.plan?.backgroundColour, '#111111');
 });
 
-test('generation budget: batch of 4, ~120 tokens/scene, review capped at 160', () => {
-  assert.equal(LOCAL_DIRECTOR_BATCH_SIZE, 4);
-  assert.equal(LOCAL_DIRECTOR_TOKENS_PER_SCENE, 120);
+test('generation budget: batch of 2, ~100 tokens/scene, review capped at 160', () => {
+  assert.equal(LOCAL_DIRECTOR_BATCH_SIZE, 2);
+  assert.equal(LOCAL_DIRECTOR_TOKENS_PER_SCENE, 100);
   assert.equal(localDirectorMaxNewTokens(4), 520);
   assert.ok(localDirectorMaxNewTokens(4) / 4 <= 130);
   assert.equal(localDirectorMaxNewTokens(1), 160);
