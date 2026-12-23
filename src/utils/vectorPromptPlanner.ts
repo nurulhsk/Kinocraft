@@ -708,24 +708,24 @@ function city(d:Drawing):VectorGenerationContract['parts']{
 function house(d:Drawing):VectorGenerationContract['parts']{
  const a=d.brief.accent,glass={gradient:grad('#cfeaf2','#5d8aa8',120)};
  d.shadow(210,838,580,38);
- d.box('chimney','Chimney',648,300,74,172,8,'#a85f4a',{gradient:grad('#cf8668','#7e4230',0)});
- d.box('chimney-cap','Chimney / cap',636,280,98,32,8,'#6e4a3a',{gradient:grad('#96705a','#54382c')});
- d.box('wall','Wall / front',255,468,490,362,18,'#f2e3c8',{gradient:grad('#fdf3dc','#dec39c',100)});
- d.poly('wall-side','Wall / side',[[745,468],[802,520],[802,830],[745,830]],'#d9bd94',{gradient:grad('#ecd6ae','#bfa078',0)});
+ d.box('chimney','Chimney',652,318,46,154,6,'#a85f4a',{gradient:grad('#cf8668','#7e4230',0)});
+ d.box('chimney-cap','Chimney / cap',644,300,62,24,6,'#6e4a3a',{gradient:grad('#96705a','#54382c')});
+ d.box('wall','Wall / front',285,468,430,362,14,'#f2e3c8',{gradient:grad('#fdf3dc','#dec39c',100)});
+ d.poly('wall-side','Wall / side',[[715,468],[802,528],[802,830],[715,830]],'#d9bd94',{gradient:grad('#ecd6ae','#bfa078',0)});
  if(d.brief.modern){
   d.poly('roof','Roof',[[222,492],[778,492],[742,414],[258,414]],a.base,{gradient:grad(a.light,a.base)});
   d.box('roof-ridge','Roof / ridge',252,394,496,24,10,a.dark,{gradient:grad(a.base,a.dark)});
  }else{
-  d.poly('roof','Roof',[[200,500],[500,356],[800,500]],a.base,{gradient:grad(a.light,a.base,0)});
+  d.poly('roof','Roof',[[238,508],[500,372],[762,508]],a.base,{gradient:grad(a.light,a.base,0)});
   d.oval('roof-ridge','Roof / ridge',464,344,72,26,a.dark,{gradient:grad(a.base,a.dark)});
  }
- d.poly('roof-shade','Roof / shade',d.brief.modern?[[742,414],[778,492],[640,492],[640,414]]:[[500,356],[800,500],[638,500]],a.dark,{appearance:{opacity:.25}});
- d.box('window-left','Window / left',300,558,106,106,12,'#9fc6d8',glass);
- d.box('window-right','Window / right',594,558,106,106,12,'#9fc6d8',glass);
- d.box('window-left-bar','Window / left bar',349,558,8,106,4,'#f7efdc');
- d.box('window-right-bar','Window / right bar',643,558,8,106,4,'#f7efdc');
- d.box('window-left-hbar','Window / left cross bar',300,607,106,8,4,'#f7efdc');
- d.box('window-right-hbar','Window / right cross bar',594,607,106,8,4,'#f7efdc');
+ d.poly('roof-shade','Roof / shade',d.brief.modern?[[742,414],[778,492],[640,492],[640,414]]:[[500,372],[762,508],[630,508]],a.dark,{appearance:{opacity:.25}});
+ d.box('window-left','Window / left',330,566,84,96,10,'#9fc6d8',glass);
+ d.box('window-right','Window / right',586,566,84,96,10,'#9fc6d8',glass);
+ d.box('window-left-bar','Window / left bar',368,566,7,96,3,'#f7efdc');
+ d.box('window-right-bar','Window / right bar',624,566,7,96,3,'#f7efdc');
+ d.box('window-left-hbar','Window / left cross bar',330,610,84,7,3,'#f7efdc');
+ d.box('window-right-hbar','Window / right cross bar',586,610,84,7,3,'#f7efdc');
  d.box('eave','Roof / eave shadow',232,498,536,14,6,a.dark,{appearance:{opacity:.35}});
  d.box('door','Door',452,618,96,212,14,a.dark,{gradient:grad(a.base,a.dark,100)});
  d.box('door-window','Door / window',472,642,56,64,10,'#b9dcea',glass);
@@ -1903,7 +1903,7 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
  if(/pine|evergreen/i.test(prompt)){
   const forest:VectorPath[]=[];
   [[0.035,0.74,0.52],[0.095,0.75,0.42],[0.82,0.72,0.44],[0.89,0.72,0.54],[0.96,0.73,0.46]].forEach(([x,y,h],i)=>
-   forest.push(...d.pine('Staged mid / Pine forest '+(i+1),x!+seed*0.008*(i%2?1:-1),y!,h!*(1+seed*0.05*(i%2?1:-1)),'#22344d','#33506e')));
+   forest.push(...d.pine('Staged mid / Pine forest '+(i+1),x!+seed*0.008*(i%2?1:-1),y!,h!*(1+seed*0.05*(i%2?1:-1)),'#2b4560','#476b8a')));
   add(forest,'stage-forest','pine forest (mid)');
  }
  // Mid: bridge, then house cluster (plural/cluster/village), then rest.
@@ -1963,16 +1963,15 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
  // foreground layer: land/banks drawn later cover any ripple that
  // would otherwise sit on land.
  if(/pine|evergreen/i.test(prompt)){
-  fore.push(...d.pine('Staged foreground / Pine left framing',-0.03,0.92,0.42,'#1e3049','#3d5a78'));
-  fore.push(...d.pine('Staged foreground / Pine right framing',1.04,0.80,0.44,'#1e3049','#3d5a78'));
+  fore.push(...d.pine('Staged foreground / Pine left framing',-0.03,0.92,0.42,'#263f59','#4a6d8f'));
+  fore.push(...d.pine('Staged foreground / Pine right framing',1.04,0.80,0.44,'#263f59','#4a6d8f'));
  }
  // Surface detail density (general): large flat masses get quiet
  // texture marks in their own tone family — cloud inner lobes, ridge
  // slope strokes, water sparkle, foliage dabs — so no area reads as
  // one plain empty shape. Marks stay inside their surface.
  const tex:VectorPath[]=[];
- if(has('cloud'))[[0.62,0.3],[0.74,0.26],[0.84,0.32]].forEach(([x,y],i)=>
-  tex.push(d.blob('Staged sky / Cloud texture lobe '+(i+1),[[x!-0.07,y!+0.02],[x!-0.03,y!-0.03],[x!+0.04,y!-0.02],[x!+0.07,y!+0.03],[x!,y!+0.05]],i%2?'#93cfc9':'#6fb5b0')));
+ // No inner cloud ovals/lobes: cumulus is one clean mass.
  if(has('mountain'))[[0.32,0.52],[0.5,0.55],[0.7,0.5]].forEach(([x,y],i)=>
   tex.push(d.taper('Staged far / Ridge texture '+(i+1),[[x!-0.02,y!],[x!,y!+0.025],[x!+0.015,y!+0.045]],[0.003,0.005,0.002],i%2?'#4a6d84':'#7ea6ab')));
  if(has('river')||has('wave'))[[0.2,0.86],[0.48,0.9]].forEach(([x,y],i)=>
@@ -1985,7 +1984,7 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
  if(/halo|ring around/i.test(prompt)&&has('sun'))
   tex.push({...d.ellipse('Staged sky / Sun halo ring',0.262,0.285,0.115,0.172,'none','#f9e3b8',0.012)});
  if(/branches|framing|foreground/i.test(prompt)){
-  tex.push(...d.pine('Staged foreground / Framing pine top right',1.06,0.34,0.52,'#1e3049','#3d5a78'));
+  tex.push(...d.pine('Staged foreground / Framing pine top right',1.06,0.34,0.52,'#263f59','#4a6d8f'));
  }
  if(/birds/i.test(prompt))
   [[0.42,0.2],[0.48,0.17],[0.54,0.22]].forEach(([x,y],i)=>

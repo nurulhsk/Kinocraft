@@ -153,7 +153,7 @@ export class D {
     // Scalloped top (alternating lobe peaks / notches), flatter base.
     const outline: Pt[] = [
       [-0.16, 0.035], [-0.175, -0.01], [-0.135, -0.045], [-0.10, -0.052],
-      [-0.085, -0.085], [-0.045, -0.105], [-0.015,-0.088], [0.02, -0.115],
+      [-0.085, -0.085], [-0.045, -0.105], [-0.015,-0.088], [0.02, -0.135],
       [0.065, -0.10], [0.085, -0.082], [0.125, -0.07], [0.16, -0.035],
       [0.175, 0.01], [0.14, 0.04], [0.07, 0.052], [0.0, 0.045],
       [-0.07, 0.055], [-0.125, 0.048],
@@ -162,20 +162,20 @@ export class D {
     // horizontal pancake. Top points stretch, base points stay.
     const body = (dx: number, dy: number, k: number): Pt[] =>
       outline.map(([x, y]) => [cx + u(x * k * 0.86) + dx, cy + v(y * k * (y < 0 ? 1.95 : 0.8)) + dy]);
+    // One integrated mass: rim is a hairline offset on the lit side
+    // only; no stacked tower blob, no shade oval/disc inside.
     const out: VectorPath[] = [
-      this.blob(`${name} ivory rim`, body(-u(0.006), -v(0.007), 1.012), rim, 'none', 0, 1),
+      this.blob(`${name} ivory rim`, body(-u(0.0035), -v(0.004), 1.006), rim, 'none', 0, 1),
       this.blob(name, body(0, 0, 1), fill, 'none', 0, 1),
     ];
     if (shade) {
-      // Lower shade band following the base, not a centred blob.
-      const band: Pt[] = [[-0.15, 0.02], [-0.08, 0.045], [0.0, 0.035], [0.08, 0.045], [0.155, 0.015],
+      // Underside tone clipped to the base curve: a shallow scalloped
+      // strip sharing the body's own bottom points, never an oval.
+      const band: Pt[] = [[-0.16, 0.028], [-0.09, 0.042], [-0.02, 0.034], [0.05, 0.044], [0.12, 0.034], [0.16, 0.012],
         [0.14, 0.04], [0.07, 0.052], [0.0, 0.045], [-0.07, 0.055], [-0.125, 0.048]]
-        .map(([x, y]) => [cx + u(x), cy + v(y * 0.85)]);
-      out.push(this.blob(`${name} shade`, band, shade, 'none', 0, 0.7));
+        .map(([x, y]) => [cx + u(x * 0.86), cy + v(y * 0.8)]);
+      out.push(this.blob(`${name} shade`, band, shade, 'none', 0, 0.55));
     }
-    // Tower lobe: a second smaller mass stacked on the main body so
-    // cumulus rises in layers instead of one flat pancake.
-    out.push(this.blob(`${name} tower lobe`, body(u(0.01), -v(0.085), 0.55), fill, 'none', 0, 1));
     // Ivory crescent strokes tracing two lit lobes.
     const crescent = (lx: number, ly: number, r: number, label: string) => {
       const pts: Pt[] = [];
@@ -183,7 +183,7 @@ export class D {
         const a = Math.PI * (0.95 + (i / 6) * 1.05);
         pts.push([cx + u(lx*0.86) + Math.cos(a) * u(r*0.86), cy + v(ly * 1.95) + Math.sin(a) * v(r * 1.6)]);
       }
-      return this.taper(label, pts, pts.map((_, i) => 0.006 * s * Math.sin(Math.PI * (i / 6)) + 0.0012), rim);
+      return this.taper(label, pts, pts.map((_, i) => 0.0032 * s * Math.sin(Math.PI * (i / 6)) + 0.0012), rim);
     };
     out.push(crescent(-0.055, -0.055, 0.045, `${name} rim crescent left`));
     out.push(crescent(0.045, -0.06, 0.05, `${name} rim crescent right`));
