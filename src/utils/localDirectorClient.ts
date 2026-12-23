@@ -130,7 +130,7 @@ export function openLocalDirectorSession(captions:readonly string[],onProgress:(
     if(typeof data.error==='string'&&data.error){fatal(data.error.slice(0,120));return;}
     if(typeof data.progress==='string'&&data.progress){
       const now=Date.now();
-      if(now-lastProgress>=500){lastProgress=now;try{onProgress(data.progress.slice(0,300));}catch{fatal('Local director progress callback failed.');}}
+      if(now-lastProgress>=500){lastProgress=now;try{onProgress(`${data.progress.slice(0,260)} (${Math.round((Date.now()-started)/1000)}s)`);}catch{fatal('Local director progress callback failed.');}}
       return;
     }
     if(pending.expected==='direction'?typeof data.text!=='string':typeof data.reviewText!=='string'){
