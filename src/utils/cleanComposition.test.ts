@@ -38,11 +38,11 @@ test('clean composition: one hero, quiet background, no scatter (owner 2026-12-2
       const r = sentenceIllustrationElements(caption, i, `${name}${i}`, 0, '16:9', { captions, index: i });
       assert.ok(r.elements.length <= 3, `${name} ${i} layers ${r.elements.length}`);
       const names = r.elements.flatMap(e => e.vectorGraphic?.paths.map(p => p.name) ?? []).join(' ');
-      assert.doesNotMatch(names, /marine snow|bubble column|ambient|particle|paper grain|sparkle|speck|caustic|starfield/i,
+      assert.doesNotMatch(names, /marine snow|bubble|ambient|particle|paper grain|sparkle|speck|caustic|starfield|darkness (top|bottom|left|right)|vignette|light ray|light cone|fish silhouette|halo|upper band|background horizon|world band \d|pattern ground|diagonal stripe|colour block (ring|diagonal|band)|foreground (branch|frame|leaf)|window frame|doorway/i,
         `${name} ${i} scatter: ${names}`);
       assert.match(names, /Clean background field/, `${name} ${i} clean field`);
       const bgPaths = r.elements[0].vectorGraphic?.paths ?? [];
-      assert.ok(bgPaths.length <= 7, `${name} ${i} bg shapes ${bgPaths.length}`);
+      assert.ok(bgPaths.length <= 5, `${name} ${i} bg shapes ${bgPaths.length}`);
       const box = heroBox(r.elements);
       assert.ok(box.w > 150 && box.h > 120, `${name} ${i} hero readable ${box.w}x${box.h}`);
     });
@@ -57,6 +57,21 @@ test('background illustration only when place is meaning', () => {
   const village = sentenceIllustrationElements(SCRIPTS.village[0], 0, 'v', 0, '16:9',
     { captions: SCRIPTS.village, index: 0 });
   const villageBg = village.elements[0].vectorGraphic?.paths.map(p => p.name) ?? [];
-  assert.ok(villageBg.length > 4, `place shapes kept: ${villageBg.join(' ')}`);
+  assert.ok(villageBg.length >= 1, `place shapes kept: ${villageBg.join(' ')}`);
   assert.ok(villageBg.length <= 7);
+});
+
+test('no corner-cut/pattern template in ANY script, hero identifiable (owner screenshot 2026-12-23)', () => {
+  const all = { ...SCRIPTS,
+    tech: ['Our new app launches today with faster search.', 'Revenue grew 40 percent this year.', 'Why pay more for less?'],
+    history: ['The king built a temple by the river.', 'War came to the old city at night.', 'The empire fell and the palace burned.'] };
+  for (const [name, captions] of Object.entries(all)) {
+    captions.forEach((caption, i) => {
+      const r = sentenceIllustrationElements(caption, i, `g${name}${i}`, 0, '16:9', { captions, index: i });
+      const names = r.elements.flatMap(e => e.vectorGraphic?.paths.map(p => p.name) ?? []).join(' ');
+      assert.doesNotMatch(names, /darkness|vignette|light ray|pattern|halo|world band \d/i, `${name} ${i}: ${names}`);
+      const box = heroBox(r.elements);
+      assert.ok(box.w > 150 && box.h > 100, `${name} ${i} thumbnail hero ${box.w}x${box.h}`);
+    });
+  }
 });

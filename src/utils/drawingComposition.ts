@@ -479,11 +479,8 @@ const OUTDOOR = new Set(['field', 'garden', 'riverbank', 'street',
   'night-street', 'market', 'rooftop', 'station']);
 
 /** Framing that belongs to the place: branch outside, window/door in. */
-export function framingForSetting(setting = '', emotion: Emotion = 'neutral', variant = 0): FramingKind {
-  if (emotion === 'lonely' || emotion === 'grief') return 'none'; // emptiness is the frame
-  if (INTERIOR.has(setting)) return variant % 2 === 0 ? 'window' : 'doorway';
-  if (OUTDOOR.has(setting)) return 'branch';
-  return variant % 3 === 0 ? 'branch' : 'none';
+export function framingForSetting(_setting = '', _emotion: Emotion = 'neutral', _variant = 0): FramingKind {
+  return 'none'; // no corner/branch/window/doorway frame pattern (owner 2026-12-23)
 }
 
 /**

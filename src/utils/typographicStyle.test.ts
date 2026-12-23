@@ -128,7 +128,7 @@ test('every template builds non-empty full-bleed scenes above the caption safe a
   ];
   for (const caption of captions) {
     const result = build(caption);
-    assert.ok(result.elements.length >= 5, caption);
+    assert.ok(result.elements.length >= 4, caption);
     assert.equal(result.family, `typographic-${result.template}`);
     assert.match(result.signature, new RegExp(`^typographic\\|${result.template}\\|`));
     assert.ok(result.elements.some(e => e.fullBleed && e.diagram && e.vectorGraphic), caption);
@@ -486,23 +486,12 @@ test('subject pill badge is wide enough for its text with real padding', () => {
     `badge text starts only ${badgeText!.x - pillLeft}% inside the pill`);
 });
 
-test('dark ground: accent-tinted stripes, corner accent is a ring not a disc', () => {
-  const result = proofBuild(0); // dark variant, diagonal stripes
-  const pattern = result.elements.find(e => e.label === 'Vector Forge / pattern ground');
-  assert.ok(pattern?.vectorGraphic);
-  for (const path of pattern.vectorGraphic.paths) {
-    assert.equal(path.stroke, result.accent);
-    assert.ok((path.appearance?.opacity ?? 1) <= 0.35);
-  }
+test('clean ground: no corner ring, diagonal or pattern (owner 2026-12-23)', () => {
+  const result = proofBuild(0);
+  assert.equal(result.elements.find(e => e.label === 'Vector Forge / pattern ground'), undefined);
   const ground = result.elements.find(e => e.label === 'Scene Template / colour-block ground');
   assert.ok(ground?.vectorGraphic);
-  for (const path of ground.vectorGraphic.paths) {
-    assert.notEqual(path.fill, '#f59e0b', 'filled orange disc on the ground');
-  }
-  const ring = ground.vectorGraphic.paths.find(p => p.name === 'Colour block ring');
-  assert.ok(ring);
-  assert.equal(ring.fill, 'none');
-  assert.ok((ring.appearance?.opacity ?? 1) <= 0.5);
+  assert.equal(ground.vectorGraphic.paths.length, 1);
 });
 
 // ---------------------------------------------------------------------
@@ -545,17 +534,12 @@ test('build delays follow word position in the caption, in order', () => {
   }
 });
 
-test('pattern ground is whisper-low opacity in every variant', () => {
+test('no pattern ground in any variant (owner 2026-12-23)', () => {
   for (const index of [0, 1, 2]) {
     const result = typographicElements(PROOF_SCRIPT[index], index, 'p', 0, '9:16', {
       captions: PROOF_SCRIPT, index, duration: 3,
     });
-    const pattern = result.elements.find(e => e.label === 'Vector Forge / pattern ground');
-    assert.ok(pattern?.vectorGraphic);
-    for (const path of pattern.vectorGraphic.paths) {
-      assert.ok((path.appearance?.opacity ?? 1) <= 0.16,
-        `variant ${index} pattern opacity ${path.appearance?.opacity}`);
-    }
+    assert.equal(result.elements.find(e => e.label === 'Vector Forge / pattern ground'), undefined);
   }
 });
 

@@ -91,7 +91,7 @@ export function buildLocalDirectorPrompt(
       '"asset":{"icon":one simple icon name} or null unless an icon layout fits ' +
       '"audio":{"cue":sync-word/pause/swell/duck,"word":word copied from sentence} or null. ' +
       '"renderer":{"kind":"vector" (flat illustration) or "three3d" (Three.js depth/rotation scene) or "d3-data" (D3 chart, only literal figures) or "typographic","reason":short} — choose what this scene truly needs; not everything is vector graphics. ' +
-      'Keep every value very short. ' +
+      'MUTED TEST: with sound off, a viewer must guess what the audio says from the visual alone. Subject/draw must be a REAL logical object that belongs in that world (underwater: fish/submersible/wreck/diver; village: farmer/goat/hut; space: rocket/astronaut/planet) drawn recognisably — a fish must look like a fish (body, tail fin, eye). NEVER abstract shapes, joined random shapes, patterns, corner frames, or decoration. Background clean colour unless place is meaning. ' + 'Keep every value very short. ' +
       'Example for 2 sentences: [{"meaning":"A farmer starts work at dawn","emotion":"calm","intention":"statement","subject":"farmer with plough","setting":"green field at sunrise","style":"warm earthy flat vector","camera":"locked"},' +
       '{"meaning":"Rain threatens the crop","emotion":"worry","intention":"warning","subject":"dark storm cloud","setting":"field under grey sky","style":"stark flat vector","camera":"zoom-in"}]',
     user: `/no_think\nScript (${captions.length} sentences):\n${lines}\n\nJSON array of ${captions.length} objects:`,
@@ -125,6 +125,7 @@ export function parseLocalDirection(raw: unknown, expected: number): LocalSceneD
     const subject = clean(row.subject, 80);
     const setting = clean(row.setting, 80);
     if (!meaning || !subject || !setting) return null;
+    if (/abstract|shape|pattern|background|decoration|landmark|disc|blob|object$/i.test(subject)) return null; // generic subject = fine-tuning failed, rules take over
     const cameraRaw = clean(row.camera, 20).toLowerCase().replace(/[\s_]+/g, '-') as LocalCamera;
     const intentionRaw = clean(row.intention, 40).toLowerCase();
     out.push({

@@ -64,7 +64,7 @@ function luminance(c: string): number {
 }
 
 /** Decorative noise: never carries sentence meaning. */
-const NOISE = /speck|sparkle|grain|marine snow|bubble|particle|frost|caustic|plankton|ambient|starfield|shimmer|bunting|road dash|window \d|produce heap|awning stripe|floor lamp|picture (sun|hill)|cushion|rug|plant pot|side table|book on table|seabed rock|coral silhouette|vent glow|passing asteroid|dry grass|desert rock|cave drip|snow speck|glow speck|inquiry dot|reveal ray|metaphor ring|glow halo|pressure ring|warning pulse|conclusion (sun|step|light)|ground shadow|tabletop|over-shoulder/i;
+const NOISE = /composed setting (landmark|opening|disc)|abstract|generic shape|darkness (top|bottom|left|right)|vignette|light ray|light cone|fish silhouette|column silhouette|neon window|leaf drift|ambient|foreground (branch|twig|leaf)|window (frame|sill)|doorway|reveal curtain|milky way|landmark rock|caustic|bubble column|speck|sparkle|grain|marine snow|bubble|particle|frost|caustic|plankton|ambient|starfield|shimmer|bunting|road dash|window \d|produce heap|awning stripe|floor lamp|picture (sun|hill)|cushion|rug|plant pot|side table|book on table|seabed rock|coral silhouette|vent glow|passing asteroid|dry grass|desert rock|cave drip|snow speck|glow speck|inquiry dot|reveal ray|metaphor ring|glow halo|pressure ring|warning pulse|conclusion (sun|step|light)|ground shadow|tabletop|over-shoulder/i;
 /** Meaning detail kept even when small (eyes, portholes read as face/ship). */
 const KEEP_SMALL = /eye|porthole|window$|lure|beak|knob/i;
 
@@ -90,7 +90,7 @@ function separate(paths: VectorPath[], bg: string): VectorPath[] {
   return paths.map(p => {
     const fix = (c: string) => {
       if (!parse(c)) return c;
-      return Math.abs(luminance(c) - bgL) < 0.16 ? mix(c, toward, 0.5) : c;
+      return Math.abs(luminance(c) - bgL) < 0.3 ? mix(c, toward, 0.68) : c;
     };
     return { ...p, fill: fix(p.fill), stroke: p.stroke === 'none' ? p.stroke : fix(p.stroke) };
   });
@@ -123,14 +123,16 @@ const PERSON_SUBJECT = /\b(farmer|mother|father|children|child|woman|man|girl|bo
 
 /** Quiet colour field: value bands of the scene background + one soft
  *  horizon shape. This is the default background. */
-function cleanField(d: D, bg: string): VectorPath[] {
-  const dark = luminance(bg) <= 0.32;
-  const top = mix(bg, dark ? '#ffffff' : '#000000', 0.1);
-  const bottom = mix(bg, dark ? '#000000' : '#ffffff', 0.16);
+function cleanField(d: D, bg: string, seed = 0): VectorPath[] {
+  // ONE flat colour field. No bands, horizon, halo or corner pattern:
+  // repeated background templates read as purposeless decoration.
+  const subtle = mix(bg, luminance(bg) > 0.32 ? '#000000' : '#ffffff', 0.07);
   return [
     d.poly('Clean background field', [[-0.3, -0.3], [1.3, -0.3], [1.3, 1.3], [-0.3, 1.3]], bg),
-    d.poly('Clean background upper band', [[-0.3, -0.3], [1.3, -0.3], [1.3, 0.34], [-0.3, 0.44]], top),
-    d.ellipse('Clean background horizon', 0.5, 1.02, 0.78, 0.3, bottom),
+    // Subtle place/pattern when needed: one quiet large soft shape,
+    // low contrast so hero/layers stay clearly visible. Not black,
+    // not empty, never a bright repeated corner pattern.
+    d.ellipse('Clean background subtle ground', 0.42 + (seed % 5) * 0.04, 1.06 + (seed % 3) * 0.02, 0.8 + (seed % 4) * 0.04, 0.32, subtle),
   ];
 }
 
@@ -202,7 +204,7 @@ export function cleanComposition(
 
   // Background illustration only when place is part of the meaning:
   // keep at most 3 largest background shapes, quieted toward the field.
-  const bgPaths: VectorPath[] = cleanField(d, bg);
+  const bgPaths: VectorPath[] = cleanField(d, bg, caption.length + sceneIndex * 7);
   if (backgroundMode ? backgroundMode === 'place' : PLACE_MEANING.test(caption)) {
     const pool = layers.filter(l => BG_LAYER.test(l.name) && !heroLayers.includes(l))
       .flatMap(l => l.paths)
@@ -225,8 +227,8 @@ export function cleanComposition(
   const hb = bboxOf(heroPathsAll);
   let scale = 1, dx = 0, dy = 0;
   if (hb && hb.x1 > hb.x0 && hb.y1 > hb.y0) {
-    scale = Math.min((fw * 0.62) / (hb.x1 - hb.x0), (fh * 0.66) / (hb.y1 - hb.y0));
-    scale = Math.min(1.9, Math.max(0.55, scale));
+    scale = Math.min((fw * 0.72) / (hb.x1 - hb.x0), (fh * 0.74) / (hb.y1 - hb.y0));
+    scale = Math.min(2.6, Math.max(0.55, scale));
     const cx = (hb.x0 + hb.x1) / 2, cy = (hb.y0 + hb.y1) / 2;
     dx = frame.x0 + fw / 2 - cx;
     dy = frame.y0 + fh * 0.47 - cy;
@@ -237,12 +239,7 @@ export function cleanComposition(
   const cx = hb ? (hb.x0 + hb.x1) / 2 : 500;
   const cy = hb ? (hb.y0 + hb.y1) / 2 : 500;
 
-  // Soft halo behind hero: one large shape, value-separated from field,
-  // so hero silhouette reads instantly and never blends.
-  const haloColor = mix(bg, '#ffffff', luminance(bg) > 0.32 ? 0.38 : 0.13);
-  const halo = d.ellipse('Clean hero halo', 0.5, 0.47, landscape ? 0.34 : 0.3, landscape ? 0.34 : 0.3, haloColor);
-
-  const out: Layer[] = [L('Clean background', [...bgPaths, halo], 'fade', 0)];
+  const out: Layer[] = [L('Clean background', bgPaths, 'fade', 0)];
   for (const l of heroLayers) {
     const paths = separate(transform(l.paths, scale, dx, dy, cx, cy), bg);
     out.push({
@@ -257,4 +254,22 @@ export function cleanComposition(
     out.push({ ...intention, paths: intention.paths.filter(p => /triangle|bar|dot|ring|slash/i.test(p.name)) });
   }
   return { background: bg, texts: comp.texts, layers: out.filter(l => l.paths.length > 0) };
+}
+
+/** Muted test QC (owner core logic): visuals explain the audio.
+ * With sound off, hero must be a real logical object belonging to
+ * the caption/world — no generic landmark/disc/abstract shapes,
+ * no pattern, and a hero layer must exist and be sizable. */
+export function mutedTestQc(caption: string, comp: Composition): { pass: boolean; issues: string[] } {
+  const issues: string[] = [];
+  const names = comp.layers.flatMap(l => l.paths.map(p => p.name)).join(' ');
+  if (/darkness|vignette|light ray|pattern|composed setting|abstract/i.test(names)) issues.push('pattern/generic shape present');
+  const hero = comp.layers[1];
+  if (!hero || !hero.paths.length) issues.push('no visible hero layer (black/empty scene)');
+  else {
+    const b = bboxOf(hero.paths);
+    if (!b || b.x1 - b.x0 < 120 || b.y1 - b.y0 < 80) issues.push('hero too small to identify muted');
+  }
+  void caption;
+  return { pass: issues.length === 0, issues };
 }

@@ -22,12 +22,13 @@ test('visible grade journey, earned transitions, effects', () => {
   // every scene graded + enabled
   for (const s of scenes) assert.equal(s.colorGrade?.enabled, true);
   // deep dark scene visibly darker/cooler than bright warm finale
-  assert.ok(scenes[3].colorGrade!.exposure < scenes[5].colorGrade!.exposure - 0.3);
+  assert.ok(scenes[3].colorGrade!.exposure < scenes[5].colorGrade!.exposure - 0.15);
+  for (const s of scenes) assert.ok(s.colorGrade!.exposure >= -0.28, 'never crush to black');
   assert.ok(scenes[3].colorGrade!.warmth < scenes[5].colorGrade!.warmth - 20);
   assert.ok(scenes[3].colorGrade!.saturation < scenes[5].colorGrade!.saturation - 20);
   // transitions: not all cut
   const tr = scenes.slice(1).map(s => s.transition);
-  assert.ok(tr.filter(t => t !== 'cut').length >= 4, tr.join(','));
+  assert.ok(tr.filter(t => t !== 'cut').length >= 2 && tr.filter(t => t !== 'cut').length <= 4, `earned, not constant: ${tr.join(',')}`);
   // effects overlay present where earned, full-bleed svg (preview+export)
   const fx = scenes.filter(s => s.elements.some(e => e.label.startsWith('Effects /')));
   assert.ok(fx.length >= 4);

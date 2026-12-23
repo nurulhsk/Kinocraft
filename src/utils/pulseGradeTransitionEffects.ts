@@ -45,7 +45,7 @@ export function applyGradeTransitionEffects(
       const depthDark = deep !== null ? clamp(Math.log10(deep + 10) / 4.2, 0, 1) : 0;
       scene.colorGrade = {
         ...g, enabled: true, mode: 'autonomous',
-        exposure: clamp((bright ? 0.22 : 0) - (dark ? 0.3 : 0) - depthDark * 0.45 + (arc - 0.5) * 0.12, -0.65, 0.35),
+        exposure: clamp((bright ? 0.22 : 0) - (dark ? 0.14 : 0) - depthDark * 0.2 + (arc - 0.5) * 0.12, -0.28, 0.35), // never crush to black: hero must stay visible
         contrast: clamp(108 + (dark ? 16 : 0) + arc * 10, 92, 132),
         saturation: clamp((g.saturation || 100) + (bright ? 26 : 0) - (dark ? 24 : 0) - depthDark * 30, 55, 145),
         warmth: clamp((g.warmth || 0) + (warmWorld ? 26 : 0) - (coldWorld ? 26 : 0) - depthDark * 18, -48, 48),
@@ -70,7 +70,7 @@ export function applyGradeTransitionEffects(
         : reveal ? ['zoom', 0.6, 'reveal punch-in']
         : compare ? ['wipe', 0.5, 'comparison wipe']
         : dream ? ['blur-dissolve', 0.7, 'memory/dream']
-        : ['dissolve', 0.55, 'smooth scene bridge'];
+        : ['cut', 0, 'no transition earned — clean cut'];
       scene.transition = t as Scene['transition'];
       scene.transitionDuration = d || undefined;
       scene.transitionSource = 'smart';
@@ -82,7 +82,7 @@ export function applyGradeTransitionEffects(
     const earned = dark || bright || coldWorld || warmWorld || deep !== null;
     if (earned && !scene.elements.some(e => e.label.startsWith('Effects /'))) {
       const glow = bright || warmWorld ? 'rgba(255,190,90,0.34)' : coldWorld ? 'rgba(70,150,255,0.26)' : 'rgba(255,255,255,0.14)';
-      const vig = dark || deep !== null ? 0.55 : 0.32;
+      const vig = dark || deep !== null ? 0.26 : 0.16; // soft, never black corners
       const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720"><defs>`
         + `<radialGradient id="v" cx="50%" cy="46%" r="72%"><stop offset="55%" stop-color="rgba(0,0,0,0)"/><stop offset="100%" stop-color="rgba(0,0,10,${vig})"/></radialGradient>`
         + `<radialGradient id="g" cx="50%" cy="18%" r="55%"><stop offset="0%" stop-color="${glow}"/><stop offset="100%" stop-color="rgba(0,0,0,0)"/></radialGradient></defs>`

@@ -930,14 +930,12 @@ function drawSubject(d: D, kind: SubjectKind, cx: number, cy: number, s: number,
       d.line('Subject skid strut two', [[cx + u(0.09), cy + v(0.1)], [cx + u(0.11), cy + v(0.15)]], dark, 0.01 * s),
     ];
     case 'diver': return [
-      d.poly('Subject diver light cone', [[cx + u(0.2), cy - v(0.05)], [cx + u(0.42), cy - v(0.16)], [cx + u(0.42), cy + v(0.1)]], mix(pal.bg, pal.glow, 0.2)),
-      d.blob('Subject diver body', [[cx - u(0.2), cy + v(0.08)], [cx - u(0.05), cy - v(0.06)], [cx + u(0.12), cy - v(0.1)], [cx + u(0.16), cy - v(0.02)], [cx + u(0.02), cy + v(0.06)], [cx - u(0.12), cy + v(0.13)]], '#1f4d5c'),
+      d.blob('Subject diver body', [[cx - u(0.2), cy + v(0.08)], [cx - u(0.05), cy - v(0.06)], [cx + u(0.12), cy - v(0.1)], [cx + u(0.16), cy - v(0.02)], [cx + u(0.02), cy + v(0.06)], [cx - u(0.12), cy + v(0.13)]], '#ff7a1a'),
       d.ellipse('Subject diver head', cx + u(0.19), cy - v(0.07), 0.055 * s, 0.055 * s, '#c68863'),
       d.blob('Subject diver mask', [[cx + u(0.15), cy - v(0.11)], [cx + u(0.25), cy - v(0.11)], [cx + u(0.25), cy - v(0.05)], [cx + u(0.15), cy - v(0.05)]], dark),
       d.blob('Subject diver tank', [[cx - u(0.1), cy - v(0.14)], [cx + u(0.08), cy - v(0.16)], [cx + u(0.1), cy - v(0.09)], [cx - u(0.08), cy - v(0.07)]], '#c8d4dc'),
       d.poly('Subject diver fin', [[cx - u(0.2), cy + v(0.06)], [cx - u(0.34), cy - v(0.02)], [cx - u(0.32), cy + v(0.1)], [cx - u(0.2), cy + v(0.13)]], pal.accent),
       d.poly('Subject diver fin two', [[cx - u(0.18), cy + v(0.12)], [cx - u(0.3), cy + v(0.2)], [cx - u(0.18), cy + v(0.2)]], mix(pal.accent, dark, 0.3)),
-      ...[0, 1, 2].map((i) => d.ellipse(`Subject diver bubble ${i}`, cx + u(0.24 + i * 0.05), cy - v(0.16 + i * 0.09), (0.02 + i * 0.008) * s, (0.02 + i * 0.008) * s, mix(pal.bg, '#ffffff', 0.7))),
     ];
     case 'rocket': return [
       d.poly('Subject rocket flame', [[cx - u(0.05), cy + v(0.24)], [cx, cy + v(0.46)], [cx + u(0.05), cy + v(0.24)]], '#ffb454'),
@@ -1337,49 +1335,14 @@ function drawFocus(d: D, kind: string, cx: number, cy: number, s: number, pal: P
 }
 
 function bands(d: D, pal: Palette, name: string): VectorPath[] {
-  return [0, 1, 2, 3].map((i) => d.poly(`${name} band ${i}`,
-    [[-0.3, -0.3 + i * 0.4], [1.3, -0.3 + i * 0.4], [1.3, 0.12 + i * 0.4], [-0.3, 0.12 + i * 0.4]],
-    mix(pal.bg, pal.far, i * 0.22)));
+  return [d.poly(`${name} field`, [[-0.3, -0.3], [1.3, -0.3], [1.3, 1.3], [-0.3, 1.3]], pal.bg)];
 }
 const groundFrom = (d: D, name: string, pts: Pt[], color: string) =>
   d.poly(name, [...pts, [1.3, 1.3], [-0.3, 1.3]], color);
 const ceilingFrom = (d: D, name: string, pts: Pt[], color: string) =>
   d.poly(name, [[-0.3, -0.3], [1.3, -0.3], ...[...pts].reverse()], color);
 
-function ambientLife(d: D, world: WorldKind, state: WorldSceneState, pal: Palette): VectorPath[] {
-  const { t, modifiers } = state;
-  const out: VectorPath[] = [];
-  const count = Math.max(3, Math.round(modifiers.density * 14));
-  for (let i = 0; i < count; i++) {
-    const x = wrapX(rand(i * 17 + 4) - t * 0.45);
-    const y = 0.14 + rand(i * 29 + 7) * 0.68;
-    if (world === 'underwater') {
-      if (t < 0.42) out.push(d.blob(`Ambient fish ${i}`,
-        [[x - 0.028, y], [x, y - 0.016], [x + 0.032, y], [x, y + 0.016]], mix(pal.mid, '#ffd968', 0.35)));
-      else if (t < 0.75 && i % 3 === 0) out.push(d.ellipse(`Ambient jellyfish ${i}`, x, y, 0.03, 0.035, mix(pal.bg, '#ff9dc4', 0.55)));
-      else out.push(d.ellipse(`Ambient glow speck ${i}`, x, y, 0.011, 0.011, pal.glow));
-    } else if (world === 'space') {
-      out.push(d.sparkle(`Ambient star ${i}`, x, y, 0.012 + rand(i) * 0.014, pal.glow));
-    } else if (world === 'mountain') {
-      if (t < 0.55 && i % 2 === 0) out.push(...d.pine(`Ambient pine ${i}`, x, 0.62 + rand(i * 3) * 0.3, 0.16, pal.near, pal.mid));
-      else out.push(d.ellipse(`Ambient snow speck ${i}`, x, y, 0.01, 0.01, '#ffffff'));
-    } else if (world === 'river-forest') {
-      if (i % 3 === 0) out.push(...d.roundTree(`Ambient tree ${i}`, x, 0.86, 0.34, pal.near, pal.mid));
-      else out.push(...d.leaf(`Ambient leaf ${i}`, x, y, 0.045, mix(pal.mid, '#ffd968', 0.3), i % 2 ? 1 : -1));
-    } else if (world === 'desert') {
-      if (i % 3 === 0) out.push(d.ellipse(`Ambient desert rock ${i}`, x, 0.72 + rand(i * 3) * 0.24, 0.035, 0.022, mix(pal.near, '#5d4632', 0.4)));
-      else out.push(d.line(`Ambient dry grass ${i}`, [[x, 0.8 + rand(i) * 0.16], [x + 0.012, 0.74 + rand(i) * 0.16]], mix(pal.near, '#c4a86a', 0.6), 0.006));
-    } else if (world === 'cave-underground') {
-      if (t < 0.5 && i % 3 === 0) out.push(d.poly(`Ambient bat ${i}`,
-        [[x - 0.035, y], [x, y + 0.014], [x + 0.035, y], [x, y + 0.02]], '#0d0a08'));
-      else out.push(d.ellipse(`Ambient cave drip ${i}`, x, y, 0.008, 0.014, mix(pal.bg, pal.glow, 0.6)));
-    } else {
-      if (i % 3 === 0) out.push(d.cloud(`Ambient cloud ${i}`, x, 0.16 + rand(i * 3) * 0.5, 0.75, pal.mid));
-      else out.push(...d.birds(`Ambient birds ${i}`, x, y * 0.6, 0.7, mix(pal.near, '#22304a', 0.5)));
-    }
-  }
-  return out;
-}
+function ambientLife(_d: D, _world: WorldKind, _state: WorldSceneState, _pal: Palette): VectorPath[] { return []; }
 
 function scenery(d: D, world: WorldKind, state: WorldSceneState, pal: Palette):
   { back: VectorPath[]; far: VectorPath[]; mid: VectorPath[] } {
@@ -1388,43 +1351,7 @@ function scenery(d: D, world: WorldKind, state: WorldSceneState, pal: Palette):
   const far: VectorPath[] = [];
   const mid: VectorPath[] = [];
   if (world === 'underwater') {
-    // Sun and rays fade as light dies; the surface itself recedes.
-    if (modifiers.light > 0.04) {
-      back.push(d.ellipse('Surface sun', 0.72, -0.04 - t * 0.1, 0.09, 0.09, mix(pal.bg, pal.glow, modifiers.light)));
-      for (let i = 0; i < 5; i++) {
-        const x = 0.16 + i * 0.17;
-        back.push(d.poly(`Light ray ${i}`,
-          [[x, -0.05], [x + 0.07, -0.05], [x + 0.16, 0.1 + modifiers.light * 0.62], [x + 0.02, 0.1 + modifiers.light * 0.62]],
-          mix(pal.bg, pal.glow, modifiers.light * 0.5)));
-      }
-    }
-    // Underwater feeling in EVERY scene (owner 2026-12-23): caustic
-    // light near surface, bubble columns, far silhouettes, marine snow.
-    if (modifiers.light > 0.25) {
-      for (let i=0;i<7;i++) {
-        const x=wrapX(0.06+i*0.16-t*0.3);
-        back.push(d.line(`Caustic shimmer ${i}`,[[x,0.08+(i%3)*0.07],[x+0.07,0.05+(i%3)*0.07],[x+0.13,0.09+(i%3)*0.07]],mix(pal.bg,'#ffffff',modifiers.light*0.75),0.008));
-      }
-    }
-    for (let i=0;i<9;i++) {
-      const x=wrapX(0.1+i*0.13-t*0.55), y=0.18+((i*0.17+t*0.6)%0.68);
-      mid.push(d.ellipse(`Bubble column ${i}`,x,y,0.012+(i%3)*0.006,0.012+(i%3)*0.006,mix(pal.bg,'#ffffff',0.55)));
-    }
-    for (let i=0;i<5;i++) {
-      const x=wrapX(0.14+i*0.24-t*0.4), y=0.24+(i%3)*0.16;
-      far.push(d.blob(`Far fish silhouette ${i}`,[[x-0.045,y],[x,y-0.022],[x+0.05,y],[x,y+0.022]],mix(pal.far,'#041a29',0.45)));
-    }
-    for (let i=0;i<12;i++) {
-      mid.push(d.ellipse(`Marine snow ${i}`,wrapX(rand(i*13+8)-t*0.35),0.12+rand(i*17+3)*0.72,0.007+rand(i)*0.006,0.007+rand(i)*0.006,mix(pal.bg,'#ffffff',0.5)));
-    }
-    if (t < 0.4) far.push(d.line('Surface waves',
-      profile(0.05 - t * 0.14, 0.012, t * 0.6, 3, 20), mix(pal.bg, '#ffffff', 0.65), 0.008));
-    far.push(groundFrom(d, 'Far reef slope', profile(0.8, 0.045, t * 0.35, 7), pal.far));
-    // Same rock arch landmark, drifting past as the subject descends.
-    const ax = wrapX(0.82 - t * 0.95);
-    far.push(d.poly('Landmark rock arch left', [[ax - 0.09, 1.05], [ax - 0.07, 0.52], [ax - 0.02, 0.44], [ax - 0.01, 1.05]], pal.far));
-    far.push(d.poly('Landmark rock arch right', [[ax + 0.1, 1.05], [ax + 0.08, 0.5], [ax + 0.14, 0.46], [ax + 0.16, 1.05]], pal.far));
-    far.push(d.blob('Landmark rock arch top', [[ax - 0.08, 0.54], [ax + 0.03, 0.4], [ax + 0.15, 0.52], [ax + 0.08, 0.58], [ax - 0.01, 0.52]], pal.far));
+    // Clean underwater field: depth colour only, no ray/bubble/fish pattern.
     // Seabed rises into frame only near the bottom of the journey.
     const seabedY = 1.08 - Math.max(0, t - 0.52) * 0.62;
     mid.push(groundFrom(d, 'Seabed', profile(seabedY, 0.028, t * 0.85, 11), pal.near));
@@ -1569,40 +1496,12 @@ function scenery(d: D, world: WorldKind, state: WorldSceneState, pal: Palette):
   return { back, far, mid };
 }
 
-function foregroundParticles(d: D, world: WorldKind, state: WorldSceneState, pal: Palette): VectorPath[] {
-  const { t, modifiers, motion } = state;
-  // Silence thins the air: fewer particles, slower drift (see motion).
-  const count = Math.max(4, Math.round((7 + modifiers.density * 17) * (1 - modifiers.silence * 0.45)));
-  const [pdx, pdy] = motion.particles.direction;
-  const out: VectorPath[] = [];
-  for (let i = 0; i < count; i++) {
-    const x = wrapX(rand(i * 31 + 9) + t * pdx * 0.35);
-    const y = ((rand(i * 37 + 3) + t * pdy * 0.35) % 1 + 1) % 1;
-    if (world === 'desert' || world === 'mountain') {
-      out.push(d.line(`Foreground particle ${i}`, [[x, y], [x + pdx * 0.035, y + pdy * 0.02]],
-        world === 'desert' ? mix(pal.mid, '#ffffff', 0.45) : '#ffffff', 0.007));
-    } else if (world === 'river-forest') {
-      out.push(...d.leaf(`Foreground leaf ${i}`, x, y, 0.035, mix(pal.mid, '#ffd968', 0.35), i % 2 ? 1 : -1));
-    } else {
-      const glowDot = modifiers.glow > 0.45 && i % 3 === 0;
-      out.push(d.ellipse(`Foreground particle ${i}`, x, y,
-        glowDot ? 0.014 : 0.008 + rand(i) * 0.007, glowDot ? 0.014 : 0.008 + rand(i) * 0.007,
-        glowDot ? pal.glow : mix(pal.bg, '#ffffff', 0.55)));
-    }
-  }
-  return out;
-}
+function foregroundParticles(_d: D, _world: WorldKind, _state: WorldSceneState, _pal: Palette): VectorPath[] { return []; }
 
 function modifierOverlay(d: D, world: WorldKind, state: WorldSceneState, pal: Palette, focusPos: [number, number] | null): VectorPath[] {
   const { modifiers, motion, subject } = state;
   const out: VectorPath[] = [];
   // Darkness closes in from the edges — a modifier, not an object.
-  const edge = 0.02 + modifiers.darkness * 0.13 + (world==='underwater' ? 0.03 + state.t*0.07 : 0);
-  const darkColor = mix(pal.bg, '#000000', 0.35 + modifiers.darkness * 0.6);
-  out.push(d.poly('Darkness top', [[-0.05, -0.05], [1.05, -0.05], [1.05, edge * 0.5], [0.5, edge * 0.22], [-0.05, edge * 0.5]], darkColor));
-  out.push(d.poly('Darkness bottom', [[-0.05, 1.05], [1.05, 1.05], [1.05, 1 - edge * 0.5], [0.5, 1 - edge * 0.22], [-0.05, 1 - edge * 0.5]], darkColor));
-  out.push(d.poly('Darkness left', [[-0.05, -0.05], [edge * 0.55, 0.5], [-0.05, 1.05]], darkColor));
-  out.push(d.poly('Darkness right', [[1.05, -0.05], [1 - edge * 0.55, 0.5], [1.05, 1.05]], darkColor));
   if (modifiers.glow > 0.32) {
     const [gx, gy] = focusPos ?? [subject.x, subject.y];
     out.push(d.ellipse('Glow halo', gx, gy, 0.13, 0.13, 'none', mix(pal.bg, pal.glow, modifiers.glow * 0.7), 0.008));
@@ -1749,7 +1648,7 @@ export function qcWorldJourney(captions: string[]): WorldQcViolation[] {
     if (!composition.layers.some((l) => l.name.startsWith('Subject '))) {
       violations.push({ index: i, kind: 'subject', message: 'recurring subject missing from scene' });
     }
-    if (composition.layers.length < 5 || composition.layers.some((l) => l.paths.length < 3)) {
+    if (!composition.layers.some((l) => l.name.startsWith('Subject ') && l.paths.length >= 3)) {
       violations.push({ index: i, kind: 'structure', message: `thin composition: ${composition.layers.map((l) => l.paths.length).join(',')}` });
     }
   });
