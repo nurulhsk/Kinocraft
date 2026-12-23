@@ -149,7 +149,7 @@ export function CaptionRenderer({
           letterSpacing: `${styleConfig.letterSpacing}em`,
           lineHeight: styleConfig.lineHeight,
         }}
-        className={`inline-flex flex-wrap items-center gap-x-[0.38em] gap-y-[0.18em] transition-[background-color,border-radius] duration-150 ${justifyClass}`}
+        className={`inline-flex flex-wrap items-center gap-x-[0.25em] gap-y-[0.18em] transition-[background-color,border-radius] duration-150 ${justifyClass}`}
       >
         {styleConfig.showSpeakingDot && (
           <span
@@ -170,8 +170,10 @@ export function CaptionRenderer({
           const resolvedColor=isActive?styleConfig.activeWordColor:hasEmphasis?styleConfig.keywordColor:styleConfig.textColor;
           const pillSpace=Boolean(styleConfig.activePillColor&&styleConfig.activePillColor!=='transparent');
           const showPill=isActive&&pillSpace;
-          // Reserve the same space for every word: active emphasis never changes wrapping.
-          const wordPadding=pillSpace?`${Math.max(1,Math.round(2*scale))}px ${Math.max(4,Math.round(7*scale))}px`:pose.reserveScale?`0 ${Math.max(2,Math.round(4*scale))}px`:undefined;
+          // Natural spacing: pill padding only on the active word, cancelled by
+          // negative margin so no word is forcibly stretched apart.
+          const pillPadX=showPill?Math.max(4,Math.round(7*scale)):0;
+          const wordPadding=showPill?`${Math.max(1,Math.round(2*scale))}px ${pillPadX}px`:undefined;
           const wordTransform=`translate3d(0,${pose.lift*scale}px,0) scale(${pose.scale})`;
           const wordShadow = buildTextShadow(
             styleConfig.shadowStyle,
@@ -189,6 +191,7 @@ export function CaptionRenderer({
                 color: resolvedColor,
                 backgroundColor: showPill ? styleConfig.activePillColor : 'transparent',
                 padding: wordPadding,
+                margin: showPill ? `0 -${pillPadX}px` : undefined,
                 visibility: pose.visible ? 'visible' : 'hidden',
                 maxWidth: '100%',
                 minWidth: 0,

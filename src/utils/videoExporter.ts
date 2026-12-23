@@ -244,10 +244,10 @@ export function drawSceneToCanvas(
       const capFontSize = Math.round(capStyle.fontSize * 1.15 * unit);
       const fontFamilyCss = getCaptionFontCss(capStyle.fontFamily);
       ctx.font = `${capStyle.fontWeight} ${capFontSize}px ${fontFamilyCss}`;
-      const spaceW = ctx.measureText(' ').width * 1.15;
+      const spaceW = ctx.measureText(' ').width; // natural word spacing, never stretched
       const padX = capStyle.bgOpacity > 0.01 ? 26 * unit : 12 * unit;
       const pillSpace=Boolean(capStyle.activePillColor&&capStyle.activePillColor!=='transparent');
-      const wordPad=(pillSpace?8:captionWordPose(capStyle.wordAnimation,0,0).reserveScale?4:0)*unit;
+      const wordPad=0; const pillPad=(pillSpace?8:0)*unit; // pill drawn around text, layout width stays natural
       const maxW = Math.max(1,Math.min(width*.94,width*(Math.max(48,Math.min(96,capStyle.maxWidthPct))/100))-padX*2);
       const wordWidth=(word:typeof wordsToRender[number])=>Math.min(maxW,ctx.measureText(word.displayText).width+wordPad*2);
 
@@ -325,9 +325,9 @@ export function drawSceneToCanvas(
             ctx.fillStyle = capStyle.activePillColor;
             drawRoundedRect(
               ctx,
-              cursorX,
+              cursorX - pillPad,
               rowY - capFontSize * 0.62,
-              wWidth,
+              wWidth + pillPad * 2,
               capFontSize * 1.24,
               10 * unit
             );
