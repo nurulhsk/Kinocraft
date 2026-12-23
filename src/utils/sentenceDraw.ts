@@ -29,6 +29,9 @@ export const L = (
 ): Layer => ({ name, paths, animation, delay, ...(loop ? { loop } : {}) });
 
 export type Pt = [number, number];
+/** Illustrator-style generation anchor: smooth points get symmetric
+ * handles, corner points get none, explicit in/out handles override. */
+export interface Anchor { p: Pt; corner?: boolean; handle?: number; hin?: Pt; hout?: Pt }
 
 export class D {
   readonly W: number; readonly H: number; readonly OX: number; readonly OY: number;
@@ -63,6 +66,42 @@ export class D {
       };
     });
     return { name, nodes, closed: true, fill, stroke, width: width * this.S };
+  }
+  /** Pen path from anchors — generation uses real bezier points, not
+   * stacked primitives. Smooth anchor handles follow neighbour direction
+   * scaled by `handle` (default 1/6 of neighbour span, Illustrator-like). */
+  pen(name: string, anchors: Anchor[], fill: string, stroke = 'none', width = 0, closed = true): VectorPath {
+    const n = anchors.length;
+    const nodes = anchors.map((a, i) => {
+      const base = this.node(a.p);
+      if (a.corner && !a.hin && !a.hout) return base;
+      const prev = anchors[closed ? (i - 1 + n) % n : Math.max(0, i - 1)].p;
+      const next = anchors[closed ? (i + 1) % n : Math.min(n - 1, i + 1)].p;
+      const k = a.handle ?? 1 / 6;
+      const dx = (next[0] - prev[0]) * k, dy = (next[1] - prev[1]) * k;
+      return {
+        ...base,
+        in: a.hin ? [this.px(a.hin[0]), this.py(a.hin[1])] as [number, number]
+          : [this.px(a.p[0] - dx), this.py(a.p[1] - dy)] as [number, number],
+        out: a.hout ? [this.px(a.hout[0]), this.py(a.hout[1])] as [number, number]
+          : [this.px(a.p[0] + dx), this.py(a.p[1] + dy)] as [number, number],
+      };
+    });
+    return { name, nodes, closed, fill, stroke, width: width * this.S };
+  }
+  /** Variable-width stroke outline along a spine (limbs, stems, ribbons):
+   * width tapers per spine point — Illustrator width-tool equivalent. */
+  taper(name: string, spine: Pt[], widths: number[], fill: string): VectorPath {
+    const left: Pt[] = [], right: Pt[] = [];
+    spine.forEach((p, i) => {
+      const a = spine[Math.max(0, i - 1)], b = spine[Math.min(spine.length - 1, i + 1)];
+      const dx = (b[0] - a[0]) * this.W, dy = (b[1] - a[1]) * this.H;
+      const len = Math.hypot(dx, dy) || 1;
+      const w = (widths[i] ?? widths[widths.length - 1]) * this.S;
+      left.push([p[0] - ((dy / len) * w) / this.W, p[1] + ((dx / len) * w) / this.H]);
+      right.push([p[0] + ((dy / len) * w) / this.W, p[1] - ((dx / len) * w) / this.H]);
+    });
+    return this.pen(name, [...left, ...right.reverse()].map((p) => ({ p })), fill);
   }
   /** cx,cy fractions; rx,ry fractions of short side (rx==ry is a circle). */
   ellipse(name: string, cx: number, cy: number, rx: number, ry: number, fill: string, stroke = 'none', width = 0): VectorPath {

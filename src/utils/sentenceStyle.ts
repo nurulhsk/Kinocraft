@@ -75,8 +75,8 @@ export const STYLES: Record<StyleId, StyleProfile> = {
   },
   'urban-neon': {
     id: 'urban-neon',
-    palette: { sky: '#2b2350', far: '#4a3d7d', mid: '#6d5aa8', ground: '#241c42', accent: '#ff7a9e', wall: '#352a5e' },
-    detail: { accent: '#ff7a9e', accentDark: '#d94f78', ink: '#17102e', lineScale: 0.9 },
+    palette: { sky: '#dfe9f2', far: '#b9cddd', mid: '#7d9db8', ground: '#54748f', accent: '#e07a3f', wall: '#eef4f9' },
+    detail: { accent: '#e07a3f', accentDark: '#b85c28', ink: '#26384a', lineScale: 0.9 },
     settings: ['night-street', 'street', 'station', 'office', 'home-interior'],
     density: 0.7,
   },

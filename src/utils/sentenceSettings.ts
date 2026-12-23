@@ -656,7 +656,7 @@ const library: Painter = (d, p, s) => {
 /* -------- subject settings: genuinely different places -------- */
 
 const techStudio: Painter = (d, p, s) => {
-  const deep = '#232946', panel = mix(deep, '#ffffff', 0.16), edge = mix(deep, '#8ea2ff', 0.6);
+  const deep = '#dfe9f2', panel = '#ffffff', edge = '#7d9db8';
   const flip = Math.abs(Math.round(s)) % 2 === 0;
   const px = flip ? 0.05 : 0.73;
   return {
@@ -669,20 +669,20 @@ const techStudio: Painter = (d, p, s) => {
         px + 0.03, y, 0.16 - i * 0.035, 0.028, 0.014, tint(panel, 0.4))),
       d.ellipse('Tech preview disc', flip ? 0.87 : 0.13, 0.2, 0.07, 0.07, mix(deep, '#5ec8b4', 0.55)),
       d.ellipse('Tech preview ring', flip ? 0.87 : 0.13, 0.2, 0.105, 0.105, 'none', edge, 0.005),
-      floorBand(d, 'Tech studio floor band', 0.62, shade(deep, 0.18)),
+      floorBand(d, 'Tech studio floor band', 0.62, '#c3d3e2'),
     ],
     mid: [
       ...[0.68, 0.77, 0.86].map((y, i) => d.rect(`Tech timeline track ${i + 1}`,
-        0.05, y, 0.9, 0.045, 0.02, tint(deep, 0.12))),
+        0.05, y, 0.9, 0.045, 0.02, '#eef4f9')),
       ...[0.68, 0.77, 0.86].map((y, i) => d.rect(`Tech timeline clip ${i + 1}`,
         0.08 + i * 0.17, y + 0.008, 0.3 - i * 0.05, 0.03, 0.014,
         [p.accent, '#5ec8b4', '#8ea2ff'][i])),
     ],
     front: [
-      d.line('Tech timeline playhead', [[0.42 + j(s, 31, 0.12), 0.64], [0.42 + j(s, 31, 0.12), 0.94]], '#ffffff', 0.006),
+      d.line('Tech timeline playhead', [[0.42 + j(s, 31, 0.12), 0.64], [0.42 + j(s, 31, 0.12), 0.94]], '#e07a3f', 0.006),
       ...[0.14, 0.38, 0.62, 0.86].map((x, i) => d.ellipse(`Tech studio node ${i + 1}`,
-        x, 0.1 + (i % 2) * 0.3, 0.009, 0.009, tint(deep, 0.8))),
-      d.ellipse('Tech floor glow', 0.5, 0.96, 0.3, 0.035, tint(deep, 0.22)),
+        x, 0.1 + (i % 2) * 0.3, 0.009, 0.009, '#7d9db8')),
+      d.ellipse('Tech floor glow', 0.5, 0.96, 0.3, 0.035, '#ffffff'),
     ],
   };
 };

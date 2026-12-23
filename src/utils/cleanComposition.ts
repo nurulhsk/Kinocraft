@@ -580,11 +580,11 @@ function placeEnvironment(
   // morning, indigo tech studio, aqua science lab.
   const subjectSky: Partial<Record<PlaceKind, string>> = {
     'village-pond': '#b9cdd6', paddy: '#f7ddae', courtyard: '#f3e2c2',
-    dryland: '#f2dfae', canal: '#c4e4dc', tech: '#232946', science: '#d9efe9',
+    dryland: '#f2dfae', canal: '#c4e4dc', tech: '#dfe9f2', science: '#d9efe9',
   };
   const skyTints=['#9fd3e8','#ffe3b3','#cdeac0','#d7e3f8','#bfe6dd'];
   const skyBg = subjectSky[kind]
-    ? (kind === 'tech' ? subjectSky[kind]! : mix(bg, subjectSky[kind]!, 0.72))
+    ? mix(bg, subjectSky[kind]!, 0.72)
     : landKind && !dark ? mix(bg, skyTints[Math.abs(seed)%skyTints.length], 0.74)
     : kind === 'water' && !dark ? mix(bg, '#a8d8ea', 0.5) : bg;
   const back: VectorPath[] = [gradField(d, skyBg, dark ? 0.2 : 0.34, dark ? 0.42 : 0.12)];

@@ -1505,7 +1505,7 @@ function unifiedFigure(
       const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)];
       const dx = b[0] - a[0], dy = b[1] - a[1];
       const len = Math.hypot(dx, dy) || 1;
-      const taper = i === pts.length - 1 ? 0.72 : 1;
+      const taper = i === pts.length - 1 ? 0.55 : i === 0 ? 1.12 : 0.88;
       left.push([X(du - (dy / len) * w * taper), Y(dv + (dx / len) * w * taper)]);
       right.push([X(du + (dy / len) * w * taper), Y(dv - (dx / len) * w * taper)]);
     });
@@ -1514,27 +1514,27 @@ function unifiedFigure(
   if (o.dress) {
     // One-piece dress/sari silhouette: shoulders to hem, single shape.
     p.push(k.blob(`${name} body`, [
-      [X(lean - 0.13), Y(shY)], [X(lean + 0.13), Y(shY)],
-      [X(0.11), Y(0.55)], [X(0.18), Y(0.03)], [X(-0.18), Y(0.03)], [X(-0.11), Y(0.55)],
+      [X(lean - 0.115), Y(shY)], [X(lean - 0.05), Y(shY + 0.035)], [X(lean + 0.05), Y(shY + 0.035)],
+      [X(lean + 0.115), Y(shY)], [X(0.085), Y(0.58)], [X(0.155), Y(0.03)], [X(-0.155), Y(0.03)], [X(-0.085), Y(0.58)],
     ], o.bottom));
     p.push(k.blob(`${name} upper`, [
-      [X(lean - 0.13), Y(shY + 0.02)], [X(lean + 0.13), Y(shY + 0.02)],
-      [X(0.1), Y(0.52)], [X(-0.1), Y(0.52)],
+      [X(lean - 0.115), Y(shY + 0.015)], [X(lean + 0.115), Y(shY + 0.015)],
+      [X(0.085), Y(0.56)], [X(-0.085), Y(0.56)],
     ], o.top));
   } else {
     // Legs start inside the torso; torso overlaps their tops.
     p.push(limbShape(`${name} lower left`,
-      [[-0.05, hipY + 0.06], [-spread * 0.8, hipY * 0.55], [-spread, 0.03]], 0.055, o.bottom));
+      [[-0.05, hipY + 0.06], [-spread * 0.8, hipY * 0.55], [-spread, 0.03]], 0.04, o.bottom));
     p.push(limbShape(`${name} lower right`,
-      [[0.05, hipY + 0.06], [spread * 0.85, hipY * 0.55], [spread * 1.1, 0.03]], 0.055, o.bottom));
+      [[0.05, hipY + 0.06], [spread * 0.85, hipY * 0.55], [spread * 1.1, 0.03]], 0.04, o.bottom));
     p.push(k.blob(`${name} body`, [
-      [X(lean - 0.16), Y(shY)], [X(lean + 0.16), Y(shY)],
-      [X(0.12), Y(hipY - 0.04)], [X(-0.12), Y(hipY - 0.04)],
+      [X(lean - 0.135), Y(shY - 0.02)], [X(lean - 0.06), Y(shY + 0.035)], [X(lean + 0.06), Y(shY + 0.035)],
+      [X(lean + 0.135), Y(shY - 0.02)], [X(0.105), Y(hipY + 0.08)], [X(0.115), Y(hipY - 0.05)], [X(-0.115), Y(hipY - 0.05)], [X(-0.105), Y(hipY + 0.08)],
     ], o.top));
   }
   // Feet: heel-to-toe wedge points, not floating ellipses.
   const foot=(side:string,u:number)=>p.push(k.blob(`${name} base ${side}`,[
-    [X(u-0.035),Y(0.045)],[X(u+0.02),Y(0.045)],[X(u+0.085),Y(0.018)],[X(u+0.09),Y(0.0)],[X(u-0.04),Y(0.0)]],o.skin));
+    [X(u-0.028),Y(0.04)],[X(u+0.012),Y(0.04)],[X(u+0.065),Y(0.014)],[X(u+0.068),Y(0.0)],[X(u-0.032),Y(0.0)]],o.skin));
   foot('left',-spread); foot('right',spread*1.05);
   // Arms: sleeve from inside the shoulder, forearm continuing to a
   // simple rounded end — one connected line each side, no hands.
@@ -1543,11 +1543,11 @@ function unifiedFigure(
     const ex = (sx + end[0]) / 2 + (side === 'left' ? -0.03 : 0.03);
     const ey = (shY + end[1]) / 2;
     p.push(limbShape(`${name} limb ${side}`,
-      [[sx, shY - 0.02], [ex, ey], [end[0], end[1]]], 0.04, o.skin));
+      [[sx, shY - 0.02], [ex, ey], [end[0], end[1]]], 0.03, o.skin));
     p.push(limbShape(`${name} sleeve ${side}`,
-      [[sx, shY - 0.01], [ex, ey + 0.03]], 0.052, o.top));
+      [[sx, shY - 0.01], [ex, ey + 0.03]], 0.042, o.top));
     // Rounded mitt end anchored on the arm line (no stuck-on hand).
-    p.push(k.ell(`${name} limb end ${side}`, X(end[0]), Y(end[1]), 0.038*s, 0.046*s, o.skin));
+    p.push(k.ell(`${name} limb end ${side}`, X(end[0]), Y(end[1]), 0.027*s, 0.038*s, o.skin));
   };
   arm('left', o.armL ?? [-0.2, hipY - 0.02]);
   arm('right', o.armR ?? [0.2, hipY - 0.02]);
@@ -1558,13 +1558,13 @@ function unifiedFigure(
   ], o.skin));
   // Oval face with jaw taper points, not a plain circle.
   p.push(k.blob(`${name} face`, [
-    [X(lean-0.075),Y(headY+0.03)],[X(lean-0.055),Y(headY+0.085)],[X(lean+0.055),Y(headY+0.085)],
-    [X(lean+0.075),Y(headY+0.03)],[X(lean+0.05),Y(headY-0.055)],[X(lean),Y(headY-0.085)],[X(lean-0.05),Y(headY-0.055)]], o.skin));
+    [X(lean-0.064),Y(headY+0.025)],[X(lean-0.05),Y(headY+0.082)],[X(lean),Y(headY+0.095)],[X(lean+0.05),Y(headY+0.082)],
+    [X(lean+0.064),Y(headY+0.025)],[X(lean+0.042),Y(headY-0.05)],[X(lean),Y(headY-0.078)],[X(lean-0.042),Y(headY-0.05)]], o.skin));
   const hair = o.hair === 'grey' ? '#c9c9c9' : '#4a3828';
   p.push(k.blob(`${name} cap`, [
-    [X(lean - 0.085), Y(headY + 0.01)], [X(lean - 0.06), Y(headY + 0.085)],
-    [X(lean + 0.06), Y(headY + 0.085)], [X(lean + 0.085), Y(headY + 0.01)],
-    [X(lean + 0.03), Y(headY + 0.045)], [X(lean - 0.03), Y(headY + 0.045)],
+    [X(lean - 0.072), Y(headY + 0.005)], [X(lean - 0.055), Y(headY + 0.085)], [X(lean), Y(headY + 0.1)],
+    [X(lean + 0.055), Y(headY + 0.085)], [X(lean + 0.072), Y(headY + 0.005)],
+    [X(lean + 0.028), Y(headY + 0.04)], [X(lean - 0.028), Y(headY + 0.04)],
   ], hair));
   if (o.hair === 'braid') {
     p.push(limbShape(`${name} plait`,
@@ -1683,9 +1683,8 @@ const paperBoats: HeroFn = (d, cx, baseY, h, variant) => {
   const p: VectorPath[] = [];
   p.push(...bambooHut(k, -0.56, 0.3, 0.58, 'Paper boat bamboo hut'));
   p.push(k.blob('Paper boat far bank', [[-0.98, 0.42], [-0.4, 0.47], [0.3, 0.45], [0.98, 0.43], [0.98, 0.34], [-0.98, 0.34]], '#93ad63'));
-  p.push(k.ell('Paper boat pond water', 0.08, 0.27, 0.92, 0.18, '#8fb3b5'));
-  p.push(k.ell('Paper boat pond light', -0.08, 0.3, 0.62, 0.12, '#a8c4c0'));
-  p.push(k.ell('Paper boat pond shade', 0.42, 0.2, 0.5, 0.09, '#7fa3a8'));
+  p.push(k.blob('Paper boat pond water', [[-0.98,0.3],[-0.6,0.42],[-0.1,0.38],[0.45,0.43],[0.98,0.34],[0.9,0.16],[0.4,0.08],[-0.2,0.12],[-0.8,0.1]], '#8fb3b5'));
+  p.push(k.blob('Paper boat pond light', [[-0.7,0.32],[-0.2,0.38],[0.35,0.36],[0.55,0.28],[0.1,0.2],[-0.5,0.22]], '#a8c4c0'));
   ([[-0.3, 0.22, 0.3], [0.34, 0.17, 0.36], [0.62, 0.3, 0.24]] as [number, number, number][]).forEach(([u, v, r], i) =>
     p.push(k.ell(`Paper boat ripple ellipse ${i + 1}`, u, v, r, r * 0.24, 'none', '#dcebe6', 0.012)));
   p.push(...paperBoat(k, -0.3, 0.21, 0.62, 'Boat one'));
@@ -1801,10 +1800,10 @@ const canalField: HeroFn = (d, cx, baseY, h, variant) => {
   const p: VectorPath[] = [];
   ([[-0.8, 0.42], [-0.56, 0.46], [-0.72, 0.26], [-0.48, 0.18], [0.52, 0.44], [0.78, 0.4], [0.6, 0.24], [0.86, 0.16]] as [number, number][]).forEach(([u, v], i) =>
     p.push(riceTuft(k, u, v, 0.22 + (0.5 - v) * 0.3, `Canal rice tuft ${i + 1}`, i % 2 ? '#5d7f43' : '#6d8f4a')));
-  p.push(k.poly('Canal dug bank left', [[-0.2, 0.56], [-0.1, 0.56], [-0.24, 0], [-0.42, 0]], '#a98a5f'));
-  p.push(k.poly('Canal dug bank right', [[0.12, 0.56], [0.22, 0.56], [0.46, 0], [0.28, 0]], '#9a7a4e'));
-  p.push(k.poly('Canal water ribbon', [[-0.1, 0.56], [0.12, 0.56], [0.28, 0], [-0.24, 0]], '#7fa8a8'));
-  p.push(k.poly('Canal water light', [[-0.04, 0.56], [0.04, 0.56], [0.1, 0.06], [-0.1, 0.06]], '#9dbfba'));
+  p.push(k.poly('Canal dug bank left', [[-0.2,0.56],[-0.08,0.56],[-0.14,0.36],[-0.2,0.16],[-0.26,0],[-0.44,0],[-0.36,0.2],[-0.28,0.4]], '#a98a5f'));
+  p.push(k.poly('Canal dug bank right', [[0.14,0.56],[0.24,0.56],[0.32,0.36],[0.4,0.16],[0.48,0],[0.3,0],[0.24,0.18],[0.18,0.38]], '#9a7a4e'));
+  p.push(k.poly('Canal water ribbon', [[-0.08,0.56],[0.14,0.56],[0.18,0.38],[0.24,0.18],[0.3,0],[-0.26,0],[-0.2,0.16],[-0.14,0.36]], '#7fa8a8'));
+  p.push(k.poly('Canal water light', [[-0.02,0.54],[0.06,0.54],[0.09,0.34],[0.13,0.12],[0.08,0.04],[-0.08,0.04],[-0.07,0.2],[-0.05,0.38]], '#9dbfba'));
   p.push(k.line('Canal flow line left', [[-0.06, 0.5], [-0.14, 0.12]], '#dcebe6', 0.013));
   p.push(k.line('Canal flow line right', [[0.08, 0.48], [0.16, 0.1]], '#cfe0da', 0.012));
   ([[-0.3, 0.3], [0.36, 0.36], [-0.36, 0.12], [0.42, 0.14]] as [number, number][]).forEach(([u, v], i) =>
@@ -1840,8 +1839,8 @@ const villagePond: HeroFn = (d, cx, baseY, h, variant) => {
   }
   p.push(...bambooHut(k, -0.62, 0.34, 0.56, 'Pond bamboo hut'));
   p.push(k.blob('Pond far bank', [[-0.98, 0.4], [-0.4, 0.46], [0.3, 0.44], [0.98, 0.42], [0.98, 0.32], [-0.98, 0.32]], '#6d8f4a'));
-  p.push(k.ell('Pond water', 0.05, 0.17, 0.94, 0.2, '#7fa3a8'));
-  p.push(k.ell('Pond water light', -0.12, 0.21, 0.6, 0.13, '#93b5b2'));
+  p.push(k.blob('Pond water', [[-0.98,0.26],[-0.55,0.38],[0.05,0.34],[0.6,0.38],[0.98,0.28],[0.88,0.1],[0.35,0.03],[-0.3,0.07],[-0.85,0.05]], '#7fa3a8'));
+  p.push(k.blob('Pond water light', [[-0.72,0.26],[-0.15,0.32],[0.42,0.3],[0.6,0.2],[0.05,0.13],[-0.55,0.15]], '#93b5b2'));
   ([[-0.5, 0.14, 0.2], [-0.08, 0.1, 0.26], [0.38, 0.18, 0.22], [0.68, 0.1, 0.16]] as [number, number, number][]).forEach(([u, v, r], i) =>
     p.push(k.ell(`Pond rain ellipse ${i + 1}`, u, v, r, r * 0.26, 'none', '#dcebe6', 0.012)));
   ([[-0.34, 0.2], [0.22, 0.12], [0.56, 0.22]] as [number, number][]).forEach(([u, v], i) => {
