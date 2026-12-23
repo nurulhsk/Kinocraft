@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { applyCueMotionLayers, chooseTransition, sceneCues, verifyCueMotion, TRANSITION_PRESETS } from './cueMotionLayers';
+import { applyCueMotionLayers, chooseTransition, sceneCues, verifyCueMotion, scoreCueMotion, TRANSITION_PRESETS } from './cueMotionLayers';
 import type { Scene } from '../types/studio';
 
 const scene = (caption: string, i: number): Scene => ({
@@ -28,6 +28,10 @@ test('cue motion: transitions varied, layers staggered, route, VF-free, gate pas
     assert.ok(s.elements.filter(e => !e.hidden).length >= 14, 'more layers');
     assert.ok(s.elements.some(e => e.label.startsWith('Story route / step')));
     assert.ok(s.elements.some(e => e.label.includes('foreground depth mote')));
+    assert.ok(s.elements.some(e => e.label.startsWith('Story route / number')), 'numbered route');
+    assert.ok(s.elements.some(e => e.label.startsWith('Word anchor / keyword chip')), 'word chip');
+    assert.ok(s.elements.some(e => e.label.includes('headline rule')), 'headline rule');
+    assert.ok(s.elements.some(e => e.label.startsWith('Evidence / diagram')), 'diagram kind');
     assert.ok(!s.elements.some(e => e.vectorForge));
     const delays = s.elements.filter(e => !e.label.startsWith('Story route')).map(e => e.delay);
     assert.ok(Math.max(...delays) > Math.min(...delays), 'staggered entrances');
@@ -40,4 +44,5 @@ test('cue motion: transitions varied, layers staggered, route, VF-free, gate pas
   assert.equal(input[1].transition, 'cut');
   assert.ok(TRANSITION_PRESETS.every(p => p.duration >= 0.3 && p.duration <= 0.8));
   assert.equal(chooseTransition(scene('before', 0), scene('after compared', 1), 1).transition, 'wipe');
+  assert.ok(scoreCueMotion(scenes) > scoreCueMotion(input), 'round2 beats baseline score');
 });
