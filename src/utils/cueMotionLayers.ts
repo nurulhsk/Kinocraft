@@ -45,7 +45,7 @@ export function chooseTransition(prev: Scene, next: Scene, index: number): Trans
   if (/dark|gone|forever|memory|remember|dream|night/.test(b)) return preset('blur-crossfade');
   if (/reveal|look|see|inside|closer|zoom|discover/.test(b)) return preset('zoom-through');
   // Rotate continuity/push so joins never feel stamped identical.
-  return preset(index % 2 ? 'push-left' : 'continuity-dissolve');
+  return preset(['push-left', 'zoom-through', 'continuity-dissolve', 'directional-wipe'][(index - 1) % 4]);
 }
 
 /** Named cues resolved to frames; retiming narration only moves cues. */

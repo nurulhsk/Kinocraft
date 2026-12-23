@@ -470,7 +470,8 @@ function itemsIn(caption: string): string[] {
 
 function headlinePhrase(caption: string): string {
   const text = cleanText(caption).replace(/[.!?]+$/, '');
-  const clause = text.split(/\s*(?:,|;|—|–|:)\s*/)[0];
+  // A comma inside a number (40,000) is not a clause break.
+  const clause = text.split(/\s*(?:(?<!\d),|,(?!\d)|;|—|–|:)\s*/)[0];
   const words = (clause.split(' ').length >= 3 ? clause : text).split(' ');
   const phrase = words.slice(0, 6);
   // Never end the giant headline on a dangling function word
@@ -1453,7 +1454,7 @@ function splitSides(caption: string): [string, string] {
     // A colon after a side introduces commentary, not part of the side:
     // "the previous version: clearer answers…" -> "the previous version".
     const side = (text: string) => truncateWords(
-      cleanText(text.split(':')[0]).replace(/[.!?,]+$/, ''), 5);
+      cleanText(text.split(':')[0]).replace(/[.!?]+$/, ''), 4);
     return [side(match[1]), side(match[2])];
   }
   const words = headlinePhrase(caption).split(' ');

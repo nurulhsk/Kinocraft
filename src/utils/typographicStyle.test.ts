@@ -628,3 +628,14 @@ test('tech loop regressions: fitted stacked headlines, ladder chart/pricing, sub
   assert.ok(grounds.size >= 4, [...grounds].join(','));
   assert.ok(![...grounds].includes('#7c3aed'));
 });
+
+test('headline keeps grouped number intact (40,000 not split at comma)', () => {
+  const caption = 'A village clinic receives 40,000 taka for new equipment.';
+  const scene = typographicElements(caption, 0, 's', 0, '16:9',
+    { captions: [caption], index: 0, duration: 5 });
+  const headline = scene.elements
+    .filter(e => e.label === 'Type Motion / headline')
+    .map(e => e.text).join(' ');
+  assert.match(headline, /40,000/);
+  assert.doesNotMatch(headline, /\b40\s+000\b/);
+});
