@@ -12,10 +12,6 @@ import {resolvePulseConflicts} from './pulseConflictResolution';
 import {directPulseAudio} from './pulseAudioDirection';
 import {orchestratePulse, type PulseStage} from './pulseOrchestration';
 import {applyPulseEngineDecisions} from './pulseSceneApply';
-import {applyCueMotionLayers} from './cueMotionLayers';
-import {applyContentRichLayers} from './contentRichLayers';
-import {applyPulseCutRhythm,cutRhythmScore} from './pulseCutRhythm';
-import {repoCapabilitySummary} from './repoCapabilities';
 import {decideAutonomousSequence, statsFromPalette} from './chromaAutonomous';
 /** Single entry point for generated scenes; manual editing never calls this. */
 import type {PulseEngineId, PulseEngineExecutor} from './pulseEngineContract';
@@ -37,22 +33,13 @@ export function executePulsePlan(args: Parameters<typeof directPulseLayers>, ena
  // layout cannot change.
  const applied=applyPulseEngineDecisions(scenes,undefined,args[4],localDirection,{generatedInput:true,executors,approvedAssets:args[1],originalScenes:args[0]});
  for(const ins of applied.plan.instructions.filter(i=>i.engine==='audio-engine')){const entries=applied.report.filter(r=>r.instructionId===ins.id);if(entries.length!==ins.subTasks.length||entries.some(r=>r.status!=='done'))throw new Error('Audio engine preparation did not complete');const scene=applied.scenes[ins.segmentIndex];if(!scene||!validPulseAudioMix(ins.payload.mix))throw new Error('Invalid generated audio mix');scene.pulseAudioMix=structuredClone(ins.payload.mix);}
- // Cue-timed motion/layers/transitions (owner 2026-12-23, repo ideas):
- // staggered entrances, story route, foreground depth, varied earned
- // transitions, verify-and-retry gate. VectorForge remains OFF.
- const cueMotion=applyCueMotionLayers(applied.scenes);
- // Content-rich world replaces empty typography (owner verdict
- // 2026-12-23): layered place/subject/props/foreground per caption.
- const rich=applyContentRichLayers(cueMotion.scenes);
- // Editorial cut rhythm (owner verdict 2026-12-23: no emotion, still
- // after entry, 2-3 cuts in 73s): split long scenes into shots every
- // few seconds at caption boundaries, continuous camera/light motion.
- const rhythm=applyPulseCutRhythm(rich.scenes);
- applied.scenes.splice(0,applied.scenes.length,...rhythm.scenes);
- applied.applied.push(`cut-rhythm: ${rhythm.scenes.length} shots, ${rhythm.cuts} cuts, max ${Math.max(...rhythm.scenes.map(s=>s.duration)).toFixed(1)}s, score ${cutRhythmScore(rhythm.scenes)}; gate ${rhythm.issues.length?rhythm.issues.join('; '):'pass'}`);
- applied.applied.push(`content-world: score ${rich.score}; gate ${rich.issues.length?rich.issues.join('; '):'pass'}; layers/scene ${rich.scenes.map(s=>s.elements.filter(e=>!e.hidden&&e.label.startsWith('Content world /')).length).join(',')}`);
- applied.applied.push(repoCapabilitySummary(cueMotion.scenes));
- applied.applied.push(`cue-motion: transitions ${cueMotion.scenes.slice(1).map(s=>s.transition).join('/')}; layers/scene ${cueMotion.scenes.map(s=>s.elements.filter(e=>!e.hidden).length).join(',')}; gate ${cueMotion.issues.length?cueMotion.issues.join('; '):'pass'}${cueMotion.retried?' (retried gentler)':''}`);
+ // Owner restore 2026-12-23 night: "whatever PulseCut was in the
+ // morning, bring that back." The evening forced post-layers
+ // (cue-motion, content-rich world, cut-rhythm with its tuned
+ // 36-cut target) are unwired; PulseCut's original scene building
+ // (compile -> engine decisions) stands as it was. VectorForge
+ // stays OFF per owner instruction. Files kept, nothing deleted.
+ applied.applied.push('pulsecute-restore: original morning scene building, forced evening layers unwired, VectorForge OFF');
  // Foley runs LAST, on the final visible layers (audit 2026-12-23):
  // scoring before applyPulseEngineDecisions put cues on AssetVault
  // layers the illustration pass then hid, and hidden cues never play.
