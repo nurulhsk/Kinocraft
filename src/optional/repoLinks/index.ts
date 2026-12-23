@@ -1,10 +1,10 @@
 /**
  * OPTIONAL repo-link capabilities (owner 2026-12-23, re-added
  * isolated). Only the 16 repos Alisha sent; nothing else.
- * NOT wired into PulseCut scene building or any app path:
- * no file outside src/optional/repoLinks imports this module.
- * Every capability is opt-in (enabled:false) until the owner
- * explicitly turns one on. No local model anywhere. Licence handling:
+ * Wired one by one (owner 2026-12-23) into RepoLinksPanel only,
+ * a non-PulseCut Production Tools tab. PulseCut scene building
+ * never imports this module (test-enforced, diff gate vs 43872c2).
+ * Every capability is opt-in by toggle in that panel. No local model anywhere. Licence handling:
  * MIT/Apache ideas in original code with NOTICE; AGPL /
  * Sustainable Use / custom licences are ideas only.
  */

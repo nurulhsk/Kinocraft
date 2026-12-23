@@ -27,7 +27,7 @@ test('cue plan is pure metadata and never mutates scenes', () => {
   assert.match(repoCapabilitySummary(scenes), /pipeline/);
 });
 
-test('isolation: nothing outside src/optional/repoLinks imports it, no local model', () => {
+test('wiring: only RepoLinksPanel imports it; PulseCut files never do; no local model', () => {
   const root = join(process.cwd(), 'src');
   const walk = (d: string): string[] => readdirSync(d).flatMap(n => {
     const p = join(d, n);
@@ -36,7 +36,11 @@ test('isolation: nothing outside src/optional/repoLinks imports it, no local mod
   for (const f of walk(root)) {
     const src = readFileSync(f, 'utf8');
     assert.doesNotMatch(src, new RegExp('qw'+'en','i'), f);
-    if (!f.includes(join('src', 'optional', 'repoLinks')))
+    const inModule = f.includes(join('src', 'optional', 'repoLinks'));
+    const isPanel = f.endsWith('RepoLinksPanel.tsx');
+    if (!inModule && !isPanel)
       assert.doesNotMatch(src, /optional\/repoLinks|repoCapabilities|cuePlan/, f);
+    if (/PulseCut|pulse[A-Z]|offlineDirector/.test(f))
+      assert.doesNotMatch(src, /repoLinks|RepoLinksPanel/, f);
   }
 });

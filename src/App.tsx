@@ -1337,7 +1337,7 @@ export default function App() {
             onExport={openExport}
             previewProfile={previewProfile}
             onPreviewProfileChange={changePreviewProfile}
-            saveStatus={saveStatus}
+            saveStatus={saveStatus} scenes={activeProject.scenes}
             onRetrySave={saveStatus.startsWith('NOT SAVED') ? retrySave : undefined}
             onLaunch={launchStudio} onEditVector={selectedElement?.vectorForge&&!selectedElement.locked?editVector:undefined}
           />
