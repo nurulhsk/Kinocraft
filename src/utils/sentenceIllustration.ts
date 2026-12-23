@@ -1703,7 +1703,13 @@ export function sentenceIllustrationElements(
     };
     const graphic: VectorGraphic = {
       title: `Sentence illustration / ${family} / ${sub.name}`.slice(0, 100),
-      paths: gradedPaint(sub.paths),
+      // Never crash a build on one out-of-canvas point (birds/storm
+      // scene did): clamp every node into the editable canvas.
+      paths: (styleForScript(captions).visualType ? [...sub.paths] : gradedPaint(sub.paths)).map(p => ({ ...p,
+        width: Number.isFinite(p.width) ? Math.min(Math.max(p.width, 0), 80) : 0,
+        nodes: p.nodes.map(n => ({ ...n, x: Math.min(1000, Math.max(0, n.x)), y: Math.min(1000, Math.max(0, n.y)) })),
+        ...(p.contours ? { contours: p.contours.map(c => c.map(n => ({ ...n, x: Math.min(1000, Math.max(0, n.x)), y: Math.min(1000, Math.max(0, n.y)) }))) } : {}),
+      })),
     };
     // Part oscillation with JOINT PIVOTS (owner 2026-12-23): an arm
     // swings from the shoulder, a leg from the hip, a head nods from

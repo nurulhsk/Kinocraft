@@ -56,7 +56,7 @@ export function hasMeaningfulPulseVisual(scene:Scene,ratio?:AspectRatio):boolean
   if(/\/ abstract-/i.test(e.label))return false; // random abstract motif is not narrative proof
   if(/\/ composed-/i.test(e.label)&&!/\/ (?:Hero|Subject|Sentence details)\b/i.test(e.label))return false;
 
-  if(/\/ (?:Hero|Subject|World focus|Sentence details|Composed|Setting background|Environment detail)\b/i.test(e.label))
+  if(/\/ (?:Hero|Subject|World focus|Sentence details|Word plaque|Composed|Setting background|Environment detail)\b/i.test(e.label))
    return p.length>=2&&!p.every(path=>/^(?:Composed setting landmark|Composed setting opening|Composed setting disc|Place light field|Background)$/i.test(path.name));
   return false;
  });

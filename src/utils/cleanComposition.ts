@@ -191,6 +191,7 @@ export interface SceneStyle {
   palette: { sky: string; far: string; mid: string; ground: string; accent: string; wall: string };
   detail: { accent: string; accentDark: string; ink: string; lineScale: number };
   density: number;
+  visualType?: 'poster-landscape' | 'editorial-spot' | 'papercut';
   /** Hash of the whole script: each video distinct, scenes coherent. */
   scriptSeed: number;
 }
@@ -1114,6 +1115,37 @@ function relationArt(
 function styleTreatment(paths: VectorPath[], style?: SceneStyle): VectorPath[] {
   if (!style) return paths;
   const id = style.id;
+  // Visual TYPE, learned from reference screenshots + vector explainers
+  // (examples only): type changes composition/rendering, not just colour.
+  if (style.visualType === 'editorial-spot') {
+    // Duotone editorial spot on cream: 2 inks + paper, thick ink line,
+    // no gradients/facets — object reads as a designed spot illustration.
+    const ink = style.detail.ink, acc = style.detail.accent;
+    return paths.filter(p => !/facet (light|shade)$/.test(p.name)).map(p => {
+      if (!parse(p.fill)) return { ...p, gradient: undefined, stroke: ink, width: Math.max(p.width, 3) };
+      const l = luminance(p.fill);
+      const fill = l < 0.08 ? ink : l > 0.62 ? '#f6efe0' : mix(acc, '#f6efe0', Math.max(0, (l - 0.25)) * 0.9);
+      return { ...p, fill, gradient: undefined, shadow: undefined, stroke: ink, width: Math.max(p.width, 3.2) };
+    });
+  }
+  if (style.visualType === 'poster-landscape') {
+    // Poster landscape: flat faceted value planes, depth by value,
+    // no outline/gradient stamp (reference mountain/lake posters).
+    return paths.map(p => ({ ...p, gradient: undefined, shadow: undefined,
+      stroke: p.closed ? 'none' : p.stroke, width: p.closed ? 0 : p.width }));
+  }
+  if (style.visualType === 'papercut') {
+    // Papercut: silhouette value steps from the script palette only.
+    const steps = [style.palette.ground, style.palette.mid, style.palette.far, style.palette.sky];
+    return paths.filter(p => !/facet (light|shade)$/.test(p.name)).map(p => {
+      if (!parse(p.fill)) return { ...p, gradient: undefined, stroke: 'none', width: 0 };
+      const l = luminance(p.fill);
+      const fill = /^(background sky|sky|place light field|composed setting disc)$/i.test(p.name) ? style.palette.sky
+        : /accent|sun|moon|window|flame|glow/i.test(p.name) ? style.palette.accent
+        : steps[l < 0.06 ? 0 : l < 0.22 ? 1 : l < 0.5 ? 2 : 3];
+      return { ...p, fill, gradient: undefined, shadow: undefined, stroke: 'none', width: 0 };
+    });
+  }
   return paths.map(p => {
     let q = { ...p };
     if (id === 'folk-earthy' || id === 'warm-home') {
@@ -1590,19 +1622,27 @@ export function cleanComposition(
       ...heroObjectLayers(heroLayer, heroPaths, caption, true),
     ] };
   }
+  const spot = style?.visualType === 'editorial-spot';
+  const poster = style?.visualType === 'poster-landscape';
+  const spotPlace: VectorPath[] = spot && style ? [
+    d.sky('#f3ecdd'),
+    d.ellipse('Spot accent disc', 0.72, 0.3, 0.17, 0.17, mix(style.detail.accent, '#f3ecdd', 0.62)),
+    d.blob('Spot arch', [[0.08,1.02],[0.08,0.42],[0.2,0.24],[0.38,0.18],[0.52,0.3],[0.54,1.02]], mix(style.detail.accent, '#f3ecdd', 0.82)),
+    d.line('Spot ground line', [[0.04,0.88],[0.96,0.88]], style.detail.ink, 0.004),
+  ] : [];
   const out: Layer[] = [
-    L('Place background', capPaths(styleTreatment([
+    L('Place background', spot ? spotPlace : capPaths(styleTreatment([
       ...place.back,
       ...art.back,
     ], style), 130), 'fade', 0),
-    L('Midground context', capPaths([
+    L('Midground context', spot ? [] : capPaths(styleTreatment([
       ...place.mid,
       // Few backgrounds (owner 2026-12-23): foreground framing folds
       // into this one midground instead of a third background layer.
       ...place.front,
       ...(riverbank?[d.blob('Place river beside bank',[[0,.77],[.21,.76],[.35,.79],[.23,.87],[.08,.98],[-.04,1.04]],mix(bg,'#3b8395',.65))]:[]),
       ...(heroBox && placeKind !== 'deepwater' && placeKind !== 'space' ? groundShadow(d, frame, heroBox, bg) : []),
-    ], 120), 'slide-up', 0.1),
+    ], style), 120), 'slide-up', 0.1),
     // Secondary and support are their OWN layers (owner verdict
     // 2026-12-23: one layer per scene, no layer animation) so each
     // enters, drifts and lives independently of place and hero.
@@ -1617,6 +1657,14 @@ export function cleanComposition(
       villageEnv || placeKind === 'tech' || placeKind === 'science'),
   ];
   void frontPaths;
+  if (poster && style && !/deepwater|space|science|tech/.test(placeKind)) {
+    out.push(L('Foreground frame', [
+      ...d.pine('Poster foreground pine left', 0.03, 1.04, 0.52, style.palette.ground, style.palette.mid),
+      ...d.pine('Poster foreground pine right', 0.98, 1.04, 0.44, style.palette.ground, style.palette.mid),
+      ...d.leaf('Poster foreground leaf', 0.1, 0.97, 0.09, style.palette.mid, 1),
+      ...d.leaf('Poster foreground leaf right', 0.9, 0.98, 0.08, style.palette.mid, -1),
+    ], 'slide-up', 0.3));
+  }
   const relationPaths = [...art.front];
   if (intention) {
     relationPaths.push(...intention.paths.filter(p => /slash/i.test(p.name)));
@@ -1626,7 +1674,7 @@ export function cleanComposition(
       ?? `Relation ${rel?.kind ?? intention?.name.replace(/^Intention\s+/i, '') ?? 'visual'}`,
       relationPaths, 'pop', 0.34));
   }
-  return { background: bg, texts: comp.texts, layers: out.filter(l => l.paths.length > 0) };
+  return { background: spot ? '#f3ecdd' : style?.visualType === 'papercut' ? style.palette.sky : bg, texts: comp.texts, layers: out.filter(l => l.paths.length > 0) };
 }
 
 /** Muted test QC (owner core logic): with sound off, the frame must

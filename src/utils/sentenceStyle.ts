@@ -26,8 +26,13 @@ export type StyleId =
   | 'warm-home'        // home / childhood / memory
   | 'ocean-deep';      // underwater / ocean depth journey
 
+export type VisualType = 'poster-landscape' | 'editorial-spot' | 'papercut';
 export interface StyleProfile {
   id: StyleId;
+  /** Composition/rendering TYPE (not just palette): poster = faceted
+   * value planes + foreground occluders, spot = cream duotone editorial
+   * object, papercut = flat silhouette value steps. */
+  visualType: VisualType;
   palette: SettingPalette;
   /** Detail-object tint fed to drawDetail. */
   detail: { accent: string; accentDark: string; ink: string; lineScale: number };
@@ -39,77 +44,77 @@ export interface StyleProfile {
 
 export const STYLES: Record<StyleId, StyleProfile> = {
   'folk-earthy': {
-    id: 'folk-earthy',
+    id: 'folk-earthy', visualType: 'poster-landscape',
     palette: { sky: '#f7e3bc', far: '#d9a05b', mid: '#a9713f', ground: '#6e4a26', accent: '#b8432f', wall: '#f3e2c4' },
     detail: { accent: '#c96f2e', accentDark: '#8a4a1c', ink: '#3a2413', lineScale: 1.25 },
     settings: ['field', 'garden', 'riverbank', 'home-interior', 'market', 'kitchen'],
     density: 0.8,
   },
   'editorial-modern': {
-    id: 'editorial-modern',
+    id: 'editorial-modern', visualType: 'editorial-spot',
     palette: { sky: '#eef1f6', far: '#b9c4d6', mid: '#5b6b82', ground: '#2e3a4a', accent: '#e8a13a', wall: '#f7f8fa' },
     detail: { accent: '#e8a13a', accentDark: '#b87718', ink: '#1d2735', lineScale: 0.9 },
     settings: ['office', 'bank-hall', 'market', 'street', 'home-interior', 'kitchen'],
     density: 0.55,
   },
   'archival-sepia': {
-    id: 'archival-sepia',
+    id: 'archival-sepia', visualType: 'papercut',
     palette: { sky: '#ead9b8', far: '#c8a878', mid: '#96754a', ground: '#5f4626', accent: '#8c3b2e', wall: '#f0e2c6' },
     detail: { accent: '#a8793a', accentDark: '#74521f', ink: '#38260f', lineScale: 1.1 },
     settings: ['library', 'street', 'garden', 'station', 'home-interior', 'field'],
     density: 0.65,
   },
   'cosmic-dark': {
-    id: 'cosmic-dark',
+    id: 'cosmic-dark', visualType: 'poster-landscape',
     palette: { sky: '#141b3d', far: '#2c3a6e', mid: '#46589c', ground: '#1d2748', accent: '#ffd968', wall: '#232c52' },
     detail: { accent: '#ffd968', accentDark: '#d9a83a', ink: '#0e1330', lineScale: 0.85 },
     settings: ['rooftop', 'night-street', 'office', 'library', 'classroom'],
     density: 0.5,
   },
   'natural-green': {
-    id: 'natural-green',
+    id: 'natural-green', visualType: 'poster-landscape',
     palette: { sky: '#cfeadf', far: '#8fc7ae', mid: '#4d9161', ground: '#26563a', accent: '#e8834f', wall: '#eef7ee' },
     detail: { accent: '#e8834f', accentDark: '#b85c2c', ink: '#173d28', lineScale: 1.0 },
     settings: ['field', 'riverbank', 'garden', 'market', 'home-interior'],
     density: 0.75,
   },
   'urban-neon': {
-    id: 'urban-neon',
+    id: 'urban-neon', visualType: 'editorial-spot',
     palette: { sky: '#dfe9f2', far: '#b9cddd', mid: '#7d9db8', ground: '#54748f', accent: '#e07a3f', wall: '#eef4f9' },
     detail: { accent: '#e07a3f', accentDark: '#b85c28', ink: '#26384a', lineScale: 0.9 },
     settings: ['night-street', 'street', 'station', 'office', 'home-interior'],
     density: 0.7,
   },
   'clinical-soft': {
-    id: 'clinical-soft',
+    id: 'clinical-soft', visualType: 'editorial-spot',
     palette: { sky: '#e3f2f2', far: '#a8d4d4', mid: '#5da3a3', ground: '#357070', accent: '#e8836b', wall: '#f4fbfb' },
     detail: { accent: '#e8836b', accentDark: '#bc5a42', ink: '#1d4040', lineScale: 0.85 },
     settings: ['hospital-room', 'home-interior', 'kitchen', 'garden'],
     density: 0.45,
   },
   'stark-warning': {
-    id: 'stark-warning',
+    id: 'stark-warning', visualType: 'papercut',
     palette: { sky: '#e8e2d8', far: '#b8ab96', mid: '#7a6a52', ground: '#40382a', accent: '#c22e2e', wall: '#efe9dc' },
     detail: { accent: '#c22e2e', accentDark: '#8c1c1c', ink: '#241d12', lineScale: 1.3 },
     settings: ['street', 'field', 'home-interior', 'night-street'],
     density: 0.4,
   },
   'minimal-question': {
-    id: 'minimal-question',
+    id: 'minimal-question', visualType: 'editorial-spot',
     palette: { sky: '#f2efe8', far: '#d8d2c2', mid: '#a89e86', ground: '#6b6250', accent: '#3f6b8c', wall: '#faf8f2' },
     detail: { accent: '#3f6b8c', accentDark: '#2a4a63', ink: '#33302a', lineScale: 0.8 },
     settings: ['home-interior', 'garden', 'library', 'rooftop'],
     density: 0.3,
   },
   'ocean-deep': {
-    id: 'ocean-deep',
+    id: 'ocean-deep', visualType: 'poster-landscape',
     palette: { sky: '#0d3d57', far: '#14586f', mid: '#0a3247', ground: '#041a29', accent: '#ffd968', wall: '#0d3d57' },
     detail: { accent: '#ffd968', accentDark: '#d9a83a', ink: '#e8f6ff', lineScale: 0.9 },
     settings: ['riverbank', 'night-street'],
     density: 0.6,
   },
   'warm-home': {
-    id: 'warm-home',
+    id: 'warm-home', visualType: 'papercut',
     palette: { sky: '#fde8d2', far: '#f0bd8e', mid: '#d98e54', ground: '#9c5f30', accent: '#b8432f', wall: '#fdf1de' },
     detail: { accent: '#d98e54', accentDark: '#a86a34', ink: '#40260f', lineScale: 1.05 },
     settings: ['home-interior', 'kitchen', 'garden', 'market'],
