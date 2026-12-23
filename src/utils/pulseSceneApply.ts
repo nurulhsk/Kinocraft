@@ -338,6 +338,19 @@ function applyVectorForge(
       ?? (family.startsWith('typographic-')
         ? undefined
         : localDirection ? localCameraMotion(localDirection.camera) : storyCamera);
+    // Typographic motion graphics (owner verdict 2026-12-23: smoothness
+    // not good): hard colour-flip cuts between full-bleed colour blocks
+    // read as glitches. Bridge typographic scenes with a short smooth
+    // slide-up / wipe inside the incoming scene; manual transition wins,
+    // first scene keeps its own, short scenes keep the cut so narration
+    // reading time is preserved.
+    if (family.startsWith('typographic-') && ins.segmentIndex > 0
+      && scene.transitionSource !== 'manual' && scene.duration >= 1.6) {
+      scene.transition = ins.segmentIndex % 2 === 0 ? 'wipe' : 'slide-up';
+      scene.transitionDuration = 0.45;
+      scene.transitionSource = 'smart';
+      scene.transitionReason = 'Typographic motion graphics: smooth colour-block bridge, no hard flip';
+    }
     if (storyCamera && storyCameraScenes) storyCameraScenes.add(ins.segmentIndex);
     if (localDirection) applied.push(`${tag}: ${directionSource} ${localDirection.intention}/${localDirection.emotion} "${localDirection.subject}" in ${localDirection.setting}, camera ${localDirection.camera}`);
     scene.backgroundType = 'solid';

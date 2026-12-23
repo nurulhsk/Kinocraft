@@ -237,3 +237,77 @@ test('timeline handles invalid timestamps and exact boundaries consistently',()=
  assert.equal(index.at(7.5)?.sceneIndex,2);
  assert.equal(index.at(10)?.localTime,2.5);
 });
+
+test('ease-out is monotonic expo-style with exact endpoints and small continuous 60fps steps', () => {
+  assert.equal(evaluateEasing('ease-out', 0), 0);
+  assert.equal(evaluateEasing('ease-out', 1), 1);
+  assert.equal(evaluateEasing('ease-out', -0.5), 0);
+  assert.equal(evaluateEasing('ease-out', 1.5), 1);
+  // Fast start, long gentle settle: most travel early, almost none at the end.
+  assert.ok(evaluateEasing('ease-out', 0.25) > 0.6);
+  assert.ok(evaluateEasing('ease-out', 1) - evaluateEasing('ease-out', 0.9) < 0.03);
+  const frames = 33; // 0.55s entrance at 60fps
+  let prev = 0;
+  let prevStep = Infinity;
+  for (let f = 1; f <= frames; f++) {
+    const y = evaluateEasing('ease-out', f / frames);
+    const step = y - prev;
+    assert.ok(y >= prev, 'ease-out must be monotonic');
+    assert.ok(step < 0.13, `per-frame step ${step} too large`);
+    assert.ok(step <= prevStep + 1e-9, 'steps must shrink smoothly (decelerate, no kink)');
+    prev = y;
+    prevStep = step;
+  }
+  assert.equal(prev, 1);
+});
+
+test('spring overshoot is a soft ~5% settle, not a cartoon bounce', () => {
+  assert.equal(evaluateEasing('spring', 0), 0);
+  assert.equal(evaluateEasing('spring', 1), 1);
+  const peak = Math.max(...sampleEasingCurve('spring', 400).map((p) => p.y));
+  assert.ok(peak > 1.04 && peak < 1.065, `spring peak ${peak} outside 4-6.5% overshoot`);
+  assert.ok(Math.abs(evaluateEasing('spring', 0.95) - 1) < 0.01, 'spring should be settled by 95%');
+  const frames = 33;
+  let prev = 0;
+  for (let f = 1; f <= frames; f++) {
+    const y = evaluateEasing('spring', f / frames);
+    assert.ok(Math.abs(y - prev) < 0.13, 'spring per-frame step too large at 60fps');
+    prev = y;
+  }
+});
+
+test('entrances are refined: pop starts near 0.86, slides travel less, alpha has no cap kink', () => {
+  const pop = { animation: 'pop' as const, delay: 0, animDuration: 0.55, opacity: 1 };
+  assert.equal(computeElementAnimationState({ ...pop, delay: 0.5 }, 0, 4).scale, 0.86);
+  let prev = computeElementAnimationState(pop, 0, 4);
+  let peakScale = 0;
+  for (let f = 1; f <= 33; f++) {
+    const state = computeElementAnimationState(pop, f / 60, 4);
+    assert.ok(Math.abs(state.opacity - prev.opacity) < 0.13, 'pop opacity step too large');
+    assert.ok(Math.abs(state.scale - prev.scale) < 0.025, 'pop scale step too large');
+    peakScale = Math.max(peakScale, state.scale);
+    prev = state;
+  }
+  assert.ok(peakScale > 1 && peakScale < 1.02, `pop peak scale ${peakScale} should barely overshoot`);
+  assert.equal(prev.opacity, 1);
+  assert.equal(prev.scale, 1);
+
+  const slideStart = computeElementAnimationState(
+    { animation: 'slide-up', delay: 0, animDuration: 0.55, opacity: 1 }, 1 / 60, 4);
+  assert.ok(slideStart.translateY > 0 && slideStart.translateY <= 18, 'slide-up travel refined to <=18px');
+  const blurStart = computeElementAnimationState(
+    { animation: 'blur-in', delay: 0.5, opacity: 1 }, 0, 4);
+  assert.equal(blurStart.blurPx, 6);
+});
+
+test('exit accelerates away instead of replaying the entrance curve', () => {
+  const el = { animation: 'none' as const, delay: 0, opacity: 1, exitAnimation: 'slide-down-out' as const };
+  const at = (t: number) => computeElementAnimationState(el, t, 4);
+  // Exit window is the final 0.45s: sample its three thirds.
+  const y0 = at(3.55).translateY, y1 = at(3.7).translateY, y2 = at(3.85).translateY, y3 = at(4).translateY;
+  assert.ok(y1 - y0 < y2 - y1 && y2 - y1 < y3 - y2, 'exit movement must accelerate');
+  assert.ok(y3 - y2 > 3 * (y1 - y0), 'exit should gather speed as it leaves');
+  const o0 = at(3.55).opacity, o1 = at(3.7).opacity, o2 = at(3.85).opacity, o3 = at(4).opacity;
+  assert.ok(o0 - o1 < o1 - o2 && o1 - o2 < o2 - o3, 'exit fade must accelerate');
+  assert.equal(o3, 0);
+});
