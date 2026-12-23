@@ -167,9 +167,16 @@ export class D {
       this.blob(`${name} ivory rim`, body(-u(0.002), -v(0.006), 1.008), rim, 'none', 0, 1.45),
       this.blob(name, body(0, 0, 1), fill, 'none', 0, 1.45),
     ];
-    // One clean mass only: no inner lobe blob, no shade band line
-    // across the cloud — layering comes from overlapping masses.
-    void shade;
+    // Underside shade: scalloped strip sharing the base curve, so the
+    // mass has a designed light/shade turn without inner ovals.
+    if (shade && shade !== fill) {
+      const base: Pt[] = outline.filter(([, y]) => y > 0.02)
+        .map(([x, y]) => [cx + u(x * 0.98), cy + v(y * 0.8)] as Pt)
+        .sort((a, b) => a[0] - b[0]);
+      const inner: Pt[] = base.slice().reverse()
+        .map(([x, y], i) => [x, y - v(0.01 + (i % 2) * 0.005)] as Pt);
+      out.push({ ...this.blob(`${name} underside shade`, [...base, ...inner], shade, 'none', 0, 1.2), appearance: { opacity: 0.5 } });
+    }
     return out;
   }
   /** Layered mountain ridge: rounded overlapping peaks and saddles on
@@ -180,7 +187,7 @@ export class D {
     peaks.forEach(([x, y], i) => {
       const prev = peaks[i - 1];
       if (prev) pts.push([(prev[0] + x) / 2, Math.max(prev[1], y) + 0.028]); // saddle
-      pts.push([x - 0.11, y + 0.075], [x - 0.045, y + 0.016], [x, y], [x + 0.05, y + 0.018], [x + 0.115, y + 0.08]);
+      pts.push([x - 0.085, y + 0.06], [x - 0.032, y + 0.012], [x, y], [x + 0.038, y + 0.014], [x + 0.09, y + 0.065]);
     });
     pts.push([1.05, baseY - 0.06], [1.05, baseY + 0.05], [-0.05, baseY + 0.05]);
     const out = [this.blob(name, pts, fill, 'none', 0, 0.9)];
@@ -191,7 +198,7 @@ export class D {
         [peak[0] + 0.006, peak[1] + 0.008], [peak[0] + 0.05, peak[1] + 0.018],
         [peak[0] + 0.1, peak[1] + 0.07], [peak[0] + 0.105, peak[1] + (baseY - peak[1]) * 0.34],
         [peak[0] + 0.06, peak[1] + (baseY - peak[1]) * 0.32], [peak[0] + 0.032, peak[1] + (baseY - peak[1]) * 0.16],
-      ], shade, 'none', 0, 0.8), appearance: { opacity: 0.45 } });
+      ], shade, 'none', 0, 0.8), appearance: { opacity: 0.34 } });
     });
     return out;
   }
@@ -207,10 +214,10 @@ export class D {
    * asymmetric deterministic variation + lit facet sweeps. One
    * silhouette path (editable points), not stacked triangles. */
   pine(name: string, cx: number, baseY: number, h: number, dark: string, light: string): VectorPath[] {
-    const w = (h * 0.205 * this.H) / this.W;
+    const w = (h * 0.168 * this.H) / this.W;
     const seed = Math.abs(Math.sin(cx * 127.1 + baseY * 311.7)) * 100;
     const rnd = (i: number) => { const x = Math.sin(seed + i * 12.9898) * 43758.5453; return x - Math.floor(x); };
-    const tiers = 9;
+    const tiers = 11;
     const right: Pt[] = [[cx, baseY - h]];
     for (let i = 1; i <= tiers; i++) {
       const t = i / tiers;
@@ -238,8 +245,8 @@ export class D {
       this.taper(`${name} stem`, [[cx, baseY], [cx + w * 0.02, baseY - h * 0.16]], [0.026 * h, 0.014 * h], '#3a2c28'),
       // Smoothed drooping tiers: a designed evergreen silhouette,
       // not a sawtooth Christmas-tree stamp.
-      this.blob(`${name} silhouette`, silhouette, dark, 'none', 0, 0.6),
-      { ...this.blob(`${name} lit side`, lit, light, 'none', 0, 0.6), appearance: { opacity: 0.32 } },
+      this.blob(`${name} silhouette`, silhouette, dark, 'none', 0, 0.85),
+      { ...this.blob(`${name} lit side`, lit, light, 'none', 0, 0.6), appearance: { opacity: 0.18 } },
     ];
     return out;
   }
@@ -248,7 +255,7 @@ export class D {
   reedClump(name: string, cx: number, baseY: number, h: number, color: string, dark: string, seed = 1, blades = 22): VectorPath[] {
     const out: VectorPath[] = [];
     const rnd = (i: number) => { const x = Math.sin(seed * 91.7 + i * 12.9898) * 43758.5453; return x - Math.floor(x); };
-    const spread = (h * 0.25 * this.H) / this.W;
+    const spread = (h * 0.19 * this.H) / this.W;
 
     for (let i = 0; i < blades; i++) {
       const t = blades === 1 ? 0.5 : i / (blades - 1);
@@ -261,12 +268,12 @@ export class D {
       out.push(this.taper(`${name} blade ${i + 1}`,
         [[bx, baseY], [midX + sway * 0.3, baseY - bh * 0.38],
          [midX + sway, baseY - bh * 0.72], [tipX + sway, baseY - bh]],
-        [0.009 * h + 0.0007, 0.006 * h + 0.0005, 0.0026 * h + 0.0003, 0.0006], i % 3 === 0 ? dark : color));
+        [0.005 * h + 0.0004, 0.0034 * h + 0.0003, 0.0015 * h + 0.0002, 0.0004], i % 3 === 0 ? dark : color));
       // Scatter-brush style secondary blade: shorter, offset, varied.
       if (i % 3 === 0) out.push(this.taper(`${name} scatter blade ${i + 1}`,
         [[bx + spread * 0.06, baseY], [midX + sway * 0.6 + spread * 0.05, baseY - bh * 0.34],
          [tipX + sway * 0.8, baseY - bh * (0.55 + rnd(i + 130) * 0.25)]],
-        [0.007 * h + 0.0006, 0.004 * h + 0.0004, 0.0006], i % 2 ? color : dark));
+        [0.004 * h + 0.0004, 0.0024 * h + 0.0002, 0.0004], i % 2 ? color : dark));
       // No seed-tip spikes: grass reads as grass, not flames.
     }
     return out;
@@ -279,15 +286,15 @@ export class D {
     for (let i = 0; i < rows; i++) {
       const t = i / Math.max(1, rows - 1);
       const ry = y + t * 0.13;
-      const rw = w * (0.28 + t * 0.62) * (0.65 + rnd(i) * 0.5);
+      const rw = w * (0.2 + t * 0.44) * (0.55 + rnd(i) * 0.45);
       const off = (rnd(i + 30) - 0.5) * w * 0.55;
-      const segs = 1 + (i % 2);
+      const segs = 2 + (i % 2);
       for (let j = 0; j < segs; j++) {
         const a = cx + off - rw + (2 * rw * j) / segs + rw * 0.06;
         const b = cx + off - rw + (2 * rw * (j + 1)) / segs - rw * (0.1 + rnd(i * 7 + j) * 0.14);
-        if (b > a) out.push(this.taper(`${name} streak ${i + 1}.${j + 1}`,
+        if (b > a) out.push({ ...this.taper(`${name} streak ${i + 1}.${j + 1}`,
           [[a, ry], [(a + b) / 2, ry], [b, ry]],
-          [0.0006, 0.0062 - t * 0.0022, 0.0006], color));
+          [0.0004, 0.0042 - t * 0.0014, 0.0004], color), appearance: { opacity: 0.72 } });
       }
     }
     return out;

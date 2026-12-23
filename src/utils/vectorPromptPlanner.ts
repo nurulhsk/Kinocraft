@@ -1762,6 +1762,10 @@ export function critiqueVectorScene(graphic:{paths:VectorPath[]}):{score:number;
  if(warmCool.length>5){const warm=warmCool.filter(v=>v>0).length/warmCool.length;
   if(warm>0.92||warm<0.08){score-=10;issues.push('no warm/cool balance');}}
  if(graphic.paths.length>80&&!graphic.paths.some(p=>/texture|sparkle|foliage dab/i.test(p.name))){score-=12;issues.push('flat masses: no surface detail');}
+ const banks=bbox(/bank (slope|right|left)$/i);
+ if(banks.some(b=>lum(graphic.paths.find(p=>/bank (slope|right|left)$/i.test(p.name))?.fill??'#ffffff')<0.22&&(b.y1-b.y0)>260)){score-=12;issues.push('foreground bank dark slab dominates');}
+ const reeds=bbox(/reeds (left|right) blade/i);
+ if(reeds.length&&Math.max(...reeds.map(r=>r.y1-r.y0))>300){score-=10;issues.push('foreground reeds flame-tall');}
  return {score,issues};
 }
 function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=0):VectorDrawingDirection|null{
@@ -1818,12 +1822,12 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
    if(entry.subject==='bridge')
     return /railing/i.test(path.name)?flat('#d8e2e2'):flat('#22344d');
    if(entry.subject==='house'){
-    if(/roof/i.test(path.name)&&/crimson|red/i.test(prompt))return flat(/shade|tiles/i.test(path.name)?['#8e2434','#7d1f30','#9c2a3a'][tone]!:['#b03040','#a62b3c','#ba3a48'][tone]!);
-    if(/wall|plinth/i.test(path.name)&&/slate/i.test(prompt))return flat(/plinth/i.test(path.name)?'#35465c':['#46586e','#3e5064','#52667a'][tone]!);
+    if(/roof/i.test(path.name)&&/crimson|red/i.test(prompt))return flat(/shade|tiles/i.test(path.name)?['#8e2434','#7d1f30','#9c2a3a'][tone]!:['#a83a44','#9c333f','#b2434e'][tone]!);
+    if(/wall|plinth/i.test(path.name)&&/slate/i.test(prompt))return flat(/plinth/i.test(path.name)?'#35465c':['#55687a','#4c5e70','#617487'][tone]!);
     if(/knob/i.test(path.name))return flat('#e8bd62');
     if(/(window|door).*glass|door \/ window/i.test(path.name)&&/golden|amber|glowing/i.test(prompt))return flat('#f7c948');
     if(/window|door/i.test(path.name))return flat('#2c3a4e');
-    if(/bush/i.test(path.name))return flat('#2f5d5a');
+    if(/bush/i.test(path.name))return flat('#3a6e68');
     if(/chimney/i.test(path.name))return flat('#35465c');
    }
    return path;
@@ -1873,9 +1877,9 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
   const clouds:VectorPath[]=[
    // Value-stepped masses: back darkest, front lightest, so the
    // overlapping scallops read as separate poster layers.
-   ...d.cumulus('Staged sky / Cumulus back',0.60,0.275,0.72,turq?'#4f969c':shade,'#f7f0dc',turq?'#3f7f88':shade),
-   ...d.cumulus('Staged sky / Cumulus main',0.79+seed*0.02,0.295-seed*0.012,1.08-seed*0.05,fill,'#f7f0dc',shade),
-   ...d.cumulus('Staged sky / Cumulus front',0.92,0.36,0.56,turq?'#95d2cb':fill,'#f7f0dc',fill),
+   ...d.cumulus('Staged sky / Cumulus back',0.585,0.255,0.66,turq?'#4f969c':shade,'#f7f0dc',turq?'#3f7f88':shade),
+   ...d.cumulus('Staged sky / Cumulus main',0.80+seed*0.02,0.29-seed*0.012,1.02-seed*0.05,fill,'#f7f0dc',shade),
+   ...d.cumulus('Staged sky / Cumulus front',0.925,0.365,0.5,turq?'#95d2cb':fill,'#f7f0dc',turq?'#7fc4c0':shade),
   ];
   add(clouds,'stage-cloud','cloud (sky)'); // ivory rim+crescents kept: lit edge, not flat blob
  }
@@ -1884,7 +1888,7 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
   if(e.subject==='mountain'&&/mountains|silhouettes|overlapping|depth|ranges/i.test(prompt)){
    // Layered rounded ridges (atmospheric depth), not sharp triangles.
    const teal=/teal|dusty blue|silhouette/i.test(prompt);
-   const tones=teal?[['#9dbec0','#7ea6ab'],['#6d97a3','#4a6d84'],['#587d8c','#3d6274']]
+   const tones=teal?[['#a9c6c4','#86acae'],['#6d97a3','#4a6d84'],['#4d7282','#37586a']]
     :[['#a8b8c8','#8a9db2'],['#7d94ac','#5d748c'],['#5d748c','#43586c']];
    const ridgeBack=d.ridge('Staged far / Ridge back',[[0.08,0.5],[0.3,0.42],[0.52,0.5],[0.78,0.44]],0.69,tones[0]![0]!,tones[0]![1]!);
    const ridgeMid=d.ridge('Staged far / Ridge mid',[[0.22,0.55],[0.46,0.46-seed*0.02],[0.68,0.4+seed*0.015],[0.92,0.52]],0.7,tones[1]![0]!,tones[1]![1]!);
@@ -1912,8 +1916,8 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
  // Pine forest behind the mid subjects.
  if(/pine|evergreen/i.test(prompt)){
   const forest:VectorPath[]=[];
-  [[0.03,0.74,0.34],[0.08,0.74,0.27],[0.125,0.73,0.21],[0.775,0.70,0.30],[0.835,0.71,0.42],[0.895,0.71,0.48],[0.95,0.72,0.40],[0.99,0.73,0.46]].forEach(([x,y,h],i)=>
-   forest.push(...d.pine('Staged mid / Pine forest '+(i+1),x!+seed*0.008*(i%2?1:-1),y!,h!*(1+seed*0.05*(i%2?1:-1)),'#223f5c','#3f6484')));
+  [[0.035,0.74,0.30],[0.085,0.74,0.24],[0.13,0.73,0.19],[0.77,0.70,0.26],[0.83,0.71,0.36],[0.89,0.71,0.41],[0.945,0.72,0.34],[0.99,0.73,0.39]].forEach(([x,y,h],i)=>
+   forest.push(...d.pine('Staged mid / Pine forest '+(i+1),x!+seed*0.008*(i%2?1:-1),y!,h!*(1+seed*0.05*(i%2?1:-1)),['#2e5268','#274a61','#335a6e'][i%3]!,'#5d87a0')));
   add(forest,'stage-forest','pine forest (mid)');
  }
  // Mid: bridge, then house cluster (plural/cluster/village), then rest.
@@ -1927,17 +1931,17 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
    // on into the house bank — the deck lands, never ends in air.
    // Stone end-pier under the deck end, tapering into the water and
    // merging toward the far bank — support, not a floating boulder.
-   d.poly('Staged mid / Bridge abutment right',[[deckRight-0.009,deckY-0.022],[deckRight+0.009,deckY-0.022],[deckRight+0.011,deckY+0.34],[deckRight-0.007,deckY+0.34]],'#35465c'),
-   d.poly('Staged mid / Bridge abutment facet',[[deckRight+0.001,deckY+0.03],[deckRight+0.009,deckY+0.03],[deckRight+0.011,deckY+0.33],[deckRight+0.003,deckY+0.33]],'#46586e')],
+   d.poly('Staged mid / Bridge abutment right',[[deckRight-0.007,deckY-0.02],[deckRight+0.007,deckY-0.02],[deckRight+0.012,deckY+0.2],[deckRight+0.02,deckY+0.3],[deckRight-0.014,deckY+0.3],[deckRight-0.009,deckY+0.18]],'#46586e'),
+   d.blob('Staged mid / Bridge abutment facet',[[deckRight-0.02,deckY+0.26],[deckRight+0.015,deckY+0.24],[deckRight+0.045,deckY+0.3],[deckRight+0.02,deckY+0.34],[deckRight-0.025,deckY+0.32]],'#576d7e','none',0,0.6)],
    'stage-bridge-abutments','bridge abutments (mid)');
   placeSubject(e,e.slot,'stage-bridge-'+i,'Staged mid: ');
  });
  ordered.filter(e=>e.depth==='mid'&&e.subject!=='bridge'&&!(e.subject==='tree'&&/pine|evergreen/i.test(prompt))).forEach((e,i)=>{
   if((e.subject==='house'||e.subject==='hut')&&/cottages|houses|cluster|village|homes/i.test(prompt)){
    const grounded=has('river')||has('wave');
-   if(grounded)add([d.blob('Staged mid / House bank slope',[[0.6,0.92],[0.66,0.75],[0.76,0.675],[0.88,0.665],[1,0.68],[1,1],[0.7,1],[0.62,0.97]],'#3d5468','none',0,0.45),
-    d.blob('Staged mid / House bank facet',[[0.66,0.78],[0.77,0.72],[0.89,0.73],[0.92,0.79],[0.8,0.83],[0.69,0.82]],'#4c677a','none',0,0.7)],'stage-house-bank','house bank (mid)');
-   const s=grounded?{left:685,top:498,right:930,bottom:678}:e.slot,w=s.right-s.left,h=s.bottom-s.top;
+   if(grounded)add([d.blob('Staged mid / House bank slope',[[0.62,0.94],[0.68,0.78],[0.78,0.695],[0.89,0.685],[1,0.7],[1,1],[0.72,1],[0.64,0.97]],'#4a6172','none',0,0.45),
+    d.blob('Staged mid / House bank facet',[[0.7,0.82],[0.8,0.76],[0.9,0.77],[0.92,0.83],[0.81,0.87],[0.72,0.86]],'#5a7282','none',0,0.7)],'stage-house-bank','house bank (mid)');
+   const s=grounded?{left:695,top:505,right:930,bottom:675}:e.slot,w=s.right-s.left,h=s.bottom-s.top;
    const at=(fx:number,fy:number,fw:number,fh:number):Slot=>({left:s.left+fx*w,top:s.top+fy*h,right:s.left+(fx+fw)*w,bottom:s.top+(fy+fh)*h});
    placeSubject(e,at(0.42,0.02,0.60,0.56),'stage-house-back','Staged mid: House cluster back ',0);
    placeSubject(e,at(0.18,0.22,0.62,0.66),'stage-house-mid','Staged mid: House cluster mid ',1);
@@ -1952,29 +1956,29 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
  if(/rock|bank|foreground|vegetation/i.test(prompt)){
   // Irregular rocky bank: jagged crest grounding the mid subjects,
   // facet planes and scrub patches instead of one flat slab.
-  fore.push(d.blob('Staged foreground / Rocky bank right',[[0.6,0.99],[0.68,0.94],[0.76,0.95],[0.84,0.91],[0.92,0.92],[1,0.9],[1,1],[0.7,1]],'#33465e','none',0,0.9));
-  fore.push(d.blob('Staged foreground / Bank rock facet right 1',[[0.7,0.83],[0.76,0.74],[0.84,0.78],[0.8,0.88],[0.72,0.9]],'#3a4c63','none',0,0.6));
-  fore.push(d.blob('Staged foreground / Bank rock facet right 2',[[0.86,0.82],[0.9,0.76],[0.97,0.79],[0.95,0.88],[0.88,0.88]],'#41546a','none',0,0.6));
-  fore.push(d.blob('Staged foreground / Bank rock facet right 3',[[0.62,0.92],[0.7,0.86],[0.76,0.92],[0.7,0.98],[0.63,0.97]],'#35465c','none',0,0.35));
-  fore.push(d.blob('Staged foreground / Bank vegetation right',[[0.7,0.92],[0.8,0.88],[0.9,0.89],[1,0.88],[0.95,0.92],[0.82,0.93],[0.74,0.94]],'#2f5d5a'));
-  fore.push(d.blob('Staged foreground / Rocky bank left',[[0,0.88],[0.08,0.84],[0.15,0.86],[0.22,0.85],[0.3,0.9],[0.34,0.96],[0.2,1],[0,1]],'#33465e','none',0,0.8));
-  fore.push(d.blob('Staged foreground / Bank rock facet left',[[0.08,0.82],[0.15,0.8],[0.2,0.88],[0.12,0.93],[0.05,0.9]],'#3d4f6e','none',0,0.35));
+  fore.push(d.blob('Staged foreground / Rocky bank right',[[0.6,0.99],[0.68,0.94],[0.76,0.95],[0.84,0.91],[0.92,0.92],[1,0.9],[1,1],[0.7,1]],'#42586c','none',0,0.9));
+  fore.push(d.blob('Staged foreground / Bank rock facet right 1',[[0.72,0.86],[0.77,0.79],[0.83,0.82],[0.8,0.9],[0.73,0.91]],'#4c6174','none',0,0.6));
+  fore.push(d.blob('Staged foreground / Bank rock facet right 2',[[0.87,0.85],[0.91,0.8],[0.96,0.83],[0.94,0.9],[0.88,0.9]],'#546a7c','none',0,0.6));
+  fore.push(d.blob('Staged foreground / Bank rock facet right 3',[[0.64,0.94],[0.7,0.9],[0.75,0.94],[0.7,0.98],[0.65,0.97]],'#475c6e','none',0,0.35));
+  fore.push(d.blob('Staged foreground / Bank vegetation right',[[0.7,0.92],[0.8,0.88],[0.9,0.89],[1,0.88],[0.95,0.92],[0.82,0.93],[0.74,0.94]],'#3a6e68'));
+  fore.push(d.blob('Staged foreground / Rocky bank left',[[0,0.88],[0.08,0.84],[0.15,0.86],[0.22,0.85],[0.3,0.9],[0.34,0.96],[0.2,1],[0,1]],'#42586c','none',0,0.8));
+  fore.push(d.blob('Staged foreground / Bank rock facet left',[[0.08,0.82],[0.15,0.8],[0.2,0.88],[0.12,0.93],[0.05,0.9]],'#4c6174','none',0,0.35));
   // Scatter Brush stones along the bank crest + Live Corners facets.
-  fore.push(d.blob('Staged foreground / Bank vegetation left',[[0,0.86],[0.1,0.81],[0.2,0.85],[0.26,0.9],[0.14,0.95],[0,0.94]],'#2f5d5a'));
+  fore.push(d.blob('Staged foreground / Bank vegetation left',[[0,0.86],[0.1,0.81],[0.2,0.85],[0.26,0.9],[0.14,0.95],[0,0.94]],'#3a6e68'));
  }
  if(/coral|wild grasses|shrubs|grasses/i.test(prompt)){
-  [[0.62,0.86],[0.7,0.82],[0.78,0.8],[0.86,0.8],[0.94,0.84],[0.14,0.88],[0.22,0.92],[0.66,0.92],[0.9,0.92]].forEach(([x,y],i)=>
-   fore.push(...d.reedClump('Staged foreground / Coral tuft '+(i+1),x!,y!,0.085,'#d94f52','#9e2f45',i+3,13)));
+  [[0.7,0.86],[0.8,0.84],[0.9,0.86],[0.15,0.9],[0.23,0.94]].forEach(([x,y],i)=>
+   fore.push(...d.reedClump('Staged foreground / Coral tuft '+(i+1),x!,y!,0.065,'#c65a58','#9e4450',i+3,11)));
  }
  if(/reed|wild grasses|grasses/i.test(prompt)){
-  fore.push(...d.reedClump('Staged foreground / Reeds left',0.035,1.02,0.27-seed*0.01,'#e86a5a','#b03040',3+seed,21));
-  fore.push(...d.reedClump('Staged foreground / Reeds right',0.955,1.02,0.29-seed*0.012,'#e86a5a','#b03040',7+seed,22));
+  fore.push(...d.reedClump('Staged foreground / Reeds left',0.035,1.02,0.21-seed*0.01,'#d4715f','#a84a50',3+seed,17));
+  fore.push(...d.reedClump('Staged foreground / Reeds right',0.955,1.02,0.23-seed*0.012,'#d4715f','#a84a50',7+seed,18));
  }
  // Reflections are drawn in the water layer above, never in the
  // foreground layer: land/banks drawn later cover any ripple that
  // would otherwise sit on land.
  if(/pine|evergreen/i.test(prompt)){
-  fore.push(...d.pine('Staged foreground / Pine right framing',1.05,0.78,0.32,'#263f59','#4a6d8f'));
+  fore.push(...d.pine('Staged foreground / Pine right framing',1.06,0.78,0.27,'#2e5268','#5d87a0'));
  }
  // Surface detail density (general): large flat masses get quiet
  // texture marks in their own tone family — cloud inner lobes, ridge
@@ -1988,7 +1992,7 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
  if(/halo|ring around/i.test(prompt)&&has('sun'))
   tex.push({...d.ellipse('Staged sky / Sun halo ring',0.262,0.285,0.115,0.172,'none','#f9e3b8',0.012)});
  if(/branches|framing|foreground/i.test(prompt)){
-  tex.push(...d.pine('Staged foreground / Framing pine top right',1.08,0.30,0.30,'#263f59','#4a6d8f'));
+  tex.push(...d.pine('Staged foreground / Framing pine top right',1.09,0.30,0.25,'#2e5268','#5d87a0'));
  }
  if(/birds/i.test(prompt))
   [[0.42,0.2],[0.48,0.17],[0.54,0.22]].forEach(([x,y],i)=>
