@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Scene } from '../types/studio';
 import {
   AGENT_ROLES, CAMERA_PRESETS, OPTIONAL_GPU_ADAPTER, OPTIONAL_VIDEO_MODEL_ADAPTER,
@@ -10,15 +10,34 @@ import {
 
 /**
  * Repo-link tools (owner 2026-12-23): the 16 repos Alisha sent,
- * wired one by one into this non-PulseCut panel. Read-only over
- * the current scenes: it never mutates scenes and never touches
- * PulseCut scene building. Each tool is opt-in by toggle.
+ * wired one by one into this non-PulseCut panel. Plans read the
+ * current scenes; Apply/Fix hand new scenes to the editor's normal
+ * undoable update. PulseCut scene building is never touched.
+ * Each tool is opt-in by toggle, and the owner's toggle choices
+ * are remembered on this device between visits.
  */
+const TOGGLE_KEY = 'kinocraft.repoTools.on.v1';
+function loadToggles(): Record<string, boolean> {
+  try {
+    const raw = localStorage.getItem(TOGGLE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    const known = new Set(REPO_LINK_CAPABILITIES.map(c => c.repo));
+    return Object.fromEntries(
+      Object.entries(parsed).filter(([repo, v]) => known.has(repo) && v === true),
+    ) as Record<string, boolean>;
+  } catch {
+    return {};
+  }
+}
 export function RepoLinksPanel({ scenes, onApplyScenes }: {
   scenes: Scene[];
   onApplyScenes?: (scenes: Scene[]) => void;
 }) {
-  const [on, setOn] = useState<Record<string, boolean>>({});
+  const [on, setOn] = useState<Record<string, boolean>>(loadToggles);
+  useEffect(() => {
+    try { localStorage.setItem(TOGGLE_KEY, JSON.stringify(on)); } catch { /* storage unavailable */ }
+  }, [on]);
   const [approved, setApproved] = useState(false);
   const [applied, setApplied] = useState(false);
   const [gate, setGate] = useState('');
