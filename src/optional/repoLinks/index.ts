@@ -1,9 +1,13 @@
 /**
  * OPTIONAL repo-link capabilities (owner 2026-12-23, re-added
- * isolated). Only the 16 repos Alisha sent; nothing else.
- * Wired one by one (owner 2026-12-23) into RepoLinksPanel only,
- * a non-PulseCut Production Tools tab. PulseCut scene building
- * never imports this module (test-enforced, diff gate vs 43872c2).
+ * isolated). 14 of the repos Alisha sent; Duix-Avatar and CogVideo were
+ * removed by her (2026-12-23) because their heavy-GPU models do
+ * not work on her computer — no need to add them.
+ * Wired one by one (owner 2026-12-23) into RepoLinksPanel, and
+ * integrated with PulseCut + the other scene engines through
+ * pulseBridge at the editor's scene-intake: PulseCut's previous
+ * logic is unchanged and its files never import this module
+ * (test-enforced); the bridge only fills gaps in finished scenes.
  * No ON/OFF: every tool is direct in that panel (owner 2026-12-23). No local model anywhere. Licence handling:
  * MIT/Apache ideas in original code with NOTICE; AGPL /
  * Sustainable Use / custom licences are ideas only.
@@ -13,6 +17,7 @@ export * from './cuePlan';
 export * from './combinedPlan';
 export * from './applyPlan';
 export * from './qualityGate';
+export * from './pulseBridge';
 export interface RepoLinkCapability {
   repo: string; url: string; licence: string;
   capability: string; where: string; enabled: false;
@@ -29,9 +34,7 @@ export const REPO_LINK_CAPABILITIES: RepoLinkCapability[] = [
   { repo: 'ATH-MaaS/Pixelle-Video', url: 'https://github.com/ATH-MaaS/Pixelle-Video', licence: 'Apache-2.0', capability: 'topic template + provider slot (never required)', where: 'repoCapabilities.templateForTopic', enabled: false },
   { repo: 'HBAI-Ltd/Toonflow-app', url: 'https://github.com/HBAI-Ltd/Toonflow-app', licence: 'MIT (post-v1.1.8)', capability: 'storyboard cards + consistency bible', where: 'repoCapabilities.consistencyBible', enabled: false },
   { repo: 'nexu-io/openmotion', url: 'https://github.com/nexu-io/openmotion', licence: 'Apache-2.0', capability: 'Motion.md deterministic remake spec', where: 'repoCapabilities.motionSpecMarkdown', enabled: false },
-  { repo: 'duixcom/Duix-Avatar', url: 'https://github.com/duixcom/Duix-Avatar', licence: 'custom (ideas only, heavy GPU)', capability: 'talking-avatar optional adapter slot, OFF', where: 'repoCapabilities.OPTIONAL_GPU_ADAPTER', enabled: false },
   { repo: 'krillinai/OpenCreator', url: 'https://github.com/krillinai/OpenCreator', licence: 'Apache-2.0', capability: 'translation/dubbing template + glossary memory', where: 'repoCapabilities.translationMemory', enabled: false },
   { repo: 'HKUDS/ViMax', url: 'https://github.com/HKUDS/ViMax', licence: 'MIT', capability: 'storyboard shot list (wide/medium/close, camera)', where: 'repoCapabilities.storyboardShots', enabled: false },
-  { repo: 'zai-org/CogVideo', url: 'https://github.com/zai-org/CogVideo', licence: 'Apache-2.0 (2B, heavy GPU)', capability: 'text/image-to-video optional adapter slot, OFF', where: 'repoCapabilities.OPTIONAL_VIDEO_MODEL_ADAPTER', enabled: false },
   { repo: 'mutonby/openshorts', url: 'https://github.com/mutonby/openshorts', licence: 'MIT core (cloud excluded)', capability: 'shorts clip/reframe/caption plan + hook scores', where: 'repoCapabilities.shortsPlan/hookScores', enabled: false },
 ];

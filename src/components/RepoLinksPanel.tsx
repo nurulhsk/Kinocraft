@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { Scene } from '../types/studio';
 import {
-  AGENT_ROLES, CAMERA_PRESETS, OPTIONAL_GPU_ADAPTER, OPTIONAL_VIDEO_MODEL_ADAPTER,
+  AGENT_ROLES, CAMERA_PRESETS,
   PRODUCTION_PIPELINE, REPO_LINK_CAPABILITIES, applyCameraTransitionPlan, cameraPresetFor, combinedProductionPlan, consistencyBible,
   cueTransitionPlan, diagramKindFor, fixQualityIssues, formatTemplate, hookScores, keywordAnchor,
   motionSpecMarkdown, qualityGateSummary, shortsPlan, storyboardShots, templateForTopic,
@@ -9,7 +9,7 @@ import {
 } from '../optional/repoLinks';
 
 /**
- * Repo-link tools (owner 2026-12-23): the 16 repos Alisha sent,
+ * Repo-link tools (owner 2026-12-23): the 14 working repos Alisha sent (Duix/CogVideo removed),
  * wired one by one into this non-PulseCut panel. Plans read the
  * current scenes; Apply/Fix hand new scenes to the editor's normal
  * undoable update. PulseCut scene building is never touched.
@@ -55,16 +55,12 @@ export function RepoLinksPanel({ scenes, onApplyScenes }: {
       }
       case 'nexu-io/openmotion':
         return motionSpecMarkdown(scenes);
-      case 'duixcom/Duix-Avatar':
-        return `Talking-avatar adapter: ${OPTIONAL_GPU_ADAPTER.enabled ? 'on' : 'OFF'} — requires ${OPTIONAL_GPU_ADAPTER.requires}. Fallback: ${OPTIONAL_GPU_ADAPTER.fallback}.`;
       case 'krillinai/OpenCreator': {
         const m = translationMemory(scenes);
         return `Glossary (${m.glossary.length} terms): ${m.glossary.map(g => g.term).join(', ') || 'none yet'}\nDubbing: ${m.dubbingTemplate}`;
       }
       case 'HKUDS/ViMax':
         return storyboardShots(scenes).map(s => `Scene ${s.scene}: ${s.shot} shot, camera ${s.camera} — ${s.subject}`).join('\n');
-      case 'zai-org/CogVideo':
-        return `Text/image-to-video adapter: ${OPTIONAL_VIDEO_MODEL_ADAPTER.enabled ? 'on' : 'OFF'} — requires ${OPTIONAL_VIDEO_MODEL_ADAPTER.requires}. Fallback: ${OPTIONAL_VIDEO_MODEL_ADAPTER.fallback}.`;
       case 'mutonby/openshorts':
         return `Top hooks: ${hookScores(scenes).slice(0, 3).map(h => `scene ${h.scene} (score ${h.score})`).join(', ')}\n`
           + shortsPlan(scenes).map(p => `Scene ${p.scene}: clip ${p.clipSec}s, ${p.reframe}`).join('\n');
@@ -98,8 +94,10 @@ export function RepoLinksPanel({ scenes, onApplyScenes }: {
   return (
     <div className="space-y-3">
       <p className="text-sm text-gray-400">
-        The 16 repo tools, wired one by one. They read your current scenes only —
-        PulseCut scene building is not touched. Every tool is direct — no ON/OFF, plans are shown straight away.
+        The 14 repo tools, wired one by one and integrated with PulseCut and the
+        other engines: when they build scenes, the tools fill only the gaps
+        (camera, earned transition, layer timing) — PulseCut's own logic and
+        choices are never changed. Every tool is direct — no ON/OFF.
       </p>
       {scenes.length > 0 && (
         <div aria-label="Storyboard" className="flex gap-2 overflow-x-auto pb-1">

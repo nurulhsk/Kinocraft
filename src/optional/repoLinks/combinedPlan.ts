@@ -1,7 +1,7 @@
 /**
  * Combined production plan (owner 2026-12-23, next step):
- * all 16 repo tools, gathered into one
- * downloadable plan file instead of 16 separate downloads.
+ * all 14 repo tools, gathered into one
+ * downloadable plan file instead of 14 separate downloads.
  * Pure text building — reads tool outputs, mutates nothing,
  * and never touches PulseCut scene building.
  */
@@ -19,7 +19,7 @@ export function combinedProductionPlan(
     '# Kinocraft combined production plan',
     '',
     `Scenes read: ${sceneCount}`,
-    `Repo tools included: ${entries.length} of 16`,
+    `Repo tools included: ${entries.length} of 14`,
     'PulseCut scene building was not changed by this plan.',
     '',
   ];

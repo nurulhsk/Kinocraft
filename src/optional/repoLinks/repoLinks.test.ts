@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { REPO_LINK_CAPABILITIES, applyCameraTransitionPlan, combinedProductionPlan, cueTransitionPlan, fixQualityIssues, qualityGateSummary, repoCapabilitySummary, sceneQualityGate } from './index';
+import { REPO_LINK_CAPABILITIES, applyCameraTransitionPlan, combinedProductionPlan, cueTransitionPlan, enhanceGeneratedScenes, fixQualityIssues, qualityGateSummary, repoCapabilitySummary, sceneQualityGate } from './index';
 import type { Scene } from '../../types/studio';
 
 const scene = (caption: string, duration = 4): Scene => ({
@@ -10,8 +10,9 @@ const scene = (caption: string, duration = 4): Scene => ({
   transition: 'fade', elements: [],
 } as unknown as Scene);
 
-test('all 16 repos Alisha sent are mapped, direct with no ON/OFF', () => {
-  assert.equal(REPO_LINK_CAPABILITIES.length, 16);
+test('14 working repos are mapped direct, Duix/CogVideo removed', () => {
+  assert.equal(REPO_LINK_CAPABILITIES.length, 14);
+  assert.ok(!REPO_LINK_CAPABILITIES.some(r => /duix|cogvideo/i.test(r.repo)));
   assert.ok(REPO_LINK_CAPABILITIES.every(r => r.enabled === false));
   assert.ok(REPO_LINK_CAPABILITIES.every(r => r.url.startsWith('https://github.com/')));
 });
@@ -33,7 +34,7 @@ test('combined plan gathers the tools in order', () => {
     { repo: 'b/two', capability: 'cues', plan: 'Scene 1: enter@f0' },
   ], 3);
   assert.match(plan, /Scenes read: 3/);
-  assert.match(plan, /Repo tools included: 2 of 16/);
+  assert.match(plan, /Repo tools included: 2 of 14/);
   assert.ok(plan.indexOf('a/one') < plan.indexOf('b/two'));
   assert.match(plan, /PulseCut scene building was not changed/);
   assert.match(combinedProductionPlan([], 0), /No repo tools in this plan yet/);
@@ -109,7 +110,38 @@ test('quality fix repairs safe issues, never invents caption or layers', () => {
   assert.ok(remaining[2].issues.some(i => /caption/.test(i)));
 });
 
-test('wiring: only RepoLinksPanel imports it; PulseCut files never do; no local model', () => {
+test('engine bridge fills gaps only, PulseCut choices and sync untouched', () => {
+  const el = (id: string, delay: number) =>
+    ({ id, delay, zIndex: 1, hidden: false, locked: false }) as never;
+  const pulseCutScene = {
+    ...scene('PulseCut chose this', 20), transition: 'wipe', transitionDuration: 0.9,
+    transitionSource: 'smart', transitionReason: 'pulse: beat',
+    cameraMotion: { enabled: true, easing: 'smooth', start: 0, end: 85, from: { x: 50, y: 50, zoom: 1 }, to: { x: 50, y: 50, zoom: 1.1 } },
+    elements: [el('a', 0.3), el('b', 1.2)],
+  } as unknown as Scene;
+  const gapScene = {
+    ...scene('Look inside closer', 4), transition: 'cut',
+    elements: [el('c', 0), el('d', 0), el('e', 0)],
+  } as unknown as Scene;
+  const { scenes: bridged, enhanced } = enhanceGeneratedScenes([pulseCutScene, gapScene]);
+  // PulseCut's own camera/transition/timing/duration: byte-identical choices.
+  assert.equal(bridged[0].cameraMotion, pulseCutScene.cameraMotion);
+  assert.equal(bridged[0].transition, 'wipe');
+  assert.equal(bridged[0].transitionReason, 'pulse: beat');
+  assert.equal(bridged[0].duration, 20); // voiceover sync never clamped
+  assert.deepEqual(bridged[0].elements.map(e => e.delay), [0.3, 1.2]);
+  // Gaps filled: camera, earned transition instead of reasonless cut, stagger.
+  assert.equal(bridged[1].cameraMotion?.enabled, true);
+  assert.notEqual(bridged[1].transition, 'cut');
+  assert.match(bridged[1].transitionReason ?? '', /repo-tools:/);
+  const delays = bridged[1].elements.map(e => e.delay);
+  assert.ok(delays[0] < delays[1] && delays[1] < delays[2]);
+  assert.equal(bridged[1].caption, gapScene.caption);
+  assert.equal(enhanced, 1);
+  assert.equal(gapScene.elements[0].delay, 0); // originals untouched
+});
+
+test('wiring: panel + editor bridge import it; PulseCut files never do; no local model', () => {
   const root = join(process.cwd(), 'src');
   const walk = (d: string): string[] => readdirSync(d).flatMap(n => {
     const p = join(d, n);
@@ -120,7 +152,8 @@ test('wiring: only RepoLinksPanel imports it; PulseCut files never do; no local 
     assert.doesNotMatch(src, new RegExp('qw'+'en','i'), f);
     const inModule = f.includes(join('src', 'optional', 'repoLinks'));
     const isPanel = f.endsWith('RepoLinksPanel.tsx');
-    if (!inModule && !isPanel)
+    const isEditorBridge = f.endsWith(join('src', 'App.tsx'));
+    if (!inModule && !isPanel && !isEditorBridge)
       assert.doesNotMatch(src, /optional\/repoLinks|repoCapabilities|cuePlan/, f);
     if (/PulseCut|pulse[A-Z]|offlineDirector/.test(f))
       assert.doesNotMatch(src, /repoLinks|RepoLinksPanel/, f);

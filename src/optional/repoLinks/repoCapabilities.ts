@@ -58,10 +58,6 @@ export function motionSpecMarkdown(scenes: Scene[]): string {
   });
   return lines.join('\n');
 }
-/** Duix idea (custom licence, heavy GPU): optional adapter slot only.
- *  Disabled by default; Kinocraft never requires it. */
-export const OPTIONAL_GPU_ADAPTER = { id: 'optional-heavy-gpu-avatar', enabled: false,
-  requires: 'owner opt-in + suitable GPU', fallback: 'local engines carry the scene' } as const;
 /** OpenCreator idea (Apache-2.0): translation/dubbing templates with
  *  memory — a glossary that keeps names/terms consistent across scenes.
  *  Template/memory only; no external dubbing service is required. */
@@ -78,10 +74,6 @@ export function storyboardShots(scenes: Scene[]) {
     camera: s.cameraMotion ? 'directed' : 'locked-with-layer-motion',
     subject: s.caption.split(/\s+/).slice(0, 6).join(' ') }));
 }
-/** CogVideo 2B (Apache-2.0, heavy GPU): optional adapter slot only,
- *  disabled by default, never required on Vega 8. */
-export const OPTIONAL_VIDEO_MODEL_ADAPTER = { id: 'optional-cogvideo-2b', enabled: false,
-  requires: 'owner opt-in + heavy GPU', fallback: 'local engines' } as const;
 /** OpenShorts idea (MIT, core only; cloud excluded): clip, reframe
  *  and caption plan for short-form cuts from a long scene list. */
 export function shortsPlan(scenes: Scene[]) {

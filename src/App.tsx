@@ -4,6 +4,7 @@ import {planPulseEmotion} from './utils/pulseEmotion';
 import { recordPulseCorrection } from './utils/pulsePreferences';
 import { createProjectHistory, projectHistoryReducer, undoTarget, redoTarget } from './utils/projectHistory';
 import {prepareGeneratedTimelineCommit} from './utils/pulseUiCommit';
+import {enhanceGeneratedScenes} from './optional/repoLinks/pulseBridge';
 import { PreviewPacer, parsePreviewProfile, type PreviewProfile } from './utils/previewPerformance';
 import { DeferredStudio } from './components/DeferredStudio';
 import { StudioLauncher } from './components/StudioLauncher';
@@ -1036,7 +1037,11 @@ export default function App() {
   }: {scenes:Scene[];voiceover:VoiceoverTrackMeta;replaceExisting:boolean;autoMusic?:boolean}) => {
     const current=activeProjectLatest.current;
     if(current.id!==activeProject.id)throw Error('Project changed during generation; existing timeline was preserved.');
-    const next=prepareGeneratedTimelineCommit(current.scenes,scenes,replaceExisting);
+    // Repo-tools bridge (owner 2026-12-23): PulseCut built these scenes
+    // with its previous logic unchanged; the tools only fill gaps
+    // (camera / earned transition / layer timing) on the way in.
+    const bridged=enhanceGeneratedScenes(scenes);
+    const next=prepareGeneratedTimelineCommit(current.scenes,bridged.scenes,replaceExisting);
     // Optional automatic music cannot throw inside React's reducer and crash
     // the editor after a valid visual timeline has already been generated.
     let music:ReturnType<typeof directPulseMusic>|undefined;
@@ -1045,15 +1050,16 @@ export default function App() {
     mutateActiveProject(proj=>({...proj,...(music?{backgroundMusic:music,audioTrackId:music.trackId}:{}),voiceover,audioMuted:false,showCaptions:true,scenes:next.scenes}));
     focusGeneratedTimeline(next.scenes,next.sceneIndex);
     const reviewCount=scenes.filter(s=>s.elements.some(e=>e.label.startsWith("Review needed ·"))).length;
-    showToast(`PulseCut built ${scenes.length} scenes · ${scenes.reduce((n,s)=>n+s.elements.filter(e=>e.vectorForge||e.vectorGraphic).length,0)} vector layers${reviewCount?` · ${reviewCount} need illustration review`:""}`);
+    showToast(`PulseCut built ${scenes.length} scenes · repo tools filled gaps in ${bridged.enhanced} · ${bridged.quality.includes('PASS')?'quality gate PASS':'quality gate: check Repo tools'} · ${scenes.reduce((n,s)=>n+s.elements.filter(e=>e.vectorForge||e.vectorGraphic).length,0)} vector layers${reviewCount?` · ${reviewCount} need illustration review`:""}`);
   };
   const handleApplyScriptScenes=(scenes:Scene[],replace:boolean)=>{
     const current=activeProjectLatest.current;
     if(current.id!==activeProject.id||current.voiceover?.audioUrl)throw Error('Project changed or contains recorded narration; existing timeline was preserved.');
-    const next=prepareGeneratedTimelineCommit(current.scenes,scenes,replace);
+    const bridged=enhanceGeneratedScenes(scenes);
+    const next=prepareGeneratedTimelineCommit(current.scenes,bridged.scenes,replace);
     mutateActiveProject(proj=>({...proj,showCaptions:true,scenes:next.scenes}));
     focusGeneratedTimeline(next.scenes,next.sceneIndex);
-    showToast(`Built ${scenes.length} script scenes · ${scenes.reduce((n,s)=>n+s.elements.filter(e=>e.vectorForge||e.vectorGraphic).length,0)} vector layers`);
+    showToast(`Built ${scenes.length} script scenes · repo tools filled gaps in ${bridged.enhanced} · ${scenes.reduce((n,s)=>n+s.elements.filter(e=>e.vectorForge||e.vectorGraphic).length,0)} vector layers`);
   };
 
   // Pro studio keyboard shortcuts in Editor (Undo/Redo, Space play/pause, Duplicate, Arrow nudge)
@@ -1256,10 +1262,12 @@ export default function App() {
   const captionStudio = useMemo(() => (
     <DeferredStudio retain open={isCaptionStudioOpen} onClose={() => setIsCaptionStudioOpen(false)}>
       <CaptionStudioModal
-        onBuildSong={({ scenes, voiceover, captionStyle }) => {
+        onBuildSong={({ scenes: builtScenes, voiceover, captionStyle }) => {
           setIsPlaying(false);
+          const bridged=enhanceGeneratedScenes(builtScenes);
+          const scenes=bridged.scenes;
           mutateActiveProject(p => ({ ...p, scenes, voiceover, captionStyle, showCaptions: true, audioTrackId: null, backgroundMusic: { ...createDefaultBackgroundMusicConfig(null), enabled: false }, audioMuted: false, audioVolume: 1 }));
-          setActiveSceneIndex(0); setSelectedElementId(null); setCurrentTime(0); setIsCaptionStudioOpen(false); showToast(`Built ${scenes.length} synchronized lyric scenes`);
+          setActiveSceneIndex(0); setSelectedElementId(null); setCurrentTime(0); setIsCaptionStudioOpen(false); showToast(`Built ${scenes.length} synchronized lyric scenes · repo tools filled gaps in ${bridged.enhanced}`);
         }}
         lyricAudioUrl={activeProject.voiceover?.audioUrl}
         isOpen={isCaptionStudioOpen}
