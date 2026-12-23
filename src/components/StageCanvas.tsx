@@ -96,7 +96,7 @@ export function StageCanvas({
   aspectRatio,
   scene,
   previousScene,
-  sceneLocalTime,
+  sceneLocalTime:logicalSceneLocalTime,
   isPlaying,
   showCaptions,
   captionStyle,
@@ -115,6 +115,14 @@ export function StageCanvas({
   onDropLibraryAsset,
   onDropExternalFiles,
 }: StageCanvasProps) {
+  // At the exact logical project endpoint, hold the last display sample.
+  // The playhead/timecode and caption timing stay on the authored clock;
+  // never extend clip visibility or adjust exports to manufacture a frame.
+  const isFinalPreviewEndpoint=!exportSize&&project.scenes.at(-1)?.id===scene.id&&
+    Number.isFinite(logicalSceneLocalTime)&&Number.isFinite(scene.duration)&&scene.duration>0&&
+    logicalSceneLocalTime>=scene.duration-1e-7;
+  const sceneLocalTime=isFinalPreviewEndpoint?Math.max(0,scene.duration-Math.min(1/60,scene.duration/2)):logicalSceneLocalTime;
+  const captionTime=logicalSceneLocalTime;
   const [manualPreviewState,setManualPreviewState]=useState({epoch:previewResetEpoch,active:false});
   const manualPreview=manualPreviewState.epoch===previewResetEpoch&&manualPreviewState.active;
   const setExactPreview=(active:boolean)=>setManualPreviewState({epoch:previewResetEpoch,active});
@@ -131,7 +139,7 @@ export function StageCanvas({
   // otherwise the branch captionWindow path below is used unchanged.
   const captionRowsMatch = Boolean(matchingCaptionRows(scene));
   const rowCaption = captionRowsMatch
-    ? captionAtSceneTime(scene, (evaluated || captionStyle.lyricMotion) ? sceneLocalTime : Math.min(scene.duration * 0.32, Math.max(0.25, sceneLocalTime)))
+    ? captionAtSceneTime(scene, (evaluated || captionStyle.lyricMotion) ? captionTime : Math.min(scene.duration * 0.32, Math.max(0.25, captionTime)))
     : undefined;
   const readOnly = exactPreview || isPlaying;
   const previewSize = getCanvasDimensions(aspectRatio, '1080p');
@@ -789,12 +797,12 @@ export function StageCanvas({
             </div>
           )}
 
-          {showCaptions && (captionRowsMatch ? Boolean(rowCaption?.text.trim()) : Boolean(scene.caption.trim()) && (!scene.captionWindow || (sceneLocalTime >= sceneCaptionTiming(scene).start && sceneLocalTime < sceneCaptionTiming(scene).end))) && (
+          {showCaptions && (captionRowsMatch ? Boolean(rowCaption?.text.trim()) : Boolean(scene.caption.trim()) && (!scene.captionWindow || (captionTime >= sceneCaptionTiming(scene).start && captionTime < sceneCaptionTiming(scene).end))) && (
             <CaptionRenderer
               caption={rowCaption ? rowCaption.text : scene.caption}
               sceneId={scene.id}
               sceneDuration={rowCaption ? rowCaption.duration : sceneCaptionTiming(scene).duration}
-              localTime={rowCaption ? rowCaption.time : scene.captionWindow ? sceneLocalTime - sceneCaptionTiming(scene).start : (evaluated || captionStyle.lyricMotion) ? sceneLocalTime : Math.min(scene.duration * 0.32, Math.max(0.25, sceneLocalTime))}
+              localTime={rowCaption ? rowCaption.time : scene.captionWindow ? captionTime - sceneCaptionTiming(scene).start : (evaluated || captionStyle.lyricMotion) ? captionTime : Math.min(scene.duration * 0.32, Math.max(0.25, captionTime))}
               styleConfig={captionStyle}
               manualHighlights={rowCaption ? rowCaption.highlights : scene.captionHighlightedWords}
               stageWidthPx={stageWidthPx}

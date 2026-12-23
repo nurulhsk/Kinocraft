@@ -1064,7 +1064,7 @@ export function cleanComposition(
   // A person walking BESIDE water is on a bank, not underwater.
   // Restrict this to an explicit dry-land action and adjacency.
   const riverbank = /^(Hero person|Hero literal-person)$/i.test(heroLayer.name)
-    && /\b(?:walks?|walking|stands?|standing|sits?|sitting)\b/i.test(caption)
+    && /\b(?:walks?|walking|stands?|standing|sits?|sitting|carries|carry|carried|carrying|holds?|holding)\b/i.test(caption)
     && /\b(?:beside|along|by|near) (?:the |a )?(?:river|lake|pond)\b/i.test(caption);
   if(riverbank)placeKind='field';
   const art = rel ? relationArt(d, rel, bg, accent, {
@@ -1174,7 +1174,7 @@ export function cleanComposition(
       heroPaths=placeInBox(heroPaths,frame,{x0:.08,y0:.18,x1:.92,y1:.83});
   }
   if(riverbank){
-    heroPaths=placeInBox(heroPaths,frame,{x0:.31,y0:.38,x1:.84,y1:.89});
+    heroPaths=placeInBox(heroPaths,frame,landscape?{x0:.32,y0:.18,x1:.78,y1:.89}:{x0:.31,y0:.38,x1:.84,y1:.89});
     const bb=bboxOf(heroPaths);
     if(bb)heroPaths=transform(heroPaths,1,0,frame.y0+(frame.y1-frame.y0)*.89-bb.y1,(bb.x0+bb.x1)/2,bb.y1);
   }
@@ -1206,8 +1206,8 @@ export function cleanComposition(
     L('Midground context', capPaths([
       ...place.mid,
       ...(riverbank?[d.blob('Place river beside bank',[[0,.77],[.21,.76],[.35,.79],[.23,.87],[.08,.98],[-.04,1.04]],mix(bg,'#3b8395',.65))]:[]),
-      ...(secondaryPaths ?? []),
-      ...supportFinal,
+      ...(riverbank&&!/\b(?:crop|wheat|rice|harvest|sunflowers?)\b/i.test(caption)?[]:secondaryPaths ?? []),
+      ...(riverbank&&!/\b(?:crop|wheat|rice|harvest|sunflowers?)\b/i.test(caption)?[]:supportFinal),
       ...(heroBox && placeKind !== 'deepwater' && placeKind !== 'space' ? groundShadow(d, frame, heroBox, bg) : []),
     ], 120), 'slide-up', 0.1),
     {

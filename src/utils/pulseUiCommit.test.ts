@@ -24,25 +24,31 @@ function profile(){
 const originalProject:VideoProject={id:'disposable',name:'Old project',category:'Education',aspectRatio:'9:16',updatedAt:'2026-01-01',audioTrackId:null,audioVolume:1,audioMuted:false,showCaptions:true,scenes:[{id:'old-scene',title:'Old scene',caption:'Old caption',duration:2,backgroundType:'solid',backgroundColor:'#111',transition:'cut',elements:[]}]};
 const noop=()=>{};
 function markup(project:VideoProject,scene:Scene,time:number){return renderToStaticMarkup(createElement(StageCanvas,{project,projectTime:time,projectName:project.name,previewAtTime:false,previewResetEpoch:1,strictTimingPreview:0,aspectRatio:project.aspectRatio,scene,previousScene:null,sceneLocalTime:0,isPlaying:false,showCaptions:true,captionStyle:createDefaultCaptionStyle('karaoke-pill'),selectedElementId:null,canUndo:true,canRedo:false,onChangeProjectName:noop,onChangeAspectRatio:noop,onToggleCaptions:noop,onUndo:noop,onRedo:noop,onSelectElement:noop,onUpdateElement:noop,onDeleteElement:noop,onDropLibraryAsset:noop}));}
-test('actual voiceover SRT compiler, engine runtime, project reducer and editable stage display a fresh meaningful timeline',async()=>{
+for(const ratio of ['16:9','9:16'] as const)test('actual voiceover SRT compiler, engine runtime, project reducer and editable stage semantic visuals '+ratio,async()=>{
  const p=profile(),cues=parseSrt(srt),catalog=getBuiltInAssetCatalog();
- const analysis=analyzeVoiceoverToBlueprints(p,{cutMode:'hybrid',minPauseMs:250,beatSensitivity:.5,visualStyle:'documentary',transcript:captionLines.join(' '),subtitleCues:cues});
- const shell=compileOfflineScenes(analysis.segments,buildOfflinePlans(analysis.segments,'documentary'),'documentary',false,{aspectRatio:'9:16',deferIllustration:true});
+ const analysis=analyzeVoiceoverToBlueprints(p,{cutMode:'hybrid',minPauseMs:240,beatSensitivity:.65,visualStyle:'documentary',transcript:captionLines.join(' '),audioName:'Fixture-narration.wav',variationSeed:0,subtitleCues:cues});
+ const shell=compileOfflineScenes(analysis.segments,buildOfflinePlans(analysis.segments,'documentary'),'documentary',false,{aspectRatio:ratio,deferIllustration:true});
  const spans=cueSceneSpans(cues,p.durationSec);assert.equal(shell.length,spans.length);
  const original=shell.map((s,i)=>({...s,duration:spans[i].durationSec,caption:spans[i].caption,captionWindow:spans[i].captionWindow}));
- const execution=executePulsePlan([original,catalog,analysis.beats,analysis.pauses,'9:16',cues],false);
+ const execution=executePulsePlan([original,catalog,analysis.beats,analysis.pauses,ratio,cues,{enabled:false,counts:{}}],true);
  const validate=(scenes:Scene[])=>{assertGeneratedScenes(scenes,p.durationSec,cues);assertPulseVisualIntent(scenes,execution.visualRequirements);};
- validate(execution.scenes);assert.ok(execution.scenes.every(s=>hasMeaningfulPulseVisual(s,'9:16')));
+ validate(execution.scenes);assert.ok(execution.scenes.every(s=>hasMeaningfulPulseVisual(s,ratio)));
+ const visible=(s:Scene)=>s.elements.filter(e=>!e.hidden&&e.opacity>0);
+ const farmer=visible(execution.scenes[0]);assert.ok(farmer.some(e=>e.vectorGraphic?.paths.some(p=>/basket rim/i.test(p.name))),'literal carried basket must be actual editable geometry');assert.ok(farmer.some(e=>e.vectorGraphic?.paths.some(p=>p.name==='Place river beside bank')),'literal river beside grounded farmer must be actual geometry');
+ assert.ok(visible(execution.scenes[1]).some(e=>e.graphicKind==='dm-compare'&&e.dataMotion?.csv==='label,value\nSolar,40\nWind,60'));
+ assert.ok(visible(execution.scenes[2]).some(e=>e.graphicKind==='gm-highlight'&&e.geoMotion?.csv==='country\nIndia\nJapan'));
+ assert.ok(visible(execution.scenes[3]).some(e=>e.graphicKind==='vm-blood-circulation'),'literal mechanism must use blood circulation, not generic heart icon');
  const signal=new AbortController().signal;
  // Actual model-response routing exercised with injectable worker fixture;
  // rejected model proposals preserve actual generated visual.
  const session={direction:Promise.resolve({direction:null,status:'fixture'}),close:noop,review:async()=>{throw Error('fixture worker failed');}} satisfies LocalDirectorSession;
  const voice:VoiceoverTrackMeta={name:'Fixture',audioUrl:'fixture.wav',durationSec:p.durationSec,waveform:p.waveform,beatTimes:[],pauseTimes:[],cutMode:'hybrid',visualStyle:'documentary'};
- const final=await retainValidatedGeneration(execution.scenes,validate,async candidate=>(await reviewExecutedPulseScenes({scenes:candidate,original,execution,assets:catalog,aspectRatio:'9:16',voice,manualAudioMaster:false,enableAutoFoley:false,session,signal,progress:noop})).scenes,signal,noop);
- assert.ok(final.every(s=>hasMeaningfulPulseVisual(s,'9:16')));
+ const final=await retainValidatedGeneration(execution.scenes,validate,async candidate=>(await reviewExecutedPulseScenes({scenes:candidate,original,execution,assets:catalog,aspectRatio:ratio,voice,manualAudioMaster:false,enableAutoFoley:true,session,signal,progress:noop})).scenes,signal,noop);
+ assert.ok(final.every(s=>hasMeaningfulPulseVisual(s,ratio)));
  const focus=prepareGeneratedTimelineCommit(originalProject.scenes,final,true);
- const state=projectHistoryReducer(createProjectHistory([originalProject]),{type:'edit',id:originalProject.id,record:true,update:proj=>({...proj,scenes:focus.scenes})});
- assert.equal(focus.sceneIndex,0);assert.equal(focus.time,0);assert.equal(state.projects[0].scenes.length,4);assert.deepEqual(undoTarget(state,originalProject.id),originalProject);
+ const priorProject={...originalProject,aspectRatio:ratio};
+ const state=projectHistoryReducer(createProjectHistory([priorProject]),{type:'edit',id:originalProject.id,record:true,update:proj=>({...proj,scenes:focus.scenes})});
+ assert.equal(focus.sceneIndex,0);assert.equal(focus.time,0);assert.equal(state.projects[0].scenes.length,4);assert.deepEqual(undoTarget(state,originalProject.id),priorProject);
  for(const scene of state.projects[0].scenes){const html=markup(state.projects[0],scene,0);assert.ok(scene.id!=='old-scene');assert.match(html,/data-testid="video-stage"/);const visual=scene.elements.filter(e=>!e.hidden&&hasMeaningfulPulseVisual({...scene,backgroundType:'solid',backgroundImage:undefined,elements:[e]}));assert.ok(visual.length>0);assert.ok(visual.some(e=>html.includes('stage-element-'+e.id+'" role="button"')));assert.ok(!html.includes('Old caption'));}
 });
 test('text storyboard uses same actual runtime, append selects new scene, prior preserved',()=>{
@@ -68,4 +74,12 @@ test('actual StageCanvas playing across a nonempty outgoing bridge renders witho
  const project={...originalProject,scenes:[previous,current]};
  const html=renderToStaticMarkup(createElement(StageCanvas,{project,projectTime:2.2,projectName:project.name,previewAtTime:true,aspectRatio:'9:16',scene:current,previousScene:previous,sceneLocalTime:.2,isPlaying:true,showCaptions:false,captionStyle:createDefaultCaptionStyle('karaoke-pill'),selectedElementId:null,canUndo:false,canRedo:false,onChangeProjectName:noop,onChangeAspectRatio:noop,onToggleCaptions:noop,onUndo:noop,onRedo:noop,onSelectElement:noop,onUpdateElement:noop,onDeleteElement:noop,onDropLibraryAsset:noop}));
  assert.match(html,/data-playing="true"/);assert.ok(html.includes('#123456'),'actual outgoing layer must render');assert.ok(html.includes('stage-element-incoming-actual'),'actual incoming layer must render');
+});
+
+test('actual final preview holds last valid visual sample at logical end without extending authored captions or clips',()=>{
+ const duration=2.365;
+ const scene:Scene={id:'last-scene',title:'Last',caption:'Ended timed caption',captionWindow:{startSec:0,endSec:2.3},duration,backgroundType:'solid',backgroundColor:'#cceebb',transition:'cut',elements:[{id:'last-artwork',type:'shape',label:'Last visible artwork',x:10,y:10,width:50,height:50,color:'#345678',fontSize:20,opacity:1,animation:'fade',delay:0,animDuration:.25,zIndex:1,clipWindow:{start:0,end:duration}}]};
+ const project={...originalProject,scenes:[scene]};
+ const html=renderToStaticMarkup(createElement(StageCanvas,{project,projectTime:duration,projectName:project.name,previewAtTime:true,aspectRatio:'16:9',scene,previousScene:null,sceneLocalTime:duration+1e-6,isPlaying:false,showCaptions:true,captionStyle:createDefaultCaptionStyle('karaoke-pill'),selectedElementId:null,canUndo:false,canRedo:false,onChangeProjectName:noop,onChangeAspectRatio:noop,onToggleCaptions:noop,onUndo:noop,onRedo:noop,onSelectElement:noop,onUpdateElement:noop,onDeleteElement:noop,onDropLibraryAsset:noop}));
+ assert.ok(html.includes('stage-element-last-artwork'));assert.ok(!html.includes('Ended timed caption'));assert.equal(scene.duration,duration);assert.equal(scene.elements[0].clipWindow?.end,duration);
 });

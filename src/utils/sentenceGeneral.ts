@@ -65,7 +65,7 @@ const R: Rule[] = [
   ['sundial', 'stage', /\bsundial\b/i, 8],
   ['seated-dog', 'meadow', /\b(dog|dogs|puppy|puppies)\b/i, 9],
   ['dark-sky', 'night', /\b(dark sky|sky darkened|dark clouds)\b/i, 8],
-  ['literal-person', 'meadow', /\b(childhood|little girl|little boy|girl walking|woman walking|person sitting|child walking|moment of silence|silent reflection)\b/i, 9],
+  ['literal-person', 'meadow', /\b(farmer carr(?:y|ies|ying|ied) (?:a |the )?basket|childhood|little girl|little boy|girl walking|woman walking|person sitting|child walking|moment of silence|silent reflection)\b/i, 9],
   ['clock-time', 'stage', /\b(clock|hour|hours|minute|minutes|wait|waiting|deadline)\b/i, 2],
   ['key-lock', 'stage', /\b(secret|secrets|hidden|lock|locked|unlock|key|keys|password|privacy|private|safe|safety|secure|security|closed|open the door)\b/i, 3],
   ['map-globe', 'stage', /\b(world|globe|global|country|countries|nation|nations|map|maps|international|across|everywhere|earth|planet)\b/i, 2],
@@ -561,7 +561,8 @@ export function generalComposition(caption: string, sceneIndex: number, landscap
     'hospital-cross': ['hospital-heart', 'medicine'],
     'school-bag': ['school', 'book-education'],
   };
-  const details = plan.details.filter(k => !(plan.hero && ((DETAIL_HERO_DUP[k] ?? []).includes(plan.hero)||k==='question-sign')));
+  const details = plan.details.filter(k => !(plan.hero && ((DETAIL_HERO_DUP[k] ?? []).includes(plan.hero)||k==='question-sign'))
+    && !(plan.hero==='literal-person'&&k==='wheat-sheaf'&&!/\b(?:wheat|harvest|crops?|grain|paddy)\b/i.test(caption)));
   const detailPaths: VectorPath[] = [];
   if (details.length) {
     const spots = plan.camera === 'top-down'
