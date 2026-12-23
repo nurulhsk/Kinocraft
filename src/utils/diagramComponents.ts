@@ -29,7 +29,7 @@ export interface DiagramChoice {
   pill: string;
 }
 
-const SCALE = /\b(grew|grow|growth|rose|rise|rising|fell|fall|increased|decreased|from\s+[\d.]+\s*(?:%|percent|dollars?|rupees?)?\s+to\s+[\d.]+|bigger|smaller|larger|scale|size|taller|higher|lower|tiers?|plans?|pricing|price|basic|pro|premium|upgrade|levels?|steps?|ladder|efficiency|percent|benchmark|score)\b/i;
+const SCALE = /\b(grew|grows?|growing|growth|rose|rises?|rising|fell|falls?|falling|increases?|increased|decreases?|decreased|balances?|balanced|equals?|savings? (?:grow|rise)|from\s+[\d.]+\s*(?:%|percent|dollars?|rupees?)?\s+to\s+[\d.]+|bigger|smaller|larger|scale|size|taller|higher|lower|tiers?|plans?|pricing|price|basic|pro|premium|upgrade|levels?|steps?|ladder|efficiency|percent|benchmark|score)\b/i;
 const NODE = /\b(timeline|workflow|network|connect\w*|system|pipeline|process|frames? per second|fps|smooth|editor|editing|render\w*|nodes?|links?|chain|sequence|steps? (?:to|in)|how .* works)\b/i;
 const ZOOM = /\b(rotate|rotates|rotating|rotation|orbit\w*|every side|depth|inside|zoom|map|globe|planet|product model|3d|three-dimensional|fly ?through|deeper|beneath the surface|cross[- ]section|layers?)\b/i;
 

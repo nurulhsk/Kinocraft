@@ -191,7 +191,7 @@ export interface SceneStyle {
   palette: { sky: string; far: string; mid: string; ground: string; accent: string; wall: string };
   detail: { accent: string; accentDark: string; ink: string; lineScale: number };
   density: number;
-  visualType?: 'poster-landscape' | 'editorial-spot' | 'papercut';
+  visualType?: 'poster-landscape' | 'editorial-spot' | 'papercut' | 'diagram' | 'typographic';
   /** Hash of the whole script: each video distinct, scenes coherent. */
   scriptSeed: number;
 }

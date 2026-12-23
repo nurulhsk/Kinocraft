@@ -1,6 +1,6 @@
 import type { CanvasElement } from '../types/studio';
 import { vectorDataUrl, type VectorGraphic, type VectorPath } from './vectorForge';
-import { selectDiagram, scaleLadderSteps, nodeLinkPoints, zoomMapFrames, labelPillFit, wrapBalanced, type DiagramKind } from './diagramComponents';
+import { selectDiagram, scaleLadderSteps, nodeLinkPoints, zoomMapFrames, labelPillFit, wrapBalanced } from './diagramComponents';
 
 /**
  * Typographic motion-graphics style (PulseCut-selectable).
@@ -471,7 +471,11 @@ function headlinePhrase(caption: string): string {
   const text = cleanText(caption).replace(/[.!?]+$/, '');
   const clause = text.split(/\s*(?:,|;|—|–|:)\s*/)[0];
   const words = (clause.split(' ').length >= 3 ? clause : text).split(' ');
-  return words.slice(0, 6).join(' ');
+  const phrase = words.slice(0, 6);
+  // Never end the giant headline on a dangling function word
+  // ("...MONEY EVERY", "...RISE BUT") — meaningless fragment.
+  while (phrase.length > 3 && /^(the|a|an|and|but|or|for|with|to|of|in|into|every|that|who|while|than|then)$/i.test(phrase[phrase.length - 1])) phrase.pop();
+  return phrase.join(' ');
 }
 
 function remainderAfter(caption: string, phrase: string): string {
@@ -512,8 +516,12 @@ export function typographicTemplateFor(
   // "plan" as a verb in a capability list ("write, code, reason, plan,
   // and search") is not pricing, and pricing later in the script must
   // not pull an earlier caption into pricing cards.
+  // "Prices rise" is a magnitude sentence (diagram ladder), not a
+  // pricing-cards scene: cards need literal prices or named plans,
+  // otherwise the card invents a meaningless "Pricing" title.
   const pricingCaption = has(/[$₹€£]\s?\d/)
-    || has(/\b(pricing|prices?|per month|a month|monthly|subscription|free (?:tier|plan|trial|version|forever))\b/)
+    || has(/\b(pricing|per month|a month|monthly|subscription|free (?:tier|plan|trial|version|forever))\b/)
+    || (has(/\bprices?\b/) && has(/\b\d+\s*(?:dollars?|rupees?|euros?|pounds?)\b/))
     || has(/\b(?:free|starter|basic|plus|pro|premium|team|business|enterprise|paid)\s+plans?\b/)
     || has(/\bplans?\s+(?:is|are|costs?|starts?|from|:)\b/)
     || (has(/\b(?:basic|starter|plus|pro|premium|team|enterprise)\b/) && has(/\b\d+\s*(?:dollars?|rupees?|euros?|pounds?)\b/));
@@ -1108,12 +1116,12 @@ type Builder = ReturnType<typeof createBuilder>;
 
 function badgeTextFor(b: Builder, caption: string): string {
   if (b.opts.subject) return truncateWords(b.opts.subject, 3);
-  const keyword = caption.match(/\b(new|launch|update|pricing|benchmark|features|free|offer)\b/i)?.[1];
-  if (keyword) return keyword;
-  // Badge names the subject, never the diagram treatment
-  // ("SCALE LADDER" is meta language a viewer cannot use).
-  const subject = caption.match(/\b(rendering|pricing|timeline|upgrade|efficiency|playback|model|editor|launch|growth)\b/i)?.[1];
-  return subject ?? truncateWords(headlinePhrase(caption), 2);
+  // No meaningless single-word badge ("NEW", "FREE", "MODEL" alone
+  // tells the viewer nothing — owner 2026-12-23). A badge must name
+  // a real subject in a meaningful phrase, or there is no badge.
+  const subject = caption.match(/\b((?:pricing|benchmark|rendering|timeline|efficiency|playback|growth|budget|savings|investment)\s+(?:plan|plans|results?|update|report|growth|balance)?)\b/i)?.[1];
+  if (subject && subject.trim().split(' ').length >= 2) return subject.trim();
+  return '';
 }
 
 /** Diagram motif beside/below the headline: the reusable component
@@ -1122,8 +1130,10 @@ function badgeTextFor(b: Builder, caption: string): string {
 function buildDiagramMotif(b: Builder, caption: string,
   box: { x: number; y: number; w: number; h: number }, delay = 0.55) {
   const { layout, theme } = b;
-  const choice = selectDiagram(caption)
-    ?? { kind: 'zoom-map' as DiagramKind, pill: 'ZOOM MAP', camera: 'push-in' as const, reason: '' };
+  const choice = selectDiagram(caption);
+  // No diagram meaning = no motif. A default zoom-map beside every
+  // headline is meaningless filler repeated on every scene.
+  if (!choice) return null;
   const ink = layout.ink;
   const paths: VectorPath[] = [];
   if (choice.kind === 'zoom-map') {
@@ -1183,19 +1193,14 @@ function buildDiagramMotif(b: Builder, caption: string,
   }
   b.graphic(`Scene Template / diagram ${choice.kind}`, paths,
     { delay, animation: 'fade', easing: 'ease-out', animDuration: 0.8 });
-  if (choice.kind === 'zoom-map') {
-    const noun = /product/i.test(caption) ? 'MODEL' : /planet|earth|moon/i.test(caption) ? 'PLANET' : 'SUBJECT';
-    const nFit = labelPillFit(noun, (t, fs) => b.textWidthPct(t, fs), box.w * 0.34, 30, 22);
-    b.text('Type Motion / diagram subject', 'heading', noun,
-      box.x + box.w / 2 - nFit.textWidth / 2, box.y + box.h / 2 - 3,
-      nFit.textWidth + 3, 6, nFit.fontSize, '#ffffff',
-      { delay: delay + 0.2, animation: 'fade', easing: 'ease-out', animDuration: 0.45 });
-  }
   // Fitted label pill naming what the diagram shows, from the caption.
+  // Label pill names what THIS sentence shows, in its own meaningful
+  // words — never a meaningless filler ("KEY POINT").
   const label = (/every side/i.test(caption) ? 'EVERY SIDE'
     : /frames? per second|fps/i.test(caption) ? 'SMOOTH PLAYBACK'
     : /finish|tonight/i.test(caption) ? 'FINISH TONIGHT'
-    : 'KEY POINT');
+    : '');
+  if (!label) return choice; // headline already says it; no repeating pill
   const fit = labelPillFit(label, (t, fs) => b.textWidthPct(t, fs), box.w, 32, 24);
   const pillX = box.x + (box.w - fit.pillWidth) / 2;
   const pillY = Math.min(73, box.y + box.h + 1.5);
@@ -1214,7 +1219,8 @@ function buildHeadline(b: Builder, caption: string) {
   const phrase = headlinePhrase(caption);
   const rest = remainderAfter(caption, phrase);
   const news = /\b(launch\w*|release\w*|announc\w*|introducing|news|report\w*|unveil\w*)\b/i.test(caption);
-  b.badge(badgeTextFor(b, caption), margin, portrait ? 7 : 6, 0.1, {
+  const badgeText = badgeTextFor(b, caption);
+  if (badgeText) b.badge(badgeText, margin, portrait ? 7 : 6, 0.1, {
     label: news ? 'Documentary Studio / subject badge' : 'Vector Forge / pill badge shape',
   });
   // Type fills the frame: fitted as large as the box allows, and the
@@ -1830,7 +1836,8 @@ function buildGauge(b: Builder, caption: string) {
 
 function buildNotEqual(b: Builder, caption: string) {
   const { layout, theme, margin, portrait } = b;
-  b.badge(badgeTextFor(b, caption), margin, portrait ? 6 : 5, 0.1);
+  const badgeText = badgeTextFor(b, caption);
+  if (badgeText) b.badge(badgeText, margin, portrait ? 6 : 5, 0.1);
   const match = caption.match(/^(.*?)\s*(?:≠|is not|isn'?t|aren'?t|not just|more than (?:just|a)?|no longer)\s*(.*)$/i);
   const left = match ? truncateWords(cleanText(match[1]), 6) : headlinePhrase(caption);
   const right = (match && match[2]

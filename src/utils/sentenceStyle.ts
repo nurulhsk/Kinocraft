@@ -1,4 +1,5 @@
 import type { SettingPalette } from './sentenceSettings';
+import { selectDiagram } from './diagramComponents';
 
 /**
  * Style follows the script, never a house template (owner, 2026-12-22:
@@ -26,7 +27,13 @@ export type StyleId =
   | 'warm-home'        // home / childhood / memory
   | 'ocean-deep';      // underwater / ocean depth journey
 
-export type VisualType = 'poster-landscape' | 'editorial-spot' | 'papercut';
+/** Primary visual TYPE of a scene. Illustration types (poster/spot/
+ * papercut) are NOT mandatory (owner 2026-12-23): a data/system
+ * sentence is carried by a diagram, an abstract claim by typography,
+ * and only a concrete story/place sentence by illustration. */
+export type VisualType =
+  | 'poster-landscape' | 'editorial-spot' | 'papercut'
+  | 'diagram' | 'typographic';
 export interface StyleProfile {
   id: StyleId;
   /** Composition/rendering TYPE (not just palette): poster = faceted
@@ -165,4 +172,57 @@ export function styleForScene(base: StyleProfile, intention: string): StyleProfi
     return { ...base, density: Math.min(1, base.density + 0.15) };
   }
   return base;
+}
+
+/** Abstract domains where a diagram/type carries the meaning better
+ * than a drawn object: money, business, data, tech, systems. */
+const ABSTRACT_DOMAIN = /\b(money|salary|bank|account|budget|debt|loan|savings?|investment|income|profit|price|prices|pricing|market|company|business|economy|percent|percentage|data|chart|graph|benchmark|score|efficiency|system|process|workflow|pipeline|network|timeline|model|software|app|platform|subscription|revenue|costs?|growth|users?|performance|accuracy|algorithm)\b/i;
+/** Concrete story world: people/places/creatures doing something.
+ * These stay illustration even if a scale word appears ("birds rise"). */
+const CONCRETE_STORY = /\b(village|farmer|children|mother|father|grandmother|hut|pond|river|forest|field|paddy|canal|goat|cow|bird|birds|tree|trees|rain|storm|monsoon|king|queen|soldiers?|palace|monument|bridge|market day|boat|boats|sea|ocean|fish|whale|mountain|garden|home|kitchen|street|city crowd|planet|mars|moon|earth|orbit|star|stars|sun|tiger|animal|blood|brain|body|heart)\b/i;
+const ABSTRACT_CLAIM = /\b(budget|profit|security|savings?|investment|income|company|business|economy|debt|account|salary|money|idea|truth|meaning|future|freedom|hope|trust|power|success|failure|risk|choice|habit|system|process)\b/i;
+
+export interface PrimaryVisualChoice { type: VisualType; reason: string }
+
+/**
+ * Primary visual type for ONE scene, decided by that sentence's
+ * meaning inside its script — diagram/typographic are primary
+ * dispatches, not decorations over an illustration:
+ *  - magnitude/system/depth sentence in an abstract domain, or with
+ *    literal figures -> diagram (ladder / node-link / zoom-map)
+ *  - abstract claim with no concrete hero to draw -> typographic
+ *    (the meaningful phrase itself is the visual)
+ *  - concrete story/place sentence -> the script style's
+ *    illustration type (poster / spot / papercut)
+ * A repeated generic illustration family (caller passes how often
+ * this scene's family already appeared) also breaks to
+ * typographic/diagram instead of stamping the same image again.
+ */
+export function primaryVisualType(
+  captions: readonly string[],
+  caption: string,
+  opts: { repeatedFamily?: number } = {},
+): PrimaryVisualChoice {
+  const style = styleForScript(captions);
+  const text = caption.trim();
+  const scriptAbstract = ABSTRACT_DOMAIN.test(captions.join(' '));
+  const concrete = CONCRETE_STORY.test(text);
+  const diagram = selectDiagram(text);
+  const literalFigure = /\d+(?:\.\d+)?\s*(%|percent|x|×|times|dollars?|rupees?|meters?|metres?|km|million|billion)|\$|₹|€|£/i.test(text);
+  if (diagram && (ABSTRACT_DOMAIN.test(text) || literalFigure
+    || (scriptAbstract && !concrete))) {
+    return { type: 'diagram', reason: `${diagram.kind}: ${diagram.reason}` };
+  }
+  if (literalFigure && /\b(than|compared|versus|vs\.?|from|to|grow|rise|fall|increase|decrease)\b/i.test(text)) {
+    return { type: 'diagram', reason: 'literal figures compared — diagram carries the numbers' };
+  }
+  const repeated = (opts.repeatedFamily ?? 0) >= 2;
+  if (!concrete && ABSTRACT_CLAIM.test(text)
+    && (scriptAbstract || repeated || style.id === 'editorial-modern' || style.id === 'minimal-question')) {
+    return { type: 'typographic', reason: 'abstract claim, no concrete hero — meaningful phrase as type' };
+  }
+  if (repeated && !concrete) {
+    return { type: diagram ? 'diagram' : 'typographic', reason: 'same illustration family repeated — break the stamp' };
+  }
+  return { type: style.visualType, reason: `concrete sentence — ${style.id} illustration` };
 }

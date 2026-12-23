@@ -14,7 +14,7 @@ import type { CameraMotion } from './cameraMotion';
 import { cleanComposition } from './cleanComposition';
 import { D } from './sentenceDraw';
 import { drawPerson } from './drawingPeople';
-import { styleForScript, styleForScene } from './sentenceStyle';
+import { styleForScript, styleForScene, primaryVisualType } from './sentenceStyle';
 export { analyzeIntention };
 export { analyzeWorld, qcWorldJourney } from './sentenceWorld';
 export { analyzeStoryMotion } from './storyMotion';
@@ -46,8 +46,8 @@ const FAMILY_RULES: readonly { family: SentenceIllustrationFamily; rx: RegExp }[
   { family: 'clean-where', rx: /\bclean\s+where\b|\bwhere\b[^.?!]*\bclean\b/i },
   { family: 'question', rx: /\bhave a question\b|\b(question|questions)\b[^.?!]*\?|\?\s*$|\b(ask|asked|wonder|wondering)\b/i },
   { family: 'guardian-nature', rx: /\b(guardian|guardians|protect\w*|defend\w*)\b[^.?!]*\b(nature|forest|earth|planet|environment)\b|\b(nature|forest|earth|planet|environment)\b[^.?!]*\b(guardian|protect\w*)\b/i },
-  { family: 'advertisement-green', rx: /\b(advertisement|advertisements|advert|ad|ads|billboard|poster|campaign|marketing)\b|\bpaint\w*\b[^.?!]*\bgreen\b/i },
-  { family: 'product-word', rx: /\b(product|products|package|packaging|brand|brands|bottle|label)\b/i },
+  { family: 'advertisement-green', rx: /\b(advertisement|advertisements|advert|ad|ads|billboard|poster|campaign|marketing)\b[^.?!]*\b(clean|green|sustainable|eco)\b|\b(clean|green|sustainable|eco)\b[^.?!]*\b(advertisement|billboard|poster|campaign|marketing)\b|\bpaint\w*\b[^.?!]*\bgreen\b/i },
+  { family: 'product-word', rx: /\b(product|products|package|packaging|brand|brands|bottle|label)\b[^.?!]*\b(clean|green|sustainable|eco)\b|\b(clean|green|sustainable|eco)\b[^.?!]*\b(product|package|packaging|brand|bottle|label)\b/i },
   { family: 'mountains', rx: /\b(mountain|mountains|peak|peaks|himalaya\w*)\b/i },
   { family: 'clean-transportation', rx: /\b(transportation|transport|vehicle|vehicles|electric car|bus|train|tram|bicycle|bike|traffic|road|roads|journey|travel)\b/i },
   { family: 'clean-technology', rx: /\b(technology|technologies|tech|digital|chip|chips|circuit|software|computer|computers|ai|robot|device|devices|innovation)\b/i },
@@ -58,8 +58,9 @@ const FAMILY_RULES: readonly { family: SentenceIllustrationFamily; rx: RegExp }[
   { family: 'clean-word', rx: /^\W*(clean|pure|fresh|green)\W*$/i },
   { family: 'landscape', rx: /\b(nature|forest|forests|tree|trees|river|ocean|sea|lake|village|farm|field|fields|garden|earth|planet|climate|environment)\b/i },
   { family: 'city', rx: /\b(city|cities|urban|skyline|building|buildings|town|street)\b/i },
-  { family: 'word-corporate', rx: /\b(corporation|corporations|corporate|company|companies|business|beautiful word)\b/i },
-  { family: 'clean-word', rx: /\b(clean|pure|fresh|sparkle|sparkles)\b/i },
+  // No corporate-alone / clean-anywhere fallback: a lone company
+  // noun must not plaque "beautiful", a kitchen-clean sentence
+  // must not plaque giant "CLEAN" (meaningless word).
 ];
 
 /** Semantic family for one sentence caption; editorial fallback is seeded. */
@@ -1585,13 +1586,24 @@ export function sentenceIllustrationElements(
   // motion comes from the elements, never a whole-frame move.
   if (!ctx.forceIllustration&&captions.length >= 3) {
     const typo = analyzeTypographicScript(captions);
-    if (typo.enabled) {
+    // Primary visual-type dispatch (owner 2026-12-23): diagram /
+    // typographic are primary types decided per sentence, not
+    // illustration decorations. A data/system sentence goes diagram,
+    // an abstract claim typographic, even when the whole script is
+    // not a product-launch typographic script; concrete story
+    // sentences stay illustration. Repetition of one generic family
+    // (money-coins, monument-history stamped again) also breaks here.
+    const idx = ctx.index ?? sceneIndex;
+    const repeatedFamily = captions.slice(0, idx)
+      .filter(c => sentenceIllustrationFamily(c) === specific).length;
+    const primary = primaryVisualType(captions, caption, { repeatedFamily });
+    if (typo.enabled || primary.type === 'diagram' || primary.type === 'typographic') {
       const t = typographicElements(
         caption, sceneIndex, idPrefix, baseZIndex, aspectRatio,
         { captions, index: ctx.index ?? sceneIndex },
       );
       return {
-        family: t.family.startsWith('typographic-') ? t.family : `typographic-${t.family}`,
+        family: primary.type === 'diagram' ? `diagram-${t.template}` : t.family.startsWith('typographic-') ? t.family : `typographic-${t.family}`,
         elements: t.elements,
         background: t.background,
         signature: t.signature,

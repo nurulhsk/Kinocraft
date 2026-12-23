@@ -8,3 +8,16 @@ export function isRealPulsePhoto(e:Pick<CanvasElement,'type'|'imageUrl'|'vectorF
 export const isCompiledPulseIllustration=(e:CanvasElement):boolean=>!!e.fullBleed&&
  (e.label.startsWith('Sentence illustration /')||e.label.startsWith('Vector Forge /')||e.id.includes('-pulse-vf-'));
 export const hasVisiblePulsePhoto=(scene:Scene):boolean=>!!scene.backgroundImage||scene.elements.some(e=>!e.hidden&&e.opacity>0&&(!e.clipWindow||(e.clipWindow.end>Math.max(0,e.clipWindow.start)&&e.clipWindow.start<scene.duration))&&isRealPulsePhoto(e));
+
+/** Compiled diagram/typographic primary design (owner 2026-12-23):
+ * designed type + diagram motif is the scene's visual, retained
+ * exactly like a compiled illustration — never discarded for a
+ * generic vault icon and then force-redrawn as illustration. */
+export const isCompiledPulseDesign=(e:CanvasElement):boolean=>
+ e.label.startsWith('Type Motion / headline')
+ || e.label.startsWith('Scene Template / diagram')
+ || e.label.startsWith('Scene Template / colour-block ground');
+export const hasCompiledPulseDesign=(scene:Scene):boolean=>
+ scene.elements.some(e=>!e.hidden&&e.label.startsWith('Type Motion / headline'))
+ && scene.elements.some(e=>!e.hidden&&e.fullBleed
+   && e.label.startsWith('Scene Template /'));

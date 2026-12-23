@@ -1,5 +1,5 @@
 import {preservePulseIdentity} from './pulseVisualIdentity';
-import {hasVisiblePulsePhoto,isCompiledPulseIllustration,isRealPulsePhoto} from './pulseVisualRetention';
+import {hasVisiblePulsePhoto,isCompiledPulseIllustration,isRealPulsePhoto,hasCompiledPulseDesign} from './pulseVisualRetention';
 import {words,stop,terms,canonical,canonicalTerms,exactAsset} from './pulseAssetNames';
 import {pulseBackground} from './pulseBackground';
 import {stylePulseStatistic} from './pulseTypography';
@@ -184,7 +184,7 @@ export function directPulseLayers(scenes:readonly Scene[], catalog:readonly Libr
  // The first compiler's authored full-bleed illustration is meaningful
  // input. Never discard it for a generic icon. A directly matched photo or
  // approved routed template may supersede it, while keeping it editable.
- const compiled=scene.elements.some(e=>!e.hidden&&isCompiledPulseIllustration(e));
+ const compiled=scene.elements.some(e=>!e.hidden&&isCompiledPulseIllustration(e))||hasCompiledPulseDesign(scene);
  const protectedInput=hasVisiblePulsePhoto(scene)||scene.elements.some(e=>!e.hidden&&e.locked);
  const matchedPhoto=assets.some(a=>isRealPulsePhoto(a.elementTemplate));
  if(protectedInput||(compiled&&!matchedPhoto&&!routed)){

@@ -26,6 +26,7 @@ import type { EvidenceSegmentPlan } from './evidenceIntelligence';
 import type { DocumentarySegmentPlan } from './documentaryIntelligence';
 import type { SceneTemplateSegmentPlan } from './sceneTemplateIntelligence';
 import { sentenceIllustrationElements } from './sentenceIllustration';
+import { primaryVisualType } from './sentenceStyle';
 import { hasVisiblePulsePhoto, isRealPulsePhoto } from './pulseVisualRetention';
 import { localCameraMotion, localVisualHint, mergeLocalWithRule, type LocalSceneDirection } from './localDirector';
 import { understandScript } from './scriptUnderstanding';
@@ -1132,6 +1133,18 @@ export function applyPulseEngineDecisions(
       const title=explicitTitle(segmentIndex);
       if(title&&designedTitle(scene,segmentIndex,title))return;
       if(hasMeaningfulPulseVisual(scene,aspectRatio)&&scene.elements.some(e=>!e.hidden&&e.fullBleed&&!/^(Three\.js 3D|D3 data) \//.test(e.label)))return;
+      // Diagram/typographic primary (owner 2026-12-23): designed type
+      // + diagram motif IS the visual for data/abstract sentences.
+      // The guarantee must not force a narrative illustration over it
+      // (that stamped money-coins on every business scene).
+      const primary=primaryVisualType(allCaptions,allCaptions[segmentIndex]??scene.caption);
+      if((primary.type==='diagram'||primary.type==='typographic')
+        &&hasDesignedPulseTypography(scene,aspectRatio)
+        &&scene.elements.some(e=>!e.hidden&&/^Type Motion \/ headline\b/.test(e.label))){
+        visualRequirements[segmentIndex]={sceneId:scene.id,kind:'designed-typography',aspectRatio};
+        applied.push(`scene ${segmentIndex+1} (${scene.id}): ${primary.type} primary carries scene (${primary.reason}); no forced illustration`);
+        return;
+      }
       if(explicitDesignedTech(segmentIndex)&&designedTitle(scene,segmentIndex,scene.caption,true))return;
       const prefix=scene.id+`-pulse-vf-${segmentIndex}`,original=options.originalScenes?.[segmentIndex];
       const failedDraft=scene.elements.some(e=>e.id.startsWith(prefix)&&!original?.elements.some(p=>p.id===e.id));
