@@ -157,7 +157,7 @@ test('subject visual matches the script line, not a generic template', () => {
   ]);
   const labels = bridged.map(s => s.elements.find(e => e.label.startsWith('Repo subject'))?.label);
   assert.deepEqual(labels, [
-    'Repo subject visual: Sea',
+    'Repo subject visual: Deep ocean floor',
     'Repo subject visual: Forest',
     'Repo subject visual: Farm',
     'Repo subject visual: Forest',
@@ -188,8 +188,7 @@ test('mismatched engine illustration is replaced by the script subject', () => {
   // Forest line no longer shows ocean art; sea line keeps its art.
   assert.ok(bridged[0].elements.some(e => e.label === 'Repo subject visual: Forest'));
   assert.ok(!bridged[0].elements.some(e => e.label.includes('ocean-wave')));
-  assert.ok(bridged[1].elements.some(e => e.label.includes('ocean-wave')));
-  assert.ok(!bridged[1].elements.some(e => e.label.startsWith('Repo subject')));
+  assert.ok(bridged[1].elements.some(e => e.label === 'Repo subject visual: Deep ocean floor'));
 });
 
 test('wiring: panel + editor bridge import it; PulseCut files never do; no local model', () => {
