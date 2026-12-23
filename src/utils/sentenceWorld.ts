@@ -1078,13 +1078,13 @@ function drawFocus(d: D, kind: string, cx: number, cy: number, s: number, pal: P
   const jellyfishArt = (ox: number, oy: number, sc: number, name: string, bell: string): VectorPath[] => {
     const w = (t: number) => u(t * sc), h = (t: number) => v(t * sc);
     return [
-      ...[-0.3, -0.23, -0.16, -0.09, -0.02, 0.05, 0.12, 0.19, 0.26].map((o, i) =>
+      ...[-0.32,-0.27,-0.22,-0.17,-0.12,-0.07,-0.02,0.03,0.08,0.13,0.18,0.23,0.28,0.32].map((o, i) =>
         d.line(`${name} tentacle ${i}`,
           [[cx + ox + w(o), cy + oy + h(0.02)],
            [cx + ox + w(o + 0.018), cy + oy + h(0.16)],
            [cx + ox + w(o - 0.012), cy + oy + h(0.32)],
            [cx + ox + w(o + 0.02), cy + oy + h(0.48 + (i % 3) * 0.05)]],
-          mix(bell, '#8ce8d8', 0.5), 0.009 * s * sc)),
+          mix(bell, '#8ce8d8', 0.45), 0.0055 * s * sc)),
       ...[-0.1, -0.035, 0.035, 0.1].map((o, i) =>
         fade([d.blob(`${name} oral arm ${i}`,
           [[cx + ox + w(o - 0.024), cy + oy], [cx + ox + w(o + 0.024), cy + oy],
@@ -1105,16 +1105,16 @@ function drawFocus(d: D, kind: string, cx: number, cy: number, s: number, pal: P
         mix(bell, '#ffffff', 0.45)),
       ...[[-0.13, -0.17], [0.1, -0.19]].map(([o, oyy], i) =>
         d.ellipse(`${name} inner organ ${i}`, cx + ox + w(o), cy + oy + h(oyy),
-          0.052 * s * sc, 0.04 * s * sc, mix(bell, '#c44d7d', 0.4))),
+          0.04 * s * sc, 0.03 * s * sc, mix(bell, '#c44d7d', 0.4))),
       ...[-0.24, -0.12, 0, 0.12, 0.24].map((o, i) =>
         d.line(`${name} radial canal ${i}`,
           [[cx + ox, cy + oy - h(0.3)], [cx + ox + w(o), cy + oy - h(0.02)]],
-          mix(bell, '#ffffff', 0.5), 0.008 * s * sc)),
+          mix(bell, '#ffffff', 0.4), 0.005 * s * sc)),
     ];
   };
   const glowingCreatures = (): VectorPath[] => [
     ...jellyfishArt(u(0.3), v(-0.2), 0.52, 'Focus distant jellyfish', mix('#7db8cc', pal.bg, 0.35)),
-    ...jellyfishArt(u(-0.16), v(-0.02), 1, 'Focus glowing jellyfish', '#c98cae'),
+    ...jellyfishArt(u(-0.16), v(-0.02), 1, 'Focus glowing jellyfish', '#96788f'),
     d.poly('Focus glow fish tail', [[cx + u(0.2), cy + v(0.24)], [cx + u(0.08), cy + v(0.14)],
       [cx + u(0.12), cy + v(0.24)], [cx + u(0.08), cy + v(0.34)]], '#2a9d8f'),
     d.blob('Focus glow fish body', [[cx + u(0.18), cy + v(0.24)], [cx + u(0.3), cy + v(0.14)],
@@ -1126,8 +1126,8 @@ function drawFocus(d: D, kind: string, cx: number, cy: number, s: number, pal: P
       [cx + u(0.44), cy + v(0.17)]], '#2a9d8f'),
     d.poly('Focus glow fish pectoral fin', [[cx + u(0.36), cy + v(0.27)], [cx + u(0.31), cy + v(0.35)],
       [cx + u(0.42), cy + v(0.32)]], '#2a9d8f'),
-    ...[0.28, 0.36, 0.44].map((o, i) =>
-      d.ellipse(`Focus glow fish light spot ${i}`, cx + u(o), cy + v(0.26), 0.02 * s, 0.02 * s, '#ffe9a8')),
+    ...[0.26,0.31,0.36,0.41,0.46].map((o, i) =>
+      d.ellipse(`Focus glow fish light spot ${i}`, cx + u(o), cy + v(0.285), 0.013 * s, 0.013 * s, '#ffe9a8')),
     d.line('Focus glow fish gill curve', [[cx + u(0.44), cy + v(0.18)], [cx + u(0.41), cy + v(0.24)],
       [cx + u(0.44), cy + v(0.31)]], '#1f7d72', 0.01 * s),
     d.ellipse('Focus glow fish eye', cx + u(0.49), cy + v(0.21), 0.02 * s, 0.02 * s, '#14202e'),
@@ -1484,7 +1484,7 @@ function drawFocus(d: D, kind: string, cx: number, cy: number, s: number, pal: P
     case 'jellyfish': return [
       ...jellyfishArt(u(0.3), v(-0.22), 0.55, 'Focus jellyfish distant', mix('#7db8cc', pal.bg, 0.35)),
       ...jellyfishArt(u(-0.3), v(0.08), 0.7, 'Focus jellyfish companion', mix('#c48cae', pal.bg, 0.2)),
-      ...jellyfishArt(u(0.02), v(-0.06), 1.05, 'Focus jellyfish', '#c98cae')];
+      ...jellyfishArt(u(0.02), v(-0.06), 1.05, 'Focus jellyfish', '#96788f')];
     case 'anglerfish': return [
       d.ellipse('Focus anglerfish glow disc', cx + u(0.2), cy - v(0.24), 0.11 * s, 0.11 * s, mix(pal.bg, pal.glow, 0.5)),
       ...fishBody('Focus anglerfish', 0.24, 0.16, '#1c2c3d', 1),
@@ -1705,7 +1705,48 @@ const groundFrom = (d: D, name: string, pts: Pt[], color: string) =>
 const ceilingFrom = (d: D, name: string, pts: Pt[], color: string) =>
   d.poly(name, [[-0.3, -0.3], [1.3, -0.3], ...[...pts].reverse()], color);
 
-function ambientLife(_d: D, _world: WorldKind, _state: WorldSceneState, _pal: Palette): VectorPath[] { return []; }
+function ambientLife(d: D, world: WorldKind, state: WorldSceneState, pal: Palette): VectorPath[] {
+  // Living midground (owner 2026-12-23: one flat layer, nothing to
+  // see): distant life silhouettes + god rays where light remains.
+  const out: VectorPath[] = [];
+  const { t, modifiers } = state;
+  if (world === 'underwater') {
+    if (modifiers.light > 0.25) {
+      for (let i = 0; i < 4; i++) {
+        const x = 0.08 + i * 0.24;
+        out.push(...fade([d.poly(`God ray ${i}`,
+          [[x, -0.05], [x + 0.09, -0.05], [x + 0.24, 0.75], [x + 0.1, 0.75]],
+          mix(pal.bg, '#ffe9a8', 0.55))], 0.1 + modifiers.light * 0.14));
+      }
+    }
+    const fishCount = Math.round(3 + modifiers.density * 6);
+    for (let i = 0; i < fishCount; i++) {
+      const x = wrapX(rand(i * 31 + 7) - t * 0.5);
+      const y = 0.18 + rand(i * 17 + 3) * 0.55;
+      const sc = 0.5 + rand(i * 13) * 0.7;
+      const col = mix(pal.mid, '#0a1c2c', 0.35 + rand(i) * 0.3);
+      out.push(d.poly(`Distant fish tail ${i}`,
+        [[x, y], [x - 0.035 * sc, y - 0.028 * sc], [x - 0.035 * sc, y + 0.028 * sc]], col));
+      out.push(d.blob(`Distant fish ${i}`,
+        [[x, y], [x + 0.04 * sc, y - 0.026 * sc], [x + 0.085 * sc, y], [x + 0.04 * sc, y + 0.026 * sc]], col));
+    }
+    if (modifiers.glow > 0.3) {
+      for (let i = 0; i < 10; i++) {
+        out.push(d.ellipse(`Bioluminescent plankton ${i}`,
+          wrapX(rand(i * 41 + 11) - t * 0.3), 0.15 + rand(i * 29 + 5) * 0.7,
+          0.008, 0.008, mix(pal.glow, '#8ce8d8', 0.5)));
+      }
+    }
+  } else if (world === 'river-forest' || world === 'mountain') {
+    for (let i = 0; i < 5; i++) {
+      const x = wrapX(rand(i * 37 + 9) - t * 0.6);
+      const y = 0.12 + rand(i * 21) * 0.25;
+      out.push(d.line(`Distant bird ${i}`, [[x - 0.03, y], [x, y - 0.018], [x + 0.03, y]],
+        mix(pal.mid, '#14202e', 0.5), 0.006));
+    }
+  }
+  return out;
+}
 
 function scenery(d: D, world: WorldKind, state: WorldSceneState, pal: Palette):
   { back: VectorPath[]; far: VectorPath[]; mid: VectorPath[] } {
@@ -1717,6 +1758,11 @@ function scenery(d: D, world: WorldKind, state: WorldSceneState, pal: Palette):
     // Clean underwater field: depth colour only, no ray/bubble/fish pattern.
     // Seabed rises into frame only near the bottom of the journey.
     const seabedY = 1.08 - Math.max(0, t - 0.52) * 0.62;
+    // Distant rock walls frame the water column (layered place, not
+    // an empty field) and drift past as the journey descends.
+    far.push(d.poly('Far rock wall left', [[-0.3, 1.3], [-0.3, 0.1], [0.02, 0.34], [0.1, 0.72], [0.16, 1.3]], mix(pal.far, '#06121e', 0.45)));
+    far.push(d.poly('Far rock wall right', [[1.3, 1.3], [1.3, 0.16], [1.0, 0.4], [0.92, 0.78], [0.86, 1.3]], mix(pal.far, '#06121e', 0.55)));
+    far.push(d.poly('Far ridge silhouette', [[-0.3, 1.3], [-0.3, 0.86], [0.22, 0.76], [0.55, 0.84], [0.85, 0.74], [1.3, 0.88], [1.3, 1.3]], mix(pal.far, '#06121e', 0.3)));
     mid.push(groundFrom(d, 'Seabed', profile(seabedY, 0.028, t * 0.85, 11), pal.near));
     for (let i = 0; i < 6; i++) {
       const x = wrapX(0.08 + i * 0.19 - t * 0.85);
@@ -1859,7 +1905,31 @@ function scenery(d: D, world: WorldKind, state: WorldSceneState, pal: Palette):
   return { back, far, mid };
 }
 
-function foregroundParticles(_d: D, _world: WorldKind, _state: WorldSceneState, _pal: Palette): VectorPath[] { return []; }
+function foregroundParticles(d: D, world: WorldKind, state: WorldSceneState, pal: Palette): VectorPath[] {
+  // Foreground plane (was an empty stub — scenes had no front layer):
+  // marine snow / bubbles underwater, dust/snow/pollen elsewhere.
+  const out: VectorPath[] = [];
+  const { t, modifiers } = state;
+  const count = world === 'underwater' ? 26 : 16;
+  for (let i = 0; i < count; i++) {
+    const x = wrapX(rand(i * 53 + 13) - t * 0.9);
+    const y = rand(i * 47 + 7);
+    const r = 0.004 + rand(i * 7) * 0.01;
+    const col = world === 'underwater'
+      ? mix(pal.bg, '#ffffff', 0.35 + modifiers.glow * 0.4)
+      : mix(pal.bg, '#ffffff', 0.5);
+    out.push(...fade([d.ellipse(`Foreground particle ${i}`, x, y, r, r, col)], 0.25 + rand(i * 3) * 0.45));
+  }
+  if (world === 'underwater' && modifiers.light > 0.2) {
+    for (let i = 0; i < 7; i++) {
+      const x = wrapX(rand(i * 61 + 17) - t * 0.7);
+      const y = 0.25 + rand(i * 43) * 0.65;
+      out.push(d.ellipse(`Rising bubble ${i}`, x, y, 0.012, 0.012, 'none',
+        mix(pal.bg, '#ffffff', 0.65), 0.004));
+    }
+  }
+  return out;
+}
 
 function modifierOverlay(d: D, world: WorldKind, state: WorldSceneState, pal: Palette, focusPos: [number, number] | null): VectorPath[] {
   const { modifiers, motion, subject } = state;

@@ -1,4 +1,5 @@
 import { splitAnimatedIllustrationParts } from './illustrationPartLayers';
+import { gradedPaint } from './gradedPaint';
 import type { CanvasElement, EntranceAnimation, LoopAnimation } from '../types/studio';
 import { vectorDataUrl, type VectorGraphic, type VectorPath } from './vectorForge';
 import { generalComposition, matchGeneral } from './sentenceGeneral';
@@ -1714,7 +1715,7 @@ export function sentenceIllustrationElements(
     };
     const graphic: VectorGraphic = {
       title: `Sentence illustration / ${family} / ${sub.name}`,
-      paths: sub.paths,
+      paths: gradedPaint(sub.paths),
     };
     // Part oscillation: appendages swing/drift against the body on
     // their own phase; place layers stay near-locked, foreground

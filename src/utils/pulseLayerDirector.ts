@@ -38,7 +38,7 @@ const phraseConcepts: Record<string,string[]> = {
  'electric vehicle':['car front','car','battery charging'], 'solar energy':['solar panel','sun'],
  'earth rotates':['globe','earth'],
 };
-const modifiers=new Set('clean renewable sustainable green modern new old important major global local electric digital advanced very more less its rotates rotate rotating axis around through bringing make makes use uses using'.split(' '));
+const modifiers=new Set('clean renewable sustainable green modern new old important major global local electric digital advanced very more less its rotates rotate rotating axis around through bringing make makes use uses using meters metres meter metre seconds second minutes minute hours hour kilometers kilometres miles feet percent percentage degrees'.split(' '));
 function visualIntents(text:string, focusFrom:number) {
  const matches=[...text.toLowerCase().normalize('NFKC').matchAll(/[\p{L}\p{M}\p{N}]+/gu)];
  const tokens=matches.map(m=>m[0]);
@@ -69,6 +69,10 @@ function pick(index:Index, text:string, used:Set<string>, previous:Set<string>, 
  const direct=terms(text), query=[...new Set(expand(text).map(canonical))]; const shortlist:{asset:LibraryAsset;score:number}[]=[];
  for(const item of index){const key=visualKey(item.asset);if(used.has(key))continue;
  const literal=direct.filter(w=>item.name.has(w)); const exact=query.filter(w=>item.canonicalName.has(w)); const tags=query.filter(w=>item.tags.has(w));
+ // Scene-unmatched insert guard (owner 2026-12-23: "meters" pulled a
+ // Parking Meter): a multi-word asset name must match in full — one
+ // shared word of a longer name is a different object, not a match.
+ if(item.canonicalName.size>1&&exact.length<item.canonicalName.size)continue;
  const semanticPhrase=item.curated.some(p=>p.length===1?direct.includes(p[0]):p.some(w=>direct.includes(w))&&contextTokens.some((_,i)=>i<=at&&at<i+p.length&&p.every((w,j)=>contextTokens[i+j]===w)));
  if(!exact.length && (!item.asset.isCustom||!tags.length) && !semanticPhrase)continue;
  const fresh=exact.filter(w=>!covered.has(w)).length;
