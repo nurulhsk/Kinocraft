@@ -155,8 +155,7 @@ export class D {
       [-0.17, 0.03], [-0.18, -0.015], [-0.145, -0.05], [-0.105, -0.055],
       [-0.085, -0.09], [-0.04, -0.105], [0.0, -0.095], [0.035, -0.125],
       [0.08, -0.11], [0.115, -0.08], [0.155, -0.05], [0.18, -0.005],
-      [0.165, 0.035], [0.10, 0.052], [0.02, 0.048], [-0.06, 0.055],
-      [-0.125, 0.048],
+      [0.165, 0.03], [0.13, 0.055], [0.095, 0.038], [0.055, 0.06], [0.015, 0.042], [-0.03, 0.062], [-0.07, 0.045], [-0.11, 0.058], [-0.145, 0.04],
     ];
     // Taller lobes, flatter base: a rising cumulus mass, not a
     // horizontal pancake. Top points stretch, base points stay.
@@ -168,7 +167,7 @@ export class D {
       this.blob(`${name} ivory rim`, body(-u(0.003), -v(0.009), 1.012), rim, 'none', 0, 1.45),
       this.blob(name, body(0, 0, 1), fill, 'none', 0, 1.45),
     ];
-    if (false && shade) {
+    if (shade) {
       // Underside tone clipped to the base curve: a shallow scalloped
       // strip sharing the body's own bottom points, never an oval.
       const band: Pt[] = [[-0.155, 0.01], [-0.1, 0.03], [-0.04, 0.018], [0.03, 0.032], [0.09, 0.02], [0.15, 0.005],
@@ -176,8 +175,11 @@ export class D {
         .map(([x, y]) => [cx + u(x * 0.86), cy + v(y * 0.8)]);
       out.push(this.blob(`${name} shade`, band, shade!, 'none', 0, 0.55));
     }
-    // No crescent strokes: they read as scribble. The clean offset
-    // rim behind the body is the only lit edge.
+    // Ivory crescent sweeps inside the lit edge (poster cloud detail).
+    [[-0.13,-0.045,-0.07,-0.085],[-0.02,-0.09,0.045,-0.115],[0.07,-0.075,0.125,-0.04]].forEach(([x1,y1,x2,y2],i)=>{
+      out.push(this.taper(`${name} crescent ${i+1}`,
+        [[cx+u(x1*0.86),cy+v(y1*1.95)],[cx+u((x1+x2)/2*0.86),cy+v((y1+y2)/2*1.95-0.012)],[cx+u(x2*0.86),cy+v(y2*1.95)]],
+        [0.0008,0.007*s,0.0008],rim));});
     return out;
   }
   /** Layered mountain ridge: rounded overlapping peaks and saddles on
@@ -213,7 +215,7 @@ export class D {
    * asymmetric deterministic variation + lit facet sweeps. One
    * silhouette path (editable points), not stacked triangles. */
   pine(name: string, cx: number, baseY: number, h: number, dark: string, light: string): VectorPath[] {
-    const w = (h * 0.128 * this.H) / this.W;
+    const w = (h * 0.175 * this.H) / this.W;
     const seed = Math.abs(Math.sin(cx * 127.1 + baseY * 311.7)) * 100;
     const rnd = (i: number) => { const x = Math.sin(seed + i * 12.9898) * 43758.5453; return x - Math.floor(x); };
     const tiers = 18;

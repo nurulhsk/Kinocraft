@@ -716,10 +716,10 @@ function house(d:Drawing):VectorGenerationContract['parts']{
   d.poly('roof','Roof',[[222,492],[778,492],[742,414],[258,414]],a.base,{gradient:grad(a.light,a.base)});
   d.box('roof-ridge','Roof / ridge',252,394,496,24,10,a.dark,{gradient:grad(a.base,a.dark)});
  }else{
-  d.poly('roof','Roof',[[238,508],[500,372],[762,508]],a.base,{gradient:grad(a.light,a.base,0)});
+  d.poly('roof','Roof',[[226,514],[452,362],[774,514],[688,514],[452,428],[312,514]],a.base,{gradient:grad(a.light,a.base,0)});
   d.oval('roof-ridge','Roof / ridge',464,344,72,26,a.dark,{gradient:grad(a.base,a.dark)});
  }
- d.poly('roof-shade','Roof / shade',d.brief.modern?[[742,414],[778,492],[640,492],[640,414]]:[[500,372],[762,508],[630,508]],a.dark,{appearance:{opacity:.25}});
+ d.poly('roof-shade','Roof / shade',d.brief.modern?[[742,414],[778,492],[640,492],[640,414]]:[[452,362],[774,514],[688,514],[452,428]],a.dark,{appearance:{opacity:.25}});
  d.box('window-left','Window / left',330,566,84,96,10,'#9fc6d8',glass);
  d.box('window-right','Window / right',586,566,84,96,10,'#9fc6d8',glass);
  d.box('window-left-bar','Window / left bar',368,566,7,96,3,'#f7efdc');
@@ -742,10 +742,10 @@ function bridge(d:Drawing):VectorGenerationContract['parts']{
  d.box('water-highlight','Water / highlight',228,782,210,15,7,'#ffffff',{appearance:{opacity:.45}});
  // Slender suspension construction: narrow pillars, delicate cables,
  // many thin hangers and a narrow deck — a bridge, not two towers.
- d.poly('pier-left','Pier / left',[[307,598],[321,598],[319,782],[309,782]],'#71808f',{gradient:grad('#9fb0bd','#556575',0)});
- d.poly('pier-right','Pier / right',[[679,598],[693,598],[691,782],[681,782]],'#71808f',{gradient:grad('#9fb0bd','#556575',0)});
- d.box('tower-left','Tower / left',310,248,8,422,3,a.base,{gradient:grad(a.light,a.base,0)});
- d.box('tower-right','Tower / right',682,248,8,422,3,a.base,{gradient:grad(a.base,a.dark,0)});
+ d.poly('pier-left','Pier / left',[[300,580],[328,580],[324,782],[304,782]],'#71808f',{gradient:grad('#9fb0bd','#556575',0)});
+ d.poly('pier-right','Pier / right',[[672,580],[700,580],[696,782],[676,782]],'#71808f',{gradient:grad('#9fb0bd','#556575',0)});
+ d.box('tower-left','Tower / left',307,248,14,340,3,a.base,{gradient:grad(a.light,a.base,0)});
+ d.box('tower-right','Tower / right',679,248,14,340,3,a.base,{gradient:grad(a.base,a.dark,0)});
  d.box('tower-left-cap','Tower / left cap',301,232,26,16,5,a.dark,{gradient:grad(a.base,a.dark)});
  d.box('tower-right-cap','Tower / right cap',673,232,26,16,5,a.dark,{gradient:grad(a.base,a.dark)});
  d.stroke('cable-left','Cable / main left',[{x:112,y:546,out:[200,420]},{x:314,y:252,in:[252,330]}],a.dark,3.5);
@@ -754,8 +754,8 @@ function bridge(d:Drawing):VectorGenerationContract['parts']{
  // Hangers follow the main cable curve down to the deck, evenly spaced.
  for(let i=0;i<19;i++){const x=128+i*40.5;const cableY=x<314?546-(x-112)*1.45:x>686?252+(x-686)*1.45:536-Math.pow(Math.abs(x-500)/186,2)*284;
   d.box('suspender-'+i,'Cable / suspender '+(i+1),x-1,Math.max(258,cableY),2,552-Math.max(258,cableY),1,a.dark,{appearance:{opacity:.85}});}
- d.box('railing','Bridge deck / railing',105,540,790,5,2,d.brief.modern?a.light:'#e8dcc0',{gradient:grad('#ffffff','#c9b48c')});
- d.box('deck','Bridge deck',105,554,790,10,4,'#3d4c5e',{gradient:grad('#5d7186','#2c3a4a')});
+ d.box('railing','Bridge deck / railing',105,538,790,6,2,d.brief.modern?a.light:'#e8dcc0',{gradient:grad('#ffffff','#c9b48c')});
+ d.box('deck','Bridge deck',105,548,790,36,4,'#22344d',{gradient:grad('#5d7186','#2c3a4a')});
  return [{name:'Bridge deck',minPaths:2,minSpan:700},{name:'Tower',minPaths:4,colors:[a.base]},{name:'Cable',minPaths:8},{name:'Water',minPaths:2},{name:'Pier',minPaths:2}];
 }
 function factory(d:Drawing):VectorGenerationContract['parts']{
@@ -1852,7 +1852,7 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
     &&!(entry.subject==='mountain'&&/foothill|pine/i.test(name)),
    ['bridge','cloud'].includes(entry.subject));
   const anchored=entry.subject==='bridge'?paths.map(path=>/pier \/ (left|right)$/i.test(path.name)
-    ?{...path,nodes:path.nodes.map(n=>n.y>Math.max(...path.nodes.map(m=>m.y))-30?{...n,y:Math.min(708,n.y+30),...(n.in?{in:[n.in[0],Math.min(708,n.in[1]+30)] as [number,number]}:{}),...(n.out?{out:[n.out[0],Math.min(708,n.out[1]+30)] as [number,number]}:{})}:n)}:path):paths;
+    ?{...path,nodes:path.nodes.map(n=>n.y>Math.max(...path.nodes.map(m=>m.y))-30?{...n,y:Math.min(752,n.y+74),...(n.in?{in:[n.in[0],Math.min(752,n.in[1]+74)] as [number,number]}:{}),...(n.out?{out:[n.out[0],Math.min(752,n.out[1]+74)] as [number,number]}:{})}:n)}:path):paths;
   add(recolor(entry,anchored,tone),id,label.trim(),true);
   if(entry.subject==='bridge'){const feet=anchored.filter(path=>/pier \/ (left|right)$/i.test(path.name)).flatMap(path=>{
    const xs=path.nodes.map(n=>n.x),ys=path.nodes.map(n=>n.y),cx=(Math.min(...xs)+Math.max(...xs))/2000,by=Math.max(...ys)/1000;
@@ -1894,6 +1894,7 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
   const water:VectorPath[]=[
    d.poly('Staged foreground / River plane',[[0,0.665],[0.25,0.635],[0.55,0.655],[0.8,0.63],[1,0.66],[1,1],[0,1]],turq?'#57b3b0':'#4d84a8'),
    d.blob('Staged foreground / River deep channel',[[0,0.80],[0.25,0.76],[0.55,0.79],[0.85,0.77],[1,0.79],[1,1],[0,1]],turq?'#3d8f96':'#33617f','none',0,0.6),
+   d.blob('Staged foreground / River light band',[[0,0.7],[0.3,0.675],[0.6,0.69],[1,0.675],[1,0.74],[0.6,0.76],[0.3,0.745],[0,0.76]],turq?'#79c6c0':'#6d9cba','none',0,0.5),
    d.taper('Staged foreground / River far bank',[[0,0.665],[0.25,0.635],[0.55,0.655],[0.8,0.63],[1,0.66]],[0.004,0.005,0.005,0.005,0.004],'#6f9a94'),
    ...d.reflection('Staged foreground / River ripples left',0.18,0.72,0.12,'#cfe8e2',5,3),
    ...d.reflection('Staged foreground / River ripples centre',0.52,0.76,0.16,'#cfe8e2',6,7),
@@ -1906,7 +1907,7 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
  if(/pine|evergreen/i.test(prompt)){
   const forest:VectorPath[]=[];
   [[0.03,0.74,0.34],[0.08,0.74,0.27],[0.125,0.73,0.21],[0.775,0.70,0.30],[0.835,0.71,0.42],[0.895,0.71,0.48],[0.95,0.72,0.40],[0.99,0.73,0.46]].forEach(([x,y,h],i)=>
-   forest.push(...d.pine('Staged mid / Pine forest '+(i+1),x!+seed*0.008*(i%2?1:-1),y!,h!*(1+seed*0.05*(i%2?1:-1)),'#33506c','#52799c')));
+   forest.push(...d.pine('Staged mid / Pine forest '+(i+1),x!+seed*0.008*(i%2?1:-1),y!,h!*(1+seed*0.05*(i%2?1:-1)),'#223f5c','#3f6484')));
   add(forest,'stage-forest','pine forest (mid)');
  }
  // Mid: bridge, then house cluster (plural/cluster/village), then rest.
@@ -1923,7 +1924,7 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
    const grounded=has('river')||has('wave');
    if(grounded)add([d.blob('Staged mid / House bank slope',[[0.6,0.92],[0.66,0.75],[0.76,0.675],[0.88,0.665],[1,0.68],[1,1],[0.7,1],[0.62,0.97]],'#3d5468','none',0,0.45),
     d.blob('Staged mid / House bank facet',[[0.66,0.78],[0.77,0.72],[0.89,0.73],[0.92,0.79],[0.8,0.83],[0.69,0.82]],'#4c677a','none',0,0.7)],'stage-house-bank','house bank (mid)');
-   const s=grounded?{left:655,top:470,right:925,bottom:678}:e.slot,w=s.right-s.left,h=s.bottom-s.top;
+   const s=grounded?{left:685,top:498,right:930,bottom:678}:e.slot,w=s.right-s.left,h=s.bottom-s.top;
    const at=(fx:number,fy:number,fw:number,fh:number):Slot=>({left:s.left+fx*w,top:s.top+fy*h,right:s.left+(fx+fw)*w,bottom:s.top+(fy+fh)*h});
    placeSubject(e,at(0.50,0.0,0.46,0.68),'stage-house-back','Staged mid: House cluster back ',0);
    placeSubject(e,at(0.24,0.20,0.48,0.80),'stage-house-mid','Staged mid: House cluster mid ',1);
@@ -1949,12 +1950,12 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
   fore.push(d.blob('Staged foreground / Bank vegetation left',[[0,0.86],[0.1,0.81],[0.2,0.85],[0.26,0.9],[0.14,0.95],[0,0.94]],'#2f5d5a'));
  }
  if(/coral|wild grasses|shrubs|grasses/i.test(prompt)){
-  [[0.62,0.84],[0.72,0.8],[0.82,0.79],[0.92,0.82],[0.16,0.86],[0.24,0.9]].forEach(([x,y],i)=>
-   fore.push(...d.reedClump('Staged foreground / Coral tuft '+(i+1),x!,y!,0.055,'#d94f52','#9e2f45',i+3,8)));
+  [[0.62,0.86],[0.7,0.82],[0.78,0.8],[0.86,0.8],[0.94,0.84],[0.14,0.88],[0.22,0.92],[0.66,0.92],[0.9,0.92]].forEach(([x,y],i)=>
+   fore.push(...d.reedClump('Staged foreground / Coral tuft '+(i+1),x!,y!,0.085,'#d94f52','#9e2f45',i+3,8)));
  }
  if(/reed|wild grasses|grasses/i.test(prompt)){
-  fore.push(...d.reedClump('Staged foreground / Reeds left',0.035,1.02,0.13-seed*0.01,'#e86a5a','#b03040',3+seed,13));
-  fore.push(...d.reedClump('Staged foreground / Reeds right',0.955,1.02,0.14-seed*0.012,'#e86a5a','#b03040',7+seed,14));
+  fore.push(...d.reedClump('Staged foreground / Reeds left',0.035,1.02,0.2-seed*0.01,'#e86a5a','#b03040',3+seed,13));
+  fore.push(...d.reedClump('Staged foreground / Reeds right',0.955,1.02,0.22-seed*0.012,'#e86a5a','#b03040',7+seed,14));
  }
  // Reflections are drawn in the water layer above, never in the
  // foreground layer: land/banks drawn later cover any ripple that
