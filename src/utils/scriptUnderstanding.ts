@@ -9,7 +9,8 @@
  * meaning, negation scope, rhetorical devices, story-world
  * continuity. This module fuses those analyses into one direction
  * per scene — same shape the model produced (meaning, emotion,
- * intention, subject, setting, style, camera) — instantly, offline,
+ * intention, subject, action/secondary/relation, setting, style,
+ * camera) — instantly, offline,
  * no download, no GPU, deterministic.
  */
 import { analyzeIntention } from './sentenceIntention';
@@ -24,7 +25,9 @@ import { checkScenes, type SceneCheck } from './sceneSelfCheck';
 import type { LocalCamera, LocalSceneDirection } from './localDirector';
 
 export interface RuleSceneDirection extends LocalSceneDirection {
-  relation: DiscourseRelation;
+  /** Discourse link to neighbouring sentences — NOT the proposition
+   *  relation (subject relation secondary) on the base direction. */
+  discourseRelation: DiscourseRelation;
   valence: number;
   arousal: number;
   /** Deeper semantics: roles, time, comparison, numbers, irony… */
@@ -189,10 +192,17 @@ export function understandScript(captions: readonly string[]): ScriptUnderstandi
       emotion: emotionLabel,
       intention: intention.intention,
       subject: subject.slice(0, 160),
+      // Proposition (rule path): verb from semantics when found;
+      // secondary/relation stay empty rather than inventing a link
+      // the rules cannot phrase — patient/comparison detail already
+      // rides in semantics + reasons for the composition step.
+      action: sem?.action && sem.action !== 'be' ? sem.action : '',
+      secondary: '',
+      relation: '',
       setting,
       style: style.id,
       camera,
-      relation,
+      discourseRelation: relation,
       valence,
       arousal: emo?.arousal ?? 0,
       semantics: sem,

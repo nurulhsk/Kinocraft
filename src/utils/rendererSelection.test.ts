@@ -4,7 +4,8 @@ import { chooseRenderer, literalDataRows } from './rendererSelection';
 
 test('renderer: model wins, rules strict, vector default', () => {
   const dir = { index: 0, meaning: 'm', emotion: 'wonder', intention: 'statement',
-    subject: 'planet', setting: 'space', style: 'flat', camera: 'locked' as const,
+    subject: 'planet', action: 'orbits', secondary: 'its star', relation: 'around',
+    setting: 'space', style: 'flat', camera: 'locked' as const,
     engines: { renderer: { kind: 'three3d' as const, reason: 'orbit depth' } } };
   assert.equal(chooseRenderer('A quiet village morning.', dir).kind, 'three3d');
   assert.equal(chooseRenderer('Revenue compared: alpha 40 percent, beta 64 percent.').kind, 'd3-data');

@@ -1090,6 +1090,199 @@ const childPlay: HeroFn = (d, cx, baseY, h, variant) => {
   return p;
 };
 
+/* ---------------- proposition catalogue gaps (owner 2026-12-23) ----------
+ * Subjects a proposition names must exist as recognisable heroes, or the
+ * relation falls back to a duplicate/abstract shape: caterpillar and
+ * butterfly (becomes), river flood (causes), box (contains), Earth and
+ * Mars / ocean floor (above / compare). Registered in SUBJECT_HEROES_C. */
+
+const caterpillar: HeroFn = (d, cx, baseY, h) => {
+  const k = kit(d, cx, baseY, h);
+  const p: VectorPath[] = [];
+  // Leaf the caterpillar crawls on, stem and vein.
+  p.push(k.blob('Caterpillar leaf', [[-0.92, 0.1], [-0.6, 0.34], [-0.1, 0.4], [0.5, 0.34], [0.92, 0.14], [0.55, 0.02], [-0.2, 0.0], [-0.75, 0.02]], '#57a047'));
+  p.push(k.blob('Caterpillar leaf shade', [[-0.92, 0.1], [-0.2, 0.18], [0.55, 0.02], [-0.2, 0.0], [-0.75, 0.02]], '#478a3a'));
+  p.push(k.line('Caterpillar leaf vein', [[-0.85, 0.1], [0.85, 0.16]], '#2f6b2a', 0.025));
+  p.push(k.line('Caterpillar leaf stem', [[-0.85, 0.1], [-1.0, 0.0]], '#2f6b2a', 0.04));
+  // Arched segmented body, tail low left, head raised right.
+  const segs: [number, number, number][] = [
+    [-0.68, 0.34, 0.15], [-0.44, 0.46, 0.18], [-0.18, 0.56, 0.2],
+    [0.1, 0.6, 0.21], [0.38, 0.58, 0.2], [0.62, 0.52, 0.18],
+  ];
+  segs.forEach(([u, v, r], i) => {
+    p.push(k.circ(`Caterpillar segment ${i + 1}`, u, v, r, i % 2 ? '#7bc950' : '#8fd45e'));
+    p.push(k.ell(`Caterpillar segment shade ${i + 1}`, u + r * 0.35, v - r * 0.45, r * 0.62, r * 0.5, '#5da83e'));
+    p.push(k.circ(`Caterpillar spot ${i + 1}`, u - r * 0.25, v + r * 0.4, r * 0.2, '#f4c95d'));
+    p.push(k.line(`Caterpillar leg ${i + 1}`, [[u - 0.04, v - r * 0.85], [u - 0.1, 0.16]], '#2f6b2a', 0.035));
+  });
+  // Head with eye, smile and antennae.
+  p.push(k.circ('Caterpillar head', 0.82, 0.56, 0.19, '#a5e075'));
+  p.push(k.circ('Caterpillar eye', 0.88, 0.62, 0.035, '#263238'));
+  p.push(k.circ('Caterpillar eye shine', 0.895, 0.635, 0.013, '#ffffff'));
+  p.push(k.circ('Caterpillar cheek', 0.9, 0.5, 0.045, '#f2a65a'));
+  p.push(k.line('Caterpillar smile', [[0.86, 0.47], [0.94, 0.5]], '#2f6b2a', 0.02));
+  p.push(k.line('Caterpillar antenna left', [[0.76, 0.72], [0.66, 0.9]], '#2f6b2a', 0.025));
+  p.push(k.line('Caterpillar antenna right', [[0.86, 0.74], [0.88, 0.93]], '#2f6b2a', 0.025));
+  p.push(k.circ('Caterpillar antenna tip left', 0.66, 0.91, 0.04, '#f4c95d'));
+  p.push(k.circ('Caterpillar antenna tip right', 0.88, 0.94, 0.04, '#f4c95d'));
+  return p;
+};
+
+const butterfly: HeroFn = (d, cx, baseY, h) => {
+  const k = kit(d, cx, baseY, h);
+  const p: VectorPath[] = [];
+  // Flower below, so the butterfly reads in a garden, not as a shape.
+  p.push(k.line('Butterfly flower stem', [[0, 0.02], [0.02, 0.24]], '#478a3a', 0.04));
+  p.push(k.blob('Butterfly flower leaf', [[0.02, 0.12], [0.3, 0.2], [0.34, 0.08], [0.08, 0.04]], '#57a047'));
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2;
+    p.push(k.circ(`Butterfly flower petal ${i + 1}`, Math.cos(a) * 0.13, 0.3 + Math.sin(a) * 0.09, 0.085, '#e883b0'));
+  }
+  p.push(k.circ('Butterfly flower centre', 0, 0.3, 0.07, '#f4c95d'));
+  // Four wings: large upper, smaller lower, spots and edge bands.
+  const wing = (side: 1 | -1) => {
+    const s = side;
+    p.push(k.blob(`Butterfly upper wing ${s < 0 ? 'left' : 'right'}`,
+      [[0.04 * s, 0.72], [0.3 * s, 0.98], [0.68 * s, 1.02], [0.92 * s, 0.86], [0.88 * s, 0.62], [0.5 * s, 0.56], [0.12 * s, 0.6]],
+      s < 0 ? '#7a5fb5' : '#8a6fc5'));
+    p.push(k.blob(`Butterfly lower wing ${s < 0 ? 'left' : 'right'}`,
+      [[0.05 * s, 0.58], [0.45 * s, 0.56], [0.78 * s, 0.44], [0.72 * s, 0.26], [0.38 * s, 0.24], [0.1 * s, 0.36]],
+      s < 0 ? '#e15a7a' : '#eb6f8d'));
+    p.push(k.circ(`Butterfly wing spot large ${s < 0 ? 'left' : 'right'}`, 0.58 * s, 0.8, 0.11, '#f4c95d'));
+    p.push(k.circ(`Butterfly wing spot small ${s < 0 ? 'left' : 'right'}`, 0.34 * s, 0.68, 0.06, '#ffffff'));
+    p.push(k.circ(`Butterfly lower spot ${s < 0 ? 'left' : 'right'}`, 0.48 * s, 0.4, 0.07, '#ffd9e4'));
+  };
+  wing(-1); wing(1);
+  // Body, head, antennae.
+  p.push(k.ell('Butterfly body', 0, 0.58, 0.09, 0.3, '#37414a'));
+  p.push(k.ell('Butterfly body stripe', 0, 0.5, 0.095, 0.05, '#f4c95d'));
+  p.push(k.circ('Butterfly head', 0, 0.92, 0.1, '#263238'));
+  p.push(k.circ('Butterfly eye left', -0.04, 0.94, 0.022, '#ffffff'));
+  p.push(k.circ('Butterfly eye right', 0.04, 0.94, 0.022, '#ffffff'));
+  p.push(k.line('Butterfly antenna left', [[-0.04, 1.0], [-0.3, 1.14]], '#263238', 0.022));
+  p.push(k.line('Butterfly antenna right', [[0.04, 1.0], [0.3, 1.14]], '#263238', 0.022));
+  p.push(k.circ('Butterfly antenna tip left', -0.31, 1.15, 0.035, '#e15a7a'));
+  p.push(k.circ('Butterfly antenna tip right', 0.31, 1.15, 0.035, '#e15a7a'));
+  return p;
+};
+
+const riverFlood: HeroFn = (d, cx, baseY, h) => {
+  const k = kit(d, cx, baseY, h);
+  const p: VectorPath[] = [];
+  // Village huts first; flood water is drawn over their lower walls.
+  const hut = (u: number, s: number, wall: string, roof: string, name: string) => {
+    p.push(k.rect(`${name} walls`, u - 0.24 * s, 0.78 * s + 0.06, 0.48 * s, 0.58 * s, 0.02, wall));
+    p.push(k.poly(`${name} thatch roof`,
+      [[u - 0.34 * s, 0.74 * s + 0.06], [u, 1.08 * s + 0.06], [u + 0.34 * s, 0.74 * s + 0.06]], roof));
+    p.push(k.poly(`${name} roof shade`,
+      [[u, 1.08 * s + 0.06], [u + 0.34 * s, 0.74 * s + 0.06], [u + 0.1 * s, 0.74 * s + 0.06]], '#8a5a2b'));
+    p.push(k.rect(`${name} door`, u - 0.07 * s, 0.56 * s + 0.06, 0.15 * s, 0.38 * s, 0.015, '#6b4220'));
+    p.push(k.rect(`${name} window`, u + 0.11 * s, 0.64 * s + 0.06, 0.11 * s, 0.12 * s, 0.015, '#ffe9a8'));
+  };
+  hut(-0.4, 0.95, '#f2e3c2', '#b07a45', 'Flood village hut left');
+  hut(0.3, 1.08, '#e8d9bc', '#a06a38', 'Flood village hut right');
+  p.push(k.rect('Flood tree trunk', 0.68, 0.68, 0.06, 0.52, 0.02, '#6b4220'));
+  p.push(k.circ('Flood tree canopy', 0.71, 0.84, 0.17, '#478a3a'));
+  p.push(k.circ('Flood tree canopy light', 0.62, 0.93, 0.11, '#57a047'));
+  // River in flood: wide water band across the whole village, wavy top
+  // edge, current lines and ripples around the hut walls.
+  p.push(k.poly('River flood water', [[-0.82, 0.4], [-0.45, 0.46], [-0.1, 0.41], [0.25, 0.47], [0.55, 0.42], [0.82, 0.45], [0.82, 0.0], [-0.82, 0.0]], '#2a7db5'));
+  p.push(k.poly('River flood water light', [[-0.82, 0.4], [-0.45, 0.46], [-0.1, 0.41], [0.25, 0.47], [0.55, 0.42], [0.82, 0.45], [0.82, 0.32], [0.3, 0.3], [-0.35, 0.31], [-0.82, 0.29]], '#57a8d4'));
+  p.push(k.line('River flood current one', [[-0.68, 0.22], [-0.35, 0.26], [0.0, 0.22]], '#bfe6f2', 0.03));
+  p.push(k.line('River flood current two', [[0.12, 0.13], [0.42, 0.17], [0.7, 0.13]], '#bfe6f2', 0.03));
+  p.push(k.ell('Flood ripple hut left', -0.4, 0.42, 0.26, 0.035, 'none', '#dff2f7', 0.018));
+  p.push(k.ell('Flood ripple hut right', 0.3, 0.44, 0.3, 0.04, 'none', '#dff2f7', 0.018));
+  p.push(k.ell('Flood ripple tree', 0.71, 0.4, 0.12, 0.025, 'none', '#dff2f7', 0.015));
+  return p;
+};
+
+const boxHero: HeroFn = (d, cx, baseY, h) => {
+  const k = kit(d, cx, baseY, h);
+  const p: VectorPath[] = [];
+  // Open cardboard box in three-quarter view: dark opening, two open
+  // flaps, front and side faces, tape stripe and edge seams. Contents
+  // are drawn by the proposition hero over the opening.
+  p.push(k.poly('Box back flap', [[-0.62, 0.78], [-0.86, 1.02], [-0.3, 1.06], [-0.08, 0.84]], '#c99a5e'));
+  p.push(k.poly('Box right flap', [[0.34, 0.86], [0.78, 1.04], [0.92, 0.82], [0.56, 0.7]], '#b98a4e'));
+  p.push(k.poly('Box opening', [[-0.62, 0.78], [-0.08, 0.9], [0.56, 0.78], [0.34, 0.62], [-0.36, 0.58]], '#5d4020'));
+  p.push(k.poly('Box inner wall', [[-0.36, 0.58], [0.34, 0.62], [0.3, 0.5], [-0.3, 0.47]], '#7a5527'));
+  p.push(k.poly('Box front face', [[-0.72, 0.62], [0.28, 0.56], [0.28, 0.02], [-0.72, 0.02]], '#d9ab6a'));
+  p.push(k.poly('Box side face', [[0.28, 0.56], [0.72, 0.68], [0.72, 0.14], [0.28, 0.02]], '#bd8f4f'));
+  p.push(k.poly('Box front flap', [[-0.72, 0.62], [0.28, 0.56], [0.18, 0.4], [-0.8, 0.44]], '#e5bc7d'));
+  p.push(k.poly('Box tape stripe', [[-0.3, 0.59], [-0.14, 0.58], [-0.14, 0.02], [-0.3, 0.02]], '#f2e3c2'));
+  p.push(k.line('Box front seam', [[-0.72, 0.3], [0.28, 0.26]], '#a87c40', 0.02));
+  p.push(k.line('Box side seam', [[0.28, 0.3], [0.72, 0.4]], '#96703a', 0.02));
+  p.push(k.poly('Box label', [[-0.62, 0.22], [-0.4, 0.21], [-0.4, 0.08], [-0.62, 0.08]], '#f6ecd8'));
+  return p;
+};
+
+const planetDisc = (
+  k: K, name: string, body: string, shade: string, land: string, landShade: string,
+  grid: boolean,
+): VectorPath[] => {
+  const p: VectorPath[] = [];
+  p.push(k.circ(`${name} body`, 0, 0.52, 0.46, body));
+  p.push(k.blob(`${name} shade crescent`,
+    [[0.18, 0.94], [0.42, 0.72], [0.46, 0.45], [0.34, 0.18], [0.12, 0.08], [0.22, 0.4], [0.2, 0.7]], shade));
+  p.push(k.blob(`${name} continent west`,
+    [[-0.38, 0.66], [-0.2, 0.82], [-0.02, 0.74], [-0.08, 0.54], [-0.26, 0.44], [-0.4, 0.54]], land));
+  p.push(k.blob(`${name} continent east`,
+    [[0.08, 0.42], [0.28, 0.48], [0.34, 0.32], [0.18, 0.2], [0.04, 0.28]], landShade));
+  p.push(k.blob(`${name} continent south`,
+    [[-0.3, 0.3], [-0.12, 0.36], [-0.08, 0.2], [-0.24, 0.14]], landShade));
+  p.push(k.blob(`${name} ice cap`,
+    [[-0.24, 0.9], [-0.06, 0.98], [0.14, 0.94], [0.2, 0.86], [0.0, 0.82], [-0.18, 0.83]], '#ffffff'));
+  if (grid) {
+    // Map grid: this planet is the mapped side of a comparison.
+    p.push(k.ell(`${name} map grid equator`, 0, 0.52, 0.46, 0.13, 'none', '#ffffff', 0.016));
+    p.push(k.ell(`${name} map grid meridian`, 0, 0.52, 0.16, 0.46, 'none', '#ffffff', 0.016));
+    p.push(k.ell(`${name} map grid meridian wide`, 0, 0.52, 0.34, 0.46, 'none', '#ffffff', 0.012));
+  }
+  return p;
+};
+
+const earthHero: HeroFn = (d, cx, baseY, h) => {
+  const k = kit(d, cx, baseY, h);
+  const p = planetDisc(k, 'Earth', '#2a7db5', '#1d5f8a', '#57a047', '#478a3a', false);
+  p.push(k.blob('Earth cloud swirl one', [[-0.34, 0.58], [-0.1, 0.64], [0.12, 0.58], [-0.08, 0.5], [-0.3, 0.5]], '#ffffff'));
+  p.push(k.blob('Earth cloud swirl two', [[0.02, 0.3], [0.26, 0.34], [0.3, 0.26], [0.08, 0.22]], '#eaf6fb'));
+  p.push(k.ell('Earth atmosphere ring', 0, 0.52, 0.52, 0.52, 'none', '#7fc4d8', 0.02));
+  return p;
+};
+
+const marsHero: HeroFn = (d, cx, baseY, h) => {
+  const k = kit(d, cx, baseY, h);
+  const p = planetDisc(k, 'Mars', '#d96a3d', '#b5502a', '#c25530', '#a84a28', true);
+  p.push(k.circ('Mars crater rim', -0.18, 0.62, 0.09, '#a84a28'));
+  p.push(k.circ('Mars crater', -0.18, 0.62, 0.06, '#8f3d20'));
+  p.push(k.circ('Mars crater small', 0.2, 0.38, 0.055, '#a84a28'));
+  return p;
+};
+
+const oceanFloor: HeroFn = (d, cx, baseY, h) => {
+  const k = kit(d, cx, baseY, h);
+  const p: VectorPath[] = [];
+  // The unmapped side: dark water, a seabed trench, rocks and a fish,
+  // inside a dashed survey border that was never filled in.
+  p.push(k.poly('Ocean floor water', [[-0.7, 0.98], [0.7, 0.98], [0.7, 0.02], [-0.7, 0.02]], '#12455e'));
+  p.push(k.blob('Ocean floor seabed', [[-0.7, 0.34], [-0.4, 0.44], [-0.12, 0.24], [0.14, 0.18], [0.42, 0.36], [0.7, 0.42], [0.7, 0.02], [-0.7, 0.02]], '#c9b183'));
+  p.push(k.blob('Ocean floor trench shade', [[-0.12, 0.24], [0.14, 0.18], [0.42, 0.36], [0.34, 0.06], [-0.02, 0.04]], '#a98f5f'));
+  p.push(k.poly('Ocean floor rock left', [[-0.6, 0.36], [-0.46, 0.56], [-0.3, 0.4], [-0.36, 0.28]], '#5d6c7a'));
+  p.push(k.poly('Ocean floor rock right', [[0.42, 0.36], [0.56, 0.52], [0.68, 0.36], [0.6, 0.24]], '#4c5a66'));
+  p.push(k.blob('Ocean floor fish body', [[-0.3, 0.7], [-0.02, 0.82], [0.26, 0.75], [0.34, 0.65], [0.08, 0.55], [-0.22, 0.57]], '#e8833d'));
+  p.push(k.poly('Ocean floor fish tail', [[-0.3, 0.7], [-0.52, 0.84], [-0.5, 0.56]], '#c96a2e'));
+  p.push(k.circ('Ocean floor fish eye', 0.2, 0.7, 0.035, '#263238'));
+  const dash = (name: string, a: UV, b: UV) => {
+    const path = k.line(name, [a, b], '#ffffff', 0.022);
+    p.push({ ...path, strokeStyle: { dash: [14, 10], cap: 'round' as const } });
+  };
+  dash('Ocean floor unmapped border top', [-0.72, 1.0], [0.72, 1.0]);
+  dash('Ocean floor unmapped border bottom', [-0.72, 0.0], [0.72, 0.0]);
+  dash('Ocean floor unmapped border left', [-0.72, 0.0], [-0.72, 1.0]);
+  dash('Ocean floor unmapped border right', [0.72, 0.0], [0.72, 1.0]);
+  return p;
+};
+
 export const HEROES_C: Record<string, HeroFn> = {
   'ocean-wave': oceanWave,
   'ship-boat': shipBoat,
@@ -1120,4 +1313,11 @@ export const SUBJECT_HEROES_C: Record<string, HeroFn> = {
   goat,
   'water-carrier': waterCarrier,
   'market-stall': marketStall,
+  caterpillar,
+  butterfly,
+  'river-flood': riverFlood,
+  box: boxHero,
+  earth: earthHero,
+  mars: marsHero,
+  'ocean-floor': oceanFloor,
 };

@@ -187,8 +187,13 @@ export function applyNeedBasedEngines(
     const words = caption.trim().split(/\s+/).filter(Boolean);
     const keyword = keywordOf(caption);
     const figureRaw = caption.match(/\d[\d,.]*\s*(?:%|percent|billion|million|thousand|dollars?)?/i)?.[0]?.trim().replace(/[,.]+$/, '');
-    // A bare year is a documentary date cue, not an evidence figure.
-    const figure = figureRaw && /^(1[0-9]{3}|20[0-2][0-9])$/.test(figureRaw) ? undefined : figureRaw;
+    // A bare year is a documentary date cue, not an evidence figure;
+    // neither is a chapter number ("Chapter 2" -> metric "2" spent
+    // the overlay budget before Documentary could use it, audit
+    // 2026-12-23).
+    const figure = figureRaw && (/^(1[0-9]{3}|20[0-2][0-9])$/.test(figureRaw)
+      || new RegExp(`chapter\\s+${figureRaw.replace(/[^\d]/g, '')}\\b`, 'i').test(caption))
+      ? undefined : figureRaw;
     const modelFigure = model?.evidence && inCaption(model.evidence.figure)
       ? model.evidence.figure : undefined;
 
@@ -207,7 +212,10 @@ export function applyNeedBasedEngines(
     const hasIllustration = visible.some(e =>
       e.vectorForge || e.vectorGraphic || e.label.startsWith('Vector Forge /')
       || (e.fullBleed && /illustration/i.test(e.label)));
-    const hasData = visible.some(e => e.dataMotion || e.geoMotion || e.type === 'metric' || e.type === 'stat-pair');
+    // A D3 renderer layer already shows the figures; adding a metric
+    // card duplicates them (render-watch 2026-12-23).
+    const hasData = visible.some(e => e.dataMotion || e.geoMotion || e.type === 'metric' || e.type === 'stat-pair'
+      || e.label.startsWith('D3 data /'));
     const hasIcon = visible.some(e => e.lucideIconName);
     const hasDocumentary = visible.some(e => e.documentary);
     let overlaysAdded = 0; // hierarchy budget: at most one
@@ -380,18 +388,24 @@ export function applyNeedBasedEngines(
     } else if (eKey === 'neutral' && intention === 'statement' && !model?.chroma) {
       notNeeded.push({ engine: 'chroma-craft', reason: 'neutral statement, grade already right' });
     } else {
-      const warm = model?.chroma ? model.chroma.warmth
-        : eKey === 'joy' || eKey === 'love' || eKey === 'warning' ? 14
-        : eKey === 'sorrow' || eKey === 'fear' ? -16 : eKey === 'calm' ? -6 : 4;
-      const sat = model?.chroma ? model.chroma.saturation
-        : eKey === 'sorrow' ? 82 : eKey === 'joy' || eKey === 'wonder' ? 118 : 104;
+      // Subtle, emotion-matched only (owner 2026-12-23): no index/arc
+      // drift — hue rotating by scene number and saturation climbing
+      // by position read as random grade jumps between similar scenes.
+      // The finishing pass (pulseGradeTransitionEffects) makes the
+      // final continuity-smoothed decision.
+      const warm = model?.chroma ? model.chroma.warmth * 0.4
+        : eKey === 'joy' || eKey === 'love' ? 8
+        : eKey === 'sorrow' || eKey === 'fear' ? -8 : eKey === 'calm' ? -3 : 0;
+      const sat = model?.chroma ? 100 + (model.chroma.saturation - 100) * 0.3
+        : eKey === 'sorrow' ? 94 : eKey === 'joy' || eKey === 'wonder' ? 106 : 100;
       scene.colorGrade = {
         ...scene.colorGrade,
-        saturation: clamp(Math.round(sat + arc * 14 - 7 + idx * 2), 60, 140),
-        warmth: clamp(Math.round(warm + (arc - 0.5) * 18), -40, 40),
-        hue: clamp(Math.round((idx % 5 - 2) * 3 + arc * 6), -20, 20),
-        contrast: clamp(Math.round(102 + arc * 10 + (intention === 'warning' ? 8 : 0)), 90, 125),
+        saturation: clamp(Math.round(sat), 88, 112),
+        warmth: clamp(Math.round(warm), -16, 16),
+        hue: clamp(Math.round(warm * 0.2), -4, 4),
+        contrast: clamp(100 + (intention === 'warning' ? 4 : 0), 98, 108),
       };
+      void arc; void idx;
       gradeNote = `sat ${scene.colorGrade.saturation} warmth ${scene.colorGrade.warmth} hue ${scene.colorGrade.hue}`;
       selected.push({ engine: 'chroma-craft', reason: model?.chroma
         ? `Qwen palette ${model.chroma.palette.join(' ')} warmth ${model.chroma.warmth} sat ${model.chroma.saturation}`

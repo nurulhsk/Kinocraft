@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  buildLocalDirectorPrompt, parseLocalDirection, localCameraMotion, localVisualHint, modelWeightsCached, modelLoadProgressLabel,
+  buildLocalDirectorPrompt, parseLocalDirection, localCameraMotion, localProposition, localVisualHint, modelWeightsCached, modelLoadProgressLabel,
 } from './localDirector';
 
 const ROW = {
   meaning: 'The descent begins', emotion: 'wonder', intention: 'statement',
-  subject: 'submersible', setting: 'open sea surface', style: 'deep blue flat vector',
+  subject: 'submersible', action: 'sinks', secondary: 'the trench floor', relation: 'toward',
+  setting: 'open sea surface', style: 'deep blue flat vector',
   camera: 'slide-down',
 };
 
@@ -24,7 +25,55 @@ test('valid direction parses; unknown camera locks instead of failing', () => {
   assert.equal(out?.length, 2);
   assert.equal(out?.[0].camera, 'slide-down');
   assert.equal(out?.[1].camera, 'locked');
-  assert.equal(localVisualHint(out![0]), 'submersible in open sea surface, deep blue flat vector');
+  assert.equal(localVisualHint(out![0]),
+    'submersible sinks toward the trench floor in open sea surface, deep blue flat vector');
+});
+
+test('proposition: prompt demands subject+action+relation+secondary, muted claim', () => {
+  const { system } = buildLocalDirectorPrompt(['Its peak would still be 2 km underwater.']);
+  assert.match(system, /"action"/);
+  assert.match(system, /"secondary"/);
+  assert.match(system, /"relation"/);
+  assert.match(system, /PROPOSITION, not noun/);
+  assert.match(system, /under", secondary "the waterline"/);
+  assert.match(system, /better than", secondary "the ocean floor"/);
+  assert.match(system, /never copy their content/);
+});
+
+test('proposition parses and reaches the visual hint (Everest under, Mars better than)', () => {
+  const everest = { ...ROW, subject: 'Mount Everest peak', action: 'sits submerged',
+    relation: 'under', secondary: 'the waterline', setting: 'deep ocean trench' };
+  const mars = { ...ROW, subject: 'Mars surface map', action: 'is charted in detail',
+    relation: 'better than', secondary: 'the ocean floor', setting: 'split map panel' };
+  const out = parseLocalDirection(JSON.stringify([everest, mars]), 2)!;
+  assert.equal(localProposition(out[0]), 'Mount Everest peak sits submerged under the waterline');
+  assert.match(localVisualHint(out[0]), /Mount Everest peak sits submerged under the waterline/);
+  assert.equal(localProposition(out[1]), 'Mars surface map is charted in detail better than the ocean floor');
+  assert.match(localVisualHint(out[1]), /better than the ocean floor/);
+});
+
+test('strict proposition: noun-only and half propositions fall back (null)', () => {
+  const { action: _a, ...noAction } = ROW;
+  assert.equal(parseLocalDirection(JSON.stringify([noAction]), 1), null);
+  assert.equal(parseLocalDirection(JSON.stringify([{ ...ROW, action: '' }]), 1), null);
+  assert.equal(parseLocalDirection(JSON.stringify([{ ...ROW, action: 'none' }]), 1), null);
+  // secondary without relation, and relation without secondary
+  assert.equal(parseLocalDirection(JSON.stringify([{ ...ROW, relation: '' }]), 1), null);
+  assert.equal(parseLocalDirection(JSON.stringify([{ ...ROW, secondary: '' }]), 1), null);
+  assert.equal(parseLocalDirection(JSON.stringify([{ ...ROW, relation: 'none' }]), 1), null);
+  // secondary repeating the subject is not a second thing
+  assert.equal(parseLocalDirection(JSON.stringify([{ ...ROW, secondary: 'Submersible' }]), 1), null);
+});
+
+test('single-subject sentence: secondary+relation both empty still parses', () => {
+  const out = parseLocalDirection(JSON.stringify([
+    { ...ROW, action: 'sinks into darkness', secondary: '', relation: '' },
+    { ...ROW, subject: 'abyss', action: 'waits below', secondary: 'none', relation: 'n/a' },
+  ]), 2)!;
+  assert.equal(out[0].secondary, '');
+  assert.equal(out[0].relation, '');
+  assert.equal(out[1].secondary, '');
+  assert.equal(localProposition(out[0]), 'submersible sinks into darkness');
 });
 
 test('invalid JSON, wrong count, missing fields all fall back (null)', () => {

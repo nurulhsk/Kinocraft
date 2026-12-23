@@ -116,6 +116,15 @@ const R: Rule[] = [
   ['airplane', 'meadow', /\b(plane|planes|airplane|aeroplane|flight|flights|airport|fly to|flew)\b/i, 4],
   ['food-plate', 'interior', /\b(food|eat|eats|eating|ate|meal|meals|rice and|cook|cooking|kitchen|hungry|hunger|breakfast|lunch|dinner|tea|fruit|fruits|vegetable|vegetables|market food)\b/i, 3],
   ['crowd', 'city', /\b(people|person|man|woman|men|women|crowd|crowds|everyone|everybody|public|society|human|humans|population|millions of people|thousands of people)\b/i, 2],
+  // proposition catalogue subjects (owner 2026-12-23): a named subject
+  // must match its own hero, never an abstract motif or a duplicate.
+  ['caterpillar', 'meadow', /\bcaterpillars?\b/i, 6],
+  ['butterfly', 'meadow', /\bbutterfl(?:y|ies)\b/i, 6],
+  ['river-flood', 'meadow', /\b(river|stream)\b[^.?!]*\bflood\w*\b|\bflood\w*\b[^.?!]*\b(village|homes?|houses?|fields?|roads?)\b|\bflooded village\b/i, 6],
+  ['box', 'stage', /\b(box|crate|chest)\b[^.?!]*\b(contains?|holds?|inside|full of|filled)\b|\b(inside|in) the (box|crate|chest)\b/i, 5],
+  ['earth', 'space', /\b(the earth|planet earth|earth's|above the earth|around the earth|orbit\w* earth)\b/i, 5],
+  ['mars', 'space', /\bmars\b/i, 5],
+  ['ocean-floor', 'ocean', /\b(ocean floor|sea floor|seabed|bottom of (?:our |the )?(?:own )?ocean)\b/i, 6],
 ];
 
 const PEOPLE_RX = /\b(he|she|they|we|i|people|man|woman|men|women|children|child|mother|father|farmer|worker|teacher|student|doctor|king|queen|leader|friend|friends|family|villager|villagers|said|says|asked|told|spoke|speaks|looked|walked|went|came|stood|sat|smiled|laughed|cried)\b/i;
@@ -160,7 +169,7 @@ export function matchGeneral(caption: string, contextText = ''): GeneralMatch {
   boost('chart-growth', 'stage', /\b(price|prices|cost|sales|market|income|wages?|revenue|profit)\b[^.?!]*\b(rose|rise\w*|increas\w*|grow\w*|surge\w*|doubl\w*|percent|\d)\b/i, 5);
   boost('bridge', 'ocean', /\b(build|built|building|construct\w*|cross\w*)\b[^.?!]*\bbridge\b|\bbridge\b[^.?!]*\b(river|across)\b/i, 6);
   boost('satellite', 'space', /\bsatellite\b/i, 5);
-  boost('storm-rain', 'meadow', /\b(rain|flood\w*|storm|monsoon)\b[^.?!]*\b(flood\w*|village|road|home|field|destroy\w*)\b/i, 5);
+  boost('storm-rain', 'meadow', /\b(rain|storm|monsoon)\b[^.?!]*\b(flood\w*|village|road|home|field|destroy\w*)\b/i, 5);
   boost('ship-boat', 'ocean', /\b(boat|ship)\b[^.?!]*\b(carried|carry|sail\w*|cross\w*|across)\b/i, 5);
   boost('handshake', 'stage', /\b(sign\w*|made|reach\w*)\b[^.?!]*\b(deal|agreement|treaty)\b/i, 5);
   let best: GeneralMatch = {

@@ -122,6 +122,8 @@ test('Qwen per-engine decisions apply; invented figure/emphasis rejected', () =>
   const direction = captions.map((_, i) => ({
     index: i, meaning: 'm', emotion: i ? 'wonder' : 'warning',
     intention: 'statement', subject: i ? 'turtle' : 'rising price chart',
+    action: i ? 'drifts' : 'rises', secondary: i ? 'the reef' : 'family budgets',
+    relation: i ? 'below' : 'against',
     setting: i ? 'underwater reef' : 'clean colour field',
     style: 'flat vector', camera: 'locked' as const,
     engines: {

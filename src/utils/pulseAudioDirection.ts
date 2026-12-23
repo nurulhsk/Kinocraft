@@ -1,6 +1,6 @@
 import {requestsPulseSilence} from './pulseSilence';
-import type { Scene, CanvasElement } from '../types/studio';
-import { autoScoreSceneFoley, sceneFoleyReservations, type FoleyReservation } from './kinetiFoley';
+import type { Scene, CanvasElement, LayerSfxPreset } from '../types/studio';
+import { autoScoreSceneFoley, createDefaultLayerSoundFx, sceneFoleyReservations, type FoleyReservation } from './kinetiFoley';
 
 /** Require a matching narrated physical event, not merely an animated graphic. */
 export function pulseFoleyNecessary(text:string, element:CanvasElement, preset:string):boolean {
@@ -31,6 +31,12 @@ export function pulseFoleyBudget(scene: Pick<Scene,'caption'|'duration'>): numbe
  if (/\b(?:in silence|a moment of silence|silent tribute|mourning|grief|quiet reflection)\b/i.test(text)) return 0;
  return scene.duration>=4 && /\b(?:impact|collision|explosion|machinery|assembly|rapid movement)\b/i.test(text) && !/\b(?:no|not|never|without|might|could)\b|\?/i.test(text) ? 2 : 1;
 }
+/** The narrated physical event in this caption, if any (preset to hear). */
+export function pulseFoleyEventPreset(text:string):LayerSfxPreset|undefined{
+ const probe={hidden:false,locked:false,opacity:1} as CanvasElement;
+ const presets:LayerSfxPreset[]=['pro-train-roll','pro-truck-pass','pro-rain-patter','pro-water-flow','pro-water-drop','pro-leaf-rustle','pro-rocket-ignition','pro-gear-turn','pro-turbine-spin','pro-heartbeat','pro-coin-drop','pro-conveyor','pro-robot-servo'];
+ return presets.find(p=>pulseFoleyNecessary(text,probe,p));
+}
 export function directPulseAudio(scenes: readonly Scene[]): Scene[] {
  let offset=0;
  let reservations:FoleyReservation[]=[];
@@ -38,7 +44,30 @@ export function directPulseAudio(scenes: readonly Scene[]): Scene[] {
   reservations=reservations.filter(r=>r.end>=offset-.06);
   const maxNew=pulseFoleyBudget(scene);
   const reserved=reservations.map(r=>({start:r.start-offset,end:r.end-offset}));
-  const scored=maxNew?{...scene,elements:autoScoreSceneFoley(scene,false,{reserved,maxNew,allowCue:(element,preset)=>pulseFoleyNecessary(scene.caption,element,preset)})}:scene;
+  let scored=maxNew?{...scene,elements:autoScoreSceneFoley(scene,false,{reserved,maxNew,allowCue:(element,preset)=>pulseFoleyNecessary(scene.caption,element,preset)})}:scene;
+  // Audible-contribution fix (audit 2026-12-23): autoScore only cues a
+  // layer whose recommended preset matches the narrated event, but the
+  // final visible layers are full-bleed illustrations (recommended
+  // 'pro-soft-reveal') and the matching AssetVault icon is hidden by
+  // then — so "rain falls" / "river flows" scored silence. When the
+  // narration clearly sounds an event and nothing was cued, put that
+  // preset on the largest visible unlocked layer (the hero), ducked
+  // under speech. No event -> still silence; budget/reservations kept.
+  const eventPreset=maxNew?pulseFoleyEventPreset(scene.caption):undefined;
+  if(eventPreset&&!scored.elements.some(e=>!e.hidden&&e.soundFx?.enabled)){
+   // Only a scene visual (full-bleed illustration) or a layer whose
+   // label names the event subject may carry the cue — never a
+   // mismatched icon (a train icon must not sound a rocket launch).
+   const subject=eventPreset.replace(/^pro-|-(roll|pass|patter|flow|drop|rustle|ignition|turn|spin|beat|servo)$/g,'');
+   const hero=scored.elements.filter(e=>!e.hidden&&!e.locked&&!e.soundFx
+     &&(e.fullBleed||e.label.toLowerCase().includes(subject)))
+    .sort((a,b)=>b.width*b.height-a.width*a.height||a.zIndex-b.zIndex)[0];
+   if(hero){
+    const fx=createDefaultLayerSoundFx(eventPreset,'on-enter');
+    fx.volume=Math.min(fx.volume,scene.caption?.trim()?.35:.55);
+    scored={...scored,elements:scored.elements.map(e=>e.id===hero.id?{...e,soundFx:fx}:e)};
+   }
+  }
   reservations.push(...sceneFoleyReservations(scored,offset));
   offset+=scene.duration;
   return scored;

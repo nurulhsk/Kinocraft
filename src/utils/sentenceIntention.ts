@@ -21,8 +21,8 @@ export interface IntentionContext {
   visualHint?: string;
   /** Authoritative direction (model merged with world logic): subject/
    * setting/style/emotion/intention decide the scene, not a hint. */
-  direction?: { subject: string; setting: string; style: string; emotion: string; intention: string; engines?: { vector?: { draw: string; avoid: string; background: 'clean' | 'place' } | null } };
-  directions?: readonly { subject: string; setting: string; style: string; emotion: string; intention: string }[];
+  direction?: { subject: string; setting: string; style: string; emotion: string; intention: string; action?: string; secondary?: string; relation?: string; engines?: { vector?: { draw: string; avoid: string; background: 'clean' | 'place' } | null } };
+  directions?: readonly { subject: string; setting: string; style: string; emotion: string; intention: string; action?: string; secondary?: string; relation?: string }[];
 }
 
 export interface SentenceIntention {

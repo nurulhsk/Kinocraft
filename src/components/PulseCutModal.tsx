@@ -705,6 +705,9 @@ export function PulseCutModal({
       assertGeneratedScenes(scenes,profile.durationSec,subtitleCues);
       check();
       if (execution.issues.some(issue => !issue.corrected)) console.warn('PulseCut quality inspection', execution.issues.filter(issue => !issue.corrected));
+      // Per-engine proof log: selected vs not-needed (with reasons) per scene.
+      console.info('PulseCut engine selection', execution.engineSelection.map(l=>({scene:l.sceneIndex+1,selected:l.selected,notNeeded:l.notNeeded})));
+      console.info('PulseCut applied', execution.appliedLog);
     }
     const voiceoverMeta: VoiceoverTrackMeta = {
       name: audioName || 'Uploaded Voiceover',

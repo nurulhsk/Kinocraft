@@ -287,6 +287,24 @@ export function planPulseEngineInstructions(
          'autonomous asset selection from narration subjects with variety window',
          'no approved match: preserve existing, never substitute unapproved']);
     }
+    // Evidence geography (audit 2026-12-23): a map/place line whose
+    // primary is a staged scene never instructed Evidence at all, so
+    // GeoMotion could never visibly contribute. When the evidence plan
+    // found literal places and no figures, instruct Evidence as support
+    // so the narrated geography is actually shown (literal places only).
+    if (primary !== 'evidence' && evidencePlan.segments[d.index]?.kind === 'geo-highlight') {
+      const evidence = evidencePlan.segments[d.index];
+      add(d, 'evidence', 'support', 65, 'visualise narrated geography',
+        { caption: text, template: d.template, subModule: 'geo-motion', evidencePlan: evidence, autonomous: true },
+        'literal places in narration: geography visual, never invented data',
+        ['only numbers/places literally in the narration', 'no invented data',
+         'autonomous evidence decided from literal narration values only'],
+        [`seg${d.index}:${primary}`], [
+          { id: 'geo-motion', intent: 'visualise narrated geography',
+            payload: { caption: text, template: d.template, evidencePlan: evidence },
+            constraints: ['only numbers/places literally in the narration', 'no invented data'] },
+        ]);
+    }
     // Documentary Studio carries Editorial Studio as its sub-module:
     // editorial framing for evidence visuals, chapter card on topic
     // shift — one instruction, per-sub-module execution and report.

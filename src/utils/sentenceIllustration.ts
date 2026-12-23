@@ -1645,7 +1645,9 @@ export function sentenceIllustrationElements(
   // (pulse loop) and the camera pushes in gently (scene level).
   // Clean composition (owner 2026-12-23): one clear hero on a quiet
   // colour field; background illustration only when place is meaning.
-  composition = cleanComposition(composition, caption, landscape, ctx.index ?? sceneIndex, ctx.direction?.engines?.vector?.background);
+  composition = cleanComposition(composition, caption, landscape, ctx.index ?? sceneIndex, ctx.direction?.engines?.vector?.background,
+    ctx.direction ? `${ctx.direction.subject} ${ctx.direction.setting} ${ctx.direction.intention} ${ctx.direction.engines?.vector?.draw ?? ''}` : '',
+    ctx.direction ? { action: ctx.direction.action, secondary: ctx.direction.secondary, relation: ctx.direction.relation } : undefined);
   const layerCount = Math.max(1, composition.layers.length - 1);
   const elements: CanvasElement[] = composition.layers.map((layer, i) => {
     const depth = i / layerCount;

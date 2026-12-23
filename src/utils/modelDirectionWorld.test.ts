@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { analyzeWorld, worldComposition } from './sentenceWorld';
 import { sentenceIllustrationElements } from './sentenceIllustration';
-import { mergeLocalWithRule, type LocalSceneDirection } from './localDirector';
+import { localProposition, mergeLocalWithRule, type LocalSceneDirection } from './localDirector';
 import { mergeFragmentCues, cueSceneSpans } from './subtitles';
 import { computeCaptionFrameAtTime, createDefaultCaptionStyle } from './captionEngine';
 
@@ -39,9 +39,11 @@ test('her exact sea captions are one underwater world, darkening, no beige/worke
     assert.ok(!/worker|chart/.test(r.family), r.family);
     bgs.push(r.background);
     const names = r.elements.flatMap(e => e.vectorGraphic?.paths.map(p => p.name) ?? []).join(' ');
-    // Clean composition (owner 2026-12-23): no scatter; one hero on a
-    // quiet dark-ocean colour field, background clean by default.
-    assert.match(names, /Clean background field/, `clean field scene ${i}`);
+    // Rich layered scene (owner 2026-12-23): quiet place background +
+    // midground depth + multiple logical objects, no scatter. Clean
+    // never meant an empty single-colour field with one object.
+    assert.match(names, /Clean background field/, `place field scene ${i}`);
+    assert.match(names, /Far depth plane/, `depth plane scene ${i}`);
     assert.doesNotMatch(names, /Bubble|Marine snow|Caustic|Ambient/i, `no scatter scene ${i}`);
   });
   // Everest + Titanic focus present
@@ -64,11 +66,14 @@ test('model direction authoritative merged with world, named entity wins', () =>
   const local: LocalSceneDirection[] = SEA23.map((_, i) => ({
     index: i, meaning: 'm', emotion: 'wonder', intention: 'statement',
     subject: i === 10 ? 'construction worker' : 'diver sinking',
+    action: 'sinks', secondary: 'the ocean floor', relation: 'toward',
     setting: 'field', style: 'flat vector', camera: 'locked',
   }));
   const rule = SEA23.map((_, i) => ({ ...local[i], subject: 'x', setting: 'underwater world, continuous journey' }));
   const merged = mergeLocalWithRule(local, rule, SEA23);
   assert.match(merged[10].subject, /Titanic/);
+  // proposition survives merge and follows the named subject
+  assert.match(localProposition(merged[10]), /Titanic.*sinks toward the ocean floor/);
   assert.match(merged[10].setting, /underwater/);
   assert.match(merged[10].style, /ocean/);
   // directed scene never worker

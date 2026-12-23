@@ -26,6 +26,23 @@ export interface LocalSceneDirection {
   intention: string;
   /** Concrete visual subject to draw. */
   subject: string;
+  /**
+   * Proposition — what the sentence CLAIMS, not just its noun
+   * (owner verdict 2026-12-23: visuals did not represent the audio;
+   * audit: schema was noun-only, so "Everest" drew a mountain and
+   * lost UNDER the waterline). Reads as one phrase:
+   *   subject + action + relation + secondary
+   *   "Mount Everest peak sits submerged under the waterline"
+   *   "Mars surface map is charted better than the ocean floor"
+   * action: verb phrase that reads after the subject (never empty).
+   * secondary: the second concrete thing; relation: the short link
+   * before it (under / better than / inside / against / toward…).
+   * secondary and relation are BOTH '' when the sentence truly has
+   * no second thing — never invent one to fill the field.
+   */
+  action: string;
+  secondary: string;
+  relation: string;
   setting: string;
   style: string;
   camera: LocalCamera;
@@ -89,11 +106,19 @@ export function buildLocalDirectorPrompt(
       'Reply with ONLY a JSON array, no markdown, no explanation. One object per numbered sentence, in order, ' +
       'with exactly these keys: "meaning" (what it means in the story), "emotion", "intention" ' +
       '(statement/question/warning/reveal/contrast/cause/conclusion/negation/metaphor), ' +
-      '"subject" (one concrete thing to draw), "setting" (where), "style" (visual style fitting this script), ' +
+      '"subject" (one concrete thing to draw), ' +
+      '"action" (verb phrase that reads after the subject — what it DOES or how it stands; never empty, never a noun), ' +
+      '"secondary" (the second concrete thing in the claim, or "" when the sentence truly has none — never invent one), ' +
+      '"relation" (short link that reads before secondary: under/above/inside/against/toward/better than/bigger than…; "" exactly when secondary is ""), ' +
+      '"setting" (where), "style" (visual style fitting this script), ' +
+      'PROPOSITION, not noun: subject+action+relation+secondary must read as the claim the sentence makes. ' +
+      'A noun alone fails: for "its peak would still be 2 km underwater" subject "Mount Everest peak", action "sits submerged", relation "under", secondary "the waterline" — the peak UNDER the waterline is the picture, not a mountain. ' +
+      'For "we know Mars better than our own ocean floor" subject "Mars surface map", action "is charted in detail", relation "better than", secondary "the ocean floor" — both maps, one clearly better known. ' +
+      'Use those examples only as format; never copy their content into a script that does not say it. ' +
       '"camera" (locked/zoom-in/zoom-out/slide-down/slide-up/slide-side). ' +
       'Camera moves only where meaning earns it; most scenes are "locked". Never invent facts, numbers or names not in the script. ' +
       'ALSO give "engines": one tuned decision for EACH engine of the video app, or null when that engine is not needed for this scene (need-based: an unneeded engine gives nothing). ' +
-      '"vector":{"draw":exactly what ONE clear hero to draw so a viewer understands the sentence in 1 second — a real logical subject, never random joined shapes,"avoid":what NOT to draw,"background":"clean" (default quiet colour field) or "place" only when the place itself is part of the meaning} or null when illustration is NOT needed because typographic/data/type treatment carries this scene — VectorForge is not mandatory in every video. PulseCut selects only the engines this script needs and assigns each its specific work. ' +
+      '"vector":{"draw":exactly what to draw so a viewer understands the sentence in 1 second — the whole proposition in one clear scene (subject doing action, in relation to secondary when there is one), a real logical subject, never the subject alone when the claim is about where it stands or what it beats, never random joined shapes,"avoid":what NOT to draw,"background":"clean" (default quiet colour field) or "place" only when the place itself is part of the meaning} or null when illustration is NOT needed because typographic/data/type treatment carries this scene — VectorForge is not mandatory in every video. PulseCut selects only the engines this script needs and assigns each its specific work. ' +
       '"motion":{"how":fade/rise/sink/drift/push-in/pull-back/still,"speed":slow/normal/fast} — animate the hero meaningfully, no random small objects. ' +
       '"camera":{"move":same camera enum,"reason":short} ' +
       '"chroma":{"palette":[2-3 hex colours fitting emotion/world, hero must contrast background],"warmth":-40..40,"saturation":60..140} ' +
@@ -105,18 +130,26 @@ export function buildLocalDirectorPrompt(
       '"asset":{"icon":one simple icon name} or null unless an icon layout fits ' +
       '"audio":{"cue":sync-word/pause/swell/duck,"word":word copied from sentence} or null. ' +
       '"renderer":{"kind":"vector" (flat illustration) or "three3d" (Three.js depth/rotation scene) or "d3-data" (D3 chart, only literal figures) or "typographic","reason":short} — choose what this scene truly needs; not everything is vector graphics. ' +
-      'MUTED TEST: with sound off, a viewer must guess what the audio says from the visual alone. Subject/draw must be a REAL logical object that belongs in that world (underwater: fish/submersible/wreck/diver; village: farmer/goat/hut; space: rocket/astronaut/planet) drawn recognisably — a fish must look like a fish (body, tail fin, eye). NEVER abstract shapes, joined random shapes, patterns, corner frames, or decoration. Background clean colour unless place is meaning. ' + 'Keep every value very short. ' +
-      'Example for 2 sentences: [{"meaning":"A farmer starts work at dawn","emotion":"calm","intention":"statement","subject":"farmer with plough","setting":"green field at sunrise","style":"warm earthy flat vector","camera":"locked"},' +
-      '{"meaning":"Rain threatens the crop","emotion":"worry","intention":"warning","subject":"dark storm cloud","setting":"field under grey sky","style":"stark flat vector","camera":"zoom-in"}]',
+      'MUTED TEST: with sound off, a viewer must guess what the audio says from the visual alone — the proposition, not just the topic. A mountain alone does not say "underwater"; a planet alone does not say "better known than the ocean floor". Draw subject+action+relation+secondary so the claim itself is visible. Subject/draw must be a REAL logical object that belongs in that world (underwater: fish/submersible/wreck/diver; village: farmer/goat/hut; space: rocket/astronaut/planet) drawn recognisably — a fish must look like a fish (body, tail fin, eye). NEVER abstract shapes, joined random shapes, patterns, corner frames, or decoration. Background clean colour unless place is meaning. ' + 'Keep every value very short. ' +
+      'Example for 2 sentences: [{"meaning":"A farmer starts work at dawn","emotion":"calm","intention":"statement","subject":"farmer with plough","action":"ploughs","secondary":"field furrows","relation":"across","setting":"green field at sunrise","style":"warm earthy flat vector","camera":"locked"},' +
+      '{"meaning":"Rain threatens the crop","emotion":"worry","intention":"warning","subject":"dark storm cloud","action":"gathers","secondary":"the crop field","relation":"over","setting":"field under grey sky","style":"stark flat vector","camera":"zoom-in"}]',
     user: `/no_think\nScript (${captions.length} sentences):\n${lines}\n\nJSON array of ${captions.length} objects:`,
   };
 }
+
+const PLACEHOLDER = /^(none|n\/?a|null|undefined|unknown|nothing|[-–—])$/i;
+const GENERIC_NOUN = /abstract|shape|pattern|background|decoration|landmark|disc|blob|object$/i;
 
 /**
  * Strict validation. Returns null on anything unusable — caller then
  * uses rule-based direction. Accepts a bare array or {"scenes":[...]}.
  * Scene count must match exactly; every field must be present text;
  * camera must be a known enum (unknown -> locked, not failure).
+ * Proposition is strict: action must be a real verb phrase (a
+ * noun-only row is the failure this schema exists to prevent), and
+ * secondary/relation must be both present or both empty — half a
+ * proposition (a second thing with no link, or a link to nothing)
+ * is unusable, as is a secondary that just repeats the subject.
  */
 export function parseLocalDirection(raw: unknown, expected: number): LocalSceneDirection[] | null {
   let data: unknown = raw;
@@ -139,7 +172,16 @@ export function parseLocalDirection(raw: unknown, expected: number): LocalSceneD
     const subject = clean(row.subject, 80);
     const setting = clean(row.setting, 80);
     if (!meaning || !subject || !setting) return null;
-    if (/abstract|shape|pattern|background|decoration|landmark|disc|blob|object$/i.test(subject)) return null; // generic subject = fine-tuning failed, rules take over
+    if (GENERIC_NOUN.test(subject)) return null; // generic subject = fine-tuning failed, rules take over
+    const action = clean(row.action, 60);
+    if (!action || PLACEHOLDER.test(action)) return null; // noun-only direction: no claim to draw
+    let secondary = clean(row.secondary, 80);
+    let relation = clean(row.relation, 40);
+    if (PLACEHOLDER.test(secondary)) secondary = '';
+    if (PLACEHOLDER.test(relation)) relation = '';
+    if (Boolean(secondary) !== Boolean(relation)) return null; // half a proposition
+    if (secondary && (GENERIC_NOUN.test(secondary)
+      || secondary.toLowerCase() === subject.toLowerCase())) return null;
     const cameraRaw = clean(row.camera, 20).toLowerCase().replace(/[\s_]+/g, '-') as LocalCamera;
     const intentionRaw = clean(row.intention, 40).toLowerCase();
     out.push({
@@ -148,6 +190,9 @@ export function parseLocalDirection(raw: unknown, expected: number): LocalSceneD
       emotion: clean(row.emotion, 40) || 'neutral',
       intention: INTENTIONS.has(intentionRaw) ? intentionRaw : 'statement',
       subject,
+      action,
+      secondary,
+      relation,
       setting,
       style: clean(row.style, 80) || 'flat vector illustration',
       camera: CAMERAS.has(cameraRaw) ? cameraRaw : 'locked',
@@ -163,12 +208,25 @@ export function parseLocalDirection(raw: unknown, expected: number): LocalSceneD
   return out;
 }
 
-/** Illustration hint fed to the hero matcher (subject + setting + style). */
+/**
+ * The claim as one phrase: subject + action + relation + secondary.
+ * Built from fields (not stored) so a named-entity subject override
+ * in mergeLocalWithRule rewrites the proposition too. Empty action
+ * (rule direction with no verb found) degrades to the bare subject.
+ */
+export function localProposition(d: LocalSceneDirection): string {
+  const claim = [d.subject, d.action].filter(Boolean).join(' ');
+  return d.secondary && d.relation ? `${claim} ${d.relation} ${d.secondary}` : claim;
+}
+
+/** Illustration hint fed to the hero matcher: proposition first
+ *  (the claim, not just the noun), then setting + style. */
 export function localVisualHint(d: LocalSceneDirection): string {
   const draw = d.engines?.vector?.draw;
+  const proposition = localProposition(d);
   return draw
-    ? `${draw} — ${d.subject} in ${d.setting}, ${d.style}`
-    : `${d.subject} in ${d.setting}, ${d.style}`;
+    ? `${draw} — ${proposition} in ${d.setting}, ${d.style}`
+    : `${proposition} in ${d.setting}, ${d.style}`;
 }
 
 export interface LocalCameraMotion {
@@ -226,6 +284,12 @@ export function mergeLocalWithRule(
     return {
       ...d,
       subject: named ?? d.subject,
+      // Proposition survives the merge (spread) and follows the
+      // named subject; rule proposition only fills a model gap,
+      // secondary/relation together or not at all.
+      action: d.action || r?.action || '',
+      secondary: d.secondary || (r?.secondary && r?.relation ? r.secondary : ''),
+      relation: d.relation || (r?.secondary && r?.relation ? r.relation : ''),
       setting,
       style: oceanWorld && !/ocean|underwater|deep|dark blue/i.test(d.style)
         ? 'dark ocean depth gradient, underwater, deepening blue'

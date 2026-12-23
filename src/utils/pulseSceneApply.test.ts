@@ -219,13 +219,30 @@ test('finishing balance: earned transitions, exposure floor, effects only where 
   input[1].transitionSource = 'manual';
   const { scenes } = applyPulseEngineDecisions(input, captions, '16:9');
 
-  // Manual transition wins; dissolve default; slide-up descent;
-  // wipe comparison; cut only for shock; dip-black chapter turn.
+  // Manual transition wins; clean cut is the default (no dissolve on
+  // every join); slide-up only for the explicit descent; the
+  // comparison right after it is restrained so specials never pile
+  // up back-to-back; shock cuts; dip-black only for the chapter turn
+  // into complete darkness.
   assert.equal(scenes[1].transition, 'zoom', 'manual transition preserved');
   assert.equal(scenes[2].transition, 'slide-up', `descent: ${scenes[2].transition}`);
-  assert.equal(scenes[3].transition, 'wipe', `comparison: ${scenes[3].transition}`);
+  assert.equal(scenes[3].transition, 'cut', `comparison restrained, no pile-up: ${scenes[3].transition}`);
   assert.equal(scenes[4].transition, 'cut', `shock: ${scenes[4].transition}`);
   assert.equal(scenes[5].transition, 'dip-black', `chapter: ${scenes[5].transition}`);
+  // Grades subtle and continuity-smoothed: no random jump at a cut
+  // (the final exposure lift is the near-black readability floor).
+  scenes.forEach((scene, i) => {
+    const g = scene.colorGrade!;
+    assert.ok(Math.abs(g.warmth) <= 18 && Math.abs(g.hue) <= 5, `scene ${i + 1} subtle warmth/hue`);
+    assert.ok(g.saturation >= 86 && g.saturation <= 114, `scene ${i + 1} subtle saturation ${g.saturation}`);
+    if (i > 0 && i < scenes.length - 1) {
+      const prev = scenes[i - 1].colorGrade!;
+      assert.ok(Math.abs(g.saturation - prev.saturation) <= 10, `saturation step ${i}`);
+      assert.ok(Math.abs(g.warmth - prev.warmth) <= 12, `warmth step ${i}`);
+    }
+  });
+  // Captions untouched by finishing.
+  assert.deepEqual(scenes.map(s => s.caption), captions);
 
   // No scene crushes to black: exposure floor everywhere, and the
   // near-black final background is lifted with a positive exposure.
@@ -295,7 +312,8 @@ test('model direction is authoritative: redraws over compile-time illustration',
   }];
   const direction = [{
     index: 0, meaning: 'goats waiting for her', emotion: 'warm', intention: 'statement',
-    subject: 'goat by bamboo fence', setting: 'village yard', style: 'warm flat vector',
+    subject: 'goat by bamboo fence', action: 'waits', secondary: 'bamboo fence', relation: 'beside',
+    setting: 'village yard', style: 'warm flat vector',
     camera: 'locked' as const,
     engines: { vector: { draw: 'goat standing by bamboo fence', avoid: 'cow', background: 'place' as const } },
   }];
