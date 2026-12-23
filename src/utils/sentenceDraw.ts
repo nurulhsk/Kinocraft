@@ -168,13 +168,13 @@ export class D {
       this.blob(`${name} ivory rim`, body(-u(0.003), -v(0.009), 1.012), rim, 'none', 0, 1.45),
       this.blob(name, body(0, 0, 1), fill, 'none', 0, 1.45),
     ];
-    if (shade) {
+    if (false && shade) {
       // Underside tone clipped to the base curve: a shallow scalloped
       // strip sharing the body's own bottom points, never an oval.
-      const band: Pt[] = [[-0.16, 0.028], [-0.09, 0.042], [-0.02, 0.034], [0.05, 0.044], [0.12, 0.034], [0.16, 0.012],
-        [0.14, 0.04], [0.07, 0.052], [0.0, 0.045], [-0.07, 0.055], [-0.125, 0.048]]
+      const band: Pt[] = [[-0.155, 0.01], [-0.1, 0.03], [-0.04, 0.018], [0.03, 0.032], [0.09, 0.02], [0.15, 0.005],
+        [0.145, 0.035], [0.08, 0.05], [0.01, 0.045], [-0.06, 0.053], [-0.12, 0.047], [-0.16, 0.03]]
         .map(([x, y]) => [cx + u(x * 0.86), cy + v(y * 0.8)]);
-      out.push(this.blob(`${name} shade`, band, shade, 'none', 0, 0.55));
+      out.push(this.blob(`${name} shade`, band, shade!, 'none', 0, 0.55));
     }
     // No crescent strokes: they read as scribble. The clean offset
     // rim behind the body is the only lit edge.
@@ -195,10 +195,10 @@ export class D {
     // Facet shade from the tallest peak down its right slope.
     const tall = peaks.reduce((a, b) => (b[1] < a[1] ? b : a), peaks[0]!);
     out.push(this.blob(`${name} facet`, [
-      [tall[0], tall[1] + 0.004], [tall[0] + 0.035, tall[1] + 0.014],
-      [tall[0] + 0.095, tall[1] + 0.075], [tall[0] + 0.16, tall[1] + (baseY - tall[1]) * 0.6],
-      [tall[0] + 0.07, tall[1] + (baseY - tall[1]) * 0.55], [tall[0] + 0.025, tall[1] + (baseY - tall[1]) * 0.3],
-    ], shade, 'none', 0, 0.85));
+      [tall[0] + 0.004, tall[1] + 0.006], [tall[0] + 0.035, tall[1] + 0.014],
+      [tall[0] + 0.095, tall[1] + 0.075], [tall[0] + 0.13, tall[1] + (baseY - tall[1]) * 0.45],
+      [tall[0] + 0.075, tall[1] + (baseY - tall[1]) * 0.42], [tall[0] + 0.04, tall[1] + (baseY - tall[1]) * 0.2],
+    ], shade, 'none', 0, 0.7));
     return out;
   }
   birds(name: string, cx: number, cy: number, s: number, color: string): VectorPath[] {
@@ -213,7 +213,7 @@ export class D {
    * asymmetric deterministic variation + lit facet sweeps. One
    * silhouette path (editable points), not stacked triangles. */
   pine(name: string, cx: number, baseY: number, h: number, dark: string, light: string): VectorPath[] {
-    const w = (h * 0.155 * this.H) / this.W;
+    const w = (h * 0.128 * this.H) / this.W;
     const seed = Math.abs(Math.sin(cx * 127.1 + baseY * 311.7)) * 100;
     const rnd = (i: number) => { const x = Math.sin(seed + i * 12.9898) * 43758.5453; return x - Math.floor(x); };
     const tiers = 18;
@@ -239,11 +239,12 @@ export class D {
       if (i > 1) left.push([cx - half * 0.74, y - h * 0.018]);
     }
     const silhouette: Pt[] = [...right, [cx + w * 0.3, baseY - h * 0.02], [cx, baseY - h * 0.055], [cx - w * 0.3, baseY - h * 0.02], ...left];
+    const lit: Pt[] = silhouette.map(([x,y])=>[cx+(x-cx)*0.34+w*0.1, baseY-(baseY-y)*0.92]);
     const out: VectorPath[] = [
-      this.taper(`${name} stem`, [[cx, baseY], [cx + w * 0.02, baseY - h * 0.22]], [0.035 * h, 0.018 * h], '#3a2c28'),
+      this.taper(`${name} stem`, [[cx, baseY], [cx + w * 0.02, baseY - h * 0.16]], [0.026 * h, 0.014 * h], '#3a2c28'),
       this.poly(`${name} silhouette`, silhouette, dark),
+      this.poly(`${name} lit side`, lit, light),
     ];
-    void light;
     return out;
   }
   /** Foreground reed/grass clump: many tapered blades fanning from one
@@ -252,13 +253,11 @@ export class D {
     const out: VectorPath[] = [];
     const rnd = (i: number) => { const x = Math.sin(seed * 91.7 + i * 12.9898) * 43758.5453; return x - Math.floor(x); };
     const spread = (h * 0.34 * this.H) / this.W;
-    out.push(this.blob(`${name} base mound`,
-      [[cx - spread * 0.55, baseY], [cx - spread * 0.3, baseY - h * 0.1], [cx, baseY - h * 0.14],
-       [cx + spread * 0.32, baseY - h * 0.09], [cx + spread * 0.55, baseY]], dark, 'none', 0, 0.8));
+
     for (let i = 0; i < blades; i++) {
       const t = blades === 1 ? 0.5 : i / (blades - 1);
       const lean = (t - 0.5) * 2;
-      const bh = h * (0.55 + rnd(i) * 0.55) * (1 - Math.abs(lean) * 0.25);
+      const bh = h * (0.62 + rnd(i) * 0.38) * (1 - Math.abs(lean) * 0.3);
       const bx = cx + lean * spread * 0.35;
       const tipX = bx + lean * spread * (0.32 + rnd(i + 50) * 0.34);
       const midX = bx + lean * spread * 0.22;
@@ -266,16 +265,16 @@ export class D {
       out.push(this.taper(`${name} blade ${i + 1}`,
         [[bx, baseY], [midX + sway * 0.3, baseY - bh * 0.38],
          [midX + sway, baseY - bh * 0.72], [tipX + sway, baseY - bh]],
-        [0.018 * h + 0.0014, 0.012 * h + 0.001, 0.005 * h + 0.0006, 0.001], i % 3 === 0 ? dark : color));
+        [0.011 * h + 0.0009, 0.007 * h + 0.0006, 0.003 * h + 0.0004, 0.0008], i % 3 === 0 ? dark : color));
       // Scatter-brush style secondary blade: shorter, offset, varied.
-      if (i % 2 === 0) out.push(this.taper(`${name} scatter blade ${i + 1}`,
+      if (i % 3 === 0) out.push(this.taper(`${name} scatter blade ${i + 1}`,
         [[bx + spread * 0.06, baseY], [midX + sway * 0.6 + spread * 0.05, baseY - bh * 0.34],
          [tipX + sway * 0.8, baseY - bh * (0.55 + rnd(i + 130) * 0.25)]],
         [0.014 * h + 0.001, 0.008 * h + 0.0007, 0.0009], i % 2 ? color : dark));
       if (i % 4 === 1) {
         out.push(this.taper(`${name} seed tip ${i + 1}`,
           [[tipX, baseY - bh + h * 0.1], [tipX + lean * spread * 0.08, baseY - bh - h * 0.02]],
-          [0.02 * h, 0.003], dark));
+          [0.011 * h, 0.002], dark));
       }
     }
     return out;
@@ -287,7 +286,7 @@ export class D {
     const rnd = (i: number) => { const x = Math.sin(seed * 57.3 + i * 12.9898) * 43758.5453; return x - Math.floor(x); };
     for (let i = 0; i < rows; i++) {
       const t = i / Math.max(1, rows - 1);
-      const ry = y + t * 0.16;
+      const ry = y + t * 0.13;
       const rw = w * (0.28 + t * 0.62) * (0.65 + rnd(i) * 0.5);
       const off = (rnd(i + 30) - 0.5) * w * 0.35;
       const segs = 2 + (i % 2);
@@ -296,7 +295,7 @@ export class D {
         const b = cx + off - rw + (2 * rw * (j + 1)) / segs - rw * (0.1 + rnd(i * 7 + j) * 0.14);
         if (b > a) out.push(this.taper(`${name} streak ${i + 1}.${j + 1}`,
           [[a, ry], [(a + b) / 2, ry], [b, ry]],
-          [0.0006, 0.0026 - t * 0.0008, 0.0006], color));
+          [0.0008, 0.0036 - t * 0.001, 0.0008], color));
       }
     }
     return out;
