@@ -308,9 +308,32 @@ function applyVectorForge(
   // with stray side elements. A semantic sentence family replaces the
   // generic icon/setting treatment; generic layers are hidden, never
   // deleted, so they stay editable.
+  // Model-authoritative redraw (owner 2026-12-23: "PulseCut how
+  // understand whole script? Integrate AI model properly"): the UI
+  // compile step runs BEFORE the model and already gives every scene
+  // a full-bleed rule illustration, so the old guard below meant the
+  // model's whole-script direction never re-drew anything — AI on,
+  // video unchanged. When the local model directed this scene, its
+  // subject/draw is authoritative: hide the generated compile-time
+  // illustration (never a user's own visual) and draw from the model
+  // direction. Rule direction keeps the compiled illustration.
+  const generatedFullBleedEl = (e: CanvasElement): boolean => Boolean(e.fullBleed)
+    && (e.label.startsWith('Sentence illustration /')
+      || e.label.startsWith('Vector Forge /')
+      || e.id.includes('-pulse-vf-'));
+  const modelRedraw = directionSource === 'local-director' && Boolean(localDirection)
+    && scene.elements.some(e => !e.hidden && generatedFullBleedEl(e))
+    && !scene.elements.some(e => !e.hidden && e.fullBleed && !generatedFullBleedEl(e)
+      && !e.label.startsWith('Effects /'));
   if (aspectRatio
-    && !scene.elements.some(e => e.fullBleed && !e.hidden)
+    && (!scene.elements.some(e => e.fullBleed && !e.hidden) || modelRedraw)
     && scene.backgroundType !== 'image' && !scene.backgroundImage) {
+    if (modelRedraw) {
+      for (const e of scene.elements) {
+        if (!e.hidden && !e.locked && generatedFullBleedEl(e)) e.hidden = true;
+      }
+      applied.push(`${tag}: model direction authoritative — compile-time illustration replaced by model subject "${localDirection?.subject}"`);
+    }
     const { family, elements, background, cameraMotion: storyCamera, enginePlan } = sentenceIllustrationElements(
       caption, ins.segmentIndex, prefix, 1, aspectRatio,
       { captions: allCaptions, index: ins.segmentIndex, visualHint: localDirection ? localVisualHint(localDirection) : undefined, direction: localDirection, directions: allDirections },
@@ -968,7 +991,12 @@ export function applyPulseEngineDecisions(
         } catch { /* fall through to vector illustration */ }
       }
     }
-    if (hasIllustration) return;
+    // Model-authoritative: even with a compiled illustration present,
+    // the model's whole-script subject must drive the scene (redraw
+    // inside applyVectorForge hides the generated layer). Only skip
+    // when the model itself said vector is not needed.
+    if (hasIllustration && directionSource !== 'local-director') return;
+    if (hasIllustration && eng && eng.vector === null) return;
     if (eng && eng.vector === null
       && (eng.template?.layout === 'typographic' || eng.type || eng.evidence)) {
       applied.push(`scene ${segmentIndex + 1} (${scene.id}): vector-forge not selected by PulseCut/model; ${eng.template?.layout ?? 'type/evidence'} treatment carries scene`);

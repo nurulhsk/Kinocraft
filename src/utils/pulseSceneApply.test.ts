@@ -280,3 +280,32 @@ test('renderer attaches for data and 3D scenes even with a compiled illustration
     );
   });
 });
+
+test('model direction is authoritative: redraws over compile-time illustration', () => {
+  const captions = ['The animals wait near the fence for her.'];
+  const input: Scene[] = [{
+    id: 'model-1', title: captions[0], duration: 4, backgroundType: 'solid',
+    backgroundColor: '#eff1f5', transition: 'cut', caption: captions[0],
+    elements: [{
+      id: 'model-1-art', type: 'image', label: 'Sentence illustration / clock-time / Hero clock-time',
+      x: 0, y: 0, width: 100, height: 100, color: '#ffffff', fontSize: 30, opacity: 1,
+      animation: 'fade', easing: 'ease-out', animDuration: 0.5, delay: 0, zIndex: 1,
+      fullBleed: true, imageUrl: 'data:image/svg+xml;utf8,%3Csvg%2F%3E',
+    }],
+  }];
+  const direction = [{
+    index: 0, meaning: 'goats waiting for her', emotion: 'warm', intention: 'statement',
+    subject: 'goat by bamboo fence', setting: 'village yard', style: 'warm flat vector',
+    camera: 'locked' as const,
+    engines: { vector: { draw: 'goat standing by bamboo fence', avoid: 'cow', background: 'place' as const } },
+  }];
+  const { scenes, applied } = applyPulseEngineDecisions(input, captions, '16:9', direction);
+  assert.equal(scenes[0].elements.find(e => e.id === 'model-1-art')?.hidden, true,
+    'compile-time illustration hidden, not deleted');
+  assert.ok(scenes[0].elements.some(e => !e.hidden && /goat/.test(e.label)),
+    'model subject drives the hero');
+  assert.ok(applied.some(a => a.includes('model direction authoritative')));
+  // Without model direction the compiled illustration stands (rules path).
+  const rules = applyPulseEngineDecisions(input, captions, '16:9');
+  assert.ok(!rules.applied.some(a => a.includes('model direction authoritative')));
+});
