@@ -146,7 +146,7 @@ export function verifyCueMotion(scenes: Scene[]): string[] {
     if (vis.some(e => e.vectorForge || /^Vector Forge/.test(e.label))) issues.push(`scene ${i + 1}: VectorForge layer`);
     if (vis.some(e => /Story route|Word anchor|headline rule/.test(e.label))) issues.push(`scene ${i + 1}: copied-reference overlay`);
     if (vis.some(e => (e.delay || 0) > s.duration - 0.4)) issues.push(`scene ${i + 1}: layer enters too late`);
-    if (i > 0 && s.transitionSource !== 'manual' && (!s.transition || s.transition === 'cut'))
+    if (i > 0 && s.transitionSource !== 'manual' && !s.transition)
       issues.push(`scene ${i + 1}: no transition`);
     const kinds = new Set(scenes.slice(1).map(x => x.transition));
     if (scenes.length > 3 && kinds.size < 3) issues.push('transitions stamped identical');

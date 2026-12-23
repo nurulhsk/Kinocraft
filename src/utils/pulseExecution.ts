@@ -14,6 +14,7 @@ import {orchestratePulse, type PulseStage} from './pulseOrchestration';
 import {applyPulseEngineDecisions} from './pulseSceneApply';
 import {applyCueMotionLayers} from './cueMotionLayers';
 import {applyContentRichLayers} from './contentRichLayers';
+import {applyPulseCutRhythm,cutRhythmScore} from './pulseCutRhythm';
 import {repoCapabilitySummary} from './repoCapabilities';
 import {decideAutonomousSequence, statsFromPalette} from './chromaAutonomous';
 /** Single entry point for generated scenes; manual editing never calls this. */
@@ -43,7 +44,12 @@ export function executePulsePlan(args: Parameters<typeof directPulseLayers>, ena
  // Content-rich world replaces empty typography (owner verdict
  // 2026-12-23): layered place/subject/props/foreground per caption.
  const rich=applyContentRichLayers(cueMotion.scenes);
- applied.scenes.splice(0,applied.scenes.length,...rich.scenes);
+ // Editorial cut rhythm (owner verdict 2026-12-23: no emotion, still
+ // after entry, 2-3 cuts in 73s): split long scenes into shots every
+ // few seconds at caption boundaries, continuous camera/light motion.
+ const rhythm=applyPulseCutRhythm(rich.scenes);
+ applied.scenes.splice(0,applied.scenes.length,...rhythm.scenes);
+ applied.applied.push(`cut-rhythm: ${rhythm.scenes.length} shots, ${rhythm.cuts} cuts, max ${Math.max(...rhythm.scenes.map(s=>s.duration)).toFixed(1)}s, score ${cutRhythmScore(rhythm.scenes)}; gate ${rhythm.issues.length?rhythm.issues.join('; '):'pass'}`);
  applied.applied.push(`content-world: score ${rich.score}; gate ${rich.issues.length?rich.issues.join('; '):'pass'}; layers/scene ${rich.scenes.map(s=>s.elements.filter(e=>!e.hidden&&e.label.startsWith('Content world /')).length).join(',')}`);
  applied.applied.push(repoCapabilitySummary(cueMotion.scenes));
  applied.applied.push(`cue-motion: transitions ${cueMotion.scenes.slice(1).map(s=>s.transition).join('/')}; layers/scene ${cueMotion.scenes.map(s=>s.elements.filter(e=>!e.hidden).length).join(',')}; gate ${cueMotion.issues.length?cueMotion.issues.join('; '):'pass'}${cueMotion.retried?' (retried gentler)':''}`);
@@ -77,7 +83,8 @@ export function executePulsePlan(args: Parameters<typeof directPulseLayers>, ena
   // post-Foley layers that will reach the project, never the discarded
   // pre-application snapshot. Earlier corrections are history only.
   const final=applied.scenes;
-  assertPulseVisualIntent(final,applied.visualRequirements);
+  const shotRequirements=final.map(sc=>applied.visualRequirements.find(r=>r.sceneId===sc.id||sc.id.startsWith(r.sceneId+'-shot'))).filter(Boolean) as typeof applied.visualRequirements;
+ assertPulseVisualIntent(final,shotRequirements.length===final.length?shotRequirements.map((r,i)=>({...r,sceneId:final[i].id})):applied.visualRequirements);
   return {scenes:final,visualRequirements:applied.visualRequirements,vectorReviewPlan:VECTOR_FORGE_ENABLED&&localDirection?prepareVectorFeedback(final,applied.vectorReviewOwners,applied.vectorReviewDirections):undefined,enginePlan,engineReport,chromaDecisions,audioEmotion:planPulseEmotion(final),issues:[...issues.filter(issue=>issue.corrected),...inspectFinalPulseQuality(final),...inspectPulseDesign(final),...inspectPulseAudio(final)],suppressedCameraIds:[...suppressed],completedStages:['layer-direction',...completed,...(enableAutoFoley?['foley']:[]),'final-diagnostics'],
   // Per-engine proof log (audit 2026-12-23): which engines PulseCut
   // selected per scene, which it judged not needed and why, and every
