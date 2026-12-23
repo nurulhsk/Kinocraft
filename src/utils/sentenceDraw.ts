@@ -215,17 +215,17 @@ export class D {
    * asymmetric deterministic variation + lit facet sweeps. One
    * silhouette path (editable points), not stacked triangles. */
   pine(name: string, cx: number, baseY: number, h: number, dark: string, light: string): VectorPath[] {
-    const w = (h * 0.175 * this.H) / this.W;
+    const w = (h * 0.215 * this.H) / this.W;
     const seed = Math.abs(Math.sin(cx * 127.1 + baseY * 311.7)) * 100;
     const rnd = (i: number) => { const x = Math.sin(seed + i * 12.9898) * 43758.5453; return x - Math.floor(x); };
-    const tiers = 18;
+    const tiers = 14;
     const right: Pt[] = [[cx, baseY - h]];
     for (let i = 1; i <= tiers; i++) {
       const t = i / tiers;
       const y = baseY - h + h * 0.92 * t;
       const half = w * (0.16 + 0.84 * Math.pow(t, 0.8)) * (0.9 + rnd(i) * 0.2);
       // branch tip droops, then notch back toward trunk
-      right.push([cx + half, y + h * 0.02]);
+      right.push([cx + half, y + h * 0.038]);
       right.push([cx + half * 0.82, y + h * 0.012]);
       right.push([cx + half * (0.58 + rnd(i + 40) * 0.14), y + h * 0.04]);
       if (i < tiers) right.push([cx + half * 0.74, y + h * 0.058]);
@@ -237,7 +237,7 @@ export class D {
       const half = w * (0.16 + 0.84 * Math.pow(t, 0.8)) * (0.9 + rnd(i + 80) * 0.2);
       left.push([cx - half * (0.58 + rnd(i + 120) * 0.14), y + h * 0.04]);
       left.push([cx - half * 0.82, y + h * 0.012]);
-      left.push([cx - half, y + h * 0.02]);
+      left.push([cx - half, y + h * 0.038]);
       if (i > 1) left.push([cx - half * 0.74, y - h * 0.018]);
     }
     const silhouette: Pt[] = [...right, [cx + w * 0.3, baseY - h * 0.02], [cx, baseY - h * 0.055], [cx - w * 0.3, baseY - h * 0.02], ...left];
@@ -267,7 +267,7 @@ export class D {
       out.push(this.taper(`${name} blade ${i + 1}`,
         [[bx, baseY], [midX + sway * 0.3, baseY - bh * 0.38],
          [midX + sway, baseY - bh * 0.72], [tipX + sway, baseY - bh]],
-        [0.011 * h + 0.0009, 0.007 * h + 0.0006, 0.003 * h + 0.0004, 0.0008], i % 3 === 0 ? dark : color));
+        [0.017 * h + 0.0012, 0.011 * h + 0.0008, 0.0045 * h + 0.0005, 0.0008], i % 3 === 0 ? dark : color));
       // Scatter-brush style secondary blade: shorter, offset, varied.
       if (i % 3 === 0) out.push(this.taper(`${name} scatter blade ${i + 1}`,
         [[bx + spread * 0.06, baseY], [midX + sway * 0.6 + spread * 0.05, baseY - bh * 0.34],
@@ -297,7 +297,7 @@ export class D {
         const b = cx + off - rw + (2 * rw * (j + 1)) / segs - rw * (0.1 + rnd(i * 7 + j) * 0.14);
         if (b > a) out.push(this.taper(`${name} streak ${i + 1}.${j + 1}`,
           [[a, ry], [(a + b) / 2, ry], [b, ry]],
-          [0.0008, 0.0036 - t * 0.001, 0.0008], color));
+          [0.0008, 0.0052 - t * 0.0014, 0.0008], color));
       }
     }
     return out;
