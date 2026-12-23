@@ -104,7 +104,10 @@ function applyCamera(scene: Scene, ins: PulseEngineInstruction, applied: string[
   // Typographic motion graphics: camera locked, type moves — the
   // camera-motion instruction must not add a whole-frame move on top
   // of the typographic layout (it runs after the primary engine).
-  if (ins.payload.style === 'typographic') return;
+  // Diagram scenes (zoom-map/node-link) earn a camera move — the
+  // diagram camera is the state change; plain type scenes stay locked.
+  const isDiagram = scene.elements.some(e => (e as { diagram?: boolean }).diagram);
+  if (ins.payload.style === 'typographic' && !isDiagram) return;
   const cam = ins.payload.camera as CameraSegmentPlan | undefined;
   if (!cam || !Number.isFinite(cam.fromZoom) || !Number.isFinite(cam.toZoom)) return;
   // Restraint: default drift/hold is not an earned whole-frame move.

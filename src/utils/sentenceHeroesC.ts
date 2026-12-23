@@ -1532,9 +1532,10 @@ function unifiedFigure(
       [X(0.12), Y(hipY - 0.04)], [X(-0.12), Y(hipY - 0.04)],
     ], o.top));
   }
-  // Feet tucked under the hem/leg ends.
-  p.push(k.ell(`${name} base left`, X(-spread), Y(0.02), 0.055 * s, 0.022 * s, o.skin));
-  p.push(k.ell(`${name} base right`, X(spread * 1.05), Y(0.02), 0.055 * s, 0.022 * s, o.skin));
+  // Feet: heel-to-toe wedge points, not floating ellipses.
+  const foot=(side:string,u:number)=>p.push(k.blob(`${name} base ${side}`,[
+    [X(u-0.035),Y(0.045)],[X(u+0.02),Y(0.045)],[X(u+0.085),Y(0.018)],[X(u+0.09),Y(0.0)],[X(u-0.04),Y(0.0)]],o.skin));
+  foot('left',-spread); foot('right',spread*1.05);
   // Arms: sleeve from inside the shoulder, forearm continuing to a
   // simple rounded end — one connected line each side, no hands.
   const arm = (side: 'left' | 'right', end: [number, number]) => {
@@ -1545,6 +1546,8 @@ function unifiedFigure(
       [[sx, shY - 0.02], [ex, ey], [end[0], end[1]]], 0.04, o.skin));
     p.push(limbShape(`${name} sleeve ${side}`,
       [[sx, shY - 0.01], [ex, ey + 0.03]], 0.052, o.top));
+    // Rounded mitt end anchored on the arm line (no stuck-on hand).
+    p.push(k.ell(`${name} limb end ${side}`, X(end[0]), Y(end[1]), 0.038*s, 0.046*s, o.skin));
   };
   arm('left', o.armL ?? [-0.2, hipY - 0.02]);
   arm('right', o.armR ?? [0.2, hipY - 0.02]);
@@ -1553,7 +1556,10 @@ function unifiedFigure(
     [X(lean - 0.04), Y(shY - 0.02)], [X(lean + 0.04), Y(shY - 0.02)],
     [X(lean + 0.035), Y(headY - 0.02)], [X(lean - 0.035), Y(headY - 0.02)],
   ], o.skin));
-  p.push(k.circ(`${name} face`, X(lean), Y(headY), 0.085 * s, o.skin));
+  // Oval face with jaw taper points, not a plain circle.
+  p.push(k.blob(`${name} face`, [
+    [X(lean-0.075),Y(headY+0.03)],[X(lean-0.055),Y(headY+0.085)],[X(lean+0.055),Y(headY+0.085)],
+    [X(lean+0.075),Y(headY+0.03)],[X(lean+0.05),Y(headY-0.055)],[X(lean),Y(headY-0.085)],[X(lean-0.05),Y(headY-0.055)]], o.skin));
   const hair = o.hair === 'grey' ? '#c9c9c9' : '#4a3828';
   p.push(k.blob(`${name} cap`, [
     [X(lean - 0.085), Y(headY + 0.01)], [X(lean - 0.06), Y(headY + 0.085)],
@@ -1574,14 +1580,18 @@ function bambooHut(k: SceneKit, u: number, v: number, s: number, name: string, w
   [-0.28, 0.3].forEach((du, i) =>
     p.push(k.rect(`${name} stilt ${i + 1}`, X(du), Y(0.14), 0.045 * s, 0.16 * s, 0.01, '#8a6a42')));
   p.push(k.poly(`${name} floor`, [[X(-0.42), Y(0.14)], [X(0.44), Y(0.14)], [X(0.4), Y(0.2)], [X(-0.38), Y(0.2)]], '#a97c50'));
-  p.push(k.rect(`${name} walls`, X(-0.36), Y(0.62), 0.72 * s, 0.44 * s, 0.015, wall));
+  p.push(k.rect(`${name} walls`, X(-0.36), Y(0.66), 0.72 * s, 0.48 * s, 0.015, wall));
+  p.push(k.poly(`${name} gable`, [[X(-0.36), Y(0.66)], [X(0), Y(0.92)], [X(0.36), Y(0.66)]], wall));
   [0.42].forEach((dv, i) =>
     p.push(k.line(`${name} woven band ${i + 1}`, [[X(-0.36), Y(dv)], [X(0.36), Y(dv)]], '#b89a6e', 0.016 * s)));
   [-0.24, 0.24].forEach((du, i) =>
     p.push(k.line(`${name} bamboo post ${i + 1}`, [[X(du), Y(0.62)], [X(du), Y(0.18)]], '#9a7a4e', 0.022 * s)));
-  p.push(k.blob(`${name} thatch roof`, [[X(-0.52), Y(0.6)], [X(-0.3), Y(0.88)], [X(0.02), Y(0.98)], [X(0.36), Y(0.9)], [X(0.54), Y(0.6)], [X(0.3), Y(0.68)], [X(-0.28), Y(0.68)]], roof));
-  p.push(k.blob(`${name} thatch shade`, [[X(0.04), Y(0.97)], [X(0.36), Y(0.9)], [X(0.54), Y(0.6)], [X(0.3), Y(0.68)], [X(0.06), Y(0.7)]], '#c2a05e'));
-  p.push(k.rect(`${name} roof ridge`, X(-0.2), Y(1.0), 0.44 * s, 0.055 * s, 0.02, '#84652f'));
+  // Pitched thatch: two straight slopes meeting at a ridge point —
+  // a rounded blob roof reads as a mushroom cap (owner verdict).
+  p.push(k.poly(`${name} thatch roof left`, [[X(-0.54), Y(0.62)], [X(0), Y(0.98)], [X(0), Y(0.88)], [X(-0.42), Y(0.62)]], roof));
+  p.push(k.poly(`${name} thatch roof right`, [[X(0), Y(0.98)], [X(0.54), Y(0.62)], [X(0.42), Y(0.62)], [X(0), Y(0.88)]], '#c2a05e'));
+  p.push(k.line(`${name} thatch eave`, [[X(-0.54), Y(0.62)], [X(0.54), Y(0.62)]], '#84652f', 0.03 * s));
+  p.push(k.line(`${name} thatch ridge`, [[X(-0.03), Y(0.98)], [X(0.03), Y(0.98)]], '#84652f', 0.035 * s));
   p.push(k.blob(`${name} door`, [[X(-0.1), Y(0.2)], [X(-0.1), Y(0.46)], [X(0.01), Y(0.54)], [X(0.12), Y(0.46)], [X(0.12), Y(0.2)]], '#6e4f2e'));
   p.push(k.rect(`${name} window`, X(0.2), Y(0.52), 0.14 * s, 0.16 * s, 0.01, '#d9a441'));
   p.push(k.line(`${name} window cross`, [[X(0.27), Y(0.52)], [X(0.27), Y(0.36)]], '#8a6a42', 0.014 * s));
@@ -1593,8 +1603,9 @@ function miniHut(k: SceneKit, u: number, v: number, s: number, name: string): Ve
   const X = (du: number) => u + du * s, Y = (dv: number) => v + dv * s;
   return [
     k.rect(`${name} walls`, X(-0.34), Y(0.58), 0.68 * s, 0.42 * s, 0.015, '#d9c49a'),
-    k.blob(`${name} thatch roof`, [[X(-0.5), Y(0.56)], [X(-0.24), Y(0.86)], [X(0.06), Y(0.95)], [X(0.38), Y(0.86)], [X(0.52), Y(0.56)], [X(0.24), Y(0.64)], [X(-0.24), Y(0.64)]], '#b8934f'),
-    k.blob(`${name} thatch shade`, [[X(0.06), Y(0.95)], [X(0.38), Y(0.86)], [X(0.52), Y(0.56)], [X(0.24), Y(0.64)], [X(0.08), Y(0.66)]], '#9a7a3e'),
+    k.poly(`${name} gable`, [[X(-0.34), Y(0.58)], [X(0), Y(0.86)], [X(0.34), Y(0.58)]], '#d9c49a'),
+    k.poly(`${name} thatch roof left`, [[X(-0.52), Y(0.56)], [X(0), Y(0.95)], [X(0), Y(0.86)], [X(-0.4), Y(0.56)]], '#b8934f'),
+    k.poly(`${name} thatch roof right`, [[X(0), Y(0.95)], [X(0.52), Y(0.56)], [X(0.4), Y(0.56)], [X(0), Y(0.86)]], '#9a7a3e'),
     k.blob(`${name} door`, [[X(-0.09), Y(0.16)], [X(-0.09), Y(0.42)], [X(0.01), Y(0.5)], [X(0.11), Y(0.42)], [X(0.11), Y(0.16)]], '#6e4f2e'),
     k.rect(`${name} window`, X(0.18), Y(0.48), 0.13 * s, 0.15 * s, 0.01, '#d9a441'),
   ];
@@ -1638,15 +1649,8 @@ function paperBoat(k: SceneKit, u: number, v: number, s: number, name: string): 
 const paddyField: HeroFn = (d, cx, baseY, h, variant) => {
   const k = sceneKit(d, cx, baseY, h);
   const p: VectorPath[] = [];
-  const plots: [number, number, string][] = [
-    [0.56, 0.47, '#a9c47e'], [0.47, 0.36, '#93b96b'], [0.36, 0.23, '#84b45e'], [0.23, 0.1, '#74a854'],
-  ];
-  plots.forEach(([top, bot, c], i) => {
-    const inset = i * 0.05;
-    p.push(k.poly(`Paddy plot ${i + 1}`, [[-0.92 + inset, top], [0.92 - inset, top], [0.98 - inset * 0.4, bot], [-0.98 + inset * 0.4, bot]], c));
-    p.push(k.poly(`Paddy water sheen ${i + 1}`, [[-0.7 + inset, top - 0.018], [0.24, top - 0.018], [0.34, bot + 0.03], [-0.6 + inset, bot + 0.03]], '#d3e6d8'));
-    p.push(k.poly(`Paddy bund ${i + 1}`, [[-0.94 + inset, bot + 0.016], [0.94 - inset, bot + 0.016], [0.96 - inset * 0.4, bot - 0.012], [-0.96 + inset * 0.4, bot - 0.012]], '#cbb086'));
-  });
+  // No plot panels: background field + bund lines carry the place;
+  // hero adds tufts, path and farmer (panels read as stacked trays).
   const rows: [number, number, number][] = [
     [0.515, 0.17, 7], [0.415, 0.21, 6], [0.295, 0.27, 5], [0.165, 0.35, 5],
   ];
@@ -1695,8 +1699,8 @@ const paperBoats: HeroFn = (d, cx, baseY, h, variant) => {
       armL: [-0.22, 0.16], armR: reach ? [0.4, 0.24] : [0.2, 0.16],
     }));
   };
-  child(-0.64, 0.68, 'Child one', '#c47a4a', true);
-  child(0.0, 0.58, 'Child two', '#7d8f6a', false);
+  child(-0.64, 0.44, 'Child one', '#c47a4a', true);
+  child(0.0, 0.38, 'Child two', '#7d8f6a', false);
   p.push(k.blob('Paper boat near bank', [[-0.98, 0.04], [-0.3, 0.08], [0.4, 0.06], [0.98, 0.04], [0.98, 0], [-0.98, 0]], '#7cab57'));
   p.push(riceTuft(k, -0.9, 0.01, 0.36, 'Paper boat bank grass left', '#5d7f43'));
   p.push(riceTuft(k, 0.9, 0.01, 0.4, 'Paper boat bank grass right', '#5d7f43'));
@@ -1707,8 +1711,10 @@ const paperBoats: HeroFn = (d, cx, baseY, h, variant) => {
 const motherCooking: HeroFn = (d, cx, baseY, h, variant) => {
   const k = sceneKit(d, cx, baseY, h);
   const p: VectorPath[] = [];
-  p.push(k.blob('Cooking courtyard wall', [[-0.82, 0.3], [-0.82, 0.72], [-0.5, 0.95], [0.1, 1.0], [0.62, 0.92], [0.86, 0.7], [0.86, 0.3]], '#f3e2c2'));
-  p.push(k.blob('Cooking thatch eave', [[-0.86, 0.88], [-0.45, 0.99], [0.1, 0.98], [0.55, 0.93], [0.88, 0.88], [0.5, 0.85], [-0.4, 0.85]], '#c2a05e'));
+  // Straight house wall + pitched eave (an arched blob read as a cave).
+  p.push(k.poly('Cooking courtyard wall', [[-0.82, 0.02], [-0.82, 0.8], [0.86, 0.8], [0.86, 0.02]], '#f3e2c2'));
+  p.push(k.poly('Cooking wall shade', [[0.45, 0.8], [0.86, 0.8], [0.86, 0.02], [0.45, 0.02]], '#ecd7ae'));
+  p.push(k.poly('Cooking thatch eave', [[-0.9, 0.8], [-0.2, 0.98], [0.94, 0.8], [0.86, 0.76], [-0.82, 0.76]], '#c2a05e'));
   p.push(k.rect('Cooking window', 0.58, 0.82, 0.24, 0.3, 0.015, '#8a6a42'));
   p.push(k.rect('Cooking window light', 0.615, 0.785, 0.17, 0.24, 0.01, '#f0dcb2'));
   p.push(k.line('Cooking window bars', [[0.7, 0.785], [0.7, 0.545]], '#8a6a42', 0.016));

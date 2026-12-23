@@ -1110,9 +1110,10 @@ function badgeTextFor(b: Builder, caption: string): string {
   if (b.opts.subject) return truncateWords(b.opts.subject, 3);
   const keyword = caption.match(/\b(new|launch|update|pricing|benchmark|features|free|offer)\b/i)?.[1];
   if (keyword) return keyword;
-  // Name the diagram treatment, not the caption's first two words
-  // ("ROTATE THE" / "THE TIMELINE" badges were meaningless).
-  return selectDiagram(caption)?.pill ?? truncateWords(headlinePhrase(caption), 2);
+  // Badge names the subject, never the diagram treatment
+  // ("SCALE LADDER" is meta language a viewer cannot use).
+  const subject = caption.match(/\b(rendering|pricing|timeline|upgrade|efficiency|playback|model|editor|launch|growth)\b/i)?.[1];
+  return subject ?? truncateWords(headlinePhrase(caption), 2);
 }
 
 /** Diagram motif beside/below the headline: the reusable component
@@ -1194,7 +1195,7 @@ function buildDiagramMotif(b: Builder, caption: string,
   const label = (/every side/i.test(caption) ? 'EVERY SIDE'
     : /frames? per second|fps/i.test(caption) ? 'SMOOTH PLAYBACK'
     : /finish|tonight/i.test(caption) ? 'FINISH TONIGHT'
-    : choice.pill);
+    : 'KEY POINT');
   const fit = labelPillFit(label, (t, fs) => b.textWidthPct(t, fs), box.w, 32, 24);
   const pillX = box.x + (box.w - fit.pillWidth) / 2;
   const pillY = Math.min(73, box.y + box.h + 1.5);

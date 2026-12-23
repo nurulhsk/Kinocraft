@@ -839,19 +839,13 @@ function placeEnvironment(
     back.push(d.ellipse('Place paddy sun disc', sunX, 0.2, 0.06, 0.06, '#f2b84b'));
     back.push(...fade([d.cloud('Place paddy dawn cloud', 1 - sunX, 0.12, 0.8,
       mix(skyBg, '#ffffff', 0.55))], 0.7));
-    const bands: [number, string][] = [
-      [0.46, '#a9c47e'], [0.58, '#93b96b'], [0.72, '#7cab57'], [0.88, '#679c49'],
-    ];
-    bands.forEach(([y, c], i) => {
-      const step = (i % 2 ? 0.05 : -0.03) + shift;
-      midP.push(d.poly(`Place paddy terrace ${i + 1}`,
-        [[-0.05, y], [0.35 + step, y - 0.015], [0.7 - step, y + 0.01], [1.05, y - 0.01],
-         [1.05, 1.05], [-0.05, 1.05]], c));
-      midP.push(...fade([d.poly(`Place paddy sheen ${i + 1}`,
-        [[0.08 + i * 0.14, y + 0.035], [0.52 + i * 0.08, y + 0.03],
-         [0.56 + i * 0.08, y + 0.055], [0.12 + i * 0.14, y + 0.06]],
-        mix(c, '#dff0e2', 0.65))], 0.75));
-    });
+    // One continuous field; converging bund lines give perspective.
+    // Horizontal terrace bands + sheen panels read as stacked trays.
+    midP.push(d.poly('Place paddy field', [[-0.05,0.46],[1.05,0.46],[1.05,1.05],[-0.05,1.05]], '#8fba66'));
+    midP.push(d.poly('Place paddy field light', [[-0.05,0.46],[0.55,0.46],[0.2,1.05],[-0.05,1.05]], '#a9c47e'));
+    for (let i=0;i<5;i++){ const x=0.08+i*0.21;
+      midP.push(d.line(`Place paddy bund line ${i+1}`, [[x,0.47],[x+(x-0.5)*0.55,1.04]], '#cbb086', 0.012)); }
+    [0.58,0.74,0.92].forEach((y,i)=>midP.push(d.line(`Place paddy cross bund ${i+1}`, [[-0.05,y],[1.05,y-0.02]], '#b7a06e', 0.008)));
     groundTexture(0.8, 7, 'Place paddy');
     front.push(ridge('Place paddy near bund', 0.97, 0.012, '#5d8f43', seed + 8));
   } else if (kind === 'courtyard') {
