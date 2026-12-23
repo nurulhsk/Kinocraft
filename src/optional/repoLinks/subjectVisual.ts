@@ -1,0 +1,131 @@
+import type { CanvasElement, Scene } from '../../types/studio';
+
+/**
+ * Script-matched subject visual (owner 2026-12-24: "Now it's
+ * changed but not matching with script").
+ *
+ * Colour variety alone does not make a scene about its line.
+ * When a generated scene is text-only (the engine gave it no
+ * image, icon or graphic of its own), the bridge reads the
+ * caption, finds the subject the line is actually about, and
+ * draws that subject as a flat illustration panel beside the
+ * text. Subjects are matched in English, Bengali and Hindi,
+ * most specific first, so "bottom trawling destroys the sea
+ * floor" draws the sea, not a generic chart.
+ */
+export type SubjectKind =
+  | 'sea' | 'forest' | 'factory' | 'solar' | 'money' | 'city'
+  | 'village' | 'people' | 'school' | 'health' | 'technology'
+  | 'space' | 'rain' | 'mountain' | 'farm' | 'food' | 'transport'
+  | 'time' | 'chart' | 'warning' | 'heart' | 'music' | 'climate';
+
+const SUBJECTS: [SubjectKind, string, RegExp][] = [
+  ['sea', 'Sea', /\b(?:sea|ocean|trawl\w*|fish\w*|boat|ship|wave|coast|beach|underwater|diver|coral)\b|সমুদ্র|মাছ|নৌকা|সমুদ্রতল|समुद्र|मछली|नाव/i],
+  ['forest', 'Forest', /\b(?:forests?|trees?|jungle|leaf|leaves|deforestation|woodland)\b|বন|গাছ|জঙ্গল|जंगल|पेड़/i],
+  ['factory', 'Factory', /\b(?:factory|factories|industrial|industry|manufactur\w*|smoke|chimney|plant)\b|কারখানা|ধোঁয়া|कारखाना|धुआँ/i],
+  ['solar', 'Energy', /\b(?:solar|energy|electricity|power|fuel|battery|wind turbine)\b|বিদ্যুৎ|শক্তি|ऊर्जा|बिजली/i],
+  ['climate', 'Climate', /\b(?:climate|carbon|emission\w*|pollution|warming|greenhouse|environment)\b|জলবায়ু|দূষণ|जलवायु|प्रदूषण/i],
+  ['money', 'Money', /\b(?:money|profit|cost|price|market|wealth|income|salary|bank|rupee|dollar|crore|lakh|trillion|billion)\b|টাকা|লাভ|কোটি|पैसा|लाभ|करोड़/i],
+  ['city', 'City', /\b(?:city|cities|building|buildings|street|urban|traffic|apartment)\b|শহর|রাস্তা|शहर|सड़क/i],
+  ['village', 'Village', /\b(?:village|home|house|hut|courtyard|neighbour|neighbor)\b|গ্রাম|বাড়ি|ঘর|गाँव|घर/i],
+  ['school', 'Learning', /\b(?:school|student|teacher|book|books|learn\w*|education|exam|study)\b|স্কুল|বই|পড়া|स्कूल|किताब|पढ़ाई/i],
+  ['health', 'Health', /\b(?:health|doctor|hospital|disease|medicine|patient|body|brain|heart attack)\b|স্বাস্থ্য|ডাক্তার|হাসপাতাল|स्वास्थ्य|डॉक्टर/i],
+  ['technology', 'Technology', /\b(?:technology|computer|phone|internet|software|app|apps|data|digital|network|robot|artificial intelligence|workspace|telemetry|dashboard)\b|প্রযুক্তি|ফোন|কম্পিউটার|तकनीक|फोन/i],
+  ['space', 'Space', /\b(?:space|star|stars|moon|mars|planet|galaxy|rocket|universe|sky)\b|আকাশ|তারা|চাঁদ|आकाश|तारा|चाँद/i],
+  ['rain', 'Rain & river', /\b(?:rain|river|water|flood|drought|cloud|monsoon)\b|বৃষ্টি|নদী|পানি|জল|बारिश|नदी|पानी/i],
+  ['mountain', 'Mountain', /\b(?:mountain|hill|peak|valley|rock|stone)\b|পাহাড়|पहाड़/i],
+  ['farm', 'Farm', /\b(?:farm|farmer|field|crop|goat|cow|hen|animal|animals|harvest|seed)\b|খেত|কৃষক|ছাগল|गोat|खेत|किसान|बकरी/i],
+  ['food', 'Food', /\b(?:food|eat|eating|rice|meal|hungry|hunger|kitchen|cook)\b|খাবার|ভাত|खाना|भूख/i],
+  ['transport', 'Journey', /\b(?:car|bus|train|road|journey|travel|flight|airport|station)\b|গাড়ি|বাস|রেল|यात्रा|गाड़ी/i],
+  ['time', 'Time', /\b(?:time|clock|hour|hours|minute|minutes|second|seconds|day|days|year|years|morning|night)\b|সময়|দিন|রাত|समय|दिन|रात/i],
+  ['chart', 'Growth', /\b(?:growth|grow|growing|increase|rise|rising|chart|graph|percent|engagement|retention|analytics|performance|weekly)\b|বৃদ্ধি|शতাংশ|बढ़|प्रतिशत/i],
+  ['warning', 'Warning', /\b(?:danger|warning|risk|problem|crisis|destroy\w*|damage|death|dead|gone|disappear\w*|threat)\b|বিপদ|সমস্যা|মৃত্যু|खतरा|समस्या|मौत/i],
+  ['heart', 'Heart', /\b(?:love|heart|feel\w*|emotion|happy|sad|lonely|miss|attention)\b|ভালোবাসা|মন|ভালো|प्यार|दिल|मन/i],
+  ['music', 'Music', /\b(?:music|song|songs|sing\w*|melody|voice|sound)\b|গান|সুর|कণ্ঠ|गाना|आवाज़/i],
+  ['people', 'People', /\b(?:people|person|man|woman|girl|boy|child|children|family|mother|father|friend|human|humans|worker|workers|team|teams|user|users)\b|মানুষ|মেয়ে|ছেলে|শিশু|পরিবার|लोग|लड़की|बच्चे|परिवार/i],
+];
+
+export function subjectForCaption(caption: string): { kind: SubjectKind; label: string } | null {
+  const hit = SUBJECTS.find(([, , rx]) => rx.test(caption));
+  return hit ? { kind: hit[0], label: hit[1] } : null;
+}
+
+/** Flat illustration per subject, drawn in the scene palette. */
+function art(kind: SubjectKind, accent: string, soft: string): string {
+  const g = '#F4F6F8';
+  switch (kind) {
+    case 'sea': return `<circle cx="380" cy="70" r="34" fill="${accent}"/><path d="M0 190 Q60 165 120 190 T240 190 T360 190 T480 190 V300 H0Z" fill="#1D6F8E"/><path d="M0 225 Q60 205 120 225 T240 225 T360 225 T480 225 V300 H0Z" fill="#144E68"/><path d="M150 178 L330 178 L300 205 L180 205Z" fill="${g}"/><rect x="232" y="105" width="8" height="75" fill="${g}"/><path d="M240 108 L240 172 L305 172Z" fill="${accent}"/><path d="M232 118 L232 172 L182 172Z" fill="${soft}"/><path d="M90 255 q18-14 36 0 q-18 12-36 0Z" fill="${accent}"/><circle cx="118" cy="252" r="3" fill="#10222B"/>`;
+    case 'forest': return `<circle cx="90" cy="65" r="32" fill="${accent}"/><path d="M0 250 H480 V300 H0Z" fill="#1E4630"/><g fill="#2E7D4F"><path d="M120 250 L175 110 L230 250Z"/><path d="M230 250 L300 70 L370 250Z"/><path d="M340 250 L395 130 L450 250Z"/></g><g fill="#57A773"><path d="M145 195 L175 125 L205 195Z"/><path d="M262 175 L300 92 L338 175Z"/></g><rect x="168" y="245" width="14" height="30" fill="#6B4A2F"/><rect x="292" y="245" width="16" height="32" fill="#6B4A2F"/>`;
+    case 'factory': return `<path d="M0 255 H480 V300 H0Z" fill="#2A2F38"/><path d="M60 255 V150 L150 195 V150 L240 195 V120 H330 V255Z" fill="#5B6B7C"/><rect x="285" y="55" width="26" height="95" fill="#46525F"/><rect x="345" y="80" width="22" height="75" fill="#46525F"/><g fill="${soft}" opacity=".75"><circle cx="300" cy="42" r="17"/><circle cx="330" cy="30" r="22"/><circle cx="360" cy="66" r="14"/></g><g fill="${accent}"><rect x="85" y="215" width="34" height="24"/><rect x="140" y="215" width="34" height="24"/><rect x="195" y="215" width="34" height="24"/><rect x="255" y="170" width="50" height="30"/></g>`;
+    case 'solar': return `<circle cx="375" cy="68" r="42" fill="${accent}"/><g stroke="${accent}" stroke-width="6" stroke-linecap="round"><path d="M375 8v-2M320 25l-12-12M430 25l12-12M300 68h-18M450 68h18"/></g><path d="M70 150 H320 L375 250 H25Z" fill="#1D4E79" stroke="${soft}" stroke-width="5"/><g stroke="${soft}" stroke-width="3"><path d="M55 195 H345M130 150 L105 250M200 150 L195 250M270 150 L290 250"/></g><path d="M165 250v28M255 250v28" stroke="#53636B" stroke-width="13"/><path d="M0 282 H480" stroke="#2E7D4F" stroke-width="10"/>`;
+    case 'climate': return `<circle cx="240" cy="150" r="95" fill="#1D6F8E"/><path d="M175 95 q40-25 70 5 q-15 35-55 30 q-35-8-15-35Z" fill="#57A773"/><path d="M255 175 q45-10 60 25 q-25 35-65 18 q-20-25 5-43Z" fill="#57A773"/><path d="M150 200 q25-5 35 18 q-20 22-42 8 q-8-20 7-26Z" fill="#57A773"/><path d="M120 60 q120-45 240 0" stroke="${accent}" stroke-width="9" fill="none" stroke-linecap="round"/><path d="M355 42 l14 20-24 2Z" fill="${accent}"/>`;
+    case 'money': return `<circle cx="240" cy="140" r="88" fill="${accent}"/><circle cx="240" cy="140" r="70" fill="none" stroke="#8A5A10" stroke-width="6"/><text x="240" y="172" font-size="92" font-weight="800" text-anchor="middle" fill="#5C3D08" font-family="sans-serif">₹</text><g fill="${soft}"><circle cx="105" cy="225" r="30"/><circle cx="375" cy="225" r="30"/><circle cx="140" cy="75" r="20"/><circle cx="345" cy="70" r="16"/></g>`;
+    case 'city': return `<circle cx="405" cy="60" r="30" fill="${accent}"/><g fill="#334155"><rect x="40" y="130" width="75" height="150"/><rect x="130" y="80" width="90" height="200"/><rect x="235" y="115" width="70" height="165"/><rect x="320" y="60" width="85" height="220"/></g><g fill="${accent}">${[0,1,2,3].map(r=>[58,150,255,340].map(x=>`<rect x="${x}" y="${105+r*42}" width="16" height="20"/>`).join('')).join('')}</g><path d="M0 280 H480" stroke="${soft}" stroke-width="8"/>`;
+    case 'village': return `<circle cx="85" cy="62" r="32" fill="${accent}"/><path d="M0 245 Q240 215 480 245 V300 H0Z" fill="#2E5C3A"/><path d="M140 245 V165 H320 V245Z" fill="#E8DCC8"/><path d="M115 168 L230 95 L345 168Z" fill="#A85B3A"/><rect x="205" y="195" width="50" height="50" fill="#6B4A2F"/><rect x="155" y="185" width="34" height="34" fill="${accent}"/><rect x="272" y="185" width="34" height="34" fill="${accent}"/><path d="M390 245 L425 150 L460 245Z" fill="#2E7D4F"/><rect x="418" y="242" width="13" height="26" fill="#6B4A2F"/>`;
+    case 'school': return `<path d="M240 85 C190 55 110 50 55 70 V240 C110 220 190 225 240 255 C290 225 370 220 425 240 V70 C370 50 290 55 240 85Z" fill="${g}"/><path d="M240 85 V255" stroke="#B9C4CE" stroke-width="6"/><g stroke="${soft}" stroke-width="7" stroke-linecap="round"><path d="M90 105 H205M90 140 H205M90 175 H180M275 105 H390M275 140 H390M275 175 H365"/></g><path d="M355 205 l55-55 22 22-55 55-30 8Z" fill="${accent}"/>`;
+    case 'health': return `<rect x="150" y="60" width="180" height="180" rx="28" fill="${g}"/><path d="M215 105 h50 v45 h45 v50 h-45 v45 h-50 v-45 h-45 v-50 h45Z" fill="#E5484D"/><path d="M60 262 H150 l22-38 30 62 24-24 h194" stroke="${accent}" stroke-width="9" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+    case 'technology': return `<rect x="150" y="45" width="180" height="215" rx="24" fill="#16202C" stroke="${soft}" stroke-width="6"/><rect x="168" y="72" width="144" height="150" rx="10" fill="#1D3A52"/><circle cx="240" cy="238" r="9" fill="${soft}"/><path d="M240 95 l14 30 32 4-24 22 7 32-29-17-29 17 7-32-24-22 32-4Z" fill="${accent}"/><g stroke="${accent}" stroke-width="6" stroke-linecap="round"><path d="M95 105 q-28 45 0 90M385 105 q28 45 0 90"/></g>`;
+    case 'space': return `<circle cx="345" cy="105" r="62" fill="${soft}"/><circle cx="322" cy="88" r="13" fill="#B9C4CE"/><circle cx="362" cy="128" r="10" fill="#B9C4CE"/><ellipse cx="345" cy="112" rx="105" ry="24" fill="none" stroke="${accent}" stroke-width="9" transform="rotate(-14 345 112)"/><g fill="${g}"><path d="M90 60 l6 16 16 6-16 6-6 16-6-16-16-6 16-6Z"/><path d="M150 180 l5 13 13 5-13 5-5 13-5-13-13-5 13-5Z"/><circle cx="70" cy="240" r="5"/><circle cx="200" cy="70" r="5"/><circle cx="430" cy="230" r="6"/></g><path d="M105 265 q60-70 130-78" stroke="${accent}" stroke-width="6" fill="none" stroke-dasharray="3 12" stroke-linecap="round"/>`;
+    case 'rain': return `<g fill="${soft}"><ellipse cx="205" cy="105" rx="95" ry="42"/><circle cx="165" cy="82" r="42"/><circle cx="235" cy="75" r="50"/></g><g stroke="#5CD6FF" stroke-width="8" stroke-linecap="round"><path d="M120 165 l-16 42M195 165 l-16 42M270 165 l-16 42M345 165 l-16 42"/></g><path d="M0 258 Q60 238 120 258 T240 258 T360 258 T480 258 V300 H0Z" fill="#1D6F8E"/><circle cx="410" cy="70" r="30" fill="${accent}"/>`;
+    case 'mountain': return `<circle cx="90" cy="62" r="32" fill="${accent}"/><path d="M-10 285 L150 90 L255 210 L330 115 L490 285Z" fill="#46586B"/><path d="M118 132 L150 90 L184 132 L164 122 L150 138 L136 122Z" fill="${g}"/><path d="M302 152 L330 115 L360 152 L343 143 L330 157 L317 143Z" fill="${g}"/><path d="M0 285 H480" stroke="#2E7D4F" stroke-width="12"/>`;
+    case 'farm': return `<circle cx="405" cy="62" r="32" fill="${accent}"/><path d="M0 215 H480 V300 H0Z" fill="#8A6A42"/><g stroke="#6E5230" stroke-width="7"><path d="M0 242 H480M0 270 H480"/></g><ellipse cx="225" cy="180" rx="78" ry="48" fill="${g}"/><circle cx="305" cy="145" r="34" fill="${g}"/><path d="M288 118 q-14-28-34-30M318 116 q4-30 24-38" stroke="#B9C4CE" stroke-width="9" fill="none" stroke-linecap="round"/><circle cx="315" cy="140" r="5" fill="#16202C"/><path d="M180 220 v42M265 220 v42" stroke="${g}" stroke-width="15" stroke-linecap="round"/><path d="M70 215 q6-55 34-78M95 215 q20-48 52-62" stroke="#57A773" stroke-width="9" fill="none" stroke-linecap="round"/>`;
+    case 'food': return `<path d="M90 175 H390 a150 95 0 0 1-300 0Z" fill="${soft}"/><path d="M105 168 a135 62 0 0 1 270 0Z" fill="${g}"/><circle cx="185" cy="128" r="17" fill="${accent}"/><circle cx="245" cy="112" r="20" fill="#E5484D"/><circle cx="305" cy="128" r="17" fill="#57A773"/><g stroke="${soft}" stroke-width="8" fill="none" stroke-linecap="round"><path d="M175 78 q-16-24 0-44M240 72 q-16-24 0-44M305 78 q-16-24 0-44"/></g><path d="M150 282 H330" stroke="${accent}" stroke-width="10" stroke-linecap="round"/>`;
+    case 'transport': return `<path d="M0 255 H480 V300 H0Z" fill="#2A2F38"/><path d="M0 277 H480" stroke="${accent}" stroke-width="7" stroke-dasharray="42 30"/><path d="M85 240 v-55 q0-18 22-22 l38-48 q8-12 26-12 h105 q20 0 34 14 l42 46 q42 6 42 38 v39Z" fill="#1D6F8E"/><path d="M160 160 l30-38 h78 v38ZM282 122 h28 l34 38 h-62Z" fill="${soft}"/><circle cx="155" cy="242" r="30" fill="#10161D"/><circle cx="155" cy="242" r="14" fill="#B9C4CE"/><circle cx="330" cy="242" r="30" fill="#10161D"/><circle cx="330" cy="242" r="14" fill="#B9C4CE"/>`;
+    case 'time': return `<circle cx="240" cy="150" r="108" fill="${g}"/><circle cx="240" cy="150" r="108" fill="none" stroke="${accent}" stroke-width="13"/><path d="M240 150 V82M240 150 L292 178" stroke="#16202C" stroke-width="14" stroke-linecap="round"/><circle cx="240" cy="150" r="13" fill="${accent}"/><g fill="#16202C"><circle cx="240" cy="64" r="7"/><circle cx="240" cy="236" r="7"/><circle cx="154" cy="150" r="7"/><circle cx="326" cy="150" r="7"/></g>`;
+    case 'chart': return `<path d="M70 40 V255 H430" stroke="${soft}" stroke-width="8" fill="none"/><g><rect x="110" y="185" width="52" height="70" fill="#5B6B7C"/><rect x="185" y="150" width="52" height="105" fill="#5B6B7C"/><rect x="260" y="112" width="52" height="143" fill="${soft}"/><rect x="335" y="66" width="52" height="189" fill="${accent}"/></g><path d="M105 175 L210 138 L285 100 L385 48" stroke="${g}" stroke-width="8" fill="none" stroke-linecap="round"/><path d="M352 42 h38 v38" stroke="${g}" stroke-width="8" fill="none" stroke-linecap="round"/>`;
+    case 'warning': return `<path d="M240 38 L445 262 H35Z" fill="${accent}"/><path d="M240 78 L405 245 H75Z" fill="#3A2A08"/><rect x="228" y="128" width="24" height="72" rx="10" fill="${accent}"/><circle cx="240" cy="224" r="14" fill="${accent}"/>`;
+    case 'heart': return `<path d="M240 258 C120 185 72 128 72 82 a58 58 0 0 1 112-22 a58 58 0 0 1 112 22 c0 46-48 103-168 176Z" fill="#E5484D" transform="translate(28 8)"/><path d="M105 150 H185 l20-34 30 58 22-24 h118" stroke="${g}" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+    case 'music': return `<circle cx="165" cy="228" r="42" fill="${accent}"/><circle cx="345" cy="205" r="42" fill="${soft}"/><path d="M205 228 V78 l180-34 v161" stroke="${g}" stroke-width="15" fill="none" stroke-linejoin="round"/><path d="M205 78 l180-34 v48 l-180 34Z" fill="${accent}"/><g fill="${soft}"><circle cx="90" cy="90" r="9"/><circle cx="425" cy="105" r="11"/><circle cx="395" cy="60" r="7"/></g>`;
+    case 'people': return `<circle cx="165" cy="105" r="42" fill="#E8B48C"/><path d="M165 152 q-62 8-68 108 h136 q-6-100-68-108Z" fill="${accent}"/><circle cx="315" cy="105" r="42" fill="#C98A5E"/><path d="M315 152 q-62 8-68 108 h136 q-6-100-68-108Z" fill="${soft}"/><path d="M218 205 q22 18 44 0" stroke="${g}" stroke-width="11" fill="none" stroke-linecap="round"/>`;
+  }
+}
+
+const ILLUSTRATION_SUBJECT: [RegExp, SubjectKind][] = [
+  [/\b(?:ocean|sea|wave|fish|boat|ship|coral)\b/i, 'sea'],
+  [/\b(?:forest|tree|jungle|leaf)\b/i, 'forest'],
+  [/\b(?:factory|smoke|industrial)\b/i, 'factory'],
+  [/\b(?:solar|energy|turbine|battery)\b/i, 'solar'],
+  [/\b(?:climate|carbon|pollution|planet-earth)\b/i, 'climate'],
+  [/\b(?:money|coin|bank|market)\b/i, 'money'],
+  [/\b(?:city|building|street)\b/i, 'city'],
+  [/\b(?:village|house|home)\b/i, 'village'],
+  [/\b(?:school|book|student)\b/i, 'school'],
+  [/\b(?:health|doctor|hospital|heart-beat|dna)\b/i, 'health'],
+  [/\b(?:computer|phone|network|robot|circuit|data)\b/i, 'technology'],
+  [/\b(?:space|star|moon|planet|orbit|rocket)\b/i, 'space'],
+  [/\b(?:rain|river|water-cycle|cloud)\b/i, 'rain'],
+  [/\b(?:mountain|hill)\b/i, 'mountain'],
+  [/\b(?:goat|cow|farm|field|animal|hen)\b/i, 'farm'],
+  [/\b(?:food|rice|kitchen)\b/i, 'food'],
+  [/\b(?:car|bus|train|road|traffic)\b/i, 'transport'],
+  [/\b(?:clock|time)\b/i, 'time'],
+  [/\b(?:chart|graph|growth)\b/i, 'chart'],
+  [/\b(?:fire|flame|warning|danger)\b/i, 'warning'],
+  [/\b(?:heart|love)\b/i, 'heart'],
+  [/\b(?:music|song)\b/i, 'music'],
+  [/\b(?:people|person|family|worker)\b/i, 'people'],
+];
+
+/** Subject an engine illustration claims to show, from its label. */
+export function illustrationSubject(label: string): SubjectKind | null {
+  if (!label.startsWith('Sentence illustration')) return null;
+  return ILLUSTRATION_SUBJECT.find(([rx]) => rx.test(label))?.[1] ?? null;
+}
+
+export function subjectVisualElement(
+  scene: Scene, accent: string, soft: string, fullFrame = false,
+): CanvasElement | null {
+  const subject = subjectForCaption(scene.caption);
+  if (!subject) return null;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300">${art(subject.kind, accent, soft)}</svg>`;
+  return {
+    id: `${scene.id}-repo-subject`,
+    type: 'image',
+    label: `Repo subject visual: ${subject.label}`,
+    x: fullFrame ? 10 : 56, y: fullFrame ? 8 : 16,
+    width: fullFrame ? 80 : 40, height: fullFrame ? 66 : 52,
+    color: accent, fontSize: 16, opacity: 1,
+    animation: 'fade', delay: 0.25, animDuration: 0.6, zIndex: 1,
+    imageUrl: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg),
+  };
+}

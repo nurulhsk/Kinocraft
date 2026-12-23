@@ -132,7 +132,7 @@ test('engine bridge makes scenes visibly different, sync and content untouched',
     assert.equal(s.caption, input[i].caption);
     assert.equal(s.duration, 20);
     assert.deepEqual(
-      s.elements.filter(e => !e.label.startsWith('Repo variety')).map(e => e.delay),
+      s.elements.filter(e => !e.label.startsWith('Repo ')).map(e => e.delay),
       [0.3, 1.2]);
   });
   assert.equal(enhanced, 3);
@@ -142,6 +142,54 @@ test('engine bridge makes scenes visibly different, sync and content untouched',
   assert.equal(
     again[0].elements.filter(e => e.label.startsWith('Repo variety')).length,
     bridged[0].elements.filter(e => e.label.startsWith('Repo variety')).length);
+});
+
+test('subject visual matches the script line, not a generic template', () => {
+  const mk = (caption: string) => ({
+    ...scene(caption, 5), transition: 'cut', backgroundType: 'solid', backgroundColor: '#101820',
+    elements: [{ id: 'h', type: 'heading', label: 'Narration', x: 7, y: 20, width: 86, height: 50, delay: 0, zIndex: 1, hidden: false, locked: false }],
+  }) as unknown as Scene;
+  const { scenes: bridged } = enhanceGeneratedScenes([
+    mk('Bottom trawling is destroying the sea floor'),
+    mk('Forests absorb carbon from the sky'),
+    mk('A goat grazes in the green field'),
+    mk('গাছ আমাদের সম্পদ'),
+  ]);
+  const labels = bridged.map(s => s.elements.find(e => e.label.startsWith('Repo subject'))?.label);
+  assert.deepEqual(labels, [
+    'Repo subject visual: Sea',
+    'Repo subject visual: Forest',
+    'Repo subject visual: Farm',
+    'Repo subject visual: Forest',
+  ]);
+  // Wide text makes room for the subject panel.
+  assert.equal(bridged[0].elements.find(e => e.id === 'h')?.width, 48);
+  // A scene the engine already illustrated keeps its own visual.
+  const illustrated = mk('Forests absorb carbon');
+  (illustrated.elements as unknown[]).push(
+    { id: 'img', type: 'image', label: 'Art', x: 50, y: 10, width: 40, height: 50, delay: 0, zIndex: 2, hidden: false, locked: false, imageUrl: 'x' });
+  const kept = enhanceGeneratedScenes([illustrated]).scenes[0];
+  assert.ok(!kept.elements.some(e => e.label.startsWith('Repo subject')));
+});
+
+test('mismatched engine illustration is replaced by the script subject', () => {
+  const art = (kind: string) => ({
+    id: kind, type: 'image', label: `Sentence illustration / ${kind} / Hero ${kind}`,
+    x: 0, y: 0, width: 100, height: 100, delay: 0, zIndex: 1, hidden: false, locked: false, imageUrl: 'x',
+  });
+  const mk = (caption: string, kind: string) => ({
+    ...scene(caption, 5), transition: 'cut', backgroundType: 'solid', backgroundColor: '#101820',
+    elements: [art(kind)],
+  }) as unknown as Scene;
+  const { scenes: bridged } = enhanceGeneratedScenes([
+    mk('Forests absorb carbon from the sky', 'ocean-wave'),
+    mk('Bottom trawling is destroying the sea floor', 'ocean-wave'),
+  ]);
+  // Forest line no longer shows ocean art; sea line keeps its art.
+  assert.ok(bridged[0].elements.some(e => e.label === 'Repo subject visual: Forest'));
+  assert.ok(!bridged[0].elements.some(e => e.label.includes('ocean-wave')));
+  assert.ok(bridged[1].elements.some(e => e.label.includes('ocean-wave')));
+  assert.ok(!bridged[1].elements.some(e => e.label.startsWith('Repo subject')));
 });
 
 test('wiring: panel + editor bridge import it; PulseCut files never do; no local model', () => {

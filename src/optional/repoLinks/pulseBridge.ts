@@ -1,6 +1,7 @@
 import type { CanvasElement, Scene, TransitionType } from '../../types/studio';
 import { applyCameraTransitionPlan } from './applyPlan';
 import { qualityGateSummary } from './qualityGate';
+import { illustrationSubject, subjectForCaption, subjectVisualElement } from './subjectVisual';
 
 /**
  * Engine bridge (owner 2026-12-23: "Integrate them with PulseCut
@@ -42,14 +43,14 @@ export interface EngineBridgeResult {
   enhanced: number;
 }
 
-interface Palette { base: string; gradient: string; accent: string }
+interface Palette { base: string; gradient: string; accent: string; soft: string }
 const PALETTES: Palette[] = [
-  { base: '#14101F', gradient: 'linear-gradient(135deg, #14101F 0%, #3D1678 100%)', accent: '#FFB35C' },
-  { base: '#0A1622', gradient: 'linear-gradient(150deg, #0A1622 0%, #0E4A7A 100%)', accent: '#5CD6FF' },
-  { base: '#0C1F16', gradient: 'linear-gradient(140deg, #0C1F16 0%, #11663C 100%)', accent: '#8FE388' },
-  { base: '#22101A', gradient: 'linear-gradient(135deg, #22101A 0%, #701C40 100%)', accent: '#FF8FB2' },
-  { base: '#1F1808', gradient: 'linear-gradient(150deg, #1F1808 0%, #7A5510 100%)', accent: '#FFD35C' },
-  { base: '#0D1B22', gradient: 'linear-gradient(140deg, #0D1B22 0%, #0E5C66 100%)', accent: '#5CFFE0' },
+  { base: '#14101F', gradient: 'linear-gradient(135deg, #14101F 0%, #3D1678 100%)', accent: '#FFB35C', soft: '#C6B2FF' },
+  { base: '#0A1622', gradient: 'linear-gradient(150deg, #0A1622 0%, #0E4A7A 100%)', accent: '#5CD6FF', soft: '#A8E4FF' },
+  { base: '#0C1F16', gradient: 'linear-gradient(140deg, #0C1F16 0%, #11663C 100%)', accent: '#8FE388', soft: '#B6E3B0' },
+  { base: '#22101A', gradient: 'linear-gradient(135deg, #22101A 0%, #701C40 100%)', accent: '#FF8FB2', soft: '#FFC2D4' },
+  { base: '#1F1808', gradient: 'linear-gradient(150deg, #1F1808 0%, #7A5510 100%)', accent: '#FFD35C', soft: '#FFE29A' },
+  { base: '#0D1B22', gradient: 'linear-gradient(140deg, #0D1B22 0%, #0E5C66 100%)', accent: '#5CFFE0', soft: '#A8FFF0' },
 ];
 const MEANING_PALETTE: [RegExp, number][] = [
   [/\b(?:forest|tree|nature|river|ocean|water|rain|earth|planet)\b|গাছ|নদী|जंगल|पानी/i, 2],
@@ -120,12 +121,39 @@ export function enhanceGeneratedScenes(scenes: Scene[]): EngineBridgeResult {
       next.backgroundType = 'gradient';
       next.backgroundColor = palette.base;
       next.backgroundGradient = palette.gradient;
+      // Subject visual: only when the engine gave no visual of
+      // its own, so the picture matches the script line.
+      // Mismatched engine illustration (forest line, ocean art)
+      // is replaced by the script subject; matched art is kept.
+      const captionSubject = subjectForCaption(scene.caption)?.kind;
+      const mismatched = captionSubject
+        ? ownElements.filter(e => {
+            const shown = illustrationSubject(e.label);
+            return shown !== null && shown !== captionSubject;
+          })
+        : [];
+      const keptElements = mismatched.length
+        ? ownElements.filter(e => !mismatched.includes(e))
+        : ownElements;
+      const hasVisual = keptElements.some(e =>
+        e.imageUrl || (e.label !== 'Topic icon' &&
+          !['heading', 'body', 'shape', 'caption'].includes(e.type)));
+      const subject = hasVisual && !mismatched.length
+        ? null
+        : subjectVisualElement(scene, palette.accent, palette.soft, mismatched.length > 0);
       next.elements = [
         ...varietyLayers(scene, i, palette),
-        ...ownElements.map(e =>
-          e.label === 'Accent line' || e.type === 'vector-icon'
+        ...keptElements.filter(e => !(subject && e.label === 'Topic icon')).map(e => {
+          const recoloured = e.label === 'Accent line' || e.type === 'vector-icon'
             ? { ...e, color: palette.accent }
-            : e),
+            : e;
+          // Make room for the subject panel beside wide text.
+          return subject && (e.type === 'heading' || e.type === 'body') &&
+            e.width > 55 && e.x < 30
+            ? { ...recoloured, width: 48 }
+            : recoloured;
+        }),
+        ...(subject ? [subject] : []),
       ];
       changed = true;
     } else {
