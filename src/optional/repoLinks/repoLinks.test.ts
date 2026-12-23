@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { REPO_LINK_CAPABILITIES, applyCameraTransitionPlan, combinedProductionPlan, cueTransitionPlan, qualityGateSummary, repoCapabilitySummary, sceneQualityGate } from './index';
+import { REPO_LINK_CAPABILITIES, applyCameraTransitionPlan, combinedProductionPlan, cueTransitionPlan, fixQualityIssues, qualityGateSummary, repoCapabilitySummary, sceneQualityGate } from './index';
 import type { Scene } from '../../types/studio';
 
 const scene = (caption: string, duration = 4): Scene => ({
@@ -89,6 +89,24 @@ test('quality gate passes clean scenes and names problem scenes', () => {
   assert.ok(results[2].issues.some(i => /after the scene ends/.test(i)));
   assert.ok(results[2].issues.some(i => /hard cut/.test(i)));
   assert.match(qualityGateSummary([clean, empty]), /Scene 2:/);
+});
+
+test('quality fix repairs safe issues, never invents caption or layers', () => {
+  const clean = { ...scene('Clean', 4),
+    elements: [{ id: 'x', label: 'Hero', delay: 0.2, hidden: false }] } as unknown as Scene;
+  const broken = { ...scene('Broken', 3), transition: 'cut', transitionDuration: 3,
+    elements: [{ id: 'y', label: 'Late', delay: 5, hidden: false }] } as unknown as Scene;
+  const empty = { ...scene('', 4), elements: [] } as unknown as Scene;
+  const fixed = fixQualityIssues([clean, broken, empty]);
+  assert.equal(fixed[1].elements[0].delay, 2.2);
+  assert.equal(fixed[1].transition, 'dissolve');
+  assert.equal(fixed[1].transitionDuration, 1.5);
+  assert.equal(broken.elements[0].delay, 5);
+  const remaining = sceneQualityGate(fixed);
+  assert.equal(remaining[0].ok, true);
+  assert.equal(remaining[1].ok, true);
+  assert.equal(remaining[2].ok, false);
+  assert.ok(remaining[2].issues.some(i => /caption/.test(i)));
 });
 
 test('wiring: only RepoLinksPanel imports it; PulseCut files never do; no local model', () => {

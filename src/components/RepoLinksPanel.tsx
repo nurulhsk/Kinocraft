@@ -3,7 +3,7 @@ import type { Scene } from '../types/studio';
 import {
   AGENT_ROLES, CAMERA_PRESETS, OPTIONAL_GPU_ADAPTER, OPTIONAL_VIDEO_MODEL_ADAPTER,
   PRODUCTION_PIPELINE, REPO_LINK_CAPABILITIES, applyCameraTransitionPlan, cameraPresetFor, combinedProductionPlan, consistencyBible,
-  cueTransitionPlan, diagramKindFor, formatTemplate, hookScores, keywordAnchor,
+  cueTransitionPlan, diagramKindFor, fixQualityIssues, formatTemplate, hookScores, keywordAnchor,
   motionSpecMarkdown, qualityGateSummary, shortsPlan, storyboardShots, templateForTopic,
   translationMemory, variantPlan,
 } from '../optional/repoLinks';
@@ -121,6 +121,19 @@ export function RepoLinksPanel({ scenes, onApplyScenes }: {
         <button className={btn} onClick={() => setGate(qualityGateSummary(scenes))}>
           Check scenes (quality gate)
         </button>
+        {onApplyScenes && (
+          <button
+            className={btn}
+            disabled={!scenes.length}
+            onClick={() => {
+              const fixed = fixQualityIssues(scenes);
+              onApplyScenes(fixed);
+              setGate(qualityGateSummary(fixed));
+            }}
+          >
+            Fix safe issues
+          </button>
+        )}
       </div>
       {gate && (
         <pre role="status" className={`whitespace-pre-wrap break-words rounded-lg bg-black/40 p-3 text-xs ${gate.includes('PASS') ? 'text-emerald-300' : 'text-amber-200'}`}>

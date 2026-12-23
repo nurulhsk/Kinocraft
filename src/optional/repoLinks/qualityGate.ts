@@ -47,3 +47,35 @@ export function qualityGateSummary(scenes: Scene[]): string {
     ...bad.flatMap(r => r.issues.map(issue => `Scene ${r.scene}: ${issue}`)),
   ].join('\n');
 }
+
+/**
+ * Safe auto-fix for the issues the gate can repair without inventing
+ * content: a layer starting after its scene ends is pulled back
+ * inside, an out-of-range transition duration is clamped, and a
+ * reasonless hard cut becomes a gentle dissolve. Empty captions and
+ * empty scenes are NOT invented over — they stay reported for the
+ * owner. Pure: new scene objects, originals untouched, undoable
+ * through the editor's normal project update.
+ */
+export function fixQualityIssues(scenes: Scene[]): Scene[] {
+  return scenes.map((scene, i) => {
+    const duration = Math.min(12, Math.max(1, scene.duration || 1));
+    const elements = scene.elements.map(e => {
+      if (e.hidden || (e.delay || 0) < duration) return e;
+      return { ...e, delay: +Math.max(0, duration - 0.8).toFixed(3) };
+    });
+    const td = scene.transitionDuration;
+    const transitionDuration = td === undefined ? td : Math.min(1.5, Math.max(0.2, td));
+    const hardCut = i > 0 && scene.transition === 'cut' && !scene.transitionReason;
+    return {
+      ...scene,
+      duration,
+      elements,
+      transitionDuration,
+      ...(hardCut
+        ? { transition: 'dissolve' as const, transitionSource: 'smart' as const,
+            transitionReason: 'repo-tools quality gate: reasonless hard cut softened' }
+        : {}),
+    };
+  });
+}
