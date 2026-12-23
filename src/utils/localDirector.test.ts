@@ -147,7 +147,7 @@ test('cached weights say loading from cache, not downloading', () => {
   assert.match(modelLoadProgressLabel(false, 40), /cache when supported/);
 });
 
-test('17 scene run asks only 4 + 4 + 4 + 4 + 1 actual rows with full script context', async () => {
+test('17 scene run asks only 2-scene batches actual rows with full script context', async () => {
   const captions = Array.from({ length: 17 }, (_, i) => `Sentence ${i + 1} about a distinct subject.`);
   const windows: number[][] = [];
   const rows = await directLocalBatches(captions, async (prompt, range) => {
@@ -161,7 +161,7 @@ test('17 scene run asks only 4 + 4 + 4 + 4 + 1 actual rows with full script cont
     // Same chat-output shape as Transformers.js v3.7.2.
     return [{ generated_text: [{ role: 'user', content: prompt.user }, { role: 'assistant', content: JSON.stringify(batch) }] }];
   }, (from, to) => windows.push([from, to]));
-  assert.deepEqual(windows, [[0, 4], [4, 8], [8, 12], [12, 16], [16, 17]]);
+  assert.deepEqual(windows, Array.from({length:9},(_,i)=>[i*2,Math.min(17,i*2+2)]));
   const direction = parseLocalDirection(rows, 17)!;
   assert.equal(direction.length, 17);
   assert.equal(direction[8].index, 8);
@@ -308,9 +308,9 @@ test('old full schema still parses exactly; explicit engine nulls preserved', ()
 test('generation budget: batch of 2, ~100 tokens/scene, review capped at 160', () => {
   assert.equal(LOCAL_DIRECTOR_BATCH_SIZE, 2);
   assert.equal(LOCAL_DIRECTOR_TOKENS_PER_SCENE, 100);
-  assert.equal(localDirectorMaxNewTokens(4), 520);
-  assert.ok(localDirectorMaxNewTokens(4) / 4 <= 130);
-  assert.equal(localDirectorMaxNewTokens(1), 160);
+  assert.equal(localDirectorMaxNewTokens(2), 240);
+  assert.ok(localDirectorMaxNewTokens(2) / 2 <= 130);
+  assert.equal(localDirectorMaxNewTokens(1), 140);
   assert.ok(LOCAL_REVIEW_MAX_NEW_TOKENS <= 160);
 });
 
@@ -318,14 +318,14 @@ test('partial rows post after every batch, cumulative, nulls included', async ()
   const captions = Array.from({ length: 9 }, (_, i) => `Sentence ${i + 1}.`);
   const partials: unknown[][] = [];
   const rows = await directLocalBatches(captions, async (_prompt, { from, to }) => {
-    if (from === 4) return [{ generated_text: 'not json' }]; // failed batch
+    if (from === 4 || from === 6) return [{ generated_text: 'not json' }]; // failed batches
     const batch = Array.from({ length: to - from }, (_, o) => ({
       ...COMPACT, scene: from + o + 1, subject: `subject ${from + o + 1}`,
     }));
     return [{ generated_text: JSON.stringify(batch) }];
   }, () => {}, partial => partials.push([...partial]));
-  assert.deepEqual(partials.map(p => p.length), [4, 8, 9]);
-  assert.deepEqual(partials[1].slice(4), [null, null, null, null]);
+  assert.deepEqual(partials.map(p => p.length), [2, 4, 6, 8, 9]);
+  assert.deepEqual(partials[3].slice(4), [null, null, null, null]);
   assert.equal(rows.length, 9);
   const salvage = parseLocalDirectionSalvage(rows, 9);
   assert.equal(salvage.filter(Boolean).length, 5);
@@ -375,10 +375,10 @@ test('inference failure clean-stops: finished rows kept, no further batches burn
     }));
     return [{ generated_text: JSON.stringify(batch) }];
   }, () => {}, partial => partials.push([...partial]));
-  assert.equal(calls, 2, 'third batch never attempted on a dead device');
+  assert.equal(calls, 3, 'later batches never attempted on a dead device');
   assert.equal(rows.length, 9);
   assert.deepEqual(rows.slice(4), [null, null, null, null, null]);
-  assert.deepEqual(partials.map(p => p.length), [4], 'no false batch-done partial');
+  assert.deepEqual(partials.map(p => p.length), [2, 4], 'no false batch-done partial');
   const salvage = parseLocalDirectionSalvage(rows, 9);
   assert.equal(salvage.filter(Boolean).length, 4);
   // Failure on the very first batch returns all-null immediately.

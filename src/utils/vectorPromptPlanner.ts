@@ -14,6 +14,7 @@ import {gradedPalette,toScenePalette} from './vectorPaletteGrade';
 import {buildAnimalFamily,type AnimalFamilyKind} from './vectorAnimalFamilies';
 import {defaultNaturePalettes,designedHouse,designedMountain,designedRiver,designedSun,designedTree} from './vectorNatureFamilies';
 import {D} from './sentenceDraw';
+import {blendPaths} from './vectorIllustratorTools';
 
 // Offline semantic planner. Its procedural component vocabulary is deliberately bounded;
 // unrecognized concepts must fail rather than substitute an unrelated stock illustration.
@@ -1773,8 +1774,11 @@ function composeStagedScene(prompt:string):VectorDrawingDirection|null{
    const teal=/teal|dusty blue|silhouette/i.test(prompt);
    const tones=teal?[['#9dbec0','#7ea6ab'],['#6d97a3','#4a6d84'],['#587d8c','#3d6274']]
     :[['#a8b8c8','#8a9db2'],['#7d94ac','#5d748c'],['#5d748c','#43586c']];
-   add(d.ridge('Staged far / Ridge back',[[0.08,0.5],[0.3,0.42],[0.52,0.5],[0.78,0.44]],0.69,tones[0]![0]!,tones[0]![1]!),'stage-ridge-back','ridge back (far)');
-   add(d.ridge('Staged far / Ridge mid',[[0.22,0.55],[0.46,0.46],[0.68,0.4],[0.92,0.52]],0.7,tones[1]![0]!,tones[1]![1]!),'stage-ridge-mid','ridge mid (far)');
+   const ridgeBack=d.ridge('Staged far / Ridge back',[[0.08,0.5],[0.3,0.42],[0.52,0.5],[0.78,0.44]],0.69,tones[0]![0]!,tones[0]![1]!);
+   const ridgeMid=d.ridge('Staged far / Ridge mid',[[0.22,0.55],[0.46,0.46],[0.68,0.4],[0.92,0.52]],0.7,tones[1]![0]!,tones[1]![1]!);
+   add(ridgeBack,'stage-ridge-back','ridge back (far)');
+   // Illustrator Blend tool: atmospheric intermediate ridge.
+   add([...blendPaths(ridgeBack[0]!,ridgeMid[0]!,1,'Staged far / Ridge blend'),...ridgeMid],'stage-ridge-mid','ridge mid (far)');
    add(d.ridge('Staged far / Ridge front',[[0.55,0.58],[0.8,0.52],[1.0,0.6]],0.71,tones[2]![0]!,tones[2]![1]!),'stage-ridge-front','ridge front (far)');
   }else placeSubject(e,e.slot,'stage-far-'+i,'Staged far: ');
  });
