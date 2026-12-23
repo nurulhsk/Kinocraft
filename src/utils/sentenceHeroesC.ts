@@ -219,6 +219,12 @@ const elephant: HeroFn = (d, cx, baseY, h, variant) => {
 };
 
 /* -------------------------------------------------------------- cow/goat */
+/**
+ * Cow and goat are different animals and must never swap: variant 0 is
+ * the cow (broad body, udder, neck bell, hanging tail); variants 1/2
+ * are the goat (slim body, thin legs, long drooping ears, big curved
+ * horns, beard, short upturned tail, no udder, no bell).
+ */
 const cowGoat: HeroFn = (d, cx, baseY, h, variant) => {
   const p: VectorPath[] = [];
   const goat = variant !== 0;
@@ -234,43 +240,204 @@ const cowGoat: HeroFn = (d, cx, baseY, h, variant) => {
   const coat = goat ? '#e8e0d0' : '#f2ede2';
   const shade = goat ? '#cbbfa8' : '#d8cfbc';
   const patch = goat ? '#a97c50' : '#5b4632';
-  p.push(k.rect('Far front leg', 0.34, 0.4, 0.09, 0.4, 0.02, shade));
-  p.push(k.rect('Far back leg', -0.5, 0.4, 0.09, 0.4, 0.02, shade));
-  p.push(k.blob('Animal body', [[-0.62, 0.72], [-0.3, 0.86], [0.34, 0.86], [0.58, 0.74], [0.56, 0.46], [0.3, 0.36], [-0.38, 0.36], [-0.62, 0.5]], coat));
-  p.push(k.blob('Body patch large', [[-0.44, 0.82], [-0.12, 0.86], [-0.02, 0.62], [-0.2, 0.48], [-0.46, 0.56]], patch));
-  p.push(k.blob('Body patch small', [[0.22, 0.8], [0.44, 0.76], [0.42, 0.56], [0.2, 0.6]], patch));
-  if (!goat) {
+  const legW = goat ? 0.06 : 0.1;
+  const legTop = goat ? 0.46 : 0.4;
+  p.push(k.rect('Far front leg', goat ? 0.36 : 0.34, legTop, legW, legTop, 0.02, shade));
+  p.push(k.rect('Far back leg', goat ? -0.48 : -0.5, legTop, legW, legTop, 0.02, shade));
+  if (goat) {
+    // Slim, high-bellied body — clearly not the cow's broad barrel.
+    p.push(k.blob('Goat slim body', [[-0.58, 0.76], [-0.28, 0.86], [0.3, 0.86], [0.52, 0.76], [0.5, 0.52], [0.24, 0.44], [-0.34, 0.44], [-0.58, 0.56]], coat));
+    p.push(k.blob('Goat body patch', [[-0.4, 0.82], [-0.14, 0.85], [-0.06, 0.62], [-0.22, 0.52], [-0.42, 0.6]], patch));
+    p.push(k.blob('Goat shoulder patch', [[0.2, 0.8], [0.4, 0.76], [0.38, 0.58], [0.18, 0.62]], patch));
+  } else {
+    p.push(k.blob('Animal body', [[-0.62, 0.72], [-0.3, 0.86], [0.34, 0.86], [0.58, 0.74], [0.56, 0.46], [0.3, 0.36], [-0.38, 0.36], [-0.62, 0.5]], coat));
+    p.push(k.blob('Body patch large', [[-0.44, 0.82], [-0.12, 0.86], [-0.02, 0.62], [-0.2, 0.48], [-0.46, 0.56]], patch));
+    p.push(k.blob('Body patch small', [[0.22, 0.8], [0.44, 0.76], [0.42, 0.56], [0.2, 0.6]], patch));
     p.push(k.ell('Udder', -0.34, 0.34, 0.13, 0.1, '#e8b4a6'));
     p.push(k.ell('Udder teat', -0.38, 0.25, 0.028, 0.045, '#d99a8a'));
     p.push(k.ell('Udder teat two', -0.27, 0.25, 0.028, 0.045, '#d99a8a'));
   }
-  p.push(k.rect('Near front leg', 0.44, 0.38, 0.1, 0.38, 0.02, coat));
-  p.push(k.rect('Near back leg', -0.42, 0.38, 0.1, 0.38, 0.02, coat));
-  p.push(k.rect('Front hoof', 0.44, 0.045, 0.1, 0.045, 0.01, '#5b4632'));
-  p.push(k.rect('Back hoof', -0.42, 0.045, 0.1, 0.045, 0.01, '#5b4632'));
-  p.push(k.line('Tail', [[-0.62, 0.74], [-0.72, 0.44], [-0.7, 0.28]], shade, 0.03));
-  p.push(k.blob('Tail tuft', [[-0.76, 0.32], [-0.64, 0.32], [-0.66, 0.14], [-0.74, 0.16]], patch));
-  // Head, facing right.
-  p.push(k.blob('Neck', [[0.42, 0.84], [0.66, 0.88], [0.7, 0.56], [0.48, 0.48]], coat));
+  p.push(k.rect('Near front leg', goat ? 0.44 : 0.44, legTop - 0.02, legW, legTop - 0.02, 0.02, coat));
+  p.push(k.rect('Near back leg', goat ? -0.4 : -0.42, legTop - 0.02, legW, legTop - 0.02, 0.02, coat));
+  p.push(k.rect('Front hoof', 0.44, 0.045, legW, 0.045, 0.01, '#5b4632'));
+  p.push(k.rect('Back hoof', goat ? -0.4 : -0.42, 0.045, legW, 0.045, 0.01, '#5b4632'));
+  if (goat) {
+    // Short tail held up — a cow's tail hangs with a tuft.
+    p.push(k.blob('Goat upturned tail', [[-0.58, 0.78], [-0.74, 0.94], [-0.66, 0.98], [-0.5, 0.86]], shade));
+  } else {
+    p.push(k.line('Tail', [[-0.62, 0.74], [-0.72, 0.44], [-0.7, 0.28]], shade, 0.03));
+    p.push(k.blob('Tail tuft', [[-0.76, 0.32], [-0.64, 0.32], [-0.66, 0.14], [-0.74, 0.16]], patch));
+  }
+  // Head, facing right. Goat neck/head are narrower and longer.
+  p.push(k.blob('Neck', goat
+    ? [[0.4, 0.84], [0.62, 0.88], [0.64, 0.58], [0.44, 0.5]]
+    : [[0.42, 0.84], [0.66, 0.88], [0.7, 0.56], [0.48, 0.48]], coat));
   p.push(k.blob('Ear far', [[0.56, 0.9], [0.38, 0.98], [0.42, 0.84], [0.56, 0.8]], shade));
   if (goat) {
-    p.push(k.line('Curved horn far', [[0.6, 0.94], [0.44, 1.02], [0.34, 0.94]], '#8a7355', 0.045));
-    p.push(k.line('Curved horn near', [[0.68, 0.96], [0.54, 1.06], [0.42, 0.99]], '#a98a63', 0.05));
+    p.push(k.line('Goat curved horn far', [[0.58, 0.94], [0.4, 1.05], [0.28, 0.96]], '#8a7355', 0.05));
+    p.push(k.line('Goat curved horn near', [[0.67, 0.96], [0.5, 1.09], [0.36, 1.0]], '#a98a63', 0.055));
   } else {
     p.push(k.blob('Horn far', [[0.56, 0.92], [0.42, 1.02], [0.5, 0.86]], '#d8c9a8'));
     p.push(k.blob('Horn near', [[0.7, 0.94], [0.6, 1.06], [0.64, 0.88]], '#e8dcc0'));
   }
-  p.push(k.blob('Head', [[0.54, 0.92], [0.78, 0.94], [0.9, 0.8], [0.88, 0.6], [0.68, 0.52], [0.54, 0.66]], coat));
-  p.push(k.blob('Ear near', [[0.58, 0.86], [0.4, 0.8], [0.46, 0.68], [0.6, 0.72]], patch));
-  p.push(k.ell('Muzzle', 0.82, 0.62, 0.11, 0.1, goat ? '#d8c3ae' : '#e8b4a6'));
+  p.push(k.blob('Head', goat
+    ? [[0.54, 0.92], [0.76, 0.94], [0.9, 0.78], [0.88, 0.58], [0.68, 0.5], [0.54, 0.66]]
+    : [[0.54, 0.92], [0.78, 0.94], [0.9, 0.8], [0.88, 0.6], [0.68, 0.52], [0.54, 0.66]], coat));
+  if (goat) {
+    // Long drooping ear, a goat signature.
+    p.push(k.blob('Goat long ear', [[0.6, 0.88], [0.4, 0.84], [0.38, 0.62], [0.52, 0.6], [0.62, 0.74]], patch));
+  } else {
+    p.push(k.blob('Ear near', [[0.58, 0.86], [0.4, 0.8], [0.46, 0.68], [0.6, 0.72]], patch));
+  }
+  p.push(k.ell('Muzzle', 0.82, 0.62, goat ? 0.09 : 0.11, goat ? 0.085 : 0.1, goat ? '#d8c3ae' : '#e8b4a6'));
   p.push(k.circ('Nostril', 0.86, 0.64, 0.02, '#8a5a4a'));
   p.push(k.circ('Animal eye', 0.7, 0.8, 0.03, '#263238'));
   if (goat) {
-    p.push(k.blob('Goat beard', [[0.74, 0.54], [0.86, 0.54], [0.82, 0.34], [0.76, 0.4]], shade));
+    p.push(k.blob('Goat beard', [[0.73, 0.55], [0.87, 0.55], [0.83, 0.3], [0.77, 0.38], [0.74, 0.44]], shade));
+    p.push(k.line('Goat beard stroke', [[0.8, 0.52], [0.81, 0.34]], '#a98a63', 0.016));
   } else {
     p.push(k.rect('Bell strap', 0.56, 0.62, 0.07, 0.16, 0.01, '#c8433c'));
     p.push(k.circ('Neck bell', 0.6, 0.42, 0.055, '#f4c95d'));
   }
+  return p;
+};
+
+/** Goat-only hero: every variant is a goat, never the cow. */
+const goat: HeroFn = (d, cx, baseY, h, variant) =>
+  cowGoat(d, cx, baseY, h, variant === 2 ? 2 : 1);
+
+/* ---------------------------------------------------------- water carrier */
+/**
+ * A person carrying water — clay pot on the head, bucket in hand, or
+ * two pots on a shoulder pole — beside a river band. This is the hero
+ * for carry/fetch-water sentences; a boat appears only when named.
+ */
+const waterCarrier: HeroFn = (d, cx, baseY, h, variant) => {
+  const k = kit(d, cx, baseY, h);
+  const p: VectorPath[] = [];
+  // River at her feet, quiet and low so the carrier stays the hero.
+  p.push(k.blob('River water band', [[-0.95, 0.13], [-0.5, 0.18], [0.05, 0.13], [0.55, 0.18], [0.95, 0.12], [0.95, 0], [-0.95, 0]], '#57b8d4'));
+  p.push(k.line('River ripple left', [[-0.78, 0.08], [-0.52, 0.11], [-0.3, 0.08]], '#dff2f7', 0.02));
+  p.push(k.line('River ripple right', [[0.42, 0.07], [0.66, 0.1], [0.86, 0.07]], '#dff2f7', 0.02));
+  const skin = '#a86a42', sari = '#b23a48', sariDark = '#8c2b38', blouse = '#2a6b8a';
+  // Walking legs below the sari hem.
+  p.push(k.line('Carrier leg back', [[-0.06, 0.24], [-0.2, 0.03]], skin, 0.075));
+  p.push(k.line('Carrier leg front', [[0.08, 0.24], [0.24, 0.05]], skin, 0.075));
+  p.push(k.ell('Carrier foot back', -0.23, 0.025, 0.07, 0.025, skin));
+  p.push(k.ell('Carrier foot front', 0.28, 0.035, 0.07, 0.025, skin));
+  // Sari skirt and torso: one large, distinct figure.
+  p.push(k.blob('Carrier sari skirt', [[-0.2, 0.56], [0.18, 0.56], [0.26, 0.2], [0.1, 0.16], [-0.16, 0.18], [-0.27, 0.24]], sari));
+  p.push(k.blob('Carrier sari shade', [[0.04, 0.56], [0.18, 0.56], [0.26, 0.2], [0.1, 0.16], [0.05, 0.34]], sariDark));
+  p.push(k.line('Carrier sari hem', [[-0.24, 0.24], [0.0, 0.2], [0.24, 0.24]], '#f4c95d', 0.025));
+  p.push(k.blob('Carrier torso', [[-0.17, 0.74], [0.15, 0.74], [0.18, 0.54], [-0.2, 0.54]], blouse));
+  p.push(k.blob('Carrier sari drape', [[-0.17, 0.74], [0.02, 0.74], [0.16, 0.56], [0.02, 0.54], [-0.1, 0.64]], sari));
+  // Head with hair bun.
+  p.push(k.circ('Carrier head', 0, 0.83, 0.095, skin));
+  p.push(k.blob('Carrier hair', [[-0.1, 0.86], [-0.09, 0.94], [0.02, 0.96], [0.1, 0.92], [0.09, 0.85], [0.03, 0.89], [-0.05, 0.89]], '#241a14'));
+  p.push(k.circ('Carrier hair bun', -0.11, 0.92, 0.045, '#241a14'));
+  p.push(k.circ('Carrier eye', 0.045, 0.84, 0.014, '#241a14'));
+  const pot = (u: number, v: number, s: number, name: string) => {
+    p.push(k.blob(`${name} clay water pot`, [[u - 0.11 * s, v], [u - 0.15 * s, v + 0.13 * s], [u - 0.08 * s, v + 0.24 * s], [u + 0.08 * s, v + 0.24 * s], [u + 0.15 * s, v + 0.13 * s], [u + 0.11 * s, v]], '#b06a3b'));
+    p.push(k.blob(`${name} pot shade`, [[u + 0.03 * s, v + 0.24 * s], [u + 0.14 * s, v + 0.13 * s], [u + 0.1 * s, v], [u + 0.02 * s, v]], '#8a4f28'));
+    p.push(k.rect(`${name} pot rim`, u - 0.09 * s, v + 0.29 * s, 0.18 * s, 0.06 * s, 0.02, '#8a4f28'));
+    p.push(k.ell(`${name} pot water`, u, v + 0.29 * s, 0.075 * s, 0.02 * s, '#57b8d4'));
+  };
+  if (variant === 1) {
+    // Bucket carried in one hand, other arm swinging.
+    p.push(k.line('Carrier arm swinging', [[-0.15, 0.71], [-0.34, 0.5]], skin, 0.065));
+    p.push(k.line('Carrier arm holding bucket', [[0.15, 0.71], [0.36, 0.52]], skin, 0.065));
+    p.push(k.line('Water bucket handle', [[0.24, 0.44], [0.38, 0.56], [0.52, 0.44]], '#5d6c7a', 0.025));
+    p.push(k.poly('Water bucket', [[0.22, 0.45], [0.54, 0.45], [0.49, 0.18], [0.27, 0.18]], '#2a6b8a'));
+    p.push(k.poly('Water bucket shade', [[0.4, 0.45], [0.54, 0.45], [0.49, 0.18], [0.39, 0.18]], '#1f4f66'));
+    p.push(k.ell('Bucket water surface', 0.38, 0.45, 0.15, 0.03, '#7fc4d8'));
+    p.push(k.line('Bucket band', [[0.24, 0.34], [0.52, 0.34]], '#f4c95d', 0.025));
+  } else if (variant === 2) {
+    // Shoulder pole with a pot hanging at each end.
+    p.push(k.line('Carrier arm to pole', [[0.14, 0.71], [0.3, 0.86]], skin, 0.065));
+    p.push(k.line('Carrier arm swinging', [[-0.15, 0.71], [-0.32, 0.52]], skin, 0.065));
+    p.push(k.line('Shoulder pole', [[-0.62, 0.82], [0.62, 0.9]], '#6b4a35', 0.035));
+    p.push(k.line('Pole rope left', [[-0.56, 0.83], [-0.56, 0.66]], '#5d4632', 0.02));
+    p.push(k.line('Pole rope right', [[0.56, 0.89], [0.56, 0.72]], '#5d4632', 0.02));
+    pot(-0.56, 0.38, 0.95, 'Left hanging');
+    pot(0.56, 0.44, 0.95, 'Right hanging');
+  } else {
+    // Clay pot balanced on the head, one hand steadying it.
+    p.push(k.line('Carrier arm steadying pot', [[0.14, 0.71], [0.3, 0.88], [0.17, 1.0]], skin, 0.065));
+    p.push(k.line('Carrier arm swinging', [[-0.15, 0.71], [-0.34, 0.5]], skin, 0.065));
+    p.push(k.ell('Head cloth ring', 0, 0.94, 0.1, 0.03, '#f4c95d'));
+    pot(0, 0.95, 1.05, 'Head');
+  }
+  return p;
+};
+
+/* ----------------------------------------------------------- market stall */
+/**
+ * A physical market stall: striped awning on posts, vendor behind the
+ * counter, crates of vegetables/produce in front. This is the hero for
+ * selling-at-the-market sentences — never a growth chart.
+ */
+const marketStall: HeroFn = (d, cx, baseY, h, variant) => {
+  const k = kit(d, cx, baseY, h);
+  const p: VectorPath[] = [];
+  // Vendor behind the counter, large enough to read as the seller.
+  p.push(k.blob('Market vendor torso', [[-0.17, 0.62], [0.17, 0.62], [0.2, 0.4], [-0.2, 0.4]], '#2a6b8a'));
+  p.push(k.blob('Market vendor drape', [[-0.17, 0.62], [0.0, 0.62], [0.14, 0.42], [0.0, 0.4], [-0.09, 0.52]], '#b23a48'));
+  p.push(k.line('Market vendor arm', [[0.16, 0.58], [0.42, 0.44]], '#a86a42', 0.065));
+  p.push(k.line('Market vendor arm left', [[-0.16, 0.58], [-0.4, 0.46]], '#a86a42', 0.065));
+  p.push(k.circ('Market vendor head', 0, 0.71, 0.095, '#a86a42'));
+  p.push(k.blob('Market vendor hair', [[-0.1, 0.74], [-0.09, 0.82], [0.02, 0.84], [0.1, 0.8], [0.09, 0.73], [0.03, 0.77], [-0.05, 0.77]], '#241a14'));
+  p.push(k.circ('Market vendor hair bun', -0.11, 0.8, 0.045, '#241a14'));
+  // Posts and striped awning.
+  p.push(k.rect('Market stall post left', -0.82, 0.84, 0.06, 0.84, 0.015, '#6b4a35'));
+  p.push(k.rect('Market stall post right', 0.76, 0.84, 0.06, 0.84, 0.015, '#6b4a35'));
+  const awningCols = ['#c8433c', '#f6ecd8', '#c8433c', '#f6ecd8', '#c8433c'];
+  awningCols.forEach((c, i) => {
+    const u0 = -0.95 + i * 0.38;
+    p.push(k.poly(`Market stall awning panel ${i + 1}`,
+      [[u0, 0.84], [u0 + 0.19, 1.0], [u0 + 0.38, 0.84], [u0 + 0.38, 0.78], [u0, 0.78]], c));
+  });
+  p.push(k.line('Market stall awning edge', [[-0.95, 0.78], [0.95, 0.78]], '#8c2b38', 0.03));
+  // Counter.
+  p.push(k.rect('Market stall counter', -0.86, 0.42, 1.72, 0.1, 0.02, '#8a5a3b'));
+  p.push(k.rect('Market stall counter front', -0.8, 0.32, 1.6, 0.32, 0.02, '#a97c50'));
+  p.push(k.line('Market stall counter plank', [[-0.8, 0.16], [0.8, 0.16]], '#8a5a3b', 0.025));
+  // Crates of produce on and in front of the counter.
+  const crate = (u: number, v: number, w: number, name: string, fill: string, top: string) => {
+    p.push(k.rect(`${name} vegetable crate`, u - w / 2, v, w, 0.16, 0.015, '#b07a45'));
+    p.push(k.line(`${name} crate slat`, [[u - w / 2, v - 0.08], [u + w / 2, v - 0.08]], '#8a5a3b', 0.02));
+    [-0.32, 0, 0.32].forEach((o, i) =>
+      p.push(k.circ(`${name} produce ${i + 1}`, u + o * w, v + 0.045, w * 0.17, i === 1 ? top : fill)));
+  };
+  if (variant === 1) {
+    crate(-0.55, 0.58, 0.52, 'Mango', '#f4a93c', '#e8836b');
+    crate(0.0, 0.58, 0.52, 'Orange', '#e86a2e', '#f4c95d');
+    crate(0.55, 0.58, 0.52, 'Banana', '#f4d35e', '#e8b84b');
+  } else if (variant === 2) {
+    crate(-0.55, 0.58, 0.52, 'Tomato', '#c8433c', '#e86a5a');
+    crate(0.55, 0.58, 0.52, 'Leafy greens', '#57a047', '#6fae5a');
+    // Grain sacks beside the counter.
+    p.push(k.blob('Grain sack left', [[-0.28, 0.42], [-0.3, 0.58], [-0.12, 0.64], [0.04, 0.58], [0.02, 0.42]], '#d9b380'));
+    p.push(k.ell('Grain sack opening', -0.13, 0.6, 0.13, 0.035, '#e8c98a'));
+    p.push(k.blob('Grain sack right', [[0.08, 0.42], [0.06, 0.56], [0.22, 0.62], [0.36, 0.56], [0.34, 0.42]], '#c8a26c'));
+    p.push(k.ell('Grain sack opening right', 0.21, 0.58, 0.12, 0.03, '#e8c98a'));
+  } else {
+    crate(-0.55, 0.58, 0.52, 'Tomato', '#c8433c', '#e86a5a');
+    crate(0.0, 0.58, 0.52, 'Leafy greens', '#57a047', '#6fae5a');
+    crate(0.55, 0.58, 0.52, 'Pumpkin', '#e86a2e', '#f4a93c');
+    // Carrots with green tops in the middle crate.
+    [-0.1, 0.0, 0.1].forEach((o, i) => {
+      p.push(k.poly(`Carrot ${i + 1}`, [[o - 0.035, 0.66], [o + 0.035, 0.66], [o, 0.52]], '#e86a2e'));
+      p.push(k.poly(`Carrot top ${i + 1}`, [[o - 0.04, 0.66], [o, 0.76], [o + 0.04, 0.66]], '#57a047'));
+    });
+  }
+  // Front crates on the ground.
+  crate(-0.5, 0.16, 0.56, 'Ground greens', '#57a047', '#6fae5a');
+  crate(0.5, 0.16, 0.56, 'Ground tomato', '#c8433c', '#e86a5a');
+  // Hanging balance scale at the side.
+  p.push(k.line('Market scale beam', [[0.62, 0.76], [0.92, 0.76]], '#5d4632', 0.025));
+  p.push(k.line('Market scale strings', [[0.77, 0.76], [0.68, 0.6]], '#5d4632', 0.015));
+  p.push(k.line('Market scale strings right', [[0.77, 0.76], [0.86, 0.6]], '#5d4632', 0.015));
+  p.push(k.blob('Market scale pan', [[0.64, 0.6], [0.9, 0.6], [0.84, 0.52], [0.7, 0.52]], '#c98a1e'));
   return p;
 };
 
@@ -942,4 +1109,15 @@ export const HEROES_C: Record<string, HeroFn> = {
   'sun-heat': sunHeat,
   'family-home': familyHome,
   'child-play': childPlay,
+};
+
+/**
+ * Subject-specific heroes registered by sentenceGeneral (not in
+ * HEROES_C, whose catalogue is mirrored by the hero-detail recipes):
+ * goat-only, water carrier and market stall.
+ */
+export const SUBJECT_HEROES_C: Record<string, HeroFn> = {
+  goat,
+  'water-carrier': waterCarrier,
+  'market-stall': marketStall,
 };

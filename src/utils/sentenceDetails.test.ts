@@ -120,3 +120,10 @@ test('optional style tint recolours accents and scales lines without changing ge
   const widest = (ps: typeof plain) => Math.max(...ps.map((p) => p.width));
   assert.ok(Math.abs(widest(styled) - widest(plain) * 1.6) < 1e-9, 'lineScale applied');
 });
+
+test('river and vegetables alone do not summon a boat or grocery bag', () => {
+  assert.ok(!detailForSentence('She carries water from the river to her home.').includes('river-boat'));
+  assert.ok(!detailForSentence('In the evening she sells vegetables at the market.').includes('grocery-bag'));
+  assert.ok(detailForSentence('A small boat sails across the river.').includes('river-boat'));
+  assert.ok(detailForSentence('She is borrowing for groceries.').includes('grocery-bag'));
+});

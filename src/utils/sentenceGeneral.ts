@@ -1,7 +1,7 @@
 import { D, L, type Composition, type HeroFn } from './sentenceDraw';
 import { HEROES_A } from './sentenceHeroesA';
 import { HEROES_B } from './sentenceHeroesB';
-import { HEROES_C } from './sentenceHeroesC';
+import { HEROES_C, SUBJECT_HEROES_C } from './sentenceHeroesC';
 import type { VectorPath } from './vectorForge';
 import { analyzeIntention, type IntentionContext, type SentenceIntention } from './sentenceIntention';
 import { detailForSentence, drawDetail, type DetailKind } from './sentenceDetails';
@@ -30,7 +30,7 @@ export type { SentenceIntention, IntentionContext };
  * the same composition never counts as a different scene (see QC below).
  */
 
-export const HEROES: Record<string, HeroFn> = { ...HEROES_A, ...HEROES_B, ...HEROES_C };
+export const HEROES: Record<string, HeroFn> = { ...HEROES_A, ...HEROES_B, ...HEROES_C, ...SUBJECT_HEROES_C };
 
 type CoarseSetting = 'meadow' | 'interior' | 'night' | 'ocean' | 'city' | 'field' | 'space' | 'stage';
 export type Setting = SceneSetting;
@@ -49,7 +49,7 @@ const R: Rule[] = [
   // money / business / economy
   ['money-coins', 'stage', /\b(money|rupee|rupees|dollar|dollars|cash|coin|coins|wealth|rich|poor|poverty|income|salary|wage|wages|debt|loan|price|cost|expensive|cheap|pay|paid|payment|earn|earns|earned|savings|save money|saving|borrow\w*|grocer\w*|leak\w*|subscription\w*|charges|orders|rent|fees|spent|spending|budget|fortune|bill|bills|account empties)\b/i, 3],
   ['bank', 'city', /\b(bank|banks|banking|account|deposit|interest rate|central bank)\b/i, 4],
-  ['chart-growth', 'stage', /\b(grow|grows|growth|rise|rises|rising|rose|increase|increases|increased|surge|boom|profit|profits|revenue|sales|market|markets|stock|stocks|share|shares|invest|investment|economy|economic|gdp|inflation|percent|percentage|million|billion|trillion)\b/i, 3],
+  ['chart-growth', 'stage', /\b(grow|grows|growth|rise|rises|rising|rose|increase|increases|increased|surge|boom|profit|profits|revenue|stock|stocks|share|shares|invest|investment|economy|economic|gdp|inflation|percent|percentage|million|billion|trillion)\b/i, 3],
   ['chart-fall', 'stage', /\b(fall|falls|falling|fell|drop|drops|dropped|decline|declines|crash|crisis|recession|loss|losses|collapse|collapsed|shrink|unemployment|jobless)\b/i, 3],
   ['briefcase-office', 'interior', /\b(job|jobs|office|work|working|career|business|company|companies|corporation|corporate|startup|entrepreneur|meeting|boss|employee|employees)\b/i, 2],
   ['handshake', 'stage', /\b(deal|agreement|agree|agreed|partner|partnership|trade|treaty|promise|promised|trust|contract)\b/i, 3],
@@ -90,7 +90,15 @@ const R: Rule[] = [
   ['ship-boat', 'ocean', /\b(ship|ships|boat|boats|sail|sailing|voyage|port|harbour|harbor|fisherman|fishermen|fishing)\b/i, 3],
   ['fish', 'ocean', /\b(fish|fishes|underwater|coral|reef|marine|whale|shark|dolphin)\b/i, 4],
   ['elephant', 'meadow', /\b(elephant|elephants|wildlife|wild animal|jungle|safari|tiger|lion|leopard|rhino)\b/i, 3],
-  ['cow-goat', 'field', /\b(cow|cows|goat|goats|buffalo|cattle|livestock|dairy|milk|hen|hens|chicken|chickens|duck|ducks)\b/i, 3],
+  ['goat', 'field', /\b(goat|goats)\b/i, 5],
+  ['cow-goat', 'field', /\b(cow|cows|buffalo|cattle|livestock|dairy|milk|hen|hens|chicken|chickens|duck|ducks)\b/i, 3],
+  // Carrying/fetching water is a person with a pot or bucket by the
+  // water — never a boat (boat only when a boat/ship/sail is named).
+  ['water-carrier', 'ocean', /\b(carry|carries|carrying|carried|fetch\w*|bring\w*|collect\w*|haul\w*)\b[^.?!]*\b(water|pot|pitcher|bucket|pail|vessel)\b|\b(pot|pitcher|bucket|pail)\b[^.?!]*\b(river|well|pond|tap|water)\b/i, 7],
+  // Selling produce at a market/bazaar is a physical stall with crates
+  // — never a chart (chart only when numbers/growth are named).
+  ['market-stall', 'city', /\b(sell|sells|selling|sold|vendor|stall|shopkeeper|hawk\w*)\b[^.?!]*\b(vegetables?|fruit|produce|goods|market|bazaar|haat|shop)\b|\b(vegetables?|fruit|produce)\b[^.?!]*\b(market|bazaar|haat|stall)\b|\b(market|bazaar|haat)\s+stall\b/i, 6],
+  ['market-stall', 'city', /\b(market|bazaar|haat)\b/i, 3],
   ['bird', 'meadow', /\b(bird|birds|fly|flies|flying|wings|feather|feathers|nest|pigeon|parrot|crow|eagle|owl)\b/i, 3],
   ['farm-crop', 'field', /\b(farm|farms|farmer|farmers|crop|crops|field|fields|harvest|rice|wheat|grain|grains|seed|seeds|soil|agriculture|grow food|plant|plants|planted)\b/i, 3],
   ['tractor', 'field', /\b(tractor|tractors|plough|plow|machinery in the field)\b/i, 4],
@@ -149,7 +157,7 @@ export function matchGeneral(caption: string, contextText = ''): GeneralMatch {
     scores.set(hero, cur);
   };
   boost('chart-fall', 'stage', /\b(market|price|prices|sales|economy|shares?)\b[^.?!]*\b(crash\w*|fell|fall\w*|drop\w*|declin\w*|collapse\w*)\b|\b(crash\w*|collapse\w*)\b[^.?!]*\b(market|economy)\b/i, 6);
-  boost('chart-growth', 'stage', /\b(price|prices|cost|sales|market|income|wages?)\b[^.?!]*\b(rose|rise\w*|increas\w*|grow\w*|surge\w*)\b/i, 5);
+  boost('chart-growth', 'stage', /\b(price|prices|cost|sales|market|income|wages?|revenue|profit)\b[^.?!]*\b(rose|rise\w*|increas\w*|grow\w*|surge\w*|doubl\w*|percent|\d)\b/i, 5);
   boost('bridge', 'ocean', /\b(build|built|building|construct\w*|cross\w*)\b[^.?!]*\bbridge\b|\bbridge\b[^.?!]*\b(river|across)\b/i, 6);
   boost('satellite', 'space', /\bsatellite\b/i, 5);
   boost('storm-rain', 'meadow', /\b(rain|flood\w*|storm|monsoon)\b[^.?!]*\b(flood\w*|village|road|home|field|destroy\w*)\b/i, 5);
@@ -263,9 +271,12 @@ function planOne(caption: string, sceneIndex: number, ctx: IntentionContext, use
     const dm = matchGeneral(`${dir.subject} ${dir.setting}`);
     if (dm.hero) m = { ...dm, people: m.people };
     else m = { family: 'composed', hero: null, setting: dm.setting, score: 99, people: m.people };
-  } else if (hint || intention.contextText) {
-    const cm = matchGeneral(hint || intention.contextText);
-    if (!m.hero || cm.score > m.score + 2) m = cm;
+  } else if (!m.hero && (hint || intention.contextText)) {
+    // Context/hint only fills in an unnamed subject (pronoun scenes);
+    // it must never replace a subject this caption names itself —
+    // that turned goats into the previous scene's crop and a boat
+    // into the previous scene's chart.
+    m = matchGeneral(hint || intention.contextText);
   }
   const h = hash(caption.trim().toLowerCase());
   const family = m.hero ?? (ctx.direction ? `composed-${ctx.direction.setting.toLowerCase().replace(/[^a-z]+/g,'-').slice(0,28)}` : `abstract-${ABSTRACT_MOTIFS[(h + sceneIndex) % ABSTRACT_MOTIFS.length]}`);
@@ -278,7 +289,14 @@ function planOne(caption: string, sceneIndex: number, ctx: IntentionContext, use
   const style = styleForScene(baseStyle, intention.intention);
   // Setting candidates: hero-plausible first, then style-preferred, then all.
   const candidates: SceneSetting[] = [];
-  const plausible = m.hero ? settingsForHero(m.hero) : (style.settings as SceneSetting[]);
+  const HERO_SETTING_OVERRIDE: Record<string, SceneSetting[]> = {
+    goat: ['field', 'garden', 'riverbank'],
+    'water-carrier': ['riverbank', 'field', 'garden'],
+    'market-stall': ['market', 'street'],
+  };
+  const plausible = m.hero
+    ? (HERO_SETTING_OVERRIDE[m.hero] ?? settingsForHero(m.hero))
+    : (style.settings as SceneSetting[]);
   for (const c of plausible) {
     if (!candidates.includes(c)) candidates.push(c);
   }
@@ -291,7 +309,21 @@ function planOne(caption: string, sceneIndex: number, ctx: IntentionContext, use
     const setting = candidates[(h + sceneIndex + attempt) % candidates.length];
     const layout = (h + sceneIndex + Math.floor(attempt / 3)) % 4;
     const camera = CAMERAS[(Math.floor(h / 5) + sceneIndex + Math.floor(attempt / 2)) % CAMERAS.length];
-    const variant = (Math.floor(h / 7) + sceneIndex + attempt) % 3;
+    const rotated = (Math.floor(h / 7) + sceneIndex + attempt) % 3;
+    // Variant must match the named subject, not rotation luck: a cow
+    // caption must never draw the goat variant (or vice versa), a
+    // vegetable stall shows vegetables, a bucket is carried as a bucket.
+    const subjectText = `${caption} ${ctx.direction?.subject ?? ''}`;
+    const variant = m.hero === 'cow-goat' ? 0
+      : m.hero === 'market-stall'
+        ? /\bvegetables?\b/i.test(subjectText) ? 0
+          : /\b(fruit|mango\w*|orange\w*|banana\w*)\b/i.test(subjectText) ? 1
+          : /\b(grain|rice|sacks?)\b/i.test(subjectText) ? 2 : rotated
+      : m.hero === 'water-carrier'
+        ? /\b(bucket|pail)\b/i.test(subjectText) ? 1
+          : /\b(pole|two pots|shoulder)\b/i.test(subjectText) ? 2
+          : /\b(pot|pitcher|vessel|head)\b/i.test(subjectText) ? 0 : rotated
+      : rotated;
     const signature = `${family}|${setting}|L${layout}|${camera}|V${variant}|${details.join('+') || 'nodetail'}|${intention.intention}`;
     const compositionKey = `${setting}|L${layout}|${camera}|${family}`;
     if (used.has(signature) || used.has(compositionKey)) continue;
@@ -307,7 +339,7 @@ function planOne(caption: string, sceneIndex: number, ctx: IntentionContext, use
     const setting = candidates[sceneIndex % candidates.length];
     chosen = {
       intention, family, hero: m.hero, setting,
-      layout: sceneIndex % 4, variant: sceneIndex % 3, palette: 0,
+      layout: sceneIndex % 4, variant: m.hero === 'cow-goat' ? 0 : sceneIndex % 3, palette: 0,
       camera: CAMERAS[sceneIndex % CAMERAS.length], details, style,
       signature: `${family}|${setting}|L${sceneIndex % 4}|${CAMERAS[sceneIndex % CAMERAS.length]}|V${sceneIndex % 3}|${details.join('+') || 'nodetail'}|${intention.intention}|${sceneIndex}`,
     };
@@ -425,26 +457,30 @@ export function generalComposition(caption: string, sceneIndex: number, landscap
 
   // Layout: hero placement/size + support people genuinely move.
   const layouts = [
-    { cx: 0.5, baseY: 0.88, h: 0.58 },
-    { cx: 0.36, baseY: 0.9, h: 0.62 },
-    { cx: 0.64, baseY: 0.9, h: 0.62 },
-    { cx: 0.5, baseY: 0.96, h: 0.74 },
+    { cx: 0.5, baseY: 0.9, h: 0.66 },
+    { cx: 0.38, baseY: 0.92, h: 0.7 },
+    { cx: 0.62, baseY: 0.92, h: 0.7 },
+    { cx: 0.5, baseY: 0.97, h: 0.82 },
   ];
   const lay = { ...layouts[plan.layout] };
-  const WIDE: Record<string, number> = { bridge: 1.3, handshake: 1.25, crowd: 1.2, 'city-towers': 1.15, 'farm-crop': 1.15, 'ocean-wave': 1.2, parliament: 1.15, bank: 1.1 };
+  const WIDE: Record<string, number> = { bridge: 1.3, handshake: 1.25, crowd: 1.2, 'city-towers': 1.15, 'farm-crop': 1.15, 'ocean-wave': 1.2, parliament: 1.15, bank: 1.1, goat: 1.12, 'market-stall': 1.15, 'water-carrier': 1.1 };
   if (plan.hero && WIDE[plan.hero]) lay.h = Math.min(0.82, lay.h * WIDE[plan.hero]);
   // Camera shot changes framing genuinely, not just position.
   if (plan.camera === 'close-up') { lay.h = Math.min(0.85, lay.h * 1.3); lay.baseY = 0.98; }
-  if (plan.camera === 'wide') { lay.h *= 0.72; lay.baseY = 0.84; }
+  if (plan.camera === 'wide') { lay.h *= 0.82; lay.baseY = 0.88; }
   if (plan.camera === 'low-angle') { lay.h = Math.min(0.8, lay.h * 1.15); lay.baseY = 0.96; }
   if (plan.camera === 'top-down') { lay.h *= 0.6; lay.baseY = 0.78; }
-  if (!landscape) { lay.h *= 0.62; lay.baseY = Math.min(0.92, lay.baseY); }
+  if (!landscape) { lay.h *= 0.56; lay.baseY = Math.min(0.92, lay.baseY); }
   // Sentence-specific detail objects are co-heroes: when the sentence
   // names a cracked pot / grocery bag / medical bill, THAT object takes
   // the frame and the generic hero shrinks to support. This is what
   // stops eight money frames repeating giant coin + bag.
   const DETAIL_HERO_DUP: Record<string, string[]> = {
-    'river-boat': ['ship-boat', 'ocean-wave', 'fish'],
+    'river-boat': ['ship-boat', 'ocean-wave', 'fish', 'water-carrier'],
+    'water-tap': ['water-carrier'],
+    'grocery-bag': ['market-stall'],
+    'shopping-bags': ['market-stall'],
+    'wheat-sheaf': ['farm-crop', 'tractor'],
     'hospital-cross': ['hospital-heart', 'medicine'],
     'school-bag': ['school', 'book-education'],
   };
@@ -490,13 +526,17 @@ export function generalComposition(caption: string, sceneIndex: number, landscap
   }
 
   const support: VectorPath[] = [];
-  if (m.people && plan.hero) {
+  const heroHasPerson = ['water-carrier', 'market-stall', 'family-home', 'child-play', 'crowd']
+    .includes(plan.hero ?? '');
+  if (m.people && plan.hero && !heroHasPerson) {
     // Proper figures: pose/emotion/clothing read from the sentence.
-    const px = plan.layout === 1 ? 0.78 : plan.layout === 2 ? 0.22 : 0.16;
-    support.push(...drawPerson(d, px, 0.95, landscape ? 0.52 : 0.4,
+    // The person is a co-hero, large and clear of the frame edge —
+    // never a small figure tucked in a corner.
+    const px = plan.layout === 1 ? 0.8 : plan.layout === 2 ? 0.2 : 0.18;
+    support.push(...drawPerson(d, px, 0.97, landscape ? 0.74 : 0.6,
       { ...personFromText(caption), name: 'Witness' }));
     if (plan.layout === 0) {
-      support.push(...drawPerson(d, 0.87, 0.95, landscape ? 0.46 : 0.36,
+      support.push(...drawPerson(d, 0.84, 0.97, landscape ? 0.64 : 0.52,
         { name: 'Witness two', facing: -1, skinTone: 4, variant: 7, gender: 'male', outfit: 'kurta', hair: 'short', topColor: '#7a3b4f', bottomColor: '#4a2c3c' } as never));
     }
   }

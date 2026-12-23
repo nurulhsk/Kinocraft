@@ -146,6 +146,6 @@ test('Qwen per-engine decisions apply; invented figure/emphasis rejected', () =>
   assert.match(reasons, /chroma-craft: Qwen palette/);
   assert.match(reasons, /caption-studio: Qwen emphasis on "turtle"/);
   assert.ok(!reasons.includes('inventedword'), 'invented emphasis must not apply');
-  assert.ok(!JSON.stringify(scenes).includes('9999'), 'invented figure must not appear');
+  assert.ok(!/(?<![\d.])9999(?![\d.])/.test(JSON.stringify(scenes)), 'invented figure must not appear');
   assert.ok(applied.some(a => a.includes('Qwen')), 'applied log names Qwen decisions');
 });

@@ -632,6 +632,197 @@ function applySceneTemplate(scene: Scene, ins: PulseEngineInstruction, applied: 
   }
 }
 
+/* ---------------- finishing balance ----------------
+ * applyGradeTransitionEffects guarantees a visible grade / transition /
+ * effect, but measured through the real UI path (compileOfflineScenes
+ * + executePulsePlan, 16:9, sea + village captions) it was unbalanced:
+ * most illustration scenes still cut (only keyword scenes moved), the
+ * final deep-sea scene graded DOWN onto a near-black background, and
+ * vignette-glow landed on almost every scene because merely naming a
+ * world (sea/village) counted as "earned". This pass rebalances that
+ * output in place, generally (no caption-specific hacks):
+ *  - transitions: dissolve is the calm default between scenes (same
+ *    world especially); slide-up only for descent/journey, zoom only
+ *    for reveal, wipe only for comparison (and typographic bridges),
+ *    dip-black only for a chapter turn, cut only for shock. Special
+ *    (non-dissolve) transitions never repeat back-to-back, so the
+ *    result is earned, not constant-flashy.
+ *  - grade: an exposure floor keyed to the scene background luminance
+ *    so no autonomous grade crushes a dark scene to black; a near-
+ *    black generated background is lifted preserving hue.
+ *  - effects: the generated vignette-glow survives only where the
+ *    narration strongly earns it (darkness/depth/light), never merely
+ *    for naming a place, and not on consecutive scenes unless the cue
+ *    is strong. Kept effects are softened.
+ * Manual transitions, manual grades and pre-existing (user) effect
+ * layers are never touched.
+ */
+
+const WORLD_FAMILIES: readonly (readonly [string, RegExp])[] = [
+  ['sea', /\b(sea|ocean|underwater|tide|shore|coast|boats?|fish|waves?|deep)\b/i],
+  ['village', /\b(village|fields?|farm\w*|home|lanes?|wells?|harvest|crops?)\b/i],
+  ['forest', /\b(forest|trees?|jungle|woods)\b/i],
+  ['city', /\b(city|town|streets?|market|buildings?)\b/i],
+  ['space', /\b(space|planet|orbit|stars?|moon)\b/i],
+  ['desert', /\b(desert|sand|dunes?)\b/i],
+  ['mountain', /\b(mountains?|peaks?|hills?|cliff)\b/i],
+  ['river', /\b(rivers?|streams?|banks?)\b/i],
+];
+const worldOf = (text: string): string | null =>
+  WORLD_FAMILIES.find(([, rx]) => rx.test(text))?.[0] ?? null;
+
+const hexRgb = (hex: string): [number, number, number] | null => {
+  if (!HEX.test(hex)) return null;
+  return [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)) as [number, number, number];
+};
+/** Relative luminance (WCAG), 0 = black, 1 = white. */
+function luminance(hex: string): number | null {
+  const rgb = hexRgb(hex);
+  if (!rgb) return null;
+  const lin = rgb.map(v => {
+    const s = v / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
+}
+
+function rebalanceFinishing(
+  scenes: Scene[],
+  captions: readonly string[],
+  direction: readonly LocalSceneDirection[] | undefined,
+  preExisting: readonly ReadonlySet<string>[],
+  applied: string[],
+): void {
+  let prevTransition: Scene['transition'] | null = null;
+  let prevEffectKept = false;
+
+  scenes.forEach((scene, i) => {
+    const caption = captions[i] ?? scene.caption;
+    const prevCaption = i > 0 ? (captions[i - 1] ?? scenes[i - 1].caption) : '';
+    const intention = direction?.[i]?.intention ?? '';
+    const tag = `scene ${i + 1} (${scene.id})`;
+
+    /* ---- grade exposure floor (autonomous grade only) ---- */
+    const grade = scene.colorGrade;
+    if (grade?.enabled && grade.mode === 'autonomous') {
+      const lum = scene.backgroundType === 'solid' ? luminance(scene.backgroundColor) : null;
+      // Never grade down hard; on a dark background never grade down
+      // at all, and lift enough that the background stays readable
+      // (target effective luminance ~0.012, exposure capped +0.6).
+      let floor = -0.18;
+      if (lum !== null && lum < 0.02) floor = 0;
+      if (lum !== null && lum > 0 && lum < 0.012) {
+        floor = Math.max(floor, Math.min(0.6, Math.log2(0.012 / lum)));
+      }
+      const exposure = r3(clamp(Math.max(grade.exposure, floor), -0.18, 0.65));
+      const contrast = lum !== null && lum < 0.02
+        ? Math.min(grade.contrast, 124) : grade.contrast;
+      const warmth = clamp(grade.warmth, -40, 40);
+      const saturation = clamp(grade.saturation, 60, 140);
+      if (exposure !== grade.exposure || contrast !== grade.contrast
+        || warmth !== grade.warmth || saturation !== grade.saturation) {
+        scene.colorGrade = { ...grade, exposure, contrast, warmth, saturation };
+        applied.push(`${tag}: grade rebalanced exp ${grade.exposure.toFixed(2)}->${exposure.toFixed(2)} (exposure floor, bg luminance ${lum?.toFixed(3) ?? 'n/a'}), contrast ${Math.round(contrast)}, warmth ${Math.round(warmth)}`);
+      }
+      // A generated background that is itself near-black stays crushed
+      // no matter the grade: lift it preserving hue (deep blue stays
+      // deep blue, just readable). Manual-grade scenes never reach here.
+      const rgb = scene.backgroundType === 'solid' ? hexRgb(scene.backgroundColor) : null;
+      if (rgb && Math.max(...rgb) < 0x38 && Math.max(...rgb) > 0) {
+        const factor = Math.min(3, 0x38 / Math.max(...rgb));
+        const lifted = `#${rgb.map(v => Math.round(clamp(v * factor, 0, 255)).toString(16).padStart(2, '0')).join('')}`;
+        applied.push(`${tag}: near-black background ${scene.backgroundColor} lifted to ${lifted} (hue preserved)`);
+        scene.backgroundColor = lifted;
+      }
+    }
+
+    /* ---- earned transition (manual wins; first scene none) ---- */
+    if (i > 0 && scene.transitionSource !== 'manual') {
+      const shock = /\b(suddenly|crash|boom|explod\w*|shatter\w*|alarm|warning|danger)\b/i.test(caption);
+      const chapter = /\b(finally|at last|years later|meanwhile|in the end|chapter\s+\d+|new chapter)\b/i.test(caption)
+        || (i === scenes.length - 1 && intention === 'conclusion');
+      const descent = /\b(down|deeper|descend\w*|below|dive|diving|falling|journey|travel\w*|climb\w*|sinking)\b/i.test(caption)
+        || /\b\d[\d,]*\s*(?:metres?|meters?)\s+down\b/i.test(caption);
+      const reveal = intention === 'reveal'
+        || /\b(reveal\w*|discover\w*|truth|secret|look closer|found)\b/i.test(caption);
+      const compare = intention === 'contrast'
+        || /\b(versus|vs\.?|compared|whereas|in contrast|instead)\b/i.test(caption)
+        || /\b(more|less|bigger|smaller|faster|slower)\b[^.]{0,40}\bthan\b/i.test(caption);
+      const dream = /\b(dream|memory|remember|imagine|once upon)\b/i.test(caption);
+      const typographic = scene.elements.some(e => !e.hidden
+        && e.label.startsWith('Sentence illustration / typographic-'));
+      const sameWorld = worldOf(caption) !== null
+        && worldOf(caption) === worldOf(prevCaption);
+
+      let transition: Scene['transition'];
+      let duration: number | undefined;
+      let reason: string;
+      if (scene.duration < 0.9) {
+        [transition, duration, reason] = ['cut', undefined, 'scene too short for a transition'];
+      } else if (shock) {
+        [transition, duration, reason] = ['cut', undefined, 'shock cut earned'];
+      } else if (chapter) {
+        [transition, duration, reason] = ['dip-black', 0.65, 'chapter turn'];
+      } else if (descent) {
+        [transition, duration, reason] = ['slide-up', 0.55, 'descent/journey'];
+      } else if (reveal) {
+        [transition, duration, reason] = ['zoom', 0.6, 'reveal'];
+      } else if (compare) {
+        [transition, duration, reason] = ['wipe', 0.5, 'comparison'];
+      } else if (dream) {
+        [transition, duration, reason] = ['blur-dissolve', 0.65, 'memory/dream'];
+      } else if (typographic) {
+        transition = i % 2 === 0 ? 'wipe' : 'slide-up';
+        duration = 0.45;
+        reason = 'typographic colour-block bridge';
+      } else {
+        [transition, duration, reason] = ['dissolve', 0.45,
+          sameWorld ? 'same-world continuity' : 'gentle continuity'];
+      }
+      // Restraint budget: a special transition never repeats the
+      // previous scene's special — dissolve carries the join instead.
+      if (transition !== 'dissolve' && transition !== 'cut'
+        && transition === prevTransition) {
+        [transition, duration, reason] = ['dissolve', 0.45,
+          `restraint: ${reason} would repeat the previous transition`];
+      }
+      if (scene.transition !== transition || scene.transitionDuration !== duration) {
+        applied.push(`${tag}: transition rebalanced ${scene.transition} -> ${transition} (${reason})`);
+      }
+      scene.transition = transition;
+      scene.transitionDuration = duration;
+      scene.transitionSource = 'smart';
+      scene.transitionReason = reason;
+    }
+    prevTransition = scene.transition;
+
+    /* ---- effects only where strongly earned ---- */
+    const generated = scene.elements.filter(e => e.label.startsWith('Effects /')
+      && !preExisting[i]?.has(e.id));
+    if (generated.length) {
+      const metres = caption.replace(/,/g, '').match(/(\d+(?:\.\d+)?)\s*(?:metres?|meters?)\b/i);
+      const deepCue = (metres !== null && parseFloat(metres[1]) >= 200)
+        || /\b(deep sea|abyss)\b/i.test(caption);
+      const darkCue = /\b(darkness|dark|night|abyss|shadows?|danger|fear)\b/i.test(caption);
+      const lightCue = /\b(golden|sunlight|sunrise|sunset|morning light|hope|wonder|bright)\b/i.test(caption)
+        && !/\b(no|without|lost|fades?|disappear\w*)\b[^.]{0,24}\b(sunlight|light|sun)\b/i.test(caption);
+      const score = Number(deepCue) + Number(darkCue) + Number(lightCue)
+        + Number(/\b(complete darkness|pitch black|total darkness)\b/i.test(caption));
+      const keep = score >= 2 || (score === 1 && !prevEffectKept);
+      if (keep) {
+        generated.forEach(e => { e.opacity = Math.min(e.opacity, 0.8); });
+        prevEffectKept = true;
+      } else {
+        scene.elements = scene.elements.filter(e => !generated.includes(e));
+        applied.push(`${tag}: effects vignette-glow removed (not earned here: cue score ${score}${prevEffectKept && score === 1 ? ', previous scene already carries effects' : ''})`);
+        prevEffectKept = false;
+      }
+    } else {
+      prevEffectKept = false;
+    }
+  });
+}
+
 /* ---------------- entry point ---------------- */
 
 export function applyPulseEngineDecisions(
@@ -725,36 +916,59 @@ export function applyPulseEngineDecisions(
       ? scene.elements.some(e => !e.hidden && e.fullBleed)
       : scene.elements.some(e =>
         !e.hidden && (e.vectorForge || e.vectorGraphic || e.label.startsWith('Vector Forge /')));
-    if (hasIllustration) return;
     // VectorForge is not mandatory (owner 2026-12-23): when the model
     // tuned decision says vector null and typographic/type/evidence
     // treatment carries the scene, PulseCut does not force drawing.
     const eng = effectiveDirection?.[segmentIndex]?.engines;
     // Renderer selection: Three.js 3D / D3 data where they improve the
-    // scene, chosen by PulseCut + Qwen (rules strict fallback).
+    // scene, chosen by PulseCut + Qwen (rules strict fallback). This
+    // must run BEFORE the illustration guarantee returns: through the
+    // real UI path compileOfflineScenes already gives every scene a
+    // full-bleed illustration, so checking the renderer only when no
+    // illustration existed meant a 3D/data scene never actually got
+    // its renderer (measured 2026-12-23: D3 attached only where the
+    // compile step happened to leave no full-bleed layer, Three.js
+    // never attached). The generated illustration it replaces is
+    // hidden, not deleted; a user's own full-bleed visual or a
+    // background image always wins and the renderer is skipped.
     const renderer = chooseRenderer(captions?.[segmentIndex] ?? scene.caption, effectiveDirection?.[segmentIndex]);
-    if (renderer.kind === 'three3d' || renderer.kind === 'd3-data') {
-      try {
-        const rows = literalDataRows(captions?.[segmentIndex] ?? scene.caption);
-        const svg = renderer.kind === 'three3d'
-          ? buildVaultGraphic('cube', effectiveDirection?.[segmentIndex]?.subject ?? 'Depth scene', [])
-          : rows.length >= 2
-            ? buildVaultGraphic('bar', 'Narrated figures', rows)
-            : null;
-        if (svg) {
-          scene.elements.push({
-            id: uniqueId(scene, `${scene.id}-pulse-renderer-${segmentIndex}`),
-            type: 'image', label: renderer.kind === 'three3d' ? 'Three.js 3D / depth scene' : 'D3 data / narrated figures',
-            x: 0, y: 0, width: 100, height: 100, color: '#ffffff', fontSize: 30,
-            opacity: 1, animation: 'fade', easing: 'ease-out', animDuration: 0.7, delay: 0,
-            imageUrl: `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`,
-            fullBleed: true, zIndex: maxZ(scene) + 1,
-          });
-          applied.push(`scene ${segmentIndex + 1} (${scene.id}): renderer ${renderer.kind} (${renderer.source}: ${renderer.reason})`);
-          return;
-        }
-      } catch { /* fall through to vector illustration */ }
+    if ((renderer.kind === 'three3d' || renderer.kind === 'd3-data')
+      && !scene.elements.some(e => !e.hidden && /^(Three\.js 3D|D3 data) \//.test(e.label))
+      && !(renderer.kind === 'd3-data' && scene.elements.some(e => !e.hidden && e.dataMotion))
+      && scene.backgroundType !== 'image' && !scene.backgroundImage) {
+      const generatedFullBleed = (e: CanvasElement): boolean => Boolean(e.fullBleed)
+        && (e.label.startsWith('Sentence illustration /')
+          || e.label.startsWith('Vector Forge /')
+          || e.id.includes('-pulse-vf-'));
+      const userVisual = scene.elements.some(e => !e.hidden && e.fullBleed
+        && !generatedFullBleed(e) && !e.label.startsWith('Effects /'));
+      if (!userVisual) {
+        try {
+          const rows = literalDataRows(captions?.[segmentIndex] ?? scene.caption);
+          const svg = renderer.kind === 'three3d'
+            ? buildVaultGraphic('cube', effectiveDirection?.[segmentIndex]?.subject ?? 'Depth scene', [])
+            : rows.length >= 2
+              ? buildVaultGraphic('bar', 'Narrated figures', rows)
+              : null;
+          if (svg) {
+            for (const e of scene.elements) {
+              if (!e.hidden && !e.locked && generatedFullBleed(e)) e.hidden = true;
+            }
+            scene.elements.push({
+              id: uniqueId(scene, `${scene.id}-pulse-renderer-${segmentIndex}`),
+              type: 'image', label: renderer.kind === 'three3d' ? 'Three.js 3D / depth scene' : 'D3 data / narrated figures',
+              x: 0, y: 0, width: 100, height: 100, color: '#ffffff', fontSize: 30,
+              opacity: 1, animation: 'fade', easing: 'ease-out', animDuration: 0.7, delay: 0,
+              imageUrl: `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`,
+              fullBleed: true, zIndex: maxZ(scene) + 1,
+            });
+            applied.push(`scene ${segmentIndex + 1} (${scene.id}): renderer ${renderer.kind} (${renderer.source}: ${renderer.reason})`);
+            return;
+          }
+        } catch { /* fall through to vector illustration */ }
+      }
     }
+    if (hasIllustration) return;
     if (eng && eng.vector === null
       && (eng.template?.layout === 'typographic' || eng.type || eng.evidence)) {
       applied.push(`scene ${segmentIndex + 1} (${scene.id}): vector-forge not selected by PulseCut/model; ${eng.template?.layout ?? 'type/evidence'} treatment carries scene`);
@@ -821,6 +1035,11 @@ export function applyPulseEngineDecisions(
   // Visible finishing (owner 2026-12-23): scene-wise grade journey,
   // earned transitions, earned effects — preview and export alike.
   applyGradeTransitionEffects(out, allCaptions, effectiveDirection, applied);
+  // Balance that finishing output: earned transitions for illustration
+  // scenes too (dissolve default, cut only for shock), a grade
+  // exposure floor so no scene crushes to black, and effects only
+  // where strongly earned instead of on almost every scene.
+  rebalanceFinishing(out, allCaptions, effectiveDirection, preExisting, applied);
 
   return { scenes: out, plan, report, applied, engineSelection };
 }

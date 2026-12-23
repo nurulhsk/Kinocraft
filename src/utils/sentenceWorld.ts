@@ -504,6 +504,7 @@ function modifiersFor(world: WorldKind, caption: string, t: number): WorldModifi
 interface FocusRule { kind: string; rx: RegExp; minT: number; maxT: number }
 const FOCUS: Record<WorldKind, FocusRule[]> = {
   underwater: [
+    { kind: 'glowing-creatures', rx: /\b(glowing|bioluminescent|glow-in-the-dark)\s+(creatures?|fish|jellyfish|animals?|life)\b|\bcreatures?\s+(that\s+)?(glow\w*|make (their|its) own light)\b/i, minT: 0, maxT: 1 },
     { kind: 'everest-underwater', rx: /\b(mount everest|everest|peak would still|dropped .* into .* (ocean|trench))\b/i, minT: 0, maxT: 0.45 },
     { kind: 'red-light-loss', rx: /\b(red light|bleed green|cut your hand)\b/i, minT: 0.05, maxT: 0.6 },
     { kind: 'diver-depth', rx: /\b(deepest dive|tank on (their|his|her) back|human has (ever )?made)\b/i, minT: 0.1, maxT: 0.7 },
@@ -846,7 +847,7 @@ const PALETTES: Record<WorldKind, [Palette, Palette, Palette]> = {
   underwater: [
     { bg: '#7fd4e8', far: '#3d9dbd', mid: '#1f7d9e', near: '#14586f', accent: '#ffb454', glow: '#fff3b0' },
     { bg: '#14586f', far: '#0e4257', mid: '#0a3247', near: '#06222f', accent: '#ff9d5c', glow: '#ffe9a8' },
-    { bg: '#020d18', far: '#041a29', mid: '#062638', near: '#0a3448', accent: '#ffd968', glow: '#a8f0ff' },
+    { bg: '#0d4a6b', far: '#0a3d5c', mid: '#145a7d', near: '#1d6d92', accent: '#ffd968', glow: '#a8f0ff' },
   ],
   space: [
     { bg: '#1b2a52', far: '#2c4478', mid: '#16264a', near: '#0d1834', accent: '#ffb454', glow: '#fff3b0' },
@@ -920,22 +921,37 @@ function drawSubject(d: D, kind: SubjectKind, cx: number, cy: number, s: number,
   const dark = '#22304a';
   switch (kind) {
     case 'submersible': return [
-      d.poly('Subject light cone', [[cx + u(0.16), cy], [cx + u(0.44), cy - v(0.15)], [cx + u(0.44), cy + v(0.17)]], mix(pal.bg, pal.glow, 0.22)),
-      d.ellipse('Subject submersible hull', cx, cy, 0.19 * s, 0.115 * s, pal.accent),
-      d.blob('Subject submersible tower', [[cx - u(0.05), cy - v(0.1)], [cx - u(0.03), cy - v(0.19)], [cx + u(0.06), cy - v(0.19)], [cx + u(0.08), cy - v(0.1)]], mix(pal.accent, dark, 0.25)),
-      d.poly('Subject submersible fin', [[cx - u(0.17), cy], [cx - u(0.27), cy - v(0.13)], [cx - u(0.25), cy + v(0.02)], [cx - u(0.27), cy + v(0.14)]], mix(pal.accent, dark, 0.35)),
-      ...[-0.09, 0, 0.09].map((o, i) => d.ellipse(`Subject porthole ${i}`, cx + u(o), cy - v(0.01), 0.032 * s, 0.032 * s, pal.glow)),
-      d.line('Subject skid', [[cx - u(0.12), cy + v(0.15)], [cx + u(0.13), cy + v(0.15)]], dark, 0.014 * s),
-      d.line('Subject skid strut', [[cx - u(0.08), cy + v(0.1)], [cx - u(0.1), cy + v(0.15)]], dark, 0.01 * s),
-      d.line('Subject skid strut two', [[cx + u(0.09), cy + v(0.1)], [cx + u(0.11), cy + v(0.15)]], dark, 0.01 * s),
+      d.poly('Subject submersible light beam', [[cx + u(0.17), cy - v(0.03)], [cx + u(0.42), cy - v(0.16)], [cx + u(0.42), cy + v(0.18)], [cx + u(0.17), cy + v(0.05)]], mix(pal.bg, '#fff3b0', 0.55)),
+      d.poly('Subject submersible fin', [[cx - u(0.18), cy], [cx - u(0.3), cy - v(0.15)], [cx - u(0.27), cy], [cx - u(0.3), cy + v(0.15)]], '#ff8c42'),
+      d.ellipse('Subject submersible hull', cx, cy, 0.2 * s, 0.12 * s, '#ffd23f'),
+      d.blob('Subject submersible tower', [[cx - u(0.06), cy - v(0.1)], [cx - u(0.04), cy - v(0.2)], [cx + u(0.07), cy - v(0.2)], [cx + u(0.09), cy - v(0.1)]], '#ffffff'),
+      ...[-0.1, 0, 0.1].flatMap((o, i) => [
+        d.ellipse(`Subject submersible porthole rim ${i}`, cx + u(o), cy - v(0.01), 0.042 * s, 0.042 * s, '#ffffff'),
+        d.ellipse(`Subject submersible porthole ${i}`, cx + u(o), cy - v(0.01), 0.03 * s, 0.03 * s, '#35d0e6')]),
+      d.line('Subject submersible skid', [[cx - u(0.13), cy + v(0.17)], [cx + u(0.14), cy + v(0.17)]], '#ffffff', 0.02 * s),
+      d.line('Subject submersible skid strut', [[cx - u(0.08), cy + v(0.11)], [cx - u(0.1), cy + v(0.17)]], '#ffffff', 0.014 * s),
+      d.line('Subject submersible skid strut two', [[cx + u(0.09), cy + v(0.11)], [cx + u(0.11), cy + v(0.17)]], '#ffffff', 0.014 * s),
     ];
     case 'diver': return [
-      d.blob('Subject diver body', [[cx - u(0.2), cy + v(0.08)], [cx - u(0.05), cy - v(0.06)], [cx + u(0.12), cy - v(0.1)], [cx + u(0.16), cy - v(0.02)], [cx + u(0.02), cy + v(0.06)], [cx - u(0.12), cy + v(0.13)]], '#ff7a1a'),
-      d.ellipse('Subject diver head', cx + u(0.19), cy - v(0.07), 0.055 * s, 0.055 * s, '#c68863'),
-      d.blob('Subject diver mask', [[cx + u(0.15), cy - v(0.11)], [cx + u(0.25), cy - v(0.11)], [cx + u(0.25), cy - v(0.05)], [cx + u(0.15), cy - v(0.05)]], dark),
-      d.blob('Subject diver tank', [[cx - u(0.1), cy - v(0.14)], [cx + u(0.08), cy - v(0.16)], [cx + u(0.1), cy - v(0.09)], [cx - u(0.08), cy - v(0.07)]], '#c8d4dc'),
-      d.poly('Subject diver fin', [[cx - u(0.2), cy + v(0.06)], [cx - u(0.34), cy - v(0.02)], [cx - u(0.32), cy + v(0.1)], [cx - u(0.2), cy + v(0.13)]], pal.accent),
-      d.poly('Subject diver fin two', [[cx - u(0.18), cy + v(0.12)], [cx - u(0.3), cy + v(0.2)], [cx - u(0.18), cy + v(0.2)]], mix(pal.accent, dark, 0.3)),
+      // Horizontal human silhouette: head+mask right, tank on the back,
+      // two bent arms, two bent legs, two separated yellow fins. Thick
+      // limbs and bright suit/fins so it reads at thumbnail size.
+      d.line('Subject diver arm far', [[cx + u(0.13), cy - v(0.01)], [cx + u(0.05), cy + v(0.13)], [cx + u(0.15), cy + v(0.2)]], '#ffb454', 0.05 * s),
+      d.line('Subject diver leg far', [[cx - u(0.08), cy + v(0.02)], [cx - u(0.24), cy + v(0.09)], [cx - u(0.36), cy + v(0.07)]], '#ffb454', 0.058 * s),
+      d.poly('Subject diver fin far', [[cx - u(0.35), cy + v(0.03)], [cx - u(0.54), cy - v(0.03)], [cx - u(0.55), cy + v(0.08)], [cx - u(0.37), cy + v(0.12)]], '#ffd23f'),
+      d.blob('Subject diver torso', [[cx - u(0.17), cy + v(0.05)], [cx - u(0.08), cy - v(0.07)], [cx + u(0.12), cy - v(0.09)], [cx + u(0.23), cy - v(0.02)], [cx + u(0.18), cy + v(0.07)], [cx - u(0.04), cy + v(0.1)]], '#ffa53d'),
+      d.line('Subject diver belt', [[cx - u(0.1), cy - v(0.06)], [cx - u(0.08), cy + v(0.09)]], '#ffffff', 0.03 * s),
+      d.blob('Subject diver tank', [[cx - u(0.11), cy - v(0.15)], [cx + u(0.09), cy - v(0.17)], [cx + u(0.15), cy - v(0.12)], [cx + u(0.09), cy - v(0.07)], [cx - u(0.09), cy - v(0.06)], [cx - u(0.14), cy - v(0.11)]], '#eef2f5'),
+      d.line('Subject diver tank band', [[cx - u(0.01), cy - v(0.165)], [cx, cy - v(0.065)]], '#ffd23f', 0.035 * s),
+      d.line('Subject diver leg near', [[cx - u(0.1), cy + v(0.06)], [cx - u(0.26), cy + v(0.16)], [cx - u(0.38), cy + v(0.2)]], '#ffa53d', 0.062 * s),
+      d.poly('Subject diver fin near', [[cx - u(0.37), cy + v(0.16)], [cx - u(0.56), cy + v(0.15)], [cx - u(0.55), cy + v(0.27)], [cx - u(0.38), cy + v(0.26)]], '#ffd23f'),
+      d.line('Subject diver arm near', [[cx + u(0.16), cy + v(0.02)], [cx + u(0.25), cy + v(0.12)], [cx + u(0.35), cy + v(0.16)]], '#ffa53d', 0.052 * s),
+      d.ellipse('Subject diver hand near', cx + u(0.36), cy + v(0.16), 0.032 * s, 0.032 * s, '#e8a87c'),
+      d.ellipse('Subject diver head', cx + u(0.3), cy - v(0.04), 0.078 * s, 0.078 * s, '#e8a87c'),
+      d.blob('Subject diver hood', [[cx + u(0.23), cy - v(0.06)], [cx + u(0.26), cy - v(0.12)], [cx + u(0.35), cy - v(0.11)], [cx + u(0.37), cy - v(0.05)], [cx + u(0.3), cy - v(0.07)]], '#ffa53d'),
+      d.blob('Subject diver mask', [[cx + u(0.27), cy - v(0.085)], [cx + u(0.39), cy - v(0.085)], [cx + u(0.4), cy - v(0.02)], [cx + u(0.28), cy - v(0.015)]], '#35d0e6'),
+      d.line('Subject diver mask shine', [[cx + u(0.31), cy - v(0.07)], [cx + u(0.36), cy - v(0.07)]], '#ffffff', 0.016 * s),
+      d.line('Subject diver regulator hose', [[cx + u(0.35), cy + v(0.03)], [cx + u(0.24), cy - v(0.06)], [cx + u(0.13), cy - v(0.11)]], '#ffffff', 0.018 * s),
     ];
     case 'rocket': return [
       d.poly('Subject rocket flame', [[cx - u(0.05), cy + v(0.24)], [cx, cy + v(0.46)], [cx + u(0.05), cy + v(0.24)]], '#ffb454'),
@@ -1012,11 +1028,13 @@ function drawSubject(d: D, kind: SubjectKind, cx: number, cy: number, s: number,
       d.ellipse('Subject balloon burner', cx, cy + v(0.13), 0.025 * s, 0.035 * s, '#ffb454'),
     ];
     case 'airplane': return [
-      d.blob('Subject airplane body', [[cx - u(0.34), cy + v(0.02)], [cx - u(0.2), cy - v(0.07)], [cx + u(0.18), cy - v(0.08)], [cx + u(0.36), cy - v(0.01)], [cx + u(0.2), cy + v(0.07)], [cx - u(0.2), cy + v(0.08)]], '#eef2f5'),
-      d.poly('Subject airplane wing', [[cx - u(0.02), cy + v(0.04)], [cx - u(0.16), cy + v(0.24)], [cx + u(0.02), cy + v(0.24)], [cx + u(0.12), cy + v(0.04)]], pal.accent),
-      d.poly('Subject airplane tail', [[cx - u(0.32), cy - v(0.02)], [cx - u(0.4), cy - v(0.2)], [cx - u(0.26), cy - v(0.18)], [cx - u(0.2), cy - v(0.05)]], pal.accent),
-      ...[-0.14, -0.04, 0.06, 0.16].map((o, i) => d.ellipse(`Subject airplane window ${i}`, cx + u(o), cy - v(0.025), 0.02 * s, 0.02 * s, '#3d9dbd')),
-      d.line('Subject airplane trail', [[cx - u(0.4), cy + v(0.06)], [cx - u(0.62), cy + v(0.1)]], mix(pal.bg, '#ffffff', 0.65), 0.018 * s),
+      d.poly('Subject airplane tail fin', [[cx - u(0.3), cy - v(0.04)], [cx - u(0.4), cy - v(0.24)], [cx - u(0.26), cy - v(0.22)], [cx - u(0.18), cy - v(0.06)]], '#ff8c42'),
+      d.blob('Subject airplane fuselage', [[cx - u(0.36), cy + v(0.02)], [cx - u(0.22), cy - v(0.08)], [cx + u(0.18), cy - v(0.09)], [cx + u(0.38), cy - v(0.01)], [cx + u(0.2), cy + v(0.07)], [cx - u(0.2), cy + v(0.08)]], '#ffffff'),
+      d.line('Subject airplane stripe', [[cx - u(0.34), cy + v(0.03)], [cx + u(0.34), cy + v(0.02)]], '#ff8c42', 0.032 * s),
+      d.poly('Subject airplane wing', [[cx - u(0.02), cy + v(0.04)], [cx - u(0.17), cy + v(0.25)], [cx + u(0.01), cy + v(0.25)], [cx + u(0.13), cy + v(0.04)]], '#ff8c42'),
+      d.ellipse('Subject airplane engine', cx - u(0.04), cy + v(0.17), 0.075 * s, 0.04 * s, '#35d0e6'),
+      ...[-0.2, -0.08, 0.04, 0.16].map((o, i) => d.ellipse(`Subject airplane porthole ${i}`, cx + u(o), cy - v(0.035), 0.022 * s, 0.022 * s, '#35d0e6')),
+      d.ellipse('Subject airplane cockpit porthole', cx + u(0.29), cy - v(0.04), 0.038 * s, 0.026 * s, '#35d0e6'),
     ];
     case 'bird-flock': return [0, 1, 2, 3, 4].flatMap((i) => {
       const ox = u((i - 2) * 0.13), oy = v(Math.abs(i - 2) * 0.07 - 0.05);
@@ -1039,34 +1057,82 @@ function drawFocus(d: D, kind: string, cx: number, cy: number, s: number, pal: P
       [cx - u(w * 1.25) * flip, cy], [cx - u(w * 1.35) * flip, cy + v(h * 0.9)]], color),
     d.ellipse(`${name} eye`, cx + u(w * 0.62) * flip, cy - v(h * 0.2), 0.018 * s, 0.018 * s, '#ffffff'),
   ];
+  // Jellyfish + glow-spotted fish: the bioluminescence hero. Big bell,
+  // thick tentacles and a spotted fish read instantly; no specks.
+  const glowingCreatures = (): VectorPath[] => [
+    ...[-0.3, -0.2, -0.1, 0].map((o, i) => d.line(`Focus glowing jellyfish tentacle ${i}`,
+      [[cx + u(o), cy + v(0.02)], [cx + u(o + (i % 2 ? 0.05 : -0.04)), cy + v(0.2)], [cx + u(o), cy + v(0.38)]],
+      i % 2 ? '#ff9dc4' : '#8ce8d8', 0.036 * s)),
+    d.blob('Focus glowing jellyfish bell', [[cx - u(0.37), cy + v(0.03)], [cx - u(0.35), cy - v(0.2)], [cx - u(0.16), cy - v(0.33)],
+      [cx + u(0.03), cy - v(0.2)], [cx + u(0.05), cy + v(0.03)], [cx - u(0.06), cy - v(0.04)], [cx - u(0.16), cy + v(0.03)], [cx - u(0.27), cy - v(0.04)]], '#ff9dc4'),
+    ...[[-0.26, -0.16], [-0.13, -0.22], [-0.05, -0.1]].map(([o, oy], i) =>
+      d.ellipse(`Focus glowing jellyfish spot ${i}`, cx + u(o), cy + v(oy), 0.032 * s, 0.032 * s, '#ffffff')),
+    d.poly('Focus glow fish tail', [[cx + u(0.15), cy + v(0.1)], [cx + u(0.02), cy], [cx + u(0.05), cy + v(0.1)], [cx + u(0.02), cy + v(0.2)]], '#35e0c8'),
+    d.blob('Focus glow fish body', [[cx + u(0.13), cy + v(0.1)], [cx + u(0.25), cy], [cx + u(0.43), cy + v(0.02)],
+      [cx + u(0.53), cy + v(0.1)], [cx + u(0.43), cy + v(0.2)], [cx + u(0.25), cy + v(0.2)]], '#35e0c8'),
+    d.poly('Focus glow fish fin', [[cx + u(0.28), cy + v(0.02)], [cx + u(0.36), cy - v(0.08)], [cx + u(0.4), cy + v(0.03)]], '#ffd23f'),
+    ...[0.25, 0.33, 0.41].map((o, i) => d.ellipse(`Focus glow fish glow spot ${i}`, cx + u(o), cy + v(0.13), 0.026 * s, 0.026 * s, '#ffd23f')),
+    d.ellipse('Focus glow fish eye', cx + u(0.46), cy + v(0.07), 0.024 * s, 0.024 * s, '#22304a'),
+    d.blob('Focus small glowing jellyfish bell', [[cx + u(0.27), cy - v(0.24)], [cx + u(0.3), cy - v(0.36)], [cx + u(0.42), cy - v(0.36)],
+      [cx + u(0.45), cy - v(0.24)], [cx + u(0.36), cy - v(0.28)]], '#ffd23f'),
+    ...[0.31, 0.36, 0.41].map((o, i) => d.line(`Focus small glowing jellyfish tentacle ${i}`,
+      [[cx + u(o), cy - v(0.25)], [cx + u(o + 0.02), cy - v(0.12)]], '#ffd23f', 0.02 * s)),
+  ];
   switch (kind) {
-
+    case 'glowing-creatures': return glowingCreatures();
     case 'everest-underwater': return [
-      d.poly('Focus Everest peak underwater', [[cx-u(0.42),cy+v(0.34)],[cx-u(0.16),cy-v(0.12)],[cx,cy-v(0.34)],[cx+u(0.18),cy-v(0.1)],[cx+u(0.44),cy+v(0.34)]], mix(pal.mid,'#5d7d94',0.55)),
-      d.poly('Focus Everest snow cap underwater', [[cx-u(0.11),cy-v(0.2)],[cx,cy-v(0.34)],[cx+u(0.12),cy-v(0.19)],[cx+u(0.04),cy-v(0.14)],[cx-u(0.03),cy-v(0.17)]], mix('#ffffff',pal.bg,0.35)),
-      d.line('Focus Everest waterline above peak', [[cx-u(0.46),cy-v(0.42)],[cx-u(0.2),cy-v(0.46)],[cx+u(0.05),cy-v(0.42)],[cx+u(0.3),cy-v(0.46)],[cx+u(0.48),cy-v(0.42)]], mix(pal.bg,'#ffffff',0.75),0.014*s),
-      ...[0,1,2,3].map(i=>d.ellipse(`Focus Everest bubble ${i}`,cx+u(-0.25+i*0.16),cy-v(0.05+i*0.07),0.02*s,0.02*s,mix(pal.bg,'#ffffff',0.65)))];
+      // Snow peak wholly below a thick wavy waterline, fish beside it:
+      // mountain + underwater in one glance, no stray thin line.
+      d.ellipse('Focus Everest seabed mound', cx, cy + v(0.44), 0.54 * s, 0.09 * s, '#f7e3b0'),
+      d.poly('Focus Everest peak left facet', [[cx - u(0.5), cy + v(0.42)], [cx - u(0.22), cy + v(0.02)], [cx, cy - v(0.32)], [cx, cy + v(0.42)]], '#cfe8f5'),
+      d.poly('Focus Everest peak right facet', [[cx, cy - v(0.32)], [cx + u(0.24), cy + v(0.04)], [cx + u(0.5), cy + v(0.42)], [cx, cy + v(0.42)]], '#bfe3f5'),
+      d.poly('Focus Everest snow cap', [[cx - u(0.14), cy - v(0.13)], [cx, cy - v(0.32)], [cx + u(0.15), cy - v(0.12)],
+        [cx + u(0.07), cy - v(0.18)], [cx + u(0.02), cy - v(0.1)], [cx - u(0.04), cy - v(0.19)], [cx - u(0.09), cy - v(0.11)]], '#ffffff'),
+      d.blob('Focus Everest snow patch', [[cx - u(0.3), cy + v(0.16)], [cx - u(0.2), cy + v(0.08)], [cx - u(0.12), cy + v(0.16)], [cx - u(0.22), cy + v(0.22)]], '#ffffff'),
+      d.poly('Focus Everest fish tail', [[cx + u(0.27), cy - v(0.15)], [cx + u(0.19), cy - v(0.21)], [cx + u(0.19), cy - v(0.09)]], '#ffd23f'),
+      d.blob('Focus Everest fish beside peak', [[cx + u(0.26), cy - v(0.15)], [cx + u(0.35), cy - v(0.21)], [cx + u(0.46), cy - v(0.15)], [cx + u(0.35), cy - v(0.09)]], '#ffd23f'),
+      d.ellipse('Focus Everest fish eye', cx + u(0.41), cy - v(0.16), 0.02 * s, 0.02 * s, '#ffffff'),
+      d.line('Focus Everest waterline above peak', [[cx - u(0.54), cy - v(0.4)], [cx - u(0.4), cy - v(0.44)], [cx - u(0.27), cy - v(0.4)],
+        [cx - u(0.13), cy - v(0.44)], [cx, cy - v(0.4)], [cx + u(0.13), cy - v(0.44)], [cx + u(0.27), cy - v(0.4)],
+        [cx + u(0.4), cy - v(0.44)], [cx + u(0.54), cy - v(0.4)]], '#ffffff', 0.04 * s)];
     case 'red-light-loss': return [
-      d.ellipse('Focus red light fading disc',cx-u(0.18),cy-v(0.12),0.13*s,0.13*s,mix('#c23b2e',pal.bg,0.72)),
-      d.ellipse('Focus green blood drop',cx+u(0.16),cy+v(0.02),0.07*s,0.1*s,'#3da87d'),
-      d.blob('Focus hand silhouette underwater',[[cx+u(0.02),cy+v(0.3)],[cx+u(0.04),cy+v(0.08)],[cx+u(0.1),cy-v(0.08)],[cx+u(0.15),cy+v(0.06)],[cx+u(0.2),cy-v(0.1)],[cx+u(0.24),cy+v(0.08)],[cx+u(0.28),cy+v(0.3)]],mix(pal.near,'#c68863',0.35)),
-      ...[0,1,2].map(i=>d.line(`Focus colour spectrum fading ${i}`,[[cx-u(0.34),cy+v(0.16+i*0.07)],[cx+u(0.02),cy+v(0.16+i*0.07)]],mix(['#c23b2e','#ffb454','#3da87d'][i],pal.bg,0.45+i*0.18),0.022*s))];
+      // One beam descending from the surface, red -> orange -> green ->
+      // blue as depth increases: the colour itself is lost with depth.
+      d.ellipse('Focus red light sun disc', cx - u(0.38), cy - v(0.37), 0.105 * s, 0.105 * s, '#ffd23f'),
+      d.ellipse('Focus red light sun core', cx - u(0.38), cy - v(0.37), 0.058 * s, 0.058 * s, '#ffffff'),
+      d.poly('Focus red beam segment', [[cx - u(0.41), cy - v(0.17)], [cx - u(0.12), cy - v(0.01)], [cx, cy - v(0.19)], [cx - u(0.27), cy - v(0.39)]], '#ffc9b3'),
+      d.poly('Focus orange beam segment fading', [[cx - u(0.12), cy - v(0.01)], [cx + u(0.115), cy + v(0.115)], [cx + u(0.205), cy - v(0.035)], [cx, cy - v(0.19)]], '#ffcc80'),
+      d.poly('Focus green beam segment deeper', [[cx + u(0.115), cy + v(0.115)], [cx + u(0.31), cy + v(0.215)], [cx + u(0.37), cy + v(0.105)], [cx + u(0.205), cy - v(0.035)]], '#a5f2c0'),
+      d.poly('Focus blue beam segment deepest', [[cx + u(0.31), cy + v(0.215)], [cx + u(0.465), cy + v(0.29)], [cx + u(0.495), cy + v(0.23)], [cx + u(0.37), cy + v(0.105)]], '#a0e8ff'),
+      d.line('Focus red light waterline', [[cx - u(0.54), cy - v(0.4)], [cx - u(0.27), cy - v(0.44)], [cx, cy - v(0.4)], [cx + u(0.27), cy - v(0.44)], [cx + u(0.54), cy - v(0.4)]], '#ffffff', 0.036 * s),
+      d.line('Focus red light depth arrow shaft', [[cx + u(0.51), cy - v(0.36)], [cx + u(0.51), cy + v(0.3)]], '#ffffff', 0.032 * s),
+      d.poly('Focus red light depth arrow head', [[cx + u(0.45), cy + v(0.28)], [cx + u(0.57), cy + v(0.28)], [cx + u(0.51), cy + v(0.4)]], '#ffffff'),
+      d.blob('Focus green blood drop deep', [[cx + u(0.38), cy + v(0.2)], [cx + u(0.46), cy + v(0.32)], [cx + u(0.43), cy + v(0.42)], [cx + u(0.33), cy + v(0.42)], [cx + u(0.3), cy + v(0.32)]], '#7df0a8'),
+      d.ellipse('Focus green drop shine', cx + u(0.36), cy + v(0.34), 0.022 * s, 0.032 * s, '#ffffff')];
     case 'diver-depth': return drawSubject(d,'diver',cx,cy,s*1.25,pal).map(p=>({...p,name:p.name.replace('Subject','Focus')}));
-    case 'bioluminescence': return [
-      ...Array.from({length:16},(_,i)=>d.ellipse(`Focus bioluminescent speck ${i}`,cx+u((rand(i*7+2)-0.5)*0.7),cy+v((rand(i*11+4)-0.5)*0.55),(0.016+rand(i)*0.026)*s,(0.016+rand(i)*0.026)*s,i%3?pal.glow:'#8ce8d8')),
-      d.ellipse('Focus bioluminescent jelly glow',cx,cy,0.16*s,0.12*s,mix(pal.bg,'#ff9dc4',0.45)),
-      ...[-0.08,0,0.08].map((o,i)=>d.line(`Focus bioluminescent tentacle ${i}`,[[cx+u(o),cy+v(0.1)],[cx+u(o+0.04),cy+v(0.3)]],mix(pal.bg,'#ff9dc4',0.6),0.016*s))];
+    case 'bioluminescence': return glowingCreatures();
     case 'titanic-wreck': return [
-      d.blob('Focus Titanic wreck hull',[[cx-u(0.44),cy+v(0.12)],[cx-u(0.36),cy-v(0.06)],[cx+u(0.28),cy-v(0.1)],[cx+u(0.46),cy+v(0.02)],[cx+u(0.3),cy+v(0.2)],[cx-u(0.3),cy+v(0.22)]],mix('#4a3a2c',pal.mid,0.35)),
-      d.rect('Focus Titanic wreck deck',cx-u(0.3),cy-v(0.16),u(0.52),v(0.09),0.004,mix('#6e5a42',pal.mid,0.3)),
-      ...[-0.18,0.02,0.2].map((o,i)=>d.rect(`Focus Titanic funnel ${i}`,cx+u(o),cy-v(0.34-i*0.03),u(0.07),v(0.2),0.004,mix('#3d2c1e',pal.mid,0.25))),
-      ...[-0.24,-0.1,0.04,0.18].map((o,i)=>d.ellipse(`Focus Titanic porthole dark ${i}`,cx+u(o),cy+v(0.04),0.026*s,0.026*s,'#0a1420')),
-      d.poly('Focus Titanic broken bow',[[cx+u(0.3),cy+v(0.2)],[cx+u(0.48),cy+v(0.28)],[cx+u(0.2),cy+v(0.3)]],mix('#4a3a2c',pal.near,0.4)),
-      ...[0,1,2,3].map(i=>d.ellipse(`Focus Titanic marine snow ${i}`,cx+u(-0.3+i*0.2),cy-v(0.22+i*0.04),0.016*s,0.016*s,mix(pal.bg,'#ffffff',0.5)))];
+      // Ship first, wreck second: pointed bow, white decks, FOUR buff
+      // funnels, a row of portholes, hull tilted onto a seabed mound.
+      d.ellipse('Focus Titanic seabed mound', cx, cy + v(0.35), 0.54 * s, 0.13 * s, '#e8c88a'),
+      d.poly('Focus Titanic hull tilted on seabed', [[cx - u(0.5), cy + v(0.1)], [cx - u(0.46), cy - v(0.02)], [cx + u(0.36), cy - v(0.11)],
+        [cx + u(0.55), cy], [cx + u(0.4), cy + v(0.18)], [cx - u(0.3), cy + v(0.28)], [cx - u(0.48), cy + v(0.22)]], '#ff8c42'),
+      d.poly('Focus Titanic white deck superstructure', [[cx - u(0.42), cy - v(0.03)], [cx - u(0.4), cy - v(0.15)], [cx + u(0.33), cy - v(0.24)], [cx + u(0.37), cy - v(0.12)]], '#ffffff'),
+      ...[-0.34, -0.16, 0.02, 0.2].flatMap((o, i) => {
+        const base = -0.13 - (o + 0.34) * 0.14;
+        return [
+          d.poly(`Focus Titanic funnel ${i}`, [[cx + u(o), cy + v(base)], [cx + u(o + 0.02), cy + v(base - 0.25)],
+            [cx + u(o + 0.11), cy + v(base - 0.25)], [cx + u(o + 0.09), cy + v(base)]], '#ffb454'),
+          d.poly(`Focus Titanic funnel cap ${i}`, [[cx + u(o + 0.02), cy + v(base - 0.25)], [cx + u(o + 0.11), cy + v(base - 0.25)],
+            [cx + u(o + 0.106), cy + v(base - 0.185)], [cx + u(o + 0.026), cy + v(base - 0.185)]], '#22304a')];
+      }),
+      ...[-0.38, -0.26, -0.14, -0.02, 0.1, 0.22, 0.34].map((o, i) =>
+        d.ellipse(`Focus Titanic porthole ${i}`, cx + u(o), cy + v(0.055 - (o + 0.38) * 0.09), 0.024 * s, 0.024 * s, '#ffffff')),
+      d.line('Focus Titanic hull crack', [[cx + u(0.25), cy - v(0.09)], [cx + u(0.21), cy + v(0.03)], [cx + u(0.27), cy + v(0.13)]], '#22304a', 0.02 * s)];
     case 'abyss-pressure': return [
-      d.blob('Focus crushed soda can',[[cx-u(0.1),cy-v(0.22)],[cx+u(0.12),cy-v(0.18)],[cx+u(0.04),cy-v(0.02)],[cx+u(0.13),cy+v(0.12)],[cx-u(0.08),cy+v(0.24)],[cx-u(0.14),cy+v(0.02)]],mix('#c23b2e',pal.mid,0.35)),
-      ...[0,1,2].map(i=>d.ellipse(`Focus abyss pressure ring ${i}`,cx,cy,(0.3-i*0.06)*s,(0.3-i*0.06)*s,'none',mix(pal.bg,'#ffffff',0.4),0.01*s)),
-      ...[0,1,2,3].map(i=>d.poly(`Focus abyss pressure arrow ${i}`,[[cx+u([-0.42,0.42,0,0][i]),cy+v([0,0,-0.42,0.42][i])],[cx+u([-0.28,0.28,-0.05,0.05][i]),cy+v([-0.05,0.05,-0.28,0.28][i])],[cx+u([-0.28,0.28,0.05,-0.05][i]),cy+v([0.05,-0.05,-0.28,0.28][i])]],mix(pal.bg,'#ffffff',0.55)))];
+      d.poly('Focus crushed soda can',[[cx-u(0.12),cy-v(0.26)],[cx+u(0.14),cy-v(0.22)],[cx+u(0.05),cy-v(0.08)],[cx+u(0.15),cy+v(0.05)],[cx+u(0.06),cy+v(0.16)],[cx+u(0.12),cy+v(0.27)],[cx-u(0.1),cy+v(0.27)],[cx-u(0.05),cy+v(0.12)],[cx-u(0.15),cy+v(0.0)],[cx-u(0.06),cy-v(0.12)]],'#ff8a66'),
+      d.line('Focus crushed can white stripe',[[cx-u(0.08),cy-v(0.1)],[cx+u(0.09),cy-v(0.06)]],'#ffffff',0.04*s),
+      ...[0,1,2,3].map(i=>d.poly(`Focus abyss pressure arrow ${i}`,[[cx+u([-0.44,0.44,0,0][i]),cy+v([0,0,-0.44,0.44][i])],[cx+u([-0.26,0.26,-0.07,0.07][i]),cy+v([-0.07,0.07,-0.26,0.26][i])],[cx+u([-0.26,0.26,0.07,-0.07][i]),cy+v([0.07,-0.07,-0.26,0.26][i])]],'#ffd23f'))];
     case 'snailfish': return [
       d.blob('Focus snailfish pale body',[[cx-u(0.3),cy],[cx-u(0.12),cy-v(0.13)],[cx+u(0.16),cy-v(0.1)],[cx+u(0.32),cy+v(0.02)],[cx+u(0.14),cy+v(0.13)],[cx-u(0.14),cy+v(0.12)]],mix('#f2d8dc',pal.bg,0.25)),
       d.poly('Focus snailfish tail fin',[[cx-u(0.28),cy],[cx-u(0.46),cy-v(0.16)],[cx-u(0.42),cy+v(0.14)]],mix('#f2d8dc',pal.bg,0.4)),
@@ -1074,20 +1140,66 @@ function drawFocus(d: D, kind: string, cx: number, cy: number, s: number, pal: P
       d.blob('Focus snailfish fin',[[cx-u(0.02),cy+v(0.08)],[cx+u(0.1),cy+v(0.22)],[cx+u(0.16),cy+v(0.06)]],mix('#f2d8dc',pal.bg,0.45)),
       ...[0,1,2].map(i=>d.ellipse(`Focus snailfish marine snow ${i}`,cx+u(-0.2+i*0.22),cy-v(0.24),0.015*s,0.015*s,pal.glow))];
     case 'challenger-deep': return [
-      d.poly('Focus Challenger Deep trench walls',[[cx-u(0.48),cy-v(0.42)],[cx-u(0.18),cy+v(0.28)],[cx+u(0.18),cy+v(0.28)],[cx+u(0.48),cy-v(0.42)],[cx+u(0.48),cy+v(0.42)],[cx-u(0.48),cy+v(0.42)]],mix(pal.near,'#000000',0.25)),
-      d.ellipse('Focus Challenger Deep floor glow',cx,cy+v(0.3),0.2*s,0.06*s,mix(pal.bg,pal.glow,0.45)),
-      d.ellipse('Focus Challenger Deep submersible light',cx,cy+v(0.08),0.07*s,0.05*s,pal.accent),
-      ...[0,1,2].map(i=>d.ellipse(`Focus Challenger Deep speck ${i}`,cx+u(-0.2+i*0.2),cy-v(0.18+i*0.05),0.015*s,0.015*s,pal.glow))];
+      // Two rock trench walls with strata, V opening between them, and a
+      // yellow submersible with its light on at the very bottom.
+      d.poly('Focus Challenger Deep trench wall left', [[cx - u(0.46), cy - v(0.44)], [cx - u(0.22), cy - v(0.44)], [cx - u(0.14), cy + v(0.28)], [cx - u(0.2), cy + v(0.44)], [cx - u(0.56), cy + v(0.44)]], '#e09a5c'),
+      d.poly('Focus Challenger Deep trench wall right', [[cx + u(0.46), cy - v(0.44)], [cx + u(0.22), cy - v(0.44)], [cx + u(0.14), cy + v(0.28)], [cx + u(0.2), cy + v(0.44)], [cx + u(0.56), cy + v(0.44)]], '#e09a5c'),
+      d.poly('Focus Challenger Deep wall facet left', [[cx - u(0.46), cy - v(0.44)], [cx - u(0.34), cy - v(0.44)], [cx - u(0.25), cy + v(0.08)], [cx - u(0.3), cy + v(0.44)], [cx - u(0.56), cy + v(0.44)]], '#ffb454'),
+      d.poly('Focus Challenger Deep wall facet right', [[cx + u(0.46), cy - v(0.44)], [cx + u(0.34), cy - v(0.44)], [cx + u(0.25), cy + v(0.08)], [cx + u(0.3), cy + v(0.44)], [cx + u(0.56), cy + v(0.44)]], '#ffb454'),
+      ...[-0.2, 0.02, 0.24].flatMap((oy, i) => [
+        d.line(`Focus Challenger Deep strata left ${i}`, [[cx - u(0.5), cy + v(oy)], [cx - u(0.21 - oy * 0.1), cy + v(oy + 0.03)]], '#fff3d8', 0.02 * s),
+        d.line(`Focus Challenger Deep strata right ${i}`, [[cx + u(0.5), cy + v(oy)], [cx + u(0.21 - oy * 0.1), cy + v(oy + 0.03)]], '#fff3d8', 0.02 * s)]),
+      d.ellipse('Focus Challenger Deep floor mound', cx, cy + v(0.41), 0.3 * s, 0.08 * s, '#e8c88a'),
+      d.poly('Focus Challenger Deep submersible light beam', [[cx + u(0.13), cy + v(0.2)], [cx + u(0.36), cy + v(0.43)], [cx + u(0.04), cy + v(0.45)]], '#fff3b0'),
+      d.poly('Focus Challenger Deep submersible fin', [[cx - u(0.16), cy + v(0.2)], [cx - u(0.27), cy + v(0.09)], [cx - u(0.24), cy + v(0.2)], [cx - u(0.27), cy + v(0.31)]], '#ff8c42'),
+      d.ellipse('Focus Challenger Deep submersible hull', cx, cy + v(0.2), 0.18 * s, 0.105 * s, '#ffd23f'),
+      d.blob('Focus Challenger Deep submersible tower', [[cx - u(0.07), cy + v(0.13)], [cx - u(0.05), cy + v(0.05)], [cx + u(0.08), cy + v(0.05)], [cx + u(0.1), cy + v(0.13)]], '#ffffff'),
+      ...[-0.09, 0, 0.09].map((o, i) => d.ellipse(`Focus Challenger Deep submersible porthole ${i}`, cx + u(o), cy + v(0.19), 0.032 * s, 0.032 * s, '#35d0e6')),
+      d.line('Focus Challenger Deep submersible skid', [[cx - u(0.12), cy + v(0.35)], [cx + u(0.13), cy + v(0.35)]], '#ffffff', 0.018 * s)];
     case 'jumbo-weight': return [
-      ...[0,1,2].map(i=>d.blob(`Focus jumbo jet silhouette ${i}`,[[cx-u(0.34)+u(i*0.08),cy-v(0.3-i*0.13)],[cx+u(0.05)+u(i*0.08),cy-v(0.36-i*0.13)],[cx+u(0.36)+u(i*0.08),cy-v(0.28-i*0.13)],[cx+u(0.05)+u(i*0.08),cy-v(0.22-i*0.13)]],mix(pal.mid,'#0a1420',0.55-i*0.12))),
-      ...[0,1,2].map(i=>d.line(`Focus weight pressure line ${i}`,[[cx+u(-0.18+i*0.18),cy+v(0.02)],[cx+u(-0.18+i*0.18),cy+v(0.26)]],mix(pal.bg,'#ffffff',0.6),0.016*s)),
-      d.ellipse('Focus thumbnail pressure point',cx,cy+v(0.32),0.09*s,0.06*s,mix('#c68863',pal.bg,0.3))];
+      // One recognisable jumbo jet (fuselage, swept wing, tail fin,
+      // engine, cabin portholes) pressing down with three fat arrows
+      // onto a small submersible below.
+      ...[-0.32, 0, 0.32].map((o, i) => d.poly(`Focus jumbo weight down arrow ${i}`,
+        [[cx + u(o - 0.035), cy + v(0.16)], [cx + u(o + 0.035), cy + v(0.16)], [cx + u(o + 0.035), cy + v(0.28)],
+         [cx + u(o + 0.09), cy + v(0.28)], [cx + u(o), cy + v(0.38)], [cx + u(o - 0.09), cy + v(0.28)], [cx + u(o - 0.035), cy + v(0.28)]], '#ffd23f')),
+      d.ellipse('Focus jumbo weight submersible hull', cx, cy + v(0.46), 0.17 * s, 0.075 * s, '#ffd23f'),
+      ...[-0.08, 0, 0.08].map((o, i) => d.ellipse(`Focus jumbo weight submersible porthole ${i}`, cx + u(o), cy + v(0.45), 0.026 * s, 0.026 * s, '#35d0e6')),
+      d.poly('Focus jumbo jet tail fin', [[cx - u(0.44), cy - v(0.2)], [cx - u(0.54), cy - v(0.44)], [cx - u(0.38), cy - v(0.42)], [cx - u(0.28), cy - v(0.24)]], '#ff8c42'),
+      d.poly('Focus jumbo jet tailplane', [[cx - u(0.46), cy - v(0.1)], [cx - u(0.56), cy], [cx - u(0.4), cy], [cx - u(0.34), cy - v(0.08)]], '#ffb454'),
+      d.blob('Focus jumbo jet fuselage', [[cx - u(0.48), cy - v(0.18)], [cx - u(0.34), cy - v(0.3)], [cx + u(0.2), cy - v(0.32)],
+        [cx + u(0.44), cy - v(0.26)], [cx + u(0.55), cy - v(0.18)], [cx + u(0.42), cy - v(0.1)], [cx - u(0.2), cy - v(0.08)], [cx - u(0.44), cy - v(0.1)]], '#ffffff'),
+      d.line('Focus jumbo jet stripe', [[cx - u(0.46), cy - v(0.14)], [cx + u(0.48), cy - v(0.16)]], '#ff8c42', 0.035 * s),
+      d.poly('Focus jumbo jet wing', [[cx + u(0.02), cy - v(0.1)], [cx - u(0.15), cy + v(0.13)], [cx + u(0.02), cy + v(0.15)], [cx + u(0.21), cy - v(0.09)]], '#ff8c42'),
+      d.ellipse('Focus jumbo jet engine', cx - u(0.03), cy + v(0.07), 0.09 * s, 0.045 * s, '#35d0e6'),
+      d.ellipse('Focus jumbo jet engine intake', cx + u(0.04), cy + v(0.07), 0.032 * s, 0.04 * s, '#ffffff'),
+      ...[-0.32, -0.2, -0.08, 0.04, 0.16, 0.28].map((o, i) =>
+        d.ellipse(`Focus jumbo jet cabin porthole ${i}`, cx + u(o), cy - v(0.23), 0.024 * s, 0.024 * s, '#35d0e6')),
+      d.ellipse('Focus jumbo jet cockpit porthole', cx + u(0.43), cy - v(0.22), 0.042 * s, 0.028 * s, '#35d0e6')];
     case 'mars-map': return [
-      d.ellipse('Focus Mars mapped planet',cx-u(0.2),cy-v(0.08),0.2*s,0.2*s,'#d4695c'),
-      ...[0,1,2].map(i=>d.line(`Focus Mars map grid ${i}`,[[cx-u(0.38),cy-v(0.2-i*0.12)],[cx-u(0.02),cy-v(0.2-i*0.12)]],mix('#ffffff','#d4695c',0.45),0.01*s)),
-      d.blob('Focus ocean floor unmapped',[[cx+u(0.08),cy+v(0.28)],[cx+u(0.14),cy-v(0.12)],[cx+u(0.34),cy-v(0.2)],[cx+u(0.44),cy+v(0.1)],[cx+u(0.36),cy+v(0.3)]],mix(pal.mid,'#000000',0.35)),
-      d.ellipse('Focus ocean floor question glow',cx+u(0.27),cy+v(0.02),0.05*s,0.07*s,'none',pal.glow,0.014*s),
-      ...[0,1,2].map(i=>d.ellipse(`Focus Mars map marine snow ${i}`,cx+u(0.12+i*0.14),cy-v(0.3),0.014*s,0.014*s,pal.glow))];
+      // Left: red Mars, craters + white map grid (mapped). Right: dashed
+      // unmapped panel with ocean floor, a fish and a question mark.
+      d.ellipse('Focus Mars red planet', cx - u(0.25), cy - v(0.02), 0.28 * s, 0.28 * s, '#ff8a5c'),
+      d.blob('Focus Mars polar cap', [[cx - u(0.4), cy - v(0.24)], [cx - u(0.25), cy - v(0.31)], [cx - u(0.1), cy - v(0.24)], [cx - u(0.2), cy - v(0.19)], [cx - u(0.32), cy - v(0.2)]], '#ffffff'),
+      ...[[-0.37, -0.13, 0.055], [-0.13, 0.09, 0.07], [-0.31, 0.17, 0.042]].flatMap(([o, oy, r], i) => [
+        d.ellipse(`Focus Mars crater rim ${i}`, cx + u(o), cy + v(oy), r * s, r * s, '#ffb08a'),
+        d.ellipse(`Focus Mars crater ${i}`, cx + u(o), cy + v(oy), r * 0.62 * s, r * 0.62 * s, '#ff8c66')]),
+      ...[-0.18, -0.02, 0.14].map((oy, i) => {
+        const half = Math.sqrt(Math.max(0.01, 0.28 * 0.28 - (oy + 0.02) * (oy + 0.02)));
+        return d.line(`Focus Mars map grid latitude ${i}`, [[cx - u(0.25 + half), cy + v(oy)], [cx - u(0.25 - half), cy + v(oy)]], '#ffffff', 0.016 * s);
+      }),
+      d.ellipse('Focus Mars map grid longitude narrow', cx - u(0.25), cy - v(0.02), 0.13 * s, 0.28 * s, 'none', '#ffffff', 0.016 * s),
+      d.ellipse('Focus Mars map grid longitude wide', cx - u(0.25), cy - v(0.02), 0.23 * s, 0.28 * s, 'none', '#ffffff', 0.014 * s),
+      ...[[0.1, -0.3, 0.24, -0.3], [0.3, -0.3, 0.44, -0.3], [0.5, -0.3, 0.52, -0.16], [0.52, -0.08, 0.52, 0.06],
+          [0.52, 0.14, 0.52, 0.28], [0.44, 0.3, 0.3, 0.3], [0.24, 0.3, 0.1, 0.3], [0.1, 0.22, 0.1, 0.08],
+          [0.1, 0, 0.1, -0.14], [0.1, -0.22, 0.1, -0.3]].map(([x0, y0, x1, y1], i) =>
+        d.line(`Focus ocean floor unmapped dashed border ${i}`, [[cx + u(x0), cy + v(y0)], [cx + u(x1), cy + v(y1)]], '#ffffff', 0.018 * s)),
+      d.ellipse('Focus ocean floor mound unmapped', cx + u(0.31), cy + v(0.24), 0.2 * s, 0.085 * s, '#35d0e6'),
+      d.poly('Focus ocean floor fish tail', [[cx + u(0.2), cy + v(0.12)], [cx + u(0.13), cy + v(0.07)], [cx + u(0.13), cy + v(0.17)]], '#ff8c42'),
+      d.blob('Focus ocean floor fish', [[cx + u(0.19), cy + v(0.12)], [cx + u(0.27), cy + v(0.07)], [cx + u(0.37), cy + v(0.12)], [cx + u(0.27), cy + v(0.17)]], '#ff8c42'),
+      d.line('Focus ocean floor question mark', [[cx + u(0.24), cy - v(0.19)], [cx + u(0.3), cy - v(0.26)], [cx + u(0.39), cy - v(0.22)],
+        [cx + u(0.39), cy - v(0.13)], [cx + u(0.31), cy - v(0.07)], [cx + u(0.31), cy - v(0.01)]], '#ffffff', 0.038 * s),
+      d.ellipse('Focus ocean floor question dot', cx + u(0.31), cy + v(0.05), 0.026 * s, 0.026 * s, '#ffffff')];
     case 'whale': return [...fishBody('Focus whale', 0.34, 0.13, '#2c5d7d', -1),
       d.poly('Focus whale fin', [[cx, cy + v(0.08)], [cx - u(0.08), cy + v(0.22)], [cx + u(0.08), cy + v(0.12)]], '#2c5d7d'),
       ...[0, 1, 2].map((i) => d.line(`Focus whale spray ${i}`, [[cx - u(0.2), cy - v(0.12)], [cx - u(0.24 + i * 0.05), cy - v(0.26)]], mix(pal.bg, '#ffffff', 0.7), 0.01 * s))];
@@ -1147,11 +1259,10 @@ function drawFocus(d: D, kind: string, cx: number, cy: number, s: number, pal: P
       d.poly('Focus vent chimney two', [[cx + u(0.08), cy + v(0.26)], [cx + u(0.13), cy + v(0.02)], [cx + u(0.18), cy + v(0.02)], [cx + u(0.2), cy + v(0.26)]], '#3d2c1e'),
       ...[0, 1, 2, 3].map((i) => d.ellipse(`Focus vent smoke ${i}`, cx + u((i % 2) * 0.05 - 0.02), cy - v(0.16 + i * 0.11), (0.05 + i * 0.02) * s, (0.04 + i * 0.016) * s, mix(pal.bg, '#8c94a0', 0.55))),
       ...[0, 1, 2, 3, 4].map((i) => d.ellipse(`Focus vent glow ${i}`, cx + u((i - 2) * 0.06), cy + v(0.24), 0.02 * s, 0.02 * s, '#ff8c42'))];
-    case 'plankton-glow': case 'fish-school': return Array.from({ length: 14 }, (_, i) => {
+    case 'plankton-glow': return glowingCreatures();
+    case 'fish-school': return Array.from({ length: 14 }, (_, i) => {
       const ox = u((rand(i * 7 + 3) - 0.5) * 0.62), oy = v((rand(i * 13 + 5) - 0.5) * 0.44);
-      return kind === 'plankton-glow'
-        ? d.ellipse(`Focus plankton glow ${i}`, cx + ox, cy + oy, (0.014 + rand(i) * 0.02) * s, (0.014 + rand(i) * 0.02) * s, pal.glow)
-        : d.blob(`Focus school fish ${i}`, [[cx + ox - u(0.045), cy + oy], [cx + ox, cy + oy - v(0.022)],
+      return d.blob(`Focus school fish ${i}`, [[cx + ox - u(0.045), cy + oy], [cx + ox, cy + oy - v(0.022)],
             [cx + ox + u(0.05), cy + oy], [cx + ox, cy + oy + v(0.022)]], i % 2 ? '#ffd968' : '#ffb454');
     });
     case 'earth': case 'planet': case 'moon': {
@@ -1539,7 +1650,7 @@ function modifierOverlay(d: D, world: WorldKind, state: WorldSceneState, pal: Pa
   return out;
 }
 
-const FOCUS_Y: Record<string, number> = { 'everest-underwater':0.52,'titanic-wreck':0.62,'snailfish':0.46,'challenger-deep':0.55,'mars-map':0.48,'abyss-pressure':0.5,'bioluminescence':0.46,
+const FOCUS_Y: Record<string, number> = { 'everest-underwater':0.5,'titanic-wreck':0.52,'snailfish':0.46,'challenger-deep':0.5,'mars-map':0.5,'abyss-pressure':0.5,'bioluminescence':0.46,'glowing-creatures':0.46,'red-light-loss':0.5,'jumbo-weight':0.5,'diver-depth':0.5,
   coral: 0.74, kelp: 0.62, vent: 0.68, camp: 0.68, glacier: 0.66, flag: 0.4,
   waterfall: 0.52, oasis: 0.66, mirage: 0.68, cactus: 0.66, canyon: 0.54,
   crystal: 0.64, 'underground-lake': 0.72, stalactites: 0.5, 'cloud-sea': 0.72,

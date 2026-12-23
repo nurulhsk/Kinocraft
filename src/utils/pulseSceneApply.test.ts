@@ -189,3 +189,94 @@ test('audio-built scenes with no detected subject still get a new illustration e
   const signatures = scenes.map(s => s.elements.filter(e => e.label.startsWith('Vector Forge /')).map(e => e.label).join('|'));
   assert.equal(new Set(signatures).size, signatures.length);
 });
+
+test('finishing balance: earned transitions, exposure floor, effects only where earned', () => {
+  const captions = [
+    'The sea was calm at dawn, and the fishing boats waited near the shore.',
+    'In the village, families gathered beside the fields as the morning light grew.',
+    'Below the surface, the water turned darker and colder with every metre.',
+    'The village wells held less water than the river carried last year.',
+    'Suddenly, a warning bell rang across the harbour.',
+    'Finally, at 1000 metres, the deep sea is a world of complete darkness.',
+  ];
+  const input: Scene[] = captions.map((caption, i) => ({
+    id: `bal-${i + 1}`, title: caption.slice(0, 40), duration: 5,
+    backgroundType: 'solid' as const,
+    backgroundColor: i === captions.length - 1 ? '#020d18' : '#2a5a6e',
+    transition: 'cut' as const, caption,
+    // Pre-existing full-bleed illustration, as compileOfflineScenes
+    // leaves every UI-built scene, so no new illustration overwrites bg.
+    elements: [{
+      id: `bal-${i + 1}-art`, type: 'shape' as const,
+      label: 'Sentence illustration / sea / sky',
+      x: 0, y: 0, width: 100, height: 100, color: '#2a5a6e', fontSize: 30,
+      opacity: 1, animation: 'fade' as const, easing: 'ease-out' as const,
+      animDuration: 0.5, delay: 0, shapeKind: 'rect' as const,
+      fullBleed: true, zIndex: 1,
+    }],
+  }));
+  input[1].transition = 'zoom';
+  input[1].transitionSource = 'manual';
+  const { scenes } = applyPulseEngineDecisions(input, captions, '16:9');
+
+  // Manual transition wins; dissolve default; slide-up descent;
+  // wipe comparison; cut only for shock; dip-black chapter turn.
+  assert.equal(scenes[1].transition, 'zoom', 'manual transition preserved');
+  assert.equal(scenes[2].transition, 'slide-up', `descent: ${scenes[2].transition}`);
+  assert.equal(scenes[3].transition, 'wipe', `comparison: ${scenes[3].transition}`);
+  assert.equal(scenes[4].transition, 'cut', `shock: ${scenes[4].transition}`);
+  assert.equal(scenes[5].transition, 'dip-black', `chapter: ${scenes[5].transition}`);
+
+  // No scene crushes to black: exposure floor everywhere, and the
+  // near-black final background is lifted with a positive exposure.
+  scenes.forEach((scene, i) => {
+    assert.ok((scene.colorGrade?.exposure ?? 0) >= -0.18, `scene ${i + 1} exposure floor`);
+  });
+  const final = scenes[scenes.length - 1];
+  assert.ok((final.colorGrade?.exposure ?? 0) > 0, `final exposure lifted: ${final.colorGrade?.exposure}`);
+  const maxChannel = Math.max(...[1, 3, 5].map(k => parseInt(final.backgroundColor.slice(k, k + 2), 16)));
+  assert.ok(maxChannel >= 0x38, `final bg lifted from near-black: ${final.backgroundColor}`);
+
+  // Vignette-glow only where strongly earned, not on (almost) every scene.
+  const fx = scenes.filter(s => s.elements.some(e => !e.hidden && e.label.startsWith('Effects /')));
+  assert.ok(fx.length <= Math.ceil(scenes.length / 2), `effects on ${fx.length}/${scenes.length} scenes`);
+  assert.ok(final.elements.some(e => e.label.startsWith('Effects /')), 'deep darkness earns effects');
+});
+
+test('renderer attaches for data and 3D scenes even with a compiled illustration', () => {
+  const captions = [
+    'Revenue compared: alpha 40 percent, beta 64 percent in the chart.',
+    'Rotate the globe in 3D to see the planet earth from space.',
+    'The turtle drifted through blue water near the village.',
+  ];
+  const input: Scene[] = captions.map((caption, i) => ({
+    id: `rend-${i + 1}`, title: caption.slice(0, 40), duration: 5,
+    backgroundType: 'solid' as const, backgroundColor: '#c2c9eb',
+    transition: 'cut' as const, caption,
+    elements: [{
+      id: `rend-${i + 1}-art`, type: 'shape' as const,
+      label: 'Sentence illustration / generic / sky',
+      x: 0, y: 0, width: 100, height: 100, color: '#c2c9eb', fontSize: 30,
+      opacity: 1, animation: 'fade' as const, easing: 'ease-out' as const,
+      animDuration: 0.5, delay: 0, shapeKind: 'rect' as const,
+      fullBleed: true, zIndex: 1,
+    }],
+  }));
+  const { scenes } = applyPulseEngineDecisions(input, captions, '16:9');
+  const d3 = scenes[0].elements.find(e => !e.hidden && e.label.startsWith('D3 data /'));
+  assert.ok(d3, 'D3 data renderer attached');
+  assert.equal(scenes[0].elements.find(e => e.id === 'rend-1-art')?.hidden, true, 'replaced illustration hidden, not deleted');
+  const three = scenes[1].elements.find(e => !e.hidden && e.label.startsWith('Three.js 3D /'));
+  assert.ok(three, 'Three.js renderer attached despite existing illustration');
+  assert.ok(!scenes[2].elements.some(e => /^(Three\.js 3D|D3 data) \//.test(e.label)),
+    'ordinary illustration scene is not hijacked into 3D/data');
+  // Re-running does not duplicate renderer layers.
+  const rerun = applyPulseEngineDecisions(scenes, captions, '16:9');
+  rerun.scenes.forEach((scene, i) => {
+    assert.equal(
+      scene.elements.filter(e => /^(Three\.js 3D|D3 data) \//.test(e.label)).length,
+      scenes[i].elements.filter(e => /^(Three\.js 3D|D3 data) \//.test(e.label)).length,
+      `scene ${i + 1} renderer not duplicated`,
+    );
+  });
+});
