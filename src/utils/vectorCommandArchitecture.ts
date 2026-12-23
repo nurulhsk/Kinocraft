@@ -17,7 +17,7 @@ import { alignPaths, blendPaths, distributePaths, liveCorners, meshGradient, off
 export interface VectorCommand {
   id: string;
   label: string;
-  group: 'pen' | 'pathfinder' | 'shape-builder' | 'guides' | 'appearance' | 'brush';
+  group: 'pen' | 'pathfinder' | 'shape-builder' | 'guides' | 'appearance' | 'brush' | 'transform';
   apply: (paths: VectorPath[]) => VectorPath[];
 }
 
@@ -173,6 +173,16 @@ export const VECTOR_COMMANDS: VectorCommand[] = [
     apply: paths => paths.length?[...paths,{...paths[paths.length-1]!,name:'Symbol instance',nodes:paths[paths.length-1]!.nodes.map(n=>({x:n.x+120,y:n.y}))}]:paths },
   { id: 'artboard-fit', label: 'Fit to Artboard', group: 'guides',
     apply: paths => { if(!paths.length)return paths; const l=Math.min(...paths.map(p=>bounds(p).l)),r=Math.max(...paths.map(p=>bounds(p).r)),t=Math.min(...paths.map(p=>bounds(p).t)),b=Math.max(...paths.map(p=>bounds(p).b)); const k=Math.min(920/Math.max(1,r-l),920/Math.max(1,b-t)); return paths.map(p=>({...p,nodes:p.nodes.map(n=>({x:40+(n.x-l)*k,y:40+(n.y-t)*k}))})); } },
+  { id: 'transform-rotate', label: 'Rotate 15°', group: 'transform',
+    apply: paths => paths.map(p=>{const b=bounds(p),cx=(b.l+b.r)/2,cy=(b.t+b.b)/2,a=Math.PI/12,c=Math.cos(a),sn=Math.sin(a);return {...p,nodes:p.nodes.map(n=>({x:cx+(n.x-cx)*c-(n.y-cy)*sn,y:cy+(n.x-cx)*sn+(n.y-cy)*c}))};}) },
+  { id: 'transform-scale', label: 'Scale 110%', group: 'transform',
+    apply: paths => paths.map(p=>{const b=bounds(p),cx=(b.l+b.r)/2,cy=(b.t+b.b)/2;return {...p,nodes:p.nodes.map(n=>({x:cx+(n.x-cx)*1.1,y:cy+(n.y-cy)*1.1}))};}) },
+  { id: 'transform-reflect-x', label: 'Reflect Horizontal', group: 'transform',
+    apply: paths => paths.map(p=>{const b=bounds(p);return {...p,nodes:p.nodes.map(n=>({x:b.l+b.r-n.x,y:n.y}))};}) },
+  { id: 'transform-reflect-y', label: 'Reflect Vertical', group: 'transform',
+    apply: paths => paths.map(p=>{const b=bounds(p);return {...p,nodes:p.nodes.map(n=>({x:n.x,y:b.t+b.b-n.y}))};}) },
+  { id: 'pen-delete-anchor', label: 'Delete Anchor Point', group: 'pen',
+    apply: paths => paths.map(p=>p.nodes.length>3?{...p,nodes:p.nodes.slice(0,-1)}:p) },
   { id: 'scatter-brush', label: 'Scatter Brush', group: 'brush',
     apply: paths => paths.length
       ? [...paths, ...scatterBrush(paths[paths.length - 1]!,

@@ -708,18 +708,18 @@ function city(d:Drawing):VectorGenerationContract['parts']{
 function house(d:Drawing):VectorGenerationContract['parts']{
  const a=d.brief.accent,glass={gradient:grad('#cfeaf2','#5d8aa8',120)};
  d.shadow(210,838,580,38);
- d.box('chimney','Chimney',648,238,74,234,8,'#a85f4a',{gradient:grad('#cf8668','#7e4230',0)});
- d.box('chimney-cap','Chimney / cap',636,218,98,32,8,'#6e4a3a',{gradient:grad('#96705a','#54382c')});
+ d.box('chimney','Chimney',648,300,74,172,8,'#a85f4a',{gradient:grad('#cf8668','#7e4230',0)});
+ d.box('chimney-cap','Chimney / cap',636,280,98,32,8,'#6e4a3a',{gradient:grad('#96705a','#54382c')});
  d.box('wall','Wall / front',255,468,490,362,18,'#f2e3c8',{gradient:grad('#fdf3dc','#dec39c',100)});
  d.poly('wall-side','Wall / side',[[745,468],[802,520],[802,830],[745,830]],'#d9bd94',{gradient:grad('#ecd6ae','#bfa078',0)});
  if(d.brief.modern){
   d.poly('roof','Roof',[[222,492],[778,492],[742,414],[258,414]],a.base,{gradient:grad(a.light,a.base)});
   d.box('roof-ridge','Roof / ridge',252,394,496,24,10,a.dark,{gradient:grad(a.base,a.dark)});
  }else{
-  d.poly('roof','Roof',[[200,500],[500,292],[800,500]],a.base,{gradient:grad(a.light,a.base,0)});
-  d.oval('roof-ridge','Roof / ridge',464,280,72,26,a.dark,{gradient:grad(a.base,a.dark)});
+  d.poly('roof','Roof',[[200,500],[500,356],[800,500]],a.base,{gradient:grad(a.light,a.base,0)});
+  d.oval('roof-ridge','Roof / ridge',464,344,72,26,a.dark,{gradient:grad(a.base,a.dark)});
  }
- d.poly('roof-shade','Roof / shade',d.brief.modern?[[742,414],[778,492],[640,492],[640,414]]:[[500,292],[800,500],[638,500]],a.dark,{appearance:{opacity:.25}});
+ d.poly('roof-shade','Roof / shade',d.brief.modern?[[742,414],[778,492],[640,492],[640,414]]:[[500,356],[800,500],[638,500]],a.dark,{appearance:{opacity:.25}});
  d.box('window-left','Window / left',300,558,106,106,12,'#9fc6d8',glass);
  d.box('window-right','Window / right',594,558,106,106,12,'#9fc6d8',glass);
  d.box('window-left-bar','Window / left bar',349,558,8,106,4,'#f7efdc');
@@ -1680,7 +1680,7 @@ function stagedSlot(subject:Subject,depth:SceneDepth,hint:string,midIndex:number
  }
  if(depth==='far')return{left:0,top:330,right:1000,bottom:680};
  if(subject==='river'||subject==='wave')return{left:0,top:620,right:1000,bottom:1000};
- if(subject==='bridge')return left?{left:0,top:390,right:620,bottom:690}:right?{left:330,top:390,right:1000,bottom:690}:{left:60,top:390,right:940,bottom:690};
+ if(subject==='bridge')return left?{left:0,top:390,right:620,bottom:790}:right?{left:330,top:390,right:1000,bottom:790}:{left:60,top:390,right:940,bottom:790};
  if(subject==='house'||subject==='hut'||subject==='farm')
   return right?{left:520,top:390,right:980,bottom:760}:left?{left:20,top:390,right:480,bottom:760}:{left:280,top:390,right:720,bottom:760};
  if(subject==='tree')return right||midIndex>0?{left:760,top:180,right:1000,bottom:760}:{left:0,top:180,right:240,bottom:760};
@@ -1806,8 +1806,8 @@ function composeStagedScene(prompt:string):VectorDrawingDirection|null{
   // Logical anchorage: abutment banks under both deck ends, so the
   // deck lands on ground instead of ending in air.
   const deckY=(e.slot.top+(e.slot.bottom-e.slot.top)*0.52)/1000;
-  add([d.poly('Staged mid / Bridge abutment left',[[0,deckY+0.01], [e.slot.left/1000+0.1,deckY-0.005],[e.slot.left/1000+0.13,deckY+0.07],[e.slot.left/1000+0.1,deckY+0.15],[0,deckY+0.15]],'#46657a'),
-   d.poly('Staged mid / Bridge abutment right',[[e.slot.right/1000-0.03,deckY+0.15],[e.slot.right/1000-0.02,deckY-0.005],[e.slot.right/1000+0.06,deckY+0.01],[e.slot.right/1000+0.08,deckY+0.08],[e.slot.right/1000+0.04,deckY+0.15]],'#46657a')],
+  add([d.poly('Staged mid / Bridge abutment left',[[0,deckY+0.01], [e.slot.left/1000+0.1,deckY-0.005],[e.slot.left/1000+0.13,deckY+0.07],[e.slot.left/1000+0.1,deckY+0.09],[0,deckY+0.09]],'#46657a'),
+   d.poly('Staged mid / Bridge abutment right',[[e.slot.right/1000-0.03,deckY+0.09],[e.slot.right/1000-0.02,deckY-0.005],[e.slot.right/1000+0.06,deckY+0.01],[e.slot.right/1000+0.08,deckY+0.08],[e.slot.right/1000+0.04,deckY+0.09]],'#46657a')],
    'stage-bridge-abutments','bridge abutments (mid)');
   placeSubject(e,e.slot,'stage-bridge-'+i,'Staged mid: ');
  });
@@ -1850,9 +1850,9 @@ function composeStagedScene(prompt:string):VectorDrawingDirection|null{
    fore.push(...d.reedClump('Staged foreground / Coral tuft '+(i+1),x!,y!,0.13,'#d94f52','#9e2f45',i+3,8)));
  }
  if(/reed|wild grasses|grasses/i.test(prompt)){
-  fore.push(...d.reedClump('Staged foreground / Reeds left',0.045,1.02,0.42,'#e86a5a','#b03040',3,21));
-  fore.push(...d.reedClump('Staged foreground / Reeds right',0.945,1.02,0.46,'#e86a5a','#b03040',7,23));
-  fore.push(...d.reedClump('Staged foreground / Reeds centre',0.76,1.03,0.22,'#d94f52','#9e2f45',13,12));
+  fore.push(...d.reedClump('Staged foreground / Reeds left',0.045,1.02,0.27,'#e86a5a','#b03040',3,21));
+  fore.push(...d.reedClump('Staged foreground / Reeds right',0.945,1.02,0.29,'#e86a5a','#b03040',7,23));
+  fore.push(...d.reedClump('Staged foreground / Reeds centre',0.76,1.03,0.17,'#d94f52','#9e2f45',13,12));
  }
  if(/reflection|reflect/i.test(prompt)){
   fore.push(...d.reflection('Staged foreground / Sun reflection',0.24,0.79,0.14,'#f6e7c8',7,5));

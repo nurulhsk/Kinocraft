@@ -161,8 +161,8 @@ export class D {
     const body = (dx: number, dy: number, k: number): Pt[] =>
       outline.map(([x, y]) => [cx + u(x * k) + dx, cy + v(y * k) + dy]);
     const out: VectorPath[] = [
-      this.blob(`${name} ivory rim`, body(-u(0.006), -v(0.007), 1.012), rim, 'none', 0, 0.34),
-      this.blob(name, body(0, 0, 1), fill, 'none', 0, 0.34),
+      this.blob(`${name} ivory rim`, body(-u(0.006), -v(0.007), 1.012), rim, 'none', 0, 0.85),
+      this.blob(name, body(0, 0, 1), fill, 'none', 0, 0.85),
     ];
     if (shade) {
       // Lower shade band following the base, not a centred blob.
@@ -199,9 +199,9 @@ export class D {
     // Facet shade from the tallest peak down its right slope.
     const tall = peaks.reduce((a, b) => (b[1] < a[1] ? b : a), peaks[0]!);
     out.push(this.blob(`${name} facet`, [
-      [tall[0], tall[1] + 0.004], [tall[0] + 0.045, tall[1] + 0.055],
-      [tall[0] + 0.13, baseY - 0.02], [tall[0] + 0.045, baseY],
-      [tall[0] + 0.018, (tall[1] + baseY) / 2],
+      [tall[0], tall[1] + 0.004], [tall[0] + 0.035, tall[1] + 0.014],
+      [tall[0] + 0.095, tall[1] + 0.075], [tall[0] + 0.16, baseY - 0.03],
+      [tall[0] + 0.09, baseY - 0.01], [tall[0] + 0.03, (tall[1] + baseY) / 2],
     ], shade, 'none', 0, 0.5));
     return out;
   }
