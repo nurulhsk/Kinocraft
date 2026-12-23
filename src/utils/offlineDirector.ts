@@ -3,6 +3,7 @@ import { sentenceIllustrationElements } from './sentenceIllustration';
 import type { SceneSegmentBlueprint } from './voiceoverEngine';
 import type { SmartDirectedScenePlan } from './smartDirectorEngine';
 import { autoScoreSceneFoley } from './kinetiFoley';
+import { VECTOR_FORGE_ENABLED } from './vectorForgeSwitch';
 import { directPulseVectorGraphic, directPulseVectorScene, pulseVectorForgeElements, pulseVectorSceneElements, pulseVectorSceneDeclineReason } from './pulseVectorForgeProducer';
 
 // Only literal transcript facts are used. No guessed numerical datasets or semantic API calls.
@@ -68,6 +69,7 @@ export function buildOfflinePlans(blueprints: readonly SceneSegmentBlueprint[], 
 
 export function compileOfflineScenes(blueprints: readonly SceneSegmentBlueprint[], plans: readonly SmartDirectedScenePlan[], style: VoiceoverVisualStyle, foley: boolean, options: { vectorForgeGraphics?: boolean; aspectRatio?: AspectRatio; deferIllustration?:boolean } = {}): Scene[] {
   if (plans.length !== blueprints.length) throw new Error('Offline storyboard is out of sync.');
+  if (!VECTOR_FORGE_ENABLED) options = { ...options, vectorForgeGraphics: false }; // owner: VectorForge OFF
   const theme = themes[style];
   const uid = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
   return blueprints.map((bp,i) => {

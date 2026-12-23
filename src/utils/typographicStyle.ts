@@ -1,4 +1,5 @@
 import type { CanvasElement } from '../types/studio';
+import { VECTOR_FORGE_ENABLED } from './vectorForgeSwitch';
 import { vectorDataUrl, type VectorGraphic, type VectorPath } from './vectorForge';
 import { selectDiagram, selectDiagramRotated, priorDiagramKinds, scaleLadderSteps, nodeLinkPoints, zoomMapFrames, labelPillFit, wrapBalanced } from './diagramComponents';
 
@@ -627,8 +628,8 @@ function enginePlanForScene(
         : 'no icon or stock asset in this scene — figures and type carry it',
     },
     {
-      slug: 'vector-forge', engine: 'Vector Forge', selected: true,
-      reason: 'diagram shapes, label pills and card shapes only — no icon circles',
+      slug: 'vector-forge', engine: 'Vector Forge', selected: VECTOR_FORGE_ENABLED,
+      reason: VECTOR_FORGE_ENABLED ? 'diagram shapes, label pills and card shapes only — no icon circles' : 'OFF by owner 2026-12-23; scene-template/type carry shapes',
     },
     {
       slug: 'scene-template', engine: 'Scene Template', selected: true,
@@ -944,7 +945,7 @@ function createBuilder(opts: BuilderOptions) {
     const w = Math.min(maxW, Math.max(24, tw + 11));
     const h = portrait ? 6 : 9;
     const bx = opts2.center ? (100 - w) / 2 : x;
-    graphic(opts2.label ?? 'Vector Forge / pill badge shape',
+    graphic(opts2.label ?? (VECTOR_FORGE_ENABLED ? 'Vector Forge / pill badge shape' : 'Scene Template / pill badge shape'),
       [rectPath('Pill badge', bx, y, w, h, 50, opts2.bg ?? layout.badgeBg)],
       { delay, animation: 'pop', easing: 'spring', animDuration: 0.5 });
     text('Type Motion / badge text', 'heading', label,
@@ -1279,7 +1280,7 @@ function buildHeadline(b: Builder, caption: string) {
   const news = /\b(launch\w*|release\w*|announc\w*|introducing|news|report\w*|unveil\w*)\b/i.test(caption);
   const badgeText = badgeTextFor(b, caption);
   if (badgeText) b.badge(badgeText, margin, portrait ? 7 : 6, 0.1, {
-    label: news ? 'Documentary Studio / subject badge' : 'Vector Forge / pill badge shape',
+    label: news ? 'Documentary Studio / subject badge' : (VECTOR_FORGE_ENABLED ? 'Vector Forge / pill badge shape' : 'Scene Template / pill badge shape'),
   });
   // Type fills the frame: fitted as large as the box allows, and the
   // rule/subline/icon stack follows the headline's actual line count

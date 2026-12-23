@@ -236,11 +236,11 @@ test('engine plan: PulseCut directs all engines, Evidence and Documentary where 
   for (const scene of plan) {
     const names = scene.engines.map(e => e.engine);
     for (const required of ['PulseCut', 'Type Motion', 'Scene Template', 'Caption Studio',
-      'MotionForge', 'Camera Motion', 'ChromaCraft', 'Audio Engine', 'Vector Forge']) {
+      'MotionForge', 'Camera Motion', 'ChromaCraft', 'Audio Engine']) { // VectorForge OFF
       assert.ok(names.includes(required), `${scene.template} missing ${required}`);
     }
-    const vectorForge = scene.engines.find(e => e.engine === 'Vector Forge');
-    assert.match(vectorForge!.role, /only/);
+    assert.ok(!scene.engines.some(e => e.engine === 'Vector Forge'), 'VectorForge OFF');
+    assert.equal(scene.considered.find(e => e.engine === 'Vector Forge')!.selected, false);
     const camera = scene.engines.find(e => e.engine === 'Camera Motion');
     assert.match(camera!.role, /locked|restraint/);
   }
@@ -260,7 +260,7 @@ test('elements carry owning-engine labels and the scene engine plan', () => {
   assert.equal(result.enginePlan.template, 'chart-bars');
   assert.ok(result.enginePlan.engines.some(e => e.engine === 'Evidence'));
   const prefixes = new Set(result.elements.map(e => e.label.split(' / ')[0]));
-  for (const prefix of ['Type Motion', 'Evidence', 'Scene Template', 'Vector Forge']) {
+  for (const prefix of ['Type Motion', 'Evidence', 'Scene Template']) { // VectorForge OFF
     assert.ok(prefixes.has(prefix), prefix);
   }
   for (const element of result.elements) {

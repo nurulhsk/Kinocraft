@@ -1,4 +1,5 @@
 import {canonicalTerms} from './pulseAssetNames';
+import {VECTOR_FORGE_ENABLED} from './vectorForgeSwitch';
 import {isRealPulsePhoto} from './pulseVisualRetention';
 import type { CanvasElement, EntranceAnimation, MotionEasing, Scene } from '../types/studio';
 import { normalizeTypeMotion, type TypeEffect } from './typeMotion';
@@ -270,7 +271,8 @@ export function applyNeedBasedEngines(
 
     /* VectorForge: the hero illustration, when the scene is drawn.
      * Typographic scenes are carried by type, not shapes. */
-    if (hasIllustration) selected.push({ engine: 'vector-forge', reason: model?.vector
+    if (!VECTOR_FORGE_ENABLED) notNeeded.push({ engine: 'vector-forge', reason: 'OFF by owner 2026-12-23; other engines carry scene' });
+    else if (hasIllustration) selected.push({ engine: 'vector-forge', reason: model?.vector
       ? `Qwen draw "${model.vector.draw}" (avoid ${model.vector.avoid || 'random shapes'}), ${model.vector.background} background`
       : 'hero illustration carries the scene' });
     else if (isTypographic) notNeeded.push({ engine: 'vector-forge', reason: 'typographic scene, type carries it' });

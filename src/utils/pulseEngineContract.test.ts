@@ -175,8 +175,8 @@ test('Qwen planning drives engine selection when model ran', () => {
   const primaries = [0, 1].map(i =>
     plan.instructions.find(x => x.segmentIndex === i && x.role === 'primary'));
   assert.equal(primaries[0]?.engine, 'type-motion');
-  assert.equal(primaries[1]?.engine, 'vector-forge');
-  assert.match(primaries[1]!.reason, /Qwen planned: diver with torch sinks toward the trench floor/);
+  assert.equal(primaries[1]?.engine, 'scene-template'); // VectorForge OFF by owner 2026-12-23
+  assert.match(primaries[1]!.reason, /VectorForge off/);
   const cam0 = plan.instructions.find(x => x.segmentIndex === 0 && x.engine === 'camera-motion');
   assert.equal((cam0!.payload.camera as { move: string }).move, 'static-hold');
 });

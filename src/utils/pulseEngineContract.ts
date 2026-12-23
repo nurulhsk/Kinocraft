@@ -27,6 +27,7 @@ import { planAutonomousSceneTemplate, type SceneTemplateSegmentPlan } from './sc
 import { planAutonomousAssets, type AssetSegmentPlan } from './assetVaultIntelligence';
 import { analyzeTypographicScript, typographicEnginePlan } from './typographicStyle';
 import type { LocalSceneDirection } from './localDirector';
+import { VECTOR_FORGE_ENABLED } from './vectorForgeSwitch';
 
 /**
  * PulseCut <-> engine communication contract (owner order, 2026-12-22):
@@ -251,14 +252,14 @@ export function planPulseEngineInstructions(
     const rulePrimary: PulseEngineId =
       d.mode === 'data-visual' ? 'evidence'
       : d.mode === 'typography' ? 'type-motion'
-      : d.mode === 'scene' ? 'vector-forge'
+      : d.mode === 'scene' ? (VECTOR_FORGE_ENABLED ? 'vector-forge' : 'scene-template')
       : 'asset-vault';
     const primary: PulseEngineId = qe
       ? literalFigure ? 'evidence'
         : qe.renderer?.kind === 'd3-data' && /\d/.test(text) ? 'evidence'
         : qe.renderer?.kind === 'typographic' || qe.template?.layout === 'typographic'
           || (qe.vector === null && qe.type) ? 'type-motion'
-        : qe.vector ? 'vector-forge'
+        : qe.vector ? (VECTOR_FORGE_ENABLED ? 'vector-forge' : 'scene-template')
         : qe.asset ? 'asset-vault'
         : rulePrimary
       : rulePrimary;
@@ -304,6 +305,31 @@ export function planPulseEngineInstructions(
         ['typography is its own step, never burned into illustration',
          'autonomous kinetic type decided from arc, energy and numbers',
          'emphasis scale capped; manual type settings always win']);
+    } else if (primary === 'scene-template') {
+      // VectorForge OFF (owner 2026-12-23): scene-template setting +
+      // kinetic type carry concrete scenes; Three.js/D3/evidence/
+      // asset-vault join in scene application where they match.
+      const sceneTemplate = sceneTemplatePlan.segments[d.index];
+      add(d, 'scene-template', 'primary', 100, 'template setting, VectorForge off',
+        { template: d.template, beatsSec: d.timing.visualBeatsSec, rhythm: d.rhythm, sceneTemplate, autonomous: true },
+        'VectorForge off by owner: template setting carries scene',
+        ['autonomous template composition decided from subjects, tone and energy',
+         'setting support only, never a second subject; parts avoid caption band'],
+        [], [
+          { id: 'scene-builder', intent: 'modular setting parts if template matches',
+            payload: { template: d.template, sceneTemplate }, constraints: [FLAT] },
+          { id: 'vector-motion', intent: 'animated accents on beats',
+            payload: { beatsSec: d.timing.visualBeatsSec, rhythm: d.rhythm, sceneTemplate },
+            constraints: [FLAT, NO_TEXT_IN_ART] },
+        ]);
+      const type = typePlan.segments[d.index];
+      add(d, 'type-motion', 'support', 70, 'kinetic typography moment',
+        { textTier: d.textTier, caption: text, typePlan: type, autonomous: true },
+        'VectorForge off: designed type carries meaning with template setting',
+        ['typography is its own step, never burned into illustration',
+         'autonomous kinetic type decided from arc, energy and numbers',
+         'emphasis scale capped; manual type settings always win'],
+        [`seg${d.index}:${primary}`]);
     } else {
       const asset = assetPlan.segments[d.index];
       add(d, 'asset-vault', 'primary', 100, 'select approved library asset',

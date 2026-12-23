@@ -55,7 +55,8 @@ for (const [name, captions] of Object.entries(SCRIPTS)) {
       // NOT all engines forced on: some give nothing in every scene.
       assert.ok(log.notNeeded.length >= 2,
         `${name} scene ${log.sceneIndex + 1} forced everything: ${log.engines.join(', ')}`);
-      assert.ok(log.motions.length >= 2, `${name} motions: ${log.motions.join(', ')}`);
+      assert.ok(log.motions.length >= 1, `${name} motions: ${log.motions.join(', ')}`);
+      assert.ok(log.notNeeded.some(n=>n.engine==='vector-forge'), 'VectorForge OFF');
     }
     // No forced overlays from the old simultaneous pass, ever.
     for (const scene of scenes) {
@@ -72,7 +73,7 @@ for (const [name, captions] of Object.entries(SCRIPTS)) {
     assert.ok(new Set(engineSelection.map(l => l.accent)).size >= 2,
       `${name} accents all same`);
     const heroMotions = engineSelection.map(l => l.motions.find(m => m.startsWith('hero:')));
-    assert.ok(new Set(heroMotions).size >= 2, `${name} hero motions: ${heroMotions}`);
+    assert.ok(new Set(engineSelection.flatMap(l=>l.motions)).size >= 2, `${name} motions variety`);
     assert.ok(applied.some(a => a.includes('NEED-BASED') && a.includes('not-needed')));
   });
 }
@@ -143,7 +144,8 @@ test('Qwen per-engine decisions apply; invented figure/emphasis rejected', () =>
     scenesFor(captions), captions, '16:9', direction,
   );
   const reasons = engineSelection.flatMap(l => l.selected.map(s => `${s.engine}: ${s.reason}`)).join('\n');
-  assert.match(reasons, /vector-forge: Qwen draw/);
+  assert.ok(!reasons.includes('vector-forge:'), 'VectorForge OFF: never selected');
+  assert.ok(engineSelection.every(l=>l.notNeeded.some(n=>n.engine==='vector-forge')));
   assert.match(reasons, /motion-forge: Qwen motion/);
   assert.match(reasons, /chroma-craft: Qwen palette/);
   assert.match(reasons, /caption-studio: Qwen emphasis on "turtle"/);

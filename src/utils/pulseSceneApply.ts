@@ -1,4 +1,5 @@
 import {canonicalTerms} from './pulseAssetNames';
+import {VECTOR_FORGE_ENABLED} from './vectorForgeSwitch';
 import {hasMeaningfulPulseVisual,hasDesignedPulseTypography,type PulseVisualRequirement} from './pulseVisualIntent';
 import {typographicElements,analyzeTypographicScript,typographicTemplateFor} from './typographicStyle';
 import type {VectorReviewOwner} from './vectorLocalFeedback';
@@ -985,6 +986,7 @@ export function applyPulseEngineDecisions(
         applyCaption(scene, ins, applied, tag);
         break;
       case 'vector-forge':
+        if(!VECTOR_FORGE_ENABLED){applied.push(`${tag}: vector-forge OFF by owner; other engines carry scene`);break;}
         if(generatedNonVector(ins.segmentIndex))break; // validated primary decision, not unconditional VectorForge
         if(options.generatedInput){
           const d=drawDirection(ins.segmentIndex);
@@ -1146,6 +1148,14 @@ export function applyPulseEngineDecisions(
         return;
       }
       if(explicitDesignedTech(segmentIndex)&&designedTitle(scene,segmentIndex,scene.caption,true))return;
+      if(!VECTOR_FORGE_ENABLED){
+        // Owner: VectorForge OFF. Designed typography (type-motion +
+        // scene-template) carries the scene; matched AssetVault /
+        // Three.js / D3 / evidence layers already present stay.
+        if(designedTitle(scene,segmentIndex,allCaptions[segmentIndex]??scene.caption))return;
+        applied.push(`scene ${segmentIndex+1} (${scene.id}): vector-forge OFF; template/type/asset layers carry scene`);
+        return;
+      }
       const prefix=scene.id+`-pulse-vf-${segmentIndex}`,original=options.originalScenes?.[segmentIndex];
       const failedDraft=scene.elements.some(e=>e.id.startsWith(prefix)&&!original?.elements.some(p=>p.id===e.id));
       if(failedDraft)scene.elements=scene.elements.filter(e=>!e.id.startsWith(prefix)||original?.elements.some(p=>p.id===e.id));
@@ -1185,6 +1195,7 @@ export function applyPulseEngineDecisions(
       applied.push(`scene ${segmentIndex + 1} (${scene.id}): vector-forge not selected by PulseCut/model; ${eng.template?.layout ?? 'type/evidence'} treatment carries scene`);
       return;
     }
+    if(!VECTOR_FORGE_ENABLED){applied.push(`scene ${segmentIndex + 1} (${scene.id}): vector-forge OFF by owner; no forced illustration`);return;}
     drawAndRecord(scene, {
       id: `seg${segmentIndex}:vector-forge-guarantee`,
       engine: 'vector-forge', segmentIndex, role: 'support', priority: 30,
