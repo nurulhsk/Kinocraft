@@ -656,15 +656,17 @@ export function parseEngineDecisions(raw: unknown): EngineModelDecisions | undef
 function parseCompactPalette(raw: unknown): string[] {
   const list = Array.isArray(raw) ? raw
     : typeof raw === 'string' ? raw.split(/[\s,]+/) : [];
-  return list.filter((c): c is string => typeof c === 'string' && HEX6.test(c.trim()))
-    .map(c => c.trim().toLowerCase()).slice(0, 3);
+  return list.filter((c): c is string => typeof c === 'string' && (/^#[0-9a-f]{6}$/i.test(c.trim()) || /^#[0-9a-f]{3}$/i.test(c.trim())))
+    .map(c => { const t=c.trim().toLowerCase(); return t.length===4 ? '#'+[...t.slice(1)].map(ch=>ch+ch).join('') : t; }).slice(0, 3);
 }
 
 type CompactRenderer = 'vector' | 'three3d' | 'd3-data' | 'typographic';
-function parseCompactRenderer(raw: unknown): CompactRenderer {
+function parseCompactRenderer(raw: unknown): CompactRenderer | null {
   const kind = clean(rec(raw)?.kind ?? raw, 20).toLowerCase();
+  // No default engine: unspecified renderer stays null so equal-engine
+  // scoring downstream decides, instead of forcing VectorForge.
   return (['vector', 'three3d', 'd3-data', 'typographic'] as const)
-    .find(k => k === kind) ?? 'vector';
+    .find(k => k === kind) ?? null;
 }
 
 function parseCompactMotion(raw: unknown): { how: string; speed: 'slow' | 'normal' | 'fast' } | null {
@@ -711,11 +713,11 @@ function compactEngineDefaults(
     caption: null,
     type: null,
     evidence: null,
-    template: { layout: renderer === 'typographic' ? 'typographic' : 'illustration' },
+    template: renderer === null ? null : { layout: renderer === 'typographic' ? 'typographic' : 'illustration' },
     documentary: null,
     asset: null,
     audio: null,
-    renderer: { kind: renderer, reason: '' },
+    renderer: renderer === null ? null : { kind: renderer, reason: '' },
   };
 }
 

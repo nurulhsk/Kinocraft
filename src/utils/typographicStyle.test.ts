@@ -5,6 +5,7 @@ import {
   typographicElements,
   typographicEnginePlan,
   typographicTemplateFor,
+  extractTypographicSubject,
 } from './typographicStyle';
 
 const LAUNCH_SCRIPT = [
@@ -581,4 +582,10 @@ test('pricing period sits on the price baseline, not floating right', () => {
     `period x=${period.x} vs amount x=${amount.x}`);
   assert.ok(period.y > amount.y && period.y < amount.y + 4,
     `period y=${period.y} vs amount y=${amount.y}`);
+});
+
+test('tier prices in words are pricing; from-to percent is chart not gauge', () => {
+  assert.equal(typographicTemplateFor('Compare basic at 10 dollars and pro at 25 dollars.', 0, []), 'pricing-cards');
+  assert.equal(typographicTemplateFor('Rendering grew from 40 percent to 85 percent efficiency.', 0, []), 'chart-bars');
+  assert.equal(extractTypographicSubject(['Introducing a faster editor for small creators.', 'Rotate the product model to see every side.']), '');
 });

@@ -169,6 +169,11 @@ export function extractTypographicSubject(captions: readonly string[]): string {
   for (const match of text.matchAll(/\b([A-Z][A-Za-z]+(?:-[A-Z]?\d+(?:\.\d+)?)?(?:\s\d+(?:\.\d+)?)?)\b/g)) {
     const name = match[1];
     const known = KNOWN_SUBJECTS.some(k => name.toLowerCase().startsWith(k.toLowerCase()));
+    // Sentence-initial capitalisation is grammar, not a product name
+    // ("Introducing a faster editor" must not badge every scene).
+    const before = text.slice(0, match.index).trimEnd();
+    const sentenceStart = before === '' || /[.!?]$/.test(before);
+    if (sentenceStart && !known && !/\d/.test(name)) continue;
     add(name, 2 + (/\d/.test(name) ? 2 : 0) + (known ? 3 : 0));
   }
   // Two-word capitalised names: "Claude Sonnet", "Pixel Watch".
@@ -189,8 +194,9 @@ export function extractTypographicSubject(captions: readonly string[]): string {
     }
   }
   if (best) return best;
-  const topic = text.match(/\b(model|app|phone|platform|tool|plan|device|software)\b/i);
-  return topic ? topic[1] : '';
+  // No generic topic badge ("MODEL" on every scene is junk); the
+  // per-caption badge falls back to that caption's own keyword.
+  return '';
 }
 
 // ---------------------------------------------------------------------
@@ -384,6 +390,16 @@ function pricesIn(captions: readonly string[]): LiteralPrice[] {
         plan, period: stat.suffix, source: caption,
       });
     }
+    // Word-currency prices ("basic at 10 dollars") are literal too.
+    for (const m of caption.matchAll(/\b(\d+(?:\.\d+)?)\s+(dollars?|rupees?|euros?|pounds?)\b/gi)) {
+      const symbol = /dollar/i.test(m[2]) ? '$' : /rupee/i.test(m[2]) ? '₹' : /euro/i.test(m[2]) ? '€' : '£';
+      const stat = { raw: m[0], index: m.index ?? 0 } as LiteralStat;
+      const plan = planForPrice(caption, stat);
+      const key = `${m[0]}|${plan}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      prices.push({ raw: m[0], amount: `${symbol}${m[1]}`, plan, period: '', source: caption });
+    }
     // A literal free tier is a pricing card too — words only, no figure.
     if (/\bfree\b/i.test(caption) && /\b(plan|tier|version|forever|trial)\b/i.test(caption)
       && !prices.some(p => p.plan === 'Free')) {
@@ -477,7 +493,8 @@ export function typographicTemplateFor(
   const pricingCaption = has(/[$₹€£]\s?\d/)
     || has(/\b(pricing|prices?|per month|a month|monthly|subscription|free (?:tier|plan|trial|version|forever))\b/)
     || has(/\b(?:free|starter|basic|plus|pro|premium|team|business|enterprise|paid)\s+plans?\b/)
-    || has(/\bplans?\s+(?:is|are|costs?|starts?|from|:)\b/);
+    || has(/\bplans?\s+(?:is|are|costs?|starts?|from|:)\b/)
+    || (has(/\b(?:basic|starter|plus|pro|premium|team|enterprise)\b/) && has(/\b\d+\s*(?:dollars?|rupees?|euros?|pounds?)\b/));
   if (pricingCaption) {
     return 'pricing-cards';
   }
@@ -485,7 +502,7 @@ export function typographicTemplateFor(
   const gaugeSignal = has(/\b(gauge|score of|rating|accuracy|efficiency|battery health|capacity|usage|limit|context(?:\s+(?:limit|window))?|tokens?|out of \d)\b/);
   const benchmarkComparison = has(/\bbenchmarks?\b/)
     && (percentStats.length >= 2 || has(/\b(up|down) from\b/));
-  if (stats.length && gaugeSignal && !benchmarkComparison
+  if (stats.length && gaugeSignal && !benchmarkComparison && !has(/\bfrom\b[^.!?]*\bto\b/)
     && (percentStats.length >= 1 || has(/\b(out of \d|score of|gauge)\b/))) {
     return 'gauge';
   }
@@ -701,7 +718,11 @@ const ICON_RULES: [RegExp, string][] = [
   [/\bprice|money|pay|wallet|cost\b/i, 'Wallet'],
   [/\bsecure|privacy|shield|safe\b/i, 'ShieldCheck'],
   [/\bstar|best|top|rated\b/i, 'Star'],
-  [/\blaunch|rocket|release|new\b/i, 'Rocket'],
+  [/\b(editor|timeline|film|movie|video editing|render\w*)\b/i, 'Clapperboard'],
+  [/\b(rotate|rotation|orbit|360|every side|depth)\b/i, 'Rotate3d'],
+  [/\b(compare|comparison|versus|vs|basic|pro plan|pricing|dollars?)\b/i, 'Scale'],
+  [/\b(upgrade|finish|tonight|today)\b/i, 'ArrowUpCircle'],
+  [/\blaunch|rocket|release\b/i, 'Rocket'],
   [/\bchip|cpu|processor|hardware\b/i, 'Cpu'],
   [/\bdownload|install\b/i, 'Download'],
   [/\bsubscribe|bell|notify\b/i, 'Bell'],
@@ -1134,7 +1155,7 @@ function buildHeadline(b: Builder, caption: string) {
       layout.bg === theme.accent ? theme.bgDark : theme.accent)],
     { delay: 0.8, animation: 'pop', easing: 'spring', animDuration: 0.65 });
   const iconW = r * 1.05;
-  b.icon(iconFor(caption, 'Rocket'), cx - iconW / 2, cy - (iconW * b.ar) / 2,
+  b.icon(iconFor(caption, 'Sparkles'), cx - iconW / 2, cy - (iconW * b.ar) / 2,
     iconW, '#ffffff', 0.8);
 }
 

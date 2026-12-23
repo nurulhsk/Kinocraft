@@ -16,10 +16,16 @@ test('manual/locked ownership, invalid and mismatched proposals preserve output'
  const selected=new Set(['chroma-craft','documentary-studio','type-motion']);assert.equal(prepareFinishingEngineReviews(generated,generated,selected,0).length,0);
  const requests=prepareFinishingEngineReviews(generated,base,selected,0);const result=await coordinateEngineReviews([generated],requests,async rows=>rows.map(r=>({engine:r.engine,requestId:r.requestId,sceneId:r.sceneId,correction:{duration:99,caption:'invented'}})));
  assert.deepEqual(result.value,[generated]);assert.equal(result.reports.every(r=>r.status==='rejected'),true);
- const r=requests[0].request;assert.equal(parseEngineReviewReplies([{engine:r.engine,requestId:r.requestId,sceneId:'other',correction:null}],[r]).length,0);
+ const r=requests[0].request;assert.equal(parseEngineReviewReplies([{engine:r.engine,requestId:'unknown',sceneId:r.sceneId,correction:null}],[r]).length,0);
  assert.match(engineReviewPrompt([r]).system,/text-only/);
 });
 test('aborted model review cannot commit a late reply',async()=>{
  const controller=new AbortController();const requests=prepareFinishingEngineReviews(generated,base,new Set(['chroma-craft']),0);
  await assert.rejects(coordinateEngineReviews([generated],requests,async rows=>{controller.abort();return rows.map(r=>({engine:r.engine,requestId:r.requestId,sceneId:r.sceneId,correction:{saturation:90}}));},controller.signal),{name:'AbortError'});
+});
+test('think-wrapped review reply parses and one bad row salvages the rest',()=>{
+ const req=prepareFinishingEngineReviews(generated,base,new Set(['chroma-craft','type-motion']),0).map(a=>a.request);
+ const raw='<think>reasoning</think>[{"requestId":"'+req[0].requestId+'","correction":{"saturation":90}},{"requestId":"bogus","correction":null}]';
+ const out=parseEngineReviewReplies(raw,req);assert.equal(out.length,1);assert.equal(out[0].engine,'chroma-craft');
+ assert.match(engineReviewPrompt([req[0]]).user,/^\/no_think/);
 });

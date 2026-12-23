@@ -283,15 +283,15 @@ test('compact renderer variants: typographic/data give no vector; bad fields def
   assert.equal(three.engines?.renderer?.kind, 'three3d');
   assert.ok(three.engines?.vector?.draw);
   const bad = parseLocalDirection([{ ...COMPACT, renderer: 'hologram', motion: 'explode', palette: ['red'] }], 1)![0];
-  assert.equal(bad.engines?.renderer?.kind, 'vector');
+  assert.equal(bad.engines?.renderer, null); // no default engine
   assert.equal(bad.engines?.motion, null);
   assert.equal(bad.engines?.chroma, null);
   assert.equal(bad.plan, undefined);
   // Palette also accepted as a comma string; missing setting keeps the row.
   const { setting: _s, ...noSetting } = COMPACT;
-  const loose = parseLocalDirection([{ ...noSetting, palette: '#062a4a, #7dd3fc' }], 1)![0];
+  const loose = parseLocalDirection([{ ...noSetting, palette: '#062, #7df' }], 1)![0];
   assert.equal(loose.setting, '');
-  assert.equal(loose.plan?.heroColour, '#7dd3fc');
+  assert.equal(loose.plan?.heroColour, '#77ddff');
   assert.doesNotMatch(localVisualHint(loose), / in ,/);
 });
 
