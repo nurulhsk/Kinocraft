@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {generateOfflineVectorFromPrompt,planVectorPrompt,vectorLayerCount,parseVectorCompositionPlan,critiqueVectorScene} from './vectorPromptPlanner';
+import {generateOfflineVectorFromPrompt,planVectorPrompt,vectorLayerCount,parseVectorCompositionPlan,critiqueVectorScene,depthToneColor} from './vectorPromptPlanner';
 import {vectorSvg} from './vectorForge';
 import {transformVectorPath} from './vectorTransform';
 const inputs=['A polished vintage teal camera with rounded metal body and layered optical lens, transparent background, no text','A red rocket with flame and porthole','A green potted plant with ceramic pot','A modern blue wall clock with hands and markers'];
@@ -309,4 +309,12 @@ test('model plan preserves cluster offsets and anchorage critique passes',()=>{
  assert.ok(centres.size>=3,'cluster instances must not stack on planned centre');
  const issues=critiqueVectorScene(g).issues.join(',');
  assert.doesNotMatch(issues,/chimney floating|pier not reaching/);
+});
+
+test('atmospheric depth grading separates far and foreground values',()=>{
+ const lum=(h:string)=>{const n=parseInt(h.slice(1),16);return 0.299*(n>>16)+0.587*((n>>8)&255)+0.114*(n&255);};
+ assert.ok(lum(depthToneColor('#587d8c','far'))>lum('#587d8c'));
+ assert.ok(lum(depthToneColor('#d94f52','foreground'))<lum('#d94f52'));
+ assert.equal(depthToneColor('#d94f52','mid'),'#d94f52');
+ assert.equal(depthToneColor('none','far'),'none');
 });

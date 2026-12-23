@@ -1708,9 +1708,21 @@ export function parseVectorCompositionPlan(raw:unknown):VectorCompositionPlan|nu
    scale:Math.max(0.4,Math.min(2.2,v.scale)),...( ['sky','far','mid','foreground'].includes(v.depth)?{depth:v.depth as SceneDepth}:{})}));
  return subjects.length?{subjects:subjects.slice(0,8)}:null;
 }
+/** Atmospheric depth grading (general): far layers lighten and cool
+ * toward the sky, foreground layers deepen — the value separation a
+ * professional poster uses to read depth without outlines. Mid/hero
+ * colours stay exactly as prompted. */
+export function depthToneColor(hex:string,depth:SceneDepth):string{
+ const m=hex.match(/^#([0-9a-f]{6})$/i);if(!m||depth==='mid')return hex;
+ const target=depth==='far'?[207,224,226]:depth==='sky'?[247,232,208]:[30,48,73];
+ const amount=depth==='far'?0.18:depth==='sky'?0.07:0.1;
+ const n=parseInt(m[1]!,16),rgb=[n>>16,(n>>8)&255,n&255];
+ return '#'+rgb.map((v,i)=>Math.round(v+(target[i]!-v)*amount).toString(16).padStart(2,'0')).join('');
+}
 /** Deterministic self-critique: the engine judges its own scene the way
  * a reviewer would — sun must stay circular, subjects inside the frame,
- * no near-black mass dominating, palette limited, sky not empty. */
+ * no near-black mass dominating, palette limited, sky not empty, value
+ * range wide enough to read depth, warm/cool balance present. */
 export function critiqueVectorScene(graphic:{paths:VectorPath[]}):{score:number;issues:string[]}{
  const issues:string[]=[];let score=100;
  const sun=graphic.paths.find(p=>/sun disc \/ disc/i.test(p.name));
@@ -1737,6 +1749,12 @@ export function critiqueVectorScene(graphic:{paths:VectorPath[]}):{score:number;
  if(roofSizes.length>1&&new Set(roofSizes).size===1){score-=10;issues.push('cluster instances identical size');}
  const top=graphic.paths.filter(p=>p.nodes.some(n=>n.y<330)).length;
  if(top<4){score-=15;issues.push('sky empty');}
+ const lums=[...fills.keys()].map(lum);
+ if(lums.length>3&&Math.max(...lums)-Math.min(...lums)<0.35){score-=15;issues.push('flat value range: depth will not read');}
+ const warmCool=[...fills.keys()].map(f=>{const m=f.match(/^#([0-9a-f]{6})$/i);if(!m)return 0;
+  const n=parseInt(m[1]!,16);return (n>>16)-(n&255);}).filter(v=>Math.abs(v)>24);
+ if(warmCool.length>5){const warm=warmCool.filter(v=>v>0).length/warmCool.length;
+  if(warm>0.92||warm<0.08){score-=10;issues.push('no warm/cool balance');}}
  return {score,issues};
 }
 function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=0):VectorDrawingDirection|null{
@@ -1757,10 +1775,14 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
  const frameSlot=(slot:Slot):Slot=>({left:fox+slot.left*fsx,top:foy+slot.top*fsy,right:fox+slot.right*fsx,bottom:foy+slot.bottom*fsy});
  const add=(paths:VectorPath[],id:string,name:string,raw=false)=>{
   const start=commands.length;
-  paths.forEach((path,i)=>commands.push({kind:'path',path:{...path,pathId:id+'-'+i,
+  const depth:SceneDepth=/stage-ridge|stage-far/.test(id)?'far':/stage-detail|stage-fore/.test(id)?'foreground':/stage-cloud|stage-sky/.test(id)?'sky':'mid';
+  paths.forEach((path0,i)=>{const path=depth==='mid'||/sun/i.test(path0.name)?path0:{...path0,
+   ...(path0.fill?{fill:depthToneColor(path0.fill,depth)}:{}),
+   ...(path0.stroke&&path0.stroke!=='none'?{stroke:depthToneColor(path0.stroke,depth)}:{})};
+   commands.push({kind:'path',path:{...path,pathId:id+'-'+i,
    nodes:path.nodes.map(n=>{const c=(v:number)=>Math.max(0,Math.min(1000,v));
     const mx=(v:number)=>raw?v:fox+v*fsx,my=(v:number)=>raw?v:foy+v*fsy;
-    return {...n,x:c(mx(n.x)),y:c(my(n.y)),...(n.in?{in:[c(mx(n.in[0])),c(my(n.in[1]))] as [number,number]}:{}),...(n.out?{out:[c(mx(n.out[0])),c(my(n.out[1]))] as [number,number]}:{})};})}}));
+    return {...n,x:c(mx(n.x)),y:c(my(n.y)),...(n.in?{in:[c(mx(n.in[0])),c(my(n.in[1]))] as [number,number]}:{}),...(n.out?{out:[c(mx(n.out[0])),c(my(n.out[1]))] as [number,number]}:{})};})}});});
   if(paths.length){if(paths.length>=2)groups.push({id,name,members:paths.map((_,i)=>id+'-'+i)});
    if(!parts.some(part=>part.name===paths[0]!.name))parts.push({name:paths[0]!.name,minPaths:1});}
   return start;
@@ -1880,7 +1902,7 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
  if(/pine|evergreen/i.test(prompt)){
   const forest:VectorPath[]=[];
   [[0.035,0.72,0.4],[0.095,0.74,0.33],[0.84,0.70,0.34],[0.90,0.70,0.40],[0.96,0.71,0.34]].forEach(([x,y,h],i)=>
-   forest.push(...d.pine('Staged mid / Pine forest '+(i+1),x!,y!,h!,'#22344d','#33506e')));
+   forest.push(...d.pine('Staged mid / Pine forest '+(i+1),x!+seed*0.008*(i%2?1:-1),y!,h!*(1+seed*0.05*(i%2?1:-1)),'#22344d','#33506e')));
   add(forest,'stage-forest','pine forest (mid)');
  }
  // Mid: bridge, then house cluster (plural/cluster/village), then rest.
@@ -1932,9 +1954,9 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
    fore.push(...d.reedClump('Staged foreground / Coral tuft '+(i+1),x!,y!,0.13,'#d94f52','#9e2f45',i+3,8)));
  }
  if(/reed|wild grasses|grasses/i.test(prompt)){
-  fore.push(...d.reedClump('Staged foreground / Reeds left',0.045,1.02,0.27,'#e86a5a','#b03040',3,21));
-  fore.push(...d.reedClump('Staged foreground / Reeds right',0.945,1.02,0.29,'#e86a5a','#b03040',7,23));
-  fore.push(...d.reedClump('Staged foreground / Reeds centre',0.76,1.03,0.17,'#d94f52','#9e2f45',13,12));
+  fore.push(...d.reedClump('Staged foreground / Reeds left',0.045,1.02,0.27-seed*0.02,'#e86a5a','#b03040',3+seed,21));
+  fore.push(...d.reedClump('Staged foreground / Reeds right',0.945,1.02,0.29-seed*0.025,'#e86a5a','#b03040',7+seed,23));
+  fore.push(...d.reedClump('Staged foreground / Reeds centre',0.76,1.03,0.17-seed*0.015,'#d94f52','#9e2f45',13+seed,12));
  }
  // Reflections are drawn in the water layer above, never in the
  // foreground layer: land/banks drawn later cover any ripple that
