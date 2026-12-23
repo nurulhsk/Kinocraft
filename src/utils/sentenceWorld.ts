@@ -517,9 +517,11 @@ const FOCUS: Record<WorldKind, FocusRule[]> = {
   underwater: [
     { kind: 'glowing-creatures', rx: /\b(glowing|bioluminescent|glow-in-the-dark)\s+(creatures?|fish|jellyfish|animals?|life)\b|\bcreatures?\s+(that\s+)?(glow\w*|make (their|its) own light)\b/i, minT: 0, maxT: 1 },
     { kind: 'everest-underwater', rx: /\b(mount everest|everest|peak would still|dropped .* into .* (ocean|trench))\b/i, minT: 0, maxT: 0.45 },
-    { kind: 'red-light-loss', rx: /\b(red light|bleed green|cut your hand|sunlight (almost )?(disappears|fades|is gone)|light (almost )?(disappears|fades|faded))\b/i, minT: 0, maxT: 0.7 },
+    { kind: 'sunlight-gone', rx: /\b(sunlight (is )?(gone|disappears|never reaches)|no sunlight|pitch black|total darkness)\b/i, minT: 0.3, maxT: 1 },
+    { kind: 'red-light-loss', rx: /\b(red light|light (almost )?(disappears|fades|faded))\b/i, minT: 0, maxT: 0.7 },
+    { kind: 'bleed-green', rx: /\b(bleed green|cut your hand|blood (looks|appears) green)\b/i, minT: 0, maxT: 0.7 },
     { kind: 'diver-depth', rx: /\b(deepest dive|tank on (their|his|her) back|human has (ever )?made)\b/i, minT: 0.1, maxT: 0.7 },
-    { kind: 'bioluminescence', rx: /\b(make its own light|own light|bioluminescen\w*|sunlight is gone)\b/i, minT: 0.35, maxT: 1 },
+    { kind: 'bioluminescence', rx: /\b(make its own light|own light|bioluminescen\w*)\b/i, minT: 0.35, maxT: 1 },
     { kind: 'titanic-wreck', rx: /\b(titanic|shipwreck)\b/i, minT: 0.4, maxT: 1 },
     { kind: 'snailfish', rx: /\b(snailfish|deepest fish)\b/i, minT: 0.35, maxT: 1 },
     { kind: 'abyss-pressure', rx: /\b(abyss|soda can|crush\w*|pressure could|almost freezing)\b/i, minT: 0.55, maxT: 1 },
@@ -860,7 +862,7 @@ const PALETTES: Record<WorldKind, [Palette, Palette, Palette]> = {
   underwater: [
     { bg: '#7fd4e8', far: '#3d9dbd', mid: '#1f7d9e', near: '#14586f', accent: '#ffb454', glow: '#fff3b0' },
     { bg: '#14586f', far: '#0e4257', mid: '#0a3247', near: '#06222f', accent: '#ff9d5c', glow: '#ffe9a8' },
-    { bg: '#0d4a6b', far: '#0a3d5c', mid: '#145a7d', near: '#1d6d92', accent: '#ffd968', glow: '#a8f0ff' },
+    { bg: '#0a2e42', far: '#082638', mid: '#0e3a52', near: '#12455f', accent: '#ffd968', glow: '#a8f0ff' },
   ],
   space: [
     { bg: '#1b2a52', far: '#2c4478', mid: '#16264a', near: '#0d1834', accent: '#ffb454', glow: '#fff3b0' },
@@ -1180,6 +1182,25 @@ function drawFocus(d: D, kind: string, cx: number, cy: number, s: number, pal: P
           [[cx + u(o), cy + v(oy)], [cx + u(o + 0.05), cy + v(oy - 0.03)],
            [cx + u(o + 0.1), cy + v(oy)], [cx + u(o + 0.05), cy + v(oy + 0.03)]], '#e8c46a'),
       ])];
+    case 'sunlight-gone': return [
+      // No sun, no shafts: the last faint blue disc far above dies,
+      // darkness closes in. Muted test: light is gone.
+      ...fade([d.ellipse('Focus sunlight gone last light disc', cx, cy - v(0.52), 0.16 * s, 0.05 * s, '#7fb8cc')], 0.35),
+      ...fade([d.poly('Focus sunlight gone dying ray', [[cx - u(0.1), cy - v(0.5)], [cx + u(0.1), cy - v(0.5)], [cx + u(0.03), cy - v(0.18)], [cx - u(0.03), cy - v(0.18)]], '#7fb8cc')], 0.12),
+      d.poly('Focus sunlight gone darkness left', [[cx - u(0.62), cy - v(0.55)], [cx - u(0.12), cy - v(0.3)], [cx - u(0.2), cy + v(0.55)], [cx - u(0.62), cy + v(0.55)]], mix(pal.bg, '#000000', 0.55)),
+      d.poly('Focus sunlight gone darkness right', [[cx + u(0.62), cy - v(0.55)], [cx + u(0.12), cy - v(0.3)], [cx + u(0.2), cy + v(0.55)], [cx + u(0.62), cy + v(0.55)]], mix(pal.bg, '#000000', 0.55)),
+      ...[[-0.3, 0.1], [0.28, 0.22], [-0.12, 0.34], [0.4, -0.05]].map(([o, oy], i) =>
+        fade([d.ellipse(`Focus sunlight gone dark mote ${i}`, cx + u(o), cy + v(oy), 0.012 * s, 0.012 * s, '#c8d4dc')], 0.3)).flat()];
+    case 'bleed-green': return [
+      // A hand in blue-green water, droplets leaving the cut reading
+      // green because red light is gone — not red blood.
+      d.blob('Focus bleed green hand palm', [[cx - u(0.3), cy + v(0.18)], [cx - u(0.28), cy - v(0.05)], [cx - u(0.08), cy - v(0.14)], [cx + u(0.12), cy - v(0.1)], [cx + u(0.16), cy + v(0.1)], [cx + u(0.02), cy + v(0.24)], [cx - u(0.18), cy + v(0.26)]], '#c98a64'),
+      ...[[-0.22, -0.3], [-0.08, -0.36], [0.06, -0.34], [0.18, -0.26]].map(([o, oy], i) =>
+        d.line(`Focus bleed green finger ${i}`, [[cx + u(o * 0.7), cy - v(0.1)], [cx + u(o), cy + v(oy)]], '#c98a64', 0.055 * s)),
+      d.line('Focus bleed green cut', [[cx - u(0.12), cy + v(0.02)], [cx + u(0.08), cy - v(0.04)]], '#2e7d5b', 0.02 * s),
+      ...[[0.16, 0.08, 0.035], [0.26, 0.2, 0.028], [0.34, 0.34, 0.022], [0.08, 0.24, 0.02]].map(([o, oy, r], i) =>
+        d.ellipse(`Focus bleed green droplet ${i}`, cx + u(o), cy + v(oy), r * s, r * 1.3 * s, '#3fae7a')),
+      ...fade([d.ellipse('Focus bleed green water tint', cx + u(0.3), cy + v(0.28), 0.22 * s, 0.12 * s, '#3fae7a')], 0.18)];
     case 'red-light-loss': {
       // Staged so it reads muted: sun + surface at top, coloured light
       // shafts entering the water — red dies shallow, orange deeper,
@@ -1312,9 +1333,23 @@ function drawFocus(d: D, kind: string, cx: number, cy: number, s: number, pal: P
       ];
     }
     case 'abyss-pressure': return [
-      d.poly('Focus crushed soda can',[[cx-u(0.12),cy-v(0.26)],[cx+u(0.14),cy-v(0.22)],[cx+u(0.05),cy-v(0.08)],[cx+u(0.15),cy+v(0.05)],[cx+u(0.06),cy+v(0.16)],[cx+u(0.12),cy+v(0.27)],[cx-u(0.1),cy+v(0.27)],[cx-u(0.05),cy+v(0.12)],[cx-u(0.15),cy+v(0.0)],[cx-u(0.06),cy-v(0.12)]],'#ff8a66'),
-      d.line('Focus crushed can white stripe',[[cx-u(0.08),cy-v(0.1)],[cx+u(0.09),cy-v(0.06)]],'#ffffff',0.04*s),
-      ...[0,1,2,3].map(i=>d.poly(`Focus abyss pressure band ${i}`,[[cx+u([-0.44,0.44,0,0][i]),cy+v([0,0,-0.44,0.44][i])],[cx+u([-0.26,0.26,-0.07,0.07][i]),cy+v([-0.07,0.07,-0.26,0.26][i])],[cx+u([-0.26,0.26,0.07,-0.07][i]),cy+v([0.07,-0.07,-0.26,0.26][i])]],'#ffd23f'))];
+      // Crushed soda can, readable: crumpled aluminium body with top
+      // rim and label bands, pressure arrows pressing in from all
+      // sides, ice crystals for near-freezing water.
+      ...[[-0.46,0,1,0],[0.46,0,-1,0],[0,-0.46,0,1],[0,0.46,0,-1]].map(([o,oy,dx,dy],i)=>
+        d.poly(`Focus abyss pressure arrow ${i}`,[
+          [cx+u(o-dy*0.05),cy+v(oy-dx*0.05)],[cx+u(o+dx*0.16-dy*0.05),cy+v(oy+dy*0.16-dx*0.05)],
+          [cx+u(o+dx*0.16-dy*0.11),cy+v(oy+dy*0.16-dx*0.11)],[cx+u(o+dx*0.3),cy+v(oy+dy*0.3)],
+          [cx+u(o+dx*0.16+dy*0.11),cy+v(oy+dy*0.16+dx*0.11)],[cx+u(o+dx*0.16+dy*0.05),cy+v(oy+dy*0.16+dx*0.05)],
+          [cx+u(o+dy*0.05),cy+v(oy+dx*0.05)]],'#ffd23f')),
+      d.poly('Focus crushed soda can',[[cx-u(0.14),cy-v(0.3)],[cx+u(0.16),cy-v(0.26)],[cx+u(0.06),cy-v(0.1)],[cx+u(0.17),cy+v(0.04)],[cx+u(0.07),cy+v(0.17)],[cx+u(0.14),cy+v(0.3)],[cx-u(0.12),cy+v(0.3)],[cx-u(0.06),cy+v(0.13)],[cx-u(0.17),cy+v(0.0)],[cx-u(0.07),cy-v(0.14)]],'#d84f35'),
+      d.ellipse('Focus crushed can top rim',cx+u(0.01),cy-v(0.28),0.15*s,0.035*s,'#cfd6da'),
+      d.line('Focus crushed can white stripe',[[cx-u(0.1),cy-v(0.12)],[cx+u(0.1),cy-v(0.07)]],'#ffffff',0.045*s),
+      d.line('Focus crushed can label stripe',[[cx-u(0.08),cy+v(0.14)],[cx+u(0.09),cy+v(0.18)]],'#ffffff',0.035*s),
+      d.line('Focus crushed can crease',[[cx-u(0.05),cy-v(0.2)],[cx+u(0.04),cy],[cx-u(0.03),cy+v(0.22)]],'#8c2f1f',0.014*s),
+      ...[[-0.36,-0.34],[0.38,-0.3],[-0.4,0.36],[0.36,0.38]].flatMap(([o,oy],i)=>[
+        d.line(`Focus abyss ice crystal ${i}`,[[cx+u(o-0.05),cy+v(oy)],[cx+u(o+0.05),cy+v(oy)]],'#bfe8f5',0.012*s),
+        d.line(`Focus abyss ice crystal cross ${i}`,[[cx+u(o),cy+v(oy-0.05)],[cx+u(o),cy+v(oy+0.05)]],'#bfe8f5',0.012*s)])];
     case 'snailfish': return [
       d.poly('Focus snailfish tail fin', [[cx - u(0.18), cy - v(0.02)], [cx - u(0.48), cy - v(0.13)],
         [cx - u(0.52), cy], [cx - u(0.48), cy + v(0.13)], [cx - u(0.18), cy + v(0.05)]],
@@ -1343,10 +1378,10 @@ function drawFocus(d: D, kind: string, cx: number, cy: number, s: number, pal: P
     case 'challenger-deep': return [
       // Two rock trench walls with strata, V opening between them, and a
       // yellow submersible with its light on at the very bottom.
-      d.poly('Focus Challenger Deep trench wall left', [[cx - u(0.46), cy - v(0.44)], [cx - u(0.22), cy - v(0.44)], [cx - u(0.14), cy + v(0.28)], [cx - u(0.2), cy + v(0.44)], [cx - u(0.56), cy + v(0.44)]], '#e09a5c'),
-      d.poly('Focus Challenger Deep trench wall right', [[cx + u(0.46), cy - v(0.44)], [cx + u(0.22), cy - v(0.44)], [cx + u(0.14), cy + v(0.28)], [cx + u(0.2), cy + v(0.44)], [cx + u(0.56), cy + v(0.44)]], '#e09a5c'),
-      d.poly('Focus Challenger Deep wall facet left', [[cx - u(0.46), cy - v(0.44)], [cx - u(0.34), cy - v(0.44)], [cx - u(0.25), cy + v(0.08)], [cx - u(0.3), cy + v(0.44)], [cx - u(0.56), cy + v(0.44)]], '#ffb454'),
-      d.poly('Focus Challenger Deep wall facet right', [[cx + u(0.46), cy - v(0.44)], [cx + u(0.34), cy - v(0.44)], [cx + u(0.25), cy + v(0.08)], [cx + u(0.3), cy + v(0.44)], [cx + u(0.56), cy + v(0.44)]], '#ffb454'),
+      d.poly('Focus Challenger Deep trench wall left', [[cx - u(0.46), cy - v(0.44)], [cx - u(0.22), cy - v(0.44)], [cx - u(0.14), cy + v(0.28)], [cx - u(0.2), cy + v(0.44)], [cx - u(0.56), cy + v(0.44)]], '#5d4a38'),
+      d.poly('Focus Challenger Deep trench wall right', [[cx + u(0.46), cy - v(0.44)], [cx + u(0.22), cy - v(0.44)], [cx + u(0.14), cy + v(0.28)], [cx + u(0.2), cy + v(0.44)], [cx + u(0.56), cy + v(0.44)]], '#5d4a38'),
+      d.poly('Focus Challenger Deep wall facet left', [[cx - u(0.46), cy - v(0.44)], [cx - u(0.34), cy - v(0.44)], [cx - u(0.25), cy + v(0.08)], [cx - u(0.3), cy + v(0.44)], [cx - u(0.56), cy + v(0.44)]], '#7a6248'),
+      d.poly('Focus Challenger Deep wall facet right', [[cx + u(0.46), cy - v(0.44)], [cx + u(0.34), cy - v(0.44)], [cx + u(0.25), cy + v(0.08)], [cx + u(0.3), cy + v(0.44)], [cx + u(0.56), cy + v(0.44)]], '#7a6248'),
       ...[-0.2, 0.02, 0.24].flatMap((oy, i) => [
         d.line(`Focus Challenger Deep strata left ${i}`, [[cx - u(0.5), cy + v(oy)], [cx - u(0.21 - oy * 0.1), cy + v(oy + 0.03)]], '#fff3d8', 0.02 * s),
         d.line(`Focus Challenger Deep strata right ${i}`, [[cx + u(0.5), cy + v(oy)], [cx + u(0.21 - oy * 0.1), cy + v(oy + 0.03)]], '#fff3d8', 0.02 * s)]),
@@ -1867,7 +1902,7 @@ function modifierOverlay(d: D, world: WorldKind, state: WorldSceneState, pal: Pa
   return out;
 }
 
-const FOCUS_Y: Record<string, number> = { 'everest-underwater':0.5,'titanic-wreck':0.52,'snailfish':0.46,'challenger-deep':0.5,'mars-map':0.5,'abyss-pressure':0.5,'bioluminescence':0.46,'glowing-creatures':0.46,'red-light-loss':0.5,'jumbo-weight':0.5,'diver-depth':0.5,
+const FOCUS_Y: Record<string, number> = { 'everest-underwater':0.5,'titanic-wreck':0.52,'snailfish':0.46,'challenger-deep':0.5,'mars-map':0.5,'abyss-pressure':0.5,'bioluminescence':0.46,'glowing-creatures':0.46,'red-light-loss':0.5,'sunlight-gone':0.5,'bleed-green':0.5,'jumbo-weight':0.5,'diver-depth':0.5,
   coral: 0.74, kelp: 0.62, vent: 0.68, camp: 0.68, glacier: 0.66, flag: 0.4,
   waterfall: 0.52, oasis: 0.66, mirage: 0.68, cactus: 0.66, canyon: 0.54,
   crystal: 0.64, 'underground-lake': 0.72, stalactites: 0.5, 'cloud-sea': 0.72,
@@ -1897,8 +1932,11 @@ export function worldComposition(
   const d = new D(landscape);
   const pal = paletteAt(world, state.t);
   const { back, far, mid } = scenery(d, world, state, pal);
-  const scale = (landscape ? 1 : 0.84) * state.subject.scale;
-  const subjectPaths = drawSubject(d, state.subject.kind, state.subject.x, state.subject.y, scale, pal);
+  const focusOwnsScene = !!state.focus && state.focus !== 'diver-depth';
+  const scale = (landscape ? 1 : 0.84) * state.subject.scale * (focusOwnsScene ? 0.52 : 1);
+  const subjectPaths = drawSubject(d, state.subject.kind,
+    focusOwnsScene ? Math.min(state.subject.x, 0.2) : state.subject.x,
+    focusOwnsScene ? Math.max(state.subject.y, 0.72) : state.subject.y, scale, pal);
   const focusPos: [number, number] | null = state.focus
     ? [state.subject.x < 0.55 ? 0.74 : 0.26, FOCUS_Y[state.focus] ?? 0.44]
     : null;

@@ -281,7 +281,7 @@ export function applyNeedBasedEngines(
     let maxSync = 0;
     visible.forEach((el, vi) => {
       const role = roleOf(el, vi, visible.length);
-      const isManual = manual.has(el.id) && Object.values(el.motionTracks ?? {}).some(k => (k?.length ?? 0) > 0);
+      const isManual = Object.values(el.motionTracks ?? {}).some(k => (k?.length ?? 0) > 0) || /\/ part /.test(el.label) || Boolean(el.loopAnimation);
       if (el.locked) return;
       if (isManual) {
         // Part/layer motion set at composition is real MotionForge
@@ -420,13 +420,14 @@ export function applyNeedBasedEngines(
      * sentence — a figure, a contrast, or a question keyword. */
     const modelEmphasis = model?.caption && inCaption(model.caption.emphasis)
       ? model.caption.emphasis : undefined;
-    const emphasisEarned = Boolean(modelEmphasis) || Boolean(figure) || intention === 'contrast' || intention === 'question';
+    const literalFigure = caption.match(/\d[\d,]*\s*(?:meters|metres|km|%|percent|jets?|hours?)?/i)?.[0];
+    const emphasisEarned = Boolean(modelEmphasis) || Boolean(figure) || Boolean(literalFigure) || intention === 'contrast' || intention === 'question';
     if (scene.captionHighlightedWords?.length) {
       selected.push({ engine: 'caption-studio', reason: 'emphasis already set' });
     } else if (scene.captionHighlightedWords!==undefined) {
       notNeeded.push({engine:'caption-studio',reason:'explicit no-emphasis selection preserved'});
     } else if (emphasisEarned && (modelEmphasis || keyword)) {
-      const target = (modelEmphasis ?? keyword).toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+      const target = (modelEmphasis ?? literalFigure?.split(/\s/)[0] ?? keyword).toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
       const at = words.findIndex(w =>
         w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '') === target);
       if (at >= 0) {

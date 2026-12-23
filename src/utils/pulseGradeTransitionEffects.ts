@@ -248,6 +248,12 @@ export function applyGradeTransitionEffects(
   const n = scenes.length;
   const sigs = scenes.map((scene, i) =>
     signals(captions[i] ?? scene.caption, direction?.[i]));
+  // Whole-script continuity: a caption without a world/depth word
+  // ("At 30 meters...") is still in the previous scene's world.
+  for (let i = 1; i < sigs.length; i++) {
+    if (!sigs[i].world) sigs[i].world = sigs[i - 1].world;
+    if (sigs[i].deep === null) sigs[i].deep = sigs[i - 1].deep;
+  }
 
   /* ---- grade: subtle targets, continuity-smoothed ---- */
   const targets: (GradeTarget | null)[] = scenes.map((scene, i) => {

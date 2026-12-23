@@ -98,3 +98,20 @@ test('other worlds instantly read: space + village not hijacked to sea', () => {
   const v = sentenceIllustrationElements(village[0], 0, 'v', 0, '16:9', { captions: village, index: 0 });
   assert.ok(!/underwater|ocean/.test(v.family), v.family);
 });
+
+test('caption-scene matching: sunlight gone has no sun, bleed green is green, abyss readable', () => {
+  const a = analyzeWorld(SEA23);
+  const focus = a.scenes.map(s => s.focus);
+  assert.equal(focus[4], 'red-light-loss');
+  assert.equal(focus[5], 'bleed-green');
+  assert.equal(focus[8], 'sunlight-gone');
+  const names = (i: number) => worldComposition(SEA23[i], i, true, SEA23)
+    .composition.layers.flatMap(l => l.paths.map(p => p.name)).join(' ');
+  assert.doesNotMatch(names(8), /sun disc|light shaft/i);
+  assert.match(names(8), /sunlight gone darkness/);
+  assert.match(names(5), /bleed green droplet/);
+  assert.match(names(13), /crushed soda can/);
+  assert.match(names(13), /pressure arrow/);
+  assert.match(names(22), /Mars red planet/);
+  assert.match(names(22), /ocean floor/);
+});

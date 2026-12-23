@@ -43,6 +43,17 @@ export function chooseRenderer(
   if (/\b(chart|graph|benchmark|statistics)\b/i.test(caption) && rows.length >= 1) {
     return { kind: 'd3-data', reason: 'narrated chart/statistics — D3 data viz', source: 'rules' };
   }
+  // Illustrated comparison (maps of Mars vs ocean floor) must keep
+  // both sides visible; a lone 3D sphere loses the comparison.
+  if (/\b(better maps?|maps? of .+ than|compared (to|with)|versus|vs\.?)\b/i.test(caption)) {
+    return { kind: 'vector', reason: 'illustrated comparison keeps both sides', source: 'rules' };
+  }
+  // Depth stated in metres is literal data: D3 depth gauge inset
+  // beside the illustration (earned, not forced on story scenes).
+  const depth = caption.match(/\b([\d,]+)\s*(meters|metres)\b/i);
+  if (depth && Number(depth[1].replace(/,/g, '')) >= 30) {
+    return { kind: 'd3-data', reason: 'stated depth — D3 depth gauge', source: 'rules' };
+  }
   if (THREE_STRONG.test(caption)) {
     return { kind: 'three3d', reason: 'depth/rotation meaning — Three.js 3D', source: 'rules' };
   }

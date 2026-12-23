@@ -282,7 +282,8 @@ test('renderer attaches for data and 3D scenes even with a compiled illustration
   const { scenes } = applyPulseEngineDecisions(input, captions, '16:9');
   const d3 = scenes[0].elements.find(e => !e.hidden && e.label.startsWith('D3 data /'));
   assert.ok(d3, 'D3 data renderer attached');
-  assert.equal(scenes[0].elements.find(e => e.id === 'rend-1-art')?.hidden, true, 'replaced illustration hidden, not deleted');
+  assert.notEqual(scenes[0].elements.find(e => e.id === 'rend-1-art')?.hidden, true, 'illustration stays visible; renderer is inset (owner 2026-12-23)');
+  assert.ok(d3.width < 100, 'renderer inset panel, not full-frame replacement');
   const three = scenes[1].elements.find(e => !e.hidden && e.label.startsWith('Three.js 3D /'));
   assert.ok(three, 'Three.js renderer attached despite existing illustration');
   assert.ok(!scenes[2].elements.some(e => /^(Three\.js 3D|D3 data) \//.test(e.label)),

@@ -351,7 +351,7 @@ export function computeElementAnimationState(
         scale *= 1 + wave * 0.022;
         break;
       case 'bob':
-        translateY += Math.abs(Math.sin(t * Math.PI * 1.6)) * -4.5;
+        translateY += ((1 - Math.cos(t * Math.PI * 3.2)) / 2) * -4.5; // smooth bob, no velocity cusp
         break;
       case 'sway':
         rotationDelta += wave * 1.6;

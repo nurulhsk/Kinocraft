@@ -881,7 +881,7 @@ export function applyPulseEngineDecisions(
   // incorrect model vector/null choice.
   const rendererFor=(i:number)=>{
     const caption=allCaptions[i]??out[i].caption,rule=chooseRenderer(caption);
-    if(rule.kind==='d3-data'&&literalDataRows(caption).length>=2)return rule;
+    if(rule.kind==='d3-data'&&(literalDataRows(caption).length>=2||/depth gauge/.test(rule.reason)))return rule;
     return chooseRenderer(caption,effectiveDirection?.[i]);
   };
   const explicitTitle=(i:number):string|undefined=>{
@@ -905,9 +905,12 @@ export function applyPulseEngineDecisions(
       (literalDataRows(caption).length>0||/\b(?:versus|vs\.?|not equal|compared)\b/i.test(caption));
   };
   const visualRequirements:PulseVisualRequirement[]=out.map(s=>({sceneId:s.id,kind:'visual',aspectRatio}));
+  // Renderer (D3/Three) joins as inset panel; it must not suppress
+  // the caption-matched illustration (owner 2026-12-23).
   const generatedNonVector=(i:number)=>approvedRoutes[i].size>0||
-    Boolean(options.generatedInput&&(explicitTitle(i)||explicitDesignedTech(i)||rendererFor(i).kind==='d3-data'||rendererFor(i).kind==='three3d'||
-      plan.decisions[i]?.mode==='data-visual'));
+    Boolean(options.generatedInput&&(explicitTitle(i)||explicitDesignedTech(i)||
+      ((rendererFor(i).kind==='d3-data'||rendererFor(i).kind==='three3d')&&!/depth gauge/.test(rendererFor(i).reason))||
+      (plan.decisions[i]?.mode==='data-visual'&&!/depth gauge/.test(rendererFor(i).reason))));
   // Intentional title design is actual native typography + authored visual
   // treatment. A raw full-caption heading is deliberately not a fallback.
   const designedTitle=(scene:Scene,i:number,title:string,structuredTech=false):boolean=>{
@@ -1047,7 +1050,15 @@ export function applyPulseEngineDecisions(
         && !generatedFullBleed(e) && !e.label.startsWith('Effects /'));
       if (!userVisual) {
         try {
-          const rows = literalDataRows(captions?.[segmentIndex] ?? scene.caption);
+          const captionForRows = captions?.[segmentIndex] ?? scene.caption;
+          const depthMatch = captionForRows.match(/\b([\d,]+)\s*(meters|metres)\b/i);
+          const rows = literalDataRows(captionForRows).length
+            ? literalDataRows(captionForRows)
+            : depthMatch
+              ? [{ label: 'surface', value: 0, displayValue: '0 m' },
+                 { label: 'depth', value: Number(depthMatch[1].replace(/,/g, '')),
+                   displayValue: `${depthMatch[1]} m` }]
+              : [];
           // Subject-aware Three.js geometry / literal D3 data, in the
           // scene's own palette — never a generic cube or forced
           // dark template whatever the script says.
@@ -1069,16 +1080,23 @@ export function applyPulseEngineDecisions(
               subject: `${effectiveDirection?.[segmentIndex]?.subject ?? ''} ${captions?.[segmentIndex] ?? scene.caption}`,
             })
             : rows.length >= 1
-              ? buildVaultGraphic('bar', '', rows, { background: sceneBg, ink, accent, aspectRatio })
+              ? buildVaultGraphic('bar', depthMatch ? `${depthMatch[1]} m` : '', rows,
+                { background: sceneBg, ink, accent, aspectRatio: '9:16' })
               : null;
           if (svg) {
-            for (const e of scene.elements) {
-              if (!e.hidden && !e.locked && generatedFullBleed(e)) e.hidden = true;
-            }
+            // Renderer joins the scene, it does not replace the
+            // caption-matched illustration (owner 2026-12-23: Mars
+            // comparison vanished under a lone 3D sphere). With a
+            // generated illustration present it sits as an inset
+            // panel; alone it takes the frame.
+            const hasIllustration = scene.elements.some(e => !e.hidden && generatedFullBleed(e));
+            const inset = hasIllustration || !!options.generatedInput;
             scene.elements.push({
               id: uniqueId(scene, `${scene.id}-pulse-renderer-${segmentIndex}`),
               type: 'image', label: renderer.kind === 'three3d' ? 'Three.js 3D / depth scene' : 'D3 data / narrated figures',
-              x: 0, y: 0, width: 100, height: 100, color: '#ffffff', fontSize: 30,
+              x: inset ? 64 : 0, y: inset ? 6 : 0,
+              width: inset ? 33 : 100, height: inset ? 62 : 100,
+              color: '#ffffff', fontSize: 30,
               opacity: 1, animation: 'zoom-in', easing: 'ease-out', animDuration: 0.9, delay: 0,
               // Living renderer layer in preview, not a static card:
               // slow push + drift, individual phase by scene index.
@@ -1086,15 +1104,18 @@ export function applyPulseEngineDecisions(
               motionTracks: {
                 scale: [{ at: 0, value: 1.01, easing: 'smooth' as const },
                   { at: 1, value: 1.05, easing: 'smooth' as const }],
-                x: [{ at: 0, value: segmentIndex % 2 ? 0.4 : -0.4, easing: 'smooth' as const },
-                  { at: 1, value: segmentIndex % 2 ? -0.4 : 0.4, easing: 'smooth' as const }],
+                // x track is absolute position %, not an offset.
+                x: [{ at: 0, value: (inset ? 64 : 0) + (segmentIndex % 2 ? 0.4 : -0.4), easing: 'smooth' as const },
+                  { at: 1, value: (inset ? 64 : 0) + (segmentIndex % 2 ? -0.4 : 0.4), easing: 'smooth' as const }],
               },
               imageUrl: `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`,
               diagram: true,
-              fullBleed: true, zIndex: maxZ(scene) + 1,
+              fullBleed: !inset, zIndex: maxZ(scene) + 1,
             });
             applied.push(`scene ${segmentIndex + 1} (${scene.id}): renderer ${renderer.kind} (${renderer.source}: ${renderer.reason})`);
-            return;
+            if (hasIllustration || !/depth gauge/.test(renderer.reason)) return;
+            // Depth gauge only: fall through so the caption-matched
+            // illustration is drawn under the renderer inset.
           }
         } catch { /* fall through to vector illustration */ }
       }
@@ -1102,7 +1123,7 @@ export function applyPulseEngineDecisions(
     if(options.generatedInput){
       const title=explicitTitle(segmentIndex);
       if(title&&designedTitle(scene,segmentIndex,title))return;
-      if(hasMeaningfulPulseVisual(scene,aspectRatio))return;
+      if(hasMeaningfulPulseVisual(scene,aspectRatio)&&scene.elements.some(e=>!e.hidden&&e.fullBleed&&!/^(Three\.js 3D|D3 data) \//.test(e.label)))return;
       if(explicitDesignedTech(segmentIndex)&&designedTitle(scene,segmentIndex,scene.caption,true))return;
       const prefix=scene.id+`-pulse-vf-${segmentIndex}`,original=options.originalScenes?.[segmentIndex];
       const failedDraft=scene.elements.some(e=>e.id.startsWith(prefix)&&!original?.elements.some(p=>p.id===e.id));

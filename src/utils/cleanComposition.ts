@@ -590,7 +590,7 @@ function placeEnvironment(
       && (depthMetres === null || depthMetres >= 200);
     // Light falls from above and dies with depth: broad soft shafts
     // only in the lit zone, never in the abyss.
-    if (!deep || (depthMetres !== null && depthMetres < 1200)) {
+    if (!deep || (depthMetres !== null && depthMetres < 600)) {
       for (let i = 0; i < 3; i++) {
         const x = 0.16 + i * 0.3 + shift;
         back.push(...fade([d.poly(`Place light shaft ${i}`,
