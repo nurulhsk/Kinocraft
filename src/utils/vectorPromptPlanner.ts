@@ -1730,6 +1730,9 @@ export function critiqueVectorScene(graphic:{paths:VectorPath[]}):{score:number;
  if(chimneys.some(c=>!roofs.some(r=>overlaps(c,r)))){score-=20;issues.push('chimney floating off roof');}
  const river=bbox(/river plane/i)[0],piers=bbox(/pier \/ (left|right)$/i);
  if(river&&piers.some(p=>p.y1<river.y0+8)){score-=20;issues.push('bridge pier not reaching water');}
+ if(sun&&Math.min(...sun.nodes.map(n=>n.y))<185){score-=20;issues.push('sun clipped by frame top');}
+ const roofSizes=roofs.map(r=>Math.round(r.x1-r.x0));
+ if(roofSizes.length>1&&new Set(roofSizes).size===1){score-=10;issues.push('cluster instances identical size');}
  const top=graphic.paths.filter(p=>p.nodes.some(n=>n.y<330)).length;
  if(top<4){score-=15;issues.push('sky empty');}
  return {score,issues};
@@ -1780,8 +1783,8 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
    if(entry.subject==='bridge')
     return /railing/i.test(path.name)?flat('#d8e2e2'):flat('#22344d');
    if(entry.subject==='house'){
-    if(/roof/i.test(path.name)&&/crimson|red/i.test(prompt))return flat(/shade|tiles/i.test(path.name)?'#8e2434':'#b03040');
-    if(/wall|plinth/i.test(path.name)&&/slate/i.test(prompt))return flat(/plinth/i.test(path.name)?'#35465c':'#46586e');
+    if(/roof/i.test(path.name)&&/crimson|red/i.test(prompt))return flat(/shade|tiles/i.test(path.name)?['#8e2434','#7d1f30','#9c2a3a'][tone]!:['#b03040','#a62b3c','#ba3a48'][tone]!);
+    if(/wall|plinth/i.test(path.name)&&/slate/i.test(prompt))return flat(/plinth/i.test(path.name)?'#35465c':['#46586e','#3e5064','#52667a'][tone]!);
     if(/knob/i.test(path.name))return flat('#e8bd62');
     if(/(window|door).*glass|door \/ window/i.test(path.name)&&/golden|amber|glowing/i.test(prompt))return flat('#f7c948');
     if(/window|door/i.test(path.name))return flat('#2c3a4e');
@@ -1790,7 +1793,8 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
    }
    return path;
   });
- const placeSubject=(entry:StagedSubject,slotIn:Slot,id:string,label:string,tone=0)=>{
+ const placeSubject=(entry:StagedSubject,slotIn0:Slot,id:string,label:string,tone=0)=>{
+  const slotIn:Slot=entry.subject==='sun'?{left:slotIn0.left+18,top:slotIn0.top+28,right:slotIn0.right-18,bottom:slotIn0.bottom-10}:slotIn0; // celestial margin: never clipped by frame
   const planned=plan?.subjects.find(v=>v.subject===entry.subject);
   // Model plan shifts/scales the engine slot; cluster instances keep
   // their relative offsets instead of stacking on one planned centre.
@@ -1810,7 +1814,13 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
     &&!(entry.subject==='house'&&/smoke|garden path|stepping stone/i.test(name))
     &&!(entry.subject==='mountain'&&/foothill|pine/i.test(name)),
    ['bridge','cloud'].includes(entry.subject));
-  add(recolor(entry,paths,tone),id,label.trim(),true);
+  const anchored=entry.subject==='bridge'?paths.map(path=>/pier \/ (left|right)$/i.test(path.name)
+    ?{...path,nodes:path.nodes.map(n=>n.y>Math.max(...path.nodes.map(m=>m.y))-30?{...n,y:Math.min(828,n.y+42),...(n.in?{in:[n.in[0],Math.min(828,n.in[1]+42)] as [number,number]}:{}),...(n.out?{out:[n.out[0],Math.min(828,n.out[1]+42)] as [number,number]}:{})}:n)}:path):paths;
+  add(recolor(entry,anchored,tone),id,label.trim(),true);
+  if(entry.subject==='bridge'){const feet=anchored.filter(path=>/pier \/ (left|right)$/i.test(path.name)).flatMap(path=>{
+   const xs=path.nodes.map(n=>n.x),ys=path.nodes.map(n=>n.y),cx=(Math.min(...xs)+Math.max(...xs))/2000,by=Math.max(...ys)/1000;
+   return d.reflection('Staged mid / Pier reflection',cx,Math.min(by+0.005,0.755),0.04,'#22344d',4,9).map(r=>({...r,nodes:r.nodes.map(n=>({...n,y:Math.min(828,n.y)}))}));});
+   if(feet.length)add(feet,id+'-feet','bridge pier footing (mid)',true);}
  };
  const ordered=[...staged].sort((a,b)=>a.z-b.z);
  // Sky: sun first, then cloud cluster behind the ranges.
@@ -1824,7 +1834,7 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
    ...d.cumulus('Staged sky / Cumulus main',0.72+seed*0.03,0.30-seed*0.015,1.12-seed*0.08,fill,'#f7f0dc',shade),
    ...d.cumulus('Staged sky / Cumulus front',0.86,0.37,0.5,fill,'#f7f0dc',shade),
   ];
-  add(clouds.filter(path=>!/ivory rim$|rim crescent/.test(path.name)),'stage-cloud','cloud (sky)');
+  add(clouds,'stage-cloud','cloud (sky)'); // ivory rim+crescents kept: lit edge, not flat blob
  }
  // Far: overlapping ranges when plural/silhouettes/depth, else one.
  ordered.filter(e=>e.depth==='far').forEach((e,i)=>{
@@ -1878,9 +1888,9 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
     d.poly('Staged mid / House bank facet',[[0.62,0.74],[0.74,0.67],[0.88,0.68],[0.92,0.75],[0.8,0.8],[0.66,0.79]],'#4c677a')],'stage-house-bank','house bank (mid)');
    const s=grounded?{left:540,top:420,right:960,bottom:705}:e.slot,w=s.right-s.left,h=s.bottom-s.top;
    const at=(fx:number,fy:number,fw:number,fh:number):Slot=>({left:s.left+fx*w,top:s.top+fy*h,right:s.left+(fx+fw)*w,bottom:s.top+(fy+fh)*h});
-   placeSubject(e,at(0.46,0.0,0.54,0.72),'stage-house-back','Staged mid: House cluster back ');
-   placeSubject(e,at(0.20,0.18,0.55,0.82),'stage-house-mid','Staged mid: House cluster mid ');
-   placeSubject(e,at(-0.04,0.34,0.56,0.72),'stage-house-front','Staged mid: House cluster front ');
+   placeSubject(e,at(0.46,0.0,0.54,0.72),'stage-house-back','Staged mid: House cluster back ',0);
+   placeSubject(e,at(0.20,0.18,0.55,0.82),'stage-house-mid','Staged mid: House cluster mid ',1);
+   placeSubject(e,at(-0.04,0.34,0.56,0.72),'stage-house-front','Staged mid: House cluster front ',2);
   }else placeSubject(e,e.slot,'stage-mid-'+i,'Staged mid: ');
  });
  ordered.filter(e=>e.depth==='foreground'&&e.subject!=='river'&&e.subject!=='wave')
