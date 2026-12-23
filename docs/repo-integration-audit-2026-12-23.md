@@ -23,6 +23,4 @@ the rest is listed below with the reason it cannot/should not go in.
 | CogVideo (Apache 2B) | optional OFF adapter slot | weights/inference | heavy GPU, minutes per clip |
 | openshorts (MIT core) | hook scoring, shorts/reframe/caption plan | cloud/ (commercial licence), Gemini/ElevenLabs calls | cloud excluded by licence; external cost |
 
-2026-12-23 late: re-added only these 16 after earlier PulseCut restore;
-no Qwen anywhere; scene building untouched, cue motion after build;
-no route/chip overlays. Duix/CogVideo slots default OFF.
+VectorForge OFF throughout. Duix/CogVideo slots default OFF.
