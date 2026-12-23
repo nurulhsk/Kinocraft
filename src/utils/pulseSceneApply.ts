@@ -23,6 +23,7 @@ import type { SceneTemplateSegmentPlan } from './sceneTemplateIntelligence';
 import { sentenceIllustrationElements } from './sentenceIllustration';
 import { localCameraMotion, localVisualHint, type LocalSceneDirection } from './localDirector';
 import { understandScript } from './scriptUnderstanding';
+import { applySimultaneousEngines, type SimultaneousSceneLog } from './pulseSimultaneous';
 
 /**
  * PulseCut scene application: the missing half of the engine contract.
@@ -51,6 +52,8 @@ export interface PulseSceneApplyResult {
   report: PulseEngineReportEntry[];
   /** Human-readable per-scene changes actually applied. */
   applied: string[];
+  /** Per-scene simultaneous engine layers (all engines at once). */
+  simultaneous: SimultaneousSceneLog[];
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
@@ -764,5 +767,13 @@ export function applyPulseEngineDecisions(
     });
   }
 
-  return { scenes: out, plan, report, applied };
+  // Simultaneous layering (owner 2026-12-23): every engine contributes
+  // its layer to every scene at once, motion differs per layer role,
+  // colour travels with emotion/arc. Runs last so it re-directs the
+  // layers all earlier sequential instructions created.
+  const simultaneous = applySimultaneousEngines(
+    out, allCaptions, effectiveDirection, preExisting, applied,
+  );
+
+  return { scenes: out, plan, report, applied, simultaneous };
 }
