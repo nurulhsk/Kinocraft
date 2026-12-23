@@ -1675,7 +1675,7 @@ export function extractStagedSubjects(prompt:string):StagedSubject[]{
 function stagedSlot(subject:Subject,depth:SceneDepth,hint:string,midIndex:number):Slot{
  const left=/left/.test(hint),right=/right/.test(hint);
  if(depth==='sky'){
-  if(subject==='sun')return left?{left:30,top:50,right:500,bottom:520}:right?{left:560,top:80,right:940,bottom:460}:{left:310,top:70,right:690,bottom:450};
+  if(subject==='sun')return left?{left:20,top:40,right:570,bottom:590}:right?{left:560,top:80,right:940,bottom:460}:{left:310,top:70,right:690,bottom:450};
   return right?{left:430,top:40,right:990,bottom:460}:left?{left:10,top:40,right:570,bottom:460}:{left:220,top:40,right:780,bottom:430};
  }
  if(depth==='far')return{left:0,top:330,right:1000,bottom:680};
@@ -1824,7 +1824,7 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
  const placeSubject=(entry:StagedSubject,slotIn0:Slot,id:string,label:string,tone=0)=>{
   // Scale adjectives in the prompt are composition instructions:
   // "enormous/huge/massive" subjects are staged larger, "small/tiny" smaller.
-  const scaleWord=/enormous|huge|massive|giant|towering/i.test(entry.clause)?1.32:/\b(small|tiny|little)\b/i.test(entry.clause)?0.72:1;
+  const scaleWord=/enormous|huge|massive|giant|towering/i.test(entry.clause)?1.55:/\b(small|tiny|little)\b/i.test(entry.clause)?0.72:1;
   const grown:Slot=scaleWord===1?slotIn0:(()=>{const cx=(slotIn0.left+slotIn0.right)/2,cy=(slotIn0.top+slotIn0.bottom)/2,
    w=(slotIn0.right-slotIn0.left)*scaleWord,h=(slotIn0.bottom-slotIn0.top)*scaleWord;
    return {left:cx-w/2,top:Math.max(24,cy-h/2),right:cx+w/2,bottom:cy+h/2};})();
@@ -1982,20 +1982,20 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
  // Visible atmosphere/framing (general, from prompt words): sunset
  // halo ring, cropped evergreen framing branches, glowing-window
  // light spill on the bank, distant birds in an open sky.
- if(/sunset|sunrise|dusk|glow/i.test(prompt)&&has('sun'))
+ if(/halo|ring around/i.test(prompt)&&has('sun'))
   tex.push({...d.ellipse('Staged sky / Sun halo ring',0.262,0.285,0.115,0.172,'none','#f9e3b8',0.012)});
  if(/branches|framing|foreground/i.test(prompt)){
   tex.push(...d.pine('Staged foreground / Framing pine top right',1.06,0.34,0.52,'#1e3049','#3d5a78'));
  }
- if(/sky|sunset|peaceful|serenity/i.test(prompt))
+ if(/birds/i.test(prompt))
   [[0.42,0.2],[0.48,0.17],[0.54,0.22]].forEach(([x,y],i)=>
    tex.push(d.taper('Staged sky / Distant bird '+(i+1),[[x!-0.02,y!],[x!-0.007,y!-0.012],[x!,y!],[x!+0.007,y!-0.012],[x!+0.02,y!]],[0.0015,0.003,0.002,0.003,0.0015],'#22344d')));
  // Big atmosphere round (general): chimney smoke curls, bridge deck
  // lamps, sun reflection column, lit stepping path to the houses.
- if(has('house'))[[0.69,0.525],[0.795,0.485]].forEach(([x,y],i)=>{
+ if(has('house')&&/smoke/i.test(prompt))[[0.69,0.525],[0.795,0.485]].forEach(([x,y],i)=>{
   tex.push(d.blob('Staged mid / Chimney smoke '+(i+1),[[x!-0.008,y!],[x!+0.012,y!-0.03],[x!+0.04,y!-0.04],[x!+0.05,y!-0.065],[x!+0.025,y!-0.075],[x!,y!-0.05]],'#e8e2d4'));
   tex.push(d.blob('Staged mid / Chimney smoke wisp '+(i+1),[[x!+0.03,y!-0.07],[x!+0.06,y!-0.085],[x!+0.08,y!-0.11],[x!+0.055,y!-0.12],[x!+0.035,y!-0.1]],'#f2ecdc'));});
- if(has('bridge'))[0.2,0.32,0.44,0.56].forEach((x,i)=>
+ if(has('bridge')&&/lamp|lantern/i.test(prompt))[0.2,0.32,0.44,0.56].forEach((x,i)=>
   tex.push(d.ellipse('Staged mid / Bridge lamp '+(i+1),x,0.565,0.008,0.012,'#f7c948')));
  if(/reflection|reflect/i.test(prompt)&&has('sun'))
   tex.push(...d.reflection('Staged foreground / Sun reflection column',0.262,0.74,0.2,'#f9e3b8',10,23));

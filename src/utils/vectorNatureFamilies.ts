@@ -603,15 +603,7 @@ export function designedHouse(
       b.x + fx * b.w, b.y + fy * b.h, fw * b.w, fh * b.h,
       Math.min(r * unit, fw * b.w / 2, fh * b.h / 2)), fill));
 
-  // Smoke first (behind chimney cap): two puffs in the cloud family,
-  // small then smaller, drifting up-right — same language as sky cloud.
-  paths.push(path('House / smoke puff large',
-    designedCloudNodes(b.x + b.w * 0.655, b.y + b.h * 0.035, b.w * 0.20, b.h * 0.085),
-    palette.light));
-  paths.push(path('House / smoke puff small',
-    designedCloudNodes(b.x + b.w * 0.755, b.y + b.h * 0.02, b.w * 0.13, b.h * 0.06, true),
-    palette.light));
-
+  // No invented smoke: only prompt-asked atmosphere is drawn.
   // Chimney breaking the right roof slope, with a cap slab wider
   // than the shaft — drawn before the roof so the slope tucks it in,
   // cap redrawn after the roof below.
@@ -621,6 +613,14 @@ export function designedHouse(
   // Wall, then a plinth band along its foot so the house sits down.
   rect('House / wall', H.wall.x0, H.wall.y0,
     H.wall.x1 - H.wall.x0, H.wall.y1 - H.wall.y0, palette.main, 0.01);
+  // 3/4 perspective: darker side wall + roof side plane so the
+  // house reads as a volume, not a flat front card.
+  paths.push(path('House / side wall', [
+    { x: p(H.wall.x1, H.wall.y0)[0], y: p(H.wall.x1, H.wall.y0)[1] },
+    { x: p(H.wall.x1 + 0.14, H.wall.y0 + 0.05)[0], y: p(H.wall.x1 + 0.14, H.wall.y0 + 0.05)[1] },
+    { x: p(H.wall.x1 + 0.14, H.wall.y1)[0], y: p(H.wall.x1 + 0.14, H.wall.y1)[1] },
+    { x: p(H.wall.x1, H.wall.y1)[0], y: p(H.wall.x1, H.wall.y1)[1] },
+  ], palette.shade));
   rect('House / plinth', H.wall.x0 - 0.012, H.wall.y1 - 0.035,
     (H.wall.x1 - H.wall.x0) + 0.024, 0.035, palette.shade, 0.008);
 
