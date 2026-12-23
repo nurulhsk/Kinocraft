@@ -34,30 +34,38 @@ export function chooseRenderer(
   const model = direction?.engines?.renderer;
   const rows = literalDataRows(caption);
   if (model && (model.kind !== 'd3-data' || rows.length > 0)) return { kind: model.kind, reason: model.reason || 'Qwen renderer decision', source: 'qwen' };
-  if (direction?.engines?.template?.layout === 'typographic') {
-    return { kind: 'typographic', reason: 'typographic layout selected', source: 'rules' };
+  // Equal engines, nothing default (owner rule 2026-12-23): every
+  // renderer is scored on what THIS scene needs; VectorForge has no
+  // default/fallback privilege. Highest need score wins; ties go to
+  // the more specific treatment (data > 3D > type > illustration)
+  // because a tie means that signal was actually present.
+  const scores: Record<RendererKind, number> = { vector: 0, three3d: 0, 'd3-data': 0, typographic: 0 };
+  const why: Record<RendererKind, string> = {
+    vector: 'concrete subject/place illustration carries the meaning',
+    three3d: 'depth/rotation meaning — Three.js 3D',
+    'd3-data': 'literal figures compared — D3 data viz',
+    typographic: 'headline/number treatment carries the scene',
+  };
+  if (/\b(better maps?|maps? of .+ than|compared (to|with)|versus|vs\.?)\b/i.test(caption)
+      && !DATA_STRONG.test(caption.replace(/compared|versus|vs\.?/gi, ''))) {
+    scores.vector += 4; // illustrated comparison keeps both sides visible
   }
-  if ((DATA_STRONG.test(caption)||/[\u0980-\u09ff\u0900-\u097f]/u.test(caption)) && rows.length >= 2) {
-    return { kind: 'd3-data', reason: 'literal figures compared — D3 data viz', source: 'rules' };
+  if (rows.length >= 2 && DATA_STRONG.test(caption)) scores['d3-data'] += 5;
+  if (/\b(chart|graph|benchmark|statistics)\b/i.test(caption) && rows.length >= 1) scores['d3-data'] += 5;
+  if (THREE_STRONG.test(caption)) scores.three3d += 4;
+  if (/\b(launch|introducing|announcing|new|price|pricing|offer|sale|discount|headline|title)\b/i.test(caption)
+      || direction?.engines?.template?.layout === 'typographic') scores.typographic += 3;
+  // Illustration need: a concrete drawable subject/place/action.
+  if (/\b(walk|walks|run|runs|swim|swims|sink|sinks|fly|flies|eat|eats|cook|cooks|play|plays|sit|sits|stand|stands|fall|falls|rise|rises|grow|grows|rain|river|ocean|sea|village|field|forest|mountain|fish|bird|goat|farmer|child|children|mother|family|boat|ship|diver|whale|tree|house|home|market|school|water|turtle|drift|drifts|animal|elephant|lion|tiger|snake|frog|monkey|horse|cow|dog|cat|duck|hen)\b/i.test(caption)) scores.vector += 3;
+  if (direction?.subject) scores.vector += 1;
+  const order: RendererKind[] = ['d3-data', 'three3d', 'typographic', 'vector'];
+  const best = order.reduce((a, b) => (scores[b] > scores[a] ? b : a), order[0]);
+  if (scores[best] === 0) {
+    // No engine signal at all: type treatment of the sentence itself
+    // is the honest carrier — never a default illustration.
+    return { kind: 'typographic', reason: 'no drawable/data/3D signal — type carries the sentence', source: 'rules' };
   }
-  if (/\b(chart|graph|benchmark|statistics)\b/i.test(caption) && rows.length >= 1) {
-    return { kind: 'd3-data', reason: 'narrated chart/statistics — D3 data viz', source: 'rules' };
-  }
-  // Illustrated comparison (maps of Mars vs ocean floor) must keep
-  // both sides visible; a lone 3D sphere loses the comparison.
-  if (/\b(better maps?|maps? of .+ than|compared (to|with)|versus|vs\.?)\b/i.test(caption)) {
-    return { kind: 'vector', reason: 'illustrated comparison keeps both sides', source: 'rules' };
-  }
-  // Depth stated in metres is literal data: D3 depth gauge inset
-  // beside the illustration (earned, not forced on story scenes).
-  const depth = caption.match(/\b([\d,]+)\s*(meters|metres)\b/i);
-  if (depth && Number(depth[1].replace(/,/g, '')) >= 30) {
-    return { kind: 'd3-data', reason: 'stated depth — D3 depth gauge', source: 'rules' };
-  }
-  if (THREE_STRONG.test(caption)) {
-    return { kind: 'three3d', reason: 'depth/rotation meaning — Three.js 3D', source: 'rules' };
-  }
-  return { kind: 'vector', reason: 'flat illustration carries the meaning', source: 'rules' };
+  return { kind: best, reason: `${why[best]} (scores v${scores.vector}/3d${scores.three3d}/d3${scores['d3-data']}/t${scores.typographic})`, source: 'rules' };
 }
 
 /** Canonical nonnegative magnitude plus the original literal display.

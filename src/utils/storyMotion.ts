@@ -786,7 +786,12 @@ export function applyStoryMotion(
       // Part sublayers keep their own oscillation tracks (owner
       // 2026-12-23: multi-layer parts movement, not whole-frame only);
       // direction tracks fill the rest.
-      motionTracks: /\/ part /.test(el.label) && el.motionTracks
+      // Layer tracks set at composition time (parallax travel, part
+      // oscillation, hero action) must SURVIVE direction — overwriting
+      // them here froze every plane (owner verdict 2026-12-23: no
+      // animation, one layer). Direction fills opacity/rotation and
+      // any axis the layer did not already animate.
+      motionTracks: el.motionTracks && Object.keys(el.motionTracks).length
         ? { ...motionTracksForLayer(direction, depth, role, {
             x: el.x, y: el.y, opacity: el.opacity, rotation: el.rotation ?? 0,
           }), ...el.motionTracks }

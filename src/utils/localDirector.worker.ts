@@ -1,5 +1,5 @@
 import {engineReviewAssistantText} from './engineLocalReviewProtocol';
-import { assertDirectorCaptions, chooseLocalDirectorBackend, directLocalBatches, LOCAL_MODEL_ID, LOCAL_MODEL_NAME, modelLoadProgressLabel, type LocalWebGpuProbe } from './localDirector';
+import { assertDirectorCaptions, chooseLocalDirectorBackend, directLocalBatches, LOCAL_DIRECTOR_BATCH_SIZE, LOCAL_MODEL_ID, LOCAL_MODEL_NAME, LOCAL_REVIEW_MAX_NEW_TOKENS, localDirectorMaxNewTokens, modelLoadProgressLabel, type LocalWebGpuProbe } from './localDirector';
 
 /**
  * Qwen3-1.7B on-device worker. Only spawned when the user
@@ -20,7 +20,7 @@ self.onmessage = async ({ data }: MessageEvent<{ captions?: string[]; cached?: b
     if(data.review){
       if(!sharedGenerator)throw Error('Local review requested without loaded director.');
       respond({progress:'Qwen reviewing actual engine parameters…'});
-      const output=await sharedGenerator([{role:'system',content:data.review.system},{role:'user',content:data.review.user}],{max_new_tokens:480,do_sample:false,temperature:0,repetition_penalty:1.05});
+      const output=await sharedGenerator([{role:'system',content:data.review.system},{role:'user',content:data.review.user}],{max_new_tokens:LOCAL_REVIEW_MAX_NEW_TOKENS,do_sample:false,temperature:0,repetition_penalty:1.05});
       respond({reviewText:engineReviewAssistantText(output)});return;
     }
     if(sharedGenerator)throw Error('Local model already initialized.');
@@ -92,11 +92,23 @@ self.onmessage = async ({ data }: MessageEvent<{ captions?: string[]; cached?: b
       actualDevice = 'wasm';
     }
     sharedGenerator=generator;
-    // ONE shared model download/load serves every engine: PulseCut
-    // direction + per-engine tuned decisions in a single run.
-    // Long scripts run in batches of 8 scenes (whole script in every
-    // prompt for story continuity) so JSON stays reliable on low-end.
+    // ONE shared model download/load serves every engine (warm cache
+    // retained across runs — weights download once). Compact rows in
+    // batches of 4 (whole script in every prompt for story
+    // continuity); partial rows are posted after every batch so a
+    // client timeout keeps the scenes already planned.
     const started = Date.now();
+    const totalBatches = Math.ceil(captions.length / LOCAL_DIRECTOR_BATCH_SIZE);
+    const batchDurationsMs: number[] = [];
+    let batchStartedAt = started;
+    const elapsedSec = () => Math.round((Date.now() - started) / 1000);
+    const etaText = (batchesDone: number) => {
+      const remaining = totalBatches - batchesDone;
+      if (remaining <= 0) return 'ETA 0s';
+      if (!batchDurationsMs.length) return 'ETA estimating…';
+      const avgMs = batchDurationsMs.reduce((a, b) => a + b, 0) / batchDurationsMs.length;
+      return `ETA ~${Math.round((avgMs * remaining) / 1000)}s`;
+    };
     const rows = await directLocalBatches(captions, async ({ system, user }, { from, to }) => {
       return generator(
         [
@@ -104,15 +116,28 @@ self.onmessage = async ({ data }: MessageEvent<{ captions?: string[]; cached?: b
           { role: 'user', content: user },
         ],
         {
-          // Per-engine decisions: ~170 tokens per scene, capped.
-          max_new_tokens: Math.min(2600, 140 + (to - from) * 340),
+          // Compact schema: ~120 output tokens per scene.
+          max_new_tokens: localDirectorMaxNewTokens(to - from),
           do_sample: false,
           temperature: 0,
           repetition_penalty: 1.05,
         },
       );
     }, (from, to) => {
-      respond({ progress: `${LOCAL_MODEL_NAME} directing scenes ${from + 1}-${to} of ${captions.length} (all engines)…`, percent: 100 });
+      batchStartedAt = Date.now();
+      const batch = Math.floor(from / LOCAL_DIRECTOR_BATCH_SIZE) + 1;
+      respond({
+        progress: `${LOCAL_MODEL_NAME} directing batch ${batch}/${totalBatches} (scenes ${from + 1}-${to} of ${captions.length}) · elapsed ${elapsedSec()}s · ${etaText(batch - 1)}`,
+        percent: Math.round((from / captions.length) * 100),
+      });
+    }, (partialRows, from, to) => {
+      batchDurationsMs.push(Date.now() - batchStartedAt);
+      const batch = Math.floor(from / LOCAL_DIRECTOR_BATCH_SIZE) + 1;
+      respond({
+        partialText: JSON.stringify(partialRows),
+        progress: `${LOCAL_MODEL_NAME} batch ${batch}/${totalBatches} done (scenes 1-${to} of ${captions.length} planned) · elapsed ${elapsedSec()}s · ${etaText(batch)}`,
+        percent: Math.round((to / captions.length) * 100),
+      });
     });
     respond({ text: JSON.stringify(rows), elapsedMs: Date.now() - started, device: actualDevice });
   } catch (error) {

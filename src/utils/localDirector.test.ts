@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildLocalDirectorPrompt, parseLocalDirection, parseLocalDirectionSalvage, mergeLocalWithRule, LOCAL_MODEL_ID, localCameraMotion, localProposition, localVisualHint, modelWeightsCached, modelLoadProgressLabel, chooseLocalDirectorBackend, directLocalBatches,
+  LOCAL_DIRECTOR_BATCH_SIZE, LOCAL_DIRECTOR_TOKENS_PER_SCENE, LOCAL_REVIEW_MAX_NEW_TOKENS, localDirectorMaxNewTokens,
 } from './localDirector';
 
 const ROW = {
@@ -125,10 +126,14 @@ test('per-engine Qwen decisions parse tuned, invalid engine becomes null only', 
   assert.equal(bad.engines?.motion, null);
   assert.equal(bad.engines?.chroma, null);
   assert.equal(bad.engines?.audio, null);
+  // The prompt no longer asks for the full engines/plan schema
+  // (timeout fix): compact keys only, a fraction of the old size.
   const { system } = buildLocalDirectorPrompt(['One.']);
-  assert.match(system, /"engines"/);
-  assert.match(system, /need-based/);
-  assert.match(system, /never random joined shapes/);
+  assert.doesNotMatch(system, /"engines"|"plan"/);
+  assert.match(system, /"motion"/);
+  assert.match(system, /"renderer"/);
+  assert.match(system, /"palette"/);
+  assert.ok(system.length < 2600, `system prompt ${system.length} chars`);
 });
 
 test('cached weights say loading from cache, not downloading', () => {
@@ -142,7 +147,7 @@ test('cached weights say loading from cache, not downloading', () => {
   assert.match(modelLoadProgressLabel(false, 40), /cache when supported/);
 });
 
-test('17 scene run asks only 8 + 8 + 1 actual rows with full script context', async () => {
+test('17 scene run asks only 4 + 4 + 4 + 4 + 1 actual rows with full script context', async () => {
   const captions = Array.from({ length: 17 }, (_, i) => `Sentence ${i + 1} about a distinct subject.`);
   const windows: number[][] = [];
   const rows = await directLocalBatches(captions, async (prompt, range) => {
@@ -156,7 +161,7 @@ test('17 scene run asks only 8 + 8 + 1 actual rows with full script context', as
     // Same chat-output shape as Transformers.js v3.7.2.
     return [{ generated_text: [{ role: 'user', content: prompt.user }, { role: 'assistant', content: JSON.stringify(batch) }] }];
   }, (from, to) => windows.push([from, to]));
-  assert.deepEqual(windows, [[0, 8], [8, 16], [16, 17]]);
+  assert.deepEqual(windows, [[0, 4], [4, 8], [8, 12], [12, 16], [16, 17]]);
   const direction = parseLocalDirection(rows, 17)!;
   assert.equal(direction.length, 17);
   assert.equal(direction[8].index, 8);
@@ -210,7 +215,7 @@ test('scene identities reject swapped, duplicated and batch-relative rows before
  assert.equal(parseLocalDirection([make(2),make(1)],2),null);
 });
 
-test('salvage keeps usable Qwen scenes, rule fills gaps; example has engines+plan', () => {
+test('salvage keeps usable Qwen scenes, rule fills gaps', () => {
   const out = parseLocalDirectionSalvage(JSON.stringify([
     { ...ROW, scene: 1 }, { scene: 2, meaning: 'x' },
     { ...ROW, scene: 3, subject: 'snailfish', setting: 'trench floor' }]), 4);
@@ -223,8 +228,121 @@ test('salvage keeps usable Qwen scenes, rule fills gaps; example has engines+pla
   const merged = mergeLocalWithRule(out, rule, ['a','b','c','d']);
   assert.equal(merged[1].subject, 'rule 2');
   assert.equal(merged[2].subject, 'snailfish');
+  // The prompt example is one compact row and parses as-is.
   const { system } = buildLocalDirectorPrompt(['One.']);
-  assert.match(system, /"engines":\{"vector"/);
-  assert.match(system, /"plan":\{"backgroundColour"/);
-  assert.match(system, /"role":"hero"/);
+  const example = system.slice(system.indexOf('Example: ') + 9);
+  const exampleRow = JSON.parse(example);
+  assert.deepEqual(Object.keys(exampleRow).sort(),
+    ['action','camera','emotion','motion','palette','relation','renderer','scene','secondary','setting','subject']);
+  assert.ok(parseLocalDirection([exampleRow], 1));
+});
+
+const COMPACT = {
+  scene: 1, subject: 'submersible', action: 'sinks', relation: 'toward',
+  secondary: 'the trench floor', setting: 'open sea surface', emotion: 'wonder',
+  camera: 'slide-down', motion: 'sink', renderer: 'vector',
+  palette: ['#062a4a', '#7dd3fc', '#e0f2fe'],
+};
+
+test('compact row fills engines/plan defaults; downstream shape unchanged', () => {
+  const out = parseLocalDirection([COMPACT], 1)![0];
+  assert.equal(out.meaning, 'submersible sinks toward the trench floor');
+  assert.equal(out.intention, 'statement');
+  assert.equal(out.style, 'flat vector illustration');
+  assert.equal(out.camera, 'slide-down');
+  assert.equal(out.engines?.vector?.draw, 'submersible sinks toward the trench floor');
+  assert.equal(out.engines?.vector?.background, 'clean');
+  assert.deepEqual(out.engines?.motion, { how: 'sink', speed: 'normal' });
+  assert.deepEqual(out.engines?.camera, { move: 'slide-down', reason: '' });
+  assert.deepEqual(out.engines?.chroma?.palette, ['#062a4a', '#7dd3fc', '#e0f2fe']);
+  assert.ok((out.engines?.chroma?.warmth ?? 0) < 0, 'blue palette reads cool');
+  assert.equal(out.engines?.template?.layout, 'illustration');
+  assert.deepEqual(out.engines?.renderer, { kind: 'vector', reason: '' });
+  // Literal-copy engines stay null: never invented without the caption.
+  for (const key of ['caption', 'type', 'evidence', 'documentary', 'asset', 'audio'] as const) {
+    assert.equal(out.engines?.[key], null, key);
+  }
+  assert.equal(out.plan?.backgroundColour, '#062a4a');
+  assert.equal(out.plan?.heroColour, '#7dd3fc');
+  assert.equal(out.plan?.layers.find(l => l.role === 'hero')?.name, 'submersible');
+  assert.equal(out.plan?.layers.find(l => l.role === 'hero')?.movement, 'bob');
+  assert.equal(out.plan?.layers.find(l => l.role === 'secondary')?.colour, '#e0f2fe');
+  assert.equal(localVisualHint(out),
+    'submersible sinks toward the trench floor in open sea surface, flat vector illustration');
+});
+
+test('compact renderer variants: typographic/data give no vector; bad fields default', () => {
+  const typo = parseLocalDirection([{ ...COMPACT, renderer: 'typographic' }], 1)![0];
+  assert.equal(typo.engines?.vector, null);
+  assert.equal(typo.engines?.template?.layout, 'typographic');
+  assert.equal(typo.engines?.renderer?.kind, 'typographic');
+  const data = parseLocalDirection([{ ...COMPACT, renderer: 'd3-data' }], 1)![0];
+  assert.equal(data.engines?.vector, null);
+  assert.equal(data.engines?.renderer?.kind, 'd3-data');
+  const three = parseLocalDirection([{ ...COMPACT, renderer: 'three3d' }], 1)![0];
+  assert.equal(three.engines?.renderer?.kind, 'three3d');
+  assert.ok(three.engines?.vector?.draw);
+  const bad = parseLocalDirection([{ ...COMPACT, renderer: 'hologram', motion: 'explode', palette: ['red'] }], 1)![0];
+  assert.equal(bad.engines?.renderer?.kind, 'vector');
+  assert.equal(bad.engines?.motion, null);
+  assert.equal(bad.engines?.chroma, null);
+  assert.equal(bad.plan, undefined);
+  // Palette also accepted as a comma string; missing setting keeps the row.
+  const { setting: _s, ...noSetting } = COMPACT;
+  const loose = parseLocalDirection([{ ...noSetting, palette: '#062a4a, #7dd3fc' }], 1)![0];
+  assert.equal(loose.setting, '');
+  assert.equal(loose.plan?.heroColour, '#7dd3fc');
+  assert.doesNotMatch(localVisualHint(loose), / in ,/);
+});
+
+test('old full schema still parses exactly; explicit engine nulls preserved', () => {
+  const row = { ...ROW, engines: { vector: null, type: { headline: 'descent', effect: 'rise' } },
+    plan: { backgroundColour: '#111111', heroColour: '#eeeeee', composition: 'c',
+      layers: [{ name: 'submersible', role: 'hero', colour: '#eeeeee', size: 'large', position: 'centre', movement: 'still' }] } };
+  const out = parseLocalDirection([row], 1)![0];
+  assert.equal(out.engines?.vector, null);
+  assert.equal(out.engines?.type?.headline, 'descent');
+  assert.equal(out.plan?.backgroundColour, '#111111');
+});
+
+test('generation budget: batch of 4, ~120 tokens/scene, review capped at 160', () => {
+  assert.equal(LOCAL_DIRECTOR_BATCH_SIZE, 4);
+  assert.equal(LOCAL_DIRECTOR_TOKENS_PER_SCENE, 120);
+  assert.equal(localDirectorMaxNewTokens(4), 520);
+  assert.ok(localDirectorMaxNewTokens(4) / 4 <= 130);
+  assert.equal(localDirectorMaxNewTokens(1), 160);
+  assert.ok(LOCAL_REVIEW_MAX_NEW_TOKENS <= 160);
+});
+
+test('partial rows post after every batch, cumulative, nulls included', async () => {
+  const captions = Array.from({ length: 9 }, (_, i) => `Sentence ${i + 1}.`);
+  const partials: unknown[][] = [];
+  const rows = await directLocalBatches(captions, async (_prompt, { from, to }) => {
+    if (from === 4) return [{ generated_text: 'not json' }]; // failed batch
+    const batch = Array.from({ length: to - from }, (_, o) => ({
+      ...COMPACT, scene: from + o + 1, subject: `subject ${from + o + 1}`,
+    }));
+    return [{ generated_text: JSON.stringify(batch) }];
+  }, () => {}, partial => partials.push([...partial]));
+  assert.deepEqual(partials.map(p => p.length), [4, 8, 9]);
+  assert.deepEqual(partials[1].slice(4), [null, null, null, null]);
+  assert.equal(rows.length, 9);
+  const salvage = parseLocalDirectionSalvage(rows, 9);
+  assert.equal(salvage.filter(Boolean).length, 5);
+  assert.equal(salvage[8]?.subject, 'subject 9');
+});
+
+test('truncated batch keeps complete prefix rows, null-fills the rest', async () => {
+  const captions = ['One.', 'Two.', 'Three.', 'Four.'];
+  const complete = [1, 2].map(scene => JSON.stringify({ ...COMPACT, scene, subject: `subject ${scene}` }));
+  const truncated = `[${complete.join(',')},{"scene":3,"subject":"cut off mid-row`;
+  const rows = await directLocalBatches(captions,
+    async () => [{ generated_text: truncated }], () => {});
+  assert.equal((rows[0] as { scene: number }).scene, 1);
+  assert.equal((rows[1] as { scene: number }).scene, 2);
+  assert.deepEqual(rows.slice(2), [null, null]);
+  // A truncated first row with the wrong scene identity salvages nothing.
+  const wrong = await directLocalBatches(['One.'],
+    async () => [{ generated_text: '[{"scene":7,"subject":"x"' }], () => {});
+  assert.deepEqual(wrong, [null]);
 });

@@ -1077,8 +1077,8 @@ export function cleanComposition(
 
   if (rel) {
     const boxes = {
-      depth: { hero: { x0: 0.08, y0: 0.34, x1: 0.86, y1: 0.92 }, sec: { x0: 0.6, y0: 0.04, x1: 0.88, y1: 0.28 } },
-      under: { hero: { x0: 0.08, y0: 0.34, x1: 0.86, y1: 0.92 }, sec: { x0: 0.6, y0: 0.04, x1: 0.88, y1: 0.28 } },
+      depth: { hero: { x0: 0.14, y0: 0.3, x1: 0.78, y1: 0.88 }, sec: { x0: 0.6, y0: 0.04, x1: 0.88, y1: 0.28 } },
+      under: { hero: { x0: 0.14, y0: 0.3, x1: 0.78, y1: 0.88 }, sec: { x0: 0.6, y0: 0.04, x1: 0.88, y1: 0.28 } },
       above: { hero: { x0: 0.22, y0: 0.06, x1: 0.78, y1: 0.52 }, sec: { x0: 0.3, y0: 0.68, x1: 0.7, y1: 0.95 } },
       // Caption order left to right: subject/hero left, secondary right.
       scale: { hero: { x0: 0.1, y0: 0.16, x1: 0.46, y1: 0.88 }, sec: { x0: 0.54, y0: 0.16, x1: 0.9, y1: 0.88 } },
@@ -1126,7 +1126,7 @@ export function cleanComposition(
       boxes.hero = { ...boxes.hero, y0: 0.08 };
     }
     heroPaths = placeInBox(heroPaths, frame, boxes.hero,
-      rel.kind === 'depth' || rel.kind === 'under' ? 1.12 : 1.0);
+      rel.kind === 'depth' || rel.kind === 'under' ? 0.96 : 1.0);
     if (rel.kind === 'moves' && /\b(mountain|peak|hill|summit)\b/i.test(caption)) {
       const hb2 = bboxOf(heroPaths);
       const fh2 = frame.y1 - frame.y0;
@@ -1179,6 +1179,18 @@ export function cleanComposition(
     if(bb)heroPaths=transform(heroPaths,1,0,frame.y0+(frame.y1-frame.y0)*.89-bb.y1,(bb.x0+bb.x1)/2,bb.y1);
   }
 
+  // Correctly sized object with breathing room (owner verdict
+  // 2026-12-23: object too big, whole screen). Cap hero to ~62% of
+  // frame width / 68% height, centred, place visible around it.
+  {
+    const hb0 = bboxOf(heroPaths);
+    const fw0 = frame.x1 - frame.x0, fh0 = frame.y1 - frame.y0;
+    if (hb0 && ((hb0.x1 - hb0.x0) > fw0 * 0.62 || (hb0.y1 - hb0.y0) > fh0 * 0.68)) {
+      const sc = Math.min(fw0 * 0.62 / Math.max(1, hb0.x1 - hb0.x0),
+        fh0 * 0.68 / Math.max(1, hb0.y1 - hb0.y0));
+      heroPaths = transform(heroPaths, sc, 0, 0, (hb0.x0 + hb0.x1) / 2, (hb0.y0 + hb0.y1) / 2);
+    }
+  }
   heroPaths = enrich(heroPaths, bg, 1, style);
   if (secondaryPaths) secondaryPaths = enrich(secondaryPaths, bg, 0.65, style);
   const heroBox = bboxOf(heroPaths);
@@ -1206,10 +1218,18 @@ export function cleanComposition(
     L('Midground context', capPaths([
       ...place.mid,
       ...(riverbank?[d.blob('Place river beside bank',[[0,.77],[.21,.76],[.35,.79],[.23,.87],[.08,.98],[-.04,1.04]],mix(bg,'#3b8395',.65))]:[]),
-      ...(riverbank&&!/\b(?:crop|wheat|rice|harvest|sunflowers?)\b/i.test(caption)?[]:secondaryPaths ?? []),
-      ...(riverbank&&!/\b(?:crop|wheat|rice|harvest|sunflowers?)\b/i.test(caption)?[]:supportFinal),
       ...(heroBox && placeKind !== 'deepwater' && placeKind !== 'space' ? groundShadow(d, frame, heroBox, bg) : []),
     ], 120), 'slide-up', 0.1),
+    // Secondary and support are their OWN layers (owner verdict
+    // 2026-12-23: one layer per scene, no layer animation) so each
+    // enters, drifts and lives independently of place and hero.
+    ...(secondaryPaths && !(riverbank&&!/\b(?:crop|wheat|rice|harvest|sunflowers?)\b/i.test(caption))
+      ? [{ name: `Secondary ${secondary?.name.replace(/^(Hero|Subject|World focus|Sentence details|Relation)\s+/i,'') ?? 'object'}`,
+           paths: capPaths(secondaryPaths, 80), animation: 'slide-up' as const, delay: 0.2,
+           loop: 'float' as const }] : []),
+    ...(supportFinal.length && !(riverbank&&!/\b(?:crop|wheat|rice|harvest|sunflowers?)\b/i.test(caption))
+      ? [{ name: 'Support context', paths: capPaths(supportFinal, 60),
+           animation: 'fade' as const, delay: 0.24, loop: 'sway' as const }] : []),
     {
       name: heroLayer.name, paths: capPaths(heroPaths, 100),
       animation: heroLayer.animation === 'bounce-in' ? 'zoom-in' : heroLayer.animation,

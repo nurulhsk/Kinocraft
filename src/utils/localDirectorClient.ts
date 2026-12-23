@@ -72,9 +72,12 @@ export interface LocalDirectorRunResult {
 }
 
 /**
- * Run local model over the whole script once. Never throws: failure,
- * timeout or invalid JSON returns direction=null and PulseCut
- * continues with rule-based direction.
+ * Run local model over the whole script once. Never throws: failure
+ * or invalid JSON returns direction=null and PulseCut continues with
+ * rule-based direction. On timeout, usable partial rows the worker
+ * already posted (one message per finished batch) are returned as
+ * the direction — rule direction fills only the unplanned scenes —
+ * instead of discarding everything (2026-12-23 timeout fix).
  */
 export interface LocalDirectorSession {
   direction:Promise<LocalDirectorRunResult>;
@@ -90,6 +93,9 @@ export function openLocalDirectorSession(captions:readonly string[],onProgress:(
   return {direction,review:async()=>{throw Error('Local director already busy.');},close:()=>{}};
  }
  let worker:Worker|undefined,closed=false,ready=false,serial=0,lastProgress=-Infinity;
+ // Cumulative rows from finished batches; kept so a timeout returns
+ // the scenes Qwen already planned instead of nothing.
+ let partialText='';
  let pending:{id:number;expected:'direction'|'review';resolve:(v:any)=>void;reject:(e:Error)=>void;timer:ReturnType<typeof setTimeout>}|undefined;
  let releaseClosed!:()=>void;
  const closedSignal=new Promise<void>(resolve=>{releaseClosed=resolve;});
@@ -105,7 +111,21 @@ export function openLocalDirectorSession(captions:readonly string[],onProgress:(
  const ask=(payload:Record<string,unknown>,expected:'direction'|'review',ms:number):Promise<any>=>new Promise((resolve,reject)=>{
   if(closed||signal?.aborted||!worker||pending){reject(Error('Local director session unavailable.'));return;}
   const id=++serial;
-  pending={id,expected,resolve,reject,timer:setTimeout(()=>fatal('Local director timed out.'),ms)};
+  const onTimeout=()=>{
+   // Direction timeout with usable partial rows: hand them back and
+   // terminate the worker (it is mid-generation); the session cannot
+   // review afterwards, ready stays false. No usable partial (still
+   // loading, or every finished batch failed) = old behaviour.
+   if(expected==='direction'&&partialText&&
+      parseLocalDirectionSalvage(partialText,captions.length).some(Boolean)){
+    const p=pending;pending=undefined;
+    p?.resolve({timedOutPartial:true,partialText});
+    close();
+    return;
+   }
+   fatal('Local director timed out.');
+  };
+  pending={id,expected,resolve,reject,timer:setTimeout(onTimeout,ms)};
   try{worker.postMessage({...payload,requestId:id});}catch{fatal('Local director worker failed to start.');}
  });
  const cachedHint=async()=>{
@@ -128,11 +148,18 @@ export function openLocalDirectorSession(captions:readonly string[],onProgress:(
     if(!data||typeof data!=='object'||Array.isArray(data)||!Number.isSafeInteger(data.requestId)){fatal('Local director worker returned malformed data.');return;}
     if(data.requestId!==pending.id)return; // stale response from an earlier request
     if(typeof data.error==='string'&&data.error){fatal(data.error.slice(0,120));return;}
+    // Partial rows after each finished batch: keep the latest, then
+    // still surface its progress line below. Oversized payloads are
+    // ignored (previous partial kept), never fatal.
+    const hasPartial=pending.expected==='direction'&&typeof data.partialText==='string';
+    if(hasPartial&&data.partialText.length<=1000000)partialText=data.partialText;
     if(typeof data.progress==='string'&&data.progress){
       const now=Date.now();
-      if(now-lastProgress>=500){lastProgress=now;try{onProgress(`${data.progress.slice(0,260)} (${Math.round((Date.now()-started)/1000)}s)`);}catch{fatal('Local director progress callback failed.');}}
+      // Batch-done lines (with ETA) always surface; load chatter throttles.
+      if(hasPartial||now-lastProgress>=500){lastProgress=now;try{onProgress(`${data.progress.slice(0,260)} (${Math.round((Date.now()-started)/1000)}s)`);}catch{fatal('Local director progress callback failed.');}}
       return;
     }
+    if(hasPartial)return; // partial without a progress line: stored, keep waiting
     if(pending.expected==='direction'?typeof data.text!=='string':typeof data.reviewText!=='string'){
       fatal('Local director worker returned an unexpected response.');return;
     }
@@ -141,6 +168,16 @@ export function openLocalDirectorSession(captions:readonly string[],onProgress:(
    worker.onerror=(event)=>{event?.preventDefault?.();fatal('Local director worker failed.');};
    worker.onmessageerror=()=>fatal('Local director worker message could not be decoded.');
    const data=await ask({captions:[...captions],cached},'direction',remaining);
+   if(data?.timedOutPartial){
+    // Worker already terminated by the timeout path; usable rows
+    // were verified there. Rule direction fills the rest downstream.
+    const parsed=parseLocalDirectionSalvage(data.partialText,captions.length);
+    const usable=parsed.filter(Boolean).length;
+    const elapsedMs=Date.now()-started;
+    const status=`${LOCAL_MODEL_NAME} planned ${usable} of ${captions.length} scenes, timed out after ${Math.round(elapsedMs/1000)}s; rule direction filled the rest.`;
+    saveLocalDirectorStatus(status);
+    return {direction:parsed,elapsedMs,status};
+   }
    if(closed||signal?.aborted)throw Error('Local director cancelled.');
    const parsed=parseLocalDirectionSalvage(data.text,captions.length);
    const usable=parsed.filter(Boolean).length;

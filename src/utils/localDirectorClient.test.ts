@@ -104,3 +104,42 @@ test('stalled cache lookup obeys bounded timeout and never starts a heavy model'
   assert.equal(result.direction,null);assert.match(result.status,/timed out/);assert.equal(instances,0);
  }finally{globalThis.Worker=old;if(descriptor)Object.defineProperty(globalThis,'caches',descriptor);else delete (globalThis as any).caches;}
 });
+
+const compactRow=(scene:number)=>({scene,subject:`subject ${scene}`,action:'sinks',relation:'toward',secondary:'the trench floor',setting:'open sea',emotion:'wonder',camera:'locked',motion:'sink',renderer:'vector',palette:['#062a4a','#7dd3fc']});
+test('timeout keeps usable partial rows; rule direction fills the rest',async()=>{
+ const old=globalThis.Worker;let terminated=0;
+ const progress:string[]=[];
+ class MockWorker{onmessage:any;onerror:any;onmessageerror:any;
+  postMessage(msg:any){queueMicrotask(()=>{
+   // Batch 1 of 2 finished, then generation stalls past the cap.
+   this.onmessage?.({data:{requestId:msg.requestId,partialText:JSON.stringify([compactRow(1),compactRow(2)]),
+    progress:'Qwen3 1.7B batch 1/2 done (scenes 1-2 of 5 planned) · elapsed 40s · ETA ~35s'}});
+  })}terminate(){terminated++}}
+ try{
+  globalThis.Worker=MockWorker as unknown as typeof Worker;
+  const result=await runLocalDirector(['One','Two','Three','Four','Five'],m=>progress.push(m),80);
+  assert.equal(result.direction?.length,5);
+  assert.equal(result.direction?.[0]?.subject,'subject 1');
+  assert.equal(result.direction?.[1]?.engines?.vector?.draw,'subject 2 sinks toward the trench floor');
+  assert.deepEqual(result.direction?.slice(2),[null,null,null]);
+  assert.match(result.status,/planned 2 of 5 scenes, timed out/);
+  assert.match(result.status,/rule direction filled the rest/);
+  assert.equal(terminated,1);
+  assert.ok(progress.some(m=>/batch 1\/2/.test(m)&&/ETA/.test(m)),progress.join(' | '));
+ }finally{globalThis.Worker=old}
+});
+test('timeout with only failed partial batches still falls back to rules',async()=>{
+ const old=globalThis.Worker;let terminated=0;
+ class MockWorker{onmessage:any;onerror:any;onmessageerror:any;
+  postMessage(msg:any){queueMicrotask(()=>{
+   this.onmessage?.({data:{requestId:msg.requestId,partialText:JSON.stringify([null,null])}});
+  })}terminate(){terminated++}}
+ try{
+  globalThis.Worker=MockWorker as unknown as typeof Worker;
+  const result=await runLocalDirector(['One','Two','Three'],()=>{},80);
+  assert.equal(result.direction,null);
+  assert.match(result.status,/timed out/);
+  assert.match(result.status,/rule-based direction only/);
+  assert.equal(terminated,1);
+ }finally{globalThis.Worker=old}
+});

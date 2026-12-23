@@ -33,7 +33,7 @@ const layerNames = (els: Elements) => els.map(e => e.label.split('/').pop()?.tri
 const allNames = (els: Elements) =>
   els.flatMap(e => e.vectorGraphic?.paths.map(p => p.name) ?? []).join(' ');
 function heroBox(els: Elements) {
-  const hero = els.find(e => !/Place background|Midground|Foreground|Relation/.test(e.label));
+  const hero = els.find(e => !/Place background|Midground|Foreground|Relation|Secondary|Support/.test(e.label));
   const pts = (hero?.vectorGraphic?.paths ?? []).flatMap(p => p.nodes);
   if (!pts.length) return { w: 0, h: 0 };
   const xs = pts.map(p => p.x), ys = pts.map(p => p.y);
@@ -45,7 +45,7 @@ test('rich layered scene: quiet place background, multiple objects, depth (owner
     captions.forEach((caption, i) => {
       const r = sentenceIllustrationElements(caption, i, `${name}${i}`, 0, '16:9', { captions, index: i });
       const names = layerNames(r.elements);
-      assert.ok(r.elements.length >= 3 && r.elements.length <= 10,
+      assert.ok(r.elements.length >= 4 && r.elements.length <= 16,
         `${name} ${i} layers ${names.join(',')}`);
       assert.ok(names.some(n => /Place background/.test(n)), `${name} ${i} place background`);
       assert.ok(names.some(n => /Midground context/.test(n)), `${name} ${i} midground depth`);
@@ -55,12 +55,13 @@ test('rich layered scene: quiet place background, multiple objects, depth (owner
         `${name} ${i} scatter: ${pathNames}`);
       const bgPaths = r.elements[0].vectorGraphic?.paths ?? [];
       assert.ok(bgPaths.length >= 3, `${name} ${i} rich background ${bgPaths.length}`);
-      const mid = r.elements.find(e => /Midground/.test(e.label));
-      const objectPaths = (mid?.vectorGraphic?.paths ?? [])
+      const objectPaths = r.elements
+        .filter(e => /Midground|Secondary|Support/.test(e.label))
+        .flatMap(e => e.vectorGraphic?.paths ?? [])
         .filter(p => !/ground plane|depth plane|ground shadow/i.test(p.name));
       // Multiple logical objects: midground secondary/support, or a
       // secondary drawn inside the hero itself (Challenger submersible).
-      const heroEl = r.elements.find(e => !/Place background|Midground|Foreground|Relation/.test(e.label));
+      const heroEl = r.elements.find(e => !/Place background|Midground|Foreground|Relation|Secondary|Support/.test(e.label));
       const groups = new Set([...objectPaths, ...(heroEl?.vectorGraphic?.paths ?? [])]
         .map(p => p.name.split(' ').slice(0, 4).join(' ')));
       assert.ok(objectPaths.length >= 2 || groups.size >= 4,
@@ -73,7 +74,7 @@ test('rich layered scene: quiet place background, multiple objects, depth (owner
 
 test('professional density: script-derived shading, outline, real hero detail', () => {
   const r = sentenceIllustrationElements(SEA[3], 3, 't', 0, '16:9', { captions: SEA, index: 3 });
-  const hero = r.elements.find(e => !/Place background|Midground|Foreground|Relation/.test(e.label));
+  const hero = r.elements.find(e => !/Place background|Midground|Foreground|Relation|Secondary|Support/.test(e.label));
   const paths = hero?.vectorGraphic?.paths ?? [];
   assert.ok(paths.some(p => p.gradient), 'layered gradient shading on hero');
   assert.ok(paths.some(p => p.stroke !== 'none' && p.width >= 2), 'consistent outline line');

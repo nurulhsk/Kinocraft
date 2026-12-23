@@ -1679,19 +1679,38 @@ export function sentenceIllustrationElements(
     // whole-frame zoom in every scene. Direction alternates by scene so
     // consecutive scenes do not move identically.
     const dir = (composition.layers.length + i) % 2 === 0 ? 1 : -1;
+    // Visible layer animation (owner verdict 2026-12-23: no animation,
+    // one layer): each depth plane travels a clearly readable distance
+    // at its own rate — background least, foreground most (parallax),
+    // hero carries the action. Amplitudes are % of frame; the old
+    // 0.12% drift was literally invisible.
+    const isHeroLayer = !/place background|midground|foreground|secondary|support|relation/i.test(layer.name);
+    const travel = sub.part === 'atmosphere' ? 2.6
+      : /foreground/i.test(layer.name) ? 2.2
+      : isHeroLayer ? 1.6
+      : /secondary|support/i.test(layer.name) ? 1.2
+      : /midground/i.test(layer.name) ? 0.9 : 0.45;
+    const sinkScene = /\b(sink|sinking|descend|dive|diving|deep|depth|down|fall|falling|drop)\b/i.test(caption);
+    const riseScene = /\b(rise|rising|fly|flying|soar|climb|float up|surface)\b/i.test(caption);
     const motionTracks = {
       scale: [
-        { at: 0, value: 1.004 + depth * 0.004, easing: 'smooth' as const },
-        { at: 1, value: 1.012 + depth * 0.014, easing: 'smooth' as const },
+        { at: 0, value: 1.01 + depth * 0.01, easing: 'smooth' as const },
+        { at: 1, value: 1.03 + depth * 0.035, easing: 'smooth' as const },
       ],
       x: [
-        { at: 0, value: dir * (0.12 - depth * 0.24), easing: 'smooth' as const },
-        { at: 1, value: dir * (-0.12 + depth * 0.24), easing: 'smooth' as const },
+        { at: 0, value: dir * travel * 0.5, easing: 'smooth' as const },
+        { at: 0.5, value: 0, easing: 'smooth' as const },
+        { at: 1, value: dir * -travel * 0.5, easing: 'smooth' as const },
       ],
-      y: [
-        { at: 0, value: 0.08 - depth * 0.1, easing: 'smooth' as const },
-        { at: 1, value: -0.08 + depth * 0.06, easing: 'smooth' as const },
-      ],
+      y: isHeroLayer && sinkScene
+        ? [{ at: 0, value: -1.8, easing: 'smooth' as const }, { at: 1, value: 2.2, easing: 'smooth' as const }]
+        : isHeroLayer && riseScene
+        ? [{ at: 0, value: 1.8, easing: 'smooth' as const }, { at: 1, value: -2.2, easing: 'smooth' as const }]
+        : [
+          { at: 0, value: (0.5 - depth) * 0.9, easing: 'smooth' as const },
+          { at: 0.5, value: (depth - 0.5) * 0.5, easing: 'smooth' as const },
+          { at: 1, value: (depth - 0.5) * 0.9, easing: 'smooth' as const },
+        ],
     };
     const graphic: VectorGraphic = {
       title: `Sentence illustration / ${family} / ${sub.name}`,
@@ -1706,10 +1725,12 @@ export function sentenceIllustrationElements(
     }));
     const partTracks = sub.part ? {
       ...motionTracks,
-      x: /tail|fin|wing|tentacle|sail|flag|scarf/i.test(sub.part)
-        ? osc(0.38, subIndex * 1.3) : motionTracks.x,
-      y: /head|arm|leg|smoke|flame/i.test(sub.part)
-        ? osc(0.3, subIndex * 1.7) : motionTracks.y,
+      x: /tail|fin|flipper|wing|tentacle|sail|flag|scarf|atmosphere/i.test(sub.part)
+        ? osc(sub.part === 'atmosphere' ? 1.8 : 1.15, subIndex * 1.3) : motionTracks.x,
+      y: /head|arm|leg|smoke|flame|atmosphere|tentacle/i.test(sub.part)
+        ? osc(sub.part === 'atmosphere' ? -1.6 : 0.85, subIndex * 1.7) : motionTracks.y,
+      ...(/tail|fin|flipper|wing|arm|leg|tentacle|sail|flag|branch|leaf/i.test(sub.part)
+        ? { rotation: osc(3.2, subIndex * 1.1) } : {}),
     } : motionTracks;
     const layerLoop: LoopAnimation | undefined = sub.part
       ? partLoop(sub.part)
@@ -1724,6 +1745,12 @@ export function sentenceIllustrationElements(
       fontSize: 30, opacity: 1,
       animation: layer.animation, easing: 'ease-out',
       animDuration: 0.55, delay: layer.delay + subIndex * 0.05,
+      // Layer in/out (owner verdict 2026-12-23): every plane leaves
+      // on its own path at scene end — foreground first, background
+      // last (fade), hero slides with the action direction.
+      exitAnimation: /place background/i.test(layer.name) ? 'fade-out' as const
+        : /foreground|atmosphere/i.test(sub.name) ? 'slide-down-out' as const
+        : sinkScene ? 'slide-down-out' as const : 'zoom-out' as const,
       ...(layerLoop ? { loopAnimation: layerLoop, loopSpeed: 0.5 + i * 0.14 + subIndex * 0.23 } : {}),
       motionTracks: partTracks,
       zIndex: baseZIndex + i * 10 + subIndex,

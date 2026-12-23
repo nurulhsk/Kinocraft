@@ -1,1 +1,1 @@
-export const BUILD_STAMP = '2026-12-23 SRT caption matching, D3 depth gauge inset, motion guard';
+export const BUILD_STAMP = '2026-12-23 multi-layer animation, equal engines, Qwen compact partial';

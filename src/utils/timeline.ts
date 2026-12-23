@@ -345,16 +345,16 @@ export function computeElementAnimationState(
     const wave = Math.sin(t * Math.PI * 1.4);
     switch (loop) {
       case 'float':
-        translateY += wave * 3.2;
+        translateY += wave * 9;
         break;
       case 'pulse':
-        scale *= 1 + wave * 0.022;
+        scale *= 1 + wave * 0.035;
         break;
       case 'bob':
-        translateY += ((1 - Math.cos(t * Math.PI * 3.2)) / 2) * -4.5; // smooth bob, no velocity cusp
+        translateY += ((1 - Math.cos(t * Math.PI * 3.2)) / 2) * -11; // smooth bob, no velocity cusp
         break;
       case 'sway':
-        rotationDelta += wave * 1.6;
+        rotationDelta += wave * 2.8;
         break;
       case 'spin-slow':
         rotationDelta += (t * 48) % 360;
