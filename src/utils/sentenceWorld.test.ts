@@ -32,7 +32,7 @@ test('sea-depth script is one underwater world journey, not word-by-word', () =>
   SEA.forEach((s, i) => {
     const r = sentenceIllustrationElements(s, i, `sea${i}`, 0, '16:9', { captions: SEA, index: i });
     assert.equal(r.world, 'underwater');
-    assert.ok(r.elements.length >= 4);
+    assert.ok(r.elements.length >= 2); // clean composition
     assert.ok(!r.elements.some(e => e.loopAnimation === 'pulse'), 'no generic pulse');
   });
 });

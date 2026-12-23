@@ -113,3 +113,39 @@ test('old forced overlays are cleaned on rebuild; pass is idempotent', () => {
     assert.ok(scene.elements.filter(e => e.id.endsWith('-pulse-evidence')).length <= 1);
   }
 });
+
+test('Qwen per-engine decisions apply; invented figure/emphasis rejected', () => {
+  const captions = [
+    'The price rose 40 percent this year for every family.',
+    'Below the reef, a turtle drifted through blue water.',
+  ];
+  const direction = captions.map((_, i) => ({
+    index: i, meaning: 'm', emotion: i ? 'wonder' : 'warning',
+    intention: 'statement', subject: i ? 'turtle' : 'rising price chart',
+    setting: i ? 'underwater reef' : 'clean colour field',
+    style: 'flat vector', camera: 'locked' as const,
+    engines: {
+      vector: { draw: i ? 'sea turtle swimming' : 'rising price chart', avoid: 'random shapes', background: 'clean' as const },
+      motion: { how: i ? 'drift' : 'rise', speed: 'slow' as const },
+      camera: { move: 'locked' as const, reason: 'clean hero' },
+      chroma: { palette: ['#062a4a', '#f59e0b'], warmth: i ? -20 : 16, saturation: 90 },
+      caption: { emphasis: i ? 'turtle' : 'inventedword' },
+      type: null,
+      evidence: { kind: 'figure', figure: i ? '9999' : '40 percent' },
+      template: { layout: 'illustration' },
+      documentary: null, asset: null,
+      audio: { cue: 'sync-word', word: i ? 'turtle' : 'price' },
+    },
+  }));
+  const { scenes, engineSelection, applied } = applyPulseEngineDecisions(
+    scenesFor(captions), captions, '16:9', direction,
+  );
+  const reasons = engineSelection.flatMap(l => l.selected.map(s => `${s.engine}: ${s.reason}`)).join('\n');
+  assert.match(reasons, /vector-forge: Qwen draw/);
+  assert.match(reasons, /motion-forge: Qwen motion/);
+  assert.match(reasons, /chroma-craft: Qwen palette/);
+  assert.match(reasons, /caption-studio: Qwen emphasis on "turtle"/);
+  assert.ok(!reasons.includes('inventedword'), 'invented emphasis must not apply');
+  assert.ok(!JSON.stringify(scenes).includes('9999'), 'invented figure must not appear');
+  assert.ok(applied.some(a => a.includes('Qwen')), 'applied log names Qwen decisions');
+});

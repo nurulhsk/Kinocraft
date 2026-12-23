@@ -52,7 +52,7 @@ test('16:9 and vertical illustrations are full-bleed edge-to-edge layers', () =>
     const { elements, background } = sentenceIllustrationElements(
       'show a few mountains in the background', 8, 'scene-9', 1, aspect,
     );
-    assert.ok(elements.length >= 3);
+    assert.ok(elements.length >= 2); // clean composition: background + hero
     assert.match(background, /^#[0-9a-f]{6}$/i);
     for (const el of elements.filter((e) => e.type === 'image')) {
       assert.equal(el.fullBleed, true, `${aspect} ${el.label}`);
@@ -138,7 +138,7 @@ test('generality: full-frame animated layers in 16:9 and vertical for other topi
         const { elements, signature } = sentenceIllustrationElements(line, i, `s${i}`, 1, aspect);
         assert.ok(signature.length > 3);
         const imgs = elements.filter((e) => e.type === 'image');
-        assert.ok(imgs.length >= 3, `${line} ${aspect}`);
+        assert.ok(imgs.length >= 2, `${line} ${aspect}`); // clean: field + hero
         for (const el of imgs) {
           assert.equal(el.fullBleed, true);
           assert.deepEqual([el.x, el.y, el.width, el.height], [0, 0, 100, 100]);
