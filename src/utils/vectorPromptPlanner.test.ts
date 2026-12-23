@@ -298,3 +298,15 @@ test('composition plan parsing and scene critique',()=>{
  const critique=critiqueVectorScene(g);
  assert.ok(!critique.issues.includes('sun not circular'),critique.issues.join(','));
 });
+
+test('model plan preserves cluster offsets and anchorage critique passes',()=>{
+ const prompt='A detailed vector landscape illustration at sunset, aspect ratio 3:2. A turquoise river flows toward the foreground. A suspension bridge crosses the middle-left. Cottages with crimson roofs stand to the right among pine trees. A huge cream sun dominates the upper-left sky. Turquoise cumulus clouds rise across the upper-right background. Mountain silhouettes create depth. Coral-red wild grasses and reeds frame the foreground, with reflections in the water.';
+ const plan=parseVectorCompositionPlan({subjects:[{subject:'house',x:0.75,y:0.55,scale:1,depth:'mid'}]});
+ const g=generateOfflineVectorFromPrompt(prompt,plan).graphic;
+ const roofs=g.paths.filter(p=>/House cluster.*Roof \/ roof$/i.test(p.name));
+ assert.ok(roofs.length>=3,'cluster roofs '+roofs.length);
+ const centres=new Set(roofs.map(p=>Math.round(p.nodes.reduce((a,n)=>a+n.x,0)/p.nodes.length/20)));
+ assert.ok(centres.size>=3,'cluster instances must not stack on planned centre');
+ const issues=critiqueVectorScene(g).issues.join(',');
+ assert.doesNotMatch(issues,/chimney floating|pier not reaching/);
+});

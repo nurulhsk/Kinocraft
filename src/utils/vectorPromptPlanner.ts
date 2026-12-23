@@ -742,8 +742,8 @@ function bridge(d:Drawing):VectorGenerationContract['parts']{
  d.box('water-highlight','Water / highlight',228,782,210,15,7,'#ffffff',{appearance:{opacity:.45}});
  // Slender suspension construction: narrow pillars, delicate cables,
  // many thin hangers and a narrow deck — a bridge, not two towers.
- d.box('pier-left','Pier / left',302,598,24,152,6,'#71808f',{gradient:grad('#9fb0bd','#556575',0)});
- d.box('pier-right','Pier / right',674,598,24,152,6,'#71808f',{gradient:grad('#9fb0bd','#556575',0)});
+ d.poly('pier-left','Pier / left',[[302,598],[326,598],[322,782],[306,782]],'#71808f',{gradient:grad('#9fb0bd','#556575',0)});
+ d.poly('pier-right','Pier / right',[[674,598],[698,598],[694,782],[678,782]],'#71808f',{gradient:grad('#9fb0bd','#556575',0)});
  d.box('tower-left','Tower / left',308,248,11,422,4,a.base,{gradient:grad(a.light,a.base,0)});
  d.box('tower-right','Tower / right',680,248,11,422,4,a.base,{gradient:grad(a.base,a.dark,0)});
  d.box('tower-left-cap','Tower / left cap',301,232,26,16,5,a.dark,{gradient:grad(a.base,a.dark)});
@@ -1724,6 +1724,12 @@ export function critiqueVectorScene(graphic:{paths:VectorPath[]}):{score:number;
   const n=parseInt(m[1]!,16);return (0.299*(n>>16)+0.587*((n>>8)&255)+0.114*(n&255))/255;};
  const dark=[...fills].filter(([f])=>lum(f)<0.16).reduce((a,[,c])=>a+c,0);
  if(graphic.paths.length&&dark/graphic.paths.length>0.34){score-=15;issues.push('dark mass dominates');}
+ const bbox=(re:RegExp)=>graphic.paths.filter(p=>re.test(p.name)).map(p=>({x0:Math.min(...p.nodes.map(n=>n.x)),x1:Math.max(...p.nodes.map(n=>n.x)),y0:Math.min(...p.nodes.map(n=>n.y)),y1:Math.max(...p.nodes.map(n=>n.y))}));
+ const overlaps=(a:any,b:any)=>a.x0<b.x1&&b.x0<a.x1&&a.y0<b.y1&&b.y0<a.y1;
+ const roofs=bbox(/(house|roof) \/ roof$/i),chimneys=bbox(/house \/ chimney$/i);
+ if(chimneys.some(c=>!roofs.some(r=>overlaps(c,r)))){score-=20;issues.push('chimney floating off roof');}
+ const river=bbox(/river plane/i)[0],piers=bbox(/pier \/ (left|right)$/i);
+ if(river&&piers.some(p=>p.y1<river.y0+8)){score-=20;issues.push('bridge pier not reaching water');}
  const top=graphic.paths.filter(p=>p.nodes.some(n=>n.y<330)).length;
  if(top<4){score-=15;issues.push('sky empty');}
  return {score,issues};
@@ -1786,8 +1792,11 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
   });
  const placeSubject=(entry:StagedSubject,slotIn:Slot,id:string,label:string,tone=0)=>{
   const planned=plan?.subjects.find(v=>v.subject===entry.subject);
+  // Model plan shifts/scales the engine slot; cluster instances keep
+  // their relative offsets instead of stacking on one planned centre.
   const slot:Slot=planned?(()=>{const w=(slotIn.right-slotIn.left)*planned.scale,h=(slotIn.bottom-slotIn.top)*planned.scale;
-   const cx=planned.x*1000,cy=planned.y*1000;
+   const cx=(slotIn.left+slotIn.right)/2+(planned.x*1000-(entry.slot.left+entry.slot.right)/2)*0.6;
+   const cy=(slotIn.top+slotIn.bottom)/2+(planned.y*1000-(entry.slot.top+entry.slot.bottom)/2)*0.6;
    return {left:cx-w/2,top:cy-h/2,right:cx+w/2,bottom:cy+h/2};})():slotIn;
   let dir:VectorDrawingDirection|null=null;
   for(const text of [entry.clause,entry.subject]){try{dir=planSingleVectorPrompt(text,false);compileVectorForgeDirection(dir);break;}catch{dir=null;}}
@@ -1857,8 +1866,8 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
   // Logical anchorage: abutment banks under both deck ends, so the
   // deck lands on ground instead of ending in air.
   const deckY=(e.slot.top+(e.slot.bottom-e.slot.top)*0.52)/1000;
-  add([d.poly('Staged mid / Bridge abutment left',[[0,deckY+0.01], [e.slot.left/1000+0.1,deckY-0.005],[e.slot.left/1000+0.13,deckY+0.07],[e.slot.left/1000+0.1,deckY+0.09],[0,deckY+0.09]],'#46657a'),
-   d.poly('Staged mid / Bridge abutment right',[[e.slot.right/1000-0.03,deckY+0.09],[e.slot.right/1000-0.02,deckY-0.005],[e.slot.right/1000+0.06,deckY+0.01],[e.slot.right/1000+0.08,deckY+0.08],[e.slot.right/1000+0.04,deckY+0.09]],'#46657a')],
+  add([d.blob('Staged mid / Bridge abutment left',[[0,deckY+0.055],[0.05,deckY+0.02],[0.11,deckY+0.035],[0.13,deckY+0.075],[0.07,deckY+0.1],[0,deckY+0.1]],'#2c445c'),
+   d.blob('Staged mid / Bridge abutment right',[[e.slot.right/1000-0.04,deckY+0.08],[e.slot.right/1000-0.01,deckY+0.03],[e.slot.right/1000+0.05,deckY+0.04],[e.slot.right/1000+0.07,deckY+0.09],[e.slot.right/1000+0.02,deckY+0.11]],'#3d5468')],
    'stage-bridge-abutments','bridge abutments (mid)');
   placeSubject(e,e.slot,'stage-bridge-'+i,'Staged mid: ');
  });
