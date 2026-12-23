@@ -759,7 +759,7 @@ function bridge(d:Drawing):VectorGenerationContract['parts']{
  for(let i=0;i<15;i++){const x=128+i*51.4;const cableY=x<314?546-(x-112)*1.65:x>686?212+(x-686)*1.65:536-Math.pow(Math.abs(x-500)/186,2)*324;
   d.box('suspender-'+i,'Cable / suspender '+(i+1),x-1,Math.max(258,cableY),2,552-Math.max(258,cableY),1,a.dark,{appearance:{opacity:.85}});}
  d.box('railing','Bridge deck / railing',72,540,856,5,2,d.brief.modern?a.light:'#e8dcc0',{gradient:grad('#ffffff','#c9b48c')});
- d.box('deck','Bridge deck',72,540,856,44,4,'#22344d',{gradient:grad('#5d7186','#2c3a4a')});
+ d.box('deck','Bridge deck',72,546,856,24,4,'#22344d',{gradient:grad('#5d7186','#2c3a4a')});
  return [{name:'Bridge deck',minPaths:2,minSpan:700},{name:'Tower',minPaths:4,colors:[a.base]},{name:'Cable',minPaths:8},{name:'Water',minPaths:2},{name:'Pier',minPaths:2}];
 }
 function factory(d:Drawing):VectorGenerationContract['parts']{
@@ -1860,7 +1860,7 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
     &&!(entry.subject==='mountain'&&/foothill|pine/i.test(name)),
    ['bridge','cloud'].includes(entry.subject));
   const anchored=entry.subject==='bridge'?paths.map(path=>/pier \/ (left|right)$/i.test(path.name)
-    ?{...path,nodes:path.nodes.map(n=>n.y>Math.max(...path.nodes.map(m=>m.y))-30?{...n,y:Math.min(752,n.y+74),...(n.in?{in:[n.in[0],Math.min(752,n.in[1]+74)] as [number,number]}:{}),...(n.out?{out:[n.out[0],Math.min(752,n.out[1]+74)] as [number,number]}:{})}:n)}:path):paths;
+    ?{...path,nodes:path.nodes.map(n=>n.y>Math.max(...path.nodes.map(m=>m.y))-30?{...n,y:Math.min(845,n.y+150),...(n.in?{in:[n.in[0],Math.min(845,n.in[1]+150)] as [number,number]}:{}),...(n.out?{out:[n.out[0],Math.min(845,n.out[1]+150)] as [number,number]}:{})}:n)}:path):paths;
   add(recolor(entry,anchored,tone),id,label.trim(),true);
   if(entry.subject==='bridge'){const feet=anchored.filter(path=>/pier \/ (left|right)$/i.test(path.name)).flatMap(path=>{
    const xs=path.nodes.map(n=>n.x),ys=path.nodes.map(n=>n.y),cx=(Math.min(...xs)+Math.max(...xs))/2000,by=Math.max(...ys)/1000;
@@ -1909,14 +1909,14 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
    ...d.reflection('Staged foreground / River ripples left',0.18,0.72,0.12,'#cfe8e2',5,3),
    ...d.reflection('Staged foreground / River ripples centre',0.52,0.76,0.16,'#cfe8e2',6,7),
    ...d.reflection('Staged foreground / River ripples right',0.84,0.72,0.11,'#cfe8e2',5,11),
-   ...(/reflection|reflect/i.test(prompt)?d.reflection('Staged foreground / Sun reflection',0.27,0.695,0.42,'#f6e7c8',8,5):[]),
+   ...(/reflection|reflect/i.test(prompt)?d.reflection('Staged foreground / Sun reflection',0.27,0.695,0.30,'#f6e7c8',8,5):[]),
   ];
   add(water,'stage-river','river (foreground)');
  }
  // Pine forest behind the mid subjects.
  if(/pine|evergreen/i.test(prompt)){
   const forest:VectorPath[]=[];
-  [[0.035,0.74,0.30],[0.085,0.74,0.24],[0.13,0.73,0.19],[0.77,0.70,0.26],[0.83,0.71,0.36],[0.89,0.71,0.41],[0.945,0.72,0.34],[0.99,0.73,0.39]].forEach(([x,y,h],i)=>
+  [[0.035,0.74,0.30],[0.085,0.74,0.24],[0.13,0.73,0.19],[0.77,0.70,0.26],[0.83,0.71,0.30],[0.89,0.71,0.34],[0.945,0.72,0.28],[0.99,0.73,0.32]].forEach(([x,y,h],i)=>
    forest.push(...d.pine('Staged mid / Pine forest '+(i+1),x!+seed*0.008*(i%2?1:-1),y!,h!*(1+seed*0.05*(i%2?1:-1)),['#2e5268','#274a61','#335a6e'][i%3]!,'#5d87a0')));
   add(forest,'stage-forest','pine forest (mid)');
  }
@@ -1968,21 +1968,21 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
  }
  if(/coral|wild grasses|shrubs|grasses/i.test(prompt)){
   [[0.66,0.88],[0.74,0.84],[0.82,0.82],[0.9,0.84],[0.97,0.88],[0.12,0.9],[0.2,0.94],[0.28,0.96]].forEach(([x,y],i)=>
-   fore.push(...d.reedClump('Staged foreground / Coral tuft '+(i+1),x!,y!,0.11,'#c65a58','#9e4450',i+3,15)));
+   fore.push(...d.reedClump('Staged foreground / Coral tuft '+(i+1),x!,y!,0.075,'#c65a58','#9e4450',i+3,15)));
   // Layered vegetation mounds along the bank slope: blue-green and
   // coral shrub masses overlapping, so the bank is planted, not slab.
   [[0.68,0.9,'#2f5f63'],[0.78,0.87,'#3a6e68'],[0.88,0.88,'#2f5f63'],[0.96,0.9,'#3a6e68'],[0.1,0.93,'#2f5f63'],[0.22,0.95,'#3a6e68']].forEach(([x,y,c],i)=>
    fore.push(d.blob('Staged foreground / Shrub mound '+(i+1),[[(x as number)-0.055,(y as number)+0.02],[(x as number)-0.03,(y as number)-0.025],[(x as number)+0.01,(y as number)-0.035],[(x as number)+0.05,(y as number)-0.015],[(x as number)+0.06,(y as number)+0.02]],c as string,'none',0,0.8)));
  }
  if(/reed|wild grasses|grasses/i.test(prompt)){
-  fore.push(...d.reedClump('Staged foreground / Reeds left',0.04,1.03,0.34-seed*0.01,'#d4715f','#a84a50',3+seed,26));
-  fore.push(...d.reedClump('Staged foreground / Reeds right',0.95,1.03,0.38-seed*0.012,'#d4715f','#a84a50',7+seed,28));
+  fore.push(...d.reedClump('Staged foreground / Reeds left',0.04,1.03,0.23-seed*0.01,'#d4715f','#a84a50',3+seed,26));
+  fore.push(...d.reedClump('Staged foreground / Reeds right',0.95,1.03,0.25-seed*0.012,'#d4715f','#a84a50',7+seed,28));
  }
  // Reflections are drawn in the water layer above, never in the
  // foreground layer: land/banks drawn later cover any ripple that
  // would otherwise sit on land.
  if(/pine|evergreen/i.test(prompt)){
-  fore.push(...d.pine('Staged foreground / Pine right framing',1.05,0.82,0.38,'#2e5268','#5d87a0'));
+  fore.push(...d.pine('Staged foreground / Pine right framing',1.05,0.82,0.30,'#2e5268','#5d87a0'));
  }
  // Surface detail density (general): large flat masses get quiet
  // texture marks in their own tone family — cloud inner lobes, ridge
@@ -1996,7 +1996,7 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
  if(/halo|ring around/i.test(prompt)&&has('sun'))
   tex.push({...d.ellipse('Staged sky / Sun halo ring',0.262,0.285,0.115,0.172,'none','#f9e3b8',0.012)});
  if(/branches|framing|foreground/i.test(prompt)){
-  tex.push(...d.pine('Staged foreground / Framing pine top right',1.07,0.42,0.42,'#2e5268','#5d87a0'));
+  tex.push(...d.pine('Staged foreground / Framing pine top right',1.08,0.40,0.32,'#2e5268','#5d87a0'));
  }
  if(/birds/i.test(prompt))
   [[0.42,0.2],[0.48,0.17],[0.54,0.22]].forEach(([x,y],i)=>

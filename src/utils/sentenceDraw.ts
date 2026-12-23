@@ -153,8 +153,8 @@ export class D {
     // Scalloped top (alternating lobe peaks / notches), flatter base.
     const outline: Pt[] = [
       [-0.17, 0.022], [-0.182, -0.012], [-0.158, -0.04], [-0.122, -0.046],
-      [-0.1, -0.09], [-0.062, -0.118], [-0.02, -0.105], [0.016, -0.132],
-      [0.058, -0.12], [0.102, -0.09], [0.142, -0.046], [0.176, -0.01],
+      [-0.1, -0.082], [-0.062, -0.105], [-0.02, -0.098], [0.016, -0.115],
+      [0.058, -0.108], [0.102, -0.082], [0.142, -0.046], [0.176, -0.01],
       [0.164, 0.026], [0.128, 0.046], [0.092, 0.034], [0.052, 0.05], [0.012, 0.038], [-0.034, 0.052], [-0.076, 0.04], [-0.114, 0.048], [-0.146, 0.036],
     ];
     // Taller lobes, flatter base: a rising cumulus mass, not a
@@ -164,7 +164,7 @@ export class D {
     // One integrated mass: rim is a hairline offset on the lit side
     // only; no stacked tower blob, no shade oval/disc inside.
     const out: VectorPath[] = [
-      this.blob(`${name} ivory rim`, body(-u(0.006), -v(0.011), 1.02), rim, 'none', 0, 1.45),
+      this.blob(`${name} ivory rim`, body(-u(0.0025), -v(0.0045), 1.008), rim, 'none', 0, 1.45),
       this.blob(name, body(0, 0, 1), fill, 'none', 0, 1.45),
     ];
     // Underside shade: scalloped strip sharing the base curve, so the
@@ -175,7 +175,7 @@ export class D {
         .sort((a, b) => a[0] - b[0]);
       const inner: Pt[] = base.slice().reverse()
         .map(([x, y], i) => [x, y - v(0.01 + (i % 2) * 0.005)] as Pt);
-      out.push({ ...this.blob(`${name} underside shade`, [...base, ...inner], shade, 'none', 0, 1.2), appearance: { opacity: 0.5 } });
+      out.push({ ...this.blob(`${name} underside shade`, [...base, ...inner], shade, 'none', 0, 1.2), appearance: { opacity: 0.32 } });
     }
     return out;
   }
@@ -214,7 +214,7 @@ export class D {
    * asymmetric deterministic variation + lit facet sweeps. One
    * silhouette path (editable points), not stacked triangles. */
   pine(name: string, cx: number, baseY: number, h: number, dark: string, light: string): VectorPath[] {
-    const w = (h * 0.205 * this.H) / this.W;
+    const w = (h * 0.172 * this.H) / this.W;
     const seed = Math.abs(Math.sin(cx * 127.1 + baseY * 311.7)) * 100;
     const rnd = (i: number) => { const x = Math.sin(seed + i * 12.9898) * 43758.5453; return x - Math.floor(x); };
     const tiers = 11;
@@ -246,7 +246,7 @@ export class D {
       // Smoothed drooping tiers: a designed evergreen silhouette,
       // not a sawtooth Christmas-tree stamp.
       this.blob(`${name} silhouette`, silhouette, dark, 'none', 0, 0.85),
-      { ...this.blob(`${name} lit side`, lit, light, 'none', 0, 0.6), appearance: { opacity: 0.18 } },
+      { ...this.blob(`${name} lit side`, lit, light, 'none', 0, 0.6), appearance: { opacity: 0.09 } },
     ];
     // Layered branch sweeps: overlapping drooping branch masses in a
     // lighter tone inside the silhouette — a pine is layered branches,
@@ -262,7 +262,7 @@ export class D {
         [cx + side * half * 0.98, y + h * 0.035],
         [cx + side * half * 0.6, y + h * 0.055],
         [cx - half * 0.05, y + h * 0.04],
-      ], light, 'none', 0, 0.7), appearance: { opacity: 0.2 } });
+      ], light, 'none', 0, 0.7), appearance: { opacity: 0.09 } });
     }
     return out;
   }
@@ -271,7 +271,7 @@ export class D {
   reedClump(name: string, cx: number, baseY: number, h: number, color: string, dark: string, seed = 1, blades = 22): VectorPath[] {
     const out: VectorPath[] = [];
     const rnd = (i: number) => { const x = Math.sin(seed * 91.7 + i * 12.9898) * 43758.5453; return x - Math.floor(x); };
-    const spread = (h * 0.27 * this.H) / this.W;
+    const spread = (h * 0.21 * this.H) / this.W;
 
     for (let i = 0; i < blades; i++) {
       const t = blades === 1 ? 0.5 : i / (blades - 1);
@@ -284,7 +284,7 @@ export class D {
       out.push(this.taper(`${name} blade ${i + 1}`,
         [[bx, baseY], [midX + sway * 0.3, baseY - bh * 0.38],
          [midX + sway, baseY - bh * 0.72], [tipX + sway, baseY - bh]],
-        [0.011 * h + 0.0006, 0.007 * h + 0.0004, 0.003 * h + 0.0002, 0.0005], i % 3 === 0 ? dark : color));
+        [0.0055 * h + 0.0004, 0.0036 * h + 0.0003, 0.0016 * h + 0.0002, 0.0004], i % 3 === 0 ? dark : color));
       // Scatter-brush style secondary blade: shorter, offset, varied.
       if (i % 3 === 0) out.push(this.taper(`${name} scatter blade ${i + 1}`,
         [[bx + spread * 0.06, baseY], [midX + sway * 0.6 + spread * 0.05, baseY - bh * 0.34],
