@@ -3,6 +3,7 @@ import {directPulseMusic} from './utils/pulseMusicDirection';
 import {planPulseEmotion} from './utils/pulseEmotion';
 import { recordPulseCorrection } from './utils/pulsePreferences';
 import { createProjectHistory, projectHistoryReducer, undoTarget, redoTarget } from './utils/projectHistory';
+import {prepareGeneratedTimelineCommit} from './utils/pulseUiCommit';
 import { PreviewPacer, parsePreviewProfile, type PreviewProfile } from './utils/previewPerformance';
 import { DeferredStudio } from './components/DeferredStudio';
 import { StudioLauncher } from './components/StudioLauncher';
@@ -192,6 +193,7 @@ export default function App() {
   const [saveStatus, setSaveStatus] = useState('Loading projects…');
   const [previewAtTime, setPreviewAtTime] = useState(false);
   const [layerTimingPreview, setLayerTimingPreview] = useState(0);
+  const [generatedPreviewEpoch,setGeneratedPreviewEpoch]=useState(0);
   const saveQueue = useRef<Promise<unknown>>(Promise.resolve());
   const [saveAttempt, setSaveAttempt] = useState(0);
   const [loadAttempt, setLoadAttempt] = useState(0);
@@ -291,6 +293,7 @@ export default function App() {
     [projects, activeProjectId]
   );
 
+  const activeProjectLatest=useRef(activeProject);activeProjectLatest.current=activeProject;
   const safeSceneIndex = Math.min(activeSceneIndex, Math.max(0, activeProject.scenes.length - 1));
   const activeScene = activeProject.scenes[safeSceneIndex];
   const previousScene = safeSceneIndex > 0 ? activeProject.scenes[safeSceneIndex - 1] : null;
@@ -1012,34 +1015,37 @@ export default function App() {
     }
   };
 
-  const handleApplyPulseCutScenes = ({
-    scenes,
-    voiceover,
-    replaceExisting,
-    autoMusic,
-  }: {
-    scenes: Scene[];
-    voiceover: VoiceoverTrackMeta;
-    replaceExisting: boolean;
-    autoMusic?: boolean;
-  }) => {
-    mutateActiveProject((proj) => {
-      const music=directPulseMusic(scenes,planPulseEmotion(scenes),Boolean(autoMusic && replaceExisting),proj.backgroundMusic,proj.audioTrackId);
-      return {
-      ...proj,
-      ...(music?{backgroundMusic:music,audioTrackId:music.trackId}:{}),
-      voiceover,
-      audioMuted: false,
-      showCaptions: true,
-      scenes: replaceExisting ? scenes : [...proj.scenes, ...scenes],
-    };});
+  // Stop transport before replacing the timeline; a previously timed preview
+  // at t=0 hides entrance-animated artwork. Start new work in editable layout.
+  const focusGeneratedTimeline=(scenes:Scene[],index:number)=>{
+    if(rafRef.current!==null){cancelAnimationFrame(rafRef.current);rafRef.current=null;}
+    voiceoverPlayer.stop();audioSynth.stop();voxScoreEngine.stop();playbackFoley.stopLive();
+    focusScene(scenes,index);setGeneratedPreviewEpoch(n=>n+1);
     setIsPulseCutOpen(false);
-    setActiveSceneIndex(replaceExisting ? 0 : activeProject.scenes.length);
-    setSelectedElementId(null);
-    setCurrentTime(replaceExisting ? 0 : totalDuration);
-    setIsPlaying(false);
-    const reviewCount = scenes.filter(s=>s.elements.some(e=>e.label.startsWith("Review needed ·"))).length;
-    showToast(`PulseCut built ${scenes.length} scenes · ${scenes.reduce((n,s)=>n+s.elements.filter(e=>e.vectorForge||e.vectorGraphic).length,0)} vector layers${reviewCount ? ` · ${reviewCount} need illustration review` : ""}`);
+  };
+  const handleApplyPulseCutScenes = ({
+    scenes,voiceover,replaceExisting,autoMusic,
+  }: {scenes:Scene[];voiceover:VoiceoverTrackMeta;replaceExisting:boolean;autoMusic?:boolean}) => {
+    const current=activeProjectLatest.current;
+    if(current.id!==activeProject.id)throw Error('Project changed during generation; existing timeline was preserved.');
+    const next=prepareGeneratedTimelineCommit(current.scenes,scenes,replaceExisting);
+    // Optional automatic music cannot throw inside React's reducer and crash
+    // the editor after a valid visual timeline has already been generated.
+    let music:ReturnType<typeof directPulseMusic>|undefined;
+    try{music=directPulseMusic(scenes,planPulseEmotion(scenes),Boolean(autoMusic&&replaceExisting),current.backgroundMusic,current.audioTrackId);}
+    catch(error){console.warn('Optional automatic music retained previous settings',error);}
+    mutateActiveProject(proj=>({...proj,...(music?{backgroundMusic:music,audioTrackId:music.trackId}:{}),voiceover,audioMuted:false,showCaptions:true,scenes:next.scenes}));
+    focusGeneratedTimeline(next.scenes,next.sceneIndex);
+    const reviewCount=scenes.filter(s=>s.elements.some(e=>e.label.startsWith("Review needed ·"))).length;
+    showToast(`PulseCut built ${scenes.length} scenes · ${scenes.reduce((n,s)=>n+s.elements.filter(e=>e.vectorForge||e.vectorGraphic).length,0)} vector layers${reviewCount?` · ${reviewCount} need illustration review`:""}`);
+  };
+  const handleApplyScriptScenes=(scenes:Scene[],replace:boolean)=>{
+    const current=activeProjectLatest.current;
+    if(current.id!==activeProject.id||current.voiceover?.audioUrl)throw Error('Project changed or contains recorded narration; existing timeline was preserved.');
+    const next=prepareGeneratedTimelineCommit(current.scenes,scenes,replace);
+    mutateActiveProject(proj=>({...proj,showCaptions:true,scenes:next.scenes}));
+    focusGeneratedTimeline(next.scenes,next.sceneIndex);
+    showToast(`Built ${scenes.length} script scenes · ${scenes.reduce((n,s)=>n+s.elements.filter(e=>e.vectorForge||e.vectorGraphic).length,0)} vector layers`);
   };
 
   // Pro studio keyboard shortcuts in Editor (Undo/Redo, Space play/pause, Duplicate, Arrow nudge)
@@ -1179,6 +1185,7 @@ export default function App() {
               project={activeProject}
               projectTime={currentTime}
               previewAtTime={previewAtTime}
+              previewResetEpoch={generatedPreviewEpoch}
               strictTimingPreview={layerTimingPreview}
               projectName={activeProject.name}
               aspectRatio={activeProject.aspectRatio}
@@ -1513,6 +1520,7 @@ export default function App() {
       {/* PulseCut Voiceover Auto-Scenes Studio Modal */}
       <DeferredStudio retain open={isPulseCutOpen} onClose={()=>setIsPulseCutOpen(false)}>
       <PulseCutModal
+        key={activeProject.id}
         isOpen={isPulseCutOpen}
         existingVoiceover={activeProject.voiceover}
         manualAudioMaster={activeProject.audioMaster?.enabled===true}
@@ -1520,7 +1528,7 @@ export default function App() {
         onVaultAssetSaved={a=>setCustomAssets(old=>[a,...old.filter(x=>x.id!==a.id)])}
         onClose={() => setIsPulseCutOpen(false)}
         ratio={activeProject.aspectRatio}
-        onApplyScriptScenes={(scenes,replace)=>{mutateActiveProject(p=>({...p,showCaptions:true,scenes:replace?scenes:[...p.scenes,...scenes]}));setIsPlaying(false);setActiveSceneIndex(replace?0:activeProject.scenes.length);setSelectedElementId(null);setCurrentTime(replace?0:totalDuration);setIsPulseCutOpen(false);showToast(`Built ${scenes.length} script scenes · ${scenes.reduce((n,s)=>n+s.elements.filter(e=>e.vectorForge||e.vectorGraphic).length,0)} vector layers · ${scenes.filter(s=>s.elements.some(e=>e.label.startsWith("Review needed ·"))).length} need review`);}}
+        onApplyScriptScenes={handleApplyScriptScenes}
         onApplyGeneratedScenes={handleApplyPulseCutScenes}
       />
       </DeferredStudio>

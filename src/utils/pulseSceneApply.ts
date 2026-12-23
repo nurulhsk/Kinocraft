@@ -1,4 +1,6 @@
 import {canonicalTerms} from './pulseAssetNames';
+import {hasMeaningfulPulseVisual,hasDesignedPulseTypography,type PulseVisualRequirement} from './pulseVisualIntent';
+import {typographicElements,analyzeTypographicScript,typographicTemplateFor} from './typographicStyle';
 import type {VectorReviewOwner} from './vectorLocalFeedback';
 import {approvedStructuredRoutes} from './pulseApprovedRoute';
 import type { AspectRatio, CanvasElement, EntranceAnimation, LibraryAsset, MotionEasing, Scene } from '../types/studio';
@@ -63,6 +65,7 @@ export interface PulseSceneApplyResult {
   engineSelection: EngineSelectionLog[];
   vectorReviewOwners:VectorReviewOwner[];
   vectorReviewDirections:readonly LocalSceneDirection[];
+  visualRequirements:PulseVisualRequirement[];
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
@@ -323,6 +326,7 @@ function applyVectorForge(
   localDirection?: LocalSceneDirection,
   allDirections?: readonly LocalSceneDirection[],
   directionSource: 'local-director' | 'rule-director' = 'local-director',
+  forceNarrative=false,
 ): void {
   const subjects = stringList(ins.payload.subjects);
   // No detected subject (generic narration, unsupported named subject,
@@ -369,7 +373,7 @@ function applyVectorForge(
     }
     const { family, elements, background, cameraMotion: storyCamera, enginePlan } = sentenceIllustrationElements(
       caption, ins.segmentIndex, prefix, 1, aspectRatio,
-      { captions: allCaptions, index: ins.segmentIndex, visualHint: localDirection ? localVisualHint(localDirection) : undefined, direction: localDirection, directions: allDirections },
+      { captions: allCaptions, index: ins.segmentIndex, visualHint: localDirection ? localVisualHint(localDirection) : undefined, direction: localDirection, directions: allDirections,forceIllustration:forceNarrative },
     );
     const taken = new Set(scene.elements.map(e => e.id));
     for (const el of elements) {
@@ -870,60 +874,83 @@ export function applyPulseEngineDecisions(
     }
   };
 
-  const generatedNonVector=(i:number)=>{
-    const caption=allCaptions[i]??out[i].caption,eng=effectiveDirection?.[i]?.engines;
-    const renderer=chooseRenderer(caption,effectiveDirection?.[i]);
-    const mode=plan.decisions[i]?.mode;
-    if(approvedRoutes[i].size>0)return true;
-    // A validated explicit model choice for a real illustration is still
-    // honored; the rule-based no-subject fallback is not an engine veto.
-    if(options.generatedInput&&renderer.source==='qwen'&&renderer.kind==='vector'&&eng?.vector?.draw?.trim()&&
-      mode!=='data-visual')return false;
-    return (options.generatedInput&&(renderer.kind!=='vector'||mode==='typography'||mode==='data-visual'||mode==='none'||
-        eng?.vector===null||/মানচিত্র|नक्शा|পৃথিবী.*সূর্য|पृथ्वी.*सूर्य/u.test(caption)||(/[?？]$/.test(caption.trim())&&/\b(?:why|what|how)\b|কেন|কীভাবে|क्यों|कैसे/iu.test(caption) )));
+  // The selected renderer is a proposal, not proof of a rendered visual.
+  // Literal data with a valid existing renderer must not be suppressed by an
+  // incorrect model vector/null choice.
+  const rendererFor=(i:number)=>{
+    const caption=allCaptions[i]??out[i].caption,rule=chooseRenderer(caption);
+    if(rule.kind==='d3-data'&&literalDataRows(caption).length>=2)return rule;
+    return chooseRenderer(caption,effectiveDirection?.[i]);
   };
-  // Literal typography is a real editable text layer with actual TypeMotion.
-  // Preserve authored inputs; never cover a matched photo or approved route.
-  const literalTypography=(scene:Scene,i:number,reason:string)=>{
-    if(!scene.caption.trim())return false;
+  const explicitTitle=(i:number):string|undefined=>{
+    const caption=(allCaptions[i]??out[i].caption).trim();
+    const named=caption.match(/^(?:title|heading|শিরোনাম|शीर्षक)\s*[:：]\s*(.{1,120})$/iu)?.[1];
+    if(named)return named.trim();
+    const eng=effectiveDirection?.[i]?.engines;
+    // A bare title may be an intentional model-directed title, not a
+    // sentence copied from the separate SRT track.
+    if(eng?.renderer?.kind==='typographic'&&eng.template?.layout==='typographic'&&(eng.type?.headline?.trim()===caption||eng.asset?.icon?.trim())&&
+       /^[\p{L}\p{M}]+(?:\s+[\p{L}\p{M}]+){0,2}$/u.test(caption))return caption;
+  };
+  // Keep the existing actual tech/launch typography engine available.
+  // Ordinary narration, or an invalid Qwen request, is not a title card.
+  const techStyle=analyzeTypographicScript(allCaptions).enabled;
+  const explicitDesignedTech=(i:number)=>{
+    const caption=allCaptions[i]??out[i].caption;
+    if(!techStyle)return false;
+    const template=typographicTemplateFor(caption,i,allCaptions);
+    return ['chart-bars','split-comparison','pricing-cards','gauge','not-equal'].includes(template)&&
+      (literalDataRows(caption).length>0||/\b(?:versus|vs\.?|not equal|compared)\b/i.test(caption));
+  };
+  const visualRequirements:PulseVisualRequirement[]=out.map(s=>({sceneId:s.id,kind:'visual',aspectRatio}));
+  const generatedNonVector=(i:number)=>approvedRoutes[i].size>0||
+    Boolean(options.generatedInput&&(explicitTitle(i)||explicitDesignedTech(i)||rendererFor(i).kind==='d3-data'||rendererFor(i).kind==='three3d'||
+      plan.decisions[i]?.mode==='data-visual'));
+  // Intentional title design is actual native typography + authored visual
+  // treatment. A raw full-caption heading is deliberately not a fallback.
+  const designedTitle=(scene:Scene,i:number,title:string,structuredTech=false):boolean=>{
     if(hasVisiblePulsePhoto(scene)||scene.elements.some(e=>!e.hidden&&e.locked))return false;
     const original=options.originalScenes?.[i];
-    const isGenerated=(e:CanvasElement)=>!e.locked&&(
+    const generated=(e:CanvasElement)=>!e.locked&&(
       (!original?.elements.some(p=>p.id===e.id)&&e.id.startsWith(scene.id+'-directed-'))||
       (scene.id.startsWith('offline-')&&e.id.startsWith(scene.id+'-')&&e.fullBleed&&
        (e.label.startsWith('Sentence illustration /')||e.label.startsWith('Vector Forge /'))) ||
       (!original?.elements.some(p=>p.id===e.id)&&e.id.startsWith(scene.id+'-pulse-vf-')));
-    // A real user-authored visible visual must not be displaced by fallback type.
-    if(original?.elements.some(e=>!e.hidden&&e.opacity>0&&!isGenerated(e)))return false;
-    // Retain a genuinely bound, exact approved single icon if it serves
-    // this literal heading. It is never a substitute for an ordinary story.
+    if(original?.elements.some(e=>!e.hidden&&e.opacity>0&&!generated(e)))return false;
     const captionTerms=new Set(canonicalTerms(scene.caption));
-    const retainedIcon=scene.elements.find(e=>!e.hidden&&isGenerated(e)&&e.type==='vector-icon'&&!!e.lucideIconName&&
+    const retainedIcon=scene.elements.find(e=>!e.hidden&&generated(e)&&e.type==='vector-icon'&&!!e.lucideIconName&&
       options.approvedAssets?.some(a=>{
         const terms=canonicalTerms(a.name);
         return e.label===`AssetVault · ${a.name}`&&a.elementTemplate.type==='vector-icon'&&
           a.elementTemplate.lucideIconName===e.lucideIconName&&terms.length>0&&terms.every(t=>captionTerms.has(t));
       }));
-    for(const e of scene.elements)if(!e.hidden&&isGenerated(e)&&e!==retainedIcon)e.hidden=true;
-    if(retainedIcon){retainedIcon.x=30;retainedIcon.y=12;retainedIcon.width=40;retainedIcon.height=40;}
-
-    let heading=scene.elements.find(e=>!e.hidden&&!e.locked&&e.label==='PulseCut kinetic headline'&&e.text===scene.caption);
-    if(!heading){
-      const count=Array.from(scene.caption).length;
-      heading={id:uniqueId(scene,scene.id+'-pulse-type-heading'),type:'heading',label:'PulseCut kinetic headline',
-        x:7,y:retainedIcon?56:16,width:86,height:retainedIcon?22:60,text:scene.caption,
-        color:(luminance(scene.backgroundColor)??0)>.35?'#14202B':'#F4F6F8',
-        fontSize:count>140?26:count>70?32:42,opacity:1,animation:'fade',easing:'ease-out',animDuration:.5,delay:0,zIndex:maxZ(scene)+1};
-      scene.elements.push(heading);
+    const design=typographicElements(title,i,scene.id+'-pulse-designed-title',maxZ(scene)+1,aspectRatio??'16:9',{captions:structuredTech?allCaptions:[title],index:structuredTech?i:0,duration:scene.duration});
+    if(structuredTech&&!['chart-bars','split-comparison','pricing-cards','gauge','not-equal'].includes(design.template))return false;
+    // Do not add an arbitrary built-in icon to an intentional title.
+    const elements=design.elements.filter(e=>e.type!=='vector-icon');
+    const staged={...scene,backgroundColor:design.background,elements:[...elements]};
+    if(!hasDesignedPulseTypography(staged,aspectRatio))return false;
+    for(const e of scene.elements)if(!e.hidden&&generated(e)&&e!==retainedIcon)e.hidden=true;
+    if(retainedIcon){
+      retainedIcon.x=70;retainedIcon.y=15;retainedIcon.width=22;retainedIcon.height=22;
+      retainedIcon.zIndex=maxZ(staged)+maxZ(scene)+1;
     }
-    if(retainedIcon){heading.x=7;heading.y=56;heading.width=86;heading.height=22;}
-    if(!heading.typeMotion){
-      const requested=effectiveDirection?.[i]?.engines?.type?.effect;
-      heading.typeMotion=normalizeTypeMotion({effect:requested&&requested!=='counter'?requested:'rise',split:'word',duration:.65,stagger:.05,distance:35,accent:accentOf(scene),reverse:false,startValue:0})
-        ??normalizeTypeMotion({effect:'rise',split:'word',duration:.65,stagger:.05,distance:35,accent:accentOf(scene),reverse:false,startValue:0});
-    }
-    applied.push(`scene ${i+1} (${scene.id}): type-motion literal narration treatment (${reason}); no forced illustration`);
+    for(const e of scene.elements)if(!e.hidden&&e.label==='PulseCut kinetic headline'&&
+       !original?.elements.some(p=>p.id===e.id))e.hidden=true;
+    scene.backgroundColor=design.background;scene.backgroundType='solid';scene.backgroundGradient=undefined;
+    scene.elements.push(...elements);scene.cameraMotion=undefined;
+    visualRequirements[i]={sceneId:scene.id,kind:'designed-typography',aspectRatio};
+    applied.push(`scene ${i+1} (${scene.id}): actual designed title treatment, separate caption stream preserved`);
     return true;
+  };
+  // A model's null/invalid renderer is not permission to leave a scene blank.
+  // Fallback uses the deterministic script direction, not the rejected model's
+  // unrelated subject proposal.
+  const drawDirection=(i:number)=>{
+    const d=effectiveDirection?.[i];
+    return localDirection&&d?.engines?.vector?.draw?.trim()&&rendererFor(i).kind==='vector'
+      ? {direction:d,directions:effectiveDirection,source:'local-director' as const}
+      : {direction:ruleDirection[i],directions:ruleDirection,source:'rule-director' as const};
   };
 
   for (const ins of ready) {
@@ -946,7 +973,10 @@ export function applyPulseEngineDecisions(
         break;
       case 'vector-forge':
         if(generatedNonVector(ins.segmentIndex))break; // validated primary decision, not unconditional VectorForge
-        drawAndRecord(scene, ins, caption, plan.decisions[ins.segmentIndex], applied, tag, aspectRatio, captions ?? scenes.map(s2 => s2.caption), manualCameras[ins.segmentIndex], storyCameraScenes, effectiveDirection?.[ins.segmentIndex], effectiveDirection, directionSource);
+        if(options.generatedInput){
+          const d=drawDirection(ins.segmentIndex);
+          drawAndRecord(scene,ins,caption,plan.decisions[ins.segmentIndex],applied,tag,aspectRatio,allCaptions,manualCameras[ins.segmentIndex],storyCameraScenes,d.direction,d.directions,d.source,true);
+        }else drawAndRecord(scene, ins, caption, plan.decisions[ins.segmentIndex], applied, tag, aspectRatio, captions ?? scenes.map(s2 => s2.caption), manualCameras[ins.segmentIndex], storyCameraScenes, effectiveDirection?.[ins.segmentIndex], effectiveDirection, directionSource);
         break;
       case 'evidence':
         evidenceElement(scene, ins, applied, tag);
@@ -1002,7 +1032,7 @@ export function applyPulseEngineDecisions(
     // never attached). The generated illustration it replaces is
     // hidden, not deleted; a user's own full-bleed visual or a
     // background image always wins and the renderer is skipped.
-    const renderer = chooseRenderer(captions?.[segmentIndex] ?? scene.caption, effectiveDirection?.[segmentIndex]);
+    const renderer = options.generatedInput?rendererFor(segmentIndex):chooseRenderer(captions?.[segmentIndex] ?? scene.caption, effectiveDirection?.[segmentIndex]);
     if ((renderer.kind === 'three3d' || renderer.kind === 'd3-data')
       && !scene.elements.some(e => !e.hidden && /^(Three\.js 3D|D3 data) \//.test(e.label))
       && !(renderer.kind === 'd3-data' && scene.elements.some(e => !e.hidden && e.dataMotion))
@@ -1067,12 +1097,22 @@ export function applyPulseEngineDecisions(
         } catch { /* fall through to vector illustration */ }
       }
     }
-    if(options.generatedInput&&generatedNonVector(segmentIndex)){
-      const meaningful=scene.elements.some(e=>!e.hidden&&(e.dataMotion||e.geoMotion||e.documentary||e.sceneParts||e.type==='metric'||
-        e.label.startsWith('D3 data /')||e.label.startsWith('Three.js 3D /')));
-      if(meaningful||hasVisiblePulsePhoto(scene))return;
-      const reason=renderer.kind==='typographic'?'model/renderer typography':`literal ${plan.decisions[segmentIndex]?.mode??'review'}`;
-      if(literalTypography(scene,segmentIndex,reason))return;
+    if(options.generatedInput){
+      const title=explicitTitle(segmentIndex);
+      if(title&&designedTitle(scene,segmentIndex,title))return;
+      if(hasMeaningfulPulseVisual(scene,aspectRatio))return;
+      if(explicitDesignedTech(segmentIndex)&&designedTitle(scene,segmentIndex,scene.caption,true))return;
+      const prefix=scene.id+`-pulse-vf-${segmentIndex}`,original=options.originalScenes?.[segmentIndex];
+      const failedDraft=scene.elements.some(e=>e.id.startsWith(prefix)&&!original?.elements.some(p=>p.id===e.id));
+      if(failedDraft)scene.elements=scene.elements.filter(e=>!e.id.startsWith(prefix)||original?.elements.some(p=>p.id===e.id));
+      const d=failedDraft?{direction:ruleDirection[segmentIndex],directions:ruleDirection,source:'rule-director' as const}:drawDirection(segmentIndex);
+      applied.push(`scene ${segmentIndex+1} (${scene.id}): no completed alternative visual; generating actual narrative artwork instead of caption fallback`);
+      drawAndRecord(scene,{id:`seg${segmentIndex}:narrative-visual-fallback`,engine:'vector-forge',segmentIndex,role:'support',priority:30,
+        timing:{startSec:0,endSec:scene.duration,beatsSec:[]},intent:'meaningful narrative illustration',payload:{subjects:plan.decisions[segmentIndex]?.subjects??[]},
+        constraints:[],dependsOn:[],fallback:'preserve-existing',reason:'no actual alternative visual',subTasks:[]} as PulseEngineInstruction,
+        allCaptions[segmentIndex]??scene.caption,plan.decisions[segmentIndex],applied,`scene ${segmentIndex+1} (${scene.id})`,aspectRatio,
+        allCaptions,manualCameras[segmentIndex],storyCameraScenes,d.direction,d.directions,d.source,true);
+      return;
     }
     // Model-authoritative: even with a compiled illustration present,
     // the model's whole-script subject must drive the scene (redraw
@@ -1182,6 +1222,26 @@ export function applyPulseEngineDecisions(
     }
   });
 
+  // A verified geographic or blood-flow mechanism panel is the focal image,
+  // not a small floating widget. Preserve its actual map projection,
+  // data and author ownership; only make its portrait frame readable.
+  if(options.generatedInput&&aspectRatio==='9:16')out.forEach((scene,i)=>{
+    for(const e of scene.elements)if(!e.hidden&&!e.locked&&(e.geoMotion||e.graphicKind==='vm-blood-circulation')&&approvedRoutes[i]?.has(e.id)){
+      e.x=4;e.width=92;e.y=12;e.height=66;
+    }
+  });
+
+  // Narration captions already have their own timeline. Generated raw
+  // transcript headlines must not float above real narrative artwork.
+  // Preserve all user-authored text and explicitly designed titles.
+  if(options.generatedInput)out.forEach((scene,i)=>{
+    if(visualRequirements[i]?.kind!=='visual')return;
+    const original=options.originalScenes?.[i];
+    for(const e of scene.elements)if(!e.hidden&&!e.locked&&
+      e.label==='PulseCut kinetic headline'&&e.text===scene.caption&&
+      !original?.elements.some(p=>p.id===e.id)) e.hidden=true;
+  });
+
   // Need-based engine selection (owner correction 2026-12-23): all
   // engines stay available, PulseCut uses one only if the scene
   // needs it; if not needed it gives nothing. Runs last so it can
@@ -1216,5 +1276,5 @@ export function applyPulseEngineDecisions(
     }
   });
 
-  return { scenes: out, plan, report, applied, engineSelection,vectorReviewOwners,vectorReviewDirections:effectiveDirection };
+  return { scenes: out, plan, report, applied, engineSelection,vectorReviewOwners,vectorReviewDirections:effectiveDirection,visualRequirements };
 }

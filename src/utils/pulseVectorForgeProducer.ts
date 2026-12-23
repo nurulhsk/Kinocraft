@@ -1,5 +1,6 @@
 import type { CanvasElement, EntranceAnimation, LoopAnimation } from '../types/studio';
 import { generatedArtworkFootprint } from './vectorComposition';
+import { literalHumanPoseSuffix } from './vectorHumanPose';
 import {
   compileVectorForgeDirection,
   vectorDirectionManifest,
@@ -340,7 +341,7 @@ export function directPulseVectorGraphic(request: PulseVectorForgeRequest): Puls
   const match = SUBJECTS.find(entry => entry.rx.test(caption));
   if (!match) return null;
   const accent = request.accentColor && hex.test(request.accentColor) ? request.accentColor.toLowerCase() : undefined;
-  const prompt = `A polished detailed ${accent ? accent + ' ' : ''}${match.subject}`;
+  const prompt = `A polished detailed ${accent ? accent + ' ' : ''}${match.subject}${match.subject === 'person' ? literalHumanPoseSuffix(caption) : ''}`;
   let planned: VectorDrawingDirection;
   try {
     planned = planVectorPrompt(prompt);
@@ -659,7 +660,7 @@ export function directPulseVectorScene(request: PulseVectorForgeRequest): PulseV
   const plan = composeVectorScenePlan({
     subjects: effectiveEntries.map(entry => ({
       subject: entry.subject,
-      prompt: `A polished detailed ${'accent' in entry && entry.accent ? entry.accent + ' ' : ''}${entry.subject}`,
+      prompt: `A polished detailed ${'accent' in entry && entry.accent ? entry.accent + ' ' : ''}${entry.subject}${entry.subject === 'person' && entry.count === 1 && effectiveEntries.filter(candidate => candidate.subject === 'person').length === 1 ? literalHumanPoseSuffix(caption) : ''}`,
     })),
     background: background.kind,
     variant,

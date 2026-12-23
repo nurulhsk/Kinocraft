@@ -123,15 +123,15 @@ export function buildVaultGraphic(kind:VaultGraphicKind,title:string,rows:VaultD
    const tall=W/H<1.2;
    const axis=tall?W*.09:385, end=tall?W*.91:1085;
    const y=scaleBand<string>().domain(rows.map(r=>r.label))
-      .range(tall?[H*.16,H*.84]:[160,630]).padding(tall ? .42 : .25);
+      .range(tall?[H*.18,H*.76]:[160,630]).padding(tall ? .38 : .25);
    const x=scaleLinear().domain([0,max]).range([0,end-axis]);
    if(!tall)body+=`<line x1="385" y1="150" x2="385" y2="640" stroke="${muted}" stroke-width="2"/>`;
    rows.forEach((r,i)=>{
-     const yy=y(r.label)??0,barHeight=Math.min(tall?H*.05:34,y.bandwidth());
+     const yy=y(r.label)??0,barHeight=Math.min(tall?H*.072:34,y.bandwidth());
      const label=escapeXml(r.label.slice(0,24)),figure=escapeXml(r.displayValue??r.value.toLocaleString('en-US'));
      // Vertical/square charts have labels above their bars rather than
      // cropping an entire 16:9 chart through a portrait full-bleed layer.
-     if(tall)body+=`<text x="${axis}" y="${yy-12}" fill="${ink}" font-size="24" font-family="Arial">${label}</text><text x="${end}" y="${yy-12}" text-anchor="end" fill="${ink}" font-size="22" font-family="Arial">${figure}</text><rect x="${axis}" y="${yy}" width="${x(r.value)}" height="${barHeight}" rx="5" fill="${shade(accent,i*0.07-0.1)}"/>`;
+     if(tall)body+=`<text x="${axis}" y="${yy-12}" fill="${ink}" font-size="32" font-family="Arial">${label}</text><text x="${end}" y="${yy-12}" text-anchor="end" fill="${ink}" font-size="30" font-family="Arial">${figure}</text><rect x="${axis}" y="${yy}" width="${x(r.value)}" height="${barHeight}" rx="5" fill="${shade(accent,i*0.07-0.1)}"/>`;
      else body+=`<text x="75" y="${yy+25}" fill="${ink}" font-size="22" font-family="Arial">${label}</text><rect x="${axis}" y="${yy}" width="${x(r.value)}" height="${barHeight}" rx="5" fill="${shade(accent,i*0.07-0.1)}"/><text x="${Math.min(1120,395+x(r.value))}" y="${yy+25}" fill="${ink}" font-size="20" font-family="Arial">${figure}</text>`;
    });
   }else if(kind==='line'){

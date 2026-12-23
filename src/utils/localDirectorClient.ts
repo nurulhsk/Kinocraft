@@ -76,41 +76,81 @@ export interface LocalDirectorSession {
 }
 /** A single worker/model lifetime for initial plan and serial engine reviews. */
 export function openLocalDirectorSession(captions:readonly string[],onProgress:(message:string)=>void,timeoutMs=10*60*1000,signal?:AbortSignal):LocalDirectorSession{
- let worker:Worker|undefined,closed=false,ready=false;
- let pending:{resolve:(v:any)=>void;reject:(e:Error)=>void;timer:ReturnType<typeof setTimeout>}|undefined;
+ // A single quantized model can consume several GB. Concurrent sessions
+ // must not instantiate a second worker, even from a different modal.
+ if(activeSessions.size){
+  const direction=Promise.resolve<LocalDirectorRunResult>({direction:null,status:'Local director already busy. Using rule-based direction.'});
+  return {direction,review:async()=>{throw Error('Local director already busy.');},close:()=>{}};
+ }
+ let worker:Worker|undefined,closed=false,ready=false,serial=0,lastProgress=-Infinity;
+ let pending:{id:number;expected:'direction'|'review';resolve:(v:any)=>void;reject:(e:Error)=>void;timer:ReturnType<typeof setTimeout>}|undefined;
+ let releaseClosed!:()=>void;
+ const closedSignal=new Promise<void>(resolve=>{releaseClosed=resolve;});
  const fail=(e:Error)=>{if(pending){const p=pending;pending=undefined;clearTimeout(p.timer);p.reject(e);}};
- const close=()=>{if(closed)return;closed=true;ready=false;fail(Error(signal?.aborted?'Local director cancelled.':'Local director session closed.'));worker?.terminate();activeSessions.delete(close);signal?.removeEventListener('abort',close);};
+ const close=()=>{if(closed)return;closed=true;ready=false;releaseClosed();fail(Error(signal?.aborted?'Local director cancelled.':'Local director session closed.'));
+  const current=worker;worker=undefined;
+  try{if(current){current.onmessage=null;current.onerror=null;current.onmessageerror=null;current.terminate();}}catch{/* disposal must never propagate into the editor */}
+  finally{activeSessions.delete(close);signal?.removeEventListener('abort',close);}
+ };
+ const fatal=(message:string)=>{fail(Error(message));close();};
  activeSessions.add(close);signal?.addEventListener('abort',close,{once:true});
- const ask=(payload:unknown,ms:number):Promise<any>=>new Promise((resolve,reject)=>{
+ const boundedTimeout=Number.isFinite(timeoutMs)&&timeoutMs>0?Math.min(timeoutMs,15*60*1000):10*60*1000;
+ const ask=(payload:Record<string,unknown>,expected:'direction'|'review',ms:number):Promise<any>=>new Promise((resolve,reject)=>{
   if(closed||signal?.aborted||!worker||pending){reject(Error('Local director session unavailable.'));return;}
-  pending={resolve,reject,timer:setTimeout(()=>{fail(Error('Local director timed out.'));close();},ms)};
-  try{worker.postMessage(payload);}catch(e){fail(Error('Local director worker failed to start.'));close();}
+  const id=++serial;
+  pending={id,expected,resolve,reject,timer:setTimeout(()=>fatal('Local director timed out.'),ms)};
+  try{worker.postMessage({...payload,requestId:id});}catch{fatal('Local director worker failed to start.');}
  });
+ const cachedHint=async()=>{
+  let timer:ReturnType<typeof setTimeout>|undefined;
+  try{return await Promise.race([
+   localModelCached(),
+   closedSignal.then(()=>false),
+   new Promise<boolean>(resolve=>{timer=setTimeout(()=>resolve(false),Math.min(2000,boundedTimeout));}),
+  ]);}finally{if(timer!==undefined)clearTimeout(timer);}
+ };
  const direction=(async():Promise<LocalDirectorRunResult>=>{
+  const started=Date.now();
   try{
    if(signal?.aborted)throw Error('Local director cancelled.');
-   const cached=await localModelCached();if(closed||signal?.aborted)throw Error('Local director cancelled.');
+   const cached=await cachedHint();if(closed||signal?.aborted)throw Error('Local director cancelled.');
+   const remaining=boundedTimeout-(Date.now()-started);if(remaining<=0)throw Error('Local director timed out.');
    worker=new Worker(new URL('./localDirector.worker.ts', import.meta.url),{type:'module'});
    worker.onmessage=({data})=>{
-    if(closed||signal?.aborted)return;
-    if(data.progress){onProgress(data.progress);return;}
-    if(data.error){fail(Error(String(data.error).slice(0,120)));close();return;}
-    if(pending){const p=pending;pending=undefined;clearTimeout(p.timer);p.resolve(data);}
+    if(closed||signal?.aborted||!pending)return;
+    if(!data||typeof data!=='object'||Array.isArray(data)||!Number.isSafeInteger(data.requestId)){fatal('Local director worker returned malformed data.');return;}
+    if(data.requestId!==pending.id)return; // stale response from an earlier request
+    if(typeof data.error==='string'&&data.error){fatal(data.error.slice(0,120));return;}
+    if(typeof data.progress==='string'&&data.progress){
+      const now=Date.now();
+      if(now-lastProgress>=500){lastProgress=now;try{onProgress(data.progress.slice(0,300));}catch{fatal('Local director progress callback failed.');}}
+      return;
+    }
+    if(pending.expected==='direction'?typeof data.text!=='string':typeof data.reviewText!=='string'){
+      fatal('Local director worker returned an unexpected response.');return;
+    }
+    const p=pending;pending=undefined;clearTimeout(p.timer);p.resolve(data);
    };
-   worker.onerror=()=>{fail(Error('Local director worker failed.'));close();};
-   const data=await ask({captions:[...captions],cached},timeoutMs);
-   const parsed=parseLocalDirection(data.text??'',captions.length);
+   worker.onerror=(event)=>{event?.preventDefault?.();fatal('Local director worker failed.');};
+   worker.onmessageerror=()=>fatal('Local director worker message could not be decoded.');
+   const data=await ask({captions:[...captions],cached},'direction',remaining);
+   if(closed||signal?.aborted)throw Error('Local director cancelled.');
+   const parsed=parseLocalDirection(data.text,captions.length);
    if(!parsed)throw Error('Local director returned unusable direction.');
    ready=true;
-   return {direction:parsed,elapsedMs:data.elapsedMs,status:`Local director read the whole script (${data.device??'device'}, ${Math.round((data.elapsedMs??0)/1000)}s).`};
+   const elapsedMs=typeof data.elapsedMs==='number'&&Number.isFinite(data.elapsedMs)&&data.elapsedMs>=0?data.elapsedMs:undefined;
+   const device=typeof data.device==='string'?data.device.slice(0,30):'device';
+   return {direction:parsed,elapsedMs,status:`Local director read the whole script (${device}, ${Math.round((elapsedMs??0)/1000)}s).`};
   }catch(e){close();return {direction:null,status:signal?.aborted?'Local director cancelled.':`${e instanceof Error?e.message:'Local director unavailable.'} Using rule-based direction.`};}
  })();
  const review=async(requests:readonly EngineReviewRequest[])=>{
   await direction;if(!ready||closed||signal?.aborted)throw Error('Local review session unavailable.');
   const prompt=engineReviewPrompt(requests);
-  const data=await ask({review:prompt},Math.min(timeoutMs,120000));
-  if(typeof data.reviewText!=='string')throw Error('Invalid local review response.');
-  return data.reviewText;
+  try{
+   const data=await ask({review:prompt},'review',Math.min(boundedTimeout,120000));
+   if(closed||signal?.aborted||typeof data.reviewText!=='string')throw Error('Invalid local review response.');
+   return data.reviewText;
+  }catch(e){close();throw e;}
  };
  return {direction,review,close};
 }

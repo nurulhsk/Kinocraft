@@ -1061,6 +1061,12 @@ export function cleanComposition(
       : keys.some(k => ['storm-rain', 'river-flood', 'village-home'].includes(k)) ? 'field'
       : 'field';
   }
+  // A person walking BESIDE water is on a bank, not underwater.
+  // Restrict this to an explicit dry-land action and adjacency.
+  const riverbank = /^(Hero person|Hero literal-person)$/i.test(heroLayer.name)
+    && /\b(?:walks?|walking|stands?|standing|sits?|sitting)\b/i.test(caption)
+    && /\b(?:beside|along|by|near) (?:the |a )?(?:river|lake|pond)\b/i.test(caption);
+  if(riverbank)placeKind='field';
   const art = rel ? relationArt(d, rel, bg, accent, {
     medium: placeKind === 'deepwater' || placeKind === 'water',
     surface: /\b(surface|waterline|dropped|falls? into|splash|above the water|into the (ocean|sea|water))\b/i.test(`${caption} ${directionText}`),
@@ -1157,6 +1163,22 @@ export function cleanComposition(
     }
   }
 
+  // Keep the complete depicted bird within the visible portrait crop.
+  // A grounded walker belongs on the lower bank, not in a floating
+  // motion-relation target box. Move paths together; preserve anatomy.
+  if(!landscape&&/^Hero bird$/i.test(heroLayer.name)&&!captionHeroKey){
+    const bb=bboxOf(heroPaths);
+    const fW=frame.x1-frame.x0,fH=frame.y1-frame.y0;
+    if(bb&&(bb.x0<frame.x0+fW*.06||bb.x1>frame.x1-fW*.06||
+      bb.y0<frame.y0+fH*.12||bb.y1>frame.y1-fH*.12))
+      heroPaths=placeInBox(heroPaths,frame,{x0:.08,y0:.18,x1:.92,y1:.83});
+  }
+  if(riverbank){
+    heroPaths=placeInBox(heroPaths,frame,{x0:.31,y0:.38,x1:.84,y1:.89});
+    const bb=bboxOf(heroPaths);
+    if(bb)heroPaths=transform(heroPaths,1,0,frame.y0+(frame.y1-frame.y0)*.89-bb.y1,(bb.x0+bb.x1)/2,bb.y1);
+  }
+
   heroPaths = enrich(heroPaths, bg, 1, style);
   if (secondaryPaths) secondaryPaths = enrich(secondaryPaths, bg, 0.65, style);
   const heroBox = bboxOf(heroPaths);
@@ -1183,6 +1205,7 @@ export function cleanComposition(
     ], 130), 'fade', 0),
     L('Midground context', capPaths([
       ...place.mid,
+      ...(riverbank?[d.blob('Place river beside bank',[[0,.77],[.21,.76],[.35,.79],[.23,.87],[.08,.98],[-.04,1.04]],mix(bg,'#3b8395',.65))]:[]),
       ...(secondaryPaths ?? []),
       ...supportFinal,
       ...(heroBox && placeKind !== 'deepwater' && placeKind !== 'space' ? groundShadow(d, frame, heroBox, bg) : []),

@@ -1595,7 +1595,7 @@ export function sentenceIllustrationElements(
   // story-motion/parallax pass must NOT be applied (parallax scale
   // would break the type layout) and the camera stays locked —
   // motion comes from the elements, never a whole-frame move.
-  if (captions.length >= 3) {
+  if (!ctx.forceIllustration&&captions.length >= 3) {
     const typo = analyzeTypographicScript(captions);
     if (typo.enabled) {
       const t = typographicElements(

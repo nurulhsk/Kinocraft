@@ -4,6 +4,7 @@ import {buildOfflinePlans,compileOfflineScenes} from './offlineDirector';
 import {executePulsePlan} from './pulseExecution';
 import {getBuiltInAssetCatalog} from '../data/assetCatalog';
 import {assertGeneratedScenes} from './pulseGenerationSafety';
+import {assertPulseVisualIntent,hasMeaningfulPulseVisual,hasDesignedPulseTypography} from './pulseVisualIntent';
 import {literalDataRows} from './rendererSelection';
 import {literalLocalizedMapCountries} from './evidenceIntelligence';
 import {matchGeneral} from './sentenceGeneral';
@@ -46,34 +47,46 @@ test('actual UI-equivalent mixed multilingual generation chooses genuine visible
  assert.ok(v[6].some(e=>e.documentary?.title==='Migration'));assert.ok(v[7].some(e=>e.graphicKind==='ds-quote'));
  assert.ok(v[8].some(e=>e.label.startsWith('Three.js 3D /')));
  assert.equal(vector(r.scenes[9]),true);assert.ok(v[9].some(e=>/Hero person/.test(e.label)));
- assert.ok(v[10].some(e=>e.typeMotion&&e.text===captions[10]));
- assert.ok(v[11].some(e=>e.typeMotion&&e.text===captions[11]));
+ assert.ok(hasMeaningfulPulseVisual(r.scenes[10]));
+ assert.ok(!v[10].some(e=>e.label==='PulseCut kinetic headline'&&e.text===captions[10]));
+ assert.ok(hasMeaningfulPulseVisual(r.scenes[11]));
+ assert.ok(!v[11].some(e=>e.label==='PulseCut kinetic headline'&&e.text===captions[11]));
  assert.ok(v[12].some(e=>e.label.includes('water-drop')));
  assert.equal(v[13].find(e=>e.geoMotion)?.geoMotion?.csv,'country\nIndia\nJapan');
  assert.ok(v[14].some(e=>e.label.startsWith('D3 data /')));
- assert.ok(v[15].some(e=>e.typeMotion&&e.text===captions[15]));
- assert.ok(v[16].some(e=>e.typeMotion&&e.text===captions[16]));
+ assert.ok(hasMeaningfulPulseVisual(r.scenes[15]));
+ assert.ok(!v[15].some(e=>e.label==='PulseCut kinetic headline'&&e.text===captions[15]));
+ assert.ok(hasMeaningfulPulseVisual(r.scenes[16]));
+ assert.ok(!v[16].some(e=>e.label==='PulseCut kinetic headline'&&e.text===captions[16]));
  assert.equal(v[17].find(e=>e.geoMotion)?.geoMotion?.csv,'country\nIndia\nJapan');
  assert.ok(v[18].some(e=>e.label.startsWith('D3 data /')));
- assert.ok(v[19].some(e=>e.typeMotion&&e.text===captions[19]));
+ assert.ok(hasMeaningfulPulseVisual(r.scenes[19]));
+ assert.ok(!v[19].some(e=>e.label==='PulseCut kinetic headline'&&e.text===captions[19]));
  assert.ok(v[20].some(e=>e.imageUrl===raster));assert.ok(v[21].some(e=>e.graphicKind==='ds-excerpt'));
  for(const [i,s] of r.scenes.entries()){
   assert.equal(s.caption,captions[i]);assert.equal(s.id,compiled[i].id);assert.equal(s.duration,5);
   assert.deepEqual(s.captionWindow,compiled[i].captionWindow);
-  if(i!==9&&i!==12){assert.equal(vector(s),false,`unexpected vector in ${captions[i]}`);assert.ok(r.engineSelection[i].notNeeded.some(e=>e.engine==='vector-forge'));}
+  if([0,1,2,3,4,5,6,7,8,13,14,17,18,20,21].includes(i)){assert.equal(vector(s),false,`unexpected vector in ${captions[i]}`);assert.ok(r.engineSelection[i].notNeeded.some(e=>e.engine==='vector-forge'));}
+  else assert.ok(hasMeaningfulPulseVisual(s));
  }
  assert.ok(r.engineSelection[4].selected.some(e=>e.engine==='scene-template'));
  assert.ok(r.engineSelection[20].selected.some(e=>e.engine==='asset-vault'));
 });
-test('explicit model typographic renderer and vector:null do not get overridden by compulsory illustration, including old compiled drafts',()=>{
- const captions=['Why does freedom always feel so far away from us?','The brain processes memories.','Sundial'];
+test('model null or inappropriate typography never suppresses narration while an explicit title retains actual designed typography, including old drafts',()=>{
+ const captions=['Why does freedom always feel so far away from us?','The brain processes memories.','Title: Sundial'];
  const direction:LocalSceneDirection[]=captions.map((caption,index)=>({index,meaning:caption,emotion:'calm',intention:'statement',subject:caption,action:'',secondary:'',relation:'',setting:'',style:'clean typography',camera:'locked',engines:{vector:null,template:{layout:'typographic'},type:{headline:caption,effect:'fade'},renderer:{kind:'typographic',reason:'injected type choice'}}}));
  for(const deferred of [true,false]){
   const compiled=compile(captions,deferred);
   const r=executePulsePlan([compiled,getBuiltInAssetCatalog(),[],[],'9:16'],false,direction);
   for(const [i,s] of r.scenes.entries()){
-   assert.equal(vector(s),false,captions[i]);assert.ok(visible(s).some(e=>e.typeMotion&&e.text===captions[i]));
-   assert.ok(r.engineSelection[i].selected.some(e=>e.engine==='type-motion'));assert.ok(r.engineSelection[i].notNeeded.some(e=>e.engine==='vector-forge'));
+   if(i<2){
+    assert.equal(r.visualRequirements[i].kind,'visual');
+    assert.ok(hasMeaningfulPulseVisual(s),captions[i]);assert.ok(!visible(s).some(e=>e.label==='PulseCut kinetic headline'&&e.text===captions[i]));
+   }else{
+    assert.equal(r.visualRequirements[i].kind,'designed-typography');assert.ok(hasDesignedPulseTypography(s));
+    assert.ok(visible(s).some(e=>e.text?.toLowerCase().includes('sundial')));
+   }
+   assertPulseVisualIntent(r.scenes,r.visualRequirements);
   }
  }
 });

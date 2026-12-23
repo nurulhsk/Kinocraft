@@ -61,6 +61,11 @@ const R: Rule[] = [
   ['justice-scales', 'interior', /\b(court|judge|justice|law|laws|legal|trial|verdict|guilty|innocent|rights|freedom|equality|protest|protests)\b/i, 3],
   ['soldier-shield', 'field', /\b(war|wars|army|soldier|soldiers|battle|attack|attacks|weapon|weapons|military|defence|defense|enemy|fight|fighting|conflict|violence|killed|border)\b/i, 3],
   ['monument-history', 'meadow', /\b(history|historical|ancient|century|centuries|ruins|monument|heritage|civilization|civilisation|independence|freedom fighter|old times|past|years ago)\b/i, 3],
+  ['earth-sun-orbit', 'space', /\bearth\b[^.?!]*\borbit\w*\b[^.?!]*\bsun\b/i, 15],
+  ['sundial', 'stage', /\bsundial\b/i, 8],
+  ['seated-dog', 'meadow', /\b(dog|dogs|puppy|puppies)\b/i, 9],
+  ['dark-sky', 'night', /\b(dark sky|sky darkened|dark clouds)\b/i, 8],
+  ['literal-person', 'meadow', /\b(childhood|little girl|little boy|girl walking|woman walking|person sitting|child walking|moment of silence|silent reflection)\b/i, 9],
   ['clock-time', 'stage', /\b(clock|hour|hours|minute|minutes|wait|waiting|deadline)\b/i, 2],
   ['key-lock', 'stage', /\b(secret|secrets|hidden|lock|locked|unlock|key|keys|password|privacy|private|safe|safety|secure|security|closed|open the door)\b/i, 3],
   ['map-globe', 'stage', /\b(world|globe|global|country|countries|nation|nations|map|maps|international|across|everywhere|earth|planet)\b/i, 2],
@@ -143,9 +148,28 @@ const POLYSEMY: [RegExp, string][] = [
   [/\bmarket is a jungle\b/gi, 'market danger'],
   [/\bbridge between\b/gi, 'connection between'],
 ];
+const localNarrativeRules:readonly [RegExp,string][]=[
+ [/কুকুর|कुत्ता|कुत्ते/u,'dog'],
+ [/পাখি|পক্ষী|पक्षी|चिड़िया/u,'bird'],
+ [/মস্তিষ্ক|दिमाग|मस्तिष्क/u,'brain'],
+ [/আকাশ[^।.!]{0,18}(?:কালো|অন্ধকার)|आकाश[^।.!]{0,18}(?:काला|अंधेरा)/u,'dark sky'],
+ [/ছোটবেলা|बचपन/u,'childhood'],
+ [/মেয়ে[^।.!]{0,40}হাঁট|लड़की[^।.!]{0,40}चल/u,'little girl walking'],
+ [/মেয়ে|মেয়েটি|लड़की/u,'little girl'],
+ [/গ্রাম|गाँव|गांव/u,'village'],
+ [/পুকুর|तालाब/u,'pond'],
+ [/সকাল|সকালে|सुबह/u,'sunrise'],
+ [/চুপচাপ[^।.!]{0,18}বস|चुपचाप[^।.!]{0,18}बैठ/u,'person sitting'],
+ [/ভাবি|ভাবতে|सोचते|सोचता/u,'brain'],
+ [/কেন[^।.!]{0,35}মৃত্যু[^।.!]{0,30}ভয়|मृत्यु[^।.!]{0,30}डर/u,'brain psychology'],
+ [/পৃথিবী[^।.!]{0,30}সূর্য[^।.!]{0,40}(?:ঘোরে|ঘুরছে)|पृथ्वी[^।.!]{0,30}सूर्य[^।.!]{0,40}(?:घूमती|चक्कर)/u,'earth orbits sun'],
+];
+const localNarrativeText=(text:string)=>localNarrativeRules.filter(([rx])=>rx.test(text)).map(([,english])=>english).join(' ');
 export function matchGeneral(caption: string, contextText = ''): GeneralMatch {
   let text = caption.trim();
   const equivalent=words(caption).filter(w=>canonical(w)!==w).map(canonical);
+  const local=localNarrativeText(caption);if(local)text+=' '+local;
+  if(/\bmorning\b/i.test(caption))text+=' sunrise';
   if(equivalent.length)text+=' '+[...new Set(equivalent)].join(' ');
   for (const [rx, rep] of POLYSEMY) text = text.replace(rx, rep);
   // Whole-script context at low weight: pronouns/references inherit the
@@ -169,6 +193,8 @@ export function matchGeneral(caption: string, contextText = ''): GeneralMatch {
     cur.score += w;
     scores.set(hero, cur);
   };
+  boost('brain-mind','stage',/\bbrain\b/i,8);
+  boost('sun-heat','meadow',/\bmorning\b|\bsunrise\b/i,5);
   boost('chart-fall', 'stage', /\b(market|price|prices|sales|economy|shares?)\b[^.?!]*\b(crash\w*|fell|fall\w*|drop\w*|declin\w*|collapse\w*)\b|\b(crash\w*|collapse\w*)\b[^.?!]*\b(market|economy)\b/i, 6);
   boost('chart-growth', 'stage', /\b(price|prices|cost|sales|market|income|wages?|revenue|profit)\b[^.?!]*\b(rose|rise\w*|increas\w*|grow\w*|surge\w*|doubl\w*|percent|\d)\b/i, 5);
   boost('bridge', 'ocean', /\b(build|built|building|construct\w*|cross\w*)\b[^.?!]*\bbridge\b|\bbridge\b[^.?!]*\b(river|across)\b/i, 6);
@@ -286,9 +312,13 @@ function planOne(caption: string, sceneIndex: number, ctx: IntentionContext, use
   // English context subject. Never turn Bengali water into a previous office.
   const localConcrete=words(caption).some(w=>canonical(w)!==w&&
     ['water','river','tree','forest','factory','electricity','sun','moon','home','food'].includes(canonical(w)));
-  const localMatch=localConcrete?matchGeneral(caption):undefined;
+  const localMatch=localConcrete||localNarrativeText(caption)||/\bmorning\b|\bbrain\b|moment of silence|silent reflection/i.test(caption)?matchGeneral(caption):undefined;
 
+  const continuity=/^(?:then|but|after|the next day|everything)|তারপর|পরের দিন|কিন্তু|সেই মুহূর্ত|लेकिन|अगले दिन|उसके बाद/u.test(caption.trim());
+  const idx=ctx.index??sceneIndex;
+  const previous=continuity&&idx>0?matchGeneral(ctx.captions?.[idx-1]??''):undefined;
   if(localMatch?.hero)m=localMatch;
+  else if(!matchGeneral(caption).hero&&previous?.hero)m=previous;
   else if (dir?.subject) {
     const dm = matchGeneral(`${dir.subject} ${dir.setting}`);
     if (dm.hero) m = { ...dm, people: m.people };
@@ -313,6 +343,9 @@ function planOne(caption: string, sceneIndex: number, ctx: IntentionContext, use
   const candidates: SceneSetting[] = [];
   const HERO_SETTING_OVERRIDE: Record<string, SceneSetting[]> = {
     goat: ['field', 'garden', 'riverbank'],
+    'seated-dog':['riverbank','garden','field'],
+    'dark-sky':['field','riverbank','night-street'],
+    'literal-person':['field','riverbank','street'],
     'water-carrier': ['riverbank', 'field', 'garden'],
     'market-stall': ['market', 'street'],
   };
@@ -528,7 +561,7 @@ export function generalComposition(caption: string, sceneIndex: number, landscap
     'hospital-cross': ['hospital-heart', 'medicine'],
     'school-bag': ['school', 'book-education'],
   };
-  const details = plan.details.filter(k => !(plan.hero && (DETAIL_HERO_DUP[k] ?? []).includes(plan.hero)));
+  const details = plan.details.filter(k => !(plan.hero && ((DETAIL_HERO_DUP[k] ?? []).includes(plan.hero)||k==='question-sign')));
   const detailPaths: VectorPath[] = [];
   if (details.length) {
     const spots = plan.camera === 'top-down'
@@ -543,13 +576,17 @@ export function generalComposition(caption: string, sceneIndex: number, landscap
     lay.baseY = 0.92;
   }
   const heroWithDetail = (cx: number, baseY: number, h: number): VectorPath[] => {
+    if(plan.hero==='literal-person'){
+      const description=caption+' '+localNarrativeText(caption)+(/moment of silence|silent reflection/i.test(caption)?' person sitting':'');
+      return drawPerson(d,cx,baseY,h,{...personFromText(description),name:'Narrated person'});
+    }
     if (!plan.hero || !HEROES[plan.hero]) return [];
     const det = heroDetailPaths(d, cx, baseY, h, plan.hero, pal, { variant: plan.variant });
     return [...det.under, ...HEROES[plan.hero](d, cx, baseY, h, plan.variant), ...det.over];
   };
   const heroPaths: VectorPath[] = details.length >= 2
     ? [] // detail objects carry the sentence; generic hero would repeat
-    : plan.hero && HEROES[plan.hero]
+    : plan.hero && (HEROES[plan.hero]||plan.hero==='literal-person')
       ? heroWithDetail(lay.cx, lay.baseY, lay.h)
       : plan.family.startsWith('composed-')
         ? composedSubjectPaths(d, ctx.direction?.subject ?? caption, ctx.direction?.setting ?? '', pal, lay.cx, lay.baseY, lay.h)
@@ -570,7 +607,7 @@ export function generalComposition(caption: string, sceneIndex: number, landscap
   }
 
   const support: VectorPath[] = [];
-  const heroHasPerson = ['water-carrier', 'market-stall', 'family-home', 'child-play', 'crowd']
+  const heroHasPerson = ['water-carrier', 'market-stall', 'family-home', 'child-play', 'crowd','literal-person']
     .includes(plan.hero ?? '');
   if (m.people && plan.hero && !heroHasPerson) {
     // Proper figures: pose/emotion/clothing read from the sentence.

@@ -5,6 +5,8 @@ import {attachPulseAudioMix} from '../utils/pulseAudioRuntime';
 import {directPulseAudio} from '../utils/pulseAudioDirection';
 import { executePulsePlan } from '../utils/pulseExecution';
 import {reviewExecutedPulseScenes} from '../utils/reviewExecutedPulseScenes';
+import {retainValidatedGeneration} from '../utils/pulseUiCommit';
+import {assertPulseVisualIntent} from '../utils/pulseVisualIntent';
 import { localDirectorEnabled, openLocalDirectorSession, setLocalDirectorEnabled, type LocalDirectorSession } from '../utils/localDirectorClient';
 import { LOCAL_MODEL_NAME, LOCAL_MODEL_SIZE_MB, LOCAL_MODEL_WASM_SIZE_MB } from '../utils/localDirector';
 import { BUILD_STAMP } from '../buildStamp';
@@ -478,7 +480,7 @@ export function PulseCutModal({
   const analysis = acousticAnalysis;
 
   if (!isOpen) return null;
-  if (scriptMode) return <ScriptToSceneModal ratio={ratio} hasVoiceover={Boolean(existingVoiceover)} onClose={()=>setScriptMode(false)} onApply={onApplyScriptScenes}/>;
+  if (scriptMode) return <ScriptToSceneModal ratio={ratio} hasVoiceover={Boolean(existingVoiceover)} useLocalDirector={useLocalDirector} assets={customLibraryAssets} onClose={()=>setScriptMode(false)} onApply={onApplyScriptScenes}/>;
 
   const latestUploadedVo = uploadedVOs[0] ?? null;
   const projectCustomVo =
@@ -737,12 +739,17 @@ export function PulseCutModal({
       subtitleCues: subtitleCues.length ? subtitleCues : undefined,
     };
 
-    if(localSession&&localDirection){
-      const review=await reviewExecutedPulseScenes({scenes,original:preExecutionScenes,execution,assets:reviewAssets,aspectRatio:ratio,voice:voiceoverMeta,manualAudioMaster,enableAutoFoley,session:localSession,signal:controller.signal,progress:m=>{check();setLocalDirectorStatus(m);}});
-      check();assertGeneratedScenes(review.scenes,profile.durationSec,processScene?[]:subtitleCues);scenes=review.scenes;
-      console.info('Actual local engine reviews',review.reports);
+    const validate=(candidate:Scene[])=>{
+      assertGeneratedScenes(candidate,profile.durationSec,processScene?[]:subtitleCues);
+      if(execution)assertPulseVisualIntent(candidate,execution.visualRequirements);
+    };
+    scenes=await retainValidatedGeneration(scenes,validate,localSession&&localDirection?async candidate=>{
+      const review=await reviewExecutedPulseScenes({scenes:candidate,original:preExecutionScenes,execution,assets:reviewAssets,aspectRatio:ratio,voice:voiceoverMeta,manualAudioMaster,enableAutoFoley,session:localSession!,signal:controller.signal,progress:m=>{check();setLocalDirectorStatus(m);}});
+      check();
       setLocalDirectorStatus(`Local engine reviews: ${review.reports.filter(r=>r.status==='applied').length} validated corrections, ${review.reports.filter(r=>!['not-needed','no-eligible-output'].includes(r.status)).length} requests.`);
-    }
+      return review.scenes;
+    }:undefined,controller.signal,message=>{console.warn('Rejected optional local review; validated generation retained',message);setLocalDirectorStatus('Local review unavailable; validated visuals retained.');});
+    check();
     onApplyGeneratedScenes({
       scenes,
       voiceover: voiceoverMeta,

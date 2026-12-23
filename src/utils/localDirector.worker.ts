@@ -10,15 +10,18 @@ import { assertDirectorCaptions, chooseLocalDirectorBackend, directLocalBatches,
  */
 let sharedGenerator:((messages:any,options:any)=>Promise<unknown>)|undefined;
 let running=false;
-self.onmessage = async ({ data }: MessageEvent<{ captions?: string[]; cached?: boolean; review?:{system:string;user:string} }>) => {
- if(running){self.postMessage({error:'Engine review worker is busy.'});return;}
+self.onmessage = async ({ data }: MessageEvent<{ captions?: string[]; cached?: boolean; review?:{system:string;user:string};requestId?:number }>) => {
+ const requestId=data?.requestId;
+ const respond=(payload:Record<string,unknown>)=>self.postMessage({...payload,requestId});
+ if(!Number.isSafeInteger(requestId)){respond({error:'Invalid local director request identity.'});return;}
+ if(running){respond({error:'Engine review worker is busy.'});return;}
  running=true;
   try {
     if(data.review){
       if(!sharedGenerator)throw Error('Local review requested without loaded director.');
-      self.postMessage({progress:'Qwen reviewing actual engine parameters…'});
+      respond({progress:'Qwen reviewing actual engine parameters…'});
       const output=await sharedGenerator([{role:'system',content:data.review.system},{role:'user',content:data.review.user}],{max_new_tokens:480,do_sample:false,temperature:0,repetition_penalty:1.05});
-      self.postMessage({reviewText:engineReviewAssistantText(output)});return;
+      respond({reviewText:engineReviewAssistantText(output)});return;
     }
     if(sharedGenerator)throw Error('Local model already initialized.');
     const captions = data.captions ?? [];
@@ -52,18 +55,21 @@ self.onmessage = async ({ data }: MessageEvent<{ captions?: string[]; cached?: b
         if (error instanceof Error && error.message.startsWith('Insufficient browser storage')) throw error;
       }
     }
-    self.postMessage({ progress: cached
+    respond({ progress: cached
       ? `Loading ${LOCAL_MODEL_NAME} ${backend.device} (compatible weights found in cache; runtime files may still need network)…`
       : `Loading ${LOCAL_MODEL_NAME} ${backend.device} (may fetch ~${backend.sizeMb} MB weights)…`, percent: 0 });
     const url = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2/dist/transformers.min.js';
     const { pipeline, env } = await import(/* @vite-ignore */ url);
     env.allowLocalModels = false;
     env.useBrowserCache = typeof caches !== 'undefined';
+    let lastFileProgress=-Infinity;
     const progress_callback = (p: { status?: string; progress?: number; file?: string }) => {
-      if (p.status === 'progress' && typeof p.progress === 'number') {
-        self.postMessage({
-          progress: modelLoadProgressLabel(cached, p.progress),
-          percent: Math.round(p.progress),
+      if (p.status === 'progress' && typeof p.progress === 'number'&&Number.isFinite(p.progress)) {
+        const now=Date.now();if(now-lastFileProgress<500)return;lastFileProgress=now;
+        const percent=Math.min(100,Math.max(0,p.progress));
+        respond({
+          progress: modelLoadProgressLabel(cached, percent),
+          percent: Math.round(percent),
         });
       }
     };
@@ -93,10 +99,10 @@ self.onmessage = async ({ data }: MessageEvent<{ captions?: string[]; cached?: b
         },
       );
     }, (from, to) => {
-      self.postMessage({ progress: `${LOCAL_MODEL_NAME} directing scenes ${from + 1}-${to} of ${captions.length} (all engines)…`, percent: 100 });
+      respond({ progress: `${LOCAL_MODEL_NAME} directing scenes ${from + 1}-${to} of ${captions.length} (all engines)…`, percent: 100 });
     });
-    self.postMessage({ text: JSON.stringify(rows), elapsedMs: Date.now() - started, device: backend.device });
+    respond({ text: JSON.stringify(rows), elapsedMs: Date.now() - started, device: backend.device });
   } catch (error) {
-    self.postMessage({ error: error instanceof Error ? error.message : String(error) });
+    respond({ error: error instanceof Error ? error.message : String(error) });
   }finally{running=false;}
 };

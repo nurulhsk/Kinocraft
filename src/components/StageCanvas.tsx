@@ -57,6 +57,7 @@ interface StageCanvasProps {
   exportSize?: {width:number; height:number};
   projectTime: number;
   previewAtTime: boolean;
+  previewResetEpoch?:number;
   strictTimingPreview?: number;
   projectName: string;
   aspectRatio: AspectRatio;
@@ -90,7 +91,7 @@ const ASPECT_OPTIONS: Array<{ id: AspectRatio; label: string }> = [
 ];
 
 export function StageCanvas({
-  project, previewAtTime, strictTimingPreview = 0, exportSize,
+  project, previewAtTime, previewResetEpoch=0, strictTimingPreview = 0, exportSize,
   projectName,
   aspectRatio,
   scene,
@@ -114,9 +115,12 @@ export function StageCanvas({
   onDropLibraryAsset,
   onDropExternalFiles,
 }: StageCanvasProps) {
-  const [manualPreview, setExactPreview] = useState(false);
+  const [manualPreviewState,setManualPreviewState]=useState({epoch:previewResetEpoch,active:false});
+  const manualPreview=manualPreviewState.epoch===previewResetEpoch&&manualPreviewState.active;
+  const setExactPreview=(active:boolean)=>setManualPreviewState({epoch:previewResetEpoch,active});
   const [layoutOverride, setLayoutOverride] = useState(false);
   useEffect(() => { if (isPlaying || strictTimingPreview > 0) setLayoutOverride(false); }, [isPlaying, strictTimingPreview]);
+  useEffect(()=>{setLayoutOverride(false);},[previewResetEpoch]);
   const cameraActive = Boolean(scene.cameraMotion?.enabled || previousScene?.cameraMotion?.enabled);
   const composerActive = Boolean(scene.elements.some(el => el.layerLink || el.physicsMotion || Object.values(el.motionTracks ?? {}).some(keys => keys.length)) || previousScene?.elements.some(el => el.layerLink || el.physicsMotion || Object.values(el.motionTracks ?? {}).some(keys => keys.length)));
   const gradeActive = effectiveGrade(project.colorGrade,scene.colorGrade).enabled || Boolean(previousScene && effectiveGrade(project.colorGrade,previousScene.colorGrade).enabled);
@@ -581,7 +585,7 @@ export function StageCanvas({
                     className="absolute overflow-hidden"
                   >
                     <div className={layerFontCss(el) ? "kinocraft-layer-font contents" : "contents"} style={layerFontCss(el) ? {"--layer-font-family":layerFontCss(el)} as React.CSSProperties : undefined}>
-                      <StageElementRenderer el={el} graphicTime={Math.max(0,contTime-win.start-el.delay)} displayText={el.text??''} textScale={textScale} isEditing={false} onFinishEdit={()=>{}} />
+                      <StageElementRenderer el={el} graphicTime={Math.max(0,clock.time-el.delay)} displayText={el.text??''} textScale={textScale} isEditing={false} onFinishEdit={()=>{}} />
                     </div>
                   </div>
                   );

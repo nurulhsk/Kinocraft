@@ -32,10 +32,75 @@ test('aborting a local generation immediately terminates its worker and suppress
 test('one worker stays open for plan and two real review messages, then closes',async()=>{
  const old=globalThis.Worker;let instances=0,posts=0,terminated=0;
  class MockWorker{onmessage:any;onerror:any;constructor(){instances++;}
- postMessage(data:any){posts++;queueMicrotask(()=>{if(data.review)this.onmessage({data:{reviewText:'[]'}});else this.onmessage({data:{text:JSON.stringify([{meaning:'The descent begins',emotion:'wonder',intention:'statement',subject:'submersible',action:'sinks',secondary:'trench floor',relation:'toward',setting:'sea',style:'blue vector',camera:'locked'}]),device:'fixture'}});});}
+ postMessage(data:any){posts++;queueMicrotask(()=>{if(data.review)this.onmessage({data:{requestId:data.requestId,reviewText:'[]'}});else this.onmessage({data:{requestId:data.requestId,text:JSON.stringify([{meaning:'The descent begins',emotion:'wonder',intention:'statement',subject:'submersible',action:'sinks',secondary:'trench floor',relation:'toward',setting:'sea',style:'blue vector',camera:'locked'}]),device:'fixture'}});});}
  terminate(){terminated++;}}
  try{globalThis.Worker=MockWorker as unknown as typeof Worker;const session=openLocalDirectorSession(['The descent begins'],()=>{},5000);
  assert.ok((await session.direction).direction);assert.equal(terminated,0);const r={engine:'type-motion',requestId:'review-a',sceneId:'s',context:{duration:1},allowedActions:{duration:[.9,1.1]}};
  assert.equal(await session.review([r]),'[]');assert.equal(await session.review([{...r,requestId:'review-b'}]),'[]');assert.equal(instances,1);assert.equal(posts,3);session.close();assert.equal(terminated,1);
  }finally{globalThis.Worker=old;}
+});
+
+const planText=JSON.stringify([{scene:1,meaning:'The descent begins',emotion:'wonder',intention:'statement',subject:'submersible',action:'sinks',secondary:'trench floor',relation:'toward',setting:'sea',style:'blue vector',camera:'locked'}]);
+const reviewRequest={engine:'type-motion',requestId:'r',sceneId:'s',context:{duration:1},allowedActions:{duration:[.9,1.1]}};
+test('one active session refuses a concurrent second model; progress flood is bounded and stale reply cannot commit',async()=>{
+ const old=globalThis.Worker;let instances=0,terminated=0,instance:MockWorker|undefined;
+ const progress:string[]=[];
+ class MockWorker{onmessage:any;onerror:any;onmessageerror:any;constructor(){instances++;instance=this}
+  postMessage(msg:any){queueMicrotask(()=>{
+   for(let i=0;i<1000;i++)this.onmessage?.({data:{requestId:msg.requestId,progress:'loading '+i}});
+   this.onmessage?.({data:{requestId:msg.requestId-1,text:'[]'}});
+   this.onmessage?.({data:msg.review?{requestId:msg.requestId,reviewText:'[]'}:{requestId:msg.requestId,text:planText}});
+  })}terminate(){terminated++}}
+ try{
+  globalThis.Worker=MockWorker as unknown as typeof Worker;
+  const first=openLocalDirectorSession(['The descent begins'],m=>progress.push(m),5000);
+  const second=openLocalDirectorSession(['Different scene'],()=>{},5000);
+  assert.match((await second.direction).status,/already busy/);assert.equal((await second.direction).direction,null);
+  assert.ok((await first.direction).direction);assert.equal(instances,1);assert.equal(progress.length,1);
+  assert.equal(await first.review([reviewRequest]),'[]');
+  first.close();assert.equal(terminated,1);assert.equal(instance?.onmessage,null);
+ }finally{globalThis.Worker=old}
+});
+test('message decode error, malformed review and progress callback exception close model promptly',async()=>{
+ const old=globalThis.Worker;
+ let mode:'decode'|'review'|'progress'='decode',terminated=0;
+ class MockWorker{onmessage:any;onerror:any;onmessageerror:any;
+  postMessage(msg:any){queueMicrotask(()=>{
+   if(mode==='decode')this.onmessageerror?.({});
+   else if(mode==='progress')this.onmessage?.({data:{requestId:msg.requestId,progress:'upload'}});
+   else this.onmessage?.({data:msg.review?{requestId:msg.requestId,text:planText}:{requestId:msg.requestId,text:planText}});
+  })}terminate(){terminated++}}
+ try{
+  globalThis.Worker=MockWorker as unknown as typeof Worker;
+  let session=openLocalDirectorSession(['The descent begins'],()=>{},5000);
+  const decoded=await session.direction;assert.equal(decoded.direction,null);assert.match(decoded.status,/could not be decoded/);assert.equal(terminated,1);
+  mode='review';session=openLocalDirectorSession(['The descent begins'],()=>{},5000);
+  assert.ok((await session.direction).direction);
+  await assert.rejects(()=>session.review([reviewRequest]),/unexpected response/);
+  assert.equal(terminated,2);
+  mode='progress';session=openLocalDirectorSession(['The descent begins'],()=>{throw Error('render callback error')},5000);
+  const progress=await session.direction;assert.equal(progress.direction,null);assert.match(progress.status,/progress callback failed/);
+  assert.equal(terminated,3);
+ }finally{globalThis.Worker=old}
+});
+test('stalled browser cache lookup settles on cancellation without creating a worker',async()=>{
+ const old=globalThis.Worker,descriptor=Object.getOwnPropertyDescriptor(globalThis,'caches');let instances=0;
+ class MockWorker{constructor(){instances++}}
+ try{
+  Object.defineProperty(globalThis,'caches',{configurable:true,value:{keys:()=>new Promise(()=>{})}});
+  globalThis.Worker=MockWorker as unknown as typeof Worker;
+  const controller=new AbortController();const session=openLocalDirectorSession(['The descent begins'],()=>{},5000,controller.signal);
+  controller.abort();
+  const result=await session.direction;assert.equal(result.direction,null);assert.match(result.status,/cancelled/);assert.equal(instances,0);
+ }finally{globalThis.Worker=old;if(descriptor)Object.defineProperty(globalThis,'caches',descriptor);else delete (globalThis as any).caches;}
+});
+test('stalled cache lookup obeys bounded timeout and never starts a heavy model',async()=>{
+ const old=globalThis.Worker,descriptor=Object.getOwnPropertyDescriptor(globalThis,'caches');let instances=0;
+ class MockWorker{constructor(){instances++}}
+ try{
+  Object.defineProperty(globalThis,'caches',{configurable:true,value:{keys:()=>new Promise(()=>{})}});
+  globalThis.Worker=MockWorker as unknown as typeof Worker;
+  const result=await runLocalDirector(['The descent begins'],()=>{},25);
+  assert.equal(result.direction,null);assert.match(result.status,/timed out/);assert.equal(instances,0);
+ }finally{globalThis.Worker=old;if(descriptor)Object.defineProperty(globalThis,'caches',descriptor);else delete (globalThis as any).caches;}
 });

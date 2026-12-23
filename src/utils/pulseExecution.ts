@@ -1,3 +1,4 @@
+import {assertPulseVisualIntent} from './pulseVisualIntent';
 import {prepareVectorFeedback} from './vectorLocalFeedback';
 import {validPulseAudioMix} from './pulseAudioRuntime';
 import {revisePulseDesign} from './pulseRevision';
@@ -61,7 +62,8 @@ export function executePulsePlan(args: Parameters<typeof directPulseLayers>, ena
   // post-Foley layers that will reach the project, never the discarded
   // pre-application snapshot. Earlier corrections are history only.
   const final=applied.scenes;
-  return {scenes:final,vectorReviewPlan:localDirection?prepareVectorFeedback(final,applied.vectorReviewOwners,applied.vectorReviewDirections):undefined,enginePlan,engineReport,chromaDecisions,audioEmotion:planPulseEmotion(final),issues:[...issues.filter(issue=>issue.corrected),...inspectFinalPulseQuality(final),...inspectPulseDesign(final),...inspectPulseAudio(final)],suppressedCameraIds:[...suppressed],completedStages:['layer-direction',...completed,...(enableAutoFoley?['foley']:[]),'final-diagnostics'],
+  assertPulseVisualIntent(final,applied.visualRequirements);
+  return {scenes:final,visualRequirements:applied.visualRequirements,vectorReviewPlan:localDirection?prepareVectorFeedback(final,applied.vectorReviewOwners,applied.vectorReviewDirections):undefined,enginePlan,engineReport,chromaDecisions,audioEmotion:planPulseEmotion(final),issues:[...issues.filter(issue=>issue.corrected),...inspectFinalPulseQuality(final),...inspectPulseDesign(final),...inspectPulseAudio(final)],suppressedCameraIds:[...suppressed],completedStages:['layer-direction',...completed,...(enableAutoFoley?['foley']:[]),'final-diagnostics'],
   // Per-engine proof log (audit 2026-12-23): which engines PulseCut
   // selected per scene, which it judged not needed and why, and every
   // change actually applied. Previously computed then discarded.
