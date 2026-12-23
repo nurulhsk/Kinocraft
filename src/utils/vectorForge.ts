@@ -251,7 +251,7 @@ const advancedAppearanceProperties={
 };
 const basePathProperties={
   name:vectorName,closed:{type:'boolean'},fill:strokePaint,stroke:strokePaint,width:finiteNumber(0,80),
-  gradient:simpleGradient,nodes:{type:'array',minItems:2,maxItems:48,items:anchorSchema},
+  gradient:simpleGradient,nodes:{type:'array',minItems:2,maxItems:220,items:anchorSchema},
 };
 const vectorOutput=(pathProperties:object,maxPaths:number)=>({
   type:'object',additionalProperties:false,required:['title','paths'],properties:{
@@ -419,7 +419,7 @@ const lerpPoint=(a:XY,b:XY,t:number):XY=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]
 export function splitVectorSegment(path:VectorPath, index:number, t=.5, contour=0):VectorPath{
   const nodes=vectorContours(path)[contour],closed=contour>0||path.closed;
   if(!nodes||(path.contours&&vectorContours(path).reduce((n,c)=>n+c.length,0)>=MAX_VECTOR_COMPOUND_NODES))return path;
-  if(!Number.isInteger(index)||index<0||index>=nodes.length-Number(!closed)||nodes.length>=48||
+  if(!Number.isInteger(index)||index<0||index>=nodes.length-Number(!closed)||nodes.length>=220||
     !Number.isFinite(t)||t<=0||t>=1)return path;
   const end=(index+1)%nodes.length,a=nodes[index],b=nodes[end];
   const aPos:XY=[a.x,a.y], bPos:XY=[b.x,b.y];

@@ -38,7 +38,7 @@ function checkGraphic(value:unknown):VectorGraphic{
  const paths=array(row.paths,0,MAX_VECTOR_PATHS,'drawing paths');
  const strokeFlags=paths.map(raw=>{
   const p=object(raw,['name','closed','fill','stroke','width','nodes','gradient','strokeStyle','contours','fillRule','appearance','shadow','glow','paintStack','cornerRadius','innerShadow','pathId','hidden','locked','liveCompound'],'path');
-  const rings=[array(p.nodes,2,48,'path points'),...(p.contours===undefined?[]:array(p.contours,1,7,'path contours').map(ring=>array(ring,3,48,'contour points')))];
+  const rings=[array(p.nodes,2,220,'path points'),...(p.contours===undefined?[]:array(p.contours,1,7,'path contours').map(ring=>array(ring,3,220,'contour points')))];
   for(const node of rings.flat()){
    const part=object(node,['x','y','in','out'],'point');
    if(part.in!==undefined)array(part.in,2,2,'incoming handle');

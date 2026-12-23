@@ -13,13 +13,14 @@ import {groundDetail,groundDetailPalette} from './vectorGroundDetail';
 import {gradedPalette,toScenePalette} from './vectorPaletteGrade';
 import {buildAnimalFamily,type AnimalFamilyKind} from './vectorAnimalFamilies';
 import {defaultNaturePalettes,designedHouse,designedMountain,designedRiver,designedSun,designedTree} from './vectorNatureFamilies';
+import {D} from './sentenceDraw';
 
 // Offline semantic planner. Its procedural component vocabulary is deliberately bounded;
 // unrecognized concepts must fail rather than substitute an unrelated stock illustration.
 type Subject='camera'|'rocket'|'plant'|'clock'|'bulb'|'satellite'|'person'|'tree'|'mountain'|'wave'|'sun'|'cloud'|'city'|'house'|'bridge'|'factory'|'car'|'train'|'boat'|'airplane'|'book'|'smartphone'|'laptop'|'coin'|'chart'|'heart'|'globe'|'gear'|'farm'|'brain'|'shield'|'speech'|'pin'|'magnifier'|'key'|'trophy'|'river'|'elephant'|'bird'|'deer'|'butterfly'|'giraffe'|'tiger'|'whale'|'eagle'|'fish'|'bee'|'snake'|'cow'|'goat'|'horse'|'monkey'|'camel'|'woman'|'child'|'elderly'|'farmer'|'doctor'|'teacher'|'fisherman'|'worker'|'scientist'|'volcano'|'glacier'|'waterfall'|'desert'|'coral'|'dna'|'atom'|'virus'|'telescope'|'microscope'|'dam'|'windturbine'|'solarpanel'|'oilrig'|'submarine'|'lighthouse'|'balloon'|'drone'|'robot'|'temple'|'pyramid'|'hut'|'rickshaw'|'bullockcart'|'fishingboat'|'teagarden'|'ricepaddy'|'flood'|'drought'|'wildfire'|'earthquake'|'crowd'|'parliament'|'court'|'hospital'|'bazaar'|'vault'|'crash'|'hourglass'|'domino'|'puzzle'|'magnet'|'anchor'|'crown'|'mask'|'scales';
 type Paint=Omit<VectorPath,'name'|'nodes'|'closed'|'contours'|'pathId'|'hidden'|'locked'>;
 type Accent={base:string;light:string;dark:string};
-const colors:Record<string,string>={teal:'#398f91',blue:'#4379c8',red:'#c84b54',green:'#4d9161',purple:'#8c61b7',orange:'#da8946',yellow:'#d3a83c',pink:'#cf7299',black:'#353d4d',white:'#e7e9e6',silver:'#a4b5bd',gold:'#c7a05b'};
+const colors:Record<string,string>={teal:'#398f91',blue:'#4379c8',red:'#c84b54',green:'#4d9161',purple:'#8c61b7',orange:'#da8946',yellow:'#d3a83c',pink:'#cf7299',black:'#353d4d',white:'#e7e9e6',silver:'#a4b5bd',gold:'#c7a05b',turquoise:'#3aa6a0',peach:'#f2a56b',cream:'#f6e7c8',navy:'#22344d',slate:'#4a5d73',crimson:'#b03040',coral:'#e86a5a',amber:'#e8a33d',ivory:'#f7f0dc',indigo:'#33406e'};
 const mix=(a:string,b:string,n:number)=>'#'+[1,3,5].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*(1-n)+parseInt(b.slice(i,i+2),16)*n).toString(16).padStart(2,'0')).join('');
 const palette=(base:string):Accent=>({base,light:mix(base,'#f2ead8',.3),dark:mix(base,'#1c2a30',.42)});
 const grad=(from:string,to:string,angle=90)=>({from,to,angle});
@@ -74,7 +75,7 @@ const synonyms:Record<Subject,RegExp>={camera:/\b(camera|photographic camera)\b/
  glacier:/\b(glacier|glaciers|iceberg)\b/i,
  waterfall:/\b(waterfall|waterfalls)\b/i,
  desert:/\b(desert|deserts|dunes)\b/i,
- coral:/\b(coral|coral reef|reef)\b/i,
+ coral:/\b(coral reef|reef)\b|\bcoral\b(?![-\s](?:red|pink|orange|colou?r))/i,
  dna:/\b(dna|dna helix|double helix)\b/i,
  atom:/\b(atom|atoms|atomic)\b/i,
  virus:/\b(virus|viruses|bacteria|germ)\b/i,
@@ -1589,6 +1590,25 @@ const slotsFor=(relation:string):[Slot,Slot]=>{
 /** Scene layout is independent from the object vocabulary. All original paths remain
  * editable, with stable per-object IDs and logical groups; never flatten or simplify.
  * Keep the existing native document budget until the editor supports larger drawings. */
+function placeDirection(dir:VectorDrawingDirection,slot:Slot,prefix:string,idPrefix:string,filter?:(name:string)=>boolean,stretch=false){
+  const original=compileVectorForgeDirection(dir).graphic,extent=generatedArtworkFootprint(original);
+  if(!extent)throw Error('Empty source object.');
+  const kept=original.paths.filter(p=>!filter||filter(p.name));
+  const sx=stretch?(slot.right-slot.left)/(extent.maxX-extent.minX):Math.min((slot.right-slot.left)/(extent.maxX-extent.minX),(slot.bottom-slot.top)/(extent.maxY-extent.minY));
+  const sy=stretch?(slot.bottom-slot.top)/(extent.maxY-extent.minY):sx;
+  const s=Math.min(sx,sy);
+  const tx=(slot.left+slot.right)/2-sx*(extent.maxX+extent.minX)/2,ty=(slot.top+slot.bottom)/2-sy*(extent.maxY+extent.minY)/2;
+  const point=(pair:[number,number]):[number,number]=>[pair[0]*sx+tx,pair[1]*sy+ty];
+  const node=(n:VectorNode):VectorNode=>({x:n.x*sx+tx,y:n.y*sy+ty,...(n.in?{in:point(n.in)}:{}),...(n.out?{out:point(n.out)}:{})});
+  const paths=kept.map(p=>({...p,pathId:idPrefix+p.pathId!,name:prefix+p.name,nodes:p.nodes.map(node),width:p.width*s,
+    ...(p.contours?{contours:p.contours.map(r=>r.map(node))}:{}),
+    ...(p.shadow?{shadow:{...p.shadow,blur:p.shadow.blur*s,offsetX:p.shadow.offsetX*s,offsetY:p.shadow.offsetY*s}}:{}),
+    ...(p.innerShadow?{innerShadow:{...p.innerShadow,blur:p.innerShadow.blur*s,offsetX:p.innerShadow.offsetX*s,offsetY:p.innerShadow.offsetY*s}}:{}),
+    ...(p.glow?{glow:{...p.glow,radius:Math.max(1,p.glow.radius*s)}}:{}),
+    ...(p.cornerRadius?{cornerRadius:p.cornerRadius*s}:{}),
+    ...(p.paintStack?{paintStack:p.paintStack.map(v=>v.kind==='stroke'?{...v,width:v.width*s}:v.kind==='pattern'?{...v,pattern:{...v.pattern,size:Math.max(12,Math.min(240,v.pattern.size*s))}}:v)}:{})}));
+  return {paths,scale:s};
+}
 function composeScene(prompt:string,directions:VectorDrawingDirection[],relation:string):VectorDrawingDirection{
  if(directions.reduce((n,d)=>n+d.commands.length,0)>MAX_VECTOR_PATHS)throw Error(`This scene exceeds the current ${MAX_VECTOR_PATHS} editable path limit; no detail was discarded. Generate the objects separately.`);
  const commands:VectorDrawingInstruction[]=[],parts:VectorGenerationContract['parts'][number][]=[],groups:NonNullable<VectorDrawingDirection['groups']>=[];
@@ -1596,28 +1616,127 @@ function composeScene(prompt:string,directions:VectorDrawingDirection[],relation
   const cols=directions.length<=4?2:Math.ceil(Math.sqrt(directions.length*1.7));
   const rows=Math.ceil(directions.length/cols),cw=890/cols,ch=890/rows;
   const slot:Slot=directions.length===2?slotsFor(relation)[i]:({left:55+(i%cols)*cw,top:55+Math.floor(i/cols)*ch,right:55+(i%cols+1)*cw-18,bottom:55+(Math.floor(i/cols)+1)*ch-18});
-  const original=compileVectorForgeDirection(dir).graphic,extent=generatedArtworkFootprint(original);
-  if(!extent)throw Error('Empty source object.');
-  const s=Math.min((slot.right-slot.left)/(extent.maxX-extent.minX),(slot.bottom-slot.top)/(extent.maxY-extent.minY));
-  const tx=(slot.left+slot.right)/2-s*(extent.maxX+extent.minX)/2,ty=(slot.top+slot.bottom)/2-s*(extent.maxY+extent.minY)/2;
-  const prefix='Object '+(i+1)+': ',idPrefix='obj'+(i+1)+'-';
-  const point=(pair:[number,number]):[number,number]=>[pair[0]*s+tx,pair[1]*s+ty];
-  const node=(n:VectorNode):VectorNode=>({x:n.x*s+tx,y:n.y*s+ty,...(n.in?{in:point(n.in)}:{}),...(n.out?{out:point(n.out)}:{})});
-  const paths=original.paths.map(p=>{
-   const path:VectorPath={...p,pathId:idPrefix+p.pathId!,name:prefix+p.name,nodes:p.nodes.map(node),width:p.width*s,
-    ...(p.contours?{contours:p.contours.map(r=>r.map(node))}:{}),
-    ...(p.shadow?{shadow:{...p.shadow,blur:p.shadow.blur*s,offsetX:p.shadow.offsetX*s,offsetY:p.shadow.offsetY*s}}:{}),
-    ...(p.innerShadow?{innerShadow:{...p.innerShadow,blur:p.innerShadow.blur*s,offsetX:p.innerShadow.offsetX*s,offsetY:p.innerShadow.offsetY*s}}:{}),
-    ...(p.glow?{glow:{...p.glow,radius:Math.max(1,p.glow.radius*s)}}:{}),
-    ...(p.cornerRadius?{cornerRadius:p.cornerRadius*s}:{}),
-    ...(p.paintStack?{paintStack:p.paintStack.map(v=>v.kind==='stroke'?{...v,width:v.width*s}:v.kind==='pattern'?{...v,pattern:{...v.pattern,size:Math.max(12,Math.min(240,v.pattern.size*s))}}:v)}:{})};
-   return path;
-  });
+  const prefix='Object '+(i+1)+': ';
+  const {paths,scale:s}=placeDirection(dir,slot,prefix,'obj'+(i+1)+'-');
   commands.push(...paths.map(path=>({kind:'path' as const,path})));
   groups.push({id:'object-'+(i+1),name:dir.title,members:paths.map(p=>p.pathId!)});
   for(const p of dir.requirements?.parts??[])parts.push({...p,name:prefix+p.name,minSpan:Math.min((p.minSpan??18)*s,6),region:slot});
  });
  return {version:1,title:'Vector illustration scene',description:prompt.trim().slice(0,500),commands,groups,requirements:{parts:parts.slice(0,20)}};
+}
+/** Staged scene composition (general): a detailed prompt is staged by
+ * depth, not laid out as an icon grid. The engine reads each subject's
+ * own clause for position hints (upper-left, middle-right, foreground,
+ * background, lower third...) and assigns sky/far/mid/foreground depth,
+ * z-order and a slot; a staged background fills the frame behind them.
+ * No coordinates or scene help are supplied at generation time. */
+export type SceneDepth='sky'|'far'|'mid'|'foreground';
+const depthOf:Partial<Record<Subject,SceneDepth>>={sun:'sky',cloud:'sky',bird:'sky',airplane:'sky',balloon:'sky',satellite:'sky',rocket:'sky',mountain:'far',volcano:'far',glacier:'far',city:'far',river:'foreground',wave:'foreground',boat:'mid',bridge:'mid',house:'mid',hut:'mid',tree:'mid',farm:'mid',person:'foreground',woman:'foreground',child:'foreground',farmer:'foreground'};
+export interface StagedSubject{subject:Subject;clause:string;hint:string;depth:SceneDepth;slot:Slot;z:number}
+export function extractStagedSubjects(prompt:string):StagedSubject[]{
+ const clauses=prompt.split(/[.;\n]/).map(c=>c.trim()).filter(Boolean);
+ const found:{subject:Subject;at:number}[]=[];
+ for(const [subject,pattern] of Object.entries(synonyms) as [Subject,RegExp][]){
+  const extra=subject==='tree'?/\b(?:pine|evergreen) trees\b/i:undefined;
+  const m=prompt.match(pattern)??(extra?prompt.match(extra):null);
+  if(m?.index!==undefined)found.push({subject,at:m.index});
+ }
+ found.sort((a,b)=>a.at-b.at);
+ const picked=found.slice(0,8);
+ const hintOf=(subject:Subject,at:number)=>{
+  const clause=clauses.find(c=>{const i=prompt.indexOf(c);return at>=i&&at<i+c.length;})??'';
+  const local=at-prompt.indexOf(clause);
+  const hints=['upper-left','upper-right','middle-left','middle-right','lower third','foreground','background','to the right','to the left','upper','lower','central'];
+  let best='',bestDist=1e9;
+  for(const h of hints){const i=clause.toLowerCase().indexOf(h);if(i>=0&&Math.abs(i-local)<bestDist){bestDist=Math.abs(i-local);best=h;}}
+  return best;
+ };
+ let midIndex=0;
+ return picked.map(({subject,at})=>{
+  const clause=clauses.find(c=>{const i=prompt.indexOf(c);return at>=i&&at<i+c.length;})??subject;
+  const hint=hintOf(subject,at);
+  let depth=depthOf[subject]??'mid';
+  if(/foreground/.test(hint)&&depth==='mid')depth='foreground';
+  if(/background/.test(hint)&&depth==='mid')depth='far';
+  const slot=stagedSlot(subject,depth,hint,midIndex);
+  if(depth==='mid')midIndex++;
+  const z={sky:10,far:20,mid:30,foreground:40}[depth]+midIndex;
+  return {subject,clause,hint,depth,slot,z};
+ });
+}
+function stagedSlot(subject:Subject,depth:SceneDepth,hint:string,midIndex:number):Slot{
+ const left=/left/.test(hint),right=/right/.test(hint),upper=/upper/.test(hint),lower=/lower|foreground/.test(hint);
+ if(depth==='sky'){
+  if(subject==='sun')return left?{left:40,top:40,right:420,bottom:420}:right?{left:580,top:40,right:960,bottom:420}:{left:310,top:30,right:690,bottom:410};
+  return right?{left:430,top:20,right:990,bottom:430}:left?{left:10,top:20,right:570,bottom:430}:{left:220,top:20,right:780,bottom:400};
+ }
+ if(depth==='far')return{left:0,top:300,right:1000,bottom:660};
+ if(subject==='river'||subject==='wave')return{left:0,top:600,right:1000,bottom:1000};
+ if(subject==='bridge')return left?{left:0,top:430,right:640,bottom:700}:right?{left:360,top:430,right:1000,bottom:700}:{left:80,top:430,right:920,bottom:700};
+ if(subject==='house'||subject==='hut'||subject==='farm')
+  return right?{left:560,top:380,right:960,bottom:720}:left?{left:40,top:380,right:440,bottom:720}:{left:300,top:380,right:700,bottom:720};
+ if(subject==='tree')return right||midIndex>0?{left:760,top:180,right:1000,bottom:760}:{left:0,top:180,right:240,bottom:760};
+ if(depth==='foreground')return{left:340,top:520,right:660,bottom:980};
+ const spots:Slot[]=[{left:60,top:420,right:420,bottom:760},{left:580,top:420,right:940,bottom:760},{left:320,top:460,right:680,bottom:800}];
+ return spots[midIndex%spots.length];
+}
+function composeStagedScene(prompt:string):VectorDrawingDirection|null{
+ const staged=extractStagedSubjects(prompt);
+ if(staged.length<3)return null;
+ const variant:VectorSceneVariant=/sunset|sunrise|dusk|dawn/i.test(prompt)?'sunset':/night/i.test(prompt)?'night':/monsoon|rain/i.test(prompt)?'monsoon':'day';
+ const commands:VectorDrawingInstruction[]=[],groups:NonNullable<VectorDrawingDirection['groups']>=[],parts:VectorGenerationContract['parts'][number][]=[];
+ const bg=planVectorBackground('sky',variant,{celestial:!staged.some(s=>s.subject==='sun')});
+ const bgPlaced=placeDirection(bg,{left:0,top:0,right:1000,bottom:1000},'Staged background: ','stage-bg-',
+  name=>!/contact shadow|celestial \/ glow ring|clouds \/ 3/i.test(name)&&!(staged.some(s=>s.subject==='cloud')&&/background clouds/i.test(name)));
+ const peach=/peach|orange sunset/i.test(prompt);
+ commands.push(...bgPlaced.paths.map(path=>({kind:'path' as const,path:peach?{...path,
+  fill:/sky/.test(path.name)?'#f2a56b':/cloud/.test(path.name)?'#7fc4c0':/land|depth/.test(path.name)?'#4a7a7d':path.fill,
+  gradient:undefined,paintStack:undefined}:path})));
+ groups.push({id:'stage-background',name:'Staged background',members:bgPlaced.paths.map(p=>p.pathId!)});
+ parts.push({name:'Staged background: Background sky',minPaths:1});
+ const ordered=[...staged].sort((a,b)=>a.z-b.z);
+ ordered.filter(entry=>!(entry.subject==='tree'&&/pine|evergreen/i.test(prompt))&&entry.subject!=='cloud').forEach((entry,i)=>{
+  let dir:VectorDrawingDirection|null=null;
+  for(const text of [entry.clause,entry.subject]){try{dir=planSingleVectorPrompt(text,text===entry.subject);compileVectorForgeDirection(dir);break;}catch{dir=null;}}
+  if(!dir)return;
+  const prefix='Staged '+entry.depth+': ';
+  const plainSun=entry.subject==='sun'&&/circular|disc|poster|flat/i.test(prompt);
+  const {paths}=placeDirection(dir,entry.slot,prefix,'stage'+i+'-',
+   name=>!/ground shadow|^ground \//i.test(name)&&!(entry.subject==='sun'&&/^cloud \//i.test(name))&&!(plainSun&&/sun ray/i.test(name)),['river','wave','mountain','bridge','cloud'].includes(entry.subject));
+  const recolored=paths.filter(path=>!(entry.subject==='mountain'&&/snow/i.test(path.name)&&!/snow/i.test(prompt))).map(path=>{
+   if(entry.subject==='sun')return{...path,fill:'#f6e7c8',gradient:undefined,paintStack:undefined,stroke:'none',width:0};
+   if(entry.subject==='house'&&/roof/i.test(path.name)&&/crimson|red roof/i.test(prompt))return{...path,fill:'#b03040',gradient:undefined,paintStack:undefined};
+   if(entry.subject==='house'&&/wall/i.test(path.name)&&/slate/i.test(prompt))return{...path,fill:'#4a5d73',gradient:undefined,paintStack:undefined};
+   if(entry.subject==='mountain'&&/teal|dusty blue/i.test(prompt))return{...path,fill:/shade/i.test(path.name)?'#4a6d84':'#6d97a3',gradient:undefined,paintStack:undefined,stroke:'none',width:0};
+   if(entry.subject==='river'&&/turquoise/i.test(prompt))return{...path,fill:/deep/i.test(path.name)?'#2f7f8c':'#57b3b0',gradient:undefined,paintStack:undefined};
+   return path;});
+  commands.push(...recolored.map(path=>({kind:'path' as const,path})));
+  groups.push({id:'stage-'+entry.subject,name:entry.subject+' ('+entry.depth+(entry.hint?', '+entry.hint:'')+')',members:recolored.map(p=>p.pathId!)});
+  if(recolored.length)parts.push({name:recolored[0].name.split(' / ')[0],minPaths:1,region:entry.slot});
+ });
+ // General staged detail from prompt words: pine forest, foreground
+ // reeds and water reflection use the shared pen-point families.
+ const d=D.absolute();const extras:VectorPath[]=[];
+ if(staged.some(s=>s.subject==='cloud')){
+  const cloud=staged.find(s=>s.subject==='cloud')!;
+  const cx=(cloud.slot.left+cloud.slot.right)/2000,cy=(cloud.slot.top+cloud.slot.bottom)/2000;
+  extras.push(...d.cumulus('Staged foreground / Cumulus',cx,cy,1.5,/turquoise/i.test(prompt)?'#7fc4c0':'#eef4f6','#f7f0dc','#5da8a4'));
+ }
+ if(/pine|evergreen/i.test(prompt)){
+  [[0.035,0.72,0.44],[0.095,0.74,0.36],[0.865,0.70,0.42],[0.93,0.72,0.5],[0.985,0.74,0.42]].forEach(([x,y,h],i)=>
+   extras.push(...d.pine('Staged foreground / Pine '+(i+1),x,y,h,'#22344d','#33506e')));
+ }
+ if(/reed|wild grasses|grasses/i.test(prompt)){
+  extras.push(...d.reedClump('Staged foreground / Reeds left',0.05,1.0,0.34,'#e86a5a','#b03040',3,18));
+  extras.push(...d.reedClump('Staged foreground / Reeds right',0.95,1.0,0.38,'#e86a5a','#b03040',7,18));
+ }
+ if(/reflection|reflect/i.test(prompt))
+  extras.push(...d.reflection('Staged foreground / Reflection',0.23,0.78,0.13,'#f6e7c8',6,5));
+ extras.forEach((path,i)=>commands.push({kind:'path',path:{...path,pathId:'stage-extra-'+i,nodes:path.nodes.map(n=>({...n,x:Math.max(0,Math.min(1000,n.x)),y:Math.max(0,Math.min(1000,n.y))}))}}));
+ if(extras.length){groups.push({id:'stage-detail',name:'Staged foreground detail',members:extras.map((_,i)=>'stage-extra-'+i)});
+  parts.push({name:'Staged foreground',minPaths:1});}
+ if(commands.length>MAX_VECTOR_PATHS)throw Error(`This staged scene exceeds the current ${MAX_VECTOR_PATHS} editable path limit; no detail was discarded.`);
+ return {version:1,title:'Staged vector scene',description:prompt.trim().slice(0,500),commands,groups,requirements:{parts:parts.slice(0,20)}};
 }
 export function planVectorPrompt(prompt:string):VectorDrawingDirection{
  if(typeof prompt!=='string'||!prompt.trim()||prompt.length>4000)throw Error('Enter an illustration prompt of up to 4000 characters.');
@@ -1637,6 +1756,10 @@ export function planVectorPrompt(prompt:string):VectorDrawingDirection{
   }
   found.sort((a,b)=>a.at-b.at);
   const picked=found.slice(0,8);
+  if(picked.length>=3&&/\b(landscape|scene|composition|background|foreground|poster|illustration)\b/i.test(prompt)){
+   const staged=composeStagedScene(prompt);
+   if(staged)return staged;
+  }
   if(picked.length>=2){
    const directions=picked.flatMap(f=>{for(const text of [f.clause,f.subject]){try{const d=planSingleVectorPrompt(text,false);compileVectorForgeDirection(d);return [d];}catch{}}return [];});
    if(directions.length<2)throw Error('Detailed prompt needs at least two supported subjects.');
@@ -1888,7 +2011,7 @@ export function applyVectorSceneVariant(graphic:import('./vectorForge').VectorGr
  }
  return {...graphic,paths};
 }
-const skySubjects=new Set(['sun','rain cloud','airplane','satellite','rocket','balloon','drone','eagle','bee']);
+const skySubjects=new Set(['sun','cloud','rain cloud','airplane','satellite','rocket','balloon','drone','eagle','bee']);
 const waterSubjects=new Set(['boat','ocean wave','whale','fish','fishingboat','submarine','coral']);
 const wideSubjects=new Set(['city skyline','mountain','bridge','train','factory','globe','farm','river','volcano','glacier','desert','dam','parliament','bazaar','crowd','ricepaddy','teagarden','flood','wildfire','earthquake','elephant','giraffe','whale','hospital','temple','pyramid']);
 export const vectorSubjectZone=(subject:string):'sky'|'main'|'water'=>
@@ -1896,19 +2019,20 @@ export const vectorSubjectZone=(subject:string):'sky'|'main'|'water'=>
 /** Automatic composition: background + subjects staged by zone with placement,
  * scale and z-order, then self-checked and repaired (slot shrink) in-engine. */
 export function composeVectorScenePlan(input:{
- subjects:{subject:string;prompt:string}[];
+ subjects:{subject:string;prompt:string;slot?:VectorSceneSlot;zIndex?:number}[];
  background:VectorBackgroundKind;variant:VectorSceneVariant;
  staging?:VectorStagingVariant;
 }):VectorScenePlan{
  const staging=input.staging??'balanced';
- const subjects=input.subjects.slice(0,4);
+ const subjects=input.subjects.slice(0,8);
  if(!subjects.length)throw Error('A scene needs at least one supported subject.');
  const plans:VectorSceneSubjectPlan[]=subjects.map((entry,index)=>{
   const zone=vectorSubjectZone(entry.subject);
   return {subject:entry.subject,prompt:entry.prompt,direction:planSingleVectorPrompt(entry.prompt),
-   slot:{x:0,y:0,width:40,height:40},zIndex:10+index,zone};
+   slot:entry.slot??{x:0,y:0,width:40,height:40},zIndex:entry.zIndex??10+index,zone};
  });
- const sky=plans.filter(p=>p.zone==='sky'),main=plans.filter(p=>p.zone!=='sky');
+ const unplaced=plans.filter(p=>!input.subjects[plans.indexOf(p)]?.slot);
+ const sky=unplaced.filter(p=>p.zone==='sky'),main=unplaced.filter(p=>p.zone!=='sky');
  const placeRow=(row:VectorSceneSubjectPlan[],baseline:number,maxHeight:number)=>{
   if(!row.length)return;
   // Original baseline staging, polished: subjects stand in a balanced row
@@ -2033,7 +2157,14 @@ export function assessVectorSceneQuality(scene:{
 /** Single-prompt scene grammar (English): subjects joined by "and"/commas,
  * with optional setting and mood phrases. Unsupported parts throw honestly. */
 export function planVectorScenePrompt(prompt:string):VectorScenePlan{
- if(typeof prompt!=='string'||!prompt.trim()||prompt.length>500)throw Error('Enter a short scene prompt.');
+ if(typeof prompt!=='string'||!prompt.trim()||prompt.length>4000)throw Error('Enter a scene prompt of up to 4000 characters.');
+ if(prompt.length>200){
+  const staged=extractStagedSubjects(prompt);
+  if(staged.length>=2){
+   const variant:VectorSceneVariant=/sunset|sunrise|dusk|dawn/i.test(prompt)?'sunset':/night/i.test(prompt)?'night':'day';
+   return composeVectorScenePlan({subjects:staged.map(s=>({subject:s.subject,prompt:s.subject,slot:{x:s.slot.left/10,y:s.slot.top/10,width:(s.slot.right-s.slot.left)/10,height:(s.slot.bottom-s.slot.top)/10},zIndex:s.z})),background:'sky',variant});
+  }
+ }
  let text=prompt.trim().replace(/\.$/,'');
  let variant:VectorSceneVariant='day',background:VectorBackgroundKind='sky';
  const setting:[RegExp,VectorBackgroundKind][]=[

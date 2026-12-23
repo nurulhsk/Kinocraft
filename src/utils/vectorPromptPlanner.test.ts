@@ -272,3 +272,13 @@ test('detailed natural-language prompt composes prompt-only, no scene guidance',
  assert.ok(result.graphic.paths.some(p=>/bridge/i.test(p.name)));
  assert.ok(result.graphic.paths.some(p=>/house|cottage/i.test(p.name)));
 });
+
+test('detailed prompt is staged by depth and position hint, not an icon grid',()=>{
+ const prompt='A detailed vector landscape illustration at sunset. A turquoise river flows toward the foreground. A suspension bridge crosses the middle-left. Cottages with crimson roofs stand to the right among pine trees. A huge cream sun dominates the upper-left sky. Turquoise cumulus clouds rise across the upper-right background. Mountain silhouettes create depth. Coral-red wild grasses and reeds frame the foreground, with reflections in the water.';
+ const g=generateOfflineVectorFromPrompt(prompt).graphic;
+ const names=g.paths.map(p=>p.name).join('|');
+ assert.match(names,/Staged background/);assert.match(names,/Staged sky: Sun/);
+ assert.match(names,/Staged foreground \/ Pine/);assert.doesNotMatch(names,/coral reef/i);
+ const sun=g.paths.find(p=>/Sun disc/.test(p.name))!;
+ assert.ok(Math.min(...sun.nodes.map(n=>n.x))<450);
+});
