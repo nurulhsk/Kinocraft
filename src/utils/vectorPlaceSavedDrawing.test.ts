@@ -26,5 +26,5 @@ test('places linked saved artwork precisely with fresh IDs, without changing cur
  assert.equal(JSON.stringify(current),before);assert.equal(JSON.stringify(source),original);
  assert.throws(()=>placeSavedDrawing(current,source,{x:0,y:0}),/outside the artboard/);
  assert.throws(()=>placeSavedDrawing(current,source,{x:NaN,y:200}),/Enter a center/);
- assert.throws(()=>placeSavedDrawing({title:'Full',paths:Array.from({length:MAX_VECTOR_PATHS-1},(_,i)=>rectangle('Path','id-'+i,100,100))},source,{x:500,y:500}),/128-path/);
+ assert.throws(()=>placeSavedDrawing({title:'Full',paths:Array.from({length:MAX_VECTOR_PATHS-1},(_,i)=>rectangle('Path','id-'+i,100,100))},source,{x:500,y:500}),/512-path/);
 });

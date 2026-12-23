@@ -790,12 +790,12 @@ export function generalComposition(caption: string, sceneIndex: number, landscap
   ];
   // No near-empty layers: enrich thin layers with setting detail so
   // every animated layer carries real structure.
-  // Path budget: no layer may exceed the drawing limit (128 paths).
+  // Path budget: no layer may exceed the drawing limit (512 paths).
   const chunked = rawLayers.flatMap((layer) => {
-    if (layer.paths.length <= 110) return [layer];
+    if (layer.paths.length <= 460) return [layer];
     const parts = [];
-    for (let i = 0; i < layer.paths.length; i += 110) {
-      parts.push({ ...layer, name: `${layer.name} ${parts.length + 1}`, paths: layer.paths.slice(i, i + 110) });
+    for (let i = 0; i < layer.paths.length; i += 460) {
+      parts.push({ ...layer, name: `${layer.name} ${parts.length + 1}`, paths: layer.paths.slice(i, i + 460) });
     }
     return parts;
   });

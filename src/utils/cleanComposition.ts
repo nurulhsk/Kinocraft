@@ -248,7 +248,7 @@ function enrich(paths: VectorPath[], bg: string, level = 1, style?: SceneStyle):
     // 2026-12-23, not copied): large forms get an inner light facet
     // and a lower shade facet, like a human illustrator modelling
     // volume — flat styles get a whisper, luminous styles more.
-    if (level >= 1 && ranked.slice(0, 3).some(r => r.i === i)) {
+    if (level >= 1 && !/sky|background|poster|cloud|sun/i.test(p.name) && ranked.slice(0, 3).some(r => r.i === i)) {
       const b = bboxOf([p]);
       if (b) {
         const cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
@@ -1131,7 +1131,7 @@ function styleTreatment(paths: VectorPath[], style?: SceneStyle): VectorPath[] {
   if (style.visualType === 'poster-landscape') {
     // Poster landscape: flat faceted value planes, depth by value,
     // no outline/gradient stamp (reference mountain/lake posters).
-    return paths.map(p => ({ ...p, gradient: undefined, shadow: undefined,
+    return paths.filter(p => !/facet (light|shade)$/.test(p.name)).map(p => ({ ...p, gradient: undefined, shadow: undefined,
       stroke: p.closed ? 'none' : p.stroke, width: p.closed ? 0 : p.width }));
   }
   if (style.visualType === 'papercut') {
@@ -1188,7 +1188,7 @@ function simplifyHuman(paths: VectorPath[]): VectorPath[] {
  * layers (unified body); small heroes stay a single layer.
  */
 function heroObjectLayers(heroLayer: Layer, heroPaths: VectorPath[], caption: string, split = false): Layer[] {
-  const capped = capPaths(heroPaths, /riverside-village/i.test(heroLayer.name) ? 240 : 100);
+  const capped = capPaths(heroPaths, /riverside-village/i.test(heroLayer.name) ? 460 : 100);
   const living = /\b(person|people|man|woman|girl|boy|child|farmer|worker|diver|character|carrier|vendor|teacher|mother|father|fish|whale|shark|dolphin|bird|goat|cow|horse|dog|cat|butterfly|jellyfish|snailfish|boat|ship|submersible|submarine|tree|plant)\b/i
     .test(`${heroLayer.name} ${caption}`);
   const baseDelay = Math.min(Math.max(heroLayer.delay, 0.16), 0.3);
@@ -1480,7 +1480,7 @@ export function cleanComposition(
     if ((rel.kind === 'depth' || rel.kind === 'under') && !rel.medium) {
       boxes.hero = { ...boxes.hero, y0: 0.08 };
     }
-    heroPaths = placeInBox(heroPaths, frame, boxes.hero,
+    heroPaths = /riverside-village/i.test(heroLayer.name) ? heroPaths : placeInBox(heroPaths, frame, boxes.hero,
       rel.kind === 'depth' || rel.kind === 'under' ? 0.96 : 1.0);
     if (rel.kind === 'moves' && /\b(mountain|peak|hill|summit)\b/i.test(caption)) {
       const hb2 = bboxOf(heroPaths);
@@ -1548,7 +1548,7 @@ export function cleanComposition(
     const hb0 = bboxOf(heroPaths);
     const fw0 = frame.x1 - frame.x0, fh0 = frame.y1 - frame.y0;
     if (hb0 && /riverside-village/i.test(heroLayer.name)) {
-      heroPaths = placeInBox(heroPaths, frame, { x0: -0.02, y0: -0.02, x1: 1.02, y1: 1.02 }, 1.15);
+      heroPaths = heroPaths; // authored full-frame poster: no fit-shrink
     } else if (hb0 && villageEnv) {
       const sc = Math.min(fw0 * 1.04 / Math.max(1, hb0.x1 - hb0.x0),
         fh0 * 0.96 / Math.max(1, hb0.y1 - hb0.y0));

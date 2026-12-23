@@ -57,7 +57,7 @@ test('caps at 20 paths per fragment, 128 per drawing, and 256 KiB including UTF-
  assert.throws(()=>parseVectorPathClipboard('a'.repeat(VECTOR_PATH_CLIPBOARD_MAX_BYTES+1)),/256 KiB/);
  assert.throws(()=>parseVectorPathClipboard('ব'.repeat(VECTOR_PATH_CLIPBOARD_MAX_BYTES/2)),/256 KiB/);
  const atCapacity={title:'Full',paths:Array(MAX_VECTOR_PATHS).fill(body)};
- assert.throws(()=>appendVectorPathClipboard(atCapacity,serializeVectorPathClipboard(drawing,[0])),/128 paths/);
+ assert.throws(()=>appendVectorPathClipboard(atCapacity,serializeVectorPathClipboard(drawing,[0])),/512 paths/);
  assert.equal(atCapacity.paths.length,MAX_VECTOR_PATHS);
 });
 

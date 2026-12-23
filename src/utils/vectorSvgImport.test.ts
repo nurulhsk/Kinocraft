@@ -48,7 +48,7 @@ test('fails closed on unsupported topology, clipping and oversized input',()=>{
  }
  assert.throws(()=>importSvgToVectorGraphic(wrap('<rect transform="rotate(10)" width="10" height="10"/>')),/outside/);
  assert.equal(importSvgToVectorGraphic(wrap('<rect width="10" height="10"/>'.repeat(MAX_VECTOR_PATHS))).paths.length,MAX_VECTOR_PATHS);
- assert.throws(()=>importSvgToVectorGraphic(wrap('<rect width="10" height="10"/>'.repeat(MAX_VECTOR_PATHS+1))),/128/);
+ assert.throws(()=>importSvgToVectorGraphic(wrap('<rect width="10" height="10"/>'.repeat(MAX_VECTOR_PATHS+1))),/512/);
  assert.throws(()=>importSvgToVectorGraphic(' '.repeat(250001)),/250 KB/);
 });
 test('preserves a two-anchor closed cubic loop with a De Casteljau split',()=>{

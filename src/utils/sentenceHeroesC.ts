@@ -1866,73 +1866,124 @@ const villagePond: HeroFn = (d, cx, baseY, h, variant) => {
  * indigo foreground rocks and coral grasses. Flat planes, no outlines. */
 const riversideVillage: HeroFn = (d) => {
   const p: VectorPath[] = [];
-  // Peach sunset sky + huge cream sun upper-left
-  p.push(d.poly('Poster sky', [[-0.05,-0.05],[1.05,-0.05],[1.05,1.05],[-0.05,1.05]], '#f6a86b'));
-  p.push(d.poly('Poster sky warm band', [[-0.05,0.42],[1.05,0.34],[1.05,0.62],[-0.05,0.66]], '#f28c5a'));
-  p.push(d.ellipse('Poster huge cream sun', 0.22, 0.26, 0.30, 0.30, '#fbeecb'));
-  p.push(d.ellipse('Poster sun inner glow', 0.22, 0.26, 0.24, 0.24, '#fdf6dc'));
-  // Turquoise cumulus clouds with ivory edges, upper-right/centre
-  const cloud=(name:string,cx:number,cy:number,s:number)=>{
-    p.push(d.cloud(name+' ivory edge',cx,cy+0.012,s*1.06,'#fdf3e0'));
-    p.push(d.cloud(name,cx,cy,s,'#5fb8b4'));
-    p.push(d.cloud(name+' shade',cx+0.03*s,cy+0.03*s,s*0.72,'#4aa3a8'));
+  const A = (pts: [number, number][]) => pts.map(([x, y]) => ({ p: [x, y] as [number, number], handle: 0.035 }));
+  // Peach sunset sky; turquoise cloud mass takes the right sky.
+  p.push(d.poly('Poster sky', [[-0.05,-0.05],[1.05,-0.05],[1.05,1.05],[-0.05,1.05]], '#f49a63'));
+  p.push(d.pen('Poster turquoise cloud mass', A([
+    [0.50,-0.08],[0.72,-0.08],[1.08,-0.08],[1.08,0.46],[0.92,0.40],[0.84,0.46],
+    [0.76,0.36],[0.68,0.42],[0.62,0.30],[0.54,0.34],[0.50,0.20],[0.44,0.10],[0.46,0.0],
+  ]), '#79b8bc'));
+  // Ivory rim crescents along the cloud mass lit edge.
+  const rimArc = (name: string, cx: number, cy: number, r: number, a0: number, a1: number) => {
+    const pts: [number, number][] = [];
+    for (let i = 0; i <= 8; i++) { const a = a0 + (a1 - a0) * (i / 8);
+      pts.push([cx + Math.cos(a) * r * 0.56, cy + Math.sin(a) * r]); }
+    p.push(d.taper(name, pts, pts.map((_, i) => 0.012 * Math.sin(Math.PI * i / 8) + 0.0015), '#fdf3e0'));
   };
-  cloud('Poster cloud right',0.78,0.16,1.5); cloud('Poster cloud centre',0.52,0.24,1.1);
-  cloud('Poster cloud far right',0.96,0.30,1.0); cloud('Poster cloud small',0.38,0.10,0.7);
-  // Layered teal/dusty-blue mountains
-  p.push(d.poly('Poster far mountains', [[-0.05,0.58],[0.08,0.34],[0.20,0.48],[0.34,0.30],[0.48,0.50],[0.62,0.36],[0.78,0.52],[0.92,0.38],[1.05,0.54],[1.05,0.72],[-0.05,0.72]], '#7fb0b5'));
-  p.push(d.poly('Poster mid mountains', [[-0.05,0.66],[0.12,0.44],[0.26,0.58],[0.42,0.42],[0.58,0.60],[0.74,0.46],[0.90,0.62],[1.05,0.50],[1.05,0.78],[-0.05,0.78]], '#4d8a96'));
-  p.push(d.poly('Poster near ridge left', [[-0.05,0.72],[0.10,0.52],[0.24,0.64],[0.36,0.56],[0.44,0.72],[0.40,0.82],[-0.05,0.82]], '#2f6b7a'));
-  // Right elevated bank hill
-  p.push(d.poly('Poster right bank hill', [[0.52,1.05],[0.58,0.72],[0.72,0.58],[0.88,0.54],[1.05,0.58],[1.05,1.05]], '#2e6e63'));
-  p.push(d.poly('Poster left bank', [[-0.05,1.05],[-0.05,0.74],[0.16,0.64],[0.34,0.68],[0.38,0.82],[0.30,1.05]], '#35705f'));
-  // Turquoise river curving to foreground (lower third)
-  p.push(d.poly('Poster river', [[0.34,0.68],[0.52,0.66],[0.62,0.76],[0.70,0.90],[0.74,1.05],[0.20,1.05],[0.26,0.86],[0.30,0.76]], '#45b8bd'));
-  p.push(d.poly('Poster river light', [[0.40,0.70],[0.52,0.69],[0.60,0.80],[0.64,0.94],[0.62,1.05],[0.32,1.05],[0.34,0.84]], '#6fcdd0'));
-  // Sun reflection + ripples
-  for(let i=0;i<7;i++){const y=0.76+i*0.035,w=0.05+i*0.012;
-    p.push(d.line('Poster sun reflection '+(i+1),[[0.42-w,y],[0.42+w,y]],'#fbeecb',0.008));}
-  for(let i=0;i<8;i++){const y=0.74+i*0.032,x=0.30+((i*37)%40)/100;
-    p.push(d.line('Poster ripple '+(i+1),[[x,y],[x+0.07,y]],'#dff6f2',0.005));}
-  // Suspension bridge middle-left: navy pillars, cables, hangers, deck
-  const deckY=0.60;
-  p.push(d.line('Bridge main cable left',[[0.02,deckY-0.02],[0.14,deckY-0.16],[0.28,deckY-0.05],[0.42,deckY-0.16],[0.56,deckY-0.03]],'#1d3557',0.006));
-  p.push(d.line('Bridge deck',[[0.0,deckY],[0.58,deckY]],'#1d3557',0.014));
-  p.push(d.line('Bridge deck rail',[[0.0,deckY-0.025],[0.58,deckY-0.025]],'#2c4a73',0.005));
-  [0.14,0.42].forEach((x,i)=>{
-    p.push(d.rect('Bridge pillar '+(i+1),x-0.012,deckY-0.17,0.024,0.30,0.004,'#1d3557'));
-    p.push(d.rect('Bridge pillar cap '+(i+1),x-0.02,deckY-0.185,0.04,0.018,0.004,'#16294a'));
-  });
-  for(let i=0;i<=14;i++){const x=0.02+i*0.04;const sag=0.16*Math.sin(Math.PI*Math.min(1,Math.max(0,(x-0.02)/0.54)));
-    p.push(d.line('Bridge hanger '+(i+1),[[x,deckY-0.02-sag*0.55],[x,deckY]],'#1d3557',0.0035));}
-  // Cottages right: slate-blue walls, crimson roofs, golden windows
-  const cottage=(name:string,x:number,y:number,s:number)=>{
-    p.push(d.rect(name+' walls',x,y,s*0.16,s*0.13,0.006,'#3d5a80'));
-    p.push(d.poly(name+' crimson roof',[[x-s*0.015,y],[x+s*0.08,y-s*0.065],[x+s*0.175,y]],'#c1272d'));
-    p.push(d.poly(name+' roof shade',[[x+s*0.08,y-s*0.065],[x+s*0.175,y],[x+s*0.08,y]],'#9e1f26'));
-    p.push(d.rect(name+' golden window left',x+s*0.025,y+s*0.035,s*0.035,s*0.045,0.003,'#ffd166'));
-    p.push(d.rect(name+' golden window right',x+s*0.10,y+s*0.035,s*0.035,s*0.045,0.003,'#ffb703'));
-    p.push(d.rect(name+' door',x+s*0.065,y+s*0.07,s*0.03,s*0.06,0.003,'#5a3a2a'));
+  rimArc('Poster cloud rim top', 0.52, 0.10, 0.13, Math.PI * 0.75, Math.PI * 1.65);
+  rimArc('Poster cloud rim mid', 0.60, 0.30, 0.10, Math.PI * 0.8, Math.PI * 1.7);
+  rimArc('Poster cloud rim right', 0.88, 0.12, 0.09, Math.PI * 0.9, Math.PI * 1.8);
+  // Huge pale cream sun upper-left (single disc, no double glow).
+  p.push(d.ellipse('Poster huge cream sun', 0.245, 0.295, 0.215, 0.215, '#fbeecb'));
+  // Cumulus band on the horizon + one centre cloud, ivory edges.
+  p.push(...d.cumulus('Poster cloud centre', 0.50, 0.42, 1.15, '#6fb3b8', '#fdf3e0', '#5b9fa8'));
+  p.push(...d.cumulus('Poster cloud horizon left', 0.16, 0.55, 1.25, '#7fb8bc', '#fdf3e0', '#679fa8'));
+  p.push(...d.cumulus('Poster cloud horizon mid', 0.38, 0.52, 1.05, '#74aeb6', '#fdf3e0', '#5d96a2'));
+  // Rounded mountain silhouettes (pen curves, not triangles).
+  p.push(d.pen('Poster far mountains', A([
+    [-0.05,0.66],[0.06,0.56],[0.18,0.60],[0.30,0.50],[0.44,0.58],[0.56,0.46],
+    [0.68,0.54],[0.80,0.44],[0.94,0.52],[1.05,0.48],[1.05,0.72],[-0.05,0.72],
+  ]), '#5f97a3'));
+  p.push(d.pen('Poster near mountain right', A([
+    [0.40,0.68],[0.52,0.52],[0.64,0.44],[0.78,0.50],[0.92,0.42],[1.05,0.50],[1.05,0.70],[0.40,0.70],
+  ]), '#477e8f'));
+  // River: calm turquoise occupying lower third, curving right.
+  p.push(d.pen('Poster river', A([
+    [-0.05,0.70],[0.20,0.665],[0.42,0.675],[0.58,0.72],[0.72,0.80],[0.86,0.92],
+    [1.05,1.0],[1.05,1.05],[-0.05,1.05],
+  ]), '#4d9aa8'));
+  p.push(d.pen('Poster river light', A([
+    [-0.05,0.76],[0.24,0.72],[0.44,0.74],[0.56,0.82],[0.62,0.95],[0.60,1.05],[-0.05,1.05],
+  ]), '#79b8bc'));
+  // Sun reflection: pale organic disc segment + broken streaks.
+  p.push(d.ellipse('Poster sun reflection disc', 0.235, 0.94, 0.17, 0.17, '#b9d2c4'));
+  p.push(...d.reflection('Poster sun reflection', 0.30, 0.80, 0.09, '#fbeecb', 6, 3));
+  p.push(...d.reflection('Poster sky reflection', 0.58, 0.84, 0.10, '#a8d4d4', 5, 7));
+  // Right rocky bank slope (cottages sit on its plateau).
+  p.push(d.pen('Poster right bank slope', A([
+    [0.34,0.72],[0.48,0.64],[0.60,0.575],[0.76,0.545],[0.94,0.56],[1.05,0.60],
+    [1.08,0.90],[0.90,0.90],[0.70,0.82],[0.54,0.765],[0.42,0.74],
+  ]), '#2c3a55'));
+  p.push(d.poly('Poster bank underfill', [[0.46,0.70],[1.08,0.62],[1.08,1.05],[0.72,0.92],[0.52,0.80]], '#22304a'));
+  p.push(d.poly('Poster bank rock facet', [[0.52,0.66],[0.66,0.585],[0.84,0.575],[0.94,0.63],[0.86,0.68],[0.72,0.66],[0.60,0.71],[0.52,0.70]], '#46536e'));
+  p.push(d.poly('Poster bank rock facet two', [[0.62,0.73],[0.78,0.69],[0.94,0.72],[1.02,0.80],[0.90,0.86],[0.72,0.84],[0.62,0.79]], '#37445e'));
+  p.push(d.poly('Poster bank teal scrub', [[0.56,0.76],[0.62,0.72],[0.68,0.75],[0.74,0.71],[0.80,0.75],[0.87,0.72],[0.94,0.76],[1.0,0.74],[1.04,0.82],[0.94,0.88],[0.76,0.86],[0.60,0.82]], '#2e6e6a'));
+  p.push(d.poly('Poster bank scrub dark', [[0.66,0.80],[0.74,0.77],[0.82,0.80],[0.90,0.78],[0.98,0.83],[0.92,0.90],[0.74,0.89],[0.66,0.85]], '#24555a'));
+  // Left foreground rock.
+  p.push(d.pen('Poster left foreground rock', A([
+    [-0.05,0.84],[0.08,0.78],[0.20,0.80],[0.30,0.88],[0.28,0.98],[0.10,1.02],[-0.05,1.0],
+  ]), '#232c48'));
+  // Suspension bridge middle-left: slender deck, one tall pillar, cables.
+  const deckY = 0.615;
+  const cable = (name: string, lift: number) => {
+    const pts: [number, number][] = [];
+    for (let i = 0; i <= 16; i++) { const x = -0.02 + (i / 16) * 0.60;
+      const t = Math.min(1, Math.max(0, (x + 0.02) / 0.60));
+      pts.push([x, deckY - 0.015 - lift * Math.sin(Math.PI * t) - (x > 0.435 ? (x - 0.435) * 0.55 : 0)]); }
+    p.push(d.line(name, pts, '#1b2a44', 0.0028));
+    return pts;
   };
-  cottage('Cottage one',0.66,0.58,1.15); cottage('Cottage two',0.81,0.53,1.0);
-  cottage('Cottage three',0.60,0.66,0.7); cottage('Cottage four',0.90,0.64,0.75);
-  // Towering pines around cottages + left bank
-  const pines:[number,number,number][]=[[0.62,0.72,0.26],[0.79,0.68,0.24],[0.93,0.72,0.30],[0.98,0.80,0.36],[0.56,0.78,0.22],[0.06,0.82,0.34],[0.16,0.78,0.24]];
-  pines.forEach(([x,y,h],i)=>p.push(...d.pine('Poster pine '+(i+1),x,y,h,'#173f35','#1f5c46')));
-  // Foreground indigo rocks both sides
-  const rock=(name:string,x:number,y:number,s:number,c:string)=>{
-    p.push(d.poly(name,[[x,y],[x+s*0.06,y-s*0.09],[x+s*0.14,y-s*0.06],[x+s*0.18,y]],c));
-    p.push(d.poly(name+' facet',[[x+s*0.06,y-s*0.09],[x+s*0.14,y-s*0.06],[x+s*0.09,y]],'#3a4a7a'));
+  const mainCable = cable('Bridge main cable', 0.065);
+  cable('Bridge upper cable', 0.135);
+  for (let i = 1; i < 16; i += 1) { const [x, y] = mainCable[i];
+    if (x > 0.02 && x < 0.56) p.push(d.line('Bridge hanger ' + i, [[x, y], [x, deckY]], '#1b2a44', 0.0018)); }
+  p.push(d.taper('Bridge deck', [[-0.02, deckY + 0.008], [0.26, deckY + 0.016], [0.58, deckY + 0.004]],
+    [0.016, 0.02, 0.014], '#1b2a44'));
+  p.push(d.line('Bridge deck rail', [[-0.02, deckY - 0.012], [0.58, deckY - 0.012]], '#1b2a44', 0.0022));
+  for (let i = 0; i <= 28; i++) { const x = i * 0.02;
+    p.push(d.line('Bridge rail post ' + i, [[x, deckY - 0.012], [x, deckY]], '#1b2a44', 0.0014)); }
+  p.push(d.rect('Bridge pillar', 0.430, 0.295, 0.010, 0.40, 0.002, '#16243c'));
+  p.push(d.taper('Bridge pillar reflection', [[0.435, 0.70], [0.433, 0.86], [0.436, 1.0]],
+    [0.006, 0.004, 0.002], '#2c4a63'));
+  // Towering pines BEHIND cottages + left bank (detailed silhouettes).
+  const backPines: [number, number, number][] = [
+    [0.605,0.60,0.34],[0.685,0.585,0.46],[0.765,0.575,0.52],[0.845,0.585,0.44],[0.915,0.60,0.38],
+  ];
+  backPines.forEach(([x, y, h], i) => p.push(...d.pine('Poster back pine ' + (i + 1), x, y, h, '#17334a', '#26536b')));
+  p.push(...d.pine('Poster left pine tall', 0.028, 0.90, 0.62, '#142c42', '#214b63'));
+  p.push(...d.pine('Poster left pine small', 0.105, 0.86, 0.46, '#17334a', '#26536b'));
+  // Cottages on the plateau: slate walls, crimson roof planes, lit windows.
+  const cottage = (name: string, x: number, y: number, s: number, tall = false) => {
+    const w = 0.115 * s, h = (tall ? 0.115 : 0.082) * s;
+    p.push(d.poly(name + ' side wall', [[x + w, y - h], [x + w + 0.028 * s, y - h - 0.016 * s],
+      [x + w + 0.028 * s, y - 0.016 * s], [x + w, y]], '#2c3a55'));
+    p.push(d.rect(name + ' walls', x, y - h, w, h, 0.002, '#46536e'));
+    p.push(d.poly(name + ' crimson roof', [[x - 0.012 * s, y - h], [x + w * 0.42, y - h - 0.078 * s],
+      [x + w + 0.038 * s, y - h - 0.02 * s], [x + w + 0.02 * s, y - h]], '#b3273a'));
+    p.push(d.poly(name + ' roof shade plane', [[x + w * 0.42, y - h - 0.078 * s],
+      [x + w + 0.038 * s, y - h - 0.02 * s], [x + w + 0.02 * s, y - h], [x + w * 0.42, y - h]], '#8e1f30'));
+    p.push(d.rect(name + ' flue', x + w * 0.72, y - h - 0.088 * s, 0.014 * s, 0.034 * s, 0.001, '#5a6678'));
+    const win = (label: string, wx: number, wy: number, ww: number, wh: number, c: string) => {
+      p.push(d.rect(name + ' ' + label, wx, wy, ww, wh, 0.001, c));
+      p.push(d.line(name + ' ' + label + ' mullion', [[wx + ww / 2, wy], [wx + ww / 2, wy + wh]], '#2c3a55', 0.0022));
+    };
+    win('golden window left', x + w * 0.14, y - h * 0.72, w * 0.24, h * 0.42, '#ffd23e');
+    win('amber window right', x + w * 0.58, y - h * 0.72, w * 0.24, h * 0.42, '#ff9e2c');
+    if (tall) win('golden window upper', x + w * 0.36, y - h * 0.94, w * 0.24, h * 0.3, '#ffd23e');
+    p.push(d.rect(name + ' door', x + w * 0.40, y - h * 0.34, w * 0.18, h * 0.34, 0.001, '#232c48'));
   };
-  rock('Foreground rock left',-0.02,1.02,1.4,'#232c52'); rock('Foreground rock left small',0.14,1.0,0.9,'#2b3560');
-  rock('Foreground rock right',0.82,1.02,1.5,'#232c52'); rock('Foreground rock right small',0.68,0.98,0.8,'#2b3560');
-  // Coral grasses / reeds / crimson shrubs framing
-  for(let i=0;i<16;i++){const x=i<8?0.02+i*0.035:0.72+(i-8)*0.035;const h=0.06+((i*29)%5)*0.014;
-    p.push(d.taper('Coral grass '+(i+1),[[x,1.0],[x+0.008,1.0-h*0.6],[x+0.018,1.0-h]],[0.008,0.005,0.0015],i%3?'#e4572e':'#c1272d'));}
-  for(let i=0;i<8;i++){const x=0.26+i*0.06;
-    p.push(d.taper('River reed '+(i+1),[[x,0.92],[x+0.006,0.86],[x+0.014,0.81]],[0.006,0.004,0.0012],'#2e7d6b'));}
-  // Evergreen branch upper-right
-  p.push(...d.pine('Poster foreground branch pine',1.02,0.34,0.34,'#12362c','#1a4d3a'));
+  cottage('Cottage one', 0.615, 0.575, 1.0);
+  cottage('Cottage two', 0.745, 0.565, 1.05, true);
+  cottage('Cottage three', 0.855, 0.58, 0.8);
+  // Coral shrub tufts along the bank slope.
+  const tufts: [number, number, number][] = [[0.50,0.72,0.07],[0.60,0.70,0.09],[0.71,0.72,0.10],
+    [0.82,0.74,0.09],[0.92,0.78,0.08],[0.16,0.86,0.10],[0.26,0.90,0.08]];
+  tufts.forEach(([x, y, h], i) => p.push(...d.reedClump('Bank coral tuft ' + (i + 1), x, y, h, '#c94a5a', '#9e2f45', i + 3, 14)));
+  // Foreground framing: cropped pine right edge + big coral reeds.
+  p.push(...d.pine('Poster foreground pine right', 1.035, 1.02, 1.05, '#12283e', '#1e465e'));
+  p.push(...d.reedClump('Foreground coral reeds left', 0.045, 1.04, 0.36, '#e4574e', '#b83a44', 11, 24));
+  p.push(...d.reedClump('Foreground coral reeds right', 0.93, 1.04, 0.40, '#e4574e', '#b83a44', 23, 26));
+  p.push(...d.reedClump('Foreground coral reeds centre', 0.72, 1.05, 0.20, '#d94f52', '#a83a48', 31, 16));
   return p;
 };
 

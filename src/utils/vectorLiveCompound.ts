@@ -20,7 +20,7 @@ const coord=(v:unknown):number=>{if(typeof v!=='number'||!Number.isFinite(v)||v<
 export function readLiveOperand(raw:unknown):VectorLiveOperand{
  const p=object(raw,['name','nodes','closed','fill','stroke','width','pathId','fillRule']);
  if(p.closed!==true||typeof p.fill!=='string'||!/^#[0-9a-f]{6}$/i.test(p.fill)||p.stroke!=='none'||p.width!==0||
-  !Array.isArray(p.nodes)||p.nodes.length<3||p.nodes.length>48||
+  !Array.isArray(p.nodes)||p.nodes.length<3||p.nodes.length>160||
   (p.pathId!==undefined&&!idOk(p.pathId))||(p.fillRule!==undefined&&p.fillRule!=='evenodd'&&p.fillRule!=='nonzero'))
   throw Error('Choose simple closed solid-filled straight paths with no stroke.');
  const nodes=p.nodes.map(n=>{const item=object(n,['x','y']);return {x:coord(item.x),y:coord(item.y)};});

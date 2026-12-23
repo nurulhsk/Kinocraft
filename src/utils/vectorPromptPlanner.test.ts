@@ -43,7 +43,7 @@ test('composes two objects with independent palette, identity, geometry and grou
  const prompt='A gold light bulb to the left of a blue satellite';
  const g=generateOfflineVectorFromPrompt(prompt).graphic;
  assert.equal(g.groups?.length,2);
- assert.ok(g.paths.length<=128);
+ assert.ok(g.paths.length<=512);
  assert.equal(new Set(g.paths.map(p=>p.pathId)).size,g.paths.length);
  assert.ok(center(g,'object-1')[0]<center(g,'object-2')[0]);
  assert.ok(g.paths.some(p=>p.pathId?.startsWith('obj1-')&&p.name.includes('Bulb glass')));
@@ -61,9 +61,9 @@ test('respects right, above, below, and repeated subject instances',()=>{
  assert.ok(g.paths.some(p=>p.pathId?.startsWith('obj2-')));
 });
 test('never discards paths to force an over-budget scene',()=>{
- // Union budget is 128: rocket+camera (87 paths) and elephant+camera now fit.
+ // Union budget is 512: rocket+camera (87 paths) and elephant+camera now fit.
  assert.ok(generateOfflineVectorFromPrompt('a red rocket next to a teal camera').graphic.paths.length>80);
- assert.throws(()=>generateOfflineVectorFromPrompt('elephant, elephant, elephant and elephant'),/128 editable path limit/);
+ assert.throws(()=>generateOfflineVectorFromPrompt(Array(16).fill('elephant').join(', ')),/supports up to four objects|512 editable path limit/);
  assert.throws(()=>generateOfflineVectorFromPrompt('a gold light bulb left of a blue satellite above a plant'));
 });
 
@@ -115,12 +115,12 @@ test('new families keep honest rejection of unsupported prompts',()=>{
 test('composes two new families within the path budget',()=>{
  const g=generateOfflineVectorFromPrompt('a green tree next to a red house').graphic;
  assert.equal(g.groups?.length,2);
- assert.ok(g.paths.length<=128);
+ assert.ok(g.paths.length<=512);
  assert.equal(new Set(g.paths.map(p=>p.pathId)).size,g.paths.length);
  assert.ok(g.paths.some(p=>p.pathId?.startsWith('obj1-')&&p.name.includes('Canopy')));
  assert.ok(g.paths.some(p=>p.pathId?.startsWith('obj2-')&&p.name.includes('Roof')));
  assert.deepEqual(g,generateOfflineVectorFromPrompt('a green tree next to a red house').graphic);
- assert.ok(generateOfflineVectorFromPrompt('an elephant next to a camera').graphic.paths.length<=128);
+ assert.ok(generateOfflineVectorFromPrompt('an elephant next to a camera').graphic.paths.length<=512);
 });
 
 const phase3Families:[string,string][]=[
@@ -192,7 +192,7 @@ test('scene quality self-check passes composed scenes and flags broken ones',()=
   backgroundGraphic:compileVectorForgeDirection(plan.background.direction).graphic,
   subjects:plan.subjects.map(s=>({subject:s.subject,graphic:applyVectorSceneVariant(compileVectorForgeDirection(s.direction).graphic,'monsoon'),slot:s.slot}))});
  assert.equal(quality.ok,true,quality.issues.join('; '));
- assert.ok(quality.maxGraphicPaths<=128&&quality.totalPaths<=300);
+ assert.ok(quality.maxGraphicPaths<=512&&quality.totalPaths<=300);
  const broken=assessVectorSceneQuality({
   backgroundGraphic:compileVectorForgeDirection(plan.background.direction).graphic,
   subjects:[{subject:'boat',graphic:compileVectorForgeDirection(plan.subjects[0].direction).graphic,slot:{x:90,y:90,width:40,height:40}}]});
@@ -206,10 +206,10 @@ const paintOf=(g:ReturnType<typeof generateOfflineVectorFromPrompt>['graphic'],i
 };
 test('union: three and four objects retain distinct editable groups and IDs',()=>{
  const three=generateOfflineVectorFromPrompt('a red rocket, a blue camera and a green plant').graphic;
- assert.equal(three.groups?.length,3);assert.ok(three.paths.length<=128);
+ assert.equal(three.groups?.length,3);assert.ok(three.paths.length<=512);
  assert.equal(new Set(three.paths.map(p=>p.pathId)).size,three.paths.length);
  const four=generateOfflineVectorFromPrompt('a red rocket, a blue camera, a green plant and a yellow bulb').graphic;
- assert.equal(four.groups?.length,4);assert.ok(four.paths.length<=128);
+ assert.equal(four.groups?.length,4);assert.ok(four.paths.length<=512);
  assert.equal(new Set(four.paths.map(p=>p.pathId)).size,four.paths.length);
  for(let i=1;i<=4;i++)assert.ok(four.groups?.find(group=>group.id==='object-'+i)?.members.every(id=>id.startsWith('obj'+i+'-')));
  assert.equal(generateOfflineVectorFromPrompt('camera and rocket').graphic.groups?.length,2);

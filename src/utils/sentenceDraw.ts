@@ -57,8 +57,8 @@ export class D {
   poly(name: string, pts: Pt[], fill: string, stroke = 'none', width = 0): VectorPath {
     return { name, nodes: pts.map((p) => this.node(p)), closed: true, fill, stroke, width: width * this.S };
   }
-  blob(name: string, pts: Pt[], fill: string, stroke = 'none', width = 0): VectorPath {
-    const nodes = smoothPath(pts.map((q) => this.node(q)), true, 1);
+  blob(name: string, pts: Pt[], fill: string, stroke = 'none', width = 0, amount = 1): VectorPath {
+    const nodes = smoothPath(pts.map((q) => this.node(q)), true, amount);
     return { name, nodes, closed: true, fill, stroke, width: width * this.S };
   }
   /** Pen path from anchors — generation uses real bezier points, not
@@ -142,14 +142,41 @@ export class D {
     ], fill);
   }
   cloud(name: string, cx: number, cy: number, s: number, fill: string): VectorPath {
+    return this.cumulus(name, cx, cy, s, fill, fill)[1];
+  }
+  /** Cumulus with scalloped pen anchors and an ivory rim crescent on the
+   * lit edge — flat poster cloud, not a generic blob. Returns
+   * [rim, body, inner shade, rim crescents...]. */
+  cumulus(name: string, cx: number, cy: number, s: number, fill: string, rim: string, shade?: string): VectorPath[] {
     const u = (v: number) => (v * s * this.S) / this.W;
     const v = (t: number) => (t * s * this.S) / this.H;
-    return this.blob(name, [
-      [cx - u(0.13), cy + v(0.03)], [cx - u(0.145), cy - v(0.015)], [cx - u(0.08), cy - v(0.05)],
-      [cx - u(0.03), cy - v(0.082)], [cx + u(0.04), cy - v(0.078)], [cx + u(0.09), cy - v(0.045)],
-      [cx + u(0.14), cy - v(0.01)], [cx + u(0.125), cy + v(0.03)], [cx + u(0.04), cy + v(0.045)],
-      [cx - u(0.055), cy + v(0.045)],
-    ], fill);
+    // Scalloped top (alternating lobe peaks / notches), flatter base.
+    const outline: Pt[] = [
+      [-0.16, 0.035], [-0.175, -0.01], [-0.135, -0.045], [-0.10, -0.052],
+      [-0.085, -0.085], [-0.045, -0.105], [-0.015,-0.088], [0.02, -0.115],
+      [0.065, -0.10], [0.085, -0.082], [0.125, -0.07], [0.16, -0.035],
+      [0.175, 0.01], [0.14, 0.04], [0.07, 0.052], [0.0, 0.045],
+      [-0.07, 0.055], [-0.125, 0.048],
+    ];
+    const body = (dx: number, dy: number, k: number): Pt[] =>
+      outline.map(([x, y]) => [cx + u(x * k) + dx, cy + v(y * k) + dy]);
+    const out: VectorPath[] = [
+      this.blob(`${name} ivory rim`, body(-u(0.007), -v(0.008), 1.015), rim, 'none', 0, 0.55),
+      this.blob(name, body(0, 0, 1), fill, 'none', 0, 0.55),
+    ];
+    if (shade) out.push(this.blob(`${name} shade`, body(u(0.035), v(0.02), 0.78), shade, 'none', 0, 0.55));
+    // Ivory crescent strokes tracing two lit lobes.
+    const crescent = (lx: number, ly: number, r: number, label: string) => {
+      const pts: Pt[] = [];
+      for (let i = 0; i <= 6; i++) {
+        const a = Math.PI * (0.95 + (i / 6) * 1.05);
+        pts.push([cx + u(lx) + Math.cos(a) * u(r), cy + v(ly) + Math.sin(a) * v(r)]);
+      }
+      return this.taper(label, pts, pts.map((_, i) => 0.010 * s * Math.sin(Math.PI * (i / 6)) + 0.0012), rim);
+    };
+    out.push(crescent(-0.055, -0.055, 0.045, `${name} rim crescent left`));
+    out.push(crescent(0.045, -0.06, 0.05, `${name} rim crescent right`));
+    return out;
   }
   birds(name: string, cx: number, cy: number, s: number, color: string): VectorPath[] {
     return [0, 1, 2].map((i) => {
@@ -159,36 +186,93 @@ export class D {
       return this.line(`${name} ${i + 1}`, [[bx - w, by], [bx, by - h], [bx + w, by]], color, 0.007 * s);
     });
   }
+  /** Detailed pine silhouette: many drooping jagged branch tiers with
+   * asymmetric deterministic variation + lit facet sweeps. One
+   * silhouette path (editable points), not stacked triangles. */
   pine(name: string, cx: number, baseY: number, h: number, dark: string, light: string): VectorPath[] {
-    const w = (h * 0.36 * this.H) / this.W;
-    const tier = (label: string, topY: number, botY: number, half: number, fill: string) => {
-      const pts: Pt[] = [[cx, topY]];
-      const steps = 5;
-      for (let i = 1; i <= steps; i++) {
-        const t = i / steps;
-        pts.push([cx + half * t, topY + (botY - topY) * t]);
-        if (i < steps) pts.push([cx + half * (t - 0.09), topY + (botY - topY) * (t + 0.1)]);
-      }
-      pts.push([cx + half * 0.55, botY - h * 0.015], [cx, botY - h * 0.045], [cx - half * 0.55, botY - h * 0.015]);
-      for (let i = steps; i >= 1; i--) {
-        const t = i / steps;
-        pts.push([cx - half * t, topY + (botY - topY) * t]);
-        if (i > 1) pts.push([cx - half * (t - 0.09), topY + (botY - topY) * (t - 0.02)]);
-      }
-      return this.poly(label, pts, fill);
-    };
-    return [
-      this.poly(`${name} trunk`, [[cx - w * 0.09, baseY], [cx - w * 0.045, baseY - h * 0.2], [cx + w * 0.045, baseY - h * 0.2], [cx + w * 0.11, baseY]], '#5d4030'),
-      tier(`${name} tier low`, baseY - h * 0.58, baseY - h * 0.1, w, dark),
-      tier(`${name} tier mid shade`, baseY - h * 0.8, baseY - h * 0.36, w * 0.8, dark),
-      tier(`${name} tier top`, baseY - h, baseY - h * 0.6, w * 0.56, light),
-      this.poly(`${name} tier light facet`, [[cx, baseY - h], [cx + w * 0.56, baseY - h * 0.6], [cx + w * 0.18, baseY - h * 0.62], [cx, baseY - h * 0.78]], light),
+    const w = (h * 0.24 * this.H) / this.W;
+    const seed = Math.abs(Math.sin(cx * 127.1 + baseY * 311.7)) * 100;
+    const rnd = (i: number) => { const x = Math.sin(seed + i * 12.9898) * 43758.5453; return x - Math.floor(x); };
+    const tiers = 14;
+    const right: Pt[] = [[cx, baseY - h]];
+    for (let i = 1; i <= tiers; i++) {
+      const t = i / tiers;
+      const y = baseY - h + h * 0.92 * t;
+      const half = w * (0.16 + 0.84 * Math.pow(t, 0.8)) * (0.9 + rnd(i) * 0.2);
+      // branch tip droops, then notch back toward trunk
+      right.push([cx + half, y + h * 0.018]);
+      right.push([cx + half * (0.62 + rnd(i + 40) * 0.16), y + h * 0.045]);
+      if (i < tiers) right.push([cx + half * 0.8, y + h * 0.07]);
+    }
+    const left: Pt[] = [];
+    for (let i = tiers; i >= 1; i--) {
+      const t = i / tiers;
+      const y = baseY - h + h * 0.92 * t;
+      const half = w * (0.16 + 0.84 * Math.pow(t, 0.8)) * (0.9 + rnd(i + 80) * 0.2);
+      left.push([cx - half * (0.62 + rnd(i + 120) * 0.16), y + h * 0.045]);
+      left.push([cx - half, y + h * 0.018]);
+      if (i > 1) left.push([cx - half * 0.8, y - h * 0.022]);
+    }
+    const silhouette: Pt[] = [...right, [cx + w * 0.3, baseY - h * 0.02], [cx, baseY - h * 0.055], [cx - w * 0.3, baseY - h * 0.02], ...left];
+    const out: VectorPath[] = [
+      this.taper(`${name} stem`, [[cx, baseY], [cx + w * 0.02, baseY - h * 0.22]], [0.035 * h, 0.018 * h], '#3a2c28'),
+      this.poly(`${name} silhouette`, silhouette, dark),
     ];
+    // Lit branch sweeps on one side (flat facet strokes, poster style).
+    for (let i = 0; i < 5; i++) {
+      const t = 0.3 + i * 0.16;
+      const y = baseY - h + h * 0.92 * t;
+      const half = w * (0.16 + 0.84 * Math.pow(t, 0.8));
+      out.push(this.taper(`${name} lit sweep ${i + 1}`,
+        [[cx + half * 0.08, y - h * 0.03], [cx + half * 0.55, y + h * 0.005], [cx + half * 0.92, y + h * 0.035]],
+        [0.009 * h, 0.011 * h, 0.003 * h], light));
+    }
+    return out;
+  }
+  /** Foreground reed/grass clump: many tapered blades fanning from one
+   * base with seed tips — silhouette framing, not single strokes. */
+  reedClump(name: string, cx: number, baseY: number, h: number, color: string, dark: string, seed = 1, blades = 22): VectorPath[] {
+    const out: VectorPath[] = [];
+    const rnd = (i: number) => { const x = Math.sin(seed * 91.7 + i * 12.9898) * 43758.5453; return x - Math.floor(x); };
+    const spread = (h * 0.42 * this.H) / this.W;
+    for (let i = 0; i < blades; i++) {
+      const t = blades === 1 ? 0.5 : i / (blades - 1);
+      const lean = (t - 0.5) * 2;
+      const bh = h * (0.55 + rnd(i) * 0.55) * (1 - Math.abs(lean) * 0.25);
+      const bx = cx + lean * spread * 0.35;
+      const tipX = bx + lean * spread * (0.5 + rnd(i + 50) * 0.5);
+      const midX = bx + lean * spread * 0.22;
+      out.push(this.taper(`${name} blade ${i + 1}`,
+        [[bx, baseY], [midX, baseY - bh * 0.55], [tipX, baseY - bh]],
+        [0.026 * h + 0.003, 0.016 * h + 0.002, 0.0018], i % 3 === 0 ? dark : color));
+      if (i % 4 === 1) {
+        out.push(this.taper(`${name} seed tip ${i + 1}`,
+          [[tipX, baseY - bh + h * 0.1], [tipX + lean * spread * 0.08, baseY - bh - h * 0.02]],
+          [0.02 * h, 0.003], dark));
+      }
+    }
+    return out;
+  }
+  /** Organic water reflection: stacked tapered horizontal streaks that
+   * widen and break up downward, like a poster's sun/pillar reflection. */
+  reflection(name: string, cx: number, y: number, w: number, color: string, rows = 7, seed = 1): VectorPath[] {
+    const out: VectorPath[] = [];
+    const rnd = (i: number) => { const x = Math.sin(seed * 57.3 + i * 12.9898) * 43758.5453; return x - Math.floor(x); };
+    for (let i = 0; i < rows; i++) {
+      const t = i / Math.max(1, rows - 1);
+      const ry = y + t * 0.16;
+      const rw = w * (0.35 + t * 0.85) * (0.75 + rnd(i) * 0.45);
+      const off = (rnd(i + 30) - 0.5) * w * 0.35;
+      out.push(this.taper(`${name} streak ${i + 1}`,
+        [[cx + off - rw, ry], [cx + off, ry + 0.004], [cx + off + rw, ry]],
+        [0.0015, 0.007 - t * 0.002, 0.0015], color));
+    }
+    return out;
   }
   roundTree(name: string, cx: number, baseY: number, h: number, dark: string, light: string): VectorPath[] {
     const w = (h * this.H) / this.W;
     return [
-      this.taper(`${name} trunk`, [[cx, baseY], [cx + w * 0.01, baseY - h * 0.3], [cx, baseY - h * 0.55]], [0.09 * h, 0.055 * h, 0.03 * h], '#7a5638'),
+      this.taper(`${name} stem`, [[cx, baseY], [cx + w * 0.01, baseY - h * 0.3], [cx, baseY - h * 0.55]], [0.09 * h, 0.055 * h, 0.03 * h], '#7a5638'),
       this.ellipse(`${name} canopy`, cx, baseY - h * 0.78, h * 0.34 * (this.H / this.S), h * 0.3 * (this.H / this.S), light),
       this.ellipse(`${name} canopy shade`, cx + w * 0.14, baseY - h * 0.68, h * 0.2 * (this.H / this.S), h * 0.17 * (this.H / this.S), dark),
     ];

@@ -73,7 +73,7 @@ function validateDrawing(value:unknown,reportPath:boolean):VectorGraphic {
   const paths=doc.paths.map((raw,index):VectorPath=>{
     try{
       const p=record(raw);
-      if(typeof p.closed!=='boolean'||!Array.isArray(p.nodes)||p.nodes.length<(p.closed?3:2)||p.nodes.length>48) throw new Error('Invalid path length.');
+      if(typeof p.closed!=='boolean'||!Array.isArray(p.nodes)||p.nodes.length<(p.closed?3:2)||p.nodes.length>160) throw new Error('Invalid path length.');
       const paintStack=p.paintStack===undefined?undefined:validateVectorPaintStack(p.paintStack);
       const gradient=!paintStack&&p.closed&&p.gradient!==undefined?validateVectorGradient(p.gradient):undefined;
       const strokeStyle=paintStack||p.strokeStyle===undefined?undefined:validateVectorStroke(p.strokeStyle);
@@ -90,7 +90,7 @@ function validateDrawing(value:unknown,reportPath:boolean):VectorGraphic {
         throw new Error('A compound path needs 2–8 closed contours.');
        let total=p.nodes.length;
        contours=p.contours.map(nodes=>{
-        if(!Array.isArray(nodes)||nodes.length<3||nodes.length>48)throw new Error('Invalid closed contour length.');
+        if(!Array.isArray(nodes)||nodes.length<3||nodes.length>160)throw new Error('Invalid closed contour length.');
         total+=nodes.length;
         return nodes.map(readNode);
        });
@@ -186,7 +186,7 @@ export function moveVectorPoint(graphic:VectorGraphic, p:number, i:number, kind:
   })))};
 }
 
-export const VECTOR_SYSTEM_PROMPT = `Draw an original professional vector illustration from the user's description. Return JSON only: a title and paths as defined by the supplied response schema. Draw on 1000x1000. Each path is an independent editable part. Nodes are anchors; in/out are absolute cubic handles. Paths are ordered back to front. Use a coherent limited palette, balanced whitespace, intentional highlights, gradients and shadows, and distinct geometry specific to the request. No text, SVG markup, images, URLs, or templates. Keep anchors in frame and leave margins; at most 128 paths and 48 nodes per contour. Do not describe the picture; draw it using the coordinates.`;
+export const VECTOR_SYSTEM_PROMPT = `Draw an original professional vector illustration from the user's description. Return JSON only: a title and paths as defined by the supplied response schema. Draw on 1000x1000. Each path is an independent editable part. Nodes are anchors; in/out are absolute cubic handles. Paths are ordered back to front. Use a coherent limited palette, balanced whitespace, intentional highlights, gradients and shadows, and distinct geometry specific to the request. No text, SVG markup, images, URLs, or templates. Keep anchors in frame and leave margins; at most 512 paths and 160 nodes per contour. Do not describe the picture; draw it using the coordinates.`;
 const VECTOR_COMPOUND_GENERATION_PROMPT = `For an actual hole, ring, cutout, or opening that must stay transparent, use one closed compound path: put the outer loop in nodes and each inner loop in the contours array, with fillRule:"evenodd". Put each inner loop wholly inside its outer loop; do not simulate transparency with a white or background-colored cover. Use a simple path when no opening is needed. A compound path allows 2–8 closed contours total and at most 240 anchors combined. For editable shading, optionally use gradient {kind:"linear",angle,stops:[{offset,color,opacity?}]} with 2–12 stops and offsets from 0 to 1, or a legacy two-color gradient {from,to,angle}. When the design calls for rounded volume, a localized highlight or a vignette, use an editable radial gradient {kind:"radial",centerX,centerY,radius,stops}: center coordinates are percentages from 0 to 100 within the painted shape, and radius is 1 to 200 percent. Prefer directional linear shading for flat surfaces; the style or description can call for no gradient at all.`;
 const VECTOR_APPEARANCE_GENERATION_PROMPT = `Honor explicitly requested colors, geometry, parts, quantities and spatial relationships before decorative styling. Use native editable appearance only when it helps fulfill the brief: strokeStyle controls cap, join, dash, dashOffset, miterLimit and stroke opacity; appearance controls whole-path opacity and blendMode. For a solid shape with straight edges, cornerRadius gives live editable rounded corners; do not use it on open, compound or already curved paths. Use shadow, innerShadow and glow for requested lighting instead of extra blurred or raster shapes. For complex surface treatments use paintStack, ordered back to front: one to six native fill, gradient, pattern or stroke paints on the same geometry. With paintStack set base fill and stroke to "none", width to 0, and omit legacy gradient and strokeStyle. Patterns support stripes, dots and grid. Open paths may only use stroke paints, never fills or gradients. Do not add effects that conflict with clean line art or the supplied design. Keep each requested meaningful object independently editable.`;
 

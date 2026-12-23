@@ -20,7 +20,7 @@ const weld = (incoming: VectorNode, outgoing: VectorNode): VectorNode => ({
   ...(outgoing.out && { out: copyPoint(outgoing.out) }),
 });
 const validSize = (nodes: VectorNode[], closed: boolean) => {
-  if (nodes.length < (closed ? 3 : 2) || nodes.length > 48) throw Error('Result exceeds Vector Forge path limits.');
+  if (nodes.length < (closed ? 3 : 2) || nodes.length > 160) throw Error('Result exceeds Vector Forge path limits.');
 };
 const indexOf = (path: VectorPath, index: number) => {
   if (!Number.isInteger(index) || index < 0 || index >= path.nodes.length) throw Error('Invalid anchor index.');

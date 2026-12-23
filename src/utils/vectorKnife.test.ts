@@ -51,7 +51,7 @@ test('no solution for crossing polygon, output path budget, or conversion of pai
   const crossing={...simple,nodes:points([[100,100],[500,500],[500,100],[100,500]])};
   assert.throws(()=>cut({...drawing,paths:[crossing,rect,window]},0,line(simple)),/simple polygon|crossing/);
   const crowded={title:'Crowded',paths:[simple,...Array.from({length:MAX_VECTOR_PATHS-1},()=>rect)]};
-  assert.throws(()=>cut(crowded,0,line(simple)),/128-path/);
+  assert.throws(()=>cut(crowded,0,line(simple)),/512-path/);
   assert.throws(()=>cut({...drawing,paths:[{...simple,stroke:'#115566',width:4},rect,window]},0,line(simple)),/Outline or remove/);
   assert.throws(()=>cut({...drawing,paths:[{...simple,gradient:{from:'#112233',to:'#335577',angle:45}},rect,window]},0,line(simple)),/solid fills/);
 });
