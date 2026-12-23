@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { Scene } from '../types/studio';
 import {
   AGENT_ROLES, CAMERA_PRESETS, OPTIONAL_GPU_ADAPTER, OPTIONAL_VIDEO_MODEL_ADAPTER,
@@ -13,31 +13,13 @@ import {
  * wired one by one into this non-PulseCut panel. Plans read the
  * current scenes; Apply/Fix hand new scenes to the editor's normal
  * undoable update. PulseCut scene building is never touched.
- * Each tool is opt-in by toggle, and the owner's toggle choices
- * are remembered on this device between visits.
+ * No ON/OFF (owner 2026-12-23): every tool is direct — its plan
+ * is shown straight away, nothing to switch on first.
  */
-const TOGGLE_KEY = 'kinocraft.repoTools.on.v1';
-function loadToggles(): Record<string, boolean> {
-  try {
-    const raw = localStorage.getItem(TOGGLE_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw) as Record<string, unknown>;
-    const known = new Set(REPO_LINK_CAPABILITIES.map(c => c.repo));
-    return Object.fromEntries(
-      Object.entries(parsed).filter(([repo, v]) => known.has(repo) && v === true),
-    ) as Record<string, boolean>;
-  } catch {
-    return {};
-  }
-}
 export function RepoLinksPanel({ scenes, onApplyScenes }: {
   scenes: Scene[];
   onApplyScenes?: (scenes: Scene[]) => void;
 }) {
-  const [on, setOn] = useState<Record<string, boolean>>(loadToggles);
-  useEffect(() => {
-    try { localStorage.setItem(TOGGLE_KEY, JSON.stringify(on)); } catch { /* storage unavailable */ }
-  }, [on]);
   const [approved, setApproved] = useState(false);
   const [applied, setApplied] = useState(false);
   const [gate, setGate] = useState('');
@@ -99,9 +81,7 @@ export function RepoLinksPanel({ scenes, onApplyScenes }: {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
-  const selected = REPO_LINK_CAPABILITIES.filter(cap => on[cap.repo]);
-  const setAll = (value: boolean) =>
-    setOn(Object.fromEntries(REPO_LINK_CAPABILITIES.map(cap => [cap.repo, value])));
+  const selected = REPO_LINK_CAPABILITIES;
   const downloadCombined = () => {
     const text = combinedProductionPlan(
       selected.map(cap => ({ repo: cap.repo, capability: cap.capability, plan: output(cap.repo) })),
@@ -119,7 +99,7 @@ export function RepoLinksPanel({ scenes, onApplyScenes }: {
     <div className="space-y-3">
       <p className="text-sm text-gray-400">
         The 16 repo tools, wired one by one. They read your current scenes only —
-        PulseCut scene building is not touched. Turn a tool on to see its plan.
+        PulseCut scene building is not touched. Every tool is direct — no ON/OFF, plans are shown straight away.
       </p>
       {scenes.length > 0 && (
         <div aria-label="Storyboard" className="flex gap-2 overflow-x-auto pb-1">
@@ -142,10 +122,7 @@ export function RepoLinksPanel({ scenes, onApplyScenes }: {
         </div>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs text-gray-300">{selected.length} of 16 on</span>
-        <button className={btn} onClick={() => setAll(true)}>Turn all on</button>
-        <button className={btn} onClick={() => setAll(false)}>Turn all off</button>
-        <button className={btn} disabled={!selected.length} onClick={downloadCombined}>
+        <button className={btn} onClick={downloadCombined}>
           Download combined plan
         </button>
         {onApplyScenes && (
@@ -187,25 +164,19 @@ export function RepoLinksPanel({ scenes, onApplyScenes }: {
       {REPO_LINK_CAPABILITIES.map(cap => (
         <div key={cap.repo} className="rounded-xl border border-white/10 bg-black/20 p-3">
           <div className="flex flex-wrap items-center gap-2">
-            <label className="flex items-center gap-2 text-sm font-semibold">
-              <input type="checkbox" checked={!!on[cap.repo]}
-                onChange={e => setOn(prev => ({ ...prev, [cap.repo]: e.target.checked }))} />
-              {cap.repo}
-            </label>
+            <span className="text-sm font-semibold">{cap.repo}</span>
             <span className="text-[11px] text-gray-400">{cap.licence}</span>
-            {on[cap.repo] && <button className={btn} onClick={() => download(cap.repo)}>Download plan</button>}
-            {cap.repo === 'paperclipai/paperclip' && on[cap.repo] && (
+            <button className={btn} onClick={() => download(cap.repo)}>Download plan</button>
+            {cap.repo === 'paperclipai/paperclip' && (
               <button className={btn} onClick={() => setApproved(v => !v)}>
                 {approved ? 'Withdraw approval' : 'Owner approve'}
               </button>
             )}
           </div>
           <p className="mt-1 text-xs text-gray-400">{cap.capability}</p>
-          {on[cap.repo] && (
-            <pre className="mt-2 max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-black/40 p-3 text-xs text-gray-100">
-              {scenes.length ? output(cap.repo) : 'No scenes yet — build scenes first, then this tool reads them.'}
-            </pre>
-          )}
+          <pre className="mt-2 max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-black/40 p-3 text-xs text-gray-100">
+            {scenes.length ? output(cap.repo) : 'No scenes yet — build scenes first, then this tool reads them.'}
+          </pre>
         </div>
       ))}
     </div>

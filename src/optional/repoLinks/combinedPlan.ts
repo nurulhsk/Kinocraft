@@ -1,6 +1,6 @@
 /**
  * Combined production plan (owner 2026-12-23, next step):
- * the repo tools the owner turned ON, gathered into one
+ * all 16 repo tools, gathered into one
  * downloadable plan file instead of 16 separate downloads.
  * Pure text building — reads tool outputs, mutates nothing,
  * and never touches PulseCut scene building.
@@ -24,7 +24,7 @@ export function combinedProductionPlan(
     '',
   ];
   if (!entries.length) {
-    return [...header, 'No repo tool is ON yet. Turn a tool on, then download again.', ''].join('\n');
+    return [...header, 'No repo tools in this plan yet.', ''].join('\n');
   }
   const sections = entries.flatMap((entry, i) => [
     `## ${i + 1}. ${entry.repo}`,

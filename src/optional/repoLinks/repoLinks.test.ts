@@ -10,7 +10,7 @@ const scene = (caption: string, duration = 4): Scene => ({
   transition: 'fade', elements: [],
 } as unknown as Scene);
 
-test('all 16 repos Alisha sent are mapped, all opt-in OFF', () => {
+test('all 16 repos Alisha sent are mapped, direct with no ON/OFF', () => {
   assert.equal(REPO_LINK_CAPABILITIES.length, 16);
   assert.ok(REPO_LINK_CAPABILITIES.every(r => r.enabled === false));
   assert.ok(REPO_LINK_CAPABILITIES.every(r => r.url.startsWith('https://github.com/')));
@@ -27,7 +27,7 @@ test('cue plan is pure metadata and never mutates scenes', () => {
   assert.match(repoCapabilitySummary(scenes), /pipeline/);
 });
 
-test('combined plan gathers only the tools turned ON, in order', () => {
+test('combined plan gathers the tools in order', () => {
   const plan = combinedProductionPlan([
     { repo: 'a/one', capability: 'camera', plan: 'Scene 1: slow-push' },
     { repo: 'b/two', capability: 'cues', plan: 'Scene 1: enter@f0' },
@@ -36,7 +36,7 @@ test('combined plan gathers only the tools turned ON, in order', () => {
   assert.match(plan, /Repo tools included: 2 of 16/);
   assert.ok(plan.indexOf('a/one') < plan.indexOf('b/two'));
   assert.match(plan, /PulseCut scene building was not changed/);
-  assert.match(combinedProductionPlan([], 0), /No repo tool is ON yet/);
+  assert.match(combinedProductionPlan([], 0), /No repo tools in this plan yet/);
 });
 
 test('apply plan sets camera + transition on new scenes, originals untouched', () => {

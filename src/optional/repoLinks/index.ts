@@ -4,7 +4,7 @@
  * Wired one by one (owner 2026-12-23) into RepoLinksPanel only,
  * a non-PulseCut Production Tools tab. PulseCut scene building
  * never imports this module (test-enforced, diff gate vs 43872c2).
- * Every capability is opt-in by toggle in that panel. No local model anywhere. Licence handling:
+ * No ON/OFF: every tool is direct in that panel (owner 2026-12-23). No local model anywhere. Licence handling:
  * MIT/Apache ideas in original code with NOTICE; AGPL /
  * Sustainable Use / custom licences are ideas only.
  */
