@@ -652,10 +652,9 @@ export function designedHouse(
       p(xEdge - side * 0.035, y + 0.012),
     ], false, 0.8), palette.shade, unit * 0.010));
   };
-  tileRow('House / roof tiles left upper', -1, 0.42);
-  tileRow('House / roof tiles left lower', -1, 0.72);
-  tileRow('House / roof tiles right upper', 1, 0.42);
-  tileRow('House / roof tiles right lower', 1, 0.72);
+  // Clean poster roof: no tile scribble rows; the shade slope
+  // alone carries the pitch.
+  void tileRow;
 
   // Chimney cap slab over the roof line.
   rect('House / chimney cap', H.chimney.x0 - 0.014, H.chimney.topY - 0.018,

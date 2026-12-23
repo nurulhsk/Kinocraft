@@ -152,10 +152,10 @@ export class D {
     const v = (t: number) => (t * s * this.S) / this.H;
     // Scalloped top (alternating lobe peaks / notches), flatter base.
     const outline: Pt[] = [
-      [-0.17, 0.03], [-0.18, -0.015], [-0.145, -0.05], [-0.105, -0.055],
-      [-0.085, -0.09], [-0.04, -0.105], [0.0, -0.095], [0.035, -0.125],
-      [0.08, -0.11], [0.115, -0.08], [0.155, -0.05], [0.18, -0.005],
-      [0.165, 0.03], [0.13, 0.055], [0.095, 0.038], [0.055, 0.06], [0.015, 0.042], [-0.03, 0.062], [-0.07, 0.045], [-0.11, 0.058], [-0.145, 0.04],
+      [-0.165, 0.025], [-0.175, -0.01], [-0.15, -0.045], [-0.115, -0.052],
+      [-0.095, -0.082], [-0.055, -0.1], [-0.015, -0.092], [0.02, -0.118],
+      [0.062, -0.108], [0.1, -0.082], [0.14, -0.052], [0.172, -0.012],
+      [0.16, 0.028], [0.125, 0.05], [0.09, 0.036], [0.05, 0.054], [0.01, 0.04], [-0.035, 0.056], [-0.075, 0.042], [-0.112, 0.052], [-0.142, 0.038],
     ];
     // Taller lobes, flatter base: a rising cumulus mass, not a
     // horizontal pancake. Top points stretch, base points stay.
@@ -167,19 +167,9 @@ export class D {
       this.blob(`${name} ivory rim`, body(-u(0.003), -v(0.009), 1.012), rim, 'none', 0, 1.45),
       this.blob(name, body(0, 0, 1), fill, 'none', 0, 1.45),
     ];
-    if (shade) {
-      // Underside tone clipped to the base curve: a shallow scalloped
-      // strip sharing the body's own bottom points, never an oval.
-      const band: Pt[] = [[-0.155, 0.01], [-0.1, 0.03], [-0.04, 0.018], [0.03, 0.032], [0.09, 0.02], [0.15, 0.005],
-        [0.145, 0.035], [0.08, 0.05], [0.01, 0.045], [-0.06, 0.053], [-0.12, 0.047], [-0.16, 0.03]]
-        .map(([x, y]) => [cx + u(x * 0.86), cy + v(y * 0.8)]);
-      out.push(this.blob(`${name} shade`, band, shade!, 'none', 0, 0.55));
-    }
-    // Layered lobe mass: a smaller copy of the same scalloped outline,
-    // offset toward the shadow side in the shade tone — the cloud reads
-    // as stacked poster layers, never scratchy crescent scribbles.
-    if (shade) out.push({ ...this.blob(`${name} lobe layer`, body(u(0.028), v(0.02), 0.7), shade, 'none', 0, 1.45),
-      appearance: { opacity: 0.5 } });
+    // One clean mass only: no inner lobe blob, no shade band line
+    // across the cloud — layering comes from overlapping masses.
+    void shade;
     return out;
   }
   /** Layered mountain ridge: rounded overlapping peaks and saddles on
@@ -217,10 +207,10 @@ export class D {
    * asymmetric deterministic variation + lit facet sweeps. One
    * silhouette path (editable points), not stacked triangles. */
   pine(name: string, cx: number, baseY: number, h: number, dark: string, light: string): VectorPath[] {
-    const w = (h * 0.215 * this.H) / this.W;
+    const w = (h * 0.19 * this.H) / this.W;
     const seed = Math.abs(Math.sin(cx * 127.1 + baseY * 311.7)) * 100;
     const rnd = (i: number) => { const x = Math.sin(seed + i * 12.9898) * 43758.5453; return x - Math.floor(x); };
-    const tiers = 10;
+    const tiers = 7;
     const right: Pt[] = [[cx, baseY - h]];
     for (let i = 1; i <= tiers; i++) {
       const t = i / tiers;
@@ -229,7 +219,7 @@ export class D {
       // branch tip droops, then notch back toward trunk
       right.push([cx + half, y + h * 0.038]);
       right.push([cx + half * 0.82, y + h * 0.012]);
-      right.push([cx + half * (0.58 + rnd(i + 40) * 0.14), y + h * 0.04]);
+      right.push([cx + half * (0.76 + rnd(i + 40) * 0.1), y + h * 0.04]);
       if (i < tiers) right.push([cx + half * 0.74, y + h * 0.058]);
     }
     const left: Pt[] = [];
@@ -237,19 +227,19 @@ export class D {
       const t = i / tiers;
       const y = baseY - h + h * 0.92 * t;
       const half = w * (0.16 + 0.84 * Math.pow(t, 0.8)) * (0.9 + rnd(i + 80) * 0.2);
-      left.push([cx - half * (0.58 + rnd(i + 120) * 0.14), y + h * 0.04]);
+      left.push([cx - half * (0.76 + rnd(i + 120) * 0.1), y + h * 0.04]);
       left.push([cx - half * 0.82, y + h * 0.012]);
       left.push([cx - half, y + h * 0.038]);
       if (i > 1) left.push([cx - half * 0.74, y - h * 0.018]);
     }
     const silhouette: Pt[] = [...right, [cx + w * 0.3, baseY - h * 0.02], [cx, baseY - h * 0.055], [cx - w * 0.3, baseY - h * 0.02], ...left];
-    const lit: Pt[] = silhouette.map(([x,y])=>[cx+(x-cx)*0.34+w*0.1, baseY-(baseY-y)*0.92]);
+    const lit: Pt[] = silhouette.map(([x,y])=>[cx+(x-cx)*0.2+w*0.12, baseY-(baseY-y)*0.92]);
     const out: VectorPath[] = [
       this.taper(`${name} stem`, [[cx, baseY], [cx + w * 0.02, baseY - h * 0.16]], [0.026 * h, 0.014 * h], '#3a2c28'),
       // Smoothed drooping tiers: a designed evergreen silhouette,
       // not a sawtooth Christmas-tree stamp.
-      this.blob(`${name} silhouette`, silhouette, dark, 'none', 0, 0.32),
-      this.blob(`${name} lit side`, lit, light, 'none', 0, 0.32),
+      this.blob(`${name} silhouette`, silhouette, dark, 'none', 0, 0.6),
+      { ...this.blob(`${name} lit side`, lit, light, 'none', 0, 0.6), appearance: { opacity: 0.5 } },
     ];
     return out;
   }
@@ -258,7 +248,7 @@ export class D {
   reedClump(name: string, cx: number, baseY: number, h: number, color: string, dark: string, seed = 1, blades = 22): VectorPath[] {
     const out: VectorPath[] = [];
     const rnd = (i: number) => { const x = Math.sin(seed * 91.7 + i * 12.9898) * 43758.5453; return x - Math.floor(x); };
-    const spread = (h * 0.34 * this.H) / this.W;
+    const spread = (h * 0.25 * this.H) / this.W;
 
     for (let i = 0; i < blades; i++) {
       const t = blades === 1 ? 0.5 : i / (blades - 1);
@@ -271,17 +261,13 @@ export class D {
       out.push(this.taper(`${name} blade ${i + 1}`,
         [[bx, baseY], [midX + sway * 0.3, baseY - bh * 0.38],
          [midX + sway, baseY - bh * 0.72], [tipX + sway, baseY - bh]],
-        [0.017 * h + 0.0012, 0.011 * h + 0.0008, 0.0045 * h + 0.0005, 0.0008], i % 3 === 0 ? dark : color));
+        [0.009 * h + 0.0007, 0.006 * h + 0.0005, 0.0026 * h + 0.0003, 0.0006], i % 3 === 0 ? dark : color));
       // Scatter-brush style secondary blade: shorter, offset, varied.
       if (i % 3 === 0) out.push(this.taper(`${name} scatter blade ${i + 1}`,
         [[bx + spread * 0.06, baseY], [midX + sway * 0.6 + spread * 0.05, baseY - bh * 0.34],
          [tipX + sway * 0.8, baseY - bh * (0.55 + rnd(i + 130) * 0.25)]],
-        [0.014 * h + 0.001, 0.008 * h + 0.0007, 0.0009], i % 2 ? color : dark));
-      if (i % 4 === 1) {
-        out.push(this.taper(`${name} seed tip ${i + 1}`,
-          [[tipX, baseY - bh + h * 0.1], [tipX + lean * spread * 0.08, baseY - bh - h * 0.02]],
-          [0.011 * h, 0.002], dark));
-      }
+        [0.007 * h + 0.0006, 0.004 * h + 0.0004, 0.0006], i % 2 ? color : dark));
+      // No seed-tip spikes: grass reads as grass, not flames.
     }
     return out;
   }
@@ -301,7 +287,7 @@ export class D {
         const b = cx + off - rw + (2 * rw * (j + 1)) / segs - rw * (0.1 + rnd(i * 7 + j) * 0.14);
         if (b > a) out.push(this.taper(`${name} streak ${i + 1}.${j + 1}`,
           [[a, ry], [(a + b) / 2, ry], [b, ry]],
-          [0.0008, 0.0085 - t * 0.0028, 0.0008], color));
+          [0.0006, 0.0052 - t * 0.0016, 0.0006], color));
       }
     }
     return out;

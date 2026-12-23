@@ -1680,7 +1680,7 @@ function stagedSlot(subject:Subject,depth:SceneDepth,hint:string,midIndex:number
  }
  if(depth==='far')return{left:0,top:330,right:1000,bottom:680};
  if(subject==='river'||subject==='wave')return{left:0,top:620,right:1000,bottom:1000};
- if(subject==='bridge')return left?{left:0,top:420,right:580,bottom:740}:right?{left:380,top:420,right:1000,bottom:740}:{left:80,top:420,right:920,bottom:740};
+ if(subject==='bridge')return left?{left:0,top:420,right:695,bottom:740}:right?{left:380,top:420,right:1000,bottom:740}:{left:80,top:420,right:920,bottom:740};
  if(subject==='house'||subject==='hut'||subject==='farm')
   return right?{left:520,top:390,right:980,bottom:760}:left?{left:20,top:390,right:480,bottom:760}:{left:280,top:390,right:720,bottom:760};
  if(subject==='tree')return right||midIndex>0?{left:760,top:180,right:1000,bottom:760}:{left:0,top:180,right:240,bottom:760};
@@ -1948,19 +1948,19 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
  if(/rock|bank|foreground|vegetation/i.test(prompt)){
   // Irregular rocky bank: jagged crest grounding the mid subjects,
   // facet planes and scrub patches instead of one flat slab.
-  fore.push(d.blob('Staged foreground / Rocky bank right',[[0.6,0.99],[0.68,0.93],[0.76,0.94],[0.84,0.89],[0.92,0.9],[1,0.88],[1,1],[0.7,1]],'#2c3a55','none',0,0.7));
+  fore.push(d.blob('Staged foreground / Rocky bank right',[[0.6,0.99],[0.68,0.94],[0.76,0.95],[0.84,0.91],[0.92,0.92],[1,0.9],[1,1],[0.7,1]],'#33465e','none',0,0.9));
   fore.push(d.blob('Staged foreground / Bank rock facet right 1',[[0.7,0.83],[0.76,0.74],[0.84,0.78],[0.8,0.88],[0.72,0.9]],'#3d4f6e','none',0,0.35));
   fore.push(d.blob('Staged foreground / Bank rock facet right 2',[[0.86,0.82],[0.9,0.76],[0.97,0.79],[0.95,0.88],[0.88,0.88]],'#46586e','none',0,0.35));
   fore.push(d.blob('Staged foreground / Bank rock facet right 3',[[0.62,0.92],[0.7,0.86],[0.76,0.92],[0.7,0.98],[0.63,0.97]],'#35465c','none',0,0.35));
   fore.push(d.blob('Staged foreground / Bank vegetation right',[[0.7,0.92],[0.8,0.88],[0.9,0.89],[1,0.88],[0.95,0.92],[0.82,0.93],[0.74,0.94]],'#2f5d5a'));
-  fore.push(d.blob('Staged foreground / Rocky bank left',[[0,0.86],[0.08,0.81],[0.15,0.84],[0.22,0.83],[0.3,0.89],[0.34,0.95],[0.2,1],[0,1]],'#2c3a55','none',0,0.45));
+  fore.push(d.blob('Staged foreground / Rocky bank left',[[0,0.88],[0.08,0.84],[0.15,0.86],[0.22,0.85],[0.3,0.9],[0.34,0.96],[0.2,1],[0,1]],'#33465e','none',0,0.8));
   fore.push(d.blob('Staged foreground / Bank rock facet left',[[0.08,0.82],[0.15,0.8],[0.2,0.88],[0.12,0.93],[0.05,0.9]],'#3d4f6e','none',0,0.35));
   // Scatter Brush stones along the bank crest + Live Corners facets.
   fore.push(d.blob('Staged foreground / Bank vegetation left',[[0,0.86],[0.1,0.81],[0.2,0.85],[0.26,0.9],[0.14,0.95],[0,0.94]],'#2f5d5a'));
  }
  if(/coral|wild grasses|shrubs|grasses/i.test(prompt)){
   [[0.62,0.86],[0.7,0.82],[0.78,0.8],[0.86,0.8],[0.94,0.84],[0.14,0.88],[0.22,0.92],[0.66,0.92],[0.9,0.92]].forEach(([x,y],i)=>
-   fore.push(...d.reedClump('Staged foreground / Coral tuft '+(i+1),x!,y!,0.115,'#d94f52','#9e2f45',i+3,15)));
+   fore.push(...d.reedClump('Staged foreground / Coral tuft '+(i+1),x!,y!,0.085,'#d94f52','#9e2f45',i+3,13)));
  }
  if(/reed|wild grasses|grasses/i.test(prompt)){
   fore.push(...d.reedClump('Staged foreground / Reeds left',0.035,1.02,0.27-seed*0.01,'#e86a5a','#b03040',3+seed,21));
