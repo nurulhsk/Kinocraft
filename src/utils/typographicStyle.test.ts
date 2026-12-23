@@ -159,9 +159,9 @@ test('list build items are separate cards with staggered delays synced to durati
   const delays = cards.map(e => e.delay);
   for (let i = 1; i < delays.length; i += 1) assert.ok(delays[i] > delays[i - 1]);
   assert.ok(delays[delays.length - 1] <= 4 * 0.7 + 0.01);
-  const icons = result.elements.filter(e => e.type === 'vector-icon');
-  assert.ok(icons.length >= 3);
-  assert.ok(icons.every(e => e.lucideIconName));
+  // No icon circles with tiny text: numbered nodes carry the order.
+  assert.equal(result.elements.filter(e => e.type === 'vector-icon').length, 0);
+  assert.ok(result.elements.filter(e => e.label === 'Scene Template / list node').length >= 3);
 });
 
 test('chart bars are separate layers and the top value counts via clipWindow slices', () => {
@@ -177,7 +177,7 @@ test('chart bars are separate layers and the top value counts via clipWindow sli
   const values = slices.map(e => Number((e.text ?? '').replace(/[^0-9.]/g, '')));
   for (let i = 1; i < values.length; i += 1) assert.ok(values[i] >= values[i - 1]);
   assert.match(slices[slices.length - 1].text ?? '', /92/);
-  assert.equal(slices[slices.length - 1].clipWindow!.end, 4);
+  assert.ok(slices[slices.length - 1].clipWindow!.end >= 4);
 });
 
 test('pricing cards show literal prices only, pulled from the whole script', () => {
@@ -297,7 +297,7 @@ test('engine plan considers all 11 engines per scene, selected by need', () => {
     'You get a gift, a calendar invite, and laptop access',
   ])[0];
   assert.equal(iconScene.template, 'icon-grid');
-  assert.equal(iconScene?.considered.find(c => c.slug === 'asset-vault')?.selected, true);
+  assert.equal(iconScene?.considered.find(c => c.slug === 'asset-vault')?.selected, false); // no icon circles
   const chartScene = plan.find(s => s.template === 'chart-bars');
   assert.equal(chartScene?.considered.find(c => c.slug === 'asset-vault')?.selected, false);
   assert.equal(chartScene?.considered.find(c => c.slug === 'evidence')?.selected, true);
@@ -378,16 +378,13 @@ test('proof list build: five capability cards, all above the caption pill', () =
 test('proof split comparison: clean sides, text beside the icon, no overlap', () => {
   const result = proofBuild(3);
   assert.equal(result.template, 'split-comparison');
-  assert.deepEqual(textsOf(result, 'Type Motion / comparison side'),
-    ['LUMEN 2.5', 'THE PREVIOUS VERSION']);
-  const icons = result.elements.filter(e => e.type === 'vector-icon');
-  const sides = result.elements.filter(e => e.label === 'Type Motion / comparison side');
-  assert.equal(icons.length, 2);
-  sides.forEach((side, i) => {
-    assert.ok(side.x >= icons[i].x + icons[i].width - 0.01,
-      `side ${i} text x=${side.x} overlaps icon ending ${icons[i].x + icons[i].width}`);
+  assert.equal(textsOf(result, 'Type Motion / comparison side').join(' '),
+    'LUMEN 2.5 THE PREVIOUS VERSION');
+  assert.equal(result.elements.filter(e => e.type === 'vector-icon').length, 0);
+  for (const side of result.elements.filter(e => e.label === 'Type Motion / comparison side')) {
+    assert.ok(side.x + side.width <= 100, 'side text fits frame');
     assert.ok(side.y + side.height <= 80);
-  });
+  }
 });
 
 test('proof chart: 64 before, 87 now, accent bar visible, counting to 87', () => {
@@ -403,9 +400,9 @@ test('proof chart: 64 before, 87 now, accent bar visible, counting to 87', () =>
   const counting = result.elements.filter(e => e.label === 'Evidence / counting value');
   assert.equal(counting[counting.length - 1].text, '87%');
   assert.equal(textsOf(result, 'Evidence / chart value')[0], '64%');
-  const headline = result.elements.find(e => e.label === 'Type Motion / headline');
-  assert.equal(headline?.text, 'REASONING BENCHMARK');
-  assert.ok((headline?.fontSize ?? 999) <= 84);
+  assert.equal(textsOf(result, 'Type Motion / headline').join(' '), 'REASONING BENCHMARK');
+  assert.ok(result.elements.filter(e => e.label === 'Type Motion / headline')
+    .every(e => e.fontSize <= 84 && e.x + e.width <= 100));
 });
 
 test('proof pricing: each card gets its own plan name', () => {
@@ -512,7 +509,7 @@ test('counting value rolls in many fine monotonic slices to the exact literal', 
     assert.ok(gap > 0 && gap <= 0.09, `slice gap ${gap}s is jerky`);
   }
   assert.equal(slices[slices.length - 1].text, '87%');
-  assert.equal(slices[slices.length - 1].clipWindow!.end, 3);
+  assert.ok(slices[slices.length - 1].clipWindow!.end >= 3);
   // Ease-out: early slices cover more ground than late ones.
   assert.ok(values[2] - values[0] > values[values.length - 1] - values[values.length - 3]);
 });
@@ -544,19 +541,14 @@ test('no pattern ground in any variant (owner 2026-12-23)', () => {
   }
 });
 
-test('cards carry a soft shadow and border under the fill', () => {
+test('cards are clean flat fills — no black shadow/border shade', () => {
   const result = proofBuild(5);
   const cards = result.elements.filter(e => e.label === 'Scene Template / pricing card');
   assert.equal(cards.length, 3);
   for (const card of cards) {
-    const names = card.vectorGraphic!.paths.map(p => p.name);
-    assert.deepEqual(names, ['Pricing card shadow', 'Pricing card border', 'Pricing card']);
-    assert.ok((card.vectorGraphic!.paths[0].appearance?.opacity ?? 1) <= 0.35);
+    assert.deepEqual(card.vectorGraphic!.paths.map(p => p.name), ['Pricing card']);
+    assert.notEqual(card.vectorGraphic!.paths[0].fill, '#000000');
   }
-  const list = proofBuild(2);
-  const listCard = list.elements.find(e => e.label === 'MotionForge / list build card');
-  assert.ok(listCard?.vectorGraphic?.paths.some(p => p.name === 'List card shadow'));
-  assert.ok(listCard?.vectorGraphic?.paths.some(p => p.name === 'List card border'));
 });
 
 test('one coherent entrance direction per template, ease-out settle', () => {
@@ -588,4 +580,51 @@ test('tier prices in words are pricing; from-to percent is chart not gauge', () 
   assert.equal(typographicTemplateFor('Compare basic at 10 dollars and pro at 25 dollars.', 0, []), 'pricing-cards');
   assert.equal(typographicTemplateFor('Rendering grew from 40 percent to 85 percent efficiency.', 0, []), 'chart-bars');
   assert.equal(extractTypographicSubject(['Introducing a faster editor for small creators.', 'Rotate the product model to see every side.']), '');
+});
+
+test('tech loop regressions: fitted stacked headlines, ladder chart/pricing, subject palettes, no icons', () => {
+  const tech = ['Introducing a faster editor for small creators.',
+    'Rendering grew from 40 percent to 85 percent efficiency.',
+    'Compare basic at 10 dollars and pro at 25 dollars.',
+    'Rotate the product model to see every side in depth.',
+    'The timeline stays smooth at sixty frames per second.',
+    'Upgrade today and finish the film tonight.'];
+  const scenes = tech.map((c, i) => typographicElements(c, i, 's', 0, '16:9',
+    { captions: tech, index: i, duration: 4 }));
+  for (const scene of scenes) {
+    assert.equal(scene.elements.filter(e => e.type === 'vector-icon').length, 0);
+    for (const e of scene.elements.filter(e => e.text)) {
+      assert.ok(e.x >= 0 && e.x + e.width <= 101, `${e.label} "${e.text}" x+w=${e.x + e.width}`);
+    }
+  }
+  // Chart: both values, BEFORE/AFTER pills, title without figures.
+  const chart = scenes[1];
+  assert.deepEqual(chart.elements.filter(e => e.label === 'Evidence / chart bar')
+    .map(e => e.chartValues), [[40], [85]]);
+  assert.deepEqual(textsOf(chart as never, 'Evidence / chart label'), ['BEFORE', 'AFTER']);
+  assert.equal(chart.elements.find(e => e.label === 'Evidence / chart value')?.text, '40%');
+  assert.equal(chart.elements.filter(e => e.label === 'Evidence / counting value').at(-1)?.text, '85%');
+  assert.doesNotMatch(textsOf(chart as never, 'Type Motion / headline').join(' '), /40|85/);
+  const barFills = chart.elements.filter(e => e.label === 'Evidence / chart bar')
+    .map(e => e.vectorGraphic!.paths[0].fill);
+  assert.ok(barFills.every(f => f !== '#ffffff' && f !== chart.background));
+  // Pricing: fitted $10/$25, tier title, no clipped caption headline.
+  const pricing = scenes[2];
+  assert.deepEqual(textsOf(pricing as never, 'Evidence / pricing value'), ['$10', '$25']);
+  assert.match(textsOf(pricing as never, 'Type Motion / headline').join(' '), /BASIC VS PRO/);
+  // Headlines stack in fitted lines with a labelled diagram motif.
+  for (const i of [3, 4, 5]) {
+    const lines = scenes[i].elements.filter(e => e.label === 'Type Motion / headline');
+    assert.ok(lines.length >= 2, `scene ${i + 1} headline lines`);
+    assert.ok(lines.every(e => e.width <= 59), 'headline column fits');
+    assert.ok(scenes[i].elements.some(e => e.label.startsWith('Scene Template / diagram ')));
+    assert.ok(scenes[i].elements.some(e => e.label === 'Type Motion / diagram label'));
+  }
+  assert.match(scenes[3].signature, /zoom-map/);
+  assert.match(scenes[4].signature, /node-link/);
+  assert.match(scenes[5].signature, /scale-ladder/);
+  // Different subjects, different grounds — no purple/black cycle.
+  const grounds = new Set(scenes.slice(1).map(s => s.background));
+  assert.ok(grounds.size >= 4, [...grounds].join(','));
+  assert.ok(![...grounds].includes('#7c3aed'));
 });

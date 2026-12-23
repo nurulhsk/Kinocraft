@@ -367,12 +367,19 @@ function planOne(caption: string, sceneIndex: number, ctx: IntentionContext, use
     'literal-person':['field','riverbank','street'],
     'water-carrier': ['riverbank', 'field', 'garden'],
     'market-stall': ['market', 'street'],
-    'paddy-field': ['field', 'riverbank', 'garden'],
-    'paper-boats': ['riverbank', 'garden', 'field'],
-    'mother-cooking': ['garden', 'home-interior', 'kitchen'],
-    'village-well': ['field', 'garden', 'riverbank'],
-    'canal-field': ['field', 'riverbank', 'garden'],
-    'village-pond': ['riverbank', 'field', 'garden'],
+    // Subject places are pinned (owner 2026-12-23: same background
+    // still): rotation among generic settings erased subject identity.
+    // Variety comes from layout/camera/seed inside the subject place.
+    'paddy-field': ['paddy-terrace'],
+    'paper-boats': ['village-pond'],
+    'mother-cooking': ['courtyard'],
+    'village-well': ['dry-well'],
+    'canal-field': ['canal-bank'],
+    'village-pond': ['village-pond'],
+    smartphone: ['tech-studio'],
+    computer: ['tech-studio'],
+    'robot-ai': ['tech-studio'],
+    microscope: ['science-lab'],
   };
   const plausible = m.hero
     ? (HERO_SETTING_OVERRIDE[m.hero] ?? settingsForHero(m.hero))

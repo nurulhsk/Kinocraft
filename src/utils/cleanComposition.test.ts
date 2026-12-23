@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { sentenceIllustrationElements } from './sentenceIllustration';
-import { analyzeRelation, captionObjects, cleanComposition, mutedTestQc } from './cleanComposition';
+import { analyzeRelation, captionObjects, cleanComposition, inferPlaceKind, mutedTestQc } from './cleanComposition';
 import { HEROES, matchGeneral } from './sentenceGeneral';
 import { generalComposition } from './sentenceGeneral';
 import { worldComposition } from './sentenceWorld';
@@ -33,8 +33,11 @@ const layerNames = (els: Elements) => els.map(e => e.label.split('/').pop()?.tri
 const allNames = (els: Elements) =>
   els.flatMap(e => e.vectorGraphic?.paths.map(p => p.name) ?? []).join(' ');
 function heroBox(els: Elements) {
-  const hero = els.find(e => !/Place background|Midground|Foreground|Relation|Secondary|Support/.test(e.label));
-  const pts = (hero?.vectorGraphic?.paths ?? []).flatMap(p => p.nodes);
+  // Hero objects arrive layer by layer (ground/structure/props/people):
+  // the hero is the union of its object layers.
+  const pts = els
+    .filter(e => !/Place background|Midground|Foreground|Relation|Secondary|Support/.test(e.label))
+    .flatMap(e => e.vectorGraphic?.paths ?? []).flatMap(p => p.nodes);
   if (!pts.length) return { w: 0, h: 0 };
   const xs = pts.map(p => p.x), ys = pts.map(p => p.y);
   return { w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
@@ -45,7 +48,9 @@ test('rich layered scene: quiet place background, multiple objects, depth (owner
     captions.forEach((caption, i) => {
       const r = sentenceIllustrationElements(caption, i, `${name}${i}`, 0, '16:9', { captions, index: i });
       const names = layerNames(r.elements);
-      assert.ok(r.elements.length >= 4 && r.elements.length <= 16,
+      // Few backgrounds (owner 2026-12-23): place + midground + hero
+      // object layers; richness is asserted on paths/groups below.
+      assert.ok(r.elements.length >= 3 && r.elements.length <= 16,
         `${name} ${i} layers ${names.join(',')}`);
       assert.ok(names.some(n => /Place background/.test(n)), `${name} ${i} place background`);
       assert.ok(names.some(n => /Midground context/.test(n)), `${name} ${i} midground depth`);
@@ -74,8 +79,9 @@ test('rich layered scene: quiet place background, multiple objects, depth (owner
 
 test('professional density: script-derived shading, outline, real hero detail', () => {
   const r = sentenceIllustrationElements(SEA[3], 3, 't', 0, '16:9', { captions: SEA, index: 3 });
-  const hero = r.elements.find(e => !/Place background|Midground|Foreground|Relation|Secondary|Support/.test(e.label));
-  const paths = hero?.vectorGraphic?.paths ?? [];
+  const paths = r.elements
+    .filter(e => !/Place background|Midground|Foreground|Relation|Secondary|Support/.test(e.label))
+    .flatMap(e => e.vectorGraphic?.paths ?? []);
   assert.ok(paths.some(p => p.gradient), 'layered gradient shading on hero');
   assert.ok(paths.some(p => p.stroke !== 'none' && p.width >= 2), 'consistent outline line');
   // Detail is drawn parts (funnels, portholes, windows), never scaled
@@ -131,7 +137,7 @@ test('relational composition: physical staging, no diagram marks, caption untouc
     ['Rain causes the river to flood the village.', /Caption secondary Storm cloud/],
     ['The box contains twelve gold coins.', /Caption secondary Box front face/],
     ['The satellite floats above the Earth.', /Caption secondary Earth body/],
-    ['The farmer walks to the paddy field at sunrise.', /Place far|Place midground/],
+    ['The farmer walks to the paddy field at sunrise.', /Place paddy terrace/],
   ];
   for (const [caption, rx] of cases) {
     const r = sentenceIllustrationElements(caption, 0, 'c', 0, '16:9', {});
@@ -266,4 +272,67 @@ test('Qwen plan hero is drawn, setting words do not outvote it', () => {
   assert.equal(r.background, '#06283d');
   assert.match(allNames(r.elements), /Diver body/);
   assert.match(allNames(r.elements), /Diver air tank/);
+});
+
+test('subject places differ, village heroes grounded, no abstract/reddish place (owner 2026-12-23)', () => {
+  // Science != village != tech at the place-kind level.
+  assert.equal(inferPlaceKind('The scientist runs an experiment in the laboratory', '#fff'), 'science');
+  assert.equal(inferPlaceKind('Introducing a faster editor, rendering timeline', '#fff'), 'tech');
+  assert.equal(inferPlaceKind('Monsoon rain fills the village pond', '#fff'), 'village-pond');
+  assert.equal(inferPlaceKind('The farmer walks to the paddy field', '#fff'), 'paddy');
+  assert.equal(inferPlaceKind('Mother cooks rice, grandmother tells a story', '#fff'), 'courtyard');
+  assert.equal(inferPlaceKind('The well is dry, everyone worries about water', '#fff'), 'dryland');
+  assert.equal(inferPlaceKind('Together they dig a canal', '#fff'), 'canal');
+  const village = [
+    'Monsoon rain fills the village pond again.',
+    'The farmer walks to the green paddy field at sunrise.',
+    'Children sail paper boats beside the bamboo hut.',
+    'Mother cooks rice while grandmother tells a story.',
+    'The well is dry and everyone worries about water.',
+    'Together they dig a canal and hope returns.',
+  ];
+  const placeSigs = new Set<string>();
+  village.forEach((caption, i) => {
+    const r = sentenceIllustrationElements(caption, i, `v${i}`, 0, '16:9', { captions: village, index: i });
+    const names = allNames(r.elements);
+    assert.doesNotMatch(names, /editorial disc|editorial ring|abstract/i, caption);
+    const place = r.elements
+      .filter(e => /Place background|Midground/.test(e.label))
+      .flatMap(e => e.vectorGraphic?.paths ?? []);
+    placeSigs.add(place.map(pth => `${pth.name}:${pth.fill}:${pth.nodes.map(n => `${Math.round(n.x / 20)},${Math.round(n.y / 20)}`).join('.')}`).join('|'));
+    // Grounded: hero bottom reaches the frame ground, no floating box.
+    const heroPaths = r.elements.filter(e => /Hero /.test(e.label) && !/part/.test(e.label))
+      .flatMap(e => e.vectorGraphic?.paths ?? []);
+    const ys = heroPaths.flatMap(pth => pth.nodes.map(n => n.y));
+    assert.ok(Math.max(...ys) > 740, `${caption} hero grounded, bottom ${Math.max(...ys)}`);
+    // No black edges: hero strokes stay soft and thin.
+    for (const pth of heroPaths) {
+      assert.ok(pth.width <= 3.2, `${caption} ${pth.name} edge width ${pth.width}`);
+      assert.notEqual(pth.stroke.toLowerCase(), '#000000', `${caption} ${pth.name} black edge`);
+    }
+    // No face/hand micro detail on people.
+    assert.doesNotMatch(names, /\b(Farmer|Mother|Woman|Elder|Child|Grandmother|Digger)[^|]*\b(eye|mouth|finger|hand)\b/i, caption);
+  });
+  assert.equal(placeSigs.size, village.length, 'each village subject has its own place geometry');
+  // Few backgrounds, objects layer by layer: one place background +
+  // one midground, hero split into staggered object layers.
+  const r = sentenceIllustrationElements(village[5], 5, 'canal', 0, '16:9', { captions: village, index: 5 });
+  const labels = layerNames(r.elements);
+  assert.equal(labels.filter(n => /Place background/.test(n)).length, 1);
+  assert.equal(labels.filter(n => /Midground/.test(n)).length, 1);
+  assert.ok(!labels.some(n => /Foreground/.test(n)), 'no third background layer');
+  const heroLabels = labels.filter(n => /Hero canal-field/.test(n));
+  assert.ok(heroLabels.length >= 2, `hero object layers ${heroLabels.join(',')}`);
+});
+
+test('script decides: clean background forces no place illustration', () => {
+  const caption = 'The farmer walks to the green paddy field at sunrise.';
+  const general = generalComposition(caption, 1, true, {});
+  const clean = cleanComposition(general.composition, caption, true, 1, 'clean');
+  const names = clean.layers.map(l => l.name);
+  assert.ok(names.some(n => /Clean background/.test(n)), names.join(','));
+  assert.ok(!names.some(n => /Place background|Midground/.test(n)), names.join(','));
+  assert.ok(clean.layers.length >= 2, 'objects still arrive layer by layer');
+  const placed = cleanComposition(general.composition, caption, true, 1, 'place');
+  assert.ok(placed.layers.some(l => /Place background/.test(l.name)));
 });

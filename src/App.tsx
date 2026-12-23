@@ -14,6 +14,7 @@ import { directProject } from './utils/kinoDirector';
 import { smartBridgeProject } from './utils/smartBridge';
 import { LayerTimeline } from './components/LayerTimeline';
 import { canPatchLayer } from './utils/stability';
+import { staggerLayerInOut } from './utils/layerClips';
 import { loadProjects, recoverLegacyVoiceovers, saveProjects, releaseUnusedProjectUrls, createManagedMediaUrl } from './utils/projectStore';
 import { createSaveTrigger, shouldWarnBeforeLeaving } from './utils/autosaveLifecycle';
 import { lazy, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
@@ -502,15 +503,15 @@ export default function App() {
     setActiveSceneIndex(index);setSelectedElementId(null);setFocusedBridgeToIndex(null);
     setCurrentTime(getSceneStartTime(scenes,index));
   },[]);
-  const applyHistory = (type:'undo'|'redo') => {
+  const applyHistory = useCallback((type:'undo'|'redo') => {
     const target=(type==='undo'?undoTarget:redoTarget)(projectState,activeProject.id);
     if(!target||!target.scenes.length)return;
     const sameScene=target.scenes.findIndex(s=>s.id===activeScene.id);
     dispatchProject({type,id:activeProject.id});
     focusScene(target.scenes,sameScene>=0?sameScene:Math.min(safeSceneIndex,target.scenes.length-1));
-  };
-  const handleUndo=()=>applyHistory('undo');
-  const handleRedo=()=>applyHistory('redo');
+  }, [projectState, activeProject.id, activeScene.id, safeSceneIndex, focusScene]);
+  const handleUndo=useCallback(()=>applyHistory('undo'),[applyHistory]);
+  const handleRedo=useCallback(()=>applyHistory('redo'),[applyHistory]);
 
   // Add library asset to current scene (either tapped or dropped at x,y)
   const addLibraryAssetToScene = useCallback(
@@ -996,7 +997,7 @@ export default function App() {
     showToast('Project deleted');
   };
 
-  const handleSeek = (timeSec: number) => {
+  const handleSeek = useCallback((timeSec: number) => {
     setPreviewAtTime(true);
     // Scrubbing pauses transport to avoid racing the pointer and audio.
     setIsPlaying(false);
@@ -1013,7 +1014,7 @@ export default function App() {
     if (slice) {
       setActiveSceneIndex(slice.sceneIndex);
     }
-  };
+  }, [totalDuration, activeProject.voiceover?.audioUrl, timelineIndex]);
 
   // Stop transport before replacing the timeline; a previously timed preview
   // at t=0 hides entrance-animated artwork. Start new work in editable layout.
@@ -1128,6 +1129,189 @@ export default function App() {
               case 'caption':setIsCaptionStudioOpen(true);break;
             }
   }, []);
+  // Inline arrows here defeated TopBar/StudioLauncher memo on every
+  // playback frame (measured 2026-12-23: whole editor re-rendered
+  // per rAF commit). Every callback handed to a memoized panel is
+  // stable across frames; identity changes only with its real deps.
+  const openVectorForge = useCallback(() => { setIsPlaying(false); setVectorForgeOpen(true); }, []);
+  const backToProjects = useCallback(() => selectView('projects'), [selectView]);
+  const renameProject = useCallback((name: string) =>
+    dispatchProject({ type: 'rename', id: activeProject.id, name }), [activeProject.id]);
+  const changeAspectRatio = useCallback((ratio: AspectRatio) =>
+    mutateActiveProject((p) => ({ ...p, aspectRatio: ratio })), [mutateActiveProject]);
+  const toggleCaptions = useCallback(() =>
+    mutateActiveProject((p) => ({ ...p, showCaptions: !p.showCaptions })), [mutateActiveProject]);
+  const updateCaptionStyle = useCallback((patch: Partial<CaptionStyleConfig>) =>
+    mutateActiveProject((p) => ({
+      ...p,
+      showCaptions: true,
+      captionStyle: { ...(p.captionStyle ?? createDefaultCaptionStyle('karaoke-pill')), ...patch },
+    })), [mutateActiveProject]);
+  const applyCaptionTemplateById = useCallback((templateId: CaptionTemplateId) => {
+    mutateActiveProject((p) => ({
+      ...p,
+      showCaptions: true,
+      captionStyle: applyCaptionTemplate(
+        p.captionStyle ?? createDefaultCaptionStyle('karaoke-pill'), templateId),
+    }));
+    showToast(`Applied "${CAPTION_TEMPLATE_MAP[templateId].name}" captions`);
+  }, [mutateActiveProject, showToast]);
+  const openCaptionStudio = useCallback(() => { setIsPlaying(false); setIsCaptionStudioOpen(true); }, []);
+  const previewMotion = useCallback(() => {
+    setPreviewingAudioId(null);
+    setCurrentTime(sceneStartSec);
+    setIsPlaying(true);
+  }, [sceneStartSec]);
+  const seekSceneTime = useCallback((time: number) =>
+    handleSeek(sceneStartSec + Math.min(time, Math.max(0, activeScene.duration - 0.000001))),
+  [handleSeek, sceneStartSec, activeScene.duration]);
+  const togglePlay = useCallback(() => {
+    setPreviewingAudioId(null);
+    setIsPlaying((prev) => !prev);
+  }, []);
+  const toggleMute = useCallback(() => {
+    const nextMuted = !activeProject.audioMuted;
+    voiceoverPlayer.setMuted(nextMuted);
+    mutateActiveProject((p) => ({ ...p, audioMuted: nextMuted }));
+  }, [activeProject.audioMuted, mutateActiveProject]);
+  const selectBridgeFromTimeline = useCallback((index: number) => {
+    handleSelectBridge(index);
+    if (window.matchMedia("(max-width: 1023px)").matches) setMobileSheet("inspector");
+  }, [handleSelectBridge]);
+  const dropLibraryAsset = useCallback((asset: LibraryAsset, x: number, y: number) =>
+    addLibraryAssetToScene(asset, x, y), [addLibraryAssetToScene]);
+  const dropExternalFiles = useCallback((files: FileList | File[], x: number, y: number) =>
+    void handleImportAssets(files, { x, y }), [handleImportAssets]);
+  const addMobileAsset = useCallback((asset: LibraryAsset) => {
+    addDockAsset(asset); setMobileSheet('none');
+  }, [addDockAsset]);
+  // Inspector only needs coarse time (Motion Composer playhead);
+  // 2 Hz while playing, exact when paused/scrubbing. The stage and
+  // timeline keep the exact per-frame clock — smoothness there is
+  // never traded away.
+  const inspectorSceneTime = isPlaying ? Math.floor(sceneLocalTime * 2) / 2 : sceneLocalTime;
+  // Objects come/go layer by layer: one history entry staggering
+  // every visible unlocked layer's in/out window (back-to-front in,
+  // front-to-back out). Nothing removed; chosen animations kept.
+  const staggerLayers = useCallback(() => {
+    const patches = staggerLayerInOut(activeScene.elements, activeScene.duration);
+    if (!patches.size) {
+      showToast('Stagger needs at least 2 visible unlocked layers in a scene over 1.2s');
+      return;
+    }
+    mutateActiveProject((proj) => ({
+      ...proj,
+      scenes: proj.scenes.map((scene, idx) => idx === safeSceneIndex
+        ? { ...scene, elements: scene.elements.map(e => patches.has(e.id) ? { ...e, ...patches.get(e.id) } : e) }
+        : scene),
+    }));
+    showToast(`Staggered ${patches.size} layers in/out layer by layer`);
+  }, [activeScene, safeSceneIndex, mutateActiveProject, showToast]);
+
+  // Retained studios stay mounted after first use (draft state), but
+  // their element identity must survive playback frames or React
+  // re-executes e.g. the whole PulseCut modal body every rAF commit
+  // even while closed. Deps are exactly the values each studio
+  // reads; a project/scene edit recreates the element as before.
+  const pulseCutStudio = useMemo(() => (
+    <DeferredStudio retain open={isPulseCutOpen} onClose={() => setIsPulseCutOpen(false)}>
+      <PulseCutModal
+        key={activeProject.id}
+        isOpen={isPulseCutOpen}
+        existingVoiceover={activeProject.voiceover}
+        manualAudioMaster={activeProject.audioMaster?.enabled === true}
+        customLibraryAssets={customAssets}
+        onVaultAssetSaved={a => setCustomAssets(old => [a, ...old.filter(x => x.id !== a.id)])}
+        onClose={() => setIsPulseCutOpen(false)}
+        ratio={activeProject.aspectRatio}
+        onApplyScriptScenes={handleApplyScriptScenes}
+        onApplyGeneratedScenes={handleApplyPulseCutScenes}
+      />
+    </DeferredStudio>
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  ), [isPulseCutOpen, activeProject.id, activeProject.voiceover,
+      activeProject.audioMaster?.enabled, activeProject.aspectRatio, customAssets]);
+  const voxScoreStudio = useMemo(() => (
+    <DeferredStudio retain open={isVoxScoreOpen} onClose={() => setIsVoxScoreOpen(false)}>
+      <VoxScoreModal
+        isOpen={isVoxScoreOpen}
+        config={activeBackgroundMusic}
+        scenes={activeProject.scenes}
+        voiceover={activeProject.voiceover}
+        onClose={() => setIsVoxScoreOpen(false)}
+        onApplyConfig={handleApplyBackgroundMusic}
+        onOpenPulseCut={() => setIsPulseCutOpen(true)}
+      />
+    </DeferredStudio>
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  ), [isVoxScoreOpen, activeProject.id, activeBackgroundMusic,
+      activeProject.scenes, activeProject.voiceover, mutateActiveProject, showToast]);
+  const captionStudio = useMemo(() => (
+    <DeferredStudio retain open={isCaptionStudioOpen} onClose={() => setIsCaptionStudioOpen(false)}>
+      <CaptionStudioModal
+        onBuildSong={({ scenes, voiceover, captionStyle }) => {
+          setIsPlaying(false);
+          mutateActiveProject(p => ({ ...p, scenes, voiceover, captionStyle, showCaptions: true, audioTrackId: null, backgroundMusic: { ...createDefaultBackgroundMusicConfig(null), enabled: false }, audioMuted: false, audioVolume: 1 }));
+          setActiveSceneIndex(0); setSelectedElementId(null); setCurrentTime(0); setIsCaptionStudioOpen(false); showToast(`Built ${scenes.length} synchronized lyric scenes`);
+        }}
+        lyricAudioUrl={activeProject.voiceover?.audioUrl}
+        isOpen={isCaptionStudioOpen}
+        projectName={activeProject.name}
+        aspectRatio={activeProject.aspectRatio}
+        scenes={activeProject.scenes}
+        activeSceneIndex={safeSceneIndex}
+        showCaptions={activeProject.showCaptions}
+        captionStyle={activeCaptionStyle}
+        onClose={() => setIsCaptionStudioOpen(false)}
+        onApply={({ showCaptions: nextShow, captionStyle: nextStyle, sceneCaptionUpdates }) => {
+          const updateMap = new Map(sceneCaptionUpdates.map((u) => [u.sceneId, u]));
+          mutateActiveProject((p) => ({
+            ...p,
+            showCaptions: nextShow,
+            captionStyle: nextStyle,
+            scenes: p.scenes.map((s) => {
+              const upd = updateMap.get(s.id);
+              if (!upd) return s;
+              return {
+                ...s,
+                caption: upd.caption,
+                captionHighlightedWords: upd.captionHighlightedWords,
+                ...(Object.prototype.hasOwnProperty.call(upd, 'captionWindow') ? { captionWindow: upd.captionWindow ?? undefined } : {}),
+              };
+            }),
+          }));
+          setIsCaptionStudioOpen(false);
+          showToast(
+            nextShow
+              ? `Caption Studio applied (${nextStyle.lyricMotion ? 'LyricMotion' : CAPTION_TEMPLATE_MAP[nextStyle.templateId].name})`
+              : 'Captions hidden for this project'
+          );
+        }}
+      />
+    </DeferredStudio>
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // safeSceneIndex deliberately not a dep: it changes at every
+    // scene boundary during playback, and opening the studio
+    // (isCaptionStudioOpen dep) recreates the element with the
+    // then-current index. Caption design/props are untouched.
+  ), [isCaptionStudioOpen, activeProject.id, activeProject.voiceover?.audioUrl,
+      activeProject.name, activeProject.aspectRatio, activeProject.scenes,
+      activeProject.showCaptions, activeCaptionStyle,
+      mutateActiveProject, showToast]);
+  const exportStudio = useMemo(() => (
+    <DeferredStudio retain open={isExportOpen} onClose={() => setIsExportOpen(false)}>
+      <ExportModal
+        isOpen={isExportOpen}
+        project={activeProject}
+        onClose={() => setIsExportOpen(false)}
+        onApplyAspectRatio={(ratio) => {
+          mutateActiveProject((p) => ({ ...p, aspectRatio: ratio }));
+          showToast(`Stage updated to ${ratio}`);
+        }}
+      />
+    </DeferredStudio>
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  ), [isExportOpen, activeProject, mutateActiveProject, showToast]);
 
   if (!storageReady) return <div role="status" className="p-8 bg-[#0F1115] text-white min-h-screen">{saveStatus}{saveStatus.startsWith('Storage unavailable') && <div className="mt-4"><p>Existing project data has not been overwritten. Close other Kinocraft tabs or check browser storage, then retry.</p><button type="button" className="mt-3 underline" onClick={() => { setRecoverBackup(false); setAllowMissingMedia(false); setLoadAttempt(n => n + 1); }}>Retry loading</button><button type="button" className="mt-3 ml-4 underline" onClick={() => { if (window.confirm('Restore the previous saved snapshot? More recent changes may be lost.')) { setRecoverBackup(true); setAllowMissingMedia(false); setLoadAttempt(n => n + 1); } }}>Restore previous snapshot</button>{saveStatus.includes('referenced media file(s) missing') && <button type="button" className="mt-3 ml-4 underline" onClick={() => { if (window.confirm('Open the incomplete current projects to reattach missing media? The existing recovery backup will be preserved.')) { setRecoverBackup(false); setAllowMissingMedia(true); setLoadAttempt(n => n + 1); } }}>Open incomplete projects</button>}</div>}</div>;
 
@@ -1136,7 +1320,7 @@ export default function App() {
       <TopBar
         activeView={activeView}
         onSelectView={selectView}
-        onOpenVectorForge={activeView==='editor' ? () => { setIsPlaying(false); setVectorForgeOpen(true); } : undefined}
+        onOpenVectorForge={activeView==='editor' ? openVectorForge : undefined}
         onOpenExport={openExport}
       />
 
@@ -1148,8 +1332,8 @@ export default function App() {
           <div className="flex-1 min-h-0 min-w-0 flex flex-col overflow-y-auto overscroll-contain lg:overflow-hidden">
           <StudioLauncher
             projectName={activeProject.name}
-            onBackToProjects={()=>selectView('projects')}
-            onRenameProject={name=>dispatchProject({type:'rename',id:activeProject.id,name})}
+            onBackToProjects={backToProjects}
+            onRenameProject={renameProject}
             onExport={openExport}
             previewProfile={previewProfile}
             onPreviewProfileChange={changePreviewProfile}
@@ -1199,29 +1383,23 @@ export default function App() {
               canUndo={Boolean(undoTarget(projectState,activeProject.id))}
               canRedo={Boolean(redoTarget(projectState,activeProject.id))}
               customAssets={customAssets}
-              onChangeProjectName={(name) =>
-                dispatchProject({type:'rename',id:activeProject.id,name})
-              }
-              onChangeAspectRatio={(ratio: AspectRatio) =>
-                mutateActiveProject((p) => ({ ...p, aspectRatio: ratio }))
-              }
-              onToggleCaptions={() =>
-                mutateActiveProject((p) => ({ ...p, showCaptions: !p.showCaptions }))
-              }
+              onChangeProjectName={renameProject}
+              onChangeAspectRatio={changeAspectRatio}
+              onToggleCaptions={toggleCaptions}
               onUndo={handleUndo}
               onRedo={handleRedo}
               onSelectElement={setSelectedElementId}
               onUpdateElement={handleUpdateElement}
               onDeleteElement={handleDeleteElement}
-              onDropLibraryAsset={(asset, x, y) => addLibraryAssetToScene(asset, x, y)}
-              onDropExternalFiles={(files, x, y) => void handleImportAssets(files, { x, y })}
+              onDropLibraryAsset={dropLibraryAsset}
+              onDropExternalFiles={dropExternalFiles}
             />
 
             {/* Right Inspector (Desktop) */}
             <div className="hidden lg:block w-[284px] shrink-0 h-full">
               <InspectorPanel
-                sceneLocalTime={isPlaying ? Math.floor(sceneLocalTime*4)/4 : sceneLocalTime}
-                onSeekSceneTime={time=>handleSeek(sceneStartSec+Math.min(time,Math.max(0,activeScene.duration-0.000001)))}
+                sceneLocalTime={inspectorSceneTime}
+                onSeekSceneTime={seekSceneTime}
                 scenes={activeProject.scenes}
                 activeSceneIndex={safeSceneIndex}
                 scene={activeScene}
@@ -1240,49 +1418,22 @@ export default function App() {
                 onSmartBridges={handleSmartBridges}
                 onPreviewBridge={handlePreviewBridge}
                 onAddScene={handleAddScene}
+                onStaggerLayers={staggerLayers}
                 onAutoFoleyScene={handleAutoFoleyScene}
                 onClearSceneFoley={handleClearSceneFoley}
                 showCaptions={activeProject.showCaptions}
                 captionStyle={activeCaptionStyle}
-                onToggleCaptions={() =>
-                  mutateActiveProject((p) => ({ ...p, showCaptions: !p.showCaptions }))
-                }
-                onUpdateCaptionStyle={(patch) =>
-                  mutateActiveProject((p) => ({
-                    ...p,
-                    showCaptions: true,
-                    captionStyle: {
-                      ...(p.captionStyle ?? createDefaultCaptionStyle('karaoke-pill')),
-                      ...patch,
-                    },
-                  }))
-                }
-                onApplyCaptionTemplate={(templateId: CaptionTemplateId) => {
-                  mutateActiveProject((p) => ({
-                    ...p,
-                    showCaptions: true,
-                    captionStyle: applyCaptionTemplate(
-                      p.captionStyle ?? createDefaultCaptionStyle('karaoke-pill'),
-                      templateId
-                    ),
-                  }));
-                  showToast(`Applied "${CAPTION_TEMPLATE_MAP[templateId].name}" captions`);
-                }}
-                onOpenCaptionStudio={() => {
-                  setIsPlaying(false);
-                  setIsCaptionStudioOpen(true);
-                }}
-                onPreviewMotion={() => {
-                  setPreviewingAudioId(null);
-                  setCurrentTime(sceneStartSec);
-                  setIsPlaying(true);
-                }}
+                onToggleCaptions={toggleCaptions}
+                onUpdateCaptionStyle={updateCaptionStyle}
+                onApplyCaptionTemplate={applyCaptionTemplateById}
+                onOpenCaptionStudio={openCaptionStudio}
+                onPreviewMotion={previewMotion}
               />
             </div>
           </div>
 
           <div ref={mobileLayerRef} className={mobileFocus?'hidden lg:block':'block'}>
-          <LayerTimeline open={mobileLayers} onOpenChange={setMobileLayers} scene={activeScene} time={isPlaying ? Math.floor(sceneLocalTime*4)/4 : sceneLocalTime} selected={selectedElementId}
+          <LayerTimeline open={mobileLayers} onOpenChange={setMobileLayers} scene={activeScene} time={inspectorSceneTime} selected={selectedElementId}
             onSeek={(t)=>{setLayerTimingPreview(n => n + 1);handleSeek(sceneStartSec+Math.min(t,Math.max(0,activeScene.duration-0.000001)));}} onSelect={setSelectedElementId}
             onUpdate={(id,patch)=>{setIsPlaying(false);setLayerTimingPreview(n => n + 1);setPreviewAtTime(true);handleUpdateElement(id,patch);}}
             onDuplicate={handleDuplicateElement} onDelete={handleDeleteElement}/>
@@ -1301,28 +1452,18 @@ export default function App() {
             voiceover={activeProject.voiceover}
             audioMuted={activeProject.audioMuted}
             showCaptions={activeProject.showCaptions}
-            onTogglePlay={() => {
-              setPreviewingAudioId(null);
-              setIsPlaying((prev) => !prev);
-            }}
+            onTogglePlay={togglePlay}
             onSeek={handleSeek}
             onSelectScene={handleSelectScene}
-            onSelectBridge={index=>{handleSelectBridge(index);if(window.matchMedia("(max-width: 1023px)").matches)setMobileSheet("inspector");}}
+            onSelectBridge={selectBridgeFromTimeline}
             onAddScene={handleAddScene}
             onDuplicateScene={handleDuplicateScene}
             onDeleteScene={handleDeleteScene}
             onReorderScenes={handleReorderScenes}
-            onToggleMute={() => {
-              const nextMuted = !activeProject.audioMuted;
-              voiceoverPlayer.setMuted(nextMuted);
-              mutateActiveProject((p) => ({ ...p, audioMuted: nextMuted }));
-            }}
+            onToggleMute={toggleMute}
             onOpenPulseCut={openPulseCut}
             onOpenVoxScore={openVoxScore}
-            onOpenCaptionStudio={() => {
-              setIsPlaying(false);
-              setIsCaptionStudioOpen(true);
-            }}
+            onOpenCaptionStudio={openCaptionStudio}
           />
           </div>
           <nav aria-label="Mobile editing tools" className="lg:hidden shrink-0 grid grid-cols-6 gap-1 px-1 pt-1 pb-[max(6px,env(safe-area-inset-bottom))] border-t border-[#303746] bg-[#161A23]">
@@ -1414,7 +1555,7 @@ export default function App() {
                   onImportAssets={importDockAssets}
                   onDeleteCustomAsset={handleDeleteCustomAsset}
                   onToggleFavoriteAsset={handleToggleFavoriteAsset}
-                  onAddAsset={asset=>{addDockAsset(asset);setMobileSheet('none');}}
+                  onAddAsset={addMobileAsset}
                   onSelectAudioTrack={handleSelectAudioTrack}
                   onToggleAudioPreview={handleToggleAudioPreview}
                   onOpenPulseCut={openPulseCut}
@@ -1422,8 +1563,8 @@ export default function App() {
                 />
               ) : (
                 <InspectorPanel
-                  sceneLocalTime={sceneLocalTime}
-                onSeekSceneTime={time=>handleSeek(sceneStartSec+Math.min(time,Math.max(0,activeScene.duration-0.000001)))}
+                  sceneLocalTime={inspectorSceneTime}
+                onSeekSceneTime={seekSceneTime}
                 scenes={activeProject.scenes}
                   activeSceneIndex={safeSceneIndex}
                   scene={activeScene}
@@ -1445,6 +1586,7 @@ export default function App() {
                     handlePreviewBridge(toIdx);
                   }}
                   onAddScene={handleAddScene}
+                  onStaggerLayers={staggerLayers}
                   onAutoFoleyScene={handleAutoFoleyScene}
                   onClearSceneFoley={handleClearSceneFoley}
                   showCaptions={activeProject.showCaptions}
@@ -1517,91 +1659,12 @@ export default function App() {
       {isAudioMasterOpen && <DeferredStudio open={isAudioMasterOpen} onClose={()=>setIsAudioMasterOpen(false)}><AudioMasterModal project={activeProject} onClose={()=>setIsAudioMasterOpen(false)} onApply={audioMaster=>{mutateActiveProject(p=>({...p,audioMaster}));setIsAudioMasterOpen(false);showToast("AudioMaster settings applied");}}/></DeferredStudio>}
       {isDesignSenseOpen && <DeferredStudio open={isDesignSenseOpen} onClose={()=>setIsDesignSenseOpen(false)}><DesignSenseModal onApplyStyle={(style,options)=>{mutateActiveProject(p=>applyVisualStyle(p,style,options));setIsDesignSenseOpen(false);showToast("Visual system applied");}} project={activeProject} onClose={()=>setIsDesignSenseOpen(false)} onApply={ids=>{mutateActiveProject(p=>applyLayoutFixes(p,ids));setIsDesignSenseOpen(false);showToast('DesignSense: selected fixes applied');}}/></DeferredStudio>}
       {isKinoDirectorOpen && <DeferredStudio open={isKinoDirectorOpen} onClose={()=>setIsKinoDirectorOpen(false)}><KinoDirectorModal project={activeProject} onClose={()=>setIsKinoDirectorOpen(false)} onApply={options=>{mutateActiveProject(p=>directProject(p,options).project);setIsKinoDirectorOpen(false);showToast('KinoDirector: selected changes applied');}}/></DeferredStudio>}
-      {/* PulseCut Voiceover Auto-Scenes Studio Modal */}
-      <DeferredStudio retain open={isPulseCutOpen} onClose={()=>setIsPulseCutOpen(false)}>
-      <PulseCutModal
-        key={activeProject.id}
-        isOpen={isPulseCutOpen}
-        existingVoiceover={activeProject.voiceover}
-        manualAudioMaster={activeProject.audioMaster?.enabled===true}
-        customLibraryAssets={customAssets}
-        onVaultAssetSaved={a=>setCustomAssets(old=>[a,...old.filter(x=>x.id!==a.id)])}
-        onClose={() => setIsPulseCutOpen(false)}
-        ratio={activeProject.aspectRatio}
-        onApplyScriptScenes={handleApplyScriptScenes}
-        onApplyGeneratedScenes={handleApplyPulseCutScenes}
-      />
-      </DeferredStudio>
-
-      {/* VoxScore Voice-Reactive Background Music Studio Modal */}
-      <DeferredStudio retain open={isVoxScoreOpen} onClose={()=>setIsVoxScoreOpen(false)}>
-      <VoxScoreModal
-        isOpen={isVoxScoreOpen}
-        config={activeBackgroundMusic}
-        scenes={activeProject.scenes}
-        voiceover={activeProject.voiceover}
-        onClose={() => setIsVoxScoreOpen(false)}
-        onApplyConfig={handleApplyBackgroundMusic}
-        onOpenPulseCut={() => setIsPulseCutOpen(true)}
-      />
-      </DeferredStudio>
-
-      {/* Voiceover Caption Studio Modal */}
-      <DeferredStudio retain open={isCaptionStudioOpen} onClose={()=>setIsCaptionStudioOpen(false)}>
-      <CaptionStudioModal
-        onBuildSong={({scenes,voiceover,captionStyle})=>{
-          setIsPlaying(false);
-          mutateActiveProject(p=>({...p,scenes,voiceover,captionStyle,showCaptions:true,audioTrackId:null,backgroundMusic: {...createDefaultBackgroundMusicConfig(null),enabled:false},audioMuted:false,audioVolume:1}));
-          setActiveSceneIndex(0);setSelectedElementId(null);setCurrentTime(0);setIsCaptionStudioOpen(false);showToast(`Built ${scenes.length} synchronized lyric scenes`);
-        }}
-        lyricAudioUrl={activeProject.voiceover?.audioUrl}
-        isOpen={isCaptionStudioOpen}
-        projectName={activeProject.name}
-        aspectRatio={activeProject.aspectRatio}
-        scenes={activeProject.scenes}
-        activeSceneIndex={safeSceneIndex}
-        showCaptions={activeProject.showCaptions}
-        captionStyle={activeCaptionStyle}
-        onClose={() => setIsCaptionStudioOpen(false)}
-        onApply={({ showCaptions: nextShow, captionStyle: nextStyle, sceneCaptionUpdates }) => {
-          const updateMap = new Map(sceneCaptionUpdates.map((u) => [u.sceneId, u]));
-          mutateActiveProject((p) => ({
-            ...p,
-            showCaptions: nextShow,
-            captionStyle: nextStyle,
-            scenes: p.scenes.map((s) => {
-              const upd = updateMap.get(s.id);
-              if (!upd) return s;
-              return {
-                ...s,
-                caption: upd.caption,
-                captionHighlightedWords: upd.captionHighlightedWords,
-                ...(Object.prototype.hasOwnProperty.call(upd, 'captionWindow') ? {captionWindow: upd.captionWindow ?? undefined} : {}),
-              };
-            }),
-          }));
-          setIsCaptionStudioOpen(false);
-          showToast(
-            nextShow
-              ? `Caption Studio applied (${nextStyle.lyricMotion ? 'LyricMotion' : CAPTION_TEMPLATE_MAP[nextStyle.templateId].name})`
-              : 'Captions hidden for this project'
-          );
-        }}
-      />
-      </DeferredStudio>
-
-      {/* Social Media Export Studio Modal */}
-      <DeferredStudio retain open={isExportOpen} onClose={()=>setIsExportOpen(false)}>
-      <ExportModal
-        isOpen={isExportOpen}
-        project={activeProject}
-        onClose={() => setIsExportOpen(false)}
-        onApplyAspectRatio={(ratio) => {
-          mutateActiveProject((p) => ({ ...p, aspectRatio: ratio }));
-          showToast(`Stage updated to ${ratio}`);
-        }}
-      />
-      </DeferredStudio>
+      {/* Retained studios: memoized elements (see above) so closed
+          studios do not re-render on every playback frame. */}
+      {pulseCutStudio}
+      {voxScoreStudio}
+      {captionStudio}
+      {exportStudio}
 
       {/* Quiet Action Feedback Toast */}
       {toastMessage && (

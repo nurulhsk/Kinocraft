@@ -346,3 +346,59 @@ test('truncated batch keeps complete prefix rows, null-fills the rest', async ()
     async () => [{ generated_text: '[{"scene":7,"subject":"x"' }], () => {});
   assert.deepEqual(wrong, [null]);
 });
+
+test('salvage keeps complete rows from a truncated array, never shifts', () => {
+  const row = (scene: number, subject: string) => JSON.stringify({ ...COMPACT, scene, subject });
+  // Cut off mid-row, no closing bracket (token cap / clean stop).
+  const truncated = `[${row(1, 'submersible')},null,${row(3, 'snailfish')},{"scene":4,"subject":"cut`;
+  const out = parseLocalDirectionSalvage(truncated, 5);
+  assert.equal(out[0]?.subject, 'submersible');
+  assert.equal(out[1], null);
+  assert.equal(out[2]?.subject, 'snailfish');
+  assert.deepEqual(out.slice(3), [null, null]);
+  // Broken JSON after complete rows salvages the same prefix.
+  const broken = `[${row(1, 'submersible')},${row(2, 'abyss')},@@@]`;
+  assert.deepEqual(parseLocalDirectionSalvage(broken, 3).map(d => d?.subject ?? null),
+    ['submersible', 'abyss', null]);
+  assert.deepEqual(parseLocalDirectionSalvage('no array here', 2), [null, null]);
+});
+
+test('inference failure clean-stops: finished rows kept, no further batches burned', async () => {
+  const captions = Array.from({ length: 9 }, (_, i) => `Sentence ${i + 1}.`);
+  let calls = 0;
+  const partials: unknown[][] = [];
+  const rows = await directLocalBatches(captions, async (_prompt, { from, to }) => {
+    calls++;
+    if (from === 4) throw Error('OOM: device lost');
+    const batch = Array.from({ length: to - from }, (_, o) => ({
+      ...COMPACT, scene: from + o + 1, subject: `subject ${from + o + 1}`,
+    }));
+    return [{ generated_text: JSON.stringify(batch) }];
+  }, () => {}, partial => partials.push([...partial]));
+  assert.equal(calls, 2, 'third batch never attempted on a dead device');
+  assert.equal(rows.length, 9);
+  assert.deepEqual(rows.slice(4), [null, null, null, null, null]);
+  assert.deepEqual(partials.map(p => p.length), [4], 'no false batch-done partial');
+  const salvage = parseLocalDirectionSalvage(rows, 9);
+  assert.equal(salvage.filter(Boolean).length, 4);
+  // Failure on the very first batch returns all-null immediately.
+  let firstCalls = 0;
+  const none = await directLocalBatches(captions, async () => {
+    firstCalls++; throw Error('OOM');
+  }, () => {});
+  assert.equal(firstCalls, 1);
+  assert.deepEqual(none, Array(9).fill(null));
+});
+
+test('script decides renderer: illustration not mandatory, no vector default', () => {
+  const { system } = buildLocalDirectorPrompt(['Time heals everything.']);
+  assert.match(system, /SCRIPT decides/);
+  assert.match(system, /illustration is NOT mandatory/);
+  assert.doesNotMatch(system, /vector = flat illustration, the default/);
+  const typo = parseLocalDirection([{ ...COMPACT, renderer: 'typographic', subject: 'time', action: 'heals', relation: '', secondary: '' }], 1)![0];
+  assert.equal(typo.engines?.vector, null, 'typographic scene draws no illustration');
+  assert.equal(typo.style, 'typographic');
+  const data = parseLocalDirection([{ ...COMPACT, renderer: 'd3-data' }], 1)![0];
+  assert.equal(data.engines?.vector, null);
+  assert.equal(data.style, 'data visualization');
+});

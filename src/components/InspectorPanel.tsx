@@ -15,7 +15,7 @@ import { CameraMotionPanel } from './CameraMotionPanel';
 import { GeoMotionPanel } from './GeoMotionPanel';
 import { DataMotionPanel } from './DataMotionPanel';
 import { SceneBuilderPanel } from './SceneBuilderPanel';
-import { memo, useEffect, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlignCenterHorizontal,
   AlignCenterVertical,
@@ -26,6 +26,7 @@ import {
   Captions,
   ChevronDown,
   Copy,
+  Download,
   Eye,
   EyeOff,
   Lock,
@@ -58,6 +59,7 @@ import type { CanonicalTransitionType } from '../utils/transitions';
 import { LayerSoundFxPanel } from './LayerSoundFxPanel';
 import { LucideIconRenderer } from './ProceduralVisuals';
 import { SceneTransitionGallery } from './SceneTransitionGallery';
+import { isTransparentObjectExportable, transparentObjectSvg } from '../utils/transparentObjectExport';
 
 interface InspectorPanelProps {
   scenes: Scene[];
@@ -84,6 +86,7 @@ interface InspectorPanelProps {
   onSmartBridges?: (target?: number) => void;
   onPreviewBridge: (toSceneIndex: number) => void;
   onAddScene: () => void;
+  onStaggerLayers: () => void;
   onPreviewMotion: () => void;
   onAutoFoleyScene: (mode?: 'smart' | 'classic' | 'replace') => void;
   onClearSceneFoley: () => void;
@@ -189,7 +192,7 @@ const MOTION_EASING_PRESETS: MotionPresetMeta[] = [
   },
 ];
 
-function EasingSparkline({ easing, active }: { easing: MotionEasing; active: boolean }) {
+const EasingSparkline = memo(function EasingSparkline({ easing, active }: { easing: MotionEasing; active: boolean }) {
   const points = useMemo(() => sampleEasingCurve(easing, 24), [easing]);
   const width = 40;
   const height = 24;
@@ -244,7 +247,7 @@ function EasingSparkline({ easing, active }: { easing: MotionEasing; active: boo
       />
     </svg>
   );
-}
+});
 
 const BG_IMAGES = [
   { id: 'saas', label: 'SaaS Frame', url: GENERATED_MEDIA.saasExplainer },
@@ -253,6 +256,146 @@ const BG_IMAGES = [
   { id: 'fintech', label: 'Fintech Chart', url: GENERATED_MEDIA.fintechStory },
   { id: 'edu', label: 'Prism Optics', url: GENERATED_MEDIA.eduConcept },
 ];
+
+
+/** Download ONE illustration layer as a transparent object (SVG =
+ * editable paths on transparency; PNG = same artwork rasterized on
+ * a transparent canvas). Layers without a vector model never reach
+ * here — the buttons only render for exportable layers. */
+async function downloadTransparentObject(
+  layer: CanvasElement, kind: 'svg' | 'png',
+): Promise<void> {
+  const file = transparentObjectSvg(layer, 1024);
+  if (!file) throw Error('This layer has no editable vector artwork to export.');
+  const save = (blob: Blob, filename: string) => {
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url; anchor.download = filename;
+    document.body.appendChild(anchor); anchor.click(); anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  if (kind === 'svg') {
+    save(new Blob([file.svg], { type: 'image/svg+xml' }), file.filename);
+    return;
+  }
+  const svgUrl = URL.createObjectURL(new Blob([file.svg], { type: 'image/svg+xml' }));
+  try {
+    const image = new Image();
+    await new Promise<void>((resolve, reject) => {
+      image.onload = () => resolve();
+      image.onerror = () => reject(Error('Transparent PNG could not be rendered.'));
+      image.src = svgUrl;
+    });
+    const canvas = document.createElement('canvas');
+    canvas.width = file.width; canvas.height = file.height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw Error('Transparent PNG could not be rendered.');
+    ctx.clearRect(0, 0, canvas.width, canvas.height); // stays transparent
+    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'));
+    if (!blob) throw Error('Transparent PNG could not be rendered.');
+    save(blob, file.filename.replace(/\.svg$/, '.png'));
+  } finally {
+    URL.revokeObjectURL(svgUrl);
+  }
+}
+
+/** One scene layer row. Memoized: during playback the inspector
+ * re-renders at coarse time ticks, but unchanged rows (same layer
+ * object, same selection) must not re-render with it. Each row is
+ * individually selectable / hideable / lockable / deletable, and
+ * vector illustration parts export as transparent objects. */
+const LayerRow = memo(function LayerRow({ layer, active, onSelectElement, onUpdateElement, onDeleteElement, onExportTransparent }: {
+  layer: CanvasElement;
+  active: boolean;
+  onSelectElement: (id: string | null) => void;
+  onUpdateElement: (id: string, patch: Partial<CanvasElement>, commitHistory?: boolean) => void;
+  onDeleteElement: (id: string) => void;
+  onExportTransparent: (layer: CanvasElement) => void;
+}) {
+  const sfxLabel = layer.soundFx?.enabled
+    ? FOLEY_PRESET_MAP[layer.soundFx.preset]?.label
+    : null;
+  return (
+    <div
+      className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 transition-colors ${
+        active
+          ? 'bg-[#211A18] border-[#FF5722]/70'
+          : 'bg-[#1B1F29] border-[#272D3B] hover:border-[#3A4356]'
+      }`}
+    >
+      <button
+        type="button"
+        onClick={() => onSelectElement(layer.id)}
+        className="flex-1 min-w-0 text-left cursor-pointer"
+      >
+        <p
+          className={`text-xs font-medium truncate ${
+            layer.hidden ? 'text-[#6B7486] line-through' : 'text-[#F4F6F8]'
+          }`}
+        >
+          {layer.label}
+        </p>
+        <p className="text-[10px] text-[#9AA3B2] truncate">
+          {layer.type} · {layer.animation}
+          {layer.easing ? ` (${layer.easing})` : ''}
+          {sfxLabel ? ` · SFX` : ''}
+        </p>
+      </button>
+
+      <div className="flex items-center gap-0.5 shrink-0">
+        {sfxLabel && (
+          <button
+            type="button"
+            onClick={() => kinetiFoleyEngine.playLayerElement(layer, 'enter', 0.9)}
+            title={`Audition ${sfxLabel}`}
+            aria-label={`Audition ${sfxLabel} on ${layer.label}`}
+            className="w-7 h-7 rounded-md hover:bg-[#2A3142] text-[#FF8A65] hover:text-[#FF5722] flex items-center justify-center cursor-pointer"
+          >
+            <Volume2 className="w-3.5 h-3.5" />
+          </button>
+        )}
+        {isTransparentObjectExportable(layer) && (
+          <button
+            type="button"
+            onClick={() => onExportTransparent(layer)}
+            title={`Export ${layer.label} as transparent SVG object`}
+            aria-label={`Export ${layer.label} as transparent SVG object`}
+            className="w-7 h-7 rounded-md hover:bg-[#2A3142] text-[#9AA3B2] hover:text-white flex items-center justify-center cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5" />
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => onUpdateElement(layer.id, { hidden: !layer.hidden }, true)}
+          aria-label={layer.hidden ? `Show ${layer.label}` : `Hide ${layer.label}`}
+          className="w-7 h-7 rounded-md hover:bg-[#2A3142] text-[#9AA3B2] hover:text-white flex items-center justify-center cursor-pointer"
+        >
+          {layer.hidden ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+        </button>
+        <button
+          type="button"
+          onClick={() => onUpdateElement(layer.id, { locked: !layer.locked }, true)}
+          aria-label={layer.locked ? `Unlock ${layer.label}` : `Lock ${layer.label}`}
+          className={`w-7 h-7 rounded-md hover:bg-[#2A3142] flex items-center justify-center cursor-pointer ${
+            layer.locked ? 'text-[#F59E0B]' : 'text-[#9AA3B2] hover:text-white'
+          }`}
+        >
+          {layer.locked ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}
+        </button>
+        <button
+          type="button"
+          onClick={() => onDeleteElement(layer.id)}
+          aria-label={`Remove ${layer.label}`}
+          className="w-7 h-7 rounded-md hover:bg-[#2A191B] text-[#9AA3B2] hover:text-[#FCA5A5] flex items-center justify-center cursor-pointer"
+        >
+          <Trash2 className="w-3.5 h-3.5" />
+        </button>
+      </div>
+    </div>
+  );
+});
 
 function InspectorPanelImpl({
   scenes,
@@ -275,6 +418,7 @@ function InspectorPanelImpl({
   onSmartBridges,
   onPreviewBridge,
   onAddScene,
+  onStaggerLayers,
   onPreviewMotion,
   onAutoFoleyScene,
   onClearSceneFoley,
@@ -295,8 +439,23 @@ function InspectorPanelImpl({
     }
   }, [bridgeFocusTick]);
 
-  const sortedLayers = [...scene.elements].sort((a, b) => b.zIndex - a.zIndex);
-  const sceneSfxCount = scene.elements.filter((el) => el.soundFx?.enabled).length;
+  const sortedLayers = useMemo(
+    () => [...scene.elements].sort((a, b) => b.zIndex - a.zIndex),
+    [scene.elements],
+  );
+  const sceneSfxCount = useMemo(
+    () => scene.elements.filter((el) => el.soundFx?.enabled).length,
+    [scene.elements],
+  );
+  const [exportError, setExportError] = useState<string | null>(null);
+  useEffect(() => { setExportError(null); }, [selectedElement?.id, scene.id]);
+  const exportTransparent = useCallback((layer: CanvasElement, kind: 'svg' | 'png') => {
+    setExportError(null);
+    downloadTransparentObject(layer, kind).catch(error =>
+      setExportError(error instanceof Error ? error.message : 'Transparent export failed.'));
+  }, []);
+  const exportLayerSvg = useCallback(
+    (layer: CanvasElement) => exportTransparent(layer, 'svg'), [exportTransparent]);
 
   const filteredIcons = useMemo(() => {
     const q = iconQuery.trim().toLowerCase();
@@ -393,91 +552,37 @@ function InspectorPanelImpl({
           />
         ) : panelTab === 'layers' ? (
           <div className="space-y-2">
+            <button
+              type="button"
+              onClick={onStaggerLayers}
+              title="Stagger every visible unlocked layer: come in back-to-front, go out front-to-back"
+              className="w-full min-h-[36px] px-2.5 rounded-lg bg-[#1D222D] hover:bg-[#272E3D] text-xs font-medium text-[#F4F6F8] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+            >
+              <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Stagger in/out layer by layer</span>
+            </button>
+            <p className="text-[11px] text-[#9AA3B2] leading-relaxed">
+              Objects come in back-to-front and go out front-to-back. Each layer keeps its own
+              start/end time below and in Layer timing.
+            </p>
             {sortedLayers.length === 0 ? (
               <p className="text-xs text-[#9AA3B2] text-center py-8">
                 No layers in this scene yet. Add an asset from the library.
               </p>
             ) : (
-              sortedLayers.map((layer) => {
-                const active = selectedElement?.id === layer.id;
-                const sfxLabel = layer.soundFx?.enabled
-                  ? FOLEY_PRESET_MAP[layer.soundFx.preset]?.label
-                  : null;
-                return (
-                  <div
-                    key={layer.id}
-                    className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 transition-colors ${
-                      active
-                        ? 'bg-[#211A18] border-[#FF5722]/70'
-                        : 'bg-[#1B1F29] border-[#272D3B] hover:border-[#3A4356]'
-                    }`}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => onSelectElement(layer.id)}
-                      className="flex-1 min-w-0 text-left cursor-pointer"
-                    >
-                      <p
-                        className={`text-xs font-medium truncate ${
-                          layer.hidden ? 'text-[#6B7486] line-through' : 'text-[#F4F6F8]'
-                        }`}
-                      >
-                        {layer.label}
-                      </p>
-                      <p className="text-[10px] text-[#9AA3B2] truncate">
-                        {layer.type} · {layer.animation}
-                        {layer.easing ? ` (${layer.easing})` : ''}
-                        {sfxLabel ? ` · SFX` : ''}
-                      </p>
-                    </button>
-
-                    <div className="flex items-center gap-0.5 shrink-0">
-                      {sfxLabel && (
-                        <button
-                          type="button"
-                          onClick={() => kinetiFoleyEngine.playLayerElement(layer, 'enter', 0.9)}
-                          title={`Audition ${sfxLabel}`}
-                          aria-label={`Audition ${sfxLabel} on ${layer.label}`}
-                          className="w-7 h-7 rounded-md hover:bg-[#2A3142] text-[#FF8A65] hover:text-[#FF5722] flex items-center justify-center cursor-pointer"
-                        >
-                          <Volume2 className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onUpdateElement(layer.id, { hidden: !layer.hidden }, true)
-                        }
-                        aria-label={layer.hidden ? `Show ${layer.label}` : `Hide ${layer.label}`}
-                        className="w-7 h-7 rounded-md hover:bg-[#2A3142] text-[#9AA3B2] hover:text-white flex items-center justify-center cursor-pointer"
-                      >
-                        {layer.hidden ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onUpdateElement(layer.id, { locked: !layer.locked }, true)
-                        }
-                        aria-label={layer.locked ? `Unlock ${layer.label}` : `Lock ${layer.label}`}
-                        className={`w-7 h-7 rounded-md hover:bg-[#2A3142] flex items-center justify-center cursor-pointer ${
-                          layer.locked ? 'text-[#F59E0B]' : 'text-[#9AA3B2] hover:text-white'
-                        }`}
-                      >
-                        {layer.locked ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onDeleteElement(layer.id)}
-                        aria-label={`Remove ${layer.label}`}
-                        className="w-7 h-7 rounded-md hover:bg-[#2A191B] text-[#9AA3B2] hover:text-[#FCA5A5] flex items-center justify-center cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                );
-              })
+              sortedLayers.map((layer) => (
+                <LayerRow
+                  key={layer.id}
+                  layer={layer}
+                  active={selectedElement?.id === layer.id}
+                  onSelectElement={onSelectElement}
+                  onUpdateElement={onUpdateElement}
+                  onDeleteElement={onDeleteElement}
+                  onExportTransparent={exportLayerSvg}
+                />
+              ))
             )}
+            {exportError && <p role="alert" className="text-xs text-[#FCA5A5]">{exportError}</p>}
           </div>
         ) : panelTab === 'motion' ? (
           selectedElement ? (
@@ -742,7 +847,7 @@ function InspectorPanelImpl({
                   htmlFor="motion-exit-select"
                   className="block text-xs font-medium text-[#9AA3B2]"
                 >
-                  Exit Motion (Scene End)
+                  Exit Motion (at layer out-point)
                 </label>
                 <select
                   id="motion-exit-select"
@@ -1274,9 +1379,32 @@ function InspectorPanelImpl({
                   <span>Delete</span>
                 </button>
               </div>
+              {isTransparentObjectExportable(selectedElement) && (
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => exportTransparent(selectedElement, 'svg')}
+                    title="Download this layer alone as editable transparent SVG"
+                    className="min-h-[36px] px-2.5 rounded-lg bg-[#1D222D] hover:bg-[#272E3D] text-xs font-medium text-[#F4F6F8] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                  >
+                    <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Transparent SVG</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => exportTransparent(selectedElement, 'png')}
+                    title="Download this layer alone as transparent PNG"
+                    className="min-h-[36px] px-2.5 rounded-lg bg-[#1D222D] hover:bg-[#272E3D] text-xs font-medium text-[#F4F6F8] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                  >
+                    <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Transparent PNG</span>
+                  </button>
+                </div>
+              )}
+              {exportError && <p role="alert" className="text-xs text-[#FCA5A5]">{exportError}</p>}
             </div>
-            {(selectedElement.type === 'animated-graphic' || selectedElement.clipWindow) && (
-              <AdvancedInspector key={`graphics-${scene.id}-${selectedElement.id}`} sections={[
+            {/* Layer in/out timing is always available for the selected layer. */}
+            <AdvancedInspector key={`graphics-${scene.id}-${selectedElement.id}`} sections={[
                 ...(selectedElement.type === 'animated-graphic' ? [{id:'graphic',title:selectedElement.graphicKind?.startsWith('vm-') ? 'VectorMotion settings' : 'Graphic motion settings',content:
 <div className="space-y-3 border-t border-[#252A36] pt-3">
                 <h3 className="text-xs font-semibold text-[#F4F6F8]">Graphic motion</h3>
@@ -1303,16 +1431,16 @@ function InspectorPanelImpl({
                 ...(selectedElement.type === 'animated-graphic' && selectedElement.graphicKind?.startsWith('dm-') ? [{id:'dm',title:'DataMotion settings',content:<DataMotionPanel key={selectedElement.id} element={selectedElement} onChange={dataMotion=>onUpdateElement(selectedElement.id,{dataMotion},true)} />}] : []),
                 ...(selectedElement.type === 'animated-graphic' && selectedElement.graphicKind?.startsWith('gm-') ? [{id:'gm',title:'GeoMotion settings',content:<GeoMotionPanel key={selectedElement.id} element={selectedElement} onChange={geoMotion=>onUpdateElement(selectedElement.id,{geoMotion},true)} />}] : []),
                 ...(selectedElement.type === 'animated-graphic' && selectedElement.graphicKind?.startsWith('ds-') ? [{id:'ds',title:'Documentary settings',content:<DocumentaryPanel key={selectedElement.id} element={selectedElement} onChange={documentary=>onUpdateElement(selectedElement.id,{documentary},true)} />}] : []),
-                ...(selectedElement.clipWindow ? [{id:'timing',title:'Layer timing · Active',content:
+                ...[{id:'timing',title:selectedElement.clipWindow ? 'Layer timing · Active' : '+ Layer in/out timing',content:
                   <fieldset disabled={selectedElement.locked} className="space-y-2 min-w-0">
                     {(['start','end'] as const).map(edge => <label key={`${edge}-${JSON.stringify(selectedElement.clipWindow)}-${scene.duration}`} className="block text-xs text-[#9AA3B2]">{edge === 'start' ? 'Start time (s)' : 'End time (s)'}
                       <input type="number" step="0.001" min={0} max={scene.duration} defaultValue={clipWindow(selectedElement,scene.duration)[edge]} className="w-full rounded bg-[#0F1115] border border-[#2A303E] p-2 text-xs text-[#F4F6F8]" onBlur={e=>{const w=clipWindow(selectedElement,scene.duration);const value=e.currentTarget.valueAsNumber;if(!Number.isFinite(value)){e.currentTarget.value=String(w[edge]);return;}const next=editClip(w,edge,value-w[edge],scene.duration);e.currentTarget.value=String(next[edge]);if(next.start!==w.start||next.end!==w.end)onUpdateElement(selectedElement.id,{clipWindow:next},true);}} onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur();}} />
                     </label>)}
                     <p className="text-xs text-[#9AA3B2]">Duration: {(clipWindow(selectedElement,scene.duration).end-clipWindow(selectedElement,scene.duration).start).toFixed(3)}s</p>
-                    <button type="button" className="text-xs text-[#CBD5E1] border border-[#252A36] rounded px-2 py-1" onClick={()=>onUpdateElement(selectedElement.id,{clipWindow:undefined},true)}>Restore full scene duration</button>
-                  </fieldset>}] : []),
+                    {selectedElement.clipWindow && <button type="button" className="text-xs text-[#CBD5E1] border border-[#252A36] rounded px-2 py-1" onClick={()=>onUpdateElement(selectedElement.id,{clipWindow:undefined},true)}>Restore full scene duration</button>}
+                    <p className="text-xs text-[#9AA3B2]">Entrance plays at the start time, exit motion at the end time — each layer comes and goes on its own clock.</p>
+                  </fieldset>}],
               ]} />
-            )}
           </>
         ) : (
           /* Scene Properties when no element is selected */

@@ -1094,7 +1094,8 @@ export function applyPulseEngineDecisions(
             // generated illustration present it sits as an inset
             // panel; alone it takes the frame.
             const hasIllustration = scene.elements.some(e => !e.hidden && generatedFullBleed(e));
-            const inset = hasIllustration; // no illustration drawn = renderer takes frame, never lone tiny inset
+            const inset = false; // full-frame or none: never an inset box over illustration (Alisha 2026-12-23)
+            if (hasIllustration) return; // illustration already carries scene; renderer would only cover it
             scene.elements.push({
               id: uniqueId(scene, `${scene.id}-pulse-renderer-${segmentIndex}`),
               type: 'image', label: renderer.kind === 'three3d' ? 'Three.js 3D / depth scene' : 'D3 data / narrated figures',

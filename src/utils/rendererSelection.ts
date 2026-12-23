@@ -1,4 +1,5 @@
 import type { LocalSceneDirection } from './localDirector';
+import { selectDiagram, type DiagramKind } from './diagramComponents';
 
 /**
  * Renderer selection (owner 2026-12-23): not everything needs
@@ -18,14 +19,33 @@ import type { LocalSceneDirection } from './localDirector';
  */
 export type RendererKind = 'vector' | 'three3d' | 'd3-data' | 'typographic';
 
-export interface RendererChoice { kind: RendererKind; reason: string; source: 'qwen' | 'rules' }
+export interface RendererChoice {
+  kind: RendererKind; reason: string; source: 'qwen' | 'rules';
+  /** Explainer diagram this sentence needs, when one carries it. */
+  diagram?: DiagramKind;
+  /** Three.js/D3 are full-frame or not used at all — never an inset
+   * box overlapping the scene (owner verdict 2026-12-23). Consumers
+   * must honour this instead of shrinking the renderer into a panel. */
+  placement: 'full-frame' | 'none';
+}
+
+/** Placement contract: a chosen Three.js/D3 renderer takes the whole
+ * frame (replacing the generated illustration); if it cannot, it is
+ * not used. There is no inset-panel placement. */
+export function rendererPlacement(kind: RendererKind): 'full-frame' | 'none' {
+  return kind === 'three3d' || kind === 'd3-data' ? 'full-frame' : 'none';
+}
 
 const DATA_STRONG = /\b(chart|graph|benchmark|percent|percentage|statistics|data|growth|grew|rose|fell|increased|decreased|compared|comparison|versus|vs\.?|revenue|sales|profit|market share|price|prices|costs?|taka|dollars?|rupees?)\b|বিক্রি|বেড়েছে|কমেছে|বৃদ্ধি|बिक्री|बढ़ा|बढ़ी|घटा|वृद्धि/iu;
 // Geometric/planetary subjects a real 3D object states better than a
 // flat drawing (owner 2026-12-23: Three.js/D3 assets must actually
 // be used visibly, not only exist in code). Ordinary story subjects
 // (rocket launch, village, fish) stay illustration.
-const THREE_STRONG = /\b(3d|three-dimensional|rotate|rotates|rotating|rotation|spins|spinning|orbit\w*|satellite|globe|planet|mars|earth from space|asteroid|comet|atom|molecule|pyramid|fly ?through|inside the (cave|tunnel|machine|engine))\b/i;
+// A space noun alone (satellite passes the moon, spacecraft toward
+// Mars) is a concrete illustration subject — the drawing already
+// shows it, and a 3D inset box over it was rejected. Three.js wins
+// only when rotation/orbit/depth itself is the meaning.
+const THREE_STRONG = /\b(3d|three-dimensional|spins|spinning|orbit\w*|fly ?through|inside the (cave|tunnel|machine|engine))\b|\b(rotate|rotates|rotating|rotation)\b[^.]*\b(planet|moon|earth|globe|atom|molecule)\b|\b(planet|moon|earth|globe)\b[^.]*\b(rotate|rotates|rotating|rotation|orbit\w*)\b/i;
 // Depth is the meaning (descent, perspective, stacked layers), not a
 // passing preposition: "beneath a tree" stays illustration, "sank
 // deeper beneath the surface toward the trench" needs real depth.
@@ -43,7 +63,7 @@ export function chooseRenderer(
 ): RendererChoice {
   const model = direction?.engines?.renderer;
   const rows = literalDataRows(caption);
-  if (model && (model.kind !== 'd3-data' || rows.length > 0)) return { kind: model.kind, reason: model.reason || 'Qwen renderer decision', source: 'qwen' };
+  if (model && (model.kind !== 'd3-data' || rows.length > 0)) return { kind: model.kind, reason: model.reason || 'Qwen renderer decision', source: 'qwen', diagram: selectDiagram(caption)?.kind, placement: rendererPlacement(model.kind) };
   // Equal engines, nothing default (owner rule 2026-12-23): every
   // renderer is scored on what THIS scene needs; VectorForge has no
   // default/fallback privilege. Highest need score wins; ties go to
@@ -62,12 +82,27 @@ export function chooseRenderer(
   }
   if (rows.length >= 2 && DATA_STRONG.test(caption)) scores['d3-data'] += 5;
   if (/\b(chart|graph|benchmark|statistics)\b/i.test(caption) && rows.length >= 1) scores['d3-data'] += 5;
+  // A pricing/tier or efficiency-growth sentence already carries its
+  // figures as a typographic scale-ladder diagram; adding D3 on top
+  // duplicated the bars (white blob over the chart, 2026-12-23).
+  // D3 keeps explicit chart/graph/benchmark/data sentences.
+  if (rows.length >= 2 && /\b(pricing|price|plans?|basic|pro|premium|dollars?|rupees?|efficiency)\b/i.test(caption)
+      && !/\b(chart|graph|benchmark|statistics)\b/i.test(caption)) {
+    scores.typographic += 6; scores['d3-data'] -= 3;
+  }
+  // Rotating a product/model to see every side is a zoom-map diagram
+  // (nested frames + orbit ring), not a 3D inset over the headline.
+  if (/\b(rotate|rotating|rotation)\b/i.test(caption)
+      && /\b(product|model|editor|device|phone|object)\b/i.test(caption)) {
+    scores.typographic += 6;
+  }
+  if (selectDiagram(caption)) scores.typographic += 1;
   if (THREE_STRONG.test(caption)) scores.three3d += 4;
   for (const [pattern, weight] of THREE_DEPTH) if (pattern.test(caption)) scores.three3d += weight;
   if (/\b(launch|introducing|announcing|pricing|offer|sale|discount|headline|title)\b/i.test(caption)
       || direction?.engines?.template?.layout === 'typographic') scores.typographic += 3;
   // Illustration need: a concrete drawable subject/place/action.
-  const concrete = new Set((caption.toLowerCase().match(/\b(walk|walks|run|runs|swim|swims|sink|sinks|fly|flies|eat|eats|cook|cooks|play|plays|sit|sits|stand|stands|fall|falls|rise|rises|grow|grows|rain|river|ocean|sea|village|field|forest|mountain|fish|bird|goat|farmer|child|children|mother|family|boat|ship|diver|whale|tree|house|home|market|school|water|turtle|drift|drifts|animal|elephant|lion|tiger|snake|frog|monkey|horse|cow|dog|cat|duck|hen|moon|stones?|ring|turbine)\b/g) ?? []));
+  const concrete = new Set((caption.toLowerCase().match(/\b(walk|walks|run|runs|swim|swims|sink|sinks|fly|flies|eat|eats|cook|cooks|play|plays|sit|sits|stand|stands|fall|falls|rise|rises|grow|grows|rain|river|ocean|sea|village|field|forest|mountain|fish|bird|goat|farmer|child|children|mother|family|boat|ship|diver|whale|tree|house|home|market|school|water|turtle|drift|drifts|animal|elephant|lion|tiger|snake|frog|monkey|horse|cow|dog|cat|duck|hen|moon|stones?|ring|turbine|rocket|satellite|spacecraft|astronaut|mars|earth|planet|station|sun)\b/g) ?? []));
   scores.vector += Math.min(6, concrete.size * 2);
   if (direction?.subject) scores.vector += 1;
   const order: RendererKind[] = ['d3-data', 'three3d', 'typographic', 'vector'];
@@ -75,9 +110,9 @@ export function chooseRenderer(
   if (scores[best] === 0) {
     // No engine signal at all: type treatment of the sentence itself
     // is the honest carrier — never a default illustration.
-    return { kind: 'typographic', reason: 'no drawable/data/3D signal — type carries the sentence', source: 'rules' };
+    return { kind: 'typographic', reason: 'no drawable/data/3D signal — type carries the sentence', source: 'rules', diagram: selectDiagram(caption)?.kind, placement: 'none' };
   }
-  return { kind: best, reason: `${why[best]} (scores v${scores.vector}/3d${scores.three3d}/d3${scores['d3-data']}/t${scores.typographic})`, source: 'rules' };
+  return { kind: best, reason: `${why[best]} (scores v${scores.vector}/3d${scores.three3d}/d3${scores['d3-data']}/t${scores.typographic})`, source: 'rules', diagram: selectDiagram(caption)?.kind, placement: rendererPlacement(best) };
 }
 
 /** Canonical nonnegative magnitude plus the original literal display.

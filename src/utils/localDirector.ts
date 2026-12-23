@@ -202,7 +202,7 @@ export function buildLocalDirectorPrompt(
       '"setting" (where, a few words), "emotion" (one word), ' +
       '"camera" (locked/zoom-in/zoom-out/slide-down/slide-up/slide-side; most scenes are "locked", move only where meaning earns it), ' +
       '"motion" (still/fade/rise/sink/drift/push-in/pull-back; "still" unless the subject truly moves), ' +
-      '"renderer" (vector = flat illustration, the default; three3d = depth/rotation subject; d3-data = only literal figures being compared; typographic = title or abstract line with no concrete subject), ' +
+      '"renderer" (the SCRIPT decides — illustration is NOT mandatory and there is no default: vector = flat illustration only when a concrete subject/scene earns drawing; typographic = the words themselves carry the sentence — title, abstract, emotional or connective line, a single icon-like idea; d3-data = only literal figures being compared; three3d = only a depth/rotation subject), ' +
       '"palette" (2-3 hex colours fitting the emotion/world; first is background, second is hero, hero must contrast background). ' +
       'PROPOSITION, not noun: subject+action+relation+secondary must read as the claim the sentence makes — a viewer should understand it muted. A noun alone fails. ' +
       'For a comparison show both things and their difference; for a location show the subject and its true spatial relationship. ' +
@@ -281,10 +281,22 @@ export async function directLocalBatches(
   for (let from = 0; from < captions.length; from += LOCAL_DIRECTOR_BATCH_SIZE) {
     const to = Math.min(captions.length, from + LOCAL_DIRECTOR_BATCH_SIZE);
     onBatch(from, to);
-    // Per-batch salvage: one failed batch becomes null rows (rule
+    let output: unknown;
+    try {
+      output = await generate(buildLocalDirectorPrompt(captions, { from, to }), { from, to });
+    } catch {
+      // Inference itself failed (OOM / device lost / aborted): clean
+      // stop. Retrying batch after batch on a dead device only burns
+      // the whole timeout on Vega 8 / 8 GB; keep the rows already
+      // planned, null-fill the rest for rule direction, return now.
+      // No partial emit here — the final rows follow immediately and
+      // a "batch done" progress line would be a lie.
+      while (rows.length < captions.length) rows.push(null);
+      break;
+    }
+    // Per-batch salvage: one unusable batch becomes null rows (rule
     // direction fills those scenes), later batches still run.
     try {
-    const output = await generate(buildLocalDirectorPrompt(captions, { from, to }), { from, to });
     const text = assistantText(output);
     const stripped = text.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
     // An unfinished thinking block or an echoed prompt is not a scene plan.
@@ -391,7 +403,13 @@ export function parseLocalDirection(raw: unknown, expected: number): LocalSceneD
       secondary,
       relation,
       setting,
-      style: clean(row.style, 80) || 'flat vector illustration',
+      style: clean(row.style, 80) || (parseCompactRenderer(row.renderer) === 'typographic'
+        ? 'typographic'
+        : parseCompactRenderer(row.renderer) === 'd3-data'
+          ? 'data visualization'
+          : parseCompactRenderer(row.renderer) === 'three3d'
+            ? '3d depth scene'
+            : 'flat vector illustration'),
       camera,
       // Old full schema: engines/plan exactly as given. Compact row:
       // defaults derived from its fields (downstream unchanged).
@@ -445,6 +463,41 @@ export function parseScenePlan(raw: unknown): ScenePlan | undefined {
  * checked against its absolute position); unusable scenes are null
  * and rule direction fills exactly those. Exact repeats dropped.
  */
+/** Complete leading elements (objects / nulls) of a truncated JSON
+ * array, in order. Stops at the first incomplete or unexpected
+ * element — rows are never shifted onto the wrong scene. */
+function salvageArrayPrefix(text: string, expected: number): unknown[] {
+  const start = text.indexOf('[');
+  if (start < 0) return [];
+  const rows: unknown[] = [];
+  let i = start + 1;
+  while (rows.length < expected && i < text.length) {
+    while (i < text.length && /[\s,]/.test(text[i])) i++;
+    if (i >= text.length || text[i] === ']') break;
+    if (text.startsWith('null', i) && /[\s,\]]/.test(text[i + 4] ?? ']')) {
+      rows.push(null); i += 4; continue;
+    }
+    if (text[i] !== '{') break;
+    let depth = 0, inString = false, escaped = false, end = -1;
+    for (let j = i; j < text.length; j++) {
+      const ch = text[j];
+      if (inString) {
+        if (escaped) escaped = false;
+        else if (ch === '\\') escaped = true;
+        else if (ch === '"') inString = false;
+        continue;
+      }
+      if (ch === '"') inString = true;
+      else if (ch === '{') depth++;
+      else if (ch === '}' && --depth === 0) { end = j; break; }
+    }
+    if (end < 0) break; // cut off mid-row: keep only complete rows
+    try { rows.push(JSON.parse(text.slice(i, end + 1))); } catch { break; }
+    i = end + 1;
+  }
+  return rows;
+}
+
 export function parseLocalDirectionSalvage(
   raw: unknown, expected: number,
 ): (LocalSceneDirection | null)[] {
@@ -453,9 +506,15 @@ export function parseLocalDirectionSalvage(
     const stripped = raw.replace(/<think>[\s\S]*?<\/think>/gi, '');
     const start = stripped.indexOf('[');
     const end = stripped.lastIndexOf(']');
-    if (start < 0 || end <= start) return Array(expected).fill(null);
-    try { data = JSON.parse(stripped.slice(start, end + 1).replace(/,\s*([}\]])/g, '$1')); }
-    catch { return Array(expected).fill(null); }
+    if (start < 0) return Array(expected).fill(null);
+    if (end <= start) {
+      // Truncated before the closing bracket (token cap / stopped
+      // mid-stream): salvage the complete rows instead of nothing.
+      data = salvageArrayPrefix(stripped, expected);
+    } else {
+      try { data = JSON.parse(stripped.slice(start, end + 1).replace(/,\s*([}\]])/g, '$1')); }
+      catch { data = salvageArrayPrefix(stripped, expected); }
+    }
   }
   if (data && typeof data === 'object' && !Array.isArray(data)) {
     data = (data as Record<string, unknown>).scenes;

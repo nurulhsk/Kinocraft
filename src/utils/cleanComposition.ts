@@ -115,7 +115,7 @@ function separate(paths: VectorPath[], bg: string): VectorPath[] {
   return paths.map(p => {
     const fix = (c: string) => {
       if (!parse(c)) return c;
-      return Math.abs(luminance(c) - bgL) < 0.16 ? mix(c, toward, 0.34) : c;
+      return Math.abs(luminance(c) - bgL) < 0.16 ? mix(c, toward, 0.16) : c;
     };
     return { ...p, fill: fix(p.fill), stroke: p.stroke === 'none' ? p.stroke : fix(p.stroke) };
   });
@@ -133,8 +133,10 @@ function quiet(paths: VectorPath[], bg: string, amount: number): VectorPath[] {
 }
 
 function transform(paths: VectorPath[], scale: number, dx: number, dy: number, cx: number, cy: number, scaleX = scale): VectorPath[] {
-  const tx = (x: number) => Math.round((cx + (x - cx) * scaleX + dx) * 10) / 10;
-  const ty = (y: number) => Math.round((cy + (y - cy) * scale + dy) * 10) / 10;
+  // Clamp to the editable canvas: grounded/bleeding heroes merge with
+  // the frame edge instead of producing out-of-canvas nodes.
+  const tx = (x: number) => Math.min(1000, Math.max(0, Math.round((cx + (x - cx) * scaleX + dx) * 10) / 10));
+  const ty = (y: number) => Math.min(1000, Math.max(0, Math.round((cy + (y - cy) * scale + dy) * 10) / 10));
   return paths.map(p => ({
     ...p,
     width: Math.round(p.width * scale * 10) / 10,
@@ -200,7 +202,7 @@ function enrich(paths: VectorPath[], bg: string, level = 1, style?: SceneStyle):
   const luminous = style ? LUMINOUS_STYLES.test(style.id) : false;
   const ink = style?.detail.ink ?? '#10151d';
   const lineScale = style?.detail.lineScale ?? 1;
-  const gradAmt = flat ? 0.1 : luminous ? 0.34 : 0.22;
+  const gradAmt = flat ? 0.08 : luminous ? 0.26 : 0.16;
   const ranked = paths.map((p, i) => ({ i, a: pathArea(p) }))
     .filter(r => r.a > 6000 && paths[r.i].closed && parse(paths[r.i].fill))
     .sort((a, b) => b.a - a.a);
@@ -211,7 +213,7 @@ function enrich(paths: VectorPath[], bg: string, level = 1, style?: SceneStyle):
     let q = p;
     if (p.closed && parse(p.fill) && a > 900 && !/sky|background|field|plane/i.test(p.name)) {
       const light = mix(p.fill, '#ffffff', gradAmt * level);
-      const shade = mix(p.fill, ink, gradAmt * 0.38 * level);
+      const shade = mix(p.fill, ink, gradAmt * 0.2 * level);
       q = {
         ...q,
         // Flat styles keep their flat colour planes; shading comes
@@ -225,18 +227,18 @@ function enrich(paths: VectorPath[], bg: string, level = 1, style?: SceneStyle):
             ],
           },
         }),
-        stroke: mix(p.fill, ink, flat ? 0.3 : 0.34),
-        width: Math.max(p.width, (a > 6000 ? 2.6 : 1.8) * lineScale),
+        stroke: mix(p.fill, ink, flat ? 0.14 : 0.16),
+        width: Math.min(Math.max(p.width, (a > 6000 ? 2.0 : 1.4) * lineScale), 2.4 * lineScale),
       };
     } else if (p.closed && parse(p.fill) && a > 240) {
-      q = { ...q, stroke: mix(p.fill, ink, 0.3), width: Math.max(p.width, 1.8 * lineScale) };
+      q = { ...q, stroke: mix(p.fill, ink, 0.14), width: Math.min(Math.max(p.width, 1.4 * lineScale), 2 * lineScale) };
     }
     if (i === shadowIdx && level >= 1) {
       q = {
         ...q,
         shadow: {
-          color: mix(bg, '#000000', 0.65), offsetX: 10, offsetY: 16,
-          blur: 14, opacity: 0.3,
+          color: mix(bg, '#000000', 0.4), offsetX: 8, offsetY: 12,
+          blur: 16, opacity: 0.16,
         },
       };
     }
@@ -263,8 +265,8 @@ function enrich(paths: VectorPath[], bg: string, level = 1, style?: SceneStyle):
         });
         out.push(facet(0.8, -((b.y1 - b.y0) * 0.05), mix(p.fill, '#ffffff', flat ? 0.18 : 0.34),
           flat ? 0.28 : 0.4, 'facet light'));
-        out.push(facet(0.68, (b.y1 - b.y0) * 0.1, mix(p.fill, ink, 0.16),
-          flat ? 0.1 : 0.16, 'facet shade'));
+        out.push(facet(0.68, (b.y1 - b.y0) * 0.1, mix(p.fill, ink, 0.07),
+          flat ? 0.05 : 0.08, 'facet shade'));
       }
     }
   });
@@ -497,10 +499,27 @@ const PERSON_SUBJECT = /\b(farmer|mother|father|children|child|woman|man|girl|bo
 
 export type PlaceKind =
   | 'deepwater' | 'water' | 'space' | 'mountain' | 'field' | 'forest'
-  | 'desert' | 'city' | 'interior' | 'generic';
+  | 'desert' | 'city' | 'interior' | 'generic'
+  // Subject places (owner verdict 2026-12-23: same background still,
+  // very normal — change direction): science, tech and each village
+  // subject get their own geometry and palette family, never one
+  // hills-and-trees template recoloured.
+  | 'tech' | 'science' | 'village-pond' | 'paddy' | 'courtyard'
+  | 'dryland' | 'canal';
 
 export function inferPlaceKind(text: string, bg: string): PlaceKind {
   const t = text.toLowerCase();
+  // Subject identity first: these must never fall through to the
+  // generic land/interior templates.
+  if (/\b(editor|rendering|render|timeline|software|app|application|computer|smartphone|phone|screen|interface|digital|video editing|frames per second|fps|upload|download|internet|robot|ai\b|algorithm|data|chart|graph|percent|efficiency|product model|upgrade|creator)/.test(t)
+    && !/\b(village|pond|paddy|farmer|canal|well|hut|courtyard)\b/.test(t)) return 'tech';
+  if (/\b(laboratory|lab|experiment|scientist|science|molecule|atom|microscope|chemistry|chemical|physics|biology|dna|cell|cells|beaker|flask|research|discovery|vaccine|bacteria|virus)\b/.test(t)) return 'science';
+  if (/paddy|rice field|wet field/.test(t)) return 'paddy';
+  if (/paper boats?|village-pond|\bpond\b/.test(t)) return 'village-pond';
+  if (/mother-cooking|\b(cook|cooks|cooking|cooked|kitchen|courtyard|grandmother tells)\b/.test(t)
+    && /\b(mother|grandmother|courtyard|village|rice|hut)\b/.test(t)) return 'courtyard';
+  if (/village-well|\bwell\b[^.?!]*\b(dry|empty|water)\b|\bdry\b[^.?!]*\bwell\b/.test(t)) return 'dryland';
+  if (/canal-field|\bcanals?\b/.test(t)) return 'canal';
   if (/\b(underwater|ocean|sea|trench|abyss|seabed|titanic|snailfish|jellyfish|deep|depth|diver|submersible|whale|shark|coral|kelp)\b/.test(t)) return 'deepwater';
   if (/\b(river|lake|pond|boat|ship|sail|harbour|harbor|flood|shore|beach|wave)\b/.test(t)) return 'water';
   if (/\b(space|rocket|satellite|planet|mars|moon|star|astronaut|orbit|galaxy|earth)\b/.test(t)) return 'space';
@@ -522,7 +541,7 @@ const gradField = (d: D, bg: string, topAmt: number, botAmt: number): VectorPath
     stops: [
       { offset: 0, color: mix(bg, '#ffffff', topAmt) },
       { offset: 0.55, color: bg },
-      { offset: 1, color: mix(bg, '#000000', botAmt) },
+      { offset: 1, color: mix(bg, '#5a6b52', botAmt) },
     ],
   },
 });
@@ -552,11 +571,22 @@ function placeEnvironment(
   const mid = kind === 'desert'
     ? mix(bg, '#b57a3d', 0.52)
     : mix(mix(bg, palMid, 0.5), dark ? '#000000' : '#42586b', dark ? 0.3 : 0.24);
-  const fore = mix(mix(bg, palGround, 0.45), '#000000', dark ? 0.45 : 0.38);
+  const fore = mix(mix(bg, palGround, 0.45), '#000000', dark ? 0.3 : 0.14);
   const tex = mix(bg, dark ? '#ffffff' : '#000000', 0.28);
   const shift = (seed % 5) * 0.02;
   const landKind = ['field','forest','generic','mountain'].includes(kind);
-  const skyTints=['#9fd3e8','#ffe3b3','#cdeac0','#f6d7e0','#d7e3f8']; const skyBg = landKind && !dark ? mix(bg, skyTints[Math.abs(seed)%skyTints.length], 0.5) : kind === 'water' && !dark ? mix(bg, '#a8d8ea', 0.5) : bg;
+  // Each subject place owns its sky: monsoon grey-blue pond, peach
+  // paddy dawn, cream courtyard, pale ochre dryland, fresh canal
+  // morning, indigo tech studio, aqua science lab.
+  const subjectSky: Partial<Record<PlaceKind, string>> = {
+    'village-pond': '#b9cdd6', paddy: '#f7ddae', courtyard: '#f3e2c2',
+    dryland: '#f2dfae', canal: '#c4e4dc', tech: '#232946', science: '#d9efe9',
+  };
+  const skyTints=['#9fd3e8','#ffe3b3','#cdeac0','#d7e3f8','#bfe6dd'];
+  const skyBg = subjectSky[kind]
+    ? (kind === 'tech' ? subjectSky[kind]! : mix(bg, subjectSky[kind]!, 0.72))
+    : landKind && !dark ? mix(bg, skyTints[Math.abs(seed)%skyTints.length], 0.74)
+    : kind === 'water' && !dark ? mix(bg, '#a8d8ea', 0.5) : bg;
   const back: VectorPath[] = [gradField(d, skyBg, dark ? 0.2 : 0.34, dark ? 0.42 : 0.12)];
   const midP: VectorPath[] = [];
   const front: VectorPath[] = [];
@@ -704,6 +734,209 @@ function placeEnvironment(
     groundTexture(0.82, 8, 'Place street');
     front.push(d.poly('Place foreground kerb',
       [[-0.05, 0.95], [1.05, 0.92], [1.05, 1.05], [-0.05, 1.05]], fore));
+  } else if (kind === 'tech') {
+    // Tech studio: indigo field, floating interface panels, a timeline
+    // floor with tracks and playhead — no hills, no trees, no sky.
+    const panel = mix(skyBg, '#ffffff', 0.14), panelEdge = mix(skyBg, '#8ea2ff', 0.55);
+    const accent = style?.palette.accent ?? '#f2a541';
+    const flip = Math.abs(seed) % 2 === 0 ? 1 : -1;
+    const px = flip > 0 ? 0.06 : 0.72;
+    back.push(...fade([d.rect('Place interface panel far', px, 0.1, 0.22, 0.34, 0.025, panel)], 0.85));
+    back.push(d.rect('Place interface panel far edge', px, 0.1, 0.22, 0.34, 0.025, 'none', panelEdge, 0.005));
+    [0.17, 0.25, 0.33].forEach((y, i) => back.push(...fade([d.rect(`Place interface row ${i + 1}`,
+      px + 0.03, y, 0.16 - i * 0.035, 0.028, 0.014, mix(panel, '#ffffff', 0.35))], 0.8)));
+    back.push(...fade([d.ellipse('Place interface disc', flip > 0 ? 0.86 : 0.14, 0.2, 0.075, 0.075,
+      mix(skyBg, '#5ec8b4', 0.55))], 0.5));
+    back.push(d.ellipse('Place interface ring', flip > 0 ? 0.86 : 0.14, 0.2, 0.11, 0.11, 'none', panelEdge, 0.005));
+    for (let i = 0; i < 5; i++) {
+      const x = 0.1 + i * 0.2;
+      back.push(...fade([d.line(`Place studio grid upright ${i + 1}`,
+        [[x, 0.62], [x - 0.06 + i * 0.03, 1.02]], panelEdge, 0.004)], 0.35));
+    }
+    midP.push(d.poly('Place studio floor', [[-0.05, 0.62], [1.05, 0.62], [1.05, 1.05], [-0.05, 1.05]],
+      mix(skyBg, '#000000', 0.18)));
+    [0.7, 0.79, 0.88].forEach((y, i) => {
+      midP.push(d.rect(`Place timeline track ${i + 1}`, 0.05, y, 0.9, 0.045, 0.02, mix(skyBg, '#ffffff', 0.1)));
+      midP.push(d.rect(`Place timeline clip ${i + 1}`, 0.08 + i * 0.17, y + 0.008, 0.3 - i * 0.05, 0.03, 0.014,
+        [accent, '#5ec8b4', '#8ea2ff'][i]));
+    });
+    const headX = 0.3 + rnd(seed, 3) * 0.4;
+    front.push(d.line('Place timeline playhead', [[headX, 0.66], [headX, 0.96]], '#ffffff', 0.006));
+    front.push(d.poly('Place timeline playhead tip',
+      [[headX - 0.018, 0.64], [headX + 0.018, 0.64], [headX, 0.685]], '#ffffff'));
+    for (let i = 0; i < 6; i++) {
+      front.push(...fade([d.ellipse(`Place studio node ${i + 1}`,
+        0.08 + rnd(seed + 2, i * 2) * 0.84, 0.08 + rnd(seed + 2, i * 2 + 1) * 0.42,
+        0.008, 0.008, mix(skyBg, '#ffffff', 0.75))], 0.7));
+    }
+  } else if (kind === 'science') {
+    // Science lab: aqua field, molecule orbits, bench and glassware
+    // silhouettes at the edges — bright, clean, unmistakably a lab.
+    const teal = '#2e7d74', glass = mix(skyBg, '#ffffff', 0.55);
+    const flip = Math.abs(seed) % 2 === 0 ? 1 : -1;
+    const mx = flip > 0 ? 0.16 : 0.84;
+    back.push(d.ellipse('Place molecule orbit wide', mx, 0.24, 0.17, 0.07, 'none', mix(skyBg, teal, 0.55), 0.006));
+    back.push(d.ellipse('Place molecule orbit tall', mx, 0.24, 0.07, 0.16, 'none', mix(skyBg, teal, 0.45), 0.006));
+    back.push(d.ellipse('Place molecule nucleus', mx, 0.24, 0.035, 0.035, teal));
+    [[-0.16, 0], [0.16, 0.01], [0, -0.15], [0.02, 0.15]].forEach(([dx, dy], i) =>
+      back.push(d.ellipse(`Place molecule electron ${i + 1}`, mx + dx, 0.24 + dy, 0.018, 0.018,
+        i % 2 ? '#f2a541' : '#5ec8b4')));
+    back.push(...fade([d.rect('Place lab shelf', flip > 0 ? 0.68 : 0.06, 0.34, 0.26, 0.02, 0.008,
+      mix(skyBg, teal, 0.4))], 0.9));
+    [0, 1, 2].forEach(i => {
+      const x = (flip > 0 ? 0.71 : 0.09) + i * 0.085;
+      back.push(d.poly(`Place shelf flask ${i + 1}`,
+        [[x, 0.34], [x + 0.012, 0.27], [x + 0.02, 0.24], [x + 0.04, 0.24], [x + 0.048, 0.27], [x + 0.06, 0.34]],
+        i === 1 ? mix(skyBg, '#f2a541', 0.55) : glass));
+    });
+    midP.push(d.poly('Place lab bench top', [[-0.05, 0.78], [1.05, 0.78], [1.05, 0.83], [-0.05, 0.83]],
+      mix(skyBg, teal, 0.35)));
+    midP.push(d.poly('Place lab bench front', [[-0.05, 0.83], [1.05, 0.83], [1.05, 1.05], [-0.05, 1.05]],
+      mix(skyBg, teal, 0.18)));
+    [0.18, 0.5, 0.82].forEach((x, i) => midP.push(...fade([d.line(`Place bench seam ${i + 1}`,
+      [[x, 0.85], [x, 1.02]], mix(skyBg, teal, 0.45), 0.005)], 0.6)));
+    front.push(d.poly('Place bench beaker',
+      [[0.05, 0.78], [0.07, 0.64], [0.13, 0.64], [0.15, 0.78]], glass));
+    front.push(d.poly('Place bench beaker liquid',
+      [[0.062, 0.78], [0.075, 0.7], [0.125, 0.7], [0.138, 0.78]], mix(skyBg, '#5ec8b4', 0.7)));
+    front.push(d.ellipse('Place bench flask round', 0.92, 0.72, 0.045, 0.055, glass));
+    front.push(d.rect('Place bench flask neck', 0.905, 0.6, 0.03, 0.09, 0.008, glass));
+    groundTexture(0.86, 5, 'Place bench');
+  } else if (kind === 'village-pond') {
+    // Monsoon pond: grey-blue sky, scalloped far treeline, wide water
+    // sheen and reed corners. No sun disc, no round-tree row, no hills.
+    const treeLine: [number, number][] = [[-0.05, 0.52]];
+    for (let i = 0; i <= 10; i++) treeLine.push([-0.05 + i * 0.11, 0.4 + (i % 2) * 0.045 + rnd(seed, i) * 0.02]);
+    treeLine.push([1.05, 0.52]);
+    back.push(d.poly('Place pond far treeline', treeLine, mix(skyBg, '#4e7a5a', 0.55)));
+    back.push(...fade([d.ellipse('Place pond mist', 0.3 + shift, 0.34, 0.3, 0.05,
+      mix(skyBg, '#ffffff', 0.6))], 0.5));
+    back.push(...fade([d.ellipse('Place pond mist two', 0.74 - shift, 0.42, 0.24, 0.04,
+      mix(skyBg, '#ffffff', 0.55))], 0.45));
+    midP.push(d.poly('Place pond water field',
+      [[-0.05, 0.52], [1.05, 0.52], [1.05, 1.05], [-0.05, 1.05]], mix(skyBg, '#5e97a8', 0.55)));
+    midP.push(d.ellipse('Place pond water light', 0.42, 0.72, 0.42, 0.16, mix(skyBg, '#a8cdd4', 0.6)));
+    for (let i = 0; i < 5; i++) {
+      midP.push(d.ellipse(`Place pond ripple ${i + 1}`,
+        0.14 + rnd(seed + 5, i * 2) * 0.72, 0.6 + rnd(seed + 5, i * 2 + 1) * 0.32,
+        0.07 + rnd(seed, i) * 0.06, 0.018, 'none', mix(skyBg, '#ffffff', 0.7), 0.005));
+    }
+    for (const cx of [0.04, 0.96]) {
+      for (let i = 0; i < 4; i++) {
+        const x = cx + (cx < 0.5 ? 1 : -1) * i * 0.022;
+        front.push(d.line(`Place pond reed ${cx < 0.5 ? 'left' : 'right'} ${i + 1}`,
+          [[x, 1.02], [x + (i - 1.5) * 0.012, 0.78 - i * 0.03]], mix(skyBg, '#4e7a4a', 0.7), 0.008));
+      }
+      front.push(d.ellipse(`Place pond reed head ${cx < 0.5 ? 'left' : 'right'}`,
+        cx + (cx < 0.5 ? 0.03 : -0.03), 0.74, 0.012, 0.03, mix(skyBg, '#8a6a42', 0.7)));
+    }
+  } else if (kind === 'paddy') {
+    // Paddy dawn: peach sky, low sun, stepped terrace bands with water
+    // sheen strips filling the lower frame. No generic hills/trees.
+    const sunX = 0.2 + rnd(seed, 77) * 0.6;
+    back.push(...fade([d.ellipse('Place paddy sun glow', sunX, 0.2, 0.13, 0.13,
+      mix(skyBg, '#ffd98a', 0.6))], 0.55));
+    back.push(d.ellipse('Place paddy sun disc', sunX, 0.2, 0.06, 0.06, '#f2b84b'));
+    back.push(...fade([d.cloud('Place paddy dawn cloud', 1 - sunX, 0.12, 0.8,
+      mix(skyBg, '#ffffff', 0.55))], 0.7));
+    const bands: [number, string][] = [
+      [0.46, '#a9c47e'], [0.58, '#93b96b'], [0.72, '#7cab57'], [0.88, '#679c49'],
+    ];
+    bands.forEach(([y, c], i) => {
+      const step = (i % 2 ? 0.05 : -0.03) + shift;
+      midP.push(d.poly(`Place paddy terrace ${i + 1}`,
+        [[-0.05, y], [0.35 + step, y - 0.015], [0.7 - step, y + 0.01], [1.05, y - 0.01],
+         [1.05, 1.05], [-0.05, 1.05]], c));
+      midP.push(...fade([d.poly(`Place paddy sheen ${i + 1}`,
+        [[0.08 + i * 0.14, y + 0.035], [0.52 + i * 0.08, y + 0.03],
+         [0.56 + i * 0.08, y + 0.055], [0.12 + i * 0.14, y + 0.06]],
+        mix(c, '#dff0e2', 0.65))], 0.75));
+    });
+    groundTexture(0.8, 7, 'Place paddy');
+    front.push(ridge('Place paddy near bund', 0.97, 0.012, '#5d8f43', seed + 8));
+  } else if (kind === 'courtyard') {
+    // Village courtyard: cream wall, one large arched opening, thatch
+    // eave scallop, hanging lamp, swept earth floor. Warm and enclosed,
+    // nothing like the outdoor field template.
+    const wall = mix(skyBg, '#e8cf9f', 0.65);
+    back.push(d.poly('Place courtyard wall', [[-0.05, -0.05], [1.05, -0.05], [1.05, 0.74], [-0.05, 0.74]], wall));
+    const archX = Math.abs(seed) % 2 === 0 ? 0.5 : 0.38;
+    back.push(d.blob('Place courtyard opening',
+      [[archX - 0.24, 0.74], [archX - 0.24, 0.34], [archX - 0.12, 0.16], [archX + 0.12, 0.16],
+       [archX + 0.24, 0.34], [archX + 0.24, 0.74]], mix(wall, '#b98d5e', 0.45)));
+    back.push(d.blob('Place courtyard opening inner',
+      [[archX - 0.19, 0.74], [archX - 0.19, 0.36], [archX - 0.09, 0.21], [archX + 0.09, 0.21],
+       [archX + 0.19, 0.36], [archX + 0.19, 0.74]], mix(wall, '#8a6238', 0.4)));
+    const eave: [number, number][] = [[-0.05, 0.1]];
+    for (let i = 0; i <= 8; i++) eave.push([-0.05 + i * 0.1375, 0.1 + (i % 2) * 0.035]);
+    eave.push([1.05, -0.05], [-0.05, -0.05]);
+    back.push(d.poly('Place courtyard thatch eave', eave, mix(wall, '#b8934f', 0.7)));
+    back.push(d.line('Place courtyard lamp cord', [[0.84, 0.08], [0.84, 0.24]], mix(wall, '#6e5136', 0.7), 0.006));
+    back.push(d.poly('Place courtyard hanging lamp',
+      [[0.8, 0.24], [0.88, 0.24], [0.865, 0.33], [0.815, 0.33]], '#d98a4a'));
+    back.push(...fade([d.ellipse('Place courtyard lamp glow', 0.84, 0.3, 0.055, 0.055,
+      mix(wall, '#ffd98a', 0.7))], 0.45));
+    midP.push(d.poly('Place courtyard earth floor',
+      [[-0.05, 0.74], [1.05, 0.74], [1.05, 1.05], [-0.05, 1.05]], mix(wall, '#c9ae7e', 0.7)));
+    for (let i = 0; i < 5; i++) {
+      const x = 0.1 + i * 0.2;
+      midP.push(...fade([d.line(`Place courtyard swept line ${i + 1}`,
+        [[x, 0.76], [x - 0.05 + i * 0.025, 1.02]], mix(wall, '#a98a5f', 0.6), 0.005)], 0.55));
+    }
+    front.push(d.poly('Place courtyard clay pot left',
+      [[0.03, 0.86], [0.1, 0.86], [0.115, 0.97], [0.02, 0.97]], '#b06a45'));
+    front.push(d.poly('Place courtyard clay pot right',
+      [[0.9, 0.88], [0.96, 0.88], [0.97, 0.98], [0.89, 0.98]], '#a85f4a'));
+  } else if (kind === 'dryland') {
+    // Dry well country: pale ochre sky, hard sun, low dry ridge and
+    // cracked earth. No green hills, no leafy trees.
+    back.push(...fade([d.ellipse('Place dryland sun glow', 0.78, 0.16, 0.12, 0.12,
+      mix(skyBg, '#ffd98a', 0.65))], 0.6));
+    back.push(d.ellipse('Place dryland sun disc', 0.78, 0.16, 0.055, 0.055, '#eaa93d'));
+    back.push(ridge('Place dryland far ridge', 0.52, 0.025, mix(skyBg, '#cbb28a', 0.7), seed));
+    midP.push(d.poly('Place dryland cracked earth',
+      [[-0.05, 0.56], [1.05, 0.56], [1.05, 1.05], [-0.05, 1.05]], mix(skyBg, '#dec39a', 0.75)));
+    midP.push(d.poly('Place dryland earth shade band',
+      [[-0.05, 0.8], [0.4, 0.76], [1.05, 0.82], [1.05, 1.05], [-0.05, 1.05]],
+      mix(skyBg, '#c9ae7e', 0.7)));
+    for (let i = 0; i < 6; i++) {
+      const x = 0.06 + rnd(seed + 7, i * 2) * 0.8, y = 0.64 + rnd(seed + 7, i * 2 + 1) * 0.3;
+      midP.push(d.line(`Place dryland crack ${i + 1}`,
+        [[x, y], [x + 0.07, y + 0.015], [x + 0.11, y - 0.01], [x + 0.17, y + 0.02]],
+        mix(skyBg, '#a98a5f', 0.75), 0.005));
+    }
+    for (let i = 0; i < 5; i++) {
+      const x = 0.08 + i * 0.21 + rnd(seed, i) * 0.05;
+      front.push(d.line(`Place dryland dry tuft ${i + 1}`,
+        [[x, 0.99], [x - 0.02, 0.92], [x, 0.99], [x + 0.005, 0.9], [x + 0.01, 0.99], [x + 0.03, 0.93]],
+        mix(skyBg, '#b89a5e', 0.8), 0.006));
+    }
+    front.push(...rockCluster(0.05, 1.03, 0.9, mix(skyBg, '#b89a72', 0.7), 'Place dryland left'));
+    front.push(...rockCluster(0.96, 1.04, 1.0, mix(skyBg, '#b89a72', 0.7), 'Place dryland right'));
+  } else if (kind === 'canal') {
+    // Canal morning: fresh sky, field rows converging to an offset
+    // vanishing point, water channel entering from one lower corner.
+    const vx = Math.abs(seed) % 2 === 0 ? 0.62 : 0.38;
+    back.push(d.ellipse('Place canal morning sun', 1 - vx, 0.16, 0.05, 0.05, '#f2b84b'));
+    back.push(...fade([d.cloud('Place canal cloud', vx, 0.11, 0.85,
+      mix(skyBg, '#ffffff', 0.6))], 0.7));
+    back.push(ridge('Place canal far bank line', 0.44, 0.02, mix(skyBg, '#7cab57', 0.6), seed));
+    midP.push(d.poly('Place canal field ground',
+      [[-0.05, 0.46], [1.05, 0.46], [1.05, 1.05], [-0.05, 1.05]], mix(skyBg, '#84b45e', 0.65)));
+    for (let i = 0; i < 6; i++) {
+      const x = -0.1 + i * 0.24;
+      midP.push(...fade([d.line(`Place canal field row ${i + 1}`,
+        [[vx + (x - vx) * 0.18, 0.47], [x, 1.04]], mix(skyBg, '#4e7a3a', 0.65), 0.007)], 0.55));
+    }
+    const chanX = vx < 0.5 ? 0.78 : 0.22;
+    midP.push(d.poly('Place canal side channel',
+      [[vx, 0.47], [vx + 0.05, 0.47], [chanX + 0.13, 1.05], [chanX - 0.13, 1.05]],
+      mix(skyBg, '#7fb5b8', 0.7)));
+    midP.push(d.poly('Place canal side channel light',
+      [[vx + 0.015, 0.47], [vx + 0.035, 0.47], [chanX + 0.045, 1.05], [chanX - 0.045, 1.05]],
+      mix(skyBg, '#cfe8e2', 0.7)));
+    groundTexture(0.78, 6, 'Place canal');
+    front.push(ridge('Place canal near bank', 0.97, 0.014, mix(skyBg, '#679c49', 0.7), seed + 8));
   } else {
     // Land places: mountain / field / forest / desert / generic.
     const sunX = 0.14 + rnd(seed, 77) * 0.72;
@@ -731,19 +964,32 @@ function placeEnvironment(
       }
     } else if (kind === 'forest') {
       back.push(ridge('Place far treeline hill', 0.62, 0.035, far, seed));
-      for (let i = 0; i < 9; i++) {
-        const tx = 0.04 + i * 0.115 + rnd(seed, i) * 0.03;
+      for (let i = 0; i < 5; i++) {
+        const tx = 0.06 + i * 0.22 + rnd(seed, i) * 0.04;
         back.push(...d.pine(`Place far pine ${i}`, tx, 0.72, 0.2 + rnd(seed, i + 9) * 0.1, far, farLight));
       }
     } else if (kind === 'desert') {
       back.push(ridge('Place far dune ridge', 0.58, 0.05, far, seed));
       back.push(ridge('Place far dune ridge two', 0.7, 0.04, mix(far, mid, 0.5), seed + 5));
+    } else if (kind === 'generic') {
+      // A real place, varied by seed: rolling meadow, a path entering
+      // from one lower corner, distant hedge line. No abstract disc,
+      // ring or diagonal shape (owner: meaningless shapes are bad).
+      const horizon = 0.44 + rnd(seed, 31) * 0.14;
+      back.push(ridge('Place meadow far hedge', horizon, 0.03, mix(far, '#6d9a52', 0.5), seed));
+      back.push(ridge('Place meadow near rise', horizon + 0.16, 0.028, mix(far, '#7cab57', 0.55), seed + 2));
+      const pathX = Math.abs(seed) % 2 === 0 ? 0.24 : 0.76;
+      midP.push(d.poly('Place meadow path',
+        [[0.5, horizon + 0.14], [0.54, horizon + 0.14], [pathX + 0.1, 1.05], [pathX - 0.1, 1.05]],
+        mix(skyBg, '#d9c49a', 0.7)));
     } else {
       back.push(ridge('Place far hills', 0.46+rnd(seed,31)*0.14, 0.045, mix(far,'#4d8a5f',0.45), seed));
       back.push(ridge('Place far hills near', 0.62, 0.035, mix(far,'#3d7d4d',0.55), seed+2));
       if (kind === 'field') {
-        for (let i = 0; i < 3+Math.floor(rnd(seed,41)*5); i++) {
-          const tx = 0.06 + i * 0.18 + rnd(seed, i) * 0.04;
+        // Fewer, simpler trees (owner: complicated trees are bad):
+        // at most two, pushed to the edges so the subject owns centre.
+        for (let i = 0; i < 2; i++) {
+          const tx = (i === 0 ? 0.07 : 0.93) + rnd(seed, i) * 0.03;
           back.push(...d.roundTree(`Place far tree ${i}`, tx, 0.72,
             0.24 + rnd(seed, i + 7) * 0.09, mix(far, '#2f6b3d', 0.65), mix(far, '#5da86d', 0.65)));
         }
@@ -877,8 +1123,8 @@ function styleTreatment(paths: VectorPath[], style?: SceneStyle): VectorPath[] {
   return paths.map(p => {
     let q = { ...p };
     if (id === 'folk-earthy' || id === 'warm-home') {
-      q = { ...q, gradient: undefined, width: p.width ? Math.max(p.width, 3.2) : p.width,
-        stroke: p.stroke !== 'none' ? style.detail.ink : p.stroke };
+      q = { ...q, gradient: undefined, width: p.width ? Math.min(p.width, 2.2) : p.width,
+        stroke: p.stroke !== 'none' && parse(p.stroke) ? mix(p.stroke, style.detail.ink, 0.4) : p.stroke };
     } else if (id === 'editorial-modern' || id === 'minimal-question' || id === 'clinical-soft') {
       q = { ...q, width: p.width ? Math.min(p.width, 1.6) : p.width,
         fill: parse(p.fill) ? mix(p.fill, '#8a94a6', id==='minimal-question'?0.35:0.18) : p.fill };
@@ -892,7 +1138,7 @@ function styleTreatment(paths: VectorPath[], style?: SceneStyle): VectorPath[] {
       q = { ...q, fill: parse(p.fill) ? mix(p.fill, '#4d9161', 0.14) : p.fill };
     } else if (id === 'stark-warning') {
       q = { ...q, gradient: undefined, fill: parse(p.fill) ? mix(p.fill, '#7a6a52', 0.3) : p.fill,
-        width: p.width ? Math.max(p.width, 3) : p.width };
+        width: p.width ? Math.min(p.width, 2.2) : p.width };
     }
     return q;
   });
@@ -900,9 +1146,50 @@ function styleTreatment(paths: VectorPath[], style?: SceneStyle): VectorPath[] {
 /** Simpler stylized human (owner 2026-12-23: trying real human is the
  * problem, not wanted): drop facial/micro detail, keep silhouette,
  * clothing colour blocks and limb shapes that animate. */
-const HUMAN_MICRO = /\b(eye|eyebrow|nose|mouth|lip|ear|finger|toe|nostril|cheek|chin|jaw|necklace|earring|bangle|hair strand|hair detail|facial|beard detail|wrinkle|knuckle|nail)\b/i;
+const HUMAN_MICRO = /\b(eye|eyebrow|brow|nose|mouth|lip|ear|finger|hand|toe|nostril|cheek|chin|jaw|necklace|earring|bangle|hair strand|hair detail|facial|beard detail|wrinkle|knuckle|nail|facet|crease|fold|pleat|drape|sleeve|hem|button|cuff|collar|highlight|shine)\b/i;
+const HUMAN_NAME = /farmer|mother|father|woman|man|elder|child|grandmother|digger|witness|person|girl|boy|teacher|worker|vendor|carrier|villager|student|king|queen/i;
 function simplifyHuman(paths: VectorPath[]): VectorPath[] {
-  return paths.filter(p => !HUMAN_MICRO.test(p.name));
+  // Only human parts simplify; an object's facet/eye detail stays.
+  return paths.filter(p => !(HUMAN_NAME.test(p.name) && HUMAN_MICRO.test(p.name)));
+}
+
+
+/**
+ * Objects come/go layer by layer (owner 2026-12-23): the hero's
+ * objects are separate editable layers — ground, structure, props,
+ * people — entering in that order with staggered delays, instead of
+ * one flattened scene layer. A person's parts never split across
+ * layers (unified body); small heroes stay a single layer.
+ */
+function heroObjectLayers(heroLayer: Layer, heroPaths: VectorPath[], caption: string, split = false): Layer[] {
+  const capped = capPaths(heroPaths, 100);
+  const living = /\b(person|people|man|woman|girl|boy|child|farmer|worker|diver|character|carrier|vendor|teacher|mother|father|fish|whale|shark|dolphin|bird|goat|cow|horse|dog|cat|butterfly|jellyfish|snailfish|boat|ship|submersible|submarine|tree|plant)\b/i
+    .test(`${heroLayer.name} ${caption}`);
+  const baseDelay = Math.min(Math.max(heroLayer.delay, 0.16), 0.3);
+  const single: Layer = {
+    name: heroLayer.name, paths: capped,
+    animation: heroLayer.animation === 'bounce-in' ? 'zoom-in' : heroLayer.animation,
+    delay: baseDelay,
+    ...(heroLayer.loop === 'heartbeat' ? { loop: heroLayer.loop }
+      : living ? { loop: 'float' as const } : {}),
+  };
+  if (!split || capped.length < 18) return [single];
+  const groupOf = (name: string): number =>
+    HUMAN_NAME.test(name) ? 2
+    : /ground|bank|field|plot|bund|water|pond|canal|earth|floor|path|terrace|rice|tuft|grass|ripple|lotus/i.test(name) ? 0
+    : 1;
+  const groups: VectorPath[][] = [[], [], []];
+  capped.forEach(pth => groups[groupOf(pth.name)].push(pth));
+  const present = groups.map((g, i) => ({ g, i })).filter(r => r.g.length > 0);
+  if (present.length < 2) return [single];
+  const labels = ['ground', 'objects', 'people'];
+  return present.map(({ g, i }, order) => ({
+    name: `${heroLayer.name} ${labels[i]}`,
+    paths: g,
+    animation: (i === 0 ? 'fade' : 'slide-up') as Layer['animation'],
+    delay: Math.round((baseDelay + order * 0.09) * 100) / 100,
+    ...(i === 2 && living ? { loop: 'float' as const } : {}),
+  }));
 }
 
 export function cleanComposition(
@@ -1030,7 +1317,6 @@ export function cleanComposition(
     else if (BACK_LAYER.test(l.name)) backPaths.push(...l.paths);
     else if (BG_LAYER.test(l.name)) midPaths.push(...l.paths);
   }
-  void backgroundMode;
   if (captionHeroKey && captionSecondaryKey) {
     // The caption objects are the scene; an engine place from another
     // domain (library behind a box, office behind a satellite, street
@@ -1222,24 +1508,51 @@ export function cleanComposition(
   }
 
   // Correctly sized object with breathing room (owner verdict
-  // 2026-12-23: object too big, whole screen). Cap hero to ~62% of
-  // frame width / 68% height, centred, place visible around it.
+  // 2026-12-23: object too big, whole screen; then: floating
+  // rectangular platforms, cooking/well/canal in boxes). Ordinary
+  // heroes cap at ~62% width with place visible around them — full
+  // frame is NOT mandatory. Village environment scenes are the
+  // opposite case: their own ground must merge with the frame's
+  // ground, so they bleed to the side/bottom edges and never sit
+  // as a floating platform over a second, different ground.
+  const villageEnv = /paddy-field|paper-boats|mother-cooking|village-well|canal-field|village-pond/i
+    .test(heroLayer.name);
   {
     const hb0 = bboxOf(heroPaths);
     const fw0 = frame.x1 - frame.x0, fh0 = frame.y1 - frame.y0;
-    const villageEnv = /paddy-field|paper-boats|mother-cooking|village-well|canal-field|village-pond/i.test(heroLayer.name);
-    const capW = villageEnv ? 0.92 : 0.62, capH = villageEnv ? 0.84 : 0.68;
-    if (hb0 && ((hb0.x1 - hb0.x0) > fw0 * capW || (hb0.y1 - hb0.y0) > fh0 * capH)) {
-      const sc = Math.min(fw0 * capW / Math.max(1, hb0.x1 - hb0.x0),
-        fh0 * capH / Math.max(1, hb0.y1 - hb0.y0));
+    if (hb0 && villageEnv) {
+      const sc = Math.min(fw0 * 1.04 / Math.max(1, hb0.x1 - hb0.x0),
+        fh0 * 0.96 / Math.max(1, hb0.y1 - hb0.y0));
+      heroPaths = transform(heroPaths, sc, 0, 0, (hb0.x0 + hb0.x1) / 2, hb0.y1);
+      const hb1 = bboxOf(heroPaths);
+      if (hb1) {
+        heroPaths = transform(heroPaths, 1,
+          (frame.x0 + frame.x1) / 2 - (hb1.x0 + hb1.x1) / 2,
+          frame.y1 - hb1.y1, (hb1.x0 + hb1.x1) / 2, hb1.y1);
+      }
+    } else if (hb0 && ((hb0.x1 - hb0.x0) > fw0 * 0.62 || (hb0.y1 - hb0.y0) > fh0 * 0.68)) {
+      const sc = Math.min(fw0 * 0.62 / Math.max(1, hb0.x1 - hb0.x0),
+        fh0 * 0.68 / Math.max(1, hb0.y1 - hb0.y0));
       heroPaths = transform(heroPaths, sc, 0, 0, (hb0.x0 + hb0.x1) / 2, (hb0.y0 + hb0.y1) / 2);
     }
   }
-  if (/paddy-field|paper-boats|canal-field|village-pond/i.test(heroLayer.name)) {
-    const hb1 = bboxOf(heroPaths); const fw1 = frame.x1-frame.x0, fh1 = frame.y1-frame.y0;
-    if (hb1 && (hb1.x1-hb1.x0) < fw1*0.86) {
-      const sc = Math.min(1.6, fw1*0.88/Math.max(1,hb1.x1-hb1.x0), fh1*0.7/Math.max(1,hb1.y1-hb1.y0));
-      if (sc > 1.02) heroPaths = transform(heroPaths, sc, 0, 0, (hb1.x0+hb1.x1)/2, hb1.y1);
+  // Ground ordinary heroes on the place ground (never floating in a
+  // relation box), and vary composition scene to scene: hero sits
+  // left / centre / right by scene index instead of always centred.
+  // Flying/underwater/above subjects keep their physical staging.
+  if (!villageEnv && !captionHeroKey
+    && !['space', 'deepwater', 'water'].includes(placeKind)
+    && !(rel && ['depth', 'under', 'above', 'contains'].includes(rel.kind))
+    && !/bird|butterfly|airplane|rocket|satellite|planet|moon|sun|cloud|fish|whale/i.test(heroLayer.name)) {
+    const hb = bboxOf(heroPaths);
+    const fw = frame.x1 - frame.x0, fh = frame.y1 - frame.y0;
+    if (hb) {
+      const groundY = frame.y0 + fh * (placeKind === 'tech' || placeKind === 'science' ? 0.82 : 0.96);
+      const shiftX = ((sceneIndex % 3) - 1) * fw * 0.07;
+      const dx = Math.max(frame.x0 + fw * 0.04 - hb.x0,
+        Math.min(frame.x1 - fw * 0.04 - hb.x1, shiftX));
+      const dy = hb.y1 < groundY - fh * 0.04 ? groundY - hb.y1 : 0;
+      if (dx || dy) heroPaths = transform(heroPaths, 1, dx, dy, (hb.x0 + hb.x1) / 2, hb.y1);
     }
   }
   heroPaths = styleTreatment(simplifyHuman(enrich(heroPaths, bg, 1, style)), style);
@@ -1270,6 +1583,19 @@ export function cleanComposition(
       animation: 'zoom-in' as const, delay: 0.16,
     }] };
   }
+  // Script decides the form (owner 2026-12-23): illustration is not
+  // mandatory. When the director/script chooses a clean background,
+  // no place illustration is forced behind the objects — one clean
+  // field, objects arriving layer by layer on transparency.
+  if (backgroundMode === 'clean') {
+    return { background: bg, texts: comp.texts, layers: [
+      L('Clean background', [gradField(d, bg, 0.18, 0.06)], 'fade', 0),
+      ...(secondaryPaths
+        ? [{ name: 'Secondary object', paths: capPaths(secondaryPaths, 80),
+             animation: 'slide-up' as const, delay: 0.2, loop: 'float' as const }] : []),
+      ...heroObjectLayers(heroLayer, heroPaths, caption, true),
+    ] };
+  }
   const out: Layer[] = [
     L('Place background', capPaths(styleTreatment([
       ...place.back,
@@ -1277,6 +1603,9 @@ export function cleanComposition(
     ], style), 130), 'fade', 0),
     L('Midground context', capPaths([
       ...place.mid,
+      // Few backgrounds (owner 2026-12-23): foreground framing folds
+      // into this one midground instead of a third background layer.
+      ...place.front,
       ...(riverbank?[d.blob('Place river beside bank',[[0,.77],[.21,.76],[.35,.79],[.23,.87],[.08,.98],[-.04,1.04]],mix(bg,'#3b8395',.65))]:[]),
       ...(heroBox && placeKind !== 'deepwater' && placeKind !== 'space' ? groundShadow(d, frame, heroBox, bg) : []),
     ], 120), 'slide-up', 0.1),
@@ -1290,22 +1619,10 @@ export function cleanComposition(
     ...(supportFinal.length && !(riverbank&&!/\b(?:crop|wheat|rice|harvest|sunflowers?)\b/i.test(caption))
       ? [{ name: 'Support context', paths: capPaths(supportFinal, 60),
            animation: 'fade' as const, delay: 0.24, loop: 'sway' as const }] : []),
-    {
-      name: heroLayer.name, paths: capPaths(heroPaths, 100),
-      animation: heroLayer.animation === 'bounce-in' ? 'zoom-in' : heroLayer.animation,
-      delay: Math.min(Math.max(heroLayer.delay, 0.16), 0.3),
-      // Character/object life (owner 2026-12-23: no character animation):
-      // living/moving subjects breathe/drift individually (phase+speed are
-      // per-layer downstream); still objects stay still. Never generic
-      // bounce/pulse on everything.
-      ...(heroLayer.loop === 'heartbeat' ? { loop: heroLayer.loop }
-        : /\b(person|people|man|woman|girl|boy|child|farmer|worker|diver|character|carrier|vendor|teacher|mother|father|fish|whale|shark|dolphin|bird|goat|cow|horse|dog|cat|butterfly|jellyfish|snailfish|boat|ship|submersible|submarine|tree|plant)\b/i
-            .test(`${heroLayer.name} ${caption}`) ? { loop: 'float' as const } : {}),
-    },
+    ...heroObjectLayers(heroLayer, heroPaths, caption,
+      villageEnv || placeKind === 'tech' || placeKind === 'science'),
   ];
   void frontPaths;
-  const fg = capPaths([...place.front], 60);
-  if (fg.length) out.push(L('Foreground depth', fg, 'slide-up', 0.26));
   const relationPaths = [...art.front];
   if (intention) {
     relationPaths.push(...intention.paths.filter(p => /slash/i.test(p.name)));
