@@ -94,7 +94,7 @@ export function CaptionRenderer({
 
   // Responsive scale relative to a 640px desktop stage reference
   const scale = Math.max(0.42, Math.min(1.35, stageWidthPx / 640));
-  const computedFontPx = Math.max(10, Math.min(Math.round(30 * scale), Math.round(styleConfig.fontSize * 0.62 * scale)));
+  const computedFontPx = Math.max(10, Math.round(styleConfig.fontSize * 0.68 * scale));
   const strokePx =
     styleConfig.strokeWidthPx > 0
       ? Math.max(0.6, Number((styleConfig.strokeWidthPx * 0.65 * scale).toFixed(2)))
@@ -129,7 +129,7 @@ export function CaptionRenderer({
     >
       <div
         style={{
-          maxWidth: `${Math.max(48, Math.min(76, styleConfig.maxWidthPct))}%`,
+          maxWidth: `${Math.max(48, Math.min(96, styleConfig.maxWidthPct))}%`,
           backgroundColor: containerBg,
           backdropFilter:
             styleConfig.bgOpacity > 0.01 && styleConfig.bgBlurPx > 0
@@ -146,10 +146,10 @@ export function CaptionRenderer({
           fontFamily: getCaptionFontCss(styleConfig.fontFamily),
           fontSize: `${computedFontPx}px`,
           fontWeight: styleConfig.fontWeight,
-          letterSpacing: `${Math.min(0.01, styleConfig.letterSpacing)}em`, wordSpacing: 'normal', textAlign: 'center',
+          letterSpacing: `${styleConfig.letterSpacing}em`,
           lineHeight: styleConfig.lineHeight,
         }}
-        className={`inline-flex flex-wrap items-center gap-x-[0.28em] gap-y-[0.14em] transition-[background-color,border-radius] duration-150 ${justifyClass}`}
+        className={`inline-flex flex-wrap items-center gap-x-[0.38em] gap-y-[0.18em] transition-[background-color,border-radius] duration-150 ${justifyClass}`}
       >
         {styleConfig.showSpeakingDot && (
           <span
@@ -171,7 +171,7 @@ export function CaptionRenderer({
           const pillSpace=Boolean(styleConfig.activePillColor&&styleConfig.activePillColor!=='transparent');
           const showPill=isActive&&pillSpace;
           // Reserve the same space for every word: active emphasis never changes wrapping.
-          const pillPadX=Math.max(3,Math.round(5*scale)); const wordPadding=pillSpace?`${Math.max(1,Math.round(2*scale))}px ${pillPadX}px`:undefined;
+          const wordPadding=pillSpace?`${Math.max(1,Math.round(2*scale))}px ${Math.max(4,Math.round(7*scale))}px`:pose.reserveScale?`0 ${Math.max(2,Math.round(4*scale))}px`:undefined;
           const wordTransform=`translate3d(0,${pose.lift*scale}px,0) scale(${pose.scale})`;
           const wordShadow = buildTextShadow(
             styleConfig.shadowStyle,
@@ -188,7 +188,7 @@ export function CaptionRenderer({
               style={{
                 color: resolvedColor,
                 backgroundColor: showPill ? styleConfig.activePillColor : 'transparent',
-                padding: wordPadding, margin: pillSpace?`0 ${-pillPadX}px`:undefined,
+                padding: wordPadding,
                 visibility: pose.visible ? 'visible' : 'hidden',
                 maxWidth: '100%',
                 minWidth: 0,

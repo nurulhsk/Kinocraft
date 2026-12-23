@@ -1,5 +1,5 @@
 import {
-  parseLocalDirection, LOCAL_DIRECTOR_ENABLED_KEY, LOCAL_MODEL_ID, type LocalSceneDirection,
+  parseLocalDirection, LOCAL_DIRECTOR_ENABLED_KEY, LOCAL_MODEL_ID, modelWeightsCached, type LocalSceneDirection,
 } from './localDirector';
 
 /**
@@ -21,6 +21,7 @@ export async function setLocalDirectorEnabled(enabled: boolean): Promise<void> {
     else localStorage.removeItem(LOCAL_DIRECTOR_ENABLED_KEY);
   } catch { /* storage unavailable: stays off */ }
   if (!enabled) await removeLocalModelCache();
+  else { try { await navigator.storage?.persist?.(); } catch { /* best effort */ } }
 }
 
 /** Delete only local model model entries from Cache Storage. */
@@ -41,6 +42,19 @@ export async function removeLocalModelCache(): Promise<number> {
   return removed;
 }
 
+/** Is the model already downloaded in this browser? */
+export async function localModelCached(): Promise<boolean> {
+  try {
+    if (typeof caches === 'undefined') return false;
+    const urls: string[] = [];
+    for (const name of await caches.keys()) {
+      const cache = await caches.open(name);
+      for (const r of await cache.keys()) urls.push(r.url);
+    }
+    return modelWeightsCached(urls);
+  } catch { return false; }
+}
+
 export interface LocalDirectorRunResult {
   direction: LocalSceneDirection[] | null;
   /** Human-readable outcome for the PulseCut status line. */
@@ -58,7 +72,7 @@ export function runLocalDirector(
   onProgress: (message: string) => void,
   timeoutMs = 10 * 60 * 1000,
 ): Promise<LocalDirectorRunResult> {
-  return new Promise((resolve) => {
+  return localModelCached().then((cached) => new Promise<LocalDirectorRunResult>((resolve) => {
     let worker: Worker;
     try {
       worker = new Worker(new URL('./localDirector.worker.ts', import.meta.url), { type: 'module' });
@@ -99,6 +113,6 @@ export function runLocalDirector(
       direction: null,
       status: 'Local director worker failed; using rule-based direction.',
     });
-    worker.postMessage({ captions: [...captions] });
-  });
+    worker.postMessage({ captions: [...captions], cached });
+  }));
 }

@@ -1,6 +1,7 @@
 import { executePulsePlan } from '../utils/pulseExecution';
 import { localDirectorEnabled, runLocalDirector, setLocalDirectorEnabled } from '../utils/localDirectorClient';
 import { LOCAL_MODEL_NAME, LOCAL_MODEL_SIZE_MB } from '../utils/localDirector';
+import { BUILD_STAMP } from '../buildStamp';
 import {buildNarratedProcessScene,readProcessCues,type ProcessCue} from '../utils/editorialProcess';
 import { assertGeneratedScenes, readBoundedImage } from '../utils/pulseGenerationSafety';
 import { readPulsePreferences, enablePulsePreferences, resetPulsePreferences } from '../utils/pulsePreferences';
@@ -208,7 +209,7 @@ export function PulseCutModal({
   const [minPauseMs] = useState(240);
   const [beatSensitivity] = useState(0.65);
   const [visualStyle, setVisualStyle] = useState<VoiceoverVisualStyle>(
-    existingVoiceover?.visualStyle ?? 'documentary'
+    'documentary'
   );
   const [transcript, setTranscript] = useState(existingVoiceover?.transcript ?? '');
   const [subtitleCues, setSubtitleCues] = useState<SubtitleCue[]>(existingVoiceover?.subtitleCues ?? []);
@@ -655,7 +656,7 @@ export function PulseCutModal({
     if (!processScene && subtitleCues.length) {
       const spans = cueSceneSpans(subtitleCues, profile.durationSec);
       if(scenes.length!==spans.length)throw Error('Scene count does not match the subtitle timing. Existing timeline was not changed.');
-      scenes = scenes.map((scene, i) => ({...scene, duration: spans[i].durationSec, caption: spans[i].caption, captionWindow: spans[i].captionWindow, transition: 'cut'}));
+      scenes = scenes.map((scene, i) => ({...scene, duration: spans[i].durationSec, caption: spans[i].caption, captionWindow: spans[i].captionWindow}));
     }
     // Optional and bounded: no bulk library download, no third-party AI service.
     // The user explicitly opts in. Network errors never prevent offline direction.
@@ -1320,7 +1321,7 @@ export function PulseCutModal({
         </div>
         {/* Footer Action Bar */}
         <div className="kc-pulse-footer px-3 md:px-5 pt-2.5 border-t border-[#242A38] bg-[#10131A] flex flex-wrap items-center justify-between gap-2 shrink-0">
-          <span className="hidden sm:block text-xs text-[#9AA3B2]">Replaces timeline · voiceover stays synced</span>
+          <span className="hidden sm:block text-xs text-[#9AA3B2]">Replaces timeline · voiceover stays synced · Build {BUILD_STAMP}</span>
 
 
           <div className="flex w-full sm:w-auto sm:ml-auto items-center gap-2.5">
