@@ -102,20 +102,32 @@ export function formatTimecode(seconds: number): string {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}.${tenths}`;
 }
 
-function easeInCubic(t: number): number {
-  return t * t * t;
+/** Accelerating curve: gentle departure, speed builds toward the end. */
+function easeInQuart(t: number): number {
+  return t * t * t * t;
 }
 
-function easeOutCubic(t: number): number {
-  return 1 - Math.pow(1 - t, 3);
+/**
+ * easeOutExpo-style entrance: fast start, long gentle settle.
+ * Exponent 6 (not the classic 10) keeps the first frame from jumping while
+ * still front-loading motion; normalized so f(1) is exactly 1.
+ */
+function easeOutExpo(t: number): number {
+  if (t <= 0) return 0;
+  if (t >= 1) return 1;
+  return (1 - Math.pow(2, -6 * t)) / (1 - Math.pow(2, -6));
 }
 
-function easeInOutCubic(t: number): number {
-  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+function easeInOutQuint(t: number): number {
+  return t < 0.5 ? 16 * Math.pow(t, 5) : 1 - Math.pow(-2 * t + 2, 5) / 2;
 }
 
+/**
+ * Soft spring settle: easeOutBack with c1 = 1.2 peaks at ~5.3% overshoot
+ * (vs ~10% for the classic cartoon c1 = 1.70158) and lands exactly on 1.
+ */
 function easeOutBack(t: number): number {
-  const c1 = 1.70158;
+  const c1 = 1.2;
   const c3 = c1 + 1;
   return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
 }
@@ -146,7 +158,9 @@ function easeOutBounce(t: number): number {
 
 /**
  * Evaluates a named professional easing function at normalized progress t in [0, 1].
- * Note: 'elastic' and 'spring' intentionally overshoot 1.0 before settling to 1.0.
+ * 'ease-out' is an expo-style decelerate (monotonic, long settle); 'spring'
+ * overshoots by only ~5% before settling. 'elastic'/'bounce' keep their
+ * deliberately playful character for elements that explicitly choose them.
  */
 export function evaluateEasing(easing: MotionEasing, t: number): number {
   const clamped = Math.max(0, Math.min(1, t));
@@ -156,11 +170,11 @@ export function evaluateEasing(easing: MotionEasing, t: number): number {
     case 'linear':
       return clamped;
     case 'ease-in':
-      return easeInCubic(clamped);
+      return easeInQuart(clamped);
     case 'ease-out':
-      return easeOutCubic(clamped);
+      return easeOutExpo(clamped);
     case 'ease-in-out':
-      return easeInOutCubic(clamped);
+      return easeInOutQuint(clamped);
     case 'spring':
       return easeOutBack(clamped);
     case 'elastic':
@@ -233,9 +247,20 @@ export function computeElementAnimationState(
         opacity: 0,
         translateX: 0,
         translateY: 0,
-        scale: element.animation === 'pop' || element.animation === 'zoom-in' ? 0.78 : 1,
-        rotationDelta: element.animation === 'rotate-in' ? -18 : 0,
-        blurPx: element.animation === 'blur-in' ? 10 : 0,
+        scale:
+          element.animation === 'pop'
+            ? 0.86
+            : element.animation === 'zoom-in'
+            ? 0.78
+            : element.animation === 'rotate-in'
+            ? 0.88
+            : element.animation === 'bounce-in'
+            ? 0.92
+            : element.animation === 'blur-in'
+            ? 1.035
+            : 1,
+        rotationDelta: element.animation === 'rotate-in' ? -12 : 0,
+        blurPx: element.animation === 'blur-in' ? 6 : 0,
         visibleTextLength: element.animation === 'typewriter' ? 0 : undefined,
       };
     }
@@ -244,55 +269,57 @@ export function computeElementAnimationState(
     const eased = evaluateEasing(resolvedEasing, rawProgress);
     const hasOvershootOrBounce =
       resolvedEasing === 'elastic' || resolvedEasing === 'spring' || resolvedEasing === 'bounce';
+    // Overshoot/bounce curves cross 1 early, so opacity follows its own
+    // smooth expo fade instead of a capped linear ramp (which kinked at the cap).
     const alphaCurve = hasOvershootOrBounce
-      ? Math.min(1, rawProgress * 2.4)
+      ? easeOutExpo(rawProgress)
       : Math.max(0, Math.min(1, eased));
 
     switch (element.animation) {
       case 'fade':
         opacity = baseOpacity * alphaCurve;
         if (hasOvershootOrBounce) {
-          scale = 0.86 + 0.14 * eased;
+          scale = 0.94 + 0.06 * eased;
         }
         break;
       case 'slide-up':
         opacity = baseOpacity * alphaCurve;
-        translateY = (1 - eased) * 28;
+        translateY = (1 - eased) * 18;
         break;
       case 'slide-down':
         opacity = baseOpacity * alphaCurve;
-        translateY = -(1 - eased) * 28;
+        translateY = -(1 - eased) * 18;
         break;
       case 'slide-left':
         opacity = baseOpacity * alphaCurve;
-        translateX = (1 - eased) * 34;
+        translateX = (1 - eased) * 22;
         break;
       case 'slide-right':
         opacity = baseOpacity * alphaCurve;
-        translateX = -(1 - eased) * 34;
+        translateX = -(1 - eased) * 22;
         break;
       case 'pop':
-        opacity = baseOpacity * Math.min(1, rawProgress * 2.2);
-        scale = 0.68 + 0.32 * eased;
+        opacity = baseOpacity * alphaCurve;
+        scale = 0.86 + 0.14 * eased;
         break;
       case 'zoom-in':
         opacity = baseOpacity * alphaCurve;
-        scale = 0.5 + 0.5 * eased;
+        scale = 0.78 + 0.22 * eased;
         break;
       case 'rotate-in':
         opacity = baseOpacity * alphaCurve;
-        scale = 0.8 + 0.2 * eased;
-        rotationDelta = (1 - eased) * -22;
+        scale = 0.88 + 0.12 * eased;
+        rotationDelta = (1 - eased) * -12;
         break;
       case 'bounce-in':
-        opacity = baseOpacity * Math.min(1, rawProgress * 2.5);
-        translateY = -(1 - eased) * 36;
-        scale = 0.85 + 0.15 * eased;
+        opacity = baseOpacity * alphaCurve;
+        translateY = -(1 - eased) * 24;
+        scale = 0.92 + 0.08 * eased;
         break;
       case 'blur-in':
         opacity = baseOpacity * alphaCurve;
-        blurPx = Math.max(0, (1 - Math.min(1, eased)) * 10);
-        scale = 1.06 - 0.06 * eased;
+        blurPx = Math.max(0, (1 - Math.min(1, eased)) * 6);
+        scale = 1.035 - 0.035 * eased;
         break;
       case 'typewriter': {
         const len = element.text?.length ?? 0;
@@ -342,23 +369,25 @@ export function computeElementAnimationState(
   const exitWindow = 0.45;
   if (exit !== 'none' && sceneDuration > 0.8 && sceneLocalTime > sceneDuration - exitWindow) {
     const exitProg = Math.min(1, Math.max(0, (sceneLocalTime - (sceneDuration - exitWindow)) / exitWindow));
-    const exitEase = evaluateEasing(resolvedEasing, exitProg);
-    const exitFade = Math.max(0, Math.min(1, easeOutCubic(exitProg)));
+    // Exits accelerate away (ease-in) rather than replaying the entrance
+    // decelerate: movement starts gently and gathers speed as it leaves.
+    const exitEase = Math.pow(exitProg, 2.2);
+    const exitFade = Math.pow(exitProg, 1.7);
     switch (exit) {
       case 'fade-out':
         opacity *= 1 - exitFade;
         break;
       case 'slide-down-out':
         opacity *= 1 - exitFade;
-        translateY += exitEase * 28;
+        translateY += exitEase * 20;
         break;
       case 'zoom-out':
         opacity *= 1 - exitFade;
-        scale *= Math.max(0.1, 1 - exitEase * 0.35);
+        scale *= Math.max(0.1, 1 - exitEase * 0.18);
         break;
       case 'slide-right-out':
         opacity *= 1 - exitFade;
-        translateX += exitEase * 36;
+        translateX += exitEase * 24;
         break;
     }
   }

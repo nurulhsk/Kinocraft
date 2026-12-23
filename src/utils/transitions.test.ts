@@ -150,3 +150,34 @@ test('computeBridgeTransitionFrames produces distinct outgoing and incoming fram
 });
 
 test('malformed transition keys and progress are safe',()=>{for(const value of ['constructor','__proto__','toString']){assert.equal(normalizeTransitionType(value as Parameters<typeof normalizeTransitionType>[0]),'dissolve');}assert.deepEqual(computeBridgeTransitionFrames('dissolve',NaN),computeBridgeTransitionFrames('dissolve',0));});
+
+test('spatial bridges ease in/out on a quint curve with no linear segment', () => {
+  const travel = (transition: 'slide' | 'slide-up' | 'wipe', p: number) => {
+    const { incoming } = computeBridgeTransitionFrames(transition, p);
+    if (transition === 'wipe') return 100 - incoming.clipInsetRightPct;
+    return 100 - Math.abs(transition === 'slide' ? incoming.translateXPct : incoming.translateYPct);
+  };
+  for (const transition of ['slide', 'slide-up', 'wipe'] as const) {
+    assert.equal(travel(transition, 0), 0);
+    assert.equal(travel(transition, 1), 100);
+    // Quint: barely moving at the ends, halfway at the midpoint (not linear).
+    assert.ok(travel(transition, 0.25) < 3, `${transition} should ease in gently`);
+    assert.ok(Math.abs(travel(transition, 0.5) - 50) < 0.01);
+    assert.ok(travel(transition, 0.75) > 97, `${transition} should settle gently`);
+    const frames = 30; // 0.5s bridge at 60fps
+    let prev = 0;
+    let prevStep: number | null = null;
+    for (let f = 1; f <= frames; f++) {
+      const value = travel(transition, f / frames);
+      const step = value - prev;
+      assert.ok(value >= prev, `${transition} travel must be monotonic`);
+      assert.ok(step < 16, `${transition} per-frame step ${step}% too large`);
+      if (prevStep !== null) {
+        assert.ok(Math.abs(step - prevStep) < 4, `${transition} velocity must change gradually`);
+      }
+      if (f === 1 || f === frames) assert.ok(step < 1, `${transition} must start/end gently`);
+      prev = value;
+      prevStep = step;
+    }
+  }
+});

@@ -504,3 +504,97 @@ test('dark ground: accent-tinted stripes, corner accent is a ring not a disc', (
   assert.equal(ring.fill, 'none');
   assert.ok((ring.appearance?.opacity ?? 1) <= 0.5);
 });
+
+// ---------------------------------------------------------------------
+// Quality round (Alisha verdict 2026-12-23: smoothness/quality not
+// good): fine counting slices, narration-timed builds, whisper
+// pattern, card shadow/border, coherent entrance direction.
+// ---------------------------------------------------------------------
+
+test('counting value rolls in many fine monotonic slices to the exact literal', () => {
+  const result = proofBuild(4); // chart, counting to 87%
+  const slices = result.elements.filter(e => e.label === 'Evidence / counting value');
+  assert.ok(slices.length > 10, `only ${slices.length} counting slices`);
+  const values = slices.map(e => Number((e.text ?? '').replace(/[^0-9.]/g, '')));
+  for (let i = 1; i < values.length; i += 1) {
+    assert.ok(values[i] >= values[i - 1], `value drops at slice ${i}`);
+    const gap = slices[i].clipWindow!.start - slices[i - 1].clipWindow!.start;
+    assert.ok(gap > 0 && gap <= 0.09, `slice gap ${gap}s is jerky`);
+  }
+  assert.equal(slices[slices.length - 1].text, '87%');
+  assert.equal(slices[slices.length - 1].clipWindow!.end, 3);
+  // Ease-out: early slices cover more ground than late ones.
+  assert.ok(values[2] - values[0] > values[values.length - 1] - values[values.length - 3]);
+});
+
+test('build delays follow word position in the caption, in order', () => {
+  const result = proofBuild(2); // "It can write, code, reason, plan, and search…"
+  const cards = result.elements.filter(e => e.label === 'MotionForge / list build card');
+  const delays = cards.map(e => e.delay);
+  for (let i = 1; i < delays.length; i += 1) assert.ok(delays[i] > delays[i - 1]);
+  // "search" is spoken well after "write" — its card must land later,
+  // not on an even spread tick.
+  assert.ok(delays[delays.length - 1] - delays[0] > 0.5,
+    `delays ${delays} do not track narration`);
+  assert.ok(delays[delays.length - 1] <= 3 * 0.7 + 0.1);
+  const pricing = proofBuild(5);
+  const priceCards = pricing.elements.filter(e => e.label === 'Scene Template / pricing card');
+  const priceDelays = priceCards.map(e => e.delay);
+  for (let i = 1; i < priceDelays.length; i += 1) {
+    assert.ok(priceDelays[i] > priceDelays[i - 1], `pricing delays ${priceDelays}`);
+  }
+});
+
+test('pattern ground is whisper-low opacity in every variant', () => {
+  for (const index of [0, 1, 2]) {
+    const result = typographicElements(PROOF_SCRIPT[index], index, 'p', 0, '9:16', {
+      captions: PROOF_SCRIPT, index, duration: 3,
+    });
+    const pattern = result.elements.find(e => e.label === 'Vector Forge / pattern ground');
+    assert.ok(pattern?.vectorGraphic);
+    for (const path of pattern.vectorGraphic.paths) {
+      assert.ok((path.appearance?.opacity ?? 1) <= 0.16,
+        `variant ${index} pattern opacity ${path.appearance?.opacity}`);
+    }
+  }
+});
+
+test('cards carry a soft shadow and border under the fill', () => {
+  const result = proofBuild(5);
+  const cards = result.elements.filter(e => e.label === 'Scene Template / pricing card');
+  assert.equal(cards.length, 3);
+  for (const card of cards) {
+    const names = card.vectorGraphic!.paths.map(p => p.name);
+    assert.deepEqual(names, ['Pricing card shadow', 'Pricing card border', 'Pricing card']);
+    assert.ok((card.vectorGraphic!.paths[0].appearance?.opacity ?? 1) <= 0.35);
+  }
+  const list = proofBuild(2);
+  const listCard = list.elements.find(e => e.label === 'MotionForge / list build card');
+  assert.ok(listCard?.vectorGraphic?.paths.some(p => p.name === 'List card shadow'));
+  assert.ok(listCard?.vectorGraphic?.paths.some(p => p.name === 'List card border'));
+});
+
+test('one coherent entrance direction per template, ease-out settle', () => {
+  const list = proofBuild(2);
+  const cards = list.elements.filter(e => e.label === 'MotionForge / list build card');
+  assert.ok(cards.every(e => e.animation === 'slide-up'));
+  assert.ok(cards.every(e => e.easing === 'ease-out'));
+  assert.ok(cards.every(e => (e.animDuration ?? 0) >= 0.65 && (e.animDuration ?? 9) <= 0.8));
+  const pricing = proofBuild(5);
+  const priceCards = pricing.elements.filter(e => e.label === 'Scene Template / pricing card');
+  assert.ok(priceCards.every(e => e.animation === 'slide-up' && e.easing === 'ease-out'));
+  const split = proofBuild(3);
+  const sides = split.elements.filter(e => e.label === 'Evidence / comparison side');
+  assert.deepEqual(sides.map(e => e.animation), ['slide-left', 'slide-right']);
+});
+
+test('pricing period sits on the price baseline, not floating right', () => {
+  const result = proofBuild(5); // stacked cards, "$8 a month"
+  const amount = result.elements.find(e => e.label === 'Evidence / pricing value');
+  const period = result.elements.find(e => e.label === 'Evidence / pricing period');
+  assert.ok(amount && period);
+  assert.ok(period.x > amount.x && period.x < amount.x + 25,
+    `period x=${period.x} vs amount x=${amount.x}`);
+  assert.ok(period.y > amount.y && period.y < amount.y + 4,
+    `period y=${period.y} vs amount y=${amount.y}`);
+});

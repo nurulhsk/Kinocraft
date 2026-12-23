@@ -241,8 +241,15 @@ function easeInOutCubic(t: number): number {
   return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 }
 
-function easeOutQuart(t: number): number {
-  return 1 - Math.pow(1 - t, 4);
+function easeInOutQuint(t: number): number {
+  return t < 0.5 ? 16 * Math.pow(t, 5) : 1 - Math.pow(-2 * t + 2, 5) / 2;
+}
+
+/** Expo-style decelerate (normalized, exact endpoints) for the zoom handoff. */
+function easeOutExpo(t: number): number {
+  if (t <= 0) return 0;
+  if (t >= 1) return 1;
+  return (1 - Math.pow(2, -6 * t)) / (1 - Math.pow(2, -6));
 }
 
 /**
@@ -255,8 +262,13 @@ export function computeBridgeTransitionFrames(
 ): BridgeTransitionFrames {
   const canonical = normalizeTransitionType(transition);
   const p = Number.isFinite(rawProgress)?Math.max(0,Math.min(1,rawProgress)):0;
+  // Spatial bridges (slide / push-up / wipe) travel on easeInOutQuint so the
+  // frame eases in, moves through the middle, and settles with no linear
+  // segment or velocity kink at either end. Blends keep the gentler cubic so
+  // opacity does not bunch up in the middle of the dissolve.
   const smooth = easeInOutCubic(p);
-  const crisp = easeOutQuart(p);
+  const spatial = easeInOutQuint(p);
+  const crisp = easeOutExpo(p);
 
   const neutralIncoming: TransitionLayerFrame = {
     opacity: 1,
@@ -296,13 +308,13 @@ export function computeBridgeTransitionFrames(
       return {
         outgoing: {
           ...hiddenOutgoing,
-          opacity: 1 - smooth * 0.25,
-          translateXPct: -smooth * 100,
+          opacity: 1 - spatial * 0.25,
+          translateXPct: -spatial * 100,
         },
         incoming: {
           ...neutralIncoming,
           opacity: 1,
-          translateXPct: (1 - smooth) * 100,
+          translateXPct: (1 - spatial) * 100,
         },
         blackOverlayOpacity: 0,
       };
@@ -311,13 +323,13 @@ export function computeBridgeTransitionFrames(
       return {
         outgoing: {
           ...hiddenOutgoing,
-          opacity: 1 - smooth * 0.25,
-          translateYPct: -smooth * 100,
+          opacity: 1 - spatial * 0.25,
+          translateYPct: -spatial * 100,
         },
         incoming: {
           ...neutralIncoming,
           opacity: 1,
-          translateYPct: (1 - smooth) * 100,
+          translateYPct: (1 - spatial) * 100,
         },
         blackOverlayOpacity: 0,
       };
@@ -327,12 +339,12 @@ export function computeBridgeTransitionFrames(
         outgoing: {
           ...hiddenOutgoing,
           opacity: 1 - smooth,
-          scale: 1 + smooth * 0.16,
+          scale: 1 + smooth * 0.14,
         },
         incoming: {
           ...neutralIncoming,
           opacity: crisp,
-          scale: 0.84 + 0.16 * crisp,
+          scale: 0.88 + 0.12 * crisp,
         },
         blackOverlayOpacity: 0,
       };
@@ -346,7 +358,7 @@ export function computeBridgeTransitionFrames(
         incoming: {
           ...neutralIncoming,
           opacity: 1,
-          clipInsetRightPct: (1 - smooth) * 100,
+          clipInsetRightPct: (1 - spatial) * 100,
         },
         blackOverlayOpacity: 0,
       };
@@ -356,14 +368,14 @@ export function computeBridgeTransitionFrames(
         outgoing: {
           ...hiddenOutgoing,
           opacity: 1 - smooth,
-          blurPx: smooth * 14,
-          scale: 1 + smooth * 0.04,
+          blurPx: smooth * 12,
+          scale: 1 + smooth * 0.025,
         },
         incoming: {
           ...neutralIncoming,
           opacity: smooth,
-          blurPx: (1 - smooth) * 14,
-          scale: 1.04 - smooth * 0.04,
+          blurPx: (1 - smooth) * 12,
+          scale: 1.025 - smooth * 0.025,
         },
         blackOverlayOpacity: 0,
       };
@@ -373,7 +385,7 @@ export function computeBridgeTransitionFrames(
       const firstHalf = p < 0.5;
       const outOpacity = firstHalf ? 1 - easeInOutCubic(p * 2) : 0;
       const inOpacity = firstHalf ? 0 : easeInOutCubic((p - 0.5) * 2);
-      const peakBlack = 1 - Math.abs(p * 2 - 1);
+      const peakBlack = easeInOutCubic(1 - Math.abs(p * 2 - 1));
       return {
         outgoing: { ...hiddenOutgoing, opacity: outOpacity },
         incoming: { ...neutralIncoming, opacity: inOpacity },

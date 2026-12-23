@@ -666,20 +666,20 @@ function layoutFor(theme: Theme, variant: number): Layout {
     // at low opacity over the dark ground turned brown and muddy.
     return {
       bg: theme.bgDark, ink: '#ffffff', muted: '#d9d9e4', paper: '#ffffff',
-      cardInk: theme.ink, pattern: theme.accent, patternOpacity: 0.34,
+      cardInk: theme.ink, pattern: theme.accent, patternOpacity: 0.13,
       block: theme.accent, badgeBg: theme.accent, badgeInk: '#ffffff',
     };
   }
   if (variant === 2) {
     return {
       bg: theme.accent, ink: '#ffffff', muted: '#ffffff', paper: '#ffffff',
-      cardInk: theme.ink, pattern: '#ffffff', patternOpacity: 0.18,
+      cardInk: theme.ink, pattern: '#ffffff', patternOpacity: 0.07,
       block: theme.bgDark, badgeBg: '#ffffff', badgeInk: theme.accent,
     };
   }
   return {
     bg: theme.bgLight, ink: theme.ink, muted: theme.muted, paper: '#ffffff',
-    cardInk: theme.ink, pattern: theme.accent, patternOpacity: 0.16,
+    cardInk: theme.ink, pattern: theme.accent, patternOpacity: 0.07,
     block: theme.accent, badgeBg: theme.accent, badgeInk: '#ffffff',
   };
 }
@@ -733,7 +733,7 @@ interface BuilderOptions {
 type Anim = CanvasElement['animation'];
 
 function createBuilder(opts: BuilderOptions) {
-  const { theme, aspectRatio, duration, sceneIndex } = opts;
+  const { theme, aspectRatio, duration } = opts;
   const layout = layoutFor(theme, opts.variant);
   const portrait = aspectRatio === '9:16' || aspectRatio === '4:5';
   const landscape = aspectRatio === '16:9';
@@ -853,9 +853,9 @@ function createBuilder(opts: BuilderOptions) {
     h: number, fontSize: number, color: string, delay = 0.15,
     animation: Anim = 'slide-up') => {
     text(label, 'heading', value, x, y, w, h, fontSize, color, {
-      delay, animation, easing: 'spring', animDuration: 0.55,
+      delay, animation, easing: 'ease-out', animDuration: 0.72,
       typeMotion: {
-        effect: 'rise', split: 'word', duration: 0.55, stagger: 0.07,
+        effect: 'rise', split: 'word', duration: 0.72, stagger: 0.06,
         distance: 42, reverse: false, accent: theme.accent2, startValue: 0,
       },
     });
@@ -866,7 +866,7 @@ function createBuilder(opts: BuilderOptions) {
     push({
       type: 'vector-icon', label: 'Vector Forge / icon', x, y, width: w,
       height: Math.round(w * ar * 10) / 10, lucideIconName: name, color,
-      badgeStyle, delay, animation, easing: 'spring', animDuration: 0.5,
+      badgeStyle, delay, animation, easing: 'spring', animDuration: 0.62,
       fontSize: 32,
     });
   };
@@ -919,11 +919,57 @@ function createBuilder(opts: BuilderOptions) {
     return Array.from({ length: count }, (_, i) =>
       Math.round((start + ((end - start) * i) / (count - 1)) * 100) / 100);
   };
-  const buildAnim = (i: number): Anim =>
-    (['slide-left', 'slide-right', 'slide-up', 'pop'] as Anim[])[(i + sceneIndex) % 4];
-  const headlineSize = (value: string, cap = 140) => {
-    const base = value.length <= 14 ? 132 : value.length <= 24 ? 112
-      : value.length <= 36 ? 96 : 90;
+  /** Narration-synced build delays: an item whose words sit late in the
+   * caption builds late, proportional to its word position, inside the
+   * same build window spread() uses (done by ~70% of the scene so the
+   * last build is readable before the caption ends). Items not found
+   * in the caption (pulled from another scene) fall back to spread(). */
+  const wordDelays = (texts: readonly string[], caption: string,
+    start = 0.35): number[] => {
+    const fallback = spread(texts.length, start);
+    const words = caption.toLowerCase().split(/[^a-z0-9$%]+/).filter(Boolean)
+      .map(w => w.replace(/%+$/, ''));
+    if (words.length < 2) return fallback;
+    const end = Math.max(start + 0.2, duration * 0.66);
+    let searchFrom = 0;
+    const delays = texts.map((value, i) => {
+      const tokens = value.toLowerCase().split(/[^a-z0-9$%]+/).filter(Boolean)
+        .map(t => t.replace(/%+$/, ''));
+      // First significant token; skip articles that occur everywhere.
+      const token = tokens.find(t => !['the', 'a', 'an', 'it'].includes(t)) ?? tokens[0];
+      if (!token) return fallback[i];
+      let at = words.indexOf(token, searchFrom);
+      if (at < 0) at = words.indexOf(token);
+      if (at < 0) return fallback[i];
+      searchFrom = at + 1;
+      const fraction = at / (words.length - 1);
+      return Math.round((start + fraction * (end - start)) * 100) / 100;
+    });
+    // Builds land in reading order even when positions bunch up.
+    for (let i = 1; i < delays.length; i += 1) {
+      delays[i] = Math.max(delays[i], Math.round((delays[i - 1] + 0.09) * 100) / 100);
+    }
+    return delays;
+  };
+  /** One coherent entrance direction per template — list/pricing/chart
+   * rise, split sides come from their own side, grids pop. The old
+   * per-index rotation mixed directions inside one build. */
+  const buildAnim = (template: TypographicTemplate, i = 0): Anim => {
+    switch (template) {
+      case 'split-comparison':
+      case 'not-equal':
+        return i === 0 ? 'slide-left' : 'slide-right';
+      case 'icon-grid':
+      case 'number-badge':
+      case 'cta-comment':
+        return 'pop';
+      default:
+        return 'slide-up';
+    }
+  };
+  const headlineSize = (value: string, cap = 156) => {
+    const base = value.length <= 14 ? 152 : value.length <= 24 ? 130
+      : value.length <= 36 ? 110 : 98;
     return Math.min(cap, landscape ? Math.round(base * 0.84) : base);
   };
   /** Largest headline size (up to cap) whose wrapped lines actually fit
@@ -953,11 +999,13 @@ function createBuilder(opts: BuilderOptions) {
     }
     return size;
   };
-  /** Counting value: sequential clipWindow slices up to the literal figure. */
+  /** Counting value: fine clipWindow slices (~60ms apart, capped) with
+   * an easeOutExpo fraction curve, so the figure rolls smoothly and
+   * settles on the exact literal instead of jumping in five steps. */
   const countingText = (label: string, stat: LiteralStat, x: number, y: number,
     w: number, h: number, fontSize: number, color: string, startAt = 0.35) => {
-    const fractions = [0, 0.35, 0.62, 0.85, 1];
-    const step = Math.max(0.09, Math.min(0.32, (duration - startAt - 0.25) / fractions.length));
+    const window = Math.max(0.45, Math.min(1.8, duration - startAt - 0.05));
+    const count = Math.max(10, Math.min(32, Math.round(window / 0.06) + 1));
     const format = (value: number) => {
       const fixed = value.toFixed(stat.decimals);
       const grouped = stat.raw.includes(',')
@@ -967,19 +1015,37 @@ function createBuilder(opts: BuilderOptions) {
         : fixed;
       return `${stat.prefix}${grouped}${stat.suffix}`;
     };
-    fractions.forEach((fraction, i) => {
-      const start = Math.round((startAt + i * step) * 100) / 100;
-      const end = i === fractions.length - 1
+    for (let i = 0; i < count; i += 1) {
+      const t = count === 1 ? 1 : i / (count - 1);
+      const fraction = i === count - 1 ? 1 : 1 - Math.pow(2, -7 * t);
+      const start = Math.round((startAt + t * window) * 1000) / 1000;
+      const end = i === count - 1
         ? duration
-        : Math.round((startAt + (i + 1) * step) * 100) / 100;
-      const sliceText = i === fractions.length - 1 ? stat.raw : format(stat.value * fraction);
+        : Math.round((startAt + ((i + 1) / (count - 1)) * window) * 1000) / 1000;
+      const sliceText = i === count - 1 ? stat.raw : format(stat.value * fraction);
       const sliceWidth = textWidthPct(sliceText, fontSize);
       text(label, 'heading', sliceText,
         x + Math.max(0, (w - sliceWidth) / 2), y, sliceWidth + 6, h, fontSize, color, {
           delay: 0, animation: 'none', animDuration: 0.45,
           clipWindow: { start, end }, accentValue: stat.raw,
         });
-    });
+    }
+  };
+
+  /** Card with soft shadow + subtle border under the fill, so cards sit
+   * on the ground instead of floating flat. Shadow first (offset,
+   * low opacity), then a slightly larger border plate, then the card. */
+  const cardPaths = (name: string, x: number, y: number, w: number, h: number,
+    radius: number, fill: string): VectorPath[] => {
+    const dy = portrait ? 0.9 : 1.6;
+    return [
+      rectPath(`${name} shadow`, x + 0.6, y + dy, w, h, radius, '#000000',
+        layout.bg === theme.bgDark ? 0.32 : 0.13),
+      rectPath(`${name} border`, x - 0.35, y - (portrait ? 0.35 : 0.6),
+        w + 0.7, h + (portrait ? 0.7 : 1.2), radius + 0.4,
+        layout.bg === theme.accent ? '#ffffff' : theme.accent, 0.28),
+      rectPath(name, x, y, w, h, radius, fill),
+    ];
   };
 
   // ---- ground: Scene Template colour block + Vector Forge pattern ----
@@ -990,28 +1056,31 @@ function createBuilder(opts: BuilderOptions) {
     // Corner accent is a subtle ring, not a filled disc: a big solid
     // orange circle in the corner dominated every scene it appeared in.
     if (opts.variant === 0) {
-      blockPaths.push(arcPath('Colour block ring', 99, 1, 13, 0, 360, theme.accent2, 7, 0.45));
-      blockPaths.push(rectPath('Colour block band', 0, safeBottom + 2, 100, 24, 0, layout.block, 0.9));
+      blockPaths.push(arcPath('Colour block ring', 99, 1, 13, 0, 360, theme.accent2, 5, 0.3));
+      blockPaths.push(rectPath('Colour block band', 0, safeBottom + 2, 100, 24, 0, layout.block, 0.88));
     } else if (opts.variant === 1) {
+      // Slim, softened corner wedge — the old full diagonal slab was harsh.
       blockPaths.push(polyPath('Colour block diagonal',
-        [[58, 0], [100, 0], [100, 30], [78, 30]], layout.block, 0.85));
-      blockPaths.push(arcPath('Colour block ring', 0, safeBottom, 11, 0, 360, theme.accent2, 7, 0.4));
+        [[76, 0], [100, 0], [100, 15], [88, 15]], layout.block, 0.5));
+      blockPaths.push(arcPath('Colour block ring', 0, safeBottom, 11, 0, 360, theme.accent2, 5, 0.28));
     } else {
-      blockPaths.push(rectPath('Colour block band', 0, 0, 100, portrait ? 13 : 18, 0, layout.block, 0.95));
-      blockPaths.push(arcPath('Colour block ring', 100, safeBottom - 2, 11, 0, 360, theme.accent2, 7, 0.5));
+      blockPaths.push(rectPath('Colour block band', 0, 0, 100, portrait ? 13 : 18, 0, layout.block, 0.92));
+      blockPaths.push(arcPath('Colour block ring', 100, safeBottom - 2, 11, 0, 360, theme.accent2, 5, 0.32));
     }
     graphic('Scene Template / colour-block ground', blockPaths, { delay: 0 });
 
     const patternPaths: VectorPath[] = [];
-    const zone = opts.variant === 0 ? { x: 52, y: 0, w: 48, h: 34 }
-      : opts.variant === 1 ? { x: 0, y: 44, w: 44, h: 34 }
-      : { x: 0, y: 16, w: 52, h: 30 };
+    // Pattern lives in a corner clear of the badge/headline/text zone,
+    // at whisper opacity — texture at the edge, never noise behind type.
+    const zone = opts.variant === 0 ? { x: 68, y: 0, w: 32, h: 17 }
+      : opts.variant === 1 ? { x: 0, y: safeBottom - 15, w: 26, h: 14 }
+      : { x: 72, y: safeBottom - 19, w: 28, h: 17 };
     if (opts.pattern === 'diagonal-stripes') {
-      for (let i = 0; i < 12; i += 1) {
-        const sx = zone.x + i * (zone.w / 9);
+      for (let i = 0; i < 9; i += 1) {
+        const sx = zone.x + i * (zone.w / 8);
         patternPaths.push(linePath('Diagonal stripe',
           [[sx, zone.y + zone.h], [sx + zone.h * ar * 0.7, zone.y]],
-          layout.pattern, 6, layout.patternOpacity));
+          layout.pattern, 3.5, layout.patternOpacity));
       }
     } else if (opts.pattern === 'dots') {
       const cols = 6; const rows = 5;
@@ -1020,19 +1089,19 @@ function createBuilder(opts: BuilderOptions) {
           patternPaths.push(circlePath('Pattern dot',
             zone.x + 4 + c * ((zone.w - 8) / (cols - 1)),
             zone.y + 4 + r * ((zone.h - 8) / (rows - 1)),
-            1.15, layout.pattern, Math.min(0.5, layout.patternOpacity + 0.14)));
+            1.0, layout.pattern, Math.min(0.16, layout.patternOpacity + 0.03)));
         }
       }
     } else {
       for (let i = 0; i <= 6; i += 1) {
         const gx = zone.x + (zone.w * i) / 6;
         patternPaths.push(linePath('Grid vertical', [[gx, zone.y], [gx, zone.y + zone.h]],
-          layout.pattern, 3, layout.patternOpacity));
+          layout.pattern, 2, layout.patternOpacity));
       }
       for (let i = 0; i <= 5; i += 1) {
         const gy = zone.y + (zone.h * i) / 5;
         patternPaths.push(linePath('Grid horizontal', [[zone.x, gy], [zone.x + zone.w, gy]],
-          layout.pattern, 3, layout.patternOpacity));
+          layout.pattern, 2, layout.patternOpacity));
       }
     }
     graphic('Vector Forge / pattern ground', patternPaths,
@@ -1062,7 +1131,8 @@ function createBuilder(opts: BuilderOptions) {
     opts, theme, layout, portrait, landscape, ar, margin, safeBottom,
     elements, ground, header, badge, headline, text, icon, graphic,
     rectPath, circlePath, polyPath, linePath, arcPath,
-    spread, buildAnim, headlineSize, fitHeadlineSize, countingText, textWidthPct,
+    spread, wordDelays, buildAnim, headlineSize, fitHeadlineSize, countingText,
+    textWidthPct, cardPaths, lineHeightPct, wrappedLineCount,
   };
 }
 
@@ -1086,28 +1156,35 @@ function buildHeadline(b: Builder, caption: string) {
   b.badge(badgeTextFor(b, caption), margin, portrait ? 7 : 6, 0.1, {
     label: news ? 'Documentary Studio / subject badge' : 'Vector Forge / pill badge shape',
   });
-  const size = b.headlineSize(phrase);
-  const headY = portrait ? 17 : 20;
+  // Type fills the frame: fitted as large as the box allows, and the
+  // rule/subline/icon stack follows the headline's actual line count
+  // into the lower third instead of leaving the bottom half dead.
+  const headW = 100 - margin * 2;
+  const headY = portrait ? 16 : 19;
+  const headH = portrait ? 33 : 36;
+  const size = b.fitHeadlineSize(phrase.toUpperCase(), headW, headH, portrait ? 156 : 132);
   b.headline('Type Motion / headline', phrase.toUpperCase(), margin, headY,
-    100 - margin * 2, portrait ? 26 : 30, size, layout.ink, 0.22);
-  const ruleY = headY + (portrait ? 27 : 31);
+    headW, headH, size, layout.ink, 0.22);
+  const headLines = b.wrappedLineCount(phrase.toUpperCase(), size, headW);
+  const ruleY = Math.min(portrait ? 56 : 60,
+    headY + headLines * b.lineHeightPct(size) + 3.5);
   b.graphic('Scene Template / accent rule',
-    [b.rectPath('Accent rule', margin, ruleY, 26, portrait ? 1.6 : 2.4, 50, theme.accent2)],
-    { delay: 0.5, animation: 'slide-left', easing: 'ease-out', animDuration: 0.5 });
+    [b.rectPath('Accent rule', margin, ruleY, 34, portrait ? 1.6 : 2.4, 50, theme.accent2)],
+    { delay: 0.55, animation: 'slide-left', easing: 'ease-out', animDuration: 0.7 });
   if (rest) {
     b.text('Type Motion / subline', 'body', titleCase(truncateWords(rest, 14)),
-      margin, ruleY + 4, portrait ? 58 : 58, portrait ? 14 : 18,
-      portrait ? 42 : 36, layout.muted,
-      { delay: 0.62, animation: 'slide-up', easing: 'ease-out', animDuration: 0.5 });
+      margin, ruleY + 3.5, portrait ? 56 : 58, portrait ? 13 : 16,
+      portrait ? 44 : 38, layout.muted,
+      { delay: 0.68, animation: 'slide-up', easing: 'ease-out', animDuration: 0.7 });
   }
-  // Icon tile: Vector Forge icon on a Scene Template disc.
-  const cx = portrait ? 80 : 84;
-  const cy = portrait ? 62 : 58;
-  const r = portrait ? 13 : 9;
+  // Icon tile in the lower third: Vector Forge icon on a Scene disc.
+  const cx = portrait ? 79 : 84;
+  const cy = portrait ? 67 : 63;
+  const r = portrait ? 14 : 10;
   b.graphic('Scene Template / icon disc',
     [b.circlePath('Icon disc', cx, cy, r,
       layout.bg === theme.accent ? theme.bgDark : theme.accent)],
-    { delay: 0.7, animation: 'pop', easing: 'spring', animDuration: 0.55 });
+    { delay: 0.8, animation: 'pop', easing: 'spring', animDuration: 0.65 });
   const iconW = r * 1.05;
   b.icon(iconFor(caption, 'Rocket'), cx - iconW / 2, cy - (iconW * b.ar) / 2,
     iconW, '#ffffff', 0.8);
@@ -1169,7 +1246,7 @@ function buildList(b: Builder, caption: string) {
       : truncateWords(headlinePhrase(caption), 5);
   const top = b.header(title, badgeTextFor(b, caption));
   const items = itemsIn(caption);
-  const delays = b.spread(items.length, 0.35);
+  const delays = b.wordDelays(items, caption, 0.35);
   // Rows shrink to fit every enumerated item above the caption pill:
   // five capability cards must all show, not four plus a dropped fifth.
   const gap = items.length > 4 ? 1.2 : (portrait ? 1.7 : 1.6);
@@ -1180,16 +1257,21 @@ function buildList(b: Builder, caption: string) {
     const y = top + 2 + i * (rowH + gap);
     if (y + rowH > b.safeBottom) return;
     b.graphic('MotionForge / list build card', [
-      b.rectPath('List card', margin, y, 100 - margin * 2, rowH, 3.5, layout.paper),
+      ...b.cardPaths('List card', margin, y, 100 - margin * 2, rowH, 3.5, layout.paper),
       b.rectPath('List card stripe', margin, y, 2.2, rowH, 1, i % 2 ? theme.accent2 : theme.accent),
-    ], { delay: delays[i], animation: b.buildAnim(i), easing: 'spring', animDuration: 0.5 });
-    const iconW = portrait ? 8.5 : 5;
-    b.icon(iconFor(item, 'Check'), margin + 4, y + (rowH - iconW * b.ar) / 2,
-      iconW, theme.accent, delays[i] + 0.08);
-    b.text('Type Motion / list item', 'heading', titleCase(truncateWords(item, 7)),
-      margin + (portrait ? 16 : 12), y + rowH * 0.24, 100 - margin * 2 - (portrait ? 19 : 15),
-      rowH * 0.62, portrait ? (rowH < 8.8 ? 40 : 44) : 40, layout.cardInk,
-      { delay: delays[i] + 0.05, animation: 'slide-left', easing: 'ease-out', animDuration: 0.45 });
+    ], { delay: delays[i], animation: b.buildAnim('list-build', i), easing: 'ease-out', animDuration: 0.72 });
+    const iconW = Math.min(portrait ? 10.5 : 6.5, (rowH * 0.82) / b.ar);
+    b.icon(iconFor(item, 'Check'), margin + 4.5, y + (rowH - iconW * b.ar) / 2,
+      iconW, theme.accent, delays[i] + 0.1);
+    const itemFont = portrait ? (rowH < 8.8 ? 42 : 46) : 42;
+    const itemText = titleCase(truncateWords(item, 7));
+    const itemW = 100 - margin * 2 - (portrait ? 21 : 16);
+    const itemLines = b.wrappedLineCount(itemText, itemFont, itemW);
+    b.text('Type Motion / list item', 'heading', itemText,
+      margin + (portrait ? 18 : 13.5),
+      y + Math.max(0.4, (rowH - itemLines * b.lineHeightPct(itemFont)) / 2),
+      itemW, itemLines * b.lineHeightPct(itemFont), itemFont, layout.cardInk,
+      { delay: delays[i] + 0.07, animation: 'slide-up', easing: 'ease-out', animDuration: 0.65 });
   });
 }
 
@@ -1203,31 +1285,32 @@ function buildIconGrid(b: Builder, caption: string) {
     items = [...new Set([...items, ...nouns])].slice(0, 4);
   }
   items = items.slice(0, 4);
-  const delays = b.spread(items.length, 0.35);
+  const delays = b.wordDelays(items, caption, 0.35);
+  const gridGap = portrait ? 3.5 : 2.5;
   items.forEach((item, i) => {
     let x: number; let y: number; let w: number; let h: number;
     if (portrait) {
       const wide = items.length === 3 && i === 2;
-      w = wide ? 100 - margin * 2 : (100 - margin * 2 - 4) / 2;
+      w = wide ? 100 - margin * 2 : (100 - margin * 2 - gridGap) / 2;
       h = 19;
-      x = wide ? margin : margin + (i % 2) * (w + 4);
-      y = top + 2 + Math.floor(i / 2) * (h + 3);
+      x = wide ? margin : margin + (i % 2) * (w + gridGap);
+      y = top + 2 + Math.floor(i / 2) * (h + gridGap);
     } else {
-      w = (100 - margin * 2 - (items.length - 1) * 2) / items.length;
+      w = (100 - margin * 2 - (items.length - 1) * gridGap) / items.length;
       h = 34;
-      x = margin + i * (w + 2);
+      x = margin + i * (w + gridGap);
       y = top + 3;
     }
     if (y + h > b.safeBottom + 2) return;
     b.graphic('Scene Template / icon card',
-      [b.rectPath('Icon card', x, y, w, h, 4, layout.paper)],
-      { delay: delays[i], animation: 'pop', easing: 'spring', animDuration: 0.5 });
-    const iconW = portrait ? 13 : 8;
+      b.cardPaths('Icon card', x, y, w, h, 4, layout.paper),
+      { delay: delays[i], animation: b.buildAnim('icon-grid', i), easing: 'spring', animDuration: 0.65 });
+    const iconW = portrait ? 14 : 8.5;
     b.icon(iconFor(item), x + 4, y + 2.5, iconW, theme.accent, delays[i] + 0.08, 'solid');
     b.text('Type Motion / icon card label', 'heading', titleCase(truncateWords(item, 5)),
       x + 4, y + (portrait ? 11.5 : 20), w - 8, h * 0.36,
       portrait ? 40 : 36, layout.cardInk,
-      { delay: delays[i] + 0.12, animation: 'slide-up', easing: 'ease-out', animDuration: 0.45 });
+      { delay: delays[i] + 0.14, animation: 'slide-up', easing: 'ease-out', animDuration: 0.65 });
   });
 }
 
@@ -1252,7 +1335,7 @@ function buildSplit(b: Builder, caption: string) {
     versusWord ? versusWord.replace(/\.$/, '') : (b.opts.subject || truncateWords(headlinePhrase(caption), 4)),
     badgeTextFor(b, caption));
   const [left, right] = splitSides(caption);
-  const delays = b.spread(2, 0.35);
+  const delays = b.wordDelays([left, right], caption, 0.35);
   const blocks = portrait
     ? [{ x: margin, y: top + 2, w: 100 - margin * 2, h: 19 },
        { x: margin, y: top + 26, w: 100 - margin * 2, h: 19 }]
@@ -1272,10 +1355,10 @@ function buildSplit(b: Builder, caption: string) {
     const ink = (onAccentGround || onDarkGround) && i === 1
       ? layout.cardInk : '#ffffff';
     b.graphic('Evidence / comparison side',
-      [b.rectPath('Comparison block', block.x, block.y, block.w, block.h, 4, fill)],
+      b.cardPaths('Comparison block', block.x, block.y, block.w, block.h, 4, fill),
       {
-        delay: delays[i], animation: i === 0 ? 'slide-left' : 'slide-right',
-        easing: 'spring', animDuration: 0.55,
+        delay: delays[i], animation: b.buildAnim('split-comparison', i),
+        easing: 'ease-out', animDuration: 0.75,
         chartLabels: [left, right],
       });
     // Icon and text sit side by side, vertically centred in the block:
@@ -1296,8 +1379,7 @@ function buildSplit(b: Builder, caption: string) {
     b.headline('Type Motion / comparison side', side.toUpperCase(),
       textX, block.y + Math.max(2, (block.h - sideTextH) / 2), textW, textH,
       sideSize,
-      ink, delays[i] + 0.14,
-      i === 0 ? 'slide-left' : 'slide-right');
+      ink, delays[i] + 0.14, b.buildAnim('split-comparison', i));
   });
   const cx = 50;
   const cy = portrait ? top + 23.5 : top + 20;
@@ -1418,7 +1500,11 @@ function buildChart(b: Builder, caption: string) {
   const maxValue = Math.max(...bars.map(bar => bar.stat.value));
   const slot = (100 - margin * 2) / bars.length;
   const barW = Math.min(20, slot * 0.52);
-  const delays = b.spread(bars.length, 0.4);
+  // Bars build when their figure is spoken (stat position in caption);
+  // before/now pairs keep reading order via the monotonic clamp.
+  const delays = b.wordDelays(
+    bars.map(bar => bar.stat.source === caption ? bar.stat.raw : bar.label || bar.stat.raw),
+    caption, 0.4);
   // Bar fills must contrast with the ground: on the accent-coloured
   // ground an accent bar is invisible, leaving only the grey bar.
   const onAccentGround = layout.bg === theme.accent;
@@ -1434,7 +1520,8 @@ function buildChart(b: Builder, caption: string) {
       [b.rectPath('Chart bar', x, baseline - barH, barW, barH, 2.5,
         bar.accent ? accentFill : plainFill)],
       {
-        delay: delays[i], animation: 'slide-up', easing: 'spring', animDuration: 0.55,
+        delay: delays[i], animation: b.buildAnim('chart-bars', i),
+        easing: 'ease-out', animDuration: 0.75,
         chartValues: [stat.value], chartLabels: [bar.label],
         accentValue: stat.raw,
       });
@@ -1477,24 +1564,26 @@ function buildPricing(b: Builder, caption: string) {
   }
   const highlight = prices.findIndex(p => /\b(popular|best|recommended)\b/i.test(p.source));
   const highlightIndex = highlight >= 0 ? highlight : (prices.length === 3 ? 1 : 0);
-  const delays = b.spread(prices.length, 0.35);
+  const delays = b.wordDelays(
+    prices.map(price => price.amount), caption, 0.35);
+  const cardGap = portrait ? 3 : 2.5;
   prices.forEach((price, i) => {
     const active = i === highlightIndex;
     let x: number; let y: number; let w: number; let h: number;
     if (portrait && prices.length === 3) {
-      x = margin; w = 100 - margin * 2; h = 13.5; y = top + 2 + i * (h + 2);
+      x = margin; w = 100 - margin * 2; h = 13.5; y = top + 2 + i * (h + cardGap - 0.5);
     } else if (portrait) {
-      w = (100 - margin * 2 - 4) / Math.max(1, prices.length);
-      x = margin + i * (w + 4); y = top + 3; h = 36;
+      w = (100 - margin * 2 - cardGap * (prices.length - 1)) / Math.max(1, prices.length);
+      x = margin + i * (w + cardGap); y = top + 3; h = 36;
     } else {
-      w = (100 - margin * 2 - (prices.length - 1) * 3) / prices.length;
-      x = margin + i * (w + 3); y = top + 3; h = 40;
+      w = (100 - margin * 2 - (prices.length - 1) * cardGap) / prices.length;
+      x = margin + i * (w + cardGap); y = top + 3; h = 40;
     }
     if (y + h > b.safeBottom + 4) return;
     const activeFill = layout.bg === theme.accent ? theme.bgDark : theme.accent;
     b.graphic('Scene Template / pricing card',
-      [b.rectPath('Pricing card', x, y, w, h, 4, active ? activeFill : layout.paper)],
-      { delay: delays[i], animation: 'slide-up', easing: 'spring', animDuration: 0.55 });
+      b.cardPaths('Pricing card', x, y, w, h, 4, active ? activeFill : layout.paper),
+      { delay: delays[i], animation: b.buildAnim('pricing-cards', i), easing: 'ease-out', animDuration: 0.75 });
     const ink = active ? '#ffffff' : layout.cardInk;
     const subInk = active ? '#ffffff' : theme.accent;
     const stacked = portrait && prices.length === 3;
@@ -1504,9 +1593,11 @@ function buildPricing(b: Builder, caption: string) {
         { delay: delays[i] + 0.08, animation: 'fade', easing: 'ease-out', animDuration: 0.45 });
     }
     const numeric = Number(price.amount.replace(/[^0-9.]/g, ''));
+    const priceFont = stacked ? 72 : (price.amount.length <= 5 ? 96 : 72);
+    const priceY = y + (stacked ? 6 : h * 0.3);
     b.text('Evidence / pricing value', 'heading', price.amount,
-      x + 4, y + (stacked ? 6 : h * 0.3), w - 8, stacked ? 7 : 12,
-      stacked ? 72 : (price.amount.length <= 5 ? 96 : 72), ink,
+      x + 4, priceY, w - 8, stacked ? 7 : 12,
+      priceFont, ink,
       {
         delay: delays[i] + 0.14, animation: 'pop', easing: 'spring', animDuration: 0.5,
         accentValue: price.raw,
@@ -1514,10 +1605,17 @@ function buildPricing(b: Builder, caption: string) {
           ? { chartValues: [numeric], chartLabels: [price.plan || price.amount] } : {}),
       });
     if (price.period) {
+      // Period sits on the price baseline: beside the amount on stacked
+      // cards, directly under it (same left edge) on tall cards — never
+      // floating at the card's right edge.
+      const periodFont = 34;
+      const baselineDrop = (priceFont - periodFont) * b.lineHeightPct(1) * 0.85;
       b.text('Evidence / pricing period', 'body', price.period,
-        stacked ? x + w - b.textWidthPct(price.period, 34) - 14 : x + 4,
-        y + (stacked ? 7.5 : h * 0.58), w - 8, 5, 34, subInk,
-        { delay: delays[i] + 0.2, animation: 'fade', easing: 'ease-out', animDuration: 0.45 });
+        stacked ? x + 4 + b.textWidthPct(price.amount, priceFont) + 2.5 : x + 4,
+        stacked ? priceY + baselineDrop
+          : priceY + b.lineHeightPct(priceFont) * 0.95,
+        w - 8, 5, periodFont, subInk,
+        { delay: delays[i] + 0.22, animation: 'fade', easing: 'ease-out', animDuration: 0.6 });
     }
     const iconW = portrait ? 8 : 5.5;
     b.icon('Check', x + w - iconW - 3, y + h - iconW * b.ar - 2.5,
@@ -1551,7 +1649,7 @@ function buildGauge(b: Builder, caption: string) {
   }
   proportion = Math.max(0, Math.min(1, proportion));
   const cx = 50;
-  const cy = portrait ? Math.max(top + 24, 58) : 68;
+  const cy = portrait ? Math.max(top + 24, 58) : 64;
   const radius = portrait ? 34 : 18.5;
   const segments = 10;
   const track: VectorPath[] = [];
@@ -1567,11 +1665,19 @@ function buildGauge(b: Builder, caption: string) {
     chartLabels: stat ? [stat.raw] : [],
   });
   const filled = Math.round(proportion * segments);
-  const segStep = Math.min(0.16, (b.opts.duration * 0.55) / Math.max(1, filled));
+  // Segment reveals follow the same easeOutExpo curve as the counting
+  // value (fast start, gentle settle) over the counting window, so arc
+  // and number move together instead of jumping in even steps.
+  const gaugeWindow = Math.max(0.45, Math.min(1.8, b.opts.duration - 0.6));
+  const segStart = (i: number) => {
+    const f = filled <= 1 ? 0 : i / filled;
+    const t = f >= 1 ? 1 : -Math.log2(1 - f * (1 - Math.pow(2, -7))) / 7;
+    return Math.round((0.4 + t * gaugeWindow) * 1000) / 1000;
+  };
   for (let i = 0; i < filled; i += 1) {
     const from = 180 - (i * 180) / segments;
     const to = 180 - ((i + 1) * 180) / segments;
-    const start = Math.round((0.35 + i * segStep) * 100) / 100;
+    const start = segStart(i);
     b.graphic('Evidence / gauge arc segment',
       [b.arcPath('Gauge arc segment', cx, cy, radius, from - 1.5, to + 1.5,
         i === filled - 1 ? theme.accent2
@@ -1589,12 +1695,12 @@ function buildGauge(b: Builder, caption: string) {
       layout.ink, 10),
     b.circlePath('Gauge hub', cx, cy, 3.2, theme.accent),
   ], {
-    delay: 0.35 + filled * segStep, animation: 'pop', easing: 'spring', animDuration: 0.5,
+    delay: segStart(Math.max(0, filled - 1)) + 0.15, animation: 'pop', easing: 'spring', animDuration: 0.6,
   });
   if (stat) {
     const size = stat.raw.length <= 4 ? 128 : 96;
     b.countingText('Evidence / counting value', stat, cx - 25,
-      cy + (portrait ? 1.5 : 0), 50, portrait ? 10 : 14, size, layout.ink, 0.4);
+      cy + (portrait ? 1.5 : 0), 50, portrait ? 10 : 11, size, layout.ink, 0.4);
     // Label from the caption: the token figure it gauges against, or
     // the measured quality word.
     const tokenFigure = caption.match(/\b\d[\d,]*(?:\.\d+)?[KMB]?\s+tokens?\b/i)?.[0];
@@ -1603,7 +1709,7 @@ function buildGauge(b: Builder, caption: string) {
     if (label) {
       const tw = b.textWidthPct(label, 36);
       b.text('Evidence / gauge label', 'body', label,
-        cx - tw / 2, cy + (portrait ? 12 : 14), tw + 6, 5, 36, layout.muted,
+        cx - tw / 2, cy + (portrait ? 12 : 11), tw + 6, 5, 36, layout.muted,
         { delay: 0.9, animation: 'fade', easing: 'ease-out', animDuration: 0.45 });
     }
   }
@@ -1626,6 +1732,7 @@ function buildNotEqual(b: Builder, caption: string) {
        { x: 57, y: 30, w: 38, h: 36 }];
   const onAccentGround = layout.bg === theme.accent;
   const onDarkGround = layout.bg === theme.bgDark;
+  const sideDelays = b.wordDelays([left, right], caption, 0.3);
   [left, right].forEach((side, i) => {
     const block = blocks[i];
     const fill = onAccentGround
@@ -1636,10 +1743,10 @@ function buildNotEqual(b: Builder, caption: string) {
     const ink = (onAccentGround || onDarkGround) && i === 1
       ? layout.cardInk : '#ffffff';
     b.graphic('Scene Template / not-equal block',
-      [b.rectPath('Not-equal block', block.x, block.y, block.w, block.h, 4, fill)],
+      b.cardPaths('Not-equal block', block.x, block.y, block.w, block.h, 4, fill),
       {
-        delay: i === 0 ? 0.3 : 0.85, animation: i === 0 ? 'slide-left' : 'slide-right',
-        easing: 'spring', animDuration: 0.55,
+        delay: sideDelays[i], animation: b.buildAnim('not-equal', i),
+        easing: 'ease-out', animDuration: 0.75,
       });
     const textH = block.h - 5;
     const sideSize = b.fitHeadlineSize(
@@ -1650,8 +1757,7 @@ function buildNotEqual(b: Builder, caption: string) {
     b.headline('Type Motion / not-equal side', side.toUpperCase(),
       block.x + 4, block.y + Math.max(2, (block.h - sideTextH) / 2),
       block.w - 8, textH, sideSize,
-      ink, (i === 0 ? 0.3 : 0.85) + 0.12,
-      i === 0 ? 'slide-left' : 'slide-right');
+      ink, sideDelays[i] + 0.12, b.buildAnim('not-equal', i));
   });
   // The symbol is the scene: huge and dead centre between the blocks,
   // not a small glyph floating off-centre.
