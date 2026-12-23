@@ -21,7 +21,7 @@ import type { EvidenceSegmentPlan } from './evidenceIntelligence';
 import type { DocumentarySegmentPlan } from './documentaryIntelligence';
 import type { SceneTemplateSegmentPlan } from './sceneTemplateIntelligence';
 import { sentenceIllustrationElements } from './sentenceIllustration';
-import { localCameraMotion, localVisualHint, type LocalSceneDirection } from './localDirector';
+import { localCameraMotion, localVisualHint, mergeLocalWithRule, type LocalSceneDirection } from './localDirector';
 import { understandScript } from './scriptUnderstanding';
 import { applyNeedBasedEngines, type EngineSelectionLog } from './pulseEngineSelection';
 
@@ -288,6 +288,7 @@ function applyVectorForge(
   manualCamera?: Scene['cameraMotion'],
   storyCameraScenes?: Set<number>,
   localDirection?: LocalSceneDirection,
+  allDirections?: readonly LocalSceneDirection[],
   directionSource: 'local-director' | 'rule-director' = 'local-director',
 ): void {
   const subjects = stringList(ins.payload.subjects);
@@ -309,7 +310,7 @@ function applyVectorForge(
     && scene.backgroundType !== 'image' && !scene.backgroundImage) {
     const { family, elements, background, cameraMotion: storyCamera, enginePlan } = sentenceIllustrationElements(
       caption, ins.segmentIndex, prefix, 1, aspectRatio,
-      { captions: allCaptions, index: ins.segmentIndex, visualHint: localDirection ? localVisualHint(localDirection) : undefined },
+      { captions: allCaptions, index: ins.segmentIndex, visualHint: localDirection ? localVisualHint(localDirection) : undefined, direction: localDirection, directions: allDirections },
     );
     const taken = new Set(scene.elements.map(e => e.id));
     for (const el of elements) {
@@ -640,7 +641,11 @@ export function applyPulseEngineDecisions(
   // No-model intelligence is the DEFAULT director (owner 2026-12-22):
   // thesis + emotion arc + discourse/entity tracking direct every
   // scene; the optional local model, when enabled, overrides it.
-  const effectiveDirection = localDirection ?? understandScript(allCaptions).directions;
+  const ruleDirection = understandScript(allCaptions).directions;
+  // Model authoritative + world continuity merged, never replaced.
+  const effectiveDirection = localDirection
+    ? mergeLocalWithRule(localDirection, ruleDirection, allCaptions)
+    : ruleDirection;
   const directionSource = localDirection ? 'local-director' as const : 'rule-director' as const;
   const plan = planPulseEngineInstructions(allCaptions);
   const report = executePulseEnginePlan(plan, { scenes });
@@ -680,7 +685,7 @@ export function applyPulseEngineDecisions(
         applyCaption(scene, ins, applied, tag);
         break;
       case 'vector-forge':
-        applyVectorForge(scene, ins, caption, plan.decisions[ins.segmentIndex], applied, tag, aspectRatio, captions ?? scenes.map(s2 => s2.caption), manualCameras[ins.segmentIndex], storyCameraScenes, effectiveDirection?.[ins.segmentIndex], directionSource);
+        applyVectorForge(scene, ins, caption, plan.decisions[ins.segmentIndex], applied, tag, aspectRatio, captions ?? scenes.map(s2 => s2.caption), manualCameras[ins.segmentIndex], storyCameraScenes, effectiveDirection?.[ins.segmentIndex], effectiveDirection, directionSource);
         break;
       case 'evidence':
         evidenceElement(scene, ins, applied, tag);
@@ -730,7 +735,7 @@ export function applyPulseEngineDecisions(
     captions?.[segmentIndex] ?? scene.caption,
     plan.decisions[segmentIndex], applied,
     `scene ${segmentIndex + 1} (${scene.id})`, aspectRatio,
-    captions ?? scenes.map(s2 => s2.caption), manualCameras[segmentIndex], storyCameraScenes, effectiveDirection?.[segmentIndex], directionSource);
+    captions ?? scenes.map(s2 => s2.caption), manualCameras[segmentIndex], storyCameraScenes, effectiveDirection?.[segmentIndex], effectiveDirection, directionSource);
   });
 
   // Camera budget across the whole video (owner 2026-12-22): at most

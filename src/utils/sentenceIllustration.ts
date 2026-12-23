@@ -1613,9 +1613,15 @@ export function sentenceIllustrationElements(
       };
     }
   }
-  const world = captions.length >= 3 ? analyzeWorld(captions) : null;
+  // Direction setting/subject counts toward world detection: model says
+  // underwater abyss, scene must be that world even if caption alone
+  // is a fragment. Augmented captions only for detection/composition.
+  const augCaptions = ctx.directions?.length
+    ? captions.map((c, i) => `${c} ${ctx.directions?.[i]?.subject ?? ''} in ${ctx.directions?.[i]?.setting ?? ''}`)
+    : captions;
+  const world = captions.length >= 3 ? analyzeWorld(augCaptions) : null;
   if (world?.world) {
-    const w = worldComposition(caption, ctx.index ?? sceneIndex, landscape, captions);
+    const w = worldComposition(caption, ctx.index ?? sceneIndex, landscape, augCaptions);
     family = w.family;
     signature = w.signature;
     composition = w.composition;

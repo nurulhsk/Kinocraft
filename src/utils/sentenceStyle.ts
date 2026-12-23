@@ -23,7 +23,8 @@ export type StyleId =
   | 'clinical-soft'    // health / care
   | 'stark-warning'    // danger / crisis / conflict
   | 'minimal-question' // inquiry / philosophy / emotion
-  | 'warm-home';       // home / childhood / memory
+  | 'warm-home'        // home / childhood / memory
+  | 'ocean-deep';      // underwater / ocean depth journey
 
 export interface StyleProfile {
   id: StyleId;
@@ -100,6 +101,13 @@ export const STYLES: Record<StyleId, StyleProfile> = {
     settings: ['home-interior', 'garden', 'library', 'rooftop'],
     density: 0.3,
   },
+  'ocean-deep': {
+    id: 'ocean-deep',
+    palette: { sky: '#0d3d57', far: '#14586f', mid: '#0a3247', ground: '#041a29', accent: '#ffd968', wall: '#0d3d57' },
+    detail: { accent: '#ffd968', accentDark: '#d9a83a', ink: '#e8f6ff', lineScale: 0.9 },
+    settings: ['riverbank', 'night-street'],
+    density: 0.6,
+  },
   'warm-home': {
     id: 'warm-home',
     palette: { sky: '#fde8d2', far: '#f0bd8e', mid: '#d98e54', ground: '#9c5f30', accent: '#b8432f', wall: '#fdf1de' },
@@ -110,6 +118,7 @@ export const STYLES: Record<StyleId, StyleProfile> = {
 };
 
 const TOPIC_RULES: [StyleId, RegExp, number][] = [
+  ['ocean-deep', /\b(underwater|ocean trench|challenger deep|abyss|deep sea|ocean floor|seabed|snailfish|anglerfish|bioluminescen\w*|meters deep|deepest ocean|titanic)\b/gi, 6],
   ['archival-sepia', /\b(centuries|century|ancient|history|historical|king|queen|empire|dynasty|ruins|monument|heritage|independence|years ago|old times|past|war|battle|soldiers?|freedom struggle)\b/gi, 3],
   ['cosmic-dark', /\b(rocket|space|planet|mars|moon|stars?|galaxy|universe|satellite|orbit|astronaut|telescope|scientists?|laboratory|microscope|bacteria|virus|dna|gene|robot|artificial intelligence|algorithm)\b/gi, 3],
   ['editorial-modern', /\b(money|salary|bank|market|price|prices|business|company|corporation|economy|investment|savings?|debt|loan|rent|budget|income|profit|stock|shares|subscription|charges|fees|groceries|spending|account)\b/gi, 3],

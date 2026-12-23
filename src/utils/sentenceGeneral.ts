@@ -255,16 +255,26 @@ function planOne(caption: string, sceneIndex: number, ctx: IntentionContext, use
   const intention = analyzeIntention(caption, { captions: ctx.captions, index: ctx.index ?? sceneIndex });
   const hint = ctx.visualHint?.trim() ?? '';
   let m = matchGeneral(intention.focusText, [intention.contextText, hint].filter(Boolean).join(' '));
-  const contextForHero = hint || intention.contextText;
-  if (contextForHero) {
-    const cm = matchGeneral(contextForHero);
+  // Direction authoritative (owner 2026-12-23): model subject/setting
+  // decide hero/setting/style. Caption keyword (dropped->chart,
+  // make->worker) must never override directed subject.
+  const dir = ctx.direction;
+  if (dir?.subject) {
+    const dm = matchGeneral(`${dir.subject} ${dir.setting}`);
+    if (dm.hero) m = { ...dm, people: m.people };
+    else m = { family: 'composed', hero: null, setting: dm.setting, score: 99, people: m.people };
+  } else if (hint || intention.contextText) {
+    const cm = matchGeneral(hint || intention.contextText);
     if (!m.hero || cm.score > m.score + 2) m = cm;
   }
   const h = hash(caption.trim().toLowerCase());
-  const family = m.hero ?? `abstract-${ABSTRACT_MOTIFS[(h + sceneIndex) % ABSTRACT_MOTIFS.length]}`;
+  const family = m.hero ?? (ctx.direction ? `composed-${ctx.direction.setting.toLowerCase().replace(/[^a-z]+/g,'-').slice(0,28)}` : `abstract-${ABSTRACT_MOTIFS[(h + sceneIndex) % ABSTRACT_MOTIFS.length]}`);
   const details = detailForSentence(caption);
   // Style follows the script/audio, never a house template.
-  const baseStyle = styleForScript(ctx.captions?.length ? ctx.captions : [caption]);
+  const dirText = ctx.direction ? `${ctx.direction.subject} ${ctx.direction.setting} ${ctx.direction.style}` : '';
+  const baseStyle = dirText
+    ? styleForScript([dirText, ...(ctx.captions ?? [caption])])
+    : styleForScript(ctx.captions?.length ? ctx.captions : [caption]);
   const style = styleForScene(baseStyle, intention.intention);
   // Setting candidates: hero-plausible first, then style-preferred, then all.
   const candidates: SceneSetting[] = [];
@@ -317,7 +327,7 @@ export function planGeneral(caption: string, sceneIndex: number, ctx: IntentionC
     const idx = ctx.index ?? sceneIndex;
     let plan: GeneralPlan | null = null;
     for (let i = 0; i <= idx && i < ctx.captions.length; i++) {
-      plan = planOne(ctx.captions[i], i, { captions: ctx.captions, index: i }, used, usedSettings);
+      plan = planOne(ctx.captions[i], i, { captions: ctx.captions, index: i, direction: ctx.directions?.[i] ?? (i===idx?ctx.direction:undefined), directions: ctx.directions }, used, usedSettings);
     }
     if (plan && ctx.captions[idx] === caption) return plan;
   }
@@ -349,6 +359,75 @@ export function qcVideoStructure(captions: string[]): { index: number; signature
 
 export function qcConsecutiveStructure(captions: string[]): { index: number; signature: string }[] {
   return qcVideoStructure(captions);
+}
+
+
+/** Catalogue-miss composition: subject shapes in its setting world,
+ * never a random worker/chart/abstract motif. */
+function composedSubjectPaths(d: D, subject: string, setting: string, pal: StyleProfile['palette'], cx: number, baseY: number, h: number): VectorPath[] {
+  const t = `${subject} ${setting}`.toLowerCase();
+  const p: VectorPath[] = [];
+  const cy = baseY - h * 0.45;
+  if (/mountain|peak|everest|hill/.test(t)) {
+    p.push(d.poly('Composed mountain subject', [[cx-0.34,baseY],[cx-0.12,cy],[cx,baseY-h*0.72],[cx+0.16,cy],[cx+0.36,baseY]], pal.mid));
+    p.push(d.poly('Composed mountain snow', [[cx-0.08,baseY-h*0.58],[cx,baseY-h*0.72],[cx+0.09,baseY-h*0.57],[cx+0.03,baseY-h*0.5],[cx-0.03,baseY-h*0.53]], '#ffffff'));
+  } else if (/ship|boat|titanic|wreck|submarine|submersible/.test(t)) {
+    p.push(d.blob('Composed vessel subject', [[cx-0.36,cy],[cx-0.28,cy-h*0.22],[cx+0.24,cy-h*0.24],[cx+0.38,cy],[cx+0.24,cy+h*0.2],[cx-0.26,cy+h*0.2]], pal.ground));
+    p.push(d.rect('Composed vessel deck', cx-0.24, cy-h*0.36, 0.42, h*0.14, 0.01, pal.mid));
+    [-0.14,0.02,0.16].forEach((o,i)=>p.push(d.ellipse(`Composed vessel porthole ${i}`,cx+o,cy,0.025,0.025,pal.accent)));
+  } else if (/fish|whale|shark|snailfish|creature|animal|bird/.test(t)) {
+    p.push(d.blob('Composed creature subject', [[cx-0.32,cy],[cx-0.1,cy-h*0.28],[cx+0.2,cy-h*0.2],[cx+0.34,cy],[cx+0.18,cy+h*0.22],[cx-0.12,cy+h*0.24]], pal.mid));
+    p.push(d.poly('Composed creature tail', [[cx-0.3,cy],[cx-0.46,cy-h*0.24],[cx-0.42,cy+h*0.2]], pal.mid));
+    p.push(d.ellipse('Composed creature eye', cx+0.2, cy-h*0.05, 0.025, 0.025, '#ffffff'));
+  } else if (/planet|mars|moon|star|rocket|space/.test(t)) {
+    p.push(d.ellipse('Composed planet subject', cx, cy, h*0.34, h*0.34, pal.accent));
+    p.push(d.blob('Composed planet land', [[cx-0.14,cy-h*0.12],[cx+0.02,cy-h*0.2],[cx+0.1,cy],[cx-0.06,cy+h*0.1]], pal.mid));
+    p.push(d.ellipse('Composed planet ring', cx, cy, h*0.46, h*0.14, 'none', pal.far, 0.012));
+  } else if (/tree|forest|plant|flower/.test(t)) {
+    p.push(...d.roundTree('Composed tree subject', cx, baseY, h*1.15, pal.ground, pal.mid));
+  } else if (/house|building|city|tower|temple|palace|home|village/.test(t)) {
+    p.push(d.rect('Composed building subject', cx-0.22, cy-h*0.1, 0.44, h*0.62, 0.015, pal.wall));
+    p.push(d.poly('Composed building roof', [[cx-0.27,cy-h*0.1],[cx,cy-h*0.42],[cx+0.27,cy-h*0.1]], pal.accent));
+    [-0.12,0.02].forEach((o,i)=>p.push(d.rect(`Composed building window ${i}`,cx+o,cy+h*0.08,0.09,h*0.16,0.008,pal.mid)));
+    p.push(d.rect('Composed building door', cx-0.045, baseY-h*0.3, 0.09, h*0.3, 0.008, pal.ground));
+  } else if (/person|man|woman|farmer|diver|child|mother|king|queen|worker|teacher/.test(t)) {
+    p.push(...d.person('Composed person subject', cx, baseY, h*1.05, '#c68863', pal.accent, pal.ground));
+  } else {
+    // Landmark silhouette from the setting itself: arch + disc + ground,
+    // tinted by world palette — reads as that place, not random object.
+    p.push(d.blob('Composed setting landmark', [[cx-0.3,baseY],[cx-0.26,cy-h*0.2],[cx,cy-h*0.55],[cx+0.26,cy-h*0.2],[cx+0.3,baseY]], pal.mid));
+    p.push(d.blob('Composed setting opening', [[cx-0.17,baseY],[cx-0.14,cy],[cx,cy-h*0.34],[cx+0.14,cy],[cx+0.17,baseY]], pal.sky));
+    p.push(d.ellipse('Composed setting disc', cx, cy-h*0.05, 0.09, 0.09, pal.accent));
+  }
+  return p;
+}
+
+/** World-feeling layer for ANY setting: instant read of the world. */
+function worldFeelingPaths(d: D, styleId: string, setting: string, pal: StyleProfile['palette'], seed: number): VectorPath[] {
+  const p: VectorPath[] = [];
+  const rnd = (i:number)=>{let x=Math.imul((i+seed*31)^0x9e3779b9,2654435761)>>>0;x^=x>>>15;return (x>>>0)/4294967296;};
+  if (styleId==='ocean-deep') {
+    for(let i=0;i<5;i++) p.push(d.poly(`Underwater light ray ${i}`,[[0.12+i*0.18,-0.02],[0.19+i*0.18,-0.02],[0.3+i*0.18,0.72],[0.18+i*0.18,0.72]],pal.far));
+    for(let i=0;i<14;i++) p.push(d.ellipse(`Underwater marine snow ${i}`,rnd(i),0.1+rnd(i+20)*0.75,0.008+rnd(i+40)*0.008,0.008+rnd(i+40)*0.008,'#cfeeff'));
+    for(let i=0;i<8;i++) p.push(d.ellipse(`Underwater bubble ${i}`,0.08+rnd(i+60)*0.84,0.2+rnd(i+80)*0.65,0.014+(i%3)*0.007,0.014+(i%3)*0.007,'#e8f6ff'));
+    for(let i=0;i<4;i++) p.push(d.blob(`Underwater fish silhouette ${i}`,[[0.1+i*0.24,0.3+(i%2)*0.18],[0.16+i*0.24,0.27+(i%2)*0.18],[0.22+i*0.24,0.3+(i%2)*0.18],[0.16+i*0.24,0.33+(i%2)*0.18]],pal.ground));
+    p.push(d.poly('Underwater vignette top',[[-0.05,-0.05],[1.05,-0.05],[1.05,0.1],[0.5,0.03],[-0.05,0.1]],pal.ground));
+    p.push(d.poly('Underwater vignette bottom',[[-0.05,1.05],[1.05,1.05],[1.05,0.9],[0.5,0.97],[-0.05,0.9]],pal.ground));
+  } else if (styleId==='cosmic-dark') {
+    for(let i=0;i<26;i++) p.push(d.sparkle(`Space star ${i}`,rnd(i),rnd(i+30)*0.85,0.012+rnd(i+50)*0.014,'#ffffff'));
+    p.push(d.ellipse('Space distant planet',0.86,0.18,0.07,0.07,pal.accent));
+  } else if (styleId==='folk-earthy') {
+    p.push(d.ellipse('Village warm sun',0.84,0.16,0.07,0.07,'#ffd968'));
+    for(let i=0;i<6;i++) p.push(...d.birds(`Village birds ${i}`,0.14+i*0.13,0.16+(i%2)*0.06,0.65,pal.ground));
+  } else if (styleId==='urban-neon') {
+    for(let i=0;i<10;i++) p.push(d.rect(`City neon window ${i}`,0.06+rnd(i)*0.88,0.14+rnd(i+20)*0.5,0.035,0.05,0.004,i%2?pal.accent:'#ffd968'));
+  } else if (styleId==='archival-sepia') {
+    p.push(d.poly('History vignette top',[[-0.05,-0.05],[1.05,-0.05],[1.05,0.08],[0.5,0.02],[-0.05,0.08]],pal.ground));
+    for(let i=0;i<4;i++) p.push(d.rect(`History column silhouette ${i}`,0.05+i*0.28,0.18,0.045,0.62,0.006,pal.far));
+  } else if (styleId==='natural-green') {
+    for(let i=0;i<8;i++) p.push(...d.leaf(`Nature leaf drift ${i}`,rnd(i),0.15+rnd(i+20)*0.6,0.04,pal.mid,i%2?1:-1));
+  }
+  return p;
 }
 
 export function generalComposition(caption: string, sceneIndex: number, landscape: boolean, ctx: IntentionContext = {}): { family: string; composition: Composition; signature: string } {
@@ -412,7 +491,9 @@ export function generalComposition(caption: string, sceneIndex: number, landscap
     ? [] // detail objects carry the sentence; generic hero would repeat
     : plan.hero && HEROES[plan.hero]
       ? heroWithDetail(lay.cx, lay.baseY, lay.h)
-      : abstractHero(d, plan.family.replace('abstract-', ''), pal);
+      : plan.family.startsWith('composed-')
+        ? composedSubjectPaths(d, ctx.direction?.subject ?? caption, ctx.direction?.setting ?? '', pal, lay.cx, lay.baseY, lay.h)
+        : abstractHero(d, plan.family.replace('abstract-', ''), pal);
   if (plan.camera === 'top-down') {
     // Tabletop plane under objects — top-down reads instantly.
     detailPaths.unshift(d.ellipse('Tabletop', 0.5, 0.82, 0.42, 0.16, pal.far));
@@ -523,9 +604,11 @@ export function generalComposition(caption: string, sceneIndex: number, landscap
   const grainPaths = focalGrain(d, 'Paper grain', pal.ground, [lay.cx, 0.5],
     { density: 20, seed } as never);
 
+  const feelingPaths = worldFeelingPaths(d, plan.style.id, plan.setting, pal, seed);
   const rawLayers = [
     L('Setting background', back, 'fade', 0),
     L('Setting midground', mid, 'slide-up', 0.08),
+    ...(feelingPaths.length ? [L(`World feeling ${plan.style.id}`, feelingPaths, 'fade' as const, 0.1, 'float' as const)] : []),
     ...(relationPaths.length ? [L(`Relation ${inten.intention}`, relationPaths, 'slide-left' as const, 0.12)] : []),
     L(`Hero ${plan.family}`, heroPaths, inten.intention === 'warning' ? 'slide-down' : 'zoom-in', heroDelay,
       inten.intention === 'warning' ? 'heartbeat' : 'pulse'),

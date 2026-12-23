@@ -1,20 +1,20 @@
 import type {Scene} from '../types/studio';
-import type {SubtitleCue} from './subtitles';
+import {mergeFragmentCues,type SubtitleCue} from './subtitles';
 /** Reject incomplete or unsynchronized output before touching the existing project. */
 export function assertGeneratedScenes(scenes:readonly Scene[],duration:number,cues:readonly SubtitleCue[]=[]):void{
  if(!scenes.length||!Number.isFinite(duration)||duration<=0)throw Error('No valid generated timeline.');
- const ids=new Set<string>();let elapsed=0;
+ const ids=new Set<string>();let elapsed=0;const merged=cues.length?mergeFragmentCues(cues):cues;
  for(let i=0;i<scenes.length;i++){
   const scene=scenes[i];
   if(!scene.id||ids.has(scene.id)||!Number.isFinite(scene.duration)||scene.duration<=0||!scene.elements.length)throw Error('Generated scene is incomplete or invalid.');
   ids.add(scene.id);
   if(cues.length){
-   const cue=cues[i],window=scene.captionWindow;
+   const cue=merged[i],window=scene.captionWindow;
    if(!cue||!window||scene.caption!==cue.text||Math.abs(elapsed+window.startSec-cue.startSec)>.003||Math.abs(elapsed+window.endSec-cue.endSec)>.003)throw Error('Generated captions are out of sync.');
   }
   elapsed+=scene.duration;
  }
- if(cues.length&&(scenes.length!==cues.length||Math.abs(elapsed-duration)>.003))throw Error('Generated timeline does not match the voiceover.');
+ if(cues.length&&(scenes.length!==merged.length||Math.abs(elapsed-duration)>.003))throw Error('Generated timeline does not match the voiceover.');
 }
 /** Enforce the byte limit while reading the response, not after buffering the whole file. */
 export async function readBoundedImage(response:Response,limit:number,signal:AbortSignal):Promise<Blob>{
