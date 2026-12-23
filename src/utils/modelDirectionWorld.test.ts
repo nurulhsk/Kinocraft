@@ -39,7 +39,10 @@ test('her exact sea captions are one underwater world, darkening, no beige/worke
     assert.ok(!/worker|chart/.test(r.family), r.family);
     bgs.push(r.background);
     const names = r.elements.flatMap(e => e.vectorGraphic?.paths.map(p => p.name) ?? []).join(' ');
-    assert.match(names, /Bubble|Marine snow|Light ray|Caustic|silhouette/i, `underwater feeling scene ${i}`);
+    // Clean composition (owner 2026-12-23): no scatter; one hero on a
+    // quiet dark-ocean colour field, background clean by default.
+    assert.match(names, /Clean background field/, `clean field scene ${i}`);
+    assert.doesNotMatch(names, /Bubble|Marine snow|Caustic|Ambient/i, `no scatter scene ${i}`);
   });
   // Everest + Titanic focus present
   const all = SEA23.map((c, i) => worldComposition(c, i, true, SEA23).state?.focus);

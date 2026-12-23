@@ -24,6 +24,8 @@ import { sentenceIllustrationElements } from './sentenceIllustration';
 import { localCameraMotion, localVisualHint, mergeLocalWithRule, type LocalSceneDirection } from './localDirector';
 import { understandScript } from './scriptUnderstanding';
 import { applyNeedBasedEngines, type EngineSelectionLog } from './pulseEngineSelection';
+import { chooseRenderer, literalDataRows } from './rendererSelection';
+import { buildVaultGraphic } from './vaultGraphicsBuilder';
 
 /**
  * PulseCut scene application: the missing half of the engine contract.
@@ -723,6 +725,40 @@ export function applyPulseEngineDecisions(
       : scene.elements.some(e =>
         !e.hidden && (e.vectorForge || e.vectorGraphic || e.label.startsWith('Vector Forge /')));
     if (hasIllustration) return;
+    // VectorForge is not mandatory (owner 2026-12-23): when the model
+    // tuned decision says vector null and typographic/type/evidence
+    // treatment carries the scene, PulseCut does not force drawing.
+    const eng = effectiveDirection?.[segmentIndex]?.engines;
+    // Renderer selection: Three.js 3D / D3 data where they improve the
+    // scene, chosen by PulseCut + Qwen (rules strict fallback).
+    const renderer = chooseRenderer(captions?.[segmentIndex] ?? scene.caption, effectiveDirection?.[segmentIndex]);
+    if (renderer.kind === 'three3d' || renderer.kind === 'd3-data') {
+      try {
+        const rows = literalDataRows(captions?.[segmentIndex] ?? scene.caption);
+        const svg = renderer.kind === 'three3d'
+          ? buildVaultGraphic('cube', effectiveDirection?.[segmentIndex]?.subject ?? 'Depth scene', [])
+          : rows.length >= 2
+            ? buildVaultGraphic('bar', 'Narrated figures', rows)
+            : null;
+        if (svg) {
+          scene.elements.push({
+            id: uniqueId(scene, `${scene.id}-pulse-renderer-${segmentIndex}`),
+            type: 'image', label: renderer.kind === 'three3d' ? 'Three.js 3D / depth scene' : 'D3 data / narrated figures',
+            x: 0, y: 0, width: 100, height: 100, color: '#ffffff', fontSize: 30,
+            opacity: 1, animation: 'fade', easing: 'ease-out', animDuration: 0.7, delay: 0,
+            imageUrl: `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`,
+            fullBleed: true, zIndex: maxZ(scene) + 1,
+          });
+          applied.push(`scene ${segmentIndex + 1} (${scene.id}): renderer ${renderer.kind} (${renderer.source}: ${renderer.reason})`);
+          return;
+        }
+      } catch { /* fall through to vector illustration */ }
+    }
+    if (eng && eng.vector === null
+      && (eng.template?.layout === 'typographic' || eng.type || eng.evidence)) {
+      applied.push(`scene ${segmentIndex + 1} (${scene.id}): vector-forge not selected by PulseCut/model; ${eng.template?.layout ?? 'type/evidence'} treatment carries scene`);
+      return;
+    }
     applyVectorForge(scene, {
       id: `seg${segmentIndex}:vector-forge-guarantee`,
       engine: 'vector-forge', segmentIndex, role: 'support', priority: 30,

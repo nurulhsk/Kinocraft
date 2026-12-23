@@ -48,3 +48,36 @@ test('camera mapping: locked is no camera, moves overscan', () => {
     assert.ok(m.enabled && m.from.zoom >= 1 && m.to.zoom >= 1, cam);
   }
 });
+
+test('per-engine Qwen decisions parse tuned, invalid engine becomes null only', () => {
+  const row = { ...ROW, engines: {
+    vector: { draw: 'submersible sinking', avoid: 'chart', background: 'clean' },
+    motion: { how: 'sink', speed: 'slow' },
+    camera: { move: 'slide-down', reason: 'descent' },
+    chroma: { palette: ['#062a4a', '#7dd3fc', 'red'], warmth: -99, saturation: 500 },
+    caption: { emphasis: 'descent' }, type: null,
+    evidence: { kind: 'figure', figure: '1000' },
+    template: { layout: 'illustration' }, documentary: null,
+    asset: { icon: 'waves' }, audio: { cue: 'sync-word', word: 'descent' },
+  } };
+  const out = parseLocalDirection(JSON.stringify([row]), 1)![0];
+  assert.equal(out.engines?.vector?.draw, 'submersible sinking');
+  assert.equal(out.engines?.vector?.background, 'clean');
+  assert.equal(out.engines?.motion?.how, 'sink');
+  assert.equal(out.engines?.chroma?.palette.length, 2);
+  assert.equal(out.engines?.chroma?.warmth, -40);
+  assert.equal(out.engines?.chroma?.saturation, 140);
+  assert.equal(out.engines?.type, null);
+  const bad = parseLocalDirection(JSON.stringify([{ ...ROW, engines: {
+    vector: { draw: '' }, motion: { how: 'explode' }, chroma: { palette: ['red'] },
+    audio: { cue: 'shout' },
+  } }]), 1)![0];
+  assert.equal(bad.engines?.vector, null);
+  assert.equal(bad.engines?.motion, null);
+  assert.equal(bad.engines?.chroma, null);
+  assert.equal(bad.engines?.audio, null);
+  const { system } = buildLocalDirectorPrompt(['One.']);
+  assert.match(system, /"engines"/);
+  assert.match(system, /need-based/);
+  assert.match(system, /never random joined shapes/);
+});

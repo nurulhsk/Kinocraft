@@ -167,6 +167,12 @@ export function applyNeedBasedEngines(
   scenes.forEach((scene, idx) => {
     const caption = captions[idx] ?? scene.caption;
     const dir = directions?.[idx];
+    // Per-engine Qwen decisions (owner 2026-12-23): same shared model
+    // tuned for every engine, PulseCut directs, need-based nulls.
+    // Literal-copy fields are verified against this caption below.
+    const model = dir?.engines;
+    const inCaption = (text?: string | null): boolean =>
+      Boolean(text && caption.toLowerCase().includes(text.trim().toLowerCase()));
     const intention = (dir?.intention ?? 'statement').toLowerCase();
     const emotion = dir?.emotion ?? 'neutral';
     const eKey = emotionKey(emotion);
@@ -183,6 +189,8 @@ export function applyNeedBasedEngines(
     const figureRaw = caption.match(/\d[\d,.]*\s*(?:%|percent|billion|million|thousand|dollars?)?/i)?.[0]?.trim().replace(/[,.]+$/, '');
     // A bare year is a documentary date cue, not an evidence figure.
     const figure = figureRaw && /^(1[0-9]{3}|20[0-2][0-9])$/.test(figureRaw) ? undefined : figureRaw;
+    const modelFigure = model?.evidence && inCaption(model.evidence.figure)
+      ? model.evidence.figure : undefined;
 
     /* Cleanup: remove forced overlays the old simultaneous pass
      * added (headline/frame/icon/ring/strap), unless locked. */
@@ -206,7 +214,9 @@ export function applyNeedBasedEngines(
 
     /* VectorForge: the hero illustration, when the scene is drawn.
      * Typographic scenes are carried by type, not shapes. */
-    if (hasIllustration) selected.push({ engine: 'vector-forge', reason: 'hero illustration carries the scene' });
+    if (hasIllustration) selected.push({ engine: 'vector-forge', reason: model?.vector
+      ? `Qwen draw "${model.vector.draw}" (avoid ${model.vector.avoid || 'random shapes'}), ${model.vector.background} background`
+      : 'hero illustration carries the scene' });
     else if (isTypographic) notNeeded.push({ engine: 'vector-forge', reason: 'typographic scene, type carries it' });
     else notNeeded.push({ engine: 'vector-forge', reason: 'no illustration in scene' });
 
@@ -217,8 +227,21 @@ export function applyNeedBasedEngines(
       const role = roleOf(el, vi, visible.length);
       const isManual = manual.has(el.id) && Object.values(el.motionTracks ?? {}).some(k => (k?.length ?? 0) > 0);
       if (el.locked || isManual) return;
-      const p = motionFor(role, intention, emotion, vi);
-      const wordAt = words.findIndex(w => w.length > 3 &&
+      let p = motionFor(role, intention, emotion, vi);
+      if (role === 'hero' && model?.motion) {
+        const howMap: Record<string, EntranceAnimation> = {
+          fade: 'fade', rise: 'slide-up', sink: 'slide-down', drift: 'slide-right',
+          'push-in': 'zoom-in', 'pull-back': 'zoom-in', still: 'fade',
+        };
+        const speedDur = model.motion.speed === 'slow' ? 1.15 : model.motion.speed === 'fast' ? 0.5 : 0.8;
+        p = { animation: howMap[model.motion.how] ?? p.animation, easing: 'ease-out',
+          duration: model.motion.how === 'still' ? 1.2 : speedDur, baseDelay: 0.15 };
+      }
+      const modelWord = role === 'hero' && model?.audio?.cue === 'sync-word' && inCaption(model.audio.word)
+        ? words.findIndex(w => w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '') ===
+            model.audio!.word.toLowerCase().replace(/[^\p{L}\p{N}]/gu, ''))
+        : -1;
+      const wordAt = modelWord >= 0 ? modelWord : words.findIndex(w => w.length > 3 &&
         el.label.toLowerCase().includes(w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')));
       const sync = wordAt >= 0 && words.length > 1
         ? (wordAt / words.length) * Math.min(1.2, scene.duration * 0.3) : 0;
@@ -230,11 +253,15 @@ export function applyNeedBasedEngines(
         0, Math.max(0, scene.duration - 0.3)));
       motions.add(`${role}:${p.animation}/${p.easing}/${p.duration}s`);
     });
-    if (motions.size) selected.push({ engine: 'motion-forge', reason: 'role-differentiated layer motion' });
+    if (motions.size) selected.push({ engine: 'motion-forge', reason: model?.motion
+      ? `Qwen motion ${model.motion.how}/${model.motion.speed} on hero, role motion elsewhere`
+      : 'role-differentiated layer motion' });
     else notNeeded.push({ engine: 'motion-forge', reason: 'no generated layers to animate' });
 
     /* AudioEngine: only when word-sync actually shifts a layer. */
-    if (maxSync > 0.05) selected.push({ engine: 'audio-engine', reason: 'layer delays synced to narration words' });
+    if (maxSync > 0.05) selected.push({ engine: 'audio-engine', reason: model?.audio
+      ? `Qwen audio cue ${model.audio.cue} on "${model.audio.word}"` : 'layer delays synced to narration words' });
+    else if (model?.audio && inCaption(model.audio.word)) selected.push({ engine: 'audio-engine', reason: `Qwen audio cue ${model.audio.cue} on "${model.audio.word}"` });
     else notNeeded.push({ engine: 'audio-engine', reason: 'no layer timing to sync' });
 
     /* TypeMotion: only on a headline that already exists and earns
@@ -246,8 +273,12 @@ export function applyNeedBasedEngines(
     let typed = 0;
     for (const el of headlineLayers) {
       if (manual.has(el.id) && el.typeMotion) { typed++; continue; }
-      const effect: TypeEffect = /\d/.test(el.text ?? '') && (el.text ?? '').trim().length <= 14
-        ? 'counter' : TYPE_EFFECT_BY_INTENTION[intention] ?? 'rise';
+      const modelEffect = model?.type && model.type.headline.split(/\s+/)
+        .every(w => inCaption(w.replace(/[^\p{L}\p{N}%]/gu, '')))
+        ? model.type.effect as TypeEffect : undefined;
+      const effect: TypeEffect = modelEffect
+        ?? (/\d/.test(el.text ?? '') && (el.text ?? '').trim().length <= 14
+          ? 'counter' : TYPE_EFFECT_BY_INTENTION[intention] ?? 'rise');
       const settings = normalizeTypeMotion({
         effect, split: effect === 'type' ? 'character' : 'word',
         duration: 0.55 + arc * 0.3, stagger: 0.05, distance: 38,
@@ -259,13 +290,17 @@ export function applyNeedBasedEngines(
     else notNeeded.push({ engine: 'type-motion', reason: 'no headline earns kinetic type' });
 
     /* SceneTemplate: typographic layout/cards only. No frame bars. */
-    if (isTypographic) selected.push({ engine: 'scene-template', reason: 'typographic layout and cards' });
+    if (isTypographic) selected.push({ engine: 'scene-template', reason: model?.template
+      ? `Qwen layout ${model.template.layout}` : 'typographic layout and cards' });
+    else if (model?.template) selected.push({ engine: 'scene-template', reason: `Qwen layout ${model.template.layout}, clean composition` });
     else notNeeded.push({ engine: 'scene-template', reason: 'illustration composition carries layout' });
 
     /* AssetVault: only where an icon already serves the layout.
      * Never a badge dropped on an illustration. */
-    if (hasIcon) selected.push({ engine: 'asset-vault', reason: 'icon serves the layout' });
-    else notNeeded.push({ engine: 'asset-vault', reason: 'no icon needed' });
+    if (hasIcon) selected.push({ engine: 'asset-vault', reason: model?.asset
+      ? `Qwen icon "${model.asset.icon}" serves the layout` : 'icon serves the layout' });
+    else notNeeded.push({ engine: 'asset-vault', reason: model?.asset
+      ? `Qwen icon "${model.asset.icon}" not needed over clean hero` : 'no icon needed' });
 
     /* Evidence: literal figure only, and only if no data layer
      * already shows it. No figure -> gives nothing. */
@@ -277,19 +312,22 @@ export function applyNeedBasedEngines(
       scene.elements.push({
         id: `${scene.id}-pulse-evidence`, type: 'metric', label: 'Evidence / narrated figure',
         x: 74, y: 72, width: 22, height: 14, text: keyword || 'figure',
-        accentValue: figure, color: accent, fontSize: 40, opacity: 1,
+        accentValue: modelFigure ?? figure, color: accent, fontSize: 40, opacity: 1,
         animation: 'zoom-in', easing: 'spring', animDuration: 0.7, delay: 0.4,
         zIndex: maxZ + 10,
       });
       overlaysAdded++;
-      selected.push({ engine: 'evidence', reason: `literal figure "${figure}" in narration` });
+      selected.push({ engine: 'evidence', reason: modelFigure
+        ? `Qwen evidence figure "${modelFigure}" literal in narration`
+        : `literal figure "${figure}" in narration` });
     } else {
       notNeeded.push({ engine: 'evidence', reason: figure ? 'hierarchy budget spent' : 'no literal figure in narration' });
     }
 
     /* Documentary: chapter/quote/source/date cue only, rare,
      * at most one strap per video, never beside an evidence card. */
-    const cue = documentaryCue(caption);
+    const cue = (model?.documentary && inCaption(model.documentary.card)
+      ? model.documentary.card : null) ?? documentaryCue(caption);
     if (hasDocumentary) {
       selected.push({ engine: 'documentary-studio', reason: 'documentary layer already present' });
     } else if (cue && overlaysAdded === 0 && documentaryUsed === 0 && !isTypographic) {
@@ -314,15 +352,19 @@ export function applyNeedBasedEngines(
 
     /* CaptionStudio: emphasis only when a word truly carries the
      * sentence — a figure, a contrast, or a question keyword. */
-    const emphasisEarned = Boolean(figure) || intention === 'contrast' || intention === 'question';
+    const modelEmphasis = model?.caption && inCaption(model.caption.emphasis)
+      ? model.caption.emphasis : undefined;
+    const emphasisEarned = Boolean(modelEmphasis) || Boolean(figure) || intention === 'contrast' || intention === 'question';
     if (scene.captionHighlightedWords?.length) {
       selected.push({ engine: 'caption-studio', reason: 'emphasis already set' });
-    } else if (emphasisEarned && keyword) {
+    } else if (emphasisEarned && (modelEmphasis || keyword)) {
+      const target = (modelEmphasis ?? keyword).toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
       const at = words.findIndex(w =>
-        w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '') === keyword.toLowerCase());
+        w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '') === target);
       if (at >= 0) {
         scene.captionHighlightedWords = [at];
-        selected.push({ engine: 'caption-studio', reason: `emphasis on "${keyword}"` });
+        selected.push({ engine: 'caption-studio', reason: modelEmphasis
+          ? `Qwen emphasis on "${modelEmphasis}"` : `emphasis on "${keyword}"` });
       } else notNeeded.push({ engine: 'caption-studio', reason: 'keyword not in caption' });
     } else {
       notNeeded.push({ engine: 'caption-studio', reason: 'plain statement, no emphasis earned' });
@@ -335,12 +377,14 @@ export function applyNeedBasedEngines(
       notNeeded.push({ engine: 'chroma-craft', reason: 'no grade on scene' });
     } else if (scene.colorGrade.mode !== 'autonomous') {
       notNeeded.push({ engine: 'chroma-craft', reason: 'manual grade kept' });
-    } else if (eKey === 'neutral' && intention === 'statement') {
+    } else if (eKey === 'neutral' && intention === 'statement' && !model?.chroma) {
       notNeeded.push({ engine: 'chroma-craft', reason: 'neutral statement, grade already right' });
     } else {
-      const warm = eKey === 'joy' || eKey === 'love' || eKey === 'warning' ? 14
+      const warm = model?.chroma ? model.chroma.warmth
+        : eKey === 'joy' || eKey === 'love' || eKey === 'warning' ? 14
         : eKey === 'sorrow' || eKey === 'fear' ? -16 : eKey === 'calm' ? -6 : 4;
-      const sat = eKey === 'sorrow' ? 82 : eKey === 'joy' || eKey === 'wonder' ? 118 : 104;
+      const sat = model?.chroma ? model.chroma.saturation
+        : eKey === 'sorrow' ? 82 : eKey === 'joy' || eKey === 'wonder' ? 118 : 104;
       scene.colorGrade = {
         ...scene.colorGrade,
         saturation: clamp(Math.round(sat + arc * 14 - 7 + idx * 2), 60, 140),
@@ -349,13 +393,16 @@ export function applyNeedBasedEngines(
         contrast: clamp(Math.round(102 + arc * 10 + (intention === 'warning' ? 8 : 0)), 90, 125),
       };
       gradeNote = `sat ${scene.colorGrade.saturation} warmth ${scene.colorGrade.warmth} hue ${scene.colorGrade.hue}`;
-      selected.push({ engine: 'chroma-craft', reason: `grade follows ${eKey} emotion/arc` });
+      selected.push({ engine: 'chroma-craft', reason: model?.chroma
+        ? `Qwen palette ${model.chroma.palette.join(' ')} warmth ${model.chroma.warmth} sat ${model.chroma.saturation}`
+        : `grade follows ${eKey} emotion/arc` });
     }
 
     /* CameraMotion: only an earned move. Locked is a decision,
      * recorded as not-needed — restraint, not absence. */
     if (scene.cameraMotion?.enabled) {
-      selected.push({ engine: 'camera-motion', reason: 'earned whole-frame move' });
+      selected.push({ engine: 'camera-motion', reason: model?.camera
+        ? `Qwen camera ${model.camera.move}: ${model.camera.reason}` : 'earned whole-frame move' });
     } else {
       notNeeded.push({ engine: 'camera-motion', reason: 'locked camera, layer motion only' });
     }

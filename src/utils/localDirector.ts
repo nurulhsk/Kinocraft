@@ -29,6 +29,25 @@ export interface LocalSceneDirection {
   setting: string;
   style: string;
   camera: LocalCamera;
+  /** Per-engine tuned decisions from the SAME shared model run
+   *  (owner 2026-12-23: model in every engine, PulseCut directs).
+   *  Absent/null engine = that engine gives nothing (need-based). */
+  engines?: EngineModelDecisions;
+}
+
+export interface EngineModelDecisions {
+  vector?: { draw: string; avoid: string; background: 'clean' | 'place' } | null;
+  motion?: { how: string; speed: 'slow' | 'normal' | 'fast' } | null;
+  camera?: { move: LocalCamera; reason: string } | null;
+  chroma?: { palette: string[]; warmth: number; saturation: number } | null;
+  caption?: { emphasis: string } | null;
+  type?: { headline: string; effect: string } | null;
+  evidence?: { kind: string; figure: string } | null;
+  template?: { layout: string } | null;
+  documentary?: { card: string } | null;
+  asset?: { icon: string } | null;
+  audio?: { cue: string; word: string } | null;
+  renderer?: { kind: 'vector' | 'three3d' | 'd3-data' | 'typographic'; reason: string } | null;
 }
 
 export const LOCAL_MODEL_ID = 'onnx-community/Qwen3-1.7B-ONNX';
@@ -42,8 +61,13 @@ const clean = (v: unknown, max = 160): string =>
   typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '';
 
 /** Whole script in once; one compact JSON object per scene out. */
-export function buildLocalDirectorPrompt(captions: readonly string[]): { system: string; user: string } {
+export function buildLocalDirectorPrompt(
+  captions: readonly string[],
+  range?: { from: number; to: number },
+): { system: string; user: string } {
   const lines = captions.map((c, i) => `${i + 1}. ${c.trim()}`).join('\n');
+  const from = range?.from ?? 0;
+  const to = range?.to ?? captions.length;
   return {
     system:
       'You are a film director for flat vector explainer videos. Read the WHOLE script first: ' +
@@ -54,6 +78,20 @@ export function buildLocalDirectorPrompt(captions: readonly string[]): { system:
       '"subject" (one concrete thing to draw), "setting" (where), "style" (visual style fitting this script), ' +
       '"camera" (locked/zoom-in/zoom-out/slide-down/slide-up/slide-side). ' +
       'Camera moves only where meaning earns it; most scenes are "locked". Never invent facts, numbers or names not in the script. ' +
+      'ALSO give "engines": one tuned decision for EACH engine of the video app, or null when that engine is not needed for this scene (need-based: an unneeded engine gives nothing). ' +
+      '"vector":{"draw":exactly what ONE clear hero to draw so a viewer understands the sentence in 1 second — a real logical subject, never random joined shapes,"avoid":what NOT to draw,"background":"clean" (default quiet colour field) or "place" only when the place itself is part of the meaning} or null when illustration is NOT needed because typographic/data/type treatment carries this scene — VectorForge is not mandatory in every video. PulseCut selects only the engines this script needs and assigns each its specific work. ' +
+      '"motion":{"how":fade/rise/sink/drift/push-in/pull-back/still,"speed":slow/normal/fast} — animate the hero meaningfully, no random small objects. ' +
+      '"camera":{"move":same camera enum,"reason":short} ' +
+      '"chroma":{"palette":[2-3 hex colours fitting emotion/world, hero must contrast background],"warmth":-40..40,"saturation":60..140} ' +
+      '"caption":{"emphasis":one word copied exactly from the sentence, or null} ' +
+      '"type":{"headline":short headline using ONLY words from the sentence,"effect":rise/focus/wipe/type/counter} or null unless typographic treatment fits ' +
+      '"evidence":{"kind":"figure","figure":number copied exactly from sentence} or null when no literal figure ' +
+      '"template":{"layout":"illustration" or "typographic"} ' +
+      '"documentary":{"card":chapter/quote/source text copied exactly from sentence} or null ' +
+      '"asset":{"icon":one simple icon name} or null unless an icon layout fits ' +
+      '"audio":{"cue":sync-word/pause/swell/duck,"word":word copied from sentence} or null. ' +
+      '"renderer":{"kind":"vector" (flat illustration) or "three3d" (Three.js depth/rotation scene) or "d3-data" (D3 chart, only literal figures) or "typographic","reason":short} — choose what this scene truly needs; not everything is vector graphics. ' +
+      'Keep every value very short. ' +
       'Example for 2 sentences: [{"meaning":"A farmer starts work at dawn","emotion":"calm","intention":"statement","subject":"farmer with plough","setting":"green field at sunrise","style":"warm earthy flat vector","camera":"locked"},' +
       '{"meaning":"Rain threatens the crop","emotion":"worry","intention":"warning","subject":"dark storm cloud","setting":"field under grey sky","style":"stark flat vector","camera":"zoom-in"}]',
     user: `/no_think\nScript (${captions.length} sentences):\n${lines}\n\nJSON array of ${captions.length} objects:`,
@@ -98,6 +136,7 @@ export function parseLocalDirection(raw: unknown, expected: number): LocalSceneD
       setting,
       style: clean(row.style, 80) || 'flat vector illustration',
       camera: CAMERAS.has(cameraRaw) ? cameraRaw : 'locked',
+      engines: parseEngineDecisions(row.engines),
     });
   }
   // Benchmark guardrails: small models sometimes copy the prompt
@@ -111,7 +150,10 @@ export function parseLocalDirection(raw: unknown, expected: number): LocalSceneD
 
 /** Illustration hint fed to the hero matcher (subject + setting + style). */
 export function localVisualHint(d: LocalSceneDirection): string {
-  return `${d.subject} in ${d.setting}, ${d.style}`;
+  const draw = d.engines?.vector?.draw;
+  return draw
+    ? `${draw} — ${d.subject} in ${d.setting}, ${d.style}`
+    : `${d.subject} in ${d.setting}, ${d.style}`;
 }
 
 export interface LocalCameraMotion {
@@ -178,4 +220,73 @@ export function mergeLocalWithRule(
       intention: d.intention || r?.intention || 'statement',
     };
   });
+}
+
+/* ---------------- per-engine model decisions ----------------
+ * Same shared Qwen run, tuned per engine. Every field is validated
+ * against an enum / hex / range; anything invalid becomes null for
+ * that engine only (need-based: it gives nothing), never a failure
+ * of the whole direction. Literal-copy fields (caption emphasis,
+ * evidence figure, documentary card, type headline, audio word) are
+ * additionally checked against the actual caption at apply time in
+ * pulseEngineSelection — the model can never invent a fact. */
+const MOTION_HOW = new Set(['fade','rise','sink','drift','push-in','pull-back','still']);
+const TYPE_EFFECTS = new Set(['rise','focus','wipe','type','counter','slide','drop','gradient','scale']);
+const AUDIO_CUES = new Set(['sync-word','pause','swell','duck']);
+const HEX6 = /^#[0-9a-f]{6}$/i;
+const rec = (v: unknown): Record<string, unknown> | null =>
+  v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : null;
+const clampN = (v: unknown, lo: number, hi: number, fb: number): number =>
+  typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v))) : fb;
+
+export function parseEngineDecisions(raw: unknown): EngineModelDecisions | undefined {
+  const e = rec(raw);
+  if (!e) return undefined;
+  const out: EngineModelDecisions = {};
+  const vector = rec(e.vector);
+  out.vector = vector && clean(vector.draw, 90)
+    ? { draw: clean(vector.draw, 90), avoid: clean(vector.avoid, 60),
+        background: vector.background === 'place' ? 'place' : 'clean' }
+    : null;
+  const motion = rec(e.motion);
+  const how = clean(motion?.how, 20).toLowerCase();
+  out.motion = motion && MOTION_HOW.has(how)
+    ? { how, speed: motion.speed === 'slow' || motion.speed === 'fast' ? motion.speed : 'normal' }
+    : null;
+  const camera = rec(e.camera);
+  const move = clean(camera?.move, 20).toLowerCase().replace(/[\s_]+/g, '-') as LocalCamera;
+  out.camera = camera && CAMERAS.has(move) ? { move, reason: clean(camera.reason, 60) } : null;
+  const chroma = rec(e.chroma);
+  const palette = Array.isArray(chroma?.palette)
+    ? chroma.palette.filter((c): c is string => typeof c === 'string' && HEX6.test(c)).slice(0, 3)
+    : [];
+  out.chroma = chroma && palette.length >= 2
+    ? { palette, warmth: clampN(chroma.warmth, -40, 40, 0), saturation: clampN(chroma.saturation, 60, 140, 100) }
+    : null;
+  const caption = rec(e.caption);
+  out.caption = caption && clean(caption.emphasis, 40) ? { emphasis: clean(caption.emphasis, 40) } : null;
+  const type = rec(e.type);
+  const effect = clean(type?.effect, 20).toLowerCase();
+  out.type = type && clean(type.headline, 60)
+    ? { headline: clean(type.headline, 60), effect: TYPE_EFFECTS.has(effect) ? effect : 'rise' }
+    : null;
+  const evidence = rec(e.evidence);
+  out.evidence = evidence && clean(evidence.figure, 30)
+    ? { kind: 'figure', figure: clean(evidence.figure, 30) } : null;
+  const template = rec(e.template);
+  out.template = template
+    ? { layout: template.layout === 'typographic' ? 'typographic' : 'illustration' } : null;
+  const documentary = rec(e.documentary);
+  out.documentary = documentary && clean(documentary.card, 80) ? { card: clean(documentary.card, 80) } : null;
+  const asset = rec(e.asset);
+  out.asset = asset && clean(asset.icon, 30) ? { icon: clean(asset.icon, 30).toLowerCase() } : null;
+  const audio = rec(e.audio);
+  const cue = clean(audio?.cue, 20).toLowerCase();
+  out.audio = audio && AUDIO_CUES.has(cue) ? { cue, word: clean(audio.word, 40) } : null;
+  const renderer = rec(e.renderer);
+  const kind = clean(renderer?.kind, 20).toLowerCase();
+  out.renderer = renderer && ['vector','three3d','d3-data','typographic'].includes(kind)
+    ? { kind: kind as 'vector' | 'three3d' | 'd3-data' | 'typographic', reason: clean(renderer.reason, 60) }
+    : null;
+  return out;
 }
