@@ -114,13 +114,13 @@ export function RepoLinksPanel({ scenes, onApplyScenes }: {
             disabled={!scenes.length}
             onClick={() => { onApplyScenes(applyCameraTransitionPlan(scenes)); setApplied(true); }}
           >
-            Apply camera + transitions to scenes
+            Apply camera, transitions + layer timing
           </button>
         )}
       </div>
       {applied && (
         <p role="status" className="text-xs text-emerald-300">
-          Applied to {scenes.length} scenes — camera motion and transitions updated. Undo in the editor brings the old ones back.
+          Applied to {scenes.length} scenes — camera, transitions and layer timing updated. Undo in the editor brings the old ones back.
         </p>
       )}
       {REPO_LINK_CAPABILITIES.map(cap => (

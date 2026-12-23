@@ -45,8 +45,8 @@ test('apply plan sets camera + transition on new scenes, originals untouched', (
   const applied = applyCameraTransitionPlan(scenes);
   assert.equal(JSON.stringify(scenes), before);
   assert.notEqual(applied[0], scenes[0]);
-  assert.equal(applied[0].elements, scenes[0].elements);
   assert.equal(applied[0].caption, scenes[0].caption);
+  assert.equal(applied[0].duration, scenes[0].duration);
   // Depth scene: camera slides down with the journey, earned transition in.
   assert.equal(applied[1].cameraMotion?.enabled, true);
   assert.ok((applied[1].cameraMotion?.to.y ?? 0) > (applied[1].cameraMotion?.from.y ?? 0));
@@ -56,6 +56,23 @@ test('apply plan sets camera + transition on new scenes, originals untouched', (
   // Reveal scene: slow push in.
   assert.equal(applied[2].cameraMotion?.enabled, true);
   assert.ok((applied[2].cameraMotion?.to.zoom ?? 0) > (applied[2].cameraMotion?.from.zoom ?? 0));
+});
+
+test('apply plan staggers layer delays on cues, locked/hidden untouched', () => {
+  const el = (id: string, delay: number, extra: object = {}) =>
+    ({ id, delay, zIndex: 1, hidden: false, locked: false, ...extra }) as never;
+  const sceneWithLayers = {
+    ...scene('A journey down', 4),
+    elements: [el('a', 0), el('b', 0.1), el('c', 0.2), el('d', 0.3),
+      el('locked', 0.4, { locked: true }), el('hidden', 0.5, { hidden: true })],
+  } as Scene;
+  const [applied] = applyCameraTransitionPlan([sceneWithLayers]);
+  const delayOf = (id: string) => applied.elements.find(e => e.id === id)?.delay ?? -1;
+  assert.ok(delayOf('a') < delayOf('b') && delayOf('b') < delayOf('c') && delayOf('c') < delayOf('d'));
+  assert.ok(delayOf('d') <= 4 - 0.8);
+  assert.equal(delayOf('locked'), 0.4);
+  assert.equal(delayOf('hidden'), 0.5);
+  assert.equal(sceneWithLayers.elements[0].delay, 0);
 });
 
 test('wiring: only RepoLinksPanel imports it; PulseCut files never do; no local model', () => {
