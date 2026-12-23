@@ -402,32 +402,12 @@ function composedSubjectPaths(d: D, subject: string, setting: string, pal: Style
   return p;
 }
 
-/** World-feeling layer for ANY setting: instant read of the world. */
-function worldFeelingPaths(d: D, styleId: string, setting: string, pal: StyleProfile['palette'], seed: number): VectorPath[] {
-  const p: VectorPath[] = [];
-  const rnd = (i:number)=>{let x=Math.imul((i+seed*31)^0x9e3779b9,2654435761)>>>0;x^=x>>>15;return (x>>>0)/4294967296;};
-  if (styleId==='ocean-deep') {
-    for(let i=0;i<5;i++) p.push(d.poly(`Underwater light ray ${i}`,[[0.12+i*0.18,-0.02],[0.19+i*0.18,-0.02],[0.3+i*0.18,0.72],[0.18+i*0.18,0.72]],pal.far));
-    for(let i=0;i<14;i++) p.push(d.ellipse(`Underwater marine snow ${i}`,rnd(i),0.1+rnd(i+20)*0.75,0.008+rnd(i+40)*0.008,0.008+rnd(i+40)*0.008,'#cfeeff'));
-    for(let i=0;i<8;i++) p.push(d.ellipse(`Underwater bubble ${i}`,0.08+rnd(i+60)*0.84,0.2+rnd(i+80)*0.65,0.014+(i%3)*0.007,0.014+(i%3)*0.007,'#e8f6ff'));
-    for(let i=0;i<4;i++) p.push(d.blob(`Underwater fish silhouette ${i}`,[[0.1+i*0.24,0.3+(i%2)*0.18],[0.16+i*0.24,0.27+(i%2)*0.18],[0.22+i*0.24,0.3+(i%2)*0.18],[0.16+i*0.24,0.33+(i%2)*0.18]],pal.ground));
-    p.push(d.poly('Underwater vignette top',[[-0.05,-0.05],[1.05,-0.05],[1.05,0.1],[0.5,0.03],[-0.05,0.1]],pal.ground));
-    p.push(d.poly('Underwater vignette bottom',[[-0.05,1.05],[1.05,1.05],[1.05,0.9],[0.5,0.97],[-0.05,0.9]],pal.ground));
-  } else if (styleId==='cosmic-dark') {
-    for(let i=0;i<26;i++) p.push(d.sparkle(`Space star ${i}`,rnd(i),rnd(i+30)*0.85,0.012+rnd(i+50)*0.014,'#ffffff'));
-    p.push(d.ellipse('Space distant planet',0.86,0.18,0.07,0.07,pal.accent));
-  } else if (styleId==='folk-earthy') {
-    p.push(d.ellipse('Village warm sun',0.84,0.16,0.07,0.07,'#ffd968'));
-    for(let i=0;i<6;i++) p.push(...d.birds(`Village birds ${i}`,0.14+i*0.13,0.16+(i%2)*0.06,0.65,pal.ground));
-  } else if (styleId==='urban-neon') {
-    for(let i=0;i<10;i++) p.push(d.rect(`City neon window ${i}`,0.06+rnd(i)*0.88,0.14+rnd(i+20)*0.5,0.035,0.05,0.004,i%2?pal.accent:'#ffd968'));
-  } else if (styleId==='archival-sepia') {
-    p.push(d.poly('History vignette top',[[-0.05,-0.05],[1.05,-0.05],[1.05,0.08],[0.5,0.02],[-0.05,0.08]],pal.ground));
-    for(let i=0;i<4;i++) p.push(d.rect(`History column silhouette ${i}`,0.05+i*0.28,0.18,0.045,0.62,0.006,pal.far));
-  } else if (styleId==='natural-green') {
-    for(let i=0;i<8;i++) p.push(...d.leaf(`Nature leaf drift ${i}`,rnd(i),0.15+rnd(i+20)*0.6,0.04,pal.mid,i%2?1:-1));
-  }
-  return p;
+/** No repeated background pattern template for ANY script/world.
+ * Background is clean colour (cleanComposition); place illustration
+ * only when place is the meaning. Light only from a real source in
+ * the hero itself, never decorative ray trapezoids. */
+function worldFeelingPaths(_d: D, _styleId: string, _setting: string, _pal: StyleProfile['palette'], _seed: number): VectorPath[] {
+  return [];
 }
 
 export function generalComposition(caption: string, sceneIndex: number, landscape: boolean, ctx: IntentionContext = {}): { family: string; composition: Composition; signature: string } {

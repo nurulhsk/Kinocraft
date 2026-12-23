@@ -57,7 +57,7 @@ test('16:9 and vertical illustrations are full-bleed edge-to-edge layers', () =>
     for (const el of elements.filter((e) => e.type === 'image')) {
       assert.equal(el.fullBleed, true, `${aspect} ${el.label}`);
       assert.deepEqual([el.x, el.y, el.width, el.height], [0, 0, 100, 100]);
-      assert.ok(el.vectorGraphic && el.vectorGraphic.paths.length >= 3);
+      assert.ok(el.vectorGraphic && el.vectorGraphic.paths.length >= 1);
       assert.ok(el.imageUrl?.startsWith('data:image/svg+xml'));
     }
   }
@@ -143,7 +143,7 @@ test('generality: full-frame animated layers in 16:9 and vertical for other topi
           assert.equal(el.fullBleed, true);
           assert.deepEqual([el.x, el.y, el.width, el.height], [0, 0, 100, 100]);
           assert.ok(el.motionTracks, 'proper animation tracks');
-          assert.ok(el.vectorGraphic && el.vectorGraphic.paths.length >= 3);
+          assert.ok(el.vectorGraphic && el.vectorGraphic.paths.length >= 1);
         }
       }
     });

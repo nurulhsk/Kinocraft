@@ -110,9 +110,9 @@ test('leading lines draw as flat palette shapes for every kind', () => {
 });
 
 test('foreground framing belongs to the place and never covers centre', () => {
-  assert.equal(framingForSetting('field'), 'branch');
-  assert.equal(framingForSetting('home-interior', 'neutral', 0), 'window');
-  assert.equal(framingForSetting('home-interior', 'neutral', 1), 'doorway');
+  assert.equal(framingForSetting('field'), 'none'); // no corner frame pattern (owner 2026-12-23)
+  assert.equal(framingForSetting('home-interior', 'neutral', 0), 'none');
+  assert.equal(framingForSetting('home-interior', 'neutral', 1), 'none');
   assert.equal(framingForSetting('field', 'lonely'), 'none');
 
   const d = new D(true);
@@ -211,17 +211,17 @@ test('thumbnail readability scores contrast, size and separation', () => {
 test('composeScene plans a coherent, thumbnail-readable frame', () => {
   const plan = composeScene({ ...base, setting: 'field', gaze: 'right', emotion: 'hope' });
   assert.equal(plan.hero.anchor, 'left-third');
-  assert.equal(plan.framing, 'branch');
+  assert.equal(plan.framing, 'none');
   assert.equal(plan.framingSide, 'right'); // opposite the hero
   assert.equal(plan.leadingLines[0].kind, 'path');
   assert.ok(plan.scaleContrast >= 1.9);
   assert.ok(plan.values.ordered);
   assert.ok(plan.thumbnail.pass, JSON.stringify(plan.thumbnail));
   assert.ok(plan.horizonY > 0.5 && plan.horizonY < 0.85);
-  assert.match(plan.signature, /left-third\|medium\|hope\|path\|branch/);
+  assert.match(plan.signature, /left-third\|medium\|hope\|path\|none/);
 
   const interior = composeScene({ ...base, setting: 'home-interior', variant: 1 });
-  assert.equal(interior.framing, 'doorway');
+  assert.equal(interior.framing, 'none');
   assert.equal(interior.leadingLines[0].kind, 'shadow');
 
   const portrait = composeScene({ ...base, landscape: false, setting: 'riverbank' });
@@ -233,10 +233,8 @@ test('compositionLayers emits sentenceDraw layers, framing frontmost', () => {
   const d = new D(true);
   const plan = composeScene({ ...base, setting: 'garden', gaze: 'left' });
   const layers = compositionLayers(d, plan, pal);
-  assert.equal(layers.length, 2);
+  assert.equal(layers.length, 1); // no foreground frame pattern
   assert.equal(layers[0].name, 'Composition leading lines');
-  assert.match(layers[1].name, /Foreground frame branch/);
-  assert.ok(layers[1].delay > layers[0].delay);
   for (const layer of layers) assert.ok(layer.paths.length >= 3);
 });
 

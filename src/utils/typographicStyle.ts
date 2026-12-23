@@ -1050,62 +1050,10 @@ function createBuilder(opts: BuilderOptions) {
 
   // ---- ground: Scene Template colour block + Vector Forge pattern ----
   const ground = () => {
-    const blockPaths: VectorPath[] = [
-      rectPath('Ground', -2, -2, 104, 104, 0, layout.bg),
-    ];
-    // Corner accent is a subtle ring, not a filled disc: a big solid
-    // orange circle in the corner dominated every scene it appeared in.
-    if (opts.variant === 0) {
-      blockPaths.push(arcPath('Colour block ring', 99, 1, 13, 0, 360, theme.accent2, 5, 0.3));
-      blockPaths.push(rectPath('Colour block band', 0, safeBottom + 2, 100, 24, 0, layout.block, 0.88));
-    } else if (opts.variant === 1) {
-      // Slim, softened corner wedge — the old full diagonal slab was harsh.
-      blockPaths.push(polyPath('Colour block diagonal',
-        [[76, 0], [100, 0], [100, 15], [88, 15]], layout.block, 0.5));
-      blockPaths.push(arcPath('Colour block ring', 0, safeBottom, 11, 0, 360, theme.accent2, 5, 0.28));
-    } else {
-      blockPaths.push(rectPath('Colour block band', 0, 0, 100, portrait ? 13 : 18, 0, layout.block, 0.92));
-      blockPaths.push(arcPath('Colour block ring', 100, safeBottom - 2, 11, 0, 360, theme.accent2, 5, 0.32));
-    }
-    graphic('Scene Template / colour-block ground', blockPaths, { delay: 0 });
-
-    const patternPaths: VectorPath[] = [];
-    // Pattern lives in a corner clear of the badge/headline/text zone,
-    // at whisper opacity — texture at the edge, never noise behind type.
-    const zone = opts.variant === 0 ? { x: 68, y: 0, w: 32, h: 17 }
-      : opts.variant === 1 ? { x: 0, y: safeBottom - 15, w: 26, h: 14 }
-      : { x: 72, y: safeBottom - 19, w: 28, h: 17 };
-    if (opts.pattern === 'diagonal-stripes') {
-      for (let i = 0; i < 9; i += 1) {
-        const sx = zone.x + i * (zone.w / 8);
-        patternPaths.push(linePath('Diagonal stripe',
-          [[sx, zone.y + zone.h], [sx + zone.h * ar * 0.7, zone.y]],
-          layout.pattern, 3.5, layout.patternOpacity));
-      }
-    } else if (opts.pattern === 'dots') {
-      const cols = 6; const rows = 5;
-      for (let r = 0; r < rows; r += 1) {
-        for (let c = 0; c < cols; c += 1) {
-          patternPaths.push(circlePath('Pattern dot',
-            zone.x + 4 + c * ((zone.w - 8) / (cols - 1)),
-            zone.y + 4 + r * ((zone.h - 8) / (rows - 1)),
-            1.0, layout.pattern, Math.min(0.16, layout.patternOpacity + 0.03)));
-        }
-      }
-    } else {
-      for (let i = 0; i <= 6; i += 1) {
-        const gx = zone.x + (zone.w * i) / 6;
-        patternPaths.push(linePath('Grid vertical', [[gx, zone.y], [gx, zone.y + zone.h]],
-          layout.pattern, 2, layout.patternOpacity));
-      }
-      for (let i = 0; i <= 5; i += 1) {
-        const gy = zone.y + (zone.h * i) / 5;
-        patternPaths.push(linePath('Grid horizontal', [[zone.x, gy], [zone.x + zone.w, gy]],
-          layout.pattern, 2, layout.patternOpacity));
-      }
-    }
-    graphic('Vector Forge / pattern ground', patternPaths,
-      { delay: 0.05, animation: 'fade' });
+    // Clean colour ground only (owner 2026-12-23): no corner ring,
+    // diagonal wedge, band or stripe/dot/grid pattern in any video.
+    graphic('Scene Template / colour-block ground',
+      [rectPath('Ground', -2, -2, 104, 104, 0, layout.bg)], { delay: 0 });
   };
 
   /** Badge + title header shared by build templates. Returns content top %. */
