@@ -135,3 +135,47 @@ export function localCameraMotion(camera: LocalCamera): LocalCameraMotion | unde
     default: return undefined;
   }
 }
+
+/**
+ * Merge model direction WITH rule/world direction (owner 2026-12-23:
+ * AI was on, video unchanged — direction was only a keyword hint and
+ * replaced world logic). Model is authoritative for subject, setting,
+ * emotion, style, camera; rule direction contributes world continuity
+ * and named entities actually in the caption (Titanic/Everest/Mars in
+ * the sentence beat a drifting model subject). Never random.
+ */
+const NAMED_ENTITIES: [RegExp, string][] = [
+  [/\bmount everest\b/i, 'Mount Everest peak underwater'],
+  [/\btitanic\b/i, 'Titanic wreck on the ocean floor'],
+  [/\bsnailfish\b/i, 'pale snailfish in the deep ocean'],
+  [/\bchallenger deep\b/i, 'Challenger Deep trench floor'],
+  [/\bmars\b/i, 'Mars map compared with unmapped ocean floor'],
+  [/\bblack hole\b/i, 'black hole'],
+  [/\bcoral reef\b/i, 'coral reef'],
+];
+export function mergeLocalWithRule(
+  local: readonly LocalSceneDirection[],
+  rule: readonly LocalSceneDirection[],
+  captions: readonly string[],
+): LocalSceneDirection[] {
+  return local.map((d, i) => {
+    const r = rule[i];
+    const caption = captions[i] ?? '';
+    const named = NAMED_ENTITIES.find(([rx]) => rx.test(caption))?.[1];
+    const worldSetting = r && /world|underwater|ocean|abyss|deep/i.test(r.setting) ? r.setting : '';
+    const setting = worldSetting && !/ocean|underwater|sea|abyss|deep|trench/i.test(d.setting)
+      ? `${d.setting}, ${worldSetting}` : d.setting;
+    const oceanWorld = /ocean|underwater|abyss|trench|deep sea/i.test(`${setting} ${worldSetting} ${caption}`);
+    return {
+      ...d,
+      subject: named ?? d.subject,
+      setting,
+      style: oceanWorld && !/ocean|underwater|deep|dark blue/i.test(d.style)
+        ? 'dark ocean depth gradient, underwater, deepening blue'
+        : d.style,
+      camera: d.camera,
+      emotion: d.emotion || r?.emotion || 'neutral',
+      intention: d.intention || r?.intention || 'statement',
+    };
+  });
+}

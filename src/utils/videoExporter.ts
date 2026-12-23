@@ -241,14 +241,14 @@ export function drawSceneToCanvas(
     const wordsToRender = frame.visibleWords;
 
     if (wordsToRender.length > 0) {
-      const capFontSize = Math.round(capStyle.fontSize * 1.15 * unit);
+      const capFontSize = Math.round(Math.min(capStyle.fontSize * 1.0, height * 0.042 / Math.max(unit,0.001)) * unit);
       const fontFamilyCss = getCaptionFontCss(capStyle.fontFamily);
       ctx.font = `${capStyle.fontWeight} ${capFontSize}px ${fontFamilyCss}`;
-      const spaceW = ctx.measureText(' ').width * 1.15;
+      const spaceW = ctx.measureText(' ').width; // natural word spacing, no stretch
       const padX = capStyle.bgOpacity > 0.01 ? 26 * unit : 12 * unit;
       const pillSpace=Boolean(capStyle.activePillColor&&capStyle.activePillColor!=='transparent');
-      const wordPad=(pillSpace?8:captionWordPose(capStyle.wordAnimation,0,0).reserveScale?4:0)*unit;
-      const maxW = Math.max(1,Math.min(width*.94,width*(Math.max(48,Math.min(96,capStyle.maxWidthPct))/100))-padX*2);
+      const wordPad=(pillSpace?5:0)*unit;
+      const maxW = Math.max(1,Math.min(width*.76,width*(Math.max(48,Math.min(76,capStyle.maxWidthPct))/100))-padX*2);
       const wordWidth=(word:typeof wordsToRender[number])=>Math.min(maxW,ctx.measureText(word.displayText).width+wordPad*2);
 
       // Wrap timed words into measured lines
@@ -274,7 +274,7 @@ export function drawSceneToCanvas(
       const lineH = capFontSize * capStyle.lineHeight;
       const padY = capStyle.bgOpacity > 0.01 ? 16 * unit : 8 * unit;
       const widestLine = Math.max(...lines.map((l) => l.width), 0);
-      const boxW = Math.min(width * 0.94, widestLine + padX * 2);
+      const boxW = Math.min(width * 0.8, widestLine + padX * 2);
       const boxH = lines.length * lineH + padY * 2;
       const centerY = (Math.max(8, Math.min(92, capStyle.verticalOffsetPct)) / 100) * height;
       const boxY = Math.max(12 * unit, Math.min(height - boxH - 12 * unit, centerY - boxH / 2));

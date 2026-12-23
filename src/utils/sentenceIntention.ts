@@ -19,6 +19,10 @@ export interface IntentionContext {
   index?: number;
   /** Optional Local director subject/setting/style hint for hero matching. */
   visualHint?: string;
+  /** Authoritative direction (model merged with world logic): subject/
+   * setting/style/emotion/intention decide the scene, not a hint. */
+  direction?: { subject: string; setting: string; style: string; emotion: string; intention: string };
+  directions?: readonly { subject: string; setting: string; style: string; emotion: string; intention: string }[];
 }
 
 export interface SentenceIntention {

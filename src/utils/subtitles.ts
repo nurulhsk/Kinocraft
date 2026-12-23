@@ -89,12 +89,37 @@ export function estimateScriptCues(script: string, profile: AcousticProfile, wor
   const error = validateCues(cues, duration); if (error) throw new Error(error + ' Try fewer caption chunks.');
   return cues;
 }
-/** One scene per cue. Leading silence belongs to the first scene, gaps hold the preceding visual. */
+/** Scene spans from cues. Fragment cues (Whisper splitting one sentence:
+ * "…made on" / "their back.", "…crush you like" / "a soda can.") merge
+ * into the previous scene — a 0.3s fragment scene is never a scene.
+ * Complete short sentences ("Keep going.") stay their own scene.
+ * Leading silence belongs to the first scene, gaps hold the visual. */
+export function mergeFragmentCues(cues: readonly SubtitleCue[]): SubtitleCue[] {
+  const terminal = /[.!?।॥][\"”’']?\s*$/;
+  const out: SubtitleCue[] = [];
+  for (const cue of cues) {
+    const prev = out[out.length - 1];
+    const words = cue.text.trim().split(/\s+/).filter(Boolean).length;
+    const prevWords = prev ? prev.text.trim().split(/\s+/).filter(Boolean).length : 0;
+    const dangling = /[,;:]\s*$/.test(prev?.text ?? '')
+      || /\b(on|like|the|a|an|and|or|to|of|in|with|for|from|into|than|that|would|will|has|have|is|are|was|were|by|at|as|but|if|when|while)\s*$/i.test(prev?.text.trim() ?? '');
+    const fragment = prev && prevWords >= 3 && !terminal.test(prev.text.trim())
+      && (dangling || (words <= 3 && /^[a-z]/.test(cue.text.trim())));
+    if (fragment) {
+      prev.text = `${prev.text.trim()} ${cue.text.trim()}`;
+      prev.endSec = cue.endSec;
+      prev.wordTimes = [...(prev.wordTimes ?? []), ...(cue.wordTimes ?? [])];
+      if (!prev.wordTimes.length) prev.wordTimes = undefined;
+    } else out.push({ ...cue });
+  }
+  return out;
+}
 export function cueSceneSpans(cues: readonly SubtitleCue[], duration: number) {
   const error = validateCues(cues, duration); if (error) throw new Error(error);
-  return cues.map((cue, i) => {
+  const merged = mergeFragmentCues(cues);
+  return merged.map((cue, i) => {
     const startSec = i === 0 ? 0 : cue.startSec;
-    const endSec = cues[i + 1]?.startSec ?? duration;
+    const endSec = merged[i + 1]?.startSec ?? duration;
     return {startSec, endSec, durationSec: ms(endSec - startSec), caption: cue.text,
       captionWindow: {startSec: ms(cue.startSec - startSec), endSec: ms(Math.min(duration, cue.endSec) - startSec)}};
   });
