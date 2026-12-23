@@ -102,6 +102,26 @@ export function RepoLinksPanel({ scenes, onApplyScenes }: {
         The 16 repo tools, wired one by one. They read your current scenes only —
         PulseCut scene building is not touched. Turn a tool on to see its plan.
       </p>
+      {scenes.length > 0 && (
+        <div aria-label="Storyboard" className="flex gap-2 overflow-x-auto pb-1">
+          {storyboardShots(scenes).map((shot, i) => (
+            <div key={scenes[i].id} className="w-36 shrink-0 rounded-xl border border-white/10 bg-black/20 p-2.5">
+              <div className="flex items-center justify-between text-[11px] text-gray-400">
+                <span className="font-semibold text-gray-200">Scene {shot.scene}</span>
+                <span>{scenes[i].duration.toFixed(1)}s</span>
+              </div>
+              <p className="mt-1 line-clamp-2 min-h-8 text-xs text-gray-100">
+                {scenes[i].caption || '(no caption)'}
+              </p>
+              <p className="mt-1 text-[11px] leading-relaxed text-gray-400">
+                {shot.shot} shot · {cameraPresetFor(scenes[i].caption).id}
+                <br />
+                {i === 0 ? 'opens the video' : `in: ${scenes[i].transition}`} · {scenes[i].elements.filter(e => !e.hidden).length} layers
+              </p>
+            </div>
+          ))}
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs text-gray-300">{selected.length} of 16 on</span>
         <button className={btn} onClick={() => setAll(true)}>Turn all on</button>
