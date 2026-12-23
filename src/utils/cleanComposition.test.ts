@@ -45,7 +45,7 @@ test('rich layered scene: quiet place background, multiple objects, depth (owner
     captions.forEach((caption, i) => {
       const r = sentenceIllustrationElements(caption, i, `${name}${i}`, 0, '16:9', { captions, index: i });
       const names = layerNames(r.elements);
-      assert.ok(r.elements.length >= 3 && r.elements.length <= 6,
+      assert.ok(r.elements.length >= 3 && r.elements.length <= 10,
         `${name} ${i} layers ${names.join(',')}`);
       assert.ok(names.some(n => /Place background/.test(n)), `${name} ${i} place background`);
       assert.ok(names.some(n => /Midground context/.test(n)), `${name} ${i} midground depth`);

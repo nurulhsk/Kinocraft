@@ -241,6 +241,32 @@ function enrich(paths: VectorPath[], bg: string, level = 1, style?: SceneStyle):
       };
     }
     out.push(q);
+    // Professional facet density for ANY object (owner reference bar
+    // 2026-12-23, not copied): large forms get an inner light facet
+    // and a lower shade facet, like a human illustrator modelling
+    // volume — flat styles get a whisper, luminous styles more.
+    if (level >= 1 && ranked.slice(0, 3).some(r => r.i === i)) {
+      const b = bboxOf([p]);
+      if (b) {
+        const cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
+        const facet = (scale: number, dy: number, fill: string, opacity: number, name: string): VectorPath => ({
+          ...p, name: `${p.name} ${name}`, fill, gradient: undefined,
+          stroke: 'none', width: 0, shadow: undefined, appearance: { ...p.appearance, opacity },
+          nodes: p.nodes.map(n => ({
+            ...n,
+            x: cx + (n.x - cx) * scale,
+            y: cy + (n.y - cy) * scale + dy,
+            ...(n.in ? { in: [cx + (n.in[0] - cx) * scale, cy + (n.in[1] - cy) * scale + dy] as [number, number] } : {}),
+            ...(n.out ? { out: [cx + (n.out[0] - cx) * scale, cy + (n.out[1] - cy) * scale + dy] as [number, number] } : {}),
+          })),
+          contours: undefined,
+        });
+        out.push(facet(0.8, -((b.y1 - b.y0) * 0.05), mix(p.fill, '#ffffff', flat ? 0.18 : 0.34),
+          flat ? 0.28 : 0.4, 'facet light'));
+        out.push(facet(0.68, (b.y1 - b.y0) * 0.1, mix(p.fill, ink, 0.3),
+          flat ? 0.16 : 0.26, 'facet shade'));
+      }
+    }
   });
   return out;
 }
@@ -481,9 +507,9 @@ export function inferPlaceKind(text: string, bg: string): PlaceKind {
   if (/\b(mountain|peak|everest|summit|climb|himalaya|alps|valley|pass)\b/.test(t)) return 'mountain';
   if (/\b(desert|dune|sand|camel|caravan|oasis)\b/.test(t)) return 'desert';
   if (/\b(forest|jungle|tree|woodland|rainforest)\b/.test(t)) return 'forest';
+  if (/\b(field|farm|village|paddy|rice|crop|garden|farmer|goat|hut|rain|butterfly|caterpillar|hens?|courtyard)\b/.test(t)) return 'field';
   if (/\b(city|street|traffic|building|market|shop|office|school|hospital|station|train|bus|car)\b/.test(t)) return 'city';
   if (/\b(phone|computer|kitchen|room|home|house|table|box|coins|money|book|desk)\b/.test(t)) return 'interior';
-  if (/\b(field|farm|village|paddy|rice|crop|garden|farmer|goat|hut|rain|butterfly|caterpillar)\b/.test(t)) return 'field';
   return luminance(bg) < 0.08 ? 'space' : 'generic';
 }
 
@@ -772,14 +798,18 @@ interface RelationArt { back: VectorPath[]; front: VectorPath[] }
  */
 function relationArt(
   d: D, rel: Relation, bg: string, accent: string,
-  opts: { containerObject?: boolean; earthBelow?: boolean; hasSecondary?: boolean; medium?: boolean } = {},
+  opts: { containerObject?: boolean; earthBelow?: boolean; hasSecondary?: boolean; medium?: boolean; surface?: boolean } = {},
 ): RelationArt {
   const back: VectorPath[] = [];
   const front: VectorPath[] = [];
   void accent; void opts.hasSecondary;
   if (rel.kind === 'depth' || rel.kind === 'under') {
     const y = 0.3;
-    if (rel.medium || (opts.medium && (rel.depthMetres === null || rel.depthMetres < 200))) {
+    // Surface band only near the surface (audit 2026-12-23: a lit
+    // waterline sat at the top of every deep scene). Deep scenes get
+    // the darkening veil only.
+    if ((rel.medium || opts.medium)
+      && (opts.surface || (rel.depthMetres !== null && rel.depthMetres < 200))) {
       // Lit water above the surface line, deepening below it: the
       // hero is visibly UNDER a real surface, not under a rule.
       back.push({
@@ -1011,16 +1041,16 @@ export function cleanComposition(
   if (secondaryPaths && !secondaryPaths.length) secondaryPaths = null;
   // Support likewise: in a relational scene only caption-named support
   // stays; a caption-object scene needs no extra object at all.
+  // Support only when caption/direction names it (audit 2026-12-23:
+  // unnamed support layers put a city skyline behind a piggy bank).
   const supportKept = captionHeroKey ? []
-    : rel ? support.filter(s => s === relationOther
-        || objectNamed(s.name, caption, directionText)).slice(0, 1)
-      : support;
+    : support.filter(s => s === relationOther
+        || objectNamed(s.name, caption, directionText)).slice(0, 1);
   const supportPaths: VectorPath[] = supportKept
     .flatMap(s => capPaths(enrich(separate(capPaths(s.paths, 26), bg), bg, 0.5, style), 32));
   const supportFinal = rel ? fade(supportPaths, 0.75) : supportPaths;
   const placeText = `${caption} ${directionText} ${heroLayer.name} `
-    + `${captionHeroKey ?? ''} ${captionSecondaryKey ?? ''} `
-    + layers.map(l => l.name).join(' ');
+    + `${captionHeroKey ?? ''} ${captionSecondaryKey ?? ''}`;
   let placeKind = inferPlaceKind(placeText, bg);
   if (captionHeroKey && captionSecondaryKey) {
     const keys = [captionHeroKey, captionSecondaryKey];
@@ -1033,6 +1063,7 @@ export function cleanComposition(
   }
   const art = rel ? relationArt(d, rel, bg, accent, {
     medium: placeKind === 'deepwater' || placeKind === 'water',
+    surface: /\b(surface|waterline|dropped|falls? into|splash|above the water|into the (ocean|sea|water))\b/i.test(`${caption} ${directionText}`),
     containerObject: captionSecondaryKey === 'box',
     earthBelow: captionSecondaryKey === 'earth',
     hasSecondary: Boolean(secondaryPaths),
@@ -1138,18 +1169,20 @@ export function cleanComposition(
     (style?.scriptSeed ?? caption.length) + sceneIndex * 13,
     rel?.depthMetres ?? null, style);
 
+  // Retained engine place paths are NOT kept (audit 2026-12-23,
+  // render-watch): the general/world engines' background/midground
+  // templates put a train behind the Titanic, a bank behind a piggy
+  // bank, a factory in a village sunset and a palm in the deep sea.
+  // placeEnvironment above is the one place, built for this
+  // sentence's world; hero/secondary/support carry the objects.
+  void backPaths; void midPaths;
   const out: Layer[] = [
     L('Place background', capPaths([
       ...place.back,
       ...art.back,
-      ...quiet(capPaths(backPaths.filter(p => !/\b(sky|sun|cloud|hills|far tree|birds|mountains?|shelf|shelves|hanging)\b/i.test(p.name )), 18), bg, 0.45),
     ], 130), 'fade', 0),
     L('Midground context', capPaths([
       ...place.mid,
-      ...quiet(capPaths(placeKind === 'interior'
-        ? midPaths.filter(p => !/crop|stalk|furrow|paddy|haystack|shelf|hanging|pan rail/i.test(p.name)
-            || new RegExp(p.name.split(' ')[0], 'i').test(caption))
-        : midPaths, 14), bg, 0.52),
       ...(secondaryPaths ?? []),
       ...supportFinal,
       ...(heroBox && placeKind !== 'deepwater' && placeKind !== 'space' ? groundShadow(d, frame, heroBox, bg) : []),
@@ -1167,7 +1200,8 @@ export function cleanComposition(
             .test(`${heroLayer.name} ${caption}`) ? { loop: 'float' as const } : {}),
     },
   ];
-  const fg = capPaths([...place.front, ...quiet(frontPaths, bg, 0.14)], 60);
+  void frontPaths;
+  const fg = capPaths([...place.front], 60);
   if (fg.length) out.push(L('Foreground depth', fg, 'slide-up', 0.26));
   const relationPaths = [...art.front];
   if (intention) {

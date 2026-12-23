@@ -367,12 +367,20 @@ function scoreWorld(world: WorldKind, captions: string[]): WorldScore {
     }
   });
   const th = WORLD_DETECTION_THRESHOLDS;
+  // A repeated strong journey cue across sentences IS the journey
+  // (audit 2026-12-23: her sea script scored 49 with 10 cues in 6/6
+  // sentences, but "200 meters" / "1000 meters" are one distinct
+  // journey label, so the world was rejected and Everest became a
+  // fish). Depth progression stated sentence after sentence must pass.
+  const journeyPasses = (journeyLabels.size >= th.minJourneyCues
+      || (strong >= th.minStrongJourneyCues
+        && journeySentences.size >= Math.min(th.minJourneySentences, captions.length)))
+    && strong >= th.minStrongJourneyCues
+    && journeySentences.size >= Math.min(th.minJourneySentences, captions.length);
   const passes = labels.size >= th.minDistinctCues
     && categories.size >= th.minCategories
     && cueSentences.size >= Math.max(th.minCueSentences, Math.ceil(captions.length * th.minCueSentenceFraction))
-    && journeyLabels.size >= th.minJourneyCues
-    && strong >= th.minStrongJourneyCues
-    && journeySentences.size >= Math.min(th.minJourneySentences, captions.length);
+    && journeyPasses;
   const score = labels.size * 2 + categories.size * 3 + cueSentences.size * 2
     + journeyLabels.size * 3 + strong * 2;
   return {
@@ -509,12 +517,12 @@ const FOCUS: Record<WorldKind, FocusRule[]> = {
   underwater: [
     { kind: 'glowing-creatures', rx: /\b(glowing|bioluminescent|glow-in-the-dark)\s+(creatures?|fish|jellyfish|animals?|life)\b|\bcreatures?\s+(that\s+)?(glow\w*|make (their|its) own light)\b/i, minT: 0, maxT: 1 },
     { kind: 'everest-underwater', rx: /\b(mount everest|everest|peak would still|dropped .* into .* (ocean|trench))\b/i, minT: 0, maxT: 0.45 },
-    { kind: 'red-light-loss', rx: /\b(red light|bleed green|cut your hand)\b/i, minT: 0.05, maxT: 0.6 },
+    { kind: 'red-light-loss', rx: /\b(red light|bleed green|cut your hand|sunlight (almost )?(disappears|fades|is gone)|light (almost )?(disappears|fades|faded))\b/i, minT: 0, maxT: 0.7 },
     { kind: 'diver-depth', rx: /\b(deepest dive|tank on (their|his|her) back|human has (ever )?made)\b/i, minT: 0.1, maxT: 0.7 },
     { kind: 'bioluminescence', rx: /\b(make its own light|own light|bioluminescen\w*|sunlight is gone)\b/i, minT: 0.35, maxT: 1 },
     { kind: 'titanic-wreck', rx: /\b(titanic|shipwreck)\b/i, minT: 0.4, maxT: 1 },
+    { kind: 'snailfish', rx: /\b(snailfish|deepest fish)\b/i, minT: 0.35, maxT: 1 },
     { kind: 'abyss-pressure', rx: /\b(abyss|soda can|crush\w*|pressure could|almost freezing)\b/i, minT: 0.55, maxT: 1 },
-    { kind: 'snailfish', rx: /\b(snailfish|deepest fish)\b/i, minT: 0.6, maxT: 1 },
     { kind: 'challenger-deep', rx: /\b(challenger deep|hit the floor|touch the bottom|11,?000 meters)\b/i, minT: 0.7, maxT: 1 },
     { kind: 'jumbo-weight', rx: /\b(jumbo jets?|weight of .* (car|jets?)|pushes on you)\b/i, minT: 0.6, maxT: 1 },
     { kind: 'mars-map', rx: /\b(maps? of mars|mars than|bottom of our own ocean)\b/i, minT: 0.55, maxT: 1 },
@@ -530,6 +538,8 @@ const FOCUS: Record<WorldKind, FocusRule[]> = {
     { kind: 'anglerfish', rx: /\banglerfish|angler fish\b/i, minT: 0.55, maxT: 1 },
     { kind: 'vent', rx: /\bhydrothermal vents?|black smokers?\b/i, minT: 0.68, maxT: 1 },
     { kind: 'plankton-glow', rx: /\bplankton|bioluminescen\w*|glowing creatures?\b/i, minT: 0.45, maxT: 1 },
+    { kind: 'boat', rx: /\b(boat|ship|sail\w*|ferry)\b/i, minT: 0, maxT: 0.4 },
+    { kind: 'anglerfish', rx: /\blanternfish\b/i, minT: 0.4, maxT: 1 },
     { kind: 'fish-school', rx: /\b(fish|fishes|school of)\b/i, minT: 0, maxT: 0.6 },
   ],
   space: [
@@ -1410,6 +1420,7 @@ function drawFocus(d: D, kind: string, cx: number, cy: number, s: number, pal: P
       ...[[0.16, -0.26], [0.3, -0.2], [0.44, -0.28], [0.52, -0.16], [0.24, -0.34]].map(([o, oy], i) =>
         fade([d.ellipse(`Focus ocean floor water mote ${i}`, cx + u(o), cy + v(oy),
           0.008 * s, 0.008 * s, '#c8d4dc')], 0.4)).flat()];
+    case 'boat': return drawSubject(d,'boat',cx,cy,s*1.3,pal).map(p=>({...p,name:p.name.replace('Subject','Focus')}));
     case 'whale': return [...fishBody('Focus whale', 0.34, 0.13, '#2c5d7d', -1),
       d.poly('Focus whale fin', [[cx, cy + v(0.08)], [cx - u(0.08), cy + v(0.22)], [cx + u(0.08), cy + v(0.12)]], '#2c5d7d'),
       ...[0, 1, 2].map((i) => d.line(`Focus whale spray ${i}`, [[cx - u(0.2), cy - v(0.12)], [cx - u(0.24 + i * 0.05), cy - v(0.26)]], mix(pal.bg, '#ffffff', 0.7), 0.01 * s))];

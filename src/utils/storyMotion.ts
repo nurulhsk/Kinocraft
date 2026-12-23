@@ -783,15 +783,22 @@ export function applyStoryMotion(
 
     const next: CanvasElement = {
       ...el,
-      motionTracks: motionTracksForLayer(direction, depth, role, {
-        x: el.x, y: el.y, opacity: el.opacity, rotation: el.rotation ?? 0,
-      }),
+      // Part sublayers keep their own oscillation tracks (owner
+      // 2026-12-23: multi-layer parts movement, not whole-frame only);
+      // direction tracks fill the rest.
+      motionTracks: /\/ part /.test(el.label) && el.motionTracks
+        ? { ...motionTracksForLayer(direction, depth, role, {
+            x: el.x, y: el.y, opacity: el.opacity, rotation: el.rotation ?? 0,
+          }), ...el.motionTracks }
+        : motionTracksForLayer(direction, depth, role, {
+            x: el.x, y: el.y, opacity: el.opacity, rotation: el.rotation ?? 0,
+          }),
       // Character/object life set at composition time survives direction:
       // overwriting it here left every character frozen (owner
       // 2026-12-23). Direction loop only fills in when none was set.
-      loopAnimation: el.loopAnimation && ['float','sway','bob','heartbeat'].includes(el.loopAnimation)
+      loopAnimation: el.loopAnimation && ['float','sway','bob','heartbeat','shimmer'].includes(el.loopAnimation)
         ? el.loopAnimation : loopAnimationFor(direction, role),
-      loopSpeed: el.loopAnimation && ['float','sway','bob','heartbeat'].includes(el.loopAnimation)
+      loopSpeed: el.loopAnimation && ['float','sway','bob','heartbeat','shimmer'].includes(el.loopAnimation)
         ? (el.loopSpeed ?? direction.tempo) : direction.tempo,
     };
     if (options.setEntrance !== false && (role === 'subject' || role === 'text')) {

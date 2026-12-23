@@ -659,16 +659,10 @@ function documentaryElement(
       documentary: { ...defaultDocumentary('ds-quote'), ...blank, title: '', body: quote },
     });
     applied.push(`${tag}: documentary quote card created from literal quotation`);
-  } else if (treatment === 'document-reveal' && caption.trim()) {
-    scene.elements.push({
-      ...base, graphicKind: 'ds-document',
-      documentary: {
-        ...defaultDocumentary('ds-document'), ...blank, title: '', body: caption.trim(),
-        highlightLine: plan?.highlightLine ?? -1,
-      },
-    });
-    applied.push(`${tag}: documentary document-reveal card created from literal narration`);
   }
+  // document-reveal on a mere topic shift put a narration card over
+  // ordinary scenes (audit 2026-12-23: depth scene). Documentary
+  // gives a card only for a literal chapter or quotation.
   // editorial-frame / lower-third carry no literal name or fact to show:
   // framing stays with the existing layers, nothing is invented.
 }
@@ -916,15 +910,25 @@ export function applyPulseEngineDecisions(
           // Subject-aware Three.js geometry / literal D3 data, in the
           // scene's own palette — never a generic cube or forced
           // dark template whatever the script says.
-          const sceneBg = typeof scene.backgroundColor === 'string' && scene.backgroundColor.startsWith('#')
-            ? scene.backgroundColor : '#101820';
+          const captionText = captions?.[segmentIndex] ?? scene.caption;
+          const sceneBg = renderer.kind === 'three3d'
+            && /\b(mars|moon|planet|orbit|satellite|earth|asteroid|comet)\b/i.test(captionText)
+            ? '#0b1026'
+            : typeof scene.backgroundColor === 'string' && scene.backgroundColor.startsWith('#')
+              ? scene.backgroundColor : '#101820';
+          // Readable on the scene's own background (audit 2026-12-23:
+          // default near-white ink on a pale background was invisible).
+          const bgLum = luminance(sceneBg) ?? 0;
+          const ink = bgLum > 0.35 ? '#14202b' : '#e8f0f8';
+          const accent = /\bmars\b/i.test(captions?.[segmentIndex] ?? scene.caption)
+            ? '#c65a33' : bgLum > 0.35 ? '#176b6b' : '#48c7b1';
           const svg = renderer.kind === 'three3d'
             ? buildVaultGraphic('cube', '', [], {
-              background: sceneBg,
+              background: sceneBg, ink, accent,
               subject: `${effectiveDirection?.[segmentIndex]?.subject ?? ''} ${captions?.[segmentIndex] ?? scene.caption}`,
             })
-            : rows.length >= 2
-              ? buildVaultGraphic('bar', '', rows, { background: sceneBg })
+            : rows.length >= 1
+              ? buildVaultGraphic('bar', '', rows, { background: sceneBg, ink, accent })
               : null;
           if (svg) {
             for (const e of scene.elements) {
@@ -934,8 +938,18 @@ export function applyPulseEngineDecisions(
               id: uniqueId(scene, `${scene.id}-pulse-renderer-${segmentIndex}`),
               type: 'image', label: renderer.kind === 'three3d' ? 'Three.js 3D / depth scene' : 'D3 data / narrated figures',
               x: 0, y: 0, width: 100, height: 100, color: '#ffffff', fontSize: 30,
-              opacity: 1, animation: 'fade', easing: 'ease-out', animDuration: 0.7, delay: 0,
+              opacity: 1, animation: 'zoom-in', easing: 'ease-out', animDuration: 0.9, delay: 0,
+              // Living renderer layer in preview, not a static card:
+              // slow push + drift, individual phase by scene index.
+              loopAnimation: 'float', loopSpeed: 0.45 + (segmentIndex % 3) * 0.12,
+              motionTracks: {
+                scale: [{ at: 0, value: 1.01, easing: 'smooth' as const },
+                  { at: 1, value: 1.05, easing: 'smooth' as const }],
+                x: [{ at: 0, value: segmentIndex % 2 ? 0.4 : -0.4, easing: 'smooth' as const },
+                  { at: 1, value: segmentIndex % 2 ? -0.4 : 0.4, easing: 'smooth' as const }],
+              },
               imageUrl: `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`,
+              diagram: true,
               fullBleed: true, zIndex: maxZ(scene) + 1,
             });
             applied.push(`scene ${segmentIndex + 1} (${scene.id}): renderer ${renderer.kind} (${renderer.source}: ${renderer.reason})`);

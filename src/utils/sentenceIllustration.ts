@@ -1647,7 +1647,7 @@ export function sentenceIllustrationElements(
   // Clean composition (owner 2026-12-23): one clear hero on a quiet
   // colour field; background illustration only when place is meaning.
   composition = cleanComposition(composition, caption, landscape, ctx.index ?? sceneIndex, ctx.direction?.engines?.vector?.background,
-    ctx.direction ? `${ctx.direction.subject} ${ctx.direction.setting} ${ctx.direction.intention} ${ctx.direction.engines?.vector?.draw ?? ''}` : '',
+    ctx.direction ? `${ctx.direction.subject} ${ctx.direction.setting} ${ctx.direction.intention} ${ctx.direction.secondary ?? ''} ${ctx.direction.relation ?? ''} ${ctx.direction.engines?.vector?.draw ?? ''}` : '',
     ctx.direction ? { action: ctx.direction.action, secondary: ctx.direction.secondary, relation: ctx.direction.relation } : undefined,
     // Style emerges from the whole script (topic/tone/era/place/
     // emotion), bent per scene by intention — never a house template.
@@ -1659,7 +1659,38 @@ export function sentenceIllustrationElements(
       return { ...profile, scriptSeed: seed };
     })());
   const layerCount = Math.max(1, composition.layers.length - 1);
-  const elements: CanvasElement[] = composition.layers.map((layer, i) => {
+  // Multi-layer parts movement (owner 2026-12-23): a hero is not one
+  // flat card sliding in — its parts move individually. Appendage /
+  // detail paths (tail, fin, wing, arm, head, sail, smoke, glow...)
+  // become their own sublayers with their own loop phase and an
+  // oscillation track, while the body carries the entrance. Place /
+  // midground / foreground layers each drift at their own depth.
+  const PART_RX = /\b(tail|fin|wing|arm|leg|head|hair|sail|flag|smoke|flame|tentacle|ear|beak|trunk|branch|glow|lure|propeller|wheel|scarf|dress hem)\b/i;
+  const partLoop = (name: string): LoopAnimation =>
+    /smoke|flame|glow|lure/i.test(name) ? 'shimmer'
+    : /head|hair|ear/i.test(name) ? 'bob'
+    : 'sway';
+  const splitParts = (layer: (typeof composition.layers)[number]) => {
+    if (/place background|midground|foreground|relation/i.test(layer.name)
+      || layer.paths.length < 4) return [{ name: layer.name, paths: layer.paths, part: '' }];
+    const groups = new Map<string, typeof layer.paths>();
+    const body: typeof layer.paths = [];
+    for (const path of layer.paths) {
+      const m = PART_RX.exec(path.name);
+      if (m) {
+        const key = m[1].toLowerCase();
+        groups.set(key, [...(groups.get(key) ?? []), path]);
+      } else body.push(path);
+    }
+    if (!groups.size || !body.length) return [{ name: layer.name, paths: layer.paths, part: '' }];
+    return [
+      { name: layer.name, paths: body, part: '' },
+      ...[...groups.entries()].slice(0, 4)
+        .map(([part, paths]) => ({ name: `${layer.name} / part ${part}`, paths, part })),
+    ];
+  };
+  const elements: CanvasElement[] = composition.layers.flatMap((layer, i) =>
+    splitParts(layer).map((sub, subIndex) => {
     const depth = i / layerCount;
     // Restrained depth only (owner 2026-12-23: jitter/oversized/forced
     // motion): background near-locked, foreground drifts a touch; no
@@ -1681,27 +1712,45 @@ export function sentenceIllustrationElements(
       ],
     };
     const graphic: VectorGraphic = {
-      title: `Sentence illustration / ${family} / ${layer.name}`,
-      paths: layer.paths,
+      title: `Sentence illustration / ${family} / ${sub.name}`,
+      paths: sub.paths,
     };
+    // Part oscillation: appendages swing/drift against the body on
+    // their own phase; place layers stay near-locked, foreground
+    // sways gently, midground floats a touch (depth, not jitter).
+    const osc = (amp: number, phase: number) => [0, 0.25, 0.5, 0.75, 1].map((at, k) => ({
+      at, value: Math.round(Math.sin((k / 4) * Math.PI * 2 + phase) * amp * 1000) / 1000,
+      easing: 'smooth' as const,
+    }));
+    const partTracks = sub.part ? {
+      ...motionTracks,
+      x: /tail|fin|wing|tentacle|sail|flag|scarf/i.test(sub.part)
+        ? osc(0.38, subIndex * 1.3) : motionTracks.x,
+      y: /head|arm|leg|smoke|flame/i.test(sub.part)
+        ? osc(0.3, subIndex * 1.7) : motionTracks.y,
+    } : motionTracks;
+    const layerLoop: LoopAnimation | undefined = sub.part
+      ? partLoop(sub.part)
+      : layer.loop ?? (/foreground/i.test(layer.name) ? 'sway'
+        : /midground/i.test(layer.name) ? 'float' : undefined);
     return {
-      id: `${idPrefix}-sentence-${i}`,
+      id: `${idPrefix}-sentence-${i}${sub.part ? `-part-${sub.part}` : ''}`,
       type: 'image',
-      label: `Sentence illustration / ${family} / ${layer.name}`,
+      label: `Sentence illustration / ${family} / ${sub.name}`,
       x: 0, y: 0, width: 100, height: 100,
       color: composition.background,
       fontSize: 30, opacity: 1,
       animation: layer.animation, easing: 'ease-out',
-      animDuration: 0.55, delay: layer.delay,
-      ...(layer.loop ? { loopAnimation: layer.loop, loopSpeed: 0.5 + i * 0.14 } : {}),
-      motionTracks,
-      zIndex: baseZIndex + i * 10,
+      animDuration: 0.55, delay: layer.delay + subIndex * 0.05,
+      ...(layerLoop ? { loopAnimation: layerLoop, loopSpeed: 0.5 + i * 0.14 + subIndex * 0.23 } : {}),
+      motionTracks: partTracks,
+      zIndex: baseZIndex + i * 10 + subIndex,
       vectorGraphic: graphic,
       imageUrl: vectorDataUrl(graphic),
       diagram: true,
       fullBleed: true,
     } satisfies CanvasElement;
-  });
+    }));
   composition.texts.forEach((spec, i) => {
     elements.push({
       id: `${idPrefix}-sentence-text-${i}`,

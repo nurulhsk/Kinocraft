@@ -191,7 +191,15 @@ export function applyNeedBasedEngines(
     // neither is a chapter number ("Chapter 2" -> metric "2" spent
     // the overlay budget before Documentary could use it, audit
     // 2026-12-23).
-    const figure = figureRaw && (/^(1[0-9]{3}|20[0-2][0-9])$/.test(figureRaw)
+    // Evidence figure only when the number IS data (audit
+    // 2026-12-23: "At 200 meters, sunlight disappears" got a metric
+    // card labelled "disappears"). Depth/distance/time/counts are
+    // staged by the scene itself, not an evidence overlay.
+    const dataFigure = Boolean(figureRaw) && (
+      /%|percent|billion|million|thousand|dollars?/i.test(figureRaw!)
+      || /\b(chart|graph|statistics|revenue|sales|profit|growth rate|market share|compared|versus)\b/i.test(caption));
+    const figure = figureRaw && (!dataFigure
+      || /^(1[0-9]{3}|20[0-2][0-9])$/.test(figureRaw)
       || new RegExp(`chapter\\s+${figureRaw.replace(/[^\d]/g, '')}\\b`, 'i').test(caption))
       ? undefined : figureRaw;
     const modelFigure = model?.evidence && inCaption(model.evidence.figure)
@@ -201,6 +209,22 @@ export function applyNeedBasedEngines(
      * added (headline/frame/icon/ring/strap), unless locked. */
     const before = scene.elements.length;
     scene.elements = scene.elements.filter(e => e.locked || !e.id.includes('-pulse-sim-'));
+    // Unmatched AssetVault icons never show (owner 2026-12-23: vault
+    // assets with no scene match inserted). A generated directed
+    // icon stays only when its name is in the caption/direction.
+    const dirText = `${caption} ${dir?.subject ?? ''} ${dir?.setting ?? ''}`.toLowerCase();
+    for (const e of scene.elements) {
+      if (e.hidden || e.locked || !e.label.startsWith('AssetVault · ')
+        || !/-directed-\d+$/.test(e.id)) continue;
+      const name = e.label.slice('AssetVault · '.length).toLowerCase();
+      const named = name.split(/[^a-z]+/).filter(t => t.length > 2)
+        .some(t => new RegExp(`\\b${t}s?\\b`).test(dirText))
+        && !scene.elements.some(x => !x.hidden && /^(Three\.js 3D|D3 data) \//.test(x.label));
+      if (!named) {
+        e.hidden = true;
+        applied.push(`${tag}: asset-vault unmatched icon "${e.label}" hidden (not in caption)`);
+      }
+    }
     if (scene.elements.length < before) {
       applied.push(`${tag}: removed ${before - scene.elements.length} forced overlay(s) from the old simultaneous pass`);
     }
@@ -234,7 +258,13 @@ export function applyNeedBasedEngines(
     visible.forEach((el, vi) => {
       const role = roleOf(el, vi, visible.length);
       const isManual = manual.has(el.id) && Object.values(el.motionTracks ?? {}).some(k => (k?.length ?? 0) > 0);
-      if (el.locked || isManual) return;
+      if (el.locked) return;
+      if (isManual) {
+        // Part/layer motion set at composition is real MotionForge
+        // work (owner 2026-12-23 parts animation) — log it, keep it.
+        motions.add(`${/\/ part /.test(el.label) ? 'part' : role}:${el.loopAnimation ?? 'track'}`);
+        return;
+      }
       let p = motionFor(role, intention, emotion, vi);
       if (role === 'hero' && model?.motion) {
         const howMap: Record<string, EntranceAnimation> = {
@@ -319,7 +349,9 @@ export function applyNeedBasedEngines(
     } else if (figure && overlaysAdded === 0) {
       scene.elements.push({
         id: `${scene.id}-pulse-evidence`, type: 'metric', label: 'Evidence / narrated figure',
-        x: 74, y: 72, width: 22, height: 14, text: keyword || 'figure',
+        x: 74, y: 72, width: 22, height: 14,
+        text: /\bgrowth|grew|rose|increas/i.test(caption) ? 'growth'
+          : /\bsales|revenue/i.test(caption) ? 'sales' : 'figure',
         accentValue: modelFigure ?? figure, color: accent, fontSize: 40, opacity: 1,
         animation: 'zoom-in', easing: 'spring', animDuration: 0.7, delay: 0.4,
         zIndex: maxZ + 10,

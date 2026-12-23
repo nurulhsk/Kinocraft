@@ -58,7 +58,7 @@ const RULES: Rule[] = [
   { kind: 'bank-card', re: /\bbank (account|card)\b|\baccount empties\b|\bdebit card\b|\bcredit card\b|\bauto[- ]?debit\b|\bleave automatically\b|\bemi\b/i, score: 82 },
   { kind: 'scale-balance', re: /\bbalance\b|\bweigh\w*\b|\bversus\b|\bvs\.?\b|\bcompared (to|with)\b|\bmore than\b[^.]{0,30}\bless than\b/i, score: 70 },
   { kind: 'chart-paper', re: /\bchart\b|\bgraph\b|\bstatistics\b|\bdata shows\b|\bfigures show\b|\bpercentage\b/i, score: 78 },
-  { kind: 'factory-smoke', re: /\bfactor(y|ies)\b|\bindustr\w*\b|\bchimney\b|\bsmoke\b|\bcorporation\b/i, score: 84 },
+  { kind: 'factory-smoke', re: /\bfactor(y|ies)\b|\bindustr\w*\b|\bchimney\b|\bsmoke\b[^.]{0,30}\b(factory|plant|chimney|industrial)\b|\bcorporation\b/i, score: 84 },
   { kind: 'leaf-shield', re: /\bprotect\w*\b[^.]{0,30}\b(village|nature|forest|coast|family|home)|\bmangrove\w*\b|\bshield\b/i, score: 80 },
   { kind: 'advertisement-board', re: /\badvertis\w*\b|\bbillboard\b|\bhoarding\b|\bpaint\w*[^.]{0,20}\bgreen\b/i, score: 88 },
   { kind: 'product-bottle', re: /\bproduct\b|\bbottle\b|\bpackaging\b|\bbrand\b/i, score: 82 },

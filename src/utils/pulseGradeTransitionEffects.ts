@@ -223,6 +223,18 @@ function transitionChoice(
   if (timePassing && s.world !== null && s.world === prevS.world) {
     return { transition: 'dissolve', duration: 0.4, reason: 'same world, time passing', strength: 1 };
   }
+  // Depth progression stated in metres is a descent even without the
+  // word "down" (200m -> 1000m): slide with the journey.
+  if (s.deep !== null && prevS.deep !== null && s.deep > prevS.deep * 1.5) {
+    return { transition: 'slide-up', duration: 0.45, reason: 'depth progression downward', strength: 1 };
+  }
+  // Same-world continuity (audit 2026-12-23: every join was a cut, so
+  // no transition was ever visible). A human editor dissolves inside
+  // one continuous world and cuts on shock/topic change. Budget and
+  // pile-up restraint below still apply.
+  if (s.world !== null && s.world === prevS.world && /underwater|ocean|sea|space|cosmic|deep/.test(s.world)) {
+    return { transition: 'dissolve', duration: 0.4, reason: 'same-world continuity', strength: 1 };
+  }
   void prevCaption;
   return cut('no transition earned — clean cut');
 }
