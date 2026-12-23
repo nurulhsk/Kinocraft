@@ -628,17 +628,18 @@ export function designedHouse(
   // tone split at the ridge, eave line given a soft thickness band.
   const roofNodes = (x0: number, x1: number): VectorNode[] => [
     { x: p(x0, H.roof.eaveY)[0], y: p(x0, H.roof.eaveY)[1] },
-    { x: p(H.roof.peakX, H.roof.peakY)[0], y: p(H.roof.peakX, H.roof.peakY)[1] },
+    { x: p(H.roof.peakX - 0.11, H.roof.peakY)[0], y: p(H.roof.peakX - 0.11, H.roof.peakY)[1] },
+    { x: p(H.roof.peakX + 0.11, H.roof.peakY)[0], y: p(H.roof.peakX + 0.11, H.roof.peakY)[1] },
     { x: p(x1, H.roof.eaveY)[0], y: p(x1, H.roof.eaveY)[1] },
     { x: p(x1, H.roof.eaveY + 0.028)[0], y: p(x1, H.roof.eaveY + 0.028)[1] },
     { x: p(x0, H.roof.eaveY + 0.028)[0], y: p(x0, H.roof.eaveY + 0.028)[1] },
   ];
   paths.push(path('House / roof', roofNodes(H.roof.eaveX0, H.roof.eaveX1), palette.accent));
   paths.push(path('House / roof shade slope', [
-    { x: p(H.roof.peakX, H.roof.peakY)[0], y: p(H.roof.peakX, H.roof.peakY)[1] },
+    { x: p(H.roof.peakX + 0.11, H.roof.peakY)[0], y: p(H.roof.peakX + 0.11, H.roof.peakY)[1] },
     { x: p(H.roof.eaveX1, H.roof.eaveY)[0], y: p(H.roof.eaveX1, H.roof.eaveY)[1] },
     { x: p(H.roof.eaveX1, H.roof.eaveY + 0.028)[0], y: p(H.roof.eaveX1, H.roof.eaveY + 0.028)[1] },
-    { x: p(H.roof.peakX, H.roof.eaveY + 0.028)[0], y: p(H.roof.peakX, H.roof.eaveY + 0.028)[1] },
+    { x: p(H.roof.peakX + 0.02, H.roof.eaveY + 0.028)[0], y: p(H.roof.peakX + 0.02, H.roof.eaveY + 0.028)[1] },
   ], palette.shade));
 
   // Tile arcs: two rows echoing each slope's angle, seated on the

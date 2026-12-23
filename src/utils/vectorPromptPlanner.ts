@@ -742,8 +742,12 @@ function bridge(d:Drawing):VectorGenerationContract['parts']{
  d.box('water-highlight','Water / highlight',228,782,210,15,7,'#ffffff',{appearance:{opacity:.45}});
  // Slender suspension construction: narrow pillars, delicate cables,
  // many thin hangers and a narrow deck — a bridge, not two towers.
- d.poly('pier-left','Pier / left',[[300,580],[328,580],[324,782],[304,782]],'#71808f',{gradient:grad('#9fb0bd','#556575',0)});
- d.poly('pier-right','Pier / right',[[672,580],[700,580],[696,782],[676,782]],'#71808f',{gradient:grad('#9fb0bd','#556575',0)});
+ d.poly('pier-left','Pier / left leg A',[[296,556],[306,556],[304,960],[297,960]],'#71808f',{gradient:grad('#9fb0bd','#556575',0)});
+ d.poly('pier-left-b','Pier / left leg B',[[322,556],[332,556],[331,960],[324,960]],'#71808f',{gradient:grad('#9fb0bd','#556575',0)});
+ d.box('pier-left-bar','Pier / left crossbar',296,700,36,10,3,'#5d7186');
+ d.poly('pier-right','Pier / right leg A',[[668,556],[678,556],[676,960],[669,960]],'#71808f',{gradient:grad('#9fb0bd','#556575',0)});
+ d.poly('pier-right-b','Pier / right leg B',[[694,556],[704,556],[703,960],[696,960]],'#71808f',{gradient:grad('#9fb0bd','#556575',0)});
+ d.box('pier-right-bar','Pier / right crossbar',668,700,36,10,3,'#5d7186');
  d.box('tower-left','Tower / left',308,208,12,380,3,a.base,{gradient:grad(a.light,a.base,0)});
  d.box('tower-right','Tower / right',680,208,12,380,3,a.base,{gradient:grad(a.base,a.dark,0)});
  d.box('tower-left-cap','Tower / left cap',303,196,22,12,4,a.dark,{gradient:grad(a.base,a.dark)});
@@ -752,10 +756,10 @@ function bridge(d:Drawing):VectorGenerationContract['parts']{
  d.stroke('cable-center','Cable / main centre',[{x:314,y:212,out:[400,450]},{x:500,y:536,in:[452,522],out:[548,522]},{x:686,y:212,in:[600,450]}],a.dark,2.6);
  d.stroke('cable-right','Cable / main right',[{x:686,y:212,out:[748,310]},{x:888,y:546,in:[800,420]}],a.dark,2.6);
  // Hangers follow the main cable curve down to the deck, evenly spaced.
- for(let i=0;i<19;i++){const x=128+i*40.5;const cableY=x<314?546-(x-112)*1.65:x>686?212+(x-686)*1.65:536-Math.pow(Math.abs(x-500)/186,2)*324;
+ for(let i=0;i<15;i++){const x=128+i*51.4;const cableY=x<314?546-(x-112)*1.65:x>686?212+(x-686)*1.65:536-Math.pow(Math.abs(x-500)/186,2)*324;
   d.box('suspender-'+i,'Cable / suspender '+(i+1),x-1,Math.max(258,cableY),2,552-Math.max(258,cableY),1,a.dark,{appearance:{opacity:.85}});}
- d.box('railing','Bridge deck / railing',105,538,790,6,2,d.brief.modern?a.light:'#e8dcc0',{gradient:grad('#ffffff','#c9b48c')});
- d.box('deck','Bridge deck',105,548,790,24,4,'#22344d',{gradient:grad('#5d7186','#2c3a4a')});
+ d.box('railing','Bridge deck / railing',72,540,856,5,2,d.brief.modern?a.light:'#e8dcc0',{gradient:grad('#ffffff','#c9b48c')});
+ d.box('deck','Bridge deck',72,548,856,16,4,'#22344d',{gradient:grad('#5d7186','#2c3a4a')});
  return [{name:'Bridge deck',minPaths:2,minSpan:700},{name:'Tower',minPaths:4,colors:[a.base]},{name:'Cable',minPaths:8},{name:'Water',minPaths:2},{name:'Pier',minPaths:2}];
 }
 function factory(d:Drawing):VectorGenerationContract['parts']{
@@ -1894,9 +1898,9 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
  if(has('river')||has('wave')){
   const turq=/turquoise/i.test(prompt);
   const water:VectorPath[]=[
-   d.poly('Staged foreground / River plane',[[0,0.665],[0.25,0.635],[0.55,0.655],[0.8,0.63],[1,0.66],[1,1],[0,1]],turq?'#57b3b0':'#4d84a8'),
+   d.blob('Staged foreground / River plane',[[0,0.665],[0.25,0.635],[0.55,0.655],[0.8,0.63],[1,0.66],[1,1],[0,1]],turq?'#57b3b0':'#4d84a8','none',0,0.55),
    d.blob('Staged foreground / River deep channel',[[0,0.80],[0.25,0.76],[0.55,0.79],[0.85,0.77],[1,0.79],[1,1],[0,1]],turq?'#3d8f96':'#33617f','none',0,0.6),
-   d.blob('Staged foreground / River light band',[[0,0.7],[0.3,0.675],[0.6,0.69],[1,0.675],[1,0.74],[0.6,0.76],[0.3,0.745],[0,0.76]],turq?'#79c6c0':'#6d9cba','none',0,0.5),
+   {...d.blob('Staged foreground / River light band',[[0,0.7],[0.3,0.675],[0.6,0.69],[1,0.675],[1,0.74],[0.6,0.76],[0.3,0.745],[0,0.76]],turq?'#79c6c0':'#6d9cba','none',0,0.5),appearance:{opacity:0.55}},
    d.taper('Staged foreground / River far bank',[[0,0.665],[0.25,0.635],[0.55,0.655],[0.8,0.63],[1,0.66]],[0.004,0.005,0.005,0.005,0.004],'#6f9a94'),
    ...d.reflection('Staged foreground / River ripples left',0.18,0.72,0.12,'#cfe8e2',5,3),
    ...d.reflection('Staged foreground / River ripples centre',0.52,0.76,0.16,'#cfe8e2',6,7),
@@ -1917,14 +1921,14 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
   // Logical anchorage: abutment banks under both deck ends, so the
   // deck lands on ground instead of ending in air.
   const deckY=(e.slot.top+(e.slot.bottom-e.slot.top)*0.52)/1000;
-  const deckRight=(e.slot.left+(e.slot.right-e.slot.left)*0.9)/1000;
+  const deckRight=(e.slot.left+(e.slot.right-e.slot.left)*0.928)/1000;
   add([d.blob('Staged mid / Bridge abutment left',[[0,deckY+0.055],[0.035,deckY+0.035],[0.07,deckY+0.045],[0.075,deckY+0.065],[0.03,deckY+0.075],[0,deckY+0.07]],'#2c445c','none',0,0.35),
    // Far abutment: rocky bank rising to meet the deck end and running
    // on into the house bank — the deck lands, never ends in air.
    // Stone end-pier under the deck end, tapering into the water and
    // merging toward the far bank — support, not a floating boulder.
-   d.poly('Staged mid / Bridge abutment right',[[deckRight-0.011,deckY+0.01],[deckRight+0.011,deckY+0.01],[deckRight+0.013,deckY+0.2],[deckRight-0.009,deckY+0.2]],'#35465c'),
-   d.poly('Staged mid / Bridge abutment facet',[[deckRight+0.001,deckY+0.03],[deckRight+0.011,deckY+0.03],[deckRight+0.013,deckY+0.19],[deckRight+0.003,deckY+0.19]],'#46586e')],
+   d.poly('Staged mid / Bridge abutment right',[[deckRight-0.009,deckY-0.022],[deckRight+0.009,deckY-0.022],[deckRight+0.011,deckY+0.34],[deckRight-0.007,deckY+0.34]],'#35465c'),
+   d.poly('Staged mid / Bridge abutment facet',[[deckRight+0.001,deckY+0.03],[deckRight+0.009,deckY+0.03],[deckRight+0.011,deckY+0.33],[deckRight+0.003,deckY+0.33]],'#46586e')],
    'stage-bridge-abutments','bridge abutments (mid)');
   placeSubject(e,e.slot,'stage-bridge-'+i,'Staged mid: ');
  });
@@ -1949,8 +1953,8 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
   // Irregular rocky bank: jagged crest grounding the mid subjects,
   // facet planes and scrub patches instead of one flat slab.
   fore.push(d.blob('Staged foreground / Rocky bank right',[[0.6,0.99],[0.68,0.94],[0.76,0.95],[0.84,0.91],[0.92,0.92],[1,0.9],[1,1],[0.7,1]],'#33465e','none',0,0.9));
-  fore.push(d.blob('Staged foreground / Bank rock facet right 1',[[0.7,0.83],[0.76,0.74],[0.84,0.78],[0.8,0.88],[0.72,0.9]],'#3d4f6e','none',0,0.35));
-  fore.push(d.blob('Staged foreground / Bank rock facet right 2',[[0.86,0.82],[0.9,0.76],[0.97,0.79],[0.95,0.88],[0.88,0.88]],'#46586e','none',0,0.35));
+  fore.push(d.blob('Staged foreground / Bank rock facet right 1',[[0.7,0.83],[0.76,0.74],[0.84,0.78],[0.8,0.88],[0.72,0.9]],'#3a4c63','none',0,0.6));
+  fore.push(d.blob('Staged foreground / Bank rock facet right 2',[[0.86,0.82],[0.9,0.76],[0.97,0.79],[0.95,0.88],[0.88,0.88]],'#41546a','none',0,0.6));
   fore.push(d.blob('Staged foreground / Bank rock facet right 3',[[0.62,0.92],[0.7,0.86],[0.76,0.92],[0.7,0.98],[0.63,0.97]],'#35465c','none',0,0.35));
   fore.push(d.blob('Staged foreground / Bank vegetation right',[[0.7,0.92],[0.8,0.88],[0.9,0.89],[1,0.88],[0.95,0.92],[0.82,0.93],[0.74,0.94]],'#2f5d5a'));
   fore.push(d.blob('Staged foreground / Rocky bank left',[[0,0.88],[0.08,0.84],[0.15,0.86],[0.22,0.85],[0.3,0.9],[0.34,0.96],[0.2,1],[0,1]],'#33465e','none',0,0.8));

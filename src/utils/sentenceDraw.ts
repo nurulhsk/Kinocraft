@@ -152,19 +152,19 @@ export class D {
     const v = (t: number) => (t * s * this.S) / this.H;
     // Scalloped top (alternating lobe peaks / notches), flatter base.
     const outline: Pt[] = [
-      [-0.165, 0.025], [-0.175, -0.01], [-0.15, -0.045], [-0.115, -0.052],
-      [-0.095, -0.082], [-0.055, -0.1], [-0.015, -0.092], [0.02, -0.118],
-      [0.062, -0.108], [0.1, -0.082], [0.14, -0.052], [0.172, -0.012],
-      [0.16, 0.028], [0.125, 0.05], [0.09, 0.036], [0.05, 0.054], [0.01, 0.04], [-0.035, 0.056], [-0.075, 0.042], [-0.112, 0.052], [-0.142, 0.038],
+      [-0.17, 0.022], [-0.182, -0.012], [-0.158, -0.04], [-0.122, -0.046],
+      [-0.1, -0.072], [-0.06, -0.088], [-0.018, -0.08], [0.018, -0.1],
+      [0.06, -0.094], [0.102, -0.072], [0.142, -0.046], [0.176, -0.01],
+      [0.164, 0.026], [0.128, 0.046], [0.092, 0.034], [0.052, 0.05], [0.012, 0.038], [-0.034, 0.052], [-0.076, 0.04], [-0.114, 0.048], [-0.146, 0.036],
     ];
     // Taller lobes, flatter base: a rising cumulus mass, not a
     // horizontal pancake. Top points stretch, base points stay.
     const body = (dx: number, dy: number, k: number): Pt[] =>
-      outline.map(([x, y]) => [cx + u(x * k * 0.86) + dx, cy + v(y * k * (y < 0 ? 1.95 : 0.8)) + dy]);
+      outline.map(([x, y]) => [cx + u(x * k * 0.98) + dx, cy + v(y * k * (y < 0 ? 1.5 : 0.8)) + dy]);
     // One integrated mass: rim is a hairline offset on the lit side
     // only; no stacked tower blob, no shade oval/disc inside.
     const out: VectorPath[] = [
-      this.blob(`${name} ivory rim`, body(-u(0.003), -v(0.009), 1.012), rim, 'none', 0, 1.45),
+      this.blob(`${name} ivory rim`, body(-u(0.002), -v(0.006), 1.008), rim, 'none', 0, 1.45),
       this.blob(name, body(0, 0, 1), fill, 'none', 0, 1.45),
     ];
     // One clean mass only: no inner lobe blob, no shade band line
@@ -180,7 +180,7 @@ export class D {
     peaks.forEach(([x, y], i) => {
       const prev = peaks[i - 1];
       if (prev) pts.push([(prev[0] + x) / 2, Math.max(prev[1], y) + 0.028]); // saddle
-      pts.push([x - 0.09, y + 0.07], [x - 0.03, y + 0.012], [x, y], [x + 0.035, y + 0.014], [x + 0.095, y + 0.075]);
+      pts.push([x - 0.11, y + 0.075], [x - 0.045, y + 0.016], [x, y], [x + 0.05, y + 0.018], [x + 0.115, y + 0.08]);
     });
     pts.push([1.05, baseY - 0.06], [1.05, baseY + 0.05], [-0.05, baseY + 0.05]);
     const out = [this.blob(name, pts, fill, 'none', 0, 0.9)];
@@ -188,10 +188,10 @@ export class D {
     // ranges get designed light/shade planes, not one pale blob.
     peaks.forEach((peak, i) => {
       out.push({ ...this.blob(`${name} facet ${i + 1}`, [
-        [peak[0] + 0.004, peak[1] + 0.006], [peak[0] + 0.035, peak[1] + 0.014],
-        [peak[0] + 0.095, peak[1] + 0.075], [peak[0] + 0.12, peak[1] + (baseY - peak[1]) * 0.42],
-        [peak[0] + 0.07, peak[1] + (baseY - peak[1]) * 0.4], [peak[0] + 0.038, peak[1] + (baseY - peak[1]) * 0.2],
-      ], shade, 'none', 0, 0.7), appearance: { opacity: 0.75 } });
+        [peak[0] + 0.006, peak[1] + 0.008], [peak[0] + 0.05, peak[1] + 0.018],
+        [peak[0] + 0.1, peak[1] + 0.07], [peak[0] + 0.105, peak[1] + (baseY - peak[1]) * 0.34],
+        [peak[0] + 0.06, peak[1] + (baseY - peak[1]) * 0.32], [peak[0] + 0.032, peak[1] + (baseY - peak[1]) * 0.16],
+      ], shade, 'none', 0, 0.8), appearance: { opacity: 0.45 } });
     });
     return out;
   }
@@ -207,10 +207,10 @@ export class D {
    * asymmetric deterministic variation + lit facet sweeps. One
    * silhouette path (editable points), not stacked triangles. */
   pine(name: string, cx: number, baseY: number, h: number, dark: string, light: string): VectorPath[] {
-    const w = (h * 0.19 * this.H) / this.W;
+    const w = (h * 0.205 * this.H) / this.W;
     const seed = Math.abs(Math.sin(cx * 127.1 + baseY * 311.7)) * 100;
     const rnd = (i: number) => { const x = Math.sin(seed + i * 12.9898) * 43758.5453; return x - Math.floor(x); };
-    const tiers = 7;
+    const tiers = 9;
     const right: Pt[] = [[cx, baseY - h]];
     for (let i = 1; i <= tiers; i++) {
       const t = i / tiers;
@@ -219,7 +219,7 @@ export class D {
       // branch tip droops, then notch back toward trunk
       right.push([cx + half, y + h * 0.038]);
       right.push([cx + half * 0.82, y + h * 0.012]);
-      right.push([cx + half * (0.76 + rnd(i + 40) * 0.1), y + h * 0.04]);
+      right.push([cx + half * (0.86 + rnd(i + 40) * 0.07), y + h * 0.04]);
       if (i < tiers) right.push([cx + half * 0.74, y + h * 0.058]);
     }
     const left: Pt[] = [];
@@ -227,7 +227,7 @@ export class D {
       const t = i / tiers;
       const y = baseY - h + h * 0.92 * t;
       const half = w * (0.16 + 0.84 * Math.pow(t, 0.8)) * (0.9 + rnd(i + 80) * 0.2);
-      left.push([cx - half * (0.76 + rnd(i + 120) * 0.1), y + h * 0.04]);
+      left.push([cx - half * (0.86 + rnd(i + 120) * 0.07), y + h * 0.04]);
       left.push([cx - half * 0.82, y + h * 0.012]);
       left.push([cx - half, y + h * 0.038]);
       if (i > 1) left.push([cx - half * 0.74, y - h * 0.018]);
@@ -239,7 +239,7 @@ export class D {
       // Smoothed drooping tiers: a designed evergreen silhouette,
       // not a sawtooth Christmas-tree stamp.
       this.blob(`${name} silhouette`, silhouette, dark, 'none', 0, 0.6),
-      { ...this.blob(`${name} lit side`, lit, light, 'none', 0, 0.6), appearance: { opacity: 0.5 } },
+      { ...this.blob(`${name} lit side`, lit, light, 'none', 0, 0.6), appearance: { opacity: 0.32 } },
     ];
     return out;
   }
@@ -280,14 +280,14 @@ export class D {
       const t = i / Math.max(1, rows - 1);
       const ry = y + t * 0.13;
       const rw = w * (0.28 + t * 0.62) * (0.65 + rnd(i) * 0.5);
-      const off = (rnd(i + 30) - 0.5) * w * 0.35;
+      const off = (rnd(i + 30) - 0.5) * w * 0.55;
       const segs = 1 + (i % 2);
       for (let j = 0; j < segs; j++) {
         const a = cx + off - rw + (2 * rw * j) / segs + rw * 0.06;
         const b = cx + off - rw + (2 * rw * (j + 1)) / segs - rw * (0.1 + rnd(i * 7 + j) * 0.14);
         if (b > a) out.push(this.taper(`${name} streak ${i + 1}.${j + 1}`,
           [[a, ry], [(a + b) / 2, ry], [b, ry]],
-          [0.0006, 0.0052 - t * 0.0016, 0.0006], color));
+          [0.0006, 0.0062 - t * 0.0022, 0.0006], color));
       }
     }
     return out;
