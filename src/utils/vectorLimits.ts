@@ -6,4 +6,4 @@
  * unchanged; the cap only permits larger new drawings. Scene compositions
  * are still multiple directed graphics, each within this budget.
  */
-export const MAX_VECTOR_PATHS = 640;
+export const MAX_VECTOR_PATHS = 960;
