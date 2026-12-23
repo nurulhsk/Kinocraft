@@ -1787,7 +1787,7 @@ function composeStagedScene(prompt:string):VectorDrawingDirection|null{
   const water:VectorPath[]=[
    d.poly('Staged foreground / River plane',[[0,0.665],[0.25,0.635],[0.55,0.655],[0.8,0.63],[1,0.66],[1,1],[0,1]],turq?'#57b3b0':'#4d84a8'),
    d.poly('Staged foreground / River deep channel',[[0,0.78],[0.3,0.74],[0.62,0.77],[1,0.75],[1,1],[0,1]],turq?'#3d8f96':'#33617f'),
-   d.taper('Staged foreground / River far bank',[[0,0.665],[0.25,0.635],[0.55,0.655],[0.8,0.63],[1,0.66]],[0.002,0.003,0.003,0.003,0.002],'#d9e8dd'),
+   d.taper('Staged foreground / River far bank',[[0,0.665],[0.25,0.635],[0.55,0.655],[0.8,0.63],[1,0.66]],[0.004,0.005,0.005,0.005,0.004],'#6f9a94'),
    ...d.reflection('Staged foreground / River ripples left',0.18,0.72,0.12,'#cfe8e2',5,3),
    ...d.reflection('Staged foreground / River ripples centre',0.52,0.76,0.16,'#cfe8e2',6,7),
    ...d.reflection('Staged foreground / River ripples right',0.84,0.72,0.11,'#cfe8e2',5,11),
@@ -1855,7 +1855,7 @@ function composeStagedScene(prompt:string):VectorDrawingDirection|null{
   fore.push(...d.reedClump('Staged foreground / Reeds centre',0.76,1.03,0.17,'#d94f52','#9e2f45',13,12));
  }
  if(/reflection|reflect/i.test(prompt)){
-  fore.push(...d.reflection('Staged foreground / Sun reflection',0.24,0.79,0.14,'#f6e7c8',7,5));
+  fore.push(...d.reflection('Staged foreground / Sun reflection',0.29,0.71,0.17,'#f6e7c8',8,5));
   // pillar reflection removed: single vertical line read illogical
   if(false)fore.push(d.taper('Staged foreground / Pillar reflection',[[0.485,0.69],[0.487,0.8],[0.485,0.92]],[0.004,0.006,0.003],'#22344d'));
  }
