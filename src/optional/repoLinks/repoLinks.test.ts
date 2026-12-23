@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { REPO_LINK_CAPABILITIES, applyCameraTransitionPlan, combinedProductionPlan, cueTransitionPlan, repoCapabilitySummary } from './index';
+import { REPO_LINK_CAPABILITIES, applyCameraTransitionPlan, combinedProductionPlan, cueTransitionPlan, qualityGateSummary, repoCapabilitySummary, sceneQualityGate } from './index';
 import type { Scene } from '../../types/studio';
 
 const scene = (caption: string, duration = 4): Scene => ({
@@ -73,6 +73,22 @@ test('apply plan staggers layer delays on cues, locked/hidden untouched', () => 
   assert.equal(delayOf('locked'), 0.4);
   assert.equal(delayOf('hidden'), 0.5);
   assert.equal(sceneWithLayers.elements[0].delay, 0);
+});
+
+test('quality gate passes clean scenes and names problem scenes', () => {
+  const layer = { id: 'x', label: 'Hero', delay: 0.2, hidden: false } as never;
+  const clean = { ...scene('A clean scene', 4), elements: [layer] } as Scene;
+  assert.match(qualityGateSummary([clean]), /PASS/);
+  const empty = { ...scene('', 4), elements: [] } as unknown as Scene;
+  const late = { ...scene('Late layer', 3), transition: 'cut',
+    elements: [{ id: 'y', label: 'Late', delay: 5, hidden: false }] } as unknown as Scene;
+  const results = sceneQualityGate([clean, empty, late]);
+  assert.equal(results[0].ok, true);
+  assert.ok(results[1].issues.some(i => /caption/.test(i)));
+  assert.ok(results[1].issues.some(i => /no visible layer/.test(i)));
+  assert.ok(results[2].issues.some(i => /after the scene ends/.test(i)));
+  assert.ok(results[2].issues.some(i => /hard cut/.test(i)));
+  assert.match(qualityGateSummary([clean, empty]), /Scene 2:/);
 });
 
 test('wiring: only RepoLinksPanel imports it; PulseCut files never do; no local model', () => {

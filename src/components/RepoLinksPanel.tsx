@@ -4,7 +4,7 @@ import {
   AGENT_ROLES, CAMERA_PRESETS, OPTIONAL_GPU_ADAPTER, OPTIONAL_VIDEO_MODEL_ADAPTER,
   PRODUCTION_PIPELINE, REPO_LINK_CAPABILITIES, applyCameraTransitionPlan, cameraPresetFor, combinedProductionPlan, consistencyBible,
   cueTransitionPlan, diagramKindFor, formatTemplate, hookScores, keywordAnchor,
-  motionSpecMarkdown, shortsPlan, storyboardShots, templateForTopic,
+  motionSpecMarkdown, qualityGateSummary, shortsPlan, storyboardShots, templateForTopic,
   translationMemory, variantPlan,
 } from '../optional/repoLinks';
 
@@ -21,6 +21,7 @@ export function RepoLinksPanel({ scenes, onApplyScenes }: {
   const [on, setOn] = useState<Record<string, boolean>>({});
   const [approved, setApproved] = useState(false);
   const [applied, setApplied] = useState(false);
+  const [gate, setGate] = useState('');
   const captions = useMemo(() => scenes.map(s => s.caption), [scenes]);
 
   const output = (repo: string): string => {
@@ -117,7 +118,15 @@ export function RepoLinksPanel({ scenes, onApplyScenes }: {
             Apply camera, transitions + layer timing
           </button>
         )}
+        <button className={btn} onClick={() => setGate(qualityGateSummary(scenes))}>
+          Check scenes (quality gate)
+        </button>
       </div>
+      {gate && (
+        <pre role="status" className={`whitespace-pre-wrap break-words rounded-lg bg-black/40 p-3 text-xs ${gate.includes('PASS') ? 'text-emerald-300' : 'text-amber-200'}`}>
+          {gate}
+        </pre>
+      )}
       {applied && (
         <p role="status" className="text-xs text-emerald-300">
           Applied to {scenes.length} scenes — camera, transitions and layer timing updated. Undo in the editor brings the old ones back.
