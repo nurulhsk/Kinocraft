@@ -1,7 +1,8 @@
 import {VectorLiveCompoundPanel} from './VectorLiveCompoundPanel';
 import {preserveLiveCompounds} from '../utils/vectorLiveCompound';
 import {MAX_VECTOR_PATHS} from '../utils/vectorLimits';
-import {generateOfflineVectorFromPrompt} from '../utils/vectorPromptPlanner';
+import {generateOfflineVectorFromPrompt,parseVectorCompositionPlan,extractStagedSubjects} from '../utils/vectorPromptPlanner';
+import {localDirectorEnabled,openLocalDirectorSession} from '../utils/localDirectorClient';
 import {VectorCanvasBackdropControls} from './VectorCanvasBackdropControls';
 import {vectorCanvasBackdropFill,DEFAULT_VECTOR_CUSTOM_BACKDROP,type VectorCanvasBackdrop} from '../utils/vectorCanvasBackdrop';
 import {useVectorCanvasPick} from './useVectorCanvasPick';
@@ -374,7 +375,21 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
       clearComparison();
       setError('');
       try {
-        const result=generateOfflineVectorFromPrompt(prompt);
+        // Qwen routing: when the local director is enabled, Qwen plans
+        // composition (subject position/scale/depth) and the engine
+        // draws from that plan; any failure falls back to rule staging.
+        let plan=null;
+        if(localDirectorEnabled()){
+          const session=openLocalDirectorSession([prompt],()=>{},4*60*1000);
+          try{
+            const subjects=extractStagedSubjects(prompt).map(v=>v.subject);
+            const reply=await session.review([{engine:'vector-forge',requestId:'vector-forge:composition-plan',sceneId:'vector-forge-prompt',
+              context:{prompt:prompt.slice(0,1500),subjects,instruction:'Plan a professional flat vector illustration composition. For each subject give centre x,y as frame fractions 0-1, scale 0.4-2.2 relative to a normal slot, and depth sky|far|mid|foreground. Respect position words in the prompt (upper-left, foreground, lower third). Keep the hero grounded, nothing hiding the hero, believable scale, layered depth, breathing room, no subject cropped by the frame edge unless it is foreground framing.'},
+              allowedActions:{correction:{subjects:'array of {subject,x,y,scale,depth} using only the listed subjects'}}} ]);
+            plan=parseVectorCompositionPlan(reply);
+          }catch{plan=null;}finally{session.close();}
+        }
+        const result=generateOfflineVectorFromPrompt(prompt,plan);
         openCopy(result.graphic);
       }catch(e){
         setError(e instanceof Error?e.message:'Could not interpret the offline illustration prompt.');

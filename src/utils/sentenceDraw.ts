@@ -161,8 +161,8 @@ export class D {
     const body = (dx: number, dy: number, k: number): Pt[] =>
       outline.map(([x, y]) => [cx + u(x * k) + dx, cy + v(y * k) + dy]);
     const out: VectorPath[] = [
-      this.blob(`${name} ivory rim`, body(-u(0.006), -v(0.007), 1.012), rim, 'none', 0, 0.85),
-      this.blob(name, body(0, 0, 1), fill, 'none', 0, 0.85),
+      this.blob(`${name} ivory rim`, body(-u(0.006), -v(0.007), 1.012), rim, 'none', 0, 1),
+      this.blob(name, body(0, 0, 1), fill, 'none', 0, 1),
     ];
     if (shade) {
       // Lower shade band following the base, not a centred blob.
@@ -200,8 +200,8 @@ export class D {
     const tall = peaks.reduce((a, b) => (b[1] < a[1] ? b : a), peaks[0]!);
     out.push(this.blob(`${name} facet`, [
       [tall[0], tall[1] + 0.004], [tall[0] + 0.035, tall[1] + 0.014],
-      [tall[0] + 0.095, tall[1] + 0.075], [tall[0] + 0.16, baseY - 0.03],
-      [tall[0] + 0.09, baseY - 0.01], [tall[0] + 0.03, (tall[1] + baseY) / 2],
+      [tall[0] + 0.095, tall[1] + 0.075], [tall[0] + 0.13, tall[1] + (baseY - tall[1]) * 0.55],
+      [tall[0] + 0.055, tall[1] + (baseY - tall[1]) * 0.5], [tall[0] + 0.02, tall[1] + (baseY - tall[1]) * 0.28],
     ], shade, 'none', 0, 0.5));
     return out;
   }
@@ -278,12 +278,12 @@ export class D {
       out.push(this.taper(`${name} blade ${i + 1}`,
         [[bx, baseY], [midX + sway * 0.3, baseY - bh * 0.38],
          [midX + sway, baseY - bh * 0.72], [tipX + sway, baseY - bh]],
-        [0.052 * h + 0.004, 0.034 * h + 0.003, 0.016 * h + 0.0015, 0.0022], i % 3 === 0 ? dark : color));
+        [0.034 * h + 0.0025, 0.022 * h + 0.002, 0.010 * h + 0.001, 0.0016], i % 3 === 0 ? dark : color));
       // Scatter-brush style secondary blade: shorter, offset, varied.
       if (i % 2 === 0) out.push(this.taper(`${name} scatter blade ${i + 1}`,
         [[bx + spread * 0.06, baseY], [midX + sway * 0.6 + spread * 0.05, baseY - bh * 0.34],
          [tipX + sway * 0.8, baseY - bh * (0.55 + rnd(i + 130) * 0.25)]],
-        [0.04 * h + 0.003, 0.022 * h + 0.002, 0.0018], i % 2 ? color : dark));
+        [0.026 * h + 0.002, 0.015 * h + 0.0012, 0.0014], i % 2 ? color : dark));
       if (i % 4 === 1) {
         out.push(this.taper(`${name} seed tip ${i + 1}`,
           [[tipX, baseY - bh + h * 0.1], [tipX + lean * spread * 0.08, baseY - bh - h * 0.02]],
@@ -307,8 +307,8 @@ export class D {
         const a = cx + off - rw + (2 * rw * j) / segs + rw * 0.06;
         const b = cx + off - rw + (2 * rw * (j + 1)) / segs - rw * (0.1 + rnd(i * 7 + j) * 0.14);
         if (b > a) out.push(this.taper(`${name} streak ${i + 1}.${j + 1}`,
-          [[a, ry], [(a + b) / 2, ry + 0.0035], [b, ry]],
-          [0.0012, 0.006 - t * 0.0018, 0.0012], color));
+          [[a, ry], [(a + b) / 2, ry], [b, ry]],
+          [0.0008, 0.0038 - t * 0.0012, 0.0008], color));
       }
     }
     return out;

@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {generateOfflineVectorFromPrompt,planVectorPrompt,vectorLayerCount} from './vectorPromptPlanner';
+import {generateOfflineVectorFromPrompt,planVectorPrompt,vectorLayerCount,parseVectorCompositionPlan,critiqueVectorScene} from './vectorPromptPlanner';
 import {vectorSvg} from './vectorForge';
 import {transformVectorPath} from './vectorTransform';
 const inputs=['A polished vintage teal camera with rounded metal body and layered optical lens, transparent background, no text','A red rocket with flame and porthole','A green potted plant with ceramic pot','A modern blue wall clock with hands and markers'];
@@ -281,4 +281,20 @@ test('detailed prompt is staged by depth and position hint, not an icon grid',()
  assert.match(names,/Staged foreground \/ Pine/);assert.doesNotMatch(names,/coral reef/i);
  const sun=g.paths.find(p=>/Sun disc/.test(p.name))!;
  assert.ok(Math.min(...sun.nodes.map(n=>n.x))<450);
+});
+
+test('prompt aspect ratio composes staged scene inside that frame band',()=>{
+ const prompt='A detailed vector landscape illustration at sunset, aspect ratio 3:2. A turquoise river flows toward the foreground. A suspension bridge crosses the middle-left. Cottages with crimson roofs stand to the right among pine trees. A huge cream sun dominates the upper-left sky. Turquoise cumulus clouds rise across the upper-right background. Mountain silhouettes create depth. Coral-red wild grasses and reeds frame the foreground, with reflections in the water.';
+ const g=generateOfflineVectorFromPrompt(prompt).graphic;
+ const ys=g.paths.flatMap(p=>p.nodes.map(n=>n.y));
+ assert.ok(Math.min(...ys)>=160&&Math.max(...ys)<=840,`scene band ${Math.min(...ys)}..${Math.max(...ys)}`);
+});
+
+test('composition plan parsing and scene critique',()=>{
+ const plan=parseVectorCompositionPlan([{correction:{subjects:[{subject:'Sun',x:0.2,y:0.25,scale:1.4,depth:'sky'},{subject:'bad',x:'no'}]}}]);
+ assert.equal(plan?.subjects.length,1);assert.equal(plan?.subjects[0]?.subject,'sun');
+ const prompt='A detailed vector landscape illustration at sunset, aspect ratio 3:2. A turquoise river flows toward the foreground. A suspension bridge crosses the middle-left. Cottages with crimson roofs stand to the right among pine trees. A huge cream sun dominates the upper-left sky. Turquoise cumulus clouds rise across the upper-right background. Mountain silhouettes create depth. Coral-red wild grasses and reeds frame the foreground, with reflections in the water.';
+ const g=generateOfflineVectorFromPrompt(prompt,plan).graphic;
+ const critique=critiqueVectorScene(g);
+ assert.ok(!critique.issues.includes('sun not circular'),critique.issues.join(','));
 });

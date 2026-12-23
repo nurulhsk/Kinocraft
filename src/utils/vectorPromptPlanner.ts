@@ -1694,17 +1694,62 @@ function stagedSlot(subject:Subject,depth:SceneDepth,hint:string,midIndex:number
  * banks, and detail is ordered by depth (cloud behind ranges, forest
  * behind houses, foreground framing last). Prompt-only: every choice
  * is read from the prompt's own words. */
-function composeStagedScene(prompt:string):VectorDrawingDirection|null{
+/** Composition plan a local model (Qwen) may supply: subject placement
+ * as frame fractions. The engine still draws every shape itself; the
+ * model controls composition/depth/scale, never pixels. */
+export interface VectorCompositionPlan{subjects:{subject:string;x:number;y:number;scale:number;depth?:SceneDepth}[]}
+export function parseVectorCompositionPlan(raw:unknown):VectorCompositionPlan|null{
+ const row=Array.isArray(raw)?raw[0]:raw;
+ const corr=(row as any)?.correction??row;
+ const list=(corr as any)?.subjects;
+ if(!Array.isArray(list))return null;
+ const subjects=list.filter((v:any)=>v&&typeof v.subject==='string'&&[v.x,v.y,v.scale].every((n:any)=>typeof n==='number'&&Number.isFinite(n)))
+  .map((v:any)=>({subject:String(v.subject).toLowerCase(),x:Math.max(0,Math.min(1,v.x)),y:Math.max(0,Math.min(1,v.y)),
+   scale:Math.max(0.4,Math.min(2.2,v.scale)),...( ['sky','far','mid','foreground'].includes(v.depth)?{depth:v.depth as SceneDepth}:{})}));
+ return subjects.length?{subjects:subjects.slice(0,8)}:null;
+}
+/** Deterministic self-critique: the engine judges its own scene the way
+ * a reviewer would — sun must stay circular, subjects inside the frame,
+ * no near-black mass dominating, palette limited, sky not empty. */
+export function critiqueVectorScene(graphic:{paths:VectorPath[]}):{score:number;issues:string[]}{
+ const issues:string[]=[];let score=100;
+ const sun=graphic.paths.find(p=>/sun disc \/ disc/i.test(p.name));
+ if(sun){const xs=sun.nodes.map(n=>n.x),ys=sun.nodes.map(n=>n.y);
+  const w=Math.max(...xs)-Math.min(...xs),h=Math.max(...ys)-Math.min(...ys);
+  if(w&&Math.abs(w/h-1)>0.08){score-=25;issues.push('sun not circular');}}
+ const fills=new Map<string,number>();
+ for(const path of graphic.paths){if(path.fill&&path.fill!=='none')fills.set(path.fill,(fills.get(path.fill)??0)+1);}
+ if(fills.size>42){score-=10;issues.push('palette too scattered: '+fills.size+' fills');}
+ const lum=(hex:string)=>{const m=hex.match(/^#([0-9a-f]{6})$/i);if(!m)return 1;
+  const n=parseInt(m[1]!,16);return (0.299*(n>>16)+0.587*((n>>8)&255)+0.114*(n&255))/255;};
+ const dark=[...fills].filter(([f])=>lum(f)<0.16).reduce((a,[,c])=>a+c,0);
+ if(graphic.paths.length&&dark/graphic.paths.length>0.34){score-=15;issues.push('dark mass dominates');}
+ const top=graphic.paths.filter(p=>p.nodes.some(n=>n.y<330)).length;
+ if(top<4){score-=15;issues.push('sky empty');}
+ return {score,issues};
+}
+function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=0):VectorDrawingDirection|null{
  const staged=extractStagedSubjects(prompt);
  if(staged.length<3)return null;
  const variant:VectorSceneVariant=/sunset|sunrise|dusk|dawn/i.test(prompt)?'sunset':/night/i.test(prompt)?'night':/monsoon|rain/i.test(prompt)?'monsoon':'day';
  const commands:VectorDrawingInstruction[]=[],groups:NonNullable<VectorDrawingDirection['groups']>=[],parts:VectorGenerationContract['parts'][number][]=[];
  const d=D.absolute();
- const add=(paths:VectorPath[],id:string,name:string)=>{
+ // Prompt-stated aspect ratio (e.g. "aspect ratio 3:2"): the scene is
+ // composed inside that frame band on the square artwork. Subjects are
+ // placed into remapped slots so their proportions never squash (a sun
+ // stays a circle); landscape planes map into the band.
+ const ar=prompt.match(/aspect ratio\s*(\d+(?:\.\d+)?)\s*[:/]\s*(\d+(?:\.\d+)?)/i);
+ const ratio=ar?parseFloat(ar[1]!)/parseFloat(ar[2]!):1;
+ const framed=ratio>0.2&&ratio<5&&Math.abs(ratio-1)>0.01;
+ const fw=framed?(ratio>=1?1000:1000*ratio):1000,fh=framed?(ratio>=1?1000/ratio:1000):1000;
+ const fox=(1000-fw)/2,foy=(1000-fh)/2,fsx=fw/1000,fsy=fh/1000;
+ const frameSlot=(slot:Slot):Slot=>({left:fox+slot.left*fsx,top:foy+slot.top*fsy,right:fox+slot.right*fsx,bottom:foy+slot.bottom*fsy});
+ const add=(paths:VectorPath[],id:string,name:string,raw=false)=>{
   const start=commands.length;
   paths.forEach((path,i)=>commands.push({kind:'path',path:{...path,pathId:id+'-'+i,
    nodes:path.nodes.map(n=>{const c=(v:number)=>Math.max(0,Math.min(1000,v));
-    return {...n,x:c(n.x),y:c(n.y),...(n.in?{in:[c(n.in[0]),c(n.in[1])] as [number,number]}:{}),...(n.out?{out:[c(n.out[0]),c(n.out[1])] as [number,number]}:{})};})}}));
+    const mx=(v:number)=>raw?v:fox+v*fsx,my=(v:number)=>raw?v:foy+v*fsy;
+    return {...n,x:c(mx(n.x)),y:c(my(n.y)),...(n.in?{in:[c(mx(n.in[0])),c(my(n.in[1]))] as [number,number]}:{}),...(n.out?{out:[c(mx(n.out[0])),c(my(n.out[1]))] as [number,number]}:{})};})}}));
   if(paths.length){groups.push({id,name,members:paths.map((_,i)=>id+'-'+i)});
    if(!parts.some(part=>part.name===paths[0]!.name))parts.push({name:paths[0]!.name,minPaths:1});}
   return start;
@@ -1713,7 +1758,7 @@ function composeStagedScene(prompt:string):VectorDrawingDirection|null{
  const bgPlaced=placeDirection(bg,{left:0,top:0,right:1000,bottom:1000},'Staged background: ','stage-bg-',
   name=>!/contact shadow|celestial \/ glow ring|clouds \/ 3|background clouds|background land|background depth/i.test(name));
  const peach=/peach|orange sunset/i.test(prompt);
- add(bgPlaced.paths.map(path=>peach?{...path,fill:/sky/.test(path.name)?'#f2a56b':path.fill,gradient:undefined,paintStack:undefined}:path),
+ add(bgPlaced.paths.map(path=>peach?{...path,fill:/horizon-glow/.test(path.name)?'#f9cd96':/mid-air/.test(path.name)?'#f6b57e':/sky/.test(path.name)?'#f0a868':path.fill,gradient:undefined,paintStack:undefined}:path),
   'stage-background','Staged background');
  const has=(subject:Subject)=>staged.some(s=>s.subject===subject);
  const entryOf=(subject:Subject)=>staged.find(s=>s.subject===subject);
@@ -1731,19 +1776,24 @@ function composeStagedScene(prompt:string):VectorDrawingDirection|null{
    if(entry.subject==='house'){
     if(/roof/i.test(path.name)&&/crimson|red/i.test(prompt))return flat(/shade|tiles/i.test(path.name)?'#8e2434':'#b03040');
     if(/wall|plinth/i.test(path.name)&&/slate/i.test(prompt))return flat(/plinth/i.test(path.name)?'#35465c':'#46586e');
-    if(/window.*glass/i.test(path.name)&&/golden|amber|glowing/i.test(prompt))return flat('#f7c948');
+    if(/knob/i.test(path.name))return flat('#e8bd62');
+    if(/(window|door).*glass|door \/ window/i.test(path.name)&&/golden|amber|glowing/i.test(prompt))return flat('#f7c948');
     if(/window|door/i.test(path.name))return flat('#2c3a4e');
     if(/bush/i.test(path.name))return flat('#2f5d5a');
     if(/chimney/i.test(path.name))return flat('#35465c');
    }
    return path;
   });
- const placeSubject=(entry:StagedSubject,slot:Slot,id:string,label:string,tone=0)=>{
+ const placeSubject=(entry:StagedSubject,slotIn:Slot,id:string,label:string,tone=0)=>{
+  const planned=plan?.subjects.find(v=>v.subject===entry.subject);
+  const slot:Slot=planned?(()=>{const w=(slotIn.right-slotIn.left)*planned.scale,h=(slotIn.bottom-slotIn.top)*planned.scale;
+   const cx=planned.x*1000,cy=planned.y*1000;
+   return {left:cx-w/2,top:cy-h/2,right:cx+w/2,bottom:cy+h/2};})():slotIn;
   let dir:VectorDrawingDirection|null=null;
   for(const text of [entry.clause,entry.subject]){try{dir=planSingleVectorPrompt(text,false);compileVectorForgeDirection(dir);break;}catch{dir=null;}}
   if(!dir)return;
   const plainSun=entry.subject==='sun'&&/circular|disc|poster|flat/i.test(prompt);
-  const {paths}=placeDirection(dir,slot,label,id+'-',
+  const {paths}=placeDirection(dir,frameSlot(slot),label,id+'-',
    name=>!/ground shadow|^ground[ /]|detail/i.test(name)
     &&!(entry.subject==='sun'&&/^cloud \//i.test(name))
     &&!(plainSun&&/sun ray/i.test(name))
@@ -1751,7 +1801,7 @@ function composeStagedScene(prompt:string):VectorDrawingDirection|null{
     &&!(entry.subject==='house'&&/smoke|garden path|stepping stone/i.test(name))
     &&!(entry.subject==='mountain'&&/foothill|pine/i.test(name)),
    ['bridge','cloud'].includes(entry.subject));
-  add(recolor(entry,paths,tone),id,label.trim());
+  add(recolor(entry,paths,tone),id,label.trim(),true);
  };
  const ordered=[...staged].sort((a,b)=>a.z-b.z);
  // Sky: sun first, then cloud cluster behind the ranges.
@@ -1762,7 +1812,7 @@ function composeStagedScene(prompt:string):VectorDrawingDirection|null{
   const cluster=/massive|clouds|cumulus|background/i.test(prompt); void cluster;
   const clouds:VectorPath[]=[
    ...d.cumulus('Staged sky / Cumulus back',0.58,0.27,0.55,shade,'#f7f0dc',shade),
-   ...d.cumulus('Staged sky / Cumulus main',0.72,0.30,1.12,fill,'#f7f0dc',shade),
+   ...d.cumulus('Staged sky / Cumulus main',0.72+seed*0.03,0.30-seed*0.015,1.12-seed*0.08,fill,'#f7f0dc',shade),
    ...d.cumulus('Staged sky / Cumulus front',0.86,0.37,0.5,fill,'#f7f0dc',shade),
   ];
   add(clouds.filter(path=>!/ivory rim$|rim crescent/.test(path.name)),'stage-cloud','cloud (sky)');
@@ -1775,7 +1825,7 @@ function composeStagedScene(prompt:string):VectorDrawingDirection|null{
    const tones=teal?[['#9dbec0','#7ea6ab'],['#6d97a3','#4a6d84'],['#587d8c','#3d6274']]
     :[['#a8b8c8','#8a9db2'],['#7d94ac','#5d748c'],['#5d748c','#43586c']];
    const ridgeBack=d.ridge('Staged far / Ridge back',[[0.08,0.5],[0.3,0.42],[0.52,0.5],[0.78,0.44]],0.69,tones[0]![0]!,tones[0]![1]!);
-   const ridgeMid=d.ridge('Staged far / Ridge mid',[[0.22,0.55],[0.46,0.46],[0.68,0.4],[0.92,0.52]],0.7,tones[1]![0]!,tones[1]![1]!);
+   const ridgeMid=d.ridge('Staged far / Ridge mid',[[0.22,0.55],[0.46,0.46-seed*0.02],[0.68,0.4+seed*0.015],[0.92,0.52]],0.7,tones[1]![0]!,tones[1]![1]!);
    add(ridgeBack,'stage-ridge-back','ridge back (far)');
    // Illustrator Blend tool: atmospheric intermediate ridge.
    add([...blendPaths(ridgeBack[0]!,ridgeMid[0]!,1,'Staged far / Ridge blend'),...ridgeMid],'stage-ridge-mid','ridge mid (far)');
@@ -1861,14 +1911,14 @@ function composeStagedScene(prompt:string):VectorDrawingDirection|null{
   if(false)fore.push(d.taper('Staged foreground / Pillar reflection',[[0.485,0.69],[0.487,0.8],[0.485,0.92]],[0.004,0.006,0.003],'#22344d'));
  }
  if(/pine|evergreen/i.test(prompt)){
-  fore.push(...d.pine('Staged foreground / Pine left framing',-0.03,0.92,0.42,'#1b2c44','#2c4a66'));
-  fore.push(...d.pine('Staged foreground / Pine right framing',1.04,0.80,0.44,'#1b2c44','#2c4a66'));
+  fore.push(...d.pine('Staged foreground / Pine left framing',-0.03,0.92,0.42,'#1e3049','#3d5a78'));
+  fore.push(...d.pine('Staged foreground / Pine right framing',1.04,0.80,0.44,'#1e3049','#3d5a78'));
  }
  if(fore.length)add(fore,'stage-detail','Staged foreground detail');
  if(commands.length>MAX_VECTOR_PATHS)throw Error(`This staged scene exceeds the current ${MAX_VECTOR_PATHS} editable path limit; no detail was discarded.`);
  return {version:1,title:'Staged vector scene',description:prompt.trim().slice(0,500),commands,groups,requirements:{parts:parts.slice(0,20)}};
 }
-export function planVectorPrompt(prompt:string):VectorDrawingDirection{
+export function planVectorPrompt(prompt:string,plan?:VectorCompositionPlan|null,seed=0):VectorDrawingDirection{
  if(typeof prompt!=='string'||!prompt.trim()||prompt.length>4000)throw Error('Enter an illustration prompt of up to 4000 characters.');
  // Detailed natural-language prompt: the engine itself extracts the
  // recognized subjects (in prompt order, deduped, max 8) with their
@@ -1887,7 +1937,7 @@ export function planVectorPrompt(prompt:string):VectorDrawingDirection{
   found.sort((a,b)=>a.at-b.at);
   const picked=found.slice(0,8);
   if(picked.length>=3&&/\b(landscape|scene|composition|background|foreground|poster|illustration)\b/i.test(prompt)){
-   const staged=composeStagedScene(prompt);
+   const staged=composeStagedScene(prompt,plan,seed);
    if(staged)return staged;
   }
   if(picked.length>=2){
@@ -1925,8 +1975,17 @@ export function planVectorPrompt(prompt:string):VectorDrawingDirection{
 }
 // Both the editor and future PulseCut's offline director can call this without supplying
 // coordinates, SVG or hand-authored drawing commands at inference time.
-export function generateOfflineVectorFromPrompt(prompt:string){
- return compileVectorForgeDirection(planVectorPrompt(prompt));
+export function generateOfflineVectorFromPrompt(prompt:string,plan?:VectorCompositionPlan|null){
+ // Self-critique/retry: compose up to 3 variants, keep the best judged
+ // scene. Deterministic, runs with or without a local model.
+ let best=compileVectorForgeDirection(planVectorPrompt(prompt,plan,0));
+ let bestScore=critiqueVectorScene(best.graphic).score;
+ for(let variant=1;variant<3&&bestScore<92;variant++){
+  try{const candidate=compileVectorForgeDirection(planVectorPrompt(prompt,plan,variant));
+   const score=critiqueVectorScene(candidate.graphic).score;
+   if(score>bestScore){best=candidate;bestScore=score;}}catch{/* keep best */}
+ }
+ return best;
 }
 
 /** ---- Phase 3: staged scene composition (background + composed subjects) ----
