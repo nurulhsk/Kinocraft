@@ -1824,7 +1824,7 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
  const placeSubject=(entry:StagedSubject,slotIn0:Slot,id:string,label:string,tone=0)=>{
   // Scale adjectives in the prompt are composition instructions:
   // "enormous/huge/massive" subjects are staged larger, "small/tiny" smaller.
-  const scaleWord=/enormous|huge|massive|giant|towering/i.test(entry.clause)?1.55:/\b(small|tiny|little)\b/i.test(entry.clause)?0.72:1;
+  const scaleWord=/enormous|huge|massive|giant|towering/i.test(entry.clause)?1.95:/\b(small|tiny|little)\b/i.test(entry.clause)?0.6:1;
   const grown:Slot=scaleWord===1?slotIn0:(()=>{const cx=(slotIn0.left+slotIn0.right)/2,cy=(slotIn0.top+slotIn0.bottom)/2,
    w=(slotIn0.right-slotIn0.left)*scaleWord,h=(slotIn0.bottom-slotIn0.top)*scaleWord;
    return {left:cx-w/2,top:Math.max(24,cy-h/2),right:cx+w/2,bottom:cy+h/2};})();
@@ -1864,9 +1864,9 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
   const fill=turq?'#7fc4c0':'#eef4f6',shade=turq?'#5da8a4':'#cfdde8';
   const cluster=/massive|clouds|cumulus|background/i.test(prompt); void cluster;
   const clouds:VectorPath[]=[
-   ...d.cumulus('Staged sky / Cumulus back',0.60,0.30,0.48,shade,'#f7f0dc',shade),
-   ...d.cumulus('Staged sky / Cumulus main',0.73+seed*0.03,0.32-seed*0.015,0.86-seed*0.06,fill,'#f7f0dc',shade),
-   ...d.cumulus('Staged sky / Cumulus front',0.87,0.39,0.42,fill,'#f7f0dc',shade),
+   ...d.cumulus('Staged sky / Cumulus back',0.58,0.26,0.72,shade,'#f7f0dc',shade),
+   ...d.cumulus('Staged sky / Cumulus main',0.76+seed*0.03,0.27-seed*0.015,1.28-seed*0.06,fill,'#f7f0dc',shade),
+   ...d.cumulus('Staged sky / Cumulus front',0.92,0.36,0.66,fill,'#f7f0dc',shade),
   ];
   add(clouds,'stage-cloud','cloud (sky)'); // ivory rim+crescents kept: lit edge, not flat blob
  }
@@ -1895,14 +1895,14 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
    ...d.reflection('Staged foreground / River ripples left',0.18,0.72,0.12,'#cfe8e2',5,3),
    ...d.reflection('Staged foreground / River ripples centre',0.52,0.76,0.16,'#cfe8e2',6,7),
    ...d.reflection('Staged foreground / River ripples right',0.84,0.72,0.11,'#cfe8e2',5,11),
-   ...(/reflection|reflect/i.test(prompt)?d.reflection('Staged foreground / Sun reflection',0.27,0.70,0.15,'#f6e7c8',8,5):[]),
+   ...(/reflection|reflect/i.test(prompt)?d.reflection('Staged foreground / Sun reflection',0.27,0.70,0.3,'#f6e7c8',10,5):[]),
   ];
   add(water,'stage-river','river (foreground)');
  }
  // Pine forest behind the mid subjects.
  if(/pine|evergreen/i.test(prompt)){
   const forest:VectorPath[]=[];
-  [[0.035,0.72,0.4],[0.095,0.74,0.33],[0.84,0.70,0.34],[0.90,0.70,0.40],[0.96,0.71,0.34]].forEach(([x,y,h],i)=>
+  [[0.035,0.74,0.52],[0.095,0.75,0.42],[0.82,0.72,0.44],[0.89,0.72,0.54],[0.96,0.73,0.46]].forEach(([x,y,h],i)=>
    forest.push(...d.pine('Staged mid / Pine forest '+(i+1),x!+seed*0.008*(i%2?1:-1),y!,h!*(1+seed*0.05*(i%2?1:-1)),'#22344d','#33506e')));
   add(forest,'stage-forest','pine forest (mid)');
  }
@@ -1921,7 +1921,7 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
    const grounded=has('river')||has('wave');
    if(grounded)add([d.blob('Staged mid / House bank slope',[[0.52,0.86],[0.6,0.7],[0.72,0.645],[0.86,0.63],[1,0.65],[1,1],[0.66,1],[0.56,0.94]],'#3d5468','none',0,0.45),
     d.poly('Staged mid / House bank facet',[[0.62,0.74],[0.74,0.67],[0.88,0.68],[0.92,0.75],[0.8,0.8],[0.66,0.79]],'#4c677a')],'stage-house-bank','house bank (mid)');
-   const s=grounded?{left:560,top:452,right:955,bottom:700}:e.slot,w=s.right-s.left,h=s.bottom-s.top;
+   const s=grounded?{left:600,top:470,right:940,bottom:695}:e.slot,w=s.right-s.left,h=s.bottom-s.top;
    const at=(fx:number,fy:number,fw:number,fh:number):Slot=>({left:s.left+fx*w,top:s.top+fy*h,right:s.left+(fx+fw)*w,bottom:s.top+(fy+fh)*h});
    placeSubject(e,at(0.50,0.0,0.46,0.68),'stage-house-back','Staged mid: House cluster back ',0);
    placeSubject(e,at(0.24,0.20,0.48,0.80),'stage-house-mid','Staged mid: House cluster mid ',1);

@@ -206,7 +206,7 @@ export function buildLocalDirectorPrompt(
       '"palette" (2-3 hex colours fitting the emotion/world; first is background, second is hero, hero must contrast background). ' +
       'PROPOSITION, not noun: subject+action+relation+secondary must read as the claim the sentence makes — a viewer should understand it muted. A noun alone fails. ' +
       '' +
-      'Vector: staged depth, one hero, anchored, true colours, warm/cool balance, simple people, only prompt objects, nothing invented, solid sun, flat masses, houses 3/4 roof shallower than walls cluster small, cumulus stacked tower, slender pines, reflections in water. ' +
+      'Vector: staged depth, one hero, anchored, true colours, warm/cool balance, simple people, only prompt objects, nothing invented, solid sun, flat masses, houses 3/4 roof shallower than walls cluster small, enormous/massive subjects dominate frame, small cluster nestles, cumulus fills sky, tall pines frame edges, reflections in water. ' +
       'Never invent facts/numbers/names; keep exact, original language and script. ' +
       'Keep every value short — a few words. Example: {"scene":1,"subject":"lighthouse keeper with lamp","action":"lights","relation":"atop","secondary":"the lighthouse tower","setting":"rocky coast at dusk","emotion":"calm","camera":"locked","motion":"drift","renderer":"vector","palette":["#f7c873","#8a4b2a"]}',
     user: `/no_think\nScript (${captions.length} sentences, read ALL for context):\n${lines}\n\nDirect ONLY numbered sentences ${from + 1} through ${to}. Return EXACTLY ${to - from} objects in that order; do not output rows for other sentences.\nJSON array of ${to - from} objects:`,
