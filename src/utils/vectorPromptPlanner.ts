@@ -1759,14 +1759,10 @@ function composeStagedScene(prompt:string):VectorDrawingDirection|null{
  if(has('cloud')){
   const turq=/turquoise/i.test(prompt);
   const fill=turq?'#7fc4c0':'#eef4f6',shade=turq?'#5da8a4':'#cfdde8';
-  const cluster=/massive|clouds|cumulus|background/i.test(prompt);
+  const cluster=/massive|clouds|cumulus|background/i.test(prompt); void cluster;
   const clouds:VectorPath[]=[
    ...d.cumulus('Staged sky / Cumulus main',0.72,0.30,1.12,fill,'#f7f0dc',shade),
-   ...(cluster?[
-    ...d.cumulus('Staged sky / Cumulus horizon left',0.16,0.58,0.72,fill,'#f7f0dc',shade),
-    ...d.cumulus('Staged sky / Cumulus horizon centre',0.42,0.59,0.66,fill,'#f7f0dc',shade),
-    ...d.cumulus('Staged sky / Cumulus horizon right',0.64,0.54,0.55,fill,'#f7f0dc',shade),
-   ]:[]),
+   
   ];
   add(clouds.filter(path=>!/ivory rim$|rim crescent/.test(path.name)),'stage-cloud','cloud (sky)');
  }
@@ -1806,12 +1802,20 @@ function composeStagedScene(prompt:string):VectorDrawingDirection|null{
   add(forest,'stage-forest','pine forest (mid)');
  }
  // Mid: bridge, then house cluster (plural/cluster/village), then rest.
- ordered.filter(e=>e.depth==='mid'&&e.subject==='bridge').forEach((e,i)=>placeSubject(e,e.slot,'stage-bridge-'+i,'Staged mid: '));
+ ordered.filter(e=>e.depth==='mid'&&e.subject==='bridge').forEach((e,i)=>{
+  // Logical anchorage: abutment banks under both deck ends, so the
+  // deck lands on ground instead of ending in air.
+  const deckY=(e.slot.top+(e.slot.bottom-e.slot.top)*0.52)/1000;
+  add([d.poly('Staged mid / Bridge abutment left',[[0,deckY+0.01], [e.slot.left/1000+0.1,deckY-0.005],[e.slot.left/1000+0.13,deckY+0.07],[e.slot.left/1000+0.1,deckY+0.15],[0,deckY+0.15]],'#46657a'),
+   d.poly('Staged mid / Bridge abutment right',[[e.slot.right/1000-0.03,deckY+0.15],[e.slot.right/1000-0.02,deckY-0.005],[e.slot.right/1000+0.06,deckY+0.01],[e.slot.right/1000+0.08,deckY+0.08],[e.slot.right/1000+0.04,deckY+0.15]],'#46657a')],
+   'stage-bridge-abutments','bridge abutments (mid)');
+  placeSubject(e,e.slot,'stage-bridge-'+i,'Staged mid: ');
+ });
  ordered.filter(e=>e.depth==='mid'&&e.subject!=='bridge'&&!(e.subject==='tree'&&/pine|evergreen/i.test(prompt))).forEach((e,i)=>{
   if((e.subject==='house'||e.subject==='hut')&&/cottages|houses|cluster|village|homes/i.test(prompt)){
    const grounded=has('river')||has('wave');
-   if(grounded)add([d.blob('Staged mid / House bank mound',[[0.52,0.74],[0.6,0.66],[0.72,0.625],[0.86,0.63],[0.97,0.66],[1,0.72],[0.94,0.78],[0.7,0.79],[0.56,0.78]],'#3d5468'),
-    d.blob('Staged mid / House bank facet',[[0.62,0.72],[0.74,0.66],[0.88,0.67],[0.92,0.73],[0.8,0.77],[0.66,0.76]],'#4c677a')],'stage-house-bank','house bank (mid)');
+   if(grounded)add([d.poly('Staged mid / House bank slope',[[0.52,0.86],[0.6,0.7],[0.72,0.645],[0.86,0.63],[1,0.65],[1,1],[0.66,1],[0.56,0.94]],'#3d5468'),
+    d.poly('Staged mid / House bank facet',[[0.62,0.74],[0.74,0.67],[0.88,0.68],[0.92,0.75],[0.8,0.8],[0.66,0.79]],'#4c677a')],'stage-house-bank','house bank (mid)');
    const s=grounded?{left:540,top:420,right:960,bottom:705}:e.slot,w=s.right-s.left,h=s.bottom-s.top;
    const at=(fx:number,fy:number,fw:number,fh:number):Slot=>({left:s.left+fx*w,top:s.top+fy*h,right:s.left+(fx+fw)*w,bottom:s.top+(fy+fh)*h});
    placeSubject(e,at(0.46,0.0,0.54,0.72),'stage-house-back','Staged mid: House cluster back ');

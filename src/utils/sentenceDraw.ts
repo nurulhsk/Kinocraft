@@ -161,8 +161,8 @@ export class D {
     const body = (dx: number, dy: number, k: number): Pt[] =>
       outline.map(([x, y]) => [cx + u(x * k) + dx, cy + v(y * k) + dy]);
     const out: VectorPath[] = [
-      this.blob(`${name} ivory rim`, body(-u(0.006), -v(0.007), 1.012), rim, 'none', 0, 0.52),
-      this.blob(name, body(0, 0, 1), fill, 'none', 0, 0.52),
+      this.blob(`${name} ivory rim`, body(-u(0.006), -v(0.007), 1.012), rim, 'none', 0, 0.34),
+      this.blob(name, body(0, 0, 1), fill, 'none', 0, 0.34),
     ];
     if (shade) {
       // Lower shade band following the base, not a centred blob.
