@@ -110,35 +110,38 @@ test('quality fix repairs safe issues, never invents caption or layers', () => {
   assert.ok(remaining[2].issues.some(i => /caption/.test(i)));
 });
 
-test('engine bridge fills gaps only, PulseCut choices and sync untouched', () => {
+test('engine bridge makes scenes visibly different, sync and content untouched', () => {
   const el = (id: string, delay: number) =>
-    ({ id, delay, zIndex: 1, hidden: false, locked: false }) as never;
-  const pulseCutScene = {
-    ...scene('PulseCut chose this', 20), transition: 'wipe', transitionDuration: 0.9,
-    transitionSource: 'smart', transitionReason: 'pulse: beat',
-    cameraMotion: { enabled: true, easing: 'smooth', start: 0, end: 85, from: { x: 50, y: 50, zoom: 1 }, to: { x: 50, y: 50, zoom: 1.1 } },
+    ({ id, delay, zIndex: 1, hidden: false, locked: false, label: id }) as never;
+  const same = (caption: string) => ({
+    ...scene(caption, 20), transition: 'cut', backgroundType: 'solid', backgroundColor: '#101820',
     elements: [el('a', 0.3), el('b', 1.2)],
-  } as unknown as Scene;
-  const gapScene = {
-    ...scene('Look inside closer', 4), transition: 'cut',
-    elements: [el('c', 0), el('d', 0), el('e', 0)],
-  } as unknown as Scene;
-  const { scenes: bridged, enhanced } = enhanceGeneratedScenes([pulseCutScene, gapScene]);
-  // PulseCut's own camera/transition/timing/duration: byte-identical choices.
-  assert.equal(bridged[0].cameraMotion, pulseCutScene.cameraMotion);
-  assert.equal(bridged[0].transition, 'wipe');
-  assert.equal(bridged[0].transitionReason, 'pulse: beat');
-  assert.equal(bridged[0].duration, 20); // voiceover sync never clamped
-  assert.deepEqual(bridged[0].elements.map(e => e.delay), [0.3, 1.2]);
-  // Gaps filled: camera, earned transition instead of reasonless cut, stagger.
-  assert.equal(bridged[1].cameraMotion?.enabled, true);
-  assert.notEqual(bridged[1].transition, 'cut');
-  assert.match(bridged[1].transitionReason ?? '', /repo-tools:/);
-  const delays = bridged[1].elements.map(e => e.delay);
-  assert.ok(delays[0] < delays[1] && delays[1] < delays[2]);
-  assert.equal(bridged[1].caption, gapScene.caption);
-  assert.equal(enhanced, 1);
-  assert.equal(gapScene.elements[0].delay, 0); // originals untouched
+  }) as unknown as Scene;
+  const input = [same('Forests absorb carbon'), same('Factories produce smoke'), same('Solar versus coal')];
+  const { scenes: bridged, enhanced } = enhanceGeneratedScenes(input);
+  // No two consecutive scenes share a background, transition or frame.
+  for (let i = 1; i < bridged.length; i++) {
+    assert.notEqual(bridged[i].backgroundGradient, bridged[i - 1].backgroundGradient);
+    assert.notEqual(bridged[i].transition, bridged[i - 1].transition);
+    assert.notEqual(bridged[i].transition, 'cut');
+  }
+  assert.ok(bridged.every(s => s.elements.some(e => e.label.startsWith('Repo variety'))));
+  assert.ok(bridged.every(s => s.cameraMotion));
+  // Caption, duration (voice sync) and engine layer timing/content kept.
+  bridged.forEach((s, i) => {
+    assert.equal(s.caption, input[i].caption);
+    assert.equal(s.duration, 20);
+    assert.deepEqual(
+      s.elements.filter(e => !e.label.startsWith('Repo variety')).map(e => e.delay),
+      [0.3, 1.2]);
+  });
+  assert.equal(enhanced, 3);
+  assert.equal(input[0].backgroundType, 'solid'); // originals untouched
+  // Re-running replaces variety layers, never stacks them.
+  const again = enhanceGeneratedScenes(bridged).scenes;
+  assert.equal(
+    again[0].elements.filter(e => e.label.startsWith('Repo variety')).length,
+    bridged[0].elements.filter(e => e.label.startsWith('Repo variety')).length);
 });
 
 test('wiring: panel + editor bridge import it; PulseCut files never do; no local model', () => {

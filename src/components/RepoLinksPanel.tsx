@@ -2,8 +2,8 @@ import { useMemo, useState } from 'react';
 import type { Scene } from '../types/studio';
 import {
   AGENT_ROLES, CAMERA_PRESETS,
-  PRODUCTION_PIPELINE, REPO_LINK_CAPABILITIES, applyCameraTransitionPlan, cameraPresetFor, combinedProductionPlan, consistencyBible,
-  cueTransitionPlan, diagramKindFor, fixQualityIssues, formatTemplate, hookScores, keywordAnchor,
+  PRODUCTION_PIPELINE, REPO_LINK_CAPABILITIES, cameraPresetFor, combinedProductionPlan, consistencyBible,
+  cueTransitionPlan, diagramKindFor, enhanceGeneratedScenes, fixQualityIssues, formatTemplate, hookScores, keywordAnchor,
   motionSpecMarkdown, qualityGateSummary, shortsPlan, storyboardShots, templateForTopic,
   translationMemory, variantPlan,
 } from '../optional/repoLinks';
@@ -127,9 +127,9 @@ export function RepoLinksPanel({ scenes, onApplyScenes }: {
           <button
             className={btn}
             disabled={!scenes.length}
-            onClick={() => { onApplyScenes(applyCameraTransitionPlan(scenes)); setApplied(true); }}
+            onClick={() => { onApplyScenes(enhanceGeneratedScenes(scenes).scenes); setApplied(true); }}
           >
-            Apply camera, transitions + layer timing
+            Make scenes different (colour, frame, camera, transition)
           </button>
         )}
         <button className={btn} onClick={() => setGate(qualityGateSummary(scenes))}>
@@ -156,7 +156,7 @@ export function RepoLinksPanel({ scenes, onApplyScenes }: {
       )}
       {applied && (
         <p role="status" className="text-xs text-emerald-300">
-          Applied to {scenes.length} scenes — camera, transitions and layer timing updated. Undo in the editor brings the old ones back.
+          Applied to {scenes.length} scenes — each scene now has its own colour, frame, camera and transition. Undo in the editor brings the old ones back.
         </p>
       )}
       {REPO_LINK_CAPABILITIES.map(cap => (

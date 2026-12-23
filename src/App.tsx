@@ -340,7 +340,7 @@ export default function App() {
   // editor's own scenes through the normal undoable project update.
   const applyRepoPlanScenes = useCallback((scenes: Scene[]) => {
     mutateActiveProject(proj => ({...proj, scenes}));
-    showToast('Camera, transitions + layer timing applied');
+    showToast('Scenes made different — colour, frame, camera, transition');
   }, [mutateActiveProject, showToast]);
 
   const recentFoley = useMemo(() => createRecentFoleyIndex(activeProject.scenes), [activeProject.scenes]);
