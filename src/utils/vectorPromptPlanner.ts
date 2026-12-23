@@ -1761,8 +1761,9 @@ function composeStagedScene(prompt:string):VectorDrawingDirection|null{
   const fill=turq?'#7fc4c0':'#eef4f6',shade=turq?'#5da8a4':'#cfdde8';
   const cluster=/massive|clouds|cumulus|background/i.test(prompt); void cluster;
   const clouds:VectorPath[]=[
+   ...d.cumulus('Staged sky / Cumulus back',0.58,0.27,0.55,shade,'#f7f0dc',shade),
    ...d.cumulus('Staged sky / Cumulus main',0.72,0.30,1.12,fill,'#f7f0dc',shade),
-   
+   ...d.cumulus('Staged sky / Cumulus front',0.86,0.37,0.5,fill,'#f7f0dc',shade),
   ];
   add(clouds.filter(path=>!/ivory rim$|rim crescent/.test(path.name)),'stage-cloud','cloud (sky)');
  }
