@@ -158,8 +158,10 @@ export class D {
       [0.175, 0.01], [0.14, 0.04], [0.07, 0.052], [0.0, 0.045],
       [-0.07, 0.055], [-0.125, 0.048],
     ];
+    // Taller lobes, flatter base: a rising cumulus mass, not a
+    // horizontal pancake. Top points stretch, base points stay.
     const body = (dx: number, dy: number, k: number): Pt[] =>
-      outline.map(([x, y]) => [cx + u(x * k) + dx, cy + v(y * k) + dy]);
+      outline.map(([x, y]) => [cx + u(x * k) + dx, cy + v(y * k * (y < 0 ? 1.5 : 0.85)) + dy]);
     const out: VectorPath[] = [
       this.blob(`${name} ivory rim`, body(-u(0.006), -v(0.007), 1.012), rim, 'none', 0, 1),
       this.blob(name, body(0, 0, 1), fill, 'none', 0, 1),
@@ -168,7 +170,7 @@ export class D {
       // Lower shade band following the base, not a centred blob.
       const band: Pt[] = [[-0.15, 0.02], [-0.08, 0.045], [0.0, 0.035], [0.08, 0.045], [0.155, 0.015],
         [0.14, 0.04], [0.07, 0.052], [0.0, 0.045], [-0.07, 0.055], [-0.125, 0.048]]
-        .map(([x, y]) => [cx + u(x), cy + v(y)]);
+        .map(([x, y]) => [cx + u(x), cy + v(y * 0.85)]);
       out.push(this.blob(`${name} shade`, band, shade, 'none', 0, 0.7));
     }
     // Ivory crescent strokes tracing two lit lobes.
@@ -176,7 +178,7 @@ export class D {
       const pts: Pt[] = [];
       for (let i = 0; i <= 6; i++) {
         const a = Math.PI * (0.95 + (i / 6) * 1.05);
-        pts.push([cx + u(lx) + Math.cos(a) * u(r), cy + v(ly) + Math.sin(a) * v(r)]);
+        pts.push([cx + u(lx) + Math.cos(a) * u(r), cy + v(ly * 1.5) + Math.sin(a) * v(r * 1.3)]);
       }
       return this.taper(label, pts, pts.map((_, i) => 0.006 * s * Math.sin(Math.PI * (i / 6)) + 0.0012), rim);
     };
