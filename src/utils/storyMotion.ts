@@ -786,8 +786,13 @@ export function applyStoryMotion(
       motionTracks: motionTracksForLayer(direction, depth, role, {
         x: el.x, y: el.y, opacity: el.opacity, rotation: el.rotation ?? 0,
       }),
-      loopAnimation: loopAnimationFor(direction, role),
-      loopSpeed: direction.tempo,
+      // Character/object life set at composition time survives direction:
+      // overwriting it here left every character frozen (owner
+      // 2026-12-23). Direction loop only fills in when none was set.
+      loopAnimation: el.loopAnimation && ['float','sway','bob','heartbeat'].includes(el.loopAnimation)
+        ? el.loopAnimation : loopAnimationFor(direction, role),
+      loopSpeed: el.loopAnimation && ['float','sway','bob','heartbeat'].includes(el.loopAnimation)
+        ? (el.loopSpeed ?? direction.tempo) : direction.tempo,
     };
     if (options.setEntrance !== false && (role === 'subject' || role === 'text')) {
       next.animation = direction.entrance;

@@ -27,7 +27,7 @@ export function ExportModal({
 
   const [selectedPreset, setSelectedPreset] = useState<SocialExportPreset>(defaultPreset);
   const [resolution, setResolution] = useState<'720p' | '1080p'>('1080p');
-  const [fps, setFps] = useState<24 | 30 | 60>(30);
+  const [fps, setFps] = useState<24 | 30 | 60>(60);
   const [captionCopy, setCaptionCopy] = useState(
     `${project.name} — ${project.scenes[0]?.caption || 'Watch our quick product explainer.'}\n\n${defaultPreset.defaultHashtags}`
   );
@@ -78,7 +78,7 @@ export function ExportModal({
       SOCIAL_EXPORT_PRESETS[0];
     setSelectedPreset(match);
     setResolution(match.recommendedResolution);
-    setFps(match.recommendedFps);
+    setFps(60);
     setCaptionCopy(
       `${project.name} — ${project.scenes[0]?.caption || 'Watch our quick explainer.'}\n\n${match.defaultHashtags}`
     );
@@ -107,7 +107,7 @@ export function ExportModal({
     if(operationLock.current)return;
     setSelectedPreset(preset);
     setResolution(preset.recommendedResolution);
-    setFps(preset.recommendedFps);
+    setFps(60);
     releasePreviousDownload();
     setExportResult(null);
     setProgress(0);
@@ -270,7 +270,7 @@ export function ExportModal({
                       {preset.platform}
                     </p>
                     <p className="text-xs text-[#9AA3B2] font-mono tabular-nums mt-1">
-                      {preset.aspectRatio} · {preset.recommendedFps}fps · {preset.maxDurationLabel}
+                      {preset.aspectRatio} · 60fps · {preset.maxDurationLabel}
                     </p>
                   </button>
                 );
@@ -326,9 +326,7 @@ export function ExportModal({
                 onChange={(e) => {if(operationLock.current)return;invalidateResult();setFps(Number(e.target.value) as 24 | 30 | 60);}}
                 className="w-full h-10 px-3 rounded-lg bg-[#0F1115] border border-[#2A303E] text-sm font-mono tabular-nums text-[#F4F6F8] focus:outline-none focus:border-[#FF5722]"
               >
-                <option value={24}>24 fps · Cinema</option>
-                <option value={30}>30 fps · Standard</option>
-                <option value={60}>60 fps · Smooth</option>
+                                                <option value={60}>60 fps · Smooth</option>
               </select>
             </div>
 

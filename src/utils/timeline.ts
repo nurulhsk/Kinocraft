@@ -215,7 +215,7 @@ export function computeElementAnimationState(
     | 'loopAnimation'
     | 'loopSpeed'
     | 'exitAnimation'
-  >,
+  > & { id?: string },
   sceneLocalTime: number,
   sceneDuration = 4
 ): AnimationFrameState {
@@ -335,27 +335,33 @@ export function computeElementAnimationState(
   // 2. Continuous loop motion (active once element has entered)
   const loop = element.loopAnimation ?? 'none';
   if (loop !== 'none' && sceneLocalTime >= delay) {
-    const t = (sceneLocalTime - delay) * Math.max(0.25, element.loopSpeed ?? 1);
+    // Individual life: each character/object breathes on its own phase
+    // (hashed from its id) so layers never bob in lockstep, and amplitudes
+    // stay subtle — the old 7-10px generic float read as forced motion.
+    let phase = 0;
+    const seed = element.id ?? '';
+    for (let i = 0; i < seed.length; i++) phase = (phase * 31 + seed.charCodeAt(i)) % 628;
+    const t = (sceneLocalTime - delay) * Math.max(0.25, element.loopSpeed ?? 1) + phase / 100;
     const wave = Math.sin(t * Math.PI * 1.4);
     switch (loop) {
       case 'float':
-        translateY += wave * 7;
+        translateY += wave * 3.2;
         break;
       case 'pulse':
-        scale *= 1 + wave * 0.055;
+        scale *= 1 + wave * 0.022;
         break;
       case 'bob':
-        translateY += Math.abs(Math.sin(t * Math.PI * 1.6)) * -10;
+        translateY += Math.abs(Math.sin(t * Math.PI * 1.6)) * -4.5;
         break;
       case 'sway':
-        rotationDelta += wave * 5.5;
+        rotationDelta += wave * 1.6;
         break;
       case 'spin-slow':
         rotationDelta += (t * 48) % 360;
         break;
       case 'heartbeat': {
         const beat = Math.pow(Math.max(0, Math.sin(t * Math.PI * 2.1)), 6);
-        scale *= 1 + beat * 0.14;
+        scale *= 1 + beat * 0.07;
         break;
       }
       case 'shimmer':

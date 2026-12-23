@@ -453,7 +453,7 @@ function applyVectorForge(
     } else {
       const graphic = directPulseVectorGraphic(request);
       if (graphic) {
-        elements = pulseVectorForgeElements(graphic, { x: 20, y: 12, width: 60, height: 60 }, prefix, 1);
+        elements = pulseVectorForgeElements(graphic, { x: 24, y: 14, width: 52, height: 52 }, prefix, 1);
         drawn = [graphic.subject];
       }
     }
@@ -530,7 +530,7 @@ function evidenceElement(
   const base: CanvasElement = {
     id: uniqueId(scene, `${scene.id}-pulse-evidence-${ins.segmentIndex}`),
     type: 'animated-graphic', label: 'PulseCut evidence visual',
-    x: 6, y: 14, width: 88, height: 58,
+    x: 12, y: 16, width: 76, height: 50,
     color: accentOf(scene), secondaryColor: '#f3b866',
     fontSize: 30, opacity: 1, animation: 'fade', easing: 'ease-out',
     animDuration: 0.5, delay: 0, graphicSpeed: 1, graphicIntensity: 1,
@@ -631,7 +631,7 @@ function documentaryElement(
     // carry the scene at full size.
     ...(scene.elements.some(e => !e.hidden && e.fullBleed)
       ? { x: 4, y: 60, width: 58, height: 16 }
-      : { x: 6, y: 12, width: 88, height: 52 }),
+      : { x: 12, y: 14, width: 76, height: 48 }),
     color: accentOf(scene), secondaryColor: '#f3b866',
     fontSize: 30, opacity: 1, animation: 'fade', easing: 'ease-out',
     animDuration: 0.5, delay: 0, graphicSpeed: 1, graphicIntensity: 1,

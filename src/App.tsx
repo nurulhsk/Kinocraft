@@ -436,7 +436,7 @@ export default function App() {
       if (previewPacer.shouldCommit(now, previewProfileRef.current, liveSlice?.sceneIndex !== lastCommittedScene)) {
         lastCommittedScene = liveSlice?.sceneIndex;
         setCurrentTime(simTime);
-        setLiveMusicGain(liveReaction.targetGain);
+        setLiveMusicGain(prev => Math.abs(prev-liveReaction.targetGain)>0.01 ? liveReaction.targetGain : prev);
         if (liveSlice) {
           setActiveSceneIndex(liveSlice.sceneIndex);
         }
@@ -1211,7 +1211,7 @@ export default function App() {
             {/* Right Inspector (Desktop) */}
             <div className="hidden lg:block w-[284px] shrink-0 h-full">
               <InspectorPanel
-                sceneLocalTime={sceneLocalTime}
+                sceneLocalTime={isPlaying ? Math.floor(sceneLocalTime*10)/10 : sceneLocalTime}
                 onSeekSceneTime={time=>handleSeek(sceneStartSec+Math.min(time,Math.max(0,activeScene.duration-0.000001)))}
                 scenes={activeProject.scenes}
                 activeSceneIndex={safeSceneIndex}
@@ -1273,7 +1273,7 @@ export default function App() {
           </div>
 
           <div ref={mobileLayerRef} className={mobileFocus?'hidden lg:block':'block'}>
-          <LayerTimeline open={mobileLayers} onOpenChange={setMobileLayers} scene={activeScene} time={sceneLocalTime} selected={selectedElementId}
+          <LayerTimeline open={mobileLayers} onOpenChange={setMobileLayers} scene={activeScene} time={isPlaying ? Math.floor(sceneLocalTime*10)/10 : sceneLocalTime} selected={selectedElementId}
             onSeek={(t)=>{setLayerTimingPreview(n => n + 1);handleSeek(sceneStartSec+Math.min(t,Math.max(0,activeScene.duration-0.000001)));}} onSelect={setSelectedElementId}
             onUpdate={(id,patch)=>{setIsPlaying(false);setLayerTimingPreview(n => n + 1);setPreviewAtTime(true);handleUpdateElement(id,patch);}}
             onDuplicate={handleDuplicateElement} onDelete={handleDeleteElement}/>

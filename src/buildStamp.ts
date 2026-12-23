@@ -1,1 +1,1 @@
-export const BUILD_STAMP = '2026-12-23 rich layered place, no diagram marks, script style';
+export const BUILD_STAMP = '2026-12-23 60fps smooth motion, character life, smaller heroes';

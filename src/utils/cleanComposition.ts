@@ -1040,16 +1040,16 @@ export function cleanComposition(
 
   if (rel) {
     const boxes = {
-      depth: { hero: { x0: 0.02, y0: 0.3, x1: 0.94, y1: 0.97 }, sec: { x0: 0.6, y0: 0.04, x1: 0.88, y1: 0.28 } },
-      under: { hero: { x0: 0.02, y0: 0.3, x1: 0.94, y1: 0.97 }, sec: { x0: 0.6, y0: 0.04, x1: 0.88, y1: 0.28 } },
-      above: { hero: { x0: 0.16, y0: 0.04, x1: 0.84, y1: 0.56 }, sec: { x0: 0.3, y0: 0.68, x1: 0.7, y1: 0.95 } },
+      depth: { hero: { x0: 0.08, y0: 0.34, x1: 0.86, y1: 0.92 }, sec: { x0: 0.6, y0: 0.04, x1: 0.88, y1: 0.28 } },
+      under: { hero: { x0: 0.08, y0: 0.34, x1: 0.86, y1: 0.92 }, sec: { x0: 0.6, y0: 0.04, x1: 0.88, y1: 0.28 } },
+      above: { hero: { x0: 0.22, y0: 0.06, x1: 0.78, y1: 0.52 }, sec: { x0: 0.3, y0: 0.68, x1: 0.7, y1: 0.95 } },
       // Caption order left to right: subject/hero left, secondary right.
       scale: { hero: { x0: 0.1, y0: 0.16, x1: 0.46, y1: 0.88 }, sec: { x0: 0.54, y0: 0.16, x1: 0.9, y1: 0.88 } },
       compare: { hero: { x0: 0.08, y0: 0.14, x1: 0.46, y1: 0.88 }, sec: { x0: 0.54, y0: 0.14, x1: 0.92, y1: 0.88 } },
-      becomes: { hero: { x0: 0.52, y0: 0.12, x1: 0.96, y1: 0.9 }, sec: { x0: 0.05, y0: 0.3, x1: 0.42, y1: 0.88 } },
-      causes: { hero: { x0: 0.44, y0: 0.14, x1: 0.98, y1: 0.92 }, sec: { x0: 0.03, y0: 0.16, x1: 0.38, y1: 0.84 } },
+      becomes: { hero: { x0: 0.54, y0: 0.16, x1: 0.92, y1: 0.86 }, sec: { x0: 0.05, y0: 0.3, x1: 0.42, y1: 0.88 } },
+      causes: { hero: { x0: 0.5, y0: 0.16, x1: 0.94, y1: 0.88 }, sec: { x0: 0.03, y0: 0.16, x1: 0.38, y1: 0.84 } },
       contains: { hero: { x0: 0.28, y0: 0.2, x1: 0.72, y1: 0.82 }, sec: { x0: 0.56, y0: 0.56, x1: 0.8, y1: 0.84 } },
-      moves: { hero: { x0: 0.48, y0: 0.08, x1: 0.86, y1: 0.62 }, sec: { x0: 0.04, y0: 0.52, x1: 0.36, y1: 0.9 } },
+      moves: { hero: { x0: 0.52, y0: 0.12, x1: 0.86, y1: 0.58 }, sec: { x0: 0.04, y0: 0.52, x1: 0.36, y1: 0.9 } },
     }[rel.kind];
     if (rel.kind === 'scale' || rel.kind === 'compare') {
       if (rel.heroSmaller) {
@@ -1082,14 +1082,14 @@ export function cleanComposition(
       // other side (waterline/gauge, horizon, container), and the hero
       // takes the frame. Never a synthesized person, never a hero copy.
       if (rel.kind !== 'above' && rel.kind !== 'contains') {
-        boxes.hero = { ...boxes.hero, x0: rel.kind === 'depth' || rel.kind === 'under' ? 0.02 : 0.08, x1: rel.kind === 'depth' || rel.kind === 'under' ? 0.94 : 0.92 };
+        boxes.hero = { ...boxes.hero, x0: rel.kind === 'depth' || rel.kind === 'under' ? 0.08 : 0.14, x1: rel.kind === 'depth' || rel.kind === 'under' ? 0.86 : 0.86 };
       }
     }
     if ((rel.kind === 'depth' || rel.kind === 'under') && !rel.medium) {
       boxes.hero = { ...boxes.hero, y0: 0.08 };
     }
     heroPaths = placeInBox(heroPaths, frame, boxes.hero,
-      rel.kind === 'depth' || rel.kind === 'under' ? 1.32 : 1.12);
+      rel.kind === 'depth' || rel.kind === 'under' ? 1.12 : 1.0);
     if (rel.kind === 'moves' && /\b(mountain|peak|hill|summit)\b/i.test(caption)) {
       const hb2 = bboxOf(heroPaths);
       const fh2 = frame.y1 - frame.y0;
@@ -1120,8 +1120,8 @@ export function cleanComposition(
       heroPaths = transform(heroPaths, 1, 0, dy, (hb.x0 + hb.x1) / 2, hb.y1);
     }
     if (hb && (hb.x1 - hb.x0) < fw * 0.34 && (hb.y1 - hb.y0) < fh * 0.42) {
-      const s = Math.min(1.7, Math.max(fw * 0.42 / Math.max(1, hb.x1 - hb.x0),
-        fh * 0.52 / Math.max(1, hb.y1 - hb.y0)));
+      const s = Math.min(1.45, Math.max(fw * 0.36 / Math.max(1, hb.x1 - hb.x0),
+        fh * 0.44 / Math.max(1, hb.y1 - hb.y0)));
       heroPaths = transform(heroPaths, s, 0, 0, (hb.x0 + hb.x1) / 2, hb.y1);
     }
   }
@@ -1158,7 +1158,13 @@ export function cleanComposition(
       name: heroLayer.name, paths: capPaths(heroPaths, 100),
       animation: heroLayer.animation === 'bounce-in' ? 'zoom-in' : heroLayer.animation,
       delay: Math.min(Math.max(heroLayer.delay, 0.16), 0.3),
-      ...(heroLayer.loop === 'heartbeat' ? { loop: heroLayer.loop } : {}),
+      // Character/object life (owner 2026-12-23: no character animation):
+      // living/moving subjects breathe/drift individually (phase+speed are
+      // per-layer downstream); still objects stay still. Never generic
+      // bounce/pulse on everything.
+      ...(heroLayer.loop === 'heartbeat' ? { loop: heroLayer.loop }
+        : /\b(person|people|man|woman|girl|boy|child|farmer|worker|diver|character|carrier|vendor|teacher|mother|father|fish|whale|shark|dolphin|bird|goat|cow|horse|dog|cat|butterfly|jellyfish|snailfish|boat|ship|submersible|submarine|tree|plant)\b/i
+            .test(`${heroLayer.name} ${caption}`) ? { loop: 'float' as const } : {}),
     },
   ];
   const fg = capPaths([...place.front, ...quiet(frontPaths, bg, 0.14)], 60);

@@ -14,7 +14,7 @@ export async function renderProjectOffline(project: VideoProject, options: {
   const {width,height}=getCanvasDimensions(options.aspectRatio,options.resolution);
   const duration=getTotalDuration(project.scenes);
   if (!Number.isFinite(duration)||duration<=0||duration>1800) throw new Error('Offline export supports projects up to 30 minutes');
-  const frames=Math.max(1,Math.ceil(duration*options.fps-1e-8));
+  const fps=Math.max(60,options.fps); const frames=Math.max(1,Math.ceil(duration*fps-1e-8));
   const signal=options.signal;
   signal?.throwIfAborted();
   if (project.showCaptions && !project.captionStyle?.lyricMotion) await requireCaptionFont(project.captionStyle?.fontFamily);
@@ -33,10 +33,10 @@ export async function renderProjectOffline(project: VideoProject, options: {
   const pageExit=()=>{void cancelRemote();};
   window.addEventListener('pagehide',pageExit);
   try {
-    const started=await request('',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,width,height,frames,fps:options.fps,format:options.format,audio:!!audio})});
+    const started=await request('',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,width,height,frames,fps,format:options.format,audio:!!audio})});
     if(started.id!==id)throw new Error('Export session not created');
     heartbeat=setInterval(()=>{void request(`/${id}/heartbeat`,{method:'POST'}).catch(()=>{});},30000);
-    if(audio)await streamOfflineAudio(project,frames/options.fps,async(offset,bytes)=>{await request(`/${id}/audio-chunk/${offset}`,{method:'PUT',headers:{'Content-Type':'application/octet-stream'},body:new Blob([bytes as Uint8Array<ArrayBuffer>])});},signal);
+    if(audio)await streamOfflineAudio(project,frames/fps,async(offset,bytes)=>{await request(`/${id}/audio-chunk/${offset}`,{method:'PUT',headers:{'Content-Type':'application/octet-stream'},body:new Blob([bytes as Uint8Array<ArrayBuffer>])});},signal);
     const init=await exportJsonRequest(`/${id}/layout-init`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...payload,repairGeneratedColors:options.repairGeneratedColors===true})},signal,options.repairGeneratedColors?1800000:120000);
     // Frame capture and encoding happen on the backend, with one frame in flight.
     for(let i=0;i<frames;){
@@ -67,7 +67,7 @@ export async function recoverEditorExport(project:VideoProject, options:{aspectR
    await requireLayerFonts(project);if(project.showCaptions&&!project.captionStyle?.lyricMotion)await requireCaptionFont(project.captionStyle?.fontFamily);await document.fonts.ready;
    const duration=getTotalDuration(project.scenes);
    if(!Number.isFinite(duration)||duration<=0||duration>1800)throw Error('Invalid export duration');
-   session={id:crypto.randomUUID(),token:recoveryToken(),project:snapshot,payload:{...await makeLayoutExportPayload(snapshot,options.aspectRatio,signal),repairGeneratedColors:false},settings:{...getCanvasDimensions(options.aspectRatio,options.resolution),frames:Math.max(1,Math.ceil(duration*options.fps-1e-8)),fps:options.fps,format:options.format,audio:hasOfflineAudio(snapshot),recoverable:true},created:Date.now(),ratio:options.aspectRatio};
+   session={id:crypto.randomUUID(),token:recoveryToken(),project:snapshot,payload:{...await makeLayoutExportPayload(snapshot,options.aspectRatio,signal),repairGeneratedColors:false},settings:{...getCanvasDimensions(options.aspectRatio,options.resolution),frames:Math.max(1,Math.ceil(duration*Math.max(60,options.fps)-1e-8)),fps:Math.max(60,options.fps) as 60,format:options.format,audio:hasOfflineAudio(snapshot),recoverable:true},created:Date.now(),ratio:options.aspectRatio};
    await saveRecovery(session);
   }
   if(!session)throw Error('No interrupted export');

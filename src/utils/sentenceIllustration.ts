@@ -1661,18 +1661,23 @@ export function sentenceIllustrationElements(
   const layerCount = Math.max(1, composition.layers.length - 1);
   const elements: CanvasElement[] = composition.layers.map((layer, i) => {
     const depth = i / layerCount;
+    // Restrained depth only (owner 2026-12-23: jitter/oversized/forced
+    // motion): background near-locked, foreground drifts a touch; no
+    // whole-frame zoom in every scene. Direction alternates by scene so
+    // consecutive scenes do not move identically.
+    const dir = (composition.layers.length + i) % 2 === 0 ? 1 : -1;
     const motionTracks = {
       scale: [
-        { at: 0, value: 1.015 + depth * 0.012, easing: 'smooth' as const },
-        { at: 1, value: 1.045 + depth * 0.05, easing: 'smooth' as const },
+        { at: 0, value: 1.004 + depth * 0.004, easing: 'smooth' as const },
+        { at: 1, value: 1.012 + depth * 0.014, easing: 'smooth' as const },
       ],
       x: [
-        { at: 0, value: 0.4 - depth * 0.8, easing: 'smooth' as const },
-        { at: 1, value: -0.4 + depth * 0.8, easing: 'smooth' as const },
+        { at: 0, value: dir * (0.12 - depth * 0.24), easing: 'smooth' as const },
+        { at: 1, value: dir * (-0.12 + depth * 0.24), easing: 'smooth' as const },
       ],
       y: [
-        { at: 0, value: 0.3 - depth * 0.35, easing: 'smooth' as const },
-        { at: 1, value: -0.3 + depth * 0.2, easing: 'smooth' as const },
+        { at: 0, value: 0.08 - depth * 0.1, easing: 'smooth' as const },
+        { at: 1, value: -0.08 + depth * 0.06, easing: 'smooth' as const },
       ],
     };
     const graphic: VectorGraphic = {
@@ -1688,7 +1693,7 @@ export function sentenceIllustrationElements(
       fontSize: 30, opacity: 1,
       animation: layer.animation, easing: 'ease-out',
       animDuration: 0.55, delay: layer.delay,
-      ...(layer.loop ? { loopAnimation: layer.loop, loopSpeed: 0.7 } : {}),
+      ...(layer.loop ? { loopAnimation: layer.loop, loopSpeed: 0.5 + i * 0.14 } : {}),
       motionTracks,
       zIndex: baseZIndex + i * 10,
       vectorGraphic: graphic,

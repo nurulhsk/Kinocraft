@@ -558,24 +558,33 @@ export function StageCanvas({
               )}
               {sortedPreviousElements
                 .filter((el) => !el.hidden && clipVisible(el, previousScene.duration, previousScene.duration))
-                .map((el) => (
+                .map((el) => {
+                  // Outgoing scene keeps living through the bridge: loop
+                  // life and pose continue past its end instead of a frozen
+                  // snapshot that jumps when the transition starts.
+                  const contTime = previousScene.duration + sceneLocalTime;
+                  const win = clipWindow(el, previousScene.duration);
+                  const pose = motionPose(el, Math.min(contTime, win.end), win.end - win.start);
+                  const anim = computeElementAnimationState({ ...el, opacity: pose.opacity }, contTime - win.start, win.end - win.start);
+                  return (
                   <div
                     key={el.id}
                     style={{
-                      left: `${el.x}%`,
-                      top: `${el.y}%`,
+                      left: 0, top: 0,
                       width: `${el.width}%`,
                       height: `${el.height}%`,
-                      opacity: el.opacity,
-                      transform: el.rotation ? `rotate(${el.rotation}deg)` : undefined,
+                      opacity: anim.opacity,
+                      transform: `translate3d(${pose.x*stageWidthPx/100}px, ${pose.y*stageHeightPx/100}px, 0) translate3d(${anim.translateX}px, ${anim.translateY}px, 0) rotate(${pose.rotation + anim.rotationDelta}deg) scale(${anim.scale * pose.scale})`,
+                      willChange: 'transform, opacity',
                     }}
                     className="absolute overflow-hidden"
                   >
                     <div className={layerFontCss(el) ? "kinocraft-layer-font contents" : "contents"} style={layerFontCss(el) ? {"--layer-font-family":layerFontCss(el)} as React.CSSProperties : undefined}>
-                      <StageElementRenderer el={el} graphicTime={Math.max(0,previousScene.duration-clipWindow(el,previousScene.duration).start-el.delay)} displayText={el.text??''} textScale={textScale} isEditing={false} onFinishEdit={()=>{}} />
+                      <StageElementRenderer el={el} graphicTime={Math.max(0,contTime-win.start-el.delay)} displayText={el.text??''} textScale={textScale} isEditing={false} onFinishEdit={()=>{}} />
                     </div>
                   </div>
-                ))}
+                  );
+                })}
             </div>
           )}
 
@@ -620,7 +629,11 @@ export function StageCanvas({
                 const el = !readOnly && dragDraft?.sceneId === scene.id && dragDraft.elementId === sourceElement.id ? {...sourceElement,...dragDraft.patch} : sourceElement;
                 const isSelected = selectedElementId === el.id && !readOnly;
                 const window = clipWindow(el, scene.duration);
-                const clipTime = Math.max(0, sceneLocalTime - window.start);
+                // During a bridge the entrance is already underway as the
+                // scene is revealed; starting it at zero under a dissolve
+                // read as invisible-then-pop (transition not right).
+                const entranceLead = isInBridgeTransition ? transitionDuration * 0.45 : 0;
+                const clipTime = Math.max(0, sceneLocalTime + entranceLead - window.start);
                 const pose = evaluated && (!isSelected || strictTimingPreview || isPlaying) && !layoutOverride ? motionPose(el, clipTime, window.end - window.start) : {x:el.x,y:el.y,rotation:el.rotation??0,opacity:el.opacity,scale:1};
                 const anim = evaluated && (!isSelected || strictTimingPreview || isPlaying)
                   ? computeElementAnimationState({...el, opacity:pose.opacity}, clipTime, window.end - window.start)
@@ -682,6 +695,7 @@ export function StageCanvas({
                       filter: anim.blurPx > 0.2 ? `blur(${anim.blurPx.toFixed(1)}px)` : undefined,
                       transform: `${evaluated ? `translate3d(${pose.x*stageWidthPx/100}px, ${pose.y*stageHeightPx/100}px, 0) ` : ''}${layerTransform(el, pose.x, pose.y)} translate3d(${anim.translateX}px, ${anim.translateY}px, 0) rotate(${rot}deg) scale(${anim.scale * pose.scale})`,
                       backfaceVisibility: 'hidden',
+                      willChange: isPlaying ? 'transform, opacity' : undefined,
                       touchAction: 'none',
                     }}
                     className={`absolute rounded-lg ${evaluated ? '' : 'transition-shadow'} ${

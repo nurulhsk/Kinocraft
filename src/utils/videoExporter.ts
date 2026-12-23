@@ -1180,7 +1180,7 @@ export async function renderProjectToWebM(
   let removeListeners = () => {};
   const chunks: BlobPart[] = [];
   try {
-    stream = canvas.captureStream(options.fps);
+    const fps=Math.max(60,options.fps); stream = canvas.captureStream(fps);
     if (audio) audio.stream.getAudioTracks().forEach(track => stream!.addTrack(track));
     const mimeType = mimeCandidates.find(m => MediaRecorder.isTypeSupported(m));
     if (!mimeType) throw new Error('WebM recording is unavailable');
@@ -1228,18 +1228,18 @@ export async function renderProjectToWebM(
           if (audio && Math.abs(elapsed - (wall - start) / 1000) > 1) throw new Error('Audio recording clock lost synchronization. Retry export.');
           lastWall = wall;
           if (elapsed >= totalSec) { audio?.tick(totalSec); completed = true; options.onProgress(99); finalizeTimer=window.setTimeout(()=>fail(new Error('Video finalization timed out. Retry export.')),30000); recording.stop(); return; }
-          const frameIndex = Math.floor(elapsed * options.fps);
-          if (frameIndex > lastFrame) { frame(frameIndex / options.fps); lastFrame = frameIndex; }
+          const frameIndex = Math.floor(elapsed * fps);
+          if (frameIndex > lastFrame) { frame(frameIndex / fps); lastFrame = frameIndex; }
           if (elapsed > lastElapsed) { audio?.tick(elapsed); lastElapsed = elapsed; }
           options.onProgress(Math.min(99, Math.floor(elapsed / totalSec * 100)));
-          timer = window.setTimeout(step, Math.max(1, ((frameIndex + 1) / options.fps - elapsed) * 1000));
+          timer = window.requestAnimationFrame(step);
         } catch (error) { fail(error); }
       };
-      timer = window.setTimeout(step, 1000 / options.fps);
+      timer = window.requestAnimationFrame(step);
     });
   } finally {
     removeListeners();
-    window.clearTimeout(timer);
+    window.cancelAnimationFrame(timer);
     window.clearTimeout(finalizeTimer);
     try {if (recorder && recorder.state !== 'inactive') recorder.stop();}catch{/* preserve original failure */}
     stream?.getTracks().forEach(track => track.stop());
