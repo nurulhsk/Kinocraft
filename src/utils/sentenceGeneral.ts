@@ -1,3 +1,4 @@
+import {canonical,words} from './pulseAssetNames';
 import { D, L, type Composition, type HeroFn } from './sentenceDraw';
 import { HEROES_A } from './sentenceHeroesA';
 import { HEROES_B } from './sentenceHeroesB';
@@ -144,6 +145,8 @@ const POLYSEMY: [RegExp, string][] = [
 ];
 export function matchGeneral(caption: string, contextText = ''): GeneralMatch {
   let text = caption.trim();
+  const equivalent=words(caption).filter(w=>canonical(w)!==w).map(canonical);
+  if(equivalent.length)text+=' '+[...new Set(equivalent)].join(' ');
   for (const [rx, rep] of POLYSEMY) text = text.replace(rx, rep);
   // Whole-script context at low weight: pronouns/references inherit the
   // previous sentence's subject instead of falling to an abstract motif.
@@ -279,7 +282,14 @@ function planOne(caption: string, sceneIndex: number, ctx: IntentionContext, use
   // decide hero/setting/style. Caption keyword (dropped->chart,
   // make->worker) must never override directed subject.
   const dir = ctx.direction;
-  if (dir?.subject) {
+  // Exact local subject words in this caption are stronger than a carried
+  // English context subject. Never turn Bengali water into a previous office.
+  const localConcrete=words(caption).some(w=>canonical(w)!==w&&
+    ['water','river','tree','forest','factory','electricity','sun','moon','home','food'].includes(canonical(w)));
+  const localMatch=localConcrete?matchGeneral(caption):undefined;
+
+  if(localMatch?.hero)m=localMatch;
+  else if (dir?.subject) {
     const dm = matchGeneral(`${dir.subject} ${dir.setting}`);
     if (dm.hero) m = { ...dm, people: m.people };
     else m = { family: 'composed', hero: null, setting: dm.setting, score: 99, people: m.people };

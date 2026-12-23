@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  buildLocalDirectorPrompt, parseLocalDirection, localCameraMotion, localProposition, localVisualHint, modelWeightsCached, modelLoadProgressLabel,
+  buildLocalDirectorPrompt, parseLocalDirection, localCameraMotion, localProposition, localVisualHint, modelWeightsCached, modelLoadProgressLabel, chooseLocalDirectorBackend, directLocalBatches,
 } from './localDirector';
 
 const ROW = {
@@ -35,9 +35,9 @@ test('proposition: prompt demands subject+action+relation+secondary, muted claim
   assert.match(system, /"secondary"/);
   assert.match(system, /"relation"/);
   assert.match(system, /PROPOSITION, not noun/);
-  assert.match(system, /under", secondary "the waterline"/);
-  assert.match(system, /better than", secondary "the ocean floor"/);
-  assert.match(system, /never copy their content/);
+  assert.match(system,/absolute 1-based sentence number/);
+  assert.match(system,/original language and script/);
+  assert.doesNotMatch(system,/Mount Everest|Mars surface map|farmer with plough/);
 });
 
 test('proposition parses and reaches the visual hint (Everest under, Mars better than)', () => {
@@ -137,5 +137,72 @@ test('cached weights say loading from cache, not downloading', () => {
   assert.equal(modelWeightsCached([]), false);
   assert.match(modelLoadProgressLabel(true, 40), /from cache/);
   assert.doesNotMatch(modelLoadProgressLabel(true, 40), /Downloading/);
-  assert.match(modelLoadProgressLabel(false, 40), /one time only/);
+  assert.match(modelLoadProgressLabel(false, 40), /cache when supported/);
+});
+
+test('17 scene run asks only 8 + 8 + 1 actual rows with full script context', async () => {
+  const captions = Array.from({ length: 17 }, (_, i) => `Sentence ${i + 1} about a distinct subject.`);
+  const windows: number[][] = [];
+  const rows = await directLocalBatches(captions, async (prompt, range) => {
+    assert.match(prompt.user, /1\. Sentence 1/);
+    assert.match(prompt.user, /17\. Sentence 17/);
+    assert.match(prompt.user, new RegExp(`Direct ONLY numbered sentences ${range.from + 1} through ${range.to}\\.`));
+    assert.match(prompt.user, new RegExp(`JSON array of ${range.to - range.from} objects:`));
+    const batch = Array.from({ length: range.to - range.from }, (_, offset) => ({
+      ...ROW, scene:range.from+offset+1, subject: `submersible ${range.from + offset + 1}`, meaning: `scene ${range.from + offset + 1}`,
+    }));
+    // Same chat-output shape as Transformers.js v3.7.2.
+    return [{ generated_text: [{ role: 'user', content: prompt.user }, { role: 'assistant', content: JSON.stringify(batch) }] }];
+  }, (from, to) => windows.push([from, to]));
+  assert.deepEqual(windows, [[0, 8], [8, 16], [16, 17]]);
+  const direction = parseLocalDirection(rows, 17)!;
+  assert.equal(direction.length, 17);
+  assert.equal(direction[8].index, 8);
+  assert.equal(direction[8].meaning, 'scene 9');
+  assert.equal(direction[16].meaning, 'scene 17');
+});
+
+test('malformed batch, unfinished reasoning and empty captions never shift scene direction', async () => {
+  const captions = ['One', 'Two'];
+  await assert.rejects(() => directLocalBatches(captions, async () => [{ generated_text: JSON.stringify([ROW]) }], () => {}), /count mismatch/);
+  await assert.rejects(() => directLocalBatches(['One', ''], async () => { assert.fail('must not invoke generator'); }, () => {}), /non-empty caption/);
+  await assert.rejects(() => directLocalBatches(['One'], async () => [{ generated_text: '<think>' + JSON.stringify([ROW]) }], () => {}), /unfinished direction/);
+  await assert.rejects(() => directLocalBatches(['One'], async () => [{ generated_text: [{ role: 'user', content: JSON.stringify([ROW]) }] }], () => {}), /unusable direction/);
+  assert.throws(() => buildLocalDirectorPrompt(captions, { from: 1, to: 3 }), /Invalid local director scene range/);
+});
+
+test('exact Qwen weights distinguish devices, prefer cached compatible variant, handle unsupported GPU', async () => {
+  const root = 'https://huggingface.co/onnx-community/Qwen3-1.7B-ONNX/resolve/main/onnx/';
+  const q8 = root + 'model_quantized.onnx';
+  const q4f16 = root + 'model_q4f16.onnx';
+  const supported = { requestAdapter: async () => ({ features: { has: (name: string) => name === 'shader-f16' } }) };
+  const unsupported = { requestAdapter: async () => ({ features: { has: () => false } }) };
+  const unavailable = { requestAdapter: async () => null };
+  assert.equal(modelWeightsCached([q8], 'q4f16'), false);
+  assert.equal(modelWeightsCached([q4f16], 'q8'), false);
+  assert.equal(modelWeightsCached([root + 'model.onnx']), false);
+  assert.equal(modelWeightsCached([q8 + '?download=true']), false);
+  assert.equal(modelWeightsCached([q8.replace('/resolve/main/', '/resolve/old-revision/')]), false);
+  assert.equal(modelWeightsCached(['https://other.example/onnx-community/Qwen3-1.7B-ONNX/resolve/main/onnx/model_q4f16.onnx']), false);
+  assert.deepEqual(await chooseLocalDirectorBackend(supported, []), { device:'webgpu', dtype:'q4f16', sizeMb:1426, cachedWeights:false });
+  assert.deepEqual(await chooseLocalDirectorBackend(supported, [q8]), { device:'wasm', dtype:'q8', sizeMb:1742, cachedWeights:true });
+  assert.deepEqual(await chooseLocalDirectorBackend(supported, [q8, q4f16]), { device:'webgpu', dtype:'q4f16', sizeMb:1426, cachedWeights:true });
+  assert.equal((await chooseLocalDirectorBackend(unsupported, [q4f16])).dtype, 'q8');
+  assert.equal((await chooseLocalDirectorBackend(unavailable, [])).device, 'wasm');
+  assert.equal((await chooseLocalDirectorBackend({ requestAdapter: async () => { throw Error('denied'); } }, [])).device, 'wasm');
+});
+
+test('scene identities reject swapped, duplicated and batch-relative rows before timeline application',async()=>{
+ const captions=['A farmer with a plough works in a field.','ধানক্ষেতে কৃষক লাঙল চালাচ্ছেন।'];
+ const make=(scene:number)=>({...ROW,scene,subject:scene===1?'farmer with plough':'ধানক্ষেতে কৃষক'});
+ const reply=(rows:unknown[])=>async()=>[{generated_text:JSON.stringify(rows)}];
+ const out=await directLocalBatches(captions,reply([make(1),make(2)]),()=>{});
+ assert.equal(parseLocalDirection(out,2)?.[0].subject,'farmer with plough');
+ for(const bad of [[make(2),make(1)],[make(1),make(1)],[make(0),make(1)],[ROW,ROW]]){
+  await assert.rejects(()=>directLocalBatches(captions,reply(bad),()=>{}),/scene identity mismatch/);
+ }
+ const punctuation={...make(1),meaning:'Source punctuation ,] stays literal'};
+ const parsed=await directLocalBatches([captions[0]],reply([punctuation]),()=>{});
+ assert.equal(parseLocalDirection(parsed,1)?.[0].meaning,punctuation.meaning);
+ assert.equal(parseLocalDirection([make(2),make(1)],2),null);
 });

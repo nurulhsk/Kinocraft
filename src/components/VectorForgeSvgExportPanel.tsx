@@ -4,7 +4,7 @@ import { VectorForgePngExportButton } from './VectorForgePngExportButton';
 import {useMemo,useState} from 'react';
 import {compositeVectorExportGraphic,MAX_COMPOSITE_EXPORT_PATHS,selectedVectorExportGraphic} from '../utils/vectorSelectedExport';
 import type {VectorGraphic} from '../utils/vectorForge';
-import {createVectorSvgFile,type VectorExportFrame,type VectorExportOptions} from '../utils/vectorForgeSvgExport';
+import {createVectorSvgFile,createNamedArtboardSvgFile,type VectorExportFrame,type VectorExportOptions} from '../utils/vectorForgeSvgExport';
 import {createVectorPdf} from '../utils/vectorPdfExport';
 
 const field='rounded-md border border-white/20 bg-[#12151c] px-2 py-1.5 text-xs';
@@ -12,10 +12,11 @@ const button='rounded-md border border-white/20 px-2 py-1.5 text-xs hover:bg-whi
 const transparentChecker={
  backgroundColor:'#334155',backgroundImage:'conic-gradient(#202c3f 25%, #334155 0 50%, #202c3f 0 75%, #334155 0)',backgroundSize:'18px 18px',
 };
-export function VectorForgeSvgExportPanel({graphic,artboard,selectedPathIndex,disabled=false}:{
+export function VectorForgeSvgExportPanel({graphic,artboard,namedArtboardId,selectedPathIndex,disabled=false}:{
  graphic?:VectorGraphic;
  selectedPathIndex?:number;
  artboard?:VectorExportFrame;
+ namedArtboardId?:string;
  disabled?:boolean;
 }){
  const [shown,setShown]=useState(false);
@@ -29,6 +30,7 @@ export function VectorForgeSvgExportPanel({graphic,artboard,selectedPathIndex,di
  const [transparent,setTransparent]=useState(true);
  const [matte,setMatte]=useState('#10141b');
  const [presetArtboard,setPresetArtboard]=useState<VectorExportFrame>();
+ const namedArtboard=graphic?.artboards?.find(b=>b.id===namedArtboardId);
  const effectiveArtboard=presetArtboard??artboard;
  const mode=frame==='artboard'&&!effectiveArtboard?'drawing':frame;
  const settings=useMemo<VectorExportOptions>(()=>({
@@ -40,10 +42,12 @@ export function VectorForgeSvgExportPanel({graphic,artboard,selectedPathIndex,di
   if(!graphic||!shown||disabled)return {};
   try{
    const artwork=scope==='selected'?selectedVectorExportGraphic(graphic,selectedPathIndex):scope==='composite'?compositeVectorExportGraphic(graphic,chosen):graphic;
-   const file=createVectorSvgFile(artwork,settings);
+   const file=scope==='whole'&&settings.mode==='artboard'&&!presetArtboard&&namedArtboardId
+    ?createNamedArtboardSvgFile(artwork,namedArtboardId,settings)
+    :createVectorSvgFile(artwork,settings);
    return {file,artwork,url:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(file.svg)};
   }catch(error){return {problem:error instanceof Error?error.message:'Unable to export this SVG.'};}
- },[chosen,disabled,graphic,scope,selectedPathIndex,settings,shown]);
+ },[chosen,disabled,graphic,namedArtboardId,presetArtboard,scope,selectedPathIndex,settings,shown]);
  return <section aria-label="Advanced SVG export" className="space-y-2 border-t border-white/15 pt-3">
   <button type="button" className={button} aria-expanded={shown} disabled={!graphic||disabled} onClick={()=>setShown(!shown)}>SVG export options</button>
   {shown&&<fieldset className="space-y-2" disabled={disabled}>
@@ -53,7 +57,7 @@ export function VectorForgeSvgExportPanel({graphic,artboard,selectedPathIndex,di
     </select></label>
     <label className="text-xs">SVG framing <select className={field} value={mode} onChange={event=>{setPresetArtboard(undefined);setFrame(event.target.value as VectorExportOptions['mode']);}}>
      <option value="drawing">Full drawing</option><option value="tight">Tight crop</option>
-     <option value="artboard" disabled={!effectiveArtboard}>{presetArtboard?'Saved artboard frame':'Active artboard'}</option>
+     <option value="artboard" disabled={!effectiveArtboard}>{presetArtboard?'Saved artboard frame':namedArtboard?'Artboard · '+namedArtboard.name:'Active artboard'}</option>
     </select></label>
     <label className="text-xs">Long edge px <input className={field+' w-20'} type="number" min={64} max={8192} step={1} value={size} onChange={event=>setSize(event.target.value)}/></label>
     {mode==='tight'&&<label className="text-xs">Crop padding <input className={field+' w-20'} type="number" min={0} max={250} value={padding} onChange={event=>setPadding(event.target.value)}/></label>}

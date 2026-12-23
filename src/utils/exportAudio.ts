@@ -1,3 +1,5 @@
+import {hasPulseAudioMix} from './pulseAudioRuntime';
+import {createPulseVoiceGraph} from './pulseVoiceGraph';
 import {inspectProjectAudio,inspectPulseAudio} from './pulseAudioValidation';
 import { masterGains, masterMusic } from './audioMaster';
 import { boundedMediaTask } from './mediaSafety';
@@ -35,6 +37,7 @@ export async function prepareExportAudio(project: VideoProject, duration: number
     signal?.throwIfAborted();
   } catch (error) { destination.stream.getTracks().forEach(t=>t.stop()); await ctx.close().catch(()=>{}); throw error; }
   const recentFoley=createRecentFoleyIndex(project.scenes);
+  let voiceGraph:ReturnType<typeof createPulseVoiceGraph>|undefined;
   let last = -0.001;
   let startedAt = 0;
   return {
@@ -42,13 +45,14 @@ export async function prepareExportAudio(project: VideoProject, duration: number
     time() { return Math.max(0, ctx.currentTime - startedAt); },
     start() {
       startedAt = ctx.currentTime;
-      if (voice) { const source = ctx.createBufferSource(); source.buffer = voice; const gain = ctx.createGain(); gain.gain.value = Math.max(0, Math.min(1, masterGains(project,0).voice)); source.connect(gain); gain.connect(mixBus); source.start(); }
+      if(voice){const source=ctx.createBufferSource();source.buffer=voice;if(hasPulseAudioMix(project)){voiceGraph=createPulseVoiceGraph(ctx,mixBus);source.connect(voiceGraph.input);voiceGraph.update(project,0);}else{const gain=ctx.createGain();gain.gain.value=Math.max(0,Math.min(1,masterGains(project,0).voice));source.connect(gain);gain.connect(mixBus);}source.start();}
       if (config.enabled) { if (custom) music.startBuffer(custom, reaction(0)); else if (track) music.startLibraryTrack(track, reaction(0)); }
     },
     tick(time: number) {
-      if (config.enabled) music.updateReaction(reaction(time));
       if(!Number.isFinite(time)||time<=last)return;
-      for(const cue of recentFoley(last,time,Math.max(0,time-last)))foley.triggerCue(cue,masterGains(project,cue.cueTimeSec).foley);
+      voiceGraph?.update(project,time);
+      if (config.enabled) music.updateReaction(reaction(time));
+      for(const cue of recentFoley(last,time,Math.max(0,time-last))){if(time-cue.cueTimeSec>.25)throw Error('Audio cue missed recording deadline; retry offline export');foley.triggerCue(cue,masterGains(project,cue.cueTimeSec).foley);}
       last = time;
     },
     async close() { music.stop(); destination.stream.getTracks().forEach(t => t.stop()); await ctx.close(); }

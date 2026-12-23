@@ -5,6 +5,7 @@ import {validateVectorGraphic,type VectorGraphic} from './vectorForge';
 import {transformVectorPath,vectorAnchorBounds} from './vectorTransform';
 
 export function savedDrawingCenter(drawing:VectorGraphic){
+ if(drawing.texts?.length)throw Error('Text artwork must be opened as an editable drawing; inserting a positioned library copy with text is not supported yet.');
  const bounds=drawing.paths.map(vectorAnchorBounds);
  if(!bounds.length||bounds.some(box=>!box))throw Error('The saved art has an unfinished path.');
  const boxes=bounds.filter(box=>box!==undefined);

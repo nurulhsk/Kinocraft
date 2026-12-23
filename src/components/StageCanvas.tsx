@@ -9,6 +9,7 @@ import { normalizeTypeMotion } from '../utils/typeMotion';
 import { layerFontCss } from '../utils/layerFonts';
 import { motionPose } from '../utils/motionComposer';
 import { clipVisible, clipWindow } from '../utils/layerClips';
+import { clipMotionClock, incomingBridgeMotionTime, outgoingBridgeMotionTime } from '../utils/bridgeMotionClock';
 import { AnimatedGraphicCanvas } from './AnimatedGraphicCanvas';
 import { sceneCaptionTiming } from '../utils/subtitles';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -562,10 +563,10 @@ export function StageCanvas({
                   // Outgoing scene keeps living through the bridge: loop
                   // life and pose continue past its end instead of a frozen
                   // snapshot that jumps when the transition starts.
-                  const contTime = previousScene.duration + sceneLocalTime;
-                  const win = clipWindow(el, previousScene.duration);
-                  const pose = motionPose(el, Math.min(contTime, win.end), win.end - win.start);
-                  const anim = computeElementAnimationState({ ...el, opacity: pose.opacity }, contTime - win.start, win.end - win.start);
+                  const contTime = outgoingBridgeMotionTime(previousScene.duration,sceneLocalTime,transitionDuration);
+                  const clock = clipMotionClock(clipWindow(el,previousScene.duration),contTime);
+                  const pose = motionPose(el,clock.time,clock.duration);
+                  const anim = computeElementAnimationState({ ...el, opacity: pose.opacity },clock.time,clock.duration);
                   return (
                   <div
                     key={el.id}
@@ -632,11 +633,11 @@ export function StageCanvas({
                 // During a bridge the entrance is already underway as the
                 // scene is revealed; starting it at zero under a dissolve
                 // read as invisible-then-pop (transition not right).
-                const entranceLead = isInBridgeTransition ? transitionDuration * 0.45 : 0;
-                const clipTime = Math.max(0, sceneLocalTime + entranceLead - window.start);
-                const pose = evaluated && (!isSelected || strictTimingPreview || isPlaying) && !layoutOverride ? motionPose(el, clipTime, window.end - window.start) : {x:el.x,y:el.y,rotation:el.rotation??0,opacity:el.opacity,scale:1};
+                const clock = clipMotionClock(window,incomingBridgeMotionTime(sceneLocalTime,transitionDuration,isInBridgeTransition));
+                const clipTime = clock.time;
+                const pose = evaluated && (!isSelected || strictTimingPreview || isPlaying) && !layoutOverride ? motionPose(el, clipTime, clock.duration) : {x:el.x,y:el.y,rotation:el.rotation??0,opacity:el.opacity,scale:1};
                 const anim = evaluated && (!isSelected || strictTimingPreview || isPlaying)
-                  ? computeElementAnimationState({...el, opacity:pose.opacity}, clipTime, window.end - window.start)
+                  ? computeElementAnimationState({...el, opacity:pose.opacity}, clipTime, clock.duration)
                   : { opacity: el.opacity, translateX: 0, translateY: 0, scale: 1, rotationDelta: 0, blurPx: 0, visibleTextLength: undefined };
 
                 const rawText = el.text ?? '';

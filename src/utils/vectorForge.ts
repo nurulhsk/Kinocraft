@@ -1,4 +1,7 @@
+import {validateVectorPointTexts,vectorPointTextSvg,type VectorPointText} from './vectorPointTextModel';
+import {checkLiveCompoundPath,type VectorLiveCompound} from './vectorLiveCompound';
 import {MAX_VECTOR_PATHS} from './vectorLimits';
+import {validateVectorArtboards,type VectorNamedArtboard} from './vectorNamedArtboards';
 import {vectorSvgPortableGradient} from './vectorSvgNativeGradient';
 import {encodeNativeSvgGroups} from './vectorSvgGroups';
 import {hiddenNativeClipAttributes,vectorSvgNativeClipStack} from './vectorSvgNativeClipStack';
@@ -26,8 +29,8 @@ export type VectorNode = { x:number; y:number; in?:[number,number]; out?:[number
 export type VectorFillRule='evenodd'|'nonzero';
 export const MAX_VECTOR_CONTOURS=8;
 export const MAX_VECTOR_COMPOUND_NODES=240;
-export type VectorPath = OutlineFields & { name:string; nodes:VectorNode[]; contours?:VectorNode[][]; fillRule?:VectorFillRule; closed:boolean; fill:string; stroke:string; width:number; gradient?:VectorGradient; strokeStyle?:VectorStrokeStyle; appearance?:VectorPathAppearance; shadow?:VectorShadow; glow?:VectorGlow; paintStack?:VectorPaintEntry[]; cornerRadius?:number; innerShadow?:VectorInnerShadow };
-export type VectorGraphic = { title:string; description?:string; paths:VectorPath[]; clips?:VectorClip[]; groups?:VectorGroup[] };
+export type VectorPath = OutlineFields & { name:string; nodes:VectorNode[]; contours?:VectorNode[][]; fillRule?:VectorFillRule; closed:boolean; fill:string; stroke:string; width:number; gradient?:VectorGradient; strokeStyle?:VectorStrokeStyle; appearance?:VectorPathAppearance; shadow?:VectorShadow; glow?:VectorGlow; paintStack?:VectorPaintEntry[]; cornerRadius?:number; innerShadow?:VectorInnerShadow; liveCompound?:VectorLiveCompound };
+export type VectorGraphic = { title:string; description?:string; paths:VectorPath[]; clips?:VectorClip[]; groups?:VectorGroup[]; texts?:VectorPointText[]; artboards?:VectorNamedArtboard[] };
 
 const color = /^(?:#[\da-f]{6}|none)$/i;
 const number = (v: unknown, min:number, max:number): number => {
@@ -64,7 +67,9 @@ export function validateVectorGraphic(value:unknown):VectorGraphic {
 
 function validateDrawing(value:unknown,reportPath:boolean):VectorGraphic {
   const doc=record(value);
-  if(!Array.isArray(doc.paths)||doc.paths.length<1||doc.paths.length>MAX_VECTOR_PATHS) throw new Error('A drawing must have 1 to 128 paths.');
+  if(reportPath&&doc.texts!==undefined)throw Error('Generated artwork must contain paths.');
+  const texts=doc.texts===undefined?undefined:validateVectorPointTexts(doc.texts);
+  if(!Array.isArray(doc.paths)||(!doc.paths.length&&!texts?.length)||doc.paths.length>MAX_VECTOR_PATHS) throw new Error('A drawing must contain paths or point text.');
   const paths=doc.paths.map((raw,index):VectorPath=>{
     try{
       const p=record(raw);
@@ -91,9 +96,11 @@ function validateDrawing(value:unknown,reportPath:boolean):VectorGraphic {
        });
        if(total>MAX_VECTOR_COMPOUND_NODES)throw new Error('Compound path has too many editable anchors.');
       }
-      return {...readPathOutlineFields(p),name:name(p.name),closed:p.closed,gradient,...(strokeStyle?{strokeStyle}:{}),fill:!paintStack&&p.closed?paint(p.fill):'none',
+      const parsed:VectorPath={...readPathOutlineFields(p),name:name(p.name),closed:p.closed,gradient,...(strokeStyle?{strokeStyle}:{}),fill:!paintStack&&p.closed?paint(p.fill):'none',
         stroke:paintStack?'none':paint(p.stroke),width:paintStack?0:number(p.width,0,80),nodes:p.nodes.map(readNode),...(contours?{contours}:{}),
         ...(p.fillRule?{fillRule:p.fillRule}:{}),...(appearance?{appearance}:{}),...(shadow?{shadow}:{}),...(glow?{glow}:{}),...(paintStack?{paintStack}:{}),...(innerShadow?{innerShadow}:{}),...(cornerRadius===undefined?{}:{cornerRadius})};
+      if(p.liveCompound!==undefined)parsed.liveCompound=checkLiveCompoundPath(parsed,p.liveCompound);
+      return parsed;
     }catch(error){
       if(reportPath)throw new VectorCompositionError('geometry','A path contains invalid vector geometry or paint.',index+1);
       throw error;
@@ -101,8 +108,9 @@ function validateDrawing(value:unknown,reportPath:boolean):VectorGraphic {
   });
   const clips=validateVectorClips(doc.clips,paths);
   const groups=validateVectorGroups(paths,doc.groups);
+  const artboards=validateVectorArtboards(doc.artboards);
   return {title:name(doc.title),...(doc.description===undefined?{}:{description:vectorMetadataText(doc.description,VECTOR_DESCRIPTION_MAX,'description')}),
-   paths,...(clips?{clips}:{}),...(groups?{groups}:{})};
+   paths,...(clips?{clips}:{}),...(groups?{groups}:{}),...(texts?.length?{texts}:{}),...(artboards?{artboards}:{})};
 }
 
 function contourData(nodes:VectorNode[],closed:boolean):string {
@@ -163,7 +171,7 @@ export function vectorSvg(graphic:VectorGraphic):string {
   }).join('');
   return '<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000" viewBox="0 0 1000 1000"'+groupMetadata.rootAttribute+'>'+
    title(doc.title)+description+'<defs>'+defs+'</defs>'+
-   (isolate?'<g'+VECTOR_BLEND_ISOLATION_ATTRIBUTES+'>'+paths+'</g>':paths)+'</svg>';
+   (isolate?'<g'+VECTOR_BLEND_ISOLATION_ATTRIBUTES+'>'+paths+'</g>':paths)+(doc.texts??[]).map(vectorPointTextSvg).join('')+'</svg>';
 }
 
 export const vectorDataUrl = (graphic:VectorGraphic) => 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(vectorSvg(graphic));

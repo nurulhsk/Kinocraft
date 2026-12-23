@@ -117,6 +117,9 @@ const SUBJECTS: readonly { subject: string; rx: RegExp }[] = [
   { subject: 'tiger', rx: /\b(tiger|tigers)\b|বাঘ|बाघ|baagh/iu },
   { subject: 'whale', rx: /\b(whale|whales)\b|তিমি|व्हेल/iu },
   { subject: 'eagle', rx: /\b(eagle|eagles)\b|ঈগল|गरुड़|बाज़ पक्षी|baaz pakshi/iu },
+  { subject: 'bird', rx: /\b(bird|birds)\b|পাখি|पक्षी|चिड़िया/iu },
+  { subject: 'deer', rx: /\b(deer)\b|হরিণ|हिरण/iu },
+  { subject: 'butterfly', rx: /\b(butterfly|butterflies)\b|প্রজাপতি|तितली/iu },
   { subject: 'fish', rx: /\b(fish|fishes)\b|মাছ|मछली|machhli/iu },
   { subject: 'bee', rx: /\b(bee|bees|honeybee)\b|মৌমাছি|मधुमक्खी|madhumakkhi/iu },
   { subject: 'snake', rx: /\b(snake|snakes|cobra)\b|সাপ|সাপের|साँप|saanp/iu },
@@ -333,7 +336,7 @@ function productionFromDirection(
  */
 export function directPulseVectorGraphic(request: PulseVectorForgeRequest): PulseVectorForgeProduction | null {
   const caption = typeof request.caption === 'string' ? request.caption.trim() : '';
-  if (!caption || !(request.durationSec > 0)) return null;
+  if (!caption || !(request.durationSec > 0) || pulseVectorSceneDeclineReason(caption)) return null;
   const match = SUBJECTS.find(entry => entry.rx.test(caption));
   if (!match) return null;
   const accent = request.accentColor && hex.test(request.accentColor) ? request.accentColor.toLowerCase() : undefined;
@@ -440,7 +443,7 @@ export interface PulseVectorSceneProduction {
 }
 /** Named living subjects the planner cannot draw yet. Fidelity rule: if a
  * caption names one, decline rather than stage a scene missing it. */
-const UNSUPPORTED_SUBJECTS = /\b(lion|dog|cat|bird|bear|deer|butterfly|ant|astronaut)\b|সিংহ|কুকুর|বিড়াল|পাখি|ভালুক|হরিণ|প্রজাপতি|পিঁপড়ে|महाकाश यात्री|सिंह|कुत्ता|बिल्ली|भालू|हिरण|तितली|चींटी/iu;
+const UNSUPPORTED_SUBJECTS = /\b(lions?|dogs?|cats?|bears?|ants?|astronauts?)\b|সিংহ|কুকুর|বিড়াল|ভালুক|পিঁপড়ে|महाकाश यात्री|सिंह|कुत्ता|बिल्ली|भालू|चींटी/iu;
 const COLOR_WORDS: Record<string, string> = {
   red: '#c84b54', blue: '#4379c8', green: '#4d9161', teal: '#398f91', purple: '#8c61b7',
   orange: '#da8946', yellow: '#d3a83c', pink: '#cf7299', gold: '#c7a05b', black: '#353d4d',
@@ -468,7 +471,10 @@ function detectSceneSubjects(caption: string): DetectedSubject[] {
       // "by/on/at the sea" names the setting, not a wave subject.
       if (entry.subject === 'ocean wave' && /^(sea|ocean)$/i.test(match[0]) && /\b(?:by|at|near)\s+(?:the\s+)?$/i.test(before)) continue;
       if (entry.subject === 'sun' && /sunrise|sunset/i.test(match[0])) continue;
-      const count = COUNT_WORDS.find(([countRx]) => countRx.test(before))?.[1] ?? 1;
+      const numeric=before.match(/(?:^|\s)([1-9]\d{0,2})(?:\s+[\p{L}\p{M}]+)?\s*$/u);
+      const tooMany=/(?:\b(?:five|six|seven|eight|nine|ten|eleven|twelve)\b|পাঁচ|ছয়|সাত|আট|নয়|দশ|पाँच|पांच|छह|सात|आठ|नौ|दस)(?:\s+\S+)?\s*$/iu.test(before);
+      const largeMagnitude=/\b[1-9]\d*(?:\.\d+)?\s+(?:hundred|thousand|million|billion)(?:\s+[\p{L}\p{M}]+)?\s*$/iu.test(before);
+      const count = largeMagnitude?5:numeric?Number(numeric[1]):tooMany?5:COUNT_WORDS.find(([countRx]) => countRx.test(before))?.[1] ?? 1;
       const colorWord = Object.keys(COLOR_WORDS).find(word =>
         new RegExp(`(^|\\s)${word}(\\s+\\S+){0,2}\\s*$`, 'iu').test(before.trimEnd() + ' ') ||
         before.toLowerCase().trimEnd().endsWith(word));
@@ -477,6 +483,15 @@ function detectSceneSubjects(caption: string): DetectedSubject[] {
   }
   return found.sort((a, b) => a.index - b.index).map(({ span: _span, ...rest }) => rest);
 }
+/** The scene planner has four actual subject slots. An explicit decline can
+ * be surfaced by the caller instead of substituting an unrelated illustration. */
+export function pulseVectorSceneDeclineReason(caption:string):string|null {
+  if(UNSUPPORTED_SUBJECTS.test(caption))return 'Named subject is not supported by this VectorForge producer';
+  const detected=detectSceneSubjects(caption);
+  if(detected.reduce((n,d)=>n+d.count,0)>4)return 'Scene requires more than four supported subject slots';
+  return null;
+}
+
 function detectVariant(caption: string): VectorSceneVariant {
   if (/\b(night|midnight|moonlight)\b|রাতে|রাত|রাত্রি|रात में|रात|raat/iu.test(caption)) return 'night';
   if (/\b(monsoon|rain|raining|storm|thunder|flood|flooding)\b|বর্ষা|বৃষ্টি|ঝড়|বন্যা|बारिश|तूफान|बाढ़|baarish|baadh/iu.test(caption)) return 'monsoon';
@@ -568,16 +583,10 @@ function productionFromGraphic(
 export function directPulseVectorScene(request: PulseVectorForgeRequest): PulseVectorSceneProduction | null {
   const caption = typeof request.caption === 'string' ? request.caption.trim() : '';
   if (!caption || !(request.durationSec > 0)) return null;
-  if (UNSUPPORTED_SUBJECTS.test(caption)) return null;
+  if (pulseVectorSceneDeclineReason(caption)) return null;
   const detected = detectSceneSubjects(caption);
-  // Concrete subjects outrank setting-implied ones (weather/village words)
-  // when the stage is full, so a named crowd is never crowded out by rain.
-  const settingImplied = new Set(['rain cloud', 'house', 'sun', 'tree', 'city skyline']);
-  const totalCount = detected.reduce((n, d) => n + d.count, 0);
-  const ranked = totalCount <= 4 ? detected
-    : [...detected].sort((a, b) => Number(settingImplied.has(a.subject)) - Number(settingImplied.has(b.subject)));
   let expanded: DetectedSubject[] = [];
-  for (const entry of ranked) for (let i = 0; i < entry.count && expanded.length < 4; i++) expanded.push(entry);
+  for (const entry of detected) for (let i = 0; i < entry.count; i++) expanded.push(entry);
   const variant = detectVariant(caption);
   const background = detectBackground(caption, detected.map(d => d.subject), variant);
   // Phase 9: template first — it drives presentation, staging and text tier.

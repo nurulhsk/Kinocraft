@@ -1,6 +1,8 @@
 import {
   parseLocalDirection, LOCAL_DIRECTOR_ENABLED_KEY, LOCAL_MODEL_ID, modelWeightsCached, type LocalSceneDirection,
 } from './localDirector';
+import {engineReviewPrompt,type EngineReviewRequest} from './engineLocalReviewProtocol';
+const activeSessions=new Set<()=>void>();
 
 /**
  * Client side of the optional Local director. Default OFF; the worker
@@ -20,7 +22,7 @@ export async function setLocalDirectorEnabled(enabled: boolean): Promise<void> {
     if (enabled) localStorage.setItem(LOCAL_DIRECTOR_ENABLED_KEY, '1');
     else localStorage.removeItem(LOCAL_DIRECTOR_ENABLED_KEY);
   } catch { /* storage unavailable: stays off */ }
-  if (!enabled) await removeLocalModelCache();
+  if (!enabled) { for(const close of [...activeSessions])close(); await removeLocalModelCache(); }
   else { try { await navigator.storage?.persist?.(); } catch { /* best effort */ } }
 }
 
@@ -67,52 +69,52 @@ export interface LocalDirectorRunResult {
  * timeout or invalid JSON returns direction=null and PulseCut
  * continues with rule-based direction.
  */
-export function runLocalDirector(
-  captions: readonly string[],
-  onProgress: (message: string) => void,
-  timeoutMs = 10 * 60 * 1000,
-): Promise<LocalDirectorRunResult> {
-  return localModelCached().then((cached) => new Promise<LocalDirectorRunResult>((resolve) => {
-    let worker: Worker;
-    try {
-      worker = new Worker(new URL('./localDirector.worker.ts', import.meta.url), { type: 'module' });
-    } catch {
-      resolve({ direction: null, status: 'Local director unavailable in this browser; using rule-based direction.' });
-      return;
-    }
-    let settled = false;
-    const finish = (result: LocalDirectorRunResult) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      worker.terminate();
-      resolve(result);
-    };
-    const timer = setTimeout(() => finish({
-      direction: null,
-      status: 'Local director timed out; using rule-based direction.',
-    }), timeoutMs);
-    worker.onmessage = ({ data }: MessageEvent<{
-      progress?: string; text?: string; error?: string; elapsedMs?: number; device?: string;
-    }>) => {
-      if (data.progress) { onProgress(data.progress); return; }
-      if (data.error) {
-        finish({ direction: null, status: `Local director failed (${data.error.slice(0, 120)}); using rule-based direction.` });
-        return;
-      }
-      const direction = parseLocalDirection(data.text ?? '', captions.length);
-      finish(direction
-        ? {
-            direction,
-            elapsedMs: data.elapsedMs,
-            status: `Local director read the whole script (${data.device ?? 'device'}, ${Math.round((data.elapsedMs ?? 0) / 1000)}s).`,
-          }
-        : { direction: null, status: 'Local director returned unusable direction; using rule-based direction.' });
-    };
-    worker.onerror = () => finish({
-      direction: null,
-      status: 'Local director worker failed; using rule-based direction.',
-    });
-    worker.postMessage({ captions: [...captions], cached });
-  }));
+export interface LocalDirectorSession {
+  direction:Promise<LocalDirectorRunResult>;
+  review:(requests:readonly EngineReviewRequest[])=>Promise<unknown>;
+  close:()=>void;
+}
+/** A single worker/model lifetime for initial plan and serial engine reviews. */
+export function openLocalDirectorSession(captions:readonly string[],onProgress:(message:string)=>void,timeoutMs=10*60*1000,signal?:AbortSignal):LocalDirectorSession{
+ let worker:Worker|undefined,closed=false,ready=false;
+ let pending:{resolve:(v:any)=>void;reject:(e:Error)=>void;timer:ReturnType<typeof setTimeout>}|undefined;
+ const fail=(e:Error)=>{if(pending){const p=pending;pending=undefined;clearTimeout(p.timer);p.reject(e);}};
+ const close=()=>{if(closed)return;closed=true;ready=false;fail(Error(signal?.aborted?'Local director cancelled.':'Local director session closed.'));worker?.terminate();activeSessions.delete(close);signal?.removeEventListener('abort',close);};
+ activeSessions.add(close);signal?.addEventListener('abort',close,{once:true});
+ const ask=(payload:unknown,ms:number):Promise<any>=>new Promise((resolve,reject)=>{
+  if(closed||signal?.aborted||!worker||pending){reject(Error('Local director session unavailable.'));return;}
+  pending={resolve,reject,timer:setTimeout(()=>{fail(Error('Local director timed out.'));close();},ms)};
+  try{worker.postMessage(payload);}catch(e){fail(Error('Local director worker failed to start.'));close();}
+ });
+ const direction=(async():Promise<LocalDirectorRunResult>=>{
+  try{
+   if(signal?.aborted)throw Error('Local director cancelled.');
+   const cached=await localModelCached();if(closed||signal?.aborted)throw Error('Local director cancelled.');
+   worker=new Worker(new URL('./localDirector.worker.ts', import.meta.url),{type:'module'});
+   worker.onmessage=({data})=>{
+    if(closed||signal?.aborted)return;
+    if(data.progress){onProgress(data.progress);return;}
+    if(data.error){fail(Error(String(data.error).slice(0,120)));close();return;}
+    if(pending){const p=pending;pending=undefined;clearTimeout(p.timer);p.resolve(data);}
+   };
+   worker.onerror=()=>{fail(Error('Local director worker failed.'));close();};
+   const data=await ask({captions:[...captions],cached},timeoutMs);
+   const parsed=parseLocalDirection(data.text??'',captions.length);
+   if(!parsed)throw Error('Local director returned unusable direction.');
+   ready=true;
+   return {direction:parsed,elapsedMs:data.elapsedMs,status:`Local director read the whole script (${data.device??'device'}, ${Math.round((data.elapsedMs??0)/1000)}s).`};
+  }catch(e){close();return {direction:null,status:signal?.aborted?'Local director cancelled.':`${e instanceof Error?e.message:'Local director unavailable.'} Using rule-based direction.`};}
+ })();
+ const review=async(requests:readonly EngineReviewRequest[])=>{
+  await direction;if(!ready||closed||signal?.aborted)throw Error('Local review session unavailable.');
+  const prompt=engineReviewPrompt(requests);
+  const data=await ask({review:prompt},Math.min(timeoutMs,120000));
+  if(typeof data.reviewText!=='string')throw Error('Invalid local review response.');
+  return data.reviewText;
+ };
+ return {direction,review,close};
+}
+export async function runLocalDirector(captions:readonly string[],onProgress:(message:string)=>void,timeoutMs=10*60*1000,signal?:AbortSignal):Promise<LocalDirectorRunResult>{
+ const session=openLocalDirectorSession(captions,onProgress,timeoutMs,signal);
+ try{return await session.direction;}finally{session.close();}
 }

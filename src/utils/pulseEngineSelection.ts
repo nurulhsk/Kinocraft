@@ -1,3 +1,5 @@
+import {canonicalTerms} from './pulseAssetNames';
+import {isRealPulsePhoto} from './pulseVisualRetention';
 import type { CanvasElement, EntranceAnimation, MotionEasing, Scene } from '../types/studio';
 import { normalizeTypeMotion, type TypeEffect } from './typeMotion';
 import type { LocalSceneDirection } from './localDirector';
@@ -160,6 +162,8 @@ export function applyNeedBasedEngines(
   directions: readonly LocalSceneDirection[] | undefined,
   preExisting: readonly ReadonlySet<string>[],
   applied: string[],
+  approvedRoutes: readonly ReadonlySet<string>[] = [],
+  approvedPhotoIds:readonly ReadonlySet<string>[] = [],
 ): EngineSelectionLog[] {
   const logs: EngineSelectionLog[] = [];
   const n = Math.max(1, scenes.length);
@@ -171,8 +175,24 @@ export function applyNeedBasedEngines(
     // tuned for every engine, PulseCut directs, need-based nulls.
     // Literal-copy fields are verified against this caption below.
     const model = dir?.engines;
-    const inCaption = (text?: string | null): boolean =>
-      Boolean(text && caption.toLowerCase().includes(text.trim().toLowerCase()));
+    const inCaption = (text?: string | null): boolean => {
+      const needle = text?.trim().replace(/\s+/g, ' ').toLowerCase();
+      if (!needle) return false;
+      const narration = caption.replace(/\s+/g, ' ').toLowerCase();
+      // The model must copy complete literal tokens, not merely substrings:
+      // 85 must not become evidence from 185, 85.5 or -85. Unicode marks
+      // count as word characters so Bengali/Hindi words are not truncated.
+      for (let at = narration.indexOf(needle); at >= 0; at = narration.indexOf(needle, at + 1)) {
+        const before = narration.slice(0, at);
+        const after = narration.slice(at + needle.length);
+        if (/[\p{L}\p{M}\p{N}]$/u.test(before) && /^[\p{L}\p{M}\p{N}]/u.test(needle)) continue;
+        if (/[\p{L}\p{M}\p{N}]$/u.test(needle) && /^[\p{L}\p{M}\p{N}]/u.test(after)) continue;
+        if (/^\p{N}/u.test(needle) && /(?:\p{N}[.,٫٬/]|[+−-])$/u.test(before)) continue;
+        if (/\p{N}$/u.test(needle) && /^[.,٫٬/]\p{N}/u.test(after)) continue;
+        return true;
+      }
+      return false;
+    };
     const intention = (dir?.intention ?? 'statement').toLowerCase();
     const emotion = dir?.emotion ?? 'neutral';
     const eKey = emotionKey(emotion);
@@ -186,7 +206,7 @@ export function applyNeedBasedEngines(
     const manual = preExisting[idx] ?? new Set<string>();
     const words = caption.trim().split(/\s+/).filter(Boolean);
     const keyword = keywordOf(caption);
-    const figureRaw = caption.match(/\d[\d,.]*\s*(?:%|percent|billion|million|thousand|dollars?)?/i)?.[0]?.trim().replace(/[,.]+$/, '');
+    const figureRaw = caption.match(/[+−-]?\d[\d,.]*\s*(?:%|percent|billion|million|thousand|dollars?)?/i)?.[0]?.trim().replace(/[,.]+$/, '');
     // A bare year is a documentary date cue, not an evidence figure;
     // neither is a chapter number ("Chapter 2" -> metric "2" spent
     // the overlay budget before Documentary could use it, audit
@@ -212,13 +232,17 @@ export function applyNeedBasedEngines(
     // Unmatched AssetVault icons never show (owner 2026-12-23: vault
     // assets with no scene match inserted). A generated directed
     // icon stays only when its name is in the caption/direction.
-    const dirText = `${caption} ${dir?.subject ?? ''} ${dir?.setting ?? ''}`.toLowerCase();
+    const dirText = `${caption} ${dir?.subject ?? ''} ${dir?.setting ?? ''}`;
+    const directedWords=new Set(canonicalTerms(dirText));
     for (const e of scene.elements) {
       if (e.hidden || e.locked || !e.label.startsWith('AssetVault · ')
         || !/-directed-\d+$/.test(e.id)) continue;
-      const name = e.label.slice('AssetVault · '.length).toLowerCase();
-      const named = name.split(/[^a-z]+/).filter(t => t.length > 2)
-        .some(t => new RegExp(`\\b${t}s?\\b`).test(dirText))
+      // directPulseLayers selects a real raster only on a genuine name/tag
+      // or approved semantic match; the icon cleanup must not discard it
+      // by re-parsing Unicode labels with an ASCII-only expression.
+      if(isRealPulsePhoto(e)||approvedRoutes[idx]?.has(e.id)) continue;
+      const name=e.label.slice('AssetVault · '.length);
+      const named=canonicalTerms(name).some(t=>t.length>1&&(directedWords.has(t)||directedWords.has(`${t}s`)||(t.endsWith('s')&&directedWords.has(t.slice(0,-1)))))
         && !scene.elements.some(x => !x.hidden && /^(Three\.js 3D|D3 data) \//.test(x.label));
       if (!named) {
         e.hidden = true;
@@ -232,7 +256,7 @@ export function applyNeedBasedEngines(
     const visible = scene.elements.filter(e => !e.hidden);
     const maxZ = scene.elements.reduce((m, e) => Math.max(m, e.zIndex), 0);
     const isTypographic = visible.some(e =>
-      /^(Type Motion|Scene Template|Evidence|Documentary) \//.test(e.label));
+      /^(Type Motion|Scene Template|Evidence|Documentary) \//.test(e.label)||e.label==='PulseCut kinetic headline'&&!!e.typeMotion);
     const hasIllustration = visible.some(e =>
       e.vectorForge || e.vectorGraphic || e.label.startsWith('Vector Forge /')
       || (e.fullBleed && /illustration/i.test(e.label)));
@@ -306,11 +330,11 @@ export function applyNeedBasedEngines(
      * kinetic type. Never invent a keyword headline over art. */
     const headlineLayers = visible.filter(e => !e.locked &&
       ['heading', 'callout', 'step-badge'].includes(e.type) &&
-      (e.text ?? '').trim() && (e.text ?? '').trim().length <= 60 &&
-      (e.text ?? '').trim().toLowerCase() !== caption.trim().toLowerCase());
+      (e.text ?? '').trim() && ((e.text ?? '').trim().length <= 60||e.label==='PulseCut kinetic headline'&&!!e.typeMotion) &&
+      ((e.text ?? '').trim().toLowerCase() !== caption.trim().toLowerCase()||e.label==='PulseCut kinetic headline'&&!!e.typeMotion));
     let typed = 0;
     for (const el of headlineLayers) {
-      if (manual.has(el.id) && el.typeMotion) { typed++; continue; }
+      if ((manual.has(el.id)||el.label==='PulseCut kinetic headline') && el.typeMotion) { typed++; continue; }
       const modelEffect = model?.type && model.type.headline.split(/\s+/)
         .every(w => inCaption(w.replace(/[^\p{L}\p{N}%]/gu, '')))
         ? model.type.effect as TypeEffect : undefined;
@@ -328,14 +352,16 @@ export function applyNeedBasedEngines(
     else notNeeded.push({ engine: 'type-motion', reason: 'no headline earns kinetic type' });
 
     /* SceneTemplate: typographic layout/cards only. No frame bars. */
-    if (isTypographic) selected.push({ engine: 'scene-template', reason: model?.template
+    if (visible.some(e=>(e.sceneParts?.length||e.graphicKind?.startsWith('vm-'))&&approvedRoutes[idx]?.has(e.id))) selected.push({engine:'scene-template',reason:'verified editable modular setting or animated mechanism'});
+    else if (isTypographic) selected.push({ engine: 'scene-template', reason: model?.template
       ? `Qwen layout ${model.template.layout}` : 'typographic layout and cards' });
     else if (model?.template) selected.push({ engine: 'scene-template', reason: `Qwen layout ${model.template.layout}, clean composition` });
     else notNeeded.push({ engine: 'scene-template', reason: 'illustration composition carries layout' });
 
     /* AssetVault: only where an icon already serves the layout.
      * Never a badge dropped on an illustration. */
-    if (hasIcon) selected.push({ engine: 'asset-vault', reason: model?.asset
+    if (visible.some(e=>approvedPhotoIds[idx]?.has(e.id))) selected.push({engine:'asset-vault',reason:'verified matched approved raster retained'});
+    else if (hasIcon) selected.push({ engine: 'asset-vault', reason: model?.asset
       ? `Qwen icon "${model.asset.icon}" serves the layout` : 'icon serves the layout' });
     else notNeeded.push({ engine: 'asset-vault', reason: model?.asset
       ? `Qwen icon "${model.asset.icon}" not needed over clean hero` : 'no icon needed' });
@@ -397,6 +423,8 @@ export function applyNeedBasedEngines(
     const emphasisEarned = Boolean(modelEmphasis) || Boolean(figure) || intention === 'contrast' || intention === 'question';
     if (scene.captionHighlightedWords?.length) {
       selected.push({ engine: 'caption-studio', reason: 'emphasis already set' });
+    } else if (scene.captionHighlightedWords!==undefined) {
+      notNeeded.push({engine:'caption-studio',reason:'explicit no-emphasis selection preserved'});
     } else if (emphasisEarned && (modelEmphasis || keyword)) {
       const target = (modelEmphasis ?? keyword).toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
       const at = words.findIndex(w =>

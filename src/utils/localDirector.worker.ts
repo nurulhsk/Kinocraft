@@ -1,4 +1,5 @@
-import { buildLocalDirectorPrompt, LOCAL_MODEL_ID, LOCAL_MODEL_NAME, LOCAL_MODEL_SIZE_MB, modelLoadProgressLabel } from './localDirector';
+import {engineReviewAssistantText} from './engineLocalReviewProtocol';
+import { assertDirectorCaptions, chooseLocalDirectorBackend, directLocalBatches, LOCAL_MODEL_ID, LOCAL_MODEL_NAME, modelLoadProgressLabel, type LocalWebGpuProbe } from './localDirector';
 
 /**
  * Qwen3-1.7B on-device worker. Only spawned when the user
@@ -7,17 +8,57 @@ import { buildLocalDirectorPrompt, LOCAL_MODEL_ID, LOCAL_MODEL_NAME, LOCAL_MODEL
  * timeout / done) frees the model from memory. Same CDN
  * Transformers.js route as the inbuilt Whisper worker.
  */
-self.onmessage = async ({ data }: MessageEvent<{ captions: string[]; cached?: boolean }>) => {
+let sharedGenerator:((messages:any,options:any)=>Promise<unknown>)|undefined;
+let running=false;
+self.onmessage = async ({ data }: MessageEvent<{ captions?: string[]; cached?: boolean; review?:{system:string;user:string} }>) => {
+ if(running){self.postMessage({error:'Engine review worker is busy.'});return;}
+ running=true;
   try {
-    const captions = (data.captions ?? []).filter((c) => typeof c === 'string' && c.trim());
-    if (!captions.length) throw Error('No script sentences to direct.');
-    const cached = data.cached === true;
-    self.postMessage({ progress: cached ? `Loading ${LOCAL_MODEL_NAME} director from cache (already downloaded)…` : `Loading ${LOCAL_MODEL_NAME} director (first use downloads ~${LOCAL_MODEL_SIZE_MB} MB, one time only)…`, percent: 0 });
+    if(data.review){
+      if(!sharedGenerator)throw Error('Local review requested without loaded director.');
+      self.postMessage({progress:'Qwen reviewing actual engine parameters…'});
+      const output=await sharedGenerator([{role:'system',content:data.review.system},{role:'user',content:data.review.user}],{max_new_tokens:480,do_sample:false,temperature:0,repetition_penalty:1.05});
+      self.postMessage({reviewText:engineReviewAssistantText(output)});return;
+    }
+    if(sharedGenerator)throw Error('Local model already initialized.');
+    const captions = data.captions ?? [];
+    assertDirectorCaptions(captions);
+    // The client hint can report the other quantization. Inspect actual cache
+    // URLs in this worker after selecting a compatible backend.
+    const cacheUrls: string[] = [];
+    try {
+      if (typeof caches !== 'undefined') {
+        // Transformers.js v3.7.2 uses this named cache.
+        const cacheName = 'transformers-cache';
+        if ((await caches.keys()).includes(cacheName)) {
+          for (const request of await (await caches.open(cacheName)).keys()) cacheUrls.push(request.url);
+        }
+      }
+    } catch { /* browser storage can be unavailable */ }
+    const gpu = typeof navigator !== 'undefined' ? (navigator as unknown as { gpu?: LocalWebGpuProbe }).gpu : undefined;
+    const backend = await chooseLocalDirectorBackend(gpu, cacheUrls);
+    const cached = backend.cachedWeights;
+    if (!cached && typeof navigator !== 'undefined' && navigator.onLine === false) {
+      throw Error(`Qwen ${backend.dtype} weights are not cached; connect before the first opted-in download.`);
+    }
+    if (!cached) {
+      try {
+        const estimate = await navigator.storage?.estimate?.();
+        if (typeof estimate?.quota === 'number' && typeof estimate.usage === 'number' &&
+            estimate.quota - estimate.usage < backend.sizeMb * 1_000_000) {
+          throw Error(`Insufficient browser storage for ~${backend.sizeMb} MB Qwen weights.`);
+        }
+      } catch (error) {
+        if (error instanceof Error && error.message.startsWith('Insufficient browser storage')) throw error;
+      }
+    }
+    self.postMessage({ progress: cached
+      ? `Loading ${LOCAL_MODEL_NAME} ${backend.device} (compatible weights found in cache; runtime files may still need network)…`
+      : `Loading ${LOCAL_MODEL_NAME} ${backend.device} (may fetch ~${backend.sizeMb} MB weights)…`, percent: 0 });
     const url = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2/dist/transformers.min.js';
     const { pipeline, env } = await import(/* @vite-ignore */ url);
     env.allowLocalModels = false;
-    env.useBrowserCache = true; // downloaded once, stays cached
-    const hasWebGpu = typeof navigator !== 'undefined' && 'gpu' in navigator;
+    env.useBrowserCache = typeof caches !== 'undefined';
     const progress_callback = (p: { status?: string; progress?: number; file?: string }) => {
       if (p.status === 'progress' && typeof p.progress === 'number') {
         self.postMessage({
@@ -27,22 +68,18 @@ self.onmessage = async ({ data }: MessageEvent<{ captions: string[]; cached?: bo
       }
     };
     const generator = await pipeline('text-generation', LOCAL_MODEL_ID, {
-      device: hasWebGpu ? 'webgpu' : 'wasm',
-      dtype: hasWebGpu ? 'q4f16' : 'q8',
+      device: backend.device,
+      dtype: backend.dtype,
       progress_callback,
     });
+    sharedGenerator=generator;
     // ONE shared model download/load serves every engine: PulseCut
     // direction + per-engine tuned decisions in a single run.
     // Long scripts run in batches of 8 scenes (whole script in every
     // prompt for story continuity) so JSON stays reliable on low-end.
     const started = Date.now();
-    const rows: unknown[] = [];
-    const BATCH = 8;
-    for (let from = 0; from < captions.length; from += BATCH) {
-      const to = Math.min(captions.length, from + BATCH);
-      self.postMessage({ progress: `${LOCAL_MODEL_NAME} directing scenes ${from + 1}-${to} of ${captions.length} (all engines)…`, percent: 100 });
-      const { system, user } = buildLocalDirectorPrompt(captions, { from, to });
-      const output = await generator(
+    const rows = await directLocalBatches(captions, async ({ system, user }, { from, to }) => {
+      return generator(
         [
           { role: 'system', content: system },
           { role: 'user', content: user },
@@ -55,22 +92,11 @@ self.onmessage = async ({ data }: MessageEvent<{ captions: string[]; cached?: bo
           repetition_penalty: 1.05,
         },
       );
-      const generated = output?.[0]?.generated_text;
-      const text = Array.isArray(generated)
-        ? (generated[generated.length - 1]?.content ?? '')
-        : String(generated ?? '');
-      const stripped = text.replace(/<think>[\s\S]*?<\/think>/gi, '');
-      const start = stripped.indexOf('[');
-      const end = stripped.lastIndexOf(']');
-      if (start < 0 || end <= start) throw Error(`unusable direction for scenes ${from + 1}-${to}`);
-      const batch = JSON.parse(stripped.slice(start, end + 1).replace(/,\s*([}\]])/g, '$1'));
-      if (!Array.isArray(batch) || batch.length !== to - from) {
-        throw Error(`direction count mismatch for scenes ${from + 1}-${to}`);
-      }
-      rows.push(...batch);
-    }
-    self.postMessage({ text: JSON.stringify(rows), elapsedMs: Date.now() - started, device: hasWebGpu ? 'webgpu' : 'wasm' });
+    }, (from, to) => {
+      self.postMessage({ progress: `${LOCAL_MODEL_NAME} directing scenes ${from + 1}-${to} of ${captions.length} (all engines)…`, percent: 100 });
+    });
+    self.postMessage({ text: JSON.stringify(rows), elapsedMs: Date.now() - started, device: backend.device });
   } catch (error) {
     self.postMessage({ error: error instanceof Error ? error.message : String(error) });
-  }
+  }finally{running=false;}
 };

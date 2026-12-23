@@ -3,7 +3,7 @@ import { sentenceIllustrationElements } from './sentenceIllustration';
 import type { SceneSegmentBlueprint } from './voiceoverEngine';
 import type { SmartDirectedScenePlan } from './smartDirectorEngine';
 import { autoScoreSceneFoley } from './kinetiFoley';
-import { directPulseVectorGraphic, directPulseVectorScene, pulseVectorForgeElements, pulseVectorSceneElements } from './pulseVectorForgeProducer';
+import { directPulseVectorGraphic, directPulseVectorScene, pulseVectorForgeElements, pulseVectorSceneElements, pulseVectorSceneDeclineReason } from './pulseVectorForgeProducer';
 
 // Only literal transcript facts are used. No guessed numerical datasets or semantic API calls.
 const themes = {
@@ -66,7 +66,7 @@ export function buildOfflinePlans(blueprints: readonly SceneSegmentBlueprint[], 
   });
 }
 
-export function compileOfflineScenes(blueprints: readonly SceneSegmentBlueprint[], plans: readonly SmartDirectedScenePlan[], style: VoiceoverVisualStyle, foley: boolean, options: { vectorForgeGraphics?: boolean; aspectRatio?: AspectRatio } = {}): Scene[] {
+export function compileOfflineScenes(blueprints: readonly SceneSegmentBlueprint[], plans: readonly SmartDirectedScenePlan[], style: VoiceoverVisualStyle, foley: boolean, options: { vectorForgeGraphics?: boolean; aspectRatio?: AspectRatio; deferIllustration?:boolean } = {}): Scene[] {
   if (plans.length !== blueprints.length) throw new Error('Offline storyboard is out of sync.');
   const theme = themes[style];
   const uid = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
@@ -74,6 +74,12 @@ export function compileOfflineScenes(blueprints: readonly SceneSegmentBlueprint[
     const plan = plans[i];
     const id = `offline-${uid}-${i}`;
     const elements: CanvasElement[] = [];
+    // PulseCut execution owns the final visual engine choice. A lightweight
+    // timed shell avoids first drawing every cue in VectorForge before the
+    // approved assets, literal evidence and shared model have been considered.
+    if(options.deferIllustration)return {id,title:clip(plan.caption,45),duration:bp.durationSec,
+      backgroundType:'solid',backgroundColor:theme.background,transition:'cut',caption:bp.caption,elements};
+
     const add = (type:CanvasElement['type'], label:string, x:number,y:number,width:number,height:number, props:Partial<CanvasElement> = {}) => {
       elements.push({id:`${id}-${elements.length}`,type,label,x,y,width,height,color:theme.text,fontSize:30,opacity:1,animation:'fade',easing:'ease-out',animDuration:Math.min(.45,bp.durationSec*.35),delay:0,zIndex:elements.length,...props});
     };
@@ -126,6 +132,9 @@ export function compileOfflineScenes(blueprints: readonly SceneSegmentBlueprint[
       } else if (production) {
         elements.push(...pulseVectorForgeElements(production,{x:flip?5:61,y:18,width:34,height:58},id,elements.length));
         add('heading','Narration excerpt',flip?45:7,23,48,52,{text:clip(plan.caption,100),fontSize:34,animation:'slide-up',delay:late});
+      } else if(options.vectorForgeGraphics && pulseVectorSceneDeclineReason(plan.caption)) {
+        const reason=pulseVectorSceneDeclineReason(plan.caption)!;
+        add('body','Review needed · '+reason,8,35,84,22,{text:'Illustration needs review',fontSize:32,color:theme.text});
       } else {
         if (plan.lucideIconName) add('vector-icon','Topic illustration',flip?7:67,25,26,40,{lucideIconName:plan.lucideIconName,color:theme.accent,animation:'zoom-in'});
         add('heading','Narration excerpt',plan.lucideIconName && flip?39:7,23,plan.lucideIconName?54:86,52,{text:clip(plan.caption,100),fontSize:34,animation:'slide-up',delay:late});

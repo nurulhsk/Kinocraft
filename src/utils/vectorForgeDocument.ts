@@ -31,13 +31,13 @@ function checkStrokeStyle(raw:unknown){
  object(raw,['cap','join','dash','dashOffset','miterLimit','opacity'],'stroke style');
 }
 function checkGraphic(value:unknown):VectorGraphic{
- const row=object(value,['title','description','paths','clips','groups'],'drawing');
+ const row=object(value,['title','description','paths','clips','groups','texts','artboards'],'drawing');
  if(row.clips!==undefined){
   for(const clip of array(row.clips,0,MAX_VECTOR_PATHS,'SVG clip links'))object(clip,['target','source','rule'],'SVG clip link');
  }
- const paths=array(row.paths,1,MAX_VECTOR_PATHS,'drawing paths');
+ const paths=array(row.paths,0,MAX_VECTOR_PATHS,'drawing paths');
  const strokeFlags=paths.map(raw=>{
-  const p=object(raw,['name','closed','fill','stroke','width','nodes','gradient','strokeStyle','contours','fillRule','appearance','shadow','glow','paintStack','cornerRadius','innerShadow','pathId','hidden','locked'],'path');
+  const p=object(raw,['name','closed','fill','stroke','width','nodes','gradient','strokeStyle','contours','fillRule','appearance','shadow','glow','paintStack','cornerRadius','innerShadow','pathId','hidden','locked','liveCompound'],'path');
   const rings=[array(p.nodes,2,48,'path points'),...(p.contours===undefined?[]:array(p.contours,1,7,'path contours').map(ring=>array(ring,3,48,'contour points')))];
   for(const node of rings.flat()){
    const part=object(node,['x','y','in','out'],'point');

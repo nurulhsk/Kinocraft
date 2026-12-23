@@ -5,7 +5,26 @@ import { GEO_BOUNDARIES } from '../data/geoBoundaries';
 /** Literal country names in the caption (audit 2026-12-23): the brain's
  * "places" are generic nouns (map/river/home), which GeoMotion rightly
  * rejects as unknown countries — so geography never showed. */
+// Exact named-country aliases for an explicitly narrated local-language map;
+// no inferred places, routes, or geocoding.
+const mapAliases:Readonly<Record<string,string>>={
+ 'ভারত':'India','ভারতের':'India','জাপান':'Japan','জাপানের':'Japan','বাংলাদেশ':'Bangladesh','বাংলাদেশের':'Bangladesh',
+ 'চীন':'China','চীনের':'China','নেপাল':'Nepal','নেপালের':'Nepal','ভুটান':'Bhutan','ভুটানের':'Bhutan',
+ 'भारत':'India','जापान':'Japan','बांग्लादेश':'Bangladesh','चीन':'China','नेपाल':'Nepal','भूटान':'Bhutan',
+};
+export function literalLocalizedMapCountries(caption:string):string[]{
+ const text=caption.trim().replace(/[।.!]$/u,'');
+ const match=text.match(/^(.+?)\s+মানচিত্র$/u)||text.match(/^মানচিত্র\s*[:：]\s*(.+)$/u)||
+  text.match(/^(.+?)\s+(?:का|की|के)\s+नक्शा$/u)||text.match(/^नक्शा\s*[:：]\s*(.+)$/u);
+ if(!match)return [];
+ const tokens=match[1].split(/\s+(?:ও|এবং|और)\s+|[,،]/u).map(t=>t.trim());
+ const places=tokens.map(t=>mapAliases[t]);
+ if(!places.length||places.length>6||places.some(p=>!p)||new Set(places).size!==places.length||
+  places.some(p=>!GEO_BOUNDARIES.some(([name])=>name===p)))return [];
+ return places;
+}
 export function countriesInCaption(caption: string): string[] {
+ const localized=literalLocalizedMapCountries(caption);if(localized.length)return localized;
   const found: string[] = [];
   for (const [name] of GEO_BOUNDARIES) {
     if (name.length < 4) continue;

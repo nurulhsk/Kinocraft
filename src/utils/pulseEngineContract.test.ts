@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readyPulseInstructions,defaultPulseEngineExecutors} from './pulseEngineContract';
 import {
   planPulseEngineInstructions, validatePulseEnginePlan,
   executePulseEnginePlan, PULSE_ENGINE_IDS, resolvePulseEngineId,
@@ -133,4 +134,20 @@ test('merge stage 2: MotionForge and audio engine, 11 engines total', () => {
   const audio = broken.instructions.find(i => i.engine === 'audio-engine')!;
   audio.subTasks.reverse();
   assert.ok(validatePulseEnginePlan(broken).some(p => /audio-master/.test(p)));
+});
+
+test('a skipped dependent transitively blocks later instructions and readiness refuses the plan',()=>{
+ const plan=planPulseEngineInstructions(['There is a quiet moment.']);
+ assert.ok(plan.instructions.length>=3);
+ const [first,second,third]=plan.instructions;
+ first.dependsOn=[];second.dependsOn=[first.id];third.dependsOn=[second.id];
+ const report=executePulseEnginePlan(plan,{scenes:[]},{
+   ...defaultPulseEngineExecutors,[first.engine]:()=>{throw Error('native preflight failed');}
+ });
+ assert.ok(report.some(r=>r.instructionId===first.id&&r.status==='failed'));
+ assert.ok(report.some(r=>r.instructionId===second.id));
+ assert.ok(report.filter(r=>r.instructionId===second.id).every(r=>r.status==='skipped'));
+ assert.ok(report.some(r=>r.instructionId===third.id));
+ assert.ok(report.filter(r=>r.instructionId===third.id).every(r=>r.status==='skipped'));
+ assert.throws(()=>readyPulseInstructions(plan,report),/could not prepare/);
 });

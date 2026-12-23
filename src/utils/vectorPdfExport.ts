@@ -93,11 +93,12 @@ export function createVectorPdf(
   const width = options.width ?? 1000, height = options.height ?? 1000;
   const warnings = new Set<string>();
   let content = graphic.paths.map(path => pathOps(path, height, warnings)).join('');
-  for (const text of options.texts ?? []) {
+  for (const text of options.texts ?? graphic.texts ?? []) {
     if (/[^\x20-\x7e\n]/.test(text.text)) {
       warnings.add('Bengali/Hindi point text is omitted from PDF (no embedded font); use SVG export for it.');
       continue;
     }
+    if(text.align!=='left'||text.letterSpacing!==0)warnings.add('PDF point text uses left alignment without tracking; SVG retains the exact setting.');
     const font = text.fontWeight >= 700 ? 'F2' : 'F1';
     text.text.split('\n').forEach((line, i) => {
       const y = height - (text.y + i * text.fontSize * text.lineHeight);

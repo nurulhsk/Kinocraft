@@ -328,6 +328,7 @@ export function computeLayerPhysicsAudioProfile(
 
 /** Shared entrance time used by preview, smart placement and offline export. */
 export function foleyEnterTime(el:CanvasElement, clipStart:number):number {
+ if(Number.isFinite(el.soundFx?.narrationCueSec))return el.soundFx!.narrationCueSec!;
  const physics=normalizePhysics(el.physicsMotion);
  const delay=Number.isFinite(el.delay)?el.delay:0;
  const impact=el.soundFx?.cueAnchor==='first-impact' && physics && physics.speed>0 && physics.amplitude>0 && ['bounce','gravity'].includes(physics.mode)?1/physics.speed:undefined;
@@ -366,7 +367,7 @@ export function collectFoleyCuesInWindow(
     const exitTime = Number(Math.max(window.start, window.end - 0.45 + offsetSec).toFixed(3));
 
     if (sfx.trigger === 'on-enter' || sfx.trigger === 'enter-and-exit') {
-      if (enterTime < window.end && crossed(enterTime)) {
+      if (enterTime>=window.start && enterTime < window.end && crossed(enterTime)) {
         cues.push({ element: el, phase: 'enter', cueTimeSec: enterTime });
       }
     }
@@ -380,7 +381,7 @@ export function collectFoleyCuesInWindow(
     if (sfx.trigger === 'loop-pulse') {
       const period = foleyPulsePeriod(el.loopSpeed);
       const firstPulse = enterTime;
-      if (nextLocalTime >= firstPulse) {
+      if (firstPulse>=window.start && nextLocalTime >= firstPulse) {
         const startStep = Math.max(0, Math.floor((prevLocalTime - firstPulse) / period));
         const endStep = Math.floor((Math.min(nextLocalTime,window.end-.12) - firstPulse) / period);
         for (let k = startStep; k <= endStep; k++) {
@@ -609,7 +610,7 @@ export interface FoleyReservation {start:number;end:number}
 export function sceneFoleyReservations(scene:Scene,offset=0):FoleyReservation[]{
  return collectFoleyCuesInWindow(scene,-.001,sceneDurationSec(scene)).filter(c=>c.element.soundFx!.volume>0).map(c=>({start:offset+c.cueTimeSec,end:offset+c.cueTimeSec+foleyTail(c.element,c.phase)}));
 }
-export function autoScoreSceneFoley(scene:Scene,replaceExisting=false,coordination?:{reserved:FoleyReservation[];maxNew:number;allowCue?:(element:CanvasElement,preset:LayerSfxPreset)=>boolean}):CanvasElement[]{
+export function autoScoreSceneFoley(scene:Scene,replaceExisting=false,coordination?:{reserved:FoleyReservation[];maxNew:number;allowCue?:(element:CanvasElement,preset:LayerSfxPreset)=>boolean;cueTime?:(preset:LayerSfxPreset)=>number|undefined}):CanvasElement[]{
  const duration=sceneDurationSec(scene);
  const elements=replaceExisting?scene.elements.map(e=>e.soundFx?.enabled&&!e.locked&&!e.hidden?{...e,soundFx:undefined}:e):scene.elements;
  const used=collectFoleyCuesInWindow({...scene,elements},-.001,duration).map(c=>({start:c.cueTimeSec,end:c.cueTimeSec+foleyTail(c.element,c.phase)}));
@@ -624,6 +625,7 @@ export function autoScoreSceneFoley(scene:Scene,replaceExisting=false,coordinati
    const impact=motion && motion.speed>0 && motion.amplitude>0 && ['gravity','bounce'].includes(motion.mode);
    const fx=createDefaultLayerSoundFx(preset,'on-enter');
    if(impact)fx.cueAnchor='first-impact';
+   const narrated=coordination?.cueTime?.(preset);if(Number.isFinite(narrated))fx.narrationCueSec=narrated;
    const item={...e,soundFx:fx};const t=time(item);
    if(t>=w.end||t<w.start+Math.max(0,e.delay??0)-.001)continue;
    const end=t+foleyTail(item);

@@ -10,8 +10,8 @@ export function VectorStrokeOutlinePanel({graphic,index,disabled,onApply}:{
  const reason=vectorOutlineStrokeProblem(graphic,index);
  if(!graphic.paths[index]||graphic.paths[index].stroke==='none')return null;
  return <details className="text-sm border border-white/15 rounded-md p-2">
-  <summary className="cursor-pointer">Outline solid stroke</summary>
-  <p className="text-xs text-white/65 mt-2">Replace this straight-edged stroke with an editable fill. Closed outlines keep the center transparent.</p>
+  <summary className="cursor-pointer">Outline stroke</summary>
+  <p className="text-xs text-white/65 mt-2">Replace the stroke with editable filled contours. Straight supported edges stay exact; curves, round caps/joins and open dashes use bounded polygonal approximation. Closed solid outlines keep the center transparent.</p>
   {reason&&<p role="status" className="text-xs text-white/65 mt-2">{reason}</p>}
   <button type="button" className="mt-2 rounded-md border border-white/20 px-2 py-1.5 hover:bg-white/10 disabled:opacity-40"
    disabled={disabled||Boolean(reason)} onClick={()=>{

@@ -1,3 +1,4 @@
+import { splitAnimatedIllustrationParts } from './illustrationPartLayers';
 import type { CanvasElement, EntranceAnimation, LoopAnimation } from '../types/studio';
 import { vectorDataUrl, type VectorGraphic, type VectorPath } from './vectorForge';
 import { generalComposition, matchGeneral } from './sentenceGeneral';
@@ -1665,32 +1666,12 @@ export function sentenceIllustrationElements(
   // become their own sublayers with their own loop phase and an
   // oscillation track, while the body carries the entrance. Place /
   // midground / foreground layers each drift at their own depth.
-  const PART_RX = /\b(tail|fin|wing|arm|leg|head|hair|sail|flag|smoke|flame|tentacle|ear|beak|trunk|branch|glow|lure|propeller|wheel|scarf|dress hem)\b/i;
   const partLoop = (name: string): LoopAnimation =>
     /smoke|flame|glow|lure/i.test(name) ? 'shimmer'
     : /head|hair|ear/i.test(name) ? 'bob'
     : 'sway';
-  const splitParts = (layer: (typeof composition.layers)[number]) => {
-    if (/place background|midground|foreground|relation/i.test(layer.name)
-      || layer.paths.length < 4) return [{ name: layer.name, paths: layer.paths, part: '' }];
-    const groups = new Map<string, typeof layer.paths>();
-    const body: typeof layer.paths = [];
-    for (const path of layer.paths) {
-      const m = PART_RX.exec(path.name);
-      if (m) {
-        const key = m[1].toLowerCase();
-        groups.set(key, [...(groups.get(key) ?? []), path]);
-      } else body.push(path);
-    }
-    if (!groups.size || !body.length) return [{ name: layer.name, paths: layer.paths, part: '' }];
-    return [
-      { name: layer.name, paths: body, part: '' },
-      ...[...groups.entries()].slice(0, 4)
-        .map(([part, paths]) => ({ name: `${layer.name} / part ${part}`, paths, part })),
-    ];
-  };
   const elements: CanvasElement[] = composition.layers.flatMap((layer, i) =>
-    splitParts(layer).map((sub, subIndex) => {
+    splitAnimatedIllustrationParts(layer).map((sub, subIndex) => {
     const depth = i / layerCount;
     // Restrained depth only (owner 2026-12-23: jitter/oversized/forced
     // motion): background near-locked, foreground drifts a touch; no

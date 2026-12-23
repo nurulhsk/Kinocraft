@@ -255,3 +255,20 @@ test('PulseCut avoids repeating scene layouts back-to-back and generates distinc
     }
   }
 });
+
+test('short and fractional narration remains exact across manual and sentence cuts',()=>{
+ const sr=16000;
+ for(const profile of [extractAcousticFeatures(synthesizeVoiceoverPcm(.317,sr,[{start:0,end:.317,amp:.5}]),sr),
+   extractAcousticFeatures(synthesizeVoiceoverPcm(6.187,sr,[{start:0,end:6.187,amp:.5}]),sr)]){
+   const analysis=analyzeVoiceoverToBlueprints(profile,{
+    cutMode:'pauses',minPauseMs:260,beatSensitivity:.6,visualStyle:'editorial',
+    transcript:'A. '+('A very long sentence '.repeat(30))+ 'End.',
+    ...(profile.durationSec>2?{manualCutsSec:[1.23,1.23,4.01]}:{})
+   });
+   assert.ok(analysis.segments.length>0);
+   assert.ok(analysis.segments.every(s=>s.durationSec>0));
+   assert.ok(Math.abs(analysis.segments.reduce((n,s)=>n+s.durationSec,0)-profile.durationSec)<1e-9);
+   assert.equal(analysis.segments.at(-1)?.endSec,profile.durationSec);
+   assert.ok(Math.abs(getTotalDuration(analysis.segments.map(seg=>({duration:seg.durationSec})) as Parameters<typeof getTotalDuration>[0])-profile.durationSec)<1e-9);
+ }
+});

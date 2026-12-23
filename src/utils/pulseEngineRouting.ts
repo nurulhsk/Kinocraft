@@ -1,3 +1,4 @@
+import {literalLocalizedMapCountries} from './evidenceIntelligence';
 import type {LibraryAsset} from '../types/studio';
 import {defaultData,readData} from './dataMotion';
 import {defaultGeo,readGeo} from './geoMotion';
@@ -36,6 +37,11 @@ export function routePulseEngine(text:string,catalog:readonly LibraryAsset[],dur
   if(points.some(p=>p.unit!==points[0].unit||(p.unit==='%'&&+p.raw>100))||!points.some(p=>+p.raw>0))return;
   const csv='country,value\n'+points.map(p=>`${p.name},${p.raw}`).join('\n');
   try{readGeo('gm-choropleth',csv);return template('gm-choropleth',{geoMotion:{...defaultGeo('gm-choropleth'),title:'Narrated country data',unit:points[0].unit,csv,duration:reveal,simultaneous:true}});}catch{return;}
+ }
+ const localizedMap=literalLocalizedMapCountries(text);
+ if(localizedMap.length){
+  const csv='country\n'+localizedMap.join('\n');
+  try{readGeo('gm-highlight',csv);return template('gm-highlight',{geoMotion:{...defaultGeo('gm-highlight'),title:'Countries mentioned',csv,duration:reveal,simultaneous:true}});}catch{return;}
  }
  const map=text.trim().match(/^(?:map of|countries:)\s+([\p{L} ,]+?)[.]?$/iu);
  if(map){const names=map[1].split(/,|\band\b/i).map(s=>s.trim()).filter(Boolean);if(names.length&&names.length<=6){const csv='country\n'+names.join('\n');try{const parsed=readGeo('gm-highlight',csv);if(parsed.type!=='highlight'||new Set(parsed.entries).size!==parsed.entries.length)return;return template('gm-highlight',{geoMotion:{...defaultGeo('gm-highlight'),title:'Countries mentioned',csv,duration:reveal,simultaneous:true}});}catch{return;}}}

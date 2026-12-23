@@ -37,9 +37,8 @@ test('polyline miter, bevel and miter-limit fallback produce exact supported off
 test('unsupported strokes and invalid polyline topology reject without mutation',()=>{
  const a={x:100,y:100},b={x:200,y:100},style={cap:'butt',join:'miter'} as const;
  for(const [p,message] of [[{...line,locked:true},/unlocked/],
-  [{...line,nodes:[line.nodes[0],{...line.nodes[1],in:[140,80]}]},/straight/],
-  [{...line,strokeStyle:{cap:'butt',dash:[4,5]}},/solid/],
-  [{...line,strokeStyle:{cap:'round'}},/cap/],[{...ring,fill:'#224466'},/without fill/],
+  [{...line,strokeStyle:{cap:'butt',dash:[4,5]}},/contour/],
+  [{...ring,strokeStyle:{cap:'round',dash:[20,10]}},/seam-aware/],[{...ring,fill:'#224466'},/without fill/],
   [{...line,nodes:[{x:1,y:2},{x:100,y:2}]},/artboard/],
   [{...line,nodes:[a,b,b],strokeStyle:style},/collapsed/],
   [{...line,nodes:[a,b,a],strokeStyle:style},/doubles back/],
@@ -50,4 +49,54 @@ test('unsupported strokes and invalid polyline topology reject without mutation'
   assert.throws(()=>outlineVectorStroke(model,0),message);
   assert.equal(JSON.stringify(model),snapshot);
  }
+});
+
+
+test('round open caps become editable positive-area outline and preserve stroke opacity',()=>{
+ const model=art({...line,strokeStyle:{cap:'round',opacity:.4}});
+ const p=outlineVectorStroke(model,0).paths[0];
+ assert.equal(p.closed,true);assert.equal(p.width,0);assert.equal(p.pathId,'line-one');
+ assert.ok(p.nodes.length>10&&p.nodes.length<=48);
+ assert.ok(Math.min(...p.nodes.map(n=>n.x))<=90.1&&Math.max(...p.nodes.map(n=>n.x))>=189.9);
+ assert.deepEqual(p.paintStack,[{kind:'fill',color:'#345678',opacity:.4}]);
+});
+test('cubic centreline and round caps become bounded editable native outline',()=>{
+ const model=art({...line,nodes:[{x:150,y:150,out:[150,250]},{x:350,y:150,in:[350,250]}],strokeStyle:{cap:'round',join:'round'}});
+ const original=JSON.stringify(model),converted=outlineVectorStroke(model,0),p=converted.paths[0];
+ assert.equal(JSON.stringify(model),original);
+ assert.equal(p.stroke,'none');assert.equal(p.fill,'#345678');
+ assert.ok(p.nodes.length>=12&&p.nodes.length<=48);
+ assert.ok(p.nodes.every(n=>!n.in&&!n.out));
+ assert.deepEqual(createKinoVectorDocument(converted).graphic.paths[0].nodes,p.nodes);
+});
+test('open dashed strokes retain all dash shapes as one editable nonzero compound path',()=>{
+ const model=art({...line,nodes:[{x:100,y:100},{x:300,y:100}],strokeStyle:{cap:'round',dash:[30,20],dashOffset:0}});
+ const converted=outlineVectorStroke(model,0),p=converted.paths[0];
+ assert.equal(p.fillRule,'nonzero');assert.equal(p.contours?.length,3);
+ const rings=[p.nodes,...p.contours!];
+ assert.ok(rings.every(r=>r.length<=48));
+ assert.deepEqual(createKinoVectorDocument(converted).graphic.paths[0].contours,p.contours);
+});
+test('rounded closed solid stroke preserves nested transparent hole',()=>{
+ const model=art({...ring,strokeStyle:{join:'round'}});
+ const converted=outlineVectorStroke(model,0),p=converted.paths[0];
+ assert.equal(p.fillRule,'evenodd');assert.equal(p.contours?.length,1);
+ assert.ok(p.nodes.length>8&&p.nodes.length<=48);
+ assert.equal(Math.min(...p.nodes.map(n=>n.x)),90);
+ assert.equal(Math.max(...p.contours![0].map(n=>n.x)),190);
+ assert.deepEqual(createKinoVectorDocument(converted).graphic.paths[0].contours,p.contours);
+});
+test('closed cubic circle retains true hollow center and editable approximated inner rail',()=>{
+ const k=55.22847498;
+ const p:VectorPath={...ring,strokeStyle:{join:'round'},nodes:[
+  {x:400,y:300,in:[400-k,300],out:[400+k,300]},
+  {x:500,y:400,in:[500,400-k],out:[500,400+k]},
+  {x:400,y:500,in:[400+k,500],out:[400-k,500]},
+  {x:300,y:400,in:[300,400+k],out:[300,400-k]},
+ ]};
+ const converted=outlineVectorStroke(art(p),0),out=converted.paths[0];
+ assert.equal(out.fillRule,'evenodd');assert.equal(out.contours?.length,1);
+ assert.ok(out.nodes.length<=48&&out.contours![0].length<=48);
+ assert.ok(Math.min(...out.nodes.map(n=>n.x))<291);
+ assert.ok(Math.min(...out.contours![0].map(n=>n.x))>309);
 });

@@ -1,16 +1,17 @@
+import {sceneDurationSec} from './subtitles';
 import {requestsPulseSilence} from './pulseSilence';
 import type { Scene, CanvasElement, LayerSfxPreset } from '../types/studio';
 import { autoScoreSceneFoley, createDefaultLayerSoundFx, sceneFoleyReservations, type FoleyReservation } from './kinetiFoley';
 
 /** Require a matching narrated physical event, not merely an animated graphic. */
 export function pulseFoleyNecessary(text:string, element:CanvasElement, preset:string):boolean {
- if (/\b(?:no|not|never|without|might|could|perhaps|imagine|hypothetical)\b|\?/i.test(text)) return false;
+ if (/\b(?:no|not|never|without|might|could|perhaps|imagine|hypothetical)\b|\?|(?:^|[\s,।!?])(?:না|নয়|নেই|नहीं|मत)(?=$|[\s,।!?])/iu.test(text)) return false;
  if (element.hidden || element.locked || element.opacity===0 || element.soundFx) return false;
  const events:Record<string,RegExp>={
-  'pro-train-roll': /\btrain\s+(?:moves|rolls|passes|arrives|departs)\b/i,
+  'pro-train-roll': /\btrain\s+(?:moves|rolls|passes|arrives|departs)\b|ট্রেন\s*(?:চলে|চলছে|পেরিয়ে যায়)|ट्रेन\s*(?:चलती|गुज़रती|आती)/iu,
   'pro-truck-pass': /\b(?:truck|lorry)\s+(?:moves|passes|drives|arrives)\b/i,
-  'pro-rain-patter': /\brain\s+(?:falls|pours|patters|starts)\b/i,
-  'pro-water-flow': /\b(?:water|river)\s+(?:flows|rushes|pours)\b/i,
+  'pro-rain-patter': /\brain\s+(?:falls|pours|patters|starts)\b|বৃষ্টি\s*(?:পড়ছে|হচ্ছে)|बारिश\s*(?:होती|हो रही|गिरती)/iu,
+  'pro-water-flow': /\b(?:water|river)\s+(?:flows|rushes|pours)\b|(?:জল|নদী)\s*(?:বয়ে যায়|বইছে)|(?:पानी|नदी)\s*(?:बहता|बहती|बहती है)/iu,
   'pro-water-drop': /\b(?:water|rain)\s+(?:drips|drops|splashes)\b/i,
   'pro-leaf-rustle': /\b(?:leaves|foliage)\s+rustle(?:s|d)?\b/i,
   'pro-rocket-ignition': /\brocket\s+(?:ignites|launches|lifts off)\b/i,
@@ -42,9 +43,10 @@ export function directPulseAudio(scenes: readonly Scene[]): Scene[] {
  let reservations:FoleyReservation[]=[];
  return scenes.map(scene=>{
   reservations=reservations.filter(r=>r.end>=offset-.06);
-  const maxNew=pulseFoleyBudget(scene);
+  const validBudget=scene.pulseAudioMix?.foleyBudget;const maxNew=Math.min(pulseFoleyBudget(scene),Number.isFinite(validBudget)?Math.max(0,Math.floor(validBudget!)):Infinity);
+  const cueTime=(preset:LayerSfxPreset)=>scene.captionRows?.find(row=>Number.isFinite(row.startSec)&&row.startSec>=0&&row.startSec<sceneDurationSec(scene)&&pulseFoleyEventPreset(row.text)===preset)?.startSec;
   const reserved=reservations.map(r=>({start:r.start-offset,end:r.end-offset}));
-  let scored=maxNew?{...scene,elements:autoScoreSceneFoley(scene,false,{reserved,maxNew,allowCue:(element,preset)=>pulseFoleyNecessary(scene.caption,element,preset)})}:scene;
+  let scored=maxNew?{...scene,elements:autoScoreSceneFoley(scene,false,{reserved,maxNew,cueTime,allowCue:(element,preset)=>pulseFoleyNecessary(scene.caption,element,preset)})}:scene;
   // Audible-contribution fix (audit 2026-12-23): autoScore only cues a
   // layer whose recommended preset matches the narrated event, but the
   // final visible layers are full-bleed illustrations (recommended
@@ -64,12 +66,13 @@ export function directPulseAudio(scenes: readonly Scene[]): Scene[] {
     .sort((a,b)=>b.width*b.height-a.width*a.height||a.zIndex-b.zIndex)[0];
    if(hero){
     const fx=createDefaultLayerSoundFx(eventPreset,'on-enter');
-    fx.volume=Math.min(fx.volume,scene.caption?.trim()?.35:.55);
-    scored={...scored,elements:scored.elements.map(e=>e.id===hero.id?{...e,soundFx:fx}:e)};
+    fx.volume=Math.min(fx.volume,scene.caption?.trim()?.35:.55);fx.narrationCueSec=cueTime(eventPreset);
+    const candidate={...scored,elements:scored.elements.map(e=>e.id===hero.id?{...e,soundFx:fx}:e)};
+    const proposed=sceneFoleyReservations(candidate);if(proposed.length&&proposed.every(c=>reserved.every(r=>c.start>=r.end+.06||c.end<=r.start-.06)))scored=candidate;
    }
   }
   reservations.push(...sceneFoleyReservations(scored,offset));
-  offset+=scene.duration;
+  offset+=sceneDurationSec(scene);
   return scored;
  });
 }

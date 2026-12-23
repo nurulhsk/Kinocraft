@@ -1,4 +1,5 @@
 import {validateVectorGraphic,vectorSvg,type VectorGraphic} from './vectorForge';
+import {namedArtboardGuide,vectorNamedArtboard} from './vectorNamedArtboards';
 import {visibleVectorPaint,vectorEffectExtent,vectorPaintExtent} from './vectorPaintExtent';
 const eps=1e-9;
 
@@ -15,6 +16,7 @@ export type VectorSvgFile={svg:string;width:number;height:number;frame:VectorExp
 const floor=(x:number)=>Math.floor(x*1e6)/1e6;
 const ceil=(x:number)=>Math.ceil(x*1e6)/1e6;
 function cropDrawing(doc:VectorGraphic,padding:number):VectorExportFrame{
+ if(doc.texts?.length)throw Error('Tight crop with point text requires exact font metrics; use full drawing or artboard.');
  if(typeof padding!=='number'||!Number.isFinite(padding)||padding<0||padding>250)throw Error('Crop padding must be 0–250 drawing units.');
  const linked=new Map(doc.clips?.map(c=>[c.target,c.source]));
  const bounds=doc.paths.flatMap((path,index)=>{
@@ -70,4 +72,17 @@ export function createVectorSvgFile(graphic:VectorGraphic,options:VectorExportOp
  // Filenames may use Unicode letters but never slash, controls, quotes or executable extensions.
  const filename=(doc.title.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'-').replace(/^-|-$/g,'').slice(0,55)||'vector-drawing')+'.svg';
  return {svg,width,height,frame:f,filename};
+}
+
+/** Export one independent document board using the trusted viewport crop;
+ * no artwork translation, no preview-only crop and no changes to other boards. */
+export function createNamedArtboardSvgFile(
+ graphic:VectorGraphic,id:string,options:Pick<VectorExportOptions,'longEdge'|'background'>,
+):VectorSvgFile {
+ const doc=validateVectorGraphic(graphic),board=vectorNamedArtboard(doc,id);
+ if(!board)throw Error('The named artboard no longer belongs to this drawing.');
+ const file=createVectorSvgFile(doc,{...options,mode:'artboard',artboard:namedArtboardGuide(board).frame});
+ const ordinal=doc.artboards!.findIndex(b=>b.id===id)+1;
+ const safe=board.name.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'-').replace(/^-|-$/g,'').slice(0,45)||'artboard';
+ return {...file,filename:file.filename.slice(0,-4)+'-'+ordinal+'-'+safe+'.svg'};
 }

@@ -1,6 +1,7 @@
 import {isVectorClipLinked} from './vectorClip';
 import {validateVectorGraphic,type VectorGraphic,type VectorNode,type VectorPath} from './vectorForge';
 import {offsetVectorPolygon} from './vectorOffset';
+import {expandAdvancedVectorStroke} from './vectorStrokeExpansion';
 
 export function vectorOutlineStrokeProblem(graphic:VectorGraphic,index:number):string {
  const p=graphic.paths[index];
@@ -10,11 +11,9 @@ export function vectorOutlineStrokeProblem(graphic:VectorGraphic,index:number):s
  if(p.stroke==='none'||p.width<=0||(p.strokeStyle?.opacity??1)<=0)return 'Choose a visible stroke.';
  if(p.fill!=='none'||p.gradient||p.paintStack)return 'This tool supports a single stroke without fill or additional paints.';
  if(p.shadow||p.glow||p.innerShadow)return 'Remove lighting before outlining the stroke.';
- if(p.strokeStyle?.dash?.length)return 'Use a solid stroke before outlining.';
- if(p.contours||p.cornerRadius||p.nodes.some(n=>n.in||n.out))return 'This tool currently supports straight paths with no compound contours or live rounding.';
- if((p.closed||p.nodes.length>2)&&!['bevel','miter'].includes(p.strokeStyle?.join??'round'))return 'Set Stroke join to bevel or miter.';
+ if(p.closed&&p.strokeStyle?.dash?.length)return 'Closed dashed strokes require seam-aware expansion; keep the original stroke for now.';
+ if(p.contours||p.cornerRadius)return 'Release compound contours or expand live rounding before outlining the stroke.';
  if(p.closed&&p.strokeStyle?.join==='miter'&&(p.strokeStyle.miterLimit??4)>20)return 'Set the stroke miter limit to 20 or less.';
- if(!p.closed&&!['butt','square'].includes(p.strokeStyle?.cap??'round'))return 'Set Stroke cap to butt or square.';
  return '';
 }
 
@@ -62,21 +61,31 @@ function outlinePolyline(p:VectorPath):VectorNode[] {
  return ring;
 }
 
-/** Convert supported exact stroke boundaries into native filled polygons, without flattening curves. */
+/** Convert supported stroke boundaries into native filled polygons. The
+ * existing precise straight-edge path is unchanged. Curved/round/dashed
+ * shapes use bounded native polygonal expansion and fail atomically if
+ * the model cannot represent the result within its accuracy budget. */
 export function outlineVectorStroke(graphic:VectorGraphic,index:number):VectorGraphic {
  const reason=vectorOutlineStrokeProblem(graphic,index);
  if(reason)throw new Error(reason);
  const p=graphic.paths[index],r=p.width/2;
  const join=p.strokeStyle?.join==='bevel'?'bevel':'miter';
  const miterLimit=join==='miter'?(p.strokeStyle?.miterLimit??4):20;
- const nodes=p.closed?offsetVectorPolygon(p.nodes,r,{join,miterLimit}):outlinePolyline(p);
- const contours=p.closed?[offsetVectorPolygon(p.nodes,-r,{join,miterLimit})]:undefined;
+ const advanced=Boolean(p.strokeStyle?.dash?.length)||p.nodes.some(n=>n.in||n.out)||
+   ((p.closed||p.nodes.length>2)&&(p.strokeStyle?.join??'round')==='round')||
+   (!p.closed&&(p.strokeStyle?.cap??'round')==='round');
+ const result=advanced?expandAdvancedVectorStroke(p):{
+  nodes:p.closed?offsetVectorPolygon(p.nodes,r,{join,miterLimit}):outlinePolyline(p),
+  contours:p.closed?[offsetVectorPolygon(p.nodes,-r,{join,miterLimit})]:undefined,
+  fillRule:p.closed?'evenodd' as const:undefined,
+ };
+ const {nodes,contours,fillRule}=result;
  if([nodes,...(contours??[])].some(ring=>ring.length>48||ring.some(n=>n.x<0||n.x>1000||n.y<0||n.y>1000))) {
   throw new Error('The outline falls outside the editable artboard or exceeds the anchor limit.');
  }
  const opacity=p.strokeStyle?.opacity??1;
  const replacement:VectorPath={
-  ...p,closed:true,nodes,contours,fillRule:contours?'evenodd':undefined,
+  ...p,closed:true,nodes,contours,fillRule,
   fill:opacity===1?p.stroke:'none',stroke:'none',width:0,strokeStyle:undefined,
   ...(opacity===1?{}:{paintStack:[{kind:'fill',color:p.stroke,opacity}]}),
  };

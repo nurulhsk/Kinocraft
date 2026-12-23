@@ -81,7 +81,9 @@ const CHAPTER_RX = /^(?:chapter|part|section)\s+\d+|^(?:अध्याय|भ�
 const estimateNarrationSec = (caption: string) =>
   Math.max(2.5, caption.trim().split(/\s+/).filter(Boolean).length / 2.4);
 
-export function directPulseScript(captions: readonly string[]): PulseSegmentDecision[] {
+export function directPulseScript(captions: readonly string[], durations?: readonly number[]): PulseSegmentDecision[] {
+  if (durations && (durations.length !== captions.length || durations.some(d => !Number.isFinite(d) || d <= 0)))
+    throw Error('Invalid PulseCut scene durations.');
   const seenSubjects = new Map<string, number>();
   let previousMode: string | null = null;
   let previousSubjects: string[] = [];
@@ -148,12 +150,12 @@ export function directPulseScript(captions: readonly string[]): PulseSegmentDeci
     semanticTokens = assignSemanticTokens(subjects, semanticTokens);
     const contrast = chooseContrastDirection({
       template, mapStyle: choice.mapStyle, sceneIndex: index, caption, staging});
-    const durationSec = Number(estimateNarrationSec(caption).toFixed(2));
+    const durationSec = durations ? durations[index] : Number(estimateNarrationSec(caption).toFixed(2));
     const visualBeatsSec: number[] = [];
     for (let beat = 0; beat < durationSec; beat += 3.5) visualBeatsSec.push(Number(beat.toFixed(2)));
     const timing = {
-      startSec: Number(clockSec.toFixed(2)),
-      endSec: Number((clockSec + durationSec).toFixed(2)),
+      startSec: durations ? clockSec : Number(clockSec.toFixed(2)),
+      endSec: durations ? clockSec + durationSec : Number((clockSec + durationSec).toFixed(2)),
       durationSec, visualBeatsSec,
     };
     clockSec += durationSec;

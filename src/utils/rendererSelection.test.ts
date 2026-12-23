@@ -13,3 +13,16 @@ test('renderer: model wins, rules strict, vector default', () => {
   assert.equal(chooseRenderer('One figure 40 percent only.').kind, 'vector');
   assert.deepEqual(literalDataRows('alpha 40 percent, beta 64 percent').map(r => r.value), [40, 64]);
 });
+
+test('D3 uses compatible canonical magnitudes and keeps literal displayed units',()=>{
+  assert.deepEqual(literalDataRows('Sales grew from 10 million to 2 billion.'),[
+    {label:'before',value:10_000_000,displayValue:'10 million'},
+    {label:'after',value:2_000_000_000,displayValue:'2 billion'},
+  ]);
+  assert.deepEqual(literalDataRows('Revenue compared: alpha 10 million dollars, beta 2 billion dollars.').map(r=>r.value),[10_000_000,2_000_000_000]);
+  assert.deepEqual(literalDataRows('Sales grew from 10 to 20 million.').map(r=>r.value),[10_000_000,20_000_000]);
+  assert.deepEqual(literalDataRows('Chart comparison: alpha 10 dollars, beta 20 rupees.'),[]);
+  assert.deepEqual(literalDataRows('Chart comparison: alpha 10 percent, beta 20 dollars.'),[]);
+  assert.deepEqual(literalDataRows('Revenue decreased from -10 million to 2 million.'),[]);
+  assert.equal(chooseRenderer('Chart comparison: alpha 10 dollars, beta 20 rupees.').kind,'vector');
+});

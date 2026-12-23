@@ -1,3 +1,4 @@
+import {extractNativePointText} from './vectorPointTextModel';
 import {parseVectorSvgAbsoluteLength as svgLength} from './vectorSvgLengths';
 import {MAX_VECTOR_PATHS} from './vectorLimits';
 import {unpackNativeSvgGradients} from './vectorSvgNativeGradient';
@@ -337,6 +338,7 @@ function shape(tag:string,a:Attributes):Subpath[]{
 /** Parse a bounded SVG subset as data; original markup never enters the DOM or generated SVG. */
 export function importSvgToVectorGraphic(svg:string,title='Imported SVG'):VectorGraphic{
  if(typeof svg!=='string'||svg.length>250000)return fail('Choose an SVG smaller than 250 KB.');
+ const nativeText=extractNativePointText(svg);svg=nativeText.svg;
  let source=svg.replace(/^\uFEFF/,'').trim().replace(/^<\?xml\s+version\s*=\s*['"]1\.[01]['"](?:\s+encoding\s*=\s*['"]UTF-8['"])?\s*\?>/i,'').trim();
  source=source.replace(/<!--(?:[^-]|-(?!-))*-->/g,'').trim();
  if(/<\?|<!/.test(source))return fail('Declarations and executable markup are not accepted.');
@@ -580,8 +582,8 @@ export function importSvgToVectorGraphic(svg:string,title='Imported SVG'):Vector
   if(reversed)paintStack.reverse();
   return {...p,fill:'none',gradient:undefined,stroke:'none',width:0,strokeStyle:undefined,paintStack};
  });
- if(!editable.some(visibleVectorPaint))return fail('There is no visible geometry to import.');
+ if(!editable.some(visibleVectorPaint)&&!nativeText.texts.length)return fail('There is no visible geometry to import.');
  const clips=resolveSvgClips(editable,paths.map(p=>p.clipId),clipDefinitions,paths.map(p=>p.elementId));
  if(paths.some((p,i)=>p.appearance?.opacity===0&&!clips?.some(c=>c.source===i)))return fail('An explicitly hidden SVG mask must be linked to editable artwork.');
- return validateVectorGraphic({title:embeddedTitle??title,description,paths:editable,clips,groups:decodeNativeSvgGroups(nativeGroups,editable)});
+ return validateVectorGraphic({title:embeddedTitle??title,description,paths:editable,clips,groups:decodeNativeSvgGroups(nativeGroups,editable),texts:nativeText.texts});
 }

@@ -358,7 +358,7 @@ export default function App() {
     const voiceUrl = startOffset < (activeProject.voiceover?.durationSec ?? 0) ? activeProject.voiceover?.audioUrl : undefined;
     const sync = new UnifiedSync(startOffset, performance.now(), Boolean(voiceUrl));
     if (voiceUrl) {
-      voiceoverPlayer.play(voiceUrl, startOffset, masterGains(activeProject,startOffset).voice, activeProject.audioMuted, true)
+      voiceoverPlayer.play(voiceUrl, startOffset, masterGains(activeProject,startOffset).voice, activeProject.audioMuted, true,activeProject)
         .then(() => { if (live) voicePending = false; }, error => { if (live) { voicePending = false; voiceFailed = true; showToast(`Voiceover playback failed: ${String(error)}`); } });
     }
 
@@ -372,7 +372,7 @@ export default function App() {
     setLiveMusicGain(initMusicReaction.targetGain);
 
     const startMusic = (time: number) => { if (activeBackgroundMusic.enabled && !activeProject.audioMuted && (!activeProject.audioMaster?.enabled || (activeProject.audioMaster.music>0 && activeProject.audioMaster.headroom>0))) {
-      const reaction = masterMusic(activeProject,computeVoxScoreReactionAtTime({config:activeBackgroundMusic,envelope:playbackLatest.current.envelope,timeSec:time,totalDurationSec:totalDuration}));
+      const reaction = masterMusic({...activeProject,scenes:playbackLatest.current.scenes},computeVoxScoreReactionAtTime({config:activeBackgroundMusic,envelope:playbackLatest.current.envelope,timeSec:time,totalDurationSec:totalDuration}));
       if (activeBackgroundMusic.source === 'custom' && activeBackgroundMusic.customAudioUrl) {
         voxScoreEngine.startCustomAudio(activeBackgroundMusic.customAudioUrl, time, reaction);
       } else if (activeAudioTrack) {
@@ -399,6 +399,8 @@ export default function App() {
         rafRef.current = requestAnimationFrame(tick); return;
       }
       simTime = sample.time;
+      const liveProject={...activeProject,scenes:playbackLatest.current.scenes};
+      voiceoverPlayer.updateMix(liveProject,simTime);
       if (!audioStarted) { audioStarted = true; startMusic(simTime); }
 
       if (simTime >= totalDuration) {
@@ -413,7 +415,7 @@ export default function App() {
       }
 
       // Live frame-accurate VoxScore™ Voice-Reactive Music DSP update
-      const liveReaction = masterMusic(activeProject,computeVoxScoreReactionAtTime({
+      const liveReaction = masterMusic(liveProject,computeVoxScoreReactionAtTime({
         config: activeBackgroundMusic,
         envelope: playbackLatest.current.envelope,
         timeSec: simTime,
@@ -427,7 +429,7 @@ export default function App() {
       // Trigger frame-accurate per-layer KinetiFoley spatial sound cues
       const liveSlice = playbackLatest.current.timelineIndex.at(simTime);
       if (!activeProject.audioMuted) {
-        for (const cue of playbackLatest.current.recentFoley(previousFoleyTime, simTime)) playbackFoley.triggerCue(cue, masterGains(activeProject,cue.cueTimeSec).foley);
+        for (const cue of playbackLatest.current.recentFoley(previousFoleyTime, simTime)) playbackFoley.triggerCue(cue, masterGains(liveProject,cue.cueTimeSec).foley);
       }
       previousFoleyTime = Math.max(previousFoleyTime, simTime);
 
@@ -1513,6 +1515,7 @@ export default function App() {
       <PulseCutModal
         isOpen={isPulseCutOpen}
         existingVoiceover={activeProject.voiceover}
+        manualAudioMaster={activeProject.audioMaster?.enabled===true}
         customLibraryAssets={customAssets}
         onVaultAssetSaved={a=>setCustomAssets(old=>[a,...old.filter(x=>x.id!==a.id)])}
         onClose={() => setIsPulseCutOpen(false)}
