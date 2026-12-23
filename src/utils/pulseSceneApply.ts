@@ -1238,6 +1238,7 @@ export function applyPulseEngineDecisions(
   // Preserve all user-authored text and explicitly designed titles.
   if(options.generatedInput)out.forEach((scene,i)=>{
     if(visualRequirements[i]?.kind!=='visual')return;
+    if(plan.decisions[i]?.mode==='typography')return; // typography-primary: kinetic headline is the design
     const original=options.originalScenes?.[i];
     for(const e of scene.elements)if(!e.hidden&&!e.locked&&
       e.label==='PulseCut kinetic headline'&&e.text===scene.caption&&

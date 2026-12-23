@@ -56,7 +56,7 @@ export function hasMeaningfulPulseVisual(scene:Scene,ratio?:AspectRatio):boolean
   if(/\/ abstract-/i.test(e.label))return false; // random abstract motif is not narrative proof
   if(/\/ composed-/i.test(e.label)&&!/\/ (?:Hero|Subject|Sentence details)\b/i.test(e.label))return false;
 
-  if(/\/ (?:Hero|Subject|Sentence details|Composed|Setting background|Environment detail)\b/i.test(e.label))
+  if(/\/ (?:Hero|Subject|World focus|Sentence details|Composed|Setting background|Environment detail)\b/i.test(e.label))
    return p.length>=2&&!p.every(path=>/^(?:Composed setting landmark|Composed setting opening|Composed setting disc|Place light field|Background)$/i.test(path.name));
   return false;
  });
@@ -74,7 +74,8 @@ export function assertPulseVisualIntent(scenes:readonly Scene[],requirements:rea
  if(byId.size!==scenes.length||requirements.length!==scenes.length)throw Error('PulseCut visual intent does not match generated scenes.');
  for(const [i,scene] of scenes.entries()){
   const requirement=byId.get(scene.id);
-  if(!requirement||!(hasMeaningfulPulseVisual(scene,requirement.aspectRatio)||requirement.kind==='designed-typography'&&hasDesignedPulseTypography(scene,requirement.aspectRatio)))
+  const designed=hasDesignedPulseTypography(scene,requirement?.aspectRatio)&&scene.elements.some(e=>!e.hidden&&/^Type Motion \/ (?:headline|badge text)\b/.test(e.label));
+  if(!requirement||!(hasMeaningfulPulseVisual(scene,requirement.aspectRatio)||designed))
    throw Error(`Scene ${i+1} needs visual review: no supported non-caption artwork was generated. Existing timeline was not changed.`);
  }
 }
