@@ -1186,7 +1186,7 @@ function buildDiagramMotif(b: Builder, caption: string,
     // Trend over time: axes, soft area under the line, points that
     // climb (or fall, when the sentence says fall) — a different
     // structure from bars, same magnitude meaning.
-    const falling = /\b(fall|falls|falling|fell|drop|drops|declin\w*|shrink\w*)\b/i.test(caption);
+    const falling = /\b(fall|falls|falling|fell|drop|drops|declin\w*|shrink\w*)\b/i.test(caption) && !/\b(grow|grows|growth|rise|rises|rising|increase\w*)\b/i.test(caption);
     const vals = falling ? [0.9, 0.78, 0.82, 0.55, 0.38, 0.2] : [0.15, 0.3, 0.26, 0.52, 0.68, 0.92];
     const pts: [number, number][] = vals.map((v, i) => [
       box.x + (box.w * i) / (vals.length - 1), box.y + box.h * (1 - v)]);
@@ -1198,7 +1198,7 @@ function buildDiagramMotif(b: Builder, caption: string,
   } else if (choice.kind === 'comparison-pair') {
     // Before/after pair: two states side by side, heights carry the
     // change; an arrow between them, no bars row.
-    const falling = /\b(fall|falls|falling|fell|drop|drops|declin\w*|shrink\w*)\b/i.test(caption);
+    const falling = /\b(fall|falls|falling|fell|drop|drops|declin\w*|shrink\w*)\b/i.test(caption) && !/\b(grow|grows|growth|rise|rises|rising|increase\w*)\b/i.test(caption);
     const hA = box.h * (falling ? 0.92 : 0.42); const hB = box.h * (falling ? 0.42 : 0.92);
     const wA = box.w * 0.3;
     paths.push(b.rectPath('Before state', box.x + box.w * 0.06, box.y + box.h - hA, wA, hA, 2, theme.accent2, 0.55));
