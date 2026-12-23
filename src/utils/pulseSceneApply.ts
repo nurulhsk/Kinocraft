@@ -1,7 +1,7 @@
 import {canonicalTerms} from './pulseAssetNames';
 import {VECTOR_FORGE_ENABLED} from './vectorForgeSwitch';
 import {hasMeaningfulPulseVisual,hasDesignedPulseTypography,type PulseVisualRequirement} from './pulseVisualIntent';
-import {typographicElements,analyzeTypographicScript,typographicTemplateFor} from './typographicStyle';
+import {typographicElements,analyzeTypographicScript,typographicTemplateFor,isJourneyScript} from './typographicStyle';
 import type {VectorReviewOwner} from './vectorLocalFeedback';
 import {approvedStructuredRoutes} from './pulseApprovedRoute';
 import type { AspectRatio, CanvasElement, EntranceAnimation, LibraryAsset, MotionEasing, Scene } from '../types/studio';
@@ -938,7 +938,7 @@ export function applyPulseEngineDecisions(
         return e.label===`AssetVault · ${a.name}`&&a.elementTemplate.type==='vector-icon'&&
           a.elementTemplate.lucideIconName===e.lucideIconName&&terms.length>0&&terms.every(t=>captionTerms.has(t));
       }));
-    const design=typographicElements(title,i,scene.id+'-pulse-designed-title',maxZ(scene)+1,aspectRatio??'16:9',{captions:structuredTech?allCaptions:[title],index:structuredTech?i:0,duration:scene.duration});
+    const design=typographicElements(title,i,scene.id+'-pulse-designed-title',maxZ(scene)+1,aspectRatio??'16:9',{captions:allCaptions.length?allCaptions:[title],index:i,duration:scene.duration} /* whole-script context always: continuous world, palette, gauge (owner 2026-12-23) */);
     if(structuredTech&&!['chart-bars','split-comparison','pricing-cards','gauge','not-equal'].includes(design.template))return false;
     // Do not add an arbitrary built-in icon to an intentional title.
     const elements=design.elements.filter(e=>e.type!=='vector-icon');
@@ -1047,7 +1047,7 @@ export function applyPulseEngineDecisions(
     // never attached). The generated illustration it replaces is
     // hidden, not deleted; a user's own full-bleed visual or a
     // background image always wins and the renderer is skipped.
-    const renderer = options.generatedInput?rendererFor(segmentIndex):chooseRenderer(captions?.[segmentIndex] ?? scene.caption, effectiveDirection?.[segmentIndex]);
+    const renderer = isJourneyScript(allCaptions) ? {kind:'typographic' as const, reason:'continuous world carries journey; D3 gauge inside'} : options.generatedInput?rendererFor(segmentIndex):chooseRenderer(captions?.[segmentIndex] ?? scene.caption, effectiveDirection?.[segmentIndex]);
     if ((renderer.kind === 'three3d' || renderer.kind === 'd3-data')
       && !scene.elements.some(e => !e.hidden && /^(Three\.js 3D|D3 data) \//.test(e.label))
       && !(renderer.kind === 'd3-data' && scene.elements.some(e => !e.hidden && e.dataMotion))

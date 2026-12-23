@@ -34,7 +34,7 @@ import { selectDiagram, selectDiagramRotated, priorDiagramKinds, scaleLadderStep
 export type TypographicTemplate =
   | 'headline' | 'number-badge' | 'split-comparison' | 'list-build'
   | 'chart-bars' | 'pricing-cards' | 'gauge' | 'icon-grid'
-  | 'not-equal' | 'cta-comment';
+  | 'not-equal' | 'cta-comment' | 'journey';
 
 export interface TypographicScriptAnalysis {
   enabled: boolean;
@@ -545,7 +545,7 @@ export function typographicTemplateFor(
     return 'split-comparison';
   }
   if (chartSignal && stats.length) return 'chart-bars';
-  const colonList = /:\s*[^.!?]*,/.test(caption);
+  const colonList = /:\s*[^.!?]*,/.test(caption.replace(/(\d),(\d)/g,'$1$2'));
   if (!colonList && (has(/^\s*(?:#\d+|step \d+|\d+[.)]|first|second|third|fourth|fifth)\b/)
     || has(/\b\d+\s+(?:reasons|ways|features|tips|things|steps|tools|apps|benefits)\b/)
     || (stats.length === 1 && caption.split(' ').length <= 6))) {
@@ -557,7 +557,7 @@ export function typographicTemplateFor(
     return 'icon-grid';
   }
   if (colonList || has(/\b(includes?|features?|comes with|plus|also|adds|added|brings)\b/)
-    || (caption.match(/,/g) ?? []).length >= 2) {
+    || (caption.replace(/(\d),(\d)/g,'$1$2').match(/,/g) ?? []).length >= 2) {
     return 'list-build';
   }
   return 'headline';
@@ -1993,6 +1993,185 @@ function buildCta(b: Builder, caption: string) {
   }
 }
 
+
+// ---------------------------------------------------------------------
+// Continuous-world journey (owner 2026-12-23, VectorForge OFF):
+// a script that travels through ascending measures (depth, height,
+// distance, time) is ONE persistent world, not rotating templates.
+// Same palette family darkening with the measure, same D3 gauge on
+// every scene with the marker moving, numbers kept intact, one clean
+// subject shape per sentence. No list-splitting a sentence, no pink
+// ground for the deep ocean, no empty frame.
+// ---------------------------------------------------------------------
+export interface JourneyMeasure { value: number; raw: string; unit: string; scene: number }
+export function journeyMeasures(captions: readonly string[]): JourneyMeasure[] {
+  const out: JourneyMeasure[] = [];
+  captions.forEach((caption, scene) => {
+    for (const m of caption.matchAll(/\b(\d[\d,]*)\s*(meters?|metres?|km|feet|ft|miles?)\b/gi)) {
+      const value = Number(m[1].replace(/,/g, ''));
+      if (value > 0) out.push({ value, raw: m[1], unit: m[2].toUpperCase(), scene });
+    }
+  });
+  return out;
+}
+export function isJourneyScript(captions: readonly string[]): boolean {
+  const ms = journeyMeasures(captions);
+  const depths = ms.filter(m => /METER|METRE/.test(m.unit));
+  const ascending = depths.filter((m, i) => i === 0 || m.value > depths[i - 1].value).length;
+  const world = /\b(ocean|sea|underwater|depth|deep|trench|abyss|descent|dive|mountain|summit|space|orbit)\b/i
+    .test(captions.join(' '));
+  return world && depths.length >= 3 && ascending >= 3;
+}
+const lerpColor = (a: string, b: string, t: number) => {
+  const pa = [1, 3, 5].map(i => parseInt(a.slice(i, i + 2), 16));
+  const pb = [1, 3, 5].map(i => parseInt(b.slice(i, i + 2), 16));
+  return '#' + pa.map((v, i) => Math.round(v + (pb[i] - v) * t).toString(16).padStart(2, '0')).join('');
+};
+function buildJourney(b: Builder, caption: string) {
+  const { margin, portrait } = b;
+  const captions = b.opts.captions;
+  const index = b.opts.sceneIndex;
+  const measures = journeyMeasures(captions).filter(m => /METER|METRE/.test(m.unit));
+  const maxDepth = Math.max(...measures.map(m => m.value), 1);
+  const mine = measures.find(m => m.scene === index);
+  const depth = mine?.value ?? (index === 0 ? 0 : maxDepth);
+  const t = Math.log10(depth + 10) / Math.log10(maxDepth + 10); // 0 surface -> 1 deepest
+  const bgTop = lerpColor('#1d6f8e', '#020b18', t);
+  const bgBot = lerpColor('#0b3d5c', '#00040a', t);
+  // Layered water ground (scene-template), darker every scene.
+  b.graphic('Scene Template / continuous world ground', [
+    b.rectPath('World top', -2, -2, 104, 55, 0, bgTop),
+    b.rectPath('World bottom', -2, 50, 104, 52, 0, bgBot),
+    b.rectPath('World mid', -2, 38, 104, 26, 0, lerpColor(bgTop, bgBot, 0.55), 0.55),
+  ], { delay: 0 });
+  // Surface light rays, dying with depth.
+  if (t < 0.92) {
+    const rayOp = Math.max(0, 0.34 * (1 - t * 1.25));
+    if (rayOp > 0.02) b.graphic('ChromaCraft / surface light rays', [18, 38, 58].map((x, i) =>
+      b.polyPath(`Ray ${i}`, [[x, -2], [x + 7, -2], [x + 20, 72], [x + 8, 72]], '#bfe9ff', rayOp)),
+      { delay: 0.1, animation: 'fade', animDuration: 0.9 });
+  }
+  // Marine snow particles, deterministic, drifting layer.
+  const snow = Array.from({ length: 26 }, (_, i) => {
+    const x = ((i * 37 + index * 11) % 88) + 3;
+    const y = ((i * 53 + index * 7) % 82) + 4;
+    return b.circlePath(`Snow ${i}`, x, y, 0.28 + (i % 3) * 0.14, '#cfeeff', 0.16 + (i % 4) * 0.07);
+  });
+  b.graphic('MotionForge / drifting particles', snow,
+    { delay: 0.2, animation: 'fade', animDuration: 1, loopAnimation: 'float', loopSpeed: 0.35 } as Partial<CanvasElement>);
+  // Subject shape: one clean flat silhouette, keyword from caption.
+  const c = caption.toLowerCase();
+  const vx0 = portrait ? 26 : 57, vy0 = portrait ? 44 : 24, vw0 = portrait ? 48 : 31, vh0 = portrait ? 26 : 52;
+  const X = (f: number) => vx0 + f * vw0, Y = (f: number) => vy0 + f * vh0;
+  let subject: VectorPath[] = [];
+  let subjectLabel = 'Scene Template / subject silhouette';
+  if (/everest|mountain|peak/.test(c)) {
+    subjectLabel = 'Scene Template / mountain under waterline';
+    subject = [
+      b.polyPath('Peak', [[X(0.05), Y(0.95)], [X(0.5), Y(0.18)], [X(0.95), Y(0.95)]], '#7fb6c9'),
+      b.polyPath('Peak shade', [[X(0.5), Y(0.18)], [X(0.95), Y(0.95)], [X(0.5), Y(0.95)]], '#4a8296'),
+      b.polyPath('Snow cap', [[X(0.38), Y(0.38)], [X(0.5), Y(0.18)], [X(0.62), Y(0.38)], [X(0.54), Y(0.34)], [X(0.46), Y(0.4)]], '#ffffff'),
+      b.rectPath('Waterline', X(-0.08), Y(0.1), vw0 * 1.16, 0.7, 0, '#9fe3ff', 0.9),
+    ];
+  } else if (/red light|spectrum|colour|color/.test(c)) {
+    subjectLabel = 'Evidence / spectrum losing red';
+    const cols = ['#ef4444', '#f97316', '#facc15', '#22c55e', '#38bdf8', '#6366f1'];
+    subject = cols.map((col, i) => b.rectPath(`Spectrum ${i}`, X(0.08 + i * 0.145), Y(0.25), vw0 * 0.11, vh0 * 0.5, 1, col, i === 0 ? 0.3 : 0.95));
+    subject.push(b.linePath('Red gone cross', [[X(0.07), Y(0.27)], [X(0.2), Y(0.73)]], '#ffffff', 6, 0.95));
+    subject.push(b.linePath('Red gone cross 2', [[X(0.2), Y(0.27)], [X(0.07), Y(0.73)]], '#ffffff', 6, 0.95));
+  } else if (/sunlight|own light|glow|biolumines/.test(c)) {
+    subjectLabel = 'Scene Template / living lights in dark';
+    subject = Array.from({ length: 14 }, (_, i) => {
+      const x = X(0.12 + ((i * 29) % 76) / 100), y = Y(0.18 + ((i * 41) % 64) / 100);
+      return b.circlePath(`Glow ${i}`, x, y, 0.7 + (i % 3) * 0.55, i % 3 ? '#7df9ff' : '#ffe27a', 0.55 + (i % 4) * 0.12);
+    });
+  } else if (/titanic|ship|wreck/.test(c)) {
+    subjectLabel = 'Scene Template / ship silhouette';
+    subject = [
+      b.polyPath('Hull', [[X(0.02), Y(0.62)], [X(0.98), Y(0.62)], [X(0.86), Y(0.82)], [X(0.16), Y(0.82)]], '#16283a'),
+      b.rectPath('Deck', X(0.14), Y(0.5), vw0 * 0.68, vh0 * 0.12, 0.6, '#22384f'),
+      ...[0.28, 0.48, 0.68].map((f, i) => b.rectPath(`Funnel ${i}`, X(f), Y(0.3), vw0 * 0.09, vh0 * 0.22, 0.5, '#16283a')),
+      ...Array.from({ length: 7 }, (_, i) => b.circlePath(`Porthole ${i}`, X(0.18 + i * 0.1), Y(0.7), 0.55, '#ffd98a', 0.9)),
+      b.polyPath('Seabed', [[X(-0.05), Y(0.92)], [X(0.35), Y(0.84)], [X(0.7), Y(0.9)], [X(1.05), Y(0.86)], [X(1.05), Y(1.02)], [X(-0.05), Y(1.02)]], '#0a1a28'),
+    ];
+  } else if (/fish|snailfish|creature|animal/.test(c)) {
+    subjectLabel = 'Scene Template / deep fish silhouette';
+    subject = [
+      b.polyPath('Fish body', [[X(0.08), Y(0.5)], [X(0.34), Y(0.3)], [X(0.66), Y(0.34)], [X(0.92), Y(0.16)], [X(0.86), Y(0.5)], [X(0.92), Y(0.84)], [X(0.66), Y(0.66)], [X(0.34), Y(0.7)]], '#d9c7d8'),
+      b.circlePath('Fish eye', X(0.24), Y(0.46), 0.8, '#101828'),
+      b.circlePath('Fish glow', X(0.14), Y(0.62), 1.1, '#7df9ff', 0.8),
+    ];
+  } else if (/mars|planet/.test(c)) {
+    subjectLabel = 'Scene Template / planet with map grid';
+    subject = [
+      b.circlePath('Planet', X(0.5), Y(0.5), portrait ? 13 : 10.5, '#c65a35'),
+      b.circlePath('Planet shade', X(0.6), Y(0.54), portrait ? 11 : 9, '#9c3f24', 0.65),
+      b.arcPath('Orbit ring', X(0.5), Y(0.5), portrait ? 17 : 14, 0, 360, '#9fe3ff', 4, 0.75),
+      b.linePath('Map line', [[X(0.28), Y(0.38)], [X(0.5), Y(0.5)], [X(0.74), Y(0.4)]], '#ffd9b0', 3, 0.8),
+    ];
+  } else if (/trench|challenger|deepest|abyss|bottom/.test(c)) {
+    subjectLabel = 'Scene Template / trench walls';
+    subject = [
+      b.polyPath('Trench left', [[X(-0.05), Y(0.05)], [X(0.42), Y(0.92)], [X(-0.05), Y(1.02)]], '#12344d'),
+      b.polyPath('Trench right', [[X(1.05), Y(0.05)], [X(0.58), Y(0.92)], [X(1.05), Y(1.02)]], '#0d2a40'),
+      b.circlePath('Deep glow', X(0.5), Y(0.88), 1.3, '#7df9ff', 0.9),
+    ];
+  } else {
+    subject = [b.circlePath('Subject disc', X(0.5), Y(0.5), 10, '#2e7ea6', 0.9),
+      b.arcPath('Subject ring', X(0.5), Y(0.5), 13, 0, 360, '#9fe3ff', 4, 0.7)];
+  }
+  b.graphic(subjectLabel, subject,
+    { delay: 0.45, animation: 'fade', animDuration: 0.8, loopAnimation: 'float', loopSpeed: 0.4 } as Partial<CanvasElement>);
+  // D3 depth gauge: same rail every scene, marker travels down.
+  const gx = portrait ? 90 : 92, gTop = 14, gBot = 78;
+  const gy = (v: number) => gTop + (Math.log10(v + 10) / Math.log10(maxDepth + 10)) * (gBot - gTop);
+  const gauge: VectorPath[] = [
+    b.linePath('Gauge rail', [[gx, gTop], [gx, gBot]], '#9fe3ff', 4, 0.55),
+    ...measures.map((m, i) => b.linePath(`Gauge tick ${i}`,
+      [[gx - (m.scene === index ? 2.6 : 1.6), gy(m.value)], [gx + 1.6, gy(m.value)]],
+      m.scene === index ? '#ffd166' : '#9fe3ff', m.scene === index ? 7 : 4, m.scene === index ? 1 : 0.6)),
+    b.circlePath('Gauge marker', gx, gy(depth), 1.35, '#ffd166'),
+  ];
+  b.graphic('D3 data / depth gauge rail', gauge, { delay: 0.25, animation: 'fade', animDuration: 0.7 });
+  let lastLabelY = -99;
+  measures.filter((m,i)=>i===0||i===measures.length-1||m.scene===index).forEach((m, i) => {
+    const label = m.raw;
+    const w = b.textWidthPct(label, 30);
+    const labelY = Math.max(gy(m.value) - 2.2, lastLabelY + 4.6);
+    lastLabelY = labelY;
+    b.text('D3 data / depth gauge label', 'body', label, gx - 3.4 - w, labelY, w + 3, 5, 30,
+      m.scene === index ? '#ffd166' : '#bfe3f5',
+      { delay: 0.3 + i * 0.05, animation: 'fade', easing: 'ease-out', animDuration: 0.5 });
+  });
+  // Type: intact number, meaningful phrase, remainder. Never a list.
+  const phraseMap: [RegExp, string][] = [
+    [/everest/i, 'EVEREST, UNDERWATER'], [/red light/i, 'RED LIGHT GONE'],
+    [/sunlight/i, 'SUNLIGHT GONE FOREVER'], [/titanic/i, 'THE TITANIC'],
+    [/snailfish|deepest fish/i, 'THE DEEPEST FISH'], [/challenger/i, 'CHALLENGER DEEP'],
+    [/mars/i, 'BETTER MAPS OF MARS'],
+  ];
+  const phrase = phraseMap.find(([re]) => re.test(caption))?.[1]
+    ?? headlinePhrase(caption.replace(/^\s*(?:almost\s+)?at\s+[\d,]+\s*(?:meters?|metres?)\s*,?\s*/i, '')).toUpperCase();
+  const textW = portrait ? 80 : 50;
+  if (mine) {
+    b.headline('Type Motion / headline', `${mine.raw}`, margin, portrait ? 6 : 12, textW, 20, portrait ? 120 : 150, '#ffffff', 0.35);
+    b.text('Evidence / depth unit', 'heading', 'METERS DOWN', margin, portrait ? 19 : 34, textW, 8, 54, '#ffd166',
+      { delay: 0.55, animation: 'slide-up', easing: 'ease-out', animDuration: 0.6 });
+  } else if (/mars/i.test(caption)) {
+    b.headline('Type Motion / headline', 'MARS', margin, portrait ? 6 : 12, textW, 20, portrait ? 120 : 150, '#ffffff', 0.35);
+    b.text('Evidence / depth unit', 'heading', 'MAPPED BETTER', margin, portrait ? 19 : 34, textW, 8, 54, '#ffd166',
+      { delay: 0.55, animation: 'slide-up', easing: 'ease-out', animDuration: 0.6 });
+  } else {
+    const km = caption.match(/\b(\d+(?:\.\d+)?)\s*km\b/i);
+    b.headline('Type Motion / headline', km ? `${km[1]} KM` : phrase, margin, portrait ? 6 : 12, textW, 20, portrait ? 110 : 140, '#ffffff', 0.35);
+    b.text('Evidence / depth unit', 'heading', km ? 'STILL UNDERWATER' : '', margin, portrait ? 19 : 34, textW, 8, 50, '#ffd166',
+      { delay: 0.55, animation: 'slide-up', easing: 'ease-out', animDuration: 0.6 });
+  }
+  const phraseY = portrait ? 27 : 46;
+  b.headline('Type Motion / subject phrase', phrase, margin, phraseY, textW, 18,
+    b.fitHeadlineSize(phrase, textW, 18, portrait ? 76 : 88), '#eaf7ff', 0.75);
+}
+
 // ---------------------------------------------------------------------
 // Main entry
 // ---------------------------------------------------------------------
@@ -2013,16 +2192,18 @@ export function typographicElements(
   const index = ctx.index ?? sceneIndex;
   const duration = Math.max(1, ctx.duration ?? 3);
   const analysis = analyzeTypographicScript(captions);
-  const theme = themeForCaption(caption, themeForScript(captions.join(' '), analysis.subject));
-  const template = typographicTemplateFor(caption, index, captions);
+  const journey = isJourneyScript(captions);
+  const theme = journey ? { accent: '#38bdf8', accent2: '#ffd166', bgLight: '#0b3d5c', bgDark: '#020b18', ink: '#ffffff', muted: '#bfe3f5' } : themeForCaption(caption, themeForScript(captions.join(' '), analysis.subject));
+  const template: TypographicTemplate = journey ? 'journey' : typographicTemplateFor(caption, index, captions);
   const pattern = PATTERNS[((sceneIndex % 3) + 3) % 3];
-  const variant = ((sceneIndex + 1) % 3 + 3) % 3;
+  const variant = journey ? 1 : ((sceneIndex + 1) % 3 + 3) % 3;
   const b = createBuilder({
     caption, captions, sceneIndex, idPrefix, baseZIndex, aspectRatio,
     duration, theme, subject: analysis.subject, pattern, variant, template,
   });
-  b.ground();
+  if (template !== 'journey') b.ground();
   switch (template) {
+    case 'journey': buildJourney(b, caption); break;
     case 'headline': buildHeadline(b, caption); break;
     case 'number-badge': buildNumberBadge(b, caption); break;
     case 'list-build': buildList(b, caption); break;
