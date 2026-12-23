@@ -1726,7 +1726,7 @@ function composeStagedScene(prompt:string):VectorDrawingDirection|null{
     const mains=['#93b8ba','#6d97a3','#587d8c'],shades=['#74a3a8','#4a6d84','#3d6274'];
     return flat(/shade|seam/i.test(path.name)?shades[tone]!:mains[tone]!);
    }
-   if(entry.subject==='bridge'&&/navy|dark/i.test(prompt))
+   if(entry.subject==='bridge')
     return /railing/i.test(path.name)?flat('#d8e2e2'):flat('#22344d');
    if(entry.subject==='house'){
     if(/roof/i.test(path.name)&&/crimson|red/i.test(prompt))return flat(/shade|tiles/i.test(path.name)?'#8e2434':'#b03040');
@@ -1768,7 +1768,7 @@ function composeStagedScene(prompt:string):VectorDrawingDirection|null{
     ...d.cumulus('Staged sky / Cumulus horizon right',0.64,0.54,0.55,fill,'#f7f0dc',shade),
    ]:[]),
   ];
-  add(clouds,'stage-cloud','cloud (sky)');
+  add(clouds.filter(path=>!/ivory rim$|rim crescent/.test(path.name)),'stage-cloud','cloud (sky)');
  }
  // Far: overlapping ranges when plural/silhouettes/depth, else one.
  ordered.filter(e=>e.depth==='far').forEach((e,i)=>{
@@ -1801,7 +1801,7 @@ function composeStagedScene(prompt:string):VectorDrawingDirection|null{
  // Pine forest behind the mid subjects.
  if(/pine|evergreen/i.test(prompt)){
   const forest:VectorPath[]=[];
-  [[0.035,0.72,0.4],[0.095,0.74,0.33],[0.82,0.72,0.44],[0.89,0.72,0.52],[0.96,0.73,0.44]].forEach(([x,y,h],i)=>
+  [[0.035,0.72,0.4],[0.095,0.74,0.33],[0.84,0.70,0.34],[0.90,0.70,0.40],[0.96,0.71,0.34]].forEach(([x,y,h],i)=>
    forest.push(...d.pine('Staged mid / Pine forest '+(i+1),x!,y!,h!,'#22344d','#33506e')));
   add(forest,'stage-forest','pine forest (mid)');
  }
@@ -1809,7 +1809,10 @@ function composeStagedScene(prompt:string):VectorDrawingDirection|null{
  ordered.filter(e=>e.depth==='mid'&&e.subject==='bridge').forEach((e,i)=>placeSubject(e,e.slot,'stage-bridge-'+i,'Staged mid: '));
  ordered.filter(e=>e.depth==='mid'&&e.subject!=='bridge'&&!(e.subject==='tree'&&/pine|evergreen/i.test(prompt))).forEach((e,i)=>{
   if((e.subject==='house'||e.subject==='hut')&&/cottages|houses|cluster|village|homes/i.test(prompt)){
-   const s=e.slot,w=s.right-s.left,h=s.bottom-s.top;
+   const grounded=has('river')||has('wave');
+   if(grounded)add([d.blob('Staged mid / House bank mound',[[0.52,0.74],[0.6,0.66],[0.72,0.625],[0.86,0.63],[0.97,0.66],[1,0.72],[0.94,0.78],[0.7,0.79],[0.56,0.78]],'#3d5468'),
+    d.blob('Staged mid / House bank facet',[[0.62,0.72],[0.74,0.66],[0.88,0.67],[0.92,0.73],[0.8,0.77],[0.66,0.76]],'#4c677a')],'stage-house-bank','house bank (mid)');
+   const s=grounded?{left:540,top:420,right:960,bottom:705}:e.slot,w=s.right-s.left,h=s.bottom-s.top;
    const at=(fx:number,fy:number,fw:number,fh:number):Slot=>({left:s.left+fx*w,top:s.top+fy*h,right:s.left+(fx+fw)*w,bottom:s.top+(fy+fh)*h});
    placeSubject(e,at(0.46,0.0,0.54,0.72),'stage-house-back','Staged mid: House cluster back ');
    placeSubject(e,at(0.20,0.18,0.55,0.82),'stage-house-mid','Staged mid: House cluster mid ');
@@ -1849,11 +1852,12 @@ function composeStagedScene(prompt:string):VectorDrawingDirection|null{
  }
  if(/reflection|reflect/i.test(prompt)){
   fore.push(...d.reflection('Staged foreground / Sun reflection',0.24,0.79,0.14,'#f6e7c8',7,5));
-  fore.push(d.taper('Staged foreground / Pillar reflection',[[0.485,0.69],[0.487,0.8],[0.485,0.92]],[0.004,0.006,0.003],'#22344d'));
+  // pillar reflection removed: single vertical line read illogical
+  if(false)fore.push(d.taper('Staged foreground / Pillar reflection',[[0.485,0.69],[0.487,0.8],[0.485,0.92]],[0.004,0.006,0.003],'#22344d'));
  }
  if(/pine|evergreen/i.test(prompt)){
-  fore.push(...d.pine('Staged foreground / Pine left framing',-0.015,0.88,0.56,'#1b2c44','#2c4a66'));
-  fore.push(...d.pine('Staged foreground / Pine right framing',1.03,0.72,0.6,'#1b2c44','#2c4a66'));
+  fore.push(...d.pine('Staged foreground / Pine left framing',-0.03,0.92,0.42,'#1b2c44','#2c4a66'));
+  fore.push(...d.pine('Staged foreground / Pine right framing',1.04,0.80,0.44,'#1b2c44','#2c4a66'));
  }
  if(fore.length)add(fore,'stage-detail','Staged foreground detail');
  if(commands.length>MAX_VECTOR_PATHS)throw Error(`This staged scene exceeds the current ${MAX_VECTOR_PATHS} editable path limit; no detail was discarded.`);

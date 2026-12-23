@@ -2,6 +2,7 @@ import type { VectorPath } from './vectorForge';
 import {
   pathfinderPanelOperation, shapeNodes, type PathfinderPanelOp,
 } from './vectorPathfinderStudio';
+import { repeatGrid, repeatMirror, repeatRadial } from './vectorIllustratorControls';
 import { alignPaths, blendPaths, distributePaths, liveCorners, meshGradient, offsetPath, scatterBrush, shapeBuilderFacets, VectorHistory, warpPath } from './vectorIllustratorTools';
 
 /**
@@ -158,6 +159,12 @@ export const VECTOR_COMMANDS: VectorCommand[] = [
     } },
   { id: 'appearance-add-fill', label: 'Add Appearance Fill', group: 'appearance',
     apply: paths => paths.map(p => appearanceAddFill(p, '#ffffff', 0.18)) },
+  { id: 'repeat-grid', label: 'Repeat Grid', group: 'appearance',
+    apply: paths => paths.length ? [...paths, ...repeatGrid(paths[paths.length-1]!.nodes,3,2,90,90).map((nodes,i)=>({...paths[paths.length-1]!,name:`Repeat grid ${i+1}`,nodes}))] : paths },
+  { id: 'repeat-radial', label: 'Repeat Radial', group: 'appearance',
+    apply: paths => paths.length ? [...paths, ...repeatRadial(paths[paths.length-1]!.nodes,8,[500,500]).map((nodes,i)=>({...paths[paths.length-1]!,name:`Repeat radial ${i+1}`,nodes}))] : paths },
+  { id: 'repeat-mirror', label: 'Repeat Mirror', group: 'appearance',
+    apply: paths => paths.length ? [...paths,{...paths[paths.length-1]!,name:'Repeat mirror',nodes:repeatMirror(paths[paths.length-1]!.nodes,500)}] : paths },
   { id: 'scatter-brush', label: 'Scatter Brush', group: 'brush',
     apply: paths => paths.length
       ? [...paths, ...scatterBrush(paths[paths.length - 1]!,
