@@ -47,6 +47,7 @@ export interface GeneralMatch {
 type Rule = [hero: string, setting: CoarseSetting, rx: RegExp, weight: number];
 
 const R: Rule[] = [
+  ['riverside-village', 'meadow', /\briver\b[^.?!]*\b(bridge|cottages?|village)\b|\b(suspension bridge)\b|\briverside\b[^.?!]*\b(village|mountain|sunset)\b/i, 20],
   // money / business / economy
   ['money-coins', 'stage', /\b(money|rupee|rupees|dollar|dollars|cash|coin|coins|wealth|rich|poor|poverty|income|salary|wage|wages|debt|loan|price|cost|expensive|cheap|pay|paid|payment|earn|earns|earned|savings|save money|saving|borrow\w*|grocer\w*|leak\w*|subscription\w*|charges|orders|rent|fees|spent|spending|budget|fortune|bill|bills|account empties)\b/i, 3],
   ['bank', 'city', /\b(bank|banks|banking|account|deposit|interest rate|central bank)\b/i, 4],
@@ -232,6 +233,30 @@ export function matchGeneral(caption: string, contextText = ''): GeneralMatch {
     }
   }
   return best;
+}
+
+/**
+ * The family that would actually be DRAWN for a caption (hero key
+ * from meaning match on the intention focus), not the coarse
+ * specific-family bucket. Repetition counting must use this:
+ * money-coins stamped four times was invisible to the coarse count
+ * because those captions sat in different coarse buckets
+ * (owner verdict 2026-12-23: same image again and again).
+ */
+export function drawnFamilyFor(caption: string): string {
+  const intention = analyzeIntention(caption);
+  return matchGeneral(intention.focusText, intention.contextText).family;
+}
+
+/** How many earlier captions would draw the same hero family as
+ * this one — the true repetition count for break-the-stamp. */
+export function drawnFamilyRepeatCount(
+  captions: readonly string[], index: number,
+): number {
+  if (index <= 0 || index >= captions.length + 1) return 0;
+  const mine = drawnFamilyFor(captions[index] ?? '');
+  if (mine === 'abstract') return 0;
+  return captions.slice(0, index).filter(c => drawnFamilyFor(c) === mine).length;
 }
 
 /** Abstract motifs for unmatched sentences — each a different STRUCTURE

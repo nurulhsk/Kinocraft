@@ -2,7 +2,7 @@ import { splitAnimatedIllustrationParts } from './illustrationPartLayers';
 import { gradedPaint } from './gradedPaint';
 import type { CanvasElement, EntranceAnimation, LoopAnimation } from '../types/studio';
 import { vectorDataUrl, type VectorGraphic, type VectorPath } from './vectorForge';
-import { generalComposition, matchGeneral } from './sentenceGeneral';
+import { generalComposition, matchGeneral, drawnFamilyRepeatCount } from './sentenceGeneral';
 import { analyzeIntention, type IntentionContext } from './sentenceIntention';
 import { analyzeWorld, worldComposition } from './sentenceWorld';
 import { analyzeStoryMotion, applyStoryMotion, cameraMotionFor } from './storyMotion';
@@ -1594,8 +1594,12 @@ export function sentenceIllustrationElements(
     // sentences stay illustration. Repetition of one generic family
     // (money-coins, monument-history stamped again) also breaks here.
     const idx = ctx.index ?? sceneIndex;
-    const repeatedFamily = captions.slice(0, idx)
-      .filter(c => sentenceIllustrationFamily(c) === specific).length;
+    // Count the family actually DRAWN (money-coins, monument-history
+    // hero keys), not the coarse bucket — the coarse count missed
+    // the stamp entirely when captions sat in different buckets.
+    const repeatedFamily = Math.max(
+      captions.slice(0, idx).filter(c => sentenceIllustrationFamily(c) === specific).length,
+      drawnFamilyRepeatCount(captions, idx));
     const primary = primaryVisualType(captions, caption, { repeatedFamily });
     if (typo.enabled || primary.type === 'diagram' || primary.type === 'typographic') {
       const t = typographicElements(

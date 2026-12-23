@@ -1858,6 +1858,85 @@ const villagePond: HeroFn = (d, cx, baseY, h, variant) => {
   return p;
 };
 
+/** Riverside mountain village at sunset — vintage travel-poster
+ * landscape (owner prompt test 2026-12-23): huge cream sun upper-left,
+ * turquoise clouds, teal mountain planes, suspension bridge
+ * middle-left, slate cottages with crimson roofs and golden windows
+ * among pines on the right bank, turquoise river with reflections,
+ * indigo foreground rocks and coral grasses. Flat planes, no outlines. */
+const riversideVillage: HeroFn = (d) => {
+  const p: VectorPath[] = [];
+  // Peach sunset sky + huge cream sun upper-left
+  p.push(d.poly('Poster sky', [[-0.05,-0.05],[1.05,-0.05],[1.05,1.05],[-0.05,1.05]], '#f6a86b'));
+  p.push(d.poly('Poster sky warm band', [[-0.05,0.42],[1.05,0.34],[1.05,0.62],[-0.05,0.66]], '#f28c5a'));
+  p.push(d.ellipse('Poster huge cream sun', 0.22, 0.26, 0.30, 0.30, '#fbeecb'));
+  p.push(d.ellipse('Poster sun inner glow', 0.22, 0.26, 0.24, 0.24, '#fdf6dc'));
+  // Turquoise cumulus clouds with ivory edges, upper-right/centre
+  const cloud=(name:string,cx:number,cy:number,s:number)=>{
+    p.push(d.cloud(name+' ivory edge',cx,cy+0.012,s*1.06,'#fdf3e0'));
+    p.push(d.cloud(name,cx,cy,s,'#5fb8b4'));
+    p.push(d.cloud(name+' shade',cx+0.03*s,cy+0.03*s,s*0.72,'#4aa3a8'));
+  };
+  cloud('Poster cloud right',0.78,0.16,1.5); cloud('Poster cloud centre',0.52,0.24,1.1);
+  cloud('Poster cloud far right',0.96,0.30,1.0); cloud('Poster cloud small',0.38,0.10,0.7);
+  // Layered teal/dusty-blue mountains
+  p.push(d.poly('Poster far mountains', [[-0.05,0.58],[0.08,0.34],[0.20,0.48],[0.34,0.30],[0.48,0.50],[0.62,0.36],[0.78,0.52],[0.92,0.38],[1.05,0.54],[1.05,0.72],[-0.05,0.72]], '#7fb0b5'));
+  p.push(d.poly('Poster mid mountains', [[-0.05,0.66],[0.12,0.44],[0.26,0.58],[0.42,0.42],[0.58,0.60],[0.74,0.46],[0.90,0.62],[1.05,0.50],[1.05,0.78],[-0.05,0.78]], '#4d8a96'));
+  p.push(d.poly('Poster near ridge left', [[-0.05,0.72],[0.10,0.52],[0.24,0.64],[0.36,0.56],[0.44,0.72],[0.40,0.82],[-0.05,0.82]], '#2f6b7a'));
+  // Right elevated bank hill
+  p.push(d.poly('Poster right bank hill', [[0.52,1.05],[0.58,0.72],[0.72,0.58],[0.88,0.54],[1.05,0.58],[1.05,1.05]], '#2e6e63'));
+  p.push(d.poly('Poster left bank', [[-0.05,1.05],[-0.05,0.74],[0.16,0.64],[0.34,0.68],[0.38,0.82],[0.30,1.05]], '#35705f'));
+  // Turquoise river curving to foreground (lower third)
+  p.push(d.poly('Poster river', [[0.34,0.68],[0.52,0.66],[0.62,0.76],[0.70,0.90],[0.74,1.05],[0.20,1.05],[0.26,0.86],[0.30,0.76]], '#45b8bd'));
+  p.push(d.poly('Poster river light', [[0.40,0.70],[0.52,0.69],[0.60,0.80],[0.64,0.94],[0.62,1.05],[0.32,1.05],[0.34,0.84]], '#6fcdd0'));
+  // Sun reflection + ripples
+  for(let i=0;i<7;i++){const y=0.76+i*0.035,w=0.05+i*0.012;
+    p.push(d.line('Poster sun reflection '+(i+1),[[0.42-w,y],[0.42+w,y]],'#fbeecb',0.008));}
+  for(let i=0;i<8;i++){const y=0.74+i*0.032,x=0.30+((i*37)%40)/100;
+    p.push(d.line('Poster ripple '+(i+1),[[x,y],[x+0.07,y]],'#dff6f2',0.005));}
+  // Suspension bridge middle-left: navy pillars, cables, hangers, deck
+  const deckY=0.60;
+  p.push(d.line('Bridge main cable left',[[0.02,deckY-0.02],[0.14,deckY-0.16],[0.28,deckY-0.05],[0.42,deckY-0.16],[0.56,deckY-0.03]],'#1d3557',0.006));
+  p.push(d.line('Bridge deck',[[0.0,deckY],[0.58,deckY]],'#1d3557',0.014));
+  p.push(d.line('Bridge deck rail',[[0.0,deckY-0.025],[0.58,deckY-0.025]],'#2c4a73',0.005));
+  [0.14,0.42].forEach((x,i)=>{
+    p.push(d.rect('Bridge pillar '+(i+1),x-0.012,deckY-0.17,0.024,0.30,0.004,'#1d3557'));
+    p.push(d.rect('Bridge pillar cap '+(i+1),x-0.02,deckY-0.185,0.04,0.018,0.004,'#16294a'));
+  });
+  for(let i=0;i<=14;i++){const x=0.02+i*0.04;const sag=0.16*Math.sin(Math.PI*Math.min(1,Math.max(0,(x-0.02)/0.54)));
+    p.push(d.line('Bridge hanger '+(i+1),[[x,deckY-0.02-sag*0.55],[x,deckY]],'#1d3557',0.0035));}
+  // Cottages right: slate-blue walls, crimson roofs, golden windows
+  const cottage=(name:string,x:number,y:number,s:number)=>{
+    p.push(d.rect(name+' walls',x,y,s*0.16,s*0.13,0.006,'#3d5a80'));
+    p.push(d.poly(name+' crimson roof',[[x-s*0.015,y],[x+s*0.08,y-s*0.065],[x+s*0.175,y]],'#c1272d'));
+    p.push(d.poly(name+' roof shade',[[x+s*0.08,y-s*0.065],[x+s*0.175,y],[x+s*0.08,y]],'#9e1f26'));
+    p.push(d.rect(name+' golden window left',x+s*0.025,y+s*0.035,s*0.035,s*0.045,0.003,'#ffd166'));
+    p.push(d.rect(name+' golden window right',x+s*0.10,y+s*0.035,s*0.035,s*0.045,0.003,'#ffb703'));
+    p.push(d.rect(name+' door',x+s*0.065,y+s*0.07,s*0.03,s*0.06,0.003,'#5a3a2a'));
+  };
+  cottage('Cottage one',0.66,0.58,1.15); cottage('Cottage two',0.81,0.53,1.0);
+  cottage('Cottage three',0.60,0.66,0.7); cottage('Cottage four',0.90,0.64,0.75);
+  // Towering pines around cottages + left bank
+  const pines:[number,number,number][]=[[0.62,0.72,0.26],[0.79,0.68,0.24],[0.93,0.72,0.30],[0.98,0.80,0.36],[0.56,0.78,0.22],[0.06,0.82,0.34],[0.16,0.78,0.24]];
+  pines.forEach(([x,y,h],i)=>p.push(...d.pine('Poster pine '+(i+1),x,y,h,'#173f35','#1f5c46')));
+  // Foreground indigo rocks both sides
+  const rock=(name:string,x:number,y:number,s:number,c:string)=>{
+    p.push(d.poly(name,[[x,y],[x+s*0.06,y-s*0.09],[x+s*0.14,y-s*0.06],[x+s*0.18,y]],c));
+    p.push(d.poly(name+' facet',[[x+s*0.06,y-s*0.09],[x+s*0.14,y-s*0.06],[x+s*0.09,y]],'#3a4a7a'));
+  };
+  rock('Foreground rock left',-0.02,1.02,1.4,'#232c52'); rock('Foreground rock left small',0.14,1.0,0.9,'#2b3560');
+  rock('Foreground rock right',0.82,1.02,1.5,'#232c52'); rock('Foreground rock right small',0.68,0.98,0.8,'#2b3560');
+  // Coral grasses / reeds / crimson shrubs framing
+  for(let i=0;i<16;i++){const x=i<8?0.02+i*0.035:0.72+(i-8)*0.035;const h=0.06+((i*29)%5)*0.014;
+    p.push(d.taper('Coral grass '+(i+1),[[x,1.0],[x+0.008,1.0-h*0.6],[x+0.018,1.0-h]],[0.008,0.005,0.0015],i%3?'#e4572e':'#c1272d'));}
+  for(let i=0;i<8;i++){const x=0.26+i*0.06;
+    p.push(d.taper('River reed '+(i+1),[[x,0.92],[x+0.006,0.86],[x+0.014,0.81]],[0.006,0.004,0.0012],'#2e7d6b'));}
+  // Evergreen branch upper-right
+  p.push(...d.pine('Poster foreground branch pine',1.02,0.34,0.34,'#12362c','#1a4d3a'));
+  return p;
+};
+
+
 export const SUBJECT_HEROES_C: Record<string, HeroFn> = {
   'earth-sun-orbit':earthSunOrbit,
   'seated-dog':seatedDog,
@@ -1880,4 +1959,5 @@ export const SUBJECT_HEROES_C: Record<string, HeroFn> = {
   'village-well': villageWell,
   'canal-field': canalField,
   'village-pond': villagePond,
+  'riverside-village': riversideVillage,
 };

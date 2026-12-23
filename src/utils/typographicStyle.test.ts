@@ -621,8 +621,8 @@ test('tech loop regressions: fitted stacked headlines, ladder chart/pricing, sub
     assert.ok(scenes[i].elements.some(e => e.label === 'Type Motion / diagram label'));
   }
   assert.match(scenes[3].signature, /zoom-map/);
-  assert.match(scenes[4].signature, /node-link/);
-  assert.match(scenes[5].signature, /scale-ladder/);
+  assert.match(scenes[4].signature, /timeline-track/); // rotated: editor scene already drew node-link
+  assert.match(scenes[5].signature, /comparison-pair/); // rotated: ladder+trend already drawn
   // Different subjects, different grounds — no purple/black cycle.
   const grounds = new Set(scenes.slice(1).map(s => s.background));
   assert.ok(grounds.size >= 4, [...grounds].join(','));

@@ -18,7 +18,8 @@
  * dataMotion, rendererSelection) own their own drawing.
  */
 
-export type DiagramKind = 'scale-ladder' | 'node-link' | 'zoom-map';
+export type DiagramKind = 'scale-ladder' | 'trend-line' | 'comparison-pair'
+  | 'node-link' | 'timeline-track' | 'zoom-map' | 'orbit-ring';
 
 export interface DiagramChoice {
   kind: DiagramKind;
@@ -53,6 +54,55 @@ export function selectDiagram(caption: string): DiagramChoice | null {
       reason: 'magnitude/tier meaning — ascending steps with label pills' };
   }
   return null;
+}
+
+/** Rotation families: same meaning, different diagram STRUCTURE.
+ * Owner verdict 2026-12-23: same type again and again is not good —
+ * three growth sentences must not stamp the same rising bars three
+ * times. Each family rotates through representations that still
+ * carry that sentence's meaning (magnitude: steps -> trend line ->
+ * before/after pair; system: node graph -> timeline track;
+ * depth/rotation: nested zoom frames -> orbit ring). */
+const ROTATION: Record<string, DiagramKind[]> = {
+  'scale-ladder': ['scale-ladder', 'trend-line', 'comparison-pair'],
+  'node-link': ['node-link', 'timeline-track'],
+  'zoom-map': ['zoom-map', 'orbit-ring'],
+};
+const ROTATED_META: Record<string, { camera: DiagramChoice['camera']; pill: string; reason: string }> = {
+  'trend-line': { camera: 'pan-right', pill: 'TREND', reason: 'magnitude meaning rotated — trend line over time, not the same bars again' },
+  'comparison-pair': { camera: 'locked', pill: 'BEFORE / AFTER', reason: 'magnitude meaning rotated — two-state comparison pair' },
+  'timeline-track': { camera: 'pan-right', pill: 'TIMELINE', reason: 'system meaning rotated — ordered track with stems' },
+  'orbit-ring': { camera: 'push-in', pill: 'ORBIT', reason: 'rotation meaning rotated — orbit ring around the subject' },
+};
+
+/** Diagram for this sentence given the kinds already drawn earlier
+ * in the video: never the same structure twice in a row, and a
+ * family cycles instead of stamping one motif. */
+export function selectDiagramRotated(
+  caption: string,
+  priorKinds: readonly (DiagramKind | null | undefined)[],
+): DiagramChoice | null {
+  const base = selectDiagram(caption);
+  if (!base) return null;
+  const family = ROTATION[base.kind] ?? [base.kind];
+  const usedInFamily = priorKinds.filter(k => k && family.includes(k)).length;
+  const kind = family[usedInFamily % family.length];
+  if (kind === base.kind) return base;
+  const meta = ROTATED_META[kind];
+  return { kind, camera: meta.camera, pill: meta.pill, reason: meta.reason };
+}
+
+/** Kinds the earlier captions of a script would draw, in order —
+ * the drawn-diagram history rotation counts from. */
+export function priorDiagramKinds(
+  captions: readonly string[],
+  index: number,
+): (DiagramKind | null)[] {
+  const kinds: (DiagramKind | null)[] = [];
+  for (let i = 0; i < Math.min(index, captions.length); i++) {
+    kinds.push(selectDiagramRotated(captions[i], kinds)?.kind ?? null);
+  }
+  return kinds;
 }
 
 /** Ascending step geometry for a scale ladder: each value gets a

@@ -1188,7 +1188,7 @@ function simplifyHuman(paths: VectorPath[]): VectorPath[] {
  * layers (unified body); small heroes stay a single layer.
  */
 function heroObjectLayers(heroLayer: Layer, heroPaths: VectorPath[], caption: string, split = false): Layer[] {
-  const capped = capPaths(heroPaths, 100);
+  const capped = capPaths(heroPaths, /riverside-village/i.test(heroLayer.name) ? 240 : 100);
   const living = /\b(person|people|man|woman|girl|boy|child|farmer|worker|diver|character|carrier|vendor|teacher|mother|father|fish|whale|shark|dolphin|bird|goat|cow|horse|dog|cat|butterfly|jellyfish|snailfish|boat|ship|submersible|submarine|tree|plant)\b/i
     .test(`${heroLayer.name} ${caption}`);
   const baseDelay = Math.min(Math.max(heroLayer.delay, 0.16), 0.3);
@@ -1393,6 +1393,7 @@ export function cleanComposition(
       ? drawnSecondary
       : secondaryNeeded && secondary ? separate(secondary.paths, bg) : null;
   if (secondaryPaths && !secondaryPaths.length) secondaryPaths = null;
+  if (/riverside-village/i.test(heroLayer.name)) secondaryPaths = null;
   // Support likewise: in a relational scene only caption-named support
   // stays; a caption-object scene needs no extra object at all.
   // Support only when caption/direction names it (audit 2026-12-23:
@@ -1402,7 +1403,7 @@ export function cleanComposition(
         || objectNamed(s.name, caption, directionText)).slice(0, 1);
   const supportPaths: VectorPath[] = supportKept
     .flatMap(s => capPaths(enrich(separate(capPaths(s.paths, 26), bg), bg, 0.5, style), 32));
-  const supportFinal = rel ? fade(supportPaths, 0.75) : supportPaths;
+  const supportFinal = /riverside-village/i.test(heroLayer.name) ? [] : rel ? fade(supportPaths, 0.75) : supportPaths;
   const placeText = `${caption} ${directionText} ${heroLayer.name} `
     + `${captionHeroKey ?? ''} ${captionSecondaryKey ?? ''}`;
   let placeKind = inferPlaceKind(placeText, bg);
@@ -1541,12 +1542,14 @@ export function cleanComposition(
   // opposite case: their own ground must merge with the frame's
   // ground, so they bleed to the side/bottom edges and never sit
   // as a floating platform over a second, different ground.
-  const villageEnv = /paddy-field|paper-boats|mother-cooking|village-well|canal-field|village-pond/i
+  const villageEnv = /paddy-field|paper-boats|mother-cooking|village-well|canal-field|village-pond|riverside-village/i
     .test(heroLayer.name);
   {
     const hb0 = bboxOf(heroPaths);
     const fw0 = frame.x1 - frame.x0, fh0 = frame.y1 - frame.y0;
-    if (hb0 && villageEnv) {
+    if (hb0 && /riverside-village/i.test(heroLayer.name)) {
+      heroPaths = placeInBox(heroPaths, frame, { x0: -0.02, y0: -0.02, x1: 1.02, y1: 1.02 }, 1.15);
+    } else if (hb0 && villageEnv) {
       const sc = Math.min(fw0 * 1.04 / Math.max(1, hb0.x1 - hb0.x0),
         fh0 * 0.96 / Math.max(1, hb0.y1 - hb0.y0));
       heroPaths = transform(heroPaths, sc, 0, 0, (hb0.x0 + hb0.x1) / 2, hb0.y1);
@@ -1631,11 +1634,11 @@ export function cleanComposition(
     d.line('Spot ground line', [[0.04,0.88],[0.96,0.88]], style.detail.ink, 0.004),
   ] : [];
   const out: Layer[] = [
-    L('Place background', spot ? spotPlace : capPaths(styleTreatment([
+    L('Place background', /riverside-village/i.test(heroLayer.name) ? [] : spot ? spotPlace : capPaths(styleTreatment([
       ...place.back,
       ...art.back,
     ], style), 130), 'fade', 0),
-    L('Midground context', spot ? [] : capPaths(styleTreatment([
+    L('Midground context', spot || /riverside-village/i.test(heroLayer.name) ? [] : capPaths(styleTreatment([
       ...place.mid,
       // Few backgrounds (owner 2026-12-23): foreground framing folds
       // into this one midground instead of a third background layer.
@@ -1654,10 +1657,10 @@ export function cleanComposition(
       ? [{ name: 'Support context', paths: capPaths(supportFinal, 60),
            animation: 'fade' as const, delay: 0.24, loop: 'sway' as const }] : []),
     ...heroObjectLayers(heroLayer, heroPaths, caption,
-      villageEnv || placeKind === 'tech' || placeKind === 'science'),
+      (villageEnv && !/riverside-village/i.test(heroLayer.name)) || placeKind === 'tech' || placeKind === 'science'),
   ];
   void frontPaths;
-  if (poster && style && !/deepwater|space|science|tech/.test(placeKind)) {
+  if (poster && style && !/riverside-village/i.test(heroLayer.name) && !/deepwater|space|science|tech/.test(placeKind)) {
     out.push(L('Foreground frame', [
       ...d.pine('Poster foreground pine left', 0.03, 1.04, 0.52, style.palette.ground, style.palette.mid),
       ...d.pine('Poster foreground pine right', 0.98, 1.04, 0.44, style.palette.ground, style.palette.mid),

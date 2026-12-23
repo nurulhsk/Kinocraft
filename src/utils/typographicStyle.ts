@@ -1,6 +1,6 @@
 import type { CanvasElement } from '../types/studio';
 import { vectorDataUrl, type VectorGraphic, type VectorPath } from './vectorForge';
-import { selectDiagram, scaleLadderSteps, nodeLinkPoints, zoomMapFrames, labelPillFit, wrapBalanced } from './diagramComponents';
+import { selectDiagram, selectDiagramRotated, priorDiagramKinds, scaleLadderSteps, nodeLinkPoints, zoomMapFrames, labelPillFit, wrapBalanced } from './diagramComponents';
 
 /**
  * Typographic motion-graphics style (PulseCut-selectable).
@@ -1130,7 +1130,11 @@ function badgeTextFor(b: Builder, caption: string): string {
 function buildDiagramMotif(b: Builder, caption: string,
   box: { x: number; y: number; w: number; h: number }, delay = 0.55) {
   const { layout, theme } = b;
-  const choice = selectDiagram(caption);
+  // Rotate diagram STRUCTURE across the video (owner: same type
+  // again and again): growth scenes cycle steps -> trend line ->
+  // comparison pair instead of stamping rising bars every time.
+  const choice = selectDiagramRotated(caption,
+    priorDiagramKinds(b.opts.captions, b.opts.sceneIndex));
   // No diagram meaning = no motif. A default zoom-map beside every
   // headline is meaningless filler repeated on every scene.
   if (!choice) return null;
@@ -1178,6 +1182,60 @@ function buildDiagramMotif(b: Builder, caption: string,
     paths.push(b.polyPath('Playhead',
       [[last.x - 1.5, box.y + box.h * 0.78], [last.x + 2.5, box.y + box.h * 0.86],
        [last.x - 1.5, box.y + box.h * 0.94]], theme.accent2));
+  } else if (choice.kind === 'trend-line') {
+    // Trend over time: axes, soft area under the line, points that
+    // climb (or fall, when the sentence says fall) — a different
+    // structure from bars, same magnitude meaning.
+    const falling = /\b(fall|falls|falling|fell|drop|drops|declin\w*|shrink\w*)\b/i.test(caption);
+    const vals = falling ? [0.9, 0.78, 0.82, 0.55, 0.38, 0.2] : [0.15, 0.3, 0.26, 0.52, 0.68, 0.92];
+    const pts: [number, number][] = vals.map((v, i) => [
+      box.x + (box.w * i) / (vals.length - 1), box.y + box.h * (1 - v)]);
+    paths.push(b.linePath('Trend axis', [[box.x, box.y], [box.x, box.y + box.h], [box.x + box.w, box.y + box.h]], ink, 4, 0.55));
+    paths.push(b.polyPath('Trend area', [...pts, [box.x + box.w, box.y + box.h], [box.x, box.y + box.h]], theme.accent2, 0.3));
+    paths.push(b.linePath('Trend line', pts, theme.accent, 7, 0.95));
+    pts.forEach((pt, i) => paths.push(b.circlePath(`Trend point ${i + 1}`, pt[0], pt[1],
+      i === pts.length - 1 ? 2.6 : 1.7, i === pts.length - 1 ? theme.accent : ink)));
+  } else if (choice.kind === 'comparison-pair') {
+    // Before/after pair: two states side by side, heights carry the
+    // change; an arrow between them, no bars row.
+    const falling = /\b(fall|falls|falling|fell|drop|drops|declin\w*|shrink\w*)\b/i.test(caption);
+    const hA = box.h * (falling ? 0.92 : 0.42); const hB = box.h * (falling ? 0.42 : 0.92);
+    const wA = box.w * 0.3;
+    paths.push(b.rectPath('Before state', box.x + box.w * 0.06, box.y + box.h - hA, wA, hA, 2, theme.accent2, 0.55));
+    paths.push(b.rectPath('After state', box.x + box.w * 0.64, box.y + box.h - hB, wA, hB, 2, theme.accent, 0.95));
+    paths.push(b.linePath('Pair baseline', [[box.x, box.y + box.h], [box.x + box.w, box.y + box.h]], ink, 4, 0.55));
+    const ay = box.y + box.h * 0.45;
+    paths.push(b.linePath('Change arrow', [[box.x + box.w * 0.42, ay], [box.x + box.w * 0.58, ay]], ink, 6, 0.85));
+    paths.push(b.polyPath('Change arrowhead',
+      [[box.x + box.w * 0.62, ay], [box.x + box.w * 0.55, ay - box.h * 0.07],
+       [box.x + box.w * 0.55, ay + box.h * 0.07]], ink));
+  } else if (choice.kind === 'timeline-track') {
+    // Ordered track: one line, stems alternating up/down to nodes —
+    // sequence meaning without repeating the node graph.
+    const cy = box.y + box.h * 0.52;
+    paths.push(b.linePath('Timeline spine', [[box.x, cy], [box.x + box.w, cy]], ink, 5, 0.7));
+    for (let i = 0; i < 5; i += 1) {
+      const x = box.x + box.w * (0.08 + i * 0.21);
+      const up = i % 2 === 0;
+      const ny = cy + (up ? -box.h * 0.34 : box.h * 0.34);
+      paths.push(b.linePath(`Timeline stem ${i + 1}`, [[x, cy], [x, ny]], theme.accent2, 4, 0.8));
+      paths.push(b.circlePath(`Timeline node ${i + 1}`, x, ny, i === 4 ? 3.2 : 2.4,
+        i % 2 ? theme.accent2 : theme.accent));
+      paths.push(b.circlePath(`Timeline tick ${i + 1}`, x, cy, 1.4, ink));
+    }
+  } else if (choice.kind === 'orbit-ring') {
+    const cx = box.x + box.w / 2; const cy = box.y + box.h / 2;
+    for (const [i, r] of [0.46, 0.32].entries()) {
+      const ring: [number, number][] = [];
+      for (let k = 0; k <= 36; k += 1) {
+        const a = (k / 36) * Math.PI * 2;
+        ring.push([cx + box.w * r * Math.cos(a), cy + box.h * r * 0.78 * Math.sin(a)]);
+      }
+      paths.push(b.linePath(`Orbit ring ${i + 1}`, ring, i ? theme.accent2 : theme.accent, 5, 0.85 - i * 0.25));
+    }
+    paths.push(b.circlePath('Orbit subject', cx, cy, 4.2, theme.accent));
+    paths.push(b.circlePath('Orbit satellite', cx + box.w * 0.46, cy, 2.4, theme.accent2));
+    paths.push(b.circlePath('Orbit satellite', cx - box.w * 0.23, cy - box.h * 0.2, 1.8, ink));
   } else {
     const steps = scaleLadderSteps([1, 2, 3, 4], box);
     steps.forEach((step, i) => {
@@ -1980,7 +2038,7 @@ export function typographicElements(
     template,
     elements: b.elements,
     background: b.layout.bg,
-    signature: `typographic|${template}|${pattern}|${selectDiagram(caption)?.kind ?? 'type'}`,
+    signature: `typographic|${template}|${pattern}|${selectDiagramRotated(caption, priorDiagramKinds(captions, index))?.kind ?? 'type'}`,
     accent: theme.accent,
     enginePlan: enginePlanForScene(caption, index, captions),
   };

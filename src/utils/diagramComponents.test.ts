@@ -39,3 +39,18 @@ test('label pill and balanced wrap fit measured text', () => {
   assert.ok(lines.length >= 2);
   assert.ok(lines.every(l => measure(l, 82) <= 56), lines.join('|'));
 });
+
+import { selectDiagramRotated, priorDiagramKinds } from './diagramComponents';
+
+test('diagram structure rotates instead of stamping same motif', () => {
+  const caps = [
+    'The bank account grows while debt slowly falls.',
+    'Market prices rise but savings protect the home.',
+    'Investment income grows and profit rises again.',
+    'Savings grow every month for the family.',
+  ];
+  const kinds = caps.map((c, i) => selectDiagramRotated(c, priorDiagramKinds(caps, i))?.kind);
+  assert.deepEqual(kinds, ['scale-ladder', 'trend-line', 'comparison-pair', 'scale-ladder']);
+  const nodes = ['The timeline workflow connects every editor step.', 'The system pipeline links render nodes in sequence.'];
+  assert.equal(selectDiagramRotated(nodes[1], priorDiagramKinds(nodes, 1))?.kind, 'timeline-track');
+});
