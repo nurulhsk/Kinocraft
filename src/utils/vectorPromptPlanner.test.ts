@@ -318,3 +318,13 @@ test('atmospheric depth grading separates far and foreground values',()=>{
  assert.equal(depthToneColor('#d94f52','mid'),'#d94f52');
  assert.equal(depthToneColor('none','far'),'none');
 });
+
+test('quality gate guards richness floor, not only excess',()=>{
+ const prompt='A detailed vector landscape illustration at sunset, aspect ratio 3:2. A turquoise river flows toward the foreground. A suspension bridge crosses the middle-left. Cottages with crimson roofs stand to the right among pine trees. A huge cream sun dominates the upper-left sky. Turquoise cumulus clouds rise across the upper-right background. Mountain silhouettes create depth. Coral-red wild grasses and reeds frame the foreground, with reflections in the water.';
+ const g=generateOfflineVectorFromPrompt(prompt).graphic;
+ const issues=critiqueVectorScene(g).issues.join(',');
+ assert.doesNotMatch(issues,/sparse foreground|no dark framing|detail too sparse|cluster too small/,issues);
+ // A thinned scene (foreground/detail stripped) must fail the gate.
+ const thin={paths:g.paths.filter(p=>!/foreground|coral|reeds|pine/i.test(p.name))};
+ assert.match(critiqueVectorScene(thin as any).issues.join(','),/sparse|thin|framing/);
+});

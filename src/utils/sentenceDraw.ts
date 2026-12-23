@@ -214,10 +214,10 @@ export class D {
    * asymmetric deterministic variation + lit facet sweeps. One
    * silhouette path (editable points), not stacked triangles. */
   pine(name: string, cx: number, baseY: number, h: number, dark: string, light: string): VectorPath[] {
-    const w = (h * 0.172 * this.H) / this.W;
+    const w = (h * 0.215 * this.H) / this.W;
     const seed = Math.abs(Math.sin(cx * 127.1 + baseY * 311.7)) * 100;
     const rnd = (i: number) => { const x = Math.sin(seed + i * 12.9898) * 43758.5453; return x - Math.floor(x); };
-    const tiers = 11;
+    const tiers = 16;
     const right: Pt[] = [[cx, baseY - h]];
     for (let i = 1; i <= tiers; i++) {
       const t = i / tiers;
@@ -271,7 +271,7 @@ export class D {
   reedClump(name: string, cx: number, baseY: number, h: number, color: string, dark: string, seed = 1, blades = 22): VectorPath[] {
     const out: VectorPath[] = [];
     const rnd = (i: number) => { const x = Math.sin(seed * 91.7 + i * 12.9898) * 43758.5453; return x - Math.floor(x); };
-    const spread = (h * 0.21 * this.H) / this.W;
+    const spread = (h * 0.32 * this.H) / this.W;
 
     for (let i = 0; i < blades; i++) {
       const t = blades === 1 ? 0.5 : i / (blades - 1);
@@ -284,12 +284,12 @@ export class D {
       out.push(this.taper(`${name} blade ${i + 1}`,
         [[bx, baseY], [midX + sway * 0.3, baseY - bh * 0.38],
          [midX + sway, baseY - bh * 0.72], [tipX + sway, baseY - bh]],
-        [0.0055 * h + 0.0004, 0.0036 * h + 0.0003, 0.0016 * h + 0.0002, 0.0004], i % 3 === 0 ? dark : color));
+        [0.021 * h + 0.0016, 0.014 * h + 0.0012, 0.006 * h + 0.0006, 0.001], i % 3 === 0 ? dark : color));
       // Scatter-brush style secondary blade: shorter, offset, varied.
       if (i % 3 === 0) out.push(this.taper(`${name} scatter blade ${i + 1}`,
         [[bx + spread * 0.06, baseY], [midX + sway * 0.6 + spread * 0.05, baseY - bh * 0.34],
          [tipX + sway * 0.8, baseY - bh * (0.55 + rnd(i + 130) * 0.25)]],
-        [0.004 * h + 0.0004, 0.0024 * h + 0.0002, 0.0004], i % 2 ? color : dark));
+        [0.016 * h + 0.0012, 0.009 * h + 0.0008, 0.0009], i % 2 ? color : dark));
       // No seed-tip spikes: grass reads as grass, not flames.
     }
     return out;
