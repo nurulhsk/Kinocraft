@@ -12,3 +12,43 @@ in Kinocraft; the implementation here is original Kinocraft code. The
 ArtCraft name and logos are trademarks of their owners and are not
 covered by the MIT/Apache licences. This notice is retained for
 attribution of the architectural inspiration.
+
+Motion/transition/orchestration ideas (2026-12-23, repos supplied by
+the owner) were studied and reimplemented as original Kinocraft code;
+no code, assets, names or branding from these projects are used:
+- digitalsamba/agent-video-toolkit, MIT License, Copyright (c) 2024
+  Digital Samba — frame-deterministic animation, narration cues,
+  progress-based transition presets.
+- rediumvex/ai-video-generator-claude, MIT License, Copyright (c)
+  2026 rediumvex — transition timing and audio-sync rules.
+- tt-a1i/archify, Apache License 2.0 — story/explainer route clarity.
+- paperclipai/paperclip, MIT License, Copyright (c) 2026 Paperclip
+  AI — agent orchestration, approval gates, audit trails.
+- code-yeongyu/oh-my-openagent is under a Sustainable Use License
+  (not MIT): ideas only (parallel graph, verify-and-retry); nothing
+  from it is bundled, copied or redistributed.
+MIT/Apache notices above are retained for attribution of the ideas.
+
+- HyperFrames (Apache License 2.0, as reported in catalogue audit):
+  deterministic HTML/frame rendering idea only; no code copied here.
+  Non-licensed/non-MIT code requested for personal use was NOT copied
+  or bundled; ideas only, original Kinocraft implementation.
+
+- OpenMontage (AGPL): pipeline/gate ideas only; no AGPL code embedded.
+- Toonflow (MIT, post-v1.1.8): storyboard/consistency/canvas ideas,
+  original implementation.
+- Hypit (custom licence, no competing use): word-anchored timing idea
+  only; no code/assets used.
+- Pixelle (Apache License 2.0): topic/script/provider template idea,
+  original implementation.
+- OpenMotion (Apache License 2.0): Motion.md reference-remake idea,
+  original implementation.
+- Duix (custom licence, heavy GPU): optional adapter concept only,
+  disabled by default; no code/model bundled.
+- OpenCreator (Apache License 2.0): translation/dubbing template and
+  memory idea, original implementation.
+- ViMax (MIT License): storyboard shot-list idea, original code.
+- CogVideo 2B (Apache License 2.0): optional heavy-GPU adapter
+  concept only; no weights/code bundled, disabled by default.
+- OpenShorts (MIT License, core only): clip/reframe/caption plan
+  idea, original code; cloud parts excluded.

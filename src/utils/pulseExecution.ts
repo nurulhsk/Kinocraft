@@ -12,6 +12,8 @@ import {resolvePulseConflicts} from './pulseConflictResolution';
 import {directPulseAudio} from './pulseAudioDirection';
 import {orchestratePulse, type PulseStage} from './pulseOrchestration';
 import {applyPulseEngineDecisions} from './pulseSceneApply';
+import {applyCueMotionLayers} from './cueMotionLayers';
+import {repoCapabilitySummary} from './repoCapabilities';
 import {decideAutonomousSequence, statsFromPalette} from './chromaAutonomous';
 /** Single entry point for generated scenes; manual editing never calls this. */
 import type {PulseEngineId, PulseEngineExecutor} from './pulseEngineContract';
@@ -33,6 +35,13 @@ export function executePulsePlan(args: Parameters<typeof directPulseLayers>, ena
  // layout cannot change.
  const applied=applyPulseEngineDecisions(scenes,undefined,args[4],localDirection,{generatedInput:true,executors,approvedAssets:args[1],originalScenes:args[0]});
  for(const ins of applied.plan.instructions.filter(i=>i.engine==='audio-engine')){const entries=applied.report.filter(r=>r.instructionId===ins.id);if(entries.length!==ins.subTasks.length||entries.some(r=>r.status!=='done'))throw new Error('Audio engine preparation did not complete');const scene=applied.scenes[ins.segmentIndex];if(!scene||!validPulseAudioMix(ins.payload.mix))throw new Error('Invalid generated audio mix');scene.pulseAudioMix=structuredClone(ins.payload.mix);}
+ // Cue-timed motion/layers/transitions (owner 2026-12-23, repo ideas):
+ // staggered entrances, story route, foreground depth, varied earned
+ // transitions, verify-and-retry gate. VectorForge remains OFF.
+ const cueMotion=applyCueMotionLayers(applied.scenes);
+ applied.scenes.splice(0,applied.scenes.length,...cueMotion.scenes);
+ applied.applied.push(repoCapabilitySummary(cueMotion.scenes));
+ applied.applied.push(`cue-motion: transitions ${cueMotion.scenes.slice(1).map(s=>s.transition).join('/')}; layers/scene ${cueMotion.scenes.map(s=>s.elements.filter(e=>!e.hidden).length).join(',')}; gate ${cueMotion.issues.length?cueMotion.issues.join('; '):'pass'}${cueMotion.retried?' (retried gentler)':''}`);
  // Foley runs LAST, on the final visible layers (audit 2026-12-23):
  // scoring before applyPulseEngineDecisions put cues on AssetVault
  // layers the illustration pass then hid, and hidden cues never play.
