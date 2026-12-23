@@ -203,7 +203,8 @@ export function drawSceneToCanvas(
   }
 
   // 2. Elements sorted by zIndex
-  const sorted = [...scene.elements].sort((a, b) => a.zIndex - b.zIndex);
+  const alreadySorted = scene.elements.every((el, i, arr) => i === 0 || arr[i - 1].zIndex <= el.zIndex);
+  const sorted = alreadySorted ? scene.elements : [...scene.elements].sort((a, b) => a.zIndex - b.zIndex);
   for (const el of sorted) {
     if (!clipVisible(el, localTime, scene.duration)) continue;
     const window = clipWindow(el, scene.duration);

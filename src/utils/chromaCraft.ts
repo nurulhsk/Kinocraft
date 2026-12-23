@@ -122,7 +122,7 @@ function filmic(x: number, rolloff: number): number {
  * Every parameter is bounded in normalizeGrade, so no decision can
  * destroy a scene. Alpha is never touched.
  */
-export function applyGradePixels(data: Uint8ClampedArray, grade?: ColorGrade): void {
+function applyGradePixelsExact(data: Uint8ClampedArray, grade?: ColorGrade): void {
   const c = normalizeGrade(grade);
   if (!c.enabled) return;
   const exposureGain = 2 ** c.exposure;
@@ -164,6 +164,38 @@ export function applyGradePixels(data: Uint8ClampedArray, grade?: ColorGrade): v
     for (let ch = 0; ch < 3; ch++) {
       data[i + ch] = Math.round(255 * clamp01(orig[ch] + (clamp01(rgb[ch]) - orig[ch]) * strength));
     }
+  }
+}
+
+/**
+ * 60fps path (owner 2026-12-23): the exact HSL pipeline over a full
+ * 1280x720 frame is ~921k pixels of JS per frame — it alone breaks
+ * 60fps on a Vega 8. For large frames, build a 32^3 LUT once per
+ * grade signature from the exact pipeline and look pixels up.
+ * Small buffers keep the exact transform.
+ */
+const gradeLuts = new Map<string, Uint8ClampedArray>();
+export function applyGradePixels(data: Uint8ClampedArray, grade?: ColorGrade): void {
+  const c = normalizeGrade(grade);
+  if (!c.enabled) return;
+  if (data.length < 200_000) { applyGradePixelsExact(data, grade); return; }
+  const key = JSON.stringify(c);
+  let lut = gradeLuts.get(key);
+  if (!lut) {
+    const grid = new Uint8ClampedArray(32 * 32 * 32 * 4);
+    let o = 0;
+    for (let r = 0; r < 32; r++) for (let g = 0; g < 32; g++) for (let b = 0; b < 32; b++) {
+      grid[o++] = Math.round(r * 255 / 31); grid[o++] = Math.round(g * 255 / 31);
+      grid[o++] = Math.round(b * 255 / 31); grid[o++] = 255;
+    }
+    applyGradePixelsExact(grid, grade);
+    lut = grid;
+    if (gradeLuts.size > 8) gradeLuts.clear();
+    gradeLuts.set(key, lut);
+  }
+  for (let i = 0; i + 3 < data.length; i += 4) {
+    const idx = (((data[i] >> 3) << 10) | ((data[i + 1] >> 3) << 5) | (data[i + 2] >> 3)) * 4;
+    data[i] = lut[idx]; data[i + 1] = lut[idx + 1]; data[i + 2] = lut[idx + 2];
   }
 }
 

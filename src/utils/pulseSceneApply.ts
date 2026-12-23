@@ -264,6 +264,9 @@ function applyType(
     return;
   }
   if (targets.length) return; // text exists but already carries manual typeMotion
+  // A full illustration already carries this segment: the caption has
+  // its own stream, so no raw-caption headline floats over artwork.
+  if (scene.elements.some(el => !el.hidden && el.fullBleed)) return;
   // Typography carries this segment and the scene has no text layer yet:
   // create the headline from the literal caption (never invented copy).
   const headline: CanvasElement = {

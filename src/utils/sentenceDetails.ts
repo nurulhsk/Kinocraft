@@ -63,7 +63,7 @@ const RULES: Rule[] = [
   { kind: 'advertisement-board', re: /\badvertis\w*\b|\bbillboard\b|\bhoarding\b|\bpaint\w*[^.]{0,20}\bgreen\b/i, score: 88 },
   { kind: 'product-bottle', re: /\bproduct\b|\bbottle\b|\bpackaging\b|\bbrand\b/i, score: 82 },
   { kind: 'mountain-flag', re: /\bmountains?\b|\bhills?\b|\bsummit\b|\bpeak\b/i, score: 84 },
-  { kind: 'river-boat', re: /\bboat\b|\bferry\b|\bship\b|\bsail\w*\b|\bvoyage\b/i, score: 80 },
+  { kind: 'river-boat', re: /(?<!paper )\bboat\b|\bferry\b|\bship\b|(?<!paper boats? )\bsail\w*\b|\bvoyage\b/i, score: 80 },
   { kind: 'school-bag', re: /\bschool\b|\bstudent\w*\b|\bclassroom\b|\bteacher\b/i, score: 84 },
   { kind: 'hospital-cross', re: /\bhospital\b|\bdoctor\b|\bclinic\b|\billness\b|\bsick\b/i, score: 82 },
   { kind: 'rocket-window', re: /\brocket\b|\bspace\b|\bsatellite\b|\bastronaut\b|\borbit\b/i, score: 88 },
