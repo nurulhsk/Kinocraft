@@ -98,7 +98,18 @@ export interface EngineModelDecisions {
   renderer?: { kind: 'vector' | 'three3d' | 'd3-data' | 'typographic'; reason: string } | null;
 }
 
-export const LOCAL_MODEL_ID = 'onnx-community/Qwen3-1.7B-ONNX';
+// External-data re-save of the same weights (verified on HF
+// 2026-12-23): the onnx-community q4f16/quantized files are single
+// 1.4/1.7 GB .onnx files and onnxruntime-web throws
+// RuntimeError: Aborted() loading them — Qwen never loaded on
+// Alisha's PC and every build silently fell back to rules. This
+// repo holds identical graphs with weights in .onnx_data side
+// files, declared via transformers.js_config.use_external_data_format.
+export const LOCAL_MODEL_ID = 'Agentic-Company/Qwen3-1.7B-ONNX-external-data';
+/** Previous model ids whose cache entries must still be cleaned. */
+export const LOCAL_MODEL_LEGACY_IDS = ['onnx-community/Qwen3-1.7B-ONNX'] as const;
+export const LOCAL_MODEL_CACHE_NAMES = [LOCAL_MODEL_ID, ...LOCAL_MODEL_LEGACY_IDS]
+  .map(id => id.split('/').pop() ?? '');
 export const LOCAL_MODEL_SIZE_MB = 1426;
 export const LOCAL_MODEL_NAME = 'Qwen3 1.7B';
 export const LOCAL_DIRECTOR_ENABLED_KEY = 'kinocraft.localDirector.enabled';
@@ -107,8 +118,10 @@ export const LOCAL_DIRECTOR_ENABLED_KEY = 'kinocraft.localDirector.enabled';
  * Transformers.js fires progress events for cached files too (fast),
  * so the UI must say "loading from cache", not "downloading". */
 export function modelWeightsCached(cacheUrls: readonly string[]): boolean {
+  // Weights live in the .onnx_data side file now; the small graph
+  // .onnx alone does not mean the model is downloaded.
   const name = LOCAL_MODEL_ID.split('/').pop() ?? '';
-  return cacheUrls.some((u) => u.includes(name) && /\.onnx/i.test(u));
+  return cacheUrls.some((u) => u.includes(name) && /\.onnx_data/i.test(u));
 }
 
 export function modelLoadProgressLabel(cached: boolean, percent: number): string {
@@ -167,8 +180,12 @@ export function buildLocalDirectorPrompt(
       '"renderer":{"kind":"vector" (flat illustration) or "three3d" (Three.js depth/rotation scene) or "d3-data" (D3 chart, only literal figures) or "typographic","reason":short} — choose what this scene truly needs; not everything is vector graphics. ' +
       '"plan":{"backgroundColour":hex for the scene field/sky/water,"heroColour":hex the hero is mainly coloured (must contrast background),"composition":one short line how the frame is arranged,"layers":[3 to 6 layers back-to-front, each {"name":concrete thing in the scene,"role":"background"|"midground"|"hero"|"secondary"|"foreground","colour":hex dominant colour of that layer,"size":"small"|"medium"|"large","position":"left"|"centre"|"right"|"top"|"bottom","movement":"still"|"drift"|"sway"|"bob"|"pulse"|"spin"|"shimmer"}]} — design the actual picture: exactly one hero layer (the subject, large, readable), a secondary layer when the claim has a second thing, background/midground/foreground layers that belong to this place (trees, water, buildings, ground) with real colours from the world of the script, movement only where the thing truly moves (fish sway, smoke drift, water shimmer; buildings still). Colours must be designed together like a professional illustration palette for THIS script, hero clearly separated from background. ' +
       'MUTED TEST: with sound off, a viewer must guess what the audio says from the visual alone — the proposition, not just the topic. A mountain alone does not say "underwater"; a planet alone does not say "better known than the ocean floor". Draw subject+action+relation+secondary so the claim itself is visible. Subject/draw must be a REAL logical object that belongs in that world (underwater: fish/submersible/wreck/diver; village: farmer/goat/hut; space: rocket/astronaut/planet) drawn recognisably — a fish must look like a fish (body, tail fin, eye). NEVER abstract shapes, joined random shapes, patterns, corner frames, or decoration. Background clean colour unless place is meaning. ' + 'Keep every value very short. ' +
-      'Example for 2 sentences: [{"meaning":"A farmer starts work at dawn","emotion":"calm","intention":"statement","subject":"farmer with plough","action":"ploughs","secondary":"field furrows","relation":"across","setting":"green field at sunrise","style":"warm earthy flat vector","camera":"locked"},' +
-      '{"meaning":"Rain threatens the crop","emotion":"worry","intention":"warning","subject":"dark storm cloud","action":"gathers","secondary":"the crop field","relation":"over","setting":"field under grey sky","style":"stark flat vector","camera":"zoom-in"}]',
+      'Example for 2 sentences (EVERY object has exactly this full shape, engines and plan included — never omit them): [{"meaning":"A farmer starts work at dawn","emotion":"calm","intention":"statement","subject":"farmer with plough","action":"ploughs","secondary":"field furrows","relation":"across","setting":"green field at sunrise","style":"warm earthy flat vector","camera":"locked",' +
+      '"engines":{"vector":{"draw":"farmer ploughing furrows across a green field at sunrise","avoid":"city buildings","background":"place"},"motion":{"how":"drift","speed":"slow"},"camera":{"move":"locked","reason":"calm start"},"chroma":{"palette":["#f7c873","#4d7c3a","#2e4a22"],"warmth":20,"saturation":105},"caption":{"emphasis":"dawn"},"type":null,"evidence":null,"template":{"layout":"illustration"},"documentary":null,"asset":null,"audio":{"cue":"sync-word","word":"dawn"},"renderer":{"kind":"vector","reason":"place scene"}},' +
+      '"plan":{"backgroundColour":"#f7c873","heroColour":"#8a4b2a","composition":"Farmer centre, furrows leading to sunrise","layers":[{"name":"sunrise sky","role":"background","colour":"#f7c873","size":"large","position":"top","movement":"still"},{"name":"green field with furrows","role":"midground","colour":"#4d7c3a","size":"large","position":"bottom","movement":"still"},{"name":"farmer with plough","role":"hero","colour":"#8a4b2a","size":"large","position":"centre","movement":"sway"}]}},' +
+      '{"meaning":"Rain threatens the crop","emotion":"worry","intention":"warning","subject":"dark storm cloud","action":"gathers","secondary":"the crop field","relation":"over","setting":"field under grey sky","style":"stark flat vector","camera":"zoom-in",' +
+      '"engines":{"vector":{"draw":"dark storm cloud gathering over the crop field","avoid":"sunshine","background":"place"},"motion":{"how":"push-in","speed":"normal"},"camera":{"move":"zoom-in","reason":"threat grows"},"chroma":{"palette":["#5b6672","#7d9b4e","#2f3a2a"],"warmth":-15,"saturation":80},"caption":{"emphasis":"Rain"},"type":null,"evidence":null,"template":{"layout":"illustration"},"documentary":null,"asset":null,"audio":{"cue":"swell","word":"Rain"},"renderer":{"kind":"vector","reason":"weather scene"}},' +
+      '"plan":{"backgroundColour":"#5b6672","heroColour":"#333c46","composition":"Cloud top, crop field below","layers":[{"name":"grey storm sky","role":"background","colour":"#5b6672","size":"large","position":"top","movement":"drift"},{"name":"dark storm cloud","role":"hero","colour":"#333c46","size":"large","position":"centre","movement":"drift"},{"name":"green crop field","role":"foreground","colour":"#7d9b4e","size":"large","position":"bottom","movement":"sway"}]}}]',
     user: `/no_think\nWhole script (${captions.length} sentences, context):\n${lines}\n\nDirect ONLY sentences ${from + 1} to ${to}. JSON array of exactly ${to - from} objects, in order:`,
   };
 }
@@ -187,7 +204,39 @@ const GENERIC_NOUN = /abstract|shape|pattern|background|decoration|landmark|disc
  * proposition (a second thing with no link, or a link to nothing)
  * is unusable, as is a secondary that just repeats the subject.
  */
-export function parseLocalDirection(raw: unknown, expected: number): LocalSceneDirection[] | null {
+function parseDirectionRow(row: unknown, index: number): LocalSceneDirection | null {
+  if (!row || typeof row !== 'object') return null;
+  const r = row as Record<string, unknown>;
+  const meaning = clean(r.meaning);
+  const subject = clean(r.subject, 80);
+  const setting = clean(r.setting, 80);
+  if (!meaning || !subject || !setting) return null;
+  if (GENERIC_NOUN.test(subject)) return null;
+  if (/farmer with plough/i.test(subject)) return null; // copied prompt example
+  const action = clean(r.action, 60);
+  if (!action || PLACEHOLDER.test(action)) return null;
+  let secondary = clean(r.secondary, 80);
+  let relation = clean(r.relation, 40);
+  if (PLACEHOLDER.test(secondary)) secondary = '';
+  if (PLACEHOLDER.test(relation)) relation = '';
+  if (Boolean(secondary) !== Boolean(relation)) return null;
+  if (secondary && (GENERIC_NOUN.test(secondary)
+    || secondary.toLowerCase() === subject.toLowerCase())) return null;
+  const cameraRaw = clean(r.camera, 20).toLowerCase().replace(/[\s_]+/g, '-') as LocalCamera;
+  const intentionRaw = clean(r.intention, 40).toLowerCase();
+  return {
+    index, meaning,
+    emotion: clean(r.emotion, 40) || 'neutral',
+    intention: INTENTIONS.has(intentionRaw) ? intentionRaw : 'statement',
+    subject, action, secondary, relation, setting,
+    style: clean(r.style, 80) || 'flat vector illustration',
+    camera: CAMERAS.has(cameraRaw) ? cameraRaw : 'locked',
+    plan: parseScenePlan(r.plan),
+    engines: parseEngineDecisions(r.engines),
+  };
+}
+
+function directionRows(raw: unknown): unknown[] | null {
   let data: unknown = raw;
   if (typeof raw === 'string') {
     const stripped = raw.replace(/<think>[\s\S]*?<\/think>/gi, '');
@@ -199,50 +248,36 @@ export function parseLocalDirection(raw: unknown, expected: number): LocalSceneD
   if (data && typeof data === 'object' && !Array.isArray(data)) {
     data = (data as Record<string, unknown>).scenes;
   }
-  if (!Array.isArray(data) || data.length !== expected || expected === 0) return null;
-  const out: LocalSceneDirection[] = [];
-  for (let i = 0; i < data.length; i++) {
-    const row = data[i] as Record<string, unknown> | null;
-    if (!row || typeof row !== 'object') return null;
-    const meaning = clean(row.meaning);
-    const subject = clean(row.subject, 80);
-    const setting = clean(row.setting, 80);
-    if (!meaning || !subject || !setting) return null;
-    if (GENERIC_NOUN.test(subject)) return null; // generic subject = fine-tuning failed, rules take over
-    const action = clean(row.action, 60);
-    if (!action || PLACEHOLDER.test(action)) return null; // noun-only direction: no claim to draw
-    let secondary = clean(row.secondary, 80);
-    let relation = clean(row.relation, 40);
-    if (PLACEHOLDER.test(secondary)) secondary = '';
-    if (PLACEHOLDER.test(relation)) relation = '';
-    if (Boolean(secondary) !== Boolean(relation)) return null; // half a proposition
-    if (secondary && (GENERIC_NOUN.test(secondary)
-      || secondary.toLowerCase() === subject.toLowerCase())) return null;
-    const cameraRaw = clean(row.camera, 20).toLowerCase().replace(/[\s_]+/g, '-') as LocalCamera;
-    const intentionRaw = clean(row.intention, 40).toLowerCase();
-    out.push({
-      index: i,
-      meaning,
-      emotion: clean(row.emotion, 40) || 'neutral',
-      intention: INTENTIONS.has(intentionRaw) ? intentionRaw : 'statement',
-      subject,
-      action,
-      secondary,
-      relation,
-      setting,
-      style: clean(row.style, 80) || 'flat vector illustration',
-      camera: CAMERAS.has(cameraRaw) ? cameraRaw : 'locked',
-      plan: parseScenePlan(row.plan),
-      engines: parseEngineDecisions(row.engines),
-    });
-  }
-  // Benchmark guardrails: small models sometimes copy the prompt
-  // example or repeat one scene object for every sentence. Either
-  // means direction is unusable — fall back to rules.
-  const keys = out.map(d => `${d.subject}|${d.setting}`.toLowerCase());
-  if (new Set(keys).size < Math.ceil(out.length / 2)) return null;
-  if (out.some(d => /farmer with plough/i.test(d.subject))) return null;
-  return out;
+  return Array.isArray(data) ? data : null;
+}
+
+/**
+ * Per-scene salvage (2026-12-23): one bad row or a short batch used
+ * to discard the WHOLE direction. Now each scene is validated on
+ * its own; unusable scenes come back null and rule direction fills
+ * exactly those scenes. Exact repeats after the first are dropped.
+ */
+export function parseLocalDirectionSalvage(
+  raw: unknown, expected: number,
+): (LocalSceneDirection | null)[] {
+  const rows = directionRows(raw) ?? [];
+  const seen = new Set<string>();
+  return Array.from({ length: expected }, (_, i) => {
+    const d = parseDirectionRow(rows[i], i);
+    if (!d) return null;
+    const key = `${d.subject}|${d.action}|${d.secondary}|${d.setting}|${d.meaning}|${d.camera}|${d.style}`.toLowerCase();
+    if (seen.has(key)) return null;
+    seen.add(key);
+    return d;
+  });
+}
+
+export function parseLocalDirection(raw: unknown, expected: number): LocalSceneDirection[] | null {
+  if (expected === 0) return null;
+  const rows = directionRows(raw);
+  if (!rows || rows.length !== expected) return null;
+  const out = parseLocalDirectionSalvage(rows, expected);
+  return out.every((d): d is LocalSceneDirection => d !== null) ? out : null;
 }
 
 /**
@@ -310,11 +345,19 @@ const NAMED_ENTITIES: [RegExp, string][] = [
   [/\bcoral reef\b/i, 'coral reef'],
 ];
 export function mergeLocalWithRule(
-  local: readonly LocalSceneDirection[],
+  local: readonly (LocalSceneDirection | null)[],
   rule: readonly LocalSceneDirection[],
   captions: readonly string[],
 ): LocalSceneDirection[] {
-  return local.map((d, i) => {
+  return local.map((d0, i) => {
+    // Salvage gap: this scene's Qwen row was unusable, rule direction
+    // fills exactly this scene; Qwen scenes around it stay Qwen.
+    if (!d0) return rule[i] ?? {
+      index: i, meaning: captions[i] ?? '', emotion: 'neutral', intention: 'statement',
+      subject: 'scene subject', action: 'appears', secondary: '', relation: '',
+      setting: 'scene setting', style: 'flat vector illustration', camera: 'locked' as LocalCamera,
+    };
+    const d = d0;
     const r = rule[i];
     const caption = captions[i] ?? '';
     const named = NAMED_ENTITIES.find(([rx]) => rx.test(caption))?.[1];

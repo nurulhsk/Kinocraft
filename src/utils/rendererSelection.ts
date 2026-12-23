@@ -25,7 +25,7 @@ const DATA_STRONG = /\b(chart|graph|benchmark|percent|percentage|statistics|data
 // flat drawing (owner 2026-12-23: Three.js/D3 assets must actually
 // be used visibly, not only exist in code). Ordinary story subjects
 // (rocket launch, village, fish) stay illustration.
-const THREE_STRONG = /\b(3d|three-dimensional|rotate|rotating|orbit\w*|satellite|globe|planet|mars|moon|earth from space|asteroid|comet|crystal|gem|diamond|atom|molecule|volcano|pyramid|tunnel|fly ?through|inside the (cave|tunnel|machine|engine))\b/i;
+const THREE_STRONG = /\b(3d|three-dimensional|rotate|rotates|rotating|rotation|spins|spinning|orbit\w*|satellite|globe|planet|mars|moon|earth from space|asteroid|comet|crystal|gem|diamond|atom|molecule|volcano|pyramid|tunnel|fly ?through|inside the (cave|tunnel|machine|engine))\b/i;
 
 export function chooseRenderer(
   caption: string,

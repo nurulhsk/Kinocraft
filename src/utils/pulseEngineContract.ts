@@ -26,6 +26,7 @@ import { planAutonomousDocumentary, type DocumentarySegmentPlan } from './docume
 import { planAutonomousSceneTemplate, type SceneTemplateSegmentPlan } from './sceneTemplateIntelligence';
 import { planAutonomousAssets, type AssetSegmentPlan } from './assetVaultIntelligence';
 import { analyzeTypographicScript, typographicEnginePlan } from './typographicStyle';
+import type { LocalSceneDirection } from './localDirector';
 
 /**
  * PulseCut <-> engine communication contract (owner order, 2026-12-22):
@@ -161,6 +162,10 @@ function particleFor(decision: PulseSegmentDecision): string | null {
  */
 export function planPulseEngineInstructions(
   captions: readonly string[],
+  /** Effective Qwen direction when the local model actually ran.
+   * Engine selection then comes from Qwen's per-scene planning
+   * (engines/renderer/template decisions), rules only fill gaps. */
+  localDirection?: readonly (LocalSceneDirection | null)[] | null,
 ): PulseEnginePlan {
   const decisions = directPulseScript(captions);
   const brain = analyzePulseScript(decisions);
@@ -203,6 +208,20 @@ export function planPulseEngineInstructions(
     intent,
     payload: {
       ...payload, brain: brain.segments[d.index],
+      ...(localDirection?.[d.index]?.engines ? {
+        qwen: {
+          meaning: localDirection[d.index]!.meaning,
+          subject: localDirection[d.index]!.subject,
+          action: localDirection[d.index]!.action,
+          secondary: localDirection[d.index]!.secondary,
+          relation: localDirection[d.index]!.relation,
+          setting: localDirection[d.index]!.setting,
+          emotion: localDirection[d.index]!.emotion,
+          intention: localDirection[d.index]!.intention,
+          plan: localDirection[d.index]!.plan,
+          engines: localDirection[d.index]!.engines,
+        },
+      } : {}),
       ...(typoPlans ? {
         style: 'typographic',
         typographic: {
@@ -232,8 +251,21 @@ export function planPulseEngineInstructions(
     const isMap = /\b(map|country|countries|border|region)\b|মানচিত্র|देश|नक्शा/iu.test(text);
     const isChapter = Boolean(d.chapter) && d.index > 0;
     const evidenceSubModule = isMap ? 'geo-motion' : 'data-motion';
-    const primary: PulseEngineId =
-      d.mode === 'data-visual' ? 'evidence'
+    const qwen = localDirection?.[d.index]?.engines ? localDirection[d.index]! : null;
+    const qe = qwen?.engines;
+    const literalFigure = Boolean(qe?.evidence?.figure && text.includes(qe.evidence.figure));
+    const primary: PulseEngineId = qe
+      ? literalFigure ? 'evidence'
+        : qe.renderer?.kind === 'd3-data' && /\d/.test(text) ? 'evidence'
+        : qe.renderer?.kind === 'typographic' || qe.template?.layout === 'typographic'
+          || (qe.vector === null && qe.type) ? 'type-motion'
+        : qe.vector ? 'vector-forge'
+        : qe.asset ? 'asset-vault'
+        : d.mode === 'data-visual' ? 'evidence'
+        : d.mode === 'typography' ? 'type-motion'
+        : d.mode === 'scene' ? 'vector-forge'
+        : 'asset-vault'
+      : d.mode === 'data-visual' ? 'evidence'
       : d.mode === 'typography' ? 'type-motion'
       : d.mode === 'scene' ? 'vector-forge'
       : 'asset-vault';
@@ -241,8 +273,8 @@ export function planPulseEngineInstructions(
     // --- primary visual engine, chosen from script meaning ---
     if (primary === 'vector-forge') {
       add(d, 'vector-forge', 'primary', 100, 'draw staged layered scene',
-        { subjects: d.subjects, staging: d.staging, presentation: d.presentation === 'speech-bubble' ? 'scene' : d.presentation, template: d.template, contrastDirection: d.contrastDirection, semanticTokens: d.semanticTokens, variant: d.variant, motion: d.motion },
-        `${d.subjects.length} concrete subject(s), ${d.arc}/${d.tone}: full staged scene`,
+        { subjects: qwen ? [qwen.subject, ...(qwen.secondary ? [qwen.secondary] : [])] : d.subjects, staging: d.staging, presentation: d.presentation === 'speech-bubble' ? 'scene' : d.presentation, template: d.template, contrastDirection: d.contrastDirection, semanticTokens: d.semanticTokens, variant: d.variant, motion: d.motion },
+        qwen ? `Qwen planned: ${qwen.subject} ${qwen.action}${qwen.secondary ? ` ${qwen.relation} ${qwen.secondary}` : ''} in ${qwen.setting}` : `${d.subjects.length} concrete subject(s), ${d.arc}/${d.tone}: full staged scene`,
         [FLAT, NO_TEXT_IN_ART, 'layer by layer, every layer animatable']);
       const sceneTemplate = sceneTemplatePlan.segments[d.index];
       add(d, 'scene-template', 'support', 40, 'template setting parts + beat accents',
@@ -358,7 +390,20 @@ export function planPulseEngineInstructions(
        'motion-comfort caps: bounded overshoot and physics amplitude',
        'manual motion tracks always win'], [`seg${d.index}:${primary}`],
       motionSubTasks);
-    const camera = cameraPlan.segments[d.index];
+    const ruleCamera = cameraPlan.segments[d.index];
+    const qwenMove = qe?.camera?.move ?? qwen?.camera;
+    const camera: CameraSegmentPlan = qwen && qwenMove ? {
+      ...ruleCamera,
+      move: qwenMove === 'locked' ? 'static-hold'
+        : qwenMove === 'zoom-in' ? 'push-in'
+        : qwenMove === 'zoom-out' ? 'pull-back'
+        : qwenMove === 'slide-side' ? 'pan-follow' : 'tilt-reveal',
+      fromZoom: qwenMove === 'locked' ? 1 : qwenMove === 'zoom-out' ? 1.13 : 1.02,
+      toZoom: qwenMove === 'locked' ? 1 : qwenMove === 'zoom-out' ? 1.03 : 1.13,
+      targetY: qwenMove === 'slide-down' ? 55 : qwenMove === 'slide-up' ? 45 : ruleCamera.targetY,
+      targetX: qwenMove === 'slide-side' ? 55 : ruleCamera.targetX,
+      reasons: [`Qwen camera: ${qwenMove}${qe?.camera?.reason ? ` (${qe.camera.reason})` : ''}`, ...ruleCamera.reasons],
+    } : ruleCamera;
     add(d, 'camera-motion', 'support', 45,
       `${camera.shotScale} ${camera.move}, subject stays framed`,
       { arc: d.arc, transition: d.transition, parallaxFactor: camera.parallaxFactor, camera, autonomous: true },

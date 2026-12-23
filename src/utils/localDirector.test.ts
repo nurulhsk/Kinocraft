@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  buildLocalDirectorPrompt, parseLocalDirection, localCameraMotion, localProposition, localVisualHint, modelWeightsCached, modelLoadProgressLabel,
+  buildLocalDirectorPrompt, parseLocalDirection, parseLocalDirectionSalvage, mergeLocalWithRule, LOCAL_MODEL_ID, localCameraMotion, localProposition, localVisualHint, modelWeightsCached, modelLoadProgressLabel,
 } from './localDirector';
 
 const ROW = {
@@ -132,8 +132,10 @@ test('per-engine Qwen decisions parse tuned, invalid engine becomes null only', 
 });
 
 test('cached weights say loading from cache, not downloading', () => {
-  assert.equal(modelWeightsCached(['https://huggingface.co/onnx-community/Qwen3-1.7B-ONNX/resolve/main/onnx/model_q4f16.onnx']), true);
-  assert.equal(modelWeightsCached(['https://huggingface.co/onnx-community/Qwen3-1.7B-ONNX/resolve/main/config.json']), false);
+  assert.equal(LOCAL_MODEL_ID, 'Agentic-Company/Qwen3-1.7B-ONNX-external-data');
+  assert.equal(modelWeightsCached(['https://huggingface.co/Agentic-Company/Qwen3-1.7B-ONNX-external-data/resolve/main/onnx/model_q4f16.onnx_data']), true);
+  assert.equal(modelWeightsCached(['https://huggingface.co/Agentic-Company/Qwen3-1.7B-ONNX-external-data/resolve/main/onnx/model_q4f16.onnx']), false);
+  assert.equal(modelWeightsCached(['https://huggingface.co/onnx-community/Qwen3-1.7B-ONNX/resolve/main/onnx/model_q4f16.onnx']), false);
   assert.equal(modelWeightsCached([]), false);
   assert.match(modelLoadProgressLabel(true, 40), /from cache/);
   assert.doesNotMatch(modelLoadProgressLabel(true, 40), /Downloading/);
@@ -166,4 +168,34 @@ test('batch prompt asks only for the batch, whole script as context', () => {
   assert.match(user, /exactly 4 objects/);
   assert.match(system, /"plan"/);
   assert.match(system, /"layers"/);
+});
+
+test('salvage: bad row and short batch keep usable Qwen scenes', () => {
+  const bad = { meaning: 'x' };
+  const out = parseLocalDirectionSalvage(JSON.stringify([ROW, bad,
+    { ...ROW, subject: 'snailfish', setting: 'trench floor' }]), 4);
+  assert.equal(out.length, 4);
+  assert.equal(out[0]?.subject, 'submersible');
+  assert.equal(out[1], null);
+  assert.equal(out[2]?.subject, 'snailfish');
+  assert.equal(out[3], null);
+  const rule = parseLocalDirection(JSON.stringify([
+    { ...ROW, subject: 'rule one', setting: 'rule place' },
+    { ...ROW, subject: 'rule two', setting: 'rule place two' },
+    { ...ROW, subject: 'rule three', setting: 'rule place three' },
+    { ...ROW, subject: 'rule four', setting: 'rule place four' },
+  ]), 4)!;
+  const merged = mergeLocalWithRule(out, rule, ['a', 'b', 'c', 'd']);
+  assert.equal(merged[0].subject, 'submersible');
+  assert.equal(merged[1].subject, 'rule two');
+  assert.equal(merged[2].subject, 'snailfish');
+  assert.equal(merged[3].subject, 'rule four');
+});
+
+test('prompt example carries full engines and plan objects', () => {
+  const { system } = buildLocalDirectorPrompt(['One.']);
+  assert.match(system, /"engines":\{"vector"/);
+  assert.match(system, /"renderer":\{"kind":"vector"/);
+  assert.match(system, /"plan":\{"backgroundColour"/);
+  assert.match(system, /"role":"hero"/);
 });

@@ -1,5 +1,5 @@
 import {
-  parseLocalDirection, LOCAL_DIRECTOR_ENABLED_KEY, LOCAL_MODEL_ID, modelWeightsCached, type LocalSceneDirection,
+  parseLocalDirectionSalvage, LOCAL_DIRECTOR_ENABLED_KEY, LOCAL_MODEL_CACHE_NAMES, LOCAL_MODEL_NAME, modelWeightsCached, type LocalSceneDirection,
 } from './localDirector';
 
 /**
@@ -32,8 +32,7 @@ export async function removeLocalModelCache(): Promise<number> {
     for (const name of await caches.keys()) {
       const cache = await caches.open(name);
       for (const request of await cache.keys()) {
-        const modelName = LOCAL_MODEL_ID.split('/').pop() ?? '';
-        if ((modelName && request.url.includes(modelName)) || /Qwen2\.5-0\.5B/i.test(request.url)) {
+        if (LOCAL_MODEL_CACHE_NAMES.some(n => n && request.url.includes(n)) || /Qwen2\.5-0\.5B/i.test(request.url)) {
           if (await cache.delete(request)) removed++;
         }
       }
@@ -55,8 +54,19 @@ export async function localModelCached(): Promise<boolean> {
   } catch { return false; }
 }
 
+export const LOCAL_DIRECTOR_STATUS_KEY = 'kinocraft.localDirector.lastStatus';
+/** Last run outcome, persisted so it stays visible after the
+ * PulseCut modal closes on apply — no silent rule fallback. */
+export function lastLocalDirectorStatus(): string {
+  try { return localStorage.getItem(LOCAL_DIRECTOR_STATUS_KEY) ?? ''; } catch { return ''; }
+}
+function saveLocalDirectorStatus(status: string): void {
+  try { localStorage.setItem(LOCAL_DIRECTOR_STATUS_KEY, status); } catch { /* best effort */ }
+}
+
 export interface LocalDirectorRunResult {
-  direction: LocalSceneDirection[] | null;
+  /** Per-scene Qwen direction; null entries = rule fills that scene. */
+  direction: (LocalSceneDirection | null)[] | null;
   /** Human-readable outcome for the PulseCut status line. */
   status: string;
   elapsedMs?: number;
@@ -77,41 +87,52 @@ export function runLocalDirector(
     try {
       worker = new Worker(new URL('./localDirector.worker.ts', import.meta.url), { type: 'module' });
     } catch {
-      resolve({ direction: null, status: 'Local director unavailable in this browser; using rule-based direction.' });
+      const status = `${LOCAL_MODEL_NAME} model did NOT run (worker unavailable in this browser). This video used rule-based direction only — Qwen planning was not used.`; saveLocalDirectorStatus(status); resolve({ direction: null, status });
       return;
     }
     let settled = false;
     const finish = (result: LocalDirectorRunResult) => {
       if (settled) return;
       settled = true;
+      saveLocalDirectorStatus(result.status);
       clearTimeout(timer);
       worker.terminate();
       resolve(result);
     };
     const timer = setTimeout(() => finish({
       direction: null,
-      status: 'Local director timed out; using rule-based direction.',
+      status: `${LOCAL_MODEL_NAME} model did NOT finish (timed out). This video used rule-based direction only — Qwen planning was not used.`,
     }), timeoutMs);
     worker.onmessage = ({ data }: MessageEvent<{
-      progress?: string; text?: string; error?: string; elapsedMs?: number; device?: string;
+      progress?: string; error?: string; elapsedMs?: number; device?: string;
+      batches?: { from: number; to: number; text: string; error?: string }[];
     }>) => {
       if (data.progress) { onProgress(data.progress); return; }
       if (data.error) {
-        finish({ direction: null, status: `Local director failed (${data.error.slice(0, 120)}); using rule-based direction.` });
+        finish({ direction: null, status: `${LOCAL_MODEL_NAME} model did NOT run (${data.error.slice(0, 120)}). This video used rule-based direction only — Qwen planning was not used.` });
         return;
       }
-      const direction = parseLocalDirection(data.text ?? '', captions.length);
-      finish(direction
+      // Per-batch/per-scene salvage: keep every usable Qwen scene.
+      const direction: (LocalSceneDirection | null)[] = Array(captions.length).fill(null);
+      for (const batch of data.batches ?? []) {
+        const rows = parseLocalDirectionSalvage(batch.text, batch.to - batch.from);
+        rows.forEach((row, i) => { direction[batch.from + i] = row ? { ...row, index: batch.from + i } : null; });
+      }
+      const usable = direction.filter(Boolean).length;
+      const secs = Math.round((data.elapsedMs ?? 0) / 1000);
+      finish(usable
         ? {
             direction,
             elapsedMs: data.elapsedMs,
-            status: `Local director read the whole script (${data.device ?? 'device'}, ${Math.round((data.elapsedMs ?? 0) / 1000)}s).`,
+            status: usable === captions.length
+              ? `${LOCAL_MODEL_NAME} read the whole script and planned all ${usable} scenes (${data.device ?? 'device'}, ${secs}s).`
+              : `${LOCAL_MODEL_NAME} planned ${usable} of ${captions.length} scenes (${data.device ?? 'device'}, ${secs}s); rule direction filled the other ${captions.length - usable}.`,
           }
-        : { direction: null, status: 'Local director returned unusable direction; using rule-based direction.' });
+        : { direction: null, status: `${LOCAL_MODEL_NAME} ran but returned no usable scene plan. This video used rule-based direction only — Qwen planning was not used.` });
     };
     worker.onerror = () => finish({
       direction: null,
-      status: 'Local director worker failed; using rule-based direction.',
+      status: `${LOCAL_MODEL_NAME} model did NOT run (worker failed). This video used rule-based direction only — Qwen planning was not used.`,
     });
     worker.postMessage({ captions: [...captions], cached });
   }));

@@ -1,5 +1,5 @@
 import { executePulsePlan } from '../utils/pulseExecution';
-import { localDirectorEnabled, runLocalDirector, setLocalDirectorEnabled } from '../utils/localDirectorClient';
+import { lastLocalDirectorStatus, localDirectorEnabled, runLocalDirector, setLocalDirectorEnabled } from '../utils/localDirectorClient';
 import { LOCAL_MODEL_NAME, LOCAL_MODEL_SIZE_MB } from '../utils/localDirector';
 import { BUILD_STAMP } from '../buildStamp';
 import {buildNarratedProcessScene,readProcessCues,type ProcessCue} from '../utils/editorialProcess';
@@ -198,7 +198,7 @@ export function PulseCutModal({
   // Optional local model local director: OFF by default, model downloads
   // only when enabled + building; toggle off deletes the model cache.
   const [useLocalDirector,setUseLocalDirector]=useState(()=>localDirectorEnabled());
-  const [localDirectorStatus,setLocalDirectorStatus]=useState('');
+  const [localDirectorStatus,setLocalDirectorStatus]=useState(()=>lastLocalDirectorStatus());
   const [generating,setGenerating]=useState(false);
   const generationJob=useRef<AbortController|null>(null);
   useEffect(()=>{if(!isOpen){generationJob.current?.abort();generationJob.current=null;setGenerating(false);setVaultStatus('');}return()=>{generationJob.current?.abort();generationJob.current=null;};},[isOpen]);
@@ -700,7 +700,11 @@ export function PulseCutModal({
       // Main's offline process diagram is already audio-timed via captionRows; director execution must not retime it.
       assertGeneratedScenes(scenes,profile.durationSec,[]);
     } else {
-      const execution=executePulsePlan([scenes,[...discovered,...customLibraryAssets,...getBuiltInAssetCatalog()],generationAnalysis.beats,generationAnalysis.pauses,ratio,subtitleCues,readPulsePreferences()],enableAutoFoley,localDirection);
+      // Fresh build, fresh material (owner 2026-12-23): saved vault
+      // assets from previous videos are NOT fed into a new build —
+      // old material was being inserted into new videos. The vault
+      // stays available by explicit import/discovery only.
+      const execution=executePulsePlan([scenes,[...discovered,...getBuiltInAssetCatalog()],generationAnalysis.beats,generationAnalysis.pauses,ratio,subtitleCues,readPulsePreferences()],enableAutoFoley,localDirection);
       scenes=execution.scenes;
       assertGeneratedScenes(scenes,profile.durationSec,subtitleCues);
       check();

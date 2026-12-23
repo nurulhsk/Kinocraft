@@ -791,7 +791,7 @@ export function applyPulseEngineDecisions(
   scenes: Scene[],
   captions?: readonly string[],
   aspectRatio?: AspectRatio,
-  localDirection?: readonly LocalSceneDirection[] | null,
+  localDirection?: readonly (LocalSceneDirection | null)[] | null,
 ): PulseSceneApplyResult {
   const allCaptions = captions ?? scenes.map(s => s.caption);
   // No-model intelligence is the DEFAULT director (owner 2026-12-22):
@@ -799,11 +799,14 @@ export function applyPulseEngineDecisions(
   // scene; the optional local model, when enabled, overrides it.
   const ruleDirection = understandScript(allCaptions).directions;
   // Model authoritative + world continuity merged, never replaced.
-  const effectiveDirection = localDirection
-    ? mergeLocalWithRule(localDirection, ruleDirection, allCaptions)
+  const hasLocal = Boolean(localDirection?.some(Boolean));
+  const effectiveDirection = hasLocal
+    ? mergeLocalWithRule(localDirection!, ruleDirection, allCaptions)
     : ruleDirection;
-  const directionSource = localDirection ? 'local-director' as const : 'rule-director' as const;
-  const plan = planPulseEngineInstructions(allCaptions);
+  const directionSource = hasLocal ? 'local-director' as const : 'rule-director' as const;
+  // Effective Qwen direction drives engine selection in the plan
+  // itself, not only the drawing pass (2026-12-23 abort fix).
+  const plan = planPulseEngineInstructions(allCaptions, hasLocal ? effectiveDirection : undefined);
   const report = executePulseEnginePlan(plan, { scenes });
   const applied: string[] = [];
   const out: Scene[] = structuredClone(scenes);

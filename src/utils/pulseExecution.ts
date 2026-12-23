@@ -10,7 +10,7 @@ import {orchestratePulse, type PulseStage} from './pulseOrchestration';
 import {applyPulseEngineDecisions} from './pulseSceneApply';
 import {decideAutonomousSequence, statsFromPalette} from './chromaAutonomous';
 /** Single entry point for generated scenes; manual editing never calls this. */
-export function executePulsePlan(args: Parameters<typeof directPulseLayers>, enableAutoFoley:boolean, localDirection?: readonly import('./localDirector').LocalSceneDirection[] | null) {
+export function executePulsePlan(args: Parameters<typeof directPulseLayers>, enableAutoFoley:boolean, localDirection?: readonly (import('./localDirector').LocalSceneDirection | null)[] | null) {
  const issues:PulseQualityIssue[]=[];const suppressed=new Set<string>();
  const stages:PulseStage[]=[
   {id:'visual-quality',after:[],run:s=>{const r=inspectPulseQuality(s);issues.push(...r.issues);return r.scenes;}},
