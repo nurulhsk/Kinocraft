@@ -216,6 +216,9 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
   const [customBackdrop,setCustomBackdrop]=useState(DEFAULT_VECTOR_CUSTOM_BACKDROP);
   const backdropFill=vectorCanvasBackdropFill(backdrop,customBackdrop);
   const [canvasTool,setCanvasTool]=useState<'edit'|'move'|'groupMove'|'transform'|'measure'|'marquee'|'pencil'|'anchorLasso'|ShapeDragMode>('edit');
+  const [brushColor,setBrushColor]=useState('#66e0c2');
+  const [brushWidth,setBrushWidth]=useState(8);
+  const [brushSmoothing,setBrushSmoothing]=useState(0.4);
   const activeCanvasTool=viewport.hand?'hand':newPath?'pen':canvasTool;
   const groupMoveTool=activeCanvasTool==='groupMove';
   const moveTool=activeCanvasTool==='move'||groupMoveTool;
@@ -522,6 +525,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
     onSelect:ids=>{if(graphic)setMarqueeSelection({source:graphic,ids});},
   });
   const pencil=useVectorPencil({
+    style:{stroke:brushColor,width:brushWidth,smoothing:brushSmoothing},
     enabled:pencilTool&&!busy&&!svgPending&&(graphic?.paths.length??0)<MAX_VECTOR_PATHS,
     onExit:()=>setCanvasTool('edit'),
     onAdd:added=>{
@@ -592,6 +596,22 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
     <div className="grid gap-4 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
       <div>
         <VectorViewportControls view={viewport.view} hand={viewport.hand} disabled={busy||svgPending} onHand={next=>{if(next)setCanvasTool('edit');setSnapGuides([]);viewport.setHand(next);}} onZoom={viewport.zoom} onFit={viewport.fit} onReset={viewport.reset}/>
+        <div role="group" aria-label="Hand drawing tools" className="my-2 rounded-lg border border-teal-300/30 bg-teal-300/5 p-2">
+          <div className="flex flex-wrap items-center gap-1">
+            <span className="text-xs font-semibold mr-1">✏️ Hand drawing</span>
+            <button className={button} type="button" aria-pressed={pencilTool} disabled={busy||svgPending||newPath||(graphic?.paths.length??0)>=MAX_VECTOR_PATHS} onClick={()=>chooseCanvasTool('pencil')}>Pencil — draw freehand</button>
+            <button className={button} type="button" aria-pressed={activeCanvasTool==='pen'} disabled={busy||svgPending||(graphic?.paths.length??0)>=MAX_VECTOR_PATHS} onClick={startPath}>Pen — click anchors, drag curves</button>
+            <button className={button} type="button" aria-pressed={shapeMode==='rectangle'} disabled={busy||svgPending||newPath} onClick={()=>chooseCanvasTool('rectangle')}>Rectangle</button>
+            <button className={button} type="button" aria-pressed={shapeMode==='ellipse'} disabled={busy||svgPending||newPath} onClick={()=>chooseCanvasTool('ellipse')}>Ellipse</button>
+            <button className={button} type="button" aria-pressed={activeCanvasTool==='edit'} disabled={busy||svgPending||newPath} onClick={()=>{setCanvasTool('edit');setSnapGuides([]);}}>Select / edit anchors</button>
+          </div>
+          <div className="flex flex-wrap items-center gap-3 mt-2 text-xs">
+            <label>Brush colour <input aria-label="Brush colour" type="color" value={brushColor} onChange={e=>setBrushColor(e.target.value)}/></label>
+            <label>Brush width {brushWidth} <input aria-label="Brush width" type="range" min={1} max={40} step={1} value={brushWidth} onChange={e=>setBrushWidth(+e.target.value)}/></label>
+            <label>Smoothing {Math.round(brushSmoothing*100)}% <input aria-label="Brush smoothing" type="range" min={0} max={1} step={0.05} value={brushSmoothing} onChange={e=>setBrushSmoothing(+e.target.value)}/></label>
+            <span className="text-white/60">Mouse, touch or stylus on the canvas — every stroke becomes editable anchors. Escape cancels.</span>
+          </div>
+        </div>
         <div role="group" aria-label="Canvas measurement and selection" className="flex flex-wrap gap-1">
           <button className={button} type="button" aria-pressed={measureTool} disabled={busy||svgPending||newPath} onClick={()=>chooseCanvasTool('measure')}>Measure distance and angle</button>
           <button className={button} type="button" aria-pressed={marqueeTool} disabled={busy||svgPending||newPath||!graphic?.paths.length} onClick={()=>chooseCanvasTool('marquee')}>Select paths with marquee</button>
