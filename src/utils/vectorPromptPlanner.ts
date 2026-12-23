@@ -742,20 +742,20 @@ function bridge(d:Drawing):VectorGenerationContract['parts']{
  d.box('water-highlight','Water / highlight',228,782,210,15,7,'#ffffff',{appearance:{opacity:.45}});
  // Slender suspension construction: narrow pillars, delicate cables,
  // many thin hangers and a narrow deck — a bridge, not two towers.
- d.poly('pier-left','Pier / left',[[302,598],[326,598],[322,782],[306,782]],'#71808f',{gradient:grad('#9fb0bd','#556575',0)});
- d.poly('pier-right','Pier / right',[[674,598],[698,598],[694,782],[678,782]],'#71808f',{gradient:grad('#9fb0bd','#556575',0)});
- d.box('tower-left','Tower / left',308,248,11,422,4,a.base,{gradient:grad(a.light,a.base,0)});
- d.box('tower-right','Tower / right',680,248,11,422,4,a.base,{gradient:grad(a.base,a.dark,0)});
+ d.poly('pier-left','Pier / left',[[307,598],[321,598],[319,782],[309,782]],'#71808f',{gradient:grad('#9fb0bd','#556575',0)});
+ d.poly('pier-right','Pier / right',[[679,598],[693,598],[691,782],[681,782]],'#71808f',{gradient:grad('#9fb0bd','#556575',0)});
+ d.box('tower-left','Tower / left',310,248,8,422,3,a.base,{gradient:grad(a.light,a.base,0)});
+ d.box('tower-right','Tower / right',682,248,8,422,3,a.base,{gradient:grad(a.base,a.dark,0)});
  d.box('tower-left-cap','Tower / left cap',301,232,26,16,5,a.dark,{gradient:grad(a.base,a.dark)});
  d.box('tower-right-cap','Tower / right cap',673,232,26,16,5,a.dark,{gradient:grad(a.base,a.dark)});
- d.stroke('cable-left','Cable / main left',[{x:112,y:546,out:[200,420]},{x:314,y:252,in:[252,330]}],a.dark,5);
- d.stroke('cable-center','Cable / main centre',[{x:314,y:252,out:[400,470]},{x:500,y:536,in:[452,522],out:[548,522]},{x:686,y:252,in:[600,470]}],a.dark,5);
- d.stroke('cable-right','Cable / main right',[{x:686,y:252,out:[748,330]},{x:888,y:546,in:[800,420]}],a.dark,5);
+ d.stroke('cable-left','Cable / main left',[{x:112,y:546,out:[200,420]},{x:314,y:252,in:[252,330]}],a.dark,3.5);
+ d.stroke('cable-center','Cable / main centre',[{x:314,y:252,out:[400,470]},{x:500,y:536,in:[452,522],out:[548,522]},{x:686,y:252,in:[600,470]}],a.dark,3.5);
+ d.stroke('cable-right','Cable / main right',[{x:686,y:252,out:[748,330]},{x:888,y:546,in:[800,420]}],a.dark,3.5);
  // Hangers follow the main cable curve down to the deck, evenly spaced.
  for(let i=0;i<19;i++){const x=128+i*40.5;const cableY=x<314?546-(x-112)*1.45:x>686?252+(x-686)*1.45:536-Math.pow(Math.abs(x-500)/186,2)*284;
   d.box('suspender-'+i,'Cable / suspender '+(i+1),x-1,Math.max(258,cableY),2,552-Math.max(258,cableY),1,a.dark,{appearance:{opacity:.85}});}
  d.box('railing','Bridge deck / railing',105,540,790,5,2,d.brief.modern?a.light:'#e8dcc0',{gradient:grad('#ffffff','#c9b48c')});
- d.box('deck','Bridge deck',105,552,790,15,6,'#3d4c5e',{gradient:grad('#5d7186','#2c3a4a')});
+ d.box('deck','Bridge deck',105,554,790,10,4,'#3d4c5e',{gradient:grad('#5d7186','#2c3a4a')});
  return [{name:'Bridge deck',minPaths:2,minSpan:700},{name:'Tower',minPaths:4,colors:[a.base]},{name:'Cable',minPaths:8},{name:'Water',minPaths:2},{name:'Pier',minPaths:2}];
 }
 function factory(d:Drawing):VectorGenerationContract['parts']{
@@ -1309,7 +1309,7 @@ function detailLayers(d:Drawing){
   [[618,196,70,44],[676,150,86,52]].forEach(([x,y,w,h],i)=>d.oval('detail-smoke-'+i,'Smoke / extra puff '+(i+1),x,y,w,h,'#c8d4dc',{appearance:{opacity:.75}}));
   break;
  case 'car':
-  line('door-line','Car body / door outline',[[428,586],[428,716],[586,716],[586,586]],a.dark,5);
+  line('door-line','Car body / door outline',[[428,586],[428,716],[586,716],[586,586]],a.dark,3.5);
   d.oval('detail-mirror','Car body / mirror',688,540,44,30,'#334254',{gradient:grad('#71839a','#263242')});
   [[300,730],[705,730]].forEach(([x,y],i)=>{for(let j=0;j<3;j++){const t=j*Math.PI/3;
    line('spoke-'+i+'-'+j,'Wheel / spoke '+(i*3+j+1),[[x-44*Math.cos(t),y-44*Math.sin(t)],[x+44*Math.cos(t),y+44*Math.sin(t)]],'#54687c',8);}});
@@ -1325,8 +1325,8 @@ function detailLayers(d:Drawing){
   for(let i=0;i<7;i++)d.box('detail-sleeper-'+i,'Track / sleeper '+(i+1),190+i*96,806,54,16,6,'#7a5233',{appearance:{opacity:.9}});
   break;
  case 'boat':
-  line('sail-seam-1','Sail / seam 1',[[528,300],[600,520]],a.dark,5);
-  line('sail-seam-2','Sail / seam 2',[[496,340],[420,540]],a.dark,5);
+  line('sail-seam-1','Sail / seam 1',[[528,300],[600,520]],a.dark,3.5);
+  line('sail-seam-2','Sail / seam 2',[[496,340],[420,540]],a.dark,3.5);
   d.poly('detail-flag','Sail / flag',[[500,150],[566,168],[500,192]],'#c84b54',{gradient:grad('#e87a6a','#a83a44')});
   [300,500,700].forEach((x,i)=>line('wave-line-'+i,'Hull / wave line '+(i+1),[[x,826],[x+110,826]],'#ffffff',7));
   line('bird-1','Sail / bird 1',[[240,220],[262,202],[284,220]],'#33465e',6);
@@ -1912,7 +1912,7 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
   // Logical anchorage: abutment banks under both deck ends, so the
   // deck lands on ground instead of ending in air.
   const deckY=(e.slot.top+(e.slot.bottom-e.slot.top)*0.52)/1000;
-  add([d.blob('Staged mid / Bridge abutment left',[[0,deckY+0.04],[0.04,deckY+0.015],[0.09,deckY+0.03],[0.1,deckY+0.06],[0.05,deckY+0.075],[0,deckY+0.07]],'#2c445c','none',0,0.35),
+  add([d.blob('Staged mid / Bridge abutment left',[[0,deckY+0.055],[0.035,deckY+0.035],[0.07,deckY+0.045],[0.075,deckY+0.065],[0.03,deckY+0.075],[0,deckY+0.07]],'#2c445c','none',0,0.35),
    d.blob('Staged mid / Bridge abutment right',[[e.slot.right/1000-0.04,deckY+0.08],[e.slot.right/1000-0.01,deckY+0.03],[e.slot.right/1000+0.05,deckY+0.04],[e.slot.right/1000+0.07,deckY+0.09],[e.slot.right/1000+0.02,deckY+0.11]],'#3d5468')],
    'stage-bridge-abutments','bridge abutments (mid)');
   placeSubject(e,e.slot,'stage-bridge-'+i,'Staged mid: ');
@@ -1937,12 +1937,12 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
  if(/rock|bank|foreground|vegetation/i.test(prompt)){
   // Irregular rocky bank: jagged crest grounding the mid subjects,
   // facet planes and scrub patches instead of one flat slab.
-  fore.push(d.blob('Staged foreground / Rocky bank right',[[0.56,0.95],[0.64,0.85],[0.72,0.87],[0.79,0.79],[0.87,0.82],[0.93,0.76],[1,0.78],[1,1],[0.68,1],[0.6,0.97]],'#2c3a55','none',0,0.7));
+  fore.push(d.blob('Staged foreground / Rocky bank right',[[0.56,0.97],[0.64,0.89],[0.72,0.9],[0.79,0.84],[0.87,0.86],[0.93,0.82],[1,0.83],[1,1],[0.68,1],[0.6,0.97]],'#2c3a55','none',0,0.7));
   fore.push(d.blob('Staged foreground / Bank rock facet right 1',[[0.7,0.83],[0.76,0.74],[0.84,0.78],[0.8,0.88],[0.72,0.9]],'#3d4f6e','none',0,0.35));
   fore.push(d.blob('Staged foreground / Bank rock facet right 2',[[0.86,0.82],[0.9,0.76],[0.97,0.79],[0.95,0.88],[0.88,0.88]],'#46586e','none',0,0.35));
   fore.push(d.blob('Staged foreground / Bank rock facet right 3',[[0.62,0.92],[0.7,0.86],[0.76,0.92],[0.7,0.98],[0.63,0.97]],'#35465c','none',0,0.35));
   fore.push(d.blob('Staged foreground / Bank vegetation right',[[0.66,0.88],[0.76,0.83],[0.88,0.84],[0.96,0.82],[1,0.84],[0.94,0.88],[0.8,0.89],[0.7,0.9]],'#2f5d5a'));
-  fore.push(d.blob('Staged foreground / Rocky bank left',[[0,0.82],[0.08,0.76],[0.15,0.8],[0.22,0.78],[0.3,0.86],[0.34,0.94],[0.2,1],[0,1]],'#2c3a55','none',0,0.45));
+  fore.push(d.blob('Staged foreground / Rocky bank left',[[0,0.86],[0.08,0.81],[0.15,0.84],[0.22,0.83],[0.3,0.89],[0.34,0.95],[0.2,1],[0,1]],'#2c3a55','none',0,0.45));
   fore.push(d.blob('Staged foreground / Bank rock facet left',[[0.08,0.82],[0.15,0.8],[0.2,0.88],[0.12,0.93],[0.05,0.9]],'#3d4f6e','none',0,0.35));
   // Scatter Brush stones along the bank crest + Live Corners facets.
   fore.push(d.blob('Staged foreground / Bank vegetation left',[[0,0.86],[0.1,0.81],[0.2,0.85],[0.26,0.9],[0.14,0.95],[0,0.94]],'#2f5d5a'));
