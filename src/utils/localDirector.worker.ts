@@ -1,4 +1,4 @@
-import { buildLocalDirectorPrompt, LOCAL_MODEL_ID, LOCAL_MODEL_NAME, LOCAL_MODEL_SIZE_MB } from './localDirector';
+import { buildLocalDirectorPrompt, LOCAL_MODEL_ID, LOCAL_MODEL_NAME, LOCAL_MODEL_SIZE_MB, modelLoadProgressLabel } from './localDirector';
 
 /**
  * Qwen3-1.7B on-device worker. Only spawned when the user
@@ -7,19 +7,21 @@ import { buildLocalDirectorPrompt, LOCAL_MODEL_ID, LOCAL_MODEL_NAME, LOCAL_MODEL
  * timeout / done) frees the model from memory. Same CDN
  * Transformers.js route as the inbuilt Whisper worker.
  */
-self.onmessage = async ({ data }: MessageEvent<{ captions: string[] }>) => {
+self.onmessage = async ({ data }: MessageEvent<{ captions: string[]; cached?: boolean }>) => {
   try {
     const captions = (data.captions ?? []).filter((c) => typeof c === 'string' && c.trim());
     if (!captions.length) throw Error('No script sentences to direct.');
-    self.postMessage({ progress: `Loading ${LOCAL_MODEL_NAME} director (first use downloads ~${LOCAL_MODEL_SIZE_MB} MB)…`, percent: 0 });
+    const cached = data.cached === true;
+    self.postMessage({ progress: cached ? `Loading ${LOCAL_MODEL_NAME} director from cache (already downloaded)…` : `Loading ${LOCAL_MODEL_NAME} director (first use downloads ~${LOCAL_MODEL_SIZE_MB} MB, one time only)…`, percent: 0 });
     const url = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2/dist/transformers.min.js';
     const { pipeline, env } = await import(/* @vite-ignore */ url);
     env.allowLocalModels = false;
+    env.useBrowserCache = true; // downloaded once, stays cached
     const hasWebGpu = typeof navigator !== 'undefined' && 'gpu' in navigator;
     const progress_callback = (p: { status?: string; progress?: number; file?: string }) => {
       if (p.status === 'progress' && typeof p.progress === 'number') {
         self.postMessage({
-          progress: `Downloading ${LOCAL_MODEL_NAME} model… ${Math.round(p.progress)}%`,
+          progress: modelLoadProgressLabel(cached, p.progress),
           percent: Math.round(p.progress),
         });
       }

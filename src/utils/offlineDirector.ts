@@ -78,8 +78,6 @@ export function compileOfflineScenes(blueprints: readonly SceneSegmentBlueprint[
       elements.push({id:`${id}-${elements.length}`,type,label,x,y,width,height,color:theme.text,fontSize:30,opacity:1,animation:'fade',easing:'ease-out',animDuration:Math.min(.45,bp.durationSec*.35),delay:0,zIndex:elements.length,...props});
     };
     const late = Math.min(.18,bp.durationSec*.15);
-    add('pattern-visual','Decorative pattern',0,0,100,100,{patternKind:plan.patternKind,color:theme.accent,bgColor:theme.background,opacity:.12,visualSeed:bp.sceneSeed,animation:'none'});
-    add('shape','Accent rule',7,9,15,1.5,{shapeKind:'rect',color:theme.accent,animation:'slide-right'});
     if (plan.beforeText && plan.afterText && !(options.aspectRatio && options.vectorForgeGraphics)) {
       add('heading','Relationship heading',7,15,86,12,{text:plan.calloutTag ? (analyzeNarrationRelation(plan.caption)?.kind === 'cause' ? 'Cause & consequence' : analyzeNarrationRelation(plan.caption)?.kind === 'sequence' ? 'Sequence' : 'Contrast') : 'Comparison',fontSize:38});
       [plan.beforeText,plan.afterText].forEach((text,j)=>{

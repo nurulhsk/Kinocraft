@@ -47,7 +47,7 @@ export const CAPTION_TEMPLATES: CaptionTemplateMeta[] = [
       position: 'bottom',
       verticalOffsetPct: 80,
       align: 'center',
-      maxWidthPct: 76,
+      maxWidthPct: 86,
       wordsPerChunk: 4,
       autoEmphasizeKeywords: true,
       showSpeakingDot: false,
@@ -82,7 +82,7 @@ export const CAPTION_TEMPLATES: CaptionTemplateMeta[] = [
       position: 'bottom',
       verticalOffsetPct: 86,
       align: 'center',
-      maxWidthPct: 76,
+      maxWidthPct: 90,
       wordsPerChunk: 7,
       autoEmphasizeKeywords: true,
       showSpeakingDot: false,
@@ -117,8 +117,8 @@ export const CAPTION_TEMPLATES: CaptionTemplateMeta[] = [
       position: 'bottom',
       verticalOffsetPct: 88,
       align: 'center',
-      maxWidthPct: 76,
-      wordsPerChunk: 6,
+      maxWidthPct: 88,
+      wordsPerChunk: 12,
       autoEmphasizeKeywords: false,
       showSpeakingDot: false,
     },
@@ -152,7 +152,7 @@ export const CAPTION_TEMPLATES: CaptionTemplateMeta[] = [
       position: 'bottom',
       verticalOffsetPct: 83,
       align: 'center',
-      maxWidthPct: 76,
+      maxWidthPct: 86,
       wordsPerChunk: 5,
       autoEmphasizeKeywords: true,
       showSpeakingDot: false,
@@ -187,7 +187,7 @@ export const CAPTION_TEMPLATES: CaptionTemplateMeta[] = [
       position: 'bottom',
       verticalOffsetPct: 84,
       align: 'center',
-      maxWidthPct: 76,
+      maxWidthPct: 86,
       wordsPerChunk: 6,
       autoEmphasizeKeywords: true,
       showSpeakingDot: false,
@@ -222,8 +222,8 @@ export const CAPTION_TEMPLATES: CaptionTemplateMeta[] = [
       position: 'bottom',
       verticalOffsetPct: 86,
       align: 'left',
-      maxWidthPct: 76,
-      wordsPerChunk: 6,
+      maxWidthPct: 88,
+      wordsPerChunk: 9,
       autoEmphasizeKeywords: true,
       showSpeakingDot: true,
     },
@@ -257,8 +257,8 @@ export const CAPTION_TEMPLATES: CaptionTemplateMeta[] = [
       position: 'bottom',
       verticalOffsetPct: 87,
       align: 'left',
-      maxWidthPct: 76,
-      wordsPerChunk: 6,
+      maxWidthPct: 88,
+      wordsPerChunk: 8,
       autoEmphasizeKeywords: true,
       showSpeakingDot: false,
     },
@@ -327,8 +327,8 @@ export const CAPTION_TEMPLATES: CaptionTemplateMeta[] = [
       position: 'bottom',
       verticalOffsetPct: 87,
       align: 'center',
-      maxWidthPct: 76,
-      wordsPerChunk: 6,
+      maxWidthPct: 88,
+      wordsPerChunk: 8,
       autoEmphasizeKeywords: false,
       showSpeakingDot: false,
     },
@@ -571,22 +571,11 @@ export function computeCaptionFrameAtTime(
     }
   }
 
-  // Compact caption (owner 2026-12-23): never whole screen / 2-3 lines.
-  // Short phrase chunks: max 6 words and ~44 chars, break at punctuation.
-  const maxChunk = Math.min(6, Math.max(2, Math.round(style.wordsPerChunk)));
-  const chunks: TimedCaptionWord[][] = [];
-  let cur: TimedCaptionWord[] = []; let chars = 0;
-  for (const w of allWords) {
-    const len = w.displayText.length + 1;
-    if (cur.length && (cur.length >= maxChunk || chars + len > 44)) { chunks.push(cur); cur = []; chars = 0; }
-    cur.push(w); chars += len;
-    if (/[.!?,;:]$/.test(w.rawText) && cur.length >= 3) { chunks.push(cur); cur = []; chars = 0; }
-  }
-  if (cur.length) chunks.push(cur);
-  const totalChunks = Math.max(1, chunks.length);
-  const found = chunks.findIndex(c => c.some(w => w.index === activeWordIndex));
-  const chunkIndex = found >= 0 ? found : totalChunks - 1;
-  const visibleWords = chunks[chunkIndex] ?? [];
+  const maxChunk = style.wordsPerChunk >= 12 ? allWords.length : Math.max(2, Math.round(style.wordsPerChunk));
+  const totalChunks = Math.max(1, Math.ceil(allWords.length / maxChunk));
+  const chunkIndex = Math.min(totalChunks - 1, Math.floor(activeWordIndex / maxChunk));
+  const startIdx = chunkIndex * maxChunk;
+  const visibleWords = allWords.slice(startIdx, startIdx + maxChunk);
 
   return {
     visibleWords,

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  buildLocalDirectorPrompt, parseLocalDirection, localCameraMotion, localVisualHint,
+  buildLocalDirectorPrompt, parseLocalDirection, localCameraMotion, localVisualHint, modelWeightsCached, modelLoadProgressLabel,
 } from './localDirector';
 
 const ROW = {
@@ -80,4 +80,13 @@ test('per-engine Qwen decisions parse tuned, invalid engine becomes null only', 
   assert.match(system, /"engines"/);
   assert.match(system, /need-based/);
   assert.match(system, /never random joined shapes/);
+});
+
+test('cached weights say loading from cache, not downloading', () => {
+  assert.equal(modelWeightsCached(['https://huggingface.co/onnx-community/Qwen3-1.7B-ONNX/resolve/main/onnx/model_q4f16.onnx']), true);
+  assert.equal(modelWeightsCached(['https://huggingface.co/onnx-community/Qwen3-1.7B-ONNX/resolve/main/config.json']), false);
+  assert.equal(modelWeightsCached([]), false);
+  assert.match(modelLoadProgressLabel(true, 40), /from cache/);
+  assert.doesNotMatch(modelLoadProgressLabel(true, 40), /Downloading/);
+  assert.match(modelLoadProgressLabel(false, 40), /one time only/);
 });

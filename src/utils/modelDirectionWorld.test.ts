@@ -77,14 +77,6 @@ test('model direction authoritative merged with world, named entity wins', () =>
   assert.equal(r.world, 'underwater');
 });
 
-test('caption chunk compact: max 6 words, short phrase', () => {
-  const style = createDefaultCaptionStyle('karaoke-pill');
-  const frame = computeCaptionFrameAtTime(
-    'At eight thousand three hundred meters the deepest fish ever filmed drifts past you slowly',
-    6, 0.5, { ...style, wordsPerChunk: 12 });
-  assert.ok(frame.visibleWords.length <= 6, String(frame.visibleWords.length));
-});
-
 test('other worlds instantly read: space + village not hijacked to sea', () => {
   const space = [
     'The rocket launches from Earth at dawn.', 'It enters orbit above the atmosphere.',

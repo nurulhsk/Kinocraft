@@ -55,6 +55,20 @@ export const LOCAL_MODEL_SIZE_MB = 1426;
 export const LOCAL_MODEL_NAME = 'Qwen3 1.7B';
 export const LOCAL_DIRECTOR_ENABLED_KEY = 'kinocraft.localDirector.enabled';
 
+/** True when the model's ONNX weights are already in Cache Storage.
+ * Transformers.js fires progress events for cached files too (fast),
+ * so the UI must say "loading from cache", not "downloading". */
+export function modelWeightsCached(cacheUrls: readonly string[]): boolean {
+  const name = LOCAL_MODEL_ID.split('/').pop() ?? '';
+  return cacheUrls.some((u) => u.includes(name) && /\.onnx/i.test(u));
+}
+
+export function modelLoadProgressLabel(cached: boolean, percent: number): string {
+  return cached
+    ? `Loading ${LOCAL_MODEL_NAME} model from cache… ${Math.round(percent)}%`
+    : `Downloading ${LOCAL_MODEL_NAME} model (one time only)… ${Math.round(percent)}%`;
+}
+
 const CAMERAS = new Set<LocalCamera>(['locked', 'zoom-in', 'zoom-out', 'slide-down', 'slide-up', 'slide-side']);
 const INTENTIONS = new Set(['statement','question','warning','reveal','contrast','cause','conclusion','negation','metaphor']);
 const clean = (v: unknown, max = 160): string =>
