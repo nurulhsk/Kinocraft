@@ -1,5 +1,7 @@
 import type { EntranceAnimation, LoopAnimation } from '../types/studio';
 import type { VectorPath } from './vectorForge';
+import { anchorsToNodes, makeAnchor, smoothPath, widthProfileOutline } from './vectorIllustratorControls';
+import { drawPerson } from './drawingPeople';
 
 /**
  * Shared fractional drawing kit for sentence illustrations.
@@ -37,6 +39,7 @@ export class D {
   readonly W: number; readonly H: number; readonly OX: number; readonly OY: number;
   readonly S: number; // short side
   readonly landscape: boolean;
+  static absolute(): D { const d = new D(true); (d as any).W = 1000; (d as any).H = 1000; (d as any).OX = 0; (d as any).OY = 0; (d as any).S = 1000; return d; }
   constructor(landscape: boolean) {
     this.landscape = landscape;
     if (landscape) { this.OX = 0; this.OY = 219; this.W = 1000; this.H = 562; }
@@ -55,16 +58,7 @@ export class D {
     return { name, nodes: pts.map((p) => this.node(p)), closed: true, fill, stroke, width: width * this.S };
   }
   blob(name: string, pts: Pt[], fill: string, stroke = 'none', width = 0): VectorPath {
-    const n = pts.length;
-    const nodes = pts.map((p, i) => {
-      const prev = pts[(i - 1 + n) % n], next = pts[(i + 1) % n];
-      const dx = (next[0] - prev[0]) / 6, dy = (next[1] - prev[1]) / 6;
-      return {
-        ...this.node(p),
-        in: [this.px(p[0] - dx), this.py(p[1] - dy)] as [number, number],
-        out: [this.px(p[0] + dx), this.py(p[1] + dy)] as [number, number],
-      };
-    });
+    const nodes = smoothPath(pts.map((q) => this.node(q)), true, 1);
     return { name, nodes, closed: true, fill, stroke, width: width * this.S };
   }
   /** Pen path from anchors — generation uses real bezier points, not
@@ -72,36 +66,25 @@ export class D {
    * scaled by `handle` (default 1/6 of neighbour span, Illustrator-like). */
   pen(name: string, anchors: Anchor[], fill: string, stroke = 'none', width = 0, closed = true): VectorPath {
     const n = anchors.length;
-    const nodes = anchors.map((a, i) => {
-      const base = this.node(a.p);
-      if (a.corner && !a.hin && !a.hout) return base;
+    const studio = anchors.map((a, i) => {
       const prev = anchors[closed ? (i - 1 + n) % n : Math.max(0, i - 1)].p;
       const next = anchors[closed ? (i + 1) % n : Math.min(n - 1, i + 1)].p;
       const k = a.handle ?? 1 / 6;
       const dx = (next[0] - prev[0]) * k, dy = (next[1] - prev[1]) * k;
-      return {
-        ...base,
-        in: a.hin ? [this.px(a.hin[0]), this.py(a.hin[1])] as [number, number]
-          : [this.px(a.p[0] - dx), this.py(a.p[1] - dy)] as [number, number],
-        out: a.hout ? [this.px(a.hout[0]), this.py(a.hout[1])] as [number, number]
-          : [this.px(a.p[0] + dx), this.py(a.p[1] + dy)] as [number, number],
-      };
+      const c = this.node(a.p);
+      if (a.corner && !a.hin && !a.hout) return makeAnchor(c.x, c.y, 'corner');
+      const hin: Pt = a.hin ? [this.px(a.hin[0]), this.py(a.hin[1])] : [this.px(a.p[0] - dx), this.py(a.p[1] - dy)];
+      const hout: Pt = a.hout ? [this.px(a.hout[0]), this.py(a.hout[1])] : [this.px(a.p[0] + dx), this.py(a.p[1] + dy)];
+      return makeAnchor(c.x, c.y, 'smooth', hin, hout);
     });
-    return { name, nodes, closed, fill, stroke, width: width * this.S };
+    return { name, nodes: anchorsToNodes(studio), closed, fill, stroke, width: width * this.S };
   }
   /** Variable-width stroke outline along a spine (limbs, stems, ribbons):
    * width tapers per spine point — Illustrator width-tool equivalent. */
   taper(name: string, spine: Pt[], widths: number[], fill: string): VectorPath {
-    const left: Pt[] = [], right: Pt[] = [];
-    spine.forEach((p, i) => {
-      const a = spine[Math.max(0, i - 1)], b = spine[Math.min(spine.length - 1, i + 1)];
-      const dx = (b[0] - a[0]) * this.W, dy = (b[1] - a[1]) * this.H;
-      const len = Math.hypot(dx, dy) || 1;
-      const w = (widths[i] ?? widths[widths.length - 1]) * this.S;
-      left.push([p[0] - ((dy / len) * w) / this.W, p[1] + ((dx / len) * w) / this.H]);
-      right.push([p[0] + ((dy / len) * w) / this.W, p[1] - ((dx / len) * w) / this.H]);
-    });
-    return this.pen(name, [...left, ...right.reverse()].map((p) => ({ p })), fill);
+    const centreline = spine.map((q) => { const c = this.node(q); return [c.x, c.y] as Pt; });
+    const nodes = widthProfileOutline(centreline, widths.map((w) => w * this.S));
+    return { name, nodes, closed: true, fill, stroke: 'none', width: 0 };
   }
   /** cx,cy fractions; rx,ry fractions of short side (rx==ry is a circle). */
   ellipse(name: string, cx: number, cy: number, rx: number, ry: number, fill: string, stroke = 'none', width = 0): VectorPath {
@@ -205,33 +188,14 @@ export class D {
   roundTree(name: string, cx: number, baseY: number, h: number, dark: string, light: string): VectorPath[] {
     const w = (h * this.H) / this.W;
     return [
-      this.poly(`${name} trunk`, [[cx - w * 0.05, baseY], [cx - w * 0.02, baseY - h * 0.52], [cx + w * 0.03, baseY - h * 0.52], [cx + w * 0.07, baseY]], '#7a5638'),
+      this.taper(`${name} trunk`, [[cx, baseY], [cx + w * 0.01, baseY - h * 0.3], [cx, baseY - h * 0.55]], [0.09 * h, 0.055 * h, 0.03 * h], '#7a5638'),
       this.ellipse(`${name} canopy`, cx, baseY - h * 0.78, h * 0.34 * (this.H / this.S), h * 0.3 * (this.H / this.S), light),
       this.ellipse(`${name} canopy shade`, cx + w * 0.14, baseY - h * 0.68, h * 0.2 * (this.H / this.S), h * 0.17 * (this.H / this.S), dark),
     ];
   }
-  /** Standing person; h as fraction of frame height. */
+  /** Standing person — single ownership: drawingPeople.drawPerson. */
   person(name: string, cx: number, baseY: number, h: number, skin: string, clothes: string, dark: string): VectorPath[] {
-    const w = (h * this.H) / this.W;
-    const headR = h * 0.105 * (this.H / this.S);
-    const limb = (label: string, pts: Pt[], fill: string) => this.blob(label, pts, fill);
-    return [
-      limb(`${name} leg left`, [[cx - w * 0.13, baseY - h * 0.02], [cx - w * 0.15, baseY - h * 0.34], [cx - w * 0.03, baseY - h * 0.36], [cx - w * 0.01, baseY - h * 0.02]], dark),
-      limb(`${name} leg right`, [[cx + w * 0.02, baseY - h * 0.02], [cx + w * 0.05, baseY - h * 0.36], [cx + w * 0.16, baseY - h * 0.34], [cx + w * 0.15, baseY - h * 0.02]], dark),
-      limb(`${name} arm left`, [[cx - w * 0.2, baseY - h * 0.42], [cx - w * 0.24, baseY - h * 0.68], [cx - w * 0.12, baseY - h * 0.72], [cx - w * 0.08, baseY - h * 0.46]], clothes),
-      limb(`${name} arm right`, [[cx + w * 0.09, baseY - h * 0.46], [cx + w * 0.13, baseY - h * 0.72], [cx + w * 0.25, baseY - h * 0.68], [cx + w * 0.21, baseY - h * 0.42]], clothes),
-      this.blob(`${name} body`, [
-        [cx - w * 0.16, baseY - h * 0.3], [cx - w * 0.15, baseY - h * 0.58], [cx - w * 0.1, baseY - h * 0.76],
-        [cx + w * 0.1, baseY - h * 0.76], [cx + w * 0.15, baseY - h * 0.58], [cx + w * 0.16, baseY - h * 0.3],
-      ], clothes),
-      this.ellipse(`${name} head`, cx, baseY - h + h * 0.11, headR, headR * 1.08, skin),
-      this.blob(`${name} hair`, [
-        [cx - w * 0.11, baseY - h + h * 0.1], [cx - w * 0.1, baseY - h - h * 0.01],
-        [cx, baseY - h - h * 0.04], [cx + w * 0.1, baseY - h - h * 0.01],
-        [cx + w * 0.11, baseY - h + h * 0.1], [cx + w * 0.045, baseY - h + h * 0.04],
-        [cx - w * 0.045, baseY - h + h * 0.04],
-      ], dark),
-    ];
+    return drawPerson(this, cx, baseY, h, { name, skinTone: skin, topColor: clothes, bottomColor: dark, hairColor: dark, shadow: false });
   }
   grass(name: string, y: number, color: string, seed: number): VectorPath[] {
     const out: VectorPath[] = [];
@@ -239,7 +203,7 @@ export class D {
       const x = ((i * 37 + seed * 13) % 100) / 100;
       const h = 0.02 + ((i * 7 + seed) % 5) * 0.008;
       const lean = (((i * 11 + seed) % 5) - 2) * 0.004;
-      out.push(this.poly(`${name} blade ${i}`, [[x - 0.006, y], [x + lean, y - h], [x + 0.006, y]], color));
+      out.push(this.taper(`${name} blade ${i}`, [[x, y], [x + lean * 0.5, y - h * 0.55], [x + lean, y - h]], [0.011, 0.007, 0.0015], color));
     }
     return out;
   }

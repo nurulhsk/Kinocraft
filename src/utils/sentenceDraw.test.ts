@@ -22,3 +22,14 @@ test('taper stroke outline narrows toward the tip', () => {
   assert.ok(Math.max(...xs) - Math.min(...xs) > 20);
   assert.equal(p.fill, '#a06a42');
 });
+
+test('loop13: D.person is the unified drawingPeople figure', () => {
+  const paths = new D(true).person('Hero', 0.5, 0.95, 0.5, '#c68863', '#31435c', '#22304a');
+  assert.ok(paths.length > 8);
+  assert.ok(paths.some((p) => /head/i.test(p.name)));
+});
+test('loop13: taper is a closed smooth width-tool outline', () => {
+  const t = new D(true).taper('stem', [[0.5, 0.9], [0.52, 0.6], [0.5, 0.3]], [0.04, 0.025, 0.006], '#3f7d55');
+  assert.equal(t.closed, true);
+  assert.ok(t.nodes.some((n) => n.in && n.out));
+});

@@ -12,6 +12,8 @@ import {
 } from './typographicStyle';
 import type { CameraMotion } from './cameraMotion';
 import { cleanComposition } from './cleanComposition';
+import { D } from './sentenceDraw';
+import { drawPerson } from './drawingPeople';
 import { styleForScript, styleForScene } from './sentenceStyle';
 export { analyzeIntention };
 export { analyzeWorld, qcWorldJourney } from './sentenceWorld';
@@ -174,24 +176,8 @@ function birds(name: string, cx: number, cy: number, s: number, color: string): 
   ], color, 4 * s));
 }
 function person(name: string, cx: number, baseY: number, h: number, skin: string, clothes: string, dark: string): VectorPath[] {
-  const headR = h * 0.11;
-  return [
-    ellipse(`${name} head`, cx, baseY - h + headR, headR, headR * 1.08, skin),
-    blob(`${name} hair`, [
-      [cx - headR, baseY - h + headR * 0.9], [cx - headR * 0.9, baseY - h - headR * 0.1],
-      [cx, baseY - h - headR * 0.35], [cx + headR * 0.9, baseY - h - headR * 0.1],
-      [cx + headR, baseY - h + headR * 0.9], [cx + headR * 0.4, baseY - h + headR * 0.35],
-      [cx - headR * 0.4, baseY - h + headR * 0.35],
-    ], dark),
-    blob(`${name} body`, [
-      [cx - h * 0.16, baseY], [cx - h * 0.15, baseY - h * 0.52], [cx - h * 0.1, baseY - h * 0.74],
-      [cx + h * 0.1, baseY - h * 0.74], [cx + h * 0.15, baseY - h * 0.52], [cx + h * 0.16, baseY],
-    ], clothes),
-    blob(`${name} body shade`, [
-      [cx + h * 0.02, baseY], [cx + h * 0.03, baseY - h * 0.74], [cx + h * 0.1, baseY - h * 0.74],
-      [cx + h * 0.15, baseY - h * 0.52], [cx + h * 0.16, baseY],
-    ], dark),
-  ];
+  // Single human ownership (drawingPeople) even on the legacy absolute canvas.
+  return drawPerson(D.absolute(), cx / 1000, baseY / 1000, h / 1000, { name, skinTone: skin, topColor: clothes, bottomColor: dark, hairColor: dark, shadow: false });
 }
 function smoke(name: string, cx: number, cy: number, s: number, fill: string): VectorPath[] {
   return [
