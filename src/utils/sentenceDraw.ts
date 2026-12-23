@@ -161,7 +161,7 @@ export class D {
     // Taller lobes, flatter base: a rising cumulus mass, not a
     // horizontal pancake. Top points stretch, base points stay.
     const body = (dx: number, dy: number, k: number): Pt[] =>
-      outline.map(([x, y]) => [cx + u(x * k) + dx, cy + v(y * k * (y < 0 ? 1.5 : 0.85)) + dy]);
+      outline.map(([x, y]) => [cx + u(x * k * 0.86) + dx, cy + v(y * k * (y < 0 ? 1.95 : 0.8)) + dy]);
     const out: VectorPath[] = [
       this.blob(`${name} ivory rim`, body(-u(0.006), -v(0.007), 1.012), rim, 'none', 0, 1),
       this.blob(name, body(0, 0, 1), fill, 'none', 0, 1),
@@ -173,12 +173,15 @@ export class D {
         .map(([x, y]) => [cx + u(x), cy + v(y * 0.85)]);
       out.push(this.blob(`${name} shade`, band, shade, 'none', 0, 0.7));
     }
+    // Tower lobe: a second smaller mass stacked on the main body so
+    // cumulus rises in layers instead of one flat pancake.
+    out.push(this.blob(`${name} tower lobe`, body(u(0.01), -v(0.085), 0.55), fill, 'none', 0, 1));
     // Ivory crescent strokes tracing two lit lobes.
     const crescent = (lx: number, ly: number, r: number, label: string) => {
       const pts: Pt[] = [];
       for (let i = 0; i <= 6; i++) {
         const a = Math.PI * (0.95 + (i / 6) * 1.05);
-        pts.push([cx + u(lx) + Math.cos(a) * u(r), cy + v(ly * 1.5) + Math.sin(a) * v(r * 1.3)]);
+        pts.push([cx + u(lx*0.86) + Math.cos(a) * u(r*0.86), cy + v(ly * 1.95) + Math.sin(a) * v(r * 1.6)]);
       }
       return this.taper(label, pts, pts.map((_, i) => 0.006 * s * Math.sin(Math.PI * (i / 6)) + 0.0012), rim);
     };
@@ -219,7 +222,7 @@ export class D {
    * asymmetric deterministic variation + lit facet sweeps. One
    * silhouette path (editable points), not stacked triangles. */
   pine(name: string, cx: number, baseY: number, h: number, dark: string, light: string): VectorPath[] {
-    const w = (h * 0.235 * this.H) / this.W;
+    const w = (h * 0.19 * this.H) / this.W;
     const seed = Math.abs(Math.sin(cx * 127.1 + baseY * 311.7)) * 100;
     const rnd = (i: number) => { const x = Math.sin(seed + i * 12.9898) * 43758.5453; return x - Math.floor(x); };
     const tiers = 22;

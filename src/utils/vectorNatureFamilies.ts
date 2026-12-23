@@ -582,10 +582,10 @@ export function designedRiver(
  */
 export const HOUSE_PROPORTIONS = {
   wall: { x0: 0.22, x1: 0.78, y0: 0.46, y1: 0.845 },
-  roof: { eaveX0: 0.13, eaveX1: 0.87, eaveY: 0.465, peakX: 0.50, peakY: 0.27 },
+  roof: { eaveX0: 0.15, eaveX1: 0.85, eaveY: 0.465, peakX: 0.50, peakY: 0.31 },
   door: { x0: 0.4425, x1: 0.5575, y0: 0.62, y1: 0.845 },
-  window: { size: 0.115, y0: 0.545, leftCx: 0.3325, rightCx: 0.6675 },
-  chimney: { x0: 0.575, x1: 0.65, topY: 0.145 },
+  window: { size: 0.10, y0: 0.545, leftCx: 0.3325, rightCx: 0.6675 },
+  chimney: { x0: 0.575, x1: 0.64, topY: 0.19 },
 } as const;
 
 export function designedHouse(

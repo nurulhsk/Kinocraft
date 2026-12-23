@@ -1864,9 +1864,9 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
   const fill=turq?'#7fc4c0':'#eef4f6',shade=turq?'#5da8a4':'#cfdde8';
   const cluster=/massive|clouds|cumulus|background/i.test(prompt); void cluster;
   const clouds:VectorPath[]=[
-   ...d.cumulus('Staged sky / Cumulus back',0.58,0.27,0.55,shade,'#f7f0dc',shade),
-   ...d.cumulus('Staged sky / Cumulus main',0.72+seed*0.03,0.30-seed*0.015,1.12-seed*0.08,fill,'#f7f0dc',shade),
-   ...d.cumulus('Staged sky / Cumulus front',0.86,0.37,0.5,fill,'#f7f0dc',shade),
+   ...d.cumulus('Staged sky / Cumulus back',0.60,0.30,0.48,shade,'#f7f0dc',shade),
+   ...d.cumulus('Staged sky / Cumulus main',0.73+seed*0.03,0.32-seed*0.015,0.86-seed*0.06,fill,'#f7f0dc',shade),
+   ...d.cumulus('Staged sky / Cumulus front',0.87,0.39,0.42,fill,'#f7f0dc',shade),
   ];
   add(clouds,'stage-cloud','cloud (sky)'); // ivory rim+crescents kept: lit edge, not flat blob
  }
@@ -1921,11 +1921,11 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
    const grounded=has('river')||has('wave');
    if(grounded)add([d.blob('Staged mid / House bank slope',[[0.52,0.86],[0.6,0.7],[0.72,0.645],[0.86,0.63],[1,0.65],[1,1],[0.66,1],[0.56,0.94]],'#3d5468','none',0,0.45),
     d.poly('Staged mid / House bank facet',[[0.62,0.74],[0.74,0.67],[0.88,0.68],[0.92,0.75],[0.8,0.8],[0.66,0.79]],'#4c677a')],'stage-house-bank','house bank (mid)');
-   const s=grounded?{left:540,top:420,right:960,bottom:705}:e.slot,w=s.right-s.left,h=s.bottom-s.top;
+   const s=grounded?{left:560,top:452,right:955,bottom:700}:e.slot,w=s.right-s.left,h=s.bottom-s.top;
    const at=(fx:number,fy:number,fw:number,fh:number):Slot=>({left:s.left+fx*w,top:s.top+fy*h,right:s.left+(fx+fw)*w,bottom:s.top+(fy+fh)*h});
-   placeSubject(e,at(0.46,0.0,0.54,0.72),'stage-house-back','Staged mid: House cluster back ',0);
-   placeSubject(e,at(0.20,0.18,0.55,0.82),'stage-house-mid','Staged mid: House cluster mid ',1);
-   placeSubject(e,at(-0.04,0.34,0.56,0.72),'stage-house-front','Staged mid: House cluster front ',2);
+   placeSubject(e,at(0.50,0.0,0.46,0.68),'stage-house-back','Staged mid: House cluster back ',0);
+   placeSubject(e,at(0.24,0.20,0.48,0.80),'stage-house-mid','Staged mid: House cluster mid ',1);
+   placeSubject(e,at(0.0,0.36,0.48,0.68),'stage-house-front','Staged mid: House cluster front ',2);
   }else placeSubject(e,e.slot,'stage-mid-'+i,'Staged mid: ');
  });
  ordered.filter(e=>e.depth==='foreground'&&e.subject!=='river'&&e.subject!=='wave')
