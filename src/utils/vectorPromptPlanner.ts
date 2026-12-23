@@ -1867,9 +1867,11 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
   const fill=turq?'#7fc4c0':'#eef4f6',shade=turq?'#5da8a4':'#cfdde8';
   const cluster=/massive|clouds|cumulus|background/i.test(prompt); void cluster;
   const clouds:VectorPath[]=[
-   ...d.cumulus('Staged sky / Cumulus back',0.60,0.275,0.72,shade,'#f7f0dc',shade),
+   // Value-stepped masses: back darkest, front lightest, so the
+   // overlapping scallops read as separate poster layers.
+   ...d.cumulus('Staged sky / Cumulus back',0.60,0.275,0.72,turq?'#4f969c':shade,'#f7f0dc',turq?'#3f7f88':shade),
    ...d.cumulus('Staged sky / Cumulus main',0.79+seed*0.02,0.295-seed*0.012,1.08-seed*0.05,fill,'#f7f0dc',shade),
-   ...d.cumulus('Staged sky / Cumulus front',0.92,0.36,0.56,fill,'#f7f0dc',shade),
+   ...d.cumulus('Staged sky / Cumulus front',0.92,0.36,0.56,turq?'#95d2cb':fill,'#f7f0dc',fill),
   ];
   add(clouds,'stage-cloud','cloud (sky)'); // ivory rim+crescents kept: lit edge, not flat blob
  }
@@ -1915,7 +1917,14 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
   // Logical anchorage: abutment banks under both deck ends, so the
   // deck lands on ground instead of ending in air.
   const deckY=(e.slot.top+(e.slot.bottom-e.slot.top)*0.52)/1000;
-  add([d.blob('Staged mid / Bridge abutment left',[[0,deckY+0.055],[0.035,deckY+0.035],[0.07,deckY+0.045],[0.075,deckY+0.065],[0.03,deckY+0.075],[0,deckY+0.07]],'#2c445c','none',0,0.35)],
+  const deckRight=(e.slot.left+(e.slot.right-e.slot.left)*0.9)/1000;
+  add([d.blob('Staged mid / Bridge abutment left',[[0,deckY+0.055],[0.035,deckY+0.035],[0.07,deckY+0.045],[0.075,deckY+0.065],[0.03,deckY+0.075],[0,deckY+0.07]],'#2c445c','none',0,0.35),
+   // Far abutment: rocky bank rising to meet the deck end and running
+   // on into the house bank — the deck lands, never ends in air.
+   // Stone end-pier under the deck end, tapering into the water and
+   // merging toward the far bank — support, not a floating boulder.
+   d.poly('Staged mid / Bridge abutment right',[[deckRight-0.011,deckY+0.01],[deckRight+0.011,deckY+0.01],[deckRight+0.013,deckY+0.2],[deckRight-0.009,deckY+0.2]],'#35465c'),
+   d.poly('Staged mid / Bridge abutment facet',[[deckRight+0.001,deckY+0.03],[deckRight+0.011,deckY+0.03],[deckRight+0.013,deckY+0.19],[deckRight+0.003,deckY+0.19]],'#46586e')],
    'stage-bridge-abutments','bridge abutments (mid)');
   placeSubject(e,e.slot,'stage-bridge-'+i,'Staged mid: ');
  });
@@ -1989,6 +1998,22 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
   tex.push(d.ellipse('Staged mid / Bridge lamp '+(i+1),x,0.565,0.008,0.012,'#f7c948')));
  if(/reflection|reflect/i.test(prompt)&&has('sun'))
   tex.push(...d.reflection('Staged foreground / Sun reflection column',0.262,0.74,0.2,'#f9e3b8',6,23));
+ // Prompt-named reflections are complete: trees and sky reflect too,
+ // as dark elongated streaks under the forest edges.
+ if(/reflection|reflect/i.test(prompt)&&/pine|evergreen|tree/i.test(prompt)){
+  tex.push(...d.reflection('Staged foreground / Tree reflection left',0.07,0.745,0.075,'#2c5a66',5,31));
+  tex.push(...d.reflection('Staged foreground / Tree reflection right',0.9,0.72,0.09,'#2c5a66',5,37));
+ }
+ // Glowing windows spill warm light onto the bank below the houses.
+ if(has('house')&&/glowing|golden|amber/i.test(prompt))
+  [[0.76,0.695],[0.845,0.685],[0.905,0.665]].forEach(([x,y],i)=>
+   tex.push({...d.ellipse('Staged mid / Window glow spill '+(i+1),x!,y!,0.026,0.009,'#f7c948'),appearance:{opacity:0.18}}));
+ // Subtle vintage print texture when the prompt asks for it: sparse
+ // deterministic grain over the whole poster, quiet at reading size.
+ if(/vintage|print texture|grain/i.test(prompt)){
+  for(let i=0;i<70;i++){const gx=((i*137)%97)/97,gy=((i*89)%93)/93;
+   tex.push({...d.ellipse('Staged texture / Print grain '+(i+1),gx,gy,0.0016,0.0016,i%2?'#fff3dc':'#22344d'),appearance:{opacity:0.16}});}
+ }
  if(tex.length)add(tex,'stage-texture','Staged surface texture');
  if(fore.length)add(fore,'stage-detail','Staged foreground detail');
  if(commands.length>MAX_VECTOR_PATHS)throw Error(`This staged scene exceeds the current ${MAX_VECTOR_PATHS} editable path limit; no detail was discarded.`);

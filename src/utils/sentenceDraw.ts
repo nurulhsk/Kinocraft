@@ -175,11 +175,11 @@ export class D {
         .map(([x, y]) => [cx + u(x * 0.86), cy + v(y * 0.8)]);
       out.push(this.blob(`${name} shade`, band, shade!, 'none', 0, 0.55));
     }
-    // Ivory crescent sweeps inside the lit edge (poster cloud detail).
-    [[-0.13,-0.045,-0.07,-0.085],[-0.02,-0.09,0.045,-0.115],[0.07,-0.075,0.125,-0.04]].forEach(([x1,y1,x2,y2],i)=>{
-      out.push(this.taper(`${name} crescent ${i+1}`,
-        [[cx+u(x1*0.86),cy+v(y1*1.95)],[cx+u((x1+x2)/2*0.86),cy+v((y1+y2)/2*1.95-0.012)],[cx+u(x2*0.86),cy+v(y2*1.95)]],
-        [0.0008,0.007*s,0.0008],rim));});
+    // Layered lobe mass: a smaller copy of the same scalloped outline,
+    // offset toward the shadow side in the shade tone — the cloud reads
+    // as stacked poster layers, never scratchy crescent scribbles.
+    if (shade) out.push({ ...this.blob(`${name} lobe layer`, body(u(0.028), v(0.02), 0.7), shade, 'none', 0, 1.45),
+      appearance: { opacity: 0.5 } });
     return out;
   }
   /** Layered mountain ridge: rounded overlapping peaks and saddles on
@@ -194,13 +194,15 @@ export class D {
     });
     pts.push([1.05, baseY - 0.06], [1.05, baseY + 0.05], [-0.05, baseY + 0.05]);
     const out = [this.blob(name, pts, fill, 'none', 0, 0.9)];
-    // Facet shade from the tallest peak down its right slope.
-    const tall = peaks.reduce((a, b) => (b[1] < a[1] ? b : a), peaks[0]!);
-    out.push(this.blob(`${name} facet`, [
-      [tall[0] + 0.004, tall[1] + 0.006], [tall[0] + 0.035, tall[1] + 0.014],
-      [tall[0] + 0.095, tall[1] + 0.075], [tall[0] + 0.13, tall[1] + (baseY - tall[1]) * 0.45],
-      [tall[0] + 0.075, tall[1] + (baseY - tall[1]) * 0.42], [tall[0] + 0.04, tall[1] + (baseY - tall[1]) * 0.2],
-    ], shade, 'none', 0, 0.7));
+    // Facet shade down the right slope of EVERY peak — overlapping
+    // ranges get designed light/shade planes, not one pale blob.
+    peaks.forEach((peak, i) => {
+      out.push({ ...this.blob(`${name} facet ${i + 1}`, [
+        [peak[0] + 0.004, peak[1] + 0.006], [peak[0] + 0.035, peak[1] + 0.014],
+        [peak[0] + 0.095, peak[1] + 0.075], [peak[0] + 0.12, peak[1] + (baseY - peak[1]) * 0.42],
+        [peak[0] + 0.07, peak[1] + (baseY - peak[1]) * 0.4], [peak[0] + 0.038, peak[1] + (baseY - peak[1]) * 0.2],
+      ], shade, 'none', 0, 0.7), appearance: { opacity: 0.75 } });
+    });
     return out;
   }
   birds(name: string, cx: number, cy: number, s: number, color: string): VectorPath[] {
@@ -218,7 +220,7 @@ export class D {
     const w = (h * 0.215 * this.H) / this.W;
     const seed = Math.abs(Math.sin(cx * 127.1 + baseY * 311.7)) * 100;
     const rnd = (i: number) => { const x = Math.sin(seed + i * 12.9898) * 43758.5453; return x - Math.floor(x); };
-    const tiers = 14;
+    const tiers = 10;
     const right: Pt[] = [[cx, baseY - h]];
     for (let i = 1; i <= tiers; i++) {
       const t = i / tiers;
@@ -244,8 +246,10 @@ export class D {
     const lit: Pt[] = silhouette.map(([x,y])=>[cx+(x-cx)*0.34+w*0.1, baseY-(baseY-y)*0.92]);
     const out: VectorPath[] = [
       this.taper(`${name} stem`, [[cx, baseY], [cx + w * 0.02, baseY - h * 0.16]], [0.026 * h, 0.014 * h], '#3a2c28'),
-      this.poly(`${name} silhouette`, silhouette, dark),
-      this.poly(`${name} lit side`, lit, light),
+      // Smoothed drooping tiers: a designed evergreen silhouette,
+      // not a sawtooth Christmas-tree stamp.
+      this.blob(`${name} silhouette`, silhouette, dark, 'none', 0, 0.32),
+      this.blob(`${name} lit side`, lit, light, 'none', 0, 0.32),
     ];
     return out;
   }
@@ -291,13 +295,13 @@ export class D {
       const ry = y + t * 0.13;
       const rw = w * (0.28 + t * 0.62) * (0.65 + rnd(i) * 0.5);
       const off = (rnd(i + 30) - 0.5) * w * 0.35;
-      const segs = 2 + (i % 2);
+      const segs = 1 + (i % 2);
       for (let j = 0; j < segs; j++) {
         const a = cx + off - rw + (2 * rw * j) / segs + rw * 0.06;
         const b = cx + off - rw + (2 * rw * (j + 1)) / segs - rw * (0.1 + rnd(i * 7 + j) * 0.14);
         if (b > a) out.push(this.taper(`${name} streak ${i + 1}.${j + 1}`,
           [[a, ry], [(a + b) / 2, ry], [b, ry]],
-          [0.0008, 0.0052 - t * 0.0014, 0.0008], color));
+          [0.0008, 0.0085 - t * 0.0028, 0.0008], color));
       }
     }
     return out;
