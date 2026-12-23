@@ -10,6 +10,7 @@ import {
   getSceneAtTime,
   getSceneStartTime,
   getTotalDuration,
+  layerTimelineInfo,
   reorderItems,
   sampleEasingCurve,
   snapPosition,
@@ -310,4 +311,21 @@ test('exit accelerates away instead of replaying the entrance curve', () => {
   const o0 = at(3.55).opacity, o1 = at(3.7).opacity, o2 = at(3.85).opacity, o3 = at(4).opacity;
   assert.ok(o0 - o1 < o1 - o2 && o1 - o2 < o2 - o3, 'exit fade must accelerate');
   assert.equal(o3, 0);
+});
+
+test('GSAP timeline drives layer in/out: labels, seek determinism both directions', () => {
+  const el = { animation: 'slide-up' as const, delay: 0.4, animDuration: 0.6, opacity: 1, exitAnimation: 'slide-down-out' as const };
+  const info = layerTimelineInfo(el, 4);
+  assert.equal(info.labels.in, 0.4);
+  assert.equal(info.labels.out, 3.55);
+  assert.ok(info.duration >= 4 - 1e-9);
+  const mid = computeElementAnimationState(el, 0.7, 4);
+  assert.ok(mid.translateY > 0 && mid.translateY < 18 && mid.opacity > 0 && mid.opacity < 1);
+  // Seek to the end, then back: cached GSAP timeline must reproduce
+  // the exact same frame (preview scrub == export frame).
+  const end = computeElementAnimationState(el, 4, 4);
+  assert.equal(end.opacity, 0);
+  assert.deepEqual(computeElementAnimationState(el, 0.7, 4), mid);
+  assert.deepEqual(computeElementAnimationState(el, 2, 4),
+    { opacity: 1, translateX: 0, translateY: 0, scale: 1, rotationDelta: 0, blurPx: 0, visibleTextLength: undefined });
 });

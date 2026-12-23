@@ -1,5 +1,4 @@
 import {gsap} from 'gsap';
-import {interpolate} from 'remotion';
 import {physicsOffset} from './physicsMotion';
 import type { CanvasElement } from '../types/studio';
 export const MOTION_PROPERTIES = ['x','y','scale','rotation','opacity'] as const;
@@ -19,12 +18,23 @@ export function normalizeCurve(raw:unknown):BezierCurve {
  if(!Array.isArray(raw)||raw.length!==4||!raw.every(v=>typeof v==='number'&&Number.isFinite(v)))return [...DEFAULT_CURVE];
  return [clamp(raw[0],0,1),clamp(raw[1],-2,3),clamp(raw[2],0,1),clamp(raw[3],-2,3)];
 }
+// Exact-value memo: preview replays/scrubs revisit the same (easing,t,curve)
+// samples every loop, and bezier solving is the priciest per-frame math here.
+// Keys use the exact t, so cached results are bit-identical to recomputing.
+const easingCache=new Map<string,number>();
 export function easingProgress(easing:KeyEasing,t:number,curve?:BezierCurve):number {
  t=clamp(t,0,1);if(t===0||t===1)return t;
- switch(easing){case 'smooth':return t*t*(3-2*t);case 'ease-in':return quadraticIn(t);case 'ease-out':return quadraticOut(t);case 'hold':return 0;
- case 'spring':return 1-Math.exp(-7*t)*Math.cos(12*t) - t*Math.exp(-7)*(-Math.cos(12));
- case 'bezier':{const [x1,y1,x2,y2]=normalizeCurve(curve);const cubic=(u:number,a:number,b:number)=>3*(1-u)**2*u*a+3*(1-u)*u*u*b+u**3;let lo=0,hi=1;for(let i=0;i<24;i++){const m=(lo+hi)/2;if(cubic(m,x1,x2)<t)lo=m;else hi=m;}return cubic((lo+hi)/2,y1,y2);}
- default:return t;}
+ if(easing==='linear')return t;
+ const key=curve?`${easing}|${t}|${curve[0]},${curve[1]},${curve[2]},${curve[3]}`:`${easing}|${t}`;
+ const hit=easingCache.get(key);if(hit!==undefined)return hit;
+ let value:number;
+ switch(easing){case 'smooth':value=t*t*(3-2*t);break;case 'ease-in':value=quadraticIn(t);break;case 'ease-out':value=quadraticOut(t);break;case 'hold':value=0;break;
+ case 'spring':value=1-Math.exp(-7*t)*Math.cos(12*t) - t*Math.exp(-7)*(-Math.cos(12));break;
+ case 'bezier':{const [x1,y1,x2,y2]=normalizeCurve(curve);const cubic=(u:number,a:number,b:number)=>3*(1-u)**2*u*a+3*(1-u)*u*u*b+u**3;let lo=0,hi=1;for(let i=0;i<24;i++){const m=(lo+hi)/2;if(cubic(m,x1,x2)<t)lo=m;else hi=m;}value=cubic((lo+hi)/2,y1,y2);break;}
+ default:value=t;}
+ if(easingCache.size>=4096)easingCache.clear();
+ easingCache.set(key,value);
+ return value;
 }
 export function normalizeTracks(raw:unknown):MotionTracks {
  const out:MotionTracks={}; if(!raw || typeof raw!=='object')return out;
@@ -37,15 +47,22 @@ export function normalizeTracks(raw:unknown):MotionTracks {
 export function sampleTrack(keys:MotionKey[]|undefined,p:number,fallback:number):number{
  if(!keys?.length)return fallback; if(!Number.isFinite(p))p=0;
  if(p<=keys[0].at)return keys[0].value;
- for(let i=1;i<keys.length;i++){const a=keys[i-1],b=keys[i];if(p===b.at)return b.value;if(p<b.at){const t=easingProgress(a.easing,(p-a.at)/(b.at-a.at),a.curve);return interpolate(t,[0,1],[a.value,b.value],{extrapolateLeft:'extend',extrapolateRight:'extend'});}}
- return keys[keys.length-1].value;
+ // Binary search: dense tracks (up to 200 keys) are sampled per layer per frame.
+ let lo=0,hi=keys.length-1;
+ while(hi-lo>1){const mid=(lo+hi)>>1;if(keys[mid].at<=p)lo=mid;else hi=mid;}
+ const a=keys[lo],b=keys[hi];
+ if(p>=b.at)return b.value;
+ const t=easingProgress(a.easing,(p-a.at)/(b.at-a.at),a.curve);
+ return a.value+(b.value-a.value)*t;
 }
 const normalizedCache=new WeakMap<object,MotionTracks>();
+const NO_PHYSICS={x:0,y:0,rotation:0};
 export function motionPose(el:CanvasElement,time:number,duration:number){
  const raw=el.motionTracks as object|undefined;
  let tracks=raw?normalizedCache.get(raw):undefined;
  if(!tracks){tracks=normalizeTracks(el.motionTracks);if(raw)normalizedCache.set(raw,tracks);}const p=duration>0?clamp(time/duration,0,1):0;
- const offset=physicsOffset(el.physicsMotion,time);
+ // Most layers carry no physics; skip normalize+allocation for them.
+ const offset=el.physicsMotion?physicsOffset(el.physicsMotion,time):NO_PHYSICS;
  return {x:sampleTrack(tracks.x,p,el.x)+offset.x,y:sampleTrack(tracks.y,p,el.y)+offset.y,rotation:sampleTrack(tracks.rotation,p,el.rotation??0)+offset.rotation,opacity:clamp(sampleTrack(tracks.opacity,p,el.opacity??1),0,1),scale:clamp(sampleTrack(tracks.scale,p,1),.01,8)};
 }
 export function putKey(tracks:MotionTracks|undefined,property:MotionProperty,key:MotionKey):MotionTracks{const clean=normalizeTracks(tracks);const at=Math.round(clamp(key.at,0,1)*10000)/10000;return normalizeTracks({...clean,[property]:[...(clean[property]??[]).filter(k=>k.at!==at),{...key,at}]});}

@@ -1672,8 +1672,10 @@ export function sentenceIllustrationElements(
     /smoke|flame|glow|lure/i.test(name) ? 'shimmer'
     : /head|hair|ear/i.test(name) ? 'bob'
     : 'sway';
-  const elements: CanvasElement[] = composition.layers.flatMap((layer, i) =>
-    splitAnimatedIllustrationParts(layer).map((sub, subIndex) => {
+  const elements: CanvasElement[] = composition.layers.flatMap((layer, i) => {
+    const subs = splitAnimatedIllustrationParts(layer);
+    const hasParts = subs.length > 1;
+    return subs.map((sub, subIndex) => {
     const depth = i / layerCount;
     // Restrained depth only (owner 2026-12-23: jitter/oversized/forced
     // motion): background near-locked, foreground drifts a touch; no
@@ -1714,38 +1716,97 @@ export function sentenceIllustrationElements(
         ],
     };
     const graphic: VectorGraphic = {
-      title: `Sentence illustration / ${family} / ${sub.name}`,
+      title: `Sentence illustration / ${family} / ${sub.name}`.slice(0, 100),
       paths: gradedPaint(sub.paths),
     };
-    // Part oscillation: appendages swing/drift against the body on
-    // their own phase; place layers stay near-locked, foreground
-    // sways gently, midground floats a touch (depth, not jitter).
+    // Part oscillation with JOINT PIVOTS (owner 2026-12-23): an arm
+    // swings from the shoulder, a leg from the hip, a head nods from
+    // the neck — never rotating around the frame centre, which tore
+    // limbs off the body. The element box is the full frame, so
+    // rotation about the joint is realised as rotation about the
+    // centre plus a compensating translation track:
+    //   T = (J - C) - s*R(theta)*(J - C)
+    // computed per keyframe in frame pixels (aspect-aware), on top of
+    // the body layer's own drift so the limb travels WITH the body.
+    // Walking phase: left leg with right arm, right leg with left arm.
     const osc = (amp: number, phase: number) => [0, 0.25, 0.5, 0.75, 1].map((at, k) => ({
       at, value: Math.round(Math.sin((k / 4) * Math.PI * 2 + phase) * amp * 1000) / 1000,
       easing: 'smooth' as const,
     }));
-    const partTracks = sub.part ? {
+    const sample = (keys: { at: number; value: number }[], at: number) => {
+      if (at <= keys[0].at) return keys[0].value;
+      for (let k = 1; k < keys.length; k++) {
+        if (at <= keys[k].at) {
+          const t = (at - keys[k - 1].at) / Math.max(1e-6, keys[k].at - keys[k - 1].at);
+          const e = t * t * (3 - 2 * t);
+          return keys[k - 1].value + (keys[k].value - keys[k - 1].value) * e;
+        }
+      }
+      return keys[keys.length - 1].value;
+    };
+    const part = sub.part;
+    const rotating = /\b(arm|leg|head|tail|fin|flipper|wing|tentacle|sail|flag|branch|leaf)\b/i.test(part);
+    const phase = /\barm left\b/i.test(part) || /\bleg right\b/i.test(part) ? Math.PI
+      : /\b(arm|leg) right\b|\bleg left\b/i.test(part) ? 0
+      : subIndex * 1.1;
+    const amp = /\barm\b/i.test(part) ? 4 : /\bleg\b/i.test(part) ? 3
+      : /\bhead\b/i.test(part) ? 1.4 : /\b(branch|leaf)\b/i.test(part) ? 1.6 : 3.2;
+    const rotation = rotating ? osc(amp, phase) : undefined;
+    // Pivot in frame percent: landscape band y 219..781, portrait
+    // column x 219..781 of the square vector canvas.
+    const aspect = landscape ? 16 / 9 : 9 / 16;
+    const joint = sub.pivot ? {
+      x: landscape ? sub.pivot.x / 10 : (sub.pivot.x - 219) / 5.62,
+      y: landscape ? (sub.pivot.y - 219) / 5.62 : sub.pivot.y / 10,
+    } : { x: 50, y: 50 };
+    const pivotComp = (at: number, thetaDeg: number) => {
+      const dx = ((joint.x - 50) / 100) * aspect, dy = (joint.y - 50) / 100;
+      const th = (thetaDeg * Math.PI) / 180, sc = sample(motionTracks.scale, at);
+      const rx = sc * (dx * Math.cos(th) - dy * Math.sin(th));
+      const ry = sc * (dx * Math.sin(th) + dy * Math.cos(th));
+      return { x: ((dx - rx) / aspect) * 100, y: (dy - ry) * 100 };
+    };
+    const bobAmp = /^boat\b/i.test(part) ? 0.55 : part === 'rain' ? -1.4
+      : /smoke|flame/i.test(part) ? 0.5 : 0;
+    const partTracks = part ? {
       ...motionTracks,
-      x: /tail|fin|flipper|wing|tentacle|sail|flag|scarf|atmosphere/i.test(sub.part)
-        ? osc(sub.part === 'atmosphere' ? 1.8 : 1.15, subIndex * 1.3) : motionTracks.x,
-      y: /head|arm|leg|smoke|flame|atmosphere|tentacle/i.test(sub.part)
-        ? osc(sub.part === 'atmosphere' ? -1.6 : 0.85, subIndex * 1.7) : motionTracks.y,
-      ...(/tail|fin|flipper|wing|arm|leg|tentacle|sail|flag|branch|leaf/i.test(sub.part)
-        ? { rotation: osc(3.2, subIndex * 1.1) } : {}),
+      x: part === 'atmosphere' ? osc(1.8, subIndex * 1.3)
+        : /tail|fin|flipper|wing|tentacle|sail|flag|scarf/i.test(part) && !rotating
+          ? osc(1.15, subIndex * 1.3)
+          : [0, 0.25, 0.5, 0.75, 1].map((at, k) => ({
+              at,
+              value: Math.round((sample(motionTracks.x, at)
+                + (rotation ? pivotComp(at, rotation[k].value).x : 0)) * 1000) / 1000,
+              easing: 'smooth' as const,
+            })),
+      y: part === 'atmosphere' ? osc(-1.6, subIndex * 1.7)
+        : [0, 0.25, 0.5, 0.75, 1].map((at, k) => ({
+            at,
+            value: Math.round((sample(motionTracks.y, at)
+              + (rotation ? pivotComp(at, rotation[k].value).y : 0)
+              + (bobAmp ? Math.sin((k / 4) * Math.PI * 2 + subIndex * 1.7) * bobAmp : 0)) * 1000) / 1000,
+            easing: 'smooth' as const,
+          })),
+      ...(rotation ? { rotation } : {}),
     } : motionTracks;
-    const layerLoop: LoopAnimation | undefined = sub.part
-      ? partLoop(sub.part)
+    // A hero split into parts must not float/sway as a body while its
+    // limbs follow other loops (phase differs per element id and the
+    // anatomy tears). Motion tracks carry the life; only opacity
+    // shimmer (smoke/flame/glow) may loop on a part.
+    const layerLoop: LoopAnimation | undefined = hasParts
+      ? (/smoke|flame|glow|lure/i.test(part) ? 'shimmer' : undefined)
+      : part ? partLoop(part)
       : layer.loop ?? (/foreground/i.test(layer.name) ? 'sway'
         : /midground/i.test(layer.name) ? 'float' : undefined);
     return {
-      id: `${idPrefix}-sentence-${i}${sub.part ? `-part-${sub.part}` : ''}`,
+      id: `${idPrefix}-sentence-${i}${sub.part ? `-part-${sub.part.replace(/[^a-z0-9]+/gi, '-')}` : ''}`,
       type: 'image',
       label: `Sentence illustration / ${family} / ${sub.name}`,
       x: 0, y: 0, width: 100, height: 100,
       color: composition.background,
       fontSize: 30, opacity: 1,
       animation: layer.animation, easing: 'ease-out',
-      animDuration: 0.55, delay: layer.delay + subIndex * 0.05,
+      animDuration: 0.55, delay: layer.delay + (sub.part === 'atmosphere' ? 0.05 : 0),
       // Layer in/out (owner verdict 2026-12-23): every plane leaves
       // on its own path at scene end — foreground first, background
       // last (fade), hero slides with the action direction.
@@ -1760,7 +1821,8 @@ export function sentenceIllustrationElements(
       diagram: true,
       fullBleed: true,
     } satisfies CanvasElement;
-    }));
+    });
+  });
   composition.texts.forEach((spec, i) => {
     elements.push({
       id: `${idPrefix}-sentence-text-${i}`,

@@ -15,6 +15,8 @@ interface CaptionRendererProps {
   localTime: number;
   styleConfig: CaptionStyleConfig;
   manualHighlights?: number[];
+  /** Real word onsets relative to the caption window, when known. */
+  wordTimes?: readonly { text: string; startSec: number; endSec: number }[];
   stageWidthPx: number;
   isPlaying?: boolean;
   className?: string;
@@ -66,6 +68,7 @@ export function CaptionRenderer({
   localTime,
   styleConfig,
   manualHighlights,
+  wordTimes,
   stageWidthPx,
   isPlaying = false,
   className = '',
@@ -78,9 +81,10 @@ export function CaptionRenderer({
         sceneDuration,
         localTime,
         styleConfig,
-        manualHighlights
+        manualHighlights,
+        wordTimes
       ),
-    [caption, sceneDuration, localTime, styleConfig, manualHighlights]
+    [caption, sceneDuration, localTime, styleConfig, manualHighlights, wordTimes]
   );
 
   const lyricCanvas = useRef<HTMLCanvasElement>(null);

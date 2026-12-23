@@ -12,7 +12,7 @@
 import {scaleBand, scaleLinear, line as d3Line, pie, arc} from 'd3';
 import {
   PerspectiveCamera, BoxGeometry, SphereGeometry, TorusGeometry,
-  ConeGeometry, CylinderGeometry, IcosahedronGeometry, Vector3,
+  ConeGeometry, CylinderGeometry, IcosahedronGeometry, PlaneGeometry, Vector3,
   type BufferGeometry,
 } from 'three';
 export type VaultGraphicKind='bar'|'line'|'donut'|'cube';
@@ -34,11 +34,17 @@ function shade(hex:string,amt:number):string{
  return `#${[f(n>>16&255),f(n>>8&255),f(n&255)].map(v=>v.toString(16).padStart(2,'0')).join('')}`;
 }
 
+function mix(a:string,b:string,t:number):string{
+ const pa=/^#([0-9a-f]{6})$/i.exec(a),pb=/^#([0-9a-f]{6})$/i.exec(b); if(!pa||!pb)return a;
+ const na=parseInt(pa[1],16),nb=parseInt(pb[1],16),f=(x:number,y:number)=>Math.round(x+(y-x)*Math.min(1,Math.max(0,t)));
+ return `#${[f(na>>16&255,nb>>16&255),f(na>>8&255,nb>>8&255),f(na&255,nb&255)].map(v=>v.toString(16).padStart(2,'0')).join('')}`;
+}
+
 /** Subject -> real Three.js geometry. A globe scene gets a sphere
  *  with latitude/longitude structure, an orbit scene a ringed sphere,
  *  a product/box scene a shaded box, a fly-through concentric rings.
  *  Never the same wireframe cube whatever the script says. */
-function threeScene(subject:string,accent:string,ink:string,W:number,H:number):string{
+function threeScene(subject:string,accent:string,ink:string,W:number,H:number,background:string):string{
  const t=subject.toLowerCase();
  const camera=new PerspectiveCamera(42,W/H,.1,100);
  if(/inside|fly ?through|tunnel|corridor/.test(t))camera.position.set(0,0,6.2);
@@ -46,27 +52,46 @@ function threeScene(subject:string,accent:string,ink:string,W:number,H:number):s
  if(W<H)camera.position.multiplyScalar(H/W);
  camera.lookAt(0,0,0);
  camera.updateMatrixWorld();camera.updateProjectionMatrix();
- const project=(v:Vector3)=>{const p=v.clone().project(camera);return [W*.5+p.x*W*.36,H*.5625-p.y*H*.36,p.z] as const;};
+ const project=(v:Vector3)=>{const p=v.clone().project(camera);return [W*.5+p.x*W*.4,H*.5-p.y*H*.38,p.z] as const;};
  const light=new Vector3(-0.5,0.8,0.6).normalize();
  const parts:{geo:BufferGeometry;rx:number;ry:number;rz:number;dx:number;dy:number;dz:number;color:string;wire?:boolean}[]=[];
  if(/globe|earth|planet|world|orbit|satellite|moon|mars/.test(t)){
-  parts.push({geo:new SphereGeometry(1.55,36,24),rx:0.35,ry:-0.6,rz:0.12,dx:0,dy:0,dz:0,color:accent});
+  parts.push({geo:new SphereGeometry(1.55,28,18),rx:0.35,ry:-0.6,rz:0.12,dx:0,dy:0,dz:0,color:accent});
   if(/orbit|satellite|ring/.test(t)){
    parts.push({geo:new TorusGeometry(2.25,0.035,10,72),rx:1.25,ry:0,rz:-0.35,dx:0,dy:0,dz:0,color:ink});
    parts.push({geo:new BoxGeometry(0.34,0.22,0.22),rx:0.4,ry:0.6,rz:0,dx:1.95,dy:0.85,dz:0.4,color:shade(accent,0.35)});
   }
  }else if(/inside|fly ?through|tunnel|depth|perspective|corridor/.test(t)){
-  for(let i=0;i<5;i++)parts.push({geo:new TorusGeometry(0.55+i*0.42,0.045,10,56),rx:0,ry:0,rz:0,dx:0,dy:0,dz:-i*0.55,color:shade(accent,i*0.09-0.15)});
+  for(let i=0;i<5;i++)parts.push({geo:new TorusGeometry(0.8+i*0.75,0.05,10,56),rx:0,ry:0,rz:0,dx:0,dy:0,dz:-i*0.55,color:shade(accent,i*0.09-0.15)});
  }else if(/cone|pyramid|mountain|peak|volcano/.test(t)){
   parts.push({geo:new ConeGeometry(1.7,2.9,7,3),rx:0.08,ry:0.5,rz:0,dx:0,dy:0,dz:0,color:accent});
  }else if(/cylinder|tower|column|rocket|tube|pipe/.test(t)){
   parts.push({geo:new CylinderGeometry(0.95,1.1,2.9,28,1),rx:0.12,ry:0.4,rz:0.06,dx:0,dy:0,dz:0,color:accent});
   if(/rocket/.test(t))parts.push({geo:new ConeGeometry(0.95,1.1,28),rx:0.12,ry:0.4,rz:0.06,dx:-0.12,dy:1.95,dz:0,color:shade(accent,0.3)});
- }else if(/rotate|rotating|crystal|gem|diamond|atom|molecule/.test(t)){
+ }else if(/depth|deeper|trench|abyss|underwater|beneath|descend|sank|sinking|dive|submersible|ocean floor|sea floor/.test(t)){
+  // Descent through depth planes: vessel sphere dropping past
+  // receding rings toward a floor — depth itself is the subject.
+  parts.push({geo:new SphereGeometry(0.85,24,16),rx:0.3,ry:-0.5,rz:0.1,dx:-0.7,dy:1.05,dz:0.6,color:accent});
+  parts.push({geo:new CylinderGeometry(0.16,0.16,1.5,12),rx:0,ry:0,rz:1.1,dx:-1.55,dy:1.35,dz:0.6,color:shade(accent,0.3)});
+  for(let i=0;i<4;i++)parts.push({geo:new TorusGeometry(1.15+i*0.5,0.035,8,56),rx:Math.PI/2.25,ry:0,rz:0,dx:0.35,dy:0.75-i*0.62,dz:-i*0.5,color:shade(ink,-0.1-i*0.12)});
+ }else if(/layers?|stacked|cross[- ]section|strata|geolog/.test(t)){
+  for(let i=0;i<4;i++)parts.push({geo:new BoxGeometry(3.4-i*0.35,0.52,2.3-i*0.2),rx:0,ry:0.12*(i%2?1:-1),rz:0,dx:0,dy:-1.05+i*0.62,dz:-i*0.12,color:shade(accent,i*0.13-0.22)});
+ }else if(/atom|molecule/.test(t)){
+  parts.push({geo:new SphereGeometry(0.8,24,16),rx:0.3,ry:-0.4,rz:0,dx:0,dy:0,dz:0,color:accent});
+  for(const [dx,dy,dz] of [[1.7,0.9,0.3],[-1.7,-0.8,0.5],[0.4,-1.7,-0.4]] as const)
+   parts.push({geo:new SphereGeometry(0.42,18,12),rx:0.2,ry:0.3,rz:0,dx,dy,dz,color:shade(accent,0.35)});
+  parts.push({geo:new TorusGeometry(2.15,0.03,8,64),rx:1.15,ry:0.25,rz:0.45,dx:0,dy:0,dz:0,color:ink});
+  parts.push({geo:new TorusGeometry(2.15,0.03,8,64),rx:0.35,ry:1.05,rz:-0.4,dx:0,dy:0,dz:0,color:shade(ink,-0.2)});
+ }else if(/rotate|rotating|crystal|gem|diamond/.test(t)){
   parts.push({geo:new IcosahedronGeometry(1.65,0),rx:0.5,ry:0.8,rz:0.2,dx:0,dy:0,dz:0,color:accent});
   parts.push({geo:new TorusGeometry(2.3,0.03,8,64),rx:1.1,ry:0.3,rz:0.5,dx:0,dy:0,dz:0,color:ink});
  }else{
   parts.push({geo:new BoxGeometry(2.6,2.6,2.6),rx:0.42,ry:-0.65,rz:0.08,dx:0,dy:0,dz:0,color:accent});
+ }
+ if(!/inside|fly ?through|tunnel|corridor/.test(t)){
+  // Perspective ground plane: receding floor the object sits in,
+  // so the panel reads as a depth scene, not a floating glyph.
+  parts.push({geo:new PlaneGeometry(6.2,3.4,6,4),rx:-Math.PI/2.35,ry:0,rz:0,dx:0,dy:-1.72,dz:-0.9,color:shade(background,0.16)});
  }
  let body='';
  const faces:{pts:[number,number][];z:number;fill:string;stroke:string}[]=[];
@@ -91,7 +116,7 @@ function threeScene(subject:string,accent:string,ink:string,W:number,H:number):s
    const projected=vs.map(project);
    faces.push({pts:projected.map(p=>[p[0],p[1]] as [number,number]),
     z:projected.reduce((a,p)=>a+p[2],0)/3,
-    fill:shade(part.color,(lit-0.62)*0.85),stroke:shade(part.color,-0.35)});
+    fill:mix(shade(part.color,(lit-0.62)*0.85),background,Math.min(0.55,Math.max(0,(projected.reduce((a,p)=>a+p[2],0)/3-0.55)*1.6))),stroke:shade(part.color,-0.35)});
   }
   geo.dispose(); if(geo!==part.geo)part.geo.dispose();
  }
@@ -115,7 +140,7 @@ export function buildVaultGraphic(kind:VaultGraphicKind,title:string,rows:VaultD
   ?`<text x="${W*.0625}" y="${H*.139}" fill="${ink}" font-family="Arial,sans-serif" font-size="44" font-weight="700">${escapeXml(title.slice(0,65))}</text>`:'';
  let body='';
  if(kind==='cube'){
-  body=threeScene(style.subject??title,accent,ink,W,H);
+  body=threeScene(style.subject??title,accent,ink,W,H,background);
  }else{
   if(!rows.length)throw Error('Add data before creating a chart.');
   const max=Math.max(1,...rows.map(r=>r.value));

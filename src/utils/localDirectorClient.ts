@@ -26,8 +26,10 @@ export async function setLocalDirectorEnabled(enabled: boolean): Promise<void> {
   else { try { await navigator.storage?.persist?.(); } catch { /* best effort */ } }
 }
 
+let cachedMemo: { value: boolean; at: number } | undefined;
 /** Delete only local model model entries from Cache Storage. */
 export async function removeLocalModelCache(): Promise<number> {
+  cachedMemo = undefined;
   let removed = 0;
   try {
     if (typeof caches === 'undefined') return 0;
@@ -43,17 +45,34 @@ export async function removeLocalModelCache(): Promise<number> {
   return removed;
 }
 
-/** Is the model already downloaded in this browser? */
+/** Is the model already downloaded in this browser? Memoized for
+ * 30s and bounded at 2s: a stalled Cache Storage returns the last
+ * known status instead of hanging the PulseCut status line. */
 export async function localModelCached(): Promise<boolean> {
-  try {
-    if (typeof caches === 'undefined') return false;
-    const urls: string[] = [];
-    for (const name of await caches.keys()) {
-      const cache = await caches.open(name);
-      for (const r of await cache.keys()) urls.push(r.url);
-    }
-    return modelWeightsCached(urls);
-  } catch { return false; }
+  if (cachedMemo && Date.now() - cachedMemo.at < 30000) return cachedMemo.value;
+  return (async () => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const scan = (async () => {
+        if (typeof caches === 'undefined') return false;
+        const urls: string[] = [];
+        for (const name of await caches.keys()) {
+          const cache = await caches.open(name);
+          for (const r of await cache.keys()) urls.push(r.url);
+        }
+        return modelWeightsCached(urls);
+      })();
+      const value = await Promise.race([
+        scan,
+        new Promise<boolean>(resolve => { timer = setTimeout(() => resolve(cachedMemo?.value ?? false), 2000); }),
+      ]);
+      // Only a positive is memoized: weights stay cached until
+      // removed, while a negative may flip when a download ends.
+      if (value) cachedMemo = { value, at: Date.now() };
+      return value;
+    } catch { return cachedMemo?.value ?? false; }
+    finally { if (timer !== undefined) clearTimeout(timer); }
+  })();
 }
 
 export const LOCAL_DIRECTOR_STATUS_KEY = 'kinocraft.localDirector.lastStatus';
@@ -141,7 +160,9 @@ export function openLocalDirectorSession(captions:readonly string[],onProgress:(
   try{
    if(signal?.aborted)throw Error('Local director cancelled.');
    const cached=await cachedHint();if(closed||signal?.aborted)throw Error('Local director cancelled.');
-   const remaining=boundedTimeout-(Date.now()-started);if(remaining<=0)throw Error('Local director timed out.');
+   const remaining=boundedTimeout-(Date.now()-started);
+   // Never spawn the heavy worker with no time left to run it.
+   if(remaining<20)throw Error('Local director timed out.');
    worker=new Worker(new URL('./localDirector.worker.ts', import.meta.url),{type:'module'});
    worker.onmessage=({data})=>{
     if(closed||signal?.aborted||!pending)return;
@@ -182,7 +203,7 @@ export function openLocalDirectorSession(captions:readonly string[],onProgress:(
    const parsed=parseLocalDirectionSalvage(data.text,captions.length);
    const usable=parsed.filter(Boolean).length;
    if(!usable)throw Error(`${LOCAL_MODEL_NAME} ran but returned no usable scene plan.`);
-   ready=true;
+   ready=true;cachedMemo={value:true,at:Date.now()};
    const elapsedMs=typeof data.elapsedMs==='number'&&Number.isFinite(data.elapsedMs)&&data.elapsedMs>=0?data.elapsedMs:undefined;
    const device=typeof data.device==='string'?data.device.slice(0,30):'device';
    const secs=Math.round((elapsedMs??0)/1000);
@@ -191,7 +212,24 @@ export function openLocalDirectorSession(captions:readonly string[],onProgress:(
      : `${LOCAL_MODEL_NAME} planned ${usable} of ${captions.length} scenes (${device}, ${secs}s); rule direction filled the other ${captions.length-usable}.`;
    saveLocalDirectorStatus(status);
    return {direction:parsed,elapsedMs,status};
-  }catch(e){close();const status=signal?.aborted?'Local director cancelled.':`${LOCAL_MODEL_NAME} model did NOT run (${e instanceof Error?e.message:'unavailable'}). This video used rule-based direction only — Qwen planning was not used.`;saveLocalDirectorStatus(status);return {direction:null,status};}
+  }catch(e){
+   close();
+   // Clean stop: whatever batches finished before the abort/close/
+   // error are usable; rule direction fills only the rest. The
+   // worker is already terminated by close(), so nothing hangs.
+   if(partialText){
+    const parsed=parseLocalDirectionSalvage(partialText,captions.length);
+    const usable=parsed.filter(Boolean).length;
+    if(usable){
+     const why=signal?.aborted?'cancelled':(e instanceof Error?e.message:'stopped');
+     const status=`${LOCAL_MODEL_NAME} planned ${usable} of ${captions.length} scenes before stopping (${why}); rule direction filled the rest.`;
+     saveLocalDirectorStatus(status);
+     return {direction:parsed,elapsedMs:Date.now()-started,status};
+    }
+   }
+   const status=signal?.aborted?'Local director cancelled.':`${LOCAL_MODEL_NAME} model did NOT run (${e instanceof Error?e.message:'unavailable'}). This video used rule-based direction only — Qwen planning was not used.`;
+   saveLocalDirectorStatus(status);return {direction:null,status};
+  }
  })();
  const review=async(requests:readonly EngineReviewRequest[])=>{
   await direction;if(!ready||closed||signal?.aborted)throw Error('Local review session unavailable.');

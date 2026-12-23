@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {runLocalDirector,openLocalDirectorSession} from './localDirectorClient';
+import {runLocalDirector,openLocalDirectorSession,removeLocalModelCache,localModelCached} from './localDirectorClient';
 
 test('aborting a local generation immediately terminates its worker and suppresses late progress',async()=>{
  const old=globalThis.Worker;
@@ -84,6 +84,7 @@ test('message decode error, malformed review and progress callback exception clo
  }finally{globalThis.Worker=old}
 });
 test('stalled browser cache lookup settles on cancellation without creating a worker',async()=>{
+ await removeLocalModelCache();
  const old=globalThis.Worker,descriptor=Object.getOwnPropertyDescriptor(globalThis,'caches');let instances=0;
  class MockWorker{constructor(){instances++}}
  try{
@@ -95,6 +96,7 @@ test('stalled browser cache lookup settles on cancellation without creating a wo
  }finally{globalThis.Worker=old;if(descriptor)Object.defineProperty(globalThis,'caches',descriptor);else delete (globalThis as any).caches;}
 });
 test('stalled cache lookup obeys bounded timeout and never starts a heavy model',async()=>{
+ await removeLocalModelCache();
  const old=globalThis.Worker,descriptor=Object.getOwnPropertyDescriptor(globalThis,'caches');let instances=0;
  class MockWorker{constructor(){instances++}}
  try{
@@ -142,4 +144,48 @@ test('timeout with only failed partial batches still falls back to rules',async(
   assert.match(result.status,/rule-based direction only/);
   assert.equal(terminated,1);
  }finally{globalThis.Worker=old}
+});
+
+test('abort after finished batches keeps usable partial rows and terminates the worker',async()=>{
+ const old=globalThis.Worker;let terminated=0,posted!:()=>void;
+ const partialPosted=new Promise<void>(resolve=>{posted=resolve;});
+ class MockWorker{onmessage:any;onerror:any;onmessageerror:any;
+  postMessage(msg:any){queueMicrotask(()=>{
+   this.onmessage?.({data:{requestId:msg.requestId,partialText:JSON.stringify([compactRow(1),compactRow(2)]),
+    progress:'Qwen3 1.7B batch 1/2 done (scenes 1-2 of 5 planned)'}});
+   posted();
+  })}terminate(){terminated++}}
+ try{
+  globalThis.Worker=MockWorker as unknown as typeof Worker;
+  const controller=new AbortController();
+  const run=runLocalDirector(['One','Two','Three','Four','Five'],()=>{},60000,controller.signal);
+  await partialPosted;
+  controller.abort();
+  const result=await run;
+  assert.equal(result.direction?.length,5);
+  assert.equal(result.direction?.[0]?.subject,'subject 1');
+  assert.deepEqual(result.direction?.slice(2),[null,null,null]);
+  assert.match(result.status,/planned 2 of 5 scenes before stopping \(cancelled\)/);
+  assert.equal(terminated,1);
+ }finally{globalThis.Worker=old}
+});
+test('cached status is memoized once weights are known cached; removal clears it',async()=>{
+ const descriptor=Object.getOwnPropertyDescriptor(globalThis,'caches');
+ let scans=0;
+ try{
+  await removeLocalModelCache();
+  Object.defineProperty(globalThis,'caches',{configurable:true,value:{
+   keys:async()=>{scans++;return ['transformers-cache'];},
+   open:async()=>({keys:async()=>[{url:'https://huggingface.co/Agentic-Company/Qwen3-1.7B-ONNX-external-data/resolve/main/onnx/model_q4f16.onnx_data'}],delete:async()=>true}),
+  }});
+  assert.equal(await localModelCached(),true);
+  assert.equal(await localModelCached(),true);
+  assert.equal(scans,1); // second status check served from memo
+  await removeLocalModelCache();
+  assert.equal(await localModelCached(),true);
+  assert.ok(scans>1); // removal invalidated the memo, rescan happened
+ }finally{
+  await removeLocalModelCache().catch(()=>0);
+  if(descriptor)Object.defineProperty(globalThis,'caches',descriptor);else delete (globalThis as any).caches;
+ }
 });

@@ -77,12 +77,14 @@ test('village subjects map to their own heroes, not lookalikes', () => {
   assert.ok(names[3].some((n) => /Market stall awning/.test(n)), names[3].join(','));
   assert.ok(names[3].some((n) => /vegetable crate/.test(n)));
   assert.ok(!names[3].some((n) => /Chart|grocery-bag/i.test(n)), names[3].join(','));
-  // The farmer person is a large co-hero, not a corner figure.
+  // The farmer is correctly sized against the paddy field (owner
+  // 2026-12-23: not huge over the field) — readable, feet on the bund.
   const farmer = generalComposition(village[0], 0, true, { captions: village, index: 0 })
-    .composition.layers.flatMap((l) => l.paths).filter((p) => /^Witness/.test(p.name));
+    .composition.layers.flatMap((l) => l.paths).filter((p) => /^Farmer/.test(p.name));
+  assert.ok(farmer.length > 10, 'farmer drawn inside the paddy scene');
   const ys = farmer.flatMap((p) => p.nodes.map((n) => n.y));
-  assert.ok((Math.max(...ys) - Math.min(...ys)) / 562 > 0.65,
-    `farmer height fraction ${(Math.max(...ys) - Math.min(...ys)) / 562}`);
+  const frac = (Math.max(...ys) - Math.min(...ys)) / 562;
+  assert.ok(frac > 0.22 && frac < 0.52, `farmer height fraction ${frac}`);
 });
 
 test('chart and boat need numbers/growth or a vessel named', () => {
@@ -95,8 +97,8 @@ test('chart and boat need numbers/growth or a vessel named', () => {
 });
 
 test('named subject beats time/emotion modifiers (muted test)', () => {
-  assert.equal(planVideo(['The farmer walks to the green paddy field at sunrise.'])[0].hero, 'farm-crop');
-  assert.equal(planVideo(['Children sail paper boats beside the bamboo hut.'])[0].hero, 'child-play');
-  assert.equal(planVideo(['The well is dry and everyone worries about water.'])[0].hero, 'village-home');
-  assert.equal(planVideo(['Together they dig a canal and hope returns.'])[0].hero, 'farm-crop');
+  assert.equal(planVideo(['The farmer walks to the green paddy field at sunrise.'])[0].hero, 'paddy-field');
+  assert.equal(planVideo(['Children sail paper boats beside the bamboo hut.'])[0].hero, 'paper-boats');
+  assert.equal(planVideo(['The well is dry and everyone worries about water.'])[0].hero, 'village-well');
+  assert.equal(planVideo(['Together they dig a canal and hope returns.'])[0].hero, 'canal-field');
 });

@@ -24,3 +24,22 @@ test('portrait D3 and Three geometry authored at the actual full-bleed aspect',(
     assert.doesNotMatch(geometry,/NaN|Infinity/);
   }
 });
+
+test('Three.js depth scenes fill the panel, stay in frame, differ by subject',()=>{
+  const subjects=['planet orbit','submersible sank deeper beneath the surface toward the trench','inside the tunnel','layers of rock stacked','atom molecule'];
+  const svgs=new Set<string>();
+  for(const subject of subjects)for(const [aspect,W,H] of [['16:9',1280,720],['9:16',720,1280]] as const){
+    const svg=buildVaultGraphic('cube','',[],{subject,aspectRatio:aspect,background:'#101820',ink:'#e8f0f8',accent:'#48c7b1'});
+    svgs.add(svg);
+    const pts=[...svg.matchAll(/points="([^"]+)"/g)].flatMap(m=>m[1].split(' ').map(q=>q.split(',').map(Number)));
+    const xs=pts.map(q=>q[0]),ys=pts.map(q=>q[1]);
+    // Meaningful visible use: geometry spans most of the panel width
+    // and height, without spilling far outside the frame.
+    assert.ok(Math.max(...xs)-Math.min(...xs)>W*0.45,`${subject} ${aspect} too narrow`);
+    assert.ok(Math.max(...ys)-Math.min(...ys)>H*0.35,`${subject} ${aspect} too short`);
+    assert.ok(Math.min(...xs)>-W*0.08&&Math.max(...xs)<W*1.08,`${subject} ${aspect} x spill`);
+    assert.ok(Math.min(...ys)>-H*0.08&&Math.max(...ys)<H*1.08,`${subject} ${aspect} y spill`);
+    assert.ok(svg.length<400_000,`${subject} svg ${svg.length} bytes too heavy for preview`);
+  }
+  assert.equal(svgs.size,subjects.length*2);
+});

@@ -109,6 +109,13 @@ const R: Rule[] = [
   ['market-stall', 'city', /\b(market|bazaar|haat)\b/i, 3],
   ['bird', 'meadow', /\b(bird|birds|fly|flies|flying|wings|feather|feathers|nest|pigeon|parrot|crow|eagle|owl)\b/i, 3],
   ['farm-crop', 'field', /\b(farm|farms|farmer|farmers|crop|crops|field|fields|harvest|rice|wheat|grain|grains|seed|seeds|soil|agriculture|grow food|plant|plants|planted)\b/i, 3],
+  // Village scene heroes: the named place is the scene, people at
+  // true scale inside it (never a giant witness over a generic crop).
+  ['paddy-field', 'field', /\b(paddy|rice field|rice fields|wet field)\b/i, 7],
+  ['paper-boats', 'meadow', /\bpaper boats?\b/i, 8],
+  ['mother-cooking', 'interior', /\b(cook|cooks|cooking|cooked)\b[^.?!]*\b(rice|food|meal|curry|dal)\b|\bmother cooks\b/i, 7],
+  ['canal-field', 'field', /\bcanals?\b/i, 6],
+  ['village-pond', 'meadow', /\bponds?\b/i, 6],
   ['tractor', 'field', /\b(tractor|tractors|plough|plow|machinery in the field)\b/i, 4],
   ['storm-rain', 'meadow', /\b(rain|rains|raining|storm|storms|flood|floods|flooded|monsoon|cloud|clouds|thunder|lightning|cyclone\w*|drought|weather|climate|temperature|heatwave|waves slow)\b/i, 3],
   ['sun-heat', 'meadow', /\b(sun|sunlight|sunrise|sunset|hot|heat|summer|warm|warming|global warming|solar)\b/i, 2],
@@ -207,11 +214,12 @@ export function matchGeneral(caption: string, contextText = ''): GeneralMatch {
   boost('handshake', 'stage', /\b(sign\w*|made|reach\w*)\b[^.?!]*\b(deal|agreement|treaty)\b/i, 5);
   // Named subject + place beats time/emotion modifiers (muted test):
   // sunrise/hope/together describe the scene, they are not its hero.
-  boost('farm-crop','field',/\b(farmer|farmers)\b[^.?!]*\b(paddy|field|fields|crop|crops|harvest)\b|\b(paddy|rice field)\b/i,9);
-  boost('child-play','meadow',/\b(children|child|kids?)\b[^.?!]*\b(paper boats?|play\w*|sail\w*)\b|\bpaper boats?\b/i,9);
-  boost('village-home','meadow',/\b(well|wells)\b[^.?!]*\b(dry|empty|no water)\b|\b(dry|empty)\b[^.?!]*\b(well|pond|river)\b/i,8);
-  boost('farm-crop','field',/\b(dig\w*|build\w*|make|making)\b[^.?!]*\b(canal|ditch|channel)\b|\bcanal\b[^.?!]*\b(field|village|water|irrigation)\b/i,9);
-  boost('food-plate','interior',/\b(cook\w*|cooking)\b[^.?!]*\b(rice|food|meal)\b/i,7);
+  boost('paddy-field','field',/\b(farmer|farmers)\b[^.?!]*\b(paddy|field|fields|crop|crops|harvest)\b|\b(paddy|rice field)\b/i,9);
+  boost('paper-boats','meadow',/\b(children|child|kids?)\b[^.?!]*\b(paper boats?|play\w*|sail\w*)\b|\bpaper boats?\b/i,9);
+  boost('village-well','field',/\b(well|wells)\b[^.?!]*\b(dry|empty|no water|worries|worry)\b|\b(dry|empty)\b[^.?!]*\bwell\b/i,9);
+  boost('canal-field','field',/\b(dig\w*|build\w*|make|making)\b[^.?!]*\b(canal|ditch|channel)\b|\bcanal\b[^.?!]*\b(field|village|water|irrigation)\b/i,9);
+  boost('mother-cooking','interior',/\b(cook\w*|cooking)\b[^.?!]*\b(rice|food|meal|curry)\b/i,8);
+  boost('village-pond','meadow',/\b(monsoon|rain|rains)\b[^.?!]*\bpond\b|\bpond\b[^.?!]*\b(rain|monsoon|fills|full)\b/i,8);
   boost('satellite','space',/\b(solar panels?|satellite|space station)\b/i,8);
   boost('planet','space',/\bearth\b[^.?!]*\b(small|tiny|blue light|behind|far away)\b/i,8);
   let best: GeneralMatch = {
@@ -359,6 +367,12 @@ function planOne(caption: string, sceneIndex: number, ctx: IntentionContext, use
     'literal-person':['field','riverbank','street'],
     'water-carrier': ['riverbank', 'field', 'garden'],
     'market-stall': ['market', 'street'],
+    'paddy-field': ['field', 'riverbank', 'garden'],
+    'paper-boats': ['riverbank', 'garden', 'field'],
+    'mother-cooking': ['garden', 'home-interior', 'kitchen'],
+    'village-well': ['field', 'garden', 'riverbank'],
+    'canal-field': ['field', 'riverbank', 'garden'],
+    'village-pond': ['riverbank', 'field', 'garden'],
   };
   const plausible = m.hero
     ? (HERO_SETTING_OVERRIDE[m.hero] ?? settingsForHero(m.hero))
@@ -374,7 +388,12 @@ function planOne(caption: string, sceneIndex: number, ctx: IntentionContext, use
   for (let attempt = 0; attempt < 80; attempt++) {
     const setting = candidates[(h + sceneIndex + attempt) % candidates.length];
     const layout = (h + sceneIndex + Math.floor(attempt / 3)) % 4;
-    const camera = CAMERAS[(Math.floor(h / 5) + sceneIndex + Math.floor(attempt / 2)) % CAMERAS.length];
+    // Village scenes are already staged wide scenes: top-down would
+    // shrink them onto a tabletop, over-shoulder would add a giant
+    // foreground head. Eye-level low-angle keeps them grounded.
+    const camera = m.hero && ['paddy-field','paper-boats','mother-cooking','village-well','canal-field','village-pond'].includes(m.hero)
+      ? 'low-angle' as CameraShot
+      : CAMERAS[(Math.floor(h / 5) + sceneIndex + Math.floor(attempt / 2)) % CAMERAS.length];
     const rotated = (Math.floor(h / 7) + sceneIndex + attempt) % 3;
     // Variant must match the named subject, not rotation luck: a cow
     // caption must never draw the goat variant (or vice versa), a
@@ -409,7 +428,7 @@ function planOne(caption: string, sceneIndex: number, ctx: IntentionContext, use
     chosen = {
       intention, family, hero: m.hero, setting,
       layout: sceneIndex % 4, variant: m.hero === 'cow-goat' ? 0 : sceneIndex % 3, palette: 0,
-      camera: CAMERAS[sceneIndex % CAMERAS.length], details, style,
+      camera: m.hero && ['paddy-field','paper-boats','mother-cooking','village-well','canal-field','village-pond'].includes(m.hero) ? 'low-angle' : CAMERAS[sceneIndex % CAMERAS.length], details, style,
       signature: `${family}|${setting}|L${sceneIndex % 4}|${CAMERAS[sceneIndex % CAMERAS.length]}|V${sceneIndex % 3}|${details.join('+') || 'nodetail'}|${intention.intention}|${sceneIndex}`,
     };
   }
@@ -564,15 +583,19 @@ export function generalComposition(caption: string, sceneIndex: number, landscap
   // the frame and the generic hero shrinks to support. This is what
   // stops eight money frames repeating giant coin + bag.
   const DETAIL_HERO_DUP: Record<string, string[]> = {
-    'river-boat': ['ship-boat', 'ocean-wave', 'fish', 'water-carrier'],
-    'water-tap': ['water-carrier'],
+    'river-boat': ['ship-boat', 'ocean-wave', 'fish', 'water-carrier', 'paper-boats', 'village-pond'],
+    'water-tap': ['water-carrier', 'village-well'],
     'grocery-bag': ['market-stall'],
     'shopping-bags': ['market-stall'],
-    'wheat-sheaf': ['farm-crop', 'tractor'],
+    'wheat-sheaf': ['farm-crop', 'tractor', 'paddy-field', 'canal-field', 'mother-cooking'],
     'hospital-cross': ['hospital-heart', 'medicine'],
     'school-bag': ['school', 'book-education'],
   };
-  const details = plan.details.filter(k => !(plan.hero && ((DETAIL_HERO_DUP[k] ?? []).includes(plan.hero)||k==='question-sign'))
+  // Village scene heroes already contain their named objects; a
+  // detail co-hero would shrink/shift the whole scene off its ground.
+  const VILLAGE_SCENES = ['paddy-field','paper-boats','mother-cooking','village-well','canal-field','village-pond'];
+  const details = (plan.hero && VILLAGE_SCENES.includes(plan.hero) ? [] : plan.details)
+    .filter(k => !(plan.hero && ((DETAIL_HERO_DUP[k] ?? []).includes(plan.hero)||k==='question-sign'))
     && !(plan.hero==='literal-person'&&k==='wheat-sheaf'&&!/\b(?:wheat|harvest|crops?|grain|paddy)\b/i.test(caption)));
   const detailPaths: VectorPath[] = [];
   if (details.length) {
@@ -619,17 +642,18 @@ export function generalComposition(caption: string, sceneIndex: number, landscap
   }
 
   const support: VectorPath[] = [];
-  const heroHasPerson = ['water-carrier', 'market-stall', 'family-home', 'child-play', 'crowd','literal-person']
+  const heroHasPerson = ['water-carrier', 'market-stall', 'family-home', 'child-play', 'crowd','literal-person','paddy-field','paper-boats','mother-cooking','village-well','canal-field','village-pond']
     .includes(plan.hero ?? '');
   if (m.people && plan.hero && !heroHasPerson) {
     // Proper figures: pose/emotion/clothing read from the sentence.
-    // The person is a co-hero, large and clear of the frame edge —
-    // never a small figure tucked in a corner.
+    // Correctly sized against the scene (owner 2026-12-23: farmer
+    // huge over the field) — an adult is roughly half the frame
+    // height in landscape, feet on the ground plane, never a giant.
     const px = plan.layout === 1 ? 0.8 : plan.layout === 2 ? 0.2 : 0.18;
-    support.push(...drawPerson(d, px, 0.97, landscape ? 0.74 : 0.6,
+    support.push(...drawPerson(d, px, 0.94, landscape ? 0.46 : 0.5,
       { ...personFromText(caption), name: 'Witness' }));
     if (plan.layout === 0) {
-      support.push(...drawPerson(d, 0.84, 0.97, landscape ? 0.64 : 0.52,
+      support.push(...drawPerson(d, 0.84, 0.94, landscape ? 0.4 : 0.44,
         { name: 'Witness two', facing: -1, skinTone: 4, variant: 7, gender: 'male', outfit: 'kurta', hair: 'short', topColor: '#7a3b4f', bottomColor: '#4a2c3c' } as never));
     }
   }

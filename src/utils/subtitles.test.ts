@@ -32,3 +32,33 @@ test('sub-half-second scene intervals do not drift',()=>{
   const scenes=spans.map((s,i)=>({id:String(i),title:s.caption,duration:s.durationSec,caption:s.caption,captionWindow:s.captionWindow,backgroundType:'solid' as const,backgroundColor:'#000',transition:'cut' as const,elements:[]}));
   assert.ok(Math.abs(getTotalDuration(scenes)-.5)<1e-9); assert.equal(getSceneStartTime(scenes,2),.4); assert.deepEqual(parseSrt(exportProjectSubtitles(scenes,'srt')),short);
 });
+
+test('karaoke SRT word tags parse to wordTimes and clean text',()=>{
+  const parsed=parseSrt('1\n00:00:01,000 --> 00:00:03,000\n<00:00:01,200>hello <00:00:01,800>brave <00:00:02,400>world\n\n2\n00:00:03,500 --> 00:00:04,500\nplain cue');
+  assert.equal(parsed[0].text,'hello brave world');
+  assert.deepEqual(parsed[0].wordTimes,[
+    {startSec:1.2,endSec:1.8,text:'hello'},
+    {startSec:1.8,endSec:2.4,text:'brave'},
+    {startSec:2.4,endSec:3,text:'world'},
+  ]);
+  assert.equal(parsed[1].wordTimes,undefined);
+  assert.ok(validateCues([{startSec:0,endSec:2,text:'a b',wordTimes:[{startSec:1.5,endSec:1.6,text:'b'},{startSec:0.5,endSec:0.6,text:'a'}]}]));
+});
+test('word onsets drive scene cut, caption window, rows and scene-relative wordTimes',()=>{
+  const timed=[
+    {startSec:0.5,endSec:3,text:'hello brave world.',wordTimes:[
+      {startSec:1.2,endSec:1.8,text:'hello'},{startSec:1.8,endSec:2.4,text:'brave'},{startSec:2.4,endSec:2.7,text:'world.'}]},
+    {startSec:3.5,endSec:5,text:'Next scene here.',wordTimes:[
+      {startSec:4,endSec:4.4,text:'Next'},{startSec:4.4,endSec:4.7,text:'scene'},{startSec:4.7,endSec:4.9,text:'here.'}]},
+  ];
+  const spans=cueSceneSpans(timed,6);
+  // Scene 2 starts at its first spoken word (4.0), not the cue box (3.5);
+  // caption windows follow first/last word, not cue padding.
+  assert.equal(spans[0].startSec,0); assert.equal(spans[0].endSec,4);
+  assert.deepEqual(spans[0].captionWindow,{startSec:1.2,endSec:2.7});
+  assert.equal(spans[1].startSec,4); assert.equal(spans[1].durationSec,2);
+  assert.deepEqual(spans[1].captionWindow,{startSec:0,endSec:0.9});
+  assert.deepEqual(spans[1].wordTimes?.map(w=>[w.text,w.startSec,w.endSec]),
+    [['Next',0,0.4],['scene',0.4,0.7],['here.',0.7,0.9]]);
+  assert.deepEqual(spans[0].captionRows,[{text:'hello brave world.',startSec:1.2,endSec:2.7}]);
+});

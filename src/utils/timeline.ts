@@ -1,3 +1,5 @@
+import { gsap } from 'gsap';
+import { interpolate } from 'remotion';
 import { sceneDurationSec } from './subtitles';
 import type { AspectRatio, CanvasElement, MotionEasing, Scene } from '../types/studio';
 
@@ -201,7 +203,79 @@ export function sampleEasingCurve(
 }
 
 /**
+ * Layer in/out is driven by a real GSAP timeline (paused, seeked to
+ * the scene clock — deterministic for preview and export, no ticker
+ * or wall clock) whose eased progress values are mapped to layer
+ * properties with Remotion's frame-style interpolate(). The timeline
+ * is cached per animation signature so 60fps preview only seeks.
+ * Labels: 'in' at the entrance delay, 'out' at the exit window.
+ */
+interface LayerTimelineState { enter: number; enterRaw: number; type: number; exit: number }
+const layerTimelineCache = new Map<string, { tl: gsap.core.Timeline; state: LayerTimelineState }>();
+function layerTimeline(
+  element: Pick<CanvasElement, 'animation' | 'easing' | 'animDuration' | 'delay' | 'text' | 'exitAnimation'>,
+  sceneDuration: number,
+  resolvedEasing: MotionEasing,
+  delay: number,
+  animDuration: number,
+  typeDur: number,
+) {
+  const exit = element.exitAnimation ?? 'none';
+  const key = [element.animation, resolvedEasing, animDuration, delay, exit, sceneDuration, typeDur].join('|');
+  const hit = layerTimelineCache.get(key);
+  if (hit) { layerTimelineCache.delete(key); layerTimelineCache.set(key, hit); return hit; }
+  const state: LayerTimelineState = {
+    enter: element.animation === 'none' ? 1 : 0,
+    enterRaw: element.animation === 'none' ? 1 : 0,
+    type: element.animation === 'typewriter' ? 0 : 1,
+    exit: 0,
+  };
+  const tl = gsap.timeline({ paused: true });
+  if (element.animation !== 'none') {
+    tl.addLabel('in', delay);
+    tl.to(state, { enter: 1, duration: animDuration, ease: (t: number) => evaluateEasing(resolvedEasing, t) }, delay);
+    tl.to(state, { enterRaw: 1, duration: animDuration, ease: 'none' }, delay);
+    if (element.animation === 'typewriter') {
+      tl.to(state, {
+        type: 1, duration: typeDur,
+        ease: (t: number) => Math.max(0, Math.min(1, evaluateEasing(resolvedEasing, t))),
+      }, delay);
+    }
+  }
+  if (exit !== 'none' && sceneDuration > 0.8) {
+    tl.addLabel('out', sceneDuration - 0.45);
+    tl.to(state, { exit: 1, duration: 0.45, ease: 'none' }, sceneDuration - 0.45);
+  }
+  const entry = { tl, state };
+  layerTimelineCache.set(key, entry);
+  if (layerTimelineCache.size > 256) {
+    const oldest = layerTimelineCache.keys().next().value as string;
+    layerTimelineCache.get(oldest)?.tl.kill();
+    layerTimelineCache.delete(oldest);
+  }
+  return entry;
+}
+/** GSAP timeline structure for a layer (labels/duration), for tests/diagnostics. */
+export function layerTimelineInfo(
+  element: Pick<CanvasElement, 'animation' | 'easing' | 'animDuration' | 'delay' | 'text' | 'exitAnimation'>,
+  sceneDuration = 4,
+) {
+  const delay = Math.max(0, element.delay ?? 0);
+  const animDuration = Math.max(0.18, element.animDuration ?? 0.55);
+  const resolvedEasing: MotionEasing = element.easing ??
+    (element.animation === 'pop' ? 'spring' : element.animation === 'bounce-in' ? 'bounce' : 'ease-out');
+  const typeDur = Math.max(0.45, Math.min(1.6, (element.text?.length ?? 0) * 0.032));
+  const { tl } = layerTimeline(element, sceneDuration, resolvedEasing, delay, animDuration, typeDur);
+  return { duration: tl.duration(), labels: { ...tl.labels } };
+}
+const remap = (progress: number, from: number, to: number) =>
+  interpolate(progress, [0, 1], [from, to], { extrapolateLeft: 'extend', extrapolateRight: 'extend' });
+
+/**
  * Computes deterministic entrance + continuous loop + exit animation transforms for a canvas element.
+ * Entrance/exit progress comes from the cached GSAP timeline above,
+ * seeked to sceneLocalTime; property values are Remotion interpolate()
+ * mappings of that progress. Loop motion stays analytic (sine phase).
  */
 export function computeElementAnimationState(
   element: Pick<
@@ -238,8 +312,11 @@ export function computeElementAnimationState(
       : element.animation === 'bounce-in'
       ? 'bounce'
       : 'ease-out');
+  const typeDur = Math.max(0.45, Math.min(1.6, (element.text?.length ?? 0) * 0.032));
+  const { tl, state } = layerTimeline(element, sceneDuration, resolvedEasing, delay, animDuration, typeDur);
+  tl.seek(Math.max(0, Math.min(Math.max(sceneDuration, delay + animDuration), sceneLocalTime || 0)), false);
 
-  // 1. Entrance animation
+  // 1. Entrance animation (GSAP timeline 'in' tween, Remotion-mapped)
   if (element.animation !== 'none') {
     const elapsed = sceneLocalTime - delay;
     if (elapsed <= 0) {
@@ -264,71 +341,62 @@ export function computeElementAnimationState(
         visibleTextLength: element.animation === 'typewriter' ? 0 : undefined,
       };
     }
-
-    const rawProgress = Math.min(1, elapsed / animDuration);
-    const eased = evaluateEasing(resolvedEasing, rawProgress);
+    const eased = state.enter;
     const hasOvershootOrBounce =
       resolvedEasing === 'elastic' || resolvedEasing === 'spring' || resolvedEasing === 'bounce';
     // Overshoot/bounce curves cross 1 early, so opacity follows its own
     // smooth expo fade instead of a capped linear ramp (which kinked at the cap).
     const alphaCurve = hasOvershootOrBounce
-      ? easeOutExpo(rawProgress)
+      ? interpolate(state.enterRaw, [0, 1], [0, 1], { easing: easeOutExpo, extrapolateLeft: 'clamp', extrapolateRight: 'clamp' })
       : Math.max(0, Math.min(1, eased));
 
     switch (element.animation) {
       case 'fade':
         opacity = baseOpacity * alphaCurve;
-        if (hasOvershootOrBounce) {
-          scale = 0.94 + 0.06 * eased;
-        }
+        if (hasOvershootOrBounce) scale = remap(eased, 0.94, 1);
         break;
       case 'slide-up':
         opacity = baseOpacity * alphaCurve;
-        translateY = (1 - eased) * 18;
+        translateY = remap(eased, 18, 0);
         break;
       case 'slide-down':
         opacity = baseOpacity * alphaCurve;
-        translateY = -(1 - eased) * 18;
+        translateY = remap(eased, -18, 0);
         break;
       case 'slide-left':
         opacity = baseOpacity * alphaCurve;
-        translateX = (1 - eased) * 22;
+        translateX = remap(eased, 22, 0);
         break;
       case 'slide-right':
         opacity = baseOpacity * alphaCurve;
-        translateX = -(1 - eased) * 22;
+        translateX = remap(eased, -22, 0);
         break;
       case 'pop':
         opacity = baseOpacity * alphaCurve;
-        scale = 0.86 + 0.14 * eased;
+        scale = remap(eased, 0.86, 1);
         break;
       case 'zoom-in':
         opacity = baseOpacity * alphaCurve;
-        scale = 0.78 + 0.22 * eased;
+        scale = remap(eased, 0.78, 1);
         break;
       case 'rotate-in':
         opacity = baseOpacity * alphaCurve;
-        scale = 0.88 + 0.12 * eased;
-        rotationDelta = (1 - eased) * -12;
+        scale = remap(eased, 0.88, 1);
+        rotationDelta = remap(eased, -12, 0);
         break;
       case 'bounce-in':
         opacity = baseOpacity * alphaCurve;
-        translateY = -(1 - eased) * 24;
-        scale = 0.92 + 0.08 * eased;
+        translateY = remap(eased, -24, 0);
+        scale = remap(eased, 0.92, 1);
         break;
       case 'blur-in':
         opacity = baseOpacity * alphaCurve;
-        blurPx = Math.max(0, (1 - Math.min(1, eased)) * 6);
-        scale = 1.035 - 0.035 * eased;
+        blurPx = Math.max(0, remap(Math.min(1, eased), 6, 0));
+        scale = remap(eased, 1.035, 1);
         break;
-      case 'typewriter': {
-        const len = element.text?.length ?? 0;
-        const typeDur = Math.max(0.45, Math.min(1.6, len * 0.032));
-        const typeProg = Math.min(1, elapsed / typeDur);
-        const typeEased = Math.max(0, Math.min(1, evaluateEasing(resolvedEasing, typeProg)));
-        visibleTextLength = Math.ceil(len * typeEased);
+      case 'typewriter':
+        visibleTextLength = Math.ceil((element.text?.length ?? 0) * state.type);
         break;
-      }
     }
   }
 
@@ -370,30 +438,28 @@ export function computeElementAnimationState(
     }
   }
 
-  // 3. Exit animation in final 0.45s of scene
+  // 3. Exit animation in final 0.45s of scene (GSAP timeline 'out'
+  // tween progress, Remotion-mapped; exits accelerate away rather
+  // than replaying the entrance decelerate).
   const exit = element.exitAnimation ?? 'none';
-  const exitWindow = 0.45;
-  if (exit !== 'none' && sceneDuration > 0.8 && sceneLocalTime > sceneDuration - exitWindow) {
-    const exitProg = Math.min(1, Math.max(0, (sceneLocalTime - (sceneDuration - exitWindow)) / exitWindow));
-    // Exits accelerate away (ease-in) rather than replaying the entrance
-    // decelerate: movement starts gently and gathers speed as it leaves.
-    const exitEase = Math.pow(exitProg, 2.2);
-    const exitFade = Math.pow(exitProg, 1.7);
+  if (exit !== 'none' && sceneDuration > 0.8 && state.exit > 0) {
+    const exitEase = interpolate(state.exit, [0, 1], [0, 1], { easing: (t) => Math.pow(t, 2.2) });
+    const exitFade = interpolate(state.exit, [0, 1], [0, 1], { easing: (t) => Math.pow(t, 1.7) });
     switch (exit) {
       case 'fade-out':
         opacity *= 1 - exitFade;
         break;
       case 'slide-down-out':
         opacity *= 1 - exitFade;
-        translateY += exitEase * 20;
+        translateY += remap(exitEase, 0, 20);
         break;
       case 'zoom-out':
         opacity *= 1 - exitFade;
-        scale *= Math.max(0.1, 1 - exitEase * 0.18);
+        scale *= Math.max(0.1, remap(exitEase, 1, 0.82));
         break;
       case 'slide-right-out':
         opacity *= 1 - exitFade;
-        translateX += exitEase * 24;
+        translateX += remap(exitEase, 0, 24);
         break;
     }
   }

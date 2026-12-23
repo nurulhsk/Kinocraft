@@ -469,6 +469,10 @@ export function buildTimedCaptionWords(
     textCase?: CaptionTextCase;
     autoEmphasizeKeywords?: boolean;
     manualHighlights?: number[];
+    /** Real word onsets (Whisper / karaoke SRT), seconds relative to
+     * the same window as sceneDuration. Used only when they align
+     * token-for-token with the caption; otherwise estimated timing. */
+    wordTimes?: readonly { text: string; startSec: number; endSec: number }[];
   }
 ): TimedCaptionWord[] {
   const trimmed = caption.trim();
@@ -498,11 +502,41 @@ export function buildTimedCaptionWords(
   const totalWeight = weights.reduce((a, b) => a + b, 0) || 1;
   let cursor = leadIn;
 
+  // Expand real word timings to caption tokens. A timing entry may
+  // hold several tokens; its span is shared evenly. Alignment is
+  // all-or-nothing: a transcript edit must not inherit stale onsets.
+  const realTimes: { startSec: number; endSec: number }[] | null = (() => {
+    const entries = options?.wordTimes;
+    if (!entries?.length) return null;
+    const expanded: { text: string; startSec: number; endSec: number }[] = [];
+    for (const entry of entries) {
+      const parts = entry.text.trim().split(/\s+/).filter(Boolean);
+      if (!parts.length || !Number.isFinite(entry.startSec) || !Number.isFinite(entry.endSec) || entry.endSec < entry.startSec) return null;
+      const span = (entry.endSec - entry.startSec) / parts.length;
+      parts.forEach((text, k) => expanded.push({
+        text, startSec: entry.startSec + span * k, endSec: entry.startSec + span * (k + 1),
+      }));
+    }
+    const norm = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, '');
+    if (expanded.length !== tokens.length) return null;
+    let prev = -Infinity;
+    for (let i = 0; i < tokens.length; i++) {
+      if (norm(expanded[i].text) !== norm(tokens[i]) || expanded[i].startSec < prev) return null;
+      prev = expanded[i].startSec;
+    }
+    return expanded.map(w => ({
+      startSec: Number(Math.max(0, Math.min(safeDur, w.startSec)).toFixed(3)),
+      endSec: Number(Math.max(0, Math.min(safeDur, Math.max(w.endSec, w.startSec))).toFixed(3)),
+    }));
+  })();
+
   return tokens.map((rawText, index) => {
     const span = (weights[index] / totalWeight) * usableDur;
-    const startSec = Number(cursor.toFixed(3));
+    const estimatedStart = Number(cursor.toFixed(3));
     cursor += span;
-    const endSec = Number(cursor.toFixed(3));
+    const estimatedEnd = Number(cursor.toFixed(3));
+    const startSec = realTimes ? realTimes[index].startSec : estimatedStart;
+    const endSec = realTimes ? Math.max(realTimes[index].endSec, startSec) : estimatedEnd;
 
     const explicitStar = /^\*.+\*$/.test(rawText);
     const cleanLower = rawText.replace(/[^a-zA-Z0-9-]/g, '').toLowerCase();
@@ -541,12 +575,14 @@ export function computeCaptionFrameAtTime(
   sceneDuration: number,
   localTime: number,
   style: CaptionStyleConfig,
-  manualHighlights?: number[]
+  manualHighlights?: number[],
+  wordTimes?: readonly { text: string; startSec: number; endSec: number }[]
 ): ComputedCaptionFrame {
   const allWords = buildTimedCaptionWords(caption, sceneDuration, {
     textCase: style.textCase,
     autoEmphasizeKeywords: style.autoEmphasizeKeywords,
     manualHighlights,
+    wordTimes,
   });
 
   if (allWords.length === 0) {

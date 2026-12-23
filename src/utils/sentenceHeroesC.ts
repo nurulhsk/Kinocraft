@@ -1,5 +1,6 @@
 import type { D, HeroFn } from './sentenceDraw';
 import type { VectorPath } from './vectorForge';
+import { drawPerson } from './drawingPeople';
 
 /**
  * Sentence heroes, set C: nature, animals, places and everyday life.
@@ -417,9 +418,9 @@ const marketStall: HeroFn = (d, cx, baseY, h, variant) => {
     crate(0.55, 0.58, 0.52, 'Leafy greens', '#57a047', '#6fae5a');
     // Grain sacks beside the counter.
     p.push(k.blob('Grain sack left', [[-0.28, 0.42], [-0.3, 0.58], [-0.12, 0.64], [0.04, 0.58], [0.02, 0.42]], '#d9b380'));
-    p.push(k.ell('Grain sack opening', -0.13, 0.6, 0.13, 0.035, '#e8c98a'));
+    p.push(k.ell('Grain sack opening', -0.13, 0.6, 0.13, 0.035, '#d9a441'));
     p.push(k.blob('Grain sack right', [[0.08, 0.42], [0.06, 0.56], [0.22, 0.62], [0.36, 0.56], [0.34, 0.42]], '#c8a26c'));
-    p.push(k.ell('Grain sack opening right', 0.21, 0.58, 0.12, 0.03, '#e8c98a'));
+    p.push(k.ell('Grain sack opening right', 0.21, 0.58, 0.12, 0.03, '#d9a441'));
   } else {
     crate(-0.55, 0.58, 0.52, 'Tomato', '#c8433c', '#e86a5a');
     crate(0.0, 0.58, 0.52, 'Leafy greens', '#57a047', '#6fae5a');
@@ -756,7 +757,7 @@ const foodPlate: HeroFn = (d, cx, baseY, h, variant) => {
   } else if (variant === 2) {
     // Thali: small bowls around rice and flatbread.
     p.push(k.blob('Rice mound', [[-0.34, 0.2], [-0.28, 0.42], [0.02, 0.52], [0.3, 0.42], [0.34, 0.2]], '#ffffff'));
-    p.push(k.circ('Flatbread', 0.44, 0.34, 0.2, '#e8c98a'));
+    p.push(k.circ('Flatbread', 0.44, 0.34, 0.2, '#d9a441'));
     p.push(k.circ('Flatbread spot', 0.4, 0.38, 0.05, '#c9962e'));
     const bowls: [number, number, string][] = [[-0.52, 0.42, '#c85a41'], [-0.08, 0.58, '#e8a13a'], [0.42, 0.6, '#6fae5a']];
     bowls.forEach(([u, v, c], i) => {
@@ -1428,6 +1429,390 @@ const earthSunOrbit:HeroFn=(d,cx,baseY,h)=>{
  p.push(k.ell('Earth reflected light',.675,.43,.025,.04,'#aad5ec'));
  return p;
 };
+
+/* ---------------- village scenes (owner 2026-12-23) ----------------
+ * Whole village moments as one layered hero: far plane (hills, hut,
+ * tree line), mid plane (the named place: paddy plots, pond, well,
+ * canal), foreground plane (bund, bank, cracked earth) and people at
+ * true scene scale — an adult is about half the scene height, never a
+ * giant over the field. Muted folk palette, flat cel planes with one
+ * shade step, no text. Limb/head path names carry their owner
+ * ("Farmer arm left") so part layers pivot at the shoulder/hip joint.
+ * Portrait compresses the horizontal design and stacks taller so the
+ * scene still fills a 9:16 frame instead of shrinking to a stamp. */
+
+type SceneKit = ReturnType<typeof sceneKit>;
+function sceneKit(d: D, cx: number, baseY: number, h: number) {
+  const portrait = !d.landscape;
+  // Fill the composition cap box instead of floating small in it:
+  // taller scene, horizontally compressed design (people keep true
+  // proportions via person()).
+  const hh = portrait ? Math.min(0.8, h * 1.9) : Math.min(0.8, h * 1.22);
+  const ux = portrait ? 0.36 : 0.84;
+  const k = kit(d, cx, baseY, hh);
+  const P = (a: UV[]): UV[] => a.map(([u, v]) => [u * ux, v]);
+  return {
+    d, cx, baseY, hh, ux, portrait,
+    poly: (n: string, a: UV[], f: string) => k.poly(n, P(a), f),
+    blob: (n: string, a: UV[], f: string) => k.blob(n, P(a), f),
+    line: (n: string, a: UV[], c: string, w: number) => k.line(n, P(a), c, w),
+    ell: (n: string, u: number, v: number, ru: number, rv: number, f: string, stroke = 'none', sw = 0) =>
+      k.ell(n, u * ux, v, ru * ux, rv, f, stroke, sw),
+    circ: (n: string, u: number, v: number, r: number, f: string) =>
+      k.ell(n, u * ux, v, r, r, f),
+    rect: (n: string, u: number, vTop: number, wu: number, hv: number, r: number, f: string) =>
+      k.rect(n, u * ux, vTop, wu * ux, hv, r * ux, f),
+    /** Person standing at design (u, vBase); scale = fraction of scene height. */
+    // Scene-detail figure: drawPerson's full detail is ~82 paths,
+    // which chunks a village hero past the layer path budget and
+    // splits the scene. Keep silhouette, limbs, outfit planes, head
+    // and hair mass (~30 paths); micro detail is invisible at scene
+    // scale anyway.
+    person: (u: number, vBase: number, scale: number, opts: Parameters<typeof drawPerson>[4]) =>
+      drawPerson(d, cx + u * ux * ((hh * d.H) / d.W), baseY - vBase * hh, hh * scale, opts)
+        .filter((pth) => !/ground shadow|crease|knee fold|cuff|fold|fingers|thumb|button|placket|side slit|highlight|shine|strand|sideburn|cheek|brow|nose|pleat|lace|sole|ear |waist band|collar|drape tail/.test(pth.name)
+          && !/\b(leg|arm|foot|head|hair)\b[^ ]*( left| right)? shade/.test(pth.name)),
+  };
+}
+
+/** Bamboo-and-thatch hut: stilts, woven wall bands, layered thatch. */
+function bambooHut(k: SceneKit, u: number, v: number, s: number, name: string, wall = '#d9c49a', roof = '#b8934f'): VectorPath[] {
+  const p: VectorPath[] = [];
+  const X = (du: number) => u + du * s, Y = (dv: number) => v + dv * s;
+  [-0.3, -0.1, 0.12, 0.32].forEach((du, i) =>
+    p.push(k.rect(`${name} stilt ${i + 1}`, X(du), Y(0.14), 0.045 * s, 0.16 * s, 0.01, '#8a6a42')));
+  p.push(k.poly(`${name} floor`, [[X(-0.42), Y(0.14)], [X(0.44), Y(0.14)], [X(0.4), Y(0.2)], [X(-0.38), Y(0.2)]], '#a97c50'));
+  p.push(k.rect(`${name} walls`, X(-0.36), Y(0.62), 0.72 * s, 0.44 * s, 0.015, wall));
+  p.push(k.rect(`${name} wall shade`, X(0.14), Y(0.62), 0.22 * s, 0.44 * s, 0.015, '#c4ab7d'));
+  [0.3, 0.42, 0.54].forEach((dv, i) =>
+    p.push(k.line(`${name} woven band ${i + 1}`, [[X(-0.36), Y(dv)], [X(0.36), Y(dv)]], '#b89a6e', 0.016 * s)));
+  [-0.24, 0, 0.24].forEach((du, i) =>
+    p.push(k.line(`${name} bamboo post ${i + 1}`, [[X(du), Y(0.62)], [X(du), Y(0.18)]], '#9a7a4e', 0.022 * s)));
+  p.push(k.blob(`${name} thatch roof`, [[X(-0.52), Y(0.6)], [X(-0.3), Y(0.88)], [X(0.02), Y(0.98)], [X(0.36), Y(0.9)], [X(0.54), Y(0.6)], [X(0.3), Y(0.68)], [X(-0.28), Y(0.68)]], roof));
+  p.push(k.blob(`${name} thatch shade`, [[X(0.04), Y(0.97)], [X(0.36), Y(0.9)], [X(0.54), Y(0.6)], [X(0.3), Y(0.68)], [X(0.06), Y(0.7)]], '#9a7a3e'));
+  p.push(k.rect(`${name} roof ridge`, X(-0.2), Y(1.0), 0.44 * s, 0.055 * s, 0.02, '#84652f'));
+  [-0.38, -0.14, 0.12, 0.34].forEach((du, i) =>
+    p.push(k.line(`${name} straw stroke ${i + 1}`, [[X(du), Y(0.86)], [X(du - 0.07), Y(0.64)]], '#9a7a3e', 0.014 * s)));
+  p.push(k.blob(`${name} door`, [[X(-0.1), Y(0.2)], [X(-0.1), Y(0.46)], [X(0.01), Y(0.54)], [X(0.12), Y(0.46)], [X(0.12), Y(0.2)]], '#6e4f2e'));
+  p.push(k.rect(`${name} window`, X(0.2), Y(0.52), 0.14 * s, 0.16 * s, 0.01, '#d9a441'));
+  p.push(k.line(`${name} window cross`, [[X(0.27), Y(0.52)], [X(0.27), Y(0.36)]], '#8a6a42', 0.014 * s));
+  return p;
+}
+
+/** Distant hut silhouette (5 paths) for far planes. */
+function miniHut(k: SceneKit, u: number, v: number, s: number, name: string): VectorPath[] {
+  const X = (du: number) => u + du * s, Y = (dv: number) => v + dv * s;
+  return [
+    k.rect(`${name} walls`, X(-0.34), Y(0.58), 0.68 * s, 0.42 * s, 0.015, '#d9c49a'),
+    k.blob(`${name} thatch roof`, [[X(-0.5), Y(0.56)], [X(-0.24), Y(0.86)], [X(0.06), Y(0.95)], [X(0.38), Y(0.86)], [X(0.52), Y(0.56)], [X(0.24), Y(0.64)], [X(-0.24), Y(0.64)]], '#b8934f'),
+    k.blob(`${name} thatch shade`, [[X(0.06), Y(0.95)], [X(0.38), Y(0.86)], [X(0.52), Y(0.56)], [X(0.24), Y(0.64)], [X(0.08), Y(0.66)]], '#9a7a3e'),
+    k.blob(`${name} door`, [[X(-0.09), Y(0.16)], [X(-0.09), Y(0.42)], [X(0.01), Y(0.5)], [X(0.11), Y(0.42)], [X(0.11), Y(0.16)]], '#6e4f2e'),
+    k.rect(`${name} window`, X(0.18), Y(0.48), 0.13 * s, 0.15 * s, 0.01, '#d9a441'),
+  ];
+}
+
+/** Layered muted tree: forked trunk, three canopy planes. */
+function villageTree(k: SceneKit, u: number, v: number, s: number, name: string, dark = '#5d7f43', light = '#7a9a52'): VectorPath[] {
+  return [
+    k.poly(`${name} stem`, [[u - 0.035 * s, v], [u - 0.015 * s, v + 0.34 * s], [u + 0.03 * s, v + 0.34 * s], [u + 0.05 * s, v]], '#6e5136'),
+    k.line(`${name} fork left`, [[u, v + 0.3 * s], [u - 0.16 * s, v + 0.48 * s]], '#6e5136', 0.03 * s),
+    k.line(`${name} fork right`, [[u + 0.01 * s, v + 0.32 * s], [u + 0.17 * s, v + 0.5 * s]], '#6e5136', 0.03 * s),
+    k.blob(`${name} canopy shade`, [[u - 0.3 * s, v + 0.52 * s], [u - 0.18 * s, v + 0.78 * s], [u + 0.14 * s, v + 0.84 * s], [u + 0.32 * s, v + 0.6 * s], [u + 0.18 * s, v + 0.42 * s], [u - 0.14 * s, v + 0.42 * s]], dark),
+    k.blob(`${name} canopy`, [[u - 0.26 * s, v + 0.58 * s], [u - 0.1 * s, v + 0.84 * s], [u + 0.16 * s, v + 0.8 * s], [u + 0.24 * s, v + 0.56 * s], [u - 0.02 * s, v + 0.48 * s]], light),
+    k.blob(`${name} canopy light`, [[u - 0.18 * s, v + 0.66 * s], [u - 0.04 * s, v + 0.82 * s], [u + 0.1 * s, v + 0.72 * s], [u - 0.02 * s, v + 0.58 * s]], '#93ad63'),
+  ];
+}
+
+/** One rice seedling tuft: five blades as a single zigzag plane. */
+function riceTuft(k: SceneKit, u: number, v: number, s: number, name: string, color: string): VectorPath {
+  const b = (du: number, dv: number): UV => [u + du * s, v + dv * s];
+  return k.poly(name, [
+    b(-0.09, 0), b(-0.13, 0.3), b(-0.05, 0.06), b(-0.045, 0.38), b(0, 0.08),
+    b(0.03, 0.44), b(0.05, 0.08), b(0.11, 0.34), b(0.09, 0),
+  ], color);
+}
+
+/** Origami paper boat: folded hull, centre peak, side flaps, fold lines. */
+function paperBoat(k: SceneKit, u: number, v: number, s: number, name: string): VectorPath[] {
+  const X = (du: number) => u + du * s, Y = (dv: number) => v + dv * s;
+  return [
+    k.poly(`${name} hull`, [[X(-0.34), Y(0.16)], [X(0.34), Y(0.16)], [X(0.2), Y(0)], [X(-0.2), Y(0)]], '#f6f1e4'),
+    k.poly(`${name} hull shade`, [[X(0.02), Y(0.16)], [X(0.34), Y(0.16)], [X(0.2), Y(0)], [X(0.02), Y(0)]], '#ddd2ba'),
+    k.poly(`${name} left flap`, [[X(-0.34), Y(0.16)], [X(-0.12), Y(0.16)], [X(-0.2), Y(0.3)]], '#efe6d2'),
+    k.poly(`${name} right flap`, [[X(0.34), Y(0.16)], [X(0.12), Y(0.16)], [X(0.2), Y(0.3)]], '#e3d8c2'),
+    k.poly(`${name} centre peak`, [[X(-0.13), Y(0.16)], [X(0), Y(0.44)], [X(0.13), Y(0.16)]], '#fbf7ec'),
+    k.poly(`${name} peak shade`, [[X(0), Y(0.44)], [X(0.13), Y(0.16)], [X(0.01), Y(0.16)]], '#e8dec9'),
+    k.line(`${name} fold line`, [[X(-0.2), Y(0.02)], [X(0.2), Y(0.02)]], '#c9b995', 0.014 * s),
+  ];
+}
+
+/* ------------------------------------------------------ paddy field */
+const paddyField: HeroFn = (d, cx, baseY, h, variant) => {
+  const k = sceneKit(d, cx, baseY, h);
+  const p: VectorPath[] = [];
+  const sunU = [-0.58, -0.34, 0.52][variant % 3];
+  p.push(k.circ('Paddy sunrise halo', sunU, 0.84, 0.17, '#f0dcb2'));
+  p.push(k.circ('Paddy sunrise disc', sunU, 0.84, 0.105, '#d9a441'));
+  p.push(k.blob('Paddy far hills', [[-0.95, 0.6], [-0.62, 0.74], [-0.28, 0.66], [0.08, 0.76], [0.44, 0.67], [0.78, 0.73], [0.95, 0.64], [0.95, 0.52], [-0.95, 0.52]], '#b5bd93'));
+  p.push(...villageTree(k, 0.78, 0.52, 0.42, 'Paddy far tree', '#7d9463', '#93ad63'));
+  p.push(...villageTree(k, -0.86, 0.54, 0.34, 'Paddy far tree left', '#7d9463', '#93ad63'));
+  p.push(...miniHut(k, 0.42, 0.5, 0.34, 'Paddy distant hut'));
+  p.push(k.line('Paddy morning birds', [[-0.16, 0.9], [-0.1, 0.93], [-0.04, 0.9]], '#7a7a5e', 0.012));
+  p.push(k.line('Paddy morning birds two', [[0.08, 0.94], [0.13, 0.965], [0.18, 0.94]], '#7a7a5e', 0.011));
+  const plots: [number, number, string][] = [
+    [0.56, 0.47, '#93ad63'], [0.47, 0.36, '#84a258'], [0.36, 0.23, '#7a9a52'], [0.23, 0.1, '#6d8f4a'],
+  ];
+  plots.forEach(([top, bot, c], i) => {
+    const inset = i * 0.05;
+    p.push(k.poly(`Paddy plot ${i + 1}`, [[-0.92 + inset, top], [0.92 - inset, top], [0.98 - inset * 0.4, bot], [-0.98 + inset * 0.4, bot]], c));
+    p.push(k.poly(`Paddy water sheen ${i + 1}`, [[-0.7 + inset, top - 0.018], [0.24, top - 0.018], [0.34, bot + 0.03], [-0.6 + inset, bot + 0.03]], '#b9cdc2'));
+    p.push(k.poly(`Paddy bund ${i + 1}`, [[-0.94 + inset, bot + 0.016], [0.94 - inset, bot + 0.016], [0.96 - inset * 0.4, bot - 0.012], [-0.96 + inset * 0.4, bot - 0.012]], '#b89a6e'));
+  });
+  const rows: [number, number, number][] = [
+    [0.515, 0.17, 7], [0.415, 0.21, 6], [0.295, 0.27, 5], [0.165, 0.35, 5],
+  ];
+  rows.forEach(([v, s, n], r) => {
+    for (let i = 0; i < n; i++) {
+      const u = -0.78 + (i * 1.56) / Math.max(1, n - 1) + (r % 2) * 0.05;
+      if (u > -0.62 && u < -0.18 && r >= 2) continue;
+      p.push(riceTuft(k, u, v, s, `Paddy rice row ${r + 1} tuft ${i + 1}`, r % 2 ? '#5d7f43' : '#6d8f4a'));
+    }
+  });
+  p.push(k.poly('Paddy bund path', [[-0.72, 0], [-0.34, 0], [-0.3, 0.34], [-0.42, 0.58], [-0.54, 0.58], [-0.52, 0.32]], '#c9ae7e'));
+  p.push(k.line('Paddy path edge', [[-0.52, 0.32], [-0.54, 0.58]], '#a98a5f', 0.016));
+  p.push(...k.person(-0.42, 0.07, 0.52, {
+    name: 'Farmer', pose: 'walking', emotion: 'hopeful', outfit: 'kurta', hair: 'short',
+    gender: 'male', footwear: 'barefoot', skinTone: 3, variant: 5,
+    topColor: '#7d8f6a', bottomColor: '#8a6a4e', accentColor: '#c9ae7e',
+  }));
+  const hatV = 0.07 + 0.52 * 0.99;
+  p.push(k.ell('Farmer head straw hat brim', -0.4, hatV, 0.11, 0.028, '#d9bc7a'));
+  p.push(k.blob('Farmer head straw hat crown', [[-0.47, hatV], [-0.45, hatV + 0.055], [-0.35, hatV + 0.055], [-0.33, hatV]], '#c9a95e'));
+  p.push(k.poly('Paddy front bund', [[-0.98, 0.07], [0.98, 0.07], [0.98, 0], [-0.98, 0]], '#8a6f47'));
+  p.push(riceTuft(k, 0.86, 0.02, 0.5, 'Paddy foreground rice right', '#4e6d38'));
+  p.push(riceTuft(k, 0.62, 0.01, 0.4, 'Paddy foreground rice mid', '#5d7f43'));
+  p.push(riceTuft(k, -0.9, 0.01, 0.44, 'Paddy foreground rice left', '#4e6d38'));
+  return p;
+};
+
+/* ------------------------------------------------------- paper boats */
+const paperBoats: HeroFn = (d, cx, baseY, h, variant) => {
+  const k = sceneKit(d, cx, baseY, h);
+  const p: VectorPath[] = [];
+  ([[-0.08, 0.72, -1], [0.02, 0.8, 1]] as [number, number, number][]).forEach(([u, v, f], i) =>
+    p.push(k.blob(`Paper boat banana frond ${i + 1}`, [
+      [u, v - 0.34], [u + 0.13 * f, v - 0.12], [u + 0.2 * f, v + 0.06], [u + 0.05 * f, v - 0.02], [u, v - 0.16],
+    ], i ? '#6d8f4a' : '#7a9a52')));
+  p.push(...bambooHut(k, -0.52, 0.42, 0.62, 'Paper boat bamboo hut'));
+  p.push(...villageTree(k, 0.8, 0.44, 0.52, 'Paper boat pond tree'));
+  p.push(k.poly('Paper boat far bank', [[-0.98, 0.44], [0.98, 0.44], [0.98, 0.36], [-0.98, 0.36]], '#93ad63'));
+  p.push(k.ell('Paper boat pond water', 0.08, 0.27, 0.92, 0.18, '#8fb3b5'));
+  p.push(k.ell('Paper boat pond light', -0.08, 0.3, 0.62, 0.12, '#a8c4c0'));
+  p.push(k.ell('Paper boat pond shade', 0.42, 0.2, 0.5, 0.09, '#7fa3a8'));
+  ([[-0.3, 0.22, 0.3], [0.34, 0.17, 0.36], [0.62, 0.3, 0.24]] as [number, number, number][]).forEach(([u, v, r], i) =>
+    p.push(k.ell(`Paper boat ripple ellipse ${i + 1}`, u, v, r, r * 0.24, 'none', '#dcebe6', 0.012)));
+  p.push(...paperBoat(k, -0.3, 0.21, 0.62, 'Boat one'));
+  p.push(...paperBoat(k, 0.36, 0.14, 0.8, 'Boat two'));
+  p.push(...paperBoat(k, 0.64, 0.28, 0.44, 'Boat three'));
+  if (variant === 2) p.push(...paperBoat(k, -0.66, 0.32, 0.36, 'Boat four'));
+  const child = (u: number, s: number, name: string, shirt: string, reach: boolean) => {
+    const X = (du: number) => u + du * s, Y = (dv: number) => dv * s;
+    p.push(k.blob(`${name} kneeling legs`, [[X(-0.16), Y(0.02)], [X(-0.1), Y(0.2)], [X(0.12), Y(0.2)], [X(0.2), Y(0.02)]], '#7a5a44'));
+    p.push(k.blob(`${name} torso`, [[X(-0.13), Y(0.18)], [X(-0.11), Y(0.48)], [X(0.1), Y(0.5)], [X(0.14), Y(0.18)]], shirt));
+    p.push(k.line(`${name} arm left`, [[X(-0.1), Y(0.46)], [X(-0.2), Y(0.26)], [X(-0.16), Y(0.08)]], '#a06a42', 0.075 * s));
+    p.push(k.line(`${name} arm right`, reach
+      ? [[X(0.1), Y(0.46)], [X(0.26), Y(0.34)], [X(0.38), Y(0.2)]]
+      : [[X(0.1), Y(0.46)], [X(0.2), Y(0.28)], [X(0.14), Y(0.1)]], '#a06a42', 0.075 * s));
+    p.push(k.circ(`${name} head`, X(0.01), Y(0.62), 0.115 * s, '#a06a42'));
+    p.push(k.blob(`${name} head hair`, [[X(-0.1), Y(0.66)], [X(-0.06), Y(0.76)], [X(0.08), Y(0.75)], [X(0.12), Y(0.64)], [X(0.02), Y(0.68)]], '#2e2620'));
+    p.push(k.circ(`${name} head eye`, X(0.06), Y(0.62), 0.016 * s, '#263238'));
+  };
+  child(-0.64, 0.68, 'Child one', '#c47a4a', true);
+  child(0.0, 0.58, 'Child two', '#7d8f6a', false);
+  p.push(k.poly('Paper boat near bank', [[-0.98, 0.05], [0.98, 0.05], [0.98, 0], [-0.98, 0]], '#6d8f4a'));
+  p.push(riceTuft(k, -0.9, 0.01, 0.36, 'Paper boat bank grass left', '#5d7f43'));
+  p.push(riceTuft(k, 0.9, 0.01, 0.4, 'Paper boat bank grass right', '#5d7f43'));
+  return p;
+};
+
+/* --------------------------------------------------- mother cooking */
+const motherCooking: HeroFn = (d, cx, baseY, h, variant) => {
+  const k = sceneKit(d, cx, baseY, h);
+  const p: VectorPath[] = [];
+  p.push(k.poly('Cooking courtyard wall', [[-0.98, 0.98], [0.98, 0.98], [0.98, 0.3], [-0.98, 0.3]], '#e0cda6'));
+  p.push(k.poly('Cooking wall shade', [[0.44, 0.98], [0.98, 0.98], [0.98, 0.3], [0.44, 0.3]], '#cdb488'));
+  p.push(k.blob('Cooking thatch eave', [[-0.98, 0.9], [-0.5, 1.02], [0.1, 1.0], [0.62, 0.94], [0.98, 0.9], [0.6, 0.86], [-0.4, 0.86]], '#b8934f'));
+  p.push(k.rect('Cooking window', 0.58, 0.82, 0.24, 0.3, 0.015, '#8a6a42'));
+  p.push(k.rect('Cooking window light', 0.615, 0.785, 0.17, 0.24, 0.01, '#f0dcb2'));
+  p.push(k.line('Cooking window bars', [[0.7, 0.785], [0.7, 0.545]], '#8a6a42', 0.016));
+  p.push(k.line('Cooking gourd string', [[-0.78, 0.88], [-0.78, 0.74]], '#8a6a42', 0.012));
+  p.push(k.blob('Cooking hanging gourd', [[-0.83, 0.74], [-0.72, 0.74], [-0.7, 0.6], [-0.78, 0.54], [-0.86, 0.6]], '#a8a05e'));
+  p.push(k.poly('Cooking courtyard floor', [[-0.98, 0.32], [0.98, 0.32], [0.98, 0], [-0.98, 0]], '#c9ae7e'));
+  p.push(k.line('Cooking swept arc', [[-0.8, 0.12], [-0.3, 0.06], [0.3, 0.1]], '#b89a6e', 0.014));
+  p.push(k.line('Cooking swept arc two', [[-0.5, 0.2], [0.1, 0.15], [0.7, 0.19]], '#b89a6e', 0.013));
+  p.push(k.blob('Cooking clay stove', [[-0.32, 0.04], [-0.34, 0.2], [-0.2, 0.29], [0.04, 0.29], [0.13, 0.2], [0.11, 0.04]], '#a97a52'));
+  p.push(k.blob('Cooking stove shade', [[0.0, 0.29], [0.13, 0.2], [0.11, 0.04], [-0.02, 0.04]], '#8f6440'));
+  p.push(k.blob('Cooking stove mouth', [[-0.19, 0.05], [-0.19, 0.15], [-0.1, 0.2], [-0.01, 0.15], [-0.01, 0.05]], '#4a3524'));
+  p.push(k.blob('Cooking flame outer', [[-0.16, 0.06], [-0.13, 0.15], [-0.09, 0.21], [-0.05, 0.14], [-0.03, 0.06]], '#d98a4a'));
+  p.push(k.blob('Cooking flame inner', [[-0.13, 0.06], [-0.11, 0.14], [-0.09, 0.19], [-0.07, 0.13], [-0.06, 0.06]], '#eec27a'));
+  p.push(k.line('Cooking firewood log', [[-0.3, 0.03], [-0.08, 0.08]], '#6e5136', 0.035));
+  p.push(k.line('Cooking firewood log two', [[0.1, 0.03], [-0.04, 0.07]], '#7d5c3e', 0.032));
+  p.push(k.blob('Cooking rice pot', [[-0.28, 0.29], [-0.3, 0.4], [-0.19, 0.46], [0.02, 0.46], [0.1, 0.4], [0.08, 0.29]], '#6e5a4a'));
+  p.push(k.ell('Cooking pot rim', -0.09, 0.455, 0.15, 0.03, '#85705c'));
+  p.push(k.ell('Cooking rice surface', -0.09, 0.46, 0.115, 0.023, '#f6f1e4'));
+  p.push(k.blob('Cooking pot lid', [[0.0, 0.48], [0.09, 0.53], [0.18, 0.5], [0.11, 0.45]], '#85705c'));
+  p.push(k.line('Cooking steam curl', [[-0.15, 0.51], [-0.19, 0.62], [-0.13, 0.73]], '#e8e2d2', 0.026));
+  p.push(k.line('Cooking steam curl two', [[-0.02, 0.51], [0.02, 0.64], [-0.03, 0.75]], '#ded4c0', 0.023));
+  p.push(...k.person(0.3, 0.03, 0.62, {
+    name: 'Mother', pose: 'holding', emotion: 'happy', outfit: 'sari', hair: 'braid',
+    gender: 'female', footwear: 'barefoot', skinTone: 3, variant: 7,
+    topColor: '#a85f4a', bottomColor: '#8f4f3a', accentColor: '#d9a441',
+  }));
+  p.push(k.line('Mother arm right stirring spoon', [[0.19, 0.35], [0.02, 0.43], [-0.05, 0.47]], '#8a6a42', 0.027));
+  const g = (du: number, dv: number): UV => [-0.64 + du * 0.88, dv * 0.88];
+  p.push(k.blob('Grandmother seated sari', [g(-0.2, 0.03), g(-0.16, 0.3), g(-0.02, 0.42), g(0.14, 0.34), g(0.2, 0.03)], '#7d7a8f'));
+  p.push(k.blob('Grandmother sari shade', [g(0.04, 0.4), g(0.14, 0.34), g(0.2, 0.03), g(0.06, 0.03)], '#66637a'));
+  p.push(k.line('Grandmother arm left', [g(-0.08, 0.4), g(-0.18, 0.24), g(-0.12, 0.1)], '#9a6a48', 0.045));
+  p.push(k.line('Grandmother arm right', [g(0.08, 0.42), g(0.24, 0.5), g(0.34, 0.62)], '#9a6a48', 0.045));
+  p.push(k.circ('Grandmother head', -0.64, 0.46, 0.075, '#9a6a48'));
+  p.push(k.blob('Grandmother head grey bun', [g(-0.09, 0.56), g(-0.05, 0.63), g(0.06, 0.62), g(0.09, 0.54), g(0.0, 0.57)], '#c9c9c9'));
+  p.push(k.circ('Grandmother head bun knot', -0.73, 0.53, 0.036, '#b5b5b5'));
+  p.push(k.circ('Grandmother head eye', -0.61, 0.46, 0.012, '#263238'));
+  p.push(k.blob('Cooking rice basket', [[0.62, 0.04], [0.6, 0.16], [0.86, 0.16], [0.84, 0.04]], '#b8934f'));
+  p.push(k.ell('Cooking basket rice', 0.73, 0.165, 0.12, 0.03, '#f6f1e4'));
+  p.push(k.line('Cooking basket weave', [[0.62, 0.1], [0.84, 0.1]], '#9a7a3e', 0.014));
+  p.push(k.blob('Cooking clay water pot', [[-0.42, 0.03], [-0.44, 0.14], [-0.36, 0.22], [-0.28, 0.14], [-0.3, 0.03]], '#a85f4a'));
+  p.push(k.ell('Cooking water pot opening', -0.36, 0.215, 0.045, 0.014, '#7d4634'));
+  if (variant === 1) p.push(k.circ('Cooking courtyard hen', 0.88, 0.09, 0.05, '#e8e2d2'));
+  return p;
+};
+
+/* -------------------------------------------------------- dry well */
+const villageWell: HeroFn = (d, cx, baseY, h, variant) => {
+  const k = sceneKit(d, cx, baseY, h);
+  const p: VectorPath[] = [];
+  p.push(k.circ('Well hard sun halo', 0.66, 0.88, 0.15, '#f0dcb2'));
+  p.push(k.circ('Well hard sun disc', 0.66, 0.88, 0.09, '#d9a441'));
+  p.push(k.blob('Well far dry hills', [[-0.98, 0.56], [-0.6, 0.68], [-0.2, 0.6], [0.24, 0.69], [0.62, 0.61], [0.98, 0.66], [0.98, 0.5], [-0.98, 0.5]], '#cbb28a'));
+  p.push(...miniHut(k, -0.72, 0.46, 0.4, 'Well distant hut'));
+  p.push(k.line('Well bare tree trunk', [[0.82, 0.48], [0.8, 0.78]], '#7d6248', 0.035));
+  p.push(k.line('Well bare branch left', [[0.81, 0.66], [0.64, 0.82]], '#7d6248', 0.022));
+  p.push(k.line('Well bare branch right', [[0.8, 0.72], [0.95, 0.86]], '#7d6248', 0.02));
+    p.push(k.poly('Well dry earth', [[-0.98, 0.5], [0.98, 0.5], [0.98, 0], [-0.98, 0]], '#d9c49a'));
+  p.push(k.poly('Well dry earth shade', [[-0.98, 0.22], [0.98, 0.26], [0.98, 0], [-0.98, 0]], '#c9ae7e'));
+  const cracks: UV[][] = [
+    [[-0.9, 0.14], [-0.66, 0.1], [-0.52, 0.16], [-0.34, 0.11]],
+    [[0.3, 0.08], [0.52, 0.13], [0.7, 0.07], [0.9, 0.12]],
+    [[-0.7, 0.34], [-0.48, 0.3], [-0.3, 0.36]],
+    [[0.44, 0.32], [0.64, 0.28], [0.84, 0.34]],
+  ];
+  cracks.forEach((pts, i) => p.push(k.line(`Well earth crack ${i + 1}`, pts, '#a98a5f', 0.014)));
+  p.push(k.blob('Well brick ring', [[-0.34, 0.16], [-0.36, 0.4], [-0.2, 0.48], [0.2, 0.48], [0.36, 0.4], [0.34, 0.16]], '#b07a52'));
+  p.push(k.blob('Well ring shade', [[0.08, 0.48], [0.2, 0.48], [0.36, 0.4], [0.34, 0.16], [0.1, 0.16]], '#96643f'));
+  [0.27, 0.37].forEach((v, i) =>
+    p.push(k.line(`Well brick course ${i + 1}`, [[-0.35, v], [0.35, v]], '#96643f', 0.013)));
+  p.push(k.ell('Well mouth rim', 0, 0.475, 0.34, 0.075, '#c48f5e'));
+  p.push(k.ell('Well dry shaft', 0, 0.475, 0.27, 0.056, '#3a2c20'));
+  p.push(k.ell('Well shaft dust', 0, 0.465, 0.16, 0.032, '#6e5136'));
+  p.push(k.rect('Well post left', -0.4, 0.92, 0.055, 0.56, 0.012, '#7d5c3e'));
+  p.push(k.rect('Well post right', 0.345, 0.92, 0.055, 0.56, 0.012, '#6e5136'));
+  p.push(k.line('Well crossbar', [[-0.44, 0.9], [0.44, 0.9]], '#8a6a42', 0.045));
+  p.push(k.line('Well rope', [[0, 0.9], [0, 0.62]], '#a98a5f', 0.014));
+  p.push(k.poly('Well empty bucket', [[-0.09, 0.62], [0.09, 0.62], [0.07, 0.5], [-0.07, 0.5]], '#7d8a8f'));
+  p.push(k.poly('Well bucket shade', [[0.01, 0.62], [0.09, 0.62], [0.07, 0.5], [0.01, 0.5]], '#66737a'));
+  p.push(k.line('Well bucket handle', [[-0.09, 0.62], [0, 0.7], [0.09, 0.62]], '#5d6a70', 0.012));
+  p.push(...k.person(-0.58, 0.05, 0.54, {
+    name: 'Woman', pose: 'standing', emotion: 'sad', outfit: 'sari', hair: 'braid',
+    gender: 'female', footwear: 'barefoot', skinTone: 4, variant: 3,
+    topColor: '#8f7a5e', bottomColor: '#77644c', accentColor: '#c9ae7e',
+  }));
+  p.push(k.blob('Woman dry clay pot', [[-0.44, 0.05], [-0.46, 0.16], [-0.38, 0.23], [-0.3, 0.16], [-0.32, 0.05]], '#a85f4a'));
+  p.push(k.ell('Woman pot opening', -0.38, 0.225, 0.042, 0.013, '#7d4634'));
+  p.push(...k.person(0.6, 0.08, 0.48, {
+    name: 'Elder', pose: 'waiting', emotion: 'sad', outfit: 'kurta', hair: 'short',
+    gender: 'male', age: 'elder', footwear: 'sandals', skinTone: 3, variant: 9,
+    topColor: '#9a8a72', bottomColor: '#7d6a52', accentColor: '#c9ae7e',
+  }));
+  p.push(k.poly('Elder empty bucket', [[0.76, 0.2], [0.9, 0.2], [0.88, 0.1], [0.78, 0.1]], '#8a9296'));
+  if (variant === 2) p.push(k.line('Well heat wisp', [[-0.2, 0.56], [-0.14, 0.64], [-0.2, 0.72]], '#d9bc7a', 0.016));
+  return p;
+};
+
+/* ----------------------------------------------------------- canal */
+const canalField: HeroFn = (d, cx, baseY, h, variant) => {
+  const k = sceneKit(d, cx, baseY, h);
+  const p: VectorPath[] = [];
+  p.push(k.blob('Canal far hills', [[-0.98, 0.58], [-0.58, 0.68], [-0.16, 0.61], [0.28, 0.69], [0.66, 0.62], [0.98, 0.66], [0.98, 0.52], [-0.98, 0.52]], '#aebd8f'));
+  p.push(...miniHut(k, 0.68, 0.52, 0.38, 'Canal distant hut'));
+  p.push(...villageTree(k, -0.82, 0.54, 0.44, 'Canal far tree'));
+  p.push(k.circ('Canal sun halo', -0.34, 0.88, 0.145, '#f0dcb2'));
+  p.push(k.circ('Canal morning sun', -0.34, 0.88, 0.09, '#d9a441'));
+  p.push(k.poly('Canal left field', [[-0.98, 0.56], [-0.14, 0.56], [-0.3, 0], [-0.98, 0]], '#84a258'));
+  p.push(k.poly('Canal right field', [[0.16, 0.56], [0.98, 0.56], [0.98, 0], [0.34, 0]], '#7a9a52'));
+  p.push(k.poly('Canal left field light', [[-0.98, 0.56], [-0.5, 0.56], [-0.62, 0.2], [-0.98, 0.2]], '#93ad63'));
+  ([[-0.8, 0.42], [-0.56, 0.46], [-0.72, 0.26], [-0.48, 0.18], [0.52, 0.44], [0.78, 0.4], [0.6, 0.24], [0.86, 0.16]] as [number, number][]).forEach(([u, v], i) =>
+    p.push(riceTuft(k, u, v, 0.22 + (0.5 - v) * 0.3, `Canal rice tuft ${i + 1}`, i % 2 ? '#5d7f43' : '#6d8f4a')));
+  p.push(k.poly('Canal dug bank left', [[-0.2, 0.56], [-0.1, 0.56], [-0.24, 0], [-0.42, 0]], '#a98a5f'));
+  p.push(k.poly('Canal dug bank right', [[0.12, 0.56], [0.22, 0.56], [0.46, 0], [0.28, 0]], '#9a7a4e'));
+  p.push(k.poly('Canal water ribbon', [[-0.1, 0.56], [0.12, 0.56], [0.28, 0], [-0.24, 0]], '#7fa8a8'));
+  p.push(k.poly('Canal water light', [[-0.04, 0.56], [0.04, 0.56], [0.1, 0.06], [-0.1, 0.06]], '#9dbfba'));
+  p.push(k.line('Canal flow line left', [[-0.06, 0.5], [-0.14, 0.12]], '#dcebe6', 0.013));
+  p.push(k.line('Canal flow line right', [[0.08, 0.48], [0.16, 0.1]], '#cfe0da', 0.012));
+  ([[-0.3, 0.3], [0.36, 0.36], [-0.36, 0.12], [0.42, 0.14]] as [number, number][]).forEach(([u, v], i) =>
+    p.push(k.ell(`Canal bank stone ${i + 1}`, u, v, 0.045, 0.028, '#9a8a72')));
+  p.push(k.blob('Canal dug earth pile', [[-0.62, 0.02], [-0.52, 0.14], [-0.38, 0.15], [-0.3, 0.02]], '#8a6f47'));
+  p.push(k.blob('Canal earth pile shade', [[-0.46, 0.15], [-0.38, 0.15], [-0.3, 0.02], [-0.42, 0.02]], '#77603c'));
+  const digger = (u: number, s: number, name: string, shirt: string, flip: 1 | -1) => {
+    const X = (du: number) => u + du * s * flip, Y = (dv: number) => dv * s;
+    p.push(k.line(`${name} leg left`, [[X(-0.05), Y(0.42)], [X(-0.14), Y(0.2)], [X(-0.16), Y(0.02)]], '#7a5a44', 0.09 * s));
+    p.push(k.line(`${name} leg right`, [[X(0.06), Y(0.42)], [X(0.16), Y(0.22)], [X(0.22), Y(0.02)]], '#6e5136', 0.09 * s));
+    p.push(k.blob(`${name} bent torso`, [[X(-0.14), Y(0.4)], [X(-0.02), Y(0.66)], [X(0.2), Y(0.72)], [X(0.24), Y(0.52)], [X(0.08), Y(0.38)]], shirt));
+    p.push(k.line(`${name} arm left`, [[X(0.16), Y(0.66)], [X(0.3), Y(0.44)], [X(0.36), Y(0.26)]], '#9a6a48', 0.07 * s));
+    p.push(k.line(`${name} arm right`, [[X(0.2), Y(0.62)], [X(0.38), Y(0.46)], [X(0.46), Y(0.32)]], '#a06a42', 0.07 * s));
+    p.push(k.line(`${name} arm right spade handle`, [[X(0.3), Y(0.52)], [X(0.52), Y(0.08)]], '#8a6a42', 0.035 * s));
+    p.push(k.poly(`${name} arm right spade blade`, [[X(0.46), Y(0.14)], [X(0.6), Y(0.12)], [X(0.56), Y(0.0)], [X(0.46), Y(0.0)]], '#7d8a8f'));
+    p.push(k.circ(`${name} head`, X(0.28), Y(0.74), 0.1 * s, '#9a6a48'));
+    p.push(k.blob(`${name} head hair`, [[X(0.19), Y(0.78)], [X(0.24), Y(0.86)], [X(0.36), Y(0.84)], [X(0.38), Y(0.74)], [X(0.28), Y(0.77)]], '#2e2620'));
+    p.push(k.ell(`${name} head straw hat brim`, X(0.28), Y(0.83), 0.14 * s, 0.03 * s, '#d9bc7a'));
+  };
+  digger(-0.58, 0.72, 'Digger one', '#7d8f6a', 1);
+  digger(0.62, 0.66, 'Digger two', '#a85f4a', -1);
+  if (variant === 1) p.push(riceTuft(k, 0.9, 0.02, 0.42, 'Canal foreground rice', '#4e6d38'));
+  return p;
+};
+
+/* ----------------------------------------------------- village pond */
+const villagePond: HeroFn = (d, cx, baseY, h, variant) => {
+  const k = sceneKit(d, cx, baseY, h);
+  const p: VectorPath[] = [];
+  p.push(k.blob('Pond monsoon cloud', [[-0.9, 0.78], [-0.82, 0.94], [-0.44, 1.0], [-0.08, 0.92], [0.3, 1.0], [0.66, 0.94], [0.9, 0.8], [0.6, 0.72], [-0.4, 0.72]], '#7d8a96'));
+  p.push(k.blob('Pond cloud shade', [[-0.9, 0.78], [-0.4, 0.72], [0.6, 0.72], [0.9, 0.8], [0.66, 0.94], [0.3, 1.0], [0.34, 0.82], [-0.2, 0.8]], '#66737f'));
+  for (let i = 0; i < 9; i++) {
+    const u = -0.78 + i * 0.19;
+    p.push(k.line(`Pond rain streak ${i + 1}`, [[u, 0.7 - (i % 3) * 0.04], [u - 0.05, 0.5 - (i % 3) * 0.04]], '#8fb3c4', 0.016));
+  }
+  p.push(...bambooHut(k, -0.62, 0.34, 0.56, 'Pond bamboo hut'));
+  p.push(...villageTree(k, 0.82, 0.36, 0.5, 'Pond bank tree', '#4e6d38', '#5d7f43'));
+  p.push(k.blob('Pond far bank', [[-0.98, 0.4], [-0.4, 0.46], [0.3, 0.44], [0.98, 0.42], [0.98, 0.32], [-0.98, 0.32]], '#6d8f4a'));
+  p.push(k.ell('Pond water', 0.05, 0.17, 0.94, 0.2, '#7fa3a8'));
+  p.push(k.ell('Pond water light', -0.12, 0.21, 0.6, 0.13, '#93b5b2'));
+  ([[-0.5, 0.14, 0.2], [-0.08, 0.1, 0.26], [0.38, 0.18, 0.22], [0.68, 0.1, 0.16]] as [number, number, number][]).forEach(([u, v, r], i) =>
+    p.push(k.ell(`Pond rain ellipse ${i + 1}`, u, v, r, r * 0.26, 'none', '#dcebe6', 0.012)));
+  ([[-0.34, 0.2], [0.22, 0.12], [0.56, 0.22]] as [number, number][]).forEach(([u, v], i) => {
+    p.push(k.ell(`Pond lotus pad ${i + 1}`, u, v, 0.09, 0.035, '#5d7f43'));
+    p.push(k.line(`Pond lotus notch ${i + 1}`, [[u, v], [u + 0.08, v + 0.02]], '#7fa3a8', 0.012));
+  });
+  if (variant !== 1) {
+    p.push(k.blob('Pond duck body', [[0.44, 0.26], [0.52, 0.32], [0.62, 0.31], [0.64, 0.26]], '#e8e2d2'));
+    p.push(k.circ('Pond duck head', 0.63, 0.33, 0.035, '#e8e2d2'));
+    p.push(k.poly('Pond duck beak', [[0.66, 0.33], [0.71, 0.315], [0.66, 0.3]], '#d9a441'));
+  }
+  p.push(k.poly('Pond near bank', [[-0.98, 0.045], [0.98, 0.045], [0.98, 0], [-0.98, 0]], '#5d7f43'));
+  p.push(riceTuft(k, -0.88, 0.01, 0.38, 'Pond bank grass left', '#4e6d38'));
+  p.push(riceTuft(k, 0.9, 0.01, 0.42, 'Pond bank grass right', '#4e6d38'));
+  return p;
+};
+
 export const SUBJECT_HEROES_C: Record<string, HeroFn> = {
   'earth-sun-orbit':earthSunOrbit,
   'seated-dog':seatedDog,
@@ -1444,4 +1829,10 @@ export const SUBJECT_HEROES_C: Record<string, HeroFn> = {
   mars: marsHero,
   'ocean-floor': oceanFloor,
   camel: camelHero,
+  'paddy-field': paddyField,
+  'paper-boats': paperBoats,
+  'mother-cooking': motherCooking,
+  'village-well': villageWell,
+  'canal-field': canalField,
+  'village-pond': villagePond,
 };

@@ -83,6 +83,64 @@ interface StageCanvasProps {
   onDropExternalFiles?: (files: FileList, xPct: number, yPct: number) => void;
 }
 
+/*
+ * Preview performance: static SVG/icon subtrees are memoized on their
+ * primitive props so a new element object identity (drag, inspector edit)
+ * does not rebuild scene SVG paths; derived strings/settings are cached by
+ * object identity instead of recomputed every animation frame.
+ */
+const MemoProceduralSceneSvg = React.memo(ProceduralSceneSvg);
+const MemoGraphicShapeSvg = React.memo(GraphicShapeSvg);
+const MemoLucideIconRenderer = React.memo(LucideIconRenderer);
+const vectorUrlCache = new WeakMap<object, string>();
+function cachedVectorUrl(doc: NonNullable<CanvasElement['vectorForge']>): string {
+  let url = vectorUrlCache.get(doc);
+  if (!url) { url = vectorUrl(doc); vectorUrlCache.set(doc, url); }
+  return url;
+}
+const layerFontCache = new WeakMap<CanvasElement, string | undefined>();
+function cachedLayerFont(el: CanvasElement): string | undefined {
+  if (!layerFontCache.has(el)) layerFontCache.set(el, layerFontCss(el));
+  return layerFontCache.get(el);
+}
+const typeMotionSettingsCache = new WeakMap<object, ReturnType<typeof normalizeTypeMotion>>();
+function cachedTypeMotion(el: CanvasElement) {
+  if (!el.typeMotion) return undefined;
+  if (!typeMotionSettingsCache.has(el.typeMotion)) {
+    typeMotionSettingsCache.set(el.typeMotion, normalizeTypeMotion(el.typeMotion));
+  }
+  return typeMotionSettingsCache.get(el.typeMotion);
+}
+const captionRowsCache = new WeakMap<Scene, ReturnType<typeof matchingCaptionRows>>();
+function cachedCaptionRows(scene: Scene) {
+  if (!captionRowsCache.has(scene)) captionRowsCache.set(scene, matchingCaptionRows(scene));
+  return captionRowsCache.get(scene);
+}
+const gradeFilterCache = new WeakMap<object, string>();
+function cachedGradeFilter(projectGrade: VideoProject['colorGrade'], sceneGrade: Scene['colorGrade']): string {
+  const source = sceneGrade ?? projectGrade;
+  if (!source) return gradeFilter(effectiveGrade(projectGrade, sceneGrade));
+  let filter = gradeFilterCache.get(source);
+  if (filter === undefined) {
+    filter = gradeFilter(effectiveGrade(projectGrade, sceneGrade));
+    gradeFilterCache.set(source, filter);
+  }
+  return filter;
+}
+/**
+ * Only layers whose transform/opacity actually change per frame earn a
+ * compositor layer. Promoting every layer (will-change on all) exhausts
+ * shared GPU memory on integrated graphics and causes the jank it meant
+ * to prevent; settled static layers are rasterized once by the compositor.
+ */
+function layerIsAnimating(el: CanvasElement, clipTime: number): boolean {
+  if (el.layerLink || el.physicsMotion) return true;
+  if (el.motionTracks && Object.values(el.motionTracks).some(keys => keys?.length)) return true;
+  if (el.loopAnimation && el.loopAnimation !== 'none') return true;
+  if (el.exitAnimation && el.exitAnimation !== 'none') return true;
+  return el.animation !== 'none' && clipTime < Math.max(0, el.delay ?? 0) + Math.max(0.18, el.animDuration ?? 0.55) + 0.05;
+}
+
 const ASPECT_OPTIONS: Array<{ id: AspectRatio; label: string }> = [
   { id: '9:16', label: '9:16' },
   { id: '16:9', label: '16:9' },
@@ -129,15 +187,19 @@ export function StageCanvas({
   const [layoutOverride, setLayoutOverride] = useState(false);
   useEffect(() => { if (isPlaying || strictTimingPreview > 0) setLayoutOverride(false); }, [isPlaying, strictTimingPreview]);
   useEffect(()=>{setLayoutOverride(false);},[previewResetEpoch]);
-  const cameraActive = Boolean(scene.cameraMotion?.enabled || previousScene?.cameraMotion?.enabled);
-  const composerActive = Boolean(scene.elements.some(el => el.layerLink || el.physicsMotion || Object.values(el.motionTracks ?? {}).some(keys => keys.length)) || previousScene?.elements.some(el => el.layerLink || el.physicsMotion || Object.values(el.motionTracks ?? {}).some(keys => keys.length)));
-  const gradeActive = effectiveGrade(project.colorGrade,scene.colorGrade).enabled || Boolean(previousScene && effectiveGrade(project.colorGrade,previousScene.colorGrade).enabled);
+  // Scene identity is stable during playback; don't rescan every layer
+  // (and renormalize grades) on every animation frame.
+  const { cameraActive, composerActive, gradeActive } = useMemo(() => ({
+    cameraActive: Boolean(scene.cameraMotion?.enabled || previousScene?.cameraMotion?.enabled),
+    composerActive: Boolean(scene.elements.some(el => el.layerLink || el.physicsMotion || Object.values(el.motionTracks ?? {}).some(keys => keys.length)) || previousScene?.elements.some(el => el.layerLink || el.physicsMotion || Object.values(el.motionTracks ?? {}).some(keys => keys.length))),
+    gradeActive: effectiveGrade(project.colorGrade, scene.colorGrade).enabled || Boolean(previousScene && effectiveGrade(project.colorGrade, previousScene.colorGrade).enabled),
+  }), [scene, previousScene, project.colorGrade]);
   const autoCameraPreview = (cameraActive || composerActive || gradeActive) && (isPlaying || (previewAtTime && !layoutOverride));
   const exactPreview = Boolean(exportSize) || manualPreview || autoCameraPreview;
   const evaluated = isPlaying || (previewAtTime && !layoutOverride);
   // Main's timed caption rows take precedence when they still match the caption text;
   // otherwise the branch captionWindow path below is used unchanged.
-  const captionRowsMatch = Boolean(matchingCaptionRows(scene));
+  const captionRowsMatch = Boolean(cachedCaptionRows(scene));
   const rowCaption = captionRowsMatch
     ? captionAtSceneTime(scene, (evaluated || captionStyle.lyricMotion) ? captionTime : Math.min(scene.duration * 0.32, Math.max(0.25, captionTime)))
     : undefined;
@@ -371,7 +433,7 @@ export function StageCanvas({
   }
 
   const camera = evaluated && scene.cameraMotion?.enabled ? cameraAtTime(scene.cameraMotion, sceneLocalTime, scene.duration) : undefined;
-  const grade = evaluated ? gradeFilter(effectiveGrade(project.colorGrade, scene.colorGrade)) : 'none';
+  const grade = evaluated ? cachedGradeFilter(project.colorGrade, scene.colorGrade) : 'none';
   const cameraTransform = (c: NonNullable<typeof camera>) => `translate3d(${(50-c.x)*stageWidthPx*c.zoom/100}px, ${(50-c.y)*stageHeightPx*c.zoom/100}px, 0) scale(${c.zoom})`;
   const layerTransform = (el: CanvasElement, x: number, y: number) => {
     if (!evaluated || (!camera && !el.layerLink)) return '';
@@ -579,6 +641,7 @@ export function StageCanvas({
                   const clock = clipMotionClock(clipWindow(el,previousScene.duration),contTime);
                   const pose = motionPose(el,clock.time,clock.duration);
                   const anim = computeElementAnimationState({ ...el, opacity: pose.opacity },clock.time,clock.duration);
+                  const fontCss = cachedLayerFont(el);
                   return (
                   <div
                     key={el.id}
@@ -588,11 +651,12 @@ export function StageCanvas({
                       height: `${el.height}%`,
                       opacity: anim.opacity,
                       transform: `translate3d(${pose.x*stageWidthPx/100}px, ${pose.y*stageHeightPx/100}px, 0) translate3d(${anim.translateX}px, ${anim.translateY}px, 0) rotate(${pose.rotation + anim.rotationDelta}deg) scale(${anim.scale * pose.scale})`,
-                      willChange: 'transform, opacity',
+                      willChange: layerIsAnimating(el, clock.time) ? 'transform, opacity' : undefined,
+                      contain: 'layout paint style',
                     }}
                     className="absolute overflow-hidden"
                   >
-                    <div className={layerFontCss(el) ? "kinocraft-layer-font contents" : "contents"} style={layerFontCss(el) ? {"--layer-font-family":layerFontCss(el)} as React.CSSProperties : undefined}>
+                    <div className={fontCss ? "kinocraft-layer-font contents" : "contents"} style={fontCss ? {"--layer-font-family":fontCss} as React.CSSProperties : undefined}>
                       <StageElementRenderer el={el} graphicTime={Math.max(0,clock.time-el.delay)} displayText={el.text??''} textScale={textScale} isEditing={false} onFinishEdit={()=>{}} />
                     </div>
                   </div>
@@ -659,6 +723,7 @@ export function StageCanvas({
                     : rawText;
 
                 const rot = pose.rotation + anim.rotationDelta;
+                const fontCss = cachedLayerFont(el);
 
                 return (
                   <div
@@ -708,7 +773,10 @@ export function StageCanvas({
                       filter: anim.blurPx > 0.2 ? `blur(${anim.blurPx.toFixed(1)}px)` : undefined,
                       transform: `${evaluated ? `translate3d(${pose.x*stageWidthPx/100}px, ${pose.y*stageHeightPx/100}px, 0) ` : ''}${layerTransform(el, pose.x, pose.y)} translate3d(${anim.translateX}px, ${anim.translateY}px, 0) rotate(${rot}deg) scale(${anim.scale * pose.scale})`,
                       backfaceVisibility: 'hidden',
-                      willChange: isPlaying ? 'transform, opacity' : undefined,
+                      // Only genuinely animating layers get a compositor
+                      // layer; static layers stay in the shared raster.
+                      willChange: isPlaying && layerIsAnimating(el, clipTime) ? 'transform, opacity' : undefined,
+                      contain: readOnly ? 'layout paint style' : undefined,
                       touchAction: 'none',
                     }}
                     className={`absolute rounded-lg ${evaluated ? '' : 'transition-shadow'} ${
@@ -719,8 +787,8 @@ export function StageCanvas({
                         : readOnly ? '' : 'hover:ring-1 hover:ring-white/35'
                     }`}
                   >
-                    <div className={layerFontCss(el) ? "kinocraft-layer-font contents" : "contents"} style={layerFontCss(el) ? { "--layer-font-family": layerFontCss(el) } as React.CSSProperties : undefined}>
-                    {evaluated && (!isSelected || strictTimingPreview || isPlaying) && (readOnly || inlineEditingId !== el.id) && (el.type==='heading'||el.type==='body') && normalizeTypeMotion(el.typeMotion) ? <TypeMotionCanvas element={el} time={clipTime-Math.max(0,el.delay??0)} unit={Math.min(stageWidthPx,stageWidthPx*previewSize.height/previewSize.width)/1080} /> : <StageElementRenderer
+                    <div className={fontCss ? "kinocraft-layer-font contents" : "contents"} style={fontCss ? { "--layer-font-family": fontCss } as React.CSSProperties : undefined}>
+                    {evaluated && (!isSelected || strictTimingPreview || isPlaying) && (readOnly || inlineEditingId !== el.id) && (el.type==='heading'||el.type==='body') && cachedTypeMotion(el) ? <TypeMotionCanvas element={el} time={clipTime-Math.max(0,el.delay??0)} unit={Math.min(stageWidthPx,stageWidthPx*previewSize.height/previewSize.width)/1080} /> : <StageElementRenderer
                       el={el}
                       graphicTime={Math.max(0, clipTime - el.delay)}
                       displayText={displayText}
@@ -952,7 +1020,7 @@ const StageElementRenderer = React.memo(function StageElementRenderer({
               style={{ backgroundColor: `${el.color}20`, borderColor: `${el.color}40` }}
               className="w-9 h-9 rounded-lg border flex items-center justify-center shrink-0"
             >
-              <LucideIconRenderer name={el.lucideIconName} color={el.color} className="w-5 h-5" />
+              <MemoLucideIconRenderer name={el.lucideIconName} color={el.color} className="w-5 h-5" />
             </div>
           )}
           <div className="min-w-0 flex-1">
@@ -994,7 +1062,7 @@ const StageElementRenderer = React.memo(function StageElementRenderer({
               {el.accentValue || '+100%'}
             </span>
             {el.lucideIconName && (
-              <LucideIconRenderer name={el.lucideIconName} color={el.color} className="w-5 h-5 shrink-0 opacity-85" />
+              <MemoLucideIconRenderer name={el.lucideIconName} color={el.color} className="w-5 h-5 shrink-0 opacity-85" />
             )}
           </div>
           <span
@@ -1028,7 +1096,7 @@ const StageElementRenderer = React.memo(function StageElementRenderer({
               {displayText}
             </span>
             {el.lucideIconName && (
-              <LucideIconRenderer name={el.lucideIconName} color={el.color} className="w-4 h-4 shrink-0" />
+              <MemoLucideIconRenderer name={el.lucideIconName} color={el.color} className="w-4 h-4 shrink-0" />
             )}
           </div>
           <div className="grid grid-cols-2 gap-2 flex-1 min-h-0">
@@ -1079,7 +1147,7 @@ const StageElementRenderer = React.memo(function StageElementRenderer({
             {displayText}
           </span>
           {el.lucideIconName && (
-            <LucideIconRenderer name={el.lucideIconName} color={el.color} className="w-4 h-4 shrink-0" />
+            <MemoLucideIconRenderer name={el.lucideIconName} color={el.color} className="w-4 h-4 shrink-0" />
           )}
         </div>
       );
@@ -1170,7 +1238,7 @@ const StageElementRenderer = React.memo(function StageElementRenderer({
             className="rounded-xl p-2 text-white shrink-0 flex items-center gap-1.5"
           >
             {el.lucideIconName && (
-              <LucideIconRenderer name={el.lucideIconName} color="#FFFFFF" className="w-4 h-4 shrink-0" />
+              <MemoLucideIconRenderer name={el.lucideIconName} color="#FFFFFF" className="w-4 h-4 shrink-0" />
             )}
             <p
               style={{ fontSize: `${Math.max(9.5, Math.round(el.fontSize * textScale))}px` }}
@@ -1215,7 +1283,7 @@ const StageElementRenderer = React.memo(function StageElementRenderer({
                   style={{ backgroundColor: `${el.color}20` }}
                   className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
                 >
-                  <LucideIconRenderer name={el.lucideIconName} color={el.color} className="w-4 h-4" />
+                  <MemoLucideIconRenderer name={el.lucideIconName} color={el.color} className="w-4 h-4" />
                 </div>
               )}
               <div className="min-w-0">
@@ -1268,7 +1336,7 @@ const StageElementRenderer = React.memo(function StageElementRenderer({
     case 'shape':
       return (
         <div className="w-full h-full flex items-center justify-center">
-          <GraphicShapeSvg kind="arrow-right" color={el.color} />
+          <MemoGraphicShapeSvg kind="arrow-right" color={el.color} />
         </div>
       );
 
@@ -1281,7 +1349,7 @@ const StageElementRenderer = React.memo(function StageElementRenderer({
           }}
           className="w-full h-full rounded-xl border p-2 flex items-center justify-center"
         >
-          <GraphicShapeSvg
+          <MemoGraphicShapeSvg
             kind={el.graphicShapeKind || 'arrow-right'}
             color={el.color}
             secondaryColor={el.secondaryColor || '#F4F6F8'}
@@ -1290,7 +1358,7 @@ const StageElementRenderer = React.memo(function StageElementRenderer({
       );
 
     case 'image':
-      if(el.vectorForge) return <img src={vectorUrl(el.vectorForge)} alt={el.label} className="w-full h-full object-contain pointer-events-none"/>;
+      if(el.vectorForge) return <img src={cachedVectorUrl(el.vectorForge)} alt={el.label} className="w-full h-full object-contain pointer-events-none"/>;
       if(el.diagram&&el.imageUrl) return <img src={el.imageUrl} alt={el.label} className={`w-full h-full ${el.fullBleed?'object-cover':'object-contain'} pointer-events-none`} />;
       return (
         <div className="w-full h-full rounded-xl overflow-hidden border border-white/12 bg-[#1B1F29]">
@@ -1555,7 +1623,7 @@ const StageElementRenderer = React.memo(function StageElementRenderer({
           }}
           className="w-full h-full rounded-2xl border p-2 flex flex-col items-center justify-center gap-1 overflow-hidden"
         >
-          <LucideIconRenderer
+          <MemoLucideIconRenderer
             name={el.lucideIconName}
             color={style === 'solid' ? '#FFFFFF' : el.color}
             className="w-3/5 h-3/5 max-w-[54px] max-h-[54px]"
@@ -1579,7 +1647,7 @@ const StageElementRenderer = React.memo(function StageElementRenderer({
     case 'pattern-visual':
       return (
         <div className="w-full h-full rounded-xl overflow-hidden border border-white/12">
-          <ProceduralSceneSvg
+          <MemoProceduralSceneSvg
             kind={el.patternKind || 'constellation'}
             seed={el.visualSeed ?? 1}
             color={el.color}
@@ -1596,7 +1664,7 @@ const StageElementRenderer = React.memo(function StageElementRenderer({
           className="w-full h-full rounded-xl border px-3 py-2 flex items-center gap-2.5 overflow-hidden"
         >
           {el.lucideIconName ? (
-            <LucideIconRenderer name={el.lucideIconName} color={el.color} className="w-5 h-5 shrink-0" />
+            <MemoLucideIconRenderer name={el.lucideIconName} color={el.color} className="w-5 h-5 shrink-0" />
           ) : (
             <span
               style={{ backgroundColor: el.color }}

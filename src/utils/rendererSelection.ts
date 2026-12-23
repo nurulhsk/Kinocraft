@@ -26,6 +26,16 @@ const DATA_STRONG = /\b(chart|graph|benchmark|percent|percentage|statistics|data
 // be used visibly, not only exist in code). Ordinary story subjects
 // (rocket launch, village, fish) stay illustration.
 const THREE_STRONG = /\b(3d|three-dimensional|rotate|rotates|rotating|rotation|spins|spinning|orbit\w*|satellite|globe|planet|mars|earth from space|asteroid|comet|atom|molecule|pyramid|fly ?through|inside the (cave|tunnel|machine|engine))\b/i;
+// Depth is the meaning (descent, perspective, stacked layers), not a
+// passing preposition: "beneath a tree" stays illustration, "sank
+// deeper beneath the surface toward the trench" needs real depth.
+const THREE_DEPTH: [RegExp, number][] = [
+  [/\b(sank|sinking|descend\w*|dive[sd]?|diving|plung\w*)\b[^.]*\b(deeper|deep|beneath|below|trench|abyss|surface|ocean floor|sea floor)\b/i, 5],
+  [/\b(depth|deeper|deepest|trench|abyss|underwater|ocean floor|sea floor|beneath the surface|below the surface)\b/i, 4],
+  [/\b(inside|through|into) the (cave|tunnel|corridor|machine|engine|volcano|crater)\b/i, 4],
+  [/\b(perspective|vanishing point|layers? of (rock|earth|ice|cloud)|stacked layers?|cross[- ]section)\b/i, 4],
+  [/\b(above|below) the (clouds|surface|waterline)\b[^.]*\b(below|above|beneath|deeper)\b/i, 3],
+];
 
 export function chooseRenderer(
   caption: string,
@@ -53,6 +63,7 @@ export function chooseRenderer(
   if (rows.length >= 2 && DATA_STRONG.test(caption)) scores['d3-data'] += 5;
   if (/\b(chart|graph|benchmark|statistics)\b/i.test(caption) && rows.length >= 1) scores['d3-data'] += 5;
   if (THREE_STRONG.test(caption)) scores.three3d += 4;
+  for (const [pattern, weight] of THREE_DEPTH) if (pattern.test(caption)) scores.three3d += weight;
   if (/\b(launch|introducing|announcing|pricing|offer|sale|discount|headline|title)\b/i.test(caption)
       || direction?.engines?.template?.layout === 'typographic') scores.typographic += 3;
   // Illustration need: a concrete drawable subject/place/action.

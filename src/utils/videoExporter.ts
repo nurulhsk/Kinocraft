@@ -49,7 +49,7 @@ function drawRoundedRect(
   h: number,
   r: number
 ) {
-  const radius = Math.min(r, w / 2, h / 2);
+  const radius = Math.max(0, Math.min(r, w / 2, h / 2));
   ctx.beginPath();
   ctx.moveTo(x + radius, y);
   ctx.arcTo(x + w, y, x + w, y + h, radius);
@@ -59,13 +59,31 @@ function drawRoundedRect(
   ctx.closePath();
 }
 
+// Text measurement is one of the priciest canvas calls and the same
+// font+string pairs recur every frame; memoize exact widths and wraps.
+const measureCache = new Map<string, number>();
+function measureCached(ctx: CanvasRenderingContext2D, text: string): number {
+  const key = `${ctx.font}|${text}`;
+  let width = measureCache.get(key);
+  if (width === undefined) {
+    width = ctx.measureText(text).width;
+    if (measureCache.size >= 2048) measureCache.clear();
+    measureCache.set(key, width);
+  }
+  return width;
+}
+
+const wrapCache = new Map<string, string[]>();
 function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
+  const key = `${ctx.font}|${maxWidth}|${text}`;
+  const hit = wrapCache.get(key);
+  if (hit) return hit;
   const words = text.split(/\s+/);
   const lines: string[] = [];
   let current = '';
   for (const word of words) {
     const candidate = current ? `${current} ${word}` : word;
-    if (ctx.measureText(candidate).width > maxWidth && current) {
+    if (measureCached(ctx, candidate) > maxWidth && current) {
       lines.push(current);
       current = word;
     } else {
@@ -73,7 +91,46 @@ function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: number
     }
   }
   if (current) lines.push(current);
+  if (wrapCache.size >= 1024) wrapCache.clear();
+  wrapCache.set(key, lines);
   return lines;
+}
+
+// Scene identity is stable across preview/export frames (immutable project
+// state), so per-scene derivations are cached instead of rebuilt per frame.
+const captionRowsCache = new WeakMap<Scene, ReturnType<typeof matchingCaptionRows>>();
+function cachedCaptionRows(scene: Scene) {
+  if (!captionRowsCache.has(scene)) captionRowsCache.set(scene, matchingCaptionRows(scene));
+  return captionRowsCache.get(scene);
+}
+const cutSceneCache = new WeakMap<Scene, Scene>();
+function cutScene(scene: Scene): Scene {
+  let cut = cutSceneCache.get(scene);
+  if (!cut) { cut = { ...scene, transition: 'cut' }; cutSceneCache.set(scene, cut); }
+  return cut;
+}
+const sortedCache = new WeakMap<readonly CanvasElement[], CanvasElement[]>();
+function sortedElements(elements: readonly CanvasElement[]): CanvasElement[] {
+  let sorted = sortedCache.get(elements);
+  if (!sorted) {
+    sorted = elements.every((el, i, arr) => i === 0 || arr[i - 1].zIndex <= el.zIndex)
+      ? [...elements]
+      : [...elements].sort((a, b) => a.zIndex - b.zIndex);
+    sortedCache.set(elements, sorted);
+  }
+  return sorted;
+}
+const gradientStopsCache = new Map<string, { angle: number; from?: string; to?: string }>();
+function gradientStops(css: string | undefined) {
+  const key = css ?? '';
+  let parsed = gradientStopsCache.get(key);
+  if (!parsed) {
+    const match = css?.match(/^linear-gradient\(\s*([\d.]+)deg\s*,\s*(#[\da-f]{3,8})\s+0%\s*,\s*(#[\da-f]{3,8})\s+100%\s*\)$/i);
+    parsed = { angle: Number(match?.[1] ?? 135), from: match?.[2], to: match?.[3] };
+    if (gradientStopsCache.size >= 256) gradientStopsCache.clear();
+    gradientStopsCache.set(key, parsed);
+  }
+  return parsed;
 }
 
 export function collectRenderImageUrls(scenes: readonly Scene[]): string[] {
@@ -140,13 +197,13 @@ export function drawSceneToCanvas(
 
   if (scene.backgroundType === 'gradient') {
     // Match the two-stop CSS linear gradients used by the built-in templates.
-    const match = scene.backgroundGradient?.match(/^linear-gradient\(\s*([\d.]+)deg\s*,\s*(#[\da-f]{3,8})\s+0%\s*,\s*(#[\da-f]{3,8})\s+100%\s*\)$/i);
-    const angle = (Number(match?.[1] ?? 135) * Math.PI) / 180;
+    const stops = gradientStops(scene.backgroundGradient);
+    const angle = (stops.angle * Math.PI) / 180;
     const dx = Math.sin(angle), dy = -Math.cos(angle);
     const length = Math.abs(width * dx) + Math.abs(height * dy);
     const grad = ctx.createLinearGradient(width / 2 - dx * length / 2, height / 2 - dy * length / 2, width / 2 + dx * length / 2, height / 2 + dy * length / 2);
-    grad.addColorStop(0, match?.[2] ?? scene.backgroundColor ?? '#12151C');
-    grad.addColorStop(1, match?.[3] ?? '#222938');
+    grad.addColorStop(0, stops.from ?? scene.backgroundColor ?? '#12151C');
+    grad.addColorStop(1, stops.to ?? '#222938');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, width, height);
   } else if (scene.backgroundType === 'image' && scene.backgroundImage) {
@@ -202,9 +259,8 @@ export function drawSceneToCanvas(
     }
   }
 
-  // 2. Elements sorted by zIndex
-  const alreadySorted = scene.elements.every((el, i, arr) => i === 0 || arr[i - 1].zIndex <= el.zIndex);
-  const sorted = alreadySorted ? scene.elements : [...scene.elements].sort((a, b) => a.zIndex - b.zIndex);
+  // 2. Elements sorted by zIndex (cached per immutable elements array)
+  const sorted = sortedElements(scene.elements);
   for (const el of sorted) {
     if (!clipVisible(el, localTime, scene.duration)) continue;
     const window = clipWindow(el, scene.duration);
@@ -215,9 +271,9 @@ export function drawSceneToCanvas(
       try {
         if (cameraPose) applyDepthMotion(ctx, cameraPose, factor, width, height);
         if (el.layerLink) applyLinkedTransforms(ctx, scene, el, motionSceneTime, width, height, unit);
-        drawElement(ctx, el, clock.time, clock.duration, width, height, unit, imageCache);
+        drawElement(ctx, el, clock.time, clock.duration, width, height, unit, imageCache, (cameraPose?.zoom ?? 1) * factor);
       } finally { ctx.restore(); }
-    } else drawElement(ctx, el, clock.time, clock.duration, width, height, unit, imageCache);
+    } else drawElement(ctx, el, clock.time, clock.duration, width, height, unit, imageCache, cameraPose?.zoom ?? 1);
   }
 
   if (scene.cameraMotion?.enabled) ctx.restore();
@@ -226,7 +282,7 @@ export function drawSceneToCanvas(
   const captionTiming = sceneCaptionTiming(scene);
   // Main's timed caption rows take precedence when they still match the caption text;
   // otherwise the branch captionWindow path is used unchanged.
-  const captionRowsMatch = Boolean(matchingCaptionRows(scene));
+  const captionRowsMatch = Boolean(cachedCaptionRows(scene));
   const rowCaption = captionRowsMatch ? captionAtSceneTime(scene, localTime) : undefined;
   const activeCaption = rowCaption
     ? { text: rowCaption.text, duration: rowCaption.duration, time: rowCaption.time, highlights: rowCaption.highlights }
@@ -250,12 +306,12 @@ export function drawSceneToCanvas(
       const capFontSize = Math.round(capStyle.fontSize * 1.15 * unit);
       const fontFamilyCss = getCaptionFontCss(capStyle.fontFamily);
       ctx.font = `${capStyle.fontWeight} ${capFontSize}px ${fontFamilyCss}`;
-      const spaceW = ctx.measureText(' ').width; // natural word spacing, never stretched
+      const spaceW = measureCached(ctx, ' '); // natural word spacing, never stretched
       const padX = capStyle.bgOpacity > 0.01 ? 26 * unit : 12 * unit;
       const pillSpace=Boolean(capStyle.activePillColor&&capStyle.activePillColor!=='transparent');
       const wordPad=0; const pillPad=(pillSpace?8:0)*unit; // pill drawn around text, layout width stays natural
       const maxW = Math.max(1,Math.min(width*.94,width*(Math.max(48,Math.min(96,capStyle.maxWidthPct))/100))-padX*2);
-      const wordWidth=(word:typeof wordsToRender[number])=>Math.min(maxW,ctx.measureText(word.displayText).width+wordPad*2);
+      const wordWidth=(word:typeof wordsToRender[number])=>Math.min(maxW,measureCached(ctx,word.displayText)+wordPad*2);
 
       // Wrap timed words into measured lines
       const lines: Array<{ words: typeof wordsToRender; width: number }> = [];
@@ -394,6 +450,110 @@ export function drawSceneToCanvas(
   ctx.restore();
 }
 
+/*
+ * Static-layer raster cache (preview/export frame path).
+ * A settled layer's content does not depend on time: only its pose, opacity
+ * and shown text do. Rasterizing it once to an offscreen canvas and blitting
+ * per frame avoids re-running text layout, path building (vector documents,
+ * topic icons, charts) and large-image resampling 60x/sec on integrated GPUs.
+ * Safety rules keep output identical to direct drawing:
+ *  - only at opacity 1 (group-vs-per-shape alpha would differ while fading);
+ *  - never for time-dependent content (animated graphics, type motion,
+ *    particles);
+ *  - subpixel position is baked into the raster in 1/4px steps and the blit
+ *    lands on integer pixels, so text is never bilinear-blurred;
+ *  - raster scale buckets cover camera zoom / track scale so scaled layers
+ *    stay sharp; fonts must be loaded or we draw directly.
+ * Element identity is the cache owner: project state is immutable, edits
+ * produce new element objects (same assumption as stageLayerCache).
+ */
+interface LayerRaster {
+  canvas: HTMLCanvasElement; scale: number; dx: number; dy: number; padX: number; padTop: number;
+  dw: number; dh: number; pixels: number; owner: CanvasElement; key: string;
+}
+const layerRasters = new WeakMap<CanvasElement, Map<string, LayerRaster>>();
+const layerRasterLru = new Set<LayerRaster>();
+let layerRasterPixels = 0;
+const LAYER_RASTER_PIXEL_BUDGET = 16_000_000; // ~64MB ceiling, shared-memory GPU safe
+const objectTokens = new WeakMap<object, number>();
+let nextObjectToken = 1;
+function objectToken(obj: object | undefined): number {
+  if (!obj) return 0;
+  let token = objectTokens.get(obj);
+  if (!token) { token = nextObjectToken++; objectTokens.set(obj, token); }
+  return token;
+}
+const typeMotionCache = new WeakMap<object, ReturnType<typeof normalizeTypeMotion>>();
+function cachedTypeMotion(el: CanvasElement) {
+  if (!el.typeMotion) return undefined;
+  if (!typeMotionCache.has(el.typeMotion)) typeMotionCache.set(el.typeMotion, normalizeTypeMotion(el.typeMotion));
+  return typeMotionCache.get(el.typeMotion);
+}
+const particleCache = new WeakMap<object, ReturnType<typeof normalizeParticles>>();
+function cachedParticles(el: CanvasElement) {
+  if (!el.particleForge) return undefined;
+  if (!particleCache.has(el.particleForge)) particleCache.set(el.particleForge, normalizeParticles(el.particleForge));
+  return particleCache.get(el.particleForge);
+}
+function rasterScaleFor(el: CanvasElement, cameraZoom: number, w: number, h: number): number {
+  let needed = Math.max(1, cameraZoom);
+  const scaleKeys = el.motionTracks?.scale;
+  if (scaleKeys) for (const key of scaleKeys) needed = Math.max(needed, key.value);
+  if (el.loopAnimation && el.loopAnimation !== 'none') needed = Math.max(needed, 1.1);
+  const bucket = needed <= 1 ? 1 : needed <= 1.25 ? 1.25 : needed <= 1.5 ? 1.5 : needed <= 2 ? 2 : 3;
+  // Cap any single layer so one full-frame layer cannot evict everything.
+  return Math.min(bucket, Math.sqrt(6_000_000 / Math.max(1, w * h)) || 1);
+}
+function staticLayerRaster(
+  el: CanvasElement, shownText: string, x: number, y: number, w: number, h: number,
+  unit: number, imageCache: Map<string, HTMLImageElement>, cameraZoom: number, localTime: number
+): LayerRaster | null {
+  if (typeof document === 'undefined' || !(w > 0 && h > 0)) return null;
+  if (el.type === 'animated-graphic') return null;
+  if ((el.type === 'heading' || el.type === 'body') && cachedTypeMotion(el)) return null;
+  if (el.type === 'shape' && cachedParticles(el)) return null;
+  if (typeof document.fonts !== 'undefined' && document.fonts.status !== 'loaded') return null;
+  let ix = Math.floor(x), iy = Math.floor(y);
+  let qx = Math.round((x - ix) * 4) / 4, qy = Math.round((y - iy) * 4) / 4;
+  if (qx === 1) { ix++; qx = 0; }
+  if (qy === 1) { iy++; qy = 0; }
+  const img = el.imageUrl ? imageCache.get(el.imageUrl) : undefined;
+  const key = `${w.toFixed(2)}x${h.toFixed(2)}|${unit}|${qx},${qy}|${shownText}|${img ? objectToken(img) : 0}|${objectToken(el.vectorForge)}`;
+  const scale = rasterScaleFor(el, cameraZoom, w, h);
+  let byKey = layerRasters.get(el);
+  const existing = byKey?.get(key);
+  if (existing && existing.scale >= scale) {
+    layerRasterLru.delete(existing); layerRasterLru.add(existing);
+    return { ...existing, dx: ix - existing.padX, dy: iy - existing.padTop };
+  }
+  const padX = Math.ceil(40 * unit) + 6;
+  const padTop = padX;
+  const padBottom = padTop + (el.type === 'heading' || el.type === 'body' || el.type === 'callout' || el.type === 'chat-bubble' ? Math.ceil(h) : 0);
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.ceil((w + padX * 2) * scale));
+  canvas.height = Math.max(1, Math.ceil((h + padTop + padBottom) * scale));
+  const rctx = canvas.getContext('2d');
+  if (!rctx) return null;
+  rctx.scale(scale, scale);
+  drawElementContent(rctx, el, padX + qx, padTop + qy, w, h, unit, shownText, localTime, imageCache, 1);
+  const entry: LayerRaster = {
+    canvas, scale, dx: ix - padX, dy: iy - padTop, padX, padTop, dw: canvas.width / scale, dh: canvas.height / scale,
+    pixels: canvas.width * canvas.height, owner: el, key,
+  };
+  if (existing) { layerRasterLru.delete(existing); layerRasterPixels -= existing.pixels; }
+  if (!byKey) { byKey = new Map(); layerRasters.set(el, byKey); }
+  byKey.set(key, entry);
+  layerRasterLru.add(entry);
+  layerRasterPixels += entry.pixels;
+  while (layerRasterPixels > LAYER_RASTER_PIXEL_BUDGET && layerRasterLru.size > 1) {
+    const oldest = layerRasterLru.values().next().value as LayerRaster;
+    layerRasterLru.delete(oldest);
+    layerRasterPixels -= oldest.pixels;
+    layerRasters.get(oldest.owner)?.delete(oldest.key);
+  }
+  return entry;
+}
+
 function drawElement(
   ctx: CanvasRenderingContext2D,
   el: CanvasElement,
@@ -402,7 +562,8 @@ function drawElement(
   stageW: number,
   stageH: number,
   unit: number,
-  imageCache: Map<string, HTMLImageElement>
+  imageCache: Map<string, HTMLImageElement>,
+  cameraZoom = 1
 ): void {
   if (el.hidden) return;
   const pose = motionPose(el, localTime, sceneDuration);
@@ -430,6 +591,28 @@ function drawElement(
   const shownText =
     anim.visibleTextLength !== undefined ? rawText.slice(0, anim.visibleTextLength) : rawText;
 
+  const raster = anim.opacity >= 0.999
+    ? staticLayerRaster(el, shownText, x, y, w, h, unit, imageCache, cameraZoom, localTime)
+    : null;
+  if (raster) ctx.drawImage(raster.canvas, raster.dx, raster.dy, raster.dw, raster.dh);
+  else drawElementContent(ctx, el, x, y, w, h, unit, shownText, localTime, imageCache, anim.opacity);
+  ctx.restore();
+}
+
+function drawElementContent(
+  ctx: CanvasRenderingContext2D,
+  el: CanvasElement,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  unit: number,
+  shownText: string,
+  localTime: number,
+  imageCache: Map<string, HTMLImageElement>,
+  baseAlpha: number
+): void {
+  const rawText = el.text ?? '';
   switch (el.type) {
     case 'heading': {
       const fSize = Math.round(el.fontSize * 1.15 * unit);
@@ -437,7 +620,7 @@ function drawElement(
       ctx.fillStyle = el.color;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
-      const typeMotion = normalizeTypeMotion(el.typeMotion);
+      const typeMotion = cachedTypeMotion(el);
       if (typeMotion) { ctx.save(); ctx.beginPath(); ctx.rect(x,y,w,h); ctx.clip(); drawTypeMotion(ctx, rawText, x, y, w, fSize, fSize * 1.18, localTime - Math.max(0, el.delay ?? 0), typeMotion, unit); ctx.restore(); }
       else {
       const lines = wrapLines(ctx, shownText, w);
@@ -454,7 +637,7 @@ function drawElement(
       ctx.fillStyle = el.color;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
-      const typeMotion = normalizeTypeMotion(el.typeMotion);
+      const typeMotion = cachedTypeMotion(el);
       if (typeMotion) { ctx.save(); ctx.beginPath(); ctx.rect(x,y,w,h); ctx.clip(); drawTypeMotion(ctx, rawText, x, y, w, fSize, fSize * 1.38, localTime - Math.max(0, el.delay ?? 0), typeMotion, unit); ctx.restore(); }
       else {
       const lines = wrapLines(ctx, shownText, w);
@@ -625,7 +808,7 @@ function drawElement(
     }
 
     case 'shape': {
-      if (normalizeParticles(el.particleForge)) { drawParticles(ctx,el.particleForge!,localTime,x,y,w,h); break; }
+      if (cachedParticles(el)) { drawParticles(ctx,el.particleForge!,localTime,x,y,w,h); break; }
       ctx.strokeStyle = el.color;
       ctx.fillStyle = el.color;
       ctx.lineWidth = Math.max(3, 8 * unit);
@@ -889,14 +1072,14 @@ function drawElement(
       drawRoundedRect(ctx, x, y, w, h, 20 * unit);
       ctx.fill();
       ctx.strokeStyle = el.color;
-      ctx.globalAlpha = anim.opacity * 0.45;
+      ctx.globalAlpha = baseAlpha * 0.45;
       ctx.lineWidth = Math.max(1, 2 * unit);
       for (let i = 1; i <= 4; i++) {
         ctx.beginPath();
         ctx.arc(x + w / 2, y + h / 2, (Math.min(w, h) * 0.11) * i, 0, Math.PI * 2);
         ctx.stroke();
       }
-      ctx.globalAlpha = anim.opacity;
+      ctx.globalAlpha = baseAlpha;
       ctx.strokeStyle = 'rgba(255,255,255,0.14)';
       drawRoundedRect(ctx, x, y, w, h, 20 * unit);
       ctx.stroke();
@@ -1075,8 +1258,6 @@ function drawElement(
       break;
     }
   }
-
-  ctx.restore();
 }
 
 const transitionBuffers = new WeakMap<CanvasRenderingContext2D, HTMLCanvasElement>();
@@ -1087,7 +1268,7 @@ export function drawProjectFrame(ctx: CanvasRenderingContext2D, project: VideoPr
   if (!slice) return;
   const scene = slice.scene;
   const duration = getTransitionDuration(scene);
-  const draw = (target: CanvasRenderingContext2D, sc: Scene, local: number, motionLocal=local) => drawGraded(target,width,height,effectiveGrade(project.colorGrade,sc.colorGrade),graded=>drawSceneToCanvas(graded, {...sc, transition: 'cut'}, local, width, height, project.showCaptions, images, false, project.captionStyle,motionLocal));
+  const draw = (target: CanvasRenderingContext2D, sc: Scene, local: number, motionLocal=local) => drawGraded(target,width,height,effectiveGrade(project.colorGrade,sc.colorGrade),graded=>drawSceneToCanvas(graded, cutScene(sc), local, width, height, project.showCaptions, images, false, project.captionStyle,motionLocal));
   if (duration <= 0 || slice.localTime >= duration) { draw(ctx, scene, slice.localTime); return; }
   const frames = computeBridgeTransitionFrames(scene.transition, slice.localTime / duration);
   const buffer = transitionBuffers.get(ctx) ?? document.createElement('canvas');

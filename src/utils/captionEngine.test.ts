@@ -108,3 +108,21 @@ test('exportProjectSubtitles generates valid SRT and WebVTT files across multi-s
   assert.ok(vtt.includes('00:00:00.'));
   assert.ok(vtt.includes('00:00:04.'));
 });
+
+test('real SRT/Whisper word onsets drive caption word sync; stale onsets are rejected', () => {
+  const wordTimes = [
+    { text: 'hello', startSec: 0.2, endSec: 0.8 },
+    { text: 'brave', startSec: 1.4, endSec: 1.9 },
+    { text: 'world', startSec: 2.6, endSec: 3.1 },
+  ];
+  const words = buildTimedCaptionWords('hello brave world', 3.5, { wordTimes });
+  assert.deepEqual(words.map(w => [w.startSec, w.endSec]), [[0.2, 0.8], [1.4, 1.9], [2.6, 3.1]]);
+  const style = createDefaultCaptionStyle();
+  // At 1.0s the estimated timing would already highlight 'brave';
+  // real onsets keep 'hello' active until 1.4s.
+  assert.equal(computeCaptionFrameAtTime('hello brave world', 3.5, 1.0, style, undefined, wordTimes).activeWordIndex, 0);
+  assert.equal(computeCaptionFrameAtTime('hello brave world', 3.5, 1.5, style, undefined, wordTimes).activeWordIndex, 1);
+  // Edited transcript: onsets no longer align, estimated timing returns.
+  const edited = buildTimedCaptionWords('hello new world', 3.5, { wordTimes });
+  assert.notEqual(edited[1].startSec, 1.4);
+});
