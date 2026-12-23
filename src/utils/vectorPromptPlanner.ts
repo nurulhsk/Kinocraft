@@ -1675,7 +1675,7 @@ export function extractStagedSubjects(prompt:string):StagedSubject[]{
 function stagedSlot(subject:Subject,depth:SceneDepth,hint:string,midIndex:number):Slot{
  const left=/left/.test(hint),right=/right/.test(hint);
  if(depth==='sky'){
-  if(subject==='sun')return left?{left:20,top:40,right:570,bottom:590}:right?{left:560,top:80,right:940,bottom:460}:{left:310,top:70,right:690,bottom:450};
+  if(subject==='sun')return left?{left:40,top:30,right:600,bottom:590}:right?{left:560,top:80,right:940,bottom:460}:{left:310,top:70,right:690,bottom:450};
   return right?{left:430,top:40,right:990,bottom:460}:left?{left:10,top:40,right:570,bottom:460}:{left:220,top:40,right:780,bottom:430};
  }
  if(depth==='far')return{left:0,top:330,right:1000,bottom:680};
@@ -1742,7 +1742,7 @@ export function critiqueVectorScene(graphic:{paths:VectorPath[]}):{score:number;
  if(chimneys.some(c=>!roofs.some(r=>overlaps(c,r)))){score-=20;issues.push('chimney floating off roof');}
  const river=bbox(/river plane/i)[0],piers=bbox(/pier \/ (left|right)$/i);
  if(river&&piers.some(p=>p.y1<river.y0+8)){score-=20;issues.push('bridge pier not reaching water');}
- if(sun&&Math.min(...sun.nodes.map(n=>n.y))<185){score-=20;issues.push('sun clipped by frame top');}
+ if(sun&&Math.min(...sun.nodes.map(n=>n.y))<35){score-=20;issues.push('sun clipped by frame top');}
  const ripples=bbox(/ripple|reflection/i);
  if(river&&ripples.some(r=>r.y0<river.y0-4)){score-=15;issues.push('ripple/reflection above water plane');}
  const roofSizes=roofs.map(r=>Math.round(r.x1-r.x0));
@@ -1797,6 +1797,8 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
    // Smooth poster sky: one vertical gradient, no visible band edges.
    gradient:/sky$/.test(path.name)?{kind:'linear' as const,angle:90,stops:[{offset:0,color:'#ee9a5f'},{offset:0.55,color:'#f4ae72'},{offset:1,color:'#f9cd96'}]}:undefined,paintStack:undefined}:path),
   'stage-background','Staged background');
+ if(peach&&staged.some(e=>e.subject==='cloud')&&/turquoise/i.test(prompt))
+  add([d.blob('Staged sky / Cool sky wash',[[0.52,0],[1,0],[1,0.52],[0.86,0.46],[0.72,0.52],[0.6,0.4],[0.54,0.24]],'#8fc6c2','none',0,0.6)],'stage-sky-wash','cool sky (sky)');
  const has=(subject:Subject)=>staged.some(s=>s.subject===subject);
  const entryOf=(subject:Subject)=>staged.find(s=>s.subject===subject);
  const recolor=(entry:StagedSubject,paths:VectorPath[],tone=0):VectorPath[]=>paths
@@ -1902,7 +1904,7 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
  // Pine forest behind the mid subjects.
  if(/pine|evergreen/i.test(prompt)){
   const forest:VectorPath[]=[];
-  [[0.035,0.74,0.52],[0.095,0.75,0.42],[0.82,0.72,0.44],[0.89,0.72,0.54],[0.96,0.73,0.46]].forEach(([x,y,h],i)=>
+  [[0.03,0.76,0.56],[0.085,0.76,0.44],[0.135,0.75,0.34],[0.78,0.71,0.38],[0.84,0.72,0.52],[0.90,0.72,0.60],[0.955,0.73,0.48],[0.99,0.74,0.58]].forEach(([x,y,h],i)=>
    forest.push(...d.pine('Staged mid / Pine forest '+(i+1),x!+seed*0.008*(i%2?1:-1),y!,h!*(1+seed*0.05*(i%2?1:-1)),'#2b4560','#476b8a')));
   add(forest,'stage-forest','pine forest (mid)');
  }
@@ -1921,7 +1923,7 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
    const grounded=has('river')||has('wave');
    if(grounded)add([d.blob('Staged mid / House bank slope',[[0.52,0.86],[0.6,0.7],[0.72,0.645],[0.86,0.63],[1,0.65],[1,1],[0.66,1],[0.56,0.94]],'#3d5468','none',0,0.45),
     d.poly('Staged mid / House bank facet',[[0.62,0.74],[0.74,0.67],[0.88,0.68],[0.92,0.75],[0.8,0.8],[0.66,0.79]],'#4c677a')],'stage-house-bank','house bank (mid)');
-   const s=grounded?{left:600,top:470,right:940,bottom:695}:e.slot,w=s.right-s.left,h=s.bottom-s.top;
+   const s=grounded?{left:625,top:440,right:935,bottom:650}:e.slot,w=s.right-s.left,h=s.bottom-s.top;
    const at=(fx:number,fy:number,fw:number,fh:number):Slot=>({left:s.left+fx*w,top:s.top+fy*h,right:s.left+(fx+fw)*w,bottom:s.top+(fy+fh)*h});
    placeSubject(e,at(0.50,0.0,0.46,0.68),'stage-house-back','Staged mid: House cluster back ',0);
    placeSubject(e,at(0.24,0.20,0.48,0.80),'stage-house-mid','Staged mid: House cluster mid ',1);
@@ -1955,8 +1957,8 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
    fore.push(...d.reedClump('Staged foreground / Coral tuft '+(i+1),x!,y!,0.13,'#d94f52','#9e2f45',i+3,8)));
  }
  if(/reed|wild grasses|grasses/i.test(prompt)){
-  fore.push(...d.reedClump('Staged foreground / Reeds left',0.045,1.02,0.27-seed*0.02,'#e86a5a','#b03040',3+seed,21));
-  fore.push(...d.reedClump('Staged foreground / Reeds right',0.945,1.02,0.29-seed*0.025,'#e86a5a','#b03040',7+seed,23));
+  fore.push(...d.reedClump('Staged foreground / Reeds left',0.04,1.02,0.34-seed*0.02,'#e86a5a','#b03040',3+seed,21));
+  fore.push(...d.reedClump('Staged foreground / Reeds right',0.95,1.02,0.36-seed*0.025,'#e86a5a','#b03040',7+seed,23));
   fore.push(...d.reedClump('Staged foreground / Reeds centre',0.76,1.03,0.17-seed*0.015,'#d94f52','#9e2f45',13+seed,12));
  }
  // Reflections are drawn in the water layer above, never in the

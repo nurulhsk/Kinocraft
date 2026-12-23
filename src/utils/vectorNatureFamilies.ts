@@ -386,8 +386,8 @@ export function designedSun(
   const b = clampBox(box);
   const unit = Math.min(b.w, b.h);
   const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
-  const discR = unit * 0.285;
-  const rayInner = unit * 0.345;
+  const discR = unit * 0.365;
+  const rayInner = unit * 0.405;
   const rayLong = unit * 0.485;
   const count = Math.max(6, Math.round((options.rays ?? 12) / 2) * 2);
   const paths: VectorPath[] = [];
