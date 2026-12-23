@@ -1866,8 +1866,8 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
   const cluster=/massive|clouds|cumulus|background/i.test(prompt); void cluster;
   const clouds:VectorPath[]=[
    ...d.cumulus('Staged sky / Cumulus back',0.58,0.26,0.72,shade,'#f7f0dc',shade),
-   ...d.cumulus('Staged sky / Cumulus main',0.76+seed*0.03,0.27-seed*0.015,1.28-seed*0.06,fill,'#f7f0dc',shade),
-   ...d.cumulus('Staged sky / Cumulus front',0.92,0.36,0.66,fill,'#f7f0dc',shade),
+   ...d.cumulus('Staged sky / Cumulus main',0.77+seed*0.03,0.29-seed*0.015,1.14-seed*0.06,fill,'#f7f0dc',shade),
+   ...d.cumulus('Staged sky / Cumulus front',0.94,0.38,0.55,fill,'#f7f0dc',shade),
   ];
   add(clouds,'stage-cloud','cloud (sky)'); // ivory rim+crescents kept: lit edge, not flat blob
  }
@@ -1903,7 +1903,7 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
  // Pine forest behind the mid subjects.
  if(/pine|evergreen/i.test(prompt)){
   const forest:VectorPath[]=[];
-  [[0.03,0.76,0.56],[0.085,0.76,0.44],[0.135,0.75,0.34],[0.78,0.71,0.38],[0.84,0.72,0.52],[0.90,0.72,0.60],[0.955,0.73,0.48],[0.99,0.74,0.58]].forEach(([x,y,h],i)=>
+  [[0.025,0.76,0.48],[0.075,0.76,0.38],[0.12,0.75,0.30],[0.78,0.71,0.38],[0.84,0.72,0.52],[0.90,0.72,0.60],[0.955,0.73,0.48],[0.99,0.74,0.58]].forEach(([x,y,h],i)=>
    forest.push(...d.pine('Staged mid / Pine forest '+(i+1),x!+seed*0.008*(i%2?1:-1),y!,h!*(1+seed*0.05*(i%2?1:-1)),'#33506c','#52799c')));
   add(forest,'stage-forest','pine forest (mid)');
  }
@@ -1964,7 +1964,7 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
  // foreground layer: land/banks drawn later cover any ripple that
  // would otherwise sit on land.
  if(/pine|evergreen/i.test(prompt)){
-  fore.push(...d.pine('Staged foreground / Pine left framing',-0.03,0.92,0.42,'#263f59','#4a6d8f'));
+  fore.push(...d.pine('Staged foreground / Pine left framing',-0.045,0.92,0.36,'#263f59','#4a6d8f'));
   fore.push(...d.pine('Staged foreground / Pine right framing',1.04,0.80,0.44,'#263f59','#4a6d8f'));
  }
  // Surface detail density (general): large flat masses get quiet
@@ -1973,19 +1973,13 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
  // one plain empty shape. Marks stay inside their surface.
  const tex:VectorPath[]=[];
  // No inner cloud ovals/lobes: cumulus is one clean mass.
- if(has('mountain'))[[0.32,0.52],[0.5,0.55],[0.7,0.5]].forEach(([x,y],i)=>
-  tex.push(d.taper('Staged far / Ridge texture '+(i+1),[[x!-0.02,y!],[x!,y!+0.025],[x!+0.015,y!+0.045]],[0.003,0.005,0.002],i%2?'#4a6d84':'#7ea6ab')));
- if(has('river')||has('wave'))[[0.2,0.86],[0.48,0.9]].forEach(([x,y],i)=>
-  tex.push(...d.reflection('Staged foreground / Water sparkle '+(i+1),x!,y!,0.07,'#dff2ec',2,17+i)));
- [[0.7,0.82],[0.8,0.8],[0.9,0.81],[0.12,0.88]].forEach(([x,y],i)=>
-  tex.push(d.blob('Staged foreground / Foliage dab '+(i+1),[[x!-0.035,y!],[x!-0.01,y!-0.025],[x!+0.03,y!-0.01],[x!+0.035,y!+0.02],[x!,y!+0.03]],i%2?'#3a6e68':'#27504e')));
  // Visible atmosphere/framing (general, from prompt words): sunset
  // halo ring, cropped evergreen framing branches, glowing-window
  // light spill on the bank, distant birds in an open sky.
  if(/halo|ring around/i.test(prompt)&&has('sun'))
   tex.push({...d.ellipse('Staged sky / Sun halo ring',0.262,0.285,0.115,0.172,'none','#f9e3b8',0.012)});
  if(/branches|framing|foreground/i.test(prompt)){
-  tex.push(...d.pine('Staged foreground / Framing pine top right',1.06,0.34,0.52,'#263f59','#4a6d8f'));
+  tex.push(...d.pine('Staged foreground / Framing pine top right',1.07,0.34,0.44,'#263f59','#4a6d8f'));
  }
  if(/birds/i.test(prompt))
   [[0.42,0.2],[0.48,0.17],[0.54,0.22]].forEach(([x,y],i)=>
@@ -1999,8 +1993,6 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
   tex.push(d.ellipse('Staged mid / Bridge lamp '+(i+1),x,0.565,0.008,0.012,'#f7c948')));
  if(/reflection|reflect/i.test(prompt)&&has('sun'))
   tex.push(...d.reflection('Staged foreground / Sun reflection column',0.262,0.74,0.2,'#f9e3b8',10,23));
- if(has('house'))[[0.6,0.8],[0.66,0.77],[0.72,0.75],[0.78,0.73]].forEach(([x,y],i)=>
-  tex.push(d.ellipse('Staged foreground / Lit path stone '+(i+1),x!,y!,0.02,0.012,i%2?'#8a9db2':'#a8b8c8')));
  if(tex.length)add(tex,'stage-texture','Staged surface texture');
  if(fore.length)add(fore,'stage-detail','Staged foreground detail');
  if(commands.length>MAX_VECTOR_PATHS)throw Error(`This staged scene exceeds the current ${MAX_VECTOR_PATHS} editable path limit; no detail was discarded.`);

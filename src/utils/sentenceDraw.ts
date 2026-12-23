@@ -152,11 +152,11 @@ export class D {
     const v = (t: number) => (t * s * this.S) / this.H;
     // Scalloped top (alternating lobe peaks / notches), flatter base.
     const outline: Pt[] = [
-      [-0.16, 0.035], [-0.175, -0.01], [-0.135, -0.045], [-0.10, -0.052],
-      [-0.085, -0.085], [-0.045, -0.105], [-0.015,-0.088], [0.02, -0.135],
-      [0.065, -0.10], [0.085, -0.082], [0.125, -0.07], [0.16, -0.035],
-      [0.175, 0.01], [0.14, 0.04], [0.07, 0.052], [0.0, 0.045],
-      [-0.07, 0.055], [-0.125, 0.048],
+      [-0.17, 0.03], [-0.18, -0.015], [-0.145, -0.05], [-0.105, -0.055],
+      [-0.085, -0.09], [-0.04, -0.105], [0.0, -0.095], [0.035, -0.125],
+      [0.08, -0.11], [0.115, -0.08], [0.155, -0.05], [0.18, -0.005],
+      [0.165, 0.035], [0.10, 0.052], [0.02, 0.048], [-0.06, 0.055],
+      [-0.125, 0.048],
     ];
     // Taller lobes, flatter base: a rising cumulus mass, not a
     // horizontal pancake. Top points stretch, base points stay.
@@ -165,8 +165,8 @@ export class D {
     // One integrated mass: rim is a hairline offset on the lit side
     // only; no stacked tower blob, no shade oval/disc inside.
     const out: VectorPath[] = [
-      this.blob(`${name} ivory rim`, body(-u(0.003), -v(0.009), 1.012), rim, 'none', 0, 1),
-      this.blob(name, body(0, 0, 1), fill, 'none', 0, 1),
+      this.blob(`${name} ivory rim`, body(-u(0.003), -v(0.009), 1.012), rim, 'none', 0, 1.45),
+      this.blob(name, body(0, 0, 1), fill, 'none', 0, 1.45),
     ];
     if (shade) {
       // Underside tone clipped to the base curve: a shallow scalloped
@@ -196,9 +196,9 @@ export class D {
     const tall = peaks.reduce((a, b) => (b[1] < a[1] ? b : a), peaks[0]!);
     out.push(this.blob(`${name} facet`, [
       [tall[0], tall[1] + 0.004], [tall[0] + 0.035, tall[1] + 0.014],
-      [tall[0] + 0.095, tall[1] + 0.075], [tall[0] + 0.13, tall[1] + (baseY - tall[1]) * 0.55],
-      [tall[0] + 0.055, tall[1] + (baseY - tall[1]) * 0.5], [tall[0] + 0.02, tall[1] + (baseY - tall[1]) * 0.28],
-    ], shade, 'none', 0, 0.5));
+      [tall[0] + 0.095, tall[1] + 0.075], [tall[0] + 0.16, tall[1] + (baseY - tall[1]) * 0.6],
+      [tall[0] + 0.07, tall[1] + (baseY - tall[1]) * 0.55], [tall[0] + 0.025, tall[1] + (baseY - tall[1]) * 0.3],
+    ], shade, 'none', 0, 0.85));
     return out;
   }
   birds(name: string, cx: number, cy: number, s: number, color: string): VectorPath[] {
@@ -213,10 +213,10 @@ export class D {
    * asymmetric deterministic variation + lit facet sweeps. One
    * silhouette path (editable points), not stacked triangles. */
   pine(name: string, cx: number, baseY: number, h: number, dark: string, light: string): VectorPath[] {
-    const w = (h * 0.19 * this.H) / this.W;
+    const w = (h * 0.155 * this.H) / this.W;
     const seed = Math.abs(Math.sin(cx * 127.1 + baseY * 311.7)) * 100;
     const rnd = (i: number) => { const x = Math.sin(seed + i * 12.9898) * 43758.5453; return x - Math.floor(x); };
-    const tiers = 22;
+    const tiers = 18;
     const right: Pt[] = [[cx, baseY - h]];
     for (let i = 1; i <= tiers; i++) {
       const t = i / tiers;
@@ -243,15 +243,7 @@ export class D {
       this.taper(`${name} stem`, [[cx, baseY], [cx + w * 0.02, baseY - h * 0.22]], [0.035 * h, 0.018 * h], '#3a2c28'),
       this.poly(`${name} silhouette`, silhouette, dark),
     ];
-    // Lit branch sweeps on one side so the silhouette has depth.
-    for (let i = 0; i < 5; i++) {
-      const t = 0.25 + i * 0.16;
-      const y = baseY - h + h * 0.92 * t;
-      const half = w * (0.16 + 0.84 * Math.pow(t, 0.8));
-      out.push(this.taper(`${name} lit sweep ${i + 1}`,
-        [[cx + half * 0.12, y], [cx + half * 0.55, y + h * 0.028], [cx + half * 0.88, y + h * 0.045]],
-        [0.016 * h, 0.02 * h, 0.004 * h], light));
-    }
+    void light;
     return out;
   }
   /** Foreground reed/grass clump: many tapered blades fanning from one
@@ -274,12 +266,12 @@ export class D {
       out.push(this.taper(`${name} blade ${i + 1}`,
         [[bx, baseY], [midX + sway * 0.3, baseY - bh * 0.38],
          [midX + sway, baseY - bh * 0.72], [tipX + sway, baseY - bh]],
-        [0.034 * h + 0.0025, 0.022 * h + 0.002, 0.010 * h + 0.001, 0.0016], i % 3 === 0 ? dark : color));
+        [0.018 * h + 0.0014, 0.012 * h + 0.001, 0.005 * h + 0.0006, 0.001], i % 3 === 0 ? dark : color));
       // Scatter-brush style secondary blade: shorter, offset, varied.
       if (i % 2 === 0) out.push(this.taper(`${name} scatter blade ${i + 1}`,
         [[bx + spread * 0.06, baseY], [midX + sway * 0.6 + spread * 0.05, baseY - bh * 0.34],
          [tipX + sway * 0.8, baseY - bh * (0.55 + rnd(i + 130) * 0.25)]],
-        [0.026 * h + 0.002, 0.015 * h + 0.0012, 0.0014], i % 2 ? color : dark));
+        [0.014 * h + 0.001, 0.008 * h + 0.0007, 0.0009], i % 2 ? color : dark));
       if (i % 4 === 1) {
         out.push(this.taper(`${name} seed tip ${i + 1}`,
           [[tipX, baseY - bh + h * 0.1], [tipX + lean * spread * 0.08, baseY - bh - h * 0.02]],
@@ -296,7 +288,7 @@ export class D {
     for (let i = 0; i < rows; i++) {
       const t = i / Math.max(1, rows - 1);
       const ry = y + t * 0.16;
-      const rw = w * (0.35 + t * 0.85) * (0.75 + rnd(i) * 0.45);
+      const rw = w * (0.28 + t * 0.62) * (0.65 + rnd(i) * 0.5);
       const off = (rnd(i + 30) - 0.5) * w * 0.35;
       const segs = 2 + (i % 2);
       for (let j = 0; j < segs; j++) {
@@ -304,7 +296,7 @@ export class D {
         const b = cx + off - rw + (2 * rw * (j + 1)) / segs - rw * (0.1 + rnd(i * 7 + j) * 0.14);
         if (b > a) out.push(this.taper(`${name} streak ${i + 1}.${j + 1}`,
           [[a, ry], [(a + b) / 2, ry], [b, ry]],
-          [0.0008, 0.0038 - t * 0.0012, 0.0008], color));
+          [0.0006, 0.0026 - t * 0.0008, 0.0006], color));
       }
     }
     return out;
