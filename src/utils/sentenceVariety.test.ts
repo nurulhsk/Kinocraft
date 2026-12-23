@@ -93,3 +93,10 @@ test('chart and boat need numbers/growth or a vessel named', () => {
   assert.equal(planVideo(['The cow gives milk in the morning.'])[0].hero, 'cow-goat');
   assert.equal(planVideo(['The cow gives milk in the morning.'])[0].variant, 0);
 });
+
+test('named subject beats time/emotion modifiers (muted test)', () => {
+  assert.equal(planVideo(['The farmer walks to the green paddy field at sunrise.'])[0].hero, 'farm-crop');
+  assert.equal(planVideo(['Children sail paper boats beside the bamboo hut.'])[0].hero, 'child-play');
+  assert.equal(planVideo(['The well is dry and everyone worries about water.'])[0].hero, 'village-home');
+  assert.equal(planVideo(['Together they dig a canal and hope returns.'])[0].hero, 'farm-crop');
+});

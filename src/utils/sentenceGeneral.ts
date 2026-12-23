@@ -69,8 +69,8 @@ const R: Rule[] = [
   ['clock-time', 'stage', /\b(clock|hour|hours|minute|minutes|wait|waiting|deadline)\b/i, 2],
   ['key-lock', 'stage', /\b(secret|secrets|hidden|lock|locked|unlock|key|keys|password|privacy|private|safe|safety|secure|security|closed|open the door)\b/i, 3],
   ['map-globe', 'stage', /\b(world|globe|global|country|countries|nation|nations|map|maps|international|across|everywhere|earth|planet)\b/i, 2],
-  ['bridge', 'ocean', /\b(bridge|connect|connects|connected|connection|link|links|between|across the river|join|joined|together)\b/i, 2],
-  ['lighthouse', 'ocean', /\b(lighthouse|guide|guidance|direction|lost|find the way|hope|signal|warning|danger|dangerous|risk|risks)\b/i, 2],
+  ['bridge', 'ocean', /\b(bridge|connect|connects|connected|connection|link|links|between|across the river|join|joined)\b/i, 2],
+  ['lighthouse', 'ocean', /\b(lighthouse|guide|guidance|direction|lost|find the way|signal|warning|danger|dangerous|risk|risks)\b/i, 2],
   // science / space / technology
   ['rocket', 'space', /\b(rocket|spacecraft|launch|launched|mission to|orbit|astronaut|space station|mars|moon landing)\b/i, 4],
   ['planet', 'space', /\b(planet|planets|mars|venus|jupiter|saturn|moon|stars|star|galaxy|universe|solar system|astronomy)\b/i, 3],
@@ -195,7 +195,7 @@ export function matchGeneral(caption: string, contextText = ''): GeneralMatch {
     scores.set(hero, cur);
   };
   boost('brain-mind','stage',/\bbrain\b/i,8);
-  boost('sun-heat','meadow',/\bmorning\b|\bsunrise\b/i,5);
+  boost('sun-heat','meadow',/\bmorning\b|\bsunrise\b/i,2);
   boost('chart-fall', 'stage', /\b(market|price|prices|sales|economy|shares?)\b[^.?!]*\b(crash\w*|fell|fall\w*|drop\w*|declin\w*|collapse\w*)\b|\b(crash\w*|collapse\w*)\b[^.?!]*\b(market|economy)\b/i, 6);
   boost('chart-growth', 'stage', /\b(price|prices|cost|sales|market|income|wages?|revenue|profit)\b[^.?!]*\b(rose|rise\w*|increas\w*|grow\w*|surge\w*|doubl\w*|percent|\d)\b/i, 5);
   boost('bridge', 'ocean', /\b(build|built|building|construct\w*|cross\w*)\b[^.?!]*\bbridge\b|\bbridge\b[^.?!]*\b(river|across)\b/i, 6);
@@ -205,6 +205,15 @@ export function matchGeneral(caption: string, contextText = ''): GeneralMatch {
   boost('soldier-shield', 'field', /\b(soldiers|army|troops|guards?|guarded)\b/i, 5);
   boost('camel', 'field', /\b(camels?|caravan)\b/i, 6);
   boost('handshake', 'stage', /\b(sign\w*|made|reach\w*)\b[^.?!]*\b(deal|agreement|treaty)\b/i, 5);
+  // Named subject + place beats time/emotion modifiers (muted test):
+  // sunrise/hope/together describe the scene, they are not its hero.
+  boost('farm-crop','field',/\b(farmer|farmers)\b[^.?!]*\b(paddy|field|fields|crop|crops|harvest)\b|\b(paddy|rice field)\b/i,9);
+  boost('child-play','meadow',/\b(children|child|kids?)\b[^.?!]*\b(paper boats?|play\w*|sail\w*)\b|\bpaper boats?\b/i,9);
+  boost('village-home','meadow',/\b(well|wells)\b[^.?!]*\b(dry|empty|no water)\b|\b(dry|empty)\b[^.?!]*\b(well|pond|river)\b/i,8);
+  boost('farm-crop','field',/\b(dig\w*|build\w*|make|making)\b[^.?!]*\b(canal|ditch|channel)\b|\bcanal\b[^.?!]*\b(field|village|water|irrigation)\b/i,9);
+  boost('food-plate','interior',/\b(cook\w*|cooking)\b[^.?!]*\b(rice|food|meal)\b/i,7);
+  boost('satellite','space',/\b(solar panels?|satellite|space station)\b/i,8);
+  boost('planet','space',/\bearth\b[^.?!]*\b(small|tiny|blue light|behind|far away)\b/i,8);
   let best: GeneralMatch = {
     family: 'abstract', hero: null, setting: 'stage', score: 0,
     people: PEOPLE_RX.test(text),

@@ -88,3 +88,16 @@ test('sea heroes instantly read: identifying parts present, glowing creatures no
   assert.match(names[8], /Mars red planet/); assert.match(names[8], /Mars crater floor 2/);
   assert.doesNotMatch(names[8], /map grid|dashed|question/); assert.match(names[8], /ocean floor dark sediment/);
 });
+
+test('space scene subject follows the caption, not only the journey', () => {
+  const caps = ['The rocket launches from Earth before dawn.',
+    'The astronaut floats weightless inside the station.',
+    'A satellite passes the moon in silence.',
+    'Solar panels turn slowly toward the sun.',
+    'The spacecraft travels onward toward Mars.',
+    'Earth becomes a small blue light behind them.'];
+  const a = analyzeWorld(caps);
+  assert.equal(a.world, 'space');
+  assert.deepEqual(a.scenes.map(s => s.subject.kind),
+    ['rocket', 'astronaut', 'satellite', 'satellite', 'rocket', 'rocket']);
+});

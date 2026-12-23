@@ -35,7 +35,7 @@ export type WorldKind =
 
 export type SubjectKind =
   | 'submersible' | 'diver' | 'rocket' | 'astronaut' | 'climber'
-  | 'boat' | 'canoe' | 'caravan' | 'camel-rider' | 'explorer'
+  | 'boat' | 'canoe' | 'caravan' | 'camel-rider' | 'explorer' | 'satellite'
   | 'balloon' | 'airplane' | 'bird-flock';
 
 /** Environmental state of the world in one scene, all 0..1. These
@@ -332,8 +332,9 @@ const JOURNEY: Record<WorldKind, JourneyCue[]> = {
 const SUBJECTS: Record<WorldKind, [SubjectKind, RegExp][]> = {
   underwater: [['diver', /\b(diver|divers|scuba|free ?div\w*|deepest dive|tank on (their|his|her) back)\b/i],
     ['submersible', /\b(submersible|submarine|bathyscaphe|bathysphere)\b/i]],
-  space: [['rocket', /\b(rocket|spacecraft|space ?ship|capsule|probe|satellite|station)\b/i],
-    ['astronaut', /\b(astronaut|cosmonaut)\b/i]],
+  space: [['astronaut', /\b(astronaut|cosmonaut)\b/i],
+    ['satellite', /\b(satellite|solar panels?|space station)\b/i],
+    ['rocket', /\b(rocket|spacecraft|space ?ship|capsule|probe)\b/i]],
   mountain: [['climber', /\b(climber|climbers|mountaineer|mountaineers|sherpa|expedition)\b/i]],
   'river-forest': [['canoe', /\b(canoe|raft)\b/i], ['boat', /\b(boat|ferry|explorer|traveller|traveler)\b/i]],
   desert: [['caravan', /\b(caravan|nomad|bedouin|traveller|traveler)\b/i], ['camel-rider', /\b(camel|camels)\b/i]],
@@ -718,6 +719,9 @@ function subjectFor(world: WorldKind, captions: string[]): SubjectKind {
   let best: SubjectKind = DEFAULT_SUBJECT[world];
   let bestCount = 0;
   for (const [kind, rx] of SUBJECTS[world]) {
+    // Astronaut/satellite own their named scenes (per-scene subject)
+    // but are not the journey vehicle that fills unnamed scenes.
+    if (kind === 'astronaut' || kind === 'satellite') continue;
     const count = (joined.match(new RegExp(rx.source, 'gi')) ?? []).length;
     if (count > bestCount) { best = kind; bestCount = count; }
   }
@@ -794,6 +798,10 @@ function buildScenes(world: WorldKind, captions: string[], subject: SubjectKind)
       modifiers.silence = Math.max(modifiers.silence, Math.min(1, prevModifiers.silence));
     }
     const pos = subjectPosition(world, t, index, n);
+    // A subject named in THIS caption owns this scene; the recurring
+    // subject only fills scenes that name none (astronaut/satellite
+    // scenes must not show the journey rocket instead).
+    const sceneSubject = SUBJECTS[world].find(([, rx]) => rx.test(caption))?.[0] ?? subject;
     const focus = focusFor(world, caption, t);
     const motion = motionForScene(world, caption, index, captions, t, Math.max(step, t - prevT), modifiers);
     const zone = zoneFor(world, t);
@@ -805,7 +813,7 @@ function buildScenes(world: WorldKind, captions: string[], subject: SubjectKind)
     ].join('|');
     states.push({
       index, caption, t, zone, modifiers,
-      subject: { kind: subject, ...pos }, focus, motion, signature,
+      subject: { kind: sceneSubject, ...pos }, focus, motion, signature,
     });
     prevT = t;
     prevModifiers = modifiers;
@@ -986,6 +994,17 @@ function drawSubject(d: D, kind: SubjectKind, cx: number, cy: number, s: number,
       d.line('Subject astronaut arm', [[cx + u(0.09), cy - v(0.04)], [cx + u(0.2), cy + v(0.08)]], '#eef2f5', 0.05 * s),
       d.line('Subject astronaut leg', [[cx + u(0.04), cy + v(0.2)], [cx + u(0.13), cy + v(0.36)]], '#d8e2e8', 0.055 * s),
       d.line('Subject astronaut tether', [[cx - u(0.14), cy], [cx - u(0.3), cy + v(0.1)], [cx - u(0.42), cy - v(0.02)]], pal.accent, 0.012 * s),
+    ];
+    case 'satellite': return [
+      d.rect('Subject satellite panel left', cx - u(0.42), cy - v(0.11), u(0.26), v(0.22), 0.004, '#2b6cb0'),
+      d.rect('Subject satellite panel right', cx + u(0.16), cy - v(0.11), u(0.26), v(0.22), 0.004, '#2b6cb0'),
+      ...[-0.36,-0.28,-0.2,0.22,0.3,0.38].map((o,i)=>d.line(`Subject satellite cell ${i}`,[[cx+u(o),cy-v(0.11)],[cx+u(o),cy+v(0.11)]],'#90cdf4',0.008*s)),
+      d.line('Subject satellite boom left',[[cx-u(0.16),cy],[cx-u(0.08),cy]],'#c8d4dc',0.02*s),
+      d.line('Subject satellite boom right',[[cx+u(0.08),cy],[cx+u(0.16),cy]],'#c8d4dc',0.02*s),
+      d.blob('Subject satellite body',[[cx-u(0.09),cy+v(0.14)],[cx-u(0.09),cy-v(0.14)],[cx+u(0.09),cy-v(0.14)],[cx+u(0.09),cy+v(0.14)]],'#e8edf2'),
+      d.ellipse('Subject satellite dish',cx,cy+v(0.2),0.09*s,0.045*s,'#c8d4dc'),
+      d.line('Subject satellite antenna',[[cx,cy-v(0.14)],[cx,cy-v(0.26)]],'#c8d4dc',0.012*s),
+      d.ellipse('Subject satellite beacon',cx,cy-v(0.28),0.025*s,0.025*s,pal.accent),
     ];
     case 'climber': case 'explorer': {
       const baseY = cy + v(0.24);
