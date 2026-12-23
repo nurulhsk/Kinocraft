@@ -139,3 +139,31 @@ test('cached weights say loading from cache, not downloading', () => {
   assert.doesNotMatch(modelLoadProgressLabel(true, 40), /Downloading/);
   assert.match(modelLoadProgressLabel(false, 40), /one time only/);
 });
+
+test('scene plan parses and drives hint; malformed plan drops, direction survives', () => {
+  const plan = {
+    backgroundColour: '#06283d', heroColour: '#ff7a1a',
+    composition: 'Diver left, reef right',
+    layers: [
+      { name: 'deep blue water', role: 'background', colour: '#06283d', size: 'large', position: 'centre', movement: 'shimmer' },
+      { name: 'orange diver with torch', role: 'hero', colour: '#ff7a1a', size: 'large', position: 'left', movement: 'bob' },
+      { name: 'bogus', role: 'sideways', colour: 'red', size: 'huge', position: 'up', movement: 'explode' },
+    ],
+  };
+  const out = parseLocalDirection(JSON.stringify([{ ...ROW, plan }]), 1);
+  assert.equal(out?.[0].plan?.heroColour, '#ff7a1a');
+  assert.equal(out?.[0].plan?.layers.length, 2); // bogus layer dropped
+  assert.match(localVisualHint(out![0]), /orange diver with torch/);
+  const bad = parseLocalDirection(JSON.stringify([{ ...ROW, plan: { backgroundColour: 'blue' } }]), 1);
+  assert.equal(bad?.length, 1);
+  assert.equal(bad?.[0].plan, undefined);
+});
+
+test('batch prompt asks only for the batch, whole script as context', () => {
+  const caps = Array.from({ length: 10 }, (_, i) => `Line ${i + 1}.`);
+  const { system, user } = buildLocalDirectorPrompt(caps, { from: 6, to: 10 });
+  assert.match(user, /Direct ONLY sentences 7 to 10/);
+  assert.match(user, /exactly 4 objects/);
+  assert.match(system, /"plan"/);
+  assert.match(system, /"layers"/);
+});

@@ -1565,12 +1565,22 @@ export function sentenceIllustrationElements(
   // (clean-where, clean list) keeps its regression scenes.
   const cleanAsserted = /\bclean\s+(energy|technology|transportation|future|where|word)\b|^\W*clean\W*$/i.test(caption)
     && !/\b(but|while|smoke|not|never|called it)\b/i.test(caption);
+  // Model direction is authoritative for the subject (owner audit
+  // 2026-12-23): when Qwen planned a concrete hero, that hero is
+  // drawn — a caption keyword family (wave for "diver descends")
+  // must not veto the plan. Only a real catalogue match for the
+  // planned subject overrides; otherwise the family scene stands.
+  const planHeroName = ctx.direction?.plan?.layers.find(l => l.role === 'hero')?.name ?? '';
+  const dirGeneral = ctx.direction
+    ? matchGeneral(`${planHeroName} ${ctx.direction.subject}`, ctx.visualHint ?? '')
+    : null;
   const useGeneral =
-    specific === 'landscape' || specific === 'city' || specific === 'editorial'
+    (dirGeneral !== null && dirGeneral.score >= 3 && !cleanAsserted)
+    || specific === 'landscape' || specific === 'city' || specific === 'editorial'
     || (intention.intention !== 'statement' && !cleanAsserted
       && specific !== 'clean-where'
       && !(specific === 'question' && /have a question/i.test(caption)))
-    || (general.score >= 4 && !cleanAsserted
+    || (general.score >= 3 && !cleanAsserted
       && ['word-corporate', 'clean-word', 'industrial', 'clean-transportation',
         'clean-technology', 'clean-energy', 'clean-future', 'mountains'].includes(specific));
   let family: string = specific;
@@ -1657,7 +1667,15 @@ export function sentenceIllustrationElements(
       const whole = captions.join(' ');
       for (let i = 0; i < whole.length; i++) seed = (seed * 31 + whole.charCodeAt(i)) % 100000;
       return { ...profile, scriptSeed: seed };
-    })());
+    })(), captions.join(' '),
+    // Qwen's detailed scene plan + per-engine decisions drive the
+    // drawing itself (audit 2026-12-23: they were parsed then dropped).
+    ctx.direction ? {
+      plan: ctx.direction.plan,
+      avoid: ctx.direction.engines?.vector?.avoid,
+      motion: ctx.direction.engines?.motion ?? undefined,
+      palette: ctx.direction.engines?.chroma?.palette,
+    } : undefined);
   const layerCount = Math.max(1, composition.layers.length - 1);
   // Multi-layer parts movement (owner 2026-12-23): a hero is not one
   // flat card sliding in — its parts move individually. Appendage /
@@ -1676,7 +1694,10 @@ export function sentenceIllustrationElements(
     const groups = new Map<string, typeof layer.paths>();
     const body: typeof layer.paths = [];
     for (const path of layer.paths) {
-      const m = PART_RX.exec(path.name);
+      // Architectural wings/legs are structure, not appendages:
+      // splitting them draws the wing OVER its own windows.
+      const m = /school|building|house|hospital|wing|bench|flag prop/i.test(path.name)
+        ? null : PART_RX.exec(path.name);
       if (m) {
         const key = m[1].toLowerCase();
         groups.set(key, [...(groups.get(key) ?? []), path]);

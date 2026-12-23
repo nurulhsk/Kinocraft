@@ -241,12 +241,12 @@ const cowGoat: HeroFn = (d, cx, baseY, h, variant) => {
   const shade = goat ? '#cbbfa8' : '#d8cfbc';
   const patch = goat ? '#a97c50' : '#5b4632';
   const legW = goat ? 0.06 : 0.1;
-  const legTop = goat ? 0.46 : 0.4;
+  const legTop = goat ? 0.38 : 0.36;
   p.push(k.rect('Far front leg', goat ? 0.36 : 0.34, legTop, legW, legTop, 0.02, shade));
   p.push(k.rect('Far back leg', goat ? -0.48 : -0.5, legTop, legW, legTop, 0.02, shade));
   if (goat) {
     // Slim, high-bellied body — clearly not the cow's broad barrel.
-    p.push(k.blob('Goat slim body', [[-0.58, 0.76], [-0.28, 0.86], [0.3, 0.86], [0.52, 0.76], [0.5, 0.52], [0.24, 0.44], [-0.34, 0.44], [-0.58, 0.56]], coat));
+    p.push(k.blob('Goat slim body', [[-0.58, 0.72], [-0.28, 0.82], [0.3, 0.82], [0.52, 0.72], [0.5, 0.46], [0.24, 0.38], [-0.34, 0.38], [-0.58, 0.5]], coat));
     p.push(k.blob('Goat body patch', [[-0.4, 0.82], [-0.14, 0.85], [-0.06, 0.62], [-0.22, 0.52], [-0.42, 0.6]], patch));
     p.push(k.blob('Goat shoulder patch', [[0.2, 0.8], [0.4, 0.76], [0.38, 0.58], [0.18, 0.62]], patch));
   } else {
@@ -1312,10 +1312,48 @@ const camelHero: HeroFn = (d, cx, baseY, h) => {
   return p;
 };
 
+
+/** Scuba diver, horizontal swimming pose: tank, mask, fins, torch
+ *  beam. Added 2026-12-23 — Qwen planned a diver and the catalogue
+ *  had none, so a wave was drawn instead (plan discarded). */
+const diver: HeroFn = (d, cx, baseY, h) => {
+  const k = kit(d, cx, baseY, h);
+  const suit = '#e86a17', suitShade = '#c2540f', skin = '#b97a56';
+  const p: VectorPath[] = [];
+  // Torch beam first (behind hand, over water)
+  p.push(k.blob('Torch beam', [[0.62, 0.42], [1.05, 0.18], [1.02, 0.62], [0.64, 0.5]], '#ffe9a8'));
+  // Legs trailing left with fins (part leg = oscillation)
+  p.push(k.blob('Diver leg upper', [[-0.18, 0.52], [-0.62, 0.66], [-0.7, 0.56], [-0.24, 0.42]], suitShade));
+  p.push(k.blob('Diver leg lower', [[-0.2, 0.44], [-0.6, 0.4], [-0.66, 0.3], [-0.26, 0.34]], suit));
+  p.push(k.blob('Diver fin upper', [[-0.66, 0.62], [-0.98, 0.82], [-0.9, 0.52], [-0.68, 0.5]], '#173a4d'));
+  p.push(k.blob('Diver fin lower', [[-0.62, 0.36], [-0.96, 0.3], [-0.88, 0.12], [-0.64, 0.24]], '#173a4d'));
+  // Torso
+  p.push(k.blob('Diver body', [[-0.3, 0.58], [0.05, 0.68], [0.38, 0.62], [0.44, 0.46], [0.1, 0.36], [-0.26, 0.4]], suit));
+  p.push(k.blob('Diver body shade', [[-0.26, 0.42], [0.1, 0.38], [0.42, 0.46], [0.3, 0.38], [-0.1, 0.32]], suitShade));
+  // Air tank on back
+  p.push(k.blob('Diver air tank', [[-0.16, 0.68], [0.22, 0.74], [0.3, 0.66], [-0.08, 0.6]], '#c8d4da'));
+  p.push(k.blob('Diver tank valve', [[0.26, 0.72], [0.36, 0.7], [0.34, 0.63], [0.27, 0.65]], '#7d93a4'));
+  // Arm reaching forward holding torch (part arm)
+  p.push(k.blob('Diver arm', [[0.3, 0.5], [0.58, 0.44], [0.62, 0.36], [0.34, 0.4]], suitShade));
+  p.push(k.circ('Diver hand', 0.62, 0.42, 0.045, skin));
+  p.push(k.blob('Diver torch', [[0.62, 0.46], [0.74, 0.44], [0.74, 0.36], [0.62, 0.37]], '#263238'));
+  // Head with mask + regulator (part head)
+  p.push(k.circ('Diver head', 0.52, 0.58, 0.13, skin));
+  p.push(k.blob('Diver hair', [[0.4, 0.66], [0.5, 0.72], [0.6, 0.68], [0.52, 0.62], [0.42, 0.6]], '#263238'));
+  p.push(k.ell('Diver mask', 0.58, 0.58, 0.085, 0.06, '#9fd3e4', '#173a4d', 0.018));
+  p.push(k.circ('Diver eye', 0.6, 0.59, 0.02, '#263238'));
+  p.push(k.blob('Diver regulator', [[0.58, 0.47], [0.68, 0.46], [0.67, 0.4], [0.58, 0.41]], '#263238'));
+  p.push(k.line('Diver hose', [[0.6, 0.44], [0.48, 0.52], [0.36, 0.64]], '#263238', 0.02));
+  [[0.66, 0.78, 0.035], [0.56, 0.9, 0.026], [0.72, 0.94, 0.02]].forEach(([u, v, r], i) =>
+    p.push(k.ell(`Diver bubble ${i + 1}`, u, v, r, r, '#dff2f7', '#9fd3e4', 0.01)));
+  return p;
+};
+
 export const HEROES_C: Record<string, HeroFn> = {
   'ocean-wave': oceanWave,
   'ship-boat': shipBoat,
   fish,
+  diver,
   elephant,
   'cow-goat': cowGoat,
   bird,

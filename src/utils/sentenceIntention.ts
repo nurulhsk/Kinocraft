@@ -21,7 +21,11 @@ export interface IntentionContext {
   visualHint?: string;
   /** Authoritative direction (model merged with world logic): subject/
    * setting/style/emotion/intention decide the scene, not a hint. */
-  direction?: { subject: string; setting: string; style: string; emotion: string; intention: string; action?: string; secondary?: string; relation?: string; engines?: { vector?: { draw: string; avoid: string; background: 'clean' | 'place' } | null } };
+  direction?: { subject: string; setting: string; style: string; emotion: string; intention: string; action?: string; secondary?: string; relation?: string;
+    plan?: import('./localDirector').ScenePlan;
+    engines?: { vector?: { draw: string; avoid: string; background: 'clean' | 'place' } | null;
+      motion?: { how: string; speed: 'slow' | 'normal' | 'fast' } | null;
+      chroma?: { palette: string[]; warmth: number; saturation: number } | null } };
   directions?: readonly { subject: string; setting: string; style: string; emotion: string; intention: string; action?: string; secondary?: string; relation?: string }[];
 }
 

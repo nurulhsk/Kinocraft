@@ -46,10 +46,41 @@ export interface LocalSceneDirection {
   setting: string;
   style: string;
   camera: LocalCamera;
+  /**
+   * Detailed scene plan (owner 2026-12-23: "is Qwen not integrated
+   * properly?" — audit found the schema asked only for a proposition
+   * plus short engine fields, and most of those fields were parsed
+   * then discarded; VectorForge received a noun/hint). The plan is
+   * what Qwen actually designs: layers back-to-front with role,
+   * colour, size, position and movement, plus scene colours. It is
+   * applied in cleanComposition (recolour / scale / place / loop),
+   * not flattened into a keyword hint.
+   */
+  plan?: ScenePlan;
   /** Per-engine tuned decisions from the SAME shared model run
    *  (owner 2026-12-23: model in every engine, PulseCut directs).
    *  Absent/null engine = that engine gives nothing (need-based). */
   engines?: EngineModelDecisions;
+}
+
+export type PlanRole = 'background' | 'midground' | 'hero' | 'secondary' | 'foreground';
+export type PlanMovement = 'still' | 'drift' | 'sway' | 'bob' | 'pulse' | 'spin' | 'shimmer';
+export interface ScenePlanLayer {
+  /** Concrete thing, e.g. "orange diver with torch", "coral reef". */
+  name: string;
+  role: PlanRole;
+  /** Dominant colour of this layer, hex. */
+  colour: string;
+  size: 'small' | 'medium' | 'large';
+  position: 'left' | 'centre' | 'right' | 'top' | 'bottom';
+  movement: PlanMovement;
+}
+export interface ScenePlan {
+  backgroundColour: string;
+  heroColour: string;
+  /** One line: how the frame is composed. */
+  composition: string;
+  layers: ScenePlanLayer[];
 }
 
 export interface EngineModelDecisions {
@@ -99,6 +130,10 @@ export function buildLocalDirectorPrompt(
   const lines = captions.map((c, i) => `${i + 1}. ${c.trim()}`).join('\n');
   const from = range?.from ?? 0;
   const to = range?.to ?? captions.length;
+  // Batch bug (audit 2026-12-23): the prompt asked for one object per
+  // sentence of the WHOLE script even in a batch, while the worker
+  // expected only the batch — the model was told two different counts.
+  // Whole script stays as context; objects only for this batch.
   return {
     system:
       'You are a film director for flat vector explainer videos. Read the WHOLE script first: ' +
@@ -130,10 +165,11 @@ export function buildLocalDirectorPrompt(
       '"asset":{"icon":one simple icon name} or null unless an icon layout fits ' +
       '"audio":{"cue":sync-word/pause/swell/duck,"word":word copied from sentence} or null. ' +
       '"renderer":{"kind":"vector" (flat illustration) or "three3d" (Three.js depth/rotation scene) or "d3-data" (D3 chart, only literal figures) or "typographic","reason":short} — choose what this scene truly needs; not everything is vector graphics. ' +
+      '"plan":{"backgroundColour":hex for the scene field/sky/water,"heroColour":hex the hero is mainly coloured (must contrast background),"composition":one short line how the frame is arranged,"layers":[3 to 6 layers back-to-front, each {"name":concrete thing in the scene,"role":"background"|"midground"|"hero"|"secondary"|"foreground","colour":hex dominant colour of that layer,"size":"small"|"medium"|"large","position":"left"|"centre"|"right"|"top"|"bottom","movement":"still"|"drift"|"sway"|"bob"|"pulse"|"spin"|"shimmer"}]} — design the actual picture: exactly one hero layer (the subject, large, readable), a secondary layer when the claim has a second thing, background/midground/foreground layers that belong to this place (trees, water, buildings, ground) with real colours from the world of the script, movement only where the thing truly moves (fish sway, smoke drift, water shimmer; buildings still). Colours must be designed together like a professional illustration palette for THIS script, hero clearly separated from background. ' +
       'MUTED TEST: with sound off, a viewer must guess what the audio says from the visual alone — the proposition, not just the topic. A mountain alone does not say "underwater"; a planet alone does not say "better known than the ocean floor". Draw subject+action+relation+secondary so the claim itself is visible. Subject/draw must be a REAL logical object that belongs in that world (underwater: fish/submersible/wreck/diver; village: farmer/goat/hut; space: rocket/astronaut/planet) drawn recognisably — a fish must look like a fish (body, tail fin, eye). NEVER abstract shapes, joined random shapes, patterns, corner frames, or decoration. Background clean colour unless place is meaning. ' + 'Keep every value very short. ' +
       'Example for 2 sentences: [{"meaning":"A farmer starts work at dawn","emotion":"calm","intention":"statement","subject":"farmer with plough","action":"ploughs","secondary":"field furrows","relation":"across","setting":"green field at sunrise","style":"warm earthy flat vector","camera":"locked"},' +
       '{"meaning":"Rain threatens the crop","emotion":"worry","intention":"warning","subject":"dark storm cloud","action":"gathers","secondary":"the crop field","relation":"over","setting":"field under grey sky","style":"stark flat vector","camera":"zoom-in"}]',
-    user: `/no_think\nScript (${captions.length} sentences):\n${lines}\n\nJSON array of ${captions.length} objects:`,
+    user: `/no_think\nWhole script (${captions.length} sentences, context):\n${lines}\n\nDirect ONLY sentences ${from + 1} to ${to}. JSON array of exactly ${to - from} objects, in order:`,
   };
 }
 
@@ -196,6 +232,7 @@ export function parseLocalDirection(raw: unknown, expected: number): LocalSceneD
       setting,
       style: clean(row.style, 80) || 'flat vector illustration',
       camera: CAMERAS.has(cameraRaw) ? cameraRaw : 'locked',
+      plan: parseScenePlan(row.plan),
       engines: parseEngineDecisions(row.engines),
     });
   }
@@ -224,8 +261,12 @@ export function localProposition(d: LocalSceneDirection): string {
 export function localVisualHint(d: LocalSceneDirection): string {
   const draw = d.engines?.vector?.draw;
   const proposition = localProposition(d);
-  return draw
-    ? `${draw} — ${proposition} in ${d.setting}, ${d.style}`
+  // Plan layer names lead the hint: the hero Qwen designed (not a
+  // keyword in the caption) is what the matcher must draw.
+  const planLayers = d.plan?.layers.map(l => l.name).join(', ');
+  const head = [planLayers, draw].filter(Boolean).join(' — ');
+  return head
+    ? `${head} — ${proposition} in ${d.setting}, ${d.style}`
     : `${proposition} in ${d.setting}, ${d.style}`;
 }
 
@@ -309,6 +350,42 @@ export function mergeLocalWithRule(
  * evidence figure, documentary card, type headline, audio word) are
  * additionally checked against the actual caption at apply time in
  * pulseEngineSelection — the model can never invent a fact. */
+const rec2 = (v: unknown): Record<string, unknown> | null =>
+  v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : null;
+const HEX6_PLAN = /^#[0-9a-f]{6}$/i;
+const PLAN_ROLES = new Set(['background','midground','hero','secondary','foreground']);
+const PLAN_MOVES = new Set(['still','drift','sway','bob','pulse','spin','shimmer']);
+/** Plan validation: a malformed plan drops to undefined (rules draw
+ *  as before) — it never invalidates the whole direction. A usable
+ *  plan needs valid scene colours and at least a hero layer. */
+export function parseScenePlan(raw: unknown): ScenePlan | undefined {
+  const p = rec2(raw);
+  if (!p) return undefined;
+  const bg = clean(p.backgroundColour, 7);
+  const hero = clean(p.heroColour, 7);
+  if (!HEX6_PLAN.test(bg) || !HEX6_PLAN.test(hero)) return undefined;
+  if (!Array.isArray(p.layers)) return undefined;
+  const layers: ScenePlanLayer[] = [];
+  for (const item of p.layers.slice(0, 6)) {
+    const l = rec2(item);
+    if (!l) continue;
+    const name = clean(l.name, 60);
+    const colour = clean(l.colour, 7);
+    const role = clean(l.role, 12).toLowerCase();
+    if (!name || !HEX6_PLAN.test(colour) || !PLAN_ROLES.has(role)) continue;
+    const movement = clean(l.movement, 10).toLowerCase();
+    layers.push({
+      name, colour, role: role as PlanRole,
+      size: l.size === 'small' || l.size === 'large' ? l.size : 'medium',
+      position: ['left','right','top','bottom'].includes(clean(l.position, 8).toLowerCase())
+        ? clean(l.position, 8).toLowerCase() as ScenePlanLayer['position'] : 'centre',
+      movement: PLAN_MOVES.has(movement) ? movement as PlanMovement : 'still',
+    });
+  }
+  if (!layers.some(l => l.role === 'hero')) return undefined;
+  return { backgroundColour: bg, heroColour: hero, composition: clean(p.composition, 120), layers };
+}
+
 const MOTION_HOW = new Set(['fade','rise','sink','drift','push-in','pull-back','still']);
 const TYPE_EFFECTS = new Set(['rise','focus','wipe','type','counter','slide','drop','gradient','scale']);
 const AUDIO_CUES = new Set(['sync-word','pause','swell','duck']);
@@ -323,8 +400,8 @@ export function parseEngineDecisions(raw: unknown): EngineModelDecisions | undef
   if (!e) return undefined;
   const out: EngineModelDecisions = {};
   const vector = rec(e.vector);
-  out.vector = vector && clean(vector.draw, 90)
-    ? { draw: clean(vector.draw, 90), avoid: clean(vector.avoid, 60),
+  out.vector = vector && clean(vector.draw, 200)
+    ? { draw: clean(vector.draw, 200), avoid: clean(vector.avoid, 60),
         background: vector.background === 'place' ? 'place' : 'clean' }
     : null;
   const motion = rec(e.motion);

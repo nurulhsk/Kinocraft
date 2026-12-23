@@ -1,6 +1,41 @@
 import { D, L, type Composition, type Layer } from './sentenceDraw';
 import type { VectorPath } from './vectorForge';
 import { HEROES, matchGeneral } from './sentenceGeneral';
+import type { ScenePlan } from './localDirector';
+
+/** Qwen's detailed scene plan + per-engine decisions, applied to the
+ *  drawing itself (owner audit 2026-12-23: plan fields were parsed
+ *  then discarded; VectorForge got only a noun/hint). */
+export interface ModelSceneInput {
+  plan?: ScenePlan;
+  avoid?: string;
+  motion?: { how: string; speed: 'slow' | 'normal' | 'fast' };
+  palette?: string[];
+}
+
+/** Recolour a layer toward the plan colour, preserving its internal
+ *  shading: every fill keeps its luminance relative to the layer's
+ *  dominant fill, hue/saturation come from the plan colour. Skin,
+ *  eyes and whites stay (a person does not turn orange). */
+function recolourToPlan(paths: VectorPath[], target: string): VectorPath[] {
+  const t = parse(target);
+  if (!t) return paths;
+  const lum = (c: [number, number, number]) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  const counts = new Map<string, number>();
+  for (const p of paths) if (p.fill && parse(p.fill)) counts.set(p.fill, (counts.get(p.fill) ?? 0) + pathArea(p));
+  if (!counts.size) return paths;
+  const dominant = [...counts.entries()].sort((a, b) => b[1] - a[1])[0][0];
+  const domLum = Math.max(24, lum(parse(dominant)!));
+  const keep = /skin|face|eye|pupil|white|teeth|hair/i;
+  return paths.map(p => {
+    if (!p.fill || keep.test(p.name)) return p;
+    const c = parse(p.fill);
+    if (!c) return p;
+    const ratio = Math.min(1.7, Math.max(0.3, lum(c) / domLum));
+    const out = t.map(v => Math.round(Math.min(255, v * ratio)));
+    return { ...p, fill: `#${out.map(v => v.toString(16).padStart(2, '0')).join('')}` };
+  });
+}
 
 /**
  * Rich layered composition (owner verdicts 2026-12-23, three rounds):
@@ -10,7 +45,7 @@ import { HEROES, matchGeneral } from './sentenceGeneral';
  *    of Mars BETTER THAN our ocean), and stripping the scene to one
  *    hero deletes the second object and the relation itself.
  * 2. Flat single-shape objects read as child hand-drawing: heroes need
- *    professional density — layered gradient shading, detail contours,
+ *    professional density — layered gradient shading, drawn detail parts,
  *    consistent outline line, soft shadow, ground shadow.
  * 3. "Clean" never meant an empty single-colour background with one
  *    object. A scene is a rich layered place: quiet readable place
@@ -115,7 +150,7 @@ function separate(paths: VectorPath[], bg: string): VectorPath[] {
   return paths.map(p => {
     const fix = (c: string) => {
       if (!parse(c)) return c;
-      return Math.abs(luminance(c) - bgL) < 0.16 ? mix(c, toward, 0.34) : c;
+      return Math.abs(luminance(c) - bgL) < 0.13 ? mix(c, toward, 0.2) : c;
     };
     return { ...p, fill: fix(p.fill), stroke: p.stroke === 'none' ? p.stroke : fix(p.stroke) };
   });
@@ -133,8 +168,8 @@ function quiet(paths: VectorPath[], bg: string, amount: number): VectorPath[] {
 }
 
 function transform(paths: VectorPath[], scale: number, dx: number, dy: number, cx: number, cy: number, scaleX = scale): VectorPath[] {
-  const tx = (x: number) => Math.round((cx + (x - cx) * scaleX + dx) * 10) / 10;
-  const ty = (y: number) => Math.round((cy + (y - cy) * scale + dy) * 10) / 10;
+  const tx = (x: number) => Math.min(1000, Math.max(0, Math.round((cx + (x - cx) * scaleX + dx) * 10) / 10));
+  const ty = (y: number) => Math.min(1000, Math.max(0, Math.round((cy + (y - cy) * scale + dy) * 10) / 10));
   return paths.map(p => ({
     ...p,
     width: Math.round(p.width * scale * 10) / 10,
@@ -241,32 +276,6 @@ function enrich(paths: VectorPath[], bg: string, level = 1, style?: SceneStyle):
       };
     }
     out.push(q);
-    // Professional facet density for ANY object (owner reference bar
-    // 2026-12-23, not copied): large forms get an inner light facet
-    // and a lower shade facet, like a human illustrator modelling
-    // volume — flat styles get a whisper, luminous styles more.
-    if (level >= 1 && ranked.slice(0, 3).some(r => r.i === i)) {
-      const b = bboxOf([p]);
-      if (b) {
-        const cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
-        const facet = (scale: number, dy: number, fill: string, opacity: number, name: string): VectorPath => ({
-          ...p, name: `${p.name} ${name}`, fill, gradient: undefined,
-          stroke: 'none', width: 0, shadow: undefined, appearance: { ...p.appearance, opacity },
-          nodes: p.nodes.map(n => ({
-            ...n,
-            x: cx + (n.x - cx) * scale,
-            y: cy + (n.y - cy) * scale + dy,
-            ...(n.in ? { in: [cx + (n.in[0] - cx) * scale, cy + (n.in[1] - cy) * scale + dy] as [number, number] } : {}),
-            ...(n.out ? { out: [cx + (n.out[0] - cx) * scale, cy + (n.out[1] - cy) * scale + dy] as [number, number] } : {}),
-          })),
-          contours: undefined,
-        });
-        out.push(facet(0.8, -((b.y1 - b.y0) * 0.05), mix(p.fill, '#ffffff', flat ? 0.18 : 0.34),
-          flat ? 0.28 : 0.4, 'facet light'));
-        out.push(facet(0.68, (b.y1 - b.y0) * 0.1, mix(p.fill, ink, 0.3),
-          flat ? 0.16 : 0.26, 'facet shade'));
-      }
-    }
   });
   return out;
 }
@@ -546,16 +555,18 @@ function placeEnvironment(
   const palMid = style?.palette.mid ?? (dark ? '#000000' : '#42586b');
   const palGround = style?.palette.ground ?? '#000000';
   const far = kind === 'desert'
-    ? mix(bg, '#d9a05b', 0.5)
-    : mix(mix(bg, palFar, 0.55), dark ? '#000000' : '#5a6b7a', dark ? 0.22 : 0.18);
+    ? mix(bg, '#d9a05b', 0.62)
+    : mix(palFar, bg, dark ? 0.18 : 0.3);
   const farLight = mix(bg, '#ffffff', dark ? 0.14 : 0.22);
   const mid = kind === 'desert'
-    ? mix(bg, '#b57a3d', 0.52)
-    : mix(mix(bg, palMid, 0.5), dark ? '#000000' : '#42586b', dark ? 0.3 : 0.24);
-  const fore = mix(mix(bg, palGround, 0.45), '#000000', dark ? 0.45 : 0.38);
+    ? mix(bg, '#b57a3d', 0.66)
+    : mix(palMid, bg, dark ? 0.12 : 0.2);
+  const fore = mix(palGround, '#000000', dark ? 0.3 : 0.18);
   const tex = mix(bg, dark ? '#ffffff' : '#000000', 0.28);
   const shift = (seed % 5) * 0.02;
-  const back: VectorPath[] = [gradField(d, bg, dark ? 0.2 : 0.3, dark ? 0.42 : 0.2)];
+  const skyBase = style && !dark && kind !== 'interior' && kind !== 'city'
+    ? mix(style.palette.sky, bg, 0.35) : bg;
+  const back: VectorPath[] = [gradField(d, skyBase, dark ? 0.2 : 0.34, dark ? 0.42 : 0.24)];
   const midP: VectorPath[] = [];
   const front: VectorPath[] = [];
   const ridge = (name: string, y: number, amp: number, color: string, ph: number) => {
@@ -584,6 +595,38 @@ function placeEnvironment(
     d.poly(`${name} rock small`, [[cx + 0.07 * s, baseY], [cx + 0.1 * s, baseY - 0.04 * s],
       [cx + 0.14 * s, baseY]], mix(color, '#ffffff', 0.12)),
   ];
+
+  // Layered foliage cluster: overlapping leaf lobes in three values,
+  // the foreground framing professional illustrations use — corners
+  // only, never over the hero.
+  const foliage = (cx: number, baseY: number, s: number, cDark: string, cLight: string, name: string) => {
+    const out: VectorPath[] = [];
+    const lobes: [number, number, number][] = [
+      [-0.05, 0.03, 0.045], [0, 0.07, 0.055], [0.05, 0.035, 0.045],
+      [-0.025, 0.11, 0.04], [0.03, 0.1, 0.038], [0, 0.145, 0.032],
+    ];
+    lobes.forEach(([dx, dy, r], i) => {
+      out.push(d.ellipse(`${name} leaf lobe ${i}`, cx + dx * s, baseY - dy * s,
+        r * s, r * 0.82 * s, i % 2 ? cLight : cDark));
+    });
+    for (let i = 0; i < 5; i++) {
+      const x = cx + (i - 2) * 0.028 * s;
+      out.push(d.poly(`${name} grass tuft ${i}`,
+        [[x - 0.008 * s, baseY], [x + (i - 2) * 0.006 * s, baseY - (0.07 + (i % 3) * 0.025) * s],
+         [x + 0.008 * s, baseY]], cDark));
+    }
+    return out;
+  };
+  const bushRow = (y: number, cDark: string, cLight: string, name: string, n = 6) => {
+    const out: VectorPath[] = [];
+    for (let i = 0; i < n; i++) {
+      const x = 0.05 + (i / Math.max(1, n - 1)) * 0.9 + (rnd(seed, i * 7) - 0.5) * 0.04;
+      const r = 0.028 + rnd(seed, i * 7 + 1) * 0.02;
+      out.push(d.ellipse(`${name} bush ${i}`, x, y - r * 0.4, r, r * 0.72, i % 2 ? cLight : cDark));
+      out.push(d.ellipse(`${name} bush top ${i}`, x - r * 0.3, y - r * 0.75, r * 0.62, r * 0.5, cLight));
+    }
+    return out;
+  };
 
   if (kind === 'deepwater' || kind === 'water') {
     const deep = kind === 'deepwater'
@@ -615,6 +658,18 @@ function placeEnvironment(
       back.push(...fade([d.ellipse(`Place water mote ${i}`, x, y,
         0.004 + rnd(seed, i) * 0.004, 0.004 + rnd(seed, i) * 0.004,
         mix(bg, '#ffffff', 0.65))], 0.35));
+    }
+    // Coral / plant clusters + (surface water) reflection streaks and
+    // reeds: the medium has inhabitants and texture, not empty blue.
+    midP.push(...foliage(0.14, 0.99, 0.9, mix(mid, '#1d7a6b', 0.55), mix(mid, '#e8836b', 0.45), 'Place coral cluster left'));
+    midP.push(...foliage(0.87, 1.0, 1.05, mix(mid, '#1d7a6b', 0.5), mix(mid, '#d96a8a', 0.4), 'Place coral cluster right'));
+    if (kind === 'water') {
+      for (let i = 0; i < 14; i++) {
+        const x = 0.06 + rnd(seed + 21, i * 2) * 0.85;
+        const y = 0.55 + rnd(seed + 21, i * 2 + 1) * 0.4;
+        const w = 0.03 + rnd(seed, i) * 0.07;
+        midP.push(...fade([d.line(`Place reflection streak ${i}`, [[x, y], [x + w, y]], mix(bg, '#ffffff', 0.7), 0.005)], 0.5));
+      }
     }
     // Foreground kelp/rock silhouettes at the corners only.
     for (const [cx, flip] of [[0.035, 1], [0.965, -1]] as const) {
@@ -655,11 +710,11 @@ function placeEnvironment(
     // in perspective, skirting — objects sit IN a place, not on void.
     const wall = mix(bg, '#ffffff', dark ? 0.1 : 0.16);
     back.push(d.poly('Place room back wall', [[-0.05, -0.05], [1.05, -0.05], [1.05, 0.72], [-0.05, 0.72]], wall));
-    back.push(...fade([d.rect('Place window light', 0.7, 0.08, 0.22, 0.42, 0.012,
+    back.push(...fade([d.rect('Place window light', 0.74, 0.1, 0.17, 0.34, 0.012,
       mix(bg, '#bfe0f2', 0.65))], 0.8));
-    back.push(...fade([d.rect('Place window light frame', 0.7, 0.08, 0.22, 0.42, 0.012,
+    back.push(...fade([d.rect('Place window light frame', 0.74, 0.1, 0.17, 0.34, 0.012,
       'none', mix(bg, '#000000', 0.35), 0.006)], 0.6));
-    back.push(...fade([d.line('Place window light mullion', [[0.81, 0.08], [0.81, 0.5]],
+    back.push(...fade([d.line('Place window light mullion', [[0.825, 0.1], [0.825, 0.44]],
       mix(bg, '#000000', 0.35), 0.005)], 0.6));
     back.push(d.rect('Place wall picture frame', 0.07, 0.14, 0.17, 0.24, 0.01,
       mix(bg, '#6b4a35', 0.55)));
@@ -675,6 +730,15 @@ function placeEnvironment(
     }
     midP.push(...fade([d.line('Place skirting line', [[-0.05, 0.72], [1.05, 0.72]],
       mix(bg, '#000000', 0.4), 0.006)], 0.7));
+    // Shelf with books + a potted plant: a lived-in room, layered.
+    back.push(d.rect('Place shelf board', 0.06, 0.46, 0.2, 0.014, 0.004, mix(bg, '#6b4a35', 0.55)));
+    ['#b5523c', '#2e6b8a', '#e0a93e', '#47894e', '#7d5ca8'].forEach((c, i) => {
+      back.push(d.rect(`Place shelf book ${i}`, 0.075 + i * 0.032, 0.46 - 0.085 - (i % 2) * 0.018, 0.024, 0.085 + (i % 2) * 0.018, 0.003, mix(bg, c, 0.75)));
+    });
+    midP.push(...foliage(0.93, 0.88, 0.85, mix(mid, '#2e7d4f', 0.6), mix(mid, '#58a65c', 0.6), 'Place room plant'));
+    midP.push(d.poly('Place plant pot', [[0.885, 0.88], [0.975, 0.88], [0.955, 0.97], [0.905, 0.97]], mix(bg, '#b5523c', 0.65)));
+    midP.push(d.ellipse('Place rug', 0.5, 0.93, 0.34, 0.045, mix(bg, style?.palette.accent ?? '#b8432f', 0.4)));
+    midP.push(d.ellipse('Place rug inner', 0.5, 0.93, 0.24, 0.03, mix(bg, '#ffffff', 0.35)));
     // Desk/table surface the objects actually sit on.
     midP.push(d.poly('Place desk surface', [[-0.05, 0.86], [1.05, 0.86], [1.05, 0.9], [-0.05, 0.9]],
       mix(bg, '#8a6a4a', 0.5)));
@@ -700,6 +764,13 @@ function placeEnvironment(
     }
     midP.push(d.poly('Place street', [[-0.05, 0.78], [1.05, 0.78], [1.05, 1.05], [-0.05, 1.05]], mid));
     groundTexture(0.82, 8, 'Place street');
+    // Nearer street trees + lamps frame the street in depth.
+    midP.push(...d.roundTree('Place street tree left', 0.07, 0.94, 0.34, mix(mid, '#2e7d4f', 0.55), mix(mid, '#58a65c', 0.55)));
+    midP.push(...d.roundTree('Place street tree right', 0.94, 0.95, 0.38, mix(mid, '#2e7d4f', 0.55), mix(mid, '#6da87d', 0.55)));
+    for (const lx of [0.2, 0.8]) {
+      midP.push(d.line(`Place lamp post ${lx}`, [[lx, 0.95], [lx, 0.62]], mix(bg, '#000000', 0.55), 0.007));
+      midP.push(d.ellipse(`Place lamp globe ${lx}`, lx, 0.6, 0.022, 0.022, mix(bg, '#ffd98a', 0.85)));
+    }
     front.push(d.poly('Place foreground kerb',
       [[-0.05, 0.95], [1.05, 0.92], [1.05, 1.05], [-0.05, 1.05]], fore));
   } else {
@@ -717,6 +788,7 @@ function placeEnvironment(
         0.14 + rnd(seed, 80 + i) * 0.72, 0.08 + rnd(seed, 90 + i) * 0.14,
         0.5 + rnd(seed, 95 + i) * 0.45, farLight)], 0.6 + rnd(seed, i) * 0.3));
     }
+    back.push(...d.birds('Place distant birds', 0.3 + rnd(seed, 66) * 0.4, 0.16, 0.9, mix(far, '#000000', 0.35)));
     if (kind === 'mountain') {
       const peaks: [number, number][] = [[-0.05, 0.78], [0.1, 0.44], [0.2, 0.6], [0.34, 0.34],
         [0.47, 0.58], [0.62, 0.4], [0.76, 0.62], [0.9, 0.46], [1.05, 0.7], [1.05, 1.05], [-0.05, 1.05]];
@@ -747,6 +819,23 @@ function placeEnvironment(
       }
     }
     midP.push(ridge('Place midground ground', 0.82, 0.028, mid, seed + 3));
+    // Midground tree clusters at both sides + a bush row on the
+    // horizon: layered depth like the reference landscapes, hero
+    // centre stays clear.
+    if (kind !== 'desert') {
+      const treeDark = mix(mid, '#24563a', 0.55), treeLight = mix(mid, '#4d9161', 0.55);
+      midP.push(...d.pine('Place mid pine left', 0.06, 0.92, 0.42, treeDark, treeLight));
+      midP.push(...d.roundTree('Place mid tree left', 0.16, 0.9, 0.3, treeDark, treeLight));
+      midP.push(...d.pine('Place mid pine right', 0.95, 0.93, 0.46, treeDark, treeLight));
+      midP.push(...d.roundTree('Place mid tree right', 0.85, 0.9, 0.32, treeDark, treeLight));
+      midP.push(...bushRow(0.86, treeDark, treeLight, 'Place horizon'));
+      for (let i = 0; i < Math.round(6 + density * 10); i++) {
+        const x = 0.05 + rnd(seed + 31, i * 2) * 0.9;
+        const y = 0.87 + rnd(seed + 31, i * 2 + 1) * 0.1;
+        midP.push(d.ellipse(`Place meadow flower ${i}`, x, y, 0.008, 0.008,
+          mix(bg, ['#e8834f', '#ef8fb0', '#f6c453', '#ffffff'][i % 4], 0.8)));
+      }
+    }
     groundTexture(0.85, Math.round(6 + density * 10), 'Place ground');
     if (kind === 'field' || kind === 'forest' || kind === 'generic') {
       // Furrow / path strokes converging: ground has direction.
@@ -763,8 +852,10 @@ function placeEnvironment(
     }
     // Foreground framing: dark ground lip + corner plants/rocks.
     front.push(ridge('Place foreground ground lip', 0.96, 0.018, fore, seed + 8));
-    if (kind === 'forest' || kind === 'field' || kind === 'generic') {
+    if (kind === 'forest' || kind === 'field' || kind === 'generic' || kind === 'mountain') {
       front.push(...d.grass('Place foreground grass', 1.02, fore, seed + 4));
+      front.push(...foliage(0.03, 1.04, 1.25, fore, mix(fore, '#4d9161', 0.45), 'Place foreground foliage left'));
+      front.push(...foliage(0.98, 1.05, 1.4, fore, mix(fore, '#4d9161', 0.4), 'Place foreground foliage right'));
     } else {
       front.push(...rockCluster(0.03, 1.06, 1.5, fore, 'Place foreground left'));
       front.push(...rockCluster(0.98, 1.07, 1.7, fore, 'Place foreground right'));
@@ -866,10 +957,28 @@ function relationArt(
 export function cleanComposition(
   comp: Composition, caption: string, landscape: boolean, sceneIndex = 0,
   backgroundMode?: 'clean' | 'place', directionText = '',
-  proposition?: Proposition, style?: SceneStyle,
+  proposition?: Proposition, styleIn?: SceneStyle, scriptText = '',
+  model?: ModelSceneInput,
 ): Composition {
   const d = new D(landscape);
-  const bg = comp.background;
+  const plan = model?.plan;
+  // Plan colours drive the scene: background field + style palette
+  // (sky/far/mid/ground/accent) come from Qwen's design for THIS
+  // script, blended with the script style so place shading survives.
+  const bg = plan?.backgroundColour ?? comp.background;
+  const style: SceneStyle | undefined = styleIn && (plan || model?.palette?.length)
+    ? { ...styleIn, palette: {
+        ...styleIn.palette,
+        sky: plan?.backgroundColour ?? model!.palette![0],
+        far: plan?.layers.find(l => l.role === 'background')?.colour
+          ?? model?.palette?.[1] ?? styleIn.palette.far,
+        mid: plan?.layers.find(l => l.role === 'midground')?.colour
+          ?? model?.palette?.[1] ?? styleIn.palette.mid,
+        ground: plan?.layers.find(l => l.role === 'foreground')?.colour
+          ?? styleIn.palette.ground,
+        accent: plan?.heroColour ?? model?.palette?.[2] ?? styleIn.palette.accent,
+      } }
+    : styleIn;
   const frame: BBox = landscape
     ? { x0: 0, y0: 219, x1: 1000, y1: 781 }
     : { x0: 219, y0: 0, x1: 781, y1: 1000 };
@@ -1048,10 +1157,23 @@ export function cleanComposition(
         || objectNamed(s.name, caption, directionText)).slice(0, 1);
   const supportPaths: VectorPath[] = supportKept
     .flatMap(s => capPaths(enrich(separate(capPaths(s.paths, 26), bg), bg, 0.5, style), 32));
-  const supportFinal = rel ? fade(supportPaths, 0.75) : supportPaths;
+  const avoidWords = (model?.avoid ?? '').toLowerCase().split(/[^a-z]+/)
+    .filter(w => w.length > 3 && !/^(with|from|that|this|scene|draw|avoid|never|objects?)$/.test(w));
+  const supportAvoided = avoidWords.length
+    ? supportPaths.filter(p => !avoidWords.some(w => p.name.toLowerCase().includes(w)))
+    : supportPaths;
+  const supportFinal = rel ? fade(supportAvoided, 0.75) : supportAvoided;
   const placeText = `${caption} ${directionText} ${heroLayer.name} `
     + `${captionHeroKey ?? ''} ${captionSecondaryKey ?? ''}`;
   let placeKind = inferPlaceKind(placeText, bg);
+  // A depth/fragment caption inside a sea script is still underwater:
+  // whole-script world beats a land guess from one caption (trees
+  // were growing on the seabed at 30 meters).
+  const scriptKind = scriptText ? inferPlaceKind(scriptText, bg) : 'generic';
+  if ((scriptKind === 'deepwater' || scriptKind === 'space')
+    && !/\b(village|field|forest|school|home|house|market|city|street)\b/i.test(caption)) {
+    placeKind = scriptKind;
+  }
   if (captionHeroKey && captionSecondaryKey) {
     const keys = [captionHeroKey, captionSecondaryKey];
     placeKind = keys.some(k => ['smartphone', 'computer', 'box', 'money-coins'].includes(k))
@@ -1139,24 +1261,40 @@ export function cleanComposition(
     }
     if (secondaryPaths) secondaryPaths = placeInBox(secondaryPaths, frame, boxes.sec);
   } else {
-    // Hero dominance without detaching it from its place: grow a too-
-    // small hero about its base centre; never shrink the scene to it.
+    // Hero dominance + grounding: scale the hero to a readable
+    // fraction of frame height and set its base on the place ground
+    // (0.94) — never floating small in the sky, never oversized.
     const hb = bboxOf(heroPaths);
     const fw = frame.x1 - frame.x0, fh = frame.y1 - frame.y0;
-    if (hb && (hb.y1 - frame.y0) / fh < 0.76
-      && !/space|deepwater|water/.test(placeKind)) {
-      // A hero floating in the sky (mountain triangles over the
-      // place range) is grounded onto the place ground.
-      const dy = (0.9 - (hb.y1 - frame.y0) / fh) * fh;
-      heroPaths = transform(heroPaths, 1, 0, dy, (hb.x0 + hb.x1) / 2, hb.y1);
-    }
-    if (hb && (hb.x1 - hb.x0) < fw * 0.34 && (hb.y1 - hb.y0) < fh * 0.42) {
-      const s = Math.min(1.45, Math.max(fw * 0.36 / Math.max(1, hb.x1 - hb.x0),
-        fh * 0.44 / Math.max(1, hb.y1 - hb.y0)));
-      heroPaths = transform(heroPaths, s, 0, 0, (hb.x0 + hb.x1) / 2, hb.y1);
+    if (hb && !/space|deepwater/.test(placeKind)) {
+      const planHero = plan?.layers.find(l => l.role === 'hero');
+      const targetH = fh * (planHero?.size === 'large' ? 0.72
+        : planHero?.size === 'small' ? 0.44 : 0.6);
+      const curH = Math.max(1, hb.y1 - hb.y0);
+      const curW = Math.max(1, hb.x1 - hb.x0);
+      let scale = Math.min(targetH / curH, (fw * 0.74) / curW);
+      // Narrow heroes (a standing person) must still read: enforce a
+      // minimum width unless that would overflow the frame height.
+      if (curW * scale < fw * 0.2) {
+        scale = Math.min((fw * 0.2) / curW, (fh * 0.8) / curH);
+      }
+      scale = Math.min(2.2, Math.max(0.82, scale));
+      const cx = (hb.x0 + hb.x1) / 2;
+      const groundY = frame.y0 + fh * 0.94;
+      const dy = groundY - (hb.y1 + (hb.y1 - hb.y1) * scale) - (hb.y1 - hb.y1);
+      // transform scales about (cx, hb.y1): base stays, then shift to ground
+      const planDx = planHero?.position === 'left' ? -fw * 0.16
+        : planHero?.position === 'right' ? fw * 0.16 : 0;
+      heroPaths = transform(heroPaths, scale, planDx, groundY - hb.y1, cx, hb.y1);
+      void dy;
     }
   }
 
+  if (plan) {
+    heroPaths = recolourToPlan(heroPaths, plan.heroColour);
+    const secColour = plan.layers.find(l => l.role === 'secondary')?.colour;
+    if (secondaryPaths && secColour) secondaryPaths = recolourToPlan(secondaryPaths, secColour);
+  }
   heroPaths = enrich(heroPaths, bg, 1, style);
   if (secondaryPaths) secondaryPaths = enrich(secondaryPaths, bg, 0.65, style);
   const heroBox = bboxOf(heroPaths);
@@ -1211,6 +1349,38 @@ export function cleanComposition(
     out.push(L(relationLayer?.name
       ?? `Relation ${rel?.kind ?? intention?.name.replace(/^Intention\s+/i, '') ?? 'visual'}`,
       relationPaths, 'pop', 0.34));
+  }
+  // Plan movement + MotionForge decision: each planned layer moves
+  // the way Qwen designed it (still = no loop, even for living
+  // subjects the model chose to hold). Motion how/speed sets the
+  // hero entrance.
+  if (plan || model?.motion) {
+    const loopFor = (m?: string) => m === 'sway' ? 'sway' as const
+      : m === 'bob' ? 'bob' as const
+      : m === 'pulse' ? 'pulse' as const
+      : m === 'spin' ? 'spin-slow' as const
+      : m === 'shimmer' ? 'shimmer' as const
+      : m === 'drift' ? 'float' as const : undefined;
+    for (const layer of out) {
+      const role = /place background/i.test(layer.name) ? 'background'
+        : /midground/i.test(layer.name) ? 'midground'
+        : /foreground/i.test(layer.name) ? 'foreground'
+        : /relation/i.test(layer.name) ? 'secondary' : 'hero';
+      const planned = plan?.layers.find(l => l.role === role);
+      if (planned) {
+        const loop = loopFor(planned.movement);
+        if (loop) layer.loop = loop; else delete layer.loop;
+      }
+      if (role === 'hero' && model?.motion) {
+        layer.animation = model.motion.how === 'rise' ? 'slide-up'
+          : model.motion.how === 'sink' ? 'slide-down'
+          : model.motion.how === 'push-in' ? 'zoom-in'
+          : model.motion.how === 'fade' ? 'fade'
+          : model.motion.how === 'still' ? 'none' : layer.animation;
+        layer.delay = model.motion.speed === 'fast' ? 0.08
+          : model.motion.speed === 'slow' ? 0.4 : layer.delay;
+      }
+    }
   }
   return { background: bg, texts: comp.texts, layers: out.filter(l => l.paths.length > 0) };
 }

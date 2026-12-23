@@ -235,3 +235,34 @@ test('owner 2026-12-23: secondary only when named; caption objects drawn, no dia
     assert.equal(matchGeneral(caption).hero, key, caption);
   }
 });
+
+test('Qwen plan hero is drawn, setting words do not outvote it', () => {
+  // Proof regression 2026-12-23: plan hero "orange diver with torch"
+  // in a coral-reef setting drew a pufferfish (fish rule tied diver
+  // on score and won by order). The planned hero must be the diver,
+  // recoloured to the plan hero colour on the plan background.
+  const direction = {
+    subject: 'orange diver with torch', action: 'descends',
+    secondary: 'coral reef', relation: 'toward',
+    setting: 'deep blue water over a coral reef',
+    style: 'rich flat vector illustration', emotion: 'wonder',
+    intention: 'statement',
+    plan: {
+      backgroundColour: '#06283d', heroColour: '#ff7a1a',
+      composition: 'Diver left swimming right, reef below',
+      layers: [
+        { name: 'deep blue water', role: 'background' as const, colour: '#06283d', size: 'large' as const, position: 'centre' as const, movement: 'shimmer' as const },
+        { name: 'orange diver with torch', role: 'hero' as const, colour: '#ff7a1a', size: 'large' as const, position: 'left' as const, movement: 'bob' as const },
+        { name: 'coral reef', role: 'secondary' as const, colour: '#e8836b', size: 'medium' as const, position: 'bottom' as const, movement: 'still' as const },
+      ],
+    },
+  };
+  const r = sentenceIllustrationElements(
+    'The diver descends toward the coral reef with a torch.', 1, 'd', 0, '16:9',
+    { captions: ['A boat crosses the bay.', 'The diver descends toward the coral reef with a torch.'],
+      index: 1, direction });
+  assert.equal(r.family, 'diver');
+  assert.equal(r.background, '#06283d');
+  assert.match(allNames(r.elements), /Diver body/);
+  assert.match(allNames(r.elements), /Diver air tank/);
+});

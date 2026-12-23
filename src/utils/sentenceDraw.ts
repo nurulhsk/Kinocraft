@@ -138,42 +138,77 @@ export class D {
     });
   }
   pine(name: string, cx: number, baseY: number, h: number, dark: string, light: string): VectorPath[] {
-    const w = (h * 0.34 * this.H) / this.W;
+    const w = (h * 0.36 * this.H) / this.W;
+    const tier = (label: string, topY: number, botY: number, half: number, fill: string) => {
+      const pts: Pt[] = [[cx, topY]];
+      const steps = 5;
+      for (let i = 1; i <= steps; i++) {
+        const t = i / steps;
+        pts.push([cx + half * t, topY + (botY - topY) * t]);
+        if (i < steps) pts.push([cx + half * (t - 0.09), topY + (botY - topY) * (t + 0.1)]);
+      }
+      pts.push([cx + half * 0.55, botY - h * 0.015], [cx, botY - h * 0.045], [cx - half * 0.55, botY - h * 0.015]);
+      for (let i = steps; i >= 1; i--) {
+        const t = i / steps;
+        pts.push([cx - half * t, topY + (botY - topY) * t]);
+        if (i > 1) pts.push([cx - half * (t - 0.09), topY + (botY - topY) * (t - 0.02)]);
+      }
+      return this.poly(label, pts, fill);
+    };
     return [
-      this.rect(`${name} trunk`, cx - w * 0.1, baseY - h * 0.16, w * 0.2, h * 0.16, 0.004, '#6b4a35'),
-      this.poly(`${name} tier low`, [[cx - w, baseY - h * 0.12], [cx, baseY - h * 0.62], [cx + w, baseY - h * 0.12]], dark),
-      this.poly(`${name} tier mid`, [[cx - w * 0.78, baseY - h * 0.42], [cx, baseY - h * 0.86], [cx + w * 0.78, baseY - h * 0.42]], dark),
-      this.poly(`${name} tier top`, [[cx - w * 0.52, baseY - h * 0.68], [cx, baseY - h], [cx + w * 0.52, baseY - h * 0.68]], light),
+      this.poly(`${name} trunk`, [[cx - w * 0.09, baseY], [cx - w * 0.045, baseY - h * 0.2], [cx + w * 0.045, baseY - h * 0.2], [cx + w * 0.11, baseY]], '#5d4030'),
+      tier(`${name} tier low`, baseY - h * 0.58, baseY - h * 0.1, w, dark),
+      tier(`${name} tier mid shade`, baseY - h * 0.8, baseY - h * 0.36, w * 0.8, dark),
+      tier(`${name} tier top`, baseY - h, baseY - h * 0.6, w * 0.56, light),
+      this.poly(`${name} tier light facet`, [[cx, baseY - h], [cx + w * 0.56, baseY - h * 0.6], [cx + w * 0.18, baseY - h * 0.62], [cx, baseY - h * 0.78]], light),
     ];
   }
   roundTree(name: string, cx: number, baseY: number, h: number, dark: string, light: string): VectorPath[] {
     const w = (h * this.H) / this.W;
+    const lobe = (label: string, dx: number, dy: number, r: number, fill: string) =>
+      this.ellipse(label, cx + w * dx, baseY - h * dy, h * r * (this.H / this.S), h * r * 0.92 * (this.H / this.S), fill);
     return [
-      this.poly(`${name} trunk`, [[cx - w * 0.05, baseY], [cx - w * 0.02, baseY - h * 0.52], [cx + w * 0.03, baseY - h * 0.52], [cx + w * 0.07, baseY]], '#6b4a35'),
-      this.ellipse(`${name} canopy shade`, cx + w * 0.06, baseY - h * 0.72, h * 0.34 * (this.H / this.S), h * 0.3 * (this.H / this.S), dark),
-      this.ellipse(`${name} canopy`, cx - w * 0.05, baseY - h * 0.8, h * 0.32 * (this.H / this.S), h * 0.29 * (this.H / this.S), light),
-      this.ellipse(`${name} canopy light`, cx - w * 0.16, baseY - h * 0.9, h * 0.17 * (this.H / this.S), h * 0.14 * (this.H / this.S), light),
+      this.poly(`${name} trunk`, [[cx - w * 0.055, baseY], [cx - w * 0.02, baseY - h * 0.5], [cx + w * 0.03, baseY - h * 0.5], [cx + w * 0.075, baseY]], '#6b4a35'),
+      this.line(`${name} branch left`, [[cx, baseY - h * 0.46], [cx - w * 0.2, baseY - h * 0.66]], '#6b4a35', 0.012),
+      this.line(`${name} branch right`, [[cx + w * 0.02, baseY - h * 0.48], [cx + w * 0.22, baseY - h * 0.7]], '#6b4a35', 0.012),
+      lobe(`${name} canopy shade`, 0.1, 0.68, 0.3, dark),
+      lobe(`${name} canopy left`, -0.22, 0.72, 0.24, dark),
+      lobe(`${name} canopy right`, 0.24, 0.78, 0.23, light),
+      lobe(`${name} canopy`, -0.04, 0.82, 0.31, light),
+      lobe(`${name} canopy top`, 0.08, 0.94, 0.2, light),
+      lobe(`${name} canopy light`, -0.16, 0.92, 0.15, light),
+      lobe(`${name} canopy deep`, 0.16, 0.66, 0.16, dark),
     ];
   }
   /** Standing person; h as fraction of frame height. */
   person(name: string, cx: number, baseY: number, h: number, skin: string, clothes: string, dark: string): VectorPath[] {
     const w = (h * this.H) / this.W;
-    const headR = h * 0.11 * (this.H / this.S);
+    const headR = h * 0.105 * (this.H / this.S);
+    const limb = (label: string, pts: Pt[], fill: string) => this.blob(label, pts, fill);
     return [
+      limb(`${name} leg left`, [[cx - w * 0.13, baseY - h * 0.02], [cx - w * 0.15, baseY - h * 0.34], [cx - w * 0.03, baseY - h * 0.36], [cx - w * 0.01, baseY - h * 0.02]], dark),
+      limb(`${name} leg right`, [[cx + w * 0.02, baseY - h * 0.02], [cx + w * 0.05, baseY - h * 0.36], [cx + w * 0.16, baseY - h * 0.34], [cx + w * 0.15, baseY - h * 0.02]], dark),
+      this.ellipse(`${name} shoe left`, cx - w * 0.09, baseY - h * 0.012, h * 0.055 * (this.H / this.S), h * 0.02 * (this.H / this.S), '#2e2a26'),
+      this.ellipse(`${name} shoe right`, cx + w * 0.1, baseY - h * 0.012, h * 0.055 * (this.H / this.S), h * 0.02 * (this.H / this.S), '#2e2a26'),
+      limb(`${name} arm left`, [[cx - w * 0.2, baseY - h * 0.42], [cx - w * 0.24, baseY - h * 0.68], [cx - w * 0.12, baseY - h * 0.72], [cx - w * 0.08, baseY - h * 0.46]], clothes),
+      limb(`${name} arm right`, [[cx + w * 0.09, baseY - h * 0.46], [cx + w * 0.13, baseY - h * 0.72], [cx + w * 0.25, baseY - h * 0.68], [cx + w * 0.21, baseY - h * 0.42]], clothes),
+      this.ellipse(`${name} hand left`, cx - w * 0.18, baseY - h * 0.4, h * 0.035 * (this.H / this.S), h * 0.04 * (this.H / this.S), skin),
+      this.ellipse(`${name} hand right`, cx + w * 0.19, baseY - h * 0.4, h * 0.035 * (this.H / this.S), h * 0.04 * (this.H / this.S), skin),
+      this.blob(`${name} body`, [
+        [cx - w * 0.16, baseY - h * 0.3], [cx - w * 0.15, baseY - h * 0.58], [cx - w * 0.1, baseY - h * 0.76],
+        [cx + w * 0.1, baseY - h * 0.76], [cx + w * 0.15, baseY - h * 0.58], [cx + w * 0.16, baseY - h * 0.3],
+      ], clothes),
+      this.blob(`${name} body shade`, [
+        [cx + w * 0.02, baseY - h * 0.3], [cx + w * 0.03, baseY - h * 0.76], [cx + w * 0.1, baseY - h * 0.76],
+        [cx + w * 0.15, baseY - h * 0.58], [cx + w * 0.16, baseY - h * 0.3],
+      ], dark),
+      this.rect(`${name} neck`, cx - w * 0.035, baseY - h * 0.82, w * 0.07, h * 0.08, 0.01, skin),
       this.ellipse(`${name} head`, cx, baseY - h + h * 0.11, headR, headR * 1.08, skin),
       this.blob(`${name} hair`, [
         [cx - w * 0.11, baseY - h + h * 0.1], [cx - w * 0.1, baseY - h - h * 0.01],
         [cx, baseY - h - h * 0.04], [cx + w * 0.1, baseY - h - h * 0.01],
         [cx + w * 0.11, baseY - h + h * 0.1], [cx + w * 0.045, baseY - h + h * 0.04],
         [cx - w * 0.045, baseY - h + h * 0.04],
-      ], dark),
-      this.blob(`${name} body`, [
-        [cx - w * 0.16, baseY], [cx - w * 0.15, baseY - h * 0.52], [cx - w * 0.1, baseY - h * 0.74],
-        [cx + w * 0.1, baseY - h * 0.74], [cx + w * 0.15, baseY - h * 0.52], [cx + w * 0.16, baseY],
-      ], clothes),
-      this.blob(`${name} body shade`, [
-        [cx + w * 0.02, baseY], [cx + w * 0.03, baseY - h * 0.74], [cx + w * 0.1, baseY - h * 0.74],
-        [cx + w * 0.15, baseY - h * 0.52], [cx + w * 0.16, baseY],
       ], dark),
     ];
   }

@@ -89,6 +89,7 @@ const R: Rule[] = [
   ['village-home', 'meadow', /\b(pond|ponds|ghat|tubewell\w*|bathing steps)\b/i, 5],
   ['ship-boat', 'ocean', /\b(ship|ships|boat|boats|sail|sailing|voyage|port|harbour|harbor|fisherman|fishermen|fishing)\b/i, 3],
   ['fish', 'ocean', /\b(fish|fishes|underwater|coral|reef|marine|whale|shark|dolphin)\b/i, 4],
+  ['diver', 'ocean', /\b(diver|divers|scuba|snorkel\w*)\b/i, 6],
   ['elephant', 'meadow', /\b(elephant|elephants|wildlife|wild animal|jungle|safari|tiger|lion|leopard|rhino)\b/i, 3],
   ['goat', 'field', /\b(goat|goats)\b/i, 5],
   ['camel', 'field', /\b(camel|camels|caravan|dunes?|oasis)\b/i, 8],
@@ -280,7 +281,15 @@ function planOne(caption: string, sceneIndex: number, ctx: IntentionContext, use
   // make->worker) must never override directed subject.
   const dir = ctx.direction;
   if (dir?.subject) {
-    const dm = matchGeneral(`${dir.subject} ${dir.setting}`);
+    // Qwen's planned hero layer is the subject (2026-12-23 proof:
+    // "orange diver with torch" + setting "...coral reef" tied
+    // diver/fish on score and the earlier fish rule won, so the
+    // plan recoloured a pufferfish instead of drawing the diver).
+    // Match the plan hero name alone first; setting words must not
+    // outvote the hero Qwen designed.
+    const planHero = dir.plan?.layers.find(l => l.role === 'hero')?.name ?? '';
+    const pm = planHero ? matchGeneral(planHero) : null;
+    const dm = pm?.hero ? pm : matchGeneral(`${dir.subject} ${dir.setting}`);
     if (dm.hero) m = { ...dm, people: m.people };
     else m = { family: 'composed', hero: null, setting: dm.setting, score: 99, people: m.people };
   } else if (!m.hero && (hint || intention.contextText)) {

@@ -26,7 +26,7 @@ function coords(s: HeroDetailShape): [number, number][] {
 }
 
 test('every hero family in sets A/B/C has a curated detail recipe', () => {
-  assert.equal(ALL.length, 54);
+  assert.equal(ALL.length, 55);
   assert.deepEqual([...HERO_DETAIL_FAMILIES].sort(), [...ALL].sort());
 });
 

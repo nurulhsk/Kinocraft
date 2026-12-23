@@ -1025,6 +1025,16 @@ Object.assign(RECIPES, {
     ];
   },
 
+  diver: (p) => [
+    line('Suit seam', 'seam', 1, arc(0.05, 0.52, 0.3, 0.14, 200, 330, 6), '#c2540f', 0.012),
+    line('Tank highlight', 'highlight', 1, [[-0.1, 0.7], [0.18, 0.72]], '#ffffff', 0.014),
+    dot('Mask glint', 1, 0.6, 0.61, 0.014, '#ffffff', 'highlight'),
+    line('Fin ray', 'texture', 2, [[-0.68, 0.56], [-0.92, 0.72]], '#0f2c3d', 0.012),
+    line('Fin ray low', 'texture', 2, [[-0.66, 0.3], [-0.9, 0.22]], '#0f2c3d', 0.012),
+    ...seaweedProps(),
+    ...rivets('Bubble dot', 2, [[0.7, 0.84], [0.6, 0.94]], 0.02, '#dff2f7'),
+  ],
+
   elephant: (p, v) => [
     line('Ear seam', 'seam', 1, arc(-0.22, 0.66, 0.13, 0.18, 200, 340, 6), '#5d6c7a', 0.012),
     ...[[-0.1, 0.78], [0.14, 0.72], [0.34, 0.8]].map(([x, y], i) =>

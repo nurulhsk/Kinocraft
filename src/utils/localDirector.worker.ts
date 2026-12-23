@@ -37,7 +37,7 @@ self.onmessage = async ({ data }: MessageEvent<{ captions: string[]; cached?: bo
     // prompt for story continuity) so JSON stays reliable on low-end.
     const started = Date.now();
     const rows: unknown[] = [];
-    const BATCH = 8;
+    const BATCH = 6;
     for (let from = 0; from < captions.length; from += BATCH) {
       const to = Math.min(captions.length, from + BATCH);
       self.postMessage({ progress: `${LOCAL_MODEL_NAME} directing scenes ${from + 1}-${to} of ${captions.length} (all engines)…`, percent: 100 });
@@ -48,8 +48,9 @@ self.onmessage = async ({ data }: MessageEvent<{ captions: string[]; cached?: bo
           { role: 'user', content: user },
         ],
         {
-          // Per-engine decisions: ~170 tokens per scene, capped.
-          max_new_tokens: Math.min(1800, 140 + (to - from) * 180),
+          // Proposition + per-engine decisions + detailed scene plan
+          // (layers/colours/composition/movement): ~340 tokens/scene.
+          max_new_tokens: Math.min(2400, 140 + (to - from) * 340),
           do_sample: false,
           temperature: 0,
           repetition_penalty: 1.05,
