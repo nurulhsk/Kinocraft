@@ -191,7 +191,8 @@ export function directPulseLayers(scenes:readonly Scene[], catalog:readonly Libr
   const retained=structuredClone(scene);
   previous=new Set();previousAssets=[];previousScene=retained;start+=d;return retained;
  }
- if(!assets.length){const abstract=fallback('pattern-visual')??fallback('graphic-shape');if(abstract)remember(abstract,0);}
+ // No match = no vault layer. An unrelated pattern insert is the
+ // unmatched-material failure; illustration/type carries the scene.
  const usedEntrances:CanvasElement['animation'][]=[];
  const figure=routed?undefined:text.match(/[\p{Nd}]+(?:[.,][\p{Nd}]+)*(?:\s*(?:%|percent\b|million\b|billion\b|crore\b|lakh\b|শতাংশ|কোটি|লক্ষ|प्रतिशत|करोड़|लाख))/iu)?.[0];
  const statistic=!!figure&&d>=1.5;

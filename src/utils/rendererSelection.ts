@@ -20,12 +20,12 @@ export type RendererKind = 'vector' | 'three3d' | 'd3-data' | 'typographic';
 
 export interface RendererChoice { kind: RendererKind; reason: string; source: 'qwen' | 'rules' }
 
-const DATA_STRONG = /\b(chart|graph|benchmark|percent|percentage|statistics|data|growth|grew|rose|fell|increased|decreased|compared|comparison|versus|vs\.?|revenue|sales|profit|market share|price|prices|costs?|taka|dollars?|rupees?)\b/i;
+const DATA_STRONG = /\b(chart|graph|benchmark|percent|percentage|statistics|data|growth|grew|rose|fell|increased|decreased|compared|comparison|versus|vs\.?|revenue|sales|profit|market share|price|prices|costs?|taka|dollars?|rupees?)\b|বিক্রি|বেড়েছে|কমেছে|বৃদ্ধি|बिक्री|बढ़ा|बढ़ी|घटा|वृद्धि/iu;
 // Geometric/planetary subjects a real 3D object states better than a
 // flat drawing (owner 2026-12-23: Three.js/D3 assets must actually
 // be used visibly, not only exist in code). Ordinary story subjects
 // (rocket launch, village, fish) stay illustration.
-const THREE_STRONG = /\b(3d|three-dimensional|rotate|rotates|rotating|rotation|spins|spinning|orbit\w*|satellite|globe|planet|mars|moon|earth from space|asteroid|comet|crystal|gem|diamond|atom|molecule|volcano|pyramid|tunnel|fly ?through|inside the (cave|tunnel|machine|engine))\b/i;
+const THREE_STRONG = /\b(3d|three-dimensional|rotate|rotates|rotating|rotation|spins|spinning|orbit\w*|satellite|globe|planet|mars|earth from space|asteroid|comet|atom|molecule|pyramid|fly ?through|inside the (cave|tunnel|machine|engine))\b/i;
 
 export function chooseRenderer(
   caption: string,
@@ -53,10 +53,11 @@ export function chooseRenderer(
   if (rows.length >= 2 && DATA_STRONG.test(caption)) scores['d3-data'] += 5;
   if (/\b(chart|graph|benchmark|statistics)\b/i.test(caption) && rows.length >= 1) scores['d3-data'] += 5;
   if (THREE_STRONG.test(caption)) scores.three3d += 4;
-  if (/\b(launch|introducing|announcing|new|price|pricing|offer|sale|discount|headline|title)\b/i.test(caption)
+  if (/\b(launch|introducing|announcing|pricing|offer|sale|discount|headline|title)\b/i.test(caption)
       || direction?.engines?.template?.layout === 'typographic') scores.typographic += 3;
   // Illustration need: a concrete drawable subject/place/action.
-  if (/\b(walk|walks|run|runs|swim|swims|sink|sinks|fly|flies|eat|eats|cook|cooks|play|plays|sit|sits|stand|stands|fall|falls|rise|rises|grow|grows|rain|river|ocean|sea|village|field|forest|mountain|fish|bird|goat|farmer|child|children|mother|family|boat|ship|diver|whale|tree|house|home|market|school|water|turtle|drift|drifts|animal|elephant|lion|tiger|snake|frog|monkey|horse|cow|dog|cat|duck|hen)\b/i.test(caption)) scores.vector += 3;
+  const concrete = new Set((caption.toLowerCase().match(/\b(walk|walks|run|runs|swim|swims|sink|sinks|fly|flies|eat|eats|cook|cooks|play|plays|sit|sits|stand|stands|fall|falls|rise|rises|grow|grows|rain|river|ocean|sea|village|field|forest|mountain|fish|bird|goat|farmer|child|children|mother|family|boat|ship|diver|whale|tree|house|home|market|school|water|turtle|drift|drifts|animal|elephant|lion|tiger|snake|frog|monkey|horse|cow|dog|cat|duck|hen|moon|stones?|ring|turbine)\b/g) ?? []));
+  scores.vector += Math.min(6, concrete.size * 2);
   if (direction?.subject) scores.vector += 1;
   const order: RendererKind[] = ['d3-data', 'three3d', 'typographic', 'vector'];
   const best = order.reduce((a, b) => (scores[b] > scores[a] ? b : a), order[0]);

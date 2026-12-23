@@ -266,7 +266,8 @@ function applyType(
   if (targets.length) return; // text exists but already carries manual typeMotion
   // A full illustration already carries this segment: the caption has
   // its own stream, so no raw-caption headline floats over artwork.
-  if (scene.elements.some(el => !el.hidden && el.fullBleed)) return;
+  const abstractQuestion = /\b(meaning|happiness|freedom|truth|beauty|love|hope|fear|why|what is|what does)\b/i.test(scene.caption);
+  if (!abstractQuestion && scene.elements.some(el => !el.hidden && el.fullBleed)) return;
   // Typography carries this segment and the scene has no text layer yet:
   // create the headline from the literal caption (never invented copy).
   const headline: CanvasElement = {
@@ -1084,7 +1085,7 @@ export function applyPulseEngineDecisions(
             })
             : rows.length >= 1
               ? buildVaultGraphic('bar', depthMatch ? `${depthMatch[1]} m` : '', rows,
-                { background: sceneBg, ink, accent, aspectRatio: '9:16' })
+                { background: sceneBg, ink, accent, aspectRatio })
               : null;
           if (svg) {
             // Renderer joins the scene, it does not replace the
@@ -1093,7 +1094,7 @@ export function applyPulseEngineDecisions(
             // generated illustration present it sits as an inset
             // panel; alone it takes the frame.
             const hasIllustration = scene.elements.some(e => !e.hidden && generatedFullBleed(e));
-            const inset = hasIllustration || !!options.generatedInput;
+            const inset = hasIllustration; // no illustration drawn = renderer takes frame, never lone tiny inset
             scene.elements.push({
               id: uniqueId(scene, `${scene.id}-pulse-renderer-${segmentIndex}`),
               type: 'image', label: renderer.kind === 'three3d' ? 'Three.js 3D / depth scene' : 'D3 data / narrated figures',

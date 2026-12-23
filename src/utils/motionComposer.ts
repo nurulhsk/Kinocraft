@@ -40,7 +40,11 @@ export function sampleTrack(keys:MotionKey[]|undefined,p:number,fallback:number)
  for(let i=1;i<keys.length;i++){const a=keys[i-1],b=keys[i];if(p===b.at)return b.value;if(p<b.at){const t=easingProgress(a.easing,(p-a.at)/(b.at-a.at),a.curve);return interpolate(t,[0,1],[a.value,b.value],{extrapolateLeft:'extend',extrapolateRight:'extend'});}}
  return keys[keys.length-1].value;
 }
-export function motionPose(el:CanvasElement,time:number,duration:number){const tracks=normalizeTracks(el.motionTracks);const p=duration>0?clamp(time/duration,0,1):0;
+const normalizedCache=new WeakMap<object,MotionTracks>();
+export function motionPose(el:CanvasElement,time:number,duration:number){
+ const raw=el.motionTracks as object|undefined;
+ let tracks=raw?normalizedCache.get(raw):undefined;
+ if(!tracks){tracks=normalizeTracks(el.motionTracks);if(raw)normalizedCache.set(raw,tracks);}const p=duration>0?clamp(time/duration,0,1):0;
  const offset=physicsOffset(el.physicsMotion,time);
  return {x:sampleTrack(tracks.x,p,el.x)+offset.x,y:sampleTrack(tracks.y,p,el.y)+offset.y,rotation:sampleTrack(tracks.rotation,p,el.rotation??0)+offset.rotation,opacity:clamp(sampleTrack(tracks.opacity,p,el.opacity??1),0,1),scale:clamp(sampleTrack(tracks.scale,p,1),.01,8)};
 }
