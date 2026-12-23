@@ -1,3 +1,5 @@
+import {hasPulseAudioMix} from './pulseAudioRuntime';
+import {createPulseVoiceGraph} from './pulseVoiceGraph';
 import {inspectProjectAudio,inspectPulseAudio} from './pulseAudioValidation';
 import { masterGains, masterMusic } from './audioMaster';
 import type { VideoProject } from '../types/studio';
@@ -52,7 +54,7 @@ export async function streamOfflineAudio(project: VideoProject, duration: number
     const begin=Math.max(0,offset-WARMUP), end=offset+count, from=begin/RATE, to=end/RATE;
     const ctx=new OfflineAudioContext(2,end-begin,RATE);
     const mix=ctx.createDynamicsCompressor(); mix.threshold.value=-3;mix.knee.value=5;mix.ratio.value=12;mix.connect(ctx.destination);
-    if(voice && from<voice.duration){const source=ctx.createBufferSource();source.buffer=voice;const gain=ctx.createGain();gain.gain.value=Math.max(0,Math.min(1,masterGains(project,0).voice));source.connect(gain);gain.connect(mix);source.start(0,from);}
+    if(voice&&from<voice.duration){const source=ctx.createBufferSource();source.buffer=voice;if(hasPulseAudioMix(project)){const graph=createPulseVoiceGraph(ctx,mix);source.connect(graph.input);graph.update(project,from,0);for(let i=Math.floor(from*20)+1;i/20<to;i++)graph.update(project,i/20,i/20-from);}else{const gain=ctx.createGain();gain.gain.value=Math.max(0,Math.min(1,masterGains(project,0).voice));source.connect(gain);gain.connect(mix);}source.start(0,from);}
     if(config.enabled){
       const music=new VoxScoreAudioEngine(ctx,mix);
       if(custom) music.startBuffer(custom,reaction(from),from);

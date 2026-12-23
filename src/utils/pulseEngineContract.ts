@@ -125,11 +125,12 @@ export interface PulseEnginePlan {
 export interface PulseEngineReportEntry {
   instructionId: string;
   engine: PulseEngineId;
-  /** Sub-module that executed; one report entry per sub-task. */
+  /** One readiness/preflight result per sub-task. Not a rendered or applied layer. */
   subModule: string;
   segmentIndex: number;
   status: 'done' | 'skipped' | 'failed';
   detail: string;
+  phase: 'preflight';
 }
 
 const NO_TEXT_IN_ART = 'no speech bubbles; no Bengali/Hindi/English text inside illustration';
@@ -162,12 +163,12 @@ function particleFor(decision: PulseSegmentDecision): string | null {
  */
 export function planPulseEngineInstructions(
   captions: readonly string[],
-  /** Effective Qwen direction when the local model actually ran.
-   * Engine selection then comes from Qwen's per-scene planning
-   * (engines/renderer/template decisions), rules only fill gaps. */
+  durations?: readonly number[],
+  /** Effective Qwen direction when the model actually ran: engine
+   * selection comes from Qwen planning, rules fill gaps. */
   localDirection?: readonly (LocalSceneDirection | null)[] | null,
 ): PulseEnginePlan {
-  const decisions = directPulseScript(captions);
+  const decisions = directPulseScript(captions, durations);
   const brain = analyzePulseScript(decisions);
   // Audio Engine decides its own mix autonomously from PulseCut's
   // tone/arc/energy instruction (owner: autonomous professional
@@ -208,20 +209,13 @@ export function planPulseEngineInstructions(
     intent,
     payload: {
       ...payload, brain: brain.segments[d.index],
-      ...(localDirection?.[d.index]?.engines ? {
-        qwen: {
-          meaning: localDirection[d.index]!.meaning,
-          subject: localDirection[d.index]!.subject,
-          action: localDirection[d.index]!.action,
-          secondary: localDirection[d.index]!.secondary,
-          relation: localDirection[d.index]!.relation,
-          setting: localDirection[d.index]!.setting,
-          emotion: localDirection[d.index]!.emotion,
-          intention: localDirection[d.index]!.intention,
-          plan: localDirection[d.index]!.plan,
-          engines: localDirection[d.index]!.engines,
-        },
-      } : {}),
+      ...(localDirection?.[d.index]?.engines ? { qwen: {
+        meaning: localDirection[d.index]!.meaning, subject: localDirection[d.index]!.subject,
+        action: localDirection[d.index]!.action, secondary: localDirection[d.index]!.secondary,
+        relation: localDirection[d.index]!.relation, setting: localDirection[d.index]!.setting,
+        emotion: localDirection[d.index]!.emotion, intention: localDirection[d.index]!.intention,
+        plan: localDirection[d.index]!.plan, engines: localDirection[d.index]!.engines,
+      } } : {}),
       ...(typoPlans ? {
         style: 'typographic',
         typographic: {
@@ -254,6 +248,11 @@ export function planPulseEngineInstructions(
     const qwen = localDirection?.[d.index]?.engines ? localDirection[d.index]! : null;
     const qe = qwen?.engines;
     const literalFigure = Boolean(qe?.evidence?.figure && text.includes(qe.evidence.figure));
+    const rulePrimary: PulseEngineId =
+      d.mode === 'data-visual' ? 'evidence'
+      : d.mode === 'typography' ? 'type-motion'
+      : d.mode === 'scene' ? 'vector-forge'
+      : 'asset-vault';
     const primary: PulseEngineId = qe
       ? literalFigure ? 'evidence'
         : qe.renderer?.kind === 'd3-data' && /\d/.test(text) ? 'evidence'
@@ -261,14 +260,8 @@ export function planPulseEngineInstructions(
           || (qe.vector === null && qe.type) ? 'type-motion'
         : qe.vector ? 'vector-forge'
         : qe.asset ? 'asset-vault'
-        : d.mode === 'data-visual' ? 'evidence'
-        : d.mode === 'typography' ? 'type-motion'
-        : d.mode === 'scene' ? 'vector-forge'
-        : 'asset-vault'
-      : d.mode === 'data-visual' ? 'evidence'
-      : d.mode === 'typography' ? 'type-motion'
-      : d.mode === 'scene' ? 'vector-forge'
-      : 'asset-vault';
+        : rulePrimary
+      : rulePrimary;
 
     // --- primary visual engine, chosen from script meaning ---
     if (primary === 'vector-forge') {
@@ -394,10 +387,8 @@ export function planPulseEngineInstructions(
     const qwenMove = qe?.camera?.move ?? qwen?.camera;
     const camera: CameraSegmentPlan = qwen && qwenMove ? {
       ...ruleCamera,
-      move: qwenMove === 'locked' ? 'static-hold'
-        : qwenMove === 'zoom-in' ? 'push-in'
-        : qwenMove === 'zoom-out' ? 'pull-back'
-        : qwenMove === 'slide-side' ? 'pan-follow' : 'tilt-reveal',
+      move: qwenMove === 'locked' ? 'static-hold' : qwenMove === 'zoom-in' ? 'push-in'
+        : qwenMove === 'zoom-out' ? 'pull-back' : qwenMove === 'slide-side' ? 'pan-follow' : 'tilt-reveal',
       fromZoom: qwenMove === 'locked' ? 1 : qwenMove === 'zoom-out' ? 1.13 : 1.02,
       toZoom: qwenMove === 'locked' ? 1 : qwenMove === 'zoom-out' ? 1.03 : 1.13,
       targetY: qwenMove === 'slide-down' ? 55 : qwenMove === 'slide-up' ? 45 : ruleCamera.targetY,
@@ -565,13 +556,12 @@ export type PulseEngineExecutor = (
   context: { scenes: readonly Scene[] },
   /** Sub-module being executed; merged engines dispatch on subTask.id. */
   subTask: PulseEngineSubTask,
-) => string; // human-readable detail of what the sub-module actually did
+) => string; // Human-readable readiness result; application is separate.
 
 /**
- * Stage 3: each engine independently executes its instruction with its
- * existing inbuilt implementation and reports back. Dependencies run
- * first; a failure is reported and contained (fallback preserve-
- * existing), never thrown into the video pipeline.
+ * Engine readiness/preflight: validate and prepare per instruction. The
+ * result is not a rendered layer or applied mix. Failed and dependency-
+ * blocked instructions must not reach the scene-mutation phase.
  */
 export const defaultPulseEngineExecutors: Record<PulseEngineId, PulseEngineExecutor> = {
   'asset-vault': ins => `approved-asset selection armed for "${String(ins.payload.caption ?? '').slice(0, 40)}"`,
@@ -606,7 +596,7 @@ export const defaultPulseEngineExecutors: Record<PulseEngineId, PulseEngineExecu
     }
     if (sub.id === 'particle-forge') {
       const settings = normalizeParticles({ kind: sub.payload.preset, count: 80, speed: 1, size: 3, seed: 1, color: '#ffffff' } as never);
-      if (!settings) return `preset ${String(sub.payload.preset)} not available: skipped`;
+      if (!settings) throw Error(`particle preset ${String(sub.payload.preset)} not available`);
       const frame = particleFrame(settings, 1);
       const count = Array.isArray(frame) ? frame.length : Object.keys(frame as object).length;
       return `${String(sub.payload.preset)} particles evaluated (${count} in frame)`;
@@ -688,7 +678,7 @@ export function executePulseEnginePlan(
   if (problems.length) {
     return plan.instructions.flatMap(ins => (ins.subTasks?.length ? ins.subTasks : [{ id: ins.engine }]).map(sub => ({
       instructionId: ins.id, engine: ins.engine, subModule: sub.id, segmentIndex: ins.segmentIndex,
-      status: 'failed' as const, detail: `plan invalid: ${problems[0]}`,
+      status: 'failed' as const, phase: 'preflight' as const, detail: `plan invalid: ${problems[0]}`,
     })));
   }
   const report: PulseEngineReportEntry[] = [];
@@ -699,17 +689,17 @@ export function executePulseEnginePlan(
     if (index < 0) { // dependency cycle: report, never hang
       for (const ins of pending) for (const sub of ins.subTasks) report.push({
         instructionId: ins.id, engine: ins.engine, subModule: sub.id, segmentIndex: ins.segmentIndex,
-        status: 'failed', detail: 'dependency cycle; preserved existing',
+        status: 'failed', phase: 'preflight', detail: 'dependency cycle; preserved existing',
       });
       break;
     }
     const [ins] = pending.splice(index, 1);
-    const blockedBy = ins.dependsOn.find(dep => status.get(dep) === 'failed');
+    const blockedBy = ins.dependsOn.find(dep => status.get(dep) !== 'done');
     if (blockedBy) {
       status.set(ins.id, 'skipped');
       for (const sub of ins.subTasks) report.push({
         instructionId: ins.id, engine: ins.engine, subModule: sub.id, segmentIndex: ins.segmentIndex,
-        status: 'skipped', detail: `dependency ${blockedBy} failed; preserved existing`,
+        status: 'skipped', phase: 'preflight', detail: `dependency ${blockedBy} did not complete; preserved existing`,
       });
       continue;
     }
@@ -721,13 +711,13 @@ export function executePulseEnginePlan(
         const detail = executors[ins.engine](ins, context, sub);
         report.push({
           instructionId: ins.id, engine: ins.engine, subModule: sub.id, segmentIndex: ins.segmentIndex,
-          status: 'done', detail,
+          status: 'done', phase: 'preflight', detail,
         });
       } catch (error) {
         instructionFailed = true;
         report.push({
           instructionId: ins.id, engine: ins.engine, subModule: sub.id, segmentIndex: ins.segmentIndex,
-          status: 'failed',
+          status: 'failed', phase: 'preflight',
           detail: `${error instanceof Error ? error.message : String(error)}; preserved existing`,
         });
       }
@@ -735,4 +725,30 @@ export function executePulseEnginePlan(
     status.set(ins.id, instructionFailed ? 'failed' : 'done');
   }
   return report;
+}
+
+/** Fail closed before any scene mutation, including later guarantee /
+ * finishing passes which otherwise could recreate a blocked instruction.
+ * A missing or duplicate report entry also cannot authorize application. */
+export function readyPulseInstructions(plan: PulseEnginePlan, report: readonly PulseEngineReportEntry[]): PulseEngineInstruction[] {
+  const problems = validatePulseEnginePlan(plan);
+  if (problems.length) throw Error(`PulseCut plan invalid: ${problems[0]}`);
+  const ready: PulseEngineInstruction[] = [];
+  const pending = [...plan.instructions];
+  const done = new Set<string>();
+  while (pending.length) {
+    const i = pending.findIndex(ins => ins.dependsOn.every(dep => done.has(dep)));
+    if (i < 0) throw Error('PulseCut engine dependency cycle; existing timeline unchanged.');
+    const [ins] = pending.splice(i, 1);
+    for (const sub of ins.subTasks) {
+      const entries = report.filter(r => r.instructionId === ins.id && r.subModule === sub.id
+        && r.engine === ins.engine && r.segmentIndex === ins.segmentIndex);
+      if (entries.length !== 1 || entries[0].status !== 'done') {
+        throw Error(`PulseCut ${ins.engine}/${sub.id} could not prepare: ${entries[0]?.detail ?? 'missing or duplicate engine report'}. Existing timeline unchanged.`);
+      }
+    }
+    ready.push(ins);
+    done.add(ins.id);
+  }
+  return ready;
 }

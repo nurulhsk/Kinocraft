@@ -32,55 +32,117 @@ export function chooseRenderer(
   direction?: LocalSceneDirection,
 ): RendererChoice {
   const model = direction?.engines?.renderer;
-  if (model) return { kind: model.kind, reason: model.reason || 'Qwen renderer decision', source: 'qwen' };
+  const rows = literalDataRows(caption);
+  if (model && (model.kind !== 'd3-data' || rows.length > 0)) return { kind: model.kind, reason: model.reason || 'Qwen renderer decision', source: 'qwen' };
   if (direction?.engines?.template?.layout === 'typographic') {
     return { kind: 'typographic', reason: 'typographic layout selected', source: 'rules' };
   }
-  const figures = caption.match(/\d[\d,.]*\s*(?:%|percent|billion|million)?/gi) ?? [];
-  const rows = literalDataRows(caption);
-  if (DATA_STRONG.test(caption) && rows.length >= 2) {
+  if ((DATA_STRONG.test(caption)||/[\u0980-\u09ff\u0900-\u097f]/u.test(caption)) && rows.length >= 2) {
     return { kind: 'd3-data', reason: 'literal figures compared — D3 data viz', source: 'rules' };
   }
   if (/\b(chart|graph|benchmark|statistics)\b/i.test(caption) && rows.length >= 1) {
     return { kind: 'd3-data', reason: 'narrated chart/statistics — D3 data viz', source: 'rules' };
   }
-  void figures;
   if (THREE_STRONG.test(caption)) {
     return { kind: 'three3d', reason: 'depth/rotation meaning — Three.js 3D', source: 'rules' };
   }
   return { kind: 'vector', reason: 'flat illustration carries the meaning', source: 'rules' };
 }
 
-/** Literal figures only — D3 rows are copied from the caption, never invented.
- *  Labels are the noun the figure belongs to: "sales reached 40",
- *  "40 percent growth", "rice 60 taka, oil 180 taka" — never a verb
- *  ("grew") and never a depth/time figure dressed as data. */
-export function literalDataRows(caption: string): { label: string; value: number }[] {
-  if (/\b(metres?|meters?|km|feet|seconds?|minutes?|hours?|years? old)\b/i.test(caption)
-    && !/%|percent|billion|million|sales|revenue|price|cost/i.test(caption)) return [];
-  const fromTo = caption.match(/\bfrom\s+(\d[\d,.]*)\s*(?:%|percent|billion|million)?\s+to\s+(\d[\d,.]*)/i);
-  if (fromTo) {
-    return [
-      { label: 'before', value: Number(fromTo[1].replace(/,/g, '')) },
-      { label: 'after', value: Number(fromTo[2].replace(/,/g, '')) },
-    ];
-  }
-  const rows: { label: string; value: number }[] = [];
-  const seen = new Set<string>();
-  const push = (label: string, value: number) => {
-    const clean = label.trim().replace(/\s+/g, ' ');
-    if (!clean || !Number.isFinite(value) || seen.has(clean.toLowerCase())) return;
-    seen.add(clean.toLowerCase());
-    rows.push({ label: clean, value });
+/** Canonical nonnegative magnitude plus the original literal display.
+ * Scaling values without preserving their stated units can invert a chart
+ * (10 million -> 2 billion). Never compare different dimensions/currencies. */
+export interface LiteralDataRow { label: string; value: number; displayValue?: string; }
+const NUMBER = '(?:[+-]?(?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d+)?)';
+const MAGNITUDE = '(?:thousand|million|billion|trillion)';
+const MEASURE = '(?:%|percent(?:age)?|taka|dollars?|rupees?|euros?|kg|kilograms?|grams?|tonnes?|km|kilomet(?:er|re)s?|met(?:er|re)s?|lit(?:er|re)s?)';
+const UNIT = '(?:' + MAGNITUDE + '(?:\\s+' + MEASURE + ')?|' + MEASURE + ')(?![A-Za-z])';
+type ParsedFigure = { value:number; dimension:string; unit:string; displayValue:string };
+function parseFigure(raw:string, unit=''):ParsedFigure|null {
+  const normalized=unit.trim().toLowerCase().replace(/\s+/g,' ');
+  const value=Number(raw.replace(/,/g,''));
+  if(!Number.isFinite(value)||value<0)return null; // existing D3 bar cannot represent negative values
+  let factor=1,dimension='number';
+  const magnitude=normalized.match(/^(thousand|million|billion|trillion)(?:\s+|$)/);
+  const measure=magnitude?normalized.slice(magnitude[0].length):normalized;
+  if(magnitude)factor=({thousand:1e3,million:1e6,billion:1e9,trillion:1e12} as const)[magnitude[1] as 'thousand'|'million'|'billion'|'trillion'];
+  if(/^(?:%|percent(?:age)?)$/.test(measure))dimension='percent';
+  else if(/^(?:dollars?)$/.test(measure))dimension='dollar';
+  else if(/^(?:rupees?)$/.test(measure))dimension='rupee';
+  else if(/^(?:euros?)$/.test(measure))dimension='euro';
+  else if(measure==='taka')dimension='taka';
+  else if(/^(?:kg|kilograms?)$/.test(measure))dimension='mass';
+  else if(/^grams?$/.test(measure)){dimension='mass';factor*=.001;}
+  else if(/^tonnes?$/.test(measure)){dimension='mass';factor*=1000;}
+  else if(/^(?:km|kilomet(?:er|re)s?)$/.test(measure)){dimension='distance';factor*=1000;}
+  else if(/^met(?:er|re)s?$/.test(measure))dimension='distance';
+  else if(/^lit(?:er|re)s?$/.test(measure))dimension='volume';
+  else if(measure)return null;
+  const canonical=value*factor;
+  if(!Number.isFinite(canonical)||canonical>1e15||(dimension==='percent'&&(factor!==1||canonical>100)))return null;
+  return {value:canonical,dimension,unit:normalized,displayValue:raw+(normalized?(normalized==='%'?'%':' '+unit.trim()):'')};
+}
+function compatible(rows:readonly {label:string;figure:ParsedFigure}[]):LiteralDataRow[] {
+  if(!rows.length||rows.some(r=>r.figure.dimension!==rows[0].figure.dimension))return [];
+  // Don't turn a bare number into a currency/percentage or vice versa.
+  return rows.map(({label,figure})=>({label,value:figure.value,...(figure.unit?{displayValue:figure.displayValue}:{})}));
+}
+// Bounded literal Bengali/Hindi grammar; no translations or factual guesses.
+// Preserve the exact display strings and normalize numeric magnitude only.
+const indicDigits=(s:string)=>s.replace(/[০-৯०-९]/gu,c=>String(c.charCodeAt(0)-(c.charCodeAt(0)>=0x09e6?0x09e6:0x0966)));
+const indicNum='([0-9০-৯०-९]+(?:[.][0-9০-৯०-९]+)?)';
+const indicUnit='(শতাংশ|লক্ষ|লাখ|কোটি|হাজার|प्रतिशत|लाख|करोड़|हजार|हज़ार|%)';
+function indicLiteralRows(caption:string):LiteralDataRow[]|null{
+  if(!/[\u0980-\u09ff\u0900-\u097f]/u.test(caption))return null;
+  const text=caption.trim();
+  const read=(raw:string,unit:string)=>{
+    const value=Number(indicDigits(raw));
+    const factors:Record<string,number>={'শতাংশ':1,'प्रतिशत':1,'%':1,'লক্ষ':1e5,'লাখ':1e5,'लाख':1e5,'কোটি':1e7,'करोड़':1e7,'হাজার':1e3,'हजार':1e3,'हज़ार':1e3};
+    const percent=['শতাংশ','प्रतिशत','%'].includes(unit),scaled=value*factors[unit];
+    return Number.isFinite(scaled)&&scaled>=0&&scaled<=1e15&&(!percent||scaled<=100)?{value:scaled,percent,displayValue:raw+(unit==='%'?'':' ')+unit}:null;
   };
-  // "label 123" / "label: 123" with a real noun label.
-  const re = /([A-Za-z][A-Za-z ]{1,24}?)\s*[:=]?\s+(\d[\d,.]*)\s*(%|percent|billion|million|taka|dollars?|rupees?)?/g;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(caption)) && rows.length < 6) {
-    const words = m[1].trim().split(/\s+/)
-      .filter(w => !/^(the|a|an|and|or|to|of|in|on|by|with|from|grew|rose|fell|increased|decreased|reached|costs|cost|price|was|were|is|are|than|then|now|over|under)$/i.test(w));
-    const label = words.slice(-2).join(' ');
-    if (label.length >= 3) push(label, Number(m[2].replace(/,/g, '')));
+  // "বিক্রি ১০ লক্ষ থেকে ২০ লক্ষ বেড়েছে" and Hindi equivalents.
+  const fromTo=text.match(new RegExp('^([\\p{L}\\p{M} ]{1,30}?)\\s+'+indicNum+'\\s*'+indicUnit+'\\s+(?:থেকে|से)\\s+'+indicNum+'\\s*'+indicUnit+'\\s+(?:বেড়েছে|বৃদ্ধি পেয়েছে|কমেছে|হয়েছে|बढ़ा|बढ़ी|बढ़ गया|घटा|घटी|हो गया)[।.!]?$', 'u'));
+  if(fromTo){
+    const a=read(fromTo[2],fromTo[3]),b=read(fromTo[4],fromTo[5]);
+    if(!a||!b||a.percent!==b.percent)return [];
+    const bengali=/[\u0980-\u09ff]/u.test(text);
+    return [{label:bengali?'আগে':'पहले',value:a.value,displayValue:a.displayValue},{label:bengali?'পরে':'बाद में',value:b.value,displayValue:b.displayValue}];
   }
-  return rows;
+  const comparison=text.match(new RegExp('^([\\p{L}\\p{M} ]{1,30}?)[:=]?\\s+'+indicNum+'\\s*'+indicUnit+'\\s+(?:বনাম|बनाम)\\s+([\\p{L}\\p{M} ]{1,30}?)[:=]?\\s+'+indicNum+'\\s*'+indicUnit+'[।.!]?$', 'u'));
+  if(comparison){
+    const a=read(comparison[2],comparison[3]),b=read(comparison[5],comparison[6]);
+    if(!a||!b||a.percent!==b.percent||comparison[1].trim()===comparison[4].trim())return [];
+    return [{label:comparison[1].trim(),value:a.value,displayValue:a.displayValue},{label:comparison[4].trim(),value:b.value,displayValue:b.displayValue}];
+  }
+  return null;
+}
+export function literalDataRows(caption: string): LiteralDataRow[] {
+  const indic=indicLiteralRows(caption);
+  if(indic!==null)return indic;
+  if (/\b(metres?|meters?|km|feet|seconds?|minutes?|hours?|years? old)\b/i.test(caption)
+    && !/%|percent|billion|million|sales|revenue|price|cost|chart|graph|comparison|compared/i.test(caption)) return [];
+  const fromTo = caption.match(new RegExp('\\bfrom\\s+('+NUMBER+')\\s*('+UNIT+')?\\s+to\\s+('+NUMBER+')\\s*('+UNIT+')?(?!\\d|[.,]\\d)','iu'));
+  if (fromTo) {
+    // "from 10 to 20 million" has an explicit shared trailing unit;
+    // independent leading units cannot be guessed for the last figure.
+    const beforeUnit=fromTo[2]||fromTo[4]||'';
+    if(fromTo[2]&&!fromTo[4])return [];
+    const a=parseFigure(fromTo[1],beforeUnit),b=parseFigure(fromTo[3],fromTo[4]);
+    return a&&b?compatible([{label:'before',figure:a},{label:'after',figure:b}]):[];
+  }
+  const rows:{label:string;figure:ParsedFigure}[]=[];
+  const seen=new Set<string>();
+  const re=new RegExp('([A-Za-z][A-Za-z ]{1,24}?)\\s*[:=]?\\s+('+NUMBER+')\\s*('+UNIT+')?(?!\\d|[.,]\\d)','gi');
+  let m:RegExpExecArray|null;
+  while((m=re.exec(caption))&&rows.length<6) {
+    const words=m[1].trim().split(/\s+/)
+      .filter(w=>!/^(the|a|an|and|or|to|of|in|on|by|with|from|grew|rose|fell|increased|decreased|reached|costs|cost|price|was|were|is|are|than|then|now|over|under)$/i.test(w));
+    const label=words.slice(-2).join(' ');
+    if(label.length<3||seen.has(label.toLowerCase()))continue;
+    const figure=parseFigure(m[2],m[3]);
+    if(!figure)return [];
+    seen.add(label.toLowerCase());rows.push({label,figure});
+  }
+  return compatible(rows);
 }

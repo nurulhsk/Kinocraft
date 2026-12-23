@@ -1,6 +1,8 @@
 import {
   parseLocalDirectionSalvage, LOCAL_DIRECTOR_ENABLED_KEY, LOCAL_MODEL_CACHE_NAMES, LOCAL_MODEL_NAME, modelWeightsCached, type LocalSceneDirection,
 } from './localDirector';
+import {engineReviewPrompt,type EngineReviewRequest} from './engineLocalReviewProtocol';
+const activeSessions=new Set<()=>void>();
 
 /**
  * Client side of the optional Local director. Default OFF; the worker
@@ -20,7 +22,7 @@ export async function setLocalDirectorEnabled(enabled: boolean): Promise<void> {
     if (enabled) localStorage.setItem(LOCAL_DIRECTOR_ENABLED_KEY, '1');
     else localStorage.removeItem(LOCAL_DIRECTOR_ENABLED_KEY);
   } catch { /* storage unavailable: stays off */ }
-  if (!enabled) await removeLocalModelCache();
+  if (!enabled) { for(const close of [...activeSessions])close(); await removeLocalModelCache(); }
   else { try { await navigator.storage?.persist?.(); } catch { /* best effort */ } }
 }
 
@@ -55,8 +57,6 @@ export async function localModelCached(): Promise<boolean> {
 }
 
 export const LOCAL_DIRECTOR_STATUS_KEY = 'kinocraft.localDirector.lastStatus';
-/** Last run outcome, persisted so it stays visible after the
- * PulseCut modal closes on apply — no silent rule fallback. */
 export function lastLocalDirectorStatus(): string {
   try { return localStorage.getItem(LOCAL_DIRECTOR_STATUS_KEY) ?? ''; } catch { return ''; }
 }
@@ -65,7 +65,6 @@ function saveLocalDirectorStatus(status: string): void {
 }
 
 export interface LocalDirectorRunResult {
-  /** Per-scene Qwen direction; null entries = rule fills that scene. */
   direction: (LocalSceneDirection | null)[] | null;
   /** Human-readable outcome for the PulseCut status line. */
   status: string;
@@ -77,63 +76,98 @@ export interface LocalDirectorRunResult {
  * timeout or invalid JSON returns direction=null and PulseCut
  * continues with rule-based direction.
  */
-export function runLocalDirector(
-  captions: readonly string[],
-  onProgress: (message: string) => void,
-  timeoutMs = 10 * 60 * 1000,
-): Promise<LocalDirectorRunResult> {
-  return localModelCached().then((cached) => new Promise<LocalDirectorRunResult>((resolve) => {
-    let worker: Worker;
-    try {
-      worker = new Worker(new URL('./localDirector.worker.ts', import.meta.url), { type: 'module' });
-    } catch {
-      const status = `${LOCAL_MODEL_NAME} model did NOT run (worker unavailable in this browser). This video used rule-based direction only — Qwen planning was not used.`; saveLocalDirectorStatus(status); resolve({ direction: null, status });
+export interface LocalDirectorSession {
+  direction:Promise<LocalDirectorRunResult>;
+  review:(requests:readonly EngineReviewRequest[])=>Promise<unknown>;
+  close:()=>void;
+}
+/** A single worker/model lifetime for initial plan and serial engine reviews. */
+export function openLocalDirectorSession(captions:readonly string[],onProgress:(message:string)=>void,timeoutMs=10*60*1000,signal?:AbortSignal):LocalDirectorSession{
+ // A single quantized model can consume several GB. Concurrent sessions
+ // must not instantiate a second worker, even from a different modal.
+ if(activeSessions.size){
+  const direction=Promise.resolve<LocalDirectorRunResult>({direction:null,status:'Local director already busy. Using rule-based direction.'});
+  return {direction,review:async()=>{throw Error('Local director already busy.');},close:()=>{}};
+ }
+ let worker:Worker|undefined,closed=false,ready=false,serial=0,lastProgress=-Infinity;
+ let pending:{id:number;expected:'direction'|'review';resolve:(v:any)=>void;reject:(e:Error)=>void;timer:ReturnType<typeof setTimeout>}|undefined;
+ let releaseClosed!:()=>void;
+ const closedSignal=new Promise<void>(resolve=>{releaseClosed=resolve;});
+ const fail=(e:Error)=>{if(pending){const p=pending;pending=undefined;clearTimeout(p.timer);p.reject(e);}};
+ const close=()=>{if(closed)return;closed=true;ready=false;releaseClosed();fail(Error(signal?.aborted?'Local director cancelled.':'Local director session closed.'));
+  const current=worker;worker=undefined;
+  try{if(current){current.onmessage=null;current.onerror=null;current.onmessageerror=null;current.terminate();}}catch{/* disposal must never propagate into the editor */}
+  finally{activeSessions.delete(close);signal?.removeEventListener('abort',close);}
+ };
+ const fatal=(message:string)=>{fail(Error(message));close();};
+ activeSessions.add(close);signal?.addEventListener('abort',close,{once:true});
+ const boundedTimeout=Number.isFinite(timeoutMs)&&timeoutMs>0?Math.min(timeoutMs,15*60*1000):10*60*1000;
+ const ask=(payload:Record<string,unknown>,expected:'direction'|'review',ms:number):Promise<any>=>new Promise((resolve,reject)=>{
+  if(closed||signal?.aborted||!worker||pending){reject(Error('Local director session unavailable.'));return;}
+  const id=++serial;
+  pending={id,expected,resolve,reject,timer:setTimeout(()=>fatal('Local director timed out.'),ms)};
+  try{worker.postMessage({...payload,requestId:id});}catch{fatal('Local director worker failed to start.');}
+ });
+ const cachedHint=async()=>{
+  let timer:ReturnType<typeof setTimeout>|undefined;
+  try{return await Promise.race([
+   localModelCached(),
+   closedSignal.then(()=>false),
+   new Promise<boolean>(resolve=>{timer=setTimeout(()=>resolve(false),Math.min(2000,boundedTimeout));}),
+  ]);}finally{if(timer!==undefined)clearTimeout(timer);}
+ };
+ const direction=(async():Promise<LocalDirectorRunResult>=>{
+  const started=Date.now();
+  try{
+   if(signal?.aborted)throw Error('Local director cancelled.');
+   const cached=await cachedHint();if(closed||signal?.aborted)throw Error('Local director cancelled.');
+   const remaining=boundedTimeout-(Date.now()-started);if(remaining<=0)throw Error('Local director timed out.');
+   worker=new Worker(new URL('./localDirector.worker.ts', import.meta.url),{type:'module'});
+   worker.onmessage=({data})=>{
+    if(closed||signal?.aborted||!pending)return;
+    if(!data||typeof data!=='object'||Array.isArray(data)||!Number.isSafeInteger(data.requestId)){fatal('Local director worker returned malformed data.');return;}
+    if(data.requestId!==pending.id)return; // stale response from an earlier request
+    if(typeof data.error==='string'&&data.error){fatal(data.error.slice(0,120));return;}
+    if(typeof data.progress==='string'&&data.progress){
+      const now=Date.now();
+      if(now-lastProgress>=500){lastProgress=now;try{onProgress(data.progress.slice(0,300));}catch{fatal('Local director progress callback failed.');}}
       return;
     }
-    let settled = false;
-    const finish = (result: LocalDirectorRunResult) => {
-      if (settled) return;
-      settled = true;
-      saveLocalDirectorStatus(result.status);
-      clearTimeout(timer);
-      worker.terminate();
-      resolve(result);
-    };
-    const timer = setTimeout(() => finish({
-      direction: null,
-      status: `${LOCAL_MODEL_NAME} model did NOT finish (timed out). This video used rule-based direction only — Qwen planning was not used.`,
-    }), timeoutMs);
-    worker.onmessage = ({ data }: MessageEvent<{
-      progress?: string; error?: string; elapsedMs?: number; device?: string;
-      batches?: { from: number; to: number; text: string; error?: string }[];
-    }>) => {
-      if (data.progress) { onProgress(data.progress); return; }
-      if (data.error) {
-        finish({ direction: null, status: `${LOCAL_MODEL_NAME} model did NOT run (${data.error.slice(0, 120)}). This video used rule-based direction only — Qwen planning was not used.` });
-        return;
-      }
-      // Per-batch/per-scene salvage: keep every usable Qwen scene.
-      const direction: (LocalSceneDirection | null)[] = Array(captions.length).fill(null);
-      for (const batch of data.batches ?? []) {
-        const rows = parseLocalDirectionSalvage(batch.text, batch.to - batch.from);
-        rows.forEach((row, i) => { direction[batch.from + i] = row ? { ...row, index: batch.from + i } : null; });
-      }
-      const usable = direction.filter(Boolean).length;
-      const secs = Math.round((data.elapsedMs ?? 0) / 1000);
-      finish(usable
-        ? {
-            direction,
-            elapsedMs: data.elapsedMs,
-            status: usable === captions.length
-              ? `${LOCAL_MODEL_NAME} read the whole script and planned all ${usable} scenes (${data.device ?? 'device'}, ${secs}s).`
-              : `${LOCAL_MODEL_NAME} planned ${usable} of ${captions.length} scenes (${data.device ?? 'device'}, ${secs}s); rule direction filled the other ${captions.length - usable}.`,
-          }
-        : { direction: null, status: `${LOCAL_MODEL_NAME} ran but returned no usable scene plan. This video used rule-based direction only — Qwen planning was not used.` });
-    };
-    worker.onerror = () => finish({
-      direction: null,
-      status: `${LOCAL_MODEL_NAME} model did NOT run (worker failed). This video used rule-based direction only — Qwen planning was not used.`,
-    });
-    worker.postMessage({ captions: [...captions], cached });
-  }));
+    if(pending.expected==='direction'?typeof data.text!=='string':typeof data.reviewText!=='string'){
+      fatal('Local director worker returned an unexpected response.');return;
+    }
+    const p=pending;pending=undefined;clearTimeout(p.timer);p.resolve(data);
+   };
+   worker.onerror=(event)=>{event?.preventDefault?.();fatal('Local director worker failed.');};
+   worker.onmessageerror=()=>fatal('Local director worker message could not be decoded.');
+   const data=await ask({captions:[...captions],cached},'direction',remaining);
+   if(closed||signal?.aborted)throw Error('Local director cancelled.');
+   const parsed=parseLocalDirectionSalvage(data.text,captions.length);
+   const usable=parsed.filter(Boolean).length;
+   if(!usable)throw Error(`${LOCAL_MODEL_NAME} ran but returned no usable scene plan.`);
+   ready=true;
+   const elapsedMs=typeof data.elapsedMs==='number'&&Number.isFinite(data.elapsedMs)&&data.elapsedMs>=0?data.elapsedMs:undefined;
+   const device=typeof data.device==='string'?data.device.slice(0,30):'device';
+   const secs=Math.round((elapsedMs??0)/1000);
+   const status=usable===captions.length
+     ? `${LOCAL_MODEL_NAME} read the whole script and planned all ${usable} scenes (${device}, ${secs}s).`
+     : `${LOCAL_MODEL_NAME} planned ${usable} of ${captions.length} scenes (${device}, ${secs}s); rule direction filled the other ${captions.length-usable}.`;
+   saveLocalDirectorStatus(status);
+   return {direction:parsed,elapsedMs,status};
+  }catch(e){close();const status=signal?.aborted?'Local director cancelled.':`${LOCAL_MODEL_NAME} model did NOT run (${e instanceof Error?e.message:'unavailable'}). This video used rule-based direction only — Qwen planning was not used.`;saveLocalDirectorStatus(status);return {direction:null,status};}
+ })();
+ const review=async(requests:readonly EngineReviewRequest[])=>{
+  await direction;if(!ready||closed||signal?.aborted)throw Error('Local review session unavailable.');
+  const prompt=engineReviewPrompt(requests);
+  try{
+   const data=await ask({review:prompt},'review',Math.min(boundedTimeout,120000));
+   if(closed||signal?.aborted||typeof data.reviewText!=='string')throw Error('Invalid local review response.');
+   return data.reviewText;
+  }catch(e){close();throw e;}
+ };
+ return {direction,review,close};
+}
+export async function runLocalDirector(captions:readonly string[],onProgress:(message:string)=>void,timeoutMs=10*60*1000,signal?:AbortSignal):Promise<LocalDirectorRunResult>{
+ const session=openLocalDirectorSession(captions,onProgress,timeoutMs,signal);
+ try{return await session.direction;}finally{session.close();}
 }

@@ -237,6 +237,8 @@ export interface VoxScoreStemMix {
 }
 
 export interface VoxScoreReactionState {
+  pocketFrequencyHz?: number;
+  pocketQ?: number;
   timeSec: number;
   voiceActivity: number; // 0 - 1 (predictive lookahead smoothed)
   isPauseBloom: boolean;
@@ -730,6 +732,8 @@ export class VoxScoreAudioEngine {
 
     this.masterGain.gain.setTargetAtTime(gainValue, now, tc);
     this.vocalPocketFilter.gain.setTargetAtTime(reaction.vocalPocketCutDb, now, tc);
+    this.vocalPocketFilter.frequency.setTargetAtTime(reaction.pocketFrequencyHz??2200,now,tc);
+    this.vocalPocketFilter.Q.setTargetAtTime(reaction.pocketQ??1.4,now,tc);
     this.toneFilter.frequency.setTargetAtTime(reaction.lowpassHz, now, tc);
   }
 

@@ -1,3 +1,4 @@
+import {literalLocalizedMapCountries} from './evidenceIntelligence';
 import type {LibraryAsset} from '../types/studio';
 import {defaultData,readData} from './dataMotion';
 import {defaultGeo,readGeo} from './geoMotion';
@@ -7,12 +8,22 @@ import {SCENE_GRAPHICS,defaultParts} from './sceneBuilder';
 
 // Select approved templates only. Never use sample datasets or invent evidence.
 export function routePulseEngine(text:string,catalog:readonly LibraryAsset[],duration:number):LibraryAsset|undefined {
- if(!Number.isFinite(duration)||duration<2||/[?？]|\b(?:not|never|no|without|if|might|could|hypothetical|fictional)\b/i.test(text))return;
+ if(!Number.isFinite(duration)||duration<2||/\b(?:not|never|no|without|if|might|could|hypothetical|fictional)\b/i.test(text))return;
  const reveal=Math.max(.25,Math.min(60,duration*.5));
  const template=(kind:NonNullable<LibraryAsset['elementTemplate']['graphicKind']>,patch:Partial<LibraryAsset['elementTemplate']>)=>{
   const a=catalog.find(a=>a.elementTemplate.type==='animated-graphic'&&a.elementTemplate.graphicKind===kind&&!a.elementTemplate.hidden&&!a.elementTemplate.layerLink);
   return a?{...a,elementTemplate:{...a.elementTemplate,...patch,graphicSpeed:1}}:undefined;
  };
+ // This authored mechanism supports explicit blood-flow narration,
+ // not a mere heart mention. Recognize bounded literal process forms.
+ const mechanism=text.trim().replace(/[.?!।？]$/u,'').trim();
+ const bloodFlow=/^(?:how (?:does )?)?blood (?:circulates?|flows?|moves?|travels?|is pumped)(?: (?:through|around|between|from|to) (?:the )?(?:heart|lungs|body|blood vessels|arteries|veins)(?: (?:and|to|through|back to|from) (?:the )?(?:heart|lungs|body|blood vessels|arteries|veins))*)?$/i.test(mechanism)
+   ||/^(?:how )?(?:the )?heart pumps blood(?: (?:through|around|to|into) (?:the )?(?:body|lungs|arteries|blood vessels))?$/i.test(mechanism)
+   ||/^(?:(?:কীভাবে|কিভাবে) )?(?:(?:হৃদপিণ্ড|হৃৎপিণ্ড|হৃদয়|ফুসফুস|শরীর)(?:ের|ের|ের মধ্য|ে|ের মধ্যে)? (?:দিয়ে|মধ্যে|মাধ্যমে) )?রক্ত (?:কীভাবে |কিভাবে )?(?:সঞ্চালিত হয়|প্রবাহিত হয়|চলাচল করে)(?: (?:হৃদপিণ্ড|হৃৎপিণ্ড|হৃদয়|ফুসফুস|শরীর)(?:ের|ে)? (?:মধ্যে|দিয়ে))?$/u.test(mechanism)
+   ||/^(?:हृदय|दिल|फेफड़ों|शरीर) (?:से|में|के माध्यम से) रक्त (?:कैसे )?(?:संचारित होता है|प्रवाहित होता है|बहता है)$/u.test(mechanism)
+   ||/^रक्त (?:का संचार|संचार|प्रवाह) (?:कैसे होता है|होता है)$/u.test(mechanism);
+ if(bloodFlow)return template('vm-blood-circulation',{});
+ if(/[?？]/.test(text))return;
  const m=text.trim().match(/^([\p{L}][\p{L} ]{0,35}):\s*(\d+(?:\.\d+)?)\s*(%|kg|km|tonnes|million|billion)\s+(?:versus|vs\.?)\s+([\p{L}][\p{L} ]{0,35}):\s*(\d+(?:\.\d+)?)\s*(%|kg|km|tonnes|million|billion)[.]?$/iu);
  if(m&&m[3].toLowerCase()===m[6].toLowerCase()&&m[1].trim().toLowerCase()!==m[4].trim().toLowerCase()&&(m[3]!=='%'||Math.max(+m[2],+m[5])<=100)){
   const csv=`label,value\n${m[1].trim()},${m[2]}\n${m[4].trim()},${m[5]}`;
@@ -36,6 +47,11 @@ export function routePulseEngine(text:string,catalog:readonly LibraryAsset[],dur
   if(points.some(p=>p.unit!==points[0].unit||(p.unit==='%'&&+p.raw>100))||!points.some(p=>+p.raw>0))return;
   const csv='country,value\n'+points.map(p=>`${p.name},${p.raw}`).join('\n');
   try{readGeo('gm-choropleth',csv);return template('gm-choropleth',{geoMotion:{...defaultGeo('gm-choropleth'),title:'Narrated country data',unit:points[0].unit,csv,duration:reveal,simultaneous:true}});}catch{return;}
+ }
+ const localizedMap=literalLocalizedMapCountries(text);
+ if(localizedMap.length){
+  const csv='country\n'+localizedMap.join('\n');
+  try{readGeo('gm-highlight',csv);return template('gm-highlight',{geoMotion:{...defaultGeo('gm-highlight'),title:'Countries mentioned',csv,duration:reveal,simultaneous:true}});}catch{return;}
  }
  const map=text.trim().match(/^(?:map of|countries:)\s+([\p{L} ,]+?)[.]?$/iu);
  if(map){const names=map[1].split(/,|\band\b/i).map(s=>s.trim()).filter(Boolean);if(names.length&&names.length<=6){const csv='country\n'+names.join('\n');try{const parsed=readGeo('gm-highlight',csv);if(parsed.type!=='highlight'||new Set(parsed.entries).size!==parsed.entries.length)return;return template('gm-highlight',{geoMotion:{...defaultGeo('gm-highlight'),title:'Countries mentioned',csv,duration:reveal,simultaneous:true}});}catch{return;}}}

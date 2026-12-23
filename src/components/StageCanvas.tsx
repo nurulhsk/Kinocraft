@@ -9,6 +9,7 @@ import { normalizeTypeMotion } from '../utils/typeMotion';
 import { layerFontCss } from '../utils/layerFonts';
 import { motionPose } from '../utils/motionComposer';
 import { clipVisible, clipWindow } from '../utils/layerClips';
+import { clipMotionClock, incomingBridgeMotionTime, outgoingBridgeMotionTime } from '../utils/bridgeMotionClock';
 import { AnimatedGraphicCanvas } from './AnimatedGraphicCanvas';
 import { sceneCaptionTiming } from '../utils/subtitles';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -56,6 +57,7 @@ interface StageCanvasProps {
   exportSize?: {width:number; height:number};
   projectTime: number;
   previewAtTime: boolean;
+  previewResetEpoch?:number;
   strictTimingPreview?: number;
   projectName: string;
   aspectRatio: AspectRatio;
@@ -89,12 +91,12 @@ const ASPECT_OPTIONS: Array<{ id: AspectRatio; label: string }> = [
 ];
 
 export function StageCanvas({
-  project, previewAtTime, strictTimingPreview = 0, exportSize,
+  project, previewAtTime, previewResetEpoch=0, strictTimingPreview = 0, exportSize,
   projectName,
   aspectRatio,
   scene,
   previousScene,
-  sceneLocalTime,
+  sceneLocalTime:logicalSceneLocalTime,
   isPlaying,
   showCaptions,
   captionStyle,
@@ -113,9 +115,20 @@ export function StageCanvas({
   onDropLibraryAsset,
   onDropExternalFiles,
 }: StageCanvasProps) {
-  const [manualPreview, setExactPreview] = useState(false);
+  // At the exact logical project endpoint, hold the last display sample.
+  // The playhead/timecode and caption timing stay on the authored clock;
+  // never extend clip visibility or adjust exports to manufacture a frame.
+  const isFinalPreviewEndpoint=!exportSize&&project.scenes.at(-1)?.id===scene.id&&
+    Number.isFinite(logicalSceneLocalTime)&&Number.isFinite(scene.duration)&&scene.duration>0&&
+    logicalSceneLocalTime>=scene.duration-1e-7;
+  const sceneLocalTime=isFinalPreviewEndpoint?Math.max(0,scene.duration-Math.min(1/60,scene.duration/2)):logicalSceneLocalTime;
+  const captionTime=logicalSceneLocalTime;
+  const [manualPreviewState,setManualPreviewState]=useState({epoch:previewResetEpoch,active:false});
+  const manualPreview=manualPreviewState.epoch===previewResetEpoch&&manualPreviewState.active;
+  const setExactPreview=(active:boolean)=>setManualPreviewState({epoch:previewResetEpoch,active});
   const [layoutOverride, setLayoutOverride] = useState(false);
   useEffect(() => { if (isPlaying || strictTimingPreview > 0) setLayoutOverride(false); }, [isPlaying, strictTimingPreview]);
+  useEffect(()=>{setLayoutOverride(false);},[previewResetEpoch]);
   const cameraActive = Boolean(scene.cameraMotion?.enabled || previousScene?.cameraMotion?.enabled);
   const composerActive = Boolean(scene.elements.some(el => el.layerLink || el.physicsMotion || Object.values(el.motionTracks ?? {}).some(keys => keys.length)) || previousScene?.elements.some(el => el.layerLink || el.physicsMotion || Object.values(el.motionTracks ?? {}).some(keys => keys.length)));
   const gradeActive = effectiveGrade(project.colorGrade,scene.colorGrade).enabled || Boolean(previousScene && effectiveGrade(project.colorGrade,previousScene.colorGrade).enabled);
@@ -126,7 +139,7 @@ export function StageCanvas({
   // otherwise the branch captionWindow path below is used unchanged.
   const captionRowsMatch = Boolean(matchingCaptionRows(scene));
   const rowCaption = captionRowsMatch
-    ? captionAtSceneTime(scene, (evaluated || captionStyle.lyricMotion) ? sceneLocalTime : Math.min(scene.duration * 0.32, Math.max(0.25, sceneLocalTime)))
+    ? captionAtSceneTime(scene, (evaluated || captionStyle.lyricMotion) ? captionTime : Math.min(scene.duration * 0.32, Math.max(0.25, captionTime)))
     : undefined;
   const readOnly = exactPreview || isPlaying;
   const previewSize = getCanvasDimensions(aspectRatio, '1080p');
@@ -562,10 +575,10 @@ export function StageCanvas({
                   // Outgoing scene keeps living through the bridge: loop
                   // life and pose continue past its end instead of a frozen
                   // snapshot that jumps when the transition starts.
-                  const contTime = previousScene.duration + sceneLocalTime;
-                  const win = clipWindow(el, previousScene.duration);
-                  const pose = motionPose(el, Math.min(contTime, win.end), win.end - win.start);
-                  const anim = computeElementAnimationState({ ...el, opacity: pose.opacity }, contTime - win.start, win.end - win.start);
+                  const contTime = outgoingBridgeMotionTime(previousScene.duration,sceneLocalTime,transitionDuration);
+                  const clock = clipMotionClock(clipWindow(el,previousScene.duration),contTime);
+                  const pose = motionPose(el,clock.time,clock.duration);
+                  const anim = computeElementAnimationState({ ...el, opacity: pose.opacity },clock.time,clock.duration);
                   return (
                   <div
                     key={el.id}
@@ -580,7 +593,7 @@ export function StageCanvas({
                     className="absolute overflow-hidden"
                   >
                     <div className={layerFontCss(el) ? "kinocraft-layer-font contents" : "contents"} style={layerFontCss(el) ? {"--layer-font-family":layerFontCss(el)} as React.CSSProperties : undefined}>
-                      <StageElementRenderer el={el} graphicTime={Math.max(0,contTime-win.start-el.delay)} displayText={el.text??''} textScale={textScale} isEditing={false} onFinishEdit={()=>{}} />
+                      <StageElementRenderer el={el} graphicTime={Math.max(0,clock.time-el.delay)} displayText={el.text??''} textScale={textScale} isEditing={false} onFinishEdit={()=>{}} />
                     </div>
                   </div>
                   );
@@ -632,11 +645,11 @@ export function StageCanvas({
                 // During a bridge the entrance is already underway as the
                 // scene is revealed; starting it at zero under a dissolve
                 // read as invisible-then-pop (transition not right).
-                const entranceLead = isInBridgeTransition ? transitionDuration * 0.45 : 0;
-                const clipTime = Math.max(0, sceneLocalTime + entranceLead - window.start);
-                const pose = evaluated && (!isSelected || strictTimingPreview || isPlaying) && !layoutOverride ? motionPose(el, clipTime, window.end - window.start) : {x:el.x,y:el.y,rotation:el.rotation??0,opacity:el.opacity,scale:1};
+                const clock = clipMotionClock(window,incomingBridgeMotionTime(sceneLocalTime,transitionDuration,isInBridgeTransition));
+                const clipTime = clock.time;
+                const pose = evaluated && (!isSelected || strictTimingPreview || isPlaying) && !layoutOverride ? motionPose(el, clipTime, clock.duration) : {x:el.x,y:el.y,rotation:el.rotation??0,opacity:el.opacity,scale:1};
                 const anim = evaluated && (!isSelected || strictTimingPreview || isPlaying)
-                  ? computeElementAnimationState({...el, opacity:pose.opacity}, clipTime, window.end - window.start)
+                  ? computeElementAnimationState({...el, opacity:pose.opacity}, clipTime, clock.duration)
                   : { opacity: el.opacity, translateX: 0, translateY: 0, scale: 1, rotationDelta: 0, blurPx: 0, visibleTextLength: undefined };
 
                 const rawText = el.text ?? '';
@@ -784,12 +797,12 @@ export function StageCanvas({
             </div>
           )}
 
-          {showCaptions && (captionRowsMatch ? Boolean(rowCaption?.text.trim()) : Boolean(scene.caption.trim()) && (!scene.captionWindow || (sceneLocalTime >= sceneCaptionTiming(scene).start && sceneLocalTime < sceneCaptionTiming(scene).end))) && (
+          {showCaptions && (captionRowsMatch ? Boolean(rowCaption?.text.trim()) : Boolean(scene.caption.trim()) && (!scene.captionWindow || (captionTime >= sceneCaptionTiming(scene).start && captionTime < sceneCaptionTiming(scene).end))) && (
             <CaptionRenderer
               caption={rowCaption ? rowCaption.text : scene.caption}
               sceneId={scene.id}
               sceneDuration={rowCaption ? rowCaption.duration : sceneCaptionTiming(scene).duration}
-              localTime={rowCaption ? rowCaption.time : scene.captionWindow ? sceneLocalTime - sceneCaptionTiming(scene).start : (evaluated || captionStyle.lyricMotion) ? sceneLocalTime : Math.min(scene.duration * 0.32, Math.max(0.25, sceneLocalTime))}
+              localTime={rowCaption ? rowCaption.time : scene.captionWindow ? captionTime - sceneCaptionTiming(scene).start : (evaluated || captionStyle.lyricMotion) ? captionTime : Math.min(scene.duration * 0.32, Math.max(0.25, captionTime))}
               styleConfig={captionStyle}
               manualHighlights={rowCaption ? rowCaption.highlights : scene.captionHighlightedWords}
               stageWidthPx={stageWidthPx}

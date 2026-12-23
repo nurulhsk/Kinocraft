@@ -1,0 +1,33 @@
+import type {AudioSegmentMix} from './audioEngineIntelligence';
+import type {Scene,VideoProject} from '../types/studio';
+import {sceneDurationSec} from './subtitles';
+import {sampleNarrationPeak} from './narrationEnvelope';
+import {measureLoudness,decideNormalization} from './audioLoudness';
+const clamp=(v:number,min:number,max:number)=>Math.max(min,Math.min(max,v));
+const range=(v:unknown,min:number,max:number)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max;
+export function validPulseAudioMix(v:unknown):v is AudioSegmentMix {
+ if(!v||typeof v!=='object')return false;
+ const m=v as AudioSegmentMix,e=m.eqPocket,c=m.voiceChain;
+ return typeof m.silence==='boolean'&&range(m.musicLevel,0,1)&&range(m.foleyLevel,0,1)&&range(m.foleyBudget,0,8)&&range(m.duckDepthDb,0,24)&&range(m.duckAttackMs,1,400)&&range(m.duckHoldMs,0,1000)&&range(m.duckReleaseMs,1,2000)&&range(m.duckLookaheadMs,0,400)&&!!e&&range(e.freqHz,100,12000)&&range(e.gainDb,-24,0)&&range(e.q,.1,10)&&!!c&&range(c.highPassHz,20,200)&&range(c.presenceGainDb,-6,9)&&range(c.compThresholdDb,-50,0)&&range(c.compRatio,1,20)&&range(c.compAttackMs,1,200)&&range(c.compReleaseMs,1,2000)&&range(m.loudnessTargetLufs,-40,-8)&&range(m.truePeakCeilingDbtp,-12,0);
+}
+export function pulseAudioMixAt(project:VideoProject,time:number):AudioSegmentMix|undefined {
+ if(project.audioMaster?.enabled||!Number.isFinite(time)||time<0)return;
+ let start=0;for(const s of project.scenes){const end=start+sceneDurationSec(s);if(time<end)return validPulseAudioMix(s.pulseAudioMix)?s.pulseAudioMix:undefined;start=end;}
+}
+export function hasPulseAudioMix(p:VideoProject){return !p.audioMaster?.enabled&&p.scenes.some(s=>validPulseAudioMix(s.pulseAudioMix));}
+export function pulseNarrationActivity(p:VideoProject,t:number,m:AudioSegmentMix):number {
+ const v=p.voiceover;if(!v?.audioUrl||!v.waveform?.length||!Number.isFinite(v.durationSec)||v.durationSec<=0||!Number.isFinite(t)||t<0||p.audioVolume<=0)return 0;
+ const peak=(at:number)=>at<0||at>=v.durationSec?0:clamp((sampleNarrationPeak(v.waveform,v.durationSec,at)-.07)/.28,0,1);
+ let activity=peak(t);const ahead=m.duckLookaheadMs/1000,attack=m.duckAttackMs/1000,hold=m.duckHoldMs/1000,release=m.duckReleaseMs/1000;
+ for(let d=.025;d<=ahead+.0001;d+=.025)activity=Math.max(activity,peak(t+d)*clamp((ahead-d+.025)/attack,0,1));
+ for(let d=.05;d<=hold+release+.0001;d+=.05)activity=Math.max(activity,peak(t-d)*clamp(1-Math.max(0,d-hold)/release,0,1));return activity;
+}
+export function attachPulseAudioMix(scenes:readonly Scene[],segments:readonly AudioSegmentMix[]):Scene[]{if(scenes.length!==segments.length||segments.some(m=>!validPulseAudioMix(m)))throw new Error('Invalid generated audio plan');return scenes.map((s,i)=>({...s,pulseAudioMix:structuredClone(segments[i])}));}
+const peakStats=new WeakMap<object,ReturnType<typeof measureLoudness>>();
+/** Peak-envelope source trim estimation only, NOT certified LUFS or true peak. */
+export function pulseVoiceTrim(p:VideoProject,m:AudioSegmentMix):number{
+ const v=p.voiceover;if(!v?.waveform?.length||!Number.isFinite(v.durationSec)||v.durationSec<=0)return 1;let stats=peakStats.get(v);
+ if(!stats){stats=measureLoudness(v.waveform,{bucketSec:v.durationSec/v.waveform.length});peakStats.set(v,stats);}
+ if(stats.integratedLufs===null)return 1;
+ return Math.min(1,decideNormalization(stats,{targetLufs:m.loudnessTargetLufs,truePeakCeilingDbtp:m.truePeakCeilingDbtp,allowLimiter:false,maxGainDb:0}).gainLinear);
+}

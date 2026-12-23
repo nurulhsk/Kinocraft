@@ -1,3 +1,4 @@
+import { splitAnimatedIllustrationParts } from './illustrationPartLayers';
 import type { CanvasElement, EntranceAnimation, LoopAnimation } from '../types/studio';
 import { vectorDataUrl, type VectorGraphic, type VectorPath } from './vectorForge';
 import { generalComposition, matchGeneral } from './sentenceGeneral';
@@ -1565,22 +1566,13 @@ export function sentenceIllustrationElements(
   // (clean-where, clean list) keeps its regression scenes.
   const cleanAsserted = /\bclean\s+(energy|technology|transportation|future|where|word)\b|^\W*clean\W*$/i.test(caption)
     && !/\b(but|while|smoke|not|never|called it)\b/i.test(caption);
-  // Model direction is authoritative for the subject (owner audit
-  // 2026-12-23): when Qwen planned a concrete hero, that hero is
-  // drawn — a caption keyword family (wave for "diver descends")
-  // must not veto the plan. Only a real catalogue match for the
-  // planned subject overrides; otherwise the family scene stands.
-  const planHeroName = ctx.direction?.plan?.layers.find(l => l.role === 'hero')?.name ?? '';
-  const dirGeneral = ctx.direction
-    ? matchGeneral(`${planHeroName} ${ctx.direction.subject}`, ctx.visualHint ?? '')
-    : null;
   const useGeneral =
-    (dirGeneral !== null && dirGeneral.score >= 3 && !cleanAsserted)
+    Boolean(ctx.direction?.plan)
     || specific === 'landscape' || specific === 'city' || specific === 'editorial'
     || (intention.intention !== 'statement' && !cleanAsserted
       && specific !== 'clean-where'
       && !(specific === 'question' && /have a question/i.test(caption)))
-    || (general.score >= 3 && !cleanAsserted
+    || (general.score >= 4 && !cleanAsserted
       && ['word-corporate', 'clean-word', 'industrial', 'clean-transportation',
         'clean-technology', 'clean-energy', 'clean-future', 'mountains'].includes(specific));
   let family: string = specific;
@@ -1604,7 +1596,7 @@ export function sentenceIllustrationElements(
   // story-motion/parallax pass must NOT be applied (parallax scale
   // would break the type layout) and the camera stays locked —
   // motion comes from the elements, never a whole-frame move.
-  if (captions.length >= 3) {
+  if (!ctx.forceIllustration&&captions.length >= 3) {
     const typo = analyzeTypographicScript(captions);
     if (typo.enabled) {
       const t = typographicElements(
@@ -1667,15 +1659,7 @@ export function sentenceIllustrationElements(
       const whole = captions.join(' ');
       for (let i = 0; i < whole.length; i++) seed = (seed * 31 + whole.charCodeAt(i)) % 100000;
       return { ...profile, scriptSeed: seed };
-    })(), captions.join(' '),
-    // Qwen's detailed scene plan + per-engine decisions drive the
-    // drawing itself (audit 2026-12-23: they were parsed then dropped).
-    ctx.direction ? {
-      plan: ctx.direction.plan,
-      avoid: ctx.direction.engines?.vector?.avoid,
-      motion: ctx.direction.engines?.motion ?? undefined,
-      palette: ctx.direction.engines?.chroma?.palette,
-    } : undefined);
+    })());
   const layerCount = Math.max(1, composition.layers.length - 1);
   // Multi-layer parts movement (owner 2026-12-23): a hero is not one
   // flat card sliding in — its parts move individually. Appendage /
@@ -1683,35 +1667,12 @@ export function sentenceIllustrationElements(
   // become their own sublayers with their own loop phase and an
   // oscillation track, while the body carries the entrance. Place /
   // midground / foreground layers each drift at their own depth.
-  const PART_RX = /\b(tail|fin|wing|arm|leg|head|hair|sail|flag|smoke|flame|tentacle|ear|beak|trunk|branch|glow|lure|propeller|wheel|scarf|dress hem)\b/i;
   const partLoop = (name: string): LoopAnimation =>
     /smoke|flame|glow|lure/i.test(name) ? 'shimmer'
     : /head|hair|ear/i.test(name) ? 'bob'
     : 'sway';
-  const splitParts = (layer: (typeof composition.layers)[number]) => {
-    if (/place background|midground|foreground|relation/i.test(layer.name)
-      || layer.paths.length < 4) return [{ name: layer.name, paths: layer.paths, part: '' }];
-    const groups = new Map<string, typeof layer.paths>();
-    const body: typeof layer.paths = [];
-    for (const path of layer.paths) {
-      // Architectural wings/legs are structure, not appendages:
-      // splitting them draws the wing OVER its own windows.
-      const m = /school|building|house|hospital|wing|bench|flag prop/i.test(path.name)
-        ? null : PART_RX.exec(path.name);
-      if (m) {
-        const key = m[1].toLowerCase();
-        groups.set(key, [...(groups.get(key) ?? []), path]);
-      } else body.push(path);
-    }
-    if (!groups.size || !body.length) return [{ name: layer.name, paths: layer.paths, part: '' }];
-    return [
-      { name: layer.name, paths: body, part: '' },
-      ...[...groups.entries()].slice(0, 4)
-        .map(([part, paths]) => ({ name: `${layer.name} / part ${part}`, paths, part })),
-    ];
-  };
   const elements: CanvasElement[] = composition.layers.flatMap((layer, i) =>
-    splitParts(layer).map((sub, subIndex) => {
+    splitAnimatedIllustrationParts(layer).map((sub, subIndex) => {
     const depth = i / layerCount;
     // Restrained depth only (owner 2026-12-23: jitter/oversized/forced
     // motion): background near-locked, foreground drifts a touch; no
@@ -1797,7 +1758,7 @@ export function sentenceIllustrationElements(
   const direction = story.scenes[Math.min(ctx.index ?? sceneIndex, story.scenes.length - 1)];
   const directed = direction ? applyStoryMotion(elements, direction) : elements;
   return {
-    family, elements: directed, background: composition.background, signature,
+    family, elements: directed, background: ctx.direction?.plan?.backgroundColour ?? composition.background, signature,
     intention: intention.intention,
     cameraMotion: direction ? cameraMotionFor(direction) : undefined,
     world: world?.world ?? undefined,

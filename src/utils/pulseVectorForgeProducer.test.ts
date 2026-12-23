@@ -85,7 +85,7 @@ test('offline director wiring is additive: off by default, layered when enabled'
   assert.ok(!abstractScenes[0].elements.some(element => element.label.startsWith('Vector Forge /')));
 });
 
-import { directPulseVectorScene, pulseVectorSceneElements } from './pulseVectorForgeProducer';
+import { directPulseVectorScene, pulseVectorSceneElements, pulseVectorSceneDeclineReason } from './pulseVectorForgeProducer';
 test('PulseCut stages a full scene from one caption: background, subjects, variant, staggered layers', () => {
   const scene = directPulseVectorScene({ caption: 'A boat and a house under storm clouds by the sea', durationSec: 6, accentColor: '#B6DCA0' });
   assert.ok(scene);
@@ -118,4 +118,26 @@ test('offline director stages scenes when enabled, unchanged when not', () => {
   const layers = directed[0].elements.filter(element => element.label.startsWith('Vector Forge /'));
   assert.ok(layers.length >= 8);
   assert.ok(layers.some(element => element.label.includes('Background')));
+});
+
+test('supported animal family composers no longer hit obsolete producer denylist', () => {
+  for (const subject of ['bird','deer','butterfly']) {
+    const production=directPulseVectorGraphic({caption:`A ${subject}.`,durationSec:5});
+    assert.ok(production,subject);
+    assert.equal(production.subject,subject);
+    assert.ok(production.graphic.paths.length>0);
+  }
+});
+test('a fifth named subject or explicit count beyond actual stage slots declines without single-graphic substitution',()=>{
+  const caption='A bird, deer, butterfly, elephant and tiger.';
+  assert.match(pulseVectorSceneDeclineReason(caption)??'',/four supported subject slots/);
+  assert.equal(directPulseVectorScene({caption,durationSec:5}),null);
+  assert.equal(directPulseVectorGraphic({caption,durationSec:5}),null);
+  assert.equal(directPulseVectorScene({caption:'Five butterflies beside a tree.',durationSec:5}),null);
+  assert.equal(directPulseVectorGraphic({caption:'Five butterflies beside a tree.',durationSec:5}),null);
+  assert.equal(directPulseVectorGraphic({caption:'A lion beside a deer.',durationSec:5}),null);
+  const blueprints = [{ index:0,caption,durationSec:6,sceneSeed:3,headline:'Animals' }] as unknown as Parameters<typeof buildOfflinePlans>[0];
+  const scenes=compileOfflineScenes(blueprints,buildOfflinePlans(blueprints,'documentary'),'documentary',false,{vectorForgeGraphics:true});
+  assert.ok(scenes[0].elements.some(e=>e.label.startsWith('Review needed ·')));
+  assert.ok(!scenes[0].elements.some(e=>e.label==='Topic illustration'));
 });

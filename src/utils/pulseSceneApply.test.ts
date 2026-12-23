@@ -327,3 +327,15 @@ test('model direction is authoritative: redraws over compile-time illustration',
   const rules = applyPulseEngineDecisions(input, captions, '16:9');
   assert.ok(!rules.applied.some(a => a.includes('model direction authoritative')));
 });
+
+test('generated provisional cameras cannot bypass final automatic camera budget',()=>{
+ const input=Array.from({length:6},(_,i)=>({
+  id:`generated-${i}`,title:'Motion',caption:'Imagine a farmer watching the river rise.',duration:3,
+  backgroundType:'solid' as const,backgroundColor:'#202020',transition:'cut' as const,elements:[],
+  cameraMotion:{enabled:true,from:{x:50,y:50,zoom:1},to:{x:50,y:50,zoom:1.5},easing:'smooth' as const,start:0,end:100}
+ }));
+ const result=applyPulseEngineDecisions(input,undefined,'16:9',null,{generatedInput:true});
+ const moving=result.scenes.filter(s=>s.cameraMotion?.enabled).length;
+ assert.ok(moving<=2,`automatic camera budget exceeded: ${moving}`);
+ assert.ok(input.every(s=>s.cameraMotion.enabled&&s.cameraMotion.to.zoom===1.5));
+});

@@ -1,16 +1,21 @@
+import {assertPulseVisualIntent} from './pulseVisualIntent';
+import {prepareVectorFeedback} from './vectorLocalFeedback';
+import {validPulseAudioMix} from './pulseAudioRuntime';
 import {revisePulseDesign} from './pulseRevision';
 import {inspectPulseAudio} from './pulseAudioValidation';
 import {planPulseEmotion} from './pulseEmotion';
 import {inspectPulseDesign} from './pulseDesignValidation';
 import {directPulseLayers} from './pulseLayerDirector';
-import {inspectPulseQuality, type PulseQualityIssue} from './pulseQuality';
+import {inspectPulseQuality, inspectFinalPulseQuality, type PulseQualityIssue} from './pulseQuality';
 import {resolvePulseConflicts} from './pulseConflictResolution';
 import {directPulseAudio} from './pulseAudioDirection';
 import {orchestratePulse, type PulseStage} from './pulseOrchestration';
 import {applyPulseEngineDecisions} from './pulseSceneApply';
 import {decideAutonomousSequence, statsFromPalette} from './chromaAutonomous';
 /** Single entry point for generated scenes; manual editing never calls this. */
-export function executePulsePlan(args: Parameters<typeof directPulseLayers>, enableAutoFoley:boolean, localDirection?: readonly (import('./localDirector').LocalSceneDirection | null)[] | null) {
+import type {PulseEngineId, PulseEngineExecutor} from './pulseEngineContract';
+
+export function executePulsePlan(args: Parameters<typeof directPulseLayers>, enableAutoFoley:boolean, localDirection?: readonly (import('./localDirector').LocalSceneDirection | null)[] | null, executors?: Record<PulseEngineId,PulseEngineExecutor>) {
  const issues:PulseQualityIssue[]=[];const suppressed=new Set<string>();
  const stages:PulseStage[]=[
   {id:'visual-quality',after:[],run:s=>{const r=inspectPulseQuality(s);issues.push(...r.issues);return r.scenes;}},
@@ -25,7 +30,8 @@ export function executePulsePlan(args: Parameters<typeof directPulseLayers>, ena
  // grade = override) decisions to the generated scenes. Manual
  // editing / old projects never call this path, so their look and
  // layout cannot change.
- const applied=applyPulseEngineDecisions(scenes,undefined,args[4],localDirection);
+ const applied=applyPulseEngineDecisions(scenes,undefined,args[4],localDirection,{generatedInput:true,executors,approvedAssets:args[1],originalScenes:args[0]});
+ for(const ins of applied.plan.instructions.filter(i=>i.engine==='audio-engine')){const entries=applied.report.filter(r=>r.instructionId===ins.id);if(entries.length!==ins.subTasks.length||entries.some(r=>r.status!=='done'))throw new Error('Audio engine preparation did not complete');const scene=applied.scenes[ins.segmentIndex];if(!scene||!validPulseAudioMix(ins.payload.mix))throw new Error('Invalid generated audio mix');scene.pulseAudioMix=structuredClone(ins.payload.mix);}
  // Foley runs LAST, on the final visible layers (audit 2026-12-23):
  // scoring before applyPulseEngineDecisions put cues on AssetVault
  // layers the illustration pass then hid, and hidden cues never play.
@@ -52,7 +58,12 @@ export function executePulsePlan(args: Parameters<typeof directPulseLayers>, ena
   tone:d.tone, arc:d.arc, topicShift:d.topicShift,
   stats:scenes[i]?statsFromPalette(scenes[i].backgroundColor,scenes[i].elements.filter(e=>!e.hidden).map(e=>e.color)):undefined,
  })));
- return {scenes:applied.scenes,enginePlan,engineReport,chromaDecisions,audioEmotion:planPulseEmotion(scenes),issues:[...issues,...inspectPulseDesign(scenes),...inspectPulseAudio(scenes)],suppressedCameraIds:[...suppressed],completedStages:['layer-direction',...completed,...(enableAutoFoley?['foley']:[]),'final-diagnostics'],
+  // Only report unresolved issues against the actual post-engine,
+  // post-Foley layers that will reach the project, never the discarded
+  // pre-application snapshot. Earlier corrections are history only.
+  const final=applied.scenes;
+  assertPulseVisualIntent(final,applied.visualRequirements);
+  return {scenes:final,visualRequirements:applied.visualRequirements,vectorReviewPlan:localDirection?prepareVectorFeedback(final,applied.vectorReviewOwners,applied.vectorReviewDirections):undefined,enginePlan,engineReport,chromaDecisions,audioEmotion:planPulseEmotion(final),issues:[...issues.filter(issue=>issue.corrected),...inspectFinalPulseQuality(final),...inspectPulseDesign(final),...inspectPulseAudio(final)],suppressedCameraIds:[...suppressed],completedStages:['layer-direction',...completed,...(enableAutoFoley?['foley']:[]),'final-diagnostics'],
   // Per-engine proof log (audit 2026-12-23): which engines PulseCut
   // selected per scene, which it judged not needed and why, and every
   // change actually applied. Previously computed then discarded.

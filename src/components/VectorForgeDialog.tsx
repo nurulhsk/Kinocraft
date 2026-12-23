@@ -1,3 +1,5 @@
+import {VectorLiveCompoundPanel} from './VectorLiveCompoundPanel';
+import {preserveLiveCompounds} from '../utils/vectorLiveCompound';
 import {MAX_VECTOR_PATHS} from '../utils/vectorLimits';
 import {generateOfflineVectorFromPrompt} from '../utils/vectorPromptPlanner';
 import {VectorCanvasBackdropControls} from './VectorCanvasBackdropControls';
@@ -35,6 +37,8 @@ import { VectorPathRepairPanel } from './VectorPathRepairPanel';
 import { VectorStraightRepairPanel } from './VectorStraightRepairPanel';
 import { VectorKnifePanel } from './VectorKnifePanel';
 import { VectorArtboardArrangementPanel } from './VectorArtboardArrangementPanel';
+import { VectorNamedArtboardsPanel } from './VectorNamedArtboardsPanel';
+import { namedArtboardGuide,preserveVectorArtboards } from '../utils/vectorNamedArtboards';
 import type { RepeatGhost } from '../utils/vectorRepeat';
 import { VectorForgePngTracePanel } from './VectorForgePngTracePanel';
 import {isVectorClipLinked,remapVectorClips,replaceVectorPathsPreservingClips,vectorClipPlan} from '../utils/vectorClip';
@@ -76,6 +80,7 @@ import { snapVectorAnchor, type SnapGuide } from '../utils/vectorSnapping';
 import { VectorForgeDocumentPanel } from './VectorForgeDocumentPanel';
 import { VectorForgeSvgExportPanel } from './VectorForgeSvgExportPanel';
 import { VectorTextToolPanel } from './VectorTextToolPanel';
+import {VECTOR_TEXT_FONT_STACK} from '../utils/vectorPointTextModel';
 import { useVectorPen } from './useVectorPen';
 import { useVectorPencil } from './useVectorPencil';
 import { useVectorDirectMove } from './useVectorDirectMove';
@@ -98,7 +103,7 @@ type Marker = { node:number; kind:'node'|'in'|'out'; x:number; y:number };
 const anchorCoordinate=(n:number)=>String(Number(n.toFixed(2)));
 const button='rounded-md border border-white/20 px-3 py-2 text-sm hover:bg-white/10 disabled:opacity-40';
 const prepareArtworkEdit=(previous:VectorGraphic|undefined,next:VectorGraphic|undefined)=>
-  prepareOutlineEdit(previous,reconcileGroupedArtwork(previous,next));
+  prepareOutlineEdit(previous,reconcileGroupedArtwork(previous,preserveLiveCompounds(previous,preserveVectorArtboards(previous,next))));
 const field='rounded-md border border-white/20 bg-[#12151c] px-3 py-2 text-sm w-full';
 
 export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGraphic;onClose:()=>void;onApply:(graphic:VectorGraphic,replacing:boolean)=>void}){
@@ -140,6 +145,8 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
     gesture.current=null;drag.current=null;setSnapGuides([]);
   });
   const {graphic,selection}=history.state.now;
+  const [selectedTextId,setSelectedTextId]=useState<string>();
+  useEffect(()=>{if(selectedTextId&&!graphic?.texts?.some(t=>t.id===selectedTextId))setSelectedTextId(undefined);},[graphic,selectedTextId]);
   const {dispatch}=history;
   useEffect(()=>{
     const action=pendingHistoryFocus.current;
@@ -185,7 +192,12 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
   const [assetError,setAssetError]=useState('');
   const [offsetDistance,setOffsetDistance]=useState('20');
   const [artboard,setArtboard]=useState<ArtboardSpec|null>(null);
-  const guide=artboard?artboardGuide(artboard):null;
+  // null explicitly selects legacy guide; undefined/default selects the first
+  // saved document board. A deleted active board falls back safely after Undo.
+  const [namedArtboardId,setNamedArtboardId]=useState<string|null|undefined>(initial?.artboards?.[0]?.id);
+  const activeNamedArtboard=namedArtboardId===null?undefined:
+    graphic?.artboards?.find(b=>b.id===namedArtboardId)??graphic?.artboards?.[0];
+  const guide=activeNamedArtboard?namedArtboardGuide(activeNamedArtboard):artboard?artboardGuide(artboard):null;
   const [snap,setSnap]=useState(false);
   const [snapGuides,setSnapGuides]=useState<SnapGuide[]>([]);
   const [busy,setBusy]=useState(false);
@@ -219,7 +231,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
   const [replacing,setReplacing]=useState(Boolean(initial));
   const recovery=useVectorForgeRecovery(history.state.pending?history.state.pending.before.graphic:graphic,initial,!busy&&!svgPending);
   const path=graphic?.paths[selected];
-  const pathEditable=vectorPathEditable(path);
+  const pathEditable=vectorPathEditable(path)&&!path?.liveCompound;
   const canvasEditable=pathEditable&&!path?.hidden;
   const visiblePaths=graphic?visibleOutlineRows(graphic.paths):[];
   const canSoloTool=activeCanvasTool==='edit'||activeCanvasTool==='hand';
@@ -237,7 +249,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
   const [anchorEditNotice,setAnchorEditNotice]=useState<{graphic:VectorGraphic;message:string}|null>(null);
   const anchorClosed=contour>0||Boolean(path?.closed);
   const minimumAnchors=anchorClosed?3:2;
-  const anchorGuard=!pathEditable?'Unlock the path in the outline to edit its anchors.':
+  const anchorGuard=path?.liveCompound?'Expand the compound result or release its original sources before editing anchors.':!pathEditable?'Unlock the path in the outline to edit its anchors.':
     busy||svgPending||history.state.pending?'Finish the current operation before editing anchors.':
     !editNodes[activeNode]?'Select a point on the active contour.':'';
   const insertReason=anchorGuard||(editNodes.length>=48?'This contour has 48 anchors. Delete an anchor before inserting another.':
@@ -266,7 +278,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
     }
   }
 
-  const openCopy=(next:VectorGraphic)=>{setSoloRequested(false);setCanvasTool('edit');viewport.setHand(false);setSnapGuides([]);gesture.current=null;opacityCanceled.current=false;drag.current=null;dispatch({type:'reset',snapshot:{graphic:initializeOutline(next),selection:{path:0,node:0,contour:0}}});setReplacing(false);clearComparison();setNewPath(false);setJoinChoice('');setAssetError('');};
+  const openCopy=(next:VectorGraphic)=>{setNamedArtboardId(next.artboards?.[0]?.id);setSoloRequested(false);setCanvasTool('edit');viewport.setHand(false);setSnapGuides([]);gesture.current=null;opacityCanceled.current=false;drag.current=null;dispatch({type:'reset',snapshot:{graphic:initializeOutline(next),selection:{path:0,node:0,contour:0}}});setReplacing(false);clearComparison();setNewPath(false);setJoinChoice('');setAssetError('');};
   async function openSvg(file:File){
     if(file.size>256_000){setAssetError('Choose an SVG smaller than 256 KB.');return;}
     setSvgPending(true);setAssetError('');
@@ -564,7 +576,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
     {node:i,kind:'node',x:n.x,y:n.y},
     ...(i===activeNode?(['in','out'] as const).flatMap(kind=>n[kind]?[{node:i,kind,x:n[kind]![0],y:n[kind]![1]}]:[]):[]),
   ]);
-  const ready=graphic?.paths.length&&graphic.paths.every(p=>p.nodes.length>=(p.closed?3:2));
+  const ready=Boolean(graphic&&(graphic.paths.length||graphic.texts?.length)&&graphic.paths.every(p=>p.nodes.length>=(p.closed?3:2)));
   return <dialog ref={dialog} aria-label="Vector Forge" onKeyDown={e=>{if(e.key==='Escape'&&(measureTool||marqueeTool||lassoTool)&&cancelCanvasTool()){e.preventDefault();e.stopPropagation();return;}if(!newPath&&!busy&&!svgPending)history.onKeyDown(e);}} onCancel={e=>{e.preventDefault();if(!cancelCanvasTool())onClose();}} className="m-auto max-h-[94vh] w-[min(920px,96vw)] rounded-xl bg-[#1a1e27] text-white p-5 border border-white/15 backdrop:bg-black/75 overflow-auto">
     <header className="flex justify-between gap-3 items-center mb-4"><h2 className="text-xl font-semibold">Vector Forge</h2><div className="flex flex-wrap gap-2">
       <button ref={undoButton} type="button" className={button} disabled={!history.canUndo||newPath||busy||svgPending} onClick={event=>{
@@ -682,9 +694,20 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
               return <g key={i} data-vector-canvas-path={i} {...vectorPathAppearanceProps(p.appearance)}>{visual}</g>;
             })}
           </g>
+          {soloIndex===undefined&&graphic?.texts?.map(t=><text key={t.id} x={t.x} y={t.y} fontFamily={VECTOR_TEXT_FONT_STACK} fontSize={t.fontSize} fontWeight={t.fontWeight} fill={t.fill}
+            textAnchor={t.align==='left'?'start':t.align==='right'?'end':'middle'} letterSpacing={t.letterSpacing} xmlSpace="preserve"
+            pointerEvents={busy||svgPending||newPath||activeCanvasTool!=='edit'?'none':'visiblePainted'} onPointerDown={event=>{event.stopPropagation();setSelectedTextId(t.id);}} data-vector-point-text={t.id}>
+            {t.text.split(/\r\n|\r|\n/).map((line,i)=><tspan key={i} x={t.x} dy={i?t.fontSize*t.lineHeight:0}>{line}</tspan>)}
+          </text>)}
+
+          {graphic?.artboards?.map(board=>board.id===activeNamedArtboard?.id?null:<g key={board.id} aria-hidden="true" pointerEvents="none">
+            <rect {...namedArtboardGuide(board).frame} fill="none" stroke="#a1a1aa" strokeWidth={1.5} strokeDasharray="8 8" vectorEffect="non-scaling-stroke"/>
+            <text x={board.x+3} y={Math.max(18,board.y-5)} fontSize={15} fill="#cbd5e1">{board.name}</text>
+          </g>)}
           {guide&&<g aria-hidden="true" pointerEvents="none" fill="none">
             <rect {...guide.frame} stroke="#ffffff" strokeWidth={2} strokeDasharray="12 8"/>
             <rect {...guide.safe} stroke="#65e1c5" strokeWidth={2} strokeDasharray="6 6"/>
+            {activeNamedArtboard&&<text x={guide.frame.x+3} y={Math.max(18,guide.frame.y-5)} fontSize={15} fill="#ffffff">{activeNamedArtboard.name}</text>}
           </g>}
           {!newPath&&repeatGhosts.length>0&&<g aria-label="Repeat draft outline" pointerEvents="none">
             {repeatGhosts.map(g=><path key={`${g.row}:${g.column}`} d={pathData(g.path)} fill={g.path.closed?'#56d3f5':'none'} fillRule={g.path.fillRule} fillOpacity={.15} stroke="#56d3f5" strokeWidth={2} strokeDasharray="5 5" vectorEffect="non-scaling-stroke"/>)}
@@ -825,6 +848,12 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
             {path.hidden&&!newPath&&<p className="text-xs text-white/65">Hidden from paint and export; mask links are retained.</p>}
             {!newPath&&<VectorGroupsPanel key={'groups-'+graphic.paths.length} graphic={graphic} onChange={setGraphic}/>}
             {!newPath&&<VectorLayoutPanel key={'layout-'+graphic.paths.length} graphic={graphic} activeIndex={selected} onChange={setGraphic}/>}
+            {!newPath&&<VectorLiveCompoundPanel key={'live-compound-'+selected} graphic={graphic} index={selected}
+              disabled={busy||svgPending||!!history.state.pending} onApply={(before,next,index)=>dispatch({type:'update',apply:old=>{
+                if(old.graphic!==before)return old;
+                const changed=prepareOutlineEdit(before,reconcileGroupedArtwork(before,next));
+                return changed===before?old:{graphic:changed,selection:{path:index,node:0,contour:0}};
+              }})}/>}
             <fieldset disabled={!pathEditable&&!newPath} className="min-w-0 space-y-2">
             {path.contours&&<div className="flex flex-wrap items-center gap-3 text-sm">
               <label>Contour <select aria-label="Vector contour" className={field} value={contour} onChange={e=>{setActiveContour(+e.target.value);setActiveNode(0);}}>
@@ -988,7 +1017,7 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
               return !next||next===old.graphic?old:{graphic:next,selection:{path:selected,node,contour:0}};
             }})}/>}
             {!newPath&&<VectorKnifePanel key={'knife-'+selected} graphic={graphic} index={selected} disabled={!!history.state.pending} onApply={(next,index)=>{commitGraphicAt(next,index);setJoinChoice('');}}/>}
-            {!newPath&&graphic.paths.length>1&&<button className={button} type="button" onClick={()=>{commitGraphicAt(remapVectorClips(graphic,graphic.paths.flatMap((_,i)=>i===selected?[]:[i])),0);}}>Remove path</button>}
+            {!newPath&&(graphic.paths.length>1||!!graphic.texts?.length)&&<button className={button} type="button" onClick={()=>{commitGraphicAt(remapVectorClips(graphic,graphic.paths.flatMap((_,i)=>i===selected?[]:[i])),0);}}>Remove path</button>}
             </fieldset>
           </>}
         </fieldset>
@@ -1001,7 +1030,10 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
           <VectorGraphicLibraryPanel graphic={graphic} onOpen={openCopy} disabled={busy||svgPending||newPath||!!history.state.pending}
             onPlace={(next,index)=>{commitGraphicAt(next,index);clearComparison();setJoinChoice('');setAssetError('');}}/>
           <VectorForgePathClipboardPanel graphic={graphic} selectedIndex={selected} disabled={busy||svgPending||newPath} onAppend={(next,first)=>{commitGraphicAt(next,first);clearComparison();setJoinChoice('');setAssetError('');}}/>
-          <VectorForgePresetsPanel graphic={graphic} path={path} onChangePath={editPath} onGuide={setArtboard} disabled={busy||svgPending||newPath}/>
+          <VectorForgePresetsPanel graphic={graphic} path={path} onChangePath={editPath} onGuide={next=>{setNamedArtboardId(null);setArtboard(next);}} disabled={busy||svgPending||newPath}/>
+          {graphic&&<VectorNamedArtboardsPanel graphic={graphic} activeId={activeNamedArtboard?.id} guideFrame={guide?.frame}
+            disabled={busy||svgPending||newPath||Boolean(history.state.pending)} onSelect={setNamedArtboardId}
+            onApply={(before,after)=>dispatch({type:'update',apply:old=>old.graphic===before?{...old,graphic:after}:old})}/>}
           {assetError&&<p className="text-sm text-red-300" role="alert">{assetError}</p>}
         </div>
         {path&&!newPath&&<form className="space-y-2 border-t border-white/15 pt-3" onSubmit={e=>void generate(e,true)}>
@@ -1014,8 +1046,10 @@ export function VectorForgeDialog({initial,onClose,onApply}:{initial?:VectorGrap
           <button type="submit" className={button} disabled={busy||!pathEditable||relatedClip||Boolean(path.contours)||!model.trim()||!revisePrompt.trim()}>Revise selected path</button>
         </form>}
         <VectorForgeDocumentPanel graphic={graphic} onOpen={openCopy} disabled={busy||svgPending||newPath}/>
-        <VectorTextToolPanel graphic={graphic} disabled={busy||svgPending||newPath}/>
-        <VectorForgeSvgExportPanel selectedPathIndex={selected} graphic={graphic} artboard={guide?.frame} disabled={busy||svgPending||newPath}/>
+        <VectorTextToolPanel texts={graphic?.texts??[]} selected={selectedTextId} onSelect={setSelectedTextId}
+          onChange={texts=>setGraphic(g=>!texts.length&&!g?.paths.length?undefined:{...(g??{title:'New vector graphic',paths:[]}),texts:texts.length?texts:undefined})}
+          disabled={busy||svgPending||newPath||!!history.state.pending}/>
+        <VectorForgeSvgExportPanel selectedPathIndex={selected} graphic={graphic} artboard={guide?.frame} namedArtboardId={activeNamedArtboard?.id} disabled={busy||svgPending||newPath}/>
         {ready&&graphic&&!newPath&&<a className={button+' inline-block mr-2'} href={vectorDataUrl(graphic)} download="kinocraft-vector.svg">Download SVG</a>}
         <button type="button" disabled={!ready||busy||newPath||svgPending} className={button+' bg-[#075e52]'} onClick={()=>{if(graphic){onApply(graphic,replacing);recovery.applied();}}}>{replacing?'Update vector layer':'Add vector to scene'}</button>
       </div>

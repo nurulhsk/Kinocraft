@@ -1,3 +1,4 @@
+import { drawDiagramImage } from './diagramImagePlacement';
 import {drawGraded,effectiveGrade} from './chromaCraft';
 import {drawParticles,normalizeParticles} from './particleForge';
 import { applyDepthMotion, layerDepthFactor } from './depthMotion';
@@ -12,6 +13,7 @@ import { captionWordPose } from './captionWordPose';
 import { motionPose } from './motionComposer';
 import { applyCamera, cameraAtTime } from './cameraMotion';
 import { clipVisible, clipWindow } from './layerClips';
+import { clipMotionClock, incomingBridgeMotionTime, outgoingBridgeMotionTime } from './bridgeMotionClock';
 import { drawAnimatedGraphic } from './animatedGraphics';
 import { drawTopicIcon } from './topicIcon';
 import { sceneDurationSec, sceneCaptionTiming } from './subtitles';
@@ -123,7 +125,9 @@ export function drawSceneToCanvas(
   showCaptions: boolean,
   imageCache: Map<string, HTMLImageElement>,
   showSafeZone = false,
-  captionStyle?: CaptionStyleConfig
+  captionStyle?: CaptionStyleConfig,
+  // Presentation-only time; localTime still owns visibility/captions/camera.
+  motionSceneTime = localTime
 ): void {
   const unit = Math.min(width, height) / 1080;
 
@@ -203,15 +207,16 @@ export function drawSceneToCanvas(
   for (const el of sorted) {
     if (!clipVisible(el, localTime, scene.duration)) continue;
     const window = clipWindow(el, scene.duration);
+    const clock = clipMotionClock(window,motionSceneTime);
     const factor = cameraPose ? layerDepthFactor(scene, el) : 1;
     if (el.layerLink || factor !== 1) {
       ctx.save();
       try {
         if (cameraPose) applyDepthMotion(ctx, cameraPose, factor, width, height);
-        if (el.layerLink) applyLinkedTransforms(ctx, scene, el, localTime, width, height, unit);
-        drawElement(ctx, el, localTime - window.start, window.end - window.start, width, height, unit, imageCache);
+        if (el.layerLink) applyLinkedTransforms(ctx, scene, el, motionSceneTime, width, height, unit);
+        drawElement(ctx, el, clock.time, clock.duration, width, height, unit, imageCache);
       } finally { ctx.restore(); }
-    } else drawElement(ctx, el, localTime - window.start, window.end - window.start, width, height, unit, imageCache);
+    } else drawElement(ctx, el, clock.time, clock.duration, width, height, unit, imageCache);
   }
 
   if (scene.cameraMotion?.enabled) ctx.restore();
@@ -647,8 +652,7 @@ function drawElement(
       if(el.diagram){
         const img=el.imageUrl?imageCache.get(el.imageUrl):undefined;
         if(img?.width&&img?.height){
-          const scale=Math.min(w/img.width,h/img.height),dw=img.width*scale,dh=img.height*scale;
-          ctx.drawImage(img,x+(w-dw)/2,y+(h-dh)/2,dw,dh);
+          drawDiagramImage(ctx,img,x,y,w,h,Boolean(el.fullBleed));
         }
         break;
       }
@@ -1082,16 +1086,16 @@ export function drawProjectFrame(ctx: CanvasRenderingContext2D, project: VideoPr
   if (!slice) return;
   const scene = slice.scene;
   const duration = getTransitionDuration(scene);
-  const draw = (target: CanvasRenderingContext2D, sc: Scene, local: number) => drawGraded(target,width,height,effectiveGrade(project.colorGrade,sc.colorGrade),graded=>drawSceneToCanvas(graded, {...sc, transition: 'cut'}, local, width, height, project.showCaptions, images, false, project.captionStyle));
+  const draw = (target: CanvasRenderingContext2D, sc: Scene, local: number, motionLocal=local) => drawGraded(target,width,height,effectiveGrade(project.colorGrade,sc.colorGrade),graded=>drawSceneToCanvas(graded, {...sc, transition: 'cut'}, local, width, height, project.showCaptions, images, false, project.captionStyle,motionLocal));
   if (duration <= 0 || slice.localTime >= duration) { draw(ctx, scene, slice.localTime); return; }
   const frames = computeBridgeTransitionFrames(scene.transition, slice.localTime / duration);
   const buffer = transitionBuffers.get(ctx) ?? document.createElement('canvas');
   transitionBuffers.set(ctx, buffer);
   if (buffer.width !== width) buffer.width = width;
   if (buffer.height !== height) buffer.height = height;
-  const layer = (sc: Scene, local: number, f: typeof frames.incoming) => {
+  const layer = (sc: Scene, local: number, motionLocal:number, f: typeof frames.incoming) => {
     const bc = buffer.getContext('2d'); if (!bc) throw new Error('Transition canvas unavailable');
-    draw(bc, sc, local);
+    draw(bc, sc, local,motionLocal);
     ctx.save(); ctx.globalAlpha = f.opacity; ctx.translate(width * f.translateXPct / 100, height * f.translateYPct / 100);
     ctx.translate(width / 2, height / 2); ctx.scale(f.scale, f.scale); ctx.translate(-width / 2, -height / 2);
     if (f.clipInsetRightPct > 0) { ctx.beginPath(); ctx.rect(0, 0, width * (1 - f.clipInsetRightPct / 100), height); ctx.clip(); }
@@ -1100,8 +1104,8 @@ export function drawProjectFrame(ctx: CanvasRenderingContext2D, project: VideoPr
   };
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, width, height);
   const previous = project.scenes[slice.sceneIndex - 1];
-  if (previous) layer(previous, previous.duration, frames.outgoing);
-  layer(scene, slice.localTime, frames.incoming);
+  if (previous) layer(previous,previous.duration,outgoingBridgeMotionTime(previous.duration,slice.localTime,duration),frames.outgoing);
+  layer(scene,slice.localTime,incomingBridgeMotionTime(slice.localTime,duration,Boolean(previous)),frames.incoming);
   if (frames.blackOverlayOpacity > 0) { ctx.save(); ctx.globalAlpha = frames.blackOverlayOpacity; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, width, height); ctx.restore(); }
 }
 

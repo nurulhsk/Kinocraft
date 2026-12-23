@@ -1,14 +1,19 @@
-import type { AspectRatio, CanvasElement, EntranceAnimation, MotionEasing, Scene } from '../types/studio';
+import {canonicalTerms} from './pulseAssetNames';
+import {hasMeaningfulPulseVisual,hasDesignedPulseTypography,type PulseVisualRequirement} from './pulseVisualIntent';
+import {typographicElements,analyzeTypographicScript,typographicTemplateFor} from './typographicStyle';
+import type {VectorReviewOwner} from './vectorLocalFeedback';
+import {approvedStructuredRoutes} from './pulseApprovedRoute';
+import type { AspectRatio, CanvasElement, EntranceAnimation, LibraryAsset, MotionEasing, Scene } from '../types/studio';
 import {
-  executePulseEnginePlan, planPulseEngineInstructions,
-  type PulseEngineInstruction, type PulseEnginePlan, type PulseEngineReportEntry,
+  executePulseEnginePlan, planPulseEngineInstructions, readyPulseInstructions,
+  type PulseEngineExecutor, type PulseEngineId, type PulseEngineInstruction, type PulseEnginePlan, type PulseEngineReportEntry,
 } from './pulseEngineContract';
 import { decideAutonomousSequence, statsFromPalette } from './chromaAutonomous';
 import { normalizeParticles, type ParticleSettings } from './particleForge';
 import { normalizeTypeMotion, type TypeMotionSettings } from './typeMotion';
 import {
   directPulseVectorGraphic, directPulseVectorScene,
-  pulseVectorForgeElements, pulseVectorSceneElements,
+  pulseVectorForgeElements, pulseVectorSceneElements, pulseVectorSceneDeclineReason,
 } from './pulseVectorForgeProducer';
 import { defaultData, readData, type DataKind } from './dataMotion';
 import { defaultGeo, readGeo, type GeoKind } from './geoMotion';
@@ -21,6 +26,7 @@ import type { EvidenceSegmentPlan } from './evidenceIntelligence';
 import type { DocumentarySegmentPlan } from './documentaryIntelligence';
 import type { SceneTemplateSegmentPlan } from './sceneTemplateIntelligence';
 import { sentenceIllustrationElements } from './sentenceIllustration';
+import { hasVisiblePulsePhoto, isRealPulsePhoto } from './pulseVisualRetention';
 import { localCameraMotion, localVisualHint, mergeLocalWithRule, type LocalSceneDirection } from './localDirector';
 import { understandScript } from './scriptUnderstanding';
 import { applyNeedBasedEngines, type EngineSelectionLog } from './pulseEngineSelection';
@@ -57,6 +63,9 @@ export interface PulseSceneApplyResult {
   applied: string[];
   /** Per-scene need-based engine selection (selected vs not-needed, with reasons). */
   engineSelection: EngineSelectionLog[];
+  vectorReviewOwners:VectorReviewOwner[];
+  vectorReviewDirections:readonly LocalSceneDirection[];
+  visualRequirements:PulseVisualRequirement[];
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
@@ -283,7 +292,7 @@ const normalizeWord = (w: string): string =>
   w.toLowerCase().replace(/^[^\p{L}\p{N}%]+|[^\p{L}\p{N}%]+$/gu, '');
 
 function applyCaption(scene: Scene, ins: PulseEngineInstruction, applied: string[], tag: string): void {
-  if (scene.captionHighlightedWords?.length) return; // manual highlights win
+  if (scene.captionHighlightedWords!==undefined) return; // manual highlights win
   const captionPlan = ins.payload.captionPlan as CaptionSegmentPlan | undefined;
   const emphasis = stringList(captionPlan?.emphasisWords);
   if (!emphasis.length) return;
@@ -317,6 +326,7 @@ function applyVectorForge(
   localDirection?: LocalSceneDirection,
   allDirections?: readonly LocalSceneDirection[],
   directionSource: 'local-director' | 'rule-director' = 'local-director',
+  forceNarrative=false,
 ): void {
   const subjects = stringList(ins.payload.subjects);
   // No detected subject (generic narration, unsupported named subject,
@@ -326,6 +336,9 @@ function applyVectorForge(
   // scene below so every built scene gets a new illustration.
   const prefix = `${scene.id}-pulse-vf-${ins.segmentIndex}`;
   if (scene.elements.some(e => e.id.startsWith(prefix))) return; // already applied
+  // An approved matched photo/input raster is already the meaningful visual.
+  // Do not hide it behind or replace it with a procedural illustration.
+  if (hasVisiblePulsePhoto(scene)) return;
   // Full-frame (owner verdict 2026-12-22): the illustration must MATCH
   // the sentence and fill the whole frame edge-to-edge — 16:9 landscape
   // and vertical alike, never a small centred panel on empty background
@@ -360,7 +373,7 @@ function applyVectorForge(
     }
     const { family, elements, background, cameraMotion: storyCamera, enginePlan } = sentenceIllustrationElements(
       caption, ins.segmentIndex, prefix, 1, aspectRatio,
-      { captions: allCaptions, index: ins.segmentIndex, visualHint: localDirection ? localVisualHint(localDirection) : undefined, direction: localDirection, directions: allDirections },
+      { captions: allCaptions, index: ins.segmentIndex, visualHint: localDirection ? localVisualHint(localDirection) : undefined, direction: localDirection, directions: allDirections,forceIllustration:forceNarrative },
     );
     const taken = new Set(scene.elements.map(e => e.id));
     for (const el of elements) {
@@ -372,7 +385,7 @@ function applyVectorForge(
       if (el.locked) continue;
       // Earned engine layers are never generic (audit 2026-12-23):
       // hiding them made Documentary/Evidence silently give nothing.
-      const generic = !el.documentary && !el.dataMotion && !el.geoMotion
+      const generic = !isRealPulsePhoto(el) && !el.documentary && !el.dataMotion && !el.geoMotion
         && (el.label.startsWith('AssetVault · ')
         || /^(Illustration stage|Color accent|Character ·|Subject ·|Topic illustration|Decorative pattern|Accent rule)/.test(el.label)
         || el.label === 'PulseCut kinetic headline'
@@ -461,6 +474,19 @@ function applyVectorForge(
     elements = []; // producer declined: designed setting fallback below
   }
   if (!elements.length) {
+    const decline = pulseVectorSceneDeclineReason(caption);
+    if (decline) {
+      // Explicit unsupported/over-budget named subjects are a review request,
+      // not permission to silently replace them with an unrelated setting.
+      scene.elements.push({
+        id: uniqueId(scene, prefix + '-review'), type: 'body',
+        label: 'Review needed · ' + decline, x: 8, y: 70, width: 84, height: 12,
+        color: '#ffffff', fontSize: 22, opacity: 1, animation: 'none', delay: 0,
+        text: 'Illustration needs review', zIndex: maxZ(scene) + 1,
+      });
+      applied.push(`${tag}: vector-forge declined — ${decline}; preserved existing visual layers`);
+      return;
+    }
     // Designed setting fallback, rotated by segment so consecutive
     // audio scenes are visibly different. The setting is editorial
     // background only — no narration fact is invented, and any named
@@ -792,6 +818,7 @@ export function applyPulseEngineDecisions(
   captions?: readonly string[],
   aspectRatio?: AspectRatio,
   localDirection?: readonly (LocalSceneDirection | null)[] | null,
+  options: { generatedInput?: boolean; executors?: Record<PulseEngineId, PulseEngineExecutor>; approvedAssets?:readonly LibraryAsset[]; originalScenes?:readonly Scene[] } = {},
 ): PulseSceneApplyResult {
   const allCaptions = captions ?? scenes.map(s => s.caption);
   // No-model intelligence is the DEFAULT director (owner 2026-12-22):
@@ -804,12 +831,23 @@ export function applyPulseEngineDecisions(
     ? mergeLocalWithRule(localDirection!, ruleDirection, allCaptions)
     : ruleDirection;
   const directionSource = hasLocal ? 'local-director' as const : 'rule-director' as const;
-  // Effective Qwen direction drives engine selection in the plan
-  // itself, not only the drawing pass (2026-12-23 abort fix).
-  const plan = planPulseEngineInstructions(allCaptions, hasLocal ? effectiveDirection : undefined);
-  const report = executePulseEnginePlan(plan, { scenes });
+  const plan = planPulseEngineInstructions(allCaptions, scenes.map(s => s.duration),
+    hasLocal ? effectiveDirection : undefined);
+  const report = executePulseEnginePlan(plan, { scenes }, options.executors);
+  // Readiness failures and blocked dependencies must never reach *any*
+  // scene application or the guarantee/finishing passes below.
+  const ready = readyPulseInstructions(plan, report);
   const applied: string[] = [];
   const out: Scene[] = structuredClone(scenes);
+  const approvedPhotoIds=out.map((scene,i)=>new Set(options.generatedInput&&options.approvedAssets&&options.originalScenes?.[i]?.id===scene.id
+    ? scene.elements.filter(e=>!e.hidden&&!e.locked&&e.id.startsWith(scene.id+'-directed-')&&isRealPulsePhoto(e)
+       &&!options.originalScenes![i].elements.some(p=>p.id===e.id)
+       &&options.approvedAssets!.some(a=>e.label===`AssetVault · ${a.name}`&&isRealPulsePhoto(a.elementTemplate)&&e.imageUrl===a.elementTemplate.imageUrl))
+       .map(e=>e.id):[]));
+  const approvedRoutes=out.map((scene,i)=>options.generatedInput&&options.approvedAssets&&options.originalScenes?.[i]?.id===scene.id
+    ? new Set([...approvedStructuredRoutes(scene,allCaptions[i]??scene.caption,options.approvedAssets)]
+      .filter(id=>!options.originalScenes![i].elements.some(e=>e.id===id))):new Set<string>());
+
 
   // ChromaCraft autonomous grade journey, decided from the pre-apply
   // palette exactly as pulseExecution did; a scene that already carries
@@ -822,10 +860,102 @@ export function applyPulseEngineDecisions(
   })));
 
   const preExisting = out.map(scene => new Set(scene.elements.map(e => e.id)));
-  const manualCameras = out.map(scene => scene.cameraMotion?.enabled ? structuredClone(scene.cameraMotion) : undefined);
+  // The normal PulseCut input is generated by directPulseLayers, not
+  // authored by the user. Its provisional camera cannot masquerade as
+  // a manual override and escape the final cross-video motion budget.
+  const manualCameras = out.map(scene => !options.generatedInput && scene.cameraMotion?.enabled ? structuredClone(scene.cameraMotion) : undefined);
+  if (options.generatedInput) for (const scene of out) scene.cameraMotion = undefined;
   const storyCameraScenes = new Set<number>();
+  const vectorReviewOwners:VectorReviewOwner[]=[];
+  const drawAndRecord=(...args:Parameters<typeof applyVectorForge>)=>{
+    const [scene,instruction]=args;
+    const before=new Set(scene.elements.map(e=>e.id));
+    applyVectorForge(...args);
+    if(options.generatedInput&&localDirection)for(const e of scene.elements){
+      if(!before.has(e.id)&&e.vectorGraphic)vectorReviewOwners.push({sceneIndex:instruction.segmentIndex,layerId:e.id});
+    }
+  };
 
-  for (const ins of plan.instructions) {
+  // The selected renderer is a proposal, not proof of a rendered visual.
+  // Literal data with a valid existing renderer must not be suppressed by an
+  // incorrect model vector/null choice.
+  const rendererFor=(i:number)=>{
+    const caption=allCaptions[i]??out[i].caption,rule=chooseRenderer(caption);
+    if(rule.kind==='d3-data'&&literalDataRows(caption).length>=2)return rule;
+    return chooseRenderer(caption,effectiveDirection?.[i]);
+  };
+  const explicitTitle=(i:number):string|undefined=>{
+    const caption=(allCaptions[i]??out[i].caption).trim();
+    const named=caption.match(/^(?:title|heading|শিরোনাম|शीर्षक)\s*[:：]\s*(.{1,120})$/iu)?.[1];
+    if(named)return named.trim();
+    const eng=effectiveDirection?.[i]?.engines;
+    // A bare title may be an intentional model-directed title, not a
+    // sentence copied from the separate SRT track.
+    if(eng?.renderer?.kind==='typographic'&&eng.template?.layout==='typographic'&&(eng.type?.headline?.trim()===caption||eng.asset?.icon?.trim())&&
+       /^[\p{L}\p{M}]+(?:\s+[\p{L}\p{M}]+){0,2}$/u.test(caption))return caption;
+  };
+  // Keep the existing actual tech/launch typography engine available.
+  // Ordinary narration, or an invalid Qwen request, is not a title card.
+  const techStyle=analyzeTypographicScript(allCaptions).enabled;
+  const explicitDesignedTech=(i:number)=>{
+    const caption=allCaptions[i]??out[i].caption;
+    if(!techStyle)return false;
+    const template=typographicTemplateFor(caption,i,allCaptions);
+    return ['chart-bars','split-comparison','pricing-cards','gauge','not-equal'].includes(template)&&
+      (literalDataRows(caption).length>0||/\b(?:versus|vs\.?|not equal|compared)\b/i.test(caption));
+  };
+  const visualRequirements:PulseVisualRequirement[]=out.map(s=>({sceneId:s.id,kind:'visual',aspectRatio}));
+  const generatedNonVector=(i:number)=>approvedRoutes[i].size>0||
+    Boolean(options.generatedInput&&(explicitTitle(i)||explicitDesignedTech(i)||rendererFor(i).kind==='d3-data'||rendererFor(i).kind==='three3d'||
+      plan.decisions[i]?.mode==='data-visual'));
+  // Intentional title design is actual native typography + authored visual
+  // treatment. A raw full-caption heading is deliberately not a fallback.
+  const designedTitle=(scene:Scene,i:number,title:string,structuredTech=false):boolean=>{
+    if(hasVisiblePulsePhoto(scene)||scene.elements.some(e=>!e.hidden&&e.locked))return false;
+    const original=options.originalScenes?.[i];
+    const generated=(e:CanvasElement)=>!e.locked&&(
+      (!original?.elements.some(p=>p.id===e.id)&&e.id.startsWith(scene.id+'-directed-'))||
+      (scene.id.startsWith('offline-')&&e.id.startsWith(scene.id+'-')&&e.fullBleed&&
+       (e.label.startsWith('Sentence illustration /')||e.label.startsWith('Vector Forge /'))) ||
+      (!original?.elements.some(p=>p.id===e.id)&&e.id.startsWith(scene.id+'-pulse-vf-')));
+    if(original?.elements.some(e=>!e.hidden&&e.opacity>0&&!generated(e)))return false;
+    const captionTerms=new Set(canonicalTerms(scene.caption));
+    const retainedIcon=scene.elements.find(e=>!e.hidden&&generated(e)&&e.type==='vector-icon'&&!!e.lucideIconName&&
+      options.approvedAssets?.some(a=>{
+        const terms=canonicalTerms(a.name);
+        return e.label===`AssetVault · ${a.name}`&&a.elementTemplate.type==='vector-icon'&&
+          a.elementTemplate.lucideIconName===e.lucideIconName&&terms.length>0&&terms.every(t=>captionTerms.has(t));
+      }));
+    const design=typographicElements(title,i,scene.id+'-pulse-designed-title',maxZ(scene)+1,aspectRatio??'16:9',{captions:structuredTech?allCaptions:[title],index:structuredTech?i:0,duration:scene.duration});
+    if(structuredTech&&!['chart-bars','split-comparison','pricing-cards','gauge','not-equal'].includes(design.template))return false;
+    // Do not add an arbitrary built-in icon to an intentional title.
+    const elements=design.elements.filter(e=>e.type!=='vector-icon');
+    const staged={...scene,backgroundColor:design.background,elements:[...elements]};
+    if(!hasDesignedPulseTypography(staged,aspectRatio))return false;
+    for(const e of scene.elements)if(!e.hidden&&generated(e)&&e!==retainedIcon)e.hidden=true;
+    if(retainedIcon){
+      retainedIcon.x=70;retainedIcon.y=15;retainedIcon.width=22;retainedIcon.height=22;
+      retainedIcon.zIndex=maxZ(staged)+maxZ(scene)+1;
+    }
+    for(const e of scene.elements)if(!e.hidden&&e.label==='PulseCut kinetic headline'&&
+       !original?.elements.some(p=>p.id===e.id))e.hidden=true;
+    scene.backgroundColor=design.background;scene.backgroundType='solid';scene.backgroundGradient=undefined;
+    scene.elements.push(...elements);scene.cameraMotion=undefined;
+    visualRequirements[i]={sceneId:scene.id,kind:'designed-typography',aspectRatio};
+    applied.push(`scene ${i+1} (${scene.id}): actual designed title treatment, separate caption stream preserved`);
+    return true;
+  };
+  // A model's null/invalid renderer is not permission to leave a scene blank.
+  // Fallback uses the deterministic script direction, not the rejected model's
+  // unrelated subject proposal.
+  const drawDirection=(i:number)=>{
+    const d=effectiveDirection?.[i];
+    return localDirection&&d?.engines?.vector?.draw?.trim()&&rendererFor(i).kind==='vector'
+      ? {direction:d,directions:effectiveDirection,source:'local-director' as const}
+      : {direction:ruleDirection[i],directions:ruleDirection,source:'rule-director' as const};
+  };
+
+  for (const ins of ready) {
     const scene = out[ins.segmentIndex];
     if (!scene) continue;
     const tag = `scene ${ins.segmentIndex + 1} (${scene.id})`;
@@ -844,7 +974,11 @@ export function applyPulseEngineDecisions(
         applyCaption(scene, ins, applied, tag);
         break;
       case 'vector-forge':
-        applyVectorForge(scene, ins, caption, plan.decisions[ins.segmentIndex], applied, tag, aspectRatio, captions ?? scenes.map(s2 => s2.caption), manualCameras[ins.segmentIndex], storyCameraScenes, effectiveDirection?.[ins.segmentIndex], effectiveDirection, directionSource);
+        if(generatedNonVector(ins.segmentIndex))break; // validated primary decision, not unconditional VectorForge
+        if(options.generatedInput){
+          const d=drawDirection(ins.segmentIndex);
+          drawAndRecord(scene,ins,caption,plan.decisions[ins.segmentIndex],applied,tag,aspectRatio,allCaptions,manualCameras[ins.segmentIndex],storyCameraScenes,d.direction,d.directions,d.source,true);
+        }else drawAndRecord(scene, ins, caption, plan.decisions[ins.segmentIndex], applied, tag, aspectRatio, captions ?? scenes.map(s2 => s2.caption), manualCameras[ins.segmentIndex], storyCameraScenes, effectiveDirection?.[ins.segmentIndex], effectiveDirection, directionSource);
         break;
       case 'evidence':
         evidenceElement(scene, ins, applied, tag);
@@ -877,6 +1011,10 @@ export function applyPulseEngineDecisions(
   // background ("still same"). Every built scene gets a designed
   // Vector Forge illustration unless it already carries one.
   out.forEach((scene, segmentIndex) => {
+    if(scene.elements.some(e=>!e.hidden&&approvedRoutes[segmentIndex].has(e.id))){
+      applied.push(`scene ${segmentIndex + 1} (${scene.id}): verified approved structured route carries scene; no forced illustration`);
+      return;
+    }
     const hasIllustration = aspectRatio
       ? scene.elements.some(e => !e.hidden && e.fullBleed)
       : scene.elements.some(e =>
@@ -896,11 +1034,11 @@ export function applyPulseEngineDecisions(
     // never attached). The generated illustration it replaces is
     // hidden, not deleted; a user's own full-bleed visual or a
     // background image always wins and the renderer is skipped.
-    const renderer = chooseRenderer(captions?.[segmentIndex] ?? scene.caption, effectiveDirection?.[segmentIndex]);
+    const renderer = options.generatedInput?rendererFor(segmentIndex):chooseRenderer(captions?.[segmentIndex] ?? scene.caption, effectiveDirection?.[segmentIndex]);
     if ((renderer.kind === 'three3d' || renderer.kind === 'd3-data')
       && !scene.elements.some(e => !e.hidden && /^(Three\.js 3D|D3 data) \//.test(e.label))
       && !(renderer.kind === 'd3-data' && scene.elements.some(e => !e.hidden && e.dataMotion))
-      && scene.backgroundType !== 'image' && !scene.backgroundImage) {
+      && !hasVisiblePulsePhoto(scene) && scene.backgroundType !== 'image' && !scene.backgroundImage) {
       const generatedFullBleed = (e: CanvasElement): boolean => Boolean(e.fullBleed)
         && (e.label.startsWith('Sentence illustration /')
           || e.label.startsWith('Vector Forge /')
@@ -927,11 +1065,11 @@ export function applyPulseEngineDecisions(
             ? '#c65a33' : bgLum > 0.35 ? '#176b6b' : '#48c7b1';
           const svg = renderer.kind === 'three3d'
             ? buildVaultGraphic('cube', '', [], {
-              background: sceneBg, ink, accent,
+              background: sceneBg, ink, accent, aspectRatio,
               subject: `${effectiveDirection?.[segmentIndex]?.subject ?? ''} ${captions?.[segmentIndex] ?? scene.caption}`,
             })
             : rows.length >= 1
-              ? buildVaultGraphic('bar', '', rows, { background: sceneBg, ink, accent })
+              ? buildVaultGraphic('bar', '', rows, { background: sceneBg, ink, accent, aspectRatio })
               : null;
           if (svg) {
             for (const e of scene.elements) {
@@ -961,6 +1099,23 @@ export function applyPulseEngineDecisions(
         } catch { /* fall through to vector illustration */ }
       }
     }
+    if(options.generatedInput){
+      const title=explicitTitle(segmentIndex);
+      if(title&&designedTitle(scene,segmentIndex,title))return;
+      if(hasMeaningfulPulseVisual(scene,aspectRatio))return;
+      if(explicitDesignedTech(segmentIndex)&&designedTitle(scene,segmentIndex,scene.caption,true))return;
+      const prefix=scene.id+`-pulse-vf-${segmentIndex}`,original=options.originalScenes?.[segmentIndex];
+      const failedDraft=scene.elements.some(e=>e.id.startsWith(prefix)&&!original?.elements.some(p=>p.id===e.id));
+      if(failedDraft)scene.elements=scene.elements.filter(e=>!e.id.startsWith(prefix)||original?.elements.some(p=>p.id===e.id));
+      const d=failedDraft?{direction:ruleDirection[segmentIndex],directions:ruleDirection,source:'rule-director' as const}:drawDirection(segmentIndex);
+      applied.push(`scene ${segmentIndex+1} (${scene.id}): no completed alternative visual; generating actual narrative artwork instead of caption fallback`);
+      drawAndRecord(scene,{id:`seg${segmentIndex}:narrative-visual-fallback`,engine:'vector-forge',segmentIndex,role:'support',priority:30,
+        timing:{startSec:0,endSec:scene.duration,beatsSec:[]},intent:'meaningful narrative illustration',payload:{subjects:plan.decisions[segmentIndex]?.subjects??[]},
+        constraints:[],dependsOn:[],fallback:'preserve-existing',reason:'no actual alternative visual',subTasks:[]} as PulseEngineInstruction,
+        allCaptions[segmentIndex]??scene.caption,plan.decisions[segmentIndex],applied,`scene ${segmentIndex+1} (${scene.id})`,aspectRatio,
+        allCaptions,manualCameras[segmentIndex],storyCameraScenes,d.direction,d.directions,d.source,true);
+      return;
+    }
     // Model-authoritative: even with a compiled illustration present,
     // the model's whole-script subject must drive the scene (redraw
     // inside applyVectorForge hides the generated layer). Only skip
@@ -988,7 +1143,7 @@ export function applyPulseEngineDecisions(
       applied.push(`scene ${segmentIndex + 1} (${scene.id}): vector-forge not selected by PulseCut/model; ${eng.template?.layout ?? 'type/evidence'} treatment carries scene`);
       return;
     }
-    applyVectorForge(scene, {
+    drawAndRecord(scene, {
       id: `seg${segmentIndex}:vector-forge-guarantee`,
       engine: 'vector-forge', segmentIndex, role: 'support', priority: 30,
       timing: { startSec: 0, endSec: scene.duration, beatsSec: [] },
@@ -1069,13 +1224,33 @@ export function applyPulseEngineDecisions(
     }
   });
 
+  // A verified geographic or blood-flow mechanism panel is the focal image,
+  // not a small floating widget. Preserve its actual map projection,
+  // data and author ownership; only make its portrait frame readable.
+  if(options.generatedInput&&aspectRatio==='9:16')out.forEach((scene,i)=>{
+    for(const e of scene.elements)if(!e.hidden&&!e.locked&&(e.geoMotion||e.graphicKind==='vm-blood-circulation')&&approvedRoutes[i]?.has(e.id)){
+      e.x=4;e.width=92;e.y=12;e.height=66;
+    }
+  });
+
+  // Narration captions already have their own timeline. Generated raw
+  // transcript headlines must not float above real narrative artwork.
+  // Preserve all user-authored text and explicitly designed titles.
+  if(options.generatedInput)out.forEach((scene,i)=>{
+    if(visualRequirements[i]?.kind!=='visual')return;
+    const original=options.originalScenes?.[i];
+    for(const e of scene.elements)if(!e.hidden&&!e.locked&&
+      e.label==='PulseCut kinetic headline'&&e.text===scene.caption&&
+      !original?.elements.some(p=>p.id===e.id)) e.hidden=true;
+  });
+
   // Need-based engine selection (owner correction 2026-12-23): all
   // engines stay available, PulseCut uses one only if the scene
   // needs it; if not needed it gives nothing. Runs last so it can
   // judge the layers earlier instructions created, add at most one
   // earned overlay, and clean up forced overlays from the old pass.
   const engineSelection = applyNeedBasedEngines(
-    out, allCaptions, effectiveDirection, preExisting, applied,
+    out, allCaptions, effectiveDirection, preExisting, applied, approvedRoutes, approvedPhotoIds,
   );
 
   // Finishing (owner 2026-12-23): subtle grade / transition / effects
@@ -1103,5 +1278,5 @@ export function applyPulseEngineDecisions(
     }
   });
 
-  return { scenes: out, plan, report, applied, engineSelection };
+  return { scenes: out, plan, report, applied, engineSelection,vectorReviewOwners,vectorReviewDirections:effectiveDirection,visualRequirements };
 }

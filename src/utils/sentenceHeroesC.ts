@@ -1376,7 +1376,63 @@ export const HEROES_C: Record<string, HeroFn> = {
  * HEROES_C, whose catalogue is mirrored by the hero-detail recipes):
  * goat-only, water carrier and market stall.
  */
+/** Native side-view seated dog: independent body/head/ear/paws/tail,
+ * not a generic animal glyph. The caption supplies the dog; no extra species. */
+const seatedDog:HeroFn=(d,cx,baseY,h)=>{
+ const k=kit(d,cx,baseY,h),p:VectorPath[]=[];
+ p.push(k.ell('Dog ground shadow',0,.06,.65,.055,'#665b50'));
+ p.push(k.blob('Dog hindquarters',[[-.52,.08],[-.64,.3],[-.45,.53],[-.13,.57],[.07,.31],[-.06,.08]],'#8e5a37'));
+ p.push(k.blob('Dog chest',[[-.15,.14],[-.2,.55],[.03,.73],[.3,.62],[.31,.2],[.18,.1]],'#bd8958'));
+ p.push(k.blob('Dog chest light',[[.02,.12],[-.02,.49],[.16,.61],[.25,.51],[.2,.13]],'#dec09a'));
+ p.push(k.blob('Dog front leg',[[.12,.12],[.08,.39],[.22,.43],[.29,.12]],'#a77146'));
+ p.push(k.ell('Dog front paw',.21,.09,.13,.055,'#754931'));
+ p.push(k.ell('Dog folded hind paw',-.3,.085,.17,.07,'#754931'));
+ p.push(k.blob('Dog head',[[.02,.61],[-.01,.84],[.17,.98],[.37,.91],[.5,.75],[.4,.56],[.18,.54]],'#c58d5c'));
+ p.push(k.blob('Dog muzzle',[[.34,.64],[.47,.74],[.64,.68],[.67,.57],[.52,.54],[.37,.57]],'#d9b58c'));
+ p.push(k.blob('Dog hanging ear',[[-.04,.89],[.13,.94],[.17,.72],[.03,.6],[-.08,.74]],'#704126'));
+ p.push(k.circ('Dog eye',.34,.79,.035,'#242125'));
+ p.push(k.circ('Dog eye glint',.35,.8,.01,'#fff6e8'));
+ p.push(k.ell('Dog nose',.65,.63,.055,.045,'#302622'));
+ p.push(k.line('Dog mouth',[[.43,.57],[.55,.565],[.63,.59]],'#684132',.018));
+ p.push(k.blob('Dog curved tail',[[-.44,.2],[-.67,.2],[-.77,.34],[-.7,.46],[-.63,.39],[-.57,.29],[-.43,.31]],'#8e5a37'));
+ return p;
+};
+const darkSky:HeroFn=(d,cx,baseY,h)=>{
+ const k=kit(d,cx,baseY,h);
+ return [k.blob('Dark approaching cloud',[[-.7,.57],[-.75,.76],[-.5,.87],[-.34,.81],[-.12,1],[.15,.97],[.24,.83],[.52,.88],[.68,.75],[.72,.58],[.37,.5],[-.32,.51]],'#354052'),
+  k.blob('Cloud shaded underside',[[-.7,.57],[-.42,.64],[-.12,.6],[.2,.67],[.48,.61],[.72,.58],[.37,.5],[-.32,.51]],'#242a3a'),
+  k.blob('Distant dark cloud',[[-.55,.29],[-.45,.41],[-.23,.37],[-.03,.46],[.18,.34],[.23,.23],[-.18,.2]],'#50596c')];
+};
+const sundial:HeroFn=(d,cx,baseY,h)=>{
+ const k=kit(d,cx,baseY,h),p:VectorPath[]=[];
+ p.push(k.ell('Sundial base',0,.19,.64,.18,'#685a49'));
+ p.push(k.ell('Sundial dial face',0,.26,.6,.18,'#d2b998'));
+ p.push(k.ell('Sundial inner ring',0,.28,.52,.14,'#ebd5b3','#927950',.012));
+ for(let i=0;i<12;i++){const q=i*Math.PI/6;p.push(k.line('Sundial hour mark '+i,[[Math.cos(q)*.48,.28+Math.sin(q)*.12],[Math.cos(q)*.42,.28+Math.sin(q)*.095]],'#806947',.016));}
+ p.push(k.poly('Sundial cast shadow',[[-.03,.28],[.5,.17],[.2,.28]],'#978669'));
+ p.push(k.poly('Sundial gnomon',[[-.04,.28],[-.02,.76],[.24,.28]],'#8a7354'));
+ p.push(k.line('Sundial gnomon edge',[[-.02,.76],[.24,.28]],'#f6e6c6',.022));
+ return p;
+};
+/** Earth-Sun orbital schematic; schematic scale, exactly the two named
+ * bodies. No added planets, moon, satellite or fictional motion. */
+const earthSunOrbit:HeroFn=(d,cx,baseY,h)=>{
+ const k=kit(d,cx,baseY,h),p:VectorPath[]=[];
+ p.push(k.ell('Earth orbit path',0,.58,.82,.37,'none','#91a8bc',.018));
+ p.push(k.circ('Sun outer glow',0,.58,.24,'#d68c28'));
+ p.push(k.circ('Sun core',0,.58,.2,'#f4c45b'));
+ p.push(k.ell('Sun light face',-.045,.64,.11,.07,'#ffdc88'));
+ p.push(k.circ('Earth globe',.7,.39,.105,'#3a82c7'));
+ p.push(k.blob('Earth continent one',[[.63,.42],[.67,.47],[.74,.45],[.72,.4],[.65,.38]],'#79b68b'));
+ p.push(k.blob('Earth continent two',[[.71,.36],[.78,.39],[.76,.34],[.72,.31]],'#79b68b'));
+ p.push(k.ell('Earth reflected light',.675,.43,.025,.04,'#aad5ec'));
+ return p;
+};
 export const SUBJECT_HEROES_C: Record<string, HeroFn> = {
+  'earth-sun-orbit':earthSunOrbit,
+  'seated-dog':seatedDog,
+  'dark-sky':darkSky,
+  sundial,
   goat,
   'water-carrier': waterCarrier,
   'market-stall': marketStall,

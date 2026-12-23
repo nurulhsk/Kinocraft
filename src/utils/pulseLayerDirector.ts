@@ -1,4 +1,6 @@
 import {preservePulseIdentity} from './pulseVisualIdentity';
+import {hasVisiblePulsePhoto,isCompiledPulseIllustration,isRealPulsePhoto} from './pulseVisualRetention';
+import {words,stop,terms,canonical,canonicalTerms,exactAsset} from './pulseAssetNames';
 import {pulseBackground} from './pulseBackground';
 import {stylePulseStatistic} from './pulseTypography';
 import {directPulseColors} from './pulseColorDirection';
@@ -27,12 +29,7 @@ import { sceneDurationSec, sceneCaptionTiming, type SubtitleCue } from './subtit
 import type { MotionTracks } from './motionComposer';
 import type { CanvasElement, DetectedBeat, DetectedPause, LibraryAsset, Scene, AspectRatio } from '../types/studio';
 
-const words = (s:string): string[] => s.toLowerCase().normalize('NFKC').match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
-const stop = new Set('visual artwork procedural backdrop graphic shape vector svg editorial studio icon image photo illustration the a an of to in is are was were and or but it this that for with from on as by be have has had not at we you they he she icon image photo graphic vector illustration'.split(' '));
-const terms = (s:string) => [...new Set(words(s).filter(w=>w.length>1&&!stop.has(w)))];
-const aliases: Record<string,string> = {'পানি':'water','জল':'water','নদী':'river','গাছ':'tree','বন':'forest','টাকা':'money','কারখানা':'factory','বিদ্যুৎ':'electricity','पानी':'water','नदी':'river','पेड़':'tree','जंगल':'forest','पैसा':'money','कारखाना':'factory','बिजली':'electricity'};
 const concepts: Record<string,string[]> = {water:['droplets','waves'],river:['waves','water'],forest:['tree','pine'],tree:['pine','leaf'],money:['coins','wallet'],electricity:['zap','battery'],energy:['zap','battery'],power:['zap'],pollution:['factory','smog'],technology:['computer','circuit'],death:['skull'],love:['heart'],fear:['shield'],time:['clock'],life:['heart','sprout'],human:['person','users'],people:['users'],earth:['globe'],world:['globe'],school:['book','graduation'],work:['briefcase'],home:['house'],night:['moon'],sun:['sun'],food:['utensils'],travel:['map','compass'],music:['music','audio']};
-Object.assign(aliases, {'মানুষ':'human','জীবন':'life','মৃত্যু':'death','ভালোবাসা':'love','সময়':'time','পৃথিবী':'earth','সূর্য':'sun','চাঁদ':'moon','বাড়ি':'home','খাবার':'food','मनुष्य':'human','जीवन':'life','मृत्यु':'death','प्यार':'love','समय':'time','पृथ्वी':'earth','सूरज':'sun','चाँद':'moon','घर':'home','भोजन':'food'});
 Object.assign(concepts,{moon:['moon'],science:['atom','microscope'],space:['planet','orbit','rocket'],health:['heart','stethoscope'],computer:['monitor','laptop'],ocean:['waves','fish'],rain:['cloud','droplets'],growth:['sprout','trending'],war:['shield','swords'],poverty:['wallet','house'],communication:['message','phone']});
 // Phrase-level intent: modifiers are not independent visual subjects.
 const phraseConcepts: Record<string,string[]> = {
@@ -55,27 +52,28 @@ function visualIntents(text:string, focusFrom:number) {
   if(ambiguous){result.push({query:w,alternatives:[],at:j,key:w,explicit:true});continue;}
   if(semantic){const {concept,length}=semantic;result.push({query:tokens.slice(j,j+length).join(' '),alternatives:[...concept.representations],at:j,key:concept.id,explicit:false,semantic:true});j+=length-1;continue;}
   if(stop.has(w)||modifiers.has(w)||w.length<2)continue;
-  const root=aliases[w]??w;
+  const root=canonical(w);
   result.push({query:w,alternatives:[],at:j,key:root,explicit:false});
  }
  return result;
 }
-const expand = (s:string) => [...new Set(terms(s).flatMap(w=>{const root=aliases[w]??w;const singular=root.replace(/s$/,'');return [w,root,singular,...(concepts[root]??concepts[singular]??[])];}))];
+const expand = (s:string) => [...new Set(terms(s).flatMap(w=>{const root=canonical(w);const singular=root.replace(/s$/,'');return [w,root,singular,...(concepts[root]??concepts[singular]??[])];}))];
 const safeAsset = (a:LibraryAsset) => {const t=a.elementTemplate;return !t.hidden && !t.layerLink && (t.type==='vector-icon'&&!!t.lucideIconName || t.type==='image'&&!!(t.imageUrl||t.vectorForge) || t.type==='pattern-visual'&&!!t.patternKind || t.type==='graphic-shape'&&!!t.graphicShapeKind) && !t.chartValues && !t.dataMotion && !t.geoMotion && !t.documentary;};
 export function buildPulseAssetIndex(catalog:readonly LibraryAsset[]) {
- return catalog.filter(safeAsset).map(asset=>({asset,name:new Set(terms(asset.name)),tags:new Set(terms(asset.tags.join(' '))), description:new Set(terms(asset.description)), curated:curatedAssetPhrases(asset).map(p=>words(p))}));
+ return catalog.filter(safeAsset).map(asset=>({asset,name:new Set(terms(asset.name)),canonicalName:new Set(canonicalTerms(asset.name)),tags:new Set(canonicalTerms(asset.tags.join(' '))), description:new Set(canonicalTerms(asset.description)), curated:curatedAssetPhrases(asset).map(p=>words(p))}));
 }
 type Index = ReturnType<typeof buildPulseAssetIndex>;
+
 function visualKey(a:LibraryAsset){const t=a.elementTemplate;return t.lucideIconName?`icon:${t.lucideIconName}`:t.imageUrl?`image:${t.imageUrl}`:t.patternKind?`pattern:${t.patternKind}`:t.graphicShapeKind?`shape:${t.graphicShapeKind}`:a.id;}
 function pick(index:Index, text:string, used:Set<string>, previous:Set<string>, covered:Set<string>, recent:ReadonlyMap<string,number>, sceneIndex:number, ratio:AspectRatio, selected:readonly LibraryAsset[], statistic:boolean, contextTokens:readonly string[], at:number) {
- const direct=terms(text), query=expand(text); const shortlist:{asset:LibraryAsset;score:number}[]=[];
+ const direct=terms(text), query=[...new Set(expand(text).map(canonical))]; const shortlist:{asset:LibraryAsset;score:number}[]=[];
  for(const item of index){const key=visualKey(item.asset);if(used.has(key))continue;
- const literal=direct.filter(w=>item.name.has(w)); const exact=query.filter(w=>item.name.has(w)); const tags=query.filter(w=>item.tags.has(w));
+ const literal=direct.filter(w=>item.name.has(w)); const exact=query.filter(w=>item.canonicalName.has(w)); const tags=query.filter(w=>item.tags.has(w));
  const semanticPhrase=item.curated.some(p=>p.length===1?direct.includes(p[0]):p.some(w=>direct.includes(w))&&contextTokens.some((_,i)=>i<=at&&at<i+p.length&&p.every((w,j)=>contextTokens[i+j]===w)));
  if(!exact.length && (!item.asset.isCustom||!tags.length) && !semanticPhrase)continue;
  const fresh=exact.filter(w=>!covered.has(w)).length;
  const representation=item.asset.elementTemplate.type==='image'?5:item.asset.elementTemplate.type==='vector-icon'?3: -8;
- const value=representation+(semanticPhrase?18:0)+literal.length*12+exact.length*5+fresh*6+Math.min(3,tags.length)*2+Math.min(2,query.filter(w=>item.description.has(w)).length)+(item.asset.isCustom?4:0)+(item.asset.elementTemplate.type==='image'?3:0)-(previous.has(key)?9:recentVisualPenalty(recent.get(key),sceneIndex))-Math.max(0,item.name.size-exact.length)*2;
+ const value=representation+(semanticPhrase?18:0)+literal.length*12+exact.length*5+fresh*6+Math.min(3,tags.length)*2+Math.min(2,query.filter(w=>item.description.has(w)).length)+(item.asset.isCustom?4:0)+(item.asset.elementTemplate.type==='image'?3:0)-(previous.has(key)?9:recentVisualPenalty(recent.get(key),sceneIndex))-Math.max(0,item.canonicalName.size-exact.length)*2;
  if(value>0){shortlist.push({asset:item.asset,score:value});shortlist.sort((a,b)=>b.score-a.score);if(shortlist.length>4)shortlist.pop();}}
  return choosePulseCandidate(shortlist,selected,ratio,statistic);
 }
@@ -121,7 +119,7 @@ export function directPulseLayers(scenes:readonly Scene[], catalog:readonly Libr
  const aligned=cue?.text===scene.caption&&recognized.length===tokens.length&&recognized.length>0&&recognized.every((w,i)=>w.token===tokens[i]&&Number.isFinite(w.time)&&Number.isFinite(w.end)&&w.end>=w.time&&w.time>=start+timing.start-.002&&w.time<=start+timing.end+.002&&(!i||w.time>=recognized[i-1].time));
  if(aligned)recognized.forEach((w,i)=>{onsets[i]=Math.max(timing.start,Math.min(timing.end,w.time-start));});
  const assets:LibraryAsset[]=[];const entries:number[]=[];
- const remember=(a:LibraryAsset,entry:number)=>{assets.push(a);entries.push(entry);used.add(visualKey(a));terms(a.name).forEach(w=>covered.add(w));};
+ const remember=(a:LibraryAsset,entry:number)=>{assets.push(a);entries.push(entry);used.add(visualKey(a));canonicalTerms(a.name).forEach(w=>covered.add(w));};
  const context=narrative[sceneIndex];
  const reference=pulseStoryReference(text,previousAssets,sceneIndex>0&&chapters[sceneIndex]===chapters[sceneIndex-1]);
  const proposedRoutes=routePulseEngines(text,catalog,d-timing.start);
@@ -158,26 +156,36 @@ export function directPulseLayers(scenes:readonly Scene[], catalog:readonly Libr
  if(intent.explicit){
   // Match complete phrases before individual aliases; never select a generic modifier.
   for(const phrase of [intent.query,...intent.alternatives]){
-   const q=terms(phrase);
-   match=index.filter(v=>!used.has(visualKey(v.asset))&&q.length>0&&q.every(w=>v.name.has(w))&&v.name.size===q.length).sort((a,b)=>Number(b.asset.elementTemplate.type==='image')-Number(a.asset.elementTemplate.type==='image')||Number(!!b.asset.isCustom)-Number(!!a.asset.isCustom)||a.asset.id.localeCompare(b.asset.id))[0]?.asset;
+   match=exactAsset(index,phrase,used,visualKey);
    if(match)break;
   }
  }
  if(!match&&intent.semantic){
+  match=exactAsset(index,intent.query,used,visualKey,true);
   for(const representation of intent.alternatives){
-   const q=terms(representation);
-   match=index.filter(v=>!used.has(visualKey(v.asset))&&q.length>0&&q.every(w=>v.name.has(w))&&v.name.size===q.length).sort((a,b)=>Number(b.asset.elementTemplate.type==='image')-Number(a.asset.elementTemplate.type==='image')||Number(!!b.asset.isCustom)-Number(!!a.asset.isCustom)||a.asset.id.localeCompare(b.asset.id))[0]?.asset;
+   if(match)break;
+   match=exactAsset(index,representation,used,visualKey);
    if(match)break;
   }
  }
  if(!match&&!intent.explicit&&!intent.semantic){
  const remembered=context.recurring.has(intent.query)?recurringAssets.get(intent.key):undefined;
- match=reference&&terms(reference.name).includes(intent.query)&&!used.has(visualKey(reference))?reference:remembered&&!used.has(visualKey(remembered))?remembered:pick(index,intent.query,used,previous,covered,recent,sceneIndex,ratio,assets,/\d\s*(?:%|percent|million|billion|crore|lakh)/i.test(text),tokens,intent.at);
+ match=exactAsset(index,intent.query,used,visualKey,true)??(reference&&canonicalTerms(reference.name).includes(canonical(intent.query))&&!used.has(visualKey(reference))?reference:remembered&&!used.has(visualKey(remembered))?remembered:pick(index,intent.query,used,previous,covered,recent,sceneIndex,ratio,assets,/\d\s*(?:%|percent|million|billion|crore|lakh)/i.test(text),tokens,intent.at));
  }
  if(!match)continue;
  remember(match,entry);lastSelected=intent;seenConcepts.add(intent.key);selectedSides.add(side);
  if(context.recurring.has(intent.query))recurringAssets.set(intent.key,match);
  if(!causalPair&&!listLike&&!explicit.length&&!relational)break;
+ }
+ // The first compiler's authored full-bleed illustration is meaningful
+ // input. Never discard it for a generic icon. A directly matched photo or
+ // approved routed template may supersede it, while keeping it editable.
+ const compiled=scene.elements.some(e=>!e.hidden&&isCompiledPulseIllustration(e));
+ const protectedInput=hasVisiblePulsePhoto(scene)||scene.elements.some(e=>!e.hidden&&e.locked);
+ const matchedPhoto=assets.some(a=>isRealPulsePhoto(a.elementTemplate));
+ if(protectedInput||(compiled&&!matchedPhoto&&!routed)){
+  const retained=structuredClone(scene);
+  previous=new Set();previousAssets=[];previousScene=retained;start+=d;return retained;
  }
  if(!assets.length){const abstract=fallback('pattern-visual')??fallback('graphic-shape');if(abstract)remember(abstract,0);}
  const usedEntrances:CanvasElement['animation'][]=[];
@@ -231,7 +239,8 @@ export function directPulseLayers(scenes:readonly Scene[], catalog:readonly Libr
   for(const e of elements){if(e.type==='heading'||e.type==='animated-graphic')continue;const old=previousScene.elements.find(p=>p.label===e.label);if(canCarryPulseVisual(old,e,sceneDurationSec(previousScene),sameBackground))e.animation='none';}
  }
  for(const key of used)recent.set(key,sceneIndex); previous=used;start+=d;
- const result:Scene={...styledScene,elements,cameraMotion,transition:'cut',transitionSource:'smart',transitionReason:'Preserve narration timing; contextual native motion and compatible visual match cuts'};
+ const displaced=compiled?scene.elements.filter(isCompiledPulseIllustration).map(e=>({...structuredClone(e),hidden:true})):[];
+ const result:Scene={...styledScene,elements:[...displaced,...elements],cameraMotion,transition:'cut',transitionSource:'smart',transitionReason:'Preserve narration timing; contextual native motion and compatible visual match cuts'};
  previousAssets=assets;previousScene=result;return result;
  });
 }

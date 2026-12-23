@@ -131,7 +131,8 @@ export function sceneCaptionTiming(scene: Scene) {
   return {start, end, duration: end - start};
 }
 export function sceneDurationSec(scene: Pick<Scene, 'duration' | 'captionWindow'>) {
-  return Math.max(scene.captionWindow ? 0.001 : 0.5, Number.isFinite(scene.duration) ? scene.duration : 0.5);
+  // Positive authored or decoded durations are exact even without subtitle cues.
+  return Number.isFinite(scene.duration) && scene.duration > 0 ? Math.max(0.001, scene.duration) : 0.5;
 }
 
 /** Trim a cue without crossing its neighbors, while preserving at least one millisecond. */

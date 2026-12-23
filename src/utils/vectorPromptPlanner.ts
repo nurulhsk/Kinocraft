@@ -5,6 +5,7 @@ import {generatedArtworkFootprint} from './vectorComposition';
 import type {VectorGenerationContract} from './vectorGenerationContract';
 import {animalBuilders} from './vectorAnimals';
 import {peopleBuilders} from './vectorPeople';
+import {buildHumanPose,type HumanPose} from './vectorHumanPose';
 import {worldBuilders} from './vectorUncommonWorld';
 import {designedCloudNodes,horizonNodes,scenePalettes} from './vectorShapeLanguage';
 import {sceneDepthPaths} from './vectorSceneDepth';
@@ -35,7 +36,7 @@ const partColorRules:Partial<Record<Subject,readonly PartColorRule[]>>={
  satellite:[{aliases:['solar panels','solar panel','panels','panel'],requirement:'Solar panel',targets:/^(left|right)-cells$/},{aliases:['antenna dish','antenna','dish'],requirement:'Antenna',targets:/^dish(-face)?$/}],
 };
 type AssignedPart={rule:PartColorRule;accent:Accent};
-type Geometry={clockTime?:[number,number,number];leafCount?:number;lensScale?:number};
+type Geometry={clockTime?:[number,number,number];leafCount?:number;lensScale?:number;humanPose?:HumanPose};
 type Brief={subject:Subject;accent:Accent;partColors:readonly AssignedPart[];geometry:Geometry;shadow:boolean;modern:boolean;prompt:string;};
 const synonyms:Record<Subject,RegExp>={camera:/\b(camera|photographic camera)\b/i,rocket:/\b(rocket|spaceship|spacecraft)\b/i,plant:/\b(plant|houseplant|potted plant)\b/i,clock:/\b(clock|wall clock)\b/i,bulb:/\b(light bulb|lightbulb|bulb)\b/i,satellite:/\b(satellite|space satellite)\b/i,
  person:/\b(person|human figure|human|figure)\b/i,tree:/\btree\b/i,mountain:/\b(mountain|mountains|mountain peak)\b/i,wave:/\b(ocean wave|sea wave|waves|wave|ocean)\b/i,sun:/\bsun\b/i,cloud:/\b(rain cloud|rainy cloud|storm cloud|cloud with rain)\b/i,
@@ -242,6 +243,13 @@ export function interpretVectorPrompt(prompt:string):Brief{
  let residual=normalized.replace(/\b(?:no text|transparent background|without (?:a )?shadow|no shadows?)\b/g,'');
  if(/\b(?:without|no|not|except)\b/.test(residual))throw Error('That exclusion is not supported by the offline planner yet.');
  const geometry:Geometry={};
+ if(subject==='person'){
+  residual=residual.replace(/\b(walking|running|reaching upward)(?:\s+(left|right))?\b/g,(_all,action:string,direction:string|undefined)=>{
+   if(geometry.humanPose)throw Error('Choose one human action per drawing.');
+   geometry.humanPose={action:action==='reaching upward'?'reaching':action as HumanPose['action'],facing:direction==='left'?'left':'right'};
+   return '';
+  });
+ }
  // Numerical directives (main) are applied to real editable geometry. Invalid or
  // repeated directives are rejected rather than producing a default illustration.
  if(subject==='clock')residual=residual.replace(/\b(?:showing|set to|at)\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\b/g,(_all,h,m,s)=>{
@@ -565,6 +573,7 @@ function satellite(d:Drawing):VectorGenerationContract['parts']{
  return [{name:'Satellite body',minPaths:5},{name:'Solar panel',minPaths:5,colors:[a.light]},{name:'Antenna',minPaths:4}];
 }
 function person(d:Drawing):VectorGenerationContract['parts']{
+ if(d.brief.geometry.humanPose)return buildHumanPose(d,d.brief.geometry.humanPose);
  const a=d.brief.accent,skin='#c68863';
  d.shadow(300,855,400,42);
  d.poly('leg-left','Leg / left',[[438,585],[492,585],[486,835],[424,835]],'#3d4c63',{gradient:grad('#5a6d88','#2e3c50',0)});
@@ -1151,7 +1160,7 @@ function river(d:Drawing):VectorGenerationContract['parts']{
 function detailLayers(d:Drawing){
  // Designed-family subjects carry their own matched detail; the generic
  // scatter layer would only add machine-joined clutter on top of them.
- if(['bird','deer','butterfly','tree','mountain','sun','house','river'].includes(d.brief.subject))return;
+ if(d.brief.geometry.humanPose||['bird','deer','butterfly','tree','mountain','sun','house','river'].includes(d.brief.subject))return;
  const a=d.brief.accent;
  const dot=(id:string,name:string,x:number,y:number,r:number,fill:string,op=.85)=>
   d.oval('detail-'+id,name,x-r,y-r,r*2,r*2,fill,{gradient:grad(mix(fill,'#ffffff',.4),fill,120),appearance:{opacity:op}});

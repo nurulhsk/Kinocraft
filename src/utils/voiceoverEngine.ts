@@ -673,7 +673,8 @@ export function analyzeVoiceoverToBlueprints(
     settings.beatSensitivity
   );
   const timedSpans = settings.subtitleCues?.length ? cueSceneSpans(settings.subtitleCues, profile.durationSec) : undefined;
-  const totalSec = timedSpans ? profile.durationSec : Math.max(1.2, profile.durationSec);
+  const totalSec = profile.durationSec;
+  if(!Number.isFinite(totalSec)||totalSec<=0)throw Error('No valid narration duration.');
   const acousticSeed = computeAcousticFingerprint(
     profile,
     settings.audioName,
@@ -713,7 +714,14 @@ export function analyzeVoiceoverToBlueprints(
     for (let i = 0; i < expected.length; i++) {
       const exp = expected[i];
       const options = new Map<number, number>();
-      options.set(Number(exp.toFixed(2)), 0);
+      const minCut=(i+1)*0.5;
+      const maxCut=totalSec-(expected.length-i)*0.5;
+      const bounded=(v:number)=>Math.max(minCut,Math.min(maxCut,v));
+      options.set(bounded(exp), 0);
+      // Every prior feasible boundary gets a feasible next option.
+      // This prevents long/short sentence weights creating duplicate
+      // or backwards cuts in the old emergency fallback.
+      for(const prev of layer)options.set(bounded(Math.max(prev.timeSec+0.5,exp)),0);
       for (const pause of finePauses) {
         if (Math.abs(pause.midSec - exp) > 1.7) continue;
         if (removedCuts.some((r) => Math.abs(r - pause.midSec) < 0.3)) continue;
@@ -721,10 +729,10 @@ export function analyzeVoiceoverToBlueprints(
       }
       const next: Choice[] = [];
       for (const [timeSec, pauseMs] of options) {
-        if (timeSec < 0.5 || timeSec > totalSec - 0.5) continue;
+        if (timeSec < minCut-1e-9 || timeSec > maxCut+1e-9) continue;
         let best: Choice | null = null;
         layer.forEach((prevChoice, prevIndex) => {
-          if (timeSec - prevChoice.timeSec < 0.5) return;
+          if (timeSec - prevChoice.timeSec < 0.5-1e-9) return;
           const cost = prevChoice.cost + Math.abs(timeSec - exp)
             + (pauseMs > 0 ? -0.35 : 0.45);
           if (!best || cost < best.cost) {
@@ -733,10 +741,8 @@ export function analyzeVoiceoverToBlueprints(
         });
         if (best) next.push(best);
       }
-      layer = next.length ? next : [{
-        timeSec: Number(Math.min(totalSec - 0.5, Math.max(0.5, exp)).toFixed(2)),
-        pauseMs: 0, cost: 1e9, prev: 0,
-      }];
+      if(!next.length)throw Error('Could not align narration sentences to the audio duration.');
+      layer = next;
       layers.push(layer);
     }
     let cursor = layer.reduce((bi, c, i) => (c.cost < layer[bi].cost ? i : bi), 0);
@@ -864,13 +870,20 @@ export function analyzeVoiceoverToBlueprints(
       timeSec: c.timeSec, score: 2, reason: 'pause' as const, pauseMs: c.pauseMs,
     })));
   }
+  // Preserve actual source length and never create a zero/negative
+  // interval from duplicate or invalid manual cut positions.
+  selected.sort((a,b)=>a.timeSec-b.timeSec||b.score-a.score);
+  for(let i=selected.length-1;i>=0;--i){
+    const t=selected[i].timeSec;
+    if(!Number.isFinite(t)||t<=0||t>=totalSec||(i>0&&Math.abs(t-selected[i-1].timeSec)<1e-9))selected.splice(i,1);
+  }
   const cutTimesSec = selected.map((s) => s.timeSec);
   const boundaries = [0, ...cutTimesSec, totalSec];
   const clauses = sentenceMode ? sentenceUnits : !timedSpans && settings.transcript ? splitScriptClauses(settings.transcript) : [];
 
   const rawSegments = boundaries.slice(0, -1).map((startSec, idx) => {
     const endSec = boundaries[idx + 1];
-    const durationSec = timedSpans ? timedSpans[idx].durationSec : Math.max(0.5, Number((endSec - startSec).toFixed(2)));
+    const durationSec = timedSpans ? timedSpans[idx].durationSec : endSec - startSec;
     const startF = Math.max(0, Math.floor(startSec / profile.frameDurationSec));
     const endF = Math.min(profile.rms.length, Math.ceil(endSec / profile.frameDurationSec));
 
@@ -914,8 +927,8 @@ export function analyzeVoiceoverToBlueprints(
 
     return {
       index: idx,
-      startSec: timedSpans ? startSec : Number(startSec.toFixed(2)),
-      endSec: timedSpans ? endSec : Number(endSec.toFixed(2)),
+      startSec,
+      endSec,
       durationSec,
       cutReason: (idx === 0 ? 'opener' : cutInfo?.reason ?? 'pause') as SceneSegmentBlueprint['cutReason'],
       precededByPauseMs,

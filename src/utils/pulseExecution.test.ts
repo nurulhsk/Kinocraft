@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {executePulsePlan} from './pulseExecution';
+import {defaultPulseEngineExecutors} from './pulseEngineContract';
+import {inspectFinalPulseQuality} from './pulseQuality';
+import {inspectPulseDesign} from './pulseDesignValidation';
+import {inspectPulseAudio} from './pulseAudioValidation';
 import type {Scene,LibraryAsset} from '../types/studio';
 const scene=(id:string,caption:string):Scene=>({id,title:id,caption,duration:5,captionWindow:{startSec:.1,endSec:4.9},backgroundType:'solid',backgroundColor:'#123456',transition:'cut',elements:[]});
 const asset=(id:string,kind?:NonNullable<LibraryAsset['elementTemplate']['graphicKind']>):LibraryAsset=>({id,name:id,category:'Visuals',industry:'Education',tags:[id],description:'',elementTemplate:{type:kind?'animated-graphic':'pattern-visual',graphicKind:kind,patternKind:kind?undefined:'wave-mesh',label:id,width:40,height:30,color:'#fff',fontSize:20,opacity:1,animation:'fade',delay:0}});
@@ -17,3 +21,20 @@ test('ambiguous approved template identity falls back without injecting chart da
  assert.ok(r.scenes[0].elements.every(e=>!e.dataMotion));
 });
 test('active pipeline reports dependency order and respects Foley opt-out',()=>{const args:Parameters<typeof executePulsePlan>[0]=[input,catalog,[],[],'16:9'];assert.deepEqual(executePulsePlan(args,false).completedStages,['layer-direction','visual-quality','design-revision','camera-arbitration','final-diagnostics']);assert.deepEqual(executePulsePlan(args,true).completedStages,['layer-direction','visual-quality','design-revision','camera-arbitration','foley','final-diagnostics']);});
+
+test('real pipeline stops before mutation when a prepared engine fails',()=>{
+ const initial=JSON.stringify(input);
+ assert.throws(()=>executePulsePlan([input,catalog,[],[],'16:9'],true,undefined,
+  {...defaultPulseEngineExecutors,'vector-forge':()=>{throw Error('synthetic readiness failure');}}),/could not prepare/);
+ assert.equal(JSON.stringify(input),initial);
+});
+test('actual scene durations drive plan and final diagnostics use final scenes',()=>{
+ const scenes=[{...input[0],duration:2.317},{...input[1],duration:4.269}];
+ const r=executePulsePlan([scenes,catalog,[],[],'16:9'],true);
+ assert.equal(r.enginePlan.decisions[0].timing.durationSec,2.317);
+ assert.equal(r.enginePlan.decisions[1].timing.startSec,2.317);
+ assert.ok(Math.abs(r.enginePlan.decisions[1].timing.endSec-6.586)<1e-9);
+ assert.deepEqual(r.issues.filter(i=>!i.corrected),[
+   ...inspectFinalPulseQuality(r.scenes),...inspectPulseDesign(r.scenes),...inspectPulseAudio(r.scenes)
+ ]);
+});

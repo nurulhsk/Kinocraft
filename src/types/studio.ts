@@ -87,6 +87,7 @@ export type LayerSfxPreset =
 export type LayerSfxTrigger = 'on-enter' | 'on-exit' | 'enter-and-exit' | 'loop-pulse';
 
 export interface LayerSoundFx {
+  narrationCueSec?: number; // actual caption-row onset, scene-local
   enabled: boolean;
   preset: LayerSfxPreset;
   trigger: LayerSfxTrigger;
@@ -269,6 +270,7 @@ export interface CanvasElement {
 export interface SceneCaptionRow {text:string;startSec:number;endSec:number}
 
 export interface Scene {
+  pulseAudioMix?: import('../utils/audioEngineIntelligence').AudioSegmentMix;
   colorGrade?: import('../utils/chromaCraft').ColorGrade;
   cameraMotion?: import('../utils/cameraMotion').CameraMotion;
   id: string;

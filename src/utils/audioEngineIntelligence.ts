@@ -3,7 +3,7 @@ import { normalizeAudioMaster } from './audioMaster';
 import type { PulseSegmentBrain } from './pulseAdvancedDirector';
 import type { PulseSegmentDecision } from './pulseSceneDirector';
 import { decideMusicEqPocket } from './audioDynamics';
-import { planAmbienceContinuity, type AmbienceBedKind } from './audioAmbienceSync';
+import { planAmbienceContinuity, requestsSilence, type AmbienceBedKind } from './audioAmbienceSync';
 
 /**
  * Audio Engine autonomous intelligence (owner order 2026-12-22:
@@ -69,7 +69,6 @@ const clamp = (v: number, lo: number, hi: number) =>
   Math.max(lo, Math.min(hi, Number.isFinite(v) ? v : lo));
 const round2 = (v: number) => Math.round(v * 100) / 100;
 
-const SILENCE_RX = /\b(?:silence|silent|no music|no sound|quiet reflection|mourning)\b|নীরব|নিস্তব্ধ|শব্দ নেই|सन्नाटा|खामोशी|आवाज़ नहीं/iu;
 
 export function speechDensityOf(caption: string, durationSec: number): number {
   const words = caption.trim().split(/\s+/).filter(Boolean).length;
@@ -89,7 +88,7 @@ export function decideSegmentMix(
   const musicIntensity = clamp(brain?.musicIntensity ?? 0.4, 0, 1);
   const emotion = clamp(brain?.emotionIntensity ?? 0.35, 0, 1);
   const density = speechDensityOf(decision.caption, decision.timing.durationSec);
-  const silence = SILENCE_RX.test(decision.caption);
+  const silence = requestsSilence(decision.caption) || /\bno music\b/i.test(decision.caption);
   const arc = decision.arc;
   const tone = decision.tone;
 

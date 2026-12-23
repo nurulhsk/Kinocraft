@@ -65,7 +65,7 @@ export function VectorForgeDocumentPanel({graphic,onOpen,disabled=false}:{
    {status&&<p role="status" className="text-xs text-white/80">{status}</p>}
    {candidate&&<div className="space-y-2 rounded border border-white/15 p-2">
     <img alt="Imported native drawing preview" src={vectorDataUrl(candidate.graphic)} className="max-h-24 max-w-full object-contain" />
-    <p className="text-xs">{candidate.graphic.title} · {candidate.graphic.paths.length} editable paths</p>
+    <p className="text-xs">{candidate.graphic.title} · {candidate.graphic.paths.length} editable paths{candidate.graphic.texts?.length?' · '+candidate.graphic.texts.length+' point text objects':''}</p>
     {graphic&&<p className="text-xs text-white/65">Opening replaces the drawing currently in this editor. It does not update an already placed layer.</p>}
     <div className="flex flex-wrap gap-2">
      <button type="button" className={button} onClick={()=>{

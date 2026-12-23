@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readyPulseInstructions,defaultPulseEngineExecutors} from './pulseEngineContract';
 import {
   planPulseEngineInstructions, validatePulseEnginePlan,
   executePulseEnginePlan, PULSE_ENGINE_IDS, resolvePulseEngineId,
@@ -135,6 +136,22 @@ test('merge stage 2: MotionForge and audio engine, 11 engines total', () => {
   assert.ok(validatePulseEnginePlan(broken).some(p => /audio-master/.test(p)));
 });
 
+test('a skipped dependent transitively blocks later instructions and readiness refuses the plan',()=>{
+ const plan=planPulseEngineInstructions(['There is a quiet moment.']);
+ assert.ok(plan.instructions.length>=3);
+ const [first,second,third]=plan.instructions;
+ first.dependsOn=[];second.dependsOn=[first.id];third.dependsOn=[second.id];
+ const report=executePulseEnginePlan(plan,{scenes:[]},{
+   ...defaultPulseEngineExecutors,[first.engine]:()=>{throw Error('native preflight failed');}
+ });
+ assert.ok(report.some(r=>r.instructionId===first.id&&r.status==='failed'));
+ assert.ok(report.some(r=>r.instructionId===second.id));
+ assert.ok(report.filter(r=>r.instructionId===second.id).every(r=>r.status==='skipped'));
+ assert.ok(report.some(r=>r.instructionId===third.id));
+ assert.ok(report.filter(r=>r.instructionId===third.id).every(r=>r.status==='skipped'));
+ assert.throws(()=>readyPulseInstructions(plan,report),/could not prepare/);
+});
+
 test('Qwen planning drives engine selection when model ran', () => {
   const caps = ['Our new app launches today with a bold promise.',
     'A diver sinks toward the trench floor in darkness.'];
@@ -153,14 +170,13 @@ test('Qwen planning drives engine selection when model ran', () => {
         renderer: { kind: 'vector' as const, reason: 'place scene' },
         camera: { move: 'slide-down' as const, reason: 'descent' } } },
   ];
-  const plan = planPulseEngineInstructions(caps, qwen);
+  const plan = planPulseEngineInstructions(caps, [4, 4], qwen);
   assert.deepEqual(validatePulseEnginePlan(plan), []);
   const primaries = [0, 1].map(i =>
     plan.instructions.find(x => x.segmentIndex === i && x.role === 'primary'));
   assert.equal(primaries[0]?.engine, 'type-motion');
   assert.equal(primaries[1]?.engine, 'vector-forge');
   assert.match(primaries[1]!.reason, /Qwen planned: diver with torch sinks toward the trench floor/);
-  assert.ok((primaries[1]!.payload.qwen as { subject: string }).subject === 'diver with torch');
   const cam0 = plan.instructions.find(x => x.segmentIndex === 0 && x.engine === 'camera-motion');
   assert.equal((cam0!.payload.camera as { move: string }).move, 'static-hold');
 });

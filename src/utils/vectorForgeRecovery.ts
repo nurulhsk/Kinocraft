@@ -17,7 +17,7 @@ function exactObject(value:unknown,allowed:string[],label:string):Record<string,
  return record;
 }
 
-/** Only validated vector geometry and paint. Never retain names, descriptions, source markup or model prompts. */
+/** Only validated vector geometry and paint. Retain authored point text as artwork, never path names, descriptions, source markup or model prompts. */
 export function recoveryDrawing(graphic:VectorGraphic):VectorGraphic{
  const paths=graphic.paths.map((path,index)=>({
   name:name(index),nodes:path.nodes,closed:path.closed,fill:path.fill,stroke:path.stroke,width:path.width,
@@ -31,9 +31,12 @@ export function recoveryDrawing(graphic:VectorGraphic):VectorGraphic{
   ...(path.shadow===undefined?{}:{shadow:path.shadow}),
   ...(path.glow===undefined?{}:{glow:path.glow}),
   ...(path.innerShadow===undefined?{}:{innerShadow:path.innerShadow}),
+  ...(path.liveCompound?{liveCompound:{mode:path.liveCompound.mode,sources:path.liveCompound.sources.map(({pathId:_,...source},i)=>({...source,name:'Source '+(i+1)})) as [typeof path.liveCompound.sources[0],typeof path.liveCompound.sources[1]]}}:{}),
   ...(path.hidden?{hidden:true}:{}),...(path.locked?{locked:true}:{}),
  }));
- return createKinoVectorDocument({title:TITLE,paths,...(graphic.clips===undefined?{}:{clips:graphic.clips})}).graphic;
+ return createKinoVectorDocument({title:TITLE,paths,...(graphic.clips===undefined?{}:{clips:graphic.clips}),...(graphic.texts===undefined?{}:{texts:graphic.texts}),
+   // Frame positions survive recovery; personal names and identities do not.
+   ...(graphic.artboards===undefined?{}:{artboards:graphic.artboards.map((b,i)=>({id:'artboard-'+(i+1),name:'Artboard '+(i+1),x:b.x,y:b.y,width:b.width,height:b.height,margin:b.margin}))})}).graphic;
 }
 export function recoverySignature(graphic:VectorGraphic|undefined):string{
  return graphic?JSON.stringify(recoveryDrawing(graphic)):'';
@@ -50,7 +53,7 @@ export function parseVectorRecovery(raw:string|null):RecoveryRecord{
   if(typeof draft.capturedAt!=='number'||!Number.isSafeInteger(draft.capturedAt)||draft.capturedAt<0||draft.capturedAt>8.64e15)
    throw Error('Invalid capture time.');
   const {graphic}=parseKinoVectorDocument(JSON.stringify({format:KINOVECTOR_FORMAT,version:KINOVECTOR_VERSION,graphic:draft.graphic}));
-  if(graphic.title!==TITLE||graphic.description!==undefined||graphic.groups!==undefined||graphic.paths.some((path,i)=>path.name!==name(i)||path.pathId!==undefined))
+  if(graphic.title!==TITLE||graphic.description!==undefined||graphic.groups!==undefined||graphic.paths.some((path,i)=>path.name!==name(i)||path.pathId!==undefined||path.liveCompound?.sources.some((source,j)=>source.name!=='Source '+(j+1)||source.pathId!==undefined)))
    throw Error('Unexpected drawing metadata.');
   return {version:1,enabled:true,draft:{capturedAt:draft.capturedAt,graphic}};
  }catch{throw Error('Stored recovery could not be validated. No drawing was restored or overwritten.');}

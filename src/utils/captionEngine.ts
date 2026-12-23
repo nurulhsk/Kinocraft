@@ -674,6 +674,5 @@ export function matchingCaptionRows(scene:Pick<Scene,'caption'|'captionRows'>){
 export function captionAtSceneTime(scene:Pick<import('../types/studio').Scene,'caption'|'captionRows'|'duration'|'captionHighlightedWords'>,time:number){
  const rows=matchingCaptionRows(scene);
  if(!rows)return {text:scene.caption,time,duration:scene.duration,highlights:scene.captionHighlightedWords};
- const row=rows.find(row=>time>=row.startSec&&time<row.endSec);
- return row?{text:row.text,time:time-row.startSec,duration:row.endSec-row.startSec,highlights:undefined}:undefined;
+ const rowIndex=rows.findIndex(row=>time>=row.startSec&&time<row.endSec);if(rowIndex<0)return;const row=rows[rowIndex];const count=(text:string)=>text.trim().split(/\s+/).filter(Boolean).length;const first=rows.slice(0,rowIndex).reduce((sum,r)=>sum+count(r.text),0);const end=first+count(row.text);return {text:row.text,time:time-row.startSec,duration:row.endSec-row.startSec,highlights:scene.captionHighlightedWords?.filter(i=>Number.isInteger(i)&&i>=first&&i<end).map(i=>i-first)};
 }
