@@ -26,6 +26,7 @@ import { understandScript } from './scriptUnderstanding';
 import { applyNeedBasedEngines, type EngineSelectionLog } from './pulseEngineSelection';
 import { chooseRenderer, literalDataRows } from './rendererSelection';
 import { buildVaultGraphic } from './vaultGraphicsBuilder';
+import { applyGradeTransitionEffects } from './pulseGradeTransitionEffects';
 
 /**
  * PulseCut scene application: the missing half of the engine contract.
@@ -816,6 +817,10 @@ export function applyPulseEngineDecisions(
   const engineSelection = applyNeedBasedEngines(
     out, allCaptions, effectiveDirection, preExisting, applied,
   );
+
+  // Visible finishing (owner 2026-12-23): scene-wise grade journey,
+  // earned transitions, earned effects — preview and export alike.
+  applyGradeTransitionEffects(out, allCaptions, effectiveDirection, applied);
 
   return { scenes: out, plan, report, applied, engineSelection };
 }
