@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import type { Scene } from '../types/studio';
 import {
   AGENT_ROLES, CAMERA_PRESETS, OPTIONAL_GPU_ADAPTER, OPTIONAL_VIDEO_MODEL_ADAPTER,
-  PRODUCTION_PIPELINE, REPO_LINK_CAPABILITIES, cameraPresetFor, combinedProductionPlan, consistencyBible,
+  PRODUCTION_PIPELINE, REPO_LINK_CAPABILITIES, applyCameraTransitionPlan, cameraPresetFor, combinedProductionPlan, consistencyBible,
   cueTransitionPlan, diagramKindFor, formatTemplate, hookScores, keywordAnchor,
   motionSpecMarkdown, shortsPlan, storyboardShots, templateForTopic,
   translationMemory, variantPlan,
@@ -14,9 +14,13 @@ import {
  * the current scenes: it never mutates scenes and never touches
  * PulseCut scene building. Each tool is opt-in by toggle.
  */
-export function RepoLinksPanel({ scenes }: { scenes: Scene[] }) {
+export function RepoLinksPanel({ scenes, onApplyScenes }: {
+  scenes: Scene[];
+  onApplyScenes?: (scenes: Scene[]) => void;
+}) {
   const [on, setOn] = useState<Record<string, boolean>>({});
   const [approved, setApproved] = useState(false);
+  const [applied, setApplied] = useState(false);
   const captions = useMemo(() => scenes.map(s => s.caption), [scenes]);
 
   const output = (repo: string): string => {
@@ -104,7 +108,21 @@ export function RepoLinksPanel({ scenes }: { scenes: Scene[] }) {
         <button className={btn} disabled={!selected.length} onClick={downloadCombined}>
           Download combined plan
         </button>
+        {onApplyScenes && (
+          <button
+            className={btn}
+            disabled={!scenes.length}
+            onClick={() => { onApplyScenes(applyCameraTransitionPlan(scenes)); setApplied(true); }}
+          >
+            Apply camera + transitions to scenes
+          </button>
+        )}
       </div>
+      {applied && (
+        <p role="status" className="text-xs text-emerald-300">
+          Applied to {scenes.length} scenes — camera motion and transitions updated. Undo in the editor brings the old ones back.
+        </p>
+      )}
       {REPO_LINK_CAPABILITIES.map(cap => (
         <div key={cap.repo} className="rounded-xl border border-white/10 bg-black/20 p-3">
           <div className="flex flex-wrap items-center gap-2">

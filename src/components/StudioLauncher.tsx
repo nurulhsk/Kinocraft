@@ -17,10 +17,11 @@ interface StudioLauncherProps {
   onRetrySave?: () => void;
   previewProfile: PreviewProfile;
   scenes?: Scene[];
+  onApplyScenes?: (scenes: Scene[]) => void;
   onPreviewProfileChange: (profile: PreviewProfile) => void;
 }
 
-function StudioLauncherImpl({ onLaunch, onEditVector, projectName, onBackToProjects, onRenameProject, onExport, saveStatus, onRetrySave, previewProfile, onPreviewProfileChange, scenes }: StudioLauncherProps) {
+function StudioLauncherImpl({ onLaunch, onEditVector, projectName, onBackToProjects, onRenameProject, onExport, saveStatus, onRetrySave, previewProfile, onPreviewProfileChange, scenes, onApplyScenes }: StudioLauncherProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -124,7 +125,7 @@ function StudioLauncherImpl({ onLaunch, onEditVector, projectName, onBackToProje
                 <span>Edit vector</span>
               </button>
             )}
-            <div className="shrink-0"><ProductionTools scenes={scenes}/></div>
+            <div className="shrink-0"><ProductionTools scenes={scenes} onApplyScenes={onApplyScenes}/></div>
             <button
               ref={trigger}
               type="button"
@@ -156,7 +157,7 @@ function StudioLauncherImpl({ onLaunch, onEditVector, projectName, onBackToProje
           <label className="text-xs flex items-center gap-2 px-3 py-2 rounded-lg bg-[#202631]">Preview <select aria-label="Mobile preview performance profile" value={previewProfile} onChange={e=>onPreviewProfileChange(parsePreviewProfile(e.target.value))} className="bg-[#202631]">{Object.entries(PREVIEW_PROFILES).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
           {hasSaveError&&onRetrySave&&<button type="button" onClick={onRetrySave} className="text-xs px-3 py-3 rounded-lg bg-[#51212A]">Retry save</button>}
           {onEditVector&&<button type="button" onClick={()=>{close();onEditVector();}} className="text-xs px-3 py-3 rounded-lg bg-[#202631]">Edit vector</button>}
-          <ProductionTools scenes={scenes}/>
+          <ProductionTools scenes={scenes} onApplyScenes={onApplyScenes}/>
           <p className="w-full text-xs text-[#AAB4C4]">{statusDetail}</p>
         </div>
         <div className="p-5 space-y-5">

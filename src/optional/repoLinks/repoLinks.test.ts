@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { REPO_LINK_CAPABILITIES, combinedProductionPlan, cueTransitionPlan, repoCapabilitySummary } from './index';
+import { REPO_LINK_CAPABILITIES, applyCameraTransitionPlan, combinedProductionPlan, cueTransitionPlan, repoCapabilitySummary } from './index';
 import type { Scene } from '../../types/studio';
 
 const scene = (caption: string, duration = 4): Scene => ({
@@ -37,6 +37,25 @@ test('combined plan gathers only the tools turned ON, in order', () => {
   assert.ok(plan.indexOf('a/one') < plan.indexOf('b/two'));
   assert.match(plan, /PulseCut scene building was not changed/);
   assert.match(combinedProductionPlan([], 0), /No repo tool is ON yet/);
+});
+
+test('apply plan sets camera + transition on new scenes, originals untouched', () => {
+  const scenes = [scene('Meet the team'), scene('At 1000 meters sunlight is gone forever'), scene('Look inside closer')];
+  const before = JSON.stringify(scenes);
+  const applied = applyCameraTransitionPlan(scenes);
+  assert.equal(JSON.stringify(scenes), before);
+  assert.notEqual(applied[0], scenes[0]);
+  assert.equal(applied[0].elements, scenes[0].elements);
+  assert.equal(applied[0].caption, scenes[0].caption);
+  // Depth scene: camera slides down with the journey, earned transition in.
+  assert.equal(applied[1].cameraMotion?.enabled, true);
+  assert.ok((applied[1].cameraMotion?.to.y ?? 0) > (applied[1].cameraMotion?.from.y ?? 0));
+  assert.ok(applied[1].transitionDuration && applied[1].transitionDuration > 0);
+  assert.equal(applied[1].transitionSource, 'smart');
+  assert.match(applied[1].transitionReason ?? '', /repo-tools:/);
+  // Reveal scene: slow push in.
+  assert.equal(applied[2].cameraMotion?.enabled, true);
+  assert.ok((applied[2].cameraMotion?.to.zoom ?? 0) > (applied[2].cameraMotion?.from.zoom ?? 0));
 });
 
 test('wiring: only RepoLinksPanel imports it; PulseCut files never do; no local model', () => {

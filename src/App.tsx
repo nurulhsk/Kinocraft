@@ -335,6 +335,13 @@ export default function App() {
     [activeProject.id]
   );
 
+  // Repo-tools apply step: camera + transition plan applied to the
+  // editor's own scenes through the normal undoable project update.
+  const applyRepoPlanScenes = useCallback((scenes: Scene[]) => {
+    mutateActiveProject(proj => ({...proj, scenes}));
+    showToast('Camera + transitions applied to scenes');
+  }, [mutateActiveProject, showToast]);
+
   const recentFoley = useMemo(() => createRecentFoleyIndex(activeProject.scenes), [activeProject.scenes]);
   const playbackLatest = useRef({recentFoley, scenes: activeProject.scenes, envelope: voiceEnvelope, timelineIndex});
   playbackLatest.current = {recentFoley, scenes: activeProject.scenes, envelope: voiceEnvelope, timelineIndex};
@@ -1337,7 +1344,7 @@ export default function App() {
             onExport={openExport}
             previewProfile={previewProfile}
             onPreviewProfileChange={changePreviewProfile}
-            saveStatus={saveStatus} scenes={activeProject.scenes}
+            saveStatus={saveStatus} scenes={activeProject.scenes} onApplyScenes={applyRepoPlanScenes}
             onRetrySave={saveStatus.startsWith('NOT SAVED') ? retrySave : undefined}
             onLaunch={launchStudio} onEditVector={selectedElement?.vectorForge&&!selectedElement.locked?editVector:undefined}
           />

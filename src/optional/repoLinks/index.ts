@@ -11,6 +11,7 @@
 export * from './repoCapabilities';
 export * from './cuePlan';
 export * from './combinedPlan';
+export * from './applyPlan';
 export interface RepoLinkCapability {
   repo: string; url: string; licence: string;
   capability: string; where: string; enabled: false;
