@@ -209,3 +209,29 @@ test('wiring: panel + editor bridge import it; PulseCut files never do; no local
       assert.doesNotMatch(src, /repoLinks|RepoLinksPanel/, f);
   }
 });
+
+import { planAutoVideo, autoVideoPlanText, splitScriptLines, layoutForAspect } from './autoVideo';
+
+test('auto-video plan: title + Bengali script -> flat icon scenes, no realistic model', () => {
+  const plan = planAutoVideo(
+    'সমুদ্রের নিচে এভারেস্ট ডুবিয়ে দিলে কী হবে?',
+    'সমুদ্রের নিচে এভারেস্ট ডুবিয়ে দিলেও তার চূড়া পানির প্রায় দুই কিলোমিটার নিচে থাকবে। আরও নিচে নামলে লাল আলো হারিয়ে যায়। সেই অন্ধকারেই আছে টাইটানিকের ধ্বংসাবশেষ।',
+  );
+  assert.equal(plan.scenes.length, 3);
+  assert.match(plan.scenes[0].visual, /Everest/);
+  assert.match(plan.scenes[1].visual, /Red light/);
+  assert.match(plan.scenes[2].visual, /Titanic/);
+  // Caption timing accumulates; every prompt forbids text in the clip.
+  assert.equal(plan.scenes[0].captionStartSec, 0);
+  assert.ok(plan.scenes[1].captionStartSec > 0);
+  assert.ok(plan.scenes.every(s => /Flat/.test(s.visualPrompt) && !/photorealistic/i.test(s.visualPrompt) && s.voiceSec >= 2.5));
+  // Her style: icon/illustration/typography, no realistic model.
+  assert.equal(plan.provider.status, 'icon-engine');
+  assert.match(autoVideoPlanText(plan), /No realistic video model needed/);
+  assert.equal(splitScriptLines('এক। দুই।\nতিন।').length, 3);
+  // Aspect is the user's choice; layout recomposes, never crops.
+  assert.equal(plan.aspect, '16:9');
+  assert.match(layoutForAspect('9:16'), /Vertical/);
+  assert.match(layoutForAspect('1:1'), /Square/);
+  assert.deepEqual(plan.scenes.map(s => s.grammar), ['hook', 'comparison', 'card-list']);
+});

@@ -18,6 +18,7 @@ export * from './combinedPlan';
 export * from './applyPlan';
 export * from './qualityGate';
 export * from './pulseBridge';
+export * from './autoVideo';
 export interface RepoLinkCapability {
   repo: string; url: string; licence: string;
   capability: string; where: string; enabled: false;
