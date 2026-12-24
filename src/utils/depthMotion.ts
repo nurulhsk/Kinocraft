@@ -29,15 +29,26 @@ export function layerDepthFactor(scene: Scene, element: CanvasElement): number {
  */
 export function depthCamera(camera: CameraPose, factor: number): CameraPose {
   const f = depthFactor({factor});
-  if (f === 1) return {x: camera.x, y: camera.y, zoom: camera.zoom};
-  const zoom = Number.isFinite(camera.zoom) && camera.zoom > 0 ? camera.zoom : 1;
-  const planeZoom = Math.pow(zoom, f);
+  // Full-bleed always (owner 2026-12-24: the frame may move, but
+  // the empty background behind it must never show). Zoom never
+  // drops below 1 on ANY plane — factor 1 included: it used to
+  // return the pose untouched, so a sub-1 zoom or an over-panned
+  // focus on the normal plane shrank the whole frame inside the
+  // stage and exposed the bare background around it. The focus
+  // offset is clamped inside the overscan margin
+  // (50 - 50/planeZoom) so a whole-frame background layer always
+  // covers the frame edge to edge, at any pan. A valid pose
+  // (zoom >= 1, focus inside the margin) passes through identical.
+  const zoom = Number.isFinite(camera.zoom) ? Math.max(1, camera.zoom) : 1;
+  const planeZoom = Math.max(1, Math.pow(zoom, f));
   // Focus offset in scene space that yields screen offset = f * camera's:
   // (50-xPlane)*planeZoom = f*(50-x)*zoom  =>  xPlane-50 = f*(x-50)*zoom/planeZoom.
   const offsetScale = f * zoom / planeZoom;
+  const margin = 50 - 50 / planeZoom;
+  const clampOffset = (v: number) => 50 + Math.max(-margin, Math.min(margin, (v - 50) * offsetScale));
   return {
-    x: 50 + (camera.x - 50) * offsetScale,
-    y: 50 + (camera.y - 50) * offsetScale,
+    x: clampOffset(camera.x),
+    y: clampOffset(camera.y),
     zoom: planeZoom,
   };
 }

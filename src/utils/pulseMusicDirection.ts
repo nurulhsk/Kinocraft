@@ -16,7 +16,9 @@ const choices:Record<AudioEmotion,[string,VoxScoreProfileId,number]>={
 };
 /** Opt-in BGM direction. Royalty-free bed first; procedural fallback. Never replace an existing selection. */
 export function directPulseMusic(scenes:readonly (Pick<Scene,'id'|'duration'>&Partial<Pick<Scene,'caption'>>)[], cues:readonly AudioEmotionCue[], enabled:boolean, current:BackgroundMusicConfig|undefined, legacyTrack:string|null|undefined, plan?:{trackId:string;profile:string;baseVolume:number;duckDepth:number;dominantShare:number}|null):BackgroundMusicConfig|undefined {
- if(!enabled||current?.enabled||current?.trackId||current?.customAudioUrl||legacyTrack||!scenes.length||entirelySilentDirection(scenes))return undefined;
+ // Enabled-but-sourceless config (no track, no custom url) must
+ // still be directed — it made preview BGM silently absent.
+ if(!enabled||current?.trackId||current?.customAudioUrl||legacyTrack||!scenes.length||entirelySilentDirection(scenes))return undefined;
  const byId=new Map(cues.map(c=>[c.sceneId,c]));
  const weights=new Map<AudioEmotion,number>();let total=0;
  for(const s of scenes){if(!Number.isFinite(s.duration)||s.duration<=0)continue;const e=byId.get(s.id)?.emotion??'neutral';weights.set(e,(weights.get(e)??0)+s.duration);total+=s.duration;}

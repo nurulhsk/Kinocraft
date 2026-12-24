@@ -4422,3 +4422,116 @@ test('own-made deck/rack/rotary/combi ovens, smokehouse, spiral freezer, vacuum 
   const out = directPulseAudio([scene('The vacuum packer hissed', [{ ...el('Vacuum packer'), animation: 'fade' } as CanvasElement])]);
   assert.equal(out[0].elements[0].soundFx?.preset, 'pro-vacuum-packer');
 });
+
+test('own-made conche, tempering/ice-cream/soft-serve/slush machines, refiner, melanger, enrober are heard, plain machine keeps generic sound', () => {
+  const audible: Array<[string, string, string]> = [
+    ['The conche rumbled', 'pro-conche', 'rumbled'],
+    ['She ran the conche', 'pro-conche', 'ran'],
+    ['In the factory rumbled the conche', 'pro-conche', 'rumbled'],
+    ['The tempering machine hummed', 'pro-tempering-machine', 'hummed'],
+    ['She ran the tempering machine', 'pro-tempering-machine', 'ran'],
+    ['In the factory hummed the tempering machine', 'pro-tempering-machine', 'hummed'],
+    ['The ice cream machine churned', 'pro-ice-cream-machine', 'churned'],
+    ['She ran the ice cream machine', 'pro-ice-cream-machine', 'ran'],
+    ['In the shop churned the ice cream machine', 'pro-ice-cream-machine', 'churned'],
+    ['The soft serve machine whirred', 'pro-soft-serve-machine', 'whirred'],
+    ['She ran the soft serve machine', 'pro-soft-serve-machine', 'ran'],
+    ['In the shop whirred the soft serve machine', 'pro-soft-serve-machine', 'whirred'],
+    ['The slush machine scraped', 'pro-slush-machine', 'scraped'],
+    ['She ran the slush machine', 'pro-slush-machine', 'ran'],
+    ['In the shop scraped the slush machine', 'pro-slush-machine', 'scraped'],
+    ['The refiner ground', 'pro-refiner', 'ground'],
+    ['She ran the refiner', 'pro-refiner', 'ran'],
+    ['In the factory ground the refiner', 'pro-refiner', 'ground'],
+    ['The melanger rumbled', 'pro-melanger', 'rumbled'],
+    ['She ran the melanger', 'pro-melanger', 'ran'],
+    ['In the factory rumbled the melanger', 'pro-melanger', 'rumbled'],
+    ['The enrober hummed', 'pro-enrober', 'hummed'],
+    ['She ran the enrober', 'pro-enrober', 'ran'],
+    ['In the factory hummed the enrober', 'pro-enrober', 'hummed'],
+  ];
+  for (const [line, preset, cue] of audible) {
+    const event = detectSfxEvents(line).find(e => e.preset === preset);
+    assert.ok(event, `${line} -> ${preset}, got ${JSON.stringify(detectSfxEvents(line))}`);
+    assert.equal(event.cueWord, cue, line);
+  }
+  assert.deepEqual(detectSfxEvents('She ran the ice cream machine').map(e => e.preset), ['pro-ice-cream-machine']);
+  assert.deepEqual(detectSfxEvents('The slush machine hummed').map(e => e.preset), ['pro-slush-machine']);
+  for (const line of [
+    'The conche did not rumble',
+    'Imagine the tempering machine humming',
+    'The ice cream machine will churn tomorrow',
+    'The soft serve machine almost whirred',
+    'She turned off the conche',
+    'She churned the ice cream by hand',
+  ]) assert.deepEqual(detectSfxEvents(line), [], line);
+  assert.equal(detectSfxEvents('It rumbled again', 'The conche waited')[0]?.preset, 'pro-conche');
+  assert.equal(detectSfxEvents('It hummed again', 'The tempering machine waited')[0]?.preset, 'pro-tempering-machine');
+  assert.equal(detectSfxEvents('It churned again', 'The ice cream machine waited')[0]?.preset, 'pro-ice-cream-machine');
+  assert.equal(detectSfxEvents('It whirred again', 'The soft serve machine waited')[0]?.preset, 'pro-soft-serve-machine');
+  assert.equal(detectSfxEvents('It scraped again', 'The slush machine waited')[0]?.preset, 'pro-slush-machine');
+  assert.equal(detectSfxEvents('It ground again', 'The refiner waited')[0]?.preset, 'pro-refiner');
+  assert.equal(detectSfxEvents('It rumbled again', 'The melanger waited')[0]?.preset, 'pro-melanger');
+  assert.equal(detectSfxEvents('It hummed again', 'The enrober waited')[0]?.preset, 'pro-enrober');
+  // Plain machine keeps its generic conveyor sound, never a new machine.
+  assert.equal(detectSfxEvents('The machine hummed')[0]?.preset, 'pro-conveyor');
+  assert.equal(detectSfxEvents('It hummed again', 'The machine waited')[0]?.preset, 'pro-conveyor');
+  const out = directPulseAudio([scene('The enrober hummed', [{ ...el('Enrober'), animation: 'fade' } as CanvasElement])]);
+  assert.equal(out[0].elements[0].soundFx?.preset, 'pro-enrober');
+});
+
+test('own-made retarder, blast freezer, butter churn, cream separator, decanter, spray chiller, fluid-bed/vacuum coolers are heard, plain names stay silent', () => {
+  const audible: Array<[string, string, string]> = [
+    ['The retarder hummed', 'pro-retarder', 'hummed'],
+    ['She ran the retarder', 'pro-retarder', 'ran'],
+    ['In the bakery hummed the retarder', 'pro-retarder', 'hummed'],
+    ['The blast freezer roared', 'pro-blast-freezer', 'roared'],
+    ['She ran the blast freezer', 'pro-blast-freezer', 'ran'],
+    ['In the plant roared the blast freezer', 'pro-blast-freezer', 'roared'],
+    ['The butter churn slapped', 'pro-butter-churn', 'slapped'],
+    ['She ran the butter churn', 'pro-butter-churn', 'ran'],
+    ['In the dairy slapped the butter churn', 'pro-butter-churn', 'slapped'],
+    ['The cream separator whirred', 'pro-cream-separator', 'whirred'],
+    ['She ran the cream separator', 'pro-cream-separator', 'ran'],
+    ['In the dairy whirred the cream separator', 'pro-cream-separator', 'whirred'],
+    ['The decanter rumbled', 'pro-decanter', 'rumbled'],
+    ['She ran the decanter', 'pro-decanter', 'ran'],
+    ['In the plant rumbled the decanter', 'pro-decanter', 'rumbled'],
+    ['The spray chiller hissed', 'pro-spray-chiller', 'hissed'],
+    ['She ran the spray chiller', 'pro-spray-chiller', 'ran'],
+    ['In the plant hissed the spray chiller', 'pro-spray-chiller', 'hissed'],
+    ['The fluid bed cooler rattled', 'pro-fluid-bed-cooler', 'rattled'],
+    ['She ran the fluid bed cooler', 'pro-fluid-bed-cooler', 'ran'],
+    ['In the plant rattled the fluid bed cooler', 'pro-fluid-bed-cooler', 'rattled'],
+    ['The vacuum cooler hissed', 'pro-vacuum-cooler', 'hissed'],
+    ['She ran the vacuum cooler', 'pro-vacuum-cooler', 'ran'],
+    ['In the shed hissed the vacuum cooler', 'pro-vacuum-cooler', 'hissed'],
+  ];
+  for (const [line, preset, cue] of audible) {
+    const event = detectSfxEvents(line).find(e => e.preset === preset);
+    assert.ok(event, `${line} -> ${preset}, got ${JSON.stringify(detectSfxEvents(line))}`);
+    assert.equal(event.cueWord, cue, line);
+  }
+  assert.deepEqual(detectSfxEvents('She ran the vacuum cooler').map(e => e.preset), ['pro-vacuum-cooler']);
+  assert.deepEqual(detectSfxEvents('The blast freezer roared').map(e => e.preset), ['pro-blast-freezer']);
+  for (const line of [
+    'The retarder did not hum',
+    'Imagine the blast freezer roaring',
+    'The butter churn will slap tomorrow',
+    'The cream separator almost whirred',
+    'She turned off the decanter',
+    'She churned the butter by hand',
+    'The freezer hummed',
+    'The cooler hissed',
+  ]) assert.deepEqual(detectSfxEvents(line), [], line);
+  assert.equal(detectSfxEvents('It hummed again', 'The retarder waited')[0]?.preset, 'pro-retarder');
+  assert.equal(detectSfxEvents('It roared again', 'The blast freezer waited')[0]?.preset, 'pro-blast-freezer');
+  assert.equal(detectSfxEvents('It slapped again', 'The butter churn waited')[0]?.preset, 'pro-butter-churn');
+  assert.equal(detectSfxEvents('It whirred again', 'The cream separator waited')[0]?.preset, 'pro-cream-separator');
+  assert.equal(detectSfxEvents('It rumbled again', 'The decanter waited')[0]?.preset, 'pro-decanter');
+  assert.equal(detectSfxEvents('It hissed again', 'The spray chiller waited')[0]?.preset, 'pro-spray-chiller');
+  assert.equal(detectSfxEvents('It rattled again', 'The fluid bed cooler waited')[0]?.preset, 'pro-fluid-bed-cooler');
+  assert.equal(detectSfxEvents('It hissed again', 'The vacuum cooler waited')[0]?.preset, 'pro-vacuum-cooler');
+  const out = directPulseAudio([scene('The vacuum cooler hissed', [{ ...el('Vacuum cooler'), animation: 'fade' } as CanvasElement])]);
+  assert.equal(out[0].elements[0].soundFx?.preset, 'pro-vacuum-cooler');
+});

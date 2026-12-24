@@ -577,11 +577,21 @@ export function decidePreset(input: PresetDecisionInput): PresetDecision {
 }
 
 function sceneEnvelope(plan: EmissionPlan, time: number, options?: SampleOptions): number {
-  if (plan.mode === 'burst') return 1;
-  let envelope = plan.prewarm ? smoothstep(time / Math.max(0.01, plan.sceneFadeInSeconds)) : 1;
+  // Burst plans need no scene fade-in (their per-particle envelope starts
+  // at 0), but they still need the scene-end fade below: a burst still
+  // alive when the scene ends would otherwise cut out at full opacity.
+  let envelope =
+    plan.mode === 'burst' || !plan.prewarm
+      ? 1
+      : smoothstep(time / Math.max(0.01, plan.sceneFadeInSeconds));
   const duration = options?.sceneDurationSeconds;
   if (duration !== undefined && Number.isFinite(duration) && duration > 0) {
-    const fadeOut = Math.max(0.01, Math.min(0.8, plan.lifetimeSeconds * 0.3));
+    // Bounded by the scene's own length too, so a short scene is not
+    // spent mostly fading out.
+    const fadeOut = Math.max(
+      0.01,
+      Math.min(0.8, plan.lifetimeSeconds * 0.3, duration * 0.4),
+    );
     envelope *= smoothstep((duration - time) / fadeOut);
   }
   return envelope;
@@ -671,6 +681,18 @@ export function sampleParticles(
     const freq = 1.6 + rand(plan.seed, i, cycle, 8) * 1.8;
     const turbX = turbulence * window * Math.sin(freq * age + phaseA);
     const turbY = turbulence * window * Math.cos(freq * 0.83 * age + phaseA * 1.7);
+    // Exact derivative of the turbulence offset, so reported velocity is
+    // the velocity of the reported position (streaks/motion direction
+    // drawn from vx/vy must not point against the actual travel).
+    const windowRate = (Math.PI / lifetime) * Math.cos(Math.PI * lifeFraction);
+    const turbVx =
+      turbulence *
+      (windowRate * Math.sin(freq * age + phaseA) +
+        window * freq * Math.cos(freq * age + phaseA));
+    const turbVy =
+      turbulence *
+      (windowRate * Math.cos(freq * 0.83 * age + phaseA * 1.7) -
+        window * freq * 0.83 * Math.sin(freq * 0.83 * age + phaseA * 1.7));
 
     const opacity = clamp01(
       plan.baseOpacity *
@@ -687,8 +709,8 @@ export function sampleParticles(
       lifeFraction,
       x: originX + v0.x * dispV + accel.x * dispA + turbX,
       y: originY + v0.y * dispV + accel.y * dispA + turbY,
-      vx: v0.x * velV + accel.x * velA,
-      vy: v0.y * velV + accel.y * velA,
+      vx: v0.x * velV + accel.x * velA + turbVx,
+      vy: v0.y * velV + accel.y * velA + turbVy,
       size: plan.baseSize * evaluateLifeCurve(plan.sizeOverLife, lifeFraction),
       opacity,
     });

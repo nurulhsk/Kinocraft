@@ -395,7 +395,11 @@ export function computeBridgeTransitionFrames(
         incoming: {
           ...neutralIncoming,
           opacity: smooth,
-          scale: 0.88 + 0.12 * smooth,
+          // Never below full-bleed (owner 2026-12-24: main frame
+          // zooming out reveals empty background behind). The
+          // incoming frame starts overscanned and settles to 1 —
+          // scale < 1 at any progress is forbidden.
+          scale: 1.12 - 0.12 * smooth,
         },
         blackOverlayOpacity: 0,
       };

@@ -488,7 +488,7 @@ test('round 6: accessories on gorilla/bat/toucan/police car/ice cream van, scarf
   assert.ok(scene);
   const sloth = scene.subjects.find(s => s.subject === 'sloth');
   assert.ok(sloth);
-  assert.equal(sloth.production.graphic.paths.find(p => p.name === 'Accessory / scarf')?.fill, '#c84b54');
+  assert.equal(sloth.production.graphic.paths.find(p => p.name === 'Accessory / chest band')?.fill, '#c84b54'); // round 7: front scarf drawn once, as the chest band
   assert.equal(sloth.production.graphic.paths.find(p => p.name === 'Body')?.fill, '#9a8a72');
   // Police car at night: light-bar wash survives the flat flatten.
   const night = directPulseVectorScene({ caption: 'রাতে পুলিশের গাড়ি রাস্তায় চলছে।', durationSec: 4 });
@@ -499,4 +499,142 @@ test('round 6: accessories on gorilla/bat/toucan/police car/ice cream van, scarf
   const wash = police.production.graphic.paths.filter(p => /siren wash/.test(p.name));
   assert.equal(wash.length, 2);
   assert.ok(wash.every(p => (p.appearance?.opacity ?? 0) >= 0.4));
+});
+
+test('round 7: flaw repairs — cheetah scatter, red panda rings, gorilla scarf, toucan lens', () => {
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  // Cheetah spots: many, scattered (no shared row lines).
+  const spots = paths('a cheetah').filter(p => p.name === 'Markings / spot');
+  assert.ok(spots.length >= 30);
+  const spotYs = spots.map(p => Math.round(p.nodes.reduce((a, n) => a + n.y, 0) / p.nodes.length / 24));
+  assert.ok(new Set(spotYs).size >= 8, 'spots still in rows');
+  // Red panda tail rings are pale bands, not dark stripes.
+  const rings = paths('a red panda').filter(p => p.name === 'Tail / ring');
+  assert.equal(rings.length, 3);
+  assert.ok(rings.every(p => p.stroke === '#f2e2c8'));
+  // Gorilla scarf sits at the neck under the jaw, above the arm.
+  const scarf = paths('a gorilla with a red scarf').find(p => p.name === 'Accessory / scarf');
+  assert.ok(scarf);
+  const scarfCy = scarf.nodes.reduce((a, n) => a + n.y, 0) / scarf.nodes.length;
+  assert.ok(scarfCy < 560, `scarf centre ${scarfCy} hangs on the arm`);
+  assert.equal(scarf.fill, '#c84b54');
+  // Silver saddle stays silver when the scarf is red.
+  assert.ok(paths('a gorilla with a red scarf').some(p => /silver saddle/.test(p.name) && p.fill === '#9aa5ad'));
+  // Toucan glasses have an ink lens ring over the eye-ring.
+  assert.ok(paths('a toucan with glasses').some(p => p.name === 'Accessory / lens ring' && p.stroke === '#26303f'));
+  // Front-facing scarf is drawn once, not twice.
+  assert.equal(paths('a sloth with a red scarf').filter(p => p.name === 'Accessory / scarf tail').length, 1);
+});
+
+test('round 7: count depth — mixed counts, Bengali count, count+pose', () => {
+  const mixed = generateOfflineVectorFromPrompt('two red elephants and three scooters').graphic;
+  assert.equal(mixed.groups?.length, 5);
+  assert.equal(generateOfflineVectorFromPrompt('দুটি হাতি').graphic.groups?.length, 2);
+  const bnScooters = generateOfflineVectorFromPrompt('তিনটি লাল স্কুটার').graphic;
+  assert.equal(bnScooters.groups?.length, 3);
+  assert.ok(bnScooters.paths.some(p => p.fill === '#c84b54'));
+  assert.equal(generateOfflineVectorFromPrompt('दो गोरिल्ला').graphic.groups?.length, 2);
+  const koalas = generateOfflineVectorFromPrompt('two sleeping koalas').graphic;
+  assert.equal(koalas.groups?.length, 2);
+  assert.ok(koalas.paths.some(p => /breath/.test(p.name)));
+  // Single subjects keep exact behaviour.
+  assert.match(generateOfflineVectorFromPrompt('an elephant').graphic.title, /Elephant/);
+});
+
+test('round 7: long prompt depth — clause accessory/pose ownership, count in prose', () => {
+  const long = 'A detailed flat illustration scene for a story poster with a warm sunset background and soft layered hills in the distance. In the foreground a gorilla with a red scarf stands beside a tall tree while a sleeping koala rests on a branch above and a red scooter waits on the path below near a small house with glowing windows.';
+  const g = generateOfflineVectorFromPrompt(long).graphic;
+  // Scarf only on the gorilla (foreground), red kept.
+  const scarves = g.paths.filter(p => /Accessory \/ scarf$/.test(p.name));
+  assert.equal(scarves.length, 1);
+  assert.match(scarves[0].name, /foreground/);
+  assert.equal(scarves[0].fill, '#c84b54');
+  // Gorilla is standing, not put to sleep by the koala's pose word.
+  assert.ok(g.paths.some(p => /knuckle/i.test(p.name)));
+  assert.ok(g.paths.some(p => /breath/.test(p.name)), 'koala sleeping');
+  // Count inside long prose draws two, in the subject's own colour.
+  const two = generateOfflineVectorFromPrompt('Create a polished detailed vector illustration with clean flat shapes and a calm cream background showing two gorillas standing among soft green leaves and gentle morning light with plenty of empty space around them for a story cover illustration poster.').graphic;
+  assert.equal(two.groups?.length, 2);
+  assert.ok(two.paths.some(p => p.name.endsWith('Body') && p.fill === '#4a4a52'));
+});
+
+test('round 7: blind subjects warthog, porcupine, chameleon, garbage truck, sewing machine, typewriter, pumpkin, corn', async () => {
+  const names = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths.map(p => p.name).join(' ');
+  assert.ok(names('a warthog').includes('Head / tusk'));
+  assert.ok(names('a porcupine').includes('Markings / spines'));
+  assert.ok(names('a chameleon').includes('Head / turret eye'));
+  assert.equal(planVectorForgeBrain('a garbage truck').subject, 'garbage truck');
+  assert.ok(names('a garbage truck').includes('Body / compactor'));
+  assert.ok(names('a sewing machine').includes('Detail / needle'));
+  assert.ok(names('a typewriter').includes('Detail / key'));
+  assert.ok(names('a pumpkin').includes('Accent / stem'));
+  assert.ok(names('a corn').includes('Detail / kernel'));
+  const { directPulseVectorGraphic, detectSceneSubjectsForDirector } = await import('./pulseVectorForgeProducer');
+  for (const [caption, subject] of [
+    ['বুনো শূকরটা মাঠে দৌড়াচ্ছে।', 'warthog'], ['পর্কুপাইনটা বনে হাঁটছে।', 'porcupine'],
+    ['গিরগিটিটা ডালে বসে।', 'chameleon'], ['আবর্জনার ট্রাকটা রাস্তায় চলছে।', 'garbage truck'],
+    ['সেলাই মেশিনটা টেবিলে আছে।', 'sewing machine'], ['টাইপরাইটারটা টেবিলে।', 'typewriter'],
+    ['কুমড়োটা ক্ষেতে পেকেছে।', 'pumpkin'], ['ভুট্টা ক্ষেতে পেকেছে।', 'corn'],
+    ['जंगली सूअर खेत में था।', 'warthog'], ['गिरगिट पेड़ पर था।', 'chameleon'],
+    ['कचरा ट्रक सड़क पर था।', 'garbage truck'], ['सिलाई मशीन मेज़ पर थी।', 'sewing machine'],
+    ['कद्दू खेत में था।', 'pumpkin'], ['मक्का खेत में थी।', 'corn'],
+  ] as [string, string][]) {
+    assert.ok(detectSceneSubjectsForDirector(caption).includes(subject), caption);
+    const drawn = directPulseVectorGraphic({ caption, durationSec: 4 });
+    assert.ok(drawn, caption);
+    assert.equal(drawn.subject, subject, caption);
+  }
+  // Hedgehog keeps its Bengali name; porcupine did not steal it.
+  assert.equal(directPulseVectorGraphic({ caption: 'শজারুটা বাগানে হাঁটছে।', durationSec: 4 })?.subject, 'hedgehog');
+});
+
+test('round 7: pose depth — meerkat digging, red panda climbing, cheetah sitting, excavator raised, mixer rotating, hippo yawning', async () => {
+  const names = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths.map(p => p.name).join(' ');
+  assert.equal(planVectorForgeBrain('a meerkat digging').pose, 'digging');
+  assert.ok(names('a meerkat digging').includes('Markings / dirt mound'));
+  assert.equal(planVectorForgeBrain('a red panda climbing a branch').pose, 'climbing');
+  assert.ok(names('a red panda climbing a branch').includes('Body / branch'));
+  assert.ok(names('a red panda climbing a branch').includes('Tail / ring'));
+  assert.equal(planVectorForgeBrain('a cheetah sitting').pose, 'sitting');
+  assert.ok(names('a cheetah sitting').includes('Tail / tip'));
+  assert.equal(planVectorForgeBrain('an excavator with bucket raised').pose, 'raised');
+  assert.ok(names('an excavator with bucket raised').includes('Detail / bucket raised'));
+  assert.equal(planVectorForgeBrain('a cement mixer with rotating drum').pose, 'rotating');
+  assert.ok(names('a cement mixer with rotating drum').includes('Detail / drum rotation arc'));
+  assert.equal(planVectorForgeBrain('a hippo yawning').pose, 'yawning');
+  assert.ok(names('a hippo yawning').includes('Head / open mouth'));
+  const { directPulseVectorGraphic } = await import('./pulseVectorForgeProducer');
+  assert.ok(directPulseVectorGraphic({ caption: 'মিরক্যাটটা মাটি খুঁড়ছে।', durationSec: 4 })
+    ?.graphic.paths.some(p => /dirt mound/.test(p.name)));
+  assert.ok(directPulseVectorGraphic({ caption: 'লাল পান্ডাটা ডালে উঠছে।', durationSec: 4 })
+    ?.graphic.paths.some(p => /branch/.test(p.name)));
+  assert.ok(directPulseVectorGraphic({ caption: 'জলহস্তীটা হাই তুলছে।', durationSec: 4 })
+    ?.graphic.paths.some(p => /open mouth/.test(p.name)));
+});
+
+test('round 7: accessories on new subjects, Hindi accessory colour, two-subject ownership', async () => {
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  for (const prompt of ['a warthog with a bow', 'a warthog with a scarf', 'a warthog with glasses',
+    'a porcupine with a bow', 'a chameleon with glasses', 'a chameleon with a scarf',
+    'a garbage truck with a bow', 'a garbage truck with a scarf', 'a garbage truck with glasses',
+    'a sewing machine with a bow', 'a typewriter with a bow', 'a pumpkin with glasses',
+    'a pumpkin with a bow', 'a corn with glasses', 'a corn with a bow'])
+    assert.ok(paths(prompt).some(p => p.name.startsWith('Accessory')), prompt);
+  const { directPulseVectorScene } = await import('./pulseVectorForgeProducer');
+  // Hindi: "लाल मफलर वाला स्लॉथ" — red scarf, body keeps its colour.
+  const hi = directPulseVectorScene({ caption: 'लाल मफलर वाला स्लॉथ पेड़ पर लटका था।', durationSec: 4 });
+  assert.ok(hi);
+  const sloth = hi.subjects.find(s => s.subject === 'sloth');
+  assert.ok(sloth);
+  assert.equal(sloth.production.graphic.paths.find(p => p.name === 'Accessory / chest band')?.fill, '#c84b54');
+  assert.equal(sloth.production.graphic.paths.filter(p => p.name === 'Accessory / scarf tail').length, 1);
+  // Two-subject scene: accessory lands only on its owner.
+  const two = directPulseVectorScene({ caption: 'The gorilla wore a red scarf and the toucan sat on the branch.', durationSec: 4 });
+  assert.ok(two);
+  assert.ok(two.subjects.find(s => s.subject === 'gorilla')?.production.graphic.paths.some(p => p.name.startsWith('Accessory')));
+  assert.ok(!two.subjects.find(s => s.subject === 'toucan')?.production.graphic.paths.some(p => p.name.startsWith('Accessory')));
+  const twoB = directPulseVectorScene({ caption: 'The toucan wore glasses and the gorilla sat quietly.', durationSec: 4 });
+  assert.ok(twoB);
+  assert.ok(twoB.subjects.find(s => s.subject === 'toucan')?.production.graphic.paths.some(p => p.name === 'Accessory / lens ring'));
+  assert.ok(!twoB.subjects.find(s => s.subject === 'gorilla')?.production.graphic.paths.some(p => p.name.startsWith('Accessory')));
 });

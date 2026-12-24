@@ -132,7 +132,8 @@ test('computeBridgeTransitionFrames produces distinct outgoing and incoming fram
 
   const zoomMid = computeBridgeTransitionFrames('zoom', 0.5);
   assert.ok(zoomMid.outgoing.scale > 1.05);
-  assert.ok(zoomMid.incoming.scale < 1);
+  // Incoming never below full-bleed: scale < 1 exposes empty stage.
+  assert.ok(zoomMid.incoming.scale >= 1);
 
   const wipeMid = computeBridgeTransitionFrames('wipe', 0.5);
   assert.ok(Math.abs(wipeMid.incoming.clipInsetRightPct - 50) < 1);
@@ -293,6 +294,22 @@ test('preview layer CSS carries the whole frame: first-scene intro matches expor
       if (Math.abs(frame.translateYPct) > 0.01) assert.match(css.transform ?? '', /translateY/, t);
       if (frame.blurPx > 0.05) assert.match(css.filter ?? '', /blur/, t);
       if (frame.clipInsetRightPct > 0.05) assert.match(css.clipPath ?? '', /inset/, t);
+    }
+  }
+});
+
+test('no bridge layer ever scales below full-bleed (empty background must not show)', () => {
+  // Owner 2026-12-24: the main frame zooming/squeezing out
+  // revealed the bare stage behind it. Every layer of every
+  // transition, at every progress, stays scale >= 1; slide
+  // layers together always cover the full width/height.
+  for (const t of ['dissolve', 'slide', 'zoom', 'wipe', 'slide-up', 'blur-dissolve', 'dip-black', 'cut'] as const) {
+    for (let f = 0; f <= 120; f++) {
+      const { outgoing, incoming } = computeBridgeTransitionFrames(t, f / 120);
+      assert.ok(outgoing.scale >= 1, `${t} outgoing scale ${outgoing.scale} at ${f / 120}`);
+      assert.ok(incoming.scale >= 1, `${t} incoming scale ${incoming.scale} at ${f / 120}`);
+      if (t === 'slide' && f < 120) assert.ok(Math.abs(incoming.translateXPct - outgoing.translateXPct - 100) < 1e-9, 'slide pair covers width');
+      if (t === 'slide-up' && f < 120) assert.ok(Math.abs(incoming.translateYPct - outgoing.translateYPct - 100) < 1e-9, 'slide-up pair covers height');
     }
   }
 });

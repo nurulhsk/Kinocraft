@@ -586,9 +586,13 @@ export function StageCanvas({
           onDrop={handleStageDrop}
           style={{
             ...(exportSize ? {width:exportSize.width,height:exportSize.height,flexShrink:0} : {...stageAspectStyle,"--kc-ratio":previewSize.width/previewSize.height}),
-            backgroundColor: isInBridgeTransition || isInIntroTransition ? '#07090D' : scene.backgroundColor,
+            // Never an empty stage behind a moving frame: zoom/slide
+            // transitions transform the whole scene layer, so whatever
+            // sits behind it shows at the edges. That must be the
+            // scene's own background, full-bleed — not bare black.
+            backgroundColor: scene.backgroundColor,
             backgroundImage:
-              !isInBridgeTransition && !isInIntroTransition && scene.backgroundType === 'gradient' && scene.backgroundGradient
+              scene.backgroundType === 'gradient' && scene.backgroundGradient
                 ? scene.backgroundGradient
                 : undefined,
           }}

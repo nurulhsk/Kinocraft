@@ -5684,3 +5684,183 @@ test('chart/graph/list/feed/reel/charted/modelled/designed marked, present contr
   const directed = enhanceGeneratedScenes(caps.map(c => scene(c)), '16:9', { modelPlan: plan });
   directed.scenes.forEach((s, i) => assert.equal(s.caption, caps[i]));
 });
+
+test('roadmap/itinerary/schedule/mapped/outlined/superseded marked, present controls bare', () => {
+  const cases: [string, string][] = [
+    ['In the roadmap, a boat crossed the bay.', 'boat'],
+    ['In the itinerary, a boat crossed the bay.', 'boat'],
+    ['In the timetable, a boat crossed the bay.', 'boat'],
+    ['In the schedule, a boat crossed the bay.', 'boat'],
+    ['In the agenda, a boat crossed the bay.', 'boat'],
+    ['In the minutes, a boat crossed the bay.', 'boat'],
+    ['In the memo, a boat crossed the bay.', 'boat'],
+    ['In the syllabus, a boat crossed the bay.', 'boat'],
+    ['In the curriculum, a boat crossed the bay.', 'boat'],
+    ['In the roster, a boat crossed the bay.', 'boat'],
+    ['In the rota, a boat crossed the bay.', 'boat'],
+    ['In the outline, a boat crossed the bay.', 'boat'],
+    ['She mapped a boat crossing the bay.', 'boat'],
+    ['She plotted a boat crossing the bay.', 'boat'],
+    ['She outlined a boat crossing the bay.', 'boat'],
+    ['She scheduled a boat crossing the bay.', 'boat'],
+    ['A superseded boat waited at the pier.', 'boat'],
+    ['An inoperative boat waited at the pier.', 'boat'],
+    ['A deactivated boat waited at the pier.', 'boat'],
+    // Asserted controls stay bare: compound place, definite
+    // mapped boat, outdated/disabled boat still present.
+    ['In the roadmap shop, a boat waited for repair.', 'boat'],
+    ['She mapped the boat beside her.', 'boat'],
+    ['An outdated boat waited at the pier.', 'boat'],
+    ['A disabled boat waited at the pier.', 'boat'],
+    ['The boat waited at the pier.', 'boat'],
+  ];
+  const caps = cases.map(c => c[0]);
+  const plan = validateModelPlan({ lines: cases.map((c, i) => ({
+    i, grammar: 'subject', subject: c[1], visual: 'a ' + c[1], hero: c[1], eyebrow: '',
+    cueWord: c[1], sfx: null, items: [], left: '', right: '', leftValue: '', rightValue: '' })) }, caps, 'sample-labelled');
+  assert.ok(plan);
+  assert.deepEqual(plan.lines.slice(0, 19).map(l => l.eyebrow),
+    ['IN THE ROADMAP', 'IN THE ITINERARY', 'IN THE TIMETABLE', 'IN THE SCHEDULE',
+     'IN THE AGENDA', 'IN THE MINUTES', 'IN THE MEMO', 'IN THE SYLLABUS',
+     'IN THE CURRICULUM', 'IN THE ROSTER', 'IN THE ROTA', 'IN THE OUTLINE',
+     'IN THE MAP', 'IN THE CHART', 'IN THE OUTLINE', 'EXPECTED',
+     'FORMER', 'FORMER', 'FORMER']);
+  assert.deepEqual(plan.lines.slice(19).map(l => l.eyebrow), Array(5).fill(''));
+  assert.deepEqual(plan.lines.map(l => l.grammar), Array(24).fill('subject'));
+  const directed = enhanceGeneratedScenes(caps.map(c => scene(c)), '16:9', { modelPlan: plan });
+  directed.scenes.forEach((s, i) => assert.equal(s.caption, caps[i]));
+});
+
+test('workbook/scrapbook/encyclopedia/googled/pinned/moulded marked, present controls bare', () => {
+  const cases: [string, string][] = [
+    ['In the workbook, a boat crossed the bay.', 'boat'],
+    ['In the scrapbook, a boat crossed the bay.', 'boat'],
+    ['In the sketchbook, a boat crossed the bay.', 'boat'],
+    ['In the encyclopedia, a boat crossed the bay.', 'boat'],
+    ['In the almanac, a boat crossed the bay.', 'boat'],
+    ['In the yearbook, a boat crossed the bay.', 'boat'],
+    ['In the logbook, a boat crossed the bay.', 'boat'],
+    ['In the guestbook, a boat crossed the bay.', 'boat'],
+    ['In the songbook, a boat crossed the bay.', 'boat'],
+    ['In the guidebook, a boat crossed the bay.', 'boat'],
+    ['In the phrasebook, a boat crossed the bay.', 'boat'],
+    ['In the rulebook, a boat crossed the bay.', 'boat'],
+    ['In the playbook, a boat crossed the bay.', 'boat'],
+    ['In the thesaurus, a boat crossed the bay.', 'boat'],
+    ['In the anthology, a boat crossed the bay.', 'boat'],
+    ['In the gazette, a boat crossed the bay.', 'boat'],
+    ['In the bulletin, a boat crossed the bay.', 'boat'],
+    ['In the gazetteer, a boat crossed the bay.', 'boat'],
+    ['She googled a boat crossing the bay.', 'boat'],
+    ['She pinned a boat crossing the bay.', 'boat'],
+    ['She snapped a boat crossing the bay.', 'boat'],
+    ['She moulded a boat crossing the bay.', 'boat'],
+    ['She stencilled a boat crossing the bay.', 'boat'],
+    ['She embossed a boat crossing the bay.', 'boat'],
+    ['She screenprinted a boat crossing the bay.', 'boat'],
+    // Asserted controls stay bare: compound place, definite
+    // googled boat, capsized boat still present, plain boat.
+    ['In the workbook shop, a boat waited for repair.', 'boat'],
+    ['She googled the boat beside her.', 'boat'],
+    ['A capsized boat waited at the pier.', 'boat'],
+    ['The boat waited at the pier.', 'boat'],
+  ];
+  const caps = cases.map(c => c[0]);
+  const plan = validateModelPlan({ lines: cases.map((c, i) => ({
+    i, grammar: 'subject', subject: c[1], visual: 'a ' + c[1], hero: c[1], eyebrow: '',
+    cueWord: c[1], sfx: null, items: [], left: '', right: '', leftValue: '', rightValue: '' })) }, caps, 'sample-labelled');
+  assert.ok(plan);
+  assert.deepEqual(plan.lines.slice(0, 25).map(l => l.eyebrow),
+    ['IN THE WORKBOOK', 'IN THE SCRAPBOOK', 'IN THE SKETCHBOOK',
+     'IN THE ENCYCLOPEDIA', 'IN THE ALMANAC', 'IN THE YEARBOOK',
+     'IN THE LOGBOOK', 'IN THE GUESTBOOK', 'IN THE SONGBOOK',
+     'IN THE GUIDEBOOK', 'IN THE PHRASEBOOK', 'IN THE RULEBOOK',
+     'IN THE PLAYBOOK', 'IN THE THESAURUS', 'IN THE ANTHOLOGY',
+     'IN THE GAZETTE', 'IN THE BULLETIN', 'IN THE GAZETTEER',
+     'IN THE SEARCH', 'IN THE POST', 'IN THE PHOTO',
+     'IN THE SCULPTURE', 'IN THE STENCIL', 'IN THE PRINT',
+     'IN THE PRINT']);
+  assert.deepEqual(plan.lines.slice(25).map(l => l.eyebrow), Array(4).fill(''));
+  assert.deepEqual(plan.lines.map(l => l.grammar), Array(29).fill('subject'));
+  const directed = enhanceGeneratedScenes(caps.map(c => scene(c)), '16:9', { modelPlan: plan });
+  directed.scenes.forEach((s, i) => assert.equal(s.caption, caps[i]));
+});
+
+test('playlist/wishlist/bookmark/trailer/bookmarked/shortlisted marked, present controls bare', () => {
+  const nouns = ['playlist','wishlist','watchlist','waitlist','shortlist','bookmark','backlog','index','glossary','appendix','bibliography','credits','trailer','teaser','demo','prototype','mockup'];
+  const cases: [string, string][] = [
+    ...nouns.map(n => [`In the ${n}, a boat crossed the bay.`, 'boat'] as [string, string]),
+    ['She bookmarked a boat crossing the bay.', 'boat'],
+    ['She shortlisted a boat crossing the bay.', 'boat'],
+    ['She wishlisted a boat crossing the bay.', 'boat'],
+    ['She waitlisted a boat crossing the bay.', 'boat'],
+    // Asserted controls stay bare: compound place, definite
+    // bookmarked boat, boat present in a real queue/cart.
+    ['In the playlist shop, a boat waited for repair.', 'boat'],
+    ['She bookmarked the boat beside her.', 'boat'],
+    ['In the queue, a boat waited at the pier.', 'boat'],
+    ['The boat waited at the pier.', 'boat'],
+  ];
+  const caps = cases.map(c => c[0]);
+  const plan = validateModelPlan({ lines: cases.map((c, i) => ({
+    i, grammar: 'subject', subject: c[1], visual: 'a ' + c[1], hero: c[1], eyebrow: '',
+    cueWord: c[1], sfx: null, items: [], left: '', right: '', leftValue: '', rightValue: '' })) }, caps, 'sample-labelled');
+  assert.ok(plan);
+  assert.deepEqual(plan.lines.slice(0, 21).map(l => l.eyebrow),
+    [...nouns.map(n => 'IN THE ' + n.toUpperCase()),
+     'IN THE BOOKMARK', 'IN THE SHORTLIST', 'IN THE WISHLIST', 'IN THE WAITLIST']);
+  assert.deepEqual(plan.lines.slice(21).map(l => l.eyebrow), Array(4).fill(''));
+  assert.deepEqual(plan.lines.map(l => l.grammar), Array(25).fill('subject'));
+  const directed = enhanceGeneratedScenes(caps.map(c => scene(c)), '16:9', { modelPlan: plan });
+  directed.scenes.forEach((s, i) => assert.equal(s.caption, caps[i]));
+});
+
+test('certificate/patent/treaty/scripture/patented marked, present controls bare', () => {
+  const nouns = ['certificate','diploma','licence','license','permit','visa','testament','deed','patent','affidavit','summons','warrant','petition','verdict','decree','treaty','agreement','prescription','scripture','psalm','verse'];
+  const cases: [string, string][] = [
+    ...nouns.map(n => [`In the ${n}, a boat crossed the bay.`, 'boat'] as [string, string]),
+    ['She patented a boat crossing the bay.', 'boat'],
+    // Asserted controls stay bare: compound place, definite
+    // patented boat, plain present boat.
+    ['In the patent office, a boat waited for repair.', 'boat'],
+    ['She patented the boat beside her.', 'boat'],
+    ['The boat waited at the pier.', 'boat'],
+  ];
+  const caps = cases.map(c => c[0]);
+  const plan = validateModelPlan({ lines: cases.map((c, i) => ({
+    i, grammar: 'subject', subject: c[1], visual: 'a ' + c[1], hero: c[1], eyebrow: '',
+    cueWord: c[1], sfx: null, items: [], left: '', right: '', leftValue: '', rightValue: '' })) }, caps, 'sample-labelled');
+  assert.ok(plan);
+  assert.deepEqual(plan.lines.slice(0, 22).map(l => l.eyebrow),
+    [...nouns.map(n => 'IN THE ' + n.toUpperCase()), 'IN THE PATENT']);
+  assert.deepEqual(plan.lines.slice(22).map(l => l.eyebrow), Array(3).fill(''));
+  assert.deepEqual(plan.lines.map(l => l.grammar), Array(25).fill('subject'));
+  const directed = enhanceGeneratedScenes(caps.map(c => scene(c)), '16:9', { modelPlan: plan });
+  directed.scenes.forEach((s, i) => assert.equal(s.caption, caps[i]));
+});
+
+test('screenplay/schematic/crossword/banner/scripted/storyboarded marked, present controls bare', () => {
+  const nouns = ['screenplay','libretto','script','score','schematic','flowchart','crossword','sudoku','chessboard','dartboard','scoreboard','leaderboard','signboard','placard','banner','hoarding'];
+  const cases: [string, string][] = [
+    ...nouns.map(n => [`In the ${n}, a boat crossed the bay.`, 'boat'] as [string, string]),
+    ['She scripted a boat crossing the bay.', 'boat'],
+    ['She storyboarded a boat crossing the bay.', 'boat'],
+    // Asserted controls stay bare: compound place, definite
+    // scripted boat, plain present boat.
+    ['In the banner shop, a boat waited for repair.', 'boat'],
+    ['She scripted the boat beside her.', 'boat'],
+    ['The boat waited at the pier.', 'boat'],
+  ];
+  const caps = cases.map(c => c[0]);
+  const plan = validateModelPlan({ lines: cases.map((c, i) => ({
+    i, grammar: 'subject', subject: c[1], visual: 'a ' + c[1], hero: c[1], eyebrow: '',
+    cueWord: c[1], sfx: null, items: [], left: '', right: '', leftValue: '', rightValue: '' })) }, caps, 'sample-labelled');
+  assert.ok(plan);
+  assert.deepEqual(plan.lines.slice(0, 18).map(l => l.eyebrow),
+    [...nouns.map(n => 'IN THE ' + n.toUpperCase()),
+     'IN THE SCRIPT', 'IN THE STORYBOARD']);
+  assert.deepEqual(plan.lines.slice(18).map(l => l.eyebrow), Array(3).fill(''));
+  assert.deepEqual(plan.lines.map(l => l.grammar), Array(21).fill('subject'));
+  const directed = enhanceGeneratedScenes(caps.map(c => scene(c)), '16:9', { modelPlan: plan });
+  directed.scenes.forEach((s, i) => assert.equal(s.caption, caps[i]));
+});

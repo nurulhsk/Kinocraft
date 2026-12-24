@@ -120,3 +120,19 @@ test('pollen rides a breeze sideways, bubbles wobble as they rise',()=>{
  let prev=particleFrame({...s,kind:'bubbles',seed:7},0);
  for(let f=1;f<=600;f++){const cur=particleFrame({...s,kind:'bubbles',seed:7},f/60);cur.forEach((p,i)=>{const jump=Math.abs(p.x-prev[i].x);if(jump<.2)assert.ok(jump<.01,'bubble x step');assert.ok(Math.abs(p.r-prev[i].r)<.05,'bubble radius step');});prev=cur;}
 });
+
+test('stars hold near-fixed and twinkle, dust settles without twinkling',()=>{
+ // Dust and stars shared one drift and twinkle.
+ const dust=particleFrame({...s,kind:'dust',seed:7},.5);
+ const stars=particleFrame({...s,kind:'stars',seed:7},.5);
+ dust.forEach((p,i)=>{
+  assert.ok(p.dy>=.006&&p.dy<=.016,'dust settles slowly downward');
+  assert.ok(Math.abs(p.dx)<=.015,'dust drifts on room air');
+  assert.ok(Math.abs(stars[i].dx)<=.002&&Math.abs(stars[i].dy)<=.0015,'stars near-fixed, parallax creep only');
+ });
+ assert.notDeepEqual(dust.map(p=>[p.x,p.y]),stars.map(p=>[p.x,p.y]),'dust no longer moves like stars');
+ // Twinkle belongs to stars: over 2s a mid-frame star's alpha
+ // swings far more than a dust mote's slow breathing.
+ const swing=(kind:ParticleKind)=>{const swings:number[]=[];for(let i=0;i<80;i++){let lo=1,hi=0;for(let f=0;f<=120;f++){const p=particleFrame({...s,kind,seed:7},f/60)[i];lo=Math.min(lo,p.alpha);hi=Math.max(hi,p.alpha);}swings.push(hi-lo);}return swings.sort((a,b)=>a-b)[40];};
+ assert.ok(swing('stars')>swing('dust')*1.5,'stars twinkle, dust only breathes');
+});

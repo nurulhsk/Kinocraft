@@ -767,7 +767,7 @@ const SUBJECTS: [SubjectKind, string, RegExp][] = [
   ['titanic', 'Titanic', /\b(?:titanic|shipwreck|wreck)\b|টাইটানিক|ধ্বংসাবশেষ/i],
   ['snailfish', 'Snailfish', /\b(?:snailfish|deepest fish)\b|স্নেইলফিশ/i],
   ['marsmap', 'Maps of Mars', /\b(?:mars|red planet)\b/i],
-  ['trench', 'Deep ocean floor', /\b(?:challenger deep|trench|touch the bottom|ocean floor|sea floor|deepest part)\b|চ্যালেঞ্জার|গভীরতম খাদ/i],
+  ['trench', 'Deep ocean floor', /\b(?:challenger deep|trench|touch the bottom|bottom of (?:the |our |this )?(?:own )?(?:ocean|sea)|ocean bottom|sea bottom|ocean floor|sea floor|deepest part)\b|চ্যালেঞ্জার|গভীরতম খাদ/i],
   ['submarine', 'Submarine', /\b(?:submarine|abyss|soda can)\b/i],
   ['diver', 'Deep diver', /\b(?:dive|diver|diving|tank on)\b/i],
   ['glowfish', 'Own light', /\b(?:own light|bioluminescen\w*|make its own|sunlight is gone)\b|জ্বলজ্বলে মাছ|অদ্ভুত আলো/i],
@@ -788,7 +788,7 @@ const SUBJECTS: [SubjectKind, string, RegExp][] = [
   ['money', 'Money', /\b(?:money|profit|cost|prices?|wealth|income|salary|wages?|savings?|inflation|bank|rupee|dollar|crore|lakh|trillion|billion)\b|টাকা|লাভ|কোটি|पैसा|लाभ|करोड़/i],
   ['market', 'Market celebration', /\b(?:market|celebrat\w*|bazaar|crowd cheered)\b/i],
   ['food', 'Food', /\b(?:food|eat|eating|rice|meal|hungry|hunger|kitchen|cook|chef|soup|salt|spices?|curry|recipe|tasted?|bread|loaf|loaves|baker|dough|yeast|crust|sourdough|baking|mangoes|oranges)\b|খাবার|ভাত|রান্না|চাল|মাংস|বিরিয়ানি|মসলা|ঘি|खाना|भूख|रसोई/i],
-  ['city', 'City', /\b(?:city|cities|building|buildings|street|urban|traffic|apartment)\b|শহর|शहर/i],
+  ['city', 'City', /\b(?:city|cities|building|buildings|street|urban|traffic|apartment|corporations?|companies|company|businesses|offices?)\b|শহর|शहर/i],
   ['rain', 'Rain & river', /\b(?:rain|river|flood|drought|cloud|monsoon|waterfall)\b|বৃষ্টি|নদী|পানি|জল|बारिश|नदी|पानी/i],
   ['village', 'Village', /\b(?:village|hut|courtyard|neighbours?|neighbors?|well|brass pots?)\b|গ্রাম|উঠান|गाँव/i],
   ['school', 'Learning', /\b(?:school|students?|school ?teachers?|classroom|books?|education|exams?|study|library|readers?|fractions?)\b|স্কুল|বই|পড়া|পরীক্ষা|स्कूल|किताब|पढ़ाई|परीक्षा/i],
@@ -1137,7 +1137,7 @@ case 'maplesyrup': return `<rect width="480" height="300" fill="#DCEBF2"/><path 
     case 'cranes': return `<rect width="480" height="300" fill="#F6DFC0"/><path d="M0 0 H480 V150 Q360 118 240 142 T0 132Z" fill="#F9E8CC"/><path d="M0 96 Q140 66 280 92 T480 84 V0 H0Z" fill="#F3D9AE" opacity=".8"/><circle cx="404" cy="56" r="30" fill="${accent}"/><path d="M0 224 Q160 204 320 222 T480 220 V300 H0Z" fill="#7FB2C9"/><path d="M16 256 q40-16 80 0 t80 0 t80 0 t80 0 t80 0" stroke="#DFF2FA" stroke-width="7" fill="none" stroke-linecap="round"/><g stroke="#4E7A3A" stroke-width="7" stroke-linecap="round"><path d="M36 300 V214M62 300 V228M92 300 V206M392 300 V220M424 300 V204M452 300 V230"/></g><g fill="#6E9A4E"><ellipse cx="36" cy="206" rx="9" ry="20"/><ellipse cx="92" cy="198" rx="9" ry="20"/><ellipse cx="424" cy="196" rx="9" ry="20"/></g><g stroke="#33424E" stroke-width="9" fill="none" stroke-linecap="round"><path d="M96 118 q52-40 104-6 q-50 26-104 6Z" fill="#E8EEF2"/><path d="M200 112 q44-34 88-22" /><path d="M148 124 l-44 34M168 128 l-30 42"/></g><circle cx="296" cy="88" r="11" fill="#33424E"/><circle cx="296" cy="82" r="5" fill="#D94F4F"/><g stroke="#46586B" stroke-width="8" fill="none" stroke-linecap="round"><path d="M238 168 q40-30 80-4 q-38 20-80 4Z" fill="#DCE6EC"/><path d="M318 164 q34-26 68-17"/><path d="M276 174 l-34 26M292 177 l-22 32"/></g><circle cx="392" cy="145" r="9" fill="#46586B"/><g stroke="#5B6B78" stroke-width="7" fill="none" stroke-linecap="round"><path d="M52 66 q34-24 68-3 q-32 16-68 3Z" fill="#EFF4F7"/><path d="M120 63 q28-20 56-13"/></g><circle cx="182" cy="48" r="8" fill="#5B6B78"/>`;
     case 'millstone': return `<rect width="480" height="300" fill="#EFE3CE"/><path d="M0 252 H480 V300 H0Z" fill="#8A6A42"/><g><circle cx="86" cy="104" r="62" fill="none" stroke="#6E4A2F" stroke-width="15"/><g stroke="#8A5A3B" stroke-width="10"><path d="M86 42 v124M24 104 h124M42 60 l88 88M130 60 l-88 88"/></g><path d="M86 166 q-6 52-34 86M86 166 q10 50 40 84" stroke="#3E7CB1" stroke-width="11" fill="none" stroke-linecap="round"/></g><circle cx="262" cy="150" r="102" fill="#9AA3AD"/><circle cx="262" cy="150" r="102" fill="none" stroke="#6B7683" stroke-width="8"/><g stroke="#6B7683" stroke-width="8" stroke-linecap="round"><path d="M262 62 v52M262 186 v52M174 150 h52M298 150 h52M200 88 l36 36M288 176 l36 36M324 88 l-36 36M236 176 l-36 36"/></g><g stroke="#7C8794" stroke-width="6" fill="none"><path d="M206 104 q56-30 112 0M196 196 q66 34 132 0"/></g><circle cx="262" cy="150" r="24" fill="#EFE3CE"/><circle cx="262" cy="150" r="24" fill="none" stroke="#6B7683" stroke-width="7"/><path d="M356 252 q34-44 72-8 q14 14 8 30 h-88 q-4-12 8-22Z" fill="#FFF6E0"/><g stroke="#C9A227" stroke-width="7" stroke-linecap="round"><path d="M404 226 v-54M404 196 l-20-20M404 196 l20-20M404 216 l-22-16M404 216 l22-16"/></g><path d="M330 120 l52-38" stroke="#4A3226" stroke-width="11" stroke-linecap="round"/><path d="M382 82 l18-8-4 20Z" fill="#46586B"/>`;
     case 'languagekeeper': return `<rect width="480" height="300" fill="#1E2A44"/><g fill="#F4E9D8"><circle cx="58" cy="42" r="3"/><circle cx="150" cy="28" r="2.5"/><circle cx="268" cy="40" r="3"/><circle cx="386" cy="30" r="2.5"/><circle cx="448" cy="66" r="3"/><circle cx="96" cy="82" r="2"/><circle cx="340" cy="78" r="2"/></g><path d="M0 214 Q120 186 240 208 T480 202 V300 H0Z" fill="#2E4A3A"/><path d="M0 240 Q160 218 320 238 T480 236 V300 H0Z" fill="#3E6B4F"/><g stroke="#5E9448" stroke-width="6"><path d="M20 252 q110-18 220-4M240 248 q110-14 220 2M40 276 q120-16 240-4"/></g><g><rect x="356" y="168" width="66" height="46" fill="#6E4A2F"/><path d="M348 170 l41-26 41 26Z" fill="#3A2E24"/><rect x="380" y="186" width="18" height="28" fill="#FFD35C"/></g><circle cx="168" cy="150" r="24" fill="#C98A5E"/><path d="M168 126 a24 24 0 0 1 22 14 l-44 0 a24 24 0 0 1 22-14Z" fill="#E8E4DA"/><path d="M168 176 q-38 8-44 66 h88 q-6-58-44-66Z" fill="${accent}"/><circle cx="292" cy="176" r="18" fill="#E8B48C"/><path d="M292 196 q-28 6-32 46 h64 q-4-40-32-46Z" fill="${soft}"/><rect x="198" y="128" width="72" height="34" rx="16" fill="#F4E9D8"/><path d="M212 160 l-8 14 24-10Z" fill="#F4E9D8"/><g fill="#33424E"><circle cx="218" cy="145" r="4"/><circle cx="236" cy="145" r="4"/><circle cx="252" cy="145" r="4"/></g><rect x="216" y="166" width="54" height="27" rx="13" fill="#BFE0EE"/><path d="M258 190 l10 12-24-8Z" fill="#BFE0EE"/><g fill="#33424E"><circle cx="234" cy="179" r="3.5"/><circle cx="248" cy="179" r="3.5"/></g><g><rect x="96" y="222" width="58" height="42" rx="5" fill="#F6E8D8" transform="rotate(-8 125 243)"/><path d="M106 236 h38M104 248 h34" stroke="#8A6A42" stroke-width="5" stroke-linecap="round"/></g>`;
-    case 'people': return `<circle cx="165" cy="105" r="42" fill="#E8B48C"/><path d="M165 152 q-62 8-68 108 h136 q-6-100-68-108Z" fill="${accent}"/><circle cx="315" cy="105" r="42" fill="#C98A5E"/><path d="M315 152 q-62 8-68 108 h136 q-6-100-68-108Z" fill="${soft}"/><path d="M218 205 q22 18 44 0" stroke="${g}" stroke-width="11" fill="none" stroke-linecap="round"/>`;
+    case 'people': return `<path d="M112 190 q-34-44-26-86M218 190 q34-44 26-86" stroke="#E8B48C" stroke-width="17" fill="none" stroke-linecap="round"/><path d="M262 190 q-34-44-26-86M368 190 q34-44 26-86" stroke="#C98A5E" stroke-width="17" fill="none" stroke-linecap="round"/><circle cx="165" cy="105" r="42" fill="#E8B48C"/><path d="M123 102 a42 42 0 0 1 84 0 l0-14 a42 34 0 0 0-84 0Z" fill="#2A2118"/><circle cx="150" cy="108" r="4.5" fill="#16202C"/><circle cx="180" cy="108" r="4.5" fill="#16202C"/><path d="M150 124 q15 13 30 0" stroke="#16202C" stroke-width="5" fill="none" stroke-linecap="round"/><circle cx="136" cy="120" r="7" fill="#E88CA0" opacity=".65"/><circle cx="194" cy="120" r="7" fill="#E88CA0" opacity=".65"/><path d="M165 152 q-62 8-68 108 h136 q-6-100-68-108Z" fill="${accent}"/><circle cx="315" cy="105" r="42" fill="#C98A5E"/><path d="M273 100 a42 42 0 0 1 84 0 l2-20 a44 36 0 0 0-88 0Z" fill="#14181D"/><circle cx="300" cy="108" r="4.5" fill="#16202C"/><circle cx="330" cy="108" r="4.5" fill="#16202C"/><path d="M300 124 q15 13 30 0" stroke="#16202C" stroke-width="5" fill="none" stroke-linecap="round"/><circle cx="286" cy="120" r="7" fill="#E88CA0" opacity=".55"/><circle cx="344" cy="120" r="7" fill="#E88CA0" opacity=".55"/><path d="M315 152 q-62 8-68 108 h136 q-6-100-68-108Z" fill="${soft}"/><path d="M218 205 q22 18 44 0" stroke="${g}" stroke-width="11" fill="none" stroke-linecap="round"/><ellipse cx="240" cy="272" rx="180" ry="13" fill="#000" opacity=".16"/>`;
     case 'telegraph': return `<rect width="480" height="300" fill="#1E2A3A"/><rect x="36" y="34" width="408" height="150" rx="12" fill="#2E4258"/><g stroke="#8FB6D8" stroke-width="5"><path d="M36 84 H444M36 134 H444M138 34 V184M240 34 V184M342 34 V184"/></g><path d="M0 258 H480 V300 H0Z" fill="#4A3524"/><rect x="120" y="226" width="240" height="26" rx="8" fill="#6E4A2F"/><path d="M176 226 L300 196" stroke="${accent}" stroke-width="13" stroke-linecap="round"/><circle cx="312" cy="193" r="17" fill="#2A2F38"/><rect x="160" y="216" width="34" height="14" rx="5" fill="#2A2F38"/><g fill="${soft}"><circle cx="92" cy="70" r="7"/><rect x="118" y="63" width="42" height="14" rx="7"/><circle cx="196" cy="70" r="7"/><circle cx="228" cy="70" r="7"/><rect x="254" y="63" width="42" height="14" rx="7"/><circle cx="332" cy="70" r="7"/></g><path d="M60 150 q60-26 120 0 t120 0 t120 0" stroke="${accent}" stroke-width="6" fill="none" opacity=".8"/>`;
     case 'dollrepair': return `<rect width="480" height="300" fill="#33222E"/><path d="M0 252 H480 V300 H0Z" fill="#54384A"/><circle cx="240" cy="118" r="72" fill="#F2D7C4"/><path d="M168 104 q6-76 72-78 q66 2 72 78 q-18-44-72-46 q-54 2-72 46Z" fill="#5B3A2A"/><path d="M176 92 q-26 66 4 118M304 92 q26 66-4 118" stroke="#5B3A2A" stroke-width="24" fill="none" stroke-linecap="round"/><circle cx="212" cy="118" r="10" fill="#2E5A8F"/><circle cx="268" cy="118" r="10" fill="#2E5A8F"/><circle cx="215" cy="114" r="3.5" fill="#FFF"/><circle cx="271" cy="114" r="3.5" fill="#FFF"/><path d="M222 152 q18 12 36 0" stroke="#C45A6A" stroke-width="7" fill="none" stroke-linecap="round"/><circle cx="188" cy="142" r="13" fill="#E8A0A8" opacity=".75"/><circle cx="292" cy="142" r="13" fill="#E8A0A8" opacity=".75"/><path d="M252 62 l-10 30 l14 18 l-12 26" stroke="${accent}" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M196 196 L240 176 L284 196 L306 262 H174Z" fill="${soft}"/><circle cx="240" cy="210" r="9" fill="${accent}"/><path d="M112 238 q30-14 52 4M368 238 q-30-14-52 4" stroke="${accent}" stroke-width="7" fill="none" stroke-linecap="round"/>`;
     case 'snowleopard': return `<rect width="480" height="300" fill="#CFE2EE"/><path d="M0 190 L120 84 L230 168 L340 70 L480 176 V300 H0Z" fill="#EAF3F8"/><path d="M120 84 L168 122 L120 138 L84 116Z M340 70 L386 110 L340 126 L306 104Z" fill="#FFF"/><path d="M0 248 Q160 226 320 246 T480 242 V300 H0Z" fill="#F7FBFD"/><g><ellipse cx="238" cy="206" rx="88" ry="40" fill="#C9CDD2"/><circle cx="326" cy="182" r="34" fill="#D6DADE"/><path d="M304 156 l-6-22 l24 12M340 154 l8-20 l16 18" fill="#B9BEC6"/><circle cx="336" cy="180" r="5" fill="#16202C"/><ellipse cx="354" cy="194" rx="10" ry="7" fill="#E8E2D8"/><path d="M156 196 q-70 6-84 52 q44 16 92-14" stroke="#C9CDD2" stroke-width="26" fill="none" stroke-linecap="round"/><path d="M190 238 l-12 38M286 240 l10 36" stroke="#B9BEC6" stroke-width="20" stroke-linecap="round"/><g fill="#6E7680"><circle cx="196" cy="196" r="9"/><circle cx="238" cy="214" r="8"/><circle cx="272" cy="192" r="9"/><circle cx="220" cy="182" r="6"/><circle cx="312" cy="166" r="6"/></g></g><g fill="#AFC6D4"><ellipse cx="96" cy="272" rx="14" ry="8"/><ellipse cx="150" cy="284" rx="14" ry="8"/><ellipse cx="382" cy="276" rx="14" ry="8"/></g>`;
@@ -1372,7 +1372,14 @@ export interface SubjectArtOptions {
   /** Composition focus: crop window shifts/scales per scene meaning
    * so framing visibly changes, never same static frame swapped. */
   focus?: { x: number; y: number; scale: number };
+  /** Staged composition grammar (visible-quality pass): the subject
+   * is placed/scaled inside a native-aspect canvas over the scene
+   * world, with a designed backdrop shape and ground shadow —
+   * instead of its own flat background rect filling every frame
+   * the same way. Grammar changes per scene role. */
+  stage?: StageGrammar;
 }
+export type StageGrammar = 'poster' | 'hero-right' | 'hero-left' | 'close' | 'band';
 
 /** Living motion inside the scene (owner 2026-12-24: visuals must be
  * animated meaningfully — water, bubbles, fish, light moving — not a
@@ -1407,9 +1414,67 @@ const FULL_VIEWS: Record<string,string> = {
   '16:9': '0 15 480 270', '9:16': '155 0 170 300', '1:1': '90 0 300 300', '4:5': '120 0 240 300',
 };
 const VARIANT_VIEWS = ['0 0 480 300', '36 14 408 255', '0 0 480 300', '72 30 360 225', '-24 6 480 300'];
+/** Native canvas per aspect for staged composition: 9:16 is composed
+ * tall, never a centre-crop of the wide art. */
+const STAGE_CANVAS: Record<string, [number, number]> = {
+  '16:9': [480, 270], '9:16': [270, 480], '1:1': [300, 300], '4:5': [240, 300],
+};
+/** Subject placement per grammar/aspect: [scale, tx, ty] in canvas
+ * units for the 480x300 art. Poster = centred low under the type;
+ * hero = large on one side, type column opposite; close = oversized
+ * crop entering from an edge; band = wide low horizon. */
+const STAGE_PLACE: Record<string, Record<StageGrammar, [number, number, number]>> = {
+  '16:9': { poster: [0.86, 34, 34], 'hero-right': [1.0, 122, 2], 'hero-left': [1.0, -104, 2], close: [1.42, 82, -88], band: [1.06, -14, 66] },
+  '9:16': { poster: [0.7, -33, 164], 'hero-right': [0.66, 30, 186], 'hero-left': [0.66, -76, 186], close: [1.05, -118, 206], band: [0.74, -42, 200] },
+  '1:1': { poster: [0.66, -8, 92], 'hero-right': [0.7, 44, 104], 'hero-left': [0.7, -80, 104], close: [0.98, -70, 118], band: [0.74, -28, 112] },
+  '4:5': { poster: [0.56, -14, 104], 'hero-right': [0.54, 22, 116], 'hero-left': [0.54, -60, 116], close: [0.86, -92, 128], band: [0.6, -24, 124] },
+};
+const STAGE_ZOOM: Record<StageGrammar, number> = { poster: 1, 'hero-right': 0.96, 'hero-left': 0.93, close: 1.05, band: 1.02 };
+/** Staged scene: world gradient/pattern (scene background) stays
+ * visible edge to edge; the art's own background colour becomes a
+ * designed backdrop shape (arch/disc/ring/horizon) behind a large,
+ * grounded subject. No flat full-frame rect, no random sun disc. */
+function stagedArtSvg(kind: SubjectKind, accent: string, soft: string, opts: SubjectArtOptions, variant: number): string {
+  const grammar = opts.stage!;
+  const aspect = opts.aspect ?? '16:9';
+  const [W, H] = STAGE_CANVAS[aspect];
+  const [s, tx, ty] = STAGE_PLACE[aspect][grammar];
+  const raw = art(kind, accent, soft);
+  const bgFill = raw.match(/<rect width="480" height="300" fill="([^"]+)"/)?.[1] ?? null;
+  let inner = raw.replace(/<rect width="480" height="300"[^>]*\/>/, '');
+  inner += livingLayer(kind, accent, soft, opts.light ?? 'surface');
+  const cx = tx + 240 * s, groundY = ty + 264 * s;
+  const backdropFill = bgFill ?? soft;
+  const backdropOpacity = bgFill ? 0.94 : 0.32;
+  const r = (v: number) => Math.round(v * 10) / 10;
+  let backdrop = '';
+  if (grammar === 'poster') {
+    const w = 340 * s, x = cx - w / 2, y = ty + 2 * s, h = 266 * s;
+    const arch = (dx: number, dy: number) => `M${r(x + dx)} ${r(y + h + dy)} V${r(y + w / 2 + dy)} A${r(w / 2)} ${r(w / 2)} 0 0 1 ${r(x + w + dx)} ${r(y + w / 2 + dy)} V${r(y + h + dy)} Z`;
+    backdrop = `<path d="${arch(12, 8)}" fill="none" stroke="${accent}" stroke-width="3" opacity=".55"/>`
+      + `<path d="${arch(0, 0)}" fill="${backdropFill}" opacity="${backdropOpacity}"/>`;
+  } else if (grammar === 'close') {
+    backdrop = `<circle cx="${r(cx)}" cy="${r(ty + 152 * s)}" r="${r(168 * s)}" fill="${backdropFill}" opacity="${backdropOpacity}"/>`
+      + `<circle cx="${r(cx)}" cy="${r(ty + 152 * s)}" r="${r(186 * s)}" fill="none" stroke="${accent}" stroke-width="4" opacity=".5"/>`;
+  } else if (grammar === 'band') {
+    backdrop = `<rect x="${r(tx + 6 * s)}" y="${r(ty + 26 * s)}" width="${r(468 * s)}" height="${r(240 * s)}" rx="${r(30 * s)}" fill="${backdropFill}" opacity="${backdropOpacity}"/>`
+      + `<path d="M0 ${r(groundY + 14)} H${W}" stroke="${accent}" stroke-width="3" opacity=".45"/>`;
+  } else {
+    backdrop = `<circle cx="${r(cx + (grammar === 'hero-right' ? 12 : -12))}" cy="${r(ty + 150 * s)}" r="${r(132 * s)}" fill="none" stroke="${accent}" stroke-width="3" opacity=".5"/>`
+      + `<circle cx="${r(cx)}" cy="${r(ty + 150 * s)}" r="${r(126 * s)}" fill="${backdropFill}" opacity="${backdropOpacity}"/>`;
+  }
+  const shadow = `<ellipse cx="${r(cx)}" cy="${r(groundY + 6)}" rx="${r(168 * s)}" ry="${r(13 * s)}" fill="#000" opacity=".22"/>`;
+  const mirror = variant % 5 === 2 && grammar !== 'hero-left' && grammar !== 'hero-right';
+  const placed = `<g transform="translate(${tx} ${ty}) scale(${s})">${mirror ? `<g transform="translate(480 0) scale(-1 1)">${inner}</g>` : inner}</g>`;
+  const zoom = STAGE_ZOOM[grammar];
+  const vw = W / zoom, vh = H / zoom;
+  const view = `${r((W - vw) / 2)} ${r((H - vh) / 2)} ${r(vw)} ${r(vh)}`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${view}" preserveAspectRatio="xMidYMid slice">${backdrop}${shadow}${placed}</svg>`;
+}
 export function subjectArtSvg(kind: SubjectKind, accent: string, soft: string, opts: SubjectArtOptions = {}): string {
   const variant = Math.abs(opts.variant ?? 0);
   const treatment = opts.treatment ?? 'flat';
+  if (opts.fullFrame && opts.stage) return stagedArtSvg(kind, accent, soft, opts, variant);
   // Frameless: strip the art's full-canvas background rect so the
   // object sits in the one whole frame, not in a rectangular card.
   let inner = opts.fullFrame ? art(kind, accent, soft)

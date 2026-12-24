@@ -74,6 +74,11 @@ export function drawTypeMotion(ctx:CanvasRenderingContext2D,text:string,x:number
  // the first letter in preview and export alike. Inset by a
  // fraction of the type size and wrap inside the inset.
  const inset=size*.09;x+=inset;width=Math.max(1,width-inset*2);
+ // Ascent inset: serif/italic caps overhang the em box top, and
+ // textBaseline 'top' at y=0 clipped the eyebrow's top in played
+ // preview (THE OPENING / REMEMBER THIS cut in half). Sit the
+ // line a fraction of its size inside the box, preview+export.
+ y+=size*.16;
  const lines=typeLines(ctx,text,width);const rows=lines.map(line=>splitText(line,s.split));const count=rows.flat().filter(t=>/\S/u.test(t)).length;let index=0;
  ctx.save();
  if(s.effect!=='gradient'&&s.effect!=='counter'&&time>=s.duration+Math.max(0,count-1)*s.stagger){lines.forEach((line,i)=>ctx.fillText(line,x,y+i*lineHeight));ctx.restore();return;}

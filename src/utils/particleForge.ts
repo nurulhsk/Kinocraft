@@ -104,7 +104,15 @@ export function particleFrame(settings:ParticleSettings,time:number){
  // breeze against dy=-.008..004 (near-level drift), with a
  // slow bob; reported dx/dy are the real drift velocities.
  case 'pollen':dx=.025+c*.055;dy=-.008+c*.012;x=fract(a+t*dx+Math.sin(t*.6+b*7)*.03);y=fract(b+t*dy+Math.sin(t*.45+b*9)*.035);break;
- case 'dust':case 'stars':x=fract(a+t*(c-.5)*.035);y=fract(b+t*(d-.5)*.025);alpha*=.55+.45*Math.sin(t*2+i)**2;break;
+ // Dust is not stars: both shared one drift (±.0175 widths/s,
+ // ±.0125 heights/s) and the same twinkle, so a dust scene read
+ // as a starfield and stars wandered like motes. Stars now hold
+ // near-fixed with only a slow parallax creep and keep the
+ // twinkle; dust drifts sideways on room air and settles slowly
+ // downward (.006..016 heights/s), alpha breathing slowly
+ // instead of twinkling. Reported dx/dy are the real velocities.
+ case 'stars':dx=(c-.5)*.004;dy=(d-.5)*.003;x=fract(a+t*dx);y=fract(b+t*dy);alpha*=.55+.45*Math.sin(t*2+i)**2;break;
+ case 'dust':dx=(c-.5)*.03;dy=.006+d*.01;x=fract(a+t*dx);y=fract(b+t*dy);alpha*=.8+.2*Math.sin(t*.5+i);break;
  case 'smoke':case 'bubbles':case 'embers':{const q=fract(b+t*(.08+c*.18));y=1-q;x=fract(a+Math.sin(t+b*8)*.06);if(s.kind==='smoke'){r*=3+q*6;alpha*=.14*smokeDissipation(q);}else if(s.kind==='embers'){const burn=emberBurn(q,t,i);r*=burn.radiusScale;alpha*=burn.alphaScale;}else{const wob=bubbleWobble(q,t,i);x=fract(x+wob.xOffset);r*=wob.radiusScale;}break;}
  case 'sparks':case 'burst':{const p=s.kind==='burst'?Math.min(1,t*.45):fract(b+t*(.3+c*.4));const angle=a*Math.PI*2;x=.5+Math.cos(angle)*p*.65;y=.7+Math.sin(angle)*p*.55+p*p*.15;alpha*=sparkLifeAlpha(p);break;}
  // Data streak length follows the drop's own fall speed, like

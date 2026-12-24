@@ -5005,6 +5005,182 @@ export const PRO_FOLEY = [
     "noise": 1950,
     "duration": 2.0,
     "count": 4
+  },
+  {
+    "id": "pro-conche",
+    "label": "Conche dragging rollers through liquid chocolate",
+    "category": "Mechanical",
+    "mode": "conche",
+    "f0": 68,
+    "f1": 64,
+    "noise": 1550,
+    "duration": 2.0,
+    "count": 4
+  },
+  {
+    "id": "pro-tempering-machine",
+    "label": "Tempering machine pumping chocolate through cooling plates",
+    "category": "Mechanical",
+    "mode": "tempering",
+    "f0": 84,
+    "f1": 79,
+    "noise": 1850,
+    "duration": 2.0,
+    "count": 5
+  },
+  {
+    "id": "pro-ice-cream-machine",
+    "label": "Ice cream machine churning mix against its cold barrel",
+    "category": "Mechanical",
+    "mode": "icecreammachine",
+    "f0": 90,
+    "f1": 85,
+    "noise": 1750,
+    "duration": 2.0,
+    "count": 4
+  },
+  {
+    "id": "pro-soft-serve-machine",
+    "label": "Soft serve machine beating air into the mix",
+    "category": "Mechanical",
+    "mode": "softserve",
+    "f0": 94,
+    "f1": 89,
+    "noise": 1900,
+    "duration": 1.9,
+    "count": 5
+  },
+  {
+    "id": "pro-slush-machine",
+    "label": "Slush machine scraping ice crystals off its drum",
+    "category": "Mechanical",
+    "mode": "slushmachine",
+    "f0": 88,
+    "f1": 83,
+    "noise": 2100,
+    "duration": 1.9,
+    "count": 6
+  },
+  {
+    "id": "pro-refiner",
+    "label": "Refiner grinding cocoa mass between steel rolls",
+    "category": "Mechanical",
+    "mode": "refiner",
+    "f0": 76,
+    "f1": 71,
+    "noise": 2000,
+    "duration": 2.0,
+    "count": 5
+  },
+  {
+    "id": "pro-melanger",
+    "label": "Melanger turning stone wheels through cacao",
+    "category": "Mechanical",
+    "mode": "melanger",
+    "f0": 72,
+    "f1": 68,
+    "noise": 1600,
+    "duration": 2.0,
+    "count": 4
+  },
+  {
+    "id": "pro-enrober",
+    "label": "Enrober pouring a chocolate curtain over centres",
+    "category": "Mechanical",
+    "mode": "enrober",
+    "f0": 80,
+    "f1": 75,
+    "noise": 1800,
+    "duration": 2.0,
+    "count": 4
+  },
+  {
+    "id": "pro-retarder",
+    "label": "Retarder cabinet fans holding dough cold overnight",
+    "category": "Mechanical",
+    "mode": "retarder",
+    "f0": 82,
+    "f1": 78,
+    "noise": 1900,
+    "duration": 2.0,
+    "count": 4
+  },
+  {
+    "id": "pro-blast-freezer",
+    "label": "Blast freezer fans driving arctic air over trays",
+    "category": "Mechanical",
+    "mode": "blastfreezer",
+    "f0": 96,
+    "f1": 90,
+    "noise": 2300,
+    "duration": 2.0,
+    "count": 6
+  },
+  {
+    "id": "pro-butter-churn",
+    "label": "Butter churn paddles slapping cream into butter",
+    "category": "Mechanical",
+    "mode": "butterchurn",
+    "f0": 74,
+    "f1": 70,
+    "noise": 1500,
+    "duration": 2.0,
+    "count": 5
+  },
+  {
+    "id": "pro-cream-separator",
+    "label": "Cream separator bowl spinning milk apart",
+    "category": "Mechanical",
+    "mode": "creamseparator",
+    "f0": 110,
+    "f1": 104,
+    "noise": 2100,
+    "duration": 2.0,
+    "count": 6
+  },
+  {
+    "id": "pro-decanter",
+    "label": "Decanter centrifuge scrolling solids from liquid",
+    "category": "Mechanical",
+    "mode": "decanter",
+    "f0": 88,
+    "f1": 83,
+    "noise": 2000,
+    "duration": 2.0,
+    "count": 5
+  },
+  {
+    "id": "pro-spray-chiller",
+    "label": "Spray chiller misting cold water over product",
+    "category": "Mechanical",
+    "mode": "spraychiller",
+    "f0": 86,
+    "f1": 81,
+    "noise": 2400,
+    "duration": 2.0,
+    "count": 6
+  },
+  {
+    "id": "pro-fluid-bed-cooler",
+    "label": "Fluid bed cooler floating granules on cold air",
+    "category": "Mechanical",
+    "mode": "fluidbedcooler",
+    "f0": 92,
+    "f1": 87,
+    "noise": 2200,
+    "duration": 2.0,
+    "count": 6
+  },
+  {
+    "id": "pro-vacuum-cooler",
+    "label": "Vacuum cooler pump pulling steam off hot leaves",
+    "category": "Mechanical",
+    "mode": "vacuumcooler",
+    "f0": 78,
+    "f1": 73,
+    "noise": 2050,
+    "duration": 2.0,
+    "count": 5
   }
 ] as const;
 export type ProFoleyId = typeof PRO_FOLEY[number]['id'];
@@ -6236,7 +6412,39 @@ export function renderProFoley(r:ProFoleyRecipe, sampleRate:number, duration:num
  case 'vacuumpacker':{const suck=(Math.sin(Math.PI*Math.min(1,q*1.35))**1.3)*(.30*Math.sin(phase*(1+.5*q))+.46*noise)*(.6+.4*q);const seal=Math.min(1,Math.max(0,q-.68)*60)*Math.exp(-Math.max(0,q-.68)*7.6)*(.24*Math.sin(phase)+.38*noise);v=suck+seal;break;}
  // Belt dryer: belt rumble under warm-air wash.
  case 'beltdryer':v=swell*(.42*Math.sin(phase)+.14*Math.sin(phase*1.8)+.36*noise)*(.74+.26*Math.abs(Math.sin(tau*9*t)));break;
+ // Conche: slow roller drag, chocolate slosh each pass.
+ case 'conche':v=swell*(.48*Math.sin(phase)+.13*Math.sin(phase*1.35)+.26*noise)*(.68+.32*Math.sin(tau*2.1*t))+(Math.sin(Math.PI*q)**2)*.10*noise;break;
+ // Tempering machine: pump pulse, cooling-plate tick.
+ case 'tempering':v=swell*(.38*Math.sin(phase)+.15*Math.sin(phase*2.01)+.32*noise)*(.72+.28*Math.abs(Math.sin(tau*8.5*t)));break;
+ // Ice cream machine: dasher churn, compressor hum.
+ case 'icecreammachine':v=swell*(.40*Math.sin(phase)+.16*Math.sin(phase*2.03)+.30*noise)*(.70+.30*Math.sin(tau*3.4*t));break;
+ // Soft serve machine: beater whirr, mix slap.
+ case 'softserve':{const beat=swell*(.36*Math.sin(phase)+.14*Math.sin(phase*2.4)+.38*noise)*(.74+.26*Math.abs(Math.sin(tau*13*t)));const slap=Math.min(1,Math.max(0,q-.58)*52)*Math.exp(-Math.max(0,q-.58)*7)*(.22*Math.sin(phase)+.26*noise);v=beat+slap;break;}
+ // Slush machine: auger scrape, ice crystal rattle.
+ case 'slushmachine':v=swell*(.34*Math.sin(phase)+.12*Math.sin(phase*2.7)+.46*noise)*(.66+.34*Math.abs(Math.sin(tau*17*t)));break;
+ // Refiner: steel rolls grinding cocoa mass.
+ case 'refiner':v=swell*(.44*Math.sin(phase)+.15*Math.sin(phase*1.65)+.34*noise)*(.70+.30*Math.abs(Math.sin(tau*10.5*t)));break;
+ // Melanger: stone wheels turning, gritty cacao drag.
+ case 'melanger':v=swell*(.46*Math.sin(phase)+.12*Math.sin(phase*1.45)+.30*noise)*(.72+.28*Math.sin(tau*2.6*t))+(Math.sin(Math.PI*q)**2)*.12*noise*Math.abs(Math.sin(tau*12*t));break;
+ // Enrober: chocolate curtain pour, belt rumble under it.
+ case 'enrober':v=swell*(.36*Math.sin(phase)+.13*Math.sin(phase*1.9)+.42*noise)*(.76+.24*Math.sin(tau*5.5*t));break;
 
+ // Retarder: cabinet fan wash, compressor cycle.
+ case 'retarder':v=swell*(.36*Math.sin(phase)+.14*Math.sin(phase*2.02)+.40*noise)*(.78+.22*Math.sin(tau*1.7*t));break;
+ // Blast freezer: hard fan roar, tray rattle.
+ case 'blastfreezer':v=swell*(.34*Math.sin(phase)+.12*Math.sin(phase*2.6)+.52*noise)*(.72+.28*Math.abs(Math.sin(tau*19*t)));break;
+ // Butter churn: paddle slap through thickening cream.
+ case 'butterchurn':v=swell*(.46*Math.sin(phase)+.13*Math.sin(phase*1.4)+.28*noise)*(.64+.36*Math.abs(Math.sin(tau*4.2*t)));break;
+ // Cream separator: high bowl whine, milk hiss.
+ case 'creamseparator':v=swell*(.30*Math.sin(phase)+.18*Math.sin(phase*3.01)+.40*noise)*(.80+.20*Math.sin(tau*7*t));break;
+ // Decanter: centrifuge rumble, scroll scrape.
+ case 'decanter':v=swell*(.42*Math.sin(phase)+.15*Math.sin(phase*1.8)+.36*noise)*(.70+.30*Math.abs(Math.sin(tau*11*t)));break;
+ // Spray chiller: nozzle mist over fan wash.
+ case 'spraychiller':v=swell*(.32*Math.sin(phase)+.11*Math.sin(phase*2.2)+.55*noise)*(.76+.24*Math.sin(tau*6*t));break;
+ // Fluid bed cooler: granules dancing on cold air.
+ case 'fluidbedcooler':v=swell*(.34*Math.sin(phase)+.12*Math.sin(phase*2.45)+.48*noise)*(.68+.32*Math.abs(Math.sin(tau*15*t)));break;
+ // Vacuum cooler: pump suck, steam hiss fading.
+ case 'vacuumcooler':{const suck=(Math.sin(Math.PI*Math.min(1,q*1.25))**1.2)*(.36*Math.sin(phase*(1+.4*q))+.44*noise);v=suck*(.65+.35*q);break;}
  }
  filtered+=filter*(v-filtered);out[i]=clamp(filtered*gate*gain,-.95,.95);
  }return out;

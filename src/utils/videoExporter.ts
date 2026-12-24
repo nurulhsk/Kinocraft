@@ -39,7 +39,7 @@ import {
   getSceneAtTime,
   getTotalDuration,
 } from './timeline';
-import { computeBridgeTransitionFrames, getTransitionDuration } from './transitions';
+import { computeBridgeTransitionFrames, getTransitionDuration, normalizeTransitionType } from './transitions';
 
 function drawRoundedRect(
   ctx: CanvasRenderingContext2D,
@@ -1372,8 +1372,16 @@ export function drawProjectFrame(ctx: CanvasRenderingContext2D, project: VideoPr
     if (f.blurPx > 0) ctx.filter = `blur(${f.blurPx}px)`;
     ctx.drawImage(buffer, 0, 0); ctx.restore();
   };
-  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, width, height);
   const previous = project.scenes[slice.sceneIndex - 1];
+  // Backdrop behind the moving bridge layers is the scene's own
+  // background, full-bleed — never bare black (owner 2026-12-24:
+  // frame may move, empty background behind it must not show).
+  // A slide/zoom intro or a mid-bridge edge now reveals the
+  // outgoing scene's own colour, matching preview's stage fill.
+  // Dip-black alone keeps black: dipping through black is that
+  // transition's intent, not an exposed empty stage.
+  ctx.fillStyle = normalizeTransitionType(scene.transition) === 'dip-black' ? '#000' : (previous?.backgroundColor || scene.backgroundColor || '#14171F');
+  ctx.fillRect(0, 0, width, height);
   if (previous) layer(previous,previous.duration,outgoingBridgeMotionTime(previous.duration,slice.localTime,duration),frames.outgoing);
   layer(scene,slice.localTime,incomingBridgeMotionTime(slice.localTime,duration,Boolean(previous)),frames.incoming);
   if (frames.blackOverlayOpacity > 0) { ctx.save(); ctx.globalAlpha = frames.blackOverlayOpacity; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, width, height); ctx.restore(); }

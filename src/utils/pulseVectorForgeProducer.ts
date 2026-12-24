@@ -581,13 +581,21 @@ function captionDirection(caption: string, subject: string, all: { subject: stri
   // Round 7: a pose/accessory belongs to the subject it stands
   // nearest to. "The gorilla wore a red scarf and the toucan sat"
   // must not dress the toucan in the gorilla's scarf.
-  const mine = all.filter(d => d.subject === subject).map(d => d.index);
-  const others = all.filter(d => d.subject !== subject).map(d => d.index);
-  const owns = (at: number) => {
-    if (!mine.length || !others.length) return true;
-    const dMine = Math.min(...mine.map(i => Math.abs(i - at)));
-    const dOther = Math.min(...others.map(i => Math.abs(i - at)));
-    return dMine <= dOther;
+  // Only brain subjects can own a pose/accessory: "জলহস্তীটা
+  // নদীতে সাঁতার কাটছে" — the river must not steal the swimming.
+  all = all.filter(d => BRAIN_SUBJECT_SET.has(d.subject));
+  const owns = (at: number, len = 0) => {
+    if (!all.length) return true;
+    // Owner: the nearest subject BEFORE the word ("gorilla wore a
+    // scarf and the toucan..."), unless a subject follows hard on
+    // its heels ("a scarf-wearing toucan", "লাল স্কার্ফ পরা শ্লথ").
+    const before = all.filter(d => d.index <= at).sort((a, b) => b.index - a.index)[0];
+    const after = all.filter(d => d.index > at).sort((a, b) => a.index - b.index)[0];
+    const gap = after ? caption.slice(at + len, after.index) : '';
+    const owner = after && after.index - (at + len) <= 24 && !/\b(and|then)\b|এবং|और/iu.test(gap)
+      && (!before || after.index - (at + len) < at - before.index)
+      ? after : before ?? after;
+    return !owner || owner.subject === subject;
   };
   const poses: [RegExp, string][] = [
     [/\bchest[- ]beating\b|বুক চাপড়|छाती पीट/iu, ' chest-beating'],
@@ -602,8 +610,8 @@ function captionDirection(caption: string, subject: string, all: { subject: stri
     [/\b(sitting|seated)\b|বসে আছে|বসা|बैठा|बैठी/iu, ' sitting'],
     [/\b(alert|tail raised)\b|সতর্ক/iu, ' alert'],
   ];
-  const poseHit = poses.map(([rx, name]) => ({ name, at: rx.exec(caption)?.index ?? -1 }))
-    .find(hit => hit.at >= 0 && owns(hit.at));
+  const poseHit = poses.map(([rx, name]) => { const m = rx.exec(caption); return { name, at: m?.index ?? -1, len: m?.[0].length ?? 0 }; })
+    .find(hit => hit.at >= 0 && owns(hit.at, hit.len));
   const pose = poseHit?.name ?? '';
   const accessories: [RegExp, string][] = [
     [/\bsunglasses\b|রোদচশমা/iu, 'sunglasses'],
@@ -616,7 +624,7 @@ function captionDirection(caption: string, subject: string, all: { subject: stri
   ];
   for (const [rx, name] of accessories) {
     const m = rx.exec(caption);
-    if (!m || !owns(m.index)) continue;
+    if (!m || !owns(m.index, m[0].length)) continue;
     const before = caption.slice(Math.max(0, m.index - 28), m.index);
     const colorWord = Object.keys(COLOR_WORDS).find(word =>
       new RegExp(`(^|\\s)${word}(\\s+\\S+){0,2}\\s*$`, 'iu').test(before.trimEnd() + ' ') ||

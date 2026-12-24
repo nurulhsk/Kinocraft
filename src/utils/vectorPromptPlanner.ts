@@ -1671,7 +1671,7 @@ function planMixedCountedVectorPrompt(prompt:string):VectorDrawingDirection|null
   for(let i=0;i<count;i++)directions.push(one);
  }
  if(directions.length<2||directions.length>7)return null;
- try{return composeScene(prompt,directions,'side by side',true);}catch{return null;}
+ try{return composeScene(prompt,directions,'side by side',directions.length<=3);}catch{return null;}
 }
 /** One subject from a long-prompt clause: clause first (colour/pose
  * survive), then subject + its accessory/pose words from the clause,
@@ -1683,11 +1683,22 @@ function planClauseSubject(clause:string,subject:string,detail=true):VectorDrawi
  // sleeping pose on every staged subject.
  const at=clause.toLowerCase().indexOf(subject.toLowerCase());
  const near=at>=0?clause.slice(Math.max(0,at-46),at+subject.length+64):clause;
- const acc=near.match(/\b(?:with\s+)?(?:a\s+)?((?:\w+\s+)?(?:scarf|bow|glasses|sunglasses|collar|bandana|necklace))\b/i);
- const pose=near.match(/\b(sleeping|swimming|flying|running|jumping|sitting|chest-beating|digging|climbing|yawning)\b/i);
+ // Nearest accessory/pose word to THIS subject wins; a word
+ // nearer another subject in the clause is not ours.
+ const nearest=(rx:RegExp,maxDist:number)=>{
+  if(at<0)return clause.match(rx);
+  let best:RegExpMatchArray|null=null,bestDist=1e9;
+  for(const m of clause.matchAll(new RegExp(rx.source,'gi'))){
+   const d=m.index!<at?at-(m.index!+m[0].length):m.index!-(at+subject.length);
+   if(d<bestDist){bestDist=d;best=m;}
+  }
+  return bestDist<=maxDist?best:null;
+ };
+ const acc=nearest(/\b(?:with\s+)?(?:a\s+)?((?:\w+\s+)?(?:scarf|bow|glasses|sunglasses|collar|bandana|necklace))\b/i,42);
+ const pose=nearest(/\b(sleeping|swimming|flying|running|jumping|sitting|chest-beating|digging|climbing|yawning)\b/i,30);
  const colour=near.toLowerCase().match(new RegExp('\\b(red|blue|green|teal|purple|orange|yellow|pink|black|white|gold|brown|grey|gray|cream|navy|coral)\\s+(?:\\w+\\s+)?'+subject.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b'));
  const enriched=(colour?colour[1]+' ':'')+subject+(pose?' '+pose[1].toLowerCase():'')+(acc?' with a '+acc[1].toLowerCase():'');
- for(const text of [clause,enriched,subject]){
+ for(const text of [enriched,clause,subject]){
   try{const d=planSingleVectorPrompt(text,detail);compileVectorForgeDirection(d);return d;}catch{/* next */}
  }
  return null;
@@ -1778,6 +1789,7 @@ export function extractStagedSubjects(prompt:string):StagedSubject[]{
   return bestDist<=64?best:'';
  };
  let midIndex=0;
+ const hasForeground=picked.some(({subject,at})=>/foreground/i.test(hintOf(subject,at)));
  return picked.map(({subject,at})=>{
   const clause=clauses.find(c=>{const i=prompt.indexOf(c);return at>=i&&at<i+c.length;})??subject;
   const hint=hintOf(subject,at);
@@ -1786,7 +1798,7 @@ export function extractStagedSubjects(prompt:string):StagedSubject[]{
   let depth=depthOf[subject as Subject]??(brainSky.has(subject)?'sky':brainWater.has(subject)?'foreground':'mid');
   if(/foreground/.test(hint)&&depth==='mid')depth='foreground';
   if(/background/.test(hint)&&depth==='mid')depth='far';
-  const slot=stagedSlot(subject,depth,hint,midIndex);
+  const slot=stagedSlot(subject,depth,hint,midIndex,hasForeground);
   if(depth==='mid')midIndex++;
   const z={sky:10,far:20,mid:30,foreground:40}[depth]+midIndex;
   const before=prompt.slice(Math.max(0,at-34),at);
@@ -1795,7 +1807,7 @@ export function extractStagedSubjects(prompt:string):StagedSubject[]{
   return {subject,clause,hint,depth,slot,z,...(count>1?{count}:{})};
  });
 }
-function stagedSlot(subject:string,depth:SceneDepth,hint:string,midIndex:number):Slot{
+function stagedSlot(subject:string,depth:SceneDepth,hint:string,midIndex:number,hasForeground=false):Slot{
  const left=/left/.test(hint),right=/right/.test(hint);
  if(depth==='sky'){
   if(subject==='sun')return left?{left:40,top:30,right:600,bottom:590}:right?{left:560,top:80,right:940,bottom:460}:{left:310,top:70,right:690,bottom:450};
@@ -1805,10 +1817,13 @@ function stagedSlot(subject:string,depth:SceneDepth,hint:string,midIndex:number)
  if(subject==='river'||subject==='wave')return{left:0,top:620,right:1000,bottom:1000};
  if(subject==='bridge')return left?{left:0,top:400,right:645,bottom:770}:right?{left:355,top:400,right:1000,bottom:770}:{left:60,top:400,right:940,bottom:770};
  if(subject==='house'||subject==='hut'||subject==='farm')
-  return right?{left:520,top:390,right:980,bottom:760}:left?{left:20,top:390,right:480,bottom:760}:{left:280,top:390,right:720,bottom:760};
+  return hasForeground&&!left&&!right?{left:380,top:320,right:620,bottom:600}
+   :right?{left:520,top:390,right:980,bottom:760}:left?{left:20,top:390,right:480,bottom:760}:{left:280,top:390,right:720,bottom:760};
  if(subject==='tree')return right||midIndex>0?{left:760,top:180,right:1000,bottom:760}:{left:0,top:180,right:240,bottom:760};
- if(depth==='foreground')return{left:340,top:520,right:660,bottom:980};
- const spots:Slot[]=[{left:60,top:420,right:420,bottom:760},{left:580,top:420,right:940,bottom:760},{left:320,top:460,right:680,bottom:800}];
+ if(depth==='foreground')return{left:322,top:430,right:678,bottom:895};
+ const spots:Slot[]=hasForeground
+  ?[{left:16,top:400,right:336,bottom:770},{left:664,top:400,right:984,bottom:770},{left:356,top:350,right:644,bottom:630}]
+  :[{left:36,top:380,right:452,bottom:800},{left:548,top:380,right:964,bottom:800},{left:292,top:420,right:708,bottom:820}];
  return spots[midIndex%spots.length];
 }
 /** Staged composition v2 (general): plural/cluster subjects become
@@ -1917,7 +1932,7 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
  const add=(paths:VectorPath[],id:string,name:string,raw=false)=>{
   const start=commands.length;
   const depth:SceneDepth=/stage-ridge|stage-far/.test(id)?'far':/stage-detail|stage-fore/.test(id)?'foreground':/stage-cloud|stage-sky/.test(id)?'sky':'mid';
-  paths.forEach((path0,i)=>{const path=depth==='mid'||/sun/i.test(path0.name)?path0:{...path0,
+  paths.forEach((path0,i)=>{const path=depth==='mid'||/sun|accessory/i.test(path0.name)?path0:{...path0,
    ...(path0.fill?{fill:depthToneColor(path0.fill,depth)}:{}),
    ...(path0.stroke&&path0.stroke!=='none'?{stroke:depthToneColor(path0.stroke,depth)}:{})};
    commands.push({kind:'path',path:{...path,pathId:id+'-'+i,
@@ -1971,7 +1986,9 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
   }
   // Scale adjectives in the prompt are composition instructions:
   // "enormous/huge/massive" subjects are staged larger, "small/tiny" smaller.
-  const scaleWord=/enormous|huge|massive|giant|towering/i.test(entry.clause)?1.95:/\b(small|tiny|little)\b/i.test(entry.clause)?0.6:1;
+  const atS=entry.clause.toLowerCase().indexOf(entry.subject.toLowerCase());
+  const nearClause=atS>=0?entry.clause.slice(Math.max(0,atS-40),atS+entry.subject.length+16):entry.clause;
+  const scaleWord=/enormous|huge|massive|giant|towering/i.test(nearClause)?1.95:/\b(small|tiny|little)\b/i.test(nearClause)?0.6:1;
   const grown:Slot=scaleWord===1?slotIn0:(()=>{const cx=(slotIn0.left+slotIn0.right)/2,cy=(slotIn0.top+slotIn0.bottom)/2,
    w=(slotIn0.right-slotIn0.left)*scaleWord,h=(slotIn0.bottom-slotIn0.top)*scaleWord;
    return {left:cx-w/2,top:Math.max(24,cy-h/2),right:cx+w/2,bottom:cy+h/2};})();

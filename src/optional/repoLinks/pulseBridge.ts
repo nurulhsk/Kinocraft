@@ -1,7 +1,7 @@
 import type { CanvasElement, Scene, TransitionType } from '../../types/studio';
 import { applyCameraTransitionPlan } from './applyPlan';
 import { qualityGateSummary } from './qualityGate';
-import { subjectArtElement, subjectForCaption, subjectsForCaption } from './subjectVisual';
+import { subjectArtElement, subjectForCaption, subjectsForCaption, type StageGrammar } from './subjectVisual';
 import { chooseDesignWorld, eventSfxFor, extractMeaning } from './director';
 import { applyNarrationMotion, comfortCamera, fitEntranceDuration, fitEyebrowFont, graphicElement, particleElement, planSceneMotion, reconcileExitWithTransition, snapFrameTime, storyMotionContexts, voiceEnergyIn, voicePauseAfter, voiceWordTime, type VoiceTiming } from './motionDirector';
 import { GENERIC_SUBJECT_KINDS, modelBgmPlan, modelCameraPose, modelComparisonRatio, modelGrammarSvg, type ModelArt, type ModelScenePlan } from './qwenModel';
@@ -105,7 +105,27 @@ export function typoModeFor(caption: string, hero: string, light: 'surface'|'dim
   if (light === 'dark') return 'lower';
   return 'side';
 }
-function layoutFor(aspect: BridgeAspect, flip: boolean, mode: TypoMode = 'side'): { kicker: Zone; text: Zone; subject: Zone } {
+/** Visible composition grammar per scene (owner 2026-12-24: frame
+ * must visibly change, not same art flipped). Role/mode picks the
+ * grammar; a repeated subject never repeats the previous grammar,
+ * and consecutive scenes never share one. */
+export function grammarFor(mode: TypoMode, index: number, isLast: boolean,
+  prevGrammar: StageGrammar | null, sameSubjectAsPrev: boolean): StageGrammar {
+  let g: StageGrammar = isLast && index > 0 ? 'poster'
+    : mode === 'hook' || mode === 'center' ? 'poster'
+    : mode === 'number' ? 'close'
+    : mode === 'lower' ? 'band'
+    // Side scenes cycle through four grammars — alternating
+    // left/right alone read as the same frame flipped.
+    : (['hero-right', 'band', 'hero-left', 'close'] as StageGrammar[])[index % 4];
+  if (g === prevGrammar || (sameSubjectAsPrev && g === prevGrammar)) {
+    const cycle: StageGrammar[] = ['hero-right', 'poster', 'hero-left', 'band', 'close'];
+    g = cycle[(cycle.indexOf(g) + 1 + (index % 2)) % cycle.length];
+    if (g === prevGrammar) g = cycle[(cycle.indexOf(g) + 1) % cycle.length];
+  }
+  return g;
+}
+function layoutFor(aspect: BridgeAspect, flip: boolean, mode: TypoMode = 'side', grammar: StageGrammar = 'hero-right'): { kicker: Zone; text: Zone; subject: Zone } {
   const subject = { x: 0, y: 0, width: 100, height: 100 };
   const pair = (x: number, y: number, width: number, heroH: number) => ({
     kicker: { x, y, width, height: 5.5 },
@@ -113,29 +133,31 @@ function layoutFor(aspect: BridgeAspect, flip: boolean, mode: TypoMode = 'side')
     subject,
   });
   if (aspect === '9:16') {
-    if (mode === 'number') return pair(9, 10, 82, 24);
-    if (mode === 'center') return pair(9, 30, 82, 24);
-    if (mode === 'lower') return pair(9, 56, 82, 22);
-    return pair(9, flip ? 34 : 8, 82, 26);
+    // Native tall composition: type in the top negative space,
+    // subject staged in the lower two-thirds, caption reserve free.
+    if (mode === 'center') return pair(9, 24, 82, 22);
+    if (grammar === 'close') return pair(9, 6, 82, 22);
+    if (grammar === 'poster' || grammar === 'band') return pair(9, 7, 82, 24);
+    return pair(9, 10, 82, 24);
   }
   if (aspect === '1:1' || aspect === '4:5') {
-    if (mode === 'number') return pair(9, 9, 82, 26);
-    if (mode === 'center') return pair(12, 28, 76, 26);
-    if (mode === 'lower') return pair(9, 58, 80, 22);
-    return pair(9, flip ? 36 : 8, 82, 28);
+    if (mode === 'center') return pair(12, 24, 76, 24);
+    if (grammar === 'close') return pair(9, 6, 82, 24);
+    return pair(9, 7, 82, 26);
   }
-  if (mode === 'hook') return pair(9, 8, 52, 36);
-  if (mode === 'number') return pair(flip ? 55 : 9, 10, 36, 32);
-  if (mode === 'center') return pair(24, 8, 52, 32);
-  if (mode === 'lower') return pair(flip ? 42 : 9, 56, 50, 24);
-  return pair(flip ? 50 : 9, 9, 42, 34);
+  // 16:9: text column sits in the grammar's negative space.
+  if (grammar === 'hero-right') return pair(9, 12, 40, 34);
+  if (grammar === 'hero-left') return pair(51, 12, 40, 34);
+  if (grammar === 'close') return pair(9, 8, 44, 32);
+  if (grammar === 'band') return pair(9, 7, 66, 26);
+  return pair(9, 7, 58, 30); // poster
 }
 /** Environment lighting from meaning/depth (owner 2026-12-24: no sun
  * disc at depth/deepest unless the line says sunlight is present). */
 export function environmentLight(caption: string): 'surface' | 'dim' | 'dark' {
   const m = caption.match(/(\d[\d,]*)\s*(km|kilometers?|kilometres?|meters?|metres?)\b/i);
   const depthM = m ? parseFloat(m[1].replace(/,/g, '')) * (/^k/i.test(m[2]) ? 1000 : 1) : 0;
-  if (/sunlight is gone|no sunlight|pitch dark|in the dark|deepest|abyss|challenger deep|trench/i.test(caption) || depthM >= 200) return 'dark';
+  if (/sunlight is gone|no sunlight|pitch dark|in the dark|deepest|abyss|challenger deep|trench|bottom of (?:the |our |this )?(?:own )?(?:ocean|sea)|ocean bottom|sea bottom/i.test(caption) || depthM >= 200) return 'dark';
   if (depthM >= 25 || /\b(?:underwater|deep|below the surface|ocean floor|sea floor)\b/i.test(caption)) return 'dim';
   return 'surface';
 }
@@ -145,15 +167,19 @@ export function environmentLight(caption: string): 'surface' | 'dim' | 'dark' {
  * push, dark pull-back, comparison lateral — never locked static,
  * never competing with layer animation (transform only). */
 export function cameraForMeaning(caption: string, mode: TypoMode, flip: boolean) {
+  // Gentle, reasoned movement only (owner 2026-12-24: motion
+  // glitchy pulling, no reason for movement). Pan travel halved
+  // and zoom capped ~1.04: the frame breathes toward the meaning
+  // (descent down, number in), it never drags the whole world.
   const base = { enabled: true, easing: 'smooth' as const, start: 0, end: 100 };
   if (/\b(?:down|deep|deeper|sink|sinking|descend|below|underwater)\b/i.test(caption) && mode !== 'hook')
-    return { ...base, from: { x: 50, y: 43, zoom: 1.05 }, to: { x: flip ? 53 : 47, y: 55, zoom: 1.09 } };
+    return { ...base, from: { x: 50, y: 47, zoom: 1.02 }, to: { x: flip ? 51.5 : 48.5, y: 52.5, zoom: 1.045 } };
   switch (mode) {
-    case 'hook': return { ...base, from: { x: 50, y: 50, zoom: 1 }, to: { x: 53, y: 51, zoom: 1.07 } };
-    case 'number': return { ...base, from: { x: 50, y: 50, zoom: 1.02 }, to: { x: flip ? 54 : 46, y: 46, zoom: 1.09 } };
-    case 'center': return { ...base, from: { x: 47, y: 50, zoom: 1.06 }, to: { x: 53, y: 50, zoom: 1.06 } };
-    case 'lower': return { ...base, from: { x: 50, y: 54, zoom: 1.09 }, to: { x: 50, y: 50, zoom: 1.03 } };
-    default: return { ...base, from: { x: flip ? 54 : 46, y: 50, zoom: 1.04 }, to: { x: 50, y: 51, zoom: 1.08 } };
+    case 'hook': return { ...base, from: { x: 50, y: 50, zoom: 1 }, to: { x: 51.5, y: 50.5, zoom: 1.035 } };
+    case 'number': return { ...base, from: { x: 50, y: 50, zoom: 1.01 }, to: { x: flip ? 52 : 48, y: 48, zoom: 1.045 } };
+    case 'center': return { ...base, from: { x: 48.5, y: 50, zoom: 1.03 }, to: { x: 51.5, y: 50, zoom: 1.03 } };
+    case 'lower': return { ...base, from: { x: 50, y: 52, zoom: 1.045 }, to: { x: 50, y: 50, zoom: 1.015 } };
+    default: return { ...base, from: { x: flip ? 52 : 48, y: 50, zoom: 1.02 }, to: { x: 50, y: 50.5, zoom: 1.04 } };
   }
 }
 /** Emotion drives generation (owner: PulseCut understands script,
@@ -208,7 +234,7 @@ function mixHex(a: string, b: string, t: number): string {
 /** Designed typography: a short meaning phrase set large, interacting
  * with the caption — never the whole caption duplicated as a title.
  * Numbers and the named subject lead; stopwords fall away. */
-const STOP = new Set('the a an and or but of to in on at for with from by is are was were be been it its this that these those as into over under after before when while who whom what why how not no yes do does did have has had will would can could should may might i you he she we they my your his her our their me him them us one two'.split(' '));
+const STOP = new Set('the a an and or but of to in on at for with from by is are was were be been it its this that these those there here as into over under after before when while who whom what why how not no yes do does did have has had will would can could should may might i you he she we they my your his her our their me him them us one two'.split(' '));
 export function keyPhrase(caption: string): string {
   const words = caption.replace(/[^\p{L}\p{N}.'%\- ]/gu, ' ').split(/\s+/).map(w => w.replace(/^[.'-]+|[.'-]+$/g, '')).filter(Boolean);
   const num = words.find(w => /\d/.test(w));
@@ -315,6 +341,8 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
   const storyMotion = storyMotionContexts(scenes.map(sc => sc.caption));
   let enhanced = 0;
   let previousPalette: Palette | null = null;
+  let previousGrammar: StageGrammar | null = null;
+  let previousKind: string | null = null;
   let previousBgA: string | null = null;
   let previousCamera = '';
   let previousTransition: TransitionType | null = null;
@@ -370,7 +398,10 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
       // established world only when it continues that thought
       // (pronoun/connector/short line). A new abstract line gets
       // typography from its meaning, never a wrong/random object.
-      const continues = /^\s*(it|its|this|that|then|and|but|so|there|they|he|she|the same)\b/i.test(scene.caption)
+      // Existential "There's a…" introduces a NEW thing — it must
+      // not inherit the previous scene's subject (corporations
+      // line drew the previous Mars map / empty city frame).
+      const continues = /^\s*(it|its|this|that|then|and|but|so|they|he|she|the same)\b/i.test(scene.caption)
         || scene.caption.split(/\s+/).length <= 6;
       // Abstract/concept line: honest typography + grade, never a
       // wrong inherited object (grief showed a boat).
@@ -496,6 +527,10 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
                      hero: brainHero(brain.lines[i], rawTypo.hero) };
       // A continuing/answering line keeps the named thing in frame:
       // "But it is not moving" still heroes the Moon, never "Space".
+      // Hero is never a stopword ("There" heroed the corporations
+      // line in played preview): fall back to the first content word.
+      if (STOP.has(typo.hero.toLowerCase().replace(/[^a-z]/g, '')))
+        typo.hero = keyPhrase(scene.caption).split(' ')[0] || typo.hero;
       if (/^(space|object|visual|scene|thing)$/i.test(typo.hero) && brain.lines[i].resolvedTopic)
         typo.hero = brain.lines[i].resolvedTopic!.replace(/^Mount\s+/i, '');
       if (brain.lines[i].comparison) typo.eyebrow = 'THE COMPARISON';
@@ -514,12 +549,21 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
         bgA = mixHex(rotateHue(bgA, 36, 2), world.accent, 0.38);
         bgB = mixHex(rotateHue(bgB, 36, 2), world.soft, 0.3);
       }
+      // Final-scene mood: a calm/joyful/saying close must not render
+      // dark or fearful — warm the world toward amber dawn.
+      const warmClose = i === scenes.length - 1 && i > 0
+        && (emotion === 'calm' || emotion === 'joy' || emotion === 'wonder' || brain.lines[i].role === 'close');
+      if (warmClose) { bgA = mixHex(bgA, '#8A5A2B', 0.32); bgB = mixHex(bgB, '#FFD9A0', 0.52); }
       previousBgA = bgA;
       next.backgroundGradient = `linear-gradient(${angle}deg, ${bgA} 0%, ${bgB} 100%)`;
       next.backgroundColor = bgA;
       const mode = brain.lines[i].concept && !captionHit && i > 0 ? 'side' as const
         : typoModeFor(scene.caption, typo.hero, light, i); // concept art right, type left — never stacked
-      const zones = layoutFor(aspect, brain.lines[i].concept && !captionHit ? false : i % 2 === 1, mode);
+      const grammar = grammarFor(mode, i, i === scenes.length - 1, previousGrammar,
+        !!captionHit && captionHit.kind === previousKind);
+      previousGrammar = grammar;
+      previousKind = captionHit?.kind ?? previousKind;
+      const zones = layoutFor(aspect, brain.lines[i].concept && !captionHit ? false : i % 2 === 1, mode, grammar);
       // Model typography grammar IS the scene: type takes the
       // central band at full width (bigger hero), not the side
       // column a subject scene leaves for it — otherwise the
@@ -622,8 +666,8 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
         : { ...subjectArtElement(captionHit.kind, captionHit.label, `${scene.id}-director-subject`,
             world.accent, world.soft, zones.subject,
             null, { treatment: world.treatment, variant: occurrence + seed + i, secondary: null, fullFrame: true, aspect, light,
-              focus: { x: i % 2 === 1 ? 0.72 : 0.28, y: light === 'dark' ? 0.55 : light === 'dim' ? 0.45 : 0.3,
-                scale: mode === 'number' ? 1.1 : mode === 'center' ? 1.08 : mode === 'lower' ? 1.05 : mode === 'hook' ? 1.03 : 1.1 } }),
+              stage: grammar }),
+            fullBleed: true,
             zIndex: 10, delay: subjectDelay, opacity: song ? 0.6 : 1, animation: motion.subject.animation, easing: motion.subject.easing,
             loopAnimation: motion.subject.loopAnimation, loopSpeed: motion.subject.loopSpeed,
             exitAnimation: motion.subject.exitAnimation, exitDuration: motion.subject.exitDuration, depthMotion: motion.subject.depthMotion,
@@ -769,7 +813,14 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
         type: 'heading', label: 'Director headline',
         text: typo.hero, ...zones.text,
         color: ink, fontFamily: world.font,
-        fontSize: Math.round(Math.min(typo.hero.length > 12 ? 76 : typo.hero.length > 8 ? 88 : typo.hero.length > 5 ? 104 : 128, (zones.text.width / 100 * 1280) / Math.max(1, typo.hero.length * 0.56)) * emo.typeScale),
+        fontSize: Math.round(Math.min(
+          typo.hero.length > 12 ? 76 : typo.hero.length > 8 ? 88 : typo.hero.length > 5 ? 104 : 128,
+          // Fit the longest word inside the zone at this aspect's
+          // real text scale (StageCanvas: fontSize * stageW/baseRef)
+          // so long words never clip at the frame edge.
+          (zones.text.width / 100) * (aspect === '16:9' ? 1040 : aspect === '9:16' ? 680 : 760)
+            / Math.max(1, Math.max(...typo.hero.split(/\s+/).map(w => w.length)) * 0.58),
+        ) * emo.typeScale),
         opacity: 1, animation: 'fade', easing: 'ease-out', typeMotion: motion.headlineType,
         depthMotion: { factor: 1 },
         // Element fade is quick so TypeMotion is the one reveal;
@@ -781,7 +832,18 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
         zIndex: 20, hidden: false,
         // Named-event SFX rides the headline when no subject
         // element exists to carry it (never lost, never doubled).
-        ...(!subject ? sfxSpec : {}),
+        // Movement SFX (owner 2026-12-24: NO sound effect in
+        // preview): the bridge rebuilds elements and dropped the
+        // Foley directPulseAudio assigned, so preview was silent
+        // unless a named event existed. One soft whoosh on the
+        // hero's entrance per scene — at the movement moment,
+        // under the voice, never decorative spam.
+        ...(!subject && sfxEvent ? sfxSpec : !sfxEvent ? { soundFx: {
+          enabled: true, preset: 'silk-whoosh', trigger: 'on-enter' as const,
+          physicsCoupling: false, volume: 0.32, pitchShift: 0, brightness: 0.7,
+          spatialPan: 'auto' as const, delayOffsetMs: -40,
+          narrationCueSec: motion.heroTiming.headlineStartSec,
+        } } : {}),
       } as CanvasElement;
       const bodyEl: CanvasElement | null = body ? {
         ...body, x: zones.text.x, width: zones.text.width,
@@ -856,16 +918,12 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
         } as CanvasElement] : []),
         ...(scrimOn ? [{
           id: `${scene.id}-director-scrim`, type: 'image', label: 'Director text scrim', diagram: true,
-          // Spread wider than the type zone so the radial
-          // feather falls off over more pixels — a tight scrim
-          // read as a visible dark blob in played preview; the
-          // same gradient stretched wider is a soft shadow.
-          imageUrl: scrimSvg(), x: Math.max(0, zones.text.x - 16), y: Math.max(0, zones.kicker.y - 13),
-          // Width clamped to the frame edge (scrim clipped at x114).
-          width: Math.min(100 - Math.max(0, zones.text.x - 16), zones.text.width + 38),
-          height: Math.min(62, zones.text.y + zones.text.height - zones.kicker.y + 30),
-          color: '#07070D', bgColor: '#07070D', fontSize: 16, opacity: 0.8,
-          // Scrim arrives WITH the type it protects, never alone.
+          // Full-frame radial scrim centred on the type: feather
+          // falls to transparent before any edge, so no hard dark
+          // rectangle/blob is visible over the art (played preview).
+          imageUrl: `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="none"><defs><radialGradient id="s" cx="${Math.round(zones.text.x + zones.text.width / 2)}%" cy="${Math.round(zones.kicker.y + 9)}%" r="47%"><stop offset="0%" stop-color="#07070D" stop-opacity=".52"/><stop offset="55%" stop-color="#07070D" stop-opacity=".28"/><stop offset="100%" stop-color="#07070D" stop-opacity="0"/></radialGradient></defs><rect width="100" height="100" fill="url(#s)"/></svg>`)}`,
+          x: 0, y: 0, width: 100, height: 100,
+          color: '#07070D', bgColor: '#07070D', fontSize: 16, opacity: 1,
           animation: 'fade', delay: Math.max(0.05, motion.heroTiming.eyebrowStartSec - 0.05),
           animDuration: motion.heroTiming.eyebrowDurationSec, zIndex: 19, hidden: false,
           exitAnimation: 'fade-out', exitDuration: motion.exit.typeSec,
@@ -883,6 +941,21 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
         ...(!song && !cmp && !modelGrammarScene && motion.graphic ? [graphicElement(scene.id, motion.graphic,
           aspect === '9:16' ? { x: 46, y: 52, width: 50, height: 32 } : { x: 50, y: 40, width: 46, height: 44 },
           wordTime(scene.caption, motion.graphic.cue, scene.duration), emo.accent, world.soft, motion.relation.exitDuration, motion.relation.exitAnimation)] : []),
+        // Payoff/reaction: people in the foreground reacting to the
+        // subject — a cheering headline over object-only art was a
+        // visible gap. Existing people art, no new rule system.
+        ...(!song && !cmp && reactionLine && captionHit && captionHit.kind !== 'people' ? [{
+          ...subjectArtElement('people', 'People reacting', `${scene.id}-director-people`,
+            world.accent, world.soft,
+            aspect === '9:16' ? { x: 4, y: 56, width: 46, height: 30 }
+              : zones.text.x > 40 ? { x: 3, y: 50, width: 32, height: 42 }
+              : { x: 65, y: 50, width: 32, height: 42 },
+            null, { variant: seed + i, light }),
+          zIndex: 15, animation: 'pop', easing: 'ease-out',
+          delay: wordTime(scene.caption, 'cheered', scene.duration),
+          animDuration: fitEntranceDuration(0.7, wordTime(scene.caption, 'cheered', scene.duration), scene.duration, motion.exit.subjectSec),
+          exitAnimation: motion.exit.subjectAnimation, exitDuration: motion.exit.subjectSec,
+        } as CanvasElement] : []),
         ...(!song && !cmp && !modelGrammarScene && hasRelation && secondaryHit && !motion.graphic
           ? [{ ...subjectArtElement(secondaryHit.kind, secondaryHit.label, `${scene.id}-director-relation`,
               world.accent, world.soft,

@@ -1964,7 +1964,11 @@ function drawHead(c: BrainCanvas, spec: QuadrupedSpec, cx: number, cy: number, r
 
 function drawAccessory(c: BrainCanvas, accessory: string, neckX: number, neckY: number, headCx: number, headCy: number, r: number, front = false) {
   const pal = c.pal;
-  if (accessory === 'collar' || accessory === 'necklace') {
+  // Front-facing subjects get ONLY the chest band below — drawing
+  // the profile scarf too gave the sloth two scarves (round 7).
+  const frontBand = front && ['collar', 'necklace', 'scarf', 'bandana'].includes(accessory);
+  if (frontBand) { /* chest band below */ }
+  else if (accessory === 'collar' || accessory === 'necklace') {
     c.limb('accessory', 'Accessory / collar', [[neckX - r * 0.55, neckY + r * 0.55], [neckX + r * 0.28, neckY + r * 1.0]], [r * 0.34, r * 0.34], pal.accent);
     c.oval('accessory', 'Accessory / tag', neckX + r * 0.1, neckY + r * 1.28, r * 0.17, r * 0.17, '#e8c84a');
   } else if (accessory === 'scarf' || accessory === 'bandana') {
@@ -2199,7 +2203,7 @@ function drawBeak(c: BrainCanvas, spec: BirdSpec, cx: number, cy: number, hr: nu
       c.shape('head', 'Head / beak', [
         [bx - 26, cy - 62], [bx + 128, cy - 52], [bx + 218, cy - 6], [bx + 226, cy + 30],
         [bx + 150, cy + 62], [bx + 30, cy + 66], [bx - 22, cy + 30],
-      ], pal.accent);
+      ], '#e8a83c'); // beak stays orange; accessory colour must not repaint it
       c.shape('head', 'Head / beak tip', [
         [bx + 168, cy - 34], [bx + 218, cy - 6], [bx + 226, cy + 30], [bx + 182, cy + 52], [bx + 158, cy + 8],
       ], pal.ink);

@@ -97,6 +97,44 @@ test('fade envelope is zero at both ends of life so particles never pop', () => 
   assert.ok(sampleParticles(dust, 0).every((p) => p.opacity === 0));
   assert.ok(sampleParticles(dust, 4).some((p) => p.opacity > 0.1));
   assert.ok(sampleParticles(dust, 10, { sceneDurationSeconds: 10 }).every((p) => p.opacity === 0));
+  // A burst still alive at a known scene end fades out too, instead of
+  // cutting out at full opacity when the scene ends mid-burst.
+  const burstPlan = planEmission({ kind: 'burst', seed: 3, maxParticles: 60, energy: 0.8 });
+  assert.ok(sampleParticles(burstPlan, 0.5).some((p) => p.opacity > 0.5));
+  assert.ok(
+    sampleParticles(burstPlan, 0.5, { sceneDurationSeconds: 0.5 }).every((p) => p.opacity === 0),
+  );
+  // The fade is bounded by the scene length: mid-scene the burst is
+  // still near full strength, not dimmed from the start.
+  assert.ok(
+    sampleParticles(burstPlan, 0.25, { sceneDurationSeconds: 0.5 }).some((p) => p.opacity > 0.5),
+  );
+  const lastFrame = sampleParticles(burstPlan, 0.5 - 1 / 60, { sceneDurationSeconds: 0.5 });
+  assert.ok(lastFrame.every((p) => p.opacity < 0.02), 'no pop on the final frame');
+  // Without a known scene end, burst opacity is untouched.
+  assert.deepEqual(
+    sampleParticles(burstPlan, 0.5, {}),
+    sampleParticles(burstPlan, 0.5),
+  );
+});
+
+test('reported velocity is the velocity of the reported position, turbulence included', () => {
+  for (const kind of ['smoke', 'snow', 'dust', 'bubbles'] as const) {
+    const plan = planEmission({ kind, seed: 7, maxParticles: 60 });
+    const t = 3;
+    const dt = 1 / 240;
+    const before = new Map(sampleParticles(plan, t).map((p) => [p.index, p]));
+    for (const after of sampleParticles(plan, t + dt)) {
+      const p = before.get(after.index);
+      if (!p || p.cycle !== after.cycle) continue;
+      const fdVx = (after.x - p.x) / dt;
+      const fdVy = (after.y - p.y) / dt;
+      assert.ok(
+        Math.hypot(fdVx - p.vx, fdVy - p.vy) < 0.005,
+        `${kind} #${p.index}: v=(${p.vx},${p.vy}) fd=(${fdVx},${fdVy})`,
+      );
+    }
+  }
 });
 
 test('emission plans are internally consistent for continuous and burst modes', () => {
