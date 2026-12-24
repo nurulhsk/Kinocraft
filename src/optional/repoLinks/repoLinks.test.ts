@@ -159,7 +159,7 @@ test('subject visual matches the script line, not a generic template', () => {
   assert.deepEqual(labels, [
     'Director subject visual: Deep ocean floor',
     'Director subject visual: Forest',
-    'Director subject visual: Farm',
+    'Director subject visual: Animal',
     'Director subject visual: Forest',
   ]);
   // Wide text makes room for the subject panel.

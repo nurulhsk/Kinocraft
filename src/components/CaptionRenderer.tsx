@@ -195,7 +195,7 @@ export function CaptionRenderer({
                 color: resolvedColor,
                 backgroundColor: showPill ? styleConfig.activePillColor : 'transparent',
                 padding: wordPadding,
-                margin: showPill ? `0 -${pillPadX}px` : undefined,
+                margin: showPill ? `0 -${Math.round(pillPadX/2)}px` : undefined,
                 visibility: pose.visible ? 'visible' : 'hidden',
                 maxWidth: '100%',
                 minWidth: 0,
