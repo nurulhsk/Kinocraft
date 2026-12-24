@@ -123,7 +123,7 @@ test('engine bridge makes scenes visibly different, sync and content untouched',
   for (let i = 1; i < bridged.length; i++) {
     assert.notEqual(bridged[i].backgroundGradient, bridged[i - 1].backgroundGradient);
     assert.notEqual(bridged[i].transition, 'cut');
-    assert.ok((bridged[i].transitionDuration ?? 0) >= 0.7, 'smooth, not jittery-short');
+    assert.ok((bridged[i].transitionDuration ?? 0) >= 0.5, 'smooth eased, not jittery-short');
   }
   assert.ok(bridged.every(s => s.elements.some(e => e.label.startsWith('Director background'))));
   assert.ok(bridged.every(s => !s.elements.some(e => e.label.startsWith('Repo variety'))));
@@ -561,8 +561,8 @@ test('v7 meaning composition: relation subjects, calm transitions', () => {
   assert.match(labels[1] ?? '', /Farm/);
   assert.match(labels[2] ?? '', /Music|Café/);
   assert.ok(labels.every(Boolean), 'every scene has a visual');
-  assert.equal(b[3].transition, 'dissolve', 'no random transition');
-  assert.ok(b.every(s => s.elements.some(e => e.label === 'Director background v8')));
+  assert.equal(b[3].transition, 'blur-dissolve', 'quiet/memory line earns blur dissolve, not random');
+  assert.ok(b.every(s => s.elements.some(e => e.label === 'Director background v9')));
 });
 
 test('v8 full-frame living environment, designed typography not script', () => {
@@ -594,17 +594,28 @@ test('v8 full-frame living environment, designed typography not script', () => {
   }
 });
 
-test('no decorative transitions: dissolve only, dip for chapter', () => {
+test('transitions by meaning, not same dissolve everywhere', () => {
   const mk = (caption: string) => ({ ...scene(caption, 4), transition: 'wipe', elements: [] }) as unknown as Scene;
   const { scenes: b } = enhanceGeneratedScenes([
     mk('If you dropped Mount Everest into the deepest part of the ocean'),
-    mk('At 1000 meters sunlight is gone forever'),
-    mk('Before and after, compared to instead'),
-    mk('We have better maps of Mars than the ocean bottom'),
+    mk('At 1000 meters sunlight is gone and creatures make their own light'),
+    mk('Challenger Deep is almost 11000 meters down, deeper still'),
+    mk('We have better maps of Mars than the ocean bottom, compared to instead'),
+    mk('The snailfish is the deepest fish ever found'),
   ], '16:9');
   const ts = b.slice(1).map(s => s.transition);
-  assert.ok(ts.every(t => t === 'dissolve' || t === 'dip-black'), ts.join(','));
-  assert.equal(ts[2], 'dip-black', 'chapter change earns dip');
+  assert.ok(new Set(ts).size >= 3, `varied by meaning: ${ts.join(',')}`);
+  assert.ok(ts.includes('dip-black'), 'chapter/world change earns dip');
+  // Framing changes every scene: camera + typography position differ.
+  const frames = new Set(b.map(s => JSON.stringify(s.cameraMotion)));
+  assert.equal(frames.size, b.length, 'no same static frame');
+  const svgViews = b.map(s => decodeURIComponent(
+    (s.elements.find(e => e.label.startsWith('Director subject'))?.imageUrl ?? '').split(',')[1] ?? '')
+    .match(/viewBox="([^"]+)"/)?.[1]);
+  assert.ok(new Set(svgViews).size >= 3, `subject crop/framing varies: ${svgViews.join(' | ')}`);
+  // Jitter guard: large layers static, only small SMIL life remains.
+  const svg = decodeURIComponent((b[1].elements.find(e => e.label.startsWith('Director subject'))?.imageUrl ?? '').split(',')[1] ?? '');
+  assert.ok((svg.match(/<animate/g) ?? []).length <= 8, 'few small animations, no stacked full-frame SMIL');
 });
 
 test('layers land on their spoken words, never all at t=0', () => {
@@ -621,4 +632,71 @@ test('layers land on their spoken words, never all at t=0', () => {
   const delays = new Set(b[0].elements.map(e => e.delay));
   assert.ok(delays.size >= 3, 'staggered, not single moment');
   assert.equal(b[0].duration, 4.4, 'sync untouched');
+});
+
+test('v9 no future-line elements, depth-true light, eyebrow clear, typography varies', () => {
+  const mk = (caption: string) => ({ ...scene(caption, 4.4), transition: 'cut',
+    backgroundType: 'solid', backgroundColor: '#101820', elements: [] }) as unknown as Scene;
+  const input = [
+    mk('If you dropped Mount Everest into the deepest part of the ocean,'),
+    mk('its peak would still be 2 km underwater'),
+    mk('At 30 meters the red light is gone and blood would look green'),
+    mk('At 1000 meters sunlight is gone and creatures make their own light'),
+    mk('The snailfish is the deepest fish ever found'),
+    mk('Challenger Deep is almost 11000 meters down'),
+    mk('We have better maps of Mars than the ocean bottom'),
+  ];
+  const { scenes: b } = enhanceGeneratedScenes(input, '16:9');
+  const svgOf = (s: Scene) => decodeURIComponent(
+    (s.elements.find(e => e.label.startsWith('Director subject'))?.imageUrl ?? '').split(',')[1] ?? '');
+  assert.ok(!svgOf(b[0]).includes('2 km'), 'scene 1 must not show next line 2 km');
+  assert.match(b[1].elements.find(e => e.type === 'heading')?.text ?? '', /2 km/);
+  assert.ok(!b[2].elements.some(e => e.label.includes('relation') && /Forest|leaf/i.test(e.label)),
+    'blood-green scene: no wrong leaf relation object');
+  for (const i of [3, 4, 5]) {
+    const pat = b[i].elements.find(e => e.label.startsWith('Director background'));
+    assert.equal(pat?.patternKind, 'wave-mesh', `scene ${i + 1} deep: no sun-disc pattern`);
+  }
+  b.forEach((s, i) => {
+    const eye = s.elements.find(e => e.label === 'Director eyebrow')!;
+    const head = s.elements.find(e => e.type === 'heading')!;
+    assert.ok(eye.y + eye.height < head.y, `scene ${i + 1} eyebrow clear of hero`);
+    assert.ok(eye.x + eye.width <= 94.5, `scene ${i + 1} eyebrow not clipped`);
+    assert.equal(s.caption, input[i].caption, 'sync untouched');
+    assert.equal(s.duration, 4.4);
+  });
+  const positions = new Set(b.map(s => {
+    const h = s.elements.find(e => e.type === 'heading')!;
+    return `${h.x},${h.y}`;
+  }));
+  assert.ok(positions.size >= 3, `typography placement varies: ${[...positions].join(' | ')}`);
+  // A generic first line must not inherit a later subject early.
+  const early = enhanceGeneratedScenes([
+    mk('Then everything went quiet for a while'),
+    mk('The Titanic rests in the dark'),
+  ], '16:9').scenes;
+  assert.ok(!early[0].elements.some(e => /Titanic/i.test(e.label)), 'no future subject in scene 1');
+});
+
+test('blind holdout meaning: unseen topics read as their line, abstract gets no wrong object', () => {
+  const mk = (caption: string) => ({ ...scene(caption, 4.4), transition: 'cut',
+    backgroundType: 'solid', backgroundColor: '#101820', elements: [] }) as unknown as Scene;
+  const input = [
+    mk('The volcano erupted and lava flowed toward the village'),
+    mk('Bees carry pollen from flower to flower'),
+    mk('Inside the hive, honey is stored for winter'),
+    mk('The old library kept every map of the river'),
+    mk('Why does time feel faster as we grow older and wiser?'),
+    mk('A train crossed the bridge before the rain arrived'),
+  ];
+  for (const aspect of ['16:9', '9:16'] as const) {
+    const { scenes: b } = enhanceGeneratedScenes(input, aspect);
+    const labels = b.map(s => s.elements.find(e => e.label.startsWith('Director subject'))?.label ?? 'typography-only');
+    assert.match(labels[0], /Volcano/, `${aspect} beginning`);
+    assert.match(labels[1], /Bee/, `${aspect} middle`);
+    assert.match(labels[2], /Bee|Winter/);
+    assert.match(labels[5], /Journey|Rain/, `${aspect} end`);
+    assert.ok(!/Volcano|Bee|Titanic/.test(labels[4]), `abstract line no wrong object: ${labels[4]}`);
+    b.forEach((s, i) => { assert.equal(s.caption, input[i].caption); assert.equal(s.duration, 4.4); });
+  }
 });

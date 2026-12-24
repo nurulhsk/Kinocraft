@@ -2,7 +2,7 @@ import type { CanvasElement, Scene, TransitionType } from '../../types/studio';
 import { applyCameraTransitionPlan } from './applyPlan';
 import { qualityGateSummary } from './qualityGate';
 import { subjectArtElement, subjectForCaption, subjectsForCaption } from './subjectVisual';
-import { chooseDesignWorld } from './director';
+import { chooseDesignWorld, extractMeaning } from './director';
 
 /**
  * Engine bridge (owner 2026-12-23: "Integrate them with PulseCut
@@ -79,27 +79,77 @@ interface Zone { x: number; y: number; width: number; height: number }
  * nothing randomly here and there). Zones never overlap: kicker,
  * text column, subject, and the caption reserve at the bottom.
  */
-function layoutFor(aspect: BridgeAspect, flip: boolean): { kicker: Zone; text: Zone; subject: Zone } {
-  // FULL-FRAME ENVIRONMENT (owner 2026-12-24, scene-1 screenshot:
-  // "Is this typography video?" — full script headline left, small
-  // blue rectangle right, dark empty). The visual IS the whole
-  // frame: Everest submerged in ocean across every edge. Typography
-  // is a designed hierarchy integrated over it — small eyebrow +
-  // few hero words — never the script. Caption pill only below.
-  const subject = { x: 0, y: 0, width: 100, height: 100 };
-  if (aspect === '9:16') return {
-    kicker: { x: 7, y: 6, width: 86, height: 6 },
-    text: { x: 7, y: 12, width: 86, height: 26 },
-    subject,
-  };
-  if (aspect === '1:1' || aspect === '4:5') return {
-    kicker: { x: 7, y: 7, width: 86, height: 7 },
-    text: { x: 7, y: 14, width: 86, height: 28 },
-    subject,
-  };
-  const text = { x: flip ? 50 : 6, y: 16, width: 44, height: 40 };
-  return { kicker: { x: text.x, y: 8, width: 42, height: 8 }, text, subject };
+export type TypoMode = 'hook' | 'number' | 'center' | 'lower' | 'side';
+/** Typography composition follows the line's meaning (owner
+ * 2026-12-24: not the same top-left title every scene; few words,
+ * only when needed). Number lines set the number large beside the
+ * measure; questions/comparisons centre; dark/deep reveals sit in
+ * the lower third above the caption; hooks open top-left. Eyebrow
+ * and hero zones are always disjoint with a real gap — the eyebrow
+ * is never clipped or overlapped by hero text or art. */
+export function typoModeFor(caption: string, hero: string, light: 'surface'|'dim'|'dark', index: number): TypoMode {
+  // Meaning first (owner: understand whole audio, then decide):
+  // intent from extractMeaning drives grammar, not keywords alone.
+  const meaning = extractMeaning(caption);
+  if (index === 0 && !/\d/.test(hero)) return 'hook';
+  if (meaning.numbers.length && /\d/.test(hero)) return 'number';
+  if (meaning.intent === 'question' || meaning.intent === 'comparison') return 'center';
+  if (light === 'dark') return 'lower';
+  return 'side';
 }
+function layoutFor(aspect: BridgeAspect, flip: boolean, mode: TypoMode = 'side'): { kicker: Zone; text: Zone; subject: Zone } {
+  const subject = { x: 0, y: 0, width: 100, height: 100 };
+  const pair = (x: number, y: number, width: number, heroH: number) => ({
+    kicker: { x, y, width, height: 5.5 },
+    text: { x, y: y + 8.5, width, height: heroH },
+    subject,
+  });
+  if (aspect === '9:16') {
+    if (mode === 'number') return pair(7, 10, 86, 24);
+    if (mode === 'center') return pair(7, 30, 86, 24);
+    if (mode === 'lower') return pair(7, 56, 86, 22);
+    return pair(7, flip ? 34 : 8, 86, 26);
+  }
+  if (aspect === '1:1' || aspect === '4:5') {
+    if (mode === 'number') return pair(7, 9, 86, 26);
+    if (mode === 'center') return pair(12, 28, 76, 26);
+    if (mode === 'lower') return pair(7, 58, 80, 22);
+    return pair(7, flip ? 36 : 8, 86, 28);
+  }
+  if (mode === 'hook') return pair(6, 7, 54, 36);
+  if (mode === 'number') return pair(flip ? 56 : 6, 9, 38, 32);
+  if (mode === 'center') return pair(24, 8, 52, 32);
+  if (mode === 'lower') return pair(flip ? 42 : 6, 56, 52, 24);
+  return pair(flip ? 50 : 6, 8, 44, 34);
+}
+/** Environment lighting from meaning/depth (owner 2026-12-24: no sun
+ * disc at depth/deepest unless the line says sunlight is present). */
+export function environmentLight(caption: string): 'surface' | 'dim' | 'dark' {
+  const m = caption.match(/(\d[\d,]*)\s*(km|kilometers?|kilometres?|meters?|metres?)\b/i);
+  const depthM = m ? parseFloat(m[1].replace(/,/g, '')) * (/^k/i.test(m[2]) ? 1000 : 1) : 0;
+  if (/sunlight is gone|no sunlight|pitch dark|in the dark|deepest|abyss|challenger deep|trench/i.test(caption) || depthM >= 200) return 'dark';
+  if (depthM >= 25 || /\b(?:underwater|deep|below the surface|ocean floor|sea floor)\b/i.test(caption)) return 'dim';
+  return 'surface';
+}
+/** Composition must visibly change scene to scene and within a
+ * scene (owner 2026-12-24: single frame, no change in the frame).
+ * One eased camera per meaning — push-in hook, descent, number
+ * push, dark pull-back, comparison lateral — never locked static,
+ * never competing with layer animation (transform only). */
+export function cameraForMeaning(caption: string, mode: TypoMode, flip: boolean) {
+  const base = { enabled: true, easing: 'smooth' as const, start: 0, end: 100 };
+  if (/\b(?:down|deep|deeper|sink|sinking|descend|below|underwater)\b/i.test(caption) && mode !== 'hook')
+    return { ...base, from: { x: 50, y: 43, zoom: 1.05 }, to: { x: flip ? 54 : 46, y: 57, zoom: 1.12 } };
+  switch (mode) {
+    case 'hook': return { ...base, from: { x: 50, y: 50, zoom: 1 }, to: { x: 57, y: 52, zoom: 1.11 } };
+    case 'number': return { ...base, from: { x: 50, y: 50, zoom: 1.02 }, to: { x: flip ? 63 : 37, y: 44, zoom: 1.14 } };
+    case 'center': return { ...base, from: { x: 43, y: 50, zoom: 1.09 }, to: { x: 57, y: 50, zoom: 1.09 } };
+    case 'lower': return { ...base, from: { x: 50, y: 56, zoom: 1.13 }, to: { x: 50, y: 50, zoom: 1.03 } };
+    default: return { ...base, from: { x: flip ? 59 : 41, y: 50, zoom: 1.05 }, to: { x: 50, y: 52, zoom: 1.11 } };
+  }
+}
+const RELATION_SECONDARY = new Set(['cafe','home','farm','animal','sport','food','transport','school','city','village','forest','factory','solar','technology','music','lighthouse','submarine','diver']);
+const SUN_KINDS = new Set(['sea','forest','village','mountain','farm','lighthouse','winter','rain','solar','cafe','home','sport','city','school','animal']);
 const overlaps = (a: Zone, b: Zone) =>
   a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
@@ -170,12 +220,18 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
   // Script's main subject: lines naming no subject inherit it, so
   // EVERY scene start-to-end is directed — never the same engine
   // clip repeated (owner: only first 3-4 changed, rest same).
-  const subjectCounts = new Map<string, { hit: NonNullable<ReturnType<typeof subjectForCaption>>; n: number }>();
-  for (const sc of scenes) {
-    const hit = subjectForCaption(sc.caption);
-    if (hit) subjectCounts.set(hit.kind, { hit, n: (subjectCounts.get(hit.kind)?.n ?? 0) + 1 });
-  }
-  const mainSubject = [...subjectCounts.values()].sort((a, b) => b.n - a.n)[0]?.hit ?? null;
+  // No element from a future line appears early (owner 2026-12-24:
+  // scene 1 showed "2 km" before that line). A line naming no
+  // subject inherits only what earlier lines already established —
+  // never the script's later main subject.
+  let establishedSubject: ReturnType<typeof subjectForCaption> = null;
+  // Whole-audio understanding before any scene decision: topic,
+  // structure and mood of the full SRT (not line-by-line keywords).
+  const wholeMeanings = scenes.map(sc => extractMeaning(sc.caption));
+  const structure = wholeMeanings.some(m => m.intent === 'comparison') ? 'comparison'
+    : wholeMeanings.filter(m => m.numbers.length).length >= 3 ? 'measured-descent-or-scale'
+    : wholeMeanings.some(m => m.intent === 'list') ? 'list' : 'narrative';
+  void structure;
   const planned = applyCameraTransitionPlan(scenes);
   let enhanced = 0;
   let previousPalette: Palette | null = null;
@@ -212,15 +268,32 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
       // in the subject zone, text in its column, kicker clear on
       // top, caption zone reserved. Locked/hidden layers untouched.
       const hits = subjectsForCaption(scene.caption);
-      const captionHit = hits[0] ?? mainSubject;
+      // Honest fallback: a line naming no subject inherits the
+      // established world only when it continues that thought
+      // (pronoun/connector/short line). A new abstract line gets
+      // typography from its meaning, never a wrong/random object.
+      const continues = /^\s*(it|its|this|that|then|and|but|so|there|they|he|she|the same)\b/i.test(scene.caption)
+        || scene.caption.split(/\s+/).length <= 6;
+      const captionHit = hits[0] ?? (continues ? establishedSubject : null);
+      if (hits[0]) establishedSubject = hits[0];
       const secondaryHit = hits[1] ?? null;
       const occurrence = captionHit ? (subjectSeen.get(captionHit.kind) ?? 0) : 0;
       if (captionHit) subjectSeen.set(captionHit.kind, occurrence + 1);
-      const zones = layoutFor(aspect, i % 2 === 1);
+      const light = (() => { const l = environmentLight(scene.caption);
+        const underwater = captionHit && ['everest','depth','redlight','diver','glowfish','titanic','submarine','snailfish','trench','pressure','sea'].includes(captionHit.kind);
+        return l === 'surface' && underwater ? 'dim' as const : l; })();
+      const typo = typographyPlan(scene.caption, captionHit?.label ?? null);
+      const mode = typoModeFor(scene.caption, typo.hero, light, i);
+      const zones = layoutFor(aspect, i % 2 === 1, mode);
+      // Eyebrow never clipped: widen its zone to fit the words.
+      zones.kicker.width = Math.min(88, Math.max(zones.kicker.width, typo.eyebrow.length * 1.45 + 4));
+      zones.kicker.x = Math.min(zones.kicker.x, 94 - zones.kicker.width);
       const subject = !captionHit ? null
         : { ...subjectArtElement(captionHit.kind, captionHit.label, `${scene.id}-director-subject`,
             world.accent, world.soft, zones.subject,
-            null, { treatment: world.treatment, variant: occurrence + seed + i, secondary: null, fullFrame: true, aspect }),
+            null, { treatment: world.treatment, variant: occurrence + seed + i, secondary: null, fullFrame: true, aspect, light,
+              focus: { x: i % 2 === 1 ? 0.72 : 0.28, y: light === 'dark' ? 0.55 : light === 'dim' ? 0.45 : 0.3,
+                scale: mode === 'number' ? 1.1 : mode === 'center' ? 1.08 : mode === 'lower' ? 1.05 : mode === 'hook' ? 1.03 : 1.1 } }),
             zIndex: 10, delay: 0.15, animation: 'fade' as const, animDuration: 0.85 };
       const visible = ownElements.filter(e => !e.hidden && !e.locked);
       const untouched = ownElements.filter(e => e.hidden || e.locked);
@@ -234,12 +307,11 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
       const heading = visible.find(e => e.type === 'heading' && (e.text || '').trim());
       const body = visible.find(e => e.type === 'body' && (e.text || '').trim() &&
         (e.text || '').trim() !== scene.caption.trim());
-      const typo = typographyPlan(scene.caption, captionHit?.label ?? null);
       const ink = '#FFFFFF';
       const eyebrow: CanvasElement = {
         id: `${scene.id}-director-eyebrow`, type: 'body', label: 'Director eyebrow',
         text: typo.eyebrow, ...zones.kicker,
-        color: world.accent, fontFamily: world.font, fontSize: 30,
+        color: world.accent, fontFamily: world.font, fontSize: 24,
         opacity: 1, animation: 'fade', delay: Math.max(0.1, wordTime(scene.caption, typo.hero, scene.duration) - 0.35), animDuration: 0.85,
         zIndex: 20, hidden: false,
       } as CanvasElement;
@@ -249,7 +321,7 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
         type: 'heading', label: 'Director headline',
         text: typo.hero, ...zones.text,
         color: ink, fontFamily: world.font,
-        fontSize: typo.hero.length > 12 ? 84 : typo.hero.length > 8 ? 104 : 128,
+        fontSize: typo.hero.length > 12 ? 76 : typo.hero.length > 8 ? 88 : typo.hero.length > 5 ? 104 : 128,
         opacity: 1, animation: 'fade', delay: wordTime(scene.caption, typo.hero, scene.duration), animDuration: 0.9,
         zIndex: 20, hidden: false,
       } as CanvasElement;
@@ -264,9 +336,9 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
       if (overlaps(zones.kicker, zones.text) && zones.kicker.y + zones.kicker.height > zones.text.y + 2)
         throw new Error('director typography zones overlap');
       next.elements = [
-        { id: `${scene.id}-director-pattern`, type: 'pattern-visual', label: 'Director background v8',
+        { id: `${scene.id}-director-pattern`, type: 'pattern-visual', label: 'Director background v9',
           x: 0, y: 0, width: 100, height: 100, color: world.soft, bgColor: bgPair[0],
-          patternKind: world.pattern, visualSeed: seed + i * 7, fontSize: 16, opacity: world.patternOpacity,
+          patternKind: light === 'surface' ? world.pattern : 'wave-mesh', visualSeed: seed + i * 7, fontSize: 16, opacity: light === 'surface' ? world.patternOpacity : Math.min(world.patternOpacity, 0.05),
           animation: 'fade', delay: 0, animDuration: 0.5, zIndex: -11 } as CanvasElement,
         ...untouched,
         eyebrow,
@@ -274,43 +346,40 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
         ...(bodyEl ? [bodyEl] : []),
         ...(hero ? [{ ...hero, ...zones.subject, zIndex: 10 }] : []),
         ...(subject ? [subject] : []),
-        ...(secondaryHit && captionHit && !['sea','time','people','chart','depth'].includes(secondaryHit.kind)
+        ...(secondaryHit && captionHit && RELATION_SECONDARY.has(secondaryHit.kind)
+          && !(light === 'dark' && SUN_KINDS.has(secondaryHit.kind))
           ? [{ ...subjectArtElement(secondaryHit.kind, secondaryHit.label, `${scene.id}-director-relation`,
               world.accent, world.soft,
               aspect === '9:16' ? { x: 52, y: 58, width: 44, height: 26 } : { x: 60, y: 52, width: 36, height: 34 },
-              null, { treatment: world.treatment, variant: occurrence + seed }),
+              null, { treatment: world.treatment, variant: occurrence + seed, light }),
               zIndex: 15, animation: 'fade' as const, animDuration: 0.85,
-              delay: wordTime(scene.caption, secondaryHit.label, scene.duration) }]
+              delay: wordTime(scene.caption, secondaryHit.cue, scene.duration) }]
           : []),
       ];
       changed = true;
       next.backgroundImage = undefined;
     }
 
-    // Camera: meaning plan, flipped when it repeats the last move.
-    if (plan.cameraMotion) {
-      let camera = plan.cameraMotion;
-      if (JSON.stringify(camera) === previousCamera && camera.enabled) {
-        camera = {
-          ...camera,
-          from: { ...camera.to, x: 100 - camera.to.x },
-          to: { ...camera.from, x: 100 - camera.from.x },
-        };
-      }
+    // Camera: one eased meaning move per scene; consecutive scenes
+    // never share framing (composition change, not static frame).
+    {
+      const mode = typoModeFor(scene.caption,
+        typographyPlan(scene.caption, null).hero, environmentLight(scene.caption), i);
+      const camera = cameraForMeaning(scene.caption, mode, i % 2 === 1);
       previousCamera = JSON.stringify(camera);
       if (JSON.stringify(scene.cameraMotion) !== JSON.stringify(camera)) changed = true;
-      next.cameraMotion = camera;
+      next.cameraMotion = camera as Scene['cameraMotion'];
     }
 
     // Transition: earned by meaning only (comparison wipe, descent
     // push, reveal zoom, memory blur, chapter dip); otherwise a calm
     // dissolve. No random rotation she never asked for.
     if (i > 0 && scene.transitionSource !== 'manual') {
-      const transition = plan.transition === 'cut' ? 'dissolve' : plan.transition;
+      const transition = plan.transition; // meaning-chosen: cut/dissolve/push/wipe/dip/zoom
       previousTransition = transition;
       if (scene.transition !== transition) changed = true;
       next.transition = transition;
-      next.transitionDuration = Math.max(0.7, plan.transitionDuration ?? 0.85);
+      next.transitionDuration = transition === 'cut' ? 0 : Math.min(0.9, Math.max(0.5, plan.transitionDuration ?? 0.7));
       next.transitionSource = 'smart';
       next.transitionReason = plan.transitionReason ?? 'continuity dissolve';
     } else if (

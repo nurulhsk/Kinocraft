@@ -82,7 +82,7 @@ export function renderContract(plan: DirectorPlan): RenderContract {
 /** Visible build stamp: shown in the panel so a returning user can
  * confirm the live bundle is the new one (no service worker; index is
  * served no-cache, but an unrefreshed tab keeps old code). */
-export const DIRECTOR_BUILD = 'Director build 2026-12-24 · NEW LOOK v8 · full-frame living environment, designed typography, every scene directed';
+export const DIRECTOR_BUILD = 'Director build 2026-12-24 · NEW LOOK v9 · no future-line elements, depth-true light, meaning-varied typography';
 
 export interface DirectorPlan {
   /** Run seed: every Make click uses a fresh seed, so re-creating the

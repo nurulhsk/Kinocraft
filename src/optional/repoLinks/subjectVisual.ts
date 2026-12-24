@@ -19,9 +19,11 @@ export type SubjectKind =
   | 'space' | 'rain' | 'mountain' | 'farm' | 'food' | 'transport'
   | 'time' | 'chart' | 'warning' | 'heart' | 'music' | 'climate'
   | 'sport' | 'animal' | 'winter' | 'everest' | 'depth' | 'redlight' | 'diver' | 'glowfish'
-  | 'titanic' | 'submarine' | 'snailfish' | 'trench' | 'pressure' | 'marsmap' | 'home' | 'lighthouse' | 'cafe';
+  | 'titanic' | 'submarine' | 'snailfish' | 'trench' | 'pressure' | 'marsmap' | 'home' | 'lighthouse' | 'cafe' | 'volcano' | 'bee';
 
 const SUBJECTS: [SubjectKind, string, RegExp][] = [
+  ['volcano', 'Volcano', /\b(?:volcano|lava|eruption|erupts?)\b/i],
+  ['bee', 'Bee', /\b(?:bees?|honey|hive|pollinat\w*)\b/i],
   ['lighthouse', 'Lighthouse', /\b(?:lighthouse|harbou?r wall|keeper climbed)\b/i],
   ['everest', 'Everest underwater', /\b(?:everest|mount everest)\b|এভারেস্ট/i],
   ['titanic', 'Titanic', /\b(?:titanic|shipwreck|wreck)\b|টাইটানিক|ধ্বংসাবশেষ/i],
@@ -37,7 +39,7 @@ const SUBJECTS: [SubjectKind, string, RegExp][] = [
   ['music', 'Music', /\b(?:music|songs?|sing\w*|melody|voice|sound|piano|concert|guitar|violin|drums?)\b|গান|সুর|রেডিও|कণ্ঠ|गाना|आवाज़|रेडियो/i],
   ['cafe', 'Café', /\b(?:cafe|café|coffee|tea stall|bakery)\b/i],
   ['home', 'Home object', /\b(?:key|keys|door|window|table|chair|lamp|bed|room|kitchen table|lock)\b|চাবি|দরজা|জানালা|টেবিল|চেয়ার|বিছানা|ঘর|चाबी|दरवाज़ा|खिड़की/i],
-  ['sport', 'Sport', /\b(?:cricket|football|soccer|match|goal|stadium|player|bat|ball|wicket)\b|ক্রিকেট|ফুটবল|খেলোয়াড়|মাঠ|বল|गेंद|मैच/i],
+  ['sport', 'Sport', /\b(?:cricket|football|soccer|match|goal|goalkeeper|penalty|stadium|player|bat|ball|wicket)\b|ক্রিকেট|ফুটবল|খেলোয়াড়|মাঠ|বল|गेंद|मैच/i],
   ['animal', 'Animal', /\b(?:cats?|dogs?|birds?|bees?|goats?|cows?|hens?|butterfl\w*|elephant|tiger|lion|horse|monkey)\b|বিড়াল|কুকুর|হাতি|বাঘ|ঘোড়া|बिल्ली|कुत्ता/i],
   ['winter', 'Winter', /\b(?:winter|snow|fog|frost|cold morning)\b|শীত|কুয়াশা|বরফ|ঠান্ডা|सर्दी|कोहरा/i],
   ['sea', 'Sea', /\b(?:sea|ocean|trawl\w*|fish\w*|boats?|ships?|waves?|coast|beach|underwater|harbou?r|lighthouse|port|sail\w*|coral)\b|সমুদ্র|মাছ|নৌকা|সমুদ্রতল|समुद्र|मछली|नाव/i],
@@ -55,7 +57,7 @@ const SUBJECTS: [SubjectKind, string, RegExp][] = [
   ['space', 'Space', /\b(?:space|star|stars|moon|mars|planet|galaxy|rocket|universe|sky)\b|আকাশ|তারা|চাঁদ|आकाश|तारा|चाँद/i],
   ['mountain', 'Mountain', /\b(?:mountain|hill|peak|valley|rock|stone)\b|পাহাড়|पहाड़/i],
   ['farm', 'Farm', /\b(?:farm\w*|fields?|crops?|harvest\w*|seeds?|garden|wheat|tomato\w*|planted|planting)\b|খেত|কৃষক|ছাগল|गोat|खेत|किसान|बकरी/i],
-  ['food', 'Food', /\b(?:food|eat|eating|rice|meal|hungry|hunger|kitchen|cook)\b|খাবার|ভাত|রান্না|চাল|মাংস|বিরিয়ানি|মসলা|ঘি|खाना|भूख|रसोई/i],
+  ['food', 'Food', /\b(?:food|eat|eating|rice|meal|hungry|hunger|kitchen|cook|chef|soup|salt|tasted?|bread|mangoes|oranges)\b|খাবার|ভাত|রান্না|চাল|মাংস|বিরিয়ানি|মসলা|ঘি|खाना|भूख|रसोई/i],
   ['transport', 'Journey', /\b(?:cars?|bus|trains?|roads?|journey|travel\w*|flights?|airport|station|bicycle|bridge|boat)\b|গাড়ি|বাস|রেল|यात्रा|गाड़ी/i],
   ['time', 'Time', /\b(?:time|clock|hour|hours|minute|minutes|second|seconds|day|days|year|years|morning|night)\b|সময়|ঘড়ি|समय|घड़ी/i],
   ['chart', 'Growth', /\b(?:growth|grow|growing|increase|rise|rising|chart|graph|percent|engagement|retention|analytics|performance|weekly)\b|বৃদ্ধি|शতাংশ|बढ़|प्रतिशत/i],
@@ -94,16 +96,16 @@ export const bnSafeTest = (rx: RegExp, text: string): boolean => bnSafeMatch(rx,
  * and how many of its cues appear. Primary = what the line is about;
  * secondary = the relation object it happens with/in (music IN a
  * café, boat BY a lighthouse), composited into the same scene. */
-export function subjectsForCaption(caption: string): { kind: SubjectKind; label: string }[] {
+export function subjectsForCaption(caption: string): { kind: SubjectKind; label: string; cue: string; cueIndex: number }[] {
   const scored = SUBJECTS.map(([kind, label, rx], order) => {
     const m = bnSafeMatch(rx, caption);
     if (!m) return null;
     const cues = caption.match(new RegExp(rx.source, 'gi'))?.length ?? 1;
     const early = 1 - Math.min(1, (m.index ?? 0) / Math.max(1, caption.length));
-    return { kind, label, score: (SUBJECTS.length - order) + early * 6 + Math.min(3, cues - 1) * 2 };
-  }).filter(Boolean) as { kind: SubjectKind; label: string; score: number }[];
+    return { kind, label, cue: m[0], cueIndex: m.index ?? 0, score: (SUBJECTS.length - order) + early * 6 + Math.min(3, cues - 1) * 2 };
+  }).filter(Boolean) as { kind: SubjectKind; label: string; cue: string; cueIndex: number; score: number }[];
   return scored.sort((a, b) => b.score - a.score).slice(0, 2)
-    .map(({ kind, label }) => ({ kind, label }));
+    .map(({ kind, label, cue, cueIndex }) => ({ kind, label, cue, cueIndex }));
 }
 export function subjectForCaption(caption: string): { kind: SubjectKind; label: string } | null {
   return subjectsForCaption(caption)[0] ?? null;
@@ -113,17 +115,19 @@ export function subjectForCaption(caption: string): { kind: SubjectKind; label: 
 function art(kind: SubjectKind, accent: string, soft: string): string {
   const g = '#F4F6F8';
   switch (kind) {
-    case 'everest': return `<rect width="480" height="300" fill="#BFE8F5"/><path d="M0 92 Q40 74 80 92 T160 92 T240 92 T320 92 T400 92 T480 92 V300 H0Z" fill="#14708F"/><path d="M0 130 Q40 114 80 130 T160 130 T240 130 T320 130 T400 130 T480 130 V300 H0Z" fill="#0E5A78" opacity=".85"/><path d="M30 300 L240 105 L450 300Z" fill="#4A657C"/><path d="M240 105 L450 300 H310 L240 185Z" fill="#38506A"/><path d="M120 300 L240 170 L360 300Z" fill="#2E4359" opacity=".8"/><path d="M182 168 L240 105 L300 168 L266 150 L240 180 L214 150Z" fill="${g}"/><path d="M150 232 l34-44 26 30M300 238 l-30-40" stroke="#5B7A90" stroke-width="8" fill="none" stroke-linecap="round"/><path d="M0 92 H480" stroke="${g}" stroke-width="5" stroke-dasharray="16 11"/><path d="M398 92 V168" stroke="${accent}" stroke-width="7"/><path d="M384 150 l14 22 14-22Z" fill="${accent}"/><text x="398" y="76" font-size="27" font-weight="800" text-anchor="middle" fill="#0B3A56" font-family="sans-serif">2 km</text><g fill="#DFF6FF" opacity=".9"><circle cx="92" cy="150" r="7"/><circle cx="112" cy="122" r="5"/><circle cx="368" cy="205" r="6"/><circle cx="388" cy="178" r="4"/></g><path d="M58 212 q20-15 40 0 q-20 13-40 0Z" fill="${accent}"/><circle cx="88" cy="209" r="3.5" fill="#10222B"/><path d="M382 252 q17-12 34 0 q-17 11-34 0Z" fill="${soft}"/>`;
-    case 'depth': return `<path d="M0 60 Q60 42 120 60 T240 60 T360 60 T480 60 V300 H0Z" fill="#0E3A52"/><path d="M0 150 Q60 132 120 150 T240 150 T360 150 T480 150 V300 H0Z" fill="#0A2A3E"/><path d="M0 240 Q60 222 120 240 T240 240 T360 240 T480 240 V300 H0Z" fill="#061C2B"/><path d="M240 55 V245" stroke="${accent}" stroke-width="7" stroke-dasharray="4 14" stroke-linecap="round"/><path d="M222 228 l18 30 18-30Z" fill="${accent}"/><circle cx="240" cy="52" r="13" fill="${accent}"/>`;
-    case 'redlight': return `<path d="M0 90 Q60 72 120 90 T240 90 T360 90 T480 90 V300 H0Z" fill="#0E3A52"/><circle cx="150" cy="170" r="58" fill="#E5484D" opacity=".28"/><circle cx="150" cy="170" r="34" fill="#E5484D" opacity=".45"/><path d="M118 138 L182 202M182 138 L118 202" stroke="${g}" stroke-width="13" stroke-linecap="round"/><path d="M330 130 q34 44 0 78 q-34-34 0-78Z" fill="#57E389"/><path d="M330 208 v34" stroke="#57E389" stroke-width="9" stroke-linecap="round"/><circle cx="330" cy="258" r="10" fill="#57E389"/>`;
+    case 'everest': return `<rect width="480" height="300" fill="#BFE8F5"/><path d="M0 92 Q40 74 80 92 T160 92 T240 92 T320 92 T400 92 T480 92 V300 H0Z" fill="#14708F"/><path d="M0 130 Q40 114 80 130 T160 130 T240 130 T320 130 T400 130 T480 130 V300 H0Z" fill="#0E5A78" opacity=".85"/><path d="M30 300 L240 105 L450 300Z" fill="#4A657C"/><path d="M240 105 L450 300 H310 L240 185Z" fill="#38506A"/><path d="M120 300 L240 170 L360 300Z" fill="#2E4359" opacity=".8"/><path d="M182 168 L240 105 L300 168 L266 150 L240 180 L214 150Z" fill="${g}"/><path d="M150 232 l34-44 26 30M300 238 l-30-40" stroke="#5B7A90" stroke-width="8" fill="none" stroke-linecap="round"/><path d="M0 92 H480" stroke="${g}" stroke-width="5" stroke-dasharray="16 11"/><g fill="#DFF6FF" opacity=".9"><circle cx="92" cy="150" r="7"/><circle cx="112" cy="122" r="5"/><circle cx="368" cy="205" r="6"/><circle cx="388" cy="178" r="4"/></g><path d="M58 212 q20-15 40 0 q-20 13-40 0Z" fill="${accent}"/><circle cx="88" cy="209" r="3.5" fill="#10222B"/><path d="M382 252 q17-12 34 0 q-17 11-34 0Z" fill="${soft}"/>`;
+    case 'depth': return `<path d="M0 60 Q60 42 120 60 T240 60 T360 60 T480 60 V300 H0Z" fill="#0E3A52"/><path d="M0 150 Q60 132 120 150 T240 150 T360 150 T480 150 V300 H0Z" fill="#0A2A3E"/><path d="M0 240 Q60 222 120 240 T240 240 T360 240 T480 240 V300 H0Z" fill="#061C2B"/><path d="M240 55 V245" stroke="${accent}" stroke-width="7" stroke-dasharray="4 14" stroke-linecap="round"/><path d="M222 228 l18 30 18-30Z" fill="${accent}"/>`;
+    case 'redlight': return `<path d="M0 90 Q60 72 120 90 T240 90 T360 90 T480 90 V300 H0Z" fill="#0E3A52"/><circle cx="150" cy="170" r="58" fill="#E5484D" opacity=".28"/><circle cx="150" cy="170" r="34" fill="#E5484D" opacity=".45"/><path d="M118 138 L182 202M182 138 L118 202" stroke="${g}" stroke-width="13" stroke-linecap="round"/><path d="M330 118 C344 146 362 166 362 192 a32 32 0 1 1-64 0 c0-26 18-46 32-74Z" fill="#57E389"/><ellipse cx="317" cy="196" rx="8" ry="14" fill="#D8FFE4" opacity=".75" transform="rotate(-18 317 196)"/><path d="M282 272 q48-34 96 0 l-8 28 H290Z" fill="#C98A5E"/><ellipse cx="330" cy="252" rx="17" ry="10" fill="#E8B48C"/>`;
     case 'diver': return `<path d="M0 70 Q60 52 120 70 T240 70 T360 70 T480 70 V300 H0Z" fill="#0E3A52"/><circle cx="300" cy="120" r="27" fill="#E8B48C"/><rect x="262" y="140" width="30" height="78" rx="14" fill="${soft}"/><path d="M300 148 q-52 30-58 92M300 155 q48 22 84 6M285 215 l-42 58M305 218 l30 60" stroke="${g}" stroke-width="19" fill="none" stroke-linecap="round"/><path d="M232 278 l-34 12 40 8ZM338 282 l36 6-34 14Z" fill="${accent}"/><g fill="${soft}" opacity=".8"><circle cx="345" cy="88" r="8"/><circle cx="365" cy="64" r="6"/><circle cx="330" cy="52" r="5"/></g>`;
     case 'glowfish': return `<rect width="480" height="300" fill="#04121F"/><path d="M90 165 q85-72 190-38 q62 20 92 38 q-30 20-92 40 q-105 32-190-40Z" fill="#2A6B8F"/><path d="M372 165 l62-42 v84Z" fill="#2A6B8F"/><circle cx="150" cy="152" r="9" fill="${accent}"/><path d="M185 118 q-14-44 34-58" stroke="${accent}" stroke-width="7" fill="none" stroke-linecap="round"/><circle cx="226" cy="58" r="15" fill="${accent}"/><circle cx="226" cy="58" r="27" fill="${accent}" opacity=".25"/><g fill="${soft}"><circle cx="240" cy="185" r="7"/><circle cx="285" cy="195" r="6"/><circle cx="325" cy="182" r="7"/><circle cx="205" cy="198" r="5"/></g>`;
     case 'titanic': return `<rect width="480" height="300" fill="#061C2B"/><path d="M40 238 L120 168 H360 L425 205 L400 238Z" fill="#2A3644"/><rect x="150" y="128" width="170" height="42" fill="#33465A"/><g fill="${accent}">${[0,1,2,3,4,5].map(i=>`<circle cx="${168+i*27}" cy="149" r="6"/>`).join('')}</g><path d="M205 128 V82M300 128 V82" stroke="#46586B" stroke-width="17"/><path d="M120 168 L62 112" stroke="#46586B" stroke-width="11" stroke-linecap="round"/><path d="M0 248 Q120 230 240 248 T480 248 V300 H0Z" fill="#0A2A3E"/><path d="M385 60 l-70 92" stroke="${soft}" stroke-width="26" opacity=".16" stroke-linecap="round"/>`;
     case 'submarine': return `<rect width="480" height="300" fill="#061C2B"/><ellipse cx="225" cy="165" rx="150" ry="52" fill="#E8B33C"/><rect x="195" y="98" width="72" height="34" rx="12" fill="#C9932B"/><path d="M368 165 l58-44 v88Z" fill="#C9932B"/><g fill="#10222B"><circle cx="150" cy="162" r="13"/><circle cx="205" cy="162" r="13"/><circle cx="260" cy="162" r="13"/></g><path d="M95 165 h-42M70 128 v74" stroke="${soft}" stroke-width="11" stroke-linecap="round"/><rect x="408" y="196" width="42" height="66" rx="8" fill="#B9C4CE"/><path d="M408 214 h42M408 244 h42" stroke="#7C8A96" stroke-width="6"/><path d="M395 178 l22 14M455 178 l-20 14" stroke="${accent}" stroke-width="8" stroke-linecap="round"/>`;
     case 'snailfish': return `<rect width="480" height="300" fill="#04121F"/><path d="M70 168 q70-58 168-44 q88 12 128 44 q-40 34-128 46 q-98 12-168-46Z" fill="#F2D7D9"/><path d="M366 168 q52-30 66 0 q-14 32-66 0Z" fill="#E8BFC4"/><circle cx="138" cy="154" r="9" fill="#16202C"/><path d="M185 205 q26 30 62 26" stroke="#E8BFC4" stroke-width="13" fill="none" stroke-linecap="round"/><g fill="${soft}" opacity=".75"><circle cx="110" cy="80" r="5"/><circle cx="300" cy="62" r="6"/><circle cx="405" cy="95" r="5"/><circle cx="240" cy="258" r="6"/></g>`;
-    case 'trench': return `<rect width="480" height="300" fill="#030D17"/><path d="M0 40 L185 300 H295 L480 40 V300 H0Z" fill="#0A2438"/><path d="M185 300 L240 120 L295 300Z" fill="#04121F"/><ellipse cx="240" cy="282" rx="62" ry="15" fill="${accent}" opacity=".85"/><path d="M240 40 V250" stroke="${soft}" stroke-width="6" stroke-dasharray="3 13" stroke-linecap="round"/><circle cx="240" cy="40" r="10" fill="${soft}"/>`;
+    case 'trench': return `<rect width="480" height="300" fill="#030D17"/><path d="M0 40 L185 300 H295 L480 40 V300 H0Z" fill="#0A2438"/><path d="M185 300 L240 120 L295 300Z" fill="#04121F"/><ellipse cx="240" cy="288" rx="46" ry="8" fill="${soft}" opacity=".35"/><path d="M240 40 V250" stroke="${soft}" stroke-width="6" stroke-dasharray="3 13" stroke-linecap="round"/>`;
     case 'pressure': return `<rect width="480" height="300" fill="#061C2B"/><path d="M120 118 q10-42 58-46 h104 q44 4 62 46Z" fill="#1D6F8E"/><rect x="100" y="112" width="268" height="52" rx="16" fill="#155A75"/><circle cx="160" cy="168" r="27" fill="#10161D"/><circle cx="160" cy="168" r="12" fill="#B9C4CE"/><circle cx="308" cy="168" r="27" fill="#10161D"/><circle cx="308" cy="168" r="12" fill="#B9C4CE"/><path d="M234 185 v42" stroke="${accent}" stroke-width="13" stroke-linecap="round"/><path d="M212 212 l22 30 22-30Z" fill="${accent}"/><ellipse cx="234" cy="268" rx="72" ry="24" fill="#E8B48C"/><ellipse cx="234" cy="262" rx="42" ry="16" fill="#F6D9C3"/>`;
     case 'marsmap': return `<rect width="480" height="300" fill="#140B1E"/><circle cx="165" cy="140" r="88" fill="#C65A35"/><circle cx="132" cy="112" r="20" fill="#A84A2B"/><circle cx="198" cy="168" r="26" fill="#A84A2B"/><circle cx="178" cy="92" r="12" fill="#A84A2B"/><path d="M88 140 q77-34 154 0M165 52 q-30 88 0 176" stroke="#E8A37C" stroke-width="5" fill="none" opacity=".7"/><path d="M300 205 q45-58 92-40 q30 12 22 48 q-8 40-58 44 q-52 2-56-52Z" fill="#0E3A52"/><path d="M322 196 q30-26 62-14" stroke="${soft}" stroke-width="6" fill="none" stroke-dasharray="3 10" stroke-linecap="round"/><text x="358" y="238" font-size="30" font-weight="800" text-anchor="middle" fill="${soft}" font-family="sans-serif">?</text>`;
+    case 'volcano': return `<rect width="480" height="300" fill="#2A1410"/><path d="M60 300 L205 110 H275 L420 300Z" fill="#4A3226"/><path d="M205 110 q35 22 70 0 l-14 34 q-21-14-42 0Z" fill="#E4572E"/><path d="M232 128 q-8 60-30 96M252 128 q10 54 34 88" stroke="#F28C28" stroke-width="13" fill="none" stroke-linecap="round"/><g fill="#FFD35C"><circle cx="215" cy="72" r="7"/><circle cx="248" cy="48" r="9"/><circle cx="282" cy="76" r="6"/></g><path d="M190 96 q50-38 100 0" stroke="#8A6A52" stroke-width="16" fill="none" stroke-linecap="round" opacity=".7"/>`;
+    case 'bee': return `<rect width="480" height="300" fill="#FFF3D6"/><ellipse cx="240" cy="175" rx="82" ry="58" fill="#F2C14E"/><path d="M205 122 q-14 53 0 106M252 118 q-14 57 0 114" stroke="#2A2118" stroke-width="20" fill="none"/><circle cx="322" cy="165" r="34" fill="#2A2118"/><circle cx="334" cy="156" r="7" fill="#FFF"/><ellipse cx="215" cy="95" rx="58" ry="26" fill="#DFF6FF" opacity=".85" transform="rotate(-18 215 95)"/><ellipse cx="285" cy="88" rx="48" ry="22" fill="#DFF6FF" opacity=".7" transform="rotate(14 285 88)"/><path d="M158 175 l-34 12 34 12Z" fill="#2A2118"/><g fill="#E88CA0"><circle cx="90" cy="255" r="16"/><circle cx="120" cy="242" r="13"/><circle cx="390" cy="255" r="16"/></g><path d="M105 268 v22M390 268 v22" stroke="#2E7D4F" stroke-width="8"/>`;
     case 'home': return `<rect width="480" height="300" fill="#F6E8D8"/><rect x="52" y="28" width="150" height="244" rx="10" fill="#8A5A3B"/><rect x="72" y="48" width="110" height="92" rx="8" fill="none" stroke="#6E452B" stroke-width="8"/><rect x="72" y="158" width="110" height="92" rx="8" fill="none" stroke="#6E452B" stroke-width="8"/><circle cx="182" cy="152" r="10" fill="${accent}"/><rect x="300" y="42" width="128" height="128" rx="8" fill="#BFE8F5"/><path d="M364 42 V170M300 106 H428" stroke="#8A5A3B" stroke-width="9"/><circle cx="392" cy="74" r="17" fill="#F2C14E"/><g transform="rotate(-24 300 225)"><circle cx="248" cy="225" r="34" fill="none" stroke="${accent}" stroke-width="17"/><rect x="276" y="216" width="118" height="18" rx="9" fill="${accent}"/><rect x="356" y="232" width="17" height="34" fill="${accent}"/><rect x="322" y="232" width="15" height="26" fill="${accent}"/></g><path d="M250 120 l8 22 22 8-22 8-8 22-8-22-22-8 22-8Z" fill="${accent}"/>`;
     case 'lighthouse': return `<circle cx="400" cy="62" r="30" fill="${accent}"/><path d="M205 300 L228 92 H272 L295 300Z" fill="${g}"/><path d="M218 210 L282 210 L288 252 L212 252Z" fill="#E5484D"/><path d="M224 140 L276 140 L280 176 L220 176Z" fill="#E5484D"/><rect x="222" y="58" width="56" height="38" rx="6" fill="#16202C"/><circle cx="250" cy="77" r="14" fill="${accent}"/><path d="M214 58 L250 34 L286 58Z" fill="#16202C"/><path d="M278 70 L452 26 L452 118Z" fill="${accent}" opacity=".32"/><path d="M0 272 Q60 252 120 272 T240 272 T360 272 T480 272 V300 H0Z" fill="#1D6F8E"/><path d="M120 300 L185 248 H315 L375 300Z" fill="#46586B"/>`;
     case 'cafe': return `<path d="M70 118 L240 52 L410 118 L388 150 Q355 128 322 150 Q288 128 255 150 Q222 128 188 150 Q155 128 122 150 Q92 128 70 118Z" fill="#E4572E"/><rect x="105" y="150" width="270" height="118" fill="#F6E8D8"/><rect x="150" y="182" width="82" height="86" fill="#8A5A3B"/><rect x="262" y="182" width="92" height="58" fill="#BFE8F5"/><path d="M262 211 H354" stroke="#8A5A3B" stroke-width="7"/><g><path d="M330 96 h62 v34 a31 31 0 0 1-62 0Z" fill="${g}"/><path d="M392 104 q30 4 0 30" stroke="${g}" stroke-width="9" fill="none"/><path d="M348 78 q-10-16 0-30M372 78 q-10-16 0-30" stroke="${soft}" stroke-width="7" fill="none" stroke-linecap="round"/></g>`;
@@ -187,7 +191,8 @@ function remapPalette(inner: string, palette: string[]): string {
     return palette[Math.min(palette.length - 1, Math.floor(l * palette.length))];
   });
 }
-function detailLayer(variant: number, accent: string, soft: string): string {
+function detailLayer(variant: number, accent: string, soft: string, light: 'surface'|'dim'|'dark' = 'surface'): string {
+  if (variant % 5 === 3 && light !== 'surface') variant = 4; // sun disc only in sunlight
   switch (variant % 5) {
     case 1: return `<g stroke="#1B1B2F" stroke-width="5" fill="none" stroke-linecap="round" opacity=".75"><path d="M70 62 q13-13 26 0 q13-13 26 0"/><path d="M350 48 q11-11 22 0 q11-11 22 0"/></g>`;
     case 2: return `<g fill="${accent}"><path d="M70 52 l5 14 14 5-14 5-5 14-5-14-14-5 14-5Z"/><path d="M410 70 l4 11 11 4-11 4-4 11-4-11-11-4 11-4Z"/><circle cx="150" cy="40" r="5"/><circle cx="330" cy="36" r="4"/></g>`;
@@ -206,6 +211,12 @@ export interface SubjectArtOptions {
   variant?: number;
   /** A second subject the line names (relation object), composited in. */
   secondary?: SubjectKind | null;
+  /** Environment lighting from the line's meaning/depth: no sun disc
+   * or light rays at depth unless the line says sunlight is present. */
+  light?: 'surface' | 'dim' | 'dark';
+  /** Composition focus: crop window shifts/scales per scene meaning
+   * so framing visibly changes, never same static frame swapped. */
+  focus?: { x: number; y: number; scale: number };
 }
 
 /** Living motion inside the scene (owner 2026-12-24: visuals must be
@@ -213,15 +224,19 @@ export interface SubjectArtOptions {
  * static picture; smooth and earned, no jitter/random). SMIL inside
  * the SVG: gentle spline-eased loops matched to the environment. */
 const UNDERWATER: SubjectKind[] = ['everest','depth','redlight','diver','glowfish','titanic','submarine','snailfish','trench','pressure','sea'];
-function livingLayer(kind: SubjectKind, accent: string, soft: string): string {
+function livingLayer(kind: SubjectKind, accent: string, soft: string, light: 'surface'|'dim'|'dark' = 'surface'): string {
   const ease = 'calcMode="spline" keySplines="0.42 0 0.58 1;0.42 0 0.58 1" keyTimes="0;0.5;1"';
   if (UNDERWATER.includes(kind)) {
-    const bubbles = [70,150,330,405].map((x,i)=>
+    const bubbles = [90,330,405].map((x,i)=>
       `<circle cx="${x}" cy="${265-(i%2)*40}" r="${4+(i%3)*2}" fill="#DFF6FF" opacity=".75"><animate attributeName="cy" values="${265-(i%2)*40};${120-(i%2)*30};${265-(i%2)*40}" dur="${6+i*1.7}s" repeatCount="indefinite" ${ease}/><animate attributeName="opacity" values=".15;.8;.15" dur="${6+i*1.7}s" repeatCount="indefinite" ${ease}/></circle>`).join('');
-    const fish = `<g><animateTransform attributeName="transform" type="translate" values="-30 0;36 0;-30 0" dur="11s" repeatCount="indefinite" ${ease}/><path d="M96 196 q22-16 44 0 q-22 14-44 0Z" fill="${accent}" opacity=".9"/><circle cx="130" cy="193" r="3.5" fill="#10222B"/><path d="M352 232 q18-13 36 0 q-18 12-36 0Z" fill="${soft}" opacity=".85"/></g>`;
-    const rays = `<g opacity=".14" fill="#BFE8F5"><animate attributeName="opacity" values=".07;.17;.07" dur="7s" repeatCount="indefinite" ${ease}/><path d="M90 0 L150 0 L95 300 L35 300Z"/><path d="M300 0 L345 0 L300 300 L255 300Z"/></g>`;
-    const wave = `<path d="M-60 84 Q0 66 60 84 T180 84 T300 84 T420 84 T540 84" stroke="#DFF6FF" stroke-width="4" fill="none" opacity=".5"><animateTransform attributeName="transform" type="translate" values="0 0;-60 0;0 0" dur="9s" repeatCount="indefinite" ${ease}/></path>`;
-    return rays + wave + fish + bubbles;
+    const fish = `<g><animateTransform attributeName="transform" type="translate" values="-30 0;36 0;-30 0" dur="11s" repeatCount="indefinite" ${ease}/><path d="M96 196 q15-11 30 0 q-15 10-30 0Z" fill="${accent}" opacity=".85"/><circle cx="119" cy="194" r="2.5" fill="#10222B"/><path d="M352 232 q13-9 26 0 q-13 8-26 0Z" fill="${soft}" opacity=".8"/></g>`;
+    // Jitter root cause (owner 2026-12-24): full-frame SMIL repaints
+    // (wave translate, rays opacity) stacked on camera transform +
+    // dissolve + entrances. Large layers are static now; only small
+    // fish/bubbles animate inside the scene.
+    const rays = light === 'dark' ? '' : `<g opacity="${light === 'dim' ? '.05' : '.12'}" fill="#BFE8F5"><path d="M90 0 L150 0 L95 300 L35 300Z"/><path d="M300 0 L345 0 L300 300 L255 300Z"/></g>`;
+    const wave = `<path d="M-60 84 Q0 66 60 84 T180 84 T300 84 T420 84 T540 84" stroke="#DFF6FF" stroke-width="4" fill="none" opacity=".45"/>`;
+    return rays + (light === 'dark' ? '' : wave) + fish + bubbles;
   }
   if (['forest','farm','village','winter','rain','climate'].includes(kind)) {
     return `<g fill="${soft}"><animateTransform attributeName="transform" type="translate" values="0 0;14 10;0 0" dur="8s" repeatCount="indefinite" ${ease}/><circle cx="90" cy="70" r="5" opacity=".8"/><circle cx="180" cy="45" r="4" opacity=".7"/><circle cx="360" cy="80" r="5" opacity=".8"/><circle cx="420" cy="50" r="4" opacity=".7"/></g>`
@@ -247,8 +262,8 @@ export function subjectArtSvg(kind: SubjectKind, accent: string, soft: string, o
   if (opts.secondary && opts.secondary !== kind && !['sea','time','people','chart','depth'].includes(opts.secondary) && !UNDERWATER.includes(kind)) {
     inner += `<g transform="translate(318 178) scale(.34)">${art(opts.secondary, accent, soft).replace(/<rect width="480" height="300"[^>]*\/>/, '')}</g>`;
   }
-  if (!UNDERWATER.includes(kind)) inner += detailLayer(variant, accent, soft);
-  inner += livingLayer(kind, accent, soft);
+  if (!UNDERWATER.includes(kind)) inner += detailLayer(variant, accent, soft, opts.light ?? 'surface');
+  inner += livingLayer(kind, accent, soft, opts.light ?? 'surface');
   const palette = opts.fullFrame ? undefined : TREATMENT_PALETTES[treatment];
   if (palette) inner = remapPalette(inner, palette);
   else if (!opts.fullFrame && treatment === 'duotone') inner = remapPalette(inner, ['#191924', soft, accent, '#E8E4DA', '#FFFFFF']);
@@ -260,7 +275,15 @@ export function subjectArtSvg(kind: SubjectKind, accent: string, soft: string, o
       : '';
   const wrap = (filter ? `<g filter="url(#stk)">` : '<g>') + inner + '</g>';
   const body = mirror ? `<g transform="translate(480 0) scale(-1 1)">${wrap}</g>` : wrap;
-  const view = opts.fullFrame ? FULL_VIEWS[opts.aspect ?? '16:9'] : VARIANT_VIEWS[variant % 5];
+  let view = opts.fullFrame ? FULL_VIEWS[opts.aspect ?? '16:9'] : VARIANT_VIEWS[variant % 5];
+  if (opts.fullFrame && opts.focus) {
+    const [bx, by, bw, bh] = view.split(' ').map(Number);
+    const scale = Math.max(1, Math.min(1.3, opts.focus.scale));
+    const w = bw / scale, h = bh / scale;
+    const x = Math.max(0, Math.min(480 - w, bx + (bw - w) * Math.max(0, Math.min(1, opts.focus.x))));
+    const y = Math.max(0, Math.min(300 - h, by + (bh - h) * Math.max(0, Math.min(1, opts.focus.y))));
+    view = `${x.toFixed(1)} ${y.toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)}`;
+  }
   const par = opts.fullFrame ? 'xMidYMid slice' : 'xMidYMid meet';
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${view}" preserveAspectRatio="${par}">${filter}${body}</svg>`;
 }

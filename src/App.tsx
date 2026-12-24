@@ -214,7 +214,7 @@ export default function App() {
       const recovered = recoveredRaw.map(proj => {
         const generated = Boolean(proj.voiceover?.audioUrl) ||
           proj.scenes.some(sc => sc.elements.some(e => /^(Director|Repo) /.test(e.label)));
-        const current = proj.scenes.every(sc => sc.elements.some(e => e.label === 'Director background v8'));
+        const current = proj.scenes.every(sc => sc.elements.some(e => e.label === 'Director background v9'));
         if (!generated || current || !proj.scenes.some(sc => sc.caption.trim())) return proj;
         try { return { ...proj, scenes: enhanceGeneratedScenes(proj.scenes, proj.aspectRatio).scenes }; }
         catch { return proj; }

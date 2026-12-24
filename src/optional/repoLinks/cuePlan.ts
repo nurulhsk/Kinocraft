@@ -22,18 +22,25 @@ export const TRANSITION_PRESETS: TransitionPreset[] = [
   { id: 'dip-chapter', transition: 'dip-black', duration: 0.8, direction: 'none', audioOffsetFrames: 0, reason: 'chapter turn into a new world' },
   { id: 'continuity-dissolve', transition: 'dissolve', duration: 0.85, direction: 'none', audioOffsetFrames: 3, reason: 'same-world continuity dissolve' },
   { id: 'push-left', transition: 'slide', duration: 0.55, direction: 'left', audioOffsetFrames: 3, reason: 'journey continues sideways' },
+  { id: 'sharp-cut', transition: 'cut', duration: 0, direction: 'none', audioOffsetFrames: 0, reason: 'sharp turn in the narration: clean cut' },
 ];
 const preset = (id: string) => TRANSITION_PRESETS.find(p => p.id === id)!;
 export function chooseTransition(prev: Scene, next: Scene, index: number): TransitionPreset {
   const a = prev.caption.toLowerCase(), b = next.caption.toLowerCase();
-  const depth = (s: string) => { const m = s.replace(/,/g, '').match(/(\d+)\s*(?:meters?|metres?)/); return m ? +m[1] : null; };
+  const depth = (x: string) => { const m = x.replace(/,/g, '').match(/(\d+)\s*(?:meters?|metres?|km)/); return m ? +m[1] * (/km/.test(m[0]) ? 1000 : 1) : null; };
   const da = depth(a), db = depth(b);
-  // Owner 2026-12-24: transitions alone do not make a video;
-  // wipe/moving transitions are useless filler used here and there.
-  // Animation lives INSIDE the scene world. Between scenes: one calm
-  // dissolve, and a dip only for a real chapter/world change.
-  void index; void da; void db;
-  if (/mars|planet|space|orbit/.test(b) && !/mars|planet|space|orbit/.test(a)) return preset('dip-chapter');
+  // Owner correction 2026-12-24: transitions stay, needed when
+  // needed — not every scene the same, not baseless here-and-there,
+  // not the same dissolve over the same frame. Type follows the
+  // meaning/shot change, paired with different framing per scene.
+  void index;
+  if (/mars|planet|space|orbit|another world|new chapter/.test(b) && !/mars|planet|space|orbit/.test(a)) return preset('dip-chapter');
+  if (/\b(?:better|worse|compared|versus|vs|instead|before and after|than)\b/.test(b) && /\b(?:better|worse|compared|versus|vs|instead|before and after)\b/.test(b)) return preset('directional-wipe');
+  if ((da !== null && db !== null && db > da) || /\b(?:deeper|descend|sinking|going down|further down)\b/.test(b)) return preset('descent-push');
+  if (/\b(?:suddenly|but then|crash)\b/.test(b)) return preset('sharp-cut');
+  if (/\b(?:found|discovered|reveal|look|see|first time|appears?)\b/.test(b)) return preset('zoom-through');
+  if (/\b(?:remember|memory|dream|quiet|darkness|dark|own light)\b/.test(b)) return preset('blur-crossfade');
+  if (/\b(?:journey|travel|across|arrived|reached|next stop)\b/.test(b)) return preset('push-left');
   return preset('continuity-dissolve');
 }
 export function sceneCues(scene: Scene): SceneCue[] {
