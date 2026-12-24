@@ -340,6 +340,39 @@ export const POWER_TURBINE_ROTORS=[
  {x:112,y:93,r:16,rate:4},
  {x:146,y:93,r:11,rate:5},
 ] as const;
+/** Water-treatment aerator honours intensity. The rotor spun at
+ * m*3 and its bubbles rose on the flow clock whatever the
+ * intensity, so the graphic rendered byte-identical at intensity
+ * 0, 0.5 and 1 — the same dead control the factory, water-cycle
+ * and pipeline valve had. Rotor angle and bubble rise now share
+ * the intensity clock: half intensity is the half-speed aerator,
+ * zero stops the rotor and freezes its bubbles distributed in the
+ * tank, intensity 1 is unchanged. Settling and filter flow are
+ * gravity/process flow and keep their own clock. Bubble columns
+ * stay inside the aeration tank's water (x 92..148), rising from
+ * the tank floor layer (y=117) to just under the surface (y=88,
+ * radius grown to 3, top at 85 against the surface at 83). */
+export const WATER_AERATOR_X=120;
+export const WATER_AERATOR_Y=94;
+export const WATER_AERATOR_RADIUS=14;
+export const WATER_AERATOR_RATE=3;
+export const WATER_BUBBLE_COUNT=10;
+export const WATER_BUBBLE_BOTTOM=117;
+export const WATER_BUBBLE_RISE=29;
+export const WATER_BUBBLE_RATE=.7;
+export function waterAeratorAngle(mechanismTime:number,intensity=1):number{
+ const m=Number.isFinite(mechanismTime)?Math.max(0,mechanismTime):0;
+ const k=Number.isFinite(intensity)?Math.max(0,Math.min(1,intensity)):1;
+ return m*WATER_AERATOR_RATE*k;
+}
+export function waterAeratorBubble(index:number,flowTime:number,intensity=1):{x:number;y:number;r:number;q:number;alpha:number}{
+ const i=((Math.floor(index)%WATER_BUBBLE_COUNT)+WATER_BUBBLE_COUNT)%WATER_BUBBLE_COUNT;
+ const f=Number.isFinite(flowTime)?Math.max(0,flowTime):0;
+ const k=Number.isFinite(intensity)?Math.max(0,Math.min(1,intensity)):1;
+ const raw=f*WATER_BUBBLE_RATE*k+i/WATER_BUBBLE_COUNT;
+ const q=raw-Math.floor(raw);
+ return {x:101+(i*17)%50,y:WATER_BUBBLE_BOTTOM-q*WATER_BUBBLE_RISE,r:1+q*2,q,alpha:vectorFlowAlpha(q)};
+}
 export function drawVectorMotion(c:CanvasRenderingContext2D, kind:VectorKind, t:number, style:VectorMotionStyle){
  const p=style.color||'#80d4c7', a=style.secondaryColor||'#f3b866', metal='#6e8799', pale='#dce7ed', base='#243847', shade='#41596a', water='#438bb8', red='#dc7275';
  const f=t*clamp(style.graphicFlowSpeed,1,4), m=vectorMechanismTime(t*clamp(style.graphicMechanismSpeed,1,4)), intensity=clamp(style.graphicIntensity,1,1);
@@ -360,8 +393,8 @@ export function drawVectorMotion(c:CanvasRenderingContext2D, kind:VectorKind, t:
  rect(8,136,224,8,base);const route=[[9,62],[29,62],[29,92],[92,92],[92,58],[155,58],[155,100],[222,100],[222,126]];pipe(route,water,7);particles(route,f*.22,pale,12);
  for(let i=0;i<3;i++){const x=14+i*74;rect(x,78,64,49,shade);rect(x+4,83,56,39,i===0?'#577c87':water);path([[x,78],[x,127],[x+64,127],[x+64,78]],metal,3);rect(x+4,115,56,7,i===0?'#88735b':base);}
  for(let i=0;i<13;i++){let q=frac(f*.19+i/13);c.save();c.globalAlpha*=vectorFlowAlpha(q);circle(21+(i*13)%49,87+q*28,1.6,a);c.restore();}
- for(let i=0;i<10;i++){let q=frac(f*.7+i/10);c.save();c.globalAlpha*=vectorFlowAlpha(q);outline(101+(i*17)%50,117-q*29,1+q*2,pale,.8);c.restore();}
- rect(114,44,12,38,metal);rotor(120,94,14,m*3);rect(107,35,26,12,base);
+ for(let i=0;i<WATER_BUBBLE_COUNT;i++){const bubble=waterAeratorBubble(i,f,intensity);c.save();c.globalAlpha*=bubble.alpha;outline(bubble.x,bubble.y,bubble.r,pale,.8);c.restore();}
+ rect(114,44,12,38,metal);rotor(WATER_AERATOR_X,WATER_AERATOR_Y,WATER_AERATOR_RADIUS,waterAeratorAngle(m,intensity));rect(107,35,26,12,base);
  for(let i=0;i<6;i++){let x=165+i*8;path([[x,84],[x+5,107]],pale,1.2);let q=frac(f*.3+i/6);c.save();c.globalAlpha*=vectorFlowAlpha(q);circle(x+3,88+q*22,1.2,a);c.restore();}
  building(21,39,38,19);for(let i=0;i<5;i++)path([[26+i*6,44],[26+i*6,53]],pale);building(174,26,39,22);path([[178,42],[187,33],[194,41],[205,30]],p,2);break;}
  case 'vm-power-station':{

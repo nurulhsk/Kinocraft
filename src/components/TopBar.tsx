@@ -1,6 +1,7 @@
 import { memo } from 'react';
 import { ChevronLeft, Clapperboard, FolderOpen, LayoutTemplate, Library, PenTool, Share2 } from 'lucide-react';
 import type { StudioView } from '../types/studio';
+import { BUILD_STAMP } from '../buildStamp';
 
 interface TopBarProps {
   activeView: StudioView;
@@ -30,6 +31,14 @@ function TopBarImpl({ activeView, onSelectView, onOpenExport, onOpenVectorForge 
         >
           KinoCraft
         </button>
+        {/* Build stamp: changes on every deploy, so Alisha can tell
+            from outside whether the live code updated. */}
+        <span
+          title="If this stamp changed after refreshing, the new code is live"
+          className="hidden md:inline-block shrink-0 rounded-md border border-[#252A36] bg-[#191D26] px-2 py-1 text-[11px] font-medium tabular-nums text-[#9AA3B2] whitespace-nowrap"
+        >
+          {BUILD_STAMP}
+        </span>
 
         {/* Zone 2: 4 concise single-line nav links (desktop) */}
         <nav

@@ -890,6 +890,37 @@ const RULES: EventRule[] = [
   { preset: 'pro-bowl-cutter', subject: 'cutter', subjects: ['cutter','cutters'], pattern: /\bbowl\s+cutters?\s+(?:\w+ly\s+)?(chopped|chops|buzzed|buzzes|whirred|whirs|roared|roars|hummed|hums|started|starts)\b/i },
   { preset: 'pro-sausage-stuffer', subject: 'stuffer', subjects: ['stuffer','stuffers'], pattern: /\bsausage\s+stuffers?\s+(?:\w+ly\s+)?(hissed|hisses|squeaked|squeaks|hummed|hums|whirred|whirs|started|starts)\b/i },
   { preset: 'pro-blast-chiller', subject: 'chiller', subjects: ['chiller','chillers'], pattern: /\bblast\s+chillers?\s+(?:\w+ly\s+)?(roared|roars|hummed|hums|whirred|whirs|hissed|hisses|started|starts)\b/i },
+  // Process/bakery machines stayed silent or borrowed the
+  // stand mixer: a kneader folds stiff dough, an extruder
+  // forces melt through its die, a pelletizer chops strands,
+  // a crystallizer stirs crystals out, an evaporator boils
+  // under vacuum, a pasteurizer heats through plates, a
+  // spiral mixer turns its bowl and a proofer breathes warm
+  // damp air. Plain mixer names none; hand kneading/proofing
+  // is not a machine.
+  { preset: 'pro-kneader', subject: 'kneader', subjects: ['kneader','kneaders'], pattern: /\bkneaders?\s+(?:\w+ly\s+)?(thumped|thumps|slapped|slaps|rumbled|rumbles|hummed|hums|started|starts)\b/i },
+  { preset: 'pro-extruder', subject: 'extruder', subjects: ['extruder','extruders'], pattern: /\bextruders?\s+(?:\w+ly\s+)?(hissed|hisses|whirred|whirs|rumbled|rumbles|hummed|hums|started|starts)\b/i },
+  { preset: 'pro-pelletizer', subject: 'pelletizer', subjects: ['pelletizer','pelletizers','pelletiser','pelletisers'], pattern: /\bpelleti[sz]ers?\s+(?:\w+ly\s+)?(chopped|chops|rattled|rattles|whirred|whirs|hummed|hums|started|starts)\b/i },
+  { preset: 'pro-crystallizer', subject: 'crystallizer', subjects: ['crystallizer','crystallizers','crystalliser','crystallisers'], pattern: /\bcrystalli[sz]ers?\s+(?:\w+ly\s+)?(scraped|scrapes|rumbled|rumbles|hummed|hums|whirred|whirs|started|starts)\b/i },
+  { preset: 'pro-evaporator', subject: 'evaporator', subjects: ['evaporator','evaporators'], pattern: /\bevaporators?\s+(?:\w+ly\s+)?(hissed|hisses|bubbled|bubbles|rumbled|rumbles|hummed|hums|started|starts)\b/i },
+  { preset: 'pro-pasteurizer', subject: 'pasteurizer', subjects: ['pasteurizer','pasteurizers','pasteuriser','pasteurisers'], pattern: /\bpasteuri[sz]ers?\s+(?:\w+ly\s+)?(hummed|hums|hissed|hisses|whirred|whirs|clicked|clicks|started|starts)\b/i },
+  { preset: 'pro-spiral-mixer', subject: 'mixer', subjects: ['mixer','mixers'], pattern: /\bspiral\s+mixers?\s+(?:\w+ly\s+)?(thumped|thumps|rumbled|rumbles|whirred|whirs|hummed|hums|started|starts)\b/i },
+  { preset: 'pro-proofer', subject: 'proofer', subjects: ['proofer','proofers'], pattern: /\b(?:proofers?|proofing\s+cabinets?)\s+(?:\w+ly\s+)?(hummed|hums|hissed|hisses|whirred|whirs|started|starts)\b/i },
+  // Bakery/food-process machines stayed silent or borrowed
+  // the oven tick / hair dryer: deck, rack, rotary and combi
+  // ovens each bake their own way, a smokehouse draws smoke,
+  // a spiral freezer climbs through cold air, a vacuum
+  // packer sucks a pouch down and seals it, a belt dryer
+  // carries produce under warm air. Plain oven, freezer,
+  // packer or dryer names none of them.
+  { preset: 'pro-deck-oven', subject: 'oven', subjects: ['oven','ovens'], pattern: /\bdeck\s+ovens?\s+(?:\w+ly\s+)?(rumbled|rumbles|hummed|hums|roared|roars|whirred|whirs|started|starts)\b/i },
+  { preset: 'pro-rack-oven', subject: 'oven', subjects: ['oven','ovens'], pattern: /\brack\s+ovens?\s+(?:\w+ly\s+)?(rumbled|rumbles|hummed|hums|roared|roars|whirred|whirs|started|starts)\b/i },
+  { preset: 'pro-rotary-oven', subject: 'oven', subjects: ['oven','ovens'], pattern: /\brotary\s+ovens?\s+(?:\w+ly\s+)?(rumbled|rumbles|hummed|hums|roared|roars|whirred|whirs|started|starts)\b/i },
+  { preset: 'pro-combi-oven', subject: 'oven', subjects: ['oven','ovens'], pattern: /\bcombi(?:nation)?\s+ovens?\s+(?:\w+ly\s+)?(hissed|hisses|rumbled|rumbles|hummed|hums|whirred|whirs|started|starts)\b/i },
+  { preset: 'pro-smokehouse', subject: 'smokehouse', subjects: ['smokehouse','smokehouses'], pattern: /\bsmokehouses?\s+(?:\w+ly\s+)?(crackled|crackles|hummed|hums|hissed|hisses|started|starts)\b/i },
+  { preset: 'pro-spiral-freezer', subject: 'freezer', subjects: ['freezer','freezers'], pattern: /\bspiral\s+freezers?\s+(?:\w+ly\s+)?(roared|roars|hummed|hums|whirred|whirs|rumbled|rumbles|started|starts)\b/i },
+  { preset: 'pro-vacuum-packer', subject: 'packer', subjects: ['packer','packers'], pattern: /\bvacuum\s+packers?\s+(?:\w+ly\s+)?(hissed|hisses|sucked|sucks|hummed|hums|whirred|whirs|started|starts)\b/i },
+  { preset: 'pro-belt-dryer', subject: 'dryer', subjects: ['dryer','dryers'], pattern: /\bbelt\s+dryers?\s+(?:\w+ly\s+)?(rumbled|rumbles|hummed|hums|whirred|whirs|roared|roars|started|starts)\b/i },
   // Print-shop/office machines stayed silent or borrowed
   // the desktop printer: screen printer pulls a squeegee,
   // pad printer stamps, offset press rolls cylinders,
@@ -1117,7 +1148,20 @@ function figurativeSubject(rule: EventRule, text: string): boolean {
   if (rule.preset === 'pro-bowl-cutter' && /\bcutters?\b/i.test(text) && !/\bbowl\s+cutters?\b/i.test(text)) return true;
   if (rule.preset === 'pro-sausage-stuffer' && /\bstuffers?\b/i.test(text) && !/\bsausage\s+stuffers?\b/i.test(text)) return true;
   if (rule.preset === 'pro-blast-chiller' && /\bchillers?\b/i.test(text) && !/\bblast\s+chillers?\b/i.test(text)) return true;
-  if (rule.preset === 'pro-hair-dryer' && /\b(?:freeze[\s-]|spray\s+|fluid[\s-]bed\s+|drum\s+|rotary\s+)dryers?\b/i.test(text) && !/\bhair\s+dryers?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-spiral-mixer' && /\bmixers?\b/i.test(text) && !/\bspiral\s+mixers?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-stand-mixer' && /\bspiral\s+mixers?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-proofer' && /\bcabinets?\b/i.test(text) && !/\bproofing\s+cabinets?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-stand-mixer' && /\bby\s+hand\b/i.test(text)) return true;
+  if (rule.preset === 'pro-deck-oven' && /\bovens?\b/i.test(text) && !/\bdeck\s+ovens?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-rack-oven' && /\bovens?\b/i.test(text) && !/\brack\s+ovens?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-rotary-oven' && /\bovens?\b/i.test(text) && !/\brotary\s+ovens?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-combi-oven' && /\bovens?\b/i.test(text) && !/\bcombi(?:nation)?\s+ovens?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-oven-tick' && /\b(?:deck|rack|rotary|combi(?:nation)?)\s+ovens?\b/i.test(text) && !/\b(?:kitchen\s+)?ovens?\s+(?:\w+ly\s+)?(?:ticked|ticks|clicked|clicks|clinked|clinks)\b/i.test(text.replace(/\b(?:deck|rack|rotary|combi(?:nation)?)\s+ovens?/gi, ''))) return true;
+  if (rule.preset === 'pro-spiral-freezer' && /\bfreezers?\b/i.test(text) && !/\bspiral\s+freezers?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-vacuum-packer' && /\bpackers?\b/i.test(text) && !/\bvacuum\s+packers?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-vacuum' && /\bvacuum\s+packers?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-belt-dryer' && /\bdryers?\b/i.test(text) && !/\bbelt\s+dryers?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-hair-dryer' && /\b(?:freeze[\s-]|spray\s+|fluid[\s-]bed\s+|drum\s+|rotary\s+|belt\s+)dryers?\b/i.test(text) && !/\bhair\s+dryers?\b/i.test(text)) return true;
   if (rule.preset === 'pro-conveyor' && /\broller\s+conveyors?\b/i.test(text)) return true;
   if (rule.preset === 'pro-screen-printer' && /\bprinters?\b/i.test(text) && !/\bscreen\s+printers?\b/i.test(text)) return true;
   if (rule.preset === 'pro-pad-printer' && /\bprinters?\b/i.test(text) && !/\bpad\s+printers?\b/i.test(text)) return true;
@@ -2049,6 +2093,22 @@ const TRANSITIVE: Record<string, { verbs: string[]; objects?: string[] }> = {
   'pro-bowl-cutter': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['cutter','cutters'] },
   'pro-sausage-stuffer': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['stuffer','stuffers'] },
   'pro-blast-chiller': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['chiller','chillers'] },
+  'pro-kneader': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['kneader','kneaders'] },
+  'pro-extruder': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['extruder','extruders'] },
+  'pro-pelletizer': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['pelletizer','pelletizers','pelletiser','pelletisers'] },
+  'pro-crystallizer': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['crystallizer','crystallizers','crystalliser','crystallisers'] },
+  'pro-evaporator': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['evaporator','evaporators'] },
+  'pro-pasteurizer': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['pasteurizer','pasteurizers','pasteuriser','pasteurisers'] },
+  'pro-spiral-mixer': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['mixer','mixers'] },
+  'pro-proofer': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['proofer','proofers','cabinet','cabinets'] },
+  'pro-deck-oven': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['oven','ovens'] },
+  'pro-rack-oven': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['oven','ovens'] },
+  'pro-rotary-oven': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['oven','ovens'] },
+  'pro-combi-oven': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['oven','ovens'] },
+  'pro-smokehouse': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['smokehouse','smokehouses'] },
+  'pro-spiral-freezer': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['freezer','freezers'] },
+  'pro-vacuum-packer': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['packer','packers'] },
+  'pro-belt-dryer': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['dryer','dryers'] },
   // She ran the screen/pad/3D printer, offset press,
   // photocopier, fax machine, plotter or shredder: the
   // machine is the object; copying/shredding by hand is not.
@@ -2434,7 +2494,16 @@ function mentionScore(rule: EventRule, plural: boolean, tokens: string[], before
       if (rule.preset === 'pro-bowl-cutter' && list[i - 1] !== 'bowl') continue;
       if (rule.preset === 'pro-sausage-stuffer' && list[i - 1] !== 'sausage') continue;
       if (rule.preset === 'pro-blast-chiller' && list[i - 1] !== 'blast') continue;
-      if (rule.preset === 'pro-hair-dryer' && ['freeze','spray','bed','drum','rotary'].includes(list[i - 1] ?? '')) continue;
+      if (rule.preset === 'pro-deck-oven' && list[i - 1] !== 'deck') continue;
+      if (rule.preset === 'pro-rack-oven' && list[i - 1] !== 'rack') continue;
+      if (rule.preset === 'pro-rotary-oven' && list[i - 1] !== 'rotary') continue;
+      if (rule.preset === 'pro-combi-oven' && !['combi','combination'].includes(list[i - 1] ?? '')) continue;
+      if (rule.preset === 'pro-oven-tick' && ['tunnel','deck','rack','rotary','combi','combination'].includes(list[i - 1] ?? '')) continue;
+      if (rule.preset === 'pro-spiral-freezer' && list[i - 1] !== 'spiral') continue;
+      if (rule.preset === 'pro-vacuum-packer' && list[i - 1] !== 'vacuum') continue;
+      if (rule.preset === 'pro-belt-dryer' && list[i - 1] !== 'belt') continue;
+      if (rule.preset === 'pro-spiral-mixer' && list[i - 1] !== 'spiral') continue;
+      if (rule.preset === 'pro-hair-dryer' && ['freeze','spray','bed','drum','rotary','belt'].includes(list[i - 1] ?? '')) continue;
       if (rule.preset === 'pro-conveyor' && list[i - 1] === 'roller') continue;
       if (rule.preset === 'pro-screen-printer' && list[i - 1] !== 'screen') continue;
       if (rule.preset === 'pro-pad-printer' && list[i - 1] !== 'pad') continue;

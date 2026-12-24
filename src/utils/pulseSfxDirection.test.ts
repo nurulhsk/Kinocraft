@@ -4301,3 +4301,124 @@ test('own-made drum/rotary dryers, tunnel oven, dough divider/sheeter, bowl cutt
   const out = directPulseAudio([scene('The blast chiller roared', [{ ...el('Blast chiller'), animation: 'fade' } as CanvasElement])]);
   assert.equal(out[0].elements[0].soundFx?.preset, 'pro-blast-chiller');
 });
+
+test('own-made kneader, extruder, pelletizer, crystallizer, evaporator, pasteurizer, spiral mixer, proofer are heard, plain heads stay silent', () => {
+  const audible: [string, string, string][] = [
+    ['The kneader thumped', 'pro-kneader', 'thumped'],
+    ['She ran the kneader', 'pro-kneader', 'ran'],
+    ['In the bakery thumped the kneader', 'pro-kneader', 'thumped'],
+    ['The extruder hissed', 'pro-extruder', 'hissed'],
+    ['She ran the extruder', 'pro-extruder', 'ran'],
+    ['In the plant hissed the extruder', 'pro-extruder', 'hissed'],
+    ['The pelletizer chopped', 'pro-pelletizer', 'chopped'],
+    ['She ran the pelletizer', 'pro-pelletizer', 'ran'],
+    ['In the plant chopped the pelletizer', 'pro-pelletizer', 'chopped'],
+    ['The crystallizer scraped', 'pro-crystallizer', 'scraped'],
+    ['She ran the crystallizer', 'pro-crystallizer', 'ran'],
+    ['In the plant scraped the crystallizer', 'pro-crystallizer', 'scraped'],
+    ['The evaporator bubbled', 'pro-evaporator', 'bubbled'],
+    ['She ran the evaporator', 'pro-evaporator', 'ran'],
+    ['In the plant bubbled the evaporator', 'pro-evaporator', 'bubbled'],
+    ['The pasteurizer hummed', 'pro-pasteurizer', 'hummed'],
+    ['She ran the pasteurizer', 'pro-pasteurizer', 'ran'],
+    ['In the dairy hummed the pasteurizer', 'pro-pasteurizer', 'hummed'],
+    ['The spiral mixer thumped', 'pro-spiral-mixer', 'thumped'],
+    ['She ran the spiral mixer', 'pro-spiral-mixer', 'ran'],
+    ['In the bakery thumped the spiral mixer', 'pro-spiral-mixer', 'thumped'],
+    ['The proofer hummed', 'pro-proofer', 'hummed'],
+    ['She ran the proofer', 'pro-proofer', 'ran'],
+    ['In the bakery hummed the proofer', 'pro-proofer', 'hummed'],
+    ['The proofing cabinet hissed', 'pro-proofer', 'hissed'],
+  ];
+  for (const [line, preset, cue] of audible) {
+    const event = detectSfxEvents(line).find(e => e.preset === preset);
+    assert.ok(event, `${line} -> ${preset}, got ${JSON.stringify(detectSfxEvents(line))}`);
+    assert.equal(event.cueWord, cue, line);
+  }
+  assert.deepEqual(detectSfxEvents('She ran the spiral mixer').map(e => e.preset), ['pro-spiral-mixer']);
+  for (const line of [
+    'The kneader did not thump',
+    'Imagine the extruder hissing',
+    'The pelletizer will chop tomorrow',
+    'The evaporator almost bubbled',
+    'She turned off the pasteurizer',
+    'She ran the mixer',
+    'She ran the cabinet',
+    'She kneaded the dough by hand',
+    'She proofed the dough overnight',
+  ]) assert.deepEqual(detectSfxEvents(line), [], line);
+  assert.equal(detectSfxEvents('It thumped again', 'The kneader waited')[0]?.preset, 'pro-kneader');
+  assert.equal(detectSfxEvents('It hissed again', 'The extruder waited')[0]?.preset, 'pro-extruder');
+  assert.equal(detectSfxEvents('It chopped again', 'The pelletizer waited')[0]?.preset, 'pro-pelletizer');
+  assert.equal(detectSfxEvents('It scraped again', 'The crystallizer waited')[0]?.preset, 'pro-crystallizer');
+  assert.equal(detectSfxEvents('It bubbled again', 'The evaporator waited')[0]?.preset, 'pro-evaporator');
+  assert.equal(detectSfxEvents('It hummed again', 'The pasteurizer waited')[0]?.preset, 'pro-pasteurizer');
+  assert.equal(detectSfxEvents('It thumped again', 'The spiral mixer waited')[0]?.preset, 'pro-spiral-mixer');
+  assert.equal(detectSfxEvents('It hummed again', 'The proofer waited')[0]?.preset, 'pro-proofer');
+  assert.deepEqual(detectSfxEvents('It thumped again', 'The mixer waited'), []);
+  const out = directPulseAudio([scene('The extruder hissed', [{ ...el('Extruder'), animation: 'fade' } as CanvasElement])]);
+  assert.equal(out[0].elements[0].soundFx?.preset, 'pro-extruder');
+});
+
+test('own-made deck/rack/rotary/combi ovens, smokehouse, spiral freezer, vacuum packer, belt dryer are heard, plain heads stay silent', () => {
+  const audible: [string, string, string][] = [
+    ['The deck oven rumbled', 'pro-deck-oven', 'rumbled'],
+    ['She ran the deck oven', 'pro-deck-oven', 'ran'],
+    ['In the bakery rumbled the deck oven', 'pro-deck-oven', 'rumbled'],
+    ['The rack oven hummed', 'pro-rack-oven', 'hummed'],
+    ['She ran the rack oven', 'pro-rack-oven', 'ran'],
+    ['In the bakery hummed the rack oven', 'pro-rack-oven', 'hummed'],
+    ['The rotary oven whirred', 'pro-rotary-oven', 'whirred'],
+    ['She ran the rotary oven', 'pro-rotary-oven', 'ran'],
+    ['In the bakery whirred the rotary oven', 'pro-rotary-oven', 'whirred'],
+    ['The combi oven hissed', 'pro-combi-oven', 'hissed'],
+    ['She ran the combi oven', 'pro-combi-oven', 'ran'],
+    ['In the kitchen hissed the combi oven', 'pro-combi-oven', 'hissed'],
+    ['The smokehouse crackled', 'pro-smokehouse', 'crackled'],
+    ['She ran the smokehouse', 'pro-smokehouse', 'ran'],
+    ['By the shore crackled the smokehouse', 'pro-smokehouse', 'crackled'],
+    ['The spiral freezer roared', 'pro-spiral-freezer', 'roared'],
+    ['She ran the spiral freezer', 'pro-spiral-freezer', 'ran'],
+    ['In the plant roared the spiral freezer', 'pro-spiral-freezer', 'roared'],
+    ['The vacuum packer hissed', 'pro-vacuum-packer', 'hissed'],
+    ['She ran the vacuum packer', 'pro-vacuum-packer', 'ran'],
+    ['In the plant hissed the vacuum packer', 'pro-vacuum-packer', 'hissed'],
+    ['The belt dryer rumbled', 'pro-belt-dryer', 'rumbled'],
+    ['She ran the belt dryer', 'pro-belt-dryer', 'ran'],
+    ['In the plant rumbled the belt dryer', 'pro-belt-dryer', 'rumbled'],
+  ];
+  for (const [line, preset, cue] of audible) {
+    const event = detectSfxEvents(line).find(e => e.preset === preset);
+    assert.ok(event, `${line} -> ${preset}, got ${JSON.stringify(detectSfxEvents(line))}`);
+    assert.equal(event.cueWord, cue, line);
+  }
+  assert.deepEqual(detectSfxEvents('She ran the deck oven').map(e => e.preset), ['pro-deck-oven']);
+  assert.deepEqual(detectSfxEvents('She ran the vacuum packer').map(e => e.preset), ['pro-vacuum-packer']);
+  for (const line of [
+    'The deck oven did not rumble',
+    'Imagine the rack oven humming',
+    'The rotary oven will whirr tomorrow',
+    'The combi oven almost hissed',
+    'She turned off the spiral freezer',
+    'She ran the oven',
+    'She ran the freezer',
+    'She ran the packer',
+    'She ran the dryer',
+    'She packed the fish by hand',
+  ]) assert.deepEqual(detectSfxEvents(line), [], line);
+  // Plain heads keep their own sounds, not the new machines.
+  assert.equal(detectSfxEvents('The oven ticked')[0]?.preset, 'pro-oven-tick');
+  assert.equal(detectSfxEvents('The hair dryer roared')[0]?.preset, 'pro-hair-dryer');
+  assert.equal(detectSfxEvents('It rumbled again', 'The deck oven waited')[0]?.preset, 'pro-deck-oven');
+  assert.equal(detectSfxEvents('It hummed again', 'The rack oven waited')[0]?.preset, 'pro-rack-oven');
+  assert.equal(detectSfxEvents('It whirred again', 'The rotary oven waited')[0]?.preset, 'pro-rotary-oven');
+  assert.equal(detectSfxEvents('It hissed again', 'The combi oven waited')[0]?.preset, 'pro-combi-oven');
+  assert.equal(detectSfxEvents('It crackled again', 'The smokehouse waited')[0]?.preset, 'pro-smokehouse');
+  assert.equal(detectSfxEvents('It roared again', 'The spiral freezer waited')[0]?.preset, 'pro-spiral-freezer');
+  assert.equal(detectSfxEvents('It hissed again', 'The vacuum packer waited')[0]?.preset, 'pro-vacuum-packer');
+  assert.equal(detectSfxEvents('It rumbled again', 'The belt dryer waited')[0]?.preset, 'pro-belt-dryer');
+  assert.deepEqual(detectSfxEvents('It rumbled again', 'The oven waited'), []);
+  assert.deepEqual(detectSfxEvents('It roared again', 'The freezer waited'), []);
+  const out = directPulseAudio([scene('The vacuum packer hissed', [{ ...el('Vacuum packer'), animation: 'fade' } as CanvasElement])]);
+  assert.equal(out[0].elements[0].soundFx?.preset, 'pro-vacuum-packer');
+});

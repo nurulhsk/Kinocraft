@@ -189,6 +189,8 @@ const SUBJECTS: readonly { subject: string; rx: RegExp }[] = [
   { subject: 'panda', rx: /\b(panda|pandas)\b|পান্ডা|पांडा/iu },
   { subject: 'bear', rx: /\b(bear|bears)\b|ভালুক|भालू|bhalu/iu },
   { subject: 'rabbit', rx: /\b(rabbit|rabbits|bunny)\b|খরগোশ|खरगोश|khargosh/iu },
+  // Round 7: warthog before pig (বুনো শূকর contains শূকর).
+  { subject: 'warthog', rx: /\b(warthog|warthogs|wild boar)\b|বুনো শূকর|জংলি শূকর|जंगली सूअर/iu },
   { subject: 'pig', rx: /\b(pig|pigs|piglet)\b|শূকর|सूअर|suar/iu },
   { subject: 'sheep', rx: /\b(sheep|lamb)\b|ভেড়া|भेड़|bhed/iu },
   { subject: 'zebra', rx: /\b(zebra|zebras)\b|জেব্রা|ज़ेब्रा/iu },
@@ -240,6 +242,16 @@ const SUBJECTS: readonly { subject: string; rx: RegExp }[] = [
   { subject: 'meerkat', rx: /\b(meerkat|meerkats)\b|মিরক্যাট|मीरकैट/iu },
   { subject: 'cement mixer', rx: /\b(cement mixer|concrete mixer)\b|সিমেন্ট মিক্সার|सीमेंट मिक्सर/iu },
   { subject: 'excavator', rx: /\b(excavator|excavators|digger)\b|এক্সকাভেটর|खुदाई मशीन/iu },
+  // Round 7 brain subjects. Porcupine BN/HI use the transliterated
+  // name: সজারু/साही already name the hedgehog in this table, and
+  // stealing them would break hedgehog captions.
+  { subject: 'garbage truck', rx: /\b(garbage truck|rubbish truck|trash truck)\b|আবর্জনার ট্রাক|ময়লার গাড়ি|कचरा ट्रक/iu },
+  { subject: 'sewing machine', rx: /\b(sewing machine)\b|সেলাই মেশিন|सिलाई मशीन/iu },
+  { subject: 'typewriter', rx: /\b(typewriter|typewriters)\b|টাইপরাইটার|टाइपराइटर/iu },
+  { subject: 'porcupine', rx: /\b(porcupine|porcupines)\b|পর্কুপাইন|काँटेदार साही|पॉर्क्यूपाइन/iu },
+  { subject: 'chameleon', rx: /\b(chameleon|chameleons)\b|গিরগিটি|गिरगिट/iu },
+  { subject: 'pumpkin', rx: /\b(pumpkin|pumpkins)\b|কুমড়ো|कद्दू/iu },
+  { subject: 'corn', rx: /\b(corn|corn cob|maize)\b|ভুট্টা|मक्का/iu },
   { subject: 'ice cream', rx: /\b(ice ?cream)\b|আইসক্রিম|आइसक्रीम/iu },
   { subject: 'cupcake', rx: /\b(cupcake|cupcakes|muffin)\b|কাপকেক/iu },
   { subject: 'watermelon', rx: /\b(watermelon|watermelons)\b|তরমুজ|तरबूज|tarbooz/iu },
@@ -438,7 +450,7 @@ export function directPulseVectorGraphic(request: PulseVectorForgeRequest): Puls
     beforeSubject.toLowerCase().trimEnd().endsWith(word));
   const accent = request.accentColor && hex.test(request.accentColor) ? request.accentColor.toLowerCase()
     : captionColorWord ? COLOR_WORDS[captionColorWord] : undefined;
-  const prompt = `A polished detailed ${accent ? accent + ' ' : ''}${match.subject}${captionDirection(caption, match.subject)}`;
+  const prompt = `A polished detailed ${accent ? accent + ' ' : ''}${match.subject}${captionDirection(caption, match.subject, detectSceneSubjects(caption))}`;
   let planned: VectorDrawingDirection;
   try {
     planned = planVectorPrompt(prompt);
@@ -564,10 +576,24 @@ interface DetectedSubject { subject: string; index: number; count: number; accen
  * body keeping its own colour. Brain subjects only — 105 prompts
  * keep their exact grammar. */
 const BRAIN_SUBJECT_SET = new Set(VECTOR_FORGE_BRAIN_SUBJECTS);
-function captionDirection(caption: string, subject: string): string {
+function captionDirection(caption: string, subject: string, all: { subject: string; index: number }[] = []): string {
   if (!BRAIN_SUBJECT_SET.has(subject)) return '';
+  // Round 7: a pose/accessory belongs to the subject it stands
+  // nearest to. "The gorilla wore a red scarf and the toucan sat"
+  // must not dress the toucan in the gorilla's scarf.
+  const mine = all.filter(d => d.subject === subject).map(d => d.index);
+  const others = all.filter(d => d.subject !== subject).map(d => d.index);
+  const owns = (at: number) => {
+    if (!mine.length || !others.length) return true;
+    const dMine = Math.min(...mine.map(i => Math.abs(i - at)));
+    const dOther = Math.min(...others.map(i => Math.abs(i - at)));
+    return dMine <= dOther;
+  };
   const poses: [RegExp, string][] = [
     [/\bchest[- ]beating\b|বুক চাপড়|छाती पीट/iu, ' chest-beating'],
+    [/\b(digging|digs)\b|খুঁড়ছে|খুঁড়তে|खोदता|खोद रही/iu, ' digging'],
+    [/\b(climbing|climbs)\b|ডালে উঠছে|উঠছে|चढ़ता|चढ़ रही/iu, ' climbing'],
+    [/\b(yawning|yawns)\b|হাই তুলছে|जम्हाई/iu, ' yawning'],
     [/\b(sleeping|asleep|napping)\b|ঘুমন্ত|ঘুমিয়ে|ঘুমাচ্ছে|सोता|सोया|सो रही/iu, ' sleeping'],
     [/\b(swimming|swim)\b|সাঁতার|तैरता|तैर रही/iu, ' swimming'],
     [/\b(flying|soaring)\b|উড়ন্ত|উড়ছে|उड़ता|उड़ रही/iu, ' flying'],
@@ -576,7 +602,9 @@ function captionDirection(caption: string, subject: string): string {
     [/\b(sitting|seated)\b|বসে আছে|বসা|बैठा|बैठी/iu, ' sitting'],
     [/\b(alert|tail raised)\b|সতর্ক/iu, ' alert'],
   ];
-  const pose = poses.find(([rx]) => rx.test(caption))?.[1] ?? '';
+  const poseHit = poses.map(([rx, name]) => ({ name, at: rx.exec(caption)?.index ?? -1 }))
+    .find(hit => hit.at >= 0 && owns(hit.at));
+  const pose = poseHit?.name ?? '';
   const accessories: [RegExp, string][] = [
     [/\bsunglasses\b|রোদচশমা/iu, 'sunglasses'],
     [/\bglasses\b|চশমা|चश्मा/iu, 'glasses'],
@@ -588,7 +616,7 @@ function captionDirection(caption: string, subject: string): string {
   ];
   for (const [rx, name] of accessories) {
     const m = rx.exec(caption);
-    if (!m) continue;
+    if (!m || !owns(m.index)) continue;
     const before = caption.slice(Math.max(0, m.index - 28), m.index);
     const colorWord = Object.keys(COLOR_WORDS).find(word =>
       new RegExp(`(^|\\s)${word}(\\s+\\S+){0,2}\\s*$`, 'iu').test(before.trimEnd() + ' ') ||
@@ -598,7 +626,7 @@ function captionDirection(caption: string, subject: string): string {
   return pose;
 }
 const ROAD_WORDS = /^(road|roads|রাস্তা|रास्ता|सड़क)/iu;
-const CONCRETE_VEHICLES = new Set(['bus', 'truck', 'fire truck', 'tractor', 'helicopter', 'scooter', 'ambulance', 'train', 'rickshaw', 'bicycle', 'bullock cart', 'police car', 'ice cream van', 'cement mixer', 'excavator', 'hot dog cart']);
+const CONCRETE_VEHICLES = new Set(['bus', 'truck', 'fire truck', 'tractor', 'helicopter', 'scooter', 'ambulance', 'train', 'rickshaw', 'bicycle', 'bullock cart', 'police car', 'ice cream van', 'cement mixer', 'excavator', 'hot dog cart', 'garbage truck']);
 function detectSceneSubjects(caption: string): DetectedSubject[] {
   const found: (DetectedSubject & { span: [number, number]; roadOnly?: boolean })[] = [];
   for (const entry of SUBJECTS) {
@@ -824,7 +852,7 @@ export function directPulseVectorScene(request: PulseVectorForgeRequest): PulseV
   const plan = composeVectorScenePlan({
     subjects: effectiveEntries.map(entry => ({
       subject: entry.subject,
-      prompt: `A polished detailed ${'accent' in entry && entry.accent ? entry.accent + ' ' : ''}${entry.subject}${captionDirection(caption, entry.subject)}`,
+      prompt: `A polished detailed ${'accent' in entry && entry.accent ? entry.accent + ' ' : ''}${entry.subject}${captionDirection(caption, entry.subject, detected)}`,
     })),
     background: background.kind,
     variant,

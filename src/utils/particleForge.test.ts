@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {particleFrame,particleEdgeFade,sparkLifeAlpha,particleStreakOffset,smokeDissipation,emberBurn,drawParticles,normalizeParticles,PARTICLE_PRESETS,type ParticleSettings,type ParticleKind} from './particleForge';
+import test from 'node:test';import assert from 'node:assert/strict';import {particleFrame,particleEdgeFade,sparkLifeAlpha,particleStreakOffset,smokeDissipation,emberBurn,bubbleWobble,drawParticles,normalizeParticles,PARTICLE_PRESETS,type ParticleSettings,type ParticleKind} from './particleForge';
 const s:ParticleSettings={kind:'dust',count:80,speed:1,size:3,seed:1,color:'#ffffff'};
 test('all presets generate finite deterministic frames',()=>{for(const kind of PARTICLE_PRESETS){const a=particleFrame({...s,kind},.7);assert.equal(a.length,80);assert.deepEqual(a,particleFrame({...s,kind},.7));assert.ok(a.every(p=>Object.values(p).every(Number.isFinite)));}});
 test('time and seed alter frames',()=>{assert.notDeepEqual(particleFrame(s,0),particleFrame(s,1));assert.notDeepEqual(particleFrame(s,0),particleFrame({...s,seed:2},0));});
@@ -87,15 +87,36 @@ test('smoke dissipates and embers burn out as they rise',()=>{
  const embers=particleFrame({...s,kind:'embers',seed:7},.5);
  bubbles.forEach((b,i)=>{
   const q=1-b.y;
-  assert.equal(smoke[i].x,b.x);assert.equal(smoke[i].y,b.y);
-  assert.ok(Math.abs(smoke[i].r/b.r-(3+q*6))<1e-9,'smoke expansion unchanged');
-  if(b.alpha>1e-9)assert.ok(Math.abs(smoke[i].alpha/b.alpha-.14*smokeDissipation(q))<1e-9,'smoke alpha dissipates');
-  assert.equal(embers[i].x,b.x);assert.equal(embers[i].y,b.y);
+  assert.equal(smoke[i].y,b.y);
+  assert.ok(Math.abs(b.x-smoke[i].x)<=.018*q+1e-9||Math.abs(Math.abs(b.x-smoke[i].x)-1)<=.018*q+1e-9,'bubble wobble bounded by age');
+  const baseR=b.r/bubbleWobble(q,.5,i).radiusScale;
+  assert.ok(Math.abs(smoke[i].r/baseR-(3+q*6))<1e-9,'smoke expansion unchanged');
+  if(b.alpha>1e-9)assert.ok(Math.abs(smoke[i].alpha/b.alpha-.14*smokeDissipation(q)*particleEdgeFade(smoke[i].x,.045)/particleEdgeFade(b.x,.045))<1e-9,'smoke alpha dissipates');
+  assert.equal(embers[i].x,smoke[i].x);assert.equal(embers[i].y,b.y);
   const burn=emberBurn(q,.5,i);
-  assert.ok(Math.abs(embers[i].r/b.r-burn.radiusScale)<1e-9,'ember shrinks');
-  if(b.alpha>1e-9)assert.ok(Math.abs(embers[i].alpha/b.alpha-burn.alphaScale)<1e-9,'ember dims and flickers');
+  assert.ok(Math.abs(embers[i].r/baseR-burn.radiusScale)<1e-9,'ember shrinks');
+  if(b.alpha>1e-9)assert.ok(Math.abs(embers[i].alpha/b.alpha-burn.alphaScale*particleEdgeFade(embers[i].x,.045)/particleEdgeFade(b.x,.045))<1e-9,'ember dims and flickers');
  });
  // Flicker never steps hard at 60fps.
  let before=particleFrame({...s,kind:'embers',seed:7},0);
  for(let f=1;f<=600;f++){const cur=particleFrame({...s,kind:'embers',seed:7},f/60);cur.forEach((p,i)=>assert.ok(Math.abs(p.alpha-before[i].alpha)<.1,'ember alpha step'));before=cur;}
+});
+
+test('pollen rides a breeze sideways, bubbles wobble as they rise',()=>{
+ // Pollen shared snow's straight fall; bubbles rose rigid.
+ const pollen=particleFrame({...s,kind:'pollen',seed:7},.5);
+ const snow=particleFrame({...s,kind:'snow',seed:7},.5);
+ pollen.forEach((p,i)=>{
+  assert.ok(p.dx>=.025&&p.dx<=.08,'breeze carries pollen sideways');
+  assert.ok(Math.abs(p.dy)<=.008,'pollen drift near level, not snowfall');
+  assert.ok(snow[i].dy>=.035&&snow[i].dy<=.125,'snow still falls');
+ });
+ assert.notDeepEqual(pollen.map(p=>[p.x,p.y]),snow.map(p=>[p.x,p.y]),'pollen no longer moves like snow');
+ // Bubble wobble: zero offset at spawn, bounded by age, radius pulses.
+ assert.equal(bubbleWobble(0,1,3).xOffset,0);
+ for(let i=0;i<50;i++){const w=bubbleWobble(1,i/10,i);assert.ok(Math.abs(w.xOffset)<=.018);assert.ok(w.radiusScale>=.93&&w.radiusScale<=1.07);}
+ assert.ok(bubbleWobble(.5,0,0).radiusScale!==bubbleWobble(.5,.4,0).radiusScale,'radius pulses');
+ // Smooth at 60fps: no x or radius steps.
+ let prev=particleFrame({...s,kind:'bubbles',seed:7},0);
+ for(let f=1;f<=600;f++){const cur=particleFrame({...s,kind:'bubbles',seed:7},f/60);cur.forEach((p,i)=>{const jump=Math.abs(p.x-prev[i].x);if(jump<.2)assert.ok(jump<.01,'bubble x step');assert.ok(Math.abs(p.r-prev[i].r)<.05,'bubble radius step');});prev=cur;}
 });

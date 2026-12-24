@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { VECTOR_GRAPHICS, drawVectorMotion, vectorFlowAlpha, vectorMechanismTime, vectorStatusGlow, conveyorRollerAngle, soilRainDrop, SOIL_RAIN_SPEED, SOIL_RAIN_STREAK, SOIL_CLOUD_LEFT, SOIL_CLOUD_RIGHT, soilSurfaceY, soilTreeBase, SOIL_TREE_COUNT, portTruckWheelAngle, PORT_TRUCK_SPEED, PORT_TRUCK_WHEEL_RADIUS, portTruckX, PORT_TRUCK_WIDTH, PORT_TRUCK_TRAVEL, PORT_QUAY_TOP, PORT_TRUCK_Y, containerPortCranePose, PORT_CRANE_LEG_X, PORT_CRANE_LEG_WIDTH, assemblyBoxX, ASSEMBLY_BOX_WIDTH, ASSEMBLY_BOX_TRAVEL, ASSEMBLY_BOX_SPACING, ASSEMBLY_STATION_CENTRE, ASSEMBLY_CYCLE_SECONDS, ASSEMBLY_BOX_Y, ASSEMBLY_BOX_HEIGHT, ASSEMBLY_ROLLER_RADIUS, ASSEMBLY_ROLLER_CENTRE_Y, assemblyBoxDisplacement, assemblyRollerAngle, assemblyRobotPose, ASSEMBLY_GRIPPER_CLOSED, ASSEMBLY_GRIPPER_OPEN, ASSEMBLY_LID_HALF_WIDTH, bloodCapillaryDot, BLOOD_CAPILLARY_TOP, BLOOD_CAPILLARY_BOTTOM, BLOOD_CAPILLARY_SPEED, BLOOD_CAPILLARY_COUNT, POWER_TURBINE_HOUSING, POWER_TURBINE_CASING_PAD, POWER_TURBINE_ROTORS } from './vectorMotion';
+import { VECTOR_GRAPHICS, drawVectorMotion, vectorFlowAlpha, vectorMechanismTime, vectorStatusGlow, conveyorRollerAngle, soilRainDrop, SOIL_RAIN_SPEED, SOIL_RAIN_STREAK, SOIL_CLOUD_LEFT, SOIL_CLOUD_RIGHT, soilSurfaceY, soilTreeBase, SOIL_TREE_COUNT, portTruckWheelAngle, PORT_TRUCK_SPEED, PORT_TRUCK_WHEEL_RADIUS, portTruckX, PORT_TRUCK_WIDTH, PORT_TRUCK_TRAVEL, PORT_QUAY_TOP, PORT_TRUCK_Y, containerPortCranePose, PORT_CRANE_LEG_X, PORT_CRANE_LEG_WIDTH, assemblyBoxX, ASSEMBLY_BOX_WIDTH, ASSEMBLY_BOX_TRAVEL, ASSEMBLY_BOX_SPACING, ASSEMBLY_STATION_CENTRE, ASSEMBLY_CYCLE_SECONDS, ASSEMBLY_BOX_Y, ASSEMBLY_BOX_HEIGHT, ASSEMBLY_ROLLER_RADIUS, ASSEMBLY_ROLLER_CENTRE_Y, assemblyBoxDisplacement, assemblyRollerAngle, assemblyRobotPose, ASSEMBLY_GRIPPER_CLOSED, ASSEMBLY_GRIPPER_OPEN, ASSEMBLY_LID_HALF_WIDTH, bloodCapillaryDot, BLOOD_CAPILLARY_TOP, BLOOD_CAPILLARY_BOTTOM, BLOOD_CAPILLARY_SPEED, BLOOD_CAPILLARY_COUNT, POWER_TURBINE_HOUSING, POWER_TURBINE_CASING_PAD, POWER_TURBINE_ROTORS, waterAeratorAngle, waterAeratorBubble, WATER_AERATOR_RATE, WATER_BUBBLE_COUNT, WATER_BUBBLE_BOTTOM, WATER_BUBBLE_RISE } from './vectorMotion';
 
 test('vector flow elements are invisible at the wrap, full through the middle', () => {
   assert.equal(vectorFlowAlpha(0), 0);
@@ -673,4 +673,53 @@ test('assembly boxes rest on their rollers instead of hovering', () => {
   assert.ok(!arcs.some(a => a[1] === 130 && a[2] === 5), 'old hovering roller row gone');
   const boxes = rects.filter(r => r[1] === ASSEMBLY_BOX_Y && r[2] === ASSEMBLY_BOX_WIDTH && r[3] === ASSEMBLY_BOX_HEIGHT);
   assert.equal(boxes.length, 5, 'five boxes at derived top');
+});
+
+test('water-treatment aerator and bubbles honour intensity', () => {
+  // Rotor: half intensity is the half-speed aerator, zero stops it,
+  // intensity 1 keeps the shipped 3 rad per mechanism second.
+  assert.equal(waterAeratorAngle(2, 1), 2 * WATER_AERATOR_RATE);
+  assert.equal(waterAeratorAngle(2, 0.5), waterAeratorAngle(2, 1) / 2);
+  assert.equal(waterAeratorAngle(2, 0), 0);
+  assert.equal(waterAeratorAngle(2), waterAeratorAngle(2, 1));
+  // Bubbles rise on the same intensity clock: in one flow second a
+  // bubble climbs half as far at half intensity, and at zero the
+  // column freezes distributed instead of rising from a stopped rotor.
+  const climb = (k: number) => {
+    const a = waterAeratorBubble(0, 0.1, k), b = waterAeratorBubble(0, 0.6, k);
+    return a.y - b.y;
+  };
+  assert.ok(Math.abs(climb(1) - 0.5 * 0.7 * WATER_BUBBLE_RISE) < 1e-9, `full climb ${climb(1)}`);
+  assert.ok(Math.abs(climb(0.5) - climb(1) / 2) < 1e-9, `half climb ${climb(0.5)}`);
+  assert.equal(climb(0), 0);
+  for (let i = 0; i < WATER_BUBBLE_COUNT; i++) {
+    const frozen = waterAeratorBubble(i, 5, 0);
+    assert.equal(frozen.q, i / WATER_BUBBLE_COUNT, 'zero intensity freezes distributed');
+    // Columns stay inside the aeration tank water (x 92..148) and the
+    // bubble stays under the surface (83) even at full growth.
+    for (const f of [0, 0.37, 1.9, 4.2]) {
+      const b = waterAeratorBubble(i, f, 1);
+      assert.ok(b.x - b.r >= 92 && b.x + b.r <= 148, `bubble ${i} x ${b.x} r ${b.r}`);
+      assert.ok(b.y - b.r >= 83, `bubble ${i} top ${b.y - b.r}`);
+      assert.ok(b.y <= WATER_BUBBLE_BOTTOM, `bubble ${i} y ${b.y}`);
+      assert.ok(b.alpha >= 0 && b.alpha <= 1);
+    }
+  }
+  // Wiring: the painter's bubble outlines move with intensity, so the
+  // graphic no longer renders byte-identical at 0 and 1.
+  const bubbleArcs = (k: number) => {
+    const arcs: number[][] = [];
+    const ctx = new Proxy({ globalAlpha: 1 }, {
+      get(o, key) {
+        if (key in o) return (o as any)[key];
+        return (...a: number[]) => { if (key === 'arc') arcs.push(a); };
+      },
+      set(o, key, v) { (o as any)[key] = v; return true; },
+    }) as unknown as CanvasRenderingContext2D;
+    drawVectorMotion(ctx, 'vm-water-treatment', 0.8, { graphicIntensity: k });
+    return arcs.filter(a => a[0] >= 92 && a[0] <= 148 && a[1] >= 83 && a[1] <= WATER_BUBBLE_BOTTOM && a[2] <= 3)
+      .map(a => a.slice(0, 3).join(',')).sort();
+  };
+  assert.notDeepEqual(bubbleArcs(0), bubbleArcs(1), 'intensity changes the drawn bubbles');
+  assert.ok(bubbleArcs(1).length >= WATER_BUBBLE_COUNT, 'bubbles drawn in the tank');
 });

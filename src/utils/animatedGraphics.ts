@@ -546,6 +546,33 @@ export function coinTransferX(index: number, time: number, intensity = 1): numbe
  const q = t * COIN_SPEED * k / COIN_TRAVEL + i / COIN_COUNT;
  return COIN_TRAVEL_START + (q - Math.floor(q)) * COIN_TRAVEL;
 }
+/** Balance-scale beam pivots on the pillar top. The pillar used to
+ * run y=40..137 while the beam rotated about (120,47), so the beam
+ * crossed the pillar 7 units below its top with no pivot point —
+ * the pillar poked through the beam like a finial the beam was
+ * threaded onto, and at full tilt the beam visibly slid against
+ * the pillar instead of turning on it. The pan strings also landed
+ * at ±20 while the pan rim spans ±26, so both rim corners hung
+ * unsupported past their chains. Pillar top, beam pivot and the
+ * drawn pivot dot now share one point, and the strings land on the
+ * rim corners. Beam angle, ends and pan travel are unchanged. */
+export const SCALE_PIVOT_X = 120;
+export const SCALE_PIVOT_Y = 47;
+export const SCALE_BEAM_HALF = 77;
+export const SCALE_PAN_DROP = 45;
+export const SCALE_PAN_HALF = 26;
+export function scaleBeamAngle(mechanismClock: number, intensity = 1): number {
+ const m = Number.isFinite(mechanismClock) ? mechanismClock : 0;
+ const k = Math.max(0, Math.min(1, Number.isFinite(intensity) ? intensity : 1));
+ return Math.sin(m * 1.5) * .22 * k;
+}
+export function scaleBeamEnds(mechanismClock: number, intensity = 1): { x: number; y: number }[] {
+ const a = scaleBeamAngle(mechanismClock, intensity);
+ return [-SCALE_BEAM_HALF, SCALE_BEAM_HALF].map(v => ({
+  x: SCALE_PIVOT_X + v * Math.cos(a),
+  y: SCALE_PIVOT_Y + v * Math.sin(a),
+ }));
+}
 /** Water-cycle rain falls from the cloud, straight down, into the
  * water. The cloud spans x=72..170 (four r=19 puffs centred
  * 91..151), but the rain columns used to run x=145..199, so four of
@@ -781,7 +808,7 @@ export function drawAnimatedGraphic(ctx: CanvasRenderingContext2D, style: Graphi
  case 'network': {let nodes=[[22,80],[80,25],[80,135],[150,48],[150,113],[218,80]];let edges=[[0,1],[0,2],[1,3],[1,4],[2,3],[2,4],[3,5],[4,5]];edges.forEach(([a,b],i)=>{line([nodes[a],nodes[b]],ink);pathPacket([nodes[a] as [number,number],nodes[b] as [number,number]],NETWORK_PACKET_SPEED,i*.13);});nodes.forEach(([a,b],i)=>{dot(a,b,10,dark);ring(a,b,10,p,2);dot(a,b,3,s);});break;}
  case 'chip': {rect(82,44,76,72,dark);rect(97,58,46,44,p);for(let i=0;i<5;i++){let yy=48+i*15;for(let sign of [-1,1]){let a=120+sign*38,b=120+sign*(76+i*4);line([[a,yy],[b,yy],[b,yy+(i-2)*8]],ink,2);pathPacket([[a,yy],[b,yy],[b,yy+(i-2)*8]],CHIP_PACKET_SPEED,i*.17,s);}}break;}
  case 'battery': {rect(35,47,165,66,dark);rect(201,65,9,30,ink);line([[35,47],[200,47],[200,113],[35,113],[35,47]],ink,3);let f=loopTriangle(t*.18*intensity);if(f>0.001)rect(BATTERY_FILL_X,54,BATTERY_FILL_WIDTH*f,52,p);for(let i=1;i<BATTERY_SEGMENT_COUNT;i++)line([[batterySegmentX(i),54],[batterySegmentX(i),106]],dark,3);poly([[123,57],[105,83],[119,83],[112,104],[138,75],[123,75]],s);break;}
- case 'scale': {line([[120,40],[120,137]],ink,5);line([[86,139],[154,139]],ink,5);let a=Math.sin(m*1.5)*.22*intensity;let ends=[-77,77].map(v=>[120+v*Math.cos(a),47+v*Math.sin(a)]);line(ends,p,5);ends.forEach(([xx,yy],i)=>{line([[xx,yy],[xx-20,yy+45],[xx+20,yy+45],[xx,yy]],ink);poly([[xx-26,yy+45],[xx+26,yy+45],[xx+16,yy+55],[xx-16,yy+55]],i?s:p);});break;}
+ case 'scale': {line([[SCALE_PIVOT_X,SCALE_PIVOT_Y],[120,137]],ink,5);line([[86,139],[154,139]],ink,5);let ends=scaleBeamEnds(m,intensity).map(e=>[e.x,e.y]);line(ends,p,5);dot(SCALE_PIVOT_X,SCALE_PIVOT_Y,4,s);ends.forEach(([xx,yy],i)=>{line([[xx,yy],[xx-SCALE_PAN_HALF,yy+SCALE_PAN_DROP],[xx+SCALE_PAN_HALF,yy+SCALE_PAN_DROP],[xx,yy]],ink);poly([[xx-SCALE_PAN_HALF,yy+SCALE_PAN_DROP],[xx+SCALE_PAN_HALF,yy+SCALE_PAN_DROP],[xx+16,yy+55],[xx-16,yy+55]],i?s:p);});break;}
  case 'coins': {line([[70,80],[170,80]],ink);for(let i=0;i<COIN_COUNT;i++){let a=coinTransferX(i,t,intensity);dot(a,80,COIN_RADIUS,s);ring(a,80,6,dark);}for(let a of [15,175]){rect(a,63,50,58,dark);poly([[a-5,63],[a+25,40],[a+55,63]],p);for(let i=0;i<3;i++)rect(a+7+i*15,71,6,40,ink);}break;}
  case 'pipeline': {line(PIPELINE_PATH.map(pt=>[pt[0],pt[1]]),dark,23);line(PIPELINE_PATH.map(pt=>[pt[0],pt[1]]),p,13);for(const pk of pipelinePackets(t,intensity)){ctx.save();ctx.globalAlpha*=pk.alpha;dot(pk.x,pk.y,PIPELINE_PACKET_RADIUS,s);ctx.restore();}ring(PIPELINE_VALVE_CENTRE_X,PIPELINE_VALVE_CENTRE_Y,PIPELINE_VALVE_RADIUS,ink,3);line(pipelineValveSpoke(pipelineValveAngle(m,intensity)),s,3);break;}
  case 'traffic': {rect(0,38,240,84,dark);for(let i=0;i<10;i++)rect(i*25,79,13,2,ink);for(let j=0;j<2;j++)for(let i=0;i<4;i++){let a=trafficCarX(j,i,t,intensity),b=49+j*43;const pose=trafficCarPose(j);const wa=trafficWheelAngle(j,i,t,intensity);rect(a,b,TRAFFIC_CAR_WIDTH,16,j?s:p);rect(a+pose.cabinX,b+2,12,12,ink);rect(a+pose.headlightX,b+3,3,4,'#f8fafc');rect(a+pose.tailX,b+3,3,4,dark);for(let k of pose.wheelX){rect(a+k,b-2,TRAFFIC_WHEEL_WIDTH,3,dark);rect(a+k,b+15,TRAFFIC_WHEEL_WIDTH,3,dark);for(let cy of [b-.5,b+16.5])line([[a+k+2.5-2*Math.cos(wa),cy-1.2*Math.sin(wa)],[a+k+2.5+2*Math.cos(wa),cy+1.2*Math.sin(wa)]],ink,1);}}break;}

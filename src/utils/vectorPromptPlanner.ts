@@ -1632,13 +1632,60 @@ function planCountedVectorPrompt(prompt:string,detail=true):VectorDrawingDirecti
  }
  return null;
 }
+/** Bengali/Hindi counted phrase in the planner prompt itself
+ * ("দুটি হাতি", "তিনটি লাল স্কুটার", "दो गोरिल्ला"): count word +
+ * optional colour + subject word, mapped to the English subject the
+ * planner/brain draws. Round 7. */
+const BN_HI_COUNT_SUBJECTS:Record<string,string>={'হাতি':'elephant','স্কুটার':'scooter','কুকুর':'dog','বিড়াল':'cat','খরগোশ':'rabbit','গরিলা':'gorilla','কোয়ালা':'koala','গাছ':'tree','বাড়ি':'house','বাঘ':'tiger','সিংহ':'lion','ভালুক':'bear','পেঙ্গুইন':'penguin','কচ্ছপ':'turtle','ছাতা':'umbrella','সাইকেল':'bicycle','ট্রাক':'truck','বাস':'bus','শ্লথ':'sloth','টুকান':'toucan','বাদুড়':'bat','জলহস্তী':'hippo','গণ্ডার':'rhinoceros','চিতা':'cheetah','চিতাবাঘ':'leopard','লাল পান্ডা':'red panda','মিরক্যাট':'meerkat','বুনো শূকর':'warthog','গিরগিটি':'chameleon','কুমড়ো':'pumpkin','ভুট্টা':'corn','हाथी':'elephant','स्कूटर':'scooter','कुत्ता':'dog','बिल्ली':'cat','खरगोश':'rabbit','गोरिल्ला':'gorilla','कोआला':'koala','पेड़':'tree','घर':'house','बाघ':'tiger','शेर':'lion','भालू':'bear','स्लॉथ':'sloth','चीता':'cheetah','तेंदुआ':'leopard','लाल पांडा':'red panda','कद्दू':'pumpkin','मक्का':'corn'};
+const BN_HI_COUNT_COLOURS:Record<string,string>={'লাল':'red','নীল':'blue','সবুজ':'green','হলুদ':'yellow','গোলাপি':'pink','কালো':'black','সাদা':'white','लाल':'red','नीला':'blue','नीली':'blue','हरा':'green','हरी':'green','पीला':'yellow','गुलाबी':'pink'};
+function planBnHiCountedVectorPrompt(prompt:string,detail=true):VectorDrawingDirection|null{
+ const m=prompt.trim().replace(/[।.]$/,'').match(/^(দুটি|দুইটা|দুই|তিনটি|তিনটা|তিন|চারটি|চারটা|চার|दो|तीन|चार)\s+(.+)$/u);
+ if(!m)return null;
+ const count={'দুটি':2,'দুইটা':2,'দুই':2,'তিনটি':3,'তিনটা':3,'তিন':3,'চারটি':4,'চারটা':4,'চার':4,'दो':2,'तीन':3,'चार':4}[m[1]]!;
+ let rest=m[2].trim(),colour='';
+ for(const [word,en] of Object.entries(BN_HI_COUNT_COLOURS))
+  if(rest.startsWith(word+' ')){colour=en+' ';rest=rest.slice(word.length+1).trim();break;}
+ const subject=BN_HI_COUNT_SUBJECTS[rest.replace(/(টা|টি|গুলো|गुलो)$/u,'').trim()]??BN_HI_COUNT_SUBJECTS[rest];
+ if(!subject)return null;
+ try{
+  const one=planSingleVectorPrompt(colour+subject,detail);
+  return composeScene(prompt,Array.from({length:count},()=>one),'side by side',count===3);
+ }catch{return null;}
+}
+/** Mixed counted scene ("two red elephants and three scooters"):
+ * flatten every copy into one row instead of nesting counted
+ * scenes inside half-slots, which shrank everything to a strip. */
+function planMixedCountedVectorPrompt(prompt:string):VectorDrawingDirection|null{
+ const segments=prompt.split(/\s+and\s+|\s*,\s*(?:and\s+)?/i).map(x=>x.trim()).filter(Boolean);
+ if(segments.length<2||segments.length>3)return null;
+ if(!segments.some(x=>/^(?:a\s+)?(two|three|four|pair of)\s+/i.test(x)))return null;
+ const directions:VectorDrawingDirection[]=[];
+ for(const segment of segments){
+  const m=segment.match(/^(?:a\s+)?(two|three|four|pair of)\s+(.+?)\.?$/i);
+  const count=m?(m[1].toLowerCase()==='pair of'?2:{two:2,three:3,four:4}[m[1].toLowerCase() as 'two'|'three'|'four']):1;
+  const rest=(m?m[2]:segment).trim();
+  const singular=rest.replace(/\b(\w+?)(ies|(s|x|z|ch|sh)es|s)\b$/i,(_w,stem,suf)=>suf.toLowerCase()==='ies'?stem+'y':stem);
+  let one:VectorDrawingDirection|null=null;
+  for(const text of [rest,singular]){try{one=planSingleVectorPrompt(text,false);break;}catch{/* singular */}}
+  if(!one)return null;
+  for(let i=0;i<count;i++)directions.push(one);
+ }
+ if(directions.length<2||directions.length>7)return null;
+ try{return composeScene(prompt,directions,'side by side',true);}catch{return null;}
+}
 /** One subject from a long-prompt clause: clause first (colour/pose
  * survive), then subject + its accessory/pose words from the clause,
  * then the bare subject. */
 function planClauseSubject(clause:string,subject:string,detail=true):VectorDrawingDirection|null{
- const acc=clause.match(/\b(?:with\s+)?(?:a\s+)?((?:\w+\s+)?(?:scarf|bow|glasses|sunglasses|collar|bandana|necklace))\b/i);
- const pose=clause.match(/\b(sleeping|swimming|flying|running|jumping|sitting|chest-beating)\b/i);
- const colour=clause.toLowerCase().match(new RegExp('\\b(red|blue|green|teal|purple|orange|yellow|pink|black|white|gold|brown|grey|gray|cream|navy|coral)\\s+(?:\\w+\\s+)?'+subject.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b'));
+ // Round 7: accessory/pose belong to the subject they stand next
+ // to. A shared sentence ("a gorilla with a red scarf ... a
+ // sleeping koala ... a scooter") must not put the scarf and the
+ // sleeping pose on every staged subject.
+ const at=clause.toLowerCase().indexOf(subject.toLowerCase());
+ const near=at>=0?clause.slice(Math.max(0,at-46),at+subject.length+64):clause;
+ const acc=near.match(/\b(?:with\s+)?(?:a\s+)?((?:\w+\s+)?(?:scarf|bow|glasses|sunglasses|collar|bandana|necklace))\b/i);
+ const pose=near.match(/\b(sleeping|swimming|flying|running|jumping|sitting|chest-beating|digging|climbing|yawning)\b/i);
+ const colour=near.toLowerCase().match(new RegExp('\\b(red|blue|green|teal|purple|orange|yellow|pink|black|white|gold|brown|grey|gray|cream|navy|coral)\\s+(?:\\w+\\s+)?'+subject.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b'));
  const enriched=(colour?colour[1]+' ':'')+subject+(pose?' '+pose[1].toLowerCase():'')+(acc?' with a '+acc[1].toLowerCase():'');
  for(const text of [clause,enriched,subject]){
   try{const d=planSingleVectorPrompt(text,detail);compileVectorForgeDirection(d);return d;}catch{/* next */}
@@ -1695,7 +1742,7 @@ function composeScene(prompt:string,directions:VectorDrawingDirection[],relation
  * No coordinates or scene help are supplied at generation time. */
 export type SceneDepth='sky'|'far'|'mid'|'foreground';
 const depthOf:Partial<Record<Subject,SceneDepth>>={sun:'sky',cloud:'sky',bird:'sky',airplane:'sky',balloon:'sky',satellite:'sky',rocket:'sky',mountain:'far',volcano:'far',glacier:'far',city:'far',river:'foreground',wave:'foreground',boat:'mid',bridge:'mid',house:'mid',hut:'mid',tree:'mid',farm:'mid',person:'foreground',woman:'foreground',child:'foreground',farmer:'foreground'};
-export interface StagedSubject{subject:string;clause:string;hint:string;depth:SceneDepth;slot:Slot;z:number}
+export interface StagedSubject{subject:string;clause:string;hint:string;depth:SceneDepth;slot:Slot;z:number;count?:number}
 export function extractStagedSubjects(prompt:string):StagedSubject[]{
  const clauses=prompt.split(/[.;\n]/).map(c=>c.trim()).filter(Boolean);
  const found:{subject:string;at:number;len:number}[]=[];
@@ -1742,7 +1789,10 @@ export function extractStagedSubjects(prompt:string):StagedSubject[]{
   const slot=stagedSlot(subject,depth,hint,midIndex);
   if(depth==='mid')midIndex++;
   const z={sky:10,far:20,mid:30,foreground:40}[depth]+midIndex;
-  return {subject,clause,hint,depth,slot,z};
+  const before=prompt.slice(Math.max(0,at-34),at);
+  const cm=before.match(/\b(two|three|four|pair of)\s+(?:\w+\s+)?$/i);
+  const count=cm?(cm[1].toLowerCase()==='pair of'?2:{two:2,three:3,four:4}[cm[1].toLowerCase() as 'two'|'three'|'four']):1;
+  return {subject,clause,hint,depth,slot,z,...(count>1?{count}:{})};
  });
 }
 function stagedSlot(subject:string,depth:SceneDepth,hint:string,midIndex:number):Slot{
@@ -1913,6 +1963,12 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
    return path;
   });
  const placeSubject=(entry:StagedSubject,slotIn0:Slot,id:string,label:string,tone=0)=>{
+  if(entry.count&&entry.count>1&&!id.includes('-copy')){
+   const w=(slotIn0.right-slotIn0.left)/entry.count;
+   for(let i=0;i<entry.count;i++)
+    placeSubject({...entry,count:1},{left:slotIn0.left+i*w,top:slotIn0.top,right:slotIn0.left+(i+1)*w,bottom:slotIn0.bottom},id+'-copy'+i,label,tone);
+   return;
+  }
   // Scale adjectives in the prompt are composition instructions:
   // "enormous/huge/massive" subjects are staged larger, "small/tiny" smaller.
   const scaleWord=/enormous|huge|massive|giant|towering/i.test(entry.clause)?1.95:/\b(small|tiny|little)\b/i.test(entry.clause)?0.6:1;
@@ -2153,8 +2209,15 @@ export function planVectorPrompt(prompt:string,plan?:VectorCompositionPlan|null,
    const staged=composeStagedScene(prompt,plan,seed);
    if(staged)return staged;
   }
+  // Count inside long prose (round 7): "two gorillas ..." in a
+  // detailed prompt draws two, never silently one.
+  const countBefore=(f:{subject:string;at:number})=>{
+   const before=prompt.slice(Math.max(0,f.at-34),f.at);
+   const m=before.match(/\b(two|three|four|pair of)\s+(?:\w+\s+)?$/i);
+   return m?(m[1].toLowerCase()==='pair of'?2:{two:2,three:3,four:4}[m[1].toLowerCase() as 'two'|'three'|'four']):1;
+  };
   if(picked.length>=2){
-   const directions=picked.flatMap(f=>{const d=planClauseSubject(f.clause,f.subject,false);return d?[d]:[];});
+   const directions=picked.flatMap(f=>{const d=planClauseSubject(f.clause,f.subject,false);return d?Array.from({length:countBefore(f)},()=>d):[];});
    if(directions.length<2)throw Error('Detailed prompt needs at least two supported subjects.');
    return composeScene(prompt,directions,'grid');
   }
@@ -2163,12 +2226,18 @@ export function planVectorPrompt(prompt:string,plan?:VectorCompositionPlan|null,
    // (its clause first, so colour/pose words survive) instead of
    // failing the whole detailed prompt.
    const only=planClauseSubject(picked[0].clause,picked[0].subject,false);
-   if(only)return only;
+   if(only){
+    const n=countBefore(picked[0]);
+    return n>1?composeScene(prompt,Array.from({length:n},()=>only),'side by side',n===3):only;
+   }
   }
  }
  // Count words (round 6): "two elephants" in a single prompt.
- const counted=planCountedVectorPrompt(prompt);
+ const counted=planCountedVectorPrompt(prompt)??planBnHiCountedVectorPrompt(prompt);
  if(counted)return counted;
+ // Mixed counts (round 7): "two red elephants and three scooters".
+ const mixed=planMixedCountedVectorPrompt(prompt);
+ if(mixed)return mixed;
  // Three/four grouped objects (main): split only when every segment is a
  // recognized subject; otherwise retain single-object parsing below.
  const segments=prompt.split(/\s+(?:and|next to)\s+|\s*,\s*(?:and\s+)?/i).map(s=>s.trim()).filter(Boolean);

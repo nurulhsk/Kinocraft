@@ -4,8 +4,27 @@ import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
 
+// Visible build stamp (Alisha asked 2026-12-24: she cannot tell from
+// outside whether the live code updated). Baked in at build time —
+// date/time in IST so she can read it against her clock, plus the
+// short commit when the host provides it (Vercel sets
+// VERCEL_GIT_COMMIT_SHA). No manual edit per deploy: every build
+// stamps itself, so a changed stamp on screen = new code is live.
+const buildStamp = (() => {
+  const when = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hour12: false,
+  }).format(new Date()).replace(',', '');
+  const sha = (process.env.VERCEL_GIT_COMMIT_SHA || '').slice(0, 7);
+  return `build ${when} IST${sha ? ` · ${sha}` : ''}`;
+})();
+
 export default defineConfig(() => {
   return {
+    define: {
+      __BUILD_STAMP__: JSON.stringify(buildStamp),
+    },
     plugins: [
       react(),
       tailwindcss(),

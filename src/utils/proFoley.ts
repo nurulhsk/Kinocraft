@@ -4829,6 +4829,182 @@ export const PRO_FOLEY = [
     "noise": 2050,
     "duration": 2.0,
     "count": 4
+  },
+  {
+    "id": "pro-kneader",
+    "label": "Kneader folding stiff dough with its arms",
+    "category": "Mechanical",
+    "mode": "kneader",
+    "f0": 70,
+    "f1": 66,
+    "noise": 1650,
+    "duration": 2.0,
+    "count": 4
+  },
+  {
+    "id": "pro-extruder",
+    "label": "Extruder forcing melt through its die",
+    "category": "Mechanical",
+    "mode": "extruder",
+    "f0": 82,
+    "f1": 76,
+    "noise": 1950,
+    "duration": 1.9,
+    "count": 5
+  },
+  {
+    "id": "pro-pelletizer",
+    "label": "Pelletizer chopping strands into pellets",
+    "category": "Mechanical",
+    "mode": "pelletizer",
+    "f0": 86,
+    "f1": 80,
+    "noise": 2200,
+    "duration": 1.9,
+    "count": 6
+  },
+  {
+    "id": "pro-crystallizer",
+    "label": "Crystallizer stirring crystals out of syrup",
+    "category": "Mechanical",
+    "mode": "crystallizer",
+    "f0": 78,
+    "f1": 72,
+    "noise": 1850,
+    "duration": 2.0,
+    "count": 5
+  },
+  {
+    "id": "pro-evaporator",
+    "label": "Evaporator boiling water off under vacuum",
+    "category": "Mechanical",
+    "mode": "evaporator",
+    "f0": 88,
+    "f1": 82,
+    "noise": 2300,
+    "duration": 1.9,
+    "count": 5
+  },
+  {
+    "id": "pro-pasteurizer",
+    "label": "Pasteurizer humming milk through hot plates",
+    "category": "Mechanical",
+    "mode": "pasteurizer",
+    "f0": 92,
+    "f1": 86,
+    "noise": 2000,
+    "duration": 2.0,
+    "count": 4
+  },
+  {
+    "id": "pro-spiral-mixer",
+    "label": "Spiral mixer turning its bowl under the hook",
+    "category": "Mechanical",
+    "mode": "spiralmixer",
+    "f0": 74,
+    "f1": 70,
+    "noise": 1750,
+    "duration": 2.0,
+    "count": 4
+  },
+  {
+    "id": "pro-proofer",
+    "label": "Proofer breathing warm damp air over dough",
+    "category": "Mechanical",
+    "mode": "proofer",
+    "f0": 80,
+    "f1": 76,
+    "noise": 1700,
+    "duration": 2.0,
+    "count": 4
+  },
+  {
+    "id": "pro-deck-oven",
+    "label": "Deck oven baking loaves on its stone deck",
+    "category": "Mechanical",
+    "mode": "deckoven",
+    "f0": 76,
+    "f1": 72,
+    "noise": 1600,
+    "duration": 2.0,
+    "count": 4
+  },
+  {
+    "id": "pro-rack-oven",
+    "label": "Rack oven turning a full rack in hot air",
+    "category": "Mechanical",
+    "mode": "rackoven",
+    "f0": 84,
+    "f1": 79,
+    "noise": 1900,
+    "duration": 2.0,
+    "count": 4
+  },
+  {
+    "id": "pro-rotary-oven",
+    "label": "Rotary oven revolving shelves through heat",
+    "category": "Mechanical",
+    "mode": "rotaryoven",
+    "f0": 80,
+    "f1": 75,
+    "noise": 1800,
+    "duration": 2.0,
+    "count": 4
+  },
+  {
+    "id": "pro-combi-oven",
+    "label": "Combi oven steaming and roasting at once",
+    "category": "Mechanical",
+    "mode": "combioven",
+    "f0": 90,
+    "f1": 84,
+    "noise": 2100,
+    "duration": 1.9,
+    "count": 5
+  },
+  {
+    "id": "pro-smokehouse",
+    "label": "Smokehouse drawing wood smoke over hanging fish",
+    "category": "Mechanical",
+    "mode": "smokehouse",
+    "f0": 68,
+    "f1": 64,
+    "noise": 1500,
+    "duration": 2.0,
+    "count": 3
+  },
+  {
+    "id": "pro-spiral-freezer",
+    "label": "Spiral freezer carrying trays up through cold air",
+    "category": "Mechanical",
+    "mode": "spiralfreezer",
+    "f0": 94,
+    "f1": 88,
+    "noise": 2050,
+    "duration": 2.0,
+    "count": 4
+  },
+  {
+    "id": "pro-vacuum-packer",
+    "label": "Vacuum packer sucking air from the pouch and sealing",
+    "category": "Mechanical",
+    "mode": "vacuumpacker",
+    "f0": 88,
+    "f1": 80,
+    "noise": 2200,
+    "duration": 1.8,
+    "count": 5
+  },
+  {
+    "id": "pro-belt-dryer",
+    "label": "Belt dryer carrying herbs under warm air",
+    "category": "Mechanical",
+    "mode": "beltdryer",
+    "f0": 82,
+    "f1": 77,
+    "noise": 1950,
+    "duration": 2.0,
+    "count": 4
   }
 ] as const;
 export type ProFoleyId = typeof PRO_FOLEY[number]['id'];
@@ -6028,6 +6204,38 @@ export function renderProFoley(r:ProFoleyRecipe, sampleRate:number, duration:num
  case 'sausagestuffer':{const push=(Math.sin(Math.PI*Math.min(1,q*1.25))**1.25)*(.34*Math.sin(phase)+.12*Math.sin(phase*1.7)+.32*noise)*(.65+.35*q);const squeak=(Math.sin(Math.PI*Math.min(1,Math.max(0,q-.4)*1.7))**1.4)*.20*noise*Math.abs(Math.sin(tau*29*t));v=push+squeak;break;}
  // Blast chiller: cold fan blast, compressor hum.
  case 'blastchiller':v=swell*(.36*Math.sin(phase)+.18*Math.sin(phase*2.03)+.46*noise)*(.78+.22*Math.sin(tau*4*t));break;
+ // Kneader: slow arm fold, dough slap each turn.
+ case 'kneader':{const fold=(Math.sin(Math.PI*Math.min(1,q*1.2))**1.2)*(.46*Math.sin(phase)+.14*Math.sin(phase*1.4)+.30*noise);const slap=Math.min(1,Math.max(0,q-.6)*50)*Math.exp(-Math.max(0,q-.6)*7.2)*(.32*Math.sin(phase)+.34*noise);v=fold+slap;break;}
+ // Extruder: screw grind under die hiss.
+ case 'extruder':v=swell*(.42*Math.sin(phase)+.16*Math.sin(phase*1.8)+.36*noise)*(.70+.30*Math.abs(Math.sin(tau*12*t)));break;
+ // Pelletizer: knife chop, pellets rattling down.
+ case 'pelletizer':v=Math.min(1,q*64)*Math.exp(-q*5.2)*(.30*Math.sin(phase)+.14*Math.sin(phase*2.6)+.48*noise)*(.68+.32*Math.abs(Math.sin(tau*27*t)));break;
+ // Crystallizer: agitator drag, crystal scrape on steel.
+ case 'crystallizer':v=swell*(.44*Math.sin(phase)+.15*Math.sin(phase*1.5)+.30*noise)*(.72+.28*Math.sin(tau*3.2*t))+(Math.sin(Math.PI*q)**2)*.15*noise*Math.abs(Math.sin(tau*14*t));break;
+ // Evaporator: vacuum boil, vapour rush.
+ case 'evaporator':v=swell*(.30*Math.sin(phase)+.12*Math.sin(phase*2.2)+.52*noise)*(.70+.30*Math.abs(Math.sin(tau*10*t)));break;
+ // Pasteurizer: pump pulse through plate pack, steam tick.
+ case 'pasteurizer':v=swell*(.38*Math.sin(phase)+.16*Math.sin(phase*2.01)+.34*noise)*(.76+.24*Math.abs(Math.sin(tau*8*t)));break;
+ // Spiral mixer: bowl turn under hook, dough thump.
+ case 'spiralmixer':v=swell*(.46*Math.sin(phase)+.14*Math.sin(phase*1.3)+.28*noise)*(.70+.30*Math.sin(tau*2.8*t))+(Math.sin(Math.PI*q)**2)*.13*noise;break;
+ // Proofer: warm fan wash, humidity hiss.
+ case 'proofer':v=swell*(.34*Math.sin(phase)+.14*Math.sin(phase*2.03)+.44*noise)*(.82+.18*Math.sin(tau*2.4*t));break;
+ // Deck oven: stone-deck rumble, burner wash, crust crackle.
+ case 'deckoven':v=swell*(.44*Math.sin(phase)+.13*Math.sin(phase*1.6)+.30*noise)*(.78+.22*Math.sin(tau*2.2*t))+(Math.sin(Math.PI*q)**2)*.12*noise*Math.abs(Math.sin(tau*19*t));break;
+ // Rack oven: rack turn clunk under fan wash.
+ case 'rackoven':{const fan=swell*(.36*Math.sin(phase)+.15*Math.sin(phase*2.01)+.40*noise);const clunk=Math.min(1,Math.max(0,q-.5)*44)*Math.exp(-Math.max(0,q-.5)*6.4)*(.26*Math.sin(phase)+.19*noise);v=fan+clunk;break;}
+ // Rotary oven: revolving shelf creak, heat wash.
+ case 'rotaryoven':v=swell*(.40*Math.sin(phase)+.14*Math.sin(phase*1.7)+.34*noise)*(.72+.28*Math.sin(tau*3*t));break;
+ // Combi oven: steam hiss over roast fan.
+ case 'combioven':v=swell*(.32*Math.sin(phase)+.14*Math.sin(phase*2.2)+.50*noise)*(.74+.26*Math.abs(Math.sin(tau*11*t)));break;
+ // Smokehouse: slow draught, wood-smoke crackle.
+ case 'smokehouse':v=swell*(.38*Math.sin(phase)+.10*Math.sin(phase*1.3)+.28*noise)*(.84+.16*Math.sin(tau*1.8*t))+(Math.sin(Math.PI*q)**2)*.16*noise*Math.abs(Math.sin(tau*23*t));break;
+ // Spiral freezer: cold fan blast, belt climb rumble.
+ case 'spiralfreezer':v=swell*(.38*Math.sin(phase)+.16*Math.sin(phase*2.03)+.44*noise)*(.76+.24*Math.abs(Math.sin(tau*7*t)));break;
+ // Vacuum packer: air suck-down into seal hiss.
+ case 'vacuumpacker':{const suck=(Math.sin(Math.PI*Math.min(1,q*1.35))**1.3)*(.30*Math.sin(phase*(1+.5*q))+.46*noise)*(.6+.4*q);const seal=Math.min(1,Math.max(0,q-.68)*60)*Math.exp(-Math.max(0,q-.68)*7.6)*(.24*Math.sin(phase)+.38*noise);v=suck+seal;break;}
+ // Belt dryer: belt rumble under warm-air wash.
+ case 'beltdryer':v=swell*(.42*Math.sin(phase)+.14*Math.sin(phase*1.8)+.36*noise)*(.74+.26*Math.abs(Math.sin(tau*9*t)));break;
 
  }
  filtered+=filter*(v-filtered);out[i]=clamp(filtered*gate*gain,-.95,.95);

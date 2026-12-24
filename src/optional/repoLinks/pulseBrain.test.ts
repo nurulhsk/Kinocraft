@@ -6974,3 +6974,181 @@ test('blind amazake/applique/pinon/milkweed/sorghum: lying-flat concept, measure
   assert.equal(headlinesOf(stories.sorghum)[2], 'Syrup');
   assert.equal(headlinesOf(stories.sorghum)[4], 'Syrup');
 });
+
+test('blind kvass/kantha/cattail/banana/panela: foaming reveal, bare-plural heads, saying images, world beds', () => {
+  const stories: Record<string, string[]> = {
+    kvass: [
+      'In a cool cellar outside Vilnius, Tomas crumbles dark rye crusts for kvass.',
+      'He soaks the toasted crusts in warm water, stirs in a spoon of honey, and bottles the fizzing brew at dusk.',
+      'One warm shelf can sour the brew, and the drink turns sharp instead of mellow.',
+      'Now canned soda fills the kiosk shelves, and fewer brewers ferment kvass each summer.',
+      'Then the first glass foams in his hand, amber and alive, smelling of rye fields after rain.',
+      'Cousins and neighbours crowded in, smiling and raising glasses of kvass under the apple trees.',
+      "Kvass, he says, is yesterday's bread taught to sparkle.",
+    ],
+    kantha: [
+      'In a sunlit courtyard outside Shantiniketan, Rina layers worn cotton saris for kantha.',
+      'She bastes the faded layers together, ripples running stitches across the cloth, and knots the final thread at the border.',
+      'One tight row can pucker the layers, and the quilt stiffens instead of draping soft.',
+      'Now printed blankets fill the market stalls, and fewer stitchers sew kantha by hand each year.',
+      'Then the finished quilt opens across her knees, its white stitches rippling like pond water.',
+      'Daughters and neighbours crowded in, smiling and smoothing the kantha over the sleeping baby.',
+      'Kantha, she says, is old cloth remembering every hand.',
+    ],
+    cattail: [
+      'Along a marshy shore outside Duluth, June shakes the golden cattail heads for pollen.',
+      'She bends each ripe head over her bucket, taps the yellow dust free, and sifts the pollen through fine cloth at noon.',
+      'One rainy week can wash the heads clean, and the harvest fails instead of filling her jars.',
+      'Now bagged wheat flour fills the grocery shelves, and fewer gatherers collect cattail pollen each summer.',
+      'Then the first jar of pollen glows in her palm, soft gold and fine as ground sunshine.',
+      'Bakers and grandchildren crowded in, smiling and dusting pollen over warm pancakes.',
+      'Cattail pollen, she says, is summer light you can bake.',
+    ],
+    banana: [
+      'In a green grove outside Davao, Lito strips the pale banana stems for fibre.',
+      'He scrapes each stem with a blunt knife, combs the wet strands straight, and dries the shining fibre on bamboo poles.',
+      'One torn strand can weaken the thread, and the woven cloth splits instead of holding firm.',
+      'Now nylon cord fills the hardware shelves, and fewer weavers strip banana fibre each season.',
+      'Then the first length of cloth gleams in his hands, ivory and smooth as river silk.',
+      'Weavers and neighbours crowded in, smiling and draping the banana cloth over their shoulders.',
+      'Banana fibre, he says, is a fruit tree taught to dress us.',
+    ],
+    panela: [
+      'In a smoky shed outside Popayan, Diego stokes the copper pan for panela.',
+      'He boils the cane juice down, skims the dark foam from the surface, and pours the thick syrup into wooden moulds.',
+      'One wet mould can crack the blocks, and the panela crumbles instead of setting hard.',
+      'Now white sugar fills the supermarket shelves, and fewer farmers boil panela each harvest.',
+      'Then the first block of panela gleams on the board, deep amber and hard as polished stone.',
+      'Farmers and neighbours crowded in, smiling and grating panela into hot coffee.',
+      'Panela, he says, is cane sunshine you can hold.',
+    ],
+  };
+  const brains = Object.fromEntries(Object.entries(stories).map(([k, v]) => [k, understandWholeAudio(v)]));
+  // Event emotion by cause: one-flaw-can risk is fear, substitute
+  // decline is sad, a Then-clause presenting the first/finished
+  // thing foaming, opening, glowing, gleaming is the wonder turn
+  // (a foaming glass is a fermented reveal, like a steaming cup),
+  // a people-pair crowding in smiling and handling the work is
+  // the joy payoff; multi-step making is calm; sayings calm.
+  for (const [name, b] of Object.entries(brains)) {
+    assert.equal(b.lines[1].feltEmotion, 'calm', name);
+    assert.equal(b.lines[2].feltEmotion, 'fear', name);
+    assert.equal(b.lines[3].feltEmotion, 'sad', name);
+    assert.equal(b.lines[4].feltEmotion, 'wonder', name);
+    assert.equal(b.lines[4].role, 'turn', name);
+    assert.equal(b.lines[5].feltEmotion, 'joy', name);
+    assert.equal(b.lines[5].role, 'payoff', name);
+    assert.equal(b.lines[6].feltEmotion, 'calm', name);
+    assert.equal(brainEyebrow(b.lines[2], 'Object'), 'ONE WRONG MOVE', name);
+    assert.equal(brainEyebrow(b.lines[3], 'Object'), 'GONE QUIET', name);
+    assert.equal(brainEyebrow(b.lines[4], 'Object'), 'THE REVEAL', name);
+    assert.equal(brainEyebrow(b.lines[5], 'Object'), 'WELL RECEIVED', name);
+    for (const l of b.lines) assert.equal(l.comparison, null, l.caption);
+    for (const l of b.lines) assert.equal(l.concept, null, l.caption);
+    for (const l of b.lines) assert.equal(l.namedThing, null, l.caption);
+    assert.ok(b.sections.some(s => s.from === 2 && s.to === 2 && s.emotion === 'fear'), name);
+    assert.ok(b.sections.some(s => s.from === 3 && s.to === 3 && s.emotion === 'sad'), name);
+    assert.ok(b.sections.some(s => s.from === 4 && s.to === 5), name);
+  }
+  // Honest heroes: head over material/quality modifiers and bare
+  // plurals (dark rye crusts Crust, worn cotton saris Sari,
+  // golden cattail heads Head, shining fibre Fibre, copper pan
+  // Pan), last worked setup detail (bottles brew Brew, knots
+  // thread Thread, sifts pollen Pollen, dries fibre Fibre, pours
+  // syrup Syrup), thing the flaw can wash/weaken, contents over
+  // measure (jar of pollen Pollen, length of cloth Cloth, block
+  // of panela Panela), presented first thing, substitute head,
+  // reacting people-pair whole.
+  assert.equal(brainHero(brains.kvass.lines[0], 'Object'), 'Crust');
+  assert.equal(brainHero(brains.kvass.lines[1], 'Object'), 'Brew');
+  assert.equal(brainHero(brains.kvass.lines[4], 'Object'), 'Glass');
+  assert.equal(brainHero(brains.kantha.lines[0], 'Object'), 'Sari');
+  assert.equal(brainHero(brains.kantha.lines[1], 'Object'), 'Thread');
+  assert.equal(brainHero(brains.kantha.lines[3], 'Object'), 'Blanket');
+  assert.equal(brainHero(brains.cattail.lines[0], 'Object'), 'Head');
+  assert.equal(brainHero(brains.cattail.lines[2], 'Object'), 'Head');
+  assert.equal(brainHero(brains.cattail.lines[4], 'Object'), 'Pollen');
+  assert.equal(brainHero(brains.banana.lines[1], 'Object'), 'Fibre');
+  assert.equal(brainHero(brains.banana.lines[2], 'Object'), 'Thread');
+  assert.equal(brainHero(brains.banana.lines[4], 'Object'), 'Cloth');
+  assert.equal(brainHero(brains.panela.lines[0], 'Object'), 'Pan');
+  assert.equal(brainHero(brains.panela.lines[1], 'Object'), 'Syrup');
+  assert.equal(brainHero(brains.panela.lines[4], 'Object'), 'Panela');
+  assert.equal(brainHero(brains.kvass.lines[5], 'Object'), 'Cousins');
+  // Hook frames, setup process saying its last step (bottling
+  // brew, knotting thread not LAYERING THE TOGETHER, sifting
+  // pollen, drying fibre, pouring syrup), saying closes saying
+  // their taught/remembering/you-can image instead of REMEMBER
+  // THIS (possessive bread taught to sparkle, cloth remembering
+  // every hand, summer light you can bake).
+  assert.equal(brainEyebrow(brains.kvass.lines[0], 'Object'), 'THE COOL CELLAR');
+  assert.equal(brainEyebrow(brains.kantha.lines[0], 'Object'), 'THE SUNLIT COURTYARD');
+  assert.equal(brainEyebrow(brains.cattail.lines[0], 'Object'), 'THE MARSHY SHORE');
+  assert.equal(brainEyebrow(brains.banana.lines[0], 'Object'), 'THE GREEN GROVE');
+  assert.equal(brainEyebrow(brains.panela.lines[0], 'Object'), 'THE SHED');
+  assert.equal(brainEyebrow(brains.kvass.lines[1], 'Object'), 'BOTTLING THE BREW');
+  assert.equal(brainEyebrow(brains.kantha.lines[1], 'Object'), 'KNOTTING THE THREAD');
+  assert.equal(brainEyebrow(brains.cattail.lines[1], 'Object'), 'SIFTING THE POLLEN');
+  assert.equal(brainEyebrow(brains.banana.lines[1], 'Object'), 'DRYING THE FIBRE');
+  assert.equal(brainEyebrow(brains.panela.lines[1], 'Object'), 'POURING THE SYRUP');
+  assert.equal(brainEyebrow(brains.kvass.lines[6], 'Object'), 'TAUGHT TO SPARKLE');
+  assert.equal(brainEyebrow(brains.kantha.lines[6], 'Object'), 'REMEMBERING EVERY HAND');
+  assert.equal(brainEyebrow(brains.cattail.lines[6], 'Object'), 'SUMMER LIGHT YOU CAN BAKE');
+  assert.equal(brainEyebrow(brains.banana.lines[6], 'Object'), 'TAUGHT TO DRESS US');
+  assert.equal(brainEyebrow(brains.panela.lines[6], 'Object'), 'CANE SUNSHINE YOU CAN HOLD');
+  for (const name of ['tomas', 'rina', 'june', 'lito', 'diego', 'vilnius', 'shantiniketan', 'duluth', 'davao', 'popayan', 'worn', 'marshy', 'copper', 'crumble'])
+    for (const b of Object.values(brains)) assert.ok(!b.topicWords.includes(name), name);
+  assert.ok(brains.kvass.topicWords.includes('kvass'));
+  assert.ok(brains.kantha.topicWords.includes('kantha'));
+  assert.ok(brains.cattail.topicWords.includes('cattail'));
+  assert.ok(brains.banana.topicWords.includes('banana'));
+  assert.ok(brains.panela.topicWords.includes('panela'));
+  // Beds by story world: a fizzing brew foaming in the glass,
+  // bread taught to sparkle, is effervescent discovery glass
+  // like kombucha; kantha stitches rippling like pond water is
+  // stitched-surface discovery glass like applique; cattail
+  // pollen gathered on a marshy shore is living-water air;
+  // banana-fibre cloth gleaming, a fruit tree taught to dress
+  // us, is plant-fibre resilience hope like flax; panela grated
+  // into hot coffee by farmers and neighbours lands warm.
+  assert.equal(bgmPlanFor(stories.kvass, stories.kvass.map(() => 4))!.trackId, 'track-ambient-glass');
+  assert.equal(bgmPlanFor(stories.kantha, stories.kantha.map(() => 4))!.trackId, 'track-ambient-glass');
+  assert.equal(bgmPlanFor(stories.cattail, stories.cattail.map(() => 4))!.trackId, 'track-wonder-air');
+  assert.equal(bgmPlanFor(stories.banana, stories.banana.map(() => 4))!.trackId, 'track-hope-rise');
+  assert.equal(bgmPlanFor(stories.panela, stories.panela.map(() => 4))!.trackId, 'track-warm-studio');
+  // Subject art is the craft itself on every scene, single
+  // panel — no bee/rain/farm/forest/food for kvass, no village/
+  // quilt restorer for kantha, no farm for cattail, no silk
+  // weaver/orchard for banana, no jaggery/cafe/village for
+  // panela. Decline lines naming only the substitute (canned
+  // soda, printed blankets, nylon cord, white sugar) inherit
+  // the established craft.
+  const mkScene = (caption: string, i: number) => ({ id: `s${i}`, caption, duration: 4,
+    elements: [], backgroundType: 'color', backgroundColor: '#000' }) as never;
+  const labelsOf = (caps: string[]) => enhanceGeneratedScenes(caps.map(mkScene), '16:9').scenes
+    .map(s => s.elements.filter(e => e.label.includes('subject visual')).map(e => e.label).join(' | '));
+  for (const [caps, label] of [[stories.kvass, /Kvass brewer/], [stories.kantha, /Kantha stitcher/],
+    [stories.cattail, /Cattail pollen harvester/], [stories.banana, /Banana fibre weaver/],
+    [stories.panela, /Panela maker/]] as const)
+    for (const labels of labelsOf(caps)) {
+      assert.match(labels, label);
+      assert.ok(!labels.includes('|'), labels);
+    }
+  // Bridge headlines are the worked head, never a modifier,
+  // measure, verb or fewer-people noun (Worn/Shining/Copper/
+  // Woven/Foams/Length/Harvest).
+  const headlinesOf = (caps: string[]) => enhanceGeneratedScenes(caps.map(mkScene), '16:9').scenes
+    .map(s => s.elements.find(e => e.label === 'Director headline')?.text);
+  assert.equal(headlinesOf(stories.kvass)[0], 'Crust');
+  assert.equal(headlinesOf(stories.kvass)[1], 'Brew');
+  assert.equal(headlinesOf(stories.kvass)[4], 'Glass');
+  assert.equal(headlinesOf(stories.kantha)[0], 'Sari');
+  assert.equal(headlinesOf(stories.kantha)[1], 'Thread');
+  assert.equal(headlinesOf(stories.cattail)[0], 'Head');
+  assert.equal(headlinesOf(stories.cattail)[2], 'Head');
+  assert.equal(headlinesOf(stories.banana)[1], 'Fibre');
+  assert.equal(headlinesOf(stories.banana)[4], 'Cloth');
+  assert.equal(headlinesOf(stories.panela)[0], 'Pan');
+  assert.equal(headlinesOf(stories.panela)[1], 'Syrup');
+  assert.equal(headlinesOf(stories.panela)[4], 'Panela');
+});

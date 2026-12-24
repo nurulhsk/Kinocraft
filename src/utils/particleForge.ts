@@ -73,6 +73,22 @@ export function emberBurn(age:number,time:number,index:number):{radiusScale:numb
  const flicker=.55+.45*Math.sin(t*6+index*2.3)**2;
  return {radiusScale:1-.65*q,alphaScale:(1-.55*q)*flicker};
 }
+/**
+ * Bubble wobble. Bubbles rose on the same slow sway as smoke,
+ * at constant radius — rigid beads on rails. A real bubble
+ * wobbles side to side faster as it grows/rises and its radius
+ * pulses as it deforms. Offset amplitude grows with age
+ * (0 at spawn, .018 frame-widths at the top) and radius pulses
+ * ±7%; both are smooth at 60fps (per-frame steps <.002 widths
+ * and <.01 radius scale). Amplitude carries the y edge fade:
+ * without it the offset dropped up to .018 widths in the frame
+ * where age wraps 1 to 0 (measured) — a sideways snap.
+ */
+export function bubbleWobble(age:number,time:number,index:number):{xOffset:number;radiusScale:number}{
+ const q=Math.max(0,Math.min(1,Number.isFinite(age)?age:0));
+ const t=Number.isFinite(time)?Math.max(0,time):0;
+ return {xOffset:.018*q*particleEdgeFade(1-q)*Math.sin(t*3.1+index*1.7),radiusScale:1+.07*Math.sin(t*4.3+index*2.1)};
+}
 function rand(seed:number,i:number,k:number){let n=Math.imul(seed+1,0x9e3779b1)^Math.imul(i+1,0x85ebca6b)^Math.imul(k+1,0xc2b2ae35);n=Math.imul(n^(n>>>16),0x7feb352d);return ((n^(n>>>15))>>>0)/4294967296;}
 export function particleFrame(settings:ParticleSettings,time:number){
  const s=normalizeParticles(settings); if(!s)return [];
@@ -80,9 +96,16 @@ export function particleFrame(settings:ParticleSettings,time:number){
  return Array.from({length:s.count},(_,i)=>{const a=rand(s.seed,i,0),b=rand(s.seed,i,1),c=rand(s.seed,i,2),d=rand(s.seed,i,3);let x=a,y=b,alpha=.25+.75*d,r=s.size*(.4+c),dx=0,dy=0;
  switch(s.kind){
  case 'rain': dx=-.07;dy=.8+c*.5;x=fract(a+t*dx);y=fract(b+t*dy);break;
- case 'snow': case 'pollen':dy=.035+c*.09;x=fract(a+Math.sin(t*.7+b*7)*.06);y=fract(b+t*dy);break;
+ case 'snow':dy=.035+c*.09;x=fract(a+Math.sin(t*.7+b*7)*.06);y=fract(b+t*dy);break;
+ // Pollen is not snow: it rides a breeze sideways, bobbing,
+ // settling or lifting slightly — it shared snow's straight
+ // fall (.035..125 heights/s down, no horizontal travel), so a
+ // pollen scene read as snowfall. Now dx=.025..08 widths/s of
+ // breeze against dy=-.008..004 (near-level drift), with a
+ // slow bob; reported dx/dy are the real drift velocities.
+ case 'pollen':dx=.025+c*.055;dy=-.008+c*.012;x=fract(a+t*dx+Math.sin(t*.6+b*7)*.03);y=fract(b+t*dy+Math.sin(t*.45+b*9)*.035);break;
  case 'dust':case 'stars':x=fract(a+t*(c-.5)*.035);y=fract(b+t*(d-.5)*.025);alpha*=.55+.45*Math.sin(t*2+i)**2;break;
- case 'smoke':case 'bubbles':case 'embers':{const q=fract(b+t*(.08+c*.18));y=1-q;x=fract(a+Math.sin(t+b*8)*.06);if(s.kind==='smoke'){r*=3+q*6;alpha*=.14*smokeDissipation(q);}else if(s.kind==='embers'){const burn=emberBurn(q,t,i);r*=burn.radiusScale;alpha*=burn.alphaScale;}break;}
+ case 'smoke':case 'bubbles':case 'embers':{const q=fract(b+t*(.08+c*.18));y=1-q;x=fract(a+Math.sin(t+b*8)*.06);if(s.kind==='smoke'){r*=3+q*6;alpha*=.14*smokeDissipation(q);}else if(s.kind==='embers'){const burn=emberBurn(q,t,i);r*=burn.radiusScale;alpha*=burn.alphaScale;}else{const wob=bubbleWobble(q,t,i);x=fract(x+wob.xOffset);r*=wob.radiusScale;}break;}
  case 'sparks':case 'burst':{const p=s.kind==='burst'?Math.min(1,t*.45):fract(b+t*(.3+c*.4));const angle=a*Math.PI*2;x=.5+Math.cos(angle)*p*.65;y=.7+Math.sin(angle)*p*.55+p*p*.15;alpha*=sparkLifeAlpha(p);break;}
  // Data streak length follows the drop's own fall speed, like
  // rain: dy was hardcoded .4 while drops actually fall at
