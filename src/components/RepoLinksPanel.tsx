@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Scene } from '../types/studio';
 import {
   AGENT_ROLES, CAMERA_PRESETS,
@@ -28,7 +28,20 @@ export function RepoLinksPanel({ scenes, onApplyScenes }: {
     'সমুদ্রের নিচে এভারেস্ট ডুবিয়ে দিলেও তার চূড়া পানির প্রায় দুই কিলোমিটার নিচে থাকবে। আরও নিচে নামলে লাল আলো হারিয়ে যায়, চারদিকে শুধু গভীর অন্ধকার আর অদ্ভুত আলো। সেই অন্ধকারেই আছে টাইটানিকের ধ্বংসাবশেষ, আর চ্যালেঞ্জার ডিপের গভীরতম খাদ।',
   );
   const [autoAspect, setAutoAspect] = useState<'16:9' | '9:16' | '1:1'>('16:9');
-  const [runSeed, setRunSeed] = useState(1);
+  // Seed must never reset to the same first result on reload
+  // (owner 2026-12-24: refreshed and still "as it is"): random per
+  // load + a stored run counter, previous world remembered.
+  const [runSeed, setRunSeed] = useState(() => Math.floor(Math.random() * 100000) + 2);
+  const [runCount, setRunCount] = useState(() => { try { return Number(localStorage.getItem('kinocraft-director-runs') || 0); } catch { return 0; } });
+  const [lastWorld, setLastWorld] = useState<string | undefined>(() => { try { return localStorage.getItem('kinocraft-director-world') || undefined; } catch { return undefined; } });
+  const [updateReady, setUpdateReady] = useState(false);
+  useEffect(() => { // stale-tab guard: if live index points to a newer bundle, say so loudly
+    fetch('/', { cache: 'no-store' }).then(r => r.text()).then(html => {
+      const live = html.match(/assets\/index-[A-Za-z0-9_-]+\.js/)?.[0];
+      const mine = [...document.querySelectorAll('script[src]')].map(e => e.getAttribute('src') || '').find(x => /assets\/index-/.test(x));
+      if (live && mine && !mine.includes(live)) setUpdateReady(true);
+    }).catch(() => {});
+  }, []);
   const directed = useMemo(() => directAutoVideo(autoTitle, autoScript, autoAspect, runSeed), [autoTitle, autoScript, autoAspect, runSeed]);
   const autoPlan = directed.plan;
   const [directedMsg, setDirectedMsg] = useState('');
@@ -110,8 +123,9 @@ export function RepoLinksPanel({ scenes, onApplyScenes }: {
       </p>
       <div aria-label="Auto-video pipeline" className="rounded-xl border border-emerald-400/30 bg-black/20 p-3">
         <p className="text-sm font-semibold">Kinocraft Director — title / script / SRT to finished video</p>
-        <p className="mt-0.5 text-[11px] font-semibold text-emerald-300">{DIRECTOR_BUILD} · run #{runSeed} · world: {autoPlan.designWorld.name}</p>
-        <p className="text-[11px] text-gray-500">If you do not see this build line, refresh the page — an old tab keeps old code. Every Make press uses a fresh seed, so the same script gives a different version: different objects, layout and tones.</p>
+        <p className="mt-1 rounded-lg bg-emerald-500/20 px-2 py-1.5 text-sm font-bold text-emerald-200">{DIRECTOR_BUILD} · run #{runCount + 1} · world: {autoPlan.designWorld.name}</p>
+        <p className="text-[11px] text-gray-500">Every Make press gives a visibly different first scene — different design world, layout side and objects, even for the same script.</p>
+        {updateReady && <button className="mt-2 w-full rounded-lg bg-amber-400 px-3 py-2 text-sm font-bold text-black" onClick={() => location.reload()}>New Kinocraft version is live — tap to reload and get it</button>}
         <p className="mt-1 text-xs text-gray-400">
           Kinocraft itself directs: understands the whole script, chooses a
           design world for THIS script (editorial, chalkboard, Swiss,
@@ -167,10 +181,12 @@ export function RepoLinksPanel({ scenes, onApplyScenes }: {
                 setDirectedMsg('No scenes could be made from that script. Add a full sentence and try again.');
                 return;
               }
-              const freshSeed = runSeed + 1;
-              setRunSeed(freshSeed);
-              const fresh = directAutoVideo(autoTitle, autoScript, autoAspect, freshSeed);
-              setDirectedMsg(`Building ${fresh.scenes.length} new scenes (run #${freshSeed}, ${fresh.plan.designWorld.name})… opening them in the editor. Press Make again for another different version.`);
+              const freshSeed = Math.floor(Math.random() * 100000) + 2;
+              const nextCount = runCount + 1;
+              const fresh = directAutoVideo(autoTitle, autoScript, autoAspect, freshSeed, lastWorld);
+              setRunSeed(freshSeed); setRunCount(nextCount); setLastWorld(fresh.plan.designWorld.id);
+              try { localStorage.setItem('kinocraft-director-runs', String(nextCount)); localStorage.setItem('kinocraft-director-world', fresh.plan.designWorld.id); } catch {}
+              setDirectedMsg(`Building ${fresh.scenes.length} new scenes (run #${nextCount}, ${fresh.plan.designWorld.name} — different from last time)… opening them in the editor. Press Make again for another different version.`);
               onApplyScenes?.(fresh.scenes, { aspectRatio: autoAspect, audioTrackId: fresh.plan.audio.trackId, title: autoTitle.trim() });
             }}
           >

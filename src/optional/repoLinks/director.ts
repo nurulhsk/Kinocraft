@@ -82,7 +82,7 @@ export function renderContract(plan: DirectorPlan): RenderContract {
 /** Visible build stamp: shown in the panel so a returning user can
  * confirm the live bundle is the new one (no service worker; index is
  * served no-cache, but an unrefreshed tab keeps old code). */
-export const DIRECTOR_BUILD = 'Director build 2026-12-24 · design worlds + object variants v3';
+export const DIRECTOR_BUILD = 'Director build 2026-12-24 · NEW LOOK v4 · every Make = visibly different first scene';
 
 export interface DirectorPlan {
   /** Run seed: every Make click uses a fresh seed, so re-creating the
@@ -266,13 +266,18 @@ function hashOf(text: string): number {
   for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); }
   return (h >>> 0) / 4294967295;
 }
-export function chooseDesignWorld(title: string, text: string, seed = 0): { world: DesignWorld; reason: string } {
+export function chooseDesignWorld(title: string, text: string, seed = 0, avoidWorldId?: string): { world: DesignWorld; reason: string } {
   const all = `${title} ${text}`;
   const anyCue = WORLD_CUES.some(([, rx]) => bnSafeTest(rx, all));
   // No topic cue at all: rotate among calm editorial worlds by seed —
   // never a random sticker/cinematic landing for a plain script.
-  const pool = anyCue ? DESIGN_WORLDS
+  // Repeat Make must be unmistakably different in the FIRST scene
+  // (owner 2026-12-24: "as it is" — subtle variants read as no change):
+  // the previous run's world is excluded, script still chooses among
+  // the rest by meaning.
+  const basePool = anyCue ? DESIGN_WORLDS
     : DESIGN_WORLDS.filter(w => ['editorial-newspaper', 'swiss-grid', 'warm-storybook', 'nature-organic'].includes(w.id));
+  const pool = avoidWorldId && basePool.length > 1 ? basePool.filter(w => w.id !== avoidWorldId) : basePool;
   const scored = pool.map(w => {
     let score = hashOf(`${seed * 2654435761}:${w.id}:${all}`) * (anyCue ? 0.9 : 2.4);
     const reasons: string[] = [];
@@ -556,7 +561,7 @@ export function understandScript(title: string, lines: string[]) {
   return { audience, mood, structure, intent };
 }
 
-export function planDirectorVideo(title: string, input: string, aspect: AutoVideoAspect, seed = 0): DirectorPlan {
+export function planDirectorVideo(title: string, input: string, aspect: AutoVideoAspect, seed = 0, avoidWorldId?: string): DirectorPlan {
   const { lines, source } = parseDirectorInput(input);
   const effective = lines.length ? lines : [{ text: title }];
   // Step 1: understand the whole content before touching any scene.
@@ -568,7 +573,7 @@ export function planDirectorVideo(title: string, input: string, aspect: AutoVide
       ? 'answer a curiosity question step by step'
       : 'tell the idea line by line with a clear picture each time';
   const topic = subjects[0] ?? (title || 'general explainer');
-  const chosen = chooseDesignWorld(title, effective.map(l => l.text).join(' '), seed);
+  const chosen = chooseDesignWorld(title, effective.map(l => l.text).join(' '), seed, avoidWorldId);
   const whole = understandScript(title, effective.map(l => l.text));
 
   // Continuity: a line naming no subject of its own inherits the
@@ -673,7 +678,7 @@ function buildScene(plan: DirectorPlan, sp: DirectorScenePlan, occurrence = 0): 
   // Vertical/square: stacked rows. All on the grid.
   const kickerH = landscape ? 7 : 5.5;
   const headY = g.top + kickerH + g.gap;
-  const heroLeft = landscape && (sp.scene + plan.seed) % 3 === 0;
+  const heroLeft = landscape && (sp.scene === 1 ? plan.seed % 2 === 1 : (sp.scene + plan.seed) % 3 === 0); // first scene flips side per run: visible at a glance
   const textZone = landscape
     ? { x: heroLeft ? g.x(6.6) : g.x(0), y: headY, width: g.w(5.4), height: g.bottom - headY }
     : { x: g.x(center ? 1 : 0), y: headY, width: g.w(center ? 10 : 11), height: vertical ? 17 : 19 };
@@ -880,8 +885,8 @@ export function qualityCheck(plan: DirectorPlan, scenes: Scene[]): string[] {
   return notes;
 }
 
-export function directAutoVideo(title: string, input: string, aspect: AutoVideoAspect, seed = 0): DirectorResult {
-  const plan = planDirectorVideo(title, input, aspect, seed);
+export function directAutoVideo(title: string, input: string, aspect: AutoVideoAspect, seed = 0, avoidWorldId?: string): DirectorResult {
+  const plan = planDirectorVideo(title, input, aspect, seed, avoidWorldId);
   const seen = new Map<string, number>();
   const scenes = plan.scenes.map(sp => {
     const key = sp.subject ?? sp.grammar;

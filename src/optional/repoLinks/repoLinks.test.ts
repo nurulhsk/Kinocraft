@@ -442,3 +442,12 @@ test('holdout generality: unknown topics still get designed heroes, no substring
   assert.notEqual(plain.plan.designWorld.id, 'playful-sticker');
   assert.ok(!plain.scenes.some(s => s.elements.some(e => e.soundFx?.preset === 'pro-bike-bell')));
 });
+
+test('repeat Make is unmistakably different in first scene (owner: as it is)', () => {
+  const script = 'সকালে ঘুম থেকে উঠে দেখি দরজার চাবিটা কোথাও নেই। টেবিলের নিচে খুঁজলাম। শেষে জানালার পাশে রোদে চকচক করছে সেই চাবি।';
+  const a = directAutoVideo('হারানো চাবি', script, '16:9', 12345);
+  const b = directAutoVideo('হারানো চাবি', script, '16:9', 67890, a.plan.designWorld.id);
+  assert.notEqual(b.plan.designWorld.id, a.plan.designWorld.id, 'previous world excluded on repeat');
+  const first = (r: ReturnType<typeof directAutoVideo>) => JSON.stringify(r.scenes[0].elements.map(e => [e.type, e.x, e.y, e.bgColor, e.imageUrl]));
+  assert.notEqual(first(a), first(b), 'first scene visibly different, not subtle variant');
+});
