@@ -985,6 +985,7 @@ const StageElementRenderer = React.memo(function StageElementRenderer({
               color: el.color,
               fontSize: `${Math.max(12, Math.round(el.fontSize * textScale))}px`,
               lineHeight: 1.15,
+              textShadow: '0 3px 22px rgba(0,0,0,.55), 0 1px 4px rgba(0,0,0,.6)',
             }}
             className="font-display font-bold tracking-tight text-balance"
           >

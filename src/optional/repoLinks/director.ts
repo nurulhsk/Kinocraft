@@ -82,7 +82,7 @@ export function renderContract(plan: DirectorPlan): RenderContract {
 /** Visible build stamp: shown in the panel so a returning user can
  * confirm the live bundle is the new one (no service worker; index is
  * served no-cache, but an unrefreshed tab keeps old code). */
-export const DIRECTOR_BUILD = 'Director build 2026-12-24 · NEW LOOK v7 · smooth motion, meaning typography, every scene directed';
+export const DIRECTOR_BUILD = 'Director build 2026-12-24 · NEW LOOK v8 · full-frame living environment, designed typography, every scene directed';
 
 export interface DirectorPlan {
   /** Run seed: every Make click uses a fresh seed, so re-creating the
@@ -380,12 +380,13 @@ function decide(line: string, i: number, total: number): {
 }
 
 function headlineOf(line: string, title: string, i: number): string {
-  if (i === 0 && title) return title.replace(/[?？]$/, '');
+  // Designed typography: few hero words, never title/full script.
   const nums = numbersIn(line);
   if (nums.length && Math.max(...nums) >= 100) return toLatinDigits(line.match(/[০-৯0-9][০-৯0-9,]*/)?.[0] ?? '');
-  const first = clausesOf(line)[0] ?? line;
-  const words = first.split(/\s+/).filter(Boolean);
-  return words.slice(0, 4).join(' ');
+  const subj = subjectForCaption(line);
+  if (subj) { const w = subj.label.split(/\s+/); return w[w.length - 1]; }
+  const words = (clausesOf(line)[0] ?? line).split(/\s+/).filter(Boolean);
+  return words.slice(0, 2).join(' ');
 }
 
 /**
@@ -743,7 +744,7 @@ function buildScene(plan: DirectorPlan, sp: DirectorScenePlan, occurrence = 0): 
     const secondary = sp.meaning.object ? subjectForCaption(sp.meaning.object)?.kind ?? null : null;
     const art = subjectArtElement(sp.subject, sp.kicker, `director-art-${sp.scene}`,
       world.accent, world.soft, box, null,
-      { treatment: world.treatment, variant, secondary });
+      { treatment: world.treatment, variant, secondary, fullFrame: true, aspect: plan.aspect });
     art.delay = heroDelay;
     art.animation = world.motion.hero;
     art.easing = world.motion.easing;

@@ -80,20 +80,25 @@ interface Zone { x: number; y: number; width: number; height: number }
  * text column, subject, and the caption reserve at the bottom.
  */
 function layoutFor(aspect: BridgeAspect, flip: boolean): { kicker: Zone; text: Zone; subject: Zone } {
+  // FULL-FRAME ENVIRONMENT (owner 2026-12-24, scene-1 screenshot:
+  // "Is this typography video?" — full script headline left, small
+  // blue rectangle right, dark empty). The visual IS the whole
+  // frame: Everest submerged in ocean across every edge. Typography
+  // is a designed hierarchy integrated over it — small eyebrow +
+  // few hero words — never the script. Caption pill only below.
+  const subject = { x: 0, y: 0, width: 100, height: 100 };
   if (aspect === '9:16') return {
-    kicker: { x: 7, y: 5, width: 62, height: 6 },
-    text: { x: 7, y: 14, width: 86, height: 20 },
-    subject: { x: 10, y: 36, width: 80, height: 44 },
+    kicker: { x: 7, y: 6, width: 86, height: 6 },
+    text: { x: 7, y: 12, width: 86, height: 26 },
+    subject,
   };
   if (aspect === '1:1' || aspect === '4:5') return {
-    kicker: { x: 7, y: 6, width: 58, height: 7 },
-    text: { x: 7, y: 16, width: 86, height: 22 },
-    subject: { x: 14, y: 42, width: 72, height: 36 },
+    kicker: { x: 7, y: 7, width: 86, height: 7 },
+    text: { x: 7, y: 14, width: 86, height: 28 },
+    subject,
   };
-  // 16:9 split: text column + subject, sides alternate per scene.
-  const text = { x: flip ? 52 : 6, y: 24, width: 42, height: 50 };
-  const subject = { x: flip ? 6 : 52, y: 16, width: 42, height: 60 };
-  return { kicker: { x: text.x, y: 7, width: 40, height: 8 }, text, subject };
+  const text = { x: flip ? 50 : 6, y: 16, width: 44, height: 40 };
+  return { kicker: { x: text.x, y: 8, width: 42, height: 8 }, text, subject };
 }
 const overlaps = (a: Zone, b: Zone) =>
   a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
@@ -115,6 +120,25 @@ export function keyPhrase(caption: string): string {
   const picked = (num ? [num, ...content.filter(w => w !== num)] : content).slice(0, 3);
   const phrase = picked.join(' ');
   return phrase ? phrase[0].toUpperCase() + phrase.slice(1) : caption.trim().slice(0, 40);
+}
+
+/** Designed hierarchy: eyebrow (context) + hero (few words). Number
+ * lines lead with the number; subject lines lead with the subject.
+ * Never the whole caption/script as headline. */
+export function typographyPlan(caption: string, subjectLabel: string | null): { eyebrow: string; hero: string } {
+  const num = caption.match(/\d[\d,]*\s*(?:km|meters?|metres?|%|hours?|minutes?|seconds?|years?)?/i)?.[0]?.trim();
+  const labelWords = (subjectLabel ?? '').split(/\s+/).filter(Boolean);
+  if (num && /\d/.test(num) && num.replace(/\D/g, '').length >= 1 && /km|meter|metre|%|hour|minute|second|year/i.test(num))
+    return { eyebrow: (labelWords.join(' ') || 'Depth').toUpperCase(), hero: num.replace(/\s+/, ' ') };
+  if (labelWords.length) {
+    const proper = caption.split(/\s+/).slice(1).filter(w => /^[A-Z][a-z]+$/.test(w.replace(/[^A-Za-z]/g, ''))).pop();
+    const hero = proper ? proper.replace(/[^A-Za-z]/g, '') : labelWords[labelWords.length - 1];
+    const eyebrow = labelWords.filter(w => w.toLowerCase() !== hero.toLowerCase()).join(' ')
+      || keyPhrase(caption).split(' ').slice(0, 2).join(' ');
+    return { eyebrow: eyebrow.toUpperCase(), hero: hero[0].toUpperCase() + hero.slice(1) };
+  }
+  const kp = keyPhrase(caption).split(' ');
+  return { eyebrow: kp.slice(1).join(' ').toUpperCase(), hero: kp[0] ?? '' };
 }
 
 export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '16:9'): EngineBridgeResult {
@@ -183,7 +207,7 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
       const subject = !captionHit ? null
         : { ...subjectArtElement(captionHit.kind, captionHit.label, `${scene.id}-director-subject`,
             world.accent, world.soft, zones.subject,
-            null, { treatment: world.treatment, variant: occurrence + seed + i, secondary: secondaryHit?.kind ?? null }),
+            null, { treatment: world.treatment, variant: occurrence + seed + i, secondary: secondaryHit?.kind ?? null, fullFrame: true, aspect }),
             zIndex: 10, delay: 0.15, animation: 'fade' as const, animDuration: 0.85 };
       const visible = ownElements.filter(e => !e.hidden && !e.locked);
       const untouched = ownElements.filter(e => e.hidden || e.locked);
@@ -197,32 +221,41 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
       const heading = visible.find(e => e.type === 'heading' && (e.text || '').trim());
       const body = visible.find(e => e.type === 'body' && (e.text || '').trim() &&
         (e.text || '').trim() !== scene.caption.trim());
-      const headlineText = keyPhrase(scene.caption);
+      const typo = typographyPlan(scene.caption, captionHit?.label ?? null);
+      const ink = '#FFFFFF';
+      const eyebrow: CanvasElement = {
+        id: `${scene.id}-director-eyebrow`, type: 'body', label: 'Director eyebrow',
+        text: typo.eyebrow, ...zones.kicker,
+        color: world.accent, fontFamily: world.font, fontSize: 30,
+        opacity: 1, animation: 'fade', delay: 0.05, animDuration: 0.85,
+        zIndex: 20, hidden: false,
+      } as CanvasElement;
       const headline: CanvasElement = {
         ...(heading ?? {} as CanvasElement),
         id: heading?.id ?? `${scene.id}-director-headline`,
-        type: 'heading', label: heading?.label ?? 'Director headline',
-        text: headlineText, ...zones.text,
-        color: world.ink, fontFamily: world.font,
-        fontSize: headlineText.length > 26 ? 52 : headlineText.length > 16 ? 64 : 78,
-        opacity: 1, animation: 'fade', delay: 0.05, animDuration: 0.85,
+        type: 'heading', label: 'Director headline',
+        text: typo.hero, ...zones.text,
+        color: ink, fontFamily: world.font,
+        fontSize: typo.hero.length > 12 ? 84 : typo.hero.length > 8 ? 104 : 128,
+        opacity: 1, animation: 'fade', delay: 0.12, animDuration: 0.9,
         zIndex: 20, hidden: false,
       } as CanvasElement;
       const bodyEl: CanvasElement | null = body ? {
         ...body, x: zones.text.x, width: zones.text.width,
         y: zones.text.y + zones.text.height - 12, height: 12,
-        color: world.ink, fontFamily: world.font,
+        color: '#FFFFFF', fontFamily: world.font,
         fontSize: Math.min(body.fontSize || 28, 28), zIndex: 20,
       } : null;
       // Grid invariant: kicker/text/subject zones must not overlap.
-      if (overlaps(zones.text, zones.subject))
-        throw new Error('director layout zones overlap');
+      if (overlaps(zones.kicker, zones.text) && zones.kicker.y + zones.kicker.height > zones.text.y + 2)
+        throw new Error('director typography zones overlap');
       next.elements = [
-        { id: `${scene.id}-director-pattern`, type: 'pattern-visual', label: 'Director background v7',
+        { id: `${scene.id}-director-pattern`, type: 'pattern-visual', label: 'Director background v8',
           x: 0, y: 0, width: 100, height: 100, color: world.soft, bgColor: bgPair[0],
           patternKind: world.pattern, visualSeed: seed + i * 7, fontSize: 16, opacity: world.patternOpacity,
           animation: 'fade', delay: 0, animDuration: 0.5, zIndex: -11 } as CanvasElement,
         ...untouched,
+        eyebrow,
         headline,
         ...(bodyEl ? [bodyEl] : []),
         ...(hero ? [{ ...hero, ...zones.subject, zIndex: 10 }] : []),

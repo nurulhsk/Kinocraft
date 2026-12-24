@@ -113,11 +113,11 @@ export function subjectForCaption(caption: string): { kind: SubjectKind; label: 
 function art(kind: SubjectKind, accent: string, soft: string): string {
   const g = '#F4F6F8';
   switch (kind) {
-    case 'everest': return `<rect width="480" height="300" fill="#BFE8F5"/><path d="M0 92 Q40 74 80 92 T160 92 T240 92 T320 92 T400 92 T480 92 V300 H0Z" fill="#14708F"/><path d="M0 130 Q40 114 80 130 T160 130 T240 130 T320 130 T400 130 T480 130 V300 H0Z" fill="#0E5A78" opacity=".85"/><path d="M55 300 L240 118 L425 300Z" fill="#3E5568"/><path d="M240 118 L425 300 H300 L240 190Z" fill="#324A5C"/><path d="M186 172 L240 118 L296 172 L264 156 L240 182 L216 156Z" fill="${g}"/><path d="M150 232 l34-44 26 30M300 238 l-30-40" stroke="#5B7A90" stroke-width="8" fill="none" stroke-linecap="round"/><path d="M0 92 H480" stroke="${g}" stroke-width="5" stroke-dasharray="16 11"/><path d="M428 92 V168" stroke="${accent}" stroke-width="7"/><path d="M414 150 l14 22 14-22Z" fill="${accent}"/><text x="428" y="76" font-size="27" font-weight="800" text-anchor="middle" fill="#0B3A56" font-family="sans-serif">2 km</text><g fill="#DFF6FF" opacity=".9"><circle cx="92" cy="150" r="7"/><circle cx="112" cy="122" r="5"/><circle cx="368" cy="205" r="6"/><circle cx="388" cy="178" r="4"/></g><path d="M58 212 q20-15 40 0 q-20 13-40 0Z" fill="${accent}"/><circle cx="88" cy="209" r="3.5" fill="#10222B"/><path d="M382 252 q17-12 34 0 q-17 11-34 0Z" fill="${soft}"/>`;
+    case 'everest': return `<rect width="480" height="300" fill="#BFE8F5"/><path d="M0 92 Q40 74 80 92 T160 92 T240 92 T320 92 T400 92 T480 92 V300 H0Z" fill="#14708F"/><path d="M0 130 Q40 114 80 130 T160 130 T240 130 T320 130 T400 130 T480 130 V300 H0Z" fill="#0E5A78" opacity=".85"/><path d="M30 300 L240 105 L450 300Z" fill="#4A657C"/><path d="M240 105 L450 300 H310 L240 185Z" fill="#38506A"/><path d="M120 300 L240 170 L360 300Z" fill="#2E4359" opacity=".8"/><path d="M182 168 L240 105 L300 168 L266 150 L240 180 L214 150Z" fill="${g}"/><path d="M150 232 l34-44 26 30M300 238 l-30-40" stroke="#5B7A90" stroke-width="8" fill="none" stroke-linecap="round"/><path d="M0 92 H480" stroke="${g}" stroke-width="5" stroke-dasharray="16 11"/><path d="M398 92 V168" stroke="${accent}" stroke-width="7"/><path d="M384 150 l14 22 14-22Z" fill="${accent}"/><text x="398" y="76" font-size="27" font-weight="800" text-anchor="middle" fill="#0B3A56" font-family="sans-serif">2 km</text><g fill="#DFF6FF" opacity=".9"><circle cx="92" cy="150" r="7"/><circle cx="112" cy="122" r="5"/><circle cx="368" cy="205" r="6"/><circle cx="388" cy="178" r="4"/></g><path d="M58 212 q20-15 40 0 q-20 13-40 0Z" fill="${accent}"/><circle cx="88" cy="209" r="3.5" fill="#10222B"/><path d="M382 252 q17-12 34 0 q-17 11-34 0Z" fill="${soft}"/>`;
     case 'depth': return `<path d="M0 60 Q60 42 120 60 T240 60 T360 60 T480 60 V300 H0Z" fill="#0E3A52"/><path d="M0 150 Q60 132 120 150 T240 150 T360 150 T480 150 V300 H0Z" fill="#0A2A3E"/><path d="M0 240 Q60 222 120 240 T240 240 T360 240 T480 240 V300 H0Z" fill="#061C2B"/><path d="M240 55 V245" stroke="${accent}" stroke-width="7" stroke-dasharray="4 14" stroke-linecap="round"/><path d="M222 228 l18 30 18-30Z" fill="${accent}"/><circle cx="240" cy="52" r="13" fill="${accent}"/>`;
     case 'redlight': return `<path d="M0 90 Q60 72 120 90 T240 90 T360 90 T480 90 V300 H0Z" fill="#0E3A52"/><circle cx="150" cy="170" r="58" fill="#E5484D" opacity=".28"/><circle cx="150" cy="170" r="34" fill="#E5484D" opacity=".45"/><path d="M118 138 L182 202M182 138 L118 202" stroke="${g}" stroke-width="13" stroke-linecap="round"/><path d="M330 130 q34 44 0 78 q-34-34 0-78Z" fill="#57E389"/><path d="M330 208 v34" stroke="#57E389" stroke-width="9" stroke-linecap="round"/><circle cx="330" cy="258" r="10" fill="#57E389"/>`;
     case 'diver': return `<path d="M0 70 Q60 52 120 70 T240 70 T360 70 T480 70 V300 H0Z" fill="#0E3A52"/><circle cx="300" cy="120" r="27" fill="#E8B48C"/><rect x="262" y="140" width="30" height="78" rx="14" fill="${soft}"/><path d="M300 148 q-52 30-58 92M300 155 q48 22 84 6M285 215 l-42 58M305 218 l30 60" stroke="${g}" stroke-width="19" fill="none" stroke-linecap="round"/><path d="M232 278 l-34 12 40 8ZM338 282 l36 6-34 14Z" fill="${accent}"/><g fill="${soft}" opacity=".8"><circle cx="345" cy="88" r="8"/><circle cx="365" cy="64" r="6"/><circle cx="330" cy="52" r="5"/></g>`;
-    case 'glowfish': return `<rect width="480" height="300" fill="#04121F"/><path d="M90 165 q85-72 190-38 q62 20 92 38 q-30 20-92 40 q-105 32-190-40Z" fill="#123A52"/><path d="M372 165 l62-42 v84Z" fill="#123A52"/><circle cx="150" cy="152" r="9" fill="${accent}"/><path d="M185 118 q-14-44 34-58" stroke="${accent}" stroke-width="7" fill="none" stroke-linecap="round"/><circle cx="226" cy="58" r="15" fill="${accent}"/><circle cx="226" cy="58" r="27" fill="${accent}" opacity=".25"/><g fill="${soft}"><circle cx="240" cy="185" r="7"/><circle cx="285" cy="195" r="6"/><circle cx="325" cy="182" r="7"/><circle cx="205" cy="198" r="5"/></g>`;
+    case 'glowfish': return `<rect width="480" height="300" fill="#04121F"/><path d="M90 165 q85-72 190-38 q62 20 92 38 q-30 20-92 40 q-105 32-190-40Z" fill="#2A6B8F"/><path d="M372 165 l62-42 v84Z" fill="#2A6B8F"/><circle cx="150" cy="152" r="9" fill="${accent}"/><path d="M185 118 q-14-44 34-58" stroke="${accent}" stroke-width="7" fill="none" stroke-linecap="round"/><circle cx="226" cy="58" r="15" fill="${accent}"/><circle cx="226" cy="58" r="27" fill="${accent}" opacity=".25"/><g fill="${soft}"><circle cx="240" cy="185" r="7"/><circle cx="285" cy="195" r="6"/><circle cx="325" cy="182" r="7"/><circle cx="205" cy="198" r="5"/></g>`;
     case 'titanic': return `<rect width="480" height="300" fill="#061C2B"/><path d="M40 238 L120 168 H360 L425 205 L400 238Z" fill="#2A3644"/><rect x="150" y="128" width="170" height="42" fill="#33465A"/><g fill="${accent}">${[0,1,2,3,4,5].map(i=>`<circle cx="${168+i*27}" cy="149" r="6"/>`).join('')}</g><path d="M205 128 V82M300 128 V82" stroke="#46586B" stroke-width="17"/><path d="M120 168 L62 112" stroke="#46586B" stroke-width="11" stroke-linecap="round"/><path d="M0 248 Q120 230 240 248 T480 248 V300 H0Z" fill="#0A2A3E"/><path d="M385 60 l-70 92" stroke="${soft}" stroke-width="26" opacity=".16" stroke-linecap="round"/>`;
     case 'submarine': return `<rect width="480" height="300" fill="#061C2B"/><ellipse cx="225" cy="165" rx="150" ry="52" fill="#E8B33C"/><rect x="195" y="98" width="72" height="34" rx="12" fill="#C9932B"/><path d="M368 165 l58-44 v88Z" fill="#C9932B"/><g fill="#10222B"><circle cx="150" cy="162" r="13"/><circle cx="205" cy="162" r="13"/><circle cx="260" cy="162" r="13"/></g><path d="M95 165 h-42M70 128 v74" stroke="${soft}" stroke-width="11" stroke-linecap="round"/><rect x="408" y="196" width="42" height="66" rx="8" fill="#B9C4CE"/><path d="M408 214 h42M408 244 h42" stroke="#7C8A96" stroke-width="6"/><path d="M395 178 l22 14M455 178 l-20 14" stroke="${accent}" stroke-width="8" stroke-linecap="round"/>`;
     case 'snailfish': return `<rect width="480" height="300" fill="#04121F"/><path d="M70 168 q70-58 168-44 q88 12 128 44 q-40 34-128 46 q-98 12-168-46Z" fill="#F2D7D9"/><path d="M366 168 q52-30 66 0 q-14 32-66 0Z" fill="#E8BFC4"/><circle cx="138" cy="154" r="9" fill="#16202C"/><path d="M185 205 q26 30 62 26" stroke="#E8BFC4" stroke-width="13" fill="none" stroke-linecap="round"/><g fill="${soft}" opacity=".75"><circle cx="110" cy="80" r="5"/><circle cx="300" cy="62" r="6"/><circle cx="405" cy="95" r="5"/><circle cx="240" cy="258" r="6"/></g>`;
@@ -197,27 +197,62 @@ function detailLayer(variant: number, accent: string, soft: string): string {
   }
 }
 export interface SubjectArtOptions {
+  /** Full-frame environment: art bleeds to every edge (slice crop per
+   * aspect), background kept, living motion inside the scene. */
+  fullFrame?: boolean;
+  aspect?: '16:9' | '9:16' | '1:1' | '4:5';
   treatment?: ArtTreatment;
   /** 0..n — occurrence/run variant: crop, mirror and detail change. */
   variant?: number;
   /** A second subject the line names (relation object), composited in. */
   secondary?: SubjectKind | null;
 }
+
+/** Living motion inside the scene (owner 2026-12-24: visuals must be
+ * animated meaningfully — water, bubbles, fish, light moving — not a
+ * static picture; smooth and earned, no jitter/random). SMIL inside
+ * the SVG: gentle spline-eased loops matched to the environment. */
+const UNDERWATER: SubjectKind[] = ['everest','depth','redlight','diver','glowfish','titanic','submarine','snailfish','trench','pressure','sea'];
+function livingLayer(kind: SubjectKind, accent: string, soft: string): string {
+  const ease = 'calcMode="spline" keySplines="0.42 0 0.58 1;0.42 0 0.58 1" keyTimes="0;0.5;1"';
+  if (UNDERWATER.includes(kind)) {
+    const bubbles = [70,150,330,405].map((x,i)=>
+      `<circle cx="${x}" cy="${265-(i%2)*40}" r="${4+(i%3)*2}" fill="#DFF6FF" opacity=".75"><animate attributeName="cy" values="${265-(i%2)*40};${120-(i%2)*30};${265-(i%2)*40}" dur="${6+i*1.7}s" repeatCount="indefinite" ${ease}/><animate attributeName="opacity" values=".15;.8;.15" dur="${6+i*1.7}s" repeatCount="indefinite" ${ease}/></circle>`).join('');
+    const fish = `<g><animateTransform attributeName="transform" type="translate" values="-30 0;36 0;-30 0" dur="11s" repeatCount="indefinite" ${ease}/><path d="M96 196 q22-16 44 0 q-22 14-44 0Z" fill="${accent}" opacity=".9"/><circle cx="130" cy="193" r="3.5" fill="#10222B"/><path d="M352 232 q18-13 36 0 q-18 12-36 0Z" fill="${soft}" opacity=".85"/></g>`;
+    const rays = `<g opacity=".14" fill="#BFE8F5"><animate attributeName="opacity" values=".07;.17;.07" dur="7s" repeatCount="indefinite" ${ease}/><path d="M90 0 L150 0 L95 300 L35 300Z"/><path d="M300 0 L345 0 L300 300 L255 300Z"/></g>`;
+    const wave = `<path d="M-60 84 Q0 66 60 84 T180 84 T300 84 T420 84 T540 84" stroke="#DFF6FF" stroke-width="4" fill="none" opacity=".5"><animateTransform attributeName="transform" type="translate" values="0 0;-60 0;0 0" dur="9s" repeatCount="indefinite" ${ease}/></path>`;
+    return rays + wave + fish + bubbles;
+  }
+  if (['forest','farm','village','winter','rain','climate'].includes(kind)) {
+    return `<g fill="${soft}"><animateTransform attributeName="transform" type="translate" values="0 0;14 10;0 0" dur="8s" repeatCount="indefinite" ${ease}/><circle cx="90" cy="70" r="5" opacity=".8"/><circle cx="180" cy="45" r="4" opacity=".7"/><circle cx="360" cy="80" r="5" opacity=".8"/><circle cx="420" cy="50" r="4" opacity=".7"/></g>`
+      + `<g stroke="${accent}" stroke-width="5" fill="none" stroke-linecap="round" opacity=".8"><animateTransform attributeName="transform" type="translate" values="0 0;10 -4;0 0" dur="6s" repeatCount="indefinite" ${ease}/><path d="M330 58 q12-12 24 0 q12-12 24 0"/></g>`;
+  }
+  if (['space','marsmap','technology','music','heart','glowfish'].includes(kind)) {
+    return `<g fill="${accent}"><animate attributeName="opacity" values=".35;1;.35" dur="4.5s" repeatCount="indefinite" ${ease}/><path d="M80 60 l5 14 14 5-14 5-5 14-5-14-14-5 14-5Z"/><path d="M405 85 l4 11 11 4-11 4-4 11-4-11-11-4 11-4Z"/><circle cx="180" cy="42" r="4"/><circle cx="320" cy="52" r="3.5"/></g>`;
+  }
+  // Gentle ambient drift for every other environment: never static.
+  return `<g fill="${soft}" opacity=".55"><animateTransform attributeName="transform" type="translate" values="0 0;16 -8;0 0" dur="10s" repeatCount="indefinite" ${ease}/><circle cx="80" cy="240" r="6"/><circle cx="400" cy="225" r="7"/><circle cx="240" cy="262" r="5"/></g>`;
+}
+const FULL_VIEWS: Record<string,string> = {
+  '16:9': '0 15 480 270', '9:16': '155 0 170 300', '1:1': '90 0 300 300', '4:5': '120 0 240 300',
+};
 const VARIANT_VIEWS = ['0 0 480 300', '36 14 408 255', '0 0 480 300', '72 30 360 225', '-24 6 480 300'];
 export function subjectArtSvg(kind: SubjectKind, accent: string, soft: string, opts: SubjectArtOptions = {}): string {
   const variant = Math.abs(opts.variant ?? 0);
   const treatment = opts.treatment ?? 'flat';
   // Frameless: strip the art's full-canvas background rect so the
   // object sits in the one whole frame, not in a rectangular card.
-  let inner = art(kind, accent, soft).replace(/<rect width="480" height="300"[^>]*\/>/, '');
-  if (opts.secondary && opts.secondary !== kind) {
+  let inner = opts.fullFrame ? art(kind, accent, soft)
+    : art(kind, accent, soft).replace(/<rect width="480" height="300"[^>]*\/>/, '');
+  if (opts.secondary && opts.secondary !== kind && !['sea','time','people','chart','depth'].includes(opts.secondary) && !UNDERWATER.includes(kind)) {
     inner += `<g transform="translate(318 178) scale(.34)">${art(opts.secondary, accent, soft).replace(/<rect width="480" height="300"[^>]*\/>/, '')}</g>`;
   }
-  inner += detailLayer(variant, accent, soft);
-  const palette = TREATMENT_PALETTES[treatment];
+  if (!UNDERWATER.includes(kind)) inner += detailLayer(variant, accent, soft);
+  inner += livingLayer(kind, accent, soft);
+  const palette = opts.fullFrame ? undefined : TREATMENT_PALETTES[treatment];
   if (palette) inner = remapPalette(inner, palette);
-  else if (treatment === 'duotone') inner = remapPalette(inner, ['#191924', soft, accent, '#E8E4DA', '#FFFFFF']);
-  const mirror = variant % 5 === 2;
+  else if (!opts.fullFrame && treatment === 'duotone') inner = remapPalette(inner, ['#191924', soft, accent, '#E8E4DA', '#FFFFFF']);
+  const mirror = !opts.fullFrame && variant % 5 === 2;
   const filter = treatment === 'sticker'
     ? `<defs><filter id="stk" x="-20%" y="-20%" width="140%" height="140%"><feMorphology in="SourceAlpha" operator="dilate" radius="7" result="d"/><feFlood flood-color="#FFFFFF"/><feComposite in2="d" operator="in" result="o"/><feMerge><feMergeNode in="o"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>`
     : treatment === 'neon'
@@ -225,7 +260,9 @@ export function subjectArtSvg(kind: SubjectKind, accent: string, soft: string, o
       : '';
   const wrap = (filter ? `<g filter="url(#stk)">` : '<g>') + inner + '</g>';
   const body = mirror ? `<g transform="translate(480 0) scale(-1 1)">${wrap}</g>` : wrap;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${VARIANT_VIEWS[variant % 5]}" preserveAspectRatio="xMidYMid meet">${filter}${body}</svg>`;
+  const view = opts.fullFrame ? FULL_VIEWS[opts.aspect ?? '16:9'] : VARIANT_VIEWS[variant % 5];
+  const par = opts.fullFrame ? 'xMidYMid slice' : 'xMidYMid meet';
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${view}" preserveAspectRatio="${par}">${filter}${body}</svg>`;
 }
 
 const ILLUSTRATION_SUBJECT: [RegExp, SubjectKind][] = [

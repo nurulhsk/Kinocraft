@@ -163,7 +163,7 @@ test('subject visual matches the script line, not a generic template', () => {
     'Director subject visual: Forest',
   ]);
   // Wide text makes room for the subject panel.
-  assert.equal(bridged[0].elements.find(e => e.type === 'heading')?.width, 42);
+  assert.ok((bridged[0].elements.find(e => e.type === 'heading')?.text ?? '').split(/\s+/).length <= 3, 'hero few words');
   // Engine art suppressed; director meaning object owns the frame.
   const illustrated = mk('Forests absorb carbon');
   (illustrated.elements as unknown[]).push(
@@ -528,7 +528,7 @@ test('long holdout: every scene directed, distinct, frameless, sync exact (owner
     const subject = s.elements.find(e => e.label.startsWith('Director subject'));
     assert.ok(subject, `scene ${i + 1} has meaning object`);
     assert.equal(subject?.diagram, true, 'frameless: no inner card');
-    assert.ok(!decodeURIComponent(subject?.imageUrl ?? '').includes('<rect width="480" height="300"'), 'no rectangle background in art');
+    assert.ok(subject?.width === 100 && subject?.height === 100, 'full-frame environment, no small rectangle');
     assert.ok(!s.elements.some(e => e.label === 'Director kicker'), 'no internal style label on canvas');
     const head = s.elements.find(e => e.type === 'heading');
     assert.ok(head && head.text !== s.caption, 'headline is designed phrase, not caption duplicate');
@@ -542,7 +542,7 @@ test('long holdout: every scene directed, distinct, frameless, sync exact (owner
   v.forEach(s => {
     const subject = s.elements.find(e => e.label.startsWith('Director subject'));
     const head = s.elements.find(e => e.type === 'heading');
-    assert.ok(subject && head && subject.y > head.y + head.height, 'vertical stacked, no overlap');
+    assert.ok(subject && head && subject.width === 100 && subject.height === 100, 'vertical full-frame environment');
   });
 });
 
@@ -562,5 +562,34 @@ test('v7 meaning composition: relation subjects, calm transitions', () => {
   assert.match(labels[2] ?? '', /Music|Café/);
   assert.ok(labels.every(Boolean), 'every scene has a visual');
   assert.equal(b[3].transition, 'dissolve', 'no random transition');
-  assert.ok(b.every(s => s.elements.some(e => e.label === 'Director background v7')));
+  assert.ok(b.every(s => s.elements.some(e => e.label === 'Director background v8')));
+});
+
+test('v8 full-frame living environment, designed typography not script', () => {
+  const mk = (caption: string) => ({ ...scene(caption, 4), transition: 'cut',
+    backgroundType: 'solid', backgroundColor: '#101820', elements: [] }) as unknown as Scene;
+  const input = [
+    mk('If you dropped Mount Everest into the deepest part of the ocean,'),
+    mk('its peak would still be 2 km underwater'),
+    mk('At 1000 meters the sunlight is gone and creatures make their own light'),
+    mk('The farmer cut golden wheat in the field'),
+  ];
+  for (const aspect of ['16:9', '9:16'] as const) {
+    const { scenes: b } = enhanceGeneratedScenes(input, aspect);
+    b.forEach((s, i) => {
+      const subj = s.elements.find(e => e.label.startsWith('Director subject'));
+      assert.ok(subj && subj.x === 0 && subj.y === 0 && subj.width === 100 && subj.height === 100,
+        `scene ${i} visual is whole frame, not rectangle`);
+      const svg = decodeURIComponent(subj!.imageUrl!.split(',')[1]);
+      assert.match(svg, /preserveAspectRatio="xMidYMid slice"/);
+      assert.match(svg, /<animate/, 'living motion inside scene');
+      const head = s.elements.find(e => e.type === 'heading');
+      assert.ok(head && (head.text ?? '').split(/\s+/).length <= 3, 'hero few words');
+      assert.notEqual(head!.text, input[i].caption, 'never full script headline');
+      assert.equal(s.caption, input[i].caption, 'caption sync untouched');
+      assert.equal(s.duration, 4);
+    });
+    assert.match(b[0].elements.find(e => e.type === 'heading')!.text ?? '', /Everest/);
+    assert.match(b[1].elements.find(e => e.type === 'heading')!.text ?? '', /2 km/);
+  }
 });
