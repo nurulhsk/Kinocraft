@@ -37,10 +37,11 @@ export function chooseTransition(prev: Scene, next: Scene, index: number): Trans
   if (/mars|planet|space|orbit|another world|new chapter/.test(b) && !/mars|planet|space|orbit/.test(a)) return preset('dip-chapter');
   if (/\b(?:better|worse|compared|versus|vs|instead|before and after|than)\b/.test(b) && /\b(?:better|worse|compared|versus|vs|instead|before and after)\b/.test(b)) return preset('directional-wipe');
   if ((da !== null && db !== null && db > da) || /\b(?:deeper|descend|sinking|going down|further down)\b/.test(b)) return preset('descent-push');
-  if (/\b(?:suddenly|but then|crash)\b/.test(b)) return preset('sharp-cut');
-  if (/\b(?:found|discovered|reveal|look|see|first time|appears?)\b/.test(b)) return preset('zoom-through');
-  if (/\b(?:remember|memory|dream|quiet|darkness|dark|own light)\b/.test(b)) return preset('blur-crossfade');
-  if (/\b(?:journey|travel|across|arrived|reached|next stop)\b/.test(b)) return preset('push-left');
+  if (/\b(?:suddenly|but then|crash|fear|storm broke|erupted|explod\w*)\b/.test(b)) return preset('sharp-cut');
+  if (/\b(?:found|discovered|reveal|look|see|first time|appears?|celebrat\w*|wonder|amazing)\b/.test(b) || b.includes('?')) return preset('zoom-through');
+  if (/\b(?:remember|memory|dream|quiet|darkness|dark|own light|waited|years passed|grew older)\b/.test(b)) return preset('blur-crossfade');
+  if (/\b(?:journey|travel|across|arrived|reached|next stop|crossed|carried|flowed|sailed|drove|walked)\b/.test(b)) return preset('push-left');
+  if (/\b(?:rose|rising|grew|growth|climbed|higher|increased)\b/.test(b)) return preset('descent-push');
   return preset('continuity-dissolve');
 }
 export function sceneCues(scene: Scene): SceneCue[] {

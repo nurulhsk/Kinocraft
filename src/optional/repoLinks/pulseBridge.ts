@@ -105,22 +105,22 @@ function layoutFor(aspect: BridgeAspect, flip: boolean, mode: TypoMode = 'side')
     subject,
   });
   if (aspect === '9:16') {
-    if (mode === 'number') return pair(7, 10, 86, 24);
-    if (mode === 'center') return pair(7, 30, 86, 24);
-    if (mode === 'lower') return pair(7, 56, 86, 22);
-    return pair(7, flip ? 34 : 8, 86, 26);
+    if (mode === 'number') return pair(9, 10, 82, 24);
+    if (mode === 'center') return pair(9, 30, 82, 24);
+    if (mode === 'lower') return pair(9, 56, 82, 22);
+    return pair(9, flip ? 34 : 8, 82, 26);
   }
   if (aspect === '1:1' || aspect === '4:5') {
-    if (mode === 'number') return pair(7, 9, 86, 26);
+    if (mode === 'number') return pair(9, 9, 82, 26);
     if (mode === 'center') return pair(12, 28, 76, 26);
-    if (mode === 'lower') return pair(7, 58, 80, 22);
-    return pair(7, flip ? 36 : 8, 86, 28);
+    if (mode === 'lower') return pair(9, 58, 80, 22);
+    return pair(9, flip ? 36 : 8, 82, 28);
   }
-  if (mode === 'hook') return pair(6, 7, 54, 36);
-  if (mode === 'number') return pair(flip ? 56 : 6, 9, 38, 32);
+  if (mode === 'hook') return pair(9, 8, 52, 36);
+  if (mode === 'number') return pair(flip ? 55 : 9, 10, 36, 32);
   if (mode === 'center') return pair(24, 8, 52, 32);
-  if (mode === 'lower') return pair(flip ? 42 : 6, 56, 52, 24);
-  return pair(flip ? 50 : 6, 8, 44, 34);
+  if (mode === 'lower') return pair(flip ? 42 : 9, 56, 50, 24);
+  return pair(flip ? 50 : 9, 9, 42, 34);
 }
 /** Environment lighting from meaning/depth (owner 2026-12-24: no sun
  * disc at depth/deepest unless the line says sunlight is present). */
@@ -139,13 +139,13 @@ export function environmentLight(caption: string): 'surface' | 'dim' | 'dark' {
 export function cameraForMeaning(caption: string, mode: TypoMode, flip: boolean) {
   const base = { enabled: true, easing: 'smooth' as const, start: 0, end: 100 };
   if (/\b(?:down|deep|deeper|sink|sinking|descend|below|underwater)\b/i.test(caption) && mode !== 'hook')
-    return { ...base, from: { x: 50, y: 43, zoom: 1.05 }, to: { x: flip ? 54 : 46, y: 57, zoom: 1.12 } };
+    return { ...base, from: { x: 50, y: 43, zoom: 1.05 }, to: { x: flip ? 53 : 47, y: 55, zoom: 1.09 } };
   switch (mode) {
-    case 'hook': return { ...base, from: { x: 50, y: 50, zoom: 1 }, to: { x: 57, y: 52, zoom: 1.11 } };
-    case 'number': return { ...base, from: { x: 50, y: 50, zoom: 1.02 }, to: { x: flip ? 63 : 37, y: 44, zoom: 1.14 } };
-    case 'center': return { ...base, from: { x: 43, y: 50, zoom: 1.09 }, to: { x: 57, y: 50, zoom: 1.09 } };
-    case 'lower': return { ...base, from: { x: 50, y: 56, zoom: 1.13 }, to: { x: 50, y: 50, zoom: 1.03 } };
-    default: return { ...base, from: { x: flip ? 59 : 41, y: 50, zoom: 1.05 }, to: { x: 50, y: 52, zoom: 1.11 } };
+    case 'hook': return { ...base, from: { x: 50, y: 50, zoom: 1 }, to: { x: 53, y: 51, zoom: 1.07 } };
+    case 'number': return { ...base, from: { x: 50, y: 50, zoom: 1.02 }, to: { x: flip ? 54 : 46, y: 46, zoom: 1.09 } };
+    case 'center': return { ...base, from: { x: 47, y: 50, zoom: 1.06 }, to: { x: 53, y: 50, zoom: 1.06 } };
+    case 'lower': return { ...base, from: { x: 50, y: 54, zoom: 1.09 }, to: { x: 50, y: 50, zoom: 1.03 } };
+    default: return { ...base, from: { x: flip ? 54 : 46, y: 50, zoom: 1.04 }, to: { x: 50, y: 51, zoom: 1.08 } };
   }
 }
 /** Emotion drives generation (owner: PulseCut understands script,
@@ -194,7 +194,8 @@ export function typographyPlan(caption: string, subjectLabel: string | null): { 
     return { eyebrow: (labelWords.join(' ') || 'Depth').toUpperCase(), hero: num.replace(/\s+/, ' ') };
   if (labelWords.length) {
     const proper = caption.split(/\s+/).slice(1).filter(w => /^[A-Z][a-z]+$/.test(w.replace(/[^A-Za-z]/g, ''))).pop();
-    const hero = proper ? proper.replace(/[^A-Za-z]/g, '') : labelWords[labelWords.length - 1];
+    const generic = /^(object|visual|scene|thing)$/i.test(labelWords[labelWords.length - 1]);
+    const hero = proper ? proper.replace(/[^A-Za-z]/g, '') : generic ? keyPhrase(caption).split(' ')[0] : labelWords[labelWords.length - 1];
     const eyebrow = labelWords.filter(w => w.toLowerCase() !== hero.toLowerCase()).join(' ')
       || keyPhrase(caption).split(' ').slice(0, 2).join(' ');
     return { eyebrow: eyebrow.toUpperCase(), hero: hero[0].toUpperCase() + hero.slice(1) };
@@ -295,15 +296,15 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
       const emo = EMOTION_DIRECTION[emotion];
       const light = (() => { const l = environmentLight(scene.caption);
         const underwater = captionHit && ['everest','depth','redlight','diver','glowfish','titanic','submarine','snailfish','trench','pressure','sea'].includes(captionHit.kind);
-        return l === 'surface' && underwater ? 'dim' as const : l; })();
+        return l === 'surface' && (underwater || emotion === 'fear' || emotion === 'sad') ? 'dim' as const : l; })();
       const typo = typographyPlan(scene.caption, captionHit?.label ?? null);
       next.backgroundGradient = `linear-gradient(${angle}deg, ${mixHex(bgPair[0], emo.tint, 0.45)} 0%, ${mixHex(bgPair[1], emo.tint, 0.3)} 100%)`;
       next.backgroundColor = mixHex(bgPair[0], emo.tint, 0.45);
       const mode = typoModeFor(scene.caption, typo.hero, light, i);
       const zones = layoutFor(aspect, i % 2 === 1, mode);
       // Eyebrow never clipped: widen its zone to fit the words.
-      zones.kicker.width = Math.min(88, Math.max(zones.kicker.width, typo.eyebrow.length * 1.45 + 4));
-      zones.kicker.x = Math.min(zones.kicker.x, 94 - zones.kicker.width);
+      zones.kicker.width = Math.min(82, Math.max(zones.kicker.width, typo.eyebrow.length * 1.45 + 4));
+      zones.kicker.x = Math.max(9, Math.min(zones.kicker.x, 91 - zones.kicker.width));
       const subject = !captionHit ? null
         : { ...subjectArtElement(captionHit.kind, captionHit.label, `${scene.id}-director-subject`,
             world.accent, world.soft, zones.subject,
@@ -343,7 +344,7 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
         type: 'heading', label: 'Director headline',
         text: typo.hero, ...zones.text,
         color: ink, fontFamily: world.font,
-        fontSize: Math.round((typo.hero.length > 12 ? 76 : typo.hero.length > 8 ? 88 : typo.hero.length > 5 ? 104 : 128) * emo.typeScale),
+        fontSize: Math.round(Math.min(typo.hero.length > 12 ? 76 : typo.hero.length > 8 ? 88 : typo.hero.length > 5 ? 104 : 128, (zones.text.width / 100 * 1280) / Math.max(1, typo.hero.length * 0.56)) * emo.typeScale),
         opacity: 1, animation: 'fade', delay: wordTime(scene.caption, typo.hero, scene.duration), animDuration: +(0.9 * emo.pace).toFixed(2),
         zIndex: 20, hidden: false,
       } as CanvasElement;
@@ -389,7 +390,7 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
         typographyPlan(scene.caption, null).hero, environmentLight(scene.caption), i);
       const camera = structure === 'measured-descent-or-scale' && mode === 'number'
         ? { enabled: true, easing: 'smooth' as const, start: 0, end: 100,
-            from: { x: 50, y: 42, zoom: 1.04 }, to: { x: i % 2 === 1 ? 56 : 44, y: 58, zoom: 1.13 } }
+            from: { x: 50, y: 42, zoom: 1.04 }, to: { x: i % 2 === 1 ? 53 : 47, y: 56, zoom: 1.09 } }
         : cameraForMeaning(scene.caption, mode, i % 2 === 1);
       previousCamera = JSON.stringify(camera);
       if (JSON.stringify(scene.cameraMotion) !== JSON.stringify(camera)) changed = true;
@@ -444,6 +445,7 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
     const eye = sc.elements.find(e => e.label === 'Director eyebrow');
     const head = sc.elements.find(e => e.type === 'heading');
     if (eye && head && eye.y + eye.height >= head.y) eye.y = Math.max(4, head.y - eye.height - 2.5);
+    for (const el of [eye, head]) if (el) { el.x = Math.max(9, Math.min(el.x, 91 - el.width)); }
     if (head && (head.text ?? '').split(/\s+/).length > 3)
       head.text = (head.text ?? '').split(/\s+/).slice(0, 3).join(' ');
     if (i >= 2 && sc.transition === bridged[i - 1].transition && sc.transition === bridged[i - 2].transition

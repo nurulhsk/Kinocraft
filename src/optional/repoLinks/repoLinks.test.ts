@@ -725,3 +725,40 @@ test('emotion drives palette, type scale and pace inside PulseCut generation', (
   assert.ok((urgent.animDuration ?? 9) < (grief.animDuration ?? 0), 'urgent pace faster than grief');
   b.forEach((s, i) => { assert.equal(s.caption, lines[i]); assert.equal(s.duration, 4.4); });
 });
+
+test('v10 safe typography, meaning market, long-video hold', () => {
+  const mk = (caption: string) => ({ ...scene(caption, 4.4), transition: 'cut',
+    backgroundType: 'solid', backgroundColor: '#101820', elements: [] }) as unknown as Scene;
+  const lines = [
+    'The volcano erupted above the sleeping village at dawn',
+    'Joy and happy celebration filled the market street',
+    'Money grows when the market rises every single year',
+    'At 30 meters the red light is gone from the water',
+  ];
+  for (const aspect of ['16:9', '9:16', '1:1'] as const) {
+    const { scenes: b } = enhanceGeneratedScenes(lines.map(mk), aspect);
+    for (const s of b) {
+      for (const el of s.elements.filter(e => e.label.startsWith('Director e') || e.label.startsWith('Director h'))) {
+        assert.ok(el.x >= 9 && el.x + el.width <= 91.5, `${aspect} ${el.label} inside safe margin x=${el.x} w=${el.width}`);
+      }
+      const cam = s.cameraMotion as { from: {x:number;zoom:number}; to: {x:number;zoom:number} };
+      assert.ok(cam.from.zoom <= 1.09 && cam.to.zoom <= 1.09, 'camera zoom never crops typography');
+      assert.ok(Math.abs(cam.to.x - 50) <= 4 && Math.abs(cam.from.x - 50) <= 4, 'camera pan gentle, no jitter crop');
+    }
+    assert.match(b[1].elements.find(e => e.label.startsWith('Director subject'))?.label ?? '', /Market/);
+    assert.match(b[2].elements.find(e => e.label.startsWith('Director subject'))?.label ?? '', /Money/);
+  }
+  // Long video: 240 scenes, captions/durations untouched, transitions vary
+  const topics = ['The river carried the boat past the village', 'Why does the moon change its shape?',
+    'Fear spread as the storm broke over the forest', 'She planted seeds and waited for rain',
+    'The train crossed the bridge at 90 kilometers an hour', 'Music filled the small cafe at night'];
+  const long = Array.from({ length: 240 }, (_, i) => mk(topics[i % topics.length]));
+  const { scenes: lb } = enhanceGeneratedScenes(long, '16:9');
+  assert.equal(lb.length, 240);
+  lb.forEach((s, i) => { assert.equal(s.caption, long[i].caption); assert.equal(s.duration, 4.4); });
+  const transitions = new Set(lb.slice(1).map(s => s.transition));
+  assert.ok(transitions.size >= 3, `long video transitions vary: ${[...transitions]}`);
+  for (let i = 2; i < lb.length; i++)
+    assert.ok(!(lb[i].transition === lb[i-1].transition && lb[i].transition === lb[i-2].transition),
+      `no transition 3x running at ${i}`);
+});

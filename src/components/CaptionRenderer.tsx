@@ -199,7 +199,7 @@ export function CaptionRenderer({
                 visibility: pose.visible ? 'visible' : 'hidden',
                 maxWidth: '100%',
                 minWidth: 0,
-                overflowWrap: 'anywhere',
+                overflowWrap: 'normal', wordBreak: 'keep-all', whiteSpace: 'nowrap',
                 borderRadius: showPill ? `${Math.max(4, Math.round(7 * scale))}px` : undefined,
                 transform: wordTransform,
                 opacity: pose.opacity,
