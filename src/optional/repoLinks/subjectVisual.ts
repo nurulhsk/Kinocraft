@@ -19,9 +19,10 @@ export type SubjectKind =
   | 'space' | 'rain' | 'mountain' | 'farm' | 'food' | 'transport'
   | 'time' | 'chart' | 'warning' | 'heart' | 'music' | 'climate'
   | 'sport' | 'animal' | 'winter' | 'everest' | 'depth' | 'redlight' | 'diver' | 'glowfish'
-  | 'titanic' | 'submarine' | 'snailfish' | 'trench' | 'pressure' | 'marsmap' | 'home' | 'lighthouse' | 'cafe' | 'volcano' | 'bee';
+  | 'titanic' | 'submarine' | 'snailfish' | 'trench' | 'pressure' | 'marsmap' | 'home' | 'lighthouse' | 'cafe' | 'volcano' | 'bee' | 'library';
 
 const SUBJECTS: [SubjectKind, string, RegExp][] = [
+  ['library', 'Old library', /\b(?:library|libraries|bookshelf|bookshelves|reading room)\b/i],
   ['volcano', 'Volcano', /\b(?:volcano|lava|eruption|erupts?)\b/i],
   ['bee', 'Bee', /\b(?:bees?|honey|hive|pollinat\w*)\b/i],
   ['lighthouse', 'Lighthouse', /\b(?:lighthouse|harbou?r wall|keeper climbed)\b/i],
@@ -33,16 +34,16 @@ const SUBJECTS: [SubjectKind, string, RegExp][] = [
   ['diver', 'Deep diver', /\b(?:dive|diver|diving|tank on)\b/i],
   ['glowfish', 'Own light', /\b(?:own light|bioluminescen\w*|make its own|sunlight is gone)\b|জ্বলজ্বলে মাছ|অদ্ভুত আলো/i],
   ['redlight', 'Red light gone', /\b(?:red light|bleed green|blood.*green)\b|লাল আলো/i],
-  ['marsmap', 'Maps of Mars', /\b(?:mars|maps? of)\b/i],
+  ['marsmap', 'Maps of Mars', /\b(?:mars|red planet)\b/i],
   ['pressure', 'Crushing pressure', /\b(?:pressure|weight of a car|thumbnail|crush\w*)\b/i],
   ['depth', 'Depth', /\b\d[\d,]*\s*(?:meters|metres|kilometers|kilometres|km)\b|\bhow deep\b|\blet'?s sink\b|\bsinking\b|[০-৯0-9][০-৯0-9,]*\s*(?:মিটার|কিলোমিটার)|গভীর/i],
   ['music', 'Music', /\b(?:music|songs?|sing\w*|melody|voice|sound|piano|concert|guitar|violin|drums?)\b|গান|সুর|রেডিও|कণ্ঠ|गाना|आवाज़|रेडियो/i],
   ['cafe', 'Café', /\b(?:cafe|café|coffee|tea stall|bakery)\b/i],
-  ['home', 'Home object', /\b(?:key|keys|door|window|table|chair|lamp|bed|room|kitchen table|lock)\b|চাবি|দরজা|জানালা|টেবিল|চেয়ার|বিছানা|ঘর|चाबी|दरवाज़ा|खिड़की/i],
+  ['home', 'Home object', /\b(?:house|home|key|keys|door|window|table|chair|lamp|bed|room|kitchen table|lock)\b|চাবি|দরজা|জানালা|টেবিল|চেয়ার|বিছানা|ঘর|चाबी|दरवाज़ा|खिड़की/i],
   ['sport', 'Sport', /\b(?:cricket|football|soccer|match|goal|goalkeeper|penalty|stadium|player|bat|ball|wicket)\b|ক্রিকেট|ফুটবল|খেলোয়াড়|মাঠ|বল|गेंद|मैच/i],
   ['animal', 'Animal', /\b(?:cats?|dogs?|birds?|bees?|goats?|cows?|hens?|butterfl\w*|elephant|tiger|lion|horse|monkey)\b|বিড়াল|কুকুর|হাতি|বাঘ|ঘোড়া|बिल्ली|कुत्ता/i],
   ['winter', 'Winter', /\b(?:winter|snow|fog|frost|cold morning)\b|শীত|কুয়াশা|বরফ|ঠান্ডা|सर्दी|कोहरा/i],
-  ['sea', 'Sea', /\b(?:sea|ocean|trawl\w*|fish\w*|boats?|ships?|waves?|coast|beach|underwater|harbou?r|lighthouse|port|sail\w*|coral)\b|সমুদ্র|মাছ|নৌকা|সমুদ্রতল|समुद्र|मछली|नाव/i],
+  ['sea', 'Sea', /\b(?:sea|ocean|trawl\w*|fish\w*|boats?|ships?|waves?|lake|pond|coast|beach|underwater|harbou?r|lighthouse|port|sail\w*|coral)\b|সমুদ্র|মাছ|নৌকা|সমুদ্রতল|समुद्र|मछली|नाव/i],
   ['forest', 'Forest', /\b(?:forests?|trees?|jungle|leaf|leaves|deforestation|woodland)\b|বন|গাছ|জঙ্গল|जंगल|पेड़/i],
   ['factory', 'Factory', /\b(?:factory|factories|industrial|industry|manufactur\w*|smoke|chimney|plant)\b|কারখানা|ধোঁয়া|कारखाना|धुआँ/i],
   ['solar', 'Energy', /\b(?:solar|energy|electricity|power|fuel|battery|wind turbine)\b|বিদ্যুৎ|শক্তি|ऊर्जा|बिजली/i],
@@ -50,11 +51,11 @@ const SUBJECTS: [SubjectKind, string, RegExp][] = [
   ['money', 'Money', /\b(?:money|profit|cost|price|market|wealth|income|salary|bank|rupee|dollar|crore|lakh|trillion|billion)\b|টাকা|লাভ|কোটি|पैसा|लाभ|करोड़/i],
   ['city', 'City', /\b(?:city|cities|building|buildings|street|urban|traffic|apartment)\b|শহর|शहर/i],
   ['rain', 'Rain & river', /\b(?:rain|river|water|flood|drought|cloud|monsoon)\b|বৃষ্টি|নদী|পানি|জল|बारिश|नदी|पानी/i],
-  ['village', 'Village', /\b(?:village|home|house|hut|courtyard|neighbour|neighbor)\b|গ্রাম|উঠান|गाँव/i],
+  ['village', 'Village', /\b(?:village|hut|courtyard|neighbour|neighbor)\b|গ্রাম|উঠান|गाँव/i],
   ['school', 'Learning', /\b(?:school|students?|teachers?|books?|learn\w*|education|exams?|study|library|readers?|fractions?)\b|স্কুল|বই|পড়া|পরীক্ষা|स्कूल|किताब|पढ़ाई|परीक्षा/i],
   ['health', 'Health', /\b(?:health|doctor|hospital|disease|medicine|patient|body|brain|heart attack)\b|স্বাস্থ্য|ডাক্তার|হাসপাতাল|स्वास्थ्य|डॉक्टर/i],
   ['technology', 'Technology', /\b(?:technology|computer|phone|internet|software|app|apps|data|digital|network|robot|artificial intelligence|workspace|telemetry|dashboard)\b|প্রযুক্তি|ফোন|কম্পিউটার|तकनीक|फोन/i],
-  ['space', 'Space', /\b(?:space|star|stars|moon|mars|planet|galaxy|rocket|universe|sky)\b|আকাশ|তারা|চাঁদ|आकाश|तारा|चाँद/i],
+  ['space', 'Space', /\b(?:space|star|stars|moon|mars|planet|galaxy|rocket|universe|night sky)\b|আকাশ|তারা|চাঁদ|आकाश|तारा|चाँद/i],
   ['mountain', 'Mountain', /\b(?:mountain|hill|peak|valley|rock|stone)\b|পাহাড়|पहाड़/i],
   ['farm', 'Farm', /\b(?:farm\w*|fields?|crops?|harvest\w*|seeds?|garden|wheat|tomato\w*|planted|planting)\b|খেত|কৃষক|ছাগল|गोat|खेत|किसान|बकरी/i],
   ['food', 'Food', /\b(?:food|eat|eating|rice|meal|hungry|hunger|kitchen|cook|chef|soup|salt|tasted?|bread|mangoes|oranges)\b|খাবার|ভাত|রান্না|চাল|মাংস|বিরিয়ানি|মসলা|ঘি|खाना|भूख|रसोई/i],
@@ -126,6 +127,7 @@ function art(kind: SubjectKind, accent: string, soft: string): string {
     case 'trench': return `<rect width="480" height="300" fill="#030D17"/><path d="M0 40 L185 300 H295 L480 40 V300 H0Z" fill="#0A2438"/><path d="M185 300 L240 120 L295 300Z" fill="#04121F"/><ellipse cx="240" cy="288" rx="46" ry="8" fill="${soft}" opacity=".35"/><path d="M240 40 V250" stroke="${soft}" stroke-width="6" stroke-dasharray="3 13" stroke-linecap="round"/>`;
     case 'pressure': return `<rect width="480" height="300" fill="#061C2B"/><path d="M120 118 q10-42 58-46 h104 q44 4 62 46Z" fill="#1D6F8E"/><rect x="100" y="112" width="268" height="52" rx="16" fill="#155A75"/><circle cx="160" cy="168" r="27" fill="#10161D"/><circle cx="160" cy="168" r="12" fill="#B9C4CE"/><circle cx="308" cy="168" r="27" fill="#10161D"/><circle cx="308" cy="168" r="12" fill="#B9C4CE"/><path d="M234 185 v42" stroke="${accent}" stroke-width="13" stroke-linecap="round"/><path d="M212 212 l22 30 22-30Z" fill="${accent}"/><ellipse cx="234" cy="268" rx="72" ry="24" fill="#E8B48C"/><ellipse cx="234" cy="262" rx="42" ry="16" fill="#F6D9C3"/>`;
     case 'marsmap': return `<rect width="480" height="300" fill="#140B1E"/><circle cx="165" cy="140" r="88" fill="#C65A35"/><circle cx="132" cy="112" r="20" fill="#A84A2B"/><circle cx="198" cy="168" r="26" fill="#A84A2B"/><circle cx="178" cy="92" r="12" fill="#A84A2B"/><path d="M88 140 q77-34 154 0M165 52 q-30 88 0 176" stroke="#E8A37C" stroke-width="5" fill="none" opacity=".7"/><path d="M300 205 q45-58 92-40 q30 12 22 48 q-8 40-58 44 q-52 2-56-52Z" fill="#0E3A52"/><path d="M322 196 q30-26 62-14" stroke="${soft}" stroke-width="6" fill="none" stroke-dasharray="3 10" stroke-linecap="round"/><text x="358" y="238" font-size="30" font-weight="800" text-anchor="middle" fill="${soft}" font-family="sans-serif">?</text>`;
+    case 'library': return `<rect width="480" height="300" fill="#2A1D12"/><g>${[0,1,2].map(r=>`<rect x="40" y="${52+r*78}" width="400" height="12" fill="#6E4A28"/>`+[0,1,2,3,4,5,6,7].map(i=>`<rect x="${58+i*48}" y="${14+r*78}" width="30" height="40" rx="3" fill="${[accent,soft,'#C65A35','#3E7CB1'][ (i+r)%4]}"/>`).join('')).join('')}</g><circle cx="240" cy="150" r="120" fill="${accent}" opacity=".08"/>`;
     case 'volcano': return `<rect width="480" height="300" fill="#2A1410"/><path d="M60 300 L205 110 H275 L420 300Z" fill="#4A3226"/><path d="M205 110 q35 22 70 0 l-14 34 q-21-14-42 0Z" fill="#E4572E"/><path d="M232 128 q-8 60-30 96M252 128 q10 54 34 88" stroke="#F28C28" stroke-width="13" fill="none" stroke-linecap="round"/><g fill="#FFD35C"><circle cx="215" cy="72" r="7"/><circle cx="248" cy="48" r="9"/><circle cx="282" cy="76" r="6"/></g><path d="M190 96 q50-38 100 0" stroke="#8A6A52" stroke-width="16" fill="none" stroke-linecap="round" opacity=".7"/>`;
     case 'bee': return `<rect width="480" height="300" fill="#FFF3D6"/><ellipse cx="240" cy="175" rx="82" ry="58" fill="#F2C14E"/><path d="M205 122 q-14 53 0 106M252 118 q-14 57 0 114" stroke="#2A2118" stroke-width="20" fill="none"/><circle cx="322" cy="165" r="34" fill="#2A2118"/><circle cx="334" cy="156" r="7" fill="#FFF"/><ellipse cx="215" cy="95" rx="58" ry="26" fill="#DFF6FF" opacity=".85" transform="rotate(-18 215 95)"/><ellipse cx="285" cy="88" rx="48" ry="22" fill="#DFF6FF" opacity=".7" transform="rotate(14 285 88)"/><path d="M158 175 l-34 12 34 12Z" fill="#2A2118"/><g fill="#E88CA0"><circle cx="90" cy="255" r="16"/><circle cx="120" cy="242" r="13"/><circle cx="390" cy="255" r="16"/></g><path d="M105 268 v22M390 268 v22" stroke="#2E7D4F" stroke-width="8"/>`;
     case 'home': return `<rect width="480" height="300" fill="#F6E8D8"/><rect x="52" y="28" width="150" height="244" rx="10" fill="#8A5A3B"/><rect x="72" y="48" width="110" height="92" rx="8" fill="none" stroke="#6E452B" stroke-width="8"/><rect x="72" y="158" width="110" height="92" rx="8" fill="none" stroke="#6E452B" stroke-width="8"/><circle cx="182" cy="152" r="10" fill="${accent}"/><rect x="300" y="42" width="128" height="128" rx="8" fill="#BFE8F5"/><path d="M364 42 V170M300 106 H428" stroke="#8A5A3B" stroke-width="9"/><circle cx="392" cy="74" r="17" fill="#F2C14E"/><g transform="rotate(-24 300 225)"><circle cx="248" cy="225" r="34" fill="none" stroke="${accent}" stroke-width="17"/><rect x="276" y="216" width="118" height="18" rx="9" fill="${accent}"/><rect x="356" y="232" width="17" height="34" fill="${accent}"/><rect x="322" y="232" width="15" height="26" fill="${accent}"/></g><path d="M250 120 l8 22 22 8-22 8-8 22-8-22-22-8 22-8Z" fill="${accent}"/>`;

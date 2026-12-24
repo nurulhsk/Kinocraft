@@ -436,5 +436,22 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
     if (changed) enhanced += 1;
     return next;
   });
+  // Self-check/repair against captions (PulseCut brain, engines are
+  // hands): eyebrow clear of hero, hero few words, no transition
+  // repeated three times running, every scene has a visual or
+  // honest typography. Repair in place; captions/sync untouched.
+  bridged.forEach((sc, i) => {
+    const eye = sc.elements.find(e => e.label === 'Director eyebrow');
+    const head = sc.elements.find(e => e.type === 'heading');
+    if (eye && head && eye.y + eye.height >= head.y) eye.y = Math.max(4, head.y - eye.height - 2.5);
+    if (head && (head.text ?? '').split(/\s+/).length > 3)
+      head.text = (head.text ?? '').split(/\s+/).slice(0, 3).join(' ');
+    if (i >= 2 && sc.transition === bridged[i - 1].transition && sc.transition === bridged[i - 2].transition
+      && sc.transitionSource !== 'manual') {
+      sc.transition = sc.transition === 'dissolve' ? 'blur-dissolve' : 'dissolve';
+      sc.transitionDuration = 0.75;
+      sc.transitionReason = 'self-check: varied repeated transition';
+    }
+  });
   return { scenes: bridged, quality: qualityGateSummary(bridged), enhanced, worldName: world.name };
 }
