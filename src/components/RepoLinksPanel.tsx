@@ -4,7 +4,7 @@ import {
   AGENT_ROLES, CAMERA_PRESETS,
   PRODUCTION_PIPELINE, REPO_LINK_CAPABILITIES, cameraPresetFor, combinedProductionPlan, consistencyBible,
   cueTransitionPlan, diagramKindFor, enhanceGeneratedScenes, fixQualityIssues, formatTemplate, hookScores, keywordAnchor,
-  directAutoVideo, directorStepsText, motionSpecMarkdown, qualityGateSummary, shortsPlan, storyboardShots, templateForTopic,
+  directAutoVideo, directorStepsText, DIRECTOR_BUILD, motionSpecMarkdown, qualityGateSummary, shortsPlan, storyboardShots, templateForTopic,
   translationMemory, variantPlan,
 } from '../optional/repoLinks';
 
@@ -28,7 +28,8 @@ export function RepoLinksPanel({ scenes, onApplyScenes }: {
     'সমুদ্রের নিচে এভারেস্ট ডুবিয়ে দিলেও তার চূড়া পানির প্রায় দুই কিলোমিটার নিচে থাকবে। আরও নিচে নামলে লাল আলো হারিয়ে যায়, চারদিকে শুধু গভীর অন্ধকার আর অদ্ভুত আলো। সেই অন্ধকারেই আছে টাইটানিকের ধ্বংসাবশেষ, আর চ্যালেঞ্জার ডিপের গভীরতম খাদ।',
   );
   const [autoAspect, setAutoAspect] = useState<'16:9' | '9:16' | '1:1'>('16:9');
-  const directed = useMemo(() => directAutoVideo(autoTitle, autoScript, autoAspect), [autoTitle, autoScript, autoAspect]);
+  const [runSeed, setRunSeed] = useState(1);
+  const directed = useMemo(() => directAutoVideo(autoTitle, autoScript, autoAspect, runSeed), [autoTitle, autoScript, autoAspect, runSeed]);
   const autoPlan = directed.plan;
   const [directedMsg, setDirectedMsg] = useState('');
   const captions = useMemo(() => scenes.map(s => s.caption), [scenes]);
@@ -109,6 +110,8 @@ export function RepoLinksPanel({ scenes, onApplyScenes }: {
       </p>
       <div aria-label="Auto-video pipeline" className="rounded-xl border border-emerald-400/30 bg-black/20 p-3">
         <p className="text-sm font-semibold">Kinocraft Director — title / script / SRT to finished video</p>
+        <p className="mt-0.5 text-[11px] font-semibold text-emerald-300">{DIRECTOR_BUILD} · run #{runSeed} · world: {autoPlan.designWorld.name}</p>
+        <p className="text-[11px] text-gray-500">If you do not see this build line, refresh the page — an old tab keeps old code. Every Make press uses a fresh seed, so the same script gives a different version: different objects, layout and tones.</p>
         <p className="mt-1 text-xs text-gray-400">
           Kinocraft itself directs: understands the whole script, chooses a
           design world for THIS script (editorial, chalkboard, Swiss,
@@ -164,8 +167,11 @@ export function RepoLinksPanel({ scenes, onApplyScenes }: {
                 setDirectedMsg('No scenes could be made from that script. Add a full sentence and try again.');
                 return;
               }
-              setDirectedMsg(`Building ${directed.scenes.length} new scenes… opening them in the editor.`);
-              onApplyScenes?.(directed.scenes, { aspectRatio: autoAspect, audioTrackId: autoPlan.audio.trackId, title: autoTitle.trim() });
+              const freshSeed = runSeed + 1;
+              setRunSeed(freshSeed);
+              const fresh = directAutoVideo(autoTitle, autoScript, autoAspect, freshSeed);
+              setDirectedMsg(`Building ${fresh.scenes.length} new scenes (run #${freshSeed}, ${fresh.plan.designWorld.name})… opening them in the editor. Press Make again for another different version.`);
+              onApplyScenes?.(fresh.scenes, { aspectRatio: autoAspect, audioTrackId: fresh.plan.audio.trackId, title: autoTitle.trim() });
             }}
           >
             Make video in Kinocraft

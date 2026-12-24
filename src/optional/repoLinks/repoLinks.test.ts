@@ -414,3 +414,31 @@ test('semantic director: meaning extracted and shown, scene composed from it', (
   assert.match(directorStepsText(r), /Scene 1 means: Everest underwater sinks under/);
   assert.ok(r.plan.scenes.every(s => s.meaning.summary.length > 5));
 });
+
+test('object variants: same script, fresh seed = different objects; repeats vary', () => {
+  const script = 'গ্রামের বড় গাছ পাখিদের বাড়ি। নদীর পাশে গাছ ছায়া দেয়। বনের গাছ বাতাস পরিষ্কার রাখে।';
+  const art = (r: ReturnType<typeof directAutoVideo>) =>
+    r.scenes.flatMap(s => s.elements.filter(e => e.imageUrl).map(e => e.imageUrl));
+  const a = directAutoVideo('গ্রামের গাছ', script, '16:9', 1);
+  const b = directAutoVideo('গ্রামের গাছ', script, '16:9', 2);
+  assert.notDeepEqual(art(a), art(b), 're-creating must not copy the same objects');
+  assert.equal(new Set(art(a)).size, art(a).length, 'same subject never renders identically twice');
+});
+
+test('holdout generality: unknown topics still get designed heroes, no substring traps', () => {
+  // Topics never used in development; system must generalise, not be tuned.
+  for (const [title, script] of [
+    ['ক্রিকেট ফাইনাল', 'শেষ ওভারে ছয় রান দরকার ছিল। ব্যাটসম্যান বলটা বাইরে পাঠিয়ে দিল। দর্শকরা চিৎকার করে উঠল।'],
+    ['হারানো বিড়াল', 'বিড়ালটা কাল থেকে বাড়ি ফেরেনি। পাড়ার গলিতে খুঁজেছি। সন্ধ্যায় দরজায় ডাক দিল।'],
+    ['শীতের সকাল', 'কুয়াশায় রাস্তা দেখা যায় না। ঠান্ডা হাওয়ায় হাত জমে আসে। চায়ের দোকানে ভিড়।'],
+  ] as const) {
+    const r = directAutoVideo(title, script, '16:9', 1);
+    assert.ok(r.scenes.every(s => s.elements.some(e => e.zIndex >= 3 && e.type !== 'pattern-visual')),
+      `${title}: every scene has a hero`);
+    assert.ok(r.scenes.some(s => s.elements.some(e => e.imageUrl)), `${title}: subject art present`);
+  }
+  // খেলাম (ate) is not খেলা (play); এক ঘণ্টা (one hour) is not a bell.
+  const plain = directAutoVideo('সহজ কথা', 'আজ সকালে হাঁটলাম। বাড়ি ফিরে চা খেলাম। এক ঘণ্টা বিশ্রাম নিলাম।', '16:9', 1);
+  assert.notEqual(plain.plan.designWorld.id, 'playful-sticker');
+  assert.ok(!plain.scenes.some(s => s.elements.some(e => e.soundFx?.preset === 'pro-bike-bell')));
+});

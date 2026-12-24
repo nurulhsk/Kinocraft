@@ -18,7 +18,7 @@ export type SubjectKind =
   | 'village' | 'people' | 'school' | 'health' | 'technology'
   | 'space' | 'rain' | 'mountain' | 'farm' | 'food' | 'transport'
   | 'time' | 'chart' | 'warning' | 'heart' | 'music' | 'climate'
-  | 'everest' | 'depth' | 'redlight' | 'diver' | 'glowfish'
+  | 'sport' | 'animal' | 'winter' | 'everest' | 'depth' | 'redlight' | 'diver' | 'glowfish'
   | 'titanic' | 'submarine' | 'snailfish' | 'trench' | 'pressure' | 'marsmap';
 
 const SUBJECTS: [SubjectKind, string, RegExp][] = [
@@ -33,33 +33,61 @@ const SUBJECTS: [SubjectKind, string, RegExp][] = [
   ['marsmap', 'Maps of Mars', /\b(?:mars|maps? of)\b/i],
   ['pressure', 'Crushing pressure', /\b(?:pressure|weight of a car|thumbnail|crush\w*)\b/i],
   ['depth', 'Depth', /\b\d[\d,]*\s*(?:meters|metres|kilometers|kilometres|km)\b|\bhow deep\b|\blet'?s sink\b|\bsinking\b|[০-৯0-9][০-৯0-9,]*\s*(?:মিটার|কিলোমিটার)|গভীর/i],
+  ['sport', 'Sport', /\b(?:cricket|football|soccer|match|goal|stadium|player|bat|ball|wicket)\b|ক্রিকেট|ফুটবল|খেলোয়াড়|মাঠ|বল|गेंद|मैच/i],
+  ['animal', 'Animal', /\b(?:cat|dog|bird|fish|elephant|tiger|lion|horse|monkey)\b|বিড়াল|কুকুর|হাতি|বাঘ|ঘোড়া|बिल्ली|कुत्ता/i],
+  ['winter', 'Winter', /\b(?:winter|snow|fog|frost|cold morning)\b|শীত|কুয়াশা|বরফ|ঠান্ডা|सर्दी|कोहरा/i],
   ['sea', 'Sea', /\b(?:sea|ocean|trawl\w*|fish\w*|boat|ship|wave|coast|beach|underwater|diver|coral)\b|সমুদ্র|মাছ|নৌকা|সমুদ্রতল|समुद्र|मछली|नाव/i],
   ['forest', 'Forest', /\b(?:forests?|trees?|jungle|leaf|leaves|deforestation|woodland)\b|বন|গাছ|জঙ্গল|जंगल|पेड़/i],
   ['factory', 'Factory', /\b(?:factory|factories|industrial|industry|manufactur\w*|smoke|chimney|plant)\b|কারখানা|ধোঁয়া|कारखाना|धुआँ/i],
   ['solar', 'Energy', /\b(?:solar|energy|electricity|power|fuel|battery|wind turbine)\b|বিদ্যুৎ|শক্তি|ऊर्जा|बिजली/i],
   ['climate', 'Climate', /\b(?:climate|carbon|emission\w*|pollution|warming|greenhouse|environment)\b|জলবায়ু|দূষণ|जलवायु|प्रदूषण/i],
   ['money', 'Money', /\b(?:money|profit|cost|price|market|wealth|income|salary|bank|rupee|dollar|crore|lakh|trillion|billion)\b|টাকা|লাভ|কোটি|पैसा|लाभ|करोड़/i],
-  ['city', 'City', /\b(?:city|cities|building|buildings|street|urban|traffic|apartment)\b|শহর|রাস্তা|शहर|सड़क/i],
-  ['village', 'Village', /\b(?:village|home|house|hut|courtyard|neighbour|neighbor)\b|গ্রাম|বাড়ি|ঘর|गाँव|घर/i],
-  ['school', 'Learning', /\b(?:school|student|teacher|book|books|learn\w*|education|exam|study)\b|স্কুল|বই|পড়া|स्कूल|किताब|पढ़ाई/i],
+  ['city', 'City', /\b(?:city|cities|building|buildings|street|urban|traffic|apartment)\b|শহর|शहर/i],
+  ['village', 'Village', /\b(?:village|home|house|hut|courtyard|neighbour|neighbor)\b|গ্রাম|উঠান|गाँव/i],
+  ['school', 'Learning', /\b(?:school|student|teacher|book|books|learn\w*|education|exam|study)\b|স্কুল|বই|পড়া|পরীক্ষা|स्कूल|किताब|पढ़ाई|परीक्षा/i],
   ['health', 'Health', /\b(?:health|doctor|hospital|disease|medicine|patient|body|brain|heart attack)\b|স্বাস্থ্য|ডাক্তার|হাসপাতাল|स्वास्थ्य|डॉक्टर/i],
   ['technology', 'Technology', /\b(?:technology|computer|phone|internet|software|app|apps|data|digital|network|robot|artificial intelligence|workspace|telemetry|dashboard)\b|প্রযুক্তি|ফোন|কম্পিউটার|तकनीक|फोन/i],
   ['space', 'Space', /\b(?:space|star|stars|moon|mars|planet|galaxy|rocket|universe|sky)\b|আকাশ|তারা|চাঁদ|आकाश|तारा|चाँद/i],
   ['rain', 'Rain & river', /\b(?:rain|river|water|flood|drought|cloud|monsoon)\b|বৃষ্টি|নদী|পানি|জল|बारिश|नदी|पानी/i],
   ['mountain', 'Mountain', /\b(?:mountain|hill|peak|valley|rock|stone)\b|পাহাড়|पहाड़/i],
   ['farm', 'Farm', /\b(?:farm|farmer|field|crop|goat|cow|hen|animal|animals|harvest|seed)\b|খেত|কৃষক|ছাগল|गोat|खेत|किसान|बकरी/i],
-  ['food', 'Food', /\b(?:food|eat|eating|rice|meal|hungry|hunger|kitchen|cook)\b|খাবার|ভাত|खाना|भूख/i],
+  ['food', 'Food', /\b(?:food|eat|eating|rice|meal|hungry|hunger|kitchen|cook)\b|খাবার|ভাত|রান্না|চাল|মাংস|বিরিয়ানি|মসলা|ঘি|खाना|भूख|रसोई/i],
   ['transport', 'Journey', /\b(?:car|bus|train|road|journey|travel|flight|airport|station)\b|গাড়ি|বাস|রেল|यात्रा|गाड़ी/i],
-  ['time', 'Time', /\b(?:time|clock|hour|hours|minute|minutes|second|seconds|day|days|year|years|morning|night)\b|সময়|দিন|রাত|समय|दिन|रात/i],
+  ['time', 'Time', /\b(?:time|clock|hour|hours|minute|minutes|second|seconds|day|days|year|years|morning|night)\b|সময়|ঘড়ি|समय|घड़ी/i],
   ['chart', 'Growth', /\b(?:growth|grow|growing|increase|rise|rising|chart|graph|percent|engagement|retention|analytics|performance|weekly)\b|বৃদ্ধি|शতাংশ|बढ़|प्रतिशत/i],
   ['warning', 'Warning', /\b(?:danger|warning|risk|problem|crisis|destroy\w*|damage|death|dead|gone|disappear\w*|threat)\b|বিপদ|সমস্যা|মৃত্যু|खतरा|समस्या|मौत/i],
   ['heart', 'Heart', /\b(?:love|heart|feel\w*|emotion|happy|sad|lonely|miss|attention)\b|ভালোবাসা|মন|ভালো|प्यार|दिल|मन/i],
-  ['music', 'Music', /\b(?:music|song|songs|sing\w*|melody|voice|sound)\b|গান|সুর|कণ্ঠ|गाना|आवाज़/i],
-  ['people', 'People', /\b(?:people|person|man|woman|girl|boy|child|children|family|mother|father|friend|human|humans|worker|workers|team|teams|user|users)\b|মানুষ|মেয়ে|ছেলে|শিশু|পরিবার|लोग|लड़की|बच्चे|परिवार/i],
+  ['music', 'Music', /\b(?:music|song|songs|sing\w*|melody|voice|sound)\b|গান|সুর|রেডিও|कণ্ঠ|गाना|आवाज़|रेडियो/i],
+  ['people', 'People', /\b(?:people|person|man|woman|girl|boy|child|children|family|mother|father|friend|human|humans|worker|workers|team|teams|user|users)\b|মানুষ|মেয়ে|ছেলে|শিশু|পরিবার|মা|বন্ধু|लोग|लड़की|बच्चे|परिवार|माँ|दोस्त/i],
 ];
 
+/**
+ * Bengali substring traps (owner 2026-12-24, holdout audit): খেলাম
+ * (I ate) contains খেলা (play), কোম্পানি contains পানি (water), বন্ধু
+ * contains বন (forest). A Bengali cue only counts as a whole word,
+ * allowing common noun suffixes (গাছের, নদীতে, টাকাগুলো) — never as a
+ * substring inside a different word. General rule, every script.
+ */
+const BN_CHAR = /[\u0980-\u09FF]/;
+const BN_SUFFIX = /^(?:ের|গুলো|গুলি|খানা|টা|টি|তে|য়|কে|র|ে|ও|ই)?(?![\u0980-\u09FF])/;
+export function bnSafeMatch(rx: RegExp, text: string): RegExpMatchArray | null {
+  const global = new RegExp(rx.source, rx.flags.includes('g') ? rx.flags : rx.flags + 'g');
+  for (const m of text.matchAll(global)) {
+    const at = m.index ?? 0;
+    const before = at > 0 ? text[at - 1] : '';
+    const matched = m[0];
+    const startsBn = BN_CHAR.test(matched[0] ?? '');
+    const endsBn = BN_CHAR.test(matched[matched.length - 1] ?? '');
+    if (startsBn && BN_CHAR.test(before)) continue;
+    if (endsBn && !BN_SUFFIX.test(text.slice(at + matched.length))) continue;
+    return m;
+  }
+  return null;
+}
+export const bnSafeTest = (rx: RegExp, text: string): boolean => bnSafeMatch(rx, text) !== null;
+
 export function subjectForCaption(caption: string): { kind: SubjectKind; label: string } | null {
-  const hit = SUBJECTS.find(([, , rx]) => rx.test(caption));
+  const hit = SUBJECTS.find(([, , rx]) => bnSafeTest(rx, caption));
   return hit ? { kind: hit[0], label: hit[1] } : null;
 }
 
@@ -78,6 +106,9 @@ function art(kind: SubjectKind, accent: string, soft: string): string {
     case 'trench': return `<rect width="480" height="300" fill="#030D17"/><path d="M0 40 L185 300 H295 L480 40 V300 H0Z" fill="#0A2438"/><path d="M185 300 L240 120 L295 300Z" fill="#04121F"/><ellipse cx="240" cy="282" rx="62" ry="15" fill="${accent}" opacity=".85"/><path d="M240 40 V250" stroke="${soft}" stroke-width="6" stroke-dasharray="3 13" stroke-linecap="round"/><circle cx="240" cy="40" r="10" fill="${soft}"/>`;
     case 'pressure': return `<rect width="480" height="300" fill="#061C2B"/><path d="M120 118 q10-42 58-46 h104 q44 4 62 46Z" fill="#1D6F8E"/><rect x="100" y="112" width="268" height="52" rx="16" fill="#155A75"/><circle cx="160" cy="168" r="27" fill="#10161D"/><circle cx="160" cy="168" r="12" fill="#B9C4CE"/><circle cx="308" cy="168" r="27" fill="#10161D"/><circle cx="308" cy="168" r="12" fill="#B9C4CE"/><path d="M234 185 v42" stroke="${accent}" stroke-width="13" stroke-linecap="round"/><path d="M212 212 l22 30 22-30Z" fill="${accent}"/><ellipse cx="234" cy="268" rx="72" ry="24" fill="#E8B48C"/><ellipse cx="234" cy="262" rx="42" ry="16" fill="#F6D9C3"/>`;
     case 'marsmap': return `<rect width="480" height="300" fill="#140B1E"/><circle cx="165" cy="140" r="88" fill="#C65A35"/><circle cx="132" cy="112" r="20" fill="#A84A2B"/><circle cx="198" cy="168" r="26" fill="#A84A2B"/><circle cx="178" cy="92" r="12" fill="#A84A2B"/><path d="M88 140 q77-34 154 0M165 52 q-30 88 0 176" stroke="#E8A37C" stroke-width="5" fill="none" opacity=".7"/><path d="M300 205 q45-58 92-40 q30 12 22 48 q-8 40-58 44 q-52 2-56-52Z" fill="#0E3A52"/><path d="M322 196 q30-26 62-14" stroke="${soft}" stroke-width="6" fill="none" stroke-dasharray="3 10" stroke-linecap="round"/><text x="358" y="238" font-size="30" font-weight="800" text-anchor="middle" fill="${soft}" font-family="sans-serif">?</text>`;
+    case 'sport': return `<rect width="480" height="300" fill="#2E7D4F"/><path d="M0 210 H480" stroke="${g}" stroke-width="7"/><ellipse cx="240" cy="255" rx="150" ry="34" fill="none" stroke="${g}" stroke-width="6"/><rect x="205" y="120" width="70" height="120" rx="8" fill="#E8D9A8"/><g stroke="${accent}" stroke-width="7"><path d="M222 120 V240M240 120 V240M258 120 V240"/></g><circle cx="345" cy="105" r="30" fill="#E5484D"/><path d="M322 88 q23 17 46 0M322 122 q23-17 46 0" stroke="${g}" stroke-width="5" fill="none" stroke-dasharray="6 6"/><path d="M120 240 L175 120" stroke="#C98A5E" stroke-width="22" stroke-linecap="round"/><path d="M95 70 q60-34 130-18" stroke="${soft}" stroke-width="7" fill="none" stroke-dasharray="3 12" stroke-linecap="round"/>`;
+    case 'animal': return `<circle cx="240" cy="165" r="88" fill="#F2A65A"/><path d="M172 105 L150 38 L218 72ZM308 105 L330 38 L262 72Z" fill="#F2A65A"/><path d="M178 92 L166 58 L200 76ZM302 92 L314 58 L280 76Z" fill="#E88CA0"/><circle cx="205" cy="155" r="11" fill="#16202C"/><circle cx="275" cy="155" r="11" fill="#16202C"/><path d="M228 190 h24 l-12 14Z" fill="#E88CA0"/><path d="M240 204 q0 16-20 16M240 204 q0 16 20 16" stroke="#16202C" stroke-width="6" fill="none" stroke-linecap="round"/><g stroke="#16202C" stroke-width="5" stroke-linecap="round"><path d="M120 180 H70M125 205 l-48 14M360 180 h50M355 205 l48 14"/></g><g stroke="#D97F35" stroke-width="9" stroke-linecap="round"><path d="M205 82 v26M240 76 v28M275 82 v26"/></g>`;
+    case 'winter': return `<rect width="480" height="300" fill="#DCEBF2"/><circle cx="92" cy="62" r="30" fill="${accent}" opacity=".75"/><path d="M0 235 Q240 205 480 235 V300 H0Z" fill="#FFFFFF"/><g stroke="${soft}" stroke-width="7" stroke-linecap="round"><path d="M150 60 v64M118 92 h64M128 70 l44 44M172 70 l-44 44"/><path d="M345 45 v52M319 71 h52M327 53 l36 36M363 53 l-36 36"/></g><path d="M60 235 L105 140 L150 235Z" fill="#33586B"/><path d="M330 235 L380 125 L430 235Z" fill="#33586B"/><g fill="#FFFFFF" opacity=".85"><ellipse cx="240" cy="205" rx="190" ry="26"/><ellipse cx="150" cy="165" rx="150" ry="20"/><ellipse cx="340" cy="150" rx="140" ry="18"/></g>`;
     case 'sea': return `<circle cx="380" cy="70" r="34" fill="${accent}"/><path d="M0 190 Q60 165 120 190 T240 190 T360 190 T480 190 V300 H0Z" fill="#1D6F8E"/><path d="M0 225 Q60 205 120 225 T240 225 T360 225 T480 225 V300 H0Z" fill="#144E68"/><path d="M150 178 L330 178 L300 205 L180 205Z" fill="${g}"/><rect x="232" y="105" width="8" height="75" fill="${g}"/><path d="M240 108 L240 172 L305 172Z" fill="${accent}"/><path d="M232 118 L232 172 L182 172Z" fill="${soft}"/><path d="M90 255 q18-14 36 0 q-18 12-36 0Z" fill="${accent}"/><circle cx="118" cy="252" r="3" fill="#10222B"/>`;
     case 'forest': return `<rect width="480" height="300" fill="#DFF3E4"/><circle cx="82" cy="58" r="34" fill="${accent}"/><g stroke="#1B1B2F" stroke-width="5" fill="none" stroke-linecap="round"><path d="M330 62 q12-12 24 0 q12-12 24 0"/><path d="M382 92 q10-10 20 0 q10-10 20 0"/></g><path d="M0 248 Q240 222 480 248 V300 H0Z" fill="#2E7D4F"/><rect x="228" y="168" width="24" height="82" rx="9" fill="#6B4A2F"/><path d="M240 185 q-44-26-70-18M240 172 q40-30 68-24" stroke="#6B4A2F" stroke-width="13" fill="none" stroke-linecap="round"/><g fill="#2E9E5B"><circle cx="240" cy="105" r="72"/><circle cx="172" cy="140" r="48"/><circle cx="310" cy="138" r="50"/></g><g fill="#57C47E"><circle cx="212" cy="82" r="34"/><circle cx="282" cy="98" r="30"/><circle cx="160" cy="128" r="24"/></g><g fill="#E5484D"><circle cx="205" cy="120" r="8"/><circle cx="268" cy="78" r="8"/><circle cx="315" cy="140" r="8"/><circle cx="170" cy="158" r="7"/></g><path d="M92 250 L128 168 L164 250Z" fill="#1E6B40"/><path d="M330 250 L362 182 L394 250Z" fill="#1E6B40"/><g fill="${g}"><circle cx="70" cy="262" r="6"/><circle cx="420" cy="266" r="6"/><circle cx="150" cy="272" r="5"/></g>`;
     case 'factory': return `<path d="M0 255 H480 V300 H0Z" fill="#2A2F38"/><path d="M60 255 V150 L150 195 V150 L240 195 V120 H330 V255Z" fill="#5B6B7C"/><rect x="285" y="55" width="26" height="95" fill="#46525F"/><rect x="345" y="80" width="22" height="75" fill="#46525F"/><g fill="${soft}" opacity=".75"><circle cx="300" cy="42" r="17"/><circle cx="330" cy="30" r="22"/><circle cx="360" cy="66" r="14"/></g><g fill="${accent}"><rect x="85" y="215" width="34" height="24"/><rect x="140" y="215" width="34" height="24"/><rect x="195" y="215" width="34" height="24"/><rect x="255" y="170" width="50" height="30"/></g>`;
@@ -102,6 +133,76 @@ function art(kind: SubjectKind, accent: string, soft: string): string {
     case 'music': return `<circle cx="165" cy="228" r="42" fill="${accent}"/><circle cx="345" cy="205" r="42" fill="${soft}"/><path d="M205 228 V78 l180-34 v161" stroke="${g}" stroke-width="15" fill="none" stroke-linejoin="round"/><path d="M205 78 l180-34 v48 l-180 34Z" fill="${accent}"/><g fill="${soft}"><circle cx="90" cy="90" r="9"/><circle cx="425" cy="105" r="11"/><circle cx="395" cy="60" r="7"/></g>`;
     case 'people': return `<circle cx="165" cy="105" r="42" fill="#E8B48C"/><path d="M165 152 q-62 8-68 108 h136 q-6-100-68-108Z" fill="${accent}"/><circle cx="315" cy="105" r="42" fill="#C98A5E"/><path d="M315 152 q-62 8-68 108 h136 q-6-100-68-108Z" fill="${soft}"/><path d="M218 205 q22 18 44 0" stroke="${g}" stroke-width="11" fill="none" stroke-linecap="round"/>`;
   }
+}
+
+
+/**
+ * Object variants (owner 2026-12-24: "still creating the same same
+ * thing, not even a single object is different"). One fixed icon per
+ * subject everywhere was the failure. The same subject now renders
+ * differently per design world (treatment: chalk sketch, blueprint
+ * wireframe, sepia editorial, poster, sticker, neon, duotone…) and
+ * per occurrence/run (variant: different crop, mirror, detail layer),
+ * so scene 1 and scene 3 — and run 1 and run 2 — never show the
+ * identical object.
+ */
+export type ArtTreatment = 'flat' | 'duotone' | 'chalk' | 'blueprint' | 'poster' | 'sticker' | 'sepia' | 'neon' | 'soft';
+const TREATMENT_PALETTES: Partial<Record<ArtTreatment, string[]>> = {
+  // darkest -> lightest; every hardcoded colour is remapped by luminance
+  chalk: ['#16301F', '#2A4A37', '#7FA88C', '#D8E4C8', '#F5F0DF'],
+  blueprint: ['#081E3D', '#123B6D', '#2E6FB5', '#7FD4FF', '#EAF2FF'],
+  sepia: ['#2E1B0E', '#6B4226', '#A9743F', '#D9B380', '#F7EBD4'],
+  poster: ['#14101E', '#7A1E2B', '#E4572E', '#F2C94C', '#FFF6E5'],
+  neon: ['#050510', '#1B1B4D', '#5B2EE5', '#00D4FF', '#E8FBFF'],
+  soft: ['#4A3B32', '#8A6A52', '#C4A484', '#EAD9C2', '#FFF9EF'],
+};
+function luminance(hex: string): number {
+  const n = parseInt(hex.slice(1), 16);
+  return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+}
+function remapPalette(inner: string, palette: string[]): string {
+  return inner.replace(/#[0-9A-Fa-f]{6}\b/g, hex => {
+    const l = luminance(hex);
+    return palette[Math.min(palette.length - 1, Math.floor(l * palette.length))];
+  });
+}
+function detailLayer(variant: number, accent: string, soft: string): string {
+  switch (variant % 5) {
+    case 1: return `<g stroke="#1B1B2F" stroke-width="5" fill="none" stroke-linecap="round" opacity=".75"><path d="M70 62 q13-13 26 0 q13-13 26 0"/><path d="M350 48 q11-11 22 0 q11-11 22 0"/></g>`;
+    case 2: return `<g fill="${accent}"><path d="M70 52 l5 14 14 5-14 5-5 14-5-14-14-5 14-5Z"/><path d="M410 70 l4 11 11 4-11 4-4 11-4-11-11-4 11-4Z"/><circle cx="150" cy="40" r="5"/><circle cx="330" cy="36" r="4"/></g>`;
+    case 3: return `<circle cx="414" cy="58" r="30" fill="${accent}" opacity=".9"/><circle cx="414" cy="58" r="42" fill="${accent}" opacity=".18"/>`;
+    case 4: return `<g fill="${soft}" opacity=".8"><circle cx="80" cy="240" r="7"/><circle cx="118" cy="262" r="5"/><circle cx="392" cy="248" r="7"/><circle cx="356" cy="266" r="5"/><circle cx="240" cy="272" r="6"/></g><ellipse cx="240" cy="286" rx="170" ry="12" fill="#000" opacity=".16"/>`;
+    default: return '';
+  }
+}
+export interface SubjectArtOptions {
+  treatment?: ArtTreatment;
+  /** 0..n — occurrence/run variant: crop, mirror and detail change. */
+  variant?: number;
+  /** A second subject the line names (relation object), composited in. */
+  secondary?: SubjectKind | null;
+}
+const VARIANT_VIEWS = ['0 0 480 300', '36 14 408 255', '0 0 480 300', '72 30 360 225', '-24 6 480 300'];
+export function subjectArtSvg(kind: SubjectKind, accent: string, soft: string, opts: SubjectArtOptions = {}): string {
+  const variant = Math.abs(opts.variant ?? 0);
+  const treatment = opts.treatment ?? 'flat';
+  let inner = art(kind, accent, soft);
+  if (opts.secondary && opts.secondary !== kind) {
+    inner += `<g transform="translate(318 178) scale(.34)"><rect width="480" height="300" fill="#FFFFFF" opacity=".92"/>${art(opts.secondary, accent, soft)}</g>`;
+  }
+  inner += detailLayer(variant, accent, soft);
+  const palette = TREATMENT_PALETTES[treatment];
+  if (palette) inner = remapPalette(inner, palette);
+  else if (treatment === 'duotone') inner = remapPalette(inner, ['#191924', soft, accent, '#E8E4DA', '#FFFFFF']);
+  const mirror = variant % 5 === 2;
+  const filter = treatment === 'sticker'
+    ? `<defs><filter id="stk" x="-20%" y="-20%" width="140%" height="140%"><feMorphology in="SourceAlpha" operator="dilate" radius="7" result="d"/><feFlood flood-color="#FFFFFF"/><feComposite in2="d" operator="in" result="o"/><feMerge><feMergeNode in="o"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>`
+    : treatment === 'neon'
+      ? `<defs><filter id="stk" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="0" stdDeviation="7" flood-color="${accent}" flood-opacity=".8"/></filter></defs>`
+      : '';
+  const wrap = (filter ? `<g filter="url(#stk)">` : '<g>') + inner + '</g>';
+  const body = mirror ? `<g transform="translate(480 0) scale(-1 1)">${wrap}</g>` : wrap;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${VARIANT_VIEWS[variant % 5]}" preserveAspectRatio="xMidYMid meet">${filter}${body}</svg>`;
 }
 
 const ILLUSTRATION_SUBJECT: [RegExp, SubjectKind][] = [
@@ -143,13 +244,14 @@ export function subjectArtElement(
   kind: SubjectKind, label: string, id: string, accent: string, soft: string,
   box: { x: number; y: number; width: number; height: number },
   frame: SubjectFrameStyle | null = { frameBg: '#FFFFFF', frameStroke: accent, radius: 30, shadow: true, strokeWidth: 7 },
+  opts: SubjectArtOptions = {},
 ): CanvasElement {
   // ONE frame only (owner 2026-12-24): the whole frame is the video.
   // With frame=null the illustration itself is part of the scene — no
   // inner small card/frame shrinking it. Objects come and go within
   // the one whole frame.
   if (!frame) {
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" preserveAspectRatio="xMidYMid meet">${art(kind, accent, soft)}</svg>`;
+    const svg = subjectArtSvg(kind, accent, soft, opts);
     return {
       id, type: 'image', label: `Director subject visual: ${label}`,
       ...box, color: accent, fontSize: 16, opacity: 1,

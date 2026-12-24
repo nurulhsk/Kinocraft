@@ -1,5 +1,5 @@
 import type { CanvasElement, CaptionFontFamily, LayerSfxPreset, Scene } from '../../types/studio';
-import { subjectArtElement, subjectForCaption, type SubjectKind } from './subjectVisual';
+import { bnSafeMatch, bnSafeTest, subjectArtElement, subjectForCaption, type ArtTreatment, type SubjectKind } from './subjectVisual';
 import { estimateVoiceSec, splitScriptLines, type AutoVideoAspect } from './autoVideo';
 
 /**
@@ -79,7 +79,15 @@ export function renderContract(plan: DirectorPlan): RenderContract {
   };
 }
 
+/** Visible build stamp: shown in the panel so a returning user can
+ * confirm the live bundle is the new one (no service worker; index is
+ * served no-cache, but an unrefreshed tab keeps old code). */
+export const DIRECTOR_BUILD = 'Director build 2026-12-24 · design worlds + object variants v3';
+
 export interface DirectorPlan {
+  /** Run seed: every Make click uses a fresh seed, so re-creating the
+   * same script gives a visibly different version, never a copy. */
+  seed: number;
   title: string;
   aspect: AutoVideoAspect;
   /** Step 1: whole-content understanding. */
@@ -152,6 +160,8 @@ interface DesignWorld {
     card: CanvasElement['animation']; easing: CanvasElement['easing']; duration: number };
   transition: Scene['transition'];
   rotateCards: number; letterbox: boolean; folio: boolean;
+  /** How objects are drawn in this world — never the same icon everywhere. */
+  treatment: ArtTreatment;
 }
 
 const DESIGN_WORLDS: DesignWorld[] = [
@@ -162,7 +172,7 @@ const DESIGN_WORLDS: DesignWorld[] = [
     kicker: 'rule', align: 'left',
     frame: { frameBg: '#FFFDF6', frameStroke: '#1C1A15', radius: 4, shadow: false, strokeWidth: 4 },
     motion: { headline: 'fade', hero: 'fade', card: 'slide-right', easing: 'ease-out', duration: 0.6 },
-    transition: 'cut', rotateCards: 0, letterbox: false, folio: true },
+    transition: 'cut', rotateCards: 0, letterbox: false, folio: true, treatment: 'sepia' },
   { id: 'chalkboard', name: 'Chalkboard lesson',
     bgVariants: [['#21402F', '#16291F'], ['#1C382A', '#12241A'], ['#264733', '#18301F']],
     ink: '#F5F0DF', accent: '#F2C94C', soft: '#A8C3A0', cardBg: '#2A4A37', cardInk: '#F5F0DF', panelBg: '#12241A',
@@ -170,7 +180,7 @@ const DESIGN_WORLDS: DesignWorld[] = [
     kicker: 'plain', align: 'left',
     frame: { frameBg: '#F5F0DF', frameStroke: '#F2C94C', radius: 10, shadow: false, strokeWidth: 5 },
     motion: { headline: 'typewriter', hero: 'fade', card: 'slide-up', easing: 'ease-out', duration: 0.7 },
-    transition: 'fade', rotateCards: -0.6, letterbox: false, folio: false },
+    transition: 'fade', rotateCards: -0.6, letterbox: false, folio: false, treatment: 'chalk' },
   { id: 'swiss-grid', name: 'Minimal Swiss grid',
     bgVariants: [['#FAFAF7', '#F0F0EA'], ['#FFFFFF', '#F2F2EE'], ['#F6F6F2', '#EAEAE2']],
     ink: '#111111', accent: '#D92B2B', soft: '#6B6B66', cardBg: '#111111', cardInk: '#FFFFFF', panelBg: '#111111',
@@ -178,7 +188,7 @@ const DESIGN_WORLDS: DesignWorld[] = [
     kicker: 'tag', align: 'left',
     frame: { frameBg: '#FFFFFF', frameStroke: '#111111', radius: 2, shadow: false, strokeWidth: 5 },
     motion: { headline: 'slide-left', hero: 'slide-left', card: 'slide-left', easing: 'ease-out', duration: 0.45 },
-    transition: 'cut', rotateCards: 0, letterbox: false, folio: true },
+    transition: 'cut', rotateCards: 0, letterbox: false, folio: true, treatment: 'poster' },
   { id: 'warm-storybook', name: 'Warm storybook',
     bgVariants: [['#FBEEDD', '#F6DDBE'], ['#FDF3E3', '#F8E3C4'], ['#F9E8D2', '#F2D3AC']],
     ink: '#4A2E1B', accent: '#C65A2E', soft: '#D9A05B', cardBg: '#FFF9EF', cardInk: '#4A2E1B', panelBg: '#4A2E1B',
@@ -186,7 +196,7 @@ const DESIGN_WORLDS: DesignWorld[] = [
     kicker: 'pill', align: 'center',
     frame: { frameBg: '#FFF9EF', frameStroke: '#C65A2E', radius: 42, shadow: true, strokeWidth: 6 },
     motion: { headline: 'fade', hero: 'pop', card: 'slide-up', easing: 'spring', duration: 0.65 },
-    transition: 'dissolve', rotateCards: 0, letterbox: false, folio: false },
+    transition: 'dissolve', rotateCards: 0, letterbox: false, folio: false, treatment: 'soft' },
   { id: 'dark-cinematic', name: 'Dark cinematic typography',
     bgVariants: [['#101014', '#050507'], ['#141118', '#07060A'], ['#0C1218', '#04070B']],
     ink: '#F2EDE3', accent: '#C9A227', soft: '#8E93A3', cardBg: '#1B1B21', cardInk: '#F2EDE3', panelBg: '#15151B',
@@ -194,7 +204,7 @@ const DESIGN_WORLDS: DesignWorld[] = [
     kicker: 'plain', align: 'center',
     frame: { frameBg: '#101014', frameStroke: '#C9A227', radius: 6, shadow: true, strokeWidth: 3 },
     motion: { headline: 'blur-in', hero: 'fade', card: 'fade', easing: 'ease-in-out', duration: 0.9 },
-    transition: 'dip-black', rotateCards: 0, letterbox: true, folio: false },
+    transition: 'dip-black', rotateCards: 0, letterbox: true, folio: false, treatment: 'neon' },
   { id: 'playful-sticker', name: 'Playful sticker',
     bgVariants: [['#FFD93D', '#FFC93D'], ['#FF9EC6', '#FF8AB5'], ['#8FE3FF', '#6FD3F5']],
     ink: '#1B1B2F', accent: '#FF4D6D', soft: '#6C4CF1', cardBg: '#FFFFFF', cardInk: '#1B1B2F', panelBg: '#1B1B2F',
@@ -202,7 +212,7 @@ const DESIGN_WORLDS: DesignWorld[] = [
     kicker: 'pill', align: 'center',
     frame: { frameBg: '#FFFFFF', frameStroke: '#1B1B2F', radius: 36, shadow: true, strokeWidth: 8 },
     motion: { headline: 'bounce-in', hero: 'pop', card: 'bounce-in', easing: 'bounce', duration: 0.55 },
-    transition: 'zoom', rotateCards: 1.4, letterbox: false, folio: false },
+    transition: 'zoom', rotateCards: 1.4, letterbox: false, folio: false, treatment: 'sticker' },
   { id: 'blueprint', name: 'Blueprint technical',
     bgVariants: [['#123B6D', '#0C2A4E'], ['#0F3460', '#0A2547'], ['#16406F', '#0D2D52']],
     ink: '#EAF2FF', accent: '#7FD4FF', soft: '#4A7FB5', cardBg: '#0C2A4E', cardInk: '#EAF2FF', panelBg: '#0A2547',
@@ -210,7 +220,7 @@ const DESIGN_WORLDS: DesignWorld[] = [
     kicker: 'tag', align: 'left',
     frame: { frameBg: '#0C2A4E', frameStroke: '#7FD4FF', radius: 3, shadow: false, strokeWidth: 3 },
     motion: { headline: 'slide-left', hero: 'fade', card: 'slide-right', easing: 'linear', duration: 0.5 },
-    transition: 'wipe', rotateCards: 0, letterbox: false, folio: true },
+    transition: 'wipe', rotateCards: 0, letterbox: false, folio: true, treatment: 'blueprint' },
   { id: 'nature-organic', name: 'Nature organic',
     bgVariants: [['#EAF0E2', '#DCE8CC'], ['#F0F3E4', '#E2EBCF'], ['#E4EDDA', '#D2E2BE']],
     ink: '#22351C', accent: '#4E7A3A', soft: '#9DBE8C', cardBg: '#FBFDF4', cardInk: '#22351C', panelBg: '#22351C',
@@ -218,7 +228,7 @@ const DESIGN_WORLDS: DesignWorld[] = [
     kicker: 'pill', align: 'left',
     frame: { frameBg: '#FBFDF4', frameStroke: '#4E7A3A', radius: 30, shadow: true, strokeWidth: 5 },
     motion: { headline: 'fade', hero: 'fade', card: 'slide-up', easing: 'ease-in-out', duration: 0.75 },
-    transition: 'dissolve', rotateCards: 0, letterbox: false, folio: false },
+    transition: 'dissolve', rotateCards: 0, letterbox: false, folio: false, treatment: 'duotone' },
   { id: 'bold-explainer', name: 'Bold colour explainer',
     bgVariants: [['#2E2A72', '#23205C'], ['#E86A2C', '#D95A1E'], ['#2456C8', '#1B44A6'], ['#0E7C86', '#0A6570']],
     ink: '#FFFFFF', accent: '#FFC53D', soft: '#8F8CE8', cardBg: '#FFFFFF', cardInk: '#1B1B2F', panelBg: '#1B1B2F',
@@ -226,7 +236,7 @@ const DESIGN_WORLDS: DesignWorld[] = [
     kicker: 'pill', align: 'center',
     frame: { frameBg: '#FFFFFF', frameStroke: '#FFC53D', radius: 30, shadow: true, strokeWidth: 7 },
     motion: { headline: 'slide-up', hero: 'pop', card: 'slide-right', easing: 'spring', duration: 0.55 },
-    transition: 'slide', rotateCards: 0, letterbox: false, folio: false },
+    transition: 'slide', rotateCards: 0, letterbox: false, folio: false, treatment: 'flat' },
 ];
 
 /**
@@ -245,20 +255,29 @@ const WORLD_CUES: [DesignWorldId, RegExp, number, string][] = [
   ['editorial-newspaper', /খবর|ইতিহাস|সরকার|রাজনীতি|news|history|government|report|সমাজ|society/i, 4, 'news / history / society subject'],
   ['swiss-grid', /টাকা|লাভ|বাজার|তথ্য|money|market|data|percent|শতাংশ|growth|বৃদ্ধি|company|কোম্পানি/i, 4, 'numbers / money / data script'],
   ['nature-organic', /গাছ|বন|গ্রাম|নদী|প্রকৃতি|tree|forest|village|river|nature|farm|খেত|পাখি|bird/i, 4, 'nature / village subject'],
-  ['bold-explainer', /কী হবে|what if|versus|vs\.?|তুলনা|challenge|viral/i, 2, 'punchy what-if comparison'],
+  ['bold-explainer', /কী হবে|what if|versus|vs\.?|তুলনা|challenge|viral|ক্রিকেট|ফুটবল|ম্যাচ|cricket|football|match|goal/i, 3, 'sport / punchy what-if energy'],
+  ['warm-storybook', /রান্না|বিরিয়ানি|recipe|cooking|kitchen|বিয়ে|wedding|শাদি|शादी/i, 3, 'cooking / celebration warmth'],
+  ['blueprint', /coding|programming|\bcode\b|developer/i, 4, 'coding / technical subject'],
+
+  ['bold-explainer', /কী হবে|what if/i, 2, 'punchy what-if comparison'],
 ];
 function hashOf(text: string): number {
   let h = 2166136261;
   for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); }
   return (h >>> 0) / 4294967295;
 }
-export function chooseDesignWorld(title: string, text: string): { world: DesignWorld; reason: string } {
+export function chooseDesignWorld(title: string, text: string, seed = 0): { world: DesignWorld; reason: string } {
   const all = `${title} ${text}`;
-  const scored = DESIGN_WORLDS.map(w => {
-    let score = hashOf(all + w.id) * 0.9;
+  const anyCue = WORLD_CUES.some(([, rx]) => bnSafeTest(rx, all));
+  // No topic cue at all: rotate among calm editorial worlds by seed —
+  // never a random sticker/cinematic landing for a plain script.
+  const pool = anyCue ? DESIGN_WORLDS
+    : DESIGN_WORLDS.filter(w => ['editorial-newspaper', 'swiss-grid', 'warm-storybook', 'nature-organic'].includes(w.id));
+  const scored = pool.map(w => {
+    let score = hashOf(`${seed * 2654435761}:${w.id}:${all}`) * (anyCue ? 0.9 : 2.4);
     const reasons: string[] = [];
     for (const [id, rx, pts, why] of WORLD_CUES) {
-      if (id === w.id && rx.test(all)) { score += pts; reasons.push(why); }
+      if (id === w.id && bnSafeTest(rx, all)) { score += pts; reasons.push(why); }
     }
     return { world: w, score, reasons };
   }).sort((a, b) => b.score - a.score);
@@ -374,6 +393,10 @@ function headlineOf(line: string, title: string, i: number): string {
 export function moodOf(text: string): { mood: string; trackId: string; reason: string } {
   if (/গভীর|অন্ধকার|রহস্য|deep|dark|mystery|wonder|অদ্ভুত/i.test(text))
     return { mood: 'deep wonder', trackId: 'track-ambient-glass', reason: 'script is deep/dark/wonder — slow ambient bed, no beat pushing the voice' };
+  if (/ভয়|পরীক্ষা|হারিয়ে|দুঃখ|fear|exam|lost|sad|lonely/i.test(text))
+    return { mood: 'tense / emotional', trackId: 'track-ambient-glass', reason: 'script carries fear/loss — slow emotional bed under the voice' };
+  if (/ক্রিকেট|ফুটবল|জয়|জিতে|cricket|football|win|victory|celebrat/i.test(text))
+    return { mood: 'excited', trackId: 'track-kinetic-spark', reason: 'sport/celebration script — energetic pulse ducked under voice' };
   if (/বিপদ|জরুরি|দ্রুত|danger|urgent|crisis|warning/i.test(text))
     return { mood: 'urgent', trackId: 'track-kinetic-spark', reason: 'script carries danger/urgency — tense pulse, still ducked under voice' };
   if (/টাকা|লাভ|বৃদ্ধি|money|growth|market|data/i.test(text))
@@ -398,14 +421,14 @@ const EVENT_SFX: { re: RegExp; preset: LayerSfxPreset; sound: string; setting?: 
   { re: /বজ্র|মেঘের গর্জন|thunder/i, preset: 'pro-thunder', sound: 'thunder' },
   { re: /বাতাস|ঝড়|wind|storm/i, preset: 'pro-wind-gust', sound: 'wind' },
   { re: /আগুন|fire|आग/i, preset: 'pro-fire-crackle', sound: 'fire' },
-  { re: /ঘণ্টা|bell/i, preset: 'pro-bike-bell', sound: 'bell' },
+  { re: /ঘণ্টা\s*বাজ|bell\s*(?:rings|ringing)|\bbell\b/i, preset: 'pro-bike-bell', sound: 'bell' },
   { re: /ঘড়ি|clock/i, preset: 'pro-clock-tick', sound: 'clock tick' },
   { re: /হৃদ|heartbeat|heart/i, preset: 'pro-heartbeat', sound: 'heartbeat' },
   { re: /কয়েন|coin/i, preset: 'pro-coin-drop', sound: 'coin' },
   { re: /জাহাজের হর্ন|ship horn/i, preset: 'pro-ship-horn', sound: 'ship horn' },
   { re: /ট্রেন|train/i, preset: 'pro-train-roll', sound: 'train' },
   { re: /পাখি|bird/i, preset: 'pro-bird-chirp', sound: 'bird chirp' },
-  { re: /(?<![\u0980-\u09FF])(?:পাতা|বন|জঙ্গল)|\b(?:leaf|forest)\b/i, preset: 'pro-leaf-rustle', sound: 'leaves rustling', setting: true },
+  { re: /(?<![\u0980-\u09FF])(?:বন|জঙ্গল)|\b(?:leaves rustl\w*|forest)\b/i, preset: 'pro-leaf-rustle', sound: 'leaves rustling', setting: true },
   { re: /বুদবুদ|bubble/i, preset: 'pro-bubble-stream', sound: 'bubbles' },
   { re: /গাড়ি|car/i, preset: 'pro-car-pass', sound: 'car passing' },
   { re: /রকেট|rocket/i, preset: 'pro-rocket-ignition', sound: 'rocket ignition' },
@@ -417,7 +440,7 @@ export function eventSfxFor(line: string): { preset: LayerSfxPreset; word: strin
   // Earliest named sound in the line wins, so timing follows the words.
   let best: { preset: LayerSfxPreset; word: string; sound: string; at: number; setting: boolean } | null = null;
   for (const e of EVENT_SFX) {
-    const m = line.match(e.re);
+    const m = bnSafeMatch(e.re, line);
     if (!m || m.index === undefined) continue;
     const cand = { preset: e.preset, word: m[0], sound: e.sound, at: m.index, setting: !!e.setting };
     // A named event (splash) beats a setting (sea); within a tier, earliest word wins.
@@ -533,7 +556,7 @@ export function understandScript(title: string, lines: string[]) {
   return { audience, mood, structure, intent };
 }
 
-export function planDirectorVideo(title: string, input: string, aspect: AutoVideoAspect): DirectorPlan {
+export function planDirectorVideo(title: string, input: string, aspect: AutoVideoAspect, seed = 0): DirectorPlan {
   const { lines, source } = parseDirectorInput(input);
   const effective = lines.length ? lines : [{ text: title }];
   // Step 1: understand the whole content before touching any scene.
@@ -545,12 +568,21 @@ export function planDirectorVideo(title: string, input: string, aspect: AutoVide
       ? 'answer a curiosity question step by step'
       : 'tell the idea line by line with a clear picture each time';
   const topic = subjects[0] ?? (title || 'general explainer');
-  const chosen = chooseDesignWorld(title, effective.map(l => l.text).join(' '));
+  const chosen = chooseDesignWorld(title, effective.map(l => l.text).join(' '), seed);
   const whole = understandScript(title, effective.map(l => l.text));
 
+  // Continuity: a line naming no subject of its own inherits the
+  // script's main subject — a director keeps the same world on screen
+  // instead of dropping to empty typography mid-video.
+  const subjectCounts = new Map<string, { kind: SubjectKind; label: string; n: number }>();
+  for (const l of effective) {
+    const hit = subjectForCaption(l.text);
+    if (hit) subjectCounts.set(hit.kind, { ...hit, n: (subjectCounts.get(hit.kind)?.n ?? 0) + 1 });
+  }
+  const dominantSubject = [...subjectCounts.values()].sort((a, b) => b.n - a.n)[0] ?? null;
   let clock = 0;
   const scenes: DirectorScenePlan[] = effective.map((l, i) => {
-    const subject = subjectForCaption(l.text);
+    const subject = subjectForCaption(l.text) ?? dominantSubject;
     const d = decide(l.text, i, effective.length);
     const durationSec = l.startSec !== undefined && l.endSec !== undefined
       ? Math.max(1.5, Math.round((l.endSec - l.startSec) * 10) / 10)
@@ -581,7 +613,7 @@ export function planDirectorVideo(title: string, input: string, aspect: AutoVide
   });
   const mood = moodOf(title + ' ' + effective.map(l => l.text).join(' '));
   return {
-    title: title.trim(), aspect,
+    title: title.trim(), aspect, seed,
     understanding: { topic, wants, subjects, source: lines.length ? source : 'title', ...whole },
     designWorld: { id: chosen.world.id, name: chosen.world.name, reason: chosen.reason },
     scenes,
@@ -622,9 +654,12 @@ function glyphForLine(line: string): CanvasElement['glyphKind'] {
   return 'layers';
 }
 
-function buildScene(plan: DirectorPlan, sp: DirectorScenePlan): Scene {
+function buildScene(plan: DirectorPlan, sp: DirectorScenePlan, occurrence = 0): Scene {
   const world = DESIGN_WORLDS.find(w => w.id === plan.designWorld.id) ?? DESIGN_WORLDS[0];
-  const bg = world.bgVariants[(sp.scene - 1) % world.bgVariants.length];
+  const bg = world.bgVariants[(sp.scene - 1 + plan.seed) % world.bgVariants.length];
+  // Object variant: occurrence of this subject + run seed, so the same
+  // subject never renders identically twice in a video or across runs.
+  const variant = occurrence + plan.seed;
   const g = gridFor(plan.aspect);
   const landscape = plan.aspect === '16:9';
   const vertical = plan.aspect === '9:16';
@@ -638,11 +673,12 @@ function buildScene(plan: DirectorPlan, sp: DirectorScenePlan): Scene {
   // Vertical/square: stacked rows. All on the grid.
   const kickerH = landscape ? 7 : 5.5;
   const headY = g.top + kickerH + g.gap;
+  const heroLeft = landscape && (sp.scene + plan.seed) % 3 === 0;
   const textZone = landscape
-    ? { x: g.x(0), y: headY, width: g.w(5.4), height: g.bottom - headY }
+    ? { x: heroLeft ? g.x(6.6) : g.x(0), y: headY, width: g.w(5.4), height: g.bottom - headY }
     : { x: g.x(center ? 1 : 0), y: headY, width: g.w(center ? 10 : 11), height: vertical ? 17 : 19 };
   const visualZone = landscape
-    ? { x: g.x(6.2), y: headY, width: g.w(5.8), height: g.bottom - headY }
+    ? { x: heroLeft ? g.x(0) : g.x(6.2), y: headY, width: g.w(5.8), height: g.bottom - headY }
     : { x: g.x(0), y: headY + textZone.height + g.gap, width: g.w(12),
         height: g.bottom - (headY + textZone.height + g.gap) };
 
@@ -686,11 +722,13 @@ function buildScene(plan: DirectorPlan, sp: DirectorScenePlan): Scene {
     animDuration: world.motion.duration, delay: 0.12, zIndex: 4 }));
 
   const heroZone = visualZone;
-  if (sp.subject && (sp.grammar === 'hook' || sp.grammar === 'icon-typography' || sp.grammar === 'question')) {
+  if (sp.subject && sp.grammar !== 'comparison' && sp.grammar !== 'chart' && sp.grammar !== 'counter' && sp.grammar !== 'card-list') {
     // One whole frame: the illustration lives in the scene itself,
     // large, bleeding to the frame edge — no inner card shrinking it.
     const bleedZone = landscape
-      ? { x: g.x(5.6), y: headY - g.gap, width: 100 - g.x(5.6), height: 100 - (headY - g.gap) }
+      ? (heroLeft
+        ? { x: 0, y: headY - g.gap, width: g.x(6.4), height: 100 - (headY - g.gap) }
+        : { x: g.x(5.6), y: headY - g.gap, width: 100 - g.x(5.6), height: 100 - (headY - g.gap) })
       : { x: 0, y: heroZone.y - g.gap, width: 100, height: 100 - (heroZone.y - g.gap) };
     const box = fitBox(bleedZone, 480 / 300, frameAspect);
     if (sp.meaning.relation === 'under' || sp.meaning.relation === 'inside') {
@@ -698,8 +736,10 @@ function buildScene(plan: DirectorPlan, sp: DirectorScenePlan): Scene {
     } else if (sp.meaning.relation === 'above') {
       box.y = Math.max(headY - g.gap, Math.round((box.y - 6) * 10) / 10);
     }
+    const secondary = sp.meaning.object ? subjectForCaption(sp.meaning.object)?.kind ?? null : null;
     const art = subjectArtElement(sp.subject, sp.kicker, `director-art-${sp.scene}`,
-      world.accent, world.soft, box, null);
+      world.accent, world.soft, box, null,
+      { treatment: world.treatment, variant, secondary });
     art.delay = heroDelay;
     art.animation = world.motion.hero;
     art.easing = world.motion.easing;
@@ -735,28 +775,44 @@ function buildScene(plan: DirectorPlan, sp: DirectorScenePlan): Scene {
       animation: 'fade', delay: heroDelay + 0.3, chartValues: [100],
       accentValue: n.toLocaleString('en-IN'), zIndex: 3 }));
   }
-  if (sp.grammar === 'card-list' || sp.grammar === 'summary') {
+  if (sp.grammar === 'card-list' || (sp.grammar === 'summary' && !sp.subject)) {
     const items = clausesOf(sp.line).slice(0, 3);
     const rows = Math.max(1, items.length);
     const cardH = Math.round(((heroZone.height - g.gap * (rows - 1)) / rows) * 10) / 10;
+    if (sp.subject) {
+      const artBox = fitBox({ x: heroZone.x + heroZone.width * 0.64, y: heroZone.y,
+        width: heroZone.width * 0.36, height: heroZone.height }, 480 / 300, frameAspect);
+      const strip = subjectArtElement(sp.subject, sp.kicker, `director-art-${sp.scene}`,
+        world.accent, world.soft, artBox, null, { treatment: world.treatment, variant });
+      strip.delay = heroDelay; strip.animation = world.motion.hero;
+      elements.push(strip);
+    }
     items.forEach((item, k) => {
       const beat = sp.beats[k]?.atSec ?? 0.3 + k * 0.7;
       elements.push(el({ type: 'callout', label: `Director card ${k + 1}`,
         text: item.split(/\s+/).slice(0, 5).join(' '),
         x: heroZone.x, y: Math.round((heroZone.y + k * (cardH + g.gap)) * 10) / 10,
-        width: heroZone.width, height: cardH,
+        width: sp.subject ? Math.round(heroZone.width * 0.6 * 10) / 10 : heroZone.width, height: cardH,
         color: world.cardInk, bgColor: world.cardBg, fontFamily: world.font, fontSize: 40,
         animation: world.motion.card, easing: world.motion.easing, animDuration: world.motion.duration,
         rotation: world.rotateCards ? (k % 2 ? world.rotateCards : -world.rotateCards) : undefined,
         delay: beat, zIndex: 3 }));
     });
   }
-  if (!sp.subject && sp.grammar === 'icon-typography') {
+  if (!sp.subject && sp.grammar !== 'comparison' && sp.grammar !== 'chart' && sp.grammar !== 'counter'
+      && sp.grammar !== 'card-list' && sp.grammar !== 'summary') {
     const box = fitBox(heroZone, 1.2, frameAspect);
     elements.push(el({ type: 'vector-icon', label: 'Director icon', text: sp.kicker, ...box,
       color: world.accent, bgColor: world.cardBg, glyphKind: glyphForLine(sp.line), fontFamily: world.font, fontSize: 34,
       animation: world.motion.hero, easing: world.motion.easing, animDuration: world.motion.duration,
       delay: heroDelay, zIndex: 3 }));
+  }
+  if (!sp.subject && sp.grammar === 'summary') {
+    const box = fitBox(heroZone, 1.2, frameAspect);
+    elements.push(el({ type: 'vector-icon', label: 'Director icon', text: sp.kicker, ...box,
+      color: world.accent, bgColor: world.cardBg, glyphKind: glyphForLine(sp.line), fontFamily: world.font, fontSize: 34,
+      animation: world.motion.hero, easing: world.motion.easing, animDuration: world.motion.duration,
+      delay: heroDelay, zIndex: 2, opacity: 0.35 }));
   }
   const ev = eventSfxFor(sp.line);
   if (ev) {
@@ -824,9 +880,15 @@ export function qualityCheck(plan: DirectorPlan, scenes: Scene[]): string[] {
   return notes;
 }
 
-export function directAutoVideo(title: string, input: string, aspect: AutoVideoAspect): DirectorResult {
-  const plan = planDirectorVideo(title, input, aspect);
-  const scenes = plan.scenes.map(sp => buildScene(plan, sp));
+export function directAutoVideo(title: string, input: string, aspect: AutoVideoAspect, seed = 0): DirectorResult {
+  const plan = planDirectorVideo(title, input, aspect, seed);
+  const seen = new Map<string, number>();
+  const scenes = plan.scenes.map(sp => {
+    const key = sp.subject ?? sp.grammar;
+    const occurrence = seen.get(key) ?? 0;
+    seen.set(key, occurrence + 1);
+    return buildScene(plan, sp, occurrence);
+  });
   const quality = qualityCheck(plan, scenes);
   return { plan, scenes, quality };
 }
@@ -836,7 +898,7 @@ export function directorStepsText(result: DirectorResult): string {
   const lines = [
     `1) Understood the whole ${plan.understanding.source}: topic "${plan.understanding.topic}", it wants to ${plan.understanding.wants}.`,
     `1b) Whole script: for ${plan.understanding.audience}, ${plan.understanding.mood} mood, structure is ${plan.understanding.structure}; intent: ${plan.understanding.intent}.`,
-    `1c) Design world for THIS script: ${plan.designWorld.reason}. One layout grid (margins/padding matched), composed natively for ${plan.aspect} — never converted from another frame. `,
+    `1c) ${DIRECTOR_BUILD} · run seed ${plan.seed} (fresh seed each Make = a different version, objects vary per world and occurrence). Design world for THIS script: ${plan.designWorld.reason}. One layout grid (margins/padding matched), composed natively for ${plan.aspect} — never converted from another frame. `,
     ...plan.scenes.map(s =>
       `2-4) Scene ${s.scene} means: ${s.meaning.summary}. [${s.grammar}] ${s.grammarReason}; granularity ${s.granularity} — ${s.granularityReason}; background ${s.background}.`),
     `5) Audio: BGM ${plan.audio.trackId} (${plan.audio.trackReason}), ducked under voice; SFX per scene meaning.`,
