@@ -231,7 +231,7 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
   const structure = wholeMeanings.some(m => m.intent === 'comparison') ? 'comparison'
     : wholeMeanings.filter(m => m.numbers.length).length >= 3 ? 'measured-descent-or-scale'
     : wholeMeanings.some(m => m.intent === 'list') ? 'list' : 'narrative';
-  void structure;
+
   const planned = applyCameraTransitionPlan(scenes);
   let enhanced = 0;
   let previousPalette: Palette | null = null;
@@ -365,7 +365,10 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
     {
       const mode = typoModeFor(scene.caption,
         typographyPlan(scene.caption, null).hero, environmentLight(scene.caption), i);
-      const camera = cameraForMeaning(scene.caption, mode, i % 2 === 1);
+      const camera = structure === 'measured-descent-or-scale' && mode === 'number'
+        ? { enabled: true, easing: 'smooth' as const, start: 0, end: 100,
+            from: { x: 50, y: 42, zoom: 1.04 }, to: { x: i % 2 === 1 ? 56 : 44, y: 58, zoom: 1.13 } }
+        : cameraForMeaning(scene.caption, mode, i % 2 === 1);
       previousCamera = JSON.stringify(camera);
       if (JSON.stringify(scene.cameraMotion) !== JSON.stringify(camera)) changed = true;
       next.cameraMotion = camera as Scene['cameraMotion'];
