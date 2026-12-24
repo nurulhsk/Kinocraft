@@ -185,10 +185,10 @@ export default function App() {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const toastTimerRef = useRef<number | null>(null);
-  const showToast = useCallback((msg: string) => {
+  const showToast = useCallback((msg: string, ms = 2400) => {
     setToastMessage(msg);
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = window.setTimeout(() => setToastMessage(null), 2400);
+    toastTimerRef.current = window.setTimeout(() => setToastMessage(null), ms);
   }, []);
 
   const [storageReady, setStorageReady] = useState(false);
@@ -344,7 +344,18 @@ export default function App() {
       audioTrackId: meta.audioTrackId, audioMuted: false, showCaptions: true,
       backgroundMusic: { ...createDefaultBackgroundMusicConfig(meta.audioTrackId), enabled: true, source: 'library' as const, trackId: meta.audioTrackId, baseVolume: 0.32, duckDepth: 0.65 },
     } : {...proj, scenes});
-    showToast(meta ? 'Kinocraft director built your video — press play, then Export' : 'Scenes made different — colour, frame, camera, transition');
+    if (meta) {
+      // Land the user on the new video: first scene, from the start, playing.
+      // Without this the modal hid the editor and the old scene index stayed,
+      // so a second Director run looked like nothing had changed.
+      setActiveSceneIndex(0);
+      setCurrentTime(0);
+      setPreviewAtTime(true);
+      setIsPlaying(true);
+      showToast(`New video ready: ${scenes.length} scenes — playing now. Export when you like it.`, 6000);
+    } else {
+      showToast('Scenes made different — colour, frame, camera, transition');
+    }
   }, [mutateActiveProject, showToast]);
 
   const recentFoley = useMemo(() => createRecentFoleyIndex(activeProject.scenes), [activeProject.scenes]);

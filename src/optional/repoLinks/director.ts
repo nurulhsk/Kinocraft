@@ -135,6 +135,17 @@ const WORLDS: { match: SubjectKind[]; name: string; bg: [string, string]; accent
   { match: ['school', 'health', 'heart', 'music', 'people', 'food', 'time', 'warning', 'mountain'],
     name: 'warm story world', bg: ['#4A1D3F', '#160714'], accent: '#FFC53D', soft: '#FF9EBB', pattern: 'bauhaus', track: 'track-warm-studio' },
 ];
+
+/** Bright flat colour worlds rotating per scene (reference grammar). */
+const PALETTES = [
+  { name: 'indigo world', bg: ['#2E2A72', '#23205C'], accent: '#FFC53D', soft: '#8F8CE8', ink: '#FFFFFF' },
+  { name: 'orange world', bg: ['#E86A2C', '#D95A1E'], accent: '#2E2A72', soft: '#FFB27A', ink: '#FFFFFF' },
+  { name: 'yellow world', bg: ['#F2C230', '#E8B41E'], accent: '#1B1B2F', soft: '#FFE08A', ink: '#1B1B2F' },
+  { name: 'blue world', bg: ['#2456C8', '#1B44A6'], accent: '#FFC53D', soft: '#7FA8F0', ink: '#FFFFFF' },
+  { name: 'red world', bg: ['#D63A2F', '#BE2E24'], accent: '#FFC53D', soft: '#FF9A8A', ink: '#FFFFFF' },
+  { name: 'teal world', bg: ['#0E7C86', '#0A6570'], accent: '#FFC53D', soft: '#6FD3DC', ink: '#FFFFFF' },
+] as const;
+const paletteFor = (sceneIndex: number) => PALETTES[sceneIndex % PALETTES.length];
 const NEUTRAL = { name: 'clean explainer world', bg: ['#1E3A5F', '#0A1220'] as [string, string], accent: '#FFC53D', soft: '#6EC3FF', pattern: 'dot-halftone' as CanvasElement['patternKind'], track: 'track-minimal-beat' };
 const worldFor = (kind: SubjectKind | null) => WORLDS.find(w => kind && w.match.includes(kind)) ?? NEUTRAL;
 
@@ -195,7 +206,7 @@ function headlineOf(line: string, title: string, i: number): string {
   if (nums.length && Math.max(...nums) >= 100) return toLatinDigits(line.match(/[০-৯0-9][০-৯0-9,]*/)?.[0] ?? '');
   const first = clausesOf(line)[0] ?? line;
   const words = first.split(/\s+/).filter(Boolean);
-  return words.slice(0, 6).join(' ');
+  return words.slice(0, 4).join(' ');
 }
 
 /**
@@ -219,11 +230,46 @@ export function moodOf(text: string): { mood: string; trackId: string; reason: s
   return { mood: 'calm explainer', trackId: 'track-minimal-beat', reason: 'plain explainer mood — minimal beat that stays out of the voice' };
 }
 
-const SFX_FOR: Record<DirectorGrammar, LayerSfxPreset> = {
-  hook: 'silk-whoosh', question: 'glass-pop', comparison: 'mechanical-tick',
-  chart: 'data-chime', 'card-list': 'glass-pop', counter: 'sub-riser',
-  'icon-typography': 'silk-whoosh', summary: 'warm-bell',
-};
+/**
+ * SFX only for a real sound event named in the line (owner 2026-12-24:
+ * "just put that sound effect, this is not right"). No grammar-based
+ * whoosh/pop/tick/chime decoration: if the line names no sound, the
+ * scene gets no SFX at all.
+ */
+const EVENT_SFX: { re: RegExp; preset: LayerSfxPreset; sound: string; setting?: boolean }[] = [
+  { re: /ছিটা|splash|ঝাঁপ|ডুবিয়ে|ডুবে/i, preset: 'pro-water-splash', sound: 'water splash' },
+  { re: /বৃষ্টি|rain|बारिश/i, preset: 'pro-rain-patter', sound: 'rain' },
+  { re: /সমুদ্র|সাগর|নদী|পানি|জল|sea|ocean|river|water|समुद्र|पानी/i, preset: 'pro-water-flow', sound: 'water', setting: true },
+  { re: /বজ্র|মেঘের গর্জন|thunder/i, preset: 'pro-thunder', sound: 'thunder' },
+  { re: /বাতাস|ঝড়|wind|storm/i, preset: 'pro-wind-gust', sound: 'wind' },
+  { re: /আগুন|fire|आग/i, preset: 'pro-fire-crackle', sound: 'fire' },
+  { re: /ঘণ্টা|bell/i, preset: 'pro-bike-bell', sound: 'bell' },
+  { re: /ঘড়ি|clock/i, preset: 'pro-clock-tick', sound: 'clock tick' },
+  { re: /হৃদ|heartbeat|heart/i, preset: 'pro-heartbeat', sound: 'heartbeat' },
+  { re: /কয়েন|coin/i, preset: 'pro-coin-drop', sound: 'coin' },
+  { re: /জাহাজের হর্ন|ship horn/i, preset: 'pro-ship-horn', sound: 'ship horn' },
+  { re: /ট্রেন|train/i, preset: 'pro-train-roll', sound: 'train' },
+  { re: /পাখি|bird/i, preset: 'pro-bird-chirp', sound: 'bird chirp' },
+  { re: /পাতা|বন|জঙ্গল|leaf|forest/i, preset: 'pro-leaf-rustle', sound: 'leaves rustling', setting: true },
+  { re: /বুদবুদ|bubble/i, preset: 'pro-bubble-stream', sound: 'bubbles' },
+  { re: /গাড়ি|car/i, preset: 'pro-car-pass', sound: 'car passing' },
+  { re: /রকেট|rocket/i, preset: 'pro-rocket-ignition', sound: 'rocket ignition' },
+  { re: /ক্যামেরা|camera/i, preset: 'pro-camera-shutter', sound: 'camera shutter' },
+  { re: /কাগজ|paper/i, preset: 'pro-paper-turn', sound: 'paper turning' },
+  { re: /টাকা|money/i, preset: 'pro-coin-drop', sound: 'coins' },
+];
+export function eventSfxFor(line: string): { preset: LayerSfxPreset; word: string; sound: string } | null {
+  // Earliest named sound in the line wins, so timing follows the words.
+  let best: { preset: LayerSfxPreset; word: string; sound: string; at: number; setting: boolean } | null = null;
+  for (const e of EVENT_SFX) {
+    const m = line.match(e.re);
+    if (!m || m.index === undefined) continue;
+    const cand = { preset: e.preset, word: m[0], sound: e.sound, at: m.index, setting: !!e.setting };
+    // A named event (splash) beats a setting (sea); within a tier, earliest word wins.
+    if (!best || (best.setting && !cand.setting) || (best.setting === cand.setting && cand.at < best.at)) best = cand;
+  }
+  return best ? { preset: best.preset, word: best.word, sound: best.sound } : null;
+}
 
 export function planDirectorVideo(title: string, input: string, aspect: AutoVideoAspect): DirectorPlan {
   const { lines, source } = parseDirectorInput(input);
@@ -257,10 +303,14 @@ export function planDirectorVideo(title: string, input: string, aspect: AutoVide
       subject: subject?.kind ?? null,
       headline: headlineOf(l.text, title, i),
       kicker: i === 0 ? 'শুরু' : subject?.label ?? `Scene ${i + 1}`,
-      background: worldFor(subject?.kind ?? null).name,
-      audioCues: d.beats.length
-        ? [`SFX ${SFX_FOR[d.grammar]} timed to "${d.beats[0].word}" at ${d.beats[0].atSec}s (the word/event it belongs to)`, 'BGM ducked under voice']
-        : ['No SFX: line-level scene, no synced event — silence beats random sound', 'BGM ducked under voice'],
+      background: paletteFor(i).name,
+      audioCues: (() => {
+        const ev = eventSfxFor(l.text);
+        if (!ev) return ['No SFX: this line names no sound event — no decorative sound', 'BGM ducked under voice'];
+        const idx = Math.max(0, words.findIndex(w => w.includes(ev.word)));
+        const at = Math.round((durationSec * (words.length ? idx / words.length : 0)) * 10) / 10;
+        return [`SFX ${ev.sound} (${ev.preset}) at ${at}s on the word "${ev.word}" — the sound the line actually names`, 'BGM ducked under voice'];
+      })(),
       durationSec, startSec,
     };
   });
@@ -293,52 +343,55 @@ const sfx = (preset: LayerSfxPreset, cueSec?: number) => ({
 });
 
 function buildScene(plan: DirectorPlan, sp: DirectorScenePlan): Scene {
-  const world = worldFor(sp.subject);
+  const base = worldFor(sp.subject);
+  const pal = paletteFor(sp.scene - 1);
+  const world = { ...base, name: pal.name, bg: pal.bg as unknown as [string, string], accent: pal.accent, soft: pal.soft };
+  const ink = pal.ink;
   const vertical = plan.aspect === '9:16';
   const square = plan.aspect === '1:1';
   const beatSec = sp.beats[0]?.atSec;
-  const heroDelay = Math.min(beatSec ?? 0.2, 0.45); // hero present early; SFX lands on the word
+  const heroDelay = beatSec ?? 0.25; // layer lands when its caption word is spoken
   const elements: CanvasElement[] = [
     // Beautiful designed background: pattern world, full frame.
     el({ type: 'pattern-visual', label: `Director background: ${world.name}`, x: 0, y: 0, width: 100, height: 100,
-      color: world.soft, bgColor: world.bg[0], patternKind: world.pattern, animation: 'fade', zIndex: 0, opacity: 0.26 }),
+      color: world.soft, bgColor: world.bg[0], patternKind: world.pattern, animation: 'fade', zIndex: 0, opacity: 0.2 }),
     // Pill kicker.
-    el({ type: 'callout', label: 'Director kicker', text: sp.kicker, x: vertical ? 30 : 5, y: 4,
-      width: vertical ? 40 : 24, height: 8, color: '#14171F', bgColor: world.accent, fontSize: 26,
+    el({ type: 'callout', label: 'Director kicker', text: sp.kicker, x: 38, y: 4,
+      width: 24, height: 8, color: ink === '#FFFFFF' ? '#14171F' : '#FFC53D', bgColor: ink === '#FFFFFF' ? world.accent : '#1B1B2F', fontSize: 30,
       animation: 'pop', delay: 0.05, zIndex: 4 }),
     // Huge headline typography.
     el({ type: 'heading', label: 'Director headline', text: sp.headline,
-      x: vertical ? 6 : 5, y: vertical ? 14 : 16, width: vertical ? 88 : 52, height: vertical ? 20 : 30,
-      color: '#F4F6F8', fontSize: vertical ? 72 : 68, animation: 'slide-up', delay: 0.12, zIndex: 4 }),
+      x: 12, y: vertical ? 13 : 11, width: 76, height: vertical ? 20 : 26,
+      color: ink, fontSize: (vertical ? 80 : 72) - Math.max(0, sp.headline.length - 18) * 1.6, animation: 'slide-up', delay: 0.12, zIndex: 4 }),
   ];
   const artBox = vertical
-    ? { x: 12, y: 36, width: 76, height: 34 }
-    : square ? { x: 18, y: 40, width: 64, height: 36 } : { x: 56, y: 18, width: 40, height: 52 };
+    ? { x: 8, y: 36, width: 84, height: 38 }
+    : square ? { x: 12, y: 44, width: 76, height: 34 } : { x: 26, y: 45, width: 48, height: 36 };
   const panelBox = vertical
-    ? { x: 6, y: 38, width: 88, height: 34 }
-    : square ? { x: 8, y: 42, width: 84, height: 34 } : { x: 54, y: 20, width: 42, height: 52 };
+    ? { x: 6, y: 38, width: 88, height: 36 }
+    : square ? { x: 8, y: 44, width: 84, height: 34 } : { x: 22, y: 45, width: 56, height: 36 };
 
   if (sp.subject && (sp.grammar === 'hook' || sp.grammar === 'icon-typography' || sp.grammar === 'question' || sp.grammar === 'summary')) {
     const art = subjectArtElement(sp.subject, sp.kicker, `director-art-${sp.scene}`, world.accent, world.soft, artBox);
-    art.delay = heroDelay; if (sp.beats.length) art.soundFx = sfx(SFX_FOR[sp.grammar], beatSec);
+    art.delay = heroDelay;
     elements.push(art);
   }
   if (sp.grammar === 'comparison' || sp.grammar === 'chart') {
     const nums = numbersIn(sp.line);
     const max = Math.max(...nums, 1);
     elements.push(el({ type: 'chart', label: 'Director comparison bars', text: sp.headline, ...panelBox,
-      color: world.accent, bgColor: 'rgba(10,16,28,0.88)', fontSize: 30, animation: 'slide-up', delay: heroDelay,
+      color: '#1B1B2F', bgColor: '#FFFFFF', fontSize: 34, animation: 'slide-up', delay: heroDelay,
       chartValues: nums.map(n => Math.max(6, Math.round((n / max) * 100))),
-      chartLabels: nums.map(n => n.toLocaleString('en-IN')), ...(sp.beats.length ? { soundFx: sfx(SFX_FOR[sp.grammar], beatSec) } : {}), zIndex: 3 }));
+      chartLabels: nums.map(n => n.toLocaleString('en-IN')), zIndex: 3 }));
   }
   if (sp.grammar === 'counter') {
     const n = Math.max(...numbersIn(sp.line));
     elements.push(el({ type: 'metric', label: 'Director counter', text: sp.kicker, accentValue: n.toLocaleString('en-IN'),
-      ...panelBox, color: world.accent, bgColor: 'rgba(10,16,28,0.88)', fontSize: 96,
-      animation: 'pop', delay: heroDelay, ...(sp.beats.length ? { soundFx: sfx('sub-riser' as LayerSfxPreset, beatSec) } : {}), zIndex: 3 }));
+      ...panelBox, color: '#1B1B2F', bgColor: '#FFFFFF', fontSize: 120,
+      animation: 'pop', delay: heroDelay, zIndex: 3 }));
     elements.push(el({ type: 'progress-bar', label: 'Director depth progress', text: sp.headline,
       x: panelBox.x, y: panelBox.y + panelBox.height + 2, width: panelBox.width, height: 9,
-      color: world.accent, bgColor: 'rgba(10,16,28,0.88)', fontSize: 24, animation: 'fade',
+      color: '#1B1B2F', bgColor: '#FFFFFF', fontSize: 26, animation: 'fade',
       delay: heroDelay + 0.3, chartValues: [100], accentValue: n.toLocaleString('en-IN'), zIndex: 3 }));
   }
   if (sp.grammar === 'card-list' || sp.grammar === 'summary') {
@@ -347,14 +400,23 @@ function buildScene(plan: DirectorPlan, sp: DirectorScenePlan): Scene {
       const beat = sp.beats[k]?.atSec ?? 0.3 + k * 0.7;
       elements.push(el({ type: 'callout', label: `Director card ${k + 1}`, text: item.split(/\s+/).slice(0, 5).join(' '),
         x: panelBox.x, y: panelBox.y + k * (panelBox.height / 3), width: panelBox.width, height: panelBox.height / 3 - 2,
-        color: '#F4F6F8', bgColor: 'rgba(10,16,28,0.92)', fontSize: 46,
-        animation: 'slide-right', delay: beat, ...(sp.beats[k] ? { soundFx: sfx('glass-pop' as LayerSfxPreset) } : {}), zIndex: 3 }));
+        color: '#1B1B2F', bgColor: '#FFFFFF', fontSize: 40,
+        animation: 'slide-right', delay: beat, zIndex: 3 }));
     });
   }
   if (!sp.subject && sp.grammar === 'icon-typography') {
     elements.push(el({ type: 'vector-icon', label: 'Director icon', text: sp.kicker, ...artBox,
-      color: world.accent, bgColor: 'rgba(10,16,28,0.88)', glyphKind: 'spark', fontSize: 30,
-      animation: 'pop', delay: heroDelay, ...(sp.beats.length ? { soundFx: sfx(SFX_FOR[sp.grammar], beatSec) } : {}), zIndex: 3 }));
+      color: '#1B1B2F', bgColor: '#FFFFFF', glyphKind: 'spark', fontSize: 34,
+      animation: 'pop', delay: heroDelay, zIndex: 3 }));
+  }
+  // One SFX only if the line names a real sound, timed to that word.
+  const ev = eventSfxFor(sp.line);
+  if (ev) {
+    const words = sp.line.split(/\s+/).filter(Boolean);
+    const idx = Math.max(0, words.findIndex(w => w.includes(ev.word)));
+    const atSec = Math.round((sp.durationSec * (words.length ? idx / words.length : 0)) * 10) / 10;
+    const hero = elements.find(e => e.zIndex === 3) ?? elements[2];
+    if (hero) hero.soundFx = sfx(ev.preset, atSec);
   }
   // Progress bar across the top, like the reference genre.
   elements.push(el({ type: 'shape', label: 'Director progress', shapeKind: 'pill-bar', x: 0, y: 0,

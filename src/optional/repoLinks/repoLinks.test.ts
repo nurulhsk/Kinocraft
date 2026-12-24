@@ -236,7 +236,7 @@ test('auto-video plan: title + Bengali script -> flat icon scenes, no realistic 
   assert.deepEqual(plan.scenes.map(s => s.grammar), ['hook', 'comparison', 'card-list']);
 });
 
-import { directAutoVideo, directorStepsText, parseDirectorInput } from './director';
+import { directAutoVideo, directorStepsText, eventSfxFor, parseDirectorInput } from './director';
 
 test('director: whole script understood, scenes built in-app, quality checked', () => {
   const r = directAutoVideo(
@@ -295,4 +295,16 @@ test('render contract: platform, loudness, caption sync verify (ffmpeg-skill ide
   assert.equal(c.width, 720); assert.equal(c.height, 1280);
   assert.equal(c.loudnessTargetLufs, -14);
   assert.ok(c.verify.some(v => /caption/.test(v)));
+});
+
+test('director SFX are created for named events only, never decorative', () => {
+  assert.equal(eventSfxFor('সমুদ্রে ডুবিয়ে দিলে কী হবে')?.preset, 'pro-water-splash');
+  assert.equal(eventSfxFor('ভোরে পাখি ডাকে')?.preset, 'pro-bird-chirp');
+  assert.equal(eventSfxFor('বৃষ্টি নামল')?.preset, 'pro-rain-patter');
+  assert.equal(eventSfxFor('আজ আমরা একটি সহজ বিষয় বুঝব'), null);
+  const r = directAutoVideo('পরীক্ষা', 'ভোরে পাখি ডাকে, বাতাস বয়। আজ আমরা একটি সহজ বিষয় বুঝব।', '16:9');
+  const presets = r.scenes.flatMap(s2 => s2.elements).filter(e => e.soundFx?.enabled).map(e => e.soundFx!.preset);
+  assert.deepEqual(presets, ['pro-bird-chirp'], 'one named-event SFX, none decorative');
+  assert.match(r.plan.scenes[0].audioCues[0], /bird chirp.*পাখি/);
+  assert.match(r.plan.scenes[1].audioCues[0], /No SFX/);
 });

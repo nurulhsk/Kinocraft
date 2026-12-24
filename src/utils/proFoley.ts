@@ -1099,6 +1099,17 @@ export const PRO_FOLEY = [
     "noise": 1500,
     "duration": 0.55,
     "count": 2
+  },
+  {
+    "id": "pro-bird-chirp",
+    "label": "Bird chirp",
+    "category": "Nature & Water",
+    "mode": "pulse",
+    "f0": 2400,
+    "f1": 3300,
+    "noise": 5200,
+    "duration": 0.7,
+    "count": 3
   }
 ] as const;
 export type ProFoleyId = typeof PRO_FOLEY[number]['id'];

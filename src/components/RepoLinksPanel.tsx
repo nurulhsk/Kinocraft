@@ -128,14 +128,14 @@ export function RepoLinksPanel({ scenes, onApplyScenes }: {
           aria-label="Auto-video title"
           className="mt-2 w-full rounded-lg border border-white/20 bg-black/40 px-2.5 py-1.5 text-sm"
           value={autoTitle}
-          onChange={e => setAutoTitle(e.target.value)}
+          onChange={e => { setAutoTitle(e.target.value); setDirectedMsg(''); }}
         />
         <textarea
           aria-label="Auto-video script"
           className="mt-2 w-full rounded-lg border border-white/20 bg-black/40 px-2.5 py-1.5 text-sm"
           rows={3}
           value={autoScript}
-          onChange={e => setAutoScript(e.target.value)}
+          onChange={e => { setAutoScript(e.target.value); setDirectedMsg(''); }}
         />
         <div className="mt-2 space-y-2">
           {autoPlan.scenes.map(s => (
@@ -154,15 +154,23 @@ export function RepoLinksPanel({ scenes, onApplyScenes }: {
             className={btn + ' bg-emerald-700 font-semibold text-white'}
             disabled={!onApplyScenes}
             onClick={() => {
-              onApplyScenes?.(directed.scenes, { aspectRatio: autoAspect, audioTrackId: autoPlan.audio.trackId, title: autoTitle });
-              setDirectedMsg(`Kinocraft built ${directed.scenes.length} scenes (${autoAspect}, about ${autoPlan.totalSec}s) with BGM + SFX. Close this panel, press play in the editor, then Export to download the video.`);
+              if (!autoTitle.trim() || !autoScript.trim()) {
+                setDirectedMsg('Write a title and a script first — then press Make video in Kinocraft.');
+                return;
+              }
+              if (!directed.scenes.length) {
+                setDirectedMsg('No scenes could be made from that script. Add a full sentence and try again.');
+                return;
+              }
+              setDirectedMsg(`Building ${directed.scenes.length} new scenes… opening them in the editor.`);
+              onApplyScenes?.(directed.scenes, { aspectRatio: autoAspect, audioTrackId: autoPlan.audio.trackId, title: autoTitle.trim() });
             }}
           >
             Make video in Kinocraft
           </button>
           <span className="text-xs text-gray-400">Total about {autoPlan.totalSec}s · BGM {autoPlan.audio.trackId}</span>
         </div>
-        {directedMsg && <p role="status" className="mt-2 text-xs text-emerald-300">{directedMsg}</p>}
+        {directedMsg && <p role="status" className="mt-2 rounded-lg border border-amber-400/40 bg-amber-400/10 p-2 text-sm font-semibold text-amber-200">{directedMsg}</p>}
       </div>
       {scenes.length > 0 && (
         <div aria-label="Storyboard" className="flex gap-2 overflow-x-auto pb-1">
