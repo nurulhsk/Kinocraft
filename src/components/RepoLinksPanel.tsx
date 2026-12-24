@@ -110,11 +110,13 @@ export function RepoLinksPanel({ scenes, onApplyScenes }: {
       <div aria-label="Auto-video pipeline" className="rounded-xl border border-emerald-400/30 bg-black/20 p-3">
         <p className="text-sm font-semibold">Kinocraft Director — title / script / SRT to finished video</p>
         <p className="mt-1 text-xs text-gray-400">
-          Kinocraft itself directs: understands the whole script, chooses each
-          scene by meaning, designs background + typography + icon, decides
-          word / phrase / line timing, plans BGM + SFX ducked under voice,
-          then quality-checks every scene. Simple flat design, no realistic
-          visuals, no video model needed. Paste an SRT to keep its timings.
+          Kinocraft itself directs: understands the whole script, chooses a
+          design world for THIS script (editorial, chalkboard, Swiss,
+          storybook, cinematic, sticker, blueprint, nature… — never one
+          copied style for every video), designs each scene by meaning on
+          one layout grid, decides word / phrase / line timing, plans BGM +
+          SFX ducked under voice, then quality-checks every scene. Paste an
+          SRT to keep its timings.
         </p>
         <div className="mt-2 flex gap-2" role="group" aria-label="Auto-video aspect">
           {(['16:9', '9:16', '1:1'] as const).map(a => (
@@ -123,7 +125,7 @@ export function RepoLinksPanel({ scenes, onApplyScenes }: {
             </button>
           ))}
         </div>
-        <p className="mt-1 text-xs text-gray-400">Aspect is your choice — layout recomposes for the frame, never crops.</p>
+        <p className="mt-1 text-xs text-gray-400">Aspect is your choice — each frame is composed natively for itself, never converted from another frame.</p>
         <input
           aria-label="Auto-video title"
           className="mt-2 w-full rounded-lg border border-white/20 bg-black/40 px-2.5 py-1.5 text-sm"

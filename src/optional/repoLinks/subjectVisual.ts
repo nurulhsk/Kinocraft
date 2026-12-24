@@ -136,17 +136,22 @@ export function illustrationSubject(label: string): SubjectKind | null {
   return ILLUSTRATION_SUBJECT.find(([rx]) => rx.test(label))?.[1] ?? null;
 }
 
+export interface SubjectFrameStyle {
+  frameBg: string; frameStroke: string; radius: number; shadow: boolean; strokeWidth: number;
+}
 export function subjectArtElement(
   kind: SubjectKind, label: string, id: string, accent: string, soft: string,
   box: { x: number; y: number; width: number; height: number },
+  frame: SubjectFrameStyle = { frameBg: '#FFFFFF', frameStroke: accent, radius: 30, shadow: true, strokeWidth: 7 },
 ): CanvasElement {
-  // Designed object card: shadow, rounded panel, diagonal sheen, then the
-  // detailed subject illustration composed inside — not a primitive shape.
+  // Designed object card in the scene's design-world frame: panel, border,
+  // optional shadow/sheen, then the detailed subject illustration composed
+  // inside — not a primitive shape, and not the same card in every video.
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" preserveAspectRatio="xMidYMid meet">`
-    + `<ellipse cx="240" cy="282" rx="185" ry="14" fill="#000" opacity=".28"/>`
-    + `<rect x="14" y="10" width="452" height="264" rx="30" fill="#FFFFFF"/>`
-    + `<rect x="14" y="10" width="452" height="264" rx="30" fill="none" stroke="${accent}" stroke-width="7"/>`
-    + `<clipPath id="card"><rect x="22" y="18" width="436" height="248" rx="24"/></clipPath>`
+    + (frame.shadow ? `<ellipse cx="240" cy="282" rx="185" ry="14" fill="#000" opacity=".28"/>` : '')
+    + `<rect x="14" y="10" width="452" height="264" rx="${frame.radius}" fill="${frame.frameBg}"/>`
+    + `<rect x="14" y="10" width="452" height="264" rx="${frame.radius}" fill="none" stroke="${frame.frameStroke}" stroke-width="${frame.strokeWidth}"/>`
+    + `<clipPath id="card"><rect x="22" y="18" width="436" height="248" rx="${Math.max(2, frame.radius - 6)}"/></clipPath>`
     + `<g clip-path="url(#card)"><g transform="translate(24 20) scale(.9 .82)">${art(kind, accent, soft)}</g>`
     + `<path d="M-40 274 L300 -20 L390 -20 L50 274Z" fill="#FFF" opacity=".10"/></g></svg>`;
   return {

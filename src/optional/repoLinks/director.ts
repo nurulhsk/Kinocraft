@@ -1,4 +1,4 @@
-import type { CanvasElement, LayerSfxPreset, Scene } from '../../types/studio';
+import type { CanvasElement, CaptionFontFamily, LayerSfxPreset, Scene } from '../../types/studio';
 import { subjectArtElement, subjectForCaption, type SubjectKind } from './subjectVisual';
 import { estimateVoiceSec, splitScriptLines, type AutoVideoAspect } from './autoVideo';
 
@@ -83,6 +83,8 @@ export interface DirectorPlan {
   aspect: AutoVideoAspect;
   /** Step 1: whole-content understanding. */
   understanding: { topic: string; wants: string; subjects: string[]; source: 'srt' | 'script' | 'title' };
+  /** Design world chosen from THIS script — never one copied style for all. */
+  designWorld: { id: DesignWorldId; name: string; reason: string };
   scenes: DirectorScenePlan[];
   /** Step 5: audio design. */
   audio: { trackId: string; trackReason: string; duckUnderVoice: boolean; cues: string[] };
@@ -121,33 +123,185 @@ export function numbersIn(line: string): number[] {
     .map(m => parseFloat(m[0].replace(/,/g, ''))).filter(Number.isFinite);
 }
 
-const WORLDS: { match: SubjectKind[]; name: string; bg: [string, string]; accent: string; soft: string; pattern: CanvasElement['patternKind']; track: string }[] = [
-  { match: ['everest', 'depth', 'redlight', 'diver', 'glowfish', 'titanic', 'submarine', 'snailfish', 'trench', 'pressure', 'sea', 'rain'],
-    name: 'deep-sea world', bg: ['#0B3A56', '#04121F'], accent: '#FFC53D', soft: '#5CD6FF', pattern: 'dot-halftone', track: 'track-ambient-glass' },
-  { match: ['forest', 'farm', 'village', 'climate', 'solar'],
-    name: 'green earth world', bg: ['#14532D', '#071A10'], accent: '#FFC53D', soft: '#7EE2A8', pattern: 'topography', track: 'track-warm-studio' },
-  { match: ['space', 'marsmap'],
-    name: 'night-sky world', bg: ['#241243', '#070312'], accent: '#FFC53D', soft: '#B79CFF', pattern: 'constellation', track: 'track-cinematic-rise' },
-  { match: ['money', 'chart'],
-    name: 'data world', bg: ['#123524', '#05130B'], accent: '#FFC53D', soft: '#57E389', pattern: 'grid-perspective', track: 'track-editorial-pulse' },
-  { match: ['technology', 'city', 'factory', 'transport'],
-    name: 'tech world', bg: ['#172554', '#050914'], accent: '#FFC53D', soft: '#6EC3FF', pattern: 'circuit-board', track: 'track-upbeat-tech' },
-  { match: ['school', 'health', 'heart', 'music', 'people', 'food', 'time', 'warning', 'mountain'],
-    name: 'warm story world', bg: ['#4A1D3F', '#160714'], accent: '#FFC53D', soft: '#FF9EBB', pattern: 'bauhaus', track: 'track-warm-studio' },
+/**
+ * Design worlds (owner 2026-12-24: "I gave you an example video and you
+ * just copying it thoroughly — what is this?"). The reference video is
+ * ONE example, never the house style. Every script/audio chooses its
+ * own world from its topic, mood and audience; each world differs in
+ * palette, typography, layout grammar, object frame and motion feel.
+ * The bold flat-colour explainer (reference-like) is one option among
+ * nine and is never the default.
+ */
+export type DesignWorldId =
+  | 'editorial-newspaper' | 'chalkboard' | 'swiss-grid' | 'warm-storybook'
+  | 'dark-cinematic' | 'playful-sticker' | 'blueprint' | 'nature-organic'
+  | 'bold-explainer';
+
+interface DesignWorld {
+  id: DesignWorldId; name: string;
+  bgVariants: [string, string][];
+  ink: string; accent: string; soft: string;
+  cardBg: string; cardInk: string; panelBg: string;
+  pattern: CanvasElement['patternKind']; patternOpacity: number;
+  font: CaptionFontFamily; headlineScale: number;
+  kicker: 'pill' | 'rule' | 'tag' | 'plain';
+  align: 'left' | 'center';
+  frame: { frameBg: string; frameStroke: string; radius: number; shadow: boolean; strokeWidth: number };
+  motion: { headline: CanvasElement['animation']; hero: CanvasElement['animation'];
+    card: CanvasElement['animation']; easing: CanvasElement['easing']; duration: number };
+  transition: Scene['transition'];
+  rotateCards: number; letterbox: boolean; folio: boolean;
+}
+
+const DESIGN_WORLDS: DesignWorld[] = [
+  { id: 'editorial-newspaper', name: 'Editorial newspaper',
+    bgVariants: [['#F7F1E3', '#EFE6D2'], ['#FBF7EC', '#F1E8D4'], ['#F3EBD8', '#E9DEC6']],
+    ink: '#1C1A15', accent: '#B33A2B', soft: '#8A7B5C', cardBg: '#FFFDF6', cardInk: '#1C1A15', panelBg: '#26221A',
+    pattern: 'dot-halftone', patternOpacity: 0.07, font: 'serif', headlineScale: 0.92,
+    kicker: 'rule', align: 'left',
+    frame: { frameBg: '#FFFDF6', frameStroke: '#1C1A15', radius: 4, shadow: false, strokeWidth: 4 },
+    motion: { headline: 'fade', hero: 'fade', card: 'slide-right', easing: 'ease-out', duration: 0.6 },
+    transition: 'cut', rotateCards: 0, letterbox: false, folio: true },
+  { id: 'chalkboard', name: 'Chalkboard lesson',
+    bgVariants: [['#21402F', '#16291F'], ['#1C382A', '#12241A'], ['#264733', '#18301F']],
+    ink: '#F5F0DF', accent: '#F2C94C', soft: '#A8C3A0', cardBg: '#2A4A37', cardInk: '#F5F0DF', panelBg: '#12241A',
+    pattern: 'topography', patternOpacity: 0.1, font: 'sans', headlineScale: 0.95,
+    kicker: 'plain', align: 'left',
+    frame: { frameBg: '#F5F0DF', frameStroke: '#F2C94C', radius: 10, shadow: false, strokeWidth: 5 },
+    motion: { headline: 'typewriter', hero: 'fade', card: 'slide-up', easing: 'ease-out', duration: 0.7 },
+    transition: 'fade', rotateCards: -0.6, letterbox: false, folio: false },
+  { id: 'swiss-grid', name: 'Minimal Swiss grid',
+    bgVariants: [['#FAFAF7', '#F0F0EA'], ['#FFFFFF', '#F2F2EE'], ['#F6F6F2', '#EAEAE2']],
+    ink: '#111111', accent: '#D92B2B', soft: '#6B6B66', cardBg: '#111111', cardInk: '#FFFFFF', panelBg: '#111111',
+    pattern: 'iso-grid', patternOpacity: 0.08, font: 'display', headlineScale: 1.0,
+    kicker: 'tag', align: 'left',
+    frame: { frameBg: '#FFFFFF', frameStroke: '#111111', radius: 2, shadow: false, strokeWidth: 5 },
+    motion: { headline: 'slide-left', hero: 'slide-left', card: 'slide-left', easing: 'ease-out', duration: 0.45 },
+    transition: 'cut', rotateCards: 0, letterbox: false, folio: true },
+  { id: 'warm-storybook', name: 'Warm storybook',
+    bgVariants: [['#FBEEDD', '#F6DDBE'], ['#FDF3E3', '#F8E3C4'], ['#F9E8D2', '#F2D3AC']],
+    ink: '#4A2E1B', accent: '#C65A2E', soft: '#D9A05B', cardBg: '#FFF9EF', cardInk: '#4A2E1B', panelBg: '#4A2E1B',
+    pattern: 'arch-portal', patternOpacity: 0.12, font: 'serif', headlineScale: 0.95,
+    kicker: 'pill', align: 'center',
+    frame: { frameBg: '#FFF9EF', frameStroke: '#C65A2E', radius: 42, shadow: true, strokeWidth: 6 },
+    motion: { headline: 'fade', hero: 'pop', card: 'slide-up', easing: 'spring', duration: 0.65 },
+    transition: 'dissolve', rotateCards: 0, letterbox: false, folio: false },
+  { id: 'dark-cinematic', name: 'Dark cinematic typography',
+    bgVariants: [['#101014', '#050507'], ['#141118', '#07060A'], ['#0C1218', '#04070B']],
+    ink: '#F2EDE3', accent: '#C9A227', soft: '#8E93A3', cardBg: '#1B1B21', cardInk: '#F2EDE3', panelBg: '#15151B',
+    pattern: 'constellation', patternOpacity: 0.06, font: 'serif', headlineScale: 1.08,
+    kicker: 'plain', align: 'center',
+    frame: { frameBg: '#101014', frameStroke: '#C9A227', radius: 6, shadow: true, strokeWidth: 3 },
+    motion: { headline: 'blur-in', hero: 'fade', card: 'fade', easing: 'ease-in-out', duration: 0.9 },
+    transition: 'dip-black', rotateCards: 0, letterbox: true, folio: false },
+  { id: 'playful-sticker', name: 'Playful sticker',
+    bgVariants: [['#FFD93D', '#FFC93D'], ['#FF9EC6', '#FF8AB5'], ['#8FE3FF', '#6FD3F5']],
+    ink: '#1B1B2F', accent: '#FF4D6D', soft: '#6C4CF1', cardBg: '#FFFFFF', cardInk: '#1B1B2F', panelBg: '#1B1B2F',
+    pattern: 'bauhaus', patternOpacity: 0.16, font: 'display', headlineScale: 1.05,
+    kicker: 'pill', align: 'center',
+    frame: { frameBg: '#FFFFFF', frameStroke: '#1B1B2F', radius: 36, shadow: true, strokeWidth: 8 },
+    motion: { headline: 'bounce-in', hero: 'pop', card: 'bounce-in', easing: 'bounce', duration: 0.55 },
+    transition: 'zoom', rotateCards: 1.4, letterbox: false, folio: false },
+  { id: 'blueprint', name: 'Blueprint technical',
+    bgVariants: [['#123B6D', '#0C2A4E'], ['#0F3460', '#0A2547'], ['#16406F', '#0D2D52']],
+    ink: '#EAF2FF', accent: '#7FD4FF', soft: '#4A7FB5', cardBg: '#0C2A4E', cardInk: '#EAF2FF', panelBg: '#0A2547',
+    pattern: 'grid-perspective', patternOpacity: 0.14, font: 'mono', headlineScale: 0.88,
+    kicker: 'tag', align: 'left',
+    frame: { frameBg: '#0C2A4E', frameStroke: '#7FD4FF', radius: 3, shadow: false, strokeWidth: 3 },
+    motion: { headline: 'slide-left', hero: 'fade', card: 'slide-right', easing: 'linear', duration: 0.5 },
+    transition: 'wipe', rotateCards: 0, letterbox: false, folio: true },
+  { id: 'nature-organic', name: 'Nature organic',
+    bgVariants: [['#EAF0E2', '#DCE8CC'], ['#F0F3E4', '#E2EBCF'], ['#E4EDDA', '#D2E2BE']],
+    ink: '#22351C', accent: '#4E7A3A', soft: '#9DBE8C', cardBg: '#FBFDF4', cardInk: '#22351C', panelBg: '#22351C',
+    pattern: 'topography', patternOpacity: 0.08, font: 'serif', headlineScale: 0.95,
+    kicker: 'pill', align: 'left',
+    frame: { frameBg: '#FBFDF4', frameStroke: '#4E7A3A', radius: 30, shadow: true, strokeWidth: 5 },
+    motion: { headline: 'fade', hero: 'fade', card: 'slide-up', easing: 'ease-in-out', duration: 0.75 },
+    transition: 'dissolve', rotateCards: 0, letterbox: false, folio: false },
+  { id: 'bold-explainer', name: 'Bold colour explainer',
+    bgVariants: [['#2E2A72', '#23205C'], ['#E86A2C', '#D95A1E'], ['#2456C8', '#1B44A6'], ['#0E7C86', '#0A6570']],
+    ink: '#FFFFFF', accent: '#FFC53D', soft: '#8F8CE8', cardBg: '#FFFFFF', cardInk: '#1B1B2F', panelBg: '#1B1B2F',
+    pattern: 'dot-halftone', patternOpacity: 0.18, font: 'display', headlineScale: 1.1,
+    kicker: 'pill', align: 'center',
+    frame: { frameBg: '#FFFFFF', frameStroke: '#FFC53D', radius: 30, shadow: true, strokeWidth: 7 },
+    motion: { headline: 'slide-up', hero: 'pop', card: 'slide-right', easing: 'spring', duration: 0.55 },
+    transition: 'slide', rotateCards: 0, letterbox: false, folio: false },
 ];
 
-/** Bright flat colour worlds rotating per scene (reference grammar). */
-const PALETTES = [
-  { name: 'indigo world', bg: ['#2E2A72', '#23205C'], accent: '#FFC53D', soft: '#8F8CE8', ink: '#FFFFFF' },
-  { name: 'orange world', bg: ['#E86A2C', '#D95A1E'], accent: '#2E2A72', soft: '#FFB27A', ink: '#FFFFFF' },
-  { name: 'yellow world', bg: ['#F2C230', '#E8B41E'], accent: '#1B1B2F', soft: '#FFE08A', ink: '#1B1B2F' },
-  { name: 'blue world', bg: ['#2456C8', '#1B44A6'], accent: '#FFC53D', soft: '#7FA8F0', ink: '#FFFFFF' },
-  { name: 'red world', bg: ['#D63A2F', '#BE2E24'], accent: '#FFC53D', soft: '#FF9A8A', ink: '#FFFFFF' },
-  { name: 'teal world', bg: ['#0E7C86', '#0A6570'], accent: '#FFC53D', soft: '#6FD3DC', ink: '#FFFFFF' },
-] as const;
-const paletteFor = (sceneIndex: number) => PALETTES[sceneIndex % PALETTES.length];
-const NEUTRAL = { name: 'clean explainer world', bg: ['#1E3A5F', '#0A1220'] as [string, string], accent: '#FFC53D', soft: '#6EC3FF', pattern: 'dot-halftone' as CanvasElement['patternKind'], track: 'track-minimal-beat' };
-const worldFor = (kind: SubjectKind | null) => WORLDS.find(w => kind && w.match.includes(kind)) ?? NEUTRAL;
+/**
+ * Choose the world from the script itself: topic, mood, audience.
+ * A small deterministic hash jitter breaks ties so two scripts in the
+ * same family do not always land on the identical world, while strong
+ * cues (children, classroom, deep/dark, engineering, news/data,
+ * nature) always win. No world is a default for everything.
+ */
+const WORLD_CUES: [DesignWorldId, RegExp, number, string][] = [
+  ['playful-sticker', /শিশু|বাচ্চা|ছোটদের|kids|children|child|fun|মজা|খেলা/i, 5, 'made for children / playful tone'],
+  ['warm-storybook', /গল্প|একদা|story|once upon|দাদি|নানি|ভালোবাসা|love|মন খারাপ|lonely/i, 4, 'a story / warm human tone'],
+  ['chalkboard', /শেখ|পড়া|স্কুল|শিক্ষক|ছাত্র|learn|school|teacher|student|lesson|class|exam|পরীক্ষা/i, 5, 'teaching / classroom script'],
+  ['dark-cinematic', /গভীর|অন্ধকার|রহস্য|মহাকাশ|তারা|deep|dark|mystery|space|universe|wonder|অদ্ভুত|মৃত্যু|death/i, 4, 'deep, dark or vast subject'],
+  ['blueprint', /প্রযুক্তি|যন্ত্র|ইঞ্জিন|নকশা|technology|engine|machine|how it works|কীভাবে কাজ|circuit|software|robot/i, 4, 'technical / how-it-works subject'],
+  ['editorial-newspaper', /খবর|ইতিহাস|সরকার|রাজনীতি|news|history|government|report|সমাজ|society/i, 4, 'news / history / society subject'],
+  ['swiss-grid', /টাকা|লাভ|বাজার|তথ্য|money|market|data|percent|শতাংশ|growth|বৃদ্ধি|company|কোম্পানি/i, 4, 'numbers / money / data script'],
+  ['nature-organic', /গাছ|বন|গ্রাম|নদী|প্রকৃতি|tree|forest|village|river|nature|farm|খেত|পাখি|bird/i, 4, 'nature / village subject'],
+  ['bold-explainer', /কী হবে|what if|versus|vs\.?|তুলনা|challenge|viral/i, 2, 'punchy what-if comparison'],
+];
+function hashOf(text: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return (h >>> 0) / 4294967295;
+}
+export function chooseDesignWorld(title: string, text: string): { world: DesignWorld; reason: string } {
+  const all = `${title} ${text}`;
+  const scored = DESIGN_WORLDS.map(w => {
+    let score = hashOf(all + w.id) * 0.9;
+    const reasons: string[] = [];
+    for (const [id, rx, pts, why] of WORLD_CUES) {
+      if (id === w.id && rx.test(all)) { score += pts; reasons.push(why); }
+    }
+    return { world: w, score, reasons };
+  }).sort((a, b) => b.score - a.score);
+  const top = scored[0];
+  return {
+    world: top.world,
+    reason: top.reasons.length
+      ? `${top.world.name} chosen because this script is ${top.reasons.join(' + ')}`
+      : `${top.world.name} chosen for this script's topic and mood (no single style is the default)`,
+  };
+}
+
+/**
+ * Layout grid (owner 2026-12-24: "padding should match, margin should
+ * match, everything should matter, randomly not everything here and
+ * there"). One grid for every world and aspect: fixed safe margins,
+ * 12 columns, one padding/gap scale, content ends above the caption
+ * zone. Landscape is composed natively as a split (text column +
+ * visual column); vertical/square stack. Never a conversion of the
+ * other frame — each aspect gets its own layout decisions.
+ */
+export const DIRECTOR_GRID = { margin: 6, marginVertical: 7, top: 6, contentBottom: 85, gap: 2.5 } as const;
+function gridFor(aspect: AutoVideoAspect) {
+  const margin = aspect === '9:16' ? DIRECTOR_GRID.marginVertical : DIRECTOR_GRID.margin;
+  const contentW = 100 - margin * 2;
+  const col = contentW / 12;
+  return {
+    margin, contentW, gap: DIRECTOR_GRID.gap, top: DIRECTOR_GRID.top, bottom: DIRECTOR_GRID.contentBottom,
+    x: (c: number) => Math.round((margin + c * col) * 10) / 10,
+    w: (n: number) => Math.round(n * col * 10) / 10,
+  };
+}
+/** Fit an object of known aspect inside a zone: sized to the frame, never stretched. */
+function fitBox(zone: { x: number; y: number; width: number; height: number },
+  objectAspect: number, frameAspect: number) {
+  const hForW = (zone.width * frameAspect) / objectAspect;
+  if (hForW <= zone.height) {
+    return { x: zone.x, y: Math.round((zone.y + (zone.height - hForW) / 2) * 10) / 10,
+      width: zone.width, height: Math.round(hForW * 10) / 10 };
+  }
+  const wForH = (zone.height * objectAspect) / frameAspect;
+  return { x: Math.round((zone.x + (zone.width - wForH) / 2) * 10) / 10, y: zone.y,
+    width: Math.round(wForH * 10) / 10, height: zone.height };
+}
 
 const COMPARE_RX = /বড়|ছোট|বেশি|কম|তুলনা|versus|vs\.?|bigger|smaller|more than|less than|compared|difference|পার্থক্য/i;
 const LIST_RX = /প্রথম|দ্বিতীয়|তৃতীয়|first|second|third|finally|শেষে|তারপর/i;
@@ -283,6 +437,7 @@ export function planDirectorVideo(title: string, input: string, aspect: AutoVide
       ? 'answer a curiosity question step by step'
       : 'tell the idea line by line with a clear picture each time';
   const topic = subjects[0] ?? (title || 'general explainer');
+  const chosen = chooseDesignWorld(title, effective.map(l => l.text).join(' '));
 
   let clock = 0;
   const scenes: DirectorScenePlan[] = effective.map((l, i) => {
@@ -303,7 +458,7 @@ export function planDirectorVideo(title: string, input: string, aspect: AutoVide
       subject: subject?.kind ?? null,
       headline: headlineOf(l.text, title, i),
       kicker: i === 0 ? 'শুরু' : subject?.label ?? `Scene ${i + 1}`,
-      background: paletteFor(i).name,
+      background: `${chosen.world.name} tone ${(i % chosen.world.bgVariants.length) + 1}`,
       audioCues: (() => {
         const ev = eventSfxFor(l.text);
         if (!ev) return ['No SFX: this line names no sound event — no decorative sound', 'BGM ducked under voice'];
@@ -318,6 +473,7 @@ export function planDirectorVideo(title: string, input: string, aspect: AutoVide
   return {
     title: title.trim(), aspect,
     understanding: { topic, wants, subjects, source: lines.length ? source : 'title' },
+    designWorld: { id: chosen.world.id, name: chosen.world.name, reason: chosen.reason },
     scenes,
     audio: {
       trackId: mood.trackId,
@@ -343,93 +499,147 @@ const sfx = (preset: LayerSfxPreset, cueSec?: number) => ({
 });
 
 function buildScene(plan: DirectorPlan, sp: DirectorScenePlan): Scene {
-  const base = worldFor(sp.subject);
-  const pal = paletteFor(sp.scene - 1);
-  const world = { ...base, name: pal.name, bg: pal.bg as unknown as [string, string], accent: pal.accent, soft: pal.soft };
-  const ink = pal.ink;
+  const world = DESIGN_WORLDS.find(w => w.id === plan.designWorld.id) ?? DESIGN_WORLDS[0];
+  const bg = world.bgVariants[(sp.scene - 1) % world.bgVariants.length];
+  const g = gridFor(plan.aspect);
+  const landscape = plan.aspect === '16:9';
   const vertical = plan.aspect === '9:16';
-  const square = plan.aspect === '1:1';
+  const frameAspect = landscape ? 16 / 9 : vertical ? 9 / 16 : 1;
   const beatSec = sp.beats[0]?.atSec;
-  const heroDelay = beatSec ?? 0.25; // layer lands when its caption word is spoken
-  const elements: CanvasElement[] = [
-    // Beautiful designed background: pattern world, full frame.
-    el({ type: 'pattern-visual', label: `Director background: ${world.name}`, x: 0, y: 0, width: 100, height: 100,
-      color: world.soft, bgColor: world.bg[0], patternKind: world.pattern, animation: 'fade', zIndex: 0, opacity: 0.2 }),
-    // Pill kicker.
-    el({ type: 'callout', label: 'Director kicker', text: sp.kicker, x: 38, y: 4,
-      width: 24, height: 8, color: ink === '#FFFFFF' ? '#14171F' : '#FFC53D', bgColor: ink === '#FFFFFF' ? world.accent : '#1B1B2F', fontSize: 30,
-      animation: 'pop', delay: 0.05, zIndex: 4 }),
-    // Huge headline typography.
-    el({ type: 'heading', label: 'Director headline', text: sp.headline,
-      x: 12, y: vertical ? 13 : 11, width: 76, height: vertical ? 20 : 26,
-      color: ink, fontSize: (vertical ? 80 : 72) - Math.max(0, sp.headline.length - 18) * 1.6, animation: 'slide-up', delay: 0.12, zIndex: 4 }),
-  ];
-  const artBox = vertical
-    ? { x: 8, y: 36, width: 84, height: 38 }
-    : square ? { x: 12, y: 44, width: 76, height: 34 } : { x: 26, y: 45, width: 48, height: 36 };
-  const panelBox = vertical
-    ? { x: 6, y: 38, width: 88, height: 36 }
-    : square ? { x: 8, y: 44, width: 84, height: 34 } : { x: 22, y: 45, width: 56, height: 36 };
+  const heroDelay = Math.min(beatSec ?? 0.25, 1.0); // lands on its word, but the scene never sits empty
+  const center = world.align === 'center';
 
+  // Native composition per frame (owner: never convert vertical into
+  // landscape). Landscape: text column left, visual column right.
+  // Vertical/square: stacked rows. All on the grid.
+  const kickerH = landscape ? 7 : 5.5;
+  const headY = g.top + kickerH + g.gap;
+  const textZone = landscape
+    ? { x: g.x(0), y: headY, width: g.w(5.4), height: g.bottom - headY }
+    : { x: g.x(center ? 1 : 0), y: headY, width: g.w(center ? 10 : 11), height: vertical ? 17 : 19 };
+  const visualZone = landscape
+    ? { x: g.x(6.2), y: headY, width: g.w(5.8), height: g.bottom - headY }
+    : { x: g.x(0), y: headY + textZone.height + g.gap, width: g.w(12),
+        height: g.bottom - (headY + textZone.height + g.gap) };
+
+  const elements: CanvasElement[] = [
+    el({ type: 'pattern-visual', label: `Director background: ${world.name}`, x: 0, y: 0, width: 100, height: 100,
+      color: world.soft, bgColor: bg[0], patternKind: world.pattern, animation: 'fade', zIndex: 0,
+      opacity: world.patternOpacity }),
+  ];
+  if (world.letterbox) {
+    elements.push(
+      el({ type: 'callout', label: 'Director letterbox top', text: '', x: 0, y: 0, width: 100, height: 4.5,
+        color: '#000000', bgColor: '#000000', fontSize: 10, animation: 'fade', zIndex: 6 }),
+      el({ type: 'callout', label: 'Director letterbox bottom', text: '', x: 0, y: 95.5, width: 100, height: 4.5,
+        color: '#000000', bgColor: '#000000', fontSize: 10, animation: 'fade', zIndex: 6 }),
+    );
+  }
+  const kickerW = Math.min(g.w(landscape ? 3.4 : 4.2), Math.max(g.w(1.8), sp.kicker.length * (landscape ? 1.15 : 1.5)));
+  elements.push(el({ type: 'callout', label: 'Director kicker', text: sp.kicker,
+    x: center && !landscape ? Math.round((50 - kickerW / 2) * 10) / 10 : g.x(0), y: g.top,
+    width: kickerW, height: kickerH,
+    color: world.kicker === 'plain' ? world.accent : '#1B1B2F',
+    bgColor: world.kicker === 'plain' ? bg[0] : world.accent,
+    fontFamily: world.font, fontSize: 28,
+    animation: world.motion.card, easing: world.motion.easing, animDuration: world.motion.duration,
+    delay: 0.05, zIndex: 4 }));
+  if (world.kicker === 'rule') {
+    elements.push(el({ type: 'callout', label: 'Director rule', text: '', x: g.x(0),
+      y: g.top + kickerH + 0.8, width: g.w(12), height: 0.7,
+      color: world.ink, bgColor: world.ink, fontSize: 10, animation: 'fade', delay: 0.08, zIndex: 4 }));
+  }
+  if (world.folio) {
+    elements.push(el({ type: 'body', label: 'Director folio', text: `${sp.scene} / ${plan.scenes.length}`,
+      x: g.x(10), y: g.top, width: g.w(2), height: kickerH, color: world.soft,
+      fontFamily: world.font, fontSize: 26, animation: 'fade', delay: 0.05, zIndex: 4 }));
+  }
+  const headBase = (landscape ? 76 : vertical ? 84 : 78) * world.headlineScale;
+  elements.push(el({ type: 'heading', label: 'Director headline', text: sp.headline,
+    ...textZone, color: world.ink, fontFamily: world.font,
+    fontSize: Math.max(40, headBase - Math.max(0, sp.headline.length - 16) * 1.7),
+    animation: world.motion.headline, easing: world.motion.easing,
+    animDuration: world.motion.duration, delay: 0.12, zIndex: 4 }));
+
+  const heroZone = visualZone;
   if (sp.subject && (sp.grammar === 'hook' || sp.grammar === 'icon-typography' || sp.grammar === 'question' || sp.grammar === 'summary')) {
-    const art = subjectArtElement(sp.subject, sp.kicker, `director-art-${sp.scene}`, world.accent, world.soft, artBox);
+    const box = fitBox(heroZone, 480 / 300, frameAspect);
+    const art = subjectArtElement(sp.subject, sp.kicker, `director-art-${sp.scene}`,
+      world.accent, world.soft, box, world.frame);
     art.delay = heroDelay;
+    art.animation = world.motion.hero;
+    art.easing = world.motion.easing;
+    art.animDuration = world.motion.duration;
+    if (world.rotateCards) art.rotation = -world.rotateCards;
     elements.push(art);
   }
   if (sp.grammar === 'comparison' || sp.grammar === 'chart') {
     const nums = numbersIn(sp.line);
     const max = Math.max(...nums, 1);
-    elements.push(el({ type: 'chart', label: 'Director comparison bars', text: sp.headline, ...panelBox,
-      color: '#1B1B2F', bgColor: '#FFFFFF', fontSize: 34, animation: 'slide-up', delay: heroDelay,
+    const box = fitBox(heroZone, 1.45, frameAspect);
+    elements.push(el({ type: 'chart', label: 'Director comparison bars', text: sp.headline, ...box,
+      color: world.accent, bgColor: world.panelBg, fontFamily: world.font, fontSize: 34,
+      animation: world.motion.hero, easing: world.motion.easing, animDuration: world.motion.duration,
+      delay: heroDelay,
       chartValues: nums.map(n => Math.max(6, Math.round((n / max) * 100))),
       chartLabels: nums.map(n => n.toLocaleString('en-IN')), zIndex: 3 }));
   }
   if (sp.grammar === 'counter') {
     const n = Math.max(...numbersIn(sp.line));
-    elements.push(el({ type: 'metric', label: 'Director counter', text: sp.kicker, accentValue: n.toLocaleString('en-IN'),
-      ...panelBox, color: '#1B1B2F', bgColor: '#FFFFFF', fontSize: 120,
-      animation: 'pop', delay: heroDelay, zIndex: 3 }));
+    const box = fitBox(heroZone, 1.6, frameAspect);
+    const metricH = Math.round(box.height * 0.72 * 10) / 10;
+    elements.push(el({ type: 'metric', label: 'Director counter', text: sp.kicker,
+      accentValue: n.toLocaleString('en-IN'),
+      x: box.x, y: box.y, width: box.width, height: metricH,
+      color: world.accent, bgColor: world.panelBg, fontFamily: world.font, fontSize: 110,
+      animation: world.motion.hero, easing: world.motion.easing, animDuration: world.motion.duration,
+      delay: heroDelay, zIndex: 3 }));
     elements.push(el({ type: 'progress-bar', label: 'Director depth progress', text: sp.headline,
-      x: panelBox.x, y: panelBox.y + panelBox.height + 2, width: panelBox.width, height: 9,
-      color: '#1B1B2F', bgColor: '#FFFFFF', fontSize: 26, animation: 'fade',
-      delay: heroDelay + 0.3, chartValues: [100], accentValue: n.toLocaleString('en-IN'), zIndex: 3 }));
+      x: box.x, y: Math.round((box.y + metricH + g.gap) * 10) / 10, width: box.width,
+      height: Math.max(6, Math.round((box.height - metricH - g.gap) * 10) / 10),
+      color: world.accent, bgColor: world.panelBg, fontFamily: world.font, fontSize: 26,
+      animation: 'fade', delay: heroDelay + 0.3, chartValues: [100],
+      accentValue: n.toLocaleString('en-IN'), zIndex: 3 }));
   }
   if (sp.grammar === 'card-list' || sp.grammar === 'summary') {
     const items = clausesOf(sp.line).slice(0, 3);
+    const rows = Math.max(1, items.length);
+    const cardH = Math.round(((heroZone.height - g.gap * (rows - 1)) / rows) * 10) / 10;
     items.forEach((item, k) => {
       const beat = sp.beats[k]?.atSec ?? 0.3 + k * 0.7;
-      elements.push(el({ type: 'callout', label: `Director card ${k + 1}`, text: item.split(/\s+/).slice(0, 5).join(' '),
-        x: panelBox.x, y: panelBox.y + k * (panelBox.height / 3), width: panelBox.width, height: panelBox.height / 3 - 2,
-        color: '#1B1B2F', bgColor: '#FFFFFF', fontSize: 40,
-        animation: 'slide-right', delay: beat, zIndex: 3 }));
+      elements.push(el({ type: 'callout', label: `Director card ${k + 1}`,
+        text: item.split(/\s+/).slice(0, 5).join(' '),
+        x: heroZone.x, y: Math.round((heroZone.y + k * (cardH + g.gap)) * 10) / 10,
+        width: heroZone.width, height: cardH,
+        color: world.cardInk, bgColor: world.cardBg, fontFamily: world.font, fontSize: 40,
+        animation: world.motion.card, easing: world.motion.easing, animDuration: world.motion.duration,
+        rotation: world.rotateCards ? (k % 2 ? world.rotateCards : -world.rotateCards) : undefined,
+        delay: beat, zIndex: 3 }));
     });
   }
   if (!sp.subject && sp.grammar === 'icon-typography') {
-    elements.push(el({ type: 'vector-icon', label: 'Director icon', text: sp.kicker, ...artBox,
-      color: '#1B1B2F', bgColor: '#FFFFFF', glyphKind: 'spark', fontSize: 34,
-      animation: 'pop', delay: heroDelay, zIndex: 3 }));
+    const box = fitBox(heroZone, 1.2, frameAspect);
+    elements.push(el({ type: 'vector-icon', label: 'Director icon', text: sp.kicker, ...box,
+      color: world.accent, bgColor: world.cardBg, glyphKind: 'spark', fontFamily: world.font, fontSize: 34,
+      animation: world.motion.hero, easing: world.motion.easing, animDuration: world.motion.duration,
+      delay: heroDelay, zIndex: 3 }));
   }
-  // One SFX only if the line names a real sound, timed to that word.
   const ev = eventSfxFor(sp.line);
   if (ev) {
     const words = sp.line.split(/\s+/).filter(Boolean);
     const idx = Math.max(0, words.findIndex(w => w.includes(ev.word)));
     const atSec = Math.round((sp.durationSec * (words.length ? idx / words.length : 0)) * 10) / 10;
-    const hero = elements.find(e => e.zIndex === 3) ?? elements[2];
+    const hero = elements.find(e => e.zIndex === 3) ?? elements[elements.length - 1];
     if (hero) hero.soundFx = sfx(ev.preset, atSec);
   }
-  // Progress bar across the top, like the reference genre.
-  elements.push(el({ type: 'shape', label: 'Director progress', shapeKind: 'pill-bar', x: 0, y: 0,
-    width: Math.round((sp.scene / plan.scenes.length) * 100), height: 1.2,
-    color: world.accent, bgColor: world.accent, fontSize: 10, animation: 'fade', zIndex: 5 }));
 
   return {
     id: `director-scene-${sp.scene}-${Date.now()}`,
     title: `Scene ${sp.scene} · ${sp.grammar}`,
     duration: sp.durationSec,
-    backgroundType: 'gradient', backgroundColor: world.bg[1],
-    backgroundGradient: `linear-gradient(160deg, ${world.bg[0]}, ${world.bg[1]})`,
-    transition: sp.scene === 1 ? 'cut' : 'slide', transitionDuration: 0.45,
+    backgroundType: 'gradient', backgroundColor: bg[1],
+    backgroundGradient: `linear-gradient(160deg, ${bg[0]}, ${bg[1]})`,
+    transition: sp.scene === 1 ? 'cut' : world.transition, transitionDuration: 0.45,
     caption: sp.line, elements,
   };
 }
@@ -442,7 +652,7 @@ export function qualityCheck(plan: DirectorPlan, scenes: Scene[]): string[] {
     const hasHero = scene.elements.some(e => e.zIndex >= 3 && e.type !== 'shape');
     if (!hasHero) {
       scene.elements.push(el({ type: 'heading', label: 'Director quality fix', text: sp.headline,
-        x: 6, y: 42, width: 88, height: 20, fontSize: 64, animation: 'pop', zIndex: 3 }));
+        x: gridFor(plan.aspect).margin, y: 42, width: gridFor(plan.aspect).contentW, height: 20, fontSize: 64, animation: 'pop', zIndex: 3 }));
       notes.push(`Scene ${sp.scene}: no hero visual for its line — added headline typography.`);
     }
     const art = scene.elements.find(e => e.label.startsWith('Director subject visual'));
@@ -450,8 +660,23 @@ export function qualityCheck(plan: DirectorPlan, scenes: Scene[]): string[] {
       notes.push(`Scene ${sp.scene}: subject art checked against line subject "${sp.kicker}".`);
     }
     if (scene.caption !== sp.line) { scene.caption = sp.line; notes.push(`Scene ${sp.scene}: caption restored to its exact line.`); }
+    // Alignment: every content layer inside the safe margins, above the
+    // caption zone. Anything outside is snapped back — nothing random.
+    const g = gridFor(plan.aspect);
+    for (const e of scene.elements) {
+      if (e.type === 'pattern-visual' || e.label.startsWith('Director letterbox')) continue;
+      const before = `${e.x},${e.y},${e.width},${e.height}`;
+      e.width = Math.min(e.width, g.contentW);
+      e.x = Math.min(Math.max(e.x, g.margin), 100 - g.margin - e.width);
+      e.y = Math.max(e.y, g.top);
+      if (e.y + e.height > g.bottom) e.height = Math.max(4, Math.round((g.bottom - e.y) * 10) / 10);
+      e.x = Math.round(e.x * 10) / 10; e.y = Math.round(e.y * 10) / 10;
+      if (before !== `${e.x},${e.y},${e.width},${e.height}`) {
+        notes.push(`Scene ${sp.scene}: "${e.label}" snapped to the layout grid (margins/padding matched).`);
+      }
+    }
   });
-  if (!notes.length) notes.push('Quality check PASS: every scene shows its own line — subject, background and motion match; no random objects.');
+  if (!notes.length) notes.push(`Quality check PASS: ${plan.designWorld.name} world, every scene shows its own line, all layers on the layout grid inside safe margins; no random objects.`);
   return notes;
 }
 
@@ -466,6 +691,7 @@ export function directorStepsText(result: DirectorResult): string {
   const { plan } = result;
   const lines = [
     `1) Understood the whole ${plan.understanding.source}: topic "${plan.understanding.topic}", it wants to ${plan.understanding.wants}.`,
+    `1b) Design world for THIS script: ${plan.designWorld.reason}. One layout grid (margins/padding matched), composed natively for ${plan.aspect} — never converted from another frame. `,
     ...plan.scenes.map(s =>
       `2-4) Scene ${s.scene} [${s.grammar}] ${s.grammarReason}; granularity ${s.granularity} — ${s.granularityReason}; background ${s.background}.`),
     `5) Audio: BGM ${plan.audio.trackId} (${plan.audio.trackReason}), ducked under voice; SFX per scene meaning.`,

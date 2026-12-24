@@ -308,3 +308,52 @@ test('director SFX are created for named events only, never decorative', () => {
   assert.match(r.plan.scenes[0].audioCues[0], /bird chirp.*পাখি/);
   assert.match(r.plan.scenes[1].audioCues[0], /No SFX/);
 });
+
+import { chooseDesignWorld, DIRECTOR_GRID } from './director';
+test('director design worlds: script chooses its own style, never one copied style', () => {
+  const deep = directAutoVideo('সমুদ্রের নিচে এভারেস্ট', 'সমুদ্রের গভীর অন্ধকারে অদ্ভুত আলো জ্বলে। টাইটানিকের ধ্বংসাবশেষ সেখানে ঘুমিয়ে আছে।', '16:9');
+  const nature = directAutoVideo('গ্রামের গাছ', 'গ্রামের বড় গাছ পাখিদের বাড়ি। নদীর পাশে গাছ ছায়া দেয়, বন বাঁচায়।', '16:9');
+  const money = directAutoVideo('টাকার হিসাব', 'কোম্পানির লাভ বেড়েছে ৪০ শতাংশ, বাজারে টাকার বৃদ্ধি স্পষ্ট। তথ্য বলছে growth থামেনি।', '16:9');
+  const kids = directAutoVideo('ছোটদের মজার খেলা', 'শিশুদের জন্য মজার খেলা। বাচ্চারা হাসে আর খেলে।', '9:16');
+  const ids = [deep, nature, money, kids].map(r => r.plan.designWorld.id);
+  assert.equal(new Set(ids).size, 4, `different scripts, different worlds: ${ids.join(', ')}`);
+  assert.equal(deep.plan.designWorld.id, 'dark-cinematic');
+  assert.equal(nature.plan.designWorld.id, 'nature-organic');
+  assert.equal(money.plan.designWorld.id, 'swiss-grid');
+  assert.equal(kids.plan.designWorld.id, 'playful-sticker');
+  // Reference-like bold explainer is not the default for a plain script.
+  assert.notEqual(chooseDesignWorld('সহজ কথা', 'আজ আমরা একটি সহজ বিষয় বুঝব।').world.id, 'bold-explainer');
+  assert.match(directorStepsText(deep), /Design world for THIS script/);
+});
+
+test('director layout grid: margins/padding matched, native per aspect, objects fitted', () => {
+  const script = 'সমুদ্রের নিচে এভারেস্ট ডুবিয়ে দিলেও চূড়া পানির ২০০০ মিটার নিচে থাকবে। আরও নিচে লাল আলো হারিয়ে যায়, অন্ধকার আর অদ্ভুত আলো।';
+  for (const aspect of ['16:9', '9:16', '1:1'] as const) {
+    const r = directAutoVideo('সমুদ্রের নিচে এভারেস্ট', script, aspect);
+    const margin = aspect === '9:16' ? DIRECTOR_GRID.marginVertical : DIRECTOR_GRID.margin;
+    for (const scene of r.scenes) {
+      for (const e of scene.elements) {
+        if (e.type === 'pattern-visual' || e.label.startsWith('Director letterbox')) continue;
+        assert.ok(e.x >= margin - 0.01, `${aspect} ${e.label} x=${e.x} inside left margin`);
+        assert.ok(e.x + e.width <= 100 - margin + 0.01, `${aspect} ${e.label} right edge ${e.x + e.width}`);
+        assert.ok(e.y >= DIRECTOR_GRID.top - 0.01, `${aspect} ${e.label} top`);
+        assert.ok(e.y + e.height <= DIRECTOR_GRID.contentBottom + 0.01, `${aspect} ${e.label} above caption zone`);
+      }
+    }
+  }
+  // Native landscape: headline in left column, object in right column.
+  const land = directAutoVideo('সমুদ্রের নিচে এভারেস্ট', script, '16:9');
+  const head = land.scenes[0].elements.find(e => e.label === 'Director headline')!;
+  const art = land.scenes[0].elements.find(e => e.label.startsWith('Director subject'))!;
+  assert.ok(head.x + head.width <= art.x, 'landscape split: text left, object right, no overlap');
+  // Object keeps its own aspect in the frame (not stretched): 480x300 art.
+  const frameAspect = 16 / 9;
+  const objectAspect = (art.width / 100 * frameAspect) / (art.height / 100);
+  assert.ok(Math.abs(objectAspect - 1.6) < 0.05, `object aspect ${objectAspect} ≈ 1.6`);
+  // Native vertical: stacked, object below headline, full content width zone.
+  const vert = directAutoVideo('সমুদ্রের নিচে এভারেস্ট', script, '9:16');
+  const vHead = vert.scenes[0].elements.find(e => e.label === 'Director headline')!;
+  const vArt = vert.scenes[0].elements.find(e => e.label.startsWith('Director subject'))!;
+  assert.ok(vArt.y >= vHead.y + vHead.height, 'vertical stacked: object below headline');
+  assert.notEqual(art.x, vArt.x, 'landscape is its own composition, not a conversion');
+});
