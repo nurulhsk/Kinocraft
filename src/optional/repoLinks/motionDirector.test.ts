@@ -191,8 +191,8 @@ test('follow-through: answering layer lags, overshoots, settles; physics stands 
     subjectKind: 'city', duration: 4, index: 1, seed: 3, accent: '#8FE3FF',
     hero: 'City', cueSec: 1, hasRelation: true, total: 4,
   });
-  assert.ok(plan.relation.motionTracks?.scale?.length, 'relation follow-through planned');
-  assert.ok(plan.comparison.right.scale?.length, 'comparison right side follows through');
+  assert.equal(plan.relation.animation, 'rotate-in', 'opened object swings in, no zoom pulse (owner evening verdict)');
+  assert.ok(plan.comparison.right.rotation?.length, 'comparison right side answers with a tilt');
   const bounce = planSceneMotion({
     caption: 'The ball bounces over the garden wall',
     meaning: extractMeaning('The ball bounces over the garden wall'),
@@ -326,15 +326,16 @@ test('direction is the verb, amplitude is the emotion', () => {
   assert.ok(endY(rising) < -2, `rising keeps lifting, got ${endY(rising)}`);
   const grief = plan('She sat alone with her grief and tears in silence');
   const joy = plan('Everyone laughed and danced with joy at the festival');
-  // No travel verb, no travel — emotion alone never drags the
-  // world sideways (owner: forcibly animated). Joy's energy
-  // shows as the earned emphasis lean, grief gets none.
+  // Grief does not travel. Joy without a travel verb gets the
+  // living breath only (owner overcorrection verdict: no object
+  // animation at all) — a gentle drift, far under journey travel.
   assert.equal(endX(grief), 0, 'grief does not travel');
-  assert.equal(endX(joy), 0, 'joy without a travel verb does not travel either');
+  assert.ok(Math.abs(endX(joy)) > 0.4 && Math.abs(endX(joy)) < endX(journey) * 0.7,
+    `joy breathes, does not journey: ${endX(joy)}`);
   const peak = (p: ReturnType<typeof plan>) =>
     Math.max(1, ...(p.subject.motionTracks.scale ?? []).map(k => k.value));
   assert.equal(peak(grief), 1, 'grief world does not swell');
-  assert.ok(peak(joy) > 1, `joy leans in on the cue (${peak(joy)})`);
+  assert.equal(peak(joy), 1, 'joy world does not swell; the pop is at the object (owner evening verdict)');
   assert.ok(journey.engines.some(e => e.engine.includes('direction')),
     'direction engine called only when the verb earns it');
 });
@@ -847,17 +848,37 @@ test('earned loop only: no forced bob/pulse/sway by kind alone (owner 2026-12-24
     duration: 4, index: 1, seed: 5, accent: '#FFB35C', hero: 'X',
     cueSec: 1, hasRelation: true, total: 4,
   });
-  assert.equal(plan('The market opened in the morning', 'market' as never).relation.loopAnimation, 'none');
-  assert.equal(plan('The song was written long ago', 'music' as never).relation.loopAnimation, 'none');
+  assert.notEqual(plan('The market opened in the morning', 'market' as never).relation.loopAnimation, 'none', 'neutral relation lives (owner: no motion at all)');
+  assert.notEqual(plan('The song was written long ago', 'music' as never).relation.loopAnimation, 'pulse', 'music does not pulse without a beat; living loop instead');
   assert.equal(plan('The drum beat shook the hall', 'music' as never).relation.loopAnimation, 'pulse');
   assert.equal(plan('The forest stood silent and still', 'forest' as never).relation.loopAnimation, 'none');
   assert.equal(plan('Wind moved through the forest', 'forest' as never).relation.loopAnimation, 'sway');
   assert.equal(plan('Her heart was full of hope', 'heart' as never).relation.loopAnimation, 'heartbeat');
   assert.equal(plan('The whale swims beside the boat', 'sea' as never).relation.loopAnimation, 'float');
-  // Neutral follow-through is a whisper, no rotation tilt.
+  // Neutral follow-through is a tilt settle, NO zoom pulse
+  // (owner evening verdict: same zoom-shrink on every object).
   const neutral = followThroughTracks(0.4, extractMeaning('The report was published on Tuesday'));
-  assert.ok(Math.max(...(neutral.scale ?? []).map(k => k.value)) <= 1.013, 'neutral settle barely moves');
-  assert.ok(!neutral.rotation, 'neutral gets no rotation');
+  assert.ok(!neutral.scale, 'neutral object does not zoom at all');
+  assert.ok(neutral.rotation?.length, 'neutral answer tilts and settles');
+});
+
+test('owner verdict evening: single object keeps living motion, not removed', () => {
+  // She said unnecessary motion is bad, never no motion. The
+  // earned loop went only to a relation object, so one-object
+  // scenes sat still. Subject now carries it when alone.
+  const alone = (caption: string, subjectKind: never) => planSceneMotion({
+    caption, meaning: extractMeaning(caption), subjectKind,
+    duration: 4, index: 1, seed: 5, accent: '#FFB35C', hero: 'X',
+    cueSec: 1, hasRelation: false, total: 4,
+  });
+  assert.equal(alone('The whale swims in the deep sea', 'sea' as never).subject.loopAnimation, 'float');
+  assert.equal(alone('Wind moved through the forest', 'forest' as never).subject.loopAnimation, 'sway');
+  assert.equal(alone('Her heart was full of hope', 'heart' as never).subject.loopAnimation, 'heartbeat');
+  // Still line stays still — living, not forced.
+  assert.equal(alone('The forest stood silent and still', 'forest' as never).subject.loopAnimation, 'none');
+  // Entrance/exit still varied by verb on the same object.
+  const rise = alone('The balloon rises and climbs into the sky', 'sky' as never);
+  assert.notEqual(rise.subject.exitAnimation, 'zoom-out');
 });
 
 test('owner verdict: auto motion never casts blur entrance or blur type', () => {
@@ -886,14 +907,16 @@ test('owner verdict: subject entrance never stacks on carrying tracks', () => {
   // the full-frame world; a pop/zoom-in/slide entrance on top
   // was a second whole-frame gesture (forcibly animated).
   for (const caption of [
-    'Happy celebration dance festival joy and laughter',
     'Emergency, evacuate the building immediately',
     'The ship sank down below the deep water',
     'The balloon rises and climbs into the sky',
   ]) assert.equal(plan(caption).subject.animation, 'fade', caption);
-  // Calm hook with still tracks: the lean-in IS the one move.
+  // Joy tracks are still now (no world swell), so the pop IS
+  // the one carrying move.
+  assert.equal(plan('Happy celebration dance festival joy and laughter').subject.animation, 'pop');
+  // Calm hook: rises in, never the old zoom push.
   const hook = plan('The report was published on Tuesday morning', 0);
-  assert.equal(hook.subject.animation, 'zoom-in');
+  assert.equal(hook.subject.animation, 'slide-up');
 });
 
 test('owner verdict: no forced emphasis zoom pulse on calm/grief scenes', () => {
@@ -961,8 +984,8 @@ test('owner verdict: earned loop is the one carrying move, no stacking', () => {
     subjectKind: 'city', duration: 4, index: 1, seed: 3, accent: '#8FE3FF',
     hero: 'City', cueSec: 1, hasRelation: true, total: 4,
   });
-  assert.equal(calm.relation.loopAnimation, 'none');
-  assert.ok(calm.relation.motionTracks?.scale?.length, 'follow-through when no loop');
+  assert.notEqual(calm.relation.loopAnimation, 'none', 'calm relation lives in the hold');
+  assert.equal(calm.relation.animation, 'rotate-in', 'opened object gesture entrance when no loop, no zoom');
 });
 
 test('owner verdict: physics/follow-through is the relation carrying move, entrance does not fight it', () => {
@@ -979,18 +1002,129 @@ test('owner verdict: physics/follow-through is the relation carrying move, entra
   // Joy line: follow-through scale pulse carries the answer — no
   // spring pop overshoot stacked on the same cue.
   const joy = mkPlan('The whole village celebrated with joy and laughter');
-  assert.ok(joy.relation.physicsMotion || joy.relation.motionTracks?.scale?.length,
-    'a carrying move is cast');
-  assert.equal(joy.relation.animation, 'fade', 'no pop stacked on the carrying move');
+  assert.ok(joy.relation.physicsMotion, 'joy spring physics carries the object');
+  assert.equal(joy.relation.animation, 'fade', 'no pop stacked on the physics');
+  assert.ok(!joy.relation.motionTracks?.scale?.length, 'no scale pulse stacked');
   // Graphic layer: same rule at element build.
   const zone = { x: 50, y: 40, width: 46, height: 44 };
   const carried = graphicElement('s1', {
     kind: 'gears', cue: 'gears', reason: 'test', loopAnimation: 'none',
     motionTracks: { scale: [{ at: 0, value: 1 }, { at: 1, value: 1 }] },
   } as never, zone, 1, '#fff', '#000');
-  assert.equal(carried.animation, 'fade', 'graphic fade when tracks carry it');
+  assert.equal(carried.animation, 'slide-up', 'graphic arrives with a gesture, tracks answer after');
   const plain = graphicElement('s1', {
     kind: 'gears', cue: 'gears', reason: 'test', loopAnimation: 'none',
   } as never, zone, 1, '#fff', '#000');
   assert.equal(plain.animation, 'slide-up', 'unmoved graphic still slides in');
+});
+
+test('owner verdict: neutral hero type does not travel, earned type stays gentle', () => {
+  const mk = (caption: string, hero: string) => planSceneMotion({
+    caption, meaning: extractMeaning(caption), subjectKind: null,
+    duration: 4, index: 1, seed: 3, accent: '#8FE3FF',
+    hero, cueSec: 1, hasRelation: false, total: 4,
+  });
+  const neutral = mk('The report lists the districts of the province', 'Districts');
+  assert.equal(neutral.headlineType.effect, 'fade', 'neutral type fades, no forced rise');
+  assert.ok(neutral.headlineType.distance <= 12, 'type travel gentle');
+  assert.ok(neutral.eyebrowType.distance <= 6, 'eyebrow travel gentle');
+  const joy = mk('The whole village celebrated with joy and laughter', 'Joy');
+  assert.equal(joy.headlineType.effect, 'rise', 'joy still earns rise');
+});
+
+test('owner verdict: the leave continues the verb, exit family complete', () => {
+  // Entrances had ten kinds, exits four — rising/turning/returning
+  // lines all collapsed to fade/down/right (same animation).
+  const exitOf = (caption: string) =>
+    exitTimingFor(caption, extractMeaning(caption), 4, 'cut').subjectAnimation;
+  assert.equal(exitOf('The balloon rises above the rooftops'), 'slide-up-out');
+  assert.equal(exitOf('The wheel turns and the season changed'), 'rotate-out');
+  assert.equal(exitOf('At dusk the boats return to the harbour'), 'slide-left-out');
+  assert.equal(exitOf('The stone sinks below the surface'), 'slide-down-out');
+  assert.equal(exitOf('The report lists the districts'), 'fade-out');
+});
+
+test('owner verdict evening: object animation differs by verb, no default zoom-shrink', () => {
+  const plan = (caption: string, index = 1) => planSceneMotion({
+    caption, meaning: extractMeaning(caption), subjectKind: null,
+    duration: 4, index, seed: 5, accent: '#fff', hero: 'X',
+    cueSec: 1, hasRelation: true, total: 4,
+  });
+  const lines = [
+    'The balloon rises and climbs into the sky',
+    'The stone sinks below the dark water',
+    'The train travels across the wide river',
+    'The wheel turns and the season changed',
+    'The ball bounces over the garden wall',
+    'Everyone laughed and danced with joy at the festival',
+    'The report lists the districts of the province',
+    'She sat alone with her grief and tears in silence',
+  ];
+  const entrances = new Set<string>(); const exits = new Set<string>();
+  for (const line of lines) {
+    const p = plan(line);
+    entrances.add(p.relation.animation); exits.add(p.subject.exitAnimation);
+    assert.notEqual(p.subject.animation, 'zoom-in', `no auto zoom-in: ${line}`);
+    assert.notEqual(p.subject.exitAnimation, 'zoom-out', `no auto zoom-out: ${line}`);
+    assert.notEqual(p.relation.exitAnimation, 'zoom-out', `relation no zoom-out: ${line}`);
+    // No anticipation shrink-dip on the answering object.
+    for (const k of p.relation.motionTracks?.scale ?? [])
+      assert.ok(k.value >= 0.98, `no shrink-dip ${k.value}: ${line}`);
+  }
+  assert.ok(entrances.size >= 5, `entrance variety ${[...entrances]}`);
+  assert.ok(exits.size >= 4, `exit variety ${[...exits]}`);
+  // Follow-through cast by verb: grow grows, shrink recedes,
+  // turn rotates, neutral tilts, grief is still — none is the
+  // old identical scale pulse.
+  const ft = (caption: string) => followThroughTracks(0.4, extractMeaning(caption), 1, 4, caption);
+  assert.ok(Math.max(...(ft('The tree grows taller every year').scale ?? []).map(k => k.value)) > 1, 'grow grows');
+  assert.ok(Math.min(...(ft('The savings shrink and decline every month').scale ?? []).map(k => k.value)) < 1, 'shrink recedes');
+  const turn = ft('The wheel turns and the season changed');
+  assert.ok(turn.rotation?.length && !turn.scale, 'turn rotates, no zoom');
+  const neutral = ft('The report lists the districts of the province');
+  assert.ok(neutral.rotation?.length && !neutral.scale, 'neutral tilts, no zoom');
+  assert.deepEqual(ft('She sat alone with her grief and tears'), {}, 'grief object is still');
+});
+
+test('owner verdict: living motion restored, varied, no forced zoom (overcorrection)', () => {
+  const plan = (caption: string, index = 1) => planSceneMotion({
+    caption, meaning: extractMeaning(caption), subjectKind: null,
+    duration: 2.2, index, seed: 5, accent: '#fff', hero: 'X',
+    cueSec: 0.8, hasRelation: true, total: 6,
+  });
+  // Neutral object actually moves: drift + bob, no scale at all.
+  const neutral = plan('The report lists the districts of the province', 2);
+  const xs = neutral.subject.motionTracks.x ?? [];
+  const ys = neutral.subject.motionTracks.y ?? [];
+  assert.ok(Math.abs((xs.at(-1)?.value ?? 0) - (xs[0]?.value ?? 0)) > 0.4,
+    `neutral subject drifts ${JSON.stringify(xs)}`);
+  assert.ok(Math.min(...ys.map(k => k.value)) < -0.3, 'neutral subject bobs on the cue');
+  assert.ok(!neutral.subject.motionTracks.scale, 'living motion is travel, never zoom');
+  assert.ok(neutral.engines.some(e => e.engine === 'MotionComposer living motion'),
+    'living motion cast, not silent');
+  // Direction alternates per scene: never the same move twice.
+  const next = plan('The report lists the districts of the province', 3);
+  assert.ok(Math.sign(next.subject.motionTracks.x?.at(-1)?.value ?? 0)
+    !== Math.sign(xs.at(-1)?.value ?? 0), 'drift direction alternates');
+  // Relation object lives too: enveloped loop + tilt, no zoom.
+  // No x/y track — those are absolute positions and a bob
+  // around 0 teleports the relation layer to the top edge.
+  const rel = neutral.relation.motionTracks;
+  assert.ok(!rel?.x && !rel?.y, 'relation tracks never teleport (no absolute x/y)');
+  assert.ok(!rel?.scale, 'relation never zooms');
+  assert.notEqual(neutral.relation.loopAnimation, 'none',
+    'relation object has a living loop');
+  const loops = new Set([0, 1, 2].map(i =>
+    plan('The report lists the districts of the province', i).relation.loopAnimation));
+  assert.ok(loops.size >= 3, `relation loop varies by scene ${[...loops]}`);
+  // Visible amplitude, not sub-pixel breath.
+  assert.ok(Math.abs(xs.at(-1)?.value ?? 0) > 1.2, 'drift is visible (>1.2% frame)');
+  assert.ok(Math.min(...ys.map(k => k.value)) < -0.9, 'bob is visible');
+  // Grief stays still: living motion does not force the heavy lines.
+  const grief = plan('She sat alone with her grief and tears in silence', 2);
+  assert.equal(grief.subject.motionTracks.x?.at(-1)?.value ?? 0, 0, 'grief subject still');
+  assert.ok(!grief.engines.some(e => e.engine === 'MotionComposer living motion'),
+    'no living drift on grief');
+  // Entrance variety survives the breath underneath it.
+  assert.equal(plan('The report was published on Tuesday morning', 0).subject.animation, 'slide-up');
 });

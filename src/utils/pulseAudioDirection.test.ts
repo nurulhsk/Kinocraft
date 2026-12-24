@@ -49,9 +49,13 @@ test('event cue lands on a host visible at the spoken word, not a late clip',()=
  const el=(o:object)=>({type:'vector-icon',label:'Bell',x:30,y:30,width:20,height:20,opacity:1,animation:'fade',animDuration:.2,delay:0,...o} as CanvasElement);
  s.elements=[el({id:'late',clipWindow:{start:4.5,end:6}}),el({id:'vis'})];
  const out=directPulseAudio([s])[0];
- assert.equal(out.elements[0].soundFx,undefined);
+ assert.notEqual(out.elements[0].soundFx?.preset,'pro-bike-bell','event never on the late clip');
  assert.equal(out.elements[1].soundFx?.preset,'pro-bike-bell');
- assert.equal(collectFoleyCuesInWindow(out,-.001,6).length,1,'cue collectable in preview/export');
+ // The late layer's own entrance still sounds at its moment —
+ // narrated event and layer-in are different beats (owner rule).
+ assert.equal(out.elements[0].soundFx?.preset,'pro-soft-reveal');
+ assert.equal(out.elements[0].soundFx?.narrationCueSec,4.5);
+ assert.equal(collectFoleyCuesInWindow(out,-.001,6).length,2,'cues collectable in preview/export');
  // No visible host at the word: no event cue before the subject
  // appears (a cut-boundary tick may still sound at the transition).
  const s2=scene('The bell rang across the harbour',6);
@@ -113,4 +117,48 @@ test('realistic 2.2s scenes: SFX spread across scenes, no long silence (owner 20
  assert.ok(sounding>=18,`sounding scenes ${sounding}/34 (was 11)`);
  assert.ok(cues.length<=32,`cues ${cues.length} in 75s, not a metronome`);
  for(let i=1;i<cues.length;i++)assert.ok(cues[i].at-cues[i-1].at<=5,`silence gap ${cues[i-1].at}->${cues[i].at}`);
+});
+test('narrated event does not silence layer-in sound at a different moment (owner 2026-12-24)',()=>{
+ const s={...scene('The bell rang across the harbour',6),transition:'dissolve' as const};
+ s.elements=[
+  {id:'bell',type:'vector-icon',label:'Bell',x:30,y:30,width:20,height:20,opacity:1,animation:'fade',animDuration:.2,delay:0} as CanvasElement,
+  {id:'idea',type:'vector-icon',label:'Harbour',x:50,y:30,width:20,height:20,opacity:1,animation:'slide-up',animDuration:.3,delay:3.5} as CanvasElement,
+ ];
+ const out=directPulseAudio([s])[0];
+ const presets=out.elements.map(e=>e.soundFx?.preset);
+ assert.ok(presets.includes('pro-bike-bell'),`event sounds: ${presets}`);
+ assert.ok(presets.includes('pro-soft-slide'),`layer-in sounds too: ${presets}`);
+ const cues=collectFoleyCuesInWindow(out,-.001,6);
+ assert.equal(cues.length,2);
+ assert.ok(Math.abs(cues[0].cueTimeSec-cues[1].cueTimeSec)>=.6,'not stacked on one beat');
+});
+test('bridge headline whoosh re-voiced by gesture, no fixed sound (owner 2026-12-24)',()=>{
+ const mk=(i:number,caption:string,anim:string,transition='cut'):Scene=>({id:'s'+i,title:'s',caption,duration:3,backgroundType:'solid',backgroundColor:'#000',transition:transition as never,elements:[
+  {id:'h'+i,type:'heading',label:'Director headline',x:10,y:10,width:40,height:15,opacity:1,animation:'fade',delay:.3,soundFx:{...createDefaultLayerSoundFx('silk-whoosh'),volume:.32,narrationCueSec:.3}} as CanvasElement,
+  {id:'e'+i,type:'vector-icon',label:'Subject',x:30,y:40,width:20,height:20,opacity:1,animation:anim,delay:.5} as CanvasElement]});
+ const out=directPulseAudio([
+  mk(0,'Why does the deep ocean hide this?','fade'),
+  mk(1,'It grew by 40 percent','pop'),
+  mk(2,'The ship began to sink below','slide-up'),
+  mk(3,'But the city chose instead','fade','slide'),
+  mk(4,'A quiet morning in the village','fade'),
+  mk(5,'Then everything changed','zoom-in'),
+ ]);
+ const presets=out.map(s=>s.elements[0].soundFx!.preset);
+ assert.ok(new Set(presets).size>=4,`varied presets, got ${presets.join(',')}`);
+ assert.ok(presets.filter(p=>p==='silk-whoosh').length<=1,'not the same whoosh every scene');
+ assert.equal(presets[1],'glass-pop','number line pops');
+ assert.equal(presets[2],'pro-soft-slide','sinking line slides');
+ for(const s of out)assert.ok((s.elements[0].soundFx!.volume)>=.55,'audible floor kept');
+ const pitches=new Set(out.map(s=>s.elements[0].soundFx!.pitchShift));
+ assert.ok(pitches.size>=3,'pitch varies scene to scene');
+});
+test('returning movement preset is not sample-identical (owner 2026-12-24)',()=>{
+ const scenes:Scene[]=Array.from({length:16},(_,i)=>({id:'s'+i,title:'s',caption:'Layer number '+i+' arrives on stage now',duration:3,backgroundType:'solid',backgroundColor:'#000',transition:'cut',elements:[{id:'e'+i,type:'vector-icon',label:'Idea',x:30,y:30,width:30,height:30,opacity:1,animation:'slide-up',animDuration:.3,delay:.3,exitAnimation:'slide-down-out',exitDuration:.45} as CanvasElement]}));
+ const out=directPulseAudio(scenes);
+ const cues=out.flatMap(s=>s.elements.filter(e=>e.soundFx?.enabled).map(e=>e.soundFx!));
+ assert.ok(cues.length>=6,`movement cues placed (${cues.length})`);
+ const voices=new Set(cues.map(fx=>fx.preset+'|'+fx.pitchShift+'|'+fx.brightness.toFixed(2)));
+ assert.ok(voices.size>=4,`varied voices, got ${[...voices].join(' ')}`);
+ assert.ok(new Set(cues.map(fx=>fx.pitchShift)).size>=3,'pitch varies beyond headline cue');
 });

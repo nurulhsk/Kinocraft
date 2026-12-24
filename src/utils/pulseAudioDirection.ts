@@ -37,7 +37,9 @@ export function directPulseAudio(scenes: readonly Scene[]): Scene[] {
  let lastPairAt=-Infinity;
  let previousCaptions:string[]=[];
  const lastMovementPresetAt=new Map<string,number>();
+ let sceneIndex=-1;
  return scenes.map(scene=>{
+  sceneIndex++;
   reservations=reservations.filter(r=>r.end>=offset-.06);
   const maxNew=pulseFoleyBudget(scene);
   const events=maxNew?detectSfxEvents(scene.caption,previousCaptions).slice(0,maxNew):[];
@@ -51,7 +53,52 @@ export function directPulseAudio(scenes: readonly Scene[]): Scene[] {
   // scene are raised to .55 so the layer-in moment can actually be
   // heard; narrated-event and user cues are untouched.
   const MOVEMENT_PRESETS=new Set(['silk-whoosh','pro-soft-slide','pro-soft-reveal','pro-fast-air','pro-light-riser','pro-spin-air','glass-pop','pro-swipe-double']);
-  const raised=scene.elements.map(e=>e.soundFx?.enabled&&MOVEMENT_PRESETS.has(e.soundFx.preset)&&e.soundFx.volume<.55?{...e,soundFx:{...e.soundFx,volume:.55}}:e);
+  // One fixed sound (Alisha 2026-12-24, live f956145: SFX audible
+  // but a single sound, no variation, not matching the scene): the
+  // bridge stamps the SAME silk-whoosh on every headline, and that
+  // cue then blocks every gesture-matched movement sound. Re-voice
+  // that bridge cue by the scene's actual gesture — subject
+  // entrance, transition, question/number/comparison line — and
+  // rotate the family so no preset repeats inside 7s. Pitch and
+  // brightness vary per scene too, so even a returning family
+  // member does not sound identical. User cues are never touched:
+  // only the bridge's own 'Director headline' whoosh is re-voiced.
+  const FAMILY=['pro-soft-reveal','silk-whoosh','pro-light-riser','pro-fast-air','pro-soft-slide','glass-pop'];
+  const gesturePreset=():string=>{
+   const mover=scene.elements.find(e=>!e.hidden&&(e.graphicKind||e.type==='vector-icon')&&movementSfx(e.animation));
+   if(mover)return movementSfx(mover.animation)!;
+   if(scene.transition!=='cut'&&transitionSfx(scene.transition))return transitionSfx(scene.transition)!;
+   const cap=scene.caption;
+   if(/\?|\b(?:why|how|what if|imagine)\b/i.test(cap))return 'pro-light-riser';
+   if(/\d|%|\b(?:percent|million|billion|trillion)\b/i.test(cap))return 'glass-pop';
+   if(/\b(?:but|however|instead|versus|vs\.?|compared)\b/i.test(cap))return 'pro-swipe-double';
+   if(/\b(?:deep|down|below|fall|falls|fell|sink|sinks|drop|drops)\b/i.test(cap))return 'pro-soft-slide';
+   if(/\b(?:rise|rises|grow|grows|growth|build|builds|climb)\b/i.test(cap))return 'pro-light-riser';
+   return FAMILY[sceneIndex%FAMILY.length];
+  };
+  const raised=scene.elements.map(e=>{
+   if(!(e.soundFx?.enabled&&MOVEMENT_PRESETS.has(e.soundFx.preset)))return e;
+   let fx=e.soundFx.volume<.55?{...e.soundFx,volume:.55}:e.soundFx;
+   if(e.label==='Director headline'&&e.soundFx.preset==='silk-whoosh'){
+    let chosen=gesturePreset();
+    const when=offset+(fx.narrationCueSec??e.delay??0);
+    if(when-(lastMovementPresetAt.get(chosen)??-Infinity)<7){
+     // Cooldown rotation must stay in the gesture's own family:
+     // picking the first rested family member turned a number
+     // line's pop into a soft reveal — varied, but no longer
+     // matching the scene (Alisha 2026-12-24).
+     const SIB:Record<string,string>={'glass-pop':'pro-light-riser','pro-light-riser':'pro-soft-reveal','pro-soft-reveal':'pro-light-riser','pro-soft-slide':'silk-whoosh','silk-whoosh':'pro-soft-slide','pro-fast-air':'pro-swipe-double','pro-swipe-double':'pro-fast-air'};
+     const sib=SIB[chosen];
+     const alt=(sib&&when-(lastMovementPresetAt.get(sib)??-Infinity)>=7)?sib
+      :FAMILY.find(p=>p!==chosen&&when-(lastMovementPresetAt.get(p)??-Infinity)>=7);
+     if(alt)chosen=alt;
+    }
+    const hash=[...scene.caption].reduce((a,c)=>a+c.charCodeAt(0),sceneIndex*7);
+    fx={...fx,preset:chosen as never,pitchShift:[-2,-1,0,1,2][hash%5],brightness:.55+.1*(hash%4)};
+    lastMovementAt=Math.max(lastMovementAt,when);lastMovementPresetAt.set(chosen,when);
+   }
+   return fx===e.soundFx?e:{...e,soundFx:fx};
+  });
   const baseScene=raised.some((e,i)=>e!==scene.elements[i])?{...scene,elements:raised}:scene;
   const cueFor=(preset:string)=>{const e=events.find(x=>x.preset===preset);return e?spokenWordTime(scene,e.wordIndex):undefined;};
   let elements=autoScoreSceneFoley(baseScene,false,{reserved,maxNew,allowCue:(element,preset)=>pulseFoleyNecessary(scene.caption,element,preset,previousCaptions),cueTime:cueFor});
@@ -88,10 +135,13 @@ export function directPulseAudio(scenes: readonly Scene[]): Scene[] {
   // under voice. Events already placed win; total stays few (<=2).
   let placed=elements.filter(e=>e.soundFx&&!scene.elements.find(o=>o.id===e.id)?.soundFx).length;
   const hostFree=()=>elements.filter(e=>!e.soundFx&&!e.locked&&!e.hidden&&e.opacity!==0);
-  // A scene that already carries a cue (bridge headline whoosh or
-  // a narrated event) gets no second movement sound stacked on the
-  // same moment — one audible cue, not two quiet ones.
-  let movementPlaced=elements.some(e=>e.soundFx?.enabled&&!e.hidden)?1:0;
+  // A scene that already carries a MOVEMENT cue (bridge headline
+  // whoosh) gets no second movement sound stacked on it. A
+  // narrated-event cue is a different sound at a different moment
+  // (the spoken verb) — it must not silence the layer in/out or
+  // transition sound Alisha asked for (2026-12-24); the proximity
+  // guard in put() still prevents stacking on the same moment.
+  let movementPlaced=elements.some(e=>e.soundFx?.enabled&&!e.hidden&&MOVEMENT_PRESETS.has(e.soundFx.preset))?1:0;
   const put=(host:CanvasElement|undefined,preset:string|undefined,at:number)=>{
    if(!host||!preset||placed>=2||movementPlaced>=1)return;
    // A cue outside the carrier's clip window is never collected by
@@ -101,6 +151,9 @@ export function directPulseAudio(scenes: readonly Scene[]): Scene[] {
    if(at<carrier.start||at>=carrier.end)return;
    const when=offset+at;
    if(when-lastMovementAt<2.2)return;
+   // Never stack on a narrated-event cue at (nearly) the same
+   // moment — two sounds on one beat read as one muddy sound.
+   if(elements.some(e=>e.soundFx?.enabled&&e.soundFx.narrationCueSec!==undefined&&!MOVEMENT_PRESETS.has(e.soundFx.preset)&&Math.abs(e.soundFx.narrationCueSec-at)<.6))return;
    // Same preset too soon: rotate a sibling variant of the same
    // gesture family rather than leaving the movement silent.
    const SIBLING:Record<string,string>={'pro-soft-slide':'silk-whoosh','silk-whoosh':'pro-soft-slide','pro-soft-reveal':'pro-light-riser','pro-light-riser':'pro-soft-reveal','pro-fast-air':'pro-swipe-double','pro-swipe-double':'pro-fast-air','glass-pop':'pro-light-riser','pro-spin-air':'silk-whoosh'};
@@ -113,6 +166,14 @@ export function directPulseAudio(scenes: readonly Scene[]): Scene[] {
    if(reserved.some(r=>at<r.end+.06&&at+.4>r.start-.06))return;
    const fx=createDefaultLayerSoundFx(chosen as never,'on-enter');
    fx.narrationCueSec=Number(at.toFixed(3));fx.volume=Math.max(.5,Math.min(fx.volume,.55));
+   // Returning preset must not sound identical (Alisha
+   // 2026-12-24: one fixed sound, no variation): transition /
+   // entrance cues previously always played pitch 0 at default
+   // brightness, so the same slide/pop returning after the 7s
+   // cooldown was sample-identical. Deterministic per-scene
+   // pitch/brightness, same treatment the headline cue got.
+   const vHash=[...scene.caption].reduce((a,c)=>a+c.charCodeAt(0),sceneIndex*11+chosen.length);
+   fx.pitchShift=[-2,-1,0,1,2][vHash%5];fx.brightness=.5+.09*(vHash%5);
    elements=elements.map(e=>e.id===host.id?{...e,soundFx:fx}:e);placed++;movementPlaced++;
    lastMovementAt=when;lastMovementPresetAt.set(chosen,when);
   };
@@ -170,6 +231,8 @@ export function directPulseAudio(scenes: readonly Scene[]): Scene[] {
     }else{
      const fx=createDefaultLayerSoundFx(preset as never,'on-exit');
      fx.volume=Math.max(.5,Math.min(fx.volume,.55));
+     const vHash=[...scene.caption].reduce((a,c)=>a+c.charCodeAt(0),sceneIndex*13+preset.length);
+     fx.pitchShift=[-2,-1,0,1,2][vHash%5];fx.brightness=.5+.09*(vHash%5);
      elements=elements.map(e=>e.id===leaver.e.id?{...e,soundFx:fx}:e);
     }
     if(pairOnly)lastPairAt=when;

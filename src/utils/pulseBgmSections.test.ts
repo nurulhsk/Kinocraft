@@ -17,6 +17,26 @@ test('bed changes with emotion section, short blips absorbed', () => {
   assert.equal(sections[sections.length - 1].endSec, 48);
   for (let i = 1; i < sections.length; i++) assert.equal(sections[i].startSec, sections[i - 1].endSec);
 });
+test('owner verdict: three-scene emotion stretch at 2.2s scenes keeps its own bed', () => {
+  // Her sea audio: 34 scenes over ~74s. A wonder -> tension -> hope
+  // story in 3-scene stretches (~6.6s each) must change bed twice,
+  // not be absorbed into one illogical bed for the whole video.
+  const scenes = Array.from({ length: 9 }, (_, i) => ({ id: 's' + i, duration: 2.2 }));
+  const cues = scenes.map((s, i) => cue(s.id, i < 3 ? 'curiosity' : i < 6 ? 'tension' : 'hope'));
+  const sections = planBgmSections(scenes, cues);
+  assert.deepEqual(sections.map(s => s.emotion), ['curiosity', 'tension', 'hope']);
+  // A one-scene blip at a story turn joins the next section, so the
+  // new bed starts at the turn; a blip inside a stretch is carried.
+  const turn = planBgmSections(
+    [{ id: 'a', duration: 10 }, { id: 'b', duration: 2.2 }, { id: 'c', duration: 10 }],
+    [cue('a', 'calm'), cue('b', 'tension'), cue('c', 'hope')]);
+  assert.deepEqual(turn.map(s => [s.emotion, s.startSec]), [['calm', 0], ['hope', 10]]);
+  const inside = planBgmSections(
+    [{ id: 'a', duration: 10 }, { id: 'b', duration: 2.2 }, { id: 'c', duration: 10 }],
+    [cue('a', 'calm'), cue('b', 'tension'), cue('c', 'calm')]);
+  assert.deepEqual(inside.map(s => s.emotion), ['calm']);
+  assert.equal(inside[0].endSec, 22.2);
+});
 test('crossfade weights are equal-power at the boundary, single bed elsewhere', () => {
   const sections = planBgmSections(
     [{ id: 'a', duration: 20 }, { id: 'b', duration: 20 }],

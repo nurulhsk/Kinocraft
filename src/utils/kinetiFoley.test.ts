@@ -224,4 +224,12 @@ test('enter/exit cue gain has no extra phase attenuation (owner 2026-12-24)',()=
  assert.equal(foleyPlaybackGain(0,.585,'enter'),0,'user volume 0 is silent');
  assert.equal(foleyPlaybackGain(.55,0,'enter'),0);
  assert.equal(foleyPlaybackGain(1,1,'enter'),.95,'cap holds');
+  // Quiet movement presets are loudness-compensated toward the
+  // family (slide RMS .080 vs fast-air .150 measured); others and
+  // the cap are unchanged, volume 0 stays silent.
+  assert.ok(foleyPlaybackGain(.55,.585,'enter','pro-soft-slide')>foleyPlaybackGain(.55,.585,'enter')*1.4,'slide compensated');
+  assert.ok(foleyPlaybackGain(.55,.585,'enter','pro-spin-air')>foleyPlaybackGain(.55,.585,'enter'),'spin compensated');
+  assert.equal(foleyPlaybackGain(.55,.585,'enter','pro-fast-air'),foleyPlaybackGain(.55,.585,'enter'),'loud preset unchanged');
+  assert.equal(foleyPlaybackGain(0,.585,'enter','pro-soft-slide'),0,'compensated zero stays silent');
+  assert.equal(foleyPlaybackGain(1,1,'enter','pro-soft-slide'),.95,'cap holds with compensation');
 });

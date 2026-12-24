@@ -36,3 +36,12 @@ test('disabled/inbuilt old-project config re-directed to royalty, own custom pre
  const own={...createDefaultBackgroundMusicConfig(),source:'custom' as const,enabled:true,customAudioUrl:'blob:mine',bgmCredits:''};
  assert.equal(directPulseMusic(scenes,cues,true,own,null),undefined);
 });
+test('clear plurality mood wins the bed, not neutral (owner 2026-12-24)',()=>{
+ const wonder=[
+  {id:'a',caption:'Why does the ocean hide a secret world?',duration:6},
+  {id:'b',caption:'Imagine the unknown beneath the sea',duration:6},
+  {id:'c',caption:'The report lists the numbers',duration:6},
+  {id:'d',caption:'A quiet morning in the village',duration:6}];
+ const m=directPulseMusic(wonder,planPulseEmotion(wonder),true,undefined,null);
+ assert.match(m?.customAudioUrl??'',/Green_Pig/,'curiosity bed for a wonder script');
+});

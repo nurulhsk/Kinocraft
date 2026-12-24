@@ -111,3 +111,62 @@ test('outgoing bridge preview holds its camera end pose and grade like export',(
  assert.ok(bridge.includes('saturate(0.5)'),bridge.slice(0,600));
  assert.ok(bridge.includes('scale(2)'),bridge.slice(0,1200));
 });
+
+test('owner verdict: generated layers stay manually editable in paused render preview',()=>{
+ // PulseCut scenes carry camera/composer/grade, which auto-enter
+ // exact render preview. That preview used to be read-only, so no
+ // generated layer/typography could be selected or edited by hand.
+ const headline:CanvasElement={id:'director-headline',type:'heading',label:'Director headline',text:"There's",
+  x:9,y:12,width:60,height:18,color:'#fff',fontSize:64,opacity:1,animation:'fade',delay:0,zIndex:20};
+ const scene:Scene={id:'gen',title:'Generated',caption:"There's a beautiful word",duration:4,transition:'cut',
+  backgroundType:'solid',backgroundColor:'#cfe3c8',elements:[headline],
+  cameraMotion:{enabled:true,from:{x:50,y:50,zoom:1},to:{x:50,y:50,zoom:1.04},easing:'smooth',start:0,end:100}};
+ const project:VideoProject={id:'fixture',name:'Gen',category:'Education',aspectRatio:'16:9',updatedAt:'2026-01-01',
+  audioTrackId:null,audioVolume:1,audioMuted:false,showCaptions:false,scenes:[scene]};
+ const noop=()=>{};
+ const markup=renderToStaticMarkup(createElement(StageCanvas,{
+  project,projectTime:1,projectName:'Gen',previewAtTime:true,aspectRatio:'16:9',
+  scene,previousScene:null,sceneLocalTime:1,isPlaying:false,showCaptions:false,
+  captionStyle:createDefaultCaptionStyle('karaoke-pill'),selectedElementId:'director-headline',canUndo:false,canRedo:false,
+  onChangeProjectName:noop,onChangeAspectRatio:noop,onToggleCaptions:noop,onUndo:noop,onRedo:noop,
+  onSelectElement:noop,onUpdateElement:noop,onDeleteElement:noop,onDropLibraryAsset:noop,
+ }));
+ const element=markup.match(/<div[^>]*data-testid="stage-element-director-headline"[^>]*>/)?.[0];
+ assert.ok(element,'generated headline renders');
+ assert.ok(element.includes('role="button"'),element);
+ assert.ok(element.includes('tabIndex="0"')||element.includes('tabindex="0"'),element);
+ assert.ok(element.includes('cursor-grab'),element);
+ assert.ok(markup.includes('Delete Director headline'),'selected layer exposes delete');
+ assert.ok(markup.includes('Resize Director headline'),'selected layer exposes resize');
+});
+
+test('owner verdict: every timeline layer selectable on stage, overlays click-through',()=>{
+ // Separate things in the timeline were not editable on screen:
+ // the full-frame grade overlay swallowed clicks meant for the
+ // subject under it, and a layer whose timing window had not
+ // started at the playhead was not rendered at all.
+ const subject:CanvasElement={id:'subj',type:'image',label:'Director subject visual: corporations',diagram:true,
+  x:30,y:35,width:40,height:40,color:'#fff',fontSize:16,opacity:1,animation:'fade',delay:0,zIndex:10};
+ const grade:CanvasElement={id:'grade',type:'image',label:'Director grade overlay',diagram:true,
+  x:0,y:0,width:100,height:100,color:'#FF9A3C',fontSize:16,opacity:.2,animation:'fade',delay:0,zIndex:12};
+ const late:CanvasElement={id:'late',type:'heading',label:'Director headline',text:'Later',
+  x:9,y:12,width:50,height:15,color:'#fff',fontSize:48,opacity:1,animation:'fade',delay:3,zIndex:20,
+  clipWindow:{start:3,end:4}};
+ const scene:Scene={id:'gen2',title:'Generated',caption:'A line',duration:4,transition:'cut',
+  backgroundType:'solid',backgroundColor:'#cfe3c8',elements:[subject,grade,late]};
+ const project:VideoProject={id:'fixture',name:'Gen',category:'Education',aspectRatio:'16:9',updatedAt:'2026-01-01',
+  audioTrackId:null,audioVolume:1,audioMuted:false,showCaptions:false,scenes:[scene]};
+ const noop=()=>{};
+ const markup=renderToStaticMarkup(createElement(StageCanvas,{
+  project,projectTime:.5,projectName:'Gen',previewAtTime:true,aspectRatio:'16:9',
+  scene,previousScene:null,sceneLocalTime:.5,isPlaying:false,showCaptions:false,
+  captionStyle:createDefaultCaptionStyle('karaoke-pill'),selectedElementId:null,canUndo:false,canRedo:false,
+  onChangeProjectName:noop,onChangeAspectRatio:noop,onToggleCaptions:noop,onUndo:noop,onRedo:noop,
+  onSelectElement:noop,onUpdateElement:noop,onDeleteElement:noop,onDropLibraryAsset:noop,
+ }));
+ const tag=(id:string)=>markup.match(new RegExp(`<div[^>]*data-testid="stage-element-${id}"[^>]*>`))?.[0]??'';
+ assert.ok(tag('subj').includes('role="button"'),'subject selectable under overlay');
+ assert.ok(!tag('subj').includes('pointer-events:none'),'subject receives clicks');
+ assert.ok(tag('grade').includes('pointer-events:none'),'grade overlay click-through while editing');
+ assert.ok(tag('late').includes('role="button"'),'out-of-window layer still on stage, selectable');
+});

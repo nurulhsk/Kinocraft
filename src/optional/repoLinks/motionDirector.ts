@@ -14,7 +14,6 @@ import { narrationMotion } from '../../utils/narrationMotion';
 import { DEFAULT_MOTION_COMFORT_LIMITS, cameraPathVelocity, type CameraPath } from '../../utils/cameraPath';
 import { sanitizePose } from '../../utils/cameraFraming';
 import type { Scene } from '../../types/studio';
-import { designSpring } from '../../utils/motionDynamics';
 import { decidePerformanceBudget } from '../../utils/particleEmission';
 import { planKineticReveal, segmentGraphemes } from '../../utils/typeKinetic';
 import { depthFactor } from '../../utils/depthMotion';
@@ -511,18 +510,34 @@ const PACE: Record<LineMeaning['emotion'], number> = {
 };
 
 function entranceFor(caption: string, meaning: LineMeaning, index: number): { animation: EntranceAnimation; easing: MotionEasing; reason: string } {
+  // Owner verdict 2026-12-24 evening: every object had the same
+  // zoom-shrink/pull animation and entrance/exit were not good.
+  // Auto entrances are now cast from the line's own verb — no
+  // zoom-in default anywhere (hook/question/urgency used to all
+  // zoom), so neighbouring objects arrive differently because
+  // their lines mean different things.
   if (has(/\b(?:fall|falls|fell|drop|drops|sink|sinking|descend|down|below|crash|collapse)\b/i, caption))
     return { animation: 'slide-down', easing: 'ease-in', reason: 'descent enters from above, accelerating like weight' };
-  if (has(/\b(?:rise|rises|rising|climb|grow|grows|lift|soar|fly|launch)\b/i, caption))
+  if (has(/\b(?:bounce|bounces|jump|jumps|hop|hops|leap|leaps)\b/i, caption))
+    return { animation: 'bounce-in', easing: 'bounce', reason: 'the verb itself bounces, so the object lands with a bounce' };
+  if (has(/\b(?:turn|turns|turned|spin|spins|rotate|rotates|twist|swings?|changed|became)\b/i, caption))
+    return { animation: 'rotate-in', easing: 'ease-out', reason: 'a turning/changing line arrives turning, settling upright' };
+  if (has(/\b(?:journey|travel|travels|across|arrives?|enters?|comes?|approaches?|carries|toward)\b/i, caption))
+    return { animation: 'slide-right', easing: 'ease-out', reason: 'arrival/travel enters sideways, moving with the journey' };
+  if (has(/\b(?:leaves?|departs?|gone|disappears?|vanish\w*|fades? away)\b/i, caption))
+    return { animation: 'slide-left', easing: 'ease-out', reason: 'a leaving thing is already on its way out as it arrives' };
+  if (has(/\b(?:rise|rises|rising|climb|grow|grows|lift|soar|fly|launch|build|builds|stack)\b/i, caption))
     return { animation: 'slide-up', easing: 'ease-out', reason: 'rising subject enters upward and settles' };
+  if (has(/\b(?:open|opens|opened|reveal|reveals|unlock|unfold|bloom|blooms)\b/i, caption))
+    return { animation: 'rotate-in', easing: 'ease-in-out', reason: 'an opening thing swings open a few degrees and settles' };
   if (meaning.emotion === 'joy') return { animation: 'pop', easing: 'spring', reason: 'joy pops in with a small overshoot' };
-  if (meaning.emotion === 'urgent') return { animation: 'zoom-in', easing: 'ease-out', reason: 'urgency pushes toward the viewer' };
+  if (meaning.emotion === 'urgent') return { animation: 'slide-left', easing: 'ease-out', reason: 'urgency cuts in fast from the side, no zoom swell' };
   if (meaning.emotion === 'sad' || meaning.emotion === 'fear')
     // Owner 2026-12-24: blur doesn't fit this kind of video.
     // Grief/fear arrives as a slow clean fade, no blur, no bounce.
     return { animation: 'fade', easing: 'ease-in-out', reason: 'grief/fear arrives slowly, clean fade, no blur, no bounce' };
-  if (meaning.intent === 'question') return { animation: 'zoom-in', easing: 'ease-out', reason: 'question leans in' };
-  if (index === 0) return { animation: 'zoom-in', easing: 'ease-out', reason: 'hook pushes in' };
+  if (meaning.intent === 'question') return { animation: 'fade', easing: 'ease-in-out', reason: 'question arrives quietly and holds; the type asks, the object does not zoom' };
+  if (index === 0) return { animation: 'slide-up', easing: 'ease-out', reason: 'hook rises into frame, no zoom push' };
   return { animation: 'fade', easing: 'ease-out', reason: 'calm continuity fade' };
 }
 
@@ -530,10 +545,18 @@ function entranceFor(caption: string, meaning: LineMeaning, index: number): { an
  * descent keeps sinking out, a journey leaves sideways, joy
  * zooms away, grief/fear only fades — never a baseless exit. */
 export function exitFor(caption: string, meaning: LineMeaning): ExitAnimation {
+  // No auto zoom-out either (owner 2026-12-24: same zoom-shrink
+  // on every object, exit included). The leave follows the verb.
   if (has(/\b(?:sink|sinking|descend|fall|falls|fell|drop|drops|below|deeper)\b/i, caption)) return 'slide-down-out';
-  if (has(/\b(?:journey|travel|across|away|leaves|left|passed|moving on)\b/i, caption)) return 'slide-right-out';
-  if (meaning.emotion === 'joy' || meaning.emotion === 'urgent') return 'zoom-out';
-  return 'fade-out';
+  // The leave continues the verb (exit family completed
+  // 2026-12-24): rising keeps rising out, turning turns out,
+  // returning goes back the way it came.
+  if (has(/\b(?:rise|rises|rising|climb|climbs|soar|soars|fly|flies|launch|launches|lift|lifts)\b/i, caption)) return 'slide-up-out';
+  if (has(/\b(?:turn|turns|turned|spin|spins|rotate|rotates|twist|swings?|changed|became)\b/i, caption)) return 'rotate-out';
+  if (has(/\b(?:return|returns|returned|back home|comes back|came back|retreat|retreats)\b/i, caption)) return 'slide-left-out';
+  if (has(/\b(?:journey|travel|across|away|leaves|left|passed|moving on|departs?|gone)\b/i, caption)) return 'slide-right-out';
+  if (meaning.emotion === 'joy') return 'slide-right-out'; // joy dances off sideways
+  return 'fade-out'; // urgency/grief/question: clean fade, no shrink
 }
 
 /** Exit timing is motion knowledge too: how LONG a layer
@@ -571,9 +594,18 @@ export function exitTimingFor(caption: string, meaning: LineMeaning, duration: n
   // next scene. Only a hard cut needs the full paced layer exit.
   const frameCarries = outgoing !== 'cut';
   const layerExit = frameCarries ? 'none' as const : exitFor(caption, meaning);
+  // Relation leaves its own way, not a copy of the subject's exit
+  // (owner 2026-12-24: same animation on every object): when the
+  // subject only fades, a wonder/joy answer drifts off sideways
+  // and a rising line's answer settles down out of frame.
+  const relationExit = frameCarries ? 'none' as const
+    : layerExit !== 'fade-out' ? layerExit
+    : meaning.emotion === 'wonder' || meaning.emotion === 'joy' ? 'slide-right-out' as const
+    : has(/\b(?:rise|rises|rising|climb|grow|grows|soar|fly|launch)\b/i, caption) ? 'slide-down-out' as const
+    : layerExit;
   return {
     subjectSec: fit(base), relationSec: fit(base + 0.1), typeSec: fit(base + 0.18),
-    subjectAnimation: layerExit, relationAnimation: layerExit,
+    subjectAnimation: layerExit, relationAnimation: relationExit,
     reason: frameCarries
       ? `exit paced by ${meaning.emotion}: type leaves first, subject held and carried out by the ${outgoing} transition (no double fade)`
       : `exit paced by ${meaning.emotion}: type leaves first, relation answers, subject lingers to the cut (${fit(base)}s)`,
@@ -856,37 +888,76 @@ export function castGraphCurves(tracks: MotionTracks, cueFrac: number, meaning: 
  * things do not bounce. */
 export function followThroughTracks(
   cueFrac: number, meaning: LineMeaning, strength = 1, duration = 0,
+  caption = '',
 ): MotionTracks {
   const pace = PACE[meaning.emotion];
   const lag = Math.min(0.14, 0.07 * pace); // answer after the subject
   const cue = Math.max(0.12, Math.min(0.78, cueFrac + lag));
   const heavy = meaning.emotion === 'sad' || meaning.emotion === 'fear';
-  // Owner verdict 2026-12-24: forced animation is odd. The old
-  // +7% pulse with rotation on EVERY relation/graphic/comparison
-  // object read as the video squeezing things for no reason.
-  // Now a whisper of settle; rotation only where joy earns it.
-  const amp = (heavy ? 0.008 : meaning.emotion === 'joy' ? 0.03
-    : meaning.emotion === 'urgent' ? 0.022 : 0.012) * strength;
+  // Owner verdict 2026-12-24 evening: EVERY object had the same
+  // zoom-shrink/pull-up-down animation, no variation. The old
+  // follow-through was one scale pulse (shrink-dip, overshoot,
+  // counter-shrink) cast on every relation/graphic/comparison
+  // object whatever the line meant. Now the answering move is
+  // cast from the verb/emotion, the anticipation shrink-dip is
+  // gone everywhere, and most objects do not scale at all:
+  //  - grief/fear: stillness (heavy things do not bounce)
+  //  - grow/rise/increase: grows once to the cue, settles back
+  //  - shrink/decline/fewer: recedes once, holds smaller
+  //  - turn/change/swing: rotation swing, no scale
+  //  - joy/urgent: one small overshoot, no dip before it
+  //  - neutral/calm/wonder: a tilt settle only, no zoom at all
+  if (heavy) return {};
+  const amp = (meaning.emotion === 'joy' ? 0.03
+    : meaning.emotion === 'urgent' ? 0.022 : 0.016) * strength;
   const settle = Math.min(0.9, cue + 0.16 * pace);
   const counter = Math.min(0.94, settle + 0.12 * pace);
-  const tracks: MotionTracks = {
-    scale: [
-      { at: 0, value: 1, easing: 'smooth' },
-      { at: Math.max(0.04, cue - 0.09), value: +(1 - amp * 0.45).toFixed(3), easing: 'ease-out' },
-      { at: cue, value: +(1 + amp).toFixed(3), easing: 'smooth' },
-      { at: settle, value: +(1 - amp * 0.35).toFixed(3), easing: 'smooth' },
-      { at: counter, value: +(1 + amp * 0.14).toFixed(3), easing: 'smooth' },
-      { at: 0.92, value: 1, easing: 'ease-out' }, // exit gather
-      { at: 1, value: 1, easing: 'smooth' },
-    ],
-    ...(meaning.emotion !== 'joy' ? {} : { rotation: [
-      { at: 0, value: 0, easing: 'smooth' },
-      { at: cue, value: +(amp * 18).toFixed(2), easing: 'smooth' },
-      { at: settle, value: +(-amp * 9).toFixed(2), easing: 'smooth' },
-      { at: 0.92, value: 0, easing: 'ease-out' },
-      { at: 1, value: 0, easing: 'smooth' },
-    ] }),
-  };
+  const tilt = (deg: number): MotionTracks => ({ rotation: [
+    { at: 0, value: 0, easing: 'smooth' },
+    { at: cue, value: +(deg * strength).toFixed(2), easing: 'smooth' },
+    { at: settle, value: +(-deg * 0.4 * strength).toFixed(2), easing: 'smooth' },
+    { at: 0.92, value: 0, easing: 'ease-out' },
+    { at: 1, value: 0, easing: 'smooth' },
+  ] });
+  const tracks: MotionTracks =
+    has(/\b(?:grow|grows|growing|rise|rises|rising|increase|increases|bigger|taller|more and more)\b/i, caption)
+      ? { scale: [
+          { at: 0, value: 1, easing: 'smooth' },
+          { at: cue, value: +(1 + amp).toFixed(3), easing: 'smooth' },
+          { at: settle, value: +(1 + amp * 0.35).toFixed(3), easing: 'smooth' },
+          { at: 1, value: 1, easing: 'ease-out' },
+        ] }
+    : has(/\b(?:shrink|shrinks|decline|declines|falling|fewer|less and less|disappear|fading away)\b/i, caption)
+      ? { scale: [
+          { at: 0, value: 1, easing: 'smooth' },
+          { at: cue, value: +(1 - amp).toFixed(3), easing: 'smooth' },
+          { at: settle, value: +(1 - amp * 0.6).toFixed(3), easing: 'smooth' },
+          { at: 1, value: 1, easing: 'ease-out' },
+        ] }
+    : has(/\b(?:turn|turns|turned|spin|spins|rotate|swings?|changed|became|balance|weigh\w*)\b/i, caption)
+      ? tilt(2.2)
+    : meaning.emotion === 'joy' || meaning.emotion === 'urgent'
+      ? { scale: [
+          { at: 0, value: 1, easing: 'smooth' },
+          { at: cue, value: +(1 + amp).toFixed(3), easing: 'smooth' },
+          { at: settle, value: +(1 - amp * 0.3).toFixed(3), easing: 'smooth' },
+          { at: counter, value: 1, easing: 'smooth' },
+          { at: 1, value: 1, easing: 'smooth' },
+        ],
+        ...(meaning.emotion !== 'joy' ? {} : { rotation: [
+          { at: 0, value: 0, easing: 'smooth' },
+          { at: cue, value: +(amp * 18).toFixed(2), easing: 'smooth' },
+          { at: settle, value: +(-amp * 9).toFixed(2), easing: 'smooth' },
+          { at: 0.92, value: 0, easing: 'ease-out' },
+          { at: 1, value: 0, easing: 'smooth' },
+        ] }) }
+      // Neutral/calm/wonder: tilt settle, no zoom. NO x/y track
+      // here — MotionComposer x/y are ABSOLUTE positions, so a
+      // bob track around 0 teleports a relation/graphic layer
+      // (zone y ~50) to the top edge. The relation object's
+      // living travel comes from its enveloped loop instead
+      // (relative px in the timeline renderer).
+      : tilt(2.4);
   const cast = castGraphCurves(normalizeTracks(tracks), cue, meaning);
   const valid = validateMotionTracks(cast).length
     ? normalizeTracks({ scale: cast.scale }) : cast;
@@ -1192,13 +1263,28 @@ export function planSceneMotion(input: {
   // drift pasted on every scene.
   const journey = has(/\b(?:journey|travel|travels|travelled|cross|crosses|crossed|walk|walks|walked|run|runs|ran|ride|rides|rode|drive|drives|drove|flow|flows|flowed|march|sailed|sails|carries|carried|toward|towards)\b/i, caption);
   const returning = has(/\b(?:return|returns|returned|back home|came back|comes back|went back|homeward)\b/i, caption);
-  // No forced drift (owner 2026-12-24: forcibly animated, odd):
-  // a line whose verb does not travel does not travel.
-  const travelX = returning ? -drift * 1.7 : journey ? drift * 1.7 : 0;
+  // Living motion, restored (owner 2026-12-24 evening,
+  // overcorrection): removing forced animation had removed
+  // object animation altogether — a neutral object sat dead
+  // still for the whole scene. The subject now breathes: a
+  // gentle drift whose direction alternates scene to scene
+  // (varied, never the same move twice in a row) plus a soft
+  // bob on the cue. No scale, no zoom-shrink — travel only.
+  // Grief/fear stay near-still: stillness is their meaning.
+  const living = meaning.emotion !== 'sad' && meaning.emotion !== 'fear'
+    && !has(/\b(?:still|silent|silence|frozen|motionless|stopped)\b/i, caption);
+  // Amplitude must be VISIBLE: the first restoration drifted
+  // 0.84% of frame width (~11px over the whole scene) and the
+  // owner still saw no motion. Living drift is now ~1.6%
+  // (~20px at 1280) — clearly alive, still no zoom.
+  const travelX = returning ? -drift * 1.7 : journey ? drift * 1.7
+    : living ? +(Math.min(1.6, drift * 1.25) * (index % 2 ? -1 : 1)).toFixed(2) : 0;
   const descend = has(/\b(?:down|deep|deeper|sink|sinks|sinking|below|descend|descends|fall|falls|fell|drop|drops|dropped|collapse|collapsed)\b/i, caption);
   const ascend = !descend && has(/\b(?:rise|rises|rising|rose|climb|climbs|climbed|lift|lifts|lifted|soar|soars|fly|flies|flew|launch|launched|upward)\b/i, caption);
   const depthGain = input.story ? Math.max(0, input.story.depthEnd - input.story.depthStart) * 6 : 0;
-  const travelY = descend ? 2.6 + depthGain : ascend ? -2.4 : 0;
+  const bobY = living && !descend && !ascend
+    ? -(meaning.emotion === 'joy' || meaning.emotion === 'wonder' ? 1.5 : 1.15) : 0;
+  const travelY = descend ? 2.6 + depthGain : ascend ? -2.4 : bobY;
   // Move–hold–move: professional motion rests. A long scene
   // whose line is not itself travelling (no journey/descent/
   // ascent verb) settles after the cue and HOLDS still while
@@ -1231,9 +1317,16 @@ export function planSceneMotion(input: {
     ],
     y: holds ? [
       { at: 0, value: 0, easing: 'smooth' },
-      { at: cueFrac, value: travelY * 0.45, easing: 'smooth' },
-      { at: holdEnd, value: travelY * 0.45, easing: 'smooth' },
-      { at: 1, value: travelY, easing: 'smooth' },
+      { at: cueFrac, value: bobY || travelY * 0.45, easing: 'smooth' },
+      { at: holdEnd, value: bobY || travelY * 0.45, easing: 'smooth' },
+      { at: 1, value: bobY ? 0 : travelY, easing: 'smooth' },
+    ] : bobY ? [
+      // Bob: lift on the cue, settle past rest, come home —
+      // living, not a one-way slide and never a zoom.
+      { at: 0, value: 0, easing: 'smooth' },
+      { at: cueFrac, value: bobY, easing: 'smooth' },
+      { at: Math.min(0.88, cueFrac + 0.3), value: -bobY * 0.45, easing: 'smooth' },
+      { at: 1, value: 0, easing: 'smooth' },
     ] : [
       { at: 0, value: 0, easing: 'smooth' },
       { at: 0.5, value: travelY * 0.6, easing: 'smooth' },
@@ -1250,6 +1343,8 @@ export function planSceneMotion(input: {
     engines.push({ engine: 'MotionComposer direction', reason: returning ? 'return travels back against the journey direction'
       : journey ? 'journey travels sideways through the scene'
       : descend ? 'descent keeps sinking through the scene' : 'rising line keeps lifting through the scene' });
+  else if (living)
+    engines.push({ engine: 'MotionComposer living motion', reason: `object breathes: gentle ${travelX < 0 ? 'leftward' : 'rightward'} drift (direction alternates per scene) and a soft bob on the cue, no zoom` });
   // Owner verdict 2026-12-24: forcibly animated, too much zoom.
   // The subject is the full-frame world, yet EVERY scene used to
   // swell it +4% (urgent +6%) on the cue word whatever the line
@@ -1258,10 +1353,10 @@ export function planSceneMotion(input: {
   // world holds still; type and relation carry the beat), wonder
   // a whisper, only joy/urgency/question lean in, and even then
   // under half the old amplitude. Voice energy still scales it.
-  const emphasisAmp = meaning.emotion === 'urgent' ? 0.028
-    : meaning.emotion === 'joy' ? 0.024
-    : meaning.intent === 'question' ? 0.016
-    : meaning.emotion === 'wonder' ? 0.01 : 0;
+  // Evening verdict: same zoom pulse on every object. Only
+  // urgency still leans the world in; joy pops at the object,
+  // question/wonder hold still (type carries the beat).
+  const emphasisAmp = meaning.emotion === 'urgent' ? 0.028 : 0;
   if (emphasisAmp > 0) {
     tracks = emphasisTracks(tracks, input.cueSec, duration,
       emphasisAmp
@@ -1306,20 +1401,9 @@ export function planSceneMotion(input: {
       engines.push({ engine: 'MotionChoreographyLibrary', reason: 'cause-response: subject accents, relation answers' });
     }
   }
-  // MotionDynamics: a joy pop is a designed spring, not a guess —
-  // overshoot sized by emotion, settle inside the entrance.
-  if (meaning.emotion === 'joy') {
-    const spring = designSpring({ settleTimeSec: 0.7, overshoot: 0.08 });
-    if (spring && !tracks.scale) {
-      tracks = normalizeTracks({ ...tracks, scale: [
-        { at: 0, value: 1, easing: 'smooth' },
-        { at: Math.min(0.3, cueFrac), value: +(1 + spring.overshoot).toFixed(3), easing: 'ease-out' },
-        { at: Math.min(0.55, cueFrac + 0.25), value: 1, easing: 'smooth' },
-        { at: 1, value: 1, easing: 'smooth' },
-      ] });
-      engines.push({ engine: 'MotionDynamics', reason: 'designed spring overshoot for the joy pop' });
-    }
-  }
+  // Joy's pop entrance is the gesture; a second spring scale
+  // track on the full-frame world was the same zoom pulse again
+  // (owner 2026-12-24 evening), so MotionDynamics stands down.
   // MotionValidation: no invalid track ever reaches the stage.
   if (validateMotionTracks(tracks).length) {
     tracks = normalizeTracks({ x: tracks.x, y: tracks.y });
@@ -1329,13 +1413,20 @@ export function planSceneMotion(input: {
   engines.push({ engine: 'CameraMotion', reason: 'framing move executed from the CameraIntelligence cast' });
 
   const loop = earnedLoop(caption, subjectKind);
-  // Full-frame world: rotation loops would reveal edges — sway
-  // belongs to the relation object, not the world itself.
-  // One primary motion per layer (competing animations jitter
-  // and repaint): the full-frame world already lives through
-  // MotionComposer tracks + DepthMotion + camera, so it gets no
-  // extra loop. The relation object carries loop/physics.
-  const subjectLoop: LoopAnimation = 'none';
+  // Owner verdict 2026-12-24 evening: "no motion in the object"
+  // — she never said no motion, only no UNNECESSARY motion.
+  // Overcorrection found: the earned loop was given only to a
+  // relation object, so a single-object scene (the common case
+  // she was watching) had loop 'none' and sat still after its
+  // entrance. Now: with a relation, the relation carries the
+  // loop (one living layer answering); with NO relation, the
+  // subject object itself carries its earned loop. The loop is
+  // still earned by the line's verb/kind (earnedLoop) — a still
+  // forest/market line stays still, nothing forced.
+  const subjectLoop: LoopAnimation = input.hasRelation ? 'none' : loop;
+  if (subjectLoop !== 'none')
+    engines.push({ engine: 'entrance/exit/loop + easing',
+      reason: `single-object scene: subject carries its earned ${subjectLoop} loop, living motion not removed` });
 
   const phys = physicsFor(caption, meaning);
   if (phys.physics && input.hasRelation)
@@ -1378,7 +1469,10 @@ export function planSceneMotion(input: {
       : meaning.emotion === 'urgent' ? 'scale'
       : meaning.emotion === 'wonder' ? 'gradient'
       : meaning.emotion === 'sad' || meaning.emotion === 'fear' ? 'fade'
-      : 'rise',
+      // Neutral statement: type does not travel by default
+      // (owner 2026-12-24, forced animation) — rise is earned
+      // by joy, slide by comparison, scale by urgency.
+      : 'fade',
     // Short heroes reveal per character (each letter lands);
     // long heroes per word — character stagger on a long line
     // reads as noise and delays the meaning. Duration+stagger
@@ -1387,11 +1481,11 @@ export function planSceneMotion(input: {
     split: heroTiming.split,
     duration: heroTiming.typeDurationSec,
     stagger: heroTiming.staggerSec,
-    distance: 26, reverse: false, accent, startValue: 0,
+    distance: 12, reverse: false, accent, startValue: 0,
   })!;
   const eyebrowType = normalizeTypeMotion({
     effect: 'fade', split: 'word', duration: heroTiming.eyebrowDurationSec,
-    stagger: 0.03, distance: 12, reverse: false, accent, startValue: 0,
+    stagger: 0.03, distance: 6, reverse: false, accent, startValue: 0,
   })!;
   planKineticReveal(input.hero, {
     split: heroTiming.split === 'character' ? 'grapheme' : 'word' });
@@ -1457,8 +1551,11 @@ export function planSceneMotion(input: {
   const trackTravel = Math.max(
     Math.abs((tracks.x?.[tracks.x.length - 1]?.value ?? 0) - (tracks.x?.[0]?.value ?? 0)),
     Math.abs((tracks.y?.[tracks.y.length - 1]?.value ?? 0) - (tracks.y?.[0]?.value ?? 0)));
+  // Living drift (<=1.6) is a breath under the entrance,
+  // not a second gesture; only real travel (journey/descent/
+  // ascent, >2.0) de-stacks the entrance to a fade.
   const subjectEntrance = ent.animation !== 'fade'
-    && (trackScaleDev > 0.008 || trackTravel > 0.5)
+    && (trackScaleDev > 0.008 || trackTravel > 2.0)
     ? { animation: 'fade' as const, easing: 'ease-out' as const }
     : { animation: ent.animation, easing: ent.easing };
   if (subjectEntrance.animation !== ent.animation)
@@ -1484,15 +1581,37 @@ export function planSceneMotion(input: {
   // a slide/pop entrance AND a scale follow-through on top of it
   // made three gestures fight on one layer. Loop scenes now get
   // a clean fade in and no follow-through; the loop carries it.
-  const relationLoop = input.hasRelation && !phys.physics ? loop : 'none';
-  const relationTracks = input.hasRelation && !phys.physics && relationLoop === 'none'
-    ? repairMotionSpikes(followThroughTracks(cueFrac, meaning, 1, duration), duration).tracks : undefined;
+  // Relation object living loop (owner: no motion at all).
+  // Earned loop wins; otherwise a neutral relation object still
+  // lives in the hold — float/bob/sway varied by scene so
+  // neighbouring objects never move the same way. The timeline
+  // envelopes loop amplitude to the hold (entrance lands clean,
+  // exit leaves clean), and grief/fear/still lines stay still.
+  const relationLiving = meaning.emotion !== 'sad' && meaning.emotion !== 'fear'
+    && !has(/\b(?:still|silent|silence|frozen|motionless|stopped)\b/i, caption);
+  const relationLoop: LoopAnimation = !input.hasRelation || phys.physics ? 'none'
+    : loop !== 'none' ? loop
+    : relationLiving ? (['float', 'bob', 'sway'] as const)[index % 3]
+    : 'none';
+  const hasKeys = (t?: MotionTracks) => !!t && Object.values(t).some(k => k?.length);
+  // The object arrives with its verb gesture (rotate/bounce/pop
+  // entrance); follow-through stands down when it would repeat
+  // that same channel, and only answers when the entrance is a
+  // plain slide/fade (grow scale after slide-up, tilt after fade).
+  const entranceIsGesture = ent.animation === 'rotate-in'
+    || ent.animation === 'bounce-in' || ent.animation === 'pop';
+  const relationRaw = input.hasRelation && !phys.physics && loop === 'none' && relationLoop !== 'sway' && !entranceIsGesture
+    ? repairMotionSpikes(followThroughTracks(cueFrac, meaning, 1, duration, caption), duration).tracks : undefined;
+  // Grief/fear follow-through is stillness (empty tracks): that
+  // is not a carrying move, so the entrance cast carries it.
+  const relationTracks = hasKeys(relationRaw) ? relationRaw : undefined;
   if (relationTracks)
-    engines.push({ engine: 'MotionComposer follow-through', reason: 'relation object lags the cue, overshoots, settles — never stops dead' });
+    engines.push({ engine: 'MotionComposer follow-through', reason: 'relation object answers the cue in the verb\u2019s own move (grow/shrink/turn/tilt), never the same zoom pulse' });
   else if (relationLoop !== 'none')
     engines.push({ engine: 'MotionComposer one carrying move', reason: `earned ${relationLoop} loop carries the relation object; fade entrance, no follow-through stacked on it` });
-  const graphicTracks = graphic && !phys.physics
-    ? repairMotionSpikes(followThroughTracks(cueFrac, meaning, 0.7, duration), duration).tracks : undefined;
+  const graphicRaw = graphic && !phys.physics
+    ? repairMotionSpikes(followThroughTracks(cueFrac, meaning, 0.7, duration, caption), duration).tracks : undefined;
+  const graphicTracks = hasKeys(graphicRaw) ? graphicRaw : undefined;
   // Same one-carrying-move rule for the relation entrance
   // (owner 2026-12-24: forcibly animated, odd): a falling
   // object used to slide UP into place while PhysicsMotion
@@ -1503,13 +1622,15 @@ export function planSceneMotion(input: {
   // the relation object, it arrives on its spoken word with a
   // clean fade and that one move carries it. The slide/pop
   // entrance survives only when nothing else moves the layer.
-  const relationCarried = relationLoop !== 'none'
-    || !!(input.hasRelation && phys.physics) || !!relationTracks;
-  if (relationCarried && relationLoop === 'none')
+  // Loop does NOT carry the entrance away: loop amplitude is
+  // enveloped to the hold, so the verb-cast entrance still
+  // plays and lands before the object starts living. Only
+  // physics (which moves the layer from its delay) de-stacks
+  // the entrance to a fade.
+  const relationCarried = !!(input.hasRelation && (phys.physics || loop !== 'none'));
+  if (relationCarried)
     engines.push({ engine: 'MotionComposer one carrying move',
-      reason: phys.physics
-        ? 'PhysicsMotion carries the relation object; fade entrance, no slide fighting the physics'
-        : 'follow-through carries the relation object; fade entrance, no pop/slide overshoot stacked on the cue' });
+      reason: 'PhysicsMotion carries the relation object; fade entrance, no slide fighting the physics' });
 
   return {
     camera, lyric,
@@ -1520,8 +1641,8 @@ export function planSceneMotion(input: {
     comparison: {
       // Left side anticipates the claim; right side answers it
       // with follow-through when its word lands.
-      left: repairMotionSpikes(followThroughTracks(Math.max(0.1, cueFrac - 0.18), meaning, 0.55, duration), duration).tracks,
-      right: repairMotionSpikes(followThroughTracks(cueFrac, meaning, 0.85, duration), duration).tracks,
+      left: repairMotionSpikes(followThroughTracks(Math.max(0.1, cueFrac - 0.18), meaning, 0.55, duration, caption), duration).tracks,
+      right: repairMotionSpikes(followThroughTracks(cueFrac, meaning, 0.85, duration, caption), duration).tracks,
     },
     subject: {
       animation: subjectEntrance.animation, easing: subjectEntrance.easing,
@@ -1532,9 +1653,11 @@ export function planSceneMotion(input: {
       motionTracks: tracks,
     },
     relation: {
-      animation: relationCarried ? 'fade'
-        : meaning.emotion === 'joy' ? 'pop' : 'slide-up',
-      easing: !relationCarried && meaning.emotion === 'joy' ? 'spring' : 'ease-out',
+      // Uncarried relation arrives with the line's verb cast
+      // (slide/rotate/bounce/fade by meaning), not slide-up for
+      // every object (owner 2026-12-24: same animation everywhere).
+      animation: relationCarried ? 'fade' : ent.animation,
+      easing: relationCarried ? 'ease-out' : ent.easing,
       entranceDuration: entranceTiming.relationSec,
       // One primary motion per layer: when PhysicsMotion owns
       // the relation object, no loop fights it (jitter source).
@@ -1587,7 +1710,7 @@ export function graphicElement(
     // already its movement; a slide-up entrance stacked on top
     // (against gravity on a falling line) is a second gesture.
     // It arrives on its cue word with a clean fade instead.
-    animation: graphic.physicsMotion || graphic.motionTracks ? 'fade' : 'slide-up',
+    animation: graphic.physicsMotion ? 'fade' : 'slide-up',
     easing: 'ease-out',
     delay, animDuration: 0.8, zIndex: 15, hidden: false,
     exitAnimation, exitDuration: exitSec,

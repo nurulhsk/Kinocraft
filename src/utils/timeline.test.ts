@@ -366,7 +366,8 @@ test('entrances are refined: pop starts near 0.95, slides travel less, alpha has
 
   const slideStart = computeElementAnimationState(
     { animation: 'slide-up', delay: 0, animDuration: 0.55, opacity: 1 }, 1 / 60, 4);
-  assert.ok(slideStart.translateY > 0 && slideStart.translateY <= 8, 'slide-up travel refined to <=8px');
+  assert.ok(slideStart.translateY > 12 && slideStart.translateY <= 18,
+    'slide-up entrance travel is visible (18px family, owner: 8px read as no entrance)');
   const blurStart = computeElementAnimationState(
     { animation: 'blur-in', delay: 0.5, opacity: 1 }, 0, 4);
   assert.equal(blurStart.blurPx, 6);
@@ -404,9 +405,9 @@ test('owner verdict: exit travel never exceeds the entrance family', () => {
   const end = (exitAnimation: 'slide-down-out' | 'slide-right-out' | 'zoom-out') =>
     computeElementAnimationState(
       { animation: 'none' as const, delay: 0, opacity: 1, exitAnimation }, 4, 4);
-  assert.ok(Math.abs(end('slide-down-out').translateY) <= 10,
+  assert.ok(Math.abs(end('slide-down-out').translateY) <= 18,
     `slide-down-out travel ${end('slide-down-out').translateY}px`);
-  assert.ok(Math.abs(end('slide-right-out').translateX) <= 12,
+  assert.ok(Math.abs(end('slide-right-out').translateX) <= 24,
     `slide-right-out travel ${end('slide-right-out').translateX}px`);
   assert.ok(end('zoom-out').scale >= 0.94,
     `zoom-out scale ${end('zoom-out').scale}`);
@@ -609,4 +610,36 @@ test('owner verdict: loop amplitude is a breath, not a forced gesture', () => {
   assert.ok(peak('pulse').scale <= 1.021, `pulse ${peak('pulse').scale}`);
   assert.ok(peak('heartbeat').scale <= 1.041 && peak('heartbeat').scale > 1.01,
     `heartbeat ${peak('heartbeat').scale}`);
+});
+
+test('late-cued layer without exit still lands before the cut', () => {
+  // Cued at 1.8s in a 2.2s scene, 0.55s entrance, no exit: the
+  // old fitting exempted no-exit layers, so at the cut it was
+  // still 92% opaque and short of its place — never arrived.
+  const el = { animation: 'slide-up' as const, delay: 1.8, opacity: 1, animDuration: 0.55 };
+  const atCut = computeElementAnimationState(el, 2.2, 2.2);
+  assert.ok(atCut.opacity > 0.99, `opacity at cut ${atCut.opacity}`);
+  assert.ok(Math.abs(atCut.translateY) < 0.05, `translateY at cut ${atCut.translateY}`);
+  // A readable hold: fully present before the final frames.
+  const hold = computeElementAnimationState(el, 2.1, 2.2);
+  assert.ok(hold.opacity > 0.99, `opacity in hold ${hold.opacity}`);
+  // Roomy scenes keep the authored duration untouched.
+  const roomy = computeElementAnimationState({ ...el, delay: 0.5 }, 1.05, 4);
+  assert.ok(roomy.opacity > 0.99 && Math.abs(roomy.translateY) < 0.05,
+    'roomy entrance lands at authored end');
+  const midRoomy = computeElementAnimationState({ ...el, delay: 0.5 }, 0.775, 4);
+  assert.ok(midRoomy.opacity < 0.9, `roomy mid-entrance ${midRoomy.opacity} not compressed`);
+});
+
+test('owner verdict: new exits render calm, in their own direction', () => {
+  const end = (exitAnimation: 'slide-up-out' | 'slide-left-out' | 'rotate-out') =>
+    computeElementAnimationState(
+      { animation: 'none' as const, delay: 0, opacity: 1, exitAnimation }, 4, 4);
+  assert.ok(end('slide-up-out').translateY < 0 && end('slide-up-out').translateY >= -18,
+    `slide-up-out travel ${end('slide-up-out').translateY}px`);
+  assert.ok(end('slide-left-out').translateX < 0 && end('slide-left-out').translateX >= -24,
+    `slide-left-out travel ${end('slide-left-out').translateX}px`);
+  assert.ok(end('rotate-out').rotationDelta > 0 && end('rotate-out').rotationDelta <= 4,
+    `rotate-out angle ${end('rotate-out').rotationDelta}deg`);
+  assert.equal(end('rotate-out').scale, 1, 'rotate-out never shrinks');
 });

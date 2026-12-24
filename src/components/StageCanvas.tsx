@@ -205,7 +205,24 @@ export function StageCanvas({
   const rowCaption = captionRowsMatch
     ? captionAtSceneTime(scene, (evaluated || captionStyle.lyricMotion) ? captionTime : Math.min(scene.duration * 0.32, Math.max(0.25, captionTime)))
     : undefined;
-  const readOnly = exactPreview || isPlaying;
+  // Render preview is a view, not a lock (owner 2026-12-24: generated
+  // layers could not be manually edited at all). Camera/composer/grade
+  // scenes auto-enter exact preview, and that used to make every
+  // PulseCut layer unselectable. Paused preview stays fully editable —
+  // click selects, drag moves, double-click edits text; only actual
+  // playback and export rendering are read-only.
+  const readOnly = Boolean(exportSize) || isPlaying;
+  // Owner 2026-12-24: separate things in the timeline were not
+  // editable on screen. Two mechanical causes: full-frame decorative
+  // overlays (background pattern, grade, text scrim, song dim) sat
+  // above the subject and swallowed every click, and layers outside
+  // their timing window at the playhead were not rendered at all.
+  // Overlays are click-through while editing (still selectable in
+  // the Layers panel, then interactive on stage); out-of-window
+  // layers render ghosted but selectable/draggable when paused.
+  const isDecorativeOverlay = (el: CanvasElement) =>
+    /^Director (background|grade overlay|text scrim|song dim)/.test(el.label);
+  const pressRef = useRef<{ elementId: string; wasSelected: boolean } | null>(null);
   const previewSize = getCanvasDimensions(aspectRatio, '1080p');
   const stageRef = useRef<HTMLDivElement | null>(null);
   const stageSettings=useRef<HTMLDialogElement>(null);
@@ -263,6 +280,7 @@ export function StageCanvas({
   ) => {
     if (readOnly || inlineEditingId === el.id || !e.isPrimary || e.button !== 0 || dragStateRef.current) return;
     e.stopPropagation();
+    pressRef.current = { elementId: el.id, wasSelected: selectedElementId === el.id };
     onSelectElement(el.id);
     if (el.locked) return;
 
@@ -327,6 +345,24 @@ export function StageCanvas({
     dragStateRef.current = null;
     setDragDraft(null);
     setSnapGuides({ x: false, y: false });
+    // Clicking again on an already-selected layer cycles selection
+    // to the next layer underneath the same point, so every stacked
+    // timeline layer is reachable on the stage itself.
+    const press = pressRef.current; pressRef.current = null;
+    if (commit && !readOnly && !drag.moved && drag.mode === 'move' && press?.wasSelected && drag.sceneId === scene.id) {
+      const stage = stageRef.current; const rect = stage?.getBoundingClientRect();
+      if (rect && rect.width > 0 && rect.height > 0) {
+        const px = ((e.clientX - rect.left) / rect.width) * 100;
+        const py = ((e.clientY - rect.top) / rect.height) * 100;
+        const stack = scene.elements
+          .filter(item => !item.hidden && !isDecorativeOverlay(item)
+            && px >= item.x && px <= item.x + item.width && py >= item.y && py <= item.y + item.height)
+          .sort((a, b) => b.zIndex - a.zIndex);
+        const idx = stack.findIndex(item => item.id === drag.elementId);
+        if (idx >= 0 && stack.length > 1) onSelectElement(stack[(idx + 1) % stack.length].id);
+      }
+      return;
+    }
     if (!commit || readOnly || !drag.moved || drag.sceneId !== scene.id) return;
     const current = scene.elements.find(item => item.id === drag.elementId);
     if (!current || current.locked) return;
@@ -491,7 +527,7 @@ export function StageCanvas({
           </div>
 
           <div className="shrink-0 flex items-center gap-1">
-            <button type="button" onClick={() => { if (exactPreview) { setExactPreview(false); if (autoCameraPreview) setLayoutOverride(true); } else { setExactPreview(true); } }} disabled={isPlaying && (cameraActive || composerActive || gradeActive)} aria-pressed={exactPreview} title="Preview using the Edit Layout renderer; switch off to edit layers" className={`px-2 py-2 rounded border text-[10px] ${exactPreview ? 'border-[#FF5722] text-[#FF6B3D]' : 'border-[#252A36] text-[#CBD5E1]'}`}>
+            <button type="button" onClick={() => { if (exactPreview) { setExactPreview(false); if (autoCameraPreview) setLayoutOverride(true); } else { setExactPreview(true); } }} disabled={isPlaying && (cameraActive || composerActive || gradeActive)} aria-pressed={exactPreview} title="Render preview — layers stay selectable and editable while paused" className={`px-2 py-2 rounded border text-[10px] ${exactPreview ? 'border-[#FF5722] text-[#FF6B3D]' : 'border-[#252A36] text-[#CBD5E1]'}`}>
               {isPlaying && (cameraActive || composerActive || gradeActive) ? 'Render preview active' : exactPreview ? 'Edit layout' : 'Render preview'}
             </button>
             <button
@@ -701,7 +737,11 @@ export function StageCanvas({
               </>
             )}
             {sortedElements
-              .filter((el) => !el.hidden && (!evaluated || clipVisible(el, sceneLocalTime, scene.duration)))
+              // Paused editing shows every timeline layer: one whose
+              // timing window is not at the playhead renders ghosted
+              // below instead of vanishing from the stage. Playback
+              // and export keep exact clip visibility.
+              .filter((el) => !el.hidden && (readOnly && evaluated ? clipVisible(el, sceneLocalTime, scene.duration) : true))
               .map((sourceElement) => {
                 const el = !readOnly && dragDraft?.sceneId === scene.id && dragDraft.elementId === sourceElement.id ? {...sourceElement,...dragDraft.patch} : sourceElement;
                 const isSelected = selectedElementId === el.id && !readOnly;
@@ -711,10 +751,11 @@ export function StageCanvas({
                 // read as invisible-then-pop (transition not right).
                 const clock = clipMotionClock(window,incomingBridgeMotionTime(sceneLocalTime,transitionDuration,isInBridgeTransition));
                 const clipTime = clock.time;
-                const pose = evaluated && (!isSelected || strictTimingPreview || isPlaying) && !layoutOverride ? motionPose(el, clipTime, clock.duration) : {x:el.x,y:el.y,rotation:el.rotation??0,opacity:el.opacity,scale:1};
-                const anim = evaluated && (!isSelected || strictTimingPreview || isPlaying)
+                const outsideWindow = evaluated && !readOnly && !clipVisible(el, sceneLocalTime, scene.duration);
+                const pose = evaluated && !outsideWindow && (!isSelected || strictTimingPreview || isPlaying) && !layoutOverride ? motionPose(el, clipTime, clock.duration) : {x:el.x,y:el.y,rotation:el.rotation??0,opacity:el.opacity,scale:1};
+                const anim = evaluated && !outsideWindow && (!isSelected || strictTimingPreview || isPlaying)
                   ? computeElementAnimationState({...el, opacity:pose.opacity}, clipTime, clock.duration)
-                  : { opacity: el.opacity, translateX: 0, translateY: 0, scale: 1, rotationDelta: 0, blurPx: 0, visibleTextLength: undefined };
+                  : { opacity: outsideWindow && !isSelected ? el.opacity * 0.35 : el.opacity, translateX: 0, translateY: 0, scale: 1, rotationDelta: 0, blurPx: 0, visibleTextLength: undefined };
 
                 const rawText = el.text ?? '';
                 const displayText =
@@ -777,6 +818,11 @@ export function StageCanvas({
                       // layer; static layers stay in the shared raster.
                       willChange: isPlaying && layerIsAnimating(el, clipTime) ? 'transform, opacity' : undefined,
                       contain: readOnly ? 'layout paint style' : undefined,
+                      // Decorative overlays never block the real
+                      // layers under them while editing.
+                      pointerEvents: !readOnly && isDecorativeOverlay(el) && !isSelected ? 'none' : undefined,
+                      outline: outsideWindow && !isSelected ? '1px dashed rgba(255,255,255,.45)' : undefined,
+                      outlineOffset: outsideWindow && !isSelected ? '-1px' : undefined,
                       touchAction: 'none',
                     }}
                     className={`absolute rounded-lg ${evaluated ? '' : 'transition-shadow'} ${

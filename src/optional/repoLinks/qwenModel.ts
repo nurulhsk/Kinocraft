@@ -121,7 +121,7 @@ export const QWEN_SYSTEM_PROMPT = `You are the director brain inside PulseCut, a
 Rules you must follow:
 - Style is simple flat icon/illustration/typography design. Never realistic people, houses, water or jungle.
 - The visual must show the line's core meaning specifically. "Everest under the sea" = a huge mountain submerged in ocean, not a tree shape. A metaphor is pictured as the idea, not the literal words.
-- Hero type is 1-3 needed words only (the named thing). NEVER put the whole caption on screen. Eyebrow says where we are in the story, short. Keep every field short: subject at most 4 words, action at most 6, visual at most 14 words.
+- Hero type is 1-3 needed words only (the named thing in this line). NEVER put the whole caption on screen, never a random or merely descriptive word ("Freedom", "Beautiful") that the line does not name. Eyebrow says where we are in the story, short, and must belong to this scene - no illogical overlay label. Keep every field short: subject at most 4 words, action at most 6, visual at most 14 words.
 - Every scene gets equal care, first to last. Framing, camera and composition visibly change as meaning develops; the topic world stays recognisable in every scene. The subject sits inside the frame with margin around it, never filling the whole screen.
 - Transitions are earned by meaning and mostly clean cuts: cut is the default, slide only for a comparison or a journey continuing sideways, dip-black only for a real chapter/world change. Never dissolve, blur, wipe or zoom.
 - Camera is static by default. Move it only when the line earns it (tilt down for a descent, pan for a journey, a slight push-in for a question/reveal, pull-out for a conclusion), one axis at a time, gently. Stillness is a decision, not a failure.
@@ -449,6 +449,7 @@ const stemCountNoun = (w: string): string => {
   return w;
 };
 
+const HERO_STOP = new Set(['there', 'theres', 's', 't', 're', 've', 'll', 'd', 'm', 'don', 'isn', 'aren', 'wasn', 'weren', 'hasn', 'haven', 'hadn', 'won', 'wouldn', 'couldn', 'shouldn', 'didn', 'doesn', 'ain', 'here', 'heres', 'it', 'its', 'this', 'that', 'these', 'those', 'what', 'which', 'who', 'whom', 'whose', 'when', 'where', 'why', 'how', 'the', 'a', 'an', 'and', 'or', 'but', 'so', 'then', 'now', 'just', 'really', 'very', 'is', 'are', 'was', 'were', 'be', 'been', 'being', 'am', 'do', 'does', 'did', 'done', 'have', 'has', 'had', 'having', 'will', 'would', 'can', 'could', 'shall', 'should', 'may', 'might', 'must', 'i', 'you', 'he', 'she', 'we', 'they', 'me', 'him', 'her', 'us', 'them', 'my', 'your', 'his', 'our', 'their', 'mine', 'yours', 'ours', 'theirs', 'one', 'ones', 'something', 'anything', 'everything', 'nothing', 'someone', 'anyone', 'everyone', 'thing', 'things', 'way', 'ways', 'lot', 'lots', 'bit', 'kind', 'sort', 'type', 'part', 'parts', 'side', 'sides', 'end', 'ends', 'start', 'starts', 'beginning', 'begins', 'first', 'second', 'third', 'next', 'last', 'other', 'another', 'same', 'own', 'more', 'most', 'much', 'many', 'few', 'less', 'least', 'all', 'any', 'some', 'each', 'every', 'both', 'either', 'neither', 'not', 'no', 'yes', 'well', 'oh', 'wow', 'hey', 'look', 'see', 'say', 'says', 'said', 'tell', 'tells', 'told', 'know', 'knows', 'think', 'thinks', 'get', 'gets', 'got', 'go', 'goes', 'went', 'come', 'comes', 'came', 'make', 'makes', 'made', 'take', 'takes', 'took', 'put', 'puts', 'keep', 'keeps', 'let', 'lets', 'going', 'gonna', 'wanna', 'yeah', 'actually', 'basically', 'literally', 'simply', 'quite', 'rather', 'pretty', 'almost', 'nearly', 'still', 'already', 'yet', 'even', 'also', 'too', 'again', 'once', 'twice', 'ever', 'never', 'always', 'often', 'sometimes', 'maybe', 'perhaps', 'probably']);
 /** Validate + repair a raw model plan. Malformed fields are clamped
  * to safe values; a line whose hero is the whole caption or a
  * generic label loses its hero (bridge falls back to brain type).
@@ -480,6 +481,15 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
         heroNorm.every(w => captionWords.includes(w)))
       hero = '';
     if (GENERIC_HERO.test(hero)) hero = '';
+    // Stopword-only hero is not typography either: owner
+    // screenshot 2026-12-24 showed hero "There's" huge over
+    // "There's a beautiful word that corporations have" —
+    // the model copied the line's first word. A hero made
+    // only of pronouns/articles/auxiliaries carries no
+    // meaning; drop it so subject/brain type takes over.
+    // "No Bridge" / "The Ferry" keep their content word.
+
+    if (heroNorm.length && heroNorm.every(w => HERO_STOP.has(w))) hero = '';
     lines.push({
       i, role: pick(l.role, ROLES, i === 0 ? 'hook' : 'build'),
       emotion: pick(l.emotion, EMOTIONS, 'calm'),
@@ -3789,6 +3799,80 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
     if (l.grammar !== 'comparison') { l.left = null; l.right = null; l.leftValue = null; l.rightValue = null; }
     if (l.grammar !== 'data') l.value = null;
     if (l.grammar !== 'list') l.items = [];
+    // Typography must belong to THIS scene (owner verdict
+    // 2026-12-24: typography words random, lifted from
+    // anywhere, not matching; illogical objects unrelated
+    // to the audio). A hero whose content words relate to
+    // nothing in the spoken script —
+    // "Freedom" over the corporations line, "Celebration"
+    // over interest rates — is a random word in huge type;
+    // drop it and the subject/brain type takes over.
+    // Interpretive type survives when it touches the line
+    // ("Letting Go" over "let go", "Time Flies" over its
+    // own words): prefix-stem match, so lett/let agree.
+    // An adjective alone ("Beautiful" over the ferry) is
+    // a modifier, not the named thing — drop that too;
+    // "Frozen Harbour" keeps its noun.
+    // The anchor is the SPOKEN script — this line and the
+    // lines before it (pronoun continuity: "It sank" keeps
+    // the Titanic named earlier) — plus grammar content
+    // already grounded in it. The model's own subject /
+    // visual / action cannot vouch for its hero/eyebrow:
+    // mutually-invented fields ("festival market" subject,
+    // "party balloons" visual, "Celebration" hero over the
+    // corporations line) matched each other perfectly and
+    // the audio not at all — exactly the illogical object
+    // with random type she rejected.
+    const relatedStems = new Set<string>(
+      prefixStems[Math.min(l.i, prefixStems.length - 1)] ?? stemsOf(caption));
+    [l.left ?? '', l.right ?? '', ...l.items]
+      .forEach(t => stemsOf(t).forEach(w => relatedStems.add(w)));
+    const touches = (t: string) => [...stemsOf(t)].some(w =>
+      [...relatedStems].some(r => r === w ||
+        (Math.min(r.length, w.length) >= 3 &&
+          (r.startsWith(w) || w.startsWith(r)))));
+    const HERO_ADJ = new Set(['beautiful', 'pretty', 'lovely', 'nice',
+      'good', 'great', 'big', 'small', 'huge', 'tiny', 'quiet', 'loud',
+      'happy', 'sad', 'lonely', 'angry', 'calm', 'wild', 'strange',
+      'wonderful', 'amazing', 'incredible', 'important', 'special',
+      'different', 'simple', 'easy', 'hard', 'dark', 'bright', 'deep',
+      'high', 'low', 'long', 'short', 'young', 'old', 'new', 'free',
+      'full', 'empty', 'real', 'true', 'sure', 'ready', 'alone']);
+    if (l.hero) {
+      const heroContent = l.hero.toLowerCase()
+        .replace(/[^a-z ]/g, ' ').split(/\s+/)
+        .filter(w => w && !HERO_STOP.has(w));
+      if (heroContent.length &&
+          (heroContent.every(w => HERO_ADJ.has(w)) || !touches(l.hero)))
+        l.hero = '';
+    }
+    // Same for the eyebrow: "PARTY TIME" over interest
+    // rates, "SOMEWHERE" over corporations, is the illogical
+    // overlay she rejected. Reality markers and honest
+    // story-position labels ("AT LAST", "THE TURN") stay;
+    // an eyebrow touching the line/subject stays.
+    // A reality marker prepended to a random eyebrow
+    // ("REPORTED · SOMEWHERE") does not make the random
+    // part belong; judge the part after the marker.
+    const eyeTail = REALITY_EYEBROW.test(l.eyebrow) && l.eyebrow.includes('·')
+      ? l.eyebrow.split('·').slice(1).join('·').trim() : l.eyebrow;
+    if (eyeTail && !REALITY_EYEBROW.test(eyeTail)) {
+      const POSITION = new Set(['last', 'first', 'then', 'now', 'finally',
+        'turn', 'beginning', 'end', 'meanwhile', 'later', 'before',
+        'after', 'chapter', 'part', 'stage', 'step', 'one', 'two',
+        'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten',
+        'second', 'third', 'fourth', 'fifth', 'next', 'closing',
+        'opening', 'earlier', 'today', 'tonight', 'yesterday', 'dawn',
+        'dusk', 'morning', 'evening', 'night', 'winter', 'summer',
+        'spring', 'autumn', 'year', 'years', 'day', 'days']);
+      const eyeWords = eyeTail.toLowerCase()
+        .replace(/[^a-z ]/g, ' ').split(/\s+/)
+        .filter(w => w.length >= 3 && !HERO_STOP.has(w));
+      if (eyeWords.length && !eyeWords.every(w => POSITION.has(w)) &&
+          !touches(eyeTail))
+        l.eyebrow = REALITY_EYEBROW.test(l.eyebrow) && l.eyebrow.includes('·')
+          ? l.eyebrow.split('·')[0].trim() : '';
+    }
     // Same eyebrow as the previous scene reads as a stuck template;
     // drop it so the brain's section label takes over. An eyebrow
     // repeating the hero (or the whole caption) is the same
@@ -4689,6 +4773,11 @@ export async function illustrateMissingSubjects(
   let modelBusy = false;
   let freshDraws = 0;
   let done = 0;
+  // Report the stage BEFORE the first draw: a fresh draw can
+  // take minutes on CPU, and until now the first progress tick
+  // came only after it finished — the bar sat at the plan's
+  // "12/12" over the editor the whole time (Alisha 2026-12-24).
+  if (wanted.length) opts.onProgress?.(0, wanted.length);
   for (const group of wanted) {
     const assign = (a: ModelArt) => {
       for (const t of group.targets) {

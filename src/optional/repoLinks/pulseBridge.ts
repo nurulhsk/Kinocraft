@@ -110,51 +110,95 @@ export function typoModeFor(caption: string, hero: string, light: 'surface'|'dim
  * grammar; a repeated subject never repeats the previous grammar,
  * and consecutive scenes never share one. */
 export function grammarFor(mode: TypoMode, index: number, isLast: boolean,
-  prevGrammar: StageGrammar | null, sameSubjectAsPrev: boolean): StageGrammar {
-  let g: StageGrammar = isLast && index > 0 ? 'poster'
-    : mode === 'hook' || mode === 'center' ? 'poster'
-    : mode === 'number' ? 'close'
-    : mode === 'lower' ? 'band'
-    // Side scenes cycle through four grammars — alternating
-    // left/right alone read as the same frame flipped.
-    : (['hero-right', 'band', 'hero-left', 'close'] as StageGrammar[])[index % 4];
-  if (g === prevGrammar || (sameSubjectAsPrev && g === prevGrammar)) {
-    const cycle: StageGrammar[] = ['hero-right', 'poster', 'hero-left', 'band', 'close'];
-    g = cycle[(cycle.indexOf(g) + 1 + (index % 2)) % cycle.length];
-    if (g === prevGrammar) g = cycle[(cycle.indexOf(g) + 1) % cycle.length];
-  }
-  return g;
+  prevGrammar: StageGrammar | null, sameSubjectAsPrev: boolean,
+  recentGrammars: StageGrammar[] = []): StageGrammar {
+  // Meaning picks the preferred grammar, but a grammar used in
+  // either of the last two scenes is not cast again (owner
+  // 2026-12-24: same frame again and again). Measured baseline:
+  // a 12-line script repeated its headline anchor every 4 scenes
+  // (only 4 distinct anchors in 16:9, 3 in 9:16) because mode
+  // alone fixed the grammar — every question was 'poster', every
+  // side line cycled index%4. Each mode now has meaning-true
+  // alternates, so the frame keeps changing without randomising
+  // the meaning away. Hook (first) and the closing poster keep
+  // their grammar unless it would repeat the previous scene.
+  const sideCycle: StageGrammar[] = ['hero-right', 'band', 'hero-left', 'close', 'poster'];
+  const alternates: Record<TypoMode, StageGrammar[]> = {
+    hook: ['poster', 'band'],
+    center: ['poster', 'band', 'close'],
+    number: ['close', 'hero-right', 'band'],
+    lower: ['band', 'hero-left', 'poster'],
+    side: sideCycle.map((_, k) => sideCycle[(index + k) % sideCycle.length]),
+  };
+  const preferred: StageGrammar[] = isLast && index > 0
+    ? ['poster', 'band', 'close']
+    : alternates[mode];
+  const recent = new Set(recentGrammars.slice(-2));
+  if (prevGrammar) recent.add(prevGrammar);
+  // A repeated subject must not repeat its framing either.
+  const pick = preferred.find(g => !recent.has(g))
+    ?? preferred.find(g => g !== prevGrammar)
+    ?? preferred[0];
+  void sameSubjectAsPrev; // covered by the recent-grammar window
+  return pick;
 }
-function layoutFor(aspect: BridgeAspect, flip: boolean, mode: TypoMode = 'side', grammar: StageGrammar = 'hero-right'): { kicker: Zone; text: Zone; subject: Zone } {
+export function layoutFor(aspect: BridgeAspect, flip: boolean, mode: TypoMode = 'side', grammar: StageGrammar = 'hero-right'): { kicker: Zone; text: Zone; subject: Zone } {
+  void flip; // grammar owns the side now; flip was the old mirror
   const subject = { x: 0, y: 0, width: 100, height: 100 };
   const pair = (x: number, y: number, width: number, heroH: number) => ({
     kicker: { x, y, width, height: 5.5 },
     text: { x, y: y + 8.5, width, height: heroH },
     subject,
   });
+  // Every grammar owns a visibly different type anchor in EVERY
+  // aspect (owner 2026-12-24: same frame again). Before, 4 of 5
+  // grammars put type at x=9 in 16:9 and all five at x=9/w=82 in
+  // 9:16, so changing grammar changed almost nothing the eye
+  // could see. Anchors stay inside the 9% margin, clear of the
+  // caption reserve, and the subject keeps its margin — variety
+  // comes from where type sits, never from enlarging the object.
   if (aspect === '9:16') {
     // Native tall composition: type in the top negative space,
-    // subject staged in the lower two-thirds, caption reserve free.
-    // Type sits a little lower in the tall frame so type /
-    // backdrop / subject / caption distribute over the whole
-    // height instead of type crowding the top over an empty
-    // middle band (visible4 baseline).
-    if (mode === 'center') return pair(9, 26, 82, 22);
-    if (grammar === 'close') return pair(9, 8, 82, 22);
-    if (grammar === 'poster' || grammar === 'band') return pair(9, 9, 82, 24);
-    return pair(9, 12, 82, 24);
+    // subject staged in the middle, caption reserve free.
+    if (mode === 'center') return pair(9, 24, 82, 20);
+    if (grammar === 'poster') return pair(9, 8, 82, 22); // full-width poster head
+    if (grammar === 'band') return pair(9, 8, 62, 22); // left band, narrower column
+    if (grammar === 'close') return pair(14, 13, 72, 20); // centred, lower, nearer subject
+    if (grammar === 'hero-left') return pair(35, 11, 56, 24); // subject left, type right
+    return pair(9, 11, 56, 24); // hero-right: subject right, type left
   }
   if (aspect === '1:1' || aspect === '4:5') {
-    if (mode === 'center') return pair(12, 24, 76, 24);
-    if (grammar === 'close') return pair(9, 6, 82, 24);
-    return pair(9, 7, 82, 26);
+    if (mode === 'center') return pair(12, 22, 76, 22);
+    if (grammar === 'poster') return pair(9, 7, 82, 24);
+    if (grammar === 'band') return pair(9, 7, 62, 24);
+    if (grammar === 'close') return pair(14, 6, 72, 22);
+    if (grammar === 'hero-left') return pair(37, 10, 54, 26);
+    return pair(9, 10, 54, 26);
   }
   // 16:9: text column sits in the grammar's negative space.
   if (grammar === 'hero-right') return pair(9, 12, 40, 34);
   if (grammar === 'hero-left') return pair(51, 12, 40, 34);
-  if (grammar === 'close') return pair(9, 8, 44, 32);
-  if (grammar === 'band') return pair(9, 5.5, 66, 26);
-  return pair(9, 5.5, 58, 30); // poster: type high, subject low — clear gap
+  if (grammar === 'close') return pair(60.5, 11, 30.5, 30); // inside 91% margin; subject shifted left keeps beam clear // iter1: beam tip still touched hero at x60 // visible6: type right of the subject focal point (lamp/beam), subject staged left
+  if (grammar === 'band') return pair(9, 5.5, 66, 26); // wide top band
+  return pair(21, 4.5, 58, 30); // poster: centred head lifted, subject low — hero baseline clear of art top
+}
+/** Eyebrow one-line fit by render measurement (visible6: 9:16
+ * 'PULLING THE WALLS' wrapped — fitEyebrowFont measures against a
+ * 1280-wide frame whatever the aspect, but StageCanvas scales type
+ * by stageW/baseRef, so a 62% zone in 9:16 holds far fewer tracked
+ * caps than the fit assumed). Measured tracked bold caps run
+ * ~0.88em/char incl. 0.18em tracking; cap at 0.92em/char against
+ * the aspect's real baseRef so the eyebrow never wraps, and widen
+ * the zone first (below) so size only steps down when truly long. */
+export function eyebrowFontFor(text: string, zoneWidthPct: number, aspect: BridgeAspect): number {
+  const baseRef = aspect === '16:9' ? 1040 : aspect === '9:16' ? 680 : 760;
+  const cap = Math.floor((zoneWidthPct / 100) * baseRef / (Math.max(1, text.length) * 0.92));
+  return Math.max(15, Math.min(fitEyebrowFont(text, zoneWidthPct, aspect), cap));
+}
+export function eyebrowZoneWidth(text: string, zoneWidthPct: number, aspect: BridgeAspect): number {
+  const baseRef = aspect === '16:9' ? 1040 : aspect === '9:16' ? 680 : 760;
+  const needed = 31 * 0.92 * text.length / baseRef * 100 + 2;
+  return Math.min(82, Math.max(zoneWidthPct, needed));
 }
 /** Environment lighting from meaning/depth (owner 2026-12-24: no sun
  * disc at depth/deepest unless the line says sunlight is present). */
@@ -198,7 +242,14 @@ export const EMOTION_DIRECTION = {
   urgent: { accent: '#FF5C5C', tint: '#3A0E0E', typeScale: 1.16, pace: 0.55 },
   calm:   { accent: '#5CFFE0', tint: '#0E4A7A', typeScale: 1.0, pace: 1.05 },
 } as const;
-const RELATION_SECONDARY = new Set(['cafe','home','farm','animal','sport','food','transport','school','city','village','forest','factory','solar','technology','music','lighthouse','submarine','diver']);
+// Owner verdict 2026-12-24: background a little better, but ONE
+// illustration/object per scene is not mandatory — a scene is a
+// composition of the related elements the line actually names.
+// Any concrete drawable kind may compose beside the primary;
+// only abstract labels and full-frame underwater worlds (they
+// ARE the frame) stay out. relationIsReal still guards against
+// unrelated stacking: the line must truly put them together.
+const RELATION_SECONDARY = new Set(['cafe','home','farm','animal','sport','food','transport','school','city','village','forest','factory','solar','technology','music','lighthouse','submarine','diver','sea','rain','mountain','boat','train','bus','bicycle','truck','bridge','market','library','moon','volcano','whale','bee','candle','kite','mushroom','orchard','robot','people','money','health','climate','winter','space','heart','runner','singer','map','wedding','pottery','mangrove','clockwork','cyclone','saltpan','vault','eclipse']);
 const SUN_KINDS = new Set(['sea','forest','village','mountain','farm','lighthouse','winter','rain','solar','cafe','home','sport','city','school','animal']);
 /** A secondary object is drawn only when the line truly puts
  * the two things together. A simile compares ideas — it does
@@ -212,7 +263,7 @@ export function relationIsReal(caption: string,
   const [first, second] = primary.cueIndex <= secondary.cueIndex ? [primary, secondary] : [secondary, primary];
   const between = caption.slice(first.cueIndex + first.cue.length, second.cueIndex);
   if (/\b(?:like|as if|as though|resembles?)\b/i.test(between)) return false;
-  return /\b(?:in|at|on|over|under|near|beside|into|from|to|with|for|across|through|above|below|behind|inside|outside|toward|towards|against|around|along|past|before|after|way|home)\b/i.test(between)
+  return /\b(?:in|at|on|over|under|near|beside|into|from|to|with|for|across|through|above|below|behind|inside|outside|toward|towards|against|around|along|past|before|after|way|home|and|plus)\b|[,;]/i.test(between)
     || between.trim().split(/\s+/).filter(Boolean).length <= 2;
 }
 /** Relation object sits in the quiet corner under the type,
@@ -223,8 +274,21 @@ export function relationZone(aspect: BridgeAspect, text: Zone): Zone {
     ? { x: 58, y: 10, width: 34, height: 20 }
     : { x: 58, y: 58, width: 34, height: 20 };
   const leftText = text.x + text.width / 2 < 50;
-  return leftText ? { x: 8, y: 54, width: 30, height: 27 }
-    : { x: 62, y: 54, width: 30, height: 27 };
+  // Taller zone: the art's drawing sits low in its frame, so a
+  // short zone squashed composed elements into a bottom strip
+  // (proof sheet 2026-12-24). Bottom stays at the caption reserve.
+  return leftText ? { x: 8, y: 47, width: 30, height: 34 }
+    : { x: 62, y: 47, width: 30, height: 34 };
+}
+/** Third element sits smaller, toward frame centre from the
+ * relation corner, clear of the caption reserve. */
+export function tertiaryZone(aspect: BridgeAspect, text: Zone): Zone {
+  if (aspect === '9:16') return text.y > 40
+    ? { x: 8, y: 58, width: 30, height: 20 }
+    : { x: 8, y: 10, width: 30, height: 20 };
+  const leftText = text.x + text.width / 2 < 50;
+  return leftText ? { x: 36, y: 52, width: 24, height: 28 }
+    : { x: 40, y: 52, width: 24, height: 28 };
 }
 const overlaps = (a: Zone, b: Zone) =>
   a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
@@ -266,6 +330,119 @@ export function typographyPlan(caption: string, subjectLabel: string | null): { 
   }
   const kp = keyPhrase(caption).split(' ');
   return { eyebrow: kp.slice(1).join(' ').toUpperCase(), hero: kp[0] ?? '' };
+}
+
+/** Owner verdict 2026-12-24 (live f956145): typography words felt
+ * random — lifted from anywhere, unnecessary, not matching the
+ * line ("There's" huge over the corporations line, eyebrow
+ * WHERE IT STARTS saying nothing). Final gate before type is set:
+ * the hero must be a needed, meaningful word/phrase grounded in
+ * THIS line (its subject, concept, number or named thing), never
+ * a contraction/stopword, a lone adjective, a generic label, or a
+ * word the line never says. The eyebrow likewise must name this
+ * line's own context, never a frame template. */
+const HERO_FILLER = new Set(('there here it this that what who why how when where which whose whom ' +
+  'is are was were be been being am do does did have has had will would can could should may might must ' +
+  'the a an and or but if then than so as at by for from in into of on onto over to under with without ' +
+  'i you he she we they me him her us them my your his its our their mine yours ours theirs ' +
+  'just very really quite rather almost even still already also only ever never always often ' +
+  'thing things stuff way ways lot bit kind sort part side end top one two first last next same other another').split(' '));
+const HERO_ADJECTIVE_ONLY = new Set(('beautiful lovely pretty nice good great big small large little huge tiny ' +
+  'new old young ancient early late long short high low deep shallow bright dark quiet loud soft hard ' +
+  'warm cold hot cool dry wet clean dirty empty full free busy ready wrong right true false real ' +
+  'strange simple easy difficult important special certain sure glad sorry happy sad angry afraid').split(' '));
+const heroWordsOf = (s: string) => s.toLowerCase().replace(/['’](?:s|re|ve|ll|d|m)\b/g, '')
+  .replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter(Boolean);
+const titleCase = (s: string) => s.split(/\s+/).map(w => w ? w[0].toUpperCase() + w.slice(1) : w).join(' ');
+/** The line's own meaningful phrase: adjective+noun the line
+ * actually says ("a beautiful word"), else its first content noun
+ * (never a verb/adjective lifted at random). */
+export function meaningfulPhrase(caption: string): string {
+  const adjNoun = caption.match(/\b(?:a|an|the|one|this|that)\s+([a-z]{3,})\s+([a-z]{3,})(?=\s+(?:that|which|who|for|in|on|of|to|with|and|but|,|\.|$))/i);
+  if (adjNoun && HERO_ADJECTIVE_ONLY.has(adjNoun[1].toLowerCase())
+    && !HERO_FILLER.has(adjNoun[2].toLowerCase()) && !HERO_ADJECTIVE_ONLY.has(adjNoun[2].toLowerCase()))
+    return titleCase(`${adjNoun[1]} ${adjNoun[2]}`);
+  const words = heroWordsOf(caption).filter(w => w.length > 2
+    && !HERO_FILLER.has(w) && !HERO_ADJECTIVE_ONLY.has(w)
+    && !/(?:ing|ed|ly)$/.test(w));
+  return words.length ? titleCase(words[0]) : '';
+}
+export function meaningfulHero(caption: string, hero: string, subjectLabel?: string | null): string {
+  const words = heroWordsOf(hero);
+  const captionWords = new Set(heroWordsOf(caption));
+  const grounded = words.some(w => captionWords.has(w)
+    || [...captionWords].some(c => c.replace(/s$/, '') === w.replace(/s$/, '')));
+  const subjectWords = heroWordsOf(subjectLabel ?? '');
+  const subjectGrounded = words.some(w => subjectWords.includes(w));
+  const bad = !words.length
+    || words.every(w => HERO_FILLER.has(w))
+    || (words.length === 1 && HERO_ADJECTIVE_ONLY.has(words[0]))
+    || /^(?:space|object|visual|scene|thing|image|picture|moment|story)$/i.test(hero.trim())
+    || (!grounded && !subjectGrounded && !/\d/.test(hero) && !/\bvs\b/i.test(hero));
+  if (!bad) return hero;
+  // Subject the line names leads; else the line's own phrase.
+  const subjectHead = subjectWords.filter(w => !HERO_FILLER.has(w)).pop();
+  if (subjectHead && captionWords.has(subjectHead)) return titleCase(subjectHead);
+  return meaningfulPhrase(caption) || hero;
+}
+const GENERIC_EYEBROW = /^(?:THE OPENING|WHERE IT STARTS|FIRST,? THIS|THE FIRST SCENE|THE QUESTION|THE ANSWER|WHAT IT MEANS|THE REVEAL|REMEMBER THIS|THE LAST WORD|WHAT REMAINS|THE COMPARISON|THE STORY|IN THE END|THE END|PICTURE THIS|EVERYTHING SHIFTS|THE MEASURE|THE TURN|THE MOMENT)$/;
+const EYEBROW_VERBISH = /^(?:become|becomes|became|fond|actually|particularly|really|just|very|quite|rather|almost|even|still|already|also|only|ever|never|always|often|look|looks|looking|sound|sounds|seem|seems|feel|feels|get|gets|got|make|makes|made|take|takes|keep|keeps|start|starts|tell|telling|show|shows|never|wait|idea|thing|way|moment|story)$/;
+export function meaningfulEyebrow(caption: string, eyebrow: string, hero: string, subjectLabel?: string | null): string {
+  const clean = eyebrow.trim().toUpperCase();
+  const heroSet = new Set(heroWordsOf(hero).map(w => w.replace(/s$/, '')));
+  const eyeWords = heroWordsOf(clean);
+  // An eyebrow that repeats the hero (CLEAN ENERGY over Energy,
+  // THE RIVER over River), is only filler/adjective/verb/adverb
+  // (THE BECOME, HONEST ACTUALLY, BUT WAIT), or is a frame
+  // template is unnecessary typography — rebuild it from this
+  // line's own context, or drop it entirely. No eyebrow is
+  // better than a random one (owner verdict 2026-12-24).
+  const eyeBad = !clean || GENERIC_EYEBROW.test(clean)
+    || eyeWords.some(w => heroSet.has(w.replace(/s$/, '')))
+    || eyeWords.every(w => HERO_FILLER.has(w) || HERO_ADJECTIVE_ONLY.has(w) || EYEBROW_VERBISH.test(w) || /ly$/.test(w))
+    || eyeWords.some(w => EYEBROW_VERBISH.test(w) || /ly$/.test(w));
+  if (!eyeBad) return clean;
+  // Name this line's own actor/context: a plural actor the line
+  // names ("corporations have…"), else the subject, else the
+  // line's content words that are not already the hero.
+  const actor = caption.match(/\b([a-z]{4,}s)\s+(?:have|has|had|do|does|did|are|were|will|would|can|could|say|says|said|use|uses|make|makes|want|wants|need|needs)\b/i)?.[1];
+  if (actor && !HERO_FILLER.has(actor.toLowerCase())
+    && !heroSet.has(actor.toLowerCase().replace(/s$/, ''))) return actor.toUpperCase();
+  const rest = heroWordsOf(caption).filter(w => w.length > 2 && !HERO_FILLER.has(w)
+    && !heroSet.has(w.replace(/s$/, ''))
+    && !HERO_ADJECTIVE_ONLY.has(w) && !EYEBROW_VERBISH.test(w)
+    && !/(?:ing|ed|ly)$/.test(w)
+    && !/^(?:imagine|picture|look|see|watch|listen|bend|bends|open|opens|woke|wakes|carries|carry|breathe|breathes|counts|count|rises|rising|stays|stay|turning|turns|fond)$/.test(w));
+  if (rest.length >= 2) return rest.slice(0, 2).join(' ').toUpperCase();
+  if (rest.length === 1) return rest[0].toUpperCase();
+  const subjectWords = heroWordsOf(subjectLabel ?? '')
+    .filter(w => !heroSet.has(w.replace(/s$/, '')) && !HERO_FILLER.has(w));
+  if (subjectWords.length) return subjectWords.join(' ').toUpperCase();
+  return '';
+}
+/** Calm, beautiful background (owner verdict 2026-12-24: the
+ * background was harsh, ugly, no beauty). Saturation is pulled
+ * DOWN, never boosted; the gradient's two stops are drawn close
+ * so the frame glows gently instead of banding between two loud
+ * colours; light worlds rest toward warm paper, dark worlds
+ * toward soft ink. Variety stays — it comes from hue family and
+ * layout, not from saturation. */
+export function calmBackground(a: string, b: string): [string, string] {
+  const desat = (hex: string) => {
+    const [r, g, bl] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+    const grey = Math.round(0.299 * r + 0.587 * g + 0.114 * bl);
+    const mix = (v: number) => Math.round(v + (grey - v) * 0.1).toString(16).padStart(2, '0');
+    return `#${mix(r)}${mix(g)}${mix(bl)}`;
+  };
+  let ca = desat(a), cb = desat(b);
+  // Resting must not wash every scene to the same sage-grey
+  // (probe 2026-12-24: 12 scenes all #c8d4c8-ish — calm had
+  // become identical, the same frame again). A light rest only;
+  // hue family variety below carries the beauty.
+  const rest = luminance(ca) > 0.2 ? '#F7F1E4' : '#171B21';
+  ca = mixHex(ca, rest, 0.07);
+  cb = mixHex(mixHex(cb, rest, 0.07), ca, 0.25); // gentle stop-to-stop fall
+  return [ca, cb];
 }
 
 /** SRT word timing (owner 2026-12-24: every layer coming at the
@@ -346,6 +523,7 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
   let enhanced = 0;
   let previousPalette: Palette | null = null;
   let previousGrammar: StageGrammar | null = null;
+  const recentGrammars: StageGrammar[] = [];
   let previousKind: string | null = null;
   let previousBgA: string | null = null;
   let previousCamera = '';
@@ -374,13 +552,16 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
     // scene still lands on the previous scene's colour, rotate
     // further — consecutive scenes must differ in colour itself.
     let hueShift = (((i * 37 + seed) % 7) - 3) * 8;
+    // Calm colour (owner verdict: harsh/ugly background): hue
+    // drifts gently within the family and saturation is pulled
+    // down, never boosted; accent barely kisses the world.
     let bgPair: [string, string] = [
-      mixHex(rotateHue(rawBg[0], hueShift, 1.7), world.accent, 0.1 + tint * 0.22),
-      mixHex(rotateHue(rawBg[1], hueShift, 1.7), world.soft, 0.08 + (1 - tint) * 0.18),
+      mixHex(rotateHue(rawBg[0], hueShift, 0.82), world.accent, 0.03 + tint * 0.05),
+      mixHex(rotateHue(rawBg[1], hueShift, 0.82), world.soft, 0.03 + (1 - tint) * 0.05),
     ];
     if (previousBgA && colorDistance(bgPair[0], previousBgA) < 30) {
-      hueShift += 28;
-      bgPair = [rotateHue(bgPair[0], 28), rotateHue(bgPair[1], 28)];
+      hueShift += 18;
+      bgPair = [rotateHue(bgPair[0], 18, 0.85), rotateHue(bgPair[1], 18, 0.85)];
     }
     const angle = 120 + ((i * 53 + seed) % 90);
     const palette: Palette = { base: bgPair[0], gradient: `linear-gradient(${angle}deg, ${bgPair[0]} 0%, ${bgPair[1]} 100%)`, accent: world.accent, soft: world.soft };
@@ -506,14 +687,12 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
       // established concrete subject a reaction is reacting to.
       if (hits[0] && !inheritEstablished && !GENERIC_KINDS.includes(hits[0].kind))
         establishedSubject = hits[0];
-      // One hero visual: a specific craft primary never stacks a
-      // context secondary (forest/rain/mountain/market beside
-      // marquetry/pewter/sponge art is setting, not a second
-      // subject — blind marquetry/pewter/sponge/harpsichord/vanilla).
-      const contextKinds = ['food','home','winter','animal','mountain','people','city','village','forest','sea','rain','farm','cafe','technology','boat','chart','time','singer','school','sport','music','market','transport','warning','moon','factory'];
-      const contextSecondary = !!hits[1] && !!captionHit && hits[1].kind !== captionHit.kind
-        && contextKinds.includes(hits[1].kind) && !contextKinds.includes(captionHit.kind);
-      const secondaryHit = contextSecondary ? null : inheritEstablished
+      // Context the line names beside the primary (forest around
+      // the workshop, rain over the harbour) is the composed
+      // setting Alisha asked for, not a second subject to
+      // suppress; hasRelation/relationIsReal below still require
+      // the line to truly put them together.
+      let secondaryHit = inheritEstablished
         // Context named in the reaction line (cook/window/snow)
         // is not drawn beside the inherited craft art either.
         ? (hits.find(h => h.kind !== establishedSubject!.kind && !GENERIC_KINDS.includes(h.kind)
@@ -543,15 +722,22 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
       // 1-3 needed words, never the whole caption).
       if (modelLine?.hero) typo.hero = modelLine.hero;
       if (modelLine?.eyebrow) typo.eyebrow = modelLine.eyebrow;
+      // Final meaningful-type gate (owner verdict: random lifted
+      // words, unnecessary, not matching): whatever brain or
+      // model proposed, the hero must be a needed word grounded
+      // in this line and the eyebrow must name this line's own
+      // context — never "There's" / WHERE IT STARTS.
+      typo.hero = meaningfulHero(scene.caption, typo.hero, captionHit?.label ?? modelLine?.subject ?? null);
+      typo.eyebrow = meaningfulEyebrow(scene.caption, typo.eyebrow, typo.hero, captionHit?.label ?? modelLine?.subject ?? null);
       // Emotion tints, it does not repaint: 45% dark tint washed
       // every world to grey. A light touch keeps world colour.
-      let bgA = modelLine?.bg ?? mixHex(bgPair[0], emo.tint, 0.18), bgB = modelLine?.bg ? mixHex(modelLine.bg, emo.tint, 0.35) : mixHex(bgPair[1], emo.tint, 0.12);
+      let bgA = modelLine?.bg ?? mixHex(bgPair[0], emo.tint, 0.07), bgB = modelLine?.bg ? mixHex(modelLine.bg, emo.tint, 0.14) : mixHex(bgPair[1], emo.tint, 0.05);
       // Final colour, after emotion tint, must still differ from
       // the previous scene — near-black world variants barely
       // move under hue rotation alone, so pull toward the accent.
       if (previousBgA && colorDistance(bgA, previousBgA) < 30) {
-        bgA = mixHex(rotateHue(bgA, 36, 2), world.accent, 0.38);
-        bgB = mixHex(rotateHue(bgB, 36, 2), world.soft, 0.3);
+        bgA = mixHex(rotateHue(bgA, 20, 0.85), world.accent, 0.12);
+        bgB = mixHex(rotateHue(bgB, 20, 0.85), world.soft, 0.1);
       }
       // Final-scene mood: a calm/joyful/wonder close must not render
       // dark or fearful — warm the world toward amber dawn. By the
@@ -561,14 +747,24 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
       const warmClose = i === scenes.length - 1 && i > 0
         && (emotion === 'calm' || emotion === 'joy' || emotion === 'wonder');
       if (warmClose) { bgA = mixHex(bgA, '#A66A33', 0.48); bgB = mixHex(bgB, '#FFD9A0', 0.66); }
+      // Rest the final pair: desaturated, gentle gradient fall,
+      // warm paper / soft ink — beautiful, never harsh on the eye.
+      [bgA, bgB] = calmBackground(bgA, bgB);
+      // Calm must not mean samey grey: if resting converged this
+      // scene onto the previous colour, drift hue gently apart.
+      if (previousBgA && colorDistance(bgA, previousBgA) < 26) {
+        bgA = rotateHue(bgA, 24, 0.92);
+        bgB = rotateHue(bgB, 24, 0.92);
+      }
       previousBgA = bgA;
       next.backgroundGradient = `linear-gradient(${angle}deg, ${bgA} 0%, ${bgB} 100%)`;
       next.backgroundColor = bgA;
       const mode = brain.lines[i].concept && !captionHit && i > 0 ? 'side' as const
         : typoModeFor(scene.caption, typo.hero, light, i); // concept art right, type left — never stacked
       const grammar = grammarFor(mode, i, i === scenes.length - 1, previousGrammar,
-        !!captionHit && captionHit.kind === previousKind);
+        !!captionHit && captionHit.kind === previousKind, recentGrammars);
       previousGrammar = grammar;
+      recentGrammars.push(grammar);
       previousKind = captionHit?.kind ?? previousKind;
       const zones = layoutFor(aspect, brain.lines[i].concept && !captionHit ? false : i % 2 === 1, mode, grammar);
       // Model typography grammar IS the scene: type takes the
@@ -581,14 +777,54 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
         zones.text = { x: 14, y: 40, width: 72, height: 26 };
       }
       // Eyebrow never clipped: widen its zone to fit the words.
-      zones.kicker.width = Math.min(82, Math.max(zones.kicker.width, typo.eyebrow.length * 1.45 + 4));
+      zones.kicker.width = eyebrowZoneWidth(typo.eyebrow, zones.kicker.width, aspect);
       zones.kicker.x = Math.max(9, Math.min(zones.kicker.x, 91 - zones.kicker.width));
       // Motion engines, called by PulseCut per scene meaning
       // (owner 2026-12-24: all motion together, each engine only
       // for its job, as needed — never forced, never panel-only).
-      const hasRelation = !!(secondaryHit && captionHit && 'cueIndex' in captionHit && RELATION_SECONDARY.has(secondaryHit.kind)
+      let hasRelation = !!(secondaryHit && captionHit && 'cueIndex' in captionHit && RELATION_SECONDARY.has(secondaryHit.kind)
         && relationIsReal(scene.caption, captionHit, secondaryHit)
         && !(light === 'dark' && SUN_KINDS.has(secondaryHit.kind)));
+      // Third composed element (owner 2026-12-24: not one object
+      // per scene): a third distinct thing the line names, truly
+      // joined to the primary, in a scene long enough for it to
+      // land on its spoken word and be read. Capped at three
+      // elements total — composition, not clutter.
+      let tertiaryHit = hasRelation && scene.duration >= 2.2
+        ? hits.find(h => h.kind !== captionHit!.kind && h.kind !== secondaryHit!.kind
+            && RELATION_SECONDARY.has(h.kind)
+            && relationIsReal(scene.caption, captionHit!, h)
+            && !(light === 'dark' && SUN_KINDS.has(h.kind))) ?? null
+        : null;
+      // Concept composition (owner verdict 2026-12-24: why only
+      // ONE object/illustration in a complete scene?): a short
+      // abstract claim line names no second concrete thing, so
+      // relation/tertiary above never fire and the scene is one
+      // lone object or bare type. When the line itself names a
+      // clean/green concept, its canonical companions compose
+      // the scene — clean energy is solar with climate and
+      // forest, clean transportation is bus and bicycle. Only
+      // for the named concept, never decoration on other lines;
+      // abstract/metaphor lines stay honest typography.
+      if (captionHit && 'cueIndex' in captionHit && (!hasRelation || !tertiaryHit)) {
+        const companions: [RegExp, string, string, string, string][] = [
+          [/\b(?:clean|green|renewable|sustainable)\s+(?:energy|power|fuel)\b/i, 'climate', 'Climate', 'forest', 'Forest'],
+          [/\b(?:clean|green|sustainable)\s+technology\b/i, 'solar', 'Energy', 'climate', 'Climate'],
+          [/\b(?:clean|green|sustainable)\s+(?:transportation|transport|transit|mobility)\b/i, 'bus', 'Bus', 'bicycle', 'Bicycle'],
+          [/\b(?:clean|green|sustainable)\s+future\b/i, 'forest', 'Forest', 'solar', 'Energy'],
+        ];
+        const hit = companions.find(([re]) => re.test(scene.caption));
+        if (hit && light !== 'dark') {
+          const mk = (kind: string, label: string) => ({ kind: kind as never, label,
+            cue: captionHit.cue, cueIndex: captionHit.cueIndex });
+          if (!hasRelation && hit[1] !== captionHit.kind) {
+            secondaryHit = mk(hit[1], hit[2]); hasRelation = true;
+          }
+          if (!tertiaryHit && scene.duration >= 2.2 && hit[3] !== captionHit.kind
+            && secondaryHit && hit[3] !== secondaryHit.kind)
+            tertiaryHit = mk(hit[3], hit[4]);
+        }
+      }
       const lyricKey = scene.caption.trim().toLowerCase().replace(/\s+/g, ' ');
       // Motion casting reads the MODEL's emotion/intent when the
       // model directed this line: entrance/exit pace, graph curve
@@ -794,7 +1030,7 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
       // until it clears 4.5:1 against the world top stop) — the
       // type itself carries the contrast, no shadow blob needed.
       // Mid/dark world: white hero as before.
-      const paleWorld = luminance(bgA) > 0.34;
+      const paleWorld = luminance(bgA) > 0.2;
       const ink = paleWorld
         ? (() => {
             let c = mixHex(emo.accent, '#0B0F0A', 0.62);
@@ -846,7 +1082,7 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
             c = mixHex(c, target, 0.3);
           return c;
         })(), fontFamily: world.font,
-        fontSize: fitEyebrowFont(typo.eyebrow, zones.kicker.width, aspect),
+        fontSize: eyebrowFontFor(typo.eyebrow, zones.kicker.width, aspect),
         opacity: 1, animation: 'fade', easing: 'ease-out', typeMotion: motion.eyebrowType,
         depthMotion: { factor: 1 },
         // Reveal budget (motionDirector.heroRevealPlan): eyebrow
@@ -869,7 +1105,7 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
           // so long words never clip at the frame edge.
           (zones.text.width / 100) * (aspect === '16:9' ? 1040 : aspect === '9:16' ? 680 : 760)
             / Math.max(1, Math.max(...typo.hero.split(/\s+/).map(w => w.length)) * 0.58),
-        ) * emo.typeScale * ((grammar === 'poster' || grammar === 'band') && typo.hero.length > 8 ? 0.86 : 1)),
+        ) * emo.typeScale * ((grammar === 'poster' || grammar === 'band') && typo.hero.length > 8 ? 0.86 : grammar === 'poster' ? 0.93 : 1)), // poster hero a step down so its baseline clears the art top
         opacity: 1, animation: 'fade', easing: 'ease-out', typeMotion: motion.headlineType,
         depthMotion: { factor: 1 },
         // Element fade is quick so TypeMotion is the one reveal;
@@ -910,7 +1146,7 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
       // dark worlds barely any.
       const bedBaseRef = aspect === '16:9' ? 1040 : aspect === '9:16' ? 680 : 760;
       const heroWordW = (headline.fontSize ?? 96) * 0.62 * Math.max(...typo.hero.split(/\s+/).map(w => w.length)) / bedBaseRef * 100;
-      const eyebrowW = (eyebrow.fontSize ?? 22) * 0.98 * typo.eyebrow.length / bedBaseRef * 100;
+      const eyebrowW = (eyebrow.fontSize ?? 22) * 0.9 * typo.eyebrow.length / bedBaseRef * 100; // measured tracked caps ~0.88em
       // Bed hugs the words (visible4 baseline: the wide bed read
       // as a big soft oval shadow stamped on pale worlds, most of
       // it empty dark area right of/below the hero). Tight extent
@@ -928,8 +1164,14 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
         // faint light lift (separates type from busy art without
         // a visible dark oval/shadow blob). Mid world: firmer
         // dark bed under the white hero. Dark world: barely any.
-        opacity: (paleWorld ? 0.16 : luminance(bgA) > 0.14 ? 0.34 : 0.12) * (aspect === '9:16' ? 0.92 : 1),
-        color: paleWorld ? mixHex(bgA, '#FFFFFF', 0.55) : mixHex(bgA, '#07070D', 0.66),
+        // Owner verdict 2026-12-24: an illogical background sat
+        // behind the typography, not matching the scene, an
+        // overlay on top. The bed is now the SCENE'S OWN colour
+        // (bgA itself on pale worlds, bgA deepened on dark) — it
+        // quiets busy art behind the words by returning to the
+        // scene background, never a foreign grey/white blob.
+        opacity: (paleWorld ? 0.42 : luminance(bgA) > 0.14 ? 0.3 : 0.22) * (aspect === '9:16' ? 0.92 : 1),
+        color: paleWorld ? bgA : mixHex(bgA, '#07070D', 0.45),
       };
       // Warm close grades the art itself amber, whatever the
       // subject art is (sea/boat stayed cold blue under a warmed
@@ -944,7 +1186,7 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
       next.elements = [
         { id: `${scene.id}-director-pattern`, type: 'pattern-visual', label: 'Director background v11',
           x: 0, y: 0, width: 100, height: 100, color: world.soft, bgColor: modelLine?.bg ?? bgA,
-          patternKind: light === 'surface' ? world.pattern : 'wave-mesh', visualSeed: seed + i * 7, fontSize: 16, opacity: light === 'surface' ? world.patternOpacity : Math.min(world.patternOpacity, 0.05),
+          patternKind: light === 'surface' ? world.pattern : 'wave-mesh', visualSeed: seed + i * 7, fontSize: 16, opacity: light === 'surface' ? world.patternOpacity * 0.5 : Math.min(world.patternOpacity, 0.05),
           animation: 'fade', delay: 0, animDuration: 0.5, zIndex: -11, depthMotion: { factor: 0.25 },
           // The world holds to the cut; the transition carries it.
           exitAnimation: 'none' } as CanvasElement,
@@ -1032,9 +1274,11 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
         ...(!song && !cmp && reactionLine && captionHit && captionHit.kind !== 'people' ? [{
           ...subjectArtElement('people', 'People reacting', `${scene.id}-director-people`,
             world.accent, world.soft,
-            aspect === '9:16' ? { x: 48, y: 54, width: 50, height: 28 }
-              : zones.text.x > 40 ? { x: 2, y: 42, width: 38, height: 40 }
-              : { x: 60, y: 42, width: 38, height: 40 },
+            // Foreground people zone (visible5): lower-left ground
+            // of their own, subject shifted up/right (payoff stage),
+            // feet above the caption reserve, clear of the type.
+            aspect === '9:16' ? { x: 3, y: 65, width: 46, height: 16.5 }
+              : { x: 2.5, y: 51, width: 28, height: 30 },
             null, { variant: seed + i, light }),
           zIndex: 15, animation: 'pop', easing: 'ease-out',
           delay: wordTime(scene.caption, 'cheered', scene.duration),
@@ -1053,6 +1297,18 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
               exitAnimation: motion.relation.exitAnimation, exitDuration: motion.relation.exitDuration,
               animDuration: fitEntranceDuration(motion.relation.entranceDuration, wordTime(scene.caption, secondaryHit.cue, scene.duration), scene.duration, motion.relation.exitDuration),
               delay: wordTime(scene.caption, secondaryHit.cue, scene.duration) }]
+          : []),
+        ...(!song && !cmp && !modelGrammarScene && tertiaryHit && !motion.graphic
+          ? [{ ...subjectArtElement(tertiaryHit.kind, tertiaryHit.label, `${scene.id}-director-relation-2`,
+              world.accent, world.soft,
+              tertiaryZone(aspect, zones.text),
+              null, { treatment: world.treatment, variant: occurrence + seed + 3, light }),
+              zIndex: 14, opacity: 0.92, animation: motion.relation.animation, easing: motion.relation.easing,
+              loopAnimation: motion.relation.loopAnimation, loopSpeed: motion.relation.loopSpeed,
+              depthMotion: motion.relation.depthMotion,
+              exitAnimation: motion.relation.exitAnimation, exitDuration: motion.relation.exitDuration,
+              animDuration: fitEntranceDuration(motion.relation.entranceDuration, wordTime(scene.caption, tertiaryHit.cue, scene.duration), scene.duration, motion.relation.exitDuration),
+              delay: wordTime(scene.caption, tertiaryHit.cue, scene.duration) }]
           : []),
       ];
       changed = true;
@@ -1150,7 +1406,7 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
       el.width = Math.min(el.width, 82);
       el.x = Math.max(9, Math.min(el.x, 91 - el.width));
     }
-    if (eye) eye.fontSize = fitEyebrowFont(eye.text ?? '', eye.width, aspect);
+    if (eye) eye.fontSize = eyebrowFontFor(eye.text ?? '', eye.width, aspect);
     if (head && (head.text ?? '').split(/\s+/).length > 3)
       head.text = (head.text ?? '').split(/\s+/).slice(0, 3).join(' ');
     // Model-directed transitions are exempt: validation already

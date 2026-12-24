@@ -2,7 +2,6 @@ import type {AudioSegmentMix} from './audioEngineIntelligence';
 import type {Scene,VideoProject} from '../types/studio';
 import {sceneDurationSec} from './subtitles';
 import {sampleNarrationPeak} from './narrationEnvelope';
-import {measureLoudness,decideNormalization} from './audioLoudness';
 const clamp=(v:number,min:number,max:number)=>Math.max(min,Math.min(max,v));
 const range=(v:unknown,min:number,max:number)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max;
 export function validPulseAudioMix(v:unknown):v is AudioSegmentMix {
@@ -23,11 +22,18 @@ export function pulseNarrationActivity(p:VideoProject,t:number,m:AudioSegmentMix
  for(let d=.05;d<=hold+release+.0001;d+=.05)activity=Math.max(activity,peak(t-d)*clamp(1-Math.max(0,d-hold)/release,0,1));return activity;
 }
 export function attachPulseAudioMix(scenes:readonly Scene[],segments:readonly AudioSegmentMix[]):Scene[]{if(scenes.length!==segments.length||segments.some(m=>!validPulseAudioMix(m)))throw new Error('Invalid generated audio plan');return scenes.map((s,i)=>({...s,pulseAudioMix:structuredClone(segments[i])}));}
-const peakStats=new WeakMap<object,ReturnType<typeof measureLoudness>>();
-/** Peak-envelope source trim estimation only, NOT certified LUFS or true peak. */
-export function pulseVoiceTrim(p:VideoProject,m:AudioSegmentMix):number{
- const v=p.voiceover;if(!v?.waveform?.length||!Number.isFinite(v.durationSec)||v.durationSec<=0)return 1;let stats=peakStats.get(v);
- if(!stats){stats=measureLoudness(v.waveform,{bucketSec:v.durationSec/v.waveform.length});peakStats.set(v,stats);}
- if(stats.integratedLufs===null)return 1;
- return Math.min(1,decideNormalization(stats,{targetLufs:m.loudnessTargetLufs,truePeakCeilingDbtp:m.truePeakCeilingDbtp,allowLimiter:false,maxGainDb:0}).gainLinear);
+/**
+ * Voice trim: unity, always. The stored waveform is NORMALIZED
+ * display bars (voiceoverEngine: localPeak/peakRms in [0.05,1]),
+ * not absolute peaks — it carries no source level. The old trim
+ * fed those bars to measureLoudness as if absolute, read a normal
+ * narration as about -6.5 LUFS, and attenuated the voice by
+ * ~9.5 dB (master ~0.30 before compression): Alisha 2026-12-24,
+ * voiceover too faded, very little sound. Until a real absolute
+ * level is stored with the track, no trim decision is possible,
+ * so the voice plays at the user's volume with headroom only.
+ * BGM/SFX stay under it via ducking and their own levels.
+ */
+export function pulseVoiceTrim(_p:VideoProject,_m:AudioSegmentMix):number{
+ return 1;
 }

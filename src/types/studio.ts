@@ -57,6 +57,9 @@ export type ExitAnimation =
   | 'none'
   | 'fade-out'
   | 'slide-down-out'
+  | 'slide-up-out'
+  | 'slide-left-out'
+  | 'rotate-out'
   | 'zoom-out'
   | 'slide-right-out';
 
@@ -210,6 +213,13 @@ export interface CanvasElement {
   width: number;
   height: number;
   rotation?: number; // degrees (-180 to 180)
+  /** She edited/added this layer by hand: Build Scenes regeneration
+   * must carry it over instead of overwriting it (2026-12-24). */
+  manualEdit?: boolean;
+  /** Added/duplicated by hand: regeneration keeps it AND the generated original. */
+  manualAdded?: boolean;
+  /** type|label this layer had before her first edit (rename-safe matching). */
+  manualOrigin?: string;
   locked?: boolean;
   hidden?: boolean;
   text?: string;
@@ -299,6 +309,12 @@ export interface Scene {
   captionWindow?: { startSec: number; endSec: number };
   /** Optional indices of words manually toggled for accent emphasis in this scene's caption */
   captionHighlightedWords?: number[];
+  /** Scene fields she changed by hand (title/duration/background…):
+   * regeneration keeps her values for these fields. */
+  manualFields?: string[];
+  /** `type|label` keys of generated layers she deleted by hand:
+   * regeneration must not bring them back. */
+  manualDeleted?: string[];
   elements: CanvasElement[];
 }
 

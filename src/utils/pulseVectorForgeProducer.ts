@@ -105,6 +105,10 @@ export interface PulseVectorForgeProduction {
  * for example, "light bulb" wins over "light" and "wall clock" over "clock".
  * Subjects the planner cannot draw yet simply fail planning and yield null. */
 const SUBJECTS: readonly { subject: string; rx: RegExp }[] = [
+  // Round 12: dutch windmill before wind turbine — ডাচ বায়ুকল /
+  // डच पवन चक्की contain the turbine words (substring trap);
+  // bare windmill/বায়ুকল still draws the 105 turbine.
+  { subject: 'dutch windmill', rx: /\b(dutch windmill|traditional windmill|old windmill|stone windmill)\b|ডাচ বায়ুকল|পুরনো বায়ুকল|डच पवन चक्की/iu },
   { subject: 'fishing boat', rx: /\b(fishing boat|fishing boats)\b|মাছ ধরার নৌকা|मछली पकड़ने की नाव|machhli pakadne ki naav/iu },
   { subject: 'wind turbine', rx: /\b(wind turbine|wind turbines|windmill)\b|বায়ুকল|पवन चक्की|pawan chakki/iu },
   { subject: 'solar panel', rx: /\b(solar panel|solar panels|solar power)\b|সৌর প্যানেল|सौर पैनल|solar panel/iu },
@@ -240,6 +244,23 @@ const SUBJECTS: readonly { subject: string; rx: RegExp }[] = [
   { subject: 'moose', rx: /\b(moose)\b|মুস|मूस/iu },
   { subject: 'kiwi', rx: /\b(kiwi bird|kiwi)\b|কিউই পাখি|কিউই|कीवी/iu },
   { subject: 'eggplant', rx: /\b(eggplant|aubergine|brinjal)\b|বেগুন|बैंगन/iu },
+  // Round 11 brain subjects. Order matters: road roller before
+  // car (রাস্তা/सड़क), watermill before wind turbine is moot
+  // (জলকল/पनचक्की are their own words), reindeer before deer.
+  { subject: 'reindeer', rx: /\b(reindeer|caribou)\b|বল্গাহরিণ|बारहसिंगा/iu },
+  { subject: 'pangolin', rx: /\b(pangolin|pangolins)\b|প্যাঙ্গোলিন|पैंगोलिन/iu },
+  { subject: 'road roller', rx: /\b(road roller|steamroller|steam roller)\b|রোড রোলার|रोड रोलर/iu },
+  { subject: 'airship', rx: /\b(airship|blimp|zeppelin|dirigible)\b|এয়ারশিপ|हवाई पोत/iu },
+  { subject: 'saxophone', rx: /\b(saxophone|saxophones)\b|স্যাক্সোফোন|सैक्सोफोन/iu },
+  { subject: 'watermill', rx: /\b(watermill|water mill)\b|জলকল|পানিকল|पनचक्की/iu },
+  // Round 12 brain subjects. Order matters: cable car before car
+  // (গাড়ি/गाड़ी), snowplow before truck/car, anteater's
+  // পিঁপড়েখেকো is not the ant পিঁপড়ে.
+  { subject: 'anteater', rx: /\b(anteater|anteaters|ant eater|giant anteater)\b|পিঁপড়েখেকো|चींटीखोर/iu },
+  { subject: 'narwhal', rx: /\b(narwhal|narwhals)\b|নারহোয়াল|नारव्हाल/iu },
+  { subject: 'snowplow', rx: /\b(snowplow|snowplows|snow plow|snowplough|snow plough)\b|তুষার লাঙল|বরফ সরানো গাড়ি|बर्फ़ हल/iu },
+  { subject: 'cable car', rx: /\b(cable car|cable cars|gondola lift|aerial tramway)\b|কেবল কার|केबल कार/iu },
+  { subject: 'violin', rx: /\b(violin|violins|fiddle)\b|বেহালা|वायलिन/iu },
   { subject: 'flower', rx: /\b(flower|flowers|tulip|rose)\b|ফুল|फूल|phool/iu },
   { subject: 'sunflower', rx: /\b(sunflower|sunflowers)\b|সূর্যমুখী|सूरजमुखी/iu },
   { subject: 'apple', rx: /\b(apple|apples)\b|আপেল|सेब|seb/iu },
@@ -603,6 +624,10 @@ const COUNT_WORDS: [RegExp, number][] = [
   [/(?:\bfive\b|পাঁচটি|পাঁচটা|পাঁচ|पाँच|पांच|paanch)(?:\s+\S+){0,5}?\s*$/iu, 5],
   // Round 10: six counts too.
   [/(?:\bsix\b|ছয়টি|ছয়টা|ছয়|छह|chhah)(?:\s+\S+){0,5}?\s*$/iu, 6],
+  // Round 11: seven counts too.
+  [/(?:\bseven\b|সাতটি|সাতটা|সাত|सात|saat)(?:\s+\S+){0,5}?\s*$/iu, 7],
+  // Round 12: eight counts too.
+  [/(?:\beight\b|আটটি|আটটা|আট|आठ|aath)(?:\s+\S+){0,5}?\s*$/iu, 8],
 ];
 interface DetectedSubject { subject: string; index: number; count: number; accent?: string }
 /** Round 6: pose + accessory words in the caption reach the brain
@@ -634,6 +659,7 @@ function captionDirection(caption: string, subject: string, all: { subject: stri
   };
   const poses: [RegExp, string][] = [
     [/\bchest[- ]beating\b|বুক চাপড়|छाती पीट/iu, ' chest-beating'],
+    [/\b(probing|head down|foraging)\b|মাটি খুঁড়ছে|मिट्टी खोद/iu, ' probing'],
     [/\b(digging|digs)\b|খুঁড়ছে|খুঁড়তে|खोदता|खोद रही/iu, ' digging'],
     [/\b(climbing|climbs)\b|ডালে উঠছে|উঠছে|चढ़ता|चढ़ रही/iu, ' climbing'],
     [/\b(yawning|yawns)\b|হাই তুলছে|जम्हाई/iu, ' yawning'],
@@ -658,9 +684,25 @@ function captionDirection(caption: string, subject: string, all: { subject: stri
     [/\b(descending|floating down|drifting down)\b|নামছে|उतरता|उतर रही/iu, ' descending'],
     [/\b(red light|stop light)\b|লাল আলো|लाल बत्ती/iu, ' with red light'],
     [/\b(pushing dirt|blade down)\b|মাটি ঠেলছে|मिट्टी धकेल/iu, ' pushing dirt'],
+    // Round 11 poses.
+    [/\b(blade raised|raised blade|blade up)\b|ব্লেড তুলছে|ब्लेड उठा/iu, ' blade raised'],
+    [/\b(rotating|spinning|turning)\b|ঘুরছে|घूम रहा|घूम रही/iu, ' rotating'],
+    [/\b(pendulum swinging|swinging pendulum)\b|পেন্ডুলাম দুলছে/iu, ' pendulum swinging'],
+    // Round 12 poses (subject-guarded below).
+    [/\b(curled (into )?(a )?ball|rolled into a ball)\b|গুটিয়ে বল|গুটানো|गेंद बना/iu, ' curled into a ball'],
+    [/\b(flattening|flattening asphalt|rolling the road)\b|রাস্তা সমান করছে|সমান করছে|सड़क समतल|समतल कर रहा/iu, ' flattening'],
+    [/\b(drifting|floating past)\b|ভাসছে|तैर रहा/iu, ' drifting'],
+    [/\b(playing|being played)\b|বাজছে|বাজাচ্ছে|बज रहा|बजा रहा/iu, ' playing'],
+    [/\b(leaping|leaps)\b|লাফ দিচ্ছে|छलांग/iu, ' jumping'],
   ];
   const poseHit = poses.map(([rx, name]) => { const m = rx.exec(caption); return { name, at: m?.index ?? -1, len: m?.[0].length ?? 0 }; })
-    .find(hit => hit.at >= 0 && owns(hit.at, hit.len));
+    // Probing is kiwi/pangolin only; a meerkat digging soil is digging.
+    .find(hit => hit.at >= 0 && owns(hit.at, hit.len)
+      && (hit.name !== ' probing' || subject === 'kiwi' || subject === 'pangolin')
+      && (hit.name !== ' curled into a ball' || ['pangolin', 'hedgehog', 'armadillo'].includes(subject))
+      && (hit.name !== ' flattening' || subject === 'road roller')
+      && (hit.name !== ' drifting' || subject === 'airship')
+      && (hit.name !== ' playing' || ['saxophone', 'violin', 'guitar', 'gramophone'].includes(subject)));
   const pose = poseHit?.name ?? '';
   const accessories: [RegExp, string][] = [
     [/\bsunglasses\b|রোদচশমা/iu, 'sunglasses'],
@@ -669,7 +711,7 @@ function captionDirection(caption: string, subject: string, all: { subject: stri
     [/\b(bandana|bandanas)\b|ব্যান্ডানা/iu, 'bandana'],
     [/\b(collar|collars)\b|কলার/iu, 'collar'],
     [/\b(necklace|necklaces)\b|গলার হার|हार/iu, 'necklace'],
-    [/\b(bow|bows)\b|ফিতার বো|धनुष/iu, 'bow'],
+    [/\b(bow|bows)\b|ফিতার বো|(?<![\u0980-\u09ff])বো(?![\u0980-\u09ff])|धनुष|रिबन/iu, 'bow'],
   ];
   // Round 9: two accessories on one subject, each with its own
   // colour ("লাল স্কার্ফ আর চশমা পরা গরিলা").
@@ -682,12 +724,12 @@ function captionDirection(caption: string, subject: string, all: { subject: stri
       new RegExp(`(^|\\s)${word}(\\s+\\S+){0,2}\\s*$`, 'iu').test(before.trimEnd() + ' ') ||
       before.toLowerCase().trimEnd().endsWith(word));
     worn.push(`${colorWord ? COLOR_WORDS[colorWord] + ' ' : ''}${name}`);
-    if (worn.length === 2) break;
+    if (worn.length === 4) break; // round 12: four accessories
   }
   return worn.length ? `${pose} with a ${worn.join(' and ')}` : pose;
 }
 const ROAD_WORDS = /^(road|roads|রাস্তা|रास्ता|सड़क)/iu;
-const CONCRETE_VEHICLES = new Set(['bus', 'truck', 'fire truck', 'tractor', 'helicopter', 'scooter', 'ambulance', 'train', 'rickshaw', 'bicycle', 'bullock cart', 'police car', 'ice cream van', 'cement mixer', 'excavator', 'hot dog cart', 'garbage truck', 'crane truck', 'forklift', 'bulldozer']);
+const CONCRETE_VEHICLES = new Set(['bus', 'truck', 'fire truck', 'tractor', 'helicopter', 'scooter', 'ambulance', 'train', 'rickshaw', 'bicycle', 'bullock cart', 'police car', 'ice cream van', 'cement mixer', 'excavator', 'hot dog cart', 'garbage truck', 'crane truck', 'forklift', 'bulldozer', 'road roller', 'snowplow', 'cable car']);
 function detectSceneSubjects(caption: string): DetectedSubject[] {
   const found: (DetectedSubject & { span: [number, number]; roadOnly?: boolean })[] = [];
   for (const entry of SUBJECTS) {
@@ -706,13 +748,26 @@ function detectSceneSubjects(caption: string): DetectedSubject[] {
       if (entry.subject === 'sun' && /sunrise|sunset/i.test(match[0])) continue;
       let count = 1;
       for (const [countRx, n] of COUNT_WORDS) {
-        const cm = countRx.exec(before);
-        if (!cm) continue;
-        const countAt = index - before.length + cm.index;
-        // Round 10: a count word owned by an earlier subject
-        // ("দুটি গরিলা আর তিনটি কোয়ালা" — দুটি also reaches the
-        // koala) must not block this subject's own count word.
-        if (found.some(f => f.span[0] > countAt && f.span[0] < index)) continue;
+        // Round 11: the LAST count word before the subject owns it
+        // ("two gorillas, three koalas and two scooters" — the
+        // first "two" also reaches the scooters through the gap,
+        // and rejecting it must not lose the second "two").
+        // Retry on shorter suffixes until the count word found
+        // has no earlier subject between it and this one.
+        let owned = false;
+        for (let drop = 0; drop < before.length; drop++) {
+          const suffix = before.slice(drop);
+          const cm = countRx.exec(suffix);
+          if (!cm) break;
+          const countAt = index - suffix.length + cm.index;
+          if (found.some(f => f.span[0] > countAt && f.span[0] < index)) {
+            drop = countAt - (index - before.length);
+            continue;
+          }
+          owned = true;
+          break;
+        }
+        if (!owned) continue;
         count = n;
         break;
       }
@@ -854,7 +909,7 @@ export function directPulseVectorScene(request: PulseVectorForgeRequest): PulseV
   let expanded: DetectedSubject[] = [];
   for (const entry of ranked) {
     if (settingImplied.has(entry.subject) && concreteCount >= 5) continue;
-    for (let i = 0; i < entry.count && expanded.length < 6; i++) expanded.push(entry);
+    for (let i = 0; i < entry.count && expanded.length < 8; i++) expanded.push(entry); // round 12: stage holds eight
   }
   expanded.sort((a, b) => a.index - b.index);
   const variant = detectVariant(caption);

@@ -128,6 +128,9 @@ const EXIT_OPTIONS: Array<{ id: ExitAnimation; label: string }> = [
   { id: 'none', label: 'None' },
   { id: 'fade-out', label: 'Fade Out' },
   { id: 'slide-down-out', label: 'Slide Down Out' },
+  { id: 'slide-up-out', label: 'Slide Up Out' },
+  { id: 'slide-left-out', label: 'Slide Left Out' },
+  { id: 'rotate-out', label: 'Rotate Out' },
   { id: 'zoom-out', label: 'Zoom Out' },
   { id: 'slide-right-out', label: 'Slide Right Out' },
 ];

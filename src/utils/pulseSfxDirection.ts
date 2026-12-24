@@ -2811,7 +2811,9 @@ export function movementSfx(animation: string | undefined): string | undefined {
  */
 export function exitSfx(exitAnimation: string | undefined): string | undefined {
   switch (exitAnimation) {
-    case 'slide-down-out': case 'slide-right-out': return 'pro-soft-slide';
+    case 'slide-down-out': case 'slide-right-out':
+    case 'slide-up-out': case 'slide-left-out': return 'pro-soft-slide';
+    case 'rotate-out': return 'pro-spin-air';
     case 'zoom-out': return 'pro-fast-air';
     case 'fade-out': return 'pro-soft-reveal';
     default: return undefined; // none: layer does not leave, nothing sounds

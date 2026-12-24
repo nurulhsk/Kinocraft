@@ -398,9 +398,17 @@ function fittedEntranceDuration(
   desired: number,
 ): number {
   const exit = element.exitAnimation ?? 'none';
-  if (exit === 'none' || !(sceneDuration > 0.8)) return desired;
-  const exitDur = Math.max(0.2, Math.min(element.exitDuration ?? 0.45,
-    Math.max(0.2, sceneDuration * 0.4)));
+  if (!(sceneDuration > 0)) return desired;
+  // No-exit layers were exempt from fitting, so a layer cued at
+  // 1.8s in a 2.2s scene with a 0.55s entrance was still at
+  // 92% opacity, 0.6px short of its place, when the cut took
+  // it — it never fully arrived in its own scene. The scene
+  // end is a wall whether or not an exit leans on it: fit to
+  // the end (minus a short readable hold) in both cases.
+  const exitDur = exit !== 'none' && sceneDuration > 0.8
+    ? Math.max(0.2, Math.min(element.exitDuration ?? 0.45,
+      Math.max(0.2, sceneDuration * 0.4)))
+    : 0;
   const holdReserve = Math.min(0.25, Math.max(0.08, sceneDuration * 0.08));
   const available = sceneDuration - delay - exitDur - holdReserve;
   return Math.max(0.18, Math.min(desired, available));
@@ -536,21 +544,24 @@ export function computeElementAnimationState(
         opacity = baseOpacity * alphaCurve;
         if (hasOvershootOrBounce) scale = remap(eased, 0.94, 1);
         break;
+      // Entrance travel 18-24px (owner 2026-12-24 evening: the
+      // 8-10px overcorrection read as no entrance at all).
+      // Clearly seen arrival, still calm — not a showcase slide.
       case 'slide-up':
         opacity = baseOpacity * alphaCurve;
-        translateY = remap(eased, 8, 0);
+        translateY = remap(eased, 18, 0);
         break;
       case 'slide-down':
         opacity = baseOpacity * alphaCurve;
-        translateY = remap(eased, -8, 0);
+        translateY = remap(eased, -18, 0);
         break;
       case 'slide-left':
         opacity = baseOpacity * alphaCurve;
-        translateX = remap(eased, 10, 0);
+        translateX = remap(eased, 24, 0);
         break;
       case 'slide-right':
         opacity = baseOpacity * alphaCurve;
-        translateX = remap(eased, -10, 0);
+        translateX = remap(eased, -24, 0);
         break;
       case 'pop':
         opacity = baseOpacity * alphaCurve;
@@ -567,7 +578,7 @@ export function computeElementAnimationState(
         break;
       case 'bounce-in':
         opacity = baseOpacity * alphaCurve;
-        translateY = remap(eased, -10, 0);
+        translateY = remap(eased, -22, 0);
         scale = remap(eased, 0.96, 1);
         break;
       case 'blur-in':
@@ -675,7 +686,7 @@ export function computeElementAnimationState(
       // fade carries the leave, the move only hints direction.
       case 'slide-down-out':
         opacity *= 1 - exitFade;
-        translateY += remap(exitEase, 0, 10);
+        translateY += remap(exitEase, 0, 18);
         break;
       case 'zoom-out':
         opacity *= 1 - exitFade;
@@ -683,7 +694,25 @@ export function computeElementAnimationState(
         break;
       case 'slide-right-out':
         opacity *= 1 - exitFade;
-        translateX += remap(exitEase, 0, 12);
+        translateX += remap(exitEase, 0, 24);
+        break;
+      // Exit family completed (owner 2026-12-24: entrance/exit
+      // not good, same animation on every object). Entrances
+      // had ten kinds, exits four — a rising thing could not
+      // leave upward, a turning thing could not turn out, so
+      // every leave collapsed to fade/down/right. Same calm
+      // travel as the entrance family; fade carries the leave.
+      case 'slide-up-out':
+        opacity *= 1 - exitFade;
+        translateY += remap(exitEase, 0, -18);
+        break;
+      case 'slide-left-out':
+        opacity *= 1 - exitFade;
+        translateX += remap(exitEase, 0, -24);
+        break;
+      case 'rotate-out':
+        opacity *= 1 - exitFade;
+        rotationDelta += remap(exitEase, 0, 4);
         break;
     }
   }

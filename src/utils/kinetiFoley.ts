@@ -665,9 +665,20 @@ export function autoScoreSceneFoley(scene:Scene,replaceExisting=false,coordinati
  * SFX heard). Loops repeat, so they stay tucked under. A cue the
  * user set to volume 0 is silent, not floored back up.
  */
-export function foleyPlaybackGain(volume: number, masterVolume: number, phase: 'enter' | 'exit' | 'loop' = 'enter'): number {
+// Rendered loudness differs by preset: measured RMS at gain 1 —
+// pro-soft-slide .080 and pro-spin-air .090 against pro-fast-air
+// .150 / pro-swipe-double .148. Slide is now the main matched
+// transition, so the commonest gesture was the quietest (Alisha
+// 2026-12-24: no SFX at transitions). Compensate the quiet
+// movement presets toward the family loudness; cap still holds.
+const PRESET_LOUDNESS: Record<string, number> = {
+  'pro-soft-slide': 1.45,
+  'pro-spin-air': 1.3,
+  'pro-light-riser': 1.05,
+};
+export function foleyPlaybackGain(volume: number, masterVolume: number, phase: 'enter' | 'exit' | 'loop' = 'enter', preset?: string): number {
   if (!Number.isFinite(volume) || !Number.isFinite(masterVolume) || volume <= 0 || masterVolume <= 0) return 0;
-  return Math.min(0.95, volume * masterVolume * (phase === 'loop' ? 0.45 : 1));
+  return Math.min(0.95, volume * masterVolume * (phase === 'loop' ? 0.45 : 1) * (preset ? PRESET_LOUDNESS[preset] ?? 1 : 1));
 }
 
 export class KinetiFoleyAudioEngine {
@@ -747,7 +758,7 @@ export class KinetiFoleyAudioEngine {
     if (!ctx) return;
 
     const profile = computeLayerPhysicsAudioProfile(element, phase);
-    const vol = foleyPlaybackGain(sfx.volume, masterVolume, phase);
+    const vol = foleyPlaybackGain(sfx.volume, masterVolume, phase, sfx.preset);
     if (vol <= 0) return;
     const dest = this.createOutputNode(ctx, profile.pan, vol);
     const now = scheduledTime ?? ctx.currentTime + 0.008;

@@ -784,7 +784,7 @@ const SUBJECTS: [SubjectKind, string, RegExp][] = [
   ['forest', 'Forest', /\b(?:forests?|trees?|jungle|leaf|leaves|deforestation|woodland)\b|বন|গাছ|জঙ্গল|जंगल|पेड़/i],
   ['factory', 'Factory', /\b(?:factory|factories|industrial|industry|manufactur\w*|chimney smoke|chimneys?)\b|কারখানা|ধোঁয়া|कारखाना|धुआँ/i],
   ['solar', 'Energy', /\b(?:solar|energy|electricity|power|fuel|battery|wind turbine)\b|বিদ্যুৎ|শক্তি|ऊर्जा|बिजली/i],
-  ['climate', 'Climate', /\b(?:climate|carbon|emission\w*|pollution|warming|greenhouse|environment)\b|জলবায়ু|দূষণ|जलवायु|प्रदूषण/i],
+  ['climate', 'Climate', /\b(?:climate|carbon|emission\w*|pollution|warming|greenhouse|environment|(?:clean|green|sustainable)\s+future)\b|জলবায়ু|দূষণ|जलवायु|प्रदूषण/i],
   ['money', 'Money', /\b(?:money|profit|cost|prices?|wealth|income|salary|wages?|savings?|inflation|bank|rupee|dollar|crore|lakh|trillion|billion)\b|টাকা|লাভ|কোটি|पैसा|लाभ|करोड़/i],
   ['market', 'Market celebration', /\b(?:market|celebrat\w*|bazaar|crowd cheered)\b/i],
   ['food', 'Food', /\b(?:food|eat|eating|rice|meal|hungry|hunger|kitchen|cook|chef|soup|salt|spices?|curry|recipe|tasted?|bread|loaf|loaves|baker|dough|yeast|crust|sourdough|baking|mangoes|oranges)\b|খাবার|ভাত|রান্না|চাল|মাংস|বিরিয়ানি|মসলা|ঘি|खाना|भूख|रसोई/i],
@@ -797,9 +797,9 @@ const SUBJECTS: [SubjectKind, string, RegExp][] = [
   ['space', 'Space', /\b(?:space|star|stars|moon|mars|planet|galaxy|rocket|universe|night sky|telescope|saturn|jupiter|venus|orbit\w*)\b|আকাশ|তারা|চাঁদ|आकाश|तारा|चाँद/i],
   ['mountain', 'Mountain', /\b(?:mountain|hill|peak|valley|rock|stone)\b|পাহাড়|पहाड़/i],
   ['farm', 'Farm', /\b(?:farm\w*|fields?|crops?|harvest\w*|seeds?|garden|wheat|tomato\w*|planted|planting)\b|খেত|কৃষক|ছাগল|गोat|खेत|किसान|बकरी/i],
-  ['transport', 'Journey', /\b(?:cars?|bus|trains?|roads?|journey|travel\w*|flights?|airport|station|bicycle|boat)\b|গাড়ি|বাস|রেল|यात्रा|गाड़ी/i],
+  ['transport', 'Journey', /\b(?:cars?|bus|trains?|roads?|journey|travel\w*|flights?|airport|station|bicycle|boat|transportation|transit|mobility)\b|গাড়ি|বাস|রেল|यात्रा|गाड़ी/i],
   ['time', 'Time', /\b(?:time|clock|hour|hours|minute|minutes|\d+\s*seconds)\b|সময়|ঘড়ি|समय|घड़ी/i],
-  ['chart', 'Growth', /\b(?:growth|grow|growing|increase|rise|rising|chart|graph|percent|engagement|retention|analytics|performance|weekly)\b|বৃদ্ধি|शতাংশ|बढ़|प्रतिशत/i],
+  ['chart', 'Growth', /\b(?:growth|grow|growing|increase|rise|rising|chart|graph|percent|engagement|retention|analytics|performance|weekly|interest rates?|stock market|share prices?|shares fell|market crashed|market fell|market rewards|market punishes)\b|বৃদ্ধি|शতাংশ|बढ़|प्रतिशत/i],
   ['warning', 'Warning', /\b(?:danger|warning|risk|problem|crisis|destroy\w*|damage|death|dead|gone|disappear\w*|threat)\b|বিপদ|সমস্যা|মৃত্যু|खतरा|समस्या|मौत/i],
   ['heart', 'Heart', /\b(?:love|heart|feel\w*|emotion|happy|sad|lonely|miss|attention)\b|ভালোবাসা|মন|ভালো|प्यार|दिल|मन/i],
   ['people', 'People', /\b(?:people|person|man|men|woman|women|girl|boy|child|children|family|mother|father|grandmother|grandfather|daughter|son|friend|human|humans|worker|workers|team|teams|user|users)\b|মানুষ|মেয়ে|ছেলে|শিশু|পরিবার|মা|বন্ধু|लोग|लड़की|बच्चे|परिवार|माँ|दोस्त/i],
@@ -886,6 +886,72 @@ export function subjectsForCaption(caption: string): { kind: SubjectKind; label:
     // is a simile, not a heart (blind oyster/hurdy-gurdy).
     if (kind === 'chart' && /^grow/i.test(m[0]) && !/\b(?:savings|prices|money|numbers?|percent|data|sales|revenue|debt|interest|population|engagement)\b/i.test(caption)) return null;
     if (kind === 'heart' && /^feel/i.test(m[0])) return null;
+    // Wrong-art class (owner screenshot 2026-12-24 + probe):
+    // a finance market is not a festival market, and an emotion
+    // adjective is not a heart organ. 'The market crashed' drew
+    // bunting stalls; 'time flies when you are happy' drew a
+    // heart beside the clock. Finance lines go to chart/money;
+    // heart needs love/heart itself named.
+    if (kind === 'market' && /^market$/i.test(m[0]) && /\b(?:crashed|crash|fell|fall|rose|stocks?|shares?|investors?|trading|points|index|wall street|sensex|nifty)\b/i.test(caption) && !/\b(?:bazaar|celebrat\w*|stalls?|vendors?)\b/i.test(caption)) return null;
+    if (kind === 'heart' && /^(?:happy|sad|lonely|emotion|miss|attention)$/i.test(m[0]) && !/\b(?:love|heart)\b/i.test(caption)) return null;
+    // Metaphor objects are not in the scene (probe 2026-12-24):
+    // a wave of anger is not the sea, a flood of messages is
+    // not rain, a planted idea is not a farm, the bridge
+    // between families / window of opportunity / heart of the
+    // problem draw no bridge, house or organ. Honest typography
+    // beats wrong art. Literal controls (wave on the shore,
+    // flood in the village, planted seeds, bridge over the
+    // river, window of the house) are untouched.
+    if (kind === 'sea' && /^wave$/i.test(m[0]) && /^\s+of\s+(?:anger|fear|panic|protests?|emotion|relief|joy|sadness|crime|violence)\b/i.test(afterCue)) return null;
+    if (kind === 'rain' && /^flood$/i.test(m[0]) && /^\s+of\s+(?:messages?|calls?|emails?|complaints?|memories|tears|support|donations?)\b/i.test(afterCue)) return null;
+    if (kind === 'farm' && /^planted$/i.test(m[0]) && /^\s+(?:the\s+|an?\s+)?(?:idea|seed of doubt|doubt|thought)\b/i.test(afterCue)) return null;
+    if (kind === 'bridge' && /^bridge$/i.test(m[0]) && /^\s+between\b[^.]*\b(?:families|people|communities|cultures|generations|us|them)\b/i.test(afterCue)) return null;
+    if (kind === 'home' && /^(?:window|door)$/i.test(m[0]) && /^\s+(?:of|to)\s+(?:opportunity|hope|a new|the future)\b/i.test(afterCue)) return null;
+    if (kind === 'heart' && /^heart$/i.test(m[0]) && /^\s+of\s+the\s+(?:problem|matter|issue|city|debate)\b/i.test(afterCue)) return null;
+    if (kind === 'market' && /^market$/i.test(m[0]) && /\b(?:job|housing|labour|labor)\s+$/i.test(before)) return null;
+    // Relevance gate (owner verdict 2026-12-24: some illustrations
+    // good, many illogical objects unrelated to the audio/script —
+    // remove unrelated objects, honest typography instead). A
+    // concrete word used as metaphor, verb, idiom or abstract
+    // organisation is not an object in the scene: 'energy flows
+    // where attention goes' is no solar panel, 'train your mind'
+    // no train, 'key to success' no house key, 'mountain of debt'
+    // no mountain, corporations having a word no city towers.
+    // Literal controls keep their art (solar panel powers the
+    // home, price of rice, scored a goal, train crossed the
+    // river, key to the door, bridge over the river).
+    const abstractOf = /^\s+of\s+(?:the\s+|a\s+|an\s+)?(?:debt|data|faces|people|doubt|criticism|anger|fear|panic|emotion|relief|joy|sadness|crime|violence|messages?|calls?|emails?|complaints?|memories|tears|support|donations?|work|problems?|success|convenience|privacy|attention|trust|hope|love|ideas?|words?|lies|truth|silence|noise|darkness|computer|company|city|machine|matter|issue|debate)\b/i;
+    if (['sea', 'rain', 'mountain', 'forest', 'health', 'heart', 'home', 'bridge'].includes(kind)
+      && abstractOf.test(afterCue)) return null;
+    if (kind === 'solar' && /^(?:energy|power|fuel)$/i.test(m[0])
+      && !/\b(?:electricity|solar|panel|grid|battery|charg\w*|lights?|bulb|home|house|village|diesel|petrol|gasoline|outage|went out|power cut)\b/i.test(caption)
+      // "Clean/green/renewable energy" is the physical energy
+      // sector, not a mood — her greenwashing list ("Clean
+      // energy.") drew nothing at all under the abstract gate.
+      && !/\b(?:clean|green|renewable|sustainable)\s+(?:energy|power|fuel)\b/i.test(caption)) return null;
+    if (kind === 'money' && /^(?:price|cost)$/i.test(m[0])
+      && (abstractOf.test(afterCue) || /\bis the\s+$/i.test(before))) return null;
+    if (kind === 'money' && /\btime is money\b/i.test(caption)) return null;
+    if (kind === 'time' && /\btime is money\b/i.test(caption)) return null;
+    if (kind === 'market' && /^market$/i.test(m[0])
+      && /\b(?:rewards|punishes|patience|investors?|trading|sentiment)\b/i.test(caption)
+      && !/\b(?:bazaar|stalls?|vendors?|vegetables?|street)\b/i.test(caption)) return null;
+    if (kind === 'sport' && /^(?:goal|match|ball|bat)$/i.test(m[0])
+      && !/\b(?:scored|scoring|team|penalty|stadium|football|cricket|soccer|goalkeeper|player|wicket|disallowed|final|league|cup)\b/i.test(caption)) return null;
+    if ((kind === 'train' || kind === 'transport') && /^trains?$/i.test(m[0])
+      && (/\b(?:mind|brain|body|muscle|model|algorithm)\b/i.test(afterCue) || /^\s+hard\b/i.test(afterCue))
+      && !/\b(?:railway|station|tracks?|platform|journey|river|city)\b/i.test(caption)) return null;
+    if (kind === 'school' && /^books?$/i.test(m[0])
+      && /^\s+(?:a|an|the)\s+(?:flight|ticket|table|room|hotel|seat|taxi|cab)\b/i.test(afterCue)) return null;
+    if (kind === 'forest' && /^leaf$/i.test(m[0]) && /^\s+through\b/i.test(afterCue)) return null;
+    if (kind === 'home' && /^key$/i.test(m[0])
+      && /^\s+to\s+(?:success|happiness|learning|growth|health|wealth|freedom|a good|good)\b/i.test(afterCue)) return null;
+    if (kind === 'bridge' && /^bridges?$/i.test(m[0])
+      && (/\b(?:build|building|built)\s+$/i.test(before) || /^\s+between\s+(?:strangers|people|communities|cultures|generations)\b/i.test(afterCue))
+      && !/\b(?:river|road|steel|concrete|villages?|banks?)\b/i.test(caption)) return null;
+    if (kind === 'city' && /^(?:corporations?|companies|company|businesses|offices?)$/i.test(m[0])
+      && !/\b(?:buildings?|street|traffic|city|cities|urban|apartment|towers?|skyline)\b/i.test(caption)) return null;
+    if (kind === 'technology' && /^data$/i.test(m[0]) && /\bis the new oil\b/i.test(caption)) return null;
     // Shared founder material does not name the product: poured
     // bronze/clay mould is a bell only when a bell is named, a
     // gong only when no bell is (blind gong hook drew a church
@@ -972,7 +1038,10 @@ export function subjectsForCaption(caption: string): { kind: SubjectKind; label:
     if (kept.some(k => Math.abs(k.cueIndex - hit.cueIndex) < Math.max(k.cue.length, hit.cue.length))) continue;
     if (kept.length && CRAFT_KINDS.has(kept[0].kind) && CONTEXT_KINDS.has(hit.kind)) continue;
     kept.push(hit);
-    if (kept.length === 2) break;
+    // Three named things may compose one scene (owner
+    // 2026-12-24: one object per scene is not mandatory);
+    // the bridge decides which truly belong together.
+    if (kept.length === 3) break;
   }
   return kept.map(({ kind, label, cue, cueIndex }) => ({ kind, label, cue, cueIndex }));
 }
@@ -1012,7 +1081,7 @@ function art(kind: SubjectKind, accent: string, soft: string): string {
     case 'solar': return `<circle cx="352" cy="68" r="40" fill="#F2B544"/><circle cx="352" cy="68" r="54" fill="#F2B544" opacity=".25"/><g stroke="#F2B544" stroke-width="6" stroke-linecap="round"><path d="M352 12v-4M302 28l-11-11M402 28l11-11M282 68h-16M422 68h16"/></g><path d="M70 150 H320 L375 250 H25Z" fill="#1D4E79" stroke="${soft}" stroke-width="5"/><g stroke="${soft}" stroke-width="3"><path d="M55 195 H345M130 150 L105 250M200 150 L195 250M270 150 L290 250"/></g><path d="M165 250v28M255 250v28" stroke="#53636B" stroke-width="13"/><path d="M0 282 H480" stroke="#2E7D4F" stroke-width="10"/>`;
     case 'climate': return `<circle cx="240" cy="150" r="95" fill="#1D6F8E"/><path d="M175 95 q40-25 70 5 q-15 35-55 30 q-35-8-15-35Z" fill="#57A773"/><path d="M255 175 q45-10 60 25 q-25 35-65 18 q-20-25 5-43Z" fill="#57A773"/><path d="M150 200 q25-5 35 18 q-20 22-42 8 q-8-20 7-26Z" fill="#57A773"/><path d="M120 60 q120-45 240 0" stroke="${accent}" stroke-width="9" fill="none" stroke-linecap="round"/><path d="M355 42 l14 20-24 2Z" fill="${accent}"/>`;
     case 'money': return `<circle cx="240" cy="140" r="88" fill="${accent}"/><circle cx="240" cy="140" r="70" fill="none" stroke="#8A5A10" stroke-width="6"/><text x="240" y="172" font-size="92" font-weight="800" text-anchor="middle" fill="#5C3D08" font-family="sans-serif">₹</text><g fill="${soft}"><circle cx="105" cy="225" r="30"/><circle cx="375" cy="225" r="30"/><circle cx="140" cy="75" r="20"/><circle cx="345" cy="70" r="16"/></g>`;
-    case 'city': return `<circle cx="405" cy="60" r="30" fill="${accent}"/><g fill="#334155"><rect x="40" y="130" width="75" height="150"/><rect x="130" y="80" width="90" height="200"/><rect x="235" y="115" width="70" height="165"/><rect x="320" y="60" width="85" height="220"/></g><g fill="${accent}">${[0,1,2,3].map(r=>[58,150,255,340].map(x=>`<rect x="${x}" y="${105+r*42}" width="16" height="20"/>`).join('')).join('')}</g><path d="M0 280 H480" stroke="${soft}" stroke-width="8"/>`;
+    case 'city': return `<g fill="#334155"><rect x="40" y="130" width="75" height="150"/><rect x="130" y="80" width="90" height="200"/><rect x="235" y="115" width="70" height="165"/><rect x="320" y="60" width="85" height="220"/></g><g fill="${accent}">${[0,1,2,3].map(r=>[58,150,255,340].map(x=>`<rect x="${x}" y="${105+r*42}" width="16" height="20"/>`).join('')).join('')}</g><path d="M0 280 H480" stroke="${soft}" stroke-width="8"/>`;
     case 'village': return `<circle cx="85" cy="62" r="32" fill="${accent}"/><path d="M0 245 Q240 215 480 245 V300 H0Z" fill="#2E5C3A"/><path d="M140 245 V165 H320 V245Z" fill="#E8DCC8"/><path d="M115 168 L230 95 L345 168Z" fill="#A85B3A"/><rect x="205" y="195" width="50" height="50" fill="#6B4A2F"/><rect x="155" y="185" width="34" height="34" fill="${accent}"/><rect x="272" y="185" width="34" height="34" fill="${accent}"/><path d="M390 245 L425 150 L460 245Z" fill="#2E7D4F"/><rect x="418" y="242" width="13" height="26" fill="#6B4A2F"/>`;
     case 'school': return `<path d="M240 85 C190 55 110 50 55 70 V240 C110 220 190 225 240 255 C290 225 370 220 425 240 V70 C370 50 290 55 240 85Z" fill="${g}"/><path d="M240 85 V255" stroke="#B9C4CE" stroke-width="6"/><g stroke="${soft}" stroke-width="7" stroke-linecap="round"><path d="M90 105 H205M90 140 H205M90 175 H180M275 105 H390M275 140 H390M275 175 H365"/></g><path d="M355 205 l55-55 22 22-55 55-30 8Z" fill="${accent}"/>`;
     case 'health': return `<rect x="150" y="60" width="180" height="180" rx="28" fill="${g}"/><path d="M215 105 h50 v45 h45 v50 h-45 v45 h-50 v-45 h-45 v-50 h45Z" fill="#E5484D"/><path d="M60 262 H150 l22-38 30 62 24-24 h194" stroke="${accent}" stroke-width="9" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
@@ -1452,15 +1521,15 @@ const STAGE_PLACE: Record<string, Record<StageGrammar, [number, number, number]>
   // the caption pill — still "objects too big, filling screen".
   // Now ~58% wide with margin every side, art bottom ~79% height,
   // clear above the caption reserve. Close = modest emphasis only.
-  '16:9': { poster: [0.54, 110, 50], 'hero-right': [0.57, 170, 44], 'hero-left': [0.57, 36, 44], close: [0.62, 120, 36], band: [0.56, 106, 46] },
+  '16:9': { poster: [0.52, 115, 62], 'hero-right': [0.57, 170, 44], 'hero-left': [0.57, 36, 44], close: [0.6, 24, 26], band: [0.56, 106, 46] }, // visible6: poster art lower/smaller so hero clears wheel top; close subject left+raised, base ~76% clear of caption, type right of focal point
   // Tall frame recomposed (visible4 baseline: type top, subject
   // low, dead empty band between): subject rises into the middle
   // at the SAME scale (never enlarged into too-big), backdrop
   // shapes stretch up behind it, and a foreground horizon layer
   // carries the lower third under the caption.
   '9:16': { poster: [0.44, 29, 206], 'hero-right': [0.42, 48, 212], 'hero-left': [0.42, 20, 212], close: [0.47, 22, 198], band: [0.45, 27, 204] },
-  '1:1': { poster: [0.5, 30, 82], 'hero-right': [0.49, 44, 85], 'hero-left': [0.49, 20, 85], close: [0.55, 18, 70], band: [0.52, 25, 78] },
-  '4:5': { poster: [0.42, 19, 120], 'hero-right': [0.41, 30, 123], 'hero-left': [0.41, 12, 123], close: [0.46, 10, 110], band: [0.43, 17, 117] },
+  '1:1': { poster: [0.5, 30, 82], 'hero-right': [0.49, 44, 85], 'hero-left': [0.49, 20, 85], close: [0.55, 18, 62], band: [0.52, 25, 78] },
+  '4:5': { poster: [0.42, 19, 120], 'hero-right': [0.41, 30, 123], 'hero-left': [0.41, 12, 123], close: [0.46, 10, 96], band: [0.43, 17, 117] },
 };
 // No extra stage zoom (owner: too much zoom). Framing variety
 // comes from placement/grammar, not cropping into the art.
@@ -1473,7 +1542,19 @@ function stagedArtSvg(kind: SubjectKind, accent: string, soft: string, opts: Sub
   const grammar = opts.stage!;
   const aspect = opts.aspect ?? '16:9';
   const [W, H] = STAGE_CANVAS[aspect];
-  const [s, tx, ty] = STAGE_PLACE[aspect][grammar];
+  let [s, tx, ty] = STAGE_PLACE[aspect][grammar];
+  // Payoff/reaction (visible5 baseline: cheering people stood ON
+  // the subject art — solar panel / sea card behind their bodies).
+  // Subject steps up/right and down a scale step; the foreground
+  // lower-left becomes the people's own ground, caption reserve
+  // stays clear below both.
+  if (opts.payoff) {
+    // visible6: 0.8 step-down made the payoff boat read tiny;
+    // 0.88 keeps it readable, people still own lower-left.
+    s *= 0.88;
+    tx += W * 0.06;
+    ty -= H * (H > W ? 0.055 : 0.07);
+  }
   const raw = art(kind, accent, soft);
   const bgFill = raw.match(/<rect width="480" height="300" fill="([^"]+)"/)?.[1] ?? null;
   // Strip the art's own full-width ground plank too: scaled into
@@ -1524,8 +1605,8 @@ function stagedArtSvg(kind: SubjectKind, accent: string, soft: string, opts: Sub
   // shape a designed falloff instead of a flat fill.
   const worldBg = opts.worldBg && /^#[0-9A-Fa-f]{6}$/.test(opts.worldBg) ? opts.worldBg : null;
   const bgLum = worldBg ? luminance(worldBg) : 0.3;
-  const tinted = worldBg ? mix2(worldBg, accent, 0.42) : mix2(soft, accent, 0.45);
-  const backdropTop = bgLum < 0.22 ? mixW(tinted, 0.16)
+  const tinted = worldBg ? mix2(worldBg, accent, 0.3) : mix2(soft, accent, 0.38); // visible6: less accent mud in the disc
+  const backdropTop = bgLum < 0.22 ? mixW(tinted, 0.1)
     : bgLum > 0.42 ? mix2(tinted, '#101408', 0.14) : mixW(tinted, 0.08);
   const backdropBottom = bgLum < 0.22 ? mix2(tinted, '#05090F', 0.35)
     : mix2(tinted, accent, 0.25);
@@ -1535,7 +1616,7 @@ function stagedArtSvg(kind: SubjectKind, accent: string, soft: string, opts: Sub
     : mix2(mix2(accent, soft, 0.45), '#FFFFFF', 0.1);
   // Backdrop stays a stage, never the picture: softer than the
   // subject so the arch/disc cannot dominate the frame.
-  const backdropOpacity = worldBg ? 0.62 : 0.4;
+  const backdropOpacity = worldBg ? 0.26 : 0.24; // visible6: backdrop supports, subject+type lead
   // Backdrop fades out toward the ground instead of ending in a
   // hard straight/curved edge across the frame (visible proof
   // 2026-12-24: arch bottom cut a visible line through the
@@ -1571,7 +1652,7 @@ function stagedArtSvg(kind: SubjectKind, accent: string, soft: string, opts: Sub
     // Tall frames: the arch rises into the empty middle (light disc
     // + ring inside it) so type / arch / subject / caption stack
     // with no dead band; wide frames keep the arch behind subject.
-    const w = 302 * s, x = cx - w / 2;
+    const w = 238 * s, x = cx - w / 2;
     const y = tall ? Math.max(H * 0.27, ty - 86) : Math.max(10, ty - 6);
     // Tail runs well under the foreground hills and fades out
     // (bdFill gradient), so no straight bottom edge is visible.
@@ -1586,7 +1667,7 @@ function stagedArtSvg(kind: SubjectKind, accent: string, soft: string, opts: Sub
     // Tall: backdrop is a tall ellipse reaching up into the
     // middle band, not a disc stranded behind the subject.
     const cy = tall ? ty + 118 * s : ty + 146 * s;
-    backdrop = `${bdDefs}<ellipse cx="${r(cx)}" cy="${r(cy)}" rx="${r(148 * s)}" ry="${r((tall ? 172 : 148) * s)}" fill="${bdFill}"/>`;
+    backdrop = `${bdDefs}<ellipse cx="${r(cx)}" cy="${r(cy)}" rx="${r(106 * s)}" ry="${r((tall ? 128 : 106) * s)}" fill="${bdFill}"/>`;
   } else if (grammar === 'band') {
     // Designed layered horizon in the world's own colours: far and
     // near hills bleed off both frame edges and the bottom, so no
@@ -1597,10 +1678,10 @@ function stagedArtSvg(kind: SubjectKind, accent: string, soft: string, opts: Sub
     // indoor subjects (kiln/spinning wheel) — same random-sun class.
     backdrop = `<path d="M-24 ${r(H + 24)} V${r(hillTop + 52)} Q${r(W * 0.28)} ${r(hillTop - 34)} ${r(W * 0.52)} ${r(hillTop + 30)} Q${r(W * 0.78)} ${r(hillTop - 38)} ${r(W + 24)} ${r(hillTop + 44)} V${r(H + 24)} Z" fill="${hillFar}" opacity=".3"/>`
       + `<path d="M-24 ${r(H + 24)} V${r(groundY - 18 * s)} Q${r(W * 0.3)} ${r(groundY - 64 * s)} ${r(W * 0.55)} ${r(groundY - 22 * s)} Q${r(W * 0.8)} ${r(groundY - 58 * s)} ${r(W + 24)} ${r(groundY - 14 * s)} V${r(H + 24)} Z" fill="${hillNear}" opacity=".36"/>`
-      + `<path d="M-24 ${r(groundY - 18 * s)} Q${r(W * 0.3)} ${r(groundY - 64 * s)} ${r(W * 0.55)} ${r(groundY - 22 * s)} Q${r(W * 0.8)} ${r(groundY - 58 * s)} ${r(W + 24)} ${r(groundY - 14 * s)}" fill="none" stroke="${accent}" stroke-width="2.5" opacity=".3"/>`;
+      + `<path d="M-24 ${r(groundY - 18 * s)} Q${r(W * 0.3)} ${r(groundY - 64 * s)} ${r(W * 0.55)} ${r(groundY - 22 * s)} Q${r(W * 0.8)} ${r(groundY - 58 * s)} ${r(W + 24)} ${r(groundY - 14 * s)}" fill="none" stroke="${accent}" stroke-width="2.5" opacity=".16"/>`;
   } else {
     const cy = tall ? ty + 112 * s : ty + 140 * s;
-    backdrop = `${bdDefs}<ellipse cx="${r(cx)}" cy="${r(cy)}" rx="${r(124 * s)}" ry="${r((tall ? 160 : 124) * s)}" fill="${bdFill}"/>`;
+    backdrop = `${bdDefs}<ellipse cx="${r(cx)}" cy="${r(cy)}" rx="${r(96 * s)}" ry="${r((tall ? 124 : 96) * s)}" fill="${bdFill}"/>`;
   }
   // Foreground horizon: layered hills bleed off both edges and
   // the bottom under the subject, so the lower frame (tall
@@ -1613,9 +1694,24 @@ function stagedArtSvg(kind: SubjectKind, accent: string, soft: string, opts: Sub
   }
   const shadow = `<ellipse cx="${r(cx)}" cy="${r(groundY + 6)}" rx="${r(106 * s)}" ry="${r(9 * s)}" fill="#000" opacity=".13"/>`;
   const mirror = variant % 5 === 2 && grammar !== 'hero-left' && grammar !== 'hero-right';
-  const body = kind === 'sea'
-    ? `<clipPath id="shore"><rect x="4" y="92" width="472" height="196" rx="40"/></clipPath><g clip-path="url(#shore)">${inner}</g>`
-    : inner;
+  // Staged sea redrawn as a water scene (visible5 baseline: the
+  // rounded-rect shore clip still read as a card with vertical
+  // sides and a flat bottom). Layered waves taper and curve at
+  // every edge — no straight side, no hard bottom — with foam
+  // crests, light reflection under the boat and a soft light
+  // disc behind the sail. Margin kept: waves sit inside the art
+  // canvas, never cover-bleed to the frame edges.
+  const seaScene = `<circle cx="332" cy="94" r="48" fill="${accent}" opacity=".26"/>`
+    + `<path d="M20 210 Q80 184 140 206 T260 206 T380 202 T460 198 Q472 238 448 262 Q362 292 240 290 Q112 292 44 268 Q14 242 20 210Z" fill="#2E7FA3" opacity=".75"/>`
+    + `<path d="M10 234 Q72 208 134 230 T258 230 T382 226 T470 222 Q476 258 446 278 Q350 300 238 298 Q120 300 46 282 Q8 264 10 234Z" fill="#1D6F8E" opacity=".92"/>`
+    + `<path d="M150 198 L332 198 L300 226 L184 226Z" fill="#F4F6F8"/><path d="M150 198 L332 198 L324 208 L160 208Z" fill="${accent}" opacity=".85"/>`
+    + `<rect x="236" y="104" width="8" height="96" fill="#F4F6F8"/><path d="M244 108 L244 190 L312 190Z" fill="${accent}"/><path d="M236 120 L236 190 L186 190Z" fill="${soft}"/><path d="M244 104 l30 8-30 9Z" fill="#E5484D"/>`
+    + `<path d="M30 264 Q98 242 166 262 T302 262 T436 256 Q454 278 420 290 Q320 304 220 302 Q112 302 54 290 Q26 280 30 264Z" fill="#144E68"/>`
+    + `<g stroke="#EAF7FC" stroke-width="5" fill="none" stroke-linecap="round" opacity=".8"><path d="M44 208 q28-13 58-5"/><path d="M168 204 q28-12 56-4"/><path d="M300 202 q26-11 52-4"/><path d="M84 232 q26-11 52-4"/><path d="M330 228 q26-11 52-4"/><path d="M120 264 q26-10 52-3"/><path d="M300 262 q26-10 52-3"/></g>`
+    + `<g stroke="${accent}" stroke-width="5" stroke-linecap="round" opacity=".55"><path d="M222 240 h26M214 254 h34M224 268 h24M216 282 h30"/></g>`
+    + `<g fill="#EAF7FC" opacity=".85"><circle cx="70" cy="252" r="4"/><circle cx="402" cy="246" r="4"/><circle cx="356" cy="272" r="3.5"/><circle cx="96" cy="278" r="3.5"/></g>`
+    + `<path d="M96 282 q16-12 32 0 q-16 11-32 0Z" fill="${accent}" opacity=".9"/><circle cx="121" cy="280" r="2.6" fill="#10222B"/>`;
+  const body = kind === 'sea' ? seaScene : inner;
   const placed = `<g transform="translate(${tx} ${ty}) scale(${s})">${mirror ? `<g transform="translate(480 0) scale(-1 1)">${body}</g>` : body}</g>`;
   const zoom = STAGE_ZOOM[grammar];
   const vw = W / zoom, vh = H / zoom;

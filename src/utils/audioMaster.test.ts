@@ -54,3 +54,17 @@ test('music duck depth does not bury Foley transients (owner 2026-12-24)',()=>{
  const silent={...p,audioVolume:1,scenes:[{id:'s',duration:10,caption:'line',pulseAudioMix:{...base,duckDepthDb:9,silence:true}}]} as unknown as VideoProject;
  assert.equal(masterGains(silent,5).foley,0,'directed silence still zeroes foley');
 });
+
+test('normalized display waveform never attenuates the voice (owner 2026-12-24: voiceover faded)',()=>{
+ // Stored waveform = normalized bars (localPeak/peakRms, mean ~.6),
+ // not absolute peaks. Reading them as loudness gave ~-6.5 LUFS and
+ // a ~9.5dB trim: voice master ~0.30. Voice must stay at user
+ // volume x headroom regardless of bar height.
+ const mix={segmentIndex:0,musicLevel:.65,duckDepthDb:9,duckAttackMs:60,duckHoldMs:200,duckReleaseMs:500,duckLookaheadMs:90,foleyLevel:.65,foleyBudget:1,ambienceDb:-26,ambienceBed:'none',loudnessTargetLufs:-16,truePeakCeilingDbtp:-1,eqPocket:{freqHz:2200,gainDb:-5,q:1.4},voiceChain:{highPassHz:80,presenceGainDb:2.5,deEssDb:2,compThresholdDb:-18,compRatio:3,compAttackMs:10,compReleaseMs:220},transition:'none',transitionLevelDb:0,speechDensity:.6,silence:false,reasons:[]};
+ const bars=Array.from({length:120},(_,i)=>Math.max(.05,Math.min(1,.62+.3*Math.sin(i*1.7)+.12*Math.sin(i*.43))));
+ const proj={...p,audioVolume:1,voiceover:{audioUrl:'voice',durationSec:74,waveform:bars},scenes:[{id:'s',duration:74,caption:'line',pulseAudioMix:mix}]} as unknown as VideoProject;
+ const g=masterGains(proj,30);
+ assert.ok(g.voice>=.85,`voice master ${g.voice} must stay loud/clear`);
+ // BGM/SFX remain under the voice, not over it.
+ assert.ok(g.music<g.voice&&g.foley<g.voice,`music ${g.music} foley ${g.foley} under voice ${g.voice}`);
+});

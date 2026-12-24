@@ -4,16 +4,18 @@ import {directPulseAudio} from './utils/pulseAudioDirection';
 import {planPulseEmotion} from './utils/pulseEmotion';
 import { recordPulseCorrection } from './utils/pulsePreferences';
 import { createProjectHistory, projectHistoryReducer, undoTarget, redoTarget } from './utils/projectHistory';
-import {prepareGeneratedTimelineCommit} from './utils/pulseUiCommit';
+import {prepareGeneratedTimelineCommit,preserveManualEdits} from './utils/pulseUiCommit';
+import {genProgressClock,nextGenProgress,type GenProgress} from './utils/genProgress';
 import {enhanceGeneratedScenes} from './optional/repoLinks/pulseBridge';
 import {cachedModelArt,cachedQwenPlan,diagnoseQwen,illustrateMissingSubjects,modelSubjectIsKnown,qwenPlanCoverageMessage,resolveQwenPlan,QWEN_SETUP_STEPS,type ModelArt,type ModelScenePlan} from './optional/repoLinks/qwenModel';
 import {subjectForCaption} from './optional/repoLinks/subjectVisual';
 import {generateVectorGraphic} from './utils/vectorForge';
+const qwenCoverageLabel=(plan:ModelScenePlan,total:number)=>plan.lines.length>=total?`Qwen3 4B directed all ${total} scenes`:`Qwen3 4B planned ${plan.lines.length}/${total} lines, brain directed the rest — build again to resume missing lines`;
 // Shared Qwen3 4B direction for any generated scenes (PulseCut
 // audio flow AND script flow): plan when the local model runs,
 // VectorForge art from the same model for subjects the library
 // cannot draw. Absent model = brain, seamlessly, no toggle.
-const qwenDirect=async(scenes:Scene[],toast:(m:string,ms?:number)=>void,aspect='16:9',progress?:(m:string,done?:number,total?:number)=>void):Promise<{modelPlan:ModelScenePlan|null;modelArt:Record<number,ModelArt>}>=>{
+const qwenDirect=async(scenes:Scene[],toast:(m:string,ms?:number)=>void,aspect='16:9',progress?:(m:string,done?:number,total?:number)=>void):Promise<{modelPlan:ModelScenePlan|null;modelArt:Record<number,ModelArt>;coverage:string}>=>{
   // Cached plan applies even if Ollama is not running now; the
   // live model is only needed for fresh planning/illustration.
   // Owner verdict 2026-12-24: Build Scenes pressed, 5 minutes
@@ -25,26 +27,37 @@ const qwenDirect=async(scenes:Scene[],toast:(m:string,ms?:number)=>void,aspect='
   // then rebuilding identical scenes read as nothing happening.
   const cacheHit=!!cachedQwenPlan(scenes.map(s=>s.caption),scenes.map(s=>s.duration),aspect);
   const startMsg=cacheHit?`Cached Qwen plan found for this exact script — rebuilding ${scenes.length} scenes with the same Qwen direction, no new thinking`:`Qwen3 4B thinking… planning ${scenes.length} scenes on your CPU — first line can take minutes`;
-  progress?.(startMsg,cacheHit?scenes.length:0,scenes.length);toast(startMsg,120000);
-  const {plan:modelPlan,model:qwen,cached}=await resolveQwenPlan(scenes.map(s=>s.caption),scenes.map(s=>s.duration),{aspect,onProgress:(d,t)=>{progress?.(`Qwen3 4B planning… ${d}/${t} lines done — still thinking, do not press again`,d,t);toast(`Qwen3 4B planning… ${d}/${t} lines done — still thinking, do not press again`,120000);}});
+  // Never report done=total at the START of a stage: a cached
+  // plan showed "12/12 — do not press again" over the finished
+  // editor while illustration still ran behind it (Alisha
+  // 2026-12-24: "scene is already built but why it is there?").
+  // Bar only, no duplicate toast with the same words at the
+  // bottom: one progress surface, ticking elapsed + ETA.
+  progress?.(startMsg,0,scenes.length);
+  const {plan:modelPlan,model:qwen,cached}=await resolveQwenPlan(scenes.map(s=>s.caption),scenes.map(s=>s.duration),{aspect,onProgress:(d,t)=>{progress?.(`Qwen3 4B planning… ${d}/${t} lines done — still thinking, do not press again`,d,t);}});
   // No plan: tell her the exact missing step (Ollama off vs
   // origin not allowed vs model not pulled), not a generic list.
-  if(!modelPlan){const d=await diagnoseQwen();progress?.(`Brain directing — ${d.hint}`);toast(`Brain directing — ${d.hint}`,15000);return{modelPlan:null,modelArt:{}};}
+  if(!modelPlan){const d=await diagnoseQwen();progress?.(`Brain directing — ${d.hint}`);toast(`Brain directing — ${d.hint}`,15000);return{modelPlan:null,modelArt:{},coverage:'brain directed'};}
   // Honest coverage: a partial plan says how many lines Qwen
   // actually planned and that the brain covers the rest —
   // never "plan ready, directing N" for a partial plan.
   const coverMsg=qwenPlanCoverageMessage(modelPlan,scenes.length,cached)+(qwen?'':' (Ollama not running)');
-  if(!qwen){progress?.(coverMsg,modelPlan.lines.length,scenes.length);toast(coverMsg,15000);return{modelPlan,modelArt:cachedModelArt(modelPlan)};}
-  progress?.(coverMsg,modelPlan.lines.length,scenes.length);toast(coverMsg,15000);
+  // Coverage is a toast, not progress: putting it on the bar at
+  // done=total left a finished-looking bar lingering over the
+  // editor during the illustration stage. The bar moves
+  // straight to the illustrating stage (or clears in the
+  // caller's finally when no illustration is needed).
+  if(!qwen){toast(coverMsg,15000);return{modelPlan,modelArt:cachedModelArt(modelPlan),coverage:qwenCoverageLabel(modelPlan,scenes.length)};}
+  toast(coverMsg,15000);
   const modelArt=await illustrateMissingSubjects(modelPlan,{
     known:(subject)=>modelSubjectIsKnown(subject,subjectForCaption),
     draw:async (prompt,signal)=>{
       const graphic=await generateVectorGraphic(prompt,qwen,signal);
       return{imageUrl:vectorDataUrl(graphic),label:graphic.title||prompt.slice(0,60)};
     },
-    onProgress:(d,t)=>{progress?.(`Qwen3 4B illustrating beyond-library subjects… ${d}/${t} — still working`,d,t);toast(`Qwen3 4B illustrating beyond-library subjects… ${d}/${t} — still working`,120000);},
+    onProgress:(d,t)=>{progress?.(`Qwen3 4B illustrating beyond-library subjects… ${d}/${t} — still working`,d,t);},
   });
-  return{modelPlan,modelArt};
+  return{modelPlan,modelArt,coverage:qwenCoverageLabel(modelPlan,scenes.length)};
 };
 // Voiceover truth for motion timing (waveform/beats/word times).
 const voiceTimingOf=(v:VoiceoverTrackMeta|null|undefined)=>v?{waveform:v.waveform,durationSec:v.durationSec,beatTimes:v.beatTimes,pauseTimes:v.pauseTimes,cues:v.subtitleCues}:undefined;
@@ -229,8 +242,27 @@ export default function App() {
   // Owner 2026-12-24: progress toast (z-50) sat BEHIND the PulseCut
   // overlay (z-[100]), so she saw nothing at all. Generation progress
   // is now a big persistent bar above every panel (z-[300]).
-  const [genProgress,setGenProgress]=useState<{msg:string;done?:number;total?:number}|null>(null);
-  const reportGenProgress=useCallback((msg:string,done?:number,total?:number)=>setGenProgress({msg,done,total}),[]);
+  const [genProgress,setGenProgress]=useState<GenProgress|null>(null);
+  const reportGenProgress=useCallback((msg:string,done?:number,total?:number)=>setGenProgress(cur=>nextGenProgress(cur,msg,done,total,Date.now())),[]);
+  // Ticking clock: between CPU line ticks (minutes apart) the
+  // bar itself must visibly move, or it reads as dead.
+  const [genNow,setGenNow]=useState(()=>Date.now());
+  useEffect(()=>{
+    if(!genProgress)return;
+    setGenNow(Date.now());
+    const t=window.setInterval(()=>setGenNow(Date.now()),1000);
+    return()=>window.clearInterval(t);
+  },[!!genProgress]);
+  // A bar at done=total is finished work: if no next stage
+  // replaces it promptly, clear it instead of lingering over
+  // the editor. Stages still running report done<total and
+  // are untouched; a new stage update resets this timer.
+  useEffect(()=>{
+    if(!genProgress?.total||(genProgress.done??0)<genProgress.total)return;
+    const shown=genProgress;
+    const t=window.setTimeout(()=>setGenProgress(cur=>cur===shown?null:cur),2000);
+    return()=>window.clearTimeout(t);
+  },[genProgress]);
 
   const toastTimerRef = useRef<number | null>(null);
   const showToast = useCallback((msg: string, ms = 2400) => {
@@ -279,8 +311,9 @@ export default function App() {
         try { const cachedPlan=cachedQwenPlan(proj.scenes.map(sc=>sc.caption),proj.scenes.map(sc=>sc.duration),proj.aspectRatio);
           // Foley direction runs AFTER the bridge rebuilds layers,
           // on the final elements preview actually plays.
-          return { ...proj, scenes: directPulseAudio(enhanceGeneratedScenes(proj.scenes, proj.aspectRatio,
-          proj.captionStyle?.lyricMotion ? { song: true, lyricBase: proj.captionStyle.lyricMotion, voice: voiceTimingOf(proj.voiceover) } : { voice: voiceTimingOf(proj.voiceover), modelPlan: cachedPlan, modelArt: cachedPlan ? cachedModelArt(cachedPlan) : undefined }).scenes) }; }
+          // Re-direct on version upgrade must not wipe her manual edits.
+          return { ...proj, scenes: directPulseAudio(preserveManualEdits(proj.scenes, enhanceGeneratedScenes(proj.scenes, proj.aspectRatio,
+          proj.captionStyle?.lyricMotion ? { song: true, lyricBase: proj.captionStyle.lyricMotion, voice: voiceTimingOf(proj.voiceover) } : { voice: voiceTimingOf(proj.voiceover), modelPlan: cachedPlan, modelArt: cachedPlan ? cachedModelArt(cachedPlan) : undefined }).scenes)) }; }
         catch { return proj; }
       });
       if (!live) return;
@@ -622,6 +655,8 @@ export default function App() {
 
       const newElement: CanvasElement = {
         ...asset.elementTemplate,
+        manualEdit: true,
+        manualAdded: true,
         id: nextId,
         x: customX ?? Math.round(defaultX),
         y: customY ?? Math.round(defaultY),
@@ -693,7 +728,9 @@ export default function App() {
               ? {
                   ...scene,
                   elements: scene.elements.map((el) =>
-                    el.id === elementId && canPatchLayer(el, patch) ? { ...el, ...patch } : el
+                    // manualEdit: her hand on this layer — Build Scenes
+                    // regeneration carries it over (2026-12-24).
+                    el.id === elementId && canPatchLayer(el, patch) ? { ...el, ...patch, manualEdit: true, manualOrigin: el.manualOrigin ?? (el.manualAdded ? undefined : `${el.type}|${el.label}`) } : el
                   ),
                 }
               : scene
@@ -713,7 +750,11 @@ export default function App() {
         ...proj,
         scenes: proj.scenes.map((scene, idx) =>
           idx === safeSceneIndex
-            ? { ...scene, elements: scene.elements.filter((el) => el.id !== elementId || el.locked) }
+            ? { ...scene,
+                // Tombstone: regeneration must not resurrect a
+                // generated layer she deleted by hand.
+                manualDeleted: target.manualAdded ? scene.manualDeleted : [...(scene.manualDeleted ?? []), target.manualOrigin ?? `${target.type}|${target.label}`],
+                elements: scene.elements.filter((el) => el.id !== elementId || el.locked) }
             : scene
         ),
       }));
@@ -732,6 +773,8 @@ export default function App() {
       const maxZ = activeScene.elements.reduce((m, e) => Math.max(m, e.zIndex), 0);
       const clone: CanvasElement = {
         ...target,
+        manualEdit: true,
+        manualAdded: true,
         id: newId,
         x: Math.min(92 - target.width, target.x + 4),
         y: Math.min(90 - target.height, target.y + 4),
@@ -758,7 +801,7 @@ export default function App() {
             ...scene,
             elements: scene.elements.map((el) =>
               el.id === elementId && !el.locked
-                ? { ...el, zIndex: Math.max(1, el.zIndex + (direction === 'up' ? 1 : -1)) }
+                ? { ...el, manualEdit: true, zIndex: Math.max(1, el.zIndex + (direction === 'up' ? 1 : -1)) }
                 : el
             ),
           };
@@ -772,7 +815,9 @@ export default function App() {
     (patch: Partial<Scene>) => {
       mutateActiveProject((proj) => ({
         ...proj,
-        scenes: proj.scenes.map((s, idx) => (idx === safeSceneIndex ? { ...s, ...patch } : s)),
+        scenes: proj.scenes.map((s, idx) => (idx === safeSceneIndex
+          ? { ...s, ...patch, manualFields: [...new Set([...(s.manualFields ?? []), ...Object.keys(patch)])] }
+          : s)),
       }));
     },
     [mutateActiveProject, safeSceneIndex]
@@ -1132,7 +1177,13 @@ export default function App() {
     // (camera / earned transition / layer timing) on the way in.
     // Shared Qwen3 4B (local Ollama) directs PulseCut when running;
     // absent model = existing brain, seamlessly, no toggle.
-    reportGenProgress(`Building ${scenes.length} scenes…`);const {modelPlan,modelArt}=await qwenDirect(scenes,showToast,current.aspectRatio,reportGenProgress).finally(()=>setGenProgress(null));
+    reportGenProgress(`Building ${scenes.length} scenes…`);
+    // Bar stays up through bridge/audio/commit, not just Qwen:
+    // clearing it when Qwen finished left the old timeline on
+    // screen with no sign work was still landing (or had failed).
+    let directed;try{directed=await qwenDirect(scenes,showToast,current.aspectRatio,reportGenProgress);}catch(error){setGenProgress(null);throw error;}
+    const {modelPlan,modelArt,coverage}=directed;
+    reportGenProgress(`Direction done — building ${scenes.length} scenes on the timeline…`,scenes.length,scenes.length);
     // Qwen planning can take minutes on CPU: if she switched
     // project meanwhile, never land these scenes on the wrong
     // timeline — preserve what she is looking at now.
@@ -1152,15 +1203,21 @@ export default function App() {
     try{music=directPulseMusic(directedScenes,planPulseEmotion(directedScenes),Boolean(autoMusic),current.backgroundMusic,current.audioTrackId,bridged.bgmPlan);}
     catch(error){console.warn('Optional automatic music retained previous settings',error);}
     mutateActiveProject(proj=>({...proj,...(music?{backgroundMusic:music,audioTrackId:music.trackId}:{}),voiceover,audioMuted:false,showCaptions:true,scenes:next.scenes}));
-    focusGeneratedTimeline(next.scenes,next.sceneIndex);
+    focusGeneratedTimeline(next.scenes,next.sceneIndex);setGenProgress(null);
     const reviewCount=scenes.filter(s=>s.elements.some(e=>e.label.startsWith("Review needed ·"))).length;
-    showToast(`PulseCut built ${scenes.length} scenes · ${bridged.modelUsed?`Qwen3 4B (${bridged.modelUsed}) directed`:'brain directed — '+QWEN_SETUP_STEPS} · Director world: ${bridged.worldName} · directed ${bridged.enhanced} · ${bridged.quality.includes('PASS')?'quality gate PASS':'quality gate: check Repo tools'} · ${scenes.reduce((n,s)=>n+s.elements.filter(e=>e.vectorForge||e.vectorGraphic).length,0)} vector layers${reviewCount?` · ${reviewCount} need illustration review`:""}`,15000);
+    showToast(`PulseCut built ${scenes.length} scenes · ${bridged.modelUsed?coverage:'brain directed — '+QWEN_SETUP_STEPS} · Director world: ${bridged.worldName} · directed ${bridged.enhanced} · ${bridged.quality.includes('PASS')?'quality gate PASS':'quality gate: check Repo tools'} · ${scenes.reduce((n,s)=>n+s.elements.filter(e=>e.vectorForge||e.vectorGraphic).length,0)} vector layers${reviewCount?` · ${reviewCount} need illustration review`:""}`,15000);
   };
   const handleApplyScriptScenes=async(scenes:Scene[],replace:boolean)=>{
     const current=activeProjectLatest.current;
     if(current.id!==activeProject.id||current.voiceover?.audioUrl)throw Error('Project changed or contains recorded narration; existing timeline was preserved.');
     // Script flow gets the same shared-model direction as PulseCut.
-    reportGenProgress(`Building ${scenes.length} scenes…`);const {modelPlan,modelArt}=await qwenDirect(scenes,showToast,current.aspectRatio,reportGenProgress).finally(()=>setGenProgress(null));
+    reportGenProgress(`Building ${scenes.length} scenes…`);
+    // Bar stays up through bridge/audio/commit, not just Qwen:
+    // clearing it when Qwen finished left the old timeline on
+    // screen with no sign work was still landing (or had failed).
+    let directed;try{directed=await qwenDirect(scenes,showToast,current.aspectRatio,reportGenProgress);}catch(error){setGenProgress(null);throw error;}
+    const {modelPlan,modelArt,coverage}=directed;
+    reportGenProgress(`Direction done — building ${scenes.length} scenes on the timeline…`,scenes.length,scenes.length);
     if(activeProjectLatest.current.id!==current.id||activeProjectLatest.current.voiceover?.audioUrl)throw Error('Project changed or contains recorded narration; existing timeline was preserved.');
     const bridged=enhanceGeneratedScenes(scenes,current.aspectRatio,{modelPlan,modelArt});
     const directedScenes=directPulseAudio(bridged.scenes);
@@ -1170,8 +1227,8 @@ export default function App() {
     try{music=directPulseMusic(directedScenes,planPulseEmotion(directedScenes),true,current.backgroundMusic,current.audioTrackId,bridged.bgmPlan);}
     catch(error){console.warn('Optional automatic music retained previous settings',error);}
     mutateActiveProject(proj=>({...proj,...(music?{backgroundMusic:music,audioTrackId:music.trackId}:{}),showCaptions:true,scenes:next.scenes}));
-    focusGeneratedTimeline(next.scenes,next.sceneIndex);
-    showToast(`Built ${scenes.length} script scenes · ${bridged.modelUsed?`Qwen3 4B (${bridged.modelUsed}) directed`:'brain directed'} · Director world: ${bridged.worldName} · directed ${bridged.enhanced} · ${scenes.reduce((n,s)=>n+s.elements.filter(e=>e.vectorForge||e.vectorGraphic).length,0)} vector layers`,15000);
+    focusGeneratedTimeline(next.scenes,next.sceneIndex);setGenProgress(null);
+    showToast(`Built ${scenes.length} script scenes · ${bridged.modelUsed?coverage:'brain directed'} · Director world: ${bridged.worldName} · directed ${bridged.enhanced} · ${scenes.reduce((n,s)=>n+s.elements.filter(e=>e.vectorForge||e.vectorGraphic).length,0)} vector layers`,15000);
   };
 
   // Pro studio keyboard shortcuts in Editor (Undo/Redo, Space play/pause, Duplicate, Arrow nudge)
@@ -1800,9 +1857,9 @@ export default function App() {
             <p className="text-base md:text-lg font-semibold text-white leading-snug">{genProgress.msg}</p>
           </div>
           <div className="mt-3 h-2.5 rounded-full bg-[#262D3D] overflow-hidden">
-            <div className="h-full bg-[#FF5722] rounded-full transition-all duration-500" style={{width: genProgress.total? `${Math.max(4,Math.min(100,(genProgress.done??0)/genProgress.total*100))}%` : '35%'}} />
+            <div className={`h-full bg-[#FF5722] rounded-full transition-all duration-500${genProgress.total?'':' animate-pulse'}`} style={{width: genProgress.total? `${Math.max(4,Math.min(100,(genProgress.done??0)/genProgress.total*100))}%` : '35%'}} />
           </div>
-          {genProgress.total ? <p className="mt-1.5 text-xs text-[#CBD5E1]">{genProgress.done??0} / {genProgress.total} — do not press again, it is working</p> : null}
+          <p className="mt-1.5 text-xs text-[#CBD5E1]">{genProgress.total ? `${genProgress.done??0} / ${genProgress.total} — do not press again, it is working · ` : ''}{genProgressClock(genProgress,genNow)}</p>
         </div>
       )}
       {/* Quiet Action Feedback Toast */}

@@ -905,3 +905,149 @@ test('owner verdict: eyebrow contrast >=4.5 against the backdrop the eye sees', 
     }
   }
 });
+
+import { grammarFor, layoutFor } from './pulseBridge';
+test('owner verdict: layout variety — every grammar a different type anchor, no grammar repeat within two scenes', () => {
+  // Baseline measured 2026-12-24: a 12-line script gave only 4
+  // distinct headline anchors in 16:9 and 3 in 9:16, repeating
+  // every 4 scenes — 4 of 5 grammars put type at x=9 (16:9) and
+  // all five at x=9/w=82 (9:16). Same frame again and again.
+  const grammars = ['poster', 'hero-right', 'hero-left', 'close', 'band'] as const;
+  for (const aspect of ['16:9', '9:16', '1:1', '4:5'] as const) {
+    const anchors = grammars.map(g => {
+      const z = layoutFor(aspect, false, 'side', g);
+      assert.ok(z.text.x >= 9 && z.text.x + z.text.width <= 91, `${aspect} ${g} type inside margin`);
+      assert.ok(z.text.y + z.text.height <= 82, `${aspect} ${g} type clear of caption reserve`);
+      assert.ok(z.kicker.y + z.kicker.height <= z.text.y, `${aspect} ${g} eyebrow disjoint from hero`);
+      return `${z.text.x},${z.text.y},${z.text.width}`;
+    });
+    assert.equal(new Set(anchors).size, grammars.length,
+      `${aspect} every grammar must anchor type differently: ${anchors.join(' | ')}`);
+  }
+  // Meaning still leads when free; recent grammars are not recast.
+  assert.equal(grammarFor('hook', 0, false, null, false, []), 'poster');
+  assert.equal(grammarFor('number', 3, false, 'band', false, ['poster', 'band']), 'close');
+  assert.notEqual(grammarFor('center', 4, false, 'band', false, ['poster', 'band']), 'poster');
+  const modes = ['hook', 'side', 'side', 'center', 'side', 'side', 'side', 'center', 'side', 'side', 'side', 'side'] as const;
+  const cast: string[] = [];
+  modes.forEach((m, i) => cast.push(grammarFor(m, i, i === modes.length - 1,
+    (cast[cast.length - 1] as never) ?? null, false, cast as never[])));
+  for (let i = 1; i < cast.length; i++) {
+    assert.notEqual(cast[i], cast[i - 1], `grammar repeats consecutively at ${i}: ${cast.join(',')}`);
+    if (i > 1) assert.notEqual(cast[i], cast[i - 2], `grammar repeats within two scenes at ${i}: ${cast.join(',')}`);
+  }
+  // End to end: a real 12-line script anchors type at >=5 places
+  // in both aspects and never repeats the previous anchor.
+  const lines = [
+    'Imagine a mountain hidden under the ocean', 'The forest drinks the morning rain',
+    'A train crossed the valley before dawn', 'Why does the river bend here?',
+    'The village woke under a pale sky', 'A boat waited beside the quiet shore',
+    'The factory chimney smoked all winter', 'How deep does the sunlight reach?',
+    'A goat grazed in the green field', 'The lighthouse turned over dark water',
+    'A market opened in the old town', 'The mountain stood above the clouds',
+  ];
+  for (const aspect of ['16:9', '9:16'] as const) {
+    const { scenes: b } = enhanceGeneratedScenes(lines.map(l => scene(l, 4)), aspect);
+    const anchors = b.map(s => {
+      const h = s.elements.find(e => e.label === 'Director headline')!;
+      return `${h.x},${h.y},${h.width}`;
+    });
+    assert.ok(new Set(anchors).size >= 5, `${aspect} distinct anchors ${new Set(anchors).size}: ${anchors.join(' | ')}`);
+    for (let i = 1; i < anchors.length; i++)
+      assert.notEqual(anchors[i], anchors[i - 1], `${aspect} anchor repeats at scene ${i}`);
+  }
+});
+
+import { meaningfulHero, meaningfulEyebrow, calmBackground } from './pulseBridge';
+test('owner verdict: hero/eyebrow meaningful and grounded, background calm not harsh', () => {
+  // Her exact screenshot line: hero was "There's", eyebrow
+  // WHERE IT STARTS — random lifted words, no match to the line.
+  const cap = "There's a beautiful word that corporations have";
+  assert.equal(meaningfulHero(cap, "There's", 'City skyline'), 'Beautiful Word');
+  assert.equal(meaningfulEyebrow(cap, 'WHERE IT STARTS', 'Beautiful Word', 'City skyline'), 'CORPORATIONS');
+  // Lone adjective / ungrounded word never heroes.
+  assert.equal(meaningfulHero('The river bends under the bridge', 'Beautiful', null), 'River');
+  assert.equal(meaningfulHero('The river bends under the bridge', 'Galaxy', null), 'River');
+  // Grounded needed words stay.
+  assert.equal(meaningfulHero('Mount Everest hides under the ocean', 'Everest', null), 'Everest');
+  assert.equal(meaningfulHero('At 1000 meters sunlight is gone', '1000 meters', null), '1000 meters');
+  // End to end: no filler hero, no generic eyebrow, calm bg.
+  const lines = [cap, 'Imagine a mountain hidden under the ocean',
+    'At 1000 meters the sunlight is gone forever', 'The village woke under a pale sky',
+    'Why does the river bend here?', 'A market opened in the old town'];
+  const { scenes: b } = enhanceGeneratedScenes(lines.map(l => scene(l, 4)), '16:9');
+  for (const s of b) {
+    const hero = s.elements.find(e => e.label === 'Director headline')?.text ?? '';
+    const eye = s.elements.find(e => e.label === 'Director eyebrow')?.text ?? '';
+    assert.ok(!/^(there|here|it|this|that|what|beautiful)$/i.test(hero.trim()), `filler hero "${hero}" on "${s.caption}"`);
+    assert.ok(!/^(THE OPENING|WHERE IT STARTS|FIRST,? THIS|THE FIRST SCENE|WHAT IT MEANS|THE REVEAL)$/.test(eye.trim()), `generic eyebrow "${eye}" on "${s.caption}"`);
+    // Calm: gradient stops close, saturation restrained.
+    const stops = [...(s.backgroundGradient ?? '').matchAll(/#[0-9a-f]{6}/gi)].map(m => m[0]);
+    assert.equal(stops.length, 2, `gradient stops on "${s.caption}"`);
+    const rgb = stops.map(h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)));
+    const dist = Math.hypot(rgb[0][0] - rgb[1][0], rgb[0][1] - rgb[1][1], rgb[0][2] - rgb[1][2]);
+    assert.ok(dist < 110, `harsh gradient fall ${dist.toFixed(0)} on "${s.caption}" ${stops.join('/')}`);
+    for (const c of rgb) {
+      const sat = (Math.max(...c) - Math.min(...c)) / Math.max(1, Math.max(...c));
+      assert.ok(sat < 0.62, `harsh saturation ${sat.toFixed(2)} on "${s.caption}" ${stops.join('/')}`);
+    }
+  }
+  const [ca, cb] = calmBackground('#FFD93D', '#E86A2C');
+  assert.notEqual(ca.toLowerCase(), '#ffd93d');
+  assert.ok(cb.length === 7);
+});
+
+test('owner verdict: scenes compose related elements, not one object', () => {
+  // Background a little better, but one illustration per scene is
+  // not mandatory: the related things the line names compose
+  // together, each landing on its spoken word; unrelated or
+  // metaphor things still do not stack.
+  const lines = [
+    'The boat and the lighthouse stood in the rain',
+    'The farmer crossed the bridge to the market in the village',
+    'The train carried people through the forest to the city',
+    'The market crashed and interest rates rose',
+    'Time flies when you are happy',
+  ];
+  const { scenes: b } = enhanceGeneratedScenes(lines.map(l => scene(l, 4)), '16:9');
+  const art = (i: number) => b[i].elements.filter(e => /-director-(subject|relation|relation-2)$/.test(e.id));
+  assert.equal(art(0).length, 3, `boat+lighthouse+rain compose: ${art(0).map(e => e.label)}`);
+  assert.equal(art(1).length, 3, `bridge+market+village compose: ${art(1).map(e => e.label)}`);
+  assert.equal(art(2).length, 3, `train+forest+city compose: ${art(2).map(e => e.label)}`);
+  // Finance market is not a festival, emotion adjective is not a
+  // heart: no illogical extra objects on those lines.
+  assert.ok(art(3).length <= 1, `no festival market: ${art(3).map(e => e.label)}`);
+  assert.ok(!art(4).some(e => /heart/i.test(e.label ?? '')), 'happy does not draw a heart organ');
+  // Composed elements land on their words, staggered, not all at 0.
+  const delays = art(0).map(e => e.delay ?? 0);
+  assert.ok(Math.max(...delays) > Math.min(...delays), `staggered landings ${delays}`);
+  // Zones stay inside the frame and clear of the caption reserve.
+  // Primary art is the full-frame world; composed relation
+  // elements must sit inside the frame above the caption.
+  for (const e of [...art(0), ...art(1), ...art(2)].filter(e => /relation/.test(e.id))) {
+    assert.ok(e.x >= 0 && e.x + e.width <= 100.01, `inside frame x ${e.label}`);
+    assert.ok(e.y + e.height <= 84, `above caption reserve ${e.label} ${e.y}+${e.height}`);
+  }
+});
+
+test('owner verdict: clean-concept lines compose, not one lone object or bare type', () => {
+  // Her greenwashing list: "Clean energy." drew NOTHING (abstract
+  // gate killed solar), "Clean transportation."/"A clean future."
+  // matched no subject — sparse type or one object per scene.
+  // The named clean concept now composes with its canonical
+  // companions; abstract controls stay honest typography.
+  const lines = ['Clean energy.', 'Clean technology.', 'Clean transportation.', 'A clean future.',
+    'Energy flows where attention goes', "There's a beautiful word that corporations have"];
+  const { scenes: b } = enhanceGeneratedScenes(lines.map(l => scene(l, 3.5)), '16:9');
+  const art = (i: number) => b[i].elements.filter(e => /-director-(subject|relation|relation-2)$/.test(e.id));
+  for (let i = 0; i < 4; i++)
+    assert.equal(art(i).length, 3, `${lines[i]} composes 3 elements: ${art(i).map(e => e.label)}`);
+  // Controls judged alone: in sequence they inherit the previous
+  // scene's established subject by design (continuity), which is
+  // a different behaviour from drawing their own wrong object.
+  for (const control of [lines[4], lines[5]]) {
+    const solo = enhanceGeneratedScenes([scene(control, 3.5)], '16:9').scenes[0];
+    assert.equal(solo.elements.filter(e => /-director-(subject|relation|relation-2)$/.test(e.id)).length, 0,
+      `${control} draws no illogical object`);
+  }
+});

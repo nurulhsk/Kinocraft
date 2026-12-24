@@ -798,11 +798,16 @@ test('blind: model grammar wins over brain, chunk retry/deadline/404/draw-timeou
     { ...base, i: 0, subject: 'dog', visual: 'a dog by the harbour', hero: 'The Dog', grammar: 'subject', cueWord: 'dog', left: null, right: null },
   ] }, ['A dog waited by the harbour.'], 'sample-labelled');
   assert.ok(dogPlan);
+  const artProgress: [number, number][] = [];
   const art = await illustrateMissingSubjects(dogPlan, {
     known: () => false, drawTimeoutMs: 30,
     draw: () => new Promise(() => { /* never resolves */ }),
+    onProgress: (d, t) => artProgress.push([d, t]),
   });
   assert.deepEqual(art, {});
+  // Stage reported before the first (hung) draw, not only after
+  // it: otherwise the progress bar lingers at the plan's 12/12.
+  assert.deepEqual(artProgress[0], [0, 1]);
 });
 
 /* Blind round 9: kiln/ice script, sample plan hand-written +
@@ -6281,4 +6286,106 @@ test('owner machine: slow wide chunk splits instead of abandoning Qwen', async (
   assert.equal(plan.lines.length, 12); // every line still model-directed
   assert.ok(ranges.includes('0-10') && ranges.includes('0-5') && ranges.includes('5-10'),
     `split happened: ${ranges.join(',')}`);
+});
+
+/* Owner screenshot 2026-12-24: hero "There's" huge over the
+ * corporations line. Stopword-only hero must be dropped;
+ * content heroes survive. Sample-labelled, not a real run. */
+test('owner verdict: stopword-only hero dropped, content hero kept', () => {
+  const caps = [
+    "There's a beautiful word that corporations have.",
+    'It is what it is, the harbour master said.',
+    'The ferry crossed the quiet water at dawn.',
+    'No bridge ever reached the far shore.',
+  ];
+  const heroes = ["There's", 'What It Is', 'The Ferry', 'No Bridge'];
+  const plan = validateModelPlan({ lines: caps.map((c, i) => ({
+    i, grammar: 'subject', subject: 'corporations', visual: 'city towers',
+    hero: heroes[i], eyebrow: `P${i}`, transition: 'cut', camera: 'static',
+    cueWord: 'corporations', sfx: null, items: [],
+  })) }, caps, 'sample-labelled');
+  assert.ok(plan);
+  assert.notEqual(plan.lines[0].hero, "There's", "There's is not typography");
+  assert.equal(plan.lines[0].hero, 'corporations', 'subject type takes over');
+  assert.notEqual(plan.lines[1].hero, 'What It Is');
+  assert.equal(plan.lines[2].hero, 'The Ferry');
+  assert.equal(plan.lines[3].hero, 'No Bridge');
+});
+
+/* Owner verdict 2026-12-24: typography words random and
+ * unnecessary, illogical overlay not matching the scene.
+ * Hero/eyebrow unrelated to line/subject/visual drop;
+ * interpretive type touching the line survives. */
+test('owner verdict: random hero/eyebrow dropped, related type kept', () => {
+  const caps = [
+    "There's a beautiful word that corporations have for it.",
+    'Interest rates rose for the third month in a row.',
+    'The ferry crossed the quiet water at dawn.',
+    'Time flies when you are happy.',
+    'She finally let go of the letter she had kept for years.',
+  ];
+  const mk = (i: number, subject: string, visual: string, hero: string, eyebrow: string) => ({
+    i, grammar: 'subject', subject, visual, hero, eyebrow,
+    transition: 'cut', camera: 'static', cueWord: 'the', sfx: null, items: [],
+  });
+  const plan = validateModelPlan({ lines: [
+    mk(0, 'corporations', 'city towers', 'Freedom', 'SOMEWHERE'),
+    mk(1, 'festival market', 'bunting stalls', 'Celebration', 'PARTY TIME'),
+    mk(2, 'ferry', 'ferry on quiet water', 'Beautiful', 'DAWN'),
+    mk(3, 'clock', 'clock with wings', 'Time Flies', 'HAPPY HOURS'),
+    mk(4, 'letter', 'letter drifting away', 'Letting Go', 'AT LAST'),
+  ] }, caps, 'sample-labelled');
+  assert.ok(plan);
+  assert.equal(plan.lines[0].hero, 'corporations');
+  assert.ok(!plan.lines[0].eyebrow.includes('SOMEWHERE'));
+  assert.notEqual(plan.lines[1].hero, 'Celebration');
+  assert.equal(plan.lines[1].eyebrow, '');
+  assert.equal(plan.lines[2].hero, 'ferry', 'adjective-only hero is not the named thing');
+  assert.equal(plan.lines[3].hero, 'Time Flies');
+  assert.equal(plan.lines[4].hero, 'Letting Go');
+  assert.equal(plan.lines[4].eyebrow, 'AT LAST');
+});
+
+/* Owner verdict 2026-12-24, next gap: mutually-invented
+ * fields. A hero/eyebrow that matches only the model's own
+ * invented visual/subject/action — none of which touches
+ * the spoken line — is still random type over an illogical
+ * object. Invented fields cannot vouch for each other;
+ * type must anchor to the script (this line or earlier,
+ * so pronoun-continuity subjects keep their name). */
+test('owner verdict: invented visual cannot vouch for hero/eyebrow', () => {
+  const caps = [
+    "There's a beautiful word that corporations have for it.",
+    'Interest rates rose for the third month in a row.',
+    'The Titanic struck the iceberg in the dark.',
+    'It sank slowly beneath the cold water.',
+    'Time flies when you are happy.',
+  ];
+  const mk = (i: number, subject: string, visual: string, action: string,
+    hero: string, eyebrow: string) => ({
+    i, grammar: 'subject', subject, visual, action, hero, eyebrow,
+    transition: 'cut', camera: 'static', cueWord: 'the', sfx: null, items: [],
+  });
+  const plan = validateModelPlan({ lines: [
+    mk(0, 'festival market', 'party balloons and celebration bunting',
+      'celebrating wildly', 'Celebration', 'PARTY BALLOONS'),
+    mk(1, 'rocket', 'rocket launch over the pad', 'launching upward',
+      'Rocket Launch', 'LAUNCH DAY'),
+    mk(2, 'Titanic', 'ship striking iceberg', 'striking the iceberg',
+      'Titanic', 'THE ICEBERG'),
+    mk(3, 'Titanic', 'ship sinking beneath water', 'sinking slowly',
+      'Titanic', 'COLD WATER'),
+    mk(4, 'clock', 'clock with wings', 'flying fast', 'Time Flies', 'HAPPY HOURS'),
+  ] }, caps, 'sample-labelled');
+  assert.ok(plan);
+  assert.notEqual(plan.lines[0].hero, 'Celebration',
+    'hero matching only the invented visual is still random');
+  assert.equal(plan.lines[0].eyebrow, '');
+  assert.notEqual(plan.lines[1].hero, 'Rocket Launch');
+  assert.equal(plan.lines[1].eyebrow, '');
+  assert.equal(plan.lines[2].hero, 'Titanic');
+  assert.equal(plan.lines[3].hero, 'Titanic',
+    'pronoun line keeps the subject named in an earlier line');
+  assert.equal(plan.lines[4].hero, 'Time Flies',
+    'interpretive type touching the line survives');
 });

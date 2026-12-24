@@ -109,7 +109,13 @@ export const BGM_BED_FOR_EMOTION: Record<AudioEmotion, string> = {
   hope: 'track-hope-rise',
 };
 
-const MIN_SECTION_SEC = 8;
+// 5s, not 8s: her scenes run ~2.2s, so a real three-scene emotion
+// stretch is ~6.6s — at an 8s minimum it was absorbed into the
+// previous bed and the music never followed the story (Alisha
+// 2026-12-24: BGM illogical, not matching the scene). A 5s section
+// still establishes a bed through the 1.6s crossfade; a one-scene
+// blip (~2.2s) is still absorbed.
+const MIN_SECTION_SEC = 5;
 export const BGM_CROSSFADE_SEC = 1.6;
 
 /** Merge scene emotion cues into bed sections covering the timeline. */
@@ -134,9 +140,23 @@ export function planBgmSections(
   // section (or the next, for a short opener): music that changes
   // every few seconds reads as a mistake, not as emotion.
   const merged: BgmSectionBed[] = [];
-  for (const sec of raw) {
+  for (let i = 0; i < raw.length; i++) {
+    const sec = raw[i];
     const prev = merged[merged.length - 1];
-    if (prev && sec.endSec - sec.startSec < MIN_SECTION_SEC) { prev.endSec = sec.endSec; continue; }
+    if (prev && sec.endSec - sec.startSec < MIN_SECTION_SEC) {
+      // Absorb toward the neighbour the blip belongs with: if the
+      // next section returns to the previous emotion, the blip sits
+      // inside that stretch and the previous bed carries through;
+      // otherwise the blip is the story turning, so it joins the
+      // next section and that bed starts at the turn, not 2s late.
+      const next = raw[i + 1];
+      if (next && next.emotion !== prev.emotion) {
+        next.startSec = sec.startSec;
+      } else {
+        prev.endSec = sec.endSec;
+      }
+      continue;
+    }
     if (prev && prev.endSec - prev.startSec < MIN_SECTION_SEC) {
       sec.startSec = prev.startSec; merged[merged.length - 1] = sec; continue;
     }

@@ -31,7 +31,15 @@ export function directPulseMusic(scenes:readonly (Pick<Scene,'id'|'duration'>&Pa
  for(const s of scenes){if(!Number.isFinite(s.duration)||s.duration<=0)continue;const e=byId.get(s.id)?.emotion??'neutral';weights.set(e,(weights.get(e)??0)+s.duration);total+=s.duration;}
  if(!total)return undefined;
  const ranked=[...weights.entries()].sort((a,b)=>b[1]-a[1]);
- const emotion=ranked[0][1]>total*.5?ranked[0][0]:'neutral';
+ // A clear plurality is the story's mood even under half the
+ // runtime (40% wonder, 25% calm, rest neutral is a wonder
+ // video). The old >50%-or-neutral rule put the neutral bed
+ // under almost every mixed script — BGM that matched nothing
+ // (Alisha 2026-12-24). Neutral wins only when it actually leads
+ // or the vote is genuinely split.
+ const lead=ranked[0],second=ranked[1];
+ const emotion=lead[0]!=='neutral'&&lead[1]>=total*.35&&(!second||lead[1]-second[1]>=total*.1)?lead[0]
+  :lead[1]>total*.5?lead[0]:'neutral';
  // PulseCut brain section plan (owner: BGM follows the story's
  // sections, actually applied — not a plan on paper). Dominant
  // section chooses the bed; duck depth from section duckDb.
