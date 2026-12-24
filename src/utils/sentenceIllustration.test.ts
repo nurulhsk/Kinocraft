@@ -139,13 +139,60 @@ test('generality: full-frame animated layers in 16:9 and vertical for other topi
         assert.ok(signature.length > 3);
         const imgs = elements.filter((e) => e.type === 'image');
         assert.ok(imgs.length >= 3, `${line} ${aspect}`);
-        for (const el of imgs) {
+        imgs.forEach((el, i) => {
           assert.equal(el.fullBleed, true);
           assert.deepEqual([el.x, el.y, el.width, el.height], [0, 0, 100, 100]);
-          assert.ok(el.motionTracks, 'proper animation tracks');
+          if (i === 0) {
+            // Background plane: separate and still, no travel/zoom.
+            assert.equal(el.motionTracks?.x, undefined, `${line} background x`);
+            assert.equal(el.motionTracks?.y, undefined, `${line} background y`);
+            assert.equal(el.motionTracks?.scale, undefined, `${line} background scale`);
+          } else {
+            assert.ok(el.motionTracks, 'proper animation tracks');
+          }
           assert.ok(el.vectorGraphic && el.vectorGraphic.paths.length >= 3);
-        }
+        });
       }
     });
   }
+});
+
+test('owner verdict: background plane never moves, object planes drift without zoom', () => {
+  const lines = [
+    "There's a beautiful word that corporations have.",
+    'Clean energy can power the whole village.',
+    'The boat crossed the river toward the lighthouse.',
+    'Mount Everest would sink beneath the sea.',
+  ];
+  lines.forEach((line, i) => {
+    for (const aspect of ['16:9', '9:16'] as const) {
+      const { elements } = sentenceIllustrationElements(line, i, `a${i}`, 0, aspect, { captions: lines, index: i });
+      const imgs = elements.filter((e) => e.type === 'image');
+      assert.ok(imgs.length >= 3, `${line} ${aspect}`);
+      const [background, ...objects] = imgs;
+      // Background is its own layer and stays exactly still: no
+      // parallax travel, no zoom scale, no travelling loop.
+      assert.equal(background.motionTracks?.x, undefined, `${line} ${aspect} bg x`);
+      assert.equal(background.motionTracks?.y, undefined, `${line} ${aspect} bg y`);
+      assert.equal(background.motionTracks?.scale, undefined, `${line} ${aspect} bg scale`);
+      assert.ok(!background.loopAnimation || background.loopAnimation === 'none',
+        `${line} ${aspect} bg loop ${background.loopAnimation}`);
+      // Object planes above it still live: drift tracks present, but
+      // no zoom-shrink scale track on any of them.
+      assert.ok(objects.some((el) => el.motionTracks?.x || el.motionTracks?.y),
+        `${line} ${aspect} object drift`);
+      for (const el of objects) {
+        // A constant edge-safe scale may remain, and a subject may
+        // carry a whisper of meaning scale (sink 1 -> 0.995), but no
+        // plane zooms: scale range stays within 0.012, never the old
+        // 0.03-0.08 parallax zoom.
+        const scale = el.motionTracks?.scale;
+        if (scale) {
+          const values = scale.map((k) => k.value);
+          assert.ok(Math.max(...values) - Math.min(...values) <= 0.012,
+            `${line} ${aspect} ${el.label} zoom ${JSON.stringify(scale)}`);
+        }
+      }
+    }
+  });
 });

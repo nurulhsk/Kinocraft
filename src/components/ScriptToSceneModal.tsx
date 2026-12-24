@@ -7,7 +7,7 @@ import {readPulsePreferences} from '../utils/pulsePreferences';
 import type { AspectRatio, Scene, VoiceoverVisualStyle,LibraryAsset,VoiceoverTrackMeta } from '../types/studio';
 import { splitScript, type ScriptBeat, type ScriptLayout } from '../utils/scriptToScene';
 const field='w-full rounded-md border border-[#394353] bg-[#10151D] px-3 py-2 text-sm';
-export function ScriptToSceneModal({ratio,onClose,onApply,hasVoiceover,assets=[]}:{ratio:AspectRatio;onClose:()=>void;onApply:(scenes:Scene[],replace:boolean)=>void;hasVoiceover:boolean;assets?:LibraryAsset[]}){
+export function ScriptToSceneModal({ratio,onClose,onApply,hasVoiceover,assets=[]}:{ratio:AspectRatio;onClose:()=>void;onApply:(scenes:Scene[],replace:boolean)=>Promise<void>;hasVoiceover:boolean;assets?:LibraryAsset[]}){
  const [script,setScript]=useState(''),[wpm,setWpm]=useState(145),[lang,setLang]=useState('en'),[style,setStyle]=useState<VoiceoverVisualStyle>('documentary'),[beats,setBeats]=useState<ScriptBeat[]>([]),[error,setError]=useState(''),[replace,setReplace]=useState(false),[animatedExplainer,setAnimatedExplainer]=useState(true);
  const generation=useRef<AbortController|null>(null);const [generating,setGenerating]=useState(false),[status,setStatus]=useState('');
  useEffect(()=>()=>{generation.current?.abort();generation.current=null;},[]);
@@ -27,7 +27,7 @@ export function ScriptToSceneModal({ratio,onClose,onApply,hasVoiceover,assets=[]
    const validate=(scenes:Scene[])=>{assertGeneratedScenes(scenes,duration);};
    const voice:VoiceoverTrackMeta={name:'Script only',audioUrl:'',durationSec:duration,waveform:[],beatTimes:[],pauseTimes:[],cutMode:'hybrid',visualStyle:style};
    validate(execution.scenes); const scenes=execution.scenes;
-   check();onApply(scenes,replace);
+   check();await onApply(scenes,replace);
   }catch(error){if(!controller.signal.aborted&&generation.current===controller)setError(error instanceof Error?error.message:String(error));}
   finally{if(generation.current===controller){generation.current=null;setGenerating(false);}}
  };

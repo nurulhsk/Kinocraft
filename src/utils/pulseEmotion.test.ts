@@ -15,3 +15,28 @@ test('script meaning colours BGM sections, neutral lines carry (owner 2026-12-24
  assert.equal(sea[3].emotion,'tension','section carry, no snap to neutral');
  assert.equal(plan('A table and a chair')[0].emotion,'neutral');
 });
+test('owner verdict: negation scopes to its word, absence lines still colour BGM',()=>{
+ const seq=plan('The advertisement promised a greener tomorrow','Then a small village built its own solar roof','No sunlight reaches the bottom of the sea','Families could not drink the water','The factory kept burning coal','But the town slowly learned to grow food again','No danger here');
+ assert.deepEqual(seq.map(x=>x.emotion),['curiosity','hope','tension','tension','tension','hope','neutral']);
+ assert.equal(plan('A candle burned in the small home')[0].emotion,'calm');
+ assert.equal(plan('No one asked where the money went')[0].emotion,'curiosity');
+});
+test('owner verdict: event emotion beats scenery, valence follows subject',()=>{
+ const one=(caption:string)=>plan(caption)[0].emotion;
+ // Scenery must not calm a disaster; alarm votes must not cancel.
+ assert.equal(one('The river flooded the fields and washed away the bridge'),'tension');
+ assert.equal(one('A storm is coming and the boats must return now'),'urgency');
+ assert.equal(one('Within seconds the fire spread through the market'),'urgency');
+ assert.equal(one('Earthquake tremors shook the buildings at midnight'),'tension');
+ // Rising is only good news for some subjects.
+ assert.equal(one('Prices kept rising while wages stayed the same'),'tension');
+ assert.equal(one('The price of rice doubled in a single year'),'tension');
+ assert.equal(one('Hope rising in the village'),'hope');
+ // Joy/achievement events colour the bed; scenery alone stays calm.
+ assert.equal(one('Clean water finally reached every home in the village'),'hope');
+ assert.equal(one('They planted a thousand trees along the road'),'hope');
+ assert.equal(one('She studied every night and passed the exam'),'hope');
+ assert.equal(one('At dawn the village woke to birdsong'),'calm');
+ assert.equal(one('A candle burned in the small home'),'calm');
+ assert.equal(one('No flood reached the village this year'),'calm');
+});

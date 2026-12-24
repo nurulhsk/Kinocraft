@@ -22,7 +22,7 @@ import { refinePulseHierarchy, emphasizePulseSubject } from './pulseVisualHierar
 import { choosePulseCandidate } from './pulseCandidateEvaluation';
 import { optimizePulseComposition, spacePulseComposition } from './pulseMultiPass';
 import { planPulseNarrative } from './pulseNarrative';
-import { planPulseCamera } from './pulseCinematic';
+import { planPulseObjectMotion } from './pulseCinematic';
 import { sceneDurationSec, sceneCaptionTiming, type SubtitleCue } from './subtitles';
 import type { MotionTracks } from './motionComposer';
 import type { CanvasElement, DetectedBeat, DetectedPause, LibraryAsset, Scene, AspectRatio } from '../types/studio';
@@ -223,7 +223,14 @@ export function directPulseLayers(scenes:readonly Scene[], catalog:readonly Libr
  if(!policy.protectedLayout){const styled=directPulseColors([{...styledScene,elements}],assets)[0];for(let i=0;i<elements.length;i++)elements[i]=styled.elements[i];}
  const identity=preservePulseIdentity(styledScene,elements,assets,previousScene,previousAssets,sceneIndex>0&&chapters[sceneIndex]===chapters[sceneIndex-1],policy.protectedLayout||statistic||!!causalPair||relational||explicit.length>0||storyIntents.length>0);
  for(let i=0;i<elements.length;i++)elements[i]=identity[i];
- const cameraMotion=policy.allowCamera?planPulseCamera(elements,d,context,text,previousScene?.cameraMotion):undefined;
+ // Background never moves (owner 2026-12-24): the lean-in/out
+ // lives on the separate object layer, not a whole-frame camera.
+ // A camera the user set by hand stays hers.
+ const objectMotion=policy.allowCamera?planPulseObjectMotion(elements,d,context,text,previousScene?.elements):undefined;
+ if(objectMotion)for(let i=0;i<elements.length;i++)elements[i]=objectMotion[i];
+ // Only her hand-set camera (manual marker) survives; an unmarked
+ // enabled camera is an older auto build's leftover.
+ const cameraMotion=scene.cameraMotion?.enabled&&scene.cameraMotion.manual?scene.cameraMotion:undefined;
  // A true match cut is safe only when both scenes have identical static geometry,
  // the new clip already starts at the boundary, and neither camera moves.
  const sameBackground=!!previousScene&&previousScene.backgroundType==='solid'&&scene.backgroundType==='solid'&&previousScene.backgroundColor===backgroundColor;

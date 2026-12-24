@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { enhanceGeneratedScenes } from './pulseBridge';
-import { auditMotionSmoothness, balanceCombinedMotion, capAutoSubjectScale, castGraphCurves, castLyricMotion, exitTimingFor, followThroughTracks, graphicElement, GRAPH_CURVES, heroRevealPlan, planSceneMotion, reconcileExitWithTransition, repairMotionSpikes, storyMotionContexts } from './motionDirector';
+import { auditMotionSmoothness, balanceCombinedMotion, capAutoSubjectScale, castGraphCurves, castLyricMotion, exitTimingFor, followThroughTracks, graphicElement, GRAPH_CURVES, heroRevealPlan, planSceneMotion, rebaseMotionTracks, reconcileExitWithTransition, repairMotionSpikes, storyMotionContexts } from './motionDirector';
 import { extractMeaning } from './director';
 import type { Scene } from '../../types/studio';
 import { computeElementAnimationState } from '../../utils/timeline';
-import { easingProgress } from '../../utils/motionComposer';
+import { easingProgress, motionPose } from '../../utils/motionComposer';
 
 const mk = (caption: string, i: number) => ({
   id: `s${i}`, title: `Lyric ${i + 1}`, caption, duration: 4,
@@ -32,8 +32,8 @@ test('song flow: LyricMotion owns typography, bridge directs the world behind it
     assert.ok(!s.elements.some(e => e.label === 'Director eyebrow'),
       'no Director eyebrow over the lyric');
     assert.ok(s.lyricMotion?.layout, 'per-line LyricMotion cast present');
-    assert.ok(s.cameraMotion?.enabled, 'camera cast every song scene');
-    assert.ok((s.cameraMotion?.to.zoom ?? 0) <= 1.06, 'song zoom comfort-capped');
+    assert.ok(!s.cameraMotion?.enabled, 'background never moves: no camera motion, song included');
+    assert.deepEqual(s.cameraMotion?.from, s.cameraMotion?.to, 'still camera pose');
     if (i > 0) assert.equal(s.transition, 'cut', 'song cuts on the lyric line');
   }
   // Chorus repeat rhymes with first occurrence, stronger, but
@@ -118,7 +118,7 @@ test('MotionGraph curves cast by meaning, never linear', () => {
   assert.ok(withCurves.length >= 4, 'graph curves reach directed scenes');
 });
 
-test('CameraIntelligence casting: move varies, zoom never crops type', () => {
+test('owner verdict: background never moves, generated scenes carry no camera motion', () => {
   const lines = [
     'What if the ocean hid a mountain beneath it?',
     'At 1000 meters the sunlight is completely gone',
@@ -126,17 +126,11 @@ test('CameraIntelligence casting: move varies, zoom never crops type', () => {
     'And that is why the deep keeps its secrets',
   ];
   const { scenes: b } = enhanceGeneratedScenes(lines.map(mk), '16:9');
-  const cams = b.map(s => JSON.stringify(s.cameraMotion));
-  assert.ok(new Set(cams).size >= 3, 'framing changes scene to scene');
   for (const s of b) {
-    assert.ok((s.cameraMotion?.from.zoom ?? 0) >= 1 && (s.cameraMotion?.from.zoom ?? 0) <= 1.045);
-    assert.ok((s.cameraMotion?.to.zoom ?? 0) >= 1 && (s.cameraMotion?.to.zoom ?? 0) <= 1.045,
-      'explainer zoom comfort-capped, type never crops');
+    assert.ok(!s.cameraMotion?.enabled, 'no automatic camera motion drags the background');
+    assert.deepEqual(s.cameraMotion?.from, s.cameraMotion?.to, 'still pose, descent included');
+    assert.equal(s.cameraMotion?.from.zoom, 1, 'no static crop zoom either');
   }
-  // Descent is framed down: tilting when the move is earned,
-  // static lower framing when StoryMotion locks the camera.
-  assert.ok((b[1].cameraMotion?.to.y ?? 0) > 50,
-    'descent framing sits lower in the world');
 });
 
 test('lyric cast: emotion and length decide layout family', () => {
@@ -402,7 +396,7 @@ test('60fps rendering grid: directed times land on rendered frames', async () =>
   }
 });
 
-test('camera screen direction continues across cuts, reverses only on return/turn', () => {
+test('owner verdict: background never moves, journey/return lines get no camera pan', () => {
   const lines = [
     'The river carries the boat toward the distant sea',
     'Mountains rise slowly beyond the quiet green valley',
@@ -411,25 +405,10 @@ test('camera screen direction continues across cuts, reverses only on return/tur
     'The road continues past the fields of golden wheat',
   ];
   const { scenes: b } = enhanceGeneratedScenes(lines.map(mk), '16:9');
-  const signs = b.map(s => Math.sign((s.cameraMotion?.to.x ?? 50) - (s.cameraMotion?.from.x ?? 50)));
-  // StoryMotion restraint: camera moves only when earned
-  // (locked scenes sign 0); moving scenes never ping-pong —
-  // direction continues, and the return line is the one
-  // reversal. Forced pan on every scene was the jitter tell.
-  const moving = signs.filter(s => s !== 0);
-  // Single-axis casting (2026-12-24): an earned move may be a
-  // zoom or tilt with no pan at all — direction continuity is
-  // judged on the pans that exist, earned motion on any axis.
-  const axisMoves = b.filter(s => {
-    const f = s.cameraMotion!.from, t = s.cameraMotion!.to;
-    return Math.abs(t.x - f.x) > 0.01 || Math.abs(t.y - f.y) > 0.01
-      || Math.abs(t.zoom - f.zoom) > 0.001;
-  }).length;
-  assert.ok(axisMoves >= 1, `earned moves exist: ${signs}`);
-  assert.ok(signs.filter(s => s === 0).length >= 2,
-    `restraint locks most scenes: ${signs}`);
-  const flips = moving.filter((s, i) => i > 0 && s !== moving[i - 1]).length;
-  assert.ok(flips <= 1, `at most one direction reversal (the return): ${signs}`);
+  for (const s of b) {
+    assert.ok(!s.cameraMotion?.enabled, 'journey/return carried by object layers, not frame pan');
+    assert.deepEqual(s.cameraMotion?.from, s.cameraMotion?.to);
+  }
 });
 
 test('earned camera move is single-axis, never a diagonal pull', () => {
@@ -567,16 +546,14 @@ test('StoryMotion: whole-story arc restrains camera, tension scales travel', () 
   const ctx = storyMotionContexts(caps);
   assert.equal(ctx.length, caps.length);
   const whole = ctx.filter(c => c.cameraWholeFrame).length;
-  assert.ok(whole <= Math.ceil(caps.length / 3),
-    `camera budget ~1/3, got ${whole}/${caps.length}`);
-  assert.ok(ctx.some(c => !c.cameraWholeFrame), 'some frames locked');
+  assert.equal(whole, 0, 'background never moves: zero whole-frame scenes');
   assert.ok(ctx[4].depthEnd > ctx[0].depthEnd, 'depth accumulates across story');
   // Locked scene through the real bridge: camera pose static
   // (from == to), captions/durations untouched, framing still
   // differs from its neighbour.
   const { scenes: b } = enhanceGeneratedScenes(caps.map(mk), '16:9');
   const locked = b.filter((sc, i) => !ctx[i].cameraWholeFrame);
-  assert.ok(locked.length >= 4, 'most scenes locked, layer motion carries');
+  assert.equal(locked.length, caps.length, 'every scene locked, layer motion carries');
   for (const sc of locked) {
     assert.deepEqual(sc.cameraMotion?.from, sc.cameraMotion?.to,
       'locked camera does not drift');
@@ -1086,6 +1063,48 @@ test('owner verdict evening: object animation differs by verb, no default zoom-s
   assert.deepEqual(ft('She sat alone with her grief and tears'), {}, 'grief object is still');
 });
 
+test('owner verdict: past-tense narration still casts varied entrance/exit, not fade everywhere', () => {
+  // Her scripts narrate in past tense. The verb cast only knew
+  // present forms, so sank/crossed/rose/grew/dropped lines all
+  // collapsed to fade in / fade out, and every third element
+  // slid in from the left — the same animation again.
+  const plan = (caption: string, index: number) => planSceneMotion({
+    caption, meaning: extractMeaning(caption), subjectKind: null,
+    duration: 3, index, seed: 5, accent: '#fff', hero: 'X',
+    cueSec: 1, hasRelation: true, total: 12,
+  });
+  const lines = [
+    'The whale sank into the deep',
+    'The boat crossed the river',
+    'The train left the city',
+    'The sun rose over the fields',
+    'The tree grew taller every year',
+    'The price dropped sharply',
+    'The children ran toward the school',
+    'The door closed behind her',
+    'The candle burned in the home',
+  ];
+  const entrances = new Set<string>(); const exits = new Set<string>();
+  const tertiary = new Set<string>();
+  lines.forEach((line, i) => {
+    const p = plan(line, i);
+    entrances.add(p.relation.animation);
+    exits.add(p.subject.exitAnimation);
+    tertiary.add(`${p.tertiary.animation}/${p.tertiary.exitAnimation}`);
+    assert.notEqual(p.relation.animation, 'zoom-in', `no zoom-in: ${line}`);
+    assert.notEqual(p.subject.exitAnimation, 'zoom-out', `no zoom-out: ${line}`);
+  });
+  assert.ok(entrances.size >= 5, `past-tense entrance variety ${[...entrances]}`);
+  assert.ok(exits.size >= 4, `past-tense exit variety ${[...exits]}`);
+  assert.ok(tertiary.size >= 3, `tertiary side rotates ${[...tertiary]}`);
+  // Direction truth: sinking leaves downward, rising leaves upward.
+  assert.equal(plan('The whale sank into the deep', 0).subject.exitAnimation, 'slide-down-out');
+  assert.equal(plan('The sun rose over the fields', 3).subject.exitAnimation, 'slide-up-out');
+  // Heavy line still quiet: variation never forces motion.
+  const grief = plan('She sat alone with her grief and tears in silence', 2);
+  assert.equal(grief.tertiary.animation, 'fade', 'grief tertiary quiet fade');
+});
+
 test('owner verdict: living motion restored, varied, no forced zoom (overcorrection)', () => {
   const plan = (caption: string, index = 1) => planSceneMotion({
     caption, meaning: extractMeaning(caption), subjectKind: null,
@@ -1127,4 +1146,71 @@ test('owner verdict: living motion restored, varied, no forced zoom (overcorrect
     'no living drift on grief');
   // Entrance variety survives the breath underneath it.
   assert.equal(plan('The report was published on Tuesday morning', 0).subject.animation, 'slide-up');
+});
+
+test('owner verdict: third composed element never copies relation animation', () => {
+  const plan = (caption: string, index = 1) => planSceneMotion({
+    caption, meaning: extractMeaning(caption), subjectKind: null,
+    duration: 3.2, index, seed: 5, accent: '#fff', hero: 'X',
+    cueSec: 0.8, hasRelation: true, total: 6,
+  });
+  for (const [caption, i] of [
+    ['The boat and the lighthouse stand in the rain', 1],
+    ['Clean energy grows across the districts', 2],
+    ['The ferry carries people across the river', 3],
+  ] as const) {
+    const p = plan(caption, i);
+    assert.notEqual(p.tertiary.animation, p.relation.animation,
+      `${caption}: tertiary entrance differs from relation`);
+    assert.notEqual(p.tertiary.exitAnimation, p.relation.exitAnimation,
+      `${caption}: tertiary exit differs from relation`);
+    if (p.relation.loopAnimation !== 'none')
+      assert.notEqual(p.tertiary.loopAnimation, p.relation.loopAnimation,
+        `${caption}: tertiary loop differs from relation`);
+    assert.ok(p.tertiary.loopSpeed < p.relation.loopSpeed + 0.01,
+      'tertiary breathes off-pace, not in sync');
+    assert.ok(!['zoom-in', 'blur-in'].includes(p.tertiary.animation), 'no zoom/blur entrance');
+    assert.notEqual(p.tertiary.exitAnimation, 'zoom-out', 'no zoom exit');
+  }
+  // Heavy line: variation never forces motion — quiet fade, no loop.
+  const grief = plan('She sat alone with her grief and tears in silence', 2);
+  assert.equal(grief.tertiary.loopAnimation, 'none', 'grief tertiary still');
+});
+
+test('owner verdict: separated object motion stays on its own box, backdrop still', () => {
+  // Background/object are separate layers now; subject tracks are
+  // offsets around rest but pose x/y is absolute. Unrebased, the
+  // object teleported from its box (x≈24,y≈23) to the frame
+  // corner on play — whole-frame motion in a new form.
+  const rebased = rebaseMotionTracks({
+    x: [{ at: 0, value: 0, easing: 'smooth' }, { at: 1, value: 1.6, easing: 'smooth' }],
+    y: [{ at: 0, value: 0, easing: 'smooth' }, { at: 0.5, value: -1.15, easing: 'smooth' }],
+    rotation: [{ at: 0, value: 0, easing: 'smooth' }, { at: 1, value: 2.4, easing: 'smooth' }],
+  }, { x: 24, y: 23 });
+  assert.equal(rebased?.x?.[0].value, 24);
+  assert.equal(rebased?.x?.[1].value, 25.6);
+  assert.equal(rebased?.y?.[1].value, 21.85);
+  assert.equal(rebased?.rotation?.[1].value, 2.4, 'rotation is box-independent');
+  assert.equal(rebaseMotionTracks(undefined, { x: 24, y: 23 }), undefined);
+
+  for (const caption of [
+    'She sells clay pots at the morning market',
+    'The boat sailed toward the lighthouse at dawn',
+    'Clean energy for every village home',
+  ]) {
+    const scene = enhanceGeneratedScenes([mk(caption, 0)], '16:9').scenes[0];
+    const object = scene.elements.find(e => e.id.endsWith('-director-subject'));
+    const backdrop = scene.elements.find(e => e.id.endsWith('-director-subject-backdrop'));
+    assert.ok(object && backdrop, `${caption}: separate backdrop + object layers`);
+    assert.ok(object!.width < 100 && object!.height < 100, 'object has its own box, not full frame');
+    assert.equal(backdrop!.motionTracks, undefined, 'backdrop carries no object motion');
+    assert.ok(!backdrop!.loopAnimation || backdrop!.loopAnimation === 'none', 'backdrop does not loop');
+    for (const t of [0, 1, 2, 3.2]) {
+      const pose = motionPose(object!, t, scene.duration);
+      assert.ok(Math.abs(pose.x - object!.x) <= 3.2,
+        `${caption} t=${t}: pose x ${pose.x.toFixed(2)} stays at box x ${object!.x.toFixed(2)}`);
+      assert.ok(Math.abs(pose.y - object!.y) <= 3.2,
+        `${caption} t=${t}: pose y ${pose.y.toFixed(2)} stays at box y ${object!.y.toFixed(2)}`);
+    }
+  }
 });

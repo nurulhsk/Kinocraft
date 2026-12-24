@@ -118,32 +118,46 @@ export const BGM_BED_FOR_EMOTION: Record<AudioEmotion, string> = {
 const MIN_SECTION_SEC = 5;
 export const BGM_CROSSFADE_SEC = 1.6;
 
+// A two-scene emotion turn is a real story turn, not a blip: at
+// her ~2.2s scenes it runs 4.4s, under the 5s minimum, so a
+// hopeful ending kept the tension bed, a curious hook opener
+// played calm, and a two-scene sadness stretch joined the next
+// section's bed early (probe 2026-12-24 — BGM not matching the
+// scene). Two scenes totalling >=3.6s establish their own bed
+// (1.6s crossfade still leaves ~2s of the bed itself); a single
+// short scene is still absorbed as a blip.
+const MIN_TURN_SEC = 3.6;
+type RawSection = BgmSectionBed & { sceneCount: number };
+const isBlip = (sec: RawSection): boolean =>
+  sec.endSec - sec.startSec < MIN_SECTION_SEC
+  && !(sec.sceneCount >= 2 && sec.endSec - sec.startSec >= MIN_TURN_SEC);
+
 /** Merge scene emotion cues into bed sections covering the timeline. */
 export function planBgmSections(
   scenes: readonly { id: string; duration: number }[],
   cues: readonly AudioEmotionCue[],
 ): BgmSectionBed[] {
   const byId = new Map(cues.map(c => [c.sceneId, c]));
-  const raw: BgmSectionBed[] = [];
+  const raw: RawSection[] = [];
   let t = 0;
   for (const s of scenes) {
     const d = Number.isFinite(s.duration) && s.duration > 0 ? s.duration : 0;
     if (!d) continue;
     const emotion = byId.get(s.id)?.emotion ?? 'neutral';
     const last = raw[raw.length - 1];
-    if (last && last.emotion === emotion) last.endSec = t + d;
-    else raw.push({ startSec: t, endSec: t + d, trackId: BGM_BED_FOR_EMOTION[emotion], emotion });
+    if (last && last.emotion === emotion) { last.endSec = t + d; last.sceneCount++; }
+    else raw.push({ startSec: t, endSec: t + d, trackId: BGM_BED_FOR_EMOTION[emotion], emotion, sceneCount: 1 });
     t += d;
   }
-  if (raw.length <= 1) return raw;
+  if (raw.length <= 1) return raw.map(({ sceneCount: _n, ...sec }) => sec);
   // Absorb sections too short to establish a bed into the previous
   // section (or the next, for a short opener): music that changes
   // every few seconds reads as a mistake, not as emotion.
-  const merged: BgmSectionBed[] = [];
+  const merged: RawSection[] = [];
   for (let i = 0; i < raw.length; i++) {
     const sec = raw[i];
     const prev = merged[merged.length - 1];
-    if (prev && sec.endSec - sec.startSec < MIN_SECTION_SEC) {
+    if (prev && isBlip(sec)) {
       // Absorb toward the neighbour the blip belongs with: if the
       // next section returns to the previous emotion, the blip sits
       // inside that stretch and the previous bed carries through;
@@ -157,7 +171,7 @@ export function planBgmSections(
       }
       continue;
     }
-    if (prev && prev.endSec - prev.startSec < MIN_SECTION_SEC) {
+    if (prev && isBlip(prev)) {
       sec.startSec = prev.startSec; merged[merged.length - 1] = sec; continue;
     }
     merged.push({ ...sec });
@@ -167,7 +181,7 @@ export function planBgmSections(
     const prev = merged[i - 1];
     if (prev && prev.trackId === sec.trackId) { prev.endSec = sec.endSec; return false; }
     return true;
-  });
+  }).map(({ sceneCount: _n, ...sec }) => sec);
 }
 
 /**

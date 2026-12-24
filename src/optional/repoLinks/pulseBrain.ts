@@ -1429,7 +1429,7 @@ function computeWholeAudio(captions: string[]): PulseBrain {
   };
 }
 
-const EYEBROW_VERBS = new Set(('speak hear tear weep eat heard tore wept eaten rests stops stopped speaks spoke jammed waited listened scanned shaped gathered placed lifted appeared arrived changed turned worked rushed threatened crumble crumbles dissolves destroys destroy races race sings sing bubbles bubble built outlast wakes wake cools cool doubles shout shouted crossed trained lasts last begs begged floats float find finds point points push pushes happen happens move moves grow grows buy buys must read reads test tests sway sways cost costs raise raises keep keeps make makes take takes give gives come comes go goes fall falls rise rises break breaks carry carries dance dances tell tells starve starves hide hides melt melts work works sleep sleeps wash washes clear clears double doubles notice notices bend bends twist twists pulls pull punishes teaches watches reaches touches catches rose stand stood grew sat ran came went took gave brought kept left felt became began spoke wrote sang slept woke fell shook trembled arrived swallowed filled pinned stepped carried learned lit held kept meant sent spent built taught caught bought thought brought remember remembers remembered protect protects protected guard guards guarded weaves throws stitches gathers sprinkles wraps rests lowers binds lashes joins checks dries spreads drills hangs pulls boils cuts shapes counts soaks dyes plaits twists combs sifts threads stirs seals folds pounds packs scrapes washes paints keeps lifts beats').split(' ')); // counts/soaks headlined a songket/raffia setup (blind songket/raffia) // present-tense craft verbs are verbs, not headline nouns: 'Weaves' headlined a kente setup (blind kente)
+const EYEBROW_VERBS = new Set(('speak hear tear weep eat heard tore wept eaten rests stops stopped speaks spoke jammed waited listened scanned shaped gathered placed lifted appeared arrived changed turned worked rushed threatened crumble crumbles dissolves destroys destroy races race sings sing bubbles bubble built outlast wakes wake cools cool doubles shout shouted crossed trained lasts last begs begged floats float find finds point points push pushes happen happens move moves grow grows buy buys must read reads test tests sway sways cost costs raise raises keep keeps make makes take takes give gives come comes go goes fall falls rise rises break breaks carry carries dance dances tell tells starve starves hide hides melt melts work works sleep sleeps wash washes clear clears double doubles notice notices bend bends twist twists pulls pull punishes teaches watches reaches touches catches rose stand stood grew sat ran came went took gave brought kept left felt became began spoke wrote sang slept woke fell shook trembled arrived swallowed filled pinned stepped carried learned lit held kept meant sent spent built taught caught bought thought brought remember remembers remembered protect protects protected guard guards guarded weaves throws stitches gathers sprinkles wraps rests lowers binds lashes joins checks dries spreads drills hangs pulls boils cuts shapes counts soaks dyes plaits twists combs sifts threads stirs seals folds pounds packs scrapes washes paints keeps lifts beats crosses passes reaches').split(' ')); // counts/soaks headlined a songket/raffia setup (blind songket/raffia) // present-tense craft verbs are verbs, not headline nouns: 'Weaves' headlined a kente setup (blind kente)
 /** An eyebrow must read as a designed label, not two random words
  * lifted from the caption ("BEE FIND", "PUSHES SAME", "RAIN &" —
  * blind probe). Verb-led, dangling or generic fallbacks are
@@ -2028,9 +2028,58 @@ const HERO_STOP = new Set(('the a an and or but if when while what why how does 
  * caller's hero names something the line never mentions
  * ("Music" for a bridge line, "Journey" for breaking — blind
  * probe substring traps). Hero type must be honest to the line. */
-const HERO_ADJECTIVES = new Set(('arctic antarctic southern northern eastern western central runner greasy waste brave wise curious loose weak bent careless freezing thin thick narrow wide rough smooth sharp blunt steep gentle fierce proud humble brave lonely hungry thirsty tired sick healthy rich poor free busy ready wrong front hidden blue red green white black purple orange pink grey gray brown spring sudden single small big large little old new last first whole tiny huge quiet silent dark bright deep shallow young ancient empty full heavy soft hard warm cold dry wet slow fast early late own same other another certain broken cracked torn mended lost buried ruby spare steel brass rope winter summer wooden iron glass paper golden silver bad good strange molten frayed fresh final great hot split brittle patient proud round tight clean wrong careless frayed cracked pale clear forked dried frozen missing buried porcelain velvet linen ivory wild tame stronger weaker bigger taller shorter longer wider narrower deeper higher lower richer poorer younger brighter darker louder softer harder faster slower automatic lentil glossy sleepless springy oil cedar love tall short long outer inner flat synthetic draughty emerald coppiced seasoned fibreglass powdered imported fallen tender seeded scorched tarred gaping loose rainy damp stormy windy frosty misty soggy humid').split(' ')); // rainy week / damp sack headline the thing at risk, not the weather modifier (blind gochujang/mesquite) // fallen nuts / tender fronds / seeded nets hero the head, not the modifier (blind shea/nori); love as modifier ('a love spoon') heroes Spoon; Love the theme is concept art, handled before mainNoun
-const HERO_NOT_NOUN = new Set(('litre litres liter liters kilo kilos gram grams metre metres meter meters who whom whose afternoon evening morning longer shorter wider narrower before after forever again nearly almost down up beneath step back twice now every nightfall dawn noon midnight some others everyone someone anyone nobody guard imagine rebuilt replace end somebody anybody nothing something everything would could should faster slower bigger smaller across through behind beside between among within without toward towards upon onto each other aside warmth january february march april may june july august september october november december times week weeks month months twenty thirty forty fifty sixty seventy eighty ninety floors along high said looked year winters summers north south east west near across spun sank hid begged too very once more').split(' '));
+const HERO_ADJECTIVES = new Set(('arctic antarctic southern northern eastern western central runner greasy waste brave wise curious loose weak bent careless freezing thin thick narrow wide rough smooth sharp blunt steep gentle fierce proud humble brave lonely hungry thirsty tired sick healthy rich poor free busy ready wrong front hidden blue red green white black purple orange pink grey gray brown spring sudden single small big large little old new last first whole tiny huge quiet silent dark bright deep shallow young ancient empty full heavy soft hard warm cold dry wet slow fast early late own same other another certain broken cracked torn mended lost buried ruby spare steel brass rope winter summer wooden iron glass paper golden silver bad good strange molten frayed fresh final great hot split brittle patient proud round tight clean wrong careless frayed cracked pale clear forked dried frozen missing buried porcelain velvet linen ivory wild tame stronger weaker bigger taller shorter longer wider narrower deeper higher lower richer poorer younger brighter darker louder softer harder faster slower automatic lentil glossy sleepless springy oil cedar love tall short long outer inner flat synthetic draughty emerald coppiced seasoned fibreglass powdered imported fallen tender seeded scorched tarred gaping loose rainy damp stormy windy frosty misty soggy humid local rural urban modern traditional natural global national regional burnt burned rotten stale spoiled').split(' ')); // prenominal modifier heroes its head: burnt batch -> Batch, local mechanic -> Mechanic, modern factory -> Factory (visible bakery proof 2026-12-24); rainy week / damp sack headline the thing at risk, not the weather modifier (blind gochujang/mesquite) // fallen nuts / tender fronds / seeded nets hero the head, not the modifier (blind shea/nori); love as modifier ('a love spoon') heroes Spoon; Love the theme is concept art, handled before mainNoun
+const HERO_NOT_NOUN = new Set(('litre litres liter liters kilo kilos gram grams metre metres meter meters who whom whose afternoon evening morning longer shorter wider narrower before after forever again nearly almost down up beneath step back twice now every nightfall dawn noon midnight some others everyone someone anyone nobody guard imagine rebuilt replace end somebody anybody nothing something everything would could should faster slower bigger smaller across through behind beside between among within without toward towards upon onto each other aside warmth january february march april may june july august september october november december times week weeks month months twenty thirty forty fifty sixty seventy eighty ninety floors along high said looked year winters summers north south east west near across spun sank hid begged too very once more meanwhile however instead afterwards afterward often sometimes always also soon later').split(' ')); // sentence-initial adverb/discourse marker is when/how, not what: 'Meanwhile the children waited…' heroes Children, never Meanwhile
+/** Existence-negated things are absent, so they cannot headline
+ * the scene (visible proof 2026-12-24: "pots keep water cool
+ * without a single drop of electricity" heroed Electricity — the
+ * one thing the line says is NOT there; typography must name
+ * what is present). Strip the negated phrase and read the hero
+ * from the affirmed remainder. "No doubt…", "no longer…" and
+ * "without stopping…" negate no thing and stay untouched. */
+export function affirmedForHero(caption: string): string {
+  return caption
+    .replace(/\bwithout (?:a |an |the )?(?:single |one )?(?:drop|piece|sheet) of \w+/gi, '')
+    .replace(/\bwithout (?:a |an |the )?(\w+)/gi,
+      (m, w) => /^(?:stopping|waiting|asking|looking|thinking|saying|knowing|moving|turning|speaking|warning|hesitation|doubt|fear|shame|end|pause|rest)$/i.test(w) ? m : '')
+    .replace(/\bno (?!doubt\b|longer\b|more\b|less\b|matter\b|wonder\b)(\w+)\b/gi, '')
+    .replace(/\s{2,}/g, ' ').trim();
+}
+/** Metaphor vehicle / transformation verb is not the hero
+ * (visible probe 2026-12-24: 'Time is a thief' heroed Thief,
+ * 'her words were a knife' Knife, 'a river of money' River,
+ * 'one seed becomes a forest' Becomes — typography naming the
+ * picture-word or the verb, not what the line is about, owner
+ * verdict: typography unnecessary/wrong, illogical object).
+ * Structural frames: a transformation headlines its result, a
+ * copula metaphor with an abstract subject headlines the
+ * subject, a landscape-of-abstract headlines the real thing
+ * flowing. Literal controls stay: 'wood becomes light, he
+ * said' (no article, aphorism), 'turned into the lane'
+ * (direction, not transformation), 'a mountain of fire'
+ * (literal contents, not in the abstract list). */
+const ABSTRACT_SUBJECT = /^(?:time|silence|grief|hope|fear|love|anger|memory|memories|hunger|poverty|debt|freedom|truth|life|death|money|news|words|language|music|history|future|past|childhood|loneliness|courage|patience|kindness|cruelty|power|knowledge|dream|dreams|faith|shame|pride|joy|sorrow|pain|darkness|light)$/i;
+function heroFrameOf(caption: string): string | null {
+  const cap = (w: string) => w.replace(/^./, c => c.toUpperCase());
+  const trans = caption.match(/\b(?:becomes?|became|turns into|turned into|grows into|grew into|changes into|changed into)\s+(?:a|an)\s+(?:(?:tall|small|big|large|little|whole|new|old|young|quiet|silent|dark|bright|deep|empty|full|heavy|soft|hard|warm|cold|dry|wet|slow|fast|early|late|wild|tame|great|tiny|huge|ancient|golden|silver|wooden|iron|glass|paper|broken|cracked|torn|lost|hidden|single|first|last|final|fresh|ripe|green|blue|red|white|black|brown|grey|gray|pink|purple|orange)\s+)?(\w+)\b/i)
+    ?? caption.match(/\b(?:becomes?|became|turns into|turned into|grows into|grew into|changes into|changed into)\s+(ice|steam|dust|gold|stone|glass|smoke|ash|water|fire|silk|thread|cloth|paper|oil|wine|bread)\b/i);
+  if (trans && !HERO_ADJECTIVES.has(trans[1].toLowerCase())
+    && !HERO_STOP.has(trans[1].toLowerCase())
+    && !EYEBROW_VERBS.has(trans[1].toLowerCase())) return cap(trans[1]);
+  const copula = caption.match(/^\s*(?:the\s+|her\s+|his\s+|their\s+|my\s+|our\s+)?(\w+)\s+(?:is|was|are|were)\s+(?:a|an|the)\s+(?:\w+\s+)?(\w+)\b/i);
+  if (copula && ABSTRACT_SUBJECT.test(copula[1])) return cap(copula[1]);
+  const landscape = caption.match(/\b(?:a|an|the)\s+(?:river|sea|ocean|flood|wave|storm|mountain|forest|desert|rain|tide|stream|lake|wall|blanket|carpet)\s+of\s+(money|debt|grief|faces|letters|applause|anger|hope|fear|silence|words|people|children|flowers|stars|light|darkness|pain|joy|memories|dreams|questions|answers|complaints|requests|visitors|tourists|cars|houses|books|papers|emails|messages)\b/i);
+  if (landscape) return cap(landscape[1]);
+  return null;
+}
 export function mainNounOf(caption: string): string | null {
+  const affirmed = affirmedForHero(caption);
+  if (affirmed && affirmed !== caption.trim()) {
+    const inner = mainNounOf(affirmed);
+    if (inner) return inner;
+  }
+  const heroFrame = heroFrameOf(caption);
+  if (heroFrame) return heroFrame;
   // Blind probe (bat/peat/lavender/caulker/diviner): hooks heroed
   // the maker's proper name, legacy lines the relative, reveals
   // the room/water/near, payoffs the buyer/crew/drillers. The
@@ -2106,7 +2155,7 @@ export function mainNounOf(caption: string): string | null {
     return singular(qualityTurnRisk[1]).replace(/^./, ch => ch.toUpperCase()); // can darken the syrup, and the sweetness turns bitter heroes Syrup, the worked thing, not its quality (blind sorghum)
   const riskConsequenceSubject = caption.match(/^\s*one\b[^.]*\bcan (?:soften|scatter|snap|break|stain|ruin|spoil|shatter|split|crack|sour|dilute|speckle|choke|drag|jam|flake|blunt|shred|tear|kill|flood|fool|destroy|wreck|crush|drown|starve|freeze|taint|blur) (?:a |an |the )?(?:\w+ )?(pattern|motif|design)\b/i) // can break the zigzag motif heroes Motif, not its modifier (blind kente)
     ?? caption.match(/^\s*one\b[^.]*\bcan (?:let|allow) [^.,]*?\b(?:flood|soak|stain|blur|spoil|ruin) (?:a |an |the )?(\w+)\b/i) // one loose stitch can let dye flood the pattern heroes Pattern, not the diamonds blurring after; dye seeping under wax, lines staining after the comma, heroes Line (blind shibori/pysanky)
-    ?? caption.match(/^\s*one\b[^.]*\bcan (?:soften|scatter|snap|break|stain|ruin|spoil|shatter|split|crack|sour|dilute|speckle|choke|drag|jam|flake|blunt|shred|tear|kill|flood|fool|destroy|wreck|crush|drown|starve|freeze|taint|blur|wash|weaken) (?:a |an |the )?(?:fresh |whole |new |blue |black |wet )?(?!(?:mid|half|full|well|ill)-)(\w+)\b/i) // can snap mid-row heroes the pattern puckering, not Mid (blind pandan)
+    ?? caption.match(/^\s*one\b[^.]*\bcan (?:soften|scatter|snap|break|stain|ruin|spoil|shatter|split|crack|sour|dilute|speckle|choke|drag|jam|flake|blunt|shred|tear|kill|flood|fool|destroy|wreck|crush|drown|starve|freeze|taint|blur|wash|weaken) (?:a |an |the )?(?:(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|\d+) )?(?:fresh |whole |new |blue |black |wet )?(?!(?:mid|half|full|well|ill)-)(\w+)\b/i) // can snap mid-row heroes the pattern puckering, not Mid (blind pandan); can ruin forty pots heroes Pot, never the bare number Forty (visible proof 2026-12-24)
     ?? caption.match(/^\s*one\b[^.]*\bcan\b[^.]*,\s+and (?:a|an) (?:day|morning|week|season) of (\w+)\b/i)
     ?? caption.match(/^\s*one\b[^.]*\bcan\b[^.]*,\s+and (?:the|a|an) (?:whole |white |bright |fine |thin |small |long |golden |tender |sweet |bitter |sharp |woven |fresh |finished )?(?:morning )?(\w+)(?!\s+(?:pattern|motif|design)\b) \w+\b/i); // the woven cloth splits heroes Cloth, not Woven (blind banana) // 'the diamond pattern sags' heroes Pattern below, not its modifier (blind kilim); the object the flaw can damage heroes first (card/note, not the ship/chord in the consequence); only a let/seep/slip risk with no damaged object heroes the consequence subject
   const containerRisk = caption.match(/^\s*one\b[^.]*\bcan (?:spoil|sour|taint|ruin) (?:a |an |the )?(?:whole )?(?:kettle|pot|pan)\b[^.]*,\s+and (?:the|a|an) (?:\w+ )?(\w+) (?:turns|goes|sours|spoils|blackens)\b/i);
@@ -3141,7 +3190,7 @@ export function mainNounOf(caption: string): string | null {
     return words[1].replace(/^./, c => c.toUpperCase()); // 'tall rushes and…' / 'polished rice until…' fragments; 'warm water wakes…' is a subject clause, not this
   const first = words[0];
   if (first && first.length >= 3 && !HERO_STOP.has(first.toLowerCase())
-    && !EYEBROW_VERBS.has(first.toLowerCase()) && !/(?:ing|ed)$/i.test(first)
+    && !EYEBROW_VERBS.has(first.toLowerCase()) && !/(?:ing|ed)$/i.test(first) && !(/(?:ly)$/i.test(first) && !/^(?:family|belly|jelly|ally|assembly|supply|reply|butterfly|dragonfly|firefly)$/i.test(first))
     && !HERO_ADJECTIVES.has(first.toLowerCase()) && !HERO_NOT_NOUN.has(first.toLowerCase()) && !/^(yet|but|so|warm|cold)$/i.test(first)
     && !/^(when|then|but|and|she|he|they|give|outside|years|for|by|under|now|once|here|there|today|yesterday|tomorrow|finally|suddenly|slowly|quietly|inside|above|below|after|before|with|without|into|over|how|why|what|who|where)$/i.test(first)
     && !/^(a|an|the|my|your|our|their|his|her|every|each)$/i.test(first))
@@ -3183,6 +3232,12 @@ export function brainHero(line: BrainLine, fallback: string): string {
     const side = (s: string) => (s.replace(/^(?:the|a|an|your|our|their)\s+/i, '')
       .split(/\s+/).pop() ?? s).replace(/^./, c => c.toUpperCase());
     return `${side(line.comparison.left)} vs ${side(line.comparison.right)}`;
+  }
+  // Metaphor vehicle / transformation verb fallback yields to
+  // the line's real thing (Thief/Knife/River/Becomes probe).
+  if (!/\d/.test(fallback) && !line.namedThing) {
+    const frame = heroFrameOf(line.caption);
+    if (frame) return frame;
   }
   if (line.resolvedTopic && !line.namedThing && /^(depth|space|object|visual|scene|thing|it|this|that)$/i.test(fallback.trim())) {
     // The carried topic names the pronoun only when the line
@@ -3346,6 +3401,14 @@ export function brainHero(line: BrainLine, fallback: string): string {
     const main = mainNounOf(line.caption);
     if (main && main.toLowerCase() !== fallback.trim().toLowerCase()
       && main.toLowerCase() + 's' !== fallback.trim().toLowerCase()) return main; // dries the pods, sifts the flour headlines Flour, not the first step's Pods (blind mesquite)
+  }
+  // A fallback naming only the absent thing ("Electricity" for
+  // "without a drop of electricity") is unnecessary typography:
+  // the present thing headlines instead.
+  if (!/\d/.test(fallback) && heroInLine(fallback, line.caption)
+    && !heroInLine(fallback, affirmedForHero(line.caption))) {
+    const main = mainNounOf(line.caption);
+    if (main && main.toLowerCase() !== fallback.trim().toLowerCase()) return main;
   }
   if (!/\d/.test(fallback) && !heroInLine(fallback, line.caption))
     // The line's own noun first; a carried topic only when the

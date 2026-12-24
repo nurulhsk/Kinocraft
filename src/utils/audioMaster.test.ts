@@ -1,4 +1,4 @@
-import {test} from 'node:test';import assert from 'node:assert/strict';import type {VideoProject} from '../types/studio';import type {VoxScoreReactionState} from './voxScoreEngine';import {masterGains,masterMusic,narrationActivity,normalizeAudioMaster,AUDIO_MASTER_PRESETS} from './audioMaster';
+import {test} from 'node:test';import assert from 'node:assert/strict';import type {VideoProject} from '../types/studio';import type {VoxScoreReactionState} from './voxScoreEngine';import {createExportMixBus,EXPORT_MIX_LIMITER,masterGains,masterMusic,narrationActivity,normalizeAudioMaster,AUDIO_MASTER_PRESETS} from './audioMaster';
 const p={audioVolume:.8,scenes:[],voiceover:{audioUrl:'voice',durationSec:10,waveform:[0,0,1,1,0,0]}} as unknown as VideoProject;
 const active={...p,audioMaster:AUDIO_MASTER_PRESETS.Balanced};
 const r={timeSec:5,targetGain:.4,duckReductionDb:-2} as VoxScoreReactionState;
@@ -67,4 +67,30 @@ test('normalized display waveform never attenuates the voice (owner 2026-12-24: 
  assert.ok(g.voice>=.85,`voice master ${g.voice} must stay loud/clear`);
  // BGM/SFX remain under the voice, not over it.
  assert.ok(g.music<g.voice&&g.foley<g.voice,`music ${g.music} foley ${g.foley} under voice ${g.voice}`);
+});
+
+test('export mix bus is a peak limiter, never a voice compressor (owner 2026-12-24: voiceover faded)',()=>{
+ // Old bus: -3dB threshold, 12:1, knee 5, default .25s release.
+ // Her sea voice peaks ~-0.45dBTP, so export applied ~2.4dB gain
+ // reduction on speech peaks (pumping, quieter than preview) and
+ // BGM/SFX peaks pushed the voice down too. The limiter ceiling
+ // must sit at the mix plan's -1dBTP so speech peaks see only
+ // momentary ~0.5dB reduction, while coincident peaks still
+ // cannot hard-clip the int16 conversion.
+ const gr=(peakDb:number,thresholdDb:number,ratio:number)=>
+  Math.max(0,peakDb-thresholdDb)*(1-1/ratio);
+ assert.ok(gr(-.45,EXPORT_MIX_LIMITER.thresholdDb,EXPORT_MIX_LIMITER.ratio)<=.6,
+  'speech peak gain reduction stays momentary');
+ assert.ok(gr(-.45,-3,12)>2,'old bus really did pump the voice (regression reference)');
+ assert.equal(EXPORT_MIX_LIMITER.kneeDb,0);
+ assert.ok(EXPORT_MIX_LIMITER.attackSec<=.002&&EXPORT_MIX_LIMITER.releaseSec<=.15);
+ // Wiring: the factory applies exactly that config and connects.
+ const param=()=>({value:0});
+ const node={threshold:param(),knee:param(),ratio:param(),attack:param(),release:param(),
+  connectedTo:null as unknown,connect(to:unknown){this.connectedTo=to;}};
+ const ctx={createDynamicsCompressor:()=>node} as unknown as BaseAudioContext;
+ const out={} as AudioNode;
+ assert.equal(createExportMixBus(ctx,out),node as unknown);
+ assert.equal(node.threshold.value,-1);assert.equal(node.ratio.value,20);
+ assert.equal(node.connectedTo,out);
 });

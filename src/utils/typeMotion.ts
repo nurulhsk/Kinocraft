@@ -17,6 +17,16 @@ export function splitText(text:string,split:TypeMotionSettings['split']):string[
  return typeof Intl.Segmenter==='function'?Array.from(new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(text),s=>s.segment):Array.from(text);
 }
 export function typeProgress(time:number,index:number,count:number,s:TypeMotionSettings){return clamp((time-(s.reverse?count-1-index:index)*s.stagger)/s.duration);}
+/** When the last staggered token lands. Preview used duration+2s
+ * as its settled shortcut, so a long headline (stagger .5 x 20
+ * words = 10s of reveal) froze mid-reveal in preview while
+ * export kept animating — preview/export parity break. Token
+ * count matches drawTypeMotion's non-space tokens; wrapping
+ * never changes it. */
+export function typeMotionSettledTime(text:string,s:TypeMotionSettings):number{
+ const count=s.split==='line'?(text.trim()?1:0):splitText(text,s.split).filter(t=>/\S/u.test(t)).length;
+ return s.duration+Math.max(0,count-1)*s.stagger;
+}
 // Ease-out depart curve, same quintic as layer entrances
 // (timeline easeOutDepart / motionComposer sineOut): front-loaded
 // (70% by midpoint, sine-out's 70.7%) but it departs gently.

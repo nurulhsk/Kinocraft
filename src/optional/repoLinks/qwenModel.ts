@@ -34,6 +34,20 @@ export type ModelTransition = 'cut' | 'dissolve' | 'slide' | 'wipe' | 'zoom' | '
 export type ModelCamera = 'static' | 'push-in' | 'pull-out' | 'pan-left' | 'pan-right' | 'tilt-up' | 'tilt-down';
 export type ModelGrammar = 'subject' | 'typography' | 'comparison' | 'data' | 'concept' | 'map' | 'list';
 
+/** One separate object layer the model wants in the scene
+ * (owner verdict 2026-12-24 evening: background and object are
+ * different things — objects come as separate transparent
+ * PNG/SVG-style layers over a still background, many layers
+ * with many objects as the line needs, each landing on its own
+ * spoken word; one object + typography is not a video). */
+export interface ModelPlanLayer {
+  /** The concrete object, named as the line names it. */
+  object: string;
+  /** Spoken word in this line this layer lands on. */
+  cueWord: string;
+  /** What this object does in the scene, few words. */
+  action: string;
+}
 export interface ModelPlanLine {
   i: number;
   role: 'hook' | 'setup' | 'build' | 'turn' | 'payoff' | 'close';
@@ -67,6 +81,10 @@ export interface ModelPlanLine {
   rightValue: string | null;
   value: string | null;
   items: string[];
+  /** Separate object layers composing the scene, in spoken
+   * order. Empty when the line truly has one thing or a
+   * grammar scene composes itself. */
+  layers: ModelPlanLayer[];
 }
 export interface ModelScenePlan {
   topic: string;
@@ -102,6 +120,48 @@ const CAMERAS: ModelCamera[] = ['static', 'push-in', 'pull-out', 'pan-left', 'pa
 const GRAMMARS: ModelGrammar[] = ['subject', 'typography', 'comparison', 'data', 'concept', 'map', 'list'];
 const ROLES: ModelPlanLine['role'][] = ['hook', 'setup', 'build', 'turn', 'payoff', 'close'];
 const GENERIC_HERO = /^(object|space|thing|scene|visual|image|picture|topic|subject)$/i;
+// A true symbol/synonym of a spoken word may stand for it
+// (clock over time, solar panel over clean energy) — for the
+// subject and for a composed layer alike. An object touching
+// nothing spoken is invented, however pretty.
+const SYMBOL_OF: Record<string, string[]> = {
+  clock: ['time', 'hour', 'minute', 'deadline', 'year'],
+  hourglass: ['time', 'hour', 'minute', 'deadline'],
+  mountain: ['everest', 'himalaya', 'peak', 'summit'],
+  heart: ['love', 'affection', 'romance'],
+  bulb: ['idea', 'invention', 'thinking', 'thought'],
+  lightbulb: ['idea', 'invention', 'thinking', 'thought'],
+  scale: ['justice', 'balance', 'fairness', 'weigh', 'law'],
+  seed: ['growth', 'grow', 'future', 'beginning', 'plant'],
+  sprout: ['growth', 'grow', 'future', 'beginning'],
+  chart: ['rate', 'inflation', 'economy', 'growth', 'percent', 'data', 'market', 'price', 'profit', 'revenue'],
+  graph: ['rate', 'inflation', 'economy', 'growth', 'percent', 'data', 'market', 'price', 'profit', 'revenue'],
+  solar: ['clean', 'renewable', 'green', 'energy', 'power', 'climate', 'sustainable', 'sun', 'sunlight'],
+  turbine: ['clean', 'renewable', 'green', 'energy', 'power', 'climate', 'wind'],
+  globe: ['world', 'planet', 'climate', 'global', 'earth'],
+  key: ['success', 'unlock', 'solution', 'access', 'secret'],
+  door: ['opportunity', 'future', 'chance', 'beginning'],
+  compass: ['direction', 'lost', 'journey', 'guide', 'path'],
+  anchor: ['stability', 'hope', 'steady', 'safety'],
+  candle: ['hope', 'memory', 'prayer', 'remembrance'],
+  tree: ['growth', 'root', 'family', 'nature', 'life'],
+  boat: ['ferry', 'ship', 'harbour', 'harbor', 'sea', 'ocean', 'voyage', 'journey'],
+  ship: ['ferry', 'boat', 'harbour', 'harbor', 'sea', 'ocean', 'voyage', 'titanic'],
+  vehicle: ['car', 'bus', 'truck', 'traffic', 'road'],
+  house: ['home', 'family', 'shelter'],
+  home: ['house', 'family', 'shelter'],
+  bicycle: ['bike', 'cycling', 'ride'],
+  bike: ['bicycle', 'cycling', 'ride'],
+  airplane: ['plane', 'flight', 'airport', 'fly'],
+  plane: ['airplane', 'flight', 'airport'],
+  elephant: ['memory', 'remember', 'forget'],
+  volcano: ['anger', 'erupt', 'fury'],
+  storm: ['trouble', 'anger', 'fear', 'doubt', 'crisis'],
+  sunrise: ['hope', 'beginning', 'future', 'dawn', 'morning'],
+  bridge: ['connection', 'connect', 'gap', 'divide', 'link'],
+  river: ['flow', 'journey', 'stream'],
+  lighthouse: ['guide', 'hope', 'warning', 'shore', 'coast'],
+};
 /** An eyebrow carrying a reality marker is meaning, not a
  * stuck template: two TO COME / IMAGINED scenes in a row
  * must both keep it, or the second draws as present fact. */
@@ -120,12 +180,12 @@ export const QWEN_SYSTEM_PROMPT = `You are the director brain inside PulseCut, a
 
 Rules you must follow:
 - Style is simple flat icon/illustration/typography design. Never realistic people, houses, water or jungle.
-- The visual must show the line's core meaning specifically. "Everest under the sea" = a huge mountain submerged in ocean, not a tree shape. A metaphor is pictured as the idea, not the literal words.
-- Hero type is 1-3 needed words only (the named thing in this line). NEVER put the whole caption on screen, never a random or merely descriptive word ("Freedom", "Beautiful") that the line does not name. Eyebrow says where we are in the story, short, and must belong to this scene - no illogical overlay label. Keep every field short: subject at most 4 words, action at most 6, visual at most 14 words.
+- The visual must show the line's core meaning specifically. "Everest under the sea" = a huge mountain submerged in ocean, not a tree shape. A metaphor is pictured as the idea, not the literal words. Subject and visual must belong to this line - an unrelated object (a festival market over corporations, a rocket over interest rates) is worse than honest typography.
+- Typography only when needed: hero is 1-3 needed words (a name, number, question or concept the objects cannot say), eyebrow only when it adds where we are. When the objects carry the scene, leave hero and eyebrow empty - unnecessary type over a composed scene is wrong. NEVER the whole caption, never a random word the line does not name. Keep fields short: subject at most 4 words, action at most 6, visual at most 14 words.
 - Every scene gets equal care, first to last. Framing, camera and composition visibly change as meaning develops; the topic world stays recognisable in every scene. The subject sits inside the frame with margin around it, never filling the whole screen.
 - Transitions are earned by meaning and mostly clean cuts: cut is the default, slide only for a comparison or a journey continuing sideways, dip-black only for a real chapter/world change. Never dissolve, blur, wipe or zoom.
 - Camera is static by default. Move it only when the line earns it (tilt down for a descent, pan for a journey, a slight push-in for a question/reveal, pull-out for a conclusion), one axis at a time, gently. Stillness is a decision, not a failure.
-- Layers land on the spoken cue word. Nothing from a future line appears early.
+- Compose with layers: background is separate and still; every object is its own transparent layer over it, never baked into the background. When the line joins things ("the boat crossed the river past the lighthouse"), give layers: 2-4 objects the line names, each with the spoken cueWord it lands on and its action, in spoken order, so the scene builds word by word. One object plus typography is not enough when the line names more. Nothing from a future line appears early.
 - Negation is meaning, contractions included: a thing the line says is absent ("no bridge", "it wasn't a ferry", "the train never came", "the bridge was never built") must not be drawn as present in subject, visual, hero or action - use typography/concept for the absence. Never SFX for a sound the line says did not happen ("the bell didn't ring", "the rain stopped", "the bell almost rang", a dreamed sound).
 - Reality: a subject the line only imagines, dreams, hopes for, asks or wonders about, supposes, fears, expects, plans, promises, wants, claims, searches or waits for, remembers, reports, believes or thinks seemed so, wishes, pretends, needs, calls former, or places in the future - or puts inside a story, film, painting, song, letter, report, plan, screen, simulation, theory, legend or memory - is NOT present fact. It may be pictured as that imagined/asked/coming thing, but the eyebrow must carry its marker (IMAGINED, DREAMED, HOPED, ASKED, WONDERED, SUPPOSED, FEARED, EXPECTED, PLANNED, PROMISED, WANTED, CLAIMED, SOUGHT, AWAITED, REMEMBERED, REPORTED, BELIEVED, SEEMED, PRETENDED, NEEDED, FORMER, TOMORROW, TO COME, IF, MAYBE, IN THE STORY, IN THE FILM, IN THE PAINTING, IN THE SONG, IN THE LETTER, IN THE REPORT, IN THE PLAN, IN THE SCREEN, IN THE SIMULATION, IN THEORY, ON PAPER, AS IF, EXAMPLE), never bare present type. A thing that never came, that they lacked, that remained unbuilt, or named with an absence adjective ("an unbuilt bridge", "a missing boat", "a vanished lighthouse") is absent: typography "No boat", not the arriving thing. But a present definite thing ("she described the boat beside her"), a long-awaited thing that has arrived, a past routine ("the boat would wait every dawn"), a boat travelling ("going to Chittagong"), an unsent letter, a forgotten boat, and a missing part ("the missing mast") are present and stay bare.
 - BGM mood follows the whole arc and its sections. SFX only for a real named event the line asserts happened or is happening, else null - a sound your own visual invents (a bell over a quiet harbour), or one only imagined, asked about, conditional, claimed or in the future, is not an event.
@@ -156,6 +216,9 @@ const PLAN_SCHEMA = {
           left: { type: ['string', 'null'] }, right: { type: ['string', 'null'] },
           leftValue: { type: ['string', 'null'] }, rightValue: { type: ['string', 'null'] },
           value: { type: ['string', 'null'] }, items: { type: 'array', items: { type: 'string' } },
+          layers: { type: 'array', items: { type: 'object', properties: {
+            object: { type: 'string' }, cueWord: { type: 'string' }, action: { type: 'string' },
+          }, required: ['object', 'cueWord'] } },
         },
         // Grammar-content fields are NOT required: forcing the
         // model to decode "left":null,"right":null,... on every
@@ -509,6 +572,10 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
       leftValue: str(l.leftValue, 64) || null, rightValue: str(l.rightValue, 64) || null,
       value: str(l.value, 64) || null,
       items: Array.isArray(l.items) ? [...new Set(l.items.map(x => str(x, 32)).filter(Boolean))].slice(0, 4) : [],
+      layers: Array.isArray(l.layers) ? l.layers
+        .filter(x => x && typeof x === 'object')
+        .map(x => ({ object: str((x as any).object, 40), cueWord: str((x as any).cueWord, 32), action: str((x as any).action, 60) }))
+        .filter(x => x.object) : [],
     });
   });
   if (!lines.length) return null;
@@ -1714,6 +1781,10 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
             // exclusion "rather than coffee" still excludes).
             (q === 'than' && !exclusion) ||
             /^(but|only|with|then|so|she|he|they|we|you|it|i|its|his|her|their|my|our|your|was|were|is|are|had|has|have|did|does|went|came|found|crossed|walked|ran|stood|sat)$/.test(q) ||
+            // A preposition ends the absent thing's scope:
+            // "no bridge over the river" absents the bridge,
+            // the river it would cross is present to draw.
+            /^(over|on|in|under|by|at|across|through|near|beside|behind|before|after|for|from|into|onto|upon|against|along|around|between|below|above)$/.test(q) ||
             // An -ed verb after the first item's modifiers
             // starts a new clause ("no rope was packed, a
             // lamp…"); early -ed is a modifier ("folded map").
@@ -1724,11 +1795,12 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
         }
         return false;
       };
-      // A -less compound states the absence outright:
-      // "a boatless harbour" drew the boat present because
-      // no separate head token exists to negate.
-      if (spoken.some(w => w === `${head}less`)) return true;
-      return spoken.some((w, idx) => stem(w) === head && (
+      // Per-occurrence absence: a thing first absent then
+      // present ("no bridge stood there then, but the bridge
+      // opened in spring") is present — demoting the whole
+      // line to typography erased the arrival the line is
+      // about. Absent only when every mention is negated.
+      const negatedOccurrence = (idx: number): boolean => (
         // "They lacked a bridge" drew the bridge present —
         // lacking is absence with a verb, no negator to see.
         spoken.slice(Math.max(0, idx - 3), idx).some((p, j, arr) =>
@@ -1802,7 +1874,14 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
         /^(gone|missing|absent|vanished|disappeared)$/.test(spoken[idx + 1] ?? '') ||
         (/^(was|is|are|were|has|have|had)$/.test(spoken[idx + 1] ?? '') &&
           /^(gone|missing|absent|vanished|disappeared)$/.test(spoken[idx + 2] ?? '')) ||
-        (spoken[idx + 1] === 'no' && spoken[idx + 2] === 'longer')));
+        (spoken[idx + 1] === 'no' && spoken[idx + 2] === 'longer'));
+      const occurrences = spoken.flatMap((w, idx) => stem(w) === head ? [idx] : []);
+      if (occurrences.some(idx => !negatedOccurrence(idx))) return false;
+      if (occurrences.length) return true;
+      // A -less compound states the absence outright:
+      // "a boatless harbour" drew the boat present because
+      // no separate head token exists to negate.
+      return spoken.some(w => w === `${head}less`);
     };
     // Absence also sits AFTER the head word, where the
     // negator-before check cannot see it (blind probe: every
@@ -3882,6 +3961,35 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
     if (l.eyebrow && (l.eyebrow.toLowerCase() === l.hero.toLowerCase() ||
         caption.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, ' ').trim() === l.eyebrow.toLowerCase()))
       l.eyebrow = '';
+    // The illogical OBJECT itself (owner verdict: many objects
+    // unrelated to the audio/script). Hero/eyebrow gates above
+    // stop random type, but the bridge draws the model's
+    // subject by name alone, so "festival market" over the
+    // corporations line and "rocket" over interest rates still
+    // reached the screen as market/rocket art. When subject,
+    // visual AND action all touch nothing in the spoken
+    // script, the object was invented whole — demote to
+    // honest typography. A true symbol or synonym of a spoken
+    // word survives: clock over time, mountain over Everest,
+    // solar panel over clean energy, boat over ferry, chart
+    // over rates. Continuity survives too, because the anchor
+    // includes earlier lines ("It sank" keeps the Titanic).
+    if (l.grammar === 'subject' && l.subject &&
+        !touches(l.subject) && !touches(l.visual) && !touches(l.action)) {
+      const subjHeads = [...stemsOf(l.subject)];
+      const symbol = subjHeads.some(h =>
+        (SYMBOL_OF[h] ?? []).some(w =>
+          [...relatedStems].some(r => r === w ||
+            (Math.min(r.length, w.length) >= 3 &&
+              (r.startsWith(w) || w.startsWith(r))))));
+      if (!symbol) {
+        l.grammar = 'typography';
+        l.subject = '';
+        l.visual = '';
+        l.action = '';
+        l.sfx = null;
+      }
+    }
   });
   // Empty subject/visual cannot be drawn: honest typography
   // instead of a subject scene with nothing in it. A missing hero
@@ -3891,7 +3999,162 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
   // the same clip repeated — break the run, keep the first two.
   lines.forEach((l, k) => {
     if (!l.subject && !l.visual && l.grammar === 'subject') l.grammar = 'typography';
-    if (!l.hero && l.subject && !GENERIC_HERO.test(l.subject)) {
+    // Layer grounding (owner verdict: many separate object
+    // layers, word-level relation, typography only needed):
+    // a layer object must be a thing this line actually names
+    // (an invented object is the illogical-object failure with
+    // model authority), its cue must be a spoken word in this
+    // line, and a negated thing ("no bridge") is not drawn as
+    // a present layer. Survivors sort into spoken order so the
+    // scene builds word by word. Grammar scenes compose
+    // themselves; layers belong to subject scenes.
+    if (l.grammar !== 'subject') l.layers = [];
+    else {
+      const capWords = (captions[l.i] ?? '').toLowerCase()
+        .replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter(Boolean);
+      const seen = new Set<string>();
+      l.layers = l.layers
+        .map(layer => {
+          const heads = [...stemsOf(layer.object)];
+          const headAt = capWords.flatMap((c, ci) =>
+            heads.some(h => c === h || c.startsWith(h)) ? [ci] : []);
+          const negatedAt = (ci: number) => {
+            const before = capWords.slice(Math.max(0, ci - 6), ci);
+            // "not only the boat but the train" asserts the
+            // boat; only a bare negation removes it.
+            if (before.some((w, wi) => /^(no|not|never|without)$/.test(w) &&
+                wi >= before.length - 3 &&
+                !(w === 'not' && before[wi + 1] === 'only'))) return true;
+            // "without a single drop of electricity" — the
+            // absence reaches further through its "of".
+            const wo = before.lastIndexOf('without');
+            return wo >= 0 && before.slice(wo + 1).includes('of');
+          };
+          // A metaphor's literal word is not a present
+          // object ("a river of money", "money flowed like
+          // a river", "her anger was a storm"): pictured
+          // as the idea, not drawn as water/weather beside
+          // the real things. Concrete "of" phrases stay
+          // ("river of water", "bridge of stone").
+          const ABSTRACT_OF = /^(money|anger|grief|sorrow|joy|hope|fear|love|hate|time|words|data|information|protest|faces|debt|work|tears|emails|messages|memories|dreams|pain|silence|noise|change|power)$/;
+          const metaphorAt = (ci: number) => {
+            const before = capWords.slice(Math.max(0, ci - 5), ci);
+            const after = capWords.slice(ci + 1, ci + 4);
+            if (before.some((w, wi) => w === 'like' &&
+                before.slice(wi + 1).every(x => /^(a|an|the)$/.test(x)))) return true;
+            if (after[0] === 'of' && ABSTRACT_OF.test(after[1] ?? '')) return true;
+            // "<abstract> was/is/became a <thing>"
+            return before.length >= 3 &&
+              ABSTRACT_OF.test(before[before.length - 3]) &&
+              /^(was|is|became|becomes|seemed)$/.test(before[before.length - 2]) &&
+              /^(a|an|the)$/.test(before[before.length - 1]);
+          };
+          // A thing only awaited in a present scene ("the
+          // village waited for the train that would come
+          // tomorrow") is not standing in that scene yet —
+          // composing it as a present layer beside the
+          // village claims it arrived. A whole future-event
+          // line ("tomorrow the ferry will cross") keeps
+          // its layers: that event is the scene, and the
+          // reality eyebrow carries its marker. An awaited
+          // thing that then arrives in the line is present.
+          const awaitedAt = (ci: number) => {
+            const before = capWords.slice(Math.max(0, ci - 7), ci);
+            const after = capWords.slice(ci + 1, ci + 8);
+            if (after.some(w => /^(arrived|came|opened|reached|appeared|returned)$/.test(w)))
+              return false;
+            // "waited for finally arrived at the station" —
+            // the arrival verb can govern the place before it.
+            if (before.slice(-4).some(w =>
+                /^(arrived|came|opened|reached|appeared|returned)$/.test(w)))
+              return false;
+            if (before.some((w, wi) =>
+                /^(waited|waiting|wait|waits|hoped|hoping|hope|expected|expecting|longed|searched|searching|looked|looking)$/.test(w) &&
+                before.slice(wi + 1).includes('for'))) return true;
+            if (before[before.length - 1] === 'until' ||
+                (before[before.length - 2] === 'until' &&
+                 /^(a|an|the)$/.test(before[before.length - 1]))) return true;
+            // "the train that would/will come tomorrow",
+            // "the train is yet to come"
+            if (/^(that|which)$/.test(after[0] ?? '') &&
+                /^(would|will|shall|might|could)$/.test(after[1] ?? '') &&
+                /^(come|arrive|reach|open|return|appear|be)$/.test(after[2] ?? '')) return true;
+            return after.some((w, wi) => w === 'yet' && after[wi + 1] === 'to');
+          };
+          const unrealAt = (ci: number) =>
+            negatedAt(ci) || metaphorAt(ci) || awaitedAt(ci);
+          // A thing first absent then present ("no bridge
+          // stood there then, but the bridge opened") is a
+          // present layer landing on its present mention —
+          // the early negation must not erase the arrival.
+          const presentAt = headAt.find(ci => !unrealAt(ci));
+          // The model often writes the cue as a phrase ("the
+          // boat", "past the lighthouse"); matching the whole
+          // phrase against single caption words dropped those
+          // layers and collapsed the scene to one object.
+          // Resolve to the spoken word inside the phrase: the
+          // object word when the phrase names it, else the
+          // phrase's last spoken word. No usable cue at all
+          // falls back to the object's own present mention.
+          const cueWords = layer.cueWord.toLowerCase()
+            .replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter(Boolean);
+          const cueHead = cueWords.find(w =>
+            heads.some(h => w === h || w.startsWith(h) || h.startsWith(w)));
+          let cueAt = -1;
+          if (cueHead && presentAt !== undefined) cueAt = presentAt;
+          else if (cueHead) cueAt = capWords.indexOf(cueHead);
+          else {
+            const spoken = cueWords.filter(w => capWords.includes(w));
+            if (spoken.length) cueAt = capWords.indexOf(spoken[spoken.length - 1]);
+            else if (presentAt !== undefined) cueAt = presentAt;
+          }
+          if (cueAt >= 0) layer.cueWord = capWords[cueAt];
+          return { layer, cueAt, heads,
+            negated: headAt.length > 0 && presentAt === undefined };
+        })
+        // `negated` here means every mention is unreal in
+        // this scene: absent, metaphor-literal, or only
+        // awaited — none is drawn as a present layer.
+        .filter(({ layer, cueAt, heads, negated }) => {
+          if (cueAt < 0 || GENERIC_HERO.test(layer.object)) return false;
+          const key = layer.object.toLowerCase();
+          if (seen.has(key)) return false;
+          const named = heads.some(h => capWords.some(c =>
+            c === h || (Math.min(c.length, h.length) >= 3 && (c.startsWith(h) || h.startsWith(c)))));
+          // A symbol layer stands for a spoken word the same
+          // way a symbol subject does: solar panel over "clean
+          // energy from the sun" is composed, not invented.
+          const symbol = heads.some(h =>
+            (SYMBOL_OF[h] ?? []).some(w => capWords.some(c =>
+              c === w || (Math.min(c.length, w.length) >= 3 &&
+                (c.startsWith(w) || w.startsWith(c))))));
+          if (!named && !symbol) return false;
+          if (negated) return false;
+          seen.add(key);
+          return true;
+        })
+        .sort((a, b) => a.cueAt - b.cueAt)
+        .slice(0, 5)
+        .map(({ layer }) => layer);
+    }
+    // Typography only when needed, model-supplied too: a
+    // hero that merely names an object already composed as
+    // a layer ("Boat" over boat+river+lighthouse) is the
+    // unnecessary type she called out — the objects say it.
+    // A hero carrying a number, a negation or a concept the
+    // layers do not name ("Clean Energy", "No Bridge")
+    // still earns its place.
+    if (l.layers.length >= 2 && l.hero &&
+        !/\d/.test(l.hero) && !/^(no|not|never|without)\b/i.test(l.hero)) {
+      const layerHeads = new Set(l.layers.flatMap(x => [...stemsOf(x.object)]));
+      const heroHeads = [...stemsOf(l.hero)];
+      if (heroHeads.length && heroHeads.every(h => layerHeads.has(h))) l.hero = '';
+    }
+    // Typography only when needed: a composed multi-object
+    // scene whose model left hero empty stays empty — the
+    // fallback must not stamp the subject name over objects
+    // that already say it.
+    if (!l.hero && l.layers.length < 2 && l.subject && !GENERIC_HERO.test(l.subject)) {
       const subjHero = l.subject.split(' ').slice(0, 3).join(' ');
       // The fallback must obey the same whole-caption rule the
       // model's own hero just failed (subject can be the line).
@@ -3904,7 +4167,19 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
       // through the fallback the model's own hero just failed.
       const subjWordNumInvented = subjWords.some(w => (w in WORD_NUM || w in MULTIPLIER) &&
         !['a', 'an', 'one'].includes(w) && !capWords.includes(w));
-      if (!(subjWords.length >= 2 && subjWords.length >= capWords.length - 1 &&
+      // Same anchor as the hero gate above: an invented
+      // subject ("festival market" over corporations) must
+      // not walk back in as fallback type. A subject named
+      // in this or an earlier line (pronoun continuity)
+      // still names the scene; a symbolic subject (clock
+      // over "time flies") leaves type to the brain.
+      const anchor = prefixStems[Math.min(l.i, prefixStems.length - 1)] ?? new Set<string>();
+      const subjAnchored = [...stemsOf(subjHero)].some(w =>
+        [...anchor].some(r => r === w ||
+          (Math.min(r.length, w.length) >= 3 &&
+            (r.startsWith(w) || w.startsWith(r)))));
+      if (subjAnchored &&
+          !(subjWords.length >= 2 && subjWords.length >= capWords.length - 1 &&
             subjWords.every(w => capWords.includes(w))) &&
           !subjNums.some(n => !capNums.includes(n)) && !subjWordNumInvented)
         l.hero = subjHero;
@@ -4118,14 +4393,17 @@ export const __resetProbeCache = () => { probeCache = null; };
 let probeCache: { at: number; model: string | null } | null = null;
 /** Fast, cached probe: is the shared Qwen3 4B installed in local
  * Ollama right now? Never throws; null means use the brain. */
-export async function probeQwen(fetchFn: typeof fetch = fetch): Promise<string | null> {
+export async function probeQwen(fetchFn: typeof fetch = fetch, signal?: AbortSignal): Promise<string | null> {
   // Positive result caches a minute; a negative only 15s — if she
   // starts Ollama and immediately generates, PulseCut must notice
   // instead of silently brain-falling-back for a full minute.
   if (probeCache && Date.now() - probeCache.at < (probeCache.model ? 60_000 : 15_000)) return probeCache.model;
   let model: string | null = null;
   try {
+    if (signal?.aborted) return null;
     const ctl = new AbortController();
+    const onAbort = () => ctl.abort();
+    signal?.addEventListener('abort', onAbort, { once: true });
     // 6s window for Chrome's first-time local-network Allow
     // prompt (see diagnoseQwen); refused = instant, so an
     // absent Ollama never makes generation wait this out.
@@ -4140,6 +4418,11 @@ export async function probeQwen(fetchFn: typeof fetch = fetch): Promise<string |
     }
     clearTimeout(t);
   } catch { model = null; }
+  // An aborted probe must not poison the cache with a
+  // negative: she stopped the build, Ollama may be fine, and
+  // the next build must probe for real instead of silently
+  // brain-falling-back for 15s.
+  if (signal?.aborted) return null;
   probeCache = { at: Date.now(), model };
   return model;
 }
@@ -4265,7 +4548,7 @@ async function readOllamaChatContent(
  * Returns null (brain fallback) on any failure — never throws. */
 async function planWithQwenInner(
   captions: string[], durations: number[],
-  opts: { fetchFn?: typeof fetch; onProgress?: (done: number, total: number) => void; aspect?: string; deadlineMs?: number; chunkTimeoutMs?: number; ignoreCache?: boolean } = {},
+  opts: { fetchFn?: typeof fetch; onProgress?: (done: number, total: number) => void; aspect?: string; deadlineMs?: number; chunkTimeoutMs?: number; ignoreCache?: boolean; signal?: AbortSignal } = {},
 ): Promise<ModelScenePlan | null> {
   const fetchFn = opts.fetchFn ?? fetch;
   // Whole-plan deadline: 240s per chunk with a retry, over the
@@ -4276,8 +4559,8 @@ async function planWithQwenInner(
     Math.min(15 * 60_000, Math.max(4 * 60_000, captions.length * 45_000)));
   const cachedPlan = opts.ignoreCache ? null : cachedQwenPlan(captions, durations, opts.aspect);
   if (cachedPlan) return cachedPlan;
-  const model = await probeQwen(fetchFn);
-  if (!model) return null;
+  const model = await probeQwen(fetchFn, opts.signal);
+  if (!model || opts.signal?.aborted) return null;
   const CHUNK = 10;
   const all: ModelPlanLine[] = [];
   let topic = '', arc = '', bgmMood = '';
@@ -4316,7 +4599,7 @@ async function planWithQwenInner(
     opts.onProgress?.(progressHigh, captions.length);
   };
   if (all.length) progress(all.length);
-  while (queue.length && !modelDied && Date.now() < deadline) {
+  while (queue.length && !modelDied && !opts.signal?.aborted && Date.now() < deadline) {
       const [from, to] = queue.shift()!;
       let plan: ModelScenePlan | null = null;
       let timedOut = false;
@@ -4326,6 +4609,9 @@ async function planWithQwenInner(
         const remaining = deadline - Date.now();
         if (remaining <= 0) break;
         const ctl = new AbortController();
+        const onUserAbort = () => ctl.abort();
+        if (opts.signal?.aborted) ctl.abort();
+        else opts.signal?.addEventListener('abort', onUserAbort, { once: true });
         // Budget scales with chunk width: 10 lines of schema
         // JSON is up to ~3.4k decode tokens, which a Ryzen 5
         // CPU may not finish inside a flat cap — that used to
@@ -4363,6 +4649,11 @@ async function planWithQwenInner(
         });
         } catch {
           clearTimeout(t);
+          opts.signal?.removeEventListener('abort', onUserAbort);
+          // She pressed Stop: not a timeout to split/retry and
+          // not a dead model — leave the loop with whatever
+          // finished lines are already seeded/cached.
+          if (opts.signal?.aborted) break;
           // Our own abort = chunk too slow, not a dead model:
           // split and retry smaller. A real connection failure
           // (refused/reset) will fail every chunk identically.
@@ -4401,8 +4692,11 @@ async function planWithQwenInner(
             ?? salvagePartialPlan(content, captions, model);
         } catch {
           got = null;
-          if (ctl.signal.aborted) {
-            timedOut = true;
+          if (ctl.signal?.aborted) {
+            // Timeout OR Stop: complete line objects already
+            // streamed are kept either way (resume seed); only
+            // a timeout earns the split/re-queue below.
+            timedOut = !opts.signal?.aborted;
             // The stream died mid-JSON, but complete line
             // objects already arrived: keep them, re-queue
             // only what is missing (below).
@@ -4410,6 +4704,7 @@ async function planWithQwenInner(
           }
         }
         clearTimeout(t);
+        opts.signal?.removeEventListener('abort', onUserAbort);
         // Keep whichever attempt covered more of THIS chunk; a
         // thin reply (few lines) earns one cooler retry. Lines
         // outside the chunk (context the model echoed back) must
@@ -4425,6 +4720,18 @@ async function planWithQwenInner(
       // connection stops the loop, keeping what is finished.
       // Partial plans are cached as resume seed (below).
       const coveredHere = plan?.lines.filter(l => l.i >= from && l.i < to).length ?? 0;
+      if (opts.signal?.aborted) {
+        // Stop pressed mid-chunk: salvaged finished lines are
+        // cached as the resume seed below, missing lines are
+        // NOT re-queued — her CPU is freed now, not after
+        // another chunk.
+        if (plan && coveredHere > 0) {
+          topic ||= plan.topic; arc ||= plan.arc; bgmMood ||= plan.bgmMood;
+          all.push(...plan.lines.filter(l => l.i >= from && l.i < to));
+          progress(all.length);
+        }
+        break;
+      }
       if (timedOut && coveredHere < to - from && Date.now() < deadline) {
         if (plan && coveredHere > 0) {
           // Salvaged complete lines stay directed; only the
@@ -4480,10 +4787,11 @@ async function planWithQwenInner(
 const planInFlight = new Map<string, {
   promise: Promise<ModelScenePlan | null>;
   listeners: Set<(done: number, total: number) => void>;
+  signal?: AbortSignal;
 }>();
 export function planWithQwen(
   captions: string[], durations: number[],
-  opts: { fetchFn?: typeof fetch; onProgress?: (done: number, total: number) => void; aspect?: string; deadlineMs?: number; chunkTimeoutMs?: number; ignoreCache?: boolean } = {},
+  opts: { fetchFn?: typeof fetch; onProgress?: (done: number, total: number) => void; aspect?: string; deadlineMs?: number; chunkTimeoutMs?: number; ignoreCache?: boolean; signal?: AbortSignal } = {},
 ): Promise<ModelScenePlan | null> {
   // Full text as key, not the 32-bit cache hash: a hash
   // collision here would direct one script with another's
@@ -4493,6 +4801,12 @@ export function planWithQwen(
     durations.map(d => Math.round(d * 2) / 2)]);
   const existing = planInFlight.get(key);
   if (existing) {
+    // The in-flight plan was Stopped: joining it would hand
+    // this build the aborted plan's partial/null and silently
+    // brain-fallback instead of resuming. Wait for it to
+    // settle (the abort settles fast), then plan fresh.
+    if (existing.signal?.aborted)
+      return existing.promise.catch(() => null).then(() => planWithQwen(captions, durations, opts));
     if (opts.onProgress) existing.listeners.add(opts.onProgress);
     return existing.promise;
   }
@@ -4506,7 +4820,7 @@ export function planWithQwen(
   }).finally(() => {
     if (planInFlight.get(key)?.promise === promise) planInFlight.delete(key);
   });
-  planInFlight.set(key, { promise, listeners });
+  planInFlight.set(key, { promise, listeners, signal: opts.signal });
   return promise;
 }
 
@@ -4516,10 +4830,10 @@ export function planWithQwen(
  * live model is actually there for illustration work. */
 export async function resolveQwenPlan(
   captions: string[], durations: number[],
-  opts: { fetchFn?: typeof fetch; onProgress?: (done: number, total: number) => void; aspect?: string } = {},
+  opts: { fetchFn?: typeof fetch; onProgress?: (done: number, total: number) => void; aspect?: string; signal?: AbortSignal } = {},
 ): Promise<{ plan: ModelScenePlan | null; model: string | null; cached: boolean }> {
   const cached = cachedQwenPlan(captions, durations, opts.aspect);
-  const model = await probeQwen(opts.fetchFn ?? fetch);
+  const model = await probeQwen(opts.fetchFn ?? fetch, opts.signal);
   if (cached && !model) return { plan: cached, model, cached: true };
   if (!model) {
     // A saved partial plan still directs its finished lines
@@ -4686,6 +5000,9 @@ export async function illustrateMissingSubjects(
      * could hold generation ~18 minutes after planning. */
     deadlineMs?: number;
     onProgress?: (done: number, total: number) => void;
+    /** Stop button: abort the in-flight draw and start no
+     * further draws; art already finished is kept/cached. */
+    signal?: AbortSignal;
   },
 ): Promise<Record<number, ModelArt>> {
   // Dedupe by SUBJECT, not visual text: the model rephrases the
@@ -4793,19 +5110,27 @@ export async function illustrateMissingSubjects(
     const hit = visuals.map(readCachedArt).find(Boolean) ?? null;
     if (hit) { assign(hit); done++; opts.onProgress?.(done, wanted.length); continue; }
     const remaining = deadline - Date.now();
+    if (opts.signal?.aborted) break;
     if (modelBusy || remaining <= 0 || freshDraws >= (opts.cap ?? 6)) { done++; opts.onProgress?.(done, wanted.length); continue; }
     freshDraws++;
     try {
       let timer: ReturnType<typeof setTimeout> | undefined;
       let timedOut = false;
       const ctl = new AbortController();
+      const onUserAbort = () => ctl.abort();
+      if (opts.signal?.aborted) ctl.abort();
+      else opts.signal?.addEventListener('abort', onUserAbort, { once: true });
       const drawn = await Promise.race([
         opts.draw(`Flat simple icon illustration, clean shapes, no text: ${group.brief}. Subject: ${group.subject}.${group.action ? ` Action: ${group.action}.` : ''}`, ctl.signal),
         new Promise<null>(resolve => {
           timer = setTimeout(() => { timedOut = true; ctl.abort(); resolve(null); },
             Math.min(opts.drawTimeoutMs ?? 180_000, remaining));
+          // Stop resolves the race at once even if the draw
+          // ignores its signal; ctl.abort() above is what
+          // actually cancels the Ollama call and frees CPU.
+          opts.signal?.addEventListener('abort', () => resolve(null), { once: true });
         }),
-      ]).finally(() => clearTimeout(timer));
+      ]).finally(() => { clearTimeout(timer); opts.signal?.removeEventListener('abort', onUserAbort); });
       if (timedOut) modelBusy = true;
       if (drawn?.imageUrl) {
         assign(drawn);

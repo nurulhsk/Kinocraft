@@ -3,7 +3,7 @@ import type {Scene} from '../types/studio';
 import {defaultCamera,type CameraMotion,type CameraPose} from '../utils/cameraMotion';
 export function CameraMotionPanel({scene,onChange}:{scene:Scene;onChange:(patch:Partial<Scene>)=>void}){
  const c=scene.cameraMotion??defaultCamera();
- const update=(p:Partial<CameraMotion>)=>onChange({cameraMotion:{...c,...p}});
+ const update=(p:Partial<CameraMotion>)=>onChange({cameraMotion:{...c,...p,manual:true}});
  const preset=(from:CameraPose,to:CameraPose)=>update({enabled:true,from,to,start:0,end:100});
  const field=(name:string,value:number,min:number,max:number,step:number,change:(v:number)=>void)=><label className="block text-xs text-[#9AA3B2]">{name} <span className="float-right text-white">{value.toFixed(step===0.01?2:0)}</span><input className="w-full accent-[#FF5722]" type="range" min={min} max={max} step={step} value={value} onChange={e=>change(Number(e.target.value))}/></label>;
  const button='px-2 py-1 rounded border border-[#394353] text-xs text-[#CBD5E1] hover:bg-[#394353]';

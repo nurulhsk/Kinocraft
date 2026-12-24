@@ -7152,3 +7152,74 @@ test('blind kvass/kantha/cattail/banana/panela: foaming reveal, bare-plural head
   assert.equal(headlinesOf(stories.panela)[1], 'Syrup');
   assert.equal(headlinesOf(stories.panela)[4], 'Panela');
 });
+
+test('owner verdict: absent thing never heroes, bare number never heroes', () => {
+  const lines = [
+    'But her pots keep water cool without a single drop of electricity.',
+    'No bridge crosses the river, so the ferry still carries everyone.',
+    'The village has no road, only a narrow path through the fields.',
+    'Without money, she traded pots for rice at the market.',
+    'No rain fell on the fields all summer.',
+    'One crack in the kiln can ruin forty pots in a single night.',
+    'No doubt the train still stops at the small station.',
+    'She no longer sells pots at the market.',
+  ];
+  const brain = understandWholeAudio(lines);
+  const heroes = brain.lines.map((l, i) => brainHero(l, ['Electricity', 'Bridge', 'Road', 'Money', 'Rain', 'Forty', 'Train', 'Pot'][i]));
+  assert.notEqual(heroes[0], 'Electricity'); // present thing headlines
+  assert.ok(['Water', 'Pot', 'Pots'].includes(heroes[0]), heroes[0]);
+  assert.notEqual(heroes[1], 'Bridge');
+  assert.notEqual(heroes[2], 'Road');
+  assert.notEqual(heroes[3], 'Money');
+  assert.notEqual(heroes[4], 'Rain');
+  assert.equal(heroes[5], 'Pot'); // forty pots, not Forty
+  assert.equal(heroes[6], 'Train'); // no doubt negates nothing
+  assert.notEqual(heroes[7], 'Longer');
+});
+
+test('owner verdict: modifier and adverb never hero, head noun does', () => {
+  const lines = [
+    'One burnt batch can empty the shop shelves for a whole morning.',
+    'Meanwhile the children waited under the banyan tree.',
+    'A local mechanic learned to repair the pump in a day.',
+    'The modern factory now packs the rice in plastic sacks.',
+    'However the ferry still crosses the river every morning.',
+    'Slowly the mist lifted from the harbour water.',
+  ];
+  const brain = understandWholeAudio(lines);
+  const heroes = brain.lines.map((l, i) => brainHero(l, ['Burnt', 'Meanwhile', 'Local', 'Modern', 'However', 'Slowly'][i]));
+  assert.equal(heroes[0], 'Batch'); // burnt batch, not Burnt
+  assert.equal(heroes[1], 'Children'); // meanwhile is when, not what
+  assert.equal(heroes[2], 'Mechanic'); // local mechanic, not Local
+  assert.notEqual(heroes[3], 'Modern');
+  assert.ok(['Factory', 'Rice'].includes(heroes[3]), heroes[3]); // modern factory/rice, not Modern
+  assert.notEqual(heroes[4], 'However');
+  assert.ok(['Ferry', 'River'].includes(heroes[4]), heroes[4]);
+  assert.notEqual(heroes[5], 'Slowly');
+});
+
+test('owner verdict: metaphor vehicle and transformation verb never hero, real thing does', () => {
+  const lines = [
+    'Time is a thief that steals our mornings.',
+    'Her words were a knife in the quiet room.',
+    'A river of money flowed through the city.',
+    'That is how one seed becomes a forest.',
+    'The caterpillar becomes a butterfly in spring.',
+    'Grief is an empty chair at the table.',
+    'She turned into the lane and walked home.', // direction, not transformation
+    'Wood becomes light, he said, by first learning to burn slowly.', // aphorism, no article
+    'Under the quiet island, a mountain of fire is holding its breath.', // literal contents
+  ];
+  const brain = understandWholeAudio(lines);
+  const heroes = brain.lines.map((l, i) => brainHero(l,
+    ['Thief', 'Knife', 'River', 'Becomes', 'Caterpillar', 'Chair', 'Lane', 'Light', 'Fire'][i]));
+  assert.equal(heroes[0], 'Time'); // not Thief
+  assert.equal(heroes[1], 'Words'); // not Knife
+  assert.equal(heroes[2], 'Money'); // not River
+  assert.equal(heroes[3], 'Forest'); // not Becomes
+  assert.equal(heroes[4], 'Butterfly'); // transformation result
+  assert.equal(heroes[5], 'Grief'); // not Chair
+  assert.notEqual(heroes[6], 'Forest');
+  assert.ok(!['Becomes', 'Became'].includes(heroes[7]), heroes[7]);
+  assert.notEqual(heroes[8], 'Money');
+});

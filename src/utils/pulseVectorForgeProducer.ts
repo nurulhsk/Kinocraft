@@ -261,6 +261,24 @@ const SUBJECTS: readonly { subject: string; rx: RegExp }[] = [
   { subject: 'snowplow', rx: /\b(snowplow|snowplows|snow plow|snowplough|snow plough)\b|তুষার লাঙল|বরফ সরানো গাড়ি|बर्फ़ हल/iu },
   { subject: 'cable car', rx: /\b(cable car|cable cars|gondola lift|aerial tramway)\b|কেবল কার|केबल कार/iu },
   { subject: 'violin', rx: /\b(violin|violins|fiddle)\b|বেহালা|वायलिन/iu },
+  // Round 13 brain subjects. Order matters: dump truck before
+  // truck/car (ডাম্প ট্রাক contains ট্রাক), greenhouse is not a
+  // house (\bhouse\b never matches inside it), harp is not sharp.
+  { subject: 'alpaca', rx: /\b(alpaca|alpacas)\b|আলপাকা|अल्पाका/iu },
+  { subject: 'axolotl', rx: /\b(axolotl|axolotls)\b|অ্যাক্সোলটল|एक्सोलोटल/iu },
+  { subject: 'dump truck', rx: /\b(dump truck|dump trucks|tipper truck|dumper truck)\b|ডাম্প ট্রাক|डंप ट्रक/iu },
+  { subject: 'harp', rx: /\b(harp|harps)\b|হার্প|हार्प/iu },
+  { subject: 'accordion', rx: /\b(accordion|accordions|squeezebox)\b|অ্যাকর্ডিয়ন|अकॉर्डियन/iu },
+  { subject: 'greenhouse', rx: /\b(greenhouse|greenhouses|glasshouse)\b|গ্রিনহাউস|ग्रीनहाउस|काँचघर/iu },
+  // Round 14 brain subjects. Order matters: tow truck before
+  // truck/car (টো ট্রাক contains ট্রাক), carousel is not a car
+  // (\bcar\b never matches inside it), capybara/quokka own words.
+  { subject: 'capybara', rx: /\b(capybara|capybaras)\b|ক্যাপিবারা|कैपीबारा/iu },
+  { subject: 'quokka', rx: /\b(quokka|quokkas)\b|কোয়োকা|क्वोका/iu },
+  { subject: 'tow truck', rx: /\b(tow truck|tow trucks|wrecker|breakdown truck)\b|টো ট্রাক|टो ट्रक/iu },
+  { subject: 'banjo', rx: /\b(banjo|banjos)\b|ব্যাঞ্জো|बैंजो/iu },
+  { subject: 'carousel', rx: /\b(carousel|carousels|merry-go-round|merry go round)\b|ক্যারোসেল|মেরি-গো-রাউন্ড|कैरोसेल|मेरी-गो-राउंड/iu },
+  { subject: 'igloo', rx: /\b(igloo|igloos)\b|ইগলু|इग्लू/iu },
   { subject: 'flower', rx: /\b(flower|flowers|tulip|rose)\b|ফুল|फूल|phool/iu },
   { subject: 'sunflower', rx: /\b(sunflower|sunflowers)\b|সূর্যমুখী|सूरजमुखी/iu },
   { subject: 'apple', rx: /\b(apple|apples)\b|আপেল|सेब|seb/iu },
@@ -611,8 +629,8 @@ const UNSUPPORTED_SUBJECTS = /\b(astronaut|cosmonaut)\b|মহাকাশচা
 const COLOR_WORDS: Record<string, string> = {
   red: '#c84b54', blue: '#4379c8', green: '#4d9161', teal: '#398f91', purple: '#8c61b7',
   orange: '#da8946', yellow: '#d3a83c', pink: '#cf7299', gold: '#c7a05b', black: '#353d4d',
-  লাল: '#c84b54', নীল: '#4379c8', সবুজ: '#4d9161', হলুদ: '#d3a83c', কমলা: '#da8946', গোলাপি: '#cf7299', সোনালি: '#c7a05b', কালো: '#353d4d', সাদা: '#e7e9e6',
-  लाल: '#c84b54', नीला: '#4379c8', नीली: '#4379c8', हरा: '#4d9161', हरी: '#4d9161', पीला: '#d3a83c', पीली: '#d3a83c', नारंगी: '#da8946', गुलाबी: '#cf7299', सुनहरा: '#c7a05b', काला: '#353d4d', सफ़ेद: '#e7e9e6',
+  লাল: '#c84b54', নীল: '#4379c8', সবুজ: '#4d9161', হলুদ: '#d3a83c', কমলা: '#da8946', বেগুনি: '#8c61b7', গোলাপি: '#cf7299', সোনালি: '#c7a05b', কালো: '#353d4d', সাদা: '#e7e9e6',
+  लाल: '#c84b54', नीला: '#4379c8', नीली: '#4379c8', हरा: '#4d9161', हरी: '#4d9161', पीला: '#d3a83c', पीली: '#d3a83c', नारंगी: '#da8946', बैंगनी: '#8c61b7', गुलाबी: '#cf7299', सुनहरा: '#c7a05b', काला: '#353d4d', सफ़ेद: '#e7e9e6',
   laal: '#c84b54', neela: '#4379c8', hara: '#4d9161', peela: '#d3a83c', gulabi: '#cf7299',
 };
 const COUNT_WORDS: [RegExp, number][] = [
@@ -628,6 +646,10 @@ const COUNT_WORDS: [RegExp, number][] = [
   [/(?:\bseven\b|সাতটি|সাতটা|সাত|सात|saat)(?:\s+\S+){0,5}?\s*$/iu, 7],
   // Round 12: eight counts too.
   [/(?:\beight\b|আটটি|আটটা|আট|आठ|aath)(?:\s+\S+){0,5}?\s*$/iu, 8],
+  // Round 13: nine counts too.
+  [/(?:\bnine\b|নয়টি|নয়টা|নয়|नौ|nau)(?:\s+\S+){0,5}?\s*$/iu, 9],
+  // Round 14: ten counts too.
+  [/(?:\bten\b|দশটি|দশটা|দশ|दस|das)(?:\s+\S+){0,5}?\s*$/iu, 10],
 ];
 interface DetectedSubject { subject: string; index: number; count: number; accent?: string }
 /** Round 6: pose + accessory words in the caption reach the brain
@@ -636,6 +658,19 @@ interface DetectedSubject { subject: string; index: number; count: number; accen
  * body keeping its own colour. Brain subjects only — 105 prompts
  * keep their exact grammar. */
 const BRAIN_SUBJECT_SET = new Set(VECTOR_FORGE_BRAIN_SUBJECTS);
+/** Round 12: the NEAREST colour word before a subject/accessory
+ * owns it — "लाल रिबन, नीला चश्मा" glasses are blue, not red
+ * (the first colour within two words used to win). */
+function nearestColorWord(before: string): string | undefined {
+  const text = before.trimEnd() + ' ';
+  let best: string | undefined, bestAt = -1;
+  for (const word of Object.keys(COLOR_WORDS)) {
+    const m = new RegExp(`(^|\\s)${word}(\\s+\\S+){0,2}\\s*$`, 'iu').exec(text);
+    const at = m ? m.index + m[1].length : (before.toLowerCase().trimEnd().endsWith(word) ? before.length - word.length : -1);
+    if (at > bestAt) { bestAt = at; best = word; }
+  }
+  return bestAt >= 0 ? best : undefined;
+}
 function captionDirection(caption: string, subject: string, all: { subject: string; index: number }[] = []): string {
   if (!BRAIN_SUBJECT_SET.has(subject)) return '';
   // Round 7: a pose/accessory belongs to the subject it stands
@@ -694,6 +729,18 @@ function captionDirection(caption: string, subject: string, all: { subject: stri
     [/\b(drifting|floating past)\b|ভাসছে|तैर रहा/iu, ' drifting'],
     [/\b(playing|being played)\b|বাজছে|বাজাচ্ছে|बज रहा|बजा रहा/iu, ' playing'],
     [/\b(leaping|leaps)\b|লাফ দিচ্ছে|छलांग/iu, ' jumping'],
+    // Round 13 poses (subject-guarded below).
+    [/\b(breaching|breaches|leaping out of the water)\b|পানি থেকে লাফ|पानी से छलांग/iu, ' breaching'],
+    [/\b(spraying snow|snow spraying|throwing snow)\b|বরফ ছিটাচ্ছে|बर्फ़ उड़ा रहा/iu, ' spraying snow'],
+    [/\b(dumping|tipping its load|tipping the load)\b|মাটি ফেলছে|मिट्टी गिरा रहा/iu, ' dumping'],
+    // Round 14 poses (subject-guarded below).
+    [/\b(pronking|pronks|stotting)\b|লাফিয়ে লাফিয়ে|उछलता/iu, ' pronking'],
+    [/\b(glissando|sweeping the strings)\b|গ্লিসান্ডো|ग्लिसांडो/iu, ' glissando'],
+    [/\b(bellows (stretched|open|wide))\b|বেলো টানা|धौंकनी खिंची/iu, ' bellows stretched'],
+    [/\b(door open|open door|door ajar)\b|দরজা খোলা|दरवाज़ा खुला/iu, ' door open'],
+    [/\b(plants growing|growing plants|sprouting)\b|চারা বড় হচ্ছে|पौधे बढ़ रहे/iu, ' plants growing'],
+    [/\b(empty bed raised|bed raised empty)\b|খালি বেড তোলা|खाली बेड उठा/iu, ' empty bed raised'],
+    [/\b(towing|towing a car|lifting a car)\b|টো করছে|टो कर रहा/iu, ' towing'],
   ];
   const poseHit = poses.map(([rx, name]) => { const m = rx.exec(caption); return { name, at: m?.index ?? -1, len: m?.[0].length ?? 0 }; })
     // Probing is kiwi/pangolin only; a meerkat digging soil is digging.
@@ -702,7 +749,17 @@ function captionDirection(caption: string, subject: string, all: { subject: stri
       && (hit.name !== ' curled into a ball' || ['pangolin', 'hedgehog', 'armadillo'].includes(subject))
       && (hit.name !== ' flattening' || subject === 'road roller')
       && (hit.name !== ' drifting' || subject === 'airship')
-      && (hit.name !== ' playing' || ['saxophone', 'violin', 'guitar', 'gramophone'].includes(subject)));
+      && (hit.name !== ' playing' || ['saxophone', 'violin', 'guitar', 'gramophone', 'harp', 'accordion', 'banjo'].includes(subject))
+      && (hit.name !== ' breaching' || ['narwhal', 'dolphin', 'shark'].includes(subject))
+      && (hit.name !== ' spraying snow' || subject === 'snowplow')
+      && (hit.name !== ' dumping' || subject === 'dump truck')
+      && (hit.name !== ' pronking' || subject === 'alpaca')
+      && (hit.name !== ' glissando' || subject === 'harp')
+      && (hit.name !== ' bellows stretched' || subject === 'accordion')
+      && (hit.name !== ' door open' || subject === 'greenhouse')
+      && (hit.name !== ' plants growing' || subject === 'greenhouse')
+      && (hit.name !== ' empty bed raised' || subject === 'dump truck')
+      && (hit.name !== ' towing' || subject === 'tow truck'));
   const pose = poseHit?.name ?? '';
   const accessories: [RegExp, string][] = [
     [/\bsunglasses\b|রোদচশমা/iu, 'sunglasses'],
@@ -720,16 +777,14 @@ function captionDirection(caption: string, subject: string, all: { subject: stri
     const m = rx.exec(caption);
     if (!m || !owns(m.index, m[0].length)) continue;
     const before = caption.slice(Math.max(0, m.index - 28), m.index);
-    const colorWord = Object.keys(COLOR_WORDS).find(word =>
-      new RegExp(`(^|\\s)${word}(\\s+\\S+){0,2}\\s*$`, 'iu').test(before.trimEnd() + ' ') ||
-      before.toLowerCase().trimEnd().endsWith(word));
+    const colorWord = nearestColorWord(before);
     worn.push(`${colorWord ? COLOR_WORDS[colorWord] + ' ' : ''}${name}`);
     if (worn.length === 4) break; // round 12: four accessories
   }
   return worn.length ? `${pose} with a ${worn.join(' and ')}` : pose;
 }
 const ROAD_WORDS = /^(road|roads|রাস্তা|रास्ता|सड़क)/iu;
-const CONCRETE_VEHICLES = new Set(['bus', 'truck', 'fire truck', 'tractor', 'helicopter', 'scooter', 'ambulance', 'train', 'rickshaw', 'bicycle', 'bullock cart', 'police car', 'ice cream van', 'cement mixer', 'excavator', 'hot dog cart', 'garbage truck', 'crane truck', 'forklift', 'bulldozer', 'road roller', 'snowplow', 'cable car']);
+const CONCRETE_VEHICLES = new Set(['bus', 'truck', 'fire truck', 'tractor', 'helicopter', 'scooter', 'ambulance', 'train', 'rickshaw', 'bicycle', 'bullock cart', 'police car', 'ice cream van', 'cement mixer', 'excavator', 'hot dog cart', 'garbage truck', 'crane truck', 'forklift', 'bulldozer', 'road roller', 'snowplow', 'cable car', 'dump truck', 'tow truck']);
 function detectSceneSubjects(caption: string): DetectedSubject[] {
   const found: (DetectedSubject & { span: [number, number]; roadOnly?: boolean })[] = [];
   for (const entry of SUBJECTS) {
@@ -771,9 +826,7 @@ function detectSceneSubjects(caption: string): DetectedSubject[] {
         count = n;
         break;
       }
-      const colorWord = Object.keys(COLOR_WORDS).find(word =>
-        new RegExp(`(^|\\s)${word}(\\s+\\S+){0,2}\\s*$`, 'iu').test(before.trimEnd() + ' ') ||
-        before.toLowerCase().trimEnd().endsWith(word));
+      const colorWord = nearestColorWord(before);
       found.push({ subject: entry.subject, index, count, span, ...(colorWord ? { accent: COLOR_WORDS[colorWord] } : {}),
         ...(entry.subject === 'car' && ROAD_WORDS.test(match[0]) ? { roadOnly: true } : {}) } as DetectedSubject & { span: [number, number]; roadOnly?: boolean });
     }

@@ -82,6 +82,16 @@ export interface SceneMotionPlan {
     motionTracks?: MotionTracks;
     depthMotion: { factor: number };
   };
+  /** Third composed element: its OWN cast, never a copy of the
+   * relation object's entrance/loop/exit (owner 2026-12-24:
+   * every object had the same animation). */
+  tertiary: {
+    animation: EntranceAnimation; easing: MotionEasing;
+    entranceDuration: number;
+    loopAnimation: LoopAnimation; loopSpeed: number;
+    exitAnimation: ExitAnimation; exitDuration: number;
+    depthMotion: { factor: number };
+  };
   /** Comparison sides: left anticipates, right follows through. */
   comparison: { left: MotionTracks; right: MotionTracks };
   /** Exit choreography: type leaves first, relation answers,
@@ -182,6 +192,31 @@ export function snapTrackTimes(tracks: MotionTracks, duration: number): MotionTr
   // would push keys back off the frame grid. Input keys are
   // already normalized/clamped by their producers.
   return out;
+}
+
+/** Subject tracks are authored as OFFSETS around rest (drift
+ * ±1.6% of frame, bob −1.15%) because the director does not own
+ * layout. MotionComposer pose x/y is ABSOLUTE stage % (manual
+ * keyframes store the layer's real position), so offset tracks
+ * must be rebased onto the element's own box when assigned.
+ * While the subject was one full-frame 0,0 layer the offsets
+ * happened to read as absolutes; once background and object
+ * became separate layers (owner verdict 2026-12-24) the object
+ * box sits at x≈24,y≈23 and unrebased tracks teleported it to
+ * the frame corner the moment play started. Rotation/scale/
+ * opacity are box-independent and pass through untouched. */
+export function rebaseMotionTracks(
+  tracks: MotionTracks | undefined,
+  box: { x: number; y: number },
+): MotionTracks | undefined {
+  if (!tracks) return tracks;
+  const shift = (keys: MotionKey[] | undefined, by: number) =>
+    keys?.map(k => ({ ...k, value: +(k.value + by).toFixed(4) }));
+  return normalizeTracks({
+    ...tracks,
+    ...(tracks.x ? { x: shift(tracks.x, box.x) } : {}),
+    ...(tracks.y ? { y: shift(tracks.y, box.y) } : {}),
+  });
 }
 
 /** 60fps smoothness audit: sample the directed x/y tracks on
@@ -516,17 +551,17 @@ function entranceFor(caption: string, meaning: LineMeaning, index: number): { an
   // zoom-in default anywhere (hook/question/urgency used to all
   // zoom), so neighbouring objects arrive differently because
   // their lines mean different things.
-  if (has(/\b(?:fall|falls|fell|drop|drops|sink|sinking|descend|down|below|crash|collapse)\b/i, caption))
+  if (has(/\b(?:fall|falls|fell|falling|drop|drops|dropped|sink|sinks|sank|sinking|descend|descends|descended|down|below|crash|crashed|collapse|collapsed)\b/i, caption))
     return { animation: 'slide-down', easing: 'ease-in', reason: 'descent enters from above, accelerating like weight' };
-  if (has(/\b(?:bounce|bounces|jump|jumps|hop|hops|leap|leaps)\b/i, caption))
+  if (has(/\b(?:bounce|bounces|bounced|jump|jumps|jumped|hop|hops|hopped|leap|leaps|leapt)\b/i, caption))
     return { animation: 'bounce-in', easing: 'bounce', reason: 'the verb itself bounces, so the object lands with a bounce' };
-  if (has(/\b(?:turn|turns|turned|spin|spins|rotate|rotates|twist|swings?|changed|became)\b/i, caption))
+  if (has(/\b(?:turn|turns|turned|spin|spins|spun|rotate|rotates|rotated|twist|twisted|swings?|swung|changed|became|closed|closes)\b/i, caption))
     return { animation: 'rotate-in', easing: 'ease-out', reason: 'a turning/changing line arrives turning, settling upright' };
-  if (has(/\b(?:journey|travel|travels|across|arrives?|enters?|comes?|approaches?|carries|toward)\b/i, caption))
+  if (has(/\b(?:journey|travel|travels|travelled|traveled|across|cross|crosses|crossed|arrives?|arrived|enters?|entered|comes?|came|approaches?|approached|carries|carried|toward|towards|ran|walked|drove|sailed|flowed|reached)\b/i, caption))
     return { animation: 'slide-right', easing: 'ease-out', reason: 'arrival/travel enters sideways, moving with the journey' };
-  if (has(/\b(?:leaves?|departs?|gone|disappears?|vanish\w*|fades? away)\b/i, caption))
+  if (has(/\b(?:leaves?|left|departs?|departed|gone|disappears?|disappeared|vanish\w*|fades? away|faded away)\b/i, caption))
     return { animation: 'slide-left', easing: 'ease-out', reason: 'a leaving thing is already on its way out as it arrives' };
-  if (has(/\b(?:rise|rises|rising|climb|grow|grows|lift|soar|fly|launch|build|builds|stack)\b/i, caption))
+  if (has(/\b(?:rise|rises|rising|rose|climb|climbs|climbed|grow|grows|grew|lift|lifts|lifted|soar|soars|soared|fly|flies|flew|launch|launched|build|builds|built|stack|stacked)\b/i, caption))
     return { animation: 'slide-up', easing: 'ease-out', reason: 'rising subject enters upward and settles' };
   if (has(/\b(?:open|opens|opened|reveal|reveals|unlock|unfold|bloom|blooms)\b/i, caption))
     return { animation: 'rotate-in', easing: 'ease-in-out', reason: 'an opening thing swings open a few degrees and settles' };
@@ -541,20 +576,64 @@ function entranceFor(caption: string, meaning: LineMeaning, index: number): { an
   return { animation: 'fade', easing: 'ease-out', reason: 'calm continuity fade' };
 }
 
+/** Third element in a composed scene answers from a different
+ * side/channel than the relation object: entrance family
+ * rotated, living loop offset, exit family rotated — composed
+ * scenes must not move in lockstep. Grief/fear/still lines
+ * keep the quiet fade and no loop; variation never forces
+ * motion onto a heavy line. No zoom-shrink anywhere. */
+export function tertiaryMotionFor(
+  relation: { animation: EntranceAnimation; loopAnimation: LoopAnimation; exitAnimation: ExitAnimation },
+  emotion: LineMeaning['emotion'], index: number,
+): { animation: EntranceAnimation; easing: MotionEasing; loopAnimation: LoopAnimation; loopSpeedFactor: number; exitAnimation: ExitAnimation } {
+  const heavy = emotion === 'sad' || emotion === 'fear';
+  // A fade relation (the common calm case) used to send every
+  // third element in from the left and out to the left, scene
+  // after scene — the same animation again. Rotate its side by
+  // scene; heavy lines keep the quiet fade.
+  const entrance: Record<string, EntranceAnimation> = {
+    'slide-up': 'slide-left', 'slide-down': 'slide-right',
+    'slide-right': 'slide-up', 'slide-left': 'slide-up',
+    pop: 'slide-up', 'bounce-in': 'pop', 'rotate-in': 'slide-left',
+    fade: heavy ? 'fade' : (['slide-left', 'slide-up', 'slide-right'] as const)[index % 3], 'zoom-in': 'slide-up',
+    'blur-in': 'fade', typewriter: 'fade', none: 'fade',
+  };
+  const loops: LoopAnimation[] = ['float', 'bob', 'sway'];
+  const loopAnimation: LoopAnimation = heavy || relation.loopAnimation === 'none'
+    ? relation.loopAnimation
+    : loops.includes(relation.loopAnimation)
+      ? loops[(loops.indexOf(relation.loopAnimation) + 1 + (index % 2)) % 3]
+      : relation.loopAnimation;
+  const exits: Record<string, ExitAnimation> = {
+    'slide-down-out': 'slide-left-out', 'slide-up-out': 'slide-right-out',
+    'slide-right-out': 'slide-up-out', 'slide-left-out': 'fade-out',
+    'rotate-out': 'slide-left-out', 'zoom-out': 'fade-out',
+    'fade-out': heavy ? 'fade-out' : (['slide-left-out', 'slide-up-out', 'slide-right-out'] as const)[index % 3], none: 'none',
+  };
+  return {
+    animation: entrance[relation.animation] ?? 'fade',
+    easing: 'ease-out',
+    loopAnimation,
+    // Offset pace so the two living layers never breathe in sync.
+    loopSpeedFactor: 0.82,
+    exitAnimation: exits[relation.exitAnimation] ?? 'fade-out',
+  };
+}
+
 /** Exit is motion too (how a layer goes, not only how it comes):
  * descent keeps sinking out, a journey leaves sideways, joy
  * zooms away, grief/fear only fades — never a baseless exit. */
 export function exitFor(caption: string, meaning: LineMeaning): ExitAnimation {
   // No auto zoom-out either (owner 2026-12-24: same zoom-shrink
   // on every object, exit included). The leave follows the verb.
-  if (has(/\b(?:sink|sinking|descend|fall|falls|fell|drop|drops|below|deeper)\b/i, caption)) return 'slide-down-out';
+  if (has(/\b(?:sink|sinks|sank|sinking|descend|descends|descended|fall|falls|fell|falling|drop|drops|dropped|collapse|collapsed|below|deeper)\b/i, caption)) return 'slide-down-out';
   // The leave continues the verb (exit family completed
   // 2026-12-24): rising keeps rising out, turning turns out,
   // returning goes back the way it came.
-  if (has(/\b(?:rise|rises|rising|climb|climbs|soar|soars|fly|flies|launch|launches|lift|lifts)\b/i, caption)) return 'slide-up-out';
-  if (has(/\b(?:turn|turns|turned|spin|spins|rotate|rotates|twist|swings?|changed|became)\b/i, caption)) return 'rotate-out';
+  if (has(/\b(?:rise|rises|rising|rose|climb|climbs|climbed|soar|soars|soared|fly|flies|flew|launch|launches|launched|lift|lifts|lifted|grow|grows|grew)\b/i, caption)) return 'slide-up-out';
+  if (has(/\b(?:turn|turns|turned|spin|spins|spun|rotate|rotates|rotated|twist|twisted|swings?|swung|changed|became|closed|closes)\b/i, caption)) return 'rotate-out';
   if (has(/\b(?:return|returns|returned|back home|comes back|came back|retreat|retreats)\b/i, caption)) return 'slide-left-out';
-  if (has(/\b(?:journey|travel|across|away|leaves|left|passed|moving on|departs?|gone)\b/i, caption)) return 'slide-right-out';
+  if (has(/\b(?:journey|travel|travels|travelled|across|crossed|away|leaves|left|passed|moving on|departs?|departed|gone|disappeared|vanished|ran|walked|drove|sailed|flowed)\b/i, caption)) return 'slide-right-out';
   if (meaning.emotion === 'joy') return 'slide-right-out'; // joy dances off sideways
   return 'fade-out'; // urgency/grief/question: clean fade, no shrink
 }
@@ -920,14 +999,14 @@ export function followThroughTracks(
     { at: 1, value: 0, easing: 'smooth' },
   ] });
   const tracks: MotionTracks =
-    has(/\b(?:grow|grows|growing|rise|rises|rising|increase|increases|bigger|taller|more and more)\b/i, caption)
+    has(/\b(?:grow|grows|growing|grew|rise|rises|rising|rose|increase|increases|increased|bigger|taller|more and more)\b/i, caption)
       ? { scale: [
           { at: 0, value: 1, easing: 'smooth' },
           { at: cue, value: +(1 + amp).toFixed(3), easing: 'smooth' },
           { at: settle, value: +(1 + amp * 0.35).toFixed(3), easing: 'smooth' },
           { at: 1, value: 1, easing: 'ease-out' },
         ] }
-    : has(/\b(?:shrink|shrinks|decline|declines|falling|fewer|less and less|disappear|fading away)\b/i, caption)
+    : has(/\b(?:shrink|shrinks|shrank|decline|declines|declined|falling|fell|dropped|fewer|less and less|disappear|disappeared|fading away|faded away)\b/i, caption)
       ? { scale: [
           { at: 0, value: 1, easing: 'smooth' },
           { at: cue, value: +(1 - amp).toFixed(3), easing: 'smooth' },
@@ -1018,49 +1097,24 @@ export function castCamera(input: {
   // frame again) — pan distance and zoom breathe by scene while
   // the direction continues. Continuity is direction, not an
   // identical camera repeated.
-  // StoryMotion restraint: a scene that did not earn a
-  // whole-frame move locks the camera. Framing still changes
-  // scene to scene (static offset/zoom breathe by index, art
-  // focus and zones alternate) — locked is not same-frame.
-  if (input.story && !input.story.cameraWholeFrame) {
-    const zoom = +(1.008 + (index % 5) * 0.004).toFixed(3);
-    const pose = { x: +(50 + panSign * ((index % 5) - 2) * 0.7).toFixed(2),
-      y: descent ? 52 : 50, zoom };
-    return {
-      motion: { enabled: true, easing: 'smooth', start: 0, end: 100,
-        from: pose, to: { ...pose } },
-      plan, panSign,
-      reason: `StoryMotion (${input.story.arc} arc, tension ${input.story.tension.toFixed(2)}): ${input.story.cameraReason}; static framing varied, layer motion carries the scene`,
-    };
-  }
-  // ONE axis per earned move (owner 2026-12-24: frame pulled
-  // diagonally while zooming, like someone dragging it — glitch,
-  // not camera). The old cast panned AND tilted (targetY+6 -> 50
-  // every scene) AND zoomed, with index-based "breathe" amounts,
-  // so every earned move was a reasonless diagonal pull. Now the
-  // move the meaning earned is the only thing that moves:
-  // descent tilts down, journey pans, question/reveal pushes in,
-  // conclusion pulls back. Gentle-drift/static-hold earn nothing:
-  // locked framing, layer motion carries the scene.
-  const lockedPose = { x: 50, y: descent ? 52 : 50, zoom: 1.01 };
-  let from = lockedPose, to = lockedPose;
-  if (descent) {
-    from = { x: 50, y: 47, zoom: 1.03 }; to = { x: 50, y: 53, zoom: 1.03 };
-  } else if (plan.move === 'pan-follow') {
-    from = { x: 50 - 1.5 * panSign, y: 50, zoom: 1.025 };
-    to = { x: 50 + 1.5 * panSign, y: 50, zoom: 1.025 };
-  } else if (plan.move === 'push-in') {
-    from = { x: 50, y: 50, zoom: fromZoom }; to = { x: 50, y: 50, zoom: toZoom };
-  } else if (plan.move === 'pull-back') {
-    from = { x: 50, y: 50, zoom: fromZoom }; to = { x: 50, y: 50, zoom: toZoom };
-  } else if (plan.move === 'tilt-reveal') {
-    from = { x: 50, y: 53, zoom: 1.03 }; to = { x: 50, y: 48, zoom: 1.03 };
-  }
+  // Background never moves (owner 2026-12-24 19:21 IST): no
+  // automatic whole-frame camera move on any scene — push-in,
+  // pan-follow and descent tilt all drag the background with the
+  // frame, which is exactly the motion she rejected. The pose is
+  // static within the scene (from === to); framing still varies
+  // scene to scene (static offset/zoom breathe by index, descent
+  // framing sits lower) so locked is not same-frame, and the
+  // separate object/effect layers carry all movement. A camera
+  // the user sets by hand is untouched.
+  void maxZoom; void fromZoom; void toZoom;
+  const zoom = +(1.008 + (index % 5) * 0.004).toFixed(3);
+  const pose = { x: +(50 + panSign * ((index % 5) - 2) * 0.7).toFixed(2),
+    y: descent ? 52 : 50, zoom };
   return {
-    motion: { enabled: true, easing: 'smooth', start: 0, end: 100, from, to },
-    plan,
-    panSign,
-    reason: `CameraIntelligence: ${plan.shotScale} ${plan.move} (arc ${arc}, energy ${energy}), single-axis move, zoom comfort-capped at ${maxZoom}, handheld dropped, screen direction ${panSign > 0 ? 'kept →' : 'kept ←'}${returning ? ' (return reverses it)' : ''}`,
+    motion: { enabled: true, easing: 'smooth', start: 0, end: 100,
+      from: pose, to: { ...pose } },
+    plan, panSign,
+    reason: `background never moves (owner 2026-12-24): static framing varied by scene, separate object/effect layers carry movement${input.story ? `; StoryMotion (${input.story.arc} arc): ${input.story.cameraReason}` : ''}`,
   };
 }
 
@@ -1261,7 +1315,7 @@ export function planSceneMotion(input: {
   // travels back, rising lifts, sinking descends. The world
   // moves the way the line says it moves — never a generic
   // drift pasted on every scene.
-  const journey = has(/\b(?:journey|travel|travels|travelled|cross|crosses|crossed|walk|walks|walked|run|runs|ran|ride|rides|rode|drive|drives|drove|flow|flows|flowed|march|sailed|sails|carries|carried|toward|towards)\b/i, caption);
+  const journey = has(/\b(?:journey|travel|travels|travelled|traveled|cross|crosses|crossed|walk|walks|walked|run|runs|ran|ride|rides|rode|drive|drives|drove|flow|flows|flowed|march|marched|sailed|sails|carries|carried|toward|towards|came|arrived|reached)\b/i, caption);
   const returning = has(/\b(?:return|returns|returned|back home|came back|comes back|went back|homeward)\b/i, caption);
   // Living motion, restored (owner 2026-12-24 evening,
   // overcorrection): removing forced animation had removed
@@ -1279,7 +1333,7 @@ export function planSceneMotion(input: {
   // (~20px at 1280) — clearly alive, still no zoom.
   const travelX = returning ? -drift * 1.7 : journey ? drift * 1.7
     : living ? +(Math.min(1.6, drift * 1.25) * (index % 2 ? -1 : 1)).toFixed(2) : 0;
-  const descend = has(/\b(?:down|deep|deeper|sink|sinks|sinking|below|descend|descends|fall|falls|fell|drop|drops|dropped|collapse|collapsed)\b/i, caption);
+  const descend = has(/\b(?:down|deep|deeper|sink|sinks|sank|sinking|below|descend|descends|descended|fall|falls|fell|falling|drop|drops|dropped|collapse|collapsed)\b/i, caption);
   const ascend = !descend && has(/\b(?:rise|rises|rising|rose|climb|climbs|climbed|lift|lifts|lifted|soar|soars|fly|flies|flew|launch|launched|upward)\b/i, caption);
   const depthGain = input.story ? Math.max(0, input.story.depthEnd - input.story.depthStart) * 6 : 0;
   const bobY = living && !descend && !ascend
@@ -1370,8 +1424,8 @@ export function planSceneMotion(input: {
   // for, fitted to this scene's length by MotionPresetControls.
   // Growth grows, decline recedes, a turning point accents,
   // alternation oscillates, a state change dips and returns.
-  const presetId = /\b(?:grow|grows|growing|rise|rises|rising|increase|bigger|taller|more and more)\b/i.test(caption) ? 'measured-growth'
-    : /\b(?:shrink|decline|falling|fewer|less and less|disappear|fading away)\b/i.test(caption) ? 'measured-decline'
+  const presetId = /\b(?:grow|grows|growing|grew|rise|rises|rising|rose|increase|increases|increased|bigger|taller|more and more)\b/i.test(caption) ? 'measured-growth'
+    : /\b(?:shrink|shrank|decline|declined|falling|fell|dropped|fewer|less and less|disappear|disappeared|fading away|faded away)\b/i.test(caption) ? 'measured-decline'
     : /\b(?:but then|suddenly|instead|turned|changed|became)\b/i.test(caption) ? 'anticipatory-accent'
     : /\b(?:back and forth|again and again|swing|swings|alternat)\w*\b/i.test(caption) ? 'gentle-oscillation'
     : meaning.intent === 'list' ? 'double-accent' : null;
@@ -1670,6 +1724,22 @@ export function planSceneMotion(input: {
       motionTracks: relationTracks,
       depthMotion: { factor: depthFactor({ factor: input.story ? 0.8 + input.story.parallax.foreground * 0.7 : 1.35 }) },
     },
+    tertiary: (() => {
+      const t = tertiaryMotionFor({
+        animation: relationCarried ? 'fade' : ent.animation,
+        loopAnimation: relationLoop,
+        exitAnimation: exitTiming.relationAnimation,
+      }, meaning.emotion, index);
+      return {
+        animation: t.animation, easing: t.easing,
+        entranceDuration: +(entranceTiming.relationSec * 1.12).toFixed(3),
+        loopAnimation: t.loopAnimation,
+        loopSpeed: +((1 / pace) * t.loopSpeedFactor).toFixed(2),
+        exitAnimation: t.exitAnimation,
+        exitDuration: +(exitTiming.relationSec * 1.1).toFixed(3),
+        depthMotion: { factor: depthFactor({ factor: 1.15 }) },
+      };
+    })(),
     headlineType, eyebrowType,
     heroTiming: { eyebrowStartSec: heroTiming.eyebrowStartSec,
       eyebrowDurationSec: heroTiming.eyebrowDurationSec,

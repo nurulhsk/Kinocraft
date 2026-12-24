@@ -162,3 +162,42 @@ test('returning movement preset is not sample-identical (owner 2026-12-24)',()=>
  assert.ok(voices.size>=4,`varied voices, got ${[...voices].join(' ')}`);
  assert.ok(new Set(cues.map(fx=>fx.pitchShift)).size>=3,'pitch varies beyond headline cue');
 });
+test('re-voiced headline cue fires at the movement it matches, not before it (owner 2026-12-24)',()=>{
+ const mk=(caption:string,transition:string,subject?:CanvasElement):Scene=>({id:'s',title:'s',caption,duration:3,backgroundType:'solid',backgroundColor:'#000',transition:transition as never,elements:[
+  {id:'h',type:'heading',label:'Director headline',x:10,y:10,width:40,height:15,opacity:1,animation:'fade',delay:.3,soundFx:{...createDefaultLayerSoundFx('silk-whoosh'),volume:.32,narrationCueSec:.3}} as CanvasElement,
+  ...(subject?[subject]:[])]});
+ // Bounce subject enters at .8s: its slap must sound at .8s, not
+ // at the headline's .3s where nothing is bouncing yet.
+ const bounce=directPulseAudio([mk('Emissions keep rising','cut',
+  {id:'e',type:'vector-icon',label:'Subject',x:30,y:40,width:20,height:20,opacity:1,animation:'bounce-in',delay:.8} as CanvasElement)])[0];
+ assert.equal(bounce.elements[0].soundFx?.preset,'pro-rubber-slap');
+ assert.equal(bounce.elements[0].soundFx?.narrationCueSec,.8,'sound on the bounce moment');
+ assert.equal(collectFoleyCuesInWindow(bounce,-.001,3).length,1,'still one cue, collectable');
+ // No mover: a slide transition sounds at the boundary, not .3s late.
+ const slide=directPulseAudio([mk('A quiet morning','slide')])[0];
+ assert.equal(slide.elements[0].soundFx?.preset,'pro-soft-slide');
+ assert.equal(slide.elements[0].soundFx?.narrationCueSec,.02,'transition sound at the boundary');
+ // Line-semantic gesture fires on its spoken trigger word, not
+ // the headline's fixed arrival (word-level interaction, owner
+ // 2026-12-24): "40" is word 4 of 5 in a 3s scene -> 2.1s.
+ const number=directPulseAudio([mk('It grew by 40 percent','cut')])[0];
+ assert.equal(number.elements[0].soundFx?.preset,'glass-pop');
+ assert.equal(number.elements[0].soundFx?.narrationCueSec,2.1,'number pop on the spoken number');
+ // Contrast word late in the line likewise.
+ const contrast=directPulseAudio([mk('The city promised clean air but delivered smoke','cut')])[0];
+ assert.equal(contrast.elements[0].soundFx?.preset,'pro-swipe-double');
+ assert.ok((contrast.elements[0].soundFx?.narrationCueSec??0)>1.5,'contrast swipe on the spoken but');
+});
+test('owner verdict: composed multi-object scene sounds each spaced arrival, short scene stays one gesture',()=>{
+ const mk=(duration:number,delays:number[]):Scene=>({id:'s',title:'s',caption:'The boat and lighthouse and rain arrive together',duration,backgroundType:'solid',backgroundColor:'#000',transition:'dissolve',elements:delays.map((d,i)=>({id:'e'+i,type:'vector-icon',label:['Boat','Lighthouse','Rain'][i],x:20+i*25,y:30,width:20,height:20,opacity:1,animation:['slide-right','pop','fade'][i],animDuration:.3,delay:d} as CanvasElement))});
+ const long=directPulseAudio([mk(6,[.5,2.5,4.5])])[0];
+ const cues=long.elements.filter(e=>e.soundFx);
+ assert.equal(cues.length,3,'each separate object arrival sounds in a long composed scene');
+ assert.equal(new Set(cues.map(e=>e.soundFx!.preset)).size,3,'arrivals do not repeat one fixed sound');
+ assert.deepEqual(cues.map(e=>e.soundFx!.narrationCueSec),[.5,2.5,4.5],'cue on each object entrance moment');
+ assert.equal(collectFoleyCuesInWindow(long,-.001,6).length,3,'collectable in preview/export');
+ const mid=directPulseAudio([mk(4,[.4,1.9,3.3])])[0];
+ assert.equal(mid.elements.filter(e=>e.soundFx).length,2,'mid-length scene budget is two movement sounds');
+ const short=directPulseAudio([mk(2.2,[.3,1,1.7])])[0];
+ assert.equal(short.elements.filter(e=>e.soundFx).length,1,'short scene keeps one gesture sound, no metronome');
+});

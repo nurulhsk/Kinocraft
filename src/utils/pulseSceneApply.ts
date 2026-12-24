@@ -86,26 +86,11 @@ const accentOf = (scene: Scene): string => {
 /* ---------------- camera-motion ---------------- */
 
 function applyCamera(scene: Scene, ins: PulseEngineInstruction, applied: string[], tag: string): void {
-  if (scene.cameraMotion?.enabled) return; // manual camera wins
-  // Typographic motion graphics: camera locked, type moves — the
-  // camera-motion instruction must not add a whole-frame move on top
-  // of the typographic layout (it runs after the primary engine).
-  if (ins.payload.style === 'typographic') return;
-  const cam = ins.payload.camera as CameraSegmentPlan | undefined;
-  if (!cam || !Number.isFinite(cam.fromZoom) || !Number.isFinite(cam.toZoom)) return;
-  // Restraint: default drift/hold is not an earned whole-frame move.
-  if (cam.move === 'gentle-drift' || cam.move === 'static-hold' || cam.move === 'match-move') return;
-  const targetX = clamp(num(cam.targetX, 50), 0, 100);
-  const targetY = clamp(num(cam.targetY, 44), 0, 100);
-  scene.cameraMotion = {
-    enabled: true,
-    from: { x: 50, y: 50, zoom: clamp(cam.fromZoom, 1, 4) },
-    to: { x: targetX, y: targetY, zoom: clamp(cam.toZoom, 1, 4) },
-    easing: 'smooth',
-    start: 0,
-    end: 100,
-  };
-  applied.push(`${tag}: camera-motion ${cam.shotScale} ${cam.move} zoom ${cam.fromZoom}->${cam.toZoom} target ${targetX},${targetY} (smooth)`);
+  // Background never moves (owner 2026-12-24 19:21 IST): an engine
+  // camera instruction must not add a whole-frame move that drags
+  // the background. Separate object/effect layers carry movement.
+  // A camera the user set by hand stays exactly as she left it.
+  void scene; void ins; void applied; void tag;
 }
 
 /* ---------------- motion-forge (+ particles) ---------------- */
@@ -642,7 +627,10 @@ export function applyPulseEngineDecisions(
   })));
 
   const preExisting = out.map(scene => new Set(scene.elements.map(e => e.id)));
-  const manualCameras = out.map(scene => scene.cameraMotion?.enabled ? structuredClone(scene.cameraMotion) : undefined);
+  // Only a camera she set by hand (manual marker) is preserved.
+  // An unmarked enabled camera is a leftover of an older automatic
+  // build — background never moves, so it is not carried forward.
+  const manualCameras = out.map(scene => scene.cameraMotion?.enabled && scene.cameraMotion.manual ? structuredClone(scene.cameraMotion) : undefined);
   const storyCameraScenes = new Set<number>();
 
   for (const ins of plan.instructions) {
@@ -729,39 +717,18 @@ export function applyPulseEngineDecisions(
     captions ?? scenes.map(s2 => s2.caption), manualCameras[segmentIndex], storyCameraScenes, effectiveDirection?.[segmentIndex], directionSource);
   });
 
-  // Camera budget across the whole video (owner 2026-12-22): at most
-  // ~1/3 of scenes move whole-frame, never the same move consecutively.
-  // Manual cameras are the user's choice and are never removed.
-  {
-    const n = out.length;
-    const budget = n <= 2 ? 1 : Math.max(1, Math.floor(n / 3));
-    const signature = (i: number): string => {
-      const c = out[i].cameraMotion!;
-      const dx = c.to.x - c.from.x, dy = c.to.y - c.from.y, dz = c.to.zoom - c.from.zoom;
-      return Math.abs(dy) >= Math.abs(dx) && Math.abs(dy) >= 4 ? (dy > 0 ? 'slide-down' : 'slide-up')
-        : Math.abs(dx) >= 4 ? (dx > 0 ? 'slide-right' : 'slide-left')
-        : dz >= 0 ? 'zoom-in' : 'zoom-out';
-    };
-    const magnitude = (i: number): number => {
-      const c = out[i].cameraMotion!;
-      return Math.abs(c.to.zoom - c.from.zoom) + (Math.abs(c.to.x - c.from.x) + Math.abs(c.to.y - c.from.y)) / 100;
-    };
-    const candidates = out.map((_, i) => i)
-      .filter((i) => out[i].cameraMotion?.enabled && !manualCameras[i] && magnitude(i) > 0.01)
-      .sort((a, b) => Number(storyCameraScenes.has(b)) - Number(storyCameraScenes.has(a))
-        || magnitude(b) - magnitude(a) || a - b);
-    const kept = new Set<number>();
-    for (const i of candidates) {
-      if (kept.size >= budget) break;
-      if ([i - 1, i + 1].some((j) => kept.has(j) && signature(j) === signature(i))) continue;
-      kept.add(i);
+  // Background never moves (owner 2026-12-24 19:21 IST): no
+  // automatic whole-frame camera on any scene — the old ~1/3
+  // budget still dragged the background on kept scenes. Every
+  // non-manual enabled camera (cast here or left by an older
+  // build) is removed; separate object/effect layers carry all
+  // movement. A camera she set by hand (manual marker) stays.
+  out.forEach((scene, i) => {
+    if (scene.cameraMotion?.enabled && !manualCameras[i]) {
+      scene.cameraMotion = undefined;
+      applied.push(`scene ${i + 1} (${scene.id}): automatic camera removed — background never moves; object/effect layers carry movement`);
     }
-    candidates.forEach((i) => {
-      if (kept.has(i)) return;
-      out[i].cameraMotion = undefined;
-      applied.push(`scene ${i + 1} (${out[i].id}): camera locked by ~1/3 budget/repeat rule; layer motion only`);
-    });
-  }
+  });
 
   return { scenes: out, plan, report, applied };
 }

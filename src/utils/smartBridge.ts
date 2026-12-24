@@ -1,5 +1,6 @@
 import type { Scene, CanvasElement } from '../types/studio';
 import { normalizeTransitionType, type CanonicalTransitionType } from './transitions';
+import { markManualSceneFields } from './manualEdit';
 
 export interface SmartBridgeChoice { transition: CanonicalTransitionType; duration: number; reason: string }
 const chartTypes = new Set(['chart','donut-chart','line-chart','funnel-chart','progress-bar','metric','stat-pair']);
@@ -54,6 +55,8 @@ export function smartBridgeProject(scenes:Scene[], target?:number):Scene[] {
     if(i===0)return s;
     if((target!==undefined&&i!==target)||(target===undefined&&s.transitionSource==='manual')){previous=normalizeTransitionType(s.transition);return s;}
     const choice=recommendSmartBridge(scenes[i-1],s,previous);previous=choice.transition;
-    return {...s,transition:choice.transition,transitionDuration:choice.duration,transitionSource:'smart',transitionReason:choice.reason};
+    // Explicitly applied by her: mark bridge fields manual so Build
+    // Scenes regeneration does not silently undo the applied bridge.
+    return markManualSceneFields(s,{transition:choice.transition,transitionDuration:choice.duration,transitionSource:'smart',transitionReason:choice.reason});
   });
 }

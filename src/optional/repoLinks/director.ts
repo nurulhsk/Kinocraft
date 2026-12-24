@@ -1,5 +1,5 @@
 import type { CanvasElement, CaptionFontFamily, LayerSfxPreset, Scene } from '../../types/studio';
-import { bnSafeMatch, bnSafeTest, subjectArtElement, subjectForCaption, type ArtTreatment, type SubjectKind } from './subjectVisual';
+import { bnSafeMatch, bnSafeTest, stagedSubjectElements, subjectArtElement, subjectForCaption, subjectsForCaption, type ArtTreatment, type SubjectKind } from './subjectVisual';
 import { estimateVoiceSec, splitScriptLines, type AutoVideoAspect } from './autoVideo';
 
 /**
@@ -673,6 +673,19 @@ function glyphForLine(line: string): CanvasElement['glyphKind'] {
   return 'layers';
 }
 
+/** When a named thing is spoken inside its line (owner 2026-12-24:
+ * no word-level relation — every object arrived at a fixed time).
+ * Estimated from word position in the caption span; a cue the line
+ * does not name keeps the early establish time. */
+function wordDelay(line: string, cue: string, durationSec: number, fallback = 0.25): number {
+  const words = line.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter(Boolean);
+  const needle = cue.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter(Boolean)[0] ?? '';
+  const idx = needle ? words.findIndex(w => w.includes(needle) || needle.includes(w)) : -1;
+  if (idx < 0 || !words.length) return fallback;
+  const at = idx / words.length * durationSec;
+  return Math.round(Math.max(0.1, Math.min(at, Math.max(0.35, durationSec - 0.9))) * 100) / 100;
+}
+
 function buildScene(plan: DirectorPlan, sp: DirectorScenePlan, occurrence = 0): Scene {
   const world = DESIGN_WORLDS.find(w => w.id === plan.designWorld.id) ?? DESIGN_WORLDS[0];
   const bg = world.bgVariants[(sp.scene - 1 + plan.seed) % world.bgVariants.length];
@@ -702,8 +715,13 @@ function buildScene(plan: DirectorPlan, sp: DirectorScenePlan, occurrence = 0): 
         height: g.bottom - (headY + textZone.height + g.gap) };
 
   const elements: CanvasElement[] = [
-    el({ type: 'pattern-visual', label: `Director background: ${world.name}`, x: 0, y: 0, width: 100, height: 100,
+    // Effect layer OVER the background (owner 2026-12-24): the
+    // background itself never moves; this separate pattern effect
+    // may drift gently so movement is felt. Oversized so its
+    // drift never exposes an edge / empty screen.
+    el({ type: 'pattern-visual', label: `Director background effect: ${world.name}`, x: -1.5, y: -1.5, width: 103, height: 103,
       color: world.soft, bgColor: bg[0], patternKind: world.pattern, animation: 'fade', zIndex: 0,
+      loopAnimation: 'float', loopSpeed: 0.35, exitAnimation: 'none',
       opacity: world.patternOpacity }),
   ];
   if (world.letterbox) {
@@ -741,29 +759,82 @@ function buildScene(plan: DirectorPlan, sp: DirectorScenePlan, occurrence = 0): 
 
   const heroZone = visualZone;
   if (sp.subject && sp.grammar !== 'comparison' && sp.grammar !== 'chart' && sp.grammar !== 'counter' && sp.grammar !== 'card-list') {
-    // One whole frame: the illustration lives in the scene itself,
-    // large, bleeding to the frame edge — no inner card shrinking it.
-    const bleedZone = landscape
-      ? (heroLeft
-        ? { x: 0, y: headY - g.gap, width: g.x(6.4), height: 100 - (headY - g.gap) }
-        : { x: g.x(5.6), y: headY - g.gap, width: 100 - g.x(5.6), height: 100 - (headY - g.gap) })
-      : { x: 0, y: heroZone.y - g.gap, width: 100, height: 100 - (heroZone.y - g.gap) };
-    const box = fitBox(bleedZone, 480 / 300, frameAspect);
-    if (sp.meaning.relation === 'under' || sp.meaning.relation === 'inside') {
-      box.y = Math.min(100 - box.height, Math.round((box.y + 6) * 10) / 10); // subject sits low: it is under
-    } else if (sp.meaning.relation === 'above') {
-      box.y = Math.max(headY - g.gap, Math.round((box.y - 6) * 10) / 10);
-    }
-    const secondary = sp.meaning.object ? subjectForCaption(sp.meaning.object)?.kind ?? null : null;
-    const art = subjectArtElement(sp.subject, sp.kicker, `director-art-${sp.scene}`,
-      world.accent, world.soft, box, null,
-      { treatment: world.treatment, variant, secondary, fullFrame: true, aspect: plan.aspect });
-    art.delay = heroDelay;
-    art.animation = world.motion.hero;
-    art.easing = world.motion.easing;
-    art.animDuration = world.motion.duration;
-    if (world.rotateCards) art.rotation = -world.rotateCards;
-    elements.push(art);
+    // Owner architecture verdict 2026-12-24: background and object
+    // were ONE baked layer here (fullFrame art with its own
+    // background rect, secondary composited into the same SVG), so
+    // the object had no motion of its own and animating it moved
+    // the whole frame; text edited only because it was separate.
+    // Now: backdrop (background, still) + object (transparent
+    // PNG/SVG-style cut-out, own box, individually editable) as
+    // separate layers, and every other thing the line names gets
+    // its own transparent layer entering on its spoken word —
+    // many layers, many objects as the caption needs, never one
+    // flattened object-plus-background picture.
+    const hits = subjectsForCaption(sp.line);
+    const primaryHit = hits.find(h => h.kind === sp.subject) ?? null;
+    const grammar = landscape ? (heroLeft ? 'hero-left' : 'hero-right') : 'poster';
+    const [backdrop, object] = stagedSubjectElements(sp.subject, sp.kicker, `director-art-${sp.scene}`,
+      world.accent, world.soft,
+      { treatment: world.treatment, variant, secondary: null, fullFrame: true,
+        aspect: plan.aspect, stage: grammar, worldBg: bg[0], cue: primaryHit?.cue });
+    backdrop.zIndex = 1;
+    backdrop.delay = 0;
+    backdrop.exitAnimation = 'none';
+    // Fit the separate object layer into the visual zone (never
+    // full-frame, never over the text column): preserve 480x300
+    // aspect, centred in the zone with margin.
+    const fitW = Math.min(visualZone.width, visualZone.height * 1.6 / frameAspect);
+    const fitH = fitW * frameAspect / 1.6;
+    object.width = Math.round(fitW * 10) / 10;
+    object.height = Math.round(fitH * 10) / 10;
+    object.x = Math.round((visualZone.x + (visualZone.width - fitW) / 2) * 10) / 10;
+    object.y = Math.round((visualZone.y + Math.max(0, (visualZone.height - fitH) / 2)) * 10) / 10;
+    object.zIndex = 3;
+    object.delay = wordDelay(sp.line, primaryHit?.cue || sp.meaning.subject || sp.kicker, sp.durationSec, heroDelay);
+    object.animation = world.motion.hero;
+    object.easing = world.motion.easing;
+    object.animDuration = world.motion.duration;
+    // Living motion on the object alone; grief/fear lines stay still.
+    object.loopAnimation = ['sad', 'fear'].includes(sp.meaning.emotion) ? 'none' : 'float';
+    object.loopSpeed = 0.8;
+    object.exitAnimation = 'fade-out';
+    if (world.rotateCards) object.rotation = -world.rotateCards;
+    if (sp.meaning.relation === 'under' || sp.meaning.relation === 'inside')
+      object.y = Math.min(100 - object.height, Math.round((object.y + 6) * 10) / 10);
+    else if (sp.meaning.relation === 'above')
+      object.y = Math.max(0, Math.round((object.y - 6) * 10) / 10);
+    elements.push(backdrop, object);
+    // Further named things: own layer each, word-timed, varied
+    // entrance/loop/exit — never baked into the primary art and
+    // never in lockstep with it. Capped so composition, not clutter.
+    const secondaryKind = sp.meaning.object ? subjectForCaption(sp.meaning.object)?.kind ?? null : null;
+    const extraHits = hits.filter(h => h.kind !== sp.subject);
+    if (secondaryKind && secondaryKind !== sp.subject
+        && !extraHits.some(h => h.kind === secondaryKind))
+      extraHits.unshift({ kind: secondaryKind, label: sp.meaning.object!, cue: sp.meaning.object!, cueIndex: 0 });
+    const entrances = ['slide-up', 'slide-right', 'pop', 'fade'] as const;
+    const loops = ['bob', 'sway', 'float', 'none'] as const;
+    const exits = ['fade-out', 'slide-down-out', 'slide-left-out'] as const;
+    extraHits.slice(0, 3).forEach((hit, k) => {
+      const zone = landscape
+        ? { x: (heroLeft ? 4 : 72) + (k % 2) * (heroLeft ? 22 : -22), y: 62 + Math.floor(k / 2) * 4, width: 22, height: 24 }
+        : { x: k % 2 ? 64 : 6, y: 72 + Math.floor(k / 2) * 3, width: 30, height: 16 };
+      const layer = subjectArtElement(hit.kind, hit.label, `director-art-${sp.scene}-extra-${k + 1}`,
+        world.accent, world.soft, zone, null,
+        // Flat treatment: world palette remaps (neon/sepia) turned
+        // small extra objects into dark slabs in the proof sheet.
+        { treatment: 'flat', variant: variant + 3 + k * 3, cue: hit.cue });
+      layer.zIndex = 5;
+      layer.opacity = 0.92;
+      layer.delay = wordDelay(sp.line, hit.cue, sp.durationSec, heroDelay + 0.35 * (k + 1));
+      layer.animation = entrances[(sp.scene + k) % entrances.length];
+      layer.easing = 'ease-out';
+      layer.animDuration = world.motion.duration;
+      layer.loopAnimation = loops[(sp.scene + k) % loops.length];
+      layer.loopSpeed = 0.9;
+      layer.exitAnimation = exits[(sp.scene + k) % exits.length];
+      elements.push(layer);
+    });
   }
   if (sp.grammar === 'comparison' || sp.grammar === 'chart') {
     const nums = numbersIn(sp.line);
@@ -882,7 +953,7 @@ export function qualityCheck(plan: DirectorPlan, scenes: Scene[]): string[] {
     // caption zone. Anything outside is snapped back — nothing random.
     const g = gridFor(plan.aspect);
     for (const e of scene.elements) {
-      if (e.type === 'pattern-visual' || e.label.startsWith('Director letterbox') || e.label.startsWith('Director subject visual')) continue; // illustration bleeds in the one whole frame
+      if (e.type === 'pattern-visual' || e.label.startsWith('Director letterbox') || e.label.startsWith('Director subject visual') || e.label.startsWith('Director backdrop')) continue; // separate backdrop/object layers keep their own boxes
       const before = `${e.x},${e.y},${e.width},${e.height}`;
       e.width = Math.min(e.width, g.contentW);
       e.x = Math.min(Math.max(e.x, g.margin), 100 - g.margin - e.width);

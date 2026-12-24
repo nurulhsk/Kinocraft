@@ -128,8 +128,14 @@ test('applying PulseCut decisions is deterministic and idempotent for created la
 test('manual overrides win over PulseCut decisions', () => {
   const input = sampleScenes();
   input[0].cameraMotion = {
-    enabled: true, from: { x: 20, y: 30, zoom: 1.1 }, to: { x: 80, y: 60, zoom: 2 },
+    enabled: true, manual: true, from: { x: 20, y: 30, zoom: 1.1 }, to: { x: 80, y: 60, zoom: 2 },
     easing: 'linear', start: 10, end: 90,
+  };
+  // An unmarked enabled camera is a leftover of an older automatic
+  // build: background never moves, so it must not survive.
+  input[1].cameraMotion = {
+    enabled: true, from: { x: 50, y: 50, zoom: 1 }, to: { x: 50, y: 50, zoom: 1.4 },
+    easing: 'smooth', start: 0, end: 100,
   };
   input[0].captionHighlightedWords = [1];
   input[0].elements[0].locked = true;
@@ -143,7 +149,10 @@ test('manual overrides win over PulseCut decisions', () => {
   assert.equal(scenes[0].elements.find(e => e.id === 'scene-1-heading')?.animation, 'none');
   assert.deepEqual(scenes[1].colorGrade, manualGrade);
   // ...while untouched scenes still receive their decisions.
-  assert.ok(scenes.filter((sc) => sc.cameraMotion?.enabled).length <= 2, 'camera budget across video');
+  // Background never moves: the only enabled camera left anywhere
+  // is the one she set by hand.
+  assert.equal(scenes[1].cameraMotion, undefined, 'unmarked auto camera removed');
+  assert.deepEqual(scenes.filter((sc) => sc.cameraMotion?.enabled).map(sc => sc.id), ['scene-1']);
   assert.ok(scenes[2].colorGrade);
 });
 

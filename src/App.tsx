@@ -5,7 +5,9 @@ import {planPulseEmotion} from './utils/pulseEmotion';
 import { recordPulseCorrection } from './utils/pulsePreferences';
 import { createProjectHistory, projectHistoryReducer, undoTarget, redoTarget } from './utils/projectHistory';
 import {prepareGeneratedTimelineCommit,preserveManualEdits} from './utils/pulseUiCommit';
-import {genProgressClock,nextGenProgress,type GenProgress} from './utils/genProgress';
+import {applyGeneratedProjectCommit} from './utils/manualEdit';
+import {claimGenBuild,GenBuildAlreadyRunning,GenBuildCancelled,genProgressIsFinal,nextGenProgress,raceGenBuild,releaseGenBuild,yieldToPaint,type GenBuildToken,type GenProgress} from './utils/genProgress';
+import {GenProgressBar} from './components/GenProgressBar';
 import {enhanceGeneratedScenes} from './optional/repoLinks/pulseBridge';
 import {cachedModelArt,cachedQwenPlan,diagnoseQwen,illustrateMissingSubjects,modelSubjectIsKnown,qwenPlanCoverageMessage,resolveQwenPlan,QWEN_SETUP_STEPS,type ModelArt,type ModelScenePlan} from './optional/repoLinks/qwenModel';
 import {subjectForCaption} from './optional/repoLinks/subjectVisual';
@@ -15,7 +17,7 @@ const qwenCoverageLabel=(plan:ModelScenePlan,total:number)=>plan.lines.length>=t
 // audio flow AND script flow): plan when the local model runs,
 // VectorForge art from the same model for subjects the library
 // cannot draw. Absent model = brain, seamlessly, no toggle.
-const qwenDirect=async(scenes:Scene[],toast:(m:string,ms?:number)=>void,aspect='16:9',progress?:(m:string,done?:number,total?:number)=>void):Promise<{modelPlan:ModelScenePlan|null;modelArt:Record<number,ModelArt>;coverage:string}>=>{
+const qwenDirect=async(scenes:Scene[],toast:(m:string,ms?:number)=>void,aspect='16:9',progress?:(m:string,done?:number,total?:number)=>void,signal?:AbortSignal):Promise<{modelPlan:ModelScenePlan|null;modelArt:Record<number,ModelArt>;coverage:string}>=>{
   // Cached plan applies even if Ollama is not running now; the
   // live model is only needed for fresh planning/illustration.
   // Owner verdict 2026-12-24: Build Scenes pressed, 5 minutes
@@ -34,10 +36,10 @@ const qwenDirect=async(scenes:Scene[],toast:(m:string,ms?:number)=>void,aspect='
   // Bar only, no duplicate toast with the same words at the
   // bottom: one progress surface, ticking elapsed + ETA.
   progress?.(startMsg,0,scenes.length);
-  const {plan:modelPlan,model:qwen,cached}=await resolveQwenPlan(scenes.map(s=>s.caption),scenes.map(s=>s.duration),{aspect,onProgress:(d,t)=>{progress?.(`Qwen3 4B planning… ${d}/${t} lines done — still thinking, do not press again`,d,t);}});
+  const {plan:modelPlan,model:qwen,cached}=await resolveQwenPlan(scenes.map(s=>s.caption),scenes.map(s=>s.duration),{aspect,signal,onProgress:(d,t)=>{progress?.(`Qwen3 4B planning… ${d}/${t} lines done — still thinking`,d,t);}});
   // No plan: tell her the exact missing step (Ollama off vs
   // origin not allowed vs model not pulled), not a generic list.
-  if(!modelPlan){const d=await diagnoseQwen();progress?.(`Brain directing — ${d.hint}`);toast(`Brain directing — ${d.hint}`,15000);return{modelPlan:null,modelArt:{},coverage:'brain directed'};}
+  if(!modelPlan){if(signal?.aborted)return{modelPlan:null,modelArt:{},coverage:'stopped'};const d=await diagnoseQwen();progress?.(`Brain directing — ${d.hint}`);toast(`Brain directing — ${d.hint}`,15000);return{modelPlan:null,modelArt:{},coverage:'brain directed'};}
   // Honest coverage: a partial plan says how many lines Qwen
   // actually planned and that the brain covers the rest —
   // never "plan ready, directing N" for a partial plan.
@@ -55,7 +57,7 @@ const qwenDirect=async(scenes:Scene[],toast:(m:string,ms?:number)=>void,aspect='
       const graphic=await generateVectorGraphic(prompt,qwen,signal);
       return{imageUrl:vectorDataUrl(graphic),label:graphic.title||prompt.slice(0,60)};
     },
-    onProgress:(d,t)=>{progress?.(`Qwen3 4B illustrating beyond-library subjects… ${d}/${t} — still working`,d,t);},
+    signal,onProgress:(d,t)=>{progress?.(`Qwen3 4B illustrating beyond-library subjects… ${d}/${t} — still working`,d,t);},
   });
   return{modelPlan,modelArt,coverage:qwenCoverageLabel(modelPlan,scenes.length)};
 };
@@ -132,6 +134,7 @@ import {
   type CanonicalTransitionType,
 } from './utils/transitions';
 import { VoiceoverAudioPlayer } from './utils/voiceoverPlayer';
+import { PulseAmbienceEngine } from './utils/pulseAmbienceRender';
 import { UnifiedSync } from './utils/unifiedSync';
 import {
   computeVoxScoreReactionAtTime,
@@ -156,6 +159,7 @@ const ExportModal = lazy(() => import('./components/ExportModal').then(module =>
 const voiceoverPlayer = new VoiceoverAudioPlayer();
 const voxScoreEngine = new VoxScoreAudioEngine();
 const playbackFoley = new KinetiFoleyAudioEngine();
+const playbackAmbience = new PulseAmbienceEngine();
 
 const STORAGE_KEY = 'kinocraft_projects_v1';
 const FAVORITES_STORAGE_KEY = 'kinocraft_favorites_v1';
@@ -244,21 +248,18 @@ export default function App() {
   // is now a big persistent bar above every panel (z-[300]).
   const [genProgress,setGenProgress]=useState<GenProgress|null>(null);
   const reportGenProgress=useCallback((msg:string,done?:number,total?:number)=>setGenProgress(cur=>nextGenProgress(cur,msg,done,total,Date.now())),[]);
-  // Ticking clock: between CPU line ticks (minutes apart) the
-  // bar itself must visibly move, or it reads as dead.
-  const [genNow,setGenNow]=useState(()=>Date.now());
-  useEffect(()=>{
-    if(!genProgress)return;
-    setGenNow(Date.now());
-    const t=window.setInterval(()=>setGenNow(Date.now()),1000);
-    return()=>window.clearInterval(t);
-  },[!!genProgress]);
+  // Stop button on the progress bar: the running build's token.
+  const genBuildRef=useRef<GenBuildToken|null>(null);
+  // Ticking clock lives inside GenProgressBar: between CPU
+  // line ticks (minutes apart) the bar must visibly move, but
+  // a one-second App state re-rendered the whole editor every
+  // tick for the entire build on her low-end machine.
   // A bar at done=total is finished work: if no next stage
   // replaces it promptly, clear it instead of lingering over
   // the editor. Stages still running report done<total and
   // are untouched; a new stage update resets this timer.
   useEffect(()=>{
-    if(!genProgress?.total||(genProgress.done??0)<genProgress.total)return;
+    if(!genProgress||!genProgressIsFinal(genProgress))return;
     const shown=genProgress;
     const t=window.setTimeout(()=>setGenProgress(cur=>cur===shown?null:cur),2000);
     return()=>window.clearTimeout(t);
@@ -270,6 +271,27 @@ export default function App() {
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
     toastTimerRef.current = window.setTimeout(() => setToastMessage(null), ms);
   }, []);
+
+  // Qwen direction with a way out: Stop on the progress bar
+  // cancels this build — scenes never land, timeline stays
+  // as it was, and the stopped build's late ticks/toasts are
+  // ignored so the bar cannot resurrect over the editor.
+  const runQwenDirection=async(scenes:Scene[],aspect:string)=>{
+    const claim=claimGenBuild(genBuildRef.current);if(!claim.started)throw new GenBuildAlreadyRunning();const token=claim.token;genBuildRef.current=token;
+    const live=()=>!token.cancelled&&genBuildRef.current===token;
+    try{
+      // Paint the "Building…" bar before any synchronous
+      // cache/direction work can freeze the screen over it.
+      await yieldToPaint();
+      return await raceGenBuild(qwenDirect(scenes,(m,ms)=>{if(live())showToast(m,ms);},aspect,(m,d,t)=>{if(live())reportGenProgress(m,d,t);},token.signal),token);
+    }catch(error){
+      if(error instanceof GenBuildCancelled){setGenProgress(null);showToast('Build stopped — timeline unchanged and the model call was cancelled, so your CPU is free. Finished lines are saved; build again to resume.',15000);}
+      throw error;
+    }
+    // No release here: the claim covers composing/landing too,
+    // or a second Build press starts a rival mid-compose and
+    // this build lands over its bar. Handler finally releases.
+  };
 
   const [storageReady, setStorageReady] = useState(false);
   const [saveStatus, setSaveStatus] = useState('Loading projects…');
@@ -479,7 +501,7 @@ export default function App() {
       if (!previewingAudioId) audioSynth.stop();
       voxScoreEngine.stop();
       voiceoverPlayer.pause();
-      playbackFoley.stopLive();
+      playbackFoley.stopLive(); playbackAmbience.stop();
       return;
     }
 
@@ -526,17 +548,18 @@ export default function App() {
       const sample = sync.sample(now, voiceUrl ? (voiceFailed ? {state:'failed',time:simTime} : voicePending ? {state:'buffering',time:simTime} : voiceoverPlayer.syncState(voiceUrl)) : undefined);
       if (sample.state === 'failed') {
         showToast('Voiceover playback unavailable. Check audio and resume.');
-        voiceoverPlayer.pause(); voxScoreEngine.stop(); playbackFoley.stopLive();
+        voiceoverPlayer.pause(); voxScoreEngine.stop(); playbackFoley.stopLive(); playbackAmbience.stop();
         setIsPlaying(false); return;
       }
       if (sample.state === 'buffering') {
-        if (audioStarted) { voxScoreEngine.stop(); playbackFoley.stopLive(); audioStarted = false; }
+        if (audioStarted) { voxScoreEngine.stop(); playbackFoley.stopLive(); playbackAmbience.stop(); audioStarted = false; }
         rafRef.current = requestAnimationFrame(tick); return;
       }
       simTime = sample.time;
       const liveProject={...activeProject,scenes:playbackLatest.current.scenes};
       voiceoverPlayer.updateMix(liveProject,simTime);
-      if (!audioStarted) { audioStarted = true; startMusic(simTime); }
+      if (audioStarted && !activeProject.audioMuted) playbackAmbience.update(liveProject, simTime);
+      if (!audioStarted) { audioStarted = true; startMusic(simTime); if (!activeProject.audioMuted) playbackAmbience.start(liveProject, simTime); }
 
       if (simTime >= totalDuration) {
         setCurrentTime(totalDuration);
@@ -545,7 +568,7 @@ export default function App() {
         audioSynth.stop();
         voxScoreEngine.stop();
         voiceoverPlayer.stop();
-        playbackFoley.stopLive();
+        playbackFoley.stopLive(); playbackAmbience.stop();
         return;
       }
 
@@ -589,7 +612,7 @@ export default function App() {
       live=false;
       if(rafRef.current!==null)cancelAnimationFrame(rafRef.current);
       rafRef.current=null;
-      voiceoverPlayer.pause();audioSynth.stop();voxScoreEngine.stop();playbackFoley.stopLive();
+      voiceoverPlayer.pause();audioSynth.stop();voxScoreEngine.stop();playbackFoley.stopLive(); playbackAmbience.stop();
       const time=Math.max(0,Math.min(totalDuration,simTime));
       setCurrentTime(time);
       const slice=playbackLatest.current.timelineIndex.at(time);
@@ -608,7 +631,7 @@ export default function App() {
       audioSynth.stop();
       voxScoreEngine.stop();
       voiceoverPlayer.pause();
-      playbackFoley.stopLive();
+      playbackFoley.stopLive(); playbackAmbience.stop();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
@@ -729,8 +752,10 @@ export default function App() {
                   ...scene,
                   elements: scene.elements.map((el) =>
                     // manualEdit: her hand on this layer — Build Scenes
-                    // regeneration carries it over (2026-12-24).
-                    el.id === elementId && canPatchLayer(el, patch) ? { ...el, ...patch, manualEdit: true, manualOrigin: el.manualOrigin ?? (el.manualAdded ? undefined : `${el.type}|${el.label}`) } : el
+                    // regeneration carries it over whole (2026-12-24);
+                    // manualFields cleared so a prior bulk-tool
+                    // field-level mark cannot shrink her hand edit.
+                    el.id === elementId && canPatchLayer(el, patch) ? { ...el, ...patch, manualEdit: true, manualFields: undefined, manualOrigin: el.manualOrigin ?? (el.manualAdded ? undefined : `${el.type}|${el.label}`) } : el
                   ),
                 }
               : scene
@@ -801,7 +826,7 @@ export default function App() {
             ...scene,
             elements: scene.elements.map((el) =>
               el.id === elementId && !el.locked
-                ? { ...el, manualEdit: true, zIndex: Math.max(1, el.zIndex + (direction === 'up' ? 1 : -1)) }
+                ? { ...el, manualEdit: true, manualFields: undefined, manualOrigin: el.manualOrigin ?? (el.manualAdded ? undefined : `${el.type}|${el.label}`), zIndex: Math.max(1, el.zIndex + (direction === 'up' ? 1 : -1)) }
                 : el
             ),
           };
@@ -816,7 +841,11 @@ export default function App() {
       mutateActiveProject((proj) => ({
         ...proj,
         scenes: proj.scenes.map((s, idx) => (idx === safeSceneIndex
-          ? { ...s, ...patch, manualFields: [...new Set([...(s.manualFields ?? []), ...Object.keys(patch)])] }
+          ? { ...s, ...patch, manualFields: [...new Set([...(s.manualFields ?? []), ...Object.keys(patch)])],
+              // First hand edit of the caption: remember the generated
+              // caption so Build Scenes still matches this scene.
+              ...(patch.caption !== undefined && patch.caption !== s.caption && !s.manualCaptionOrigin
+                ? { manualCaptionOrigin: s.caption.trim().toLowerCase().replace(/\s+/g, ' ') } : {}) }
           : s)),
       }));
     },
@@ -825,7 +854,12 @@ export default function App() {
 
   const handleAutoFoleyScene = useCallback((mode: 'smart' | 'classic' | 'replace' = 'smart') => {
     if(mode==='replace'&&!window.confirm('Re-score all unlocked, enabled sound effects in this scene? Manually assigned effects may be replaced. Muted and locked effects are retained.'))return;
-    const scoredElements = (mode==='classic'?legacyScoreSceneFoley(activeScene):autoScoreSceneFoley(activeScene,mode==='replace')).map((el, index) => activeScene.elements[index].locked ? activeScene.elements[index] : el);
+    // Her explicit Foley choice is a manual edit: mark changed layers
+    // so Build Scenes regeneration does not silently re-score them.
+    const scoredElements = (mode==='classic'?legacyScoreSceneFoley(activeScene):autoScoreSceneFoley(activeScene,mode==='replace')).map((el, index) => activeScene.elements[index].locked ? activeScene.elements[index]
+      : el.soundFx!==activeScene.elements[index].soundFx
+        ? { ...el, manualEdit: true, manualFields: undefined, manualOrigin: el.manualOrigin ?? (el.manualAdded ? undefined : `${el.type}|${el.label}`) }
+        : el);
     const changed=scoredElements.filter((el,i)=>el.soundFx!==activeScene.elements[i].soundFx);
     if(!changed.length){showToast('No new SFX needed; existing assignments preserved.');return;}
     mutateActiveProject((proj) => ({
@@ -844,7 +878,9 @@ export default function App() {
       ...proj,
       scenes: proj.scenes.map((s, idx) =>
         idx === safeSceneIndex
-          ? { ...s, elements: s.elements.map((el) => el.locked ? el : ({ ...el, soundFx: undefined })) }
+          // Clearing SFX by hand must survive regeneration too —
+          // otherwise Build Scenes brings back sounds she removed.
+          ? { ...s, elements: s.elements.map((el) => el.locked || !el.soundFx ? el : ({ ...el, soundFx: undefined, manualEdit: true, manualFields: undefined, manualOrigin: el.manualOrigin ?? (el.manualAdded ? undefined : `${el.type}|${el.label}`) })) }
           : s
       ),
     }));
@@ -946,6 +982,7 @@ export default function App() {
   const handleAddScene = useCallback(() => {
     const num = activeProject.scenes.length + 1;
     const newScene: Scene = {
+      manualAdded: true,
       id: `scene-${Date.now().toString(36)}`,
       title: `Scene ${num}`,
       duration: 3.5,
@@ -988,6 +1025,7 @@ export default function App() {
     const suffix = Date.now().toString(36);
     const clone: Scene = {
       ...source,
+      manualAdded: true,
       id: `scene-${suffix}`,
       title: `${source.title} Copy`,
       elements: cloneLinkedLayers(source.elements, eIdx => `el-${suffix}-${eIdx}`),
@@ -1003,19 +1041,27 @@ export default function App() {
 
   const handleDeleteScene = useCallback((index: number) => {
     if(activeProject.scenes.length<=1||!Number.isInteger(index)||index<0||index>=activeProject.scenes.length)return;
-    const next=activeProject.scenes.filter((_,idx)=>idx!==index);
+    const deleted=activeProject.scenes[index];
+    // Tombstone on a remaining scene: Build Scenes regeneration must
+    // not resurrect a generated scene she deleted by hand. Her own
+    // hand-added scenes need none — regeneration never recreates them.
+    const tombstone=deleted.manualAdded?undefined:(deleted.manualCaptionOrigin??deleted.caption.trim().toLowerCase().replace(/\s+/g,' '));
+    const withTombstone=(scenes:Scene[])=>scenes.map((s,idx)=>idx===0&&tombstone?{...s,manualDeletedScenes:[...(s.manualDeletedScenes??[]),tombstone]}:s);
+    const next=withTombstone(activeProject.scenes.filter((_,idx)=>idx!==index));
     const sameScene=next.findIndex(s=>s.id===activeScene.id);
-    mutateActiveProject(proj=>({...proj,scenes:proj.scenes.filter((_,idx)=>idx!==index)}));
+    mutateActiveProject(proj=>({...proj,scenes:withTombstone(proj.scenes.filter((_,idx)=>idx!==index))}));
     focusScene(next,sameScene>=0?sameScene:Math.min(index,next.length-1));
   }, [activeProject.scenes, activeScene.id, mutateActiveProject, focusScene]);
 
   const handleReorderScenes = useCallback((fromIndex: number, toIndex: number) => {
     const scenes = activeProject.scenes;
     if (!Number.isInteger(fromIndex) || !Number.isInteger(toIndex) || fromIndex < 0 || toIndex < 0 || fromIndex >= scenes.length || toIndex >= scenes.length || fromIndex === toIndex) return;
-    const reordered = reorderItems(scenes, fromIndex, toIndex);
+    // manualOrder: her order survives Build Scenes regeneration
+    // instead of snapping back to script order.
+    const reordered = reorderItems(scenes, fromIndex, toIndex).map((s,idx)=>({...s,manualOrder:idx}));
     mutateActiveProject((proj) => ({
       ...proj,
-      scenes: reorderItems(proj.scenes, fromIndex, toIndex),
+      scenes: reorderItems(proj.scenes, fromIndex, toIndex).map((s,idx)=>({...s,manualOrder:idx})),
     }));
     setIsPlaying(false);
     setLayerTimingPreview(0);
@@ -1148,7 +1194,7 @@ export default function App() {
     if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
     voiceoverPlayer.pause();
     voxScoreEngine.stop();
-    playbackFoley.stopLive();
+    playbackFoley.stopLive(); playbackAmbience.stop();
     setCurrentTime(timeSec);
     if (activeProject.voiceover?.audioUrl) {
       voiceoverPlayer.seek(timeSec);
@@ -1163,7 +1209,7 @@ export default function App() {
   // at t=0 hides entrance-animated artwork. Start new work in editable layout.
   const focusGeneratedTimeline=(scenes:Scene[],index:number)=>{
     if(rafRef.current!==null){cancelAnimationFrame(rafRef.current);rafRef.current=null;}
-    voiceoverPlayer.stop();audioSynth.stop();voxScoreEngine.stop();playbackFoley.stopLive();
+    voiceoverPlayer.stop();audioSynth.stop();voxScoreEngine.stop();playbackFoley.stopLive(); playbackAmbience.stop();
     focusScene(scenes,index);setGeneratedPreviewEpoch(n=>n+1);
     setIsPulseCutOpen(false);
   };
@@ -1177,18 +1223,27 @@ export default function App() {
     // (camera / earned transition / layer timing) on the way in.
     // Shared Qwen3 4B (local Ollama) directs PulseCut when running;
     // absent model = existing brain, seamlessly, no toggle.
+    if(genBuildRef.current&&!genBuildRef.current.cancelled){showToast('Already building — wait for the progress bar, or press Stop build on it first.',8000);return;}
     reportGenProgress(`Building ${scenes.length} scenes…`);
     // Bar stays up through bridge/audio/commit, not just Qwen:
     // clearing it when Qwen finished left the old timeline on
     // screen with no sign work was still landing (or had failed).
-    let directed;try{directed=await qwenDirect(scenes,showToast,current.aspectRatio,reportGenProgress);}catch(error){setGenProgress(null);throw error;}
+    let directed;try{directed=await runQwenDirection(scenes,current.aspectRatio);}catch(error){if(error instanceof GenBuildAlreadyRunning)return;genBuildRef.current=null;setGenProgress(null);if(error instanceof GenBuildCancelled)return;throw error;}
+    const buildToken=genBuildRef.current;try{
     const {modelPlan,modelArt,coverage}=directed;
-    reportGenProgress(`Direction done — building ${scenes.length} scenes on the timeline…`,scenes.length,scenes.length);
+    reportGenProgress(`Direction done — composing ${scenes.length} scenes…`,scenes.length,scenes.length);
+    // Bridge/audio/commit below are synchronous: yield so
+    // this stage (and the ticking clock) paints before the
+    // main thread is busy, instead of freezing on the old
+    // planning bar at the last step.
+    await yieldToPaint();
     // Qwen planning can take minutes on CPU: if she switched
     // project meanwhile, never land these scenes on the wrong
     // timeline — preserve what she is looking at now.
     if(activeProjectLatest.current.id!==current.id)throw Error('Project changed during generation; existing timeline was preserved.');
     const bridged=enhanceGeneratedScenes(scenes,current.aspectRatio,{voice:voiceTimingOf(voiceover),modelPlan,modelArt});
+    reportGenProgress(`Scenes composed — directing sound and landing them on the timeline…`,scenes.length,scenes.length);
+    await yieldToPaint();
     // KinetiFoley on the FINAL layers: the bridge rebuilds elements
     // after executePulsePlan's Foley stage, so cues directed earlier
     // were dropped or left at bridge volume 0.32 — layer in/out and
@@ -1202,33 +1257,43 @@ export default function App() {
     // directPulseMusic itself preserves any track she already chose.
     try{music=directPulseMusic(directedScenes,planPulseEmotion(directedScenes),Boolean(autoMusic),current.backgroundMusic,current.audioTrackId,bridged.bgmPlan);}
     catch(error){console.warn('Optional automatic music retained previous settings',error);}
-    mutateActiveProject(proj=>({...proj,...(music?{backgroundMusic:music,audioTrackId:music.trackId}:{}),voiceover,audioMuted:false,showCaptions:true,scenes:next.scenes}));
+    // Her project-level hand choices (captions off, muted, volume,
+    // caption style) survive regeneration — generation replaces the
+    // timeline/voiceover/music only, never resets her toggles.
+    mutateActiveProject(proj=>applyGeneratedProjectCommit(proj,{scenes:next.scenes,voiceover,...(music?{backgroundMusic:music,audioTrackId:music.trackId}:{})}));
     focusGeneratedTimeline(next.scenes,next.sceneIndex);setGenProgress(null);
     const reviewCount=scenes.filter(s=>s.elements.some(e=>e.label.startsWith("Review needed ·"))).length;
     showToast(`PulseCut built ${scenes.length} scenes · ${bridged.modelUsed?coverage:'brain directed — '+QWEN_SETUP_STEPS} · Director world: ${bridged.worldName} · directed ${bridged.enhanced} · ${bridged.quality.includes('PASS')?'quality gate PASS':'quality gate: check Repo tools'} · ${scenes.reduce((n,s)=>n+s.elements.filter(e=>e.vectorForge||e.vectorGraphic).length,0)} vector layers${reviewCount?` · ${reviewCount} need illustration review`:""}`,15000);
+    }finally{genBuildRef.current=releaseGenBuild(genBuildRef.current,buildToken);}
   };
   const handleApplyScriptScenes=async(scenes:Scene[],replace:boolean)=>{
     const current=activeProjectLatest.current;
     if(current.id!==activeProject.id||current.voiceover?.audioUrl)throw Error('Project changed or contains recorded narration; existing timeline was preserved.');
     // Script flow gets the same shared-model direction as PulseCut.
+    if(genBuildRef.current&&!genBuildRef.current.cancelled){showToast('Already building — wait for the progress bar, or press Stop build on it first.',8000);return;}
     reportGenProgress(`Building ${scenes.length} scenes…`);
     // Bar stays up through bridge/audio/commit, not just Qwen:
     // clearing it when Qwen finished left the old timeline on
     // screen with no sign work was still landing (or had failed).
-    let directed;try{directed=await qwenDirect(scenes,showToast,current.aspectRatio,reportGenProgress);}catch(error){setGenProgress(null);throw error;}
+    let directed;try{directed=await runQwenDirection(scenes,current.aspectRatio);}catch(error){if(error instanceof GenBuildAlreadyRunning)return;genBuildRef.current=null;setGenProgress(null);if(error instanceof GenBuildCancelled)return;throw error;}
+    const buildToken=genBuildRef.current;try{
     const {modelPlan,modelArt,coverage}=directed;
-    reportGenProgress(`Direction done — building ${scenes.length} scenes on the timeline…`,scenes.length,scenes.length);
+    reportGenProgress(`Direction done — composing ${scenes.length} scenes…`,scenes.length,scenes.length);
+    await yieldToPaint();
     if(activeProjectLatest.current.id!==current.id||activeProjectLatest.current.voiceover?.audioUrl)throw Error('Project changed or contains recorded narration; existing timeline was preserved.');
     const bridged=enhanceGeneratedScenes(scenes,current.aspectRatio,{modelPlan,modelArt});
+    reportGenProgress(`Scenes composed — directing sound and landing them on the timeline…`,scenes.length,scenes.length);
+    await yieldToPaint();
     const directedScenes=directPulseAudio(bridged.scenes);
     const next=prepareGeneratedTimelineCommit(current.scenes,directedScenes,replace);
     // VoxScore direction in script flow too, preserving a chosen track.
     let music:ReturnType<typeof directPulseMusic>|undefined;
     try{music=directPulseMusic(directedScenes,planPulseEmotion(directedScenes),true,current.backgroundMusic,current.audioTrackId,bridged.bgmPlan);}
     catch(error){console.warn('Optional automatic music retained previous settings',error);}
-    mutateActiveProject(proj=>({...proj,...(music?{backgroundMusic:music,audioTrackId:music.trackId}:{}),showCaptions:true,scenes:next.scenes}));
+    mutateActiveProject(proj=>applyGeneratedProjectCommit(proj,{scenes:next.scenes,...(music?{backgroundMusic:music,audioTrackId:music.trackId}:{})}));
     focusGeneratedTimeline(next.scenes,next.sceneIndex);setGenProgress(null);
     showToast(`Built ${scenes.length} script scenes · ${bridged.modelUsed?coverage:'brain directed'} · Director world: ${bridged.worldName} · directed ${bridged.enhanced} · ${scenes.reduce((n,s)=>n+s.elements.filter(e=>e.vectorForge||e.vectorGraphic).length,0)} vector layers`,15000);
+    }finally{genBuildRef.current=releaseGenBuild(genBuildRef.current,buildToken);}
   };
 
   // Pro studio keyboard shortcuts in Editor (Undo/Redo, Space play/pause, Duplicate, Arrow nudge)
@@ -1384,7 +1449,7 @@ export default function App() {
     mutateActiveProject((proj) => ({
       ...proj,
       scenes: proj.scenes.map((scene, idx) => idx === safeSceneIndex
-        ? { ...scene, elements: scene.elements.map(e => patches.has(e.id) ? { ...e, ...patches.get(e.id) } : e) }
+        ? { ...scene, elements: scene.elements.map(e => patches.has(e.id) ? { ...e, ...patches.get(e.id), manualEdit: true, manualFields: undefined, manualOrigin: e.manualOrigin ?? (e.manualAdded ? undefined : `${e.type}|${e.label}`) } : e) }
         : scene),
     }));
     showToast(`Staggered ${patches.size} layers in/out layer by layer`);
@@ -1456,11 +1521,20 @@ export default function App() {
             scenes: p.scenes.map((s) => {
               const upd = updateMap.get(s.id);
               if (!upd) return s;
+              const changedFields=[
+                ...(upd.caption!==s.caption?['caption']:[]),
+                ...(JSON.stringify(upd.captionHighlightedWords)!==JSON.stringify(s.captionHighlightedWords??[])?['captionHighlightedWords']:[]),
+                ...(Object.prototype.hasOwnProperty.call(upd,'captionWindow')&&JSON.stringify(upd.captionWindow??undefined)!==JSON.stringify(s.captionWindow)?['captionWindow']:[]),
+              ];
               return {
                 ...s,
                 caption: upd.caption,
                 captionHighlightedWords: upd.captionHighlightedWords,
                 ...(Object.prototype.hasOwnProperty.call(upd, 'captionWindow') ? { captionWindow: upd.captionWindow ?? undefined } : {}),
+                // Her caption edits are manual: Build Scenes must keep
+                // them and still match this scene by its old caption.
+                ...(changedFields.length?{manualFields:[...new Set([...(s.manualFields??[]),...changedFields])]}:{}),
+                ...(upd.caption!==s.caption&&!s.manualCaptionOrigin?{manualCaptionOrigin:s.caption.trim().toLowerCase().replace(/\s+/g,' ')}:{}),
               };
             }),
           }));
@@ -1817,9 +1891,9 @@ export default function App() {
         </div>
       )}
 
-      {isChromaOpen && <DeferredStudio open={isChromaOpen} onClose={()=>setIsChromaOpen(false)}><ChromaCraftModal onApplyStyle={(style,options)=>{mutateActiveProject(p=>applyVisualStyle(p,style,options));setIsChromaOpen(false);showToast("Visual system applied");}} project={activeProject} sceneId={activeScene.id} onClose={()=>setIsChromaOpen(false)} onApply={draft=>{mutateActiveProject(p=>({...p,colorGrade:draft.colorGrade,chromaPalette:draft.chromaPalette,scenes:p.scenes.map(s=>({...s,colorGrade:draft.scenes.find(d=>d.id===s.id)?.colorGrade}))}));setIsChromaOpen(false);showToast("ChromaCraft settings applied");}}/></DeferredStudio>}
+      {isChromaOpen && <DeferredStudio open={isChromaOpen} onClose={()=>setIsChromaOpen(false)}><ChromaCraftModal onApplyStyle={(style,options)=>{mutateActiveProject(p=>applyVisualStyle(p,style,options));setIsChromaOpen(false);showToast("Visual system applied");}} project={activeProject} sceneId={activeScene.id} onClose={()=>setIsChromaOpen(false)} onApply={draft=>{mutateActiveProject(p=>({...p,colorGrade:draft.colorGrade,chromaPalette:draft.chromaPalette,scenes:p.scenes.map(s=>{const grade=draft.scenes.find(d=>d.id===s.id)?.colorGrade;return{...s,colorGrade:grade,...(JSON.stringify(grade)!==JSON.stringify(s.colorGrade)?{manualFields:[...new Set([...(s.manualFields??[]),'colorGrade'])]}:{})};})}));setIsChromaOpen(false);showToast("ChromaCraft settings applied");}}/></DeferredStudio>}
       {isEditorialOpen && <DeferredStudio open={isEditorialOpen} onClose={()=>setIsEditorialOpen(false)}><EditorialStudioModal onClose={()=>setIsEditorialOpen(false)} onAdd={a=>{addLibraryAssetToScene(a);setIsEditorialOpen(false);}}/></DeferredStudio>}
-      {isAssetVaultOpen && <DeferredStudio open={isAssetVaultOpen} onClose={()=>setIsAssetVaultOpen(false)}><AssetVaultModal assets={customAssets} selected={selectedElement} favorites={favoriteAssetIds} onFavorite={handleToggleFavoriteAsset} onSave={a=>setCustomAssets(old=>[a,...old.filter(x=>x.id!==a.id)])} onRemove={id=>{setCustomAssets(old=>old.filter(x=>x.id!==id));setFavoriteList(old=>old.filter(x=>x!==id));}} onAdd={a=>{addLibraryAssetToScene(a);setIsAssetVaultOpen(false);}} onBackground={url=>{mutateActiveProject(p=>({...p,scenes:p.scenes.map((s,i)=>i===safeSceneIndex?{...s,backgroundType:'image',backgroundImage:url}:s)}));setIsAssetVaultOpen(false);showToast('Background applied');}} onMusic={a=>{const url=createManagedMediaUrl(a.blob);mutateActiveProject(p=>({...p,audioTrackId:null,audioMuted:false,backgroundMusic:{...(p.backgroundMusic??createDefaultBackgroundMusicConfig(null)),enabled:true,source:'custom',narrativeContinuity:false,trackId:null,customName:a.name,customAudioUrl:url,customWaveform:undefined}}));setIsAssetVaultOpen(false);showToast('Custom soundtrack applied');}} onClose={()=>setIsAssetVaultOpen(false)}/></DeferredStudio>}
+      {isAssetVaultOpen && <DeferredStudio open={isAssetVaultOpen} onClose={()=>setIsAssetVaultOpen(false)}><AssetVaultModal assets={customAssets} selected={selectedElement} favorites={favoriteAssetIds} onFavorite={handleToggleFavoriteAsset} onSave={a=>setCustomAssets(old=>[a,...old.filter(x=>x.id!==a.id)])} onRemove={id=>{setCustomAssets(old=>old.filter(x=>x.id!==id));setFavoriteList(old=>old.filter(x=>x!==id));}} onAdd={a=>{addLibraryAssetToScene(a);setIsAssetVaultOpen(false);}} onBackground={url=>{mutateActiveProject(p=>({...p,scenes:p.scenes.map((s,i)=>i===safeSceneIndex?{...s,backgroundType:'image',backgroundImage:url,manualFields:[...new Set([...(s.manualFields??[]),'backgroundType','backgroundImage'])]}:s)}));setIsAssetVaultOpen(false);showToast('Background applied');}} onMusic={a=>{const url=createManagedMediaUrl(a.blob);mutateActiveProject(p=>({...p,audioTrackId:null,audioMuted:false,backgroundMusic:{...(p.backgroundMusic??createDefaultBackgroundMusicConfig(null)),enabled:true,source:'custom',narrativeContinuity:false,trackId:null,customName:a.name,customAudioUrl:url,customWaveform:undefined}}));setIsAssetVaultOpen(false);showToast('Custom soundtrack applied');}} onClose={()=>setIsAssetVaultOpen(false)}/></DeferredStudio>}
       {vectorForgeMode && <DeferredStudio open={Boolean(vectorForgeMode)} onClose={()=>setVectorForgeMode(null)}><VectorForgeModal initial={vectorForgeMode==='edit'?selectedElement?.vectorForge:undefined} onClose={()=>setVectorForgeMode(null)} onApply={doc=>{if(vectorForgeMode==='edit'){if(selectedElement?.vectorForge&&!selectedElement.locked)handleUpdateElement(selectedElement.id,{vectorForge:doc},true);}else addLibraryAssetToScene({id:'vectorforge-'+Date.now(),name:'Custom vector',category:'Graphics',industry:'General',tags:['vector'],description:'Editable vector illustration',elementTemplate:{type:'image',label:'Custom vector',width:40,height:50,color:'#72B8AE',fontSize:24,opacity:1,animation:'none',delay:0,vectorForge:doc}});setVectorForgeMode(null);}}/></DeferredStudio>}
       {vectorForgeOpen && <DeferredStudio open={vectorForgeOpen} onClose={() => setVectorForgeOpen(false)}><VectorForgeDialog
         initial={selectedElement?.locked ? undefined : selectedElement?.vectorGraphic}
@@ -1830,7 +1904,7 @@ export default function App() {
             handleUpdateElement(selectedElement.id, patch, true);
           } else {
             const id = crypto.randomUUID();
-            const element: CanvasElement = { ...patch, id, type: 'image', diagram: true, x: 15, y: 12, width: 70, height: 76, color: '#ffffff', fontSize: 18, opacity: 1, animation: 'none', delay: 0, zIndex: 1 };
+            const element: CanvasElement = { ...patch, id, type: 'image', diagram: true, manualEdit: true, manualAdded: true, x: 15, y: 12, width: 70, height: 76, color: '#ffffff', fontSize: 18, opacity: 1, animation: 'none', delay: 0, zIndex: 1 };
             mutateActiveProject(project => ({ ...project, scenes: project.scenes.map((scene, index) => index !== safeSceneIndex ? scene : {
               ...scene, elements: [...scene.elements, { ...element, zIndex: Math.max(0, ...scene.elements.map(e => e.zIndex)) + 1 }],
             }) }));
@@ -1850,18 +1924,7 @@ export default function App() {
       {captionStudio}
       {exportStudio}
 
-      {genProgress && (
-        <div role="status" aria-live="polite" className="fixed top-4 left-1/2 -translate-x-1/2 z-[300] w-[min(680px,94vw)] rounded-xl bg-[#141822] border-2 border-[#FF5722] shadow-2xl px-5 py-4 pointer-events-none">
-          <div className="flex items-center gap-3">
-            <span className="w-3 h-3 rounded-full bg-[#FF5722] animate-pulse shrink-0" />
-            <p className="text-base md:text-lg font-semibold text-white leading-snug">{genProgress.msg}</p>
-          </div>
-          <div className="mt-3 h-2.5 rounded-full bg-[#262D3D] overflow-hidden">
-            <div className={`h-full bg-[#FF5722] rounded-full transition-all duration-500${genProgress.total?'':' animate-pulse'}`} style={{width: genProgress.total? `${Math.max(4,Math.min(100,(genProgress.done??0)/genProgress.total*100))}%` : '35%'}} />
-          </div>
-          <p className="mt-1.5 text-xs text-[#CBD5E1]">{genProgress.total ? `${genProgress.done??0} / ${genProgress.total} — do not press again, it is working · ` : ''}{genProgressClock(genProgress,genNow)}</p>
-        </div>
-      )}
+      {genProgress && <GenProgressBar progress={genProgress} onStop={()=>genBuildRef.current?.cancel()} />}
       {/* Quiet Action Feedback Toast */}
       {toastMessage && (
         <div

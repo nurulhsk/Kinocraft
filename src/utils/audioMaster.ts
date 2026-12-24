@@ -46,3 +46,29 @@ export function masterMusic(p:VideoProject,r:VoxScoreReactionState):VoxScoreReac
  const factor=c.music*c.headroom*residual;
  return {...r,targetGain:unit(r.targetGain,0)*factor,duckReductionDb:(Number.isFinite(r.duckReductionDb)?Math.min(0,r.duckReductionDb):0)+20*Math.log10(Math.max(.0001,factor))};
 }
+
+/**
+ * Export mix bus = peak limiter only, never a voice compressor
+ * (Alisha 2026-12-24: voiceover faded). Both exports summed voice,
+ * BGM, SFX and ambience into a -3dB / 12:1 / knee-5 compressor:
+ * her sea voice peaks near -0.45dBTP, so the bus applied ~2.4dB
+ * of gain reduction on speech peaks with a .25s release — the
+ * exported voice pumped and sat quieter than preview, and every
+ * BGM/SFX peak pushed the voice down with it. Preview has no such
+ * bus, so export must not re-voice the narration either. A -1dB
+ * ceiling (the mix plan's truePeakCeilingDbtp) at 20:1 with a hard
+ * knee and fast attack only catches coincident peaks that would
+ * otherwise hard-clip in the int16 conversion; speech peaks see
+ * at most ~0.5dB momentary reduction, no pumping.
+ */
+export const EXPORT_MIX_LIMITER={thresholdDb:-1,kneeDb:0,ratio:20,attackSec:.001,releaseSec:.1} as const;
+export function createExportMixBus(ctx:BaseAudioContext,output:AudioNode):DynamicsCompressorNode{
+ const bus=ctx.createDynamicsCompressor();
+ bus.threshold.value=EXPORT_MIX_LIMITER.thresholdDb;
+ bus.knee.value=EXPORT_MIX_LIMITER.kneeDb;
+ bus.ratio.value=EXPORT_MIX_LIMITER.ratio;
+ bus.attack.value=EXPORT_MIX_LIMITER.attackSec;
+ bus.release.value=EXPORT_MIX_LIMITER.releaseSec;
+ bus.connect(output);
+ return bus;
+}

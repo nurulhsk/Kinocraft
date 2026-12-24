@@ -31,10 +31,21 @@ export function narrationMotion(scene:Scene, beatOffsets:readonly number[], opti
   updates.set(e.id,next);
  }
  let result:Scene={...scene,elements:scene.elements.map(e=>updates.get(e.id)??e)};
- // Optional restrained camera push, only for scenes without edge-sensitive content or an existing camera.
- if(options.camera&&!scene.cameraMotion&&d>=2.5&&candidates.length&&scene.elements.every(e=>e.hidden||(e.x>=5&&e.y>=5&&e.x+e.width<=95&&e.y+e.height<=95))){
+ // Optional restrained lean-in, on the separate object layer
+ // itself — never a whole-frame camera: background never moves
+ // (owner 2026-12-24 19:21 IST), object/effect layers carry
+ // movement. Skipped when the layer already has a scale track
+ // (emphasis/authored) or scaling would leave the frame.
+ if(options.camera&&!scene.cameraMotion&&d>=2.5&&candidates.length){
   const cue=beats.find(b=>b>=.25&&b<=d-1);
-  if(cue!==undefined)result={...result,cameraMotion:{enabled:true,from:{x:50,y:50,zoom:1},to:{x:50,y:50,zoom:expressive?1.06:1.035},easing:'smooth',start:cue/d*100,end:100}};
+  const target=emphasis??candidates[0];
+  const current=updates.get(target.id)??target;
+  const zoom=expressive?1.06:1.035,growX=target.width*(zoom-1)/2,growY=target.height*(zoom-1)/2;
+  if(cue!==undefined&&!current.motionTracks?.scale?.length
+   &&target.x-growX>=0&&target.y-growY>=0&&target.x+target.width+growX<=100&&target.y+target.height+growY<=100){
+   const moved={...current,motionTracks:{...current.motionTracks,scale:[{at:+(cue/d).toFixed(4),value:1,easing:'smooth' as const},{at:.95,value:zoom,easing:'smooth' as const}]}};
+   result={...result,elements:result.elements.map(e=>e.id===target.id?moved:e)};
+  }
  }
  if(options.cuts&&!scene.captionWindow&&scene.transitionSource!=='manual')result={...result,transition:'cut',transitionSource:'smart',transitionReason:'Preserve narration scene boundary'};
  return result;

@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {DEFAULT_TYPE_MOTION as d,TYPE_EFFECTS,normalizeTypeMotion,splitText,typeProgress,countText,typeLines,drawTypeMotion,typeEase,typeRevealAlpha} from './typeMotion';
+import test from 'node:test';import assert from 'node:assert/strict';import {DEFAULT_TYPE_MOTION as d,TYPE_EFFECTS,normalizeTypeMotion,splitText,typeProgress,countText,typeLines,drawTypeMotion,typeEase,typeRevealAlpha,typeMotionSettledTime} from './typeMotion';
 test('optional and invalid settings preserve legacy rendering',()=>{assert.equal(normalizeTypeMotion(undefined),undefined);assert.equal(normalizeTypeMotion({effect:'unknown'}),undefined);});
 test('all presets normalize and bound invalid inputs',()=>{for(const effect of TYPE_EFFECTS)assert.equal(normalizeTypeMotion({effect,duration:Infinity,stagger:-10})?.duration,.65);assert.equal(normalizeTypeMotion({...d,stagger:10})?.stagger,.5);});
 test('character and word segmentation, Bengali and Hindi shaping',()=>{assert.deepEqual(splitText('ABC','character'),['A','B','C']);assert.deepEqual(splitText('বাংলা কথা','character'),['বাংলা',' ','কথা']);assert.deepEqual(splitText('हिन्दी भाषा','character'),['हिन्दी',' ','भाषा']);});
@@ -51,4 +51,20 @@ test('wipe reveal ignites and clip edge starts left of the ink',()=>{
  assert.ok(Math.abs(mid.rect[0]+mid.rect[2]-(24*.7))<1.2,`midpoint edge ${mid.rect[0]+mid.rect[2]}`);
  const done=draw(1);
  assert.equal(done.alpha,1);
+});
+
+test('settled time covers the whole stagger, not duration+2',()=>{
+ // Preview froze long staggered headlines mid-reveal at
+ // duration+2s while export kept animating.
+ const words=Array.from({length:20},(_,i)=>'w'+i).join(' ');
+ const s={...d,duration:.65,stagger:.5};
+ assert.equal(typeMotionSettledTime(words,s),.65+19*.5);
+ assert.ok(typeMotionSettledTime(words,s)>s.duration+2);
+ assert.equal(typeMotionSettledTime('one',s),.65);
+ assert.equal(typeMotionSettledTime('',s),.65);
+ assert.equal(typeMotionSettledTime('a b c',{...s,split:'line'}),.65);
+ assert.equal(typeMotionSettledTime('abcd',{...s,split:'character'}),.65+3*.5);
+ // Last token reaches progress 1 exactly at settled time.
+ assert.equal(typeProgress(typeMotionSettledTime(words,s),19,20,s),1);
+ assert.ok(typeProgress(typeMotionSettledTime(words,s)-1/60,19,20,s)<1);
 });

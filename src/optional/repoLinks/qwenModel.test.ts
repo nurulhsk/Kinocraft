@@ -6380,12 +6380,296 @@ test('owner verdict: invented visual cannot vouch for hero/eyebrow', () => {
   assert.ok(plan);
   assert.notEqual(plan.lines[0].hero, 'Celebration',
     'hero matching only the invented visual is still random');
+  assert.ok(!/festival|market/i.test(plan.lines[0].hero),
+    'fallback must not reintroduce the invented subject as type');
   assert.equal(plan.lines[0].eyebrow, '');
   assert.notEqual(plan.lines[1].hero, 'Rocket Launch');
+  assert.ok(!/rocket/i.test(plan.lines[1].hero));
   assert.equal(plan.lines[1].eyebrow, '');
   assert.equal(plan.lines[2].hero, 'Titanic');
   assert.equal(plan.lines[3].hero, 'Titanic',
     'pronoun line keeps the subject named in an earlier line');
   assert.equal(plan.lines[4].hero, 'Time Flies',
     'interpretive type touching the line survives');
+});
+
+test('owner verdict: invented object demoted, symbol of spoken word kept', () => {
+  const caps = [
+    "There's a beautiful word that corporations have for it.",
+    'Interest rates rose for the third month in a row.',
+    'What if Everest sank beneath the sea?',
+    'Time flies when you are happy.',
+    'Clean energy is growing fast.',
+    'The ferry crossed the harbour at dawn.',
+  ];
+  const mk = (i: number, subject: string, visual: string, action: string,
+    hero: string) => ({
+    i, grammar: 'subject', subject, visual, action, hero, eyebrow: '',
+    transition: 'cut', camera: 'static', cueWord: 'the', sfx: null, items: [],
+  });
+  const plan = validateModelPlan({ lines: [
+    mk(0, 'festival market', 'party balloons and bunting', 'celebrating wildly', 'Corporations'),
+    mk(1, 'rocket', 'rocket launch over the pad', 'launching upward', 'Interest Rates'),
+    mk(2, 'mountain', 'huge mountain submerged in ocean', 'sinking beneath waves', 'Everest'),
+    mk(3, 'clock', 'clock with wings', 'flying fast', 'Time Flies'),
+    mk(4, 'solar panel', 'solar panels under the sun', 'gathering sunlight', 'Clean Energy'),
+    mk(5, 'boat', 'small boat crossing the harbour', 'crossing the water', 'Ferry'),
+  ] }, caps, 'sample-labelled');
+  assert.ok(plan);
+  assert.equal(plan.lines[0].grammar, 'typography',
+    'festival market over corporations is an illogical object');
+  assert.equal(plan.lines[0].subject, '');
+  assert.equal(plan.lines[1].grammar, 'typography',
+    'rocket over interest rates is an illogical object');
+  assert.equal(plan.lines[2].subject, 'mountain',
+    'mountain is the category of the named Everest');
+  assert.equal(plan.lines[3].subject, 'clock',
+    'clock is the symbol of the spoken time');
+  assert.equal(plan.lines[4].subject, 'solar panel',
+    'solar panel belongs to clean energy');
+  assert.equal(plan.lines[5].subject, 'boat',
+    'boat whose visual touches the harbour stays');
+});
+
+test('owner verdict: plan layers compose separate objects on spoken words, type only when needed', () => {
+  const caps = [
+    'The boat crossed the river past the lighthouse at dawn.',
+    'The village had no bridge that winter.',
+  ];
+  const plan = validateModelPlan({ topic: 't', arc: 'a', bgmMood: 'm', lines: [
+    { i: 0, role: 'hook', emotion: 'calm', subject: 'boat', action: 'crosses the river',
+      visual: 'boat on a river near a lighthouse', hero: '', eyebrow: '', grammar: 'subject',
+      transition: 'cut', camera: 'static', cueWord: 'boat', sfx: null, bg: '#10202E', accent: '#FFD35C',
+      layers: [
+        { object: 'lighthouse', cueWord: 'lighthouse', action: 'stands past the crossing' },
+        { object: 'boat', cueWord: 'boat', action: 'crosses' },
+        { object: 'river', cueWord: 'river', action: 'flows under the boat' },
+        { object: 'rocket', cueWord: 'dawn', action: 'launches' },
+        { object: 'boat', cueWord: 'crossed', action: 'duplicate' },
+      ] },
+    { i: 1, role: 'build', emotion: 'sad', subject: 'village', action: 'waits through winter',
+      visual: 'village in winter', hero: 'No Bridge', eyebrow: '', grammar: 'subject',
+      transition: 'cut', camera: 'static', cueWord: 'village', sfx: null, bg: '#14202C', accent: '#A8E4FF',
+      layers: [
+        { object: 'bridge', cueWord: 'bridge', action: 'spans the river' },
+        { object: 'village', cueWord: 'village', action: 'waits' },
+      ] },
+  ] }, caps, 'sample');
+  assert.ok(plan);
+  // Spoken order, invented rocket and duplicate dropped.
+  assert.deepEqual(plan.lines[0].layers.map(l => l.object), ['boat', 'river', 'lighthouse']);
+  assert.deepEqual(plan.lines[0].layers.map(l => l.cueWord), ['boat', 'river', 'lighthouse']);
+  // Objects carry the scene: empty hero stays empty, no stamped type.
+  assert.equal(plan.lines[0].hero, '');
+  // Negated bridge is not a present layer; village stays.
+  assert.deepEqual(plan.lines[1].layers.map(l => l.object), ['village']);
+  // Bridge composes planned layers as separate elements landing
+  // on their cue words (relation + tertiary), not one object.
+  const directed = enhanceGeneratedScenes(caps.map(c => scene(c, 5)), '16:9', { modelPlan: plan });
+  const ids = directed.scenes[0].elements.map(e => e.id);
+  assert.ok(ids.some(id => id.endsWith('-director-relation')), 'planned second object is its own element');
+  assert.ok(ids.some(id => id.endsWith('-director-relation-2')), 'planned third object is its own element');
+  const rel = directed.scenes[0].elements.find(e => e.id.endsWith('-director-relation'))!;
+  const ter = directed.scenes[0].elements.find(e => e.id.endsWith('-director-relation-2'))!;
+  assert.ok((ter.delay ?? 0) > (rel.delay ?? 0), 'later spoken word lands later');
+});
+
+test('owner verdict: Stop aborts the Ollama call, no split/retry, next build resumes', async () => {
+  const caps = ['A clockmaker wound the tower clock at dawn.', 'The gears turned though no hands moved.'];
+  let chatCalls = 0;
+  const hanging = (async (url: string, init?: RequestInit) => {
+    if (String(url).endsWith('/api/tags'))
+      return { ok: true, json: async () => ({ models: [{ name: 'qwen3:4b', size: 2_500_000_000 }] }) };
+    chatCalls++;
+    // A CPU line that never finishes until aborted.
+    await new Promise((_resolve, reject) => {
+      init?.signal?.addEventListener('abort', () => reject(new Error('aborted')), { once: true });
+    });
+    return { ok: true, json: async () => ({ message: { content: '{}' } }) };
+  }) as unknown as typeof fetch;
+  __resetProbeCache();
+  const ctl = new AbortController();
+  const stopped = planWithQwen(caps, [4, 4], { fetchFn: hanging, signal: ctl.signal, ignoreCache: true });
+  await new Promise(r => setTimeout(r, 30));
+  ctl.abort();
+  assert.equal(await stopped, null);
+  // User abort is not a timeout: no split halves, no retry
+  // burning her CPU after she said stop.
+  assert.equal(chatCalls, 1);
+  // Building again right after Stop must plan for real, not
+  // join the aborted in-flight plan or a poisoned probe cache.
+  const healthy = (async (url: string) => {
+    if (String(url).endsWith('/api/tags'))
+      return { ok: true, json: async () => ({ models: [{ name: 'qwen3:4b', size: 2_500_000_000 }] }) };
+    return { ok: true, json: async () => ({ message: { content: JSON.stringify({ topic: 'clock', arc: 'a', bgmMood: 'calm', lines: [
+      { i: 0, subject: 'tower clock', visual: 'tower clock at dawn', hero: 'Tower Clock', grammar: 'subject' },
+      { i: 1, subject: 'gears', visual: 'turning gears', hero: 'Gears', grammar: 'subject' },
+    ] }) } }) };
+  }) as unknown as typeof fetch;
+  const resumed = await planWithQwen(caps, [4, 4], { fetchFn: healthy, ignoreCache: true });
+  assert.ok(resumed); assert.equal(resumed.lines.length, 2);
+  // Illustration Stop: in-flight draw aborted, no further draws.
+  const plan = validateModelPlan({ lines: [
+    { i: 0, subject: 'dog', visual: 'a dog by the gate', grammar: 'subject' },
+    { i: 1, subject: 'cat', visual: 'a cat on the roof', grammar: 'subject' },
+  ] }, ['A dog waited by the gate.', 'A cat slept on the roof.'], 'sample');
+  assert.ok(plan);
+  let draws = 0;
+  const ctl2 = new AbortController();
+  const artPromise = illustrateMissingSubjects(plan, {
+    known: () => false, signal: ctl2.signal,
+    draw: async () => { draws++; await new Promise(() => {}); return null; },
+  });
+  await new Promise(r => setTimeout(r, 20));
+  ctl2.abort();
+  assert.deepEqual(await artPromise, {});
+  assert.equal(draws, 1);
+});
+
+test('owner verdict: composed layers keep symbol objects, drop redundant type, present things stay', () => {
+  const caps = [
+    'The boat crossed the river past the lighthouse at dawn.',
+    'Clean energy from the sun and wind reached the village.',
+    'Not only the boat but the train arrived late.',
+    'There was no bridge over the river that winter.',
+    'The pots kept water cool without a single drop of electricity.',
+  ];
+  const mk = (i: number, o: Record<string, unknown>) => ({
+    i, grammar: 'subject', transition: 'cut', camera: 'static',
+    sfx: null, items: [], eyebrow: '', ...o,
+  });
+  const plan = validateModelPlan({ lines: [
+    mk(0, { subject: 'boat', visual: 'boat on river near lighthouse', action: 'crosses river',
+      hero: 'Boat', cueWord: 'boat', layers: [
+        { object: 'boat', cueWord: 'boat', action: 'crosses' },
+        { object: 'river', cueWord: 'river', action: 'flows' },
+        { object: 'lighthouse', cueWord: 'lighthouse', action: 'stands' }] }),
+    mk(1, { subject: 'solar panel', visual: 'solar panels and wind turbine over village',
+      action: 'reaches village', hero: 'Clean Energy', cueWord: 'energy', layers: [
+        { object: 'solar panel', cueWord: 'sun', action: 'gathers sunlight' },
+        { object: 'wind turbine', cueWord: 'wind', action: 'turns' },
+        { object: 'village', cueWord: 'village', action: 'receives power' }] }),
+    mk(2, { subject: 'boat', visual: 'boat and train arriving', action: 'arrives late',
+      hero: 'Late', cueWord: 'boat', layers: [
+        { object: 'boat', cueWord: 'boat', action: 'arrives' },
+        { object: 'train', cueWord: 'train', action: 'arrives' }] }),
+    mk(3, { subject: 'river', visual: 'river in winter', action: 'flows',
+      hero: 'No Bridge', cueWord: 'river', layers: [
+        { object: 'bridge', cueWord: 'bridge', action: 'spans' },
+        { object: 'river', cueWord: 'river', action: 'flows' }] }),
+    mk(4, { subject: 'pots', visual: 'clay pots in shade', action: 'keep water cool',
+      hero: 'Cool Water', cueWord: 'pots', layers: [
+        { object: 'pots', cueWord: 'pots', action: 'stand' },
+        { object: 'electricity', cueWord: 'electricity', action: 'powers' }] }),
+  ] }, caps, 'sample');
+  assert.ok(plan);
+  // Hero naming a composed layer is unnecessary type.
+  assert.equal(plan.lines[0].hero, '');
+  assert.deepEqual(plan.lines[0].layers.map(l => l.object), ['boat', 'river', 'lighthouse']);
+  // Symbol layer composes; concept hero the layers cannot say stays.
+  assert.deepEqual(plan.lines[1].layers.map(l => l.object),
+    ['solar panel', 'wind turbine', 'village']);
+  assert.equal(plan.lines[1].hero, 'Clean Energy');
+  // "Not only the boat" asserts the boat.
+  assert.deepEqual(plan.lines[2].layers.map(l => l.object), ['boat', 'train']);
+  // Absent bridge drops; the present river scene and its
+  // absence title stay.
+  assert.equal(plan.lines[3].grammar, 'subject');
+  assert.deepEqual(plan.lines[3].layers.map(l => l.object), ['river']);
+  assert.equal(plan.lines[3].hero, 'No Bridge');
+  // "Without a single drop of electricity" draws no electricity.
+  assert.deepEqual(plan.lines[4].layers.map(l => l.object), ['pots']);
+});
+
+test('owner verdict: phrase cueWords and absent-then-present things keep their layers', () => {
+  const caps = [
+    'The boat crossed the river past the lighthouse at dawn.',
+    'No bridge stood there then, but the bridge opened in spring beside the village.',
+    'The village had no bridge that winter.',
+  ];
+  const mk = (i: number, o: Record<string, unknown>) => ({
+    i, grammar: 'subject', transition: 'cut', camera: 'static',
+    sfx: null, items: [], eyebrow: '', hero: '', ...o,
+  });
+  const plan = validateModelPlan({ lines: [
+    // The model writes cues as phrases; matching the whole
+    // phrase against single caption words dropped boat and
+    // lighthouse and collapsed the scene to one object.
+    mk(0, { subject: 'boat', visual: 'boat river lighthouse', action: 'crosses river',
+      cueWord: 'boat', layers: [
+        { object: 'boat', cueWord: 'the boat', action: 'crosses' },
+        { object: 'river', cueWord: 'river', action: 'flows' },
+        { object: 'lighthouse', cueWord: 'past the lighthouse', action: 'stands' }] }),
+    // Absent first, present later: the arrival is the line.
+    mk(1, { subject: 'bridge', visual: 'bridge village spring', action: 'opened in spring',
+      cueWord: 'bridge', layers: [
+        { object: 'bridge', cueWord: 'bridge', action: 'opens' },
+        { object: 'village', cueWord: 'village', action: 'waits' }] }),
+    // Absent throughout stays absent.
+    mk(2, { subject: 'village', visual: 'village winter', action: 'waits through winter',
+      cueWord: 'village', layers: [
+        { object: 'village', cueWord: 'village', action: 'waits' },
+        { object: 'bridge', cueWord: 'bridge', action: 'spans' }] }),
+  ] }, caps, 'sample');
+  assert.ok(plan);
+  assert.deepEqual(plan.lines[0].layers.map(l => l.object),
+    ['boat', 'river', 'lighthouse']);
+  assert.deepEqual(plan.lines[0].layers.map(l => l.cueWord),
+    ['boat', 'river', 'lighthouse']);
+  assert.equal(plan.lines[1].grammar, 'subject',
+    'bridge that opened is present, not typography');
+  assert.deepEqual(plan.lines[1].layers.map(l => l.object),
+    ['bridge', 'village']);
+  assert.deepEqual(plan.lines[2].layers.map(l => l.object), ['village'],
+    'bridge absent all line is still not drawn');
+});
+
+test('owner verdict: awaited and metaphor things are not present layers, future event stays', () => {
+  const caps = [
+    'The village waited for the train that would come tomorrow.',
+    'A river of money flowed through the market every morning.',
+    'Her anger was a storm over the village fields.',
+    'Money flowed like a river through the market.',
+    'Tomorrow the ferry will cross the river to the village.',
+    'The train the village waited for finally arrived at the station.',
+    'The river of water reached the village fields.',
+  ];
+  const mk = (i: number, o: Record<string, unknown>) => ({
+    i, grammar: 'subject', transition: 'cut', camera: 'static',
+    sfx: null, items: [], eyebrow: '', hero: '', ...o,
+  });
+  const L = (object: string) => ({ object, cueWord: object, action: 'stands' });
+  const plan = validateModelPlan({ lines: [
+    mk(0, { subject: 'village', visual: 'village waiting', action: 'waits',
+      cueWord: 'village', layers: [L('village'), L('train')] }),
+    mk(1, { subject: 'market', visual: 'market morning', action: 'flows',
+      cueWord: 'market', layers: [L('river'), L('money'), L('market')] }),
+    mk(2, { subject: 'village', visual: 'village fields', action: 'stands',
+      cueWord: 'village', layers: [L('storm'), L('village'), L('fields')] }),
+    mk(3, { subject: 'market', visual: 'market money', action: 'flowed',
+      cueWord: 'market', layers: [L('money'), L('river'), L('market')] }),
+    mk(4, { subject: 'ferry', visual: 'ferry river village', action: 'will cross',
+      cueWord: 'ferry', layers: [L('ferry'), L('river'), L('village')] }),
+    mk(5, { subject: 'train', visual: 'train station', action: 'arrived',
+      cueWord: 'train', layers: [L('train'), L('village'), L('station')] }),
+    mk(6, { subject: 'river', visual: 'river village fields', action: 'reached fields',
+      cueWord: 'river', layers: [L('river'), L('village'), L('fields')] }),
+  ] }, caps, 'sample');
+  assert.ok(plan);
+  // The awaited train has not arrived in this scene.
+  assert.deepEqual(plan.lines[0].layers.map(l => l.object), ['village']);
+  // Metaphor-literal river/storm are the idea, not water/weather.
+  assert.deepEqual(plan.lines[1].layers.map(l => l.object), ['money', 'market']);
+  assert.deepEqual(plan.lines[2].layers.map(l => l.object), ['village', 'fields']);
+  assert.deepEqual(plan.lines[3].layers.map(l => l.object), ['money', 'market']);
+  // A whole future-event line keeps its layers; the reality
+  // eyebrow, not layer removal, carries its marker.
+  assert.deepEqual(plan.lines[4].layers.map(l => l.object),
+    ['ferry', 'river', 'village']);
+  // Awaited then arrived in the same line is present.
+  assert.deepEqual(plan.lines[5].layers.map(l => l.object),
+    ['train', 'village', 'station']);
+  // Concrete "of" phrase is literal and stays.
+  assert.deepEqual(plan.lines[6].layers.map(l => l.object),
+    ['river', 'village', 'fields']);
 });

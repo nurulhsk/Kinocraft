@@ -1,13 +1,14 @@
 import {hasPulseAudioMix} from './pulseAudioRuntime';
 import {createPulseVoiceGraph} from './pulseVoiceGraph';
 import {inspectProjectAudio,inspectPulseAudio} from './pulseAudioValidation';
-import { masterGains, masterMusic } from './audioMaster';
+import { createExportMixBus, masterGains, masterMusic } from './audioMaster';
 import type { VideoProject } from '../types/studio';
 import { AUDIO_TRACKS } from '../data/library';
 import { VoxScoreAudioEngine, computeVoxScoreReactionAtTime, createDefaultBackgroundMusicConfig, extractVoiceEnvelopeCurve } from './voxScoreEngine';
 import { KinetiFoleyAudioEngine, collectFoleyCuesInWindow } from './kinetiFoley';
 import { sceneDurationSec } from './subtitles';
 import { proceduralFallbackForRoyalty, sectionBedWeightAt, type BgmSectionBed } from './pulseBgmSections';
+import { PulseAmbienceEngine, hasAmbience } from './pulseAmbienceRender';
 
 const RATE = 48000;
 const CHUNK = 10 * RATE;
@@ -16,7 +17,7 @@ export function hasOfflineAudio(project: VideoProject): boolean {
   if (project.audioMuted) return false;
   const originalConfig = project.backgroundMusic ?? createDefaultBackgroundMusicConfig(project.audioTrackId);
   const config = project.audioMaster?.enabled && (project.audioMaster.music===0 || project.audioMaster.headroom===0) ? {...originalConfig,enabled:false} : originalConfig;
-  return Boolean(project.voiceover?.audioUrl || config.enabled || project.scenes.some(s => s.elements.some(e => !e.hidden && e.soundFx?.enabled)));
+  return Boolean(project.voiceover?.audioUrl || config.enabled || hasAmbience(project) || project.scenes.some(s => s.elements.some(e => !e.hidden && e.soundFx?.enabled)));
 }
 /** Abort promptly even where Web Audio itself cannot interrupt decoding/rendering. */
 function abortable<T>(task: Promise<T>, signal?: AbortSignal): Promise<T> {
@@ -70,7 +71,7 @@ export async function streamOfflineAudio(project: VideoProject, duration: number
     const count=Math.min(CHUNK,length-offset);
     const begin=Math.max(0,offset-WARMUP), end=offset+count, from=begin/RATE, to=end/RATE;
     const ctx=new OfflineAudioContext(2,end-begin,RATE);
-    const mix=ctx.createDynamicsCompressor(); mix.threshold.value=-3;mix.knee.value=5;mix.ratio.value=12;mix.connect(ctx.destination);
+    const mix=createExportMixBus(ctx,ctx.destination);
     if(voice&&from<voice.duration){const source=ctx.createBufferSource();source.buffer=voice;if(hasPulseAudioMix(project)){const graph=createPulseVoiceGraph(ctx,mix);source.connect(graph.input);graph.update(project,from,0);for(let i=Math.floor(from*20)+1;i/20<to;i++)graph.update(project,i/20,i/20-from);}else{const gain=ctx.createGain();gain.gain.value=Math.max(0,Math.min(1,masterGains(project,0).voice));source.connect(gain);gain.connect(mix);}source.start(0,from);}
     if(config.enabled){
       if(sectionBuffers.size>1){
@@ -86,6 +87,7 @@ export async function streamOfflineAudio(project: VideoProject, duration: number
         for(let i=Math.floor(from*20)+1;i/20<to;i++)music.updateReaction(reaction(i/20),false,i/20-from);
       }
     }
+    const ambience=new PulseAmbienceEngine(ctx,mix);ambience.start(project,from,0);for(let i=Math.floor(from*20)+1;i/20<to;i++)ambience.update(project,i/20,i/20-from);
     const foley=new KinetiFoleyAudioEngine(ctx,mix);let start=0;
     for(const scene of project.scenes){const sec=sceneDurationSec(scene);if(start+sec>=from && start<to){for(const cue of collectFoleyCuesInWindow(scene,Math.max(-.001,from-start-1e-8),Math.min(sec,to-start))){const t=start+cue.cueTimeSec;if(t>=from && t<to)foley.triggerCue(cue,masterGains(project,t).foley,t-from);}}start+=sec;}
     const audio=await abortable(ctx.startRendering(),signal);

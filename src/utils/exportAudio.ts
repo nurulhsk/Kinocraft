@@ -1,13 +1,14 @@
 import {hasPulseAudioMix} from './pulseAudioRuntime';
 import {createPulseVoiceGraph} from './pulseVoiceGraph';
 import {inspectProjectAudio,inspectPulseAudio} from './pulseAudioValidation';
-import { masterGains, masterMusic } from './audioMaster';
+import { createExportMixBus, masterGains, masterMusic } from './audioMaster';
 import { boundedMediaTask } from './mediaSafety';
 import type { VideoProject } from '../types/studio';
 import { AUDIO_TRACKS } from '../data/library';
 import { VoxScoreAudioEngine, computeVoxScoreReactionAtTime, createDefaultBackgroundMusicConfig, extractVoiceEnvelopeCurve } from './voxScoreEngine';
 import { KinetiFoleyAudioEngine, createRecentFoleyIndex } from './kinetiFoley';
 import { proceduralFallbackForRoyalty, sectionBedWeightAt, type BgmSectionBed } from './pulseBgmSections';
+import { PulseAmbienceEngine } from './pulseAmbienceRender';
 // Realtime export on a low-end machine stalls; a cue arriving late
 // must never kill the whole export (it did: "Audio cue missed
 // recording deadline"). Play it if still near its layer moment
@@ -20,10 +21,9 @@ export async function prepareExportAudio(project: VideoProject, duration: number
   if(audioIssues.length) console.warn('Audio preflight inspection',audioIssues);
   const ctx = new AudioContext();
   const destination = ctx.createMediaStreamDestination();
-  const mixBus = ctx.createDynamicsCompressor();
-  mixBus.threshold.value = -3; mixBus.knee.value = 5; mixBus.ratio.value = 12;
-  mixBus.connect(destination);
+  const mixBus = createExportMixBus(ctx, destination);
   const music = new VoxScoreAudioEngine(ctx, mixBus);
+  const ambience = new PulseAmbienceEngine(ctx, mixBus);
   const foley = new KinetiFoleyAudioEngine(ctx, mixBus);
   const originalConfig = project.backgroundMusic ?? createDefaultBackgroundMusicConfig(project.audioTrackId);
   let config = project.audioMaster?.enabled && (project.audioMaster.music===0 || project.audioMaster.headroom===0) ? {...originalConfig,enabled:false} : originalConfig;
@@ -69,6 +69,7 @@ export async function prepareExportAudio(project: VideoProject, duration: number
     time() { return Math.max(0, ctx.currentTime - startedAt); },
     start() {
       startedAt = ctx.currentTime;
+      ambience.start(project, 0);
       if(voice){const source=ctx.createBufferSource();source.buffer=voice;if(hasPulseAudioMix(project)){voiceGraph=createPulseVoiceGraph(ctx,mixBus);source.connect(voiceGraph.input);voiceGraph.update(project,0);}else{const gain=ctx.createGain();gain.gain.value=Math.max(0,Math.min(1,masterGains(project,0).voice));source.connect(gain);gain.connect(mixBus);}source.start();}
       if (config.enabled) {
         if (sectionBuffers.size>1) for(const [url,buffer] of sectionBuffers){const engine=new VoxScoreAudioEngine(ctx,mixBus);bedEngines.set(url,engine);engine.startBuffer(buffer,bedReaction(url,0),0,duration);}
@@ -79,10 +80,11 @@ export async function prepareExportAudio(project: VideoProject, duration: number
     tick(time: number) {
       if(!Number.isFinite(time)||time<=last)return;
       voiceGraph?.update(project,time);
+      ambience.update(project,time);
       if (config.enabled) { if(bedEngines.size) for(const [url,engine] of bedEngines) engine.updateReaction(bedReaction(url,time)); else music.updateReaction(reaction(time)); }
       for(const cue of recentFoley(last,time,Math.max(0,time-last))){if(foleyCueLatenessAction(time-cue.cueTimeSec)==='play')foley.triggerCue(cue,masterGains(project,cue.cueTimeSec).foley);}
       last = time;
     },
-    async close() { music.stop(); for(const engine of bedEngines.values()) engine.stop(); destination.stream.getTracks().forEach(t => t.stop()); await ctx.close(); }
+    async close() { ambience.stop(); music.stop(); for(const engine of bedEngines.values()) engine.stop(); destination.stream.getTracks().forEach(t => t.stop()); await ctx.close(); }
   };
 }

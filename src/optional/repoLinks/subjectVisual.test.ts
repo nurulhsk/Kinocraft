@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { subjectArtSvg, subjectsForCaption } from './subjectVisual';
+import { stagedSubjectElements, subjectArtSvg, subjectsForCaption } from './subjectVisual';
 
 const cornerDisc = (svg: string) =>
   [...svg.matchAll(/<circle cx="(\d+(?:\.\d+)?)" cy="(\d+(?:\.\d+)?)" r="(\d+(?:\.\d+)?)"/g)]
@@ -26,11 +26,11 @@ test('staged backdrop fades to the ground, no hard bottom edge, shadow stays und
     // backdrop opacity capped so the disc/arch never dominates
     const op = Number(svg.match(/offset="0"[^>]*stop-opacity="([\d.]+)"/)?.[1] ?? 1);
     assert.ok(op <= 0.44, `${stage} backdrop opacity ${op} too strong`);
-    // ground shadow narrower than the subject art (~58% frame):
-    // rx in canvas units must stay under 70 of 480 wide
+    // ground shadow travels with the object layer (object coords,
+    // rx 106 of the 480-wide art = ~55 stage units at subject scale)
     const shadow = svg.match(/<ellipse cx="[\d.]+" cy="[\d.]+" rx="([\d.]+)" ry="[\d.]+" fill="#000" opacity="\.13"\/>/);
     assert.ok(shadow, `${stage} shadow present`);
-    assert.ok(Number(shadow![1]) <= 70, `${stage} shadow rx ${shadow![1]} too wide`);
+    assert.ok(Number(shadow![1]) <= 110, `${stage} shadow rx ${shadow![1]} too wide`);
   }
 });
 
@@ -94,4 +94,209 @@ test('relevance gate: metaphor/verb/abstract words draw no unrelated object', ()
   assert.ok(kinds('The bridge over the river connects two villages').includes('bridge'));
   assert.ok(kinds('City buildings and traffic filled the street').includes('city'));
   assert.ok(kinds('A wave crashed on the shore').includes('sea'));
+});
+
+test('absence gate: negated things are not drawn as present', () => {
+  const kinds = (l: string) => subjectsForCaption(l).map(x => x.kind);
+  // Owner-visible flaw 2026-12-24: 'without electricity' drew a
+  // solar panel; existence-negated subjects are illogical objects.
+  assert.ok(!kinds('But her pots keep water cool without a single drop of electricity').includes('solar'));
+  assert.ok(!kinds('The village has no electricity at night').includes('solar'));
+  assert.ok(kinds('The village has no electricity at night').includes('village'));
+  assert.ok(!kinds('There is no bridge over the river').includes('bridge'));
+  assert.ok(kinds('There is no bridge over the river').includes('rain'));
+  assert.ok(!kinds('No rain fell that summer, and the fields cracked').includes('rain'));
+  assert.ok(kinds('No rain fell that summer, and the fields cracked').includes('farm'));
+  assert.ok(!kinds('Without money, they still shared their food').includes('money'));
+  assert.ok(kinds('Without money, they still shared their food').includes('food'));
+  assert.ok(!kinds('A village without a road still finds its way').includes('transport'));
+  assert.ok(!kinds('The river dried up, so no boats could pass').includes('boat'));
+  assert.ok(!kinds('Rain never fell that year').includes('rain'));
+  // Present subjects under other negation stay.
+  assert.ok(kinds('The train did not stop at the small station').includes('train'));
+  assert.ok(kinds('The boat never reached the lighthouse').includes('boat'));
+  assert.ok(kinds('The boat never reached the lighthouse').includes('lighthouse'));
+  assert.ok(kinds('No doubt the train was late that morning').includes('train'));
+  assert.ok(kinds('She no longer sells pots at the market').includes('market'));
+  assert.ok(kinds('The solar panel powers the home all day').includes('solar'));
+  // Named again later = present after all.
+  assert.ok(kinds('No electricity then, but the panel brought electricity back').includes('solar'));
+});
+
+test('cue decides the picture: river/waterfall/flood/drought are not the rain cloud', () => {
+  const artFor = (cue: string) => subjectArtSvg('rain', '#E8873A', '#BFD8C8', { cue });
+  const rain = artFor('rain');
+  assert.ok(rain.includes('#5CD6FF'), 'rain keeps its falling streaks');
+  for (const cue of ['river', 'waterfall', 'flood', 'drought']) {
+    const svg = artFor(cue);
+    assert.ok(!svg.includes('#5CD6FF'), `${cue} must not draw falling rain`);
+    assert.notEqual(svg, rain, `${cue} art differs from rain art`);
+  }
+  assert.ok(artFor('river').includes('#2E7FA3'), 'river is a winding river between banks');
+  // Drought object is a transparent cut-out: crack strokes + dead
+  // trees remain, the baked earth band (its own background) is gone.
+  assert.ok(artFor('drought').includes('M30 240 l70-14'), 'drought keeps its crack strokes');
+  assert.ok(!artFor('drought').includes('M0 205 H480'), 'drought carries no baked earth band');
+  // No cue = kind default unchanged (secondary/composite callers).
+  assert.equal(subjectArtSvg('rain', '#E8873A', '#BFD8C8'), rain);
+});
+
+test('owner verdict: object is a separate transparent layer from the background', () => {
+  for (const aspect of ['16:9', '9:16'] as const) {
+    const [backdrop, object] = stagedSubjectElements('boat', 'Boat', 's1-director-subject',
+      '#E8873A', '#BFD8C8', { stage: 'hero-right', aspect, worldBg: '#D8E4D8' });
+    // Two layers: background backdrop + object, never one baked frame.
+    assert.equal(backdrop.id, 's1-director-subject-backdrop');
+    assert.match(backdrop.label, /^Director backdrop:/);
+    assert.deepEqual([backdrop.x, backdrop.y, backdrop.width, backdrop.height], [0, 0, 100, 100]);
+    assert.equal(object.id, 's1-director-subject');
+    assert.match(object.label, /^Director subject visual:/);
+    assert.equal(object.fullBleed, false);
+    // Object has its OWN box with margin — not the whole frame — so
+    // selecting/moving/resizing/motion touches the object alone.
+    assert.ok(object.width < 100 && object.height < 100, `${aspect} object box ${object.width}x${object.height}`);
+    assert.ok(object.x > 0 && object.y > 0, `${aspect} object margin`);
+    const svgOf = (el: typeof object) => decodeURIComponent(el.imageUrl!.split(',').slice(1).join(','));
+    // Object SVG is transparent: no full-canvas background rect, no
+    // backdrop gradient/arch baked in. Backdrop carries the stage.
+    assert.doesNotMatch(svgOf(object), /<rect width="480" height="300"/);
+    assert.doesNotMatch(svgOf(object), /linearGradient id="bd-/);
+    assert.match(svgOf(backdrop), /linearGradient id="bd-/);
+  }
+});
+
+test('cue decides the picture: lake/coast are not the sailboat, road/journey are not the car', () => {
+  const sea = (cue: string) => subjectArtSvg('sea', '#E8873A', '#BFD8C8', { cue });
+  const ocean = sea('ocean');
+  assert.ok(ocean.includes('M150 178'), 'ocean keeps the sailboat');
+  for (const cue of ['lake', 'pond', 'coast', 'beach']) {
+    assert.ok(!sea(cue).includes('M150 178'), `${cue} must not draw the sailboat`);
+    assert.notEqual(sea(cue), ocean, `${cue} art differs from ocean art`);
+    // Staged object layer must not resurrect the sailboat either.
+    const [, object] = stagedSubjectElements('sea', cue, 's1', '#E8873A', '#BFD8C8',
+      { stage: 'poster', aspect: '16:9', cue, worldBg: '#D8E4D8' });
+    const objSvg = decodeURIComponent(object.imageUrl!.split(',').slice(1).join(','));
+    assert.ok(!objSvg.includes('M150 198'), `${cue} staged object has no sailboat hull`);
+  }
+  assert.ok(sea('lake').includes('#57A8C4'), 'lake is still water with reeds');
+  assert.ok(sea('coast').includes('#E8D29A'), 'coast is sand meeting the wave edge');
+  const tr = (cue: string) => subjectArtSvg('transport', '#E8873A', '#BFD8C8', { cue });
+  const car = tr('car');
+  for (const cue of ['road', 'journey', 'travel', 'flight']) {
+    assert.notEqual(tr(cue), car, `${cue} art differs from car art`);
+  }
+  assert.ok(!tr('road').includes('M85 240'), 'road draws the road, not the car');
+  assert.ok(tr('journey').includes('#A85B3A'), 'journey is path, signpost, suitcase');
+  // No cue = kind defaults unchanged (secondary/composite callers).
+  assert.equal(subjectArtSvg('sea', '#E8873A', '#BFD8C8'), ocean);
+  assert.equal(subjectArtSvg('transport', '#E8873A', '#BFD8C8'), car);
+});
+
+test('cue decides the picture: dog/bird/elephant/horse are not the cat', () => {
+  const artFor = (cue: string) => subjectArtSvg('animal', '#E8873A', '#BFD8C8', { cue });
+  const cat = artFor('cat');
+  assert.ok(cat.includes('#F2A65A'), 'cat keeps the cat face');
+  for (const cue of ['dog', 'bird', 'elephant', 'horse']) {
+    const svg = artFor(cue);
+    assert.notEqual(svg, cat, `${cue} art differs from cat art`);
+    assert.ok(!svg.includes('M172 105'), `${cue} must not draw cat ears`);
+    // Transparent object: no baked background rect, sits on any world.
+    assert.doesNotMatch(svg, /<rect width="480" height="300"/, `${cue} object is backgroundless`);
+    // Staged separate object layer carries the same animal, not the cat.
+    const [, object] = stagedSubjectElements('animal', cue, 's1', '#E8873A', '#BFD8C8',
+      { stage: 'poster', aspect: '16:9', cue, worldBg: '#D8E4D8' });
+    const objSvg = decodeURIComponent(object.imageUrl!.split(',').slice(1).join(','));
+    assert.ok(!objSvg.includes('M172 105'), `${cue} staged object has no cat ears`);
+  }
+  assert.ok(artFor('dog').includes('#B07A45'), 'dog is a dog');
+  assert.ok(artFor('elephant').includes('#8FA3B8'), 'elephant is an elephant');
+  // No cue = kind default unchanged (secondary/composite callers).
+  assert.equal(subjectArtSvg('animal', '#E8873A', '#BFD8C8'), cat);
+});
+
+test('owner verdict: relation object carries no baked background band', () => {
+  // Relation/tertiary/extra objects are drawn frameless; stripping
+  // only the canvas rect left full-width ground/water/road bands in
+  // the object layer, so moving the object moved a chunk of its own
+  // background over the scene. Object must be backgroundless.
+  const band = /<path d="M0 (?!300 )[\d.]+ [^"]*480[^"]*(?:V300 H0Z|V0 H0Z)"/;
+  const plank = /<path d="M0 [\d.]+ H480/;
+  for (const kind of ['sea', 'forest', 'village', 'boat', 'farm', 'transport', 'factory',
+    'rain', 'lighthouse', 'mangrove', 'winter', 'runner', 'bus', 'train'] as const) {
+    const svg = subjectArtSvg(kind, '#E8873A', '#BFD8C8', {});
+    assert.doesNotMatch(svg, band, `${kind} object has no baked environment band`);
+    assert.doesNotMatch(svg, plank, `${kind} object has no baked ground plank`);
+    assert.doesNotMatch(svg, /<rect width="480" height="300"/, `${kind} object is transparent`);
+    // Ground shadow travels with the object instead of the band.
+    assert.match(svg, /<ellipse cx="240" cy="272" rx="106"/, `${kind} object shadow`);
+  }
+  // Subject shapes survive the cut-out.
+  assert.ok(subjectArtSvg('boat', '#E8873A', '#BFD8C8', {}).includes('M105 205'), 'boat hull stays');
+  assert.ok(subjectArtSvg('village', '#E8873A', '#BFD8C8', {}).includes('M140 245'), 'house stays');
+  assert.ok(subjectArtSvg('transport', '#E8873A', '#BFD8C8', {}).includes('M85 240'), 'car stays');
+  // Bridge deck/cables are the object itself, not background.
+  assert.match(subjectArtSvg('bridge', '#E8873A', '#BFD8C8', {}), /M0 196 H480/, 'bridge deck stays');
+  assert.doesNotMatch(subjectArtSvg('bridge', '#E8873A', '#BFD8C8', {}), band, 'bridge water band gone');
+  // No duplicate random sun riding on the object layer; sun worlds keep theirs.
+  for (const kind of ['boat', 'bridge', 'rain', 'sea'] as const)
+    assert.equal(cornerDisc(subjectArtSvg(kind, '#E8873A', '#BFD8C8', {})), false, `${kind} object has no corner sun`);
+  assert.equal(cornerDisc(subjectArtSvg('farm', '#E8873A', '#BFD8C8', {})), true, 'farm object keeps its sun');
+  assert.equal(cornerDisc(subjectArtSvg('farm', '#E8873A', '#BFD8C8', { light: 'dark' })), false, 'no sun at dark light');
+  // Staged primary object layer is cut out the same way.
+  const [, object] = stagedSubjectElements('forest', 'Forest', 's1', '#E8873A', '#BFD8C8',
+    { stage: 'poster', aspect: '16:9', worldBg: '#D8E4D8' });
+  const objSvg = decodeURIComponent(object.imageUrl!.split(',').slice(1).join(','));
+  assert.doesNotMatch(objSvg, band, 'staged forest object has no baked ground band');
+});
+
+test('owner verdict: named things compose — homes, coins, candle with home and trees', () => {
+  // Probe 2026-12-24 (blind explainer script): "smoke drifted
+  // over the homes" drew factory alone (plural homes/houses had
+  // no cue), "counted their coins" drew no money, and "a candle
+  // burned in the small home while the storm shook the trees"
+  // drew one lone candle — candle sat in the craft-primary set,
+  // so home/forest were suppressed as craft context. One object
+  // per scene is not mandatory; the caption decides how many.
+  const kinds = (l: string) => subjectsForCaption(l).map(s => s.kind);
+  assert.ok(kinds('Smoke from the factory drifted over the homes at dawn').includes('home'),
+    'homes compose beside the factory');
+  assert.ok(kinds('The family counted their coins and bought food for the week').includes('money'),
+    'coins are money in the scene');
+  const candle = kinds('A candle burned in the small home while the storm shook the trees');
+  assert.ok(candle.includes('candle') && candle.includes('home') && candle.includes('forest'),
+    `candle composes with home and trees: ${candle}`);
+  // Guards stay: metaphor/absence lines still draw no such object.
+  assert.ok(!kinds('The window of opportunity opened for the family').includes('home'));
+  assert.ok(!kinds('They had no coins left for the journey').includes('money'));
+});
+
+test('owner verdict: named place/thing gets its own object and label, not generic repeat', () => {
+  // Probe 2026-12-24: train+station composed as one train (the
+  // station word was swallowed by the train cue), a dry village
+  // well drew generic village houses, neighbours drew houses,
+  // a lake was labelled Sea, a bakery Café, and dough/loaves/
+  // oven all repeated the same food bowl. Each named thing is
+  // its own separate layer with its own name and picture.
+  const kinds = (l: string) => subjectsForCaption(l).map(s => s.kind);
+  const labels = (l: string) => subjectsForCaption(l).map(s => s.label);
+  const trainStation = kinds('The train pulled into the station at dawn');
+  assert.ok(trainStation.includes('train') && trainStation.includes('station'),
+    `train and station compose: ${trainStation}`);
+  assert.ok(kinds('The village well had run dry').includes('well'), 'the well itself is drawn');
+  const neighbours = kinds('Neighbours queued for warm loaves');
+  assert.ok(neighbours.includes('people') && !neighbours.includes('village'),
+    `neighbours are people, not houses: ${neighbours}`);
+  assert.ok(labels('The still lake reflected the trees').includes('Lake'), 'lake labelled Lake');
+  assert.ok(labels('The bakery stood at the edge of town').includes('Bakery'), 'bakery labelled Bakery');
+  assert.ok(labels('The ferry carried people to the market').includes('Market'),
+    'plain market is not a celebration');
+  const oven = kinds('She slid the loaves into the hot oven');
+  assert.ok(oven.includes('food') && oven.includes('oven'), `loaves and oven compose: ${oven}`);
+  // Bread and dough are different pictures, not the same bowl.
+  const bread = subjectArtSvg('food', '#E8873A', '#BFD8C8', { cue: 'loaves' });
+  const dough = subjectArtSvg('food', '#E8873A', '#BFD8C8', { cue: 'dough' });
+  assert.notEqual(bread, dough, 'bread art differs from dough art');
+  // Guards: space station has no platform; adverb well is no well.
+  assert.ok(!kinds('The astronaut watched Earth from the space station').includes('station'));
+  assert.ok(!kinds('She was well known in the village as well').includes('well'));
 });

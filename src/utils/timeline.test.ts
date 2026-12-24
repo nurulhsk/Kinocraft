@@ -643,3 +643,31 @@ test('owner verdict: new exits render calm, in their own direction', () => {
     `rotate-out angle ${end('rotate-out').rotationDelta}deg`);
   assert.equal(end('rotate-out').scale, 1, 'rotate-out never shrinks');
 });
+
+test('owner verdict: pre-cue pose is the entrance start, no teleport at the delay', () => {
+  // Slide/bounce layers sat at identity before their cue and
+  // jumped 18-24px to the entrance offset on the first frame
+  // after it — visible in the paused ghost/edit view and the
+  // bridge lead even though playback opacity was still ~0.
+  const animations = ['fade', 'slide-up', 'slide-down', 'slide-left', 'slide-right',
+    'pop', 'zoom-in', 'rotate-in', 'bounce-in', 'blur-in'] as const;
+  const easings = ['linear', 'ease-in', 'ease-out', 'ease-in-out', 'spring', 'elastic', 'bounce'] as const;
+  for (const animation of animations) for (const easing of easings) {
+    const el = { id: 'obj', animation, easing, delay: 0.8, animDuration: 0.55, opacity: 1 };
+    const before = computeElementAnimationState(el, 0.8, 3.2);
+    const first = computeElementAnimationState(el, 0.8 + 1 / 60, 3.2);
+    assert.ok(Math.abs(first.translateX - before.translateX) < 2,
+      `${animation}/${easing} x jump ${before.translateX} -> ${first.translateX}`);
+    assert.ok(Math.abs(first.translateY - before.translateY) < 2,
+      `${animation}/${easing} y jump ${before.translateY} -> ${first.translateY}`);
+    assert.ok(Math.abs(first.scale - before.scale) < 0.02,
+      `${animation}/${easing} scale jump ${before.scale} -> ${first.scale}`);
+    assert.ok(Math.abs(first.rotationDelta - before.rotationDelta) < 0.5,
+      `${animation}/${easing} rotation jump ${before.rotationDelta} -> ${first.rotationDelta}`);
+    assert.equal(before.opacity, 0, `${animation} hidden before its cue`);
+  }
+  // The start pose itself: slide-left waits 24px right of place.
+  const waiting = computeElementAnimationState(
+    { animation: 'slide-left' as const, delay: 0.8, opacity: 1 }, 0.4, 3.2);
+  assert.equal(waiting.translateX, 24);
+});

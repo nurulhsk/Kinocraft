@@ -509,14 +509,31 @@ export function computeElementAnimationState(
   if (element.animation !== 'none') {
     const elapsed = sceneLocalTime - delay;
     if (elapsed <= 0) {
+      // The pre-delay pose is the entrance's exact start pose,
+      // not identity: slide/bounce layers used to sit at 0
+      // offset before their cue and teleport 18-24px to the
+      // entrance offset on the first frame after it (probe:
+      // 24px in one 60fps frame). Opacity is 0 in playback,
+      // but the paused ghost/edit view and bridge lead show
+      // this pose, so the jump was visible there. Fade with
+      // an overshoot easing also starts scaled (see switch).
+      const overshootFade = element.animation === 'fade' &&
+        (resolvedEasing === 'elastic' || resolvedEasing === 'spring' || resolvedEasing === 'bounce');
       return {
         opacity: 0,
-        translateX: 0,
-        translateY: 0,
+        translateX:
+          element.animation === 'slide-left' ? 24
+          : element.animation === 'slide-right' ? -24
+          : 0,
+        translateY:
+          element.animation === 'slide-up' ? 18
+          : element.animation === 'slide-down' ? -18
+          : element.animation === 'bounce-in' ? -22
+          : 0,
         scale:
           element.animation === 'pop'
             ? 0.95
-            : element.animation === 'zoom-in'
+            : element.animation === 'zoom-in' || overshootFade
             ? 0.94
             : element.animation === 'rotate-in'
             ? 0.96

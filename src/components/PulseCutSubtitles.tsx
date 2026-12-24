@@ -1,4 +1,5 @@
 import { transcribeInBrowser } from '../utils/browserTranscription';
+import { busyElapsedLabel } from '../utils/genProgress';
 import { useEffect, useRef, useState } from 'react';
 import type { AcousticProfile } from '../utils/voiceoverEngine';
 import { estimateScriptCues, parseSrt, serializeSrt, validateCues, formatSrtTime, trimCueBoundary, type SubtitleCue } from '../utils/subtitles';
@@ -17,6 +18,17 @@ export function PulseCutSubtitles({profile, audioUrl, audioName, audioBlob, scri
   const [language, setLanguage] = useState('auto');
   const [words, setWords] = useState(8);
   const [busy, setBusy] = useState(false);
+  // Transcription (model download + CPU recognition) can run
+  // minutes with only a static sentence on screen — tick an
+  // elapsed clock beside it so it never reads as dead.
+  const [busySince, setBusySince] = useState<number | null>(null);
+  const [busyNow, setBusyNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (busySince === null) return;
+    setBusyNow(Date.now());
+    const t = window.setInterval(() => setBusyNow(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, [busySince]);
   const [selected, setSelected] = useState(0);
   const input = useRef<HTMLInputElement>(null);
   const abort = useRef<AbortController | null>(null);
@@ -32,7 +44,7 @@ export function PulseCutSubtitles({profile, audioUrl, audioName, audioBlob, scri
   const selectedCue = cues[selected];
   useEffect(() => {
     generation.current++; abort.current=null; importing.current=false; drag.current = null; setDraft(null);
-    setSelected(0); setMessage(''); setBusy(false); onBusyChange(false);
+    setSelected(0); setMessage(''); setBusy(false); setBusySince(null); onBusyChange(false);
     return () => { generation.current++; abort.current?.abort(); onBusyChange(false); };
   // Audio change cancels jobs; avoid dependencies on parent callback identity.
   }, [audioUrl]);
@@ -57,7 +69,7 @@ export function PulseCutSubtitles({profile, audioUrl, audioName, audioBlob, scri
   const transcribe = async () => {
     if (disabled || abort.current || importing.current) return;
     const controller = new AbortController(); abort.current = controller; const token = ++generation.current;
-    setBusy(true); onBusyChange(true); setMessage(browserMode?'Preparing audio for browser Whisper…':'Local CPU transcription running. No audio is sent to a cloud API.');
+    setBusy(true); onBusyChange(true); setBusySince(Date.now()); setMessage(browserMode?'Preparing audio for browser Whisper…':'Local CPU transcription running. No audio is sent to a cloud API.');
     try {
       const source = audioBlob ?? await (async () => { const r = await fetch(audioUrl, {signal: controller.signal}); if (!r.ok) throw new Error('Cannot read voiceover.'); return r.blob(); })();
       if(browserMode){
@@ -73,7 +85,7 @@ export function PulseCutSubtitles({profile, audioUrl, audioName, audioBlob, scri
       const next: SubtitleCue[] = (payload.cues as SubtitleCue[]).map(c => ({...c, endSec: Math.min(duration, c.endSec)})).filter(c => c.startSec < c.endSec);
       commit(next, 'Local transcription completed. Word timing retained for PulseCut. Review text and timings before building scenes.', true);
     } catch (error) { if (generation.current === token) setMessage(controller.signal.aborted ? 'Local transcription cancelled.' : error instanceof Error ? error.message : String(error)); }
-    finally { if (abort.current===controller)abort.current=null; if (generation.current === token) { setBusy(false); onBusyChange(false); } }
+    finally { if (abort.current===controller)abort.current=null; if (generation.current === token) { setBusy(false); onBusyChange(false); setBusySince(null); } }
   };
   const change = (i: number, patch: Partial<SubtitleCue>) => onChange(cues.map((c, j) => i === j ? {...c, ...patch, wordTimes: undefined} : c));
   const add = () => {
@@ -116,7 +128,7 @@ export function PulseCutSubtitles({profile, audioUrl, audioName, audioBlob, scri
     <label className="block text-xs text-slate-300">Spoken script<textarea rows={3} className={`${field} mt-1 w-full resize-y`} value={script} disabled={locked} onChange={e=>onScriptChange(e.target.value)} placeholder="Paste the exact narration here…"/></label>
     <div className="flex flex-wrap items-center gap-2"><label className="text-xs text-slate-300">Words / cue <input type="number" min={1} max={30} value={words} disabled={locked} className={`${field} w-16`} onChange={e=>setWords(Math.max(1,Math.min(30,Number(e.target.value)||1)))}/></label><button className={btn} disabled={locked || !script.trim()} onClick={generate}>Generate SRT · No AI</button><button className={btn} disabled={locked} onClick={()=>input.current?.click()}>Import SRT</button><input ref={input} hidden type="file" accept=".srt,application/x-subrip,text/plain" onChange={e=>{void load(e.target.files?.[0]); e.target.value='';}}/><button className={btn} disabled={locked || !cues.length || !!validation} onClick={download}>Export SRT</button></div>
     <div className="flex flex-wrap items-center gap-2 border-t border-slate-800 pt-3"><select aria-label="Transcription language" className={field} value={language} disabled={locked} onChange={e=>setLanguage(e.target.value)}><option value="auto">Auto language</option><option value="en">English</option><option value="hi">Hindi</option><option value="bn">Bengali</option><option value="es">Spanish</option><option value="fr">French</option><option value="de">German</option><option value="ur">Urdu</option><option value="ar">Arabic</option></select><button className={btn} disabled={locked} onClick={()=>void transcribe()}>{browserMode?'Transcribe audio · Browser Whisper':'Transcribe locally · Whisper'}</button>{busy && !importing.current && <button className={btn} onClick={()=>abort.current?.abort()}>Cancel</button>}<span className="text-[11px] text-slate-400">{browserMode?'First use downloads a speech model. Audio stays on your device. Browser Whisper uses segment timestamps; Words / cue applies to script-based captions.':'Optional Python + downloaded model setup required.'}</span></div>
-    {message && <p role="status" className="text-xs text-slate-200 whitespace-pre-wrap break-words">{message}</p>}
+    {message && <p role="status" className="text-xs text-slate-200 whitespace-pre-wrap break-words">{message}{busySince !== null && <span aria-hidden="true" className="text-slate-400"> · {busyElapsedLabel(busySince, busyNow)}</span>}</p>}
     {validation && <p role="alert" className="text-xs text-red-300">{validation} Fix the timing before exporting or building scenes.</p>}
     {!!cues.length && <><div ref={scrollRef} className="overflow-x-auto rounded-md border border-slate-700"><div ref={trackRef} className="relative h-24 bg-[#0a0e15]" style={{width:`${Math.max(650,Math.min(30000,duration*55))}px`}}>
       <svg className="absolute inset-0 h-full w-full pointer-events-none" viewBox="0 0 1200 96" preserveAspectRatio="none">{profile.waveform.map((v,i)=><line key={i} x1={(i+.5)*1200/profile.waveform.length} x2={(i+.5)*1200/profile.waveform.length} y1={26-v*20} y2={26+v*20} stroke="#536780" strokeWidth="3"/> )}</svg>

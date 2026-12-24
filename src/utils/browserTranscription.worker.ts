@@ -7,7 +7,17 @@ self.onmessage=async ({data})=>{
   const {pipeline,env}=await import(/* @vite-ignore */ url);
   env.allowLocalModels=false;
   env.backends.onnx.wasm.numThreads=1;
-  const recognize=await pipeline('automatic-speech-recognition','onnx-community/whisper-base',{device:'wasm',dtype:'q8'});
+  // Forward real download progress: first use pulls the model
+  // over the network and a static "downloading…" for minutes
+  // reads as dead. Throttled to whole-percent changes so the
+  // main thread is not flooded with messages.
+  let lastPct=-1;
+  const recognize=await pipeline('automatic-speech-recognition','onnx-community/whisper-base',{device:'wasm',dtype:'q8',progress_callback:(p:any)=>{
+    if(p?.status==='progress'&&typeof p.progress==='number'){
+      const pct=Math.floor(p.progress);
+      if(pct!==lastPct){lastPct=pct;self.postMessage({progress:`Downloading multilingual Whisper model… ${pct}%${p.total?` (${(p.loaded/1048576).toFixed(0)} / ${(p.total/1048576).toFixed(0)} MB)`:''}`});}
+    }else if(p?.status==='ready'){self.postMessage({progress:'Whisper model ready — preparing recognition…'});}
+  }});
   self.postMessage({progress:'Recognizing speech on your device…'});
   const result=await recognize(data.audio,whisperRunOptions(data.language));
   // The standard multilingual ONNX model has no cross-attention outputs.

@@ -220,6 +220,10 @@ export interface CanvasElement {
   manualAdded?: boolean;
   /** type|label this layer had before her first edit (rename-safe matching). */
   manualOrigin?: string;
+  /** Only these fields are her applied choice (bulk style/layout/
+   * direction tools): regeneration refreshes the rest of the layer
+   * and reapplies these. Absent with manualEdit = whole layer hers. */
+  manualFields?: string[];
   locked?: boolean;
   hidden?: boolean;
   text?: string;
@@ -312,9 +316,23 @@ export interface Scene {
   /** Scene fields she changed by hand (title/duration/background…):
    * regeneration keeps her values for these fields. */
   manualFields?: string[];
+  /** Normalized caption before she edited it by hand: regeneration
+   * matches the generated scene by this, not her edited caption. */
+  manualCaptionOrigin?: string;
+  /** Scene she added/duplicated by hand: Build Scenes regeneration
+   * must keep the whole scene, not replace it with generated ones. */
+  manualAdded?: boolean;
   /** `type|label` keys of generated layers she deleted by hand:
    * regeneration must not bring them back. */
   manualDeleted?: string[];
+  /** Normalized captions of generated scenes she deleted by hand
+   * (stored on a remaining scene): regeneration must not resurrect
+   * them. Count-aware — deleting one of two same-caption scenes
+   * removes only one. */
+  manualDeletedScenes?: string[];
+  /** Her hand-set position after reordering scenes: regeneration
+   * keeps her order instead of snapping back to script order. */
+  manualOrder?: number;
   elements: CanvasElement[];
 }
 

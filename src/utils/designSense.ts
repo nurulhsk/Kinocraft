@@ -1,4 +1,5 @@
 import type { CanvasElement, Scene, VideoProject } from '../types/studio';
+import { markManualFields, markManualSceneFields } from './manualEdit';
 export type LayoutIssue = {id:string; sceneId:string; layerId?:string; title:string; detail:string; fix?:Partial<CanvasElement>};
 const textLayer=(e:CanvasElement)=>e.type==='heading'||e.type==='body';
 const visible=(e:CanvasElement)=>!e.hidden&&e.opacity>0;
@@ -24,16 +25,24 @@ export function reviewScene(s:Scene,p:VideoProject):LayoutIssue[]{
  return issues;
 }
 export const reviewProject=(p:VideoProject)=>p.scenes.flatMap(s=>reviewScene(s,p));
-export function applyLayoutFixes(p:VideoProject,ids:string[]):VideoProject{const selected=new Set(ids);return {...p,scenes:p.scenes.map(original=>{let s=original;for(const id of selected){const issue=reviewScene(s,p).find(i=>i.id===id&&i.fix);if(!issue)continue;s={...s,elements:s.elements.map(e=>e.id===issue.layerId?{...e,...issue.fix}:e)};}return s;})};}
+/** Selected fixes are her explicit choice: mark the fixed fields
+ * manual so Build Scenes regeneration does not move the layer back
+ * out of bounds, while the rest of the layer still refreshes. */
+export function applyLayoutFixes(p:VideoProject,ids:string[]):VideoProject{const selected=new Set(ids);return {...p,scenes:p.scenes.map(original=>{let s=original;for(const id of selected){const issue=reviewScene(s,p).find(i=>i.id===id&&i.fix);if(!issue)continue;s={...s,elements:s.elements.map(e=>{if(e.id!==issue.layerId)return e;const patch=Object.fromEntries(Object.entries(issue.fix!).filter(([k,v])=>JSON.stringify(v)!==JSON.stringify(e[k as keyof CanvasElement]))) as Partial<CanvasElement>;return markManualFields(e,patch);})};}return s;})};}
 
 import type {VisualStyle} from './chromaCraft';
 export interface StyleOptions { colors:boolean; typography:boolean; backgrounds:boolean; captions:boolean; sceneId?:string }
-/** Explicit opt-in styling; never modifies geometry, media, animation, or locked layers. */
+/** Explicit opt-in styling; never modifies geometry, media, animation, or locked layers.
+ * Applied style fields are marked manual (field-level) so Build
+ * Scenes regeneration keeps her colours/fonts/background while the
+ * rest of each layer refreshes. */
 export function applyVisualStyle(p:VideoProject,style:VisualStyle,o:StyleOptions):VideoProject {
  const selected=(s:Scene)=>!o.sceneId||s.id===o.sceneId;
  const scenes=p.scenes.map(s=>{if(!selected(s))return s;
-  const bg=o.backgrounds&&s.backgroundType==='solid'&&!s.elements.some(e=>e.locked&&!e.hidden)?style.background:s.backgroundColor;
-  return {...s,backgroundColor:bg,elements:s.elements.map(e=>{
+  const bgChosen=o.backgrounds&&s.backgroundType==='solid'&&!s.elements.some(e=>e.locked&&!e.hidden);
+  const bg=bgChosen?style.background:s.backgroundColor;
+  const styled=bgChosen?markManualSceneFields(s,{backgroundColor:bg}):s;
+  return {...styled,elements:s.elements.map(e=>{
    if(e.locked||e.hidden||e.type==='image'||e.vectorForge)return e;
    const text=textLayer(e); const patch:Partial<CanvasElement>={};
    if(o.typography&&text&&!e.fontFamily?.startsWith('custom-'))patch.fontFamily=e.type==='heading'?style.headingFont:style.bodyFont;
@@ -42,7 +51,7 @@ export function applyVisualStyle(p:VideoProject,style:VisualStyle,o:StyleOptions
     else if(['shape','graphic-shape','vector-icon','pattern-visual'].includes(e.type))patch.color=style.accent;
     else if(['chart','donut-chart','line-chart','funnel-chart','progress-bar','animated-graphic'].includes(e.type)){patch.color=style.accent;patch.secondaryColor=style.secondary;}
    }
-   return Object.keys(patch).length?{...e,...patch}:e;
+   return Object.keys(patch).length?markManualFields(e,patch):e;
   })};});
  const captionStyle=o.captions&&!o.sceneId&&p.captionStyle?{...p.captionStyle,textColor:style.foreground,activeWordColor:style.background,activePillColor:style.accent,keywordColor:style.accent,bgColor:style.background,fontFamily:p.captionStyle.fontFamily.startsWith('custom-')?p.captionStyle.fontFamily:style.bodyFont}:p.captionStyle;
  return {...p,scenes,captionStyle};

@@ -37,6 +37,34 @@ test('owner verdict: three-scene emotion stretch at 2.2s scenes keeps its own be
   assert.deepEqual(inside.map(s => s.emotion), ['calm']);
   assert.equal(inside[0].endSec, 22.2);
 });
+test('owner verdict: two-scene emotion turn keeps its own bed, one-scene blip still absorbed', () => {
+  // At ~2.2s scenes a two-scene turn is 4.4s — under the old 5s
+  // minimum it was absorbed whole: hopeful ending kept the
+  // tension bed, curious opener played calm, sadness joined the
+  // next bed early. BGM not matching the scene (2026-12-24).
+  const mk = (emotions: AudioEmotionCue['emotion'][]) => {
+    const scenes = emotions.map((_, i) => ({ id: 's' + i, duration: 2.2 }));
+    return planBgmSections(scenes, emotions.map((e, i) => cue('s' + i, e)));
+  };
+  assert.deepEqual(
+    mk(['tension', 'tension', 'tension', 'tension', 'hope', 'hope']).map(s => s.emotion),
+    ['tension', 'hope']);
+  assert.deepEqual(
+    mk(['curiosity', 'curiosity', 'calm', 'calm', 'calm', 'calm']).map(s => s.emotion),
+    ['curiosity', 'calm']);
+  assert.deepEqual(
+    mk(['calm', 'calm', 'calm', 'sadness', 'sadness', 'hope', 'hope', 'hope']).map(s => s.emotion),
+    ['calm', 'sadness', 'hope']);
+  // One-scene blip inside a stretch is still carried, no flip-flop.
+  assert.deepEqual(
+    mk(['calm', 'calm', 'calm', 'tension', 'calm', 'calm', 'calm']).map(s => s.emotion),
+    ['calm']);
+  // Two very short scenes (2.4s total) do not establish a bed.
+  const short = planBgmSections(
+    [{ id: 'a', duration: 10 }, { id: 'b', duration: 1.2 }, { id: 'c', duration: 1.2 }, { id: 'd', duration: 10 }],
+    [cue('a', 'calm'), cue('b', 'tension'), cue('c', 'tension'), cue('d', 'calm')]);
+  assert.deepEqual(short.map(s => s.emotion), ['calm']);
+});
 test('crossfade weights are equal-power at the boundary, single bed elsewhere', () => {
   const sections = planBgmSections(
     [{ id: 'a', duration: 20 }, { id: 'b', duration: 20 }],

@@ -21,7 +21,13 @@ export function pulseMeaningTracks(text:string, count:number, length:number, ent
  const down=/\b(?:shrink|shrinks|shrinking|decline|declines|declining|decrease|decreases|decreasing)\b/i.test(text);
  if(up===down)return tracks;
  const at=Math.min(.5,(entrance+.1)/length);
- return {...tracks,scale:[{at:0,value:1,easing:'hold'},{at,value:1,easing:'smooth'},{at:.85,value:up?1.035:.965,easing:'linear'},{at:1,value:1,easing:'linear'}]};
+ // The return leg is 'smooth', not 'linear': growth lands on the
+ // peak at rest (smoothstep zero slope), so a linear return
+ // teleported scale velocity from ~0 to full shrink speed in one
+ // frame — measured step out of the peak 253x the step into it —
+ // and was still shrinking at that full speed when the scene cut.
+ // Smoothstep departs and lands at rest, same peak and timing.
+ return {...tracks,scale:[{at:0,value:1,easing:'hold'},{at,value:1,easing:'smooth'},{at:.85,value:up?1.035:.965,easing:'smooth'},{at:1,value:1,easing:'linear'}]};
 }
 export function canCarryPulseVisual(previous:CanvasElement|undefined, current:CanvasElement, previousDuration:number, sameBackground:boolean):boolean {
  if(!previous||!sameBackground||current.clipWindow?.start!==0||previous.clipWindow?.end!==previousDuration||previous.exitAnimation!=='none')return false;

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { CanvasElement } from '../types/studio';
-import { drawTypeMotion, normalizeTypeMotion } from '../utils/typeMotion';
+import { drawTypeMotion, normalizeTypeMotion, typeMotionSettledTime } from '../utils/typeMotion';
 import { layerCanvasFont } from '../utils/layerFonts';
 
 /** TypeMotion in the live preview. Painted per frame while the
@@ -55,10 +55,14 @@ export function TypeMotionCanvas({ element, time, unit }: { element: CanvasEleme
     if (!canvas) return;
     const s = normalizeTypeMotion(element.typeMotion);
     const settled = !!s && s.effect !== 'gradient' && s.effect !== 'counter'
-      && time > s.duration + 2;
-    if (settled && canvas.dataset.settled) return;
+      && time >= typeMotionSettledTime(element.text ?? '', s);
+    // Settled paint is only reusable for the same text/settings;
+    // a manual edit after settling must repaint, not keep the
+    // old words frozen on the canvas.
+    const key = JSON.stringify([element.text, element.typeMotion, element.fontSize, element.color]);
+    if (settled && canvas.dataset.settled === key) return;
     paintRef.current();
-    if (settled) canvas.dataset.settled = '1';
+    if (settled) canvas.dataset.settled = key;
     else delete canvas.dataset.settled;
   }, [element, time, unit]);
 

@@ -41,11 +41,10 @@ test('sea descent: monotonic sink, light fade, camera down, particles up', () =>
     assert.ok(tracks.opacity && tracks.opacity.at(-1)!.value < tracks.opacity[0].value, 'foreground dims');
     assert.ok(tracks.scale?.every((k) => k.value >= 1.02), 'full-bleed scale keeps edges covered');
   }
-  const moving = story.scenes.filter((d) => d.camera.wholeFrame);
-  assert.equal(moving.length, 1, 'descent budget: 1 of 4 scenes moves whole-frame');
-  const cam = cameraMotionFor(moving[0]);
-  assert.ok(cam && cam.to.y > cam.from.y && cam.to.zoom > 1, 'earned descent camera slides down + zooms');
-  assert.ok(story.scenes.filter((d) => !d.camera.wholeFrame).every((d) => cameraMotionFor(d) === undefined), 'locked scenes have no cameraMotion');
+  // Background never moves (owner 2026-12-24): even a descent
+  // earns no whole-frame camera; the subject sinks, planes still.
+  assert.equal(story.scenes.filter((d) => d.camera.wholeFrame).length, 0, 'no scene moves whole-frame');
+  assert.ok(story.scenes.every((d) => cameraMotionFor(d) === undefined), 'no automatic cameraMotion anywhere');
 });
 
 test('warning shake only on the warning; question holds still', () => {
@@ -111,12 +110,13 @@ test('no pulse loop, pop or bounce by default anywhere', () => {
   assert.equal(word.animation, story.scenes[1].entrance, 'directed entrance on text');
 });
 
-test('meaning rules: contrast pans, cause follows arrow, reveal holds then pushes', () => {
+test('meaning rules: contrast object carries, cause follows arrow, reveal holds (background never moves)', () => {
   const [contrast] = analyzeStoryMotion(['The city grows richer, but the village grows poorer.']).scenes;
   assert.equal(contrast.intention, 'contrast');
-  assert.ok(['pan-left', 'pan-right'].includes(contrast.camera.move));
-  assert.equal(contrast.subject.dx, 0, 'pan carries alone, subject does not also travel');
-  assert.equal(contrast.entrance, 'fade', 'no slide entrance stacked on the pan');
+  assert.equal(contrast.camera.move, 'hold', 'background never moves: no contrast pan');
+  assert.equal(contrast.camera.wholeFrame, false);
+  assert.ok(Math.abs(contrast.subject.dx) > 0 && Math.abs(contrast.subject.dx) <= 0.7,
+    'separate object layer breathes instead of the frame panning');
 
   const [cause] = analyzeStoryMotion(['The reef dies because the trawlers crush the coral.']).scenes;
   assert.equal(cause.intention, 'cause');
@@ -126,12 +126,12 @@ test('meaning rules: contrast pans, cause follows arrow, reveal holds then pushe
 
   const [reveal] = analyzeStoryMotion(['Then the divers discovered a forest under the sea.']).scenes;
   assert.equal(reveal.intention, 'reveal');
-  assert.equal(reveal.camera.move, 'push-in');
-  assert.ok(reveal.camera.holdBefore >= 0.3, 'held beat before the push-in');
-  const cam = cameraMotionFor(reveal)!;
-  assert.ok(cam.start >= 30 && cam.to.zoom > cam.from.zoom);
+  assert.equal(reveal.camera.move, 'hold', 'background never moves: no reveal push-in');
+  assert.equal(cameraMotionFor(reveal), undefined, 'no automatic cameraMotion');
   const tracks = motionTracksForLayer(reveal, 1, 'subject', { x: 0, y: 0 });
-  assert.equal(tracks.scale?.[0].easing, 'hold', 'scale holds during the beat');
+  assert.ok(tracks.x && Math.abs(tracks.x.at(-1)!.value - tracks.x[0].value) > 0,
+    'separate object layer drifts; reveal carried by object, not frame zoom');
+  assert.equal(tracks.scale, undefined, 'no zoom-shrink on the object either');
 });
 
 test('grief near-still, joy lively, conclusion rises and settles', () => {
@@ -153,7 +153,7 @@ test('grief near-still, joy lively, conclusion rises and settles', () => {
   assert.equal(end.intention, 'conclusion');
   assert.ok(end.subject.dy < 0, 'subject rises/settles up');
   assert.ok(end.light.to > end.light.from, 'light returns');
-  assert.ok(['track-up', 'pull-back'].includes(end.camera.move));
+  assert.equal(end.camera.move, 'hold', 'background never moves: conclusion carried by subject rising');
 });
 
 test('anticipation keys: counter-move, overshoot, settle, smooth only', () => {
@@ -183,7 +183,7 @@ test('whole-script arc, determinism, empty input', () => {
   assert.ok(ascent.scenes.at(-1)!.light.to >= ascent.scenes[0].light.to, 'light recovers on ascent');
 });
 
-test('camera restraint: earned only, ~1/3 budget, never same move consecutively', () => {
+test('owner verdict: background never moves, no scene earns a whole-frame camera', () => {
   const script = [
     'The net slips beneath the waves.',
     'It sinks deeper into the dark sea.',
@@ -197,18 +197,14 @@ test('camera restraint: earned only, ~1/3 budget, never same move consecutively'
   ];
   const story = analyzeStoryMotion(script);
   const moving = story.scenes.filter((d) => d.camera.wholeFrame);
-  assert.ok(moving.length <= 3, `at most 1/3 of 9 move, got ${moving.length}`);
-  assert.ok(moving.length >= 1, 'earned moves still happen');
+  assert.equal(moving.length, 0, 'background never moves: zero whole-frame scenes');
   for (const d of story.scenes) {
     assert.ok(d.camera.cameraReason.length > 0, `scene ${d.index} camera reason`);
     if (!d.camera.wholeFrame) {
       assert.equal(d.camera.move, 'hold');
       assert.equal(cameraMotionFor(d), undefined, 'locked = no cameraMotion');
     } else {
-      assert.ok(['reveal', 'conclusion', 'contrast'].includes(d.intention) || d.depthEnd > d.depthStart,
-        `scene ${d.index} move earned by meaning`);
-      const cam = cameraMotionFor(d)!;
-      assert.ok(cam.enabled && Math.min(cam.from.zoom, cam.to.zoom) >= 1, 'overscan, no empty edges');
+      assert.fail(`scene ${d.index} must never move whole-frame`);
     }
   }
   for (let i = 1; i < story.scenes.length; i++) {
@@ -284,14 +280,16 @@ test('owner restraint: zoom is a whisper, travel halved, no blur entrance', () =
   }
 });
 
-test('owner verdict: pan/tilt zoom is fixed overscan only, no slide+zoom pull', () => {
-  const moving = analyzeStoryMotion(SEA_DESCENT).scenes.filter((d) => d.camera.wholeFrame);
-  assert.ok(moving.length >= 1);
-  for (const d of moving) {
-    const cam = cameraMotionFor(d)!;
-    assert.equal(cam.from.zoom, cam.to.zoom, 'tilt only, zoom does not change');
-    assert.ok(cam.from.zoom <= 1.06, `overscan zoom ${cam.from.zoom} <= 1.06, not 1.10-1.18`);
-    assert.equal(cam.from.x, cam.to.x, 'single axis');
+test('owner verdict: background never moves, descent has no camera slide/zoom', () => {
+  const scenes = analyzeStoryMotion(SEA_DESCENT).scenes;
+  assert.equal(scenes.filter((d) => d.camera.wholeFrame).length, 0);
+  for (const d of scenes) {
+    assert.equal(d.camera.move, 'hold');
+    assert.equal(cameraMotionFor(d), undefined, 'no automatic cameraMotion');
+    const bg = motionTracksForLayer(d, 0, 'background', { x: 0, y: 0, opacity: 1 });
+    assert.equal(bg.x, undefined, 'background plane has no x travel');
+    assert.equal(bg.y, undefined, 'background plane has no y travel');
+    assert.equal(bg.scale, undefined, 'background plane has no scale track at all');
   }
 });
 
@@ -315,4 +313,26 @@ test('owner verdict: one carrying move per scene, no forced stacking', () => {
   const [joy] = analyzeStoryMotion([lines[0]]).scenes;
   assert.equal(joy.camera.move, 'hold', 'joy: no push-in zoom stacked on sway');
   assert.equal(joy.entrance, 'fade');
+});
+
+test('owner verdict evening: locked frame still has object motion, no zoom', () => {
+  const story = analyzeStoryMotion([
+    'The village wakes to a quiet morning.',
+    'Then the divers discovered a forest under the sea.',
+    'The city grows richer, but the village grows poorer.',
+    'The river carries us toward the distant sea on this journey.',
+    'Why did nobody listen to the old fisherman?',
+  ]);
+  for (const d of story.scenes) {
+    if (d.intention === 'question') continue; // held stillness is intentional
+    const moves = d.camera.wholeFrame || Math.abs(d.subject.dx) > 0.05
+      || Math.abs(d.subject.dy) > 0.05 || d.subject.shake > 0 || d.loop !== 'none';
+    assert.ok(moves, `${d.intention}: object or frame moves, never frozen`);
+    if (!d.camera.wholeFrame && Math.abs(Math.abs(d.subject.dx) - 0.7) < 0.01)
+      assert.equal(d.subject.scaleTo, d.subject.scaleFrom, `${d.intention}: living drift is travel only, no zoom-shrink`);
+  }
+  const locked = story.scenes.filter((d) => !d.camera.wholeFrame && d.intention !== 'question');
+  assert.ok(locked.length >= 2, 'budget locks some scenes in this script');
+  const signs = new Set(locked.map((d) => Math.sign(d.subject.dx)));
+  assert.ok(signs.size > 1 || locked.length < 2, 'drift direction varies, not the same move every scene');
 });

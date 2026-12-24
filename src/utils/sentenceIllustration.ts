@@ -1632,18 +1632,17 @@ export function sentenceIllustrationElements(
     setLayout(false);
   }
   // Proper continuous animation, not static slides: entrance stagger
-  // per layer (above), then parallax motion tracks for the whole scene —
-  // background drifts least, foreground most, scale always >1 so the
-  // full-bleed frame never reveals an edge. Hero layers also breathe
-  // (pulse loop) and the camera pushes in gently (scene level).
+  // per layer, then living drift on the object planes only.
+  // Background is a separate still plane (owner verdict 2026-12-24):
+  // the first composition layer is the background and it NEVER moves —
+  // no parallax travel, no zoom. Movement lives on the object planes
+  // above it (gentle x/y drift, no zoom-shrink scale track); an effect
+  // plane such as paper grain may drift over the still background.
   const layerCount = Math.max(1, composition.layers.length - 1);
   const elements: CanvasElement[] = composition.layers.map((layer, i) => {
     const depth = i / layerCount;
-    const motionTracks = {
-      scale: [
-        { at: 0, value: 1.015 + depth * 0.012, easing: 'smooth' as const },
-        { at: 1, value: 1.045 + depth * 0.05, easing: 'smooth' as const },
-      ],
+    const isBackgroundPlane = i === 0;
+    const motionTracks = isBackgroundPlane ? undefined : {
       x: [
         { at: 0, value: 0.4 - depth * 0.8, easing: 'smooth' as const },
         { at: 1, value: -0.4 + depth * 0.8, easing: 'smooth' as const },
@@ -1666,8 +1665,8 @@ export function sentenceIllustrationElements(
       fontSize: 30, opacity: 1,
       animation: layer.animation, easing: 'ease-out',
       animDuration: 0.55, delay: layer.delay,
-      ...(layer.loop ? { loopAnimation: layer.loop, loopSpeed: 0.7 } : {}),
-      motionTracks,
+      ...(layer.loop && !isBackgroundPlane ? { loopAnimation: layer.loop, loopSpeed: 0.7 } : {}),
+      ...(motionTracks ? { motionTracks } : {}),
       zIndex: baseZIndex + i * 10,
       vectorGraphic: graphic,
       imageUrl: vectorDataUrl(graphic),

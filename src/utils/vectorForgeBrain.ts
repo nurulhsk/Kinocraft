@@ -37,7 +37,7 @@ import type { VectorDrawingDirection, VectorDrawingInstruction, VectorPartDirect
  */
 
 export type BrainFamily = 'quadruped' | 'bird' | 'aquatic' | 'object' | 'plant-food' | 'insect' | 'vehicle';
-export type BrainPose = 'standing' | 'sitting' | 'running' | 'sleeping' | 'jumping' | 'flying' | 'swimming' | 'alert' | 'chest-beating' | 'digging' | 'climbing' | 'yawning' | 'raised' | 'rotating' | 'tongue-out' | 'kneeling' | 'stitching' | 'ejecting' | 'carrying' | 'swinging' | 'lowering' | 'probing' | 'curled' | 'flattening' | 'drifting' | 'playing';
+export type BrainPose = 'standing' | 'sitting' | 'running' | 'sleeping' | 'jumping' | 'flying' | 'swimming' | 'alert' | 'chest-beating' | 'digging' | 'climbing' | 'yawning' | 'raised' | 'rotating' | 'tongue-out' | 'kneeling' | 'stitching' | 'ejecting' | 'carrying' | 'swinging' | 'lowering' | 'probing' | 'curled' | 'flattening' | 'drifting' | 'playing' | 'breaching' | 'spraying' | 'pronking' | 'glissando' | 'stretched' | 'open' | 'growing';
 export type BrainMood = 'happy' | 'calm' | 'sad' | 'sleepy';
 
 export interface BrainPalette {
@@ -159,6 +159,13 @@ const QUADRUPEDS: Record<string, QuadrupedSpec> = {
   pangolin: { aliases: ['pangolin'], body: '#a87f52', accent: '#7a5a36', detail: '#5a4230', len: .52, depth: .28, leg: .15, head: .16, snout: .13, neck: .03, ear: 'tiny', tail: 'thick', marking: 'scales', proportions: 'Low teardrop body armoured in overlapping keratin scales in staggered rows from crown to tail tip, small pointed head with a long sticky tongue, short digging legs with big foreclaws, thick tapering tail dragging behind.' },
   // Round 12 blind subject (checked against the 105: not there).
   anteater: { aliases: ['anteater', 'ant eater', 'giant anteater'], body: '#9a7a56', accent: '#4a3626', detail: '#3d2c1e', len: .54, depth: .27, leg: .25, head: .17, snout: .24, neck: .05, ear: 'round', tail: 'bushy', marking: 'saddle', proportions: 'Arched back rising to the shoulders, one very long narrow tube snout reaching down to the ants, tiny eye and round ear, bold dark shoulder stripe edged in cream, enormous bushy tail sweeping behind, knuckle-walking forelegs with huge curved digging claws.' },
+  // Round 13 blind subject (checked against the 105: not there;
+  // camel is 105, the alpaca's fleece + topknot are its own).
+  alpaca: { aliases: ['alpaca'], body: '#e3d3ae', accent: '#c98d54', detail: '#4a3626', len: .46, depth: .27, leg: .33, head: .16, snout: .09, neck: .24, ear: 'pointed', tail: 'short', marking: 'belly', proportions: 'Long upright neck from a fluffy fleece body of scalloped lobes, small head with a dense topknot tuft and spear ears, blunt muzzle, slim legs with two-toed feet, short tail, no hump.' },
+  // Round 14 blind subjects (checked against the 105: neither is
+  // there; telescope/lighthouse ARE 105, not duplicated).
+  capybara: { aliases: ['capybara'], body: '#a87a4e', accent: '#e8cfa8', detail: '#5a4230', len: .54, depth: .30, leg: .20, head: .22, snout: .10, neck: .03, ear: 'tiny', tail: 'none', marking: 'belly', proportions: 'Barrel body on short legs, blunt square muzzle with nostrils on top, tiny round ears high on the head, small calm eyes, coarse fur strokes, webbed toes, no visible tail.' },
+  quokka: { aliases: ['quokka'], body: '#b08a5e', accent: '#f2e2c8', detail: '#4a3626', len: .38, depth: .28, leg: .17, head: .27, snout: .04, neck: .03, ear: 'round', tail: 'short', marking: 'belly', proportions: 'Small round marsupial: round head with round ears, short snout, one big upturned smile and rosy cheeks, pale belly, short tail, tiny forepaws.' },
   chameleon: { aliases: ['chameleon'], body: '#5da85f', accent: '#e8c84a', len: .48, depth: .26, leg: .18, head: .20, snout: .08, neck: .03, ear: 'tiny', tail: 'curled', marking: 'none', proportions: 'Perched on a branch: tall casque crest on the head, one turret eye, dorsal crest spikes down an arched back, colour bands, gripping feet, tail curled into a tight spiral.' },
 };
 
@@ -198,7 +205,7 @@ const BIRDS: Record<string, BirdSpec> = {
 
 interface AquaticSpec {
   aliases: string[]; body: string; accent: string; detail?: string;
-  kind: 'narwhal' | 'frog' | 'turtle' | 'octopus' | 'crab' | 'snail' | 'jellyfish' | 'seahorse' | 'dolphin' | 'shark' | 'crocodile' | 'platypus' | 'walrus';
+  kind: 'axolotl' | 'narwhal' | 'frog' | 'turtle' | 'octopus' | 'crab' | 'snail' | 'jellyfish' | 'seahorse' | 'dolphin' | 'shark' | 'crocodile' | 'platypus' | 'walrus';
   proportions: string;
 }
 const AQUATIC: Record<string, AquaticSpec> = {
@@ -218,12 +225,14 @@ const AQUATIC: Record<string, AquaticSpec> = {
   // Round 12 blind subject (checked against the 105: whale is
   // there, the narwhal's spiral tusk is its own subject).
   narwhal: { aliases: ['narwhal'], body: '#8fb4c4', accent: '#e8f0ee', detail: '#4a6a7a', kind: 'narwhal', proportions: 'Rounded mottled whale body with no dorsal fin, small rounded flippers, notched tail fluke, and one enormous straight spiral ivory tusk jutting from the forehead; ice floes and bubbles around it.' },
+  // Round 13 blind subject (checked against the 105: not there).
+  axolotl: { aliases: ['axolotl'], body: '#f2b8c6', accent: '#d96a8a', detail: '#8a4a5e', kind: 'axolotl', proportions: 'Pale pink aquatic salamander: wide flat head with a gentle smile and tiny eyes, three feathery external gill stalks fanning from each side of the head, slim body, four small limbs with toes, long tail with a translucent fin fringe; bubbles and weed around it.' },
   crocodile: { aliases: ['crocodile', 'alligator', 'gharial'], body: '#5f8a52', accent: '#e8e0b8', kind: 'crocodile', proportions: 'Long low armoured body, tapering tail with ridge scutes, long toothy snout, eyes and nostrils raised on top, four short splayed legs.' },
 };
 
 interface ObjectSpec {
   aliases: string[]; body: string; accent: string; detail?: string;
-  kind: 'violin' | 'dutchwindmill' | 'saxophone' | 'watermill' | 'grandfatherclock' | 'wheelbarrow' | 'ferriswheel' | 'umbrella' | 'bicycle' | 'guitar' | 'chair' | 'lamp' | 'teapot' | 'mug' | 'backpack' | 'cap' | 'sneaker' | 'kite' | 'tent' | 'candle' | 'gift' | 'bucket' | 'basket' | 'broom' | 'scissors' | 'bottle' | 'ladder' | 'sewingmachine' | 'typewriter' | 'gramophone' | 'lantern' | 'wateringcan' | 'trafficlight' | 'parachute';
+  kind: 'banjo' | 'carousel' | 'igloo' | 'harp' | 'accordion' | 'greenhouse' | 'violin' | 'dutchwindmill' | 'saxophone' | 'watermill' | 'grandfatherclock' | 'wheelbarrow' | 'ferriswheel' | 'umbrella' | 'bicycle' | 'guitar' | 'chair' | 'lamp' | 'teapot' | 'mug' | 'backpack' | 'cap' | 'sneaker' | 'kite' | 'tent' | 'candle' | 'gift' | 'bucket' | 'basket' | 'broom' | 'scissors' | 'bottle' | 'ladder' | 'sewingmachine' | 'typewriter' | 'gramophone' | 'lantern' | 'wateringcan' | 'trafficlight' | 'parachute';
   proportions: string;
 }
 const OBJECTS: Record<string, ObjectSpec> = {
@@ -276,6 +285,18 @@ const OBJECTS: Record<string, ObjectSpec> = {
   // "windmill" still draws the 105 turbine, never this).
   violin: { aliases: ['violin', 'fiddle'], body: '#b85c2e', accent: '#7a3a1a', detail: '#3d2c1e', kind: 'violin', proportions: 'Hourglass-waisted amber body with C-bout corners, two f-holes, arched bridge and tailpiece, ebony fingerboard up a long neck to a carved scroll with four pegs, four strings, and the bow resting diagonally across with its pale horsehair (symbol only, no text).' },
   'dutch windmill': { aliases: ['dutch windmill', 'traditional windmill', 'old windmill', 'stone windmill'], body: '#e8dcc0', accent: '#8a5f3d', detail: '#4a3626', kind: 'dutchwindmill', proportions: 'Tapered stone tower widening to the base, thatched cap, four enormous lattice sails in an X from the cap hub, small windows up the tower, arched door, tail pole with a ladder wheel behind, tulips at the foot (symbol only, no text).' },
+  // Round 13 blind subjects (checked against the 105: none of
+  // harp/accordion/greenhouse is there; guitar is brain, the
+  // harp's pillar-and-strings triangle is its own).
+  harp: { aliases: ['harp'], body: '#c7a05b', accent: '#8a5f3d', detail: '#4a3626', kind: 'harp', proportions: 'Golden triangular frame: straight pillar on the left, gracefully curved neck sweeping down to a diagonal soundboard, many parallel strings fanning between neck and soundboard, carved capital, pedal base (symbol only, no text).' },
+  accordion: { aliases: ['accordion', 'squeezebox'], body: '#c84b54', accent: '#f2e3c2', detail: '#353d4d', kind: 'accordion', proportions: 'Two decorated end boxes joined by pleated bellows stretched between them, piano keyboard down the right box, bass buttons on the left, grille pattern and straps (symbol only, no text).' },
+  greenhouse: { aliases: ['greenhouse', 'glasshouse'], body: '#bfe0ea', accent: '#4d9161', detail: '#2e5d38', kind: 'greenhouse', proportions: 'Glass house: pitched glazed roof with a finial, white frame mullions over pale glass panes, arched door, potted plants and a small tree visible inside, brick base (symbol only, no text).' },
+  // Round 14 blind subjects (checked against the 105: none is
+  // there; guitar is brain, the banjo's drum body is its own;
+  // ferris wheel is brain, the carousel's horses are its own).
+  banjo: { aliases: ['banjo'], body: '#c98d54', accent: '#f6f2e6', detail: '#4a3626', kind: 'banjo', proportions: 'Round drum body with a pale membrane head, tension hooks around the rim, long fretted neck to a headstock with pegs, five strings over a small bridge, armrest (symbol only, no text).' },
+  carousel: { aliases: ['carousel', 'merry-go-round', 'merry go round'], body: '#c84b54', accent: '#e8a83c', detail: '#353d4d', kind: 'carousel', proportions: 'Striped conical canopy with scalloped valance and finial, centre column with mirror panels, brass poles carrying galloping horses with saddles and manes, round platform (symbol only, no text).' },
+  igloo: { aliases: ['igloo'], body: '#eef4f8', accent: '#bfe0ea', detail: '#7fa8bc', kind: 'igloo', proportions: 'Snow-block dome of staggered brick courses with a cap block, arched entrance tunnel in front, warm light glowing from the doorway, snow ground with drifts.' },
   typewriter: { aliases: ['typewriter'], body: '#5a6b7d', accent: '#f2e3c2', detail: '#353d4d', kind: 'typewriter', proportions: 'Wedge body with three rows of round keys and a long space bar, carriage roller with end knobs across the top, one sheet of paper rising behind it with quiet ruled lines (no text).' },
 };
 
@@ -325,7 +346,7 @@ const INSECTS: Record<string, InsectSpec> = {
 
 interface VehicleSpec {
   aliases: string[]; body: string; accent: string; detail?: string;
-  kind: 'snowplow' | 'cablecar' | 'roadroller' | 'airship' | 'bulldozer' | 'bus' | 'helicopter' | 'truck' | 'scooter' | 'ambulance' | 'tractor' | 'firetruck' | 'policecar' | 'icecreamvan' | 'cementmixer' | 'excavator' | 'hotdogcart' | 'garbagetruck' | 'cranetruck' | 'forklift';
+  kind: 'towtruck' | 'dumptruck' | 'snowplow' | 'cablecar' | 'roadroller' | 'airship' | 'bulldozer' | 'bus' | 'helicopter' | 'truck' | 'scooter' | 'ambulance' | 'tractor' | 'firetruck' | 'policecar' | 'icecreamvan' | 'cementmixer' | 'excavator' | 'hotdogcart' | 'garbagetruck' | 'cranetruck' | 'forklift';
   proportions: string;
 }
 const VEHICLES: Record<string, VehicleSpec> = {
@@ -362,6 +383,12 @@ const VEHICLES: Record<string, VehicleSpec> = {
   // cable car's hanging cabin is there).
   snowplow: { aliases: ['snowplow', 'snow plow', 'snowplough', 'snow plough'], body: '#e8763a', accent: '#4379c8', detail: '#353d4d', kind: 'snowplow', proportions: 'Heavy truck cab and dump bed with a salt spreader, one enormous angled steel blade at the front shoving a curling wave of snow to the side, roof beacon, chained wheels, cleared dark road behind the blade (symbol only, no text).' },
   'cable car': { aliases: ['cable car', 'gondola lift', 'aerial tramway', 'ropeway cabin'], body: '#c84b54', accent: '#f2e3c2', detail: '#353d4d', kind: 'cablecar', proportions: 'Rounded cabin with a wraparound window band and roof vent, hanging from a curved hanger arm whose wheeled bogie grips two taut cables running diagonally to a lattice support tower, snowy slope and pines far below.' },
+  // Round 13 blind subject (checked against the 105: truck is
+  // brain, the tipping dump bed is its own subject).
+  'dump truck': { aliases: ['dump truck', 'tipper truck', 'dumper truck'], body: '#e8763a', accent: '#4379c8', detail: '#353d4d', kind: 'dumptruck', proportions: 'Cab in front, enormous open dump bed behind heaped with gravel, hydraulic ram under the bed, ribbed bed sides, mudguards over two big wheels; dumping pose tips the bed up and pours the load out behind (symbol only, no text).' },
+  // Round 14 blind subject (checked against the 105: truck/car
+  // are brain/105, the tow boom + hook lifting a car is its own).
+  'tow truck': { aliases: ['tow truck', 'wrecker', 'tow lorry', 'breakdown truck'], body: '#e8763a', accent: '#4379c8', detail: '#353d4d', kind: 'towtruck', proportions: 'Cab in front, flat bed behind with an A-frame tow boom, cable and hook lifting the front of a small broken-down car tilted behind, amber beacon, two wheels in arches (symbol only, no text).' },
   'garbage truck': { aliases: ['garbage truck', 'rubbish truck', 'trash truck', 'waste truck'], body: '#4d9161', accent: '#e8c84a', detail: '#353d4d', kind: 'garbagetruck', proportions: 'Cab in front, enormous ribbed compactor box behind with a sloped rear hopper, recycling ring symbol on the flank, a wheeled bin beside it, two wheels in arches (symbol only, no text).' },
 };
 
@@ -413,7 +440,10 @@ export function vectorForgeBrainSubject(prompt: string): { subject: string; fami
   }).map(e => e.subject));
   if (others.size) return null;
   const rest = prompt.replace(found.rx, '').replace(/\bfish\b[^.]*\bpouch\b|\bpouch\b[^.]*\bfish\b/i, '');
-  if (PLANNER_SUBJECT_WORDS.test(rest)) return null;
+  // Round 14: "tow truck towing a car" — the car is the cargo
+  // on the hook, not a second subject (like the pelican's fish).
+  const rest2 = found.subject === 'tow truck' ? rest.replace(/\b(towing|lifting|hooking)\s+(a\s+|the\s+)?(broken[- ]down\s+)?car\b/i, '') : rest;
+  if (PLANNER_SUBJECT_WORDS.test(rest2)) return null;
   return { subject: found.subject, family: found.family };
 }
 export const vectorForgeBrainKnows = (prompt: string): boolean => vectorForgeBrainSubject(prompt) !== null;
@@ -465,6 +495,21 @@ function readPose(prompt: string, family: BrainFamily, subject = ''): BrainPose 
   if (/\b(flattening|flattening asphalt|rolling (the )?(road|asphalt)|compacting)\b/.test(p) && subject === 'road roller') return 'flattening';
   if (/\b(drifting|floating past|passing clouds?)\b/.test(p) && subject === 'airship') return 'drifting';
   if (/\b(playing|being played|music playing)\b/.test(p) && (subject === 'saxophone' || subject === 'violin' || subject === 'guitar' || subject === 'gramophone')) return 'playing';
+  // Round 13 poses: each is the picture, subject-guarded.
+  if (/\b(breaching|breaches|leaping out of the water|jumping out of the water)\b/.test(p) && (subject === 'narwhal' || subject === 'dolphin' || subject === 'shark')) return 'breaching';
+  if (/\b(spraying snow|snow spraying|throwing snow|ploughing snow|plowing snow)\b/.test(p) && subject === 'snowplow') return 'spraying';
+  if (/\b(dumping|tipping|bed (raised|tipped|up)|tipping (its|the) (load|bed)|empty bed raised|bed raised empty|raised empty bed)\b/.test(p) && subject === 'dump truck') return 'raised';
+  if (/\b(rotating|spinning|turning)\b/.test(p) && subject === 'dutch windmill') return 'rotating';
+  if (/\b(playing|being played|music playing)\b/.test(p) && (subject === 'harp' || subject === 'accordion')) return 'playing';
+  // Round 14 poses: each is the picture, subject-guarded.
+  if (/\b(pronking|pronks|stotting|stots|bouncing leap)\b/.test(p) && subject === 'alpaca') return 'pronking';
+  if (/\b(glissando|gliss|sweeping the strings|strumming the harp)\b/.test(p) && subject === 'harp') return 'glissando';
+  if (/\b(bellows (stretched|open|wide|expanded)|stretched bellows|bellows stretched wide)\b/.test(p) && subject === 'accordion') return 'stretched';
+  if (/\b(door open|open door|door ajar|door wide open)\b/.test(p) && subject === 'greenhouse') return 'open';
+  if (/\b(plants growing|growing plants|sprouting|seedlings growing)\b/.test(p) && subject === 'greenhouse') return 'growing';
+  if (/\b(rotating|spinning|turning)\b/.test(p) && subject === 'carousel') return 'rotating';
+  if (/\b(playing|being played|music playing|strumming)\b/.test(p) && subject === 'banjo') return 'playing';
+  if (/\b(towing|tow(ing)? (a |the )?car|lifting (a |the )?car|hook raised)\b/.test(p) && subject === 'tow truck') return 'raised';
   if (/\b(stitching|needle down|sewing fabric)\b/.test(p)) return 'stitching';
   if (/\b(ejecting|paper eject|ejecting paper|paper flying out)\b/.test(p)) return 'ejecting';
   // Round 9 poses: each is the picture, not a decoration.
@@ -699,17 +744,18 @@ function drawQuadruped(c: BrainCanvas, spec: QuadrupedSpec) {
   if (plan.subject === 'hippo' && plan.pose === 'swimming') return drawHippoSwimming(c, spec);
   const pose = plan.pose;
   const sitting = pose === 'sitting', sleeping = pose === 'sleeping';
-  const running = pose === 'running', jumping = pose === 'jumping';
+  const running = pose === 'running', jumping = pose === 'jumping' || pose === 'pronking';
+  const pronking = pose === 'pronking'; // round 14: all four legs tucked, body level in the air
   // Kneeling (round 8, warthog): front end dropped, forelegs folded
   // under with the forearm flat on the ground, head down grazing.
   const kneeling = pose === 'kneeling';
   const bodyL = spec.len * 1000, bodyD = spec.depth * 1000;
   const legL = spec.leg * 1000;
-  const groundY = jumping ? GROUND - 90 : GROUND;
+  const groundY = pronking ? GROUND - 170 : jumping ? GROUND - 90 : GROUND;
   const bodyCx = 460, bodyCy = sleeping ? groundY - bodyD * 0.42
     : sitting ? groundY - legL * 0.30 - bodyD * 0.58
     : groundY - legL - bodyD * 0.42;
-  const tilt = running ? -26 : jumping ? -40 : sitting ? -150 : kneeling ? 64 : 0;
+  const tilt = pronking ? -6 : running ? -26 : jumping ? -40 : sitting ? -150 : kneeling ? 64 : 0;
   const bx = (t: number) => bodyCx + (t - 0.5) * bodyL;
   const by = (t: number, v: number) => bodyCy + v * bodyD + tilt * (t - 0.5);
   c.shadow(500, GROUND + 8, bodyL * (sleeping ? 1.25 : 1.05));
@@ -717,7 +763,7 @@ function drawQuadruped(c: BrainCanvas, spec: QuadrupedSpec) {
   const headR = spec.head * 500;
   const neckX = bx(0.94), neckY = by(0.94, -0.18) - spec.neck * 420;
   const headCx = sleeping ? bx(1.02) : neckX + headR * 0.72;
-  const headCy = sleeping ? groundY - headR * 0.72 : kneeling ? groundY - legL * 0.52 : neckY - headR * 0.42;
+  const headCy = sleeping ? groundY - headR * 0.72 : kneeling ? groundY - legL * 0.52 : neckY - headR * 0.42 - (plan.subject === 'alpaca' ? 86 : 0); // round 13 eye: alpaca neck must read long
 
   // Tail first (behind body), species-shaped.
   drawTail(c, spec, bx(0.02), by(0.02, -0.28), plan.mood === 'happy' || running);
@@ -806,6 +852,17 @@ function drawQuadruped(c: BrainCanvas, spec: QuadrupedSpec) {
       ], '#f2e8d4');
     c.oval('near-legs', 'Near legs / claw knuckle', pawX + 8, pawY - 12, 34, 24, pal.shade);
   }
+  if ((plan.subject === 'anteater' || plan.subject === 'pangolin') && pose === 'digging' && !sitting && !sleeping) {
+    // Round 13 digging: dirt mound + flying clods behind the claws.
+    const pawX = bx(0.84) + 60;
+    c.shape('markings', 'Markings / dirt mound', [
+      [pawX - 40, groundY], [pawX + 70, groundY - 74], [pawX + 190, groundY - 58], [pawX + 250, groundY],
+    ], '#8a6a4a');
+    for (const [dx, dy, rr] of [[-70, -90, 17], [-128, -140, 14], [-180, -96, 12], [-96, -190, 11], [30, -150, 13]] as [number, number, number][])
+      c.oval('markings', 'Markings / flying dirt', pawX + dx, groundY + dy, rr, rr * 0.8, '#6e5138');
+    for (const [x0, y0, x1, y1] of [[-30, -60, -110, -120], [-10, -90, -80, -180]] as [number, number, number, number][])
+      c.line('markings', 'Markings / dirt streak', [[pawX + x0, groundY + y0], [pawX + x1, groundY + y1]], '#8a6a4a', 8);
+  }
   if (plan.subject === 'kangaroo') {
     c.oval('near-legs', 'Near legs / big foot', bx(0.42), groundY - 18, 96, 24, pal.body);
     c.shape('markings', 'Markings / pouch', [
@@ -815,6 +872,39 @@ function drawQuadruped(c: BrainCanvas, spec: QuadrupedSpec) {
   }
   if (plan.subject === 'squirrel')
     c.oval('markings', 'Markings / nut', bx(0.98), by(0.98, 0.28), 30, 38, pal.detail);
+  if (plan.subject === 'alpaca' && !sleeping) {
+    // Long fleece neck joining body to the raised head (round 13
+    // eye: the raised head floated detached without it).
+    c.limb('body', 'Body / neck', [[bx(0.84), by(0.84, -0.18)], [headCx - headR * 0.55, (by(0.84, -0.18) + headCy) / 2], [headCx - headR * 0.42, headCy + headR * 0.42]], [92, 78, 64], pal.body);
+    for (const t of [0.25, 0.55, 0.85])
+      c.oval('markings', 'Markings / neck fleece', bx(0.84) + (headCx - headR * 0.42 - bx(0.84)) * t - 18, by(0.84, -0.18) + (headCy + headR * 0.42 - by(0.84, -0.18)) * t, 42, 36, pal.body);
+  }
+  if (pronking) {
+    for (const [dx, r] of [[-240, 44], [-90, 56], [90, 50], [240, 40]] as [number, number][])
+      c.oval('markings', 'Markings / pronk dust', 500 + dx, GROUND - 18, r, r * 0.36, '#d8cdb2', 0.85);
+    c.line('markings', 'Markings / pronk arc', [[180, GROUND - 60], [500, GROUND - 250], [820, GROUND - 60]], '#bfe0ea', 11);
+  }
+  if (plan.subject === 'capybara' && !sleeping) {
+    // Coarse fur strokes + webbed toes (round 14).
+    for (let i = 0; i < 7; i++)
+      c.line('markings', 'Markings / fur stroke', [[bx(0.14 + i * 0.11), by(0.14 + i * 0.11, -0.30)], [bx(0.20 + i * 0.11), by(0.20 + i * 0.11, -0.16)]], pal.accent, 7);
+    for (const fx of [bx(0.13), bx(0.84)]) for (let t = 0; t < 3; t++)
+      c.line('near-legs', 'Near legs / webbed toe', [[fx + 18, groundY - 14], [fx + 52 + t * 16, groundY - 6]], pal.detail, 8);
+    // Reeds + water edge: the capybara's bank.
+    for (const rx of [86, 140, 880])
+      c.limb('markings', 'Markings / reed', [[rx, GROUND], [rx - 18, GROUND - 150], [rx + 8, GROUND - 240]], [18, 13, 8], '#4d9161');
+    c.oval('markings', 'Markings / water edge', 500, GROUND + 22, 430, 22, '#7fc4d8', 0.8);
+  }
+  if (plan.subject === 'quokka' && !sleeping && !sitting) {
+    // Tiny forepaws held at the chest.
+    c.limb('near-legs', 'Near legs / forepaw', [[bx(0.82), by(0.82, 0.18)], [bx(0.94), by(0.94, 0.42)]], [30, 22], pal.body);
+    c.oval('near-legs', 'Near legs / forepaw pad', bx(0.96), by(0.96, 0.46), 22, 16, pal.accent);
+    for (const [fx, fy] of [[120, 0], [180, 0], [830, 0]] as [number, number][]) {
+      c.limb('markings', 'Markings / grass', [[fx, GROUND], [fx + 14, GROUND - 84]], [15, 8], '#4d9161');
+      c.oval('markings', 'Markings / flower', fx + 18, GROUND - 96, 17, 17, '#cf7299');
+      void fy;
+    }
+  }
   drawHead(c, spec, headCx, headCy, headR);
   drawAccessories(c, neckX, neckY, headCx, headCy, headR);
 }
@@ -1664,6 +1754,12 @@ function leg(c: BrainCanvas, id: string, name: string, hipX: number, hipY: numbe
   // Red panda legs are thick dark socks, not sticks (round 8).
   const slim = c.plan.subject === 'sheep' ? 0.70 : ['hedgehog', 'beaver', 'armadillo', 'skunk'].includes(c.plan.subject) ? 0.8 : c.plan.subject === 'koala' ? 0.85 : c.plan.subject === 'red panda' ? 1.6 : 1;
   const w = Math.max(26, legL * 0.17 * slim);
+  if (pose === 'pronking') {
+    // Tucked under the belly, hooves paired — the pronk signal.
+    c.limb(id, name, [[hipX, hipY], [hipX + dir * legL * 0.10, hipY + legL * 0.34], [hipX - dir * legL * 0.16, hipY + legL * 0.44]], [w * 1.5, w, w * 0.8], fill);
+    c.oval(id, name + ' paw', hipX - dir * legL * 0.16, hipY + legL * 0.46, 28, 14, pawFill(c));
+    return;
+  }
   if (pose === 'running' || pose === 'jumping') {
     const reach = dir * legL * (pose === 'running' ? 0.62 : 0.58);
     const lift = pose === 'jumping' ? legL * 0.52 : legL * 0.10;
@@ -1691,14 +1787,17 @@ function drawTail(c: BrainCanvas, spec: QuadrupedSpec, x: number, y: number, wag
     case 'bushy': {
       if (c.plan.subject === 'anteater') {
         // Enormous shaggy plume sweeping behind, banded fur strokes.
+        // Round 13: a narrower bushy PLUME, not a beaver paddle —
+        // tall at the root, tapering to a soft point, fur strokes
+        // running along its length.
         c.shape('tail', 'Tail', [
-          [x + 96, y - 30], [x - 90, y - 96], [x - 300, y - 60], [x - 392, y + 66],
-          [x - 300, y + 188], [x - 60, y + 196], [x + 96, y + 110],
+          [x + 84, y - 44], [x - 70, y - 88], [x - 240, y - 62], [x - 388, y + 34],
+          [x - 300, y + 128], [x - 90, y + 150], [x + 84, y + 88],
         ], pal.body);
-        c.oval('tail', 'Tail / root', x + 52, y + 36, 76, 62, pal.body);
-        for (let i = 0; i < 6; i++)
-          c.line('tail', 'Tail / shag', [[x - 40 - i * 52, y - 44 + i * 16], [x - 120 - i * 44, y + 92 + i * 10]], pal.detail, 10);
-        c.shape('tail', 'Tail / pale tip', [[x - 300, y - 60], [x - 392, y + 66], [x - 300, y + 188], [x - 252, y + 60]], pal.accent, 0.9, 0.55);
+        c.oval('tail', 'Tail / root', x + 46, y + 22, 66, 54, pal.body);
+        for (let i = 0; i < 7; i++)
+          c.line('tail', 'Tail / shag', [[x - 30 - i * 46, y - 52 + i * 13], [x - 110 - i * 40, y + 66 + i * 7]], pal.detail, 9);
+        c.shape('tail', 'Tail / pale tip', [[x - 282, y - 40], [x - 388, y + 34], [x - 300, y + 128], [x - 238, y + 40]], pal.shade, 0.9, 0.55);
         break;
       }
       if (c.plan.subject === 'squirrel') {
@@ -2006,18 +2105,26 @@ function drawMarkings(c: BrainCanvas, spec: QuadrupedSpec,
   if (c.plan.subject === 'anteater') {
     // Bold dark shoulder stripe with a cream edge, sweeping from
     // the back down to the chest — the giant anteater signal.
+    // Round 13: a thinner sweeping band, not a thick slab.
     c.shape('markings', 'Markings / shoulder stripe', [
-      [bx(0.52), by(0.52, -0.52)], [bx(0.86), by(0.86, -0.44)], [bx(0.94), by(0.94, 0.10)],
-      [bx(0.78), by(0.78, 0.50)], [bx(0.62), by(0.62, 0.18)], [bx(0.48), by(0.48, -0.20)],
-    ], pal.accent);
+      [bx(0.64), by(0.64, -0.52)], [bx(0.88), by(0.88, -0.42)], [bx(0.95), by(0.95, 0.08)],
+      [bx(0.83), by(0.83, 0.48)], [bx(0.71), by(0.71, 0.14)], [bx(0.60), by(0.60, -0.22)],
+    ], pal.detail); // stripe stays dark; an accessory colour must not repaint it
     c.line('markings', 'Markings / stripe edge', [
-      [bx(0.52), by(0.52, -0.52)], [bx(0.48), by(0.48, -0.20)], [bx(0.62), by(0.62, 0.18)], [bx(0.78), by(0.78, 0.50)],
-    ], '#f2e2c8', 13);
+      [bx(0.64), by(0.64, -0.52)], [bx(0.60), by(0.60, -0.22)], [bx(0.71), by(0.71, 0.14)], [bx(0.83), by(0.83, 0.48)],
+    ], '#f2e2c8', 11);
     // Shaggy fur strokes along the arched back and bushy tail root.
     for (let i = 0; i < 7; i++) {
       const t = 0.08 + i * 0.11;
       c.line('markings', 'Markings / shag', [[bx(t), by(t, -0.50)], [bx(t) - 26, by(t, -0.30)]], pal.detail, 8);
     }
+  }
+  if (c.plan.subject === 'alpaca') {
+    // Fleece: scalloped lobes over the back and flank.
+    for (const [t, v, rr] of [[0.10, -0.34, 52], [0.28, -0.46, 58], [0.48, -0.48, 60], [0.68, -0.44, 56], [0.86, -0.34, 50], [0.20, -0.02, 54], [0.42, -0.04, 58], [0.64, -0.02, 54], [0.32, 0.30, 48], [0.56, 0.30, 48]] as [number, number, number][])
+      c.oval('markings', 'Markings / fleece lobe', bx(t), by(t, v), rr, rr * 0.82, pal.body);
+    for (const [t, v] of [[0.28, -0.40], [0.52, -0.42], [0.74, -0.36], [0.40, 0.02]] as [number, number][])
+      c.line('markings', 'Markings / fleece curl', [[bx(t) - 26, by(t, v)], [bx(t), by(t, v) + 22], [bx(t) + 26, by(t, v)]], pal.accent, 8);
   }
   if (c.plan.subject === 'raccoon')
     c.shape('markings', 'Markings / belly', [
@@ -2332,8 +2439,30 @@ function drawHead(c: BrainCanvas, spec: QuadrupedSpec, cx: number, cy: number, r
     for (const [dx, dy] of [[3.55, 2.62], [3.92, 2.76], [4.28, 2.60]] as [number, number][])
       c.oval('head', 'Head / ant', cx + dx * r, cy + dy * r, r * 0.09, r * 0.07, pal.detail);
   }
+  if (plan.subject === 'capybara') {
+    // Blunt square muzzle, nostrils on top, calm half-lidded eye.
+    c.shape('head', 'Head / square muzzle', [
+      [cx + r * 0.36, cy - r * 0.42], [muzzleCx + snoutL * 0.48, cy - r * 0.36],
+      [muzzleCx + snoutL * 0.52, cy + r * 0.52], [cx + r * 0.44, cy + r * 0.72],
+    ], pal.shade, 0.9, 0.95);
+    c.oval('head', 'Head / nostril', muzzleCx + snoutL * 0.34, cy - r * 0.22, r * 0.12, r * 0.09, pal.ink);
+    c.line('head', 'Head / mouth', [[muzzleCx + snoutL * 0.10, cy + r * 0.44], [muzzleCx + snoutL * 0.42, cy + r * 0.40]], pal.ink, 6);
+    c.line('head', 'Head / calm lid', [[eyeX - r * 0.20, eyeY - r * 0.20], [eyeX + r * 0.20, eyeY - r * 0.16]], pal.detail, 7);
+    for (let i = -1; i <= 1; i++)
+      c.line('head', 'Head / whisker', [[muzzleCx + snoutL * 0.30, cy + r * (0.16 + i * 0.14)], [muzzleCx + snoutL * 0.30 + r * 0.72, cy + r * (0.10 + i * 0.26)]], pal.ink, 4);
+  }
+  if (plan.subject === 'quokka') {
+    // The quokka signal: one big upturned smile, button nose.
+    c.oval('head', 'Head / button nose', muzzleCx + snoutL * 0.30, muzzleCy - r * 0.16, r * 0.20, r * 0.15, pal.ink);
+    c.line('head', 'Head / big smile', [[cx + r * 0.16, cy + r * 0.22], [cx + r * 0.66, cy + r * 0.66], [muzzleCx + snoutL * 0.40, cy + r * 0.20]], pal.ink, 12);
+    c.oval('head', 'Head / cheek', cx + r * 0.30, cy + r * 0.44, r * 0.26, r * 0.17, '#f0a8a0', 0.8);
+  }
   // Cheek blush for friendly explainer tone.
   c.oval('head', 'Head / cheek', cx + r * 0.08, cy + r * 0.34, r * 0.20, r * 0.13, '#f0a8a0', 0.55);
+  if (plan.subject === 'alpaca')
+    // Dense topknot tuft between the spear ears — the alpaca signal.
+    for (const [dx, dy, rr] of [[-0.34, -0.86, 0.40], [0.02, -1.02, 0.46], [0.38, -0.84, 0.38], [0.0, -0.66, 0.42]] as [number, number, number][])
+      c.oval('head', 'Head / topknot', cx + dx * r, cy + dy * r, rr * r, rr * r * 0.86, pal.body);
   if (plan.subject === 'sheep') {
     // Wool cap on top of the dark face.
     for (const [dx, dy, rr] of [[-0.42, -0.78, 0.34], [0.02, -0.94, 0.40], [0.44, -0.76, 0.32]] as [number, number, number][])
@@ -3292,7 +3421,109 @@ function drawAquatic(c: BrainCanvas, spec: AquaticSpec) {
           c.line('pattern', 'Pattern / ripple', [[500 + dx - 56, groundY + dy - 120], [500 + dx, groundY + dy - 138], [500 + dx + 56, groundY + dy - 120]], '#ffffff', 9);
       break;
     }
+    case 'axolotl': {
+      // Round 13: pink salamander, feathery external gills.
+      const cy = groundY - 300;
+      // Weed + bubbles.
+      for (const wx of [120, 180, 830, 890])
+        c.limb('pattern', 'Pattern / weed', [[wx, groundY], [wx - 26, groundY - 190], [wx + 14, groundY - 330]], [20, 15, 9], '#4d9161');
+      for (const [bx2, by2, br] of [[760, -330, 16], [816, -400, 12], [712, -430, 10]] as [number, number, number][])
+        c.oval('pattern', 'Pattern / bubble', bx2, cy + by2 + 300, br, br, '#bfe0ea', 0.75);
+      // Tail with translucent fin fringe.
+      c.shape('fins-legs', 'Fins and legs / tail fin', [
+        [330, cy - 90], [130, cy - 150], [84, cy - 10], [140, cy + 150], [330, cy + 90],
+      ], pal.accent, 0.9, 0.55);
+      c.limb('fins-legs', 'Fins and legs / tail', [[360, cy], [190, cy + 6], [104, cy + 2]], [74, 52, 30], pal.body);
+      // Small limbs with toes.
+      for (const [lx, ly] of [[430, 108], [640, 112]] as [number, number][]) {
+        c.limb('fins-legs', 'Fins and legs / leg', [[lx, cy + ly - 40], [lx - 16, cy + ly + 96]], [44, 34], pal.body);
+        for (let t = 0; t < 3; t++)
+          c.line('fins-legs', 'Fins and legs / toe', [[lx - 16, cy + ly + 96], [lx + 8 + t * 22, cy + ly + 122]], pal.detail, 8);
+      }
+      // Slim body + wide flat head.
+      c.shape('body', 'Body', [
+        [300, cy - 96], [520, cy - 128], [700, cy - 96], [760, cy], [690, cy + 104], [480, cy + 128], [320, cy + 88],
+      ], pal.body);
+      c.shape('body', 'Body / belly', [[380, cy + 62], [580, cy + 88], [700, cy + 58], [690, cy + 104], [480, cy + 128], [380, cy + 104]], pal.light, 0.9, 0.9);
+      for (const [mx, my, mr] of [[440, -60, 24], [560, -84, 19], [370, -10, 17]] as [number, number, number][])
+        c.oval('pattern', 'Pattern / spot', mx, cy + my, mr, mr * 0.7, pal.accent, 0.6);
+      c.oval('head', 'Head', 716, cy - 18, 128, 104, pal.body);
+      // Round 14: softer gill feathers — plump tapered plumes
+      // (limbs, not scratchy lines) fanning from behind the head,
+      // each with a pale tip; swimming sweeps them back and adds
+      // a wake, tail-wave arcs and a bubble trail.
+      const swim = plan.pose === 'swimming';
+      for (let i = 0; i < 3; i++) {
+        const gy = cy - 104 + i * 72, sweep = swim ? -46 : 0;
+        c.limb('head', 'Head / gill stalk', [[648, gy], [566 + sweep, gy - 58 + i * 40], [500 + sweep * 1.4, gy - 72 + i * 56]], [46, 40, 30], pal.accent);
+        for (let f = 0; f < 4; f++) {
+          const fx = 606 - f * 34 + sweep * (0.5 + f * 0.3), fy = gy - 34 + i * 42 - f * 5;
+          c.limb('head', 'Head / gill feather', [[fx, fy], [fx - 24, fy - 52]], [32 - f * 4, 20], pal.accent);
+          c.oval('head', 'Head / gill feather tip', fx - 26, fy - 58, 16, 13, pal.light, 0.95);
+        }
+      }
+      if (swim) {
+        for (const [rx, ry, rw] of [[210, 196, 240], [480, 232, 300], [760, 200, 220]] as [number, number, number][])
+          c.line('pattern', 'Pattern / swim ripple', [[rx - rw / 2, cy + ry], [rx, cy + ry - 20], [rx + rw / 2, cy + ry]], '#7fc4d8', 11);
+        for (const [dx, dy, r] of [[120, -40, 15], [76, -96, 12], [140, 60, 11]] as [number, number, number][])
+          c.oval('pattern', 'Pattern / wake bubble', dx, cy + dy, r, r, '#bfe0ea', 0.85);
+        c.line('pattern', 'Pattern / tail wave', [[300, cy - 150], [180, cy - 196], [84, cy - 150]], '#d96a8a', 10);
+        c.line('pattern', 'Pattern / tail wave', [[300, cy + 150], [180, cy + 196], [84, cy + 150]], '#d96a8a', 10);
+      }
+      c.eye(756, cy - 52, 15, plan.mood === 'sleepy');
+      c.line('head', 'Head / smile', [[736, cy + 30], [796, cy + 44], [838, cy + 22]], pal.ink, 8);
+      c.oval('head', 'Head / cheek', 700, cy + 34, 30, 18, '#f0a8a0', 0.7);
+      c.oval('head', 'Head / nostril', 826, cy - 6, 9, 7, pal.detail);
+      break;
+    }
     case 'narwhal': {
+      // Round 13 breaching: whole body arched out of the water,
+      // tusk high, splash crown where it left the sea.
+      if (plan.pose === 'breaching') {
+        const wy = groundY - 130;
+        c.shape('pattern', 'Pattern / water', [
+          [28, wy + 26], [320, wy - 8], [700, wy - 8], [972, wy + 26], [972, groundY + 40], [28, groundY + 40],
+        ], '#7fb8d8');
+        c.shape('pattern', 'Pattern / water deep', [
+          [28, wy + 104], [360, wy + 78], [720, wy + 82], [972, wy + 108], [972, groundY + 40], [28, groundY + 40],
+        ], '#5a9ec4', 0.9, 0.85);
+        // Arched body nose-up, tail fluke still in the splash.
+        c.shape('fins-legs', 'Fins and legs / tail fluke', [
+          [252, wy - 96], [122, wy - 216], [150, wy - 82], [128, wy + 34], [262, wy - 28],
+        ], pal.shade);
+        c.shape('body', 'Body', [
+          [216, wy - 60], [330, wy - 300], [540, wy - 470], [736, wy - 520], [852, wy - 430],
+          [800, wy - 300], [580, wy - 196], [360, wy - 84],
+        ], pal.body);
+        c.shape('body', 'Body / belly', [
+          [380, wy - 150], [580, wy - 262], [770, wy - 348], [800, wy - 300], [580, wy - 196], [400, wy - 104],
+        ], pal.accent, 0.9, 0.95);
+        for (const [mx, my, mr] of [[420, -330, 38], [550, -420, 32], [660, -470, 30], [480, -250, 25]] as [number, number, number][])
+          c.oval('pattern', 'Pattern / mottling', mx, wy + my, mr, mr * 0.62, pal.detail, 0.5);
+        c.shape('fins-legs', 'Fins and legs / flipper', [[560, wy - 230], [470, wy - 96], [596, wy - 140], [622, wy - 240]], pal.shade);
+        c.shape('head', 'Head / spiral tusk', [
+          [800, wy - 496], [972, wy - 716], [988, wy - 688], [842, wy - 438],
+        ], '#f2e8d4');
+        for (let i = 0; i < 7; i++) {
+          const t = i / 7;
+          c.line('head', 'Head / tusk spiral', [
+            [820 + t * 140, wy - 484 - t * 196], [856 + t * 140, wy - 452 - t * 196],
+          ], '#c9b896', 10);
+        }
+        c.eye(772, wy - 438, 15, plan.mood === 'sleepy');
+        c.line('head', 'Head / smile', [[782, wy - 372], [846, wy - 398]], pal.ink, 7);
+        c.oval('head', 'Head / cheek', 728, wy - 392, 24, 15, '#f0a8a0', 0.55);
+        // Splash crown + falling drops + ripples.
+        for (const [dx, dy, r] of [[190, -60, 26], [268, -110, 20], [120, -130, 17], [330, -70, 16], [660, -120, 15], [740, -70, 18]] as [number, number, number][])
+          c.shape('pattern', 'Pattern / splash drop', [
+            [dx, wy + dy - r * 1.6], [dx + r, wy + dy + r * 0.6], [dx, wy + dy + r], [dx - r, wy + dy + r * 0.6],
+          ], '#cfeaf5');
+        for (const [fx, fw] of [[220, 220], [560, 260], [840, 180]] as [number, number][])
+          c.oval('pattern', 'Pattern / foam crown', fx, wy + 16, fw / 2, 24, '#ffffff', 0.92);
+        for (const [rx, ry, rw] of [[200, 86, 240], [560, 118, 300], [850, 84, 190]] as [number, number, number][])
+          c.line('pattern', 'Pattern / ripple', [[rx - rw / 2, wy + ry], [rx, wy + ry - 16], [rx + rw / 2, wy + ry]], '#ffffff', 10);
+        break;
+      }
       // Round 12: mottled rounded whale, NO dorsal fin, and one
       // enormous spiral tusk — the unicorn of the sea.
       const cy = groundY - 320;
@@ -3363,7 +3594,11 @@ function drawAquatic(c: BrainCanvas, spec: AquaticSpec) {
     }
   }
   if (plan.accessory && spec.kind !== 'dolphin' && spec.kind !== 'shark') {
-    if (spec.kind === 'narwhal')
+    if (spec.kind === 'axolotl')
+      drawAccessories(c, 600, groundY - 330, 716, groundY - 318, 92);
+    else if (spec.kind === 'narwhal' && plan.pose === 'breaching')
+      drawAccessories(c, 660, groundY - 560, 772, groundY - 568, 84);
+    else if (spec.kind === 'narwhal')
       drawAccessories(c, 640, groundY - 400, 748, groundY - 360, 84);
     else
     if (spec.kind === 'platypus')
@@ -4205,6 +4440,188 @@ function drawObject(c: BrainCanvas, spec: ObjectSpec) {
       }
       break;
     }
+    case 'harp': {
+      // Round 13: golden triangle — pillar, curved neck,
+      // diagonal soundboard, fanned strings.
+      // Soundboard (diagonal, widening to the base).
+      c.shape('body', 'Body / soundboard', [
+        [cx + 216, 330], [cx + 292, 372], [cx - 96, GROUND], [cx - 196, GROUND],
+      ], pal.accent);
+      c.line('accent', 'Accent / soundboard stripe', [[cx + 238, 356], [cx - 128, GROUND - 16]], pal.body, 12);
+      for (let i = 0; i < 5; i++) {
+        const t = i / 4;
+        c.oval('detail', 'Detail / sound hole', cx + 196 - t * 300, 420 + t * 330, 17 - t * 5, 13 - t * 4, pal.detail);
+      }
+      // Pillar on the left with capital + base.
+      c.limb('body', 'Body / pillar', [[cx - 252, GROUND - 30], [cx - 252, 210]], [64, 52], pal.body);
+      c.shape('accent', 'Accent / capital', [
+        [cx - 316, 268], [cx - 252, 168], [cx - 188, 268], [cx - 252, 306],
+      ], pal.accent);
+      c.oval('accent', 'Accent / capital jewel', cx - 252, 240, 24, 24, '#c84b54');
+      c.shape('body', 'Body / base', [[cx - 330, GROUND], [cx - 330, GROUND - 56], [cx - 60, GROUND - 56], [cx - 60, GROUND]], pal.accent);
+      for (const px of [-286, -222, -158])
+        c.shape('detail', 'Detail / pedal', [[cx + px, GROUND - 8], [cx + px + 40, GROUND - 8], [cx + px + 34, GROUND + 16], [cx + px + 6, GROUND + 16]], pal.detail);
+      // Curved neck from capital sweeping to the soundboard top.
+      c.limb('body', 'Body / neck', [
+        [cx - 252, 196], [cx - 60, 150], [cx + 130, 196], [cx + 238, 330],
+      ], [58, 52, 46, 40], pal.body);
+      c.line('accent', 'Accent / neck inlay', [[cx - 236, 206], [cx - 56, 164], [cx + 122, 208], [cx + 222, 330]], pal.accent, 9);
+      // Strings fanning neck -> soundboard, longest at the pillar.
+      for (let i = 0; i < 11; i++) {
+        const t = i / 10;
+        const nx = cx - 216 + t * 420, ny = 196 - Math.sin(t * Math.PI * 0.72) * 44 + t * t * 150;
+        const sx2 = cx - 150 + t * 356, sy2 = GROUND - 70 - t * 430;
+        c.line('detail', 'Detail / string', [[nx, ny + 26], [sx2, sy2]], i % 3 === 0 ? '#c84b54' : '#e8e2d4', 5);
+        c.oval('detail', 'Detail / tuning pin', nx, ny + 14, 9, 9, pal.detail);
+      }
+      if (c.plan.pose === 'glissando') {
+        // Round 14 glissando: a sweeping hand-arc across every
+        // string, strings vibrating in a wave, note cascade.
+        c.line('pattern', 'Pattern / glissando sweep', [[cx - 190, 300], [cx - 40, 430], [cx + 120, 560], [cx + 216, 660]], '#8c61b7', 10);
+        c.line('pattern', 'Pattern / glissando sweep echo', [[cx - 214, 344], [cx - 64, 474], [cx + 96, 604], [cx + 192, 704]], '#c9a8e8', 6);
+        for (let i = 0; i < 7; i++) {
+          const t = i / 6, sx3 = cx - 150 + t * 330, sy3 = 330 + t * 330;
+          c.line('pattern', 'Pattern / string vibration', [[sx3 - 16, sy3 - 44], [sx3 + 14, sy3], [sx3 - 16, sy3 + 44]], '#8c61b7', 7);
+        }
+        for (const [nx, ny, nr] of [[-360, 300, 22], [-250, 200, 18], [330, 240, 20], [366, 420, 17], [300, 580, 15]] as [number, number, number][]) {
+          c.oval('pattern', 'Pattern / music note', cx + nx, ny, nr, nr * 0.78, '#8c61b7');
+          c.line('pattern', 'Pattern / note stem', [[cx + nx + nr - 4, ny], [cx + nx + nr - 4, ny - nr * 2.6]], '#8c61b7', 9);
+          c.shape('pattern', 'Pattern / note flag', [[cx + nx + nr - 4, ny - nr * 2.6], [cx + nx + nr + 28, ny - nr * 2.2], [cx + nx + nr - 4, ny - nr * 1.7]], '#8c61b7');
+        }
+      }
+      if (c.plan.pose === 'playing')
+        for (const [nx, ny, nr] of [[-380, 420, 23], [356, 300, 20], [330, 520, 17]] as [number, number, number][]) {
+          c.oval('pattern', 'Pattern / music note', cx + nx, ny, nr, nr * 0.78, '#8c61b7');
+          c.line('pattern', 'Pattern / note stem', [[cx + nx + nr - 4, ny], [cx + nx + nr - 4, ny - nr * 2.6]], '#8c61b7', 9);
+          c.shape('pattern', 'Pattern / note flag', [[cx + nx + nr - 4, ny - nr * 2.6], [cx + nx + nr + 28, ny - nr * 2.2], [cx + nx + nr - 4, ny - nr * 1.7]], '#8c61b7');
+        }
+      break;
+    }
+    case 'accordion': {
+      // Round 13: pleated bellows between two end boxes.
+      const top = 300, bot = 720;
+      // Round 14 stretched: bellows pulled wide, end boxes
+      // pushed to the frame edges, pleats opened flat, stretch
+      // arrows + air streaks. Boxes shift via bx2 offset.
+      const stretched = c.plan.pose === 'stretched';
+      const pleats = stretched ? 11 : 7, pleatW = stretched ? 52 : 54;
+      const bellowsHalf = pleats * pleatW / 2, bx2 = stretched ? 92 : 0;
+      for (let i = 0; i < pleats; i++) {
+        const x0 = cx - bellowsHalf + i * pleatW, inset = i % 2 ? (stretched ? 16 : 34) : 0;
+        c.poly('accent', 'Accent / bellows pleat', [
+          [x0, top + inset], [x0 + pleatW, top + (i % 2 ? 0 : (stretched ? 16 : 34))], [x0 + pleatW, bot - (i % 2 ? 0 : (stretched ? 16 : 34))], [x0, bot - inset],
+        ], i % 2 ? pal.shade : pal.accent);
+      }
+      c.line('detail', 'Detail / bellows edge', [[cx - bellowsHalf, top], [cx + bellowsHalf, top]], pal.detail, 10);
+      c.line('detail', 'Detail / bellows edge', [[cx - bellowsHalf, bot], [cx + bellowsHalf, bot]], pal.detail, 10);
+      if (stretched) {
+        for (const sgn of [-1, 1]) {
+          c.line('pattern', 'Pattern / stretch arrow', [[cx + sgn * 300, 196], [cx + sgn * 452, 196]], '#8c61b7', 13);
+          c.poly('pattern', 'Pattern / stretch arrow head', [[cx + sgn * 452, 196], [cx + sgn * 408, 172], [cx + sgn * 408, 220]], '#8c61b7');
+          for (const dy of [-60, 0, 60])
+            c.line('pattern', 'Pattern / air streak', [[cx + sgn * 330, 510 + dy], [cx + sgn * 430, 510 + dy]], '#bfe0ea', 9);
+        }
+      }
+      // Left bass box with buttons + strap (shifted out when stretched).
+      c.shape('body', 'Body / bass box', [[cx - 392 - bx2, top - 26], [cx - 196 - bx2, top - 26], [cx - 196 - bx2, bot + 26], [cx - 392 - bx2, bot + 26]], pal.body);
+      c.shape('detail', 'Detail / bass grille', [[cx - 364 - bx2, top + 26], [cx - 268 - bx2, top + 26], [cx - 268 - bx2, bot - 120], [cx - 364 - bx2, bot - 120]], pal.detail);
+      for (let r2 = 0; r2 < 4; r2++) for (let c2 = 0; c2 < 3; c2++)
+        c.oval('accent', 'Accent / grille dot', cx - 340 - bx2 + c2 * 32, top + 70 + r2 * 62, 10, 10, pal.accent);
+      for (let i = 0; i < 5; i++)
+        c.oval('detail', 'Detail / bass button', cx - 232 - bx2, top + 70 + i * 76, 15, 15, '#f6f2e6');
+      c.limb('detail', 'Detail / bass strap', [[cx - 392 - bx2, top + 90], [cx - 452 - bx2, 510], [cx - 392 - bx2, bot - 90]], [30, 34, 30], pal.detail);
+      // Right treble box with piano keyboard.
+      c.shape('body', 'Body / treble box', [[cx + 196 + bx2, top - 26], [cx + 392 + bx2, top - 26], [cx + 392 + bx2, bot + 26], [cx + 196 + bx2, bot + 26]], pal.body);
+      c.shape('detail', 'Detail / keyboard bed', [[cx + 292 + bx2, top + 6], [cx + 380 + bx2, top + 6], [cx + 380 + bx2, bot - 6], [cx + 292 + bx2, bot - 6]], pal.detail);
+      for (let i = 0; i < 9; i++) {
+        const ky = top + 22 + i * 46;
+        c.poly('accent', 'Accent / white key', [[cx + 300 + bx2, ky], [cx + 372 + bx2, ky], [cx + 372 + bx2, ky + 38], [cx + 300 + bx2, ky + 38]], '#f6f2e6');
+        if (i % 7 !== 2 && i % 7 !== 6)
+          c.poly('detail', 'Detail / black key', [[cx + 300 + bx2, ky + 28], [cx + 344 + bx2, ky + 28], [cx + 344 + bx2, ky + 54], [cx + 300 + bx2, ky + 54]], pal.ink);
+      }
+      for (let i = 0; i < 3; i++)
+        c.oval('accent', 'Accent / register switch', cx + 242 + bx2, top + 90 + i * 110, 17, 17, '#e8c84a');
+      c.line('accent', 'Accent / treble inlay', [[cx + 222 + bx2, top + 30], [cx + 222 + bx2, bot - 30]], pal.accent, 10);
+      if (c.plan.pose === 'playing')
+        for (const [nx, ny, nr] of [[-330, 170, 22], [40, 140, 19], [350, 180, 21]] as [number, number, number][]) {
+          c.oval('pattern', 'Pattern / music note', cx + nx, ny, nr, nr * 0.78, '#8c61b7');
+          c.line('pattern', 'Pattern / note stem', [[cx + nx + nr - 4, ny], [cx + nx + nr - 4, ny - nr * 2.6]], '#8c61b7', 9);
+          c.shape('pattern', 'Pattern / note flag', [[cx + nx + nr - 4, ny - nr * 2.6], [cx + nx + nr + 28, ny - nr * 2.2], [cx + nx + nr - 4, ny - nr * 1.7]], '#8c61b7');
+        }
+      break;
+    }
+    case 'greenhouse': {
+      // Round 13: glazed house, plants inside, brick base.
+      // Brick base.
+      c.shape('detail', 'Detail / brick base', [[cx - 360, GROUND], [cx - 360, GROUND - 84], [cx + 360, GROUND - 84], [cx + 360, GROUND]], '#b3543d');
+      for (const bx2 of [-300, -180, -60, 60, 180, 300])
+        c.line('detail', 'Detail / brick joint', [[cx + bx2, GROUND - 80], [cx + bx2, GROUND - 6]], '#8a3d2c', 8);
+      c.line('detail', 'Detail / brick course', [[cx - 356, GROUND - 42], [cx + 356, GROUND - 42]], '#8a3d2c', 8);
+      // Glass walls + roof.
+      c.poly('body', 'Body / glass wall', [[cx - 340, GROUND - 84], [cx - 340, 430], [cx + 340, 430], [cx + 340, GROUND - 84]], pal.body, 0.85);
+      c.poly('body', 'Body / glass roof', [[cx - 372, 446], [cx, 196], [cx + 372, 446]], pal.body, 0.8);
+      // Plants inside (behind the mullions).
+      c.limb('accent', 'Accent / tree trunk', [[cx - 196, GROUND - 84], [cx - 196, 560]], [34, 26], '#8a5f3d');
+      for (const [dx, dy, rr] of [[-196, 500, 92], [-262, 548, 64], [-130, 548, 64]] as [number, number, number][])
+        c.oval('accent', 'Accent / tree canopy', cx + dx, dy, rr, rr * 0.84, pal.accent);
+      for (const px of [120, 216, 300]) {
+        c.poly('detail', 'Detail / plant pot', [[cx + px - 40, GROUND - 84], [cx + px + 40, GROUND - 84], [cx + px + 30, GROUND - 156], [cx + px - 30, GROUND - 156]], '#c96a43');
+        for (const a of [-0.7, -0.25, 0.25, 0.7])
+          c.limb('accent', 'Accent / plant leaf', [[cx + px, GROUND - 156], [cx + px + Math.sin(a) * 84, GROUND - 156 - Math.cos(a) * 104]], [22, 10], pal.accent);
+        c.oval('accent', 'Accent / plant flower', cx + px, GROUND - 272, 20, 20, '#cf7299');
+      }
+      // Frame: mullions, eaves, ridge, finial.
+      for (const mx of [-340, -204, -68, 68, 204, 340])
+        c.line('detail', 'Detail / mullion', [[cx + mx, 430], [cx + mx, GROUND - 84]], '#f6f2e6', 13);
+      c.line('detail', 'Detail / wall rail', [[cx - 340, 592], [cx + 340, 592]], '#f6f2e6', 12);
+      c.line('detail', 'Detail / eaves', [[cx - 372, 446], [cx + 372, 446]], pal.detail, 16);
+      for (const t of [0.25, 0.5, 0.75]) {
+        c.line('detail', 'Detail / roof bar', [[cx - 372 + t * 372, 446 - t * 250], [cx - 372 + t * 372, 446]], '#f6f2e6', 11);
+        c.line('detail', 'Detail / roof bar', [[cx + 372 - t * 372, 446 - t * 250], [cx + 372 - t * 372, 446]], '#f6f2e6', 11);
+      }
+      c.line('detail', 'Detail / roof slope', [[cx - 372, 446], [cx, 196], [cx + 372, 446]], pal.detail, 15);
+      c.limb('detail', 'Detail / finial', [[cx, 196], [cx, 128]], [16, 12], pal.detail);
+      c.oval('accent', 'Accent / finial ball', cx, 112, 22, 22, '#e8c84a');
+      // Arched door centre with handle + step. Round 14 open:
+      // door swung wide on its hinge, warm light + path spilling
+      // out; growing: seedlings sprouting taller with growth
+      // arrows and sun rays through the glass.
+      if (c.plan.pose === 'open') {
+        c.shape('detail', 'Detail / doorway glow', [
+          [cx - 66, GROUND - 84], [cx - 66, 560], [cx, 508], [cx + 66, 560], [cx + 66, GROUND - 84],
+        ], '#f7c948', 0.9, 0.95);
+        c.shape('detail', 'Detail / door open', [
+          [cx + 66, GROUND - 84], [cx + 66, 560], [cx + 168, 522], [cx + 176, GROUND - 124],
+        ], pal.accent, 0.9, 0.96);
+        c.line('detail', 'Detail / door glass', [[cx + 128, 548], [cx + 136, GROUND - 130]], '#f6f2e6', 10);
+        c.oval('detail', 'Detail / door knob', cx + 182, 640, 12, 12, '#e8c84a');
+        c.poly('pattern', 'Pattern / light spill', [[cx - 66, GROUND - 84], [cx + 66, GROUND - 84], [cx + 150, GROUND + 36], [cx - 150, GROUND + 36]], '#f7c948', 0.55);
+        for (const [dx, dy] of [[-120, 470], [130, 440], [0, 400]] as [number, number][])
+          c.oval('pattern', 'Pattern / doorway sparkle', cx + dx, dy, 12, 12, '#f7c948', 0.9);
+      } else {
+        c.shape('detail', 'Detail / door', [
+          [cx - 66, GROUND - 84], [cx - 66, 560], [cx, 508], [cx + 66, 560], [cx + 66, GROUND - 84],
+        ], pal.accent, 0.9, 0.92);
+        c.line('detail', 'Detail / door glass', [[cx, 540], [cx, GROUND - 110]], '#f6f2e6', 10);
+        c.oval('detail', 'Detail / door knob', cx + 40, 656, 12, 12, '#e8c84a');
+      }
+      if (c.plan.pose === 'growing') {
+        for (const px of [-280, -120, 120, 280]) {
+          c.limb('accent', 'Accent / seedling stem', [[cx + px, GROUND - 84], [cx + px, GROUND - 250]], [18, 12], pal.accent);
+          c.shape('accent', 'Accent / seedling leaf', [[cx + px, GROUND - 250], [cx + px - 58, GROUND - 306], [cx + px - 6, GROUND - 330]], '#5da85f');
+          c.shape('accent', 'Accent / seedling leaf', [[cx + px, GROUND - 250], [cx + px + 58, GROUND - 306], [cx + px + 6, GROUND - 330]], '#4d9161');
+          c.line('pattern', 'Pattern / growth arrow', [[cx + px + 44, GROUND - 180], [cx + px + 44, GROUND - 300]], '#8c61b7', 10);
+          c.poly('pattern', 'Pattern / growth arrow head', [[cx + px + 44, GROUND - 330], [cx + px + 28, GROUND - 296], [cx + px + 60, GROUND - 296]], '#8c61b7');
+        }
+        for (const [x0, y0, x1, y1] of [[-300, 250, -180, 430], [0, 210, 0, 400], [300, 250, 180, 430]] as [number, number, number, number][])
+          c.line('pattern', 'Pattern / sun ray', [[cx + x0, y0], [cx + x1, y1]], '#f7c948', 12);
+      }
+      c.poly('detail', 'Detail / step', [[cx - 92, GROUND], [cx + 92, GROUND], [cx + 76, GROUND - 30], [cx - 76, GROUND - 30]], '#a4b5bd');
+      // Glass shine.
+      c.line('pattern', 'Pattern / glass shine', [[cx - 280, 520], [cx - 190, 660]], '#ffffff', 14);
+      c.line('pattern', 'Pattern / glass shine', [[cx + 150, 330], [cx + 220, 420]], '#ffffff', 12);
+      break;
+    }
     case 'watermill': {
       // Round 11: stone house + enormous spoked wheel in a stream.
       const rotating = c.plan.pose === 'rotating';
@@ -4287,16 +4704,23 @@ function drawObject(c: BrainCanvas, spec: ObjectSpec) {
       for (const [px, py] of [[238, 196], [262, 232], [300, 206], [322, 240]] as [number, number][])
         c.oval('detail', 'Detail / tuning peg', cx + px, py, 15, 15, pal.detail);
       // Hourglass body: upper bout, pinched C-waist, wide lower bout.
+      // Round 13: the hourglass waist pinches in hard between
+      // proud C-bout corners — upper bout, narrow waist, wide
+      // lower bout read at thumbnail size.
+      // Round 14: lower bout less blobby — narrower, flatter
+      // bottom edge, prouder C-corners, waist pinched tighter.
       c.shape('body', 'Body', [
-        [cx - 84, 414], [cx + 96, 402], [cx + 188, 482], [cx + 142, 578], [cx + 196, 628],
-        [cx + 262, 728], [cx + 208, 850], [cx + 30, 888], [cx - 190, 862], [cx - 282, 736],
-        [cx - 226, 634], [cx - 168, 578], [cx - 214, 486],
+        [cx - 84, 414], [cx + 96, 402], [cx + 188, 478], [cx + 104, 582], [cx + 196, 630],
+        [cx + 238, 726], [cx + 176, 838], [cx + 20, 866], [cx - 168, 844], [cx - 252, 732],
+        [cx - 224, 634], [cx - 114, 582], [cx - 214, 486],
       ], pal.body);
+      c.line('accent', 'Accent / lower bout edge', [[cx - 210, 760], [cx - 120, 838], [cx + 60, 852], [cx + 190, 780]], pal.accent, 9);
       c.shape('body', 'Body / varnish shade', [
-        [cx - 238, 486], [cx - 196, 560], [cx - 168, 622], [cx - 286, 690], [cx - 252, 830],
-        [cx - 120, 868], [cx - 170, 640], [cx - 150, 500],
+        [cx - 230, 486], [cx - 190, 560], [cx - 160, 622], [cx - 250, 690], [cx - 220, 818],
+        [cx - 110, 848], [cx - 162, 640], [cx - 146, 500],
       ], pal.shade, 0.9, 0.55);
-      c.line('accent', 'Accent / purfling', [[cx - 210, 520], [cx - 140, 600], [cx - 228, 700], [cx - 180, 800]], pal.accent, 8);
+      c.line('accent', 'Accent / purfling', [[cx - 214, 520], [cx - 104, 600], [cx - 236, 700], [cx - 180, 800]], pal.accent, 8);
+      c.line('accent', 'Accent / purfling', [[cx + 196, 512], [cx + 96, 598], [cx + 220, 696], [cx + 176, 798]], pal.accent, 8);
       // F-holes either side of the bridge.
       for (const sgn of [-1, 1]) {
         c.line('detail', 'Detail / f-hole', [
@@ -4308,11 +4732,24 @@ function drawObject(c: BrainCanvas, spec: ObjectSpec) {
       // Bridge, tailpiece, chin rest.
       c.shape('detail', 'Detail / bridge', [[cx - 56, 668], [cx + 56, 668], [cx + 44, 710], [cx - 44, 710]], '#e8c98a');
       c.shape('detail', 'Detail / tailpiece', [[cx - 52, 748], [cx + 52, 748], [cx + 30, 852], [cx - 30, 852]], pal.detail);
-      c.oval('detail', 'Detail / chin rest', cx - 148, 824, 74, 40, pal.detail);
+      c.oval('detail', 'Detail / chin rest', cx - 132, 816, 54, 30, pal.detail);
       // Four strings scroll -> bridge -> tailpiece.
       for (let i = 0; i < 4; i++)
         c.line('detail', 'Detail / string', [[cx + 262 + i * 9, 200 + i * 7], [cx + 40 + i * 14, 470], [cx - 30 + i * 20, 688], [cx - 24 + i * 16, 800]], '#e8e2d4', 4);
-      // Bow resting diagonally across the waist, frog + tip.
+      // Bow across the waist, frog + tip. Round 13 playing: the
+      // bow is mid-stroke — ghost bow behind it, motion arcs and
+      // string vibration, so the playing READS, not just notes.
+      if (c.plan.pose === 'playing') {
+        c.limb('detail', 'Detail / bow ghost', [[cx - 366, 742], [cx + 282, 388]], [13, 10], pal.shade);
+        c.line('detail', 'Detail / bow ghost hair', [[cx - 354, 774], [cx + 270, 428]], '#e8e2d4', 6);
+        for (const [ax, ay] of [[-300, 700], [250, 430]] as [number, number][]) {
+          const arc: Pt[] = [];
+          for (let k = 0; k <= 8; k++) { const a = -0.5 + (k / 8) * 1.1; arc.push([cx + ax + Math.cos(a) * 92, ay + Math.sin(a) * 92]); }
+          c.line('pattern', 'Pattern / bow motion arc', arc, '#8c61b7', 11);
+        }
+        for (let i = 0; i < 3; i++)
+          c.line('pattern', 'Pattern / string vibration', [[cx - 70 + i * 62, 640], [cx - 46 + i * 62, 676], [cx - 70 + i * 62, 712]], '#8c61b7', 7);
+      }
       c.limb('detail', 'Detail / bow stick', [[cx - 330, 806], [cx + 318, 452]], [15, 11], pal.accent);
       c.line('detail', 'Detail / bow hair', [[cx - 318, 838], [cx + 306, 492]], '#f6f2e6', 7);
       c.shape('detail', 'Detail / bow frog', [[cx - 352, 786], [cx - 282, 756], [cx - 268, 796], [cx - 338, 830]], pal.detail);
@@ -4400,6 +4837,165 @@ function drawObject(c: BrainCanvas, spec: ObjectSpec) {
       }
       break;
     }
+
+    case 'banjo': {
+      // Round 14: drum body + membrane head + long neck.
+      const bx3 = cx - 90, by3 = 610, br = 232;
+      // Neck first (behind the drum rim).
+      c.limb('detail', 'Detail / neck', [[bx3 + 120, by3 - 150], [cx + 330, 190]], [62, 48], pal.detail);
+      for (let i = 0; i < 6; i++) {
+        const t = i / 5;
+        c.line('detail', 'Detail / fret', [[bx3 + 150 + t * 250, by3 - 176 - t * 330], [bx3 + 196 + t * 250, by3 - 140 - t * 330]], pal.accent, 7);
+      }
+      // Headstock + pegs.
+      c.shape('detail', 'Detail / headstock', [[cx + 300, 220], [cx + 372, 128], [cx + 428, 168], [cx + 352, 262]], pal.detail);
+      for (const [px, py] of [[318, 196], [352, 162], [386, 196], [402, 232]] as [number, number][])
+        c.oval('detail', 'Detail / tuning peg', cx + px, py, 16, 16, '#e8c84a');
+      // Drum rim + membrane head.
+      c.oval('body', 'Body / drum rim', bx3, by3, br, br, pal.body);
+      c.oval('body', 'Body / rim shade', bx3, by3 + 18, br - 14, br - 30, pal.shade, 0.55);
+      c.oval('accent', 'Accent / membrane head', bx3, by3, br - 42, br - 42, pal.accent);
+      c.oval('accent', 'Accent / membrane wear', bx3 + 30, by3 + 44, 92, 74, '#e8dcc0', 0.9);
+      // Tension hooks around the rim.
+      for (let i = 0; i < 12; i++) {
+        const a = i / 12 * Math.PI * 2;
+        c.oval('detail', 'Detail / tension hook', bx3 + Math.cos(a) * (br - 20), by3 + Math.sin(a) * (br - 20), 15, 15, '#a4b5bd');
+      }
+      // Bridge + tailpiece + armrest.
+      c.shape('detail', 'Detail / bridge', [[bx3 - 54, by3 + 66], [bx3 + 54, by3 + 66], [bx3 + 40, by3 + 104], [bx3 - 40, by3 + 104]], pal.detail);
+      c.poly('detail', 'Detail / tailpiece', [[bx3 - 44, by3 + 150], [bx3 + 44, by3 + 150], [bx3 + 28, by3 + 204], [bx3 - 28, by3 + 204]], '#a4b5bd');
+      c.line('detail', 'Detail / armrest', [[bx3 - br + 30, by3 + 120], [bx3 - 60, by3 + 196]], '#a4b5bd', 16);
+      // Five strings headstock -> bridge -> tailpiece.
+      for (let i = 0; i < 5; i++)
+        c.line('detail', 'Detail / string', [[cx + 348 + i * 8, 196 + i * 6], [bx3 + 96 + i * 10, by3 - 150], [bx3 - 32 + i * 16, by3 + 84], [bx3 - 24 + i * 12, by3 + 176]], '#8a7a5e', 4);
+      if (c.plan.pose === 'playing') {
+        for (const [nx, ny, nr] of [[-380, 300, 23], [-300, 180, 18], [360, 380, 20]] as [number, number, number][]) {
+          c.oval('pattern', 'Pattern / music note', cx + nx, ny, nr, nr * 0.78, '#8c61b7');
+          c.line('pattern', 'Pattern / note stem', [[cx + nx + nr - 4, ny], [cx + nx + nr - 4, ny - nr * 2.6]], '#8c61b7', 9);
+          c.shape('pattern', 'Pattern / note flag', [[cx + nx + nr - 4, ny - nr * 2.6], [cx + nx + nr + 28, ny - nr * 2.2], [cx + nx + nr - 4, ny - nr * 1.7]], '#8c61b7');
+        }
+        for (let i = 0; i < 3; i++)
+          c.line('pattern', 'Pattern / string vibration', [[bx3 - 70 + i * 62, by3 - 30], [bx3 - 46 + i * 62, by3 + 16], [bx3 - 70 + i * 62, by3 + 62]], '#8c61b7', 7);
+      }
+      break;
+    }
+    case 'carousel': {
+      // Round 14: striped canopy, centre column, galloping horses
+      // on brass poles; rotating adds motion arcs + ghost horses.
+      const rotating = c.plan.pose === 'rotating';
+      // Platform.
+      c.oval('detail', 'Detail / platform', cx, GROUND - 10, 420, 54, pal.detail);
+      c.oval('accent', 'Accent / platform trim', cx, GROUND - 26, 420, 48, pal.accent);
+      // Centre column with mirror panels.
+      c.shape('body', 'Body / centre column', [[cx - 92, 330], [cx + 92, 330], [cx + 78, GROUND - 40], [cx - 78, GROUND - 40]], pal.body);
+      for (const mx of [-52, 0, 52]) {
+        c.shape('detail', 'Detail / mirror panel', [[cx + mx - 20, 400], [cx + mx + 20, 400], [cx + mx + 18, 640], [cx + mx - 18, 640]], '#bfe0ea');
+        c.line('detail', 'Detail / mirror shine', [[cx + mx - 10, 430], [cx + mx + 8, 600]], '#ffffff', 8);
+      }
+      for (let i = 0; i < 5; i++)
+        c.oval('accent', 'Accent / column light', cx, 356 + i * 104, 13, 13, '#f7c948');
+      // Horses on poles (left + right; centre horse smaller behind).
+      const horse = (hx: number, hy: number, sc: number, fill: string, saddle: string, ghost = false) => {
+        c.limb('detail', 'Detail / brass pole', [[hx, 330], [hx, GROUND - 44]], [17, 17], '#c7a05b');
+        const op = ghost ? 0.28 : 1;
+        c.shape('body', 'Body / carousel horse', [
+          [hx - 118 * sc, hy - 30 * sc], [hx - 40 * sc, hy - 74 * sc], [hx + 62 * sc, hy - 70 * sc],
+          [hx + 118 * sc, hy - 118 * sc], [hx + 152 * sc, hy - 84 * sc], [hx + 104 * sc, hy - 30 * sc],
+          [hx + 84 * sc, hy + 40 * sc], [hx - 66 * sc, hy + 48 * sc], [hx - 118 * sc, hy + 22 * sc],
+        ], fill, 0.9, op);
+        // Galloping legs: front pair reaching, hind pair trailing.
+        c.limb('body', 'Body / horse leg', [[hx + 72 * sc, hy + 36 * sc], [hx + 140 * sc, hy + 66 * sc]], [30 * sc, 20 * sc], fill);
+        c.limb('body', 'Body / horse leg', [[hx + 52 * sc, hy + 44 * sc], [hx + 104 * sc, hy + 92 * sc]], [28 * sc, 19 * sc], fill);
+        c.limb('body', 'Body / horse leg', [[hx - 76 * sc, hy + 40 * sc], [hx - 142 * sc, hy + 70 * sc]], [30 * sc, 20 * sc], fill);
+        c.limb('body', 'Body / horse leg', [[hx - 52 * sc, hy + 48 * sc], [hx - 96 * sc, hy + 96 * sc]], [28 * sc, 19 * sc], fill);
+        // Mane + tail flowing.
+        c.shape('accent', 'Accent / horse mane', [
+          [hx + 66 * sc, hy - 78 * sc], [hx + 118 * sc, hy - 126 * sc], [hx + 96 * sc, hy - 52 * sc], [hx + 52 * sc, hy - 30 * sc],
+        ], saddle, 0.9, op);
+        c.shape('accent', 'Accent / horse tail', [
+          [hx - 112 * sc, hy - 36 * sc], [hx - 178 * sc, hy + 6 * sc], [hx - 128 * sc, hy + 44 * sc], [hx - 96 * sc, hy + 8 * sc],
+        ], saddle, 0.9, op);
+        // Saddle + blanket + bridle + eye.
+        c.shape('accent', 'Accent / saddle blanket', [[hx - 46 * sc, hy - 66 * sc], [hx + 42 * sc, hy - 66 * sc], [hx + 34 * sc, hy - 6 * sc], [hx - 38 * sc, hy - 6 * sc]], saddle, 0.9, op);
+        c.shape('detail', 'Detail / saddle', [[hx - 34 * sc, hy - 82 * sc], [hx + 30 * sc, hy - 82 * sc], [hx + 22 * sc, hy - 58 * sc], [hx - 26 * sc, hy - 58 * sc]], pal.detail, 0.9, op);
+        c.line('detail', 'Detail / bridle', [[hx + 104 * sc, hy - 96 * sc], [hx + 146 * sc, hy - 82 * sc]], pal.detail, 8);
+        if (!ghost) c.eye(hx + 112 * sc, hy - 96 * sc, 9 * sc, false, 'Body / horse eye');
+      };
+      if (rotating) { horse(cx - 330, 560, 0.92, pal.shade, pal.accent, true); horse(cx + 330, 560, 0.92, pal.shade, pal.accent, true); }
+      horse(cx - 272, 592, 1, '#f2e8d4', '#c84b54');
+      horse(cx + 272, 592, 1, '#8a5f3d', '#4379c8');
+      // Canopy: striped cone + scalloped valance + finial + lights.
+      c.poly('body', 'Body / canopy', [[cx - 440, 352], [cx, 118], [cx + 440, 352]], pal.body);
+      for (const t of [-0.66, -0.33, 0, 0.33, 0.66])
+        c.poly('accent', 'Accent / canopy stripe', [
+          [cx + t * 132 - 34, 352 - Math.abs(t) * 8], [cx + t * 44, 150 + Math.abs(t) * 60], [cx + t * 132 + 34, 352 - Math.abs(t) * 8],
+        ], pal.accent, 0.95);
+      for (let i = 0; i < 9; i++) {
+        const vx = cx - 396 + i * 99;
+        c.oval('accent', 'Accent / valance scallop', vx, 356, 52, 34, i % 2 ? pal.accent : pal.body);
+        c.oval('detail', 'Detail / valance light', vx, 372, 11, 11, '#f7c948');
+      }
+      c.limb('detail', 'Detail / finial', [[cx, 118], [cx, 62]], [15, 11], pal.detail);
+      c.oval('accent', 'Accent / finial ball', cx, 50, 21, 21, '#e8c84a');
+      c.poly('accent', 'Accent / canopy flag', [[cx, 62], [cx + 86, 82], [cx, 104]], pal.accent);
+      if (rotating) for (const a0 of [-2.9, -0.2]) {
+        const arc: Pt[] = [];
+        for (let k = 0; k <= 8; k++) { const a = a0 + (k / 8) * 0.7; arc.push([cx + Math.cos(a) * 472, 560 + Math.sin(a) * 300]); }
+        c.line('pattern', 'Pattern / rotation arc', arc, '#7fc4d8', 13);
+      }
+      break;
+    }
+    case 'igloo': {
+      // Round 14: snow-block dome, entrance tunnel, warm doorway.
+      // Snow ground + drifts.
+      c.shape('detail', 'Detail / snow ground', [[28, GROUND - 30], [330, GROUND - 66], [700, GROUND - 52], [972, GROUND - 78], [972, GROUND + 40], [28, GROUND + 40]], '#eef4f8');
+      for (const [dx, r] of [[130, 90], [850, 110], [700, 70]] as [number, number][])
+        c.oval('detail', 'Detail / snow drift', dx, GROUND - 34, r, r * 0.34, '#ffffff', 0.95);
+      // Dome.
+      const dome: Pt[] = [];
+      for (let i = 0; i <= 12; i++) { const a = Math.PI - (i / 12) * Math.PI; dome.push([cx + Math.cos(a) * 360, GROUND - 40 - Math.sin(a) * 470]); }
+      c.shape('body', 'Body / snow dome', [...dome, [cx + 360, GROUND - 40], [cx - 360, GROUND - 40]], pal.body);
+      c.shape('body', 'Body / dome shade', [
+        [cx - 360, GROUND - 40], [cx - 330, GROUND - 260], [cx - 200, GROUND - 440], [cx - 60, GROUND - 500],
+        [cx - 120, GROUND - 300], [cx - 160, GROUND - 40],
+      ], pal.accent, 0.9, 0.65);
+      // Block courses: horizontal arcs + staggered vertical joints.
+      for (let row = 1; row <= 4; row++) {
+        const ry = GROUND - 40 - row * 104, half = 360 * Math.sqrt(Math.max(0.08, 1 - Math.pow(row * 104 / 470, 2)));
+        const arc: Pt[] = [];
+        for (let k = 0; k <= 10; k++) { const t = k / 10; arc.push([cx - half + t * half * 2, ry - Math.sin(t * Math.PI) * 26]); }
+        c.line('detail', 'Detail / block course', arc, '#a8c8d8', 7);
+        for (let j = 0; j < 6; j++) {
+          const jx = cx - half + (j + (row % 2 ? 0.5 : 0.08)) * (half * 2 / 6);
+          c.line('detail', 'Detail / block joint', [[jx, ry - 10], [jx + 6, ry - 78]], '#a8c8d8', 6);
+        }
+      }
+      c.oval('accent', 'Accent / cap block', cx, GROUND - 502, 86, 34, pal.accent);
+      // Entrance tunnel in front + warm doorway glow.
+      c.shape('body', 'Body / entrance tunnel', [
+        [cx - 118, GROUND], [cx - 118, GROUND - 190], [cx, GROUND - 268], [cx + 118, GROUND - 190], [cx + 118, GROUND],
+      ], pal.accent, 0.9, 0.98);
+      for (const ty of [-70, -140])
+        c.line('detail', 'Detail / tunnel course', [[cx - 114, GROUND + ty], [cx, GROUND + ty - 34], [cx + 114, GROUND + ty]], '#7fa8bc', 7);
+      c.shape('detail', 'Detail / doorway', [
+        [cx - 62, GROUND], [cx - 62, GROUND - 140], [cx, GROUND - 196], [cx + 62, GROUND - 140], [cx + 62, GROUND],
+      ], '#f7c948');
+      c.shape('detail', 'Detail / doorway shade', [
+        [cx - 62, GROUND], [cx - 62, GROUND - 140], [cx - 18, GROUND - 178], [cx - 18, GROUND],
+      ], '#e8a83c', 0.9, 0.9);
+      c.oval('pattern', 'Pattern / doorway glow', cx, GROUND - 70, 110, 70, '#f7c948', 0.35);
+      // Smoke curl from a vent + falling snow + pine silhouettes.
+      c.oval('detail', 'Detail / vent', cx + 150, GROUND - 452, 30, 16, pal.detail);
+      for (const [dx, dy, r] of [[196, -510, 24], [238, -566, 32], [292, -612, 40]] as [number, number, number][])
+        c.oval('pattern', 'Pattern / smoke', cx + dx, GROUND + dy, r, r * 0.72, '#e8eef0', 0.8);
+      for (const [px, ph] of [[96, 170], [896, 200]] as [number, number][]) {
+        c.poly('detail', 'Detail / pine', [[px, GROUND - 60 - ph], [px - 56, GROUND - 40], [px + 56, GROUND - 40]], '#3a6e68');
+        c.poly('detail', 'Detail / pine snow', [[px, GROUND - 60 - ph], [px - 26, GROUND - 40 - ph * 0.5], [px + 26, GROUND - 40 - ph * 0.5]], '#ffffff', 0.9);
+      }
+      for (const [dx, dy] of [[150, -640], [340, -700], [620, -680], [800, -620], [460, -740]] as [number, number][])
+        c.oval('pattern', 'Pattern / snowfall', dx, GROUND + dy, 10, 10, '#ffffff', 0.95);
+      break;
+    }
     case 'parachute': {
       // Round 9: segmented dome, lines to a harness seat.
       // Round 10: swinging tilts the whole rig (canopy one way,
@@ -4455,6 +5051,12 @@ function drawObject(c: BrainCanvas, spec: ObjectSpec) {
     : spec.kind === 'watermill' ? { top: 196, mid: 494, half: 190, x: 660 }
     : spec.kind === 'violin' ? { top: 400, mid: 620, half: 200, x: cx }
     : spec.kind === 'dutchwindmill' ? { top: 150, mid: 470, half: 170, x: cx }
+    : spec.kind === 'harp' ? { top: 150, mid: 470, half: 150, x: cx - 252 }
+    : spec.kind === 'accordion' ? { top: 274, mid: 510, half: 300, x: cx }
+    : spec.kind === 'greenhouse' ? { top: 112, mid: 592, half: 250, x: cx }
+    : spec.kind === 'banjo' ? { top: 150, mid: 610, half: 190, x: cx - 90 }
+    : spec.kind === 'carousel' ? { top: 60, mid: 300, half: 150, x: cx }
+    : spec.kind === 'igloo' ? { top: 330, mid: 560, half: 240, x: cx }
     : { top: 300, mid: 560, half: 210, x: cx };
   drawThingAccessory(c, objAnchor.top, objAnchor.mid, objAnchor.half, objAnchor.x);
 }
@@ -5642,6 +6244,26 @@ function drawVehicle(c: BrainCanvas, spec: VehicleSpec) {
       ], '#ffffff', 0.9, 0.98);
       for (const [dx, dy, r] of [[918, -452, 22], [962, -398, 17], [884, -486, 15], [946, -512, 12]] as [number, number, number][])
         c.oval('pattern', 'Pattern / snow spray', dx, groundY + dy, r, r * 0.8, '#ffffff', 0.95);
+      if (plan.pose === 'spraying') {
+        // Round 13 spraying: a tall rooster-tail fan thrown off
+        // the blade, spray arcs and a churned wake behind.
+        // Round 14: contrast — a blue-shadow fan behind the
+        // white fan so the spray reads on a pale sky, darker
+        // blue arcs and rimmed spray balls.
+        c.shape('pattern', 'Pattern / spray fan shade', [
+          [876, groundY - 340], [946, groundY - 668], [994, groundY - 430], [962, groundY - 160], [888, groundY - 104],
+        ], '#7fb8d8', 0.9, 0.95);
+        c.shape('pattern', 'Pattern / spray fan', [
+          [892, groundY - 360], [966, groundY - 640], [992, groundY - 420], [958, groundY - 180], [900, groundY - 120],
+        ], '#ffffff', 0.9, 0.96);
+        c.line('pattern', 'Pattern / spray fan edge', [[892, groundY - 360], [958, groundY - 620], [984, groundY - 430]], '#5a9ec4', 12);
+        for (const [dx, dy, r] of [[936, -680, 24], [892, -600, 19], [968, -560, 17], [858, -520, 15], [920, -740, 16]] as [number, number, number][])
+          c.oval('pattern', 'Pattern / snow spray', dx, groundY + dy, r, r * 0.82, '#ffffff', 0.97);
+        for (const [x0, y0, x1, y1] of [[880, -420, 950, -640], [856, -360, 906, -560], [900, -300, 962, -470]] as [number, number, number, number][])
+          c.line('pattern', 'Pattern / spray arc', [[x0, groundY + y0], [(x0 + x1) / 2 + 26, groundY + (y0 + y1) / 2], [x1, groundY + y1]], '#5a9ec4', 12);
+        for (const [dx, r] of [[120, 60], [300, 74], [480, 62]] as [number, number][])
+          c.oval('pattern', 'Pattern / churned wake', dx, groundY - 16, r, 17, '#ffffff', 0.9);
+      }
       // Falling snow.
       for (const [dx, dy] of [[150, -680], [330, -720], [560, -700], [780, -660], [920, -620], [440, -640]] as [number, number][])
         c.oval('pattern', 'Pattern / snowfall', dx, groundY + dy, 10, 10, '#ffffff', 0.9);
@@ -5674,12 +6296,23 @@ function drawVehicle(c: BrainCanvas, spec: VehicleSpec) {
       c.line('detail', 'Detail / cable', [[28, 470], [tx - 52, 289]], pal.detail, 10);
       c.line('detail', 'Detail / cable', [[28, 522], [tx + 52, 289]], pal.shade, 8);
       // Hanger arm + wheeled bogie gripping the cables.
-      const cabX = 430, cabTop = 470;
-      c.limb('detail', 'Detail / hanger arm', [[cabX, cabTop - 6], [cabX - 34, 372], [cabX - 8, 330]], [34, 30, 26], pal.detail);
-      c.shape('detail', 'Detail / bogie', [[cabX - 118, 356], [cabX + 102, 300], [cabX + 116, 344], [cabX - 104, 400]], pal.detail);
+      // Round 13 swinging: cabin + hanger sway out from the
+      // bogie, swing arc under the cabin.
+      const swinging = plan.pose === 'swinging';
+      const sway = swinging ? 86 : 0;
+      const cabX = 430 + sway, cabTop = 470 + (swinging ? 26 : 0);
+      c.limb('detail', 'Detail / hanger arm', [[cabX, cabTop - 6], [430 - 34 + sway * 0.4, 372], [422, 330]], [34, 30, 26], pal.detail);
+      c.shape('detail', 'Detail / bogie', [[430 - 118, 356], [430 + 102, 300], [430 + 116, 344], [430 - 104, 400]], pal.detail);
       for (const [wx, wy] of [[-78, 360], [-8, 342], [64, 324]] as [number, number][]) {
-        c.oval('detail', 'Detail / bogie wheel', cabX + wx, wy, 27, 27, pal.accent);
-        c.oval('detail', 'Detail / bogie hub', cabX + wx, wy, 11, 11, pal.detail);
+        c.oval('detail', 'Detail / bogie wheel', 430 + wx, wy, 27, 27, pal.accent);
+        c.oval('detail', 'Detail / bogie hub', 430 + wx, wy, 11, 11, pal.detail);
+      }
+      if (swinging) {
+        c.line('pattern', 'Pattern / swing arc', [[cabX - 260, cabTop + 392], [cabX - 40, cabTop + 448], [cabX + 190, cabTop + 380]], '#bfe0ea', 12);
+        c.shape('body', 'Body / cabin ghost', [
+          [cabX - 372, cabTop + 34], [cabX - 344, cabTop - 26], [cabX - 8, cabTop - 26], [cabX + 20, cabTop + 34],
+          [cabX + 6, cabTop + 266], [cabX - 356, cabTop + 266],
+        ], pal.shade, 0.9, 0.16);
       }
       // Cabin: rounded body, wraparound window band, skirt, vent.
       c.shape('body', 'Body / cabin', [
@@ -5695,6 +6328,155 @@ function drawVehicle(c: BrainCanvas, spec: VehicleSpec) {
       c.poly('accent', 'Accent / cabin stripe', [[cabX - 180, cabTop + 224], [cabX + 180, cabTop + 224], [cabX + 172, cabTop + 272], [cabX - 172, cabTop + 272]], pal.accent);
       c.shape('detail', 'Detail / roof vent', [[cabX - 64, cabTop - 34], [cabX + 64, cabTop - 34], [cabX + 48, cabTop + 2], [cabX - 48, cabTop + 2]], pal.detail);
       c.oval('accent', 'Accent / cabin light', cabX, cabTop + 306, 20, 20, '#f6e7c8');
+      break;
+    }
+    case 'dumptruck': {
+      // Round 13: open dump bed heaped with gravel; raised pose
+      // tips the bed on its hydraulic ram and pours the load out.
+      const tipping = plan.pose === 'raised';
+      // Round 14: bed raised EMPTY — no load, no pour, clean
+      // ribbed interior visible, tailgate hanging open.
+      const emptyBed = tipping && /\bempty\b/i.test(plan.prompt);
+      // Gravel pile behind (tipping) drawn first.
+      if (tipping && !emptyBed) {
+        c.shape('detail', 'Detail / gravel pile', [
+          [8, groundY], [90, groundY - 150], [210, groundY - 96], [268, groundY],
+        ], '#9a8a72');
+        for (const [dx, dy, rr] of [[80, -70, 20], [140, -46, 16], [196, -60, 14]] as [number, number, number][])
+          c.oval('detail', 'Detail / gravel rock', dx, groundY + dy, rr, rr * 0.78, '#7d6e58');
+        // Pouring stream from the raised bed mouth to the pile.
+        c.shape('detail', 'Detail / pouring gravel', [
+          [196, groundY - 560], [262, groundY - 540], [196, groundY - 150], [120, groundY - 150],
+        ], '#b3a284', 0.9, 0.95);
+        for (const [dx, dy, rr] of [[196, -470, 15], [168, -380, 13], [206, -300, 12], [150, -230, 11]] as [number, number, number][])
+          c.oval('detail', 'Detail / falling gravel', dx, groundY + dy, rr, rr * 0.82, '#8a7a5e');
+      }
+      // Chassis + hydraulic ram.
+      c.poly('detail', 'Detail / chassis', [[120, groundY - 168], [880, groundY - 168], [880, groundY - 128], [120, groundY - 128]], pal.detail);
+      if (tipping)
+        c.limb('detail', 'Detail / hydraulic ram', [[430, groundY - 150], [392, groundY - 420]], [40, 30], '#a4b5bd');
+      // Dump bed: flat loaded, or tipped up at the rear hinge.
+      if (!tipping) {
+        c.shape('body', 'Body / dump bed', [[104, groundY - 520], [560, groundY - 520], [560, groundY - 168], [104, groundY - 168]], pal.body);
+        c.shape('detail', 'Detail / gravel load', [[128, groundY - 520], [240, groundY - 606], [420, groundY - 612], [536, groundY - 520]], '#9a8a72');
+        for (const [dx, dy, rr] of [[240, -560, 22], [340, -578, 18], [440, -556, 16]] as [number, number, number][])
+          c.oval('detail', 'Detail / gravel rock', dx, groundY + dy, rr, rr * 0.78, '#7d6e58');
+        for (let i = 0; i < 4; i++)
+          c.line('detail', 'Detail / bed rib', [[172 + i * 104, groundY - 508], [172 + i * 104, groundY - 180]], pal.shade, 14);
+        c.poly('accent', 'Accent / bed stripe', [[104, groundY - 300], [560, groundY - 300], [560, groundY - 248], [104, groundY - 248]], pal.accent);
+        c.poly('detail', 'Detail / tailgate', [[104, groundY - 520], [140, groundY - 520], [140, groundY - 168], [104, groundY - 168]], pal.shade);
+      } else {
+        // Bed rotated up: rear mouth high at the left, hinge low.
+        c.shape('body', 'Body / dump bed', [
+          [168, groundY - 660], [588, groundY - 392], [540, groundY - 196], [150, groundY - 440],
+        ], pal.body);
+        if (emptyBed) {
+          // Clean empty interior: pale floor panel + ribs inside.
+          c.shape('detail', 'Detail / empty bed floor', [
+            [196, groundY - 640], [420, groundY - 520], [560, groundY - 408], [300, groundY - 520], [210, groundY - 580],
+          ], '#eef4f8', 0.9, 0.98);
+          for (let i = 0; i < 4; i++) {
+            const t = i / 3;
+            c.line('detail', 'Detail / empty bed rib', [
+              [230 + t * 300, groundY - 600 + t * 180], [280 + t * 260, groundY - 520 + t * 120],
+            ], '#a4b5bd', 11);
+          }
+          c.line('pattern', 'Pattern / empty sparkle', [[300, groundY - 620], [316, groundY - 584]], '#f7c948', 10);
+          c.line('pattern', 'Pattern / empty sparkle', [[420, groundY - 540], [436, groundY - 504]], '#f7c948', 10);
+        } else
+        c.shape('detail', 'Detail / gravel load', [
+          [196, groundY - 640], [420, groundY - 520], [560, groundY - 408], [300, groundY - 520], [210, groundY - 580],
+        ], '#9a8a72', 0.9, 0.95);
+        for (let i = 0; i < 4; i++) {
+          const t = i / 3;
+          c.line('detail', 'Detail / bed rib', [
+            [210 + t * 330, groundY - 616 + t * 210], [196 + t * 316, groundY - 428 + t * 196],
+          ], pal.shade, 14);
+        }
+        c.poly('detail', 'Detail / tailgate open', [[150, groundY - 440], [196, groundY - 560], [238, groundY - 540], [196, groundY - 424]], pal.shade);
+        c.oval('detail', 'Detail / hinge', 522, groundY - 212, 26, 26, pal.detail);
+      }
+      // Cab.
+      c.shape('body', 'Body / cab', [
+        [584, groundY - 168], [584, groundY - 500], [716, groundY - 500], [824, groundY - 376],
+        [856, groundY - 262], [856, groundY - 168],
+      ], pal.accent);
+      c.poly('windows', 'Windows / cab glass', [[608, groundY - 466], [706, groundY - 466], [794, groundY - 368], [608, groundY - 368]], '#bfe0ea');
+      c.line('windows', 'Windows / glass shine', [[640, groundY - 446], [700, groundY - 384]], '#ffffff', 11);
+      c.line('detail', 'Detail / cab door', [[700, groundY - 356], [700, groundY - 180]], pal.shade, 9);
+      c.oval('detail', 'Detail / headlight', 836, groundY - 240, 22, 22, '#f6e7c8');
+      c.shape('detail', 'Detail / bumper', [[812, groundY - 196], [884, groundY - 196], [884, groundY - 152], [812, groundY - 152]], pal.detail);
+      c.oval('accent', 'Accent / beacon', 640, groundY - 528, 24, 22, '#e8763a');
+      c.limb('detail', 'Detail / exhaust stack', [[566, groundY - 500], [566, groundY - 620]], [26, 22], pal.detail);
+      for (const wx of [252, 452, 716]) {
+        c.oval('body', 'Body / wheel arch', wx, groundY - 104, 102, 94, pal.detail, 0.9);
+        wheel(wx, 82);
+      }
+      break;
+    }
+
+    case 'towtruck': {
+      // Round 14: cab, flat bed, A-frame boom + hook lifting the
+      // front of a small broken-down car tilted behind.
+      const lifting = plan.pose === 'raised';
+      const carTilt = lifting ? 118 : 54;
+      // Broken-down car behind (drawn first), nose lifted by hook.
+      c.shape('detail', 'Detail / towed car', [
+        [16, groundY - 92], [34, groundY - 224 - carTilt * 0.3], [142, groundY - 276 - carTilt * 0.55],
+        [272, groundY - 268 - carTilt], [364, groundY - 176 - carTilt], [372, groundY - 104 - carTilt * 0.72],
+        [300, groundY - 88 - carTilt * 0.6], [110, groundY - 88],
+      ], '#7d9bb5');
+      c.shape('windows', 'Windows / towed car glass', [
+        [142, groundY - 258 - carTilt * 0.55], [256, groundY - 252 - carTilt], [324, groundY - 188 - carTilt], [142, groundY - 196 - carTilt * 0.5],
+      ], '#bfe0ea');
+      c.oval('detail', 'Detail / towed car headlight', 352, groundY - 128 - carTilt * 0.8, 17, 17, '#f6e7c8');
+      c.line('detail', 'Detail / towed car door', [[210, groundY - 210 - carTilt * 0.7], [216, groundY - 96 - carTilt * 0.35]], pal.shade, 9);
+      wheel(112, 54);
+      c.oval('wheels', 'Wheels / lifted tire', 316, groundY - 84 - carTilt * 0.72, 52, 52, pal.ink);
+      c.oval('wheels', 'Wheels / lifted hub', 316, groundY - 84 - carTilt * 0.72, 27, 27, '#e8e2d4');
+      // Steam puffs from the broken bonnet.
+      for (const [dx, dy, r] of [[330, -300, 22], [366, -356, 28], [404, -404, 34]] as [number, number, number][])
+        c.oval('pattern', 'Pattern / steam', dx, groundY + dy - carTilt * 0.5, r, r * 0.74, '#e8eef0', 0.85);
+      // Chassis + flat bed.
+      c.poly('detail', 'Detail / chassis', [[380, groundY - 168], [892, groundY - 168], [892, groundY - 126], [380, groundY - 126]], pal.detail);
+      c.shape('body', 'Body / flat bed', [[392, groundY - 252], [640, groundY - 252], [640, groundY - 168], [392, groundY - 168]], pal.shade);
+      for (let i = 0; i < 4; i++)
+        c.line('detail', 'Detail / bed rail', [[424 + i * 62, groundY - 252], [424 + i * 62, groundY - 196]], pal.detail, 11);
+      c.poly('accent', 'Accent / bed stripe', [[392, groundY - 206], [640, groundY - 206], [640, groundY - 168], [392, groundY - 168]], pal.accent);
+      // A-frame boom over the bed rear + winch drum.
+      const boomTop: Pt = [452, groundY - (lifting ? 560 : 500)];
+      c.limb('body', 'Body / tow boom', [[596, groundY - 252], boomTop], [46, 34], pal.body);
+      c.limb('body', 'Body / tow boom brace', [[440, groundY - 252], boomTop], [34, 28], pal.shade);
+      c.oval('detail', 'Detail / winch drum', 540, groundY - 300, 44, 44, pal.detail);
+      c.oval('accent', 'Accent / winch hub', 540, groundY - 300, 19, 19, pal.accent);
+      // Cable from boom tip down to the hook under the car nose.
+      const hookX = 348, hookY = groundY - 150 - carTilt;
+      c.line('detail', 'Detail / tow cable', [boomTop, [hookX, hookY]], pal.detail, 10);
+      c.shape('detail', 'Detail / hook block', [[hookX - 24, hookY - 8], [hookX + 24, hookY - 8], [hookX + 24, hookY + 40], [hookX - 24, hookY + 40]], pal.detail);
+      c.line('detail', 'Detail / hook', [[hookX, hookY + 40], [hookX, hookY + 78], [hookX - 30, hookY + 90]], pal.detail, 13);
+      c.line('detail', 'Detail / tow chain', [[hookX - 8, hookY + 60], [316, groundY - 110 - carTilt * 0.72]], pal.shade, 9);
+      // Cab.
+      c.shape('body', 'Body / cab', [
+        [652, groundY - 168], [652, groundY - 500], [784, groundY - 500], [876, groundY - 376],
+        [900, groundY - 262], [900, groundY - 168],
+      ], pal.body);
+      c.poly('windows', 'Windows / cab glass', [[676, groundY - 466], [774, groundY - 466], [850, groundY - 368], [676, groundY - 368]], '#bfe0ea');
+      c.line('windows', 'Windows / glass shine', [[706, groundY - 446], [762, groundY - 384]], '#ffffff', 11);
+      c.line('detail', 'Detail / cab door', [[758, groundY - 356], [758, groundY - 180]], pal.shade, 9);
+      c.poly('accent', 'Accent / cab stripe', [[652, groundY - 262], [900, groundY - 262], [900, groundY - 216], [652, groundY - 216]], pal.accent);
+      c.oval('detail', 'Detail / headlight', 880, groundY - 300, 21, 21, '#f6e7c8');
+      c.shape('detail', 'Detail / bumper', [[856, groundY - 196], [920, groundY - 196], [920, groundY - 152], [856, groundY - 152]], pal.detail);
+      c.oval('accent', 'Accent / beacon', 712, groundY - 528, 25, 23, '#e8a83c');
+      c.oval('accent', 'Accent / beacon glow', 712, groundY - 528, 52, 30, '#e8a83c', 0.3);
+      c.limb('detail', 'Detail / exhaust stack', [[640, groundY - 500], [640, groundY - 612]], [25, 21], pal.detail);
+      // Toolbox + spare wheel on the bed.
+      c.shape('detail', 'Detail / toolbox', [[560, groundY - 340], [636, groundY - 340], [636, groundY - 252], [560, groundY - 252]], pal.detail);
+      c.oval('wheels', 'Wheels / spare tire', 604, groundY - 396, 42, 42, pal.ink);
+      c.oval('wheels', 'Wheels / spare hub', 604, groundY - 396, 22, 22, '#e8e2d4');
+      for (const wx of [500, 788]) {
+        c.oval('body', 'Body / wheel arch', wx, groundY - 104, 102, 94, pal.detail, 0.9);
+        wheel(wx, 82);
+      }
       break;
     }
     case 'garbagetruck': {
@@ -5976,6 +6758,8 @@ function drawVehicle(c: BrainCanvas, spec: VehicleSpec) {
       : spec.kind === 'airship' ? { top: groundY - 736, x: 560, mid: groundY - 520, half: 260 }
       : spec.kind === 'snowplow' ? { top: groundY - 552, x: 530, mid: groundY - 430, half: 170 }
       : spec.kind === 'cablecar' ? { top: 436, x: 430, mid: 600, half: 180 }
+      : spec.kind === 'dumptruck' ? { top: groundY - 612, x: 332, mid: groundY - 380, half: 200 }
+      : spec.kind === 'towtruck' ? { top: groundY - 560, x: 776, mid: groundY - 380, half: 170 }
       : { top: groundY - 470, x: 500, mid: groundY - 300, half: 300 };
     drawThingAccessory(c, anchor.top, anchor.mid, anchor.half, anchor.x);
   }
@@ -6132,7 +6916,7 @@ export const VECTOR_FORGE_BRAIN_PLAN_SCHEMA = {
   required: ['subject', 'pose', 'mood', 'palette', 'parts'],
   properties: {
     subject: { type: 'string', minLength: 1, maxLength: 40 },
-    pose: { type: 'string', enum: ['standing', 'sitting', 'running', 'sleeping', 'jumping', 'flying', 'swimming', 'alert', 'chest-beating', 'digging', 'climbing', 'yawning', 'raised', 'rotating', 'tongue-out', 'kneeling', 'stitching', 'ejecting'] },
+    pose: { type: 'string', enum: ['standing', 'sitting', 'running', 'sleeping', 'jumping', 'flying', 'swimming', 'alert', 'chest-beating', 'digging', 'climbing', 'yawning', 'raised', 'rotating', 'tongue-out', 'kneeling', 'stitching', 'ejecting', 'pronking', 'glissando', 'stretched', 'open', 'growing'] },
     mood: { type: 'string', enum: ['happy', 'calm', 'sad', 'sleepy'] },
     accessory: { type: ['string', 'null'], enum: ['collar', 'scarf', 'bow', 'bandana', 'glasses', 'sunglasses', 'necklace', null] },
     palette: {
@@ -6162,7 +6946,7 @@ export function repairVectorForgeModelPlan(raw: unknown, prompt: string): Vector
   const modelSubject = typeof m.subject === 'string'
     ? vectorForgeBrainSubject(m.subject)?.subject : undefined;
   if (modelSubject !== fallback.subject) return fallback;
-  const poses: BrainPose[] = ['standing', 'sitting', 'running', 'sleeping', 'jumping', 'flying', 'swimming', 'alert', 'chest-beating', 'digging', 'climbing', 'yawning', 'raised', 'rotating', 'tongue-out', 'kneeling', 'stitching', 'ejecting'];
+  const poses: BrainPose[] = ['standing', 'sitting', 'running', 'sleeping', 'jumping', 'flying', 'swimming', 'alert', 'chest-beating', 'digging', 'climbing', 'yawning', 'raised', 'rotating', 'tongue-out', 'kneeling', 'stitching', 'ejecting', 'pronking', 'glissando', 'stretched', 'open', 'growing'];
   const moods: BrainMood[] = ['happy', 'calm', 'sad', 'sleepy'];
   const pose = poses.includes(m.pose as BrainPose) ? m.pose as BrainPose : fallback.pose;
   const mood = moods.includes(m.mood as BrainMood) ? m.mood as BrainMood : fallback.mood;

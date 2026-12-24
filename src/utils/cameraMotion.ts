@@ -1,5 +1,11 @@
 export interface CameraPose { x: number; y: number; zoom: number }
-export interface CameraMotion { enabled: boolean; from: CameraPose; to: CameraPose; easing: 'linear'|'smooth'|'ease-in'|'ease-out'; start: number; end: number }
+export interface CameraMotion { enabled: boolean; from: CameraPose; to: CameraPose; easing: 'linear'|'smooth'|'ease-in'|'ease-out'; start: number; end: number;
+ // Set only when the user herself sets the camera in the panel.
+ // Background never moves (owner 2026-12-24 19:21 IST): automatic
+ // direction must never cast a whole-frame camera, and an unmarked
+ // enabled camera left by an older auto build is removed on the
+ // next automatic pass; a marked one is her choice and stays.
+ manual?: boolean }
 const clamp=(v:number,min:number,max:number,fallback:number)=>Number.isFinite(v)?Math.min(max,Math.max(min,v)):fallback;
 export const defaultCamera=():CameraMotion=>({enabled:false,from:{x:50,y:50,zoom:1},to:{x:50,y:50,zoom:1.5},easing:'smooth',start:0,end:100});
 export function cameraAtTime(camera:CameraMotion|undefined,time:number,duration:number):CameraPose {

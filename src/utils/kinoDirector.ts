@@ -4,6 +4,7 @@ import { normalizeTransitionType, type CanonicalTransitionType } from './transit
 import { autoScoreSceneFoley, FOLEY_PRESETS, sceneFoleyReservations, type FoleyReservation } from './kinetiFoley';
 import { sceneDurationSec } from './subtitles';
 import { createDefaultBackgroundMusicConfig } from './voxScoreEngine';
+import { markManualFields, markManualSceneFields } from './manualEdit';
 export type DirectorMode = 'documentary' | 'balanced' | 'energetic';
 export interface DirectorOptions { mode: DirectorMode; bridges: boolean; foley: boolean; music: boolean; replaceUnmarked: boolean; sceneIds: string[] }
 export function directProject(project: VideoProject, options: DirectorOptions) {
@@ -34,7 +35,11 @@ export function directProject(project: VideoProject, options: DirectorOptions) {
     const duration=options.mode==='energetic'?Math.min(choice.duration,.3):choice.duration;
     const transition=options.mode==='documentary'&&['zoom','slide','slide-up'].includes(choice.transition)?'dissolve':choice.transition;
     bridge=`${transition} · ${duration.toFixed(2)}s — ${choice.reason}${transition!==choice.transition?' Restrained documentary treatment.':''}`;
-    if(s.transition!==transition||s.transitionDuration!==duration||s.transitionSource!=='smart')next={...next,transition,transitionDuration:duration,transitionSource:'smart',transitionReason:bridge};
+    // She applied this direction explicitly: mark the bridge fields
+    // manual so Build Scenes regeneration keeps her applied bridge
+    // (transitionSource stays 'smart' — re-running the director can
+    // still replace it, regeneration cannot silently undo it).
+    next=markManualSceneFields(next,{transition,transitionDuration:duration,transitionSource:'smart',transitionReason:bridge});
    }
   }
   previous=normalizeTransitionType(next.transition);
@@ -53,7 +58,7 @@ export function directProject(project: VideoProject, options: DirectorOptions) {
     if(e.soundFx||e.locked||e.hidden||!fx||count>=limit)return e;
     count++;
     foley.push(`${e.label||e.type}: ${FOLEY_PRESETS.find(p=>p.id===fx.preset)?.label??fx.preset}`);
-    return {...e,soundFx:{...fx,volume:Math.min(fx.volume,options.mode==='documentary'?.24:options.mode==='balanced'?.35:.45)}};
+    return markManualFields(e,{soundFx:{...fx,volume:Math.min(fx.volume,options.mode==='documentary'?.24:options.mode==='balanced'?.35:.45)}});
    });
    if(count){
     next={...next,elements};

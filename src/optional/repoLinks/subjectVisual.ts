@@ -23,7 +23,7 @@ export type SubjectKind =
   | 'pottery' | 'mangrove' | 'singer' | 'clockwork' | 'truck' | 'cyclone' | 'saltpan' | 'orchard' | 'vault'
   | 'map' | 'eclipse' | 'mushroom' | 'kite'
   | 'forge' | 'puppet' | 'seedlibrary' | 'crevasse'
-  | 'icesculpture' | 'perfume' | 'station' | 'violin' | 'cable'
+  | 'icesculpture' | 'perfume' | 'station' | 'violin' | 'cable' | 'well' | 'oven'
   | 'falcon' | 'stonewall' | 'noodlestall' | 'avalanche' | 'typewriter'
   | 'neon' | 'bellfoundry' | 'thatch' | 'shipwreck' | 'liftcage'
   | 'balloon' | 'cobbler' | 'calligraphy' | 'windowcleaner' | 'piano'
@@ -713,7 +713,7 @@ const SUBJECTS: [SubjectKind, string, RegExp][] = [
   // an undersea cable drew open sea. Specific subject first.
   ['icesculpture', 'Ice sculpture', /\b(?:ice sculptor|sculptor carved|block of ice|ice swan|swan glittered|crack ran through the wing|neck was thinner than|could melt a week)\b/i],
   ['perfume', 'Perfume bottles', /\b(?:perfumer|perfume|jasmine|tiny bottles|every other scent|smell of rain|formula failed|batch turned bitter|what she was wearing)\b/i],
-  ['station', 'Night station', /\b(?:stationmaster|empty platform|platform cheered|timetable|last train|walked the tracks|rails to sing|no train came)\b/i],
+  ['station', 'Station', /\b(?:stationmaster|stations?|empty platform|platform cheered|timetable|last train|walked the tracks|rails to sing|no train came)\b/i],
   ['violin', 'Violin maker', /\b(?:violin maker|luthier|spruce|carved the scroll|bow first touched|silence the instrument|wood must dry)\b/i],
   ['cable', 'Undersea cable', /\b(?:undersea cable|cable no thicker|anchor can snap|broken cable|signal returned|messages flowed|deck pitched)\b/i],
   // Blind probe (beekeeper/blacksmith/glacier-guide/puppeteer/
@@ -755,7 +755,7 @@ const SUBJECTS: [SubjectKind, string, RegExp][] = [
   ['bee', 'Bee', /\b(?:bees?|beekeeper|honey|honeycomb|hives?|pollinat\w*|colony would|queen walked|queen was missing)\b/i],
   ['lighthouse', 'Lighthouse', /\b(?:lighthouse|harbou?r wall|keeper climbed)\b/i],
   ['whale', 'Blue whale', /\b(?:whales?|blue whale)\b/i],
-  ['train', 'Train', /\b(?:trains?|railway|locomotive|station|wagons?|tracks)\b|রেলগাড়ি|ट्रेन/i],
+  ['train', 'Train', /\b(?:trains?|railway|locomotive|wagons?|tracks)\b|রেলগাড়ি|ट्रेन/i],
   ['bus', 'Bus', /\b(?:bus|buses|coach)\b|বাস|बस/i],
   ['boat', 'Boat', /\b(?:boats?|ferry|ferries|sailboat|rowboat)\b|নৌকা|नाव/i],
   ['bicycle', 'Bicycle', /\b(?:bicycle|bike|cycling|cyclist)\b|সাইকেল|साइकिल/i],
@@ -776,7 +776,7 @@ const SUBJECTS: [SubjectKind, string, RegExp][] = [
   ['depth', 'Depth', /\b\d[\d,]*\s*(?:meters|metres)\b|\b\d[\d,]*\s*(?:kilometers|kilometres|km)\b(?!\s*(?:an hour|per hour|\/h))(?=[^.]*\b(?:deep|down|underwater|below|depth)\b)|\bhow deep\b|\blet'?s sink\b|\b(?:it|ship|boat|stone|everest|peak|wreck) (?:kept |keeps |would keep )?sinking\b|[০-৯0-9][০-৯0-9,]*\s*(?:মিটার|কিলোমিটার)|গভীর/i],
   ['music', 'Music', /\b(?:music|songs?|singing|melody|singing voice|piano|concert|guitar|violins?|violinist|drums?)\b|গান|সুর|রেডিও|गाना|रेडियो/i],
   ['cafe', 'Café', /\b(?:cafe|café|coffee|tea stall|bakery)\b/i],
-  ['home', 'Home object', /\b(?:house|home|key|keys|door|window|table|chair|lamp|bed|room|kitchen table|lock|blanket)\b|চাবি|দরজা|জানালা|টেবিল|চেয়ার|বিছানা|ঘর|चाबी|दरवाज़ा|खिड़की/i],
+  ['home', 'Home object', /\b(?:houses?|homes?|key|keys|door|window|table|chair|lamp|bed|room|kitchen table|lock|blanket)\b|চাবি|দরজা|জানালা|টেবিল|চেয়ার|বিছানা|ঘর|चाबी|दरवाज़ा|खिड़की/i],
   ['sport', 'Sport', /\b(?:cricket|football|soccer|match|goal|goalkeeper|penalty|stadium|player|bat|ball|wicket)\b|ক্রিকেট|ফুটবল|খেলোয়াড়|মাঠ|বল|गेंद|मैच/i],
   ['animal', 'Animal', /\b(?:cats?|dogs?|birds?|bees?|goats?|cows?|hens?|butterfl\w*|elephant|tiger|lion|horse|monkey)\b|বিড়াল|কুকুর|হাতি|বাঘ|ঘোড়া|बिल्ली|कुत्ता/i],
   ['winter', 'Glacier & ice', /\b(?:winter|snow|fog|frost|cold morning|glacier|ice|iceberg|frozen)\b|শীত|কুয়াশা|বরফ|ঠান্ডা|सर्दी|कोहरा/i],
@@ -785,12 +785,14 @@ const SUBJECTS: [SubjectKind, string, RegExp][] = [
   ['factory', 'Factory', /\b(?:factory|factories|industrial|industry|manufactur\w*|chimney smoke|chimneys?)\b|কারখানা|ধোঁয়া|कारखाना|धुआँ/i],
   ['solar', 'Energy', /\b(?:solar|energy|electricity|power|fuel|battery|wind turbine)\b|বিদ্যুৎ|শক্তি|ऊर्जा|बिजली/i],
   ['climate', 'Climate', /\b(?:climate|carbon|emission\w*|pollution|warming|greenhouse|environment|(?:clean|green|sustainable)\s+future)\b|জলবায়ু|দূষণ|जलवायु|प्रदूषण/i],
-  ['money', 'Money', /\b(?:money|profit|cost|prices?|wealth|income|salary|wages?|savings?|inflation|bank|rupee|dollar|crore|lakh|trillion|billion)\b|টাকা|লাভ|কোটি|पैसा|लाभ|करोड़/i],
-  ['market', 'Market celebration', /\b(?:market|celebrat\w*|bazaar|crowd cheered)\b/i],
+  ['money', 'Money', /\b(?:money|coins?|profit|cost|prices?|wealth|income|salary|wages?|savings?|inflation|bank|rupee|dollar|crore|lakh|trillion|billion)\b|টাকা|লাভ|কোটি|पैसा|लाभ|करोड़/i],
+  ['market', 'Market', /\b(?:market|celebrat\w*|bazaar|crowd cheered)\b/i],
+  ['oven', 'Oven', /\b(?:ovens?|kiln oven|baking oven)\b/i],
   ['food', 'Food', /\b(?:food|eat|eating|rice|meal|hungry|hunger|kitchen|cook|chef|soup|salt|spices?|curry|recipe|tasted?|bread|loaf|loaves|baker|dough|yeast|crust|sourdough|baking|mangoes|oranges)\b|খাবার|ভাত|রান্না|চাল|মাংস|বিরিয়ানি|মসলা|ঘি|खाना|भूख|रसोई/i],
   ['city', 'City', /\b(?:city|cities|building|buildings|street|urban|traffic|apartment|corporations?|companies|company|businesses|offices?)\b|শহর|शहर/i],
   ['rain', 'Rain & river', /\b(?:rain|river|flood|drought|cloud|monsoon|waterfall)\b|বৃষ্টি|নদী|পানি|জল|बारिश|नदी|पानी/i],
-  ['village', 'Village', /\b(?:village|hut|courtyard|neighbours?|neighbors?|well|brass pots?)\b|গ্রাম|উঠান|गाँव/i],
+  ['well', 'Village well', /\b(?:wells?|hand ?pump|tubewell)\b/i],
+  ['village', 'Village', /\b(?:village|hut|courtyard|brass pots?)\b|গ্রাম|উঠান|गाँव/i],
   ['school', 'Learning', /\b(?:school|students?|school ?teachers?|classroom|books?|education|exams?|study|library|readers?|fractions?)\b|স্কুল|বই|পড়া|পরীক্ষা|स्कूल|किताब|पढ़ाई|परीक्षा/i],
   ['health', 'Health', /\b(?:health|doctor|hospital|disease|medicine|patient|vaccines?|virus|antibiotics?|bacteria|germs?|infection|immune|body|brain|heart attack)\b|স্বাস্থ্য|ডাক্তার|হাসপাতাল|स्वास्थ्य|डॉक्टर/i],
   ['technology', 'Technology', /\b(?:technology|computer|phone|internet|software|app|apps|data|digital|network|robot|artificial intelligence|workspace|telemetry|dashboard)\b|প্রযুক্তি|ফোন|কম্পিউটার|तकनीक|फोन/i],
@@ -802,7 +804,7 @@ const SUBJECTS: [SubjectKind, string, RegExp][] = [
   ['chart', 'Growth', /\b(?:growth|grow|growing|increase|rise|rising|chart|graph|percent|engagement|retention|analytics|performance|weekly|interest rates?|stock market|share prices?|shares fell|market crashed|market fell|market rewards|market punishes)\b|বৃদ্ধি|शতাংশ|बढ़|प्रतिशत/i],
   ['warning', 'Warning', /\b(?:danger|warning|risk|problem|crisis|destroy\w*|damage|death|dead|gone|disappear\w*|threat)\b|বিপদ|সমস্যা|মৃত্যু|खतरा|समस्या|मौत/i],
   ['heart', 'Heart', /\b(?:love|heart|feel\w*|emotion|happy|sad|lonely|miss|attention)\b|ভালোবাসা|মন|ভালো|प्यार|दिल|मन/i],
-  ['people', 'People', /\b(?:people|person|man|men|woman|women|girl|boy|child|children|family|mother|father|grandmother|grandfather|daughter|son|friend|human|humans|worker|workers|team|teams|user|users)\b|মানুষ|মেয়ে|ছেলে|শিশু|পরিবার|মা|বন্ধু|लोग|लड़की|बच्चे|परिवार|माँ|दोस्त/i],
+  ['people', 'People', /\b(?:people|person|man|men|woman|women|girl|boy|child|children|family|neighbours?|neighbors?|mother|father|grandmother|grandfather|daughter|son|friend|human|humans|worker|workers|team|teams|user|users)\b|মানুষ|মেয়ে|ছেলে|শিশু|পরিবার|মা|বন্ধু|लोग|लड़की|बच्चे|परिवार|माँ|दोस्त/i],
 ];
 
 /**
@@ -909,6 +911,30 @@ export function subjectsForCaption(caption: string): { kind: SubjectKind; label:
     if (kind === 'home' && /^(?:window|door)$/i.test(m[0]) && /^\s+(?:of|to)\s+(?:opportunity|hope|a new|the future)\b/i.test(afterCue)) return null;
     if (kind === 'heart' && /^heart$/i.test(m[0]) && /^\s+of\s+the\s+(?:problem|matter|issue|city|debate)\b/i.test(afterCue)) return null;
     if (kind === 'market' && /^market$/i.test(m[0]) && /\b(?:job|housing|labour|labor)\s+$/i.test(before)) return null;
+    // Absence gate (visible proof 2026-12-24): a thing the line
+    // says is NOT there must not be drawn as present — 'pots keep
+    // water cool without a single drop of electricity' drew a
+    // solar panel and sun, 'no bridge over the river' a bridge,
+    // 'no rain fell' rain, 'without money' money. Existence
+    // negation only: 'the train did not stop', 'the boat never
+    // reached the lighthouse', 'no doubt the train…', 'without
+    // stopping…' keep their present subjects, and a cue named
+    // again later in the line ('no electricity then, the panel
+    // brought electricity back') is present after all. Other
+    // present subjects in the line (village, river, fields)
+    // still compose the scene; honest typography beats an
+    // illogical object.
+    const absentBefore =
+      /\b(?:without|no|never|not|free of|free from|lack of|absence of|shortage of)\s+(?:(?:a|an|the|any|single|one|more|other|enough|clean|fresh|safe|proper|real)\s+){0,3}(?:drop of\s+|bit of\s+|sign of\s+)?$/i.test(before)
+      || /\b(?:don'?t|doesn'?t|didn'?t|haven'?t|hasn'?t|hadn'?t)\s+(?:have\s+|has\s+)?(?:(?:a|an|the|any|single|one|more|enough)\s+){0,3}$/i.test(before)
+      || /\b(?:isn'?t|aren'?t|wasn'?t|weren'?t)\s+(?:(?:a|an|any|single|one)\s+){1,3}$/i.test(before)
+      || /^\s+(?:never\s+(?:came|fell|arrived|returned)|is\s+gone|was\s+gone|has\s+gone|ran\s+out)\b/i.test(afterCue);
+    if (absentBefore) {
+      const cueWord = m[0].trim();
+      const namedAgain = /^[A-Za-z][A-Za-z ]*$/.test(cueWord)
+        && new RegExp(`\\b${cueWord.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(afterCue);
+      if (!namedAgain) return null;
+    }
     // Relevance gate (owner verdict 2026-12-24: some illustrations
     // good, many illogical objects unrelated to the audio/script —
     // remove unrelated objects, honest typography instead). A
@@ -1004,7 +1030,8 @@ export function subjectsForCaption(caption: string): { kind: SubjectKind; label:
     if (kind === 'home' && /^lock$/i.test(m[0]) && /\b(?:they|it|fibres|fibers|threads)\s+$/i.test(before)) return null;
     if (kind === 'sea' && /\bice road\b/i.test(caption) && /^lake$/i.test(m[0])) return null;
     if (kind === 'money' && /^bank$/i.test(m[0]) && /\b(?:river|paddle|boat|water|shore)\b/i.test(caption) && !/\b(?:money|savings|loan|account|debt)\b/i.test(caption)) return null; // paddling for the bank is a riverbank, not money (blind coracle)
-    if (kind === 'train' && /^station$/i.test(m[0]) && /\b(?:research|weather|arctic|radio|space) station\b/i.test(caption)) return null; // a research station has no platform (blind aurora)
+    if ((kind === 'train' || kind === 'station') && /^stations?$/i.test(m[0]) && /\b(?:research|weather|arctic|radio|space|power|police|fire) stations?\b/i.test(caption)) return null; // a research/space station has no platform (blind aurora)
+    if (kind === 'well' && /^well$/i.test(m[0]) && (/\b(?:as|very|so|too|quite|really)\s+$/i.test(before) || /^\s+(?:known|done|aware|enough|before|after|then)\b/i.test(afterCue))) return null; // 'as well / well known' is an adverb, not a village well
     if (kind === 'solar' && /^solar$/i.test(m[0]) && /\bsolar wind\b/i.test(caption)) return null; // solar wind is space weather, not a panel (blind aurora)
     if (kind === 'runner' && /^runner$/i.test(m[0]) && /\brunner stone\b/i.test(caption)) return null; // a runner stone grinds flour, it does not race (blind millstone)
     if (kind === 'sea' && /^wave$/i.test(m[0]) && /\b(?:wings|flock|birds)\b/i.test(caption)) return null; // a wave of wings is not the sea (blind crane)
@@ -1018,6 +1045,11 @@ export function subjectsForCaption(caption: string): { kind: SubjectKind; label:
     return { kind, label, cue: m[0], cueIndex: m.index ?? 0, score: (SUBJECTS.length - order) + early * 3 + Math.min(3, cues - 1) * 2 + namedBonus - genericPenalty };
   }).filter(Boolean) as { kind: SubjectKind; label: string; cue: string; cueIndex: number; score: number }[];
   const ranked = scored.sort((a, b) => b.score - a.score);
+  // A candle/lantern/lamp is a plain object, not a craft trade:
+  // it must not suppress the home/trees the line places it with
+  // (probe 2026-12-24: candle in the home, storm shook the trees
+  // composed as one lone candle). It stays a context kind beside
+  // a real craft primary.
   // Context behind craft is not a second picture (known gap,
   // blind probe: window/horse/winter/hill/key riding behind
   // saddle/wheel/sail/broom art). When the primary is a specific
@@ -1027,7 +1059,7 @@ export function subjectsForCaption(caption: string): { kind: SubjectKind; label:
   // a lighthouse) is untouched.
   // Order book / harbour wall / depicted horse beside a craft
   // are context, not a second picture (blind orrery/lobster/shadow).
-  const CRAFT_KINDS = new Set(['kvassbrewer','kanthastitcher','cattailpollen','bananafibre','panelamaker','amazakemaker','appliquemaker','pinonharvester','milkweedfloss','sorghumsyrup','doenjangmaker','kubaweaver','hickoryoil','dogbanecordage','kombuchabrewer','gochujangmaker','songketweaver','raffiaweaver','mesquiteflour','yuccacordage','nattomaker','ikatweaver','mudclothmaker','acornleacher','agavefibre','tempehmaker','shiboridyer','reedboatbuilder','kenteweaver','birchsyrup','misomaker','batikmaker','dhowbuilder','pandanweaver','palmwinetapper','sheabutter','hanji','kilim','nori','currach','byssus','tatami','fishsauce','argan','blockprint','tadelakt','kipper','flaxlinen','musselrope','wildrice','pysanky','bambooscaffold','lotussilk','mudbrick','sandmandala','accordionmaker','meadmaker','beadmaker','jaggerymaker','rickshawpainter','compassmaker','hourglassmaker','kimchimaker','meteoritehunter','pipemaker','mirrorsilverer','tofumaker','fanmaker','curlingstone','typefounder','taxidermist','beaver','snowgroomer','amberhunter','hedgehog','shakuhachi','fishskin','tapa','resin','mbira','kelpfarmer','cinnamonpeeler','feltmaker','lithographer','bowyer','bonsai','kintsugi','vinepruner','harmonica','quilt','orrery','skimaker','lobsterpot','inkmaker','shadowpuppet','spooncarver','bodger','corkcutter','rushweaver','scythemaker','fletcher','rodmaker','lamplighter','wigmaker','globemaker','jetcarver','gong','tilemaker','hurdygurdy','oyster','vinegar','abacus','coppersmith','wheelwright','sailmaker','broommaker','tinsmith','saddler','milliner','locksmith','ropemaker','sweep','cooper','bookbinder','indigodyer','farrier','basketweaver','origami','cheesecave','umbrella','excavation','teablend','stainedglass','organ','pearldiver','truffle','fireworks','balloon','cobbler','calligraphy','windowcleaner','piano','neon','bellfoundry','thatch','shipwreck','liftcage','falcon','stonewall','noodlestall','avalanche','typewriter','icesculpture','perfume','station','violin','cable','forge','puppet','seedlibrary','crevasse','pottery','clockwork','singer','candle','mosaic','hedgelayer','gilder','quarry','olivepress','clogmaker','netmender','printmaker','hurdlemaker','signpainter','papermarbler','canallock','flintknapper','soapmaker','glovemaker','maplesyrup','saffron','charcoalburner','icefisher','silkweaver','batmaker','peatcutter','lavenderstill','caulker','diviner','coracle','aurora','cranes','millstone','languagekeeper','concertina','pigeonloft','firefly','cavesurvey','rescuedog','telegraph','dollrepair','snowleopard','schoollunch','foghorn','steelpan','chaircaner','sakebrewery','decoyduck','kaleidoscope','harp','weathervane','sundial','glider','eeltrap','spinningwheel','glasseye','bagpipes','flytying','lettercutter','tapestry','rockinghorse','pennib','corndolly','hopkiln','parchment','bobbinlace','hornbutton','filecutter','quill']);
+  const CRAFT_KINDS = new Set(['kvassbrewer','kanthastitcher','cattailpollen','bananafibre','panelamaker','amazakemaker','appliquemaker','pinonharvester','milkweedfloss','sorghumsyrup','doenjangmaker','kubaweaver','hickoryoil','dogbanecordage','kombuchabrewer','gochujangmaker','songketweaver','raffiaweaver','mesquiteflour','yuccacordage','nattomaker','ikatweaver','mudclothmaker','acornleacher','agavefibre','tempehmaker','shiboridyer','reedboatbuilder','kenteweaver','birchsyrup','misomaker','batikmaker','dhowbuilder','pandanweaver','palmwinetapper','sheabutter','hanji','kilim','nori','currach','byssus','tatami','fishsauce','argan','blockprint','tadelakt','kipper','flaxlinen','musselrope','wildrice','pysanky','bambooscaffold','lotussilk','mudbrick','sandmandala','accordionmaker','meadmaker','beadmaker','jaggerymaker','rickshawpainter','compassmaker','hourglassmaker','kimchimaker','meteoritehunter','pipemaker','mirrorsilverer','tofumaker','fanmaker','curlingstone','typefounder','taxidermist','beaver','snowgroomer','amberhunter','hedgehog','shakuhachi','fishskin','tapa','resin','mbira','kelpfarmer','cinnamonpeeler','feltmaker','lithographer','bowyer','bonsai','kintsugi','vinepruner','harmonica','quilt','orrery','skimaker','lobsterpot','inkmaker','shadowpuppet','spooncarver','bodger','corkcutter','rushweaver','scythemaker','fletcher','rodmaker','lamplighter','wigmaker','globemaker','jetcarver','gong','tilemaker','hurdygurdy','oyster','vinegar','abacus','coppersmith','wheelwright','sailmaker','broommaker','tinsmith','saddler','milliner','locksmith','ropemaker','sweep','cooper','bookbinder','indigodyer','farrier','basketweaver','origami','cheesecave','umbrella','excavation','teablend','stainedglass','organ','pearldiver','truffle','fireworks','balloon','cobbler','calligraphy','windowcleaner','piano','neon','bellfoundry','thatch','shipwreck','liftcage','falcon','stonewall','noodlestall','avalanche','typewriter','icesculpture','perfume','violin','cable','forge','puppet','seedlibrary','crevasse','pottery','clockwork','singer','mosaic','hedgelayer','gilder','quarry','olivepress','clogmaker','netmender','printmaker','hurdlemaker','signpainter','papermarbler','canallock','flintknapper','soapmaker','glovemaker','maplesyrup','saffron','charcoalburner','icefisher','silkweaver','batmaker','peatcutter','lavenderstill','caulker','diviner','coracle','aurora','cranes','millstone','languagekeeper','concertina','pigeonloft','firefly','cavesurvey','rescuedog','telegraph','dollrepair','snowleopard','schoollunch','foghorn','steelpan','chaircaner','sakebrewery','decoyduck','kaleidoscope','harp','weathervane','sundial','glider','eeltrap','spinningwheel','glasseye','bagpipes','flytying','lettercutter','tapestry','rockinghorse','pennib','corndolly','hopkiln','parchment','bobbinlace','hornbutton','filecutter','quill']);
   const CONTEXT_KINDS = new Set(['quilt','birchsyrup','vanillacurer','palmwinetapper','shiboridyer','meadmaker','kenteweaver','pandanweaver','rushweaver','vanillacurer','tofumaker','tapestry','tapa','flaxlinen','pottery','batikmaker','maplesyrup','tofumaker','sakebrewery','koji','tatami','resin','sailmaker','soapmaker','coracle','canoebuilder','spinningwheel','rushweaver','indigodyer','tapa','printmaker','map','pysanky','bambooscaffold','lotussilk','mudbrick','sandmandala','wigmaker','fishskin','accordionmaker','meadmaker','beadmaker','jaggerymaker','rickshawpainter','concertina','harpsichord','vinegar','cooper','bee','orchard','urushi','bus','wedding','factory','space','winter','compassmaker','hourglassmaker','kimchimaker','meteoritehunter','pipemaker','cranes','quarry','sport','bus','hurdygurdy','home','winter','animal','mountain','food','people','city','village','forest','sea','rain','school','health','market','transport','chart','time','heart','farm','stainedglass','bookbinder','pressure','cafe','technology','lighthouse','singer','olivepress','school','sport','forge','wedding','boat','bridge','solar','space','train','moon','falcon','pottery','candle','warning','transport','maplesyrup','truck','factory','ropemaker','music','silkweaver','money','orchard','basketweaver','saddler','glasseye','market','pottery','dollrepair','charcoalburner','pennib','quill','bobbinlace','climate','fletcher','mushroom','perfume']); // goose feathers / lace foundation / carbon shafts beside the new crafts are material, not a second picture (blind fletcher/wig) // a charcoal brazier heating horn / a quill's nib are the craft itself, not a second picture (blind button/quill) // a pictured orchard / a saddle on a rocking horse / glass eyes in a carved head / a bazaar of pen repair / a hop kiln is the craft itself, not a second picture (blind tapestry/rocking-horse/nib/hops) // replacement lorry / strand-by-strand ropemaker / recorded music / silk thread / netted-fish money beside the craft are material or replacement, not a second picture (blind wheel/eye/pipes/flies) // a maple harp neck is material, not syrup beside the harp (blind harp) // bowls/lamp/warning/wagon behind a specific subject are context, not a second picture (blind lunch/doll/foghorn/telegraph) // a hawk threatening pigeons is the threat, not a second picture beside the loft (blind pigeon) // boat/bridge/solar/space/train/moon behind a specific subject are where it happens, not a second picture (blind coracle/aurora/language) // saint's face behind mosaic / gold-leaf bookbinder behind gilder are the same craft misread, not a second picture; café/phone/harbour-wall behind a craft are where it happens
   const kept: typeof ranked = [];
   for (const hit of ranked) {
@@ -1038,19 +1070,35 @@ export function subjectsForCaption(caption: string): { kind: SubjectKind; label:
     if (kept.some(k => Math.abs(k.cueIndex - hit.cueIndex) < Math.max(k.cue.length, hit.cue.length))) continue;
     if (kept.length && CRAFT_KINDS.has(kept[0].kind) && CONTEXT_KINDS.has(hit.kind)) continue;
     kept.push(hit);
-    // Three named things may compose one scene (owner
-    // 2026-12-24: one object per scene is not mandatory);
-    // the bridge decides which truly belong together.
-    if (kept.length === 3) break;
+    // Up to five named things may compose one scene (owner
+    // 2026-12-24: one object per scene is not mandatory; many
+    // layers, many objects as the caption needs); the bridge
+    // decides which truly belong together and caps the scene.
+    if (kept.length === 5) break;
   }
-  return kept.map(({ kind, label, cue, cueIndex }) => ({ kind, label, cue, cueIndex }));
+  // The label names the thing the line named, not the generic
+  // kind: a lake is not labelled Sea, a bakery is not a Café,
+  // loaves are not generic Food (visible probe 2026-12-24).
+  const cueLabel = (kind: SubjectKind, label: string, cue: string): string => {
+    const c = cue.toLowerCase();
+    if (kind === 'sea' && /lake|pond/.test(c)) return 'Lake';
+    if (kind === 'sea' && /coast|beach|shore/.test(c)) return 'Coast';
+    if (kind === 'sea' && /harbou?r|port/.test(c)) return 'Harbour';
+    if (kind === 'cafe' && /bakery/.test(c)) return 'Bakery';
+    if (kind === 'cafe' && /tea stall/.test(c)) return 'Tea stall';
+    if (kind === 'food' && /loaf|loaves|bread|crust|sourdough/.test(c)) return 'Bread';
+    if (kind === 'food' && /dough|yeast/.test(c)) return 'Dough';
+    if (kind === 'station' && /stationmaster|last train|empty platform/.test(c)) return 'Night station';
+    return label;
+  };
+  return kept.map(({ kind, label, cue, cueIndex }) => ({ kind, label: cueLabel(kind, label, cue), cue, cueIndex }));
 }
 export function subjectForCaption(caption: string): { kind: SubjectKind; label: string } | null {
   return subjectsForCaption(caption)[0] ?? null;
 }
 
 /** Flat illustration per subject, drawn in the scene palette. */
-function art(kind: SubjectKind, accent: string, soft: string): string {
+function art(kind: SubjectKind, accent: string, soft: string, cue = ''): string {
   const g = '#F4F6F8';
   switch (kind) {
     case 'everest': return `<rect width="480" height="300" fill="#BFE8F5"/><path d="M0 92 Q40 74 80 92 T160 92 T240 92 T320 92 T400 92 T480 92 V300 H0Z" fill="#14708F"/><path d="M0 130 Q40 114 80 130 T160 130 T240 130 T320 130 T400 130 T480 130 V300 H0Z" fill="#0E5A78" opacity=".85"/><path d="M30 300 L240 105 L450 300Z" fill="#4A657C"/><path d="M240 105 L450 300 H310 L240 185Z" fill="#38506A"/><path d="M120 300 L240 170 L360 300Z" fill="#2E4359" opacity=".8"/><path d="M182 168 L240 105 L300 168 L266 150 L240 180 L214 150Z" fill="${g}"/><path d="M150 232 l34-44 26 30M300 238 l-30-40" stroke="#5B7A90" stroke-width="8" fill="none" stroke-linecap="round"/><g fill="#DFF6FF" opacity=".9"><circle cx="92" cy="150" r="7"/><circle cx="112" cy="122" r="5"/><circle cx="368" cy="205" r="6"/><circle cx="388" cy="178" r="4"/></g><path d="M58 212 q20-15 40 0 q-20 13-40 0Z" fill="${accent}"/><circle cx="88" cy="209" r="3.5" fill="#10222B"/><path d="M382 252 q17-12 34 0 q-17 11-34 0Z" fill="${soft}"/>`;
@@ -1072,32 +1120,84 @@ function art(kind: SubjectKind, accent: string, soft: string): string {
     case 'cafe': return `<path d="M70 118 L240 52 L410 118 L388 150 Q355 128 322 150 Q288 128 255 150 Q222 128 188 150 Q155 128 122 150 Q92 128 70 118Z" fill="#E4572E"/><rect x="105" y="150" width="270" height="118" fill="#F6E8D8"/><rect x="150" y="182" width="82" height="86" fill="#8A5A3B"/><rect x="262" y="182" width="92" height="58" fill="#BFE8F5"/><path d="M262 211 H354" stroke="#8A5A3B" stroke-width="7"/><g><path d="M330 96 h62 v34 a31 31 0 0 1-62 0Z" fill="${g}"/><path d="M392 104 q30 4 0 30" stroke="${g}" stroke-width="9" fill="none"/><path d="M348 78 q-10-16 0-30M372 78 q-10-16 0-30" stroke="${soft}" stroke-width="7" fill="none" stroke-linecap="round"/></g>`;
     case 'runner': return `<rect width="480" height="300" fill="#7FB2D9"/><circle cx="70" cy="55" r="30" fill="${accent}"/><path d="M0 235 H480 V300 H0Z" fill="#3E6B4F"/><path d="M0 252 H480M0 278 H480" stroke="${g}" stroke-width="5" stroke-dasharray="26 18"/><g stroke="#1B2A3A" stroke-width="15" stroke-linecap="round" fill="none"><path d="M235 105 L215 165"/><path d="M215 165 L165 205 L140 250"/><path d="M215 165 L270 195 L315 180"/><path d="M232 118 L180 145 L150 125"/><path d="M232 118 L285 100 L320 125"/></g><circle cx="248" cy="82" r="21" fill="#8A5A3B"/><path d="M228 78 a21 21 0 0 1 40-6 l-4-14 a24 24 0 0 0-38 8Z" fill="#14181D"/><path d="M360 60 V235M360 60 h70 l-14 22 14 22 h-70" fill="${accent}" stroke="${accent}" stroke-width="4"/><path d="M120 120 h-55M135 155 h-70M125 190 h-50" stroke="${g}" stroke-width="7" stroke-linecap="round" opacity=".8"/>`;
     case 'sport': return `<rect width="480" height="300" fill="#2E7D4F"/><path d="M0 210 H480" stroke="${g}" stroke-width="7"/><ellipse cx="240" cy="255" rx="150" ry="34" fill="none" stroke="${g}" stroke-width="6"/><rect x="205" y="120" width="70" height="120" rx="8" fill="#E8D9A8"/><g stroke="${accent}" stroke-width="7"><path d="M222 120 V240M240 120 V240M258 120 V240"/></g><circle cx="345" cy="105" r="30" fill="#E5484D"/><path d="M322 88 q23 17 46 0M322 122 q23-17 46 0" stroke="${g}" stroke-width="5" fill="none" stroke-dasharray="6 6"/><path d="M120 240 L175 120" stroke="#C98A5E" stroke-width="22" stroke-linecap="round"/><path d="M95 70 q60-34 130-18" stroke="${soft}" stroke-width="7" fill="none" stroke-dasharray="3 12" stroke-linecap="round"/>`;
-    case 'animal': return `<circle cx="240" cy="165" r="88" fill="#F2A65A"/><path d="M172 105 L150 38 L218 72ZM308 105 L330 38 L262 72Z" fill="#F2A65A"/><path d="M178 92 L166 58 L200 76ZM302 92 L314 58 L280 76Z" fill="#E88CA0"/><circle cx="205" cy="155" r="11" fill="#16202C"/><circle cx="275" cy="155" r="11" fill="#16202C"/><path d="M228 190 h24 l-12 14Z" fill="#E88CA0"/><path d="M240 204 q0 16-20 16M240 204 q0 16 20 16" stroke="#16202C" stroke-width="6" fill="none" stroke-linecap="round"/><g stroke="#16202C" stroke-width="5" stroke-linecap="round"><path d="M120 180 H70M125 205 l-48 14M360 180 h50M355 205 l48 14"/></g><g stroke="#D97F35" stroke-width="9" stroke-linecap="round"><path d="M205 82 v26M240 76 v28M275 82 v26"/></g>`;
+    case 'animal': {
+      // Cue decides the picture (visible round 2026-12-24, same
+      // class as rain/sea): a dog, bird, elephant or horse line
+      // all drew the cat face — illogical object for the line.
+      // Each named animal is its own transparent object (no
+      // background rect), cat/no cue keep the cat.
+      const c = cue.toLowerCase();
+      if (/dog|কুকুর/.test(c)) return `<path d="M118 196 Q84 150 104 108" stroke="#8A5A3B" stroke-width="17" fill="none" stroke-linecap="round"/><ellipse cx="225" cy="198" rx="112" ry="56" fill="#B07A45"/><g fill="#8A5A3B"><rect x="150" y="232" width="24" height="56" rx="11"/><rect x="272" y="232" width="24" height="56" rx="11"/></g><circle cx="345" cy="140" r="57" fill="#B07A45"/><path d="M312 96 Q282 150 300 196 Q330 190 338 140 Q338 104 312 96Z" fill="#6E452B"/><ellipse cx="392" cy="162" rx="34" ry="25" fill="#D9B98C"/><circle cx="420" cy="152" r="11" fill="#16202C"/><circle cx="356" cy="128" r="9" fill="#16202C"/><path d="M398 180 q14 10 28 2" stroke="#16202C" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M318 184 q26 14 52 4" stroke="${accent}" stroke-width="13" fill="none" stroke-linecap="round"/>`;
+      if (/bird|পাখি/.test(c)) return `<path d="M120 262 Q240 238 372 258" stroke="#6E452B" stroke-width="13" fill="none" stroke-linecap="round"/><path d="M150 168 Q96 196 74 248 Q132 240 168 206Z" fill="${accent}"/><ellipse cx="238" cy="176" rx="96" ry="66" fill="#3E7FA3" transform="rotate(-14 238 176)"/><path d="M196 150 Q262 118 300 168 Q252 216 196 196 Q176 172 196 150Z" fill="${accent}"/><circle cx="326" cy="112" r="42" fill="#3E7FA3"/><path d="M362 104 L414 120 L362 138Z" fill="#F2A65A"/><circle cx="338" cy="104" r="8" fill="#16202C"/><path d="M292 78 q14-24 40-26M306 84 q22-18 42-12" stroke="${accent}" stroke-width="9" fill="none" stroke-linecap="round"/><g stroke="#16202C" stroke-width="7" stroke-linecap="round"><path d="M222 236 v24M262 232 v26"/></g>`;
+      if (/elephant|হাতি/.test(c)) return `<ellipse cx="228" cy="176" rx="122" ry="80" fill="#8FA3B8"/><g fill="#7C92A8"><rect x="142" y="228" width="34" height="62" rx="13"/><rect x="262" y="228" width="34" height="62" rx="13"/></g><circle cx="348" cy="146" r="62" fill="#8FA3B8"/><ellipse cx="322" cy="150" rx="38" ry="52" fill="#6E859C"/><path d="M398 168 Q436 214 414 268 Q404 290 382 282" stroke="#8FA3B8" stroke-width="30" fill="none" stroke-linecap="round"/><path d="M388 196 Q414 214 410 240" stroke="#F6E8D8" stroke-width="11" fill="none" stroke-linecap="round"/><circle cx="366" cy="128" r="8" fill="#16202C"/><path d="M108 150 Q84 196 96 238" stroke="#7C92A8" stroke-width="13" fill="none" stroke-linecap="round"/>`;
+      if (/horse|ঘোড়া/.test(c)) return `<path d="M112 150 Q76 210 92 272 Q122 226 132 178Z" fill="#4A3220"/><ellipse cx="228" cy="186" rx="116" ry="54" fill="#8A5A3B"/><g fill="#6E452B"><rect x="148" y="222" width="22" height="68" rx="10"/><rect x="282" y="222" width="22" height="68" rx="10"/></g><path d="M318 158 L366 72 Q378 52 402 60 L438 76 Q452 84 444 100 L430 128 Q420 146 396 140 L352 128 L338 186Z" fill="#8A5A3B"/><path d="M366 72 Q338 118 330 170 L306 162 Q322 104 348 58Z" fill="#4A3220"/><path d="M386 62 l-6-30 26 20Z" fill="#6E452B"/><circle cx="404" cy="92" r="8" fill="#16202C"/><circle cx="430" cy="116" r="6" fill="#4A3220"/>`;
+      return `<circle cx="240" cy="165" r="88" fill="#F2A65A"/><path d="M172 105 L150 38 L218 72ZM308 105 L330 38 L262 72Z" fill="#F2A65A"/><path d="M178 92 L166 58 L200 76ZM302 92 L314 58 L280 76Z" fill="#E88CA0"/><circle cx="205" cy="155" r="11" fill="#16202C"/><circle cx="275" cy="155" r="11" fill="#16202C"/><path d="M228 190 h24 l-12 14Z" fill="#E88CA0"/><path d="M240 204 q0 16-20 16M240 204 q0 16 20 16" stroke="#16202C" stroke-width="6" fill="none" stroke-linecap="round"/><g stroke="#16202C" stroke-width="5" stroke-linecap="round"><path d="M120 180 H70M125 205 l-48 14M360 180 h50M355 205 l48 14"/></g><g stroke="#D97F35" stroke-width="9" stroke-linecap="round"><path d="M205 82 v26M240 76 v28M275 82 v26"/></g>`;
+    }
     case 'winter': return `<rect width="480" height="300" fill="#DCEBF2"/><circle cx="92" cy="62" r="30" fill="${accent}" opacity=".75"/><path d="M0 235 Q240 205 480 235 V300 H0Z" fill="#FFFFFF"/><g stroke="${soft}" stroke-width="7" stroke-linecap="round"><path d="M150 60 v64M118 92 h64M128 70 l44 44M172 70 l-44 44"/><path d="M345 45 v52M319 71 h52M327 53 l36 36M363 53 l-36 36"/></g><path d="M60 235 L105 140 L150 235Z" fill="#33586B"/><path d="M330 235 L380 125 L430 235Z" fill="#33586B"/><g fill="#FFFFFF" opacity=".85"><ellipse cx="240" cy="205" rx="190" ry="26"/><ellipse cx="150" cy="165" rx="150" ry="20"/><ellipse cx="340" cy="150" rx="140" ry="18"/></g>`;
     case 'market': return `<rect width="480" height="300" fill="#FFF1D6"/><path d="M20 58 Q240 118 460 58" stroke="${accent}" stroke-width="6" fill="none"/><g>${[0,1,2,3,4,5,6,7].map(i=>`<path d="M${48+i*54} ${72+Math.sin(i)*8} l16 26 l16-26Z" fill="${[accent,soft,'#E5484D','#57A773'][i%4]}"/>`).join('')}</g><g>${[0,1,2].map(i=>`<path d="M${45+i*150} 168 L${120+i*150} 118 L${195+i*150} 168Z" fill="${[accent,'#E4572E',soft][i]}"/><rect x="${62+i*150}" y="168" width="116" height="72" fill="#F6E8D8"/><rect x="${62+i*150}" y="196" width="116" height="14" fill="#8A5A3B"/>`).join('')}</g><g fill="#E5484D"><circle cx="95" cy="188" r="10"/><circle cx="125" cy="188" r="10"/><circle cx="245" cy="188" r="10"/></g><g fill="#F2C14E"><circle cx="395" cy="188" r="10"/><circle cx="425" cy="188" r="10"/></g><g fill="#33586B"><circle cx="150" cy="262" r="15"/><circle cx="240" cy="268" r="15"/><circle cx="330" cy="262" r="15"/></g><path d="M0 285 H480" stroke="#8A6A42" stroke-width="10"/>`;
-    case 'sea': return `<circle cx="380" cy="70" r="34" fill="${accent}"/><path d="M0 190 Q60 165 120 190 T240 190 T360 190 T480 190 V300 H0Z" fill="#1D6F8E"/><path d="M0 225 Q60 205 120 225 T240 225 T360 225 T480 225 V300 H0Z" fill="#144E68"/><path d="M150 178 L330 178 L300 205 L180 205Z" fill="${g}"/><rect x="232" y="105" width="8" height="75" fill="${g}"/><path d="M240 108 L240 172 L305 172Z" fill="${accent}"/><path d="M232 118 L232 172 L182 172Z" fill="${soft}"/><path d="M90 255 q18-14 36 0 q-18 12-36 0Z" fill="${accent}"/><circle cx="118" cy="252" r="3" fill="#10222B"/>`;
+    case 'sea': {
+      // Cue decides the picture (visible round 2026-12-24, same
+      // class as rain): a still lake/pond and a coast/beach both
+      // drew the sailboat-on-open-sea — illogical object for the
+      // line. Lake/pond = still water, reeds, reflection, no boat;
+      // coast/beach = sand meeting wave edge; sea/ocean/waves and
+      // no cue keep the boat scene.
+      const c = cue.toLowerCase();
+      if (/lake|pond/.test(c)) return `<circle cx="92" cy="62" r="30" fill="${accent}"/><path d="M0 168 Q110 128 240 150 T480 142 V300 H0Z" fill="#3E7C4F"/><ellipse cx="240" cy="228" rx="205" ry="58" fill="#2E7FA3"/><ellipse cx="240" cy="220" rx="172" ry="44" fill="#57A8C4"/><g stroke="#BFE8F5" stroke-width="6" stroke-linecap="round" opacity=".85"><path d="M130 222 h74M262 240 h88M178 256 h56"/></g><g stroke="#2E5C3A" stroke-width="8" stroke-linecap="round"><path d="M52 252 q-4-44 8-74M76 258 q2-40 16-64M428 252 q4-44-8-74M404 258 q-2-40-16-64"/></g><g fill="#8A5A3B"><ellipse cx="60" cy="176" rx="9" ry="20"/><ellipse cx="420" cy="176" rx="9" ry="20"/></g><g fill="#2E5C3A"><circle cx="150" cy="118" r="36"/><circle cx="348" cy="108" r="42"/></g><g fill="#6B4A2F"><rect x="145" y="140" width="11" height="34"/><rect x="343" y="134" width="11" height="36"/></g>`;
+      if (/coast|beach|shore/.test(c)) return `<circle cx="400" cy="60" r="32" fill="${accent}"/><path d="M0 128 Q90 104 190 126 T400 118 L480 108 V300 H0Z" fill="#1D6F8E"/><path d="M0 168 Q90 146 190 166 T400 158 L480 150 V300 H0Z" fill="#2E7FA3"/><path d="M0 300 V228 Q150 196 300 224 T480 214 V300Z" fill="#E8D29A"/><path d="M0 240 Q150 210 300 236 T480 228" stroke="#FFFFFF" stroke-width="10" fill="none" stroke-linecap="round" opacity=".9"/><g stroke="#EAF7FC" stroke-width="6" fill="none" stroke-linecap="round"><path d="M52 150 q30-13 62-4M238 140 q30-12 60-4M118 186 q28-11 56-4"/></g><path d="M352 262 L392 196" stroke="#8A5A3B" stroke-width="8" stroke-linecap="round"/><path d="M322 202 Q392 152 462 202 Q427 184 392 202 Q357 184 322 202Z" fill="${accent}"/><g fill="#C9A86A"><circle cx="110" cy="266" r="7"/><circle cx="190" cy="280" r="6"/><circle cx="268" cy="264" r="7"/></g>`;
+      return `<circle cx="380" cy="70" r="34" fill="${accent}"/><path d="M0 190 Q60 165 120 190 T240 190 T360 190 T480 190 V300 H0Z" fill="#1D6F8E"/><path d="M0 225 Q60 205 120 225 T240 225 T360 225 T480 225 V300 H0Z" fill="#144E68"/><path d="M150 178 L330 178 L300 205 L180 205Z" fill="${g}"/><rect x="232" y="105" width="8" height="75" fill="${g}"/><path d="M240 108 L240 172 L305 172Z" fill="${accent}"/><path d="M232 118 L232 172 L182 172Z" fill="${soft}"/><path d="M90 255 q18-14 36 0 q-18 12-36 0Z" fill="${accent}"/><circle cx="118" cy="252" r="3" fill="#10222B"/>`;
+    }
     case 'forest': return `<rect width="480" height="300" fill="#DFF3E4"/><circle cx="82" cy="58" r="34" fill="${accent}"/><g stroke="#1B1B2F" stroke-width="5" fill="none" stroke-linecap="round"><path d="M330 62 q12-12 24 0 q12-12 24 0"/><path d="M382 92 q10-10 20 0 q10-10 20 0"/></g><path d="M0 248 Q240 222 480 248 V300 H0Z" fill="#2E7D4F"/><rect x="228" y="168" width="24" height="82" rx="9" fill="#6B4A2F"/><path d="M240 185 q-44-26-70-18M240 172 q40-30 68-24" stroke="#6B4A2F" stroke-width="13" fill="none" stroke-linecap="round"/><g fill="#2E9E5B"><circle cx="240" cy="105" r="72"/><circle cx="172" cy="140" r="48"/><circle cx="310" cy="138" r="50"/></g><g fill="#57C47E"><circle cx="212" cy="82" r="34"/><circle cx="282" cy="98" r="30"/><circle cx="160" cy="128" r="24"/></g><g fill="#E5484D"><circle cx="205" cy="120" r="8"/><circle cx="268" cy="78" r="8"/><circle cx="315" cy="140" r="8"/><circle cx="170" cy="158" r="7"/></g><path d="M92 250 L128 168 L164 250Z" fill="#1E6B40"/><path d="M330 250 L362 182 L394 250Z" fill="#1E6B40"/><g fill="${g}"><circle cx="70" cy="262" r="6"/><circle cx="420" cy="266" r="6"/><circle cx="150" cy="272" r="5"/></g>`;
     case 'factory': return `<path d="M0 255 H480 V300 H0Z" fill="#2A2F38"/><path d="M60 255 V150 L150 195 V150 L240 195 V120 H330 V255Z" fill="#5B6B7C"/><rect x="285" y="55" width="26" height="95" fill="#46525F"/><rect x="345" y="80" width="22" height="75" fill="#46525F"/><g fill="${soft}" opacity=".75"><circle cx="300" cy="42" r="17"/><circle cx="330" cy="30" r="22"/><circle cx="360" cy="66" r="14"/></g><g fill="${accent}"><rect x="85" y="215" width="34" height="24"/><rect x="140" y="215" width="34" height="24"/><rect x="195" y="215" width="34" height="24"/><rect x="255" y="170" width="50" height="30"/></g>`;
     case 'solar': return `<circle cx="352" cy="68" r="40" fill="#F2B544"/><circle cx="352" cy="68" r="54" fill="#F2B544" opacity=".25"/><g stroke="#F2B544" stroke-width="6" stroke-linecap="round"><path d="M352 12v-4M302 28l-11-11M402 28l11-11M282 68h-16M422 68h16"/></g><path d="M70 150 H320 L375 250 H25Z" fill="#1D4E79" stroke="${soft}" stroke-width="5"/><g stroke="${soft}" stroke-width="3"><path d="M55 195 H345M130 150 L105 250M200 150 L195 250M270 150 L290 250"/></g><path d="M165 250v28M255 250v28" stroke="#53636B" stroke-width="13"/><path d="M0 282 H480" stroke="#2E7D4F" stroke-width="10"/>`;
     case 'climate': return `<circle cx="240" cy="150" r="95" fill="#1D6F8E"/><path d="M175 95 q40-25 70 5 q-15 35-55 30 q-35-8-15-35Z" fill="#57A773"/><path d="M255 175 q45-10 60 25 q-25 35-65 18 q-20-25 5-43Z" fill="#57A773"/><path d="M150 200 q25-5 35 18 q-20 22-42 8 q-8-20 7-26Z" fill="#57A773"/><path d="M120 60 q120-45 240 0" stroke="${accent}" stroke-width="9" fill="none" stroke-linecap="round"/><path d="M355 42 l14 20-24 2Z" fill="${accent}"/>`;
     case 'money': return `<circle cx="240" cy="140" r="88" fill="${accent}"/><circle cx="240" cy="140" r="70" fill="none" stroke="#8A5A10" stroke-width="6"/><text x="240" y="172" font-size="92" font-weight="800" text-anchor="middle" fill="#5C3D08" font-family="sans-serif">₹</text><g fill="${soft}"><circle cx="105" cy="225" r="30"/><circle cx="375" cy="225" r="30"/><circle cx="140" cy="75" r="20"/><circle cx="345" cy="70" r="16"/></g>`;
     case 'city': return `<g fill="#334155"><rect x="40" y="130" width="75" height="150"/><rect x="130" y="80" width="90" height="200"/><rect x="235" y="115" width="70" height="165"/><rect x="320" y="60" width="85" height="220"/></g><g fill="${accent}">${[0,1,2,3].map(r=>[58,150,255,340].map(x=>`<rect x="${x}" y="${105+r*42}" width="16" height="20"/>`).join('')).join('')}</g><path d="M0 280 H480" stroke="${soft}" stroke-width="8"/>`;
+    case 'well': return `<path d="M150 118 L240 66 L330 118Z" fill="#A85B3A"/><path d="M168 112 v92M312 112 v92" stroke="#6B4A2F" stroke-width="13"/><path d="M168 132 H312" stroke="#6B4A2F" stroke-width="10"/><path d="M240 132 v42" stroke="#46586B" stroke-width="6"/><path d="M218 174 h44 l-7 34 h-30Z" fill="#7C8A96"/><ellipse cx="240" cy="238" rx="104" ry="30" fill="#8A7A68"/><ellipse cx="240" cy="230" rx="104" ry="30" fill="#B9A88F"/><ellipse cx="240" cy="228" rx="72" ry="19" fill="#3A2E22"/><g stroke="#6E5C48" stroke-width="5"><path d="M160 238 v18M205 248 v18M275 248 v18M320 238 v18"/></g><path d="M96 282 q28-14 52 0M332 282 q28-14 52 0" stroke="${accent}" stroke-width="6" fill="none" stroke-linecap="round" opacity=".7"/>`;
+    case 'oven': return `<rect x="105" y="70" width="270" height="200" rx="22" fill="#4A3226"/><rect x="132" y="98" width="216" height="128" rx="16" fill="#2A1A12"/><rect x="146" y="112" width="188" height="100" rx="12" fill="#E4572E" opacity=".88"/><g fill="#F2C14E"><ellipse cx="195" cy="188" rx="34" ry="20"/><ellipse cx="262" cy="188" rx="34" ry="20"/><ellipse cx="325" cy="188" rx="30" ry="18"/></g><g stroke="#B97A2E" stroke-width="5" stroke-linecap="round"><path d="M180 178 l14 8M247 178 l14 8M312 180 l12 7"/></g><path d="M132 98 h216" stroke="#B9C4CE" stroke-width="10" stroke-linecap="round"/><circle cx="160" cy="248" r="11" fill="${accent}"/><circle cx="205" cy="248" r="11" fill="${soft}"/><rect x="292" y="240" width="56" height="15" rx="7" fill="#B9C4CE"/>`;
     case 'village': return `<circle cx="85" cy="62" r="32" fill="${accent}"/><path d="M0 245 Q240 215 480 245 V300 H0Z" fill="#2E5C3A"/><path d="M140 245 V165 H320 V245Z" fill="#E8DCC8"/><path d="M115 168 L230 95 L345 168Z" fill="#A85B3A"/><rect x="205" y="195" width="50" height="50" fill="#6B4A2F"/><rect x="155" y="185" width="34" height="34" fill="${accent}"/><rect x="272" y="185" width="34" height="34" fill="${accent}"/><path d="M390 245 L425 150 L460 245Z" fill="#2E7D4F"/><rect x="418" y="242" width="13" height="26" fill="#6B4A2F"/>`;
     case 'school': return `<path d="M240 85 C190 55 110 50 55 70 V240 C110 220 190 225 240 255 C290 225 370 220 425 240 V70 C370 50 290 55 240 85Z" fill="${g}"/><path d="M240 85 V255" stroke="#B9C4CE" stroke-width="6"/><g stroke="${soft}" stroke-width="7" stroke-linecap="round"><path d="M90 105 H205M90 140 H205M90 175 H180M275 105 H390M275 140 H390M275 175 H365"/></g><path d="M355 205 l55-55 22 22-55 55-30 8Z" fill="${accent}"/>`;
     case 'health': return `<rect x="150" y="60" width="180" height="180" rx="28" fill="${g}"/><path d="M215 105 h50 v45 h45 v50 h-45 v45 h-50 v-45 h-45 v-50 h45Z" fill="#E5484D"/><path d="M60 262 H150 l22-38 30 62 24-24 h194" stroke="${accent}" stroke-width="9" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
     case 'technology': return `<rect x="150" y="45" width="180" height="215" rx="24" fill="#16202C" stroke="${soft}" stroke-width="6"/><rect x="168" y="72" width="144" height="150" rx="10" fill="#1D3A52"/><circle cx="240" cy="238" r="9" fill="${soft}"/><path d="M240 95 l14 30 32 4-24 22 7 32-29-17-29 17 7-32-24-22 32-4Z" fill="${accent}"/><g stroke="${accent}" stroke-width="6" stroke-linecap="round"><path d="M95 105 q-28 45 0 90M385 105 q28 45 0 90"/></g>`;
     case 'space': return `<circle cx="345" cy="105" r="62" fill="${soft}"/><circle cx="322" cy="88" r="13" fill="#B9C4CE"/><circle cx="362" cy="128" r="10" fill="#B9C4CE"/><ellipse cx="345" cy="112" rx="105" ry="24" fill="none" stroke="${accent}" stroke-width="9" transform="rotate(-14 345 112)"/><g fill="${g}"><path d="M90 60 l6 16 16 6-16 6-6 16-6-16-16-6 16-6Z"/><path d="M150 180 l5 13 13 5-13 5-5 13-5-13-13-5 13-5Z"/><circle cx="70" cy="240" r="5"/><circle cx="200" cy="70" r="5"/><circle cx="430" cy="230" r="6"/></g><path d="M105 265 q60-70 130-78" stroke="${accent}" stroke-width="6" fill="none" stroke-dasharray="3 12" stroke-linecap="round"/>`;
-    case 'rain': return `<g fill="${soft}"><ellipse cx="205" cy="105" rx="95" ry="42"/><circle cx="165" cy="82" r="42"/><circle cx="235" cy="75" r="50"/></g><g stroke="#5CD6FF" stroke-width="8" stroke-linecap="round"><path d="M120 165 l-16 42M195 165 l-16 42M270 165 l-16 42M345 165 l-16 42"/></g><path d="M0 258 Q60 238 120 258 T240 258 T360 258 T480 258 V300 H0Z" fill="#1D6F8E"/><circle cx="410" cy="70" r="30" fill="${accent}"/>`;
+    case 'rain': {
+      // One kind, four different pictures (visible round
+      // 2026-12-24): a river line drew the rain cloud, drought
+      // drew falling rain — the cue word decides which water
+      // the line actually named. Rain/monsoon/cloud keep the
+      // cloud; river/waterfall/flood/drought get their own art.
+      const c = cue.toLowerCase();
+      if (/river|নদী|नदी/.test(c)) return `<path d="M0 300 V150 Q120 105 240 138 T480 120 V300Z" fill="#3E7C4F"/><path d="M185 300 Q215 235 175 195 Q140 160 205 128 Q265 100 258 40 L322 40 Q332 105 270 140 Q215 168 255 205 Q295 242 275 300Z" fill="#2E7FA3"/><path d="M232 292 Q252 240 218 202 Q192 172 238 142" stroke="#BFE8F5" stroke-width="7" fill="none" stroke-linecap="round" opacity=".85"/><g fill="#2E5C3A"><circle cx="85" cy="105" r="42"/><circle cx="405" cy="88" r="46"/><circle cx="445" cy="150" r="32"/></g><g fill="#6B4A2F"><rect x="79" y="132" width="12" height="42"/><rect x="399" y="118" width="12" height="44"/></g><g fill="#8A9BA8"><ellipse cx="150" cy="248" rx="26" ry="13"/><ellipse cx="345" cy="262" rx="30" ry="14"/><ellipse cx="120" cy="205" rx="18" ry="10"/></g><circle cx="70" cy="52" r="26" fill="${accent}"/>`;
+      if (/waterfall/.test(c)) return `<path d="M0 300 V60 L185 60 L215 300Z" fill="#46586B"/><path d="M480 300 V60 L300 60 L272 300Z" fill="#38506A"/><path d="M185 60 H300 L282 252 Q240 268 202 252Z" fill="#EAF7FC"/><g stroke="#9FD8EE" stroke-width="9" stroke-linecap="round"><path d="M222 84 V228M252 84 V240M278 84 L268 220"/></g><ellipse cx="240" cy="268" rx="150" ry="26" fill="#1D6F8E"/><g fill="#FFFFFF" opacity=".75"><circle cx="185" cy="248" r="17"/><circle cx="240" cy="240" r="21"/><circle cx="298" cy="248" r="16"/></g><g fill="#2E7D4F"><circle cx="80" cy="52" r="34"/><circle cx="405" cy="48" r="38"/></g>`;
+      if (/flood/.test(c)) return `<path d="M0 190 Q60 168 120 190 T240 190 T360 190 T480 190 V300 H0Z" fill="#1D6F8E"/><path d="M0 232 Q60 212 120 232 T240 232 T360 232 T480 232 V300 H0Z" fill="#144E68"/><path d="M118 192 V128 H252 V192Z" fill="#E8DCC8"/><path d="M96 130 L185 72 L274 130Z" fill="#A85B3A"/><rect x="164" y="148" width="42" height="44" fill="#6B4A2F"/><path d="M330 192 L362 118 L394 192Z" fill="#2E5C3A"/><rect x="356" y="188" width="12" height="30" fill="#6B4A2F"/><g stroke="#BFE8F5" stroke-width="6" fill="none" stroke-linecap="round"><path d="M40 222 q26-12 52 0M300 252 q26-12 52 0M120 268 q26-12 52 0"/></g>`;
+      if (/drought/.test(c)) return `<circle cx="392" cy="62" r="40" fill="${accent}"/><circle cx="392" cy="62" r="56" fill="${accent}" opacity=".22"/><path d="M0 205 H480 V300 H0Z" fill="#C9A86A"/><g stroke="#8A5A3B" stroke-width="6" fill="none" stroke-linecap="round"><path d="M30 240 l70-14 42 20M180 262 l64-20 58 14M330 238 l62-12 52 18M90 282 l80-12M300 284 l84-14M142 226 l-18 30M302 256 l-14 28"/></g><path d="M118 208 q4-52-22-84M120 172 q-34-8-52-36M121 160 q30-16 38-48" stroke="#6B4A2F" stroke-width="13" fill="none" stroke-linecap="round"/><path d="M360 208 q2-34-14-56M362 182 q24-8 32-30" stroke="#6B4A2F" stroke-width="10" fill="none" stroke-linecap="round"/>`;
+      return `<g fill="${soft}"><ellipse cx="205" cy="105" rx="95" ry="42"/><circle cx="165" cy="82" r="42"/><circle cx="235" cy="75" r="50"/></g><g stroke="#5CD6FF" stroke-width="8" stroke-linecap="round"><path d="M120 165 l-16 42M195 165 l-16 42M270 165 l-16 42M345 165 l-16 42"/></g><path d="M0 258 Q60 238 120 258 T240 258 T360 258 T480 258 V300 H0Z" fill="#1D6F8E"/><circle cx="410" cy="70" r="30" fill="${accent}"/>`;
+    }
     case 'mountain': return `<circle cx="90" cy="62" r="32" fill="${accent}"/><path d="M-10 285 L150 90 L255 210 L330 115 L490 285Z" fill="#46586B"/><path d="M118 132 L150 90 L184 132 L164 122 L150 138 L136 122Z" fill="${g}"/><path d="M302 152 L330 115 L360 152 L343 143 L330 157 L317 143Z" fill="${g}"/><path d="M0 285 H480" stroke="#2E7D4F" stroke-width="12"/>`;
     case 'farm': return `<circle cx="405" cy="62" r="32" fill="${accent}"/><path d="M0 218 H480 V300 H0Z" fill="#8A6A42"/><g stroke="#6E5230" stroke-width="7"><path d="M0 246 H480M0 274 H480"/></g><g stroke="${accent}" stroke-width="8" fill="none" stroke-linecap="round">${[70,130,190,250,310,370].map(x=>`<path d="M${x} 232 V128M${x} 150 q-26-8-34-34M${x} 150 q26-8 34-34M${x} 182 q-26-8-34-34M${x} 182 q26-8 34-34"/>`).join('')}</g><g fill="${accent}">${[70,130,190,310,370].map(x=>`<ellipse cx="${x}" cy="112" rx="13" ry="24"/>`).join('')}</g><circle cx="240" cy="128" r="24" fill="#C98A5E"/><path d="M202 122 q38-26 76 0 l6 12 h-88Z" fill="#E8C86A"/><path d="M240 152 v62M240 168 l-38 30M240 168 l42-24M240 214 l-26 52M240 214 l28 52" stroke="#33586B" stroke-width="17" fill="none" stroke-linecap="round"/><path d="M282 144 l34-44" stroke="${accent}" stroke-width="9" stroke-linecap="round"/><ellipse cx="322" cy="92" rx="12" ry="22" fill="${accent}"/>`;
-    case 'food': return `<path d="M90 175 H390 a150 95 0 0 1-300 0Z" fill="${soft}"/><path d="M105 168 a135 62 0 0 1 270 0Z" fill="${g}"/><circle cx="185" cy="128" r="17" fill="${accent}"/><circle cx="245" cy="112" r="20" fill="#E5484D"/><circle cx="305" cy="128" r="17" fill="#57A773"/><g stroke="${soft}" stroke-width="8" fill="none" stroke-linecap="round"><path d="M175 78 q-16-24 0-44M240 72 q-16-24 0-44M305 78 q-16-24 0-44"/></g><path d="M150 282 H330" stroke="${accent}" stroke-width="10" stroke-linecap="round"/>`;
+    case 'food': {
+      const c = cue.toLowerCase();
+      if (/loaf|loaves|bread|crust|sourdough/.test(c)) return `<ellipse cx="240" cy="238" rx="168" ry="26" fill="#8A5A3B"/><g fill="#D99A4E"><ellipse cx="165" cy="198" rx="72" ry="46"/><ellipse cx="305" cy="198" rx="72" ry="46"/></g><g stroke="#A86A28" stroke-width="7" stroke-linecap="round"><path d="M132 178 l24 14M172 170 l24 14M272 178 l24 14M312 170 l24 14"/></g><g stroke="${soft}" stroke-width="7" fill="none" stroke-linecap="round"><path d="M175 118 q-14-22 0-40M300 118 q-14-22 0-40"/></g>`;
+      if (/dough|yeast/.test(c)) return `<path d="M95 178 H385 a145 88 0 0 1-290 0Z" fill="${soft}"/><ellipse cx="240" cy="168" rx="128" ry="52" fill="#F3E2C2"/><ellipse cx="240" cy="152" rx="92" ry="40" fill="#F8ECD4"/><circle cx="205" cy="140" r="9" fill="#E8D3AC"/><circle cx="272" cy="132" r="7" fill="#E8D3AC"/><path d="M150 282 H330" stroke="${accent}" stroke-width="10" stroke-linecap="round"/>`;
+      return `<path d="M90 175 H390 a150 95 0 0 1-300 0Z" fill="${soft}"/><path d="M105 168 a135 62 0 0 1 270 0Z" fill="${g}"/><circle cx="185" cy="128" r="17" fill="${accent}"/><circle cx="245" cy="112" r="20" fill="#E5484D"/><circle cx="305" cy="128" r="17" fill="#57A773"/><g stroke="${soft}" stroke-width="8" fill="none" stroke-linecap="round"><path d="M175 78 q-16-24 0-44M240 72 q-16-24 0-44M305 78 q-16-24 0-44"/></g><path d="M150 282 H330" stroke="${accent}" stroke-width="10" stroke-linecap="round"/>`;
+    }
     case 'train': return `<path d="M0 252 H480 V300 H0Z" fill="#2A2F38"/><path d="M0 262 H480M0 282 H480" stroke="${soft}" stroke-width="6"/><g stroke="#8A6A42" stroke-width="9">${[30,90,150,210,270,330,390,450].map(x=>`<path d="M${x} 254 v36"/>`).join('')}</g><rect x="55" y="120" width="330" height="118" rx="20" fill="#1D6F8E"/><rect x="55" y="196" width="330" height="42" fill="#155A75"/><g fill="${soft}">${[0,1,2,3,4].map(i=>`<rect x="${78+i*62}" y="140" width="44" height="40" rx="7"/>`).join('')}</g><path d="M385 140 q42 8 42 52 v46 h-42Z" fill="#155A75"/><circle cx="408" cy="215" r="11" fill="${accent}"/><g fill="#10161D"><circle cx="115" cy="246" r="21"/><circle cx="205" cy="246" r="21"/><circle cx="320" cy="246" r="21"/><circle cx="405" cy="246" r="18"/></g><path d="M120 120 l40-42 h90 l40 42" stroke="${g}" stroke-width="8" fill="none" stroke-linecap="round"/>`;
     case 'whale': return `<rect width="480" height="300" fill="#0E4A7A"/><path d="M0 70 Q60 52 120 70 T240 70 T360 70 T480 70 V0 H0Z" fill="#7FD4FF" opacity=".5"/><path d="M38 175 q70-78 210-72 q105 5 150 52 q-28 12-58 10 q28 22 18 42 q-70 42-175 30 q-105-10-145-62Z" fill="#2E6FB5"/><path d="M398 155 l58-42 q6 42-8 78 q-24-20-50-36Z" fill="#245A94"/><circle cx="105" cy="158" r="9" fill="#0A1622"/><path d="M70 195 q90 38 205 22" stroke="#BFE8F5" stroke-width="7" fill="none" stroke-linecap="round" opacity=".8"/><path d="M185 215 q18 34 52 40 q-8-30-34-46Z" fill="#245A94"/><g fill="#DFF6FF" opacity=".85"><circle cx="120" cy="105" r="6"/><circle cx="150" cy="82" r="4"/><circle cx="330" cy="88" r="5"/></g>`;
     case 'bus': return `<path d="M0 255 H480 V300 H0Z" fill="#2A2F38"/><path d="M0 277 H480" stroke="${accent}" stroke-width="7" stroke-dasharray="42 30"/><rect x="60" y="92" width="360" height="150" rx="26" fill="#E8B33C"/><rect x="60" y="196" width="360" height="46" fill="#C9932B"/><g fill="#BFE8F5">${[0,1,2,3].map(i=>`<rect x="${84+i*78}" y="116" width="60" height="52" rx="9"/>`).join('')}</g><rect x="84" y="182" width="70" height="60" fill="#8A6A10"/><circle cx="140" cy="248" r="29" fill="#10161D"/><circle cx="140" cy="248" r="13" fill="#B9C4CE"/><circle cx="345" cy="248" r="29" fill="#10161D"/><circle cx="345" cy="248" r="13" fill="#B9C4CE"/><circle cx="398" cy="205" r="10" fill="${g}"/>`;
     case 'boat': return `<circle cx="395" cy="62" r="30" fill="${accent}"/><path d="M0 208 Q60 186 120 208 T240 208 T360 208 T480 208 V300 H0Z" fill="#1D6F8E"/><path d="M0 240 Q60 220 120 240 T240 240 T360 240 T480 240 V300 H0Z" fill="#144E68"/><path d="M105 205 L375 205 L332 252 L150 252Z" fill="#8A5A3B"/><path d="M105 205 H375" stroke="#6E452B" stroke-width="10"/><rect x="232" y="78" width="9" height="128" fill="#6E452B"/><path d="M241 84 L241 198 L335 198Z" fill="${g}"/><path d="M232 100 L232 198 L155 198Z" fill="${accent}"/><path d="M241 78 l38 12-38 12Z" fill="#E5484D"/><circle cx="185" cy="228" r="10" fill="${soft}"/><circle cx="240" cy="228" r="10" fill="${soft}"/><circle cx="295" cy="228" r="10" fill="${soft}"/>`;
     case 'bicycle': return `<path d="M0 262 H480" stroke="#2A2F38" stroke-width="12"/><g fill="none" stroke="#16202C" stroke-width="10"><circle cx="140" cy="215" r="52"/><circle cx="345" cy="215" r="52"/></g><g stroke="${accent}" stroke-width="11" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M140 215 L225 128 H320 L345 215 L228 215 L190 140M225 128 L228 215"/></g><path d="M205 118 h48M312 112 q26-6 34 14" stroke="#16202C" stroke-width="11" fill="none" stroke-linecap="round"/><circle cx="228" cy="215" r="15" fill="#16202C"/><path d="M228 215 l26 30M228 215 l-26-30" stroke="#16202C" stroke-width="9" stroke-linecap="round"/>`;
     case 'bridge': return `<rect width="480" height="300" fill="#BFE8F5"/><circle cx="408" cy="56" r="30" fill="${accent}"/><path d="M0 238 Q120 218 240 238 T480 238 V300 H0Z" fill="#1D6F8E"/><path d="M0 196 H480" stroke="#334155" stroke-width="16"/><path d="M110 196 V64M370 196 V64" stroke="#334155" stroke-width="18"/><path d="M0 84 Q110 150 240 150 Q370 150 480 84" stroke="${accent}" stroke-width="8" fill="none"/><path d="M110 64 Q240 168 370 64" stroke="${accent}" stroke-width="7" fill="none" opacity=".75"/><g stroke="#334155" stroke-width="5"><path d="M60 112 V196M160 140 V196M240 150 V196M320 140 V196M420 112 V196"/></g><path d="M0 196 H480" stroke="${g}" stroke-width="4" stroke-dasharray="34 24"/>`;
-    case 'transport': return `<path d="M0 255 H480 V300 H0Z" fill="#2A2F38"/><path d="M0 277 H480" stroke="${accent}" stroke-width="7" stroke-dasharray="42 30"/><path d="M85 240 v-55 q0-18 22-22 l38-48 q8-12 26-12 h105 q20 0 34 14 l42 46 q42 6 42 38 v39Z" fill="#1D6F8E"/><path d="M160 160 l30-38 h78 v38ZM282 122 h28 l34 38 h-62Z" fill="${soft}"/><circle cx="155" cy="242" r="30" fill="#10161D"/><circle cx="155" cy="242" r="14" fill="#B9C4CE"/><circle cx="330" cy="242" r="30" fill="#10161D"/><circle cx="330" cy="242" r="14" fill="#B9C4CE"/>`;
+    case 'transport': {
+      // Cue decides the picture: a road line and a journey line
+      // both drew the same car. Road = the road itself winding
+      // through hills, no car; journey/travel = path + signpost
+      // + suitcase; flight/airport = plane; car/no cue keep car.
+      const c = cue.toLowerCase();
+      if (/road/.test(c)) return `<circle cx="86" cy="58" r="30" fill="${accent}"/><path d="M0 190 Q130 140 260 168 T480 150 V300 H0Z" fill="#3E7C4F"/><path d="M0 236 Q160 196 320 220 T480 210 V300 H0Z" fill="#2E5C3A"/><path d="M196 300 Q228 252 206 224 Q188 200 232 182 Q272 166 262 128 L292 128 Q306 172 252 196 Q214 212 240 238 Q262 262 282 300Z" fill="#2A2F38"/><path d="M240 296 Q252 262 232 240 Q214 220 246 200 Q274 184 276 140" stroke="${accent}" stroke-width="7" fill="none" stroke-dasharray="20 16" stroke-linecap="round"/><g fill="#2E5C3A"><circle cx="96" cy="150" r="38"/><circle cx="398" cy="132" r="44"/><circle cx="448" cy="182" r="30"/></g><g fill="#6B4A2F"><rect x="91" y="174" width="11" height="38"/><rect x="393" y="158" width="11" height="40"/></g>`;
+      if (/journey|travel|यात्रा/.test(c)) return `<circle cx="404" cy="58" r="30" fill="${accent}"/><path d="M0 200 Q140 152 280 180 T480 164 V300 H0Z" fill="#3E7C4F"/><path d="M150 300 Q205 248 196 216 Q188 188 240 172 Q300 154 318 108 L352 118 Q332 172 262 196 Q222 210 238 240 Q252 268 292 300Z" fill="#E8D29A"/><path d="M128 300 V128" stroke="#6B4A2F" stroke-width="13" stroke-linecap="round"/><path d="M128 140 h118 l24 20-24 20 H128Z" fill="${accent}"/><path d="M128 196 H40 l-22 18 22 18 h88Z" fill="${soft}"/><rect x="330" y="228" width="86" height="62" rx="12" fill="#A85B3A"/><path d="M356 228 v-16 a17 17 0 0 1 34 0 v16" stroke="#6E452B" stroke-width="9" fill="none"/><path d="M330 258 h86" stroke="#6E452B" stroke-width="8"/><g fill="#2E5C3A"><circle cx="70" cy="150" r="34"/><circle cx="440" cy="150" r="30"/></g>`;
+      if (/flight|airport/.test(c)) return `<g fill="${soft}" opacity=".85"><ellipse cx="110" cy="238" rx="86" ry="26"/><ellipse cx="370" cy="262" rx="100" ry="28"/><ellipse cx="240" cy="282" rx="120" ry="24"/></g><path d="M62 196 Q200 150 356 128 L430 118 q22-3 24 10 q2 14-20 20 L300 172 Q180 196 92 214 q-34 6-38-2 q-4-9 8-16Z" fill="${g}"/><path d="M322 142 L362 68 q6-12 18-6 l-8 82Z" fill="${accent}"/><path d="M196 168 L150 226 q-6 12 10 14 l74-58Z" fill="${accent}"/><path d="M92 214 L58 158 q-4-12 10-13 l52 52Z" fill="#1D6F8E"/><g fill="#1D3A52">${[0,1,2,3,4,5].map(i=>`<circle cx="${250+i*28}" cy="${146-i*3}" r="7"/>`).join('')}</g><path d="M40 96 q60-26 128-18" stroke="${soft}" stroke-width="7" fill="none" stroke-dasharray="3 12" stroke-linecap="round"/>`;
+      return `<path d="M0 255 H480 V300 H0Z" fill="#2A2F38"/><path d="M0 277 H480" stroke="${accent}" stroke-width="7" stroke-dasharray="42 30"/><path d="M85 240 v-55 q0-18 22-22 l38-48 q8-12 26-12 h105 q20 0 34 14 l42 46 q42 6 42 38 v39Z" fill="#1D6F8E"/><path d="M160 160 l30-38 h78 v38ZM282 122 h28 l34 38 h-62Z" fill="${soft}"/><circle cx="155" cy="242" r="30" fill="#10161D"/><circle cx="155" cy="242" r="14" fill="#B9C4CE"/><circle cx="330" cy="242" r="30" fill="#10161D"/><circle cx="330" cy="242" r="14" fill="#B9C4CE"/>`;
+    }
     case 'time': return `<circle cx="240" cy="150" r="108" fill="${g}"/><circle cx="240" cy="150" r="108" fill="none" stroke="${accent}" stroke-width="13"/><path d="M240 150 V82M240 150 L292 178" stroke="#16202C" stroke-width="14" stroke-linecap="round"/><circle cx="240" cy="150" r="13" fill="${accent}"/><g fill="#16202C"><circle cx="240" cy="64" r="7"/><circle cx="240" cy="236" r="7"/><circle cx="154" cy="150" r="7"/><circle cx="326" cy="150" r="7"/></g>`;
     case 'chart': return `<path d="M70 40 V255 H430" stroke="${soft}" stroke-width="8" fill="none"/><g><rect x="110" y="185" width="52" height="70" fill="#5B6B7C"/><rect x="185" y="150" width="52" height="105" fill="#5B6B7C"/><rect x="260" y="112" width="52" height="143" fill="${soft}"/><rect x="335" y="66" width="52" height="189" fill="${accent}"/></g><path d="M105 175 L210 138 L285 100 L385 48" stroke="${g}" stroke-width="8" fill="none" stroke-linecap="round"/><path d="M352 42 h38 v38" stroke="${g}" stroke-width="8" fill="none" stroke-linecap="round"/>`;
     case 'warning': return `<path d="M240 38 L445 262 H35Z" fill="${accent}"/><path d="M240 78 L405 245 H75Z" fill="#3A2A08"/><rect x="228" y="128" width="24" height="72" rx="10" fill="${accent}"/><circle cx="240" cy="224" r="14" fill="${accent}"/>`;
@@ -1121,7 +1221,7 @@ function art(kind: SubjectKind, accent: string, soft: string): string {
     case 'mushroom': return `<rect width="480" height="300" fill="#241A14"/><path d="M0 252 H480 V300 H0Z" fill="#3A2A1E"/><g stroke="#C9A86A" stroke-width="6" stroke-linecap="round"><path d="M30 258 l70-8M150 266 l80-10M300 258 l90-8M60 282 l90-8M280 284 l110-10"/></g><g><path d="M96 252 v-58 q0-14 14-14 t14 14 v58Z" fill="#EFE6D2"/><path d="M58 196 a52 40 0 0 1 104 0Z" fill="#B56545"/><circle cx="92" cy="176" r="9" fill="#F4E9D4"/><circle cx="128" cy="186" r="7" fill="#F4E9D4"/></g><g><path d="M226 252 v-78 q0-16 16-16 t16 16 v78Z" fill="#F4EEDC"/><path d="M176 176 a66 50 0 0 1 132 0Z" fill="${accent}"/><circle cx="222" cy="148" r="11" fill="#FFF8E8"/><circle cx="268" cy="160" r="8" fill="#FFF8E8"/><circle cx="242" cy="132" r="7" fill="#FFF8E8"/></g><g><path d="M356 252 v-48 q0-12 12-12 t12 12 v48Z" fill="#EFE6D2"/><path d="M324 206 a44 34 0 0 1 88 0Z" fill="${soft}"/><circle cx="356" cy="190" r="7" fill="#FFF8E8"/></g><g fill="#FFE9B8" opacity=".8"><circle cx="150" cy="90" r="4"/><circle cx="320" cy="70" r="5"/><circle cx="400" cy="120" r="4"/><circle cx="80" cy="120" r="3"/></g>`;
     case 'icesculpture': return `<rect width="480" height="300" fill="#0E2A3E"/><path d="M70 262 h340 l-24-30 h-292Z" fill="#BFE8F5"/><path d="M150 232 q-34-64 22-104 q10-34 44-44 q-16 26-6 44 q44 8 62 44 q34-6 52 18 q-30 10-58 2 q-8 26-38 36Z" fill="#DFF6FF"/><path d="M196 196 q54-30 34-86 q-8-24 14-34" stroke="#DFF6FF" stroke-width="30" fill="none" stroke-linecap="round"/><path d="M244 76 l34 8 -30 14Z" fill="#F4FBFF"/><circle cx="246" cy="82" r="5" fill="#0E2A3E"/><path d="M196 150 l34 30 M252 138 l-18 44" stroke="#8FCBE8" stroke-width="6" stroke-linecap="round"/><g fill="${accent}"><path d="M92 70 l5 14 14 5-14 5-5 14-5-14-14-5 14-5Z"/><path d="M392 56 l4 11 11 4-11 4-4 11-4-11-11-4 11-4Z"/><circle cx="340" cy="112" r="4"/></g><path d="M0 272 H480 V300 H0Z" fill="#081C2A"/>`;
     case 'perfume': return `<rect width="480" height="300" fill="#241426"/><rect x="96" y="52" width="288" height="210" rx="14" fill="#3A2438"/><path d="M96 122 h288M96 192 h288" stroke="#241426" stroke-width="10"/>${[0,1,2,3,4,5].map(i=>`<g><rect x="${122+i*44}" y="${78+(i%2)*8}" width="26" height="36" rx="6" fill="${i%2?soft:accent}" opacity=".9"/><rect x="${130+i*44}" y="66" width="10" height="14" fill="#F4E9D8"/></g>`).join('')}${[0,1,2,3].map(i=>`<g><rect x="${140+i*58}" y="146" width="34" height="40" rx="8" fill="${i%2?accent:soft}" opacity=".85"/><rect x="${151+i*58}" y="132" width="12" height="16" fill="#F4E9D8"/></g>`).join('')}<rect x="196" y="206" width="88" height="48" rx="12" fill="${accent}"/><rect x="226" y="184" width="28" height="24" rx="5" fill="#F4E9D8"/><path d="M240 184 q-6-34 30-44" stroke="${soft}" stroke-width="6" fill="none" stroke-linecap="round"/><g fill="#FFF3D6"><circle cx="292" cy="132" r="5"/><circle cx="318" cy="112" r="4"/><circle cx="268" cy="108" r="3.5"/></g>`;
-    case 'station': return `<rect width="480" height="300" fill="#10182E"/><circle cx="404" cy="52" r="26" fill="#F4E9D8"/><rect x="52" y="86" width="376" height="16" rx="8" fill="#2A3648"/><path d="M84 102 v96M396 102 v96" stroke="#2A3648" stroke-width="14"/><rect x="150" y="118" width="180" height="58" rx="10" fill="${accent}"/><g fill="#FFF3D6">${[0,1,2,3].map(i=>`<rect x="${168+i*42}" y="132" width="28" height="26" rx="5"/>`).join('')}</g><path d="M118 176 h244 l-30 34 h-184Z" fill="#1C2A42"/><circle cx="176" cy="222" r="17" fill="#0A0F1E"/><circle cx="304" cy="222" r="17" fill="#0A0F1E"/><path d="M0 252 H480" stroke="${soft}" stroke-width="7"/><path d="M0 272 H480" stroke="#46586B" stroke-width="5"/>${[0,1,2,3,4,5,6,7].map(i=>`<path d="M${28+i*62} 244 v36" stroke="#3A2A20" stroke-width="10"/>`).join('')}<circle cx="96" cy="150" r="13" fill="#FFD35C"/><circle cx="96" cy="150" r="26" fill="#FFD35C" opacity=".25"/>`;
+    case 'station': return `<circle cx="404" cy="52" r="26" fill="#F4E9D8"/><path d="M52 96 L240 62 L428 96 L428 112 L52 112Z" fill="#2A3648"/><path d="M84 112 v118M396 112 v118" stroke="#2A3648" stroke-width="14"/><rect x="168" y="118" width="144" height="40" rx="8" fill="${accent}"/><circle cx="240" cy="138" r="15" fill="#FFF3D6"/><path d="M240 138 v-10M240 138 l8 5" stroke="#16202C" stroke-width="4" stroke-linecap="round"/><rect x="120" y="196" width="150" height="16" rx="7" fill="#6B4A2F"/><path d="M136 212 v26M254 212 v26" stroke="#6B4A2F" stroke-width="10"/><circle cx="96" cy="150" r="13" fill="#FFD35C"/><circle cx="96" cy="150" r="26" fill="#FFD35C" opacity=".25"/><path d="M60 252 H420M60 274 H420" stroke="#46586B" stroke-width="6"/>${[0,1,2,3,4,5].map(i=>`<path d="M${84+i*62} 246 v34" stroke="#3A2A20" stroke-width="10"/>`).join('')}`;
     case 'violin': return `<rect width="480" height="300" fill="#2A1A12"/><path d="M168 236 q-58-16-52-70 q4-38 44-48 q-22-30 6-54 q30-24 62 0 q28 24 6 54 q40 10 44 48 q6 54-52 70 q-30 8-58 0Z" fill="#A85A28"/><path d="M168 236 q-58-16-52-70 q4-38 44-48 q-22-30 6-54 q30-24 62 0 q28 24 6 54 q40 10 44 48 q6 54-52 70 q-30 8-58 0Z" fill="none" stroke="#6E3410" stroke-width="7"/><path d="M196 96 L252 30" stroke="#4A2A14" stroke-width="17" stroke-linecap="round"/><circle cx="262" cy="24" r="17" fill="none" stroke="#6E3410" stroke-width="9"/><path d="M188 92 L214 232M202 88 L226 232" stroke="#F4E9D8" stroke-width="3"/><path d="M150 150 q12 22 0 44M244 150 q-12 22 0 44" stroke="#3A1E0A" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M92 262 L386 66" stroke="${soft}" stroke-width="6" stroke-linecap="round"/><path d="M104 274 L398 78" stroke="${accent}" stroke-width="3" stroke-linecap="round" opacity=".8"/>`;
     case 'cable': return `<rect width="480" height="300" fill="#061C2B"/><path d="M0 64 Q60 46 120 64 T240 64 T360 64 T480 64 V300 H0Z" fill="#0E3A52"/><path d="M0 268 Q120 244 240 264 T480 260 V300 H0Z" fill="#0A141F"/><path d="M-10 238 C110 196 190 252 300 214 C380 188 430 206 490 186" stroke="${accent}" stroke-width="13" fill="none" stroke-linecap="round"/><path d="M-10 238 C110 196 190 252 300 214 C380 188 430 206 490 186" stroke="#F4E9D8" stroke-width="4" fill="none" stroke-dasharray="3 17" stroke-linecap="round"/><path d="M96 70 h150 l-22 30 h-106Z" fill="#2A3644"/><rect x="140" y="38" width="62" height="34" rx="6" fill="#33465A"/><path d="M236 92 q30 54 8 104" stroke="${soft}" stroke-width="6" fill="none" stroke-dasharray="8 9"/><g fill="#DFF6FF" opacity=".85"><circle cx="330" cy="120" r="6"/><circle cx="356" cy="96" r="4.5"/><circle cx="140" cy="160" r="5"/></g><path d="M368 150 q22-16 44 0 q-22 14-44 0Z" fill="${soft}"/><circle cx="398" cy="147" r="3.5" fill="#10222B"/>`;
     case 'forge': return `<rect width="480" height="300" fill="#1E140F"/><circle cx="118" cy="118" r="66" fill="#FF7A29" opacity=".28"/><circle cx="118" cy="118" r="38" fill="#FF9A3C" opacity=".55"/><path d="M52 252 h150 l-18-44 h-114Z" fill="#3A2A20"/><path d="M76 208 q42-30 84 0 l-10 18 h-64Z" fill="#5A4030"/><g fill="#FFC46B"><circle cx="96" cy="150" r="6"/><circle cx="132" cy="132" r="5"/><circle cx="112" cy="104" r="4"/><circle cx="150" cy="168" r="4"/></g><path d="M196 252 h150 v-26 h-58 l-22-34 h-70Z" fill="#2E2A33"/><path d="M196 252 h150" stroke="${soft}" stroke-width="6"/><path d="M300 118 l86-58" stroke="#8A6A42" stroke-width="15" stroke-linecap="round"/><rect x="368" y="34" width="58" height="40" rx="7" fill="#45414E" transform="rotate(34 397 54)"/><path d="M238 196 h96" stroke="${accent}" stroke-width="10" stroke-linecap="round"/><g stroke="#FFD35C" stroke-width="5" stroke-linecap="round"><path d="M286 178 l-14-22M312 182 l6-26M262 184 l-24-14"/></g><path d="M0 272 H480 V300 H0Z" fill="#120C08"/>`;
@@ -1438,6 +1538,10 @@ export interface SubjectArtOptions {
   /** Environment lighting from the line's meaning/depth: no sun disc
    * or light rays at depth unless the line says sunlight is present. */
   light?: 'surface' | 'dim' | 'dark';
+  /** The spoken word that named this subject: kinds that cover
+   * several pictures (rain = rain/river/waterfall/flood/drought)
+   * draw the one the line actually said, not the kind default. */
+  cue?: string;
   /** Composition focus: crop window shifts/scales per scene meaning
    * so framing visibly changes, never same static frame swapped. */
   focus?: { x: number; y: number; scale: number };
@@ -1456,6 +1560,12 @@ export interface SubjectArtOptions {
    * scales down a step, leaving a clear foreground zone where the
    * reacting people stand — people never overlap the subject art. */
   payoff?: boolean;
+  /** Visible10: eyebrow/hero are suppressed on this composed-object
+   * scene (parallel type logic, not changed here), so the staged
+   * frame itself must carry the top of the frame: subject rises a
+   * step at the SAME scale (never enlarged — objects too big) and
+   * the backdrop shape reaches up into the space type would hold. */
+  typeSuppressed?: boolean;
 }
 export type StageGrammar = 'poster' | 'hero-right' | 'hero-left' | 'close' | 'band';
 
@@ -1527,7 +1637,7 @@ const STAGE_PLACE: Record<string, Record<StageGrammar, [number, number, number]>
   // at the SAME scale (never enlarged into too-big), backdrop
   // shapes stretch up behind it, and a foreground horizon layer
   // carries the lower third under the caption.
-  '9:16': { poster: [0.44, 29, 206], 'hero-right': [0.42, 48, 212], 'hero-left': [0.42, 20, 212], close: [0.47, 22, 198], band: [0.45, 27, 204] },
+  '9:16': { poster: [0.44, 29, 172], 'hero-right': [0.42, 48, 178], 'hero-left': [0.42, 20, 178], close: [0.47, 22, 166], band: [0.45, 27, 172] }, // visible9: same scale (not bigger), raised into the dead middle band; backdrop/hills fill below
   '1:1': { poster: [0.5, 30, 82], 'hero-right': [0.49, 44, 85], 'hero-left': [0.49, 20, 85], close: [0.55, 18, 62], band: [0.52, 25, 78] },
   '4:5': { poster: [0.42, 19, 120], 'hero-right': [0.41, 30, 123], 'hero-left': [0.41, 12, 123], close: [0.46, 10, 96], band: [0.43, 17, 117] },
 };
@@ -1538,7 +1648,64 @@ const STAGE_ZOOM: Record<StageGrammar, number> = { poster: 1, 'hero-right': 1, '
  * visible edge to edge; the art's own background colour becomes a
  * designed backdrop shape (arch/disc/ring/horizon) behind a large,
  * grounded subject. No flat full-frame rect, no random sun disc. */
-function stagedArtSvg(kind: SubjectKind, accent: string, soft: string, opts: SubjectArtOptions, variant: number): string {
+export interface StagedArtParts {
+  /** Designed stage (arch/disc/horizon/shadow) ONLY — transparent
+   * everywhere else. This is background, never the object. */
+  backdropSvg: string;
+  /** The object ONLY, transparent background (PNG/SVG-style cut-out):
+   * no backdrop, no ground, no full-canvas rect baked in. */
+  objectSvg: string;
+  /** Object's own box in stage % — moving/resizing/motion on this
+   * layer moves the object alone, never the background. */
+  box: { x: number; y: number; width: number; height: number };
+}
+/** Owner architecture verdict 2026-12-24: background and object were
+ * ONE layer, so object motion animated the whole frame and the object
+ * could not be edited separately (text could, being its own layer).
+ * Staged art is therefore produced as two separate transparent
+ * layers: backdrop (background) + object (its own box). */
+/** Transparent cut-out (visible round 2026-12-24): stripping only the
+ * full-canvas rect left the art's baked environment bands inside the
+ * object layer — full-width ground/water/road paths reaching both
+ * edges and the bottom. A relation/extra object then carried a
+ * rectangular chunk of its own background, and moving the object
+ * moved that chunk over the scene background. Object art must be
+ * backgroundless (PNG/SVG-style): bands and ground planks are
+ * removed, the subject shapes stay, and a soft shadow (added by the
+ * caller when something was stripped) grounds it on any world.
+ * Paths starting at M0 300 are craft-scene compositions, not filler
+ * bands, and stay; the bridge deck/cables ARE the object, so its
+ * horizontal lines stay too. */
+function transparentObjectArt(raw: string, kind: SubjectKind): { svg: string; stripped: boolean } {
+  let stripped = false;
+  const drop = (re: RegExp, keep?: (m: string) => boolean) => {
+    svg = svg.replace(re, (m) => { if (keep?.(m)) return m; stripped = true; return ''; });
+  };
+  let svg = raw;
+  drop(/<rect width="480" height="300"[^>]*\/>/);
+  // Environment band: starts at the left edge above the bottom,
+  // spans to 480 and closes along the bottom (or the top, whale
+  // surface). Subject silhouettes starting at M0 300 are kept.
+  drop(/<path d="M0 (\d+(?:\.\d+)?) [^"]*480[^"]*(?:V300 H0Z|V0 H0Z)"[^>]*\/>/g,
+    (m) => /^<path d="M0 300 /.test(m));
+  // Ground plank / track / furrow lines across the whole canvas.
+  if (kind !== 'bridge') drop(/<path d="M0 \d+(?:\.\d+)? H480(?:M0 \d+(?:\.\d+)? H480)*"[^>]*\/>/g);
+  return { svg, stripped };
+}
+const OBJECT_SHADOW = '<ellipse cx="240" cy="272" rx="106" ry="9" fill="#000" opacity=".13"/>';
+/** Kinds whose world legitimately carries the sun disc. */
+const SUN_WORLD: SubjectKind[] = ['farm', 'village', 'mountain', 'forest', 'orchard', 'mangrove', 'climate'];
+/** Baked corner sun/moon disc: most art stamps an orange disc in a
+ * top corner whatever the scene. On a separate object layer it
+ * reads as a second random sun floating beside the subject (and
+ * duplicates across composed objects). Keep it only where the sun
+ * belongs to the world and the light is surface. */
+function stripCornerSun(svg: string, kind: SubjectKind, light: 'surface' | 'dim' | 'dark' = 'surface'): string {
+  if (SUN_WORLD.includes(kind) && light === 'surface') return svg;
+  return svg.replace(/<circle cx="(\d+(?:\.\d+)?)" cy="(\d+(?:\.\d+)?)" r="(\d+(?:\.\d+)?)"[^>]*\/>/g,
+    (m, cx, cy, r) => (+cy <= 82 && +r >= 20 && (+cx <= 115 || +cx >= 365)) ? '' : m);
+}
+function stagedArtParts(kind: SubjectKind, accent: string, soft: string, opts: SubjectArtOptions, variant: number): StagedArtParts {
   const grammar = opts.stage!;
   const aspect = opts.aspect ?? '16:9';
   const [W, H] = STAGE_CANVAS[aspect];
@@ -1555,13 +1722,19 @@ function stagedArtSvg(kind: SubjectKind, accent: string, soft: string, opts: Sub
     tx += W * 0.06;
     ty -= H * (H > W ? 0.055 : 0.07);
   }
-  const raw = art(kind, accent, soft);
+  // Visible10 baseline: type-suppressed scenes (9:16 lighthouse
+  // 1/2/4, potter 2/3, bakery 1) left the top third dead empty —
+  // the subject sat where it sits under a headline that is no
+  // longer there. Rise into that space at the same scale; the
+  // backdrop/horizon below stretch to meet it, caption reserve
+  // and margin scale unchanged.
+  if (opts.typeSuppressed) ty -= H * (H > W ? 0.065 : 0.045);
+  const raw = art(kind, accent, soft, opts.cue);
   const bgFill = raw.match(/<rect width="480" height="300" fill="([^"]+)"/)?.[1] ?? null;
   // Strip the art's own full-width ground plank too: scaled into
   // the stage it read as a black bar jutting past the subject to
   // both frame edges. The staged shadow/horizon grounds it instead.
-  let inner = raw.replace(/<rect width="480" height="300"[^>]*\/>/, '')
-    .replace(/<path d="M0 \d+(?:\.\d+)? H480[^"]*"[^>]*\/>/g, '')
+  let inner = transparentObjectArt(raw, kind).svg
     // Baked wide ground disc (pottery rx196 at cy266): staged, it
     // spread wider than the subject and doubled with the staged
     // shadow into a flat plate under the scene (visible proof
@@ -1574,13 +1747,16 @@ function stagedArtSvg(kind: SubjectKind, accent: string, soft: string, opts: Sub
   // competing with the subject and the type. Keep it only where the
   // sun belongs to the world (farm/village/mountain/forest/orchard/
   // mangrove/climate) and the light is surface; strip elsewhere.
-  const SUN_WORLD: SubjectKind[] = ['farm', 'village', 'mountain', 'forest', 'orchard', 'mangrove', 'climate'];
-  if (!SUN_WORLD.includes(kind) || (opts.light ?? 'surface') !== 'surface') {
-    inner = inner.replace(/<circle cx="(\d+(?:\.\d+)?)" cy="(\d+(?:\.\d+)?)" r="(\d+(?:\.\d+)?)"[^>]*\/>/g,
-      (m, cx, cy, r) => (+cy <= 82 && +r >= 20 && (+cx <= 115 || +cx >= 365)) ? '' : m);
-  }
+  inner = stripCornerSun(inner, kind, opts.light ?? 'surface');
   // Staged sea is a surface scene (boat on waves), not the deep:
   // underwater bubbles/fish/rays over it read as clutter in the sky.
+  // Visible7: baked solar sun shouted over subject+type (electricity
+  // scene) — same sun, softer presence; lighthouse beam likewise.
+  if (kind === 'solar') inner = inner
+    .replace('<circle cx="352" cy="68" r="40" fill="#F2B544"/>', '<circle cx="352" cy="68" r="34" fill="#F2B544" opacity=".68"/>')
+    .replace('r="54" fill="#F2B544" opacity=".25"', 'r="46" fill="#F2B544" opacity=".12"')
+    .replace('<g stroke="#F2B544" stroke-width="6"', '<g stroke="#F2B544" stroke-width="5" opacity=".55"');
+  if (kind === 'lighthouse') inner = inner.replace('opacity=".32"/>', 'opacity=".2"/>');
   if (kind !== 'sea') inner += livingLayer(kind, accent, soft, opts.light ?? 'surface');
   const cx = tx + 240 * s, groundY = ty + 264 * s;
   // Backdrop is the art's world colour walked toward white: a solid
@@ -1605,18 +1781,25 @@ function stagedArtSvg(kind: SubjectKind, accent: string, soft: string, opts: Sub
   // shape a designed falloff instead of a flat fill.
   const worldBg = opts.worldBg && /^#[0-9A-Fa-f]{6}$/.test(opts.worldBg) ? opts.worldBg : null;
   const bgLum = worldBg ? luminance(worldBg) : 0.3;
-  const tinted = worldBg ? mix2(worldBg, accent, 0.3) : mix2(soft, accent, 0.38); // visible6: less accent mud in the disc
+  const tinted = worldBg ? mix2(worldBg, accent, bgLum > 0.42 ? 0.15 : bgLum < 0.22 ? 0.16 : 0.22) : mix2(soft, accent, 0.38); // visible10: dark/mid backdrop follows the world colour — full accent mix turned the grey-teal lighthouse payoff backdrop/hills olive-brown under a teal top; accent is a kiss, not a repaint
   const backdropTop = bgLum < 0.22 ? mixW(tinted, 0.1)
-    : bgLum > 0.42 ? mix2(tinted, '#101408', 0.14) : mixW(tinted, 0.08);
+    : bgLum > 0.42 ? mix2(tinted, '#101408', 0.24) : mixW(tinted, 0.08); // visible9: pale backdrop deeper, designed colour not washed
   const backdropBottom = bgLum < 0.22 ? mix2(tinted, '#05090F', 0.35)
     : mix2(tinted, accent, 0.25);
-  const hillFar = worldBg ? mix2(mix2(worldBg, accent, 0.38), bgLum < 0.22 ? '#FFFFFF' : '#101408', bgLum < 0.22 ? 0.1 : 0.06)
+  // visible7 iter2: pale hills stay world-coloured, not pink
+  // Visible10: hills are the WORLD's ground, stepped in lightness
+  // from the world colour itself — accent only tints. The old
+  // 0.22-0.55 accent walk dragged gold-accent hills olive-brown
+  // under grey/teal tops (lighthouse payoff) and pink under pale
+  // worlds. Pale hills deepen toward sage ink instead of lifting
+  // to white, so pale mint frames gain depth, not wash.
+  const hillFar = worldBg ? mix2(mix2(worldBg, accent, bgLum > 0.42 ? 0.12 : bgLum < 0.22 ? 0.12 : 0.18), bgLum < 0.22 ? '#FFFFFF' : '#101408', bgLum < 0.22 ? 0.1 : 0.14)
     : mix2(mix2(soft, accent, 0.45), '#FFFFFF', 0.12);
-  const hillNear = worldBg ? mix2(mix2(worldBg, accent, 0.55), bgLum < 0.22 ? '#05090F' : '#FFFFFF', bgLum < 0.22 ? 0.18 : 0.1)
+  const hillNear = worldBg ? mix2(mix2(worldBg, accent, bgLum > 0.42 ? 0.18 : bgLum < 0.22 ? 0.2 : 0.28), bgLum < 0.22 ? '#05090F' : '#101408', bgLum < 0.22 ? 0.18 : 0.2)
     : mix2(mix2(accent, soft, 0.45), '#FFFFFF', 0.1);
   // Backdrop stays a stage, never the picture: softer than the
   // subject so the arch/disc cannot dominate the frame.
-  const backdropOpacity = worldBg ? 0.26 : 0.24; // visible6: backdrop supports, subject+type lead
+  const backdropOpacity = (worldBg ? 0.32 : 0.28) * (H > W && grammar === 'poster' ? 0.85 : 1) * (opts.typeSuppressed ? 1.3 : 1); // visible10 iter2: suppressed stage shape is the top composition, needs presence // visible9: backdrop carries depth/contrast on pale worlds (was washed out); still softer than subject
   // Backdrop fades out toward the ground instead of ending in a
   // hard straight/curved edge across the frame (visible proof
   // 2026-12-24: arch bottom cut a visible line through the
@@ -1644,7 +1827,17 @@ function stagedArtSvg(kind: SubjectKind, accent: string, soft: string, opts: Sub
     const vw = W * 0.97, vh = H * 0.97;
     const vx = (W - vw) / 2 + ((variant % 3) - 1) * W * 0.008;
     const vy = (H - vh) / 2 + ((variant % 2) ? -1 : 1) * H * 0.006;
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${r(vx)} ${r(vy)} ${r(vw)} ${r(vh)}" preserveAspectRatio="xMidYMid slice"><g transform="translate(${r(ex)} ${r(ey)}) scale(${cover})">${env}</g></svg>`;
+    void env;
+    const bgRect = raw.match(/<rect width="480" height="300"[^>]*\/>/)?.[0] ?? '';
+    const objectBody = raw.replace(/<rect width="480" height="300"[^>]*\/>/, '') + livingLayer(kind, accent, soft, opts.light ?? 'surface');
+    // Architecture (owner): sea is background, subject is a
+    // separate transparent object layer fitted with margin —
+    // never a cover-bleed object filling the whole frame.
+    return {
+      backdropSvg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${r(vx)} ${r(vy)} ${r(vw)} ${r(vh)}" preserveAspectRatio="xMidYMid slice"><g transform="translate(${r(ex)} ${r(ey)}) scale(${cover})">${bgRect}</g></svg>`,
+      objectSvg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" preserveAspectRatio="xMidYMid meet">${objectBody}${detailLayer(variant, accent, soft, opts.light ?? 'surface', kind)}</svg>`,
+      box: { x: tx / W * 100, y: ty / H * 100, width: 480 * s / W * 100, height: 300 * s / H * 100 },
+    };
   }
   const tall = H > W;
   let backdrop = '';
@@ -1652,8 +1845,12 @@ function stagedArtSvg(kind: SubjectKind, accent: string, soft: string, opts: Sub
     // Tall frames: the arch rises into the empty middle (light disc
     // + ring inside it) so type / arch / subject / caption stack
     // with no dead band; wide frames keep the arch behind subject.
-    const w = 238 * s, x = cx - w / 2;
-    const y = tall ? Math.max(H * 0.27, ty - 86) : Math.max(10, ty - 6);
+    const w = (tall ? 202 : 238) * s, x = cx - w / 2; // visible7: tall arch narrower, no pink tower
+    // Visible10: with type suppressed the arch itself is the top
+    // of the composition — it rises near the frame top instead of
+    // starting a fifth down under a headline that is not there.
+    const y = opts.typeSuppressed ? H * (tall ? 0.05 : 0.07)
+      : tall ? Math.max(H * 0.21, ty - 86) : Math.max(10, ty - 6); // visible9: arch rises through tall middle, no dead band
     // Tail runs well under the foreground hills and fades out
     // (bdFill gradient), so no straight bottom edge is visible.
     const h = groundY + 44 - y;
@@ -1666,22 +1863,32 @@ function stagedArtSvg(kind: SubjectKind, accent: string, soft: string, opts: Sub
   } else if (grammar === 'close') {
     // Tall: backdrop is a tall ellipse reaching up into the
     // middle band, not a disc stranded behind the subject.
-    const cy = tall ? ty + 118 * s : ty + 146 * s;
-    backdrop = `${bdDefs}<ellipse cx="${r(cx)}" cy="${r(cy)}" rx="${r(106 * s)}" ry="${r((tall ? 128 : 106) * s)}" fill="${bdFill}"/>`;
+    // Visible10: type-suppressed, the ellipse stretches to near
+    // the frame top so the top third is designed stage light.
+    const cy = opts.typeSuppressed ? H * (tall ? 0.34 : 0.42) : tall ? ty + 104 * s : ty + 146 * s;
+    const ry = opts.typeSuppressed ? H * (tall ? 0.3 : 0.36) : (tall ? 158 : 106) * s;
+    backdrop = `${bdDefs}<ellipse cx="${r(cx)}" cy="${r(cy)}" rx="${r(opts.typeSuppressed ? Math.max(106 * s, W * (tall ? 0.3 : 0.24)) : 106 * s)}" ry="${r(ry)}" fill="${bdFill}"/>`; // visible10 iter2: suppressed ellipse widened — narrow tall ellipse read as a spire/rocket behind the subject
   } else if (grammar === 'band') {
     // Designed layered horizon in the world's own colours: far and
     // near hills bleed off both frame edges and the bottom, so no
     // hard bottom edge / grey plank floats in the frame (visible3
     // baseline: grey slab with a visible lower edge in 16:9).
-    const hillTop = groundY - (tall ? 150 : 112) * s;
+    const hillTop = groundY - (tall ? 205 : 112) * s; // visible9: band horizon rises into tall middle
     // No band sun disc: it read as a pale grey moon stamped behind
     // indoor subjects (kiln/spinning wheel) — same random-sun class.
-    backdrop = `<path d="M-24 ${r(H + 24)} V${r(hillTop + 52)} Q${r(W * 0.28)} ${r(hillTop - 34)} ${r(W * 0.52)} ${r(hillTop + 30)} Q${r(W * 0.78)} ${r(hillTop - 38)} ${r(W + 24)} ${r(hillTop + 44)} V${r(H + 24)} Z" fill="${hillFar}" opacity=".3"/>`
-      + `<path d="M-24 ${r(H + 24)} V${r(groundY - 18 * s)} Q${r(W * 0.3)} ${r(groundY - 64 * s)} ${r(W * 0.55)} ${r(groundY - 22 * s)} Q${r(W * 0.8)} ${r(groundY - 58 * s)} ${r(W + 24)} ${r(groundY - 14 * s)} V${r(H + 24)} Z" fill="${hillNear}" opacity=".36"/>`
-      + `<path d="M-24 ${r(groundY - 18 * s)} Q${r(W * 0.3)} ${r(groundY - 64 * s)} ${r(W * 0.55)} ${r(groundY - 22 * s)} Q${r(W * 0.8)} ${r(groundY - 58 * s)} ${r(W + 24)} ${r(groundY - 14 * s)}" fill="none" stroke="${accent}" stroke-width="2.5" opacity=".16"/>`;
+    // Visible10: type-suppressed band gets the same tall stage
+    // ellipse behind the subject, above its horizon, so the top
+    // of the frame is composed instead of dead world colour.
+    backdrop = (opts.typeSuppressed
+      ? `${bdDefs}<ellipse cx="${r(cx)}" cy="${r(H * (tall ? 0.32 : 0.4))}" rx="${r(Math.max(100 * s, W * (tall ? 0.3 : 0.24)))}" ry="${r(H * (tall ? 0.29 : 0.35))}" fill="${bdFill}"/>` : '')
+      + `<path d="M-24 ${r(H + 24)} V${r(hillTop + 52)} Q${r(W * 0.28)} ${r(hillTop - 34)} ${r(W * 0.52)} ${r(hillTop + 30)} Q${r(W * 0.78)} ${r(hillTop - 38)} ${r(W + 24)} ${r(hillTop + 44)} V${r(H + 24)} Z" fill="${hillFar}" opacity=".48"/>`
+      + `<path d="M-24 ${r(H + 24)} V${r(groundY - 18 * s)} Q${r(W * 0.3)} ${r(groundY - 64 * s)} ${r(W * 0.55)} ${r(groundY - 22 * s)} Q${r(W * 0.8)} ${r(groundY - 58 * s)} ${r(W + 24)} ${r(groundY - 14 * s)} V${r(H + 24)} Z" fill="${hillNear}" opacity=".54"/>`
+      + `<path d="M-24 ${r(groundY - 18 * s)} Q${r(W * 0.3)} ${r(groundY - 64 * s)} ${r(W * 0.55)} ${r(groundY - 22 * s)} Q${r(W * 0.8)} ${r(groundY - 58 * s)} ${r(W + 24)} ${r(groundY - 14 * s)}" fill="none" stroke="${accent}" stroke-width="2.5" opacity=".08"/>`; // visible10 iter2: horizon line was a straight ruled edge across pale frames
   } else {
-    const cy = tall ? ty + 112 * s : ty + 140 * s;
-    backdrop = `${bdDefs}<ellipse cx="${r(cx)}" cy="${r(cy)}" rx="${r(96 * s)}" ry="${r((tall ? 124 : 96) * s)}" fill="${bdFill}"/>`;
+    // Visible10: same top-reach when type is suppressed.
+    const cy = opts.typeSuppressed ? H * (tall ? 0.34 : 0.42) : tall ? ty + 100 * s : ty + 140 * s;
+    const ry = opts.typeSuppressed ? H * (tall ? 0.3 : 0.36) : (tall ? 152 : 96) * s;
+    backdrop = `${bdDefs}<ellipse cx="${r(cx)}" cy="${r(cy)}" rx="${r(opts.typeSuppressed ? Math.max(96 * s, W * (tall ? 0.3 : 0.24)) : 96 * s)}" ry="${r(ry)}" fill="${bdFill}"/>`; // visible10 iter2: widened as above
   }
   // Foreground horizon: layered hills bleed off both edges and
   // the bottom under the subject, so the lower frame (tall
@@ -1689,10 +1896,11 @@ function stagedArtSvg(kind: SubjectKind, accent: string, soft: string, opts: Sub
   // empty world colour. Band already carries its own horizon.
   if (grammar !== 'band') {
     const fgTop = groundY + (tall ? 16 : 12);
-    backdrop += `<path d="M-24 ${r(H + 24)} V${r(fgTop + 26)} Q${r(W * 0.3)} ${r(fgTop - 18)} ${r(W * 0.55)} ${r(fgTop + 16)} Q${r(W * 0.8)} ${r(fgTop - 14)} ${r(W + 24)} ${r(fgTop + 22)} V${r(H + 24)} Z" fill="${hillFar}" opacity=".16"/>`
-      + `<path d="M-24 ${r(H + 24)} V${r(fgTop + (tall ? 74 : 40))} Q${r(W * 0.32)} ${r(fgTop + (tall ? 34 : 16))} ${r(W * 0.58)} ${r(fgTop + (tall ? 66 : 34))} Q${r(W * 0.82)} ${r(fgTop + (tall ? 38 : 18))} ${r(W + 24)} ${r(fgTop + (tall ? 70 : 38))} V${r(H + 24)} Z" fill="${hillNear}" opacity=".2"/>`;
+    // Visible10: hill opacity up a step — at .19/.23 the ground
+    // vanished on pale mint worlds and the lower frame washed out.
+    backdrop += `<path d="M-24 ${r(H + 24)} V${r(fgTop + 26)} Q${r(W * 0.3)} ${r(fgTop - 18)} ${r(W * 0.55)} ${r(fgTop + 16)} Q${r(W * 0.8)} ${r(fgTop - 14)} ${r(W + 24)} ${r(fgTop + 22)} V${r(H + 24)} Z" fill="${hillFar}" opacity=".27"/>`
+      + `<path d="M-24 ${r(H + 24)} V${r(fgTop + (tall ? 74 : 40))} Q${r(W * 0.32)} ${r(fgTop + (tall ? 34 : 16))} ${r(W * 0.58)} ${r(fgTop + (tall ? 66 : 34))} Q${r(W * 0.82)} ${r(fgTop + (tall ? 38 : 18))} ${r(W + 24)} ${r(fgTop + (tall ? 70 : 38))} V${r(H + 24)} Z" fill="${hillNear}" opacity=".33"/>`;
   }
-  const shadow = `<ellipse cx="${r(cx)}" cy="${r(groundY + 6)}" rx="${r(106 * s)}" ry="${r(9 * s)}" fill="#000" opacity=".13"/>`;
   const mirror = variant % 5 === 2 && grammar !== 'hero-left' && grammar !== 'hero-right';
   // Staged sea redrawn as a water scene (visible5 baseline: the
   // rounded-rect shore clip still read as a card with vertical
@@ -1701,7 +1909,7 @@ function stagedArtSvg(kind: SubjectKind, accent: string, soft: string, opts: Sub
   // crests, light reflection under the boat and a soft light
   // disc behind the sail. Margin kept: waves sit inside the art
   // canvas, never cover-bleed to the frame edges.
-  const seaScene = `<circle cx="332" cy="94" r="48" fill="${accent}" opacity=".26"/>`
+  const seaScene = `<circle cx="332" cy="94" r="48" fill="${accent}" opacity=".14"/>`
     + `<path d="M20 210 Q80 184 140 206 T260 206 T380 202 T460 198 Q472 238 448 262 Q362 292 240 290 Q112 292 44 268 Q14 242 20 210Z" fill="#2E7FA3" opacity=".75"/>`
     + `<path d="M10 234 Q72 208 134 230 T258 230 T382 226 T470 222 Q476 258 446 278 Q350 300 238 298 Q120 300 46 282 Q8 264 10 234Z" fill="#1D6F8E" opacity=".92"/>`
     + `<path d="M150 198 L332 198 L300 226 L184 226Z" fill="#F4F6F8"/><path d="M150 198 L332 198 L324 208 L160 208Z" fill="${accent}" opacity=".85"/>`
@@ -1711,7 +1919,7 @@ function stagedArtSvg(kind: SubjectKind, accent: string, soft: string, opts: Sub
     + `<g stroke="${accent}" stroke-width="5" stroke-linecap="round" opacity=".55"><path d="M222 240 h26M214 254 h34M224 268 h24M216 282 h30"/></g>`
     + `<g fill="#EAF7FC" opacity=".85"><circle cx="70" cy="252" r="4"/><circle cx="402" cy="246" r="4"/><circle cx="356" cy="272" r="3.5"/><circle cx="96" cy="278" r="3.5"/></g>`
     + `<path d="M96 282 q16-12 32 0 q-16 11-32 0Z" fill="${accent}" opacity=".9"/><circle cx="121" cy="280" r="2.6" fill="#10222B"/>`;
-  const body = kind === 'sea' ? seaScene : inner;
+  const body = kind === 'sea' && !/lake|pond|coast|beach|shore/i.test(opts.cue ?? '') ? seaScene : inner;
   const placed = `<g transform="translate(${tx} ${ty}) scale(${s})">${mirror ? `<g transform="translate(480 0) scale(-1 1)">${body}</g>` : body}</g>`;
   const zoom = STAGE_ZOOM[grammar];
   const vw = W / zoom, vh = H / zoom;
@@ -1724,18 +1932,67 @@ function stagedArtSvg(kind: SubjectKind, accent: string, soft: string, opts: Sub
   };
   const [fx, fy, fs] = frameShift[grammar];
   const view = `${r((W - vw * fs) / 2 + fx * W)} ${r((H - vh * fs) / 2 + fy * H)} ${r(vw * fs)} ${r(vh * fs)}`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${view}" preserveAspectRatio="xMidYMid slice">${backdrop}${shadow}${placed}</svg>`;
+  const [vx2, vy2, vw2, vh2] = view.split(' ').map(Number);
+  return {
+    // Ground shadow travels WITH the object (in object coords), so
+    // dragging the object never leaves its shadow behind on the bg.
+    backdropSvg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${view}" preserveAspectRatio="xMidYMid slice">${backdrop}</svg>`,
+    objectSvg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" preserveAspectRatio="xMidYMid meet"><ellipse cx="240" cy="272" rx="106" ry="9" fill="#000" opacity=".13"/>${mirror ? `<g transform="translate(480 0) scale(-1 1)">${body}</g>` : body}${detailLayer(variant, accent, soft, opts.light ?? 'surface', kind)}</svg>`,
+    box: { x: (tx - vx2) / vw2 * 100, y: (ty - vy2) / vh2 * 100, width: 480 * s / vw2 * 100, height: 300 * s / vh2 * 100 },
+  };
+}
+function stagedArtSvg(kind: SubjectKind, accent: string, soft: string, opts: SubjectArtOptions, variant: number): string {
+  const parts = stagedArtParts(kind, accent, soft, opts, variant);
+  // Legacy single-svg composition (other callers): backdrop layer
+  // with the transparent object nested at its own box.
+  const b = parts.box;
+  const nested = parts.objectSvg.replace('<svg ', `<svg x="${b.x}%" y="${b.y}%" width="${b.width}%" height="${b.height}%" `);
+  return parts.backdropSvg.replace(/<\/svg>$/, `${nested}</svg>`);
+}
+/** Object box for a staged grammar (for model-drawn transparent art
+ * that must sit where the library object would, in its own layer). */
+export function stagedObjectBox(aspect: '16:9'|'9:16'|'1:1'|'4:5', grammar: StageGrammar, payoff = false) {
+  const [W, H] = STAGE_CANVAS[aspect];
+  let [s, tx, ty] = STAGE_PLACE[aspect][grammar];
+  if (payoff) { s *= 0.88; tx += W * 0.06; ty -= H * (H > W ? 0.055 : 0.07); }
+  return { x: tx / W * 100, y: ty / H * 100, width: 480 * s / W * 100, height: 300 * s / H * 100 };
+}
+/** Two separate layers: backdrop (background, full frame, click-
+ * through while editing) + object (transparent, own box, individually
+ * selectable/movable/resizable, motion applies to it alone). */
+export function stagedSubjectElements(
+  kind: SubjectKind, label: string, id: string, accent: string, soft: string, opts: SubjectArtOptions = {},
+): CanvasElement[] {
+  const parts = stagedArtParts(kind, accent, soft, { ...opts, fullFrame: true, stage: opts.stage ?? 'poster' }, Math.abs(opts.variant ?? 0));
+  const url = (svg: string) => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  return [
+    { id: `${id}-backdrop`, type: 'image', label: `Director backdrop: ${label}`,
+      x: 0, y: 0, width: 100, height: 100, color: accent, fontSize: 16, opacity: 1,
+      animation: 'fade', delay: 0, animDuration: 0.5, exitAnimation: 'none', zIndex: 9,
+      diagram: true, fullBleed: true, imageUrl: url(parts.backdropSvg) },
+    { id, type: 'image', label: `Director subject visual: ${label}`,
+      ...parts.box, color: accent, fontSize: 16, opacity: 1,
+      animation: 'fade', delay: 0.2, animDuration: 0.6, zIndex: 10,
+      diagram: true, fullBleed: false, imageUrl: url(parts.objectSvg) },
+  ];
 }
 export function subjectArtSvg(kind: SubjectKind, accent: string, soft: string, opts: SubjectArtOptions = {}): string {
   const variant = Math.abs(opts.variant ?? 0);
   const treatment = opts.treatment ?? 'flat';
   if (opts.fullFrame && opts.stage) return stagedArtSvg(kind, accent, soft, opts, variant);
-  // Frameless: strip the art's full-canvas background rect so the
-  // object sits in the one whole frame, not in a rectangular card.
-  let inner = opts.fullFrame ? art(kind, accent, soft)
-    : art(kind, accent, soft).replace(/<rect width="480" height="300"[^>]*\/>/, '');
+  // Frameless: the object is a transparent cut-out — no full-canvas
+  // rect and no baked ground/water/road band — so it sits in the one
+  // whole frame on any background, not in a rectangular card, and
+  // its motion moves the object alone (owner 2026-12-24).
+  let inner: string;
+  if (opts.fullFrame) {
+    inner = art(kind, accent, soft, opts.cue);
+  } else {
+    const cut = transparentObjectArt(art(kind, accent, soft, opts.cue), kind);
+    inner = (cut.stripped ? OBJECT_SHADOW : '') + stripCornerSun(cut.svg, kind, opts.light ?? 'surface');
+  }
   if (opts.secondary && opts.secondary !== kind && !['sea','time','people','chart','depth'].includes(opts.secondary) && !UNDERWATER.includes(kind)) {
-    inner += `<g transform="translate(318 178) scale(.34)">${art(opts.secondary, accent, soft).replace(/<rect width="480" height="300"[^>]*\/>/, '')}</g>`;
+    inner += `<g transform="translate(318 178) scale(.34)">${stripCornerSun(transparentObjectArt(art(opts.secondary, accent, soft), opts.secondary).svg, opts.secondary, opts.light ?? 'surface')}</g>`;
   }
   if (!UNDERWATER.includes(kind)) inner += detailLayer(variant, accent, soft, opts.light ?? 'surface', kind);
   inner += livingLayer(kind, accent, soft, opts.light ?? 'surface');
@@ -1831,7 +2088,7 @@ export function subjectArtElement(
     + `<rect x="14" y="10" width="452" height="264" rx="${frame.radius}" fill="${frame.frameBg}"/>`
     + `<rect x="14" y="10" width="452" height="264" rx="${frame.radius}" fill="none" stroke="${frame.frameStroke}" stroke-width="${frame.strokeWidth}"/>`
     + `<clipPath id="card"><rect x="22" y="18" width="436" height="248" rx="${Math.max(2, frame.radius - 6)}"/></clipPath>`
-    + `<g clip-path="url(#card)"><g transform="translate(24 20) scale(.9 .82)">${art(kind, accent, soft)}</g>`
+    + `<g clip-path="url(#card)"><g transform="translate(24 20) scale(.9 .82)">${art(kind, accent, soft, opts.cue)}</g>`
     + `<path d="M-40 274 L300 -20 L390 -20 L50 274Z" fill="#FFF" opacity=".10"/></g></svg>`;
   return {
     id, type: 'image', label: `Director subject visual: ${label}`,
@@ -1845,9 +2102,11 @@ export function subjectArtElement(
 export function subjectVisualElement(
   scene: Scene, accent: string, soft: string, fullFrame = false,
 ): CanvasElement | null {
-  const subject = subjectForCaption(scene.caption);
+  const subject = subjectsForCaption(scene.caption)[0] ?? null;
   if (!subject) return null;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300">${art(subject.kind, accent, soft)}</svg>`;
+  // Separate transparent object layer, never baked into a background.
+  const cut = transparentObjectArt(art(subject.kind, accent, soft, subject.cue), subject.kind);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300">${cut.stripped ? OBJECT_SHADOW : ''}${cut.svg}</svg>`;
   return {
     id: `${scene.id}-repo-subject`,
     type: 'image',

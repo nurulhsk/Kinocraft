@@ -15,6 +15,7 @@ import { ParticleCanvas } from './ParticleCanvas';
 import { sceneCaptionTiming } from '../utils/subtitles';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { sameLayerVisual, sortStageLayers } from '../utils/stageLayerCache';
+import { cycleSelectionAt, isDecorativeOverlay } from '../utils/stageSelection';
 import {
   ArrowRight,
   Captions,
@@ -214,14 +215,14 @@ export function StageCanvas({
   const readOnly = Boolean(exportSize) || isPlaying;
   // Owner 2026-12-24: separate things in the timeline were not
   // editable on screen. Two mechanical causes: full-frame decorative
-  // overlays (background pattern, grade, text scrim, song dim) sat
-  // above the subject and swallowed every click, and layers outside
-  // their timing window at the playhead were not rendered at all.
-  // Overlays are click-through while editing (still selectable in
-  // the Layers panel, then interactive on stage); out-of-window
-  // layers render ghosted but selectable/draggable when paused.
-  const isDecorativeOverlay = (el: CanvasElement) =>
-    /^Director (background|grade overlay|text scrim|song dim)/.test(el.label);
+  // overlays (backdrop, background pattern, grade, text scrim, song
+  // dim, particles, letterbox — see stageSelection.ts) sat above the
+  // separate object layer and swallowed every click, and layers
+  // outside their timing window at the playhead were not rendered at
+  // all. Overlays are click-through while editing (still selectable
+  // in the Layers panel, then interactive on stage, clicking again
+  // cycles to the object underneath); out-of-window layers render
+  // ghosted but selectable/draggable when paused.
   const pressRef = useRef<{ elementId: string; wasSelected: boolean } | null>(null);
   const previewSize = getCanvasDimensions(aspectRatio, '1080p');
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -354,12 +355,8 @@ export function StageCanvas({
       if (rect && rect.width > 0 && rect.height > 0) {
         const px = ((e.clientX - rect.left) / rect.width) * 100;
         const py = ((e.clientY - rect.top) / rect.height) * 100;
-        const stack = scene.elements
-          .filter(item => !item.hidden && !isDecorativeOverlay(item)
-            && px >= item.x && px <= item.x + item.width && py >= item.y && py <= item.y + item.height)
-          .sort((a, b) => b.zIndex - a.zIndex);
-        const idx = stack.findIndex(item => item.id === drag.elementId);
-        if (idx >= 0 && stack.length > 1) onSelectElement(stack[(idx + 1) % stack.length].id);
+        const nextId = cycleSelectionAt(scene.elements, drag.elementId, px, py);
+        if (nextId) onSelectElement(nextId);
       }
       return;
     }

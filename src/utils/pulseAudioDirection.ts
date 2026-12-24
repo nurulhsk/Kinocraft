@@ -33,6 +33,7 @@ export function directPulseAudio(scenes: readonly Scene[]): Scene[] {
  // every 9s so cues spread across scenes instead of clustering.
  // Narrated events are exempt — the story asked for those.
  let lastMovementAt=-Infinity;
+ let lastMovementScene=-1;
  let lastExitAt=-Infinity;
  let lastPairAt=-Infinity;
  let previousCaptions:string[]=[];
@@ -52,7 +53,7 @@ export function directPulseAudio(scenes: readonly Scene[]): Scene[] {
   // and effectively inaudible. Movement-family cues already in the
   // scene are raised to .55 so the layer-in moment can actually be
   // heard; narrated-event and user cues are untouched.
-  const MOVEMENT_PRESETS=new Set(['silk-whoosh','pro-soft-slide','pro-soft-reveal','pro-fast-air','pro-light-riser','pro-spin-air','glass-pop','pro-swipe-double']);
+  const MOVEMENT_PRESETS=new Set(['silk-whoosh','pro-soft-slide','pro-soft-reveal','pro-fast-air','pro-light-riser','pro-spin-air','glass-pop','pro-swipe-double','pro-rubber-slap','pro-type-key']);
   // One fixed sound (Alisha 2026-12-24, live f956145: SFX audible
   // but a single sound, no variation, not matching the scene): the
   // bridge stamps the SAME silk-whoosh on every headline, and that
@@ -64,38 +65,74 @@ export function directPulseAudio(scenes: readonly Scene[]): Scene[] {
   // member does not sound identical. User cues are never touched:
   // only the bridge's own 'Director headline' whoosh is re-voiced.
   const FAMILY=['pro-soft-reveal','silk-whoosh','pro-light-riser','pro-fast-air','pro-soft-slide','glass-pop'];
-  const gesturePreset=():string=>{
-   const mover=scene.elements.find(e=>!e.hidden&&(e.graphicKind||e.type==='vector-icon')&&movementSfx(e.animation));
-   if(mover)return movementSfx(mover.animation)!;
-   if(scene.transition!=='cut'&&transitionSfx(scene.transition))return transitionSfx(scene.transition)!;
+  // Preset AND moment must match the same gesture. The re-voiced
+  // cue borrowed the subject's animation (bounce -> rubber-slap,
+  // rotate -> spin-air) but still fired at the headline's own
+  // time, up to a second before that movement happened — a sound
+  // for a movement nobody could see yet, which reads as random
+  // (Alisha 2026-12-24: SFX not matching the scene). A borrowed
+  // gesture carries its entrance moment with it; a transition
+  // gesture fires at the boundary; line-semantic gestures
+  // (question/number/contrast) fire on their spoken trigger word.
+  const gestureCue=(carrier:CanvasElement):{preset:string;at?:number}=>{
+   const carrierWindow=clipWindow(carrier,scene.duration);
+   const mover=scene.elements
+    .filter(e=>e.id!==carrier.id&&!e.hidden&&e.opacity!==0&&(e.graphicKind||e.type==='vector-icon')&&movementSfx(e.animation))
+    .map(e=>({e,at:entranceAt(e,scene.duration)}))
+    .filter(m=>m.at>=carrierWindow.start&&m.at<carrierWindow.end)
+    .sort((a,b)=>a.at-b.at)[0];
+   if(mover)return{preset:movementSfx(mover.e.animation)!,at:Number(mover.at.toFixed(3))};
+   if(scene.transition!=='cut'&&transitionSfx(scene.transition)&&carrierWindow.start<=.02&&carrierWindow.end>.02)
+    return{preset:transitionSfx(scene.transition)!,at:.02};
    const cap=scene.caption;
-   if(/\?|\b(?:why|how|what if|imagine)\b/i.test(cap))return 'pro-light-riser';
-   if(/\d|%|\b(?:percent|million|billion|trillion)\b/i.test(cap))return 'glass-pop';
-   if(/\b(?:but|however|instead|versus|vs\.?|compared)\b/i.test(cap))return 'pro-swipe-double';
-   if(/\b(?:deep|down|below|fall|falls|fell|sink|sinks|drop|drops)\b/i.test(cap))return 'pro-soft-slide';
-   if(/\b(?:rise|rises|grow|grows|growth|build|builds|climb)\b/i.test(cap))return 'pro-light-riser';
-   return FAMILY[sceneIndex%FAMILY.length];
+   // Word-level interaction (Alisha 2026-12-24: scenes are made by
+   // caption/pause, but inside a scene there is no interaction with
+   // the spoken words): a semantic gesture sounds when its trigger
+   // word is spoken, not at the headline's fixed .3s arrival — a
+   // number pop before the number is said reads as random. Only
+   // inside the carrier's clip window; outside it the cue would be
+   // uncollectable, so the headline moment stands.
+   const wordAt=(re:RegExp):number|undefined=>{
+    const words=cap.trim().split(/\s+/).filter(Boolean);
+    const i=words.findIndex(w=>re.test(w.replace(/^[^\w%]+|[^\w%]+$/g,'')));
+    if(i<0)return undefined;
+    const at=spokenWordTime(scene,i);
+    return at>=carrierWindow.start&&at<carrierWindow.end?at:undefined;
+   };
+   if(/\?|\b(?:why|how|what if|imagine)\b/i.test(cap))return{preset:'pro-light-riser',at:wordAt(/^(?:why|how|imagine)$/i)};
+   if(/\d|%|\b(?:percent|million|billion|trillion)\b/i.test(cap))return{preset:'glass-pop',at:wordAt(/\d|%|^(?:percent|million|billion|trillion)$/i)};
+   if(/\b(?:but|however|instead|versus|vs\.?|compared)\b/i.test(cap))return{preset:'pro-swipe-double',at:wordAt(/^(?:but|however|instead|versus|vs|compared)$/i)};
+   if(/\b(?:deep|down|below|fall|falls|fell|sink|sinks|drop|drops)\b/i.test(cap))return{preset:'pro-soft-slide',at:wordAt(/^(?:deep|down|below|fall|falls|fell|sink|sinks|drop|drops)$/i)};
+   if(/\b(?:rise|rises|grow|grows|growth|build|builds|climb)\b/i.test(cap))return{preset:'pro-light-riser',at:wordAt(/^(?:rise|rises|grow|grows|growth|build|builds|climb)$/i)};
+   return{preset:FAMILY[sceneIndex%FAMILY.length]};
   };
   const raised=scene.elements.map(e=>{
    if(!(e.soundFx?.enabled&&MOVEMENT_PRESETS.has(e.soundFx.preset)))return e;
+   // An existing movement cue is a sounded beat: register it so a
+   // composed object's arrival .6s later does not stack on it,
+   // while a genuinely spaced arrival still sounds.
+   const existingAt=offset+(e.soundFx.narrationCueSec??e.delay??0);
+   if(existingAt>lastMovementAt){lastMovementAt=existingAt;lastMovementScene=sceneIndex;}
    let fx=e.soundFx.volume<.55?{...e.soundFx,volume:.55}:e.soundFx;
    if(e.label==='Director headline'&&e.soundFx.preset==='silk-whoosh'){
-    let chosen=gesturePreset();
-    const when=offset+(fx.narrationCueSec??e.delay??0);
+    const gesture=gestureCue(e);
+    let chosen=gesture.preset;
+    const cueAt=gesture.at??fx.narrationCueSec??e.delay??0;
+    const when=offset+cueAt;
     if(when-(lastMovementPresetAt.get(chosen)??-Infinity)<7){
      // Cooldown rotation must stay in the gesture's own family:
      // picking the first rested family member turned a number
      // line's pop into a soft reveal — varied, but no longer
      // matching the scene (Alisha 2026-12-24).
-     const SIB:Record<string,string>={'glass-pop':'pro-light-riser','pro-light-riser':'pro-soft-reveal','pro-soft-reveal':'pro-light-riser','pro-soft-slide':'silk-whoosh','silk-whoosh':'pro-soft-slide','pro-fast-air':'pro-swipe-double','pro-swipe-double':'pro-fast-air'};
+     const SIB:Record<string,string>={'glass-pop':'pro-light-riser','pro-light-riser':'pro-soft-reveal','pro-soft-reveal':'pro-light-riser','pro-soft-slide':'silk-whoosh','silk-whoosh':'pro-soft-slide','pro-fast-air':'pro-swipe-double','pro-swipe-double':'pro-fast-air','pro-rubber-slap':'glass-pop','pro-type-key':'glass-pop','pro-spin-air':'silk-whoosh'};
      const sib=SIB[chosen];
      const alt=(sib&&when-(lastMovementPresetAt.get(sib)??-Infinity)>=7)?sib
       :FAMILY.find(p=>p!==chosen&&when-(lastMovementPresetAt.get(p)??-Infinity)>=7);
      if(alt)chosen=alt;
     }
     const hash=[...scene.caption].reduce((a,c)=>a+c.charCodeAt(0),sceneIndex*7);
-    fx={...fx,preset:chosen as never,pitchShift:[-2,-1,0,1,2][hash%5],brightness:.55+.1*(hash%4)};
-    lastMovementAt=Math.max(lastMovementAt,when);lastMovementPresetAt.set(chosen,when);
+    fx={...fx,preset:chosen as never,narrationCueSec:Number(cueAt.toFixed(3)),pitchShift:[-2,-1,0,1,2][hash%5],brightness:.55+.1*(hash%4)};
+    lastMovementAt=Math.max(lastMovementAt,when);lastMovementScene=sceneIndex;lastMovementPresetAt.set(chosen,when);
    }
    return fx===e.soundFx?e:{...e,soundFx:fx};
   });
@@ -142,15 +179,29 @@ export function directPulseAudio(scenes: readonly Scene[]): Scene[] {
   // transition sound Alisha asked for (2026-12-24); the proximity
   // guard in put() still prevents stacking on the same moment.
   let movementPlaced=elements.some(e=>e.soundFx?.enabled&&!e.hidden&&MOVEMENT_PRESETS.has(e.soundFx.preset))?1:0;
-  const put=(host:CanvasElement|undefined,preset:string|undefined,at:number)=>{
-   if(!host||!preset||placed>=2||movementPlaced>=1)return;
+  // Composed scenes (Alisha 2026-12-24: many layers, many objects,
+  // word-by-word interaction — single object + typography will not
+  // do): each separate object arriving on its word is a movement
+  // moment, and only the first one sounding left the rest of the
+  // arrivals silent even in a 6s scene with entrances 2s apart.
+  // Budget by scene length so short scenes keep one gesture sound
+  // (no metronome), longer composed scenes sound each spaced
+  // arrival. Distinct preset/cooldown rules below still apply, so
+  // arrivals never repeat one fixed sound.
+  const movementBudget=scene.duration>=5.5?3:scene.duration>=3.2?2:1;
+  const put=(host:CanvasElement|undefined,preset:string|undefined,at:number,composed=false)=>{
+   if(!host||!preset||placed>=movementBudget+1||movementPlaced>=movementBudget)return;
    // A cue outside the carrier's clip window is never collected by
    // preview/export; placing it would also burn the movement
    // density budget on silence. Refuse without consuming anything.
    const carrier=clipWindow(host,scene.duration);
    if(at<carrier.start||at>=carrier.end)return;
    const when=offset+at;
-   if(when-lastMovementAt<2.2)return;
+   // Within one composed scene, object arrivals spaced >=1.2s are
+   // separate word beats and may each sound; across scenes the
+   // 2.2s breathing gap stands so cues never cluster at boundaries.
+   const minGap=composed&&lastMovementScene===sceneIndex?1.2:2.2;
+   if(when-lastMovementAt<minGap)return;
    // Never stack on a narrated-event cue at (nearly) the same
    // moment — two sounds on one beat read as one muddy sound.
    if(elements.some(e=>e.soundFx?.enabled&&e.soundFx.narrationCueSec!==undefined&&!MOVEMENT_PRESETS.has(e.soundFx.preset)&&Math.abs(e.soundFx.narrationCueSec-at)<.6))return;
@@ -175,7 +226,7 @@ export function directPulseAudio(scenes: readonly Scene[]): Scene[] {
    const vHash=[...scene.caption].reduce((a,c)=>a+c.charCodeAt(0),sceneIndex*11+chosen.length);
    fx.pitchShift=[-2,-1,0,1,2][vHash%5];fx.brightness=.5+.09*(vHash%5);
    elements=elements.map(e=>e.id===host.id?{...e,soundFx:fx}:e);placed++;movementPlaced++;
-   lastMovementAt=when;lastMovementPresetAt.set(chosen,when);
+   lastMovementAt=when;lastMovementScene=sceneIndex;lastMovementPresetAt.set(chosen,when);
   };
   const tPreset=transitionSfx(scene.transition);
   // Transition carrier must exist at the boundary moment; the
@@ -188,11 +239,19 @@ export function directPulseAudio(scenes: readonly Scene[]): Scene[] {
   // Entrance happens at clip start + delay, not delay alone: a
   // trimmed layer entering at 2s with 1.2s delay moves at 3.2s,
   // and its sound belongs at 3.2s, matched to the movement.
-  const mover=hostFree().filter(e=>movementSfx(e.animation)&&(e.graphicKind||e.type==='heading'||e.type==='callout'||e.type==='vector-icon'))
+  // Background/backdrop layers never move (Alisha 2026-12-24), so
+  // they never earn a movement sound either — only separate object
+  // layers arriving on their word do.
+  const movers=hostFree().filter(e=>movementSfx(e.animation)&&!/backdrop|background/i.test(e.label??'')&&!(e.width>=90&&e.height>=90)&&(e.graphicKind||e.type==='heading'||e.type==='callout'||e.type==='vector-icon'))
    .map(e=>({e,at:entranceAt(e,scene.duration)}))
    .filter(m=>m.at<clipWindow(m.e,scene.duration).end)
-   .sort((a,b)=>a.at-b.at)[0];
-  if(mover)put(mover.e,movementSfx(mover.e.animation),mover.at);
+   .sort((a,b)=>a.at-b.at);
+  for(const mover of movers){
+   if(movementPlaced>=movementBudget)break;
+   const host=elements.find(e=>e.id===mover.e.id);
+   if(!host||host.soundFx)continue;
+   put(host,movementSfx(mover.e.animation),mover.at,true);
+  }
   if(scene.transition==='cut')putTransition();
   // Layer OUT (Alisha 2026-12-24: in, out and transition all
   // silent to her ear): the largest leaving layer sounds as its
@@ -236,7 +295,7 @@ export function directPulseAudio(scenes: readonly Scene[]): Scene[] {
      elements=elements.map(e=>e.id===leaver.e.id?{...e,soundFx:fx}:e);
     }
     if(pairOnly)lastPairAt=when;
-    lastExitAt=when;lastMovementAt=Math.max(lastMovementAt,when);lastMovementPresetAt.set(preset,when);
+    lastExitAt=when;lastMovementAt=Math.max(lastMovementAt,when);lastMovementScene=sceneIndex;lastMovementPresetAt.set(preset,when);
    }
   }
   const scored={...scene,elements};

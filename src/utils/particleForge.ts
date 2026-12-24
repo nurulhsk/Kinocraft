@@ -31,7 +31,12 @@ export function particleEdgeFade(v:number,margin=.12){
  */
 export function sparkLifeAlpha(p:number){
  const u=Math.max(0,Math.min(1,Number.isFinite(p)?p:0));
- const ignition=.5-.5*Math.cos(Math.PI*Math.min(1,u/.12));
+ // Ignition over the first fifth of life, not the first eighth:
+ // at the fastest spark life rate (.7/s) the .12 window put a
+ // .13 alpha step into one 60fps frame — respawn was invisible
+ // but the ignite itself popped. A fifth caps the step under
+ // .09 while the (1-u) burn-down character is unchanged.
+ const ignition=.5-.5*Math.cos(Math.PI*Math.min(1,u/.2));
  return ignition*(1-u);
 }
 /**
@@ -90,12 +95,27 @@ export function bubbleWobble(age:number,time:number,index:number):{xOffset:numbe
  return {xOffset:.018*q*particleEdgeFade(1-q)*Math.sin(t*3.1+index*1.7),radiusScale:1+.07*Math.sin(t*4.3+index*2.1)};
 }
 function rand(seed:number,i:number,k:number){let n=Math.imul(seed+1,0x9e3779b1)^Math.imul(i+1,0x85ebca6b)^Math.imul(k+1,0xc2b2ae35);n=Math.imul(n^(n>>>16),0x7feb352d);return ((n^(n>>>15))>>>0)/4294967296;}
+/** Fast streak kinds (rain, data) travel through offscreen
+ * margins instead of fading at the edge. The distance-based
+ * edge fade is crossed by rain (dy up to 1.3 heights/s) in
+ * about five 60fps frames, putting a .33 alpha step into a
+ * single frame — drops popped brighter/dimmer at the top and
+ * bottom edges every cycle, and worse at speed settings > 1.
+ * Travelling span = 1 + 2*margin with margin beyond the
+ * streak's own length (dy*r*8 in the painter's units, worst
+ * case square frame) makes the wrap happen fully offscreen:
+ * entry and exit are the streak crossing the edge gradually,
+ * alpha is constant, and the fall speed dy is exact. */
+function streakTravel(phase:number,t:number,dy:number,r:number):number{
+ const margin=dy*r*8/400+.015,span=1+2*margin;
+ return fract(phase+t*dy/span)*span-margin;
+}
 export function particleFrame(settings:ParticleSettings,time:number){
  const s=normalizeParticles(settings); if(!s)return [];
  const t=Math.max(0,Number.isFinite(time)?time:0)*s.speed;
  return Array.from({length:s.count},(_,i)=>{const a=rand(s.seed,i,0),b=rand(s.seed,i,1),c=rand(s.seed,i,2),d=rand(s.seed,i,3);let x=a,y=b,alpha=.25+.75*d,r=s.size*(.4+c),dx=0,dy=0;
  switch(s.kind){
- case 'rain': dx=-.07;dy=.8+c*.5;x=fract(a+t*dx);y=fract(b+t*dy);break;
+ case 'rain': dx=-.07;dy=.8+c*.5;x=fract(a+t*dx/1.08)*1.08-.04;y=streakTravel(b,t,dy,r);break;
  case 'snow':dy=.035+c*.09;x=fract(a+Math.sin(t*.7+b*7)*.06);y=fract(b+t*dy);break;
  // Pollen is not snow: it rides a breeze sideways, bobbing,
  // settling or lifting slightly — it shared snow's straight
@@ -121,7 +141,7 @@ export function particleFrame(settings:ParticleSettings,time:number){
  // same streak as one falling 3.7x faster. Reporting the real
  // dy makes particleStreakOffset scale the streak with speed;
  // columns, fall timing and alpha are unchanged.
- case 'data':dy=.15+c*.4;y=fract(b+t*dy);x=(Math.floor(a*24)+.5)/24;break;
+ case 'data':dy=.15+c*.4;y=streakTravel(b,t,dy,r);x=(Math.floor(a*24)+.5)/24;break;
  case 'network':x=.5+Math.sin(a*6.28+t*.3)*(.15+c*.3);y=.5+Math.cos(b*6.28+t*.23)*(.15+d*.3);break;
  }
  // Data columns are centred in their cells and never move or wrap
@@ -130,7 +150,7 @@ export function particleFrame(settings:ParticleSettings,time:number){
  // (x=0, ~1/24 of the particles, 13 of 300 at seed 7) at alpha 0
  // forever and permanently dimmed the right. Data keeps only the
  // y fade, which hides its real vertical wrap.
- if(s.kind!=='network'&&s.kind!=='sparks'&&s.kind!=='burst')alpha*=particleEdgeFade(y)*(s.kind==='data'?1:particleEdgeFade(x,.045));
+ if(s.kind!=='network'&&s.kind!=='sparks'&&s.kind!=='burst'&&s.kind!=='data'&&s.kind!=='rain')alpha*=particleEdgeFade(y)*particleEdgeFade(x,.045);
  return {x,y,alpha,r,dx,dy};});
 }
 /**

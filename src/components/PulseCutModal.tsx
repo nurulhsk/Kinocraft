@@ -67,7 +67,7 @@ let voDbHydrated = false;
 interface PulseCutModalProps {
   isOpen: boolean;
   ratio: AspectRatio;
-  onApplyScriptScenes: (scenes: Scene[], replace: boolean) => void;
+  onApplyScriptScenes: (scenes: Scene[], replace: boolean) => Promise<void>;
   existingVoiceover?: VoiceoverTrackMeta | null;
   customLibraryAssets?: LibraryAsset[];
   manualAudioMaster?: boolean;
@@ -78,7 +78,7 @@ interface PulseCutModalProps {
     voiceover: VoiceoverTrackMeta;
     replaceExisting: boolean;
     autoMusic?: boolean;
-  }) => void;
+  }) => Promise<void>;
 }
 
 const CUT_MODES: Array<{ id: VoiceoverCutMode; label: string; hint: string }> = [
@@ -704,7 +704,7 @@ export function PulseCutModal({
       subtitleCues: subtitleCues.length ? subtitleCues : undefined,
     };
 
-    onApplyGeneratedScenes({
+    await onApplyGeneratedScenes({
       scenes,
       voiceover: voiceoverMeta,
       replaceExisting: true,

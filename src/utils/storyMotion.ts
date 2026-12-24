@@ -275,58 +275,52 @@ export function analyzeStoryMotion(
   });
 
   applyCameraRestraint(scenes, signals, intentions);
+  // Owner 2026-12-24 evening: "no motion in the object" — she never
+  // said no motion, only no UNNECESSARY motion. Reveal/contrast/
+  // journey scenes left the subject still because the camera was to
+  // carry them; when the camera budget then locked the frame, and
+  // for plain statements, the object froze completely. A locked
+  // frame must still breathe: gentle travel-only drift, direction
+  // alternating per scene, no scale/zoom. Question stillness and
+  // warning shake are intentional and untouched.
+  scenes.forEach((d, i) => {
+    const frozen = !d.camera.wholeFrame && d.subject.shake === 0
+      && Math.abs(d.subject.dx) < 0.05 && Math.abs(d.subject.dy) < 0.05
+      && Math.abs(d.subject.scaleTo - d.subject.scaleFrom) < 0.002
+      && d.loop === 'none' && d.intention !== 'question' && d.intention !== 'warning';
+    if (!frozen) return;
+    d.subject = {
+      motion: 'drift', dx: i % 2 ? -0.7 : 0.7, dy: -0.3,
+      scaleFrom: 1, scaleTo: 1, shake: 0,
+    };
+    d.reason += '; locked frame, object breathes with a gentle drift (no zoom)';
+  });
   return { arc, tensionCurve, depthCurve, scenes };
 }
 
 
 /**
- * Whole-frame camera restraint. A move must be EARNED by meaning —
- * reveal, conclusion, a real descent, contrast, or a journey — and
- * even earned moves share a budget of ~1/3 of scenes, never the same
- * move consecutively. Everything else locks: subject/layer/particle
- * motion carries the scene, the frame itself stays still.
+ * Background never moves (owner 2026-12-24 19:21 IST): "background
+ * কখনো motion থাকবে না" — an effect layer over the background may
+ * move so it FEELS like movement, but the background itself, and
+ * therefore the whole frame, stays still. No scene earns a
+ * whole-frame camera move any more, however strong the meaning:
+ * reveal/descent/journey/conclusion are carried by the separate
+ * object layers and effect/particle layers, which is also what
+ * makes per-object motion and manual editing possible. A camera
+ * the user sets by hand is untouched — this only governs the
+ * automatic direction.
  */
 function applyCameraRestraint(
   scenes: MotionDirection[], signals: Signals[], intentions: SentenceIntention[],
 ): void {
-  const n = scenes.length;
-  const budget = n <= 2 ? 1 : Math.max(1, Math.floor(n / 3));
-  const earned = scenes.map((d, i) => {
-    const s = signals[i];
-    const sinking = d.depthEnd > d.depthStart + 0.01 && s.descent > 0;
-    if (d.intention === 'reveal') return { score: 100, why: 'reveal earns a slow zoom-in' };
-    if (d.intention === 'conclusion') return { score: 95, why: 'conclusion earns the frame opening' };
-    if (sinking) return { score: Math.min(85, 65 + s.descent * 7 + d.depthEnd * 10), why: 'descent earns slide-down + zoom' };
-    if (d.intention === 'contrast') return { score: 80, why: 'contrast earns a slide to the focus side' };
-    if (s.journey > 0) return { score: 65, why: 'journey earns a travelling slide' };
-    void intentions;
-    return { score: 0, why: '' };
-  });
-  const order = scenes.map((_, i) => i)
-    .filter((i) => earned[i].score > 0 && scenes[i].camera.move !== 'hold' && scenes[i].camera.amount > 0)
-    .sort((a, b) => earned[b].score - earned[a].score || a - b);
-  const chosen = new Set<number>();
-  for (const i of order) {
-    if (chosen.size >= budget) break;
-    const move = scenes[i].camera.move;
-    const sameNeighbour = [i - 1, i + 1].some((j) => chosen.has(j) && scenes[j].camera.move === move);
-    if (sameNeighbour) continue;
-    chosen.add(i);
-  }
-  scenes.forEach((d, i) => {
-    if (chosen.has(i)) {
-      d.camera.wholeFrame = true;
-      d.camera.cameraReason = earned[i].why;
-      return;
-    }
-    const wasEarned = earned[i].score > 0;
+  void signals; void intentions;
+  scenes.forEach((d) => {
     d.camera = {
       move: 'hold', amount: 0, easing: d.camera.easing, holdBefore: 0,
       tiltDeg: d.intention === 'question' || d.intention === 'warning' ? d.camera.tiltDeg : 0,
       wholeFrame: false,
-      cameraReason: wasEarned
-        ? `locked: earned move held back by the ~1/3 camera budget (${budget}/${n}) or repeat rule; layer motion only`
-        : `locked: ${d.intention} does not earn a whole-frame move; layer motion only`,
+      cameraReason: 'locked: background never moves; separate object/effect layers carry the movement',
     };
   });
 }
@@ -632,7 +626,11 @@ export function motionTracksForLayer(
   // Locked camera: illustration planes stay put (no constant drift
   // repaint on every full-bleed layer — that was remaining glitch).
   // Only the subject/particles move; light may still fade.
-  const planeStill = !cam.wholeFrame && role !== 'subject' && role !== 'particles';
+  // Background/midground/foreground planes NEVER move (owner
+  // 2026-12-24): only subject objects and effect/particle layers
+  // travel. Even a hand-made wholeFrame direction cannot drag a
+  // background plane; light may still fade (an effect, not motion).
+  const planeStill = role !== 'subject' && role !== 'particles';
   const dxTotal = planeStill ? 0 : sub.dx * subjectShare - camDx * parallax * 0.25;
   const dyTotal = planeStill ? 0 : sub.dy * subjectShare - camDy * parallax * 0.15;
 
@@ -684,9 +682,12 @@ export function motionTracksForLayer(
           from: scaleFrom, to: scaleTo, anticipation: 0,
           overshoot: direction.loop === 'sway' ? 0.15 : 0.03, curve: cam.easing,
         });
-  } else if (fullBleed) {
+  } else if (fullBleed && role !== 'background') {
     // Constant safe scale: x/y travel on a full-bleed plane must never
     // reveal a frame edge (absent a track, scale falls back to 1).
+    // The background plane itself gets no scale track at all: it is a
+    // separate still layer at exact composition scale (owner verdict
+    // 2026-12-24), not a zoomed crop waiting to move.
     tracks.scale = glideKeys(scaleFrom, scaleFrom, 'gentle-drift');
   }
 
@@ -722,42 +723,12 @@ export function loopAnimationFor(direction: MotionDirection, role: LayerRole): L
  * without exposing frame edges (cameraAtTime clamps focus by zoom).
  */
 export function cameraMotionFor(direction: MotionDirection): CameraMotion | undefined {
-  const cam = direction.camera;
-  // Whole-screen camera, restrained (owner 2026-12-22): zoom/slide
-  // only where meaning earns it, within the ~1/3 budget set by
-  // applyCameraRestraint. Locked scenes get NO cameraMotion at all —
-  // a still frame is intentional, not a missing effect.
-  if (cam.move === 'hold' || !cam.wholeFrame) return undefined;
-  if (cam.amount <= 0) return undefined;
-  const easing: CameraMotion['easing'] =
-    cam.easing === 'settle' || cam.easing === 'anticipate-settle' ? 'ease-out' : 'smooth';
-  const start = Math.round(clamp(cam.holdBefore, 0, 0.6) * 100);
-  const base = { enabled: true, easing, start, end: 100 };
-  switch (cam.move) {
-    case 'push-in':
-      return { ...base, from: { x: 50, y: 50, zoom: 1 }, to: { x: 50, y: 50, zoom: round4(1 + cam.amount) } };
-    case 'pull-back':
-      return { ...base, from: { x: 50, y: 50, zoom: round4(1 + cam.amount) }, to: { x: 50, y: 50, zoom: 1 } };
-    case 'pan-right': case 'pan-left': {
-      const half = cam.amount / 2;
-      const s = cam.move === 'pan-right' ? 1 : -1;
-      // Owner 2026-12-24: too much zoom, one move = one axis. Zoom is
-      // only the overscan the travel needs (was 1.14->1.18 while also
-      // panning) and stays fixed — pan only, object not enlarged.
-      const zoom = round4(50 / Math.max(1, 50 - half) + 0.002);
-      return { ...base, from: { x: 50 - half * s, y: 50, zoom }, to: { x: 50 + half * s, y: 50, zoom } };
-    }
-    case 'track-down': case 'track-up': case 'tilt-down': case 'tilt-up': {
-      const half = cam.amount / 2;
-      const s = cam.move.endsWith('down') ? 1 : -1;
-      // Tilt only, fixed overscan zoom (was slide+zoom 1.10<->1.18,
-      // the diagonal pull she rejected).
-      const zoom = round4(50 / Math.max(1, 50 - half) + 0.002);
-      return { ...base, from: { x: 50, y: 50 - half * s, zoom }, to: { x: 50, y: 50 + half * s, zoom } };
-    }
-    default:
-      return undefined;
-  }
+  // Background never moves (owner 2026-12-24): automatic direction
+  // never produces a whole-frame camera move. Movement lives on
+  // the separate object/effect layers. (A cameraMotion the user
+  // sets manually on a scene is a different path and stays hers.)
+  void direction;
+  return undefined;
 }
 
 /* ------------------------------------------------------------------ */
@@ -836,6 +807,18 @@ export function applyStoryMotion(
       loopSpeed: el.loopAnimation && ['float','sway','bob','heartbeat','shimmer'].includes(el.loopAnimation)
         ? (el.loopSpeed ?? direction.tempo) : direction.tempo,
     };
+    // Architecture guard (owner verdict 2026-12-24): the farthest
+    // plane is the background, a separate still layer. Composition
+    // tracks merged above must not smuggle parallax travel or zoom
+    // back onto it — only a light/opacity effect may change over it.
+    // Object planes above keep their own drift.
+    if (role === 'background' && planeDepth.get(el.id) === 0 && next.motionTracks) {
+      const { x: _x, y: _y, scale: _scale, rotation: _rotation, ...rest } = next.motionTracks;
+      next.motionTracks = rest;
+      if (!next.loopAnimation || next.loopAnimation === 'float' || next.loopAnimation === 'bob') {
+        next.loopAnimation = 'none';
+      }
+    }
     if (options.setEntrance !== false && (role === 'subject' || role === 'text')) {
       next.animation = direction.entrance;
       next.easing = 'ease-out';

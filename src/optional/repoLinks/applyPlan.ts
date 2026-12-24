@@ -16,20 +16,14 @@ import { cueTransitionPlan, sceneCues } from './cuePlan';
  * through its normal project update, so undo still works.
  */
 function cameraFor(caption: string): CameraMotion {
-  const preset = cameraPresetFor(caption);
-  const base = { easing: 'smooth' as const, start: 0, end: 85 };
-  switch (preset.id) {
-    case 'slow-push':
-      return { ...base, enabled: true, from: { x: 50, y: 50, zoom: 1 }, to: { x: 50, y: 50, zoom: 1.06 } };
-    case 'pull-back':
-      return { ...base, enabled: true, from: { x: 50, y: 50, zoom: 1.06 }, to: { x: 50, y: 50, zoom: 1 } };
-    case 'descent-slide':
-      return { ...base, enabled: true, from: { x: 50, y: 47, zoom: 1.03 }, to: { x: 50, y: 53, zoom: 1.03 } };
-    case 'lateral-drift': // no sideways moving filler; gentle push only
-      return { ...base, enabled: true, from: { x: 50, y: 50, zoom: 1 }, to: { x: 50, y: 50, zoom: 1.04 } };
-    default: // locked-hold: statement/number lands, camera stays
-      return { ...base, enabled: false, from: { x: 50, y: 50, zoom: 1 }, to: { x: 50, y: 50, zoom: 1 } };
-  }
+  // Background never moves (owner 2026-12-24 19:21 IST): the
+  // repo-tool plan no longer casts a whole-frame camera move —
+  // push/pull/descent-slide all drag the background. Separate
+  // object/effect layers carry movement; a camera the user sets
+  // by hand is untouched (this plan only writes its own scenes).
+  void caption; void cameraPresetFor;
+  return { easing: 'smooth', start: 0, end: 85, enabled: false,
+    from: { x: 50, y: 50, zoom: 1 }, to: { x: 50, y: 50, zoom: 1 } };
 }
 
 function layerCueDelays(scene: Scene): Map<string, number> {

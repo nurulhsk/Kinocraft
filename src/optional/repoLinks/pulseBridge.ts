@@ -1,9 +1,9 @@
 import type { CanvasElement, Scene, TransitionType } from '../../types/studio';
 import { applyCameraTransitionPlan } from './applyPlan';
 import { qualityGateSummary } from './qualityGate';
-import { subjectArtElement, subjectForCaption, subjectsForCaption, type StageGrammar } from './subjectVisual';
+import { stagedObjectBox, stagedSubjectElements, subjectArtElement, subjectForCaption, subjectsForCaption, type StageGrammar } from './subjectVisual';
 import { chooseDesignWorld, eventSfxFor, extractMeaning } from './director';
-import { applyNarrationMotion, comfortCamera, fitEntranceDuration, fitEyebrowFont, graphicElement, particleElement, planSceneMotion, reconcileExitWithTransition, snapFrameTime, storyMotionContexts, voiceEnergyIn, voicePauseAfter, voiceWordTime, type VoiceTiming } from './motionDirector';
+import { applyNarrationMotion, comfortCamera, fitEntranceDuration, fitEyebrowFont, graphicElement, particleElement, planSceneMotion, rebaseMotionTracks, reconcileExitWithTransition, snapFrameTime, storyMotionContexts, voiceEnergyIn, voicePauseAfter, voiceWordTime, type VoiceTiming } from './motionDirector';
 import { GENERIC_SUBJECT_KINDS, modelBgmPlan, modelCameraPose, modelComparisonRatio, modelGrammarSvg, type ModelArt, type ModelScenePlan } from './qwenModel';
 import { understandWholeAudio, type BgmPlan, brainEyebrow, brainHero, emotionGrade, conceptArtSvg, readableEyebrow, contrastRatio, rotateHue, colorDistance, luminance, scrimSvg, bgmPlanFor, bgmGainAt, SECTION_GAIN, metaphorIn, comparisonArtSvg } from './pulseBrain';
 
@@ -178,7 +178,7 @@ export function layoutFor(aspect: BridgeAspect, flip: boolean, mode: TypoMode = 
   // 16:9: text column sits in the grammar's negative space.
   if (grammar === 'hero-right') return pair(9, 12, 40, 34);
   if (grammar === 'hero-left') return pair(51, 12, 40, 34);
-  if (grammar === 'close') return pair(60.5, 11, 30.5, 30); // inside 91% margin; subject shifted left keeps beam clear // iter1: beam tip still touched hero at x60 // visible6: type right of the subject focal point (lamp/beam), subject staged left
+  if (grammar === 'close') return pair(60.5, 7, 30.5, 30); // visible7: eyebrow lifted clear of art focal lines (lighthouse beam top edge crossed 'THE') // inside 91% margin; subject shifted left keeps beam clear // iter1: beam tip still touched hero at x60 // visible6: type right of the subject focal point (lamp/beam), subject staged left
   if (grammar === 'band') return pair(9, 5.5, 66, 26); // wide top band
   return pair(21, 4.5, 58, 30); // poster: centred head lifted, subject low — hero baseline clear of art top
 }
@@ -386,7 +386,7 @@ export function meaningfulHero(caption: string, hero: string, subjectLabel?: str
   return meaningfulPhrase(caption) || hero;
 }
 const GENERIC_EYEBROW = /^(?:THE OPENING|WHERE IT STARTS|FIRST,? THIS|THE FIRST SCENE|THE QUESTION|THE ANSWER|WHAT IT MEANS|THE REVEAL|REMEMBER THIS|THE LAST WORD|WHAT REMAINS|THE COMPARISON|THE STORY|IN THE END|THE END|PICTURE THIS|EVERYTHING SHIFTS|THE MEASURE|THE TURN|THE MOMENT)$/;
-const EYEBROW_VERBISH = /^(?:become|becomes|became|fond|actually|particularly|really|just|very|quite|rather|almost|even|still|already|also|only|ever|never|always|often|look|looks|looking|sound|sounds|seem|seems|feel|feels|get|gets|got|make|makes|made|take|takes|keep|keeps|start|starts|tell|telling|show|shows|never|wait|idea|thing|way|moment|story)$/;
+const EYEBROW_VERBISH = /^(?:become|becomes|became|fond|actually|particularly|really|just|very|quite|rather|almost|even|still|already|also|only|ever|never|always|often|look|looks|looking|sound|sounds|seem|seems|feel|feels|get|gets|got|make|makes|made|take|takes|keep|keeps|start|starts|tell|telling|show|shows|wait|idea|thing|way|moment|story|like|every|each|while|past|near|behind|honest|better|worse|more|most|less|much|many|own|same|other|another|first|last|next|over|under|into|onto|upon|about|above|below|between|through|across|against|along|around|before|after|since|until|than|then|there|here|where|when|what|which|whose|whom)$/;
 export function meaningfulEyebrow(caption: string, eyebrow: string, hero: string, subjectLabel?: string | null): string {
   const clean = eyebrow.trim().toUpperCase();
   const heroSet = new Set(heroWordsOf(hero).map(w => w.replace(/s$/, '')));
@@ -431,7 +431,12 @@ export function calmBackground(a: string, b: string): [string, string] {
   const desat = (hex: string) => {
     const [r, g, bl] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
     const grey = Math.round(0.299 * r + 0.587 * g + 0.114 * bl);
-    const mix = (v: number) => Math.round(v + (grey - v) * 0.1).toString(16).padStart(2, '0');
+    // Visible8: a flat 10% rest left neon-lime / signal-red worlds
+    // loud (bakery process/decline, lighthouse close). Rest in
+    // proportion to saturation; quiet worlds keep the light touch.
+    const sat = (Math.max(r, g, bl) - Math.min(r, g, bl)) / Math.max(1, Math.max(r, g, bl));
+    const k = sat > 0.24 ? 0.32 : sat > 0.16 ? 0.2 : 0.1; // pale neon sits at sat ~0.27
+    const mix = (v: number) => Math.round(v + (grey - v) * k).toString(16).padStart(2, '0');
     return `#${mix(r)}${mix(g)}${mix(bl)}`;
   };
   let ca = desat(a), cb = desat(b);
@@ -458,6 +463,134 @@ export function wordTime(caption: string, needle: string, duration: number): num
   // On the 60fps rendering grid: the layer lands on the same
   // frame in preview and in the rendered file (no jitter).
   return snapFrameTime(Math.min(duration - 0.6, Math.max(0.1, idx / words.length * duration)));
+}
+
+/** Word-beat entrance: the layer lands on its spoken word, but
+ * never so late it cannot be read before the cut (owner
+ * 2026-12-24: no word-level relation — objects arrived at a
+ * fixed time or in the last half-second). Short scenes keep
+ * the word time; long captions cap at duration-1.15s. */
+export function wordBeatDelay(caption: string, cue: string, duration: number,
+  realSec?: number | null): number {
+  // Real spoken-word time (Whisper) wins over the proportional
+  // estimate: a pause before the word must not let its object
+  // arrive seconds early (probe 2026-12-24: boat spoken 3.4s,
+  // layer landed 1.0s). Readable cap still applies.
+  const t = realSec ?? wordTime(caption, cue, duration);
+  return snapFrameTime(Math.max(0.1, Math.min(t, Math.max(0.35, duration - 1.15))));
+}
+
+export interface CaptionBeat { word: string; at: number; kind: 'grow' | 'sink' | 'vanish' | 'arrive' | 'turn' }
+/** Caption interaction beats: the change-verbs inside the line.
+ * A scene is not one object + background held for the whole
+ * line (owner 2026-12-24) — when the caption says the thing
+ * grows / sinks / vanishes / returns, its layer answers on
+ * that word. Families only, no keyword scene invention. */
+const BEAT_FAMILIES: [CaptionBeat['kind'], RegExp][] = [
+  ['grow', /^(?:grow|grows|grew|growing|rise|rises|rose|rising|sprout|sprouts|sprouted|bloom|blooms|bloomed|expand|expands|expanded|climb|climbs|climbed|soar|soars|soared|swell|swells|swelled)$/],
+  ['sink', /^(?:sink|sinks|sank|sinking|fall|falls|fell|falling|drop|drops|dropped|descend|descends|descended|collapse|collapses|collapsed|shrink|shrinks|shrank|fade|fades|faded|decline|declines|declined)$/],
+  ['vanish', /^(?:disappear|disappears|disappeared|vanish|vanishes|vanished|gone|empty|empties|emptied|stop|stops|stopped|end|ends|ended|close|closes|closed|die|dies|died)$/],
+  ['arrive', /^(?:return|returns|returned|arrive|arrives|arrived|reach|reaches|reached|enter|enters|entered|come|comes|came|appear|appears|appeared|open|opens|opened|begin|begins|began|start|starts|started)$/],
+  ['turn', /^(?:turn|turns|turned|cross|crosses|crossed|leave|leaves|left|pass|passes|passed|move|moves|moved|change|changes|changed|become|becomes|became)$/],
+];
+export function captionBeats(caption: string, duration: number,
+  resolve?: (word: string) => number | null): CaptionBeat[] {
+  const words = caption.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter(Boolean);
+  // A beat the line negates, imagines or only asks about must
+  // not happen on screen (probe 2026-12-24: "the boat did not
+  // sink" sank the boat). Negation/hypothesis scope is the few
+  // words before the verb, so "did not sink, it rose" still
+  // answers "rose"; a question line gets no enacted beat.
+  if (/\?\s*$/.test(caption.trim())) return [];
+  const negated = (idx: number) => {
+    const before = words.slice(Math.max(0, idx - 3), idx);
+    // "not only/just/merely sank, it vanished" ASSERTS the sink
+    // (probe 2026-12-24: the asserted beat was suppressed, only
+    // "vanished" answered). That "not" scopes the "only", not
+    // the verb — drop it before judging; a second real negation
+    // in the window still counts.
+    const scoped = before.filter((w, j) => !(w === 'not'
+      && /^(?:only|just|merely)$/.test(before[j + 1] ?? '')));
+    return scoped.some(w => /^(?:not|never|no|didn|doesn|don|won|cannot|couldn|wouldn|isn|aren|wasn|weren|hardly|without)$/.test(w))
+      || scoped.some((w, j) => w === 'can' && scoped[j + 1] === 't');
+  };
+  const imagined = (idx: number) => words.slice(Math.max(0, idx - 4), idx)
+    .some(w => /^(?:if|would|could|might|maybe|perhaps|imagine|suppose)$/.test(w));
+  const beats: CaptionBeat[] = [];
+  words.forEach((word, idx) => {
+    const fam = BEAT_FAMILIES.find(([, re]) => re.test(word));
+    if (fam && !negated(idx) && !imagined(idx)) beats.push({ word, kind: fam[0],
+      // Beat on the verb as actually spoken, not its proportional
+      // position (probe: "sank" spoken 4.6s, beat peaked 2.45s).
+      at: snapFrameTime(Math.min(duration - 0.45, Math.max(0.15,
+        resolve?.(word) ?? idx / Math.max(1, words.length) * duration))) });
+  });
+  return beats;
+}
+
+/** Merge a caption beat into a layer's tracks: scale/opacity/
+ * rotation only (position tracks belong to living motion), and
+ * only a property the layer is not already using — the beat
+ * answers the spoken verb without fighting another move. */
+export function beatTracks<T extends Record<string, { at: number; value: number; easing: string }[]> | undefined>(
+  tracks: T, beat: CaptionBeat | CaptionBeat[] | undefined, duration: number, baseOpacity = 1, strength = 1): T {
+  const beats = (Array.isArray(beat) ? beat : beat ? [beat] : []).slice(0, 3);
+  if (!beats.length || duration <= 0) return tracks;
+  const out: Record<string, { at: number; value: number; easing: string }[]> = { ...(tracks ?? {}) };
+  const at = (sec: number) => Math.round(Math.min(1, Math.max(0, sec / duration)) * 10000) / 10000;
+  // A line can change twice ("fell sharply, then rose again"):
+  // beats chain on one track from the value the last beat left,
+  // instead of only the first verb being answered. Strength
+  // keeps composed layers from answering in lockstep — the
+  // subject answers full, companions answer softer.
+  const rest: Record<string, number> = { scale: 1, rotation: 0, opacity: baseOpacity };
+  const current: Record<string, number> = { ...rest };
+  const keys: Record<string, { at: number; value: number; easing: string }[]> = {};
+  const step = (prop: string, to: number, beatAt: number, hold: boolean) => {
+    // A generic generated scale/rotation pulse must not silence
+    // the caption beat (probe 2026-12-24: "tree fell, forest
+    // rose" — the subject's meaning-scale track blocked both
+    // beats, the layer only grew). The spoken verb wins over
+    // the generic pulse; position (living motion) and opacity
+    // (fades) are never taken over.
+    if (out[prop]?.length && prop !== 'scale' && prop !== 'rotation') return;
+    const before = at(Math.max(0, beatAt - 0.35));
+    let peak = at(Math.min(duration - 0.1, beatAt + 0.45));
+    if (peak - before < 0.04) return;
+    const list = keys[prop] ??= [{ at: 0, value: rest[prop], easing: 'linear' }];
+    if (before > list[list.length - 1].at) list.push({ at: before, value: current[prop], easing: 'smooth' });
+    // Two beats close together ("turned and turned again"):
+    // the first beat's return key lands after the second
+    // beat's peak, and keys pushed out of order glitch the
+    // interpolation (probe: at 0.4545 then 0.3977). Keys stay
+    // monotonic; a crowded peak lands just after the last key
+    // instead of before it.
+    peak = Math.max(peak, list[list.length - 1].at + 0.02);
+    if (peak >= 1) return;
+    list.push({ at: peak, value: to, easing: 'smooth' });
+    current[prop] = to;
+    if (!hold) {
+      const back = Math.max(at(Math.min(duration, beatAt + 1.0)), peak + 0.02);
+      if (back <= 1) { list.push({ at: back, value: rest[prop], easing: 'smooth' }); current[prop] = rest[prop]; }
+    }
+  };
+  for (const b of beats) {
+    if (b.kind === 'grow') step('scale', current.scale + 0.07 * strength, b.at, true);
+    else if (b.kind === 'sink') { step('scale', current.scale - 0.07 * strength, b.at, true); step('rotation', current.rotation + 2 * strength, b.at, true); }
+    // Vanish answers at the layer's strength too: companions
+    // faded to the subject's exact 0.3 was lockstep in opacity
+    // even where scale/rotation were softer (probe 2026-12-24).
+    else if (b.kind === 'vanish') step('opacity',
+      baseOpacity - Math.max(0, baseOpacity - 0.3) * strength, b.at, true);
+    else if (b.kind === 'arrive') { step('opacity', baseOpacity, b.at, true); step('scale', current.scale + 0.06 * strength, b.at, false); }
+    else step('rotation', current.rotation - 3 * strength, b.at, false);
+  }
+  for (const [prop, list] of Object.entries(keys)) {
+    if (list.length < 2) continue;
+    if (list[list.length - 1].at < 1) list.push({ at: 1, value: current[prop], easing: 'linear' });
+    out[prop] = list;
+  }
+  return out as T;
 }
 
 export interface BridgeOptions {
@@ -551,13 +684,24 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
     // grey-green). Rotate within the world's family; if this
     // scene still lands on the previous scene's colour, rotate
     // further — consecutive scenes must differ in colour itself.
-    let hueShift = (((i * 37 + seed) % 7) - 3) * 8;
-    // Calm colour (owner verdict: harsh/ugly background): hue
-    // drifts gently within the family and saturation is pulled
-    // down, never boosted; accent barely kisses the world.
+    // Gentle hue walk within the world family: consecutive
+    // scenes step 42-84 degrees apart across a +-42 degree
+    // family (sage -> teal-grey -> blue-grey -> warm-grey
+    // on a pale world; saturation stays pulled down, so it
+    // reads calm, not loud), so the background visibly changes
+    // with the scene — never harsh, never the same sage every
+    // scene (probe 2026-12-24: 12 scenes all #c8d4c8-ish).
+    let hueShift = (((i * 47 + seed) % 5) - 2) * 21
+      + (brain.lines[i].section % 3) * 10;
+    // Calm colour (owner verdict: harsh/ugly background):
+    // saturation is pulled down, never boosted; accent barely
+    // kisses the world. Lightness also steps scene to scene.
+    const lift = [0, 0.07, -0.05][i % 3];
+    const liftHex = (hex: string) => lift >= 0
+      ? mixHex(hex, '#FFFFFF', lift) : mixHex(hex, '#101418', -lift);
     let bgPair: [string, string] = [
-      mixHex(rotateHue(rawBg[0], hueShift, 0.82), world.accent, 0.03 + tint * 0.05),
-      mixHex(rotateHue(rawBg[1], hueShift, 0.82), world.soft, 0.03 + (1 - tint) * 0.05),
+      liftHex(mixHex(rotateHue(rawBg[0], hueShift, 0.9), world.accent, 0.04 + tint * 0.06)),
+      liftHex(mixHex(rotateHue(rawBg[1], hueShift, 0.9), world.soft, 0.04 + (1 - tint) * 0.06)),
     ];
     if (previousBgA && colorDistance(bgPair[0], previousBgA) < 30) {
       hueShift += 18;
@@ -620,8 +764,17 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
       // a definite product noun (the pair/panel/sign/net/print/
       // name/board) named beside only generic/context hits is the
       // established craft's product, whatever the context kind.
+      const productNoun = scene.caption.match(/\b(?:the|a|an|two|three|no two|every|each|\d+) (?:good |finished |mended |painted |first )?((?:pair|panel|sign|net|print|copy|name|board|sole|mesh|letters?|sheets?|blade|boat|bars?|gloves|flakes|core|batch|pattern|book|seat|drum|tube|mirror))\b/i)?.[1]?.toLowerCase();
+      // The named noun IS this line's own subject ("the boat
+      // crossed the river" after a candle scene): it is not the
+      // established craft's product, so it must not inherit the
+      // previous scene's object as primary art + hero (probe
+      // 2026-12-24: boat line drew Candle). A product noun beside
+      // only context hits still inherits as before.
+      const ownSubjectNoun = !!hits[0] && !!productNoun
+        && hits[0].cue.toLowerCase().replace(/s$/, '') === productNoun.replace(/s$/, '');
       const genericProductLine = (!hits[0] || ['food','home','winter','animal','mountain','people','city','village','forest','sea','rain','farm','cafe','technology','boat','chart','time','singer','school','sport','olivepress'].includes(hits[0].kind))
-        && /\b(?:the|a|an|two|three|no two|every|each|\d+) (?:good |finished |mended |painted |first )?((?:pair|panel|sign|net|print|copy|name|board|sole|mesh|letters?|sheets?|blade|boat|bars?|gloves|flakes|core|batch|pattern|book|seat|drum|tube|mirror))\b/i.test(scene.caption)
+        && !!productNoun && !ownSubjectNoun
         && establishedSubject?.kind !== hits[0]?.kind;
       // A legacy/decline line is about the established craft's
       // history, not the boat/chair/field/phone it mentions:
@@ -744,17 +897,86 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
       // line's existing emotion only: a sad/fear/urgent final is
       // never warmed just for being last (visible4: lighthouse
       // final stayed brown-grey under its sea art).
+      const felt = modelLine?.emotion ?? brain.lines[i].feltEmotion;
       const warmClose = i === scenes.length - 1 && i > 0
-        && (emotion === 'calm' || emotion === 'joy' || emotion === 'wonder');
-      if (warmClose) { bgA = mixHex(bgA, '#A66A33', 0.48); bgB = mixHex(bgB, '#FFD9A0', 0.66); }
+        && (felt === 'calm' || felt === 'joy' || felt === 'wonder'); // visible8: felt mood, not the near-always-calm line emotion
+      if (warmClose) { const darkWorld = luminance(bgA) < 0.2; bgA = mixHex(bgA, '#A66A33', darkWorld ? 0.44 : 0.3); bgB = mixHex(bgB, '#FFD9A0', darkWorld ? 0.58 : 0.45); } // visible9: dark close goes truly golden so it differs from the brown-olive payoff before it; pale close keeps visible8 softening
+      // Visible9: a dark joy/payoff scene sat in the same brown-olive
+      // as the golden close after it — neighbours read identical.
+      // Dusk-teal celebration vs golden close: designed difference,
+      // no neon/signal slab.
+      else if (felt === 'joy' && luminance(bgA) < 0.2) { bgA = mixHex(bgA, '#2F5D6B', 0.42); bgB = mixHex(bgB, '#2F5D6B', 0.34); } // visible9 iter2: 0.24 still read brown-olive
       // Rest the final pair: desaturated, gentle gradient fall,
       // warm paper / soft ink — beautiful, never harsh on the eye.
       [bgA, bgB] = calmBackground(bgA, bgB);
+      // Visible8: fear/sad on a PALE world landed sage-grey — the
+      // quietest, greyest frame of the story (potter kiln-risk),
+      // mood read as washed-out rather than afraid. Pull the pale
+      // world toward the emotion's own blue accent so the scene
+      // keeps a designed cool colour; dark worlds stay dark.
+      if ((felt === 'fear' || felt === 'sad') && luminance(bgA) > 0.2) {
+        const cool = EMOTION_DIRECTION[felt].accent;
+        bgA = mixHex(bgA, cool, 0.38);
+        bgB = mixHex(bgB, cool, 0.3);
+      }
+      // Visible8: typography-only scene (no subject/concept art)
+      // sat on a beige slab; give the poster type a designed
+      // world-accent ground so the frame reads composed.
+      if (!captionHit && !brain.lines[i].concept && luminance(bgA) > 0.2) {
+        bgA = mixHex(bgA, world.accent, 0.3); // visible9: deeper designed ground, not beige slab
+        bgB = mixHex(bgB, world.soft, 0.24);
+      }
       // Calm must not mean samey grey: if resting converged this
-      // scene onto the previous colour, drift hue gently apart.
-      if (previousBgA && colorDistance(bgA, previousBgA) < 26) {
-        bgA = rotateHue(bgA, 24, 0.92);
-        bgB = rotateHue(bgB, 24, 0.92);
+      // scene onto the previous colour, drift hue/lightness
+      // apart until the change is actually visible (distance
+      // >= 34), alternating direction so scenes do not march
+      // one way around the wheel into harsh colour.
+      for (let k = 0; previousBgA && colorDistance(bgA, previousBgA) < 34 && k < 4; k++) {
+        const dir = i % 2 ? 1 : -1;
+        // Visible8 iter2: hue-rotating a fear/sad blue turned the
+        // decline lavender-pink; mood colour holds, lightness moves.
+        const rot = (felt === 'fear' || felt === 'sad') ? 0 : dir * 20;
+        // Pale worlds have tiny chroma: hue rotation alone moves
+        // RGB almost nothing, so saturation and lightness must
+        // step too — still far below harsh (sat < 0.35 here).
+        // Visible8: 1.7x saturation boost turned a rested warm
+        // close signal-pink (bakery final); lightness carries
+        // the neighbour difference, saturation barely steps.
+        bgA = mixHex(rotateHue(bgA, rot, 1.05), dir > 0 ? '#FFFFFF' : '#101418', 0.14);
+        bgB = mixHex(rotateHue(bgB, rot, 1.05), dir > 0 ? '#FFFFFF' : '#101418', 0.14);
+      }
+      // Visible9: pale pink/mauve slab (bakery decline + patience
+      // concept, potter payoff) — red-dominant with blue at/above
+      // green reads as washed pink, not designed colour. Rest it
+      // toward sage paper AFTER neighbour separation (iter1: the
+      // separation hue-rotation brought the mauve straight back);
+      // warm tan (green well above blue) and the warm close keep
+      // their warmth. Joy pink rests to warm cream, still warm.
+      if (!warmClose && luminance(bgA) > 0.2) {
+        const [pr, pg, pb] = [1, 3, 5].map(k => parseInt(bgA.slice(k, k + 2), 16));
+        // visible10 iter2: pale mauve (r-b 8-11) slipped the 12 threshold and hills amplified it
+        if (pr - pb >= 8 && pb >= pg - 10) { bgA = mixHex(bgA, '#D9DEC6', 0.58); bgB = mixHex(bgB, '#D9DEC6', 0.52); }
+      }
+      // Visible10: pale mint worlds (bakery dough/payoff, potter
+      // kneading) rendered near-white green — subject and hills
+      // floated on wash, the weakest frames in the story. Deepen
+      // a very pale green-dominant world toward muted sage so the
+      // frame has designed depth; still pale, never neon, deep
+      // ink type keeps its contrast, neighbours stay apart
+      // (cream/tan/blue worlds are not green-dominant pale).
+      if (!warmClose && luminance(bgA) > 0.55) {
+        const [mr, mg, mb] = [1, 3, 5].map(k => parseInt(bgA.slice(k, k + 2), 16));
+        if (mg >= mr && mg >= mb) { bgA = mixHex(bgA, '#8FAE8B', 0.34); bgB = mixHex(bgB, '#7E9C7E', 0.3); }
+      }
+      // The mauve/mint rests above run after neighbour
+      // separation and can converge this scene back onto the
+      // previous colour (probe 2026-12-24: distance 12 at
+      // "become particularly fond of"). Lightness-only steps
+      // re-separate without undoing the rest's hue.
+      for (let k = 0; previousBgA && colorDistance(bgA, previousBgA) < 34 && k < 4; k++) {
+        const dir = i % 2 ? 1 : -1;
+        bgA = mixHex(bgA, dir > 0 ? '#FFFFFF' : '#101418', 0.14);
+        bgB = mixHex(bgB, dir > 0 ? '#FFFFFF' : '#101418', 0.14);
       }
       previousBgA = bgA;
       next.backgroundGradient = `linear-gradient(${angle}deg, ${bgA} 0%, ${bgB} 100%)`;
@@ -775,6 +997,18 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
       if (modelLine?.grammar === 'typography' && !song) {
         zones.kicker = { x: 14, y: 32, width: 72, height: 5.5 };
         zones.text = { x: 14, y: 40, width: 72, height: 26 };
+      }
+      // Visible8: a line with no subject art and no concept art
+      // (bakery burnt-batch) left type in a side column over a
+      // dead empty slab, worst in 9:16. Layout only: the words
+      // take the central band like a typography scene.
+      if (!captionHit && !brain.lines[i].concept && !song) {
+        // Visible10: type sits inside the designed arch/horizon
+        // ground added below, upper-middle of the frame — the
+        // poster fills top to caption instead of words floating
+        // in a dead slab (bakery burnt-batch, both aspects).
+        zones.kicker = { x: 14, y: aspect === '9:16' ? 21 : 19, width: 72, height: 5.5 };
+        zones.text = { x: 14, y: aspect === '9:16' ? 29 : 27, width: 72, height: 26 };
       }
       // Eyebrow never clipped: widen its zone to fit the words.
       zones.kicker.width = eyebrowZoneWidth(typo.eyebrow, zones.kicker.width, aspect);
@@ -825,6 +1059,43 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
             tertiaryHit = mk(hit[3], hit[4]);
         }
       }
+      // Model-planned layers (owner verdict: many separate
+      // object layers, word-level relation): the Qwen plan's
+      // extra objects compose the scene as their own elements,
+      // each landing on its planned spoken cue word — not one
+      // object plus typography. Validated grounded in the line
+      // already; here each maps to drawable art, distinct from
+      // the primary and each other.
+      if (modelLine?.layers?.length && captionHit && 'cueIndex' in captionHit && !modelGrammarScene) {
+        const planned = modelLine.layers
+          .map(layer => ({ layer, hit: subjectsForCaption(layer.object)[0] ?? null }))
+          .filter(x => x.hit && x.hit.kind !== captionHit.kind
+            && !GENERIC_SUBJECT_KINDS.has(x.hit.kind)
+            && !(light === 'dark' && SUN_KINDS.has(x.hit.kind)));
+        const seenKinds = new Set<string>();
+        const extra = planned.filter(x => !seenKinds.has(x.hit!.kind) && seenKinds.add(x.hit!.kind));
+        if (extra[0]) {
+          secondaryHit = { ...extra[0].hit!, cue: extra[0].layer.cueWord, cueIndex: 0 };
+          hasRelation = true;
+        }
+        if (extra[1] && scene.duration >= 2.2)
+          tertiaryHit = { ...extra[1].hit!, cue: extra[1].layer.cueWord, cueIndex: 0 };
+      }
+      // Many layers, many objects as the line needs (owner
+      // 2026-12-24: single object + typography will not work;
+      // how many objects depends on the caption). Beyond the
+      // composed three, further things the line truly names
+      // and joins get their own separate transparent layer,
+      // entering on their spoken word — capped at five objects
+      // total so composition never becomes clutter, and only
+      // in scenes long enough for each to land and be read.
+      const usedKinds = new Set([captionHit?.kind, secondaryHit?.kind, tertiaryHit?.kind].filter(Boolean));
+      const extraHits = captionHit && 'cueIndex' in captionHit && scene.duration >= 3
+        ? hits.filter(h => !usedKinds.has(h.kind) && RELATION_SECONDARY.has(h.kind)
+            && relationIsReal(scene.caption, captionHit, h)
+            && !(light === 'dark' && SUN_KINDS.has(h.kind)))
+            .slice(0, Math.max(0, 5 - usedKinds.size))
+        : [];
       const lyricKey = scene.caption.trim().toLowerCase().replace(/\s+/g, ' ');
       // Motion casting reads the MODEL's emotion/intent when the
       // model directed this line: entrance/exit pace, graph curve
@@ -836,6 +1107,20 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
             intent: modelLine.grammar === 'comparison' ? 'comparison' as const
               : modelLine.grammar === 'list' ? 'list' as const : wholeMeanings[i].intent }
         : wholeMeanings[i];
+      // Word-layer relation on the real voice: exact Whisper word
+      // time (else waveform onset near the estimate) for every
+      // object layer and caption beat, not only the hero cue.
+      // A cue the line does not speak keeps the estimate/fallback.
+      const captionWords = scene.caption.toLowerCase()
+        .replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter(Boolean);
+      const realWord = (needle: string): number | null => {
+        const n = needle.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, ' ')
+          .split(/\s+/).filter(Boolean)[0];
+        if (!n || !captionWords.some(w => w === n || w.startsWith(n) || n.startsWith(w)))
+          return null;
+        return voiceWordTime(options.voice, sceneStarts[i], scene.duration,
+          wordTime(scene.caption, needle, scene.duration), needle);
+      };
       const motion = planSceneMotion({
         caption: scene.caption, meaning: motionMeaning,
         subjectKind: captionHit?.kind ?? null, duration: scene.duration,
@@ -882,40 +1167,70 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
         enabled: true, preset: sfxEvent.preset, trigger: 'on-enter' as const,
         physicsCoupling: false, volume: 0.5, pitchShift: 0, brightness: 0.7,
         spatialPan: 'auto' as const, delayOffsetMs: 0,
-        narrationCueSec: wordTime(scene.caption, modelLine?.cueWord || sfxEvent.word, scene.duration),
+        narrationCueSec: realWord(modelLine?.cueWord || sfxEvent.word) ?? wordTime(scene.caption, modelLine?.cueWord || sfxEvent.word, scene.duration),
       } } : {};
       // Library cannot draw this subject but the shared model
       // illustrated it in VectorForge: that exact art is the
       // subject (beyond-library), with the same motion treatment.
-      // Model-directed subject lands on its spoken cue word,
-      // not at a fixed 0.15s before the line names it.
-      const subjectDelay = modelLine
-        ? Math.min(wordTime(scene.caption, modelLine.cueWord, scene.duration), Math.max(0.1, scene.duration - 0.9))
-        : 0.15;
+      // Subject lands on its spoken cue word, model or not
+      // (owner 2026-12-24: no word-level relation — the object
+      // arrived at a fixed 0.15s, before the line named it,
+      // while relation objects already landed on their words).
+      // An inherited subject whose cue is not in this line
+      // keeps the early establish time via wordTime's fallback.
+      const subjectCue = modelLine?.cueWord || captionHit?.cue || typo.hero;
+      const subjectDelay = Math.min(
+        realWord(subjectCue) ?? wordTime(scene.caption, subjectCue, scene.duration),
+        Math.max(0.1, scene.duration - 0.9));
       const drawnArt = modelLine && !modelGrammarScene && options.modelArt?.[i] &&
         modelLine.grammar !== 'typography' && modelLine.grammar !== 'concept'
         ? options.modelArt[i] : null;
-      const subject = drawnArt
-        ? { id: `${scene.id}-director-subject`, type: 'image', diagram: true,
+      // Owner architecture verdict 2026-12-24: background and object
+      // are SEPARATE layers. The backdrop (arch/horizon/shadow) is
+      // background; the object is a transparent cut-out in its own
+      // box — selectable/movable/resizable alone, and subject motion
+      // animates the object only, never the whole frame. Model-drawn
+      // art likewise sits in the object's own box, not a 100x100 box.
+      // Caption interaction: each object answers the first
+      // change-verb spoken after it has landed (grows/sinks/
+      // vanishes/returns on that word), so the scene evolves
+      // inside the line instead of holding one frame.
+      const beats = song ? [] : captionBeats(scene.caption, scene.duration, realWord);
+      const beatFor = (delay: number) => beats.filter(b => b.at > delay + 0.3);
+      const subjectMotion = {
+        zIndex: 10, delay: subjectDelay, opacity: song ? 0.6 : 1, animation: motion.subject.animation, easing: motion.subject.easing,
+        loopAnimation: motion.subject.loopAnimation, loopSpeed: motion.subject.loopSpeed,
+        exitAnimation: motion.subject.exitAnimation, exitDuration: motion.subject.exitDuration, depthMotion: motion.subject.depthMotion,
+        ...sfxSpec,
+      };
+      // Subject tracks are offsets around rest; pose x/y is
+      // absolute. Rebase onto the object's own box or the
+      // separated object teleports to the frame corner on play.
+      const drawnBox = stagedObjectBox(aspect, grammar, reactionLine);
+      const subjectLayers: CanvasElement[] = drawnArt
+        ? [{ id: `${scene.id}-director-subject`, type: 'image', diagram: true, fullBleed: false,
             label: `Director subject visual: ${drawnArt.label}`,
-            imageUrl: drawnArt.imageUrl, ...zones.subject,
-            color: emo.accent, fontSize: 16,
-            zIndex: 10, delay: subjectDelay, opacity: song ? 0.6 : 1, animation: motion.subject.animation, easing: motion.subject.easing,
-            loopAnimation: motion.subject.loopAnimation, loopSpeed: motion.subject.loopSpeed,
-            exitAnimation: motion.subject.exitAnimation, exitDuration: motion.subject.exitDuration, depthMotion: motion.subject.depthMotion,
-            motionTracks: motion.subject.motionTracks,
-            animDuration: fitEntranceDuration(motion.subject.entranceDuration, subjectDelay, scene.duration, motion.exit.subjectSec), ...sfxSpec } as CanvasElement
-        : !captionHit ? null
-        : { ...subjectArtElement(captionHit.kind, captionHit.label, `${scene.id}-director-subject`,
-            world.accent, world.soft, zones.subject,
-            null, { treatment: world.treatment, variant: occurrence + seed + i, secondary: null, fullFrame: true, aspect, light,
-              stage: grammar, worldBg: bgA, payoff: reactionLine }),
-            fullBleed: true,
-            zIndex: 10, delay: subjectDelay, opacity: song ? 0.6 : 1, animation: motion.subject.animation, easing: motion.subject.easing,
-            loopAnimation: motion.subject.loopAnimation, loopSpeed: motion.subject.loopSpeed,
-            exitAnimation: motion.subject.exitAnimation, exitDuration: motion.subject.exitDuration, depthMotion: motion.subject.depthMotion,
-            motionTracks: motion.subject.motionTracks,
-            animDuration: modelLine ? fitEntranceDuration(motion.subject.entranceDuration, subjectDelay, scene.duration, motion.exit.subjectSec) : motion.subject.entranceDuration, ...sfxSpec };
+            imageUrl: drawnArt.imageUrl, ...drawnBox,
+            color: emo.accent, fontSize: 16, ...subjectMotion,
+            motionTracks: beatTracks(rebaseMotionTracks(motion.subject.motionTracks, drawnBox), beatFor(subjectDelay), scene.duration),
+            animDuration: fitEntranceDuration(motion.subject.entranceDuration, subjectDelay, scene.duration, motion.exit.subjectSec) } as CanvasElement]
+        : !captionHit ? []
+        : stagedSubjectElements(captionHit.kind, captionHit.label, `${scene.id}-director-subject`,
+            world.accent, world.soft,
+            { treatment: world.treatment, variant: occurrence + seed + i, secondary: null, fullFrame: true, aspect, light, cue: captionHit.cue,
+              stage: grammar, worldBg: bgA, payoff: reactionLine,
+              // Visible10 layout only (type logic itself untouched):
+              // where eyebrow/hero will be suppressed because the
+              // composed objects carry the scene, the staged frame
+              // rises/reaches to fill the top type would have held.
+              typeSuppressed: !song && ((hasRelation || !!tertiaryHit || extraHits.length > 0)
+                || typo.hero.trim().toLowerCase() === captionHit.label.trim().toLowerCase())
+                && !/\d/.test(typo.hero) && !/\?/.test(scene.caption) })
+            .map(el => el.id.endsWith('-backdrop') ? el
+              : { ...el, ...subjectMotion,
+                  motionTracks: beatTracks(rebaseMotionTracks(motion.subject.motionTracks, el), beatFor(subjectDelay), scene.duration),
+                  animDuration: fitEntranceDuration(motion.subject.entranceDuration, subjectDelay, scene.duration, motion.exit.subjectSec) });
+      const subject = subjectLayers.find(el => !el.id.endsWith('-backdrop')) ?? null;
       // Comparison: BOTH sides visible, sized by the claim
       // (blind sheet showed whale alone, no bus). Subject art per
       // side when known; labelled bars otherwise. Baseline shared.
@@ -945,8 +1260,8 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
           x: aspect === '9:16' ? 20 : side === 'left' ? 7 : 53,
           y: aspect === '9:16' ? (side === 'left' ? 60 : 82) : 82, width: 40, height: 6,
           color: '#FFFFFF', fontFamily: world.font, fontSize: 30, opacity: 1,
-          animation: 'fade', easing: 'ease-out', delay: wordTime(scene.caption, text, scene.duration),
-          animDuration: fitEntranceDuration(0.7, wordTime(scene.caption, text, scene.duration), scene.duration, motion.exit.typeSec), zIndex: 16, hidden: false,
+          animation: 'fade', easing: 'ease-out', delay: (realWord(text) ?? wordTime(scene.caption, text, scene.duration)),
+          animDuration: fitEntranceDuration(0.7, (realWord(text) ?? wordTime(scene.caption, text, scene.duration)), scene.duration, motion.exit.typeSec), zIndex: 16, hidden: false,
           exitAnimation: 'fade-out', exitDuration: motion.exit.typeSec,
         } as CanvasElement);
         // A side is shown only by art that IS that side: its
@@ -972,8 +1287,8 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
                 { treatment: world.treatment, variant: seed + i + (side === 'right' ? 3 : 0), light }) }
             : null;
           return base ? { ...base, zIndex: 13, animation: 'fade', easing: 'ease-out',
-            delay: wordTime(scene.caption, text, scene.duration),
-            animDuration: fitEntranceDuration(0.8, wordTime(scene.caption, text, scene.duration), scene.duration, motion.exit.subjectSec),
+            delay: (realWord(text) ?? wordTime(scene.caption, text, scene.duration)),
+            animDuration: fitEntranceDuration(0.8, (realWord(text) ?? wordTime(scene.caption, text, scene.duration)), scene.duration, motion.exit.subjectSec),
             exitAnimation: motion.exit.subjectAnimation, exitDuration: motion.exit.subjectSec,
             motionTracks: motion.comparison[side] } as CanvasElement : null;
         };
@@ -985,8 +1300,8 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
             { id: `${scene.id}-director-cmp-vs`, type: 'heading', label: 'Director comparison vs',
               text: 'VS', x: 44, y: aspect === '9:16' ? 60 : 52, width: 12, height: 9,
               color: emo.accent, fontFamily: world.font, fontSize: 44, opacity: 1,
-              animation: 'pop', easing: 'ease-out', delay: wordTime(scene.caption, 'than', scene.duration),
-              animDuration: fitEntranceDuration(0.5, wordTime(scene.caption, 'than', scene.duration), scene.duration, motion.exit.typeSec), zIndex: 17, hidden: false,
+              animation: 'pop', easing: 'ease-out', delay: (realWord('than') ?? wordTime(scene.caption, 'than', scene.duration)),
+              animDuration: fitEntranceDuration(0.5, (realWord('than') ?? wordTime(scene.caption, 'than', scene.duration)), scene.duration, motion.exit.typeSec), zIndex: 17, hidden: false,
               exitAnimation: 'fade-out', exitDuration: motion.exit.typeSec } as CanvasElement);
         } else {
           cmpElements.push({ id: `${scene.id}-director-comparison`, type: 'image',
@@ -1019,7 +1334,37 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
       // sky in a scene classified dark) — the feathered scrim
       // is laid whenever subject art sits behind type; on truly
       // dark art it is invisible, on pale art it saves the type.
-      const scrimOn = !song && !!subject;
+      // Typography only when needed (owner 2026-12-24: much
+      // typography is unnecessary; typography alone will not
+      // do, objects must be used — many layers, many objects
+      // as the line needs). When the line composes two or
+      // more separate object layers, the objects carry the
+      // scene and the caption carries the words; a headline
+      // naming one of those objects again is decoration.
+      // Type stays where it IS the information: numbers,
+      // questions, the opening hook, comparison/concept/
+      // typography grammars, and single-object scenes.
+      const composedObjects = !!subject && !cmp && !grammarSvg && !modelGrammarScene
+        && !motion.graphic && (hasRelation || !!tertiaryHit || extraHits.length > 0);
+      // Single object whose headline only names that object
+      // again ("Boat" over the boat) is the unnecessary
+      // typography she rejected — the object + caption carry
+      // it. Type stays for numbers/questions/hook and where
+      // the hero adds meaning the object does not show.
+      const heroDuplicatesObject = !!subject && !!captionHit
+        && typo.hero.trim().toLowerCase() === captionHit.label.trim().toLowerCase();
+      const typeNeeded = (!composedObjects && !heroDuplicatesObject) || (i === 0 && !composedObjects)
+        || /\d/.test(typo.hero) || /\?/.test(scene.caption);
+      // Object entrances on their spoken words, readable caps;
+      // an invented companion (cue borrowed from the primary)
+      // enters after the things the line actually names.
+      const relationDelay = secondaryHit ? wordBeatDelay(scene.caption, secondaryHit.cue, scene.duration, realWord(secondaryHit.cue)) : 0;
+      const tertiaryDelay = tertiaryHit
+        ? Math.min(Math.max(wordBeatDelay(scene.caption, tertiaryHit.cue, scene.duration, realWord(tertiaryHit.cue)),
+            tertiaryHit.cue === captionHit?.cue ? relationDelay + 0.35 : 0),
+          Math.max(0.35, scene.duration - 1.15))
+        : 0;
+      const scrimOn = !song && !!subject && typeNeeded;
       const typeBackdrop = scrimOn
         ? [mixHex(bgA, '#07070D', 0.75), mixHex(bgB, '#07070D', 0.75)]
         : [bgA, bgB];
@@ -1135,9 +1480,9 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
         y: zones.text.y + zones.text.height - 12, height: 12,
         color: ink, fontFamily: world.font,
         fontSize: Math.min(body.fontSize || 28, 28), zIndex: 20, animation: 'fade' as const,
-        animDuration: fitEntranceDuration(0.5, wordTime(scene.caption, (body.text || '').split(/\s+/)[0] ?? '', scene.duration), scene.duration, motion.exit.typeSec),
+        animDuration: fitEntranceDuration(0.5, (realWord((body.text || '').split(/\s+/)[0] ?? '') ?? wordTime(scene.caption, (body.text || '').split(/\s+/)[0] ?? '', scene.duration)), scene.duration, motion.exit.typeSec),
         exitAnimation: 'fade-out' as const, exitDuration: motion.exit.typeSec,
-        delay: wordTime(scene.caption, (body.text || '').split(/\s+/)[0] ?? '', scene.duration),
+        delay: (realWord((body.text || '').split(/\s+/)[0] ?? '') ?? wordTime(scene.caption, (body.text || '').split(/\s+/)[0] ?? '', scene.duration)),
       } : null;
       // Local text bed: a soft blurred shadow sized to the actual
       // words (eyebrow + hero extent), not a full-frame radial
@@ -1170,38 +1515,84 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
         // (bgA itself on pale worlds, bgA deepened on dark) — it
         // quiets busy art behind the words by returning to the
         // scene background, never a foreign grey/white blob.
-        opacity: (paleWorld ? 0.42 : luminance(bgA) > 0.14 ? 0.3 : 0.22) * (aspect === '9:16' ? 0.92 : 1),
+        opacity: (paleWorld ? 0.15 : luminance(bgA) > 0.14 ? 0.18 : 0.13) * (aspect === '9:16' ? 0.92 : 1), // visible7: bed near-invisible; deep ink / white type carries contrast itself
         color: paleWorld ? bgA : mixHex(bgA, '#07070D', 0.45),
       };
       // Warm close grades the art itself amber, whatever the
       // subject art is (sea/boat stayed cold blue under a warmed
       // world in visible4 baseline); calm has no emotion grade,
       // so the close supplies its own. Never darkens.
+      const rawGrade = emotionGrade(modelLine?.emotion ?? brain.lines[i].feltEmotion);
+      // Visible7: a fear/sad grade at full strength over a PALE
+      // world slabbed the designed colour to grey-olive and the
+      // ungraded pale bed oval floated on it (potter 3-4). On pale
+      // worlds the grade only cools the scene; dark worlds keep it.
       const gradeSpec = warmClose
-        ? { color: '#FF9A3C', opacity: Math.max(0.16, emotionGrade(modelLine?.emotion ?? brain.lines[i].feltEmotion)?.opacity ?? 0) }
-        : emotionGrade(modelLine?.emotion ?? brain.lines[i].feltEmotion);
+        ? { color: '#FF9A3C', opacity: Math.max(0.11, Math.min(0.13, rawGrade?.opacity ?? 0)) } // visible8: 0.16 orange-washed the close art
+        : rawGrade && paleWorld && luminance(rawGrade.color) < 0.05
+          ? { ...rawGrade, opacity: Math.min(rawGrade.opacity, 0.11) }
+          // Visible9: full orange joy grade over a dark dusk-teal
+          // payoff browned it back toward the golden close.
+          : rawGrade && felt === 'joy' && !paleWorld && !warmClose
+            ? { ...rawGrade, opacity: Math.min(rawGrade.opacity, 0.06) }
+            : rawGrade;
       // Grid invariant: kicker/text/subject zones must not overlap.
       if (overlaps(zones.kicker, zones.text) && zones.kicker.y + zones.kicker.height > zones.text.y + 2)
         throw new Error('director typography zones overlap');
       next.elements = [
-        { id: `${scene.id}-director-pattern`, type: 'pattern-visual', label: 'Director background v11',
-          x: 0, y: 0, width: 100, height: 100, color: world.soft, bgColor: modelLine?.bg ?? bgA,
+        // Effect layer OVER the background (owner 2026-12-24): the
+        // background itself never moves; this separate pattern effect
+        // may drift gently so movement is felt. Oversized so its
+        // drift never exposes an edge / empty screen.
+        { id: `${scene.id}-director-pattern`, type: 'pattern-visual', label: 'Director background effect v11',
+          x: -1.5, y: -1.5, width: 103, height: 103, color: world.soft, bgColor: modelLine?.bg ?? bgA,
           patternKind: light === 'surface' ? world.pattern : 'wave-mesh', visualSeed: seed + i * 7, fontSize: 16, opacity: light === 'surface' ? world.patternOpacity * 0.5 : Math.min(world.patternOpacity, 0.05),
-          animation: 'fade', delay: 0, animDuration: 0.5, zIndex: -11, depthMotion: { factor: 0.25 },
+          animation: 'fade', delay: 0, animDuration: 0.5, zIndex: -11,
+          loopAnimation: 'float', loopSpeed: 0.35,
           // The world holds to the cut; the transition carries it.
           exitAnimation: 'none' } as CanvasElement,
         ...untouched,
+        // Visible10: no-subject poster ground. A typography-only
+        // scene was words on a flat slab with dead top and bottom
+        // (bakery burnt-batch). Same designed stage language as
+        // subject scenes — arch behind the type, layered horizon
+        // ground under it, world colours only — so the frame is
+        // composed edge to edge in both aspects. Background layer,
+        // below type, caption reserve untouched.
+        ...(!captionHit && !brain.lines[i].concept && !song && typeNeeded ? [(() => {
+          const W = aspect === '9:16' ? 270 : aspect === '16:9' ? 480 : 300;
+          const H = aspect === '9:16' ? 480 : aspect === '16:9' ? 270 : 300;
+          const archW = W * (aspect === '9:16' ? 0.8 : 0.58), archX = (W - archW) / 2;
+          const archY = H * 0.06, archB = H * 0.74;
+          const archCol = mixHex(mixHex(bgA, world.accent, luminance(bgA) > 0.2 ? 0.14 : 0.18), '#101408', luminance(bgA) > 0.2 ? 0.1 : 0); // visible10 iter2: full accent arch read salmon-pink slab; world colour deepened instead
+          const hillFar = mixHex(mixHex(bgA, world.accent, 0.1), luminance(bgA) > 0.2 ? '#101408' : '#FFFFFF', luminance(bgA) > 0.2 ? 0.16 : 0.1);
+          const hillNear = mixHex(mixHex(bgA, world.accent, 0.24), luminance(bgA) > 0.2 ? '#101408' : '#05090F', luminance(bgA) > 0.2 ? 0.24 : 0.18);
+          const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice">`
+            + `<defs><linearGradient id="pa" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${archCol}" stop-opacity=".42"/><stop offset=".6" stop-color="${archCol}" stop-opacity=".3"/><stop offset="1" stop-color="${archCol}" stop-opacity="0"/></linearGradient></defs>`
+            + `<path d="M${archX} ${archB} V${archY + archW / 2} A${archW / 2} ${archW / 2} 0 0 1 ${archX + archW} ${archY + archW / 2} V${archB} Z" fill="url(#pa)"/>`
+            + `<path d="M-24 ${H + 24} V${H * 0.62} Q${W * 0.3} ${H * 0.54} ${W * 0.55} ${H * 0.61} Q${W * 0.8} ${H * 0.54} ${W + 24} ${H * 0.62} V${H + 24} Z" fill="${hillFar}" opacity=".5"/>`
+            + `<path d="M-24 ${H + 24} V${H * 0.74} Q${W * 0.32} ${H * 0.67} ${W * 0.58} ${H * 0.73} Q${W * 0.82} ${H * 0.67} ${W + 24} ${H * 0.74} V${H + 24} Z" fill="${hillNear}" opacity=".5"/>`
+            + `<path d="M-24 ${H * 0.74} Q${W * 0.32} ${H * 0.67} ${W * 0.58} ${H * 0.73} Q${W * 0.82} ${H * 0.67} ${W + 24} ${H * 0.74}" fill="none" stroke="${world.accent}" stroke-width="2.5" opacity=".1"/></svg>`;
+          return { id: `${scene.id}-director-backdrop`, type: 'image', label: 'Director backdrop: poster',
+            x: 0, y: 0, width: 100, height: 100, color: world.accent, fontSize: 16, opacity: 1,
+            animation: 'fade', delay: 0, animDuration: 0.5, exitAnimation: 'none', zIndex: 9,
+            diagram: true, fullBleed: true,
+            imageUrl: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg) } as CanvasElement;
+        })()] : []),
         // Song: LyricMotion typography is the text — no Director
         // eyebrow/headline/body stacked over the lyric line.
-        ...(song ? [] : [eyebrow, headline]),
-        ...(!song && bodyEl && !modelGrammarScene ? [bodyEl] : []),
+        // No meaningful eyebrow for this line = no eyebrow layer
+        // at all, never a blank/random one she must delete.
+        ...(song || !typeNeeded ? [] : typo.eyebrow ? [eyebrow, headline] : [headline]),
+        ...(!song && bodyEl && !modelGrammarScene && typeNeeded ? [bodyEl] : []),
         ...(hero ? [{ ...hero, ...zones.subject, zIndex: 10,
           animation: motion.subject.animation, easing: motion.subject.easing,
           loopAnimation: motion.subject.loopAnimation, loopSpeed: motion.subject.loopSpeed,
           exitAnimation: motion.subject.exitAnimation, exitDuration: motion.subject.exitDuration,
-          depthMotion: motion.subject.depthMotion, motionTracks: motion.subject.motionTracks,
+          depthMotion: motion.subject.depthMotion,
+          motionTracks: rebaseMotionTracks(motion.subject.motionTracks, zones.subject),
           delay: 0.15, animDuration: motion.subject.entranceDuration }] : []),
-        ...(subject && !cmp && !grammarSvg ? [subject] : []),
+        ...(subject && !cmp && !grammarSvg ? subjectLayers : []),
         ...cmpElements,
         ...(grammarSvg && modelLine ? [{
           id: `${scene.id}-director-model-${modelLine.grammar}`, type: 'image',
@@ -1210,11 +1601,12 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
           x: aspect === '9:16' ? 6 : 30, y: aspect === '9:16' ? 34 : 22,
           width: aspect === '9:16' ? 88 : 64, height: aspect === '9:16' ? 52 : 66,
           color: emo.accent, fontSize: 16, opacity: 1, animation: 'fade', easing: 'ease-out',
-          delay: wordTime(scene.caption, modelLine.cueWord || modelLine.hero, scene.duration),
-          animDuration: fitEntranceDuration(0.8, wordTime(scene.caption, modelLine.cueWord || modelLine.hero, scene.duration), scene.duration, motion.exit.subjectSec),
+          delay: (realWord(modelLine.cueWord || modelLine.hero) ?? wordTime(scene.caption, modelLine.cueWord || modelLine.hero, scene.duration)),
+          animDuration: fitEntranceDuration(0.8, (realWord(modelLine.cueWord || modelLine.hero) ?? wordTime(scene.caption, modelLine.cueWord || modelLine.hero, scene.duration)), scene.duration, motion.exit.subjectSec),
           zIndex: 13, hidden: false,
           exitAnimation: motion.exit.subjectAnimation, exitDuration: motion.exit.subjectSec,
-          motionTracks: motion.subject.motionTracks,
+          motionTracks: rebaseMotionTracks(motion.subject.motionTracks,
+            { x: aspect === '9:16' ? 6 : 30, y: aspect === '9:16' ? 34 : 22 }),
         } as CanvasElement] : []),
         // Emotion grades the art itself; scrim keeps type readable
         // over bright busy art (brain decisions, pulseBrain.ts).
@@ -1226,19 +1618,23 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
           bgColor: gradeSpec.color,
           fontSize: 16, opacity: gradeSpec.opacity,
           animation: 'fade', delay: 0.1, animDuration: fitEntranceDuration(0.9, 0.1, scene.duration, motion.exit.subjectSec), zIndex: 12, hidden: false,
-          exitAnimation: motion.exit.subjectAnimation, exitDuration: motion.exit.subjectSec,
+          // Full-frame effect overlay fades; it never takes the
+          // object's slide/rotate exit (whole frame moving).
+          exitAnimation: 'fade-out', exitDuration: motion.exit.subjectSec,
         } as CanvasElement] : []),
         ...(!subject && !grammarSvg && (modelLine ? modelLine.grammar === 'concept' : brain.lines[i].concept) ? [{
           id: `${scene.id}-director-concept`, type: 'image', label: `Director subject visual: ${modelLine?.hero || modelLine?.subject || brain.lines[i].concept?.name} concept`, diagram: true,
-          imageUrl: conceptArtSvg(modelLine?.hero || modelLine?.subject || brain.lines[i].concept!.name, emo.accent,
+          imageUrl: conceptArtSvg(modelLine?.hero || modelLine?.subject || brain.lines[i].concept!.name, emo.accent === '#5CFFE0' ? '#79B3A0' : emo.accent, // visible9: calm cyan bar under concept art was the loudest thing in frame; rested teal
             light === 'surface' ? '#1E2A38' : '#FFFFFF'),
-          // One whole frame; the drawing inside is scaled and
-          // placed opposite the type (conceptArtSvg), not a
-          // small rectangle and not thin under the hero.
-          x: 0, y: 0, width: 100, height: 100,
+          // Transparent object in its OWN box (owner verdict:
+          // object separate from background, individually editable);
+          // square art keeps its designed size inside that box.
+          ...(aspect === '9:16' ? { x: 0, y: 15.9, width: 100, height: 56.2 } // visible9: concept art rises into tall middle, caption clear
+            : aspect === '16:9' ? { x: 21.9, y: 0, width: 56.2, height: 100 }
+            : { x: 0, y: 0, width: 100, height: 100 }),
           color: emo.accent, fontSize: 16, opacity: 0.95, animation: 'fade', easing: 'ease-out',
-          delay: wordTime(scene.caption, modelLine?.cueWord || brain.lines[i].concept?.name || '', scene.duration),
-          animDuration: fitEntranceDuration(0.9, wordTime(scene.caption, modelLine?.cueWord || brain.lines[i].concept?.name || '', scene.duration), scene.duration, motion.exit.subjectSec),
+          delay: (realWord(modelLine?.cueWord || brain.lines[i].concept?.name || '') ?? wordTime(scene.caption, modelLine?.cueWord || brain.lines[i].concept?.name || '', scene.duration)),
+          animDuration: fitEntranceDuration(0.9, (realWord(modelLine?.cueWord || brain.lines[i].concept?.name || '') ?? wordTime(scene.caption, modelLine?.cueWord || brain.lines[i].concept?.name || '', scene.duration)), scene.duration, motion.exit.subjectSec),
           zIndex: 11, hidden: false,
           exitAnimation: motion.exit.subjectAnimation, exitDuration: motion.exit.subjectSec,
         } as CanvasElement] : []),
@@ -1248,7 +1644,7 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
           // under the type, dissolving to zero at every bed edge.
           // The old blurred rounded rect kept a visible rectangle
           // silhouette behind the hero in played preview.
-          imageUrl: `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="none"><defs><radialGradient id="tb" cx="44%" cy="46%" r="56%"><stop offset="0" stop-color="${textBed.color}" stop-opacity=".92"/><stop offset=".38" stop-color="${textBed.color}" stop-opacity=".68"/><stop offset=".62" stop-color="${textBed.color}" stop-opacity=".34"/><stop offset=".84" stop-color="${textBed.color}" stop-opacity=".1"/><stop offset="1" stop-color="${textBed.color}" stop-opacity="0"/></radialGradient></defs><ellipse cx="50" cy="50" rx="50" ry="50" fill="url(#tb)"/></svg>`)}`,
+          imageUrl: `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="none"><defs><radialGradient id="tb" cx="44%" cy="46%" r="56%"><stop offset="0" stop-color="${textBed.color}" stop-opacity=".6"/><stop offset=".38" stop-color="${textBed.color}" stop-opacity=".4"/><stop offset=".62" stop-color="${textBed.color}" stop-opacity=".18"/><stop offset=".84" stop-color="${textBed.color}" stop-opacity=".05"/><stop offset="1" stop-color="${textBed.color}" stop-opacity="0"/></radialGradient></defs><ellipse cx="50" cy="50" rx="50" ry="50" fill="url(#tb)"/></svg>`)}`,
           x: textBed.x, y: textBed.y, width: textBed.width, height: textBed.height,
           color: '#07070D', bgColor: '#07070D', fontSize: 16, opacity: textBed.opacity,
           animation: 'fade', delay: Math.max(0.05, motion.heroTiming.eyebrowStartSec - 0.05),
@@ -1267,7 +1663,7 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
         ...(motion.particles ? [particleElement(scene.id, motion.particles, 0.2, motion.relation.exitDuration, motion.relation.exitAnimation)] : []),
         ...(!song && !cmp && !modelGrammarScene && motion.graphic ? [graphicElement(scene.id, motion.graphic,
           aspect === '9:16' ? { x: 46, y: 52, width: 50, height: 32 } : { x: 50, y: 40, width: 46, height: 44 },
-          wordTime(scene.caption, motion.graphic.cue, scene.duration), emo.accent, world.soft, motion.relation.exitDuration, motion.relation.exitAnimation)] : []),
+          (realWord(motion.graphic.cue) ?? wordTime(scene.caption, motion.graphic.cue, scene.duration)), emo.accent, world.soft, motion.relation.exitDuration, motion.relation.exitAnimation)] : []),
         // Payoff/reaction: people in the foreground reacting to the
         // subject — a cheering headline over object-only art was a
         // visible gap. Existing people art, no new rule system.
@@ -1281,34 +1677,62 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
               : { x: 2.5, y: 51, width: 28, height: 30 },
             null, { variant: seed + i, light }),
           zIndex: 15, animation: 'pop', easing: 'ease-out',
-          delay: wordTime(scene.caption, 'cheered', scene.duration),
-          animDuration: fitEntranceDuration(0.7, wordTime(scene.caption, 'cheered', scene.duration), scene.duration, motion.exit.subjectSec),
+          delay: realWord('cheered') ?? wordTime(scene.caption, 'cheered', scene.duration),
+          animDuration: fitEntranceDuration(0.7, realWord('cheered') ?? wordTime(scene.caption, 'cheered', scene.duration), scene.duration, motion.exit.subjectSec),
           exitAnimation: motion.exit.subjectAnimation, exitDuration: motion.exit.subjectSec,
         } as CanvasElement] : []),
         ...(!song && !cmp && !modelGrammarScene && hasRelation && secondaryHit && !motion.graphic
           ? [{ ...subjectArtElement(secondaryHit.kind, secondaryHit.label, `${scene.id}-director-relation`,
               world.accent, world.soft,
               relationZone(aspect, zones.text),
-              null, { treatment: world.treatment, variant: occurrence + seed, light }),
+              null, { treatment: world.treatment, variant: occurrence + seed, light, cue: secondaryHit.cue }),
               zIndex: 15, animation: motion.relation.animation, easing: motion.relation.easing,
               loopAnimation: motion.relation.loopAnimation, loopSpeed: motion.relation.loopSpeed,
               physicsMotion: motion.relation.physicsMotion, depthMotion: motion.relation.depthMotion,
-              motionTracks: motion.relation.motionTracks,
+              motionTracks: beatTracks(motion.relation.motionTracks, beatFor(relationDelay), scene.duration, 1, 0.6),
               exitAnimation: motion.relation.exitAnimation, exitDuration: motion.relation.exitDuration,
-              animDuration: fitEntranceDuration(motion.relation.entranceDuration, wordTime(scene.caption, secondaryHit.cue, scene.duration), scene.duration, motion.relation.exitDuration),
-              delay: wordTime(scene.caption, secondaryHit.cue, scene.duration) }]
+              animDuration: fitEntranceDuration(motion.relation.entranceDuration, relationDelay, scene.duration, motion.relation.exitDuration),
+              delay: relationDelay }]
           : []),
         ...(!song && !cmp && !modelGrammarScene && tertiaryHit && !motion.graphic
           ? [{ ...subjectArtElement(tertiaryHit.kind, tertiaryHit.label, `${scene.id}-director-relation-2`,
               world.accent, world.soft,
               tertiaryZone(aspect, zones.text),
-              null, { treatment: world.treatment, variant: occurrence + seed + 3, light }),
-              zIndex: 14, opacity: 0.92, animation: motion.relation.animation, easing: motion.relation.easing,
-              loopAnimation: motion.relation.loopAnimation, loopSpeed: motion.relation.loopSpeed,
-              depthMotion: motion.relation.depthMotion,
-              exitAnimation: motion.relation.exitAnimation, exitDuration: motion.relation.exitDuration,
-              animDuration: fitEntranceDuration(motion.relation.entranceDuration, wordTime(scene.caption, tertiaryHit.cue, scene.duration), scene.duration, motion.relation.exitDuration),
-              delay: wordTime(scene.caption, tertiaryHit.cue, scene.duration) }]
+              null, { treatment: world.treatment, variant: occurrence + seed + 3, light, cue: tertiaryHit.cue }),
+              // Third element moves in its own cast, never in
+              // lockstep copy of the relation object.
+              zIndex: 14, opacity: 0.92, animation: motion.tertiary.animation, easing: motion.tertiary.easing,
+              loopAnimation: motion.tertiary.loopAnimation, loopSpeed: motion.tertiary.loopSpeed,
+              depthMotion: motion.tertiary.depthMotion,
+              exitAnimation: motion.tertiary.exitAnimation, exitDuration: motion.tertiary.exitDuration,
+              motionTracks: beatTracks(undefined, beatFor(tertiaryDelay), scene.duration, 0.92, 0.45),
+              animDuration: fitEntranceDuration(motion.tertiary.entranceDuration, tertiaryDelay, scene.duration, motion.tertiary.exitDuration),
+              delay: tertiaryDelay }]
+          : []),
+        // Further named things: own transparent layer each,
+        // entering on their word, varied entrance/loop, never
+        // lockstep with the composed three.
+        ...(!song && !cmp && !modelGrammarScene && !motion.graphic
+          ? extraHits.map((hit, k) => {
+              const delay = wordBeatDelay(scene.caption, hit.cue, scene.duration, realWord(hit.cue));
+              const leftText = zones.text.x + zones.text.width / 2 < 50;
+              const zone = aspect === '9:16'
+                ? { x: k === 0 ? 62 : 8, y: 38, width: 30, height: 18 }
+                : { x: k === 0 ? (leftText ? 70 : 10) : (leftText ? 10 : 70), y: 14, width: 20, height: 26 };
+              return { ...subjectArtElement(hit.kind, hit.label, `${scene.id}-director-extra-${k + 1}`,
+                world.accent, world.soft, zone,
+                null, { treatment: world.treatment, variant: occurrence + seed + 5 + k * 3, light, cue: hit.cue }),
+                zIndex: 13 - k, opacity: 0.9,
+                animation: (['slide-up', 'slide-right', 'pop', 'fade'] as const)[(i + k) % 4],
+                easing: 'ease-out' as const,
+                loopAnimation: (['float', 'bob', 'sway', 'none'] as const)[(i + k + 1) % 4],
+                loopSpeed: 0.9,
+                motionTracks: beatTracks(undefined, beatFor(delay), scene.duration, 0.9, 0.45),
+                exitAnimation: (['fade-out', 'slide-down-out', 'slide-left-out'] as const)[(i + k) % 3],
+                exitDuration: motion.relation.exitDuration,
+                animDuration: fitEntranceDuration(motion.relation.entranceDuration, delay, scene.duration, motion.relation.exitDuration),
+                delay };
+            })
           : []),
       ];
       changed = true;
@@ -1332,10 +1756,17 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
         ? { enabled: true, easing: 'smooth' as const, start: 0, end: 100,
             from: { x: 50, y: 46, zoom: 1.03 }, to: { x: 50, y: 54, zoom: 1.03 } }
         : directedCamera ?? cameraForMeaning(scene.caption, mode, i % 2 === 1);
-      const comforted = comfortCamera(camera, scene.duration);
-      previousCamera = JSON.stringify(comforted);
-      if (JSON.stringify(scene.cameraMotion) !== JSON.stringify(comforted)) changed = true;
-      next.cameraMotion = comforted as Scene['cameraMotion'];
+      // Background never moves (owner 2026-12-24): a scene camera
+      // transform moves background + objects together — exactly the
+      // whole-frame motion she rejected. Generated scenes therefore
+      // carry NO camera motion; movement lives in the separate
+      // object layers and the effect layer over the background.
+      void camera; void comfortCamera;
+      const stillCamera = { enabled: false, easing: 'smooth' as const, start: 0, end: 100,
+        from: { x: 50, y: 50, zoom: 1 }, to: { x: 50, y: 50, zoom: 1 } };
+      previousCamera = JSON.stringify(stillCamera);
+      if (JSON.stringify(scene.cameraMotion) !== JSON.stringify(stillCamera)) changed = true;
+      next.cameraMotion = stillCamera as Scene['cameraMotion'];
     }
 
     // Transition: earned by meaning only (comparison wipe, descent

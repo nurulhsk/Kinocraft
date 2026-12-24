@@ -344,6 +344,25 @@ function keywordNegated(text: string, keyword: string): boolean {
   return false;
 }
 
+/**
+ * Metaphor/idiom uses must not summon a literal bed (Alisha
+ * 2026-12-24: illogical sound that does not match the scene).
+ * "An ocean of data", "waves of anger", "the market crashed",
+ * "room for improvement", "Wall Street" are not places the
+ * narration is standing in, so no bed sounds under them.
+ */
+const BED_METAPHORS: Partial<Record<Exclude<AmbienceBedKind, 'none'>, RegExp>> = {
+  ocean: /\b(?:ocean|sea|waves?)\s+of\b|\bsea\s+change\b/,
+  river: /\b(?:river|stream)\s+of\b/,
+  rain: /\brain\s+of\b|\brain\s+check\b/,
+  forest: /\b(?:forest|jungle)\s+of\b/,
+  wind: /\bwind\s+of\b/,
+  crowd: /\bcrowd\s+of\b/,
+  fire: /\b(?:fire|flames?)\s+(?:of|in)\b/,
+  city: /\bwall\s+street\b|\b(?:stock|share|job|housing|property|labou?r)\s+market\b|\bmarket\s+(?:crashed|crash|rose|fell|dropped|surged|rewards?|share)\b/,
+  room: /\broom\s+for\b|\bbox\s+office\b/,
+};
+
 interface BedMatch {
   bed: Exclude<AmbienceBedKind, 'none'>;
   score: number;
@@ -354,6 +373,7 @@ function matchBed(caption: string): BedMatch | null {
   const text = caption.toLowerCase();
   let best: BedMatch | null = null;
   for (const bed of BED_PRIORITY) {
+    if (BED_METAPHORS[bed]?.test(text)) continue;
     const keywords: string[] = [];
     let score = 0;
     for (const keyword of BED_KEYWORDS[bed]) {
