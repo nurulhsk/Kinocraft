@@ -38,10 +38,10 @@ test('movement sound stays few across a whole video, events exempt',()=>{
  const cues=out.flatMap((s,i)=>s.elements.filter(e=>e.soundFx).map(e=>({preset:e.soundFx!.preset,at:i*4+(e.soundFx!.narrationCueSec??0)})));
  const movement=cues.filter(c=>c.preset!=='pro-bike-bell');
  assert.ok(cues.some(c=>c.preset==='pro-bike-bell'),'narrated event still sounds');
- assert.ok(movement.length<=12,`movement density ${movement.length} in 80s`);
- for(let i=1;i<movement.length;i++)assert.ok(movement[i].at-movement[i-1].at>=4.5,`gap ${movement[i-1].preset}->${movement[i].preset}`);
+ assert.ok(movement.length<=30,`movement density ${movement.length} in 80s`);
+ for(let i=1;i<movement.length;i++)assert.ok(movement[i].at-movement[i-1].at>=2.2,`gap ${movement[i-1].preset}->${movement[i].preset}`);
  const byPreset=new Map<string,number>();
- for(const c of movement){const prev=byPreset.get(c.preset);if(prev!==undefined)assert.ok(c.at-prev>=14,`${c.preset} repeats at ${c.at}`);byPreset.set(c.preset,c.at);}
+ for(const c of movement){const prev=byPreset.get(c.preset);if(prev!==undefined)assert.ok(c.at-prev>=7,`${c.preset} repeats at ${c.at}`);byPreset.set(c.preset,c.at);}
  for(const s of out)assert.ok(s.elements.filter(e=>e.soundFx&&e.soundFx.preset!=='pro-bike-bell').length<=1,'one movement sound per scene');
 });
 test('event cue lands on a host visible at the spoken word, not a late clip',()=>{
@@ -100,7 +100,17 @@ test('layer-out sounds stay few across a whole video',()=>{
  const cues=out.flatMap((s,i)=>collectFoleyCuesInWindow(s,-.001,3).map(c=>({phase:c.phase,at:i*3+c.cueTimeSec})));
  const exits=cues.filter(c=>c.phase==='exit');
  assert.ok(exits.length>=3,`layer out actually sounds (${exits.length} in 60s)`);
- for(let i=1;i<exits.length;i++)assert.ok(exits[i].at-exits[i-1].at>=4.5,`exit gap ${exits[i].at-exits[i-1].at}`);
- assert.ok(cues.length<=16,`total movement density ${cues.length} in 60s, not a metronome`);
+ for(let i=1;i<exits.length;i++)assert.ok(exits[i].at-exits[i-1].at>=2.2,`exit gap ${exits[i].at-exits[i-1].at}`);
+ assert.ok(cues.length<=32,`total movement density ${cues.length} in 60s, not a metronome`);
 });
 test('scorer-assigned narrated event is audible under voice, not capped silent',()=>{const s=scene('The train rolled past the station');s.elements=[{id:'e',type:'vector-icon',label:'Train',x:30,y:30,width:20,height:20,opacity:1,animation:'fade',delay:0} as CanvasElement];const fx=directPulseAudio([s])[0].elements[0].soundFx;assert.equal(fx?.preset,'pro-train-roll');assert.ok((fx?.volume??0)>=.45,`narrated volume ${fx?.volume}`);});
+
+test('realistic 2.2s scenes: SFX spread across scenes, no long silence (owner 2026-12-24)',()=>{
+ const scenes:Scene[]=Array.from({length:34},(_,i)=>({id:'s'+i,title:'s',caption:'The ocean hides a mountain below the waves today',duration:2.2,backgroundType:'solid',backgroundColor:'#000',transition:'cut',elements:[{id:'e'+i,type:'vector-icon',label:'Mountain',x:30,y:30,width:30,height:30,opacity:1,animation:i%2?'fade':'slide-up',animDuration:.3,delay:.3,exitAnimation:'fade-out',exitDuration:.4} as CanvasElement]}));
+ const out=directPulseAudio(scenes);
+ const cues=out.flatMap((sc,i)=>collectFoleyCuesInWindow(sc,-.001,2.2).map(c=>({scene:i,at:i*2.2+c.cueTimeSec})));
+ const sounding=new Set(cues.map(c=>c.scene)).size;
+ assert.ok(sounding>=18,`sounding scenes ${sounding}/34 (was 11)`);
+ assert.ok(cues.length<=32,`cues ${cues.length} in 75s, not a metronome`);
+ for(let i=1;i<cues.length;i++)assert.ok(cues[i].at-cues[i-1].at<=5,`silence gap ${cues[i-1].at}->${cues[i].at}`);
+});

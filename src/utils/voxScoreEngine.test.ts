@@ -186,9 +186,17 @@ test('bed loop crossfades tail into head with equal power, no hard wrap', () => 
   assert.deepEqual(starts, [0, 123, 246, 369]);
   for (const iteration of plan.iterations) {
     assert.equal(iteration.bufferOffset, 0);
-    assert.equal(iteration.fadeInSec, 2);
     assert.equal(iteration.fadeOutSec, 2);
   }
+  // First head has no tail to crossfade from: no loop fade-in, the
+  // reaction fadeInSec owns the intro (double fade buried the BGM
+  // for the first second, owner 2026-12-24). Later heads crossfade.
+  assert.deepEqual(plan.iterations.map(i => i.fadeInSec), [0, 2, 2, 2]);
+  assert.equal(plan.iterations[0].fadeInFrom, 1);
+  // Chunk restart inside cycle 0 keeps full loop gain too.
+  const restart = bedLoopPlan(125, 1, 130);
+  assert.equal(restart.iterations[0].bufferOffset, 1);
+  assert.equal(restart.iterations[0].fadeInSec, 0);
   // Equal power through the overlap: in^2 + out^2 = 1 everywhere.
   for (let x = 0; x <= 1.0001; x += 0.05) {
     const power = bedLoopFadeGain('in', x) ** 2 + bedLoopFadeGain('out', x) ** 2;
@@ -254,6 +262,9 @@ test('preview bed voices match export loop plan at every project time', () => {
   assert.equal(mid.length, 2);
   assert.ok(Math.abs(mid[0].gain ** 2 + mid[1].gain ** 2 - 1) < 1e-9);
   assert.deepEqual(mid.map(v => v.positionSec).sort((a, b) => a - b), [1, 124]);
+  // Intro: first head at full loop gain from t=0 (no double fade).
+  assert.deepEqual(previewBedLoopVoices(duration, 0), [{ slot: 0, positionSec: 0, gain: 1 }]);
+  assert.equal(previewBedLoopVoices(duration, 1)[0].gain, 1);
   // Short bed fades proportionally; unknown duration stays silent-plan.
   assert.equal(previewBedLoopVoices(4, 3.5).length, 2);
   assert.deepEqual(previewBedLoopVoices(Number.NaN, 10), []);

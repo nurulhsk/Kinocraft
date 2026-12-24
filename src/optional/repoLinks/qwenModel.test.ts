@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { validateModelPlan, planWithQwen, probeQwen, diagnoseQwen, planPrompt, __resetProbeCache, modelBgmPlan, illustrateMissingSubjects, extractPlanJson, resolveQwenPlan, modelComparisonRatio, modelSubjectIsKnown, modelGrammarSvg, repairModelContinuity, modelCameraPose, QWEN_SYSTEM_PROMPT } from './qwenModel';
+import { validateModelPlan, planWithQwen, probeQwen, diagnoseQwen, planPrompt, __resetProbeCache, modelBgmPlan, illustrateMissingSubjects, extractPlanJson, resolveQwenPlan, qwenPlanCoverageMessage, modelComparisonRatio, modelSubjectIsKnown, modelGrammarSvg, repairModelContinuity, modelCameraPose, QWEN_SYSTEM_PROMPT } from './qwenModel';
 import { subjectForCaption } from './subjectVisual';
 import { enhanceGeneratedScenes } from './pulseBridge';
 import type { Scene } from '../../types/studio';
@@ -187,7 +187,7 @@ test('schema does not force null grammar fields on every line (CPU decode budget
   assert.deepEqual(plan.lines[0].items, []);
   const cmp = validateModelPlan({ lines: [{ i: 0, grammar: 'comparison',
     subject: 'harbour', hero: 'Harbour', left: 'winter', right: 'summer' }] },
-    ['The harbour in winter was not the harbour in summer.'], 'sample');
+    ['Winter ice held ten ships while summer water held two.'], 'sample');
   assert.equal(cmp?.lines[0].left, 'winter');
   assert.equal(cmp?.lines[0].right, 'summer');
 });
@@ -340,7 +340,7 @@ test('long script prompt stays bounded with opening/window/closing', () => {
   assert.doesNotMatch(prompt, /Line number 60 /); // middle omitted
 });
 
-test('partial chunk failure keeps finished direction, uncached', async () => {
+test('partial chunk failure keeps finished direction, cached for resume', async () => {
   const captions = Array.from({ length: 15 }, (_, i) => `Scene ${i} the keeper watches the harbour light.`);
   let calls = 0;
   const mock = (async (url: string) => {
@@ -430,6 +430,54 @@ test('blind: dedupe art, BGM covers partial plan, run repairs, aspect prompt', a
   const directed = enhanceGeneratedScenes(caps.map(c => scene(c)), '9:16', { modelPlan: plan, modelArt: art });
   assert.equal(directed.modelUsed, 'sample-labelled');
   directed.scenes.forEach((sc, i) => { assert.equal(sc.caption, caps[i]); assert.equal(sc.duration, 4); });
+});
+
+test('partial plan: honest coverage, cached resume plans only missing lines', async () => {
+  const captions = Array.from({ length: 15 }, (_, i) => `Resume scene ${i} the keeper watches the harbour light.`);
+  const store = new Map<string, string>();
+  (globalThis as any).localStorage = {
+    getItem: (k: string) => store.get(k) ?? null,
+    setItem: (k: string, v: string) => { store.set(k, v); },
+    removeItem: (k: string) => { store.delete(k); },
+    key: (i: number) => [...store.keys()][i] ?? null,
+    get length() { return store.size; },
+  };
+  let chatCalls = 0; const prompts: string[] = [];
+  const flaky = (async (url: string, init?: any) => {
+    if (String(url).endsWith('/api/tags'))
+      return { ok: true, json: async () => ({ models: [{ name: 'qwen3:4b', size: 2_500_000_000 }] }) };
+    chatCalls++; prompts.push(JSON.parse(init.body).messages[1].content);
+    if (chatCalls > 1) return { ok: false, status: 500, json: async () => ({}) };
+    const lines = Array.from({ length: 10 }, (_, i) => ({ ...SAMPLE.lines[i % 4], i }));
+    return { ok: true, json: async () => ({ message: { content: JSON.stringify({ topic: 't', arc: 'a', bgmMood: 'm', lines }) } }) };
+  }) as unknown as typeof fetch;
+  __resetProbeCache();
+  const first = await resolveQwenPlan(captions, captions.map(() => 4), { fetchFn: flaky });
+  assert.ok(first.plan); assert.equal(first.plan.lines.length, 10);
+  // Toast must not claim full direction for a partial plan.
+  assert.match(qwenPlanCoverageMessage(first.plan, 15, false), /only 10 of 15 lines.*brain directing the other 5/);
+  assert.match(qwenPlanCoverageMessage({ ...first.plan, lines: [...first.plan.lines, ...first.plan.lines.slice(0, 5)] }, 15, true), /cached plan directing all 15/);
+  // Ollama stopped: saved partial still directs its 10 lines.
+  __resetProbeCache();
+  const dead = (async () => { throw new Error('refused'); }) as unknown as typeof fetch;
+  const offline = await resolveQwenPlan(captions, captions.map(() => 4), { fetchFn: dead });
+  assert.ok(offline.plan); assert.equal(offline.plan.lines.length, 10);
+  assert.equal(offline.cached, true); assert.equal(offline.model, null);
+  // Rebuild resumes ONLY the missing lines, not from line 0.
+  chatCalls = 0; prompts.length = 0;
+  const healthy = (async (url: string, init?: any) => {
+    if (String(url).endsWith('/api/tags'))
+      return { ok: true, json: async () => ({ models: [{ name: 'qwen3:4b', size: 2_500_000_000 }] }) };
+    chatCalls++; prompts.push(JSON.parse(init.body).messages[1].content);
+    const lines = Array.from({ length: 5 }, (_, k) => ({ ...SAMPLE.lines[k % 4], i: 10 + k }));
+    return { ok: true, json: async () => ({ message: { content: JSON.stringify({ topic: 't', arc: 'a', bgmMood: 'm', lines }) } }) };
+  }) as unknown as typeof fetch;
+  __resetProbeCache();
+  const second = await resolveQwenPlan(captions, captions.map(() => 4), { fetchFn: healthy });
+  assert.ok(second.plan); assert.equal(second.plan.lines.length, 15);
+  assert.equal(chatCalls, 1, 'one resume chunk, finished lines not re-planned');
+  assert.match(prompts[0], /Plan ONLY lines 10 to 14/);
+  delete (globalThis as any).localStorage;
 });
 
 test('cached plan resolves with Ollama dead (no live model needed)', async () => {

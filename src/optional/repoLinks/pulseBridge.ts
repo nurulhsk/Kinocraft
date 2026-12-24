@@ -673,7 +673,7 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
         : { ...subjectArtElement(captionHit.kind, captionHit.label, `${scene.id}-director-subject`,
             world.accent, world.soft, zones.subject,
             null, { treatment: world.treatment, variant: occurrence + seed + i, secondary: null, fullFrame: true, aspect, light,
-              stage: grammar }),
+              stage: grammar, worldBg: bgA, payoff: reactionLine }),
             fullBleed: true,
             zIndex: 10, delay: subjectDelay, opacity: song ? 0.6 : 1, animation: motion.subject.animation, easing: motion.subject.easing,
             loopAnimation: motion.subject.loopAnimation, loopSpeed: motion.subject.loopSpeed,
@@ -787,10 +787,22 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
       const typeBackdrop = scrimOn
         ? [mixHex(bgA, '#07070D', 0.75), mixHex(bgB, '#07070D', 0.75)]
         : [bgA, bgB];
-      // Scrim guarantees a dark bed behind the type, so ink is
-      // pure white there — worst-case mixing produced grey hero
-      // type on pale art in played preview.
-      const ink = scrimOn ? '#FFFFFF'
+      // Hero ink by background luminance at render (visible5
+      // baseline: white hero on the palest worlds leaned on text
+      // shadow + a faint dark bed and still washed out). Pale
+      // world: deep tinted ink (accent walked toward near-black
+      // until it clears 4.5:1 against the world top stop) — the
+      // type itself carries the contrast, no shadow blob needed.
+      // Mid/dark world: white hero as before.
+      const paleWorld = luminance(bgA) > 0.34;
+      const ink = paleWorld
+        ? (() => {
+            let c = mixHex(emo.accent, '#0B0F0A', 0.62);
+            for (let t = 0; t < 14 && contrastRatio(c, bgA) < 4.5; t++)
+              c = mixHex(c, '#000000', 0.3);
+            return c;
+          })()
+        : scrimOn ? '#FFFFFF'
         : readableEyebrow(world.ink === '#FFFFFF' ? '#FFFFFF' : world.ink, typeBackdrop, luminance(bgA) < 0.18);
       // The eyebrow sits at the scrim's feathered top edge, not
       // its dark centre — choosing its colour against the
@@ -912,11 +924,12 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
         x: bedX, y: bedY,
         width: Math.min(100 - bedX, Math.max(heroWordW, eyebrowW) + 8),
         height: (zones.text.y - bedY) + heroH * 0.94 + (aspect === '9:16' ? 2.5 : 4),
-        opacity: (luminance(bgA) > 0.32 ? 0.31 : luminance(bgA) > 0.14 ? 0.27 : 0.12) * (aspect === '9:16' ? 0.92 : 1),
-        // Bed tinted from the world itself, not near-black: it
-        // reads as the world's own shading, not a grey oval
-        // stamped over a pale scene (visible4 iter1).
-        color: mixHex(bgA, '#07070D', 0.66),
+        // Pale world: hero ink is deep now, so the bed flips to a
+        // faint light lift (separates type from busy art without
+        // a visible dark oval/shadow blob). Mid world: firmer
+        // dark bed under the white hero. Dark world: barely any.
+        opacity: (paleWorld ? 0.16 : luminance(bgA) > 0.14 ? 0.34 : 0.12) * (aspect === '9:16' ? 0.92 : 1),
+        color: paleWorld ? mixHex(bgA, '#FFFFFF', 0.55) : mixHex(bgA, '#07070D', 0.66),
       };
       // Warm close grades the art itself amber, whatever the
       // subject art is (sea/boat stayed cold blue under a warmed

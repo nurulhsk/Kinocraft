@@ -6,14 +6,14 @@ import { recordPulseCorrection } from './utils/pulsePreferences';
 import { createProjectHistory, projectHistoryReducer, undoTarget, redoTarget } from './utils/projectHistory';
 import {prepareGeneratedTimelineCommit} from './utils/pulseUiCommit';
 import {enhanceGeneratedScenes} from './optional/repoLinks/pulseBridge';
-import {cachedModelArt,cachedQwenPlan,diagnoseQwen,illustrateMissingSubjects,modelSubjectIsKnown,resolveQwenPlan,QWEN_SETUP_STEPS,type ModelArt,type ModelScenePlan} from './optional/repoLinks/qwenModel';
+import {cachedModelArt,cachedQwenPlan,diagnoseQwen,illustrateMissingSubjects,modelSubjectIsKnown,qwenPlanCoverageMessage,resolveQwenPlan,QWEN_SETUP_STEPS,type ModelArt,type ModelScenePlan} from './optional/repoLinks/qwenModel';
 import {subjectForCaption} from './optional/repoLinks/subjectVisual';
 import {generateVectorGraphic} from './utils/vectorForge';
 // Shared Qwen3 4B direction for any generated scenes (PulseCut
 // audio flow AND script flow): plan when the local model runs,
 // VectorForge art from the same model for subjects the library
 // cannot draw. Absent model = brain, seamlessly, no toggle.
-const qwenDirect=async(scenes:Scene[],toast:(m:string,ms?:number)=>void,aspect='16:9'):Promise<{modelPlan:ModelScenePlan|null;modelArt:Record<number,ModelArt>}>=>{
+const qwenDirect=async(scenes:Scene[],toast:(m:string,ms?:number)=>void,aspect='16:9',progress?:(m:string,done?:number,total?:number)=>void):Promise<{modelPlan:ModelScenePlan|null;modelArt:Record<number,ModelArt>}>=>{
   // Cached plan applies even if Ollama is not running now; the
   // live model is only needed for fresh planning/illustration.
   // Owner verdict 2026-12-24: Build Scenes pressed, 5 minutes
@@ -21,20 +21,28 @@ const qwenDirect=async(scenes:Scene[],toast:(m:string,ms?:number)=>void,aspect='
   // line takes minutes, so the screen looked dead between ticks.
   // Planning toasts now stay up until the next tick replaces
   // them, and the first one appears before any waiting starts.
-  toast(`Qwen3 4B thinking… planning ${scenes.length} scenes on your CPU — first line can take minutes`,120000);
-  const {plan:modelPlan,model:qwen,cached}=await resolveQwenPlan(scenes.map(s=>s.caption),scenes.map(s=>s.duration),{aspect,onProgress:(d,t)=>toast(`Qwen3 4B planning… ${d}/${t} lines done — still thinking, do not press again`,120000)});
+  // Cache hit = no thinking happens: saying "thinking… minutes"
+  // then rebuilding identical scenes read as nothing happening.
+  const cacheHit=!!cachedQwenPlan(scenes.map(s=>s.caption),scenes.map(s=>s.duration),aspect);
+  const startMsg=cacheHit?`Cached Qwen plan found for this exact script — rebuilding ${scenes.length} scenes with the same Qwen direction, no new thinking`:`Qwen3 4B thinking… planning ${scenes.length} scenes on your CPU — first line can take minutes`;
+  progress?.(startMsg,cacheHit?scenes.length:0,scenes.length);toast(startMsg,120000);
+  const {plan:modelPlan,model:qwen,cached}=await resolveQwenPlan(scenes.map(s=>s.caption),scenes.map(s=>s.duration),{aspect,onProgress:(d,t)=>{progress?.(`Qwen3 4B planning… ${d}/${t} lines done — still thinking, do not press again`,d,t);toast(`Qwen3 4B planning… ${d}/${t} lines done — still thinking, do not press again`,120000);}});
   // No plan: tell her the exact missing step (Ollama off vs
   // origin not allowed vs model not pulled), not a generic list.
-  if(!modelPlan){const d=await diagnoseQwen();toast(`Brain directing — ${d.hint}`,15000);return{modelPlan:null,modelArt:{}};}
-  if(!qwen){toast('Qwen3 4B cached plan directing (Ollama not running)',10000);return{modelPlan,modelArt:cachedModelArt(modelPlan)};}
-  toast(cached?`Qwen3 4B cached plan directing ${scenes.length} scenes…`:`Qwen3 4B plan ready — directing ${scenes.length} scenes…`,10000);
+  if(!modelPlan){const d=await diagnoseQwen();progress?.(`Brain directing — ${d.hint}`);toast(`Brain directing — ${d.hint}`,15000);return{modelPlan:null,modelArt:{}};}
+  // Honest coverage: a partial plan says how many lines Qwen
+  // actually planned and that the brain covers the rest —
+  // never "plan ready, directing N" for a partial plan.
+  const coverMsg=qwenPlanCoverageMessage(modelPlan,scenes.length,cached)+(qwen?'':' (Ollama not running)');
+  if(!qwen){progress?.(coverMsg,modelPlan.lines.length,scenes.length);toast(coverMsg,15000);return{modelPlan,modelArt:cachedModelArt(modelPlan)};}
+  progress?.(coverMsg,modelPlan.lines.length,scenes.length);toast(coverMsg,15000);
   const modelArt=await illustrateMissingSubjects(modelPlan,{
     known:(subject)=>modelSubjectIsKnown(subject,subjectForCaption),
     draw:async (prompt,signal)=>{
       const graphic=await generateVectorGraphic(prompt,qwen,signal);
       return{imageUrl:vectorDataUrl(graphic),label:graphic.title||prompt.slice(0,60)};
     },
-    onProgress:(d,t)=>toast(`Qwen3 4B illustrating beyond-library subjects… ${d}/${t} — still working`,120000),
+    onProgress:(d,t)=>{progress?.(`Qwen3 4B illustrating beyond-library subjects… ${d}/${t} — still working`,d,t);toast(`Qwen3 4B illustrating beyond-library subjects… ${d}/${t} — still working`,120000);},
   });
   return{modelPlan,modelArt};
 };
@@ -218,6 +226,11 @@ export default function App() {
   const mobileLayerRef = useRef<HTMLDivElement>(null);
   useEffect(()=>{if(mobileSheet==='none')return;const close=(e:KeyboardEvent)=>{if(e.key==='Escape')setMobileSheet('none');};window.addEventListener('keydown',close);return()=>window.removeEventListener('keydown',close);},[mobileSheet]);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  // Owner 2026-12-24: progress toast (z-50) sat BEHIND the PulseCut
+  // overlay (z-[100]), so she saw nothing at all. Generation progress
+  // is now a big persistent bar above every panel (z-[300]).
+  const [genProgress,setGenProgress]=useState<{msg:string;done?:number;total?:number}|null>(null);
+  const reportGenProgress=useCallback((msg:string,done?:number,total?:number)=>setGenProgress({msg,done,total}),[]);
 
   const toastTimerRef = useRef<number | null>(null);
   const showToast = useCallback((msg: string, ms = 2400) => {
@@ -1119,7 +1132,7 @@ export default function App() {
     // (camera / earned transition / layer timing) on the way in.
     // Shared Qwen3 4B (local Ollama) directs PulseCut when running;
     // absent model = existing brain, seamlessly, no toggle.
-    const {modelPlan,modelArt}=await qwenDirect(scenes,showToast,current.aspectRatio);
+    reportGenProgress(`Building ${scenes.length} scenes…`);const {modelPlan,modelArt}=await qwenDirect(scenes,showToast,current.aspectRatio,reportGenProgress).finally(()=>setGenProgress(null));
     // Qwen planning can take minutes on CPU: if she switched
     // project meanwhile, never land these scenes on the wrong
     // timeline — preserve what she is looking at now.
@@ -1147,7 +1160,7 @@ export default function App() {
     const current=activeProjectLatest.current;
     if(current.id!==activeProject.id||current.voiceover?.audioUrl)throw Error('Project changed or contains recorded narration; existing timeline was preserved.');
     // Script flow gets the same shared-model direction as PulseCut.
-    const {modelPlan,modelArt}=await qwenDirect(scenes,showToast,current.aspectRatio);
+    reportGenProgress(`Building ${scenes.length} scenes…`);const {modelPlan,modelArt}=await qwenDirect(scenes,showToast,current.aspectRatio,reportGenProgress).finally(()=>setGenProgress(null));
     if(activeProjectLatest.current.id!==current.id||activeProjectLatest.current.voiceover?.audioUrl)throw Error('Project changed or contains recorded narration; existing timeline was preserved.');
     const bridged=enhanceGeneratedScenes(scenes,current.aspectRatio,{modelPlan,modelArt});
     const directedScenes=directPulseAudio(bridged.scenes);
@@ -1780,12 +1793,24 @@ export default function App() {
       {captionStudio}
       {exportStudio}
 
+      {genProgress && (
+        <div role="status" aria-live="polite" className="fixed top-4 left-1/2 -translate-x-1/2 z-[300] w-[min(680px,94vw)] rounded-xl bg-[#141822] border-2 border-[#FF5722] shadow-2xl px-5 py-4 pointer-events-none">
+          <div className="flex items-center gap-3">
+            <span className="w-3 h-3 rounded-full bg-[#FF5722] animate-pulse shrink-0" />
+            <p className="text-base md:text-lg font-semibold text-white leading-snug">{genProgress.msg}</p>
+          </div>
+          <div className="mt-3 h-2.5 rounded-full bg-[#262D3D] overflow-hidden">
+            <div className="h-full bg-[#FF5722] rounded-full transition-all duration-500" style={{width: genProgress.total? `${Math.max(4,Math.min(100,(genProgress.done??0)/genProgress.total*100))}%` : '35%'}} />
+          </div>
+          {genProgress.total ? <p className="mt-1.5 text-xs text-[#CBD5E1]">{genProgress.done??0} / {genProgress.total} — do not press again, it is working</p> : null}
+        </div>
+      )}
       {/* Quiet Action Feedback Toast */}
       {toastMessage && (
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-lg bg-[#1F2430] border border-[#343C4F] text-xs font-medium text-[#F4F6F8] shadow-xl pointer-events-none whitespace-nowrap"
+          className="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-[300] max-w-[92vw] px-4 py-2 rounded-lg bg-[#1F2430] border border-[#343C4F] text-xs font-medium text-[#F4F6F8] shadow-xl pointer-events-none text-center"
         >
           {toastMessage}
         </div>

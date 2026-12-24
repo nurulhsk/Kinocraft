@@ -4087,7 +4087,7 @@ function cacheSet(key: string, value: string): void {
 /** Synchronous cached plan (reload re-direct path): a plan the
  * model already made for these exact captions is re-applied
  * instantly, no model call, no waiting. Null when none cached. */
-export function cachedQwenPlan(captions: string[], durations: number[], aspect = '16:9'): ModelScenePlan | null {
+function readCachedQwenPlan(captions: string[], durations: number[], aspect = '16:9'): ModelScenePlan | null {
   try {
     const cached = localStorage.getItem(cacheKey(captions, durations, aspect));
     if (!cached) return null;
@@ -4105,8 +4105,32 @@ export function cachedQwenPlan(captions: string[], durations: number[], aspect =
     const maker = typeof (wrapped.plan as any)?.model === 'string' && (wrapped.plan as any).model
       ? `${(wrapped.plan as any).model} (cached)` : 'qwen3:4b (cached)';
     const plan = validateModelPlan(wrapped.plan, captions, maker);
-    return plan && plan.lines.length === captions.length ? plan : null;
+    return plan && plan.lines.length ? plan : null;
   } catch { return null; }
+}
+
+export function cachedQwenPlan(captions: string[], durations: number[], aspect = '16:9'): ModelScenePlan | null {
+  const plan = readCachedQwenPlan(captions, durations, aspect);
+  // Reload re-direct only trusts a COMPLETE cached plan; a
+  // partial one is resume material for the next build (below),
+  // never silently presented as full direction.
+  return plan && plan.lines.length === captions.length ? plan : null;
+}
+
+/** Honest coverage line for the generation toast. Owner
+ * 2026-12-24: scenes built, no visible change, and the toast
+ * had claimed "plan ready — directing N scenes" even when
+ * Qwen had only planned some lines and the brain quietly
+ * covered the rest. A partial plan must say so, with counts. */
+export function qwenPlanCoverageMessage(
+  plan: ModelScenePlan, total: number, cached: boolean,
+): string {
+  const covered = Math.min(plan.lines.length, total);
+  if (covered >= total)
+    return cached
+      ? `Qwen3 4B cached plan directing all ${total} scenes — same script, same Qwen direction as last build`
+      : `Qwen3 4B plan ready — directing all ${total} scenes…`;
+  return `Qwen3 4B planned only ${covered} of ${total} lines — brain directing the other ${total - covered}. Partial plan saved: build again and Qwen resumes only the missing lines`;
 }
 
 /** Read an Ollama chat reply, streaming when the body allows:
@@ -4174,17 +4198,40 @@ async function planWithQwenInner(
   const all: ModelPlanLine[] = [];
   let topic = '', arc = '', bgmMood = '';
   let modelDied = false;
+  // Resume, don't restart: a partial plan from the last build
+  // (chunk died / deadline hit on her CPU) is cached, and this
+  // build plans ONLY its missing lines. Before, partial plans
+  // were thrown away, so pressing Build Scenes again re-ran
+  // minutes of CPU planning from line 0 and could land on the
+  // same partial result — built, but no change. Only the same
+  // maker's lines seed; a different model's partial is stale.
+  const partial = opts.ignoreCache ? null
+    : readCachedQwenPlan(captions, durations, opts.aspect);
+  if (partial && partial.lines.length < captions.length &&
+      partial.model.replace(/ \(cached\)$/, '') === model) {
+    all.push(...partial.lines);
+    topic = partial.topic; arc = partial.arc; bgmMood = partial.bgmMood;
+  }
   // Work queue, not a fixed stride: a chunk that times out on
   // her CPU is split in half and retried smaller (below), so
   // ranges are consumed in order but not always CHUNK wide.
+  // Seeded lines are skipped: queue only missing ranges.
   const queue: [number, number][] = [];
-  for (let s = 0; s < captions.length; s += CHUNK)
-    queue.push([s, Math.min(captions.length, s + CHUNK)]);
+  const seeded = new Set(all.map(l => l.i));
+  for (let s = 0; s < captions.length;) {
+    if (seeded.has(s)) { s++; continue; }
+    let e = s;
+    while (e < captions.length && !seeded.has(e) && e - s < CHUNK) e++;
+    queue.push([s, e]); s = e;
+  }
   let progressHigh = 0;
-  const progress = (to: number) => {
-    progressHigh = Math.max(progressHigh, to);
+  const progress = (covered: number) => {
+    // Covered-line count, not range end: with seeded/missing
+    // ranges a range end would overstate lines actually done.
+    progressHigh = Math.max(progressHigh, Math.min(captions.length, covered));
     opts.onProgress?.(progressHigh, captions.length);
   };
+  if (all.length) progress(all.length);
   while (queue.length && !modelDied && Date.now() < deadline) {
       const [from, to] = queue.shift()!;
       let plan: ModelScenePlan | null = null;
@@ -4264,7 +4311,7 @@ async function planWithQwenInner(
             // line object so the toast visibly moves.
             arm(Math.min(90_000, chunkBudget, chunkDeadline - Date.now(), deadline - Date.now()));
             const lines = (partial.match(/"i"\s*:/g) ?? []).length;
-            if (lines) progress(from + Math.min(to - from, lines));
+            if (lines) progress(all.length + Math.min(to - from, lines));
           });
           got = validateModelPlan(extractPlanJson(content), captions, model)
             ?? salvagePartialPlan(content, captions, model);
@@ -4292,7 +4339,7 @@ async function planWithQwenInner(
       // direction NOR the chunks after it: keep going (bridge
       // falls back to the brain per missing line). Only a dead
       // connection stops the loop, keeping what is finished.
-      // Partial plans are not cached.
+      // Partial plans are cached as resume seed (below).
       const coveredHere = plan?.lines.filter(l => l.i >= from && l.i < to).length ?? 0;
       if (timedOut && coveredHere < to - from && Date.now() < deadline) {
         if (plan && coveredHere > 0) {
@@ -4310,6 +4357,7 @@ async function planWithQwenInner(
             missing.push([start, i + 1]);
           }
           queue.unshift(...missing);
+          progress(all.length);
           continue;
         }
         if (to - from > 2) {
@@ -4322,16 +4370,17 @@ async function planWithQwenInner(
           continue;
         }
       }
-      if (!plan) { progress(to); continue; }
+      if (!plan) { progress(all.length); continue; }
       topic ||= plan.topic; arc ||= plan.arc; bgmMood ||= plan.bgmMood;
       all.push(...plan.lines.filter(l => l.i >= from && l.i < to));
-      progress(to);
+      progress(all.length);
   }
   if (!all.length) return null;
   const result: ModelScenePlan = { topic, arc, bgmMood, lines: repairModelContinuity(all), model };
-  if (result.lines.length === captions.length) {
-    cacheSet(cacheKey(captions, durations, opts.aspect), JSON.stringify({ v: 2, captions, durations: durations.map(d => Math.round(d * 2) / 2), aspect: opts.aspect ?? '16:9', plan: result }));
-  }
+  // Cache partial plans too: they are the next build's resume
+  // seed (missing lines only), and cachedQwenPlan still only
+  // trusts a complete plan for reload re-direct.
+  cacheSet(cacheKey(captions, durations, opts.aspect), JSON.stringify({ v: 2, captions, durations: durations.map(d => Math.round(d * 2) / 2), aspect: opts.aspect ?? '16:9', plan: result }));
   return result;
 }
 
@@ -4388,7 +4437,15 @@ export async function resolveQwenPlan(
   const cached = cachedQwenPlan(captions, durations, opts.aspect);
   const model = await probeQwen(opts.fetchFn ?? fetch);
   if (cached && !model) return { plan: cached, model, cached: true };
-  if (!model) return { plan: null, model: null, cached: false };
+  if (!model) {
+    // A saved partial plan still directs its finished lines
+    // (brain covers the rest) instead of being thrown away
+    // just because Ollama is stopped right now.
+    const partial = readCachedQwenPlan(captions, durations, opts.aspect);
+    if (partial && partial.lines.length < captions.length)
+      return { plan: partial, model: null, cached: true };
+    return { plan: null, model: null, cached: false };
+  }
   // A cached plan must not block a better model forever: when
   // the future fine-tuned Kinocraft copy is installed, scripts
   // planned earlier by base qwen3:4b would otherwise keep the

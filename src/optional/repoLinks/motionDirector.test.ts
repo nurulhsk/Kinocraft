@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { enhanceGeneratedScenes } from './pulseBridge';
-import { auditMotionSmoothness, balanceCombinedMotion, capAutoSubjectScale, castGraphCurves, castLyricMotion, exitTimingFor, followThroughTracks, GRAPH_CURVES, heroRevealPlan, planSceneMotion, reconcileExitWithTransition, repairMotionSpikes, storyMotionContexts } from './motionDirector';
+import { auditMotionSmoothness, balanceCombinedMotion, capAutoSubjectScale, castGraphCurves, castLyricMotion, exitTimingFor, followThroughTracks, graphicElement, GRAPH_CURVES, heroRevealPlan, planSceneMotion, reconcileExitWithTransition, repairMotionSpikes, storyMotionContexts } from './motionDirector';
 import { extractMeaning } from './director';
 import type { Scene } from '../../types/studio';
 import { computeElementAnimationState } from '../../utils/timeline';
@@ -475,6 +475,39 @@ test('combined motion: compounding camera+subject damped, counter-move untouched
   const zoomed = balanceCombinedMotion(pop, cam(50, 50, 1.01, 1.09));
   assert.ok(zoomed.damped, 'zoom+overshoot damped');
   assert.ok(zoomed.tracks.scale![1].value < 1.12, 'overshoot reduced');
+  // Vertical verb reversal: descent tilt down 47->53 throws the
+  // subject up ~6 on screen against its own +2.6 sink — net it
+  // rose while the narration sank. Tilt damped so net screen
+  // motion (travel - tilt) keeps the verb's direction.
+  const camY = (fromY: number, toY: number) => ({
+    enabled: true as const, easing: 'smooth' as const, start: 0 as const, end: 100 as const,
+    from: { x: 50, y: fromY, zoom: 1.03 }, to: { x: 50, y: toY, zoom: 1.03 },
+  });
+  const sink = { y: [{ at: 0, value: 0, easing: 'smooth' as const },
+    { at: 1, value: 2.6, easing: 'smooth' as const }] };
+  const descent = balanceCombinedMotion(sink, camY(47, 53));
+  assert.ok(descent.damped, 'descent tilt damped');
+  const tilt = descent.camera.to.y - descent.camera.from.y;
+  assert.ok(tilt > 0 && tilt < 2.6, `tilt follows but never reverses the sink: ${tilt}`);
+  assert.ok(2.6 - tilt > 0.8, 'subject net screen motion still sinks calmly');
+  assert.ok(descent.camera.to.y > 50, 'descent framing still sits lower');
+  assert.equal(descent.tracks.y![1].value, 2.6, 'sink track itself untouched');
+  // Rise mirror: tilt-reveal up against a lift.
+  const lift = { y: [{ at: 0, value: 0, easing: 'smooth' as const },
+    { at: 1, value: -2.4, easing: 'smooth' as const }] };
+  const rise = balanceCombinedMotion(lift, camY(53, 48));
+  const riseTilt = rise.camera.to.y - rise.camera.from.y;
+  assert.ok(riseTilt < 0 && riseTilt > -2.4, `rise tilt damped: ${riseTilt}`);
+  assert.ok(-2.4 - riseTilt < -0.8, 'subject net screen motion still rises');
+  // Compounding vertical: sink against a tilt up adds screen
+  // speeds — travel damped, direction kept.
+  const compoundedY = balanceCombinedMotion(sink, camY(53, 47));
+  assert.ok(compoundedY.damped, 'compounding tilt+sink damped');
+  const endY = compoundedY.tracks.y![1].value;
+  assert.ok(endY > 0 && endY < 2.6, `sink reduced not reversed: ${endY}`);
+  // A gentle tilt already under the budget is left alone.
+  const gentle = balanceCombinedMotion(sink, camY(49.5, 50.5));
+  assert.equal(gentle.damped, false, 'gentle tilt untouched');
 });
 
 test('60fps smoothness audit samples the rendering grid, spikes named', () => {
@@ -930,4 +963,34 @@ test('owner verdict: earned loop is the one carrying move, no stacking', () => {
   });
   assert.equal(calm.relation.loopAnimation, 'none');
   assert.ok(calm.relation.motionTracks?.scale?.length, 'follow-through when no loop');
+});
+
+test('owner verdict: physics/follow-through is the relation carrying move, entrance does not fight it', () => {
+  const mkPlan = (caption: string) => planSceneMotion({
+    caption, meaning: extractMeaning(caption), subjectKind: null,
+    duration: 4, index: 1, seed: 3, accent: '#8FE3FF',
+    hero: 'Fall', cueSec: 1, hasRelation: true, total: 4,
+  });
+  // Falling line: gravity owns the relation object — it must not
+  // slide UP into place against the physics.
+  const falling = mkPlan('The stone falls from the cliff into the river below');
+  assert.ok(falling.relation.physicsMotion, 'gravity cast');
+  assert.equal(falling.relation.animation, 'fade', 'no slide-up fighting gravity');
+  // Joy line: follow-through scale pulse carries the answer — no
+  // spring pop overshoot stacked on the same cue.
+  const joy = mkPlan('The whole village celebrated with joy and laughter');
+  assert.ok(joy.relation.physicsMotion || joy.relation.motionTracks?.scale?.length,
+    'a carrying move is cast');
+  assert.equal(joy.relation.animation, 'fade', 'no pop stacked on the carrying move');
+  // Graphic layer: same rule at element build.
+  const zone = { x: 50, y: 40, width: 46, height: 44 };
+  const carried = graphicElement('s1', {
+    kind: 'gears', cue: 'gears', reason: 'test', loopAnimation: 'none',
+    motionTracks: { scale: [{ at: 0, value: 1 }, { at: 1, value: 1 }] },
+  } as never, zone, 1, '#fff', '#000');
+  assert.equal(carried.animation, 'fade', 'graphic fade when tracks carry it');
+  const plain = graphicElement('s1', {
+    kind: 'gears', cue: 'gears', reason: 'test', loopAnimation: 'none',
+  } as never, zone, 1, '#fff', '#000');
+  assert.equal(plain.animation, 'slide-up', 'unmoved graphic still slides in');
 });

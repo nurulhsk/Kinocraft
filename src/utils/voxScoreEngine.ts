@@ -46,8 +46,12 @@ export function bedLoopPlan(
   const phase = ((offset % periodSec) + periodSec) % periodSec;
   const iterations: BedLoopIteration[] = [];
   // Previous iteration tail still crossfading at the start point —
-  // only once a full cycle has elapsed; at the video start there is
-  // no previous iteration, just the head fading in.
+  // only once a full cycle has elapsed. At the video start there is
+  // no previous tail to crossfade from, so the first head plays at
+  // full loop gain: the reaction's own fadeInSec owns the intro.
+  // Fading the loop in too double-faded the bed (reaction 0.8s x
+  // loop 2s sine) and BGM was near-silent for the first second —
+  // Alisha hears "no background music" (2026-12-24).
   if (phase < fadeSec && offset >= periodSec) {
     iterations.push({
       startAt: 0,
@@ -61,11 +65,14 @@ export function bedLoopPlan(
   for (let startAt = -phase; startAt < horizonSec; startAt += periodSec) {
     const bufferOffset = startAt < 0 ? phase : 0;
     const fadeInElapsed = startAt < 0 ? Math.min(phase, fadeSec) : 0;
+    // First-ever iteration (chunk restart inside cycle 0 included):
+    // no tail precedes it, so no loop fade-in — see above.
+    const firstEver = offset < periodSec && startAt === -phase;
     iterations.push({
       startAt: Math.max(0, startAt),
       bufferOffset,
-      fadeInSec: fadeSec - fadeInElapsed,
-      fadeInFrom: fadeInElapsed / fadeSec,
+      fadeInSec: firstEver ? 0 : fadeSec - fadeInElapsed,
+      fadeInFrom: firstEver ? 1 : fadeInElapsed / fadeSec,
       fadeOutSec: fadeSec,
       fadeOutFrom: 0,
     });
@@ -109,7 +116,9 @@ export function previewBedLoopVoices(durationSec: number, projectTimeSec: number
   if (phase >= fadeSec) return [{ slot, positionSec: phase, gain: 1 }];
   const x = phase / fadeSec;
   const voices: PreviewBedVoice[] = [
-    { slot, positionSec: phase, gain: bedLoopFadeGain('in', x) },
+    // Iteration 0 has no tail to crossfade from: full loop gain,
+    // the reaction fade owns the intro (export parity, bedLoopPlan).
+    { slot, positionSec: phase, gain: iteration === 0 ? 1 : bedLoopFadeGain('in', x) },
   ];
   if (iteration > 0) {
     voices.push({

@@ -271,7 +271,8 @@ export function repairMotionSpikes(tracks: MotionTracks, duration: number):
 export function balanceCombinedMotion(
   tracks: MotionTracks,
   camera: SceneMotionPlan['camera']['motion'],
-): { tracks: MotionTracks; damped: boolean; reason?: string } {
+): { tracks: MotionTracks; camera: SceneMotionPlan['camera']['motion'];
+  damped: boolean; reason?: string } {
   const pan = camera.to.x - camera.from.x;
   const xKeys = tracks.x ?? [];
   const travel = xKeys.length ? xKeys[xKeys.length - 1].value - xKeys[0].value : 0;
@@ -279,12 +280,36 @@ export function balanceCombinedMotion(
   // subject screen travel is +travel. Compounding when the
   // subject travels the same screen way the camera throws it.
   const compounding = pan !== 0 && travel !== 0 && Math.sign(travel) === -Math.sign(pan);
+  // The vertical axis was never balanced (owner 2026-12-24:
+  // forcibly animated, odd): a descent cast BOTH a camera tilt
+  // down (focus y 47->53, which throws the subject UP ~6% of
+  // frame height on screen) AND a subject sink track (+2.6).
+  // Net on screen the subject ROSE ~3.5% while the narration
+  // said sinking — two gestures on one axis cancelling into
+  // the wrong direction. Same for a rise: tilt-reveal -5
+  // against a -2.4 lift netted downward. When the camera
+  // follows the verb (tilt and travel same sign), the tilt is
+  // damped to just over half the travel, so the background
+  // still drifts the other way (depth) but the subject's net
+  // screen motion keeps the verb's direction at a calm rate.
+  // When they compound instead (sink against a tilt up), the
+  // travel is damped like the horizontal case.
+  const tilt = camera.to.y - camera.from.y;
+  const yKeys = tracks.y ?? [];
+  const travelY = yKeys.length ? yKeys[yKeys.length - 1].value - yKeys[0].value : 0;
+  const tiltFollowsVerb = tilt !== 0 && travelY !== 0
+    && Math.sign(tilt) === Math.sign(travelY)
+    && Math.abs(tilt) > Math.abs(travelY) * 0.55;
+  const compoundingY = tilt !== 0 && travelY !== 0
+    && Math.sign(travelY) === -Math.sign(tilt);
   const zoomIn = camera.to.zoom - camera.from.zoom;
   const scaleKeys = tracks.scale ?? [];
   const overshoot = scaleKeys.length ? Math.max(...scaleKeys.map(k => k.value)) - 1 : 0;
-  if (!compounding && !(zoomIn > 0.02 && overshoot > 0.02))
-    return { tracks, damped: false };
+  if (!compounding && !compoundingY && !tiltFollowsVerb
+    && !(zoomIn > 0.02 && overshoot > 0.02))
+    return { tracks, camera, damped: false };
   const out: MotionTracks = { ...tracks };
+  let outCamera = camera;
   const notes: string[] = [];
   if (compounding) {
     const factor = Math.max(0.35, 1 - Math.abs(pan) / (Math.abs(pan) + Math.abs(travel)) * 0.65);
@@ -292,13 +317,27 @@ export function balanceCombinedMotion(
     out.x = xKeys.map(k => ({ ...k, value: +(base + (k.value - base) * factor).toFixed(3) }));
     notes.push(`camera pan and subject travel compounded on screen; subject travel damped to ${Math.round(factor * 100)}%`);
   }
+  if (compoundingY) {
+    const factor = Math.max(0.35, 1 - Math.abs(tilt) / (Math.abs(tilt) + Math.abs(travelY)) * 0.65);
+    const base = yKeys[0].value;
+    out.y = yKeys.map(k => ({ ...k, value: +(base + (k.value - base) * factor).toFixed(3) }));
+    notes.push(`camera tilt and subject ${travelY > 0 ? 'sink' : 'lift'} compounded on screen; subject travel damped to ${Math.round(factor * 100)}%`);
+  }
+  if (tiltFollowsVerb) {
+    const dampedTilt = Math.sign(tilt) * Math.abs(travelY) * 0.55;
+    const midY = (camera.from.y + camera.to.y) / 2;
+    outCamera = { ...camera,
+      from: { ...camera.from, y: +(midY - dampedTilt / 2).toFixed(2) },
+      to: { ...camera.to, y: +(midY + dampedTilt / 2).toFixed(2) } };
+    notes.push(`camera tilt ${tilt > 0 ? 'down' : 'up'} ${Math.abs(tilt).toFixed(1)} would throw the subject ${tilt > 0 ? 'up' : 'down'} past its own ${travelY > 0 ? 'sink' : 'lift'} ${Math.abs(travelY).toFixed(1)} and reverse the verb on screen; tilt damped to ${Math.abs(dampedTilt).toFixed(1)} so the subject keeps ${travelY > 0 ? 'sinking' : 'rising'} calmly`);
+  }
   if (zoomIn > 0.02 && overshoot > 0.02) {
     const factor = Math.max(0.4, 1 - zoomIn * 4);
     out.scale = scaleKeys.map(k => ({ ...k,
       value: +(1 + (k.value - 1) * factor).toFixed(4) }));
     notes.push(`push-in zoom would double the scale overshoot; overshoot damped to ${Math.round(factor * 100)}%`);
   }
-  return { tracks: out, damped: true, reason: notes.join('; ') };
+  return { tracks: out, camera: outCamera, damped: true, reason: notes.join('; ') };
 }
 
 /** Owner verdict 2026-12-24: "too much of zoom" — the subject
@@ -1387,6 +1426,9 @@ export function planSceneMotion(input: {
   const balanced = balanceCombinedMotion(tracks, camera.motion);
   if (balanced.damped) {
     tracks = balanced.tracks;
+    // The budget may damp the camera tilt itself (descent/rise
+    // verb reversal) — the balanced camera is what ships.
+    camera.motion = balanced.camera;
     engines.push({ engine: 'MotionComposer combined-motion budget', reason: balanced.reason! });
   }
   const spikeRepair = repairMotionSpikes(tracks, duration);
@@ -1451,6 +1493,23 @@ export function planSceneMotion(input: {
     engines.push({ engine: 'MotionComposer one carrying move', reason: `earned ${relationLoop} loop carries the relation object; fade entrance, no follow-through stacked on it` });
   const graphicTracks = graphic && !phys.physics
     ? repairMotionSpikes(followThroughTracks(cueFrac, meaning, 0.7, duration), duration).tracks : undefined;
+  // Same one-carrying-move rule for the relation entrance
+  // (owner 2026-12-24: forcibly animated, odd): a falling
+  // object used to slide UP into place while PhysicsMotion
+  // pulled it down, and a joy object popped with a spring
+  // overshoot while the follow-through scale pulse overshot
+  // again on the same cue — two gestures fighting on one
+  // layer. When physics or the follow-through already carries
+  // the relation object, it arrives on its spoken word with a
+  // clean fade and that one move carries it. The slide/pop
+  // entrance survives only when nothing else moves the layer.
+  const relationCarried = relationLoop !== 'none'
+    || !!(input.hasRelation && phys.physics) || !!relationTracks;
+  if (relationCarried && relationLoop === 'none')
+    engines.push({ engine: 'MotionComposer one carrying move',
+      reason: phys.physics
+        ? 'PhysicsMotion carries the relation object; fade entrance, no slide fighting the physics'
+        : 'follow-through carries the relation object; fade entrance, no pop/slide overshoot stacked on the cue' });
 
   return {
     camera, lyric,
@@ -1473,9 +1532,9 @@ export function planSceneMotion(input: {
       motionTracks: tracks,
     },
     relation: {
-      animation: relationLoop !== 'none' ? 'fade'
+      animation: relationCarried ? 'fade'
         : meaning.emotion === 'joy' ? 'pop' : 'slide-up',
-      easing: relationLoop === 'none' && meaning.emotion === 'joy' ? 'spring' : 'ease-out',
+      easing: !relationCarried && meaning.emotion === 'joy' ? 'spring' : 'ease-out',
       entranceDuration: entranceTiming.relationSec,
       // One primary motion per layer: when PhysicsMotion owns
       // the relation object, no loop fights it (jitter source).
@@ -1522,7 +1581,14 @@ export function graphicElement(
     id: `${sceneId}-director-graphic`, type: 'animated-graphic',
     label: `Director motion graphic ${graphic.kind}`,
     ...zone, color: accent, secondaryColor: soft,
-    fontSize: 16, opacity: 1, animation: 'slide-up', easing: 'ease-out',
+    fontSize: 16, opacity: 1,
+    // One carrying move (owner 2026-12-24): the graphic's own
+    // mechanism/data motion plus physics or follow-through is
+    // already its movement; a slide-up entrance stacked on top
+    // (against gravity on a falling line) is a second gesture.
+    // It arrives on its cue word with a clean fade instead.
+    animation: graphic.physicsMotion || graphic.motionTracks ? 'fade' : 'slide-up',
+    easing: 'ease-out',
     delay, animDuration: 0.8, zIndex: 15, hidden: false,
     exitAnimation, exitDuration: exitSec,
     graphicKind: graphic.kind, graphicSpeed: 1, graphicIntensity: 0.9,

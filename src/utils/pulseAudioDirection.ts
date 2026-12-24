@@ -23,11 +23,18 @@ export function directPulseAudio(scenes: readonly Scene[]): Scene[] {
  // Movement/transition sound is seasoning, not a metronome: a blind
  // 80s explainer probe placed 37 effects (27.8/min, one slide sound
  // 15 times) and drowned the real narrated events. Professional
- // density: one movement-family sound per scene at most, >=6s
- // between any two, >=14s before the same preset repeats. Narrated
- // events are exempt — the story asked for those.
+ // density: one movement-family sound per scene at most. The old
+ // >=4.5s gap + >=14s same-preset cooldown, on real ~2.2s scenes,
+ // sounded in only 11 of 34 scenes and clustered in+out pairs
+ // between 5s silences — Alisha heard no SFX at layer in/out or
+ // transitions (2026-12-24). Recalibrated: >=2.2s between movement
+ // sounds, >=7s before the same preset repeats (a sibling variant
+ // rotates in instead of silence), and an in+out pair at most
+ // every 9s so cues spread across scenes instead of clustering.
+ // Narrated events are exempt — the story asked for those.
  let lastMovementAt=-Infinity;
  let lastExitAt=-Infinity;
+ let lastPairAt=-Infinity;
  let previousCaptions:string[]=[];
  const lastMovementPresetAt=new Map<string,number>();
  return scenes.map(scene=>{
@@ -93,13 +100,21 @@ export function directPulseAudio(scenes: readonly Scene[]): Scene[] {
    const carrier=clipWindow(host,scene.duration);
    if(at<carrier.start||at>=carrier.end)return;
    const when=offset+at;
-   if(when-lastMovementAt<4.5)return;
-   if(when-(lastMovementPresetAt.get(preset)??-Infinity)<14)return;
+   if(when-lastMovementAt<2.2)return;
+   // Same preset too soon: rotate a sibling variant of the same
+   // gesture family rather than leaving the movement silent.
+   const SIBLING:Record<string,string>={'pro-soft-slide':'silk-whoosh','silk-whoosh':'pro-soft-slide','pro-soft-reveal':'pro-light-riser','pro-light-riser':'pro-soft-reveal','pro-fast-air':'pro-swipe-double','pro-swipe-double':'pro-fast-air','glass-pop':'pro-light-riser','pro-spin-air':'silk-whoosh'};
+   let chosen=preset;
+   if(when-(lastMovementPresetAt.get(chosen)??-Infinity)<7){
+    const alt=SIBLING[chosen];
+    if(!alt||when-(lastMovementPresetAt.get(alt)??-Infinity)<7)return;
+    chosen=alt;
+   }
    if(reserved.some(r=>at<r.end+.06&&at+.4>r.start-.06))return;
-   const fx=createDefaultLayerSoundFx(preset as never,'on-enter');
+   const fx=createDefaultLayerSoundFx(chosen as never,'on-enter');
    fx.narrationCueSec=Number(at.toFixed(3));fx.volume=Math.max(.5,Math.min(fx.volume,.55));
    elements=elements.map(e=>e.id===host.id?{...e,soundFx:fx}:e);placed++;movementPlaced++;
-   lastMovementAt=when;lastMovementPresetAt.set(preset,when);
+   lastMovementAt=when;lastMovementPresetAt.set(chosen,when);
   };
   const tPreset=transitionSfx(scene.transition);
   // Transition carrier must exist at the boundary moment; the
@@ -120,8 +135,9 @@ export function directPulseAudio(scenes: readonly Scene[]): Scene[] {
   if(scene.transition==='cut')putTransition();
   // Layer OUT (Alisha 2026-12-24: in, out and transition all
   // silent to her ear): the largest leaving layer sounds as its
-  // exit window opens. Own density budget (>=4.5s between exits,
-  // preset cooldown shared with entrances) so in/out alternate
+  // exit window opens. Own density budget (>=2.2s between exits,
+  // preset cooldown shared with entrances, in+out pair at most
+  // every 9s) so in/out alternate
   // instead of becoming a metronome; recording the exit as the
   // last movement sound keeps the next scene's boundary tick
   // from stacking on top of it. A layer that already carries a
@@ -141,10 +157,13 @@ export function directPulseAudio(scenes: readonly Scene[]): Scene[] {
    const originalCue=scene.elements.find(o=>o.id===leaver.e.id)?.soundFx;
    const pairable=!originalCue||originalCue.preset==='silk-whoosh';
    if((!pairOnly?placed<2:pairable&&MOVEMENT_PRESETS.has(leaver.e.soundFx!.preset))
-     &&when-lastExitAt>=4.5
-     // In/out pair of the same layer is one gesture, not a repeat;
-     // the 14s preset cooldown still governs separate exits.
-     &&(pairOnly||when-(lastMovementPresetAt.get(preset)??-Infinity)>=14)
+     &&when-lastExitAt>=2.2
+     // In/out pair of the same layer is one gesture, not a repeat,
+     // but pairing every scene clusters two cues then silence;
+     // pair at most every 9s, entrances carry the scenes between.
+     // The 7s preset cooldown still governs separate exits.
+     &&(!pairOnly||when-lastPairAt>=9)
+     &&(pairOnly||when-(lastMovementPresetAt.get(preset)??-Infinity)>=7)
      &&!reserved.some(r=>leaver.at<r.end+.06&&leaver.at+.4>r.start-.06)){
     if(pairOnly){
      elements=elements.map(e=>e.id===leaver.e.id?{...e,soundFx:{...e.soundFx!,trigger:'enter-and-exit' as const}}:e);
@@ -153,6 +172,7 @@ export function directPulseAudio(scenes: readonly Scene[]): Scene[] {
      fx.volume=Math.max(.5,Math.min(fx.volume,.55));
      elements=elements.map(e=>e.id===leaver.e.id?{...e,soundFx:fx}:e);
     }
+    if(pairOnly)lastPairAt=when;
     lastExitAt=when;lastMovementAt=Math.max(lastMovementAt,when);lastMovementPresetAt.set(preset,when);
    }
   }
