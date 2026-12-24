@@ -83,7 +83,12 @@ export class D {
    * width tapers per spine point — Illustrator width-tool equivalent. */
   taper(name: string, spine: Pt[], widths: number[], fill: string): VectorPath {
     const centreline = spine.map((q) => { const c = this.node(q); return [c.x, c.y] as Pt; });
-    const nodes = widthProfileOutline(centreline, widths.map((w) => w * this.S));
+    // Outline expansion can push nodes past the frame edge (e.g. a grass
+    // blade rooted at x=0 leaning left); vector validation requires
+    // 0..1000, so clamp the outline like node() clamps centres.
+    const clamp = (v: number) => Math.min(1000, Math.max(0, v));
+    const nodes = widthProfileOutline(centreline, widths.map((w) => w * this.S))
+      .map((n) => ({ ...n, x: clamp(n.x), y: clamp(n.y) }));
     return { name, nodes, closed: true, fill, stroke: 'none', width: 0 };
   }
   /** cx,cy fractions; rx,ry fractions of short side (rx==ry is a circle). */
