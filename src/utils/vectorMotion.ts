@@ -165,7 +165,17 @@ export function soilTreeBase(index:number):{x:number;y:number}{
  * the same constants, so cloud and rain cannot drift apart. */
 export const SOIL_CLOUD_LEFT=80;
 export const SOIL_CLOUD_RIGHT=190;
-export function soilRainDrop(index:number, flowTime:number):{x:number;y:number;bottom:number;q:number;alpha:number}{
+/** Soil-rain streak ends on the slope, never under it. The landing
+ * line was fixed to the drawn surface, but y is the streak's top
+ * and the painter always drew 5 units below it, so the visible
+ * streak speared up to 2.2 units into the hillside at alpha 0.73
+ * (0.8 units even at full alpha) before the wrap fade hid it.
+ * Streak length now caps at the remaining fall: full 5 through
+ * the descent, shortening over the last 5 units as the drop
+ * lands — tail catching up to head — so the streak bottom
+ * touches the surface exactly and never crosses it. */
+export const SOIL_RAIN_STREAK=5;
+export function soilRainDrop(index:number, flowTime:number):{x:number;y:number;bottom:number;q:number;alpha:number;streak:number}{
  const i=((Math.floor(index)%20)+20)%20;
  const x=85+(i*47)%101;
  const bottom=soilSurfaceY(x);
@@ -173,7 +183,8 @@ export function soilRainDrop(index:number, flowTime:number):{x:number;y:number;b
  const f=Number.isFinite(flowTime)?Math.max(0,flowTime):0;
  const raw=f*SOIL_RAIN_SPEED/fall+i/20;
  const q=raw-Math.floor(raw);
- return {x,y:33+q*fall,bottom,q,alpha:vectorFlowAlpha(q)};
+ const y=33+q*fall;
+ return {x,y,bottom,q,alpha:vectorFlowAlpha(q),streak:Math.min(SOIL_RAIN_STREAK,Math.max(0,bottom-y))};
 }
 /** Container-port truck wheels roll with the truck. The truck travels
  * 75 units per cycle at 0.14 cycles per flow second = 10.5 units/s,
@@ -380,7 +391,7 @@ export function drawVectorMotion(c:CanvasRenderingContext2D, kind:VectorKind, t:
  poly([...SOIL_SURFACE.map(([x,y])=>[x,y]),[240,155],[0,155]],'#8e684d');poly([[0,94],[44,81],[83,95],[134,112],[190,129],[240,130],[240,155],[0,155]],'#654d43');path(SOIL_SURFACE.map(([x,y])=>[x,y]),p,5);
  for(let i=0;i<24;i++){let x=5+(i*29)%228,y=112+(i*17)%34;circle(x,y,1.2,i%2?metal:a);}
  for(let i=0;i<SOIL_TREE_COUNT;i++){const {x,y}=soilTreeBase(i);rect(x-2,y-18,4,18,shade);circle(x,y-22,10,p);for(let j=0;j<3;j++)path([[x,y],[x-8+j*8,y+11],[x-12+j*12,y+20]],a,1);}
- for(let i=0;i<5;i++)circle(SOIL_CLOUD_LEFT+15+i*20,22+(i%2)*5,15,metal);for(let i=0;i<20;i++){const drop=soilRainDrop(i,f);c.save();c.globalAlpha*=drop.alpha;path([[drop.x,drop.y],[drop.x,drop.y+5]],pale,1.4);c.restore();}
+ for(let i=0;i<5;i++)circle(SOIL_CLOUD_LEFT+15+i*20,22+(i%2)*5,15,metal);for(let i=0;i<20;i++){const drop=soilRainDrop(i,f);c.save();c.globalAlpha*=drop.alpha;path([[drop.x,drop.y],[drop.x,drop.y+drop.streak]],pale,1.4);c.restore();}
  let runoff=[[78,75],[134,94],[190,111],[238,112]];path(runoff,water,4);particles(runoff,f*.4,pale,8,1.6);particles([[83,83],[137,102],[190,119],[238,121]],f*.32,a,9,1.4);break;}
  case 'vm-assembly-robot':{
  rect(8,124,224,12,shade);for(let i=0;i<12;i++){let x=15+i*19;outline(x,ASSEMBLY_ROLLER_CENTRE_Y,ASSEMBLY_ROLLER_RADIUS,metal,1.4);const angle=assemblyRollerAngle(m);path([[x,ASSEMBLY_ROLLER_CENTRE_Y],[x+4*Math.cos(angle),ASSEMBLY_ROLLER_CENTRE_Y+4*Math.sin(angle)]],pale,1);}

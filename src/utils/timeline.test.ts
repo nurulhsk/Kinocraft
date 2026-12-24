@@ -416,6 +416,37 @@ test('typewriter types at a constant rate and finishes before the exit with a ho
     'landed line holds at full opacity before exit');
 });
 
+test('late-cued entrance lands before the exit instead of fighting it', () => {
+  // Cue at 1.2s in a 2s scene, 0.55s slide-up, slide-down exit
+  // from 1.55s: the entrance used to still be sliding up while
+  // the exit slid it down — peak opacity 0.907, never fully
+  // arrived, translateY reversing mid-flight.
+  const el = { animation: 'slide-up' as const, delay: 1.2, animDuration: 0.55,
+    opacity: 1, exitAnimation: 'slide-down-out' as const };
+  let peak = 0;
+  for (let f = 0; f <= 120; f++) {
+    peak = Math.max(peak, computeElementAnimationState(el, f / 60, 2).opacity);
+  }
+  assert.equal(peak, 1, `layer must fully arrive, peak ${peak}`);
+  // Landed and holding at full opacity, at rest, before the exit.
+  const landed = computeElementAnimationState(el, 1.5, 2);
+  assert.equal(landed.opacity, 1, 'holds at full opacity before exit');
+  assert.ok(Math.abs(landed.translateY) < 1e-9, `at rest before exit: ${landed.translateY}`);
+  // No direction reversal: translateY falls monotonically to 0
+  // through the entrance/hold, then only rises in the exit.
+  let prev = Infinity;
+  for (let f = 73; f <= 93; f++) {
+    const y = computeElementAnimationState(el, f / 60, 2).translateY;
+    assert.ok(y <= prev + 1e-9, `translateY reversed at frame ${f}: ${prev} -> ${y}`);
+    prev = y;
+  }
+  // Roomy scene: authored entrance duration untouched.
+  const roomy = { ...el, delay: 0.4 };
+  assert.ok(computeElementAnimationState(roomy, 0.4 + 0.55, 4).opacity === 1);
+  assert.ok(computeElementAnimationState(roomy, 0.4 + 0.3, 4).opacity < 1,
+    'roomy entrance must not be compressed');
+});
+
 test('layer typewriter reveals whole graphemes, never broken clusters', () => {
   // Bengali conjunct + vowel sign, Devanagari cluster, emoji
   // surrogate pair, combining accent: every reveal step must land

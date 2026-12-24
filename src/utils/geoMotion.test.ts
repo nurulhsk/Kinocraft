@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {readGeo,routePoints,routeHead,routeMarkAlpha,routeArrivalAlpha,defaultGeo,GEO_GRAPHICS,drawGeoMotion} from './geoMotion';import {GEO_BOUNDARIES} from '../data/geoBoundaries';
+import test from 'node:test';import assert from 'node:assert/strict';import {readGeo,routePoints,routeHead,routeMarkAlpha,routeArrivalAlpha,routeArrow,defaultGeo,GEO_GRAPHICS,drawGeoMotion} from './geoMotion';import {GEO_BOUNDARIES} from '../data/geoBoundaries';
 test('bundled geography and default datasets validate',()=>{assert.equal(GEO_BOUNDARIES.length,177);for(const [kind] of GEO_GRAPHICS)assert.ok(readGeo(kind,defaultGeo(kind).csv).entries.length);});
 test('country names and codes resolve; ambiguous codes rejected',()=>{assert.deepEqual(readGeo('gm-highlight','country\nIND\nJapan').entries,['India','Japan']);assert.throws(()=>readGeo('gm-highlight','country\n-99'));assert.throws(()=>readGeo('gm-highlight','country\nAtlantis'));});
 test('coordinate validation rejects malformed locations',()=>{assert.throws(()=>readGeo('gm-markers','label,longitude,latitude\nA,181,0'));assert.throws(()=>readGeo('gm-route','label,fromLon,fromLat,toLon,toLat\nA,0,0,1,91'));});
@@ -134,4 +134,36 @@ test('destination marker ignites on arrival instead of ghosting through the jour
  assert.equal(destAlpha(1),0,'no ghost destination mid-journey');
  assert.ok(Math.abs(destAlpha(1.8)-.75)<1e-9,`closing in part-lit, alpha ${destAlpha(1.8)}`);
  assert.equal(destAlpha(2),1,'full on arrival');
+});
+
+test('flow arrow tail sits a fixed canvas distance behind the head, arrow grows with the stub',()=>{
+ // Old tail was 2.5% of route behind head: 0.41 canvas units on
+ // Kolkata-Singapore, 1.26 on New York-London, directing a fixed
+ // 5-unit arrowhead that overshot the origin on a stub and dwarfed
+ // short routes entirely.
+ const px=.63;
+ const dist=(a:number[],b:number[])=>Math.hypot(a[0]-b[0],a[1]-b[1])*px;
+ for(const [from,to] of [[[88.36,22.57],[103.82,1.35]],[[-74.01,40.71],[-0.13,51.51]]] as const){
+  const points=routePoints(from as any,to as any);
+  for(const f of [.5,1]){
+   const arrow=routeArrow(points,f,px);
+   assert.equal(arrow.scale,1);
+   // Tail is 5 units back along the route; chord is near that on
+   // these gently curving arcs, never the old sub-unit chord.
+   assert.ok(dist(routeHead(points,f),arrow.tail)>4.5,`tail chord ${dist(routeHead(points,f),arrow.tail)}`);
+  }
+  // Early stub: arrow scales with drawn length, tail pinned at origin.
+  const early=routeArrow(points,.05,px);
+  assert.deepEqual(early.tail,points[0]);
+  assert.ok(early.scale>0&&early.scale<1,`stub scale ${early.scale}`);
+  assert.ok(5*early.scale<=dist(routeHead(points,.05),points[0])+.01,'arrow never past origin');
+ }
+ // Short route (whole route ~1.4 units): arrow stays a fraction of
+ // it instead of 3.5x the route.
+ const short=routePoints([0,0],[2,1]);
+ const done=routeArrow(short,1,px);
+ assert.deepEqual(done.tail,[0,0]);
+ assert.ok(done.scale<.35,`short-route scale ${done.scale}`);
+ assert.equal(routeArrow(short,0,px).scale,0);
+ assert.equal(routeArrow(short,NaN,px).scale,0);
 });

@@ -38,10 +38,32 @@ export function typeRevealAlpha(p:number):number{
  const u=clamp((clamp(p)-.65)/.35);
  return (1-Math.cos(u*Math.PI))/2;
 }
+// Grouped counters ("1,000", "$2,500", Indian "1,25,000") used to
+// miss the number regex entirely — the suffix class cannot cross a
+// comma into more digits — so the counter effect showed the final
+// grouped value static from frame one while plain numbers counted.
+// Grouping is now parsed (western thousands or Indian lakh style,
+// whichever the text itself uses; ambiguous forms read western) and
+// re-applied at every intermediate value, so the count animates and
+// the settled text is byte-identical to the input.
+function groupDigits(intPart:string,indian:boolean):string{
+ if(intPart.length<=3)return intPart;
+ if(!indian)return intPart.replace(/\B(?=(\d{3})+(?!\d))/g,',');
+ const tail=intPart.slice(-3);let head=intPart.slice(0,-3);const parts:string[]=[];
+ while(head.length>2){parts.unshift(head.slice(-2));head=head.slice(0,-2);}
+ if(head)parts.unshift(head);
+ return [...parts,tail].join(',');
+}
 export function countText(text:string,time:number,s:TypeMotionSettings):string{
- const m=text.match(/^([^\d-]*)(-?\d+(?:\.\d+)?)([^\d]*)$/);if(!m)return text;
- const p=clamp(time/s.duration);if(p===1)return text;const target=Number(m[2]);if(!Number.isFinite(target))return text;
- return m[1]+(s.startValue+(target-s.startValue)*typeEase(p)).toFixed(Math.min(6,m[2].split('.')[1]?.length??0))+m[3];
+ const m=text.match(/^([^\d-]*)(-?\d[\d,]*(?:\.\d+)?)([^\d]*)$/);if(!m)return text;
+ const raw=m[2],intRaw=raw.replace(/^-/,'').split('.')[0];
+ const western=/^\d{1,3}(,\d{3})+$/.test(intRaw),indian=/^\d{1,2}(,\d{2})*,\d{3}$/.test(intRaw);
+ if(intRaw.includes(',')&&!western&&!indian)return text;
+ const p=clamp(time/s.duration);if(p===1)return text;const target=Number(raw.replace(/,/g,''));if(!Number.isFinite(target))return text;
+ const decimals=Math.min(6,raw.split('.')[1]?.length??0);
+ const value=s.startValue+(target-s.startValue)*typeEase(p);
+ const fixed=Math.abs(value).toFixed(decimals),[intPart,frac]=fixed.split('.');
+ return m[1]+(value<0?'-':'')+groupDigits(intPart,indian&&!western)+(frac?'.'+frac:'')+m[3];
 }
 export function typeLines(ctx:Pick<CanvasRenderingContext2D,'measureText'>,text:string,width:number):string[]{
  return text.split(/\r?\n/).flatMap(line=>{const out:string[]=[];let current='';for(const word of line.trim().split(/\s+/)){const next=current?current+' '+word:word;if(current&&ctx.measureText(next).width>width){out.push(current);current=word;}else current=next;}out.push(current);return out;});

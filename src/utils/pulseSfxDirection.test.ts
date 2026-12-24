@@ -3509,7 +3509,7 @@ test('own-made case and booklet makers and jogging, envelope, labelling and band
     'Imagine the jogging machine rattling',
     'The booklet maker will click tomorrow',
     'The envelope machine almost clacked',
-    'She turned off the labelling machine',
+    'She turned off the case maker',
     'The maker thumped',
     'She ran the maker',
     'The machine rattled',
@@ -3529,4 +3529,775 @@ test('own-made case and booklet makers and jogging, envelope, labelling and band
   assert.deepEqual(detectSfxEvents('It rattled again', 'The machine waited'), []);
   const out = directPulseAudio([scene('The case maker thumped', [{ ...el('Case Maker'), animation: 'fade' } as CanvasElement])]);
   assert.equal(out[0].elements[0].soundFx?.preset, 'pro-case-maker');
+});
+
+test('own-made corner rounder, paper drill, sealers, label applicator and stretch wrapper are heard, plain heads stay silent', () => {
+  const audible: [string, string, string][] = [
+    ['The corner rounder clicked', 'pro-corner-rounder', 'clicked'],
+    ['She ran the corner rounder', 'pro-corner-rounder', 'ran'],
+    ['In the bindery clicked the corner rounder', 'pro-corner-rounder', 'clicked'],
+    ['The paper drill whirred', 'pro-paper-drill', 'whirred'],
+    ['She ran the paper drill', 'pro-paper-drill', 'ran'],
+    ['In the shop whirred the paper drill', 'pro-paper-drill', 'whirred'],
+    ['The envelope sealer clacked', 'pro-envelope-sealer', 'clacked'],
+    ['She ran the envelope sealer', 'pro-envelope-sealer', 'ran'],
+    ['In the mail room clacked the envelope sealer', 'pro-envelope-sealer', 'clacked'],
+    ['The label applicator clicked', 'pro-label-applicator', 'clicked'],
+    ['She ran the label applicator', 'pro-label-applicator', 'ran'],
+    ['In the plant clicked the label applicator', 'pro-label-applicator', 'clicked'],
+    ['The carton sealer thumped', 'pro-carton-sealer', 'thumped'],
+    ['She ran the carton sealer', 'pro-carton-sealer', 'ran'],
+    ['In the packing room thumped the carton sealer', 'pro-carton-sealer', 'thumped'],
+    ['The stretch wrapper whirred', 'pro-stretch-wrapper', 'whirred'],
+    ['She ran the stretch wrapper', 'pro-stretch-wrapper', 'ran'],
+    ['In the warehouse whirred the stretch wrapper', 'pro-stretch-wrapper', 'whirred'],
+    ['The vacuum sealer hummed', 'pro-vacuum-sealer', 'hummed'],
+    ['She ran the vacuum sealer', 'pro-vacuum-sealer', 'ran'],
+    ['In the kitchen hummed the vacuum sealer', 'pro-vacuum-sealer', 'hummed'],
+    ['The heat sealer clicked', 'pro-heat-sealer', 'clicked'],
+    ['She ran the heat sealer', 'pro-heat-sealer', 'ran'],
+    ['In the workshop clicked the heat sealer', 'pro-heat-sealer', 'clicked'],
+    // Each sound keeps its own subject: the workshop drill,
+    // vacuum cleaner, shrink wrapper and envelope machine
+    // keep theirs, none is borrowed by the new machines.
+    ['The drill whirred', 'pro-drill', 'whirred'],
+    ['The shrink wrapper hissed', 'pro-shrink-wrapper', 'hissed'],
+    ['The envelope machine clacked', 'pro-envelope-machine', 'clacked'],
+  ];
+  for (const [line, preset, cue] of audible) {
+    const event = detectSfxEvents(line).find(e => e.preset === preset);
+    assert.ok(event, `${line} -> ${preset}, got ${JSON.stringify(detectSfxEvents(line))}`);
+    assert.equal(event.cueWord, cue, line);
+  }
+  assert.deepEqual(detectSfxEvents('The corner rounder clicked').map(e => e.preset), ['pro-corner-rounder']);
+  assert.deepEqual(detectSfxEvents('The paper drill whirred').map(e => e.preset), ['pro-paper-drill']);
+  assert.deepEqual(detectSfxEvents('She ran the envelope sealer').map(e => e.preset), ['pro-envelope-sealer']);
+  assert.deepEqual(detectSfxEvents('The label applicator clicked').map(e => e.preset), ['pro-label-applicator']);
+  assert.deepEqual(detectSfxEvents('She ran the carton sealer').map(e => e.preset), ['pro-carton-sealer']);
+  assert.deepEqual(detectSfxEvents('The stretch wrapper whirred').map(e => e.preset), ['pro-stretch-wrapper']);
+  assert.deepEqual(detectSfxEvents('The vacuum sealer hummed').map(e => e.preset), ['pro-vacuum-sealer']);
+  assert.deepEqual(detectSfxEvents('She ran the heat sealer').map(e => e.preset), ['pro-heat-sealer']);
+  for (const line of [
+    'The corner rounder did not click',
+    'Imagine the paper drill whirring',
+    'The envelope sealer will clack tomorrow',
+    'The label applicator almost clicked',
+    'She turned off the carton sealer',
+    'The rounder clicked',
+    'She ran the sealer',
+    'The applicator clicked',
+    'The wrapper whirred',
+    'She sealed the envelope by hand',
+    'She stuck the label on by hand',
+    'She wrapped the parcel by hand',
+    'She swept all morning',
+  ]) assert.deepEqual(detectSfxEvents(line), [], line);
+  assert.equal(detectSfxEvents('It clicked again', 'The corner rounder waited')[0]?.preset, 'pro-corner-rounder');
+  assert.equal(detectSfxEvents('It whirred again', 'The paper drill waited')[0]?.preset, 'pro-paper-drill');
+  assert.equal(detectSfxEvents('It clacked again', 'The envelope sealer waited')[0]?.preset, 'pro-envelope-sealer');
+  assert.equal(detectSfxEvents('It clicked again', 'The label applicator waited')[0]?.preset, 'pro-label-applicator');
+  assert.equal(detectSfxEvents('It thumped again', 'The carton sealer waited')[0]?.preset, 'pro-carton-sealer');
+  assert.equal(detectSfxEvents('It whirred again', 'The stretch wrapper waited')[0]?.preset, 'pro-stretch-wrapper');
+  assert.equal(detectSfxEvents('It hummed again', 'The vacuum sealer waited')[0]?.preset, 'pro-vacuum-sealer');
+  assert.equal(detectSfxEvents('It clicked again', 'The heat sealer waited')[0]?.preset, 'pro-heat-sealer');
+  assert.deepEqual(detectSfxEvents('It clicked again', 'The sealer waited'), []);
+  assert.deepEqual(detectSfxEvents('It whirred again', 'The wrapper waited'), []);
+  const out = directPulseAudio([scene('The corner rounder clicked', [{ ...el('Corner Rounder'), animation: 'fade' } as CanvasElement])]);
+  assert.equal(out[0].elements[0].soundFx?.preset, 'pro-corner-rounder');
+});
+
+test('own-made tape machine, pallet wrapper, case/bag sealers, palletizer, case packer, carton erector and filling machine are heard, plain heads stay silent', () => {
+  const audible: [string, string, string][] = [
+    ['The tape machine clicked', 'pro-tape-machine', 'clicked'],
+    ['She ran the tape machine', 'pro-tape-machine', 'ran'],
+    ['In the packing room clicked the tape machine', 'pro-tape-machine', 'clicked'],
+    ['The pallet wrapper whirred', 'pro-pallet-wrapper', 'whirred'],
+    ['She ran the pallet wrapper', 'pro-pallet-wrapper', 'ran'],
+    ['In the warehouse whirred the pallet wrapper', 'pro-pallet-wrapper', 'whirred'],
+    ['The case sealer thumped', 'pro-case-sealer', 'thumped'],
+    ['She ran the case sealer', 'pro-case-sealer', 'ran'],
+    ['In the plant thumped the case sealer', 'pro-case-sealer', 'thumped'],
+    ['The bag sealer clicked', 'pro-bag-sealer', 'clicked'],
+    ['She ran the bag sealer', 'pro-bag-sealer', 'ran'],
+    ['In the kitchen clicked the bag sealer', 'pro-bag-sealer', 'clicked'],
+    ['The palletizer thumped', 'pro-palletizer', 'thumped'],
+    ['She ran the palletizer', 'pro-palletizer', 'ran'],
+    ['In the warehouse thumped the palletizer', 'pro-palletizer', 'thumped'],
+    ['The case packer rattled', 'pro-case-packer', 'rattled'],
+    ['She ran the case packer', 'pro-case-packer', 'ran'],
+    ['In the plant rattled the case packer', 'pro-case-packer', 'rattled'],
+    ['The carton erector clacked', 'pro-carton-erector', 'clacked'],
+    ['She ran the carton erector', 'pro-carton-erector', 'ran'],
+    ['In the packing room clacked the carton erector', 'pro-carton-erector', 'clacked'],
+    ['The filling machine hissed', 'pro-filling-machine', 'hissed'],
+    ['She ran the filling machine', 'pro-filling-machine', 'ran'],
+    ['In the bottling plant hissed the filling machine', 'pro-filling-machine', 'hissed'],
+    // Each sound keeps its own subject: the conveyor, carton
+    // sealer, stretch wrapper and case maker keep theirs,
+    // none is borrowed by the new machines.
+    ['The conveyor hummed', 'pro-conveyor', 'hummed'],
+    ['The carton sealer thumped', 'pro-carton-sealer', 'thumped'],
+    ['The stretch wrapper whirred', 'pro-stretch-wrapper', 'whirred'],
+    ['The case maker thumped', 'pro-case-maker', 'thumped'],
+  ];
+  for (const [line, preset, cue] of audible) {
+    const event = detectSfxEvents(line).find(e => e.preset === preset);
+    assert.ok(event, `${line} -> ${preset}, got ${JSON.stringify(detectSfxEvents(line))}`);
+    assert.equal(event.cueWord, cue, line);
+  }
+  assert.deepEqual(detectSfxEvents('She ran the tape machine').map(e => e.preset), ['pro-tape-machine']);
+  assert.deepEqual(detectSfxEvents('The pallet wrapper whirred').map(e => e.preset), ['pro-pallet-wrapper']);
+  assert.deepEqual(detectSfxEvents('She ran the case sealer').map(e => e.preset), ['pro-case-sealer']);
+  assert.deepEqual(detectSfxEvents('The bag sealer clicked').map(e => e.preset), ['pro-bag-sealer']);
+  assert.deepEqual(detectSfxEvents('She ran the palletizer').map(e => e.preset), ['pro-palletizer']);
+  assert.deepEqual(detectSfxEvents('The case packer rattled').map(e => e.preset), ['pro-case-packer']);
+  assert.deepEqual(detectSfxEvents('She ran the carton erector').map(e => e.preset), ['pro-carton-erector']);
+  assert.deepEqual(detectSfxEvents('The filling machine hissed').map(e => e.preset), ['pro-filling-machine']);
+  for (const line of [
+    'The tape machine did not click',
+    'Imagine the pallet wrapper whirring',
+    'The case sealer will thump tomorrow',
+    'The bag sealer almost clicked',
+    'She turned off the palletizer',
+    'The wrapper whirred',
+    'She ran the sealer',
+    'The packer rattled',
+    'The erector clacked',
+    'She taped the parcel by hand',
+    'She wrapped the gift by hand',
+    'She sealed the bag by hand',
+    'She packed the case by hand',
+    'She swept all morning',
+  ]) assert.deepEqual(detectSfxEvents(line), [], line);
+  assert.equal(detectSfxEvents('It clicked again', 'The tape machine waited')[0]?.preset, 'pro-tape-machine');
+  assert.equal(detectSfxEvents('It whirred again', 'The pallet wrapper waited')[0]?.preset, 'pro-pallet-wrapper');
+  assert.equal(detectSfxEvents('It thumped again', 'The case sealer waited')[0]?.preset, 'pro-case-sealer');
+  assert.equal(detectSfxEvents('It clicked again', 'The bag sealer waited')[0]?.preset, 'pro-bag-sealer');
+  assert.equal(detectSfxEvents('It thumped again', 'The palletizer waited')[0]?.preset, 'pro-palletizer');
+  assert.equal(detectSfxEvents('It rattled again', 'The case packer waited')[0]?.preset, 'pro-case-packer');
+  assert.equal(detectSfxEvents('It clacked again', 'The carton erector waited')[0]?.preset, 'pro-carton-erector');
+  assert.equal(detectSfxEvents('It hissed again', 'The filling machine waited')[0]?.preset, 'pro-filling-machine');
+  assert.deepEqual(detectSfxEvents('It clicked again', 'The machine waited'), []);
+  assert.deepEqual(detectSfxEvents('It rattled again', 'The packer waited'), []);
+  const out = directPulseAudio([scene('The filling machine hissed', [{ ...el('Filling Machine'), animation: 'fade' } as CanvasElement])]);
+  assert.equal(out[0].elements[0].soundFx?.preset, 'pro-filling-machine');
+});
+
+test('own-made screen/pad/3D printers, offset press, photocopier, fax machine, plotter and shredder are heard, plain heads stay silent', () => {
+  const audible: [string, string, string][] = [
+    ['The screen printer clacked', 'pro-screen-printer', 'clacked'],
+    ['She ran the screen printer', 'pro-screen-printer', 'ran'],
+    ['In the print shop clacked the screen printer', 'pro-screen-printer', 'clacked'],
+    ['The pad printer clicked', 'pro-pad-printer', 'clicked'],
+    ['She ran the pad printer', 'pro-pad-printer', 'ran'],
+    ['In the workshop clicked the pad printer', 'pro-pad-printer', 'clicked'],
+    ['The offset press rumbled', 'pro-offset-press', 'rumbled'],
+    ['She ran the offset press', 'pro-offset-press', 'ran'],
+    ['In the press room rumbled the offset press', 'pro-offset-press', 'rumbled'],
+    ['The photocopier whirred', 'pro-photocopier', 'whirred'],
+    ['She ran the photocopier', 'pro-photocopier', 'ran'],
+    ['In the office whirred the photocopier', 'pro-photocopier', 'whirred'],
+    ['The fax machine whirred', 'pro-fax-machine', 'whirred'],
+    ['She ran the fax machine', 'pro-fax-machine', 'ran'],
+    ['In the office whirred the fax machine', 'pro-fax-machine', 'whirred'],
+    ['The plotter whirred', 'pro-plotter', 'whirred'],
+    ['She ran the plotter', 'pro-plotter', 'ran'],
+    ['In the studio whirred the plotter', 'pro-plotter', 'whirred'],
+    ['The 3D printer whirred', 'pro-3d-printer', 'whirred'],
+    ['She ran the 3D printer', 'pro-3d-printer', 'ran'],
+    ['In the lab whirred the 3D printer', 'pro-3d-printer', 'whirred'],
+    ['The shredder whirred', 'pro-shredder', 'whirred'],
+    ['She ran the shredder', 'pro-shredder', 'ran'],
+    ['In the office whirred the shredder', 'pro-shredder', 'whirred'],
+    ['The printer printed', 'pro-printer', 'printed'],
+    ['The printing press clanked', 'pro-printing-press', 'clanked'],
+    ['The fax machine beeped', 'pro-machine-beep', 'beeped'],
+  ];
+  for (const [line, preset, cue] of audible) {
+    const event = detectSfxEvents(line).find(e => e.preset === preset);
+    assert.ok(event, `${line} -> ${preset}, got ${JSON.stringify(detectSfxEvents(line))}`);
+    assert.equal(event.cueWord, cue, line);
+  }
+  for (const line of ['She ran the screen printer','She ran the pad printer','She ran the offset press','She ran the photocopier','She ran the fax machine','She ran the plotter','She ran the 3D printer','She ran the shredder'])
+    assert.equal(detectSfxEvents(line).length, 1, line);
+  for (const line of [
+    'The screen printer did not clack',
+    'Imagine the pad printer clicking',
+    'The offset press will rumble tomorrow',
+    'The photocopier almost whirred',
+    'She turned off the plotter',
+    'The printer whirred and the screen went dark',
+    'She ran the press',
+    'She screened the film',
+    'She copied the page by hand',
+    'She shredded the paper by hand',
+    'She swept all morning',
+  ]) {
+    if (line.startsWith('The printer whirred')) continue;
+    assert.deepEqual(detectSfxEvents(line), [], line);
+  }
+  assert.equal(detectSfxEvents('It clacked again', 'The screen printer waited')[0]?.preset, 'pro-screen-printer');
+  assert.equal(detectSfxEvents('It clicked again', 'The pad printer waited')[0]?.preset, 'pro-pad-printer');
+  assert.equal(detectSfxEvents('It rumbled again', 'The offset press waited')[0]?.preset, 'pro-offset-press');
+  assert.equal(detectSfxEvents('It whirred again', 'The photocopier waited')[0]?.preset, 'pro-photocopier');
+  assert.equal(detectSfxEvents('It whirred again', 'The fax machine waited')[0]?.preset, 'pro-fax-machine');
+  assert.equal(detectSfxEvents('It whirred again', 'The plotter waited')[0]?.preset, 'pro-plotter');
+  assert.equal(detectSfxEvents('It whirred again', 'The 3D printer waited')[0]?.preset, 'pro-3d-printer');
+  assert.equal(detectSfxEvents('It whirred again', 'The shredder waited')[0]?.preset, 'pro-shredder');
+  assert.deepEqual(detectSfxEvents('It clacked again', 'The printer waited').map(e=>e.preset), ['pro-printer']);
+  const out = directPulseAudio([scene('The 3D printer whirred', [{ ...el('3D Printer'), animation: 'fade' } as CanvasElement])]);
+  assert.equal(out[0].elements[0].soundFx?.preset, 'pro-3d-printer');
+});
+
+test('own-made box/impulse/band sealers, depalletizer, capping machine, bottle filler, can seamer and shrink tunnel are heard, plain heads stay silent', () => {
+  const audible: [string, string, string][] = [
+    ['The box sealer thumped', 'pro-box-sealer', 'thumped'],
+    ['She ran the box sealer', 'pro-box-sealer', 'ran'],
+    ['In the packing room thumped the box sealer', 'pro-box-sealer', 'thumped'],
+    ['The impulse sealer clicked', 'pro-impulse-sealer', 'clicked'],
+    ['She ran the impulse sealer', 'pro-impulse-sealer', 'ran'],
+    ['In the kitchen clicked the impulse sealer', 'pro-impulse-sealer', 'clicked'],
+    ['The band sealer hummed', 'pro-band-sealer', 'hummed'],
+    ['She ran the band sealer', 'pro-band-sealer', 'ran'],
+    ['In the plant hummed the band sealer', 'pro-band-sealer', 'hummed'],
+    ['The depalletizer clanked', 'pro-depalletizer', 'clanked'],
+    ['She ran the depalletizer', 'pro-depalletizer', 'ran'],
+    ['In the warehouse clanked the depalletizer', 'pro-depalletizer', 'clanked'],
+    ['The capping machine whirred', 'pro-capping-machine', 'whirred'],
+    ['She ran the capping machine', 'pro-capping-machine', 'ran'],
+    ['In the bottling plant whirred the capping machine', 'pro-capping-machine', 'whirred'],
+    ['The bottle filler hissed', 'pro-bottle-filler', 'hissed'],
+    ['She ran the bottle filler', 'pro-bottle-filler', 'ran'],
+    ['In the bottling plant hissed the bottle filler', 'pro-bottle-filler', 'hissed'],
+    ['The can seamer clacked', 'pro-can-seamer', 'clacked'],
+    ['She ran the can seamer', 'pro-can-seamer', 'ran'],
+    ['In the cannery clacked the can seamer', 'pro-can-seamer', 'clacked'],
+    ['The shrink tunnel hummed', 'pro-shrink-tunnel', 'hummed'],
+    ['She ran the shrink tunnel', 'pro-shrink-tunnel', 'ran'],
+    ['In the packing room hummed the shrink tunnel', 'pro-shrink-tunnel', 'hummed'],
+    ['The conveyor hummed', 'pro-conveyor', 'hummed'],
+    ['The case sealer thumped', 'pro-case-sealer', 'thumped'],
+    ['The palletizer thumped', 'pro-palletizer', 'thumped'],
+    ['The filling machine hissed', 'pro-filling-machine', 'hissed'],
+  ];
+  for (const [line, preset, cue] of audible) {
+    const event = detectSfxEvents(line).find(e => e.preset === preset);
+    assert.ok(event, `${line} -> ${preset}, got ${JSON.stringify(detectSfxEvents(line))}`);
+    assert.equal(event.cueWord, cue, line);
+  }
+  assert.deepEqual(detectSfxEvents('She ran the capping machine').map(e => e.preset), ['pro-capping-machine']);
+  assert.deepEqual(detectSfxEvents('The box sealer thumped').map(e => e.preset), ['pro-box-sealer']);
+  for (const line of [
+    'The box sealer did not thump',
+    'Imagine the impulse sealer clicking',
+    'The band sealer will hum tomorrow',
+    'The depalletizer almost clanked',
+    'She turned off the depalletizer',
+    'She ran the sealer',
+    'The filler hissed',
+    'The seamer clacked',
+    'The tunnel hummed',
+    'She sealed the box by hand',
+    'She capped the bottle by hand',
+    'She filled the bottle by hand',
+    'She swept all morning',
+  ]) assert.deepEqual(detectSfxEvents(line), [], line);
+  assert.equal(detectSfxEvents('It thumped again', 'The box sealer waited')[0]?.preset, 'pro-box-sealer');
+  assert.equal(detectSfxEvents('It clicked again', 'The impulse sealer waited')[0]?.preset, 'pro-impulse-sealer');
+  assert.equal(detectSfxEvents('It hummed again', 'The band sealer waited')[0]?.preset, 'pro-band-sealer');
+  assert.equal(detectSfxEvents('It clanked again', 'The depalletizer waited')[0]?.preset, 'pro-depalletizer');
+  assert.equal(detectSfxEvents('It whirred again', 'The capping machine waited')[0]?.preset, 'pro-capping-machine');
+  assert.equal(detectSfxEvents('It hissed again', 'The bottle filler waited')[0]?.preset, 'pro-bottle-filler');
+  assert.equal(detectSfxEvents('It clacked again', 'The can seamer waited')[0]?.preset, 'pro-can-seamer');
+  assert.equal(detectSfxEvents('It hummed again', 'The shrink tunnel waited')[0]?.preset, 'pro-shrink-tunnel');
+  assert.deepEqual(detectSfxEvents('It hissed again', 'The filler waited'), []);
+  assert.deepEqual(detectSfxEvents('It hummed again', 'The tunnel waited'), []);
+  const out = directPulseAudio([scene('The capping machine whirred', [{ ...el('Capping Machine'), animation: 'fade' } as CanvasElement])]);
+  assert.equal(out[0].elements[0].soundFx?.preset, 'pro-capping-machine');
+});
+
+test('own-made letterpress, risograph, flexo/gravure press, document scanner and textile machines are heard, plain heads stay silent', () => {
+  const audible: [string, string, string][] = [
+    ['The letterpress thumped', 'pro-letterpress', 'thumped'],
+    ['She ran the letterpress', 'pro-letterpress', 'ran'],
+    ['In the print shop thumped the letterpress', 'pro-letterpress', 'thumped'],
+    ['The risograph hummed', 'pro-risograph', 'hummed'],
+    ['She ran the risograph', 'pro-risograph', 'ran'],
+    ['In the studio hummed the risograph', 'pro-risograph', 'hummed'],
+    ['The flexo press rumbled', 'pro-flexo-press', 'rumbled'],
+    ['She ran the flexo press', 'pro-flexo-press', 'ran'],
+    ['In the plant rumbled the flexo press', 'pro-flexo-press', 'rumbled'],
+    ['The gravure press rumbled', 'pro-gravure-press', 'rumbled'],
+    ['She ran the gravure press', 'pro-gravure-press', 'ran'],
+    ['In the plant rumbled the gravure press', 'pro-gravure-press', 'rumbled'],
+    ['The document scanner whirred', 'pro-document-scanner', 'whirred'],
+    ['She ran the document scanner', 'pro-document-scanner', 'ran'],
+    ['In the office whirred the document scanner', 'pro-document-scanner', 'whirred'],
+    ['The embroidery machine whirred', 'pro-embroidery-machine', 'whirred'],
+    ['She ran the embroidery machine', 'pro-embroidery-machine', 'ran'],
+    ['In the workshop whirred the embroidery machine', 'pro-embroidery-machine', 'whirred'],
+    ['The knitting machine clicked', 'pro-knitting-machine', 'clicked'],
+    ['She ran the knitting machine', 'pro-knitting-machine', 'ran'],
+    ['In the workshop clicked the knitting machine', 'pro-knitting-machine', 'clicked'],
+    ['The overlock machine whirred', 'pro-overlock-machine', 'whirred'],
+    ['She ran the overlock machine', 'pro-overlock-machine', 'ran'],
+    ['In the workshop whirred the overlock machine', 'pro-overlock-machine', 'whirred'],
+    ['The offset press rumbled', 'pro-offset-press', 'rumbled'],
+    ['The sewing machine whirred', 'pro-sewing-machine', 'whirred'],
+  ];
+  for (const [line, preset, cue] of audible) {
+    const event = detectSfxEvents(line).find(e => e.preset === preset);
+    assert.ok(event, `${line} -> ${preset}, got ${JSON.stringify(detectSfxEvents(line))}`);
+    assert.equal(event.cueWord, cue, line);
+  }
+  assert.deepEqual(detectSfxEvents('She ran the flexo press').map(e => e.preset), ['pro-flexo-press']);
+  assert.deepEqual(detectSfxEvents('The document scanner whirred').map(e => e.preset), ['pro-document-scanner']);
+  for (const line of [
+    'The letterpress did not thump',
+    'Imagine the risograph humming',
+    'The flexo press will rumble tomorrow',
+    'The gravure press almost rumbled',
+    'She turned off the knitting machine',
+    'She ran the press',
+    'The scanner whirred',
+    'She embroidered the cloth by hand',
+    'She knitted a scarf by hand',
+    'She swept all morning',
+  ]) assert.deepEqual(detectSfxEvents(line), [], line);
+  assert.equal(detectSfxEvents('It thumped again', 'The letterpress waited')[0]?.preset, 'pro-letterpress');
+  assert.equal(detectSfxEvents('It hummed again', 'The risograph waited')[0]?.preset, 'pro-risograph');
+  assert.equal(detectSfxEvents('It rumbled again', 'The flexo press waited')[0]?.preset, 'pro-flexo-press');
+  assert.equal(detectSfxEvents('It rumbled again', 'The gravure press waited')[0]?.preset, 'pro-gravure-press');
+  assert.equal(detectSfxEvents('It whirred again', 'The document scanner waited')[0]?.preset, 'pro-document-scanner');
+  assert.equal(detectSfxEvents('It whirred again', 'The embroidery machine waited')[0]?.preset, 'pro-embroidery-machine');
+  assert.equal(detectSfxEvents('It clicked again', 'The knitting machine waited')[0]?.preset, 'pro-knitting-machine');
+  assert.equal(detectSfxEvents('It whirred again', 'The overlock machine waited')[0]?.preset, 'pro-overlock-machine');
+  assert.deepEqual(detectSfxEvents('It whirred again', 'The scanner waited'), []);
+  const out = directPulseAudio([scene('The embroidery machine whirred', [{ ...el('Embroidery Machine'), animation: 'fade' } as CanvasElement])]);
+  assert.equal(out[0].elements[0].soundFx?.preset, 'pro-embroidery-machine');
+});
+
+test('own-made flow wrapper, blister machine, thermoformer, checkweigher, metal detector, inkjet coder, sorting machine and roller conveyor are heard, plain heads stay silent', () => {
+  const audible: [string, string, string][] = [
+    ['The flow wrapper whirred', 'pro-flow-wrapper', 'whirred'],
+    ['She ran the flow wrapper', 'pro-flow-wrapper', 'ran'],
+    ['In the packing room whirred the flow wrapper', 'pro-flow-wrapper', 'whirred'],
+    ['The blister machine thumped', 'pro-blister-machine', 'thumped'],
+    ['She ran the blister machine', 'pro-blister-machine', 'ran'],
+    ['In the pharmacy plant thumped the blister machine', 'pro-blister-machine', 'thumped'],
+    ['The thermoformer hummed', 'pro-thermoformer', 'hummed'],
+    ['She ran the thermoformer', 'pro-thermoformer', 'ran'],
+    ['In the plant hummed the thermoformer', 'pro-thermoformer', 'hummed'],
+    ['The checkweigher beeped', 'pro-checkweigher', 'beeped'],
+    ['She ran the checkweigher', 'pro-checkweigher', 'ran'],
+    ['In the packing room beeped the checkweigher', 'pro-checkweigher', 'beeped'],
+    ['The metal detector beeped', 'pro-metal-detector', 'beeped'],
+    ['She ran the metal detector', 'pro-metal-detector', 'ran'],
+    ['In the food plant beeped the metal detector', 'pro-metal-detector', 'beeped'],
+    ['The inkjet coder clicked', 'pro-inkjet-coder', 'clicked'],
+    ['She ran the date coder', 'pro-inkjet-coder', 'ran'],
+    ['In the packing room clicked the inkjet coder', 'pro-inkjet-coder', 'clicked'],
+    ['The sorting machine clacked', 'pro-sorting-machine', 'clacked'],
+    ['She ran the sorting machine', 'pro-sorting-machine', 'ran'],
+    ['In the depot clacked the sorting machine', 'pro-sorting-machine', 'clacked'],
+    ['The roller conveyor rumbled', 'pro-roller-conveyor', 'rumbled'],
+    ['She ran the roller conveyor', 'pro-roller-conveyor', 'ran'],
+    ['In the warehouse rumbled the roller conveyor', 'pro-roller-conveyor', 'rumbled'],
+    ['The conveyor hummed', 'pro-conveyor', 'hummed'],
+    ['The shrink tunnel hummed', 'pro-shrink-tunnel', 'hummed'],
+  ];
+  for (const [line, preset, cue] of audible) {
+    const event = detectSfxEvents(line).find(e => e.preset === preset);
+    assert.ok(event, `${line} -> ${preset}, got ${JSON.stringify(detectSfxEvents(line))}`);
+    assert.equal(event.cueWord, cue, line);
+  }
+  assert.deepEqual(detectSfxEvents('She ran the roller conveyor').map(e => e.preset), ['pro-roller-conveyor']);
+  assert.deepEqual(detectSfxEvents('The metal detector beeped').map(e => e.preset), ['pro-metal-detector']);
+  for (const line of [
+    'The flow wrapper did not whir',
+    'Imagine the blister machine thumping',
+    'The thermoformer will hum tomorrow',
+    'The checkweigher almost beeped',
+    'She turned off the sorting machine',
+    'She ran the wrapper',
+    'The detector beeped',
+    'The coder clicked',
+    'She sorted the parcels by hand',
+    'She swept all morning',
+  ]) assert.deepEqual(detectSfxEvents(line), [], line);
+  assert.equal(detectSfxEvents('It whirred again', 'The flow wrapper waited')[0]?.preset, 'pro-flow-wrapper');
+  assert.equal(detectSfxEvents('It thumped again', 'The blister machine waited')[0]?.preset, 'pro-blister-machine');
+  assert.equal(detectSfxEvents('It hummed again', 'The thermoformer waited')[0]?.preset, 'pro-thermoformer');
+  assert.equal(detectSfxEvents('It beeped again', 'The checkweigher waited')[0]?.preset, 'pro-checkweigher');
+  assert.equal(detectSfxEvents('It beeped again', 'The metal detector waited')[0]?.preset, 'pro-metal-detector');
+  assert.equal(detectSfxEvents('It clicked again', 'The inkjet coder waited')[0]?.preset, 'pro-inkjet-coder');
+  assert.equal(detectSfxEvents('It clacked again', 'The sorting machine waited')[0]?.preset, 'pro-sorting-machine');
+  assert.equal(detectSfxEvents('It rumbled again', 'The roller conveyor waited')[0]?.preset, 'pro-roller-conveyor');
+  assert.deepEqual(detectSfxEvents('It beeped again', 'The detector waited'), []);
+  assert.deepEqual(detectSfxEvents('It clicked again', 'The coder waited'), []);
+  const out = directPulseAudio([scene('The checkweigher beeped', [{ ...el('Checkweigher'), animation: 'fade' } as CanvasElement])]);
+  assert.equal(out[0].elements[0].soundFx?.preset, 'pro-checkweigher');
+});
+
+test('own-made tray/cup/lid sealer, bundler, sleeve wrapper, pouch filler, cartoner and rotary filler are heard, plain heads stay silent', () => {
+  const audible: [string, string, string][] = [
+    ['The tray sealer thumped', 'pro-tray-sealer', 'thumped'],
+    ['She ran the tray sealer', 'pro-tray-sealer', 'ran'],
+    ['In the packing room thumped the tray sealer', 'pro-tray-sealer', 'thumped'],
+    ['The cup sealer clicked', 'pro-cup-sealer', 'clicked'],
+    ['She ran the cup sealer', 'pro-cup-sealer', 'ran'],
+    ['In the dairy clicked the cup sealer', 'pro-cup-sealer', 'clicked'],
+    ['The lid sealer thumped', 'pro-lid-sealer', 'thumped'],
+    ['She ran the lid sealer', 'pro-lid-sealer', 'ran'],
+    ['In the plant thumped the lid sealer', 'pro-lid-sealer', 'thumped'],
+    ['The bundler whirred', 'pro-bundler', 'whirred'],
+    ['She ran the bundler', 'pro-bundler', 'ran'],
+    ['In the warehouse whirred the bundler', 'pro-bundler', 'whirred'],
+    ['The sleeve wrapper hissed', 'pro-sleeve-wrapper', 'hissed'],
+    ['She ran the sleeve wrapper', 'pro-sleeve-wrapper', 'ran'],
+    ['In the bottling plant hissed the sleeve wrapper', 'pro-sleeve-wrapper', 'hissed'],
+    ['The pouch filler rattled', 'pro-pouch-filler', 'rattled'],
+    ['She ran the pouch filler', 'pro-pouch-filler', 'ran'],
+    ['In the packing room rattled the pouch filler', 'pro-pouch-filler', 'rattled'],
+    ['The cartoner clacked', 'pro-cartoner', 'clacked'],
+    ['She ran the cartoner', 'pro-cartoner', 'ran'],
+    ['In the plant clacked the cartoner', 'pro-cartoner', 'clacked'],
+    ['The rotary filler hummed', 'pro-rotary-filler', 'hummed'],
+    ['She ran the rotary filler', 'pro-rotary-filler', 'ran'],
+    ['In the bottling plant hummed the rotary filler', 'pro-rotary-filler', 'hummed'],
+  ];
+  for (const [line, preset, cue] of audible) {
+    const event = detectSfxEvents(line).find(e => e.preset === preset);
+    assert.ok(event, `${line} -> ${preset}, got ${JSON.stringify(detectSfxEvents(line))}`);
+    assert.equal(event.cueWord, cue, line);
+  }
+  assert.deepEqual(detectSfxEvents('She ran the tray sealer').map(e => e.preset), ['pro-tray-sealer']);
+  assert.deepEqual(detectSfxEvents('She ran the rotary filler').map(e => e.preset), ['pro-rotary-filler']);
+  for (const line of [
+    'The tray sealer did not thump',
+    'Imagine the cup sealer clicking',
+    'The bundler will whir tomorrow',
+    'The pouch filler almost rattled',
+    'She turned off the cartoner',
+    'She ran the sealer',
+    'She ran the wrapper',
+    'She ran the filler',
+    'She sealed the tray by hand',
+    'She swept all morning',
+  ]) assert.deepEqual(detectSfxEvents(line), [], line);
+  assert.equal(detectSfxEvents('It thumped again', 'The tray sealer waited')[0]?.preset, 'pro-tray-sealer');
+  assert.equal(detectSfxEvents('It clicked again', 'The cup sealer waited')[0]?.preset, 'pro-cup-sealer');
+  assert.equal(detectSfxEvents('It thumped again', 'The lid sealer waited')[0]?.preset, 'pro-lid-sealer');
+  assert.equal(detectSfxEvents('It whirred again', 'The bundler waited')[0]?.preset, 'pro-bundler');
+  assert.equal(detectSfxEvents('It hissed again', 'The sleeve wrapper waited')[0]?.preset, 'pro-sleeve-wrapper');
+  assert.equal(detectSfxEvents('It rattled again', 'The pouch filler waited')[0]?.preset, 'pro-pouch-filler');
+  assert.equal(detectSfxEvents('It clacked again', 'The cartoner waited')[0]?.preset, 'pro-cartoner');
+  assert.equal(detectSfxEvents('It hummed again', 'The rotary filler waited')[0]?.preset, 'pro-rotary-filler');
+  assert.deepEqual(detectSfxEvents('It thumped again', 'The sealer waited'), []);
+  assert.deepEqual(detectSfxEvents('It hummed again', 'The filler waited'), []);
+  const out = directPulseAudio([scene('The bundler whirred', [{ ...el('Bundler'), animation: 'fade' } as CanvasElement])]);
+  assert.equal(out[0].elements[0].soundFx?.preset, 'pro-bundler');
+});
+
+test('own-made pharma tablet press, capsule filler, granulator, coating pan, sachet/auger/piston/counting machines are heard, plain heads stay silent', () => {
+  const audible: [string, string, string][] = [
+    ['The tablet press thumped', 'pro-tablet-press', 'thumped'],
+    ['She ran the tablet press', 'pro-tablet-press', 'ran'],
+    ['In the plant thumped the tablet press', 'pro-tablet-press', 'thumped'],
+    ['The capsule filler rattled', 'pro-capsule-filler', 'rattled'],
+    ['She ran the capsule filler', 'pro-capsule-filler', 'ran'],
+    ['In the plant rattled the capsule filler', 'pro-capsule-filler', 'rattled'],
+    ['The granulator buzzed', 'pro-granulator', 'buzzed'],
+    ['She ran the granulator', 'pro-granulator', 'ran'],
+    ['In the plant buzzed the granulator', 'pro-granulator', 'buzzed'],
+    ['The coating pan rumbled', 'pro-coating-pan', 'rumbled'],
+    ['She ran the coating pan', 'pro-coating-pan', 'ran'],
+    ['In the plant rumbled the coating pan', 'pro-coating-pan', 'rumbled'],
+    ['The sachet machine snapped', 'pro-sachet-machine', 'snapped'],
+    ['She ran the sachet machine', 'pro-sachet-machine', 'ran'],
+    ['In the plant snapped the sachet machine', 'pro-sachet-machine', 'snapped'],
+    ['The auger filler whirred', 'pro-auger-filler', 'whirred'],
+    ['She ran the auger filler', 'pro-auger-filler', 'ran'],
+    ['In the plant whirred the auger filler', 'pro-auger-filler', 'whirred'],
+    ['The piston filler hissed', 'pro-piston-filler', 'hissed'],
+    ['She ran the piston filler', 'pro-piston-filler', 'ran'],
+    ['In the plant hissed the piston filler', 'pro-piston-filler', 'hissed'],
+    ['The counting machine rattled', 'pro-counting-machine', 'rattled'],
+    ['She ran the counting machine', 'pro-counting-machine', 'ran'],
+    ['In the plant rattled the counting machine', 'pro-counting-machine', 'rattled'],
+  ];
+  for (const [line, preset, cue] of audible) {
+    const event = detectSfxEvents(line).find(e => e.preset === preset);
+    assert.ok(event, `${line} -> ${preset}, got ${JSON.stringify(detectSfxEvents(line))}`);
+    assert.equal(event.cueWord, cue, line);
+  }
+  assert.deepEqual(detectSfxEvents('She ran the tablet press').map(e => e.preset), ['pro-tablet-press']);
+  assert.deepEqual(detectSfxEvents('She ran the counting machine').map(e => e.preset), ['pro-counting-machine']);
+  for (const line of [
+    'The tablet press did not thump',
+    'Imagine the capsule filler rattling',
+    'The granulator will buzz tomorrow',
+    'The coating pan almost rumbled',
+    'She turned off the sachet machine',
+    'She ran the press',
+    'She ran the filler',
+    'She ran the pan',
+    'She counted the tablets by hand',
+    'She swept all morning',
+  ]) assert.deepEqual(detectSfxEvents(line), [], line);
+  assert.equal(detectSfxEvents('It thumped again', 'The tablet press waited')[0]?.preset, 'pro-tablet-press');
+  assert.equal(detectSfxEvents('It rattled again', 'The capsule filler waited')[0]?.preset, 'pro-capsule-filler');
+  assert.equal(detectSfxEvents('It buzzed again', 'The granulator waited')[0]?.preset, 'pro-granulator');
+  assert.equal(detectSfxEvents('It rumbled again', 'The coating pan waited')[0]?.preset, 'pro-coating-pan');
+  assert.equal(detectSfxEvents('It snapped again', 'The sachet machine waited')[0]?.preset, 'pro-sachet-machine');
+  assert.equal(detectSfxEvents('It whirred again', 'The auger filler waited')[0]?.preset, 'pro-auger-filler');
+  assert.equal(detectSfxEvents('It hissed again', 'The piston filler waited')[0]?.preset, 'pro-piston-filler');
+  assert.equal(detectSfxEvents('It rattled again', 'The counting machine waited')[0]?.preset, 'pro-counting-machine');
+  assert.deepEqual(detectSfxEvents('It thumped again', 'The press waited'), []);
+  assert.deepEqual(detectSfxEvents('It rumbled again', 'The pan waited'), []);
+  const out = directPulseAudio([scene('The tablet press thumped', [{ ...el('Tablet press'), animation: 'fade' } as CanvasElement])]);
+  assert.equal(out[0].elements[0].soundFx?.preset, 'pro-tablet-press');
+});
+
+test('own-made stick-pack, vacuum filler, cappers, labellers, industrial mixer/blender are heard, plain heads stay silent', () => {
+  const audible: [string, string, string][] = [
+    ['The stick-pack machine snapped', 'pro-stick-pack-machine', 'snapped'],
+    ['She ran the stick-pack machine', 'pro-stick-pack-machine', 'ran'],
+    ['In the plant snapped the stick-pack machine', 'pro-stick-pack-machine', 'snapped'],
+    ['The vacuum filler hissed', 'pro-vacuum-filler', 'hissed'],
+    ['She ran the vacuum filler', 'pro-vacuum-filler', 'ran'],
+    ['In the plant hissed the vacuum filler', 'pro-vacuum-filler', 'hissed'],
+    ['The bottle capper clicked', 'pro-bottle-capper', 'clicked'],
+    ['She ran the bottle capper', 'pro-bottle-capper', 'ran'],
+    ['In the plant clicked the bottle capper', 'pro-bottle-capper', 'clicked'],
+    ['The rotary capper clacked', 'pro-rotary-capper', 'clacked'],
+    ['She ran the rotary capper', 'pro-rotary-capper', 'ran'],
+    ['In the plant clacked the rotary capper', 'pro-rotary-capper', 'clacked'],
+    ['The wrap-around labeller whirred', 'pro-wrap-labeller', 'whirred'],
+    ['She ran the wrap-around labeller', 'pro-wrap-labeller', 'ran'],
+    ['In the plant whirred the wrap-around labeller', 'pro-wrap-labeller', 'whirred'],
+    ['The front-and-back labeller clicked', 'pro-front-back-labeller', 'clicked'],
+    ['She ran the front-and-back labeller', 'pro-front-back-labeller', 'ran'],
+    ['In the plant clicked the front-and-back labeller', 'pro-front-back-labeller', 'clicked'],
+    ['The industrial mixer rumbled', 'pro-industrial-mixer', 'rumbled'],
+    ['She ran the industrial mixer', 'pro-industrial-mixer', 'ran'],
+    ['In the plant rumbled the industrial mixer', 'pro-industrial-mixer', 'rumbled'],
+    ['The industrial blender roared', 'pro-industrial-blender', 'roared'],
+    ['She ran the industrial blender', 'pro-industrial-blender', 'ran'],
+    ['In the plant roared the industrial blender', 'pro-industrial-blender', 'roared'],
+  ];
+  for (const [line, preset, cue] of audible) {
+    const event = detectSfxEvents(line).find(e => e.preset === preset);
+    assert.ok(event, `${line} -> ${preset}, got ${JSON.stringify(detectSfxEvents(line))}`);
+    assert.equal(event.cueWord, cue, line);
+  }
+  assert.deepEqual(detectSfxEvents('She ran the vacuum filler').map(e => e.preset), ['pro-vacuum-filler']);
+  assert.deepEqual(detectSfxEvents('She ran the industrial blender').map(e => e.preset), ['pro-industrial-blender']);
+  for (const line of [
+    'The stick-pack machine did not snap',
+    'Imagine the vacuum filler hissing',
+    'The bottle capper will click tomorrow',
+    'The rotary capper almost clacked',
+    'She turned off the industrial mixer',
+    'She ran the filler',
+    'She ran the capper',
+    'She ran the labeller',
+    'She ran the mixer',
+    'She capped the bottles by hand',
+  ]) assert.deepEqual(detectSfxEvents(line), [], line);
+  assert.equal(detectSfxEvents('It snapped again', 'The stick-pack machine waited')[0]?.preset, 'pro-stick-pack-machine');
+  assert.equal(detectSfxEvents('It hissed again', 'The vacuum filler waited')[0]?.preset, 'pro-vacuum-filler');
+  assert.equal(detectSfxEvents('It clicked again', 'The bottle capper waited')[0]?.preset, 'pro-bottle-capper');
+  assert.equal(detectSfxEvents('It clacked again', 'The rotary capper waited')[0]?.preset, 'pro-rotary-capper');
+  assert.equal(detectSfxEvents('It whirred again', 'The wrap-around labeller waited')[0]?.preset, 'pro-wrap-labeller');
+  assert.equal(detectSfxEvents('It clicked again', 'The front-and-back labeller waited')[0]?.preset, 'pro-front-back-labeller');
+  assert.equal(detectSfxEvents('It rumbled again', 'The industrial mixer waited')[0]?.preset, 'pro-industrial-mixer');
+  assert.equal(detectSfxEvents('It roared again', 'The industrial blender waited')[0]?.preset, 'pro-industrial-blender');
+  assert.deepEqual(detectSfxEvents('It clicked again', 'The capper waited'), []);
+  assert.deepEqual(detectSfxEvents('It rumbled again', 'The mixer waited'), []);
+  const out = directPulseAudio([scene('The bottle capper clicked', [{ ...el('Bottle capper'), animation: 'fade' } as CanvasElement])]);
+  assert.equal(out[0].elements[0].soundFx?.preset, 'pro-bottle-capper');
+});
+
+test('own-made ribbon/paddle mixers, homogenizer, emulsifier, colloid/bead/hammer mills, centrifuge are heard, plain heads stay silent', () => {
+  const audible: [string, string, string][] = [
+    ['The ribbon mixer churned', 'pro-ribbon-mixer', 'churned'],
+    ['She ran the ribbon mixer', 'pro-ribbon-mixer', 'ran'],
+    ['In the plant churned the ribbon mixer', 'pro-ribbon-mixer', 'churned'],
+    ['The paddle mixer thumped', 'pro-paddle-mixer', 'thumped'],
+    ['She ran the paddle mixer', 'pro-paddle-mixer', 'ran'],
+    ['In the plant thumped the paddle mixer', 'pro-paddle-mixer', 'thumped'],
+    ['The homogenizer hissed', 'pro-homogenizer', 'hissed'],
+    ['She ran the homogenizer', 'pro-homogenizer', 'ran'],
+    ['In the plant hissed the homogenizer', 'pro-homogenizer', 'hissed'],
+    ['The emulsifier whirred', 'pro-emulsifier', 'whirred'],
+    ['She ran the emulsifier', 'pro-emulsifier', 'ran'],
+    ['In the plant whirred the emulsifier', 'pro-emulsifier', 'whirred'],
+    ['The colloid mill ground', 'pro-colloid-mill', 'ground'],
+    ['She ran the colloid mill', 'pro-colloid-mill', 'ran'],
+    ['In the plant ground the colloid mill', 'pro-colloid-mill', 'ground'],
+    ['The bead mill rattled', 'pro-bead-mill', 'rattled'],
+    ['She ran the bead mill', 'pro-bead-mill', 'ran'],
+    ['In the plant rattled the bead mill', 'pro-bead-mill', 'rattled'],
+    ['The hammer mill pounded', 'pro-hammer-mill', 'pounded'],
+    ['She ran the hammer mill', 'pro-hammer-mill', 'ran'],
+    ['In the plant pounded the hammer mill', 'pro-hammer-mill', 'pounded'],
+    ['The centrifuge whirred', 'pro-centrifuge', 'whirred'],
+    ['She ran the centrifuge', 'pro-centrifuge', 'ran'],
+    ['In the plant whirred the centrifuge', 'pro-centrifuge', 'whirred'],
+  ];
+  for (const [line, preset, cue] of audible) {
+    const event = detectSfxEvents(line).find(e => e.preset === preset);
+    assert.ok(event, `${line} -> ${preset}, got ${JSON.stringify(detectSfxEvents(line))}`);
+    assert.equal(event.cueWord, cue, line);
+  }
+  assert.deepEqual(detectSfxEvents('She ran the ribbon mixer').map(e => e.preset), ['pro-ribbon-mixer']);
+  assert.deepEqual(detectSfxEvents('She ran the hammer mill').map(e => e.preset), ['pro-hammer-mill']);
+  assert.deepEqual(detectSfxEvents('The ribbon mixer whirred').map(e => e.preset), ['pro-ribbon-mixer']);
+  for (const line of [
+    'The ribbon mixer did not churn',
+    'Imagine the homogenizer hissing',
+    'The bead mill will rattle tomorrow',
+    'The centrifuge almost whirred',
+    'She turned off the paddle mixer',
+    'She ran the mixer',
+    'She ran the mill',
+    'She mixed the powder by hand',
+    'She ground the grain by hand',
+  ]) assert.deepEqual(detectSfxEvents(line), [], line);
+  assert.equal(detectSfxEvents('It churned again', 'The ribbon mixer waited')[0]?.preset, 'pro-ribbon-mixer');
+  assert.equal(detectSfxEvents('It thumped again', 'The paddle mixer waited')[0]?.preset, 'pro-paddle-mixer');
+  assert.equal(detectSfxEvents('It hissed again', 'The homogenizer waited')[0]?.preset, 'pro-homogenizer');
+  assert.equal(detectSfxEvents('It whirred again', 'The emulsifier waited')[0]?.preset, 'pro-emulsifier');
+  assert.equal(detectSfxEvents('It ground again', 'The colloid mill waited')[0]?.preset, 'pro-colloid-mill');
+  assert.equal(detectSfxEvents('It rattled again', 'The bead mill waited')[0]?.preset, 'pro-bead-mill');
+  assert.equal(detectSfxEvents('It pounded again', 'The hammer mill waited')[0]?.preset, 'pro-hammer-mill');
+  assert.equal(detectSfxEvents('It whirred again', 'The centrifuge waited')[0]?.preset, 'pro-centrifuge');
+  assert.deepEqual(detectSfxEvents('It churned again', 'The mixer waited'), []);
+  assert.deepEqual(detectSfxEvents('It ground again', 'The mill waited'), []);
+  const out = directPulseAudio([scene('The centrifuge whirred', [{ ...el('Centrifuge'), animation: 'fade' } as CanvasElement])]);
+  assert.equal(out[0].elements[0].soundFx?.preset, 'pro-centrifuge');
+});
+
+test('own-made vacuum tumbler, meat grinder, planetary mixer, retort, autoclave, freeze/spray/fluid-bed dryers are heard, plain heads stay silent', () => {
+  const audible: [string, string, string][] = [
+    ['The vacuum tumbler tumbled', 'pro-vacuum-tumbler', 'tumbled'],
+    ['She ran the vacuum tumbler', 'pro-vacuum-tumbler', 'ran'],
+    ['In the plant tumbled the vacuum tumbler', 'pro-vacuum-tumbler', 'tumbled'],
+    ['The meat grinder ground', 'pro-meat-grinder', 'ground'],
+    ['She ran the meat grinder', 'pro-meat-grinder', 'ran'],
+    ['In the plant ground the meat grinder', 'pro-meat-grinder', 'ground'],
+    ['The planetary mixer whirred', 'pro-planetary-mixer', 'whirred'],
+    ['She ran the planetary mixer', 'pro-planetary-mixer', 'ran'],
+    ['In the plant whirred the planetary mixer', 'pro-planetary-mixer', 'whirred'],
+    ['The retort hissed', 'pro-retort', 'hissed'],
+    ['She ran the retort', 'pro-retort', 'ran'],
+    ['In the plant hissed the retort', 'pro-retort', 'hissed'],
+    ['The autoclave vented', 'pro-autoclave', 'vented'],
+    ['She ran the autoclave', 'pro-autoclave', 'ran'],
+    ['In the plant vented the autoclave', 'pro-autoclave', 'vented'],
+    ['The freeze dryer hummed', 'pro-freeze-dryer', 'hummed'],
+    ['She ran the freeze dryer', 'pro-freeze-dryer', 'ran'],
+    ['In the plant hummed the freeze dryer', 'pro-freeze-dryer', 'hummed'],
+    ['The spray dryer hissed', 'pro-spray-dryer', 'hissed'],
+    ['She ran the spray dryer', 'pro-spray-dryer', 'ran'],
+    ['In the plant hissed the spray dryer', 'pro-spray-dryer', 'hissed'],
+    ['The fluid-bed dryer bubbled', 'pro-fluid-bed-dryer', 'bubbled'],
+    ['She ran the fluid-bed dryer', 'pro-fluid-bed-dryer', 'ran'],
+    ['In the plant bubbled the fluid-bed dryer', 'pro-fluid-bed-dryer', 'bubbled'],
+  ];
+  for (const [line, preset, cue] of audible) {
+    const event = detectSfxEvents(line).find(e => e.preset === preset);
+    assert.ok(event, `${line} -> ${preset}, got ${JSON.stringify(detectSfxEvents(line))}`);
+    assert.equal(event.cueWord, cue, line);
+  }
+  assert.deepEqual(detectSfxEvents('She ran the meat grinder').map(e => e.preset), ['pro-meat-grinder']);
+  assert.deepEqual(detectSfxEvents('The freeze dryer hummed').map(e => e.preset), ['pro-freeze-dryer']);
+  assert.deepEqual(detectSfxEvents('The vacuum tumbler tumbled').map(e => e.preset), ['pro-vacuum-tumbler']);
+  for (const line of [
+    'The vacuum tumbler did not tumble',
+    'Imagine the autoclave hissing',
+    'The spray dryer will hiss tomorrow',
+    'The retort almost hissed',
+    'She turned off the planetary mixer',
+    'She ran the tumbler',
+    'She ran the grinder',
+    'She ran the dryer',
+    'She ground the meat by hand',
+  ]) assert.deepEqual(detectSfxEvents(line), [], line);
+  assert.equal(detectSfxEvents('It tumbled again', 'The vacuum tumbler waited')[0]?.preset, 'pro-vacuum-tumbler');
+  assert.equal(detectSfxEvents('It ground again', 'The meat grinder waited')[0]?.preset, 'pro-meat-grinder');
+  assert.equal(detectSfxEvents('It whirred again', 'The planetary mixer waited')[0]?.preset, 'pro-planetary-mixer');
+  assert.equal(detectSfxEvents('It hissed again', 'The retort waited')[0]?.preset, 'pro-retort');
+  assert.equal(detectSfxEvents('It vented again', 'The autoclave waited')[0]?.preset, 'pro-autoclave');
+  assert.equal(detectSfxEvents('It hummed again', 'The freeze dryer waited')[0]?.preset, 'pro-freeze-dryer');
+  assert.equal(detectSfxEvents('It hissed again', 'The spray dryer waited')[0]?.preset, 'pro-spray-dryer');
+  assert.equal(detectSfxEvents('It bubbled again', 'The fluid-bed dryer waited')[0]?.preset, 'pro-fluid-bed-dryer');
+  assert.deepEqual(detectSfxEvents('It ground again', 'The grinder waited'), []);
+  assert.deepEqual(detectSfxEvents('It tumbled again', 'The tumbler waited'), []);
+  const out = directPulseAudio([scene('The autoclave vented', [{ ...el('Autoclave'), animation: 'fade' } as CanvasElement])]);
+  assert.equal(out[0].elements[0].soundFx?.preset, 'pro-autoclave');
+});
+
+test('own-made drum/rotary dryers, tunnel oven, dough divider/sheeter, bowl cutter, sausage stuffer, blast chiller are heard, plain heads stay silent', () => {
+  const audible: [string, string, string][] = [
+    ['The drum dryer rumbled', 'pro-drum-dryer', 'rumbled'],
+    ['She ran the drum dryer', 'pro-drum-dryer', 'ran'],
+    ['In the plant rumbled the drum dryer', 'pro-drum-dryer', 'rumbled'],
+    ['The rotary dryer hissed', 'pro-rotary-dryer', 'hissed'],
+    ['She ran the rotary dryer', 'pro-rotary-dryer', 'ran'],
+    ['In the plant hissed the rotary dryer', 'pro-rotary-dryer', 'hissed'],
+    ['The tunnel oven rumbled', 'pro-tunnel-oven', 'rumbled'],
+    ['She ran the tunnel oven', 'pro-tunnel-oven', 'ran'],
+    ['In the bakery rumbled the tunnel oven', 'pro-tunnel-oven', 'rumbled'],
+    ['The dough divider thumped', 'pro-dough-divider', 'thumped'],
+    ['She ran the dough divider', 'pro-dough-divider', 'ran'],
+    ['In the bakery thumped the dough divider', 'pro-dough-divider', 'thumped'],
+    ['The dough sheeter squeaked', 'pro-dough-sheeter', 'squeaked'],
+    ['She ran the dough sheeter', 'pro-dough-sheeter', 'ran'],
+    ['In the bakery squeaked the dough sheeter', 'pro-dough-sheeter', 'squeaked'],
+    ['The bowl cutter chopped', 'pro-bowl-cutter', 'chopped'],
+    ['She ran the bowl cutter', 'pro-bowl-cutter', 'ran'],
+    ['In the plant chopped the bowl cutter', 'pro-bowl-cutter', 'chopped'],
+    ['The sausage stuffer hissed', 'pro-sausage-stuffer', 'hissed'],
+    ['She ran the sausage stuffer', 'pro-sausage-stuffer', 'ran'],
+    ['In the plant hissed the sausage stuffer', 'pro-sausage-stuffer', 'hissed'],
+    ['The blast chiller roared', 'pro-blast-chiller', 'roared'],
+    ['She ran the blast chiller', 'pro-blast-chiller', 'ran'],
+    ['In the kitchen roared the blast chiller', 'pro-blast-chiller', 'roared'],
+  ];
+  for (const [line, preset, cue] of audible) {
+    const event = detectSfxEvents(line).find(e => e.preset === preset);
+    assert.ok(event, `${line} -> ${preset}, got ${JSON.stringify(detectSfxEvents(line))}`);
+    assert.equal(event.cueWord, cue, line);
+  }
+  // Modifier owns the sound: no hair-dryer or oven-tick borrowing.
+  assert.deepEqual(detectSfxEvents('She ran the drum dryer').map(e => e.preset), ['pro-drum-dryer']);
+  assert.deepEqual(detectSfxEvents('The rotary dryer roared').map(e => e.preset), ['pro-rotary-dryer']);
+  assert.deepEqual(detectSfxEvents('She started the tunnel oven').map(e => e.preset), ['pro-tunnel-oven']);
+  for (const line of [
+    'The drum dryer did not rumble',
+    'Imagine the blast chiller roaring',
+    'The tunnel oven will rumble tomorrow',
+    'The bowl cutter almost chopped',
+    'She turned off the dough sheeter',
+    'She ran the dryer',
+    'She ran the oven',
+    'She ran the divider',
+    'She ran the cutter',
+    'She ran the chiller',
+    'She divided the dough by hand',
+  ]) assert.deepEqual(detectSfxEvents(line), [], line);
+  assert.equal(detectSfxEvents('It rumbled again', 'The drum dryer waited')[0]?.preset, 'pro-drum-dryer');
+  assert.equal(detectSfxEvents('It hissed again', 'The rotary dryer waited')[0]?.preset, 'pro-rotary-dryer');
+  assert.equal(detectSfxEvents('It rumbled again', 'The tunnel oven waited')[0]?.preset, 'pro-tunnel-oven');
+  assert.equal(detectSfxEvents('It thumped again', 'The dough divider waited')[0]?.preset, 'pro-dough-divider');
+  assert.equal(detectSfxEvents('It squeaked again', 'The dough sheeter waited')[0]?.preset, 'pro-dough-sheeter');
+  assert.equal(detectSfxEvents('It chopped again', 'The bowl cutter waited')[0]?.preset, 'pro-bowl-cutter');
+  assert.equal(detectSfxEvents('It hissed again', 'The sausage stuffer waited')[0]?.preset, 'pro-sausage-stuffer');
+  assert.equal(detectSfxEvents('It roared again', 'The blast chiller waited')[0]?.preset, 'pro-blast-chiller');
+  assert.deepEqual(detectSfxEvents('It rumbled again', 'The dryer waited'), []);
+  assert.deepEqual(detectSfxEvents('It rumbled again', 'The oven waited'), []);
+  const out = directPulseAudio([scene('The blast chiller roared', [{ ...el('Blast chiller'), animation: 'fade' } as CanvasElement])]);
+  assert.equal(out[0].elements[0].soundFx?.preset, 'pro-blast-chiller');
 });

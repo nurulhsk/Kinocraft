@@ -1,6 +1,6 @@
 ﻿import test from 'node:test';
 import assert from 'node:assert/strict';
-import { GRAPHICS, drawAnimatedGraphic, loopTriangle, forestPresence, forestStumpSize, forestTreeBase, FOREST_ROW_BASE_Y, FOREST_TREE_COUNT, rocketPose, rocketExhaustAlpha, flowAlpha, radarBlip, mechanismTime, GEAR_TOOTH_WIDTH, pipelinePackets, PIPELINE_LENGTH, PIPELINE_SPEED, flowPacketPosition, NETWORK_PACKET_SPEED, CHIP_PACKET_SPEED, SOLAR_WIRE_PATH, SOLAR_PACKET_SPEED, ORBIT_STAR_RADIUS, ORBIT_ELLIPSE_RATIO, ORBIT_PLANETS, orbitPlanetPosition, factoryPackageX, FACTORY_PACKAGE_WIDTH, FACTORY_PACKAGE_TRAVEL, FACTORY_PACKAGE_SPEED, FACTORY_PACKAGE_COUNT, factoryPressDip, FACTORY_PRESS_HOUSING_X, FACTORY_PRESS_HOUSING_Y, FACTORY_PRESS_HOUSING_WIDTH, FACTORY_PRESS_HOUSING_HEIGHT, FACTORY_PRESS_HOUSING_BOTTOM, FACTORY_PRESS_RAM_X, FACTORY_PRESS_RAM_WIDTH, FACTORY_PRESS_RAM_HEIGHT, FACTORY_PRESS_RAM_REST_Y, FACTORY_PACKAGE_TOP, FACTORY_PACKAGE_HEIGHT, FACTORY_PRESS_DIP, FACTORY_CONVEYOR_FRAME_Y, FACTORY_PRESS_LEG_X, FACTORY_PRESS_LEG_WIDTH, coinTransferX, COIN_RADIUS, COIN_TRAVEL_START, COIN_TRAVEL, COIN_SPEED, COIN_COUNT, waterCycleRainDrop, WATER_CYCLE_CLOUD_LEFT, WATER_CYCLE_CLOUD_RIGHT, WATER_CYCLE_RAIN_COUNT, WATER_CYCLE_RAIN_TOP, WATER_CYCLE_WATER_TOP, WATER_CYCLE_RAIN_STREAK, WATER_CYCLE_RAIN_SPEED, waterCycleEvaporationDot, WATER_CYCLE_MOUNTAIN_RIGHT, WATER_CYCLE_EVAPORATION_COUNT, trafficCarPose, TRAFFIC_CAR_WIDTH, heartScale, heartEcgOffset, HEART_BEAT_RATE, HEART_ECG_WAVELENGTH, HEART_ECG_TRACE_X, HEART_ECG_TRACE_Y } from './animatedGraphics';
+import { GRAPHICS, drawAnimatedGraphic, loopTriangle, forestPresence, forestStumpSize, forestTreeBase, FOREST_ROW_BASE_Y, FOREST_TREE_COUNT, rocketPose, rocketExhaustAlpha, rocketExhaustParticle, ROCKET_EXHAUST_RATE, flowAlpha, radarBlip, mechanismTime, GEAR_TOOTH_WIDTH, pipelinePackets, PIPELINE_PATH, PIPELINE_LENGTH, PIPELINE_SPEED, PIPELINE_PACKET_RADIUS, flowPacketPosition, NETWORK_PACKET_SPEED, CHIP_PACKET_SPEED, SOLAR_WIRE_PATH, SOLAR_PACKET_SPEED, pipelineValveAngle, pipelineValveSpoke, PIPELINE_VALVE_CENTRE_X, PIPELINE_VALVE_CENTRE_Y, PIPELINE_VALVE_RADIUS, solarRayLength, SOLAR_RAY_BASE_LENGTH, SOLAR_RAY_PULSE_LENGTH, ORBIT_STAR_RADIUS, ORBIT_ELLIPSE_RATIO, ORBIT_PLANETS, orbitPlanetPosition, ORBIT_UNIT_PERIMETER, factoryPackageX, factoryMechanismClock, FACTORY_PACKAGE_WIDTH, FACTORY_PACKAGE_TRAVEL, FACTORY_PACKAGE_SPEED, FACTORY_PACKAGE_COUNT, factoryPressDip, factoryPackageStamped, FACTORY_STAMP_CENTRE_X, FACTORY_STAMP_RADIUS, FACTORY_PRESS_HOUSING_X, FACTORY_PRESS_HOUSING_Y, FACTORY_PRESS_HOUSING_WIDTH, FACTORY_PRESS_HOUSING_HEIGHT, FACTORY_PRESS_HOUSING_BOTTOM, FACTORY_PRESS_RAM_X, FACTORY_PRESS_RAM_WIDTH, FACTORY_PRESS_RAM_HEIGHT, FACTORY_PRESS_RAM_REST_Y, FACTORY_PACKAGE_TOP, FACTORY_PACKAGE_HEIGHT, FACTORY_PRESS_DIP, FACTORY_CONVEYOR_FRAME_Y, FACTORY_PRESS_LEG_X, FACTORY_PRESS_LEG_WIDTH, FACTORY_CONVEYOR_FRAME_HEIGHT, FACTORY_ROLLER_RADIUS, FACTORY_ROLLER_CENTRE_Y, coinTransferX, COIN_RADIUS, COIN_TRAVEL_START, COIN_TRAVEL, COIN_SPEED, COIN_COUNT, waterCycleRainDrop, WATER_CYCLE_CLOUD_LEFT, WATER_CYCLE_CLOUD_RIGHT, WATER_CYCLE_RAIN_COUNT, WATER_CYCLE_RAIN_TOP, WATER_CYCLE_WATER_TOP, WATER_CYCLE_RAIN_STREAK, WATER_CYCLE_RAIN_SPEED, waterCycleEvaporationDot, WATER_CYCLE_MOUNTAIN_RIGHT, WATER_CYCLE_EVAPORATION_COUNT, trafficCarPose, TRAFFIC_CAR_WIDTH, TRAFFIC_WHEEL_WIDTH, trafficCarX, trafficWheelAngle, TRAFFIC_SPEED, TRAFFIC_WHEEL_RADIUS, TRAFFIC_TRAVEL, heartScale, heartEcgOffset, HEART_BEAT_RATE, HEART_ECG_WAVELENGTH, HEART_ECG_TRACE_X, HEART_ECG_TRACE_Y, BATTERY_FILL_X, BATTERY_FILL_WIDTH, BATTERY_SEGMENT_COUNT, BATTERY_SEGMENT_WIDTH, batterySegmentX, atomElectronPosition, ATOM_ORBIT_RX, ATOM_ORBIT_RY, ATOM_ORBIT_PERIMETER, ATOM_ELECTRON_RATE, dnaHelixPoint, DNA_POINT_COUNT, DNA_AMPLITUDE, turbineWindGust, TURBINE_GUST_LENGTH, TURBINE_GUST_TRAVEL, TURBINE_GUST_SPEED, TURBINE_GUST_COUNT } from './animatedGraphics';
 function commands(kind: typeof GRAPHICS[number][0], t: number, speed=1) {
  const log: unknown[][]=[];
  const ctx=new Proxy({globalAlpha:1,measureText:(v:string)=>({width:v.length*5})}, {get(target,key){if(key in target)return (target as any)[key];return (...args: unknown[])=>{log.push([key,...args]);};},set(target,key,value){log.push([key,value]);(target as any)[key]=value;return true;}}) as unknown as CanvasRenderingContext2D;
@@ -45,6 +45,23 @@ test('looping graphics never pop at the wrap (forest, battery, rocket)',()=>{
  // and fully present mid-flight.
  assert.ok(rocketPose(0).alpha<1e-9); assert.ok(rocketPose(.999).alpha<.01);
  assert.ok(rocketPose(.5).alpha>.99);
+ // The rise accelerates off the pad instead of leaving at full cruise
+ // speed: endpoints and loop length unchanged (90 -> 27 over the
+ // loop), velocity zero at f=0, peak 4/3 of mean at f=2/3, back to
+ // exactly mean speed at f=1, and y falls monotonically throughout.
+ assert.equal(rocketPose(0).y,90); assert.ok(Math.abs(rocketPose(.999999).y-27)<.001);
+ const rocketVel=(f:number)=>(rocketPose(f).y-rocketPose(f+1e-6).y)/1e-6/63;
+ assert.ok(Math.abs(rocketVel(0))<.001,`pad velocity ${rocketVel(0)}`);
+ assert.ok(Math.abs(rocketVel(2/3)-4/3)<.001,`peak velocity ${rocketVel(2/3)}`);
+ const topVel=(rocketPose(.999999-1e-6).y-rocketPose(.999999).y)/1e-6/63;
+ assert.ok(Math.abs(topVel-1)<.001,`top velocity ${topVel}`);
+ assert.ok(Math.abs(rocketPose(.5).y-(90-63*.375))<1e-9,'mid-flight below the old linear midpoint: still building speed');
+ let prevY=rocketPose(0).y;
+ for(let f=0;f<=1;f+=1/600){const y=rocketPose(f).y;assert.ok(y<=prevY+1e-12,`y rises at f=${f}`);prevY=y;}
+ // First 60fps frame at the shipped rate (.17 loops/s) moves a small
+ // fraction of the old constant step (63*.17/60 = .1785 units).
+ const firstStep=rocketPose(0).y-rocketPose(.17/60).y;
+ assert.ok(firstStep<.02,`first frame step ${firstStep}`);
  // Exhaust particles are born bright at the nozzle and dead-invisible at
  // the wrap, so the teleport back to the nozzle is never seen; alpha
  // only ever falls, by a small step per 60fps frame at the exhaust rate
@@ -54,6 +71,17 @@ test('looping graphics never pop at the wrap (forest, battery, rocket)',()=>{
  let prevExhaust=rocketExhaustAlpha(0);
  for(let q=0;q<=1;q+=1/30){const v=rocketExhaustAlpha(q);assert.ok(v<=prevExhaust,`exhaust rises ${prevExhaust} -> ${v}`);assert.ok(prevExhaust-v<.06,`exhaust step ${prevExhaust} -> ${v}`);prevExhaust=v;}
  assert.equal(rocketExhaustAlpha(Number.NaN),0); assert.equal(rocketExhaustAlpha(2),0);
+ // Exhaust runs on the rocket's intensity-scaled clock: at intensity
+ // 1 the shipped rate is unchanged (2 lives/s, staggered by .1), at
+ // half intensity a particle takes twice as long through its life,
+ // and at zero intensity the exhaust is frozen with the rocket.
+ assert.equal(ROCKET_EXHAUST_RATE,2);
+ assert.ok(Math.abs(rocketExhaustParticle(0,.25,1).q-.5)<1e-12);
+ assert.ok(Math.abs(rocketExhaustParticle(0,.25,.5).q-.25)<1e-12);
+ assert.ok(Math.abs(rocketExhaustParticle(3,10,0).q-.3)<1e-12);
+ assert.ok(Math.abs(rocketExhaustParticle(0,1,.5).q-rocketExhaustParticle(0,.5,1).q)<1e-12,'half intensity = half clock');
+ assert.ok(Math.abs(rocketExhaustParticle(2,3,.5).wiggle-Math.sin(16+1.5))<1e-12);
+ for(let i=0;i<10;i++){const q=rocketExhaustParticle(i,7.31,.7).q;assert.ok(q>=0&&q<1,`q in range ${q}`);}
 });
 
 test('flow elements fade at the wrap instead of teleporting at full alpha',()=>{
@@ -116,21 +144,29 @@ test('mechanisms spin up from rest instead of starting at full speed',()=>{
 
 test('factory conveyor rollers roll at package speed instead of slipping',()=>{
  // Packages travel 194 units per cycle at 0.22 cycles per mechanism
- // second = 42.68 units/s; rollers (radius 8) used to spin at a flat
- // 4 rad/s = 32 units/s surface speed, so packages slid 33% faster
- // than the rollers under them. Spoke angle now derives from travel.
+ // second = 42.68 units/s; rollers used to spin at a flat 4 rad/s,
+ // so packages slid faster than the rollers under them. Spoke angle
+ // now derives from travel over the roller radius. Rollers also sat
+ // at y=111 (top y=103), 11 units below the package bottoms at y=92
+ // and mostly under the frame (92..105) — spinning under nothing.
+ // Radius 6.5 is housed exactly by the 13-tall frame, top flush
+ // with the frame top the packages ride on.
  const segments:number[][][]=[];let pending:number[]|null=null;
  const ctx=new Proxy({globalAlpha:1,measureText:(v:string)=>({width:v.length*5})},{get(o,k){if(k in o)return (o as any)[k];return (...a:number[])=>{if(k==='moveTo')pending=[a[0],a[1]];if(k==='lineTo'&&pending){segments.push([pending,[a[0],a[1]]]);pending=[a[0],a[1]];}};},set(o,k,v){(o as any)[k]=v;return true;}}) as unknown as CanvasRenderingContext2D;
  drawAnimatedGraphic(ctx,{graphicKind:'factory',color:'#80d4c7',secondaryColor:'#f3b866'},5,0,0,240,160);
- const spoke=segments.find(([a])=>a[0]===24&&a[1]===111);
+ const spoke=segments.find(([a])=>a[0]===24&&a[1]===FACTORY_ROLLER_CENTRE_Y);
  assert.ok(spoke,'first roller spoke drawn');
  // Mechanism clock at t=5 is 4.55 (spin-up lag); angle = travel/radius.
- const angle=mechanismTime(5)*194*.22/8;
+ const angle=mechanismTime(5)*194*.22/FACTORY_ROLLER_RADIUS;
  assert.ok(Math.abs(spoke[1][0]-(24+6*Math.cos(angle)))<1e-9,`spoke x ${spoke[1][0]}`);
- assert.ok(Math.abs(spoke[1][1]-(111+6*Math.sin(angle)))<1e-9,`spoke y ${spoke[1][1]}`);
+ assert.ok(Math.abs(spoke[1][1]-(FACTORY_ROLLER_CENTRE_Y+6*Math.sin(angle)))<1e-9,`spoke y ${spoke[1][1]}`);
  // Surface speed equals package speed exactly.
- const surface=(angle/mechanismTime(5))*8;
+ const surface=(angle/mechanismTime(5))*FACTORY_ROLLER_RADIUS;
  assert.ok(Math.abs(surface-42.68)<1e-9,`roller surface ${surface} = package speed`);
+ // Contact: roller top = package bottom, roller bottom = frame bottom.
+ assert.equal(FACTORY_ROLLER_CENTRE_Y-FACTORY_ROLLER_RADIUS,FACTORY_PACKAGE_TOP+FACTORY_PACKAGE_HEIGHT,'roller top touches package bottom');
+ assert.equal(FACTORY_ROLLER_CENTRE_Y+FACTORY_ROLLER_RADIUS,FACTORY_CONVEYOR_FRAME_Y+FACTORY_CONVEYOR_FRAME_HEIGHT,'roller bottom flush with frame');
+ assert.ok(!segments.some(([a])=>a[1]===111),'old detached roller centre gone');
 });
 
 test('factory packages roll in opaque from offscreen instead of ghosting in',()=>{
@@ -211,6 +247,44 @@ test('factory press ram stamps each package as it centres, never penetrating',()
  }
 });
 
+test('factory packages carry the stamp only after the press',()=>{
+ // Ram touched every package as it centred, but the package leaving
+ // looked identical to the one entering. Now unstamped before the
+ // ram centre, stamped from the stamp moment until wrap.
+ const stamp=0.5*FACTORY_PACKAGE_TRAVEL/FACTORY_PACKAGE_SPEED;
+ assert.equal(FACTORY_STAMP_CENTRE_X,120);
+ assert.equal(factoryPackageStamped(0,stamp-1/60),false,'unmarked approaching');
+ assert.equal(factoryPackageStamped(0,stamp),true,'marked at stamp moment');
+ assert.equal(factoryPackageStamped(0,stamp+2),true,'mark rides package out');
+ // Every package flips exactly once per travel, at its centre
+ // crossing, and the in-frame line always splits at the press:
+ // left of ram unmarked, right of ram marked.
+ for(let m=0;m<20;m+=1/60){
+  for(let i=0;i<FACTORY_PACKAGE_COUNT;i++){
+   const centre=factoryPackageX(i,m)+FACTORY_PACKAGE_WIDTH/2;
+   assert.equal(factoryPackageStamped(i,m),centre>=120,`package ${i} m=${m}`);
+  }
+ }
+ assert.equal(factoryPackageStamped(0,Number.NaN),factoryPackageStamped(0,0));
+ // Wiring: painter rings exactly the stamped packages, at package
+ // centre, radius from the helper constants.
+ for(const t of [0.4,2.3,5,7.9]){
+  const arcs:number[][]=[];
+  const ctx=new Proxy({globalAlpha:1,measureText:(v:string)=>({width:v.length*5})},{get(o,k){if(k in o)return (o as any)[k];return (...a:number[])=>{if(k==='arc')arcs.push(a);};},set(o,k,v){(o as any)[k]=v;return true;}}) as unknown as CanvasRenderingContext2D;
+  drawAnimatedGraphic(ctx,{graphicKind:'factory',color:'#80d4c7',secondaryColor:'#f3b866'},t,0,0,240,160);
+  const m=mechanismTime(t);
+  const rings=arcs.filter(a=>a[2]===FACTORY_STAMP_RADIUS);
+  const expected=Array.from({length:FACTORY_PACKAGE_COUNT},(_,i)=>i)
+   .filter(i=>factoryPackageStamped(i,m))
+   .map(i=>factoryPackageX(i,m)+FACTORY_PACKAGE_WIDTH/2).sort((a,b)=>a-b);
+  assert.equal(rings.length,expected.length,`stamp rings t=${t}`);
+  rings.map(a=>a[0]).sort((a,b)=>a-b).forEach((x,j)=>{
+   assert.ok(Math.abs(x-expected[j])<1e-9,`ring ${j} x t=${t}`);
+  });
+  for(const a of rings)assert.equal(a[1],FACTORY_PACKAGE_TOP+14,'ring on package face');
+ }
+});
+
 test('transfer coins slide bank to bank opaque instead of ghosting mid-air',()=>{
  // Coins used to travel x=72+f*96 under the flow-alpha mask: at f=0.05
  // one was fully in the open gap between the banks at alpha 0.5.
@@ -283,7 +357,7 @@ test('pipeline packets travel the whole pipe at one speed',()=>{
  // segment length x cycle rate (44/56/74.4/56/41.6 units/s) and at
  // each corner a packet faded out while another faded in — the
  // fluid never travelled the pipe. Now six packets walk the full
- // 340-unit path by arc length at the old mean speed.
+ // path by arc length at the old mean speed.
  const at=(t:number)=>pipelinePackets(t,1);
  assert.equal(at(0).length,6);
  // Evenly spaced along the path, always.
@@ -310,14 +384,25 @@ test('pipeline packets travel the whole pipe at one speed',()=>{
   }
  }
  // Continuity through a bend: positions either side of the first
- // corner (distance 55) are a hair apart, not a segment apart.
- const cornerT=55/PIPELINE_SPEED, eps=0.001;
+ // corner (distance 85) are a hair apart, not a segment apart.
+ const cornerT=85/PIPELINE_SPEED, eps=0.001;
  const before=at(cornerT-eps)[0], after=at(cornerT+eps)[0];
  assert.ok(Math.hypot(after.x-before.x,after.y-before.y)<0.2,
   `corner jump ${before.x},${before.y} -> ${after.x},${after.y}`);
  assert.ok(before.alpha>0.99&&after.alpha>0.99,'no fade at the bend');
  // Alpha masks only the pipe ends: 0 at entry, 1 mid-pipe.
  assert.equal(at(0)[0].alpha,0);
+ // The pipe runs past both frame edges, so packets enter and
+ // leave opaque instead of fading at capped ends inside the
+ // frame: entry x=-10 is fully offscreen (radius 3), and by
+ // the frame edge x=0 the fade is already complete.
+ assert.equal(PIPELINE_PATH[0][0],-10);
+ assert.equal(PIPELINE_PATH[PIPELINE_PATH.length-1][0],250);
+ assert.ok(PIPELINE_PATH[0][0]+PIPELINE_PACKET_RADIUS<0,'entry packet fully offscreen');
+ const entering=at(10/PIPELINE_SPEED)[0];
+ assert.ok(Math.abs(entering.x)<1e-9&&Math.abs(entering.alpha-1)<1e-9,`opaque at frame entry: x=${entering.x} alpha=${entering.alpha}`);
+ const leaving=at((PIPELINE_LENGTH-10)/PIPELINE_SPEED)[0];
+ assert.ok(Math.abs(leaving.x-240)<1e-9&&Math.abs(leaving.alpha-1)<1e-9,`opaque at frame exit: x=${leaving.x} alpha=${leaving.alpha}`);
  const mid=at((PIPELINE_LENGTH/2)/PIPELINE_SPEED)[0];
  assert.ok(Math.abs(mid.alpha-1)<1e-9,`mid alpha ${mid.alpha}`);
  // Wiring: the painter draws the helper's packets (radius-3 dots).
@@ -586,6 +671,13 @@ test('traffic cars face their direction of travel, mirrored between lanes',()=>{
  assert.equal(left.cabinX,TRAFFIC_CAR_WIDTH-12-right.cabinX);
  assert.equal(left.headlightX,TRAFFIC_CAR_WIDTH-3-right.headlightX);
  assert.equal(left.tailX,TRAFFIC_CAR_WIDTH-3-right.tailX);
+ // Wheels mirror too: same front/rear overhang in both lanes.
+ assert.deepEqual([...right.wheelX],[5,23]);
+ assert.deepEqual([...left.wheelX],[TRAFFIC_CAR_WIDTH-TRAFFIC_WHEEL_WIDTH-23,TRAFFIC_CAR_WIDTH-TRAFFIC_WHEEL_WIDTH-5]);
+ const frontInset=(pose:typeof right)=>pose.direction===1?TRAFFIC_CAR_WIDTH-(pose.wheelX[1]+TRAFFIC_WHEEL_WIDTH):pose.wheelX[0];
+ const rearInset=(pose:typeof right)=>pose.direction===1?pose.wheelX[0]:TRAFFIC_CAR_WIDTH-(pose.wheelX[1]+TRAFFIC_WHEEL_WIDTH);
+ assert.equal(frontInset(right),1);assert.equal(frontInset(left),1);
+ assert.equal(rearInset(right),5);assert.equal(rearInset(left),5);
  // Wiring: painter draws headlights at helper offsets in both lanes.
  const rects:{x:number;y:number;w:number;h:number;fill:string}[]=[];let fill='';
  const ctx=new Proxy({globalAlpha:1,measureText:(v:string)=>({width:v.length*5})},{get(o,k){if(k in o)return (o as any)[k];return (...a:number[])=>{if(k==='fillRect')rects.push({x:a[0],y:a[1],w:a[2],h:a[3],fill});};},set(o,k,v){(o as any)[k]=v;if(k==='fillStyle')fill=v as string;return true;}}) as unknown as CanvasRenderingContext2D;
@@ -594,6 +686,9 @@ test('traffic cars face their direction of travel, mirrored between lanes',()=>{
  assert.equal(lights.length,8,'one headlight per car');
  assert.equal(lights.filter(r=>r.y===52).length,4,'lane 0 headlights');
  assert.equal(lights.filter(r=>r.y===95).length,4,'lane 1 headlights');
+ // Wiring: 8 cars x 2 wheels x 2 sides, at helper offsets.
+ const wheels=rects.filter(r=>r.w===TRAFFIC_WHEEL_WIDTH&&r.h===3);
+ assert.equal(wheels.length,32,'one wheel pair per car side');
 });
 
 test('factory press ram stays engaged with its housing through the dip',()=>{
@@ -716,4 +811,231 @@ test('factory packages rest on the conveyor frame, not hovering',()=>{
  assert.equal(packages.length,FACTORY_PACKAGE_COUNT,'all packages drawn');
  assert.ok(packages.every(r=>r.h===FACTORY_PACKAGE_HEIGHT&&r.y+r.h===FACTORY_CONVEYOR_FRAME_Y),'every package bottom on frame');
  assert.ok(!rects.some(r=>r.y===FACTORY_PACKAGE_TOP&&r.h===20),'old hovering height gone');
+});
+
+test('battery charge cells are equal segments of the fill',()=>{
+ // Dividers used to sit at 42+i*19-2 across the 151-wide fill:
+ // cells measured 17, 19x6 and 20 — first narrower, last wider.
+ assert.equal(BATTERY_SEGMENT_WIDTH,BATTERY_FILL_WIDTH/BATTERY_SEGMENT_COUNT);
+ const edges=Array.from({length:BATTERY_SEGMENT_COUNT+1},(_,i)=>batterySegmentX(i));
+ assert.equal(edges[0],BATTERY_FILL_X);
+ assert.equal(edges[BATTERY_SEGMENT_COUNT],BATTERY_FILL_X+BATTERY_FILL_WIDTH,'last edge = fill right edge exact');
+ for(let i=1;i<edges.length;i++)
+  assert.ok(Math.abs(edges[i]-edges[i-1]-BATTERY_SEGMENT_WIDTH)<1e-9,`cell ${i} width ${edges[i]-edges[i-1]}`);
+ // Wiring: painter draws the seven dividers at the derived x,
+ // vertical across the fill height, old uneven x gone.
+ const segments:number[][][]=[];let pending:number[]|null=null;
+ const ctx=new Proxy({globalAlpha:1,measureText:(v:string)=>({width:v.length*5})},{get(o,k){if(k in o)return (o as any)[k];return (...a:number[])=>{if(k==='moveTo')pending=[a[0],a[1]];if(k==='lineTo'&&pending){segments.push([pending,[a[0],a[1]]]);pending=[a[0],a[1]];}};},set(o,k,v){(o as any)[k]=v;return true;}}) as unknown as CanvasRenderingContext2D;
+ drawAnimatedGraphic(ctx,{graphicKind:'battery',color:'#80d4c7',secondaryColor:'#f3b866'},1.3,0,0,240,160);
+ const dividers=segments.filter(([a,b])=>a[1]===54&&b[1]===106&&a[0]===b[0]);
+ assert.equal(dividers.length,BATTERY_SEGMENT_COUNT-1,'seven dividers drawn');
+ dividers.forEach(([a],k)=>assert.ok(Math.abs(a[0]-batterySegmentX(k+1))<1e-9,`divider ${k+1} x ${a[0]}`));
+ assert.ok(!dividers.some(([a])=>a[0]===59||a[0]===173),'old uneven divider x gone');
+});
+
+test('atom electrons travel their ellipse at constant speed',()=>{
+ // Parametric angle gave 50 units/s at major-axis ends, 130 at
+ // minor-axis ends (2.6x surge twice per revolution).
+ const dt=1/600, speeds:number[]=[];
+ for(let i=0;i<3;i++){
+  for(let step=0;step<600;step++){
+   const a=atomElectronPosition(i,step*dt), b=atomElectronPosition(i,(step+1)*dt);
+   speeds.push(Math.hypot(b.x-a.x,b.y-a.y)/dt);
+   // On the rotated ellipse: unrotate into orbit space.
+   const rot=i*Math.PI/3, dx=a.x-120, dy=a.y-80;
+   const px=dx*Math.cos(rot)+dy*Math.sin(rot), py=-dx*Math.sin(rot)+dy*Math.cos(rot);
+   assert.ok(Math.abs((px/ATOM_ORBIT_RX)**2+(py/ATOM_ORBIT_RY)**2-1)<1e-9,`electron ${i} on orbit`);
+  }
+  // Period unchanged: one revolution in TAU/rate seconds, m=0
+  // position is the old parametric a=2i point.
+  const start=atomElectronPosition(i,0), again=atomElectronPosition(i,Math.PI*2/ATOM_ELECTRON_RATE);
+  assert.ok(Math.hypot(again.x-start.x,again.y-start.y)<1e-6,'period exact');
+  const rot=i*Math.PI/3, px=Math.cos(i*2)*ATOM_ORBIT_RX, py=Math.sin(i*2)*ATOM_ORBIT_RY;
+  assert.ok(Math.abs(start.x-(120+px*Math.cos(rot)-py*Math.sin(rot)))<0.05,'m=0 x preserved');
+  assert.ok(Math.abs(start.y-(80+px*Math.sin(rot)+py*Math.cos(rot)))<0.05,'m=0 y preserved');
+ }
+ const expected=ATOM_ELECTRON_RATE*ATOM_ORBIT_PERIMETER/(Math.PI*2);
+ assert.ok(Math.min(...speeds)>expected*0.97,`slowest ${Math.min(...speeds)} vs ${expected}`);
+ assert.ok(Math.max(...speeds)<expected*1.03,`fastest ${Math.max(...speeds)} vs ${expected}`);
+});
+test('orbit planets travel their ellipse at constant speed',()=>{
+ // Parametric angle gave a 1.82x surge twice per revolution:
+ // inner 31.5-57.2, middle 36.3-66, outer 34.6-63 units/s.
+ const dt=1/600;
+ for(let i=0;i<3;i++){
+  const planet=ORBIT_PLANETS[i];
+  const expected=planet.rate*planet.radius*ORBIT_UNIT_PERIMETER/(Math.PI*2);
+  let slowest=Infinity, fastest=0;
+  for(let step=0;step<600;step++){
+   const a=orbitPlanetPosition(i,step*dt), b=orbitPlanetPosition(i,(step+1)*dt);
+   const speed=Math.hypot(b.x-a.x,b.y-a.y)/dt;
+   slowest=Math.min(slowest,speed); fastest=Math.max(fastest,speed);
+   // On the rotated ellipse: unrotate into orbit space.
+   const dx=a.x-120, dy=a.y-80;
+   const px=dx*Math.cos(-0.2)+dy*Math.sin(-0.2), py=-dx*Math.sin(-0.2)+dy*Math.cos(-0.2);
+   assert.ok(Math.abs((px/planet.radius)**2+(py/(planet.radius*ORBIT_ELLIPSE_RATIO))**2-1)<1e-9,`planet ${i} on orbit`);
+  }
+  assert.ok(slowest>expected*0.97,`planet ${i} slowest ${slowest} vs ${expected}`);
+  assert.ok(fastest<expected*1.03,`planet ${i} fastest ${fastest} vs ${expected}`);
+  // Period unchanged and m=0 position is the old a=2i point.
+  const start=orbitPlanetPosition(i,0), again=orbitPlanetPosition(i,Math.PI*2/planet.rate);
+  assert.ok(Math.hypot(again.x-start.x,again.y-start.y)<1e-6,'period exact');
+  const px=Math.cos(i*2)*planet.radius, py=Math.sin(i*2)*planet.radius*ORBIT_ELLIPSE_RATIO;
+  assert.ok(Math.abs(start.x-(120+px*Math.cos(-0.2)-py*Math.sin(-0.2)))<0.05,'m=0 x preserved');
+  assert.ok(Math.abs(start.y-(80+px*Math.sin(-0.2)+py*Math.cos(-0.2)))<0.05,'m=0 y preserved');
+ }
+});
+
+test('dna helix back strand passes behind the front strand',()=>{
+ // Old painter drew strand B over A at every crossing, including
+ // the half-turn where B is far. Depth must flip with cos(theta):
+ // at a crossing both strands sit at x=120, depth exactly +-1.
+ for(let i=0;i<DNA_POINT_COUNT;i++)for(const m of [0,.7,2.3]){
+  const pt=dnaHelixPoint(i,m);
+  assert.ok(Math.abs(((pt.xA-120)/DNA_AMPLITUDE)**2+pt.depthA**2-1)<1e-9,`point ${i} on helix`);
+  assert.ok(Math.abs(pt.xA+pt.xB-240)<1e-9,'strands mirrored');
+  assert.equal(pt.y,10+i*3.5);
+ }
+ const front=dnaHelixPoint(0,0), back=dnaHelixPoint(0,Math.PI/2);
+ assert.equal(front.xA,120); assert.equal(back.xA,120);
+ assert.ok(Math.abs(front.depthA-1)<1e-9,'A in front at theta 0');
+ assert.ok(Math.abs(back.depthA+1)<1e-9,'A behind at theta pi, same x');
+ // Painter dims back segments (alpha .45) and draws front at full.
+ const log: unknown[][]=[];
+ const ctx=new Proxy({globalAlpha:1},{get(o,k){return k in o?(o as any)[k]:(...a:unknown[])=>log.push([k,...a]);},set(o,k,v){log.push([k,v]);(o as any)[k]=v;return true;}}) as unknown as CanvasRenderingContext2D;
+ drawAnimatedGraphic(ctx,{graphicKind:'dna',color:'#80d4c7',secondaryColor:'#f3b866'},0,0,0,240,160);
+ const alphas=log.filter(e=>e[0]==='globalAlpha').map(e=>e[1] as number);
+ // Exactly the 40 back segments are dimmed; front segments never
+ // touch alpha (save/restore scopes the dimming in a real canvas).
+ assert.equal(alphas.filter(a=>a<1).length,40,'back segments dimmed');
+ assert.equal(log.filter(e=>e[0]==='stroke').length,11+80,'rungs plus both strands');
+});
+
+test('traffic wheels roll at road speed in both lanes',()=>{
+ // Cars slid on static wheels: angle must advance travel/radius,
+ // sign following lane direction, rim speed = road speed.
+ for(const lane of [0,1]){
+  const dir=lane===1?-1:1, dt=1/60;
+  for(let i=0;i<4;i++){
+   const dx=trafficCarX(lane,i,2+dt)-trafficCarX(lane,i,2);
+   assert.ok(Math.abs(dx-dir*TRAFFIC_SPEED*dt)<1e-9,`lane ${lane} car speed`);
+   const da=trafficWheelAngle(lane,i,2+dt)-trafficWheelAngle(lane,i,2);
+   assert.ok(Math.abs(da-dx/TRAFFIC_WHEEL_RADIUS)<1e-9,`lane ${lane} wheel rolls, no slide`); assert.ok(Math.abs(Math.abs(da)*TRAFFIC_WHEEL_RADIUS/dt-TRAFFIC_SPEED)<1e-9,'rim speed = road speed');
+  }
+ }
+});
+
+test('turbine wind gusts cross the frame opaque on the intensity clock',()=>{
+ // Gusts faded in at x=15 and out at x=190 under the flow-alpha
+ // mask, and ignored intensity while the blades scaled with it.
+ const dt=1/60;
+ for(let i=0;i<TURBINE_GUST_COUNT;i++){
+  assert.equal(turbineWindGust(i,0).y,25+i*13,'row height unchanged');
+  // Speed preserved at intensity 1, half clock at 0.5, frozen at 0.
+  const dx=turbineWindGust(i,1+dt).x-turbineWindGust(i,1).x;
+  assert.ok(Math.abs(dx-TURBINE_GUST_SPEED*dt)<1e-9,`gust ${i} speed`);
+  assert.ok(Math.abs(turbineWindGust(i,2,.5).x-turbineWindGust(i,1,1).x)<1e-9,'half intensity = half clock');
+  assert.equal(turbineWindGust(i,5,0).x,turbineWindGust(i,0,0).x,'zero intensity frozen');
+  // Wrap ends fully offscreen: travel starts one length left of
+  // the frame and ends exactly at the right edge.
+  assert.equal(TURBINE_GUST_TRAVEL,240+TURBINE_GUST_LENGTH);
+  for(let step=0;step<600;step++){
+   const g=turbineWindGust(i,step*dt);
+   assert.ok(g.x>=-TURBINE_GUST_LENGTH&&g.x<=240,`gust ${i} in travel range`);
+  }
+ }
+ // Painter draws gusts with no alpha fade.
+ const log: unknown[][]=[];
+ const ctx=new Proxy({globalAlpha:1},{get(o,k){return k in o?(o as any)[k]:(...a:unknown[])=>log.push([k,...a]);},set(o,k,v){log.push([k,v]);(o as any)[k]=v;return true;}}) as unknown as CanvasRenderingContext2D;
+ drawAnimatedGraphic(ctx,{graphicKind:'turbine',color:'#80d4c7',secondaryColor:'#f3b866'},0.3,0,0,240,160);
+ assert.equal(log.filter(e=>e[0]==='globalAlpha').length,0,'no gust fade');
+});
+
+test('factory and water-cycle honor intensity instead of ignoring it',()=>{
+ // Both rendered byte-identical at intensity 0, 0.5 and 1: the
+ // factory line ran on the raw mechanism clock and rain/vapour
+ // on raw time, so the intensity control was dead for exactly
+ // these two graphics while gears/turbine/radar/wave scale rate.
+ assert.equal(factoryMechanismClock(2.7,1),2.7,'intensity 1 unchanged');
+ assert.equal(factoryMechanismClock(2.7,.5),1.35,'half intensity = half clock');
+ assert.equal(factoryMechanismClock(2.7,0),0,'zero intensity frozen');
+ assert.equal(factoryMechanismClock(2.7,2),2.7,'intensity clamped');
+ // Whole line shares the scaled clock, so sync is preserved:
+ // packages, stamp state and press dip at half intensity are
+ // exactly the intensity-1 state at half the mechanism time.
+ for(let i=0;i<FACTORY_PACKAGE_COUNT;i++){
+  assert.equal(factoryPackageX(i,factoryMechanismClock(2.7,.5)),factoryPackageX(i,1.35));
+  assert.equal(factoryPackageStamped(i,factoryMechanismClock(2.7,.5)),factoryPackageStamped(i,1.35));
+ }
+ assert.equal(factoryPressDip(factoryMechanismClock(2.7,.5)),factoryPressDip(1.35));
+ assert.equal(factoryPressDip(factoryMechanismClock(2.7,0)),0,'ram rests frozen');
+ // Rain and vapour: half clock, frozen at zero, speed at 1 kept.
+ for(let i=0;i<WATER_CYCLE_RAIN_COUNT;i++){
+  assert.deepEqual(waterCycleRainDrop(i,2,.5),waterCycleRainDrop(i,1,1));
+  assert.deepEqual(waterCycleRainDrop(i,5,0),waterCycleRainDrop(i,0,0));
+ }
+ for(let i=0;i<WATER_CYCLE_EVAPORATION_COUNT;i++){
+  assert.deepEqual(waterCycleEvaporationDot(i,2,.5),waterCycleEvaporationDot(i,1,1));
+  assert.deepEqual(waterCycleEvaporationDot(i,5,0),waterCycleEvaporationDot(i,0,0));
+ }
+ const fall=waterCycleRainDrop(0,1).y-waterCycleRainDrop(0,0).y;
+ assert.ok(Math.abs(fall-WATER_CYCLE_RAIN_SPEED)<1e-9,`rain speed at intensity 1: ${fall}`);
+ // Wiring: painter output differs by intensity now, and zero
+ // intensity is frozen across layer time for both graphics.
+ const render=(kind:string,intensity:number,t:number)=>{const log:unknown[][]=[];const ctx=new Proxy({globalAlpha:1,measureText:(v:string)=>({width:v.length*5})},{get(o,k){if(k in o)return (o as any)[k];return (...a:unknown[])=>log.push([k,...a]);},set(o,k,v){log.push([k,v]);(o as any)[k]=v;return true;}}) as unknown as CanvasRenderingContext2D;drawAnimatedGraphic(ctx,{graphicKind:kind as any,color:'#80d4c7',secondaryColor:'#f3b866',graphicIntensity:intensity},t,0,0,240,160);return JSON.stringify(log);};
+ for(const kind of ['factory','water-cycle']){
+  assert.notEqual(render(kind,0,2.7),render(kind,1,2.7),`${kind} intensity 0 differs`);
+  assert.notEqual(render(kind,.5,2.7),render(kind,1,2.7),`${kind} intensity .5 differs`);
+  assert.equal(render(kind,0,0.15),render(kind,0,2.7),`${kind} frozen at zero intensity`);
+ }
+ // Factory packages drawn at the scaled-clock positions.
+ const rects:{x:number;y:number;w:number;h:number}[]=[];
+ const ctx=new Proxy({globalAlpha:1,measureText:(v:string)=>({width:v.length*5})},{get(o,k){if(k in o)return (o as any)[k];return (...a:number[])=>{if(k==='fillRect')rects.push({x:a[0],y:a[1],w:a[2],h:a[3]});};},set(o,k,v){(o as any)[k]=v;return true;}}) as unknown as CanvasRenderingContext2D;
+ drawAnimatedGraphic(ctx,{graphicKind:'factory',color:'#80d4c7',secondaryColor:'#f3b866',graphicIntensity:.5},2.7,0,0,240,160);
+ const packages=rects.filter(r=>r.y===FACTORY_PACKAGE_TOP&&r.w===FACTORY_PACKAGE_WIDTH);
+ assert.equal(packages.length,FACTORY_PACKAGE_COUNT);
+ packages.forEach((r,i)=>assert.ok(Math.abs(r.x-factoryPackageX(i,factoryMechanismClock(mechanismTime(2.7),.5)))<1e-9,`package ${i} on scaled clock`));
+});
+
+test('pipeline valve and solar rays honor intensity like their flow',()=>{
+ // Packets scaled with intensity but valve spoke spun and sun
+ // rays pulsed on raw mechanism time: at intensity 0 the fluid
+ // and charge froze while valve/sun kept full-rate motion.
+ assert.equal(pipelineValveAngle(2.7,1),2.7,'intensity 1 unchanged');
+ assert.equal(pipelineValveAngle(2.7,.5),1.35,'half intensity = half clock');
+ assert.equal(pipelineValveAngle(2.7,0),0,'zero intensity frozen horizontal');
+ assert.equal(pipelineValveAngle(2.7,2),2.7,'intensity clamped');
+ assert.equal(solarRayLength(0,1),SOLAR_RAY_BASE_LENGTH+SOLAR_RAY_PULSE_LENGTH/2);
+ assert.ok(Math.abs(solarRayLength(.25,1)-(SOLAR_RAY_BASE_LENGTH+SOLAR_RAY_PULSE_LENGTH))<1e-12,'ray peak at quarter cycle');
+ assert.ok(Math.abs(solarRayLength(.75,1)-SOLAR_RAY_BASE_LENGTH)<1e-12,'ray trough at three-quarter cycle');
+ for(const m of [0,.3,1.7,2.7]){
+  assert.ok(Math.abs(solarRayLength(m,.5)-solarRayLength(m/2,1))<1e-12,'half intensity = half clock');
+  assert.equal(solarRayLength(m,0),solarRayLength(0,0),'zero intensity frozen mid-length');
+ }
+ // Wiring: both graphics differ by intensity and freeze whole
+ // at zero intensity across layer time (flow already froze).
+ const render=(kind:string,intensity:number,t:number)=>{const log:unknown[][]=[];const ctx=new Proxy({globalAlpha:1,measureText:(v:string)=>({width:v.length*5})},{get(o,k){if(k in o)return (o as any)[k];return (...a:unknown[])=>log.push([k,...a]);},set(o,k,v){log.push([k,v]);(o as any)[k]=v;return true;}}) as unknown as CanvasRenderingContext2D;drawAnimatedGraphic(ctx,{graphicKind:kind as any,color:'#80d4c7',secondaryColor:'#f3b866',graphicIntensity:intensity},t,0,0,240,160);return JSON.stringify(log);};
+ for(const kind of ['pipeline','solar']){
+  assert.notEqual(render(kind,0,2.7),render(kind,1,2.7),`${kind} intensity 0 differs`);
+  assert.notEqual(render(kind,.5,2.7),render(kind,1,2.7),`${kind} intensity .5 differs`);
+  assert.equal(render(kind,0,0.15),render(kind,0,2.7),`${kind} frozen at zero intensity`);
+ }
+});
+
+test('pipeline valve spokes reach the rim they turn',()=>{
+ // Rim radius 18, spoke half-length was 12: even with round cap
+ // the spoke stopped 4.5 units short of the rim inner edge.
+ for(let i=0;i<72;i++){
+  const a=i/72*Math.PI*2;
+  const [[x1,y1],[x2,y2]]=pipelineValveSpoke(a);
+  for(const [x,y] of [[x1,y1],[x2,y2]]){
+   const d=Math.hypot(x-PIPELINE_VALVE_CENTRE_X,y-PIPELINE_VALVE_CENTRE_Y);
+   assert.ok(Math.abs(d-PIPELINE_VALVE_RADIUS)<1e-9,`spoke end on rim at angle ${a}: ${d}`);
+  }
+  // Spoke passes through the centre: midpoint is the hub.
+  assert.ok(Math.abs((x1+x2)/2-PIPELINE_VALVE_CENTRE_X)<1e-9);
+  assert.ok(Math.abs((y1+y2)/2-PIPELINE_VALVE_CENTRE_Y)<1e-9);
+ }
+ assert.deepEqual(pipelineValveSpoke(0),[[PIPELINE_VALVE_CENTRE_X-PIPELINE_VALVE_RADIUS,PIPELINE_VALVE_CENTRE_Y],[PIPELINE_VALVE_CENTRE_X+PIPELINE_VALVE_RADIUS,PIPELINE_VALVE_CENTRE_Y]]);
+ assert.deepEqual(pipelineValveSpoke(Number.NaN),pipelineValveSpoke(0),'non-finite angle rests horizontal');
 });

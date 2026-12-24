@@ -3773,6 +3773,1062 @@ export const PRO_FOLEY = [
     "noise": 2100,
     "duration": 1.6,
     "count": 5
+  },
+  {
+    "id": "pro-corner-rounder",
+    "label": "Corner rounder punching rounded corners into a card stack",
+    "category": "Mechanical",
+    "mode": "cornerrounder",
+    "f0": 118,
+    "f1": 106,
+    "noise": 2800,
+    "duration": 1.5,
+    "count": 6
+  },
+  {
+    "id": "pro-paper-drill",
+    "label": "Paper drill boring clean holes through a paper stack",
+    "category": "Mechanical",
+    "mode": "paperdrill",
+    "f0": 132,
+    "f1": 124,
+    "noise": 3000,
+    "duration": 1.7,
+    "count": 5
+  },
+  {
+    "id": "pro-envelope-sealer",
+    "label": "Envelope sealer moistening and pressing envelope flaps shut",
+    "category": "Mechanical",
+    "mode": "envelopesealer",
+    "f0": 98,
+    "f1": 88,
+    "noise": 2400,
+    "duration": 1.6,
+    "count": 6
+  },
+  {
+    "id": "pro-label-applicator",
+    "label": "Label applicator tamping labels onto passing cartons",
+    "category": "Mechanical",
+    "mode": "labelapplicator",
+    "f0": 104,
+    "f1": 94,
+    "noise": 2600,
+    "duration": 1.5,
+    "count": 6
+  },
+  {
+    "id": "pro-carton-sealer",
+    "label": "Carton sealer folding flaps and taping a carton shut",
+    "category": "Mechanical",
+    "mode": "cartonsealer",
+    "f0": 82,
+    "f1": 74,
+    "noise": 2000,
+    "duration": 1.7,
+    "count": 4
+  },
+  {
+    "id": "pro-stretch-wrapper",
+    "label": "Stretch wrapper winding film round a turning pallet",
+    "category": "Mechanical",
+    "mode": "stretchwrapper",
+    "f0": 88,
+    "f1": 80,
+    "noise": 2200,
+    "duration": 1.8,
+    "count": 5
+  },
+  {
+    "id": "pro-vacuum-sealer",
+    "label": "Vacuum sealer drawing air out and sealing the bag",
+    "category": "Mechanical",
+    "mode": "vacuumsealer",
+    "f0": 76,
+    "f1": 92,
+    "noise": 1900,
+    "duration": 1.9,
+    "count": 3
+  },
+  {
+    "id": "pro-heat-sealer",
+    "label": "Heat sealer clamping jaws to weld a plastic seam",
+    "category": "Mechanical",
+    "mode": "heatsealer",
+    "f0": 110,
+    "f1": 100,
+    "noise": 2700,
+    "duration": 1.6,
+    "count": 4
+  },
+  {
+    "id": "pro-tape-machine",
+    "label": "Tape machine pulling tape across a carton and cutting it",
+    "category": "Mechanical",
+    "mode": "tapemachine",
+    "f0": 96,
+    "f1": 88,
+    "noise": 2400,
+    "duration": 1.6,
+    "count": 5
+  },
+  {
+    "id": "pro-pallet-wrapper",
+    "label": "Pallet wrapper circling film round a loaded pallet",
+    "category": "Mechanical",
+    "mode": "palletwrapper",
+    "f0": 84,
+    "f1": 78,
+    "noise": 2100,
+    "duration": 1.8,
+    "count": 5
+  },
+  {
+    "id": "pro-case-sealer",
+    "label": "Case sealer folding case flaps and taping them shut",
+    "category": "Mechanical",
+    "mode": "casesealer",
+    "f0": 78,
+    "f1": 70,
+    "noise": 1900,
+    "duration": 1.7,
+    "count": 4
+  },
+  {
+    "id": "pro-bag-sealer",
+    "label": "Bag sealer clamping jaws across a filled bag",
+    "category": "Mechanical",
+    "mode": "bagsealer",
+    "f0": 104,
+    "f1": 96,
+    "noise": 2500,
+    "duration": 1.5,
+    "count": 5
+  },
+  {
+    "id": "pro-palletizer",
+    "label": "Palletizer lifting a layer of cases onto a pallet",
+    "category": "Mechanical",
+    "mode": "palletizer",
+    "f0": 70,
+    "f1": 64,
+    "noise": 1700,
+    "duration": 1.9,
+    "count": 3
+  },
+  {
+    "id": "pro-case-packer",
+    "label": "Case packer dropping products into an open case",
+    "category": "Mechanical",
+    "mode": "casepacker",
+    "f0": 90,
+    "f1": 82,
+    "noise": 2200,
+    "duration": 1.7,
+    "count": 5
+  },
+  {
+    "id": "pro-carton-erector",
+    "label": "Carton erector unfolding flat blanks into cartons",
+    "category": "Mechanical",
+    "mode": "cartonerector",
+    "f0": 100,
+    "f1": 92,
+    "noise": 2600,
+    "duration": 1.6,
+    "count": 6
+  },
+  {
+    "id": "pro-filling-machine",
+    "label": "Filling machine hissing nozzles into passing bottles",
+    "category": "Mechanical",
+    "mode": "fillingmachine",
+    "f0": 92,
+    "f1": 86,
+    "noise": 2300,
+    "duration": 1.7,
+    "count": 6
+  },
+  {
+    "id": "pro-screen-printer",
+    "label": "Screen printer pulling a squeegee across the mesh",
+    "category": "Mechanical",
+    "mode": "screenprinter",
+    "f0": 84,
+    "f1": 78,
+    "noise": 2400,
+    "duration": 1.7,
+    "count": 5
+  },
+  {
+    "id": "pro-pad-printer",
+    "label": "Pad printer stamping ink with a silicone pad",
+    "category": "Mechanical",
+    "mode": "padprinter",
+    "f0": 96,
+    "f1": 88,
+    "noise": 2200,
+    "duration": 1.5,
+    "count": 6
+  },
+  {
+    "id": "pro-offset-press",
+    "label": "Offset press rolling sheets through inked cylinders",
+    "category": "Mechanical",
+    "mode": "offsetpress",
+    "f0": 62,
+    "f1": 58,
+    "noise": 1800,
+    "duration": 2.0,
+    "count": 4
+  },
+  {
+    "id": "pro-photocopier",
+    "label": "Photocopier sweeping its light bar over a page",
+    "category": "Mechanical",
+    "mode": "photocopier",
+    "f0": 110,
+    "f1": 104,
+    "noise": 2600,
+    "duration": 1.8,
+    "count": 4
+  },
+  {
+    "id": "pro-fax-machine",
+    "label": "Fax machine feeding a page past its scan head",
+    "category": "Mechanical",
+    "mode": "faxmachine",
+    "f0": 132,
+    "f1": 126,
+    "noise": 3000,
+    "duration": 1.6,
+    "count": 5
+  },
+  {
+    "id": "pro-plotter",
+    "label": "Plotter carriage stepping a pen across the sheet",
+    "category": "Mechanical",
+    "mode": "plotter",
+    "f0": 148,
+    "f1": 140,
+    "noise": 3200,
+    "duration": 1.7,
+    "count": 7
+  },
+  {
+    "id": "pro-3d-printer",
+    "label": "3D printer laying filament in stepper layers",
+    "category": "Mechanical",
+    "mode": "printer3d",
+    "f0": 168,
+    "f1": 160,
+    "noise": 3400,
+    "duration": 1.9,
+    "count": 8
+  },
+  {
+    "id": "pro-shredder",
+    "label": "Shredder chewing a sheet into strips",
+    "category": "Mechanical",
+    "mode": "shredder",
+    "f0": 76,
+    "f1": 68,
+    "noise": 2100,
+    "duration": 1.8,
+    "count": 6
+  },
+  {
+    "id": "pro-box-sealer",
+    "label": "Box sealer folding box flaps and taping them shut",
+    "category": "Mechanical",
+    "mode": "boxsealer",
+    "f0": 82,
+    "f1": 74,
+    "noise": 2000,
+    "duration": 1.7,
+    "count": 4
+  },
+  {
+    "id": "pro-impulse-sealer",
+    "label": "Impulse sealer pulsing heat through a plastic seam",
+    "category": "Mechanical",
+    "mode": "impulsesealer",
+    "f0": 118,
+    "f1": 108,
+    "noise": 2800,
+    "duration": 1.5,
+    "count": 5
+  },
+  {
+    "id": "pro-band-sealer",
+    "label": "Band sealer carrying bags through heated belts",
+    "category": "Mechanical",
+    "mode": "bandsealer",
+    "f0": 96,
+    "f1": 90,
+    "noise": 2400,
+    "duration": 1.8,
+    "count": 5
+  },
+  {
+    "id": "pro-depalletizer",
+    "label": "Depalletizer sweeping a layer of cases off a pallet",
+    "category": "Mechanical",
+    "mode": "depalletizer",
+    "f0": 68,
+    "f1": 62,
+    "noise": 1700,
+    "duration": 1.9,
+    "count": 3
+  },
+  {
+    "id": "pro-capping-machine",
+    "label": "Capping machine spinning caps onto passing bottles",
+    "category": "Mechanical",
+    "mode": "cappingmachine",
+    "f0": 104,
+    "f1": 98,
+    "noise": 2600,
+    "duration": 1.6,
+    "count": 6
+  },
+  {
+    "id": "pro-bottle-filler",
+    "label": "Bottle filler hissing nozzles into a row of bottles",
+    "category": "Mechanical",
+    "mode": "bottlefiller",
+    "f0": 92,
+    "f1": 86,
+    "noise": 2300,
+    "duration": 1.7,
+    "count": 6
+  },
+  {
+    "id": "pro-can-seamer",
+    "label": "Can seamer rolling lids onto filled cans",
+    "category": "Mechanical",
+    "mode": "canseamer",
+    "f0": 88,
+    "f1": 80,
+    "noise": 2200,
+    "duration": 1.6,
+    "count": 5
+  },
+  {
+    "id": "pro-shrink-tunnel",
+    "label": "Shrink tunnel blowing hot air over wrapped packs",
+    "category": "Mechanical",
+    "mode": "shrinktunnel",
+    "f0": 76,
+    "f1": 72,
+    "noise": 2000,
+    "duration": 1.9,
+    "count": 4
+  },
+  {
+    "id": "pro-letterpress",
+    "label": "Letterpress platen thumping inked type into paper",
+    "category": "Mechanical",
+    "mode": "letterpress",
+    "f0": 58,
+    "f1": 52,
+    "noise": 1600,
+    "duration": 2.0,
+    "count": 4
+  },
+  {
+    "id": "pro-risograph",
+    "label": "Risograph drum rolling soy ink across the sheet",
+    "category": "Mechanical",
+    "mode": "risograph",
+    "f0": 72,
+    "f1": 66,
+    "noise": 1900,
+    "duration": 1.9,
+    "count": 5
+  },
+  {
+    "id": "pro-flexo-press",
+    "label": "Flexo press rolling flexible plates over film",
+    "category": "Mechanical",
+    "mode": "flexopress",
+    "f0": 66,
+    "f1": 60,
+    "noise": 1800,
+    "duration": 2.0,
+    "count": 5
+  },
+  {
+    "id": "pro-gravure-press",
+    "label": "Gravure press rolling engraved cylinders through ink",
+    "category": "Mechanical",
+    "mode": "gravurepress",
+    "f0": 60,
+    "f1": 55,
+    "noise": 1700,
+    "duration": 2.1,
+    "count": 4
+  },
+  {
+    "id": "pro-document-scanner",
+    "label": "Document scanner sweeping its light under the glass",
+    "category": "Mechanical",
+    "mode": "documentscanner",
+    "f0": 122,
+    "f1": 116,
+    "noise": 2900,
+    "duration": 1.8,
+    "count": 4
+  },
+  {
+    "id": "pro-embroidery-machine",
+    "label": "Embroidery machine stitching a hoop of cloth",
+    "category": "Mechanical",
+    "mode": "embroiderymachine",
+    "f0": 138,
+    "f1": 130,
+    "noise": 3100,
+    "duration": 1.8,
+    "count": 9
+  },
+  {
+    "id": "pro-knitting-machine",
+    "label": "Knitting machine carriage clicking across the needle bed",
+    "category": "Mechanical",
+    "mode": "knittingmachine",
+    "f0": 104,
+    "f1": 98,
+    "noise": 2500,
+    "duration": 1.9,
+    "count": 7
+  },
+  {
+    "id": "pro-overlock-machine",
+    "label": "Overlock machine trimming and looping the fabric edge",
+    "category": "Mechanical",
+    "mode": "overlockmachine",
+    "f0": 126,
+    "f1": 118,
+    "noise": 3000,
+    "duration": 1.7,
+    "count": 8
+  },
+  {
+    "id": "pro-flow-wrapper",
+    "label": "Flow wrapper sealing film around passing bars",
+    "category": "Mechanical",
+    "mode": "flowwrapper",
+    "f0": 98,
+    "f1": 92,
+    "noise": 2500,
+    "duration": 1.7,
+    "count": 6
+  },
+  {
+    "id": "pro-blister-machine",
+    "label": "Blister machine pressing foil over tablet pockets",
+    "category": "Mechanical",
+    "mode": "blistermachine",
+    "f0": 112,
+    "f1": 104,
+    "noise": 2700,
+    "duration": 1.6,
+    "count": 5
+  },
+  {
+    "id": "pro-thermoformer",
+    "label": "Thermoformer heating and moulding plastic sheet",
+    "category": "Mechanical",
+    "mode": "thermoformer",
+    "f0": 82,
+    "f1": 76,
+    "noise": 2100,
+    "duration": 1.9,
+    "count": 4
+  },
+  {
+    "id": "pro-checkweigher",
+    "label": "Checkweigher weighing packs on a fast belt",
+    "category": "Mechanical",
+    "mode": "checkweigher",
+    "f0": 124,
+    "f1": 118,
+    "noise": 2900,
+    "duration": 1.5,
+    "count": 6
+  },
+  {
+    "id": "pro-metal-detector",
+    "label": "Metal detector beeping over a passing pack",
+    "category": "Mechanical",
+    "mode": "metaldetector",
+    "f0": 880,
+    "f1": 840,
+    "noise": 3200,
+    "duration": 1.4,
+    "count": 4
+  },
+  {
+    "id": "pro-inkjet-coder",
+    "label": "Inkjet coder spraying dates onto passing packs",
+    "category": "Mechanical",
+    "mode": "inkjetcoder",
+    "f0": 132,
+    "f1": 126,
+    "noise": 3300,
+    "duration": 1.5,
+    "count": 7
+  },
+  {
+    "id": "pro-sorting-machine",
+    "label": "Sorting machine diverting parcels down chutes",
+    "category": "Mechanical",
+    "mode": "sortingmachine",
+    "f0": 90,
+    "f1": 84,
+    "noise": 2300,
+    "duration": 1.8,
+    "count": 6
+  },
+  {
+    "id": "pro-roller-conveyor",
+    "label": "Roller conveyor rumbling cases over steel rollers",
+    "category": "Mechanical",
+    "mode": "rollerconveyor",
+    "f0": 72,
+    "f1": 68,
+    "noise": 1900,
+    "duration": 1.9,
+    "count": 7
+  },
+  {
+    "id": "pro-tray-sealer",
+    "label": "Tray sealer pressing film over passing trays",
+    "category": "Mechanical",
+    "mode": "traysealer",
+    "f0": 96,
+    "f1": 90,
+    "noise": 2400,
+    "duration": 1.7,
+    "count": 5
+  },
+  {
+    "id": "pro-cup-sealer",
+    "label": "Cup sealer heat-sealing foil lids onto cups",
+    "category": "Mechanical",
+    "mode": "cupsealer",
+    "f0": 118,
+    "f1": 110,
+    "noise": 2800,
+    "duration": 1.5,
+    "count": 6
+  },
+  {
+    "id": "pro-lid-sealer",
+    "label": "Lid sealer clamping lids onto tubs",
+    "category": "Mechanical",
+    "mode": "lidsealer",
+    "f0": 104,
+    "f1": 98,
+    "noise": 2600,
+    "duration": 1.6,
+    "count": 5
+  },
+  {
+    "id": "pro-bundler",
+    "label": "Bundler strapping packs into tight bundles",
+    "category": "Mechanical",
+    "mode": "bundler",
+    "f0": 88,
+    "f1": 82,
+    "noise": 2200,
+    "duration": 1.8,
+    "count": 4
+  },
+  {
+    "id": "pro-sleeve-wrapper",
+    "label": "Sleeve wrapper sliding sleeves over bottles",
+    "category": "Mechanical",
+    "mode": "sleevewrapper",
+    "f0": 100,
+    "f1": 94,
+    "noise": 2500,
+    "duration": 1.7,
+    "count": 6
+  },
+  {
+    "id": "pro-pouch-filler",
+    "label": "Pouch filler dosing product into open pouches",
+    "category": "Mechanical",
+    "mode": "pouchfiller",
+    "f0": 92,
+    "f1": 86,
+    "noise": 2300,
+    "duration": 1.8,
+    "count": 5
+  },
+  {
+    "id": "pro-cartoner",
+    "label": "Cartoner folding flaps and tucking cartons shut",
+    "category": "Mechanical",
+    "mode": "cartoner",
+    "f0": 94,
+    "f1": 88,
+    "noise": 2350,
+    "duration": 1.8,
+    "count": 5
+  },
+  {
+    "id": "pro-rotary-filler",
+    "label": "Rotary filler turning bottles under filling heads",
+    "category": "Mechanical",
+    "mode": "rotaryfiller",
+    "f0": 86,
+    "f1": 80,
+    "noise": 2150,
+    "duration": 1.9,
+    "count": 6
+  },
+  {
+    "id": "pro-tablet-press",
+    "label": "Tablet press punching powder into tablets",
+    "category": "Mechanical",
+    "mode": "tabletpress",
+    "f0": 96,
+    "f1": 90,
+    "noise": 2400,
+    "duration": 1.8,
+    "count": 6
+  },
+  {
+    "id": "pro-capsule-filler",
+    "label": "Capsule filler dosing powder into capsule shells",
+    "category": "Mechanical",
+    "mode": "capsulefiller",
+    "f0": 90,
+    "f1": 84,
+    "noise": 2250,
+    "duration": 1.8,
+    "count": 5
+  },
+  {
+    "id": "pro-granulator",
+    "label": "Granulator chopping wet mass into granules",
+    "category": "Mechanical",
+    "mode": "granulator",
+    "f0": 84,
+    "f1": 78,
+    "noise": 2100,
+    "duration": 1.9,
+    "count": 6
+  },
+  {
+    "id": "pro-coating-pan",
+    "label": "Coating pan tumbling tablets under spray",
+    "category": "Mechanical",
+    "mode": "coatingpan",
+    "f0": 78,
+    "f1": 74,
+    "noise": 2000,
+    "duration": 2.0,
+    "count": 4
+  },
+  {
+    "id": "pro-sachet-machine",
+    "label": "Sachet machine sealing powder into sachets",
+    "category": "Mechanical",
+    "mode": "sachetmachine",
+    "f0": 94,
+    "f1": 88,
+    "noise": 2350,
+    "duration": 1.8,
+    "count": 5
+  },
+  {
+    "id": "pro-auger-filler",
+    "label": "Auger filler screwing powder into jars",
+    "category": "Mechanical",
+    "mode": "augerfiller",
+    "f0": 86,
+    "f1": 80,
+    "noise": 2150,
+    "duration": 1.9,
+    "count": 5
+  },
+  {
+    "id": "pro-piston-filler",
+    "label": "Piston filler pushing paste into tubs",
+    "category": "Mechanical",
+    "mode": "pistonfiller",
+    "f0": 88,
+    "f1": 82,
+    "noise": 2200,
+    "duration": 1.8,
+    "count": 4
+  },
+  {
+    "id": "pro-counting-machine",
+    "label": "Counting machine rattling tablets down its chute",
+    "category": "Mechanical",
+    "mode": "countingmachine",
+    "f0": 102,
+    "f1": 96,
+    "noise": 2600,
+    "duration": 1.7,
+    "count": 7
+  },
+  {
+    "id": "pro-stick-pack-machine",
+    "label": "Stick-pack machine sealing powder into stick packs",
+    "category": "Mechanical",
+    "mode": "stickpackmachine",
+    "f0": 92,
+    "f1": 86,
+    "noise": 2300,
+    "duration": 1.8,
+    "count": 6
+  },
+  {
+    "id": "pro-vacuum-filler",
+    "label": "Vacuum filler sucking paste into casings",
+    "category": "Mechanical",
+    "mode": "vacuumfiller",
+    "f0": 80,
+    "f1": 74,
+    "noise": 1900,
+    "duration": 1.9,
+    "count": 4
+  },
+  {
+    "id": "pro-bottle-capper",
+    "label": "Bottle capper twisting caps onto bottles",
+    "category": "Mechanical",
+    "mode": "bottlecapper",
+    "f0": 94,
+    "f1": 88,
+    "noise": 2400,
+    "duration": 1.8,
+    "count": 6
+  },
+  {
+    "id": "pro-rotary-capper",
+    "label": "Rotary capper turning bottles under cap heads",
+    "category": "Mechanical",
+    "mode": "rotarycapper",
+    "f0": 86,
+    "f1": 80,
+    "noise": 2150,
+    "duration": 1.9,
+    "count": 6
+  },
+  {
+    "id": "pro-wrap-labeller",
+    "label": "Wrap-around labeller rolling labels onto jars",
+    "category": "Mechanical",
+    "mode": "wraplabeller",
+    "f0": 88,
+    "f1": 82,
+    "noise": 2200,
+    "duration": 1.8,
+    "count": 5
+  },
+  {
+    "id": "pro-front-back-labeller",
+    "label": "Front-and-back labeller pressing labels both sides",
+    "category": "Mechanical",
+    "mode": "frontbacklabeller",
+    "f0": 90,
+    "f1": 84,
+    "noise": 2250,
+    "duration": 1.8,
+    "count": 5
+  },
+  {
+    "id": "pro-industrial-mixer",
+    "label": "Industrial mixer churning a steel vat",
+    "category": "Mechanical",
+    "mode": "industrialmixer",
+    "f0": 72,
+    "f1": 68,
+    "noise": 1750,
+    "duration": 2.0,
+    "count": 4
+  },
+  {
+    "id": "pro-industrial-blender",
+    "label": "Industrial blender roaring through a full tank",
+    "category": "Mechanical",
+    "mode": "industrialblender",
+    "f0": 76,
+    "f1": 70,
+    "noise": 1850,
+    "duration": 1.9,
+    "count": 5
+  },
+  {
+    "id": "pro-ribbon-mixer",
+    "label": "Ribbon mixer turning powder through a trough",
+    "category": "Mechanical",
+    "mode": "ribbonmixer",
+    "f0": 74,
+    "f1": 70,
+    "noise": 1700,
+    "duration": 2.0,
+    "count": 4
+  },
+  {
+    "id": "pro-paddle-mixer",
+    "label": "Paddle mixer folding a heavy batch",
+    "category": "Mechanical",
+    "mode": "paddlemixer",
+    "f0": 70,
+    "f1": 66,
+    "noise": 1650,
+    "duration": 2.0,
+    "count": 4
+  },
+  {
+    "id": "pro-homogenizer",
+    "label": "Homogenizer forcing milk through its valve",
+    "category": "Mechanical",
+    "mode": "homogenizer",
+    "f0": 96,
+    "f1": 90,
+    "noise": 2400,
+    "duration": 1.9,
+    "count": 5
+  },
+  {
+    "id": "pro-emulsifier",
+    "label": "Emulsifier shearing oil into cream",
+    "category": "Mechanical",
+    "mode": "emulsifier",
+    "f0": 92,
+    "f1": 86,
+    "noise": 2300,
+    "duration": 1.9,
+    "count": 5
+  },
+  {
+    "id": "pro-colloid-mill",
+    "label": "Colloid mill grinding paste between rotor and stator",
+    "category": "Mechanical",
+    "mode": "colloidmill",
+    "f0": 88,
+    "f1": 82,
+    "noise": 2150,
+    "duration": 1.9,
+    "count": 5
+  },
+  {
+    "id": "pro-bead-mill",
+    "label": "Bead mill rattling beads through pigment",
+    "category": "Mechanical",
+    "mode": "beadmill",
+    "f0": 84,
+    "f1": 78,
+    "noise": 2100,
+    "duration": 1.9,
+    "count": 6
+  },
+  {
+    "id": "pro-hammer-mill",
+    "label": "Hammer mill pounding grain through its screen",
+    "category": "Mechanical",
+    "mode": "hammermill",
+    "f0": 78,
+    "f1": 72,
+    "noise": 1950,
+    "duration": 1.9,
+    "count": 6
+  },
+  {
+    "id": "pro-centrifuge",
+    "label": "Centrifuge spinning up to full speed",
+    "category": "Mechanical",
+    "mode": "centrifuge",
+    "f0": 98,
+    "f1": 92,
+    "noise": 2000,
+    "duration": 2.0,
+    "count": 4
+  },
+  {
+    "id": "pro-vacuum-tumbler",
+    "label": "Vacuum tumbler rolling meat under suction",
+    "category": "Mechanical",
+    "mode": "vacuumtumbler",
+    "f0": 68,
+    "f1": 64,
+    "noise": 1600,
+    "duration": 2.0,
+    "count": 4
+  },
+  {
+    "id": "pro-meat-grinder",
+    "label": "Meat grinder forcing meat through its plate",
+    "category": "Mechanical",
+    "mode": "meatgrinder",
+    "f0": 82,
+    "f1": 76,
+    "noise": 2050,
+    "duration": 1.9,
+    "count": 6
+  },
+  {
+    "id": "pro-planetary-mixer",
+    "label": "Planetary mixer orbiting its beater round the bowl",
+    "category": "Mechanical",
+    "mode": "planetarymixer",
+    "f0": 76,
+    "f1": 72,
+    "noise": 1800,
+    "duration": 2.0,
+    "count": 5
+  },
+  {
+    "id": "pro-retort",
+    "label": "Retort hissing steam over sealed cans",
+    "category": "Mechanical",
+    "mode": "retort",
+    "f0": 90,
+    "f1": 84,
+    "noise": 2250,
+    "duration": 2.0,
+    "count": 4
+  },
+  {
+    "id": "pro-autoclave",
+    "label": "Autoclave venting steam under pressure",
+    "category": "Mechanical",
+    "mode": "autoclave",
+    "f0": 94,
+    "f1": 88,
+    "noise": 2350,
+    "duration": 1.9,
+    "count": 4
+  },
+  {
+    "id": "pro-freeze-dryer",
+    "label": "Freeze dryer humming over frozen trays",
+    "category": "Mechanical",
+    "mode": "freezedryer",
+    "f0": 98,
+    "f1": 92,
+    "noise": 1900,
+    "duration": 2.0,
+    "count": 4
+  },
+  {
+    "id": "pro-spray-dryer",
+    "label": "Spray dryer atomising milk into powder",
+    "category": "Mechanical",
+    "mode": "spraydryer",
+    "f0": 86,
+    "f1": 80,
+    "noise": 2400,
+    "duration": 1.9,
+    "count": 5
+  },
+  {
+    "id": "pro-fluid-bed-dryer",
+    "label": "Fluid-bed dryer bubbling granules on hot air",
+    "category": "Mechanical",
+    "mode": "fluidbeddryer",
+    "f0": 84,
+    "f1": 78,
+    "noise": 2150,
+    "duration": 1.9,
+    "count": 6
+  },
+  {
+    "id": "pro-drum-dryer",
+    "label": "Drum dryer scraping a film off its hot drum",
+    "category": "Mechanical",
+    "mode": "drumdryer",
+    "f0": 72,
+    "f1": 68,
+    "noise": 1750,
+    "duration": 2.0,
+    "count": 4
+  },
+  {
+    "id": "pro-rotary-dryer",
+    "label": "Rotary dryer tumbling grain through hot air",
+    "category": "Mechanical",
+    "mode": "rotarydryer",
+    "f0": 78,
+    "f1": 72,
+    "noise": 1900,
+    "duration": 1.9,
+    "count": 5
+  },
+  {
+    "id": "pro-tunnel-oven",
+    "label": "Tunnel oven carrying trays through its heat",
+    "category": "Mechanical",
+    "mode": "tunneloven",
+    "f0": 84,
+    "f1": 78,
+    "noise": 2000,
+    "duration": 2.0,
+    "count": 4
+  },
+  {
+    "id": "pro-dough-divider",
+    "label": "Dough divider thumping out equal pieces",
+    "category": "Mechanical",
+    "mode": "doughdivider",
+    "f0": 80,
+    "f1": 74,
+    "noise": 1850,
+    "duration": 1.9,
+    "count": 6
+  },
+  {
+    "id": "pro-dough-sheeter",
+    "label": "Dough sheeter rolling a sheet through its rollers",
+    "category": "Mechanical",
+    "mode": "doughsheeter",
+    "f0": 76,
+    "f1": 72,
+    "noise": 1800,
+    "duration": 1.9,
+    "count": 5
+  },
+  {
+    "id": "pro-bowl-cutter",
+    "label": "Bowl cutter chopping meat under its lid",
+    "category": "Mechanical",
+    "mode": "bowlcutter",
+    "f0": 88,
+    "f1": 80,
+    "noise": 2250,
+    "duration": 1.9,
+    "count": 6
+  },
+  {
+    "id": "pro-sausage-stuffer",
+    "label": "Sausage stuffer pushing meat into its casing",
+    "category": "Mechanical",
+    "mode": "sausagestuffer",
+    "f0": 74,
+    "f1": 68,
+    "noise": 1700,
+    "duration": 2.0,
+    "count": 4
+  },
+  {
+    "id": "pro-blast-chiller",
+    "label": "Blast chiller roaring cold air over hot trays",
+    "category": "Mechanical",
+    "mode": "blastchiller",
+    "f0": 96,
+    "f1": 90,
+    "noise": 2050,
+    "duration": 2.0,
+    "count": 4
   }
 ] as const;
 export type ProFoleyId = typeof PRO_FOLEY[number]['id'];
@@ -4749,6 +5805,230 @@ export function renderProFoley(r:ProFoleyRecipe, sampleRate:number, duration:num
  // Banding machine: five band feeds tightening into a
  // seal snap — banding a stack, not a rubber band.
  case 'bandingmachine':{const feed=(Math.sin(Math.PI*Math.min(1,q*1.4))**1.3)*(.16*Math.sin(phase)+.32*noise)*(.8+.2*Math.abs(Math.sin(tau*15*t)));const snap=Math.min(1,Math.max(0,q-.55)*68)*Math.exp(-Math.max(0,q-.55)*9.0)*(.30*Math.sin(phase)+.15*Math.sin(phase*3.1)+.42*noise);v=feed+snap;break;}
+ // Corner rounder: six die punches snipping card corners,
+ // sharp snip into a stack thud — rounding corners by
+ // machine, not trimming them with scissors.
+ case 'cornerrounder':{const snip=Math.min(1,q*80)*Math.exp(-q*10)*(.26*Math.sin(phase)+.20*Math.sin(phase*3.4)+.46*noise);const thud=Math.min(1,Math.max(0,q-.35)*56)*Math.exp(-Math.max(0,q-.35)*7.4)*(.34*Math.sin(phase)+.24*noise);v=snip+thud;break;}
+ // Paper drill: five hollow-bit passes, bit whirr dropping
+ // as it bites the stack with a paper chuff — drilling
+ // paper, not drilling a wall.
+ case 'paperdrill':{const bite=(Math.sin(Math.PI*q)**1.2)*(.20*Math.sin(phase)+.10*Math.sin(phase*2.7)+.40*noise)*(.7+.3*Math.abs(Math.sin(tau*19*t)));const chuff=Math.min(1,Math.max(0,q-.6)*44)*Math.exp(-Math.max(0,q-.6)*5.2)*.30*noise;v=bite+chuff;break;}
+ // Envelope sealer: six flap feeds, moist-roller hiss into
+ // a press clack — sealing envelopes by machine, not
+ // licking one shut by hand.
+ case 'envelopesealer':{const feed=(Math.sin(Math.PI*Math.min(1,q*1.5))**1.4)*.32*noise*(.78+.22*Math.abs(Math.sin(tau*14*t)));const press=Math.min(1,Math.max(0,q-.52)*60)*Math.exp(-Math.max(0,q-.52)*7.0)*(.30*Math.sin(phase)+.34*noise);v=feed+press;break;}
+ // Label applicator: six label peels tamped onto cartons,
+ // backing flutter into a flat tamp thump — applying
+ // labels by machine, not sticking one on by hand.
+ case 'labelapplicator':{const peel=(Math.sin(Math.PI*Math.min(1,q*1.6))**1.5)*.30*noise*(.72+.28*Math.abs(Math.sin(tau*16*t)));const tamp=Math.min(1,Math.max(0,q-.48)*58)*Math.exp(-Math.max(0,q-.48)*6.2)*(.38*Math.sin(phase)+.26*noise);v=peel+tamp;break;}
+ // Carton sealer: four flap folds thumping shut under a
+ // tape tear hiss — sealing cartons, not taping by hand.
+ case 'cartonsealer':{const fold=Math.min(1,q*46)*Math.exp(-q*5.4)*(.42*Math.sin(phase)+.14*Math.sin(phase*2.0)+.30*noise);const tape=(Math.sin(Math.PI*Math.min(1,Math.max(0,q-.3)*1.6))**1.3)*.34*noise*(.8+.2*Math.abs(Math.sin(tau*25*t)));v=fold+tape;break;}
+ // Stretch wrapper: five turntable turns, film creak and
+ // stretch squeak over a low drive — winding a pallet,
+ // not shrink film in a heat tunnel.
+ case 'stretchwrapper':v=swell*(.24*Math.sin(phase)+.10*Math.sin(phase*2.0)+.38*noise)*(.74+.26*Math.sin(tau*6*t))+(Math.sin(Math.PI*q)**2)*.16*noise*Math.abs(Math.sin(tau*31*t));break;
+ // Vacuum sealer: three pump cycles, air suck rising into
+ // a seal click as the bar closes — sealing a bag under
+ // vacuum, not vacuuming a floor.
+ case 'vacuumsealer':{const suck=(Math.sin(Math.PI*Math.min(1,q*1.25))**1.2)*(.22*Math.sin(phase)+.40*noise)*(.6+.4*q);const seal=Math.min(1,Math.max(0,q-.68)*66)*Math.exp(-Math.max(0,q-.68)*8.4)*(.30*Math.sin(phase)+.36*noise);v=suck+seal;break;}
+ // Heat sealer: four jaw clamps, heat hiss held under the
+ // clamp then a release click — welding a seam, not
+ // sealing with tape or glue.
+ case 'heatsealer':{const clamp=Math.min(1,q*62)*Math.exp(-q*7.6)*(.32*Math.sin(phase)+.16*Math.sin(phase*3.0)+.38*noise);const hiss=(Math.sin(Math.PI*q)**1.6)*.24*noise;const release=Math.min(1,Math.max(0,q-.72)*70)*Math.exp(-Math.max(0,q-.72)*9.2)*(.24*Math.sin(phase)+.34*noise);v=clamp+hiss+release;break;}
+ // Tape machine: five tape pulls, adhesive hiss stretching
+ // into a cutter snap — taping by machine, not tearing a
+ // strip off a hand dispenser.
+ case 'tapemachine':{const pull=(Math.sin(Math.PI*Math.min(1,q*1.35))**1.3)*.36*noise*(.76+.24*Math.abs(Math.sin(tau*21*t)));const cut=Math.min(1,Math.max(0,q-.62)*72)*Math.exp(-Math.max(0,q-.62)*9.4)*(.26*Math.sin(phase)+.44*noise);v=pull+cut;break;}
+ // Pallet wrapper: five carriage circuits, film creak over
+ // a slow turntable drive — wrapping a pallet, not parcel
+ // paper by hand.
+ case 'palletwrapper':v=swell*(.26*Math.sin(phase)+.10*Math.sin(phase*1.8)+.34*noise)*(.72+.28*Math.sin(tau*5*t))+(Math.sin(Math.PI*q)**2)*.14*noise*Math.abs(Math.sin(tau*27*t));break;
+ // Case sealer: four flap folds thumping under a long tape
+ // run — sealing cases, not the carton sealer's lighter box.
+ case 'casesealer':{const fold=Math.min(1,q*42)*Math.exp(-q*5.0)*(.46*Math.sin(phase)+.12*Math.sin(phase*1.9)+.28*noise);const tape=(Math.sin(Math.PI*Math.min(1,Math.max(0,q-.28)*1.5))**1.3)*.30*noise*(.8+.2*Math.abs(Math.sin(tau*23*t)));v=fold+tape;break;}
+ // Bag sealer: five jaw clamps over a filled bag, clamp
+ // click into a short air sigh — sealing bags, not welding
+ // a bare plastic seam.
+ case 'bagsealer':{const clamp=Math.min(1,q*64)*Math.exp(-q*8.0)*(.30*Math.sin(phase)+.14*Math.sin(phase*3.1)+.36*noise);const sigh=(Math.sin(Math.PI*Math.min(1,Math.max(0,q-.3)*1.6))**1.4)*.22*noise;v=clamp+sigh;break;}
+ // Palletizer: three layer lifts, servo rise straining into
+ // a pallet thud as the layer lands — stacking cases by
+ // machine, not lifting one box by hand.
+ case 'palletizer':{const lift=(Math.sin(Math.PI*Math.min(1,q*1.2))**1.2)*(.30*Math.sin(phase)+.12*Math.sin(phase*2.2)+.20*noise)*(.65+.35*q);const land=Math.min(1,Math.max(0,q-.66)*50)*Math.exp(-Math.max(0,q-.66)*6.6)*(.44*Math.sin(phase)+.26*noise);v=lift+land;break;}
+ // Case packer: five product drops rattling into a case,
+ // drop clatter into a flap fold — packing cases, not
+ // packing a suitcase by hand.
+ case 'casepacker':{const drop=Math.min(1,q*58)*Math.exp(-q*6.8)*(.30*Math.sin(phase)+.18*Math.sin(phase*2.6)+.40*noise);const fold=Math.min(1,Math.max(0,q-.55)*48)*Math.exp(-Math.max(0,q-.55)*5.8)*(.36*Math.sin(phase)+.28*noise);v=drop+fold;break;}
+ // Carton erector: six blank unfolds, vacuum-cup pop into
+ // a cardboard slap as the carton squares — erecting
+ // cartons, not folding one by hand.
+ case 'cartonerector':{const pop=Math.min(1,q*76)*Math.exp(-q*9.6)*(.24*Math.sin(phase)+.42*noise);const slap=Math.min(1,Math.max(0,q-.38)*54)*Math.exp(-Math.max(0,q-.38)*7.0)*(.34*Math.sin(phase)+.32*noise);v=pop+slap;break;}
+ // Filling machine: six nozzle fills, liquid hiss and glug
+ // into a valve click — filling bottles, not pouring one
+ // by hand, and no longer borrowing the conveyor.
+ case 'fillingmachine':{const fill=(Math.sin(Math.PI*Math.min(1,q*1.3))**1.3)*(.18*Math.sin(phase)+.38*noise)*(.7+.3*Math.abs(Math.sin(tau*11*t)));const valve=Math.min(1,Math.max(0,q-.68)*68)*Math.exp(-Math.max(0,q-.68)*8.8)*(.28*Math.sin(phase)+.36*noise);v=fill+valve;break;}
+ // Box sealer: flap thump into tape run across the box.
+ case 'boxsealer':{const flap=Math.min(1,q*50)*Math.exp(-q*6.2)*(.40*Math.sin(phase)+.28*noise);const tape=(Math.sin(Math.PI*Math.min(1,Math.max(0,q-.34)*1.7))**1.4)*(.16*Math.sin(phase)+.40*noise);v=flap+tape;break;}
+ // Impulse sealer: jaw clamp, heat pulse hiss, release click.
+ case 'impulsesealer':{const clamp=Math.min(1,q*66)*Math.exp(-q*8.4)*(.28*Math.sin(phase)+.38*noise);const pulse=(Math.sin(Math.PI*Math.min(1,Math.max(0,q-.26)*1.8))**1.5)*.30*noise*(.7+.3*Math.abs(Math.sin(tau*13*t)));v=clamp+pulse;break;}
+ // Band sealer: belt carry hum under seam hiss.
+ case 'bandsealer':v=swell*(.34*Math.sin(phase)+.14*Math.sin(phase*2.3)+.34*noise)*(.76+.24*Math.sin(tau*9*t));break;
+ // Depalletizer: sweep arm strain into layer slide thud.
+ case 'depalletizer':{const sweep=(Math.sin(Math.PI*Math.min(1,q*1.15))**1.2)*(.34*Math.sin(phase)+.22*noise)*(.6+.4*q);const land=Math.min(1,Math.max(0,q-.7)*46)*Math.exp(-Math.max(0,q-.7)*6.2)*(.46*Math.sin(phase)+.24*noise);v=sweep+land;break;}
+ // Capping machine: cap chute rattle into spin-down click.
+ case 'cappingmachine':{const chute=Math.min(1,q*62)*Math.exp(-q*7.4)*(.24*Math.sin(phase)+.44*noise);const spin=(Math.sin(Math.PI*Math.min(1,Math.max(0,q-.3)*1.6))**1.3)*(.30*Math.sin(phase)+.26*noise)*(.8+.2*Math.abs(Math.sin(tau*19*t)));v=chute+spin;break;}
+ // Bottle filler: nozzle hiss and glug into valve click.
+ case 'bottlefiller':{const fill=(Math.sin(Math.PI*Math.min(1,q*1.25))**1.3)*(.16*Math.sin(phase)+.40*noise)*(.7+.3*Math.abs(Math.sin(tau*12*t)));const valve=Math.min(1,Math.max(0,q-.7)*66)*Math.exp(-Math.max(0,q-.7)*8.6)*(.26*Math.sin(phase)+.38*noise);v=fill+valve;break;}
+ // Can seamer: chuck clack into lid-roll whir.
+ case 'canseamer':{const chuck=Math.min(1,q*58)*Math.exp(-q*7.0)*(.32*Math.sin(phase)+.36*noise);const roll=(Math.sin(Math.PI*Math.min(1,Math.max(0,q-.32)*1.6))**1.3)*(.28*Math.sin(phase)+.30*noise)*(.78+.22*Math.abs(Math.sin(tau*21*t)));v=chuck+roll;break;}
+ // Shrink tunnel: hot-air fan swell as film tightens.
+ case 'shrinktunnel':v=swell*(.38*Math.sin(phase)+.16*Math.sin(phase*1.9)+.36*noise)*(.72+.28*Math.sin(tau*6*t));break;
+ // Screen printer: squeegee pull squeak into frame clack.
+ case 'screenprinter':{const pull=(Math.sin(Math.PI*Math.min(1,q*1.3))**1.3)*(.20*Math.sin(phase)+.36*noise)*(.76+.24*Math.abs(Math.sin(tau*17*t)));const lift=Math.min(1,Math.max(0,q-.6)*58)*Math.exp(-Math.max(0,q-.6)*7.2)*(.30*Math.sin(phase)+.34*noise);v=pull+lift;break;}
+ // Pad printer: silicone stamp thump into carriage click.
+ case 'padprinter':{const stamp=Math.min(1,q*52)*Math.exp(-q*6.4)*(.40*Math.sin(phase)+.16*Math.sin(phase*2.1)+.26*noise);const click=Math.min(1,Math.max(0,q-.5)*66)*Math.exp(-Math.max(0,q-.5)*8.6)*(.24*Math.sin(phase)+.38*noise);v=stamp+click;break;}
+ // Offset press: cylinder rumble under sheet flutter.
+ case 'offsetpress':v=swell*(.44*Math.sin(phase)+.16*Math.sin(phase*2.0)+.30*noise)*(.74+.26*Math.sin(tau*7*t))+(Math.sin(Math.PI*q)**2)*.18*noise*Math.abs(Math.sin(tau*23*t));break;
+ // Photocopier: light-bar sweep into paper-exit clack.
+ case 'photocopier':{const sweep=(Math.sin(Math.PI*Math.min(1,q*1.2))**1.2)*(.22*Math.sin(phase)+.34*noise)*(.62+.38*q);const exit=Math.min(1,Math.max(0,q-.66)*60)*Math.exp(-Math.max(0,q-.66)*7.8)*(.28*Math.sin(phase)+.36*noise);v=sweep+exit;break;}
+ // Fax machine: page feed chatter under scan-head hiss.
+ case 'faxmachine':{const feed=(Math.sin(Math.PI*Math.min(1,q*1.35))**1.3)*(.18*Math.sin(phase)+.38*noise)*(.7+.3*Math.abs(Math.sin(tau*29*t)));const head=Math.min(1,Math.max(0,q-.58)*64)*Math.exp(-Math.max(0,q-.58)*8.2)*(.22*Math.sin(phase)+.40*noise);v=feed+head;break;}
+ // Plotter: pen steps skating into pen-lift click.
+ case 'plotter':{const step=Math.min(1,q*72)*Math.exp(-q*8.8)*(.22*Math.sin(phase)+.18*Math.sin(phase*3.2)+.42*noise);const lift=Math.min(1,Math.max(0,q-.7)*70)*Math.exp(-Math.max(0,q-.7)*9.0)*(.20*Math.sin(phase)+.36*noise);v=step+lift;break;}
+ // 3D printer: stepper whine as filament lays down.
+ case 'printer3d':v=swell*(.26*Math.sin(phase)+.14*Math.sin(phase*2.6)+.30*noise)*(.68+.32*Math.abs(Math.sin(tau*13*t)))+(Math.sin(Math.PI*q)**2)*.12*noise*Math.abs(Math.sin(tau*37*t));break;
+ // Shredder: blade-bite tear crunch into strip flutter.
+ case 'shredder':{const bite=(Math.sin(Math.PI*Math.min(1,q*1.25))**1.2)*(.28*Math.sin(phase)+.14*Math.sin(phase*2.4)+.44*noise)*(.72+.28*Math.abs(Math.sin(tau*21*t)));const flutter=Math.min(1,Math.max(0,q-.62)*46)*Math.exp(-Math.max(0,q-.62)*5.6)*.30*noise;v=bite+flutter;break;}
+ // Letterpress: platen thump into paper peel.
+ case 'letterpress':{const thump=Math.min(1,q*44)*Math.exp(-q*5.4)*(.50*Math.sin(phase)+.14*Math.sin(phase*1.8)+.26*noise);const peel=(Math.sin(Math.PI*Math.min(1,Math.max(0,q-.52)*1.8))**1.3)*.28*noise;v=thump+peel;break;}
+ // Risograph: drum roll under sheet flutter.
+ case 'risograph':v=swell*(.38*Math.sin(phase)+.15*Math.sin(phase*2.1)+.32*noise)*(.74+.26*Math.sin(tau*8*t))+(Math.sin(Math.PI*q)**2)*.16*noise*Math.abs(Math.sin(tau*19*t));break;
+ // Flexo press: plate cylinder roll over film hiss.
+ case 'flexopress':v=swell*(.40*Math.sin(phase)+.15*Math.sin(phase*2.0)+.34*noise)*(.76+.24*Math.sin(tau*9*t));break;
+ // Gravure press: deep cylinder rumble, ink-bath slosh.
+ case 'gravurepress':v=swell*(.48*Math.sin(phase)+.16*Math.sin(phase*1.7)+.26*noise)*(.72+.28*Math.sin(tau*6*t))+(Math.sin(Math.PI*q)**2)*.12*noise*Math.abs(Math.sin(tau*11*t));break;
+ // Document scanner: light sweep into lid-return click.
+ case 'documentscanner':{const sweep=(Math.sin(Math.PI*Math.min(1,q*1.18))**1.2)*(.20*Math.sin(phase)+.36*noise)*(.6+.4*q);const back=Math.min(1,Math.max(0,q-.68)*62)*Math.exp(-Math.max(0,q-.68)*8.0)*(.26*Math.sin(phase)+.38*noise);v=sweep+back;break;}
+ // Embroidery machine: rapid needle strikes, hoop shift.
+ case 'embroiderymachine':{const needle=Math.min(1,q*78)*Math.exp(-q*9.2)*(.24*Math.sin(phase)+.16*Math.sin(phase*3.0)+.44*noise);const hoop=Math.min(1,Math.max(0,q-.72)*56)*Math.exp(-Math.max(0,q-.72)*7.4)*(.30*Math.sin(phase)+.30*noise);v=needle+hoop;break;}
+ // Knitting machine: carriage clicks across needle bed.
+ case 'knittingmachine':{const carriage=(Math.sin(Math.PI*Math.min(1,q*1.25))**1.25)*(.26*Math.sin(phase)+.40*noise)*(.7+.3*Math.abs(Math.sin(tau*31*t)));const turn=Math.min(1,Math.max(0,q-.7)*60)*Math.exp(-Math.max(0,q-.7)*8.0)*(.28*Math.sin(phase)+.36*noise);v=carriage+turn;break;}
+ // Overlock machine: blade snip under looper whir.
+ case 'overlockmachine':{const snip=Math.min(1,q*70)*Math.exp(-q*8.6)*(.26*Math.sin(phase)+.42*noise);const loop=(Math.sin(Math.PI*Math.min(1,Math.max(0,q-.3)*1.6))**1.3)*(.30*Math.sin(phase)+.28*noise)*(.78+.22*Math.abs(Math.sin(tau*23*t)));v=snip+loop;break;}
+ // Flow wrapper: film feed whir into end-seal jaw clack.
+ case 'flowwrapper':{const feed=(Math.sin(Math.PI*Math.min(1,q*1.3))**1.3)*(.24*Math.sin(phase)+.36*noise)*(.74+.26*Math.abs(Math.sin(tau*15*t)));const jaw=Math.min(1,Math.max(0,q-.62)*60)*Math.exp(-Math.max(0,q-.62)*7.6)*(.32*Math.sin(phase)+.34*noise);v=feed+jaw;break;}
+ // Blister machine: forming press thump into foil tear.
+ case 'blistermachine':{const press=Math.min(1,q*52)*Math.exp(-q*6.4)*(.40*Math.sin(phase)+.28*noise);const foil=(Math.sin(Math.PI*Math.min(1,Math.max(0,q-.4)*1.7))**1.4)*.34*noise*(.72+.28*Math.abs(Math.sin(tau*27*t)));v=press+foil;break;}
+ // Thermoformer: heater fan swell into mould vacuum hiss.
+ case 'thermoformer':v=swell*(.36*Math.sin(phase)+.14*Math.sin(phase*1.8)+.38*noise)*(.7+.3*Math.sin(tau*5*t))+(Math.sin(Math.PI*q)**2)*.16*noise*Math.abs(Math.sin(tau*9*t));break;
+ // Checkweigher: belt whir under weigh-cell beep clicks.
+ case 'checkweigher':{const belt=(Math.sin(Math.PI*Math.min(1,q*1.25))**1.25)*(.22*Math.sin(phase)+.34*noise)*(.74+.26*Math.abs(Math.sin(tau*17*t)));const beep=Math.min(1,Math.max(0,q-.58)*72)*Math.exp(-Math.max(0,q-.58)*9.4)*(.30*Math.sin(phase*7.1)+.18*noise);v=belt+beep;break;}
+ // Metal detector: search-coil hum into alarm beeps.
+ case 'metaldetector':{const hum=swell*(.18*Math.sin(phase*.14)+.16*noise);const beep=(Math.sin(Math.PI*q)**1.6)*(.34*Math.sin(phase)+.12*Math.sin(phase*2.0)+.04*noise);v=hum+beep;break;}
+ // Inkjet coder: nozzle spray ticks over pack pass.
+ case 'inkjetcoder':{const spray=Math.min(1,q*76)*Math.exp(-q*9.0)*(.20*Math.sin(phase)+.46*noise);const pass=(Math.sin(Math.PI*Math.min(1,Math.max(0,q-.3)*1.6))**1.3)*(.24*Math.sin(phase)+.30*noise)*(.78+.22*Math.abs(Math.sin(tau*21*t)));v=spray+pass;break;}
+ // Sorting machine: diverter arm clack into chute slide.
+ case 'sortingmachine':{const arm=Math.min(1,q*58)*Math.exp(-q*7.0)*(.34*Math.sin(phase)+.36*noise);const slide=(Math.sin(Math.PI*Math.min(1,Math.max(0,q-.36)*1.6))**1.3)*(.26*Math.sin(phase)+.38*noise)*(.7+.3*q);v=arm+slide;break;}
+ // Roller conveyor: cases rumbling over steel rollers.
+ case 'rollerconveyor':v=swell*(.40*Math.sin(phase)+.15*Math.sin(phase*2.2)+.34*noise)*(.72+.28*Math.abs(Math.sin(tau*13*t)))+(Math.sin(Math.PI*q)**2)*.14*noise*Math.abs(Math.sin(tau*29*t));break;
+ // Tray sealer: film pull into heated platen press.
+ case 'traysealer':{const film=(Math.sin(Math.PI*Math.min(1,q*1.3))**1.3)*(.20*Math.sin(phase)+.36*noise)*(.76+.24*Math.abs(Math.sin(tau*16*t)));const press=Math.min(1,Math.max(0,q-.55)*56)*Math.exp(-Math.max(0,q-.55)*6.8)*(.38*Math.sin(phase)+.28*noise);v=film+press;break;}
+ // Cup sealer: foil advance tick into heat-jaw clamp.
+ case 'cupsealer':{const foil=Math.min(1,q*72)*Math.exp(-q*9.0)*(.22*Math.sin(phase)+.42*noise);const jaw=Math.min(1,Math.max(0,q-.5)*62)*Math.exp(-Math.max(0,q-.5)*7.6)*(.32*Math.sin(phase)+.34*noise);v=foil+jaw;break;}
+ // Lid sealer: lid drop clatter into clamp thump.
+ case 'lidsealer':{const drop=Math.min(1,q*60)*Math.exp(-q*7.4)*(.26*Math.sin(phase)+.42*noise);const clamp=Math.min(1,Math.max(0,q-.58)*54)*Math.exp(-Math.max(0,q-.58)*6.6)*(.40*Math.sin(phase)+.26*noise);v=drop+clamp;break;}
+ // Bundler: strap feed whir into tension snap.
+ case 'bundler':{const feed=(Math.sin(Math.PI*Math.min(1,q*1.25))**1.25)*(.26*Math.sin(phase)+.36*noise)*(.72+.28*Math.abs(Math.sin(tau*19*t)));const snap=Math.min(1,Math.max(0,q-.66)*68)*Math.exp(-Math.max(0,q-.66)*8.6)*(.28*Math.sin(phase)+.42*noise);v=feed+snap;break;}
+ // Sleeve wrapper: sleeve slide hiss into shrink puff.
+ case 'sleevewrapper':{const slide=(Math.sin(Math.PI*Math.min(1,q*1.3))**1.3)*(.18*Math.sin(phase)+.40*noise)*(.74+.26*Math.abs(Math.sin(tau*17*t)));const puff=(Math.sin(Math.PI*Math.min(1,Math.max(0,q-.45)*1.7))**1.4)*.30*noise;v=slide+puff;break;}
+ // Pouch filler: dose drop rattle into jaw seal click.
+ case 'pouchfiller':{const dose=Math.min(1,q*56)*Math.exp(-q*6.6)*(.28*Math.sin(phase)+.44*noise);const seal=Math.min(1,Math.max(0,q-.6)*64)*Math.exp(-Math.max(0,q-.6)*8.2)*(.28*Math.sin(phase)+.38*noise);v=dose+seal;break;}
+ // Cartoner: flap fold slap into tuck click.
+ case 'cartoner':{const fold=Math.min(1,q*50)*Math.exp(-q*6.0)*(.38*Math.sin(phase)+.30*noise);const tuck=Math.min(1,Math.max(0,q-.52)*62)*Math.exp(-Math.max(0,q-.52)*7.8)*(.26*Math.sin(phase)+.40*noise);v=fold+tuck;break;}
+ // Rotary filler: carousel turn hum under nozzle hiss.
+ case 'rotaryfiller':v=swell*(.34*Math.sin(phase)+.13*Math.sin(phase*2.1)+.34*noise)*(.74+.26*Math.abs(Math.sin(tau*11*t)))+(Math.sin(Math.PI*q)**2)*.14*noise*Math.abs(Math.sin(tau*25*t));break;
+ // Tablet press: turret turn into punch thump.
+ case 'tabletpress':{const turret=(Math.sin(Math.PI*Math.min(1,q*1.2))**1.2)*(.30*Math.sin(phase)+.32*noise)*(.72+.28*Math.abs(Math.sin(tau*15*t)));const punch=Math.min(1,Math.max(0,q-.62)*66)*Math.exp(-Math.max(0,q-.62)*8.0)*(.44*Math.sin(phase)+.26*noise);v=turret+punch;break;}
+ // Capsule filler: shell rattle into dosing click.
+ case 'capsulefiller':{const shells=Math.min(1,q*58)*Math.exp(-q*6.2)*(.22*Math.sin(phase)+.46*noise);const dose=Math.min(1,Math.max(0,q-.58)*64)*Math.exp(-Math.max(0,q-.58)*8.4)*(.30*Math.sin(phase)+.36*noise);v=shells+dose;break;}
+ // Granulator: chopper buzz over wet-mass thud.
+ case 'granulator':v=swell*(.36*Math.sin(phase)+.14*Math.sin(phase*2.3)+.38*noise)*(.70+.30*Math.abs(Math.sin(tau*23*t)))+(Math.sin(Math.PI*q)**2)*.16*noise*Math.abs(Math.sin(tau*7*t));break;
+ // Coating pan: slow tumble rumble under spray hiss.
+ case 'coatingpan':v=swell*(.42*Math.sin(phase)+.18*Math.sin(phase*1.6)+.26*noise)*(.76+.24*Math.sin(tau*3*t))+(Math.sin(Math.PI*q)**2)*.20*noise;break;
+ // Sachet machine: film pull into seal-jaw snap.
+ case 'sachetmachine':{const pull=(Math.sin(Math.PI*Math.min(1,q*1.3))**1.3)*(.20*Math.sin(phase)+.40*noise)*(.74+.26*Math.abs(Math.sin(tau*17*t)));const snap=Math.min(1,Math.max(0,q-.64)*68)*Math.exp(-Math.max(0,q-.64)*8.6)*(.28*Math.sin(phase)+.40*noise);v=pull+snap;break;}
+ // Auger filler: screw whir into powder drop.
+ case 'augerfiller':{const screw=(Math.sin(Math.PI*Math.min(1,q*1.25))**1.25)*(.28*Math.sin(phase)+.34*noise)*(.72+.28*Math.abs(Math.sin(tau*19*t)));const drop=Math.min(1,Math.max(0,q-.6)*60)*Math.exp(-Math.max(0,q-.6)*7.6)*(.26*Math.sin(phase)+.38*noise);v=screw+drop;break;}
+ // Piston filler: piston push hiss into nozzle cutoff click.
+ case 'pistonfiller':{const push=(Math.sin(Math.PI*Math.min(1,q*1.35))**1.35)*(.24*Math.sin(phase)+.42*noise);const cut=Math.min(1,Math.max(0,q-.68)*70)*Math.exp(-Math.max(0,q-.68)*9.0)*(.30*Math.sin(phase)+.34*noise);v=push+cut;break;}
+ // Counting machine: tablets rattling down the chute.
+ case 'countingmachine':v=Math.min(1,q*64)*Math.exp(-q*5.4)*(.20*Math.sin(phase)+.50*noise)*(.68+.32*Math.abs(Math.sin(tau*29*t)));break;
+
+ // Stick-pack machine: film pull into cross-seal snap.
+ case 'stickpackmachine':{const pull=(Math.sin(Math.PI*Math.min(1,q*1.3))**1.3)*(.20*Math.sin(phase)+.40*noise)*(.74+.26*Math.abs(Math.sin(tau*19*t)));const snap=Math.min(1,Math.max(0,q-.62)*68)*Math.exp(-Math.max(0,q-.62)*8.4)*(.30*Math.sin(phase)+.38*noise);v=pull+snap;break;}
+ // Vacuum filler: suction hiss into casing clip.
+ case 'vacuumfiller':{const suck=(Math.sin(Math.PI*Math.min(1,q*1.35))**1.35)*(.22*Math.sin(phase)+.46*noise);const clip=Math.min(1,Math.max(0,q-.7)*64)*Math.exp(-Math.max(0,q-.7)*8.0)*(.32*Math.sin(phase)+.34*noise);v=suck+clip;break;}
+ // Bottle capper: chuck spin into torque click.
+ case 'bottlecapper':{const spin=(Math.sin(Math.PI*Math.min(1,q*1.25))**1.25)*(.26*Math.sin(phase)+.38*noise)*(.72+.28*Math.abs(Math.sin(tau*23*t)));const click=Math.min(1,Math.max(0,q-.66)*70)*Math.exp(-Math.max(0,q-.66)*8.8)*(.30*Math.sin(phase)+.36*noise);v=spin+click;break;}
+ // Rotary capper: carousel turn under cap-head clatter.
+ case 'rotarycapper':v=swell*(.34*Math.sin(phase)+.13*Math.sin(phase*2.1)+.34*noise)*(.74+.26*Math.abs(Math.sin(tau*13*t)))+(Math.sin(Math.PI*q)**2)*.16*noise*Math.abs(Math.sin(tau*27*t));break;
+ // Wrap-around labeller: label peel into roller press.
+ case 'wraplabeller':{const peel=(Math.sin(Math.PI*Math.min(1,q*1.4))**1.4)*.36*noise*(.74+.26*Math.abs(Math.sin(tau*15*t)));const press=Math.min(1,Math.max(0,q-.55)*56)*Math.exp(-Math.max(0,q-.55)*6.8)*(.36*Math.sin(phase)+.28*noise);v=peel+press;break;}
+ // Front-and-back labeller: twin pad press, left then right.
+ case 'frontbacklabeller':{const left=Math.min(1,q*58)*Math.exp(-q*7.2)*(.34*Math.sin(phase)+.32*noise);const right=Math.min(1,Math.max(0,q-.5)*58)*Math.exp(-Math.max(0,q-.5)*7.2)*(.34*Math.sin(phase)+.32*noise);v=left+right;break;}
+ // Industrial mixer: slow vat churn, paddle thud.
+ case 'industrialmixer':v=swell*(.46*Math.sin(phase)+.18*Math.sin(phase*1.5)+.28*noise)*(.74+.26*Math.sin(tau*4*t))+(Math.sin(Math.PI*q)**2)*.14*noise*Math.abs(Math.sin(tau*8*t));break;
+ // Industrial blender: tank roar over blade chop.
+ case 'industrialblender':v=swell*(.38*Math.sin(phase)+.15*Math.sin(phase*2.4)+.44*noise)*(.70+.30*Math.abs(Math.sin(tau*21*t)));break;
+ // Ribbon mixer: helical ribbon drag through powder.
+ case 'ribbonmixer':v=swell*(.44*Math.sin(phase)+.16*Math.sin(phase*1.4)+.30*noise)*(.72+.28*Math.sin(tau*3*t))+(Math.sin(Math.PI*q)**2)*.15*noise*Math.abs(Math.sin(tau*6*t));break;
+ // Paddle mixer: slow paddle fold, batch slump.
+ case 'paddlemixer':v=swell*(.48*Math.sin(phase)+.15*Math.sin(phase*1.3)+.26*noise)*(.70+.30*Math.sin(tau*2.5*t))+(Math.sin(Math.PI*q)**2)*.13*noise*Math.abs(Math.sin(tau*5*t));break;
+ // Homogenizer: high-pressure valve hiss over pump pulse.
+ case 'homogenizer':v=swell*(.30*Math.sin(phase)+.12*Math.sin(phase*2.6)+.48*noise)*(.74+.26*Math.abs(Math.sin(tau*17*t)));break;
+ // Emulsifier: rotor-stator shear whine.
+ case 'emulsifier':v=swell*(.34*Math.sin(phase)+.14*Math.sin(phase*2.8)+.42*noise)*(.72+.28*Math.abs(Math.sin(tau*19*t)));break;
+ // Colloid mill: wet grinding rumble, stone-on-paste scrape.
+ case 'colloidmill':v=swell*(.40*Math.sin(phase)+.15*Math.sin(phase*1.8)+.36*noise)*(.70+.30*Math.abs(Math.sin(tau*11*t)));break;
+ // Bead mill: beads rattling in the chamber.
+ case 'beadmill':v=Math.min(1,q*60)*Math.exp(-q*4.6)*(.22*Math.sin(phase)+.48*noise)*(.66+.34*Math.abs(Math.sin(tau*31*t)));break;
+ // Hammer mill: hammer strikes through the screen.
+ case 'hammermill':v=Math.min(1,q*66)*Math.exp(-q*6.2)*(.36*Math.sin(phase)+.42*noise)*(.70+.30*Math.abs(Math.sin(tau*13*t)));break;
+ // Centrifuge: bowl spin-up, rising whine settling.
+ case 'centrifuge':v=swell*(.36*Math.sin(phase*(1+u))+.14*Math.sin(phase*2.2)+.34*noise)*(.76+.24*Math.abs(Math.sin(tau*9*t)));break;
+ // Vacuum tumbler: drum roll under suction hiss.
+ case 'vacuumtumbler':v=swell*(.48*Math.sin(phase)+.15*Math.sin(phase*1.3)+.30*noise)*(.70+.30*Math.sin(tau*2.2*t))+(Math.sin(Math.PI*q)**2)*.12*noise;break;
+ // Meat grinder: auger crush into plate squeal.
+ case 'meatgrinder':v=Math.min(1,q*58)*Math.exp(-q*4.8)*(.38*Math.sin(phase)+.16*Math.sin(phase*2.3)+.42*noise)*(.68+.32*Math.abs(Math.sin(tau*14*t)));break;
+ // Planetary mixer: beater orbit, bowl scrape each pass.
+ case 'planetarymixer':v=swell*(.42*Math.sin(phase)+.16*Math.sin(phase*1.6)+.32*noise)*(.68+.32*Math.abs(Math.sin(tau*5*t)));break;
+ // Retort: steam hiss swelling over can clatter.
+ case 'retort':v=swell*(.28*Math.sin(phase)+.52*noise)*(.74+.26*Math.abs(Math.sin(tau*7*t)))+(Math.sin(Math.PI*q)**2)*.14*noise*Math.abs(Math.sin(tau*19*t));break;
+ // Autoclave: pressure vent, valve chatter.
+ case 'autoclave':v=swell*(.30*Math.sin(phase)+.50*noise)*(.72+.28*Math.abs(Math.sin(tau*23*t)));break;
+ // Freeze dryer: compressor hum, cold fan wash.
+ case 'freezedryer':v=swell*(.38*Math.sin(phase)+.18*Math.sin(phase*2.02)+.36*noise)*(.80+.20*Math.sin(tau*3*t));break;
+ // Spray dryer: atomiser whine into powder rush.
+ case 'spraydryer':v=swell*(.32*Math.sin(phase*(1+.4*u))+.14*Math.sin(phase*2.7)+.48*noise)*(.72+.28*Math.abs(Math.sin(tau*16*t)));break;
+ // Fluid-bed dryer: granules bubbling on air pulses.
+ case 'fluidbeddryer':v=Math.min(1,q*62)*Math.exp(-q*4.4)*(.26*Math.sin(phase)+.52*noise)*(.64+.36*Math.abs(Math.sin(tau*11*t)));break;
+ // Drum dryer: slow drum roll, knife scrape each turn.
+ case 'drumdryer':v=swell*(.46*Math.sin(phase)+.15*Math.sin(phase*1.4)+.30*noise)*(.70+.30*Math.sin(tau*2.6*t))+(Math.sin(Math.PI*q)**2)*.18*noise*Math.abs(Math.sin(tau*17*t));break;
+ // Rotary dryer: tumbling drum rumble, burner hiss.
+ case 'rotarydryer':v=swell*(.44*Math.sin(phase)+.16*Math.sin(phase*1.5)+.34*noise)*(.72+.28*Math.sin(tau*3.4*t))+(Math.sin(Math.PI*q)**2)*.16*noise;break;
+ // Tunnel oven: tray conveyor rumble, heat-fan wash.
+ case 'tunneloven':v=swell*(.40*Math.sin(phase)+.14*Math.sin(phase*1.9)+.38*noise)*(.74+.26*Math.abs(Math.sin(tau*9*t)));break;
+ // Dough divider: piston thump into knife click.
+ case 'doughdivider':{const thump=Math.min(1,q*52)*Math.exp(-q*6.2)*(.44*Math.sin(phase)+.14*Math.sin(phase*1.8)+.28*noise);const cut=Math.min(1,Math.max(0,q-.55)*66)*Math.exp(-Math.max(0,q-.55)*8.4)*(.26*Math.sin(phase)+.40*noise);v=thump+cut;break;}
+ // Dough sheeter: roller squeak, sheet slap on the belt.
+ case 'doughsheeter':{const roll=(Math.sin(Math.PI*Math.min(1,q*1.3))**1.3)*(.28*Math.sin(phase)+.36*noise)*(.74+.26*Math.abs(Math.sin(tau*15*t)));const slap=Math.min(1,Math.max(0,q-.62)*54)*Math.exp(-Math.max(0,q-.62)*6.8)*(.34*Math.sin(phase)+.32*noise);v=roll+slap;break;}
+ // Bowl cutter: blade chop buzz over bowl turn.
+ case 'bowlcutter':v=Math.min(1,q*68)*Math.exp(-q*4.9)*(.34*Math.sin(phase)+.15*Math.sin(phase*2.7)+.46*noise)*(.68+.32*Math.abs(Math.sin(tau*25*t)));break;
+ // Sausage stuffer: piston push, casing squeak.
+ case 'sausagestuffer':{const push=(Math.sin(Math.PI*Math.min(1,q*1.25))**1.25)*(.34*Math.sin(phase)+.12*Math.sin(phase*1.7)+.32*noise)*(.65+.35*q);const squeak=(Math.sin(Math.PI*Math.min(1,Math.max(0,q-.4)*1.7))**1.4)*.20*noise*Math.abs(Math.sin(tau*29*t));v=push+squeak;break;}
+ // Blast chiller: cold fan blast, compressor hum.
+ case 'blastchiller':v=swell*(.36*Math.sin(phase)+.18*Math.sin(phase*2.03)+.46*noise)*(.78+.22*Math.sin(tau*4*t));break;
+
  }
  filtered+=filter*(v-filtered);out[i]=clamp(filtered*gate*gain,-.95,.95);
  }return out;

@@ -31,10 +31,10 @@ function makeElement(overrides: Partial<CanvasElement> = {}): CanvasElement {
   };
 }
 
-test('FOLEY_PRESETS provides 355 distinct procedural foley presets across 11 categories', () => {
-  assert.equal(FOLEY_PRESETS.length, 355);
+test('FOLEY_PRESETS provides 451 distinct procedural foley presets across 11 categories', () => {
+  assert.equal(FOLEY_PRESETS.length, 451);
   const ids = new Set(FOLEY_PRESETS.map((p) => p.id));
-  assert.equal(ids.size, 355);
+  assert.equal(ids.size, 451);
   const cats = new Set(FOLEY_PRESETS.map((p) => p.category));
   assert.equal(cats.size, 11);
 });

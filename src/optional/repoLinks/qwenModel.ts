@@ -88,7 +88,7 @@ const GENERIC_HERO = /^(object|space|thing|scene|visual|image|picture|topic|subj
 /** An eyebrow carrying a reality marker is meaning, not a
  * stuck template: two TO COME / IMAGINED scenes in a row
  * must both keep it, or the second draws as present fact. */
-const REALITY_EYEBROW = /^(IMAGINED|DREAMED|HOPED|IF|AS IF|EXAMPLE|TOMORROW|TO COME|WONDERED|ASKED|SUPPOSED|FEARED|EXPECTED|PLANNED|PROMISED|WANTED|CLAIMED|SOUGHT|AWAITED|REMEMBERED|MIGHT|REPORTED|LEGEND|VISION|IN THE (STORY|FILM|PAINTING|POSTER|SONG|POEM|PHOTO|PICTURE|MAP|LETTER|MESSAGE|NEWSPAPER|BOOK|STORYBOOK|CARTOON|VIDEO|ADVERTISEMENT|DIARY|JOURNAL|NOTEBOOK|EMAIL|MIRROR|REFLECTION|PODCAST|SPEECH|LECTURE|SERMON|HYMN|SIMULATION|GAME|MODEL|ABSTRACT)|IN (FANTASY|FICTION|THEORY|PRINCIPLE)|ON PAPER|ON TELEVISION|ON THE RADIO|ON THE SCREEN|PROPOSED|PREDICTED|FORMER|MAYBE|PROBABLY|PRETENDED|NEEDED|BELIEVED|THOUGHT|SEEMED)\b/;
+const REALITY_EYEBROW = /^(APPARITION|IMAGINED|DREAMED|HOPED|IF|AS IF|EXAMPLE|TOMORROW|TO COME|WONDERED|ASKED|SUPPOSED|FEARED|EXPECTED|PLANNED|PROMISED|WANTED|CLAIMED|SOUGHT|AWAITED|REMEMBERED|MIGHT|REPORTED|LEGEND|VISION|IN THE (STORY|FILM|PAINTING|POSTER|SONG|POEM|PHOTO|PICTURE|MAP|LETTER|MESSAGE|NEWSPAPER|BOOK|STORYBOOK|CARTOON|VIDEO|ADVERTISEMENT|DIARY|JOURNAL|NOTEBOOK|EMAIL|MIRROR|REFLECTION|PODCAST|SPEECH|LECTURE|SERMON|HYMN|SIMULATION|GAME|MODEL|ABSTRACT|MURAL|TAPESTRY|ILLUSTRATION|DRAWING|SKETCH|FOOTAGE|RECORDING|BROADCAST|EPISODE|CHAPTER|BALLAD|VERSION|CHRONICLE|ALBUM|PORTRAIT|MANUSCRIPT|SCROLL|ENGRAVING|FRESCO|MOSAIC|COMIC|OPERA|ANTHEM|ARCHIVE|INSCRIPTION|CANVAS|PRINT|SCULPTURE|STATUE|RELIEF|CARVING|MINIATURE|DIORAMA|HOLOGRAM|SILHOUETTE|TATTOO|GRAFFITI|BILLBOARD|TEXTBOOK|ATLAS|DIAGRAM|CATALOGUE|CATALOG|BROCHURE|EMBROIDERY|QUILT|COIN|STAMP|BANKNOTE|LOGO|EMBLEM|FLAG|WATERMARK|MANGA|ANIME|PICTURE)|IN (FANTASY|FICTION|THEORY|PRINCIPLE)|ON PAPER|ON TELEVISION|ON THE RADIO|ON THE SCREEN|PROPOSED|PREDICTED|FORMER|MAYBE|PROBABLY|PRETENDED|NEEDED|BELIEVED|THOUGHT|SEEMED|CANCELLED)\b/;
 
 export const QWEN_SYSTEM_PROMPT = `You are the director brain inside PulseCut, an auto-video maker. You read a whole voiceover script (numbered caption lines) and decide how each line becomes a scene. Understand first: topic, intent, structure, emotion arc. Then per line decide the visual from MEANING, never keyword matching.
 
@@ -100,7 +100,7 @@ Rules you must follow:
 - Transitions are earned by meaning (cut for a sharp turn, wipe for comparison, zoom for reveal, dip-black for a chapter/memory, dissolve for continuity). Never the same transition every scene, never dissolve by default.
 - Layers land on the spoken cue word. Nothing from a future line appears early.
 - Negation is meaning, contractions included: a thing the line says is absent ("no bridge", "not the ferry", "it wasn't a ferry", "the train never came", "the bridge was never built", "the ferry failed to arrive") must not be drawn as present in subject, visual, hero or action — use typography/concept for the absence, and never SFX for a sound the line says did not happen ("the bell didn't ring", "the bell was silent", "she couldn't hear the thunder", "the rain stopped", "the bell almost rang", a dreamed/imagined sound).
-- A subject the line only imagines, dreams, hopes for, asks or wonders about, supposes, fears, expects, plans, promises, wants, claims, searches or waits for, remembers, reports, believes/thinks it seemed so, wishes/prays/demands, puts in a legend/story/film/painting/poster/song/plan or on paper, proposes/predicts, calls former or used-to-be, was supposed/meant to, hedges with perhaps/maybe/probably, pretends, needs, or places in the future ("she imagined Paris", "was there a dog?", "she wondered whether a dog waited", "suppose a bridge crossed here", "in her dream a lighthouse stood", "the village planned a bridge", "the minister claimed a bridge stood here", "she searched for a well", "she said a boat would come", "legend says a lighthouse guarded the bay", "perhaps a boat waited", "he pretended a dog followed him", "she needed a boat", "were a bridge to cross here", "if a boat arrives", "tomorrow a train will come", "she said the old boat waited", "she believed a boat waited", "it seemed a boat waited", "she wishes a boat would come", "next spring a bridge crosses", "a bridge would have crossed", "a boat, she imagined, waited", "she saw a lighthouse in a dream", "in the old painting a boat crossed", "she painted a boat and a house", "in her memory a boat crossed", "in a vision a bridge crossed", "in the letter a boat waited", "on television a boat crossed", "she spoke of a boat", "she longed for a boat", "she moved like a boat", "as though a bridge stood between them", "in the mirror a boat crossed", "in the diary a boat waited", "on the radio a boat crossed", "she was a lighthouse", "Mira was a lighthouse", "she was the lighthouse of the village", "the village was a boat", "her anger was a storm", "she served as a bridge", "on the screen a boat crossed", "in the simulation a bridge crossed", "in theory a boat could cross", "in fantasy a boat crossed", "on paper a bridge crossed", "the train was supposed to arrive", "he predicted a bridge would cross", "there used to be a lighthouse", "an imaginary boat waited", "a fictional lighthouse guarded the bay", "in an ideal world a bridge crossed", "in another life a boat carried her", "should a boat arrive", "in the future a bridge crosses", "someday a boat comes", "a boat is going to come", "a bell is going to ring", "a bridge is going to be built", "a boat is certain to come", "a boat has yet to arrive", "a boat'll come", "a boat is poised to sail", "a bridge is on the verge of collapse", "in two days a boat comes" (but "a boat is going to Chittagong" is a present boat travelling to a place and stays bare), "a boat was expected at dawn", "a boat could have come", "had she built a bridge") is not present fact: it may be pictured as the imagined/asked/coming thing, but the eyebrow must carry its marker (IMAGINED, DREAMED, HOPED, WONDERED, ASKED, SUPPOSED, FEARED, EXPECTED, PLANNED, PROMISED, WANTED, CLAIMED, SOUGHT, AWAITED, REMEMBERED, REPORTED, LEGEND, VISION, IN THE STORY, IN THE FILM, IN THE PAINTING, IN THE POSTER, IN THE SONG, IN THE LETTER, IN THE NEWSPAPER, IN THE VIDEO, IN THE DIARY, IN THE MIRROR, IN THE SIMULATION, IN THE GAME, IN FANTASY, IN FICTION, IN THEORY, ON TELEVISION, ON THE RADIO, ON THE SCREEN, ON PAPER, AS IF, EXAMPLE, PROPOSED, PREDICTED, FORMER, MAYBE, PROBABLY, PRETENDED, NEEDED, BELIEVED, THOUGHT, SEEMED, IF, TOMORROW, TO COME) or the hero its question mark, never bare present type. A thing that never came ("a train that never came", "a boat will not come", "a boat is not going to come") that they lacked ("they lacked a bridge"), that remained unbuilt ("the bridge remained unbuilt"), or named with an absence adjective, modifiers included ("an unbuilt bridge", "an unbuilt wooden bridge", "a missing small boat", "the nonexistent stone bridge", "a vanished old lighthouse", "she searched for the missing boat" — typography "No boat" with SOUGHT) is absent: typography, not the arriving thing. But "a missing persons report" and "the missing boat mast" are present things and stay drawn.
+- A subject the line only imagines, dreams, hopes for, asks or wonders about, supposes, fears, expects, plans, promises, wants, claims, searches or waits for, remembers, reports, believes/thinks it seemed so, wishes/prays/demands, puts in a legend/story/film/painting/poster/song/plan or on paper, proposes/predicts, calls former or used-to-be, was supposed/meant to, hedges with perhaps/maybe/probably, pretends, needs, or places in the future ("she imagined Paris", "was there a dog?", "she wondered whether a dog waited", "suppose a bridge crossed here", "in her dream a lighthouse stood", "the village planned a bridge", "the minister claimed a bridge stood here", "she searched for a well", "she said a boat would come", "legend says a lighthouse guarded the bay", "perhaps a boat waited", "he pretended a dog followed him", "she needed a boat", "were a bridge to cross here", "if a boat arrives", "tomorrow a train will come", "she said the old boat waited", "she believed a boat waited", "it seemed a boat waited", "she wishes a boat would come", "next spring a bridge crosses", "a bridge would have crossed", "a boat, she imagined, waited", "she saw a lighthouse in a dream", "in the old painting a boat crossed", "she painted a boat and a house", "in her memory a boat crossed", "in a vision a bridge crossed", "in the letter a boat waited", "on television a boat crossed", "she spoke of a boat", "she longed for a boat", "she moved like a boat", "as though a bridge stood between them", "in the mirror a boat crossed", "in the diary a boat waited", "on the radio a boat crossed", "she was a lighthouse", "Mira was a lighthouse", "she was the lighthouse of the village", "the village was a boat", "her anger was a storm", "she served as a bridge", "on the screen a boat crossed", "in the simulation a bridge crossed", "in theory a boat could cross", "in fantasy a boat crossed", "on paper a bridge crossed", "the train was supposed to arrive", "he predicted a bridge would cross", "there used to be a lighthouse", "an imaginary boat waited", "a fictional lighthouse guarded the bay", "in an ideal world a bridge crossed", "in another life a boat carried her", "should a boat arrive", "in the future a bridge crosses", "someday a boat comes", "a boat is going to come", "a bell is going to ring", "a bridge is going to be built", "a boat is certain to come", "a boat has yet to arrive", "a boat'll come", "a boat is poised to sail", "a bridge is on the verge of collapse", "in two days a boat comes", "a boat'd come at dawn", "she daydreamed about a boat", "she fantasized/visualized a boat", "she recalled a boat", "a boat was rumoured/said/believed/thought to wait", "a future/would-be lighthouse", "an ex-lighthouse", "the bridge may open", "the bridge is unlikely to open", "the bridge is preparing/gearing up/on track to open", "she conjured/hallucinated a boat", "a boat was reputed/understood/alleged/presumed to wait", "a phantom/ghost/illusory/mirage boat crossed", "she envisaged/fancied/mused about a boat", "she dreaded/anticipated/craved a boat", "she pined for a boat", "reportedly/apparently a boat waited", "she mistook a shadow for a boat", "an upcoming/forthcoming/soon-to-be lighthouse", "an erstwhile lighthouse", "a boat was whispered to wait", "the bridge is in line/on course to open", "a future wooden lighthouse", "a former wooden lighthouse", "a phantom old wooden boat", "a boat she dreamed of waited", "a boat existed only in her imagination", "she made up a boat", "an invisible/so-called boat", "she talked/heard about a boat", "she sang about a boat", "a theoretical bridge", "an intended lighthouse", "a pending bridge", "she conceived/described/mentioned a boat", "she read about a boat", "a one-time lighthouse", "the late lighthouse keeper", "a metaphorical/figurative/notional/conceptual bridge", "she awaited/requested a boat", "she alluded to/referenced/cited/invoked a boat", "she foresaw a boat", "a desired boat", "in the prayer/hope/report/claim/hypothesis/idea, a boat", "a symbolic/allegorical/abstract boat", "in the mural/tapestry/illustration/drawing/sketch/footage/recording/broadcast/episode/chapter/ballad/version/chronicle, a boat", "she contemplated/pondered/speculated/theorized/hypothesized/postulated/surmised/reckoned/inferred a boat", "a purported/reputed/ostensible/scheduled boat", "she commissioned/booked/reserved a boat", "a bridge was planned", "a boat was envisioned/hoped for", "a demolished/dismantled/razed/destroyed/collapsed bridge", "in the album/portrait/manuscript/scroll/engraving/fresco/mosaic/comic/opera/anthem/archive/inscription/canvas/print, a boat", "she photographed/narrated/recited a boat", "she hummed about a boat", "a cancelled/postponed boat", "in the sculpture/statue/relief/carving/miniature/diorama/hologram/silhouette/tattoo/graffiti/billboard/textbook/atlas/diagram/catalogue/brochure, a boat", "she sculpted/carved/engraved/illustrated/depicted/filmed/animated/recorded a boat", "a retired/scrapped/decommissioned/mothballed ferry", "in the embroidery/quilt/coin/stamp/banknote/logo/emblem/flag/watermark/manga/anime, a boat", "in the fable/riddle/proverb, a boat", "she embroidered/stitched/tattooed/printed a boat", "a sunken/wrecked/gutted/shelved boat", "a deferred/rescheduled boat", "an aborted ferry", "she joked/gossiped about a boat" (but "the late boat" is tardy and stays bare, "she described the boat beside her" presents it, and a long-awaited boat that crossed has arrived and stays bare) (but "the boat'd crossed by dawn" is past and stays bare, "each morning within an hour the ferry crosses" is a routine and stays bare, and habitual "the boat would wait at the pier every dawn" is past routine and stays bare) (but "a boat is going to Chittagong" is a present boat travelling to a place and stays bare), "a boat was expected at dawn", "a boat could have come", "had she built a bridge") is not present fact: it may be pictured as the imagined/asked/coming thing, but the eyebrow must carry its marker (APPARITION, IMAGINED, DREAMED, HOPED, WONDERED, ASKED, SUPPOSED, FEARED, EXPECTED, PLANNED, PROMISED, WANTED, CLAIMED, SOUGHT, AWAITED, REMEMBERED, REPORTED, LEGEND, VISION, IN THE STORY, IN THE FILM, IN THE PAINTING, IN THE POSTER, IN THE SONG, IN THE LETTER, IN THE NEWSPAPER, IN THE VIDEO, IN THE DIARY, IN THE MIRROR, IN THE SIMULATION, IN THE GAME, IN FANTASY, IN FICTION, IN THEORY, ON TELEVISION, ON THE RADIO, ON THE SCREEN, ON PAPER, AS IF, EXAMPLE, PROPOSED, PREDICTED, FORMER, MAYBE, PROBABLY, PRETENDED, NEEDED, BELIEVED, THOUGHT, SEEMED, IF, TOMORROW, TO COME) or the hero its question mark, never bare present type. A thing that never came ("a train that never came", "a boat will not come", "a boat is not going to come") that they lacked ("they lacked a bridge"), that remained unbuilt ("the bridge remained unbuilt"), or named with an absence adjective, modifiers included ("an unbuilt bridge", "an unbuilt wooden bridge", "an unbuilt bamboo bridge", "an unbuilt wooden foot bridge", "a missing tiny boat", "the nonexistent stone bridge", "a vanished pink lighthouse", "the absent monsoon ferry", "an unwritten letter", "she searched for the missing boat" — typography "No boat" with SOUGHT, "a boatless harbour") is absent: typography, not the arriving thing. But "a missing persons report", "the missing boat mast", "the missing signal mast", "an unsent letter" (written, only not sent) and "she forgot the boat" (the boat is there, forgotten) are present things and stay drawn.
 - BGM mood follows the whole arc and its sections. SFX only for a real named event the line asserts happened or is happening, else null — a sound your own visual invents (a bell over a quiet harbour, a splash for sinking hopes), or one only imagined, asked about, conditional or in the future ("imagine a bell ringing", "did the bell ring?", "she asked if the bell had rung", "the minister claimed the bell rang", "she hoped for the bell to ring", "tomorrow the bell will ring"), is not an event.
 - Grammar content is yours to decide: comparison needs left+right (the two sides, few words each) and leftValue+rightValue when the line measures them (copy the spoken measures exactly, e.g. 'an hour' and 'six minutes', 'five lakh litres', 'twenty-five minutes'; leftValue is the measure spoken FOR the left side, rightValue for the right — never crossed), data needs value (the exact number from the line), list needs items (2-4 short items, in the order the line speaks them — rank order when the line ranks them, whether the rank leads ("third rope", "the third green bread", "9th bread", "twenty-first rope"), trails ("lanterns third", "bread 3rd", "riders came last") or is a step number ("step two was the rope")), map needs subject = the place (a place only — never a person or an abstraction like silence). Other grammars leave left/right/value null and items empty.
 - Proper names are facts: never name a person, place or landmark the script has not named by that line ("Paris" over a sleeping village is invented, lowercase or not). Copy a measure's qualifier, range and sign with it ("more than fifty percent", "between forty and fifty percent", "40-50 percent", "minus five degrees") — the bare number is a different claim. Copy rate/compound/fraction measures whole too ("five litres per day", "ten metres per second", "five thousand square metres", "one in five", "a quarter of that", "three quarters of that", "a sixth of that", "five sixths of that", "as much again", "three out of every ten", "three to one", "two to three", "3:1", "fifty cents", "ten knots", "ten stone", "one hundred horsepower", "ten carats", "five hundred milligrams", "ten fathoms", "ten light years", "sixteen fluid ounces", "two hundred calories", "five hundred megabytes", "two gigabytes", "ten megabits per second", "one terabyte", "fifty hertz", "three thousand revolutions per minute", "ten psi", "one bar", "one hundred kilopascals", "ninety degrees", "one point five seven radians", "sixty arcminutes", "five hundred millivolts", "two kilovolts", "five hundred milliamps", "five decilitres", "five hundred micrometres", "five hundred milliwatts", "five hundred twelve mebibytes", "one gibibyte", "ten metres per second squared", "five hundred newtons", "one kilonewton", "five thousand parts per million", "one hundred newton metres", "one hundred pound feet", "five hundred nits", "one thousand candela per square metre", "one hundred lux", "ten foot candles", "one gram per cubic centimetre", "one thousand kilograms per cubic metre", "fifty miles per gallon", "five litres per hundred kilometres", "twenty kilometres per litre", "mach two", "a score of men", "a millennium", "a gross", "a baker's dozen", "threescore years", "ten to the sixth power", "six orders of magnitude", "five cc", "five quid", "five bucks", "ten kilos", "sixty klicks per hour", "sixteen by nine", "ten by eight inches", "thirty decibels", "magnitude six", "six on the Richter scale", "f two point eight", "seven twenty p", "beaufort six", "magnitude five star", "apparent magnitude two", "magnitude six earthquake", "three stops brighter", "category three hurricane", "force six wind", "four k video", "twenty-four frames per second", "three hundred dots per inch", "five thousand milliamp hours", "five amp hours", "five hundred watt hours", "one hundred words per minute", "five hundred people per square kilometre", "ten deaths per hundred thousand people", "one hundred dollars per capita", "ten homes per hectare", "thirty students per teacher", "ten goats per hectare", "two wells per village", "one hundred dollars per goat", "two tablespoons", "three teaspoons", "two cups", "two quintals", "one tola", "one bhori", "one maund", "forty katha", "one bigha", "two imperial gallons", "two hundred fifty megs", "a pair of shoes", "five milligrams per litre", "five hundred lumens", "pH three", "fifty euro cents", "ten percentage points", "thirty degrees celsius", "eighty-six degrees fahrenheit", "zero degrees celsius", "forty to fifty", "an hour and a half", "one and a half times as much", "two and a quarter times as much", "twenty metres a second", "sixty kilometres an hour", "ten dollars an hour", "twenty rupees a kilo", "three times a day", "ten eggs a day", "ten litres every day", "ten litres daily", "sixty rupees per dozen", "ten dollars a ticket", "one hour fifteen minutes", "two hours and fifteen minutes", "one dollar fifty cents", "two pounds fifty pence", "six feet two inches", "ten stone seven pounds", "two kilograms five hundred grams", "one hour fifteen minutes per day", "ten dairy goats a day", "a dozen and a half eggs", "one and a half dozen eggs", "three out of four people", "three times ten to the eighth metres per second", "ten to the minus three", "two to the tenth", "ten squared", "cube root of twenty seven", "one trillion", "one thousand five hundred million", "five packs of six bottles", "four rows of five seats", "half of twenty", "a quarter of one hundred", "ten percent of two hundred", "three times four", "twenty divided by four", "one and a half lakh people", "six foot two", "ten stone seven", "a grand", "five k dollars", "ten below zero", "five to two against"); a change measure keeps its direction ("up by half", "down by a third", "grew by fifty percent", "fell by fifty percent") — the bare amount is a different claim; a measure the line negates or corrects ("not fifty but ninety percent", "not between forty and fifty percent but ninety") is not the claim — the corrected measure after "but" is. A measure the line only supposes, asks about or projects ("if fifty percent failed", "the wells might lose fifty percent", "she asked whether fifty percent had failed", "the village aims to cut use by fifty percent", "their goal is fifty percent less", "the village's ambition: fifty percent less", "her dream: fifty percent less", "unless rain comes, fifty percent run dry", "perhaps fifty percent ran dry", "the mayor promised fifty percent less", "the minister claimed fifty percent had failed", "next year fifty percent run dry", "by 2030 fifty percent run dry", "come summer fifty percent run dry", "in the coming years fifty percent run dry", "soon fifty percent run dry", "without rain fifty percent run dry", "fifty percent are expected to run dry", "fifty percent are set to run dry", "fifty percent are bound to run dry", "fifty percent are going to run dry", "fifty percent are heading for loss", "fifty percent are on course to run dry", "fifty percent stand to run dry", "fifty percent are anticipated to run dry", "fifty percent threaten to run dry", "the wells are heading to lose fifty percent", "fifty percent are poised for loss", "fifty percent are on the verge of running dry", "fifty percent face running dry", "fifty percent look set to run dry", "the wells are poised for a fifty percent loss", "fifty percent are heading into trouble", "fifty percent are heading downhill", "fifty percent are in freefall", "fifty percent are plummeting", "fifty percent are in meltdown", "fifty percent are cratering", "fifty percent are falling apart", "fifty percent are collapsing", "fifty percent are going under", "fifty percent of the shares are booming", "fifty percent of the shares are bleeding out", "fifty percent are in a death spiral", "fifty percent are sliding towards ruin", "fifty percent are on a path to ruin", "the wells are drifting towards a fifty percent loss") is not an asserted fact — copy its marker with it ("if fifty percent", "might fifty percent", "fifty percent?", "goal fifty percent", "maybe fifty percent", "claimed fifty percent", "will fifty percent", "forecast fifty percent"). A past-tense figure ("the next year fifty percent ran dry", "without warning fifty percent ran dry") is asserted and stays bare. Copy a trailing qualifier too ("fifty percent or more", "fifty percent or so", "fifty percent, more or less", "an estimated fifty percent") as its bound ("more than fifty percent", "about fifty percent", "estimated fifty percent"), never the bare number as fact, in value or hero. When SFX sounds, cueWord is the event verb ("rang", also a second verb in the same chain: "the bell waited and then rang", and a base verb after a modal: "the bell will ring"), not the subject mentioned earlier. Otherwise cueWord is the subject/hero word itself or the action verb — never an unrelated trailing word ("long", "away", "midnight") that would land the layer after the line has passed, and copying that word into visual/action/hero does not make it a cue.
@@ -503,7 +503,10 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
     swam: 'swim', built: 'build', heard: 'hear', went: 'go', saw: 'see',
   };
   const stem = (w: string) => {
-    const clean = w.toLowerCase().replace(/[^a-z0-9%]/g, '');
+    // A contracted subject is still the subject: "boat'd"
+    // stemmed to "boatd", so no guard ever found the boat.
+    const clean = w.toLowerCase().replace(/'(d|ll|re|ve|s)$/, '')
+      .replace(/[^a-z0-9%]/g, '');
     if (IRREGULAR[clean]) return IRREGULAR[clean];
     const cut = clean.replace(/(ing|edly|ed|es|s)$/, '');
     return cut.length >= 3 ? cut : clean;
@@ -1675,6 +1678,10 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
         }
         return false;
       };
+      // A -less compound states the absence outright:
+      // "a boatless harbour" drew the boat present because
+      // no separate head token exists to negate.
+      if (spoken.some(w => w === `${head}less`)) return true;
       return spoken.some((w, idx) => stem(w) === head && (
         // "They lacked a bridge" drew the bridge present —
         // lacking is absence with a verb, no negator to see.
@@ -1706,12 +1713,42 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
         // "the missing boat mast" a present mast. An
         // unfinished/lost/demolished thing exists to draw.
         (() => {
-          const ABSENT_ADJ = /^(unbuilt|missing|nonexistent|vanished|absent|disappeared)$/;
-          const MODIFIER = /^(small|big|large|little|long|short|tall|wide|narrow|old|new|young|ancient|stone|iron|steel|brick|glass|paper|morning|evening|night|daily|river|sea|harbour|harbor|village|town|city|red|blue|green|white|black|grey|gray|brown|yellow|golden|silver|dark|bright|quiet|empty|full|heavy|light|deep|high|low)$|^(wooden|woollen|woolen|leather|marble|granite|concrete|plastic|metal|brass|copper|ivory|silk|cotton|linen|frozen|broken|fallen|sunken|hidden|forgotten|painted|carved|woven|rusted|weathered|faded|silent|lonely|distant|faraway|nearby|overhead|underground|underwater)$|(?:ous|ful|less|ish|ical|ic|al|ary|ory|ive|able|ible|ant|ent)$/;
+          const ABSENT_ADJ = /^(unbuilt|unconstructed|unbegun|unwritten|missing|nonexistent|vanished|absent|disappeared)$/;
+          // A noun adjunct between absence adjective and head
+          // owns the absence even when it ends like an
+          // adjective: "the missing signal mast" is a present
+          // mast, "a missing hospital report" a present
+          // report — the -al suffix alone must not cross it.
+          // Same for journal/pedal/medal (blind probe: all
+          // demoted their present head to "No entry/boat/
+          // ceremony"), and ferry/seed before a present head.
+          // -y/-ed adjectives and wicker-class materials DO
+          // cross (blind probe: "an unbuilt wicker bridge",
+          // "a missing rusty/striped boat", "a vanished
+          // misty lighthouse" all drew present), as do
+          // swing/arch compound heads and unconstructed.
+          const NOUN_ADJUNCT = /^(signal|animal|hospital|festival|capital|arrival|departure|rehearsal|channel|tunnel|panel|level|travel|journal|pedal|medal|manual|ritual|burial|proposal|refusal|spiral|sandal|ferry|seed)$/;
+          // A compound head's first element is part of the
+          // absent thing itself, not an owner of the
+          // absence: "an unbuilt wooden foot bridge", "a
+          // missing iron railway bridge" and "the absent
+          // stone lighthouse keeper" drew present because
+          // foot/railway/lighthouse stopped the crossing.
+          // "The missing boat mast" stays present — boat
+          // is not a compound first element here.
+          const COMPOUND_FIRST = /^(foot|railway|lighthouse|harbour|harbor|school|market|swing|arch|draw|suspension|truss|pontoon|cable|chain)$/;
+          if (COMPOUND_FIRST.test(spoken[idx - 1] ?? '') &&
+              (ABSENT_ADJ.test(spoken[idx - 2] ?? '') ||
+               (ABSENT_ADJ.test(spoken[idx - 3] ?? '') &&
+                /^(wooden|iron|steel|stone|old|new|small|large|long|bamboo|clay|wicker|rusty|misty|snowy)$/
+                  .test(spoken[idx - 2] ?? ''))))
+            return true;
+          const MODIFIER = /^(small|big|large|little|long|short|tall|wide|narrow|old|new|young|ancient|stone|iron|steel|brick|glass|paper|morning|evening|night|daily|river|sea|harbour|harbor|village|town|city|red|blue|green|white|black|grey|gray|brown|yellow|golden|silver|dark|bright|quiet|empty|full|heavy|light|deep|high|low)$|^(wooden|woollen|woolen|leather|marble|granite|concrete|plastic|metal|brass|copper|ivory|silk|cotton|linen|frozen|broken|fallen|sunken|hidden|forgotten|painted|carved|woven|rusted|weathered|faded|silent|lonely|distant|faraway|nearby|overhead|underground|underwater)$|^(bamboo|clay|mud|tin|straw|reed|cane|jute|rope|canvas|cardboard|rubber|ceramic|porcelain|bronze|zinc|aluminium|aluminum|crystal|coral|amber|jade|pearl|diamond|tiny|huge|miniature|slender|thick|thin|round|square|flat|straight|curved|steep|shallow|broad|pink|purple|orange|cream|scarlet|crimson|violet|olive|maroon|navy|teal|beige|magenta|turquoise|monsoon|summer|winter|spring|autumn|dawn|dusk|midnight|noon|weekly|monthly|mountain|forest|desert|island|hill|lake|pond|canal|port|market)$|^(wicker|thatch|cork|wax|felt|bone|shell|sand|indigo|lilac|rusty|misty|muddy|snowy|foggy|dusty|rainy|windy|rocky|sandy|grassy|leafy|thorny|spiky|shiny|gloomy|sleepy|striped|spotted|checkered|chequered|patched|torn|bent|twisted|knotted|hinged|locked|sealed|guarded)$|(?:ous|ful|less|ish|ical|ic|al|ary|ory|ive|able|ible|ant|ent)$/;
           for (let back = 1; back <= 3; back++) {
             const w = spoken[idx - back] ?? '';
             if (ABSENT_ADJ.test(w)) return true;
             if (w === 'existent' && spoken[idx - back - 1] === 'non') return true;
+            if (NOUN_ADJUNCT.test(w)) return false;
             if (!MODIFIER.test(w)) return false;
           }
           return false;
@@ -1928,6 +1965,37 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
           const breakAt = Math.max(rawBefore.lastIndexOf('then'), rawBefore.lastIndexOf('but'));
           const before = breakAt >= 0 ? rawBefore.slice(breakAt + 1) : rawBefore;
           const after = spoken.slice(idx + 1, idx + 5);
+          const afterWide = spoken.slice(idx + 1, idx + 9);
+          // Unreal adjective + modifier(s) + head (blind
+          // probe): "a future wooden lighthouse", "a former
+          // wooden lighthouse", "a phantom old wooden boat"
+          // and "a future lighthouse keeper" all drew bare
+          // present because the adjective had to sit last
+          // (future/former) or within two tokens (phantom/
+          // imaginary) before the head. Cross up to two
+          // modifier/compound tokens, as absence adjectives
+          // already do; a noun clause in between ("future
+          // plans for a boat", "former owner of a boat")
+          // breaks it and the present thing stays bare.
+          const UNREAL_MOD = /^(small|big|large|little|long|short|tall|wide|narrow|old|new|young|ancient|stone|iron|steel|brick|glass|paper|wooden|woollen|woolen|leather|marble|granite|concrete|plastic|metal|brass|copper|ivory|silk|cotton|linen|bamboo|clay|mud|tin|straw|reed|cane|jute|rope|canvas|cardboard|rubber|ceramic|porcelain|bronze|wicker|thatch|cork|wax|felt|bone|shell|sand|tiny|huge|miniature|slender|thick|thin|round|square|flat|straight|curved|steep|shallow|broad|red|blue|green|white|black|grey|gray|brown|yellow|golden|silver|dark|bright|quiet|empty|full|heavy|light|deep|high|low|pink|purple|orange|cream|scarlet|crimson|violet|olive|maroon|navy|teal|beige|magenta|turquoise|rusty|misty|muddy|snowy|foggy|dusty|rainy|windy|rocky|sandy|grassy|leafy|thorny|spiky|shiny|gloomy|sleepy|frozen|broken|fallen|sunken|hidden|forgotten|painted|carved|woven|rusted|weathered|faded|silent|lonely|distant|faraway|nearby|morning|evening|night|daily|monsoon|summer|winter|spring|autumn|dawn|dusk|midnight|noon|weekly|monthly|lighthouse|railway|foot|harbour|harbor|school|market|swing|arch|draw|suspension|truss|pontoon|cable|chain|train|boat|ship|ferry|station|house|river|sea|mountain|forest|island|village|town|city|hill|lake|pond|canal|port)$|(?:ous|ful|less|ish|ical|ic|al|ary|ory|ive|able|ible|ant|ent|ed)$/;
+          const adjBefore = (re: RegExp): boolean => {
+            for (let back = 1; back <= 3; back++) {
+              const w = before[before.length - back] ?? '';
+              if (re.test(w)) return true;
+              if (!UNREAL_MOD.test(w)) return false;
+            }
+            return false;
+          };
+          const phraseBefore = (words: string[]): boolean => {
+            const tail = before.slice(-(words.length + 2));
+            for (let j = 0; j + words.length <= tail.length; j++) {
+              if (!words.every((w, k) => tail[j + k] === w)) continue;
+              const rest = tail.slice(j + words.length);
+              if (rest.length <= 2 && rest.every(w => UNREAL_MOD.test(w)))
+                return true;
+            }
+            return false;
+          };
           // Depiction / plan pattern: in/on/inside/within/
           // from + article + up to two modifiers +
           // painting/poster/song/poem/picture/map/photo/
@@ -1954,10 +2022,10 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
           // STORY though both things stood present beside her.
           const depictionMarker = ((): string | null => {
             const markerFor = (noun: string): string | null =>
-              /^(painting|poster|song|poem|picture|map)$/.test(noun)
+              /^(painting|poster|song|poem|picture|map|mural|tapestry|illustration|drawing|sketch|album|portrait|manuscript|scroll|engraving|fresco|mosaic|comic|opera|anthem|archive|inscription|canvas|print|sculpture|statue|relief|carving|miniature|diorama|hologram|silhouette|tattoo|graffiti|billboard|textbook|atlas|diagram|catalogue|catalog|brochure|embroidery|quilt|coin|stamp|banknote|logo|emblem|flag|watermark|manga|anime)$/.test(noun)
                 ? `IN THE ${noun.toUpperCase()}`
               : /^(photograph|photo)$/.test(noun) ? 'IN THE PHOTO'
-              : /^(story|tale|novel)$/.test(noun) ? 'IN THE STORY'
+              : /^(story|tale|novel|fable|riddle|proverb)$/.test(noun) ? 'IN THE STORY'
               // Mediated depiction (blind probe): "in the
               // letter/newspaper/video/advertisement/
               // storybook/cartoon, a boat" drew bare present
@@ -1968,7 +2036,7 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
               // depiction, not the thing standing present.
               // A compound place still breaks it ("in the
               // radio studio, a boat waited for repair").
-              : /^(letter|message|newspaper|book|storybook|cartoon|video|advertisement|diary|journal|notebook|email|mirror|reflection|podcast|speech|lecture|sermon|hymn)$/.test(noun)
+              : /^(letter|message|newspaper|book|storybook|cartoon|video|advertisement|diary|journal|notebook|email|mirror|reflection|podcast|speech|lecture|sermon|hymn|footage|recording|broadcast|episode|chapter|ballad|version|chronicle)$/.test(noun)
                 ? `IN THE ${noun.toUpperCase()}`
               : noun === 'radio' ? 'ON THE RADIO'
               // Screen/simulation/game/model and the
@@ -1991,8 +2059,17 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
               // memory/mind, a boat", "in a vision/nightmare,
               // a bridge" drew bare present fact.
               : noun === 'memory' ? 'REMEMBERED'
-              : /^(mind|imagination|head|heart)$/.test(noun) ? 'IMAGINED'
-              : noun === 'thoughts' ? 'THOUGHT'
+              : /^(mind|imagination|head|heart|idea)$/.test(noun) ? 'IMAGINED'
+              : /^(thoughts|opinion)$/.test(noun) ? 'THOUGHT'
+              : noun === 'belief' ? 'BELIEVED'
+              : /^(hypothesis|speculation|conjecture|assumption)$/.test(noun) ? 'SUPPOSED'
+              : /^(notion|concept)$/.test(noun) ? 'IN THEORY'
+              : /^(prayer|hope|wish)$/.test(noun) ? 'HOPED'
+              : noun === 'fear' ? 'FEARED'
+              : noun === 'expectation' ? 'EXPECTED'
+              : /^(prediction|prophecy|forecast)$/.test(noun) ? 'PREDICTED'
+              : /^(report|account|description|announcement|statement)$/.test(noun) ? 'REPORTED'
+              : noun === 'claim' ? 'CLAIMED'
               : /^(nightmare|daydream)$/.test(noun) ? 'DREAMED'
               : noun === 'vision' ? 'VISION' : null;
             // Depiction government reaches further than the
@@ -2023,7 +2100,7 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
                   !(j === tail.length - 1 && /ing$/.test(w) &&
                     /^(a|an|the)$/.test(tail[j - 1] ?? '')))));
             const placeAfter = (w: string | undefined) =>
-              /^(studio|wall|room|shop|gallery|museum|class|lesson|club|school|set|box|album|office)$/.test(w ?? '');
+              /^(studio|wall|room|shop|gallery|museum|class|lesson|club|school|set|box|album|office|house|garden|park)$/.test(w ?? '');
             for (let j = 0; j + 1 < wide.length; j++) {
               if (wide[j] === 'on' && /^(television|tv)$/.test(wide[j + 1]) &&
                   tailOk(wide.slice(j + 2))) return 'ON TELEVISION';
@@ -2075,6 +2152,37 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
               if (tailOk(wide.slice(j + 1)))
                 return wide[j] === 'painted' ? 'IN THE PAINTING' : 'IN THE PICTURE';
             }
+            return null;
+          })();
+          const afterHeadMarker = ((): string | null => {
+            const nounMarker = (noun: string): string | null =>
+              /^(imagination|mind|head)$/.test(noun) ? 'IMAGINED'
+              : noun === 'memory' ? 'REMEMBERED'
+              : /^(dream|dreams)$/.test(noun) ? 'DREAMED'
+              : /^(legend|myth)$/.test(noun) ? 'LEGEND'
+              : noun === 'paper' ? 'ON PAPER'
+              : noun === 'theory' ? 'IN THEORY'
+              : noun === 'story' ? 'IN THE STORY'
+              : noun === 'film' ? 'IN THE FILM' : null;
+            const only = afterWide.join(' ').match(
+              /^(?:that |which )?(?:existed|lived|remained|was|were) only (?:in|on) (?:her |his |their |my |our |your |the |a |an )?(imagination|mind|head|memory|dream|dreams|legend|myth|paper|theory|story|film)\b/);
+            if (only) return nounMarker(only[1]);
+            const ofIn = afterWide.join(' ').match(
+              /^(?:of|in) (?:her|his|their|my|our|your) (imagination|mind|head|memory|dream|dreams)\b/);
+            if (ofIn) return nounMarker(ofIn[1]);
+            if (/^of (legend|myth)\b/.test(afterWide.join(' '))) return 'LEGEND';
+            if (!/^(she|he|they|we|i|you)$/.test(after[0] ?? '')) return null;
+            const vi = /^(had|has)$/.test(after[1] ?? '') ? 2 : 1;
+            const verb = after[vi] ?? '';
+            const next = after[vi + 1] ?? '';
+            if (/^(dreamed|dreamt|daydreamed)$/.test(verb)) return 'DREAMED';
+            if (/^(hoped|wished|longed|pined)$/.test(verb)) return 'HOPED';
+            if (/^(wanted|craved|demanded)$/.test(verb)) return 'WANTED';
+            if (/^(feared|dreaded)$/.test(verb)) return 'FEARED';
+            if (/^(expected|anticipated)$/.test(verb)) return 'EXPECTED';
+            if (/^(remembered|recalled|recollected)$/.test(verb)) return 'REMEMBERED';
+            if (verb === 'searched' && next === 'for') return 'SOUGHT';
+            if (verb === 'waited' && next === 'for') return 'AWAITED';
             return null;
           })();
           let m: string | null = null;
@@ -2149,16 +2257,32 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
           // to come, a bridge crosses". A toy boat and a
           // legendary boat (famous, possibly real) stay bare,
           // as does a past-tense "one day a bridge crossed".
-          else if (before.slice(-2).some(w => /^(imaginary|pretend)$/.test(w)) ||
-                   /(^| )make believe( \w+)?$/.test(before.join(' '))) m = 'IMAGINED';
-          else if (before.slice(-2).some(w => /^(fictional|fictitious)$/.test(w)))
+          else if (adjBefore(/^(imaginary|pretend)$/) ||
+                   phraseBefore(['make', 'believe'])) m = 'IMAGINED';
+          else if (adjBefore(/^(fictional|fictitious)$/))
             m = 'IN FICTION';
-          else if (before.slice(-2).some(w => w === 'hypothetical') ||
+          else if (adjBefore(/^(theoretical|notional|conceptual)$/)) m = 'IN THEORY';
+          // Metaphorical/figurative (blind probe): the thing
+          // is a comparison, not a present object; a literal
+          // boat stays bare.
+          else if (adjBefore(/^(metaphorical|figurative|symbolic|allegorical|emblematic)$/) ||
+                   before.some(w => /^(metaphorically|figuratively|symbolically)$/.test(w)))
+            m = 'AS IF';
+          else if (adjBefore(/^(archetypal|prototypical)$/)) m = 'EXAMPLE';
+          else if (adjBefore(/^abstract$/)) m = 'IN THE ABSTRACT';
+          else if (adjBefore(/^hypothetical$/) ||
                    (before[0] === 'should' && /^(a|an|the)$/.test(before[1] ?? '')) ||
                    (before[0] === 'were' &&
                     /^(she|he|they|we|i|you)$/.test(before[1] ?? ''))) m = 'IF';
-          else if (before.slice(-2).some(w => w === 'mythical')) m = 'LEGEND';
-          else if (before.slice(-2).some(w => w === 'virtual'))
+          else if (adjBefore(/^(mythical|fabled)$/)) m = 'LEGEND';
+          // Apparition adjective (blind probe): "a phantom/
+          // ghost boat crossed" drew an ordinary present
+          // boat. It may be pictured, but not as plain fact.
+          // Invisible is the same not-plain-fact claim.
+          else if (adjBefore(/^(phantom|ghost|spectral|illusory|mirage|invisible)$/))
+            m = 'APPARITION';
+          else if (phraseBefore(['so', 'called'])) m = 'CLAIMED';
+          else if (adjBefore(/^virtual$/))
             m = 'IN THE SIMULATION';
           else if (/(^| )in (an? )?(ideal|perfect) world\b/.test(before.join(' ')) ||
                    /(^| )in another life\b/.test(before.join(' ')) ||
@@ -2175,22 +2299,63 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
               before.some(w => /^(whether|if)$/.test(w))) m = 'WONDERED';
           else if (before.some(w => /^(asked|asking)$/.test(w)) &&
               before.some(w => /^(whether|if)$/.test(w))) m = 'ASKED';
-          else if (before.some(w => /^(imagined|imagine|imagining|picture|pictured)$/.test(w))) m = 'IMAGINED';
+          // Government AFTER the head (blind probe): "a boat
+          // she dreamed of / hoped for / wanted waited", "a
+          // boat existed only in her imagination", "a boat
+          // of her imagination / in her head waited" and "a
+          // boat that lived only in legend / on paper" all
+          // drew bare present — the governing verb/noun sat
+          // behind the head where no check looked. A present
+          // neighbour ("a boat in her harbour") stays bare.
+          else if (afterHeadMarker) m = afterHeadMarker;
+          // Inner-life synonyms (blind probe): daydreamed/
+          // fantasized/visualized/recalled drew bare present
+          // while dreamed/imagined/remembered were marked —
+          // same unreal thing, different verb.
+          else if (before.some(w => /^(imagined|imagine|imagining|picture|pictured|fantasized|fantasised|fantasizing|fantasising|visualized|visualised|visualizing|visualising|envisioned|envisioning|conjured|conjuring|conjures|envisaged|envisaging|fancied|hallucinated|hallucinating|hallucinates)$/.test(w)) ||
+                   // "She made up a boat" fabricates it;
+                   // "made up with the boat crew" reconciles
+                   // beside a present boat and stays bare.
+                   before.some((w, j) => w === 'made' && before[j + 1] === 'up' &&
+                     /^(a|an)$/.test(before[j + 2] ?? '')) ||
+                   // "She conceived a boat" designs it in the
+                   // mind; the indefinite object governs.
+                   before.some((w, j) => /^(conceived|conceiving)$/.test(w) &&
+                     (/^(a|an)$/.test(before[j + 1] ?? '') ||
+                      (before[j + 1] === 'of' && /^(a|an)$/.test(before[j + 2] ?? ''))))) m = 'IMAGINED';
           else if (before.some(w => /^(suppose|supposing|supposed|assumed|assuming)$/.test(w))) m = 'SUPPOSED';
-          else if (before.some(w => /^(dreamed|dreamt|dreaming|dream|dreams)$/.test(w))) m = 'DREAMED';
-          else if (before.some(w => /^(hoped|hoping|wished|wishing|wish|wishes|prayed|praying|longed|longing|yearned|yearning)$/.test(w))) m = 'HOPED';
-          else if (before.some(w => /^(feared|fearing|afraid)$/.test(w))) m = 'FEARED';
-          else if (before.some(w => /^(expected|expecting|expects)$/.test(w))) m = 'EXPECTED';
-          else if (before.some(w => /^(planned|planning|plans)$/.test(w))) m = 'PLANNED';
+          else if (before.some(w => /^(dreamed|dreamt|dreaming|dream|dreams|daydreamed|daydreaming|daydreams)$/.test(w))) m = 'DREAMED';
+          else if (before.some(w => /^(hoped|hoping|wished|wishing|wish|wishes|prayed|praying|longed|longing|yearned|yearning|pined|pining)$/.test(w))) m = 'HOPED';
+          else if (before.some(w => /^(feared|fearing|afraid)$/.test(w)) ||
+                   before.some((w, j) => /^(dreaded|dreading)$/.test(w) && /^(a|an)$/.test(before[j + 1] ?? ''))) m = 'FEARED';
+          else if (before.some(w => /^(expected|expecting|expects|anticipated|anticipating|anticipates)$/.test(w)) ||
+                   adjBefore(/^scheduled$/)) m = 'EXPECTED';
+          else if (before.some(w => /^(planned|planning|plans)$/.test(w)) ||
+                   before.some((w, j) => /^(commissioned|commissioning)$/.test(w) &&
+                     /^(a|an)$/.test(before[j + 1] ?? ''))) m = 'PLANNED';
           else if (before.some(w => /^(promised|promising|promises)$/.test(w))) m = 'PROMISED';
-          else if (before.some(w => /^(wanted|wanting|wants|demanded|demanding)$/.test(w)) ||
+          else if (before.some(w => /^(wanted|wanting|wants|demanded|demanding|craved|craving|craves)$/.test(w)) ||
+                   adjBefore(/^desired$/) ||
+                   // Requested (blind probe): asked-for thing not
+                   // yet in hand; indefinite object governs.
+                   before.some((w, j) => /^(requested|requesting|requests)$/.test(w) &&
+                     /^(a|an)$/.test(before[j + 1] ?? '')) ||
                    (before.some(w => /^(asked|called)$/.test(w)) && before.includes('for'))) m = 'WANTED';
-          else if (before.some(w => /^(claimed|claims|allegedly|alleged|rumour|rumor|rumoured|rumored|supposedly)$/.test(w))) m = 'CLAIMED';
+          else if (before.includes('reportedly')) m = 'REPORTED';
+          else if (before.includes('apparently')) m = 'SEEMED';
+          else if (before.some(w => /^(mistook|mistakes|mistaking)$/.test(w)) && before.includes('for')) m = 'AS IF';
+          else if (before.some(w => /^(claimed|claims|allegedly|alleged|rumour|rumor|rumoured|rumored|supposedly)$/.test(w)) ||
+                   adjBefore(/^(purported|reputed|ostensible)$/)) m = 'CLAIMED';
           else if (before.some(w => /^(searched|searching|seeking|looked|looking)$/.test(w)) &&
                    before.includes('for')) m = 'SOUGHT';
-          else if (before.some(w => /^(waited|waiting|waits)$/.test(w)) &&
-                   before.includes('for')) m = 'AWAITED';
-          else if (before.some(w => /^(remembered|remembering|remembers)$/.test(w))) m = 'REMEMBERED';
+          else if ((before.some(w => /^(waited|waiting|waits)$/.test(w)) &&
+                   before.includes('for')) ||
+                   // Awaited (blind probe): same not-yet-arrived
+                   // claim as waited-for; a long-awaited thing
+                   // that crossed has arrived and stays bare.
+                   before.some((w, j) => /^(awaited|awaiting|awaits)$/.test(w) &&
+                     before[j - 1] !== 'long')) m = 'AWAITED';
+          else if (before.some(w => /^(remembered|remembering|remembers|recalled|recalling|recalls|recollected|recollecting)$/.test(w))) m = 'REMEMBERED';
           // Belief / seeming / trailing government (blind
           // probe: every one drew bare present): she
           // believed/thought a boat waited, it seemed a
@@ -2199,7 +2364,18 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
           // dream. A trailing thought with its own object
           // ("she thought of home") does not govern.
           else if (before.some(w => /^(believed|believes|believing)$/.test(w))) m = 'BELIEVED';
-          else if (before.some(w => /^(thought|thinks|thinking|suspected|guessed)$/.test(w))) m = 'THOUGHT';
+          else if (before.some(w => /^(thought|thinks|thinking|suspected|guessed|mused|musing)$/.test(w)) ||
+                   // Thought synonyms (blind probe): contemplated/
+                   // pondered/speculated/theorized/hypothesized/
+                   // postulated/surmised/reckoned/inferred drew
+                   // bare present. Indefinite object governs;
+                   // "contemplated the boat beside her" presents
+                   // it and stays bare.
+                   before.some((w, j) =>
+                     /^(contemplated|contemplating|pondered|pondering|speculated|speculating|theorized|theorised|theorizing|theorising|hypothesized|hypothesised|postulated|surmised|reckoned|inferred|deduced)$/.test(w) &&
+                     (/^(a|an)$/.test(before[j + 1] ?? '') ||
+                      (/^(about|that)$/.test(before[j + 1] ?? '') &&
+                       /^(a|an)$/.test(before[j + 2] ?? ''))))) m = 'THOUGHT';
           else if (before.some(w => /^(seemed|seems)$/.test(w)) ||
                    /^(seemed|seems)$/.test(after[0] ?? '')) m = 'SEEMED';
           else if (/^(she|he|they|we|i)$/.test(after[0] ?? '') &&
@@ -2226,8 +2402,64 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
           // "She spoke to the boat" / "she heard the boat"
           // present it and stay bare — the "of" governs.
           else if (before.some((w, j) =>
-              /^(spoke|spoken|talk|talked|talking|heard|tell|tells|told)$/.test(w) &&
-              before[j + 1] === 'of')) m = 'REPORTED';
+              /^(sang|sings|singing|hummed|humming|hums)$/.test(w) &&
+              /^(about|of)$/.test(before[j + 1] ?? ''))) m = 'IN THE SONG';
+          else if (before.some((w, j) =>
+              /^(spoke|spoken|talk|talked|talking|heard|tell|tells|told|joked|joking|gossiped|gossiping)$/.test(w) &&
+              /^(of|about)$/.test(before[j + 1] ?? ''))) m = 'REPORTED';
+          // Described/mentioned/read-about (blind probe):
+          // the thing arrives through words, not presence.
+          // The indefinite object governs; "described the
+          // boat beside her" presents it and stays bare.
+          else if (before.some((w, j) =>
+              /^(photographed|photographing)$/.test(w) &&
+              /^(a|an)$/.test(before[j + 1] ?? ''))) m = 'IN THE PHOTO';
+          // Made-depiction verbs (blind probe): "she
+          // sculpted/carved/engraved/illustrated/depicted/
+          // filmed/animated a boat" drew bare present like
+          // painted/photographed did. Indefinite object
+          // governs; "she filmed the boat beside her"
+          // presents it and stays bare.
+          else if (before.some((w, j) =>
+              /^(sculpted|sculpting|carved|carving)$/.test(w) &&
+              /^(a|an)$/.test(before[j + 1] ?? ''))) m = 'IN THE SCULPTURE';
+          else if (before.some((w, j) =>
+              /^(engraved|engraving|etched|etching)$/.test(w) &&
+              /^(a|an)$/.test(before[j + 1] ?? ''))) m = 'IN THE ENGRAVING';
+          else if (before.some((w, j) =>
+              /^(illustrated|illustrating|depicted|depicting|portrayed|portraying|rendered|rendering)$/.test(w) &&
+              /^(a|an)$/.test(before[j + 1] ?? ''))) m = 'IN THE ILLUSTRATION';
+          else if (before.some((w, j) =>
+              /^(filmed|filming|animated|animating)$/.test(w) &&
+              /^(a|an)$/.test(before[j + 1] ?? ''))) m = 'IN THE FILM';
+          else if (before.some((w, j) =>
+              /^(recorded|recording)$/.test(w) &&
+              /^(a|an)$/.test(before[j + 1] ?? ''))) m = 'IN THE RECORDING';
+          else if (before.some((w, j) =>
+              /^(narrated|narrating|recited|reciting)$/.test(w) &&
+              /^(a|an)$/.test(before[j + 1] ?? ''))) m = 'IN THE STORY';
+          // Stitched/printed/tattooed depiction (blind
+          // probe): "she embroidered/stitched/tattooed/
+          // printed a boat" drew bare present like painted
+          // did. Indefinite object governs; "she printed
+          // the boat beside her" presents it and stays bare.
+          else if (before.some((w, j) =>
+              /^(embroidered|embroidering|stitched|stitching)$/.test(w) &&
+              /^(a|an)$/.test(before[j + 1] ?? ''))) m = 'IN THE EMBROIDERY';
+          else if (before.some((w, j) =>
+              /^(tattooed|tattooing)$/.test(w) &&
+              /^(a|an)$/.test(before[j + 1] ?? ''))) m = 'IN THE TATTOO';
+          else if (before.some((w, j) =>
+              /^(printed|printing)$/.test(w) &&
+              /^(a|an)$/.test(before[j + 1] ?? ''))) m = 'IN THE PRINT';
+          else if (before.some((w, j) =>
+              (/^(described|describes|mentioned|mentions|referenced|references|cited|cites|invoked|invokes)$/.test(w) &&
+               /^(a|an)$/.test(before[j + 1] ?? '')) ||
+              (/^(alluded|alludes|hinted|hints)$/.test(w) &&
+               /^(to|at)$/.test(before[j + 1] ?? '') &&
+               /^(a|an)$/.test(before[j + 2] ?? '')) ||
+              (w === 'read' && before[j + 1] === 'about' &&
+               /^(a|an)$/.test(before[j + 2] ?? '')))) m = 'REPORTED';
           else if ((before[0] === 'may' && /^(a|an|the)$/.test(before[1] ?? '')) ||
                    (before.includes('let') && before.includes('there') &&
                     before.includes('be'))) m = 'HOPED';
@@ -2243,13 +2475,36 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
                    before.some((w, j) => w === 'proposal' &&
                      /^(showed|shows|described|drew|draws)$/.test(before[j + 1] ?? '')))
             m = 'PROPOSED';
-          else if (before.some(w => /^(predicted|predicts|forecast|foretold|prophesied)$/.test(w)))
+          else if (before.some(w => /^(predicted|predicts|forecast|foretold|prophesied|foresaw|foresee|foresees|foreseen)$/.test(w)))
             m = 'PREDICTED';
           // Former / used-to-be: the thing is gone now, so
           // a present drawing titled bare lies about now.
           // "She used to visit the lighthouse" keeps its
           // lighthouse — only used-to-BE governs.
-          else if (before[before.length - 1] === 'former' ||
+          // Future / would-be / ex- adjectives (blind
+          // probe): "a future lighthouse", "a would-be
+          // lighthouse" and "an ex-lighthouse" drew bare
+          // present while planned/former were marked. The
+          // hyphen splits, so would-be arrives as two
+          // tokens and ex- as its own token.
+          else if (adjBefore(/^(future|upcoming|forthcoming|pending)$/) ||
+                   phraseBefore(['would', 'be']) ||
+                   phraseBefore(['soon', 'to', 'be']))
+            m = 'TO COME';
+          // Intended is planned, not standing; one-time and
+          // the late (deceased) keeper are former, while a
+          // late boat is merely tardy and stays bare.
+          else if (adjBefore(/^intended$/)) m = 'PLANNED';
+          // Cancelled/postponed (blind probe): the sailing
+          // is off or pushed later — not a present crossing;
+          // a merely delayed boat is present and stays bare.
+          else if (adjBefore(/^(cancelled|canceled|aborted)$/)) m = 'CANCELLED';
+          else if (adjBefore(/^(postponed|deferred|rescheduled)$/)) m = 'TO COME';
+          else if (adjBefore(/^(former|ex|erstwhile|demolished|dismantled|razed|destroyed|collapsed|burnt|burned|retired|scrapped|decommissioned|mothballed|sunken|wrecked|gutted|shelved)$/) ||
+                   (phraseBefore(['one', 'time']) &&
+                    !/^(trip|event|fee|payment|visit|offer)$/.test(spoken[idx])) ||
+                   (adjBefore(/^late$/) &&
+                    /^(keeper|teacher|doctor|nurse|mother|father|sister|brother|builder|driver|farmer|singer|writer|artist|worker|leader|friend|woman|man|girl|boy|child|student|cook|baker|fisher|fisherman|sailor|captain|painter|poet|actor|actress|dancer|player|member|owner|maker|helper|guide|chief|queen|king|princess|prince|widow|orphan|stranger|guest|visitor|neighbour|neighbor)$/.test(spoken[idx])) ||
                    /(^| )used to be( a| an| the)?$/.test(before.join(' ')))
             m = 'FORMER';
           else if (before.some((w, j) => w === 'in' && before[j + 1] === 'case'))
@@ -2257,9 +2512,46 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
           // Supposed/meant to, should have, about to: an
           // arrival the line schedules or expects but does
           // not assert happened (blind probe: all bare).
+          // Passive reporting (blind probe): "a boat was
+          // rumoured/said/believed/thought to wait" drew
+          // bare present while was expected/supposed were
+          // marked — hearsay in passive voice is still
+          // hearsay, not the thing standing present.
           else if (/^(was|were|is|are)$/.test(after[0] ?? '') &&
-                   /^(supposed|meant)$/.test(after[1] ?? '') && after[2] === 'to')
+                   /^(rumoured|rumored|reputed|alleged)$/.test(after[1] ?? '') && after[2] === 'to')
+            m = 'CLAIMED';
+          else if (/^(was|were|is|are)$/.test(after[0] ?? '') &&
+                   /^(said|whispered|murmured)$/.test(after[1] ?? '') && after[2] === 'to')
+            m = 'REPORTED';
+          else if (/^(was|were|is|are)$/.test(after[0] ?? '') &&
+                   /^(believed|understood)$/.test(after[1] ?? '') && after[2] === 'to')
+            m = 'BELIEVED';
+          else if (/^(was|were|is|are)$/.test(after[0] ?? '') &&
+                   after[1] === 'thought' && after[2] === 'to')
+            m = 'THOUGHT';
+          else if (/^(was|were|is|are)$/.test(after[0] ?? '') &&
+                   /^(supposed|meant|presumed|assumed)$/.test(after[1] ?? '') && after[2] === 'to')
             m = 'SUPPOSED';
+          // Passive unreal (blind probe): "a bridge was
+          // planned", "a boat was envisioned / hoped for /
+          // promised / booked" drew bare present — the
+          // governing participle sat after the head with no
+          // to-infinitive for the checks above.
+          else if (/^(was|were|is|are)$/.test(after[0] ?? '') &&
+                   /^(planned|commissioned)$/.test(after[1] ?? '')) m = 'PLANNED';
+          else if (/^(was|were|is|are)$/.test(after[0] ?? '') &&
+                   /^(envisioned|imagined|conceived)$/.test(after[1] ?? '')) m = 'IMAGINED';
+          else if (/^(was|were|is|are)$/.test(after[0] ?? '') &&
+                   after[1] === 'hoped' && after[2] === 'for') m = 'HOPED';
+          else if (/^(was|were|is|are)$/.test(after[0] ?? '') &&
+                   after[1] === 'promised') m = 'PROMISED';
+          else if (/^(was|were|is|are)$/.test(after[0] ?? '') &&
+                   /^(booked|reserved)$/.test(after[1] ?? '')) m = 'TO COME';
+          // Booked/reserved indefinite (blind probe): an
+          // arrangement for later, not a present boat;
+          // "booked the boat beside her" stays bare.
+          else if (before.some((w, j) => /^(booked|booking|reserved|reserving)$/.test(w) &&
+                   /^(a|an)$/.test(before[j + 1] ?? ''))) m = 'TO COME';
           else if (after[0] === 'should' && after[1] === 'have') m = 'EXPECTED';
           else if (after[0] === 'about' && after[1] === 'to') m = 'TO COME';
           // Quoted speech with trailing attribution: '"A
@@ -2355,7 +2647,21 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
                    // state and stays bare; poised is the event
                    // about to happen.
                    (/^(is|are|was|were)$/.test(after[0] ?? '') &&
-                    /^(poised|primed)$/.test(after[1] ?? '') && after[2] === 'to') ||
+                    /^(poised|primed|slated|geared|braced|destined|tipped|preparing)$/.test(after[1] ?? '') && after[2] === 'to') ||
+                   // "is gearing up to open" (blind probe)
+                   // drew bare present like poised did.
+                   (/^(is|are|was|were)$/.test(after[0] ?? '') &&
+                    after[1] === 'gearing' && after[2] === 'up' && after[3] === 'to') ||
+                   // "is on track to open" (blind probe) is a
+                   // scheduled future, not a present bridge.
+                   (/^(is|are|was|were)$/.test(after[0] ?? '') &&
+                    after[1] === 'on' && after[2] === 'track' && after[3] === 'to') ||
+                   // "is in line / on course to open" (blind
+                   // probe) is the same scheduled future.
+                   (/^(is|are|was|were)$/.test(after[0] ?? '') &&
+                    ((after[1] === 'in' && after[2] === 'line') ||
+                     (after[1] === 'on' && after[2] === 'course')) &&
+                    after[3] === 'to') ||
                    (/^(is|are|was|were)$/.test(after[0] ?? '') &&
                     after[1] === 'on' && after[2] === 'the' &&
                     /^(verge|brink|point|cusp)$/.test(after[3] ?? '')) ||
@@ -2367,6 +2673,16 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
                    // days") and stays bare.
                    (!/ed$/.test(after[0] ?? '') &&
                     !/^(was|were|had)$/.test(after[0] ?? '') &&
+                    // A habitual frame makes the duration a
+                    // routine, not a future date: "every day
+                    // in an hour she crosses", "each morning
+                    // within an hour the ferry crosses" were
+                    // titled TO COME.
+                    !spoken.some((w, j, arr) =>
+                      /^(daily|always|usually|regularly)$/.test(w) ||
+                      (/^(every|each)$/.test(w) &&
+                       /^(day|morning|evening|night|week|month|year|hour)$/
+                         .test(arr[j + 1] ?? ''))) &&
                     [...before, ...after].some((w, j, arr) =>
                       ((w === 'in' || w === 'within') &&
                        /^(a|an|one|two|three|four|five|six|seven|eight|nine|ten|\d+)$/.test(arr[j + 1] ?? '') &&
@@ -2391,7 +2707,28 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
             m = 'EXPECTED';
           else if (after[0] === 'must' && after[1] === 'have') m = 'PROBABLY';
           else if (after[0] === 'could' && after[1] === 'have') m = 'MIGHT';
+          // Habitual would is past routine, not a
+          // condition (blind probe): "the boat would wait
+          // at the pier every dawn" was titled IF because
+          // "every" sits past the 4-token after window.
+          // The routine frame anywhere after the head,
+          // with no "if" governing, stays bare.
+          else if (after[0] === 'would' && !before.includes('if') &&
+                   spoken.slice(idx).some((w, j, arr) =>
+                     /^(daily|always|usually|regularly)$/.test(w) ||
+                     (/^(every|each)$/.test(w) &&
+                      /^(day|morning|evening|night|week|month|year|dawn|dusk)$/
+                        .test(arr[j + 1] ?? '')))) m = null;
           else if (after[0] === 'would' && !after.includes('every')) m = 'IF';
+          // Contracted 'd before a base verb is would
+          // ("a boat'd come / be waiting" drew bare
+          // present); before a past participle it is had
+          // ("the boat'd crossed / been waiting" is past
+          // fact and stays bare).
+          else if (spoken[idx].endsWith("'d") && !!after[0] &&
+                   !/ed$/.test(after[0]) &&
+                   !/^(been|gone|done|seen|built)$/.test(after[0]) &&
+                   !after.includes('every')) m = 'IF';
           else if (before[0] === 'had' &&
                    /^(she|he|they|we|i|you)$/.test(before[1] ?? '')) m = 'IF';
           else if (before[0] === 'for' && before.length <= 3 && after[0] === 'to')
@@ -2404,11 +2741,20 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
           // arrival already demoted to typography above).
           else if (after.some((w, j) => /^(will|shall)$/.test(w) &&
                    !/^(not|never)$/.test(after[j + 1] ?? ''))) m = 'TO COME';
+          // "is unlikely to open" (blind probe) drew the
+          // bare asserted scene while "is likely to" took
+          // PROBABLY — unlikely is a hedge the other way.
+          else if (/^(is|are|was|were)$/.test(after[0] ?? '') &&
+                   after[1] === 'unlikely' && after[2] === 'to') m = 'MAYBE';
           else if (after[0] === 'might' ||
                    // "A boat may/could come" is an arrival that
                    // has not happened; "could cross" is a
                    // capability of a present boat and stays bare.
-                   (/^(may|could)$/.test(after[0] ?? '') &&
+                   // May + any verb is the same not-yet claim
+                   // (blind probe): "the bridge may open at
+                   // dawn" drew bare while might was marked.
+                   after[0] === 'may' ||
+                   (after[0] === 'could' &&
                     /^(come|arrive|appear|return|pass)$/.test(after[1] ?? ''))) m = 'MIGHT';
           if (!m) return null; // asserted occurrence presents it
           marker = marker ?? m;

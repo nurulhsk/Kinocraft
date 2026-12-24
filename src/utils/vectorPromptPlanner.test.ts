@@ -23,7 +23,10 @@ test('semantic colors and shadow toggle affect geometry/paint',()=>{
  assert.ok(!blue.graphic.paths.some(p=>p.pathId==='ground-shadow'));
 });
 test('unsupported subject and qualifiers cannot pass as good-looking substitutes',()=>{
- for(const prompt of ['unicorn','camera on a beach','clock without hands','rocket with unicorn','blue red camera','plant on a white background'])assert.throws(()=>generateOfflineVectorFromPrompt(prompt));
+ // 'unicorn' alone now draws through the VectorForge brain (2026-12-24);
+ // mixed/unsupported prompts still throw rather than substitute.
+ for(const prompt of ['camera on a beach','clock without hands','rocket with unicorn','blue red camera','plant on a white background'])assert.throws(()=>generateOfflineVectorFromPrompt(prompt));
+ assert.ok(generateOfflineVectorFromPrompt('unicorn').graphic.paths.length>=15);
 });
 
 test('new subjects are drawn from plain prompts with native editable parts',()=>{
@@ -171,7 +174,10 @@ test('single prompt stages a composed scene with background, slots and variant',
  assert.deepEqual(counted.subjects.map(s=>s.subject),['tree','tree','car']);
  assert.equal(counted.background.kind,'city');
  assert.equal(counted.variant,'night');
- assert.throws(()=>planVectorScenePrompt('a unicorn and a house by the sea')); // Phase 5: elephant supported, unicorn still honest decline
+ // VectorForge brain round: unicorn is drawn by the illustration brain now;
+ // a truly unknown subject still declines honestly.
+ assert.ok(planVectorScenePrompt('a unicorn and a house by the sea').subjects.length>=2);
+ assert.throws(()=>planVectorScenePrompt('a dragon and a house by the sea'));
 });
 test('variant recolour is deterministic, coherent and geometry-preserving',()=>{
  const graphic=generateOfflineVectorFromPrompt('a red house').graphic;
@@ -327,4 +333,16 @@ test('quality gate guards richness floor, not only excess',()=>{
  // A thinned scene (foreground/detail stripped) must fail the gate.
  const thin={paths:g.paths.filter(p=>!/foreground|coral|reeds|pine/i.test(p.name))};
  assert.match(critiqueVectorScene(thin as any).issues.join(','),/sparse|thin|framing/);
+});
+
+test('round 5: multi-word 105 subject names accept their own words',()=>{
+ // "hot air balloon" used to reject its own detail words hot, air.
+ for(const prompt of ['a hot air balloon','hot-air balloon','a windmill','a double helix','elephants','a thatched hut','an auto rickshaw','a sand timer','balance scales','a bank vault','forest fire','cracked earth','a parliament building','a market crash','a speech balloon']){
+  const g=generateOfflineVectorFromPrompt(prompt).graphic;
+  assert.ok(g.paths.length>=10,prompt);
+ }
+ assert.match(generateOfflineVectorFromPrompt('a hot air balloon').graphic.title,/Balloon/);
+ // Unsupported detail still fails honestly; nothing is substituted.
+ assert.throws(()=>generateOfflineVectorFromPrompt('a hot air balloon with a dragon'));
+ assert.throws(()=>generateOfflineVectorFromPrompt('a dragon'));
 });

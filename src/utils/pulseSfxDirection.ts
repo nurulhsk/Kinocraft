@@ -737,6 +737,186 @@ const RULES: EventRule[] = [
   { preset: 'pro-envelope-machine', subject: 'machine', subjects: ['machine', 'machines'], pattern: /\benvelope\s+machines?\s+(?:\w+ly\s+)?(clacked|clacks|clacking|clicked|clicks|whirred|whirs|hummed|hums|started|starts)\b/i },
   { preset: 'pro-labelling-machine', subject: 'machine', subjects: ['machine', 'machines'], pattern: /\blabell?ing\s+machines?\s+(?:\w+ly\s+)?(whirred|whirs|whirring|clicked|clicks|hummed|hums|started|starts)\b/i },
   { preset: 'pro-banding-machine', subject: 'machine', subjects: ['machine', 'machines'], pattern: /\bbanding\s+machines?\s+(?:\w+ly\s+)?(clicked|clicks|clicking|snapped|snaps|whirred|whirs|hummed|hums|started|starts)\b/i },
+  // The next finishing/packing candidates stayed silent or
+  // borrowed: a corner rounder punches card corners, a
+  // paper drill bores stacks (borrowing the workshop
+  // drill), an envelope sealer presses flaps, a label
+  // applicator tamps labels, a carton sealer tapes boxes,
+  // a stretch wrapper winds pallets, a vacuum sealer
+  // draws air out (borrowing the vacuum cleaner), a heat
+  // sealer welds seams. A plain rounder, drill, sealer,
+  // applicator or wrapper names none of them.
+  { preset: 'pro-corner-rounder', subject: 'rounder', subjects: ['rounder', 'rounders'], pattern: /\bcorner[\s-]rounders?\s+(?:\w+ly\s+)?(clicked|clicks|clicking|clacked|clacks|punched|punches|thumped|thumps|started|starts)\b/i },
+  { preset: 'pro-paper-drill', subject: 'drill', subjects: ['drill', 'drills'], pattern: /\bpaper\s+drills?\s+(?:\w+ly\s+)?(whirred|whirs|whirring|hummed|hums|buzzed|buzzes|started|starts)\b/i },
+  { preset: 'pro-envelope-sealer', subject: 'sealer', subjects: ['sealer', 'sealers'], pattern: /\benvelope\s+sealers?\s+(?:\w+ly\s+)?(clacked|clacks|clacking|clicked|clicks|whirred|whirs|hummed|hums|started|starts)\b/i },
+  { preset: 'pro-label-applicator', subject: 'applicator', subjects: ['applicator', 'applicators'], pattern: /\blabel\s+applicators?\s+(?:\w+ly\s+)?(clicked|clicks|clicking|clacked|clacks|whirred|whirs|thumped|thumps|started|starts)\b/i },
+  { preset: 'pro-carton-sealer', subject: 'sealer', subjects: ['sealer', 'sealers'], pattern: /\bcarton\s+sealers?\s+(?:\w+ly\s+)?(thumped|thumps|clacked|clacks|whirred|whirs|hummed|hums|started|starts)\b/i },
+  { preset: 'pro-stretch-wrapper', subject: 'wrapper', subjects: ['wrapper', 'wrappers'], pattern: /\bstretch[\s-]wrappers?\s+(?:\w+ly\s+)?(whirred|whirs|whirring|hummed|hums|creaked|creaks|clicked|clicks|started|starts)\b/i },
+  { preset: 'pro-vacuum-sealer', subject: 'sealer', subjects: ['sealer', 'sealers'], pattern: /\bvacuum\s+sealers?\s+(?:\w+ly\s+)?(hummed|hums|whirred|whirs|clicked|clicks|hissed|hisses|started|starts)\b/i },
+  { preset: 'pro-heat-sealer', subject: 'sealer', subjects: ['sealer', 'sealers'], pattern: /\bheat\s+sealers?\s+(?:\w+ly\s+)?(clicked|clicks|clicking|clacked|clacks|hissed|hisses|hummed|hums|started|starts)\b/i },
+  // The next packing-line candidates stayed silent or
+  // borrowed: a tape machine cuts tape (borrowing the
+  // conveyor when run), a pallet wrapper circles pallets, a
+  // case sealer tapes cases, a bag sealer clamps bags, a
+  // palletizer stacks layers, a case packer drops products,
+  // a carton erector unfolds blanks, a filling machine
+  // hisses nozzles (borrowing the conveyor). A plain
+  // machine, wrapper, sealer, packer or erector names none
+  // of them, and the conveyor keeps its own.
+  { preset: 'pro-tape-machine', subject: 'machine', subjects: ['machine', 'machines'], pattern: /\btape\s+machines?\s+(?:\w+ly\s+)?(clicked|clicks|clicking|clacked|clacks|whirred|whirs|hummed|hums|started|starts)\b/i },
+  { preset: 'pro-pallet-wrapper', subject: 'wrapper', subjects: ['wrapper', 'wrappers'], pattern: /\bpallet[\s-]wrappers?\s+(?:\w+ly\s+)?(whirred|whirs|whirring|hummed|hums|creaked|creaks|clicked|clicks|started|starts)\b/i },
+  { preset: 'pro-case-sealer', subject: 'sealer', subjects: ['sealer', 'sealers'], pattern: /\bcase\s+sealers?\s+(?:\w+ly\s+)?(thumped|thumps|clacked|clacks|whirred|whirs|hummed|hums|started|starts)\b/i },
+  { preset: 'pro-bag-sealer', subject: 'sealer', subjects: ['sealer', 'sealers'], pattern: /\bbag\s+sealers?\s+(?:\w+ly\s+)?(clicked|clicks|clicking|clacked|clacks|hissed|hisses|hummed|hums|started|starts)\b/i },
+  { preset: 'pro-palletizer', subject: 'palletizer', subjects: ['palletizer', 'palletizers', 'palletiser', 'palletisers'], pattern: /\bpalleti[sz]ers?\s+(?:\w+ly\s+)?(thumped|thumps|clanked|clanks|whirred|whirs|hummed|hums|started|starts)\b/i },
+  { preset: 'pro-case-packer', subject: 'packer', subjects: ['packer', 'packers'], pattern: /\bcase\s+packers?\s+(?:\w+ly\s+)?(thumped|thumps|clacked|clacks|rattled|rattles|hummed|hums|started|starts)\b/i },
+  { preset: 'pro-carton-erector', subject: 'erector', subjects: ['erector', 'erectors'], pattern: /\bcarton\s+erectors?\s+(?:\w+ly\s+)?(clacked|clacks|clicked|clicks|popped|pops|thumped|thumps|started|starts)\b/i },
+  { preset: 'pro-filling-machine', subject: 'machine', subjects: ['machine', 'machines'], pattern: /\bfilling\s+machines?\s+(?:\w+ly\s+)?(hissed|hisses|hissing|whirred|whirs|hummed|hums|clicked|clicks|started|starts)\b/i },
+  // The next packing-line candidates stayed silent or
+  // borrowed: a box sealer tapes boxes, an impulse sealer
+  // pulses a seam, a band sealer carries bags through belts,
+  // a depalletizer sweeps layers off, a capping machine spins
+  // caps (borrowing the conveyor when run), a bottle filler
+  // hisses nozzles, a can seamer rolls lids, a shrink tunnel
+  // blows hot air. A plain sealer, filler, seamer, tunnel or
+  // machine names none of them; sealing, capping or filling
+  // by hand is not the machine.
+  { preset: 'pro-box-sealer', subject: 'sealer', subjects: ['sealer','sealers'], pattern: /\bbox\s+sealers?\s+(?:\w+ly\s+)?(thumped|thumps|clacked|clacks|whirred|whirs|hummed|hums|started|starts)\b/i },
+  { preset: 'pro-impulse-sealer', subject: 'sealer', subjects: ['sealer','sealers'], pattern: /\bimpulse\s+sealers?\s+(?:\w+ly\s+)?(clicked|clicks|clicking|clacked|clacks|hissed|hisses|hummed|hums|started|starts)\b/i },
+  { preset: 'pro-band-sealer', subject: 'sealer', subjects: ['sealer','sealers'], pattern: /\bband\s+sealers?\s+(?:\w+ly\s+)?(hummed|hums|whirred|whirs|clicked|clicks|started|starts)\b/i },
+  { preset: 'pro-depalletizer', subject: 'depalletizer', subjects: ['depalletizer','depalletizers','depalletiser','depalletisers'], pattern: /\bdepalleti[sz]ers?\s+(?:\w+ly\s+)?(clanked|clanks|thumped|thumps|whirred|whirs|hummed|hums|started|starts)\b/i },
+  { preset: 'pro-capping-machine', subject: 'machine', subjects: ['machine','machines'], pattern: /\bcapping\s+machines?\s+(?:\w+ly\s+)?(whirred|whirs|whirring|clicked|clicks|clacked|clacks|hummed|hums|started|starts)\b/i },
+  { preset: 'pro-bottle-filler', subject: 'filler', subjects: ['filler','fillers'], pattern: /\bbottle\s+fillers?\s+(?:\w+ly\s+)?(hissed|hisses|hissing|whirred|whirs|hummed|hums|clicked|clicks|started|starts)\b/i },
+  { preset: 'pro-can-seamer', subject: 'seamer', subjects: ['seamer','seamers'], pattern: /\bcan\s+seamers?\s+(?:\w+ly\s+)?(clacked|clacks|clacking|clicked|clicks|whirred|whirs|hummed|hums|started|starts)\b/i },
+  { preset: 'pro-shrink-tunnel', subject: 'tunnel', subjects: ['tunnel','tunnels'], pattern: /\bshrink\s+tunnels?\s+(?:\w+ly\s+)?(hummed|hums|whirred|whirs|hissed|hisses|started|starts)\b/i },
+  // Packing-line inspection/finishing stayed silent or
+  // borrowed: a flow wrapper seals film, a blister machine
+  // presses foil, a thermoformer moulds sheet, a
+  // checkweigher weighs packs, a metal detector beeps, an
+  // inkjet/date coder sprays dates, a sorting machine
+  // diverts parcels, a roller conveyor rumbles cases (the
+  // plain conveyor keeps its own). A plain wrapper, machine,
+  // detector, coder or conveyor names none of them.
+  { preset: 'pro-flow-wrapper', subject: 'wrapper', subjects: ['wrapper','wrappers'], pattern: /\bflow[\s-]wrappers?\s+(?:\w+ly\s+)?(whirred|whirs|whirring|clacked|clacks|hummed|hums|started|starts)\b/i },
+  { preset: 'pro-blister-machine', subject: 'machine', subjects: ['machine','machines'], pattern: /\bblister\s+machines?\s+(?:\w+ly\s+)?(thumped|thumps|clacked|clacks|whirred|whirs|hummed|hums|started|starts)\b/i },
+  { preset: 'pro-thermoformer', subject: 'thermoformer', subjects: ['thermoformer','thermoformers'], pattern: /\bthermoformers?\s+(?:\w+ly\s+)?(hummed|hums|hissed|hisses|whirred|whirs|started|starts)\b/i },
+  { preset: 'pro-checkweigher', subject: 'checkweigher', subjects: ['checkweigher','checkweighers'], pattern: /\bcheckweighers?\s+(?:\w+ly\s+)?(beeped|beeps|clicked|clicks|whirred|whirs|hummed|hums|started|starts)\b/i },
+  { preset: 'pro-metal-detector', subject: 'detector', subjects: ['detector','detectors'], pattern: /\bmetal\s+detectors?\s+(?:\w+ly\s+)?(beeped|beeps|beeping|hummed|hums|clicked|clicks|started|starts)\b/i },
+  { preset: 'pro-inkjet-coder', subject: 'coder', subjects: ['coder','coders'], pattern: /\b(?:inkjet|date)\s+coders?\s+(?:\w+ly\s+)?(clicked|clicks|hissed|hisses|whirred|whirs|hummed|hums|started|starts)\b/i },
+  { preset: 'pro-sorting-machine', subject: 'machine', subjects: ['machine','machines'], pattern: /\bsorting\s+machines?\s+(?:\w+ly\s+)?(clacked|clacks|thumped|thumps|whirred|whirs|hummed|hums|started|starts)\b/i },
+  { preset: 'pro-roller-conveyor', subject: 'conveyor', subjects: ['conveyor','conveyors'], pattern: /\broller\s+conveyors?\s+(?:\w+ly\s+)?(rumbled|rumbles|clanked|clanks|whirred|whirs|hummed|hums|started|starts)\b/i },
+  // More packing machines stayed silent or borrowed a
+  // neighbour: tray/cup/lid sealers press their own lids
+  // (a plain sealer names none), a bundler straps bundles,
+  // a sleeve wrapper slides sleeves (plain wrapper silent),
+  // pouch/rotary fillers dose their own way (plain filler
+  // silent), a cartoner tucks cartons (not the erector).
+  { preset: 'pro-tray-sealer', subject: 'sealer', subjects: ['sealer','sealers'], pattern: /\btray\s+sealers?\s+(?:\w+ly\s+)?(thumped|thumps|clacked|clacks|hissed|hisses|hummed|hums|started|starts)\b/i },
+  { preset: 'pro-cup-sealer', subject: 'sealer', subjects: ['sealer','sealers'], pattern: /\bcup\s+sealers?\s+(?:\w+ly\s+)?(clicked|clicks|clacked|clacks|hissed|hisses|hummed|hums|started|starts)\b/i },
+  { preset: 'pro-lid-sealer', subject: 'sealer', subjects: ['sealer','sealers'], pattern: /\blid\s+sealers?\s+(?:\w+ly\s+)?(thumped|thumps|clacked|clacks|clicked|clicks|hummed|hums|started|starts)\b/i },
+  { preset: 'pro-bundler', subject: 'bundler', subjects: ['bundler','bundlers'], pattern: /\bbundlers?\s+(?:\w+ly\s+)?(whirred|whirs|clacked|clacks|snapped|snaps|hummed|hums|started|starts)\b/i },
+  { preset: 'pro-sleeve-wrapper', subject: 'wrapper', subjects: ['wrapper','wrappers'], pattern: /\bsleeve[\s-]wrappers?\s+(?:\w+ly\s+)?(whirred|whirs|hissed|hisses|hummed|hums|started|starts)\b/i },
+  { preset: 'pro-pouch-filler', subject: 'filler', subjects: ['filler','fillers'], pattern: /\bpouch\s+fillers?\s+(?:\w+ly\s+)?(rattled|rattles|clicked|clicks|hissed|hisses|hummed|hums|started|starts)\b/i },
+  { preset: 'pro-cartoner', subject: 'cartoner', subjects: ['cartoner','cartoners'], pattern: /\bcartoners?\s+(?:\w+ly\s+)?(clacked|clacks|thumped|thumps|clicked|clicks|hummed|hums|started|starts)\b/i },
+  { preset: 'pro-rotary-filler', subject: 'filler', subjects: ['filler','fillers'], pattern: /\brotary\s+fillers?\s+(?:\w+ly\s+)?(hummed|hums|whirred|whirs|hissed|hisses|started|starts)\b/i },
+  // Pharma-line machines stayed silent or borrowed a
+  // neighbour: tablet press punches (not printing press),
+  // capsule/auger/piston fillers dose their own way (plain
+  // filler silent), granulator chops, coating pan tumbles
+  // (plain pan silent), sachet/counting machines seal and
+  // count (plain machine names none).
+  { preset: 'pro-tablet-press', subject: 'press', subjects: ['press','presses'], pattern: /\btablet\s+press(?:es)?\s+(?:\w+ly\s+)?(thumped|thumps|clacked|clacks|whirred|whirs|hummed|hums|started|starts)\b/i },
+  { preset: 'pro-capsule-filler', subject: 'filler', subjects: ['filler','fillers'], pattern: /\bcapsule\s+fillers?\s+(?:\w+ly\s+)?(rattled|rattles|clicked|clicks|whirred|whirs|hummed|hums|started|starts)\b/i },
+  { preset: 'pro-granulator', subject: 'granulator', subjects: ['granulator','granulators'], pattern: /\bgranulators?\s+(?:\w+ly\s+)?(buzzed|buzzes|whirred|whirs|hummed|hums|rattled|rattles|started|starts)\b/i },
+  { preset: 'pro-coating-pan', subject: 'pan', subjects: ['pan','pans'], pattern: /\bcoating\s+pans?\s+(?:\w+ly\s+)?(rumbled|rumbles|hummed|hums|whirred|whirs|hissed|hisses|started|starts)\b/i },
+  { preset: 'pro-sachet-machine', subject: 'machine', subjects: ['machine','machines'], pattern: /\bsachet\s+machines?\s+(?:\w+ly\s+)?(snapped|snaps|clicked|clicks|whirred|whirs|hummed|hums|started|starts)\b/i },
+  { preset: 'pro-auger-filler', subject: 'filler', subjects: ['filler','fillers'], pattern: /\bauger\s+fillers?\s+(?:\w+ly\s+)?(whirred|whirs|hummed|hums|clicked|clicks|started|starts)\b/i },
+  { preset: 'pro-piston-filler', subject: 'filler', subjects: ['filler','fillers'], pattern: /\bpiston\s+fillers?\s+(?:\w+ly\s+)?(hissed|hisses|clicked|clicks|whirred|whirs|hummed|hums|started|starts)\b/i },
+  { preset: 'pro-counting-machine', subject: 'machine', subjects: ['machine','machines'], pattern: /\bcounting\s+machines?\s+(?:\w+ly\s+)?(rattled|rattles|clicked|clicks|whirred|whirs|hummed|hums|started|starts)\b/i },
+  // Stick-pack/vacuum-filler, bottle/rotary cappers,
+  // wrap/front-back labellers and industrial mixer/blender
+  // stayed silent or borrowed sachet, vacuum sealer, capping
+  // machine, labelling machine or kitchen blender. Plain
+  // machine/filler/capper/labeller/mixer names none; the
+  // industrial modifier owns the big mixer/blender.
+  { preset: 'pro-stick-pack-machine', subject: 'machine', subjects: ['machine','machines'], pattern: /\bstick[\s-]pack\s+machines?\s+(?:\w+ly\s+)?(snapped|snaps|clicked|clicks|whirred|whirs|hummed|hums|started|starts)\b/i },
+  { preset: 'pro-vacuum-filler', subject: 'filler', subjects: ['filler','fillers'], pattern: /\bvacuum\s+fillers?\s+(?:\w+ly\s+)?(hissed|hisses|clicked|clicks|whirred|whirs|hummed|hums|started|starts)\b/i },
+  { preset: 'pro-bottle-capper', subject: 'capper', subjects: ['capper','cappers'], pattern: /\bbottle\s+cappers?\s+(?:\w+ly\s+)?(clicked|clicks|clacked|clacks|whirred|whirs|hummed|hums|started|starts)\b/i },
+  { preset: 'pro-rotary-capper', subject: 'capper', subjects: ['capper','cappers'], pattern: /\brotary\s+cappers?\s+(?:\w+ly\s+)?(clacked|clacks|clicked|clicks|whirred|whirs|hummed|hums|started|starts)\b/i },
+  { preset: 'pro-wrap-labeller', subject: 'labeller', subjects: ['labeller','labellers','labeler','labelers'], pattern: /\bwrap(?:[\s-]around)?\s+labell?ers?\s+(?:\w+ly\s+)?(whirred|whirs|clicked|clicks|hummed|hums|started|starts)\b/i },
+  { preset: 'pro-front-back-labeller', subject: 'labeller', subjects: ['labeller','labellers','labeler','labelers'], pattern: /\bfront[\s-]and[\s-]back\s+labell?ers?\s+(?:\w+ly\s+)?(clicked|clicks|clacked|clacks|whirred|whirs|hummed|hums|started|starts)\b/i },
+  { preset: 'pro-industrial-mixer', subject: 'mixer', subjects: ['mixer','mixers'], pattern: /\bindustrial\s+mixers?\s+(?:\w+ly\s+)?(rumbled|rumbles|churned|churns|whirred|whirs|hummed|hums|started|starts)\b/i },
+  { preset: 'pro-industrial-blender', subject: 'blender', subjects: ['blender','blenders'], pattern: /\bindustrial\s+blenders?\s+(?:\w+ly\s+)?(roared|roars|whirred|whirs|hummed|hums|started|starts)\b/i },
+  // Process-line machines stayed silent or borrowed the
+  // kitchen/industrial mixer and ball mill: ribbon/paddle
+  // mixers turn their own troughs (plain mixer is kitchen),
+  // homogenizer/emulsifier shear liquid, colloid/bead/hammer
+  // mills grind their own way (plain mill names none), a
+  // centrifuge spins its bowl up.
+  { preset: 'pro-ribbon-mixer', subject: 'mixer', subjects: ['mixer','mixers'], pattern: /\bribbon\s+mixers?\s+(?:\w+ly\s+)?(churned|churns|rumbled|rumbles|whirred|whirs|hummed|hums|started|starts)\b/i },
+  { preset: 'pro-paddle-mixer', subject: 'mixer', subjects: ['mixer','mixers'], pattern: /\bpaddle\s+mixers?\s+(?:\w+ly\s+)?(thumped|thumps|churned|churns|rumbled|rumbles|hummed|hums|started|starts)\b/i },
+  { preset: 'pro-homogenizer', subject: 'homogenizer', subjects: ['homogenizer','homogenizers','homogeniser','homogenisers'], pattern: /\bhomogeni[sz]ers?\s+(?:\w+ly\s+)?(hissed|hisses|whirred|whirs|hummed|hums|started|starts)\b/i },
+  { preset: 'pro-emulsifier', subject: 'emulsifier', subjects: ['emulsifier','emulsifiers'], pattern: /\bemulsifiers?\s+(?:\w+ly\s+)?(whirred|whirs|hummed|hums|buzzed|buzzes|started|starts)\b/i },
+  { preset: 'pro-colloid-mill', subject: 'mill', subjects: ['mill','mills'], pattern: /\bcolloid\s+mills?\s+(?:\w+ly\s+)?(ground|grinds|rumbled|rumbles|whirred|whirs|hummed|hums|started|starts)\b/i },
+  { preset: 'pro-bead-mill', subject: 'mill', subjects: ['mill','mills'], pattern: /\bbead\s+mills?\s+(?:\w+ly\s+)?(rattled|rattles|ground|grinds|whirred|whirs|hummed|hums|started|starts)\b/i },
+  { preset: 'pro-hammer-mill', subject: 'mill', subjects: ['mill','mills'], pattern: /\bhammer\s+mills?\s+(?:\w+ly\s+)?(pounded|pounds|thumped|thumps|rumbled|rumbles|roared|roars|started|starts)\b/i },
+  { preset: 'pro-centrifuge', subject: 'centrifuge', subjects: ['centrifuge','centrifuges'], pattern: /\bcentrifuges?\s+(?:\w+ly\s+)?(whirred|whirs|whirring|hummed|hums|spun|spins|started|starts)\b/i },
+  // Thermal/process machines stayed silent or borrowed the
+  // vacuum cleaner, coffee grinder, stand mixer or hair
+  // dryer: vacuum tumbler rolls under suction, meat grinder
+  // crushes through its plate, planetary mixer orbits its
+  // beater, retort/autoclave vent steam, freeze/spray/
+  // fluid-bed dryers each dry their own way. Plain tumbler,
+  // grinder, mixer or dryer names none of them.
+  { preset: 'pro-vacuum-tumbler', subject: 'tumbler', subjects: ['tumbler','tumblers'], pattern: /\bvacuum\s+tumblers?\s+(?:\w+ly\s+)?(tumbled|tumbles|rolled|rolls|rumbled|rumbles|hissed|hisses|started|starts)\b/i },
+  { preset: 'pro-meat-grinder', subject: 'grinder', subjects: ['grinder','grinders'], pattern: /\bmeat\s+grinders?\s+(?:\w+ly\s+)?(ground|grinds|whirred|whirs|hummed|hums|roared|roars|started|starts)\b/i },
+  { preset: 'pro-planetary-mixer', subject: 'mixer', subjects: ['mixer','mixers'], pattern: /\bplanetary\s+mixers?\s+(?:\w+ly\s+)?(whirred|whirs|churned|churns|hummed|hums|rumbled|rumbles|started|starts)\b/i },
+  { preset: 'pro-retort', subject: 'retort', subjects: ['retort','retorts'], pattern: /\bretorts?\s+(?:\w+ly\s+)?(hissed|hisses|vented|vents|rumbled|rumbles|hummed|hums|started|starts)\b/i },
+  { preset: 'pro-autoclave', subject: 'autoclave', subjects: ['autoclave','autoclaves'], pattern: /\bautoclaves?\s+(?:\w+ly\s+)?(hissed|hisses|vented|vents|hummed|hums|whirred|whirs|started|starts)\b/i },
+  { preset: 'pro-freeze-dryer', subject: 'dryer', subjects: ['dryer','dryers'], pattern: /\bfreeze[\s-]dryers?\s+(?:\w+ly\s+)?(hummed|hums|whirred|whirs|hissed|hisses|started|starts)\b/i },
+  { preset: 'pro-spray-dryer', subject: 'dryer', subjects: ['dryer','dryers'], pattern: /\bspray\s+dryers?\s+(?:\w+ly\s+)?(hissed|hisses|whirred|whirs|roared|roars|hummed|hums|started|starts)\b/i },
+  { preset: 'pro-fluid-bed-dryer', subject: 'dryer', subjects: ['dryer','dryers'], pattern: /\bfluid[\s-]bed\s+dryers?\s+(?:\w+ly\s+)?(bubbled|bubbles|rumbled|rumbles|hummed|hums|whirred|whirs|started|starts)\b/i },
+  // Bakery/food-process machines stayed silent or borrowed
+  // the hair dryer or oven tick: drum/rotary dryers dry by
+  // drum, a tunnel oven carries trays through heat, dough
+  // divider/sheeter work dough, a bowl cutter chops under
+  // its lid, a sausage stuffer fills casings and a blast
+  // chiller blasts cold air. Plain dryer, oven, divider,
+  // sheeter, cutter, stuffer or chiller names none of them.
+  { preset: 'pro-drum-dryer', subject: 'dryer', subjects: ['dryer','dryers'], pattern: /\bdrum\s+dryers?\s+(?:\w+ly\s+)?(rumbled|rumbles|scraped|scrapes|whirred|whirs|hummed|hums|started|starts)\b/i },
+  { preset: 'pro-rotary-dryer', subject: 'dryer', subjects: ['dryer','dryers'], pattern: /\brotary\s+dryers?\s+(?:\w+ly\s+)?(rumbled|rumbles|roared|roars|hissed|hisses|whirred|whirs|hummed|hums|started|starts)\b/i },
+  { preset: 'pro-tunnel-oven', subject: 'oven', subjects: ['oven','ovens'], pattern: /\btunnel\s+ovens?\s+(?:\w+ly\s+)?(rumbled|rumbles|hummed|hums|roared|roars|whirred|whirs|started|starts)\b/i },
+  { preset: 'pro-dough-divider', subject: 'divider', subjects: ['divider','dividers'], pattern: /\bdough\s+dividers?\s+(?:\w+ly\s+)?(thumped|thumps|clacked|clacks|clicked|clicks|whirred|whirs|hummed|hums|started|starts)\b/i },
+  { preset: 'pro-dough-sheeter', subject: 'sheeter', subjects: ['sheeter','sheeters'], pattern: /\bdough\s+sheeters?\s+(?:\w+ly\s+)?(squeaked|squeaks|slapped|slaps|whirred|whirs|hummed|hums|started|starts)\b/i },
+  { preset: 'pro-bowl-cutter', subject: 'cutter', subjects: ['cutter','cutters'], pattern: /\bbowl\s+cutters?\s+(?:\w+ly\s+)?(chopped|chops|buzzed|buzzes|whirred|whirs|roared|roars|hummed|hums|started|starts)\b/i },
+  { preset: 'pro-sausage-stuffer', subject: 'stuffer', subjects: ['stuffer','stuffers'], pattern: /\bsausage\s+stuffers?\s+(?:\w+ly\s+)?(hissed|hisses|squeaked|squeaks|hummed|hums|whirred|whirs|started|starts)\b/i },
+  { preset: 'pro-blast-chiller', subject: 'chiller', subjects: ['chiller','chillers'], pattern: /\bblast\s+chillers?\s+(?:\w+ly\s+)?(roared|roars|hummed|hums|whirred|whirs|hissed|hisses|started|starts)\b/i },
+  // Print-shop/office machines stayed silent or borrowed
+  // the desktop printer: screen printer pulls a squeegee,
+  // pad printer stamps, offset press rolls cylinders,
+  // photocopier sweeps its light bar, fax machine feeds
+  // pages (its beep keeps its own), plotter steps a pen,
+  // 3D printer lays filament, shredder chews sheets. A
+  // plain printer, press or machine names none of them.
+  { preset: 'pro-screen-printer', subject: 'printer', subjects: ['printer', 'printers'], pattern: /\bscreen\s+printers?\s+(?:\w+ly\s+)?(clacked|clacks|clicked|clicks|squeaked|squeaks|thumped|thumps|whirred|whirs|hummed|hums|started|starts)\b/i },
+  { preset: 'pro-pad-printer', subject: 'printer', subjects: ['printer', 'printers'], pattern: /\bpad\s+printers?\s+(?:\w+ly\s+)?(clicked|clicks|clacked|clacks|thumped|thumps|whirred|whirs|hummed|hums|started|starts)\b/i },
+  { preset: 'pro-offset-press', subject: 'press', subjects: ['press', 'presses'], pattern: /\boffset\s+press(?:es)?\s+(?:\w+ly\s+)?(rumbled|rumbles|clanked|clanks|hummed|hums|rolled|rolls|thumped|thumps|ran|runs|started|starts)\b/i },
+  { preset: 'pro-photocopier', subject: 'photocopier', subjects: ['photocopier', 'photocopiers', 'copier', 'copiers'], pattern: /\b(?:photo)?copiers?\s+(?:\w+ly\s+)?(whirred|whirs|whirring|hummed|hums|clicked|clicks|clacked|clacks|ran|runs|started|starts)\b/i },
+  { preset: 'pro-fax-machine', subject: 'machine', subjects: ['machine', 'machines'], pattern: /\bfax\s+machines?\s+(?:\w+ly\s+)?(whirred|whirs|whirring|clicked|clicks|hummed|hums|started|starts)\b/i },
+  { preset: 'pro-plotter', subject: 'plotter', subjects: ['plotter', 'plotters'], pattern: /\bplotters?\s+(?:\w+ly\s+)?(whirred|whirs|whirring|clicked|clicks|hummed|hums|buzzed|buzzes|started|starts)\b/i },
+  { preset: 'pro-3d-printer', subject: 'printer', subjects: ['printer', 'printers'], pattern: /\b3d\s+printers?\s+(?:\w+ly\s+)?(whirred|whirs|whirring|hummed|hums|buzzed|buzzes|clicked|clicks|started|starts)\b/i },
+  { preset: 'pro-shredder', subject: 'shredder', subjects: ['shredder', 'shredders'], pattern: /\b(?:paper\s+)?shredders?\s+(?:\w+ly\s+)?(whirred|whirs|whirring|buzzed|buzzes|ground|grinds|rattled|rattles|chewed|chews|started|starts)\b/i },
+  // Letterpress/risograph/flexo/gravure presses, document
+  // scanner and textile machines were silent or borrowed
+  // sewing/printing press. Plain press/scanner/machine and
+  // hand embroidery/knitting name none of them.
+  { preset: 'pro-letterpress', subject: 'letterpress', subjects: ['letterpress', 'letterpresses'], pattern: /\bletterpress(?:es)?\s+(?:\w+ly\s+)?(thumped|thumps|clanked|clanks|clacked|clacks|hummed|hums|ran|runs|started|starts)\b/i },
+  { preset: 'pro-risograph', subject: 'risograph', subjects: ['risograph', 'risographs'], pattern: /\brisographs?\s+(?:\w+ly\s+)?(hummed|hums|whirred|whirs|clacked|clacks|ran|runs|started|starts)\b/i },
+  { preset: 'pro-flexo-press', subject: 'press', subjects: ['press', 'presses'], pattern: /\bflexo(?:graphic)?\s+press(?:es)?\s+(?:\w+ly\s+)?(rumbled|rumbles|hummed|hums|whirred|whirs|rolled|rolls|ran|runs|started|starts)\b/i },
+  { preset: 'pro-gravure-press', subject: 'press', subjects: ['press', 'presses'], pattern: /\bgravure\s+press(?:es)?\s+(?:\w+ly\s+)?(rumbled|rumbles|hummed|hums|whirred|whirs|rolled|rolls|ran|runs|started|starts)\b/i },
+  { preset: 'pro-document-scanner', subject: 'scanner', subjects: ['scanner', 'scanners'], pattern: /\b(?:document|flatbed)\s+scanners?\s+(?:\w+ly\s+)?(whirred|whirs|hummed|hums|clicked|clicks|ran|runs|started|starts)\b/i },
+  { preset: 'pro-embroidery-machine', subject: 'machine', subjects: ['machine', 'machines'], pattern: /\bembroidery\s+machines?\s+(?:\w+ly\s+)?(whirred|whirs|clicked|clicks|clattered|clatters|hummed|hums|ran|runs|started|starts)\b/i },
+  { preset: 'pro-knitting-machine', subject: 'machine', subjects: ['machine', 'machines'], pattern: /\bknitting\s+machines?\s+(?:\w+ly\s+)?(clicked|clicks|clacked|clacks|clattered|clatters|whirred|whirs|hummed|hums|ran|runs|started|starts)\b/i },
+  { preset: 'pro-overlock-machine', subject: 'machine', subjects: ['machine', 'machines'], pattern: /\b(?:overlock|serger)\s+machines?\s+(?:\w+ly\s+)?(whirred|whirs|clicked|clicks|clattered|clatters|hummed|hums|ran|runs|started|starts)\b|\bsergers?\s+(?:\w+ly\s+)?(whirred|whirs|clicked|clicks|clattered|clatters|hummed|hums|ran|runs|started|starts)\b/i },
 ];
 
 /**
@@ -830,7 +1010,7 @@ function figurativeSubject(rule: EventRule, text: string): boolean {
   if (rule.preset === 'pro-fly-press' && /\bpress(?:es)?\b/i.test(text) && !/\bfly\s+press(?:es)?\b/i.test(text)) return true;
   if (rule.preset === 'pro-arbor-press' && /\bpress(?:es)?\b/i.test(text) && !/\barbor\s+press(?:es)?\b/i.test(text)) return true;
   if ((rule.preset === 'pro-power-hammer' || rule.preset === 'pro-treadle-hammer' || rule.preset === 'pro-steam-hammer' || rule.preset === 'pro-drop-hammer' || rule.preset === 'pro-air-hammer') && /\btrip\s+hammers?\b/i.test(text)) return true;
-  if ((rule.preset === 'pro-hydraulic-press' || rule.preset === 'pro-printing-press') && /\b(?:punch|screw|fly|arbor|coining|embossing)\s+press(?:es)?\b/i.test(text)) return true;
+  if ((rule.preset === 'pro-hydraulic-press' || rule.preset === 'pro-printing-press') && /\b(?:punch|screw|fly|arbor|coining|embossing|offset|tablet|flexo(?:graphic)?|gravure)\s+press(?:es)?\b/i.test(text)) return true;
   // The modifier owns each finishing machine: a plain
   // mill, machine, press or cutter earns none of these,
   // and the conveyor returns the slitting and laminating
@@ -859,6 +1039,98 @@ function figurativeSubject(rule: EventRule, text: string): boolean {
   if (rule.preset === 'pro-envelope-machine' && /\bmachines?\b/i.test(text) && !/\benvelope\s+machines?\b/i.test(text)) return true;
   if (rule.preset === 'pro-labelling-machine' && /\bmachines?\b/i.test(text) && !/\blabell?ing\s+machines?\b/i.test(text)) return true;
   if (rule.preset === 'pro-banding-machine' && /\bmachines?\b/i.test(text) && !/\bbanding\s+machines?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-corner-rounder' && /\brounders?\b/i.test(text) && !/\bcorner[\s-]rounders?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-paper-drill' && /\bdrills?\b/i.test(text) && !/\bpaper\s+drills?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-drill' && /\bpaper\s+drills?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-envelope-sealer' && /\bsealers?\b/i.test(text) && !/\benvelope\s+sealers?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-label-applicator' && /\bapplicators?\b/i.test(text) && !/\blabel\s+applicators?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-carton-sealer' && /\bsealers?\b/i.test(text) && !/\bcarton\s+sealers?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-stretch-wrapper' && /\bwrappers?\b/i.test(text) && !/\bstretch[\s-]wrappers?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-vacuum-sealer' && /\bsealers?\b/i.test(text) && !/\bvacuum\s+sealers?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-vacuum' && /\bvacuum\s+sealers?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-heat-sealer' && /\bsealers?\b/i.test(text) && !/\bheat\s+sealers?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-tape-machine' && /\bmachines?\b/i.test(text) && !/\btape\s+machines?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-pallet-wrapper' && /\bwrappers?\b/i.test(text) && !/\bpallet[\s-]wrappers?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-case-sealer' && /\bsealers?\b/i.test(text) && !/\bcase\s+sealers?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-bag-sealer' && /\bsealers?\b/i.test(text) && !/\bbag\s+sealers?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-case-packer' && /\bpackers?\b/i.test(text) && !/\bcase\s+packers?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-carton-erector' && /\berectors?\b/i.test(text) && !/\bcarton\s+erectors?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-filling-machine' && /\bmachines?\b/i.test(text) && !/\bfilling\s+machines?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-box-sealer' && /\bsealers?\b/i.test(text) && !/\bbox\s+sealers?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-impulse-sealer' && /\bsealers?\b/i.test(text) && !/\bimpulse\s+sealers?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-band-sealer' && /\bsealers?\b/i.test(text) && !/\bband\s+sealers?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-capping-machine' && /\bmachines?\b/i.test(text) && !/\bcapping\s+machines?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-bottle-filler' && /\bfillers?\b/i.test(text) && !/\bbottle\s+fillers?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-can-seamer' && /\bseamers?\b/i.test(text) && !/\bcan\s+seamers?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-shrink-tunnel' && /\btunnels?\b/i.test(text) && !/\bshrink\s+tunnels?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-flow-wrapper' && /\bwrappers?\b/i.test(text) && !/\bflow[\s-]wrappers?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-blister-machine' && /\bmachines?\b/i.test(text) && !/\bblister\s+machines?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-metal-detector' && /\bdetectors?\b/i.test(text) && !/\bmetal\s+detectors?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-inkjet-coder' && /\bcoders?\b/i.test(text) && !/\b(?:inkjet|date)\s+coders?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-sorting-machine' && /\bmachines?\b/i.test(text) && !/\bsorting\s+machines?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-roller-conveyor' && /\bconveyors?\b/i.test(text) && !/\broller\s+conveyors?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-tray-sealer' && /\bsealers?\b/i.test(text) && !/\btray\s+sealers?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-cup-sealer' && /\bsealers?\b/i.test(text) && !/\bcup\s+sealers?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-lid-sealer' && /\bsealers?\b/i.test(text) && !/\blid\s+sealers?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-sleeve-wrapper' && /\bwrappers?\b/i.test(text) && !/\bsleeve[\s-]wrappers?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-pouch-filler' && /\bfillers?\b/i.test(text) && !/\bpouch\s+fillers?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-rotary-filler' && /\bfillers?\b/i.test(text) && !/\brotary\s+fillers?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-tablet-press' && /\bpress(?:es)?\b/i.test(text) && !/\btablet\s+press(?:es)?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-capsule-filler' && /\bfillers?\b/i.test(text) && !/\bcapsule\s+fillers?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-coating-pan' && /\bpans?\b/i.test(text) && !/\bcoating\s+pans?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-sachet-machine' && /\bmachines?\b/i.test(text) && !/\bsachet\s+machines?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-auger-filler' && /\bfillers?\b/i.test(text) && !/\bauger\s+fillers?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-piston-filler' && /\bfillers?\b/i.test(text) && !/\bpiston\s+fillers?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-counting-machine' && /\bmachines?\b/i.test(text) && !/\bcounting\s+machines?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-stick-pack-machine' && /\bmachines?\b/i.test(text) && !/\bstick[\s-]pack\s+machines?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-vacuum-filler' && /\bfillers?\b/i.test(text) && !/\bvacuum\s+fillers?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-vacuum' && /\bvacuum\s+fillers?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-conveyor' && /\bstick[\s-]pack\s+machines?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-bottle-capper' && /\bcappers?\b/i.test(text) && !/\bbottle\s+cappers?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-rotary-capper' && /\bcappers?\b/i.test(text) && !/\brotary\s+cappers?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-wrap-labeller' && /\blabell?ers?\b/i.test(text) && !/\bwrap(?:[\s-]around)?\s+labell?ers?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-front-back-labeller' && /\blabell?ers?\b/i.test(text) && !/\bfront[\s-]and[\s-]back\s+labell?ers?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-industrial-mixer' && /\bmixers?\b/i.test(text) && !/\bindustrial\s+mixers?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-industrial-blender' && /\bblenders?\b/i.test(text) && !/\bindustrial\s+blenders?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-blender' && /\bindustrial\s+blenders?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-ribbon-mixer' && /\bmixers?\b/i.test(text) && !/\bribbon\s+mixers?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-paddle-mixer' && /\bmixers?\b/i.test(text) && !/\bpaddle\s+mixers?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-stand-mixer' && /\b(?:ribbon|paddle)\s+mixers?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-colloid-mill' && /\bmills?\b/i.test(text) && !/\bcolloid\s+mills?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-bead-mill' && /\bmills?\b/i.test(text) && !/\bbead\s+mills?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-hammer-mill' && /\bmills?\b/i.test(text) && !/\bhammer\s+mills?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-steel-strike' && /\bhammer\s+mills?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-vacuum-tumbler' && /\btumblers?\b/i.test(text) && !/\bvacuum\s+tumblers?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-vacuum' && /\bvacuum\s+tumblers?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-meat-grinder' && /\bgrinders?\b/i.test(text) && !/\bmeat\s+grinders?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-planetary-mixer' && /\bmixers?\b/i.test(text) && !/\bplanetary\s+mixers?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-stand-mixer' && /\bplanetary\s+mixers?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-freeze-dryer' && /\bdryers?\b/i.test(text) && !/\bfreeze[\s-]dryers?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-spray-dryer' && /\bdryers?\b/i.test(text) && !/\bspray\s+dryers?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-fluid-bed-dryer' && /\bdryers?\b/i.test(text) && !/\bfluid[\s-]bed\s+dryers?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-drum-dryer' && /\bdryers?\b/i.test(text) && !/\bdrum\s+dryers?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-rotary-dryer' && /\bdryers?\b/i.test(text) && !/\brotary\s+dryers?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-tunnel-oven' && /\bovens?\b/i.test(text) && !/\btunnel\s+ovens?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-oven-tick' && /\btunnel\s+ovens?\b/i.test(text) && !/\b(?:kitchen\s+)?ovens?\s+(?:\w+ly\s+)?(?:ticked|ticks|clicked|clicks|clinked|clinks)\b/i.test(text.replace(/\btunnel\s+ovens?/gi, ''))) return true;
+  if (rule.preset === 'pro-dough-divider' && /\bdividers?\b/i.test(text) && !/\bdough\s+dividers?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-dough-sheeter' && /\bsheeters?\b/i.test(text) && !/\bdough\s+sheeters?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-bowl-cutter' && /\bcutters?\b/i.test(text) && !/\bbowl\s+cutters?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-sausage-stuffer' && /\bstuffers?\b/i.test(text) && !/\bsausage\s+stuffers?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-blast-chiller' && /\bchillers?\b/i.test(text) && !/\bblast\s+chillers?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-hair-dryer' && /\b(?:freeze[\s-]|spray\s+|fluid[\s-]bed\s+|drum\s+|rotary\s+)dryers?\b/i.test(text) && !/\bhair\s+dryers?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-conveyor' && /\broller\s+conveyors?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-screen-printer' && /\bprinters?\b/i.test(text) && !/\bscreen\s+printers?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-pad-printer' && /\bprinters?\b/i.test(text) && !/\bpad\s+printers?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-3d-printer' && /\bprinters?\b/i.test(text) && !/\b3d\s+printers?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-printer' && /\b(?:screen|pad|3d)\s+printers?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-offset-press' && /\bpress(?:es)?\b/i.test(text) && !/\boffset\s+press(?:es)?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-fax-machine' && /\bmachines?\b/i.test(text) && !/\bfax\s+machines?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-flexo-press' && /\bpress(?:es)?\b/i.test(text) && !/\bflexo(?:graphic)?\s+press(?:es)?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-gravure-press' && /\bpress(?:es)?\b/i.test(text) && !/\bgravure\s+press(?:es)?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-document-scanner' && /\bscanners?\b/i.test(text) && !/\b(?:document|flatbed)\s+scanners?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-embroidery-machine' && /\bmachines?\b/i.test(text) && !/\bembroidery\s+machines?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-knitting-machine' && /\bmachines?\b/i.test(text) && !/\bknitting\s+machines?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-overlock-machine' && /\bmachines?\b/i.test(text) && !/\b(?:overlock|serger)\s+machines?\b/i.test(text)) return true;
   // A jet ski is a watercraft, not an aircraft: the jet modifier
   // belongs to the ski, and a plain ski (snow) earns no engine.
   if (rule.preset === 'pro-aircraft-pass' && /\bjet\s+skis?\b/i.test(text) && !/\b(?:plane|aircraft)s?\b/i.test(text)) return true;
@@ -974,7 +1246,7 @@ function figurativeSubject(rule: EventRule, text: string): boolean {
   // "she turned it on" after an espresso/washing/sewing/bread
   // machine was named is that appliance starting, not a
   // conveyor — the modifier owns the machine, as with makers.
-  if (rule.preset === 'pro-conveyor' && /\b(?:espresso|washing|sewing|bread|rowing|tunnel boring|milking|threshing|winnowing|milling|slitting|laminating|folding|binding|perforating|collating|creasing|scoring|numbering|strapping|jogging|envelope|labell?ing|banding)\s+machines?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-conveyor' && /\b(?:espresso|washing|sewing|bread|rowing|tunnel boring|milking|threshing|winnowing|milling|slitting|laminating|folding|binding|perforating|collating|creasing|scoring|numbering|strapping|jogging|envelope|labell?ing|banding|tape|filling|fax|capping|embroidery|knitting|overlock|serger|blister|sorting|sachet|counting)\s+machines?\b/i.test(text)) return true;
   const subj = rule.subjects.join('|');
   // subject of <abstract>: train of thought, wave of relief…
   if (new RegExp(`\\b(?:${subj})\\s+of\\s+(?:the\\s+)?(?:${ABSTRACT_OF})\\b`, 'i').test(text)) return true;
@@ -1683,6 +1955,119 @@ const TRANSITIVE: Record<string, { verbs: string[]; objects?: string[] }> = {
   'pro-envelope-machine': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['machine', 'machines'] },
   'pro-labelling-machine': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['machine', 'machines'] },
   'pro-banding-machine': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['machine', 'machines'] },
+  // "She ran the corner rounder / paper drill / envelope
+  // sealer / label applicator / carton sealer / stretch
+  // wrapper / vacuum sealer / heat sealer": the machine
+  // itself is the object. Rounding a corner, drilling a
+  // wall, sealing an envelope or carton, sticking a label
+  // and wrapping a parcel by hand name none of them.
+  'pro-corner-rounder': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['rounder', 'rounders'] },
+  'pro-paper-drill': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['drill', 'drills'] },
+  'pro-envelope-sealer': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['sealer', 'sealers'] },
+  'pro-label-applicator': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['applicator', 'applicators'] },
+  'pro-carton-sealer': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['sealer', 'sealers'] },
+  'pro-stretch-wrapper': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['wrapper', 'wrappers'] },
+  'pro-vacuum-sealer': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['sealer', 'sealers'] },
+  'pro-heat-sealer': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['sealer', 'sealers'] },
+  // "She ran the tape machine / pallet wrapper / case
+  // sealer / bag sealer / palletizer / case packer /
+  // carton erector / filling machine": the machine itself
+  // is the object. Taping a parcel, wrapping a gift,
+  // sealing a bag and packing a case by hand name none.
+  'pro-tape-machine': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['machine', 'machines'] },
+  'pro-pallet-wrapper': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['wrapper', 'wrappers'] },
+  'pro-case-sealer': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['sealer', 'sealers'] },
+  'pro-bag-sealer': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['sealer', 'sealers'] },
+  'pro-palletizer': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['palletizer', 'palletizers', 'palletiser', 'palletisers'] },
+  'pro-case-packer': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['packer', 'packers'] },
+  'pro-carton-erector': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['erector', 'erectors'] },
+  'pro-filling-machine': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['machine', 'machines'] },
+  // "She ran the box/impulse/band sealer, depalletizer,
+  // capping machine, bottle filler, can seamer or shrink
+  // tunnel": the machine itself is the object.
+  'pro-box-sealer': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['sealer', 'sealers'] },
+  'pro-impulse-sealer': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['sealer', 'sealers'] },
+  'pro-band-sealer': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['sealer', 'sealers'] },
+  'pro-depalletizer': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['depalletizer', 'depalletizers', 'depalletiser', 'depalletisers'] },
+  'pro-capping-machine': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['machine', 'machines'] },
+  'pro-bottle-filler': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['filler', 'fillers'] },
+  'pro-can-seamer': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['seamer', 'seamers'] },
+  'pro-shrink-tunnel': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['tunnel', 'tunnels'] },
+  'pro-flow-wrapper': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['wrapper', 'wrappers'] },
+  'pro-blister-machine': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['machine', 'machines'] },
+  'pro-thermoformer': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['thermoformer', 'thermoformers'] },
+  'pro-checkweigher': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['checkweigher', 'checkweighers'] },
+  'pro-metal-detector': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['detector', 'detectors'] },
+  'pro-inkjet-coder': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['coder', 'coders'] },
+  'pro-sorting-machine': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['machine', 'machines'] },
+  'pro-roller-conveyor': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['conveyor', 'conveyors'] },
+  'pro-tray-sealer': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['sealer', 'sealers'] },
+  'pro-cup-sealer': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['sealer', 'sealers'] },
+  'pro-lid-sealer': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['sealer', 'sealers'] },
+  'pro-bundler': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['bundler', 'bundlers'] },
+  'pro-sleeve-wrapper': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['wrapper', 'wrappers'] },
+  'pro-pouch-filler': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['filler', 'fillers'] },
+  'pro-cartoner': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['cartoner', 'cartoners'] },
+  'pro-rotary-filler': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['filler', 'fillers'] },
+  'pro-tablet-press': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['press', 'presses'] },
+  'pro-capsule-filler': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['filler', 'fillers'] },
+  'pro-granulator': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['granulator', 'granulators'] },
+  'pro-coating-pan': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['pan', 'pans'] },
+  'pro-sachet-machine': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['machine', 'machines'] },
+  'pro-auger-filler': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['filler', 'fillers'] },
+  'pro-piston-filler': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['filler', 'fillers'] },
+  'pro-counting-machine': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['machine', 'machines'] },
+  'pro-stick-pack-machine': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['machine', 'machines'] },
+  'pro-vacuum-filler': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['filler', 'fillers'] },
+  'pro-bottle-capper': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['capper', 'cappers'] },
+  'pro-rotary-capper': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['capper', 'cappers'] },
+  'pro-wrap-labeller': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['labeller', 'labellers', 'labeler', 'labelers'] },
+  'pro-front-back-labeller': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['labeller', 'labellers', 'labeler', 'labelers'] },
+  'pro-industrial-mixer': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['mixer', 'mixers'] },
+  'pro-industrial-blender': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['blender', 'blenders'] },
+  'pro-ribbon-mixer': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['mixer', 'mixers'] },
+  'pro-paddle-mixer': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['mixer', 'mixers'] },
+  'pro-homogenizer': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['homogenizer', 'homogenizers', 'homogeniser', 'homogenisers'] },
+  'pro-emulsifier': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['emulsifier', 'emulsifiers'] },
+  'pro-colloid-mill': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['mill', 'mills'] },
+  'pro-bead-mill': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['mill', 'mills'] },
+  'pro-hammer-mill': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['mill', 'mills'] },
+  'pro-centrifuge': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['centrifuge', 'centrifuges'] },
+  'pro-vacuum-tumbler': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['tumbler','tumblers'] },
+  'pro-meat-grinder': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['grinder','grinders'] },
+  'pro-planetary-mixer': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['mixer','mixers'] },
+  'pro-retort': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['retort','retorts'] },
+  'pro-autoclave': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['autoclave','autoclaves'] },
+  'pro-freeze-dryer': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['dryer','dryers'] },
+  'pro-spray-dryer': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['dryer','dryers'] },
+  'pro-fluid-bed-dryer': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['dryer','dryers'] },
+  'pro-drum-dryer': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['dryer','dryers'] },
+  'pro-rotary-dryer': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['dryer','dryers'] },
+  'pro-tunnel-oven': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['oven','ovens'] },
+  'pro-dough-divider': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['divider','dividers'] },
+  'pro-dough-sheeter': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['sheeter','sheeters'] },
+  'pro-bowl-cutter': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['cutter','cutters'] },
+  'pro-sausage-stuffer': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['stuffer','stuffers'] },
+  'pro-blast-chiller': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['chiller','chillers'] },
+  // She ran the screen/pad/3D printer, offset press,
+  // photocopier, fax machine, plotter or shredder: the
+  // machine is the object; copying/shredding by hand is not.
+  'pro-screen-printer': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['printer', 'printers'] },
+  'pro-pad-printer': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['printer', 'printers'] },
+  'pro-offset-press': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['press', 'presses'] },
+  'pro-photocopier': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['photocopier', 'photocopiers', 'copier', 'copiers'] },
+  'pro-fax-machine': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['machine', 'machines'] },
+  'pro-plotter': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['plotter', 'plotters'] },
+  'pro-3d-printer': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['printer', 'printers'] },
+  'pro-shredder': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['shredder', 'shredders'] },
+  'pro-letterpress': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['letterpress', 'letterpresses'] },
+  'pro-risograph': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['risograph', 'risographs'] },
+  'pro-flexo-press': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['press', 'presses'] },
+  'pro-gravure-press': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['press', 'presses'] },
+  'pro-document-scanner': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['scanner', 'scanners'] },
+  'pro-embroidery-machine': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['machine', 'machines'] },
+  'pro-knitting-machine': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['machine', 'machines'] },
+  'pro-overlock-machine': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['machine', 'machines', 'serger', 'sergers'] },
 };
 const OBJECT_STOP = new Set(['into', 'on', 'onto', 'against', 'by', 'for', 'with', 'from', 'at', 'about', 'near', 'over', 'under', 'through', 'across', 'behind', 'beside', 'before', 'after', 'and', 'but', 'or', 'than', 'then', 'when', 'while', 'to', 'past', 'along', 'toward', 'towards', 'around', 'inside', 'outside', 'above', 'below', 'between', 'among']);
 const DETERMINER = new Set(['the', 'a', 'an', 'this', 'that', 'these', 'those', 'its', 'his', 'her', 'their', 'my', 'your', 'our']);
@@ -1975,7 +2360,95 @@ function mentionScore(rule: EventRule, plural: boolean, tokens: string[], before
       if (rule.preset === 'pro-envelope-machine' && list[i - 1] !== 'envelope') continue;
       if (rule.preset === 'pro-labelling-machine' && !['labelling', 'labeling'].includes(list[i - 1] ?? '')) continue;
       if (rule.preset === 'pro-banding-machine' && list[i - 1] !== 'banding') continue;
-      if (rule.preset === 'pro-conveyor' && (list[i] === 'machine' || list[i] === 'machines') && ['milling', 'slitting', 'laminating', 'folding', 'binding', 'perforating', 'collating', 'creasing', 'scoring', 'numbering', 'strapping', 'jogging', 'envelope', 'labelling', 'labeling', 'banding'].includes(list[i - 1] ?? '')) continue;
+      if (rule.preset === 'pro-corner-rounder' && list[i - 1] !== 'corner') continue;
+      if (rule.preset === 'pro-paper-drill' && list[i - 1] !== 'paper') continue;
+      if (rule.preset === 'pro-drill' && list[i - 1] === 'paper') continue;
+      if (rule.preset === 'pro-envelope-sealer' && list[i - 1] !== 'envelope') continue;
+      if (rule.preset === 'pro-label-applicator' && list[i - 1] !== 'label') continue;
+      if (rule.preset === 'pro-carton-sealer' && list[i - 1] !== 'carton') continue;
+      if (rule.preset === 'pro-stretch-wrapper' && list[i - 1] !== 'stretch') continue;
+      if (rule.preset === 'pro-vacuum-sealer' && list[i - 1] !== 'vacuum') continue;
+      if (rule.preset === 'pro-heat-sealer' && list[i - 1] !== 'heat') continue;
+      if (rule.preset === 'pro-tape-machine' && list[i - 1] !== 'tape') continue;
+      if (rule.preset === 'pro-pallet-wrapper' && list[i - 1] !== 'pallet') continue;
+      if (rule.preset === 'pro-case-sealer' && list[i - 1] !== 'case') continue;
+      if (rule.preset === 'pro-bag-sealer' && list[i - 1] !== 'bag') continue;
+      if (rule.preset === 'pro-case-packer' && list[i - 1] !== 'case') continue;
+      if (rule.preset === 'pro-carton-erector' && list[i - 1] !== 'carton') continue;
+      if (rule.preset === 'pro-filling-machine' && list[i - 1] !== 'filling') continue;
+      if (rule.preset === 'pro-box-sealer' && list[i - 1] !== 'box') continue;
+      if (rule.preset === 'pro-impulse-sealer' && list[i - 1] !== 'impulse') continue;
+      if (rule.preset === 'pro-band-sealer' && list[i - 1] !== 'band') continue;
+      if (rule.preset === 'pro-capping-machine' && list[i - 1] !== 'capping') continue;
+      if (rule.preset === 'pro-bottle-filler' && list[i - 1] !== 'bottle') continue;
+      if (rule.preset === 'pro-can-seamer' && list[i - 1] !== 'can') continue;
+      if (rule.preset === 'pro-shrink-tunnel' && list[i - 1] !== 'shrink') continue;
+      if (rule.preset === 'pro-flow-wrapper' && list[i - 1] !== 'flow') continue;
+      if (rule.preset === 'pro-blister-machine' && list[i - 1] !== 'blister') continue;
+      if (rule.preset === 'pro-metal-detector' && list[i - 1] !== 'metal') continue;
+      if (rule.preset === 'pro-inkjet-coder' && !['inkjet','date'].includes(list[i - 1] ?? '')) continue;
+      if (rule.preset === 'pro-sorting-machine' && list[i - 1] !== 'sorting') continue;
+      if (rule.preset === 'pro-roller-conveyor' && list[i - 1] !== 'roller') continue;
+      if (rule.preset === 'pro-tray-sealer' && list[i - 1] !== 'tray') continue;
+      if (rule.preset === 'pro-cup-sealer' && list[i - 1] !== 'cup') continue;
+      if (rule.preset === 'pro-lid-sealer' && list[i - 1] !== 'lid') continue;
+      if (rule.preset === 'pro-sleeve-wrapper' && list[i - 1] !== 'sleeve') continue;
+      if (rule.preset === 'pro-pouch-filler' && list[i - 1] !== 'pouch') continue;
+      if (rule.preset === 'pro-rotary-filler' && list[i - 1] !== 'rotary') continue;
+      if (rule.preset === 'pro-tablet-press' && list[i - 1] !== 'tablet') continue;
+      if (rule.preset === 'pro-capsule-filler' && list[i - 1] !== 'capsule') continue;
+      if (rule.preset === 'pro-coating-pan' && list[i - 1] !== 'coating') continue;
+      if (rule.preset === 'pro-sachet-machine' && list[i - 1] !== 'sachet') continue;
+      if (rule.preset === 'pro-auger-filler' && list[i - 1] !== 'auger') continue;
+      if (rule.preset === 'pro-piston-filler' && list[i - 1] !== 'piston') continue;
+      if (rule.preset === 'pro-counting-machine' && list[i - 1] !== 'counting') continue;
+      if (rule.preset === 'pro-stick-pack-machine' && !['pack','stick-pack','stick','stickpack'].includes(list[i - 1] ?? '')) continue;
+      if (rule.preset === 'pro-vacuum-filler' && list[i - 1] !== 'vacuum') continue;
+      if (rule.preset === 'pro-bottle-capper' && list[i - 1] !== 'bottle') continue;
+      if (rule.preset === 'pro-rotary-capper' && list[i - 1] !== 'rotary') continue;
+      if (rule.preset === 'pro-wrap-labeller' && !['wrap','around','wraparound'].includes(list[i - 1] ?? '')) continue;
+      if (rule.preset === 'pro-front-back-labeller' && !['back','frontandback'].includes(list[i - 1] ?? '')) continue;
+      if (rule.preset === 'pro-industrial-mixer' && list[i - 1] !== 'industrial') continue;
+      if (rule.preset === 'pro-industrial-blender' && list[i - 1] !== 'industrial') continue;
+      if (rule.preset === 'pro-blender' && list[i - 1] === 'industrial') continue;
+      if (rule.preset === 'pro-ribbon-mixer' && list[i - 1] !== 'ribbon') continue;
+      if (rule.preset === 'pro-paddle-mixer' && list[i - 1] !== 'paddle') continue;
+      if (rule.preset === 'pro-stand-mixer' && ['ribbon', 'paddle'].includes(list[i - 1] ?? '')) continue;
+      if (rule.preset === 'pro-colloid-mill' && list[i - 1] !== 'colloid') continue;
+      if (rule.preset === 'pro-bead-mill' && list[i - 1] !== 'bead') continue;
+      if (rule.preset === 'pro-hammer-mill' && list[i - 1] !== 'hammer') continue;
+      if (rule.preset === 'pro-steel-strike' && list[i] === 'hammer' && ['mill','mills'].includes(list[i + 1] ?? '')) continue;
+      if (rule.preset === 'pro-vacuum-tumbler' && list[i - 1] !== 'vacuum') continue;
+      if (rule.preset === 'pro-meat-grinder' && list[i - 1] !== 'meat') continue;
+      if (rule.preset === 'pro-planetary-mixer' && list[i - 1] !== 'planetary') continue;
+      if (rule.preset === 'pro-stand-mixer' && list[i - 1] === 'planetary') continue;
+      if (rule.preset === 'pro-freeze-dryer' && !['freeze','freeze-dryer'].includes(list[i - 1] ?? '')) continue;
+      if (rule.preset === 'pro-spray-dryer' && list[i - 1] !== 'spray') continue;
+      if (rule.preset === 'pro-fluid-bed-dryer' && !['bed','fluid-bed','fluidbed'].includes(list[i - 1] ?? '')) continue;
+      if (rule.preset === 'pro-drum-dryer' && list[i - 1] !== 'drum') continue;
+      if (rule.preset === 'pro-rotary-dryer' && list[i - 1] !== 'rotary') continue;
+      if (rule.preset === 'pro-tunnel-oven' && list[i - 1] !== 'tunnel') continue;
+      if (rule.preset === 'pro-oven-tick' && list[i - 1] === 'tunnel') continue;
+      if (rule.preset === 'pro-dough-divider' && list[i - 1] !== 'dough') continue;
+      if (rule.preset === 'pro-dough-sheeter' && list[i - 1] !== 'dough') continue;
+      if (rule.preset === 'pro-bowl-cutter' && list[i - 1] !== 'bowl') continue;
+      if (rule.preset === 'pro-sausage-stuffer' && list[i - 1] !== 'sausage') continue;
+      if (rule.preset === 'pro-blast-chiller' && list[i - 1] !== 'blast') continue;
+      if (rule.preset === 'pro-hair-dryer' && ['freeze','spray','bed','drum','rotary'].includes(list[i - 1] ?? '')) continue;
+      if (rule.preset === 'pro-conveyor' && list[i - 1] === 'roller') continue;
+      if (rule.preset === 'pro-screen-printer' && list[i - 1] !== 'screen') continue;
+      if (rule.preset === 'pro-pad-printer' && list[i - 1] !== 'pad') continue;
+      if (rule.preset === 'pro-3d-printer' && list[i - 1] !== '3d') continue;
+      if (rule.preset === 'pro-printer' && ['screen', 'pad', '3d'].includes(list[i - 1] ?? '')) continue;
+      if (rule.preset === 'pro-offset-press' && list[i - 1] !== 'offset') continue;
+      if (rule.preset === 'pro-fax-machine' && list[i - 1] !== 'fax') continue;
+      if (rule.preset === 'pro-flexo-press' && !['flexo','flexographic'].includes(list[i - 1] ?? '')) continue;
+      if (rule.preset === 'pro-gravure-press' && list[i - 1] !== 'gravure') continue;
+      if (rule.preset === 'pro-document-scanner' && !['document','flatbed'].includes(list[i - 1] ?? '')) continue;
+      if (rule.preset === 'pro-embroidery-machine' && list[i - 1] !== 'embroidery') continue;
+      if (rule.preset === 'pro-knitting-machine' && list[i - 1] !== 'knitting') continue;
+      if (rule.preset === 'pro-overlock-machine' && !['overlock','serger'].includes(list[i - 1] ?? '') && !['serger','sergers'].includes(list[i] ?? '')) continue;
+      if (rule.preset === 'pro-conveyor' && (list[i] === 'machine' || list[i] === 'machines') && ['milling', 'slitting', 'laminating', 'folding', 'binding', 'perforating', 'collating', 'creasing', 'scoring', 'numbering', 'strapping', 'jogging', 'envelope', 'labelling', 'labeling', 'banding', 'tape', 'filling', 'fax', 'capping', 'embroidery', 'knitting', 'overlock', 'serger', 'blister', 'sorting', 'sachet', 'counting', 'pack', 'stick-pack', 'stickpack'].includes(list[i - 1] ?? '')) continue;
       if (blockedIn(list.slice(Math.max(0, i - 3), i).join(' '))) continue;
       return base + i;
     }

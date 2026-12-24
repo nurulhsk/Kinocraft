@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {parseCSV,readData,defaultData,sampleSeries,treemap,comparisonMetrics,DATA_GRAPHICS,comparisonBarGeometry,fitDataFont,dataRevealEase,raceRowPositions,drawDataMotion,flowLayout,FLOW_PLOT_TOP,FLOW_PLOT_HEIGHT} from './dataMotion';
+import {parseCSV,readData,defaultData,sampleSeries,treemap,comparisonMetrics,DATA_GRAPHICS,comparisonBarGeometry,raceBarGeometry,fitDataFont,dataRevealEase,raceRowPositions,drawDataMotion,flowLayout,FLOW_PLOT_TOP,FLOW_PLOT_HEIGHT} from './dataMotion';
 test('CSV accepts BOM, quoted commas, escaped quotes, CRLF and embedded newlines',()=>{assert.deepEqual(parseCSV('\uFEFFtime,"A, B",C\r\n"first\nperiod",2,3\r\n'),[['time','A, B','C'],['first\nperiod','2','3']]);assert.equal(parseCSV('x,y\n"a""b",2')[1][0],'a"b');});
 test('CSV rejects malformed, nonnumeric, negative and ragged data',()=>{for(const csv of ['x,y\n"bad,2','x,y\na,','x,y\na,NaN','x,y\na,2,3','x,y\na,-2'])assert.throws(()=>readData('dm-race',csv));assert.doesNotThrow(()=>readData('dm-line','time,A\n2020,-2'));});
 test('linear interpolation preserves endpoints and series values',()=>{assert.deepEqual(sampleSeries([[10,20],[30,0]],.25),[15,15]);assert.deepEqual(sampleSeries([[10,20],[30,0]],1),[30,0]);assert.deepEqual(sampleSeries([[10,20]],.5),[10,20]);});
@@ -132,4 +132,33 @@ test('sankey stacks fill the plot at any node count, ribbons match both segments
  assert.equal(nodes.length,4);
  assert.ok(Math.abs(nodes[0][1]-FLOW_PLOT_TOP)<1e-9&&Math.abs(nodes[0][3]-def.sources[0].h)<1e-9,'first source node at layout y/h');
  assert.ok(Math.abs(nodes[1][1]+nodes[1][3]-bottom)<1e-9,'last source node ends at plot bottom');
+});
+test('comparison and race bars centre in their row slots at any count',()=>{
+ // Bars used to sit at the slot top: two comparison bars ended at
+ // y=100 of the 26..142 plot, two racers at 97 of 25..141.
+ for(const n of [1,2,3,4,6]){
+  const bars=comparisonBarGeometry(Array.from({length:n},(_,i)=>10+i));
+  const step=116/n;
+  bars.forEach((b,i)=>{
+   assert.ok(Math.abs((b.y-(26+i*step))-((26+(i+1)*step)-(b.y+b.h)))<1e-9,'compare bar centred in slot n='+n);
+  });
+  assert.ok(Math.abs((bars[0].y-26)-(142-(bars[n-1].y+bars[n-1].h)))<1e-9,'compare stack centred in plot n='+n);
+  const first=raceBarGeometry(n,0),last=raceBarGeometry(n,n-1);
+  assert.ok(Math.abs((first.y-25)-(141-(last.y+last.h)))<1e-9,'race stack centred in plot n='+n);
+  assert.ok(Math.abs(first.step-step)<1e-9);
+ }
+ // Fractional glide row: centring is a constant offset, spacing exact.
+ assert.ok(Math.abs((raceBarGeometry(2,1).y-raceBarGeometry(2,0).y)-58)<1e-9);
+ assert.ok(Math.abs(raceBarGeometry(2,.5).y-(raceBarGeometry(2,0).y+raceBarGeometry(2,1).y)/2)<1e-9,'mid-glide midway');
+ // Painter wiring: race rects drawn at the centred geometry.
+ const rects:number[][]=[];
+ const ctx:any={globalAlpha:1,fillStyle:'',strokeStyle:'',font:'',textAlign:'left',lineWidth:1,
+  save(){},restore(){},beginPath(){},closePath(){},moveTo(){},lineTo(){},bezierCurveTo(){},arc(){},
+  rect(){},clip(){},fill(){},stroke(){},fillRect(...a:number[]){rects.push(a);},fillText(){},
+  measureText:(t:string)=>({width:t.length*5})};
+ drawDataMotion(ctx,'dm-race',0,{dataMotion:{...defaultData('dm-race'),csv:'time,A,B\n2020,10,20\n2021,30,5'}});
+ const bars=rects.filter(r=>r[0]===55);
+ assert.equal(bars.length,2);
+ assert.ok(Math.abs(bars[0][1]-raceBarGeometry(2,1).y)<1e-9,'trailing bar at centred row 1');
+ assert.ok(Math.abs(bars[1][1]-raceBarGeometry(2,0).y)<1e-9,'leading bar at centred row 0');
 });

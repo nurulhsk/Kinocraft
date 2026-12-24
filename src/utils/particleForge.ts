@@ -52,6 +52,27 @@ export function particleStreakOffset(p:{dx:number;dy:number},w:number,h:number,r
  if(!Number.isFinite(w)||!Number.isFinite(h)||w<=0||h<=0||p.dy===0)return {x:0,y};
  return {x:y*(p.dx*w)/(p.dy*h),y};
 }
+/**
+ * Rising-particle life. Smoke puffs expanded threefold in radius
+ * (ninefold in area) as they rose while alpha stayed flat, so a
+ * puff grew denser as it dissipated — the opposite of smoke.
+ * Alpha now decays with age to 30% at the top, on top of the
+ * edge fade that hides the wrap. Embers rose at constant size
+ * and brightness, never burning out; they now shrink to 35% of
+ * their radius, dim with age, and flicker like the stars do
+ * (alpha step under .05 per 60fps frame). Bubbles are unchanged:
+ * a bubble does not dissipate or burn as it rises.
+ */
+export function smokeDissipation(age:number):number{
+ const q=Math.max(0,Math.min(1,Number.isFinite(age)?age:0));
+ return 1-.7*q;
+}
+export function emberBurn(age:number,time:number,index:number):{radiusScale:number;alphaScale:number}{
+ const q=Math.max(0,Math.min(1,Number.isFinite(age)?age:0));
+ const t=Number.isFinite(time)?Math.max(0,time):0;
+ const flicker=.55+.45*Math.sin(t*6+index*2.3)**2;
+ return {radiusScale:1-.65*q,alphaScale:(1-.55*q)*flicker};
+}
 function rand(seed:number,i:number,k:number){let n=Math.imul(seed+1,0x9e3779b1)^Math.imul(i+1,0x85ebca6b)^Math.imul(k+1,0xc2b2ae35);n=Math.imul(n^(n>>>16),0x7feb352d);return ((n^(n>>>15))>>>0)/4294967296;}
 export function particleFrame(settings:ParticleSettings,time:number){
  const s=normalizeParticles(settings); if(!s)return [];
@@ -61,12 +82,24 @@ export function particleFrame(settings:ParticleSettings,time:number){
  case 'rain': dx=-.07;dy=.8+c*.5;x=fract(a+t*dx);y=fract(b+t*dy);break;
  case 'snow': case 'pollen':dy=.035+c*.09;x=fract(a+Math.sin(t*.7+b*7)*.06);y=fract(b+t*dy);break;
  case 'dust':case 'stars':x=fract(a+t*(c-.5)*.035);y=fract(b+t*(d-.5)*.025);alpha*=.55+.45*Math.sin(t*2+i)**2;break;
- case 'smoke':case 'bubbles':case 'embers':y=1-fract(b+t*(.08+c*.18));x=fract(a+Math.sin(t+b*8)*.06);if(s.kind==='smoke'){r*=3+(1-y)*6;alpha*=.14;}break;
+ case 'smoke':case 'bubbles':case 'embers':{const q=fract(b+t*(.08+c*.18));y=1-q;x=fract(a+Math.sin(t+b*8)*.06);if(s.kind==='smoke'){r*=3+q*6;alpha*=.14*smokeDissipation(q);}else if(s.kind==='embers'){const burn=emberBurn(q,t,i);r*=burn.radiusScale;alpha*=burn.alphaScale;}break;}
  case 'sparks':case 'burst':{const p=s.kind==='burst'?Math.min(1,t*.45):fract(b+t*(.3+c*.4));const angle=a*Math.PI*2;x=.5+Math.cos(angle)*p*.65;y=.7+Math.sin(angle)*p*.55+p*p*.15;alpha*=sparkLifeAlpha(p);break;}
- case 'data':y=fract(b+t*(.15+c*.4));x=Math.floor(a*24)/24;dy=.4;break;
+ // Data streak length follows the drop's own fall speed, like
+ // rain: dy was hardcoded .4 while drops actually fall at
+ // .15..55 frame-heights/s, so the slowest drop carried the
+ // same streak as one falling 3.7x faster. Reporting the real
+ // dy makes particleStreakOffset scale the streak with speed;
+ // columns, fall timing and alpha are unchanged.
+ case 'data':dy=.15+c*.4;y=fract(b+t*dy);x=(Math.floor(a*24)+.5)/24;break;
  case 'network':x=.5+Math.sin(a*6.28+t*.3)*(.15+c*.3);y=.5+Math.cos(b*6.28+t*.23)*(.15+d*.3);break;
  }
- if(s.kind!=='network'&&s.kind!=='sparks'&&s.kind!=='burst')alpha*=particleEdgeFade(y)*particleEdgeFade(x,.045);
+ // Data columns are centred in their cells and never move or wrap
+ // horizontally, so the x edge fade has no teleport to hide there:
+ // with columns on cell edges it held the whole leftmost column
+ // (x=0, ~1/24 of the particles, 13 of 300 at seed 7) at alpha 0
+ // forever and permanently dimmed the right. Data keeps only the
+ // y fade, which hides its real vertical wrap.
+ if(s.kind!=='network'&&s.kind!=='sparks'&&s.kind!=='burst')alpha*=particleEdgeFade(y)*(s.kind==='data'?1:particleEdgeFade(x,.045));
  return {x,y,alpha,r,dx,dy};});
 }
 /**

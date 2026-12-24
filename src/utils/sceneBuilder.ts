@@ -7,7 +7,13 @@ export const PARTS: {kind:ScenePartKind; label:string; color:string}[] = [
 export const SCENE_GRAPHICS = [ ['sb-industry','Industrial landscape','Operations','Build a modular industrial scene'], ['sb-village','Rural settlement','Education','Build a modular rural scene'], ['sb-energy','Renewable energy landscape','Environment','Build a modular energy scene'] ] as const;
 export function newPart(kind:ScenePartKind,id:string,x=50,y=50,size=30):ScenePart {return {id,kind,x,y,size,rotation:0,opacity:1,speed:1,color:PARTS.find(p=>p.kind===kind)?.color??'#80d4c7',visible:true};}
 export function defaultParts(kind:AnimatedGraphicKind|undefined):ScenePart[]{
- const layout: [ScenePartKind,number,number,number][] = kind==='sb-village' ? [['sun',80,18,18],['cloud',28,18,28],['river',50,83,100],['house',27,50,36],['tree',10,54,27],['tree',68,49,37],['boat',53,82,23]] : kind==='sb-energy' ? [['sun',80,18,19],['cloud',25,18,30],['tree',10,72,22],['turbine',32,48,55],['turbine',68,43,48],['solar',60,79,50]] : [['sun',85,17,18],['cloud',23,15,30],['factory',36,48,56],['smoke',47,16,28],['tree',78,58,34],['road',50,85,100],['truck',25,85,25]];
+ // Village bank line is world y=100 in the 240x160 scene space: the
+ // river (size 100, local -12..12 at scale 2.5) spans y 100..160,
+ // flush with the frame bottom instead of overflowing to 162.8, and
+ // the house base (local 30 at scale .9) and both tree trunks (local
+ // 30 at scales .675/.925) end exactly on the bank instead of
+ // sinking 3.4-4.2 units into the water.
+ const layout: [ScenePartKind,number,number,number][] = kind==='sb-village' ? [['sun',80,18,18],['cloud',28,18,28],['river',50,81.25,100],['house',27,45.625,36],['tree',10,49.84375,27],['tree',68,45.15625,37],['boat',53,82,23]] : kind==='sb-energy' ? [['sun',80,18,19],['cloud',25,18,30],['tree',10,72,22],['turbine',32,48,55],['turbine',68,43,48],['solar',60,79,50]] : [['sun',85,17,18],['cloud',23,15,30],['factory',36,48,56],['smoke',56,12,28],['tree',78,58,34],['road',50,85,100],['truck',25,85,25]];
  return layout.map(([k,x,y,s],i)=>newPart(k,`part-${i}`,x,y,s));
 }
 /** Alpha for a looping part-flow element (river dash, raindrop, solar
@@ -59,6 +65,22 @@ export function sceneRainDrop(index:number,time:number):{x:number;y:number;alpha
  const f=((t*.8+i*.13)%1+1)%1;
  return {x:-35+(i*17)%70,y:-36+f*72,alpha:partFlowAlpha(f,.08)};
 }
+/** Default industry smoke rises from the factory chimney. The smoke
+ * part used to sit at (47,16): a mid-life puff (f=0.5) centred at
+ * world x=114.2 with radius 8.05, its right edge at 122.25 — clear
+ * of the chimney (world x=127..143.8, top y=9.6) by 4.75 units, so
+ * the emissions rose from empty sky over the factory roof and only
+ * brushed the chimney late in life at alpha ~0.16. The part now
+ * sits at (56,12), so the mid-life puff centres at x=135.8 against
+ * the chimney centre 135.4 and spans the chimney width as it
+ * emerges; puff travel, growth and fade are unchanged. */
+export const SCENE_SMOKE_COUNT = 6;
+export function sceneSmokePuff(index:number,time:number):{x:number;y:number;r:number;f:number;alpha:number}{
+ const i=((Math.floor(index)%SCENE_SMOKE_COUNT)+SCENE_SMOKE_COUNT)%SCENE_SMOKE_COUNT;
+ const t=Number.isFinite(time)?Math.max(0,time):0;
+ const f=((t*.28+i/SCENE_SMOKE_COUNT)%1+1)%1;
+ return {x:f*28-12,y:-f*45+15,r:5+f*13,f,alpha:(1-f)*partFlowAlpha(f,.18)};
+}
 function mixHex(a:string,b:string,u:number):string{
  const pa=[1,3,5].map(i=>parseInt(a.slice(i,i+2),16));
  const pb=[1,3,5].map(i=>parseInt(b.slice(i,i+2),16));
@@ -74,7 +96,7 @@ export function drawSceneParts(c:CanvasRenderingContext2D,parts:ScenePart[],time
  switch(p.kind){
  case 'tree': r(-3,-5,6,35,'#795d49');c.save();c.translate(0,-4);c.rotate(Math.sin(mt*1.4)*.08);d(-13,-12,17);d(13,-10,18);d(0,-28,20);c.restore();break;
  case 'factory': r(-43,-12,86,41);poly([[-43,-12],[-43,-28],[-21,-12],[-21,-28],[1,-12],[1,-28],[23,-12]]);r(29,-48,12,36,'#475664');for(let i=0;i<4;i++){r(-35+i*20,0,13,12,'#243b49');r(-34+i*20,1,11,10,mixHex('#678a9b','#e8ba78',windowGlow(mt,i)))}r(-8,16,16,13,'#3b4954');break;
- case 'smoke': for(let i=0;i<6;i++){const f=phase(t*.28+i/6);c.save();c.globalAlpha*=(1-f)*partFlowAlpha(f,.18);d(f*28-12,-f*45+15,5+f*13);c.restore()}break;
+ case 'smoke': for(let i=0;i<SCENE_SMOKE_COUNT;i++){const puff=sceneSmokePuff(i,t);c.save();c.globalAlpha*=puff.alpha;d(puff.x,puff.y,puff.r);c.restore()}break;
  case 'road': r(-48,-9,96,18);for(let i=0;i<8;i++)r(-45+i*12,-.6,6,1.2,'#e7ded0');break;
  case 'truck': {const x=Math.sin(mt*.7)*16;c.translate(x,0);r(-35,-16,47,24);r(12,-10,20,18,'#e1c39c');r(21,-8,9,8,'#385569');for(const xx of [-24,23]){d(xx,10,7,'#283543');l([[xx-4*Math.cos(partWheelAngle(x)),10-4*Math.sin(partWheelAngle(x))],[xx+4*Math.cos(partWheelAngle(x)),10+4*Math.sin(partWheelAngle(x))]],'#b6c3c7',2)}break;}
  case 'cloud': c.translate(Math.sin(mt*.3)*10,0);d(-21,4,13);d(-5,-5,20);d(15,1,17);d(29,7,10);break;

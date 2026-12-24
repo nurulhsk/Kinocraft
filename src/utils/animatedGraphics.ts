@@ -76,10 +76,18 @@ export function forestTreeBase(index: number): { x: number; y: number; row: numb
  return { x: 23 + (i % 6) * 38, y: FOREST_ROW_BASE_Y[row], row };
 }
 /** Rocket loop pose: rises, fades out at the top, fades in at the pad —
- * the wrap back to the bottom is never visible. */
+ * the wrap back to the bottom is never visible. The rise used to be
+ * linear in phase, so the rocket left the pad already at its full
+ * cruise speed (63 units per loop, 10.7 units/s at the shipped rate)
+ * in the first frame it faded in — a launch with no acceleration,
+ * the same velocity teleport the mechanism clock removes elsewhere.
+ * Progress is now f^2(2-f): zero velocity at the pad, building
+ * through mid-flight (peak 4/3 of mean at f=2/3), and back to
+ * exactly the old mean speed at the top where it fades out, so the
+ * loop length, endpoints and alpha envelope are unchanged. */
 export function rocketPose(phaseValue: number): { y: number; alpha: number } {
  const f = ((phaseValue % 1) + 1) % 1;
- return { y: 90 - f * 63, alpha: Math.sin(f * Math.PI) ** 1.5 };
+ return { y: 90 - f * f * (2 - f) * 63, alpha: Math.sin(f * Math.PI) ** 1.5 };
 }
 /** Exhaust particle alpha over its life q (0 at the nozzle, 1 at death):
  * born bright and small at the nozzle, expanding as it fades to exactly
@@ -92,6 +100,20 @@ export function rocketExhaustAlpha(q: number): number {
  if (!Number.isFinite(q)) return 0;
  const f = Math.max(0, Math.min(1, q));
  return (1 - f) ** 1.5;
+}
+/** Exhaust particle life phase. The rocket's own loop rate scales
+ * with intensity (t*.17*intensity), but exhaust used raw t*2, so at
+ * intensity 0.5 the rocket rose at half speed while its exhaust
+ * still cycled and wiggled at full rate — thrust that did not match
+ * the climb. Particle phase and lateral wiggle now run on the same
+ * intensity-scaled clock as the rocket; at intensity 1 the shipped
+ * motion is unchanged. */
+export const ROCKET_EXHAUST_RATE = 2;
+export function rocketExhaustParticle(index: number, time: number, intensity = 1): { q: number; wiggle: number } {
+ const t = Number.isFinite(time) ? Math.max(0, time) : 0;
+ const k = Math.max(0, Math.min(1, Number.isFinite(intensity) ? intensity : 1));
+ const raw = t * ROCKET_EXHAUST_RATE * k + index * .1;
+ return { q: raw - Math.floor(raw), wiggle: Math.sin(index * 8 + t * k) };
 }
 /** Heartbeat monitor: the ECG spike belongs to the contraction it
  * sits beside. The heart scales on pulse(m*1.2), peaking at
@@ -167,13 +189,24 @@ export const GEAR_TOOTH_WIDTH = 9;
  * at every corner the packet faded out while a different packet
  * faded in on the next segment: the fluid never actually travelled
  * the pipe, it teleported segment to segment at changing speed.
- * Packets now walk the full 340-unit path by arc length at the old
+ * Packets now walk the full path by arc length at the old
  * mean speed (54.4 units/s), evenly spaced, fading only at the
  * pipe's two ends where the wrap happens. Position is continuous
- * through every bend and speed magnitude never changes. */
+ * through every bend and speed magnitude never changes.
+ * The pipe itself used to end capped at x=20 and x=220, twenty
+ * units inside the frame on both sides, so the fluid faded in
+ * at a sealed cap floating in mid-frame and faded out at
+ * another — no source, no sink. The path now runs ten units
+ * past both frame edges (400 units total), the painter draws
+ * this same path so pipe and packets cannot drift apart, and
+ * the fade completes seven units in, while the radius-3 packet
+ * is still entirely offscreen: packets cross both frame edges
+ * opaque, like the factory packages and transfer coins. */
 export const PIPELINE_PATH: readonly (readonly [number, number])[] =
-  [[20,115],[75,115],[75,45],[168,45],[168,115],[220,115]];
-export const PIPELINE_LENGTH = 340;
+  [[-10,115],[75,115],[75,45],[168,45],[168,115],[250,115]];
+export const PIPELINE_LENGTH = 400;
+export const PIPELINE_PACKET_RADIUS = 3;
+export const PIPELINE_ALPHA_EDGE = 7 / PIPELINE_LENGTH;
 export const PIPELINE_SPEED = 54.4;
 export function pipelinePackets(time: number, intensity = 1): { x: number; y: number; alpha: number; distance: number }[] {
  const t = Number.isFinite(time) ? Math.max(0, time) : 0;
@@ -189,7 +222,7 @@ export function pipelinePackets(time: number, intensity = 1): { x: number; y: nu
    if (rest <= len) { const f = len ? rest / len : 0; x = ax + (bx - ax) * f; y = ay + (by - ay) * f; break; }
    rest -= len; x = bx; y = by;
   }
-  packets.push({ x, y, alpha: flowAlpha(distance / PIPELINE_LENGTH, 0.05), distance });
+  packets.push({ x, y, alpha: flowAlpha(distance / PIPELINE_LENGTH, PIPELINE_ALPHA_EDGE), distance });
  }
  return packets;
 }
@@ -213,6 +246,47 @@ export const CHIP_PACKET_SPEED = 30;
  * same bend-shortfall the chip packets had. It now walks the whole
  * 107-unit wire by arc length at its old linear speed (85 units/s),
  * through the bend, fading only at the two ends where it wraps. */
+/** Pipeline valve spoke angle on the intensity clock. Packets
+ * scaled with intensity but the valve spun on raw mechanism
+ * time, so at intensity 0 the fluid froze while the valve kept
+ * turning at full rate. Half intensity is the half-clock state,
+ * zero freezes the spoke horizontal, intensity 1 is unchanged
+ * (1 rad per mechanism second, like gears/turbine/radar). */
+export function pipelineValveAngle(mechanismClock: number, intensity = 1): number {
+ const m = Number.isFinite(mechanismClock) ? Math.max(0, mechanismClock) : 0;
+ const k = Math.max(0, Math.min(1, Number.isFinite(intensity) ? intensity : 1));
+ return m * k;
+}
+/** Valve wheel spokes reach the rim they turn. The rim ring has
+ * radius 18 but the spoke line ran only +-12 from the centre, so
+ * even with its round cap (1.5) it stopped at 13.5 — a 4.5-unit
+ * gap to the rim's inner edge, a cross floating inside a ring
+ * instead of a wheel. Spoke endpoints now derive from the rim
+ * radius itself, so they land exactly on the rim at every angle;
+ * centre, rim, pipe and rotation rate are unchanged. */
+export const PIPELINE_VALVE_CENTRE_X = 122;
+export const PIPELINE_VALVE_CENTRE_Y = 45;
+export const PIPELINE_VALVE_RADIUS = 18;
+export function pipelineValveSpoke(angle: number): [[number, number], [number, number]] {
+ const a = Number.isFinite(angle) ? angle : 0;
+ const dx = PIPELINE_VALVE_RADIUS * Math.cos(a), dy = PIPELINE_VALVE_RADIUS * Math.sin(a);
+ return [[PIPELINE_VALVE_CENTRE_X - dx, PIPELINE_VALVE_CENTRE_Y - dy],
+  [PIPELINE_VALVE_CENTRE_X + dx, PIPELINE_VALVE_CENTRE_Y + dy]];
+}
+/** Solar ray length on the same intensity clock as the charge
+ * packet. Rays pulsed on raw mechanism time while the packet
+ * scaled with intensity, so at intensity 0 the charge froze
+ * but the sun still pulsed at full rate — the same dead-control
+ * flaw factory/water-cycle had. Half intensity is the half-clock
+ * state, zero freezes rays mid-length, intensity 1 is unchanged
+ * (30..35 units, 1Hz raised sine). */
+export const SOLAR_RAY_BASE_LENGTH = 30;
+export const SOLAR_RAY_PULSE_LENGTH = 5;
+export function solarRayLength(mechanismClock: number, intensity = 1): number {
+ const m = Number.isFinite(mechanismClock) ? Math.max(0, mechanismClock) : 0;
+ const k = Math.max(0, Math.min(1, Number.isFinite(intensity) ? intensity : 1));
+ return SOLAR_RAY_BASE_LENGTH + SOLAR_RAY_PULSE_LENGTH * (.5 + .5 * Math.sin(m * k * TAU));
+}
 export const SOLAR_WIRE_PATH: readonly (readonly [number, number])[] =
   [[125,117],[125,139],[210,139]];
 export const SOLAR_PACKET_SPEED = 85;
@@ -232,11 +306,47 @@ export const ORBIT_PLANETS = [
  { radius: 66, planetRadius: 6, rate: 1.0 },
  { radius: 90, planetRadius: 7, rate: 0.7 },
 ] as const;
+/** Orbit planets travel their ellipse at constant speed. The
+ * parametric angle advanced uniformly, but speed along an ellipse
+ * with ratio .55 is rate*radius*sqrt(sin^2 a + .55^2 cos^2 a), so
+ * each planet crawled at .55x and raced at 1x — inner 31.5 to
+ * 57.2 units/s, middle 36.3 to 66, outer 34.6 to 63, a 1.82x
+ * surge twice per revolution, the same flaw the atom electrons
+ * had. Position now inverts arc length on the unit ellipse
+ * (720-step cumulative table, linear between samples, scaled by
+ * radius): distance advances at perimeter/period, so period,
+ * orbit shape, rotation and the m=0 positions (arc offset of the
+ * old a=2i) are all unchanged. */
+const ORBIT_ARC_STEPS = 720;
+const orbitArcTable: number[] = (() => {
+ const table = [0];
+ let px = 1, py = 0;
+ for (let i = 1; i <= ORBIT_ARC_STEPS; i++) {
+  const a = i / ORBIT_ARC_STEPS * TAU;
+  const x = Math.cos(a), y = Math.sin(a) * ORBIT_ELLIPSE_RATIO;
+  table.push(table[i - 1] + Math.hypot(x - px, y - py));
+  px = x; py = y;
+ }
+ return table;
+})();
+export const ORBIT_UNIT_PERIMETER = orbitArcTable[ORBIT_ARC_STEPS];
+function orbitArcAt(angle: number): number {
+ const u = ((angle % TAU) + TAU) % TAU / TAU * ORBIT_ARC_STEPS;
+ const i = Math.min(ORBIT_ARC_STEPS - 1, Math.floor(u));
+ return orbitArcTable[i] + (orbitArcTable[i + 1] - orbitArcTable[i]) * (u - i);
+}
+function orbitAngleAtArc(distance: number): number {
+ const d = ((distance % ORBIT_UNIT_PERIMETER) + ORBIT_UNIT_PERIMETER) % ORBIT_UNIT_PERIMETER;
+ let lo = 0, hi = ORBIT_ARC_STEPS;
+ while (lo < hi) { const mid = (lo + hi) >> 1; if (orbitArcTable[mid + 1] < d) lo = mid + 1; else hi = mid; }
+ const span = orbitArcTable[lo + 1] - orbitArcTable[lo];
+ return (lo + (span > 0 ? (d - orbitArcTable[lo]) / span : 0)) / ORBIT_ARC_STEPS * TAU;
+}
 export function orbitPlanetPosition(index: number, mechanismClock: number, intensity = 1): { x: number; y: number; radius: number; planetRadius: number } {
  const planet = ORBIT_PLANETS[Math.max(0, Math.min(ORBIT_PLANETS.length - 1, Math.floor(index) || 0))];
  const m = Number.isFinite(mechanismClock) ? mechanismClock : 0;
  const k = Math.max(0, Math.min(1, Number.isFinite(intensity) ? intensity : 1));
- const a = m * planet.rate * k + index * 2;
+ const a = orbitAngleAtArc(orbitArcAt(index * 2) + m * planet.rate * k * ORBIT_UNIT_PERIMETER / TAU);
  const px = Math.cos(a) * planet.radius, py = Math.sin(a) * planet.radius * ORBIT_ELLIPSE_RATIO;
  return {
   x: 120 + px * Math.cos(-0.2) - py * Math.sin(-0.2),
@@ -270,6 +380,30 @@ export function flowPacketPosition(
  }
  return { x, y, alpha: flowAlpha(distance / length), distance, length };
 }
+/** Turbine wind gusts cross the frame opaque. Gusts used to travel
+ * x=15..190 under the flow-alpha wrap mask, so each 22-unit streak
+ * faded in fully inside the frame (alpha 0.5 at x~24..46) and faded
+ * out again at x~190, still 28 units short of the right edge — wind
+ * materialising and vanishing in open sky, the same ghost flaw the
+ * factory packages had. Gusts also ignored intensity while the
+ * blades they drive scaled with it, so at intensity 0.5 the rotor
+ * turned at half rate under full-speed wind. Travel now runs
+ * offscreen-to-offscreen (-22..240) at the old 87.5 units/s on the
+ * intensity clock, so a gust slides in from the left edge, crosses
+ * opaque and leaves at the right; the wrap happens with the whole
+ * streak out of frame and no fade is needed. Row heights and the
+ * per-row phase offsets are unchanged. */
+export const TURBINE_GUST_LENGTH = 22;
+export const TURBINE_GUST_TRAVEL = 240 + TURBINE_GUST_LENGTH;
+export const TURBINE_GUST_SPEED = 175 * .5;
+export const TURBINE_GUST_COUNT = 4;
+export function turbineWindGust(index: number, time: number, intensity = 1): { x: number; y: number } {
+ const i = ((Math.floor(index) % TURBINE_GUST_COUNT) + TURBINE_GUST_COUNT) % TURBINE_GUST_COUNT;
+ const t = Number.isFinite(time) ? Math.max(0, time) : 0;
+ const k = Math.max(0, Math.min(1, Number.isFinite(intensity) ? intensity : 1));
+ const q = t * TURBINE_GUST_SPEED * k / TURBINE_GUST_TRAVEL + i * .23;
+ return { x: -TURBINE_GUST_LENGTH + (q - Math.floor(q)) * TURBINE_GUST_TRAVEL, y: 25 + i * 13 };
+}
 export function radarBlip(sweepAngle: number, targetAngle: number): number {
  const behind = ((sweepAngle - targetAngle) % TAU + TAU) % TAU;
  const decay = Math.exp(-behind / 1.4);
@@ -290,6 +424,20 @@ export const FACTORY_PACKAGE_WIDTH = 22;
 export const FACTORY_PACKAGE_TRAVEL = 240 + FACTORY_PACKAGE_WIDTH;
 export const FACTORY_PACKAGE_SPEED = 194 * .22;
 export const FACTORY_PACKAGE_COUNT = 7;
+/** Factory intensity clock. Packages, rollers and press all ran
+ * on the raw mechanism clock, so the factory rendered
+ * byte-identical at intensity 0, 0.5 and 1 — the intensity
+ * control was dead for this graphic while gears, turbine, radar
+ * and wave all scale their rate with it. The whole line now
+ * shares this one scaled clock, so package speed, roller angle
+ * (travel/radius) and press dip stay in exact sync at every
+ * intensity: half intensity is the half clock, zero freezes the
+ * distributed line at rest, intensity 1 is unchanged. */
+export function factoryMechanismClock(mechanismClock: number, intensity = 1): number {
+ const m = Number.isFinite(mechanismClock) ? Math.max(0, mechanismClock) : 0;
+ const k = Math.max(0, Math.min(1, Number.isFinite(intensity) ? intensity : 1));
+ return m * k;
+}
 export function factoryPackageX(index: number, mechanismClock: number): number {
  const i = ((Math.floor(index) % FACTORY_PACKAGE_COUNT) + FACTORY_PACKAGE_COUNT) % FACTORY_PACKAGE_COUNT;
  const m = Number.isFinite(mechanismClock) ? Math.max(0, mechanismClock) : 0;
@@ -341,12 +489,39 @@ export const FACTORY_CONVEYOR_FRAME_Y = 92;
  * frame-top minus package-top (21), so the bottom rests exactly on
  * the frame; the top stays y=71, so the ram stamp touch is exact. */
 export const FACTORY_PACKAGE_HEIGHT = FACTORY_CONVEYOR_FRAME_Y - FACTORY_PACKAGE_TOP;
+/** Factory rollers carry the packages they roll. Roller centres sat
+ * at y=111 with radius 8, so roller tops reached only y=103 while
+ * package bottoms ride at y=92 — an 11-unit gap, and the rollers
+ * hung mostly below the conveyor frame (92..105) they belong to,
+ * spinning under nothing. Radius now derives from the frame: the
+ * 13-tall frame exactly houses a 6.5-radius roller whose top is
+ * the frame top itself, so every package bottom touches roller
+ * tops and roller bottoms end flush with the frame bottom.
+ * Roller angle derives from travel over this radius, so surface
+ * speed still equals package speed exactly. */
+export const FACTORY_CONVEYOR_FRAME_HEIGHT = 13;
+export const FACTORY_ROLLER_RADIUS = FACTORY_CONVEYOR_FRAME_HEIGHT / 2;
+export const FACTORY_ROLLER_CENTRE_Y = FACTORY_CONVEYOR_FRAME_Y + FACTORY_ROLLER_RADIUS;
 export const FACTORY_PRESS_LEG_X = [88, 146] as const;
 export const FACTORY_PRESS_LEG_WIDTH = 6;
 export function factoryPressDip(mechanismClock: number): number {
  const m = Number.isFinite(mechanismClock) ? Math.max(0, mechanismClock) : 0;
  const cycle = FACTORY_PACKAGE_COUNT * m * FACTORY_PACKAGE_SPEED / FACTORY_PACKAGE_TRAVEL - 0.5;
  return FACTORY_PRESS_DIP * (0.5 + 0.5 * Math.cos(cycle * TAU));
+}
+/** Stamped packages carry the stamp. The ram touched every package
+ * exactly as it centred, yet the package leaving the press looked
+ * identical to the one entering — the press changed nothing, so
+ * the stamp read as decoration. A package now bears a stamp ring
+ * on its face from the stamp moment (centre reaches the ram centre
+ * x=120, frac(q)=0.5) until it wraps offscreen; packages still
+ * approaching the press are unmarked, so the line reads
+ * unstamped -> press -> stamped. Travel, dip and geometry are
+ * unchanged; the mark rides the package at its centre. */
+export const FACTORY_STAMP_CENTRE_X = FACTORY_PRESS_RAM_X + FACTORY_PRESS_RAM_WIDTH / 2;
+export const FACTORY_STAMP_RADIUS = 4;
+export function factoryPackageStamped(index: number, mechanismClock: number): boolean {
+ return factoryPackageX(index, mechanismClock) + FACTORY_PACKAGE_WIDTH / 2 >= FACTORY_STAMP_CENTRE_X;
 }
 /** Transfer coins leave one bank and enter the other, opaque. They
  * used to travel x = 72 + f*96 under the flow-alpha wrap mask, so at
@@ -397,9 +572,10 @@ export const WATER_CYCLE_RAIN_TOP = 66;
 export const WATER_CYCLE_WATER_TOP = 130;
 export const WATER_CYCLE_RAIN_STREAK = 8;
 export const WATER_CYCLE_RAIN_SPEED = 30;
-export function waterCycleRainDrop(index: number, time: number): { x: number; y: number; alpha: number } {
+export function waterCycleRainDrop(index: number, time: number, intensity = 1): { x: number; y: number; alpha: number } {
  const i = ((Math.floor(index) % WATER_CYCLE_RAIN_COUNT) + WATER_CYCLE_RAIN_COUNT) % WATER_CYCLE_RAIN_COUNT;
- const t = Number.isFinite(time) ? Math.max(0, time) : 0;
+ const t = (Number.isFinite(time) ? Math.max(0, time) : 0)
+  * Math.max(0, Math.min(1, Number.isFinite(intensity) ? intensity : 1));
  const fall = WATER_CYCLE_WATER_TOP - WATER_CYCLE_RAIN_TOP;
  const f = ((t * WATER_CYCLE_RAIN_SPEED / fall + i * .15) % 1 + 1) % 1;
  return { x: 102 + i * 11, y: WATER_CYCLE_RAIN_TOP + f * fall, alpha: flowAlpha(f) };
@@ -413,16 +589,49 @@ export function waterCycleRainDrop(index: number, time: number): { x: number; y:
  * slope at full alpha. Columns now run x=186..222, over the
  * water right of the rain (84..162) and clear of the mountain,
  * rising to cloud height beside the cloud. Rise timing, speed
- * (65 units per 2.5s cycle = 26 units/s) and fade are unchanged. */
+ * (65 units per 2.5s cycle = 26 units/s) and fade are unchanged.
+ * Rain and evaporation also ignored intensity entirely — the
+ * whole water cycle rendered byte-identical at intensity 0, 0.5
+ * and 1, while every other mechanism graphic scales its rate.
+ * Both now run on the intensity clock like the turbine gusts:
+ * half intensity is the half clock, zero freezes the distributed
+ * drops and vapour in place, and intensity 1 is unchanged. */
 export const WATER_CYCLE_MOUNTAIN_RIGHT = 100;
 export const WATER_CYCLE_EVAPORATION_COUNT = 5;
-export function waterCycleEvaporationDot(index: number, time: number): { x: number; y: number; alpha: number } {
+export function waterCycleEvaporationDot(index: number, time: number, intensity = 1): { x: number; y: number; alpha: number } {
  const i = ((Math.floor(index) % WATER_CYCLE_EVAPORATION_COUNT) + WATER_CYCLE_EVAPORATION_COUNT) % WATER_CYCLE_EVAPORATION_COUNT;
- const t = Number.isFinite(time) ? Math.max(0, time) : 0;
+ const t = (Number.isFinite(time) ? Math.max(0, time) : 0)
+  * Math.max(0, Math.min(1, Number.isFinite(intensity) ? intensity : 1));
  const f = ((t * .4 + i * .2) % 1 + 1) % 1;
  return { x: 186 + i * 9, y: 125 - f * 65, alpha: flowAlpha(f) };
 }
 export const TRAFFIC_CAR_WIDTH = 29;
+export const TRAFFIC_WHEEL_WIDTH = 5;
+/** Traffic wheels roll at road speed. Cars travelled 45.9 units/s
+ * but their wheels were static rectangles with no rotation mark,
+ * so every car slid along the road on locked wheels — the same
+ * rolling-without-rotation flaw the conveyor rollers and port
+ * truck wheels had. Car x and wheel angle now derive from one
+ * travel distance: angle = direction * travel / wheel radius, so
+ * rim speed equals road speed exactly and the spoke turns the
+ * right way in each lane. Speed, spacing, wrap range and car
+ * geometry are unchanged. */
+export const TRAFFIC_TRAVEL = 300;
+export const TRAFFIC_SPEED = TRAFFIC_TRAVEL * .153;
+export const TRAFFIC_WHEEL_RADIUS = 2.5;
+export function trafficCarX(lane: number, index: number, time: number, intensity = 1): number {
+ const direction = lane === 1 ? -1 : 1;
+ const t = Number.isFinite(time) ? Math.max(0, time) : 0;
+ const k = Math.max(0, Math.min(1, Number.isFinite(intensity) ? intensity : 1));
+ const q = t * TRAFFIC_SPEED * k / TRAFFIC_TRAVEL * direction + index * .25;
+ return ((q % 1) + 1) % 1 * TRAFFIC_TRAVEL - 45;
+}
+export function trafficWheelAngle(lane: number, index: number, time: number, intensity = 1): number {
+ const direction = lane === 1 ? -1 : 1;
+ const t = Number.isFinite(time) ? Math.max(0, time) : 0;
+ const k = Math.max(0, Math.min(1, Number.isFinite(intensity) ? intensity : 1));
+ return direction * (t * TRAFFIC_SPEED * k + index * TRAFFIC_TRAVEL / 4) / TRAFFIC_WHEEL_RADIUS;
+}
 /** Car facing for a traffic lane. The car used to be perfectly
  * symmetric — centred cabin, identical wheels, no lights — so a
  * car in the opposite lane was indistinguishable from one going
@@ -430,13 +639,112 @@ export const TRAFFIC_CAR_WIDTH = 29;
  * first frame) read as cars facing nowhere, some apparently
  * reversing. The cabin now sits rearward and a headlight marks
  * the leading edge with a tail light at the trailing edge,
- * mirrored exactly between lanes. */
-export function trafficCarPose(lane: number): { direction: 1 | -1; cabinX: number; headlightX: number; tailX: number } {
+ * mirrored exactly between lanes. The wheels now mirror too:
+ * they used to sit at x=5 and x=23 in both lanes, so the same
+ * car had a 1-unit front overhang going right and a 5-unit
+ * front overhang going left — the wheelbase shifted 4 units
+ * toward the nose in one lane only, and the two lanes' cars
+ * were not mirror images. Wheel offsets now derive from the
+ * direction, so front overhang is 1 and rear overhang is 5 in
+ * both lanes. */
+export function trafficCarPose(lane: number): { direction: 1 | -1; cabinX: number; headlightX: number; tailX: number; wheelX: readonly [number, number] } {
  const direction = lane === 1 ? -1 : 1;
  const cabinX = direction === 1 ? 6 : TRAFFIC_CAR_WIDTH - 12 - 6;
  const headlightX = direction === 1 ? TRAFFIC_CAR_WIDTH - 4 : 1;
  const tailX = direction === 1 ? 1 : TRAFFIC_CAR_WIDTH - 4;
- return { direction, cabinX, headlightX, tailX };
+ const wheelX = direction === 1
+  ? [5, 23] as const
+  : [TRAFFIC_CAR_WIDTH - TRAFFIC_WHEEL_WIDTH - 23, TRAFFIC_CAR_WIDTH - TRAFFIC_WHEEL_WIDTH - 5] as const;
+ return { direction, cabinX, headlightX, tailX, wheelX };
+}
+/** Battery charge cells are equal segments of the fill. The dividers
+ * used to sit at 42+i*19-2 across the 151-wide fill, so the eight
+ * cells measured 17, 19, 19, 19, 19, 19, 19 and 20 units — the
+ * first cell visibly narrower and the last wider than the rest, as
+ * if the charge were stored in uneven compartments. Divider x now
+ * derives from fill width / segment count (18.875 each), so every
+ * cell is the same width and the last divider lands exactly one
+ * segment short of the fill's right edge. Fill, outline, terminal
+ * and bolt are unchanged. */
+export const BATTERY_FILL_X = 42;
+export const BATTERY_FILL_WIDTH = 151;
+export const BATTERY_SEGMENT_COUNT = 8;
+export const BATTERY_SEGMENT_WIDTH = BATTERY_FILL_WIDTH / BATTERY_SEGMENT_COUNT;
+export function batterySegmentX(index: number): number {
+ return BATTERY_FILL_X + index * BATTERY_SEGMENT_WIDTH;
+}
+/** Atom electrons travel their ellipse at constant speed. The
+ * parametric angle advanced uniformly (a = 2m + 2i), but speed
+ * along a 65x25 ellipse is |dpos/da| = sqrt((65 sin a)^2 +
+ * (25 cos a)^2), so each electron crawled at 50 units/s at the
+ * major-axis ends and raced at 130 through the minor-axis ends —
+ * a 2.6x surge twice per revolution, the same phase-fraction
+ * speed flaw the packets had. Position now inverts arc length
+ * (720-step cumulative table, linear between samples): distance
+ * along the orbit advances at perimeter/period = ~94.5 units/s,
+ * so period, orbit shape, rotation and the m=0 positions
+ * (arc offset of the old a=2i) are all unchanged. */
+export const ATOM_ORBIT_RX = 65;
+export const ATOM_ORBIT_RY = 25;
+export const ATOM_ELECTRON_RATE = 2;
+const ATOM_ARC_STEPS = 720;
+const atomArcTable: number[] = (() => {
+ const table = [0];
+ let px = ATOM_ORBIT_RX, py = 0;
+ for (let i = 1; i <= ATOM_ARC_STEPS; i++) {
+  const a = i / ATOM_ARC_STEPS * TAU;
+  const x = Math.cos(a) * ATOM_ORBIT_RX, y = Math.sin(a) * ATOM_ORBIT_RY;
+  table.push(table[i - 1] + Math.hypot(x - px, y - py));
+  px = x; py = y;
+ }
+ return table;
+})();
+export const ATOM_ORBIT_PERIMETER = atomArcTable[ATOM_ARC_STEPS];
+function atomArcAt(angle: number): number {
+ const u = ((angle % TAU) + TAU) % TAU / TAU * ATOM_ARC_STEPS;
+ const i = Math.min(ATOM_ARC_STEPS - 1, Math.floor(u));
+ return atomArcTable[i] + (atomArcTable[i + 1] - atomArcTable[i]) * (u - i);
+}
+function atomAngleAtArc(distance: number): number {
+ const d = ((distance % ATOM_ORBIT_PERIMETER) + ATOM_ORBIT_PERIMETER) % ATOM_ORBIT_PERIMETER;
+ let lo = 0, hi = ATOM_ARC_STEPS;
+ while (lo < hi) { const mid = (lo + hi) >> 1; if (atomArcTable[mid + 1] < d) lo = mid + 1; else hi = mid; }
+ const span = atomArcTable[lo + 1] - atomArcTable[lo];
+ return (lo + (span > 0 ? (d - atomArcTable[lo]) / span : 0)) / ATOM_ARC_STEPS * TAU;
+}
+export function atomElectronPosition(index: number, mechanismClock: number, intensity = 1): { x: number; y: number } {
+ const i = ((Math.floor(index) % 3) + 3) % 3;
+ const m = Number.isFinite(mechanismClock) ? Math.max(0, mechanismClock) : 0;
+ const k = Math.max(0, Math.min(1, Number.isFinite(intensity) ? intensity : 1));
+ const distance = atomArcAt(i * 2) + m * ATOM_ELECTRON_RATE * k * ATOM_ORBIT_PERIMETER / TAU;
+ const a = atomAngleAtArc(distance);
+ const px = Math.cos(a) * ATOM_ORBIT_RX, py = Math.sin(a) * ATOM_ORBIT_RY;
+ const rot = i * Math.PI / 3;
+ return {
+  x: 120 + px * Math.cos(rot) - py * Math.sin(rot),
+  y: 80 + px * Math.sin(rot) + py * Math.cos(rot),
+ };
+}
+/** DNA helix depth: the back strand must pass behind the front.
+ * Strand A sits at x = 120 + 42 sin(theta), strand B mirrored, so
+ * depth is cos(theta) for A and -cos(theta) for B — but the painter
+ * drew all of A, then all of B over it, so B crossed in front at
+ * every crossing, including the half of each turn where B is the
+ * far strand: the helix read as two flat waves, never twisting
+ * through depth. Points now carry their depth and the painter
+ * draws back segments first (dimmed), front segments over them, so
+ * occlusion flips at every crossing. Geometry, rate and rungs are
+ * unchanged; at a crossing (sin = 0, both strands at x=120) depth
+ * is exactly +-1, which is what decides who is in front. */
+export const DNA_POINT_COUNT = 41;
+export const DNA_AMPLITUDE = 42;
+export function dnaHelixPoint(index: number, mechanismClock: number, intensity = 1): { xA: number; xB: number; y: number; depthA: number } {
+ const i = Math.max(0, Math.min(DNA_POINT_COUNT - 1, Math.floor(index) || 0));
+ const m = Number.isFinite(mechanismClock) ? Math.max(0, mechanismClock) : 0;
+ const k = Math.max(0, Math.min(1, Number.isFinite(intensity) ? intensity : 1));
+ const theta = i * .29 + m * 2 * k;
+ const v = Math.sin(theta) * DNA_AMPLITUDE;
+ return { xA: 120 + v, xB: 120 - v, y: 10 + i * 3.5, depthA: Math.cos(theta) };
 }
 export function drawAnimatedGraphic(ctx: CanvasRenderingContext2D, style: GraphicStyle, time: number, x: number, y: number, w: number, h: number) {
  if (!(w>0 && h>0)) return;
@@ -446,7 +754,6 @@ export function drawAnimatedGraphic(ctx: CanvasRenderingContext2D, style: Graphi
  const p = style.color || '#80d4c7', s = style.secondaryColor || '#f3b866', ink = '#cbd5e1', dark = '#253746';
  const mod=(v:number,m:number)=>((v%m)+m)%m;
  const phase=(v:number)=>mod(v,1);
- const pulse=(v:number)=>.5+.5*Math.sin(v*TAU);
  const line=(pts:number[][],c=ink,l=2)=>{ctx.beginPath();pts.forEach(([a,b],i)=>i?ctx.lineTo(a,b):ctx.moveTo(a,b));ctx.strokeStyle=c;ctx.lineWidth=l;ctx.stroke();};
  const rect=(a:number,b:number,c:number,d:number,col=p)=>{ctx.fillStyle=col;ctx.fillRect(a,b,c,d);};
  const dot=(a:number,b:number,r:number,col=p)=>{ctx.beginPath();ctx.arc(a,b,r,0,TAU);ctx.fillStyle=col;ctx.fill();};
@@ -462,26 +769,26 @@ export function drawAnimatedGraphic(ctx: CanvasRenderingContext2D, style: Graphi
  if (style.graphicKind?.startsWith('sb-')) { drawSceneParts(ctx, style.sceneParts ?? defaultParts(style.graphicKind), t); ctx.restore(); return; }
  if (style.graphicKind?.startsWith('vm-')) { drawVectorMotion(ctx, style.graphicKind as VectorKind, t, style); ctx.restore(); return; }
  switch(style.graphicKind){
- case 'turbine': {line([[20,140],[220,140]],ink);poly([[112,138],[118,62],[122,62],[128,138]],ink);for(let j=0;j<3;j++){ctx.save();ctx.translate(120,61);ctx.rotate(m*2*intensity+j*TAU/3);poly([[0,0],[-8,-15],[-3,-53],[4,-49],[5,-13]],p);ctx.restore();}dot(120,61,6,s);for(let i=0;i<4;i++){let f=phase(t*.5+i*.23),a=15+f*175;ctx.save();ctx.globalAlpha*=flowAlpha(f);line([[a,25+i*13],[a+22,25+i*13]],s,1);ctx.restore();}break;}
- case 'solar': {dot(50,35,19,s);for(let i=0;i<8;i++){let a=i*TAU/8;line([[50+Math.cos(a)*25,35+Math.sin(a)*25],[50+Math.cos(a)*(30+5*pulse(m)),35+Math.sin(a)*(30+5*pulse(m))]],s);}poly([[70,63],[180,63],[205,116],[45,116]],p);for(let i=1;i<4;i++)line([[70+i*27.5,63],[45+i*40,116]],dark);for(let i=1;i<3;i++)line([[70-i*8,63+i*17],[180+i*8,63+i*17]],dark);line([[125,117],[125,139],[210,139]],ink,4);pathPacket(SOLAR_WIRE_PATH,SOLAR_PACKET_SPEED,0);break;}
- case 'water-cycle': {poly([[5,130],[60,90],[100,130]],dark);rect(5,WATER_CYCLE_WATER_TOP,230,20,p);for(let i=0;i<4;i++)dot(91+i*20,45+(i%2)*8,19,ink);for(let i=0;i<WATER_CYCLE_RAIN_COUNT;i++){const drop=waterCycleRainDrop(i,t);ctx.save();ctx.globalAlpha*=drop.alpha;line([[drop.x,drop.y],[drop.x,drop.y+WATER_CYCLE_RAIN_STREAK]],p,3);ctx.restore();}for(let i=0;i<WATER_CYCLE_EVAPORATION_COUNT;i++){const vapour=waterCycleEvaporationDot(i,t);ctx.save();ctx.globalAlpha*=vapour.alpha;dot(vapour.x,vapour.y,3,s);ctx.restore();}break;}
+ case 'turbine': {line([[20,140],[220,140]],ink);poly([[112,138],[118,62],[122,62],[128,138]],ink);for(let j=0;j<3;j++){ctx.save();ctx.translate(120,61);ctx.rotate(m*2*intensity+j*TAU/3);poly([[0,0],[-8,-15],[-3,-53],[4,-49],[5,-13]],p);ctx.restore();}dot(120,61,6,s);for(let i=0;i<TURBINE_GUST_COUNT;i++){const gust=turbineWindGust(i,t,intensity);line([[gust.x,gust.y],[gust.x+TURBINE_GUST_LENGTH,gust.y]],s,1);}break;}
+ case 'solar': {dot(50,35,19,s);for(let i=0;i<8;i++){let a=i*TAU/8;const rl=solarRayLength(m,intensity);line([[50+Math.cos(a)*25,35+Math.sin(a)*25],[50+Math.cos(a)*rl,35+Math.sin(a)*rl]],s);}poly([[70,63],[180,63],[205,116],[45,116]],p);for(let i=1;i<4;i++)line([[70+i*27.5,63],[45+i*40,116]],dark);for(let i=1;i<3;i++)line([[70-i*8,63+i*17],[180+i*8,63+i*17]],dark);line([[125,117],[125,139],[210,139]],ink,4);pathPacket(SOLAR_WIRE_PATH,SOLAR_PACKET_SPEED,0);break;}
+ case 'water-cycle': {poly([[5,130],[60,90],[100,130]],dark);rect(5,WATER_CYCLE_WATER_TOP,230,20,p);for(let i=0;i<4;i++)dot(91+i*20,45+(i%2)*8,19,ink);for(let i=0;i<WATER_CYCLE_RAIN_COUNT;i++){const drop=waterCycleRainDrop(i,t,intensity);ctx.save();ctx.globalAlpha*=drop.alpha;line([[drop.x,drop.y],[drop.x,drop.y+WATER_CYCLE_RAIN_STREAK]],p,3);ctx.restore();}for(let i=0;i<WATER_CYCLE_EVAPORATION_COUNT;i++){const vapour=waterCycleEvaporationDot(i,t,intensity);ctx.save();ctx.globalAlpha*=vapour.alpha;dot(vapour.x,vapour.y,3,s);ctx.restore();}break;}
  case 'forest': {rect(12,FOREST_ROW_BASE_Y[0],216,FOREST_ROW_BASE_Y[1]-FOREST_ROW_BASE_Y[0],'#1d2f3d');rect(12,FOREST_ROW_BASE_Y[1],216,22,dark);let progress=loopTriangle(t*.12)*intensity;for(let i=0;i<FOREST_TREE_COUNT;i++){const {x:a,y:b}=forestTreeBase(i);let presence=forestPresence(progress,i);let stump=forestStumpSize(presence);if(stump.w>0.01)rect(a-stump.w/2,b+1-stump.h,stump.w,stump.h,s);if(presence>0.01)tree(a,b,.85*presence);}break;}
- case 'factory': {rect(15,FACTORY_CONVEYOR_FRAME_Y,210,13,dark);for(let i=0;i<9;i++){let a=24+i*24;ring(a,111,8,ink);const angle=conveyorRollerAngle(m,FACTORY_PACKAGE_TRAVEL,FACTORY_PACKAGE_SPEED/FACTORY_PACKAGE_TRAVEL,8);line([[a,111],[a+6*Math.cos(angle),111+6*Math.sin(angle)]],s);}for(const legX of FACTORY_PRESS_LEG_X)rect(legX,FACTORY_PRESS_HOUSING_BOTTOM,FACTORY_PRESS_LEG_WIDTH,FACTORY_CONVEYOR_FRAME_Y-FACTORY_PRESS_HOUSING_BOTTOM,dark);for(let i=0;i<FACTORY_PACKAGE_COUNT;i++){let a=factoryPackageX(i,m);rect(a,FACTORY_PACKAGE_TOP,FACTORY_PACKAGE_WIDTH,FACTORY_PACKAGE_HEIGHT,p);line([[a+11,FACTORY_PACKAGE_TOP],[a+11,FACTORY_PACKAGE_TOP+7]],s,3);}rect(FACTORY_PRESS_RAM_X,FACTORY_PRESS_RAM_REST_Y+factoryPressDip(m),FACTORY_PRESS_RAM_WIDTH,FACTORY_PRESS_RAM_HEIGHT,ink);rect(FACTORY_PRESS_HOUSING_X,FACTORY_PRESS_HOUSING_Y,FACTORY_PRESS_HOUSING_WIDTH,FACTORY_PRESS_HOUSING_HEIGHT,dark);break;}
+ case 'factory': {const fm=factoryMechanismClock(m,intensity);rect(15,FACTORY_CONVEYOR_FRAME_Y,210,FACTORY_CONVEYOR_FRAME_HEIGHT,dark);for(let i=0;i<9;i++){let a=24+i*24;ring(a,FACTORY_ROLLER_CENTRE_Y,FACTORY_ROLLER_RADIUS,ink);const angle=conveyorRollerAngle(fm,FACTORY_PACKAGE_TRAVEL,FACTORY_PACKAGE_SPEED/FACTORY_PACKAGE_TRAVEL,FACTORY_ROLLER_RADIUS);line([[a,FACTORY_ROLLER_CENTRE_Y],[a+6*Math.cos(angle),FACTORY_ROLLER_CENTRE_Y+6*Math.sin(angle)]],s);}for(const legX of FACTORY_PRESS_LEG_X)rect(legX,FACTORY_PRESS_HOUSING_BOTTOM,FACTORY_PRESS_LEG_WIDTH,FACTORY_CONVEYOR_FRAME_Y-FACTORY_PRESS_HOUSING_BOTTOM,dark);for(let i=0;i<FACTORY_PACKAGE_COUNT;i++){let a=factoryPackageX(i,fm);rect(a,FACTORY_PACKAGE_TOP,FACTORY_PACKAGE_WIDTH,FACTORY_PACKAGE_HEIGHT,p);line([[a+11,FACTORY_PACKAGE_TOP],[a+11,FACTORY_PACKAGE_TOP+7]],s,3);if(factoryPackageStamped(i,fm))ring(a+FACTORY_PACKAGE_WIDTH/2,FACTORY_PACKAGE_TOP+14,FACTORY_STAMP_RADIUS,s,2);}rect(FACTORY_PRESS_RAM_X,FACTORY_PRESS_RAM_REST_Y+factoryPressDip(fm),FACTORY_PRESS_RAM_WIDTH,FACTORY_PRESS_RAM_HEIGHT,ink);rect(FACTORY_PRESS_HOUSING_X,FACTORY_PRESS_HOUSING_Y,FACTORY_PRESS_HOUSING_WIDTH,FACTORY_PRESS_HOUSING_HEIGHT,dark);break;}
  case 'orbit': {dot(120,80,ORBIT_STAR_RADIUS,s);for(let i=0;i<3;i++){const planet=orbitPlanetPosition(i,m,intensity);ellipse(120,80,planet.radius,planet.radius*ORBIT_ELLIPSE_RATIO,-.2,ink);dot(planet.x,planet.y,planet.planetRadius,p);}break;}
- case 'atom': {dot(115,78,8,s);dot(126,84,7,p);for(let i=0;i<3;i++){let rot=i*Math.PI/3;ellipse(120,80,65,25,rot,p);let a=m*2*intensity+i*2;let px=Math.cos(a)*65,py=Math.sin(a)*25;dot(120+px*Math.cos(rot)-py*Math.sin(rot),80+px*Math.sin(rot)+py*Math.cos(rot),5,s);}break;}
- case 'dna': {let a:number[][]=[],b:number[][]=[];for(let i=0;i<=40;i++){let yy=10+i*3.5,v=Math.sin(i*.29+m*2*intensity)*42;a.push([120+v,yy]);b.push([120-v,yy]);if(i%4===0)line([a[i],b[i]],ink,2);}line(a,p,4);line(b,s,4);break;}
+ case 'atom': {dot(115,78,8,s);dot(126,84,7,p);for(let i=0;i<3;i++){let rot=i*Math.PI/3;ellipse(120,80,ATOM_ORBIT_RX,ATOM_ORBIT_RY,rot,p);const e=atomElectronPosition(i,m,intensity);dot(e.x,e.y,5,s);}break;}
+ case 'dna': {let pts=Array.from({length:DNA_POINT_COUNT},(_,i)=>dnaHelixPoint(i,m,intensity));pts.forEach((pt,i)=>{if(i%4===0)line([[pt.xA,pt.y],[pt.xB,pt.y]],ink,2);});for(const front of [false,true])for(let i=0;i<DNA_POINT_COUNT-1;i++){const mid=(pts[i].depthA+pts[i+1].depthA)/2;for(const [key,col,depth] of [['xA',p,mid],['xB',s,-mid]] as const){if((depth>=0)!==front)continue;ctx.save();if(!front)ctx.globalAlpha*=.45;line([[pts[i][key],pts[i].y],[pts[i+1][key],pts[i+1].y]],col,4);ctx.restore();}}break;}
  case 'heart': {ctx.save();ctx.translate(49,75);let z=heartScale(m,intensity);ctx.scale(z,z);ctx.beginPath();ctx.moveTo(0,27);ctx.bezierCurveTo(-60,-12,-25,-44,0,-18);ctx.bezierCurveTo(25,-44,60,-12,0,27);ctx.fillStyle=p;ctx.fill();ctx.restore();let pts:number[][]=[];for(let i=0;i<HEART_ECG_POINTS;i++)pts.push([HEART_ECG_TRACE_X+i,HEART_ECG_TRACE_Y+heartEcgOffset(i,m,intensity)]);line(pts,s,2.5);break;}
  case 'network': {let nodes=[[22,80],[80,25],[80,135],[150,48],[150,113],[218,80]];let edges=[[0,1],[0,2],[1,3],[1,4],[2,3],[2,4],[3,5],[4,5]];edges.forEach(([a,b],i)=>{line([nodes[a],nodes[b]],ink);pathPacket([nodes[a] as [number,number],nodes[b] as [number,number]],NETWORK_PACKET_SPEED,i*.13);});nodes.forEach(([a,b],i)=>{dot(a,b,10,dark);ring(a,b,10,p,2);dot(a,b,3,s);});break;}
  case 'chip': {rect(82,44,76,72,dark);rect(97,58,46,44,p);for(let i=0;i<5;i++){let yy=48+i*15;for(let sign of [-1,1]){let a=120+sign*38,b=120+sign*(76+i*4);line([[a,yy],[b,yy],[b,yy+(i-2)*8]],ink,2);pathPacket([[a,yy],[b,yy],[b,yy+(i-2)*8]],CHIP_PACKET_SPEED,i*.17,s);}}break;}
- case 'battery': {rect(35,47,165,66,dark);rect(201,65,9,30,ink);line([[35,47],[200,47],[200,113],[35,113],[35,47]],ink,3);let f=loopTriangle(t*.18*intensity);if(f>0.001)rect(42,54,151*f,52,p);for(let i=1;i<8;i++)line([[42+i*19-2,54],[42+i*19-2,106]],dark,3);poly([[123,57],[105,83],[119,83],[112,104],[138,75],[123,75]],s);break;}
+ case 'battery': {rect(35,47,165,66,dark);rect(201,65,9,30,ink);line([[35,47],[200,47],[200,113],[35,113],[35,47]],ink,3);let f=loopTriangle(t*.18*intensity);if(f>0.001)rect(BATTERY_FILL_X,54,BATTERY_FILL_WIDTH*f,52,p);for(let i=1;i<BATTERY_SEGMENT_COUNT;i++)line([[batterySegmentX(i),54],[batterySegmentX(i),106]],dark,3);poly([[123,57],[105,83],[119,83],[112,104],[138,75],[123,75]],s);break;}
  case 'scale': {line([[120,40],[120,137]],ink,5);line([[86,139],[154,139]],ink,5);let a=Math.sin(m*1.5)*.22*intensity;let ends=[-77,77].map(v=>[120+v*Math.cos(a),47+v*Math.sin(a)]);line(ends,p,5);ends.forEach(([xx,yy],i)=>{line([[xx,yy],[xx-20,yy+45],[xx+20,yy+45],[xx,yy]],ink);poly([[xx-26,yy+45],[xx+26,yy+45],[xx+16,yy+55],[xx-16,yy+55]],i?s:p);});break;}
  case 'coins': {line([[70,80],[170,80]],ink);for(let i=0;i<COIN_COUNT;i++){let a=coinTransferX(i,t,intensity);dot(a,80,COIN_RADIUS,s);ring(a,80,6,dark);}for(let a of [15,175]){rect(a,63,50,58,dark);poly([[a-5,63],[a+25,40],[a+55,63]],p);for(let i=0;i<3;i++)rect(a+7+i*15,71,6,40,ink);}break;}
- case 'pipeline': {line([[20,115],[75,115],[75,45],[168,45],[168,115],[220,115]],dark,23);line([[20,115],[75,115],[75,45],[168,45],[168,115],[220,115]],p,13);for(const pk of pipelinePackets(t,intensity)){ctx.save();ctx.globalAlpha*=pk.alpha;dot(pk.x,pk.y,3,s);ctx.restore();}ring(122,45,18,ink,3);line([[122-12*Math.cos(m),45-12*Math.sin(m)],[122+12*Math.cos(m),45+12*Math.sin(m)]],s,3);break;}
- case 'traffic': {rect(0,38,240,84,dark);for(let i=0;i<10;i++)rect(i*25,79,13,2,ink);for(let j=0;j<2;j++)for(let i=0;i<4;i++){let a=phase(t*.153*intensity*(j? -1:1)+i*.25)*300-45,b=49+j*43;const pose=trafficCarPose(j);rect(a,b,TRAFFIC_CAR_WIDTH,16,j?s:p);rect(a+pose.cabinX,b+2,12,12,ink);rect(a+pose.headlightX,b+3,3,4,'#f8fafc');rect(a+pose.tailX,b+3,3,4,dark);for(let k of [5,23]){rect(a+k,b-2,5,3,dark);rect(a+k,b+15,5,3,dark);}}break;}
+ case 'pipeline': {line(PIPELINE_PATH.map(pt=>[pt[0],pt[1]]),dark,23);line(PIPELINE_PATH.map(pt=>[pt[0],pt[1]]),p,13);for(const pk of pipelinePackets(t,intensity)){ctx.save();ctx.globalAlpha*=pk.alpha;dot(pk.x,pk.y,PIPELINE_PACKET_RADIUS,s);ctx.restore();}ring(PIPELINE_VALVE_CENTRE_X,PIPELINE_VALVE_CENTRE_Y,PIPELINE_VALVE_RADIUS,ink,3);line(pipelineValveSpoke(pipelineValveAngle(m,intensity)),s,3);break;}
+ case 'traffic': {rect(0,38,240,84,dark);for(let i=0;i<10;i++)rect(i*25,79,13,2,ink);for(let j=0;j<2;j++)for(let i=0;i<4;i++){let a=trafficCarX(j,i,t,intensity),b=49+j*43;const pose=trafficCarPose(j);const wa=trafficWheelAngle(j,i,t,intensity);rect(a,b,TRAFFIC_CAR_WIDTH,16,j?s:p);rect(a+pose.cabinX,b+2,12,12,ink);rect(a+pose.headlightX,b+3,3,4,'#f8fafc');rect(a+pose.tailX,b+3,3,4,dark);for(let k of pose.wheelX){rect(a+k,b-2,TRAFFIC_WHEEL_WIDTH,3,dark);rect(a+k,b+15,TRAFFIC_WHEEL_WIDTH,3,dark);for(let cy of [b-.5,b+16.5])line([[a+k+2.5-2*Math.cos(wa),cy-1.2*Math.sin(wa)],[a+k+2.5+2*Math.cos(wa),cy+1.2*Math.sin(wa)]],ink,1);}}break;}
  case 'gears': {for(let j=0;j<2;j++){ctx.save();ctx.translate(81+j*78,80);ctx.rotate(m*intensity*(j?-1:1)+(j?Math.PI/12:0));dot(0,0,34,j?s:p);for(let i=0;i<12;i++){ctx.save();ctx.rotate(i*TAU/12);rect(-GEAR_TOOTH_WIDTH/2,-41,GEAR_TOOTH_WIDTH,12,j?s:p);ctx.restore();}dot(0,0,13,dark);ring(0,0,23,ink);ctx.restore();}break;}
  case 'radar': {for(let r of [20,40,60])ring(120,80,r,p);line([[60,80],[180,80]],p,1);line([[120,20],[120,140]],p,1);let a=m*1.5*intensity;ctx.save();ctx.globalAlpha*=.25;ctx.beginPath();ctx.moveTo(120,80);ctx.arc(120,80,60,a-.6,a);ctx.closePath();ctx.fillStyle=p;ctx.fill();ctx.restore();line([[120,80],[120+60*Math.cos(a),80+60*Math.sin(a)]],s,2);for(let [xx,yy] of [[91,51],[145,96],[115,126]]){let b=radarBlip(a,Math.atan2(yy-80,xx-120));ctx.save();ctx.globalAlpha*=.2+.8*b;dot(xx,yy,2+3*b,s);ctx.restore();}break;}
  case 'wave': {let pts:number[][]=[];for(let i=0;i<=220;i++)pts.push([10+i,80+30*Math.sin(i*.065-m*4*intensity)]);line([[10,80],[230,80]],ink,1);line(pts,p,3);for(let i=0;i<=220;i+=20){let yy=80+30*Math.sin(i*.065-m*4*intensity);line([[10+i,80],[10+i,yy]],dark);dot(10+i,yy,4,s);}break;}
- case 'rocket': {let pose=rocketPose(t*.17*intensity),yy=pose.y;ctx.save();ctx.globalAlpha*=pose.alpha;for(let i=0;i<10;i++){let q=phase(t*2+i*.1);ctx.save();ctx.globalAlpha*=rocketExhaustAlpha(q);dot(120+Math.sin(i*8+t)*q*22,yy+25+q*52,2+q*5,s);ctx.restore();}poly([[120,yy-24],[106,yy-5],[106,yy+22],[134,yy+22],[134,yy-5]],p);dot(120,yy,7,dark);poly([[106,yy+6],[94,yy+25],[106,yy+22]],ink);poly([[134,yy+6],[146,yy+25],[134,yy+22]],ink);ctx.restore();break;}
+ case 'rocket': {let pose=rocketPose(t*.17*intensity),yy=pose.y;ctx.save();ctx.globalAlpha*=pose.alpha;for(let i=0;i<10;i++){let ex=rocketExhaustParticle(i,t,intensity),q=ex.q;ctx.save();ctx.globalAlpha*=rocketExhaustAlpha(q);dot(120+ex.wiggle*q*22,yy+25+q*52,2+q*5,s);ctx.restore();}poly([[120,yy-24],[106,yy-5],[106,yy+22],[134,yy+22],[134,yy-5]],p);dot(120,yy,7,dark);poly([[106,yy+6],[94,yy+25],[106,yy+22]],ink);poly([[134,yy+6],[146,yy+25],[134,yy+22]],ink);ctx.restore();break;}
  }
  ctx.restore();
 }

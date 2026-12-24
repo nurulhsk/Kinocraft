@@ -32,6 +32,7 @@ import {
   type VectorSceneVariant,
   type VectorStagingVariant,
 } from './vectorPromptPlanner';
+import { VECTOR_FORGE_BRAIN_SUBJECTS } from './vectorForgeBrain';
 import {
   assessVectorForgeScene, flattenVectorGraphic, isFlatVectorGraphic, planVectorForgeScene, repairSlotsForCaption,
   type CaptionSafeArea, type VectorForgePlan, type VectorForgeQc,
@@ -114,6 +115,9 @@ const SUBJECTS: readonly { subject: string; rx: RegExp }[] = [
   { subject: 'balloon', rx: /\b(hot air balloon|balloon)\b|বেলুন|गुब्बारा|gubbara/iu },
   { subject: 'elephant', rx: /\b(elephant|elephants)\b|হাতি|हाथी|haathi/iu },
   { subject: 'giraffe', rx: /\b(giraffe|giraffes)\b|জিরাফ|जिराफ़|jiraf/iu },
+  // Leopard/cheetah before tiger: চিতাবাঘ contains বাঘ (substring trap).
+  { subject: 'leopard', rx: /\b(leopard|leopards)\b|চিতাবাঘ|লেপার্ড|तेंदुआ/iu },
+  { subject: 'cheetah', rx: /\b(cheetah|cheetahs)\b|চিতা(?!বাঘ)|चीता/iu },
   { subject: 'tiger', rx: /\b(tiger|tigers)\b|বাঘ|बाघ|baagh/iu },
   { subject: 'whale', rx: /\b(whale|whales)\b|তিমি|व्हेल/iu },
   { subject: 'eagle', rx: /\b(eagle|eagles)\b|ঈগল|गरुड़|बाज़ पक्षी|baaz pakshi/iu },
@@ -122,6 +126,8 @@ const SUBJECTS: readonly { subject: string; rx: RegExp }[] = [
   { subject: 'snake', rx: /\b(snake|snakes|cobra)\b|সাপ|সাপের|साँप|saanp/iu },
   { subject: 'cow', rx: /\b(cow|cows|cattle)\b|গরু|गाय|gaay/iu },
   { subject: 'goat', rx: /\b(goat|goats)\b|ছাগল|बकरी|bakri/iu },
+  // Hippo before horse: दरियाई घोड़ा contains घोड़ा (substring trap).
+  { subject: 'hippo', rx: /\b(hippo|hippos|hippopotamus)\b|জলহস্তী|दरियाई घोड़ा/iu },
   { subject: 'horse', rx: /\b(horse|horses)\b|ঘোড়া|घोड़ा|ghoda/iu },
   { subject: 'monkey', rx: /\b(monkey|monkeys)\b|বানর|बंदर|bandar/iu },
   { subject: 'camel', rx: /\b(camel|camels)\b|উট|ऊँट|oont/iu },
@@ -172,13 +178,100 @@ const SUBJECTS: readonly { subject: string; rx: RegExp }[] = [
   { subject: 'crown', rx: /\b(crown|king|queen|royal)\b|মুকুট|राजा|मुकुट|mukut/iu },
   { subject: 'mask', rx: /\b(mask|masks)\b|মুখোশ|मुखौटा|mukhauta/iu },
   { subject: 'scales', rx: /\b(balance scales|weighing scales|scales of justice|balance)\b|দাঁড়িপাল্লা|तराज़ू|taraazu/iu },
+  // VectorForge brain subjects (2026-12-24): beyond the 105 families,
+  // decomposed and drawn by vectorForgeBrain via planVectorPrompt.
+  { subject: 'hot dog cart', rx: /\b(hot ?dog (cart|stand))\b|হট ডগ কার্ট|हॉट डॉग कार्ट/iu },
+  { subject: 'dog', rx: /\b(dog|dogs|puppy|puppies)\b|কুকুর|कुत्ता|kutta/iu },
+  { subject: 'cat', rx: /\b(cat|cats|kitten)\b|বিড়াল|बिल्ली|billi/iu },
+  { subject: 'fox', rx: /\b(fox|foxes)\b|শিয়াল|लोमड़ी|lomdi/iu },
+  { subject: 'lion', rx: /\b(lion|lions)\b|সিংহ|शेर|sher/iu },
+  { subject: 'red panda', rx: /\b(red panda|red pandas)\b|লাল পান্ডা|लाल पांडा/iu },
+  { subject: 'panda', rx: /\b(panda|pandas)\b|পান্ডা|पांडा/iu },
+  { subject: 'bear', rx: /\b(bear|bears)\b|ভালুক|भालू|bhalu/iu },
+  { subject: 'rabbit', rx: /\b(rabbit|rabbits|bunny)\b|খরগোশ|खरगोश|khargosh/iu },
+  { subject: 'pig', rx: /\b(pig|pigs|piglet)\b|শূকর|सूअर|suar/iu },
+  { subject: 'sheep', rx: /\b(sheep|lamb)\b|ভেড়া|भेड़|bhed/iu },
+  { subject: 'zebra', rx: /\b(zebra|zebras)\b|জেব্রা|ज़ेब्रा/iu },
+  { subject: 'kangaroo', rx: /\b(kangaroo|kangaroos)\b|ক্যাঙ্গারু|कंगारू/iu },
+  { subject: 'penguin', rx: /\b(penguin|penguins)\b|পেঙ্গুইন|पेंगुइन/iu },
+  { subject: 'owl', rx: /\b(owl|owls)\b|পেঁচা|उल्लू|ullu/iu },
+  { subject: 'duck', rx: /\b(duck|ducks|duckling)\b|হাঁস|बत्तख|battakh/iu },
+  { subject: 'hen', rx: /\b(hen|chicken|rooster)\b|মুরগি|मुर्गी|murgi/iu },
+  { subject: 'parrot', rx: /\b(parrot|parrots)\b|টিয়া|तोता|tota/iu },
+  { subject: 'peacock', rx: /\b(peacock|peacocks)\b|ময়ূর|मोर|mor/iu },
+  { subject: 'flamingo', rx: /\b(flamingo|flamingos)\b|ফ্ল্যামিঙ্গো/iu },
+  { subject: 'frog', rx: /\b(frog|frogs|toad)\b|ব্যাঙ|मेंढक|mendhak/iu },
+  { subject: 'turtle', rx: /\b(turtle|turtles|tortoise)\b|কচ্ছপ|कछुआ|kachhua/iu },
+  { subject: 'octopus', rx: /\b(octopus)\b|অক্টোপাস|ऑक्टोपस/iu },
+  { subject: 'crab', rx: /\b(crab|crabs)\b|কাঁকড়া|केकड़ा|kekda/iu },
+  { subject: 'snail', rx: /\b(snail|snails)\b|শামুক|घोंघा|ghongha/iu },
+  { subject: 'jellyfish', rx: /\b(jellyfish)\b|জেলিফিশ/iu },
+  { subject: 'dolphin', rx: /\b(dolphin|dolphins)\b|ডলফিন|डॉल्फ़िन/iu },
+  { subject: 'shark', rx: /\b(shark|sharks)\b|হাঙর|शार्क/iu },
+  { subject: 'umbrella', rx: /\b(umbrella|umbrellas)\b|ছাতা|छाता|chhata/iu },
+  { subject: 'bicycle', rx: /\b(bicycle|bicycles|bike|cycling)\b|সাইকেল|साइकिल|cycle/iu },
+  { subject: 'guitar', rx: /\b(guitar|guitars)\b|গিটার|गिटार/iu },
+  { subject: 'chair', rx: /\b(chair|chairs|armchair)\b|চেয়ার|कुर्सी|kursi/iu },
+  { subject: 'teapot', rx: /\b(teapot|kettle)\b|কেটলি|केतली|ketli/iu },
+  { subject: 'backpack', rx: /\b(backpack|school bag|rucksack)\b|স্কুল ব্যাগ|स्कूल बैग/iu },
+  { subject: 'kite', rx: /\b(kite|kites)\b|ঘুড়ি|पतंग|patang/iu },
+  { subject: 'tent', rx: /\b(tent|tents|camping)\b|তাঁবু|तंबू|tambu/iu },
+  { subject: 'candle', rx: /\b(candle|candles)\b|মোমবাতি|मोमबत्ती|mombatti/iu },
+  { subject: 'mushroom', rx: /\b(mushroom|mushrooms)\b|মাশরুম|मशरूम/iu },
+  { subject: 'cactus', rx: /\b(cactus)\b|ক্যাকটাস|कैक्टस/iu },
+  { subject: 'flower', rx: /\b(flower|flowers|tulip|rose)\b|ফুল|फूल|phool/iu },
+  { subject: 'sunflower', rx: /\b(sunflower|sunflowers)\b|সূর্যমুখী|सूरजमुखी/iu },
+  { subject: 'apple', rx: /\b(apple|apples)\b|আপেল|सेब|seb/iu },
+  { subject: 'banana', rx: /\b(banana|bananas)\b|কলা|केला|kela/iu },
+  { subject: 'mango', rx: /\b(mango|mangoes)\b|আম|आम|aam/iu },
+  { subject: 'pineapple', rx: /\b(pineapple|pineapples)\b|আনারস|अनानास|ananas/iu },
+  { subject: 'grapes', rx: /\b(grapes|grape)\b|আঙুর|अंगूर|angoor/iu },
+  { subject: 'strawberry', rx: /\b(strawberry|strawberries)\b|স্ট্রবেরি|स्ट्रॉबेरी/iu },
+  // Round 5 brain subjects. Order matters: ice cream van before
+  // ice cream (a cone is not a van), police car before car/গাড়ি.
+  { subject: 'ice cream van', rx: /\b(ice ?cream (van|truck))\b|আইসক্রিম ভ্যান|आइसक्रीम वैन/iu },
+  { subject: 'police car', rx: /\b(police car|police vehicle)\b|পুলিশের গাড়ি|पुलिस गाड़ी|police gaadi/iu },
+  { subject: 'gorilla', rx: /\b(gorilla|gorillas)\b|গরিলা|गोरिल्ला/iu },
+  { subject: 'rhinoceros', rx: /\b(rhinoceros|rhino|rhinos)\b|গণ্ডার|गैंडा|gainda/iu },
+  { subject: 'toucan', rx: /\b(toucan|toucans)\b|টুকান|टूकन/iu },
+  { subject: 'bat', rx: /\b(bat|bats)\b|বাদুড়|चमगादड़|chamgadar/iu },
+  // Round 6 brain subjects (leopard before cheetah: চিতাবাঘ contains
+  // চিতা; cement mixer before truck below; hippo swimming pose).
+  { subject: 'meerkat', rx: /\b(meerkat|meerkats)\b|মিরক্যাট|मीरकैट/iu },
+  { subject: 'cement mixer', rx: /\b(cement mixer|concrete mixer)\b|সিমেন্ট মিক্সার|सीमेंट मिक्सर/iu },
+  { subject: 'excavator', rx: /\b(excavator|excavators|digger)\b|এক্সকাভেটর|खुदाई मशीन/iu },
+  { subject: 'ice cream', rx: /\b(ice ?cream)\b|আইসক্রিম|आइसक्रीम/iu },
+  { subject: 'cupcake', rx: /\b(cupcake|cupcakes|muffin)\b|কাপকেক/iu },
+  { subject: 'watermelon', rx: /\b(watermelon|watermelons)\b|তরমুজ|तरबूज|tarbooz/iu },
+  { subject: 'crocodile', rx: /\b(crocodile|crocodiles|alligator)\b|কুমির|मगरमच्छ|magarmachh/iu },
+  { subject: 'spider', rx: /\b(spider|spiders|web)\b|মাকড়সা|मकड़ी|makdi/iu },
+  { subject: 'ant', rx: /\b(ant|ants)\b|পিঁপড়ে|পিঁপড়া|चींटी|cheenti/iu },
+  { subject: 'ladybug', rx: /\b(ladybug|ladybird)\b|লেডিবাগ/iu },
+  { subject: 'dragonfly', rx: /\b(dragonfly|dragonflies)\b|ফড়িং|ड्रैगनफ़्लाई/iu },
+  { subject: 'bus', rx: /\b(bus|buses)\b|বাস|बस/iu },
+  { subject: 'helicopter', rx: /\b(helicopter|helicopters|chopper)\b|হেলিকপ্টার|हेलीकॉप्टर/iu },
+  { subject: 'fire truck', rx: /\b(fire truck|fire trucks|fire engine)\b|দমকল গাড়ি|दमकल गाड़ी|अग्निशमन वाहन/iu },
+  { subject: 'truck', rx: /\b(truck|trucks|lorry)\b|ট্রাক(?![\u09cd])|ट्रक/iu },
+  // Round 3 brain subjects (camel/deer/goat already 105 above).
+  { subject: 'koala', rx: /\b(koala|koalas)\b|কোয়ালা|कोआला/iu },
+  { subject: 'hedgehog', rx: /\b(hedgehog|hedgehogs)\b|শজারু|साही/iu },
+  { subject: 'otter', rx: /\b(otter|otters)\b|ভোঁদড়|ऊदबिलाव/iu },
+  { subject: 'raccoon', rx: /\b(raccoon|raccoons)\b|র‍্যাকুন|रैकून/iu },
+  { subject: 'scooter', rx: /\b(scooter|scooters|vespa|moped)\b|স্কুটার|स्कूटर/iu },
+  { subject: 'ambulance', rx: /\b(ambulance|ambulances)\b|অ্যাম্বুলেন্স|एम्बुलेंस|रोगी वाहन/iu },
+  // Round 4 brain subjects (hot air balloon already 105 above).
+  { subject: 'beaver', rx: /\b(beaver|beavers)\b|বিভার|बीवर/iu },
+  { subject: 'skunk', rx: /\b(skunk|skunks)\b|স্কাঙ্ক|स्कंक/iu },
+  { subject: 'sloth', rx: /\b(sloth|sloths)\b|শ্লথ|स्लॉथ/iu },
+  { subject: 'armadillo', rx: /\b(armadillo|armadillos)\b|আর্মাডিলো|आर्माडिलो/iu },
+  { subject: 'tractor', rx: /\b(tractor|tractors)\b|ট্রাক্টর|ट्रैक्टर/iu },
   { subject: 'light bulb', rx: /\b(light ?bulb|bulb|idea)\b|বাল্ব|बल्ब/iu },
   { subject: 'wall clock', rx: /\b(clock|time|hour|minute|deadline|schedule)\b|ঘড়ি|সময়|घड़ी|समय/iu },
   { subject: 'potted plant', rx: /\b(plant|plants|seedling|sapling|growth|grow|growing)\b|চারা|पौधा/iu },
   { subject: 'camera', rx: /\b(camera|photograph|photography|photo|lens)\b|ক্যামেরা|ছবি|कैमरा|तस्वीर/iu },
   { subject: 'satellite', rx: /\b(satellite|orbit|orbital)\b|উপগ্রহ|उपग्रह/iu },
   { subject: 'rocket', rx: /\b(rocket|spaceship|spacecraft|launch|space)\b|রকেট|মহাকাশ|रॉकेट|अंतरिक्ष/iu },
-  { subject: 'tree', rx: /\b(tree|trees|forest|forests|deforestation|jungle)\b|গাছ|বন|জঙ্গল|जंगल|पेड़|ped/iu },
+  { subject: 'tree', rx: /\b(tree|trees|forest|forests|deforestation|jungle)\b|গাছ|বন|জঙ্গল|जंगल|पेड़|\bped\b/iu },
   { subject: 'mountain', rx: /\b(mountain|mountains|peak|peaks|hill|hills|himalaya\w*)\b|পাহাড়|পর্বত|पहाड़|पर्वत/iu },
   { subject: 'river', rx: /\b(river|rivers|stream|waterfall)\b|নদী|নদ|नदी/iu },
   { subject: 'ocean wave', rx: /\b(ocean|sea|wave|waves|tide|coast|beach)\b|সমুদ্র|ঢেউ|समुद्र|लहर/iu },
@@ -336,8 +429,16 @@ export function directPulseVectorGraphic(request: PulseVectorForgeRequest): Puls
   if (!caption || !(request.durationSec > 0)) return null;
   const match = SUBJECTS.find(entry => entry.rx.test(caption));
   if (!match) return null;
-  const accent = request.accentColor && hex.test(request.accentColor) ? request.accentColor.toLowerCase() : undefined;
-  const prompt = `A polished detailed ${accent ? accent + ' ' : ''}${match.subject}`;
+  // A colour word right before the subject ("a red scooter",
+  // "লাল স্কুটার") colours the drawing itself, not just scenes.
+  const matchAt = match.rx.exec(caption)?.index ?? 0;
+  const beforeSubject = caption.slice(Math.max(0, matchAt - 42), matchAt);
+  const captionColorWord = Object.keys(COLOR_WORDS).find(word =>
+    new RegExp(`(^|\\s)${word}(\\s+\\S+){0,2}\\s*$`, 'iu').test(beforeSubject.trimEnd() + ' ') ||
+    beforeSubject.toLowerCase().trimEnd().endsWith(word));
+  const accent = request.accentColor && hex.test(request.accentColor) ? request.accentColor.toLowerCase()
+    : captionColorWord ? COLOR_WORDS[captionColorWord] : undefined;
+  const prompt = `A polished detailed ${accent ? accent + ' ' : ''}${match.subject}${captionDirection(caption, match.subject)}`;
   let planned: VectorDrawingDirection;
   try {
     planned = planVectorPrompt(prompt);
@@ -440,7 +541,10 @@ export interface PulseVectorSceneProduction {
 }
 /** Named living subjects the planner cannot draw yet. Fidelity rule: if a
  * caption names one, decline rather than stage a scene missing it. */
-const UNSUPPORTED_SUBJECTS = /\b(lion|dog|cat|bird|bear|deer|butterfly|ant|astronaut)\b|সিংহ|কুকুর|বিড়াল|পাখি|ভালুক|হরিণ|প্রজাপতি|পিঁপড়ে|महाकाश यात्री|सिंह|कुत्ता|बिल्ली|भालू|हिरण|तितली|चींटी/iu;
+// Round 2 (2026-12-24): lion/dog/cat/bear/ant left this list when the
+// VectorForge brain learned to draw them, and bird/deer/butterfly are
+// 105-family subjects — only the astronaut is still honestly missing.
+const UNSUPPORTED_SUBJECTS = /\b(astronaut|cosmonaut)\b|মহাকাশচারী|महाकाश यात्री|अंतरिक्ष यात्री/iu;
 const COLOR_WORDS: Record<string, string> = {
   red: '#c84b54', blue: '#4379c8', green: '#4d9161', teal: '#398f91', purple: '#8c61b7',
   orange: '#da8946', yellow: '#d3a83c', pink: '#cf7299', gold: '#c7a05b', black: '#353d4d',
@@ -454,8 +558,49 @@ const COUNT_WORDS: [RegExp, number][] = [
   [/(?:\bfour\b|চারটি|চারটা|চার|चार|chaar)(?:\s+\S+)?\s*$/iu, 4],
 ];
 interface DetectedSubject { subject: string; index: number; count: number; accent?: string }
+/** Round 6: pose + accessory words in the caption reach the brain
+ * drawing (English/Bengali/Hindi), including the accessory's own
+ * colour: "লাল স্কার্ফ পরা শ্লথ" -> sloth with a #c84b54 scarf, the
+ * body keeping its own colour. Brain subjects only — 105 prompts
+ * keep their exact grammar. */
+const BRAIN_SUBJECT_SET = new Set(VECTOR_FORGE_BRAIN_SUBJECTS);
+function captionDirection(caption: string, subject: string): string {
+  if (!BRAIN_SUBJECT_SET.has(subject)) return '';
+  const poses: [RegExp, string][] = [
+    [/\bchest[- ]beating\b|বুক চাপড়|छाती पीट/iu, ' chest-beating'],
+    [/\b(sleeping|asleep|napping)\b|ঘুমন্ত|ঘুমিয়ে|ঘুমাচ্ছে|सोता|सोया|सो रही/iu, ' sleeping'],
+    [/\b(swimming|swim)\b|সাঁতার|तैरता|तैर रही/iu, ' swimming'],
+    [/\b(flying|soaring)\b|উড়ন্ত|উড়ছে|उड़ता|उड़ रही/iu, ' flying'],
+    [/\b(running|racing)\b|দৌড়াচ্ছে|দৌড়ে|दौड़ता|दौड़ रही/iu, ' running'],
+    [/\b(jumping|leaping|hopping)\b|লাফাচ্ছে|লাফ দিয়ে|कूदता|कूद रही/iu, ' jumping'],
+    [/\b(sitting|seated)\b|বসে আছে|বসা|बैठा|बैठी/iu, ' sitting'],
+    [/\b(alert|tail raised)\b|সতর্ক/iu, ' alert'],
+  ];
+  const pose = poses.find(([rx]) => rx.test(caption))?.[1] ?? '';
+  const accessories: [RegExp, string][] = [
+    [/\bsunglasses\b|রোদচশমা/iu, 'sunglasses'],
+    [/\bglasses\b|চশমা|चश्मा/iu, 'glasses'],
+    [/\bscarf\b|স্কার্ফ|मफलर|गुलूबंद/iu, 'scarf'],
+    [/\bbandana\b|ব্যান্ডানা/iu, 'bandana'],
+    [/\bcollar\b|কলার/iu, 'collar'],
+    [/\bnecklace\b|গলার হার|हार/iu, 'necklace'],
+    [/\bbow\b|ফিতার বো|धनुष/iu, 'bow'],
+  ];
+  for (const [rx, name] of accessories) {
+    const m = rx.exec(caption);
+    if (!m) continue;
+    const before = caption.slice(Math.max(0, m.index - 28), m.index);
+    const colorWord = Object.keys(COLOR_WORDS).find(word =>
+      new RegExp(`(^|\\s)${word}(\\s+\\S+){0,2}\\s*$`, 'iu').test(before.trimEnd() + ' ') ||
+      before.toLowerCase().trimEnd().endsWith(word));
+    return `${pose} with a ${colorWord ? COLOR_WORDS[colorWord] + ' ' : ''}${name}`;
+  }
+  return pose;
+}
+const ROAD_WORDS = /^(road|roads|রাস্তা|रास्ता|सड़क)/iu;
+const CONCRETE_VEHICLES = new Set(['bus', 'truck', 'fire truck', 'tractor', 'helicopter', 'scooter', 'ambulance', 'train', 'rickshaw', 'bicycle', 'bullock cart', 'police car', 'ice cream van', 'cement mixer', 'excavator', 'hot dog cart']);
 function detectSceneSubjects(caption: string): DetectedSubject[] {
-  const found: (DetectedSubject & { span: [number, number] })[] = [];
+  const found: (DetectedSubject & { span: [number, number]; roadOnly?: boolean })[] = [];
   for (const entry of SUBJECTS) {
     const rx = new RegExp(entry.rx.source, entry.rx.flags.includes('g') ? entry.rx.flags : entry.rx.flags + 'g');
     for (const match of caption.matchAll(rx)) {
@@ -468,14 +613,25 @@ function detectSceneSubjects(caption: string): DetectedSubject[] {
       // "by/on/at the sea" names the setting, not a wave subject.
       if (entry.subject === 'ocean wave' && /^(sea|ocean)$/i.test(match[0]) && /\b(?:by|at|near)\s+(?:the\s+)?$/i.test(before)) continue;
       if (entry.subject === 'sun' && /sunrise|sunset/i.test(match[0])) continue;
-      const count = COUNT_WORDS.find(([countRx]) => countRx.test(before))?.[1] ?? 1;
+      let count = 1;
+      for (const [countRx, n] of COUNT_WORDS) {
+        const cm = countRx.exec(before);
+        if (!cm) continue;
+        const countAt = index - before.length + cm.index;
+        if (!found.some(f => f.span[0] > countAt && f.span[0] < index)) count = n;
+        break;
+      }
       const colorWord = Object.keys(COLOR_WORDS).find(word =>
         new RegExp(`(^|\\s)${word}(\\s+\\S+){0,2}\\s*$`, 'iu').test(before.trimEnd() + ' ') ||
         before.toLowerCase().trimEnd().endsWith(word));
-      found.push({ subject: entry.subject, index, count, span, ...(colorWord ? { accent: COLOR_WORDS[colorWord] } : {}) });
+      found.push({ subject: entry.subject, index, count, span, ...(colorWord ? { accent: COLOR_WORDS[colorWord] } : {}),
+        ...(entry.subject === 'car' && ROAD_WORDS.test(match[0]) ? { roadOnly: true } : {}) } as DetectedSubject & { span: [number, number]; roadOnly?: boolean });
     }
   }
-  return found.sort((a, b) => a.index - b.index).map(({ span: _span, ...rest }) => rest);
+  const hasConcreteVehicle = found.some(f => CONCRETE_VEHICLES.has(f.subject));
+  return found
+    .filter(f => !(hasConcreteVehicle && (f as { roadOnly?: boolean }).roadOnly))
+    .sort((a, b) => a.index - b.index).map(({ span: _span, roadOnly: _roadOnly, ...rest }) => rest as DetectedSubject);
 }
 function detectVariant(caption: string): VectorSceneVariant {
   if (/\b(night|midnight|moonlight)\b|রাতে|রাত|রাত্রি|रात में|रात|raat/iu.test(caption)) return 'night';
@@ -514,6 +670,7 @@ function clarityBoost(production: PulseVectorForgeProduction, variant: VectorSce
   };
   const paths = boosted.graphic.paths.map(path => {
     const copy = structuredClone(path);
+    if (isTirePath(copy.name)) return copy;
     if (copy.fill && copy.fill !== 'none') copy.fill = lift(copy.fill);
     if (copy.gradient && 'stops' in copy.gradient) copy.gradient.stops = copy.gradient.stops.map(st => ({ ...st, color: lift(st.color) }));
     else if (copy.gradient) { copy.gradient.from = lift(copy.gradient.from); copy.gradient.to = lift(copy.gradient.to); }
@@ -525,16 +682,33 @@ function clarityBoost(production: PulseVectorForgeProduction, variant: VectorSce
   });
   return { ...boosted, graphic: { ...boosted.graphic, paths } };
 }
+const isTirePath = (name: string) => /\btire\b|\btyre\b/i.test(name);
+function protectTires(
+  before: PulseVectorForgeProduction, after: PulseVectorForgeProduction,
+): PulseVectorForgeProduction {
+  const tireFills = new Map(before.graphic.paths
+    .filter(path => isTirePath(path.name)).map(path => [path.pathId, path.fill]));
+  if (!tireFills.size) return after;
+  return {
+    ...after,
+    graphic: {
+      ...after.graphic,
+      paths: after.graphic.paths.map(path =>
+        isTirePath(path.name)
+          ? { ...path, fill: tireFills.get(path.pathId) ?? [...tireFills.values()][0] } : path),
+    },
+  };
+}
 function recolorProduction(production: PulseVectorForgeProduction, variant: VectorSceneVariant): PulseVectorForgeProduction {
   if (variant === 'day') return production;
-  return {
+  return protectTires(production, {
     ...production,
     graphic: applyVectorSceneVariant(production.graphic, variant),
     manifest: production.manifest.map(entry => ({
       ...entry,
       ...(entry.palette ? { palette: entry.palette.map(color => variantColor(color, variant)) } : {}),
     })),
-  };
+  });
 }
 /** Manual production for template graphics (map): manifest per path so
  * every region/label layer stays independently animatable. */
@@ -650,7 +824,7 @@ export function directPulseVectorScene(request: PulseVectorForgeRequest): PulseV
   const plan = composeVectorScenePlan({
     subjects: effectiveEntries.map(entry => ({
       subject: entry.subject,
-      prompt: `A polished detailed ${'accent' in entry && entry.accent ? entry.accent + ' ' : ''}${entry.subject}`,
+      prompt: `A polished detailed ${'accent' in entry && entry.accent ? entry.accent + ' ' : ''}${entry.subject}${captionDirection(caption, entry.subject)}`,
     })),
     background: background.kind,
     variant,
@@ -680,9 +854,42 @@ export function directPulseVectorScene(request: PulseVectorForgeRequest): PulseV
         y: slot.y, width: slot.width * 0.46, height: slot.height,
       };
     }
+    let subjectProduction = recolorProduction(production, variant);
+    if (variant === 'night' && subjectPlan.subject === 'police car') {
+      // Round 6: at night the light bar actually glows — siren glow
+      // halos grow and brighten over the dark scene (flat shapes,
+      // no blur), headlight gets its own warm halo.
+      subjectProduction = {
+        ...subjectProduction,
+        graphic: {
+          ...subjectProduction.graphic,
+          paths: subjectProduction.graphic.paths.map(path => {
+            if (!/siren glow/.test(path.name)) return path;
+            const cx = path.nodes.reduce((a, n) => a + n.x, 0) / path.nodes.length;
+            const cy = path.nodes.reduce((a, n) => a + n.y, 0) / path.nodes.length;
+            const grow = (v: number, c: number) => Math.round((c + (v - c) * 1.9) * 100) / 100;
+            return {
+              ...path,
+              // "wash", not "glow": the flat-style flatten strips
+              // glow/shine-named shading, a flat tint wash survives.
+              name: path.name.replace(/siren glow/, 'siren wash'),
+              // Bright wash colours: the night recolour muted the
+              // original glow to mud; the halo must read as light.
+              fill: /Accent/.test(path.name) ? '#e85a6e' : '#5a93e8',
+              appearance: { ...(path.appearance ?? {}), opacity: 0.45 },
+              nodes: path.nodes.map(n => ({
+                x: grow(n.x, cx), y: grow(n.y, cy),
+                ...(n.in ? { in: [grow(n.in[0], cx), grow(n.in[1], cy)] as [number, number] } : {}),
+                ...(n.out ? { out: [grow(n.out[0], cx), grow(n.out[1], cy)] as [number, number] } : {}),
+              })),
+            };
+          }),
+        },
+      };
+    }
     subjects.push({
       subject: subjectPlan.subject,
-      production: recolorProduction(production, variant),
+      production: subjectProduction,
       slot,
       zIndex: subjectPlan.zIndex,
     });

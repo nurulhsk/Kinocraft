@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {particleFrame,particleEdgeFade,sparkLifeAlpha,particleStreakOffset,drawParticles,normalizeParticles,PARTICLE_PRESETS,type ParticleSettings,type ParticleKind} from './particleForge';
+import test from 'node:test';import assert from 'node:assert/strict';import {particleFrame,particleEdgeFade,sparkLifeAlpha,particleStreakOffset,smokeDissipation,emberBurn,drawParticles,normalizeParticles,PARTICLE_PRESETS,type ParticleSettings,type ParticleKind} from './particleForge';
 const s:ParticleSettings={kind:'dust',count:80,speed:1,size:3,seed:1,color:'#ffffff'};
 test('all presets generate finite deterministic frames',()=>{for(const kind of PARTICLE_PRESETS){const a=particleFrame({...s,kind},.7);assert.equal(a.length,80);assert.deepEqual(a,particleFrame({...s,kind},.7));assert.ok(a.every(p=>Object.values(p).every(Number.isFinite)));}});
 test('time and seed alter frames',()=>{assert.notDeepEqual(particleFrame(s,0),particleFrame(s,1));assert.notDeepEqual(particleFrame(s,0),particleFrame({...s,seed:2},0));});
@@ -32,4 +32,70 @@ test('rain streaks align with pixel velocity at any aspect',()=>{
  assert.equal(lines.length,pts.length);
  lines.forEach(([x0,y0,x1,y1],i)=>{const r=Math.max(.3,pts[i].r*unit),off=particleStreakOffset(pts[i],720,1280,r);
   assert.ok(Math.abs(x1-x0-off.x)<1e-9&&Math.abs(y1-y0-off.y)<1e-9,`painter streak ${i}`);});
+});
+test('data columns are centred and every column can be seen',()=>{
+ // Columns used to sit on cell edges (x = k/24) under the x edge
+ // fade, so the leftmost column was alpha 0 forever (~1/24 of all
+ // data particles invisible) though data never wraps horizontally.
+ const st={...s,kind:'data' as ParticleKind,count:300,seed:7};
+ const seen=new Map<number,number>();
+ for(let f=0;f<=600;f++)for(const p of particleFrame(st,f/60)){
+  const col=Math.floor(p.x*24);
+  assert.ok(Math.abs(p.x-(col+.5)/24)<1e-12,'column centred in its cell');
+  seen.set(col,Math.max(seen.get(col)??0,p.alpha));
+ }
+ assert.equal(seen.size,24,'all 24 columns populated');
+ for(const [col,alpha] of seen)assert.ok(alpha>.2,`column ${col} visible, max alpha ${alpha.toFixed(3)}`);
+ // The vertical wrap still teleports only while invisible.
+ let prev=particleFrame(st,0);
+ for(let f=1;f<=3600;f++){const cur=particleFrame(st,f/60);cur.forEach((p,i)=>{if(Math.abs(p.y-prev[i].y)>.2)assert.ok(Math.max(p.alpha,prev[i].alpha)<.05,'data wrap invisible');assert.equal(p.x,prev[i].x,'data column never moves');});prev=cur;}
+});
+test('data streak length follows each drop fall speed',()=>{
+ // dy was hardcoded .4 while drops fall at .15..55 heights/s, so
+ // every streak measured the same 6.4px (r=2) whatever the speed.
+ const st={...s,kind:'data' as ParticleKind,count:300,seed:7};
+ const a=particleFrame(st,0),b=particleFrame(st,.5);
+ const streaks=new Set<number>();
+ a.forEach((p,i)=>{
+  let travelled=b[i].y-p.y;if(travelled<0)travelled+=1;
+  assert.ok(Math.abs(travelled/.5-p.dy)<1e-9,`reported dy is the real fall speed ${i}`);
+  const off=particleStreakOffset(p,1280,720,2);
+  assert.equal(off.x,0,'data streak stays vertical');
+  assert.ok(Math.abs(off.y-p.dy*16)<1e-12,'streak scales with speed');
+  streaks.add(off.y);
+ });
+ assert.ok(streaks.size>100,'streak lengths vary with speed, not one fixed length');
+ const speeds=a.map(p=>p.dy);
+ assert.ok(Math.min(...speeds)<.2&&Math.max(...speeds)>.5,'full speed range present');
+});
+test('smoke dissipates and embers burn out as they rise',()=>{
+ // Smoke expanded 3x in radius at flat alpha (denser as it
+ // dissipates); embers rose at constant size/brightness.
+ assert.equal(smokeDissipation(0),1);
+ assert.ok(Math.abs(smokeDissipation(1)-.3)<1e-12);
+ assert.equal(smokeDissipation(NaN),1);
+ let prev=1;for(let i=1;i<=20;i++){const v=smokeDissipation(i/20);assert.ok(v<prev);prev=v;}
+ assert.equal(emberBurn(0,0,0).radiusScale,1);
+ assert.ok(Math.abs(emberBurn(1,0,0).radiusScale-.35)<1e-12);
+ assert.ok(emberBurn(1,0,0).alphaScale<emberBurn(0,0,0).alphaScale,'ember dims with age');
+ assert.ok(emberBurn(0,0,0).alphaScale!==emberBurn(0,.3,0).alphaScale,'ember flickers');
+ // Wiring: same seed/time, bubbles are the unchanged control —
+ // identical positions, smoke/ember alpha and radius carry the
+ // life curves exactly.
+ const bubbles=particleFrame({...s,kind:'bubbles',seed:7},.5);
+ const smoke=particleFrame({...s,kind:'smoke',seed:7},.5);
+ const embers=particleFrame({...s,kind:'embers',seed:7},.5);
+ bubbles.forEach((b,i)=>{
+  const q=1-b.y;
+  assert.equal(smoke[i].x,b.x);assert.equal(smoke[i].y,b.y);
+  assert.ok(Math.abs(smoke[i].r/b.r-(3+q*6))<1e-9,'smoke expansion unchanged');
+  if(b.alpha>1e-9)assert.ok(Math.abs(smoke[i].alpha/b.alpha-.14*smokeDissipation(q))<1e-9,'smoke alpha dissipates');
+  assert.equal(embers[i].x,b.x);assert.equal(embers[i].y,b.y);
+  const burn=emberBurn(q,.5,i);
+  assert.ok(Math.abs(embers[i].r/b.r-burn.radiusScale)<1e-9,'ember shrinks');
+  if(b.alpha>1e-9)assert.ok(Math.abs(embers[i].alpha/b.alpha-burn.alphaScale)<1e-9,'ember dims and flickers');
+ });
+ // Flicker never steps hard at 60fps.
+ let before=particleFrame({...s,kind:'embers',seed:7},0);
+ for(let f=1;f<=600;f++){const cur=particleFrame({...s,kind:'embers',seed:7},f/60);cur.forEach((p,i)=>assert.ok(Math.abs(p.alpha-before[i].alpha)<.1,'ember alpha step'));before=cur;}
 });

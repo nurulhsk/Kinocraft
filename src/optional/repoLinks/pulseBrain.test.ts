@@ -6095,3 +6095,882 @@ test('blind miso/batik/dhow/pandan/palm wine: full-vessel reveal, modifier heroe
   assert.equal(headlinesOf(stories.palmwine)[0], 'Wine');
   assert.equal(headlinesOf(stories.palmwine)[2], 'Sap');
 });
+
+test('blind tempeh/shibori/reed boat/kente/birch syrup: filling reveal, modifier heroes, own art, world beds', () => {
+  const stories: Record<string, string[]> = {
+    tempeh: [
+      'In a bamboo kitchen in Yogyakarta, Sari spreads boiled soybeans across a woven tray for tempeh.',
+      'She sprinkles starter spores over the beans, wraps them in banana leaves, and rests the parcels on a warm shelf.',
+      'One cold night can stall the white mould, and the cake crumbles sour instead of knitting firm.',
+      'Now factory tempeh fills the supermarket freezers, and fewer grandmothers wrap parcels each week.',
+      'Then the first parcel opens on the tray, and white threads bind the beans into a firm cake.',
+      'Cooks and neighbours crowded in, smiling and slicing the tempeh into golden strips.',
+      'Tempeh, she says, is beans taught to hold hands.',
+    ],
+    shibori: [
+      'In a quiet dye house in Arimatsu, Keiko stitches white cotton into tight folds for shibori.',
+      'She pulls each thread taut, binds the cloth around a wooden core, and lowers it into the indigo vat.',
+      'One loose stitch can let the dye flood the pattern, and the white diamonds blur into grey clouds.',
+      'Now printed scarves fill the souvenir stalls, and fewer apprentices stitch the folds each year.',
+      'Then the finished cloth shakes open in the doorway, and white diamonds bloom across deep indigo.',
+      'Dyers and neighbours crowded in, smiling and holding the cloth up to the window.',
+      'Shibori, she says, is a pattern hidden until the untying.',
+    ],
+    reedboat: [
+      'On the reed beds of Lake Titicaca, Miguel cuts armfuls of totora for a reed boat.',
+      'He dries the stems in the sun, binds them into long bundles, and lashes the bundles into a crescent hull.',
+      'One rotten bundle can soften the hull, and the boat sags low and drinks lake water.',
+      'Now fibreglass motorboats crowd the harbour, and fewer builders lash totora each season.',
+      'Then the finished boat floats from the shallows, its crescent prow curling over the morning lake.',
+      'Fishermen and children crowded in, smiling and pushing the boat out from the reeds.',
+      'A reed boat, he says, is a harvest that learned to float.',
+    ],
+    kente: [
+      'At a narrow loom in Bonwire, Kwame throws the shuttle through bright threads for kente cloth.',
+      'He weaves narrow strips of gold and green, joins the strips edge to edge, and checks each motif against the pattern.',
+      'One slipped thread can break the zigzag motif, and the whole strip puckers along the seam.',
+      'Now printed imitations fill the cloth market, and fewer apprentices sit at the looms each year.',
+      'Then the finished kente unrolls across the bench, gold zigzags flashing over deep green.',
+      'Elders and tailors crowded in, smiling and draping the cloth over their shoulders.',
+      'Kente, he says, is a proverb you can wear.',
+    ],
+    birch: [
+      'In a birch grove outside Fairbanks, Anna drills a shallow tap into a white trunk for birch syrup.',
+      'She hangs a bucket under the spile, gathers the clear sap each morning, and boils it down in a wide pan.',
+      'One warm spell can end the sap run early, and the syrup turns bitter and dark.',
+      'Now imported maple syrup lines the grocery shelves, and fewer families tap birch each spring.',
+      'Then the first bottle fills from the pan, amber and smoky as a wood fire.',
+      'Neighbours and children crowded in, smiling and drizzling the syrup over warm pancakes.',
+      'Birch syrup, she says, is spring drawn slowly from the tree.',
+    ],
+  };
+  const brains = Object.fromEntries(Object.entries(stories).map(([k, v]) => [k, understandWholeAudio(v)]));
+  // Event emotion by cause: one-flaw-can risk is fear, substitute
+  // decline is sad, a Then-clause presenting the first/finished
+  // thing opening, shaking open, floating, unrolling — or the
+  // first bottle filling, fullness as the demonstration — is
+  // the wonder turn, a people-pair crowding in smiling and
+  // handling the work is the joy payoff; multi-step making is
+  // calm process; sayings calm.
+  for (const [name, b] of Object.entries(brains)) {
+    assert.equal(b.lines[1].feltEmotion, 'calm', name);
+    assert.equal(b.lines[2].feltEmotion, 'fear', name);
+    assert.equal(b.lines[3].feltEmotion, 'sad', name);
+    assert.equal(b.lines[4].feltEmotion, 'wonder', name);
+    assert.equal(b.lines[4].role, 'turn', name);
+    assert.equal(b.lines[5].feltEmotion, 'joy', name);
+    assert.equal(b.lines[5].role, 'payoff', name);
+    assert.equal(b.lines[6].feltEmotion, 'calm', name);
+    assert.equal(brainEyebrow(b.lines[2], 'Object'), 'ONE WRONG MOVE', name);
+    assert.equal(brainEyebrow(b.lines[3], 'Object'), 'GONE QUIET', name);
+    assert.equal(brainEyebrow(b.lines[4], 'Object'), 'THE REVEAL', name);
+    assert.equal(brainEyebrow(b.lines[5], 'Object'), 'WELL RECEIVED', name);
+    for (const l of b.lines) assert.equal(l.comparison, null, l.caption);
+    for (const l of b.lines) assert.equal(l.concept, null, l.caption);
+    for (const l of b.lines) assert.equal(l.namedThing, null, l.caption);
+    assert.ok(b.sections.some(s => s.from === 2 && s.to === 2 && s.emotion === 'fear'), name);
+    assert.ok(b.sections.some(s => s.from === 3 && s.to === 3 && s.emotion === 'sad'), name);
+    assert.ok(b.sections.some(s => s.from === 4 && s.to === 5), name);
+  }
+  // Honest heroes: worked head with honest singular, never its
+  // modifier or measure or tool (boiled soybeans Soybean not
+  // Woven, armfuls of totora Totora not Armful/Lake, shuttle
+  // through threads Thread, drilled tap for syrup Syrup),
+  // last worked setup detail (rests the parcels Parcel,
+  // gathers the clear sap Sap), thing at risk (dye floods the
+  // pattern Pattern, zigzag motif Motif), substitute product,
+  // presented finished/first thing, reacting people-pair whole.
+  assert.equal(brainHero(brains.tempeh.lines[0], 'Object'), 'Soybean');
+  assert.equal(brainHero(brains.tempeh.lines[1], 'Object'), 'Parcel');
+  assert.equal(brainHero(brains.shibori.lines[0], 'Object'), 'Cotton');
+  assert.equal(brainHero(brains.shibori.lines[2], 'Object'), 'Pattern');
+  assert.equal(brainHero(brains.reedboat.lines[0], 'Object'), 'Totora');
+  assert.equal(brainHero(brains.reedboat.lines[2], 'Object'), 'Hull');
+  assert.equal(brainHero(brains.kente.lines[0], 'Object'), 'Thread');
+  assert.equal(brainHero(brains.kente.lines[2], 'Object'), 'Motif');
+  assert.equal(brainHero(brains.birch.lines[0], 'Object'), 'Syrup');
+  assert.equal(brainHero(brains.birch.lines[1], 'Object'), 'Sap');
+  assert.equal(brainHero(brains.birch.lines[4], 'Object'), 'Bottle');
+  assert.equal(brainHero(brains.tempeh.lines[5], 'Object'), 'Cooks');
+  // Hook frames (bamboo kitchen, dye house, reed beds, narrow
+  // loom, birch grove worked in), setup process saying its own
+  // last iconic step (resting parcels, binding cloth — around
+  // does not head it — lashing bundles, joining strips,
+  // gathering sap — each morning does not head it), saying
+  // closes saying their taught/hidden/drawn image instead of
+  // THE LAST WORD/WHAT REMAINS.
+  assert.equal(brainEyebrow(brains.tempeh.lines[0], 'Object'), 'THE BAMBOO KITCHEN');
+  assert.equal(brainEyebrow(brains.shibori.lines[0], 'Object'), 'THE DYE HOUSE');
+  assert.equal(brainEyebrow(brains.reedboat.lines[0], 'Object'), 'THE REED BEDS');
+  assert.equal(brainEyebrow(brains.kente.lines[0], 'Object'), 'THE NARROW LOOM');
+  assert.equal(brainEyebrow(brains.birch.lines[0], 'Object'), 'THE BIRCH GROVE');
+  assert.equal(brainEyebrow(brains.tempeh.lines[1], 'Object'), 'RESTING THE PARCELS');
+  assert.equal(brainEyebrow(brains.shibori.lines[1], 'Object'), 'BINDING THE CLOTH');
+  assert.equal(brainEyebrow(brains.reedboat.lines[1], 'Object'), 'LASHING THE BUNDLES');
+  assert.equal(brainEyebrow(brains.kente.lines[1], 'Object'), 'JOINING THE STRIPS');
+  assert.equal(brainEyebrow(brains.birch.lines[1], 'Object'), 'GATHERING THE SAP');
+  assert.equal(brainEyebrow(brains.tempeh.lines[6], 'Object'), 'TAUGHT TO HOLD HANDS');
+  assert.equal(brainEyebrow(brains.shibori.lines[6], 'Object'), 'HIDDEN UNTIL THE UNTYING');
+  assert.equal(brainEyebrow(brains.reedboat.lines[6], 'Object'), 'LEARNED TO FLOAT');
+  assert.equal(brainEyebrow(brains.kente.lines[6], 'Object'), 'A PROVERB TO WEAR');
+  assert.equal(brainEyebrow(brains.birch.lines[6], 'Object'), 'DRAWN FROM THE TREE');
+  for (const name of ['sari', 'keiko', 'miguel', 'kwame', 'anna', 'yogyakarta', 'arimatsu', 'titicaca', 'bonwire', 'fairbanks', 'lake'])
+    for (const b of Object.values(brains)) assert.ok(!b.topicWords.includes(name), name);
+  assert.ok(brains.tempeh.topicWords.includes('tempeh'));
+  assert.ok(brains.shibori.topicWords.includes('shibori'));
+  assert.ok(brains.reedboat.topicWords.includes('totora'));
+  assert.ok(!brains.reedboat.topicWords.includes('armful'));
+  assert.ok(brains.kente.topicWords.includes('kente'));
+  assert.ok(brains.birch.topicWords.includes('birch'));
+  // Beds by story world: tempeh sliced by cooks and a woven
+  // proverb draped over elders' shoulders land warm (the warm
+  // pair), diamonds blooming across dyed cotton is image-from-
+  // surface discovery glass, a reed boat floating from the
+  // shallows is open-water wonder-air, spring drawn slowly
+  // from the birch is tree-giving resilience hope — no lofi,
+  // no warm triple.
+  assert.equal(bgmPlanFor(stories.tempeh, stories.tempeh.map(() => 4))!.trackId, 'track-warm-studio');
+  assert.equal(bgmPlanFor(stories.shibori, stories.shibori.map(() => 4))!.trackId, 'track-ambient-glass');
+  assert.equal(bgmPlanFor(stories.reedboat, stories.reedboat.map(() => 4))!.trackId, 'track-wonder-air');
+  assert.equal(bgmPlanFor(stories.kente, stories.kente.map(() => 4))!.trackId, 'track-warm-studio');
+  assert.equal(bgmPlanFor(stories.birch, stories.birch.map(() => 4))!.trackId, 'track-hope-rise');
+  // Subject art is the craft itself on every scene, single
+  // panel — no tofu/mushrooms/factory for tempeh, no home/
+  // indigo/rain/tapa for shibori, no boat/sea/farm for the
+  // reed boat, no batik for kente, no maple/forest for birch
+  // syrup; a people-pair crowding in smiling inherits the
+  // established craft.
+  const mkScene = (caption: string, i: number) => ({ id: `s${i}`, caption, duration: 4,
+    elements: [], backgroundType: 'color', backgroundColor: '#000' }) as never;
+  const labelsOf = (caps: string[]) => enhanceGeneratedScenes(caps.map(mkScene), '16:9').scenes
+    .map(s => s.elements.filter(e => e.label.includes('subject visual')).map(e => e.label).join(' | '));
+  for (const [caps, label] of [[stories.tempeh, /Tempeh maker/], [stories.shibori, /Shibori dyer/],
+    [stories.reedboat, /Reed boat builder/], [stories.kente, /Kente weaver/],
+    [stories.birch, /Birch syrup tapper/]] as const)
+    for (const labels of labelsOf(caps)) {
+      assert.match(labels, label);
+      assert.ok(!labels.includes('|'), labels);
+    }
+  // Bridge headlines are the worked thing, never a participle
+  // modifier, a purpose product, a place name or a present-
+  // tense verb (Woven/Shibori/Lake/Weaves), nor the maker
+  // name acting.
+  const headlinesOf = (caps: string[]) => enhanceGeneratedScenes(caps.map(mkScene), '16:9').scenes
+    .map(s => s.elements.find(e => e.label === 'Director headline')?.text);
+  assert.equal(headlinesOf(stories.tempeh)[0], 'Soybean');
+  assert.equal(headlinesOf(stories.shibori)[0], 'Cotton');
+  assert.equal(headlinesOf(stories.shibori)[2], 'Pattern');
+  assert.equal(headlinesOf(stories.reedboat)[0], 'Totora');
+  assert.equal(headlinesOf(stories.reedboat)[2], 'Hull');
+  assert.equal(headlinesOf(stories.kente)[0], 'Thread');
+  assert.equal(headlinesOf(stories.kente)[1], 'Strip');
+  assert.equal(headlinesOf(stories.kente)[2], 'Motif');
+  assert.equal(headlinesOf(stories.birch)[0], 'Syrup');
+  assert.equal(headlinesOf(stories.birch)[1], 'Sap');
+});
+
+test('blind natto/ikat/mudcloth/acorn/agave: stretching reveal, modifier heroes, own art, world beds', () => {
+  const stories: Record<string, string[]> = {
+    natto: [
+      'In a steamy workshop in Mito, Yuki spoons steamed soybeans into rice-straw bundles for natto.',
+      'She stirs in a little starter culture, folds the straw around the beans, and keeps the bundles warm through the night.',
+      'One chilled shelf can stall the ferment, and the beans stay hard and pale instead of turning glossy.',
+      'Now plastic packs of factory natto fill the convenience-store shelves, and fewer families ferment their own each winter.',
+      'Then the first bundle opens in her hands, and silky threads stretch between the glossy beans.',
+      'Grandparents and children crowded in, smiling and lifting the threads over bowls of hot rice.',
+      'Natto, she says, is patience pulled into threads.',
+    ],
+    ikat: [
+      'In a shaded courtyard in Flores, Dewi ties the warp threads section by section for ikat.',
+      'She counts each bundle, binds the parts that must stay pale, and dips the threads into the dye pots.',
+      'One loose binding can let the colour bleed, and the chevrons blur before the cloth is even woven.',
+      'Now printed ikat-pattern fabric fills the market stalls, and fewer weavers tie their own warp each year.',
+      'Then the finished cloth lifts from the loom, and rust-red chevrons shimmer across the indigo ground.',
+      'Weavers and traders crowded in, smiling and running their hands over the patterned cloth.',
+      'Ikat, she says, is a picture tied before it is woven.',
+    ],
+    mudcloth: [
+      'In a sunlit courtyard in Bamako, Awa paints cotton cloth with fermented river mud for mudcloth.',
+      'She soaks the cloth in leaf dye, paints the old symbols with iron-rich mud, and rinses it in clear water.',
+      'One thin layer of mud can wash away pale, and the symbols fade before the cloth ever dries.',
+      'Now printed mudcloth patterns fill the tourist shops, and fewer painters ferment river mud each season.',
+      'Then the finished cloth dries on the line, black symbols standing sharp on the rust-brown ground.',
+      'Elders and dancers crowded in, smiling and holding the cloth up against the light.',
+      'Mudcloth, she says, is the river writing on cotton.',
+    ],
+    acorn: [
+      'Under the valley oaks outside Ukiah, Elena shells a basket of acorns for acorn meal.',
+      'She pounds the kernels into flour, packs the flour into a sand basin, and pours water through it again and again.',
+      'One rushed rinsing can leave the tannins behind, and the meal bites the tongue with bitterness.',
+      'Now bagged wheat flour fills the pantry shelves, and fewer families gather acorns each autumn.',
+      'Then the first acorn cakes come off the hot stone, golden and nutty at the edges.',
+      'Neighbours and children crowded in, smiling and breaking the warm cakes between them.',
+      'Acorn meal, she says, is bitterness washed into bread.',
+    ],
+    agave: [
+      'In a dry agave field outside Oaxaca, Mateo cuts the spiked leaves for agave fibre.',
+      'He scrapes the pulp from each leaf, washes the pale fibres in a trough, and hangs the hanks to dry in the sun.',
+      'One damp hank can mildew in the shade, and the fibres snap short instead of running long and strong.',
+      'Now nylon rope fills the hardware stalls, and fewer cutters scrape agave leaves each year.',
+      'Then the finished hammock stretches between two posts, its pale cords holding a whole afternoon of rest.',
+      'Fishermen and weavers crowded in, smiling and testing the hammock with their own weight.',
+      'Agave fibre, he says, is a desert leaf taught to carry weight.',
+    ],
+  };
+  const brains = Object.fromEntries(Object.entries(stories).map(([k, v]) => [k, understandWholeAudio(v)]));
+  // Event emotion by cause: one-flaw-can risk is fear, substitute
+  // decline is sad, a Then-clause presenting the first/finished
+  // thing opening, lifting, drying — or cakes coming off the
+  // stone and a hammock stretching, demonstration verbs the
+  // consolidated reveal class lacked — is the wonder turn, a
+  // people-pair crowding in smiling and handling the work is
+  // the joy payoff; multi-step making is calm; sayings calm.
+  for (const [name, b] of Object.entries(brains)) {
+    assert.equal(b.lines[1].feltEmotion, 'calm', name);
+    assert.equal(b.lines[2].feltEmotion, 'fear', name);
+    assert.equal(b.lines[3].feltEmotion, 'sad', name);
+    assert.equal(b.lines[4].feltEmotion, 'wonder', name);
+    assert.equal(b.lines[4].role, 'turn', name);
+    assert.equal(b.lines[5].feltEmotion, 'joy', name);
+    assert.equal(b.lines[5].role, 'payoff', name);
+    assert.equal(b.lines[6].feltEmotion, 'calm', name);
+    assert.equal(brainEyebrow(b.lines[2], 'Object'), 'ONE WRONG MOVE', name);
+    assert.equal(brainEyebrow(b.lines[3], 'Object'), 'GONE QUIET', name);
+    assert.equal(brainEyebrow(b.lines[4], 'Object'), 'THE REVEAL', name);
+    assert.equal(brainEyebrow(b.lines[5], 'Object'), 'WELL RECEIVED', name);
+    for (const l of b.lines) assert.equal(l.comparison, null, l.caption);
+    for (const l of b.lines) assert.equal(l.concept, null, l.caption);
+    for (const l of b.lines) assert.equal(l.namedThing, null, l.caption);
+    assert.ok(b.sections.some(s => s.from === 2 && s.to === 2 && s.emotion === 'fear'), name);
+    assert.ok(b.sections.some(s => s.from === 3 && s.to === 3 && s.emotion === 'sad'), name);
+    assert.ok(b.sections.some(s => s.from === 4 && s.to === 5), name);
+  }
+  // Honest heroes: worked head with honest singular, never its
+  // modifier, container or measure (spoons steamed soybeans
+  // Soybean, ties warp threads Thread, paints cotton cloth
+  // Cloth, shells a basket of acorns Acorn, cuts leaves for
+  // fibre Fibre), last worked setup detail (keeps bundles
+  // Bundle, paints symbols Symbol, hangs hanks Hank),
+  // substitute head however many modifiers precede it (packs
+  // of factory natto Natto, printed ikat-pattern fabric
+  // Fabric, nylon rope Rope), presented first/finished thing
+  // (acorn cakes Cake), reacting people-pair whole.
+  assert.equal(brainHero(brains.natto.lines[0], 'Object'), 'Soybean');
+  assert.equal(brainHero(brains.natto.lines[1], 'Object'), 'Bundle');
+  assert.equal(brainHero(brains.natto.lines[3], 'Object'), 'Natto');
+  assert.equal(brainHero(brains.ikat.lines[0], 'Object'), 'Thread');
+  assert.equal(brainHero(brains.ikat.lines[3], 'Object'), 'Fabric');
+  assert.equal(brainHero(brains.mudcloth.lines[0], 'Object'), 'Cloth');
+  assert.equal(brainHero(brains.mudcloth.lines[1], 'Object'), 'Symbol');
+  assert.equal(brainHero(brains.acorn.lines[0], 'Object'), 'Acorn');
+  assert.equal(brainHero(brains.acorn.lines[4], 'Object'), 'Cake');
+  assert.equal(brainHero(brains.agave.lines[0], 'Object'), 'Fibre');
+  assert.equal(brainHero(brains.agave.lines[1], 'Object'), 'Hank');
+  assert.equal(brainHero(brains.agave.lines[3], 'Object'), 'Rope');
+  assert.equal(brainHero(brains.ikat.lines[5], 'Object'), 'Weavers');
+  // Hook frames (steamy workshop, shaded/sunlit courtyards,
+  // valley oaks, dry agave field), setup process saying its
+  // last step (keeping bundles warm — warm is the result, not
+  // the head — painting symbols, hanging hanks), saying closes
+  // saying their pulled/tied/writing/washed/taught image
+  // instead of THE LAST WORD/WHAT REMAINS.
+  assert.equal(brainEyebrow(brains.natto.lines[0], 'Object'), 'THE STEAMY WORKSHOP');
+  assert.equal(brainEyebrow(brains.ikat.lines[0], 'Object'), 'THE SHADED COURTYARD');
+  assert.equal(brainEyebrow(brains.mudcloth.lines[0], 'Object'), 'THE SUNLIT COURTYARD');
+  assert.equal(brainEyebrow(brains.acorn.lines[0], 'Object'), 'THE VALLEY OAKS');
+  assert.equal(brainEyebrow(brains.agave.lines[0], 'Object'), 'THE DRY AGAVE FIELD');
+  assert.equal(brainEyebrow(brains.natto.lines[1], 'Object'), 'KEEPING THE BUNDLES');
+  assert.equal(brainEyebrow(brains.ikat.lines[1], 'Object'), 'DIPPING THE THREADS');
+  assert.equal(brainEyebrow(brains.mudcloth.lines[1], 'Object'), 'PAINTING THE SYMBOLS');
+  assert.equal(brainEyebrow(brains.acorn.lines[1], 'Object'), 'POURING THE WATER');
+  assert.equal(brainEyebrow(brains.agave.lines[1], 'Object'), 'HANGING THE HANKS');
+  assert.equal(brainEyebrow(brains.natto.lines[6], 'Object'), 'PULLED INTO THREADS');
+  assert.equal(brainEyebrow(brains.ikat.lines[6], 'Object'), 'A PICTURE TIED');
+  assert.equal(brainEyebrow(brains.mudcloth.lines[6], 'Object'), 'RIVER WRITING ON COTTON');
+  assert.equal(brainEyebrow(brains.acorn.lines[6], 'Object'), 'WASHED INTO BREAD');
+  assert.equal(brainEyebrow(brains.agave.lines[6], 'Object'), 'TAUGHT TO CARRY WEIGHT');
+  for (const name of ['yuki', 'dewi', 'awa', 'elena', 'mateo', 'mito', 'flores', 'bamako', 'ukiah', 'oaxaca', 'section', 'basket', 'bitterness'])
+    for (const b of Object.values(brains)) assert.ok(!b.topicWords.includes(name), name);
+  assert.ok(brains.natto.topicWords.includes('natto'));
+  assert.ok(brains.ikat.topicWords.includes('ikat'));
+  assert.ok(brains.mudcloth.topicWords.includes('mudcloth'));
+  assert.ok(brains.acorn.topicWords.includes('acorn'));
+  assert.ok(brains.agave.topicWords.includes('agave'));
+  // Beds by story world: natto threads lifted over rice by
+  // grandparents and mudcloth held to the light by elders land
+  // warm (the warm pair), chevrons shimmering across dyed
+  // ground is image-from-surface discovery glass, a bitter
+  // wild tree food washed into bread is resilience hope, a
+  // desert-leaf hammock holding an afternoon of rest is
+  // open-air wonder — no lofi, no warm triple.
+  assert.equal(bgmPlanFor(stories.natto, stories.natto.map(() => 4))!.trackId, 'track-warm-studio');
+  assert.equal(bgmPlanFor(stories.ikat, stories.ikat.map(() => 4))!.trackId, 'track-ambient-glass');
+  assert.equal(bgmPlanFor(stories.mudcloth, stories.mudcloth.map(() => 4))!.trackId, 'track-warm-studio');
+  assert.equal(bgmPlanFor(stories.acorn, stories.acorn.map(() => 4))!.trackId, 'track-hope-rise');
+  assert.equal(bgmPlanFor(stories.agave, stories.agave.map(() => 4))!.trackId, 'track-wonder-air');
+  // Subject art is the craft itself on every scene, single
+  // panel — no tofu/factory/pottery for natto, no tapestry/
+  // market/tapa for ikat, no village/rain/forest for
+  // mudcloth, no food/mountain/farm for acorn, no forest/
+  // flax/sea for agave; a people-pair crowding in smiling
+  // inherits the established craft.
+  const mkScene = (caption: string, i: number) => ({ id: `s${i}`, caption, duration: 4,
+    elements: [], backgroundType: 'color', backgroundColor: '#000' }) as never;
+  const labelsOf = (caps: string[]) => enhanceGeneratedScenes(caps.map(mkScene), '16:9').scenes
+    .map(s => s.elements.filter(e => e.label.includes('subject visual')).map(e => e.label).join(' | '));
+  for (const [caps, label] of [[stories.natto, /Natto maker/], [stories.ikat, /Ikat weaver/],
+    [stories.mudcloth, /Mudcloth maker/], [stories.acorn, /Acorn leacher/],
+    [stories.agave, /Agave fibre maker/]] as const)
+    for (const labels of labelsOf(caps)) {
+      assert.match(labels, label);
+      assert.ok(!labels.includes('|'), labels);
+    }
+  // Bridge headlines are the worked thing, never a modifier,
+  // container, measure or singularised reacting pair
+  // (Soybeans/Warp/Cotton/Basket/Leaf/Factory/Weaver).
+  const headlinesOf = (caps: string[]) => enhanceGeneratedScenes(caps.map(mkScene), '16:9').scenes
+    .map(s => s.elements.find(e => e.label === 'Director headline')?.text);
+  assert.equal(headlinesOf(stories.natto)[0], 'Soybean');
+  assert.equal(headlinesOf(stories.natto)[3], 'Natto');
+  assert.equal(headlinesOf(stories.ikat)[0], 'Thread');
+  assert.equal(headlinesOf(stories.ikat)[3], 'Fabric');
+  assert.equal(headlinesOf(stories.ikat)[5], 'Weavers');
+  assert.equal(headlinesOf(stories.mudcloth)[0], 'Cloth');
+  assert.equal(headlinesOf(stories.acorn)[0], 'Acorn');
+  assert.equal(headlinesOf(stories.acorn)[4], 'Cake');
+  assert.equal(headlinesOf(stories.agave)[0], 'Fibre');
+  assert.equal(headlinesOf(stories.agave)[3], 'Rope');
+});
+
+test('blind gochujang/songket/raffia/mesquite/yucca: container heroes, woven/persuaded sayings, own art, world beds', () => {
+  const stories: Record<string, string[]> = {
+    gochujang: [
+      'On a sunlit terrace in Sunchang, Minji stirs a crock of scarlet chili paste for gochujang.',
+      'She pounds glutinous rice into porridge, folds in chili powder and fermented soybean, and seals the crock under a cloth lid.',
+      'One rainy week can sour the ferment, and mould blooms grey across the surface instead of a deep red shine.',
+      'Now squeeze bottles of factory gochujang fill the supermarket shelves, and fewer grandmothers tend their own crocks each spring.',
+      'Then the first spoonful lifts from the crock, glossy and dark red, clinging slow to the wood.',
+      'Grandmothers and grandchildren crowded in, smiling and tasting the paste on warm rice cakes.',
+      'Gochujang, she says, is summer heat taught to wait.',
+    ],
+    songket: [
+      'In a shaded weaving house in Terengganu, Aina threads gold yarn through the warp for songket.',
+      'She counts the pattern threads, lifts each row with a bamboo lidi, and beats the weft home with the reed.',
+      'One snapped gold thread can leave a gap in the motif, and the flowers break apart mid-row.',
+      'Now machine-woven songket fills the wedding shops, and fewer weavers thread gold by hand each year.',
+      'Then the finished cloth slides from the loom, and gold flowers catch the light across the silk.',
+      'Brides and aunties crowded in, smiling and draping the cloth over their shoulders.',
+      'Songket, she says, is sunlight woven into silk.',
+    ],
+    raffia: [
+      'In a palm-shaded yard outside Toamasina, Voary splits the dried raffia leaflets for weaving.',
+      'She soaks the strips until they soften, dyes a bundle with bark, and plaits the pale strands over and under.',
+      'One brittle strip can snap mid-row, and the pattern puckers where the weave pulls tight.',
+      'Now plastic mats fill the market stalls, and fewer weavers plait raffia each season.',
+      'Then the finished mat unrolls across the floor, its red diamonds marching edge to edge.',
+      'Neighbours and traders crowded in, smiling and running their palms over the smooth weave.',
+      'Raffia, she says, is a palm leaf persuaded to lie flat.',
+    ],
+    mesquite: [
+      'Under the mesquite trees outside Tucson, Rosa gathers the ripe pods for mesquite flour.',
+      'She dries the pods in the sun, pounds them in a stone mortar, and sifts the sweet flour through a cloth.',
+      'One damp sack can mould the stored pods, and the flour turns sour instead of sweet.',
+      'Now bagged wheat flour fills the grocery shelves, and fewer families gather mesquite pods each summer.',
+      'Then the first mesquite pancakes rise on the griddle, brown and sweet as caramel.',
+      'Grandparents and neighbours crowded in, smiling and breaking the warm pancakes between them.',
+      'Mesquite flour, she says, is desert shade you can taste.',
+    ],
+    yucca: [
+      'On a dry hillside outside Taos, Joseph cuts the stiff yucca leaves for cordage.',
+      'He scrapes the green skin from each leaf, combs the pale fibres straight, and twists two strands against his thigh.',
+      'One over-scraped strand can fray thin, and the cord parts under the first heavy load.',
+      'Now nylon cord fills the hardware shelves, and fewer makers twist yucca by hand each year.',
+      'Then the finished cord stretches between his hands, pale and tight as a bowstring.',
+      'Hunters and basketmakers crowded in, smiling and hauling on the cord with their full weight.',
+      'Yucca cordage, he says, is a desert plant taught to hold.',
+    ],
+  };
+  const brains = Object.fromEntries(Object.entries(stories).map(([k, v]) => [k, understandWholeAudio(v)]));
+  // Event emotion by cause: one-flaw-can risk is fear, substitute
+  // decline is sad, a Then-clause presenting the first/finished
+  // thing lifting, sliding, unrolling, rising or stretching is
+  // the wonder turn, a people-pair crowding in smiling and
+  // handling the work is the joy payoff; multi-step making is
+  // calm; sayings calm.
+  for (const [name, b] of Object.entries(brains)) {
+    assert.equal(b.lines[1].feltEmotion, 'calm', name);
+    assert.equal(b.lines[2].feltEmotion, 'fear', name);
+    assert.equal(b.lines[3].feltEmotion, 'sad', name);
+    assert.equal(b.lines[4].feltEmotion, 'wonder', name);
+    assert.equal(b.lines[4].role, 'turn', name);
+    assert.equal(b.lines[5].feltEmotion, 'joy', name);
+    assert.equal(b.lines[5].role, 'payoff', name);
+    assert.equal(b.lines[6].feltEmotion, 'calm', name);
+    assert.equal(brainEyebrow(b.lines[2], 'Object'), 'ONE WRONG MOVE', name);
+    assert.equal(brainEyebrow(b.lines[3], 'Object'), 'GONE QUIET', name);
+    assert.equal(brainEyebrow(b.lines[4], 'Object'), 'THE REVEAL', name);
+    assert.equal(brainEyebrow(b.lines[5], 'Object'), 'WELL RECEIVED', name);
+    for (const l of b.lines) assert.equal(l.comparison, null, l.caption);
+    for (const l of b.lines) assert.equal(l.concept, null, l.caption);
+    for (const l of b.lines) assert.equal(l.namedThing, null, l.caption);
+    assert.ok(b.sections.some(s => s.from === 2 && s.to === 2 && s.emotion === 'fear'), name);
+    assert.ok(b.sections.some(s => s.from === 3 && s.to === 3 && s.emotion === 'sad'), name);
+    assert.ok(b.sections.some(s => s.from === 4 && s.to === 5), name);
+  }
+  // Honest heroes: contents over container (stirs a crock of
+  // paste Paste), head over material modifier (threads gold
+  // yarn Yarn), last worked setup detail however it is counted
+  // or directed (beats the weft home Weft, plaits pale strands
+  // Strand, sifts sweet flour Flour, twists two strands
+  // Strand), substitute head (factory gochujang Gochujang,
+  // plastic mats Mat, nylon cord Cord), presented first/
+  // finished thing (spoonful, cloth, mat, pancakes, cord),
+  // reacting people-pair whole.
+  assert.equal(brainHero(brains.gochujang.lines[0], 'Object'), 'Paste');
+  assert.equal(brainHero(brains.gochujang.lines[1], 'Object'), 'Crock');
+  assert.equal(brainHero(brains.gochujang.lines[3], 'Object'), 'Gochujang');
+  assert.equal(brainHero(brains.songket.lines[0], 'Object'), 'Yarn');
+  assert.equal(brainHero(brains.songket.lines[1], 'Object'), 'Weft');
+  assert.equal(brainHero(brains.songket.lines[3], 'Object'), 'Songket');
+  assert.equal(brainHero(brains.raffia.lines[0], 'Object'), 'Leaflet');
+  assert.equal(brainHero(brains.raffia.lines[1], 'Object'), 'Strand');
+  assert.equal(brainHero(brains.raffia.lines[3], 'Object'), 'Mat');
+  assert.equal(brainHero(brains.mesquite.lines[0], 'Object'), 'Pod');
+  assert.equal(brainHero(brains.mesquite.lines[1], 'Object'), 'Flour');
+  assert.equal(brainHero(brains.mesquite.lines[4], 'Object'), 'Pancake');
+  assert.equal(brainHero(brains.yucca.lines[0], 'Object'), 'Leaf');
+  assert.equal(brainHero(brains.yucca.lines[1], 'Object'), 'Strand');
+  assert.equal(brainHero(brains.yucca.lines[3], 'Object'), 'Cord');
+  assert.equal(brainHero(brains.songket.lines[5], 'Object'), 'Brides');
+  // Hook frames (sunlit terrace, shaded weaving house,
+  // palm-shaded yard, mesquite trees, hillside), setup process
+  // saying its last step (sealing the crock, beating the weft
+  // — home is direction, not the object — plaiting strands,
+  // sifting flour, twisting strands), saying closes saying
+  // their taught/woven/persuaded/taste image instead of THE
+  // OPENING/WHAT REMAINS/THE LAST WORD.
+  assert.equal(brainEyebrow(brains.gochujang.lines[0], 'Object'), 'THE SUNLIT TERRACE');
+  assert.equal(brainEyebrow(brains.songket.lines[0], 'Object'), 'THE SHADED WEAVING HOUSE');
+  assert.equal(brainEyebrow(brains.raffia.lines[0], 'Object'), 'THE PALM-SHADED YARD');
+  assert.equal(brainEyebrow(brains.mesquite.lines[0], 'Object'), 'THE MESQUITE TREES');
+  assert.equal(brainEyebrow(brains.yucca.lines[0], 'Object'), 'THE HILLSIDE');
+  assert.equal(brainEyebrow(brains.gochujang.lines[1], 'Object'), 'SEALING THE CROCK');
+  assert.equal(brainEyebrow(brains.songket.lines[1], 'Object'), 'BEATING THE WEFT');
+  assert.equal(brainEyebrow(brains.raffia.lines[1], 'Object'), 'PLAITING THE STRANDS');
+  assert.equal(brainEyebrow(brains.mesquite.lines[1], 'Object'), 'SIFTING THE FLOUR');
+  assert.equal(brainEyebrow(brains.yucca.lines[1], 'Object'), 'TWISTING THE STRANDS');
+  assert.equal(brainEyebrow(brains.gochujang.lines[6], 'Object'), 'TAUGHT TO WAIT');
+  assert.equal(brainEyebrow(brains.songket.lines[6], 'Object'), 'WOVEN INTO SILK');
+  assert.equal(brainEyebrow(brains.raffia.lines[6], 'Object'), 'PERSUADED TO LIE FLAT');
+  assert.equal(brainEyebrow(brains.mesquite.lines[6], 'Object'), 'DESERT SHADE YOU CAN TASTE');
+  assert.equal(brainEyebrow(brains.yucca.lines[6], 'Object'), 'TAUGHT TO HOLD');
+  for (const name of ['minji', 'aina', 'voary', 'rosa', 'joseph', 'sunchang', 'terengganu', 'toamasina', 'tucson', 'taos'])
+    for (const b of Object.values(brains)) assert.ok(!b.topicWords.includes(name), name);
+  assert.ok(brains.gochujang.topicWords.includes('gochujang'));
+  assert.ok(brains.songket.topicWords.includes('songket'));
+  assert.ok(brains.raffia.topicWords.includes('raffia'));
+  assert.ok(brains.mesquite.topicWords.includes('mesquite'));
+  assert.ok(brains.yucca.topicWords.includes('yucca'));
+  // Beds by story world: fermented paste tasted by grandmothers
+  // and a palm mat handled by neighbours land warm (the warm
+  // pair), gold flowers catching light on silk is image-from-
+  // surface discovery glass, wild desert pods milled sweet is
+  // resilience hope like acorn, a desert-plant cord taught to
+  // hold is open-air wonder like the agave hammock — no lofi,
+  // no glass triple.
+  assert.equal(bgmPlanFor(stories.gochujang, stories.gochujang.map(() => 4))!.trackId, 'track-warm-studio');
+  assert.equal(bgmPlanFor(stories.songket, stories.songket.map(() => 4))!.trackId, 'track-ambient-glass');
+  assert.equal(bgmPlanFor(stories.raffia, stories.raffia.map(() => 4))!.trackId, 'track-warm-studio');
+  assert.equal(bgmPlanFor(stories.mesquite, stories.mesquite.map(() => 4))!.trackId, 'track-hope-rise');
+  assert.equal(bgmPlanFor(stories.yucca, stories.yucca.map(() => 4))!.trackId, 'track-wonder-air');
+  // Subject art is the craft itself on every scene, single
+  // panel — no kimchi/tofu for gochujang, no home/wedding/
+  // tapa/kente/silk-weaver for songket, no pandan/rush/flax/
+  // forest for raffia, no forest/vanilla/farm/chart for
+  // mesquite, no forest for yucca; a people-pair crowding in
+  // smiling inherits the established craft even when shared
+  // draping/weave vocabulary names a neighbouring weaver.
+  const mkScene = (caption: string, i: number) => ({ id: `s${i}`, caption, duration: 4,
+    elements: [], backgroundType: 'color', backgroundColor: '#000' }) as never;
+  const labelsOf = (caps: string[]) => enhanceGeneratedScenes(caps.map(mkScene), '16:9').scenes
+    .map(s => s.elements.filter(e => e.label.includes('subject visual')).map(e => e.label).join(' | '));
+  for (const [caps, label] of [[stories.gochujang, /Gochujang maker/], [stories.songket, /Songket weaver/],
+    [stories.raffia, /Raffia weaver/], [stories.mesquite, /Mesquite flour maker/],
+    [stories.yucca, /Yucca cordage maker/]] as const)
+    for (const labels of labelsOf(caps)) {
+      assert.match(labels, label);
+      assert.ok(!labels.includes('|'), labels);
+    }
+  // Bridge headlines are the worked thing, never a container,
+  // material modifier, weather modifier, process verb or first
+  // step's plural material (Crock/Gold/Rainy/Damp/Counts/
+  // Soaks/Pods/Home).
+  const headlinesOf = (caps: string[]) => enhanceGeneratedScenes(caps.map(mkScene), '16:9').scenes
+    .map(s => s.elements.find(e => e.label === 'Director headline')?.text);
+  assert.equal(headlinesOf(stories.gochujang)[0], 'Paste');
+  assert.equal(headlinesOf(stories.gochujang)[2], 'Ferment');
+  assert.equal(headlinesOf(stories.gochujang)[3], 'Gochujang');
+  assert.equal(headlinesOf(stories.songket)[0], 'Yarn');
+  assert.equal(headlinesOf(stories.songket)[1], 'Weft');
+  assert.equal(headlinesOf(stories.songket)[5], 'Brides');
+  assert.equal(headlinesOf(stories.raffia)[1], 'Strand');
+  assert.equal(headlinesOf(stories.mesquite)[1], 'Flour');
+  assert.equal(headlinesOf(stories.mesquite)[2], 'Flour');
+  assert.equal(headlinesOf(stories.mesquite)[4], 'Pancake');
+  assert.equal(headlinesOf(stories.yucca)[1], 'Strand');
+  assert.equal(headlinesOf(stories.yucca)[3], 'Cord');
+});
+
+test('blind doenjang/kuba/hickory/dogbane/kombucha: container contents, modifier heroes, own art, world beds', () => {
+  const stories: Record<string, string[]> = {
+    doenjang: [
+      'On a tiled terrace outside Jeonju, Sunhee turns the straw-bound meju blocks for doenjang.',
+      'She soaks the blocks in salt brine, skims the foam each morning, and weights the jars with smooth river stones.',
+      'One cracked jar can turn the brine cloudy, and the paste sours instead of deepening to a dark savour.',
+      'Now plastic tubs of factory doenjang fill the supermarket shelves, and fewer grandmothers hang meju from their eaves each winter.',
+      'Then the first ladle of paste lifts from the jar, mahogany-brown and glossy, smelling of roasted beans and earth.',
+      'Cooks and grandchildren crowded in, smiling and stirring the paste into bubbling stews.',
+      'Doenjang, she says, is a winter of beans taught to deepen.',
+    ],
+    kuba: [
+      'In a shaded courtyard outside Mweka, Mbuyi beats the raffia palm fibres flat for kuba cloth.',
+      'She weaves the plain ground cloth, cuts the dark pile into triangles, and stitches the raised pattern along chalked lines.',
+      'One loose stitch can unravel the border, and the diamonds drift crooked across the cloth.',
+      'Now printed cotton imitations fill the market stalls, and fewer weavers stitch kuba cloth by hand each year.',
+      'Then the finished cloth opens across her knees, its black diamonds stepping boldly over the tan ground.',
+      'Dancers and elders crowded in, smiling and shaking the cloth so the pile catches the light.',
+      'Kuba cloth, she says, is geometry you can wear.',
+    ],
+    hickory: [
+      'Under the shagbark hickories outside Asheville, June gathers the fallen nuts for hickory nut oil.',
+      'She cracks the shells on a flat stone, boils the crushed kernels in a kettle, and skims the golden oil from the surface.',
+      'One rancid batch can spoil the kettle, and the oil turns bitter instead of sweet and nutty.',
+      'Now bottled vegetable oil fills the grocery shelves, and fewer families crack hickory nuts each autumn.',
+      'Then the first spoonful of oil shines in the ladle, clear and gold as late sunlight.',
+      'Bakers and neighbours crowded in, smiling and drizzling the oil over warm corn cakes.',
+      'Hickory nut oil, she says, is autumn stored in a bottle.',
+    ],
+    dogbane: [
+      'Beside a slow creek outside Tulsa, Eli strips the dried dogbane stalks for cordage.',
+      'He splits each stalk, peels the silky fibres free, and reverse-wraps two strands into a tight cord.',
+      'One short fibre can slip from the twist, and the cord loosens where the knot pulls tight.',
+      'Now braided nylon line fills the hardware shelves, and fewer makers strip dogbane each winter.',
+      'Then the finished cord uncoils across the stones, smooth and pale as braided hair.',
+      'Fishers and basketmakers crowded in, smiling and knotting the cord around their bundles.',
+      'Dogbane cordage, he says, is a creek bank taught to hold fast.',
+    ],
+    kombucha: [
+      'In a sunlit kitchen in Portland, Maya lifts the pale SCOBY from a jar of kombucha.',
+      'She brews sweet black tea, cools it in a wide crock, and slides the mother culture across the surface.',
+      'One fruit fly can spoil the whole brew, and the tea turns to sharp vinegar instead of gentle fizz.',
+      'Now canned kombucha fills the café fridges, and fewer home brewers keep a mother culture each month.',
+      'Then the first glass pours from the tap, amber and sparkling, with fine bubbles racing upward.',
+      'Friends and neighbours crowded in, smiling and raising their glasses to the light.',
+      'Kombucha, she says, is tea that learned to sparkle.',
+    ],
+  };
+  const brains = Object.fromEntries(Object.entries(stories).map(([k, v]) => [k, understandWholeAudio(v)]));
+  // Event emotion by cause: one-flaw-can risk is fear, substitute
+  // decline is sad (canned/bottled filling shelves, fewer makers
+  // each month), a Then-clause presenting the first/finished
+  // thing lifting, opening, shining, uncoiling or pouring is the
+  // wonder turn, a people-pair crowding in smiling and handling
+  // the work is the joy payoff; multi-step making is calm;
+  // sayings calm.
+  for (const [name, b] of Object.entries(brains)) {
+    assert.equal(b.lines[1].feltEmotion, 'calm', name);
+    assert.equal(b.lines[2].feltEmotion, 'fear', name);
+    assert.equal(b.lines[3].feltEmotion, 'sad', name);
+    assert.equal(b.lines[4].feltEmotion, 'wonder', name);
+    assert.equal(b.lines[4].role, 'turn', name);
+    assert.equal(b.lines[5].feltEmotion, 'joy', name);
+    assert.equal(b.lines[5].role, 'payoff', name);
+    assert.equal(b.lines[6].feltEmotion, 'calm', name);
+    assert.equal(brainEyebrow(b.lines[2], 'Object'), 'ONE WRONG MOVE', name);
+    assert.equal(brainEyebrow(b.lines[3], 'Object'), 'GONE QUIET', name);
+    assert.equal(brainEyebrow(b.lines[4], 'Object'), 'THE REVEAL', name);
+    assert.equal(brainEyebrow(b.lines[5], 'Object'), 'WELL RECEIVED', name);
+    for (const l of b.lines) assert.equal(l.comparison, null, l.caption);
+    for (const l of b.lines) assert.equal(l.concept, null, l.caption);
+    for (const l of b.lines) assert.equal(l.namedThing, null, l.caption);
+    assert.ok(b.sections.some(s => s.from === 2 && s.to === 2 && s.emotion === 'fear'), name);
+    assert.ok(b.sections.some(s => s.from === 3 && s.to === 3 && s.emotion === 'sad'), name);
+    assert.ok(b.sections.some(s => s.from === 4 && s.to === 5), name);
+  }
+  // Honest heroes: head over stacked/participle/material
+  // modifiers (straw-bound meju blocks Block, raffia palm
+  // fibres Fibre, raised pattern Pattern, crushed kernels then
+  // golden oil Oil, vegetable oil Oil, nylon line Line, mother
+  // culture Culture), contents over container/measure (ladle of
+  // paste Paste, spoonful of oil Oil, spoil the kettle but the
+  // oil turns Oil), last worked setup detail (weights jars Jar,
+  // reverse-wraps strands Strand), substitute head, presented
+  // first/finished thing, reacting people-pair whole, three-word
+  // saying subject head (hickory nut oil Oil).
+  assert.equal(brainHero(brains.doenjang.lines[0], 'Object'), 'Block');
+  assert.equal(brainHero(brains.doenjang.lines[1], 'Object'), 'Jar');
+  assert.equal(brainHero(brains.doenjang.lines[4], 'Object'), 'Paste');
+  assert.equal(brainHero(brains.kuba.lines[0], 'Object'), 'Fibre');
+  assert.equal(brainHero(brains.kuba.lines[1], 'Object'), 'Pattern');
+  assert.equal(brainHero(brains.kuba.lines[3], 'Object'), 'Imitation');
+  assert.equal(brainHero(brains.hickory.lines[0], 'Object'), 'Nut');
+  assert.equal(brainHero(brains.hickory.lines[1], 'Object'), 'Oil');
+  assert.equal(brainHero(brains.hickory.lines[2], 'Object'), 'Oil');
+  assert.equal(brainHero(brains.hickory.lines[3], 'Object'), 'Oil');
+  assert.equal(brainHero(brains.hickory.lines[6], 'Object'), 'Oil');
+  assert.equal(brainHero(brains.dogbane.lines[1], 'Object'), 'Strand');
+  assert.equal(brainHero(brains.dogbane.lines[3], 'Object'), 'Line');
+  assert.equal(brainHero(brains.kombucha.lines[1], 'Object'), 'Culture');
+  assert.equal(brainHero(brains.kombucha.lines[3], 'Object'), 'Kombucha');
+  assert.equal(brainHero(brains.kuba.lines[5], 'Object'), 'Dancers');
+  // Hook frames (tiled terrace, shaded courtyard, shagbark
+  // hickories, creek, sunlit kitchen), setup process saying its
+  // last step with honest gerunds (weighting jars, stitching
+  // pattern, skimming oil, wrapping strands not WRAPING, sliding
+  // culture), saying closes saying their taught/geometry/stored/
+  // sparkle image instead of WHAT REMAINS.
+  assert.equal(brainEyebrow(brains.doenjang.lines[0], 'Object'), 'THE TILED TERRACE');
+  assert.equal(brainEyebrow(brains.kuba.lines[0], 'Object'), 'THE SHADED COURTYARD');
+  assert.equal(brainEyebrow(brains.hickory.lines[0], 'Object'), 'THE SHAGBARK HICKORIES');
+  assert.equal(brainEyebrow(brains.dogbane.lines[0], 'Object'), 'THE CREEK');
+  assert.equal(brainEyebrow(brains.kombucha.lines[0], 'Object'), 'THE SUNLIT KITCHEN');
+  assert.equal(brainEyebrow(brains.doenjang.lines[1], 'Object'), 'WEIGHTING THE JARS');
+  assert.equal(brainEyebrow(brains.kuba.lines[1], 'Object'), 'STITCHING THE PATTERN');
+  assert.equal(brainEyebrow(brains.hickory.lines[1], 'Object'), 'SKIMMING THE OIL');
+  assert.equal(brainEyebrow(brains.dogbane.lines[1], 'Object'), 'WRAPPING THE STRANDS');
+  assert.equal(brainEyebrow(brains.kombucha.lines[1], 'Object'), 'SLIDING THE CULTURE');
+  assert.equal(brainEyebrow(brains.doenjang.lines[6], 'Object'), 'TAUGHT TO DEEPEN');
+  assert.equal(brainEyebrow(brains.kuba.lines[6], 'Object'), 'GEOMETRY TO WEAR');
+  assert.equal(brainEyebrow(brains.hickory.lines[6], 'Object'), 'STORED IN A BOTTLE');
+  assert.equal(brainEyebrow(brains.dogbane.lines[6], 'Object'), 'TAUGHT TO HOLD FAST');
+  assert.equal(brainEyebrow(brains.kombucha.lines[6], 'Object'), 'LEARNED TO SPARKLE');
+  for (const name of ['sunhee', 'mbuyi', 'june', 'eli', 'maya', 'jeonju', 'mweka', 'asheville', 'tulsa', 'portland', 'sunlit', 'crack'])
+    for (const b of Object.values(brains)) assert.ok(!b.topicWords.includes(name), name);
+  assert.ok(brains.doenjang.topicWords.includes('doenjang'));
+  assert.ok(brains.kuba.topicWords.includes('kuba'));
+  assert.ok(brains.hickory.topicWords.includes('hickory'));
+  assert.ok(brains.dogbane.topicWords.includes('dogbane'));
+  assert.ok(brains.kombucha.topicWords.includes('kombucha'));
+  // Beds by story world: fermented paste stirred into stews by
+  // cooks lands warm; black diamonds stepping over tan ground
+  // and a living brew sparkling in the glass are discovery
+  // glass (the glass pair); wild hickory nuts skimmed to golden
+  // oil is resilience hope like acorn/mesquite; a creek-bank
+  // cord uncoiling, taught to hold fast, is open-air wonder
+  // like the desert cord — no lofi, no warm quadruple.
+  assert.equal(bgmPlanFor(stories.doenjang, stories.doenjang.map(() => 4))!.trackId, 'track-warm-studio');
+  assert.equal(bgmPlanFor(stories.kuba, stories.kuba.map(() => 4))!.trackId, 'track-ambient-glass');
+  assert.equal(bgmPlanFor(stories.hickory, stories.hickory.map(() => 4))!.trackId, 'track-hope-rise');
+  assert.equal(bgmPlanFor(stories.dogbane, stories.dogbane.map(() => 4))!.trackId, 'track-wonder-air');
+  assert.equal(bgmPlanFor(stories.kombucha, stories.kombucha.map(() => 4))!.trackId, 'track-ambient-glass');
+  // Subject art is the craft itself on every scene, single
+  // panel — no tofu/food for doenjang, no palm-wine/shibori/
+  // tapa for kuba, no pressure/olive/village for hickory, no
+  // sea/money for dogbane (fishers, creek bank), no food/
+  // vinegar/home/mead for kombucha.
+  const mkScene = (caption: string, i: number) => ({ id: `s${i}`, caption, duration: 4,
+    elements: [], backgroundType: 'color', backgroundColor: '#000' }) as never;
+  const labelsOf = (caps: string[]) => enhanceGeneratedScenes(caps.map(mkScene), '16:9').scenes
+    .map(s => s.elements.filter(e => e.label.includes('subject visual')).map(e => e.label).join(' | '));
+  for (const [caps, label] of [[stories.doenjang, /Doenjang maker/], [stories.kuba, /Kuba cloth weaver/],
+    [stories.hickory, /Hickory nut oil maker/], [stories.dogbane, /Dogbane cordage maker/],
+    [stories.kombucha, /Kombucha brewer/]] as const)
+    for (const labels of labelsOf(caps)) {
+      assert.match(labels, label);
+      assert.ok(!labels.includes('|'), labels);
+    }
+  // Bridge headlines are the worked head, never a modifier,
+  // container, measure or fewer-people noun (Straw/Raffia/
+  // Shagbark/Shell/Kettle/Vegetable/Nylon/Brewer).
+  const headlinesOf = (caps: string[]) => enhanceGeneratedScenes(caps.map(mkScene), '16:9').scenes
+    .map(s => s.elements.find(e => e.label === 'Director headline')?.text);
+  assert.equal(headlinesOf(stories.doenjang)[0], 'Block');
+  assert.equal(headlinesOf(stories.doenjang)[4], 'Paste');
+  assert.equal(headlinesOf(stories.kuba)[0], 'Fibre');
+  assert.equal(headlinesOf(stories.kuba)[1], 'Pattern');
+  assert.equal(headlinesOf(stories.hickory)[0], 'Nut');
+  assert.equal(headlinesOf(stories.hickory)[1], 'Oil');
+  assert.equal(headlinesOf(stories.hickory)[2], 'Oil');
+  assert.equal(headlinesOf(stories.dogbane)[1], 'Strand');
+  assert.equal(headlinesOf(stories.dogbane)[3], 'Line');
+  assert.equal(headlinesOf(stories.kombucha)[1], 'Culture');
+  assert.equal(headlinesOf(stories.kombucha)[3], 'Kombucha');
+});
+
+test('blind amazake/applique/pinon/milkweed/sorghum: lying-flat concept, measure contents, onto setup, world beds', () => {
+  const stories: Record<string, string[]> = {
+    amazake: [
+      'In a steam-warm kitchen outside Kanazawa, Yuki stirs the warm rice porridge for amazake.',
+      'She folds crumbled koji into the porridge, holds the pot at a gentle warmth overnight, and strains the milky drink through muslin at dawn.',
+      'One overheated pot can kill the koji, and the drink turns sour instead of sweet as chestnuts.',
+      'Now bottled amazake fills the convenience shelves, and fewer grandmothers tend a pot of koji each winter.',
+      'Then the first cup steams in her hands, pearl-white and thick, smelling of warm rice and honey.',
+      'Children and neighbours crowded in, smiling and sipping the amazake under the plum blossom.',
+      'Amazake, she says, is rice that learned to be sweet.',
+    ],
+    applique: [
+      'In a bright sewing room outside Jaipur, Meera pins the scarlet cotton shapes for applique.',
+      'She cuts the petals from dyed cloth, turns each raw edge under with her thumbnail, and stitches the shapes onto the pale ground.',
+      'One frayed edge can lift from the ground, and the pattern puckers instead of lying flat.',
+      'Now printed bedspreads fill the bazaar stalls, and fewer stitchers cut applique by hand each year.',
+      'Then the finished hanging opens across the wall, its red flowers blooming over the white ground.',
+      'Daughters and neighbours crowded in, smiling and tracing the stitched petals with their fingertips.',
+      'Applique, she says, is a garden sewn one petal at a time.',
+    ],
+    pinon: [
+      'Under the pinyon pines outside Taos, Rosa spreads the canvas sheet for the pinon harvest.',
+      'She knocks the ripe cones from the branches, shakes the loose nuts onto the sheet, and winnows the shells in the desert breeze.',
+      'One late frost can empty the cones, and the harvest thins instead of filling her sacks.',
+      'Now bagged pine nuts fill the grocery shelves, and fewer families gather pinon each autumn.',
+      'Then the first handful of nuts gleams in her palm, brown and plump as polished beads.',
+      'Cousins and neighbours crowded in, smiling and roasting the pinon over the juniper fire.',
+      'Pinon, she says, is the desert saving sweetness for winter.',
+    ],
+    milkweed: [
+      'Along a ditch bank outside Des Moines, Clara gathers the split milkweed pods for floss.',
+      'She pulls the silky floss from each pod, teases the brown seeds free, and packs the down into cotton sacks.',
+      'One damp morning can mat the floss, and the down clumps instead of floating light.',
+      'Now synthetic filling fills the jacket racks, and fewer gatherers pick milkweed each autumn.',
+      'Then the first sack of floss lifts in her arms, cloud-soft and shining in the low sun.',
+      'Quilters and grandchildren crowded in, smiling and stuffing the floss into winter pillows.',
+      'Milkweed floss, she says, is summer down taught to keep you warm.',
+    ],
+    sorghum: [
+      'Beside the cane press outside Baton Rouge, Walter feeds the sorghum stalks into the rollers.',
+      'He crushes the stalks for green juice, skims the foam from the boiling pan, and stirs the syrup as it thickens to amber.',
+      'One scorched pan can darken the syrup, and the sweetness turns bitter instead of mellow.',
+      'Now bottled corn syrup fills the grocery shelves, and fewer farmers press sorghum each autumn.',
+      'Then the first ribbon of syrup pours from the ladle, dark gold and slow as honey.',
+      'Bakers and neighbours crowded in, smiling and drizzling the syrup over hot biscuits.',
+      'Sorghum syrup, he says, is summer cane taught to pour slow.',
+    ],
+  };
+  const brains = Object.fromEntries(Object.entries(stories).map(([k, v]) => [k, understandWholeAudio(v)]));
+  // Event emotion by cause: one-flaw-can risk is fear, substitute
+  // decline is sad, a Then-clause presenting the first/finished
+  // thing steaming, opening, gleaming, lifting or pouring is the
+  // wonder turn, a people-pair crowding in smiling and handling
+  // the work is the joy payoff; multi-step making is calm;
+  // sayings calm. A pattern puckering instead of lying flat is
+  // cloth at risk, not Truth the theme.
+  for (const [name, b] of Object.entries(brains)) {
+    assert.equal(b.lines[1].feltEmotion, 'calm', name);
+    assert.equal(b.lines[2].feltEmotion, 'fear', name);
+    assert.equal(b.lines[3].feltEmotion, 'sad', name);
+    assert.equal(b.lines[4].feltEmotion, 'wonder', name);
+    assert.equal(b.lines[4].role, 'turn', name);
+    assert.equal(b.lines[5].feltEmotion, 'joy', name);
+    assert.equal(b.lines[5].role, 'payoff', name);
+    assert.equal(b.lines[6].feltEmotion, 'calm', name);
+    assert.equal(brainEyebrow(b.lines[2], 'Object'), 'ONE WRONG MOVE', name);
+    assert.equal(brainEyebrow(b.lines[3], 'Object'), 'GONE QUIET', name);
+    assert.equal(brainEyebrow(b.lines[4], 'Object'), 'THE REVEAL', name);
+    assert.equal(brainEyebrow(b.lines[5], 'Object'), 'WELL RECEIVED', name);
+    for (const l of b.lines) assert.equal(l.comparison, null, l.caption);
+    for (const l of b.lines) assert.equal(l.concept, null, l.caption);
+    for (const l of b.lines) assert.equal(l.namedThing, null, l.caption);
+    assert.ok(b.sections.some(s => s.from === 2 && s.to === 2 && s.emotion === 'fear'), name);
+    assert.ok(b.sections.some(s => s.from === 3 && s.to === 3 && s.emotion === 'sad'), name);
+    assert.ok(b.sections.some(s => s.from === 4 && s.to === 5), name);
+  }
+  // Honest heroes: head over material/colour/craft modifiers
+  // (rice porridge Porridge, scarlet cotton shapes Shape,
+  // sorghum stalks Stalk), last worked setup detail (strains
+  // drink Drink, stitches shapes Shape, winnows shells Shell,
+  // stirs syrup Syrup), contents over measure (handful of nuts
+  // Nut, sack of floss Floss, ribbon of syrup Syrup), worked
+  // thing over its turning quality (darken the syrup, sweetness
+  // turns Syrup), substitute head, presented first/finished
+  // thing, reacting people-pair whole.
+  assert.equal(brainHero(brains.amazake.lines[0], 'Object'), 'Porridge');
+  assert.equal(brainHero(brains.amazake.lines[1], 'Object'), 'Drink');
+  assert.equal(brainHero(brains.applique.lines[0], 'Object'), 'Shape');
+  assert.equal(brainHero(brains.applique.lines[1], 'Object'), 'Shape');
+  assert.equal(brainHero(brains.applique.lines[2], 'Object'), 'Pattern');
+  assert.equal(brainHero(brains.applique.lines[3], 'Object'), 'Bedspread');
+  assert.equal(brainHero(brains.pinon.lines[1], 'Object'), 'Shell');
+  assert.equal(brainHero(brains.pinon.lines[3], 'Object'), 'Nut');
+  assert.equal(brainHero(brains.pinon.lines[4], 'Object'), 'Nut');
+  assert.equal(brainHero(brains.milkweed.lines[0], 'Object'), 'Pod');
+  assert.equal(brainHero(brains.milkweed.lines[3], 'Object'), 'Filling');
+  assert.equal(brainHero(brains.milkweed.lines[4], 'Object'), 'Floss');
+  assert.equal(brainHero(brains.sorghum.lines[0], 'Object'), 'Stalk');
+  assert.equal(brainHero(brains.sorghum.lines[1], 'Object'), 'Syrup');
+  assert.equal(brainHero(brains.sorghum.lines[2], 'Object'), 'Syrup');
+  assert.equal(brainHero(brains.sorghum.lines[4], 'Object'), 'Syrup');
+  assert.equal(brainHero(brains.amazake.lines[5], 'Object'), 'Children');
+  // Hook frames (steam-warm kitchen, bright sewing room, pinyon
+  // pines, ditch bank, cane press), setup process saying its
+  // last step (straining drink, stitching shapes not STITCHING
+  // THE ONTO, winnowing shells, packing down, stirring syrup),
+  // saying closes saying their learned/sewn/saving/taught image
+  // instead of THE LAST WORD or a bare BE SWEET.
+  assert.equal(brainEyebrow(brains.amazake.lines[0], 'Object'), 'THE STEAM-WARM KITCHEN');
+  assert.equal(brainEyebrow(brains.applique.lines[0], 'Object'), 'THE BRIGHT SEWING ROOM');
+  assert.equal(brainEyebrow(brains.pinon.lines[0], 'Object'), 'THE PINYON PINES');
+  assert.equal(brainEyebrow(brains.milkweed.lines[0], 'Object'), 'THE DITCH BANK');
+  assert.equal(brainEyebrow(brains.sorghum.lines[0], 'Object'), 'THE CANE PRESS');
+  assert.equal(brainEyebrow(brains.amazake.lines[1], 'Object'), 'STRAINING THE DRINK');
+  assert.equal(brainEyebrow(brains.applique.lines[1], 'Object'), 'STITCHING THE SHAPES');
+  assert.equal(brainEyebrow(brains.pinon.lines[1], 'Object'), 'WINNOWING THE SHELLS');
+  assert.equal(brainEyebrow(brains.milkweed.lines[1], 'Object'), 'PACKING THE DOWN');
+  assert.equal(brainEyebrow(brains.sorghum.lines[1], 'Object'), 'STIRRING THE SYRUP');
+  assert.equal(brainEyebrow(brains.amazake.lines[6], 'Object'), 'LEARNED TO BE SWEET');
+  assert.equal(brainEyebrow(brains.applique.lines[6], 'Object'), 'ONE PETAL AT A TIME');
+  assert.equal(brainEyebrow(brains.pinon.lines[6], 'Object'), 'SAVING SWEETNESS FOR WINTER');
+  assert.equal(brainEyebrow(brains.milkweed.lines[6], 'Object'), 'TAUGHT TO KEEP YOU');
+  assert.equal(brainEyebrow(brains.sorghum.lines[6], 'Object'), 'TAUGHT TO POUR SLOW');
+  for (const name of ['yuki', 'meera', 'rosa', 'clara', 'walter', 'kanazawa', 'jaipur', 'taos', 'moines', 'rouge', 'scarlet', 'ditch', 'bank', 'steam'])
+    for (const b of Object.values(brains)) assert.ok(!b.topicWords.includes(name), name);
+  assert.ok(brains.amazake.topicWords.includes('amazake'));
+  assert.ok(brains.applique.topicWords.includes('applique'));
+  assert.ok(brains.pinon.topicWords.includes('pinon'));
+  assert.ok(brains.milkweed.topicWords.includes('milkweed'));
+  assert.ok(brains.sorghum.topicWords.includes('sorghum'));
+  // Beds by story world: a steaming cup sipped by children and
+  // syrup drizzled over biscuits by bakers land warm; red
+  // flowers blooming over white ground, a garden sewn petal by
+  // petal, is image-from-surface discovery glass like kuba;
+  // pinon gathered cone by cone, the desert saving sweetness
+  // for winter, is wild-tree-food resilience hope like hickory;
+  // cloud-soft floss shining in low sun is discovery glass —
+  // no warm quadruple.
+  assert.equal(bgmPlanFor(stories.amazake, stories.amazake.map(() => 4))!.trackId, 'track-warm-studio');
+  assert.equal(bgmPlanFor(stories.applique, stories.applique.map(() => 4))!.trackId, 'track-ambient-glass');
+  assert.equal(bgmPlanFor(stories.pinon, stories.pinon.map(() => 4))!.trackId, 'track-hope-rise');
+  assert.equal(bgmPlanFor(stories.milkweed, stories.milkweed.map(() => 4))!.trackId, 'track-ambient-glass');
+  assert.equal(bgmPlanFor(stories.sorghum, stories.sorghum.map(() => 4))!.trackId, 'track-warm-studio');
+  // Subject art is the craft itself on every scene, single
+  // panel — no food/sake/bee/village for amazake, no pressure/
+  // market/farm/time for applique, no farm/glacier/money for
+  // pinon, no money/vanilla/rain/winter for milkweed, no
+  // pressure/bee/birch syrup for sorghum.
+  const mkScene = (caption: string, i: number) => ({ id: `s${i}`, caption, duration: 4,
+    elements: [], backgroundType: 'color', backgroundColor: '#000' }) as never;
+  const labelsOf = (caps: string[]) => enhanceGeneratedScenes(caps.map(mkScene), '16:9').scenes
+    .map(s => s.elements.filter(e => e.label.includes('subject visual')).map(e => e.label).join(' | '));
+  for (const [caps, label] of [[stories.amazake, /Amazake maker/], [stories.applique, /Applique maker/],
+    [stories.pinon, /Pinon pine nut harvester/], [stories.milkweed, /Milkweed floss harvester/],
+    [stories.sorghum, /Sorghum syrup maker/]] as const)
+    for (const labels of labelsOf(caps)) {
+      assert.match(labels, label);
+      assert.ok(!labels.includes('|'), labels);
+    }
+  // Bridge headlines are the worked head, never a modifier,
+  // measure, quality or fewer-people noun (Rice/Scarlet/Ripe/
+  // Palm/Sack/Ribbon/Sweetness/Gatherer).
+  const headlinesOf = (caps: string[]) => enhanceGeneratedScenes(caps.map(mkScene), '16:9').scenes
+    .map(s => s.elements.find(e => e.label === 'Director headline')?.text);
+  assert.equal(headlinesOf(stories.amazake)[0], 'Porridge');
+  assert.equal(headlinesOf(stories.amazake)[1], 'Drink');
+  assert.equal(headlinesOf(stories.applique)[0], 'Shape');
+  assert.equal(headlinesOf(stories.applique)[2], 'Pattern');
+  assert.equal(headlinesOf(stories.pinon)[1], 'Shell');
+  assert.equal(headlinesOf(stories.pinon)[4], 'Nut');
+  assert.equal(headlinesOf(stories.milkweed)[0], 'Pod');
+  assert.equal(headlinesOf(stories.milkweed)[4], 'Floss');
+  assert.equal(headlinesOf(stories.sorghum)[0], 'Stalk');
+  assert.equal(headlinesOf(stories.sorghum)[1], 'Syrup');
+  assert.equal(headlinesOf(stories.sorghum)[2], 'Syrup');
+  assert.equal(headlinesOf(stories.sorghum)[4], 'Syrup');
+});

@@ -193,7 +193,7 @@ export function namedThingIn(caption: string): string | null {
     // gong/vinegar: heroes Java/Orleans/France).
     if (/^(?:in|at)$/.test(prevWord) && /,$/.test(tokens[i] ?? '')) continue;
     if (/^(?:workshop|studio|market|harbour|harbor|dock|forge|mill|shop|street|hall|yard|quay|lane|road|alley|avenue|boulevard|district|quarter|square|bridge|canal|river|coast|shore|bay|island|valley|plain)$/.test(headNext)) continue; // 'a narrow Paris workshop' / 'the Kyoto lane' is a place described, not Paris/Kyoto as subject (blind bow maker/tatami)
-    if (/^[A-Z][a-z]+$/.test(tokens[i + 1] ?? '')) continue; // a capitalised pair is a proper-name phrase ('the Phu Quoc harbour', a maker's full name), not its first word alone as hero (blind fish sauce)
+    if (/^[A-Z][a-z]+$/.test((tokens[i + 1] ?? '').replace(/[^A-Za-z'-]/g, ''))) continue; // a capitalised pair is a proper-name phrase ('the Phu Quoc harbour', a maker's full name; 'Lake Titicaca,' with its comma is a place, not Lake alone — blind reed boat), not its first word alone as hero (blind fish sauce)
     if (/^(?:across|through|past)$/.test(prevWord)) continue;
     const next = (tokens[i + 1] ?? '').replace(/[^A-Za-z'-]/g, '').toLowerCase();
     if (/^(?:said|had|has|was|is|split|cut|drove|took|made|found|held|kept|left|brought|bought|sold|told|spoke|wrote|sang|sat|stood|came|went|gave|grew|drew|knew|thought|taught|caught|built|sent|spent|meant|heard|felt|became|began|chose|hid|lit|met|paid|ran|rang|rose|shook|slept|stole|swam|tore|wore|won|lost|read|led|fed|bent|froze|woke|climbed|switched|launched|recorded|wound|spun|struck|dug|hung|shone|bore|wove|ground|bound|stuck|swung|swept|wept|followed|blew|threw|flew|tied|spread|laid|set|put|chose|pinned)$/.test(next) // 'Felix blew a glass eye' — the maker acting, not the picture (blind glass eye)
@@ -308,6 +308,10 @@ export function keyVerbOf(caption: string): string | null {
  * topic words alone settles to calm. */
 export function brainEmotionOf(caption: string, base: Emotion): Emotion {
   const c = caption;
+  // Blind probe (tempeh/shibori/reed boat/kente/birch syrup):
+  // a reveal as the first bottle filling, amber and smoky, read
+  // calm — fills was missing from the demonstration verbs, so
+  // the payoff took 'turn' and the bed stayed lofi. Same class.
   // Blind probe (shea butter/hanji paper/kilim/nori/currach):
   // reveals as the finished butter setting, the dried sheet
   // lifting, the first sheet drying and the finished boat
@@ -318,7 +322,7 @@ export function brainEmotionOf(caption: string, base: Emotion): Emotion {
   // Then-clause presenting the first/finished/fresh/dried
   // thing demonstrating itself (setting, lifting, drying,
   // sliding, unrolling, floating…) is wonder, whatever craft.
-  if (/^\s*then\b[^.]*\b(?:first|finished|fresh|harvested|completed|dried|cured)\b[^.]*\b(?:sets?|lifts?|ris\w+|pours?|dries|slides?|unrolls?|floats?|glides?|opens?|blooms?|glows?|shines?|gleams?|glitters?|sparkles?|steams?|curls?|beads?|stands?|spreads?|trembles?|doubles?|rings?|sings?|holds?|answers?|glistens?|settles?|flares?|blazes?|swirls?|streams?|ripples?|shimmers?|breathes?|hums?|crunches?|uncurls?|gilds?|catches|flows?|runs clear|begins to (?:fall|flow|turn|move))\b/i.test(c)) return 'wonder';
+  if (/^\s*then\b[^.]*\b(?:first|finished|fresh|harvested|completed|dried|cured)\b[^.]*\b(?:sets?|lifts?|ris\w+|pours?|dries|slides?|unrolls?|floats?|glides?|opens?|blooms?|glows?|shines?|gleams?|glitters?|sparkles?|steams?|curls?|beads?|stands?|spreads?|trembles?|doubles?|rings?|sings?|holds?|answers?|glistens?|settles?|flares?|blazes?|swirls?|streams?|ripples?|shimmers?|breathes?|hums?|crunches?|uncurls?|uncoils?|unfurls?|gilds?|catches|flows?|fills?|binds?|stretch\w*|comes? (?:off|out)|runs clear|begins to (?:fall|flow|turn|move))\b/i.test(c)) return 'wonder'; // a finished hammock stretching / first cakes coming off the stone demonstrate themselves too (blind agave/acorn)
   // Blind probe (miso/batik/dhow/pandan/palm wine): a reveal as
   // the harvested vessel coming down full and foaming read calm
   // — no first/finished qualifier, the fullness is the
@@ -1162,6 +1166,7 @@ export function honestConcept(caption: string): BrainLine['concept'] {
   if (/^\s*["\u201c]?\s*(?:(?:a|an|the) (?:\w+ )?\w+|\w+(?: \w+)?),\s*(?:he|she|they) says,/i.test(caption)) return null; // a maker's saying pictures the thing, not the idea it names; quoted sayings count (blind vanilla: Patience hijacked the pod)
   if (/^\s*(?:(?:[Aa]n?|[Tt]he) (?:\w+ )?\w+|[A-Z][a-z]+),\s*[A-Z][a-z]{2,} said,/.test(caption)) return null; // a maker's saying about the made thing ('An eye… is mostly the courage', 'A fly is a lie the river believes') pictures the thing, not Courage/Truth the theme (blind glass eye/fly-tying)
   if (/\b(?:would|will|can|could|might) lie\b/i.test(caption) && !/\btruth\b/i.test(caption)) return null; // a shadow that would lie about noon is a wrong reading, not Truth the theme (blind sundial)
+  if (/\b(?:lying|lie|lies) (?:flat|still|open|quiet|empty|idle|folded|shut|bare|silent)\b/i.test(caption) && !/\btruth\b/i.test(caption)) return null; // a pattern puckering instead of lying flat is cloth at risk, not Truth the theme (blind applique)
   if (/\b(?:steers?|reads?|points?|sails?) by a lie\b/i.test(caption) && !/\btruth\b/i.test(caption)) return null; // steering by a false reading is a broken instrument, not Truth the theme (blind compass)
   const meta = metaphorIn(caption);
   // 'skiers shouted at the rope in anger': anger is their
@@ -1384,7 +1389,8 @@ function computeWholeAudio(captions: string[]): PulseBrain {
   for (const c of captions) {
     const first = c.split(/\s+/);
     const fw = (first[0] ?? '').replace(/[^A-Za-z'-]/g, '');
-    if (/^[A-Z][a-z]{2,}$/.test(fw) && /^[a-z]{3,}(?:s|es|ed)$/.test((first[1] ?? '').replace(/[^A-Za-z'-]/g, '')))
+    if (/^[A-Z][a-z]{2,}$/.test(fw) && /^[a-z]{3,}(?:s|es|ed)$/.test((first[1] ?? '').replace(/[^A-Za-z'-]/g, ''))
+      && !/\bsays,/i.test(c)) // a saying subject ('Milkweed floss, she says…') is the topic, not a maker — floss is a noun ending -s (blind milkweed)
       actorNames.add(fw.toLowerCase()); // sentence-initial maker ('Priya presses…') is not a topic either
   }
   for (const c of captions) for (const tok of c.split(/\s+/).slice(1)) {
@@ -1404,9 +1410,9 @@ function computeWholeAudio(captions: string[]): PulseBrain {
   for (const c of captions) for (const w of c.toLowerCase().replace(/[^a-z ]/g, ' ').split(/\s+/)) {
     if (/^(sun|moon)$/.test(w) && !namedTopics.has(w)) continue; // under the sun is a marker, not the topic (blind vanilla); a Moon story keeps Moon
     const verbForm = /(?:ing|ed)$/.test(w)
-      && !/^(wedding|morning|evening|king|ring|spring|string|thing|ceiling|seedling)$/.test(w);
+      && !/^(wedding|morning|evening|king|ring|spring|string|thing|ceiling|seedling)$/.test(w) && !/(?:weed|seed)$/.test(w); // milkweed/seaweed/seed are nouns ending -ed, not verb forms (blind milkweed)
     if (w.length > 3 && !HERO_STOP.has(w) && !actorNames.has(w) && !verbForm
-      && !/^(than|with|they|them|then|that|this|from|into|over|under|your|their|there|where|when|what|will|would|could|until|once|each|whole|never|every|first|about|after|before|through|beside|behind|bent|sank|swung|off|soot|sweat|sweats|play|plays|ring|rings|answer|answers|breathe|breathes|free|woollen|woolen|across|along|above|below|between|among|within|toward|towards|upon|onto|against|around|without|beyond|draughty|greasy|long|farm|farms|draw|draws|peel|peels|make|makes|room|dust|tree|trees|tall|green|golden|dark|pale|fine|clean|real|full|large|great|young|old|new|last|next|high|low|deep|wide|narrow|thick|thin|warm|cold|dry|wet|soft|hard|sweet|bitter|fragrant|papery|dappled|printed|disposable|plastic|came|chose|single|north|south|east|west|lime|like|bright|black|wider|taller|smaller|bigger|longer|shorter|thicker|thinner|brighter|darker|older|younger|splits|pastes|knots|binds|carves|planes|rubs|trims|walks|spun|pencil|slow|fast|outside|inside|dawn|dusk|noon|midnight|sunrise|sunset|turns|strips|cuts|forges|plaits|folds|traces|stitches|mashes|softens|empties|hangs|punches|twists|hollows|pierces|swings|unrolls|rolls|pops|lifts|frees|stacks|sorts|bundles|shaves|peens|somebody|anybody|everybody|wooden|brass|cotton|willow|pine|buffalo|hand|hands|cellar|workshop|harbour|harbor|shed|quay|market|century|stony|heirloom|shaded|nursery|studio|hillside|tend|tends|clear|clears|quiet|weaves|weave|brews|builds|shapes|files|bends|planes|laces|steeps|punches|links|beat|beats|tans|taps|flicks|scrapes|soaks|ceremony|ceremonies|face|village|courtyard|steel|all|animal|animals|town|glass|piece|pieces|lump|lumps|year|years|resort|storm|again|back|frame|shop|pour|pours|watch|watches|centre|center|corner|stir|stirs|pin|pins|polish|polishes|bolt|bolts|steamy|smoky|grind|grinds|boil|boils|open|opens|island|coast|blue|bamboo|cheap|digital|overseas|souvenir|stall|stalls|fresh|finished|dim|stretch|stretches|rake|rakes|wrack|leave|allotment|allotments|balance|balances|pivot|sift|sifts|marble|overnight|rinse|rinses|grid|grids|saw|saws|repair|repairs|marine|blow|blows|join|joins|bulb|bulbs|winter|street|lake|hunt|hunts|tobacconist|salts|dusty|attic|salt|sour|kitchen|museum|cedar|throat|fall|falls|tiled|huge|slow|ordinary|disposable|satellite|supermarket|online|polished|fill|fills|edge|wall|stand|climb|climbs|white|red|snap|snaps|line|lines|family|morning|whole|cool|snowfield|snowfields)$/.test(w)) freq.set(stem(w), // generic quantifier/place/material/measure words are not topics: all/animal/town/glass/piece/lump/year/resort/storm topped five blind stories over amber/groomer/fox // size/colour/material adjectives are not topics (blind hops/nib)
+      && !/^(than|with|they|them|then|that|this|from|into|over|under|your|their|there|where|when|what|will|would|could|until|once|each|whole|never|every|first|about|after|before|through|beside|behind|bent|sank|swung|off|soot|sweat|sweats|play|plays|ring|rings|answer|answers|breathe|breathes|free|woollen|woolen|across|along|above|below|between|among|within|toward|towards|upon|onto|against|around|without|beyond|draughty|greasy|long|farm|farms|draw|draws|peel|peels|make|makes|room|dust|tree|trees|tall|green|golden|dark|pale|fine|clean|real|full|large|great|young|old|new|last|next|high|low|deep|wide|narrow|thick|thin|warm|cold|dry|wet|soft|hard|sweet|bitter|fragrant|papery|dappled|printed|disposable|plastic|came|chose|single|north|south|east|west|lime|like|bright|black|wider|taller|smaller|bigger|longer|shorter|thicker|thinner|brighter|darker|older|younger|splits|pastes|knots|binds|carves|planes|rubs|trims|walks|spun|pencil|slow|fast|outside|inside|dawn|dusk|noon|midnight|sunrise|sunset|turns|strips|cuts|forges|plaits|folds|traces|stitches|mashes|softens|empties|hangs|punches|twists|hollows|pierces|swings|unrolls|rolls|pops|lifts|frees|stacks|sorts|bundles|shaves|peens|somebody|anybody|everybody|wooden|brass|cotton|willow|pine|buffalo|hand|hands|cellar|workshop|harbour|harbor|shed|quay|market|century|stony|heirloom|shaded|nursery|studio|hillside|tend|tends|clear|clears|quiet|weaves|weave|brews|builds|shapes|files|bends|planes|laces|steeps|punches|links|beat|beats|tans|taps|flicks|scrapes|soaks|ceremony|ceremonies|face|village|courtyard|steel|all|animal|animals|town|glass|piece|pieces|lump|lumps|year|years|resort|storm|again|back|frame|shop|pour|pours|watch|watches|centre|center|corner|stir|stirs|pin|pins|polish|polishes|bolt|bolts|steamy|smoky|grind|grinds|boil|boils|open|opens|island|coast|blue|bamboo|cheap|digital|overseas|souvenir|stall|stalls|fresh|finished|dim|stretch|stretches|rake|rakes|wrack|leave|allotment|allotments|balance|balances|pivot|sift|sifts|marble|overnight|rinse|rinses|grid|grids|saw|saws|repair|repairs|marine|blow|blows|join|joins|bulb|bulbs|winter|street|lake|hunt|hunts|tobacconist|salts|dusty|attic|salt|sour|kitchen|museum|cedar|throat|fall|falls|tiled|huge|slow|ordinary|disposable|satellite|supermarket|online|polished|fill|fills|edge|wall|stand|climb|climbs|white|red|snap|snaps|line|lines|family|morning|whole|cool|sunlit|crack|cracks|skims|slides|wraps|peels|cools|brews|scarlet|crimson|ditch|bank|steam|snowfield|snowfields|section|sections|basket|baskets|bitterness|patience)$/.test(w)) freq.set(stem(w), // generic quantifier/place/material/measure words are not topics: all/animal/town/glass/piece/lump/year/resort/storm topped five blind stories over amber/groomer/fox // size/colour/material adjectives are not topics (blind hops/nib)
          (freq.get(stem(w)) ?? 0) + 1);
   }
   const hookTopic = captions.length ? mainNounOf(captions[0])?.toLowerCase() : null;
@@ -1423,7 +1429,7 @@ function computeWholeAudio(captions: string[]): PulseBrain {
   };
 }
 
-const EYEBROW_VERBS = new Set(('speak hear tear weep eat heard tore wept eaten rests stops stopped speaks spoke jammed waited listened scanned shaped gathered placed lifted appeared arrived changed turned worked rushed threatened crumble crumbles dissolves destroys destroy races race sings sing bubbles bubble built outlast wakes wake cools cool doubles shout shouted crossed trained lasts last begs begged floats float find finds point points push pushes happen happens move moves grow grows buy buys must read reads test tests sway sways cost costs raise raises keep keeps make makes take takes give gives come comes go goes fall falls rise rises break breaks carry carries dance dances tell tells starve starves hide hides melt melts work works sleep sleeps wash washes clear clears double doubles notice notices bend bends twist twists pulls pull punishes teaches watches reaches touches catches rose stand stood grew sat ran came went took gave brought kept left felt became began spoke wrote sang slept woke fell shook trembled arrived swallowed filled pinned stepped carried learned lit held kept meant sent spent built taught caught bought thought brought remember remembers remembered protect protects protected guard guards guarded').split(' '));
+const EYEBROW_VERBS = new Set(('speak hear tear weep eat heard tore wept eaten rests stops stopped speaks spoke jammed waited listened scanned shaped gathered placed lifted appeared arrived changed turned worked rushed threatened crumble crumbles dissolves destroys destroy races race sings sing bubbles bubble built outlast wakes wake cools cool doubles shout shouted crossed trained lasts last begs begged floats float find finds point points push pushes happen happens move moves grow grows buy buys must read reads test tests sway sways cost costs raise raises keep keeps make makes take takes give gives come comes go goes fall falls rise rises break breaks carry carries dance dances tell tells starve starves hide hides melt melts work works sleep sleeps wash washes clear clears double doubles notice notices bend bends twist twists pulls pull punishes teaches watches reaches touches catches rose stand stood grew sat ran came went took gave brought kept left felt became began spoke wrote sang slept woke fell shook trembled arrived swallowed filled pinned stepped carried learned lit held kept meant sent spent built taught caught bought thought brought remember remembers remembered protect protects protected guard guards guarded weaves throws stitches gathers sprinkles wraps rests lowers binds lashes joins checks dries spreads drills hangs pulls boils cuts shapes counts soaks dyes plaits twists combs sifts threads stirs seals folds pounds packs scrapes washes paints keeps lifts beats').split(' ')); // counts/soaks headlined a songket/raffia setup (blind songket/raffia) // present-tense craft verbs are verbs, not headline nouns: 'Weaves' headlined a kente setup (blind kente)
 /** An eyebrow must read as a designed label, not two random words
  * lifted from the caption ("BEE FIND", "PUSHES SAME", "RAIN &" —
  * blind probe). Verb-led, dangling or generic fallbacks are
@@ -1476,6 +1482,14 @@ export function eyebrowFromLine(caption: string): string | null {
       && (!EYEBROW_VERBS.has(words[words.length - 1].toLowerCase()) || /^(?:point|hall|box)$/i.test(words[words.length - 1])))
       return ('THE ' + words.join(' ')).toUpperCase(); // 'on the point below the cliffs' frames THE POINT; point the noun is a place, not the verb (blind foghorn)
   }
+  const indefiniteFrame = c.match(/^(?:along|beside|under|across) an? ((?:[\w'-]+\s+){0,2}[\w'-]+)\b/i); // 'along a ditch bank outside…' frames THE DITCH BANK, not THE OPENING (blind milkweed)
+  if (indefiniteFrame) {
+    const raw = indefiniteFrame[1].split(/\s+/);
+    const cut = raw.findIndex(w => /^(?:at|in|on|by|the|a|an|and|outside|inside|below|above|of|for|with|into|from)$/i.test(w));
+    const words = (cut === -1 ? raw : raw.slice(0, cut))
+      .filter(w => !/^(?:slow|still)$/i.test(w)); // a dry lake bed keeps DRY (blind meteorite) // beside a slow creek / still lake frames THE CREEK / THE LAKE by the older path, not THE SLOW CREEK (blind dogbane/mandala)
+    if (words.length >= 2) return ('THE ' + words.join(' ')).toUpperCase();
+  }
   const possessivePlace = c.match(/^(?:in|at|inside) the (\w+)['\u2019]s (yard|shop|workshop|bench|loft|stall)\b/i);
   if (possessivePlace) return ('THE ' + possessivePlace[1] + "'S " + possessivePlace[2]).toUpperCase(); // 'in the mason's yard' frames whose yard, not THE YARD AMONG (blind letter cutter)
   const leanTo = c.match(/^in an? ([\w-]+) (?:behind|beside|above|below) the (\w+)\b/i);
@@ -1508,7 +1522,7 @@ export function eyebrowFromLine(caption: string): string | null {
   if (raftPlace) return ('THE ' + raftPlace[1]).toUpperCase(); // 'on a raft in the cold inlet' frames the inlet worked, not FIRST, THIS (blind mussel)
   const beneathTrees = c.match(/^beneath ((?:[\w-]+ )?(?:[\w-]+ )?(?:trees|grove|canopy))\b/i);
   if (beneathTrees) return ('THE ' + beneathTrees[1].replace(/^(?:gnarled|old|tall|broad|shady|ancient) /i, '')).toUpperCase(); // 'beneath gnarled argan trees' frames the trees worked under, not THE OPENING (blind argan)
-  const aPlace = c.match(/^(?:high\s+)?(?:in|at|on|inside|above|below|beside|behind|off|along|across|under)\s+an?\s+((?:[\w'-]+\s+){0,2}(?:village|town|mill|station|marsh|field|valley|harbour|harbor|workshop|boathouse|yard|abbey|chapel|church|barn|kitchen|house|grove|forge|lane|wood|stream|beechwood|shed|cellar|screen|market|bench|hillside|table|bay|garden|courtyard|shop|island|room|bed|river|shore|coast|beach|cliff|headland|estuary|lagoon|foundry|lake|plain|hall|pond|raft|inlet|smokehouse|beds|marsh|loom|anvil|storehouse|tree|palm))\b/i); // 'in a cedar storehouse' / 'under a mango tree' / 'in a raffia palm' frame the workplace/tree worked in, not FIRST, THIS/WHERE IT STARTS/THE VILLAGE PATH (blind miso/pandan/palm wine) // 'at a wooden loom' frames THE WOODEN LOOM, not THE FIRST SCENE (blind kilim); 'in a smoky foundry behind the print shop' frames THE FOUNDRY, not WHERE IT STARTS (blind type founder) // 'along a slow river' frames the river, not FIRST, THIS (blind beaver) // 'in a quiet cabinet shop' / 'off a limestone island' / 'in a tall-windowed room' frame the place, not FIRST, THIS / THE OPENING (blind marquetry/sponge/harpsichord) // 'in a stone courtyard' frames the courtyard (blind chocolate) // 'on a shaded bench' / 'on a stony hillside' / 'at a long table' frame the place; a generic room/studio/shed does not preempt the specific place below it (blind bonsai/vine/quilt) // 'in a pine shed' / 'in a cellar' / 'behind a cotton screen' frame the place, not FIRST, THIS / THE OPENING (blind ski/ink/shadow puppet) // 'in a stone yard behind the abbey' frames THE STONE YARD, not THE FIRST SCENE (blind sundial); 'in an oak grove' / 'in a forge' frame the grove/forge (blind cork/scythe)
+  const aPlace = c.match(/^(?:high\s+)?(?:in|at|on|inside|above|below|beside|behind|off|along|across|under)\s+an?\s+((?:[\w'-]+\s+){0,2}(?:village|town|mill|station|marsh|field|valley|harbour|harbor|workshop|boathouse|yard|abbey|chapel|church|barn|kitchen|house|grove|forge|lane|wood|stream|beechwood|shed|cellar|screen|market|bench|hillside|table|bay|garden|courtyard|shop|island|room|bed|river|shore|coast|beach|cliff|headland|estuary|lagoon|foundry|lake|plain|hall|pond|raft|inlet|smokehouse|beds|marsh|loom|anvil|storehouse|tree|palm|terrace|rooftop|creek|brook))\b/i); // 'beside a slow creek' frames THE CREEK, not FIRST, THIS (blind dogbane); 'on a sunlit terrace' frames the fermenting terrace, not THE OPENING (blind gochujang); 'in a cedar storehouse' / 'under a mango tree' / 'in a raffia palm' frame the workplace/tree worked in, not FIRST, THIS/WHERE IT STARTS/THE VILLAGE PATH (blind miso/pandan/palm wine) // 'at a wooden loom' frames THE WOODEN LOOM, not THE FIRST SCENE (blind kilim); 'in a smoky foundry behind the print shop' frames THE FOUNDRY, not WHERE IT STARTS (blind type founder) // 'along a slow river' frames the river, not FIRST, THIS (blind beaver) // 'in a quiet cabinet shop' / 'off a limestone island' / 'in a tall-windowed room' frame the place, not FIRST, THIS / THE OPENING (blind marquetry/sponge/harpsichord) // 'in a stone courtyard' frames the courtyard (blind chocolate) // 'on a shaded bench' / 'on a stony hillside' / 'at a long table' frame the place; a generic room/studio/shed does not preempt the specific place below it (blind bonsai/vine/quilt) // 'in a pine shed' / 'in a cellar' / 'behind a cotton screen' frame the place, not FIRST, THIS / THE OPENING (blind ski/ink/shadow puppet) // 'in a stone yard behind the abbey' frames THE STONE YARD, not THE FIRST SCENE (blind sundial); 'in an oak grove' / 'in a forge' frame the grove/forge (blind cork/scythe)
   if (aPlace) return ('THE ' + (aPlace[1].split(/\s+/).length === 2 ? aPlace[1].replace(/^(?:still|dry) /i, '') : aPlace[1]).replace(/^(?:tall|old|small|big|quiet|slow|smoky) /i, '')).toUpperCase(); // 'in a hill village' frames the village, not FIRST, THIS (blind language); 'in a tall oast house' frames THE OAST HOUSE, not its height (blind hops)
   const deepIn = c.match(/^deep in the ((?:\w+\s+){0,2}\w+)\b/i);
   if (deepIn) return ('THE ' + deepIn[1]).toUpperCase(); // deep in the limestone cave
@@ -1542,27 +1556,27 @@ export function eyebrowFromLine(caption: string): string | null {
  * THE SAP, BRUSHING THE FLOWERS. A pair whose object head
  * is a colour/adjective ('mixes peacock blue') is skipped. */
 export function setupProcessEyebrow(caption: string): string | null {
-  const verbs = 'balances joins sifts saws drills files seals fills salts rinses folds carves shapes turns blows glues tunes warms stirs melts winds dots shaves boils sands mixes brushes stretches pins pours spreads heats grinds presses hammers pastes bends cuts polishes bolts shakes empties sketches dips selects trims ties snaps kneads chalks taps lashes pulls moulds molds draws rolls rubs hangs soaks breaks thins seeds weights guts slakes knocks sorts stitches binds layers pegs stamps cards spins roasts passes beats lifts lowers harvests seals stretches plaits softens strips traces mashes'.split(' '); // plaits/softens/strips, traces, mashes are setup steps too (blind pandan/batik/miso) // sorts/stitches/binds, layers/weights, pegs/stamps, cards/spins, roasts are setup steps too (blind tatami/fish sauce/block/byssus/argan); passes/beats the weft, lifts/harvests the nets, seals the seam likewise (blind kilim/nori/currach)
-  const gerund = (v: string) => /^(dot|stir|pin|trim|tap|snap|dip|rub|gut|thin|peg|spin|strip)$/.test(v.replace(/s$/, '')) ? v.replace(/s$/, '') + v.replace(/s$/, '').slice(-1) + 'ing'
+  const verbs = 'balances joins sifts saws drills files seals fills salts rinses folds carves shapes turns blows glues tunes warms stirs melts winds dots shaves boils sands mixes brushes stretches pins pours spreads heats grinds presses hammers pastes bends cuts polishes bolts shakes empties sketches dips selects trims ties snaps kneads chalks taps lashes pulls moulds molds draws rolls rubs hangs soaks breaks thins seeds weights guts slakes knocks sorts stitches binds layers pegs stamps cards spins roasts passes beats lifts lowers harvests seals stretches plaits softens strips traces mashes sprinkles wraps rests gathers weaves dries lowers keeps paints counts pounds packs scrapes washes shells spoons twists combs dyes skims slides peels cracks strains winnows teases crushes'.split(' '); // strains/winnows/teases/crushes are setup steps too — straining the drink / winnowing the shells is the last step (blind amazake/pinon) // skims/slides/peels/cracks are setup steps too — skimming the oil / sliding the culture is the last step (blind hickory/kombucha) // keeps/paints/counts/pounds/packs/scrapes/washes are setup steps too (blind natto/mudcloth/ikat/acorn/agave); twists/combs/dyes likewise — twisting strands is the last step, not scraping skin (blind yucca/raffia) // sprinkles/wraps/rests, gathers, weaves, dries/lowers are setup steps too (blind tempeh/birch/kente/reed/shibori) // plaits/softens/strips, traces, mashes are setup steps too (blind pandan/batik/miso) // sorts/stitches/binds, layers/weights, pegs/stamps, cards/spins, roasts are setup steps too (blind tatami/fish sauce/block/byssus/argan); passes/beats the weft, lifts/harvests the nets, seals the seam likewise (blind kilim/nori/currach)
+  const gerund = (v: string) => /^(dot|stir|pin|trim|tap|snap|dip|rub|gut|thin|peg|spin|strip|wrap|skim)$/.test(v.replace(/s$/, '')) ? v.replace(/s$/, '') + v.replace(/s$/, '').slice(-1) + 'ing'
     : /ies$/.test(v) ? v.slice(0, -3) + 'ying'
     : /(?:ches|shes|sses|xes)$/.test(v) ? v.slice(0, -2) + 'ing'
     : /es$/.test(v) && !/ses$/.test(v) ? v.slice(0, -2) + 'ing'
     : /e s$/.test(v + ' ') ? v : /[^aeiou]es$/.test(v) ? v.slice(0, -2) + 'ing'
     : v.endsWith('s') ? (v.slice(0, -1).endsWith('e') ? v.slice(0, -2) + 'ing' : v.slice(0, -1) + 'ing') : v + 'ing';
-  const rx = new RegExp(`\\b(${verbs.join('|')})\\b\\s+(?:the\\s+|each\\s+|a\\s+|an\\s+|new\\s+|two\\s+|three\\s+)?((?:[a-z'-]+\\s+){0,3}[a-z'-]+)`, 'gi');
+  const rx = new RegExp(`\\b(${verbs.join('|')})\\b\\s+(?:the\\s+|each\\s+|every\\s+|a\\s+|an\\s+|new\\s+|two\\s+|three\\s+)?((?:[a-z'-]+\\s+){0,3}[a-z'-]+)`, 'gi'); // seals every seam is SEALING THE SEAM (blind currach)
   let last: string | null = null;
   for (const m of caption.matchAll(rx)) {
     if (/^shakes$/i.test(m[1]) && /^each\b/i.test(m[0].slice(m[1].length).trim())) continue; // shakes each letter free is unmoulding; pouring the alloy is the making step (blind type)
     const adverbial = m[2].toLowerCase().match(/^(\w+) (?:corner|edge|end) (?:to|by) (?:corner|edge|end)\b/);
     const words = adverbial ? [adverbial[1]] : m[2].toLowerCase().split(/\s+/); // plaits the strips corner to corner is PLAITING THE STRIPS (blind pandan)
-    const cut = words.findIndex(w => /^(?:at|in|on|by|the|a|an|and|as|while|when|before|after|above|below|beside|under|over|along|across|near|behind|beyond|among|within|of|for|with|into|from|until|round|through|to)$/.test(w));
+    const cut = words.findIndex(w => /^(?:at|in|on|by|the|a|an|and|as|while|when|before|after|above|below|beside|under|over|along|across|near|behind|beyond|among|within|of|for|with|into|from|until|round|around|through|against|onto|each|every|to)$/.test(w)); // stitches the shapes onto the ground / shakes the nuts onto the sheet: onto ends the object, not heads it (blind applique/pinon) // binds the cloth around a core / gathers sap each morning: around/each end the object, not head it (blind shibori/birch) is BINDING THE CLOTH, not BINDING THE AROUND (blind shibori)
     let obj = cut === -1 ? words : words.slice(0, cut);
     // A result adjective after the object ('shakes the grains
     // loose', 'spreads the plaster thin') is how it ends, not
     // the object head (blind wild rice/tadelakt setup).
-    while (obj.length > 1 && /^(?:loose|thin|firm|flat|whole|free|tight|smooth)$/.test(obj[obj.length - 1])) obj = obj.slice(0, -1);
+    while (obj.length > 1 && /^(?:loose|thin|firm|flat|whole|free|tight|smooth|warm|cool|dry|pale|home|back|down)$/.test(obj[obj.length - 1])) obj = obj.slice(0, -1); // keeps the bundles warm is KEEPING THE BUNDLES (blind natto); beats the weft home is BEATING THE WEFT, home is direction not object (blind songket)
     const head = obj[obj.length - 1];
-    if (!head || head.length < 3 || /^(?:out|up|down|back|away|off|over)$/.test(head) || (HERO_ADJECTIVES.has(head) && !/^(?:glass|paper|iron|wood)$/.test(head)) || HERO_STOP.has(head) || /^(?:them|it|its|this|that|these|those)$/.test(head)) continue;
+    if (!head || head.length < 3 || /^(?:out|up|back|away|off|over)$/.test(head) || (HERO_ADJECTIVES.has(head) && !/^(?:glass|paper|iron|wood|oil)$/.test(head)) || HERO_STOP.has(head) || /^(?:them|it|its|this|that|these|those)$/.test(head)) continue; // packing the down: down the floss is the object noun, not a direction (blind milkweed)
     last = `${gerund(m[1].toLowerCase())} the ${head}`.toUpperCase();
   }
   return last;
@@ -1584,7 +1598,7 @@ export function brainEyebrow(line: BrainLine, fallback: string): string {
   // drying / finished boat sliding templated THE BUTTER/THE
   // SHEET/THE NORI/THE CURRACH. Same class as the emotion rule.
   if (line.role !== 'hook' && line.role !== 'setup'
-    && /^\s*then\b[^.]*\b(?:first|finished|fresh|harvested|completed|dried|cured)\b[^.]*\b(?:sets?|lifts?|ris\w+|pours?|dries|slides?|unrolls?|floats?|glides?|opens?|blooms?|glows?|shines?|gleams?|glitters?|sparkles?|steams?|curls?|beads?|stands?|spreads?|trembles?|doubles?|rings?|sings?|holds?|answers?|glistens?|settles?|flares?|blazes?|swirls?|streams?|ripples?|shimmers?|breathes?|hums?|crunches?|uncurls?|gilds?|catches|flows?)\b/i.test(line.caption)) return 'THE REVEAL';
+    && /^\s*then\b[^.]*\b(?:first|finished|fresh|harvested|completed|dried|cured)\b[^.]*\b(?:sets?|lifts?|ris\w+|pours?|dries|slides?|unrolls?|floats?|glides?|opens?|blooms?|glows?|shines?|gleams?|glitters?|sparkles?|steams?|curls?|beads?|stands?|spreads?|trembles?|doubles?|rings?|sings?|holds?|answers?|glistens?|settles?|flares?|blazes?|swirls?|streams?|ripples?|shimmers?|breathes?|hums?|crunches?|uncurls?|uncoils?|unfurls?|gilds?|catches|flows?|fills?|binds?|stretch\w*|comes? (?:off|out))\b/i.test(line.caption)) return 'THE REVEAL'; // stretching/coming-off/uncoiling reveals say THE REVEAL, not THE HAMMOCK/THE ACORN (blind agave/acorn)
   if (line.role !== 'hook' && line.role !== 'setup'
     && /^\s*then\b[^.]*\b(?:first|finished)\b[^.]*\b(?:glitters|sparkles|breathes|exhales|blooms|glows|shines|opens)\b/i.test(line.caption)) return 'THE REVEAL';
   if (line.role !== 'hook' && line.role !== 'setup'
@@ -1599,6 +1613,8 @@ export function brainEyebrow(line: BrainLine, fallback: string): string {
     return (line.caption.match(/\bis (\w+) held in (?:one|a|the) (\w+)\b/i)![1] + ' HELD IN ONE ' + line.caption.match(/\bis (\w+) held in (?:one|a|the) (\w+)\b/i)![2]).toUpperCase();
   if (line.role === 'close' && /\bis an? (?!shadow\b|river\b)(\w+) you can (wear|eat|drink|hear|smell|taste|carry|hold|keep)\b/i.test(line.caption))
     return ('A ' + line.caption.match(/\bis an? (\w+) you can (\w+)\b/i)![1] + ' TO ' + line.caption.match(/\bis an? (\w+) you can (\w+)\b/i)![2]).toUpperCase();
+  if (line.role === 'close' && /\bis (?!shadow\b|river\b)(\w+) you can (wear|eat|drink)\b/i.test(line.caption))
+    return (line.caption.match(/\bis (\w+) you can (\w+)\b/i)![1] + ' TO ' + line.caption.match(/\bis (\w+) you can (\w+)\b/i)![2]).toUpperCase(); // geometry you can wear, no article, says itself (blind kuba); taste/smell keep their YOU CAN TASTE extraction below
   if (line.role === 'close' && /,\s*(?:he|she|they) says,\s*(\w+s) so the (\w+) does not have to\b/i.test(line.caption))
     return (line.caption.match(/,\s*(?:he|she|they) says,\s*(\w+s) so the (\w+) does not have to\b/i)![1] + ' FOR THE ' + line.caption.match(/,\s*(?:he|she|they) says,\s*(\w+s) so the (\w+) does not have to\b/i)![2]).toUpperCase();
   if (line.role === 'close' && /\bgiven back to the (\w+)\b/i.test(line.caption))
@@ -1622,16 +1638,17 @@ export function brainEyebrow(line: BrainLine, fallback: string): string {
     // (blind shea/hanji/kilim).
     const storedInside = line.caption.match(/\bis \w+ (stored|kept|saved|held) (inside|in|within) ((?:a |an |the )?\w+)\b/i);
     if (storedInside) return (storedInside[1] + ' ' + storedInside[2] + ' ' + storedInside[3]).toUpperCase();
-    const taughtTo = line.caption.match(/\bis an? \w+ (?:taught|trained) to (?!remember\b)(\w+)\b/i); // a wall taught to remember the river keeps REMEMBERS THE RIVER (blind tadelakt)
-    if (taughtTo) return ('TAUGHT TO ' + taughtTo[1]).toUpperCase();
+    const taughtTo = line.caption.match(/\bis (?:an? )?(?:\w+ ){1,2}?(?:of \w+ )?(taught|trained|persuaded|coaxed) to (?!remember\b|sit\b)(\w+(?: (?!again\b|still\b)\w+)?)\b/i); // a palm leaf persuaded to lie flat is the same taught-to image (blind raffia) // a desert leaf taught to carry weight: two-word image noun (blind agave) // a wall taught to remember the river keeps REMEMBERS THE RIVER (blind tadelakt); fire taught to sit still keeps SIT STILL (blind bead); beans taught to hold hands keeps both words (blind tempeh)
+    if (taughtTo) return (taughtTo[1] + ' TO ' + taughtTo[2]).toUpperCase();
     const walkOn = line.caption.match(/\bis an? (\w+) you can (walk|ride|sit|sleep|stand|climb) (on|in|under|across)\b/i); // body-on-thing sayings only: a shadow you can keep in a bottle / voice you can set in rows keep their designed labels (blind ink/type)
     if (walkOn) return ('A ' + walkOn[1] + ' TO ' + walkOn[2] + ' ' + walkOn[3]).toUpperCase();
     // 'the ocean spun into thread', 'a meadow folded into a
     // room', 'the sea remembered by salt', 'a garden pressed
     // into cloth': participle predicate image, structurally
     // (blind byssus/tatami/fish sauce/block print).
-    const participle = line.caption.match(/\bis (?:a|an|the) (?:\w+ )?(\w+(?:ed|en)|spun|drawn|made|worn|torn|born) (into|by|in|with) ((?:a |an |the )?\w+)\b/i); // irregular participles too: ocean spun into thread
-    if (participle && !/^(?:kept|held|guarded|hung|grown|built|woven|carved|planted)$/i.test(participle[1]))
+    const participle = line.caption.match(/\bis (?:a|an|the) (?:\w+ )?(\w+(?:ed|en)|spun|drawn|made|worn|torn|born) (into|by|in|with) ((?:a |an |the )?\w+)\b/i) // irregular participles too: ocean spun into thread
+      ?? line.caption.match(/\bis \w+ (\w+(?:ed|en)|spun|drawn|made|worn|torn|born) (?:\w+ly )?(from|into|by|in|with) ((?:a |an |the )?\w+)\b/i); // spring drawn slowly from the tree / patience pulled into threads / bitterness washed into bread: participle predicate, no article (blind birch/natto/acorn)
+    if (participle && !/^(?:kept|held|guarded)$/i.test(participle[1])) // sunlight woven into silk says WOVEN INTO SILK; the hung/grown/built-in-the class above already returned its own label (blind songket)
       return (participle[1] + ' ' + participle[2] + ' ' + participle[3]).toUpperCase();
     const givingBack = line.caption.match(/\bis (?:a|an|the) (?:\w+ ){0,2}?(\w+ing) back (its|their|her|his) (\w+)\b/i);
     if (givingBack) return (givingBack[1] + ' BACK ' + givingBack[2] + ' ' + givingBack[3]).toUpperCase(); // 'the desert tree giving back its rain' (blind argan)
@@ -1639,10 +1656,21 @@ export function brainEyebrow(line: BrainLine, fallback: string): string {
     // ribcage': a saying image defined by what cannot reach it,
     // or an element given a body, templated THE LAST WORD/
     // REMEMBER THIS (blind batik/dhow). Structural, any craft.
+    const hiddenUntil = line.caption.match(/\bis an? \w+ (hidden|kept|held) until the (\w+)\b/i);
+    if (hiddenUntil) return (hiddenUntil[1] + ' UNTIL THE ' + hiddenUntil[2]).toUpperCase(); // a pattern hidden until the untying says itself (blind shibori)
     const cannotTouch = line.caption.match(/\bis an? \w+ the (\w+) cannot (\w+)\b/i);
     if (cannotTouch) return ('THE ' + cannotTouch[1] + ' CANNOT ' + cannotTouch[2]).toUpperCase();
     const givenBody = line.caption.match(/\bis the (\w+) given an? (?:\w+ )?(\w+)\b/i);
     if (givenBody) return (givenBody[1] + ' GIVEN A ' + givenBody[2]).toUpperCase();
+    // 'the river writing on cotton', 'a picture tied before it
+    // is woven': gerund/participle saying images templated
+    // WHAT REMAINS (blind mudcloth/ikat). Structural, any craft.
+    const gerundImage = line.caption.match(/\bis (?:a|an|the) (\w+) (\w+ing) (on|in|over|across) ((?:the )?\w+)\b/i);
+    if (gerundImage) return (gerundImage[1] + ' ' + gerundImage[2] + ' ' + gerundImage[3] + ' ' + gerundImage[4]).toUpperCase();
+    const tiedBefore = line.caption.match(/\bis an? (\w+) (\w+(?:ed|en)) before\b/i);
+    if (tiedBefore) return ('A ' + tiedBefore[1] + ' ' + tiedBefore[2]).toUpperCase();
+    const distributive = line.caption.match(/\b(?:\w+(?:ed|en)|sewn|worn|torn|spun|drawn|made) one (\w+) at a time\b/i); // a garden sewn one petal at a time says its pace, not THE LAST WORD (blind applique)
+    if (distributive) return ('ONE ' + distributive[1] + ' AT A TIME').toUpperCase();
   }
   // Blind compass/hourglass/kimchi/meteorite/pipe: drag/jam/rust
   // risk, settling/beginning/glistening reveals and laughing or
@@ -1731,7 +1759,7 @@ export function brainEyebrow(line: BrainLine, fallback: string): string {
   // carries WELL RECEIVED — not THE COAT/THE TUBE/THE CROWD/
   // THE FILL/THE ANSWER.
   if (/^\s*(?:rush|let|leave|warm|heat|miss|forget|neglect|stay|cut|pour|lift|turn|press|hold|keep|open|close|feed|water|dry|cool|chill|overheat|starve|flood|shake|drop|bend|twist|pull|push|wait|sleep|wake)\b[^.]*\band\b[^.]*\b(?:wrinkles?|rots?|sours?|dies?|slumps?|traps?|is lost|are lost|lose[sd]?|spoils?|ruins?|breaks?|snaps?|cracks?|collapses?|wilts?|withers?|fades?|seizes?|sags?|slackens?|splits?|tears?|warps?|burns?|scorch\w*|mould|mold|falls? silent|goes silent|blackout|beyond repair)\b/i.test(line.caption)) return 'ONE WRONG MOVE';
-  if (/\bfewer\b[^.]*\b(?:each|every) (?:year|season|winter|spring|summer|autumn|harvest)\b/i.test(line.caption)) return 'GONE QUIET'; // fewer learning each harvest is the same seasonal decline (blind argan)
+  if (/\bfewer\b[^.]*\b(?:each|every) (?:year|season|winter|spring|summer|autumn|harvest|month|week|day)\b/i.test(line.caption)) return 'GONE QUIET'; // fewer home brewers each month is the same decline (blind kombucha); fewer learning each harvest is the same seasonal decline (blind argan)
   if (line.role !== 'hook' && line.role !== 'setup' && /\b(?:releases?|gives off)\b[^.]*\b(?:fire|heat|scent|perfume|steam|light|flavour|flavor)\b|\b(?:flashes|glows|shines|blooms)\b[^.]*\b(?:silver|gold|golden|white|translucent|from within|through)\b|\bglows? from within\b|\bblooms? (?:white|golden|pale|sweet)\b/i.test(line.caption)) return 'THE REVEAL';
   if (/\b(?:smiled|laughed|cheered|grinned|beamed)\b[^.]*\b(?:chose|ordered|carried|asked|bought)\b|^\s*the (?:\w+ )?(?:\w+s|children|people)\b[^.]*\b(?:cheered|applauded)\b/i.test(line.caption)) return 'WELL RECEIVED';
   // Saying closes say their own image structurally: a thing
@@ -1815,7 +1843,7 @@ export function brainEyebrow(line: BrainLine, fallback: string): string {
   // decline by substitution, finished-thing reveal and laughing
   // reaction templated THE SLIP/THE BOTTLERS/THE WINDOW/THE TURN.
   if (/^\s*one\b[^.]*\band\b[^.]*\b(?:snaps?|cracks?|creeps?|ruins?|breaks?|splits?|judders?|halts?|bursts?|hangs? useless|walks free)\b|^\s*if\b[^.]*\b(?:frays?|ruined|wounded|snaps?)\b|^\s*\w+ too (?:deep|hot|thin)\b[^.]*\b(?:wounded|scarred|ruined)\b|^\s*too (?:much|many|little)\b[^.]*\b(?:eats? through|destroys?|ruins?)\b|\b(?:mould|mold|rot)\b[^.]*\bcreeps? through\b/i.test(line.caption)) return 'ONE WRONG MOVE'; // juddering halt / bursting pot / ink eating the page / hanging useless are the same one-flaw risk (blind orrery/lobster/ink/shadow)
-  if (/\b(?:plastic|factory|printed|tractor|machine|synthetic|disposable|electric|automatic|imported)\b[^.]*\b(?:took|fills?|crowds?|replaced)\b|\border book thins?\b|\bgoes un\w+ (?:each|every) year\b|\b(?:stands|sits) (?:empty|idle|shut|cold|unused)\b/i.test(line.caption)) return 'GONE QUIET';
+  if (/\b(?:plastic|factory|printed|tractor|machine|synthetic|disposable|electric|automatic|imported|canned|bottled|bagged)\b[^.]*\b(?:took|fills?|crowds?|replaced)\b|\border book thins?\b|\bgoes un\w+ (?:each|every) year\b|\b(?:stands|sits) (?:empty|idle|shut|cold|unused)\b/i.test(line.caption)) return 'GONE QUIET';
   if (line.role !== 'hook' && line.role !== 'setup' && /\bthrows a (?:\w+ ){0,2}shadow\b|\bpattern runs unbroken\b|\bwhole \w+ falls\b[^.]*\bwave\b|\bspringing back\b|\bsighs out whole\b|\brolls true\b[^.]*\bcatching the light\b|\bwinds the crank\b[^.]*\b(?:swings?|turns?)\b|\bcarves a\b[^.]*\barc\b|\bwave their claws\b|\bdarkens from\b[^.]*\bas it dries\b|\b(?:rides|gallops|dances|flies) across the (?:screen|stage)\b/i.test(line.caption)) return 'THE REVEAL'; // miniature cosmos turning / clean arc / catch alive / line deepening / silhouette performing (blind orrery/ski/lobster/ink/shadow)
   if (/\blaughed\b[^.]*\basked (?:him|her|them) to\b|\bcame in\b[^.]*\blaughing\b|\blaughing\b[^.]*\bstood on it\b|\bwhooped\b[^.]*\bbought\b|\bgasped\b[^.]*\b(?:crowded|begged|clapped)\b|\b(?:shrieked|screamed|squealed) with (?:delight|joy)\b|\bclapped\b[^.]*\bcalled for\b[^.]*\bagain\b/i.test(line.caption)) return 'WELL RECEIVED'; // gasp+crowd begging a turn / shriek of delight+encore is reception, not THE ANSWER/THE IDEA (blind orrery/shadow)
   // Blind bonsai/kintsugi/vine/harmonica/quilt: one-flaw harm
@@ -1939,6 +1967,8 @@ export function brainEyebrow(line: BrainLine, fallback: string): string {
     // saved for winter, winter stored sweet, a garden that
     // carries people. Multi-word learned phrases keep their
     // designed extraction below.
+    const savingFor = line.caption.match(/\bis the \w+ (\w+ing) (\w+) for (\w+)\b/i); // the desert saving sweetness for winter says itself (blind pinon)
+    if (savingFor) return (savingFor[1] + ' ' + savingFor[2] + ' FOR ' + savingFor[3]).toUpperCase();
     const learnedThing = line.caption.match(/\bis an? (\w+) that learned to (\w+)\s*\.?$/i);
     if (learnedThing && !/^(?:sit|trust|keep|breathe|hold|bend|listen|remember|dance|be)$/i.test(learnedThing[2]))
       return ('A ' + learnedThing[1] + ' THAT ' + learnedThing[2] + (/[sxz]$|(?:ch|sh)$/i.test(learnedThing[2]) ? 'ES' : 'S')).toUpperCase();
@@ -1949,7 +1979,7 @@ export function brainEyebrow(line: BrainLine, fallback: string): string {
     const thatDoes = line.caption.match(/\bis an? (\w+) that (\w+s) (\w+)\s*\.?$/i);
     if (thatDoes) return ('A ' + thatDoes[1] + ' THAT ' + thatDoes[2] + ' ' + thatDoes[3]).toUpperCase();
     const learned = line.caption.match(/\blearned to ([a-z]+(?: [a-z]+){0,3}?)\s*\.?["\u201d]?\s*$/i);
-    if (learned && !/^trust\b/i.test(learned[1])) return learned[1].toUpperCase(); // quoted saying closes extract too: breathe / be carried / sing in circles, not REMEMBER THIS/LEARNED TO BE (blind shakuhachi/tapa/mbira)
+    if (learned && !/^trust\b/i.test(learned[1])) return (/^be [a-z]+$/i.test(learned[1]) && !/(?:ed|en)$/i.test(learned[1]) ? 'LEARNED TO ' + learned[1] : learned[1]).toUpperCase(); // rice that learned to be sweet keeps its verb, not a bare BE SWEET; be carried keeps its designed label (blind amazake/tapa) // quoted saying closes extract too: breathe / be carried / sing in circles, not REMEMBER THIS/LEARNED TO BE (blind shakuhachi/tapa/mbira)
     const remembers = line.caption.match(/\bremembers? (the \w+)\b/i);
     if (remembers) return ('REMEMBERS ' + remembers[1]).toUpperCase();
   }
@@ -1996,7 +2026,7 @@ const HERO_STOP = new Set(('the a an and or but if when while what why how does 
  * caller's hero names something the line never mentions
  * ("Music" for a bridge line, "Journey" for breaking — blind
  * probe substring traps). Hero type must be honest to the line. */
-const HERO_ADJECTIVES = new Set(('arctic antarctic southern northern eastern western central runner greasy waste brave wise curious loose weak bent careless freezing thin thick narrow wide rough smooth sharp blunt steep gentle fierce proud humble brave lonely hungry thirsty tired sick healthy rich poor free busy ready wrong front hidden blue red green white black purple orange pink grey gray brown spring sudden single small big large little old new last first whole tiny huge quiet silent dark bright deep shallow young ancient empty full heavy soft hard warm cold dry wet slow fast early late own same other another certain broken cracked torn mended lost buried ruby spare steel brass rope winter summer wooden iron glass paper golden silver bad good strange molten frayed fresh final great hot split brittle patient proud round tight clean wrong careless frayed cracked pale clear forked dried frozen missing buried porcelain velvet linen ivory wild tame stronger weaker bigger taller shorter longer wider narrower deeper higher lower richer poorer younger brighter darker louder softer harder faster slower automatic lentil glossy sleepless springy oil cedar love tall short long outer inner flat synthetic draughty emerald coppiced seasoned fibreglass powdered imported fallen tender seeded scorched tarred gaping loose').split(' ')); // fallen nuts / tender fronds / seeded nets hero the head, not the modifier (blind shea/nori); love as modifier ('a love spoon') heroes Spoon; Love the theme is concept art, handled before mainNoun
+const HERO_ADJECTIVES = new Set(('arctic antarctic southern northern eastern western central runner greasy waste brave wise curious loose weak bent careless freezing thin thick narrow wide rough smooth sharp blunt steep gentle fierce proud humble brave lonely hungry thirsty tired sick healthy rich poor free busy ready wrong front hidden blue red green white black purple orange pink grey gray brown spring sudden single small big large little old new last first whole tiny huge quiet silent dark bright deep shallow young ancient empty full heavy soft hard warm cold dry wet slow fast early late own same other another certain broken cracked torn mended lost buried ruby spare steel brass rope winter summer wooden iron glass paper golden silver bad good strange molten frayed fresh final great hot split brittle patient proud round tight clean wrong careless frayed cracked pale clear forked dried frozen missing buried porcelain velvet linen ivory wild tame stronger weaker bigger taller shorter longer wider narrower deeper higher lower richer poorer younger brighter darker louder softer harder faster slower automatic lentil glossy sleepless springy oil cedar love tall short long outer inner flat synthetic draughty emerald coppiced seasoned fibreglass powdered imported fallen tender seeded scorched tarred gaping loose rainy damp stormy windy frosty misty soggy humid').split(' ')); // rainy week / damp sack headline the thing at risk, not the weather modifier (blind gochujang/mesquite) // fallen nuts / tender fronds / seeded nets hero the head, not the modifier (blind shea/nori); love as modifier ('a love spoon') heroes Spoon; Love the theme is concept art, handled before mainNoun
 const HERO_NOT_NOUN = new Set(('litre litres liter liters kilo kilos gram grams metre metres meter meters who whom whose afternoon evening morning longer shorter wider narrower before after forever again nearly almost down up beneath step back twice now every nightfall dawn noon midnight some others everyone someone anyone nobody guard imagine rebuilt replace end somebody anybody nothing something everything would could should faster slower bigger smaller across through behind beside between among within without toward towards upon onto each other aside warmth january february march april may june july august september october november december times week weeks month months twenty thirty forty fifty sixty seventy eighty ninety floors along high said looked year winters summers north south east west near across spun sank hid begged too very once more').split(' '));
 export function mainNounOf(caption: string): string | null {
   // Blind probe (bat/peat/lavender/caulker/diviner): hooks heroed
@@ -2021,12 +2051,13 @@ export function mainNounOf(caption: string): string | null {
   if (imperative && !HERO_ADJECTIVES.has(imperative[1].toLowerCase())
     && !/\btoo\b[^.]*\band\b/i.test(caption)) // imperative excess risk heroes the thing at risk below, not the poured material (blind pewterer: Wall, not Pewter)
     return imperative[1].replace(/^./, ch => ch.toUpperCase());
-  const aphorismSays = caption.match(/^\s*(?:a|an|the) (?:(\w+) )?(\w+),\s*(?:he|she|they) says,/i)
+  const aphorismSays = caption.match(/^\s*(\w+) (\w+) (\w+),\s*(?:he|she|they) says,/i) // a three-word saying subject heroes its head: 'Hickory nut oil, she says' heroes Oil, not Hickory (blind hickory)
+    ?? caption.match(/^\s*(?:a|an|the) (?:(\w+) )?(\w+),\s*(?:he|she|they) says,/i)
     ?? caption.match(/^\s*["\u201c]?(\w+) (\w+),\s*(?:he|she|they) says,/i)
     ?? caption.match(/^\s*["\u201c]?(\w+),\s*(?:he|she|they) says,/i);
-  if (aphorismSays) { let head = aphorismSays[2] ?? aphorismSays[1];
+  if (aphorismSays) { let head = aphorismSays[3] ?? aphorismSays[2] ?? aphorismSays[1];
     if (/ing$/i.test(head) && aphorismSays[1] && aphorismSays[2]) head = aphorismSays[1]; // 'Block printing, he says' heroes Block, not the gerund (blind block print)
-    if (head && (!HERO_ADJECTIVES.has(head.toLowerCase()) || /^(?:glass|paper|iron|wood|linen)$/i.test(head)) && !HERO_STOP.has(head.toLowerCase())) // a bare material saying subject ('Glass, he says…') heroes the material, not the hand that asks it (blind harmonica)
+    if (head && (!HERO_ADJECTIVES.has(head.toLowerCase()) || /^(?:glass|paper|iron|wood|linen|oil)$/i.test(head)) && !HERO_STOP.has(head.toLowerCase())) // a bare material saying subject ('Glass, he says…') heroes the material, not the hand that asks it (blind harmonica)
       return head.replace(/^./, ch => ch.toUpperCase()); } // 'A spoon, he says' / 'Green wood, she says' hero Spoon/Wood, not Tree/Table (blind spoon/bodger)
   const aphorismBareSays = caption.match(/^\s*(\w+),\s*(?:he|she|they) says,/i);
   if (aphorismBareSays && !HERO_ADJECTIVES.has(aphorismBareSays[1].toLowerCase()) && !HERO_STOP.has(aphorismBareSays[1].toLowerCase()))
@@ -2068,9 +2099,17 @@ export function mainNounOf(caption: string): string | null {
   // verb with its material modifier is the head noun, honest
   // singular; reacting passers-by/monks/grandchildren hero
   // themselves whole.
-  const riskConsequenceSubject = caption.match(/^\s*one\b[^.]*\bcan (?:soften|scatter|snap|break|stain|ruin|spoil|shatter|split|crack|sour|dilute|speckle|choke|drag|jam|flake|blunt|shred|tear|kill|flood|fool|destroy|wreck|crush|drown|starve|freeze|taint|blur) (?:a |an |the )?(?:fresh |whole |new |blue |black |wet )?(?!(?:mid|half|full|well|ill)-)(\w+)\b/i) // can snap mid-row heroes the pattern puckering, not Mid (blind pandan)
+  const qualityTurnRisk = caption.match(/^\s*one\b[^.]*\bcan \w+ (?:a |an |the )?(\w+),\s+and the (?:sweetness|bitterness|flavour|flavor|taste|colour|color|texture) turns\b/i);
+  if (qualityTurnRisk && !HERO_ADJECTIVES.has(qualityTurnRisk[1].toLowerCase()))
+    return singular(qualityTurnRisk[1]).replace(/^./, ch => ch.toUpperCase()); // can darken the syrup, and the sweetness turns bitter heroes Syrup, the worked thing, not its quality (blind sorghum)
+  const riskConsequenceSubject = caption.match(/^\s*one\b[^.]*\bcan (?:soften|scatter|snap|break|stain|ruin|spoil|shatter|split|crack|sour|dilute|speckle|choke|drag|jam|flake|blunt|shred|tear|kill|flood|fool|destroy|wreck|crush|drown|starve|freeze|taint|blur) (?:a |an |the )?(?:\w+ )?(pattern|motif|design)\b/i) // can break the zigzag motif heroes Motif, not its modifier (blind kente)
+    ?? caption.match(/^\s*one\b[^.]*\bcan (?:let|allow) [^.,]*?\b(?:flood|soak|stain|blur|spoil|ruin) (?:a |an |the )?(\w+)\b/i) // one loose stitch can let dye flood the pattern heroes Pattern, not the diamonds blurring after; dye seeping under wax, lines staining after the comma, heroes Line (blind shibori/pysanky)
+    ?? caption.match(/^\s*one\b[^.]*\bcan (?:soften|scatter|snap|break|stain|ruin|spoil|shatter|split|crack|sour|dilute|speckle|choke|drag|jam|flake|blunt|shred|tear|kill|flood|fool|destroy|wreck|crush|drown|starve|freeze|taint|blur) (?:a |an |the )?(?:fresh |whole |new |blue |black |wet )?(?!(?:mid|half|full|well|ill)-)(\w+)\b/i) // can snap mid-row heroes the pattern puckering, not Mid (blind pandan)
     ?? caption.match(/^\s*one\b[^.]*\bcan\b[^.]*,\s+and (?:a|an) (?:day|morning|week|season) of (\w+)\b/i)
     ?? caption.match(/^\s*one\b[^.]*\bcan\b[^.]*,\s+and (?:the|a|an) (?:whole |white |bright |fine |thin |small |long |golden |tender |sweet |bitter |sharp )?(?:morning )?(\w+)(?!\s+(?:pattern|motif|design)\b) \w+\b/i); // 'the diamond pattern sags' heroes Pattern below, not its modifier (blind kilim); the object the flaw can damage heroes first (card/note, not the ship/chord in the consequence); only a let/seep/slip risk with no damaged object heroes the consequence subject
+  const containerRisk = caption.match(/^\s*one\b[^.]*\bcan (?:spoil|sour|taint|ruin) (?:a |an |the )?(?:whole )?(?:kettle|pot|pan)\b[^.]*,\s+and (?:the|a|an) (?:\w+ )?(\w+) (?:turns|goes|sours|spoils|blackens)\b/i);
+  if (containerRisk && (!HERO_ADJECTIVES.has(containerRisk[1].toLowerCase()) || /^(?:oil|glass|paper|iron|wood)$/i.test(containerRisk[1])))
+    return singular(containerRisk[1]).replace(/^./, ch => ch.toUpperCase()); // can spoil the kettle, and the oil turns bitter heroes Oil, the contents at risk, not the container (blind hickory)
   if (riskConsequenceSubject && !HERO_ADJECTIVES.has(riskConsequenceSubject[1].toLowerCase())
     && !/^(?:smoke|steam|scent|smell)$/i.test(riskConsequenceSubject[1]) // a soured medium heroes what it ruins below, not itself (blind kipper)
     && !HERO_STOP.has(riskConsequenceSubject[1].toLowerCase()))
@@ -2117,8 +2156,8 @@ export function mainNounOf(caption: string): string | null {
   // one flaw can damage, the detail worked in setup, and the
   // first/finished thing presented in the reveal.
   const declineSubstitute = /^\s*now\b/i.test(caption) && /\bfewer\b/i.test(caption)
-    ? caption.match(/^\s*now (?:\w+ ){0,3}?(\w+) (?:fill|fills|crowd|crowds|cover|covers|spill|spills|line|lines|flood|floods)\b/i) : null;
-  if (declineSubstitute && !HERO_ADJECTIVES.has(declineSubstitute[1].toLowerCase())
+    ? caption.match(/^\s*now (?:[\w-]+ ){0,5}(\w+) (?:fill|fills|crowd|crowds|cover|covers|spill|spills|line|lines|flood|floods)\b/i) : null; // plastic packs of factory natto / printed ikat-pattern fabric fill: head before the verb, however many modifiers (blind natto/ikat)
+  if (declineSubstitute && (!HERO_ADJECTIVES.has(declineSubstitute[1].toLowerCase()) || /^(?:rope|fabric|cloth|paper|oil)$/i.test(declineSubstitute[1])) // nylon rope heroes Rope, the material word is the head here (blind agave)
     && !/^(?:families|drivers|neighbours|neighbors|customers|people|students|children)$/i.test(declineSubstitute[1]))
     return singular(declineSubstitute[1]).replace(/^./, ch => ch.toUpperCase()); // cider cans crowd / plastic beads spill / white sugar fills / vinyl wraps cover hero Can/Bead/Sugar/Wrap
   const riskObject = caption.match(/^\s*one\b[^.]*\bcan (?:sour|crack|taint|speckle|dilute|choke|blur|split|shatter) (?:a|an|the) (?:whole )?(\w+)\b/i)
@@ -2131,8 +2170,26 @@ export function mainNounOf(caption: string): string | null {
   const tapPurpose = caption.match(/\btaps (?:the|a|an) (?:\w+ )?\w+ for (?:a |an |the )?(?:\w+ )?(\w+)\b/i);
   if (tapPurpose && !HERO_ADJECTIVES.has(tapPurpose[1].toLowerCase()))
     return singular(tapPurpose[1]).replace(/^./, ch => ch.toUpperCase()); // taps the crown for palm wine heroes Wine, not the royal-sounding Crown (blind palm wine)
-  const setupDetail = [...caption.matchAll(/\b(?:dots|boils|sands|taps|chalks|kneads|dips|ties|snaps|rubs|draws|thins|rinses|cards|spins|sorts|stitches|binds|layers|weights|pegs|stamps|roasts|passes|beats|lowers|harvests|seals|lashes|plaits|empties) (?:(?:each|the|a|an|every) (?:old |new |fresh |ripe |long |fine |wet |dry |amber |green |woven |straw |printed |bamboo |dark |coloured |colored |tarred |seeded )?(\w+)|(?:olive|cedar|oak) (\w+))\b|\bshakes (?:the (\w+s)|each (\w+) free)\b/gi)].map(m => [m[0], m[1] ?? m[2] ?? m[3] ?? m[4], caption.slice((m.index ?? 0) + m[0].length)] as const).filter(m => !(/^plaits\b/i.test(m[0]) && /^\s+(?:over|into)\b/i.test(m[2])) && !/^(?:pairs?|loose|thin|rows?|litres?|liters?|kilos?|grams?|metres?|meters?|pints?|gallons?|years?|seasons?|weeks?|days?|quill|pen|brush|bunch)$/i.test(m[1])).at(-1); // draws a litre / thins every year / dips a quill are measure, time and tool, not the worked detail (blind vinegar/taxidermist/ink); dips a bamboo screen / passes the coloured weft / harvests the dark fronds / seals every seam hero Screen/Weft/Frond/Seam; beats each row is a process unit, not Row (blind hanji/kilim/nori/currach) // shakes the grains/each letter free is worked material; shakes the net is a container (blind wild rice/sponge) // last worked detail: taps the funnel / dips the egg hero Funnel/Egg, not Circles/Shell (blind mandala/pysanky); last worked detail across fibre/mat/vat/nut/block setups, colour/material modifier is not the head (blind byssus/tatami/fish sauce/argan/block)
-  if (setupDetail && !HERO_ADJECTIVES.has(setupDetail[1].toLowerCase()))
+  const drillPurpose = caption.match(/\bdrills (?:a|an|the) (?:\w+ )?(?:tap|spile) into [^.]*?\bfor (?:a |an |the )?(?:\w+ )?(\w+)\b/i);
+  if (drillPurpose && !HERO_ADJECTIVES.has(drillPurpose[1].toLowerCase()))
+    return singular(drillPurpose[1]).replace(/^./, ch => ch.toUpperCase()); // drills a shallow tap into a trunk for birch syrup heroes Syrup, not the tool Tap (blind birch syrup)
+  const measureOfWorked = caption.match(/\b(?:cuts|gathers|hauls|carries|binds|lashes|shells|picks|collects) (?:a |an |the )?(?:armfuls?|bundles?|baskets?|loads?|sheaves|bunches|crates?|sacks?) of (\w+)\b/i) // shells a basket of acorns heroes Acorn, not the container Basket (blind acorn)
+    ?? caption.match(/\b(?:stirs|lifts|opens|tends|seals|fills) (?:a |an |the )?(?:crocks?|jars?|pots?|tubs?|vats?|bowls?|baskets?|sacks?|crates?) of (?:\w+ ){0,2}(\w+)(?= for\b|[,.;]|$)/i); // stirs a crock of scarlet chili paste heroes Paste, the contents worked, not the container Crock (blind gochujang)
+  if (measureOfWorked && !HERO_ADJECTIVES.has(measureOfWorked[1].toLowerCase()))
+    return singular(measureOfWorked[1]).replace(/^./, ch => ch.toUpperCase()); // cuts armfuls of totora heroes Totora, not the measure Armful (blind reed boat)
+  const harvestPurpose = caption.match(/\b(?:cuts|harvests|gathers) (?:the |a |an )?(?:\w+ )?(\w+) for (?:a |an |the )?(?:\w+ )?(\w+)\.?$/i);
+  if (harvestPurpose && /^(?:fibre|fiber|syrup|wine|oil|juice|sap|resin|dye|honey|milk)$/i.test(harvestPurpose[2]) // extracted material only: culms for flutes / nuts for butter hero the worked thing (blind shakuhachi/shea)
+    && !/^(?:armfuls?|bundles?|baskets?|loads?|sheaves|bunches)$/i.test(harvestPurpose[1]))
+    return singular(harvestPurpose[2]).replace(/^./, ch => ch.toUpperCase()); // cuts spiked leaves for agave fibre heroes Fibre, like taps/drills for syrup (blind agave); a measure of material keeps its measure-of hero above
+  const toolThroughMaterial = caption.match(/\b(?:throws|passes|pushes) (?:the|a|an) \w+ through (?:\w+ )?(\w+)\b/i);
+  if (toolThroughMaterial && !HERO_ADJECTIVES.has(toolThroughMaterial[1].toLowerCase()))
+    return singular(toolThroughMaterial[1]).replace(/^./, ch => ch.toUpperCase()); // throws the shuttle through bright threads heroes Thread, not the tool Shuttle (blind kente)
+  // twists each stem into cord heroes the mat made, not Stem — a transform-into product outranks its material (blind rush)
+  // plaits the cords over a frame heroes the mat made, not Cord (blind rush); plaits strands over and under keeps Strand (blind raffia)
+  // plaits the pale strands over and under heroes Strand (only a frame/form head is support, blind raffia); beats the weft home heroes Weft (weft is head when only direction follows, blind songket); sifts the sweet flour / twists two strands / combs the pale fibres are last worked details (blind mesquite/yucca)
+  const setupDetail = [...caption.matchAll(/\b(?:dots|boils|sands|taps|chalks|kneads|dips|ties|snaps|rubs|draws|thins|rinses|cards|spins|sorts|stitches|binds|layers|weights|pegs|stamps|roasts|passes|beats|lowers|harvests|seals|lashes|plaits|empties|rests|gathers|keeps|paints|hangs|washes|scrapes|pounds|packs|counts|sifts|dries|combs|twists|soaks|dyes|skims|slides|wraps|peels|folds|strains|crushes|winnows|stirs|teases) (?:(?:each|the|a|an|every|two|three) (?:(?:old |new |fresh |ripe |long |fine |wet |dry |amber |green |woven |straw |printed |bamboo |dark |coloured |colored |tarred |seeded |clear |pale |sweet |bright |mother |golden |black |white |red |blue |brown |grey |gray |milky |silky |scarlet |raffia |pandan |gold |silver |cotton |linen |wool |silk |palm |[a-z]+ed ){0,2}|(?:warp|weft|cotton)(?=\s+(?!(?:home|back|down|up|flat|tight|firm|loose|free)\b)\w+) )?(\w+)|(?:olive|cedar|oak) (\w+))\b|\bshakes (?:the (\w+s)|each (\w+) free)\b/gi)].map(m => [m[0], m[1] ?? m[2] ?? m[3] ?? m[4], caption.slice((m.index ?? 0) + m[0].length)] as const).filter(m => !(/^plaits\b/i.test(m[0]) && /^\s+(?:over|into) (?:a|an|the)\b/i.test(m[2])) && !(/^(?:twists|combs)\b/i.test(m[0]) && /^\s+into\b/i.test(m[2])) && !/^(?:pairs?|loose|thin|rows?|litres?|liters?|kilos?|grams?|metres?|meters?|pints?|gallons?|years?|seasons?|weeks?|days?|quill|pen|brush|bunch)$/i.test(m[1])).at(-1); // draws a litre / thins every year / dips a quill are measure, time and tool, not the worked detail (blind vinegar/taxidermist/ink); dips a bamboo screen / passes the coloured weft / harvests the dark fronds / seals every seam hero Screen/Weft/Frond/Seam; beats each row is a process unit, not Row (blind hanji/kilim/nori/currach) // shakes the grains/each letter free is worked material; shakes the net is a container (blind wild rice/sponge) // last worked detail: taps the funnel / dips the egg hero Funnel/Egg, not Circles/Shell (blind mandala/pysanky); last worked detail across fibre/mat/vat/nut/block setups, colour/material modifier is not the head (blind byssus/tatami/fish sauce/argan/block)
+  if (setupDetail && !/,\s*(?:he|she|they|[A-Z][a-z]{2,}) (?:said|says)\b/.test(caption) // a saying's keeps/paints is its image, not a setup step (blind corn dolly)
+    && (!HERO_ADJECTIVES.has(setupDetail[1].toLowerCase()) || /^(?:oil|glass|paper|iron|wood)$/i.test(setupDetail[1])))
     return singular(setupDetail[1]).replace(/^./, ch => ch.toUpperCase()); // dots each bead / boils the sap / sands the old panels hero Bead/Sap/Panel, not Flame/Cut/Panels
   const revealPresented = caption.match(/\b(?:draws|lifts|wheels) the (?:first|finished) (\w+)\b/i)
     ?? caption.match(/\bthe first (\w+) sets\b/i);
@@ -2196,8 +2253,9 @@ export function mainNounOf(caption: string): string | null {
     else if (/s$/i.test(head) && head.length > 3 && !/(?:ss|us)$/i.test(head)) head = head.slice(0, -1);
     return head.replace(/^./, ch => ch.toUpperCase()); // silvers mirrors / casts metal type / makes folding fans by hand hero Mirror/Type/Fan, not Hand
   }
-  const demonstratedThing = caption.match(/\bthe (?:fresh|finished|first|harvested|completed) \w+ (?!\w+ing\b)(\w+) (?:lifts?|rises?|glows?|gleams?|streams?|settles?|pours?)\b/i) // finished sea silk lifts heroes Silk, not Cloth (blind byssus)
-    ?? caption.match(/\bthe (?:fresh|finished|first|harvested|completed) (?!\w+ing\b)(\w+) (?:trembles?|stands?|glides?|opens?|spreads?|doubles?|shines?|glows?|rings?|sings?|lifts?|rises?|pours?|gleams?|glitters?|beads?|steams?|streams?|settles?)\b/i) // a gerund head (first pressing) must not block the thing poured below // finished oil streams / finished tatami settles hero Oil/Tatami, not Surface (blind argan/tatami)
+  const demonstratedThing = caption.match(/\bthe (?:first|finished|fresh) (?:ladle|spoon|spoonful|ladleful|bowl|glass|cup|jar|crock|pot|sack|handful|ribbon|basket|bundle) of (?:\w+ )?(\w+) (?:lifts?|pours?|shines?|glows?|steams?|rises?|gleams?)\b/i) // first sack of floss lifts / handful of nuts gleams / ribbon of syrup pours hero the contents, not the measure (blind milkweed/pinon/sorghum) // the first ladle of paste lifts / spoonful of oil shines heroes the contents, not the measure/tool (blind doenjang/hickory)
+    ?? caption.match(/\bthe (?:fresh|finished|first|harvested|completed) \w+ (?!\w+ing\b)(\w+) (?:lifts?|rises?|glows?|gleams?|streams?|settles?|pours?|comes?|stretch\w*|dries|opens?|uncoils?)\b/i) // first acorn cakes come off the stone hero Cake (blind acorn) // finished sea silk lifts heroes Silk, not Cloth (blind byssus)
+    ?? caption.match(/\bthe (?:fresh|finished|first|harvested|completed) (?!\w+ing\b)(\w+) (?:trembles?|stands?|glides?|opens?|spreads?|doubles?|shines?|glows?|rings?|sings?|lifts?|rises?|pours?|gleams?|glitters?|beads?|steams?|streams?|settles?|stretch\w*|dries|comes?|uncoils?|unfurls?)\b/i) // finished hammock stretches / finished cloth dries hero Hammock/Cloth (blind agave/mudcloth) // a gerund head (first pressing) must not block the thing poured below // finished oil streams / finished tatami settles hero Oil/Tatami, not Surface (blind argan/tatami)
     ?? caption.match(/\bthe (?:\w+ )?(\w+) comes (?:down|back|home|in) (?:full|brimming|foaming|heavy|laden)\b/i) // the morning gourd comes down full heroes Gourd, not Light (blind palm wine)
     ?? caption.match(/\bon the (?:finished|first|fresh) (\w+)\b/i)
     ?? caption.match(/\bevery (\w+) (?:stands|holds)\b/i)
@@ -2362,9 +2420,10 @@ export function mainNounOf(caption: string): string | null {
   if (transformProduct && !/^(?:mould|mold|form)$/i.test(transformProduct[1])
     && !HERO_ADJECTIVES.has(transformProduct[1].toLowerCase()))
     return transformProduct[1].replace(/^./, ch => ch.toUpperCase()); // carves black jet into a mourning brooch heroes Brooch; cuts veneer into feathers (bare plural) heroes Veneer below (blind jet/marquetry)
-  const workedProduct = caption.match(/\b(?:builds|makes|shapes|weaves|brews|cuts|carves|forges|mends|prunes|tunes|restores|repairs|casts|silvers|combs|cracks|packs|gathers|strips|warps|bends|stretches|mashes|splits) (?:a |an |the )?((?:(?!(?:from|that|with|on|in|for|over|under|of|her|his|their|by|between)\b)[\w-]+\s+){0,2}[\w-]+?)(?= (?:from|that|with|on|in|for|over|under|of|her|his|their|into|until|as|by|between)\b| (?:\w+ed)\b|\.|,)/i); // combs threads / cracks nuts between stones / packs anchovies hero Thread/Nut/Anchovy, honest singular, not Threads/Stones (blind byssus/argan/fish sauce) // capture stops at its terminator: carves the wheel from pearwood heroes Wheel, not Pearwood;  mends broken bowls / prunes old vines her family planted / tunes a glass harmonica of bowls / restores heirloom quilts stitched… hero the worked head, not Bowls/Century/Heirloom (blind kintsugi/vine/harmonica/quilt)
+  const workedProduct = caption.match(/\b(?:builds|makes|shapes|weaves|brews|cuts|carves|forges|mends|prunes|tunes|restores|repairs|casts|silvers|combs|cracks|packs|gathers|strips|warps|bends|stretches|mashes|splits|spreads|stitches|paints|spoons|ties|threads|turns|beats|stirs|pins|feeds) (?:a |an |the )?((?:(?!(?:from|that|with|on|in|for|over|under|of|her|his|their|by|between|across|than|through)\b)[\w-]+\s+){0,2}[\w-]+?)(?= (?:from|that|with|on|in|for|over|under|of|her|his|their|into|until|as|by|between|across|than|through|flat)\b| (?:\w+ed)\b|\.|,)/i); // threads gold yarn through the warp heroes Yarn, not the material Gold (blind songket) // spreads boiled soybeans across a woven tray / stitches white cotton into folds hero Soybean/Cotton, not Woven/Shibori (blind tempeh/shibori); stitches smaller than grains is a comparison, not worked Grain (blind glove) // combs threads / cracks nuts between stones / packs anchovies hero Thread/Nut/Anchovy, honest singular, not Threads/Stones (blind byssus/argan/fish sauce) // capture stops at its terminator: carves the wheel from pearwood heroes Wheel, not Pearwood;  mends broken bowls / prunes old vines her family planted / tunes a glass harmonica of bowls / restores heirloom quilts stitched… hero the worked head, not Bowls/Century/Heirloom (blind kintsugi/vine/harmonica/quilt)
   if (workedProduct) {
-    const words = workedProduct[1].trim().split(/\s+/).filter(w => !/ed$/i.test(w) && !HERO_ADJECTIVES.has(w.toLowerCase()) && !/^(?:of|from|with|that|the|a|an|walnut|oak|mahogany|rosewood|ebony|teak|cedar|pine|ash|birch|maple|cherry|beech|hazel|mulberry|wool|shea|pandan|raffia)$/i.test(w)); // gathers fallen nuts / strips mulberry bark / warps wool threads / bends hazel laths hero Nut/Bark/Thread/Lath, not the modifier (blind shea/hanji/kilim/currach); cuts walnut veneer heroes Veneer, not Walnut (blind marquetry); a material modifier is not the worked head // 'tunes a glass harmonica of nested bowls' heroes Harmonica, not Of (blind harmonica)
+    const words = workedProduct[1].trim().split(/\s+/).filter(w => !/ed$/i.test(w) && !HERO_ADJECTIVES.has(w.toLowerCase()) && !/^(?:of|from|with|that|the|a|an|walnut|oak|mahogany|rosewood|ebony|teak|cedar|pine|ash|birch|maple|cherry|beech|hazel|mulberry|wool|shea|pandan|raffia|gold|silver)$/i.test(w));
+    while (words.length > 1 && /^(?:cotton|warp|weft)$/i.test(words[0])) words.shift(); // paints cotton cloth / ties warp threads hero Cloth/Thread, but white cotton heroes Cotton, its head (blind mudcloth/ikat/shibori) // gathers fallen nuts / strips mulberry bark / warps wool threads / bends hazel laths hero Nut/Bark/Thread/Lath, not the modifier (blind shea/hanji/kilim/currach); cuts walnut veneer heroes Veneer, not Walnut (blind marquetry); a material modifier is not the worked head // 'tunes a glass harmonica of nested bowls' heroes Harmonica, not Of (blind harmonica)
     let head = words[words.length - 1] ?? '';
     // A part noun's modifier is the product: forges scythe
     // blades heroes Scythe, as turns chair legs heroes Chair.
@@ -3244,11 +3303,19 @@ export function brainHero(line: BrainLine, fallback: string): string {
     const fb = fallback.trim();
     const actorName = /^[A-Z][a-z]{2,}$/.test(fb)
       && new RegExp(`\\b${fb} [a-z]{3,}(?:s|es|ed)\\b`).test(line.caption);
-    const fewerPeople = new RegExp(`\\bfewer ${fb.toLowerCase()}s\\b`, 'i').test(line.caption);
+    const fewerPeople = new RegExp(`\\bfewer (?:\\w+ )?${fb.toLowerCase()}s\\b`, 'i').test(line.caption);
     if (actorName || fewerPeople) {
       const main = mainNounOf(line.caption);
       if (main && main.toLowerCase() !== fb.toLowerCase()) return main;
     }
+    // A reacting people-pair heroes whole, not the singular
+    // fallback the caller picked ('Weavers and traders crowded
+    // in, smiling…' headlined Weaver — blind ikat).
+    const pairMain = mainNounOf(line.caption);
+    if (pairMain && pairMain.toLowerCase() === fb.toLowerCase() + 's'
+      && new RegExp(`^\\s*${pairMain} and \\w+`, 'i').test(line.caption)
+      && /\b(?:crowded|gathered|nodded|cheered)\b[^.]*\b(?:smiling|laughing|cheering|grinning)\b/i.test(line.caption))
+      return pairMain;
     // A fallback that only modifies or measures the line's thing
     // is not the hero (blind miso/dhow): 'one pocket of air'
     // headlined Pocket, 'factory tubs' Factory, 'a sandy shore'
@@ -3261,10 +3328,22 @@ export function brainHero(line: BrainLine, fallback: string): string {
       && new RegExp(`\\b${fbLow} \\w+s\\b`, 'i').test(line.caption);
     const placeAdjective = /y$/.test(fbLow)
       && new RegExp(`\\b${fbLow} (?:shore|beach|field|path|lane|yard|courtyard|workshop|storehouse|grove|bay|harbour|harbor|village|town|hill|valley|marsh|pond|river|coast|cliff|island|garden|market|room|hall|barn|kitchen|shed|mill|forge|tree|palm)\\b`, 'i').test(line.caption);
-    if (measureOf || substituteModifier || placeAdjective) {
+    const participleModifier = /(?:ed|en)$/.test(fbLow)
+      && new RegExp(`\\b${fbLow} \\w+\\b`, 'i').test(line.caption); // 'a woven tray' headlined Woven (blind tempeh)
+    const purposeProduct = new RegExp(`\\bfor (?:a |an |the )?(?:\\w+ )?${fbLow}\\.?$`, 'i').test(line.caption.trim()); // 'stitches cotton … for shibori' headlined Shibori (blind shibori)
+    const mainForModifier = mainNounOf(line.caption);
+    const headModifier = !!mainForModifier && mainForModifier.toLowerCase() !== fbLow
+      && new RegExp(`\\b${fbLow}(?:-[a-z]+)? (?:\\w+ )?${mainForModifier.toLowerCase()}s?\\b`, 'i').test(line.caption); // a fallback naming the modifier of the line's head noun (vegetable oil, nylon line, straw-bound meju blocks, raffia palm fibres, shagbark hickories) headlines the head, not the modifier (blind hickory/dogbane/doenjang/kuba)
+    const settingModifier = new RegExp(`^\\s*(?:under|in|on|beside|among|beneath) the ${fbLow} \\w+s\\b`, 'i').test(line.caption); // 'under the shagbark hickories, June gathers the fallen nuts' headlines Nut, the worked thing, not the setting modifier (blind hickory)
+    if (measureOf || substituteModifier || placeAdjective || participleModifier || purposeProduct || headModifier || settingModifier) {
       const main = mainNounOf(line.caption);
       if (main && main.toLowerCase() !== fbLow) return main;
     }
+  }
+  if (!/\d/.test(fallback) && line.role === 'setup' && /s$/i.test(fallback.trim())) {
+    const main = mainNounOf(line.caption);
+    if (main && main.toLowerCase() !== fallback.trim().toLowerCase()
+      && main.toLowerCase() + 's' !== fallback.trim().toLowerCase()) return main; // dries the pods, sifts the flour headlines Flour, not the first step's Pods (blind mesquite)
   }
   if (!/\d/.test(fallback) && !heroInLine(fallback, line.caption))
     // The line's own noun first; a carried topic only when the
@@ -3889,10 +3968,10 @@ export function bgmPlanFor(captions: string[], durations: number[]): BgmPlan | n
   // social joy.
   const seaFibre = /\b(?:byssus|sea silk|pinna beard)\b/i.test(wholeText)
     && /\b(?:glows amber|ocean spun|spun into thread)\b/i.test(wholeText);
-  const desertReturn = /\b(?:argan|desert tree|raffia palm|palm wine)\b/i.test(wholeText)
-    && /\bgiving back its rain\b|\bstreams into the clay jar\b|\bsharing its (?:morning )?(?:drink|sap|rain)\b/i.test(wholeText); // a palm sharing its morning drink is the same tree-giving resilience hope (blind palm wine)
-  const printedBloom = /\b(?:block print\w*|teak block|stamps the pattern|batik|canting|wax-resist)\b/i.test(wholeText)
-    && /\b(?:flowers|blossoms) (?:bloom|open) across\b|\bgarden pressed into cloth\b|\bdrawing the dye cannot touch\b/i.test(wholeText); // white blossoms opening across dyed cotton is image-from-surface discovery like block print (blind batik)
+  const desertReturn = /\b(?:argan|desert tree|raffia palm|palm wine|birch syrup|birch grove)\b/i.test(wholeText)
+    && /\bgiving back its rain\b|\bstreams into the clay jar\b|\bsharing its (?:morning )?(?:drink|sap|rain)\b|\bdrawn (?:slowly )?from the tree\b|\bspring drawn\b/i.test(wholeText); // a palm sharing its morning drink is the same tree-giving resilience hope (blind palm wine); spring drawn slowly from the birch likewise (blind birch syrup)
+  const printedBloom = /\b(?:block print\w*|teak block|stamps the pattern|batik|canting|wax-resist|shibori|stitch\w* the folds|indigo vat|kuba cloth|stitches the raised pattern|applique|stitched petals)\b/i.test(wholeText)
+    && /\b(?:flowers|blossoms|diamonds|motifs) (?:bloom|open) across\b|\bgarden pressed into cloth\b|\bdrawing the dye cannot touch\b|\bhidden until the untying\b|\bdiamonds stepping\b|\bgeometry you can wear\b|\bflowers blooming over\b|\bgarden sewn\b/i.test(wholeText); // red flowers blooming over the white ground, a garden sewn petal by petal, is image-from-surface discovery like kuba (blind applique) // black diamonds stepping over tan ground is image-from-surface discovery like block print (blind kuba) // white blossoms opening across dyed cotton is image-from-surface discovery like block print (blind batik); white diamonds blooming across indigo likewise (blind shibori)
   const creatureRelease = /\b(?:hospital for (?:injured|sick)|injured \w+|orphaned \w+)\b/i.test(wholeText)
     && /\b(?:trotted into the dusk|opened the gate|released|set free|ran into the (?:dark|dusk|night))\b/i.test(wholeText);
   // Meaning beds by story world (blind shea/hanji/kilim/nori/
@@ -3902,23 +3981,43 @@ export function bgmPlanFor(captions: string[], durations: number[]): BgmPlan | n
   // the swell, a basket that learned to swim, is resilience
   // hope. A translucent sheet already lands glass and living
   // water airy, once the reveal reads wonder at all.
-  const handSharedFood = /\b(?:butter|oil|honey|jam|cheese|miso|soup)\b/i.test(wholeText)
+  const handSharedFood = /\b(?:butter|oil|honey|jam|cheese|miso|soup|paste)\b/i.test(wholeText) // fermented paste tasted on rice cakes by grandmothers is hand-shared food warmth (blind gochujang)
     && /\b(?:mothers|daughters|family|neighbours|neighbors|children|cooks|grandmothers)\b[^.]*\b(?:rubbing|tasting|sharing|dipping|stirring|smiling)\b/i.test(wholeText); // miso stirred into steaming soup by cooks and grandmothers is hand-shared food warmth (blind miso)
   const launchedVessel = /\b(?:boat|currach|canoe|coracle|skiff)\b/i.test(wholeText)
     && /\b(?:slides? into the water|learned to swim|rides? the swell)\b/i.test(wholeText); // launched/floating alone is coracle/canoe airy wonder, not hope (blind coracle/canoe)
-  const windSail = /\b(?:sail|lateen|dhow)\b/i.test(wholeText)
-    && /\bsail swelling\b|\bwind given\b|\bglides from the shallows\b/i.test(wholeText); // a sail swelling over the tide is wind wonder, airy like living sky (blind dhow)
-  const [trackId, profile, baseVolume] = brightShare >= 0.25 && seaFibre
+  const windSail = /\b(?:sail|lateen|dhow|reed boat|totora)\b/i.test(wholeText)
+    && /\bsail swelling\b|\bwind given\b|\b(?:glides|floats) from the shallows\b|\bprow curling over\b|\bharvest that learned to float\b/i.test(wholeText); // a sail swelling over the tide is wind wonder, airy like living sky (blind dhow); a reed boat floating from the shallows, prow over the lake, likewise (blind reed boat)
+  const communalCloth = /\b(?:kente|proverb you can wear)\b/i.test(wholeText)
+    && /\bdrap\w+ [^.]*over their shoulders\b|\bproverb you can wear\b/i.test(wholeText); // elders draping the woven proverb over their shoulders is communal wearing, warm like hand-shared food (blind kente)
+  // Meaning beds by story world (blind natto/ikat/mudcloth/
+  // acorn/agave took warm/glass/warm/warm/glass by share): a
+  // bitter wild tree food washed edible is resilience hope,
+  // like a desert tree giving; a desert-leaf hammock holding
+  // an afternoon of rest is open-air wonder. Fermented food
+  // lifted over rice by grandparents and a cloth held to the
+  // light by elders land warm; chevrons shimmering across
+  // dyed ground land glass, like other image reveals.
+  const wildTreeFood = /\b(?:acorns?|oak|chestnuts?|tannins?|mesquite|hickory|walnuts?|pecans?|pinon|pinyon)\b/i.test(wholeText)
+    && /\b(?:washed into bread|bitterness washed|leach\w*|tannins? (?:behind|washed|rinsed)|desert shade you can taste|gather\w* (?:mesquite )?pods|gathers the fallen nuts|skims the golden oil|autumn stored|gather pinon|knocks the ripe cones|saving sweetness for winter)\b/i.test(wholeText); // pinon gathered cone by cone, the desert saving sweetness for winter, is wild-tree-food resilience (blind pinon) // hickory nuts gathered and skimmed to golden oil is wild-tree-food resilience (blind hickory) // mesquite pods gathered and milled sweet is the same wild-tree-food resilience (blind mesquite)
+  const desertRest = /\b(?:hammock|desert (?:leaf|plant|fibre|fiber)|agave|yucca|dogbane|creek bank)\b/i.test(wholeText)
+    && /\b(?:afternoon of rest|taught to (?:carry weight|hold)|stretches between|uncoils across)\b/i.test(wholeText); // a creek-bank cord uncoiling, taught to hold fast, is open-air fibre wonder like the desert cord (blind dogbane) // a yucca cord stretching tight, taught to hold, is desert-fibre open-air wonder like the agave hammock (blind yucca)
+  const effervescentReveal = /\b(?:kombucha|mother culture|SCOBY)\b/i.test(wholeText)
+    && /\bbubbles racing\b|\blearned to sparkle\b/i.test(wholeText); // a living brew sparkling in the glass is discovery glass, not social marimba (blind kombucha)
+  const [trackId, profile, baseVolume] = brightShare >= 0.25 && wildTreeFood
+    ? ['track-hope-rise', 'cinema-swell', 0.25] as [string, string, number]
+    : brightShare >= 0.25 && desertRest
+      ? ['track-wonder-air', 'cinema-swell', 0.25] as [string, string, number]
+      : brightShare >= 0.25 && seaFibre
     ? ['track-wonder-air', 'cinema-swell', 0.25] as [string, string, number]
     : brightShare >= 0.25 && desertReturn
       ? ['track-hope-rise', 'cinema-swell', 0.25] as [string, string, number]
-      : brightShare >= 0.25 && printedBloom
+      : brightShare >= 0.25 && (printedBloom || effervescentReveal)
         ? ['track-ambient-glass', 'cinema-swell', 0.26] as [string, string, number]
         : brightShare >= 0.25 && windSail
           ? ['track-wonder-air', 'cinema-swell', 0.25] as [string, string, number]
         : brightShare >= 0.25 && launchedVessel
           ? ['track-hope-rise', 'cinema-swell', 0.25] as [string, string, number]
-          : brightShare >= 0.25 && handSharedFood
+          : brightShare >= 0.25 && (handSharedFood || communalCloth)
             ? ['track-warm-studio', 'broadcast-duck', 0.28] as [string, string, number]
         : brightShare >= 0.25 && polishedSurface
     ? ['track-ambient-glass', 'cinema-swell', 0.26] as [string, string, number]

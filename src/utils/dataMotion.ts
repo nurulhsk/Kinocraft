@@ -80,8 +80,18 @@ export function comparisonMetrics(values:number[]){const max=Math.max(...values)
 export function fitDataFont(label:string,measure:(text:string,fontSize:number)=>number,maxWidth:number,start=10,min=7){let fontSize=start;while(fontSize>min&&measure(label,fontSize)>maxWidth)fontSize-=.5;return fontSize;}
 /** Horizontal comparison-bar geometry on a shared zero baseline:
  * both/all values get a bar proportional to value, capped width so
- * a dominant value is a bar, not a blob filling the panel. */
-export function comparisonBarGeometry(values:number[],box={x:70,y:26,w:104,h:116}){const max=Math.max(...values,0)||1;const step=box.h/Math.max(1,values.length);return values.map((value,i)=>({x:box.x,y:box.y+i*step,w:Math.min(box.w,box.w*value/max),h:Math.min(16,Math.max(7,step-6)),value}));}
+ * a dominant value is a bar, not a blob filling the panel. Each
+ * bar centres in its row slot: bars used to sit at the slot top,
+ * so two bars ended at y=100 of the 26..142 plot with the bottom
+ * third empty (one bar ended at 42), while six nearly filled it —
+ * the same chart floated or filled depending only on item count. */
+export function comparisonBarGeometry(values:number[],box={x:70,y:26,w:104,h:116}){const max=Math.max(...values,0)||1;const step=box.h/Math.max(1,values.length);const h=Math.min(16,Math.max(7,step-6));return values.map((value,i)=>({x:box.x,y:box.y+i*step+(step-h)/2,w:Math.min(box.w,box.w*value/max),h,value}));}
+/** Bar-race row geometry: same slot-centring as comparison bars.
+ * Race bars sat at the slot top too (two racers ended at y=97 of
+ * the 25..141 plot), so a small race huddled at the top. Row is
+ * fractional while gliding; centring is a constant offset, so
+ * glide velocity and overtake timing are unchanged. */
+export function raceBarGeometry(count:number,row:number){const step=116/Math.max(1,count);const h=Math.min(14,step-3);return {y:25+row*step+(step-h)/2,h,step};}
 /** Sankey node stacks fill the plot height at any node count.
  * Node height used to be value/total*(118-7*7) with a 7-unit gap
  * after every node, whatever the count: the default two-source
@@ -134,7 +144,7 @@ export function drawDataMotion(ctx:CanvasRenderingContext2D,kind:DataKind,t:numb
  if(data.type==='tree'){const boxes=treemap([...data.items].sort((a,b)=>b.value-a.value),10,24,220,126);boxes.forEach((b,i)=>{ctx.save();ctx.globalAlpha*=dataRevealEase(progress*boxes.length-i);rect(b.x+1,b.y+1,Math.max(0,b.w-2),Math.max(0,b.h-2),color(i));if(d.labels&&b.w>18&&b.h>17){ctx.save();ctx.beginPath();ctx.rect(b.x,b.y,b.w,b.h);ctx.clip();text(b.label,b.x+4,b.y+10,7,'left',b.w-7);text(fmt(b.value),b.x+4,b.y+20,7,'left',b.w-7);ctx.restore();}ctx.restore();});return;}
  if(data.type==='flow'){const layout=flowLayout(data.edges);const nodes=(placed:{name:string;y:number;h:number;i:number}[])=>new Map(placed.map(n=>[n.name,{...n,offset:0}]));const a=nodes(layout.sources),b=nodes(layout.targets);data.edges.forEach(e=>{const l=a.get(e.source)!,r=b.get(e.target)!,h=e.value*layout.scale,y=l.y+l.offset,z=r.y+r.offset;l.offset+=h;r.offset+=h;ctx.save();ctx.beginPath();ctx.rect(51,20,138*dataRevealEase(progress),140);ctx.clip();ctx.beginPath();ctx.moveTo(51,y);ctx.bezierCurveTo(110,y,130,z,189,z);ctx.lineTo(189,z+h);ctx.bezierCurveTo(130,z+h,110,y+h,51,y+h);ctx.closePath();ctx.globalAlpha*=.55;ctx.fillStyle=color(l.i);ctx.fill();ctx.restore();});for(const [name,n] of a){rect(43,n.y,8,n.h,color(n.i));if(d.labels)text(name,40,n.y+n.h/2+2,6,'right',38);}for(const [name,n] of b){rect(189,n.y,8,n.h,color(n.i));if(d.labels)text(name,200,n.y+n.h/2+2,6,'left',38);}return;}
  const {names,times,values}=data;
- if(kind==='dm-race'){const current=sampleSeries(values,progress),rows=raceRowPositions(values,progress),max=Math.max(0,...values.flat())||1,step=116/names.length;current.map((value,i)=>({value,i})).sort((a,b)=>a.value-b.value||a.i-b.i).forEach(r=>{const y=25+rows[r.i]*step;rect(55,y,140*r.value/max,Math.min(14,step-3),color(r.i));if(d.labels){text(names[r.i],51,y+9,7,'right',45);text(fmt(r.value),Math.min(205,59+140*r.value/max),y+9,7,'left',33);}});text(times[Math.min(times.length-1,Math.floor(progress*(times.length-1)))],228,153,8,'right');return;}
+ if(kind==='dm-race'){const current=sampleSeries(values,progress),rows=raceRowPositions(values,progress),max=Math.max(0,...values.flat())||1;current.map((value,i)=>({value,i})).sort((a,b)=>a.value-b.value||a.i-b.i).forEach(r=>{const bar=raceBarGeometry(names.length,rows[r.i]);rect(55,bar.y,140*r.value/max,bar.h,color(r.i));if(d.labels){text(names[r.i],51,bar.y+bar.h/2+2.5,7,'right',45);text(fmt(r.value),Math.min(205,59+140*r.value/max),bar.y+bar.h/2+2.5,7,'left',33);}});text(times[Math.min(times.length-1,Math.floor(progress*(times.length-1)))],228,153,8,'right');return;}
  const min=Math.min(0,...values.flat()),max=Math.max(0,...values.flat()),range=max-min||1,X=(i:number)=>35+i/Math.max(1,times.length-1)*195,Y=(v:number)=>119-(v-min)/range*91;
  for(let i=0;i<=4;i++){const v=min+range*i/4,y=Y(v);line([[35,y],[230,y]],'#52606d',.4);if(d.labels)text(fmt(v),32,y+2,6,'right',30);}line([[35,Y(0)],[230,Y(0)]],ink,.6);
  const pos=progress*(times.length-1),last=Math.floor(pos),partial=sampleSeries(values,progress);

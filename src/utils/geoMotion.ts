@@ -81,6 +81,35 @@ export function routeMarkAlpha(raw:number){return dataRevealEase((Number.isFinit
  * last 30% of the route's own slot as the head closes in: exactly 0
  * until then, zero slope at ignition, exactly 1 on arrival. */
 export function routeArrivalAlpha(raw:number){return dataRevealEase(((Number.isFinite(raw)?raw:0)-.7)/.3);}
+/** Flow arrow geometry. The arrowhead is a fixed 5 canvas units, but
+ * its direction used to come from a tail point a fixed 2.5% of the
+ * route behind the head — only 0.41 units back on Kolkata–Singapore
+ * and 1.26 on New York–London, so a 5-unit arrowhead swung on a
+ * sub-unit chord, overshot the origin while the line was a stub,
+ * and on a short route was several times the whole route. The tail
+ * now sits a fixed 5 units behind the head measured along the
+ * route (or at the origin when less has been drawn), and the
+ * arrowhead scales with how much route exists behind it, so it
+ * grows with the stub and never extends past the origin. */
+export function routeArrow(points:GeoPoint[],f:number,pxPerDegree:number):{tail:GeoPoint;scale:number}{
+ const head=routeHead(points,f);
+ const g=Math.max(0,Math.min(1,Number.isFinite(f)?f:0));
+ const px=Number.isFinite(pxPerDegree)&&pxPerDegree>0?pxPerDegree:.63;
+ if(g===0)return {tail:head,scale:0};
+ const u=g*(points.length-1),i=Math.min(points.length-2,Math.floor(u));
+ const drawn=[...points.slice(0,i+1),head];
+ let remaining=5/px;
+ for(let k=drawn.length-1;k>0;k--){
+  const a=drawn[k],b=drawn[k-1];
+  const seg=Math.hypot(a[0]-b[0],a[1]-b[1]);
+  if(seg>=remaining){
+   const v=seg===0?0:remaining/seg;
+   return {tail:[a[0]+(b[0]-a[0])*v,a[1]+(b[1]-a[1])*v],scale:1};
+  }
+  remaining-=seg;
+ }
+ return {tail:points[0],scale:Math.max(0,1-remaining*px/5)};
+}
 /** Layer-alpha truth, same as drawDataMotion: highlight, choropleth
  * and marker alphas multiply the caller's ctx.globalAlpha instead of
  * replacing it, so a fading layer fades its map marks in export
@@ -100,7 +129,7 @@ export function drawGeoMotion(ctx:CanvasRenderingContext2D,kind:GeoKind,t:number
  for(const rings of polys){ctx.beginPath();for(const ring of rings){path(ring,offset);ctx.closePath();}ctx.fillStyle=d.landColor||'#536779';ctx.fill('evenodd');if(reveal>0){ctx.save();ctx.globalAlpha*=reveal;ctx.fillStyle=p;ctx.fill('evenodd');ctx.restore();}if(entry){ctx.save();ctx.globalAlpha*=dataRevealEase(progress)*(.12+.88*entry.value/(maxValue||1));ctx.fillStyle=p;ctx.fill('evenodd');ctx.restore();}ctx.strokeStyle=d.borderColor||'#283c49';ctx.lineWidth=.25;ctx.stroke();}}
  const marker=(point:GeoPoint,name:string,alpha:number)=>{if(alpha<=0)return;const [x,y]=project([point[0]+offset,point[1]]);ctx.save();ctx.globalAlpha*=alpha;ctx.beginPath();ctx.arc(x,y,clamp(d.markerSize??2.8,1,7,2.8),0,Math.PI*2);ctx.fillStyle=s;ctx.fill();if(d.labels)text(name,x,y-5,'#f1f5f9',80);ctx.restore();};
  if(data.type==='markers')data.entries.forEach((m,i)=>marker(m.point,m.label,revealAt(i,data.entries.length)));
- if(data.type==='route')data.entries.forEach((r,i)=>{if(r.value===0)return;const raw=d.simultaneous?progress:progress*data.entries.length-i,f=revealAt(i,data.entries.length),mark=routeMarkAlpha(raw),points=routePoints(r.from,r.to),n=Math.floor(f*40),head=routeHead(points,f);if(f>0){ctx.beginPath();path([...points.slice(0,n+1),head],offset);ctx.strokeStyle=p;ctx.lineWidth=clamp(d.routeWidth??1.4,.5,5,1.4)*(r.value===undefined?1:.35+1.65*r.value/(maxValue||1));ctx.stroke();marker(head,r.label+(r.value===undefined?'':' · '+format(r.value)),mark);if(kind==='gm-flow'&&f>0){const [x,y]=project([head[0]+offset,head[1]]),tail=routeHead(points,Math.max(0,f-.025)),[a,b]=project([tail[0]+offset,tail[1]]),angle=Math.atan2(y-b,x-a);ctx.save();ctx.globalAlpha*=mark;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-5*Math.cos(angle-.5),y-5*Math.sin(angle-.5));ctx.lineTo(x-5*Math.cos(angle+.5),y-5*Math.sin(angle+.5));ctx.closePath();ctx.fillStyle=p;ctx.fill();ctx.restore();}}marker(r.from,'',mark);marker(r.to,'',routeArrivalAlpha(raw));});
+ if(data.type==='route')data.entries.forEach((r,i)=>{if(r.value===0)return;const raw=d.simultaneous?progress:progress*data.entries.length-i,f=revealAt(i,data.entries.length),mark=routeMarkAlpha(raw),points=routePoints(r.from,r.to),n=Math.floor(f*40),head=routeHead(points,f);if(f>0){ctx.beginPath();path([...points.slice(0,n+1),head],offset);ctx.strokeStyle=p;ctx.lineWidth=clamp(d.routeWidth??1.4,.5,5,1.4)*(r.value===undefined?1:.35+1.65*r.value/(maxValue||1));ctx.stroke();marker(head,r.label+(r.value===undefined?'':' · '+format(r.value)),mark);if(kind==='gm-flow'&&f>0){const [x,y]=project([head[0]+offset,head[1]]),arrow=routeArrow(points,f,.63*zoom),[a,b]=project([arrow.tail[0]+offset,arrow.tail[1]]),angle=Math.atan2(y-b,x-a),size=5*arrow.scale;if(size>.01){ctx.save();ctx.globalAlpha*=mark;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-size*Math.cos(angle-.5),y-size*Math.sin(angle-.5));ctx.lineTo(x-size*Math.cos(angle+.5),y-size*Math.sin(angle+.5));ctx.closePath();ctx.fillStyle=p;ctx.fill();ctx.restore();}}}marker(r.from,'',mark);marker(r.to,'',routeArrivalAlpha(raw));});
  }
  ctx.restore();text(d.title,120,12);if(data.type==='choropleth'){text('Low 0 — High '+format(maxValue)+' · No data: base land',120,158,s);}else if(data.type==='highlight'&&d.labels)text(data.entries.slice(0,Math.ceil((d.simultaneous&&progress>0?1:progress)*data.entries.length)).join(' · '),120,158,s);else text('Generalized map · illustrative connections',120,158,'#a8b8c5');
 }

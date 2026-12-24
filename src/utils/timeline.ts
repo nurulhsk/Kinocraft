@@ -379,13 +379,41 @@ function typewriterDuration(
   return Math.max(0.18, Math.min(desired, available));
 }
 
+/**
+ * Entrance duration fitted to the scene it must land in, the same
+ * fitting typewriterDuration does for typing. A layer cued late
+ * (delay 1.2s, entrance 0.55s, 2s scene, slide-down exit from
+ * 1.55s) was still sliding up while the exit slid it down: peak
+ * opacity measured 0.907 — it never fully arrived — and
+ * translateY reversed mid-flight (2.47 -> 1.58 -> 4.68) as the
+ * two motions fought. The entrance now compresses so it lands
+ * before the exit window with a short readable hold; roomy
+ * scenes keep the authored duration untouched, and the 0.18s
+ * floor keeps a cue at the cut a reveal, not a dump.
+ */
+function fittedEntranceDuration(
+  element: Pick<CanvasElement, 'exitAnimation' | 'exitDuration'>,
+  sceneDuration: number,
+  delay: number,
+  desired: number,
+): number {
+  const exit = element.exitAnimation ?? 'none';
+  if (exit === 'none' || !(sceneDuration > 0.8)) return desired;
+  const exitDur = Math.max(0.2, Math.min(element.exitDuration ?? 0.45,
+    Math.max(0.2, sceneDuration * 0.4)));
+  const holdReserve = Math.min(0.25, Math.max(0.08, sceneDuration * 0.08));
+  const available = sceneDuration - delay - exitDur - holdReserve;
+  return Math.max(0.18, Math.min(desired, available));
+}
+
 /** GSAP timeline structure for a layer (labels/duration), for tests/diagnostics. */
 export function layerTimelineInfo(
   element: Pick<CanvasElement, 'animation' | 'easing' | 'animDuration' | 'delay' | 'text' | 'exitAnimation' | 'exitDuration'>,
   sceneDuration = 4,
 ) {
   const delay = Math.max(0, element.delay ?? 0);
-  const animDuration = Math.max(0.18, element.animDuration ?? 0.55);
+  const animDuration = fittedEntranceDuration(element, sceneDuration, delay,
+    Math.max(0.18, element.animDuration ?? 0.55));
   const resolvedEasing: MotionEasing = element.easing ??
     (element.animation === 'pop' ? 'spring' : element.animation === 'bounce-in' ? 'bounce' : 'ease-out');
   const typeDur = typewriterDuration(element, sceneDuration, delay);
@@ -447,7 +475,8 @@ export function computeElementAnimationState(
 ): AnimationFrameState {
   const baseOpacity = element.opacity ?? 1;
   const delay = Math.max(0, element.delay ?? 0);
-  const animDuration = Math.max(0.18, element.animDuration ?? 0.55);
+  const animDuration = fittedEntranceDuration(element, sceneDuration, delay,
+    Math.max(0.18, element.animDuration ?? 0.55));
 
   let opacity = baseOpacity;
   let translateX = 0;

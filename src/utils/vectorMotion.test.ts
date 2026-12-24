@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { VECTOR_GRAPHICS, drawVectorMotion, vectorFlowAlpha, vectorMechanismTime, vectorStatusGlow, conveyorRollerAngle, soilRainDrop, SOIL_RAIN_SPEED, SOIL_CLOUD_LEFT, SOIL_CLOUD_RIGHT, soilSurfaceY, soilTreeBase, SOIL_TREE_COUNT, portTruckWheelAngle, PORT_TRUCK_SPEED, PORT_TRUCK_WHEEL_RADIUS, portTruckX, PORT_TRUCK_WIDTH, PORT_TRUCK_TRAVEL, PORT_QUAY_TOP, PORT_TRUCK_Y, containerPortCranePose, PORT_CRANE_LEG_X, PORT_CRANE_LEG_WIDTH, assemblyBoxX, ASSEMBLY_BOX_WIDTH, ASSEMBLY_BOX_TRAVEL, ASSEMBLY_BOX_SPACING, ASSEMBLY_STATION_CENTRE, ASSEMBLY_CYCLE_SECONDS, ASSEMBLY_BOX_Y, ASSEMBLY_BOX_HEIGHT, ASSEMBLY_ROLLER_RADIUS, ASSEMBLY_ROLLER_CENTRE_Y, assemblyBoxDisplacement, assemblyRollerAngle, assemblyRobotPose, ASSEMBLY_GRIPPER_CLOSED, ASSEMBLY_GRIPPER_OPEN, ASSEMBLY_LID_HALF_WIDTH, bloodCapillaryDot, BLOOD_CAPILLARY_TOP, BLOOD_CAPILLARY_BOTTOM, BLOOD_CAPILLARY_SPEED, BLOOD_CAPILLARY_COUNT, POWER_TURBINE_HOUSING, POWER_TURBINE_CASING_PAD, POWER_TURBINE_ROTORS } from './vectorMotion';
+import { VECTOR_GRAPHICS, drawVectorMotion, vectorFlowAlpha, vectorMechanismTime, vectorStatusGlow, conveyorRollerAngle, soilRainDrop, SOIL_RAIN_SPEED, SOIL_RAIN_STREAK, SOIL_CLOUD_LEFT, SOIL_CLOUD_RIGHT, soilSurfaceY, soilTreeBase, SOIL_TREE_COUNT, portTruckWheelAngle, PORT_TRUCK_SPEED, PORT_TRUCK_WHEEL_RADIUS, portTruckX, PORT_TRUCK_WIDTH, PORT_TRUCK_TRAVEL, PORT_QUAY_TOP, PORT_TRUCK_Y, containerPortCranePose, PORT_CRANE_LEG_X, PORT_CRANE_LEG_WIDTH, assemblyBoxX, ASSEMBLY_BOX_WIDTH, ASSEMBLY_BOX_TRAVEL, ASSEMBLY_BOX_SPACING, ASSEMBLY_STATION_CENTRE, ASSEMBLY_CYCLE_SECONDS, ASSEMBLY_BOX_Y, ASSEMBLY_BOX_HEIGHT, ASSEMBLY_ROLLER_RADIUS, ASSEMBLY_ROLLER_CENTRE_Y, assemblyBoxDisplacement, assemblyRollerAngle, assemblyRobotPose, ASSEMBLY_GRIPPER_CLOSED, ASSEMBLY_GRIPPER_OPEN, ASSEMBLY_LID_HALF_WIDTH, bloodCapillaryDot, BLOOD_CAPILLARY_TOP, BLOOD_CAPILLARY_BOTTOM, BLOOD_CAPILLARY_SPEED, BLOOD_CAPILLARY_COUNT, POWER_TURBINE_HOUSING, POWER_TURBINE_CASING_PAD, POWER_TURBINE_ROTORS } from './vectorMotion';
 
 test('vector flow elements are invisible at the wrap, full through the middle', () => {
   assert.equal(vectorFlowAlpha(0), 0);
@@ -134,7 +134,17 @@ test('soil-erosion rain falls at one speed over the whole slope', () => {
     // the rest up to 6 units into the hillside.
     const d = soilRainDrop(i, 0);
     assert.ok(Math.abs(d.bottom - soilSurfaceY(d.x)) < 1e-9, `drop ${i} bottom on slope`);
-    assert.ok(at(0.999).y + 5 > d.bottom, `drop ${i} streak reaches ground`);
+    // Streak bottom touches the slope, never spears under it: the
+    // fixed 5-unit streak below y crossed up to 2.2 units into the
+    // hillside at alpha 0.73. Full streak mid-fall, shortening
+    // over the last 5 units of fall as the drop lands.
+    assert.equal(at(0.5).streak, SOIL_RAIN_STREAK, `drop ${i} full streak mid-fall`);
+    for (let q = 0; q < 1; q += 0.001) {
+      const s = at(q);
+      assert.ok(s.y + s.streak <= s.bottom + 1e-9, `drop ${i} streak above slope at q=${q}`);
+      assert.ok(s.streak >= 0 && s.streak <= SOIL_RAIN_STREAK, `drop ${i} streak bounded at q=${q}`);
+    }
+    assert.ok(Math.abs(at(0.999).y + at(0.999).streak - d.bottom) < 0.1, `drop ${i} streak lands on slope`);
   }
   // Surface anchors from the drawn polyline, interpolated between.
   assert.equal(soilSurfaceY(83), 75);
@@ -175,7 +185,7 @@ test('soil-erosion rain falls at one speed over the whole slope', () => {
   for (let i = 0; i < 20; i++) {
     const d = soilRainDrop(i, 1.3);
     assert.ok(segments.some(([a, b]) => Math.abs(a[0] - d.x) < 1e-9 && Math.abs(a[1] - d.y) < 1e-9
-      && Math.abs(b[0] - d.x) < 1e-9 && Math.abs(b[1] - (d.y + 5)) < 1e-9), `drop ${i} streak drawn`);
+      && Math.abs(b[0] - d.x) < 1e-9 && Math.abs(b[1] - (d.y + d.streak)) < 1e-9), `drop ${i} streak drawn`);
   }
 });
 

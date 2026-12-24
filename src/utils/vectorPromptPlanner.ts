@@ -15,6 +15,7 @@ import {buildAnimalFamily,type AnimalFamilyKind} from './vectorAnimalFamilies';
 import {defaultNaturePalettes,designedHouse,designedMountain,designedRiver,designedSun,designedTree} from './vectorNatureFamilies';
 import {D} from './sentenceDraw';
 import {blendPaths,liveCorners,scatterBrush} from './vectorIllustratorTools';
+import {planVectorForgeBrainPrompt,vectorForgeBrainKnows,vectorForgeBrainSubjectMatches,VECTOR_FORGE_BRAIN_SUBJECTS} from './vectorForgeBrain';
 
 // Offline semantic planner. Its procedural component vocabulary is deliberately bounded;
 // unrecognized concepts must fail rather than substitute an unrelated stock illustration.
@@ -239,6 +240,10 @@ export function interpretVectorPrompt(prompt:string):Brief{
  if(matched.length===2&&matched.includes('satellite')&&matched.includes('solarpanel'))matched=['satellite'];
  if(matched.length===2&&matched.includes('fishingboat')&&matched.includes('boat'))matched=['fishingboat'];
  if(matched.length===2&&matched.includes('bridge')&&matched.includes('river')&&/\bbridge\b[^.]*\b(?:over|across)\b[^.]*\briver\b/.test(normalized))matched=['bridge'];
+ if(matched.length===2&&matched.includes('drought')&&matched.includes('globe')&&/\b(?:cracked earth|dry land)\b/.test(normalized))matched=['drought'];
+ if(matched.length===2&&matched.includes('parliament')&&matched.includes('city')&&/\bparliament building\b/.test(normalized))matched=['parliament'];
+ if(matched.length===2&&matched.includes('crash')&&matched.includes('bazaar')&&/\bmarket crash\b/.test(normalized))matched=['crash'];
+ if(matched.length===2&&matched.includes('speech')&&matched.includes('balloon')&&/\bspeech balloon\b/.test(normalized))matched=['speech'];
  if(matched.length!==1)throw Error('Choose a supported subject (105 families incl. animals, people, uncommon documentary subjects); unsupported subjects are never substituted.');
  const subject=matched[0];
  // Do not silently ignore explicit exclusions or arbitrary style requests.
@@ -284,7 +289,13 @@ export function interpretVectorPrompt(prompt:string):Brief{
  const selected=[...new Set([...hexColors,...named.map(c=>colors[c])])];
  if(selected.length>1)throw Error('Use one main accent and explicitly name each separately colored supported part.');
  if(/\b(?:background)\b/.test(residual))throw Error('Only a transparent background is currently supported.');
- const allowed=new Set([...words,...details[subject],...Object.keys(colors)]);
+ // Round 5: every word of a multi-word subject name is inherent
+ // detail ("hot air balloon", "windmill", "double helix", plurals
+ // like "elephants") — derive them from the synonym pattern itself
+ // so no 105 subject name can reject its own words. Drawings and
+ // all other grammar are unchanged.
+ const subjectWords=synonyms[subject].source.match(/[a-z]+(?:-[a-z]+)?/g)??[];
+ const allowed=new Set([...words,...details[subject],...subjectWords,...Object.keys(colors)]);
  const check=basePrompt.replace(/#[0-9a-f]{6}\b/g,'').match(/[a-z]+(?:-[a-z]+)?|\d+/g)??[];
  const unsupported=check.filter(w=>!allowed.has(w));
  if(unsupported.length)throw Error('Unsupported prompt detail: '+[...new Set(unsupported)].slice(0,5).join(', ')+'. No substitute drawing was generated.');
@@ -1586,6 +1597,11 @@ function applyAssignedPartColors(d:Drawing,parts:VectorGenerationContract['parts
  }
 }
 function planSingleVectorPrompt(prompt:string,detail=true):VectorDrawingDirection{
+ // VectorForge brain (2026-12-24): subjects beyond the 105 families
+ // (dog first) are decomposed and drawn by the illustration brain
+ // instead of erroring. Supported-family prompts never reach it, so
+ // existing drawings are unchanged; unknown subjects still throw.
+ if(vectorForgeBrainKnows(prompt))return planVectorForgeBrainPrompt(prompt);
  const brief=interpretVectorPrompt(prompt),drawing=new Drawing(brief);
  const parts=[...composers[brief.subject](drawing)];
  if(detail)detailLayers(drawing);
@@ -1594,6 +1610,41 @@ function planSingleVectorPrompt(prompt:string,detail=true):VectorDrawingDirectio
  return {version:1,title:brief.subject[0].toUpperCase()+brief.subject.slice(1)+' illustration',description:brief.prompt,commands:drawing.commands,groups:layerGroups(drawing,parts),requirements:{parts}};
 }
 type Slot={left:number;top:number;right:number;bottom:number};
+/** Counted subject phrase ("two elephants", "three red scooters"):
+ * that many copies side by side. Plural 105 names singularise
+ * ("trees" -> "tree") so count works for the 105 too. Returns null
+ * when the phrase is not one countable subject. */
+function planCountedVectorPrompt(prompt:string,detail=true):VectorDrawingDirection|null{
+ const m=prompt.trim().match(/^(?:a\s+)?(two|three|four|pair of)\s+(.+?)\.?$/i);
+ if(!m||/\b(and|next to)\b|,/i.test(m[2]))return null;
+ const count=m[1].toLowerCase()==='pair of'?2:{two:2,three:3,four:4}[m[1].toLowerCase() as 'two'|'three'|'four'];
+ const rest=m[2].trim();
+ const singular=rest.replace(/\b(\w+?)(ies|(s|x|z|ch|sh)es|s)\b$/i,(_w,stem,suf)=>suf.toLowerCase()==='ies'?stem+'y':stem);
+ for(const text of [rest,singular]){
+  try{
+   const one=planSingleVectorPrompt(text,detail);
+   const copies=Array.from({length:count},()=>one);
+   if(copies.reduce((n,d)=>n+d.commands.length,0)<=MAX_VECTOR_PATHS)
+    return composeScene(prompt,copies,'side by side',count===3);
+   const light=planSingleVectorPrompt(text,false);
+   return composeScene(prompt,Array.from({length:count},()=>light),'side by side',count===3);
+  }catch{/* try singular */}
+ }
+ return null;
+}
+/** One subject from a long-prompt clause: clause first (colour/pose
+ * survive), then subject + its accessory/pose words from the clause,
+ * then the bare subject. */
+function planClauseSubject(clause:string,subject:string,detail=true):VectorDrawingDirection|null{
+ const acc=clause.match(/\b(?:with\s+)?(?:a\s+)?((?:\w+\s+)?(?:scarf|bow|glasses|sunglasses|collar|bandana|necklace))\b/i);
+ const pose=clause.match(/\b(sleeping|swimming|flying|running|jumping|sitting|chest-beating)\b/i);
+ const colour=clause.toLowerCase().match(new RegExp('\\b(red|blue|green|teal|purple|orange|yellow|pink|black|white|gold|brown|grey|gray|cream|navy|coral)\\s+(?:\\w+\\s+)?'+subject.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b'));
+ const enriched=(colour?colour[1]+' ':'')+subject+(pose?' '+pose[1].toLowerCase():'')+(acc?' with a '+acc[1].toLowerCase():'');
+ for(const text of [clause,enriched,subject]){
+  try{const d=planSingleVectorPrompt(text,detail);compileVectorForgeDirection(d);return d;}catch{/* next */}
+ }
+ return null;
+}
 const slotsFor=(relation:string):[Slot,Slot]=>{
  const left={left:65,top:115,right:475,bottom:885},right={left:525,top:115,right:935,bottom:885};
  const top={left:100,top:55,right:900,bottom:475},bottom={left:100,top:525,right:900,bottom:945};
@@ -1621,11 +1672,11 @@ function placeDirection(dir:VectorDrawingDirection,slot:Slot,prefix:string,idPre
     ...(p.paintStack?{paintStack:p.paintStack.map(v=>v.kind==='stroke'?{...v,width:v.width*s}:v.kind==='pattern'?{...v,pattern:{...v.pattern,size:Math.max(12,Math.min(240,v.pattern.size*s))}}:v)}:{})}));
   return {paths,scale:s};
 }
-function composeScene(prompt:string,directions:VectorDrawingDirection[],relation:string):VectorDrawingDirection{
+function composeScene(prompt:string,directions:VectorDrawingDirection[],relation:string,row=false):VectorDrawingDirection{
  if(directions.reduce((n,d)=>n+d.commands.length,0)>MAX_VECTOR_PATHS)throw Error(`This scene exceeds the current ${MAX_VECTOR_PATHS} editable path limit; no detail was discarded. Generate the objects separately.`);
  const commands:VectorDrawingInstruction[]=[],parts:VectorGenerationContract['parts'][number][]=[],groups:NonNullable<VectorDrawingDirection['groups']>=[];
  directions.forEach((dir,i)=>{
-  const cols=directions.length<=4?2:Math.ceil(Math.sqrt(directions.length*1.7));
+  const cols=row?directions.length:directions.length<=4?2:Math.ceil(Math.sqrt(directions.length*1.7));
   const rows=Math.ceil(directions.length/cols),cw=890/cols,ch=890/rows;
   const slot:Slot=directions.length===2?slotsFor(relation)[i]:({left:55+(i%cols)*cw,top:55+Math.floor(i/cols)*ch,right:55+(i%cols+1)*cw-18,bottom:55+(Math.floor(i/cols)+1)*ch-18});
   const prefix='Object '+(i+1)+': ';
@@ -1644,30 +1695,48 @@ function composeScene(prompt:string,directions:VectorDrawingDirection[],relation
  * No coordinates or scene help are supplied at generation time. */
 export type SceneDepth='sky'|'far'|'mid'|'foreground';
 const depthOf:Partial<Record<Subject,SceneDepth>>={sun:'sky',cloud:'sky',bird:'sky',airplane:'sky',balloon:'sky',satellite:'sky',rocket:'sky',mountain:'far',volcano:'far',glacier:'far',city:'far',river:'foreground',wave:'foreground',boat:'mid',bridge:'mid',house:'mid',hut:'mid',tree:'mid',farm:'mid',person:'foreground',woman:'foreground',child:'foreground',farmer:'foreground'};
-export interface StagedSubject{subject:Subject;clause:string;hint:string;depth:SceneDepth;slot:Slot;z:number}
+export interface StagedSubject{subject:string;clause:string;hint:string;depth:SceneDepth;slot:Slot;z:number}
 export function extractStagedSubjects(prompt:string):StagedSubject[]{
  const clauses=prompt.split(/[.;\n]/).map(c=>c.trim()).filter(Boolean);
- const found:{subject:Subject;at:number}[]=[];
+ const found:{subject:string;at:number;len:number}[]=[];
  for(const [subject,pattern] of Object.entries(synonyms) as [Subject,RegExp][]){
   const extra=subject==='tree'?/\b(?:pine|evergreen) trees\b/i:undefined;
   const m=prompt.match(pattern)??(extra?prompt.match(extra):null);
-  if(m?.index!==undefined)found.push({subject,at:m.index});
+  if(m?.index!==undefined)found.push({subject,at:m.index,len:m[0].length});
  }
- found.sort((a,b)=>a.at-b.at);
- const picked=found.slice(0,8);
- const hintOf=(subject:Subject,at:number)=>{
+ // Round 6: brain subjects stage too — a long detailed prompt naming
+ // a gorilla/toucan/scooter must compose it, never drop it. Longer
+ // span wins overlaps ("police car" over the 105 "car").
+ for(const hit of vectorForgeBrainSubjectMatches(prompt))
+  found.push({subject:hit.subject,at:hit.at,len:hit.len});
+ found.sort((a,b)=>b.len-a.len||a.at-b.at);
+ const deduped:typeof found=[];
+ for(const hit of found){
+  if(deduped.some(k=>hit.at<k.at+k.len&&k.at<hit.at+hit.len))continue;
+  if(deduped.some(k=>k.subject===hit.subject))continue;
+  deduped.push(hit);
+ }
+ deduped.sort((a,b)=>a.at-b.at);
+ const picked=deduped.slice(0,8);
+ const hintOf=(subject:string,at:number)=>{
   const clause=clauses.find(c=>{const i=prompt.indexOf(c);return at>=i&&at<i+c.length;})??'';
   const local=at-prompt.indexOf(clause);
   const hints=['upper-left','upper-right','middle-left','middle-right','lower third','foreground','background','to the right','to the left','upper','lower','central'];
   let best='',bestDist=1e9;
   for(const h of hints){const i=clause.toLowerCase().indexOf(h);if(i>=0&&Math.abs(i-local)<bestDist){bestDist=Math.abs(i-local);best=h;}}
-  return best;
+  // A position word far from this subject in a long clause belongs
+  // to another subject ("In the foreground a gorilla ... a scooter
+  // waits below") — do not stage everything foreground on top of
+  // each other (round 6 eye check).
+  return bestDist<=64?best:'';
  };
  let midIndex=0;
  return picked.map(({subject,at})=>{
   const clause=clauses.find(c=>{const i=prompt.indexOf(c);return at>=i&&at<i+c.length;})??subject;
   const hint=hintOf(subject,at);
-  let depth=depthOf[subject]??'mid';
+  const brainSky=new Set(['bat','toucan','parrot','peacock','owl','helicopter','kite']);
+  const brainWater=new Set(['dolphin','shark','octopus','jellyfish','seahorse','crocodile']);
+  let depth=depthOf[subject as Subject]??(brainSky.has(subject)?'sky':brainWater.has(subject)?'foreground':'mid');
   if(/foreground/.test(hint)&&depth==='mid')depth='foreground';
   if(/background/.test(hint)&&depth==='mid')depth='far';
   const slot=stagedSlot(subject,depth,hint,midIndex);
@@ -1676,7 +1745,7 @@ export function extractStagedSubjects(prompt:string):StagedSubject[]{
   return {subject,clause,hint,depth,slot,z};
  });
 }
-function stagedSlot(subject:Subject,depth:SceneDepth,hint:string,midIndex:number):Slot{
+function stagedSlot(subject:string,depth:SceneDepth,hint:string,midIndex:number):Slot{
  const left=/left/.test(hint),right=/right/.test(hint);
  if(depth==='sky'){
   if(subject==='sun')return left?{left:40,top:30,right:600,bottom:590}:right?{left:560,top:80,right:940,bottom:460}:{left:310,top:70,right:690,bottom:450};
@@ -1819,8 +1888,8 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
    gradient:/sky$/.test(path.name)?{kind:'linear' as const,angle:90,stops:[{offset:0,color:'#ee9a5f'},{offset:0.55,color:'#f4ae72'},{offset:1,color:'#f9cd96'}]}:undefined,paintStack:undefined}:path),
   'stage-background','Staged background');
  // One smooth sky only: no two-tone wash blob / diagonal wedge.
- const has=(subject:Subject)=>staged.some(s=>s.subject===subject);
- const entryOf=(subject:Subject)=>staged.find(s=>s.subject===subject);
+ const has=(subject:string)=>staged.some(s=>s.subject===subject);
+ const entryOf=(subject:string)=>staged.find(s=>s.subject===subject);
  const recolor=(entry:StagedSubject,paths:VectorPath[],tone=0):VectorPath[]=>paths
   .filter(path=>!(entry.subject==='mountain'&&/snow/i.test(path.name)&&!/snow/i.test(prompt)))
   .map(path=>{
@@ -1859,11 +1928,15 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
    const cy=(slotIn.top+slotIn.bottom)/2+(planned.y*1000-(entry.slot.top+entry.slot.bottom)/2)*0.6;
    return {left:cx-w/2,top:cy-h/2,right:cx+w/2,bottom:cy+h/2};})():slotIn;
   let dir:VectorDrawingDirection|null=null;
-  for(const text of [entry.clause,entry.subject]){try{dir=planSingleVectorPrompt(text,false);compileVectorForgeDirection(dir);break;}catch{dir=null;}}
+  dir=planClauseSubject(entry.clause,entry.subject,false);
   if(!dir)return;
   const plainSun=entry.subject==='sun'&&/circular|disc|poster|flat/i.test(prompt);
+  const brainSubject=(VECTOR_FORGE_BRAIN_SUBJECTS as readonly string[]).includes(entry.subject);
   const {paths}=placeDirection(dir,frameSlot(slot),label,id+'-',
-   name=>!/ground shadow|^ground[ /]|detail/i.test(name)
+   // Brain parts named "Detail / ..." are the naming parts (scooter
+   // seat, excavator bucket) — the 105 detail-layer filter must not
+   // strip them in a staged scene (round 6 eye check).
+   name=>!/ground shadow|^ground[ /]/i.test(name)&&(brainSubject||!/detail/i.test(name))
     &&!(entry.subject==='sun'&&/^cloud \//i.test(name))
     &&!(plainSun&&/sun ray/i.test(name))
     &&!(entry.subject==='bridge'&&has('river')&&/^water/i.test(name))
@@ -2052,48 +2125,72 @@ export function planVectorPrompt(prompt:string,plan?:VectorCompositionPlan|null,
  // prose with no subject is not an object and is never substituted.
  const clauses=prompt.split(/[.;\n]|\s+(?:and|with|among|between)\s+|,/i).map(c=>c.trim()).filter(Boolean);
  if(prompt.length>200){
-  const found:{subject:string;clause:string;at:number}[]=[];
+  const found:{subject:string;clause:string;at:number;len:number}[]=[];
   const plural:Record<string,RegExp>={tree:/\b(trees|pine trees|evergreen trees)\b/i};
   for(const [subject,pattern] of Object.entries(synonyms)){
    const m=prompt.match(pattern)??(plural[subject]?prompt.match(plural[subject]):null);
    if(!m||m.index===undefined)continue;
    const clause=clauses.find(c=>pattern.test(c))??subject;
-   found.push({subject,clause,at:m.index});
+   found.push({subject,clause,at:m.index,len:m[0].length});
   }
-  found.sort((a,b)=>a.at-b.at);
-  const picked=found.slice(0,8);
+  // Round 6: brain subjects in a long detailed prompt are recognised
+  // and composed (previously only 105 synonyms were searched and a
+  // gorilla/toucan/scooter in the prose was silently dropped).
+  for(const hit of vectorForgeBrainSubjectMatches(prompt)){
+   const clause=clauses.find(c=>c.toLowerCase().includes(hit.subject))??hit.subject;
+   found.push({subject:hit.subject,clause,at:hit.at,len:hit.len});
+  }
+  found.sort((a,b)=>b.len-a.len||a.at-b.at);
+  const deduped:typeof found=[];
+  for(const hit of found){
+   if(deduped.some(k=>hit.at<k.at+k.len&&k.at<hit.at+hit.len))continue;
+   if(deduped.some(k=>k.subject===hit.subject))continue;
+   deduped.push(hit);
+  }
+  deduped.sort((a,b)=>a.at-b.at);
+  const picked=deduped.slice(0,8);
   if(picked.length>=3&&/\b(landscape|scene|composition|background|foreground|poster|illustration)\b/i.test(prompt)){
    const staged=composeStagedScene(prompt,plan,seed);
    if(staged)return staged;
   }
   if(picked.length>=2){
-   const directions=picked.flatMap(f=>{for(const text of [f.clause,f.subject]){try{const d=planSingleVectorPrompt(text,false);compileVectorForgeDirection(d);return [d];}catch{}}return [];});
+   const directions=picked.flatMap(f=>{const d=planClauseSubject(f.clause,f.subject,false);return d?[d]:[];});
    if(directions.length<2)throw Error('Detailed prompt needs at least two supported subjects.');
    return composeScene(prompt,directions,'grid');
   }
+  if(picked.length===1){
+   // One recognised subject inside long prose: draw that subject
+   // (its clause first, so colour/pose words survive) instead of
+   // failing the whole detailed prompt.
+   const only=planClauseSubject(picked[0].clause,picked[0].subject,false);
+   if(only)return only;
+  }
  }
+ // Count words (round 6): "two elephants" in a single prompt.
+ const counted=planCountedVectorPrompt(prompt);
+ if(counted)return counted;
  // Three/four grouped objects (main): split only when every segment is a
  // recognized subject; otherwise retain single-object parsing below.
  const segments=prompt.split(/\s+(?:and|next to)\s+|\s*,\s*(?:and\s+)?/i).map(s=>s.trim()).filter(Boolean);
- const subjectSegments=segments.filter(segment=>Object.values(synonyms).some(pattern=>pattern.test(segment)));
+ const subjectSegments=segments.filter(segment=>Object.values(synonyms).some(pattern=>pattern.test(segment))||vectorForgeBrainKnows(segment));
  if(segments.length>=3&&subjectSegments.length>=2){
   if(segments.length>8)throw Error('Offline scene planner supports up to eight objects; no objects were discarded.');
   // Do not fall back to a partial scene if one requested object is unsupported.
-  const directions=segments.map(segment=>planSingleVectorPrompt(segment));
+  const directions=segments.map(segment=>planCountedVectorPrompt(segment)??planSingleVectorPrompt(segment));
   if(directions.reduce((n,d)=>n+d.commands.length,0)<=MAX_VECTOR_PATHS)
    return composeScene(prompt,directions,'grid');
   // Feature detail layers would bust the 128-path budget at four objects:
   // re-plan without decorative detail layers only; every composer path,
   // part color and geometry directive is preserved. Single-object and
   // fitting scenes always keep full detail.
-  return composeScene(prompt,segments.map(segment=>planSingleVectorPrompt(segment,false)),'grid');
+  return composeScene(prompt,segments.map(segment=>planCountedVectorPrompt(segment,false)??planSingleVectorPrompt(segment,false)),'grid');
  }
  // Parse relations only when both sides independently conform to the subject grammar.
  // Ordinary phrases such as "lens and shutter" keep their original single-object meaning.
  for(const match of prompt.matchAll(/\s+(to the left of|to the right of|left of|right of|above|below|next to|and)\s+/gi)){
   const start=match.index!,end=start+match[0].length;
   let first:VectorDrawingDirection,second:VectorDrawingDirection;
-  try{first=planSingleVectorPrompt(prompt.slice(0,start));second=planSingleVectorPrompt(prompt.slice(end));}
+  try{first=planCountedVectorPrompt(prompt.slice(0,start))??planSingleVectorPrompt(prompt.slice(0,start));second=planCountedVectorPrompt(prompt.slice(end))??planSingleVectorPrompt(prompt.slice(end));}
   catch{continue;}
   return composeScene(prompt,[first,second],match[1].toLowerCase());
  }

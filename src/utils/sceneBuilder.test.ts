@@ -67,3 +67,33 @@ test('scene rain streak is vertical like its velocity, timing and fade unchanged
  assert.equal(pts.length,SCENE_RAIN_COUNT*2);
  for(let i=0;i<pts.length;i+=2)assert.equal(pts[i][1],pts[i+1][1],`streak ${i/2} vertical`);
 });
+import { sceneSmokePuff, SCENE_SMOKE_COUNT } from './sceneBuilder';
+test('default industry smoke rises from the factory chimney, not empty sky',()=>{
+ const parts=defaultParts('sb-industry');
+ const factory=parts.find(p=>p.kind==='factory')!,smoke=parts.find(p=>p.kind==='smoke')!;
+ // world transform in drawSceneParts: translate(x*2.4,y*1.6), scale(size/40)
+ const fScale=factory.size/40,sScale=smoke.size/40;
+ const chimney={left:factory.x*2.4+29*fScale,right:factory.x*2.4+41*fScale,top:factory.y*1.6-48*fScale};
+ // puff 0 at mid-life f=0.5: t*.28=0.5
+ const puff=sceneSmokePuff(0,0.5/0.28);
+ assert.ok(Math.abs(puff.f-0.5)<1e-9);
+ const cx=smoke.x*2.4+puff.x*sScale,cy=smoke.y*1.6+puff.y*sScale,r=puff.r*sScale;
+ assert.ok(cx>chimney.left&&cx<chimney.right,`mid-life puff centre ${cx} over chimney ${chimney.left}..${chimney.right}`);
+ assert.ok(Math.abs(cx-(chimney.left+chimney.right)/2)<1,`centred on chimney: ${cx}`);
+ assert.ok(cy-r<chimney.top&&cy+r>chimney.top,'puff emerges through chimney top');
+ // every puff stays finite with masked wrap alpha
+ for(let i=0;i<SCENE_SMOKE_COUNT;i++){const p=sceneSmokePuff(i,0.31);assert.ok(p.alpha>=0&&p.alpha<=1&&p.r>0);}
+ assert.equal(sceneSmokePuff(0,0).alpha,0);
+});
+test('default village house and trees stand on the river bank, river flush with frame bottom',()=>{
+ const parts=defaultParts('sb-village');
+ const river=parts.find(p=>p.kind==='river')!,house=parts.find(p=>p.kind==='house')!,trees=parts.filter(p=>p.kind==='tree'),boat=parts.find(p=>p.kind==='boat')!;
+ // world transform in drawSceneParts: translate(x*2.4,y*1.6), scale(size/40); scene space 240x160
+ const bank=river.y*1.6-12*(river.size/40),riverBottom=river.y*1.6+12*(river.size/40);
+ assert.ok(Math.abs(riverBottom-160)<1e-9,`river bottom ${riverBottom} flush with frame bottom 160`);
+ assert.ok(Math.abs(house.y*1.6+30*(house.size/40)-bank)<1e-9,'house base on the bank, not in the water');
+ for(const tree of trees)assert.ok(Math.abs(tree.y*1.6+30*(tree.size/40)-bank)<1e-9,`tree trunk base on the bank (size ${tree.size})`);
+ // boat hull stays inside the river band
+ const hullTop=boat.y*1.6+5*(boat.size/40),hullBottom=boat.y*1.6+18*(boat.size/40);
+ assert.ok(hullTop>bank&&hullBottom<riverBottom,`boat hull ${hullTop}..${hullBottom} inside river ${bank}..${riverBottom}`);
+});
