@@ -82,7 +82,7 @@ export function renderContract(plan: DirectorPlan): RenderContract {
 /** Visible build stamp: shown in the panel so a returning user can
  * confirm the live bundle is the new one (no service worker; index is
  * served no-cache, but an unrefreshed tab keeps old code). */
-export const DIRECTOR_BUILD = 'Director build 2026-12-24 · NEW LOOK v4 · every Make = visibly different first scene';
+export const DIRECTOR_BUILD = 'Director build 2026-12-24 · NEW LOOK v5 · Director inside PulseCut itself';
 
 export interface DirectorPlan {
   /** Run seed: every Make click uses a fresh seed, so re-creating the
@@ -146,7 +146,7 @@ export type DesignWorldId =
   | 'dark-cinematic' | 'playful-sticker' | 'blueprint' | 'nature-organic'
   | 'bold-explainer';
 
-interface DesignWorld {
+export interface DesignWorld {
   id: DesignWorldId; name: string;
   bgVariants: [string, string][];
   ink: string; accent: string; soft: string;
@@ -164,7 +164,7 @@ interface DesignWorld {
   treatment: ArtTreatment;
 }
 
-const DESIGN_WORLDS: DesignWorld[] = [
+export const DESIGN_WORLDS: DesignWorld[] = [
   { id: 'editorial-newspaper', name: 'Editorial newspaper',
     bgVariants: [['#F7F1E3', '#EFE6D2'], ['#FBF7EC', '#F1E8D4'], ['#F3EBD8', '#E9DEC6']],
     ink: '#1C1A15', accent: '#B33A2B', soft: '#8A7B5C', cardBg: '#FFFDF6', cardInk: '#1C1A15', panelBg: '#26221A',

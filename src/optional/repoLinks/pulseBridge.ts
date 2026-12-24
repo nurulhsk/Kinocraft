@@ -1,7 +1,9 @@
 import type { CanvasElement, Scene, TransitionType } from '../../types/studio';
 import { applyCameraTransitionPlan } from './applyPlan';
 import { qualityGateSummary } from './qualityGate';
-import { illustrationSubject, subjectForCaption, subjectVisualElement } from './subjectVisual';
+import { illustrationSubject, subjectArtElement, subjectForCaption } from './subjectVisual';
+import { chooseDesignWorld } from './director';
+import { keywordAnchor, storyboardShots } from './repoCapabilities';
 
 /**
  * Engine bridge (owner 2026-12-23: "Integrate them with PulseCut
@@ -37,6 +39,8 @@ import { illustrationSubject, subjectForCaption, subjectVisualElement } from './
  */
 export interface EngineBridgeResult {
   scenes: Scene[];
+  /** Director world chosen for THIS PulseCut script (main flow). */
+  worldName: string;
   /** Quality-gate summary of the bridged scenes, for the toast. */
   quality: string;
   /** How many scenes the repo tools visibly re-directed. */
@@ -101,6 +105,18 @@ function varietyLayers(scene: Scene, index: number, palette: Palette): CanvasEle
 }
 
 export function enhanceGeneratedScenes(scenes: Scene[]): EngineBridgeResult {
+  // Director INSIDE PulseCut (owner 2026-12-24: "I have PulseCut, the
+  // main engine. Why are you doing it here?"): PulseCut keeps building
+  // scenes and caption-audio sync exactly as before; on the way into
+  // the timeline the Director chooses a design world from the whole
+  // script and re-presents every scene in it — meaning composition,
+  // object variants, one whole frame. No side panel needed.
+  let lastWorld: string | undefined;
+  try { lastWorld = localStorage.getItem('kinocraft-director-world') || undefined; } catch { /* node/tests */ }
+  const seed = Math.floor(Math.random() * 100000) + 2;
+  const { world } = chooseDesignWorld('', scenes.map(s => s.caption).join(' '), seed, lastWorld);
+  try { localStorage.setItem('kinocraft-director-world', world.id); } catch { /* ignore */ }
+  const subjectSeen = new Map<string, number>();
   const planned = applyCameraTransitionPlan(scenes);
   let enhanced = 0;
   let previousPalette: Palette | null = null;
@@ -113,9 +129,10 @@ export function enhanceGeneratedScenes(scenes: Scene[]): EngineBridgeResult {
     let changed = false;
 
     // Colour world + composition frame (skipped over a background image).
-    const palette = paletteFor(scene, i, previousPalette);
+    const bgPair = world.bgVariants[(i + seed) % world.bgVariants.length];
+    const palette: Palette = { base: bgPair[0], gradient: `linear-gradient(150deg, ${bgPair[0]} 0%, ${bgPair[1]} 100%)`, accent: world.accent, soft: world.soft };
     previousPalette = palette;
-    const ownElements = scene.elements.filter(e => !e.label.startsWith('Repo variety'));
+    const ownElements = scene.elements.filter(e => !e.label.startsWith('Repo variety') && !e.label.startsWith('Director '));
     if (!scene.backgroundImage) {
       if (next.backgroundType !== 'gradient' || next.backgroundGradient !== palette.gradient) changed = true;
       next.backgroundType = 'gradient';
@@ -138,15 +155,35 @@ export function enhanceGeneratedScenes(scenes: Scene[]): EngineBridgeResult {
       const hasVisual = keptElements.some(e =>
         e.imageUrl || (e.label !== 'Topic icon' &&
           !['heading', 'body', 'shape', 'caption'].includes(e.type)));
-      const subject = hasVisual && !mismatched.length
-        ? null
-        : subjectVisualElement(scene, palette.accent, palette.soft, mismatched.length > 0);
+      const captionHit = subjectForCaption(scene.caption);
+      const occurrence = captionHit ? (subjectSeen.get(captionHit.kind) ?? 0) : 0;
+      if (captionHit) subjectSeen.set(captionHit.kind, occurrence + 1);
+      // Meaning object always visible in PulseCut output (owner:
+      // director must be in the main engine, not aside): foreground,
+      // world treatment + variant, even over engine art.
+      const subject = !captionHit ? null
+        : { ...subjectArtElement(captionHit.kind, captionHit.label, `${scene.id}-director-subject`,
+            world.accent, world.soft,
+            mismatched.length > 0 ? { x: 8, y: 10, width: 84, height: 68 } : { x: 62, y: 36, width: 32, height: 42 },
+            null, { treatment: world.treatment, variant: occurrence + seed }), zIndex: 20, delay: Math.min(keywordAnchor(scene.caption, scene.duration).atSec, Math.max(0, scene.duration - 0.8)) };
       next.elements = [
+        { id: `${scene.id}-director-pattern`, type: 'pattern-visual', label: `Director background: ${world.name}`,
+          x: 0, y: 0, width: 100, height: 100, color: world.soft, bgColor: bgPair[0],
+          patternKind: world.pattern, fontSize: 16, opacity: world.patternOpacity,
+          animation: 'fade', delay: 0, animDuration: 0.5, zIndex: -11 } as CanvasElement,
+        { id: `${scene.id}-director-kicker`, type: 'callout', label: 'Director kicker',
+          text: captionHit?.label ?? world.name, x: 6, y: 5, width: 38, height: 7,
+          color: world.kicker === 'plain' ? world.accent : '#1B1B2F',
+          bgColor: world.kicker === 'plain' ? bgPair[0] : world.accent,
+          fontFamily: world.font, fontSize: 19, opacity: 1,
+          animation: world.motion.card, delay: 0.05, animDuration: world.motion.duration, zIndex: 4 } as CanvasElement,
         ...varietyLayers(scene, i, palette),
         ...keptElements.filter(e => !(subject && e.label === 'Topic icon')).map(e => {
           const recoloured = e.label === 'Accent line' || e.type === 'vector-icon'
             ? { ...e, color: palette.accent }
-            : e;
+            : e.type === 'heading' || e.type === 'body'
+              ? { ...e, color: world.ink, fontFamily: world.font }
+              : e;
           // Make room for the subject panel beside wide text.
           return subject && (e.type === 'heading' || e.type === 'body') &&
             e.width > 55 && e.x < 30
@@ -217,5 +254,5 @@ export function enhanceGeneratedScenes(scenes: Scene[]): EngineBridgeResult {
     if (changed) enhanced += 1;
     return next;
   });
-  return { scenes: bridged, quality: qualityGateSummary(bridged), enhanced };
+  return { scenes: bridged, quality: qualityGateSummary(bridged), enhanced, worldName: world.name };
 }

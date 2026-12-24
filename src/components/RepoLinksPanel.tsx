@@ -116,10 +116,10 @@ export function RepoLinksPanel({ scenes, onApplyScenes }: {
   return (
     <div className="space-y-3">
       <p className="text-sm text-gray-400">
-        The 14 repo tools, wired one by one and integrated with PulseCut and the
-        other engines: when they build scenes, the tools fill only the gaps
-        (camera, earned transition, layer timing) — PulseCut's own logic and
-        choices are never changed. Every tool is direct — no ON/OFF.
+        Built-in director tools, integrated with PulseCut and the other
+        engines automatically — one input (your audio) is enough:
+        Whisper captions, PulseCut scenes, then world, meaning objects,
+        camera and transitions are directed for you. No ON/OFF.
       </p>
       <div aria-label="Auto-video pipeline" className="rounded-xl border border-emerald-400/30 bg-black/20 p-3">
         <p className="text-sm font-semibold">Kinocraft Director — title / script / SRT to finished video</p>
@@ -256,24 +256,6 @@ export function RepoLinksPanel({ scenes, onApplyScenes }: {
           Applied to {scenes.length} scenes — each scene now has its own colour, frame, camera and transition. Undo in the editor brings the old ones back.
         </p>
       )}
-      {REPO_LINK_CAPABILITIES.map(cap => (
-        <div key={cap.repo} className="rounded-xl border border-white/10 bg-black/20 p-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-sm font-semibold">{cap.repo}</span>
-            <span className="text-[11px] text-gray-400">{cap.licence}</span>
-            <button className={btn} onClick={() => download(cap.repo)}>Download plan</button>
-            {cap.repo === 'paperclipai/paperclip' && (
-              <button className={btn} onClick={() => setApproved(v => !v)}>
-                {approved ? 'Withdraw approval' : 'Owner approve'}
-              </button>
-            )}
-          </div>
-          <p className="mt-1 text-xs text-gray-400">{cap.capability}</p>
-          <pre className="mt-2 max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-black/40 p-3 text-xs text-gray-100">
-            {scenes.length ? output(cap.repo) : 'No scenes yet — build scenes first, then this tool reads them.'}
-          </pre>
-        </div>
-      ))}
     </div>
   );
 }

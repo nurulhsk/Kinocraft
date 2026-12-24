@@ -132,7 +132,7 @@ test('engine bridge makes scenes visibly different, sync and content untouched',
     assert.equal(s.caption, input[i].caption);
     assert.equal(s.duration, 20);
     assert.deepEqual(
-      s.elements.filter(e => !e.label.startsWith('Repo ')).map(e => e.delay),
+      s.elements.filter(e => !e.label.startsWith('Repo ') && !e.label.startsWith('Director ')).map(e => e.delay),
       [0.3, 1.2]);
   });
   assert.equal(enhanced, 3);
@@ -155,21 +155,22 @@ test('subject visual matches the script line, not a generic template', () => {
     mk('A goat grazes in the green field'),
     mk('গাছ আমাদের সম্পদ'),
   ]);
-  const labels = bridged.map(s => s.elements.find(e => e.label.startsWith('Repo subject'))?.label);
+  const labels = bridged.map(s => s.elements.find(e => e.label.startsWith('Director subject'))?.label);
   assert.deepEqual(labels, [
-    'Repo subject visual: Deep ocean floor',
-    'Repo subject visual: Forest',
-    'Repo subject visual: Farm',
-    'Repo subject visual: Forest',
+    'Director subject visual: Deep ocean floor',
+    'Director subject visual: Forest',
+    'Director subject visual: Farm',
+    'Director subject visual: Forest',
   ]);
   // Wide text makes room for the subject panel.
   assert.equal(bridged[0].elements.find(e => e.id === 'h')?.width, 48);
-  // A scene the engine already illustrated keeps its own visual.
+  // Engine art is kept; director meaning object sits in foreground.
   const illustrated = mk('Forests absorb carbon');
   (illustrated.elements as unknown[]).push(
     { id: 'img', type: 'image', label: 'Art', x: 50, y: 10, width: 40, height: 50, delay: 0, zIndex: 2, hidden: false, locked: false, imageUrl: 'x' });
   const kept = enhanceGeneratedScenes([illustrated]).scenes[0];
-  assert.ok(!kept.elements.some(e => e.label.startsWith('Repo subject')));
+  assert.ok(kept.elements.some(e => e.id === 'img'));
+  assert.ok(kept.elements.some(e => e.label.startsWith('Director subject')));
 });
 
 test('mismatched engine illustration is replaced by the script subject', () => {
@@ -186,9 +187,9 @@ test('mismatched engine illustration is replaced by the script subject', () => {
     mk('Bottom trawling is destroying the sea floor', 'ocean-wave'),
   ]);
   // Forest line no longer shows ocean art; sea line keeps its art.
-  assert.ok(bridged[0].elements.some(e => e.label === 'Repo subject visual: Forest'));
+  assert.ok(bridged[0].elements.some(e => e.label === 'Director subject visual: Forest'));
   assert.ok(!bridged[0].elements.some(e => e.label.includes('ocean-wave')));
-  assert.ok(bridged[1].elements.some(e => e.label === 'Repo subject visual: Deep ocean floor'));
+  assert.ok(bridged[1].elements.some(e => e.label === 'Director subject visual: Deep ocean floor'));
 });
 
 test('wiring: panel + editor bridge import it; PulseCut files never do; no local model', () => {
@@ -450,4 +451,36 @@ test('repeat Make is unmistakably different in first scene (owner: as it is)', (
   assert.notEqual(b.plan.designWorld.id, a.plan.designWorld.id, 'previous world excluded on repeat');
   const first = (r: ReturnType<typeof directAutoVideo>) => JSON.stringify(r.scenes[0].elements.map(e => [e.type, e.x, e.y, e.bgColor, e.imageUrl]));
   assert.notEqual(first(a), first(b), 'first scene visibly different, not subtle variant');
+});
+
+test('director inside PulseCut: world from captions, sync exact, no script needed', () => {
+  // Audio-first flow: Whisper SRT cues -> PulseCut scenes (caption+duration
+  // from audio) -> bridge. Director must work from captions alone.
+  const mk = (caption: string, duration: number) => ({
+    ...scene(caption, duration), transition: 'cut', backgroundType: 'solid', backgroundColor: '#101820',
+    elements: [{ id: 'h', type: 'heading', label: 'Narration', x: 7, y: 20, width: 60, height: 30, delay: 0, zIndex: 1, hidden: false, locked: false }],
+  }) as unknown as Scene;
+  const input = [mk('সকালে দরজার চাবিটা কোথাও নেই', 3.2), mk('জানালার পাশে রোদে চকচক করছে চাবি', 2.8)];
+  const r = enhanceGeneratedScenes(input);
+  assert.ok(r.worldName.length > 3, 'world chosen from captions');
+  r.scenes.forEach((s, i) => {
+    assert.equal(s.caption, input[i].caption);
+    assert.equal(s.duration, input[i].duration, 'caption-audio sync preserved exactly');
+    assert.ok(s.elements.some(e => e.label.startsWith('Director background')), 'world background in main flow');
+    assert.ok(s.elements.some(e => e.label.startsWith('Director subject')), 'meaning object in main flow');
+  });
+});
+
+test('English first: English captions get meaning objects in PulseCut flow', () => {
+  const mk = (caption: string, duration: number) => ({
+    ...scene(caption, duration), transition: 'cut', backgroundType: 'solid', backgroundColor: '#101820',
+    elements: [{ id: 'h', type: 'heading', label: 'Narration', x: 7, y: 20, width: 60, height: 30, delay: 0, zIndex: 1, hidden: false, locked: false }],
+  }) as unknown as Scene;
+  const r = enhanceGeneratedScenes([
+    mk('She lost the house key in the morning', 3.5),
+    mk('The river flooded the village road', 3.0),
+    mk('Money grows when the market rises', 3.0),
+  ]);
+  const labels = r.scenes.map(s => s.elements.find(e => e.label.startsWith('Director subject'))?.label);
+  assert.deepEqual(labels, ['Director subject visual: Home object', 'Director subject visual: Rain & river', 'Director subject visual: Money']);
 });

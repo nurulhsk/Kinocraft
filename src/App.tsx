@@ -1065,7 +1065,7 @@ export default function App() {
     mutateActiveProject(proj=>({...proj,...(music?{backgroundMusic:music,audioTrackId:music.trackId}:{}),voiceover,audioMuted:false,showCaptions:true,scenes:next.scenes}));
     focusGeneratedTimeline(next.scenes,next.sceneIndex);
     const reviewCount=scenes.filter(s=>s.elements.some(e=>e.label.startsWith("Review needed ·"))).length;
-    showToast(`PulseCut built ${scenes.length} scenes · repo tools filled gaps in ${bridged.enhanced} · ${bridged.quality.includes('PASS')?'quality gate PASS':'quality gate: check Repo tools'} · ${scenes.reduce((n,s)=>n+s.elements.filter(e=>e.vectorForge||e.vectorGraphic).length,0)} vector layers${reviewCount?` · ${reviewCount} need illustration review`:""}`);
+    showToast(`PulseCut built ${scenes.length} scenes · Director world: ${bridged.worldName} · directed ${bridged.enhanced} · ${bridged.quality.includes('PASS')?'quality gate PASS':'quality gate: check Repo tools'} · ${scenes.reduce((n,s)=>n+s.elements.filter(e=>e.vectorForge||e.vectorGraphic).length,0)} vector layers${reviewCount?` · ${reviewCount} need illustration review`:""}`);
   };
   const handleApplyScriptScenes=(scenes:Scene[],replace:boolean)=>{
     const current=activeProjectLatest.current;
@@ -1074,7 +1074,7 @@ export default function App() {
     const next=prepareGeneratedTimelineCommit(current.scenes,bridged.scenes,replace);
     mutateActiveProject(proj=>({...proj,showCaptions:true,scenes:next.scenes}));
     focusGeneratedTimeline(next.scenes,next.sceneIndex);
-    showToast(`Built ${scenes.length} script scenes · repo tools filled gaps in ${bridged.enhanced} · ${scenes.reduce((n,s)=>n+s.elements.filter(e=>e.vectorForge||e.vectorGraphic).length,0)} vector layers`);
+    showToast(`Built ${scenes.length} script scenes · Director world: ${bridged.worldName} · directed ${bridged.enhanced} · ${scenes.reduce((n,s)=>n+s.elements.filter(e=>e.vectorForge||e.vectorGraphic).length,0)} vector layers`);
   };
 
   // Pro studio keyboard shortcuts in Editor (Undo/Redo, Space play/pause, Duplicate, Arrow nudge)
