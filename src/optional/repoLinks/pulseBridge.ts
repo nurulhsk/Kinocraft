@@ -3,7 +3,7 @@ import { applyCameraTransitionPlan } from './applyPlan';
 import { qualityGateSummary } from './qualityGate';
 import { stagedObjectBox, stagedSubjectElements, subjectArtElement, subjectForCaption, subjectsForCaption, type StageGrammar } from './subjectVisual';
 import { chooseDesignWorld, eventSfxFor, extractMeaning } from './director';
-import { applyNarrationMotion, comfortCamera, fitEntranceDuration, fitEyebrowFont, graphicElement, particleElement, planSceneMotion, rebaseMotionTracks, reconcileExitWithTransition, snapFrameTime, storyMotionContexts, voiceEnergyIn, voicePauseAfter, voiceWordTime, type VoiceTiming } from './motionDirector';
+import { applyNarrationMotion, comfortCamera, companionMotionFor, fitEntranceDuration, fitEyebrowFont, graphicElement, particleElement, planSceneMotion, rebaseMotionTracks, reconcileExitWithTransition, snapFrameTime, storyMotionContexts, voiceEnergyIn, voicePauseAfter, voiceWordTime, type VoiceTiming } from './motionDirector';
 import { GENERIC_SUBJECT_KINDS, modelBgmPlan, modelCameraPose, modelComparisonRatio, modelGrammarSvg, type ModelArt, type ModelScenePlan } from './qwenModel';
 import { understandWholeAudio, type BgmPlan, brainEyebrow, brainHero, emotionGrade, conceptArtSvg, readableEyebrow, contrastRatio, rotateHue, colorDistance, luminance, scrimSvg, bgmPlanFor, bgmGainAt, SECTION_GAIN, metaphorIn, comparisonArtSvg } from './pulseBrain';
 
@@ -297,6 +297,30 @@ function mixHex(a: string, b: string, t: number): string {
   const pa = [1, 3, 5].map(i => parseInt(a.slice(i, i + 2), 16));
   const pb = [1, 3, 5].map(i => parseInt(b.slice(i, i + 2), 16));
   return '#' + pa.map((v, i) => Math.round(v + (pb[i] - v) * t).toString(16).padStart(2, '0')).join('');
+}
+
+/** Visible16: concept art's baked stage disc was a flat circle
+ * with a hard rim (bakery 5 sprout sat on a pale disc slab) and
+ * its ground shadow a hard ellipse. Rendering-only feather here
+ * in the bridge: the disc becomes radial stage light dissolving
+ * at its edge, the shadow a diffuse pool. Concept choice and
+ * line art are untouched; any unexpected art shape passes
+ * through unchanged. */
+function featherConceptStage(url: string, accent: string): string {
+  try {
+    const comma = url.indexOf(',');
+    if (!url.startsWith('data:image/svg+xml') || comma < 0) return url;
+    const svg = decodeURIComponent(url.slice(comma + 1));
+    if (!/<circle cx="50" cy="52" r="40"/.test(svg)) return url;
+    const feathered = svg
+      .replace(/<circle cx="50" cy="52" r="40"[^>]*\/>/,
+        `<defs><radialGradient id="concept-stage" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="${accent}" stop-opacity=".16"/><stop offset=".55" stop-color="${accent}" stop-opacity=".07"/><stop offset=".85" stop-color="${accent}" stop-opacity=".03"/><stop offset="1" stop-color="${accent}" stop-opacity="0"/></radialGradient>`
+        + `<radialGradient id="concept-shadow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#000" stop-opacity=".24"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient></defs>`
+        + `<circle cx="50" cy="52" r="47" fill="url(#concept-stage)"/>`)
+      .replace(/<ellipse cx="50" cy="88" rx="30" ry="4\.5"[^>]*\/>/,
+        `<ellipse cx="50" cy="88" rx="35" ry="6" fill="url(#concept-shadow)"/>`);
+    return url.slice(0, comma + 1) + encodeURIComponent(feathered);
+  } catch { return url; }
 }
 
 /** Designed typography: a short meaning phrase set large, interacting
@@ -602,11 +626,39 @@ const BEAT_FAMILIES: [CaptionBeat['kind'], RegExp][] = [
   // vanishing of the mist, guarded to those subjects in
   // captionBeats so "workers cleared the road" does not
   // vanish the road.
-  ['grow', /^(?:grow|grows|grew|growing|grown|rise|rises|rose|rising|risen|sprout|sprouts|sprouted|bloom|blooms|bloomed|expand|expands|expanded|climb|climbs|climbed|soar|soars|soared|swell|swells|swelled|swollen|double|doubles|doubled|doubling|triple|triples|tripled|increase|increases|increased|increasing|multiply|multiplies|multiplied|fill|fills|filled|filling|brighten|brightens|brightened|flood|floods|flooded|flooding|overflow|overflows|overflowed|improve|improves|improved|widen|widens|widened|widening|spread|spreads|spreading|gather|gathers|gathered|gathering)$/],
-  ['sink', /^(?:sink|sinks|sank|sinking|sunk|fall|falls|fell|falling|fallen|drop|drops|dropped|descend|descends|descended|collapse|collapses|collapsed|shrink|shrinks|shrank|shrunk|fade|fades|faded|decline|declines|declined|halve|halves|halved|decrease|decreases|decreased|decreasing|melt|melts|melted|melting|dry|dries|dried|drying|thaw|thaws|thawed|thawing|darken|darkens|darkened|worsen|worsens|worsened|break|breaks|broke|broken|narrow|narrows|narrowed|narrowing|thin|thins|thinned|thinning|shatter|shatters|shattered|shattering|snap|snaps|snapped|snapping|crash|crashes|crashed|crashing)$/],
-  ['vanish', /^(?:disappear|disappears|disappeared|vanish|vanishes|vanished|gone|empty|empties|emptied|stop|stops|stopped|end|ends|ended|close|closes|closed|shut|shuts|shutting|slam|slams|slammed|die|dies|died|burst|bursts|bursting|explode|explodes|exploded|exploding|burn|burns|burned|burnt|burning|cover|covers|covered|covering|lift|lifts|lifted|lifting|clear|clears|cleared|clearing)$/],
-  ['arrive', /^(?:return|returns|returned|arrive|arrives|arrived|reach|reaches|reached|enter|enters|entered|come|comes|came|appear|appears|appeared|open|opens|opened|begin|begins|began|begun|start|starts|started|light|lights|lit|woke|landed|landing|heal|heals|healed|recover|recovers|recovered)$/],
-  ['turn', /^(?:turn|turns|turned|cross|crosses|crossed|leave|leaves|left|pass|passes|passed|move|moves|moved|change|changes|changed|become|becomes|became|crack|cracks|cracked|freeze|freezes|froze|freezing|drift|drifts|drifted|drifting|flow|flows|flowed|flowing|sail|sails|sailed|sailing|roll|rolls|rolled|rolling|scatter|scatters|scattered|scattering|blow|blows|blew|blowing|boil|boils|boiled|boiling|fly|flies|flew|flying|swim|swims|swam|swimming|jump|jumps|jumped|jumping|leap|leaps|leapt|leaping|split|splits|splitting|merge|merges|merged|merging|join|joins|joined|joining|separate|separates|separated|separating)$/],
+  ['grow', /^(?:grow|grows|grew|growing|grown|rise|rises|rose|rising|risen|sprout|sprouts|sprouted|bloom|blooms|bloomed|blooming|blossom|blossoms|blossomed|blossoming|expand|expands|expanded|climb|climbs|climbed|soar|soars|soared|swell|swells|swelled|swollen|double|doubles|doubled|doubling|triple|triples|tripled|increase|increases|increased|increasing|multiply|multiplies|multiplied|fill|fills|filled|filling|brighten|brightens|brightened|flood|floods|flooded|flooding|overflow|overflows|overflowed|improve|improves|improved|widen|widens|widened|widening|spread|spreads|spreading|gather|gathers|gathered|gathering|raise|raises|raised|raising|surge|surges|surged|surging|lengthen|lengthens|lengthened|lengthening|thicken|thickens|thickened|thickening|germinate|germinates|germinated|germinating|erupt|erupts|erupted|erupting|deepen|deepens|deepened|deepening|strengthen|strengthens|strengthened|strengthening|broaden|broadens|broadened|broadening|heighten|heightens|heightened|heightening|flourish|flourishes|flourished|flourishing|thrive|thrives|thrived|throve|thriving|prosper|prospers|prospered|prospering|boom|booms|boomed|booming|ripen|ripens|ripened|ripening|matures|matured|maturing|accelerate|accelerates|accelerated|accelerating|intensify|intensifies|intensified|intensifying)$/],
+  ['sink', /^(?:sink|sinks|sank|sinking|sunk|fall|falls|fell|falling|fallen|drop|drops|dropped|descend|descends|descended|collapse|collapses|collapsed|shrink|shrinks|shrank|shrunk|fade|fades|faded|decline|declines|declined|halve|halves|halved|decrease|decreases|decreased|decreasing|melt|melts|melted|melting|dry|dries|dried|drying|thaw|thaws|thawed|thawing|darken|darkens|darkened|worsen|worsens|worsened|break|breaks|broke|broken|narrow|narrows|narrowed|narrowing|thin|thins|thinned|thinning|shatter|shatters|shattered|shattering|snap|snaps|snapped|snapping|crash|crashes|crashed|crashing|lower|lowers|lowered|lowering|tumble|tumbles|tumbled|tumbling|dip|dips|dipped|dipping|recede|recedes|receded|receding|dims|dimmed|dimming|eases|eased|easing|crumble|crumbles|crumbled|crumbling|soften|softens|softened|softening|subside|subsides|subsided|subsiding|wane|wanes|waned|waning|ebbs|ebbed|ebbing|shorten|shortens|shortened|shortening|weaken|weakens|weakened|weakening|dwindle|dwindles|dwindled|dwindling|lessen|lessens|lessened|lessening|diminish|diminishes|diminished|diminishing|reduce|reduces|reduced|reducing|deteriorate|deteriorates|deteriorated|deteriorating|wither|withers|withered|withering|wilt|wilts|wilted|wilting|erode|erodes|eroded|eroding|silt|silts|silted|silting|slow|slows|slowed|slowing|settle|settles|settled|settling|pales|paled|paling)$/],
+  ['vanish', /^(?:disappear|disappears|disappeared|vanish|vanishes|vanished|gone|empty|empties|emptied|stop|stops|stopped|end|ends|ended|close|closes|closed|shut|shuts|shutting|slam|slams|slammed|die|dies|died|burst|bursts|bursting|explode|explodes|exploded|exploding|burn|burns|burned|burnt|burning|cover|covers|covered|covering|lift|lifts|lifted|lifting|clear|clears|cleared|clearing|pop|pops|popped|popping|disperse|disperses|dispersed|dispersing|evaporate|evaporates|evaporated|evaporating|blanketed|blanketing|dissolve|dissolves|dissolved|dissolving|perish|perishes|perished|perishing)$/],
+  ['arrive', /^(?:return|returns|returned|arrive|arrives|arrived|reach|reaches|reached|enter|enters|entered|come|comes|came|appear|appears|appeared|open|opens|opened|begin|begins|began|begun|start|starts|started|light|lights|lit|woke|landed|landing|heal|heals|healed|recover|recovers|recovered|revive|revives|revived|reviving|emerge|emerges|emerged|emerging|surface|surfaces|surfaced|surfacing|awaken|awakens|awakened)$/],
+  ['turn', /^(?:turn|turns|turned|cross|crosses|crossed|leave|leaves|left|pass|passes|passed|move|moves|moved|change|changes|changed|become|becomes|became|crack|cracks|cracked|freeze|freezes|froze|freezing|drift|drifts|drifted|drifting|flow|flows|flowed|flowing|sail|sails|sailed|sailing|roll|rolls|rolled|rolling|scatter|scatters|scattered|scattering|blow|blows|blew|blowing|boil|boils|boiled|boiling|fly|flies|flew|flying|swim|swims|swam|swimming|jump|jumps|jumped|jumping|leap|leaps|leapt|leaping|split|splits|splitting|merge|merges|merged|merging|join|joins|joined|joining|separate|separates|separated|separating|shake|shakes|shook|shaking|rock|rocks|rocked|rocking|tremble|trembles|trembled|trembling|flicker|flickers|flickered|flickering|rustle|rustles|rustled|rustling|flutter|flutters|fluttered|fluttering|walk|walks|walked|walking|run|runs|ran|running|ride|rides|rode|riding|crawl|crawls|crawled|crawling|march|marches|marched|marching|wander|wanders|wandered|wandering|roam|roams|roamed|roaming|stroll|strolls|strolled|strolling|gallop|gallops|galloped|galloping|trot|trots|trotted|trotting|hurry|hurries|hurried|hurrying|rush|rushes|rushed|rushing|dash|dashes|dashed|dashing|race|races|raced|racing|speed|speeds|sped|speeding|creep|creeps|crept|creeping|slide|slides|slid|sliding|glide|glides|glided|gliding|limp|limps|limped|limping|dance|dances|danced|dancing|sway|sways|swayed|swaying|swing|swings|swung|swinging|wave|waves|waved|waving|spin|spins|spun|spinning|rotate|rotates|rotated|rotating|twirl|twirls|twirled|twirling|wobble|wobbles|wobbled|wobbling|glow|glows|glowed|glowing|shine|shines|shone|shining|twinkle|twinkles|twinkled|twinkling|sparkle|sparkles|sparkled|sparkling|pour|pours|poured|pouring|rusts|rusted|rusting|curdle|curdles|curdled|curdling|rots|rotted|rotting|decay|decays|decayed|decaying|steams|steamed|steaming|simmer|simmers|simmered|simmering|sizzle|sizzles|sizzled|sizzling|tighten|tightens|tightened|tightening|loosen|loosens|loosened|loosening|harden|hardens|hardened|hardening|peel|peels|peeled|peeling|greys|greyed|greying|grays|grayed|graying|sours|soured|souring|stales|staled|staling|spoil|spoils|spoiled|spoiling|choke|chokes|choked|choking|ices|iced|icing|stream|streams|streamed|streaming|steadies|steadied|steadying)$/],
+  // Everyday magnitude/life verbs belong here too (probe
+  // 2026-12-24: "the line shortened", "the well deepened",
+  // "trade dwindled", "the market revived", "the garden
+  // flourished", "the rope tightened", "the knot loosened",
+  // "the paint peeled", "dust settled", "snow blanketed the
+  // village", "the lake iced over", "tears streamed" all
+  // answered nothing — or, for tears, the wrong thing: the
+  // noun "tears" matched the tear-down phrasal across its
+  // own verb "streamed"). Bare adjective spellings (slow,
+  // pale, grey, sour, stale) stay out or are guarded below
+  // so "the slow river" and "the sour milk" enact nothing.
+  // Everyday change-of-state verbs belong here too (probe
+  // 2026-12-24: "the volcano erupted", "the water
+  // evaporated", "the wall crumbled", "the flood receded",
+  // "the lamp dimmed", "the pain eased", "the mist
+  // thickened", "the iron rusted", "the kettle steamed" all
+  // answered nothing). Bare noun/adjective spellings (dim,
+  // ease, rust, steam, rot, ebb) are excluded so "a dim
+  // lamp" and "with ease" enact nothing.
+  // Everyday locomotion and oscillation belong with fly/swim/
+  // jump (probe 2026-12-24: "the children ran to the school",
+  // "she walked away", "the horse galloped", "the train sped",
+  // "he rode the bicycle", "the trees swayed", "the lamp
+  // swung", "the wheel spun", "the stars twinkled" all
+  // answered nothing — the layer sat still through the line's
+  // own movement). Static geography and managing a business
+  // are guarded in captionBeats ("the road ran beside the
+  // river", "she ran the shop" do not move).
 ];
 /** Irregular participles are change-verbs only with their
  * auxiliary: "the boat has sunk / was sunk" is an event the
@@ -681,6 +733,27 @@ const PHRASAL_BEATS: [CaptionBeat['kind'], RegExp, RegExp][] = [
   ['sink', /^(?:die|dies|died|dying)$/, /^down$/],
   ['vanish', /^(?:fade|fades|faded|fading)$/, /^away$/],
   ['vanish', /^(?:break|breaks|broke|broken|breaking)$/, /^up$/],
+  // Everyday magnitude/structure phrasals (probe 2026-12-24:
+  // "prices shot up", "the bridge gave way", "the roof caved
+  // in", "the market bounced back" answered nothing — the
+  // layer sat still through the line's whole change).
+  ['grow', /^(?:shoot|shoots|shot|shooting)$/, /^up$/],
+  ['sink', /^(?:give|gives|gave|given|giving)$/, /^way$/],
+  ['sink', /^(?:cave|caves|caved|caving)$/, /^in$/],
+  ['arrive', /^(?:bounce|bounces|bounced|bouncing)$/, /^back$/],
+  // Locomotion with a leaving/returning particle is the
+  // leaving itself, not movement in place (probe 2026-12-24:
+  // "she walked away from the village", "the children ran
+  // back home", "he rode off" answered nothing). Walking
+  // down a road stays the bare turn — it is travel along,
+  // not a sinking.
+  ['vanish', /^(?:walk|walks|walked|walking|run|runs|ran|running|ride|rides|rode|riding|crawl|crawls|crawled|crawling|march|marches|marched|marching|wander|wanders|wandered|wandering|hurry|hurries|hurried|hurrying|rush|rushes|rushed|rushing|dash|dashes|dashed|dashing|gallop|gallops|galloped|galloping|trot|trots|trotted|trotting|creep|creeps|crept|creeping|slide|slides|slid|sliding)$/, /^(?:away|off|out)$/],
+  ['arrive', /^(?:walk|walks|walked|walking|run|runs|ran|running|ride|rides|rode|riding|crawl|crawls|crawled|crawling|march|marches|marched|marching|hurry|hurries|hurried|hurrying|rush|rushes|rushed|rushing|dash|dashes|dashed|dashing|gallop|gallops|galloped|galloping|trot|trots|trotted|trotting|creep|creeps|crept|creeping|slide|slides|slid|sliding)$/, /^back$/],
+  // Blowing/turning out a burning thing extinguishes it
+  // (probe 2026-12-24: "she blew out the candle" only
+  // turned). Guarded in phrasalKind to a burning subject or
+  // object, so "turned out to be a dream" keeps its turn.
+  ['vanish', /^(?:blow|blows|blew|blown|blowing|turn|turns|turned|turning)$/, /^out$/],
 ];
 export function captionBeats(caption: string, duration: number,
   resolve?: (word: string, occurrence: number) => number | null): CaptionBeat[] {
@@ -720,6 +793,15 @@ export function captionBeats(caption: string, duration: number,
     let from = Math.max(0, idx - 3);
     for (let j = idx - 1; j >= from; j--)
       if (/^(?:but|yet|however)$/.test(words[j])) { from = j + 1; break; }
+    // A clause comma ends negation scope the same way
+    // (probe 2026-12-24: "the boat did not sink, it floated
+    // away" answered nothing — the "not" reached across the
+    // comma and suppressed the asserted float). Coordinated
+    // negation ("did not sink, or rise") keeps its scope.
+    for (let j = idx - 1; j >= from; j--)
+      if (punctBetween(j, j + 1) && j + 1 < idx
+        && !/^(?:or|nor|in|indeed|however|really|actually)$/
+          .test(words[j + 1] ?? '')) { from = j + 1; break; }
     const before = words.slice(from, idx);
     // "not only/just/merely sank, it vanished" ASSERTS the sink
     // (probe 2026-12-24: the asserted beat was suppressed, only
@@ -761,7 +843,7 @@ export function captionBeats(caption: string, duration: number,
     // marker and verb ends its scope, and a past-tense verb
     // is never future ("tomorrow's tide rose" still rose).
     const pastVerb = /(?:ed)$/.test(words[idx])
-      || /^(?:grew|rose|sank|fell|shrank|dried|broke|came|left|became|froze|blew|spread|shut|lit|gone|woke|flew|swam|took|sat|stood|burst|split|leapt)$/
+      || /^(?:grew|rose|sank|fell|shrank|dried|broke|came|left|became|froze|blew|spread|shut|lit|gone|woke|flew|swam|took|sat|stood|burst|split|leapt|shot|gave|shook|ran|rode|sped|swung|spun|shone|crept|slid|throve)$/
         .test(words[idx]);
     if (pastVerb) return false;
     const markerAt = (j: number) => words[j] === 'tomorrow'
@@ -811,7 +893,7 @@ export function captionBeats(caption: string, duration: number,
     && !/^(?:the|a|an|this|that|these|those|in|on|at|by|with|to|from|over|under|across|behind|beside|near|up|down|out|away|again|and|but|then)$/
       .test(words[idx + 1])
     && (/(?:ed)$/.test(words[idx + 2] ?? '')
-      || /^(?:was|were|is|are|stood|sat|lay)$/.test(words[idx + 2] ?? '')
+      || /^(?:was|were|is|are|stood|sat|lay|held|kept|hung|shone|grew|rose|fell|came|went|ran|spread|shut|lit)$/.test(words[idx + 2] ?? '')
       || BEAT_FAMILIES.some(([, re]) => re.test(words[idx + 2] ?? '')));
   // Burning is a present activity, not a vanishing, unless
   // something is being burned: "a candle burned in the home"
@@ -845,7 +927,7 @@ export function captionBeats(caption: string, duration: number,
       .test(words[idx])) return false;
     let j = idx - 1;
     while (/^(?:slowly|quietly|gently|finally|then)$/.test(words[j] ?? '')) j--;
-    return !/^(?:mist|fog|cloud|clouds|smoke|darkness|haze)$/
+    return !/^(?:mist|fog|cloud|clouds|smoke|darkness|haze|sky|air)$/
       .test(words[j] ?? '');
   };
   // Bare "dry" is usually the adjective ("the dry fields
@@ -855,15 +937,27 @@ export function captionBeats(caption: string, duration: number,
     /^(?:landed|landing)$/.test(words[idx])
     && /^(?:the|a|an)$/.test(words[idx + 1] ?? '')
     && /^(?:job|deal|role|contract|part)$/.test(words[idx + 2] ?? '');
+  // Popping into a shop is a visit, not a balloon bursting.
+  const popVisit = (idx: number) =>
+    /^(?:pop|pops|popped|popping)$/.test(words[idx])
+    && words[idx + 1] === 'into';
   const dryAdjective = (idx: number) => words[idx] === 'dry'
     && words[idx + 1] !== 'up';
+  // Bare "slow" before a noun is the adjective ("a very slow
+  // river flowed" must not sink on "slow"); the verb takes a
+  // prepositional/adverb tail ("prices slow after the fair").
+  const slowAdjective = (idx: number) => words[idx] === 'slow'
+    && !!words[idx + 1]
+    && !/^(?:after|before|in|on|at|by|with|to|from|down|up|again|and|but|then|now|today)$/
+      .test(words[idx + 1])
+    && !/(?:ly)$/.test(words[idx + 1]);
   // Ambiguous base forms right after a determiner are nouns,
   // not events: "the wall broke in the flood" must not grow
   // the flood, "the light disappeared" must not arrive the
   // light before it vanishes (probe 2026-12-24).
   const nounAfterDeterminer = (idx: number) =>
     /^(?:the|a|an|this|that|these|those)$/.test(words[idx - 1] ?? '')
-    && /^(?:flood|light|crack|break|fill|double|triple|increase|decrease|burn|freeze|thaw|melt|spread|drift|flow|cover|lift|gather|scatter|roll|sail|blow|burst|split|crash|landing|wake|jump|leap)$/
+    && /^(?:flood|light|crack|break|fill|double|triple|increase|decrease|burn|freeze|thaw|melt|spread|drift|flow|cover|lift|gather|scatter|roll|sail|blow|burst|split|crash|landing|wake|jump|leap|walk|run|ride|race|rush|speed|dance|march|crawl|slide|glide|wave|waves|swing|spin|glow|pour|rock|rocks|slow|surface|spoils|icing|stream|blanket|peel|boom|mature)$/
       .test(words[idx]);
   // A plural noun subject that spells like a verb: "leaves
   // fell down", "the lights faded" — the change-verb right
@@ -872,9 +966,10 @@ export function captionBeats(caption: string, duration: number,
   // verb use ("the boat leaves the harbour") has its object
   // or tail after it, not another change-verb.
   const nounBeforeVerb = (idx: number) =>
-    /^(?:leaves|lights|falls|drops|burns|cracks)$/.test(words[idx])
+    /^(?:leaves|lights|falls|drops|burns|cracks|waves|runs|walks|stream|peel|surface|icing|boom)$/.test(words[idx])
     && !!words[idx + 1] && !punctBetween(idx, idx + 1)
     && (BEAT_FAMILIES.some(([, re]) => re.test(words[idx + 1]))
+      || /(?:ed)$/.test(words[idx + 1])
       || /^(?:go|goes|went|turn|turns|turned)$/.test(words[idx + 1]));
   // A purpose infinitive is an intention, not a happening:
   // "built a dam to stop the flood" vanished the flood,
@@ -883,7 +978,7 @@ export function captionBeats(caption: string, duration: number,
   // is the event itself and still answers; only patient
   // verbs are suppressed, so "turned to leave" keeps leaving.
   const purposeInfinitive = (idx: number) => words[idx - 1] === 'to'
-    && /^(?:sink|drop|close|open|empty|stop|end|start|begin|grow|expand|shrink|turn|move|change|fade|melt|dry|double|triple|halve|increase|decrease|fill|flood|burn|break|heal|light|freeze|thaw|brighten|darken|vanish|disappear|die|shut|cover|widen|narrow|spread|gather|scatter|drift|flow|carry|sweep|wash|tear|cut|knock|bring|send|take|throw|chase|drive|push|pull|blow|go|put|run|set|catch|burst|calm|slow|wake|land|explode|snap|split|merge|fly|swim|jump|leap|pick|cool|warm|heat|stand|sit|slip|crash|join|separate)$/
+    && /^(?:sink|drop|close|open|empty|stop|end|start|begin|grow|expand|shrink|turn|move|change|fade|melt|dry|double|triple|halve|increase|decrease|fill|flood|burn|break|heal|light|freeze|thaw|brighten|darken|vanish|disappear|die|shut|cover|widen|narrow|spread|gather|scatter|drift|flow|carry|sweep|wash|tear|cut|knock|bring|send|take|throw|chase|drive|push|pull|blow|go|put|run|set|catch|burst|calm|slow|wake|land|explode|snap|split|merge|fly|swim|jump|leap|pick|cool|warm|heat|stand|sit|slip|crash|join|separate|walk|ride|crawl|march|wander|hurry|rush|gallop|trot|dance|sway|swing|spin|glow|pour|blossom|disperse|deepen|strengthen|broaden|heighten|shorten|weaken|lessen|reduce|tighten|loosen|harden|peel|settle|revive|dissolve|blanket|choke|spoil|erode|flourish|thrive|prosper|ripen)$/
       .test(words[idx])
     && !/^(?:began|begins|begin|started|starts|start|continued|continues|kept|managed)$/
       .test(words[idx - 2] ?? '');
@@ -911,6 +1006,17 @@ export function captionBeats(caption: string, duration: number,
       for (let j = idx + 1; j <= Math.min(words.length - 1, idx + 5); j++) {
         if (particle.test(words[j])) {
           if (punctBetween(idx, j)) return null;
+          // The particle belongs to an intervening past-tense
+          // verb, not to this word: "tears streamed down her
+          // face" matched tear+down across "streamed" and
+          // vanished the tears (probe 2026-12-24). A patient
+          // named by an -ed noun after a determiner ("carried
+          // the wounded away") keeps its phrasal beat.
+          if (j > idx + 1
+            && (/(?:ed)$/.test(words[j - 1])
+              || BEAT_FAMILIES.some(([, re]) => re.test(words[j - 1])))
+            && !/^(?:the|a|an|this|that|these|those|his|her|their|my|your)$/
+              .test(words[j - 2] ?? '')) return null;
           if (words[j] === 'down' && words[j + 1] === 'on'
             && /^(?:cut|cuts|cutting)$/.test(words[idx])) return null;
           if (/^(?:the|a|an|this|that|these|those)$/.test(words[idx - 1] ?? '')
@@ -930,6 +1036,11 @@ export function captionBeats(caption: string, duration: number,
             && words[j] === 'out'
             && /^(?:light|candle|lamp|fire|flame|flames|lantern)$/
               .test(subjectBefore())) return 'vanish';
+          // The tide going out is a receding, not a departure
+          // in place (probe 2026-12-24: it only turned).
+          if (/^(?:go|goes|went|going|gone)$/.test(words[idx])
+            && words[j] === 'out'
+            && subjectBefore() === 'tide') return 'sink';
           if (/^(?:put|puts|putting)$/.test(words[idx])
             && words[j] === 'out'
             && !/^(?:fire|lamp|candle|light|flame|flames|lantern)$/
@@ -944,7 +1055,14 @@ export function captionBeats(caption: string, duration: number,
             && !(words[j + 1] === 'of'
               && words.slice(j + 2, j + 5).some(w =>
                 /^(?:money|time|water|food|fuel|supply|supplies|patience|luck|rice|grain)$/.test(w))))
-            return null;
+            // Not a resource ending: a person/animal running
+            // out is leaving (probe 2026-12-24: "the children
+            // ran out of the house" — silent only because run
+            // had no bare family). Out of breath/steam is
+            // neither.
+            return words[j + 1] === 'of'
+              && /^(?:breath|steam)$/.test(words[j + 2] ?? '')
+              ? null : 'vanish';
           if (/^(?:set|sets|setting)$/.test(words[idx])
             && /^(?:out|off)$/.test(words[j])
             && /^(?:the|a|an|this|that|these|those)$/.test(words[j + 1] ?? ''))
@@ -983,6 +1101,18 @@ export function captionBeats(caption: string, duration: number,
             && words[j] === 'in'
             && !/^(?:rain|darkness|night|winter|fog|mist|cold|storm|monsoon|dusk)$/
               .test(subjectBefore())) return null;
+          // Blowing/turning out is extinguishing only with a
+          // burning thing as subject or object; "turned out
+          // to be a dream" and "blew out a breath" keep the
+          // bare turn.
+          if (/^(?:blow|blows|blew|blown|blowing|turn|turns|turned|turning)$/
+              .test(words[idx])
+            && words[j] === 'out'
+            && !/^(?:candle|lamp|light|fire|flame|flames|lantern)$/
+              .test(subjectBefore())
+            && !words.slice(idx + 1, j + 4).some(w =>
+              /^(?:candle|lamp|light|fire|flame|flames|lantern)$/.test(w)))
+            return null;
           return kind;
         }
         if (/^(?:to|from|in|on|at|by|with|across|over|under|beside|behind|near|and|but|then|when|while|as)$/
@@ -991,22 +1121,236 @@ export function captionBeats(caption: string, duration: number,
     }
     return null;
   };
+  // Comparative change: the adjective carries the direction,
+  // not the copula (probe 2026-12-24: "the river got wider",
+  // "the crowd got bigger", "prices got higher" answered
+  // nothing; "the night grew darker", "the road grew
+  // narrower", "the village grew quiet" answered GROW — the
+  // layer swelled while the line darkened/narrowed/quieted;
+  // "the bag became heavier" only turned). The beat lands on
+  // the adjective as spoken and replaces the copula's bare
+  // family beat. A comparative describing a noun ("the bigger
+  // boat crossed"), a comparison of state ("taller than her
+  // brother"), getting ready and becoming a teacher are
+  // not this change and keep their old reading.
+  const comparativeBeat = (idx: number):
+    { kind: CaptionBeat['kind']; adjIdx: number } | null => {
+    if (!/^(?:get|gets|got|getting|become|becomes|became|becoming|grow|grows|grew|growing|turn|turns|turned|turning|go|goes|went|going|fall|falls|fell|falling|come|comes|came|coming|draw|draws|drew|drawing|move|moves|moved|moving)$/
+      .test(words[idx])) return null;
+    // "more crowded / less expensive": the quantifier carries
+    // the direction for adjectives with no comparative form.
+    // "more and more crowded" is the same change spoken
+    // longer (probe 2026-12-24: it only turned).
+    if (/^(?:more|less)$/.test(words[idx + 1] ?? '')
+      && /^(?:crowded|expensive|popular|common|difficult|dangerous|busy)$/
+        .test(words[idx + 2] ?? ''))
+      return { kind: words[idx + 1] === 'more' ? 'grow' : 'sink',
+        adjIdx: idx + 2 };
+    if (/^(?:more|less)$/.test(words[idx + 1] ?? '')
+      && words[idx + 2] === 'and' && words[idx + 3] === words[idx + 1]
+      && /^(?:crowded|expensive|popular|common|difficult|dangerous|busy|empty|dark|quiet)$/
+        .test(words[idx + 4] ?? ''))
+      return { kind: words[idx + 1] === 'more' ? 'grow' : 'sink',
+        adjIdx: idx + 4 };
+    // A degree word between copula and adjective is the same
+    // change (probe 2026-12-24: "the river got much wider"
+    // answered nothing, "the night grew very dark" answered
+    // GROW — the layer swelled while the line darkened). With
+    // a degree word the base adjective is a change too ("got
+    // very big", "became so quiet").
+    const degree = /^(?:much|very|far|still|even|rather|quite|so|increasingly|gradually)$/
+      .test(words[idx + 1] ?? '');
+    const adjIdx = idx + (degree ? 2 : 1);
+    const adj = words[adjIdx] ?? '';
+    // Approach verbs only arrive nearer; "came dark" and
+    // "moved wider" are not readings this helper invents.
+    if (/^(?:come|comes|came|coming|draw|draws|drew|drawing|move|moves|moved|moving)$/
+      .test(words[idx]))
+      return /^(?:closer|nearer)$/.test(adj)
+        ? { kind: 'arrive', adjIdx }
+        : /^(?:farther|further)$/.test(adj)
+          ? { kind: 'sink', adjIdx } : null;
+    if (/^(?:fall|falls|fell|falling)$/.test(words[idx])
+      && !/^(?:silent|quiet|asleep|ill|sick|still)$/.test(adj))
+      return null;
+    const kind: CaptionBeat['kind'] | null =
+      /^(?:bigger|larger|wider|higher|taller|longer|deeper|thicker|heavier|stronger|brighter|hotter|warmer|fuller|louder|faster|richer|greener|sharper|busier|better)$/
+        .test(adj) ? 'grow'
+      : /^(?:smaller|narrower|lower|shorter|shallower|thinner|lighter|weaker|darker|colder|cooler|softer|quieter|slower|emptier|poorer|farther|further|worse|silent|quiet|dark|cold|tired|asleep|ill|sick|still|calm|pale|old|dry)$/
+        .test(adj) ? 'sink'
+      : /^(?:empty)$/.test(adj) ? 'vanish'
+      : /^(?:closer|nearer|awake|alive|visible)$/.test(adj) ? 'arrive'
+      : /^(?:red|white|grey|gray|green|wet|hard|angry|happy|sad|famous)$/
+        .test(adj) ? 'turn'
+      : degree && /^(?:big|large|wide|high|tall|long|deep|thick|heavy|strong|bright|hot|warm|full|loud|fast|rich|busy)$/
+        .test(adj) ? 'grow'
+      : degree && /^(?:small|narrow|low|short|shallow|thin|weak|soft|slow|poor)$/
+        .test(adj) ? 'sink' : null;
+    return kind ? { kind, adjIdx } : null;
+  };
+  // A change the line says did NOT quite happen, was only
+  // attempted/decided, or is merely possible/obligatory must
+  // not happen on screen (probe 2026-12-24: "the boat almost
+  // sank", "the boat failed to rise", "she refused to leave",
+  // "the market may close", "the boat must leave", "the boat
+  // should have left" all enacted the change). Scope is the
+  // governing words right before the verb, so asserted twins
+  // stay: "almost every boat sank" (almost scopes "every"),
+  // "nearly all fell asleep", "tried hard and the gate
+  // opened", "the boat had to leave" (it did), "the boat must
+  // have left" (inferred actual), "the boat just sank".
+  const nonAsserted = (idx: number, beatIdx: number) => {
+    const nearMiss = (at: number) => /^(?:almost|nearly)$/.test(words[at] ?? '');
+    if (nearMiss(idx - 1)
+      || (nearMiss(idx - 2)
+        && /^(?:had|has|have|was|were|is|are|completely|entirely|totally|fully)$/
+          .test(words[idx - 1] ?? ''))
+      || (beatIdx > idx && nearMiss(beatIdx - 1))
+      || (words[idx - 2] === 'all' && words[idx - 1] === 'but'))
+      return true;
+    // Attempt / refusal / decision infinitive: the governing
+    // verb sits just before "to" ("tried in vain to rise");
+    // aspectual/managed success ("managed to rise") answers.
+    if (words[idx - 1] === 'to'
+      && words.slice(Math.max(0, idx - 4), idx - 1).some(w =>
+        /^(?:tried|try|trying|attempted|attempt|failed|fail|refused|refuse|declined|unable|decided|agreed|promised)$/
+          .test(w)))
+      return true;
+    // Modal possibility/obligation is not an event; "should/
+    // may have sunk" is counterfactual/uncertain, while "must
+    // have left" infers it happened and keeps its beat.
+    if (/^(?:may|must|should|can)$/.test(words[idx - 1] ?? '')
+      || (words[idx - 1] === 'have'
+        && /^(?:should|may)$/.test(words[idx - 2] ?? ''))
+      || (words[idx - 1] === 'to'
+        && /^(?:ought|needs|need|has|have|is|are)$/.test(words[idx - 2] ?? '')))
+      return true;
+    return false;
+  };
+  // An aspectual governor and its change-verb are ONE change,
+  // not two beats (probe 2026-12-24: "the boat began to sink"
+  // arrived AND sank, "the river started rising" arrived AND
+  // grew, "the rain stopped falling" vanished AND sank,
+  // "prices stopped rising" vanished the prices while they
+  // rose — the layer pulsed against itself on one word).
+  // Begin/start yields: the change-verb answers alone, as
+  // managed/continued already did. Stop/cease/quit owns the
+  // beat and its gerund does not re-enact: precipitation or
+  // wind stopping ends (vanish), anything else settles
+  // (turn) — prices that stopped rising stay on screen.
+  // Stopping a plain thing settles it the same way ("she
+  // stopped the boat" must not fade the boat out); stopping
+  // fire/flood ends it. Beginning a plain thing or an
+  // activity with no change-verb ("began the journey", "it
+  // began to rain") keeps its arrival.
+  const changeAt = (at: number) => !!words[at]
+    && (BEAT_FAMILIES.some(([, re]) => re.test(words[at]))
+      || !!comparativeBeat(at) || !!phrasalKind(at));
+  const subjectWord = (idx: number) => {
+    let j = idx - 1;
+    while (/^(?:the|a|an|this|that|these|those|slowly|quietly|gently|finally|then|had|has|have|was|were|is|are)$/
+      .test(words[j] ?? '')) j--;
+    return words[j] ?? '';
+  };
+  const aspectual = (idx: number):
+    { suppress: boolean; kind?: CaptionBeat['kind'] } => {
+    const word = words[idx];
+    // The gerund a cessation governs does not enact beside it.
+    if (/(?:ing)$/.test(word) && changeAt(idx)
+      && /^(?:stop|stops|stopped|stopping|cease|ceases|ceased|ceasing|quit|quits|quitting)$/
+        .test(words[idx - 1] ?? ''))
+      return { suppress: true };
+    if (/^(?:begin|begins|began|beginning|start|starts|started|starting)$/
+      .test(word)
+      && ((words[idx + 1] === 'to' && changeAt(idx + 2))
+        || (/(?:ing)$/.test(words[idx + 1] ?? '') && changeAt(idx + 1))))
+      return { suppress: true };
+    if (/^(?:stop|stops|stopped|stopping|cease|ceases|ceased|ceasing|quit|quits|quitting)$/
+      .test(word)) {
+      if (/(?:ing)$/.test(words[idx + 1] ?? ''))
+        return { suppress: false,
+          kind: /^(?:rain|snow|storm|wind|hail)$/.test(subjectWord(idx))
+            ? 'vanish' : 'turn' };
+      if (/^(?:the|a|an|this|that|these|those)$/.test(words[idx + 1] ?? '')
+        && words[idx + 2])
+        return { suppress: false,
+          kind: /^(?:fire|flood|rain|storm)$/.test(words[idx + 2])
+            ? 'vanish' : 'turn' };
+    }
+    return { suppress: false };
+  };
+  // Locomotion readings that are not movement: static
+  // geography ("the road ran beside the river") and managing
+  // a business ("she ran the shop for ten years") must not
+  // move their layer (probe 2026-12-24). A phrasal particle
+  // ("the river ran dry", "time ran out") is a real change
+  // and keeps its beat.
+  const locomotionNotEvent = (idx: number) => {
+    if (/^(?:run|runs|ran|running)$/.test(words[idx])
+      && words[idx + 1] === 'out' && words[idx + 2] === 'of'
+      && /^(?:breath|steam)$/.test(words[idx + 3] ?? '')) return true;
+    if (!/^(?:run|runs|ran|running|walk|walks|walked|walking)$/
+      .test(words[idx]) || phrasalKind(idx)) return false;
+    if (/^(?:road|path|line|track|border)$/.test(subjectWord(idx)))
+      return true;
+    return /^(?:run|runs|ran|running)$/.test(words[idx])
+      && /^(?:the|a|an|this|that)$/.test(words[idx + 1] ?? '')
+      && /^(?:shop|business|company|store|market|school|hotel|farm|bakery|stall)$/
+        .test(words[idx + 2] ?? '');
+  };
+  // The sun/moon setting is the day's sinking (probe
+  // 2026-12-24: "the sun set behind the hills" answered
+  // nothing while "the sun rose" grew). Setting a table or a
+  // record is not, so only a celestial subject answers.
+  const celestialSet = (idx: number) =>
+    /^(?:set|sets|setting)$/.test(words[idx])
+    && /^(?:sun|moon)$/.test(subjectWord(idx));
+  // Dawn/day breaking is the day arriving, not a thing
+  // breaking (probe 2026-12-24: "dawn broke over the
+  // village" sank). A wall/bridge breaking keeps its sink.
+  const dawnBreak = (idx: number) =>
+    /^(?:break|breaks|broke|breaking)$/.test(words[idx])
+    && /^(?:dawn|day)$/.test(subjectWord(idx));
   const beats: CaptionBeat[] = [];
   words.forEach((word, idx) => {
+    // The adjective of a comparative beat ("became empty",
+    // "became very empty", "became more and more empty")
+    // must not emit its own bare-family beat beside it.
+    if ([1, 2, 4].some(back => comparativeBeat(idx - back)?.adjIdx === idx))
+      return;
+    const asp = aspectual(idx);
+    if (asp.suppress) return;
     const fam = BEAT_FAMILIES.find(([, re]) => re.test(word));
     // A phrasal particle overrides the bare verb's family
     // ("blew" alone turns, "blew the roof off" vanishes the
     // roof) and gives a beat to verbs that have none alone.
-    const kind = phrasalKind(idx) ?? fam?.[0];
-    if (kind && !questioned.has(idx) && participleEvent(idx) && !stateAdjective(idx) && !adjectivePhrase(idx) && !burnWithoutObject(idx) && !liftClearNotWeather(idx) && !dryAdjective(idx) && !landedIdiom(idx) && !nounAfterDeterminer(idx) && !nounBeforeVerb(idx) && !purposeInfinitive(idx) && !negated(idx) && !imagined(idx) && !future(idx)) beats.push({ word, kind, wordIndex: idx,
+    // A comparative adjective overrides both ("grew darker"
+    // sinks; it does not grow).
+    const comp = comparativeBeat(idx);
+    const kind = asp.kind ?? comp?.kind ?? phrasalKind(idx)
+      ?? (celestialSet(idx) ? 'sink' : dawnBreak(idx) ? 'arrive' : fam?.[0]);
+    const beatIdx = comp?.adjIdx ?? idx;
+    const beatWord = words[beatIdx];
+    // Purpose "to get wider" is intention, not happening;
+    // aspectual "began to grow darker" is the event itself.
+    const purposeComp = !!comp && words[idx - 1] === 'to'
+      && !/^(?:began|begins|begin|started|starts|start|continued|continues|kept|managed)$/
+        .test(words[idx - 2] ?? '');
+    // A past copula is never future ("got wider" with a
+    // trailing time word still happened); "will get wider"
+    // and "tomorrow it gets wider" stay future.
+    const compFuture = !!comp
+      && !/^(?:got|became|grew|turned|went|fell|came|drew|moved)$/.test(word)
+      && future(idx);
+    if (kind && !purposeComp && !compFuture && !nonAsserted(idx, beatIdx) && !questioned.has(idx) && participleEvent(idx) && !stateAdjective(idx) && !adjectivePhrase(idx) && !burnWithoutObject(idx) && !liftClearNotWeather(idx) && !dryAdjective(idx) && !slowAdjective(idx) && !popVisit(idx) && !landedIdiom(idx) && !nounAfterDeterminer(idx) && !nounBeforeVerb(idx) && !locomotionNotEvent(idx) && !purposeInfinitive(idx) && !negated(idx) && !imagined(idx) && (comp || !future(idx))) beats.push({ word: beatWord, kind, wordIndex: beatIdx,
       // Beat on the verb as actually spoken, not its proportional
       // position (probe: "sank" spoken 4.6s, beat peaked 2.45s).
       at: snapFrameTime(Math.min(duration - 0.45, Math.max(0.15,
         // Occurrence-aware: "rose, fell, rose again" — the
         // second rise must answer on ITS spoken time, not
         // replay the first one's (probe 2026-12-24).
-        resolve?.(word, words.slice(0, idx).filter(w => w === word).length)
-          ?? idx / Math.max(1, words.length) * duration))) });
+        resolve?.(beatWord, words.slice(0, beatIdx).filter(w => w === beatWord).length)
+          ?? beatIdx / Math.max(1, words.length) * duration))) });
   });
   return beats;
 }
@@ -1084,7 +1428,7 @@ export function beatsForLayer(beats: CaptionBeat[], caption: string,
     // bare "the wind blew" keeps the wind as owner).
     const particleAfter = tokens.slice(bi + 1, bi + 6)
       .some(t => /^(?:away|off|down|back|up|on)$/.test(t.word));
-    if (/^(?:sink|sinks|sank|sunk|drop|drops|dropped|close|closes|closed|shut|shuts|slam|slams|slammed|open|opens|opened|empty|empties|emptied|stop|stops|stopped|end|ends|ended|start|starts|started|begin|begins|began|begun|grow|grows|grew|grown|expand|expands|expanded|shrink|shrinks|shrank|shrunk|turn|turns|turned|move|moves|moved|change|changes|changed|fade|fades|faded|melt|melts|melted|dry|dries|dried|thaw|thaws|thawed|double|doubles|doubled|triple|triples|tripled|halve|halves|halved|increase|increases|increased|decrease|decreases|decreased|fill|fills|filled|flood|floods|flooded|brighten|brightens|brightened|darken|darkens|darkened|burn|burns|burned|burnt|break|breaks|broke|heal|heals|healed|light|lights|lit|crack|cracks|cracked|freeze|freezes|froze|shatter|shatters|shattered|widen|widens|widened|narrow|narrows|narrowed|thin|thins|thinned|cover|covers|covered|spread|spreads|scatter|scatters|scattered|carry|carries|carried|carrying|sweep|sweeps|swept|sweeping|wash|washes|washed|washing|take|takes|took|taken|send|sends|sent|drive|drives|drove|driven|throw|throws|threw|thrown|chase|chases|chased|push|pushes|pushed|tear|tears|tore|torn|cut|cuts|cutting|knock|knocks|knocked|pull|pulls|pulled|bring|brings|brought|put|puts|calm|calms|calmed|slow|slows|slowed|wake|wakes|woke|pick|picks|picked|cool|cools|cooled|warm|warms|warmed|heat|heats|heated|explode|explodes|exploded|split|splits|merge|merges|merged|join|joins|joined|separate|separates|separated)$/
+    if (/^(?:sink|sinks|sank|sunk|drop|drops|dropped|close|closes|closed|shut|shuts|slam|slams|slammed|open|opens|opened|empty|empties|emptied|stop|stops|stopped|end|ends|ended|start|starts|started|begin|begins|began|begun|grow|grows|grew|grown|expand|expands|expanded|shrink|shrinks|shrank|shrunk|turn|turns|turned|move|moves|moved|change|changes|changed|fade|fades|faded|melt|melts|melted|dry|dries|dried|thaw|thaws|thawed|double|doubles|doubled|triple|triples|tripled|halve|halves|halved|increase|increases|increased|decrease|decreases|decreased|fill|fills|filled|flood|floods|flooded|brighten|brightens|brightened|darken|darkens|darkened|burn|burns|burned|burnt|break|breaks|broke|heal|heals|healed|light|lights|lit|crack|cracks|cracked|freeze|freezes|froze|shatter|shatters|shattered|widen|widens|widened|narrow|narrows|narrowed|thin|thins|thinned|cover|covers|covered|spread|spreads|scatter|scatters|scattered|carry|carries|carried|carrying|sweep|sweeps|swept|sweeping|wash|washes|washed|washing|take|takes|took|taken|send|sends|sent|drive|drives|drove|driven|throw|throws|threw|thrown|chase|chases|chased|push|pushes|pushed|tear|tears|tore|torn|cut|cuts|cutting|knock|knocks|knocked|pull|pulls|pulled|bring|brings|brought|put|puts|calm|calms|calmed|slow|slows|slowed|wake|wakes|woke|pick|picks|picked|cool|cools|cooled|warm|warms|warmed|heat|heats|heated|explode|explodes|exploded|split|splits|merge|merges|merged|join|joins|joined|separate|separates|separated|dims|dimmed|eases|eased|thicken|thickens|thickened|soften|softens|softened|crumble|crumbles|crumbled|deepen|deepens|deepened|strengthen|strengthens|strengthened|broaden|broadens|broadened|heighten|heightens|heightened|ripen|ripens|ripened|shorten|shortens|shortened|weaken|weakens|weakened|lessen|lessens|lessened|reduce|reduces|reduced|diminish|diminishes|diminished|erode|erodes|eroded|tighten|tightens|tightened|loosen|loosens|loosened|harden|hardens|hardened|peel|peels|peeled|settle|settles|settled|blanket|blankets|blanketed|choke|chokes|choked|dissolve|dissolves|dissolved|revive|revives|revived|spoil|spoils|spoiled|sours|soured|steadies|steadied)$/
       .test(beat.word)
       || (particleAfter
         && /^(?:blow|blows|blew|blown|blowing|drift|drifts|drifted|drifting|sail|sails|sailed|sailing|roll|rolls|rolled|rolling|float|floats|floated|floating)$/
@@ -1529,7 +1873,79 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
               || /^(?:farmer|woman|man|children|team|crowd|girl|boy|bride|groom|horseman|family|crew)$/i.test(hits[0].cue)
               || ['food','home','winter','animal','mountain','forge','farm','perfume','bridge','boat','sea','rain','village','forest','school','space','solar','train','moon','singer','fletcher','mushroom','quill','kenteweaver','flaxlinen'].includes(hits[0].kind))) // a neighbouring weaving craft named only by shared draping/weave vocabulary in a reaction line is context; the established weaver's cloth is what brides/neighbours handle (blind songket/raffia) // archers reacting to a bowyer's bow are not a fletcher picture (blind bowyer) // a choir asking for the hymn again reacts to the harp, not a singer picture (blind harp) // setting named in a reaction line (a bridge drifted under, snow cheered in) is not the subject (blind coracle/aurora); context named in a reaction line (a perfumer buying every drop is reacting to the lavender still, blind lavender) (cook/window/snow, a smith's forge, a cook's harvest) is not what the reaction is about
           || (pronounObject && (personCue || !hits[0] || GENERIC_KINDS.includes(hits[0].kind) || reactionLine))); // 'carried it home' — it is the basket, home is only where it goes
-      const modelLine = options.modelPlan?.lines.find(l => l.i === i) ?? null;
+      const rawModelLine = options.modelPlan?.lines.find(l => l.i === i) ?? null;
+      // Owner verdict live a9351b8 "nothing is good yet" — root
+      // cause: a lazy Qwen plan is DEMOTED by validation to
+      // typography grammar (subject emptied, layers zeroed), and
+      // the bridge then trusted that grammar absolutely: no
+      // caption subject, no topic composition, no companions —
+      // bare headline on a poster every scene, WORSE than no
+      // Qwen at all (brain alone composes three objects). A
+      // grammar only suppresses composition when the line earns
+      // it: data needs its value spoken, list needs its items
+      // spoken, map needs a place, typography/concept need a
+      // line with nothing drawable and no topic to compose.
+      // Unearned grammar falls back to a subject scene and the
+      // brain/topic composition below carries it.
+      const captionWordSet = new Set(scene.caption.toLowerCase()
+        .split(/[^a-z0-9]+/).filter(Boolean));
+      // Figure equivalence: a data value "40" is spoken when the
+      // line says "Forty taka" — without it earned data grammar
+      // was demoted and drawn art replaced the data art.
+      const figureWords: Record<string, string[]> = {
+        '0': ['zero'], '1': ['one'], '2': ['two'], '3': ['three'],
+        '4': ['four'], '5': ['five'], '6': ['six'], '7': ['seven'],
+        '8': ['eight'], '9': ['nine'], '10': ['ten'], '11': ['eleven'],
+        '12': ['twelve'], '13': ['thirteen'], '14': ['fourteen'],
+        '15': ['fifteen'], '16': ['sixteen'], '17': ['seventeen'],
+        '18': ['eighteen'], '19': ['nineteen'], '20': ['twenty'],
+        '30': ['thirty'], '40': ['forty'], '50': ['fifty'],
+        '60': ['sixty'], '70': ['seventy'], '80': ['eighty'],
+        '90': ['ninety'], '100': ['hundred'], '1000': ['thousand'],
+      };
+      const spokenToken = (t: string) => captionWordSet.has(t)
+        || captionWordSet.has(t.replace(/s$/, ''))
+        || captionWordSet.has(`${t}s`)
+        || (figureWords[t] ?? []).some(w => captionWordSet.has(w))
+        || Object.entries(figureWords).some(([d, ws]) =>
+          ws.includes(t) && captionWordSet.has(d));
+      const spokenWord = (w: string | null | undefined) => !!w
+        && w.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)
+          .every(spokenToken);
+      const topicish = /\b(?:clean|green|sustainable|corporations?|companies|product|advertisement|advertising|mountains?|guardian|fond of)\b/i
+        .test(scene.caption);
+      const drawableLine = hits.length > 0 || topicish;
+      const grammarEarned = !rawModelLine
+        || rawModelLine.grammar === 'subject'
+        || rawModelLine.grammar === 'comparison'
+        || (rawModelLine.grammar === 'data' && spokenWord(rawModelLine.value))
+        || (rawModelLine.grammar === 'list'
+          && rawModelLine.items.filter(it => spokenWord(it)).length >= 2)
+        || (rawModelLine.grammar === 'map'
+          && /\b(?:map|journey|travel\w*|country|world|coast|river|village|city|town|island|district|region)\b/i
+            .test(scene.caption))
+        || (rawModelLine.grammar === 'concept'
+          && !!brain.lines[i].concept
+          && (!drawableLine
+            // Brain and model agree the line IS the concept
+            // (Patience carried the family): generic people
+            // hits do not demote earned concept art.
+            || [rawModelLine.subject, rawModelLine.hero].some(w =>
+              !!w && brain.lines[i].concept!.name.toLowerCase()
+                .includes(w.toLowerCase()))))
+        || (rawModelLine.grammar === 'typography' && !drawableLine);
+      // A subject the model repeats across the video on lines
+      // that never name it is the lazy-model freeze she saw as
+      // "one illustration repeating every scene" — drop it and
+      // let this line's own subject/topic compose instead.
+      const repeatedSubject = !!rawModelLine?.subject
+        && !spokenWord(rawModelLine.subject)
+        && (options.modelPlan?.lines.filter(l =>
+          l.subject.toLowerCase() === rawModelLine.subject.toLowerCase()).length ?? 0) >= 3;
+      const modelLine = rawModelLine && (!grammarEarned || repeatedSubject)
+        ? { ...rawModelLine, grammar: 'subject' as const,
+            subject: repeatedSubject ? '' : rawModelLine.subject }
+        : rawModelLine;
       // Model grammar composes the scene: typography/concept/
       // comparison/data/list/map are not literal-subject scenes,
       // so no brain subject is stacked under them.
@@ -1555,10 +1971,16 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
          /^(cat|kitten|animal)$/i.test(modelSubjectRaw.cue))
         ? modelSubjectRaw : null;
       const modelHit = modelSubject ? { ...modelSubject, cue: modelLine!.cueWord || modelLine!.subject, cueIndex: 0 } : null;
-      let captionHit = modelGrammarScene ? null : modelLine ? modelHit : (inheritEstablished ? establishedSubject
+      const brainHit = inheritEstablished ? establishedSubject
         : metaphorIn(scene.caption) && hits[0]?.kind !== 'candle' && brain.lines[i].concept ? null // a performed battle scene is not Conflict: the brain's honest concept decides, not the raw metaphor word (blind shadow puppet)
         : conceptLine && (!hits[0] || ['home','food','animal'].includes(hits[0].kind)) ? null
-        : hits[0] ?? (continues && !conceptLine ? establishedSubject : null));
+        : hits[0] ?? (continues && !conceptLine ? establishedSubject : null);
+      // A model line with no drawable subject (emptied by
+      // validation, beyond-library with no art drawn, repeated
+      // freeze dropped above) must not erase the line's own
+      // subject: brain hit carries, topic fill composes.
+      let captionHit = modelGrammarScene ? null
+        : modelLine ? modelHit ?? brainHit : brainHit;
       // Generic people/home/chart/time never overwrite the
       // established concrete subject a reaction is reacting to.
       if (hits[0] && !inheritEstablished && !GENERIC_KINDS.includes(hits[0].kind))
@@ -1926,7 +2348,12 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
       const hasPrimaryArt = !!captionHit || !!options.modelArt?.[i];
       let modelExtraHits: typeof hits = [];
       if (modelLine?.layers?.length && hasPrimaryArt && !modelGrammarScene) {
-        const primaryKind = captionHit?.kind ?? modelSubjectRaw?.kind;
+        // Drawn art IS the primary: captionHit may be a planned
+        // companion (lighthouse) the brain picked first, and
+        // filtering it as "the primary" dropped that layer.
+        const primaryKind = options.modelArt?.[i]
+          ? modelSubjectRaw?.kind
+          : captionHit?.kind ?? modelSubjectRaw?.kind;
         const primaryName = (modelLine.subject || '').toLowerCase();
         const planned = modelLine.layers
           .map(layer => ({ layer, hit: subjectsForCaption(layer.object)[0] ?? null }))
@@ -2007,7 +2434,7 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
           // replaces the inherited object.
           const inheritedOnly = !!captionHit && !!establishedSubject
             && captionHit.kind === establishedSubject.kind && !hits.length
-            && !modelLine;
+            && captionHit.kind !== modelHit?.kind;
           if ((!captionHit || inheritedOnly) && !options.modelArt?.[i])
             captionHit = mkTopic(primary);
           if (!hasRelation && relation[0] !== captionHit?.kind) {
@@ -2028,7 +2455,12 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
       // total so composition never becomes clutter, and only
       // in scenes long enough for each to land and be read.
       const usedKinds = new Set([captionHit?.kind, secondaryHit?.kind, tertiaryHit?.kind].filter(Boolean));
-      const extraCap = Math.max(0, 5 - usedKinds.size - (captionHit ? 0 : 1));
+      // Drawn primary is a sixth body the usedKinds count does
+      // not see when captionHit is really a companion kind.
+      const drawnPrimary = !!options.modelArt?.[i] && !!captionHit
+        && captionHit.kind !== modelSubjectRaw?.kind;
+      const extraCap = Math.max(0, 5 - usedKinds.size
+        - (captionHit ? 0 : 1) - (drawnPrimary ? 1 : 0));
       const extraHits = scene.duration >= 3
         ? [...modelExtraHits.filter(h => !usedKinds.has(h.kind)),
             ...(captionHit && 'cueIndex' in captionHit
@@ -2079,7 +2511,11 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
       };
       const motion = planSceneMotion({
         caption: scene.caption, meaning: motionMeaning,
-        subjectKind: captionHit?.kind ?? null, duration: scene.duration,
+        subjectKind: captionHit?.kind ?? null,
+        // Companions move as what they ARE, not by slot/complement.
+        relationKind: secondaryHit?.kind ?? null,
+        tertiaryKind: tertiaryHit?.kind ?? null,
+        duration: scene.duration,
         index: i, seed, accent: emo.accent, hero: typo.hero,
         // Cue lands on the real voice (Whisper word time /
         // waveform onset) when it verifies, else the estimate.
@@ -2149,7 +2585,7 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
       const subjectWordAt = realWord(subjectCue)
         ?? wordTime(scene.caption, subjectCue, scene.duration);
       const subjectDelay = Math.min(
-        captionHit && !cueNamesSubject && !modelLine
+        captionHit && !cueNamesSubject
           ? Math.min(subjectWordAt, 0.25)
           : Math.max(0.15, subjectWordAt - 0.4),
         Math.max(0.1, scene.duration - 0.9));
@@ -2191,9 +2627,16 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
         [beatsForLayer(beats, scene.caption, layer, beatLayers, delay,
           fallbackStrength), scene.duration, baseOpacity,
           fallbackStrength] as const;
+      // Living-loop tempo varies by scene content (owner:
+      // motion same every scene) — same bob/sway/float family
+      // at one metronome speed read as one repeated animation.
+      // Deterministic hash of caption+subject: 0.78x–1.22x.
+      const loopHash = [...`${scene.caption}|${captionHit?.kind ?? ''}`]
+        .reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
       const subjectMotion = {
         zIndex: 10, delay: subjectDelay, opacity: song ? 0.6 : 1, animation: motion.subject.animation, easing: motion.subject.easing,
-        loopAnimation: motion.subject.loopAnimation, loopSpeed: motion.subject.loopSpeed,
+        loopAnimation: motion.subject.loopAnimation,
+        loopSpeed: +(motion.subject.loopSpeed * (0.78 + (loopHash % 45) / 100)).toFixed(3),
         exitAnimation: motion.subject.exitAnimation, exitDuration: motion.subject.exitDuration, depthMotion: motion.subject.depthMotion,
         ...sfxSpec,
       };
@@ -2345,13 +2788,25 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
                   depthMotion: undefined, zIndex: -12 }
               : { ...el, zIndex: 10 + planeIndex,
                   // Object planes live in the hold (owner
-                  // 9638a16: primary object frozen). A plane
-                  // that arrived with no loop gets an offset
-                  // one; the background plane above stays
-                  // still, and grief/still lines stay still.
+                  // 9638a16: primary object frozen) — but a
+                  // compiled plane already carries its own
+                  // drift tracks, and stacking the same
+                  // float/bob/sway rotation on EVERY plane
+                  // (setting midground, market ground, paper
+                  // grain included) made every scene move the
+                  // same way and set the setting itself
+                  // bobbing (owner a9351b8: "motion is same
+                  // in every scene", all of it hated). A loop
+                  // is added only to a plane with no motion
+                  // of its own that is not setting/effect/
+                  // device architecture; grief stays still.
                   loopAnimation: el.loopAnimation && el.loopAnimation !== 'none'
                     ? el.loopAnimation
-                    : motion.subject.loopAnimation === 'none' ? 'none' as const
+                    : motion.subject.loopAnimation === 'none'
+                      || Object.values(el.motionTracks ?? {}).some(k => k?.length)
+                      || /\/ (Setting|Environment detail|Paper grain|Foreground frame|Intention|Relation)\b/.test(el.label)
+                      || /\b(ground|midground|distant|field|yard|rug|counter|cabinet)\b/i.test(el.label.split('/').pop() ?? '')
+                      ? 'none' as const
                     : (['float', 'bob', 'sway'] as const)[(i + planeIndex) % 3],
                   loopSpeed: el.loopSpeed ?? motion.subject.loopSpeed,
                   exitAnimation: el.exitAnimation ?? 'none' as const }),
@@ -2487,8 +2942,8 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
           // still guarantees 4.5:1 on one line.
           const [er, , eb] = [1, 3, 5].map(n => parseInt(bgA.slice(n, n + 2), 16));
           const eyeSeed = warmClose ? '#FFD9A0'
-            : mixHex(mixHex(emo.accent, world.accent, 0.45),
-                er - eb > 12 ? '#E8D9B8' : '#D8E2E8', 0.42);
+            : mixHex(mixHex(emo.accent, world.accent, 0.55),
+                er - eb > 12 ? '#E8D9B8' : '#D8E2E8', 0.55);
           let c = readableEyebrow(eyeSeed, eyebrowBackdrop, luminance(bgA) < 0.18);
           const worstOf = (c: string) => Math.min(...eyebrowBackdrop.map(bg => contrastRatio(c, bg)));
           const target = worstOf('#000000') >= worstOf('#FFFFFF') ? '#000000' : '#FFFFFF';
@@ -2620,7 +3075,7 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
         // may drift gently so movement is felt. Oversized so its
         // drift never exposes an edge / empty screen.
         { id: `${scene.id}-director-pattern`, type: 'pattern-visual', label: 'Director background effect v11',
-          x: -1.5, y: -1.5, width: 103, height: 103, color: world.soft, bgColor: modelLine?.bg ?? bgA,
+          x: -1.5, y: -1.5, width: 103, height: 103, color: world.soft, bgColor: bgA,
           patternKind: light === 'surface' ? world.pattern : 'wave-mesh', visualSeed: seed + i * 7, fontSize: 16, opacity: light === 'surface' ? world.patternOpacity * 0.5 : Math.min(world.patternOpacity, 0.05),
           animation: 'fade', delay: 0, animDuration: 0.5, zIndex: -11,
           loopAnimation: 'float', loopSpeed: 0.35,
@@ -2681,14 +3136,25 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
             + `<defs><radialGradient id="pl" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="${stageAccent}" stop-opacity=".2"/><stop offset=".6" stop-color="${stageAccent}" stop-opacity=".08"/><stop offset="1" stop-color="${stageAccent}" stop-opacity="0"/></radialGradient>`
             + `<radialGradient id="ps" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#05080C" stop-opacity=".26"/><stop offset="1" stop-color="#05080C" stop-opacity="0"/></radialGradient></defs>`
             + `<path d="M${archX} ${archB} V${archY + archW / 2} A${archW / 2} ${archW / 2} 0 0 1 ${archX + archW} ${archY + archW / 2} V${archB} Z" fill="url(#pa)"/>`
-            + `<path d="M${inX} ${archB} V${inY + inW / 2} A${inW / 2} ${inW / 2} 0 0 1 ${inX + inW} ${inY + inW / 2} V${archB}" fill="none" stroke="${archCol}" stroke-width="2" opacity=".38"/>`
-            + `<path d="M${inX + 16} ${archB} V${inY + 16 + (inW - 32) / 2} A${(inW - 32) / 2} ${(inW - 32) / 2} 0 0 1 ${inX + inW - 16} ${inY + 16 + (inW - 32) / 2} V${archB}" fill="none" stroke="${stageAccent}" stroke-width="1.6" opacity=".2"/>`
+            // Visible16: the two inset arch outlines read as a wire
+            // doorway with straight verticals ending mid-frame
+            // (bakery 3/5 poster). Feathered interior instead: an
+            // inner arch filled with radial stage light dissolving
+            // at every edge, plus one blurred top arc band — no
+            // wire contour, no verticals, type/concept lead.
+            + `<defs><radialGradient id="pi" cx=".5" cy=".36" r=".6"><stop offset="0" stop-color="${archCol}" stop-opacity="${warmPale ? '.5' : '.3'}"/><stop offset=".6" stop-color="${archCol}" stop-opacity="${warmPale ? '.3' : '.16'}"/><stop offset="1" stop-color="${archCol}" stop-opacity="0"/></radialGradient>`
+            + `<linearGradient id="pf" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${archCol}" stop-opacity="0"/><stop offset=".25" stop-color="${archCol}" stop-opacity=".55"/><stop offset=".75" stop-color="${archCol}" stop-opacity=".55"/><stop offset="1" stop-color="${archCol}" stop-opacity="0"/></linearGradient>`
+            + `<filter id="pb" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="6"/></filter></defs>`
+            + `<path d="M${inX} ${archB} V${inY + inW / 2} A${inW / 2} ${inW / 2} 0 0 1 ${inX + inW} ${inY + inW / 2} V${archB} Z" fill="url(#pi)"/>`
+            + `<path d="M${inX + 12} ${inY + inW / 2} A${inW / 2 - 12} ${inW / 2 - 12} 0 0 1 ${inX + inW - 12} ${inY + inW / 2}" fill="none" stroke="${archCol}" stroke-width="10" stroke-linecap="round" opacity=".13" filter="url(#pb)"/>`
             // Visible15: designed interior ledges inside the arch
             // (bakery 3 lower half was abstract hills under left
             // type) — shelf lines the eye rests on between type
             // and horizon, world colour, behind type/caption.
-            + `<g stroke="${archCol}" stroke-width="3" stroke-linecap="round" opacity=".34"><path d="M${inX + 22} ${H * .5} H${inX + inW - 22}"/><path d="M${inX + 38} ${H * .585} H${inX + inW - 38}"/></g>`
-            + `<g fill="${stageAccent}" opacity=".3"><circle cx="${W * .38}" cy="${H * .478}" r="4"/><circle cx="${W * .5}" cy="${H * .478}" r="4.6"/><circle cx="${W * .62}" cy="${H * .478}" r="4"/><circle cx="${W * .44}" cy="${H * .563}" r="3.6"/><circle cx="${W * .56}" cy="${H * .563}" r="3.6"/></g>`
+            // Visible16: ledge strokes fade out at both ends
+            // (gradient) instead of ending as hard ruled lines.
+            + `<g stroke="url(#pf)" stroke-width="3" stroke-linecap="round"><path d="M${inX + 22} ${H * .485} H${inX + inW - 22}"/><path d="M${inX + 38} ${H * .565} H${inX + inW - 38}"/></g>`
+            + `<g fill="${stageAccent}" opacity=".3"><circle cx="${W * .38}" cy="${H * .463}" r="4"/><circle cx="${W * .5}" cy="${H * .463}" r="4.6"/><circle cx="${W * .62}" cy="${H * .463}" r="4"/><circle cx="${W * .44}" cy="${H * .543}" r="3.6"/><circle cx="${W * .56}" cy="${H * .543}" r="3.6"/></g>`
             + `<ellipse cx="${W * .5}" cy="${H * .54}" rx="${W * .4}" ry="${H * .18}" fill="url(#pl)"/>`
             + `<path d="M-24 ${H + 24} V${H * 0.54} Q${W * 0.28} ${H * 0.46} ${W * 0.54} ${H * 0.53} Q${W * 0.79} ${H * 0.46} ${W + 24} ${H * 0.54} V${H + 24} Z" fill="${hillFar}" opacity=".46"/>`
             + `<path d="M-24 ${H + 24} V${H * 0.65} Q${W * 0.3} ${H * 0.57} ${W * 0.56} ${H * 0.64} Q${W * 0.8} ${H * 0.57} ${W + 24} ${H * 0.65} V${H + 24} Z" fill="${hillMid}" opacity=".52"/>`
@@ -2724,7 +3190,12 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
           diagram: true, imageUrl: grammarSvg,
           x: aspect === '9:16' ? 6 : 30, y: aspect === '9:16' ? 34 : 22,
           width: aspect === '9:16' ? 88 : 64, height: aspect === '9:16' ? 52 : 66,
-          color: emo.accent, fontSize: 16, opacity: 1, animation: 'fade', easing: 'ease-out',
+          color: emo.accent, fontSize: 16, opacity: 1,
+          // Earned grammar art enters like a subject (owner:
+          // motion same every scene / almost none) — fade-only
+          // on every grammar scene read as static.
+          animation: motion.subject.animation === 'fade' ? 'slide-up' : motion.subject.animation,
+          easing: motion.subject.easing,
           delay: (realWord(modelLine.cueWord || modelLine.hero) ?? wordTime(scene.caption, modelLine.cueWord || modelLine.hero, scene.duration)),
           animDuration: fitEntranceDuration(0.8, (realWord(modelLine.cueWord || modelLine.hero) ?? wordTime(scene.caption, modelLine.cueWord || modelLine.hero, scene.duration)), scene.duration, motion.exit.subjectSec),
           zIndex: 13, hidden: false,
@@ -2752,15 +3223,23 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
         } as CanvasElement] : []),
         ...(!subject && !grammarSvg && (modelLine ? modelLine.grammar === 'concept' : brain.lines[i].concept) ? [{
           id: `${scene.id}-director-concept`, type: 'image', label: `Director subject visual: ${modelLine?.hero || modelLine?.subject || brain.lines[i].concept?.name} concept`, diagram: true,
-          imageUrl: conceptArtSvg(modelLine?.hero || modelLine?.subject || brain.lines[i].concept!.name, emo.accent === '#5CFFE0' ? '#79B3A0' : emo.accent, // visible9: calm cyan bar under concept art was the loudest thing in frame; rested teal
-            luminance(bgA) < 0.38 ? '#EDE3CC' : '#1E2A38'), // visible13: concept line-art ink follows world luminance — dark navy sprout was unreadable on dark teal
+          imageUrl: featherConceptStage(conceptArtSvg(modelLine?.hero || modelLine?.subject || brain.lines[i].concept!.name, emo.accent === '#5CFFE0' ? '#79B3A0' : emo.accent, // visible9: calm cyan bar under concept art was the loudest thing in frame; rested teal
+            luminance(bgA) < 0.38 ? '#EDE3CC' : '#1E2A38'), emo.accent === '#5CFFE0' ? '#79B3A0' : emo.accent), // visible13: concept line-art ink follows world luminance — dark navy sprout was unreadable on dark teal; visible16: stage disc feathered, no slab rim
           // Transparent object in its OWN box (owner verdict:
           // object separate from background, individually editable);
           // square art keeps its designed size inside that box.
           ...(aspect === '9:16' ? { x: 13, y: 41, width: 74, height: 40 } // visible13: below the type stack, ground clear of caption; was centred over type on plain corners
             : aspect === '16:9' ? { x: 47, y: 24, width: 45, height: 64 } // visible13: right of the hero word, smaller than frame-filling, caption clear
-            : { x: 0, y: 0, width: 100, height: 100 }),
-          color: emo.accent, fontSize: 16, opacity: 0.95, animation: 'fade', easing: 'ease-out',
+            // Square/portrait aspects are the user's choice too: the
+            // concept object owns a box below the type with margin,
+            // never the full 100×100 frame — a full-frame object
+            // slides the whole plane on entrance, fills the frame
+            // with no breathing room and eats every stage click.
+            : aspect === '4:5' ? { x: 16, y: 40, width: 68, height: 42 }
+            : { x: 18, y: 42, width: 64, height: 40 }),
+          color: emo.accent, fontSize: 16, opacity: 0.95,
+          animation: motion.subject.animation === 'fade' ? 'slide-up' : motion.subject.animation,
+          easing: motion.subject.easing,
           delay: (realWord(modelLine?.cueWord || brain.lines[i].concept?.name || '') ?? wordTime(scene.caption, modelLine?.cueWord || brain.lines[i].concept?.name || '', scene.duration)),
           animDuration: fitEntranceDuration(0.9, (realWord(modelLine?.cueWord || brain.lines[i].concept?.name || '') ?? wordTime(scene.caption, modelLine?.cueWord || brain.lines[i].concept?.name || '', scene.duration)), scene.duration, motion.exit.subjectSec),
           zIndex: 11, hidden: false,
@@ -2768,7 +3247,8 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
           // living loop as a drawn object (owner 9638a16).
           loopAnimation: motion.subject.loopAnimation, loopSpeed: motion.subject.loopSpeed,
           motionTracks: rebaseMotionTracks(motion.subject.motionTracks,
-            aspect === '9:16' ? { x: 13, y: 41 } : aspect === '16:9' ? { x: 47, y: 24 } : { x: 0, y: 0 }),
+            aspect === '9:16' ? { x: 13, y: 41 } : aspect === '16:9' ? { x: 47, y: 24 }
+              : aspect === '4:5' ? { x: 16, y: 40 } : { x: 18, y: 42 }),
           exitAnimation: motion.exit.subjectAnimation, exitDuration: motion.exit.subjectSec,
         } as CanvasElement] : []),
         ...(scrimOn ? [{
@@ -2855,20 +3335,29 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
               const zone = aspect === '9:16'
                 ? { x: k === 0 ? 62 : 8, y: 38, width: 30, height: 18 }
                 : { x: k === 0 ? (leftText ? 70 : 10) : (leftText ? 10 : 70), y: 14, width: 20, height: 26 };
+              // Extra object moves as what it IS (owner: motion
+              // same in every scene) — was pure slot rotation
+              // entrance (i+k)%4 / loop (i+k+1)%3 at constant
+              // 0.9 speed, faster than the subject's slow breath.
+              const own = companionMotionFor({ kind: hit.kind,
+                caption: scene.caption,
+                avoidEntrance: [motion.subject.animation,
+                  motion.relation.animation, motion.tertiary.animation],
+                avoidLoop: [motion.subject.loopAnimation,
+                  motion.relation.loopAnimation, motion.tertiary.loopAnimation],
+                avoidExit: [motion.subject.exitAnimation,
+                  motion.relation.exitAnimation, motion.tertiary.exitAnimation],
+                still: motion.subject.loopAnimation === 'none' });
               return { ...subjectArtElement(hit.kind, hit.label, `${scene.id}-director-extra-${k + 1}`,
                 world.accent, world.soft, zone,
                 null, { treatment: world.treatment, variant: occurrence + seed + 5 + k * 3, light, cue: hit.cue }),
                 zIndex: 13 - k, opacity: 0.9,
-                animation: (['slide-up', 'slide-right', 'pop', 'fade'] as const)[(i + k) % 4],
-                easing: 'ease-out' as const,
-                // No 'none' in the rotation: every named object
-                // lives in the hold unless the line itself is
-                // grief/fear/still (subject loop gate).
-                loopAnimation: motion.subject.loopAnimation === 'none' ? 'none' as const
-                  : (['float', 'bob', 'sway'] as const)[(i + k + 1) % 3],
-                loopSpeed: 0.9,
+                animation: own.animation,
+                easing: own.easing,
+                loopAnimation: own.loopAnimation,
+                loopSpeed: motion.tertiary.loopSpeed,
                 motionTracks: beatTracks(undefined, ...beatArgs(extraBeatLayers[k], delay, 0.9, 0.45)),
-                exitAnimation: (['fade-out', 'slide-down-out', 'slide-left-out'] as const)[(i + k) % 3],
+                exitAnimation: own.exitAnimation,
                 exitDuration: motion.relation.exitDuration,
                 animDuration: fitEntranceDuration(motion.relation.entranceDuration, delay, scene.duration, motion.relation.exitDuration),
                 delay };

@@ -11,13 +11,34 @@ import type { CanvasElement } from '../types/studio';
  * the topmost real layer under the same point instead of trapping
  * her on a full-frame overlay with no way to reach the object.
  */
-export function isDecorativeOverlay(el: Pick<CanvasElement, 'label'>): boolean {
+export function isDecorativeOverlay(
+  el: Pick<CanvasElement, 'label' | 'x' | 'y' | 'width' | 'height' | 'manualAdded'>,
+): boolean {
+  // Her own added layer is never click-through, whatever she named it.
+  if (el.manualAdded) return false;
   return /^Director (background|backdrop|grade overlay|text scrim|song dim|particles|letterbox)/.test(el.label)
     // Typographic scenes: colour-block ground is the still background and
     // pattern ground is the effect layer over it — same rule, the object
     // layers above them (badge, disc, card, bar) own the stage click.
     || el.label === 'Scene Template / colour-block ground'
-    || el.label === 'Vector Forge / pattern ground';
+    || el.label === 'Vector Forge / pattern ground'
+    // VectorForge staged scenes: the still background part and the
+    // atmosphere effect part (rain/clouds/stars/bunting on the 103%
+    // overscan box) are setting, not objects — the subject parts
+    // sharing the artwork box own the click.
+    || /^Vector Forge \/ Background( effect)?\b/.test(el.label)
+    // Compiled sentence illustration: paper grain and the foreground
+    // frame are effect layers OVER the objects (grain sits topmost
+    // with a box covering most of the frame), so a paused click on
+    // the hero landed on grain and the object could not be reached
+    // on stage at all. Effect may drift; it never owns the click.
+    || /^Sentence illustration \/ .+ \/ (Paper grain|Foreground frame\b.*)( \(\d+\))?$/.test(el.label)
+    // The compiled background plane is the one full-frame layer
+    // (object planes own smaller boxes); like the Director backdrop
+    // it is click-through while editing and selectable in the panel,
+    // and click-cycling never traps her on it.
+    || (el.label.startsWith('Sentence illustration /')
+      && el.x <= 1 && el.y <= 1 && el.width >= 98 && el.height >= 98);
 }
 
 /** Next layer to select when she clicks the already-selected layer

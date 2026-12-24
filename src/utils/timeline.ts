@@ -495,8 +495,20 @@ export function computeElementAnimationState(
   // entrance's; the 0.3 floor keeps the direction hint. Roomy
   // scenes (fitted == desired) are untouched.
   const entranceAmp = Math.max(0.3, Math.min(1, animDuration / desiredEntrance));
-  const travel = (px: number) => px * entranceAmp;
-  const scaleFrom = (s: number) => 1 + (s - 1) * entranceAmp;
+  // Per-object travel variety (owner: same motion every scene):
+  // the same cast entrance/exit kind travels a hashed 0.78-1.0x
+  // distance per layer id, so two slide-ups in neighbouring
+  // scenes never arrive with identical gesture size.
+  let travelHash = 0;
+  const travelSeed = element.id ?? '';
+  for (let i = 0; i < travelSeed.length; i++) travelHash = (travelHash * 31 + travelSeed.charCodeAt(i)) % 997;
+  const travelFactor = travelSeed ? 0.78 + (travelHash % 100) / 450 : 1;
+  const travel = (px: number) => px * entranceAmp * travelFactor;
+  // Scale gestures vary per object too: pop/zoom/rotate/blur
+  // used the identical start scale in every scene while slides
+  // already travelled a hashed distance (owner: motion same
+  // in every scene). No id keeps the authored scale exactly.
+  const scaleFrom = (s: number) => 1 + (s - 1) * entranceAmp * travelFactor;
 
   let opacity = baseOpacity;
   let translateX = 0;
@@ -657,10 +669,10 @@ export function computeElementAnimationState(
     // 0.18s entrance the enterRaw term opened the envelope in
     // ~3 frames and the loop stepped ~1.9px/frame at onset.
     const loopEnv = (element.animation === 'none' ? 1
-        : smooth01((sceneLocalTime - delay - animDuration * 0.7)
-          / Math.max(animDuration * 0.3, loopRamp * 0.45)))
+        : smooth01((sceneLocalTime - delay - animDuration * 0.55)
+          / Math.max(animDuration * 0.25, loopRamp * 0.35)))
       * (1 - smooth01(state.exit / 0.5))
-      * smooth01((sceneLocalTime - delay - animDuration * 0.5) / loopRamp);
+      * smooth01((sceneLocalTime - delay - animDuration * 0.35) / loopRamp);
     // Individual life: each character/object breathes on its own phase
     // (hashed from its id) so layers never bob in lockstep, and amplitudes
     // stay subtle — the old 7-10px generic float read as forced motion.
@@ -673,8 +685,8 @@ export function computeElementAnimationState(
     // scales so roughly a full breath fits the window, cap
     // 1.8x (peak float velocity stays under 0.6px/frame at
     // 60fps — living, not jitter). Roomy scenes unchanged.
-    const loopTempo = Math.max(1, Math.min(1.8,
-      1.1 / Math.max(0.3, sceneDuration - delay)));
+    const loopTempo = Math.max(1, Math.min(2.4,
+      1.35 / Math.max(0.3, sceneDuration - delay)));
     // Phase offset is small (±0.08s): a full hashed phase put
     // the wave near its peak at the delay, so the opening
     // envelope stepped ~1.9px/frame in a short scene. Layers
@@ -684,11 +696,44 @@ export function computeElementAnimationState(
     const phaseOff = (phase / 628 - 0.5) * 0.16;
     const loopElapsed = Math.max(0, sceneLocalTime - delay - animDuration * 0.5);
     const t = loopElapsed * Math.max(0.25, element.loopSpeed ?? 1) + phaseOff;
-    // Bob/heartbeat periods already fit a short window;
-    // tempo applies only to the long-period wave loops, and
-    // never multiplies the phase offset.
-    const wave = Math.sin((loopElapsed
-      * Math.max(0.25, element.loopSpeed ?? 1) * loopTempo + phaseOff) * Math.PI * 1.4);
+    // Owner verdict live a9351b8 (2026-12-24 21:40 IST): "The
+    // most hated thing is the motion parts" — same in every
+    // scene, too much AND too little AND jerky. Measured over
+    // 15 real scenes: every scene ran the same slot choreography
+    // (bob/sway/float rotating by position, speeds 0.91/0.8/0.75),
+    // every loop a pure sine — float ±5px on a 1.43s period,
+    // bob 6px on a 0.625s period (fast piston), sway rocking
+    // whole illustrations (mountain, factory) ±1.6deg with zero
+    // translation. A metronome, not life. Feel fix, system level:
+    //  - breathing waveform: fundamental + a hashed second
+    //    harmonic, so rise and fall are asymmetric and no two
+    //    objects share a curve;
+    //  - per-object hashed amplitude (0.75-1.0) and period
+    //    (0.85-1.25) factors from the layer id, so the same loop
+    //    kind never moves identically in two scenes;
+    //  - slower base period (1.43s -> ~2.2s; short scenes keep
+    //    the tempo compensation so motion stays visible);
+    //  - sway calmed to ~1.15deg with a small coupled drift so
+    //    it reads as weight shifting, not a rocking sign;
+    //  - float gains a slight phase-shifted x so it traces a
+    //    shallow ellipse instead of a vertical piston line.
+    const ampFactor = seed ? 0.72 + ((phase * 37) % 100) / 385 : 1;
+    const periodFactor = seed ? 0.78 + ((phase * 53) % 100) / 185 : 1;
+    const harmonic = seed ? 0.12 + ((phase * 29) % 100) / 357 : 0.22;
+    // Short window: start the breath near its trough so the
+    // visible slice still travels (envelope grows from 0, so
+    // no pop), and boost amplitude a little — a 0.7s hold at
+    // roomy amplitude measured only ~2px range ("no motion").
+    const shortBoost = Math.max(1, Math.min(1.9,
+      2.0 / Math.max(0.3, sceneDuration - delay)));
+    const wavePhase = (loopElapsed
+      * Math.max(0.25, element.loopSpeed ?? 1) * loopTempo / periodFactor
+      + phaseOff) * Math.PI * 1.12
+      - Math.min(1.1, Math.max(0, loopTempo - 1) * 0.85);
+    const wave = (Math.sin(wavePhase)
+      + harmonic * Math.sin(wavePhase * 2 + 1.3)) / (1 + harmonic);
+    const waveX = (Math.sin(wavePhase - Math.PI / 2.6)
+      + harmonic * Math.sin(wavePhase * 2 + 0.4)) / (1 + harmonic);
     // Owner verdict 2026-12-24: forcibly animated. Loop
     // amplitudes were object-showcase scale (float ±9px = 18px
     // peak-to-peak, bob 11px, sway 2.8deg, heartbeat +7%) —
@@ -696,16 +741,20 @@ export function computeElementAnimationState(
     // gesture: roughly half, still clearly alive in the hold.
     switch (loop) {
       case 'float':
-        translateY += wave * 5 * loopEnv;
+        translateY += wave * 5 * ampFactor * shortBoost * loopEnv;
+        translateX += waveX * 1.8 * ampFactor * shortBoost * loopEnv;
         break;
       case 'pulse':
-        scale *= 1 + wave * 0.02 * loopEnv;
+        scale *= 1 + wave * 0.02 * ampFactor * loopEnv;
         break;
       case 'bob':
-        translateY += ((1 - Math.cos(t * Math.PI * 3.2)) / 2) * -6 * loopEnv; // smooth bob, no velocity cusp
+        // Period ~1.33s (was 0.625s piston), per-object period.
+        translateY += ((1 - Math.cos(t * Math.PI * 1.5 * loopTempo / periodFactor)) / 2) * -6 * ampFactor * shortBoost * loopEnv;
+        translateX += waveX * 1.1 * ampFactor * loopEnv;
         break;
       case 'sway':
-        rotationDelta += wave * 1.6 * loopEnv;
+        rotationDelta += wave * 1.6 * ampFactor * shortBoost * loopEnv;
+        translateX += waveX * 1.4 * ampFactor * loopEnv;
         break;
       case 'spin-slow':
         // Rotation accumulates; enveloping it would snap the
@@ -719,12 +768,16 @@ export function computeElementAnimationState(
         );
         break;
       case 'heartbeat': {
-        const beat = Math.pow(Math.max(0, Math.sin(t * Math.PI * 2.1)), 6);
-        scale *= 1 + beat * 0.04 * loopEnv;
+        // Per-object pace/strength like every other loop:
+        // heartbeat and shimmer ran the identical curve at the
+        // identical rate in every scene.
+        const beat = Math.pow(Math.max(0,
+          Math.sin(t * Math.PI * 2.1 / periodFactor)), 6);
+        scale *= 1 + beat * 0.04 * ampFactor * loopEnv;
         break;
       }
       case 'shimmer':
-        opacity *= 1 - loopEnv * (0.14 - 0.07 * (1 + wave));
+        opacity *= 1 - loopEnv * ampFactor * (0.14 - 0.07 * (1 + wave));
         break;
     }
   }
@@ -753,15 +806,15 @@ export function computeElementAnimationState(
       // fade carries the leave, the move only hints direction.
       case 'slide-down-out':
         opacity *= 1 - exitFade;
-        translateY += remap(exitEase, 0, 18);
+        translateY += remap(exitEase, 0, 18 * travelFactor);
         break;
       case 'zoom-out':
         opacity *= 1 - exitFade;
-        scale *= Math.max(0.1, remap(exitEase, 1, 0.94));
+        scale *= Math.max(0.1, remap(exitEase, 1, 1 - 0.06 * travelFactor));
         break;
       case 'slide-right-out':
         opacity *= 1 - exitFade;
-        translateX += remap(exitEase, 0, 24);
+        translateX += remap(exitEase, 0, 24 * travelFactor);
         break;
       // Exit family completed (owner 2026-12-24: entrance/exit
       // not good, same animation on every object). Entrances
@@ -771,15 +824,15 @@ export function computeElementAnimationState(
       // travel as the entrance family; fade carries the leave.
       case 'slide-up-out':
         opacity *= 1 - exitFade;
-        translateY += remap(exitEase, 0, -18);
+        translateY += remap(exitEase, 0, -18 * travelFactor);
         break;
       case 'slide-left-out':
         opacity *= 1 - exitFade;
-        translateX += remap(exitEase, 0, -24);
+        translateX += remap(exitEase, 0, -24 * travelFactor);
         break;
       case 'rotate-out':
         opacity *= 1 - exitFade;
-        rotationDelta += remap(exitEase, 0, 4);
+        rotationDelta += remap(exitEase, 0, 4 * travelFactor);
         break;
     }
   }

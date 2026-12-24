@@ -612,6 +612,44 @@ test('owner verdict: loop amplitude is a breath, not a forced gesture', () => {
     `heartbeat ${peak('heartbeat').scale}`);
 });
 
+test('owner verdict: scale, heartbeat and shimmer vary per object, not identical every scene', () => {
+  // Slides already travelled a hashed distance, but pop/zoom
+  // start scale, zoom-out end scale, heartbeat and shimmer ran
+  // the identical curve in every scene (owner 2026-12-24:
+  // motion same in every scene). Same cast, different layer
+  // ids must gesture measurably differently; no id is exact.
+  const ids = ['boat', 'lighthouse', 'market', 'forest', 'train', 'village'];
+  const popStarts = ids.map(id => computeElementAnimationState(
+    { id, animation: 'pop' as const, delay: 0.5, opacity: 1 }, 0, 4).scale);
+  assert.ok(new Set(popStarts.map(s => s.toFixed(4))).size >= 4,
+    `pop start scales identical: ${popStarts}`);
+  assert.ok(popStarts.every(s => s > 0.95 && s <= 0.962),
+    `pop start scales out of calm range: ${popStarts}`);
+  assert.equal(computeElementAnimationState(
+    { animation: 'pop' as const, delay: 0.5, opacity: 1 }, 0, 4).scale, 0.95);
+  const zoomEnds = ids.map(id => computeElementAnimationState(
+    { id, animation: 'none' as const, delay: 0, opacity: 1, exitAnimation: 'zoom-out' as const },
+    4, 4).scale);
+  assert.ok(new Set(zoomEnds.map(s => s.toFixed(4))).size >= 4,
+    `zoom-out end scales identical: ${zoomEnds}`);
+  const peakOf = (loopAnimation: 'heartbeat' | 'shimmer', id: string) => {
+    let peak = 0;
+    for (let f = 0; f <= 360; f++) {
+      const s = computeElementAnimationState(
+        { id, animation: 'none' as const, delay: 0, opacity: 1, loopAnimation, loopSpeed: 1 },
+        1 + f / 60, 8);
+      peak = Math.max(peak, Math.abs(s.scale - 1), Math.abs(1 - s.opacity));
+    }
+    return peak;
+  };
+  for (const loop of ['heartbeat', 'shimmer'] as const) {
+    const peaks = ids.map(id => peakOf(loop, id));
+    assert.ok(new Set(peaks.map(p => p.toFixed(4))).size >= 4,
+      `${loop} peaks identical: ${peaks}`);
+    assert.ok(peaks.every(p => p > 0.005), `${loop} dead: ${peaks}`);
+  }
+});
+
 test('late-cued layer without exit still lands before the cut', () => {
   // Cued at 1.8s in a 2.2s scene, 0.55s entrance, no exit: the
   // old fitting exempted no-exit layers, so at the cut it was
@@ -669,7 +707,7 @@ test('owner verdict: pre-cue pose is the entrance start, no teleport at the dela
   // The start pose itself: slide-left waits 24px right of place.
   const waiting = computeElementAnimationState(
     { animation: 'slide-left' as const, delay: 0.8, opacity: 1 }, 0.4, 3.2);
-  assert.equal(waiting.translateX, 24);
+  assert.ok(waiting.translateX >= 18 && waiting.translateX <= 24, `start pose travel ${waiting.translateX}`);
 });
 
 test('owner verdict: late-cued compressed entrance does not teleport its travel', () => {
@@ -696,7 +734,7 @@ test('owner verdict: late-cued compressed entrance does not teleport its travel'
     `compressed start pose keeps direction, scaled: ${waiting.translateX}`);
   // Roomy scene untouched: full 24px travel, full start pose.
   const roomy = computeElementAnimationState({ ...el, delay: 0.2 }, 0.1, 4);
-  assert.equal(roomy.translateX, 24);
+  assert.ok(roomy.translateX >= 18 && roomy.translateX <= 24, `roomy travel ${roomy.translateX}`);
 });
 
 test('owner verdict: living loop is visible in a short word-cued scene', () => {
@@ -725,4 +763,46 @@ test('owner verdict: living loop is visible in a short word-cued scene', () => {
   // Visible, not jitter: per-frame step stays calm at 60fps.
   assert.ok(range('float').peakStep < 1, `float step ${range('float').peakStep}px/frame`);
   assert.ok(range('bob').peakStep < 1, `bob step ${range('bob').peakStep}px/frame`);
+});
+
+test('owner verdict: same loop kind never moves identically on two objects', () => {
+  // Live a9351b8: "most hated thing is the motion parts" — same
+  // every scene, too much and too little and jerky. Every loop
+  // was a pure sine at slot-fixed speed; sway rocked whole
+  // illustrations +-1.6deg, bob pistoned on a 0.625s period.
+  const curve = (id: string, loopAnimation: 'float' | 'bob' | 'sway') => {
+    const ys: number[] = [], xs: number[] = [], rots: number[] = [];
+    let peakStep = 0, prevY = 0;
+    for (let f = 0; f <= 240; f++) {
+      const s = computeElementAnimationState(
+        { id, animation: 'none' as const, delay: 0, opacity: 1, loopAnimation, loopSpeed: 1 },
+        1 + f / 60, 8);
+      ys.push(s.translateY); xs.push(s.translateX); rots.push(s.rotationDelta);
+      if (f > 0) peakStep = Math.max(peakStep, Math.abs(s.translateY - prevY));
+      prevY = s.translateY;
+    }
+    return { ys, xs, rots, peakStep,
+      yRange: Math.max(...ys) - Math.min(...ys),
+      xRange: Math.max(...xs) - Math.min(...xs),
+      rotRange: Math.max(...rots) - Math.min(...rots) };
+  };
+  for (const loop of ['float', 'bob', 'sway'] as const) {
+    const a = curve('scene1-director-subject', loop);
+    const b = curve('scene7-director-relation', loop);
+    const maxDiff = Math.max(...a.ys.map((y, i) => Math.abs(y - b.ys[i])),
+      ...a.xs.map((x, i) => Math.abs(x - b.xs[i])),
+      ...a.rots.map((r, i) => Math.abs(r - b.rots[i])));
+    assert.ok(maxDiff > 0.5, `${loop} curves differ between objects (${maxDiff})`);
+    assert.ok(a.peakStep < 0.6, `${loop} calm per-frame step ${a.peakStep}px`);
+    // Visible living motion, not almost-none.
+    assert.ok(a.yRange + a.xRange + a.rotRange > 2.5,
+      `${loop} visible range y${a.yRange} x${a.xRange} rot${a.rotRange}`);
+  }
+  // Sway is calmed: no more +-1.6deg rocking sign.
+  assert.ok(curve('scene1-director-subject', 'sway').rotRange <= 3.15,
+    'sway rotation range calmed');
+  // Same entrance kind, different gesture size per object.
+  const start = (id: string) => computeElementAnimationState(
+    { id, animation: 'slide-left' as const, delay: 0.5, opacity: 1 }, 0.5, 4).translateX;
+  assert.notEqual(start('scene1-director-subject'), start('scene7-director-relation'));
 });

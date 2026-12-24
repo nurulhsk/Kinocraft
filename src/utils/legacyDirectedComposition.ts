@@ -6,6 +6,25 @@ import {validateVector,type VectorDocument} from './vectorDocument';
 export interface DirectedLayer {label:string;kind:'vector'|'text'|'media';x:number;y:number;width:number;height:number;color:string;text?:string;mediaId?:string;fontSize?:number;viewBox?:VectorDocument['viewBox'];paths?:VectorDocument['paths'];motion?:{property:string;at:number;value:number}[]}
 export interface DirectedComposition {background:string;layers:DirectedLayer[];camera?:{fromX:number;fromY:number;fromZoom:number;toX:number;toY:number;toZoom:number};grade?:{exposure:number;contrast:number;saturation:number;warmth:number}}
 const clamp=(v:number,min:number,max:number)=>Math.max(min,Math.min(max,v));
+// A directed layer that IS the setting — a full-frame backdrop, or a
+// frame-spanning ground/sky/water band — is background, not an
+// object (owner 2026-12-24: background never moves, object and
+// background are separate things). Camera intent and authored
+// travel/scale/rotation must never land on it: drifting a 100-wide
+// band exposes the frame edge, and counting it as an object also
+// stole the real object's share of the lean. Light (opacity) may
+// remain; the objects inside the setting carry the motion.
+const SETTING_LABEL=/\b(backdrop|background|setting|environment|midground|foreground|ground|sky|horizon|landscape|scenery|wall|floor|river|sea|water|lawn|road|street|meadow|shelf|field|yard|land|shore|beach)\b/i;
+function isSettingLayer(el:CanvasElement,kind:DirectedLayer['kind']):boolean{
+ if(kind==='text')return false;
+ if(el.width>=99&&el.height>=99)return true;
+ return (el.width>=99||el.height>=99)&&SETTING_LABEL.test(el.label);
+}
+function stillSetting(el:CanvasElement,kind:DirectedLayer['kind']):CanvasElement{
+ if(!isSettingLayer(el,kind))return el;
+ const tracks=normalizeTracks(el.motionTracks);
+ return {...el,motionTracks:normalizeTracks(tracks.opacity?{opacity:tracks.opacity}:{})};
+}
 // Background never moves (owner 2026-12-24): a directed
 // composition's camera used to become a whole-frame cameraMotion,
 // dragging the background with every object. The camera intent now
@@ -20,7 +39,7 @@ function cameraToObjectMotion(elements:CanvasElement[],kinds:DirectedLayer['kind
  if(Math.abs(lean)<.002&&Math.abs(driftX)<.05&&Math.abs(driftY)<.05)return elements;
  let objectIndex=0;
  return elements.map((el,i)=>{
-  if(kinds[i]==='text')return el;
+  if(kinds[i]==='text'||isSettingLayer(el,kinds[i]))return el;
   const tracks=normalizeTracks(el.motionTracks);
   const index=objectIndex++;
   if(tracks.x||tracks.y||tracks.scale)return el;
@@ -46,7 +65,9 @@ export function compileComposition(scene:Scene,composition:DirectedComposition,m
   return {...base,text:l.text};
  });
  const c=composition.camera,g=composition.grade;
- const elements=c?cameraToObjectMotion(directed,composition.layers.map(l=>l.kind),c):directed;
+ const kinds=composition.layers.map(l=>l.kind);
+ const placed=directed.map((el,i)=>stillSetting(el,kinds[i]));
+ const elements=c?cameraToObjectMotion(placed,kinds,c):placed;
  // No automatic whole-frame camera survives compilation; only a
  // camera she set herself (manual marker) is kept.
  const cameraMotion=scene.cameraMotion?.manual?scene.cameraMotion:undefined;

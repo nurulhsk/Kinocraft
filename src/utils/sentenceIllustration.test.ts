@@ -714,5 +714,61 @@ test('owner verdict: intention and relation overlays split into separate object 
     assert.ok(divider.width < 5, `${aspect} divider own thin box`);
     assert.ok(Math.abs(travel(divider.motionTracks?.x) - travel(badge.motionTracks?.x)) < 0.01,
       `${aspect} badge stays on divider while drifting`);
+
+    // Thin overlays merged into the foreground plane by the
+    // composer keep their effect identity: negation ring and
+    // slash are ONE badge layer (generic grouping split them
+    // into opposite-drifting layers), conclusion sun and step
+    // stay two separate things.
+    const negation = sentenceIllustrationElements(lines[6], 6, 'on', 0, aspect, { captions: lines, index: 6 });
+    const negBadge = negation.elements.filter((e) => e.label.endsWith('/ Negation badge'));
+    assert.equal(negBadge.length, 1, `${aspect} negation badge one layer`);
+    assert.deepEqual((negBadge[0].vectorGraphic?.paths ?? []).map((p) => p.name),
+      ['Negation ring', 'Negation slash'], `${aspect} ring and slash together`);
+    assert.ok(negBadge[0].width < 99 && negBadge[0].height < 99, `${aspect} negation badge own box`);
+    const conclusion = sentenceIllustrationElements(lines[5], 5, 'oe', 0, aspect, { captions: lines, index: 5 });
+    for (const want of ['Conclusion sun', 'Conclusion step']) {
+      const el = conclusion.elements.find((e) => e.label.endsWith(`/ ${want}`));
+      assert.ok(el, `${aspect} separate object: ${want}`);
+      assert.equal(el.vectorGraphic?.paths.length, 1, `${aspect} ${want} alone in its layer`);
+    }
+  }
+});
+
+test('owner verdict: frame-spanning setting band never moves, hero and effect still live', () => {
+  // The river/lawn/road/ground band is setting, not an object: it
+  // used to slide/pop in with the plane entrance and drift on the
+  // axis it does not span, so the ground itself moved all scene.
+  // Background/setting never moves; the hero subject and effect
+  // overlays keep their motion.
+  const lines = [
+    'The boat crossed the river before sunrise and reached the village market.',
+    'Forty families shared one tube well beside the rice field.',
+    'Clean energy reached the village through a small solar panel.',
+    'The lighthouse guided the fishing boat through the storm to the shore.',
+  ];
+  for (const aspect of ['16:9', '9:16'] as const) {
+    let bands = 0;
+    let heroMoves = 0;
+    lines.forEach((line, i) => {
+      const { elements } = sentenceIllustrationElements(line, i, `eb${i}`, 0, aspect, { captions: lines, index: i });
+      for (const el of elements) {
+        const spanning = el.width >= 99 || el.height >= 99;
+        const hero = /(^|\/ )Hero\b/.test(el.label);
+        const effect = /\b(Intention|Relation|Paper grain|Foreground frame)\b/.test(el.label);
+        if (spanning && !hero && !effect && el.type === 'image') {
+          bands += 1;
+          assert.equal(el.animation, 'fade', `${aspect} setting band fades still: ${el.label}`);
+          assert.equal(el.motionTracks?.x, undefined, `${aspect} setting band no x travel: ${el.label}`);
+          assert.equal(el.motionTracks?.y, undefined, `${aspect} setting band no y travel: ${el.label}`);
+          assert.equal(el.motionTracks?.scale, undefined, `${aspect} setting band no zoom: ${el.label}`);
+          assert.ok(!el.loopAnimation || el.loopAnimation === 'none',
+            `${aspect} setting band no loop: ${el.label}`);
+        }
+        if (hero && (el.motionTracks?.x || el.motionTracks?.y)) heroMoves += 1;
+      }
+    });
+    assert.ok(bands >= 4, `${aspect} probe really carried setting bands (${bands})`);
+    assert.ok(heroMoves >= 1, `${aspect} hero subject still moves (${heroMoves})`);
   }
 });

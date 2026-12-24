@@ -49,3 +49,46 @@ test('owner verdict: selected backdrop cycles to the object, never traps her', (
   // Nothing real under the point: selection stays.
   assert.equal(cycleSelectionAt(scene, 'backdrop', 95, 95), null);
 });
+
+test('owner verdict: compiled background and paper grain never block the object', () => {
+  // Compiled sentence-illustration scene: still background plane
+  // (the one full-frame layer), hero object in its own box, paper
+  // grain effect topmost covering most of the frame. Before this,
+  // grain/background were not decorative, so a paused click on the
+  // hero hit grain first and the separate object layer could not
+  // be reached on stage — the baked-layer verdict at click level.
+  const scene = [
+    el('bg', 'Sentence illustration / ship-boat / Setting background', { zIndex: -12 }),
+    el('hero', 'Sentence illustration / ship-boat / Hero ship-boat',
+      { x: 10, y: 30, width: 60, height: 50, zIndex: 18 }),
+    el('word', 'Sentence illustration / ship-boat / word',
+      { type: 'heading', x: 10, y: 32, width: 40, height: 12, zIndex: 20 }),
+    el('grain', 'Sentence illustration / ship-boat / Paper grain',
+      { x: 5, y: 6, width: 84, height: 86, zIndex: 25 }),
+    el('frame', 'Sentence illustration / ship-boat / Foreground frame vignette',
+      { x: 0, y: 0, width: 100, height: 60, zIndex: 24 }),
+  ];
+  for (const id of ['bg', 'grain', 'frame']) {
+    assert.ok(isDecorativeOverlay(scene.find((e) => e.id === id)!), id);
+  }
+  for (const id of ['hero', 'word']) {
+    assert.ok(!isDecorativeOverlay(scene.find((e) => e.id === id)!), id);
+  }
+  // Grain selected in the panel, click on the hero: hero wins.
+  assert.equal(cycleSelectionAt(scene, 'grain', 40, 50), 'hero');
+  assert.equal(cycleSelectionAt(scene, 'bg', 40, 50), 'hero');
+  // Cycling from the hero reaches the word, never grain/background.
+  assert.equal(cycleSelectionAt(scene, 'hero', 20, 35), 'word');
+  assert.equal(cycleSelectionAt(scene, 'word', 20, 35), 'hero');
+  // VectorForge staged background/effect parts are setting, not objects.
+  for (const label of [
+    'Vector Forge / Background sky', 'Vector Forge / Background effect / rain',
+    'Vector Forge / Background effect / clouds',
+  ]) assert.ok(isDecorativeOverlay(el('x', label, { width: 103, height: 103 })), label);
+  assert.ok(!isDecorativeOverlay(el('x', 'Vector Forge / Boat hull')));
+  // Her own added layer is never click-through, even named like grain.
+  assert.ok(!isDecorativeOverlay(el('x',
+    'Sentence illustration / ship-boat / Paper grain', { manualAdded: true })));
+  // A full-frame layer that is not a compiled background stays hers.
+  assert.ok(!isDecorativeOverlay(el('x', 'Her full-frame photo')));
+});

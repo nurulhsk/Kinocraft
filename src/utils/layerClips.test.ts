@@ -42,3 +42,35 @@ test('stagger respects locked/hidden, existing windows, chosen animations, short
   for(const patch of many.values())
     assert.ok(patch.clipWindow!.end-patch.clipWindow!.start>=0.69,patch.clipWindow!.end-patch.clipWindow!.start+'');
 });
+test('owner verdict: stagger never moves the setting, objects stagger among themselves',()=>{
+  const patches=staggerLayerInOut([
+    layer('backdrop',9,{label:'Director backdrop: Climate',width:100,height:100,exitAnimation:'none'}),
+    layer('effect',9.5,{label:'Director background effect v11',x:-1.5,y:-1.5,width:103,height:103,exitAnimation:'none'}),
+    layer('boat',10,{label:'Director subject visual: Boat',x:30,y:40,width:40,height:30,exitAnimation:'slide-left-out'}),
+    layer('lighthouse',11,{label:'Director relation visual: Lighthouse',x:70,y:30,width:20,height:40}),
+    layer('grade',30,{label:'Director grade overlay',width:100,height:100,exitAnimation:'none'}),
+    layer('grain',31,{label:'Sentence illustration / market / Paper grain',width:100,height:100,exitAnimation:'none'}),
+    layer('setting',8,{label:'Sentence illustration / market / Setting midground',width:100,height:68,exitAnimation:'none'}),
+    layer('ground',7,{label:'Scene Template / colour-block ground',width:100,height:100,fullBleed:true,exitAnimation:'none'}),
+  ],4);
+  // No setting layer is patched: no delayed start, no early end, and
+  // above all no fade-out exit invented for the backdrop.
+  for(const id of ['backdrop','effect','grade','grain','setting','ground'])
+    assert.equal(patches.has(id),false,id+' holds the full scene');
+  // Objects take the first stagger slots themselves.
+  assert.equal(patches.get('boat')!.clipWindow!.start,0);
+  assert.equal(patches.get('boat')!.exitAnimation,'slide-left-out','chosen exit kept');
+  assert.ok(patches.get('lighthouse')!.clipWindow!.start>0);
+  assert.ok(patches.get('lighthouse')!.clipWindow!.end<4);
+  // Her own added full-frame layer is hers: stagger still applies.
+  const own=staggerLayerInOut([
+    layer('photo',1,{label:'My photo',width:100,height:100,fullBleed:true,manualAdded:true}),
+    layer('boat2',2,{label:'Director subject visual: Boat',width:40,height:30}),
+  ],4);
+  assert.ok(own.has('photo'),'manual layer never treated as setting');
+  // Backdrop + one object: nothing to stagger, background untouched.
+  assert.equal(staggerLayerInOut([
+    layer('backdrop',9,{label:'Director backdrop: Climate',width:100,height:100,exitAnimation:'none'}),
+    layer('boat',10,{label:'Director subject visual: Boat',width:40,height:30}),
+  ],4).size,0);
+});

@@ -654,7 +654,298 @@ export function assertedMotionVerb(caption: string): MotionVerbFamily | null {
   return firstAssertedWord(caption, MOTION_VERBS);
 }
 
-function entranceFor(caption: string, meaning: LineMeaning, index: number): { animation: EntranceAnimation; easing: MotionEasing; reason: string } {
+/** Deterministic per-line motion seed. Owner verdict live
+ * a9351b8 (2026-12-24 21:41 IST): "Motion is same in every
+ * scene." Probe of 12 calm composed scenes: the loop cast was
+ * a pure slot rotation — subject bob/sway/float, relation
+ * sway/float/bob, tertiary float/bob/sway, period 3 forever —
+ * with identical speeds (0.5/0.45/0.42) and identical entrance/
+ * exit durations in every scene. A metronome permutation, not
+ * variety. The cast now follows the LINE: a caption hash
+ * rotates/reverses the living-loop order, picks the calm
+ * entrance side, and shades speeds/durations a few percent, so
+ * neighbouring lines never cycle predictably, while the same
+ * line rebuilt gives the same motion (no random reshuffle on
+ * regeneration, manual edits stay comparable). */
+export function motionSeedOf(caption: string, salt = 0): number {
+  let h = 2166136261 ^ (salt * 16777619);
+  const s = caption.toLowerCase();
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0) % 100000;
+}
+/** Hash-shaded factor in [lo, hi], stable per line+slot. */
+function seedFactor(caption: string, salt: number, lo: number, hi: number): number {
+  return lo + (motionSeedOf(caption, salt) % 1000) / 1000 * (hi - lo);
+}
+
+/** Kind casting (owner 2026-12-24 21:41 IST: "Motion is same
+ * in every scene" — all of it). A hash/index rotation of the
+ * same slide/pop + float/bob/sway + fade-out trio is still
+ * the same motion permuted; she can see the permutation.
+ * Entrance/loop/exit KIND now follows what the object IS:
+ * water floats and settles down, light shimmers and lifts
+ * away, heavy things breathe in place and sink out, vehicles
+ * travel through, living things bob, plants sway, paper
+ * turns as it settles, rotating things spin. Variety across
+ * scenes comes from the script naming different things, not
+ * from a slot cycle. Relation/tertiary answer on a different
+ * channel than the subject (complement maps below), so a
+ * composed scene never moves in lockstep either. */
+export type MotionNature = 'water' | 'light' | 'heavy' | 'vehicle'
+  | 'living' | 'plant' | 'paper' | 'rotating' | 'built' | 'machine' | 'generic';
+
+const NATURE_BY_KIND: Partial<Record<SubjectKind, MotionNature>> = {
+  sea: 'water', boat: 'water', whale: 'water', diver: 'water',
+  submarine: 'water', snailfish: 'water', titanic: 'water',
+  glowfish: 'light', depth: 'water', trench: 'water',
+  crevasse: 'heavy', mangrove: 'plant', well: 'water',
+  shipwreck: 'water', saltpan: 'heavy',
+  candle: 'light', moon: 'light', eclipse: 'light', neon: 'light',
+  space: 'light', marsmap: 'light', solar: 'light', volcano: 'light',
+  climate: 'light', cyclone: 'light', rain: 'water', winter: 'light',
+  mountain: 'heavy', everest: 'heavy', stonewall: 'heavy',
+  vault: 'heavy', avalanche: 'heavy', icesculpture: 'heavy',
+  train: 'vehicle', bus: 'vehicle', truck: 'vehicle',
+  bicycle: 'vehicle', transport: 'vehicle', liftcage: 'vehicle',
+  people: 'living', animal: 'living', bee: 'living',
+  falcon: 'living', runner: 'living', singer: 'living',
+  puppet: 'living', wedding: 'living', heart: 'living',
+  forest: 'plant', farm: 'plant', orchard: 'plant',
+  mushroom: 'plant', seedlibrary: 'plant', food: 'plant',
+  letter: 'paper', chart: 'paper', map: 'paper', library: 'paper',
+  typewriter: 'paper', money: 'paper', time: 'paper',
+  clockwork: 'rotating', sewing: 'rotating', forge: 'rotating',
+  bellfoundry: 'rotating', cable: 'built',
+  factory: 'machine', city: 'built', village: 'built', school: 'paper',
+  health: 'living', home: 'built', lighthouse: 'light', cafe: 'living',
+  market: 'living', bridge: 'heavy', station: 'built', oven: 'machine',
+  pottery: 'living', thatch: 'built', noodlestall: 'living',
+  technology: 'light', robot: 'machine', music: 'light',
+  sport: 'living', warning: 'light', redlight: 'light',
+  kite: 'light', perfume: 'light', violin: 'living',
+};
+
+/** Caption-noun nature when no subject kind was cast (the
+ * bridge does not always name one): the first concrete thing
+ * the line names decides how it moves. */
+const NATURE_WORDS: [MotionNature, RegExp][] = [
+  ['water', /^(?:boat|boats|ferry|ship|ships|river|sea|ocean|lake|pond|well|water|wave|waves|fish|whale|harbour|harbor|shore|jetty|net|nets|rain|flood)$/],
+  ['light', /^(?:sun|moon|star|stars|candle|lamp|light|lights|fire|flame|dawn|sunrise|sunset|glow|solar|lantern|torch)$/],
+  ['vehicle', /^(?:train|bus|truck|car|cycle|bicycle|rickshaw|cart)$/],
+  ['living', /^(?:children|child|women|woman|men|man|people|farmers|fishermen|teacher|baker|goats|goat|dog|cat|bird|birds|horse|cow|hen|hens|mother|father|girl|boy|potters|sellers|workers|students|market|shop|clinic)$/],
+  ['plant', /^(?:tree|trees|forest|field|fields|rice|crop|crops|garden|flower|flowers|leaf|leaves|grass|mango|banana|seed|seeds|harvest)$/],
+  ['paper', /^(?:letter|letters|book|books|report|list|chart|map|paper|lesson|lessons|board|price|prices|taka|money|school)$/],
+  ['heavy', /^(?:mountain|hill|hills|stone|rock|rocks|wall|tower|bridge|dam|cliff|ice|snow)$/],
+  ['rotating', /^(?:clock|wheel|wheels|gear|gears|mill)$/],
+  ['machine', /^(?:factory|machine|engine|oven|pump|motor)$/],
+  ['built', /^(?:village|house|home|station|barn|road|city|town|building|roof|door|gate)$/],
+];
+
+/** Nature from the kind NAME itself. The subject library has
+ * 313 kinds; the table above names 90. Probe 2026-12-24: the
+ * other 223 fell through to the caption scan, so a KNOWN
+ * object inherited motion from an unrelated noun in its line
+ * — the cobbler floated like water (river in the caption),
+ * the aurora settled like a mountain, fireworks sank out,
+ * the balloon shimmered like a building. A known kind must
+ * beat the caption's other nouns. Most uncovered kinds are
+ * craft people (…maker/…weaver/…builder), instruments,
+ * animals, paper/cloth craft, plant food or water craft, so
+ * the name's own shape casts them — future kinds too, not
+ * only today's list. Person suffix first: a dhow BUILDER is
+ * a person, not water; a kelp FARMER is not a plant. */
+function natureFromKindName(kind: string): MotionNature | null {
+  if (/(?:maker|weaver|dyer|builder|painter|carver|cutter|keeper|smith|peeler|burner|hunter|groomer|silverer|curer|farmer|mender|knapper|binder|gilder|diviner|lamplighter|bodger|taxidermist|cobbler|farrier|saddler|milliner|locksmith|sweep|cooper|windowcleaner|pruner|leacher|tapper|harvester|fisher|brewer|stitcher|marbler|caner|layer|grapher|bowyer|dollrepair|flytying|wright|caulker|fletcher|pewterer|typefounder)$/.test(kind))
+    return 'living';
+  // Instruments and animals move with a body rhythm, as the
+  // table already casts violin/people/animal.
+  if (/^(?:piano|organ|harp|concertina|harmonica|bagpipes|steelpan|shakuhachi|mbira|harpsichord|hurdygurdy|gong|cranes|snowleopard|rescuedog|cormorant|beaver|hedgehog|decoyduck|rockinghorse)$/.test(kind))
+    return 'living';
+  if (/^(?:balloon|fireworks|aurora|firefly|stainedglass|kaleidoscope|glider|foghorn|glasseye)$/.test(kind))
+    return 'light';
+  if (/^(?:coracle|currach|canallock|eeltrap|lobsterpot|oyster|byssus|musselrope)$/.test(kind)
+    || /diver$/.test(kind))
+    return 'water';
+  if (/^(?:spinningwheel|millstone|orrery|weathervane)$/.test(kind))
+    return 'rotating';
+  if (/^(?:calligraphy|origami|tapestry|parchment|quill|pennib|quilt|tatami|kilim|blockprint|hanji|mudcloth|flaxlinen|lotussilk|bobbinlace|pysanky|sandmandala|tapa|abacus|umbrella|shadowpuppet|fishskin|waxmodel|marquetry|hornbutton)$/.test(kind))
+    return 'paper';
+  if (/^(?:bonsai|truffle|saffron|wasabi|nori|wildrice|maplesyrup|birchsyrup|sorghumsyrup|milkweedfloss|cattailpollen|bananafibre|agavefibre|teablend|schoollunch|kipper|vinegar|koji|argan|sheabutter|urushi|resin|corndolly|fishsauce|mesquiteflour|yuccacordage|hickoryoil|dogbanecordage)$/.test(kind))
+    return 'plant';
+  if (/^(?:quarry|cheesecave|cavesurvey|excavation|mudbrick|curlingstone|pressure|mosaic|kintsugi|sundial)$/.test(kind))
+    return 'heavy';
+  if (/^(?:telegraph|olivepress|snowgroomer|lavenderstill|sakebrewery|hopkiln)$/.test(kind))
+    return 'machine';
+  if (/^(?:pigeonloft|bambooscaffold|tadelakt)$/.test(kind))
+    return 'built';
+  return null;
+}
+
+export function motionNatureOf(caption: string,
+  kind: SubjectKind | null): MotionNature {
+  if (kind && NATURE_BY_KIND[kind]) return NATURE_BY_KIND[kind]!;
+  if (kind) {
+    const byName = natureFromKindName(kind);
+    if (byName) return byName;
+  }
+  for (const tok of caption.toLowerCase().match(/[a-z]+/g) ?? [])
+    for (const [nature, rx] of NATURE_WORDS)
+      if (rx.test(tok)) return nature;
+  return 'generic';
+}
+
+/** Calm entrance by nature: how this kind of thing arrives. */
+const ENTRANCE_BY_NATURE: Record<MotionNature, EntranceAnimation> = {
+  water: 'slide-up',       // rises to the surface, settles
+  light: 'pop',            // light appears, small overshoot
+  heavy: 'slide-down',     // weight settles down into place
+  vehicle: 'slide-right',  // travels in with the journey
+  living: 'slide-left',    // walks in against the reading flow
+  plant: 'slide-up',       // grows up into frame
+  paper: 'rotate-in',      // a page settles, slightly turned
+  rotating: 'rotate-in',   // arrives already turning
+  machine: 'slide-right',  // machinery rolls/works into place
+  built: 'slide-up',       // a place establishes upward
+  generic: 'slide-up',
+};
+
+/** Living loop by nature, preference order: the first channel
+ * the line has not denied (a forest with no wind never sways,
+ * even by nature cast) is the object's life in the hold. */
+const LOOP_BY_NATURE: Record<MotionNature, LoopAnimation[]> = {
+  water: ['float', 'sway'],
+  light: ['shimmer', 'pulse'],
+  heavy: ['pulse', 'shimmer'],   // breathes in place, never rocks
+  vehicle: ['bob', 'float'],     // travel rhythm
+  living: ['bob', 'sway'],       // body rhythm
+  plant: ['sway', 'float'],
+  paper: ['sway', 'float'],      // page edge in still air
+  rotating: ['spin-slow', 'sway'],
+  machine: ['pulse', 'bob'],     // working rhythm, never spins whole
+  built: ['shimmer', 'float'],   // light over a place, not travel
+  generic: ['float', 'bob', 'sway'],
+};
+
+/** Companion second choices by nature. Probe 2026-12-24 late:
+ * when the subject already used the companion's nature
+ * entrance/exit (boat + forest both slide-up, candle +
+ * lighthouse both pop), companionMotionFor fell back to ONE
+ * fixed list for every kind — 9 of 10 kinds arrived slide-left
+ * and left slide-left-out, whatever they were. The complement
+ * is motion too: a companion whose first channel is taken
+ * answers as its own nature would second (water drifts in
+ * sideways, light rises, paper drops like a page, weight
+ * settles across), never the same leftward answer for all. */
+const ENTRANCE_PREF_BY_NATURE: Record<MotionNature, EntranceAnimation[]> = {
+  water: ['slide-up', 'slide-right', 'rotate-in', 'pop', 'slide-left', 'slide-down'],
+  light: ['pop', 'slide-up', 'rotate-in', 'slide-right', 'slide-left', 'slide-down'],
+  heavy: ['slide-down', 'slide-right', 'slide-up', 'rotate-in', 'pop', 'slide-left'],
+  vehicle: ['slide-right', 'slide-left', 'slide-up', 'pop', 'slide-down', 'rotate-in'],
+  living: ['slide-left', 'slide-up', 'pop', 'slide-right', 'rotate-in', 'slide-down'],
+  plant: ['slide-up', 'rotate-in', 'pop', 'slide-right', 'slide-left', 'slide-down'],
+  paper: ['rotate-in', 'slide-down', 'slide-up', 'pop', 'slide-right', 'slide-left'],
+  rotating: ['rotate-in', 'pop', 'slide-down', 'slide-up', 'slide-right', 'slide-left'],
+  machine: ['slide-right', 'slide-down', 'pop', 'slide-up', 'slide-left', 'rotate-in'],
+  built: ['slide-up', 'slide-right', 'pop', 'rotate-in', 'slide-left', 'slide-down'],
+  generic: ['slide-up', 'slide-left', 'pop', 'slide-right', 'rotate-in', 'slide-down'],
+};
+/** Full living-loop preference by nature: the third channel
+ * (subject+relation took the nature's first two) also used
+ * to be one fixed float for every kind. Heavy never bobs —
+ * a mountain rocking is the forced motion she rejected. */
+const LOOP_PREF_BY_NATURE: Record<MotionNature, LoopAnimation[]> = {
+  water: ['float', 'sway', 'bob', 'shimmer'],
+  light: ['shimmer', 'pulse', 'float', 'sway'],
+  heavy: ['pulse', 'shimmer', 'float', 'sway'],
+  vehicle: ['bob', 'float', 'sway', 'shimmer'],
+  living: ['bob', 'sway', 'float', 'shimmer'],
+  plant: ['sway', 'float', 'shimmer', 'bob'],
+  paper: ['sway', 'float', 'shimmer', 'bob'],
+  rotating: ['spin-slow', 'sway', 'shimmer', 'float'],
+  machine: ['pulse', 'bob', 'shimmer', 'float'],
+  built: ['shimmer', 'float', 'sway', 'bob'],
+  generic: ['float', 'bob', 'sway', 'shimmer'],
+};
+
+/** Calm exit by nature: how this kind of thing leaves. */
+const EXIT_BY_NATURE: Record<MotionNature, ExitAnimation> = {
+  water: 'slide-down-out',   // settles back under
+  light: 'slide-up-out',     // light lifts away
+  heavy: 'slide-down-out',   // weight sinks out
+  vehicle: 'slide-right-out', // journey continues out
+  living: 'slide-left-out',  // walks out the way it came
+  plant: 'fade-out',         // a field does not travel
+  paper: 'rotate-out',       // page turns away
+  rotating: 'rotate-out',
+  machine: 'slide-right-out',
+  built: 'fade-out',         // a place stays; the scene leaves it
+  generic: 'fade-out',
+};
+/** Companion exit second choices by nature (see
+ * ENTRANCE_PREF_BY_NATURE): water drifts away sideways,
+ * light dies in place, a field falls, paper drops. */
+const EXIT_PREF_BY_NATURE: Record<MotionNature, ExitAnimation[]> = {
+  water: ['slide-down-out', 'slide-right-out', 'fade-out', 'rotate-out', 'slide-left-out', 'slide-up-out'],
+  light: ['slide-up-out', 'fade-out', 'rotate-out', 'slide-right-out', 'slide-left-out', 'slide-down-out'],
+  heavy: ['slide-down-out', 'fade-out', 'slide-left-out', 'slide-right-out', 'rotate-out', 'slide-up-out'],
+  vehicle: ['slide-right-out', 'slide-left-out', 'slide-up-out', 'fade-out', 'slide-down-out', 'rotate-out'],
+  living: ['slide-left-out', 'slide-right-out', 'slide-up-out', 'fade-out', 'rotate-out', 'slide-down-out'],
+  plant: ['fade-out', 'slide-down-out', 'rotate-out', 'slide-left-out', 'slide-right-out', 'slide-up-out'],
+  paper: ['rotate-out', 'slide-down-out', 'slide-up-out', 'fade-out', 'slide-right-out', 'slide-left-out'],
+  rotating: ['rotate-out', 'slide-up-out', 'fade-out', 'slide-down-out', 'slide-right-out', 'slide-left-out'],
+  machine: ['slide-right-out', 'slide-down-out', 'fade-out', 'slide-left-out', 'rotate-out', 'slide-up-out'],
+  built: ['fade-out', 'slide-down-out', 'slide-left-out', 'rotate-out', 'slide-right-out', 'slide-up-out'],
+  generic: ['fade-out', 'slide-left-out', 'slide-up-out', 'rotate-out', 'slide-right-out', 'slide-down-out'],
+};
+
+/** Entrance curve by nature: kind casting changed WHERE each
+ * object arrives from, but probe 2026-12-24 late (16 calm
+ * composed scenes, 38 objects) showed 34/38 entrances still
+ * rode the identical ease-out curve — same acceleration feel
+ * in every scene under different directions. Water/plant drift
+ * in (slow-fast-slow), paper/rotating turn in, weight settles
+ * with an even curve, light pops; travel/body/place arrivals
+ * decelerate into place. */
+const EASING_BY_NATURE: Record<MotionNature, MotionEasing> = {
+  water: 'ease-in-out', plant: 'ease-in-out',
+  paper: 'ease-in-out', rotating: 'ease-in-out',
+  heavy: 'ease-in-out', light: 'spring',
+  vehicle: 'ease-out', living: 'ease-out',
+  machine: 'ease-out', built: 'ease-out', generic: 'ease-out',
+};
+function easingForEntrance(animation: EntranceAnimation,
+  nature: MotionNature = 'generic'): MotionEasing {
+  if (animation === 'pop') return 'spring';
+  if (animation === 'bounce-in') return 'bounce';
+  if (animation === 'fade' || animation === 'rotate-in'
+    || animation === 'slide-down') return 'ease-in-out';
+  return EASING_BY_NATURE[nature];
+}
+
+/** A nature cast must not enact a direction the line denies:
+ * "tomorrow the boat will sink" is water nature, but its
+ * slide-down-out exit would sink it now. When a descent/rise
+ * word is present only under negation/future/hope, the nature
+ * family that reads as that direction stands down. */
+function deniedDirection(caption: string): 'descent' | 'rise' | null {
+  const words = caption.toLowerCase().match(/[a-z']+/g) ?? [];
+  const asserted = assertedMotionVerb(caption);
+  const deniedBefore = (i: number) => words.slice(0, i).some(w =>
+    /^(?:will|would|tomorrow|not|never|no|hoped|hope|if|may|might|going)$/.test(w));
+  for (let i = 0; i < words.length; i++) {
+    if (/^(?:sink|sinks|sank|sinking|fall|falls|fell|falling|drop|drops|dropped)$/.test(words[i])
+      && asserted !== 'descent' && deniedBefore(i)) return 'descent';
+    if (/^(?:rise|rises|rose|rising|climb|climbs|climbed)$/.test(words[i])
+      && asserted !== 'rise' && deniedBefore(i)) return 'rise';
+  }
+  return null;
+}
+
+function entranceFor(caption: string, meaning: LineMeaning, index: number,
+  kind: SubjectKind | null = null): { animation: EntranceAnimation; easing: MotionEasing; reason: string } {
   // Owner verdict 2026-12-24 evening: every object had the same
   // zoom-shrink/pull animation and entrance/exit were not good.
   // Auto entrances are cast from the line's asserted verb (see
@@ -684,16 +975,28 @@ function entranceFor(caption: string, meaning: LineMeaning, index: number): { an
     // Owner 2026-12-24: blur doesn't fit this kind of video.
     // Grief/fear arrives as a slow clean fade, no blur, no bounce.
     return { animation: 'fade', easing: 'ease-in-out', reason: 'grief/fear arrives slowly, clean fade, no blur, no bounce' };
-  if (meaning.intent === 'question') return { animation: 'slide-up', easing: 'ease-out', reason: 'question object rises in gently and holds; the type asks, the object does not zoom' };
-  if (index === 0) return { animation: 'slide-up', easing: 'ease-out', reason: 'hook rises into frame, no zoom push' };
-  // Owner verdict live 9638a16: the single object had NO
-  // animation at all. Calm continuity was a fade on nearly
-  // every neutral line — entrance invisible, loop none. A
-  // calm object still ARRIVES: gentle travel, side rotated
-  // by scene so neighbours never enter the same way.
-  const calmEntrance = (['slide-up', 'slide-left', 'slide-right', 'pop'] as const)[index % 4];
-  return { animation: calmEntrance, easing: calmEntrance === 'pop' ? 'spring' : 'ease-out',
-    reason: 'calm object arrives with gentle travel, side rotated by scene — living, not forced' };
+  if (meaning.intent === 'question') return { animation: 'pop', easing: 'spring', reason: 'question object appears and holds; the type asks, the object does not zoom' };
+  // Calm arrival is cast by what the object IS (kind casting,
+  // see motionNatureOf), not rotated by scene/hash: a vehicle
+  // travels in, weight settles down, light pops, paper turns.
+  // The hook keeps its nature arrival too — first scene is
+  // not automatically the same slide-up as every other hook.
+  const nature = motionNatureOf(caption, kind);
+  if (nature === 'generic') {
+    // Abstract line: intent carries the arrival instead.
+    const byIntent: Record<LineMeaning['intent'], EntranceAnimation> = {
+      question: 'pop', comparison: 'slide-left', list: 'slide-up',
+      cause: 'slide-right', statement: 'slide-up',
+    };
+    const animation = meaning.emotion === 'wonder' ? 'pop' : byIntent[meaning.intent];
+    return { animation, easing: easingForEntrance(animation),
+      reason: `abstract ${meaning.intent} line arrives by intent (${animation}), no object nature to cast from` };
+  }
+  const denied = deniedDirection(caption);
+  const animation = denied === 'descent' && ENTRANCE_BY_NATURE[nature] === 'slide-down'
+    ? 'slide-up' : ENTRANCE_BY_NATURE[nature];
+  return { animation, easing: easingForEntrance(animation, nature),
+    reason: `${nature} object arrives as ${nature} things do (${animation}) — kind cast, not slot rotation` };
 }
 
 /** Third element in a composed scene answers from a different
@@ -705,64 +1008,118 @@ function entranceFor(caption: string, meaning: LineMeaning, index: number): { an
 export function tertiaryMotionFor(
   relation: { animation: EntranceAnimation; loopAnimation: LoopAnimation; exitAnimation: ExitAnimation;
     subjectAnimation?: EntranceAnimation; subjectLoopAnimation?: LoopAnimation;
-    subjectExitAnimation?: ExitAnimation; still?: boolean },
+    subjectExitAnimation?: ExitAnimation; still?: boolean;
+    /** Subject nature: the third layer's complement family
+     * follows what the scene is about, not a fixed preference. */
+    nature?: MotionNature;
+    /** Channel the line denies (forest sway with no wind): the
+     * third layer must not pick it up by elimination. */
+    deniedLoop?: LoopAnimation },
   emotion: LineMeaning['emotion'], index: number,
 ): { animation: EntranceAnimation; easing: MotionEasing; loopAnimation: LoopAnimation; loopSpeedFactor: number; exitAnimation: ExitAnimation } {
   const heavy = emotion === 'sad' || emotion === 'fear' || !!relation.still;
-  // A fade relation (the common calm case) used to send every
-  // third element in from the left and out to the left, scene
-  // after scene — the same animation again. Rotate its side by
-  // scene; heavy lines keep the quiet fade.
-  const entrance: Record<string, EntranceAnimation> = {
-    'slide-up': 'slide-left', 'slide-down': 'slide-right',
-    'slide-right': 'slide-up', 'slide-left': 'slide-up',
-    pop: 'slide-up', 'bounce-in': 'pop', 'rotate-in': 'slide-left',
-    fade: heavy ? 'fade' : (['slide-left', 'slide-up', 'slide-right'] as const)[index % 3], 'zoom-in': 'slide-up',
-    'blur-in': 'fade', typewriter: 'fade', none: 'fade',
-  };
-  const loops: LoopAnimation[] = ['float', 'bob', 'sway'];
-  // The third layer lives on its own channel: never the
-  // relation loop, never the subject loop, and never an
-  // inherent subject loop (pulse/heartbeat/shimmer) copied
-  // onto a companion that is not a heart or a star. A relation
-  // carried by physics (loop none) does not freeze it either.
-  const loopChoices = loops.filter(l => l !== relation.loopAnimation
-    && l !== relation.subjectLoopAnimation);
+  void index; // kind/complement casting only — no slot rotation
+  // The third layer takes the channel the subject and relation
+  // left free (complement casting): subject travels, relation
+  // answers, tertiary settles on the remaining family. Variety
+  // across scenes follows the subject's nature cast, never an
+  // index cycle. Heavy lines keep the quiet fade/no loop.
+  const entrancePref: EntranceAnimation[] =
+    relation.nature === 'water' || relation.nature === 'plant'
+      ? ['pop', 'slide-right', 'slide-left', 'rotate-in', 'slide-down', 'slide-up']
+    : relation.nature === 'light' || relation.nature === 'paper'
+      ? ['slide-left', 'slide-down', 'slide-up', 'slide-right', 'pop', 'rotate-in']
+    : relation.nature === 'heavy' || relation.nature === 'built'
+      ? ['slide-right', 'pop', 'slide-left', 'rotate-in', 'slide-up', 'slide-down']
+    : relation.nature === 'vehicle' || relation.nature === 'machine'
+      ? ['slide-down', 'pop', 'slide-left', 'rotate-in', 'slide-up', 'slide-right']
+    : ['slide-up', 'rotate-in', 'pop', 'slide-right', 'slide-left', 'slide-down'];
+  const animation: EntranceAnimation = heavy ? 'fade'
+    : entrancePref.find(a => a !== relation.animation
+      && a !== relation.subjectAnimation) ?? 'fade';
+  // Loop complement across channel families (travel y / tilt /
+  // light-scale): never the subject or relation channel, never
+  // a denied channel, never an inherent loop (heartbeat/spin)
+  // copied onto a companion that is not that thing.
+  const loopPref: LoopAnimation[] =
+    relation.nature === 'light' || relation.nature === 'built'
+      ? ['bob', 'float', 'sway', 'shimmer']
+    : relation.nature === 'heavy' || relation.nature === 'machine'
+      ? ['float', 'sway', 'bob', 'shimmer']
+    : ['sway', 'float', 'bob', 'shimmer'];
   const loopAnimation: LoopAnimation = heavy ? 'none'
-    : loopChoices[(index + 1) % loopChoices.length];
-  const exits: Record<string, ExitAnimation> = {
-    'slide-down-out': 'slide-left-out', 'slide-up-out': 'slide-right-out',
-    'slide-right-out': 'slide-up-out', 'slide-left-out': 'fade-out',
-    'rotate-out': 'slide-left-out', 'zoom-out': 'fade-out',
-    'fade-out': heavy ? 'fade-out' : (['slide-left-out', 'slide-up-out', 'slide-right-out'] as const)[index % 3], none: 'none',
-  };
-  let animation = entrance[relation.animation] ?? 'fade';
-  if (!heavy && animation === relation.subjectAnimation) {
-    const sides = (['slide-left', 'slide-up', 'slide-right', 'pop'] as const)
-      .filter(a => a !== relation.animation && a !== relation.subjectAnimation);
-    animation = sides[index % sides.length];
-  }
-  let exitAnimation = exits[relation.exitAnimation] ?? 'fade-out';
-  if (!heavy && exitAnimation !== 'none'
-    && exitAnimation === relation.subjectExitAnimation) {
-    const sides = (['slide-left-out', 'slide-up-out', 'slide-right-out'] as const)
-      .filter(a => a !== relation.exitAnimation && a !== relation.subjectExitAnimation);
-    exitAnimation = sides[index % sides.length];
-  }
+    : loopPref.find(l => l !== relation.loopAnimation
+      && l !== relation.subjectLoopAnimation
+      && l !== relation.deniedLoop) ?? 'none';
+  const exitPref: ExitAnimation[] =
+    relation.nature === 'water' || relation.nature === 'heavy'
+      ? ['slide-left-out', 'rotate-out', 'slide-up-out', 'slide-right-out', 'fade-out', 'slide-down-out']
+    : relation.nature === 'light' || relation.nature === 'paper'
+      ? ['slide-right-out', 'slide-down-out', 'rotate-out', 'slide-left-out', 'fade-out', 'slide-up-out']
+    : ['slide-up-out', 'slide-left-out', 'slide-right-out',
+      'slide-down-out', 'rotate-out', 'fade-out'];
+  const exitAnimation: ExitAnimation = heavy ? 'fade-out'
+    : relation.exitAnimation === 'none' ? 'none'
+    : exitPref.find(a => a !== relation.exitAnimation
+      && a !== relation.subjectExitAnimation) ?? 'fade-out';
   return {
     animation,
-    easing: animation === 'pop' ? 'spring' : 'ease-out',
+    easing: easingForEntrance(animation, relation.nature ?? 'generic'),
     loopAnimation,
-    // Offset pace so the living layers never breathe in sync.
-    loopSpeedFactor: 0.82,
+    // Slow generic breath, offset pace so layers never sync.
+    loopSpeedFactor: 0.46,
     exitAnimation,
   };
+}
+
+/** Companion cast by its OWN kind (owner 2026-12-24 21:41 IST:
+ * "Motion is same in every scene" — all of it). Probe after
+ * subject kind-casting: companions still moved by slot —
+ * relation loop float 9/16 scenes, tertiary sway 11/16,
+ * extra objects entrance (i+k)%4 / loop (i+k+1)%3 at a
+ * constant 0.9 speed — because the plan never learned what
+ * the companion IS; the bridge knew its kind and did not pass
+ * it. A companion now arrives/lives/leaves as its own nature
+ * does (a lighthouse shimmers, a train bobs through, paper
+ * turns), complementing only to avoid copying a channel the
+ * composed layers already use or one the line denies. */
+export function companionMotionFor(input: {
+  kind: SubjectKind | null; caption: string;
+  avoidEntrance?: EntranceAnimation[]; avoidLoop?: LoopAnimation[];
+  avoidExit?: ExitAnimation[]; deniedLoop?: LoopAnimation;
+  still?: boolean;
+}): { animation: EntranceAnimation; easing: MotionEasing;
+  loopAnimation: LoopAnimation; exitAnimation: ExitAnimation } {
+  const nature = motionNatureOf(input.caption, input.kind);
+  if (input.still) return { animation: 'fade', easing: 'ease-in-out',
+    loopAnimation: 'none', exitAnimation: 'fade-out' };
+  const denied = deniedDirection(input.caption);
+  // Second choices follow the companion's own nature, not one
+  // fixed fallback list (probe: 9/10 kinds slide-left in and
+  // slide-left-out when their first channel was taken). A
+  // denied direction is removed from the whole preference
+  // list, not only swapped at the head — the fallback must
+  // not enact tomorrow's sinking either.
+  const entrancePref = ENTRANCE_PREF_BY_NATURE[nature]
+    .filter(a => !(denied === 'descent' && a === 'slide-down'));
+  const animation = entrancePref.find(a =>
+    !input.avoidEntrance?.includes(a)) ?? 'fade';
+  const loopAnimation = LOOP_PREF_BY_NATURE[nature].find(l =>
+    !input.avoidLoop?.includes(l) && l !== input.deniedLoop) ?? 'none';
+  const exitPref = EXIT_PREF_BY_NATURE[nature]
+    .filter(a => !(denied === 'descent' && a === 'slide-down-out')
+      && !(denied === 'rise' && a === 'slide-up-out'));
+  const exitAnimation = exitPref.find(a =>
+    !input.avoidExit?.includes(a)) ?? 'fade-out';
+  return { animation, easing: easingForEntrance(animation, nature),
+    loopAnimation, exitAnimation };
 }
 
 /** Exit is motion too (how a layer goes, not only how it comes):
  * descent keeps sinking out, a journey leaves sideways, joy
  * zooms away, grief/fear only fades — never a baseless exit. */
-export function exitFor(caption: string, meaning: LineMeaning): ExitAnimation {
+export function exitFor(caption: string, meaning: LineMeaning,
+  kind: SubjectKind | null = null): ExitAnimation {
   // No auto zoom-out either (owner 2026-12-24: same zoom-shrink
   // on every object, exit included). The leave continues the
   // line's asserted verb (exit family completed 2026-12-24):
@@ -776,7 +1133,28 @@ export function exitFor(caption: string, meaning: LineMeaning): ExitAnimation {
   if (verb === 'return') return 'slide-left-out';
   if (verb === 'travel' || verb === 'leave') return 'slide-right-out';
   if (meaning.emotion === 'joy') return 'slide-right-out'; // joy dances off sideways
-  return 'fade-out'; // urgency/grief/question: clean fade, no shrink
+  if (meaning.emotion === 'sad' || meaning.emotion === 'fear'
+    || meaning.emotion === 'urgent') return 'fade-out';
+  // Calm leave cast by nature (kind casting): probe of 16 calm
+  // composed scenes had subject+relation fade-out in nearly
+  // every scene — the same exit everywhere. Water settles
+  // down, light lifts, vehicles travel out, paper turns;
+  // only plant/built/generic places honestly fade.
+  const nature = motionNatureOf(caption, kind);
+  if (nature !== 'generic') {
+    const denied = deniedDirection(caption);
+    if (denied === 'descent' && EXIT_BY_NATURE[nature] === 'slide-down-out')
+      return 'fade-out';
+    if (denied === 'rise' && EXIT_BY_NATURE[nature] === 'slide-up-out')
+      return 'fade-out';
+    return EXIT_BY_NATURE[nature];
+  }
+  const byIntent: Record<LineMeaning['intent'], ExitAnimation> = {
+    question: 'fade-out', comparison: 'slide-left-out',
+    list: 'slide-up-out', cause: 'slide-right-out',
+    statement: 'fade-out',
+  };
+  return meaning.emotion === 'wonder' ? 'slide-up-out' : byIntent[meaning.intent];
 }
 
 /** Exit timing is motion knowledge too: how LONG a layer
@@ -791,7 +1169,8 @@ export function exitFor(caption: string, meaning: LineMeaning): ExitAnimation {
  * the cut, are capped to a share of the scene so a short
  * scene is never mostly exit, and snap to the 60fps grid. */
 export function exitTimingFor(caption: string, meaning: LineMeaning, duration: number,
-  outgoing: TransitionType = 'cut'):
+  outgoing: TransitionType = 'cut', kind: SubjectKind | null = null,
+  relationKind: SubjectKind | null = null):
   { subjectSec: number; relationSec: number; typeSec: number;
     subjectAnimation: ExitAnimation; relationAnimation: ExitAnimation; reason: string } {
   const verb = assertedMotionVerb(caption);
@@ -817,7 +1196,7 @@ export function exitTimingFor(caption: string, meaning: LineMeaning, duration: n
   // still leaves first, so no readable ghost text floats over the
   // next scene. Only a hard cut needs the full paced layer exit.
   const frameCarries = outgoing !== 'cut';
-  const layerExit = frameCarries ? 'none' as const : exitFor(caption, meaning);
+  const layerExit = frameCarries ? 'none' as const : exitFor(caption, meaning, kind);
   // Relation leaves its own way, not a copy of the subject's exit
   // (owner 2026-12-24: same animation on every object). Probe:
   // every verb line gave BOTH objects the verb's exit — the
@@ -834,12 +1213,23 @@ export function exitTimingFor(caption: string, meaning: LineMeaning, duration: n
     'slide-left-out': 'slide-down-out',
     'slide-right-out': 'slide-up-out',
   };
+  // Known companion kind leaves as its own nature does (a
+  // lighthouse lifts away, a train travels out), never as the
+  // subject's answer-map reflection in every scene.
+  const relationNatureExit = relationKind
+    ? companionMotionFor({ kind: relationKind, caption,
+        avoidExit: [layerExit] }).exitAnimation
+    : null;
   const relationExit = frameCarries ? 'none' as const
     : meaning.emotion === 'sad' || meaning.emotion === 'fear' ? layerExit
+    : relationNatureExit && relationNatureExit !== 'fade-out'
+      ? relationNatureExit
     : layerExit !== 'fade-out' ? (relationAnswer[layerExit] ?? layerExit)
     : meaning.emotion === 'wonder' || meaning.emotion === 'joy' ? 'slide-right-out' as const
     : verb === 'rise' ? 'slide-down-out' as const
-    : layerExit;
+    // Subject honestly fades (plant/built place): the companion
+    // still leaves on its own channel, not a second fade.
+    : 'slide-left-out' as const;
   return {
     subjectSec: fit(base), relationSec: fit(base + 0.1), typeSec: fit(base + 0.18),
     subjectAnimation: layerExit, relationAnimation: relationExit,
@@ -902,7 +1292,20 @@ export function fitEntranceDuration(desiredSec: number, delaySec: number,
   duration: number, exitSec: number): number {
   const hold = Math.min(0.8, Math.max(0.18, duration * 0.22));
   const afford = duration - Math.max(0, delaySec) - Math.max(0, exitSec) - hold;
-  return snapFrameTime(Math.max(0.18, Math.min(desiredSec, afford)));
+  if (afford >= desiredSec) return snapFrameTime(desiredSec);
+  // Late cue word: the full hold reserve used to crush the
+  // entrance itself to the 0.18s floor — probe 2026-12-24 late,
+  // 7 of 38 composed objects (every companion cued near 2.55s
+  // in a 4s scene) snapped in over 11 frames, the jerky arrival
+  // in her "motion is same / jerky" verdict. The hold yields
+  // first: a readable entrance (>=0.45s when it fits with the
+  // minimum 0.18s hold) matters more than reserving a long
+  // stillness after a late arrival. Truly impossible windows
+  // keep the floor, and delay+entrance+exit still fits.
+  const affordMinHold = duration - Math.max(0, delaySec)
+    - Math.max(0, exitSec) - 0.18;
+  const readable = Math.min(desiredSec, 0.45, affordMinHold);
+  return snapFrameTime(Math.max(0.18, afford, readable));
 }
 export function entranceTimingFor(meaning: LineMeaning, duration: number,
   exit: { subjectSec: number; relationSec: number }):
@@ -1633,6 +2036,9 @@ export function heroRevealPlan(input: {
 
 export function planSceneMotion(input: {
   caption: string; meaning: LineMeaning; subjectKind: SubjectKind | null;
+  /** Companion kinds the bridge composed: their motion is cast
+   * by what THEY are, not by subject complement/slot. */
+  relationKind?: SubjectKind | null; tertiaryKind?: SubjectKind | null;
   duration: number; index: number; seed: number; accent: string;
   hero: string; cueSec: number; hasRelation: boolean;
   total?: number; song?: boolean;
@@ -1656,7 +2062,7 @@ export function planSceneMotion(input: {
   const { caption, meaning, subjectKind, duration, index, seed, accent } = input;
   const pace = PACE[meaning.emotion];
   const engines: SceneMotionPlan['engines'] = [];
-  const ent = entranceFor(caption, meaning, index);
+  const ent = entranceFor(caption, meaning, index, subjectKind);
   engines.push({ engine: 'entrance/exit/loop + easing', reason: ent.reason });
 
   // In-scene life via MotionComposer: anticipation (slight pull
@@ -1691,8 +2097,15 @@ export function planSceneMotion(input: {
   // not pull a rising subject down (assertedMotionVerb).
   const motionVerb = assertedMotionVerb(caption);
   const journey = motionVerb === 'travel';
+  // Returning must be asserted too: probe 2026-12-24 late,
+  // "she never came back home", "tomorrow she will come back
+  // home" and "he did not go back home" ALL travelled back
+  // (-2.38) — the phrase scan never read the negation/future
+  // around it. The back/homeward word goes through the same
+  // asserted scope reading as every other motion verb.
   const returning = motionVerb === 'return'
-    || has(/\b(?:back home|came back|comes back|went back|homeward)\b/i, caption);
+    || (has(/\b(?:back home|came back|comes back|went back|homeward)\b/i, caption)
+      && firstAssertedWord(caption, [['return', /^(?:back|homeward)$/]] as const) === 'return');
   // Living motion, restored (owner 2026-12-24 evening,
   // overcorrection): removing forced animation had removed
   // object animation altogether — a neutral object sat dead
@@ -1701,20 +2114,30 @@ export function planSceneMotion(input: {
   // (varied, never the same move twice in a row) plus a soft
   // bob on the cue. No scale, no zoom-shrink — travel only.
   // Grief/fear stay near-still: stillness is their meaning.
+  // Stillness itself must be present, not merely named: probe
+  // 2026-12-24 late, "the boat was not still, it rocked" and
+  // "no silence remained, the drums began" froze every layer
+  // (loop none, travel 0) — the keyword scan read the denied
+  // stillness as the scene's state.
+  const stillLine = presentMention(caption,
+    /^(?:still|silent|silence|frozen|motionless|stopped)$/);
   const living = meaning.emotion !== 'sad' && meaning.emotion !== 'fear'
-    && !has(/\b(?:still|silent|silence|frozen|motionless|stopped)\b/i, caption);
-  // Amplitude must be VISIBLE: the first restoration drifted
-  // 0.84% of frame width (~11px over the whole scene) and the
-  // owner still saw no motion. Living drift is now ~1.6%
-  // (~20px at 1280) — clearly alive, still no zoom.
-  const travelX = returning ? -drift * 1.7 : journey ? drift * 1.7
-    : living ? +(Math.min(1.6, drift * 1.25) * (index % 2 ? -1 : 1)).toFixed(2) : 0;
+    && !stillLine;
+  // ONE carrying move per layer (owner 2026-12-24 21:40 IST:
+  // "the most hated thing is the motion parts"). Probe of the
+  // total subject pose: a neutral object got THREE motions at
+  // once — an anticipation pull-back then drift track, a bob
+  // track, AND a float/bob/sway loop — 3-5 direction reversals
+  // and 52-98px of wandering path in one 4s scene. That wobble
+  // is the hated motion. Tracks now carry only what the verb
+  // earns (journey/return sideways, descent/ascent vertical);
+  // generic living motion is the subject's slow loop alone
+  // (subjectLoop below), never stacked under drift+bob tracks.
+  const travelX = returning ? -drift * 1.7 : journey ? drift * 1.7 : 0;
   const descend = motionVerb === 'descent';
   const ascend = motionVerb === 'rise';
   const depthGain = input.story ? Math.max(0, input.story.depthEnd - input.story.depthStart) * 6 : 0;
-  const bobY = living && !descend && !ascend
-    ? -(meaning.emotion === 'joy' || meaning.emotion === 'wonder' ? 1.5 : 1.15) : 0;
-  const travelY = descend ? 2.6 + depthGain : ascend ? -2.4 : bobY;
+  const travelY = descend ? 2.6 + depthGain : ascend ? -2.4 : 0;
   // Move–hold–move: professional motion rests. A long scene
   // whose line is not itself travelling (no journey/descent/
   // ascent verb) settles after the cue and HOLDS still while
@@ -1734,30 +2157,18 @@ export function planSceneMotion(input: {
       : input.voicePause === null
         ? Math.min(0.78, cueFrac + 0.2)
         : Math.min(0.78, cueFrac + 0.34);
+  // Monotonic verb travel only: no anticipation pull-back
+  // (the object first moved backwards, then forwards — a
+  // reversal the eye reads as wobble), no generic bob track.
   let tracks: MotionTracks = normalizeTracks({
     x: [
       { at: 0, value: 0, easing: 'smooth' },
-      { at: Math.max(0.04, cueFrac - 0.12), value: -travelX * 0.18, easing: 'ease-out' },
-      { at: cueFrac, value: travelX * 0.3, easing: 'smooth' },
-      ...(holds ? [{ at: holdEnd, value: travelX * 0.3, easing: 'smooth' as const }] : []),
-      // Exit anticipation: the layer gathers itself a breath
-      // before it leaves — nothing vanishes unannounced.
-      { at: 0.92, value: travelX * 0.82, easing: 'ease-out' },
+      { at: cueFrac, value: travelX * 0.35, easing: 'smooth' },
+      ...(holds ? [{ at: holdEnd, value: travelX * 0.35, easing: 'smooth' as const }] : []),
+      { at: 0.92, value: travelX * 0.85, easing: 'ease-out' },
       { at: 1, value: travelX, easing: 'smooth' },
     ],
-    y: holds ? [
-      { at: 0, value: 0, easing: 'smooth' },
-      { at: cueFrac, value: bobY || travelY * 0.45, easing: 'smooth' },
-      { at: holdEnd, value: bobY || travelY * 0.45, easing: 'smooth' },
-      { at: 1, value: bobY ? 0 : travelY, easing: 'smooth' },
-    ] : bobY ? [
-      // Bob: lift on the cue, settle past rest, come home —
-      // living, not a one-way slide and never a zoom.
-      { at: 0, value: 0, easing: 'smooth' },
-      { at: cueFrac, value: bobY, easing: 'smooth' },
-      { at: Math.min(0.88, cueFrac + 0.3), value: -bobY * 0.45, easing: 'smooth' },
-      { at: 1, value: 0, easing: 'smooth' },
-    ] : [
+    y: [
       { at: 0, value: 0, easing: 'smooth' },
       { at: 0.5, value: travelY * 0.6, easing: 'smooth' },
       { at: 1, value: travelY, easing: 'smooth' },
@@ -1774,7 +2185,7 @@ export function planSceneMotion(input: {
       : journey ? 'journey travels sideways through the scene'
       : descend ? 'descent keeps sinking through the scene' : 'rising line keeps lifting through the scene' });
   else if (living)
-    engines.push({ engine: 'MotionComposer living motion', reason: `object breathes: gentle ${travelX < 0 ? 'leftward' : 'rightward'} drift (direction alternates per scene) and a soft bob on the cue, no zoom` });
+    engines.push({ engine: 'MotionComposer living motion', reason: 'one carrying move: the slow living loop alone, no drift/bob tracks stacked under it, no zoom' });
   // Owner verdict 2026-12-24: forcibly animated, too much zoom.
   // The subject is the full-frame world, yet EVERY scene used to
   // swell it +4% (urgent +6%) on the cue word whatever the line
@@ -1800,11 +2211,34 @@ export function planSceneMotion(input: {
   // for, fitted to this scene's length by MotionPresetControls.
   // Growth grows, decline recedes, a turning point accents,
   // alternation oscillates, a state change dips and returns.
-  const presetId = /\b(?:grow|grows|growing|grew|rise|rises|rising|rose|increase|increases|increased|bigger|taller|more and more)\b/i.test(caption) ? 'measured-growth'
-    : /\b(?:shrink|shrank|decline|declined|falling|fell|dropped|fewer|less and less|disappear|disappeared|fading away|faded away)\b/i.test(caption) ? 'measured-decline'
-    : /\b(?:but then|suddenly|instead|turned|changed|became)\b/i.test(caption) ? 'anticipatory-accent'
-    : /\b(?:back and forth|again and again|swing|swings|alternat)\w*\b/i.test(caption) ? 'gentle-oscillation'
-    : meaning.intent === 'list' ? 'double-accent' : null;
+  // The preset enacts a magnitude change on the subject, so
+  // its trigger must be asserted, in spoken order — never a
+  // whole-caption keyword scan with grow priority. Probe
+  // 2026-12-24 late: "the city did not grow, it shrank",
+  // "tomorrow prices will rise" and "she hoped the garden
+  // would grow" ALL swelled +4%; "the forest did not
+  // disappear" and "tomorrow the ice will disappear" receded;
+  // "wages fell while prices rose" grew. First asserted
+  // magnitude word wins, as with entrance/exit/travel.
+  const presetWord = firstAssertedWord(caption, [
+    ['measured-growth', /^(?:grow|grows|growing|grew|rise|rises|rising|rose|increase|increases|increased|bigger|taller)$/],
+    ['measured-decline', /^(?:shrink|shrinks|shrank|decline|declines|declined|falling|fell|dropped|fewer|disappear|disappears|disappeared|fading|faded)$/],
+    ['anticipatory-accent', /^(?:suddenly|instead|turned|changed|became)$/],
+    ['gentle-oscillation', /^(?:swings|swung|alternating|alternates|alternated)$/],
+  ] as const);
+  // Oscillation phrases carry no verb of their own; they count
+  // only with no denial/future before them ("the swing did
+  // not move, back and forth nothing went" does not oscillate).
+  const oscillationPhrase = /\b(?:back and forth|again and again)\b/i.exec(caption);
+  const magnitudePhrase = /\b(more|less) and \1\b/i.exec(caption);
+  const presetId = presetWord
+    ?? (magnitudePhrase
+      && !/\b(?:not|never|no|will|would|hoped|waited)\b/i.test(caption.slice(0, magnitudePhrase.index))
+      ? (magnitudePhrase[1].toLowerCase() === 'more' ? 'measured-growth' : 'measured-decline')
+      : oscillationPhrase
+      && !/\b(?:not|never|no|will|would|hoped|waited)\b/i.test(caption.slice(0, oscillationPhrase.index))
+      ? 'gentle-oscillation'
+      : meaning.intent === 'list' ? 'double-accent' : null);
   if (presetId) {
     const fitted = fitMotionPreset(presetId, { clipDuration: duration, intensity: meaning.emotion === 'urgent' ? 1.15 : 0.9 });
     if (fitted?.scale) {
@@ -1819,11 +2253,23 @@ export function planSceneMotion(input: {
       }));
       tracks = normalizeTracks({ ...tracks, scale: damped });
       engines.push({ engine: 'MotionPresetLibrary', reason: `"${presetId}" fitted to the scene by meaning, amplitude damped for the full-frame world` });
+    } else if (fitted?.rotation && !tracks.rotation) {
+      // Gentle oscillation is a rotation preset; only scale
+      // used to be applied, so a swing/alternation line cast
+      // the preset and then moved nothing at all. Same damping.
+      const damped = fitted.rotation.map(k => ({
+        ...k, value: +(k.value * 0.35).toFixed(3),
+      }));
+      tracks = normalizeTracks({ ...tracks, rotation: damped });
+      engines.push({ engine: 'MotionPresetLibrary', reason: `"${presetId}" fitted to the scene by meaning, amplitude damped for the full-frame world` });
     }
   }
   // MotionChoreographyLibrary: cause then response when a
   // relation object answers the subject in the same scene.
-  if (input.hasRelation && /\b(?:because|so|therefore|makes|causes|leads to)\b/i.test(caption)) {
+  // Cause must be asserted: "it was not because of the rain
+  // that the road flooded" is not a cause-response scene.
+  if (input.hasRelation && (presentMention(caption, /^(?:because|therefore|so)$/)
+    || firstAssertedWord(caption, [['cause', /^(?:makes|causes|leads)$/]] as const))) {
     const roles = compileChoreography('cause-response');
     const cause = roles?.find(r => r.role === 'cause');
     if (cause?.tracks.scale && !tracks.scale) {
@@ -1864,18 +2310,41 @@ export function planSceneMotion(input: {
   // relation object's loop so layers never move in lockstep.
   // Grief/fear/still lines stay still — living, not forced.
   const subjectLiving = meaning.emotion !== 'sad' && meaning.emotion !== 'fear'
-    && !has(/\b(?:still|silent|silence|frozen|motionless|stopped)\b/i, caption);
+    && !stillLine;
   // Generic living rotation never lands on the kind's own
   // earned channel when the line did not earn it: a forest
   // with no wind does not sway by rotation coincidence, a
   // bee that cannot fly does not bob — living, but not the
   // specific motion the script denies.
   const deniedChannel = subjectKind ? LOOP_BY_KIND[subjectKind] : undefined;
-  const genericLoops = (['float', 'bob', 'sway'] as const)
+  // Kind casting, not slot rotation (owner 2026-12-24 21:41
+  // IST): the generic loop is the object's nature life —
+  // water floats, light shimmers, heavy breathes, vehicles
+  // and living things bob, plants sway, paper drifts, rotating
+  // things spin. No index/hash permutation of one trio; a
+  // denied earned channel is skipped to the nature's next
+  // channel (forest, no wind: float, never sway).
+  const nature = motionNatureOf(caption, subjectKind);
+  const natureLoops = LOOP_BY_NATURE[nature]
     .filter(l => l !== deniedChannel);
+  const genericLoop: LoopAnimation = nature === 'generic'
+    ? (meaning.intent === 'comparison' ? 'bob'
+      : meaning.intent === 'question' ? 'sway' : 'float')
+    : natureLoops[0] ?? 'float';
   const subjectLoop: LoopAnimation = loop !== 'none' ? loop
-    : subjectLiving ? genericLoops[(index + 1) % genericLoops.length]
+    : subjectLiving ? genericLoop
     : 'none';
+  // Generic living loop is a breath, not a wobble: at full pace
+  // the bob cycle was ~0.7s (float/sway ~1.6s) on every object
+  // in every scene — constant jiggling, the hated motion.
+  // Generic loops run at just over half pace (bob ~1.3s,
+  // float/sway ~2.9s); an EARNED loop (swim float, drum pulse,
+  // heart beat) keeps its own pace, the line asked for it.
+  // Generic breath pace shaded per line (±12%): identical
+  // 0.5 speed in every scene was part of the metronome feel.
+  // Earned loops keep their own pace exactly.
+  const subjectLoopSpeed = +((1 / pace) * (loop !== 'none' ? 1
+    : 0.55 * seedFactor(caption, 31, 0.88, 1.12))).toFixed(2);
   if (subjectLoop !== 'none')
     engines.push({ engine: 'entrance/exit/loop + easing',
       reason: `subject object lives in the hold (${subjectLoop}), offset from the relation loop — primary object never frozen` });
@@ -1909,7 +2378,7 @@ export function planSceneMotion(input: {
 
   // Exit first: the hero reveal is budgeted against the type
   // exit window, so type lands and holds before it leaves.
-  const exitTiming = exitTimingFor(caption, meaning, duration, input.outgoingTransition ?? 'cut');
+  const exitTiming = exitTimingFor(caption, meaning, duration, input.outgoingTransition ?? 'cut', subjectKind, input.relationKind ?? null);
   const heroTiming = heroRevealPlan({
     hero: input.hero, cueSec: input.cueSec, duration, meaning,
     exitSec: exitTiming.typeSec });
@@ -1990,6 +2459,26 @@ export function planSceneMotion(input: {
   engines.push({ engine: 'entrance/exit/loop + easing', reason: exitTiming.reason });
   const entranceTiming = entranceTimingFor(meaning, duration, exitTiming);
   engines.push({ engine: 'entrance/exit/loop + easing', reason: entranceTiming.reason });
+  // Per-line timing shade: every calm scene used to arrive in
+  // exactly 0.9s and leave in exactly 0.383s — same tempo,
+  // scene after scene. Durations shade a few percent by line
+  // hash, re-fitted through the same entrance budget so a
+  // short scene still settles and holds before its exit, and
+  // snapped to the 60fps grid. Heavy lines keep their exact
+  // slow timing; stillness is not shaded.
+  const heavyTiming = meaning.emotion === 'sad' || meaning.emotion === 'fear';
+  const subjectEntranceSec = heavyTiming ? entranceTiming.subjectSec
+    : fitEntranceDuration(entranceTiming.subjectSec
+      * seedFactor(caption, 41, 0.9, 1.1), 0.15, duration, exitTiming.subjectSec);
+  const relationEntranceSec = heavyTiming ? entranceTiming.relationSec
+    : fitEntranceDuration(entranceTiming.relationSec
+      * seedFactor(caption, 43, 0.9, 1.1), 0.15, duration, exitTiming.relationSec);
+  const subjectExitSec = heavyTiming ? exitTiming.subjectSec
+    : snapFrameTime(Math.max(0.24, exitTiming.subjectSec
+      * seedFactor(caption, 47, 0.9, 1.05)));
+  const relationExitSec = heavyTiming ? exitTiming.relationSec
+    : snapFrameTime(Math.max(subjectExitSec, exitTiming.relationSec
+      * seedFactor(caption, 53, 0.92, 1.05)));
 
   // One carrying move for the subject too (owner 2026-12-24:
   // forcibly animated, too much zoom) — but channel- and
@@ -2044,12 +2533,20 @@ export function planSceneMotion(input: {
       || ent.animation === 'zoom-in') && winScaleDev > 0.015)
     || (ent.animation === 'rotate-in' && winRotDev > 2)
     || (slideAxis !== null && (slideAxis > 1.6 || slideAxis < -1.0)));
+  // De-stack onto a FREE channel, never to fade: fading the
+  // entrance read as "almost no motion" (owner a9351b8, ALL).
+  // Vertical track travel -> arrive sideways, horizontal ->
+  // arrive upward, scale/rotation track -> arrive upward.
+  const freeEntrance: EntranceAnimation = (ent.animation === 'slide-up'
+      || ent.animation === 'slide-down')
+    ? (winDx >= 0 ? 'slide-left' : 'slide-right')
+    : 'slide-up';
   const subjectEntrance = entranceStacks
-    ? { animation: 'fade' as const, easing: 'ease-out' as const }
+    ? { animation: freeEntrance, easing: 'ease-out' as const }
     : { animation: ent.animation, easing: ent.easing };
   if (subjectEntrance.animation !== ent.animation)
     engines.push({ engine: 'MotionComposer one carrying move',
-      reason: `subject tracks already move in the ${ent.animation} channel during the entrance window (scale ${(winScaleDev * 100).toFixed(1)}%, rotation ${winRotDev.toFixed(1)}deg, travel ${winDx.toFixed(1)}/${winDy.toFixed(1)}); entrance would stack a second gesture on the same channel, so it fades in clean` });
+      reason: `subject tracks already move in the ${ent.animation} channel during the entrance window (scale ${(winScaleDev * 100).toFixed(1)}%, rotation ${winRotDev.toFixed(1)}deg, travel ${winDx.toFixed(1)}/${winDy.toFixed(1)}); entrance arrives on the free ${freeEntrance} channel instead of stacking or fading` });
 
   // LyricMotion: song flow only — explainer captions never get it.
   const lyric = input.song ? castLyricMotion({
@@ -2073,7 +2570,7 @@ export function planSceneMotion(input: {
   // envelopes loop amplitude to the hold (entrance lands clean,
   // exit leaves clean), and grief/fear/still lines stay still.
   const relationLiving = meaning.emotion !== 'sad' && meaning.emotion !== 'fear'
-    && !has(/\b(?:still|silent|silence|frozen|motionless|stopped)\b/i, caption);
+    && !stillLine;
   // The earned loop belongs to the SUBJECT kind/verb (the
   // diver floats, the heart beats, the stars shimmer). It used
   // to be copied onto the relation object at the same speed —
@@ -2081,15 +2578,34 @@ export function planSceneMotion(input: {
   // heartbeat, stars+village both shimmer — the same animation
   // on every object again. The companion lives on a different
   // channel instead; grief/fear/still companions stay still.
-  const livingLoops = ['float', 'bob', 'sway'] as const;
-  const subjectLoopIdx = livingLoops.indexOf(subjectLoop as typeof livingLoops[number]);
+  // Complement channel by family: subject travels vertically
+  // (float/bob) -> companion tilts (sway); subject tilts ->
+  // companion travels (float); subject is light/scale
+  // (shimmer/pulse/heartbeat/spin) -> companion tilts. Never
+  // the subject channel, never a channel the line denies.
+  // Companion channel follows the scene nature too, so the
+  // relation loop is not sway in every scene either.
+  const loopComplement: Record<MotionNature, LoopAnimation[]> = {
+    water: ['bob', 'sway'], light: ['float', 'bob'],
+    heavy: ['sway', 'float'], vehicle: ['float', 'sway'],
+    living: ['float', 'sway'], plant: ['bob', 'float'],
+    paper: ['float', 'bob'], rotating: ['sway', 'bob'],
+    machine: ['bob', 'sway'], built: ['bob', 'float'],
+    generic: ['sway', 'bob'],
+  };
   const relationLoop: LoopAnimation = !input.hasRelation || phys.physics
     || !relationLiving ? 'none'
-    // Offset one step from the subject loop so neighbouring
-    // scenes rotate through all three living channels, each
-    // scene's companion different from its subject.
-    : subjectLoopIdx >= 0 ? livingLoops[(subjectLoopIdx + 1) % 3]
-    : livingLoops[index % 3];
+    // Known companion kind lives as its own nature (lighthouse
+    // shimmers, train bobs, forest sways unless denied);
+    // complement map only when the bridge named no kind.
+    : input.relationKind
+      ? companionMotionFor({ kind: input.relationKind, caption,
+          avoidLoop: [subjectLoop],
+          deniedLoop: loop === 'none' ? deniedChannel : undefined,
+        }).loopAnimation
+    : loopComplement[nature]
+      .find(l => l !== subjectLoop
+        && !(loop === 'none' && l === deniedChannel)) ?? 'float';
   const hasKeys = (t?: MotionTracks) => !!t && Object.values(t).some(k => k?.length);
   // The object arrives with its verb gesture (rotate/bounce/pop
   // entrance); follow-through stands down when it would repeat
@@ -2141,24 +2657,36 @@ export function planSceneMotion(input: {
   // heavy grief/fear fade stay as cast, and a carried relation
   // still fades clean.
   const relationEntrance = ((): { animation: EntranceAnimation; easing: MotionEasing } => {
-    if (relationCarried || ent.animation === 'fade'
-      || ent.animation === 'rotate-in' || ent.animation === 'bounce-in')
-      return { animation: relationCarried ? 'fade' : ent.animation,
+    if (relationCarried || ent.animation === 'fade')
+      return { animation: 'fade',
         easing: relationCarried ? 'ease-out' : ent.easing };
-    const sides = (['slide-up', 'slide-left', 'slide-right', 'pop'] as const)
-      .filter(a => a !== subjectEntrance.animation);
-    // Scene index alone repeats when plans share an index;
-    // caption hash keeps neighbouring lines arriving differently.
-    let hash = index;
-    for (let i = 0; i < caption.length; i++) hash = (hash * 31 + caption.charCodeAt(i)) % 997;
-    const animation = sides[hash % sides.length];
-    return { animation, easing: animation === 'pop' ? 'spring' : 'ease-out' };
+    // Complement arrival by channel family, never a copy and
+    // never a hash rotation: subject rises -> companion comes
+    // from the side; subject travels sideways -> companion
+    // rises; subject pops/turns/bounces -> companion travels
+    // in plainly. Variety follows the subject's kind cast.
+    const answer: Partial<Record<EntranceAnimation, EntranceAnimation>> = {
+      'slide-up': 'slide-left', 'slide-down': 'slide-right',
+      'slide-right': 'slide-up', 'slide-left': 'pop',
+      pop: 'slide-left', 'bounce-in': 'pop',
+      'rotate-in': 'slide-down',
+    };
+    // Known companion kind arrives as its own nature does;
+    // the answer map is only the no-kind fallback.
+    const companion = input.relationKind
+      ? companionMotionFor({ kind: input.relationKind, caption,
+          avoidEntrance: [subjectEntrance.animation] })
+      : null;
+    const animation = companion?.animation
+      ?? answer[subjectEntrance.animation] ?? 'slide-left';
+    return { animation,
+      easing: companion?.easing ?? easingForEntrance(animation) };
   })();
 
   return {
     camera, lyric,
-    exit: { typeSec: exitTiming.typeSec, subjectSec: exitTiming.subjectSec,
-      relationSec: exitTiming.relationSec, subjectAnimation: exitTiming.subjectAnimation,
+    exit: { typeSec: exitTiming.typeSec, subjectSec: subjectExitSec,
+      relationSec: relationExitSec, subjectAnimation: exitTiming.subjectAnimation,
       relationAnimation: exitTiming.relationAnimation, reason: exitTiming.reason },
     engines,
     // Left side anticipates the claim; right side answers it
@@ -2168,9 +2696,9 @@ export function planSceneMotion(input: {
     comparison: comparisonMotionFor(caption, cueFrac, meaning, duration),
     subject: {
       animation: subjectEntrance.animation, easing: subjectEntrance.easing,
-      entranceDuration: entranceTiming.subjectSec,
-      loopAnimation: subjectLoop, loopSpeed: +(1 / pace).toFixed(2),
-      exitAnimation: exitTiming.subjectAnimation, exitDuration: exitTiming.subjectSec,
+      entranceDuration: subjectEntranceSec,
+      loopAnimation: subjectLoop, loopSpeed: subjectLoopSpeed,
+      exitAnimation: exitTiming.subjectAnimation, exitDuration: subjectExitSec,
       depthMotion: { factor: depthFactor({ factor: input.story ? 0.3 + input.story.parallax.background * 0.5 : 0.55 }) },
       motionTracks: tracks,
     },
@@ -2179,22 +2707,34 @@ export function planSceneMotion(input: {
       // copy of the subject's entrance (see relationEntrance).
       animation: relationEntrance.animation,
       easing: relationEntrance.easing,
-      entranceDuration: entranceTiming.relationSec,
+      entranceDuration: relationEntranceSec,
       // One primary motion per layer: when PhysicsMotion owns
       // the relation object, no loop fights it (jitter source).
       loopAnimation: relationLoop, // no forced float
-      // Weight: heavy/slow kinds loop slower than light ones;
-      // the 0.88 offset keeps the companion's period off the
-      // subject's, so the two never breathe in sync.
-      loopSpeed: +((1 / pace) * 0.88 * (subjectKind && ['submarine', 'titanic', 'everest', 'trench'].includes(subjectKind) ? 0.6
+      // Generic companion loop: same slow breath as the subject
+      // (0.5 pace factor, offset period so layers never sync);
+      // heavy kinds slower still, light kinds a little quicker.
+      loopSpeed: +((1 / pace) * 0.5 * seedFactor(caption, 59, 0.97, 1.12)
+        * (subjectKind && ['submarine', 'titanic', 'everest', 'trench'].includes(subjectKind) ? 0.6
         : subjectKind && ['bee', 'music', 'sport'].includes(subjectKind) ? 1.3 : 1)).toFixed(2),
-      exitAnimation: exitTiming.relationAnimation, exitDuration: exitTiming.relationSec,
+      exitAnimation: exitTiming.relationAnimation, exitDuration: relationExitSec,
       physicsMotion: input.hasRelation ? phys.physics : undefined,
       motionTracks: relationTracks,
       depthMotion: { factor: depthFactor({ factor: input.story ? 0.8 + input.story.parallax.foreground * 0.7 : 1.35 }) },
     },
     tertiary: (() => {
-      const t = tertiaryMotionFor({
+      // Known third kind casts by its own nature (probe:
+      // tertiary sway 11/16 scenes by complement elimination).
+      const own = input.tertiaryKind && relationLiving
+        ? companionMotionFor({ kind: input.tertiaryKind, caption,
+            avoidEntrance: [subjectEntrance.animation, relationEntrance.animation],
+            avoidLoop: [subjectLoop, relationLoop],
+            avoidExit: [exitTiming.subjectAnimation, exitTiming.relationAnimation],
+            deniedLoop: loop === 'none' ? deniedChannel : undefined })
+        : null;
+      const t = own
+        ? { ...own, loopSpeedFactor: 0.46 }
+        : tertiaryMotionFor({
         animation: relationEntrance.animation,
         loopAnimation: relationLoop,
         exitAnimation: exitTiming.relationAnimation,
@@ -2202,14 +2742,19 @@ export function planSceneMotion(input: {
         subjectLoopAnimation: subjectLoop,
         subjectExitAnimation: exitTiming.subjectAnimation,
         still: !relationLiving,
+        deniedLoop: loop === 'none' ? deniedChannel : undefined,
+        nature,
       }, meaning.emotion, index);
       return {
         animation: t.animation, easing: t.easing,
-        entranceDuration: +(entranceTiming.relationSec * 1.12).toFixed(3),
+        entranceDuration: +(relationEntranceSec
+          * seedFactor(caption, 61, 1.05, 1.2)).toFixed(3),
         loopAnimation: t.loopAnimation,
-        loopSpeed: +((1 / pace) * t.loopSpeedFactor).toFixed(2),
+        loopSpeed: +((1 / pace) * t.loopSpeedFactor
+          * seedFactor(caption, 67, 0.88, 1.0)).toFixed(2),
         exitAnimation: t.exitAnimation,
-        exitDuration: +(exitTiming.relationSec * 1.1).toFixed(3),
+        exitDuration: +(relationExitSec
+          * seedFactor(caption, 71, 1.04, 1.16)).toFixed(3),
         depthMotion: { factor: depthFactor({ factor: 1.15 }) },
       };
     })(),

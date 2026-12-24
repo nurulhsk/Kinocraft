@@ -1,4 +1,5 @@
 import type { CanvasElement } from '../types/studio';
+import { isDecorativeOverlay } from './stageSelection';
 export type ClipWindow = { start: number; end: number };
 export function clipWindow(el: Pick<CanvasElement,'clipWindow'>, duration: number): ClipWindow {
   const d = Math.max(0, duration);
@@ -28,9 +29,10 @@ export type LayerInOutPatch = Pick<CanvasElement, 'clipWindow' | 'animation' | '
 
 /**
  * Objects come/go layer by layer (owner 2026-12-23): stagger every
- * visible, unlocked layer's own in/out window so the scene builds
- * back-to-front (background first, hero last) and dismantles
- * front-to-back (foreground leaves first, backdrop stays longest).
+ * visible, unlocked object layer's own in/out window so the scene
+ * builds back-to-front and dismantles front-to-back (foreground
+ * leaves first). Setting layers (backdrop/effect/grade/grain) are
+ * not staggered at all — they hold the full scene (see below).
  * Entrance/exit animations already run relative to each layer's
  * clip window in preview and export (clipMotionClock), so moving
  * the window is what makes the stagger real — no new timing model.
@@ -42,6 +44,26 @@ export type LayerInOutPatch = Pick<CanvasElement, 'clipWindow' | 'animation' | '
  * cut; chosen animations are never replaced. Returns patches by
  * element id (empty when the scene is too short or has <2 layers).
  */
+/**
+ * Setting layers hold the whole scene and never stagger (owner
+ * 2026-12-24: background and object are separate, background never
+ * moves/leaves). The backdrop, background-effect, grade, scrim,
+ * paper-grain and compiled setting planes used to be staggered like
+ * objects: the backdrop gained a fade-out exit (background leaving
+ * before the cut, bare ground behind it), the grade/grain arrived
+ * late and left early (first/last frames ungraded, a visible pop),
+ * and every setting layer consumed a stagger slot that pushed the
+ * real objects later. Her own added layer is never setting,
+ * whatever she named it — she pressed stagger herself.
+ */
+function isSettingLayer(el: CanvasElement): boolean {
+  if (el.manualAdded) return false;
+  if (isDecorativeOverlay(el)) return true;
+  if (/(^|\/ )(Setting (background|midground)|Environment\b|Paper grain|Foreground frame\b)/.test(el.label)) return true;
+  // A full-bleed full-frame ground is the background itself.
+  return !!el.fullBleed && el.x <= 1 && el.y <= 1 && el.width >= 98 && el.height >= 98;
+}
+
 export function staggerLayerInOut(
   elements: readonly CanvasElement[],
   sceneDuration: number,
@@ -49,7 +71,7 @@ export function staggerLayerInOut(
   const patches = new Map<string, LayerInOutPatch>();
   const duration = Number.isFinite(sceneDuration) ? sceneDuration : 0;
   const eligible = elements
-    .filter(el => !el.hidden && !el.locked)
+    .filter(el => !el.hidden && !el.locked && !isSettingLayer(el))
     .sort((a, b) => a.zIndex - b.zIndex);
   if (eligible.length < 2 || duration < 1.2) return patches;
   const step = Math.min(0.18, (duration * 0.25) / (eligible.length - 1));

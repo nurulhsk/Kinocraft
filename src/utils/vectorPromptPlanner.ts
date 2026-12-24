@@ -1615,7 +1615,7 @@ type Slot={left:number;top:number;right:number;bottom:number};
  * ("trees" -> "tree") so count works for the 105 too. Returns null
  * when the phrase is not one countable subject. */
 function planCountedVectorPrompt(prompt:string,detail=true):VectorDrawingDirection|null{
- const m=prompt.trim().match(/^(?:a\s+)?(two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|pair of)\s+(.+?)\.?$/i);
+ const m=prompt.trim().match(/^(?:a\s+)?(two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|pair of)\s+(.+?)\.?$/i);
  if(!m)return null;
  // Count + two accessories ("three gorillas with a red bow and
  // blue glasses"): the "and" joins accessories, not subjects.
@@ -1624,7 +1624,7 @@ function planCountedVectorPrompt(prompt:string,detail=true):VectorDrawingDirecti
  // Count + pose + two/three accessories stays counted (round 11):
  // commas between accessories are not subject separators.
  if(/,/i.test(m[2])&&!/\b(scarf|scarves|bow|bows|glasses|sunglasses|collar|collars|bandana|bandanas|necklace|necklaces)\b[^.]*,[^.]*\b(scarf|scarves|bow|bows|glasses|sunglasses|collar|collars|bandana|bandanas|necklace|necklaces)\b/i.test(m[2]))return null;
- const count=m[1].toLowerCase()==='pair of'?2:{two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13}[m[1].toLowerCase() as 'two'|'three'|'four'|'five'|'six'|'seven'|'eight'|'nine'|'ten'|'eleven'|'twelve'|'thirteen'];
+ const count=m[1].toLowerCase()==='pair of'?2:{two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15}[m[1].toLowerCase() as 'two'|'three'|'four'|'five'|'six'|'seven'|'eight'|'nine'|'ten'|'eleven'|'twelve'|'thirteen'|'fourteen'|'fifteen'];
  const rest=m[2].trim();
  const singular=rest.replace(/\b(\w+?)(ies|(s|x|z|ch|sh)es|s)\b$/i,(_w,stem,suf)=>suf.toLowerCase()==='ies'?stem+'y':stem);
  for(const text of [rest,singular]){
@@ -1643,8 +1643,8 @@ function planCountedVectorPrompt(prompt:string,detail=true):VectorDrawingDirecti
  * ("দুটি হাতি", "তিনটি লাল স্কুটার", "दो गोरिल्ला"): count word +
  * optional colour + subject word, mapped to the English subject the
  * planner/brain draws. Round 7. */
-const BN_HI_COUNT_SUBJECTS:Record<string,string>={'হাতি':'elephant','স্কুটার':'scooter','কুকুর':'dog','বিড়াল':'cat','খরগোশ':'rabbit','গরিলা':'gorilla','কোয়ালা':'koala','গাছ':'tree','বাড়ি':'house','বাঘ':'tiger','সিংহ':'lion','ভালুক':'bear','পেঙ্গুইন':'penguin','কচ্ছপ':'turtle','ছাতা':'umbrella','সাইকেল':'bicycle','ট্রাক্টর':'tractor','ট্রাক':'truck','বাস':'bus','শ্লথ':'sloth','টুকান':'toucan','বাদুড়':'bat','জলহস্তী':'hippo','গণ্ডার':'rhinoceros','চিতা':'cheetah','চিতাবাঘ':'leopard','লাল পান্ডা':'red panda','মিরক্যাট':'meerkat','বুনো শূকর':'warthog','গিরগিটি':'chameleon','কুমড়ো':'pumpkin','ভুট্টা':'corn','পর্কুপাইন':'porcupine','আবর্জনার ট্রাক':'garbage truck','সেলাই মেশিন':'sewing machine','টাইপরাইটার':'typewriter','প্লাটিপাস':'platypus','পেলিক্যান':'pelican','ক্রেন ট্রাক':'crane truck','গ্রামোফোন':'gramophone','লণ্ঠন':'lantern','হারিকেন':'lantern','নারকেল':'coconut','ব্রকলি':'broccoli','ওয়ালরাস':'walrus','পাফিন':'puffin','ফর্কলিফ্ট':'forklift','ঝারি':'watering can','পানি দেওয়ার ঝারি':'watering can','ফুলকপি':'cauliflower','ট্রাফিক লাইট':'traffic light','প্যারাশুট':'parachute','মুস':'moose','কিউই পাখি':'kiwi','কিউই':'kiwi','বুলডোজার':'bulldozer','ঠেলাগাড়ি':'wheelbarrow','দাদু ঘড়ি':'grandfather clock','নাগরদোলা':'ferris wheel','বেগুন':'eggplant','বল্গাহরিণ':'reindeer','প্যাঙ্গোলিন':'pangolin','রোড রোলার':'road roller','এয়ারশিপ':'airship','স্যাক্সোফোন':'saxophone','জলকল':'watermill','পানিকল':'watermill','পিঁপড়েখেকো':'anteater','নারহোয়াল':'narwhal','তুষার লাঙল':'snowplow','বরফ সরানো গাড়ি':'snowplow','কেবল কার':'cable car','বেহালা':'violin','ডাচ বায়ুকল':'dutch windmill','পুরনো বায়ুকল':'dutch windmill','हाथी':'elephant','स्कूटर':'scooter','कुत्ता':'dog','बिल्ली':'cat','खरगोश':'rabbit','गोरिल्ला':'gorilla','कोआला':'koala','पेड़':'tree','घर':'house','बाघ':'tiger','शेर':'lion','भालू':'bear','स्लॉथ':'sloth','चीता':'cheetah','तेंदुआ':'leopard','लाल पांडा':'red panda','कद्दू':'pumpkin','मक्का':'corn','प्लेटिपस':'platypus','पेलेकन':'pelican','क्रेन ट्रक':'crane truck','ग्रामोफोन':'gramophone','लालटेन':'lantern','नारियल':'coconut','ब्रोकली':'broccoli','वालरस':'walrus','पफिन':'puffin','फोर्कलिफ्ट':'forklift','हज़ारा':'watering can','फूलगोभी':'cauliflower','ट्रैफिक लाइट':'traffic light','पैराशूट':'parachute','मूस':'moose','कीवी':'kiwi','बुलडोज़र':'bulldozer','ठेला':'wheelbarrow','ठेले':'wheelbarrow','दादा घड़ी':'grandfather clock','झूला चक्र':'ferris wheel','बैंगन':'eggplant','बारहसिंगा':'reindeer','पैंगोलिन':'pangolin','रोड रोलर':'road roller','हवाई पोत':'airship','सैक्सोफोन':'saxophone','पनचक्की':'watermill','चींटीखोर':'anteater','नारव्हाल':'narwhal','बर्फ़ हल':'snowplow','केबल कार':'cable car','वायलिन':'violin','डच पवन चक्की':'dutch windmill','আলপাকা':'alpaca','অ্যাক্সোলটল':'axolotl','ডাম্প ট্রাক':'dump truck','হার্প':'harp','অ্যাকর্ডিয়ন':'accordion','গ্রিনহাউস':'greenhouse','अल्पाका':'alpaca','एक्सोलोटल':'axolotl','डंप ट्रक':'dump truck','हार्प':'harp','अकॉर्डियन':'accordion','ग्रीनहाउस':'greenhouse','काँचघर':'greenhouse','ক্যাপিবারা':'capybara','কোয়োকা':'quokka','টো ট্রাক':'tow truck','ব্যাঞ্জো':'banjo','ক্যারোসেল':'carousel','মেরি-গো-রাউন্ড':'carousel','ইগলু':'igloo','ওমব্যাট':'wombat','পাতা সিড্রাগন':'leafy seadragon','সিড্রাগন':'leafy seadragon','কংক্রিট পাম্প':'concrete pump','ম্যান্ডোলিন':'mandolin','বাম্পার কার':'bumper car','টিপি':'teepee','वॉम्बैट':'wombat','पत्ती सीड्रैगन':'leafy seadragon','कंक्रीट पंप':'concrete pump','मैंडोलिन':'mandolin','बम्पर कार':'bumper car','टीपी':'teepee','कैपीबारा':'capybara','क्वोका':'quokka','टो ट्रक':'tow truck','बैंजो':'banjo','कैरोसेल':'carousel','मेरी-गो-राउंड':'carousel','इग्लू':'igloo','আর্ডভার্ক':'aardvark','কাটলফিশ':'cuttlefish','অ্যাসফল্ট পেভার':'asphalt paver','রাস্তা পাকা করার মেশিন':'asphalt paver','উকুলেলে':'ukulele','গো-কার্ট':'go-kart','গো কার্ট':'go-kart','ইয়ুর্ট':'yurt','आर्डवार्क':'aardvark','कटलफिश':'cuttlefish','अस्फाल्ट पेवर':'asphalt paver','सड़क बनाने की मशीन':'asphalt paver','उकुलेले':'ukulele','गो-कार्ट':'go-kart','गो कार्ट':'go-kart','यर्ट':'yurt','নামবাট':'numbat','স্কুইড':'squid','মোটর গ্রেডার':'motor grader','হারমোনিকা':'harmonica','মাউথ অর্গান':'harmonica','স্নোমোবাইল':'snowmobile','রাউন্ডহাউস':'roundhouse','नंबैट':'numbat','स्क्विड':'squid','मोटर ग्रेडर':'motor grader','हारमोनिका':'harmonica','स्नो मोबाइल':'snowmobile','राउंडहाउस':'roundhouse'};
-const BN_HI_COUNT_COLOURS:Record<string,string>={'লাল':'red','নীল':'blue','সবুজ':'green','হলুদ':'yellow','গোলাপি':'pink','কালো':'black','সাদা':'white','বেগুনি':'purple','কমলা':'orange','সোনালি':'gold','ধূসর':'grey','ফিরোজা':'teal','लाल':'red','नीला':'blue','नीली':'blue','हरा':'green','हरी':'green','पीला':'yellow','पीली':'yellow','गुलाबी':'pink','बैंगनी':'purple','नारंगी':'orange','सुनहरा':'gold','काला':'black','सफ़ेद':'white','फ़िरोज़ी':'teal'};
+const BN_HI_COUNT_SUBJECTS:Record<string,string>={'হাতি':'elephant','স্কুটার':'scooter','কুকুর':'dog','বিড়াল':'cat','খরগোশ':'rabbit','গরিলা':'gorilla','কোয়ালা':'koala','গাছ':'tree','বাড়ি':'house','বাঘ':'tiger','সিংহ':'lion','ভালুক':'bear','পেঙ্গুইন':'penguin','কচ্ছপ':'turtle','ছাতা':'umbrella','সাইকেল':'bicycle','ট্রাক্টর':'tractor','ট্রাক':'truck','বাস':'bus','শ্লথ':'sloth','টুকান':'toucan','বাদুড়':'bat','জলহস্তী':'hippo','গণ্ডার':'rhinoceros','চিতা':'cheetah','চিতাবাঘ':'leopard','লাল পান্ডা':'red panda','মিরক্যাট':'meerkat','বুনো শূকর':'warthog','গিরগিটি':'chameleon','কুমড়ো':'pumpkin','ভুট্টা':'corn','পর্কুপাইন':'porcupine','আবর্জনার ট্রাক':'garbage truck','সেলাই মেশিন':'sewing machine','টাইপরাইটার':'typewriter','প্লাটিপাস':'platypus','পেলিক্যান':'pelican','ক্রেন ট্রাক':'crane truck','গ্রামোফোন':'gramophone','লণ্ঠন':'lantern','হারিকেন':'lantern','নারকেল':'coconut','ব্রকলি':'broccoli','ওয়ালরাস':'walrus','পাফিন':'puffin','ফর্কলিফ্ট':'forklift','ঝারি':'watering can','পানি দেওয়ার ঝারি':'watering can','ফুলকপি':'cauliflower','ট্রাফিক লাইট':'traffic light','প্যারাশুট':'parachute','মুস':'moose','কিউই পাখি':'kiwi','কিউই':'kiwi','বুলডোজার':'bulldozer','ঠেলাগাড়ি':'wheelbarrow','দাদু ঘড়ি':'grandfather clock','নাগরদোলা':'ferris wheel','বেগুন':'eggplant','বল্গাহরিণ':'reindeer','প্যাঙ্গোলিন':'pangolin','রোড রোলার':'road roller','এয়ারশিপ':'airship','স্যাক্সোফোন':'saxophone','জলকল':'watermill','পানিকল':'watermill','পিঁপড়েখেকো':'anteater','নারহোয়াল':'narwhal','তুষার লাঙল':'snowplow','বরফ সরানো গাড়ি':'snowplow','কেবল কার':'cable car','বেহালা':'violin','ডাচ বায়ুকল':'dutch windmill','পুরনো বায়ুকল':'dutch windmill','हाथी':'elephant','स्कूटर':'scooter','कुत्ता':'dog','बिल्ली':'cat','खरगोश':'rabbit','गोरिल्ला':'gorilla','कोआला':'koala','पेड़':'tree','घर':'house','बाघ':'tiger','शेर':'lion','भालू':'bear','स्लॉथ':'sloth','चीता':'cheetah','तेंदुआ':'leopard','लाल पांडा':'red panda','कद्दू':'pumpkin','मक्का':'corn','प्लेटिपस':'platypus','पेलेकन':'pelican','क्रेन ट्रक':'crane truck','ग्रामोफोन':'gramophone','लालटेन':'lantern','नारियल':'coconut','ब्रोकली':'broccoli','वालरस':'walrus','पफिन':'puffin','फोर्कलिफ्ट':'forklift','हज़ारा':'watering can','फूलगोभी':'cauliflower','ट्रैफिक लाइट':'traffic light','पैराशूट':'parachute','मूस':'moose','कीवी':'kiwi','बुलडोज़र':'bulldozer','ठेला':'wheelbarrow','ठेले':'wheelbarrow','दादा घड़ी':'grandfather clock','झूला चक्र':'ferris wheel','बैंगन':'eggplant','बारहसिंगा':'reindeer','पैंगोलिन':'pangolin','रोड रोलर':'road roller','हवाई पोत':'airship','सैक्सोफोन':'saxophone','पनचक्की':'watermill','चींटीखोर':'anteater','नारव्हाल':'narwhal','बर्फ़ हल':'snowplow','केबल कार':'cable car','वायलिन':'violin','डच पवन चक्की':'dutch windmill','আলপাকা':'alpaca','অ্যাক্সোলটল':'axolotl','ডাম্প ট্রাক':'dump truck','হার্প':'harp','অ্যাকর্ডিয়ন':'accordion','গ্রিনহাউস':'greenhouse','अल्पाका':'alpaca','एक्सोलोटल':'axolotl','डंप ट्रक':'dump truck','हार्प':'harp','अकॉर्डियन':'accordion','ग्रीनहाउस':'greenhouse','काँचघर':'greenhouse','ক্যাপিবারা':'capybara','কোয়োকা':'quokka','টো ট্রাক':'tow truck','ব্যাঞ্জো':'banjo','ক্যারোসেল':'carousel','মেরি-গো-রাউন্ড':'carousel','ইগলু':'igloo','ওমব্যাট':'wombat','পাতা সিড্রাগন':'leafy seadragon','সিড্রাগন':'leafy seadragon','কংক্রিট পাম্প':'concrete pump','ম্যান্ডোলিন':'mandolin','বাম্পার কার':'bumper car','টিপি':'teepee','वॉम्बैट':'wombat','पत्ती सीड्रैगन':'leafy seadragon','कंक्रीट पंप':'concrete pump','मैंडोलिन':'mandolin','बम्पर कार':'bumper car','टीपी':'teepee','कैपीबारा':'capybara','क्वोका':'quokka','टो ट्रक':'tow truck','बैंजो':'banjo','कैरोसेल':'carousel','मेरी-गो-राउंड':'carousel','इग्लू':'igloo','আর্ডভার্ক':'aardvark','কাটলফিশ':'cuttlefish','অ্যাসফল্ট পেভার':'asphalt paver','রাস্তা পাকা করার মেশিন':'asphalt paver','উকুলেলে':'ukulele','গো-কার্ট':'go-kart','গো কার্ট':'go-kart','ইয়ুর্ট':'yurt','आर्डवार्क':'aardvark','कटलफिश':'cuttlefish','अस्फाल्ट पेवर':'asphalt paver','सड़क बनाने की मशीन':'asphalt paver','उकुलेले':'ukulele','गो-कार्ट':'go-kart','गो कार्ट':'go-kart','यर्ट':'yurt','নামবাট':'numbat','স্কুইড':'squid','মোটর গ্রেডার':'motor grader','হারমোনিকা':'harmonica','মাউথ অর্গান':'harmonica','স্নোমোবাইল':'snowmobile','রাউন্ডহাউস':'roundhouse','नंबैट':'numbat','स्क्विड':'squid','मोटर ग्रेडर':'motor grader','हारमोनिका':'harmonica','स्नो मोबाइल':'snowmobile','राउंडहाउस':'roundhouse','একিডনা':'echidna','নটিলাস':'nautilus','কম্বাইন হারভেস্টার':'combine harvester','কনসার্টিনা':'concertina','জেট স্কি':'jet ski','পানির টাওয়ার':'water tower','জলের ট্যাংক':'water tower','एकिडना':'echidna','नॉटिलस':'nautilus','कंबाइन हार्वेस्टर':'combine harvester','कॉन्सर्टिना':'concertina','जेट स्की':'jet ski','पानी की टंकी':'water tower','वाटर टावर':'water tower','ওকাপি':'okapi','মাডস্কিপার':'mudskipper','স্নো গ্রুমার':'snow groomer','পিস্ট বাশার':'snow groomer','হার্ডি-গার্ডি':'hurdy-gurdy','হোভারক্রাফট':'hovercraft','শস্য সাইলো':'grain silo','ओकापी':'okapi','मडस्किपर':'mudskipper','स्नो ग्रूमर':'snow groomer','पिस्ट बाशर':'snow groomer','हर्डी-गर्डी':'hurdy-gurdy','होवरक्राफ्ट':'hovercraft','अनाज साइलो':'grain silo'};
+const BN_HI_COUNT_COLOURS:Record<string,string>={'লাল':'red','নীল':'blue','সবুজ':'green','হলুদ':'yellow','গোলাপি':'pink','কালো':'black','সাদা':'white','বেগুনি':'purple','কমলা':'orange','সোনালি':'gold','ধূসর':'grey','ফিরোজা':'teal','लाल':'red','नीला':'blue','नीली':'blue','हरा':'green','हरी':'green','पीला':'yellow','पीली':'yellow','गुलाबी':'pink','बैंगनी':'purple','नारंगी':'orange','सुनहरा':'gold','काला':'black','सफ़ेद':'white','फ़िरोज़ी':'teal','রুপালি':'silver','रूपहला':'silver','रुपहला':'silver'};
 /** Round 13 substring trap: বেগুনি (purple) contains বেগুন
  * (eggplant) — the colour word must never stage an eggplant. */
 const bnHiWordAt=(text:string,word:string):number=>word==='বেগুন'?text.search(/বেগুন(?!ি)/u):word==='बैंगन'?text.search(/बैंगन(?!ी)/u):text.indexOf(word); // बैंगनी (purple) contains बैंगन (eggplant) too
@@ -1654,7 +1654,7 @@ const bnHiSubjectsIn=(text:string):Set<string>=>{
  const hits=Object.entries(BN_HI_COUNT_SUBJECTS).map(([w,en])=>({w,en,at:bnHiWordAt(text,w)})).filter(h=>h.at>=0);
  return new Set(hits.filter(h=>!hits.some(o=>o!==h&&h.at>=o.at&&h.at+h.w.length<=o.at+o.w.length)).map(h=>h.en));
 };
-const BN_HI_POSES:Record<string,string>={'ঘুমন্ত':'sleeping','ঘুমিয়ে':'sleeping','ঘুমাচ্ছে':'sleeping','বসা':'sitting','বসে':'sitting','দৌড়ন্ত':'running','দৌড়াচ্ছে':'running','উড়ন্ত':'flying','উড়ছে':'flying','সাঁতার':'swimming','লাফ':'jumping','দুলছে':'swinging','নামাচ্ছে':'lowering','নামছে':'lowering','লাল আলো':'with red light','বাক্স তুলছে':'crate raised','মাটি খুঁড়ছে':'probing','ব্লেড তুলছে':'blade raised','ঘুরছে':'rotating','দুলছে পেন্ডুলাম':'pendulum swinging','গুটিয়ে বল':'curled into a ball','গুটানো':'curled into a ball','রাস্তা সমান করছে':'flattening','সমান করছে':'flattening','ভাসছে':'drifting','বাজছে':'playing','বাজাচ্ছে':'playing','লাফ দিচ্ছে':'jumping','सोता':'sleeping','सोया':'sleeping','सोई':'sleeping','बैठा':'sitting','बैठी':'sitting','दौड़ता':'running','उड़ता':'flying','तैरता':'swimming','कूदता':'jumping','झूलता':'swinging','उतारता':'lowering','उतरता':'lowering','लाल बत्ती':'with red light','बक्सा उठा':'crate raised','मिट्टी खोद रही':'probing','ब्लेड उठा':'blade raised','घूम रहा':'rotating','घूम रही':'rotating','गेंद बना':'curled into a ball','सड़क समतल':'flattening','समतल कर रहा':'flattening','तैर रहा':'drifting','बज रहा':'playing','बजा रहा':'playing','छलांग':'jumping','জিভ বের করে':'tongue-out','জিভ বের':'tongue-out','খুঁড়ছে':'digging','পানি থেকে লাফ':'breaching','বরফ ছিটাচ্ছে':'spraying snow','দুলছে কেবল':'swinging','মাটি ফেলছে':'dumping','जीभ बाहर':'tongue-out','खोद रहा':'digging','पानी से छलांग':'breaching','बर्फ़ उड़ा रहा':'spraying snow','मिट्टी गिरा रहा':'dumping','লাফিয়ে লাফিয়ে':'pronking','उछलता':'pronking','গ্লিসান্ডো':'glissando','ग्लिसांडो':'glissando','বেলো টানা':'bellows stretched','धौंकनी खिंची':'bellows stretched','দরজা খোলা':'door open','दरवाज़ा खुला':'door open','চারা বড় হচ্ছে':'plants growing','पौधे बढ़ रहे':'plants growing','খালি বেড তোলা':'empty bed raised','खाली बेड उठा':'empty bed raised','টো করছে':'towing','टो कर रहा':'towing','পানিতে ভিজছে':'soaking','গরম পানিতে ভিজছে':'soaking','ট্রেমোলো':'tremolo','বুম ঘুরছে':'rotating','ঘুরপাক খাচ্ছে':'rotating','রাস্তা পাকা করছে':'flattening','পেভিং করছে':'flattening','দরজায় আলো জ্বলছে':'door glow','ट्रेमोलो':'tremolo','बूम घूम रहा':'rotating','घूम रही कार':'rotating','सड़क पक्की कर रहा':'flattening','हुक उतार रहा':'hook lowering','হুক নামাচ্ছে':'hook lowering','ব্যাঞ্জো বাজাচ্ছে':'strumming','ঘোড়া ছুটছে':'galloping','घोड़े दौड़ रहे':'galloping','দরজায় আলো':'door glow','दरवाज़े पर रोशनी':'door glow','কংক্রিট ঢালছে':'pumping','कंक्रीट डाल रहा':'pumping','ধাক্কা খাচ্ছে':'bumping','टक्कर खा रही':'bumping','पानी में भीग रहा':'soaking','রঙ বদলাচ্ছে':'colour changing','रंग बदल रही':'colour changing','জেট করছে':'jetting','স্ক্রিড নামানো':'screed lowered','ড্রিফট করছে':'drifting','ड्रिफ्ट कर रही':'drifting'};
+const BN_HI_POSES:Record<string,string>={'ঘুমন্ত':'sleeping','ঘুমিয়ে':'sleeping','ঘুমাচ্ছে':'sleeping','বসা':'sitting','বসে':'sitting','দৌড়ন্ত':'running','দৌড়াচ্ছে':'running','উড়ন্ত':'flying','উড়ছে':'flying','সাঁতার':'swimming','লাফ':'jumping','দুলছে':'swinging','নামাচ্ছে':'lowering','নামছে':'lowering','লাল আলো':'with red light','বাক্স তুলছে':'crate raised','মাটি খুঁড়ছে':'probing','ব্লেড তুলছে':'blade raised','ঘুরছে':'rotating','দুলছে পেন্ডুলাম':'pendulum swinging','গুটিয়ে বল':'curled into a ball','গুটানো':'curled into a ball','রাস্তা সমান করছে':'flattening','সমান করছে':'flattening','ভাসছে':'drifting','বাজছে':'playing','বাজাচ্ছে':'playing','লাফ দিচ্ছে':'jumping','सोता':'sleeping','सोया':'sleeping','सोई':'sleeping','बैठा':'sitting','बैठी':'sitting','दौड़ता':'running','उड़ता':'flying','तैरता':'swimming','कूदता':'jumping','झूलता':'swinging','उतारता':'lowering','उतरता':'lowering','लाल बत्ती':'with red light','बक्सा उठा':'crate raised','मिट्टी खोद रही':'probing','ब्लेड उठा':'blade raised','घूम रहा':'rotating','घूम रही':'rotating','गेंद बना':'curled into a ball','सड़क समतल':'flattening','समतल कर रहा':'flattening','तैर रहा':'drifting','बज रहा':'playing','बजा रहा':'playing','छलांग':'jumping','জিভ বের করে':'tongue-out','জিভ বের':'tongue-out','খুঁড়ছে':'digging','পানি থেকে লাফ':'breaching','বরফ ছিটাচ্ছে':'spraying snow','দুলছে কেবল':'swinging','মাটি ফেলছে':'dumping','जीभ बाहर':'tongue-out','खोद रहा':'digging','पानी से छलांग':'breaching','बर्फ़ उड़ा रहा':'spraying snow','मिट्टी गिरा रहा':'dumping','লাফিয়ে লাফিয়ে':'pronking','उछलता':'pronking','গ্লিসান্ডো':'glissando','ग्लिसांडो':'glissando','বেলো টানা':'bellows stretched','धौंकनी खिंची':'bellows stretched','দরজা খোলা':'door open','दरवाज़ा खुला':'door open','চারা বড় হচ্ছে':'plants growing','पौधे बढ़ रहे':'plants growing','খালি বেড তোলা':'empty bed raised','खाली बेड उठा':'empty bed raised','টো করছে':'towing','टो कर रहा':'towing','পানিতে ভিজছে':'soaking','গরম পানিতে ভিজছে':'soaking','ট্রেমোলো':'tremolo','বুম ঘুরছে':'rotating','ঘুরপাক খাচ্ছে':'rotating','রাস্তা পাকা করছে':'flattening','পেভিং করছে':'flattening','দরজায় আলো জ্বলছে':'door glow','ट्रेमोलो':'tremolo','बूम घूम रहा':'rotating','घूम रही कार':'rotating','सड़क पक्की कर रहा':'flattening','हुक उतार रहा':'hook lowering','হুক নামাচ্ছে':'hook lowering','ব্যাঞ্জো বাজাচ্ছে':'strumming','ঘোড়া ছুটছে':'galloping','घोड़े दौड़ रहे':'galloping','দরজায় আলো':'door glow','दरवाज़े पर रोशनी':'door glow','কংক্রিট ঢালছে':'pumping','कंक्रीट डाल रहा':'pumping','ধাক্কা খাচ্ছে':'bumping','टक्कर खा रही':'bumping','पानी में भीग रहा':'soaking','রঙ বদলাচ্ছে':'colour changing','रंग बदल रही':'colour changing','জেট করছে':'jetting','স্ক্রিড নামানো':'screed lowered','ড্রিফট করছে':'drifting','ड्रिफ्ट कर रही':'drifting','জিভ ঝলক':'tongue flicking','जीभ झलक':'tongue flicking','ব্লেড কোণে':'blade angled','ब्लेड तिरछा':'blade angled','বাঁকা সুর':'bend note','मुड़ी धुन':'bend note','টার্নটেবল ঘুরছে':'turntable rotating','टर्नटेबल घूम रहा':'turntable rotating','ফসল কাটছে':'harvesting','फ़सल काट रहा':'harvesting','বেলো চাপা':'bellows pressed','धौंकनी दबी':'bellows pressed','অগার তোলা':'auger raised','ऑगर उठा':'auger raised','স্প্রে করছে':'spraying','स्प्रे कर रही':'spraying','জ্বলজ্বল করছে':'glowing','चमक रहा':'glowing','গভীর খুঁড়ছে':'digging deeper','गहरा खोद':'digging deeper'};
 const BN_HI_ACCESSORIES:Record<string,string>={'স্কার্ফ':'scarf','চশমা':'glasses','রোদচশমা':'sunglasses','ব্যান্ডানা':'bandana','কলার':'collar','গলার হার':'necklace','হার':'necklace','বো':'bow','मफलर':'scarf','गुलूबंद':'scarf','चश्मा':'glasses','धनुष':'bow','रिबन':'bow','स्कार्फ़':'scarf','बैंडाना':'bandana','कॉलर':'collar','हार':'necklace'};
 /** Read colour/pose/accessory words (BN/HI) out of a phrase in any
  * order. A colour right before an accessory colours the accessory,
@@ -1678,9 +1678,9 @@ function bnHiDirectionWords(text:string):{colour:string;pose:string;accessory:st
  return {colour,pose,accessory:uniq.length?' with a '+uniq.join(' and '):''};
 }
 function planBnHiCountedVectorPrompt(prompt:string,detail=true):VectorDrawingDirection|null{
- const m=prompt.trim().replace(/[।.]$/,'').match(/^(দুটি|দুইটা|দুই|তিনটি|তিনটা|তিন|চারটি|চারটা|চার|পাঁচটি|পাঁচটা|পাঁচ|ছয়টি|ছয়টা|ছয়|সাতটি|সাতটা|সাত|আটটি|আটটা|আট|নয়টি|নয়টা|নয়|দশটি|দশটা|দশ|তেরোটি|তেরোটা|তেরো|বারোটি|বারোটা|বারো|এগারোটি|এগারোটা|এগারো|तेरह|बारह|दो|तीन|चार|पाँच|पांच|छह|सात|आठ|नौ|दस|ग्यारह)\s+(.+)$/u);
+ const m=prompt.trim().replace(/[।.]$/,'').match(/^(দুটি|দুইটা|দুই|তিনটি|তিনটা|তিন|চারটি|চারটা|চার|পাঁচটি|পাঁচটা|পাঁচ|ছয়টি|ছয়টা|ছয়|সাতটি|সাতটা|সাত|আটটি|আটটা|আট|নয়টি|নয়টা|নয়|দশটি|দশটা|দশ|পনেরোটি|পনেরোটা|পনেরো|চৌদ্দটি|চৌদ্দটা|চৌদ্দ|তেরোটি|তেরোটা|তেরো|বারোটি|বারোটা|বারো|এগারোটি|এগারোটা|এগারো|पंद्रह|चौदह|तेरह|बारह|दो|तीन|चार|पाँच|पांच|छह|सात|आठ|नौ|दस|ग्यारह)\s+(.+)$/u);
  if(!m)return null;
- const count={'দুটি':2,'দুইটা':2,'দুই':2,'তিনটি':3,'তিনটা':3,'তিন':3,'চারটি':4,'চারটা':4,'চার':4,'পাঁচটি':5,'পাঁচটা':5,'পাঁচ':5,'ছয়টি':6,'ছয়টা':6,'ছয়':6,'সাতটি':7,'সাতটা':7,'সাত':7,'আটটি':8,'আটটা':8,'আট':8,'নয়টি':9,'নয়টা':9,'নয়':9,'দশটি':10,'দশটা':10,'দশ':10,'তেরোটি':13,'তেরোটা':13,'তেরো':13,'বারোটি':12,'বারোটা':12,'বারো':12,'এগারোটি':11,'এগারোটা':11,'এগারো':11,'तेरह':13,'बारह':12,'दो':2,'तीन':3,'चार':4,'पाँच':5,'पांच':5,'छह':6,'सात':7,'आठ':8,'नौ':9,'दस':10,'ग्यारह':11}[m[1]]!;
+ const count={'দুটি':2,'দুইটা':2,'দুই':2,'তিনটি':3,'তিনটা':3,'তিন':3,'চারটি':4,'চারটা':4,'চার':4,'পাঁচটি':5,'পাঁচটা':5,'পাঁচ':5,'ছয়টি':6,'ছয়টা':6,'ছয়':6,'সাতটি':7,'সাতটা':7,'সাত':7,'আটটি':8,'আটটা':8,'আট':8,'নয়টি':9,'নয়টা':9,'নয়':9,'দশটি':10,'দশটা':10,'দশ':10,'পনেরোটি':15,'পনেরোটা':15,'পনেরো':15,'চৌদ্দটি':14,'চৌদ্দটা':14,'চৌদ্দ':14,'তেরোটি':13,'তেরোটা':13,'তেরো':13,'বারোটি':12,'বারোটা':12,'বারো':12,'এগারোটি':11,'এগারোটা':11,'এগারো':11,'पंद्रह':15,'चौदह':14,'तेरह':13,'बारह':12,'दो':2,'तीन':3,'चार':4,'पाँच':5,'पांच':5,'छह':6,'सात':7,'आठ':8,'नौ':9,'दस':10,'ग्यारह':11}[m[1]]!;
  const rest=m[2].trim();
  // Mixed count ("দুটি গরিলা আর তিনটি কোয়ালা") belongs to the mixed
  // path — never swallow it as two of the second subject. Round
@@ -1689,7 +1689,7 @@ function planBnHiCountedVectorPrompt(prompt:string,detail=true):VectorDrawingDir
  // joined by আর name no second subject and stay counted.
  const restSubjects=bnHiSubjectsIn(rest);
  if(restSubjects.size>1)return null;
- if(/(আর|এবং|और)\s+(দুটি|দুই|তিনটি|তিন|চারটি|চার|পাঁচটি|পাঁচ|ছয়টি|ছয়|সাত|আট|নয়টি|নয়|দশটি|দশ|তেরোটি|তেরো|বারোটি|বারো|এগারোটি|এগারো|तेरह|बारह|दो|तीन|चार|पाँच|पांच|छह|सात|आठ|नौ|दस|ग्यारह)\s/u.test(rest))return null;
+ if(/(আর|এবং|और)\s+(দুটি|দুই|তিনটি|তিন|চারটি|চার|পাঁচটি|পাঁচ|ছয়টি|ছয়|সাত|আট|নয়টি|নয়|দশটি|দশ|পনেরোটি|পনেরো|চৌদ্দটি|চৌদ্দ|তেরোটি|তেরো|বারোটি|বারো|এগারোটি|এগারো|पंद्रह|चौदह|तेरह|बारह|दो|तीन|चार|पाँच|पांच|छह|सात|आठ|नौ|दस|ग्यारह)\s/u.test(rest))return null;
  // Subject may lead ("দুটি গরিলা লাল স্কার্ফ পরা") or follow the
  // colour/pose/accessory words ("দুটি লাল স্কার্ফ পরা গরিলা",
  // round 9). Longest subject word wins (লাল পান্ডা over পান্ডা).
@@ -1711,8 +1711,8 @@ function planBnHiCountedVectorPrompt(prompt:string,detail=true):VectorDrawingDir
  * mixed path. */
 function planMixedBnHiCountedVectorPrompt(prompt:string):VectorDrawingDirection|null{
  const segments=prompt.split(/\s+(?:আর|এবং|और)\s+|\s*,\s*/u).map(x=>x.trim()).filter(Boolean);
- if(segments.length<2||segments.length>9)return null; // round 17: nine groups
- if(!segments.some(x=>/^(দুটি|দুই|তিনটি|তিন|চারটি|চার|পাঁচটি|পাঁচ|ছয়টি|ছয়|সাত|আট|নয়টি|নয়|দশটি|দশ|তেরোটি|তেরো|বারোটি|বারো|এগারোটি|এগারো|तेरह|बारह|दो|तीन|चार|पाँच|पांच|छह|सात|आठ|नौ|दस|ग्यारह)\s/u.test(x)))return null;
+ if(segments.length<2||segments.length>11)return null; // round 19: eleven groups
+ if(!segments.some(x=>/^(দুটি|দুই|তিনটি|তিন|চারটি|চার|পাঁচটি|পাঁচ|ছয়টি|ছয়|সাত|আট|নয়টি|নয়|দশটি|দশ|পনেরোটি|পনেরো|চৌদ্দটি|চৌদ্দ|তেরোটি|তেরো|বারোটি|বারো|এগারোটি|এগারো|पंद्रह|चौदह|तेरह|बारह|दो|तीन|चार|पाँच|पांच|छह|सात|आठ|नौ|दस|ग्यारह)\s/u.test(x)))return null;
  const directions:VectorDrawingDirection[]=[];
  for(const segment of segments){
   const counted=planBnHiCountedVectorPrompt(segment,false);
@@ -1731,12 +1731,12 @@ function planMixedBnHiCountedVectorPrompt(prompt:string):VectorDrawingDirection|
    directions.push(single);
   }
  }
- if(directions.length<2||directions.length>27)return null; // round 17: nine groups can total twenty-seven
+ if(directions.length<2||directions.length>33)return null; // round 19: eleven groups can total thirty-three
  try{return composeScene(prompt,directions,'side by side',directions.length<=3);}catch{return null;}
 }
 /** One BN/HI subject phrase without its count word, planned. */
 function planBnHiSingle(segment:string):VectorDrawingDirection|null{
- const rest=segment.replace(/^(দুটি|দুইটা|দুই|তিনটি|তিনটা|তিন|চারটি|চারটা|চার|পাঁচটি|পাঁচটা|পাঁচ|ছয়টি|ছয়টা|ছয়|সাতটি|সাতটা|সাত|আটটি|আটটা|আট|নয়টি|নয়টা|নয়|দশটি|দশটা|দশ|তেরোটি|তেরোটা|তেরো|বারোটি|বারোটা|বারো|এগারোটি|এগারোটা|এগারো|तेरह|बारह|दो|तीन|चार|पाँच|पांच|छह|सात|आठ|नौ|दस|ग्यारह)\s+/u,'').trim();
+ const rest=segment.replace(/^(দুটি|দুইটা|দুই|তিনটি|তিনটা|তিন|চারটি|চারটা|চার|পাঁচটি|পাঁচটা|পাঁচ|ছয়টি|ছয়টা|ছয়|সাতটি|সাতটা|সাত|আটটি|আটটা|আট|নয়টি|নয়টা|নয়|দশটি|দশটা|দশ|পনেরোটি|পনেরোটা|পনেরো|চৌদ্দটি|চৌদ্দটা|চৌদ্দ|তেরোটি|তেরোটা|তেরো|বারোটি|বারোটা|বারো|এগারোটি|এগারোটা|এগারো|पंद्रह|चौदह|तेरह|बारह|दो|तीन|चार|पाँच|पांच|छह|सात|आठ|नौ|दस|ग्यारह)\s+/u,'').trim();
  let subject='',around=rest;
  for(const [word,en] of Object.entries(BN_HI_COUNT_SUBJECTS).sort((a,b)=>b[0].length-a[0].length)){
   const at=bnHiWordAt(rest,word);
@@ -1751,12 +1751,12 @@ function planBnHiSingle(segment:string):VectorDrawingDirection|null{
  * scenes inside half-slots, which shrank everything to a strip. */
 function planMixedCountedVectorPrompt(prompt:string):VectorDrawingDirection|null{
  const segments=prompt.split(/\s+and\s+|\s*,\s*(?:and\s+)?/i).map(x=>x.trim()).filter(Boolean);
- if(segments.length<2||segments.length>9)return null; // round 17: nine groups
- if(!segments.some(x=>/^(?:a\s+)?(two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|pair of)\s+/i.test(x)))return null;
+ if(segments.length<2||segments.length>11)return null; // round 19: eleven groups
+ if(!segments.some(x=>/^(?:a\s+)?(two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|pair of)\s+/i.test(x)))return null;
  const directions:VectorDrawingDirection[]=[];
  for(const segment of segments){
-  const m=segment.match(/^(?:a\s+)?(two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|pair of)\s+(.+?)\.?$/i);
-  const count=m?(m[1].toLowerCase()==='pair of'?2:{two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13}[m[1].toLowerCase() as 'two'|'three'|'four'|'five'|'six'|'seven'|'eight'|'nine'|'ten'|'eleven'|'twelve'|'thirteen']):1;
+  const m=segment.match(/^(?:a\s+)?(two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|pair of)\s+(.+?)\.?$/i);
+  const count=m?(m[1].toLowerCase()==='pair of'?2:{two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15}[m[1].toLowerCase() as 'two'|'three'|'four'|'five'|'six'|'seven'|'eight'|'nine'|'ten'|'eleven'|'twelve'|'thirteen'|'fourteen'|'fifteen']):1;
   const rest=(m?m[2]:segment).trim();
   const singular=rest.replace(/\b(\w+?)(ies|(s|x|z|ch|sh)es|s)\b$/i,(_w,stem,suf)=>suf.toLowerCase()==='ies'?stem+'y':stem);
   let one:VectorDrawingDirection|null=null;
@@ -1764,7 +1764,7 @@ function planMixedCountedVectorPrompt(prompt:string):VectorDrawingDirection|null
   if(!one)return null;
   for(let i=0;i<count;i++)directions.push(one);
  }
- if(directions.length<2||directions.length>27)return null; // round 17: nine groups can total twenty-seven
+ if(directions.length<2||directions.length>33)return null; // round 19: eleven groups can total thirty-three
  try{return composeScene(prompt,directions,'side by side',directions.length<=3);}catch{return null;}
 }
 /** One subject from a long-prompt clause: clause first (colour/pose
@@ -1807,8 +1807,8 @@ function planClauseSubject(clause:string,subject:string,detail=true):VectorDrawi
  const acc4=acc3?nearest(new RegExp('\\b(?:and\\s+)?(?:a\\s+)?((?:\\w+\\s+)?(?:'+
   ['scarves','scarf','bows','bow','glasses','sunglasses','collars','collar','bandanas','bandana','necklaces','necklace']
   .filter(w=>!acc![1].toLowerCase().includes(w.replace(/s$/,''))&&!acc2![1].toLowerCase().includes(w.replace(/s$/,''))&&!acc3![1].toLowerCase().includes(w.replace(/s$/,''))).join('|')+'))\\b','i'),112):null;
- const pose=nearest(/\b(colour changing|jetting|screed lowered|grading|tremolo|spinning|paving|laying asphalt|soaking|hook lowering|strumming|galloping|door glow|pumping|bumping|pronking|glissando|bellows stretched|door open|plants growing|empty bed raised|towing|fish in its pouch|crank turning|crate raised|blade raised|curled into a ball|curled ball|flattening|drifting|playing|breaching|spraying snow|dumping|leaping|probing|pendulum swinging|red light|descending|swinging|lowering|tongue out|quills raised|bin lifting|lifting a bin|kneeling|stitching|ejecting|sleeping|swimming|flying|running|jumping|sitting|chest-beating|digging|climbing|yawning|rotating)\b/i,30);
- const colour=near.toLowerCase().match(new RegExp('\\b(red|blue|green|teal|purple|orange|yellow|pink|black|white|gold|brown|grey|gray|cream|navy|coral)\\s+(?:\\w+\\s+)?'+subject.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b'));
+ const pose=nearest(/\b(auger raised|bellows pressed|digging deeper|spraying|glowing|tongue flicking|blade angled|bend note|turntable rotating|harvesting|colour changing|jetting|screed lowered|grading|tremolo|spinning|paving|laying asphalt|soaking|hook lowering|strumming|galloping|door glow|pumping|bumping|pronking|glissando|bellows stretched|door open|plants growing|empty bed raised|towing|fish in its pouch|crank turning|crate raised|blade raised|curled into a ball|curled ball|flattening|drifting|playing|breaching|spraying snow|dumping|leaping|probing|pendulum swinging|red light|descending|swinging|lowering|tongue out|quills raised|bin lifting|lifting a bin|kneeling|stitching|ejecting|sleeping|swimming|flying|running|jumping|sitting|chest-beating|digging|climbing|yawning|rotating)\b/i,30);
+ const colour=near.toLowerCase().match(new RegExp('\\b(red|blue|green|teal|purple|orange|yellow|pink|black|white|gold|silver|brown|grey|gray|cream|navy|coral)\\s+(?:\\w+\\s+)?'+subject.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b'));
  const accText=(a:RegExpMatchArray)=>a[1].toLowerCase().replace(/scarves$/,'scarf').replace(/bows$/,'bow').replace(/collars$/,'collar').replace(/bandanas$/,'bandana').replace(/necklaces$/,'necklace');
  let enriched=(colour?colour[1]+' ':'')+subject+(pose?' '+(pose[1].toLowerCase()==='fish in its pouch'?'with a fish in its pouch':pose[1].toLowerCase()==='crank turning'?'with its crank turning':pose[1].toLowerCase()==='red light'?'with red light':pose[1].toLowerCase()):'')+(acc?' with a '+accText(acc):'')+(acc2?' and '+accText(acc2):'')+(acc3?' and '+accText(acc3):'')+(acc4?' and '+accText(acc4):'');
  // Round 9: BN/HI clause — the subject word is Bengali/Hindi, so
@@ -1956,7 +1956,7 @@ export function extractStagedSubjects(prompt:string):StagedSubject[]{
   deduped.push(hit);
  }
  deduped.sort((a,b)=>a.at-b.at);
- const picked=deduped.slice(0,12); // round 17: twelve subjects stage together
+ const picked=deduped.slice(0,14); // round 19: fourteen subjects stage together
  const hintOf=(subject:string,at:number)=>{
   const clause=clauses.find(c=>{const i=prompt.indexOf(c);return at>=i&&at<i+c.length;})??'';
   const local=at-prompt.indexOf(clause);
@@ -2012,15 +2012,15 @@ export function extractStagedSubjects(prompt:string):StagedSubject[]{
   const clause=clauses.find(c=>{const i=prompt.indexOf(c);return at>=i&&at<i+c.length;})??subject;
   const hint=hintOf(subject,at);
   const brainSky=new Set(['bat','toucan','parrot','peacock','owl','helicopter','kite','puffin','parachute','airship','cable car']);
-  const brainWater=new Set(['dolphin','shark','octopus','jellyfish','seahorse','crocodile','narwhal','axolotl','leafy seadragon','cuttlefish','squid']);
+  const brainWater=new Set(['dolphin','shark','octopus','jellyfish','seahorse','crocodile','narwhal','axolotl','leafy seadragon','cuttlefish','squid','nautilus','mudskipper','hovercraft','jet ski']);
   let depth=depthOf[subject as Subject]??(brainSky.has(subject)?'sky':brainWater.has(subject)?'foreground':'mid');
   if(/foreground/.test(hint)&&depth==='mid')depth='foreground';
   if(/background/.test(hint)&&depth==='mid')depth='far';
   const before=prompt.slice(Math.max(0,at-110),at); // round 13: BN/HI count+accessories precede the subject by more than 40 chars
-  const cm=before.match(/\b(two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|pair of)\s+(?:[\w-]+\s+){0,3}?$/i);
-  const bnCm=before.match(/(দুটি|দুই|তিনটি|তিন|চারটি|চার|পাঁচটি|পাঁচ|ছয়টি|ছয়|সাত|আট|নয়টি|নয়|দশটি|দশ|তেরোটি|তেরো|বারোটি|বারো|এগারোটি|এগারো|तेरह|बारह|दो|तीन|चार|पाँच|पांच|छह|सात|आठ|नौ|दस|ग्यारह)(?:\s+\S+){0,9}?\s*$/u); // round 13: count + three coloured accessories stand before the subject
-  const count=cm?(cm[1].toLowerCase()==='pair of'?2:{two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13}[cm[1].toLowerCase() as 'two'|'three'|'four'|'five'|'six'|'seven'|'eight'|'nine'|'ten'|'eleven'|'twelve'|'thirteen'])
-   :bnCm?({'দুটি':2,'দুই':2,'তিনটি':3,'তিন':3,'চারটি':4,'চার':4,'পাঁচটি':5,'পাঁচ':5,'ছয়টি':6,'ছয়':6,'সাত':7,'আট':8,'নয়টি':9,'নয়':9,'দশটি':10,'দশ':10,'তেরোটি':13,'তেরো':13,'বারোটি':12,'বারো':12,'এগারোটি':11,'এগারো':11,'तेरह':13,'बारह':12,'दो':2,'तीन':3,'चार':4,'पाँच':5,'पांच':5,'छह':6,'सात':7,'आठ':8,'नौ':9,'दस':10,'ग्यारह':11}[bnCm[1]]??1):1;
+  const cm=before.match(/\b(two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|pair of)\s+(?:[\w-]+\s+){0,3}?$/i);
+  const bnCm=before.match(/(দুটি|দুই|তিনটি|তিন|চারটি|চার|পাঁচটি|পাঁচ|ছয়টি|ছয়|সাত|আট|নয়টি|নয়|দশটি|দশ|পনেরোটি|পনেরো|চৌদ্দটি|চৌদ্দ|তেরোটি|তেরো|বারোটি|বারো|এগারোটি|এগারো|पंद्रह|चौदह|तेरह|बारह|दो|तीन|चार|पाँच|पांच|छह|सात|आठ|नौ|दस|ग्यारह)(?:\s+\S+){0,9}?\s*$/u); // round 13: count + three coloured accessories stand before the subject
+  const count=cm?(cm[1].toLowerCase()==='pair of'?2:{two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15}[cm[1].toLowerCase() as 'two'|'three'|'four'|'five'|'six'|'seven'|'eight'|'nine'|'ten'|'eleven'|'twelve'|'thirteen'|'fourteen'|'fifteen'])
+   :bnCm?({'দুটি':2,'দুই':2,'তিনটি':3,'তিন':3,'চারটি':4,'চার':4,'পাঁচটি':5,'পাঁচ':5,'ছয়টি':6,'ছয়':6,'সাত':7,'আট':8,'নয়টি':9,'নয়':9,'দশটি':10,'দশ':10,'পনেরোটি':15,'পনেরো':15,'চৌদ্দটি':14,'চৌদ্দ':14,'তেরোটি':13,'তেরো':13,'বারোটি':12,'বারো':12,'এগারোটি':11,'এগারো':11,'पंद्रह':15,'चौदह':14,'तेरह':13,'बारह':12,'दो':2,'तीन':3,'चार':4,'पाँच':5,'पांच':5,'छह':6,'सात':7,'आठ':8,'नौ':9,'दस':10,'ग्यारह':11}[bnCm[1]]??1):1;
   return {subject,clause,hint,depth,count};
  });
  const fixed=(e:{subject:string;depth:SceneDepth})=>e.depth!=='mid'||['house','hut','farm','tree','bridge','river','wave'].includes(e.subject);
@@ -2028,7 +2028,17 @@ export function extractStagedSubjects(prompt:string):StagedSubject[]{
  let midIndex=0;
  const overlap=(a:Slot,b:Slot)=>Math.max(0,Math.min(a.right,b.right)-Math.max(a.left,b.left))
   *Math.max(0,Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top));
- const candidatesAll:Slot[]=picked.length>=12
+ const candidatesAll:Slot[]=picked.length>=14
+  // Round 19 fourteen subjects: back 5, mid 5 narrow, front 4.
+  ?[{left:6,top:282,right:198,bottom:520},{left:204,top:282,right:396,bottom:520},{left:402,top:282,right:594,bottom:520},{left:600,top:282,right:792,bottom:520},{left:798,top:282,right:990,bottom:520},
+    {left:6,top:406,right:198,bottom:656},{left:204,top:406,right:396,bottom:656},{left:402,top:406,right:594,bottom:656},{left:600,top:406,right:792,bottom:656},{left:798,top:406,right:990,bottom:656},
+    {left:8,top:632,right:248,bottom:868},{left:256,top:632,right:496,bottom:868},{left:504,top:632,right:744,bottom:868},{left:752,top:632,right:992,bottom:868}]
+  :picked.length>=13
+  // Round 18 thirteen subjects: back 5 narrow, mid 4, front 4.
+  ?[{left:6,top:286,right:198,bottom:528},{left:204,top:286,right:396,bottom:528},{left:402,top:286,right:594,bottom:528},{left:600,top:286,right:792,bottom:528},{left:798,top:286,right:990,bottom:528},
+    {left:8,top:414,right:248,bottom:672},{left:256,top:414,right:496,bottom:672},{left:504,top:414,right:744,bottom:672},{left:752,top:414,right:992,bottom:672},
+    {left:8,top:640,right:248,bottom:868},{left:256,top:640,right:496,bottom:868},{left:504,top:640,right:744,bottom:868},{left:752,top:640,right:992,bottom:868}]
+  :picked.length>=12
   // Round 17 twelve subjects: back 4, mid 4, front 4 — three
   // clean rows of four, each row's ground line its own.
   ?[{left:8,top:292,right:248,bottom:540},{left:256,top:292,right:496,bottom:540},{left:504,top:292,right:744,bottom:540},{left:752,top:292,right:992,bottom:540},
@@ -2091,18 +2101,31 @@ export function extractStagedSubjects(prompt:string):StagedSubject[]{
    const left0=Math.max(8,Math.min(992-w0,cx0-w0/2));
    slot={left:left0,top:Math.max(36,slot.bottom-h0),right:left0+w0,bottom:slot.bottom};
   }
-  const big:Record<string,number>={'ferris wheel':1.92,carousel:1.5,igloo:1.34,'tow truck':1.28,bulldozer:1.52,'grandfather clock':1.3,'crane truck':1.3,'garbage truck':1.26,excavator:1.3,'cement mixer':1.26,'fire truck':1.26,bus:1.22,watermill:1.34,'road roller':1.3,snowplow:1.3,'cable car':1.24,'dutch windmill':1.36,'dump truck':1.28,greenhouse:1.3,harp:1.18,accordion:1.14,'concrete pump':1.3,'bumper car':1.16,teepee:1.24,'asphalt paver':1.3,'go-kart':1.14,yurt:1.3,'motor grader':1.3,snowmobile:1.14,roundhouse:1.3,
+  const big:Record<string,number>={'ferris wheel':1.92,carousel:1.5,igloo:1.34,'tow truck':1.28,bulldozer:1.52,'grandfather clock':1.3,'crane truck':1.3,'garbage truck':1.26,excavator:1.3,'cement mixer':1.26,'fire truck':1.26,bus:1.22,watermill:1.34,'road roller':1.3,snowplow:1.3,'cable car':1.24,'dutch windmill':1.36,'dump truck':1.28,greenhouse:1.3,harp:1.18,accordion:1.14,'concrete pump':1.3,'bumper car':1.16,teepee:1.24,'asphalt paver':1.3,'go-kart':1.14,yurt:1.3,'motor grader':1.3,snowmobile:1.14,roundhouse:1.3,'combine harvester':1.3,'water tower':1.36,'jet ski':1.14,'snow groomer':1.3,hovercraft:1.26,'grain silo':1.36,okapi:1.16,
    // Round 12: small subjects grow a step in crowded scenes so
    // they are not buried by the big neighbours (saxophone/pangolin
    // were partly covered in the round-11 six-subject scene).
-   ...(entries.length>=6?{saxophone:1.36,pangolin:1.32,violin:1.34,kiwi:1.28,meerkat:1.24,axolotl:1.28,alpaca:1.2,banjo:1.3,quokka:1.24,capybara:1.16,mandolin:1.3,wombat:1.18,ukulele:1.3,aardvark:1.16,cuttlefish:1.2,harmonica:1.3,numbat:1.2,squid:1.2}:{})};
-  const grow=big[e.subject]?(entries.length>=12?1+(big[e.subject]!-1)*0.08:entries.length>=11?1+(big[e.subject]!-1)*0.12:entries.length>=10?1+(big[e.subject]!-1)*0.2:entries.length>=9?1+(big[e.subject]!-1)*0.3:entries.length>6?1+(big[e.subject]!-1)*0.75:big[e.subject]):undefined; // round 15: ten subjects grow least, overlap least
+   ...(entries.length>=6?{saxophone:1.36,pangolin:1.32,violin:1.34,kiwi:1.28,meerkat:1.24,axolotl:1.28,alpaca:1.2,banjo:1.3,quokka:1.24,capybara:1.16,mandolin:1.3,wombat:1.18,ukulele:1.3,aardvark:1.16,cuttlefish:1.2,harmonica:1.3,numbat:1.2,squid:1.2,echidna:1.2,nautilus:1.2,concertina:1.24,mudskipper:1.24,'hurdy-gurdy':1.24}:{})};
+  const grow=big[e.subject]?(entries.length>=14?1+(big[e.subject]!-1)*0.02:entries.length>=13?1+(big[e.subject]!-1)*0.04:entries.length>=12?1+(big[e.subject]!-1)*0.08:entries.length>=11?1+(big[e.subject]!-1)*0.12:entries.length>=10?1+(big[e.subject]!-1)*0.2:entries.length>=9?1+(big[e.subject]!-1)*0.3:entries.length>6?1+(big[e.subject]!-1)*0.75:big[e.subject]):undefined; // round 15: ten subjects grow least, overlap least
   if(grow&&e.depth==='mid'){
    const cx=(slot.left+slot.right)/2,w=(slot.right-slot.left)*grow,h=(slot.bottom-slot.top)*grow;
    const left=Math.max(8,Math.min(992-w,cx-w/2));
    slot={left,top:Math.max(36,slot.bottom-h),right:left+w,bottom:slot.bottom};
   }
-  const groundSubjects=new Set(['scooter','bulldozer','ferris wheel','road roller','watermill','wheelbarrow','grandfather clock','tractor','bus','truck','ambulance','forklift','excavator','garbage truck','crane truck','cement mixer','fire truck','police car','ice cream van','hot dog cart','bicycle','snowplow','dutch windmill','violin','saxophone','dump truck','greenhouse','harp','accordion','tow truck','carousel','igloo','banjo','concrete pump','bumper car','teepee','mandolin','asphalt paver','go-kart','yurt','ukulele','motor grader','snowmobile','roundhouse','harmonica']);
+  // Round 18: in nine-plus scenes the tall alpaca shrinks a step
+  // (bottom-anchored) so its legs stop touching the scooter in
+  // the mid row below it.
+  // Round 19: in thirteen-plus scenes harmonica/echidna shrink a
+  // step (bottom-anchored) so the pair stops touching neighbours.
+  if((e.subject==='harmonica'||e.subject==='echidna')&&entries.length>=13&&e.depth==='mid'){
+   const cxH=(slot.left+slot.right)/2,wH=(slot.right-slot.left)*0.8,hH=(slot.bottom-slot.top)*0.84;
+   slot={left:cxH-wH/2,top:slot.bottom-hH,right:cxH+wH/2,bottom:slot.bottom};
+  }
+  if(e.subject==='alpaca'&&entries.length>=9&&e.depth==='mid'){
+   const cxA=(slot.left+slot.right)/2,wA=(slot.right-slot.left)*0.8,hA=(slot.bottom-slot.top)*0.84;
+   slot={left:cxA-wA/2,top:slot.bottom-hA,right:cxA+wA/2,bottom:slot.bottom};
+  }
+  const groundSubjects=new Set(['scooter','bulldozer','ferris wheel','road roller','watermill','wheelbarrow','grandfather clock','tractor','bus','truck','ambulance','forklift','excavator','garbage truck','crane truck','cement mixer','fire truck','police car','ice cream van','hot dog cart','bicycle','snowplow','dutch windmill','violin','saxophone','dump truck','greenhouse','harp','accordion','tow truck','carousel','igloo','banjo','concrete pump','bumper car','teepee','mandolin','asphalt paver','go-kart','yurt','ukulele','motor grader','snowmobile','roundhouse','harmonica','combine harvester','jet ski','concertina','water tower','snow groomer','hovercraft','grain silo','hurdy-gurdy','mudskipper','okapi']);
   if(groundSubjects.has(e.subject)&&e.depth==='mid'&&slot.bottom<742&&!(entries.length>=7&&slot.bottom<=620&&e.subject!=='ferris wheel')&&!(entries.length>=9&&slot.bottom>=660)){ // round 15: nine/ten mid row bottom is its ground line // round 13: in 7+ scenes a back-row slot's bottom IS its ground line — anchoring watermill/scooter to 800 buried the pangolin front row
    const dy=800-slot.bottom;
    slot={...slot,top:slot.top+dy,bottom:800};
@@ -2111,8 +2134,8 @@ export function extractStagedSubjects(prompt:string):StagedSubject[]{
  };
  // Round 11: big subjects claim their ground first, small
  // subjects fill the gaps (ferris/bulldozer were squeezed last).
- const bigFirst=['gorilla','rhinoceros','hippo','buffalo','moose','elephant','roundhouse','motor grader','ferris wheel','carousel','igloo','concrete pump','teepee','yurt','tow truck','bulldozer','watermill','dutch windmill','greenhouse','road roller','crane truck','excavator','garbage truck','dump truck','cement mixer','fire truck','bus','snowplow','asphalt paver','grandfather clock','harp','scooter','truck','tractor','bicycle','go-kart','bumper car','snowmobile']; // round 16: vehicles claim their row before small subjects fill the front
- const smallFirst=['pangolin','violin','saxophone','kiwi','meerkat','hedgehog','mouse','squirrel','axolotl','accordion','banjo','quokka','mandolin','wombat','ukulele','aardvark','cuttlefish','harmonica','numbat','squid'];
+ const bigFirst=['gorilla','rhinoceros','hippo','buffalo','moose','elephant','roundhouse','water tower','grain silo','combine harvester','snow groomer','hovercraft','motor grader','ferris wheel','carousel','igloo','concrete pump','teepee','yurt','tow truck','bulldozer','watermill','dutch windmill','greenhouse','road roller','crane truck','excavator','garbage truck','dump truck','cement mixer','fire truck','bus','snowplow','asphalt paver','grandfather clock','harp','scooter','truck','tractor','bicycle','go-kart','bumper car','snowmobile','jet ski','okapi']; // round 16: vehicles claim their row before small subjects fill the front
+ const smallFirst=['pangolin','violin','saxophone','kiwi','meerkat','hedgehog','mouse','squirrel','axolotl','accordion','banjo','quokka','mandolin','wombat','ukulele','aardvark','cuttlefish','harmonica','numbat','squid','echidna','nautilus','concertina','mudskipper','hurdy-gurdy'];
  // Round 17: big-animal claim priority only in nine-plus scenes
  // (in eight it pushed the watermill into the alpaca, overlap .587).
  const claimRank=(subject:string)=>picked.length<9&&['gorilla','rhinoceros','hippo','buffalo','moose','elephant'].includes(subject)?99
@@ -2130,10 +2153,10 @@ export function extractStagedSubjects(prompt:string):StagedSubject[]{
    const fin=finalSlot(e,cand);
    // Round 12: small subjects prefer the FRONT row (drawn last,
    // never covered); big subjects prefer the back row.
-   const smallish=['saxophone','pangolin','violin','kiwi','meerkat','hedgehog','mouse','squirrel','axolotl','accordion','banjo','quokka','capybara','mandolin','wombat','ukulele','aardvark','cuttlefish','harmonica','numbat'].includes(e.subject);
+   const smallish=['saxophone','pangolin','violin','kiwi','meerkat','hedgehog','mouse','squirrel','axolotl','accordion','banjo','quokka','capybara','mandolin','wombat','ukulele','aardvark','cuttlefish','harmonica','numbat','echidna','concertina','mudskipper','hurdy-gurdy'].includes(e.subject);
    // Round 16: vehicles claim the MID row in nine-plus scenes —
    // a front-row gorilla must never bury the scooter again.
-   const vehicle=['scooter','bus','truck','tractor','bicycle','go-kart','bumper car','ambulance','police car','snowmobile'].includes(e.subject);
+   const vehicle=['scooter','bus','truck','tractor','bicycle','go-kart','bumper car','ambulance','police car','snowmobile','jet ski','snow groomer','hovercraft'].includes(e.subject);
    // Round 17: big animals forced to the BACK row in nine-plus
    // scenes — a front/mid gorilla must never bury the scooter.
    const bigAnimal=['gorilla','rhinoceros','hippo','buffalo','moose','elephant','bear','lion'].includes(e.subject);
@@ -2153,7 +2176,7 @@ export function extractStagedSubjects(prompt:string):StagedSubject[]{
   // band, so a saxophone/pangolin is never covered by a big
   // neighbour standing behind it.
   const slot0=slots.get(i)!;
-  const smallBonus=['saxophone','pangolin','violin','kiwi','meerkat','hedgehog','mouse','squirrel','axolotl','accordion','banjo','quokka','mandolin','wombat','ukulele','aardvark','cuttlefish','harmonica','numbat','squid'].includes(e.subject)?6:0;
+  const smallBonus=['saxophone','pangolin','violin','kiwi','meerkat','hedgehog','mouse','squirrel','axolotl','accordion','banjo','quokka','mandolin','wombat','ukulele','aardvark','cuttlefish','harmonica','numbat','squid','echidna','nautilus','concertina','mudskipper','hurdy-gurdy'].includes(e.subject)?6:0;
   const z={sky:10,far:20,mid:30,foreground:40}[e.depth]+(e.depth==='mid'?Math.round(slot0.bottom/60)+smallBonus:midIndex);
   const slot=slots.get(i)!;
   return {subject:e.subject,clause:e.clause,hint:e.hint,depth:e.depth,slot,z,...(e.count>1?{count:e.count}:{})};
@@ -2600,7 +2623,7 @@ export function planVectorPrompt(prompt:string,plan?:VectorCompositionPlan|null,
    deduped.push(hit);
   }
   deduped.sort((a,b)=>a.at-b.at);
-  const picked=deduped.slice(0,12); // round 17: twelve subjects stage together
+  const picked=deduped.slice(0,14); // round 19: fourteen subjects stage together
   if(picked.length>=3&&(/\b(landscape|scene|composition|background|foreground|poster|illustration)\b/i.test(prompt)||/দৃশ্য|পোস্টার|পটভূমি|সামনে|ইলাস্ট্রেশন|दृश्य|पोस्टर|पृष्ठभूमि|सामने|इलस्ट्रेशन/.test(prompt))){
    const staged=composeStagedScene(prompt,plan,seed);
    if(staged)return staged;
@@ -2609,8 +2632,8 @@ export function planVectorPrompt(prompt:string,plan?:VectorCompositionPlan|null,
   // detailed prompt draws two, never silently one.
   const countBefore=(f:{subject:string;at:number})=>{
    const before=prompt.slice(Math.max(0,f.at-34),f.at);
-   const m=before.match(/\b(two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|pair of)\s+(?:[\w-]+\s+){0,3}?$/i);
-   return m?(m[1].toLowerCase()==='pair of'?2:{two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13}[m[1].toLowerCase() as 'two'|'three'|'four'|'five'|'six'|'seven'|'eight'|'nine'|'ten'|'eleven'|'twelve'|'thirteen']):1;
+   const m=before.match(/\b(two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|pair of)\s+(?:[\w-]+\s+){0,3}?$/i);
+   return m?(m[1].toLowerCase()==='pair of'?2:{two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15}[m[1].toLowerCase() as 'two'|'three'|'four'|'five'|'six'|'seven'|'eight'|'nine'|'ten'|'eleven'|'twelve'|'thirteen'|'fourteen'|'fifteen']):1;
   };
   if(picked.length>=2){
    const directions=picked.flatMap(f=>{const d=planClauseSubject(f.clause,f.subject,false);return d?Array.from({length:countBefore(f)},()=>d):[];});
@@ -2944,7 +2967,7 @@ export function composeVectorScenePlan(input:{
  staging?:VectorStagingVariant;
 }):VectorScenePlan{
  const staging=input.staging??'balanced';
- const subjects=input.subjects.slice(0,13); // round 17: stage holds thirteen counted copies
+ const subjects=input.subjects.slice(0,15); // round 19: stage holds fifteen counted copies
  if(!subjects.length)throw Error('A scene needs at least one supported subject.');
  const lightenTier=subjects.length>=11?2:subjects.length>=8?1:0;
  const plans:VectorSceneSubjectPlan[]=subjects.map((entry,index)=>{

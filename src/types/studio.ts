@@ -224,6 +224,12 @@ export interface CanvasElement {
    * direction tools): regeneration refreshes the rest of the layer
    * and reapplies these. Absent with manualEdit = whole layer hers. */
   manualFields?: string[];
+  /** The manual marks above came from the local agent acting on
+   * her command, not her own hand: regeneration preserves the
+   * agent's work exactly like a hand edit, but the agent may
+   * still revise its own work in a later command. Any hand patch
+   * clears this, making the layer fully hers and agent-proof. */
+  agentEdited?: boolean;
   locked?: boolean;
   hidden?: boolean;
   text?: string;
@@ -322,6 +328,11 @@ export interface Scene {
   /** Scene fields she changed by hand (title/duration/background…):
    * regeneration keeps her values for these fields. */
   manualFields?: string[];
+  /** Subset of manualFields the local agent set on her command:
+   * preserved across regeneration like her hand choices, but the
+   * agent may revise them in a later command. A hand scene patch
+   * removes its fields from here. */
+  agentFields?: string[];
   /** Normalized caption before she edited it by hand: regeneration
    * matches the generated scene by this, not her edited caption. */
   manualCaptionOrigin?: string;

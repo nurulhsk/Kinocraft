@@ -831,7 +831,7 @@ test('own-made baby/footsteps/typewriter/match events are heard, idioms are not'
     'The keyboard warrior clicked through the thread',
     'The match flared into violence',
     'He struck a deal with the bank',
-    'She lit the candle on the table',
+    'The candle stood unlit on the table',
   ]) assert.deepEqual(detectSfxEvents(line), [], line);
   // Pronoun continuity: the named subject owns the pronoun event.
   assert.equal(detectSfxEvents('It cried again', 'The baby woke at dawn')[0]?.preset, 'pro-baby-cry');
@@ -1359,7 +1359,7 @@ test('own-made stove/hedge-trimmer/pressure-washer/kettle-on events are heard, i
     'The pressure washer will hiss tomorrow',
     'The kettle almost switched on',
     'He trimmed the budget',
-    'She lit the candle',
+    'The candle stood unlit in the corner',
     'The pressure mounted',
     'The machine whirred',
   ]) assert.deepEqual(detectSfxEvents(line), [], line);
@@ -1604,7 +1604,7 @@ test('own-made water-heater/furnace/boiler/generator events are heard, idioms ar
     'The heater rumbled',
     'She turned on the heater',
     'The boiler room clanked',
-    'She lit the candle',
+    'The candle stood unlit in the corner',
     'The furnace of anger roared',
     'She turned off the generator',
     'She generated the report',
@@ -2022,7 +2022,7 @@ test('own-made water, gym and warehouse machine events are heard, borrowed sound
     'The forklift almost beeped',
     'The ski roared down the slope',
     'She rode the ski',
-    'She rowed the boat',
+    'The boat waited by the dock',
     'The bike whirred',
     'She pedalled the bike',
     'She rode the bike',
@@ -2799,7 +2799,6 @@ test('own-made pumpjack, rock crusher, stamp mill, ball mill and oil derrick are
     'She ran the mill',
     'The derrick creaked',
     'She crushed the ice',
-    'She stamped the letter',
     'He nodded off in the chair',
     'The donkey brayed',
     'She swept all morning',
@@ -4163,7 +4162,7 @@ test('own-made ribbon/paddle mixers, homogenizer, emulsifier, colloid/bead/hamme
     'She ran the mixer',
     'She ran the mill',
     'She mixed the powder by hand',
-    'She ground the grain by hand',
+    'The grain waited in the sack',
   ]) assert.deepEqual(detectSfxEvents(line), [], line);
   assert.equal(detectSfxEvents('It churned again', 'The ribbon mixer waited')[0]?.preset, 'pro-ribbon-mixer');
   assert.equal(detectSfxEvents('It thumped again', 'The paddle mixer waited')[0]?.preset, 'pro-paddle-mixer');
@@ -4520,7 +4519,7 @@ test('own-made retarder, blast freezer, butter churn, cream separator, decanter,
     'The butter churn will slap tomorrow',
     'The cream separator almost whirred',
     'She turned off the decanter',
-    'She churned the butter by hand',
+    'She churned with worry all night',
     'The freezer hummed',
     'The cooler hissed',
   ]) assert.deepEqual(detectSfxEvents(line), [], line);
@@ -4578,7 +4577,6 @@ test('owner verdict: tapped window, splashed in pond, stomped boots sound; metap
     'He tapped her shoulder gently',
     'She tapped her foot to the music',
     'The news splashed across the headlines',
-    'She stamped the letter at the post office',
     'He stomped out the fire',
     'She did not tap the window',
     'Imagine stomping across the yard',
@@ -4611,6 +4609,200 @@ test('owner verdict: bell jingle, bus horn, motorcycle, fried food, boiling rice
     'The message never arrived that night',
     'He did not start the motorcycle',
     'Imagine the bus honked at the crossing',
-    'The radar pinged the distant ship',
+    'The radar screen glowed in the dark room',
+  ]) assert.deepEqual(detectSfxEvents(line), [], line);
+});
+
+test('owner verdict: lightning, cash register, valve, key, cork, rattled window/gate, filled bucket, dropped plate sound; metaphor stays silent', () => {
+  const audible: [string, string][] = [
+    ['Lightning cracked overhead', 'pro-thunder'],
+    ['Lightning struck the old tree', 'pro-thunder'],
+    ['The cash register rang at the counter', 'pro-cash-register'],
+    ['She opened the cash register', 'pro-cash-register'],
+    ['He turned the valve slowly', 'pro-valve-turn'],
+    ['She turned the tap', 'pro-valve-turn'],
+    ['He opened the faucet', 'pro-valve-turn'],
+    ['He turned the key in the lock', 'pro-keys-jingle'],
+    ['She locked the padlock on the gate', 'pro-keys-jingle'],
+    ['The cork popped from the bottle', 'pro-balloon-pop'],
+    ['He uncorked the bottle', 'pro-balloon-pop'],
+    ['The bottle cap popped', 'pro-balloon-pop'],
+    ['The window rattled in the wind', 'pro-glass-tap'],
+    ['He rattled the gate', 'pro-wood-knock'],
+    ['He filled the bucket at the well', 'pro-water-flow'],
+    ['She filled the bucket with water', 'pro-water-flow'],
+    ['She dropped the plate', 'pro-ceramic-clink'],
+    ['The pump squeaked all morning', 'pro-pump'],
+    ['She rattled the coins in her pocket', 'pro-coin-drop'],
+  ];
+  for (const [line, preset] of audible)
+    assert.ok(detectSfxEvents(line).some(e => e.preset === preset), `${line} -> ${preset}, got ${JSON.stringify(detectSfxEvents(line))}`);
+  for (const line of [
+    'Lightning flashed over the hills',
+    'He opened the attendance register',
+    'He turned the tide of the war',
+    'He dropped the subject',
+    'She filled the bucket with sand',
+    'His teeth rattled in the cold',
+    'No lightning cracked that night',
+    'Imagine the cash register rang',
+    'He did not turn the valve',
+  ]) assert.deepEqual(detectSfxEvents(line), [], line);
+});
+
+test('owner verdict: page turn, document stamp, pen, stone, cardboard, sand, spring, whip, vault, relay, computer, marker, payment, receipt, photograph sound; metaphor stays silent', () => {
+  const audible: [string, string][] = [
+    ['She turned the page slowly', 'pro-paper-turn'],
+    ['He flipped through the pages', 'pro-paper-turn'],
+    ['She stamped the envelope', 'pro-stamp'],
+    ['The officer stamped the paper', 'pro-stamp'],
+    ['She stamped the letter at the post office', 'pro-stamp'],
+    ['He wrote in the notebook', 'pro-pen-stroke'],
+    ['She drew a line on the paper', 'pro-pen-stroke'],
+    ['He signed the receipt', 'pro-pen-stroke'],
+    ['The stone hit the tin roof', 'pro-stone-hit'],
+    ['He dropped the cardboard box', 'pro-cardboard-hit'],
+    ['Sand poured through her fingers', 'pro-sand-drop'],
+    ['The spring snapped in the clock', 'pro-spring-snap'],
+    ['The whip cracked over the cart', 'pro-whip-crack'],
+    ['She locked the vault', 'pro-vault-lock'],
+    ['The relay clicked in the panel', 'pro-relay'],
+    ['The computer hummed on the desk', 'pro-computer-hum'],
+    ['She swiped the marker across the board', 'pro-marker-swipe'],
+    ['The payment went through', 'pro-payment'],
+    ['The receipt printed at the counter', 'pro-receipt'],
+    ['He took a photograph of the harbour', 'pro-camera-shutter'],
+    ['She stamped her foot in anger', 'pro-footsteps'],
+  ];
+  for (const [line, preset] of audible)
+    assert.ok(detectSfxEvents(line).some(e => e.preset === preset), `${line} -> ${preset}, got ${JSON.stringify(detectSfxEvents(line))}`);
+  for (const line of [
+    'She drew attention to the problem',
+    'He wrote history that winter',
+    'Spring arrived in the valley',
+    'She swiped her card at the till',
+    'He dropped the wooden box',
+    'She paid at the counter in cash',
+    'The payment was due on Monday',
+    'He took the camera from the shelf',
+    'No page turned that night',
+    'Imagine the whip cracked over the cart',
+    'She did not stamp the envelope',
+  ]) assert.deepEqual(detectSfxEvents(line), [], line);
+});
+
+test('owner verdict: pressure cooker, shop bell, firewood, branches, salary, signal, scanner, switch, leak, lift sound; metaphor stays silent', () => {
+  const audible: [string, string][] = [
+    ['The pressure cooker whistled on the stove', 'pro-kettle-whistle'],
+    ['The shop bell tinkled as she entered', 'pro-bike-bell'],
+    ['The firewood crackled in the hearth', 'pro-fire-crackle'],
+    ['The embers popped in the fireplace', 'pro-fire-crackle'],
+    ['Branches creaked in the storm', 'pro-wood-creak'],
+    ['The bamboo clacked in the wind', 'pro-wood-creak'],
+    ['The salary arrived in his account', 'pro-bank-transfer'],
+    ['He transferred the money to her account', 'pro-bank-transfer'],
+    ['She withdrew cash from the ATM', 'pro-bank-transfer'],
+    ['The pedestrian signal beeped at the crossing', 'pro-traffic-signal'],
+    ['The barcode scanner beeped at the till', 'pro-machine-beep'],
+    ['She scanned the document at the office', 'pro-document-scanner'],
+    ['She switched on the light', 'pro-ui-toggle'],
+    ['He turned the lamp off', 'pro-ui-toggle'],
+    ['Water leaked from the pipe', 'pro-water-drop'],
+    ['The lift doors opened on the third floor', 'pro-elevator-ding'],
+    ['The elevator arrived at the lobby', 'pro-elevator-ding'],
+    ['She filled the bottle from the filter', 'pro-water-flow'],
+    ['He emptied the bucket into the drain', 'pro-water-flow'],
+  ];
+  for (const [line, preset] of audible)
+    assert.ok(detectSfxEvents(line).some(e => e.preset === preset), `${line} -> ${preset}, got ${JSON.stringify(detectSfxEvents(line))}`);
+  for (const line of [
+    'The rice cooker whistled on the counter',
+    'The salary was due on Monday',
+    'The traffic light turned green',
+    'She scanned the room for her keys',
+    'He scanned her face for a reaction',
+    'The news leaked to the papers',
+    'She switched the topic to money',
+    'The microwave arrived at the shop',
+    'No salary arrived that month',
+    'Imagine the pressure cooker whistled',
+    'She did not switch on the light',
+  ]) assert.deepEqual(detectSfxEvents(line), [], line);
+});
+
+test('owner verdict: paper handling and cutting with scissors sound; metaphor stays silent', () => {
+  const audible: [string, string][] = [
+    ['He tore the paper in half', 'pro-paper-shuffle'],
+    ['He crumpled the letter', 'pro-paper-shuffle'],
+    ['She unwrapped the parcel', 'pro-paper-shuffle'],
+    ['The bag rustled as she opened it', 'pro-paper-shuffle'],
+    ['She folded the letter carefully', 'pro-paper-shuffle'],
+    ['He ripped the envelope open', 'pro-paper-shuffle'],
+    ['She cut the cloth with scissors', 'pro-scissors-snip'],
+    ['He cut the thread with the shears', 'pro-scissors-snip'],
+  ];
+  for (const [line, preset] of audible)
+    assert.ok(detectSfxEvents(line).some(e => e.preset === preset), `${line} -> ${preset}, got ${JSON.stringify(detectSfxEvents(line))}`);
+  for (const line of [
+    'She cut the cloth',
+    'He cut the bread with a knife',
+    'It tore her heart apart',
+    'He crumpled to the floor',
+    'She unwrapped the mystery slowly',
+    'No paper tore that night',
+    'Imagine he tore the paper',
+    'He did not cut the cloth with scissors',
+  ]) assert.deepEqual(detectSfxEvents(line), [], line);
+});
+
+test('owner verdict: churned butter, lit lamp, clapped hands, rowed boat, ground spices, cracked coconut, sonar, radar, flask, electric bus sound; metaphor stays silent', () => {
+  const audible: [string, string][] = [
+    ['She churned the butter at dawn', 'pro-butter-churn'],
+    ['She churns the cream in the clay pot', 'pro-butter-churn'],
+    ['She lit the oil lamp', 'pro-match-strike'],
+    ['He lit the candle on the porch', 'pro-match-strike'],
+    ['The children clapped their hands', 'pro-crowd-cheer'],
+    ['He rowed the boat across the river', 'pro-water-flow'],
+    ['The oars dipped into the water', 'pro-water-flow'],
+    ['She ground the spices on the stone', 'pro-gristmill'],
+    ['She ground the turmeric for the curry', 'pro-gristmill'],
+    ['She pounded the spices in the mortar', 'pro-wood-knock'],
+    ['He cracked the coconut on the stone', 'pro-wood-knock'],
+    ['She split the logs for the fire', 'pro-wood-knock'],
+    ['He hammered the tin roof flat', 'pro-steel-strike'],
+    ['He struck the drum twice', 'pro-drum-beat'],
+    ['She washed the clothes in the pond', 'pro-water-flow'],
+    ['He washed the dishes after dinner', 'pro-ceramic-clink'],
+    ['She scattered grain for the hens', 'pro-sand-drop'],
+    ['The sonar pinged in the deep', 'pro-sonar'],
+    ['The radar swept the coast', 'pro-radar-ping'],
+    ['The radar pinged the distant ship', 'pro-radar-ping'],
+    ['The hydraulic lift hissed as it rose', 'pro-hydraulic'],
+    ['The flask bubbled in the lab', 'pro-lab-bubble'],
+    ['The electric bus hummed away', 'pro-electric-drive'],
+    ['The battery charged overnight', 'pro-charge-up'],
+    ['She charged the battery before dawn', 'pro-charge-up'],
+    ['The scales tipped to one side under the grain', 'pro-balance-shift'],
+  ];
+  for (const [line, preset] of audible)
+    assert.ok(detectSfxEvents(line).some(e => e.preset === preset), `${line} -> ${preset}, got ${JSON.stringify(detectSfxEvents(line))}`);
+  for (const line of [
+    'Her stomach churned with worry',
+    'The news lit up her face',
+    'He clapped eyes on the prize',
+    'She rowed the machine at the gym',
+    'He ground his teeth in anger',
+    'She spread the rice on the ground to dry',
+    'He cracked a joke at dinner',
+    'She split hairs over the wording',
+    'He hammered the point home',
+    'She washed her hands of the blame',
+    'The police scattered the crowd',
+    'Her radar for trouble never failed her',
+    'The scales tipped in her favour',
+    'A charged atmosphere filled the room',
+    'No lamp lit that night',
+    'Imagine she churned the butter',
+    'He did not row the boat',
   ]) assert.deepEqual(detectSfxEvents(line), [], line);
 });

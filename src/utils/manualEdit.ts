@@ -4,9 +4,13 @@ import type { BackgroundMusicConfig, CanvasElement, Scene, VideoProject } from '
  * Owner verdict 2026-12-24: a choice she explicitly applied must
  * survive Build Scenes regeneration. Bulk tools she opts into
  * (visual style, selected layout fixes, KinoDirector/Smart Bridge
- * direction) change only a few fields of a layer/scene, so only
- * those fields are marked manual — the rest of the layer still
- * refreshes with the new direction instead of freezing whole.
+ * direction) and single-field hand actions (lock/hide, layer
+ * order, Foley score/clear, stagger timing, Inspector sound/
+ * timing/motion settings, Motion Composer keyframes and the
+ * Type/Physics/Depth/Particle/Data/Geo motion panels) change only a few
+ * fields of a layer/scene, so only those fields are marked
+ * manual — the rest of the layer still refreshes with the new
+ * direction instead of freezing whole.
  * A layer she already edited by hand whole (manualEdit without
  * manualFields, or manualAdded) is never downgraded to field-level.
  * Patch fields are marked even when the value already matches:
@@ -25,6 +29,9 @@ export function markManualFields(element: CanvasElement, patch: Partial<CanvasEl
     ...element,
     ...patch,
     manualEdit: true,
+    // Her own applied choice on an agent-worked layer makes it
+    // fully hers: the agent may no longer revise it.
+    agentEdited: undefined,
     ...(wholeLayer ? {} : {
       manualOrigin: element.manualOrigin ?? `${element.type}|${element.label}`,
       manualFields: [...new Set([...(element.manualFields ?? []), ...keys])],
@@ -33,25 +40,65 @@ export function markManualFields(element: CanvasElement, patch: Partial<CanvasEl
 }
 
 /**
- * Her hand on a layer. A content patch (move, resize, text, style,
- * motion…) is a whole-layer choice: regeneration carries that layer
- * over whole. But lock/hide are not content — locking a generated
- * object against accidental drags, or hiding it for now, used to
- * freeze the whole stale layer, so the regenerated art/position/
- * animation never landed and unlocking/unhiding after Build Scenes
- * revealed the old object instead of the new direction. Those two
- * toggles are field-level choices: the toggle survives regeneration,
- * the rest of the layer refreshes. A layer she already edited whole
- * is never downgraded (markManualFields keeps it whole).
+ * Her hand on a layer. A content patch (move, resize, text, style…)
+ * is a whole-layer choice: regeneration carries that layer over
+ * whole. But lock/hide, sound, timing and motion settings are not
+ * content — locking a generated object against accidental drags,
+ * hiding it for now, assigning/clearing its sound in the Inspector,
+ * trimming its clip window on the layer timeline, changing its
+ * entrance/delay/loop/exit, adding Motion Composer keyframes,
+ * setting Type/Physics/Depth/Particle/Data/Geo motion, a layer
+ * link, or graphic-motion speed, or tweaking opacity/rotation/
+ * colour/font in the Inspector used to freeze the whole stale
+ * layer, so the regenerated art/position/words never landed
+ * underneath (the Foley score/clear and stagger handlers were
+ * already field-level; the Inspector/timeline paths through here
+ * were not). Those fields
+ * are field-level choices: they survive regeneration, the rest of
+ * the layer refreshes. A patch mixing one of them with content is
+ * still whole-layer, and a layer she already edited whole is never
+ * downgraded (markManualFields keeps it whole).
  */
+const FIELD_LEVEL_HAND_FIELDS = new Set<keyof CanvasElement>([
+  'locked', 'hidden', 'soundFx', 'clipWindow', 'delay',
+  'animation', 'easing', 'animDuration',
+  'loopAnimation', 'loopSpeed', 'exitAnimation', 'exitDuration',
+  // Motion-engine settings are the same class: how the layer moves,
+  // not what it is. Keyframing a generated object or giving it
+  // physics/depth/particles must not freeze its stale art whole.
+  'motionTracks', 'typeMotion', 'physicsMotion', 'depthMotion',
+  'particleForge', 'layerLink', 'dataMotion', 'geoMotion',
+  'graphicSpeed', 'graphicFlowSpeed', 'graphicMechanismSpeed',
+  'graphicIntensity',
+  // Animated-graphic settings panels are the same class again:
+  // SceneBuilder parts, Documentary data and the graphic accent
+  // colour sit beside DataMotion/GeoMotion in the Inspector, but
+  // editing one froze the whole stale graphic — and the motion
+  // settings' own Reset patch mixes secondaryColor in, so even
+  // resetting graphic speed froze the layer whole.
+  'sceneParts', 'documentary', 'secondaryColor',
+  // Inspector style tweaks are the same class again: lowering a
+  // generated object's opacity, rotating it, recolouring it, or
+  // resizing/re-fonting a headline changes how the layer looks,
+  // not what it is — but each froze the whole stale layer, so
+  // the regenerated art/words/position never landed underneath
+  // her tweak. zIndex joins them: bring-forward/send-back was
+  // already field-level through its own handler, a direct
+  // zIndex patch must not behave differently. Identity/content
+  // (text, geometry, icon, accent value, art) stays whole-layer.
+  'opacity', 'rotation', 'color', 'bgColor',
+  'fontSize', 'fontFamily', 'badgeStyle', 'zIndex',
+]);
+
 export function applyHandElementPatch(element: CanvasElement, patch: Partial<CanvasElement>): CanvasElement {
   const keys = Object.keys(patch) as (keyof CanvasElement)[];
-  if (keys.length && keys.every(key => key === 'locked' || key === 'hidden'))
+  if (keys.length && keys.every(key => FIELD_LEVEL_HAND_FIELDS.has(key)))
     return markManualFields(element, patch);
   return {
     ...element,
     ...patch,
     manualEdit: true,
+    agentEdited: undefined,
     manualFields: undefined,
     manualOrigin: element.manualOrigin ?? (element.manualAdded ? undefined : `${element.type}|${element.label}`),
   };

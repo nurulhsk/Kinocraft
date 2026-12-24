@@ -90,6 +90,18 @@ export function directPulseAudio(scenes: readonly Scene[]): Scene[] {
   // and the headline cue borrowing a bounce gesture from the
   // backdrop — a sound for movement nobody could see.
   const isBackgroundLayer=(e:CanvasElement)=>/backdrop|background/i.test(e.label??'')||(e.width>=90&&e.height>=90);
+  // Her sound choice is hers (owner verdict 2026-12-24: what she
+  // did by hand, regeneration must not undo). A layer whose soundFx
+  // she set/cleared field-level, or a layer she edited whole, must
+  // not gain a cue, lose its cleared silence, or have its chosen
+  // preset/volume re-voiced when audio direction runs AFTER manual
+  // preservation (reload re-direct, agent rebuild, audio upgrade) —
+  // probe: her cleared boat regained pro-soft-slide, her quiet 0.2
+  // cue was raised to .55, her chosen headline whoosh was replaced.
+  // A bulk-style field-level layer (colour/layout only) is not a
+  // sound choice and still gets directed normally.
+  const herSoundChoice=(e:CanvasElement)=>Boolean(e.manualFields?.includes('soundFx')
+   ||(e.manualEdit&&!e.manualFields?.length));
   // One fixed sound (Alisha 2026-12-24, live f956145: SFX audible
   // but a single sound, no variation, not matching the scene): the
   // bridge stamps the SAME silk-whoosh on every headline, and that
@@ -168,6 +180,7 @@ export function directPulseAudio(scenes: readonly Scene[]): Scene[] {
    // while a genuinely spaced arrival still sounds.
    const existingAt=offset+(e.soundFx.narrationCueSec??e.delay??0);
    if(existingAt>lastMovementAt){lastMovementAt=existingAt;lastMovementScene=sceneIndex;}
+   if(herSoundChoice(e))return e; // her cue exactly as she set it
    let fx=e.soundFx.volume<.55?{...e.soundFx,volume:.55}:e.soundFx;
    if(e.label==='Director headline'&&e.soundFx.preset==='silk-whoosh'){
     const gesture=gestureCue(e);
@@ -193,7 +206,7 @@ export function directPulseAudio(scenes: readonly Scene[]): Scene[] {
   });
   const baseScene=raised.some((e,i)=>e!==scene.elements[i])?{...scene,elements:raised}:scene;
   const cueFor=(preset:string)=>{const e=events.find(x=>x.preset===preset);return e?spokenWordTime(scene,e.wordIndex):undefined;};
-  let elements=autoScoreSceneFoley(baseScene,false,{reserved,maxNew,allowCue:(element,preset)=>events.some(x=>x.preset===preset)&&!element.hidden&&!element.locked&&element.opacity!==0&&!element.soundFx&&!isBackgroundLayer(element),cueTime:cueFor});
+  let elements=autoScoreSceneFoley(baseScene,false,{reserved,maxNew,allowCue:(element,preset)=>events.some(x=>x.preset===preset)&&!element.hidden&&!element.locked&&element.opacity!==0&&!element.soundFx&&!isBackgroundLayer(element)&&!herSoundChoice(element),cueTime:cueFor});
   // Scorer-assigned narrated cues were capped at .35 while speaking
   // (autoScoreSceneFoley), then playback scales by master foley and
   // a .7 phase factor — peak near .2 under voice, effectively
@@ -220,7 +233,7 @@ export function directPulseAudio(scenes: readonly Scene[]): Scene[] {
    // matched the narrated subject and stole the rain cue from
    // the rain object itself — probe 2026-12-24. The event sounds
    // from its object layer, never from the still background.
-   const host=elements.find(e=>!e.soundFx&&!e.locked&&!e.hidden&&e.opacity!==0&&!isBackgroundLayer(e)&&subjectVisible(e,event)&&visibleAt(e,scene.duration,at));
+   const host=elements.find(e=>!e.soundFx&&!e.locked&&!e.hidden&&e.opacity!==0&&!isBackgroundLayer(e)&&!herSoundChoice(e)&&subjectVisible(e,event)&&visibleAt(e,scene.duration,at));
    if(!host)continue;
    const fx=createDefaultLayerSoundFx(event.preset as never,'on-enter');
    fx.narrationCueSec=at;
@@ -231,7 +244,7 @@ export function directPulseAudio(scenes: readonly Scene[]): Scene[] {
   // Movement/transition sound at its exact moment, matched, quiet
   // under voice. Events already placed win; total stays few (<=2).
   let placed=elements.filter(e=>e.soundFx&&!scene.elements.find(o=>o.id===e.id)?.soundFx).length;
-  const hostFree=()=>elements.filter(e=>!e.soundFx&&!e.locked&&!e.hidden&&e.opacity!==0);
+  const hostFree=()=>elements.filter(e=>!e.soundFx&&!e.locked&&!e.hidden&&e.opacity!==0&&!herSoundChoice(e));
   // A scene that already carries a MOVEMENT cue (bridge headline
   // whoosh) gets no second movement sound stacked on it. A
   // narrated-event cue is a different sound at a different moment
@@ -338,7 +351,7 @@ export function directPulseAudio(scenes: readonly Scene[]): Scene[] {
   // movement entrance cue pairs it (enter-and-exit, same family);
   // a narrated-event cue is never replayed on the way out.
   const leaver=elements
-   .filter(e=>!e.locked&&!e.hidden&&e.opacity!==0&&!isBackgroundLayer(e)&&exitSfx(e.exitAnimation)&&(e.graphicKind||e.type==='heading'||e.type==='callout'||e.type==='vector-icon'))
+   .filter(e=>!e.locked&&!e.hidden&&e.opacity!==0&&!isBackgroundLayer(e)&&!herSoundChoice(e)&&exitSfx(e.exitAnimation)&&(e.graphicKind||e.type==='heading'||e.type==='callout'||e.type==='vector-icon'))
    .map(e=>{const w=clipWindow(e,scene.duration);const exitDur=Math.max(.2,Math.min(e.exitDuration??.45,Math.max(.2,scene.duration*.4)));return{e,at:w.end-exitDur,span:w.end-w.start};})
    .filter(m=>m.span>.7&&m.at>entranceAt(m.e,scene.duration)+.8)
    .sort((a,b)=>b.e.width*b.e.height-a.e.width*a.e.height)[0];

@@ -38,8 +38,21 @@ const RULES: EventRule[] = [
   // Sailing/docking is a water event: the wake and hull, not a horn.
   { preset: 'pro-water-flow', subject: 'ship', subjects: ['ship', 'ferry', 'boat'], pattern: /\b(?:ship|ferry|boat)\s+(?:\w+ly\s+)?(sailed|sails|docked|docks|anchored)\b/i },
   { preset: 'pro-ship-horn', subject: 'ship', subjects: ['ship', 'ferry', 'boat'], pattern: /\b(?:ship|ferry|boat)\s+(?:\w+ly\s+)?(sounded|blew)\b|\b(?:ship|ferry|boat)(?:'s)? horn\s+(sounded|blew|echoed)\b|\b(?:the|a) horn\s+(echoed|sounded|blew)\b/i },
-  { preset: 'pro-bike-bell', subject: 'bell', subjects: ['bell'], pattern: /\bbell\s+(?:\w+ly\s+)?(rang|rung|rings|ringing|tolled|chimed|clanged|jingled|jingles|jingling)\b/i },
+  { preset: 'pro-bike-bell', subject: 'bell', subjects: ['bell'], pattern: /\bbell\s+(?:\w+ly\s+)?(rang|rung|rings|ringing|tolled|chimed|clanged|jingled|jingles|jingling|tinkled|tinkles|tinkling)\b/i },
   { preset: 'pro-thunder', subject: 'thunder', subjects: ['thunder'], pattern: /\bthunder\s+(?:\w+ly\s+)?(cracked|crashes|crashed|rumbled|rolled|boomed|clapped|shook|shakes)\b/i },
+  // Lightning cracking/striking is thunder's crack (probe
+  // 2026-12-24: "lightning cracked overhead" was silent; only
+  // the word thunder could rumble). Flashing alone is light,
+  // not sound, so it stays silent.
+  { preset: 'pro-thunder', subject: 'lightning', subjects: ['lightning'], pattern: /\blightning\s+(?:\w+ly\s+)?(cracked|cracks|struck|strikes|split|splits)\b/i },
+  // Own-made presets no rule ever called (probe 2026-12-24):
+  // a cash register ringing and a valve/tap turning were silent
+  // while pro-cash-register and pro-valve-turn sat in the
+  // library. The cash modifier owns the register (a school
+  // register ringing is no till), and turning a tap/valve is
+  // the seat scrape, not a machine starting.
+  { preset: 'pro-cash-register', subject: 'register', subjects: ['register', 'registers', 'till', 'tills'], pattern: /\bcash\s+registers?\s+(?:\w+ly\s+)?(rang|rings|ringing|dinged|dings|clanged|clangs|chimed|chimes|opened|opens)\b|\btills?\s+(?:\w+ly\s+)?(rang|rings|ringing|dinged|dings|clanged|clangs)\b/i },
+  { preset: 'pro-valve-turn', subject: 'valve', subjects: ['valve', 'valves', 'tap', 'taps', 'faucet', 'faucets'], pattern: /\b(?:valves?|taps?|faucets?)\s+(?:\w+ly\s+)?(turned|turns|squeaked|squeaks|creaked|creaks|groaned|groans)\b/i },
   { preset: 'pro-rain-patter', subject: 'rain', subjects: ['rain'], pattern: /\brain\s+(?:\w+ly\s+)?(falls|fell|pours|poured|patters|pattered|starts|started|hammered|drummed)\b/i },
   { preset: 'pro-water-flow', subject: 'water', subjects: ['water', 'river', 'stream'], pattern: /\b(?:water|river|stream)\s+(?:\w+ly\s+)?(flows|flowed|rushes|rushed|pours|poured|gushed|lapped|laps|flooded|floods)\b/i },
   // Splashing in a named water body is the same splash (probe
@@ -52,8 +65,13 @@ const RULES: EventRule[] = [
   { preset: 'pro-leaf-rustle', subject: 'leaves', subjects: ['leaves', 'foliage'], pattern: /\b(?:leaves|foliage)\s+(?:\w+ly\s+)?(rustle|rustles|rustled|whispered)\b/i },
   { preset: 'pro-wind-gust', subject: 'wind', subjects: ['wind'], pattern: /\bwind\s+(?:\w+ly\s+)?(howled|howls|gusted|roared|whistled|blew|rattled|rattles)\b/i },
   { preset: 'pro-fire-crackle', subject: 'fire', subjects: ['fire', 'flame', 'flames', 'bonfire'], pattern: /\b(?:fire|flames?|bonfire)\s+(?:\w+ly\s+)?(crackled|crackles|roared|hissed|popped)\b/i },
+  // The wood in the fire crackles, not only the flame named
+  // (probe 2026-12-24: "the firewood crackled in the hearth"
+  // was silent). Subject list is the guard: a log book and a
+  // log of wood arriving earn none of it.
+  { preset: 'pro-fire-crackle', subject: 'firewood', subjects: ['firewood', 'log', 'logs', 'ember', 'embers', 'hearth', 'fireplace'], pattern: /\b(?:firewood|logs?|embers?|hearth|fireplace)\s+(?:\w+ly\s+)?(crackled|crackles|crackling|popped|pops|hissed|hisses|spat|spits)\b/i },
   { preset: 'pro-glass-shards', subject: 'glass', subjects: ['glass'], pattern: /\bglass\s+(?:\w+ly\s+)?(shattered|shatters|broke|breaks|smashed|cracked|tinkled|tinkles)\b/i },
-  { preset: 'pro-wood-knock', subject: 'door', subjects: ['door', 'gate'], pattern: /\b(?:door|gate)\s+(?:\w+ly\s+)?(slammed|slams|banged|creaked|knocked|groaned)\b|\b(knocked|knocks|knocking|rapped|tapped|slammed|slams|banged)\s+(?:\w+\s+){0,3}?(?:on\s+)?(?:the\s+|a\s+)?(?:\w+\s+)?(door|gate)\b/i },
+  { preset: 'pro-wood-knock', subject: 'door', subjects: ['door', 'gate'], pattern: /\b(?:door|gate)\s+(?:\w+ly\s+)?(slammed|slams|banged|creaked|knocked|groaned|rattled|rattles)\b|\b(knocked|knocks|knocking|rapped|tapped|slammed|slams|banged|rattled|rattles|rattling)\s+(?:\w+\s+){0,3}?(?:on\s+)?(?:the\s+|a\s+)?(?:\w+\s+)?(door|gate)\b/i },
   // Human verb-object actions (probe 2026-12-24): narration
   // normally says "she knocked twice on the wooden door / he
   // chopped the onions / hammered the nail / typed the letter",
@@ -66,7 +84,7 @@ const RULES: EventRule[] = [
   // poured tea / counted coins were silent). Object list is the
   // guard: "poured her heart out" and "counted the days" stay
   // silent because heart/days are not liquid/coin.
-  { preset: 'pro-water-flow', subject: 'tea', subjects: ['tea', 'water', 'milk', 'coffee', 'kettle', 'cup', 'cups'], pattern: /\b(poured|pours|pouring)\s+(?:the\s+|a\s+|her\s+|his\s+|out\s+the\s+)?(?:\w+\s+)?(tea|water|milk|coffee)\b/i },
+  { preset: 'pro-water-flow', subject: 'tea', subjects: ['tea', 'water', 'milk', 'coffee', 'kettle', 'cup', 'cups', 'bucket', 'pitcher', 'jug', 'bottle', 'well', 'tap'], pattern: /\b(poured|pours|pouring)\s+(?:the\s+|a\s+|her\s+|his\s+|out\s+the\s+)?(?:\w+\s+)?(?:tea|water|milk|coffee)\b|\b(filled|fills|filling)\s+(?:the\s+|a\s+|her\s+|his\s+)?(?:\w+\s+)?(?:bucket|pitcher|jug|bottle|pot)\b[^.]*\b(?:well|tap|water|filter|jug|pitcher)\b|\b(emptied|empties|emptying)\s+(?:the\s+|a\s+|her\s+|his\s+)?(?:\w+\s+)?(?:bucket|pitcher|jug|bottle|pot|basin)\b[^.]*\b(?:drain|sink|river|pond|water)\b/i },
   { preset: 'pro-coin-stack', subject: 'coin', subjects: ['coin', 'coins', 'money', 'taka', 'rupees'], pattern: /\b(counted|counts|counting|stacked|stacks)\s+(?:the\s+|her\s+|his\s+|out\s+the\s+)?(?:\w+\s+)?(coins?|money|taka|rupees?)\b/i },
   // Physical collapse (probe: "the roof caved in" was silent).
   // Subject list is physical only: "the market collapsed" and
@@ -77,6 +95,11 @@ const RULES: EventRule[] = [
   // "brakes" could screech before).
   { preset: 'pro-brake-squeal', subject: 'train', subjects: ['train', 'tram', 'bus', 'car', 'truck'], pattern: /\b(?:train|tram|bus|car|truck)\s+(?:\w+ly\s+)?(screeched|screeches|squealed|squeals)\b/i },
   { preset: 'pro-wood-creak', subject: 'boat', subjects: ['boat', 'ship', 'ferry', 'cart', 'chair', 'bridge'], pattern: /\b(?:boat|ship|ferry|cart|chair|bridge)\s+(?:\w+ly\s+)?(creaked|creaks|creaking|groaned|groans)\b/i },
+  // Branches and bamboo creak in a storm the same wood way
+  // (probe 2026-12-24: "branches creaked in the storm" was
+  // silent; only a snapping branch sounded). Snapping keeps
+  // its own branch-snap preset.
+  { preset: 'pro-wood-creak', subject: 'branch', subjects: ['branch', 'branches', 'tree', 'trees', 'bamboo', 'trunk', 'trunks'], pattern: /\b(?:branch|branches|trees?|bamboo|trunks?)\s+(?:\w+ly\s+)?(creaked|creaks|creaking|groaned|groans|clacked|clacks)\b/i },
   { preset: 'pro-footsteps', subject: 'horse', subjects: ['horse', 'horses', 'pony', 'ponies'], pattern: /\b(?:horses?|pon(?:y|ies))\s+(?:\w+ly\s+)?(galloped|gallops|galloping|trotted|trots|trotting|cantered|thundered)\b/i },
   { preset: 'pro-rocket-ignition', subject: 'rocket', subjects: ['rocket'], pattern: /\brocket\s+(?:\w+ly\s+)?(ignites|ignited|launches|launched|lifts off|lifted off|blasted off)\b/i },
   { preset: 'pro-gear-turn', subject: 'gear', subjects: ['gear', 'gears', 'motor'], pattern: /\b(?:gear|gears|motor)\s+(?:\w+ly\s+)?(turns|turned|spins|spun|starts|started|whirred)\b/i },
@@ -89,8 +112,90 @@ const RULES: EventRule[] = [
   { preset: 'pro-conveyor', subject: 'conveyor', subjects: ['conveyor', 'machinery', 'machine', 'machines'], pattern: /\b(?:conveyor|machinery|machines?)\s+(?:\w+ly\s+)?(moves|moved|runs|ran|starts|started|clanked|hummed|turned on|switched on)\b/i },
   { preset: 'pro-robot-servo', subject: 'robot', subjects: ['robot'], pattern: /\brobot\s+(?:\w+ly\s+)?(moves|moved|turns|turned|rotates|rotated|whirred)\b/i },
   { preset: 'pro-clock-tick', subject: 'clock', subjects: ['clock'], pattern: /\bclock\s+(?:\w+ly\s+)?(ticked|ticks|chimed|struck)\b/i },
-  { preset: 'pro-camera-shutter', subject: 'camera', subjects: ['camera'], pattern: /\bcamera\s+(?:\w+ly\s+)?(clicked|clicks|snapped|flashed)\b/i },
+  { preset: 'pro-camera-shutter', subject: 'camera', subjects: ['camera', 'photograph', 'photo', 'picture'], pattern: /\bcamera\s+(?:\w+ly\s+)?(clicked|clicks|snapped|flashed)\b|\b(took|takes|taking|snapped|snaps)\s+(?:a\s+|the\s+|her\s+|his\s+)?(?:\w+\s+)?(?:photographs?|photos?|pictures?)\b/i },
   { preset: 'pro-paper-shuffle', subject: 'paper', subjects: ['paper', 'page', 'pages', 'newspaper'], pattern: /\b(?:paper|pages?|newspaper)\s+(?:\w+ly\s+)?(rustled|shuffled|fluttered|turned)\b/i },
+  // Paper handling narration actually uses (probe 2026-12-24:
+  // "he tore the paper", "he crumpled the letter", "she
+  // unwrapped the parcel", "the bag rustled" were silent; only
+  // paper rustling/shuffling itself sounded). The paper object
+  // list is the guard: "tore her heart", "crumpled to the
+  // floor" and "unwrapped the mystery" name no paper and stay
+  // silent. A rustling bag/sack is the same dry rattle.
+  { preset: 'pro-paper-shuffle', subject: 'paper', subjects: ['paper', 'letter', 'letters', 'envelope', 'parcel', 'package', 'newspaper', 'bag', 'sack'], pattern: /\b(tore|tears|tearing|ripped|rips|ripping|crumpled|crumples|crumpling|unwrapped|unwraps|unwrapping|folded|folds|folding)\s+(?:the\s+|a\s+|her\s+|his\s+|up\s+the\s+)?(?:\w+\s+)?(?:paper|letter|envelope|parcel|package|newspaper|note|receipt)\b|\b(?:bag|sack|parcel|package)\s+(?:\w+ly\s+)?(rustled|rustles|rustling|crinkled|crinkles)\b/i },
+  // Village human verb-object tellings stayed silent (probe
+  // 2026-12-24: churned butter, lit the oil lamp, clapped her
+  // hands, rowed the boat, ground the spices, cracked the
+  // coconut, split the logs, hammered the tin roof, struck the
+  // drum, washed the clothes/dishes, scattered grain — all
+  // silent, while credible own-made presets existed). Object
+  // lists are the guards: churning a stomach, lighting her
+  // face, clapping eyes on a prize, rowing a machine, grinding
+  // teeth, cracking a joke, splitting hairs, hammering a point,
+  // washing hands of blame and scattering a crowd earn none.
+  { preset: 'pro-butter-churn', subject: 'butter', subjects: ['butter', 'cream', 'churn', 'churns'], pattern: /\b(churned|churns|churning)\s+(?:the\s+|a\s+)?(?:\w+\s+)?(?:butter|cream)\b/i },
+  { preset: 'pro-match-strike', subject: 'lamp', subjects: ['lamp', 'lamps', 'candle', 'candles', 'lantern', 'lanterns'], pattern: /\b(lit|lights|lighting|lighted)\s+(?:the\s+|a\s+|her\s+|his\s+)?(?:\w+\s+){0,2}?(?:lamps?|candles?|lanterns?)\b/i },
+  { preset: 'pro-crowd-cheer', subject: 'hands', subjects: ['hand', 'hands'], pattern: /\b(clapped|claps|clapping)\s+(?:her\s+|his\s+|their\s+|the\s+)?hands\b|\bhands\s+(?:\w+ly\s+)?(clapped|claps|clapping)\b/i },
+  { preset: 'pro-water-flow', subject: 'boat', subjects: ['boat', 'boats', 'ferry', 'oar', 'oars'], pattern: /\b(rowed|rows|rowing)\s+(?:the\s+|a\s+|her\s+|his\s+)?(?:\w+\s+)?(?:boats?|ferry)\b|\boars?\s+(?:\w+ly\s+)?(dipped|dips|dipping|splashed|splashes|pulled|pulls)\b/i },
+  { preset: 'pro-gristmill', subject: 'spices', subjects: ['spice', 'spices', 'turmeric', 'rice', 'grain', 'mortar', 'stone'], pattern: /\b(ground|grinds|grinding)\s+(?:the\s+|a\s+)?(?:\w+\s+)?(?:spices?|turmeric|rice|grain|wheat|dal|lentils?)\b/i },
+  { preset: 'pro-wood-knock', subject: 'mortar', subjects: ['mortar', 'spice', 'spices', 'garlic', 'coconut', 'coconuts', 'log', 'logs', 'firewood'], pattern: /\b(pounded|pounds|pounding|crushed|crushes|crushing)\s+(?:the\s+|a\s+)?(?:\w+\s+)?(?:spices?|garlic|ginger)\b[^.]*\bmortar\b|\b(cracked|cracks|cracking|split|splits|splitting)\s+(?:open\s+)?(?:the\s+|a\s+)?(?:\w+\s+)?(?:coconuts?|logs?|firewood)\b/i },
+  { preset: 'pro-steel-strike', subject: 'roof', subjects: ['roof', 'tin', 'sheet', 'sheets'], pattern: /\b(hammered|hammers|hammering|banged|bangs|banging)\s+(?:the\s+|a\s+)?(?:\w+\s+){0,2}?(?:tin\s+roof|roof|tin\s+sheets?|iron\s+sheets?)\b/i },
+  { preset: 'pro-drum-beat', subject: 'drum', subjects: ['drum', 'drums'], pattern: /\b(struck|strikes|striking|hit|hits|hitting|beat|beats|beating|thumped|thumps|thumping)\s+(?:the\s+|a\s+|her\s+|his\s+)?(?:\w+\s+)?drums?\b/i },
+  { preset: 'pro-water-flow', subject: 'clothes', subjects: ['clothes', 'cloth', 'sari', 'shirt', 'shirts'], pattern: /\b(washed|washes|washing|rinsed|rinses|rinsing|wrung|wrings|wringing)\s+(?:out\s+)?(?:the\s+|a\s+|her\s+|his\s+)?(?:\w+\s+)?(?:clothes|cloth|sari|shirts?|sheets?)\b/i },
+  { preset: 'pro-ceramic-clink', subject: 'dishes', subjects: ['dishes', 'dish', 'plate', 'plates', 'bowl', 'bowls', 'cup', 'cups'], pattern: /\b(washed|washes|washing|rinsed|rinses|rinsing|stacked|stacks|stacking)\s+(?:the\s+|a\s+)?(?:\w+\s+)?(?:dishes|plates?|bowls?|cups?)\b/i },
+  { preset: 'pro-sand-drop', subject: 'grain', subjects: ['grain', 'seed', 'seeds', 'rice'], pattern: /\b(scattered|scatters|scattering|sprinkled|sprinkles|sprinkling)\s+(?:the\s+|a\s+)?(?:\w+\s+)?(?:grain|seeds?|rice)\b/i },
+  // Own-made science/transport presets no rule ever called
+  // (probe 2026-12-24: sonar pinged, radar swept, hydraulic
+  // press hissed, flask bubbled, electric bus hummed, battery
+  // charged, scales tipped — all silent). Subject lists are
+  // the guards: a phone pinging, a market tipping and a
+  // charged atmosphere earn none of these.
+  { preset: 'pro-sonar', subject: 'sonar', subjects: ['sonar'], pattern: /\bsonar\s+(?:\w+ly\s+)?(pinged|pings|pinging|sounded|sounds|echoed|echoes)\b/i },
+  { preset: 'pro-radar-ping', subject: 'radar', subjects: ['radar'], pattern: /\bradar\s+(?:\w+ly\s+)?(pinged|pings|pinging|swept|sweeps|sweeping|scanned|scans|blipped|blips)\b/i },
+  { preset: 'pro-hydraulic', subject: 'hydraulic', subjects: ['hydraulic', 'lift', 'jack'], pattern: /\bhydraulic\s+(?:lift|jack|arm|ram)\s+(?:\w+ly\s+)?(hissed|hisses|hissing|groaned|groans|whined|whines|lifted|lifts|pressed|presses)\b/i },
+  { preset: 'pro-lab-bubble', subject: 'flask', subjects: ['flask', 'flasks', 'beaker', 'beakers', 'test'], pattern: /\b(?:flasks?|beakers?|test\s+tubes?)\s+(?:\w+ly\s+)?(bubbled|bubbles|bubbling|fizzed|fizzes|boiled|boils)\b/i },
+  { preset: 'pro-electric-drive', subject: 'bus', subjects: ['bus', 'car', 'rickshaw', 'scooter', 'motor'], pattern: /\belectric\s+(?:bus|car|rickshaw|scooter|motor)\s+(?:\w+ly\s+)?(hummed|hums|humming|whined|whines|whirred|whirs|pulled away|drove|drives|arrived|arrives)\b/i },
+  { preset: 'pro-charge-up', subject: 'battery', subjects: ['battery', 'batteries'], pattern: /\bbatter(?:y|ies)\s+(?:\w+ly\s+)?(charged|charges|charging)\b|\b(charged|charges|charging)\s+(?:the\s+|a\s+|her\s+|his\s+)?(?:\w+\s+)?batter(?:y|ies)\b/i },
+  { preset: 'pro-balance-shift', subject: 'scales', subjects: ['scale', 'scales', 'balance'], pattern: /\b(?:scales?|balance)\s+(?:\w+ly\s+)?(tipped|tips|tipping|tilted|tilts|swung|swings|settled|settles)\b/i },
+  // Own-made presets no rule ever called (probe 2026-12-24):
+  // turning a page, stamping a document, writing with a pen, a
+  // stone landing, a cardboard box thumping, sand pouring, a
+  // spring snapping, a whip cracking, a vault locking, a relay
+  // clicking, a computer humming, a marker swiping, a payment
+  // confirming and a receipt printing were all silent while
+  // their sounds sat in the library. Object/subject lists are
+  // the guards: "drew attention", "spring arrived", "stamped
+  // her foot" (footsteps, below) and "swiped her card" earn
+  // none of these.
+  { preset: 'pro-paper-turn', subject: 'page', subjects: ['page', 'pages', 'paper', 'book'], pattern: /\bpages?\s+(?:\w+ly\s+)?(turned|flipped)\b|\b(flipped|flips|flipping)\s+through\s+(?:the\s+|her\s+|his\s+)?(?:\w+\s+)?pages?\b/i },
+  { preset: 'pro-stamp', subject: 'stamp', subjects: ['stamp', 'envelope', 'paper', 'document', 'form', 'letter', 'passport'], pattern: /\bstamp\s+(?:\w+ly\s+)?(came down|thudded|landed|hit)\b/i },
+  { preset: 'pro-pen-stroke', subject: 'pen', subjects: ['pen', 'pencil', 'notebook', 'paper', 'letter', 'diary', 'register', 'form', 'receipt'], pattern: /\b(?:pen|pencil)\s+(?:\w+ly\s+)?(scratched|scratches|squeaked|squeaks)\b/i },
+  { preset: 'pro-stone-hit', subject: 'stone', subjects: ['stone', 'stones', 'rock', 'rocks'], pattern: /\b(?:stones?|rocks?)\s+(?:\w+ly\s+)?(hit|struck|thudded|landed|crashed|banged)\b/i },
+  { preset: 'pro-cardboard-hit', subject: 'cardboard', subjects: ['cardboard', 'box', 'boxes'], pattern: /\bcardboard\s+box(?:es)?\s+(?:\w+ly\s+)?(thudded|landed|dropped|fell|bumped|hit)\b/i },
+  { preset: 'pro-sand-drop', subject: 'sand', subjects: ['sand'], pattern: /\bsand\s+(?:\w+ly\s+)?(poured|pours|trickled|trickles|fell|falls|landed|streamed|streams|ran|runs)\b/i },
+  { preset: 'pro-spring-snap', subject: 'spring', subjects: ['spring', 'springs'], pattern: /\bsprings?\s+(?:\w+ly\s+)?(snapped|snaps|released|releases|sprang|popped|pops)\b/i },
+  { preset: 'pro-whip-crack', subject: 'whip', subjects: ['whip', 'whips'], pattern: /\bwhips?\s+(?:\w+ly\s+)?(cracked|cracks|snapped|snaps)\b/i },
+  { preset: 'pro-vault-lock', subject: 'vault', subjects: ['vault', 'vaults'], pattern: /\bvault(?:\s+door)?\s+(?:\w+ly\s+)?(locked|unlocked|clanged|shut|closed|opened)\b/i },
+  { preset: 'pro-relay', subject: 'relay', subjects: ['relay', 'relays'], pattern: /\brelays?\s+(?:\w+ly\s+)?(clicked|clicks|snapped|snaps|ticked|ticks)\b/i },
+  { preset: 'pro-computer-hum', subject: 'computer', subjects: ['computer', 'laptop', 'desktop'], pattern: /\b(?:computer|laptop|desktop)\s+(?:\w+ly\s+)?(hummed|hums|whirred|whirs|droned|drones)\b/i },
+  { preset: 'pro-marker-swipe', subject: 'marker', subjects: ['marker', 'markers', 'board'], pattern: /\bmarkers?\s+(?:\w+ly\s+)?(squeaked|squeaks|swiped|swipes|scratched|scratches)\b/i },
+  { preset: 'pro-payment', subject: 'payment', subjects: ['payment', 'payments'], pattern: /\bpayments?\s+(?:\w+ly\s+)?(went through|goes through|confirmed|completed|succeeded|cleared)\b/i },
+  { preset: 'pro-receipt', subject: 'receipt', subjects: ['receipt', 'receipts'], pattern: /\breceipts?\s+(?:\w+ly\s+)?(printed|came out|emerged|curled out)\b|\breceipt\s+printer\s+(?:\w+ly\s+)?(whirred|whirs|printed|prints|clicked|clicks)\b/i },
+  // Own-made presets no rule ever called (probe 2026-12-24):
+  // salary arriving, money transferred to an account, cash
+  // withdrawn at an ATM, a pedestrian signal beeping, a
+  // barcode scanner beeping and a light switch clicking were
+  // all silent. Guards: salary due is not salary arrived, a
+  // traffic light turning green makes no sound in life (only
+  // the pedestrian signal beeps), and switching a topic is
+  // not switching a light.
+  { preset: 'pro-bank-transfer', subject: 'money', subjects: ['money', 'salary', 'wages', 'pension', 'remittance', 'account', 'atm', 'cash'], pattern: /\b(?:salary|wages|pension|remittance)\s+(?:\w+ly\s+)?(arrived|arrives|landed|lands|credited|came in|comes in)\b|\bmoney\s+(?:\w+ly\s+)?(transferred|transfers|credited|arrived|arrives)\b|\b(transferred|transfers|transferring|wired|wires|remitted|remits|deposited|deposits|withdrew|withdraws|withdrawing)\b[^.]*\b(?:money|cash|salary|taka|rupees?|cheque|check)\b[^.]*\b(?:account|atm|bank)\b/i },
+  { preset: 'pro-traffic-signal', subject: 'signal', subjects: ['signal', 'signals'], pattern: /\b(?:traffic|pedestrian|crossing)\s+signals?\s+(?:\w+ly\s+)?(beeped|beeps|beeping|chirped|chirps|clicked|clicks)\b/i },
+  { preset: 'pro-machine-beep', subject: 'scanner', subjects: ['scanner', 'scanners'], pattern: /\b(?:barcode|checkout|price)\s+scanners?\s+(?:\w+ly\s+)?(beeped|beeps|beeping)\b/i },
+  { preset: 'pro-ui-toggle', subject: 'light', subjects: ['light', 'lights', 'lamp', 'lamps', 'switch'], pattern: /\b(switched|switches|switching|turned|turns|turning|flicked|flicks|flipped|flips)\s+(?:on|off)\s+(?:the\s+|a\s+)?(?:\w+\s+)?(?:lights?|lamps?)\b|\b(switched|switches|switching|turned|turns|turning|flicked|flicks|flipped|flips)\s+(?:the\s+|a\s+)?(?:\w+\s+)?(?:lights?|lamps?|switch)\s+(?:on|off)\b|\blight\s+switch\s+(?:\w+ly\s+)?(clicked|clicks)\b/i },
+  // A leaking pipe drips (probe 2026-12-24: "water leaked
+  // from the pipe" was silent; only a dripping tap sounded).
+  // Subject list is the guard: news leaking is not water.
+  { preset: 'pro-water-drop', subject: 'water', subjects: ['water', 'pipe', 'pipes', 'tap', 'taps', 'tank', 'tanks'], pattern: /\b(?:water|pipes?|taps?|tanks?)\s+(?:\w+ly\s+)?(leaked|leaks|leaking)\b/i },
   { preset: 'pro-bird-chirp', subject: 'bird', subjects: ['bird', 'birds'], pattern: /\bbirds?\s+(?:\w+ly\s+)?(chirped|chirps|sang|sings|called|twittered)\b/i },
   { preset: 'pro-steel-strike', subject: 'hammer', subjects: ['hammer', 'steel', 'iron', 'rail', 'anvil', 'metal'], pattern: /\bhammer\s+(?:\w+ly\s+)?(struck|strikes|banged|pounded|rang)\b/i },
   { preset: 'pro-low-rumble', subject: 'earth', subjects: ['earth', 'ground'], pattern: /\b(?:earth|ground)\s+(?:\w+ly\s+)?(shook|shakes|rumbled|trembled|quaked)\b/i },
@@ -104,7 +209,7 @@ const RULES: EventRule[] = [
   // "she tapped the window" and "rain tapped the windows" were
   // silent). Object list is the guard: tapping a table, a foot
   // or a shoulder is not glass.
-  { preset: 'pro-glass-tap', subject: 'glass', subjects: ['glass', 'glasses', 'window', 'windows', 'pane', 'panes'], pattern: /\b(?:glasses|glass|windows?|panes?)\s+(?:\w+ly\s+)?(clinked|clinks|tapped|taps)\b|\b(tapped|taps|tapping|rapped|raps|rapping)\s+(?:\w+\s+){0,3}?(?:on\s+)?(?:the\s+|a\s+)?(?:\w+\s+)?(?:windows?|panes?)\b/i },
+  { preset: 'pro-glass-tap', subject: 'glass', subjects: ['glass', 'glasses', 'window', 'windows', 'pane', 'panes'], pattern: /\b(?:glasses|glass|windows?|panes?)\s+(?:\w+ly\s+)?(clinked|clinks|tapped|taps|rattled|rattles)\b|\b(tapped|taps|tapping|rapped|raps|rapping|rattled|rattles|rattling)\s+(?:\w+\s+){0,3}?(?:on\s+)?(?:the\s+|a\s+)?(?:\w+\s+)?(?:windows?|panes?)\b/i },
   { preset: 'pro-metal-clatter', subject: 'chain', subjects: ['chain', 'chains'], pattern: /\bchains?\s+(?:\w+ly\s+)?(clattered|clatters|rattled|rattles|clanked|clinked)\b/i },
   { preset: 'pro-earth-slide', subject: 'landslide', subjects: ['landslide', 'mudslide', 'earth', 'soil'], pattern: /\b(?:landslide|mudslide)\s+(?:\w+ly\s+)?(buried|roared|crashed|slid|tore|swept)\b|\b(?:earth|soil)\s+(?:\w+ly\s+)?(slid|slides|gave way|collapsed)\b/i },
   { preset: 'pro-ecg-beep', subject: 'monitor', subjects: ['monitor'], pattern: /\bmonitor\s+(?:\w+ly\s+)?(beeped|beeps|flatlined|alarmed)\b/i },
@@ -125,6 +230,12 @@ const RULES: EventRule[] = [
   // now an own-made procedural recipe, distinct in character —
   // a kettle is not a train whistle, a phone is not a tower bell.
   { preset: 'pro-kettle-whistle', subject: 'kettle', subjects: ['kettle'], pattern: /\bkettle\s+(?:\w+ly\s+)?(whistled|whistles|whistling|sang|screamed|shrieked)\b/i },
+  // A pressure cooker whistles steam exactly as a kettle does
+  // (probe 2026-12-24: "the pressure cooker whistled" was
+  // silent — an everyday kitchen moment). The pressure
+  // modifier owns it: a rice/slow cooker clicks and steams,
+  // it does not whistle (guard in figurativeSubject).
+  { preset: 'pro-kettle-whistle', subject: 'cooker', subjects: ['cooker', 'cookers', 'pressure'], pattern: /\bpressure\s+cookers?\s+(?:\w+ly\s+)?(whistled|whistles|whistling|hissed|hisses)\b/i },
   { preset: 'pro-cat-meow', subject: 'cat', subjects: ['cat', 'cats', 'kitten', 'kittens'], pattern: /\b(?:cats?|kittens?)\s+(?:\w+ly\s+)?(meowed|meows|meowing|purred|purrs|yowled|yowls)\b/i },
   { preset: 'pro-owl-hoot', subject: 'owl', subjects: ['owl', 'owls'], pattern: /\bowls?\s+(?:\w+ly\s+)?(hooted|hoots|hooting|called|calls|screeched)\b/i },
   { preset: 'pro-phone-ring', subject: 'phone', subjects: ['phone', 'phones', 'telephone'], pattern: /\b(?:phones?|telephone)\s+(?:\w+ly\s+)?(rang|rings|ringing)\b/i },
@@ -173,7 +284,7 @@ const RULES: EventRule[] = [
   // list is the guard: a radar ping is not a phone message.
   { preset: 'pro-ui-notify', subject: 'message', subjects: ['message', 'messages', 'notification', 'notifications', 'phone'], pattern: /\b(?:messages?|notifications?)\s+(?:\w+ly\s+)?(pinged|pings|pinging|arrived|arrives|popped up)\b|\bphone\s+(?:\w+ly\s+)?(pinged|pings|pinging|chimed|chimes)\b/i },
   { preset: 'pro-doorbell', subject: 'doorbell', subjects: ['doorbell', 'doorbells'], pattern: /\bdoorbells?\s+(?:\w+ly\s+)?(rang|rings|ringing|chimed|chimes|buzzed|buzzes)\b/i },
-  { preset: 'pro-balloon-pop', subject: 'balloon', subjects: ['balloon', 'balloons', 'bubble', 'bubbles'], pattern: /\b(?:balloons?|bubbles?)\s+(?:\w+ly\s+)?(popped|pops|popping|burst|bursts|bursting)\b/i },
+  { preset: 'pro-balloon-pop', subject: 'balloon', subjects: ['balloon', 'balloons', 'bubble', 'bubbles', 'cork', 'corks', 'bottle', 'bottles'], pattern: /\b(?:balloons?|bubbles?|corks?)\s+(?:\w+ly\s+)?(popped|pops|popping|burst|bursts|bursting)\b|\bbottle\s+caps?\s+(?:\w+ly\s+)?(popped|pops|popping)\b|\b(uncorked|uncorks|uncorking)\s+(?:the\s+|a\s+)?(?:\w+\s+)?bottle\b/i },
   { preset: 'pro-car-horn', subject: 'car', subjects: ['car', 'cars', 'horn', 'bus', 'truck', 'van'], pattern: /\bcar horn\s+(honked|honks|blared|blares)\b|\b(?:cars?|bus|truck|van)\s+(?:\w+ly\s+)?(honked|honks|honking|blared|blares)\b|\b(?:the|a) horn\s+(honked|honks|blared)\b/i },
   // Alarm/crowd/kitchen/keys events stayed silent for lack of a
   // believable preset; each is now an own-made procedural recipe
@@ -183,7 +294,7 @@ const RULES: EventRule[] = [
   { preset: 'pro-alarm-ring', subject: 'alarm', subjects: ['alarm', 'alarms'], pattern: /\balarms?\s+(?:clock\s+)?(?:\w+ly\s+)?(rang|rings|ringing|blared|blares|sounded|sounds|wailed|wails|beeped|beeps)\b/i },
   { preset: 'pro-crowd-cheer', subject: 'crowd', subjects: ['crowd', 'crowds', 'audience', 'fans'], pattern: /\b(?:crowds?|audience|fans)\s+(?:\w+ly\s+)?(cheered|cheers|cheering|applauded|applauds|clapped|claps|clapping|roared|roars)\b/i },
   { preset: 'pro-water-boil', subject: 'water', subjects: ['water', 'soup', 'stew', 'kettle', 'pot', 'rice', 'milk', 'curry', 'dal'], pattern: /\b(?:water|soup|stew|kettle|pot|rice|milk|curry|dal)\s+(?:\w+ly\s+)?(boiled|boils|boiling|simmered|simmers|simmering|bubbled|bubbles|bubbling)\b/i },
-  { preset: 'pro-keys-jingle', subject: 'keys', subjects: ['keys', 'key'], pattern: /\bkeys?\s+(?:\w+ly\s+)?(jingled|jingles|jingling|jangled|jangles|rattled|rattles|clinked|clinks)\b/i },
+  { preset: 'pro-keys-jingle', subject: 'keys', subjects: ['keys', 'key'], pattern: /\bkeys?\s+(?:\w+ly\s+)?(jingled|jingles|jingling|jangled|jangles|rattled|rattles|clinked|clinks|turned|turns|clicked|clicks)\b/i },
   // Room/corridor/desk events stayed silent for lack of a
   // believable preset; each is now an own-made procedural recipe
   // — a baby wails in two cries, footsteps are alternating heel
@@ -216,7 +327,11 @@ const RULES: EventRule[] = [
   // closed-mouth notes. Yawning/hiccuping/humming verbs belong
   // to people here: a chasm yawning, a plan hiccuping and a
   // machine humming keep their silence or their own sounds.
-  { preset: 'pro-scissors-snip', subject: 'scissors', subjects: ['scissors', 'shears'], pattern: /\b(?:scissors|shears)\s+(?:\w+ly\s+)?(snipped|snips|snipping|clipped|clips|clipping|cut|cuts|cutting)\b/i },
+  // Bare "cut" earns the shear only when scissors/shears are
+  // named as the instrument (probe 2026-12-24: "she cut the
+  // cloth with scissors" was silent; cutting with a knife may
+  // be a knife, so "cut the cloth" alone stays silent).
+  { preset: 'pro-scissors-snip', subject: 'scissors', subjects: ['scissors', 'shears'], pattern: /\b(?:scissors|shears)\s+(?:\w+ly\s+)?(snipped|snips|snipping|clipped|clips|clipping|cut|cuts|cutting)\b|\b(cut|cuts|cutting)\s+(?:\w+\s+){0,4}?with\s+(?:the\s+|a\s+|her\s+|his\s+)?(?:scissors|shears)\b/i },
   { preset: 'pro-yawn', subject: 'yawn', subjects: ['yawn', 'man', 'men', 'woman', 'women', 'girl', 'girls', 'boy', 'boys', 'child', 'children', 'baby', 'babies', 'grandfather', 'grandmother', 'mother', 'father', 'sister', 'brother', 'teacher', 'doctor', 'farmer', 'keeper'], pattern: /\b(?:she|he|they|man|men|woman|women|girl|girls|boy|boys|child|children|baby|babies|grandfather|grandmother|mother|father|sister|brother|teacher|doctor|farmer|keeper)\s+(?:\w+ly\s+)?(yawned|yawns|yawning)\b|\byawn\s+(escaped|echoed)\b/i },
   { preset: 'pro-hiccup', subject: 'hiccup', subjects: ['hiccup', 'man', 'men', 'woman', 'women', 'girl', 'girls', 'boy', 'boys', 'child', 'children', 'baby', 'babies', 'grandfather', 'grandmother', 'mother', 'father', 'sister', 'brother', 'teacher', 'doctor', 'farmer', 'keeper'], pattern: /\b(?:she|he|they|man|men|woman|women|girl|girls|boy|boys|child|children|baby|babies|grandfather|grandmother|mother|father|sister|brother|teacher|doctor|farmer|keeper)\s+(?:\w+ly\s+)?(hiccuped|hiccupped|hiccups|hiccuping|hiccupping)\b|\bhiccup\s+(escaped|echoed)\b/i },
   { preset: 'pro-hum', subject: 'hum', subjects: ['hum', 'man', 'men', 'woman', 'women', 'girl', 'girls', 'boy', 'boys', 'child', 'children', 'grandfather', 'grandmother', 'mother', 'father', 'sister', 'brother', 'teacher', 'doctor', 'farmer', 'keeper'], pattern: /\b(?:she|he|they|man|men|woman|women|girl|girls|boy|boys|child|children|grandfather|grandmother|mother|father|sister|brother|teacher|doctor|farmer|keeper)\s+(?:\w+ly\s+)?(hummed|hums|humming)\b/i },
@@ -242,6 +357,11 @@ const RULES: EventRule[] = [
   { preset: 'pro-shower-spray', subject: 'shower', subjects: ['shower', 'showers'], pattern: /\bshowers?\s+(?:\w+ly\s+)?(ran|runs|running|sprayed|sprays|spraying|poured|pours|hissed|hisses)\b/i },
   { preset: 'pro-toilet-flush', subject: 'toilet', subjects: ['toilet', 'toilets'], pattern: /\btoilets?\s+(?:\w+ly\s+)?(flushed|flushes|flushing|gurgled|gurgles)\b/i },
   { preset: 'pro-elevator-ding', subject: 'elevator', subjects: ['elevator', 'elevators', 'lift', 'lifts', 'microwave', 'oven', 'fryer'], pattern: /\b(?:elevators?|lifts?|microwave|oven|air\s+fryers?|bread\s+makers?)\s+(?:\w+ly\s+)?(dinged|dings|dinging|chimed|chimes)\b/i },
+  // An arriving lift dings its arrival (probe 2026-12-24:
+  // "the lift doors opened" had no event; the ding is the
+  // arrival moment). A delivered microwave arriving earns
+  // none of it, so arrival belongs to elevator/lift only.
+  { preset: 'pro-elevator-ding', subject: 'elevator', subjects: ['elevator', 'elevators', 'lift', 'lifts'], pattern: /\b(?:elevators?|lifts?)\s+(?:\w+ly\s+)?(arrived|arrives|arriving)\b|\b(?:elevator|lift)\s+doors?\s+(?:\w+ly\s+)?(opened|opens|opening)\b/i },
   { preset: 'pro-washing-machine', subject: 'washing', subjects: ['washing', 'washer', 'washers'], pattern: /\bwashing\s+machine\s+(?:\w+ly\s+)?(rumbled|rumbles|hummed|hums|whirred|whirs|clunked|clunks|shook|shakes|spun|spins|ran|runs)\b|\bwashers?\s+(?:\w+ly\s+)?(rumbled|rumbles|hummed|hums|whirred|whirs|clunked|clunks|shook|shakes|spun|spins)\b/i },
   // Kitchen/room appliances stayed silent for lack of a believable
   // preset; each is now an own-made procedural recipe — a blender
@@ -369,7 +489,7 @@ const RULES: EventRule[] = [
   // clicks its relay. Pumping iron and a heart pumping make
   // none of these sounds.
   { preset: 'pro-radiator', subject: 'radiator', subjects: ['radiator', 'radiators'], pattern: /\bradiators?\s+(?:\w+ly\s+)?(hissed|hisses|hissing|clanked|clanks|clanking|ticked|ticks|banged|bangs|gurgled|gurgles|steamed|steams|rattled|rattles|kicked on)\b/i },
-  { preset: 'pro-pump', subject: 'pump', subjects: ['pump', 'pumps'], pattern: /\b(?:sump\s+|heat\s+|water\s+|well\s+)?pumps?\s+(?:\w+ly\s+)?(hummed|hums|humming|thumped|thumps|chugged|chugs|whirred|whirs|rumbled|rumbles|ran|runs|kicked on|cycled|cycles)\b/i },
+  { preset: 'pro-pump', subject: 'pump', subjects: ['pump', 'pumps'], pattern: /\b(?:sump\s+|heat\s+|water\s+|well\s+)?pumps?\s+(?:\w+ly\s+)?(hummed|hums|humming|thumped|thumps|chugged|chugs|whirred|whirs|rumbled|rumbles|ran|runs|kicked on|cycled|cycles|squeaked|squeaks|creaked|creaks)\b/i },
   { preset: 'pro-space-heater', subject: 'heater', subjects: ['heater', 'heaters'], pattern: /\bspace\s+heaters?\s+(?:\w+ly\s+)?(hummed|hums|humming|whirred|whirs|clicked|clicks|ticked|ticks|rattled|rattles|droned|drones|ran|runs|kicked on)\b/i },
   { preset: 'pro-thermostat', subject: 'thermostat', subjects: ['thermostat', 'thermostats'], pattern: /\bthermostats?\s+(?:\w+ly\s+)?(clicked|clicks|clicking|ticked|ticks|snapped|snaps|kicked on)\b/i },
   // Room-air/water treatment and wet cleaning stayed silent for
@@ -1039,6 +1159,9 @@ function figurativeSubject(rule: EventRule, text: string): boolean {
   // Compound appliances sharing a head noun: a snow blower is
   // not a leaf blower, an ice maker is not a bread maker — the
   // modifier owns the sound, in the line and in pronoun context.
+  // Rice spread on the ground to dry is not rice being ground:
+  // the subject scan would claim the noun "ground" as the verb.
+  if (rule.preset === 'pro-gristmill' && /\bon the ground\b/i.test(text) && !/\b(?:ground|grinds|grinding)\s+(?:the\s+|a\s+)?(?:\w+\s+)?(?:spices?|turmeric|rice|grain|wheat|dal|lentils?)\b/i.test(text)) return true;
   if (rule.preset === 'pro-leaf-blower' && /\bsnow\s+blowers?\b/i.test(text)) return true;
   if (rule.preset === 'pro-snow-blower' && /\bleaf\s+blowers?\b/i.test(text)) return true;
   if (rule.preset === 'pro-bread-maker' && /\b(?:ice|coffee)\s+makers?\b/i.test(text)) return true;
@@ -1057,6 +1180,16 @@ function figurativeSubject(rule: EventRule, text: string): boolean {
   if (rule.preset === 'pro-rice-cooker' && /\bslow\s+cookers?\b/i.test(text)) return true;
   if (rule.preset === 'pro-slow-cooker' && /\brice\s+cookers?\b/i.test(text)) return true;
   if ((rule.preset === 'pro-rice-cooker' || rule.preset === 'pro-slow-cooker') && /\bcookers?\b/i.test(text) && !/\b(?:rice|slow)\s+cookers?\b/i.test(text)) return true;
+  // The steam whistle belongs to kettle and pressure cooker:
+  // a rice/slow cooker named as whistling earns none of it,
+  // unless a kettle or pressure cooker is also named.
+  if (rule.preset === 'pro-kettle-whistle' && /\b(?:rice|slow)\s+cookers?\s+(?:\w+ly\s+)?(?:whistled|whistles|whistling|hissed|hisses)\b/i.test(text) && !/\b(?:kettle|pressure\s+cookers?)\b/i.test(text)) return true;
+  // A beeping signal is a pedestrian crossing only with its
+  // modifier spoken; a phone signal beeping is not traffic.
+  if (rule.preset === 'pro-traffic-signal' && !/\b(?:traffic|pedestrian|crossing)\s+signals?\b/i.test(text)) return true;
+  // A light turning green is a signal changing, not a switch
+  // clicking: the toggle needs its on/off construction spoken.
+  if (rule.preset === 'pro-ui-toggle' && !/\b(?:switched|switches|switching|turned|turns|turning|flicked|flicks|flipped|flips)\b[^.]*\b(?:on|off)\b/i.test(text) && !/\blight\s+switch\s+(?:\w+ly\s+)?(?:clicked|clicks)\b/i.test(text)) return true;
   // A plain processor is a chip or a person processing paper;
   // only a food processor pulses in a kitchen. No mention at
   // all (pronoun lines) is not blocked here — context decides.
@@ -1238,7 +1371,7 @@ function figurativeSubject(rule: EventRule, text: string): boolean {
   if (rule.preset === 'pro-slush-machine' && /\bmachines?\b/i.test(text) && !/\bslush\s+machines?\b/i.test(text)) return true;
   if (rule.preset === 'pro-conveyor' && /\b(?:tempering|ice[\s-]cream|soft[\s-]serve|slush)\s+machines?\b/i.test(text)) return true;
   if (rule.preset === 'pro-blast-freezer' && /\bfreezers?\b/i.test(text) && !/\bblast\s+freezers?\b/i.test(text)) return true;
-  if (rule.preset === 'pro-butter-churn' && /\bchurns?\b/i.test(text) && !/\bbutter\s+churns?\b/i.test(text)) return true;
+  if (rule.preset === 'pro-butter-churn' && /\bchurns?\b/i.test(text) && !/\bbutter\s+churns?\b/i.test(text) && !/\bchurn(?:ed|s|ing)?\b[^.]*\b(?:butter|cream)\b/i.test(text)) return true;
   if (rule.preset === 'pro-cream-separator' && /\bseparators?\b/i.test(text) && !/\bcream\s+separators?\b/i.test(text)) return true;
   if (rule.preset === 'pro-spray-chiller' && /\bchillers?\b/i.test(text) && !/\bspray\s+chillers?\b/i.test(text)) return true;
   if (rule.preset === 'pro-fluid-bed-cooler' && /\bcoolers?\b/i.test(text) && !/\bfluid[\s-]bed\s+coolers?\b/i.test(text)) return true;
@@ -1519,6 +1652,11 @@ function figurativeSubject(rule: EventRule, text: string): boolean {
     // raising it — neither is a pump working. A sump pump in a
     // basement still thumps.
     ['pump', /\bpump(?:ed|s|ing)? (?:iron|up)\b/i],
+    // Rice spread on the ground to dry is not rice being ground,
+    // and scales tipping in someone's favour is a verdict, not
+    // a balance pan swinging. Ground spices and a grocer's
+    // scales tipping under grain still sound.
+    ['scales', /\b(?:scales?|balance)\s+(?:tipped|tips|tilted|tilts|swung|swings)\s+(?:in|against|towards?)\b/i],
   ];
   return scoped.some(([subject, pattern]) => rule.subjects.includes(subject) && pattern.test(text));
 }
@@ -1647,11 +1785,26 @@ const TRANSITIVE: Record<string, { verbs: string[]; objects?: string[] }> = {
   // the particle "off" (see particleOk) — "turned the motor" is
   // a gear turning, "turned it on" is a start.
   'pro-motor-stop': { verbs: ['stop', 'stopped', 'stops', 'stopping', 'shut', 'shuts', 'shutting', 'switch', 'switched', 'switches', 'switching', 'turn', 'turned', 'turns', 'turning'] },
-  'pro-coin-drop': { verbs: ['drop', 'dropped', 'drops', 'dropping', 'jingle', 'jingled', 'jingles', 'jingling', 'clink', 'clinked', 'clinks', 'clinking', 'pour', 'poured', 'pours', 'pouring', 'toss', 'tossed', 'tosses', 'tossing'] },
+  'pro-coin-drop': { verbs: ['drop', 'dropped', 'drops', 'dropping', 'jingle', 'jingled', 'jingles', 'jingling', 'clink', 'clinked', 'clinks', 'clinking', 'pour', 'poured', 'pours', 'pouring', 'toss', 'tossed', 'tosses', 'tossing', 'rattle', 'rattled', 'rattles', 'rattling'] },
   'pro-conveyor': { verbs: ['start', 'started', 'starts', 'starting', 'run', 'ran', 'runs', 'running', 'switch', 'switched', 'switches', 'switching', 'turn', 'turned', 'turns', 'turning'] },
   'pro-robot-servo': { verbs: ['move', 'moved', 'moves', 'moving', 'turn', 'turned', 'turns', 'turning', 'switch', 'switched', 'switches', 'switching'] },
   'pro-camera-shutter': { verbs: ['click', 'clicked', 'clicks', 'clicking', 'snap', 'snapped', 'snaps', 'snapping'] },
   'pro-paper-shuffle': { verbs: ['shuffle', 'shuffled', 'shuffles', 'shuffling', 'rustle', 'rustled', 'rustles', 'rustling', 'flip', 'flipped', 'flips', 'flipping'] },
+  // Human verb-object tellings of the unused-preset events:
+  // "she turned the page", "he stamped the envelope", "she
+  // signed the receipt", "he dropped the cardboard box", "she
+  // cracked the whip", "he locked the vault", "she swiped the
+  // marker". Object lists are the guards — a stamped foot is
+  // footsteps, a swiped card is not a marker, drawn attention
+  // is not a pen.
+  'pro-paper-turn': { verbs: ['turn', 'turned', 'turns', 'turning', 'flip', 'flipped', 'flips', 'flipping'], objects: ['page', 'pages'] },
+  'pro-stamp': { verbs: ['stamp', 'stamped', 'stamps', 'stamping'], objects: ['envelope', 'envelopes', 'paper', 'papers', 'document', 'documents', 'form', 'forms', 'letter', 'letters', 'passport', 'passports', 'parcel', 'parcels'] },
+  'pro-pen-stroke': { verbs: ['write', 'wrote', 'writes', 'writing', 'draw', 'drew', 'draws', 'drawing', 'sign', 'signed', 'signs', 'signing', 'sketch', 'sketched', 'sketches', 'sketching', 'scribble', 'scribbled', 'scribbles', 'scribbling'], objects: ['notebook', 'notebooks', 'paper', 'papers', 'letter', 'letters', 'diary', 'diaries', 'register', 'registers', 'form', 'forms', 'receipt', 'receipts', 'line', 'lines', 'name', 'names', 'signature', 'signatures', 'page', 'pages'] },
+  'pro-cardboard-hit': { verbs: ['drop', 'dropped', 'drops', 'dropping', 'thump', 'thumped', 'thumps', 'thumping', 'dump', 'dumped', 'dumps', 'dumping'], objects: ['box', 'boxes'] },
+  'pro-sand-drop': { verbs: ['pour', 'poured', 'pours', 'pouring', 'dump', 'dumped', 'dumps', 'dumping'], objects: ['sand'] },
+  'pro-whip-crack': { verbs: ['crack', 'cracked', 'cracks', 'cracking', 'snap', 'snapped', 'snaps', 'snapping'], objects: ['whip', 'whips'] },
+  'pro-vault-lock': { verbs: ['lock', 'locked', 'locks', 'locking', 'unlock', 'unlocked', 'unlocks', 'unlocking', 'open', 'opened', 'opens', 'opening', 'close', 'closed', 'closes', 'closing', 'shut', 'shuts', 'shutting'], objects: ['vault', 'vaults'] },
+  'pro-marker-swipe': { verbs: ['swipe', 'swiped', 'swipes', 'swiping', 'drag', 'dragged', 'drags', 'dragging'], objects: ['marker', 'markers'] },
   // Objects pinned to brakes: the train-screech rule shares this
   // preset, and without the pin "the news hit him like a train"
   // squealed (probe 2026-12-24). "Hit the brakes" still sounds.
@@ -1659,8 +1812,8 @@ const TRANSITIVE: Record<string, { verbs: string[]; objects?: string[] }> = {
   'pro-steel-strike': { verbs: ['knock', 'knocked', 'knocks', 'knocking', 'bang', 'banged', 'bangs', 'banging', 'strike', 'struck', 'strikes', 'striking', 'hit', 'hits', 'hitting', 'pound', 'pounded', 'pounds', 'pounding'], objects: ['steel', 'iron', 'rail', 'anvil', 'metal'] },
   'pro-deep-impact': { verbs: ['detonate', 'detonated', 'detonates', 'detonating'], objects: ['bomb', 'bombs'] },
   'pro-siren-wail': { verbs: ['sound', 'sounded', 'sounds', 'sounding', 'trigger', 'triggered', 'triggers', 'triggering'], objects: ['siren', 'sirens'] },
-  'pro-ceramic-clink': { verbs: ['clink', 'clinked', 'clinks', 'clinking', 'rattle', 'rattled', 'rattles', 'rattling'] },
-  'pro-glass-tap': { verbs: ['clink', 'clinked', 'clinks', 'clinking', 'tap', 'tapped', 'taps', 'tapping'] },
+  'pro-ceramic-clink': { verbs: ['clink', 'clinked', 'clinks', 'clinking', 'rattle', 'rattled', 'rattles', 'rattling', 'drop', 'dropped', 'drops', 'dropping'], objects: ['cup', 'cups', 'mug', 'mugs', 'plate', 'plates', 'saucer', 'saucers', 'bowl', 'bowls', 'spoon', 'spoons'] },
+  'pro-glass-tap': { verbs: ['clink', 'clinked', 'clinks', 'clinking', 'tap', 'tapped', 'taps', 'tapping', 'rattle', 'rattled', 'rattles', 'rattling'] },
   'pro-metal-clatter': { verbs: ['rattle', 'rattled', 'rattles', 'rattling', 'clatter', 'clattered', 'clatters', 'clattering', 'clank', 'clanked', 'clanks', 'clanking'] },
   // "She cracked the ice" is physical; "he broke the ice" is a
   // social idiom far more often, so break is not a transitive
@@ -1675,13 +1828,19 @@ const TRANSITIVE: Record<string, { verbs: string[]; objects?: string[] }> = {
   // "She rang the doorbell", "he popped the balloon", "she
   // honked the horn": the sounding thing is the object.
   'pro-doorbell': { verbs: ['ring', 'rang', 'rung', 'rings', 'ringing'] },
-  'pro-balloon-pop': { verbs: ['pop', 'popped', 'pops', 'popping', 'burst', 'bursts', 'bursting'] },
+  'pro-balloon-pop': { verbs: ['pop', 'popped', 'pops', 'popping', 'burst', 'bursts', 'bursting'], objects: ['balloon', 'balloons', 'bubble', 'bubbles', 'cork', 'corks'] },
   'pro-car-horn': { verbs: ['honk', 'honked', 'honks', 'honking', 'toot', 'tooted', 'toots', 'tooting', 'blare', 'blared', 'blares'], objects: ['horn', 'horns'] },
   // "She triggered the alarm", "she boiled the water", "he
   // jingled the keys": the sounding thing is the object.
   'pro-alarm-ring': { verbs: ['trigger', 'triggered', 'triggers', 'triggering', 'ring', 'rang', 'rings', 'ringing'] },
   'pro-water-boil': { verbs: ['boil', 'boiled', 'boils', 'boiling', 'simmer', 'simmered', 'simmers', 'simmering'], objects: ['water', 'soup', 'stew', 'kettle', 'rice', 'milk', 'tea', 'egg', 'eggs'] },
-  'pro-keys-jingle': { verbs: ['jingle', 'jingled', 'jingles', 'jingling', 'jangle', 'jangled', 'jangles', 'rattle', 'rattled', 'rattles', 'rattling'] },
+  'pro-keys-jingle': { verbs: ['jingle', 'jingled', 'jingles', 'jingling', 'jangle', 'jangled', 'jangles', 'rattle', 'rattled', 'rattles', 'rattling', 'turn', 'turned', 'turns', 'turning', 'lock', 'locked', 'locks', 'locking', 'unlock', 'unlocked', 'unlocks', 'unlocking'], objects: ['key', 'keys', 'lock', 'locks', 'padlock', 'padlocks'] },
+  // "She turned the valve", "he opened the tap", "she rang up
+  // the sale on the cash register": the sounding thing is the
+  // object. A plain register (attendance) is pinned out: the
+  // cash modifier must be spoken for a register to be a till.
+  'pro-valve-turn': { verbs: ['turn', 'turned', 'turns', 'turning', 'open', 'opened', 'opens', 'opening', 'close', 'closed', 'closes', 'closing'], objects: ['valve', 'valves', 'tap', 'taps', 'faucet', 'faucets'] },
+  'pro-cash-register': { verbs: ['open', 'opened', 'opens', 'opening', 'ring', 'rang', 'rings', 'ringing'], objects: ['register', 'registers', 'till', 'tills'] },
   // "She hammered the keys", "he struck the match": the sounding
   // thing is the object. "Struck a deal" and "lit the candle"
   // name no match, so they stay silent.
@@ -2228,7 +2387,11 @@ const TRANSITIVE: Record<string, { verbs: string[]; objects?: string[] }> = {
   'pro-risograph': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['risograph', 'risographs'] },
   'pro-flexo-press': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['press', 'presses'] },
   'pro-gravure-press': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['press', 'presses'] },
-  'pro-document-scanner': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['scanner', 'scanners'] },
+  // "She scanned the document" is the scanner working, told
+  // by its object (probe 2026-12-24: silent). Object list is
+  // the guard: scanning a room or a face is looking, not a
+  // document scanner, and earns none of it.
+  'pro-document-scanner': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using', 'scan', 'scanned', 'scans', 'scanning'], objects: ['scanner', 'scanners', 'document', 'documents', 'photo', 'photos', 'photograph', 'photographs', 'receipt', 'receipts', 'page', 'pages', 'passport', 'passports', 'certificate', 'certificates'] },
   'pro-embroidery-machine': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['machine', 'machines'] },
   'pro-knitting-machine': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['machine', 'machines'] },
   'pro-overlock-machine': { verbs: ['run', 'ran', 'runs', 'running', 'operate', 'operated', 'operates', 'operating', 'start', 'started', 'starts', 'starting', 'use', 'used', 'uses', 'using'], objects: ['machine', 'machines', 'serger', 'sergers'] },
@@ -2257,7 +2420,7 @@ function particleOk(preset: string, verb: string, particle: string | undefined):
   if (SWITCH_FORMS.has(verb)) return preset === 'pro-motor-stop' || preset === 'pro-kettle-click' ? particle === 'off' : particle === 'on';
   if (TURN_FORMS.has(verb)) {
     if (preset === 'pro-motor-stop' || preset === 'pro-kettle-click') return particle === 'off';
-    if (preset === 'pro-gear-turn' || preset === 'pro-robot-servo') return particle !== 'off';
+    if (preset === 'pro-gear-turn' || preset === 'pro-robot-servo' || preset === 'pro-valve-turn' || preset === 'pro-keys-jingle' || preset === 'pro-paper-turn') return particle !== 'off';
     return particle === 'on';
   }
   return true;
@@ -2324,6 +2487,20 @@ function transitiveEvent(rule: EventRule, tokens: string[]): number {
         if (rule.preset === 'pro-ambulance-siren' && ['siren', 'sirens'].includes(tokens[j]) && !['ambulance', 'ambulances'].includes(tokens[j - 1] ?? '')) continue;
         if (rule.preset === 'pro-police-siren' && ['siren', 'sirens'].includes(tokens[j]) && tokens[j - 1] !== 'police') continue;
         if (rule.preset === 'pro-siren-wail' && ['ambulance', 'ambulances', 'police'].includes(tokens[j - 1] ?? '')) continue;
+        // Opening a register is a till only with its cash
+        // modifier: an attendance register opening is paper.
+        if (rule.preset === 'pro-cash-register' && ['register', 'registers'].includes(tokens[j]) && tokens[j - 1] !== 'cash') continue;
+        // Scanning takes the document, running takes the
+        // scanner: "ran the document" and "scanned the
+        // scanner" are not a document scanner working.
+        if (rule.preset === 'pro-document-scanner' && /^scan/.test(tokens[v]) === ['scanner', 'scanners'].includes(tokens[j])) continue;
+        // Dropping a box is cardboard only with its modifier:
+        // a plain box may be wood or metal and earns no thump.
+        if (rule.preset === 'pro-cardboard-hit' && ['box', 'boxes'].includes(tokens[j]) && tokens[j - 1] !== 'cardboard') continue;
+        // "Turned the page on a difficult year" is the idiom of
+        // moving on, not a leaf turning: page + on + abstract
+        // object earns no paper sound.
+        if (rule.preset === 'pro-paper-turn' && tokens[j + 1] === 'on') continue;
         // Switch/run/start take the disposal or grinder itself,
         // grinding takes the scraps or beans: "ran the scraps"
         // and "ground the grinder" are not events.

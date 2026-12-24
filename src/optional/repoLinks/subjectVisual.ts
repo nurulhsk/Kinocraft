@@ -1841,7 +1841,7 @@ function stagedArtParts(kind: SubjectKind, accent: string, soft: string, opts: S
   // longer there. Rise into that space at the same scale; the
   // backdrop/horizon below stretch to meet it, caption reserve
   // and margin scale unchanged.
-  if (opts.typeSuppressed) ty -= H * (H > W ? 0.065 : 0.045);
+  if (opts.typeSuppressed) ty -= H * (H > W ? 0.085 : 0.045); // visible16: tall subject rises a further step into the quiet top third, same scale, caption/relation zones unchanged
   const raw = art(kind, accent, soft, opts.cue);
   const bgFill = raw.match(/<rect width="480" height="300" fill="([^"]+)"/)?.[1] ?? null;
   // Strip the art's own full-width ground plank too: scaled into
@@ -1869,7 +1869,20 @@ function stagedArtParts(kind: SubjectKind, accent: string, soft: string, opts: S
     .replace('<circle cx="352" cy="68" r="40" fill="#F2B544"/>', '<circle cx="352" cy="68" r="34" fill="#F2B544" opacity=".68"/>')
     .replace('r="54" fill="#F2B544" opacity=".25"', 'r="46" fill="#F2B544" opacity=".12"')
     .replace('<g stroke="#F2B544" stroke-width="6"', '<g stroke="#F2B544" stroke-width="5" opacity=".55"');
-  if (kind === 'lighthouse') inner = inner.replace('opacity=".32"/>', 'opacity=".2"/>');
+  // Visible16: the flat accent beam at low opacity read as a grey-
+  // olive wedge slab on night worlds. Designed light instead: a
+  // warm gradient beam (bright at the lamp, dissolving to nothing
+  // at its far edge) with blurred edges, a narrower bright core,
+  // and a feathered lamp glow — focal lamp stays readable on top.
+  if (kind === 'lighthouse') inner = inner.replace(
+    `<path d="M278 70 L452 26 L452 118Z" fill="${accent}" opacity=".32"/>`,
+    `<defs><linearGradient id="lh-beam" gradientUnits="userSpaceOnUse" x1="278" y1="72" x2="452" y2="72"><stop offset="0" stop-color="#FFF3C4" stop-opacity=".62"/><stop offset=".55" stop-color="#FFD98A" stop-opacity=".38"/><stop offset="1" stop-color="#FFD98A" stop-opacity="0"/></linearGradient>`
+    + `<radialGradient id="lh-glow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#FFE9A8" stop-opacity=".55"/><stop offset=".55" stop-color="#FFE9A8" stop-opacity=".18"/><stop offset="1" stop-color="#FFE9A8" stop-opacity="0"/></radialGradient>`
+    + `<filter id="lh-soft" x="-25%" y="-60%" width="150%" height="220%"><feGaussianBlur stdDeviation="5"/></filter>`
+    + `<filter id="lh-core" x="-25%" y="-60%" width="150%" height="220%"><feGaussianBlur stdDeviation="3.5"/></filter></defs>`
+    + `<path d="M278 70 L452 26 L452 118Z" fill="url(#lh-beam)" filter="url(#lh-soft)"/>`
+    + `<path d="M278 70 L440 47 L440 97Z" fill="url(#lh-beam)" opacity=".85" filter="url(#lh-core)"/>`
+    + `<circle cx="250" cy="77" r="38" fill="url(#lh-glow)"/><circle cx="250" cy="77" r="14" fill="${accent}"/><circle cx="250" cy="77" r="7" fill="#FFF3C4"/>`);
   if (kind !== 'sea') inner += livingLayer(kind, accent, soft, opts.light ?? 'surface');
   const cx = tx + 240 * s, groundY = ty + 264 * s;
   // Backdrop is the art's world colour walked toward white: a solid
@@ -1930,7 +1943,7 @@ function stagedArtParts(kind: SubjectKind, accent: string, soft: string, opts: S
   // hills). Gradient is per-svg unique so inline copies never
   // share a def.
   const bdId = `bd-${kind}-${grammar}-${variant}-${aspect.replace(':', 'x')}`;
-  const bdDefs = `<defs><radialGradient id="${bdId}" cx=".5" cy=".42" r=".58"><stop offset="0" stop-color="${backdropTop}" stop-opacity="${backdropOpacity}"/><stop offset=".55" stop-color="${backdropBottom}" stop-opacity="${backdropOpacity * 0.55}"/><stop offset=".85" stop-color="${backdropBottom}" stop-opacity="${backdropOpacity * 0.16}"/><stop offset="1" stop-color="${backdropBottom}" stop-opacity="0"/></radialGradient></defs>`; // visible15: feathered on EVERY edge — vertical-only fade left hard egg/disc sides
+  const bdDefs = `<defs><radialGradient id="${bdId}" cx=".5" cy=".42" r=".52"><stop offset="0" stop-color="${backdropTop}" stop-opacity="${backdropOpacity}"/><stop offset=".55" stop-color="${backdropBottom}" stop-opacity="${backdropOpacity * 0.45}"/><stop offset=".85" stop-color="${backdropBottom}" stop-opacity="${backdropOpacity * 0.07}"/><stop offset="1" stop-color="${backdropBottom}" stop-opacity="0"/></radialGradient></defs>`; // visible15: feathered on EVERY edge — vertical-only fade left hard egg/disc sides
   const bdFill = `url(#${bdId})`;
   const r = (v: number) => Math.round(v * 10) / 10;
   // Underwater kinds ARE the world: their sea fills the art
@@ -1982,7 +1995,7 @@ function stagedArtParts(kind: SubjectKind, accent: string, soft: string, opts: S
     // inside read as a misaligned double border with a blank moon
     // in it (played 9:16 proof 2026-12-24) — decoration louder
     // than the subject. Stage stays, subject is the picture.
-    backdrop = `${bdDefs}<path d="${arch(0, 0)}" fill="${bdFill}"/><path d="${arch(14, 14)}" fill="none" stroke="${stageAccent}" stroke-width="2" opacity=".16"/>`; // visible15: inset arch contour keeps the designed shape while the fill feathers away (no slab)
+    backdrop = `${bdDefs}<path d="${arch(0, 0)}" fill="${bdFill}"/>`; // visible15 iter2: inset arch contour read as a wire doorway with straight verticals ending mid-frame — feathered glow only
   } else if (grammar === 'close') {
     // Tall: backdrop is a tall ellipse reaching up into the
     // middle band, not a disc stranded behind the subject.
@@ -2048,6 +2061,29 @@ function stagedArtParts(kind: SubjectKind, accent: string, soft: string, opts: S
       + `<path d="M-24 ${r(H + 24)} V${r(H * .88)} Q${r(W * .18)} ${r(H * .83)} ${r(W * .34)} ${r(H * .9)} Q${r(W * .42)} ${r(H * .96)} ${r(W * .4)} ${r(H + 24)} Z" fill="${hillNear}" opacity=".32"/>`
       + `<path d="M${r(W + 24)} ${r(H + 24)} V${r(H * .88)} Q${r(W * .82)} ${r(H * .83)} ${r(W * .66)} ${r(H * .9)} Q${r(W * .58)} ${r(H * .96)} ${r(W * .6)} ${r(H + 24)} Z" fill="${hillNear}" opacity=".32"/>`;
   }
+  // Visible16: tall type-suppressed frames (bakery 1, lighthouse
+  // 1) still left the top third quiet — glow/stars only over an
+  // empty slab where the headline would sit. Designed tall top in
+  // the backdrop layer at the SAME subject scale: two wavy sky
+  // bands bleeding off the top corners, sweeping contour arcs
+  // (direction alternates per variant so neighbours differ), an
+  // offset feathered light pool and sparse pattern dots. World
+  // colours only, behind subject/relation/caption.
+  if (tall && opts.typeSuppressed) {
+    const topId = `tp-${kind}-${grammar}-${variant}-${aspect.replace(':', 'x')}`;
+    const flip = variant % 2 === 1;
+    const arc = (fy: number, lift: number, op: string) => flip
+      ? `<path d="M-24 ${r(H * fy)} Q${r(W * .3)} ${r(H * (fy - lift))} ${r(W * .56)} ${r(H * fy)} Q${r(W * .8)} ${r(H * (fy + lift * .8))} ${r(W + 24)} ${r(H * (fy - lift * .4))}" opacity="${op}"/>`
+      : `<path d="M-24 ${r(H * (fy - lift * .4))} Q${r(W * .22)} ${r(H * (fy + lift * .8))} ${r(W * .46)} ${r(H * fy)} Q${r(W * .72)} ${r(H * (fy - lift))} ${r(W + 24)} ${r(H * fy)}" opacity="${op}"/>`;
+    const topDots = [[.12, .06], [.3, .11], [.52, .05], [.74, .1], [.9, .05], [.2, .19], [.64, .18], [.86, .22]]
+      .map(([fx, fy], k) => `<circle cx="${r(W * fx)}" cy="${r(H * fy)}" r="${k % 2 ? 1.5 : 2.1}" opacity="${k % 2 ? '.2' : '.3'}"/>`).join('');
+    backdrop += `<defs><radialGradient id="${topId}" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="${stageAccent}" stop-opacity=".17"/><stop offset=".6" stop-color="${stageAccent}" stop-opacity=".07"/><stop offset="1" stop-color="${stageAccent}" stop-opacity="0"/></radialGradient></defs>`
+      + `<path d="M-24 -24 H${r(W + 24)} V${r(H * .055)} Q${r(W * .7)} ${r(H * .13)} ${r(W * .46)} ${r(H * .07)} Q${r(W * .22)} ${r(H * .015)} -24 ${r(H * .09)} Z" fill="${hillFar}" opacity=".14"/>`
+      + `<path d="M-24 -24 H${r(W + 24)} V${r(H * .02)} Q${r(W * .66)} ${r(H * .075)} ${r(W * .42)} ${r(H * .03)} Q${r(W * .18)} ${r(H * -.01)} -24 ${r(H * .045)} Z" fill="${hillNear}" opacity=".1"/>`
+      + `<ellipse cx="${r(W * (flip ? .38 : .62))}" cy="${r(H * .14)}" rx="${r(W * .5)}" ry="${r(H * .15)}" fill="url(#${topId})"/>`
+      + `<g fill="none" stroke="${stageAccent}" stroke-width="2" stroke-linecap="round">${arc(.115, .028, '.11')}${arc(.175, .032, '.08')}${arc(.235, .03, '.055')}</g>`
+      + `<g fill="${stageAccent}">${topDots}</g>`;
+  }
   // Visible11: dark worlds (lighthouse night) were plain
   // near-black in every corner outside the arch/ellipse — the
   // frame read unfinished, not designed. A night frame to the
@@ -2087,7 +2123,7 @@ function stagedArtParts(kind: SubjectKind, accent: string, soft: string, opts: S
   // crests, light reflection under the boat and a soft light
   // disc behind the sail. Margin kept: waves sit inside the art
   // canvas, never cover-bleed to the frame edges.
-  const seaScene = `<circle cx="332" cy="94" r="40" fill="${accent}" opacity=".05"/>` // visible13: .09 still read as a dirty olive moon on the golden close
+  const seaScene = `<defs><radialGradient id="sea-glow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="${accent}" stop-opacity=".1"/><stop offset=".6" stop-color="${accent}" stop-opacity=".04"/><stop offset="1" stop-color="${accent}" stop-opacity="0"/></radialGradient></defs><circle cx="332" cy="94" r="52" fill="url(#sea-glow)"/>` // visible16: flat .05 disc still read as a dirty olive moon with a hard rim (lighthouse 5-7); feathered light only
     + `<path d="M20 210 Q80 184 140 206 T260 206 T380 202 T460 198 Q472 238 448 262 Q362 292 240 290 Q112 292 44 268 Q14 242 20 210Z" fill="#2E7FA3" opacity=".75"/>`
     + `<path d="M10 234 Q72 208 134 230 T258 230 T382 226 T470 222 Q476 258 446 278 Q350 300 238 298 Q120 300 46 282 Q8 264 10 234Z" fill="#1D6F8E" opacity=".92"/>`
     + `<path d="M150 198 L332 198 L300 226 L184 226Z" fill="#F4F6F8"/><path d="M150 198 L332 198 L324 208 L160 208Z" fill="${accent}" opacity=".85"/>`

@@ -116,6 +116,36 @@ export function normalizeModelTransition(raw: unknown): ModelTransition {
   if (raw === 'wipe') return 'slide';
   return raw === 'slide' || raw === 'dip-black' ? raw : 'cut';
 }
+// Transition rest budget (owner verdict 2026-12-24 night:
+// "motion is same in every scene", transitions only when
+// needed, not baseless every scene). Breaking only three
+// identical in a row left a lazy model sliding two scenes
+// of every three (slide, slide, cut, slide, slide…) and an
+// alternating slide/dip-black plan transitioned EVERY
+// scene. A non-cut now rests: at least one clean cut
+// between transitions, and the same transition does not
+// return within four scenes — unless the caption itself
+// earns it (chapter/time jump/turn, or a comparison slide),
+// which is the moment a transition is for. Sparse varied
+// choices the model actually made stay exactly as directed.
+const TRANSITION_EARNED = /\b(new chapter|chapter \w+|years? later|months? later|weeks? later|days? later|next (morning|day|night|year|spring|winter|summer)|that (night|winter|summer|spring)|by (dawn|morning|nightfall)|meanwhile|suddenly|finally|at last|but then|from then on)\b/i;
+export function restModelTransitions(
+  lines: ModelPlanLine[], captions: string[] = [],
+): void {
+  const ordered = [...lines].sort((a, b) => a.i - b.i);
+  let lastKeptAt = -10;
+  let lastKept: ModelTransition = 'cut';
+  ordered.forEach((l, k) => {
+    if (l.transition === 'cut') return;
+    const earned = TRANSITION_EARNED.test(captions[l.i] ?? '') ||
+      (l.transition === 'slide' && l.grammar === 'comparison');
+    const gap = k - lastKeptAt;
+    const keep = earned ? gap >= 1 && !(gap === 1 && l.transition === lastKept)
+      : gap >= 2 && !(l.transition === lastKept && gap < 4);
+    if (keep) { lastKeptAt = k; lastKept = l.transition; }
+    else l.transition = 'cut';
+  });
+}
 const CAMERAS: ModelCamera[] = ['static', 'push-in', 'pull-out', 'pan-left', 'pan-right', 'tilt-up', 'tilt-down'];
 const GRAMMARS: ModelGrammar[] = ['subject', 'typography', 'comparison', 'data', 'concept', 'map', 'list'];
 const ROLES: ModelPlanLine['role'][] = ['hook', 'setup', 'build', 'turn', 'payoff', 'close'];
@@ -2028,10 +2058,27 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
           !/^(morning|evening|night|distant|soft|loud|gentle|quiet|far|near|deep|high|low|slow|quick|sudden)$/.test(w));
       if (sfxWords.some(w => negatedPhrase(w) || neverCame(w)))
         return true;
-      if (afterHead(phrase, next =>
+      const inertTest = (next: string[]): boolean =>
         /^(silent|quiet|stopped|ended|ceased)$/.test(next[0] ?? '') ||
         (/^(was|is|were|are)$/.test(next[0] ?? '') &&
           /^(silent|quiet)$/.test(next[1] ?? '')) ||
+        // "the bell tower stood silent" / "the bell hung
+        // still": the silent state sits one noun or one
+        // posture verb after the source, so the direct
+        // next-word check missed it and the silent thing
+        // sounded. A sound verb before the state ("the bell
+        // rang, the tower silent") does not match: the
+        // posture verb must sit immediately before it.
+        (/^(stood|remained|stayed|sat|hung|lay)$/.test(next[0] ?? '') &&
+          /^(silent|quiet|still)$/.test(next[1] ?? '')) ||
+        (/^(stood|remained|stayed|sat|hung|lay|was|is|were|are)$/
+          .test(next[1] ?? '') &&
+          /^(silent|quiet|still)$/.test(next[2] ?? '')) ||
+        // A sleeping source makes no event sound: "the dog
+        // slept / was asleep" kept its bark.
+        /^(slept|sleeping|asleep)$/.test(next[0] ?? '') ||
+        (/^(was|is|were|are|lay|fell)$/.test(next[0] ?? '') &&
+          /^(asleep|sleeping)$/.test(next[1] ?? '')) ||
         (next[0] === 'never' &&
           /^(rang|ring|barked|bark|sounded|heard)$/.test(next[1] ?? '')) ||
         // "the bell did not ring" — but "the train did not
@@ -2050,7 +2097,118 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
         (/^(failed|refused|tried|attempted)$/.test(next[0] ?? '') && next[1] === 'to') ||
         (next[0] === 'about' && next[1] === 'to') ||
         (/^(was|were|is|are)$/.test(next[0] ?? '') && next[1] === 'about' && next[2] === 'to') ||
-        (next[0] === 'no' && next[1] === 'longer'))) return true;
+        (next[0] === 'no' && next[1] === 'longer') ||
+        // An inert source makes no event sound either
+        // (blind probe): "the old train sat rusting" kept
+        // its whistle, "the river was frozen" its splash,
+        // "the market was closed and empty" its chatter,
+        // "rain clouds gathered but the ground stayed dry"
+        // its patter, "the fire went out" its crackle. The
+        // thing may still be drawn; only its sound drops.
+        /^(rusting|rusted|frozen|froze|closed|empty|abandoned|motionless|died)$/
+          .test(next[0] ?? '') ||
+        (/^(was|were|is|are|sat|stood|remained|stayed|lay|hung)$/.test(next[0] ?? '') &&
+          /^(rusting|frozen|closed|empty|abandoned|motionless|dry|still|silent|quiet)$/
+            .test(next[1] ?? '')) ||
+        (/^(stood|remained|stayed|sat|hung|lay|was|is|were|are)$/
+          .test(next[1] ?? '') &&
+          /^(rusting|frozen|closed|empty|abandoned|motionless)$/.test(next[2] ?? '')) ||
+        (next[0] === 'went' && next[1] === 'out') ||
+        (/^(had|has)$/.test(next[0] ?? '') &&
+          /^(left|gone|vanished)$/.test(next[1] ?? '')) ||
+        next.some((t, j) => /^(stayed|remained)$/.test(t) && next[j + 1] === 'dry');
+      // Occurrence-aware, last state wins: an inert source
+      // that later truly sounds in the same line keeps its
+      // SFX — "the bell tower stood silent, then the bell
+      // rang" and "the dog slept, then barked at the gate"
+      // were muted whole by the silent/sleeping state, the
+      // mirror of sounding the absent thing. The event verb
+      // must be this sound's own (a dog barking does not
+      // rescue a silent bell) and sit after a turn in the
+      // line (then/but/until/again…) or after the source is
+      // named again.
+      // The inert source is not always named in the sound:
+      // "water splash" over "the river was frozen" and
+      // "bird chirp" over birds that had left kept sounding
+      // because only the phrase words were scanned.
+      const SOURCE: Record<string, string[]> = {
+        water: ['river', 'lake', 'sea', 'harbour', 'harbor'],
+        splash: ['river', 'lake', 'sea', 'water'],
+        chirp: ['bird'], chatter: ['market', 'crowd'],
+        toll: ['bell'], bark: ['dog'], whistle: ['train'],
+        patter: ['rain'], crackle: ['fire'],
+      };
+      const heads = [...new Set([
+        ...phraseStems(phrase),
+        ...phraseStems(phrase).flatMap(h => SOURCE[h] ?? []),
+      ])];
+      let inertAt = -1;
+      for (const head of heads) {
+        spoken.forEach((w, idx) => {
+          if (inertAt < 0 && (stem(w) === head || w === `${head}'ll`) &&
+              inertTest(spoken.slice(idx + 1, idx + 9))) inertAt = idx;
+        });
+      }
+      // A handled or merely looked-at source makes no event
+      // sound either (blind probe): "she looked at the bell
+      // in the museum case" kept its toll, "he carried the
+      // drum across the field" its beat, "she held the bell"
+      // and "picked up the conch" likewise — the line asserts
+      // handling/gazing, not the sound event. The handling
+      // verb must govern the source directly (only particle/
+      // determiner/possessive and one adjective may intervene,
+      // so "carried baskets to the market" does not mute the
+      // market). A later asserted event rescues it below,
+      // same as an inert source.
+      if (inertAt < 0) {
+        const GAZE = /^(look|looked|looks|looking|point|pointed|points|pointing|stare|stared|stares|staring|gaze|gazed|gazes|gazing|glance|glanced|glances|glancing)$/;
+        const HANDLE = /^(carry|carried|carries|carrying|hold|held|holds|holding|pick|picked|picks|picking|lift|lifted|lifts|lifting|clutch|clutched|clutches|grip|gripped|grips)$/;
+        const BETWEEN = /^(at|up|the|a|an|this|that|her|his|their|my|your|our|its)$/;
+        for (const head of heads) {
+          spoken.forEach((w, idx) => {
+            if (inertAt >= 0 || stem(w) !== head) return;
+            for (let back = 1; back <= 5 && idx - back >= 0; back++) {
+              const v = spoken[idx - back];
+              const between = spoken.slice(idx - back + 1, idx);
+              const clean = between.every(t => BETWEEN.test(t)) ||
+                (between.length >= 2 && between.length <= 4 &&
+                  between.slice(0, -2).every(t => BETWEEN.test(t)) &&
+                  between.slice(-2).every(t =>
+                    !/^(to|from|in|on|with|for|and|but|then)$/.test(t)));
+              if (!clean) continue;
+              if ((GAZE.test(v) && between.includes('at')) || HANDLE.test(v))
+                inertAt = idx;
+            }
+          });
+        }
+      }
+      if (inertAt >= 0) {
+        const EVENT: Record<string, string[]> = {
+          bell: ['rang', 'ring', 'rings', 'ringing', 'chimed', 'chiming', 'tolled', 'tolling', 'pealed'],
+          dog: ['barked', 'bark', 'barks', 'barking', 'growled'],
+          rain: ['fell', 'falling', 'pattered', 'pouring', 'poured'],
+          train: ['whistled', 'whistle', 'rumbled', 'arrived', 'departed'],
+          fire: ['crackled', 'roared', 'lit', 'burned', 'burning'],
+          river: ['flowed', 'flowing', 'splashed', 'rushed'],
+          bird: ['chirped', 'sang', 'singing', 'called'],
+          market: ['chattered', 'bustled', 'opened', 'crowded'],
+          drum: ['beat', 'beaten', 'beating', 'pounded', 'pounding'],
+          thunder: ['rumbled', 'cracked', 'rolled'],
+          wind: ['blew', 'howled', 'gusted'],
+          sea: ['crashed', 'splashed', 'roared'],
+          wave: ['crashed', 'splashed', 'broke'],
+        };
+        const eventWords = new Set<string>([
+          ...heads.flatMap(h => EVENT[h] ?? []),
+          ...sfxWords.filter(w => !heads.includes(stem(w))),
+        ]);
+        const rescued = spoken.some((w, idx) => idx > inertAt &&
+          eventWords.has(w) &&
+          spoken.slice(inertAt + 1, idx).some(t =>
+            /^(then|but|and|until|suddenly|again|later|finally|woke|awoke)$/.test(t) ||
+            heads.includes(stem(t))));
+        if (!rescued) return true;
+      }
       // "No one heard the thunder" / "she couldn't hear the
       // thunder": negator + hear/heard + head is an unheard
       // sound, however the narration contracts it.
@@ -2089,7 +2247,77 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
     });
     const depictsNonEvent = (t: string | null) => !!t && nonEventVerbs.size > 0 &&
       [...stemsOf(t)].some(w => nonEventVerbs.has(w));
-    if (containsAbsent(l.visual) || depictsNonEvent(l.visual))
+    // Opposite depiction (blind probe): grounded words can
+    // still picture the reverse of the line — "prices fell"
+    // with visual "prices rising", "candle went out" with
+    // "burning brightly", "river dried up" with "flowing
+    // full", "children cried" with "laughing happily" all
+    // passed, because every word was spoken or generic.
+    // The brief/action falls back when it asserts the
+    // antonym of an asserted caption state. Guards: a
+    // negated/near-miss/modal caption state asserts nothing
+    // ("did not sink, it floated"), a caption that also
+    // asserts the visual state is a sequence or a second
+    // thing ("sank, then the lighthouse rose"; "prices fell
+    // while wages rose") and keeps it, and a negated visual
+    // word ("not floating, sinking") is not a depiction.
+    const assertedMatch = (text: string, re: RegExp): boolean => {
+      const lower = ` ${text.toLowerCase()} `;
+      const global = new RegExp(re.source, 'g');
+      for (let m = global.exec(lower); m; m = global.exec(lower)) {
+        const before = lower.slice(0, m.index).split(/\s+/).filter(Boolean).slice(-4);
+        if (!before.some(w => /^(no|not|never|without|almost|nearly|may|might|could|if|hoped|wished|imagined|dreamed)$/.test(w) ||
+          w.endsWith("n't")))
+          return true;
+      }
+      return false;
+    };
+    const OPPOSITES: [RegExp, RegExp][] = [
+      [/\b(fell|fall|falling|falls|dropped|dropping|declined|declining|decreased|decreasing|shrank|shrinking)\b/,
+       /\b(rise|rises|rising|rose|grow|grows|growing|grew|climb|climbs|climbing|increase|increases|increasing|soar|soars|soaring)\b/],
+      [/\b(rose|rise|rises|rising|grew|grow|grows|growing|climbed|climbing|increased|increasing)\b/,
+       /\b(fall|falls|falling|fell|drop|drops|dropping|decline|declines|declining|decrease|decreases|decreasing|sink|sinks|sinking)\b/],
+      [/\b(sank|sink|sinking|drowned|drowning)\b/,
+       /\b(float|floats|floating|sail|sails|sailing)\b/],
+      [/\b(burned|burnt|destroyed|ruined|collapsed)\b/,
+       /\b(safe|peaceful|undamaged|intact)\b/],
+      [/\b(went out|extinguished|blew out|put out|snuffed out)\b/,
+       /\b(burning|burns|lit|bright|brightly|glowing|flame|flames)\b/],
+      [/\b(dried|dry|parched|empty)\b/,
+       /\b(flowing|flows|full|flooded|overflowing|brimming)\b/],
+      [/\b(flooded|overflowing|brimming|full)\b/,
+       /\b(dry|parched|empty|dried)\b/],
+      [/\b(cried|crying|wept|weeping|tears|sad|grief)\b/,
+       /\b(laugh|laughs|laughing|happy|happily|smiling|smiles|celebrating|celebration)\b/],
+      [/\b(laughed|laughing|happy|celebrated|celebrating|smiled|smiling)\b/,
+       /\b(cry|cries|crying|cried|weeping|wept|tears|sad)\b/],
+      [/\b(closed|shut)\b/, /\b(open|opens|opening|opened)\b/],
+      [/\b(opened|opens|opening)\b/, /\b(closed|closes|closing|shut)\b/],
+      [/\b(died|dead|death)\b/, /\b(alive|living|healthy)\b/],
+      [/\b(alive|living)\b/, /\b(dead|dying|death)\b/],
+      [/\b(arrived|arriving|came home|returned|returning)\b/,
+       /\b(leaving|departing|departure|going away)\b/],
+      [/\b(left|departed|gone|went away)\b/,
+       /\b(arriving|arrives|returning|returns|coming home)\b/],
+      [/\b(won|victory|victorious)\b/, /\b(losing|loses|defeated|defeat)\b/],
+      [/\b(lost|defeat|defeated)\b/,
+       /\b(winning|wins|victory|celebrating|celebration)\b/],
+      [/\b(broke|broken|shattered|cracked)\b/,
+       /\b(whole|intact|fixed|repaired|unbroken)\b/],
+      [/\b(disappeared|vanished|gone)\b/,
+       /\b(appearing|appears|arriving|visible)\b/],
+      [/\b(appeared|appearing)\b/,
+       /\b(disappearing|disappears|vanishing|vanishes)\b/],
+      [/\b(asleep|sleeping|slept)\b/, /\b(awake|waking|woke|wakes)\b/],
+      [/\b(awoke|woke|awake|waking)\b/, /\b(asleep|sleeping|sleeps)\b/],
+      [/\b(sick|ill|ailing)\b/, /\b(healthy|recovered|healed)\b/],
+      [/\b(recovered|healed|healthy)\b/, /\b(sick|ill|dying)\b/],
+    ];
+    const depictsOpposite = (t: string | null): boolean => !!t &&
+      OPPOSITES.some(([said, shown]) =>
+        assertedMatch(caption, said) && assertedMatch(t, shown) &&
+        !assertedMatch(caption, shown));
+    if (containsAbsent(l.visual) || depictsNonEvent(l.visual) || depictsOpposite(l.visual))
       l.visual = l.subject && !containsAbsent(l.subject) ? `a ${l.subject}` : '';
     // Style is the owner's, not the model's to override (blind
     // probe): a "photorealistic close-up photograph of a
@@ -2104,7 +2332,13 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
       l.visual = l.subject && !containsAbsent(l.subject) ? `a ${l.subject}` : '';
     if (l.hero && !absentTitle(l.hero) && containsAbsent(l.hero)) l.hero = '';
     if (l.eyebrow && !absentTitle(l.eyebrow) && containsAbsent(l.eyebrow)) l.eyebrow = '';
-    if (containsAbsent(l.action) || depictsNonEvent(l.action)) l.action = '';
+    if (containsAbsent(l.action) || depictsNonEvent(l.action) || depictsOpposite(l.action)) l.action = '';
+    // A composed layer's own action gets the same guard:
+    // the boat layer must not "float happily" over the
+    // sinking line while the headline fields are repaired.
+    l.layers.forEach(layer => {
+      if (depictsOpposite(layer.action)) layer.action = '';
+    });
     let absentDemoted = false;
     if ((l.grammar === 'subject' || l.grammar === 'map') &&
         (negatedPhrase(l.subject) || neverCame(l.subject))) {
@@ -3337,8 +3571,21 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
           // the event word, so an asserted event in the same
           // sentence after a dream clause still sounds.
           if (toks.slice(0, at).some((t, j) =>
-            (/^(dreamed|dreamt|imagined|wished|hoped|hoping)$/.test(t) ||
+            (/^(dreamed|dreamt|imagined|pictured|wished|hoped|hoping)$/.test(t) ||
             (t === 'dream' && toks.slice(Math.max(0, j - 3), j).includes('in'))) &&
+            !toks.slice(j, at).includes('then'))) return false;
+          // A depicted or read-about event is not happening
+          // in the scene (blind probe): "in the picture, a
+          // train crossed the bridge" whistled, "she read
+          // about the storm in an old book" thundered. The
+          // medium governs the event unless a real event
+          // follows it ("she looked at the picture, then the
+          // bell rang" still sounds).
+          if (toks.slice(0, at).some((t, j) =>
+            (/^(picture|photo|photograph|painting|poster|drawing|image|illustration)$/
+              .test(t) ||
+             (/^(read|reading|reads)$/.test(t) &&
+              toks.slice(j, at).includes('about'))) &&
             !toks.slice(j, at).includes('then'))) return false;
           // An embedded question is still a question (blind
           // probe): "she asked if the bell had rung", "he
@@ -4109,6 +4356,28 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
   const usedVisuals = new Set<string>();
   const usedHeroes = new Set<string>();
   const CONCRETE_THINGS = new Set(('boat ferry ship river lake sea ocean coast beach harbour harbor lighthouse bridge village town city market school hospital home house tree forest field farm garden road station train bus bicycle car mountain hill island pond well oven kitchen shop stall basket children farmers people women men girl boy dog cat bird horse elephant fish whale candle lamp book letter money coin rice bread rain cloud sun moon star snow ice fire smoke factory solar panel turbine battery phone computer robot clock bell key door window chair table pot jar bag box kite balloon plane rocket camera guitar piano drum').split(' '));
+  // Hero stems are stemmed ("Children" -> child, "Women" ->
+  // woman) while the concrete list carries the plural forms
+  // captions speak; judge a hero against both.
+  const CONCRETE_STEMS = new Set([...CONCRETE_THINGS].map(stem));
+  // Frozen typography runs, marked before any repair mutates
+  // grammar: three or more typography scenes in a row is the
+  // lazy model sticking on type (see the stale-typography
+  // repair below, which only caught a repeated UNSPOKEN
+  // hero). A run is judged as a run, like frozen emotion.
+  const frozenTypo = new Set<number>();
+  for (let k = 0; k < lines.length;) {
+    let end = k + 1;
+    while (end < lines.length && lines[end].grammar === 'typography'
+      && lines[end].i === lines[end - 1].i + 1) end++;
+    // The first scene of the run keeps its type (a hook
+    // title card is a choice; frozen accent/background
+    // repairs likewise keep the first). The rest of the
+    // run is the freeze.
+    if (lines[k].grammar === 'typography' && end - k >= 3)
+      for (let j = k + 1; j < end; j++) frozenTypo.add(j);
+    k = end;
+  }
   lines.forEach((l, k) => {
     if (!l.subject && !l.visual && l.grammar === 'subject') l.grammar = 'typography';
     // Stale grammar content (owner verdict live 9638a16:
@@ -4135,7 +4404,18 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
       const figureSpoken = [l.value, l.leftValue, l.rightValue]
         .filter(Boolean).some(v => figureValues(v as string)
           .some(n => figureValues(captions[l.i] ?? '').includes(n)));
-      if (!contentSpoken && !figureSpoken && named.length >= 2 &&
+      // One named thing is enough to reclaim the scene
+      // (blind probe): the frozen rice/lentils/oil list
+      // returned over "the school taught reading, writing
+      // and arithmetic" because only "school" is a concrete
+      // thing there — wholly unspoken items over a line
+      // naming anything real are the repeat, not a summary.
+      if (!contentSpoken && !figureSpoken && named.length >= 1 &&
+          // Concept carries no structured content to be
+          // stale: a lone concept line naming one thing
+          // ("what does freedom mean to a caged bird?") is
+          // a choice, not a frozen list/comparison/map.
+          l.grammar !== 'concept' &&
           !/^(it|he|she|they|this|that)\b/.test(capWords[0] ?? '')) {
         l.grammar = 'subject';
         l.subject = named[0];
@@ -4156,19 +4436,20 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
     // scene to those things; layer seeding then composes
     // them. A hero the line speaks, a number hero, and a
     // pronoun-continuity line keep their type.
-    if (k > 0 && l.grammar === 'typography' && l.hero &&
-        !/\d/.test(l.hero) &&
-        (l.hero.toLowerCase() === lines[k - 1].hero.toLowerCase() ||
-         staleHeroes.has(l.hero.toLowerCase()) ||
-         usedHeroes.has(l.hero.toLowerCase()) ||
-         [...stemsOf(l.hero)].some(h => CONCRETE_THINGS.has(h)))) {
+    if (l.grammar === 'typography' && !/\d/.test(l.hero) &&
+        (frozenTypo.has(k) ||
+         (k > 0 && l.hero &&
+          (l.hero.toLowerCase() === lines[k - 1].hero.toLowerCase() ||
+           staleHeroes.has(l.hero.toLowerCase()) ||
+           usedHeroes.has(l.hero.toLowerCase()) ||
+           [...stemsOf(l.hero)].some(h => CONCRETE_THINGS.has(h)))))) {
       const capWords = (captions[l.i] ?? '').toLowerCase()
         .replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter(Boolean);
       const capStems = new Set(capWords.map(stem));
       const heroSpoken = [...stemsOf(l.hero)].some(h => capStems.has(h));
       const named = capWords.filter(w => CONCRETE_THINGS.has(w) || CONCRETE_THINGS.has(stem(w)));
-      if (!heroSpoken && named.length >= 2 &&
-          !/^(it|he|she|they|this|that)\b/.test(capWords[0] ?? '')) {
+      const pronounLine = /^(it|he|she|they|this|that)\b/.test(capWords[0] ?? '');
+      if (l.hero && !heroSpoken && named.length >= 2 && !pronounLine) {
         staleHeroes.add(l.hero.toLowerCase());
         l.grammar = 'subject';
         l.subject = named[0];
@@ -4176,6 +4457,63 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
         l.cueWord = named[0];
         l.hero = '';
         l.eyebrow = '';
+      } else if (frozenTypo.has(k) && named.length >= 2 && !pronounLine &&
+          !/\?/.test(captions[l.i] ?? '') &&
+          // Frozen typography with a GROUNDED hero (probe:
+          // Boat / Children / Train / Women over joined
+          // lines) escaped the stale repair above because
+          // each hero was spoken — yet typography grammar
+          // zeroes the layers, so four joined lines still
+          // rendered as one word of type each: the one
+          // object + typography video she rejected. In a
+          // frozen run, a hero that merely names a concrete
+          // object the line joins with others hands the
+          // scene to those objects; seeding below composes
+          // them word by word. A number, question or
+          // concept hero ("Forty Taka", "Clean?",
+          // "Greenwashing") is type the objects cannot say
+          // and keeps its scene, as does a lone typography
+          // line outside a run.
+          (!l.hero || [...stemsOf(l.hero)].every(h =>
+            CONCRETE_THINGS.has(h) || CONCRETE_STEMS.has(h)))) {
+        l.grammar = 'subject';
+        l.subject = named[0];
+        l.visual = named.join(' ');
+        l.cueWord = named[0];
+        l.hero = '';
+      }
+    }
+    // Joined line under type/concept grammar (owner verdict
+    // live 9638a16: one object + typography, no composition):
+    // the prompt and the training data both teach layers
+    // alongside every grammar, but the layer gate below
+    // zeroes layers for non-subject grammar — so a single
+    // typography/concept line joining named things ("the
+    // children carried baskets of mangoes to the market",
+    // hero "Children", four planned layers) rendered as one
+    // word of type, the model's own composition discarded.
+    // Data/list/comparison/map keep their grammar: their
+    // graphic itself carries the value/items/sides/place.
+    // Typography and concept carry no structured content,
+    // so when the model itself planned 2+ layers this line
+    // names, the scene hands to those objects; a number,
+    // question or concept hero the layers do not name
+    // ("Forty Taka", "Freedom") stays as needed type over
+    // them, and a hero merely naming a layer drops below.
+    if ((l.grammar === 'typography' || l.grammar === 'concept') &&
+        l.layers.length >= 2) {
+      const capStems = (captions[l.i] ?? '').toLowerCase()
+        .replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter(Boolean)
+        .map(stem);
+      const groundedLayers = l.layers.filter(layer =>
+        [...stemsOf(layer.object)].some(h => capStems.some(c =>
+          c === h || (Math.min(c.length, h.length) >= 3 &&
+            (c.startsWith(h) || h.startsWith(c))))));
+      if (groundedLayers.length >= 2) {
+        l.grammar = 'subject';
+        l.subject = groundedLayers[0].object;
+        l.visual = groundedLayers.map(x => x.object).join(' ');
+        l.cueWord = groundedLayers[0].cueWord;
       }
     }
     // Layer grounding (owner verdict: many separate object
@@ -4637,9 +4975,6 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
         l.hero = subjHero;
     }
     if (l.sfx && /^(sound effect|sfx|audio|music|background music)$/i.test(l.sfx)) l.sfx = null;
-    if (k >= 2 && l.transition !== 'cut' &&
-        l.transition === lines[k - 1].transition && l.transition === lines[k - 2].transition)
-      l.transition = 'cut';
     // Rest budget: two moving cameras in a row is already a lot;
     // a third consecutive move — same axis or alternating
     // push/pull/pan — is the forced animation the owner rejected
@@ -4649,6 +4984,7 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
         lines[k - 1].camera !== 'static' && lines[k - 2].camera !== 'static')
       l.camera = 'static';
   });
+  restModelTransitions(lines, captions);
   // All-static camera stays static: stillness the model chose is
   // a decision, and inventing alternating push/pull every third
   // line is exactly the forced animation the owner rejected
@@ -4742,9 +5078,6 @@ export function repairModelContinuity(lines: ModelPlanLine[], captions: string[]
         l.cueWord = candidate;
       }
     }
-    if (k >= 2 && l.transition !== 'cut' && out[k - 1].i === l.i - 1 && out[k - 2].i === l.i - 2 &&
-        l.transition === out[k - 1].transition && l.transition === out[k - 2].transition)
-      l.transition = 'cut';
     // Same rest budget across the chunk seam: a third consecutive
     // moving camera rests static (see validateModelPlan).
     if (k >= 2 && l.camera !== 'static' &&
@@ -4752,6 +5085,10 @@ export function repairModelContinuity(lines: ModelPlanLine[], captions: string[]
         out[k - 1].camera !== 'static' && out[k - 2].camera !== 'static')
       l.camera = 'static';
   });
+  // Transition rest budget across the seam too: a frozen or
+  // alternating transition run straddling chunks rested
+  // inside each chunk but not across the join.
+  restModelTransitions(out, captions);
   return out;
 }
 

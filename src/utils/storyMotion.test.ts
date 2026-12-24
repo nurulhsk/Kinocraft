@@ -39,7 +39,10 @@ test('sea descent: monotonic sink, light fade, camera down, particles up', () =>
     assert.ok(subjectTracks.y && subjectTracks.y.at(-1)!.value > subjectTracks.y[0].value, 'subject sinks');
     if (!d.camera.wholeFrame) assert.equal(tracks.y, undefined, 'locked camera: plane stays still, no drift repaint');
     assert.ok(tracks.opacity && tracks.opacity.at(-1)!.value < tracks.opacity[0].value, 'foreground dims');
-    assert.ok(tracks.scale?.every((k) => k.value >= 1.02), 'full-bleed scale keeps edges covered');
+    // Still plane at exact composition scale: no constant 1.03+ zoom
+    // holding the setting cropped/shifted (owner: background/setting
+    // never moves; a plane that does not travel needs no edge cover).
+    assert.equal(tracks.scale, undefined, 'still foreground plane has no zoom track');
   }
   // Background never moves (owner 2026-12-24): even a descent
   // earns no whole-frame camera; the subject sinks, planes still.
@@ -335,4 +338,55 @@ test('owner verdict evening: locked frame still has object motion, no zoom', () 
   assert.ok(locked.length >= 2, 'budget locks some scenes in this script');
   const signs = new Set(locked.map((d) => Math.sign(d.subject.dx)));
   assert.ok(signs.size > 1 || locked.length < 2, 'drift direction varies, not the same move every scene');
+});
+
+test('owner verdict: still setting plane gets no constant zoom, band tracks stripped', () => {
+  // Mid/foreground setting planes never travel, so a constant 1.03+
+  // "safe" scale only held the ground permanently zoomed past its
+  // composed position. And a frame-spanning setting band must not
+  // keep composition drift/slide smuggled through the merge — only
+  // the hero subject and effect overlays may move.
+  const story = analyzeStoryMotion([
+    'The village wakes to a quiet morning.',
+    'Then the divers discovered a forest under the sea.',
+    'The river carries us toward the distant sea on this journey.',
+  ]);
+  for (const d of story.scenes) {
+    for (const role of ['background', 'midground', 'foreground'] as const) {
+      const tracks = motionTracksForLayer(d, 0.6, role, { x: 0, y: 40, opacity: 1 });
+      assert.equal(tracks.x, undefined, `${role} no x travel`);
+      assert.equal(tracks.y, undefined, `${role} no y travel`);
+      assert.equal(tracks.scale, undefined, `${role} no constant zoom track`);
+    }
+  }
+  const el = (patch: Partial<CanvasElement>): CanvasElement => ({
+    id: 'a', type: 'image', label: 'layer', x: 0, y: 0, width: 100, height: 100,
+    color: '#000', fontSize: 30, opacity: 1, animation: 'fade', delay: 0,
+    zIndex: 0, fullBleed: true, diagram: true, ...patch,
+  });
+  const drift = {
+    x: [{ at: 0, value: 1, easing: 'smooth' as const }, { at: 1, value: -1, easing: 'smooth' as const }],
+    y: [{ at: 0, value: 49, easing: 'smooth' as const }, { at: 1, value: 51, easing: 'smooth' as const }],
+    scale: [{ at: 0, value: 1.04, easing: 'smooth' as const }, { at: 1, value: 1.04, easing: 'smooth' as const }],
+  };
+  const out = applyStoryMotion([
+    el({ id: 'bg', label: 'Sentence illustration / ship-boat / Setting background', zIndex: 0 }),
+    el({
+      id: 'river', label: 'Sentence illustration / ship-boat / Setting midground / Riverbank river',
+      y: 49, height: 51, animation: 'slide-up', loopAnimation: 'float', zIndex: 5,
+      motionTracks: drift,
+    }),
+    el({
+      id: 'hero', label: 'Sentence illustration / ocean-wave / Hero ocean-wave',
+      y: 13, height: 87, zIndex: 9, motionTracks: drift,
+    }),
+  ], story.scenes[1]);
+  const river = out.find((e) => e.id === 'river')!;
+  assert.equal(river.animation, 'fade', 'setting band entrance is a still fade');
+  assert.equal(river.motionTracks?.x, undefined, 'setting band x drift stripped');
+  assert.equal(river.motionTracks?.y, undefined, 'setting band y drift stripped');
+  assert.equal(river.motionTracks?.scale, undefined, 'setting band zoom stripped');
+  assert.equal(river.loopAnimation, 'none', 'setting band loop stripped');
+  const hero = out.find((e) => e.id === 'hero')!;
+  assert.ok(hero.motionTracks?.x, 'hero subject keeps its travel');
 });

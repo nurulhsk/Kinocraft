@@ -1429,7 +1429,7 @@ function computeWholeAudio(captions: string[]): PulseBrain {
   };
 }
 
-const EYEBROW_VERBS = new Set(('speak hear tear weep eat heard tore wept eaten rests stops stopped speaks spoke jammed waited listened scanned shaped gathered placed lifted appeared arrived changed turned worked rushed threatened crumble crumbles dissolves destroys destroy races race sings sing bubbles bubble built outlast wakes wake cools cool doubles shout shouted crossed trained lasts last begs begged floats float find finds point points push pushes happen happens move moves grow grows buy buys must read reads test tests sway sways cost costs raise raises keep keeps make makes take takes give gives come comes go goes fall falls rise rises break breaks carry carries dance dances tell tells starve starves hide hides melt melts work works sleep sleeps wash washes clear clears double doubles notice notices bend bends twist twists pulls pull punishes teaches watches reaches touches catches rose stand stood grew sat ran came went took gave brought kept left felt became began spoke wrote sang slept woke fell shook trembled arrived swallowed filled pinned stepped carried learned lit held kept meant sent spent built taught caught bought thought brought remember remembers remembered protect protects protected guard guards guarded weaves throws stitches gathers sprinkles wraps rests lowers binds lashes joins checks dries spreads drills hangs pulls boils cuts shapes counts soaks dyes plaits twists combs sifts threads stirs seals folds pounds packs scrapes washes paints keeps lifts beats crosses passes reaches').split(' ')); // counts/soaks headlined a songket/raffia setup (blind songket/raffia) // present-tense craft verbs are verbs, not headline nouns: 'Weaves' headlined a kente setup (blind kente)
+const EYEBROW_VERBS = new Set(('rang speak hear tear weep eat heard tore wept eaten rests stops stopped speaks spoke jammed waited listened scanned shaped gathered placed lifted appeared arrived changed turned worked rushed threatened crumble crumbles dissolves destroys destroy races race sings sing bubbles bubble built outlast wakes wake cools cool doubles shout shouted crossed trained lasts last begs begged floats float find finds point points push pushes happen happens move moves grow grows buy buys must read reads test tests sway sways cost costs raise raises keep keeps make makes take takes give gives come comes go goes fall falls rise rises break breaks carry carries dance dances tell tells starve starves hide hides melt melts work works sleep sleeps wash washes clear clears double doubles notice notices bend bends twist twists pulls pull punishes teaches watches reaches touches catches rose stand stood grew sat ran came went took gave brought kept left felt became began spoke wrote sang slept woke fell shook trembled arrived swallowed filled pinned stepped carried learned lit held kept meant sent spent built taught caught bought thought brought remember remembers remembered protect protects protected guard guards guarded weaves throws stitches gathers sprinkles wraps rests lowers binds lashes joins checks dries spreads drills hangs pulls boils cuts shapes counts soaks dyes plaits twists combs sifts threads stirs seals folds pounds packs scrapes washes paints keeps lifts beats crosses passes reaches').split(' ')); // counts/soaks headlined a songket/raffia setup (blind songket/raffia) // present-tense craft verbs are verbs, not headline nouns: 'Weaves' headlined a kente setup (blind kente)
 /** An eyebrow must read as a designed label, not two random words
  * lifted from the caption ("BEE FIND", "PUSHES SAME", "RAIN &" —
  * blind probe). Verb-led, dangling or generic fallbacks are
@@ -2022,14 +2022,15 @@ export function brainEyebrow(line: BrainLine, fallback: string): string {
   return options[seed % options.length];
 }
 
-const HERO_STOP = new Set(('the a an and or but if when while what why how does do is are was were it its this that they he she there then than from with without into over under your you our we their theirs his hers mine yours ours her every whole small one two twice day night time way thing things little much more less same own first last other another only just even still already almost all each because although though since unless until whereas whenever wherever whoever whatever nobody somebody everybody anybody anyone someone everyone none neither').split(' ')); // 'All night, she says…' heroes the mountain ironed, not All (blind groomer); a subordinating opener is why/when, not what: 'Because the well ran dry…' heroes Well, never Because (visible probe 2026-12-24)
+const HERO_STOP = new Set(('across through behind beside between among within without toward towards upon onto over under into from with the a an and or but if when while what why how does do is are was were it its this that they he she them him us me there then than from with without into over under your you our we their theirs his hers mine yours ours her every whole small one two twice day night time way thing things little much more less same own first last other another only just even still already almost all each because although though since unless until whereas whenever wherever whoever whatever nobody somebody everybody anybody anyone someone everyone none neither').split(' ')); // 'All night, she says…' heroes the mountain ironed, not All (blind groomer); a subordinating opener is why/when, not what: 'Because the well ran dry…' heroes Well, never Because (visible probe 2026-12-24)
 /** The line's own main noun: first noun after an article or
  * possessive, else the strongest content word. Used when the
  * caller's hero names something the line never mentions
  * ("Music" for a bridge line, "Journey" for breaking — blind
  * probe substring traps). Hero type must be honest to the line. */
-const HERO_ADJECTIVES = new Set(('arctic antarctic southern northern eastern western central runner greasy waste brave wise curious loose weak bent careless freezing thin thick narrow wide rough smooth sharp blunt steep gentle fierce proud humble brave lonely hungry thirsty tired sick healthy rich poor free busy ready wrong front hidden blue red green white black purple orange pink grey gray brown spring sudden single small big large little old new last first whole tiny huge quiet silent dark bright deep shallow young ancient empty full heavy soft hard warm cold dry wet slow fast early late own same other another certain broken cracked torn mended lost buried ruby spare steel brass rope winter summer wooden iron glass paper golden silver bad good strange molten frayed fresh final great hot split brittle patient proud round tight clean wrong careless frayed cracked pale clear forked dried frozen missing buried porcelain velvet linen ivory wild tame stronger weaker bigger taller shorter longer wider narrower deeper higher lower richer poorer younger brighter darker louder softer harder faster slower automatic lentil glossy sleepless springy oil cedar love tall short long outer inner flat synthetic draughty emerald coppiced seasoned fibreglass powdered imported fallen tender seeded scorched tarred gaping loose rainy damp stormy windy frosty misty soggy humid local rural urban modern traditional natural global national regional burnt burned rotten stale spoiled').split(' ')); // prenominal modifier heroes its head: burnt batch -> Batch, local mechanic -> Mechanic, modern factory -> Factory (visible bakery proof 2026-12-24); rainy week / damp sack headline the thing at risk, not the weather modifier (blind gochujang/mesquite) // fallen nuts / tender fronds / seeded nets hero the head, not the modifier (blind shea/nori); love as modifier ('a love spoon') heroes Spoon; Love the theme is concept art, handled before mainNoun
+const HERO_ADJECTIVES = new Set(('arctic antarctic southern northern eastern western central runner greasy waste brave wise curious loose weak bent careless freezing thin thick narrow wide rough smooth sharp blunt steep gentle fierce proud humble brave lonely hungry thirsty tired sick healthy rich poor free busy ready wrong front hidden blue red green white black purple orange pink grey gray brown spring sudden single small big large little old new last first whole tiny huge quiet silent dark bright deep shallow young ancient empty full heavy soft hard warm cold dry wet slow fast early late own same other another certain broken cracked torn mended lost buried ruby spare steel brass rope winter summer wooden iron glass paper golden silver bad good strange molten frayed fresh final great hot split brittle patient proud round tight clean wrong careless frayed cracked pale clear forked dried frozen missing buried porcelain velvet linen ivory wild tame stronger weaker bigger taller shorter longer wider narrower deeper higher lower richer poorer younger brighter darker louder softer harder faster slower automatic lentil glossy sleepless springy oil cedar love tall short long outer inner flat synthetic draughty emerald coppiced seasoned fibreglass powdered imported fallen tender seeded scorched tarred gaping loose rainy damp stormy windy frosty misty soggy humid local rural urban modern traditional natural global national regional burnt burned rotten stale spoiled second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth').split(' ')) // ordinal modifier heroes its head: 'the third boat' -> Boat, never Third (visible probe 2026-12-24); // prenominal modifier heroes its head: burnt batch -> Batch, local mechanic -> Mechanic, modern factory -> Factory (visible bakery proof 2026-12-24); rainy week / damp sack headline the thing at risk, not the weather modifier (blind gochujang/mesquite) // fallen nuts / tender fronds / seeded nets hero the head, not the modifier (blind shea/nori); love as modifier ('a love spoon') heroes Spoon; Love the theme is concept art, handled before mainNoun
 const HERO_NOT_NOUN = new Set(('litre litres liter liters kilo kilos gram grams metre metres meter meters who whom whose afternoon evening morning longer shorter wider narrower before after forever again nearly almost down up beneath step back twice now every nightfall dawn noon midnight some others everyone someone anyone nobody guard imagine rebuilt replace end somebody anybody nothing something everything would could should faster slower bigger smaller across through behind beside between among within without toward towards upon onto each other aside warmth january february march april may june july august september october november december times week weeks month months twenty thirty forty fifty sixty seventy eighty ninety floors along high said looked year winters summers north south east west near across spun sank hid begged too very once more meanwhile however instead afterwards afterward often sometimes always also soon later').split(' ')); // sentence-initial adverb/discourse marker is when/how, not what: 'Meanwhile the children waited…' heroes Children, never Meanwhile
+const EST_NOUN = /^(?:forests?|harvests?|interests?|requests?|guests?|nests?|chests?|priests?|protests?|contests?|arrests?|tempests?|conquests?|bequests?)$/i; // -est nouns are things, not superlatives: 'the forest burned' heroes Forest, 'the harvest failed' Harvest (visible probe 2026-12-24)
 /** Existence-negated things are absent, so they cannot headline
  * the scene (visible proof 2026-12-24: "pots keep water cool
  * without a single drop of electricity" heroed Electricity — the
@@ -2093,6 +2094,15 @@ function heroFrameOf(caption: string): string | null {
     : /ies$/i.test(w) ? w.slice(0, -3) + 'y'
     : /(?:sses|xes|zes|ches|shes)$/i.test(w) ? w.slice(0, -2)
     : /s$/i.test(w) && w.length > 3 && !/(?:ss|us)$/i.test(w) ? w.slice(0, -1) : w;
+  // Figure subject (visible probe 2026-12-24): 'Forty taka
+  // bought a basket of rice' heroed Taka, '40 taka bought the
+  // rice' Taka - the amount, the whole point of the line, fell
+  // off the headline. A spelled or digit figure with its unit
+  // in subject position headlines whole.
+  const figureSubject = caption.match(/^\s*((?:\d[\d,]*(?:\.\d+)?|(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:[- ](one|two|three|four|five|six|seven|eight|nine))?(?:\s+(?:hundred|thousand|lakh|million|crore|billion))?))\s+(taka|rupees?|dollars?|euros?|pounds?|percent|%|kilos?|kilograms?|grams?|litres?|liters?|metres?|meters?|kilometres?|kilometers?|miles?|acres?|hectares?)\b/i);
+  if (figureSubject)
+    return figureSubject[1].split(/\s+/).map(w => /^\d/.test(w) ? w : cap(w.toLowerCase())).join(' ')
+      + ' ' + cap(figureSubject[3].toLowerCase());
   const measureOf = caption.match(/^\s*the\s+(?:price|cost|weight|height|length|depth|speed|value|size|sound|smell|colou?r|quality|amount|level|rate)\s+of\s+(?:the\s+|a\s+|an\s+)?(\w+)\b/i);
   if (measureOf && !HERO_STOP.has(measureOf[1].toLowerCase())
     && !HERO_ADJECTIVES.has(measureOf[1].toLowerCase())
@@ -2123,19 +2133,109 @@ function heroFrameOf(caption: string): string | null {
   // lit' Solar — half the object's name as the headline.
   // Longest forms first so 'bus stop shelter' beats 'bus stop'.
   const COMPOUND_THING = '(bus stop shelters?|tube wells?|hand pumps?|harbou?r bells?|tea stalls?|solar panels?|solar lamps?|wind turbines?|water pumps?|water tanks?|water filters?|rice mills?|rice fields?|post offices?|bus stops?|bus stations?|train stations?|railway stations?|fire stations?|police stations?|sewing machines?|ceiling fans?|table fans?|electric fans?|pressure cookers?|mobile phones?|bicycle bells?|fishing boats?|clay ovens?|gas stoves?|mango trees?|coconut trees?|banana trees?|jackfruit trees?|monsoon clouds?|primary schools?|health cent(?:re|er)s?|community halls?|kitchen gardens?|vegetable gardens?|flower gardens?|street lights?|traffic lights?|desk lamps?|school bells?|village markets?|night markets?|fish markets?)';
-  const compoundThing = caption.match(new RegExp(`^\\s*(?:the\\s+|a\\s+|an\\s+|her\\s+|his\\s+|their\\s+|my\\s+|our\\s+|your\\s+)?${COMPOUND_THING}\\s+(?:rang|rings|stood|stands|opened|opens|turned|turns|worked|works|lit|lights|powered|powers|lifted|lifts|filled|fills|leaked|leaks|hummed|hums|whistled|whistles|baked|bakes|gathered|gathers|returned|returns|arrived|arrives|was|were|is|are|grew|grows|fell|falls|closed|closes|started|starts|stopped|stops|burned|burns|shone|shines|flowed|flows|ran|runs|came|comes|went|goes|sat|sits|remained|remains|stayed|stays|hung|hangs|swung|swings|spun|spins|boiled|boils|glowed|glows|flickered|flickers|creaked|creaks|rattled|rattles)\\b`, 'i'))
-    ?? caption.match(new RegExp(`\\b(?:shared|installed|opened|built|used|repaired|bought|lit|powered|planted|watered|cleaned|painted|fixed|mended|filled|emptied|charged)\\b[^.]*?\\b${COMPOUND_THING}\\b`, 'i'))
+  const compoundThing = caption.match(new RegExp(`^\\s*(?:the\\s+|a\\s+|an\\s+|her\\s+|his\\s+|their\\s+|my\\s+|our\\s+|your\\s+)?${COMPOUND_THING}\\s+(?:rang|rings|stood|stands|opened|opens|turned|turns|worked|works|lit|lights|powered|powers|lifted|lifts|filled|fills|leaked|leaks|hummed|hums|whistled|whistles|baked|bakes|gathered|gathers|returned|returns|arrived|arrives|was|were|is|are|grew|grows|fell|falls|closed|closes|started|starts|stopped|stops|burned|burns|shone|shines|flowed|flows|ran|runs|came|comes|went|goes|sat|sits|remained|remains|stayed|stays|hung|hangs|swung|swings|spun|spins|boiled|boils|glowed|glows|flickered|flickers|creaked|creaks|rattled|rattles|smoked|smokes|rusted|rusts|steamed|steams|bubbled|bubbles|crackled|crackles|dripped|drips|sizzled|sizzles|shaded|shades|covered|covers|blocked|blocks|guarded|guards|watched|watches|faced|faces|joined|joins|marked|marks|powered|powers|waited|waits|disappeared|disappears|vanished|vanishes|carried|carries|brought|brings|took|takes|gave|gives|made|makes|left|leaves|passed|passes|sailed|sails|reached|reaches|led|leads|shook|shakes|swayed|sways|froze|freezes|dried|dries|clicked|clicks|drummed|drums)\\b`, 'i'))
+    ?? caption.match(new RegExp(`\\b(?:shared?|shares|installed|opened|built|used|repaired|bought|buy|buys|lit|powered|planted|watered|cleaned|painted|fixed|mended|filled|emptied|charged)\\b[^.]*?\\b${COMPOUND_THING}\\b`, 'i'))
     ?? caption.match(new RegExp(`\\b(?:through|with|by|from)\\s+(?:a\\s+|an\\s+|the\\s+)?(?:small\\s+|new\\s+|old\\s+)?${COMPOUND_THING}\\b`, 'i'));
   if (compoundThing)
     return compoundThing[1].toLowerCase().split(/\s+/)
       .map((w, i, a) => cap(i === a.length - 1 ? singularOf(w) : w)).join(' ');
+  // Compound beyond the closed list (visible probe 2026-12-24):
+  // 'the bus depot opened' heroed Bus, 'the rice cooker clicked
+  // off' Rice, 'her washing machine shook…' Machine, 'the
+  // school bus waited' School, 'the coconut oil froze' Coconut,
+  // 'the village road turned to mud' Village, 'her school bag
+  // tore' School, 'the paddy field shone' Paddy, 'the ferry
+  // bell rang' Ferry. A material/domain modifier plus an object
+  // head in subject position is one thing on screen whatever
+  // the pairing, so the frame is combinatorial, not another
+  // list of pairs; the verb requirement keeps a walked-past
+  // compound from stealing its subject's line.
+  const genericCompound = caption.match(/^\s*(?:the\s+|a\s+|an\s+|her\s+|his\s+|their\s+|my\s+|our\s+|your\s+)?(?:old\s+|small\s+|new\s+|big\s+|large\s+)?(waterfall|bus|school|rice|washing|fishing|village|paddy|ferry|coconut|banyan|bamboo|clay|iron|tin|wooden|paper|stone|glass|brass|copper|leather|plastic|water|tea|fish|boat|train|kitchen|garden|market|river|mud|brick|thatch(?:ed)?|solar|hand|foot|bicycle|motor|electric|kerosene|mustard|sesame|groundnut|jute|cotton|silk|wool(?:len)?|oil)\s+(depots?|cookers?|machines?|buses|bus|nets?|roads?|fields?|bells?|oils?|trees?|bags?|bridges?|pots?|gates?|roofs?|pools?|lamps?|stoves?|ovens?|wells?|pumps?|tanks?|fans?|phones?|stalls?|markets?|schools?|halls?|gardens?|lights?|boats?|trains?|mills?|filters?|baskets?|mats?|ropes?|ploughs?|plows?|carts?|rickshaws?|ferries|ferry|lanterns?|buckets?|jars?|bottles?|boxes?|doors?|windows?|walls?|floors?|paths?|lanes?|ponds?|canals?|embankments?|sheds?|huts?|houses?|shops?|offices?|stations?|stops?|shelters?|kites?|slabs?|sacks?|bundles?|stacks?|piles?|racks?|kettles?)\s+(?:opened|opens|clicked|clicks|shook|shakes|waited|waits|swayed|sways|froze|freezes|dried|dries|turned|turns|kept|keeps|creaked|creaks|tore|tears|shone|shines|drummed|drums|rang|rings|held|holds|shaded|shades|stood|stands|worked|works|lit|lights|leaked|leaks|hummed|hums|whistled|whistles|gathered|gathers|returned|returns|arrived|arrives|was|were|is|are|grew|grows|fell|falls|closed|closes|started|starts|stopped|stops|burned|burns|flowed|flows|ran|runs|came|comes|went|goes|sat|sits|remained|remains|stayed|stays|hung|hangs|swung|swings|spun|spins|boiled|boils|glowed|glows|flickered|flickers|rattled|rattles|filled|fills|powered|powers|lifted|lifts|baked|bakes|crossed|crosses|left|leaves|passed|passes|sailed|sails|reached|reaches|led|leads|carried|carries|disappeared|disappears|vanished|vanishes|brought|brings|took|takes|gave|gives|made|makes|blocked|blocks|covered|covers|marked|marks|joined|joins|faced|faces|watched|watches|guarded|guards|smoked|smokes|rusted|rusts|steamed|steams|bubbled|bubbles|crackled|crackles|dripped|drips|sizzled|sizzles|flickered|flickers)\b/i);
+  if (genericCompound)
+    return cap(genericCompound[1].toLowerCase()) + ' ' + cap(singularOf(genericCompound[2].toLowerCase()));
+  // Container-of subject (visible probe 2026-12-24): 'a pot
+  // of tea steamed on the stove' heroed On, a preposition;
+  // 'a basket of mangoes sold for forty taka' Taka, the
+  // price; 'two baskets of rice stood near the kitchen'
+  // Kitchen; 'three bundles of jute lay by the river' River —
+  // the place or price after the subject, never the thing in
+  // the container, which is the object on screen (blind
+  // comments already prefer contents: sack of floss Floss,
+  // jar of pollen Pollen). Subject position only, so a
+  // container merely carried past does not steal its line,
+  // and a figure subject ('forty taka bought a basket of
+  // rice') already headlines above.
+  const containerOf = caption.match(/^\s*(?:a\s+|an\s+|the\s+|one\s+|two\s+|three\s+|four\s+|five\s+|six\s+|seven\s+|eight\s+|nine\s+|ten\s+|\d+\s+)?(?:baskets?|pots?|sacks?|jars?|bottles?|box(?:es)?|cups?|plates?|bundles?|bags?|buckets?|tins?|drums?|bowls?|glasses|crates?|shelves|stacks?|piles?)\s+of\s+(?:fresh\s+|hot\s+|cold\s+|dry\s+|wet\s+|ripe\s+|raw\s+|cooked\s+|boiled\s+|fried\s+|ground\s+|chopped\s+|sliced\s+|peeled\s+|washed\s+|dried\s+|smoked\s+|salted\s+|packed\s+|wrapped\s+|wooden\s+|clay\s+|iron\s+|tin\s+|brass\s+|copper\s+|glass\s+|paper\s+|bamboo\s+|jute\s+|cotton\s+|silk\s+|leather\s+|plastic\s+|stone\s+|mud\s+|brick\s+|woven\s+|carved\s+|painted\s+|broken\s+|cracked\s+|torn\s+|rusty\s+|shiny\s+|bright\s+|dark\s+|pale\s+|golden\s+|silver\s+|red\s+|blue\s+|green\s+|white\s+|black\s+|brown\s+|yellow\s+|orange\s+|pink\s+|purple\s+|grey\s+|gray\s+)*(?:\w+\s+)?(\w+)\s+(?:steamed|steams|sold|sells|stood|stands|lay|lies|sat|sits|waited|waits|rested|rests|cooled|cools|glowed|glows|lifted|lifts|hung|hangs|remained|remains|stayed|stays|was|were|is|are|filled|fills|covered|covers|blocked|blocks|shaded|shades|guarded|guards|watched|watches|faced|faces|joined|joins|marked|marks|powered|powers|gathered|gathers|returned|returns|arrived|arrives|grew|grows|fell|falls|closed|closes|started|starts|stopped|stops|burned|burns|flowed|flows|ran|runs|came|comes|went|goes|disappeared|disappears|vanished|vanishes|brought|brings|took|takes|gave|gives|made|makes|carried|carries|crossed|crosses|left|leaves|passed|passes|sailed|sails|reached|reaches|led|leads|opened|opens|turned|turns|kept|keeps|creaked|creaks|tore|tears|shone|shines|rang|rings|held|holds|worked|works|lit|lights|leaked|leaks|hummed|hums|whistled|whistles|baked|bakes|boiled|boils|flickered|flickers|rattled|rattles|smoked|smokes|rusted|rusts|bubbled|bubbles|crackled|crackles|dripped|drips|sizzled|sizzles|shook|shakes|swayed|sways|froze|freezes|dried|dries|clicked|clicks|drummed|drums)\b/i);
+  if (containerOf
+    && !HERO_STOP.has(containerOf[1].toLowerCase())
+    && !HERO_ADJECTIVES.has(containerOf[1].toLowerCase())
+    && !EYEBROW_VERBS.has(containerOf[1].toLowerCase()))
+    return cap(containerOf[1]);
+  // Ditransitive thing over recipient (visible probe
+  // 2026-12-24): 'she gave the children fresh mangoes' heroed
+  // Children, 'he showed the visitors the old lighthouse'
+  // Visitors, 'she sent her daughter a letter' Daughter — the
+  // person receiving, not the thing given, which is the object
+  // on screen. A named person giver is the same frame ('the
+  // teacher told the students a story' heroed Teacher, 'an old
+  // woman handed the boy a coin' Woman); a non-person subject
+  // ('the river gave the village water') keeps its line. A
+  // recipient with no thing after it ('he taught
+  // children under the big tree') keeps the recipient.
+  const ditransitive = caption.match(/^\s*(?:she|he|they|we|you|i|(?:the\s+|a\s+|an\s+|her\s+|his\s+|their\s+|my\s+|our\s+|your\s+)?(?:old\s+|young\s+|small\s+|big\s+|large\s+|little\s+)?(?:teachers?|farmers?|wom[ae]n|m[ae]n|mothers?|fathers?|grandmothers?|grandfathers?|shopkeepers?|keepers?|bakers?|millers?|fisherm[ae]n|sailors?|merchants?|traders?|workers?|children|villagers?|travellers?|travelers?|students?|boys?|girls?|daughters?|sons?|sisters?|brothers?|wives|husbands?|friends?|neighbours?|neighbors?|doctors?|nurses?|priests?|kings?|queens?|chiefs?|elders?|famil(?:y|ies)|people|visitors?|guests?|hosts?|cooks?|drivers?|captains?|porters?|weavers?|potters?|blacksmiths?|carpenters?|tailors?|gardeners?|shepherds?|hunters?|vendors?|sellers?|buyers?|owners?|masters?|servants?|maids?|child|lad(?:y|ies)|gentlem[ae]n|widows?|orphans?|beggars?|pilgrims?|monks?|nuns?|poets?|singers?|artists?|writers?|leaders?|officers?|soldiers?|guards?|watchm[ae]n|postm[ae]n|milkm[ae]n|boatm[ae]n|ferrym[ae]n))\s+(?:gave|gives|showed|shows|taught|teaches|handed|hands|sent|sends|offered|offers|passed|passes|brought|brings|told|tells|sold|sells|lent|lends|paid|pays|fed|feeds|served|serves)\s+(?:the\s+|her\s+|his\s+|their\s+|my\s+|our\s+|your\s+)?\w+\s+(?:a\s+|an\s+|the\s+|some\s+|fresh\s+|hot\s+|cold\s+|new\s+|old\s+|small\s+|big\s+|large\s+|little\s+)*(\w+)(?:,|\s+(?:on|in|at|with|under|beside|behind|across|over|into|onto|to|for|from|before|after|near|by|through|about|against|between|among|inside|outside|above|below|along|around|of)\b|\.|$)/i);
+  if (ditransitive
+    && !HERO_STOP.has(ditransitive[1].toLowerCase())
+    && !HERO_ADJECTIVES.has(ditransitive[1].toLowerCase())
+    && !EYEBROW_VERBS.has(ditransitive[1].toLowerCase())
+    && !/^(?:years?|months?|weeks?|days?|hours?|minutes?|time|way|home|back|out|off|up|down|away|over|it|them|him|her|us|me|you|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|first|last|more|less|much|many|some|any|all|none|nothing|something|everything)$/i.test(ditransitive[1]))
+    return cap(ditransitive[1]);
+  // Worked object over instrument/location (visible probe
+  // 2026-12-24): pronoun subject + transitive verb + object,
+  // then a prepositional phrase stole the hero — 'she ground
+  // turmeric on the stone slab' heroed Stone, 'he cut the rope
+  // with a rusty knife' Rusty, 'he caught fish with a bamboo
+  // net' Net, 'she washed clothes at the tube well' Tube,
+  // 'she sold vegetables at the village market' Village, 'he
+  // taught children under the big tree' Tree, 'she cooked rice
+  // on a clay oven' Oven, 'she ground rice into flour' Ground.
+  // The thing worked is the object on screen; the instrument
+  // and place are setting. Compound worked objects above keep
+  // their whole name ('opened the tea stall'); a named person
+  // subject ('the women carried baskets') keeps her line.
+  const workedObject = caption.match(/^\s*(?:she|he|they|we|you|i)\s+(?:ground|cut|caught|washed|sold|taught|cooked|loaded|poured|stored|harvested|carried|wrote|sewed|planted|repaired|built|opened|filled|hung|tied|spread|read|dug|sharpened|wove|painted|made|grew|picked|gathered|collected|brought|gave|sent|kept|put|placed|set|found|bought|drew|counted|weighed|measured|mixed|boiled|fried|baked|mended|fixed|cleaned|watered|fed|milked|churned|rowed|pushed|pulled|lifted|dropped|threw|kicked|rang|blew|played|ground|crushed|pounded|sifted|kneaded|rolled|folded|stitched|dyed|soaked|dried|smoked|salted|packed|wrapped|stacked|sorted|peeled|chopped|sliced|grated|stirred|served|delivered|ferried|hauled|dragged|lowered|raised|turned|closed|locked|unlocked|lit|burned|buried|hid|showed|handed|passed|offered|shared|divided|joined|tied|bound|nailed|screwed|hammered|drilled|sawed|carved|shaped|moulded|molded|fired|glazed|polished|scrubbed|swept|mopped|ironed|combed|braided|plaited|threaded|spun|knitted|crocheted|embroidered|printed|stamped|sealed|signed|addressed|posted|mailed|typed|recorded|filmed|photographed)\s+(?:the\s+|a\s+|an\s+|her\s+|his\s+|their\s+|my\s+|our\s+|your\s+|some\s+|fresh\s+|dry\s+|wet\s+|hot\s+|cold\s+|heavy\s+|small\s+|big\s+|large\s+|little\s+|old\s+|new\s+|thick\s+|thin\s+|long\s+|short\s+|wide\s+|narrow\s+|full\s+|empty\s+|clean\s+|dirty\s+|ripe\s+|raw\s+|cooked\s+|boiled\s+|fried\s+|ground\s+|chopped\s+|sliced\s+|peeled\s+|washed\s+|dried\s+|smoked\s+|salted\s+|packed\s+|wrapped\s+|wooden\s+|clay\s+|iron\s+|tin\s+|brass\s+|copper\s+|glass\s+|paper\s+|bamboo\s+|jute\s+|cotton\s+|silk\s+|woollen\s+|woolen\s+|leather\s+|plastic\s+|stone\s+|mud\s+|brick\s+|thatched\s+|woven\s+|carved\s+|painted\s+|broken\s+|cracked\s+|torn\s+|rusty\s+|shiny\s+|bright\s+|dark\s+|pale\s+|golden\s+|silver\s+|red\s+|blue\s+|green\s+|white\s+|black\s+|brown\s+|yellow\s+|orange\s+|pink\s+|purple\s+|grey\s+|gray\s+)*(\w+)(?:,|\s+(?:on|in|at|with|under|beside|behind|across|over|into|onto|to|for|from|before|after|near|by|through|against|between|among|inside|outside|above|below|along|around|toward|towards)\b)/i);
+  if (workedObject
+    && !HERO_STOP.has(workedObject[1].toLowerCase())
+    && (!HERO_ADJECTIVES.has(workedObject[1].toLowerCase())
+      // Noun-capable modifiers are the object here: 'cut the
+      // rope with…' heroes Rope, not Rusty.
+      || /^(?:rope|steel|brass|iron|glass|paper|winter|summer|spring|oil|cedar|love)$/i.test(workedObject[1]))
+    && !EYEBROW_VERBS.has(workedObject[1].toLowerCase())
+    && !/^(?:years?|months?|weeks?|days?|hours?|minutes?|time|way|home|back|out|off|up|down|away|over|it|them|him|her|us|me|you|one|two|three|first|last|more|less|much|many|some|any|all|none|nothing|something|everything)$/i.test(workedObject[1]))
+    return cap(workedObject[1]);
   // Vehicle subject with a time adjunct (visible probe
   // 2026-12-24): 'the train crossed the river before sunrise'
   // heroed Sunrise — the clock, not the thing moving. The
   // vehicle headlines; a time word as its own subject
   // ('Sunrise coloured the river') is untouched.
-  const vehicleTime = caption.match(/^\s*(?:the\s+|a\s+|an\s+)?(train|ferry|boat|bus|ship|tram)\s+(?:crossed|crosses|left|leaves|arrived|arrives|returned|returns|reached|reaches|passed|passes|sailed|sails|travelled|traveled|travels)\b[^.]*\b(?:before|after|at|by)\s+(?:sunrise|sunset|dawn|dusk|noon|midnight|morning|evening|night)\b/i);
+  const vehicleTime = caption.match(/^\s*(?:the\s+|a\s+|an\s+)?(train|ferry|boat|bus|ship|tram)\s+(?:crossed|crosses|left|leaves|arrived|arrives|returned|returns|reached|reaches|passed|passes|sailed|sails|travelled|traveled|travels)\b/i);
   if (vehicleTime) return cap(vehicleTime[1]);
+  // People mover subject (visible probe 2026-12-24): the
+  // vehicle frame above heroes Ferry/Boat/Train crossing, but
+  // 'the children crossed the river' heroed River, 'the women
+  // crossed the flooded field' Field, 'villagers crossed the
+  // bridge' Bridge — the place crossed, not the people the
+  // scene follows. Same mover logic, person subject; a place
+  // as its own subject ('the river flooded the village') is
+  // untouched.
+  const peopleMover = caption.match(/^\s*(?:the\s+|a\s+|an\s+)?(?:old\s+|young\s+|tired\s+|hungry\s+)?(children|women|men|farmers?|travellers?|travelers?|workers?|families|villagers?|drivers?|passengers?|students?|boys?|girls?|people|fishermen|sailors?|merchants?|pilgrims?|refugees?|shepherds?|hunters?|traders?|porters?|labourers?|laborers?|captains?|teachers?|mothers?|fathers?|woman|man)\s+(?:crossed|crosses|traversed|traverses)\b/i);
+  if (peopleMover) return cap(peopleMover[1]);
+  // Comparative subject (visible probe 2026-12-24): 'Rice
+  // costs more than lentils this year' heroed Lentils — the
+  // thing compared against, not the subject being priced.
+  const comparativeSubject = caption.match(/^\s*(?:the\s+|a\s+|an\s+)?(\w+)\s+(?:costs?|weighs?|earns?|sells?|pays?|holds?|carries|lasts?)\s+(?:more|less)\s+than\b/i);
+  if (comparativeSubject && !HERO_STOP.has(comparativeSubject[1].toLowerCase())
+    && !HERO_ADJECTIVES.has(comparativeSubject[1].toLowerCase()))
+    return cap(comparativeSubject[1]);
   const existential = caption.match(/^\s*there(?:'s|\s+(?:is|are|was|were))\s+(?:a\s+|an\s+|the\s+)?(?:(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|\d+)\s+)?(\w+)(?:\s+(\w+))?/i);
   if (existential && !/^no$/i.test(existential[1])) {
     const first = existential[1], second = existential[2];
@@ -2145,6 +2245,16 @@ function heroFrameOf(caption: string): string | null {
     if (!HERO_STOP.has(presented.toLowerCase()) && !EYEBROW_VERBS.has(presented.toLowerCase()))
       return cap(presented);
   }
+  // Took-time-to-verb frame (visible probe 2026-12-24):
+  // 'Trust took years to build' heroed Build, the infinitive,
+  // not the thing the line is about. The subject that took the
+  // time headlines; a person subject ('she took years to
+  // learn') is a stop word and falls through.
+  const tookTime = caption.match(/^\s*(?:the\s+|a\s+|an\s+|her\s+|his\s+|their\s+|my\s+|our\s+)?(\w+)\s+took\s+(?:\w+\s+){0,3}?(?:years?|months?|weeks?|days?|hours?|lifetime|ages?)\s+to\s+\w+\b/i);
+  if (tookTime && !HERO_STOP.has(tookTime[1].toLowerCase())
+    && !HERO_ADJECTIVES.has(tookTime[1].toLowerCase())
+    && !EYEBROW_VERBS.has(tookTime[1].toLowerCase()))
+    return cap(tookTime[1]);
   return null;
 }
 const mainNounCache = new Map<string, string | null>();
@@ -2159,8 +2269,91 @@ export function mainNounOf(caption: string): string | null {
 function mainNounOfInner(caption: string): string | null {
   const affirmed = affirmedForHero(caption);
   if (affirmed && affirmed !== caption.trim()) {
-    const inner = mainNounOf(affirmed);
-    if (inner) return inner;
+    // The affirmed remainder is the whole truth of the line:
+    // 'No boat came that day' heroed Boat, 'No rain fell' Rain,
+    // 'there was no bridge across the river' Across - the absent
+    // thing (or a stray preposition) headlining typography for
+    // what the line says is NOT there (visible probe
+    // 2026-12-24). If the remainder names nothing present, the
+    // hero is honestly null; present controls ('without
+    // electricity, the pots...') still hero from the remainder.
+    return mainNounOf(affirmed);
+  }
+  // Opener adjunct / partitive quantifier is setting, not the
+  // hero (visible probe 2026-12-24): 'After the rain, the road
+  // turned to mud' heroed Rain, 'During the monsoon, the
+  // village road disappeared' Monsoon, 'In the morning, the
+  // ferry crossed the river' River — the time/place frame
+  // headlining instead of the main clause's subject. 'Half the
+  // village left' heroed Half, 'Most of the rice was stored'
+  // Most — the quantifier, not the thing quantified. Strip the
+  // frame and hero the remainder; an 'of' landscape opener
+  // ('in a river of money, …') keeps its own frame below.
+  const openerAdjunct = caption.match(/^\s*(?:in|on|at|after|before|during|by|near|beside|under|over|across|through|within|outside|inside|behind|beyond)\s+(?![\w'-]+\s+of\b)(?:the\s+|a\s+|an\s+|her\s+|his\s+|their\s+|my\s+|our\s+|your\s+)?[\w'-]+(?:\s+[\w'-]+){0,2},\s+(.+)$/i);
+  if (openerAdjunct) {
+    const rest = mainNounOf(openerAdjunct[1]);
+    if (rest) return rest;
+  }
+  const partitive = caption.match(/^\s*(?:half|most|part|rest|much|many|some|all|each|both)\s+(?:of\s+)?((?:the\s+|a\s+|an\s+|her\s+|his\s+|their\s+|my\s+|our\s+|your\s+)?.+)$/i);
+  if (partitive && !/^(?:of\s+)?(?:the\s+)?(?:time|day|night|morning|evening|year|way)\b/i.test(partitive[1])) {
+    const rest = mainNounOf(partitive[1]);
+    if (rest) return rest;
+  }
+  // Focus / contrast subject is the hero (visible probe
+  // 2026-12-24): 'Not the boat, but the bridge carried them
+  // across' heroed Not, 'not the rain, but the wind broke the
+  // old tree' Old, 'Only the children crossed the river' and
+  // 'Even the old ferry crossed the flooded river' River —
+  // the particle, the adjective or the place crossed, never
+  // the subject the line itself focuses. The focused subject
+  // head (last word before its verb, adjectives skipped)
+  // headlines; a focus particle before a time/place frame
+  // ('Even in winter, …') is setting and falls through.
+  const focusSubjectOf = (clause: string): string | null => {
+    const tokens = clause.toLowerCase().replace(/[^a-z'-]+/g, ' ').trim().split(/\s+/)
+      .filter(t => t && !/^(?:the|a|an)$/.test(t));
+    const head: string[] = [];
+    for (const t of tokens) {
+      if (EYEBROW_VERBS.has(t)
+        || /^(?:could|would|will|shall|should|may|might|must|is|are|was|were|has|have|had|did|does|do|remained|remains|stayed|stays|stood|stands|sat|sits|lay|lies|broke|filled|reached|covered|blocked|joined|faced|watched|guarded|powered|lifted|gathered|returned|closed|started|stopped|burned|flowed|smoked|rusted|steamed|bubbled|crackled|dripped|sizzled|flickered|creaked|rattled|hummed|whistled|leaked|glowed|boiled|spun|swung|hung|grew|shone|froze|dried|turned|worked|opened|waited|shook|clicked|tore|held|shaded|kept|marked|disappeared|vanished|brought|carried|crossed|and|that|who|which|in|on|at|to|from|with|for|by|of|before|after|during|near|under|over|across|through|into|onto|beside|behind)$/.test(t)) break;
+      head.push(t);
+      if (head.length > 3) break;
+    }
+    const noun = [...head].reverse().find(t =>
+      !HERO_STOP.has(t) && !HERO_ADJECTIVES.has(t) && !EYEBROW_VERBS.has(t));
+    return noun ? noun.replace(/^./, c => c.toUpperCase()) : null;
+  };
+  // Long spatial opener is setting too (visible probe
+  // 2026-12-24): 'In the middle of the river, a small boat
+  // waited' heroed Middle, 'At the edge of the village, an
+  // old well stood' Edge, 'On the far side of the field, a
+  // mango tree…' Far, 'In the heart of the forest, a clear
+  // spring…' Heart, 'At the top of the hill, a small temple
+  // stood' Top — the spatial-part noun, not the main clause's
+  // subject. The generic opener below excludes 'word of' to
+  // protect a landscape-of opener ('in a river of money, …'
+  // keeps its frame); a spatial part of a place is never that
+  // landscape, so it strips and the main clause headlines.
+  const spatialOpener = caption.match(/^\s*(?:in|on|at|near|by|beside|under|over|across|through|beyond|behind)\s+(?:the\s+)?(?:far\s+|near\s+|other\s+|upper\s+|lower\s+)?(?:middle|edge|heart|top|bottom|side|end|bend|bank|shore|foot|mouth|centre|center|corner|outskirts|depths|surface|shadow|shade)\s+of\s+(?:the\s+|a\s+|an\s+)?[\w'-]+(?:\s+[\w'-]+){0,2},\s+(.+)$/i);
+  if (spatialOpener) {
+    // 'a clear spring bubbled' heroes null on its own (spring
+    // is adjective-listed), so the subject head itself is the
+    // last resort — never the spatial noun.
+    const subjectHead = spatialOpener[1].match(/^\s*(?:the\s+|a\s+|an\s+)?(?:\w+\s+)?(\w+)\s+(?:bubbled|bubbles|stood|stands|waited|waits|sat|sits|lay|lies|rose|rises|fell|falls|grew|grows|shone|shines|flowed|flows|ran|runs|came|comes|went|goes|remained|remains|stayed|stays|hung|hangs|opened|opens|closed|closes|turned|turns|worked|works|was|were|is|are)\b/i);
+    const rest = mainNounOf(spatialOpener[1]) ?? focusSubjectOf(spatialOpener[1])
+      ?? (subjectHead && !HERO_STOP.has(subjectHead[1].toLowerCase())
+        ? subjectHead[1].replace(/^./, c => c.toUpperCase()) : null);
+    if (rest) return rest;
+  }
+  const contrastFocus = caption.match(/^\s*(?:it\s+(?:was|is)\s+)?not\s+[^;]+?\bbut\s+(.+)$/i);
+  if (contrastFocus) {
+    const focused = focusSubjectOf(contrastFocus[1]);
+    if (focused) return focused;
+  }
+  const focus = caption.match(/^\s*(?:only|even)\s+(?!(?:in|on|at|after|before|during|when|if|as|by|near|under|over|across|through)\b)(.+)$/i);
+  if (focus) {
+    const focused = focusSubjectOf(focus[1]);
+    if (focused) return focused;
   }
   const heroFrame = heroFrameOf(caption);
   if (heroFrame) return heroFrame;
@@ -3313,7 +3506,7 @@ function mainNounOfInner(caption: string): string | null {
       if (/^market$/i.test(words[j] ?? '') && /^(woman|man|seller|trader|vendor|girl|boy)$/i.test(words[j + 1] ?? '')) j++; // market woman heroes Woman, not Market
       while (j < words.length && (HERO_ADJECTIVES.has(words[j].toLowerCase()) || (/^(?:clay|earthen|terracotta|bamboo|cane|straw|leather|copper|bronze|tin|marble|granite)$/i.test(words[j]) && !!words[j + 1] && !EYEBROW_VERBS.has(words[j + 1].toLowerCase()) && !/^(?:into|in|on|for|with|and|from|to|over|under|through|across|around|beside|behind|near|at|by|of)$/i.test(words[j + 1])) || /(?:less|ful|ous|ive)$/i.test(words[j]) || (/(?:ing|ly)$/i.test(words[j]) && !/^(?:warning|morning|evening|king|ring|spring|string|thing|ceiling|seedling|sibling)$/i.test(words[j])) || (/(?:ed)$/i.test(words[j]) && words[j].length > 4)
         || /^(hundred|thousand|million|billion|dozen|few|many|several)$/i.test(words[j])
-        || /(?:est)$/i.test(words[j]))) j++; // weakest germs -> Germs, a hundred years -> Years
+        || (/(?:est)$/i.test(words[j]) && !EST_NOUN.test(words[j])))) j++; // weakest germs -> Germs, a hundred years -> Years
       if (words[j] && /['’]s$/i.test(words[j]) && words[j + 1]
         && !/^(?:voice|face|hands?|name|words|smile|eyes|heart)$/i.test(words[j + 1])) { // her grandmother's recipe -> Recipe, the owner is not the picture; her teacher's voice -> Teacher, an attribute head pictures its owner
         j++;
@@ -3324,7 +3517,7 @@ function mainNounOfInner(caption: string): string | null {
         return w.replace(/'s$/i, '').replace(/^./, c => c.toUpperCase());
     }
   }
-  const content = words.filter(w => w.length > 3 && !HERO_STOP.has(w.toLowerCase()) && !HERO_ADJECTIVES.has(w.toLowerCase()) && !HERO_NOT_NOUN.has(w.toLowerCase()) && !/est$/i.test(w)
+  const content = words.filter(w => w.length > 3 && !HERO_STOP.has(w.toLowerCase()) && !HERO_ADJECTIVES.has(w.toLowerCase()) && !HERO_NOT_NOUN.has(w.toLowerCase()) && (!/est$/i.test(w) || EST_NOUN.test(w))
     && (!/(?:ing|ly)$/i.test(w) || /^(?:warning|morning|evening|king|ring|spring|string|thing|ceiling|seedling|sibling)$/i.test(w)) && !(/(?:ed)$/i.test(w) && w.length > 4) // sleeping dogs; seed/bed are nouns hero Dogs/Ash, not Sleeping; adverbs are not heroes
     && !/^(hundred|thousand|million|billion|dozen|years?|months?)$/i.test(w) // two hundred years heroes Smoke, not Hundred
     && !EYEBROW_VERBS.has(w.toLowerCase()) && !/^(how|why|what|when|where|who)$/i.test(w));

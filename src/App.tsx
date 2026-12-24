@@ -5,7 +5,7 @@ import {planPulseEmotion} from './utils/pulseEmotion';
 import { recordPulseCorrection } from './utils/pulsePreferences';
 import { createProjectHistory, projectHistoryReducer, undoTarget, redoTarget } from './utils/projectHistory';
 import {handDeleteScene,prepareGeneratedTimelineCommit,preserveManualEdits} from './utils/pulseUiCommit';
-import {applyGeneratedProjectCommit,applyHandElementPatch} from './utils/manualEdit';
+import {applyGeneratedProjectCommit,applyHandElementPatch,markManualFields} from './utils/manualEdit';
 import {claimGenBuild,GenBuildAlreadyRunning,GenBuildCancelled,genProgressIsFinal,nextGenProgress,raceGenBuild,releaseGenBuild,yieldToPaint,type GenBuildToken,type GenProgress} from './utils/genProgress';
 import {GenProgressBar} from './components/GenProgressBar';
 import { KinoAgentBar } from './components/KinoAgentBar';
@@ -572,7 +572,11 @@ export default function App() {
       ...proj, scenes, aspectRatio: meta.aspectRatio, name: meta.title || proj.name,
       audioTrackId: meta.audioTrackId, audioMuted: false, showCaptions: true,
       backgroundMusic: { ...createDefaultBackgroundMusicConfig(meta.audioTrackId), enabled: true, source: 'library' as const, trackId: meta.audioTrackId, baseVolume: 0.32, duckDepth: 0.65 },
-    } : {...proj, scenes});
+    // Non-meta apply re-directs her own scenes ("Make scenes
+    // different" / "Fix safe issues"): it must walk through the
+    // same preservation door as Build Scenes, or her moved layers,
+    // deletions and hand-added scenes vanish in one click.
+    } : {...proj, scenes: preserveManualEdits(proj.scenes, scenes)});
     if (meta) {
       // Land the user on the new video: first scene, from the start, playing.
       // Without this the modal hid the editor and the old scene index stayed,
@@ -852,8 +856,9 @@ export default function App() {
                   elements: scene.elements.map((el) =>
                     // Her hand on this layer: a content patch is carried
                     // over whole by Build Scenes regeneration (2026-12-24),
-                    // but lock/hide alone are field-level choices — they
-                    // must not freeze the stale layer whole.
+                    // but lock/hide/sound/timing/motion settings alone are
+                    // field-level choices — they must not freeze the
+                    // stale layer whole.
                     el.id === elementId && canPatchLayer(el, patch) ? applyHandElementPatch(el, patch) : el
                   ),
                 }
@@ -899,6 +904,7 @@ export default function App() {
         ...target,
         manualEdit: true,
         manualAdded: true,
+        agentEdited: undefined,
         id: newId,
         x: Math.min(92 - target.width, target.x + 4),
         y: Math.min(90 - target.height, target.y + 4),
@@ -925,7 +931,10 @@ export default function App() {
             ...scene,
             elements: scene.elements.map((el) =>
               el.id === elementId && !el.locked
-                ? { ...el, manualEdit: true, manualFields: undefined, manualOrigin: el.manualOrigin ?? (el.manualAdded ? undefined : `${el.type}|${el.label}`), zIndex: Math.max(1, el.zIndex + (direction === 'up' ? 1 : -1)) }
+                // Bring-forward/send-back is a zIndex choice only:
+                // field-level, so Build Scenes still lands the
+                // regenerated layer underneath her order.
+                ? markManualFields(el, { zIndex: Math.max(1, el.zIndex + (direction === 'up' ? 1 : -1)) })
                 : el
             ),
           };
@@ -941,6 +950,9 @@ export default function App() {
         ...proj,
         scenes: proj.scenes.map((s, idx) => (idx === safeSceneIndex
           ? { ...s, ...patch, manualFields: [...new Set([...(s.manualFields ?? []), ...Object.keys(patch)])],
+              // A field she now sets by hand is no longer merely
+              // agent-set: the agent must not revise it later.
+              agentFields: (s.agentFields ?? []).filter(f => !Object.keys(patch).includes(f)),
               // First hand edit of the caption: remember the generated
               // caption so Build Scenes still matches this scene.
               ...(patch.caption !== undefined && patch.caption !== s.caption && !s.manualCaptionOrigin
@@ -953,11 +965,13 @@ export default function App() {
 
   const handleAutoFoleyScene = useCallback((mode: 'smart' | 'classic' | 'replace' = 'smart') => {
     if(mode==='replace'&&!window.confirm('Re-score all unlocked, enabled sound effects in this scene? Manually assigned effects may be replaced. Muted and locked effects are retained.'))return;
-    // Her explicit Foley choice is a manual edit: mark changed layers
-    // so Build Scenes regeneration does not silently re-score them.
+    // Her explicit Foley choice is a manual edit: mark the soundFx
+    // field on changed layers so Build Scenes regeneration does not
+    // silently re-score them — field-level, so the regenerated
+    // layer still lands underneath her sound.
     const scoredElements = (mode==='classic'?legacyScoreSceneFoley(activeScene):autoScoreSceneFoley(activeScene,mode==='replace')).map((el, index) => activeScene.elements[index].locked ? activeScene.elements[index]
       : el.soundFx!==activeScene.elements[index].soundFx
-        ? { ...el, manualEdit: true, manualFields: undefined, manualOrigin: el.manualOrigin ?? (el.manualAdded ? undefined : `${el.type}|${el.label}`) }
+        ? markManualFields(activeScene.elements[index], { soundFx: el.soundFx })
         : el);
     const changed=scoredElements.filter((el,i)=>el.soundFx!==activeScene.elements[i].soundFx);
     if(!changed.length){showToast('No new SFX needed; existing assignments preserved.');return;}
@@ -979,7 +993,9 @@ export default function App() {
         idx === safeSceneIndex
           // Clearing SFX by hand must survive regeneration too —
           // otherwise Build Scenes brings back sounds she removed.
-          ? { ...s, elements: s.elements.map((el) => el.locked || !el.soundFx ? el : ({ ...el, soundFx: undefined, manualEdit: true, manualFields: undefined, manualOrigin: el.manualOrigin ?? (el.manualAdded ? undefined : `${el.type}|${el.label}`) })) }
+          // Field-level: only the cleared sound is hers, the
+          // regenerated layer underneath still lands.
+          ? { ...s, elements: s.elements.map((el) => el.locked || !el.soundFx ? el : markManualFields(el, { soundFx: undefined })) }
           : s
       ),
     }));
@@ -1011,6 +1027,7 @@ export default function App() {
                 transition,
                 transitionDuration: duration !== undefined ? duration : s.transitionDuration,
                 transitionSource: 'manual', transitionReason: undefined,
+                agentFields: (s.agentFields ?? []).filter(f => f !== 'transition'),
               }
             : s
         ),
@@ -1035,6 +1052,7 @@ export default function App() {
                 transition,
                 transitionDuration: duration,
                 transitionSource: 'manual', transitionReason: undefined,
+                agentFields: (s.agentFields ?? []).filter(f => f !== 'transition'),
               }
         ),
       }));
@@ -1562,7 +1580,10 @@ export default function App() {
     mutateActiveProject((proj) => ({
       ...proj,
       scenes: proj.scenes.map((scene, idx) => idx === safeSceneIndex
-        ? { ...scene, elements: scene.elements.map(e => patches.has(e.id) ? { ...e, ...patches.get(e.id), manualEdit: true, manualFields: undefined, manualOrigin: e.manualOrigin ?? (e.manualAdded ? undefined : `${e.type}|${e.label}`) } : e) }
+        // Her stagger timing is a field-level choice (clip window +
+        // in/out animation): regeneration keeps her timing but the
+        // layer content underneath still refreshes.
+        ? { ...scene, elements: scene.elements.map(e => patches.has(e.id) ? markManualFields(e, patches.get(e.id)!) : e) }
         : scene),
     }));
     showToast(`Staggered ${patches.size} layers in/out layer by layer`);

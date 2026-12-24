@@ -304,6 +304,24 @@ const SUBJECTS: readonly { subject: string; rx: RegExp }[] = [
   { subject: 'harmonica', rx: /\b(harmonicas?|mouth organ)\b|হারমোনিকা|মাউথ অর্গান|हारमोनिका/iu },
   { subject: 'snowmobile', rx: /\b(snowmobiles?|snow scooter)\b|স্নোমোবাইল|स्नो मोबाइल/iu },
   { subject: 'roundhouse', rx: /\b(roundhouse|railway roundhouse)\b|রাউন্ডহাউস|राउंडहाउस/iu },
+  // Round 18 brain subjects. Order matters: combine harvester
+  // before tractor/car words, jet ski is not a scooter, water
+  // tower before tower/house words, concertina is not an accordion.
+  { subject: 'echidna', rx: /\b(echidnas?|spiny anteater)\b|একিডনা|एकिडना/iu },
+  { subject: 'nautilus', rx: /\b(nautilus|chambered nautilus)\b|নটিলাস|नॉटिलस/iu },
+  { subject: 'combine harvester', rx: /\b(combine harvester|harvester machine)\b|কম্বাইন হারভেস্টার|कंबाइन हार्वेस्टर/iu },
+  { subject: 'concertina', rx: /\b(concertinas?)\b|কনসার্টিনা|कॉन्सर्टिना/iu },
+  { subject: 'jet ski', rx: /\b(jet ?ski|personal watercraft)\b|জেট স্কি|जेट स्की/iu },
+  { subject: 'water tower', rx: /\b(water ?tower)\b|পানির টাওয়ার|জলের ট্যাংক|पानी की टंकी|वाटर टावर/iu },
+  // Round 19 brain subjects. Order matters: snow groomer before
+  // snowmobile/car words, grain silo before house/tower words,
+  // hurdy-gurdy is not a guitar.
+  { subject: 'okapi', rx: /\b(okapis?)\b|ওকাপি|ओकापी/iu },
+  { subject: 'mudskipper', rx: /\b(mud ?skippers?)\b|মাডস্কিপার|मडस्किपर/iu },
+  { subject: 'snow groomer', rx: /\b(snow groomer|piste basher|snowcat)\b|স্নো গ্রুমার|পিস্ট বাশার|स्नो ग्रूमर|पिस्ट बाशर/iu },
+  { subject: 'hurdy-gurdy', rx: /\b(hurdy[- ]gurdy)\b|হার্ডি-গার্ডি|हर्डी-गर्डी/iu },
+  { subject: 'hovercraft', rx: /\b(hovercraft|air cushion vehicle)\b|হোভারক্রাফট|होवरक्राफ्ट/iu },
+  { subject: 'grain silo', rx: /\b(grain silo)\b|শস্য সাইলো|अनाज साइलो/iu },
   { subject: 'flower', rx: /\b(flower|flowers|tulip|rose)\b|ফুল|फूल|phool/iu },
   { subject: 'sunflower', rx: /\b(sunflower|sunflowers)\b|সূর্যমুখী|सूरजमुखी/iu },
   { subject: 'apple', rx: /\b(apple|apples)\b|আপেল|सेब|seb/iu },
@@ -567,10 +585,109 @@ const ENTRANCE: Record<string, EntranceAnimation> = {
   float: 'fade', pulse: 'pop', sway: 'fade', 'spin-slow': 'rotate-in', shimmer: 'fade',
 };
 
+type ArtworkBox = { x: number; y: number; width: number; height: number };
+
+/**
+ * Tight per-part box (owner architecture verdict 2026-12-24): a part layer
+ * must own its own box around its own artwork, not the whole slot — with a
+ * shared box every part (flag, mast, hull) is the same 56×56 rectangle, the
+ * topmost part eats every click, and drag/resize/pop act on the slot instead
+ * of the object. The part's paths are remapped from the 1000×1000 artwork
+ * into the part's paint bounds (padded), and the element box becomes that
+ * sub-rectangle of the slot, so the composed picture is pixel-identical
+ * while each layer is separately clickable, movable and animatable.
+ * Stroke width and dash are rescaled by the same factor so line weight on
+ * screen does not change; the region expands symmetrically when a tiny part
+ * would push stroke past the validated cap. Parts carrying coordinate-space
+ * effects we do not rescale (shadow/glow/live compound/corner radius)
+ * keep the shared box rather than rendering wrong.
+ */
+function tightPartBox(
+  bounds: { left: number; top: number; right: number; bottom: number },
+  owned: VectorPath[],
+  box: ArtworkBox,
+): { paths: VectorPath[]; box: ArtworkBox } | null {
+  if (owned.some(path => path.shadow || path.glow || path.innerShadow
+    || path.liveCompound || path.cornerRadius !== undefined)) return null;
+  let { left, top, right, bottom } = bounds;
+  if (![left, top, right, bottom].every(Number.isFinite) || right <= left || bottom <= top) return null;
+  const padX = Math.max(4, (right - left) * 0.02);
+  const padY = Math.max(4, (bottom - top) * 0.02);
+  left -= padX; right += padX; top -= padY; bottom += padY;
+  // Degenerate slivers (a ground line, a mast) still need a grabbable box.
+  const grow = (lo: number, hi: number, min: number) => {
+    const deficit = min - (hi - lo);
+    return deficit > 0 ? [lo - deficit / 2, hi + deficit / 2] as const : [lo, hi] as const;
+  };
+  [left, right] = grow(left, right, 24);
+  [top, bottom] = grow(top, bottom, 24);
+  // Expand until rescaled stroke/dash stay inside validated caps
+  // (stroke width ≤ 80, dash length ≤ 400 in vectorForge validation).
+  const paintStrokes = owned.flatMap(path => (path.paintStack ?? [])
+    .filter(entry => entry.kind === 'stroke'));
+  const maxStroke = Math.max(0, ...owned.map(path => path.width || 0),
+    ...paintStrokes.map(entry => entry.kind === 'stroke' ? entry.width : 0));
+  const maxDash = Math.max(0, ...owned.flatMap(path => path.strokeStyle?.dash ?? []),
+    ...paintStrokes.flatMap(entry => entry.kind === 'stroke' ? entry.strokeStyle?.dash ?? [] : []));
+  const maxPattern = Math.max(0, ...owned.flatMap(path => (path.paintStack ?? [])
+    .flatMap(entry => entry.kind === 'pattern' ? [entry.pattern.size] : [])));
+  for (let i = 0; i < 8; i++) {
+    const scale = 1000 / Math.sqrt((right - left) * (bottom - top));
+    const over = Math.max(maxStroke * scale / 78, maxDash * scale / 390, maxPattern * scale / 235);
+    if (over <= 1) break;
+    const cx = (left + right) / 2, cy = (top + bottom) / 2;
+    const hw = (right - left) / 2 * over, hh = (bottom - top) / 2 * over;
+    left = cx - hw; right = cx + hw; top = cy - hh; bottom = cy + hh;
+  }
+  const regionW = right - left, regionH = bottom - top;
+  // No gain when the part already fills the artwork both ways.
+  if (regionW >= 940 && regionH >= 940) return null;
+  const scale = 1000 / Math.sqrt(regionW * regionH);
+  const clampHandle = (v: number) => Math.max(-1000, Math.min(2000, v));
+  const mapNode = (node: VectorPath['nodes'][number]) => ({
+    x: Math.max(0, Math.min(1000, (node.x - left) * 1000 / regionW)),
+    y: Math.max(0, Math.min(1000, (node.y - top) * 1000 / regionH)),
+    ...(node.in ? { in: [clampHandle((node.in[0] - left) * 1000 / regionW), clampHandle((node.in[1] - top) * 1000 / regionH)] as [number, number] } : {}),
+    ...(node.out ? { out: [clampHandle((node.out[0] - left) * 1000 / regionW), clampHandle((node.out[1] - top) * 1000 / regionH)] as [number, number] } : {}),
+  });
+  const scaleStrokeStyle = (style: NonNullable<VectorPath['strokeStyle']>) => ({
+    ...style,
+    ...(style.dash ? { dash: style.dash.map(d => d * scale) } : {}),
+    ...(style.dashOffset !== undefined
+      ? { dashOffset: Math.max(-1200, Math.min(1200, style.dashOffset * scale)) } : {}),
+  });
+  const paths = owned.map(path => ({
+    ...path,
+    width: (path.width || 0) * scale,
+    nodes: path.nodes.map(mapNode),
+    ...(path.contours ? { contours: path.contours.map(contour => contour.map(mapNode)) } : {}),
+    ...(path.strokeStyle ? { strokeStyle: scaleStrokeStyle(path.strokeStyle) } : {}),
+    // Paint-stack gradient/fill are bounding-box normalized and ride along;
+    // stroke width, dash and pattern tile are user-space and rescale.
+    ...(path.paintStack ? {
+      paintStack: path.paintStack.map(entry => entry.kind === 'stroke'
+        ? { ...entry, width: entry.width * scale,
+            ...(entry.strokeStyle ? { strokeStyle: scaleStrokeStyle(entry.strokeStyle) } : {}) }
+        : entry.kind === 'pattern'
+          ? { ...entry, pattern: { ...entry.pattern, size: Math.max(12, entry.pattern.size * scale) } }
+          : entry),
+    } : {}),
+  }));
+  return {
+    paths,
+    box: {
+      x: box.x + left / 1000 * box.width,
+      y: box.y + top / 1000 * box.height,
+      width: regionW / 1000 * box.width,
+      height: regionH / 1000 * box.height,
+    },
+  };
+}
+
 /**
  * Turn a production into scene layers: one editable element per directed part,
- * all sharing the artwork box so the illustration stays registered while every
- * layer animates on its own PulseCut-directed timing.
+ * each in its own tight box around its own artwork (background/effect parts
+ * keep the full-frame/overscan box), animating on its own directed timing.
  */
 export function pulseVectorForgeElements(
   production: PulseVectorForgeProduction,
@@ -586,12 +703,6 @@ export function pulseVectorForgeElements(
     const clips = (production.graphic.clips ?? [])
       .filter(clip => ownedIndices.includes(clip.target) && ownedIndices.includes(clip.source))
       .map(clip => ({ ...clip, target: ownedIndices.indexOf(clip.target), source: ownedIndices.indexOf(clip.source) }));
-    const partGraphic: VectorGraphic = {
-      title: `${production.graphic.title} — ${entry.name}`,
-      paths: owned,
-      ...(groups.length ? { groups } : {}),
-      ...(clips.length ? { clips } : {}),
-    };
     const intent = entry.animation;
     // Background/effect separation (owner verdict 2026-12-24): a part
     // named Background … is the still background, except atmosphere
@@ -604,9 +715,18 @@ export function pulseVectorForgeElements(
     const isBackground = !!bgPart && !isEffect;
     const loop: LoopAnimation | undefined = isBackground ? undefined
       : intent?.loop && intent.loop !== 'none' ? intent.loop : undefined;
+    // Object parts get their own tight box; background stays full-frame
+    // and the effect layer keeps its overscan (see tightPartBox).
+    const tight = !bgPart ? tightPartBox(entry.bounds, owned, box) : null;
+    const partGraphic: VectorGraphic = {
+      title: `${production.graphic.title} — ${entry.name}`,
+      paths: tight?.paths ?? owned,
+      ...(groups.length ? { groups } : {}),
+      ...(clips.length ? { clips } : {}),
+    };
     const elBox = isEffect
       ? { x: box.x - box.width * 0.015, y: box.y - box.height * 0.015, width: box.width * 1.03, height: box.height * 1.03 }
-      : box;
+      : tight?.box ?? box;
     return {
       id: `${idPrefix}-vf-${entry.id}`,
       type: 'image',
@@ -677,8 +797,13 @@ const COLOR_WORDS: Record<string, string> = {
   लाल: '#c84b54', नीला: '#4379c8', नीली: '#4379c8', हरा: '#4d9161', हरी: '#4d9161', पीला: '#d3a83c', पीली: '#d3a83c', नारंगी: '#da8946', बैंगनी: '#8c61b7', गुलाबी: '#cf7299', सुनहरा: '#c7a05b', काला: '#353d4d', सफ़ेद: '#e7e9e6',
   laal: '#c84b54', neela: '#4379c8', hara: '#4d9161', peela: '#d3a83c', gulabi: '#cf7299',
   ফিরোজা: '#398f91', फ़िरोज़ी: '#398f91', // round 17: teal, the seventh BN/HI colour
+  silver: '#a4b5bd', রুপালি: '#a4b5bd', रूपहला: '#a4b5bd', रुपहला: '#a4b5bd', // round 19: silver, the ninth colour
 };
 const COUNT_WORDS: [RegExp, number][] = [
+  // Round 19: fifteen counts too (first).
+  [/(?:\bfifteen\b|পনেরোটি|পনেরোটা|পনেরো|पंद्रह|pandrah)(?:\s+\S+){0,5}?\s*$/iu, 15],
+  // Round 18: fourteen counts too (first).
+  [/(?:\bfourteen\b|চৌদ্দটি|চৌদ্দটা|চৌদ্দ|चौदह|chaudah)(?:\s+\S+){0,5}?\s*$/iu, 14],
   // Round 17: thirteen counts too (first).
   [/(?:\bthirteen\b|তেরোটি|তেরোটা|তেরো|तेरह|terah)(?:\s+\S+){0,5}?\s*$/iu, 13],
   // Round 16: twelve counts too (first, so no shorter word wins;
@@ -813,6 +938,18 @@ function captionDirection(caption: string, subject: string, all: { subject: stri
     [/\b(screed lowered|screed down)\b|স্ক্রিড নামানো/iu, ' screed lowered'],
     [/\b(drifting|sliding sideways)\b|ড্রিফট করছে|ड्रिफ्ट कर रही/iu, ' drifting'],
     [/\b(grading|levelling|leveling)\b|গ্রেডিং করছে/iu, ' grading'],
+    // Round 18 poses (subject-guarded below).
+    [/\b(tongue[- ]flick|flicking its tongue|tongue flicking)\b|জিভ ঝলক|जीभ झलक/iu, ' tongue flicking'],
+    [/\b(blade angled|angled blade|blade tilted)\b|ব্লেড কোণে|ब्लेड तिरछा/iu, ' blade angled'],
+    [/\b(bend note|note bending|bending a note)\b|বাঁকা সুর|मुड़ी धुन/iu, ' bend note'],
+    [/\b(turntable rotating|rotating turntable)\b|টার্নটেবল ঘুরছে|टर्नटेबल घूम/iu, ' turntable rotating'],
+    [/\b(harvesting|reaping|cutting wheat)\b|ফসল কাটছে|फ़सल काट/iu, ' harvesting'],
+    // Round 19 poses (subject-guarded below).
+    [/\b(auger raised|raised auger)\b|অগার তোলা|ऑगर उठा/iu, ' auger raised'],
+    [/\b(bellows pressed|pressed bellows|bellows closed)\b|বেলো চাপা|धौंकनी दबी/iu, ' bellows pressed'],
+    [/\b(spraying|rooster tail)\b|স্প্রে করছে|स्प्रे कर रही/iu, ' spraying'],
+    [/\b(glowing|lit up)\b|জ্বলজ্বল করছে|चमक रहा/iu, ' glowing'],
+    [/\b(digging deeper|burrowing)\b|গভীর খুঁড়ছে|गहरा खोद/iu, ' digging deeper'],
   ];
   const poseHit = poses.map(([rx, name]) => { const m = rx.exec(caption); return { name, at: m?.index ?? -1, len: m?.[0].length ?? 0 }; })
     // Probing is kiwi/pangolin only; a meerkat digging soil is digging.
@@ -821,13 +958,13 @@ function captionDirection(caption: string, subject: string, all: { subject: stri
       && (hit.name !== ' curled into a ball' || ['pangolin', 'hedgehog', 'armadillo'].includes(subject))
       && (hit.name !== ' flattening' || subject === 'road roller' || subject === 'motor grader')
       && (hit.name !== ' drifting' || subject === 'airship' || subject === 'leafy seadragon' || subject === 'cuttlefish' || subject === 'go-kart')
-      && (hit.name !== ' playing' || ['saxophone', 'violin', 'guitar', 'gramophone', 'harp', 'accordion', 'banjo', 'mandolin', 'ukulele', 'harmonica'].includes(subject))
+      && (hit.name !== ' playing' || ['saxophone', 'violin', 'guitar', 'gramophone', 'harp', 'accordion', 'banjo', 'mandolin', 'ukulele', 'harmonica', 'concertina', 'hurdy-gurdy'].includes(subject))
       && (hit.name !== ' breaching' || ['narwhal', 'dolphin', 'shark'].includes(subject))
       && (hit.name !== ' spraying snow' || subject === 'snowplow')
       && (hit.name !== ' dumping' || subject === 'dump truck')
       && (hit.name !== ' pronking' || subject === 'alpaca')
       && (hit.name !== ' glissando' || subject === 'harp')
-      && (hit.name !== ' bellows stretched' || subject === 'accordion')
+      && (hit.name !== ' bellows stretched' || subject === 'accordion' || subject === 'concertina')
       && (hit.name !== ' door open' || subject === 'greenhouse')
       && (hit.name !== ' plants growing' || subject === 'greenhouse')
       && (hit.name !== ' empty bed raised' || subject === 'dump truck')
@@ -840,13 +977,23 @@ function captionDirection(caption: string, subject: string, all: { subject: stri
       && (hit.name !== ' pumping' || subject === 'concrete pump')
       && (hit.name !== ' bumping' || subject === 'bumper car')
       && (hit.name !== ' tremolo' || ['mandolin', 'ukulele', 'banjo'].includes(subject))
-      && (hit.name !== ' rotating' || ['concrete pump', 'bumper car', 'ferris wheel', 'watermill', 'dutch windmill', 'carousel', 'cement mixer', 'gramophone'].includes(subject))
+      && (hit.name !== ' rotating' || ['concrete pump', 'bumper car', 'ferris wheel', 'watermill', 'dutch windmill', 'carousel', 'cement mixer', 'gramophone', 'roundhouse'].includes(subject))
       && (hit.name !== ' paving' || subject === 'asphalt paver')
       && (hit.name !== ' door glow' || ['igloo', 'teepee', 'yurt'].includes(subject))
       && (hit.name !== ' colour changing' || ['cuttlefish', 'chameleon', 'squid'].includes(subject))
-      && (hit.name !== ' jetting' || ['cuttlefish', 'squid'].includes(subject))
+      && (hit.name !== ' jetting' || ['cuttlefish', 'squid', 'nautilus'].includes(subject))
       && (hit.name !== ' screed lowered' || subject === 'asphalt paver')
-      && (hit.name !== ' grading' || subject === 'motor grader'));
+      && (hit.name !== ' grading' || subject === 'motor grader')
+      && (hit.name !== ' tongue flicking' || subject === 'numbat' || subject === 'echidna')
+      && (hit.name !== ' blade angled' || subject === 'motor grader')
+      && (hit.name !== ' bend note' || subject === 'harmonica')
+      && (hit.name !== ' turntable rotating' || subject === 'roundhouse')
+      && (hit.name !== ' harvesting' || subject === 'combine harvester')
+      && (hit.name !== ' auger raised' || subject === 'combine harvester')
+      && (hit.name !== ' bellows pressed' || subject === 'concertina')
+      && (hit.name !== ' spraying' || subject === 'jet ski' || subject === 'hovercraft')
+      && (hit.name !== ' glowing' || subject === 'water tower' || subject === 'grain silo')
+      && (hit.name !== ' digging deeper' || subject === 'echidna'));
   const pose = poseHit?.name ?? '';
   const accessories: [RegExp, string][] = [
     [/\bsunglasses\b|রোদচশমা/iu, 'sunglasses'],
@@ -871,7 +1018,7 @@ function captionDirection(caption: string, subject: string, all: { subject: stri
   return worn.length ? `${pose} with a ${worn.join(' and ')}` : pose;
 }
 const ROAD_WORDS = /^(road|roads|রাস্তা|रास्ता|सड़क)/iu;
-const CONCRETE_VEHICLES = new Set(['bus', 'truck', 'fire truck', 'tractor', 'helicopter', 'scooter', 'ambulance', 'train', 'rickshaw', 'bicycle', 'bullock cart', 'police car', 'ice cream van', 'cement mixer', 'excavator', 'hot dog cart', 'garbage truck', 'crane truck', 'forklift', 'bulldozer', 'road roller', 'snowplow', 'cable car', 'dump truck', 'tow truck', 'concrete pump', 'bumper car', 'asphalt paver', 'go-kart', 'motor grader', 'snowmobile']);
+const CONCRETE_VEHICLES = new Set(['bus', 'truck', 'fire truck', 'tractor', 'helicopter', 'scooter', 'ambulance', 'train', 'rickshaw', 'bicycle', 'bullock cart', 'police car', 'ice cream van', 'cement mixer', 'excavator', 'hot dog cart', 'garbage truck', 'crane truck', 'forklift', 'bulldozer', 'road roller', 'snowplow', 'cable car', 'dump truck', 'tow truck', 'concrete pump', 'bumper car', 'asphalt paver', 'go-kart', 'motor grader', 'snowmobile', 'combine harvester', 'jet ski', 'snow groomer', 'hovercraft']);
 function detectSceneSubjects(caption: string): DetectedSubject[] {
   const found: (DetectedSubject & { span: [number, number]; roadOnly?: boolean })[] = [];
   for (const entry of SUBJECTS) {
@@ -1061,7 +1208,7 @@ export function directPulseVectorScene(request: PulseVectorForgeRequest): PulseV
   let expanded: DetectedSubject[] = [];
   for (const entry of ranked) {
     if (settingImplied.has(entry.subject) && concreteCount >= 5) continue;
-    for (let i = 0; i < entry.count && expanded.length < 13; i++) expanded.push(entry); // round 17: stage holds thirteen
+    for (let i = 0; i < entry.count && expanded.length < 15; i++) expanded.push(entry); // round 19: stage holds fifteen
   }
   expanded.sort((a, b) => a.index - b.index);
   const variant = detectVariant(caption);

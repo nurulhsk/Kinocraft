@@ -7155,3 +7155,333 @@ test('owner verdict: absent sound source does not sound, idiom negation asserts'
   assert.equal(one('The bell rang at dawn over the harbour.',
     'bell', 'bell toll').sfx, 'bell toll');
 });
+
+test('owner verdict: frozen typography over joined lines composes objects, needed type stays', () => {
+  // One object + typography is not a video: a lazy model
+  // sticking on grammar 'typography' with a grounded hero
+  // (Boat / Children / Train / Women) escaped the stale
+  // repair, which only caught a repeated unspoken hero —
+  // and typography grammar zeroes the layers, so joined
+  // lines rendered as one word of type each.
+  const caps = [
+    'The boat crossed the river past the lighthouse.',
+    'Children carried baskets through the market to school.',
+    'The train reached the station in heavy rain.',
+    'Women filled pots at the village well.',
+  ];
+  const hero = ['Boat', 'Children', 'Train', 'Women'];
+  const mk = (captions: string[], heroes: string[]) =>
+    validateModelPlan({ lines: captions.map((_, i) => ({
+      i, subject: heroes[i].toLowerCase(), visual: heroes[i].toLowerCase(),
+      action: '', hero: heroes[i], eyebrow: '', grammar: 'typography',
+      transition: 'cut', camera: 'static',
+      cueWord: heroes[i].toLowerCase(), sfx: null, bg: null,
+      accent: null, emotion: 'calm', layers: [],
+    })) }, captions, 'sample');
+  const frozen = mk(caps, hero);
+  assert.ok(frozen);
+  // First scene of the run keeps its type (hook); the
+  // frozen rest compose their named objects instead.
+  assert.deepEqual(frozen.lines.map(l => l.grammar),
+    ['typography', 'subject', 'subject', 'subject']);
+  assert.deepEqual(frozen.lines.map(l => l.hero), ['Boat', '', '', '']);
+  assert.deepEqual(frozen.lines[1].layers.map(x => x.object),
+    ['children', 'baskets', 'market', 'school']);
+  assert.deepEqual(frozen.lines[3].layers.map(x => x.cueWord),
+    ['women', 'pots', 'village', 'well']);
+  // A lone typography line is a choice, not a freeze.
+  const lone = mk([caps[0]], ['Boat']);
+  assert.ok(lone);
+  assert.equal(lone.lines[0].grammar, 'typography');
+  assert.equal(lone.lines[0].hero, 'Boat');
+  // Concept, question and figure type in a run is type the
+  // objects cannot say; it keeps its scenes.
+  const needed = validateModelPlan({ lines: [
+    { i: 0, subject: 'factory', visual: 'factory', action: '',
+      hero: 'Greenwashing', eyebrow: '', grammar: 'typography',
+      transition: 'cut', camera: 'static', cueWord: 'factory',
+      sfx: null, bg: null, accent: null, emotion: 'calm', layers: [] },
+    { i: 1, subject: 'river', visual: 'river', action: '',
+      hero: 'Clean?', eyebrow: '', grammar: 'typography',
+      transition: 'cut', camera: 'static', cueWord: 'river',
+      sfx: null, bg: null, accent: null, emotion: 'calm', layers: [] },
+    { i: 2, subject: 'rice', visual: 'rice', action: '',
+      hero: 'Forty Taka', eyebrow: '', grammar: 'typography',
+      transition: 'cut', camera: 'static', cueWord: 'rice',
+      sfx: null, bg: null, accent: null, emotion: 'calm', layers: [] },
+  ] }, [
+    'They call it greenwashing when corporations paint the factory green.',
+    'Clean where, exactly, when the river runs black?',
+    'Forty taka bought the rice, the boat fare and the lamp oil.',
+  ], 'sample');
+  assert.ok(needed);
+  assert.deepEqual(needed.lines.map(l => l.grammar),
+    ['typography', 'typography', 'typography']);
+  assert.deepEqual(needed.lines.map(l => l.hero),
+    ['Greenwashing', 'Clean?', 'Forty Taka']);
+});
+
+test('owner verdict: joined line under typography/concept composes its planned layers, needed type stays', () => {
+  // The prompt/training teach layers alongside every
+  // grammar, but the validator zeroed layers for
+  // non-subject grammar: a lone typography line joining
+  // named things rendered as one word of type, the model's
+  // own composition discarded (one object + typography).
+  const caps = [
+    'The children carried baskets of mangoes to the market.',
+    'Freedom meant the bird, the open sky and the river below.',
+    'What does freedom mean to a caged bird?',
+    'Solar panels and wind turbines cut the bill to forty taka.',
+  ];
+  const mk = (i: number, grammar: string, hero: string,
+    layers: { object: string; cueWord: string; action: string }[],
+    extra: Record<string, unknown> = {}) => ({
+    i, subject: layers[0]?.object ?? '', visual: layers.map(x => x.object).join(' '),
+    action: '', hero, eyebrow: '', grammar, transition: 'cut',
+    camera: 'static', cueWord: layers[0]?.cueWord ?? '', sfx: null,
+    bg: null, accent: null, emotion: 'calm', layers, ...extra,
+  });
+  const plan = validateModelPlan({ lines: [
+    mk(0, 'typography', 'Children', [
+      { object: 'children', cueWord: 'children', action: 'carry' },
+      { object: 'basket', cueWord: 'baskets', action: 'holds' },
+      { object: 'mango', cueWord: 'mangoes', action: 'fills' },
+      { object: 'market', cueWord: 'market', action: 'waits' },
+    ]),
+    mk(1, 'concept', 'Freedom', [
+      { object: 'bird', cueWord: 'bird', action: 'flies' },
+      { object: 'sky', cueWord: 'sky', action: 'opens' },
+      { object: 'river', cueWord: 'river', action: 'flows' },
+    ]),
+    // Lone concept type is a choice: one layer, question
+    // hero — the type is the scene, untouched.
+    mk(2, 'concept', 'Freedom', [
+      { object: 'bird', cueWord: 'bird', action: 'waits' },
+    ]),
+    // Data grammar keeps its graphic: the value is the
+    // scene's structured content, not discarded type.
+    mk(3, 'data', 'Forty Taka', [
+      { object: 'solar panel', cueWord: 'Solar', action: 'shines' },
+      { object: 'wind turbine', cueWord: 'wind', action: 'turns' },
+    ], { value: 'forty taka' }),
+  ] }, caps, 'sample');
+  assert.ok(plan);
+  assert.equal(plan.lines[0].grammar, 'subject');
+  assert.deepEqual(plan.lines[0].layers.map(x => x.object),
+    ['children', 'basket', 'mango', 'market']);
+  assert.deepEqual(plan.lines[0].layers.map(x => x.cueWord),
+    ['children', 'baskets', 'mangoes', 'market']);
+  // Hero merely naming a composed layer drops.
+  assert.equal(plan.lines[0].hero, '');
+  assert.equal(plan.lines[1].grammar, 'subject');
+  assert.deepEqual(plan.lines[1].layers.map(x => x.object),
+    ['bird', 'sky', 'river']);
+  // Concept hero the layers do not name stays as type.
+  assert.equal(plan.lines[1].hero, 'Freedom');
+  assert.equal(plan.lines[2].grammar, 'concept');
+  assert.equal(plan.lines[3].grammar, 'data');
+  assert.equal(plan.lines[3].value, 'forty taka');
+});
+
+test('owner verdict: silent, pictured and read-about sounds do not sound, frozen list does not return', () => {
+  // SFX scene-এর সঙ্গে মেলে না: the source was present but
+  // the event was not happening — a bell tower that stood
+  // silent tolled, a train inside a picture whistled, a
+  // storm read about in a book thundered. And the frozen
+  // rice/lentils/oil list returned over a school line
+  // naming only one concrete thing.
+  const line = (i: number, o: Record<string, unknown> = {}) => ({
+    i, subject: '', visual: '', action: '', hero: '', eyebrow: '',
+    grammar: 'subject', transition: 'cut', camera: 'static',
+    cueWord: '', sfx: null, bg: null, accent: null,
+    emotion: 'calm', layers: [], ...o,
+  });
+  const caps = [
+    'The bell tower stood silent over the harbour.',
+    'In the picture, a train crossed the bridge.',
+    'She read about the storm in an old book.',
+    'The dog was asleep by the gate all afternoon.',
+    'The bell rang across the harbour at dawn.',
+    'She looked at the picture, then the bell rang outside.',
+    'The dog barked at the gate.',
+  ];
+  const plan = validateModelPlan({ lines: [
+    line(0, { subject: 'bell tower', visual: 'bell tower', sfx: 'bell toll', cueWord: 'bell' }),
+    line(1, { subject: 'train', visual: 'train', sfx: 'train whistle', cueWord: 'train' }),
+    line(2, { subject: 'storm', visual: 'storm', sfx: 'thunder rumble', cueWord: 'storm' }),
+    line(3, { subject: 'dog', visual: 'dog', sfx: 'dog bark', cueWord: 'dog' }),
+    line(4, { subject: 'bell', visual: 'bell', sfx: 'bell toll', cueWord: 'bell' }),
+    line(5, { subject: 'bell', visual: 'bell', sfx: 'bell toll', cueWord: 'bell' }),
+    line(6, { subject: 'dog', visual: 'dog', sfx: 'dog bark', cueWord: 'dog' }),
+  ] }, caps, 'sample');
+  assert.ok(plan);
+  assert.deepEqual(plan.lines.map(l => l.sfx),
+    [null, null, null, null, 'bell toll', 'bell toll', 'dog bark']);
+  const listCaps = [
+    'The shop sold rice, lentils and oil to the village.',
+    'The school taught reading, writing and arithmetic.',
+  ];
+  const frozen = validateModelPlan({ lines: listCaps.map((_, i) =>
+    line(i, { grammar: 'list', subject: 'rice', visual: 'rice lentils oil',
+      items: ['rice', 'lentils', 'oil'], cueWord: 'rice' })) },
+    listCaps, 'sample');
+  assert.ok(frozen);
+  assert.equal(frozen.lines[0].grammar, 'list');
+  assert.deepEqual(frozen.lines[0].items, ['rice', 'lentils', 'oil']);
+  assert.equal(frozen.lines[1].grammar, 'subject');
+  assert.equal(frozen.lines[1].subject, 'school');
+  assert.deepEqual(frozen.lines[1].items, []);
+});
+
+test('owner verdict: visual and action do not picture the opposite of the line', () => {
+  // Grounded words pictured the reverse of the script:
+  // prices fell under a rising visual, the candle went
+  // out burning brightly, the dried river flowed full,
+  // crying children laughed happily. Sequence and second
+  // thing controls keep their state.
+  const line = (i: number, o: Record<string, unknown> = {}) => ({
+    i, subject: '', visual: '', action: '', hero: '', eyebrow: '',
+    grammar: 'subject', transition: 'cut', camera: 'static',
+    cueWord: '', sfx: null, bg: null, accent: null,
+    emotion: 'calm', layers: [], ...o,
+  });
+  const caps = [
+    'The prices fell sharply this winter.',
+    'The candle went out in the wind.',
+    'The river dried up in the summer.',
+    'The children cried at the empty house.',
+    'The village burned to ashes overnight.',
+    'The prices rose sharply this winter.',
+    'The boat floated safely to the harbour.',
+    'The prices fell while wages rose.',
+  ];
+  const plan = validateModelPlan({ lines: [
+    line(0, { subject: 'prices', visual: 'prices rising to the sky', action: 'rises', cueWord: 'prices' }),
+    line(1, { subject: 'candle', visual: 'candle burning brightly', action: 'burns bright', cueWord: 'candle' }),
+    line(2, { subject: 'river', visual: 'river flowing full of water', action: 'flows', cueWord: 'river' }),
+    line(3, { subject: 'children', visual: 'children laughing happily', action: 'laugh', cueWord: 'children' }),
+    line(4, { subject: 'village', visual: 'village safe and peaceful', action: 'stands safe', cueWord: 'village',
+      layers: [{ object: 'village', cueWord: 'village', action: 'stands safe' }] }),
+    line(5, { subject: 'prices', visual: 'prices rising', action: 'rises', cueWord: 'prices' }),
+    line(6, { subject: 'boat', visual: 'boat floating to harbour', action: 'floats', cueWord: 'boat' }),
+    line(7, { subject: 'wages', visual: 'wages rising', action: 'rises', cueWord: 'wages' }),
+  ] }, caps, 'sample');
+  assert.ok(plan);
+  assert.deepEqual(plan.lines.slice(0, 5).map(l => l.action), ['', '', '', '', '']);
+  assert.ok(plan.lines.slice(0, 5).every(l => !/rising|burning|flowing|laughing|peaceful/.test(l.visual)));
+  assert.equal(plan.lines[4].layers[0]?.action ?? '', '');
+  assert.equal(plan.lines[5].visual, 'prices rising');
+  assert.equal(plan.lines[5].action, 'rises');
+  assert.equal(plan.lines[6].visual, 'boat floating to harbour');
+  assert.equal(plan.lines[7].visual, 'wages rising');
+  assert.equal(plan.lines[7].action, 'rises');
+});
+
+test('owner verdict: frozen and alternating transitions rest, earned transition stays', () => {
+  // Motion same in every scene: a lazy model sliding every
+  // line survived as slide,slide,cut repeating, and
+  // alternating slide/dip-black transitioned every scene.
+  const line = (i: number, o: Record<string, unknown> = {}) => ({
+    i, subject: '', visual: '', action: '', hero: '', eyebrow: '',
+    grammar: 'subject', transition: 'cut', camera: 'static',
+    cueWord: '', sfx: null, bg: null, accent: null,
+    emotion: 'calm', layers: [], ...o,
+  });
+  const caps = [
+    'The boat crossed the river at dawn.',
+    'Children carried baskets to the market.',
+    'The train climbed past the mountain.',
+    'Women filled pots at the village well.',
+    'The lighthouse warned ships from the rocks.',
+    'Farmers planted rice in the wet field.',
+    'The bell rang over the harbour.',
+    'Rain fell on the tin roofs.',
+  ];
+  const subs = ['boat', 'children', 'train', 'women', 'lighthouse', 'farmers', 'bell', 'rain'];
+  const frozen = validateModelPlan({ lines: caps.map((_, i) =>
+    line(i, { subject: subs[i], visual: subs[i], cueWord: subs[i], transition: 'slide' })) },
+    caps, 'sample');
+  assert.ok(frozen);
+  assert.deepEqual(frozen.lines.map(l => l.transition),
+    ['slide', 'cut', 'cut', 'cut', 'slide', 'cut', 'cut', 'cut']);
+  const alternating = validateModelPlan({ lines: caps.map((_, i) =>
+    line(i, { subject: subs[i], visual: subs[i], cueWord: subs[i],
+      transition: i % 2 ? 'dip-black' : 'slide' })) }, caps, 'sample');
+  assert.ok(alternating);
+  assert.deepEqual(alternating.lines.map(l => l.transition),
+    ['slide', 'cut', 'cut', 'dip-black', 'cut', 'cut', 'slide', 'cut']);
+  // Sparse varied choices and a caption-earned chapter dip
+  // stay exactly as directed.
+  const earnedCaps = [...caps];
+  earnedCaps[3] = 'Years later, women filled pots at the village well.';
+  const earned = validateModelPlan({ lines: caps.map((_, i) =>
+    line(i, { subject: subs[i], visual: subs[i], cueWord: subs[i],
+      transition: i === 2 ? 'slide' : i === 3 ? 'dip-black' : 'cut' })) },
+    earnedCaps, 'sample');
+  assert.ok(earned);
+  assert.deepEqual(earned.lines.map(l => l.transition),
+    ['cut', 'cut', 'slide', 'dip-black', 'cut', 'cut', 'cut', 'cut']);
+  // Seam: the same frozen run straddling chunks rests too.
+  const seam = repairModelContinuity(frozen.lines.map((l, i) =>
+    ({ ...l, transition: 'slide' as const })), caps);
+  assert.deepEqual(seam.map(l => l.transition),
+    ['slide', 'cut', 'cut', 'cut', 'slide', 'cut', 'cut', 'cut']);
+});
+
+test('owner verdict: inert source does not sound, later asserted event does', () => {
+  // SFX must match the scene: a source present but inert
+  // (rusting train, frozen river, closed market, rain that
+  // stayed dry, birds that had left, fire gone out) kept
+  // its event sound. Mirror fault: a silent/sleeping source
+  // that then truly sounds was muted whole.
+  const sfxOf = (caption: string, subject: string, sfx: string) =>
+    validateModelPlan({ lines: [{ i: 0, subject, visual: subject,
+      action: '', hero: '', eyebrow: '', grammar: 'subject',
+      transition: 'cut', camera: 'static', cueWord: subject,
+      sfx, bg: null, accent: null, emotion: 'calm', layers: [] }] },
+      [caption], 'sample')?.lines[0]?.sfx;
+  assert.equal(sfxOf('The old train sat rusting in the yard.', 'train', 'train whistle'), null);
+  assert.equal(sfxOf('The river was frozen under thick ice.', 'river', 'water splash'), null);
+  assert.equal(sfxOf('The market was closed and the stalls were empty.', 'market', 'market chatter'), null);
+  assert.equal(sfxOf('Rain clouds gathered but the ground stayed dry.', 'rain', 'rain patter'), null);
+  assert.equal(sfxOf('Birds had left the empty nest for winter.', 'bird', 'bird chirp'), null);
+  assert.equal(sfxOf('The fire went out in the night.', 'fire', 'fire crackle'), null);
+  assert.equal(sfxOf('The bell stood silent while the dog barked.', 'bell', 'bell toll'), null);
+  // Asserted events, including after an inert start, sound.
+  assert.equal(sfxOf('The bell rang over the village at dawn.', 'bell', 'bell toll'), 'bell toll');
+  assert.equal(sfxOf('The bell tower stood silent, then the bell rang.', 'bell', 'bell toll'), 'bell toll');
+  assert.equal(sfxOf('The dog slept, then barked at the gate.', 'dog', 'dog bark'), 'dog bark');
+  assert.equal(sfxOf('The rain stopped, then the rain fell again.', 'rain', 'rain patter'), 'rain patter');
+  assert.equal(sfxOf('The river was frozen, then the river flowed again.', 'river', 'water splash'), 'water splash');
+});
+
+test('owner verdict: handled or looked-at source does not sound, asserted event does', () => {
+  // SFX must match the scene: a source only gazed at or
+  // carried/held kept its event sound — "looked at the bell
+  // in the museum case" tolled, "carried the drum" beat.
+  // The line asserts handling, not the sound. A later
+  // asserted event in the same line still sounds.
+  const sfxOf = (caption: string, subject: string, sfx: string) =>
+    validateModelPlan({ lines: [{ i: 0, subject, visual: subject,
+      action: '', hero: '', eyebrow: '', grammar: 'subject',
+      transition: 'cut', camera: 'static', cueWord: subject,
+      sfx, bg: null, accent: null, emotion: 'calm', layers: [] }] },
+      [caption], 'sample')?.lines[0]?.sfx;
+  assert.equal(sfxOf('She looked at the bell in the museum case.', 'bell', 'bell toll'), null);
+  assert.equal(sfxOf('She looked at the old brass bell in the case.', 'bell', 'bell toll'), null);
+  assert.equal(sfxOf('He pointed at the drum on the shelf.', 'drum', 'drum beat'), null);
+  assert.equal(sfxOf('He pointed at the dog by the gate.', 'dog', 'dog bark'), null);
+  assert.equal(sfxOf('He carried the drum across the field.', 'drum', 'drum beat'), null);
+  assert.equal(sfxOf('She held the bell in both hands.', 'bell', 'bell toll'), null);
+  assert.equal(sfxOf('The boy picked up the conch from the sand.', 'conch', 'conch blow'), null);
+  // Handling something else on the way to the source is not
+  // handling the source.
+  assert.equal(sfxOf('Children carried baskets to the market at dawn.', 'market', 'market chatter'), 'market chatter');
+  // Asserted events sound, including after handling/gazing.
+  assert.equal(sfxOf('The bell rang over the village at dawn.', 'bell', 'bell toll'), 'bell toll');
+  assert.equal(sfxOf('He beat the drum at the festival.', 'drum', 'drum beat'), 'drum beat');
+  assert.equal(sfxOf('She looked at the bell, then it rang loudly.', 'bell', 'bell toll'), 'bell toll');
+  assert.equal(sfxOf('He carried the drum, then beat it at the gate.', 'drum', 'drum beat'), 'drum beat');
+  assert.equal(sfxOf('She held the bell and rang it twice.', 'bell', 'bell toll'), 'bell toll');
+  assert.equal(sfxOf('The dog slept and barked at the gate.', 'dog', 'dog bark'), 'dog bark');
+});

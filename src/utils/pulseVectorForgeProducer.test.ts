@@ -147,3 +147,47 @@ test('owner verdict: staged background never moves, atmosphere is a separate eff
     assert.ok(subjects.length >= 3, caption);
   }
 });
+test('owner verdict: VectorForge parts own tight boxes, not one shared slot box', () => {
+  const scene = directPulseVectorScene({ caption: 'A boat and a house under storm clouds by the sea', durationSec: 6 });
+  assert.ok(scene);
+  const elements = pulseVectorSceneElements(scene, { x: 0, y: 0, width: 100, height: 100 }, 'tight', 0);
+  const parts = elements.filter(e => e.label.startsWith('Vector Forge / ') && !e.label.includes('Background'));
+  assert.ok(parts.length >= 8);
+  // No two parts of the same subject share the identical box any more:
+  // the flag is a small flag-sized layer, not a 56x56 slot rectangle.
+  const boxes = new Set(parts.map(e => `${e.x.toFixed(2)},${e.y.toFixed(2)},${e.width.toFixed(2)},${e.height.toFixed(2)}`));
+  assert.ok(boxes.size >= parts.length - 1, 'part boxes still shared');
+  const flag = parts.find(e => e.label.endsWith('/ Flag'));
+  assert.ok(flag && flag.width < 12 && flag.height < 12, `flag box ${flag?.width}x${flag?.height}`);
+  for (const part of parts) {
+    assert.ok(part.width < 60 && part.height < 60, `${part.label} still slot-sized`);
+    assert.ok(part.x >= -1 && part.y >= -1 && part.x + part.width <= 101 && part.y + part.height <= 101, part.label);
+  }
+  // Background stays full-frame, effect keeps overscan.
+  for (const bg of elements.filter(e => /Vector Forge \/ Background (?!effect)/.test(e.label))) {
+    assert.deepEqual([bg.x, bg.y, bg.width, bg.height], [0, 0, 100, 100], bg.label);
+  }
+  // Composed geometry is unchanged: every remapped node lands exactly
+  // where the shared-box rendering put it.
+  const slots = [{ x: 0, y: 0, width: 100, height: 100 },
+    ...scene.subjects.map(s => ({ x: s.slot.x, y: s.slot.y, width: s.slot.width, height: s.slot.height }))];
+  const prods = [scene.background.production, ...scene.subjects.map(s => s.production)];
+  prods.forEach((prod, pi) => {
+    if (pi === 0) return;
+    const slot = slots[pi];
+    for (const entry of prod.manifest) {
+      const el = elements.find(e => e.id === `tight-s${pi - 1}-vf-${entry.id}`);
+      if (!el) continue; // manifest part with no owned paths makes no layer
+      assert.ok(el.vectorGraphic, entry.name);
+      for (const path of el.vectorGraphic.paths) {
+        const orig = prod.graphic.paths.find(p => p.pathId === path.pathId);
+        assert.ok(orig);
+        path.nodes.forEach((node, i) => {
+          assert.ok(Math.abs(el.x + node.x / 1000 * el.width - (slot.x + orig.nodes[i].x / 1000 * slot.width)) < 1e-6, entry.name);
+          assert.ok(Math.abs(el.y + node.y / 1000 * el.height - (slot.y + orig.nodes[i].y / 1000 * slot.height)) < 1e-6, entry.name);
+        });
+        assert.ok(path.width <= 80, `${entry.name} stroke past validated cap`);
+      }
+    }
+  });
+});

@@ -682,14 +682,13 @@ export function motionTracksForLayer(
           from: scaleFrom, to: scaleTo, anticipation: 0,
           overshoot: direction.loop === 'sway' ? 0.15 : 0.03, curve: cam.easing,
         });
-  } else if (fullBleed && role !== 'background') {
-    // Constant safe scale: x/y travel on a full-bleed plane must never
-    // reveal a frame edge (absent a track, scale falls back to 1).
-    // The background plane itself gets no scale track at all: it is a
-    // separate still layer at exact composition scale (owner verdict
-    // 2026-12-24), not a zoomed crop waiting to move.
-    tracks.scale = glideKeys(scaleFrom, scaleFrom, 'gentle-drift');
   }
+  // No constant "safe" scale on a still plane: background/midground/
+  // foreground planes never travel (above), so the old 1.03+ constant
+  // scale track only held every setting band permanently zoomed past
+  // its composed position — a cropped, shifted ground, not safety.
+  // A still plane sits at exact composition scale (absent a track,
+  // scale falls back to 1), like the background plane itself.
 
   // Light: illustration planes take the full depth fade; the subject
   // keeps a little more presence; text never dims (readability).
@@ -811,12 +810,27 @@ export function applyStoryMotion(
     // plane is the background, a separate still layer. Composition
     // tracks merged above must not smuggle parallax travel or zoom
     // back onto it — only a light/opacity effect may change over it.
-    // Object planes above keep their own drift.
-    if (role === 'background' && planeDepth.get(el.id) === 0 && next.motionTracks) {
-      const { x: _x, y: _y, scale: _scale, rotation: _rotation, ...rest } = next.motionTracks;
-      next.motionTracks = rest;
+    // Object planes above keep their own drift. The same rule covers
+    // every frame-spanning setting band above the background (river,
+    // lawn, road, ground, street): it is setting, not an object, so
+    // a merged drift/scale track or a slide/pop entrance would move
+    // the ground itself. The hero subject and effect overlays
+    // (intention/relation/paper grain/foreground frame) are exempt —
+    // object and effect motion is exactly what may move.
+    const environmentBand = role !== 'subject' && role !== 'text' && role !== 'particles'
+      && el.type === 'image' && (el.width >= 99 || el.height >= 99)
+      && !/(^|\/ )Hero\b/.test(el.label)
+      && !/\b(Intention|Relation|Paper grain|Foreground frame)\b/.test(el.label);
+    if ((role === 'background' && planeDepth.get(el.id) === 0) || environmentBand) {
+      if (next.motionTracks) {
+        const { x: _x, y: _y, scale: _scale, rotation: _rotation, ...rest } = next.motionTracks;
+        next.motionTracks = rest;
+      }
       if (!next.loopAnimation || next.loopAnimation === 'float' || next.loopAnimation === 'bob') {
         next.loopAnimation = 'none';
+      }
+      if (environmentBand && next.animation !== 'fade' && next.animation !== 'none') {
+        next.animation = 'fade';
       }
     }
     if (options.setEntrance !== false && (role === 'subject' || role === 'text')) {

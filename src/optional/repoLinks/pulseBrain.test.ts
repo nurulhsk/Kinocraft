@@ -7485,3 +7485,260 @@ test('owner verdict: everyday compound subject heroes whole, not Post or Ceiling
   const brain = understandWholeAudio(['The boat crossed the river at dawn.']);
   assert.ok(brainHero(brain.lines[0], '?').length > 0);
 });
+
+test('owner verdict: compound beyond the closed list heroes whole, not Bus or Rice', () => {
+  // Visible probe 2026-12-24: 'the bus depot opened' heroed
+  // Bus, 'the rice cooker clicked off' Rice, 'her washing
+  // machine shook…' Machine, 'the school bus waited' School,
+  // 'the coconut oil froze' Coconut, 'the village road turned
+  // to mud' Village, 'her school bag tore' School, 'the paddy
+  // field shone' Paddy, 'the ferry bell rang' Ferry — the
+  // closed pair list missed every one. A material/domain
+  // modifier plus an object head in subject position is one
+  // thing on screen whatever the pairing.
+  assert.equal(mainNounOf('The bus depot opened before dawn for the first route.'), 'Bus Depot');
+  assert.equal(mainNounOf('A waterfall pool held the clearest water in the hills.'), 'Waterfall Pool');
+  assert.equal(mainNounOf('The rice cooker clicked off when the rice was ready.'), 'Rice Cooker');
+  assert.equal(mainNounOf('Her washing machine shook the whole small balcony.'), 'Washing Machine');
+  assert.equal(mainNounOf('The school bus waited at the corner every morning.'), 'School Bus');
+  assert.equal(mainNounOf('A bamboo bridge swayed over the narrow canal.'), 'Bamboo Bridge');
+  assert.equal(mainNounOf('The coconut oil froze solid in the winter jar.'), 'Coconut Oil');
+  assert.equal(mainNounOf('His fishing net dried on the fence all afternoon.'), 'Fishing Net');
+  assert.equal(mainNounOf('The village road turned to mud after the rain.'), 'Village Road');
+  assert.equal(mainNounOf('A clay pot kept the drinking water cool.'), 'Clay Pot');
+  assert.equal(mainNounOf('The iron gate creaked whenever the wind rose.'), 'Iron Gate');
+  assert.equal(mainNounOf('Her school bag tore at the strap on the way home.'), 'School Bag');
+  assert.equal(mainNounOf('The paddy field shone green after the first rain.'), 'Paddy Field');
+  assert.equal(mainNounOf('A tin roof drummed loudly through the night storm.'), 'Tin Roof');
+  assert.equal(mainNounOf('The old banyan tree shaded the whole courtyard.'), 'Banyan Tree');
+  assert.equal(mainNounOf('The ferry bell rang twice before the crossing.'), 'Ferry Bell');
+  assert.equal(mainNounOf('The village ferry crossed before dawn.'), 'Village Ferry');
+  // Controls: a compound merely waited at / walked past does
+  // not steal the line from its subject.
+  assert.equal(mainNounOf('Children waited at the bus stop for the school bus.'), 'Children');
+  assert.equal(mainNounOf('Children walked past the tea stall to school.'), 'Children');
+});
+
+test('owner verdict: ordinal, infinitive and -est noun do not steal the hero', () => {
+  // Visible probe 2026-12-24: 'the harvest failed for the
+  // second year' heroed Second, 'the third boat' Third,
+  // 'Trust took years to build' Build, and the superlative
+  // -est guard ate real nouns whole — 'the forest burned',
+  // 'the harvest failed', 'the nest fell' heroed nothing,
+  // 'a poor harvest ruined them' heroed Them. Typography
+  // naming the ordinal, the verb or the pronoun is her
+  // 'randomly picked, scene-এর সঙ্গে মেলে না' complaint.
+  assert.equal(mainNounOf('The harvest failed for the second year.'), 'Harvest');
+  assert.equal(mainNounOf('The third boat never returned to the harbour.'), 'Boat');
+  assert.equal(mainNounOf('She won the fourth prize at the village fair.'), 'Prize');
+  assert.equal(mainNounOf('It was the second time the river rose.'), 'River');
+  assert.equal(mainNounOf('Trust took years to build.'), 'Trust');
+  assert.equal(mainNounOf('The bridge took three years to finish.'), 'Bridge');
+  assert.equal(mainNounOf('The forest burned through the dry season.'), 'Forest');
+  assert.equal(mainNounOf('The interest grew faster than the harvest.'), 'Interest');
+  assert.equal(mainNounOf('Her request was refused at the office.'), 'Request');
+  assert.equal(mainNounOf('The guest arrived before the evening meal.'), 'Guest');
+  assert.equal(mainNounOf('The nest fell in the night storm.'), 'Nest');
+  assert.equal(mainNounOf('The chest opened with a rusty key.'), 'Chest');
+  assert.equal(mainNounOf('A poor harvest ruined them.'), 'Harvest');
+  // Controls: a real superlative still yields to its head.
+  assert.equal(mainNounOf('The biggest boat sank near the shore.'), 'Boat');
+  assert.equal(mainNounOf('The strongest bridge held through the flood.'), 'Bridge');
+});
+
+test('owner verdict: worked object heroes over instrument and place', () => {
+  // Visible probe 2026-12-24: pronoun subject + transitive
+  // verb + object, then the prepositional phrase stole the
+  // hero — Stone over turmeric, Rusty over rope, Net over
+  // fish, Tube over clothes, Village over vegetables, Tree
+  // over children, Oven over rice, Ground over rice. The
+  // thing worked is the object on screen; instrument and
+  // place are setting. Typography naming them is her
+  // 'randomly picked, scene-এর সঙ্গে মেলে না' complaint.
+  assert.equal(mainNounOf('She ground turmeric on the stone slab.'), 'Turmeric');
+  assert.equal(mainNounOf('He cut the rope with a rusty knife.'), 'Rope');
+  assert.equal(mainNounOf('He caught fish with a bamboo net.'), 'Fish');
+  assert.equal(mainNounOf('She washed clothes at the tube well.'), 'Clothes');
+  assert.equal(mainNounOf('She sold vegetables at the village market.'), 'Vegetables');
+  assert.equal(mainNounOf('He taught children under the big tree.'), 'Children');
+  assert.equal(mainNounOf('She cooked rice on a clay oven.'), 'Rice');
+  assert.equal(mainNounOf('She ground rice into fine flour.'), 'Rice');
+  assert.equal(mainNounOf('He loaded sacks onto the wooden cart.'), 'Sacks');
+  assert.equal(mainNounOf('She poured tea into small cups.'), 'Tea');
+  assert.equal(mainNounOf('They stored grain in a tin drum.'), 'Grain');
+  assert.equal(mainNounOf('They harvested paddy in the flooded field.'), 'Paddy');
+  // Controls: compound worked object keeps its whole name, a
+  // named person subject keeps her line, walked-past compound
+  // does not steal the subject.
+  assert.equal(mainNounOf('She opened the tea stall before sunrise.'), 'Tea Stall');
+  assert.equal(mainNounOf('He planted mango trees beside the pond.'), 'Mango Tree');
+  assert.equal(mainNounOf('The women carried baskets to the market.'), 'Women');
+  assert.equal(mainNounOf('Children waited at the bus stop for the school bus.'), 'Children');
+});
+
+test('owner verdict: absent thing, figure amount and everyday compound hero honestly', () => {
+  // Visible probe 2026-12-24: 'No boat came that day' heroed
+  // Boat, 'No rain fell' Rain, 'there was no bridge across the
+  // river' Across, 'No bell rang' Rang — typography naming what
+  // the line says is NOT there. 'Forty taka bought…' heroed
+  // Taka, dropping the amount. 'The clay oven smoked' heroed
+  // Oven, 'the bamboo rack steamed' Over, 'the rice pot
+  // bubbled' Rice, 'the tea kettle whistled' Tea, 'the oil
+  // lamp flickered' Lamp — half the object's name.
+  assert.equal(mainNounOf('No boat came that day.'), null);
+  assert.equal(mainNounOf('No rain fell that winter.'), null);
+  assert.equal(mainNounOf('No bell rang that night.'), null);
+  assert.equal(mainNounOf('There was no bridge across the river.'), 'River');
+  assert.equal(mainNounOf('Forty taka bought a basket of rice.'), 'Forty Taka');
+  assert.equal(mainNounOf('Five hundred taka paid the rent.'), 'Five Hundred Taka');
+  assert.equal(mainNounOf('40 taka bought the rice.'), '40 Taka');
+  assert.equal(mainNounOf('The clay oven smoked all morning.'), 'Clay Oven');
+  assert.equal(mainNounOf('The iron gate rusted in the rain.'), 'Iron Gate');
+  assert.equal(mainNounOf('The bamboo rack steamed over the fire.'), 'Bamboo Rack');
+  assert.equal(mainNounOf('The rice pot bubbled on the stove.'), 'Rice Pot');
+  assert.equal(mainNounOf('The tea kettle whistled.'), 'Tea Kettle');
+  assert.equal(mainNounOf('The oil lamp flickered.'), 'Oil Lamp');
+  // Controls: present thing after an absence still heroes, idiom
+  // negation asserts, walked-past compound does not steal.
+  assert.equal(mainNounOf('Without electricity, the pots kept water cool.'), 'Pots');
+  assert.equal(mainNounOf('No doubt the bell rang at dawn.'), 'Bell');
+  assert.equal(mainNounOf('Children waited at the bus stop for the school bus.'), 'Children');
+});
+
+test('owner verdict: opener frame and quantifier never hero, main clause does', () => {
+  // Visible probe 2026-12-24: 'After the rain, the road turned
+  // to mud' heroed Rain, 'During the monsoon, the village road
+  // disappeared' Monsoon, 'In the morning, the ferry crossed
+  // the river' River, 'Half the village left' Half, 'Most of
+  // the rice was stored' Most, 'Rice costs more than lentils'
+  // Lentils, 'she bought rice, lentils and oil at the market'
+  // Market, 'how many families share one tube well' Tube,
+  // 'saved money to buy a sewing machine' Machine. Typography
+  // naming the frame, the quantifier or half the object is her
+  // 'randomly picked, scene-এর সঙ্গে মেলে না' complaint.
+  assert.equal(mainNounOf('After the rain, the road turned to mud.'), 'Road');
+  assert.equal(mainNounOf('During the monsoon, the village road disappeared.'), 'Village Road');
+  assert.equal(mainNounOf('In the morning, the ferry crossed the river.'), 'Ferry');
+  assert.equal(mainNounOf('Before sunrise, the women filled their pots.'), 'Women');
+  assert.equal(mainNounOf('In the village, a new school opened.'), 'School');
+  assert.equal(mainNounOf('Half the village left for the city.'), 'Village');
+  assert.equal(mainNounOf('Most of the rice was stored in sacks.'), 'Rice');
+  assert.equal(mainNounOf('Rice costs more than lentils this year.'), 'Rice');
+  assert.equal(mainNounOf('She bought rice, lentils and oil at the market.'), 'Rice');
+  assert.equal(mainNounOf('How many families share one tube well?'), 'Tube Well');
+  assert.equal(mainNounOf('She saved money to buy a sewing machine.'), 'Sewing Machine');
+  // Controls: landscape-of opener keeps its frame, present
+  // subject lines untouched, walked-past compound no steal.
+  assert.equal(mainNounOf('The train crossed the river before sunrise.'), 'Train');
+  assert.equal(mainNounOf('Children waited at the bus stop for the school bus.'), 'Children');
+  assert.equal(mainNounOf('No doubt the bell rang at dawn.'), 'Bell');
+});
+
+test('owner verdict: focus and contrast subject heroes, ditransitive thing over recipient', () => {
+  // Visible probe 2026-12-24: 'Not the boat, but the bridge
+  // carried them across' heroed Not, 'not the rain, but the
+  // wind broke the old tree' Old, 'Only the children crossed
+  // the river' and 'Even the old ferry crossed the flooded
+  // river' River — the particle, the adjective or the place
+  // crossed, never the subject the line itself focuses. And
+  // 'she gave the children fresh mangoes' heroed Children,
+  // 'he showed the visitors the old lighthouse' Visitors,
+  // 'she sent her daughter a letter' Daughter — the person
+  // receiving, not the thing given, which is the object on
+  // screen. Typography naming them is her 'randomly picked,
+  // scene-এর সঙ্গে মেলে না' complaint.
+  assert.equal(mainNounOf('Not the boat, but the bridge carried them across.'), 'Bridge');
+  assert.equal(mainNounOf('Not the rain, but the wind broke the old tree.'), 'Wind');
+  assert.equal(mainNounOf('It was not the boat but the bridge that carried them.'), 'Bridge');
+  assert.equal(mainNounOf('Only the children crossed the river that morning.'), 'Children');
+  assert.equal(mainNounOf('Only the old ferry crossed the flooded river.'), 'Ferry');
+  assert.equal(mainNounOf('Only rice remained in the tin drum.'), 'Rice');
+  assert.equal(mainNounOf('Even the old ferry crossed the flooded river.'), 'Ferry');
+  assert.equal(mainNounOf('Even the rain could not stop the harvest festival.'), 'Rain');
+  assert.equal(mainNounOf('She gave the children fresh mangoes from the tree.'), 'Mangoes');
+  assert.equal(mainNounOf('He showed the visitors the old lighthouse by the sea.'), 'Lighthouse');
+  assert.equal(mainNounOf('She taught the children a song about the river.'), 'Song');
+  assert.equal(mainNounOf('He handed the farmer a bag of seeds.'), 'Bag');
+  assert.equal(mainNounOf('She sent her daughter a letter from the city.'), 'Letter');
+  assert.equal(mainNounOf('They offered the travellers hot tea at the stall.'), 'Tea');
+  // Controls: recipient with no thing after it keeps the
+  // recipient, focus particle before a time frame is setting,
+  // walked-past compound does not steal the subject.
+  assert.equal(mainNounOf('He taught children under the big tree.'), 'Children');
+  assert.equal(mainNounOf('Children waited at the bus stop for the school bus.'), 'Children');
+  assert.equal(mainNounOf('No doubt the bell rang at dawn.'), 'Bell');
+});
+
+test('owner verdict: spatial opener and container-of subject never hero place, price or preposition', () => {
+  // Visible probe 2026-12-24: 'In the middle of the river, a
+  // small boat waited' heroed Middle, 'At the edge of the
+  // village, an old well stood' Edge, 'In the heart of the
+  // forest, a clear spring bubbled' Heart, 'At the top of
+  // the hill, a small temple stood' Top — the spatial-part
+  // noun, not the main clause's subject. And 'a pot of tea
+  // steamed on the stove' heroed On, a preposition; 'a basket
+  // of mangoes sold for forty taka' Taka, the price; 'two
+  // baskets of rice stood near the kitchen' Kitchen; 'three
+  // bundles of jute lay by the river' River — never the thing
+  // in the container, which is the object on screen.
+  assert.equal(mainNounOf('In the middle of the river, a small boat waited.'), 'Boat');
+  assert.equal(mainNounOf('At the edge of the village, an old well stood.'), 'Well');
+  assert.equal(mainNounOf('In the heart of the forest, a clear spring bubbled.'), 'Spring');
+  assert.equal(mainNounOf('At the top of the hill, a small temple stood.'), 'Temple');
+  assert.equal(mainNounOf('Near the bend of the river, fishermen mended their nets.'), 'Fishermen');
+  assert.equal(mainNounOf('A pot of tea steamed on the stove.'), 'Tea');
+  assert.equal(mainNounOf('A basket of mangoes sold for forty taka.'), 'Mangoes');
+  assert.equal(mainNounOf('Two baskets of rice stood near the kitchen.'), 'Rice');
+  assert.equal(mainNounOf('Three bundles of jute lay by the river.'), 'Jute');
+  assert.equal(mainNounOf('A jar of honey sat on the wooden shelf.'), 'Honey');
+  assert.equal(mainNounOf('A box of letters rested under the bed.'), 'Letters');
+  // Controls: landscape-of keeps its frame, figure subject
+  // keeps the amount, walked-past compound does not steal,
+  // short opener and no-doubt lines untouched.
+  assert.equal(mainNounOf('A river of money flowed through the city.'), 'Money');
+  assert.equal(mainNounOf('Forty taka bought a basket of rice.'), 'Forty Taka');
+  assert.equal(mainNounOf('Children waited at the bus stop for the school bus.'), 'Children');
+  assert.equal(mainNounOf('In the village, a new school opened.'), 'School');
+  assert.equal(mainNounOf('No doubt the bell rang at dawn.'), 'Bell');
+});
+
+test('owner verdict: people mover, named giver, compound verb and two-word contents hero the thing', () => {
+  // Visible probe 2026-12-24: the vehicle frame heroed
+  // Ferry/Boat/Train crossing, but 'the children crossed the
+  // river' heroed River, 'the women crossed the flooded field'
+  // Field, 'villagers crossed the bridge' Bridge — the place
+  // crossed, not the people the scene follows. The ditransitive
+  // frame only knew pronoun givers, so 'the teacher told the
+  // students a story' heroed Teacher and 'an old woman handed
+  // the boy a coin' Woman. The compound-thing verb list lacked
+  // the verbs its sibling frames had, so 'the mango tree shaded
+  // the path' heroed Mango and 'the tube well guarded the
+  // courtyard' Tube. And container-of only allowed one contents
+  // word, so 'a pot of lentil soup steamed' heroed On and 'a
+  // jar of wild honey sat' Jar.
+  assert.equal(mainNounOf('The children crossed the river.'), 'Children');
+  assert.equal(mainNounOf('The farmers crossed the flooded field.'), 'Farmers');
+  assert.equal(mainNounOf('Villagers crossed the bridge at dawn.'), 'Villagers');
+  assert.equal(mainNounOf('The old farmers crossed the flooded field.'), 'Farmers');
+  assert.equal(mainNounOf('The teacher told the students a story.'), 'Story');
+  assert.equal(mainNounOf('The farmer gave the workers fresh rice.'), 'Rice');
+  assert.equal(mainNounOf('An old woman handed the boy a coin.'), 'Coin');
+  assert.equal(mainNounOf('A mother told her children a story.'), 'Story');
+  assert.equal(mainNounOf('The mango tree shaded the path.'), 'Mango Tree');
+  assert.equal(mainNounOf('The tube well guarded the courtyard.'), 'Tube Well');
+  assert.equal(mainNounOf('The harbour bell guarded the entrance.'), 'Harbour Bell');
+  assert.equal(mainNounOf('A pot of lentil soup steamed on the stove.'), 'Soup');
+  assert.equal(mainNounOf('A jar of wild honey sat on the shelf.'), 'Honey');
+  assert.equal(mainNounOf('A pot of rice pudding cooled on the table.'), 'Pudding');
+  // Controls: non-person giver keeps its line, recipient with
+  // no thing after it keeps the subject, one-word contents and
+  // walked-past compound untouched, place as own subject stays.
+  assert.equal(mainNounOf('The river gave the village water.'), 'River');
+  assert.equal(mainNounOf('The sun gave the fields light.'), 'Sun');
+  assert.equal(mainNounOf('The teacher taught children under the big tree.'), 'Teacher');
+  assert.equal(mainNounOf('A basket of ripe mangoes sold for forty taka.'), 'Mangoes');
+  assert.equal(mainNounOf('A basket of fish sold at dawn.'), 'Fish');
+  assert.equal(mainNounOf('Children waited at the bus stop for the school bus.'), 'Children');
+  assert.equal(mainNounOf('The river flooded the village.'), 'River');
+  assert.equal(mainNounOf('No doubt the bell rang at dawn.'), 'Bell');
+});

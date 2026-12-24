@@ -64,6 +64,14 @@ export interface AgentElement {
   manualEdit?: boolean;
   manualAdded?: boolean;
   manualFields?: string[];
+  manualOrigin?: string;
+  /** Manual marks the agent itself set on her command: preserved
+   * across Build Scenes regeneration like hand edits (probe
+   * 2026-12-24: unmarked agent work — moved boat, added
+   * lighthouse, removed tree, background, transition, duration —
+   * was ALL undone by the next regeneration), but the agent may
+   * still revise its own work. A hand patch clears this. */
+  agentEdited?: boolean;
   soundFx?: {
     enabled: boolean; preset: string; trigger: string;
     physicsCoupling: boolean; volume: number; pitchShift: number;
@@ -84,6 +92,11 @@ export interface AgentScene {
   caption: string;
   manualAdded?: boolean;      // whole scene is hers: no rebuild
   manualFields?: string[];
+  /** Subset of manualFields the agent set: preserved across
+   * regeneration, still revisable by a later agent command. */
+  agentFields?: string[];
+  manualDeleted?: string[];   // tombstones: regeneration must not resurrect
+  transitionSource?: string;
   elements: AgentElement[];
   [k: string]: unknown;
 }
@@ -93,7 +106,13 @@ export interface AgentScene {
 // ------------------------------------------------------------------
 
 export const isManualLayer = (el: AgentElement): boolean =>
-  !!(el.manualEdit || el.manualAdded);
+  !!(el.manualEdit || el.manualAdded) && !el.agentEdited;
+
+/** Scene field she set by hand (not the agent on her command):
+ * the agent must not override it, and the checker must not flag
+ * it as a generation fault. Agent-set fields stay revisable. */
+const herSceneField = (scene: AgentScene, field: string): boolean =>
+  !!scene.manualFields?.includes(field) && !scene.agentFields?.includes(field);
 
 /** Background plane: still by owner rule, never gets motion.
  * The separate 'Director background effect' pattern layer is an
@@ -361,7 +380,7 @@ export function validateActions(scenes: AgentScene[], raw: unknown, opts: { comm
         break;
       }
       case 'set-background': {
-        if (scene.manualFields?.includes('backgroundColor')) {
+        if (herSceneField(scene, 'backgroundColor')) {
           reject(item, 'background colour is her manual choice'); break;
         }
         if (a.color !== undefined && !HEX.test(a.color)) { reject(item, 'background color must be #rrggbb'); break; }
@@ -370,6 +389,9 @@ export function validateActions(scenes: AgentScene[], raw: unknown, opts: { comm
         break;
       }
       case 'set-transition': {
+        if (scene.transitionSource === 'manual' && !scene.agentFields?.includes('transition')) {
+          reject(item, 'transition is her manual choice'); break;
+        }
         if (!TRANSITIONS.includes(a.transition)) {
           reject(item, `transition "${a.transition}" not allowed (cut/slide/dip-black only)`); break;
         }
@@ -378,7 +400,7 @@ export function validateActions(scenes: AgentScene[], raw: unknown, opts: { comm
       }
       case 'set-duration': {
         if (!(a.duration >= 1 && a.duration <= 12)) { reject(item, 'duration must be 1-12s'); break; }
-        if (scene.manualFields?.includes('duration')) { reject(item, 'duration is her manual choice'); break; }
+        if (herSceneField(scene, 'duration')) { reject(item, 'duration is her manual choice'); break; }
         actions.push({ kind, scene: sceneIdx, duration: a.duration });
         break;
       }
@@ -496,7 +518,7 @@ function isFadedHex(hex: string): boolean {
   return max >= 235 && max - min <= 18;
 }
 function isFadedBackground(scene: AgentScene): boolean {
-  if (scene.manualFields?.includes('backgroundColor')) return false;
+  if (herSceneField(scene, 'backgroundColor')) return false;
   const stops = (scene.backgroundGradient ?? '').match(/#[0-9a-f]{6}/gi) ?? [];
   if (scene.backgroundType === 'gradient' && stops.length)
     return stops.every(isFadedHex);
@@ -796,6 +818,39 @@ export function applyActions(scenes: AgentScene[], actions: AgentAction[],
   const patchLayer = (idx: number, id: string, fn: (el: AgentElement) => AgentElement) =>
     patchScene(idx, s => ({ ...s, elements: s.elements.map(el => el.id === id ? fn(el) : el) }));
 
+  // Her commanded agent work is her choice: mark it exactly like
+  // the same hand edit (whole layer for move/resize/text,
+  // field-level for motion/sound/style, tombstone for removal,
+  // scene fields for background/transition/duration) so Build
+  // Scenes regeneration preserves it instead of undoing it.
+  // agentEdited/agentFields keep it revisable by a later agent
+  // command; a layer/field already hers by hand is never
+  // re-marked as agent work (that would un-protect it).
+  const markWhole = (el: AgentElement): AgentElement =>
+    el.manualAdded && !el.agentEdited ? el : {
+      ...el, manualEdit: true, manualFields: undefined,
+      manualOrigin: el.manualOrigin ?? `${el.type}|${el.label}`,
+      // A layer carrying her hand field choices becomes whole
+      // hers, not agent-revisable.
+      agentEdited: el.agentEdited || !el.manualEdit ? true : undefined,
+    };
+  const markFields = (el: AgentElement, fields: string[]): AgentElement =>
+    !fields.length || (el.manualAdded && !el.agentEdited)
+      // Already whole (hand or agent): field-marking would
+      // downgrade it and regeneration would undo the rest.
+      || (el.manualEdit && !el.manualFields?.length) ? el : {
+      ...el, manualEdit: true,
+      manualOrigin: el.manualOrigin ?? `${el.type}|${el.label}`,
+      manualFields: [...new Set([...(el.manualFields ?? []), ...fields])],
+      agentEdited: el.agentEdited || !el.manualEdit ? true : undefined,
+    };
+  const markSceneFields = (s: AgentScene, fields: string[]): AgentScene => ({
+    ...s,
+    manualFields: [...new Set([...(s.manualFields ?? []), ...fields])],
+    agentFields: [...new Set([...(s.agentFields ?? []),
+      ...fields.filter(f => !herSceneField(s, f))])],
+  });
+
   for (const a of actions) {
     if (a.kind === 'set-bgm') { bgm = { ...bgm, mood: a.mood, volume: a.volume, enabled: a.enabled };
       log.push(`bgm ${a.enabled === false ? 'off' : a.mood ?? 'on'}${a.volume !== undefined ? ` vol ${a.volume}` : ''}`);
@@ -816,6 +871,7 @@ export function applyActions(scenes: AgentScene[], actions: AgentAction[],
           loopAnimation: isType ? undefined : 'float',
           easing: 'ease-out', animDuration: 0.55,
           delay: a.delay ?? 0, exitAnimation: 'none', zIndex: 14,
+          manualEdit: true, manualAdded: true, agentEdited: true,
           // Object art is filled by VectorForge/PulseCut host-side;
           // the agent owns the separate transparent layer + timing.
           diagram: !isType,
@@ -824,24 +880,41 @@ export function applyActions(scenes: AgentScene[], actions: AgentAction[],
         log.push(`scene ${a.scene + 1}: added layer "${a.label}" @${el.delay}s`);
         break;
       }
-      case 'remove-layer':
-        patchScene(a.scene, s => ({ ...s, elements: s.elements.filter(el => el.id !== a.layer) }));
+      case 'remove-layer': {
+        const gone = scene.elements.find(el => el.id === a.layer);
+        patchScene(a.scene, s => ({ ...s,
+          // Tombstone like a hand deletion: regeneration must not
+          // resurrect a generated layer she told the agent to remove.
+          manualDeleted: gone && !gone.manualAdded
+            ? [...(s.manualDeleted ?? []), gone.manualOrigin ?? `${gone.type}|${gone.label}`]
+            : s.manualDeleted,
+          elements: s.elements.filter(el => el.id !== a.layer) }));
         log.push(`scene ${a.scene + 1}: removed layer ${a.layer}`);
         break;
+      }
       case 'move-layer':
-        patchLayer(a.scene, a.layer, el => ({ ...el, x: a.x ?? el.x, y: a.y ?? el.y }));
+        patchLayer(a.scene, a.layer, el => markWhole({ ...el, x: a.x ?? el.x, y: a.y ?? el.y }));
         log.push(`scene ${a.scene + 1}: moved ${a.layer} to ${Math.round(a.x ?? 0)},${Math.round(a.y ?? 0)}`);
         break;
       case 'resize-layer':
-        patchLayer(a.scene, a.layer, el => ({ ...el,
+        patchLayer(a.scene, a.layer, el => markWhole({ ...el,
           width: a.width ?? el.width, height: a.height ?? el.height }));
         log.push(`scene ${a.scene + 1}: resized ${a.layer}`);
         break;
       case 'set-typography':
         if (a.layer) {
-          patchLayer(a.scene, a.layer, el => ({ ...el,
-            text: a.text ?? el.text, fontSize: a.fontSize ?? el.fontSize,
-            color: a.color ?? el.color, fontFamily: a.fontFamily ?? el.fontFamily }));
+          patchLayer(a.scene, a.layer, el => {
+            const next = { ...el,
+              text: a.text ?? el.text, fontSize: a.fontSize ?? el.fontSize,
+              color: a.color ?? el.color, fontFamily: a.fontFamily ?? el.fontFamily };
+            // New words are content (whole layer, like hand typing);
+            // size/colour/font alone are field-level style choices.
+            return a.text !== undefined && a.text !== el.text ? markWhole(next)
+              : markFields(next, [
+                  ...(a.fontSize !== undefined ? ['fontSize'] : []),
+                  ...(a.color !== undefined ? ['color'] : []),
+                  ...(a.fontFamily !== undefined ? ['fontFamily'] : [])]);
+          });
           log.push(`scene ${a.scene + 1}: typography ${a.layer}${a.text ? ` = "${a.text}"` : ''}`);
         } else if (a.text) {
           patchScene(a.scene, s => ({ ...s, elements: [...s.elements, {
@@ -849,45 +922,56 @@ export function applyActions(scenes: AgentScene[], actions: AgentAction[],
             label: 'Director headline', x: 10, y: 8, width: 80, height: 16,
             text: a.text, color: a.color ?? '#FFFFFF', fontSize: a.fontSize ?? 64,
             opacity: 1, animation: 'fade', delay: 0, exitAnimation: 'none', zIndex: 20,
+            manualEdit: true, manualAdded: true, agentEdited: true,
           } as AgentElement] }));
           log.push(`scene ${a.scene + 1}: added headline "${a.text}"`);
         }
         break;
       case 'set-motion':
-        patchLayer(a.scene, a.layer, el => ({ ...el,
+        patchLayer(a.scene, a.layer, el => markFields({ ...el,
           animation: a.entrance ?? el.animation,
           loopAnimation: a.loop ?? el.loopAnimation,
           exitAnimation: a.exit ?? el.exitAnimation,
           delay: a.delay ?? el.delay,
           animDuration: a.animDuration ?? el.animDuration,
-          easing: a.easing ?? el.easing }));
+          easing: a.easing ?? el.easing }, [
+          ...(a.entrance !== undefined ? ['animation'] : []),
+          ...(a.loop !== undefined ? ['loopAnimation'] : []),
+          ...(a.exit !== undefined ? ['exitAnimation'] : []),
+          ...(a.delay !== undefined ? ['delay'] : []),
+          ...(a.animDuration !== undefined ? ['animDuration'] : []),
+          ...(a.easing !== undefined ? ['easing'] : [])]));
         log.push(`scene ${a.scene + 1}: motion ${a.layer} ${a.entrance ?? ''} ${a.loop ?? ''}`.trim());
         break;
       case 'set-sfx':
-        patchLayer(a.scene, a.layer, el => ({ ...el, soundFx: a.preset === null ? undefined : {
+        patchLayer(a.scene, a.layer, el => markFields({ ...el, soundFx: a.preset === null ? undefined : {
           enabled: true, preset: a.preset, trigger: 'on-enter', physicsCoupling: true,
           volume: a.volume ?? 0.7, pitchShift: 0, brightness: 0.7,
-          spatialPan: 'auto' as const, delayOffsetMs: 0 } }));
+          spatialPan: 'auto' as const, delayOffsetMs: 0 } }, ['soundFx']));
         log.push(`scene ${a.scene + 1}: sfx ${a.layer} = ${a.preset ?? 'off'}`);
         break;
       case 'set-background':
-        patchScene(a.scene, s => ({ ...s,
+        patchScene(a.scene, s => markSceneFields({ ...s,
           backgroundColor: a.color ?? s.backgroundColor,
           backgroundGradient: a.gradient ?? s.backgroundGradient,
-          backgroundType: a.gradient ? 'gradient' : s.backgroundType }));
+          backgroundType: a.gradient ? 'gradient' : s.backgroundType }, [
+          ...(a.color !== undefined ? ['backgroundColor'] : []),
+          ...(a.gradient ? ['backgroundGradient', 'backgroundType'] : [])]));
         log.push(`scene ${a.scene + 1}: background ${a.color ?? 'gradient'}`);
         break;
       case 'set-transition':
-        patchScene(a.scene, s => ({ ...s, transition: a.transition }));
+        patchScene(a.scene, s => markSceneFields(
+          { ...s, transition: a.transition, transitionSource: 'manual' }, ['transition']));
         log.push(`scene ${a.scene + 1}: transition ${a.transition}`);
         break;
       case 'set-duration':
-        patchScene(a.scene, s => ({ ...s, duration: a.duration }));
+        patchScene(a.scene, s => markSceneFields({ ...s, duration: a.duration }, ['duration']));
         log.push(`scene ${a.scene + 1}: duration ${a.duration}s`);
         break;
       case 'rebuild-scene': {
         if (opts.rebuildScene) {
-          const manual = scene.elements.filter(isManualLayer);
+          const manual = scene.elements.filter(el =>
+            isManualLayer(el) || (el.manualAdded && el.agentEdited));
           const rebuilt = opts.rebuildScene(scene, a.scene);
           // Manual layers survive any rebuild, whatever the host returns.
           const kept = manual.filter(m => !rebuilt.elements.some(el => el.id === m.id));

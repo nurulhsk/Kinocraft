@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { enhanceGeneratedScenes } from './pulseBridge';
-import { auditMotionSmoothness, balanceCombinedMotion, capAutoSubjectScale, castGraphCurves, castLyricMotion, exitTimingFor, followThroughTracks, graphicElement, GRAPH_CURVES, heroRevealPlan, planSceneMotion, rebaseMotionTracks, reconcileExitWithTransition, repairMotionSpikes, storyMotionContexts } from './motionDirector';
+import { auditMotionSmoothness, balanceCombinedMotion, capAutoSubjectScale, castGraphCurves, castLyricMotion, companionMotionFor, exitTimingFor, followThroughTracks, graphicElement, GRAPH_CURVES, heroRevealPlan, motionNatureOf, planSceneMotion, rebaseMotionTracks, reconcileExitWithTransition, repairMotionSpikes, storyMotionContexts } from './motionDirector';
 import { extractMeaning } from './director';
 import type { Scene } from '../../types/studio';
 import { computeElementAnimationState } from '../../utils/timeline';
@@ -185,7 +185,13 @@ test('follow-through: answering layer lags, overshoots, settles; physics stands 
     subjectKind: 'city', duration: 4, index: 1, seed: 3, accent: '#8FE3FF',
     hero: 'City', cueSec: 1, hasRelation: true, total: 4,
   });
-  assert.equal(plan.relation.animation, 'rotate-in', 'opened object swings in, no zoom pulse (owner evening verdict)');
+  // Subject swings in on the open verb; relation answers on a
+  // different channel (never the same move, never fade/zoom).
+  assert.equal(plan.subject.animation, 'rotate-in', 'opened object swings in, no zoom pulse (owner evening verdict)');
+  assert.ok(plan.relation.animation !== 'rotate-in'
+    && plan.relation.animation !== 'fade'
+    && plan.relation.animation !== 'zoom-in',
+    `relation answers differently, got ${plan.relation.animation}`);
   assert.ok(plan.comparison.right.rotation?.length, 'comparison right side answers with a tilt');
   const bounce = planSceneMotion({
     caption: 'The ball bounces over the garden wall',
@@ -329,12 +335,14 @@ test('direction is the verb, amplitude is the emotion', () => {
   assert.ok(endY(rising) < -2, `rising keeps lifting, got ${endY(rising)}`);
   const grief = plan('She sat alone with her grief and tears in silence');
   const joy = plan('Everyone laughed and danced with joy at the festival');
-  // Grief does not travel. Joy without a travel verb gets the
-  // living breath only (owner overcorrection verdict: no object
-  // animation at all) — a gentle drift, far under journey travel.
+  // Grief does not travel. Joy without a travel verb gets ONE
+  // carrying move — the slow living loop alone (owner
+  // 2026-12-24 21:40: "the most hated thing is the motion
+  // parts"; drift+bob tracks stacked under the loop wobbled).
   assert.equal(endX(grief), 0, 'grief does not travel');
-  assert.ok(Math.abs(endX(joy)) > 0.4 && Math.abs(endX(joy)) < endX(journey) * 0.7,
-    `joy breathes, does not journey: ${endX(joy)}`);
+  assert.equal(endX(joy), 0, 'joy does not journey on tracks');
+  assert.notEqual(joy.subject.loopAnimation, 'none', 'joy lives on its loop');
+  assert.equal(grief.subject.loopAnimation, 'none', 'grief loop still');
   const peak = (p: ReturnType<typeof plan>) =>
     Math.max(1, ...(p.subject.motionTracks.scale ?? []).map(k => k.value));
   assert.equal(peak(grief), 1, 'grief world does not swell');
@@ -914,9 +922,9 @@ test('owner verdict: subject entrance never stacks on carrying tracks', () => {
   // Joy tracks are still now (no world swell), so the pop IS
   // the one carrying move.
   assert.equal(plan('Happy celebration dance festival joy and laughter').subject.animation, 'pop');
-  // Calm hook: rises in, never the old zoom push.
+  // Calm hook: paper settles turning (kind cast), never zoom.
   const hook = plan('The report was published on Tuesday morning', 0);
-  assert.equal(hook.subject.animation, 'slide-up');
+  assert.equal(hook.subject.animation, 'rotate-in');
 });
 
 test('owner verdict: subject itself arrives with the verb, not fade everywhere', () => {
@@ -1017,7 +1025,8 @@ test('owner verdict: earned loop is the one carrying move, no stacking', () => {
     hero: 'City', cueSec: 1, hasRelation: true, total: 4,
   });
   assert.notEqual(calm.relation.loopAnimation, 'none', 'calm relation lives in the hold');
-  assert.equal(calm.relation.animation, 'rotate-in', 'opened object gesture entrance when no loop, no zoom');
+  assert.notEqual(calm.relation.animation, calm.subject.animation,
+    'companion does not copy the opened gesture entrance');
 });
 
 test('owner verdict: physics/follow-through is the relation carrying move, entrance does not fight it', () => {
@@ -1073,7 +1082,8 @@ test('owner verdict: the leave continues the verb, exit family complete', () => 
   assert.equal(exitOf('The wheel turns and the season changed'), 'rotate-out');
   assert.equal(exitOf('At dusk the boats return to the harbour'), 'slide-left-out');
   assert.equal(exitOf('The stone sinks below the surface'), 'slide-down-out');
-  assert.equal(exitOf('The report lists the districts'), 'fade-out');
+  assert.equal(exitOf('The report lists the districts'), 'rotate-out',
+    'paper turns away, kind-cast exit');
 });
 
 test('owner verdict evening: object animation differs by verb, no default zoom-shrink', () => {
@@ -1166,20 +1176,34 @@ test('owner verdict: living motion restored, varied, no forced zoom (overcorrect
     duration: 2.2, index, seed: 5, accent: '#fff', hero: 'X',
     cueSec: 0.8, hasRelation: true, total: 6,
   });
-  // Neutral object actually moves: drift + bob, no scale at all.
+  // Neutral object actually moves — ONE carrying move: the slow
+  // living loop alone. No drift/bob tracks stacked under it
+  // (owner 2026-12-24 21:40: motion parts most hated; the stack
+  // wobbled with 3-5 direction reversals per scene).
   const neutral = plan('The report lists the districts of the province', 2);
   const xs = neutral.subject.motionTracks.x ?? [];
   const ys = neutral.subject.motionTracks.y ?? [];
-  assert.ok(Math.abs((xs.at(-1)?.value ?? 0) - (xs[0]?.value ?? 0)) > 0.4,
-    `neutral subject drifts ${JSON.stringify(xs)}`);
-  assert.ok(Math.min(...ys.map(k => k.value)) < -0.3, 'neutral subject bobs on the cue');
-  assert.ok(!neutral.subject.motionTracks.scale, 'living motion is travel, never zoom');
+  assert.ok(xs.every(k => k.value === 0), `no generic drift track ${JSON.stringify(xs)}`);
+  assert.ok(ys.every(k => k.value === 0), 'no generic bob track');
+  assert.notEqual(neutral.subject.loopAnimation, 'none', 'neutral subject lives on its loop');
+  assert.ok(neutral.subject.loopSpeed <= 0.6,
+    `generic loop is a slow breath, got ${neutral.subject.loopSpeed}`);
+  assert.ok(!neutral.subject.motionTracks.scale, 'living motion is never zoom');
   assert.ok(neutral.engines.some(e => e.engine === 'MotionComposer living motion'),
     'living motion cast, not silent');
-  // Direction alternates per scene: never the same move twice.
-  const next = plan('The report lists the districts of the province', 3);
-  assert.ok(Math.sign(next.subject.motionTracks.x?.at(-1)?.value ?? 0)
-    !== Math.sign(xs.at(-1)?.value ?? 0), 'drift direction alternates');
+  // Living channel is kind-cast, not slot-rotated: the same
+  // line at any scene index keeps its nature loop (paper
+  // sways), and different natures live differently.
+  const subjectLoops = new Set([0, 1, 2].map(i =>
+    plan('The report lists the districts of the province', i).subject.loopAnimation));
+  assert.equal(subjectLoops.size, 1, `same line, same nature loop ${[...subjectLoops]}`);
+  const natureLoops = new Set([
+    'The boat rests beside the wooden jetty',
+    'A candle burns in the window',
+    'The train waits at the small station',
+    'The mountain stands above the cold valley',
+  ].map((line, i) => plan(line, i).subject.loopAnimation));
+  assert.ok(natureLoops.size >= 4, `loop varies by nature ${[...natureLoops]}`);
   // Relation object lives too: enveloped loop + tilt, no zoom.
   // No x/y track — those are absolute positions and a bob
   // around 0 teleports the relation layer to the top edge.
@@ -1188,19 +1212,26 @@ test('owner verdict: living motion restored, varied, no forced zoom (overcorrect
   assert.ok(!rel?.scale, 'relation never zooms');
   assert.notEqual(neutral.relation.loopAnimation, 'none',
     'relation object has a living loop');
-  const loops = new Set([0, 1, 2].map(i =>
-    plan('The report lists the districts of the province', i).relation.loopAnimation));
-  assert.ok(loops.size >= 3, `relation loop varies by scene ${[...loops]}`);
-  // Visible amplitude, not sub-pixel breath.
-  assert.ok(Math.abs(xs.at(-1)?.value ?? 0) > 1.2, 'drift is visible (>1.2% frame)');
-  assert.ok(Math.min(...ys.map(k => k.value)) < -0.9, 'bob is visible');
+  const loops = new Set([
+    'The boat rests beside the wooden jetty',
+    'A candle burns in the window',
+    'The train waits at the small station',
+    'The mountain stands above the cold valley',
+  ].map((line, i) => plan(line, i).relation.loopAnimation));
+  assert.ok(loops.size >= 3, `relation loop varies by nature ${[...loops]}`);
+  // Companion breath is slow too, off the subject's period.
+  assert.ok(neutral.relation.loopSpeed <= 0.6,
+    `relation loop slow, got ${neutral.relation.loopSpeed}`);
+  assert.ok(neutral.tertiary.loopSpeed <= 0.6,
+    `tertiary loop slow, got ${neutral.tertiary.loopSpeed}`);
   // Grief stays still: living motion does not force the heavy lines.
   const grief = plan('She sat alone with her grief and tears in silence', 2);
   assert.equal(grief.subject.motionTracks.x?.at(-1)?.value ?? 0, 0, 'grief subject still');
   assert.ok(!grief.engines.some(e => e.engine === 'MotionComposer living motion'),
     'no living drift on grief');
   // Entrance variety survives the breath underneath it.
-  assert.equal(plan('The report was published on Tuesday morning', 0).subject.animation, 'slide-up');
+  assert.equal(plan('The report was published on Tuesday morning', 0).subject.animation, 'rotate-in',
+    'paper settles turning, kind-cast entrance');
 });
 
 test('owner verdict: third composed element never copies relation animation', () => {
@@ -1581,4 +1612,397 @@ test('owner verdict: ended, negated, future and metaphor atmosphere does not mov
     .subject.loopAnimation, 'bob', 'a bee that cannot fly does not bob');
   assert.equal(plan('The bee flew over the garden', 'bee' as never)
     .subject.loopAnimation, 'bob');
+});
+
+test('owner verdict: absent, future and metaphor concepts do not enact a graphic', () => {
+  // Probe: graphicFor scanned the whole caption by keyword, so
+  // "no battery left" filled cells, "the rocket did not
+  // launch" and "tomorrow the rocket will launch" ascended,
+  // "waited for the satellite" orbited, "the gears stopped
+  // turning" counter-rotated, "a network of rivers" sent
+  // packets, "the wind turbine stood still" rotated, "traffic
+  // never moved" flowed, "no trees were cut" removed the
+  // forest, a never-taken journey spotlighted India, and
+  // future prices charted as measured data. An animated
+  // graphic enacts its concept; the script denies these.
+  const graphic = (caption: string) => planSceneMotion({
+    caption, meaning: extractMeaning(caption), subjectKind: null,
+    duration: 4, index: 1, seed: 7, accent: '#e8a33d', hero: 'X',
+    cueSec: 1, hasRelation: false, total: 4,
+  }).graphic?.kind;
+  for (const line of [
+    'There was no battery left in the lamp',
+    'The rocket did not launch that morning',
+    'Tomorrow the rocket will launch from the pad',
+    'They waited for the satellite to pass overhead',
+    'The gears stopped turning years ago',
+    'A network of rivers crossed the delta',
+    'If the battery charges, the lamp will glow',
+    'The wind turbine stood still, no blades turning',
+    'The wind turbine stood still all day',
+    'Traffic never moved on the flooded road',
+    'No trees were cut, the forest stood whole',
+    'The radar stopped scanning the coast',
+    'His heart stopped in the night',
+    'No coins moved between the accounts',
+    'She never travelled to India, the map stayed folded',
+    'Prices will reach 40 and then 65 taka, more than before',
+  ]) assert.equal(graphic(line), undefined, line);
+  // Present concepts still enact; an absent concept yields to
+  // a present one later in the same line.
+  assert.equal(graphic('The battery charged through the afternoon'), 'battery');
+  assert.equal(graphic('The rocket launched at dawn'), 'rocket');
+  assert.equal(graphic('Electrons orbit the nucleus of the atom'), 'orbit');
+  assert.equal(graphic('Wind turbines turned above the fields'), 'turbine');
+  assert.equal(graphic('Cars moving through traffic filled the bridge'), 'traffic');
+  assert.equal(graphic('The forest was lost, trees cut for the road'), 'forest');
+  assert.equal(graphic('No gears turned in the silent mill, but the battery charged the lamp'), 'battery');
+  assert.equal(graphic('The turbine stood still, but the battery charged the lamp'), 'battery');
+  assert.equal(graphic('The journey crossed India from coast to coast'), 'gm-highlight');
+  assert.equal(graphic('India and Japan signed the map agreement together'), 'gm-highlight');
+  assert.equal(graphic('Rice cost 40 taka, now it costs 65 taka, more than before'), 'dm-compare');
+});
+
+test('owner verdict: preset, return, stillness and cause enact only when asserted', () => {
+  // Probe: preset casting scanned the whole caption with grow
+  // priority — "did not grow, it shrank", "tomorrow prices
+  // will rise" and "hoped the garden would grow" all swelled
+  // +4%, negated/future disappear receded, "wages fell while
+  // prices rose" grew. Returning travelled back on "never
+  // came back home" / "tomorrow she will come back home".
+  // Denied stillness ("not still", "no silence remained")
+  // froze every layer. A negated because still choreographed
+  // cause-response. Motion must follow the asserted meaning.
+  const plan = (caption: string, hasRelation = false) => planSceneMotion({
+    caption, meaning: extractMeaning(caption), subjectKind: null,
+    duration: 4, index: 1, seed: 7, accent: '#e8a33d', hero: 'X',
+    cueSec: 1, hasRelation, total: 4,
+  });
+  const peak = (c: string, r = false) => Math.max(1,
+    ...(plan(c, r).subject.motionTracks.scale ?? []).map(k => k.value));
+  const trough = (c: string, r = false) => Math.min(1,
+    ...(plan(c, r).subject.motionTracks.scale ?? []).map(k => k.value));
+  // Asserted magnitude moves; denied/future/hoped does not.
+  assert.ok(peak('The village grew slowly, more and more families came') > 1.02);
+  assert.ok(trough('The city did not grow, it shrank year by year') < 0.98,
+    'shrinking city recedes, never swells on the denied grow');
+  assert.equal(peak('The city did not grow, it shrank year by year'), 1);
+  assert.equal(peak('Tomorrow prices will rise sharply in the market'), 1);
+  assert.equal(peak('She hoped the garden would grow again'), 1);
+  assert.ok(trough('Wages fell while prices rose in the town') < 0.98,
+    'first asserted magnitude wins, not grow priority');
+  assert.equal(trough('The forest did not disappear, it stood whole'), 1);
+  assert.equal(trough('Tomorrow the ice will disappear from the lake'), 1);
+  assert.equal(peak('Rice cost more than before in the market'), 1,
+    'bare more is a comparison, not growth');
+  assert.ok(peak('More and more boats came to the harbour') > 1.02);
+  const presetOf = (c: string) => plan(c).engines
+    .find(e => e.engine === 'MotionPresetLibrary')?.reason ?? '';
+  assert.match(presetOf('The swing went back and forth over the garden'),
+    /gentle-oscillation/);
+  assert.doesNotMatch(presetOf('The swing did not move, back and forth nothing went'), /gentle-oscillation/);
+  assert.ok(plan('The swing went back and forth over the garden')
+    .subject.motionTracks.rotation?.some(k => k.value !== 0),
+    'oscillation rotation actually reaches the subject tracks');
+  assert.ok(!plan('The swing did not move, back and forth nothing went')
+    .subject.motionTracks.rotation?.some(k => k.value !== 0));
+  // Returning travels back only when the return happens.
+  const endX = (c: string) => plan(c).subject.motionTracks.x!.at(-1)!.value;
+  assert.ok(endX('At last she came back home to the village') < -2);
+  assert.ok(endX('She never came back home to the village') > -2,
+    'never returned: living drift only, no return travel');
+  assert.ok(endX('Tomorrow she will come back home') > -2);
+  assert.ok(endX('He did not go back home that night') > -2);
+  // Denied stillness does not freeze; present stillness does.
+  assert.notEqual(plan('The boat was not still, it rocked on the waves')
+    .subject.loopAnimation, 'none');
+  assert.equal(plan('The boat lay still on the quiet water')
+    .subject.loopAnimation, 'none');
+  assert.notEqual(plan('No silence remained, the drums began')
+    .subject.loopAnimation, 'none');
+  assert.equal(plan('The hall was silent and empty').subject.loopAnimation, 'none');
+  // Negated cause does not choreograph; asserted cause does.
+  assert.equal(peak('It was not because of the rain that the road flooded', true), 1);
+  assert.equal(trough('It was not because of the rain that the road flooded', true), 1);
+  assert.ok(trough('Because the rain fell, the road flooded badly', true) < 0.98);
+});
+
+test('owner verdict: one carrying move, no stacked wobble (motion most hated)', () => {
+  // 2026-12-24 21:40 IST: "The most hated thing is the motion
+  // parts." Total-pose probe: neutral subject had drift track +
+  // bob track + loop stacked, 3-5 direction reversals, 52-98px
+  // wandering path per 4s scene. Now: verb travel OR slow loop.
+  const plan = (caption: string, index = 1) => planSceneMotion({
+    caption, meaning: extractMeaning(caption), subjectKind: null,
+    duration: 4, index, seed: 5, accent: '#fff', hero: 'X',
+    cueSec: 1, hasRelation: true, total: 4,
+  });
+  for (const [caption, i] of [
+    ['The market opened in the morning', 0],
+    ['Clean energy reached the village', 2],
+    ['The children carried baskets to the school', 3],
+  ] as const) {
+    const p = plan(caption, i);
+    const xs = (p.subject.motionTracks.x ?? []).map(k => k.value);
+    const ys = (p.subject.motionTracks.y ?? []).map(k => k.value);
+    // Track travel is monotonic — no anticipation pull-back.
+    const mono = (v: number[]) => v.every((x, j) => j === 0
+      || Math.sign(x - v[j - 1]) === Math.sign(v.at(-1)! - v[0]) || x === v[j - 1]);
+    assert.ok(mono(xs), `${caption}: x track monotonic ${xs}`);
+    assert.ok(ys.every(v => v === 0), `${caption}: no bob track under the loop`);
+    assert.notEqual(p.subject.loopAnimation, 'none', `${caption}: subject still lives`);
+    assert.ok(p.subject.loopSpeed <= 0.6, `${caption}: slow breath ${p.subject.loopSpeed}`);
+  }
+  // Earned loop keeps its pace; grief stays still.
+  const swim = planSceneMotion({
+    caption: 'The whale swims beside the boat', meaning: extractMeaning('The whale swims beside the boat'),
+    subjectKind: 'sea' as never, duration: 4, index: 1, seed: 5, accent: '#fff',
+    hero: 'X', cueSec: 1, hasRelation: true, total: 4,
+  });
+  assert.equal(swim.subject.loopAnimation, 'float');
+  assert.ok(swim.subject.loopSpeed > 0.6, 'earned float keeps pace');
+});
+
+test('owner verdict: motion cast follows the line, not a period-3 slot cycle', () => {
+  // Live a9351b8: "Motion is same in every scene." Probe: 12 calm
+  // composed scenes ran subject bob/sway/float, relation
+  // sway/float/bob, tertiary float/bob/sway — period 3 forever —
+  // at identical speeds and entrance/exit durations.
+  const lines = [
+    'The boat waited near the harbour wall',
+    'Children carried baskets to the market',
+    'The lighthouse stood over the dark coast',
+    'Farmers stored rice in the village barn',
+    'The train rested beside the quiet station',
+    'Women filled pots at the old well',
+    'The baker opened the shop before dawn',
+    'Fishermen mended nets along the shore',
+    'The teacher wrote lessons on the board',
+    'Goats grazed beside the narrow road',
+    'The ferry crossed toward the far bank',
+    'Potters shaped clay in the small workshop',
+  ];
+  const plans = lines.map((caption, index) => planSceneMotion({
+    caption, meaning: extractMeaning(caption), subjectKind: null,
+    duration: 4, index, seed: 7, accent: '#fff', hero: 'X',
+    cueSec: 1, hasRelation: true, total: lines.length,
+  }));
+  // No slot repeats its loop every 3 scenes through the video.
+  for (const slot of ['subject', 'relation', 'tertiary'] as const) {
+    const seq = plans.map(p => p[slot].loopAnimation);
+    const period3 = seq.filter((v, i) => i >= 3 && v === seq[i - 3]).length;
+    assert.ok(period3 < seq.length - 3,
+      `${slot} loop is not a period-3 cycle: ${seq.join(',')}`);
+    assert.ok(seq.every(v => v !== 'none'), `${slot} still lives in every scene`);
+  }
+  // Layers never share a channel within a scene.
+  for (const p of plans) {
+    assert.notEqual(p.relation.loopAnimation, p.subject.loopAnimation);
+    assert.notEqual(p.tertiary.loopAnimation, p.relation.loopAnimation);
+    assert.notEqual(p.tertiary.loopAnimation, p.subject.loopAnimation);
+  }
+  // Tempo shades per line: speeds and durations are not one
+  // constant stamped on every scene, and stay slow/budgeted.
+  assert.ok(new Set(plans.map(p => p.subject.loopSpeed)).size >= 6,
+    'subject loop speed varies per line');
+  assert.ok(plans.every(p => p.subject.loopSpeed <= 0.6), 'generic breath stays slow');
+  assert.ok(new Set(plans.map(p => p.subject.entranceDuration)).size >= 4,
+    'entrance duration varies per line');
+  assert.ok(new Set(plans.map(p => p.subject.exitDuration)).size >= 3,
+    'exit duration varies per line');
+  // Same line rebuilt = same motion (deterministic, no reshuffle).
+  const again = planSceneMotion({
+    caption: lines[4], meaning: extractMeaning(lines[4]), subjectKind: null,
+    duration: 4, index: 4, seed: 7, accent: '#fff', hero: 'X',
+    cueSec: 1, hasRelation: true, total: lines.length,
+  });
+  assert.equal(again.subject.loopAnimation, plans[4].subject.loopAnimation);
+  assert.equal(again.subject.loopSpeed, plans[4].subject.loopSpeed);
+  assert.equal(again.subject.entranceDuration, plans[4].subject.entranceDuration);
+  // Denied channel never lands by elimination on the third layer:
+  // a forest with no wind does not sway anywhere in the scene.
+  const forest = planSceneMotion({
+    caption: 'The forest stood beside the quiet village',
+    meaning: extractMeaning('The forest stood beside the quiet village'),
+    subjectKind: 'forest' as never, duration: 4, index: 2, seed: 7,
+    accent: '#fff', hero: 'X', cueSec: 1, hasRelation: true, total: 4,
+  });
+  assert.notEqual(forest.subject.loopAnimation, 'sway');
+  assert.notEqual(forest.relation.loopAnimation, 'sway');
+  assert.notEqual(forest.tertiary.loopAnimation, 'sway',
+    'tertiary does not inherit the denied sway by elimination');
+});
+
+test('owner verdict: entrance/loop/exit kind-cast by nature, not slot rotation', () => {
+  // Live a9351b8: "Motion is same in every scene" — all of it.
+  // Probe of 16 calm composed scenes before this cast: subject
+  // entrance only slide/pop, loop only float/bob/sway permuted
+  // by hash/index, subject+relation exit fade-out nearly
+  // everywhere. Kind casting: what the object IS decides how
+  // it arrives, lives and leaves; companions complement.
+  const plan = (caption: string, kind: string | null, index = 1) => planSceneMotion({
+    caption, meaning: extractMeaning(caption), subjectKind: kind as never,
+    duration: 3.5, index, seed: 5, accent: '#fff', hero: 'X',
+    cueSec: 1, hasRelation: true, total: 16,
+  });
+  const cases: [string, string | null, string, string, string][] = [
+    // caption, kind, entrance, loop, exit
+    ['The boat rests beside the wooden jetty', 'boat', 'slide-up', 'float', 'slide-down-out'],
+    ['A candle burns in the window', 'candle', 'pop', 'shimmer', 'slide-up-out'],
+    ['Mount Everest stands under the cold sea', 'everest', 'slide-down', 'pulse', 'slide-down-out'],
+    ['The train waits at the small station', 'train', 'slide-right', 'bob', 'slide-right-out'],
+    ['Children carry baskets through the village', 'people', 'slide-left', 'bob', 'slide-left-out'],
+    ['The letter waits on the wooden table', 'letter', 'rotate-in', 'sway', 'rotate-out'],
+    ['A clock hangs above the classroom door', null, 'rotate-in', 'spin-slow', 'rotate-out'],
+    ['The village market opens beside the river', 'market', 'rotate-in', 'bob', 'rotate-out'],
+  ];
+  for (const [caption, kind, ent, loop, exit] of cases) {
+    const p = plan(caption, kind);
+    assert.equal(p.subject.animation, ent, `${caption} entrance`);
+    assert.equal(p.subject.loopAnimation, loop, `${caption} loop`);
+    assert.equal(p.subject.exitAnimation, exit, `${caption} exit`);
+    // Companions never copy the subject channel.
+    assert.notEqual(p.relation.animation, p.subject.animation, `${caption} relation entrance`);
+    assert.notEqual(p.relation.loopAnimation, p.subject.loopAnimation, `${caption} relation loop`);
+    assert.notEqual(p.relation.exitAnimation, p.subject.exitAnimation, `${caption} relation exit`);
+    assert.notEqual(p.tertiary.loopAnimation, p.subject.loopAnimation, `${caption} tertiary loop`);
+    assert.notEqual(p.tertiary.loopAnimation, p.relation.loopAnimation, `${caption} tertiary/relation loop`);
+  }
+  // Same line, any index: same cast. No slot rotation.
+  for (const i of [0, 1, 2, 5]) {
+    const p = plan('The boat rests beside the wooden jetty', 'boat', i);
+    assert.equal(`${p.subject.animation}/${p.subject.loopAnimation}/${p.subject.exitAnimation}`,
+      'slide-up/float/slide-down-out', `index ${i} does not rotate the cast`);
+  }
+  // Denied direction: future sinking does not sink by nature.
+  const future = plan('Tomorrow the boat will sink beneath the waves', 'boat');
+  assert.notEqual(future.subject.exitAnimation, 'slide-down-out');
+  // Denied channel: forest with no wind never sways anywhere.
+  const forest = plan('The forest stood beside the quiet village', 'forest');
+  assert.notEqual(forest.subject.loopAnimation, 'sway');
+  assert.notEqual(forest.relation.loopAnimation, 'sway');
+  assert.notEqual(forest.tertiary.loopAnimation, 'sway');
+  // Grief stays quiet under kind casting.
+  const grief = plan('She sat alone with her grief and tears in silence', null);
+  assert.equal(grief.subject.animation, 'fade');
+  assert.equal(grief.subject.loopAnimation, 'none');
+  assert.equal(grief.subject.exitAnimation, 'fade-out');
+});
+
+test('owner verdict: companions move as what they are, not by slot', () => {
+  // Live a9351b8: "Motion is same in every scene" — all of it.
+  // Probe after subject kind-casting: relation loop float 9/16
+  // scenes, tertiary sway 11/16, extra objects pure slot
+  // rotation — the plan never learned the companion's kind.
+  const plan = (caption: string, s: string, r: string, t: string) =>
+    planSceneMotion({
+      caption, meaning: extractMeaning(caption), subjectKind: s as never,
+      relationKind: r as never, tertiaryKind: t as never,
+      duration: 4, index: 1, seed: 7, accent: '#fff', hero: 'X',
+      cueSec: 1, hasRelation: true, total: 16,
+    });
+  // Lighthouse companion shimmers/lifts; train companion bobs
+  // through; letter companion turns — own nature, not complement.
+  const a = plan('The boat waited near the harbour wall', 'boat', 'lighthouse', 'people');
+  assert.equal(a.relation.animation, 'pop');
+  assert.equal(a.relation.loopAnimation, 'shimmer');
+  assert.equal(a.relation.exitAnimation, 'slide-up-out');
+  assert.equal(a.tertiary.loopAnimation, 'bob');
+  const b = plan('Women filled pots at the old well', 'well', 'train', 'letter');
+  assert.equal(b.relation.loopAnimation, 'bob');
+  assert.equal(b.relation.exitAnimation, 'slide-right-out');
+  assert.notEqual(b.tertiary.loopAnimation, b.relation.loopAnimation);
+  assert.notEqual(b.tertiary.loopAnimation, b.subject.loopAnimation);
+  // Same subject, different companion kind = different motion.
+  const c = plan('The boat waited near the harbour wall', 'boat', 'factory', 'people');
+  assert.notEqual(c.relation.loopAnimation, a.relation.loopAnimation);
+  // Extra-object cast (bridge 4th/5th layer) by own kind.
+  assert.equal(companionMotionFor({ kind: 'candle' as never, caption: 'x' }).loopAnimation, 'shimmer');
+  assert.equal(companionMotionFor({ kind: 'train' as never, caption: 'x' }).animation, 'slide-right');
+  assert.equal(companionMotionFor({ kind: 'letter' as never, caption: 'x' }).exitAnimation, 'rotate-out');
+  // Still line: companion stays quiet, no forced nature motion.
+  const still = companionMotionFor({ kind: 'train' as never, caption: 'x', still: true });
+  assert.equal(still.loopAnimation, 'none');
+  assert.equal(still.animation, 'fade');
+});
+
+test('owner verdict: known kind casts its own nature, not a caption noun', () => {
+  // Live a9351b8: "Motion is same in every scene" — all of it.
+  // The library has 313 kinds, the nature table named 90; the
+  // rest fell through to the caption scan, so a known object
+  // inherited motion from an unrelated noun in its line: the
+  // cobbler floated like water (river), the aurora settled
+  // like a mountain, fireworks sank out, the balloon
+  // shimmered like a building. Kind name casts first now.
+  const cases: [string, string, string][] = [
+    // kind, caption with a misleading other noun, nature
+    ['cobbler', 'The cobbler repaired shoes by the river', 'living'],
+    ['aurora', 'The aurora lit the mountain snow', 'light'],
+    ['fireworks', 'Fireworks burst over the river', 'light'],
+    ['balloon', 'The balloon drifted over the village', 'light'],
+    ['bonsai', 'The bonsai sat beside the stone wall', 'plant'],
+    ['coracle', 'The coracle crossed to the village', 'water'],
+    ['quilt', 'The quilt covered the children', 'paper'],
+    ['snowleopard', 'The snow leopard crossed the mountain', 'living'],
+    ['millstone', 'The millstone ground rice in the village', 'rotating'],
+    ['piano', 'The piano stood in the school hall', 'living'],
+    // Person suffix beats material: builder/farmer is a person.
+    ['dhowbuilder', 'The dhow builder worked by the sea', 'living'],
+    ['kelpfarmer', 'The kelp farmer waded in the sea', 'living'],
+    ['wheelwright', 'The wheelwright mended carts in the village', 'living'],
+  ];
+  for (const [kind, caption, nature] of cases)
+    assert.equal(motionNatureOf(caption, kind as never), nature,
+      `${kind} casts ${nature}, not the caption's other noun`);
+  // The cast reaches the layer: fireworks lift away, never sink.
+  const fw = companionMotionFor({ kind: 'fireworks' as never,
+    caption: 'Fireworks burst over the river' });
+  assert.equal(fw.exitAnimation, 'slide-up-out');
+  assert.notEqual(fw.loopAnimation, 'float');
+  // No kind: caption scan still casts (clock line unchanged).
+  assert.equal(motionNatureOf('A clock hangs above the door', null), 'rotating');
+  assert.equal(motionNatureOf('Something changed quietly', null), 'generic');
+});
+
+test('owner verdict: late cue entrance readable, easing cast by nature not one curve', async () => {
+  const { fitEntranceDuration } = await import('./motionDirector');
+  // Companion cued at 2.55s in a 4s scene used to snap in over
+  // 0.18s because the 0.8s hold reserve crushed the entrance.
+  const late = fitEntranceDuration(0.85, 2.55, 4, 0.53);
+  assert.ok(late >= 0.45, `late entrance readable, not a snap: ${late}`);
+  assert.ok(2.55 + late + 0.53 <= 4 - 0.18 + 1 / 60,
+    `still fits with minimum hold: ${late}`);
+  // Roomy window keeps the desired pace untouched; impossible
+  // window keeps the floor.
+  assert.equal(fitEntranceDuration(0.85, 0.15, 4, 0.5), 0.85);
+  assert.ok(fitEntranceDuration(0.85, 3.9, 4, 0.5) >= 0.18);
+  // Easing follows nature: water drifts in, travel decelerates,
+  // light pops — not one ease-out curve on every object.
+  const water = companionMotionFor({ kind: 'sea' as never,
+    caption: 'The sea lay calm beside the village' });
+  const vehicle = companionMotionFor({ kind: 'train' as never,
+    caption: 'The train rolled past the station' });
+  const light = companionMotionFor({ kind: 'candle' as never,
+    caption: 'The candle glowed in the window' });
+  assert.equal(water.easing, 'ease-in-out');
+  assert.equal(vehicle.easing, 'ease-out');
+  assert.equal(light.easing, 'spring');
+  // Through the bridge: composed objects no longer all share
+  // one easing, and no late companion entrance is a snap.
+  const lines = [
+    'The boat crossed the river toward the village',
+    'The lighthouse stood beside the quiet harbour',
+    'The farmer carried rice from the green field',
+    'The train rolled past the small station',
+    'The market filled with baskets of mangoes',
+    'The old tree shaded the well near the road',
+  ];
+  const { scenes } = enhanceGeneratedScenes(lines.map(mk), '16:9');
+  const objs = scenes.flatMap(s => s.elements.filter(e =>
+    e.label.startsWith('Director subject visual')));
+  assert.ok(new Set(objs.map(e => e.easing)).size >= 3,
+    `easings vary: ${[...new Set(objs.map(e => e.easing))].join(',')}`);
+  for (const e of objs)
+    assert.ok((e.animDuration ?? 0) >= 0.3,
+      `${e.label} entrance not a snap: ${e.animDuration}s at delay ${e.delay}`);
 });

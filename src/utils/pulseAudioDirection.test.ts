@@ -290,3 +290,39 @@ test('owner verdict: transition and narrated event never sound from the backgrou
  assert.equal(rout.elements[1].soundFx?.preset,'pro-rain-patter','rain object sounds on its word');
  assert.equal(collectFoleyCuesInWindow(rout,-.001,6).length,1,'collectable in preview/export');
 });
+
+test('owner verdict: her sound choice is never re-directed after preservation',()=>{
+ const el=(o:object)=>({type:'vector-icon',label:'Boat',x:30,y:30,width:20,height:20,opacity:1,animation:'slide-up',animDuration:.2,delay:.3,...o} as CanvasElement);
+ // She cleared the boat's SFX field-level; audio direction running
+ // after preservation (reload/agent) used to put a cue back on it.
+ // The cleared layer stays silent, the generated neighbour sounds.
+ const cleared={...scene('The bell rang over the harbour at dawn',4),transition:'slide' as const};
+ cleared.elements=[
+  el({id:'boat',label:'Director subject visual: Boat',manualEdit:true,manualFields:['soundFx'],soundFx:undefined}),
+  el({id:'bell',label:'Bell',delay:1.6}),
+ ];
+ const cout=directPulseAudio([cleared])[0];
+ assert.equal(cout.elements[0].soundFx,undefined,'cleared layer stays cleared');
+ assert.ok(cout.elements[1].soundFx,'generated neighbour still sounds');
+ // Her hand-assigned quiet cue keeps its exact volume, and her
+ // chosen headline whoosh is not re-voiced to another preset.
+ const quiet={...scene('The boat crossed the wide river',4),transition:'slide' as const};
+ quiet.elements=[el({id:'boat',manualEdit:true,manualFields:['soundFx'],
+  soundFx:{...createDefaultLayerSoundFx('pro-soft-slide'),volume:.2}})];
+ assert.equal(directPulseAudio([quiet])[0].elements[0].soundFx?.volume,.2,'her quiet cue untouched');
+ const head={...scene('Forty taka in the tin box',4),transition:'slide' as const};
+ head.elements=[el({id:'h',type:'heading',label:'Director headline',manualEdit:true,manualFields:['soundFx'],
+  soundFx:{...createDefaultLayerSoundFx('silk-whoosh'),volume:.3}})];
+ const hout=directPulseAudio([head])[0].elements[0].soundFx;
+ assert.equal(hout?.preset,'silk-whoosh','her chosen preset stands');
+ assert.equal(hout?.volume,.3);
+ // Whole-layer hand edit (moved object, no field list) is hers too.
+ const whole={...scene('The bell rang over the harbour at dawn',4),transition:'slide' as const};
+ whole.elements=[el({id:'boat',label:'Director subject visual: Boat',manualEdit:true,soundFx:undefined})];
+ assert.equal(directPulseAudio([whole])[0].elements[0].soundFx,undefined,'whole-layer hand edit gains no cue');
+ // Control: a bulk-style field-level layer (colour only) is not a
+ // sound choice and still gets directed.
+ const styled={...scene('The boat crossed the wide river',4),transition:'slide' as const};
+ styled.elements=[el({id:'boat',manualEdit:true,manualFields:['color']})];
+ assert.ok(directPulseAudio([styled])[0].elements[0].soundFx,'style-only layer still directed');
+});

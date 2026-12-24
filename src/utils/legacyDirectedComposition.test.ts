@@ -37,6 +37,38 @@ test('owner verdict: composition camera becomes object-layer motion, background 
   assert.equal(object.x, boat.x); assert.equal(object.width, boat.width);
 });
 
+test('owner verdict: directed backdrop and ground band never move, object keeps full lean', () => {
+  const backdrop = {
+    label: 'River backdrop', kind: 'vector' as const, x: 0, y: 0, width: 100, height: 100,
+    color: '#dcefe8',
+    paths: [{ d: 'M0 60 L100 60 L100 100 L0 100 Z', fill: '#7fb3a3', stroke: 'none', strokeWidth: 0, opacity: 1 }],
+    motion: [
+      { property: 'x', at: 0, value: 0 }, { property: 'x', at: 1, value: -4 },
+      { property: 'scale', at: 0, value: 1 }, { property: 'scale', at: 1, value: 1.1 },
+      { property: 'opacity', at: 0, value: 0.9 }, { property: 'opacity', at: 1, value: 1 },
+    ],
+  };
+  const ground = {
+    label: 'Market ground', kind: 'vector' as const, x: 0, y: 68, width: 100, height: 32,
+    color: '#c9a86a',
+    paths: [{ d: 'M0 0 L100 0 L100 100 L0 100 Z', fill: '#c9a86a', stroke: 'none', strokeWidth: 0, opacity: 1 }],
+  };
+  const comp: DirectedComposition = {
+    background: '#dcefe8',
+    camera: { fromX: 50, fromY: 50, fromZoom: 1, toX: 58, toY: 46, toZoom: 1.3 },
+    layers: [backdrop, ground, boat, headline],
+  };
+  const [bg, band, object, text] = compileComposition(scene, comp, []).elements;
+  assert.equal(bg.motionTracks?.x, undefined, 'full-frame backdrop does not drift');
+  assert.equal(bg.motionTracks?.y, undefined);
+  assert.equal(bg.motionTracks?.scale, undefined, 'authored backdrop scale stripped: background never moves');
+  assert.equal(bg.motionTracks?.opacity?.[1].value, 1, 'light may remain on the setting');
+  assert.deepEqual(band.motionTracks, {}, 'frame-spanning ground band stays put, no exposed edge');
+  assert.ok((object.motionTracks?.scale?.[1].value ?? 0) > 1.05,
+    'boat keeps the full first-object lean; the setting does not eat its share');
+  assert.deepEqual(text.motionTracks, {});
+});
+
 test('pull-back plan leans the object out; still plan adds nothing', () => {
   const pull: DirectedComposition = {
     background: '#dcefe8',

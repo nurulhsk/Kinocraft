@@ -1774,6 +1774,20 @@ function intentionObjectKey(name: string): string {
   if (/^Conclusion (sun|step)\b/.test(name)) return name.split(/\s+/).slice(0, 2).join(' ');
   return objectKey(name);
 }
+/**
+ * Thin intention overlays (negation badge, metaphor ring,
+ * conclusion sun/step: under 3 paths) are merged into the
+ * previous plane by the composer, so they reach the generic
+ * grouping below inside "Foreground and people" — where
+ * objectKey split the negation ring and slash into two layers
+ * drifting in opposite directions, tearing the badge apart.
+ * Known effect parts keep their effect-object identity in any
+ * plane they land in.
+ */
+function effectPartKey(name: string): string | null {
+  return /^(Reveal ray|Reveal curtain|Warning (triangle|bar|dot)|Danger frame|Negation|Inquiry dot|Metaphor ring|Conclusion (sun|step))\b/.test(name)
+    ? intentionObjectKey(name) : null;
+}
 function relationConnectorKey(name: string): string | null {
   if (/^Contrast divider\b/.test(name)) return 'Contrast divider';
   if (/^Contrast badge\b/.test(name)) return 'Contrast badge';
@@ -1871,7 +1885,7 @@ function splitGroupedPlane(layer: Layer, isBackgroundLayer: boolean): SubPlane[]
   const byKey = new Map<string, VectorPath[]>();
   for (const p of objectPaths) {
     const owner = ownerOf(p.name);
-    const key = mergedOwner.has(owner) ? owner : objectKey(p.name);
+    const key = mergedOwner.has(owner) ? owner : effectPartKey(p.name) ?? objectKey(p.name);
     if (!byKey.has(key)) { byKey.set(key, []); groups.push({ key, paths: byKey.get(key)! }); }
     byKey.get(key)!.push(p);
   }
@@ -2024,6 +2038,20 @@ export function sentenceIllustrationElements(
     // a smaller box; a frame-spanning plane gets no travel.
     const spansX = !ownBox || ownBox.width >= 99;
     const spansY = !ownBox || ownBox.height >= 99;
+    // A frame-spanning band that is neither the hero subject nor an
+    // effect overlay is setting, not an object: the river/lawn/road/
+    // ground/street band the scene stands on. It arrived with the
+    // plane's slide-up/pop entrance and a drift on the axis it does
+    // not span, so the ground itself slid in and kept travelling
+    // vertically all scene — background motion, which the owner
+    // forbids outright (effect over the background may move; the
+    // background/setting never does). Setting bands fade in still
+    // and stay at exact composition position; the hero (even when
+    // its art spans the frame) and effect overlays keep their life.
+    const isHeroPlane = /(^|\/ )Hero\b/.test(layer.name) || /^Chip hero\b/.test(layer.name);
+    const isEffectPlane = /^(Intention|Relation|Paper grain|Foreground frame)\b/.test(layer.name);
+    const environmentBand = !isBackgroundPlane && !isHeroPlane && !isEffectPlane
+      && !!ownBox && (ownBox.width >= 99 || ownBox.height >= 99);
     // Visible living drift (owner live 9638a16: "no animation
     // at all"). The old amplitude formula crossed zero at
     // depth 0.5 — exactly where hero planes sit — so the
@@ -2037,7 +2065,7 @@ export function sentenceIllustrationElements(
     const driftSign = layer.driftSign ?? (order % 2 === 0 ? 1 : -1);
     const driftX = driftSign * (0.6 + depth * 0.35);
     const driftY = -driftSign * (0.4 + depth * 0.2);
-    const motionTracks = isBackgroundPlane || (spansX && spansY) ? undefined : {
+    const motionTracks = isBackgroundPlane || environmentBand || (spansX && spansY) ? undefined : {
       ...(spansX ? {} : { x: [
         { at: 0, value: bx + driftX, easing: 'smooth' as const },
         { at: 1, value: bx - driftX, easing: 'smooth' as const },
@@ -2061,9 +2089,9 @@ export function sentenceIllustrationElements(
       width: ownBox ? ownBox.width : 100, height: ownBox ? ownBox.height : 100,
       color: composition.background,
       fontSize: 30, opacity: 1,
-      animation: layer.animation, easing: 'ease-out',
+      animation: environmentBand ? 'fade' : layer.animation, easing: 'ease-out',
       animDuration: 0.55, delay: layer.delay,
-      ...(layer.loop && !isBackgroundPlane ? { loopAnimation: layer.loop, loopSpeed: 0.7 } : {}),
+      ...(layer.loop && !isBackgroundPlane && !environmentBand ? { loopAnimation: layer.loop, loopSpeed: 0.7 } : {}),
       ...(motionTracks ? { motionTracks } : {}),
       zIndex: baseZIndex + order,
       vectorGraphic: graphic,
