@@ -1645,8 +1645,10 @@ const StageElementRenderer = React.memo(function StageElementRenderer({
     case 'animated-graphic':
       return <AnimatedGraphicCanvas graphic={el} time={graphicTime} />;
     case 'pattern-visual':
+      // One whole frame only: a full-frame pattern is the scene
+      // background itself, never a bordered inner card.
       return (
-        <div className="w-full h-full rounded-xl overflow-hidden border border-white/12">
+        <div className={el.width >= 99 && el.height >= 99 ? 'w-full h-full overflow-hidden' : 'w-full h-full rounded-xl overflow-hidden border border-white/12'}>
           <MemoProceduralSceneSvg
             kind={el.patternKind || 'constellation'}
             seed={el.visualSeed ?? 1}

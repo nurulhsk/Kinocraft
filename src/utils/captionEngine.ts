@@ -608,10 +608,20 @@ export function computeCaptionFrameAtTime(
   }
 
   const maxChunk = style.wordsPerChunk >= 12 ? allWords.length : Math.max(2, Math.round(style.wordsPerChunk));
-  const totalChunks = Math.max(1, Math.ceil(allWords.length / maxChunk));
-  const chunkIndex = Math.min(totalChunks - 1, Math.floor(activeWordIndex / maxChunk));
-  const startIdx = chunkIndex * maxChunk;
-  const visibleWords = allWords.slice(startIdx, startIdx + maxChunk);
+  // Chunk boundaries follow phrases: a chunk never ends on a
+  // function word ("...key in the" reads as truncated). Extend by
+  // one word instead; boundaries are computed once, deterministically.
+  const FUNCTION_WORD = /^(the|a|an|in|on|at|of|to|for|with|and|or|but|is|are|was|were|be|by|from|as|it|its|this|that)$/i;
+  const bounds: number[] = [0];
+  while (bounds[bounds.length - 1] < allWords.length) {
+    let end = Math.min(allWords.length, bounds[bounds.length - 1] + maxChunk);
+    while (end < allWords.length && FUNCTION_WORD.test(allWords[end - 1].rawText.replace(/[^A-Za-z]/g, ''))) end += 1;
+    bounds.push(end);
+  }
+  const totalChunks = bounds.length - 1;
+  let chunkIndex = totalChunks - 1;
+  for (let c = 0; c < totalChunks; c++) if (activeWordIndex < bounds[c + 1]) { chunkIndex = c; break; }
+  const visibleWords = allWords.slice(bounds[chunkIndex], bounds[chunkIndex + 1]);
 
   return {
     visibleWords,

@@ -1,7 +1,7 @@
 import type { CanvasElement, Scene, TransitionType } from '../../types/studio';
 import { applyCameraTransitionPlan } from './applyPlan';
 import { qualityGateSummary } from './qualityGate';
-import { illustrationSubject, subjectArtElement, subjectForCaption } from './subjectVisual';
+import { subjectArtElement, subjectForCaption } from './subjectVisual';
 import { chooseDesignWorld } from './director';
 import { keywordAnchor, storyboardShots } from './repoCapabilities';
 
@@ -73,38 +73,40 @@ function paletteFor(scene: Scene, index: number, previous: Palette | null): Pale
   return pick;
 }
 
-function varietyLayers(scene: Scene, index: number, palette: Palette): CanvasElement[] {
-  const base = {
-    color: palette.accent, fontSize: 30, opacity: 1,
-    animation: 'fade' as const, delay: 0, animDuration: 0.5, zIndex: -10,
+export type BridgeAspect = '16:9' | '9:16' | '1:1' | '4:5';
+interface Zone { x: number; y: number; width: number; height: number }
+/**
+ * One layout grid per aspect, composed natively for that frame
+ * (owner 2026-12-24: one whole frame, padding/margin must match,
+ * nothing randomly here and there). Zones never overlap: kicker,
+ * text column, subject, and the caption reserve at the bottom.
+ */
+function layoutFor(aspect: BridgeAspect, flip: boolean): { kicker: Zone; text: Zone; subject: Zone } {
+  if (aspect === '9:16') return {
+    kicker: { x: 7, y: 5, width: 62, height: 6 },
+    text: { x: 7, y: 14, width: 86, height: 20 },
+    subject: { x: 10, y: 36, width: 80, height: 44 },
   };
-  const num = String(index + 1).padStart(2, '0');
-  const ghost = (x: number, y: number): CanvasElement => ({
-    ...base, id: `${scene.id}-repo-variety-num`, type: 'heading',
-    label: 'Repo variety number', x, y, width: 26, height: 20,
-    text: num, fontSize: 120, opacity: 0.16, zIndex: -9,
-  });
-  const shape = (
-    id: string, shapeKind: CanvasElement['shapeKind'],
-    x: number, y: number, width: number, height: number, opacity: number,
-  ): CanvasElement => ({
-    ...base, id: `${scene.id}-repo-variety-${id}`, type: 'shape',
-    label: 'Repo variety frame', shapeKind, x, y, width, height, opacity,
-  });
-  switch (index % 5) {
-    case 0: return [shape('rail', 'rect', 0, 0, 1.6, 100, 0.95), ghost(76, 8)];
-    case 1: return [shape('band', 'rect', 0, 0, 100, 2.2, 0.95), shape('orb', 'circle', 84, 74, 22, 30, 0.22)];
-    case 2: return [shape('band', 'rect', 0, 97.8, 100, 2.2, 0.95), ghost(2, 76)];
-    case 3: return [shape('rail', 'rect', 98.4, 0, 1.6, 100, 0.95), shape('orb', 'circle', -6, -8, 22, 30, 0.22)];
-    default: return [
-      shape('bar-a', 'rect', 0, 6, 18, 1.6, 0.9),
-      shape('bar-b', 'rect', 82, 92, 18, 1.6, 0.9),
-      ghost(76, 72),
-    ];
-  }
+  if (aspect === '1:1' || aspect === '4:5') return {
+    kicker: { x: 7, y: 6, width: 58, height: 7 },
+    text: { x: 7, y: 16, width: 86, height: 22 },
+    subject: { x: 14, y: 42, width: 72, height: 36 },
+  };
+  // 16:9 split: text column + subject, sides alternate per scene.
+  const text = { x: flip ? 52 : 6, y: 24, width: 42, height: 50 };
+  const subject = { x: flip ? 6 : 52, y: 16, width: 42, height: 60 };
+  return { kicker: { x: text.x, y: 7, width: 40, height: 8 }, text, subject };
+}
+const overlaps = (a: Zone, b: Zone) =>
+  a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
+function mixHex(a: string, b: string, t: number): string {
+  const pa = [1, 3, 5].map(i => parseInt(a.slice(i, i + 2), 16));
+  const pb = [1, 3, 5].map(i => parseInt(b.slice(i, i + 2), 16));
+  return '#' + pa.map((v, i) => Math.round(v + (pb[i] - v) * t).toString(16).padStart(2, '0')).join('');
 }
 
-export function enhanceGeneratedScenes(scenes: Scene[]): EngineBridgeResult {
+export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '16:9'): EngineBridgeResult {
   // Director INSIDE PulseCut (owner 2026-12-24: "I have PulseCut, the
   // main engine. Why are you doing it here?"): PulseCut keeps building
   // scenes and caption-audio sync exactly as before; on the way into
@@ -117,6 +119,15 @@ export function enhanceGeneratedScenes(scenes: Scene[]): EngineBridgeResult {
   const { world } = chooseDesignWorld('', scenes.map(s => s.caption).join(' '), seed, lastWorld);
   try { localStorage.setItem('kinocraft-director-world', world.id); } catch { /* ignore */ }
   const subjectSeen = new Map<string, number>();
+  // Script's main subject: lines naming no subject inherit it, so
+  // EVERY scene start-to-end is directed — never the same engine
+  // clip repeated (owner: only first 3-4 changed, rest same).
+  const subjectCounts = new Map<string, { hit: NonNullable<ReturnType<typeof subjectForCaption>>; n: number }>();
+  for (const sc of scenes) {
+    const hit = subjectForCaption(sc.caption);
+    if (hit) subjectCounts.set(hit.kind, { hit, n: (subjectCounts.get(hit.kind)?.n ?? 0) + 1 });
+  }
+  const mainSubject = [...subjectCounts.values()].sort((a, b) => b.n - a.n)[0]?.hit ?? null;
   const planned = applyCameraTransitionPlan(scenes);
   let enhanced = 0;
   let previousPalette: Palette | null = null;
@@ -129,72 +140,95 @@ export function enhanceGeneratedScenes(scenes: Scene[]): EngineBridgeResult {
     let changed = false;
 
     // Colour world + composition frame (skipped over a background image).
-    const bgPair = world.bgVariants[(i + seed) % world.bgVariants.length];
-    const palette: Palette = { base: bgPair[0], gradient: `linear-gradient(150deg, ${bgPair[0]} 0%, ${bgPair[1]} 100%)`, accent: world.accent, soft: world.soft };
+    const rawBg = world.bgVariants[(i + seed) % world.bgVariants.length];
+    // Per-scene tint so scene 30 never repeats scene 1's background:
+    // only 3 subtle variants cycling read as "same clip again".
+    const tint = ((i * 37 + seed) % 10) / 10;
+    const bgPair: [string, string] = [
+      mixHex(rawBg[0], world.accent, tint * 0.22),
+      mixHex(rawBg[1], world.soft, (1 - tint) * 0.18),
+    ];
+    const angle = 120 + ((i * 53 + seed) % 90);
+    const palette: Palette = { base: bgPair[0], gradient: `linear-gradient(${angle}deg, ${bgPair[0]} 0%, ${bgPair[1]} 100%)`, accent: world.accent, soft: world.soft };
     previousPalette = palette;
     const ownElements = scene.elements.filter(e => !e.label.startsWith('Repo variety') && !e.label.startsWith('Director '));
-    if (!scene.backgroundImage) {
+    { // every generated scene directed, incl. engine background-image scenes
       if (next.backgroundType !== 'gradient' || next.backgroundGradient !== palette.gradient) changed = true;
       next.backgroundType = 'gradient';
       next.backgroundColor = palette.base;
       next.backgroundGradient = palette.gradient;
-      // Subject visual: only when the engine gave no visual of
-      // its own, so the picture matches the script line.
-      // Mismatched engine illustration (forest line, ocean art)
-      // is replaced by the script subject; matched art is kept.
-      const captionSubject = subjectForCaption(scene.caption)?.kind;
-      const mismatched = captionSubject
-        ? ownElements.filter(e => {
-            const shown = illustrationSubject(e.label);
-            return shown !== null && shown !== captionSubject;
-          })
-        : [];
-      const keptElements = mismatched.length
-        ? ownElements.filter(e => !mismatched.includes(e))
-        : ownElements;
-      const hasVisual = keptElements.some(e =>
-        e.imageUrl || (e.label !== 'Topic icon' &&
-          !['heading', 'body', 'shape', 'caption'].includes(e.type)));
-      const captionHit = subjectForCaption(scene.caption);
+      // Director composition OWNS the frame (owner 2026-12-24, v5
+      // screenshot: engine art + director object overlapped, kicker
+      // clipped behind a card, caption truncated). Conflicting
+      // engine layers are suppressed, not stacked: one hero visual
+      // in the subject zone, text in its column, kicker clear on
+      // top, caption zone reserved. Locked/hidden layers untouched.
+      const captionHit = subjectForCaption(scene.caption) ?? mainSubject;
       const occurrence = captionHit ? (subjectSeen.get(captionHit.kind) ?? 0) : 0;
       if (captionHit) subjectSeen.set(captionHit.kind, occurrence + 1);
-      // Meaning object always visible in PulseCut output (owner:
-      // director must be in the main engine, not aside): foreground,
-      // world treatment + variant, even over engine art.
+      const zones = layoutFor(aspect, i % 2 === 1);
       const subject = !captionHit ? null
         : { ...subjectArtElement(captionHit.kind, captionHit.label, `${scene.id}-director-subject`,
-            world.accent, world.soft,
-            mismatched.length > 0 ? { x: 8, y: 10, width: 84, height: 68 } : { x: 62, y: 36, width: 32, height: 42 },
-            null, { treatment: world.treatment, variant: occurrence + seed }), zIndex: 20, delay: Math.min(keywordAnchor(scene.caption, scene.duration).atSec, Math.max(0, scene.duration - 0.8)) };
+            world.accent, world.soft, zones.subject,
+            null, { treatment: world.treatment, variant: occurrence + seed + i }),
+            zIndex: 10, delay: Math.min(keywordAnchor(scene.caption, scene.duration).atSec, Math.max(0, scene.duration - 0.8)) };
+      const visible = ownElements.filter(e => !e.hidden && !e.locked);
+      const untouched = ownElements.filter(e => e.hidden || e.locked);
+      // No director subject: keep the single largest engine visual
+      // as hero in the subject zone; every other visual is dropped.
+      const engineVisuals = visible.filter(e =>
+        e.imageUrl || !['heading', 'body'].includes(e.type));
+      const hero = !subject && engineVisuals.length
+        ? [...engineVisuals].sort((a, b) => b.width * b.height - a.width * a.height)[0]
+        : null;
+      const heading = visible.find(e => e.type === 'heading' && (e.text || '').trim());
+      const body = visible.find(e => e.type === 'body' && (e.text || '').trim() &&
+        (e.text || '').trim() !== scene.caption.trim());
+      const headlineText = (heading?.text || scene.caption).trim();
+      const headline: CanvasElement = {
+        ...(heading ?? {} as CanvasElement),
+        id: heading?.id ?? `${scene.id}-director-headline`,
+        type: 'heading', label: heading?.label ?? 'Director headline',
+        text: headlineText, ...zones.text,
+        color: world.ink, fontFamily: world.font,
+        fontSize: headlineText.length > 70 ? 36 : headlineText.length > 42 ? 44 : 54,
+        opacity: 1, animation: heading?.animation ?? 'fade',
+        delay: heading?.delay ?? 0.1, animDuration: heading?.animDuration ?? 0.5,
+        zIndex: 20, hidden: false,
+      } as CanvasElement;
+      const bodyEl: CanvasElement | null = body ? {
+        ...body, x: zones.text.x, width: zones.text.width,
+        y: zones.text.y + zones.text.height - 12, height: 12,
+        color: world.ink, fontFamily: world.font,
+        fontSize: Math.min(body.fontSize || 28, 28), zIndex: 20,
+      } : null;
+      const kickerText = captionHit?.label ?? world.name;
+      const kicker: CanvasElement = {
+        id: `${scene.id}-director-kicker`, type: 'body', label: 'Director kicker',
+        text: kickerText.toUpperCase(), x: zones.kicker.x, y: zones.kicker.y,
+        width: Math.min(zones.kicker.width, 10 + kickerText.length * 1.7),
+        height: zones.kicker.height,
+        color: world.accent, bgColor: 'transparent',
+        fontFamily: world.font, fontSize: 20, opacity: 1,
+        animation: world.motion.card, delay: 0.05, animDuration: world.motion.duration, zIndex: 30,
+      } as CanvasElement;
+      // Grid invariant: kicker/text/subject zones must not overlap.
+      if (overlaps(kicker, zones.subject) || overlaps(zones.text, zones.subject))
+        throw new Error('director layout zones overlap');
       next.elements = [
         { id: `${scene.id}-director-pattern`, type: 'pattern-visual', label: `Director background: ${world.name}`,
           x: 0, y: 0, width: 100, height: 100, color: world.soft, bgColor: bgPair[0],
-          patternKind: world.pattern, fontSize: 16, opacity: world.patternOpacity,
+          patternKind: world.pattern, visualSeed: seed + i * 7, fontSize: 16, opacity: world.patternOpacity,
           animation: 'fade', delay: 0, animDuration: 0.5, zIndex: -11 } as CanvasElement,
-        { id: `${scene.id}-director-kicker`, type: 'callout', label: 'Director kicker',
-          text: captionHit?.label ?? world.name, x: 6, y: 5, width: 38, height: 7,
-          color: world.kicker === 'plain' ? world.accent : '#1B1B2F',
-          bgColor: world.kicker === 'plain' ? bgPair[0] : world.accent,
-          fontFamily: world.font, fontSize: 19, opacity: 1,
-          animation: world.motion.card, delay: 0.05, animDuration: world.motion.duration, zIndex: 4 } as CanvasElement,
-        ...varietyLayers(scene, i, palette),
-        ...keptElements.filter(e => !(subject && e.label === 'Topic icon')).map(e => {
-          const recoloured = e.label === 'Accent line' || e.type === 'vector-icon'
-            ? { ...e, color: palette.accent }
-            : e.type === 'heading' || e.type === 'body'
-              ? { ...e, color: world.ink, fontFamily: world.font }
-              : e;
-          // Make room for the subject panel beside wide text.
-          return subject && (e.type === 'heading' || e.type === 'body') &&
-            e.width > 55 && e.x < 30
-            ? { ...recoloured, width: 48 }
-            : recoloured;
-        }),
+        ...untouched,
+        headline,
+        ...(bodyEl ? [bodyEl] : []),
+        ...(hero ? [{ ...hero, ...zones.subject, zIndex: 10 }] : []),
         ...(subject ? [subject] : []),
+        kicker,
       ];
       changed = true;
-    } else {
-      next.elements = ownElements;
+      next.backgroundImage = undefined;
     }
 
     // Camera: meaning plan, flipped when it repeats the last move.

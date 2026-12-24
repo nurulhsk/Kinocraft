@@ -1055,7 +1055,7 @@ export default function App() {
     // Repo-tools bridge (owner 2026-12-23): PulseCut built these scenes
     // with its previous logic unchanged; the tools only fill gaps
     // (camera / earned transition / layer timing) on the way in.
-    const bridged=enhanceGeneratedScenes(scenes);
+    const bridged=enhanceGeneratedScenes(scenes,current.aspectRatio);
     const next=prepareGeneratedTimelineCommit(current.scenes,bridged.scenes,replaceExisting);
     // Optional automatic music cannot throw inside React's reducer and crash
     // the editor after a valid visual timeline has already been generated.
@@ -1070,7 +1070,7 @@ export default function App() {
   const handleApplyScriptScenes=(scenes:Scene[],replace:boolean)=>{
     const current=activeProjectLatest.current;
     if(current.id!==activeProject.id||current.voiceover?.audioUrl)throw Error('Project changed or contains recorded narration; existing timeline was preserved.');
-    const bridged=enhanceGeneratedScenes(scenes);
+    const bridged=enhanceGeneratedScenes(scenes,current.aspectRatio);
     const next=prepareGeneratedTimelineCommit(current.scenes,bridged.scenes,replace);
     mutateActiveProject(proj=>({...proj,showCaptions:true,scenes:next.scenes}));
     focusGeneratedTimeline(next.scenes,next.sceneIndex);
@@ -1279,7 +1279,7 @@ export default function App() {
       <CaptionStudioModal
         onBuildSong={({ scenes: builtScenes, voiceover, captionStyle }) => {
           setIsPlaying(false);
-          const bridged=enhanceGeneratedScenes(builtScenes);
+          const bridged=enhanceGeneratedScenes(builtScenes,activeProject.aspectRatio);
           const scenes=bridged.scenes;
           mutateActiveProject(p => ({ ...p, scenes, voiceover, captionStyle, showCaptions: true, audioTrackId: null, backgroundMusic: { ...createDefaultBackgroundMusicConfig(null), enabled: false }, audioMuted: false, audioVolume: 1 }));
           setActiveSceneIndex(0); setSelectedElementId(null); setCurrentTime(0); setIsCaptionStudioOpen(false); showToast(`Built ${scenes.length} synchronized lyric scenes · repo tools filled gaps in ${bridged.enhanced}`);

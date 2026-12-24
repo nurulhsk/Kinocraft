@@ -125,23 +125,23 @@ test('engine bridge makes scenes visibly different, sync and content untouched',
     assert.notEqual(bridged[i].transition, bridged[i - 1].transition);
     assert.notEqual(bridged[i].transition, 'cut');
   }
-  assert.ok(bridged.every(s => s.elements.some(e => e.label.startsWith('Repo variety'))));
+  assert.ok(bridged.every(s => s.elements.some(e => e.label.startsWith('Director background'))));
+  assert.ok(bridged.every(s => !s.elements.some(e => e.label.startsWith('Repo variety'))));
   assert.ok(bridged.every(s => s.cameraMotion));
   // Caption, duration (voice sync) and engine layer timing/content kept.
   bridged.forEach((s, i) => {
     assert.equal(s.caption, input[i].caption);
     assert.equal(s.duration, 20);
-    assert.deepEqual(
-      s.elements.filter(e => !e.label.startsWith('Repo ') && !e.label.startsWith('Director ')).map(e => e.delay),
-      [0.3, 1.2]);
+    // Conflicting engine layers suppressed; composition owns frame.
+    assert.ok(s.elements.length <= 5);
   });
   assert.equal(enhanced, 3);
   assert.equal(input[0].backgroundType, 'solid'); // originals untouched
   // Re-running replaces variety layers, never stacks them.
   const again = enhanceGeneratedScenes(bridged).scenes;
   assert.equal(
-    again[0].elements.filter(e => e.label.startsWith('Repo variety')).length,
-    bridged[0].elements.filter(e => e.label.startsWith('Repo variety')).length);
+    again[0].elements.filter(e => e.label.startsWith('Director ')).length,
+    bridged[0].elements.filter(e => e.label.startsWith('Director ')).length);
 });
 
 test('subject visual matches the script line, not a generic template', () => {
@@ -163,13 +163,13 @@ test('subject visual matches the script line, not a generic template', () => {
     'Director subject visual: Forest',
   ]);
   // Wide text makes room for the subject panel.
-  assert.equal(bridged[0].elements.find(e => e.id === 'h')?.width, 48);
-  // Engine art is kept; director meaning object sits in foreground.
+  assert.equal(bridged[0].elements.find(e => e.type === 'heading')?.width, 42);
+  // Engine art suppressed; director meaning object owns the frame.
   const illustrated = mk('Forests absorb carbon');
   (illustrated.elements as unknown[]).push(
     { id: 'img', type: 'image', label: 'Art', x: 50, y: 10, width: 40, height: 50, delay: 0, zIndex: 2, hidden: false, locked: false, imageUrl: 'x' });
   const kept = enhanceGeneratedScenes([illustrated]).scenes[0];
-  assert.ok(kept.elements.some(e => e.id === 'img'));
+  assert.ok(!kept.elements.some(e => e.id === 'img'));
   assert.ok(kept.elements.some(e => e.label.startsWith('Director subject')));
 });
 
@@ -483,4 +483,64 @@ test('English first: English captions get meaning objects in PulseCut flow', () 
   ]);
   const labels = r.scenes.map(s => s.elements.find(e => e.label.startsWith('Director subject'))?.label);
   assert.deepEqual(labels, ['Director subject visual: Home object', 'Director subject visual: Rain & river', 'Director subject visual: Money']);
+});
+
+
+test('long holdout: every scene directed, distinct, frameless, sync exact (owner: only first 3-4 changed)', () => {
+  const topics = [
+    'The lighthouse keeper climbed the tower at dawn', 'Waves crashed against the harbour wall',
+    'She planted tomato seeds in the spring garden', 'The old train crossed the river bridge slowly',
+    'Bees returned to the hive before the rain', 'He repaired the bicycle wheel with careful hands',
+    'The library opened its doors to morning readers', 'Snow covered the mountain village overnight',
+    'A chef tasted the soup and added salt', 'The rocket rose above the launch pad',
+    'Children flew kites over the windy field', 'The doctor listened to the patient heartbeat',
+    'Markets fell after the surprising report', 'The cat slept beside the warm window',
+    'Engineers tested the new solar panel', 'The river carried leaves toward the sea',
+    'She practised piano before the concert', 'The farmer harvested wheat under a hot sun',
+    'A submarine explored the silent deep water', 'The teacher explained fractions with a cake',
+    'Fog hid the city streets at midnight', 'The goalkeeper saved the final penalty kick',
+    'Grandmother told stories beside the fire', 'The phone battery died during the journey',
+    'Workers built the bridge across the valley', 'The forest path led to a hidden waterfall',
+    'He painted the boat bright blue', 'The exam results surprised every student',
+    'Rain filled the dry village pond', 'The astronaut watched Earth from the station',
+    'She baked bread for the whole family', 'The market sold mangoes and sweet oranges',
+    'A dog chased butterflies in the meadow', 'The clock tower struck twelve at noon',
+    'Music drifted from the open cafe door', 'The key turned and the door opened',
+  ];
+  const mk = (caption: string, i: number) => ({
+    ...scene(caption, 3 + (i % 3) * 0.5), id: `holdout-${i}`, transition: 'cut',
+    backgroundType: i % 4 === 3 ? 'image' : 'solid', backgroundColor: '#101820',
+    backgroundImage: i % 4 === 3 ? 'engine-clip.jpg' : undefined,
+    elements: [
+      { id: `eng-${i}`, type: 'image', label: 'Engine clip', x: 20, y: 20, width: 60, height: 60, delay: 0, zIndex: 2, hidden: false, locked: false, imageUrl: 'same.jpg' },
+      { id: `shape-${i}`, type: 'shape', label: 'Engine shape', x: 0, y: 0, width: 100, height: 100, delay: 0, zIndex: 1, hidden: false, locked: false },
+    ],
+  }) as unknown as Scene;
+  const input = topics.map(mk);
+  const { scenes: bridged, enhanced } = enhanceGeneratedScenes(input, '16:9');
+  assert.equal(enhanced, topics.length, 'every scene directed start to end');
+  const fingerprints = new Set<string>();
+  bridged.forEach((s, i) => {
+    assert.equal(s.caption, input[i].caption);
+    assert.equal(s.duration, input[i].duration, 'sync exact');
+    assert.ok(!s.backgroundImage, 'engine background clip replaced');
+    assert.ok(!s.elements.some(e => e.id.startsWith('eng-') || e.id.startsWith('shape-')), 'conflicting engine layers suppressed');
+    const subject = s.elements.find(e => e.label.startsWith('Director subject'));
+    assert.ok(subject, `scene ${i + 1} has meaning object`);
+    assert.equal(subject?.diagram, true, 'frameless: no inner card');
+    assert.ok(!decodeURIComponent(subject?.imageUrl ?? '').includes('<rect width="480" height="300"'), 'no rectangle background in art');
+    const kicker = s.elements.find(e => e.label === 'Director kicker');
+    assert.ok(kicker && kicker.zIndex > (subject?.zIndex ?? 0), 'kicker clear on top');
+    assert.equal(kicker?.bgColor, 'transparent', 'no kicker pill/card');
+    fingerprints.add(JSON.stringify([s.backgroundGradient,
+      s.elements.map(e => [e.label, e.x, e.y, e.width, e.imageUrl])]));
+  });
+  assert.equal(fingerprints.size, topics.length, 'no repeated clip: all 36 scenes distinct');
+  // Vertical native layout: stacked zones, subject below text.
+  const v = enhanceGeneratedScenes(input.slice(0, 3), '9:16').scenes;
+  v.forEach(s => {
+    const subject = s.elements.find(e => e.label.startsWith('Director subject'));
+    const head = s.elements.find(e => e.type === 'heading');
+    assert.ok(subject && head && subject.y > head.y + head.height, 'vertical stacked, no overlap');
+  });
 });

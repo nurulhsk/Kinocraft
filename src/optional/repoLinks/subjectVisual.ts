@@ -33,11 +33,12 @@ const SUBJECTS: [SubjectKind, string, RegExp][] = [
   ['marsmap', 'Maps of Mars', /\b(?:mars|maps? of)\b/i],
   ['pressure', 'Crushing pressure', /\b(?:pressure|weight of a car|thumbnail|crush\w*)\b/i],
   ['depth', 'Depth', /\b\d[\d,]*\s*(?:meters|metres|kilometers|kilometres|km)\b|\bhow deep\b|\blet'?s sink\b|\bsinking\b|[০-৯0-9][০-৯0-9,]*\s*(?:মিটার|কিলোমিটার)|গভীর/i],
+  ['music', 'Music', /\b(?:music|songs?|sing\w*|melody|voice|sound|piano|concert|cafe)\b|গান|সুর|রেডিও|कণ্ঠ|गाना|आवाज़|रेडियो/i],
   ['home', 'Home object', /\b(?:key|keys|door|window|table|chair|lamp|bed|room|kitchen table|lock)\b|চাবি|দরজা|জানালা|টেবিল|চেয়ার|বিছানা|ঘর|चाबी|दरवाज़ा|खिड़की/i],
   ['sport', 'Sport', /\b(?:cricket|football|soccer|match|goal|stadium|player|bat|ball|wicket)\b|ক্রিকেট|ফুটবল|খেলোয়াড়|মাঠ|বল|गेंद|मैच/i],
-  ['animal', 'Animal', /\b(?:cat|dog|bird|fish|elephant|tiger|lion|horse|monkey)\b|বিড়াল|কুকুর|হাতি|বাঘ|ঘোড়া|बिल्ली|कुत्ता/i],
+  ['animal', 'Animal', /\b(?:cats?|dogs?|birds?|bees?|butterfl\w*|elephant|tiger|lion|horse|monkey)\b|বিড়াল|কুকুর|হাতি|বাঘ|ঘোড়া|बिल्ली|कुत्ता/i],
   ['winter', 'Winter', /\b(?:winter|snow|fog|frost|cold morning)\b|শীত|কুয়াশা|বরফ|ঠান্ডা|सर्दी|कोहरा/i],
-  ['sea', 'Sea', /\b(?:sea|ocean|trawl\w*|fish\w*|boat|ship|wave|coast|beach|underwater|diver|coral)\b|সমুদ্র|মাছ|নৌকা|সমুদ্রতল|समुद्र|मछली|नाव/i],
+  ['sea', 'Sea', /\b(?:sea|ocean|trawl\w*|fish\w*|boats?|ships?|waves?|coast|beach|underwater|harbou?r|lighthouse|port|sail\w*|coral)\b|সমুদ্র|মাছ|নৌকা|সমুদ্রতল|समुद्र|मछली|नाव/i],
   ['forest', 'Forest', /\b(?:forests?|trees?|jungle|leaf|leaves|deforestation|woodland)\b|বন|গাছ|জঙ্গল|जंगल|पेड़/i],
   ['factory', 'Factory', /\b(?:factory|factories|industrial|industry|manufactur\w*|smoke|chimney|plant)\b|কারখানা|ধোঁয়া|कारखाना|धुआँ/i],
   ['solar', 'Energy', /\b(?:solar|energy|electricity|power|fuel|battery|wind turbine)\b|বিদ্যুৎ|শক্তি|ऊर्जा|बिजली/i],
@@ -46,19 +47,18 @@ const SUBJECTS: [SubjectKind, string, RegExp][] = [
   ['city', 'City', /\b(?:city|cities|building|buildings|street|urban|traffic|apartment)\b|শহর|शहर/i],
   ['rain', 'Rain & river', /\b(?:rain|river|water|flood|drought|cloud|monsoon)\b|বৃষ্টি|নদী|পানি|জল|बारिश|नदी|पानी/i],
   ['village', 'Village', /\b(?:village|home|house|hut|courtyard|neighbour|neighbor)\b|গ্রাম|উঠান|गाँव/i],
-  ['school', 'Learning', /\b(?:school|student|teacher|book|books|learn\w*|education|exam|study)\b|স্কুল|বই|পড়া|পরীক্ষা|स्कूल|किताब|पढ़ाई|परीक्षा/i],
+  ['school', 'Learning', /\b(?:school|students?|teachers?|books?|learn\w*|education|exams?|study|library|readers?|fractions?)\b|স্কুল|বই|পড়া|পরীক্ষা|स्कूल|किताब|पढ़ाई|परीक्षा/i],
   ['health', 'Health', /\b(?:health|doctor|hospital|disease|medicine|patient|body|brain|heart attack)\b|স্বাস্থ্য|ডাক্তার|হাসপাতাল|स्वास्थ्य|डॉक्टर/i],
   ['technology', 'Technology', /\b(?:technology|computer|phone|internet|software|app|apps|data|digital|network|robot|artificial intelligence|workspace|telemetry|dashboard)\b|প্রযুক্তি|ফোন|কম্পিউটার|तकनीक|फोन/i],
   ['space', 'Space', /\b(?:space|star|stars|moon|mars|planet|galaxy|rocket|universe|sky)\b|আকাশ|তারা|চাঁদ|आकाश|तारा|चाँद/i],
   ['mountain', 'Mountain', /\b(?:mountain|hill|peak|valley|rock|stone)\b|পাহাড়|पहाड़/i],
-  ['farm', 'Farm', /\b(?:farm|farmer|field|crop|goat|cow|hen|animal|animals|harvest|seed)\b|খেত|কৃষক|ছাগল|गोat|खेत|किसान|बकरी/i],
+  ['farm', 'Farm', /\b(?:farm\w*|fields?|crops?|goats?|cows?|hens?|animals?|harvest\w*|seeds?|garden|wheat|tomato\w*|planted|planting)\b|খেত|কৃষক|ছাগল|गोat|खेत|किसान|बकरी/i],
   ['food', 'Food', /\b(?:food|eat|eating|rice|meal|hungry|hunger|kitchen|cook)\b|খাবার|ভাত|রান্না|চাল|মাংস|বিরিয়ানি|মসলা|ঘি|खाना|भूख|रसोई/i],
-  ['transport', 'Journey', /\b(?:car|bus|train|road|journey|travel|flight|airport|station)\b|গাড়ি|বাস|রেল|यात्रा|गाड़ी/i],
+  ['transport', 'Journey', /\b(?:cars?|bus|trains?|roads?|journey|travel\w*|flights?|airport|station|bicycle|bridge|boat)\b|গাড়ি|বাস|রেল|यात्रा|गाड़ी/i],
   ['time', 'Time', /\b(?:time|clock|hour|hours|minute|minutes|second|seconds|day|days|year|years|morning|night)\b|সময়|ঘড়ি|समय|घड़ी/i],
   ['chart', 'Growth', /\b(?:growth|grow|growing|increase|rise|rising|chart|graph|percent|engagement|retention|analytics|performance|weekly)\b|বৃদ্ধি|शতাংশ|बढ़|प्रतिशत/i],
   ['warning', 'Warning', /\b(?:danger|warning|risk|problem|crisis|destroy\w*|damage|death|dead|gone|disappear\w*|threat)\b|বিপদ|সমস্যা|মৃত্যু|खतरा|समस्या|मौत/i],
   ['heart', 'Heart', /\b(?:love|heart|feel\w*|emotion|happy|sad|lonely|miss|attention)\b|ভালোবাসা|মন|ভালো|प्यार|दिल|मन/i],
-  ['music', 'Music', /\b(?:music|song|songs|sing\w*|melody|voice|sound)\b|গান|সুর|রেডিও|कণ্ঠ|गाना|आवाज़|रेडियो/i],
   ['people', 'People', /\b(?:people|person|man|woman|girl|boy|child|children|family|mother|father|friend|human|humans|worker|workers|team|teams|user|users)\b|মানুষ|মেয়ে|ছেলে|শিশু|পরিবার|মা|বন্ধু|लोग|लड़की|बच्चे|परिवार|माँ|दोस्त/i],
 ];
 
@@ -188,9 +188,11 @@ const VARIANT_VIEWS = ['0 0 480 300', '36 14 408 255', '0 0 480 300', '72 30 360
 export function subjectArtSvg(kind: SubjectKind, accent: string, soft: string, opts: SubjectArtOptions = {}): string {
   const variant = Math.abs(opts.variant ?? 0);
   const treatment = opts.treatment ?? 'flat';
-  let inner = art(kind, accent, soft);
+  // Frameless: strip the art's full-canvas background rect so the
+  // object sits in the one whole frame, not in a rectangular card.
+  let inner = art(kind, accent, soft).replace(/<rect width="480" height="300"[^>]*\/>/, '');
   if (opts.secondary && opts.secondary !== kind) {
-    inner += `<g transform="translate(318 178) scale(.34)"><rect width="480" height="300" fill="#FFFFFF" opacity=".92"/>${art(opts.secondary, accent, soft)}</g>`;
+    inner += `<g transform="translate(318 178) scale(.34)">${art(opts.secondary, accent, soft).replace(/<rect width="480" height="300"[^>]*\/>/, '')}</g>`;
   }
   inner += detailLayer(variant, accent, soft);
   const palette = TREATMENT_PALETTES[treatment];
@@ -257,7 +259,7 @@ export function subjectArtElement(
     return {
       id, type: 'image', label: `Director subject visual: ${label}`,
       ...box, color: accent, fontSize: 16, opacity: 1,
-      animation: 'fade', delay: 0.2, animDuration: 0.6, zIndex: 3,
+      animation: 'fade', delay: 0.2, animDuration: 0.6, zIndex: 3, diagram: true,
       imageUrl: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg),
     };
   }

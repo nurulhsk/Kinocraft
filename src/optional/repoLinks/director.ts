@@ -82,7 +82,7 @@ export function renderContract(plan: DirectorPlan): RenderContract {
 /** Visible build stamp: shown in the panel so a returning user can
  * confirm the live bundle is the new one (no service worker; index is
  * served no-cache, but an unrefreshed tab keeps old code). */
-export const DIRECTOR_BUILD = 'Director build 2026-12-24 · NEW LOOK v5 · Director inside PulseCut itself';
+export const DIRECTOR_BUILD = 'Director build 2026-12-24 · NEW LOOK v6 · one whole frame, every scene directed';
 
 export interface DirectorPlan {
   /** Run seed: every Make click uses a fresh seed, so re-creating the
@@ -701,11 +701,10 @@ function buildScene(plan: DirectorPlan, sp: DirectorScenePlan, occurrence = 0): 
     );
   }
   const kickerW = Math.min(g.w(landscape ? 3.4 : 4.2), Math.max(g.w(1.8), sp.kicker.length * (landscape ? 1.15 : 1.5)));
-  elements.push(el({ type: 'callout', label: 'Director kicker', text: sp.kicker,
+  elements.push(el({ type: 'body', label: 'Director kicker', text: sp.kicker.toUpperCase(),
     x: center && !landscape ? Math.round((50 - kickerW / 2) * 10) / 10 : g.x(0), y: g.top,
     width: kickerW, height: kickerH,
-    color: world.kicker === 'plain' ? world.accent : '#1B1B2F',
-    bgColor: world.kicker === 'plain' ? bg[0] : world.accent,
+    color: world.accent, bgColor: 'transparent',
     fontFamily: world.font, fontSize: 28,
     animation: world.motion.card, easing: world.motion.easing, animDuration: world.motion.duration,
     delay: 0.05, zIndex: 4 }));
@@ -757,7 +756,7 @@ function buildScene(plan: DirectorPlan, sp: DirectorScenePlan, occurrence = 0): 
     const max = Math.max(...nums, 1);
     const box = fitBox(heroZone, 1.45, frameAspect);
     elements.push(el({ type: 'chart', label: 'Director comparison bars', text: sp.headline, ...box,
-      color: world.accent, bgColor: world.panelBg, fontFamily: world.font, fontSize: 34,
+      color: world.accent, bgColor: 'transparent', fontFamily: world.font, fontSize: 34,
       animation: world.motion.hero, easing: world.motion.easing, animDuration: world.motion.duration,
       delay: heroDelay,
       chartValues: nums.map(n => Math.max(6, Math.round((n / max) * 100))),
@@ -770,13 +769,13 @@ function buildScene(plan: DirectorPlan, sp: DirectorScenePlan, occurrence = 0): 
     elements.push(el({ type: 'metric', label: 'Director counter', text: sp.kicker,
       accentValue: n.toLocaleString('en-IN'),
       x: box.x, y: box.y, width: box.width, height: metricH,
-      color: world.accent, bgColor: world.panelBg, fontFamily: world.font, fontSize: 110,
+      color: world.accent, bgColor: 'transparent', fontFamily: world.font, fontSize: 110,
       animation: world.motion.hero, easing: world.motion.easing, animDuration: world.motion.duration,
       delay: heroDelay, zIndex: 3 }));
     elements.push(el({ type: 'progress-bar', label: 'Director depth progress', text: sp.headline,
       x: box.x, y: Math.round((box.y + metricH + g.gap) * 10) / 10, width: box.width,
       height: Math.max(6, Math.round((box.height - metricH - g.gap) * 10) / 10),
-      color: world.accent, bgColor: world.panelBg, fontFamily: world.font, fontSize: 26,
+      color: world.accent, bgColor: 'transparent', fontFamily: world.font, fontSize: 26,
       animation: 'fade', delay: heroDelay + 0.3, chartValues: [100],
       accentValue: n.toLocaleString('en-IN'), zIndex: 3 }));
   }
@@ -798,7 +797,7 @@ function buildScene(plan: DirectorPlan, sp: DirectorScenePlan, occurrence = 0): 
         text: item.split(/\s+/).slice(0, 5).join(' '),
         x: heroZone.x, y: Math.round((heroZone.y + k * (cardH + g.gap)) * 10) / 10,
         width: sp.subject ? Math.round(heroZone.width * 0.6 * 10) / 10 : heroZone.width, height: cardH,
-        color: world.cardInk, bgColor: world.cardBg, fontFamily: world.font, fontSize: 40,
+        color: world.ink, bgColor: 'transparent', fontFamily: world.font, fontSize: 40,
         animation: world.motion.card, easing: world.motion.easing, animDuration: world.motion.duration,
         rotation: world.rotateCards ? (k % 2 ? world.rotateCards : -world.rotateCards) : undefined,
         delay: beat, zIndex: 3 }));
