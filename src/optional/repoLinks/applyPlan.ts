@@ -25,8 +25,8 @@ function cameraFor(caption: string): CameraMotion {
       return { ...base, enabled: true, from: { x: 50, y: 50, zoom: 1.06 }, to: { x: 50, y: 50, zoom: 1 } };
     case 'descent-slide':
       return { ...base, enabled: true, from: { x: 50, y: 47, zoom: 1.03 }, to: { x: 50, y: 53, zoom: 1.03 } };
-    case 'lateral-drift':
-      return { ...base, enabled: true, from: { x: 46, y: 50, zoom: 1.03 }, to: { x: 54, y: 50, zoom: 1.03 } };
+    case 'lateral-drift': // no sideways moving filler; gentle push only
+      return { ...base, enabled: true, from: { x: 50, y: 50, zoom: 1 }, to: { x: 50, y: 50, zoom: 1.04 } };
     default: // locked-hold: statement/number lands, camera stays
       return { ...base, enabled: false, from: { x: 50, y: 50, zoom: 1 }, to: { x: 50, y: 50, zoom: 1 } };
   }

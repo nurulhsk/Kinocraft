@@ -141,6 +141,19 @@ export function typographyPlan(caption: string, subjectLabel: string | null): { 
   return { eyebrow: kp.slice(1).join(' ').toUpperCase(), hero: kp[0] ?? '' };
 }
 
+/** SRT word timing (owner 2026-12-24: every layer coming at the
+ * same time is not a real video). Each layer lands when its word is
+ * spoken: word position in the caption over the scene duration
+ * (PulseCut caption sync untouched). World establishes first, then
+ * eyebrow, hero, relation object, body — on their words. */
+export function wordTime(caption: string, needle: string, duration: number): number {
+  const words = caption.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter(Boolean);
+  const n = needle.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter(Boolean)[0];
+  const idx = n ? words.findIndex(w => w === n || w.startsWith(n) || n.startsWith(w)) : -1;
+  if (idx < 0 || !words.length) return 0.15;
+  return Math.min(duration - 0.6, Math.max(0.1, +(idx / words.length * duration).toFixed(2)));
+}
+
 export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '16:9'): EngineBridgeResult {
   // Director INSIDE PulseCut (owner 2026-12-24: "I have PulseCut, the
   // main engine. Why are you doing it here?"): PulseCut keeps building
@@ -207,7 +220,7 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
       const subject = !captionHit ? null
         : { ...subjectArtElement(captionHit.kind, captionHit.label, `${scene.id}-director-subject`,
             world.accent, world.soft, zones.subject,
-            null, { treatment: world.treatment, variant: occurrence + seed + i, secondary: secondaryHit?.kind ?? null, fullFrame: true, aspect }),
+            null, { treatment: world.treatment, variant: occurrence + seed + i, secondary: null, fullFrame: true, aspect }),
             zIndex: 10, delay: 0.15, animation: 'fade' as const, animDuration: 0.85 };
       const visible = ownElements.filter(e => !e.hidden && !e.locked);
       const untouched = ownElements.filter(e => e.hidden || e.locked);
@@ -227,7 +240,7 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
         id: `${scene.id}-director-eyebrow`, type: 'body', label: 'Director eyebrow',
         text: typo.eyebrow, ...zones.kicker,
         color: world.accent, fontFamily: world.font, fontSize: 30,
-        opacity: 1, animation: 'fade', delay: 0.05, animDuration: 0.85,
+        opacity: 1, animation: 'fade', delay: Math.max(0.1, wordTime(scene.caption, typo.hero, scene.duration) - 0.35), animDuration: 0.85,
         zIndex: 20, hidden: false,
       } as CanvasElement;
       const headline: CanvasElement = {
@@ -237,14 +250,15 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
         text: typo.hero, ...zones.text,
         color: ink, fontFamily: world.font,
         fontSize: typo.hero.length > 12 ? 84 : typo.hero.length > 8 ? 104 : 128,
-        opacity: 1, animation: 'fade', delay: 0.12, animDuration: 0.9,
+        opacity: 1, animation: 'fade', delay: wordTime(scene.caption, typo.hero, scene.duration), animDuration: 0.9,
         zIndex: 20, hidden: false,
       } as CanvasElement;
       const bodyEl: CanvasElement | null = body ? {
         ...body, x: zones.text.x, width: zones.text.width,
         y: zones.text.y + zones.text.height - 12, height: 12,
         color: '#FFFFFF', fontFamily: world.font,
-        fontSize: Math.min(body.fontSize || 28, 28), zIndex: 20,
+        fontSize: Math.min(body.fontSize || 28, 28), zIndex: 20, animation: 'fade' as const, animDuration: 0.85,
+        delay: wordTime(scene.caption, (body.text || '').split(/\s+/)[0] ?? '', scene.duration),
       } : null;
       // Grid invariant: kicker/text/subject zones must not overlap.
       if (overlaps(zones.kicker, zones.text) && zones.kicker.y + zones.kicker.height > zones.text.y + 2)
@@ -260,6 +274,14 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
         ...(bodyEl ? [bodyEl] : []),
         ...(hero ? [{ ...hero, ...zones.subject, zIndex: 10 }] : []),
         ...(subject ? [subject] : []),
+        ...(secondaryHit && captionHit && !['sea','time','people','chart','depth'].includes(secondaryHit.kind)
+          ? [{ ...subjectArtElement(secondaryHit.kind, secondaryHit.label, `${scene.id}-director-relation`,
+              world.accent, world.soft,
+              aspect === '9:16' ? { x: 52, y: 58, width: 44, height: 26 } : { x: 60, y: 52, width: 36, height: 34 },
+              null, { treatment: world.treatment, variant: occurrence + seed }),
+              zIndex: 15, animation: 'fade' as const, animDuration: 0.85,
+              delay: wordTime(scene.caption, secondaryHit.label, scene.duration) }]
+          : []),
       ];
       changed = true;
       next.backgroundImage = undefined;

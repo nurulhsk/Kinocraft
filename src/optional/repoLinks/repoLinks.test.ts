@@ -593,3 +593,32 @@ test('v8 full-frame living environment, designed typography not script', () => {
     assert.match(b[1].elements.find(e => e.type === 'heading')!.text ?? '', /2 km/);
   }
 });
+
+test('no decorative transitions: dissolve only, dip for chapter', () => {
+  const mk = (caption: string) => ({ ...scene(caption, 4), transition: 'wipe', elements: [] }) as unknown as Scene;
+  const { scenes: b } = enhanceGeneratedScenes([
+    mk('If you dropped Mount Everest into the deepest part of the ocean'),
+    mk('At 1000 meters sunlight is gone forever'),
+    mk('Before and after, compared to instead'),
+    mk('We have better maps of Mars than the ocean bottom'),
+  ], '16:9');
+  const ts = b.slice(1).map(s => s.transition);
+  assert.ok(ts.every(t => t === 'dissolve' || t === 'dip-black'), ts.join(','));
+  assert.equal(ts[2], 'dip-black', 'chapter change earns dip');
+});
+
+test('layers land on their spoken words, never all at t=0', () => {
+  const mk = (caption: string) => ({ ...scene(caption, 4.4), transition: 'cut', elements: [] }) as unknown as Scene;
+  const { scenes: b } = enhanceGeneratedScenes([
+    mk('If you dropped Mount Everest into the deepest part of the ocean'),
+    mk('Soft music played inside the small cafe'),
+  ], '16:9');
+  const head = b[0].elements.find(e => e.type === 'heading')!;
+  assert.match(head.text ?? '', /Everest/);
+  assert.ok((head.delay ?? 0) > 1.2 && (head.delay ?? 9) < 2.6, `hero on its word, delay=${head.delay}`);
+  const eye = b[0].elements.find(e => e.label === 'Director eyebrow')!;
+  assert.ok((eye.delay ?? 9) < (head.delay ?? 0), 'eyebrow before hero');
+  const delays = new Set(b[0].elements.map(e => e.delay));
+  assert.ok(delays.size >= 3, 'staggered, not single moment');
+  assert.equal(b[0].duration, 4.4, 'sync untouched');
+});

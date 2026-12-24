@@ -28,13 +28,13 @@ export function chooseTransition(prev: Scene, next: Scene, index: number): Trans
   const a = prev.caption.toLowerCase(), b = next.caption.toLowerCase();
   const depth = (s: string) => { const m = s.replace(/,/g, '').match(/(\d+)\s*(?:meters?|metres?)/); return m ? +m[1] : null; };
   const da = depth(a), db = depth(b);
-  if (db !== null && (da === null || db > da) && /meter|metre|deep|ocean|underwater|trench/.test(a + ' ' + b))
-    return preset(['descent-push', 'zoom-through', 'descent-push', 'blur-crossfade', 'descent-push'][(index - 1) % 5]);
+  // Owner 2026-12-24: transitions alone do not make a video;
+  // wipe/moving transitions are useless filler used here and there.
+  // Animation lives INSIDE the scene world. Between scenes: one calm
+  // dissolve, and a dip only for a real chapter/world change.
+  void index; void da; void db;
   if (/mars|planet|space|orbit/.test(b) && !/mars|planet|space|orbit/.test(a)) return preset('dip-chapter');
-  if (/before|after|versus|vs\.?|compared|instead|but now/.test(b)) return preset('directional-wipe');
-  if (/dark|gone|forever|memory|remember|dream|night/.test(b)) return preset('blur-crossfade');
-  if (/reveal|look|see|inside|closer|zoom|discover/.test(b)) return preset('zoom-through');
-  return preset('continuity-dissolve'); // calm default: no random slide/wipe she never asked for
+  return preset('continuity-dissolve');
 }
 export function sceneCues(scene: Scene): SceneCue[] {
   const d = Math.max(0.5, scene.duration);
