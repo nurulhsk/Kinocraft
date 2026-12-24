@@ -79,6 +79,20 @@ export function TimelineBar({
 
   const totalDuration = useMemo(() => getTotalDuration(scenes), [scenes]);
 
+  // Waveform bars are built once per voiceover, not rebuilt on
+  // every 60fps playback commit: the passed portion is one
+  // clipped overlay whose width is the only per-frame change.
+  const waveformBars = useMemo(() => {
+    const bars = (passed: boolean) => (voiceover?.waveform ?? []).slice(0, 96).map((amp, idx) => (
+      <span
+        key={idx}
+        className={`flex-1 rounded-xs ${passed ? 'bg-[#FF5722]' : amp > 0.7 ? 'bg-[#F59E0B]/70' : 'bg-[#394256]'}`}
+        style={{ height: `${Math.max(18, Math.round(amp * 100))}%` }}
+      />
+    ));
+    return { base: bars(false), passed: bars(true) };
+  }, [voiceover?.waveform]);
+
   const filmstrip = useMemo(() => (
       <div
         data-testid="scene-strip"
@@ -357,21 +371,14 @@ export function TimelineBar({
           <span className="text-[10px] font-mono text-[#FF8A65] whitespace-nowrap shrink-0">
             VO · {voiceover.beatTimes.length} beats
           </span>
-          <div className="relative flex-1 h-4 flex items-center gap-[1.5px]" aria-hidden="true">
-            {voiceover.waveform.slice(0, 96).map((amp, idx) => {
-              const pct = idx / 96;
-              const playPct = totalDuration > 0 ? currentTime / totalDuration : 0;
-              const passed = pct <= playPct;
-              return (
-                <span
-                  key={idx}
-                  className={`flex-1 rounded-xs transition-colors ${
-                    passed ? 'bg-[#FF5722]' : amp > 0.7 ? 'bg-[#F59E0B]/70' : 'bg-[#394256]'
-                  }`}
-                  style={{ height: `${Math.max(18, Math.round(amp * 100))}%` }}
-                />
-              );
-            })}
+          <div className="relative flex-1 h-4" style={{ containerType: 'inline-size' }} aria-hidden="true">
+            <div className="absolute inset-0 flex items-center gap-[1.5px]">{waveformBars.base}</div>
+            <div
+              className="absolute inset-y-0 left-0 overflow-hidden"
+              style={{ width: `${totalDuration > 0 ? Math.min(100, Math.max(0, currentTime / totalDuration * 100)) : 0}%` }}
+            >
+              <div className="absolute inset-y-0 left-0 flex items-center gap-[1.5px]" style={{ width: '100cqw' }}>{waveformBars.passed}</div>
+            </div>
           </div>
           <button
             type="button"

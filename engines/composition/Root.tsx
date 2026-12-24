@@ -12,6 +12,6 @@ function Graphics({spec}: {spec:any}){
  {l.kind==='rect'?<rect width={l.width} height={l.height} fill={l.fill}/>:l.kind==='circle'?<ellipse cx={l.width/2} cy={l.height/2} rx={l.width/2} ry={l.height/2} fill={l.fill}/>:<text x={0} y={l.fontSize} fontSize={l.fontSize} fontFamily="sans-serif" fill={l.fill}>{l.text}</text>}
  </g>})}</svg></AbsoluteFill>;
 }
-const defaults={width:1280,height:720,fps:30,durationFrames:90,background:'#101820',layers:[]};
-function Root(){return <Composition id="KinocraftGraphics" component={Graphics} width={1280} height={720} fps={30} durationInFrames={90} defaultProps={{spec:defaults}} calculateMetadata={({props})=>({width:props.spec.width,height:props.spec.height,fps:props.spec.fps,durationInFrames:props.spec.durationFrames})}/>}
+const defaults={width:1280,height:720,fps:60,durationFrames:180,background:'#101820',layers:[]};
+function Root(){return <Composition id="KinocraftGraphics" component={Graphics} width={1280} height={720} fps={60} durationInFrames={180} defaultProps={{spec:defaults}} calculateMetadata={({props})=>({width:props.spec.width,height:props.spec.height,fps:props.spec.fps,durationInFrames:props.spec.durationFrames})}/>}
 registerRoot(Root);

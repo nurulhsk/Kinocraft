@@ -126,3 +126,14 @@ test('real SRT/Whisper word onsets drive caption word sync; stale onsets are rej
   const edited = buildTimedCaptionWords('hello new world', 3.5, { wordTimes });
   assert.notEqual(edited[1].startSec, 1.4);
 });
+
+test('caption chunk never cuts a noun phrase in half (reads as truncation)', () => {
+  const style = { ...createDefaultCaptionStyle('karaoke-pill'), wordsPerChunk: 7 };
+  const frame = computeCaptionFrameAtTime(
+    'Every frame lands exactly on the sixty frame grid today.',
+    4.0, 0.2, style,
+  );
+  const shown = frame.visibleWords.map(w => w.rawText).join(' ');
+  assert.ok(!/on the sixty$/.test(shown), `chunk must not end mid-phrase: "${shown}"`);
+  assert.ok(shown.includes('sixty frame'), `phrase completed: "${shown}"`);
+});

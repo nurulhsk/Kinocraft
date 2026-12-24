@@ -331,7 +331,10 @@ export function foleyEnterTime(el:CanvasElement, clipStart:number):number {
  if(Number.isFinite(el.soundFx?.narrationCueSec))return el.soundFx!.narrationCueSec!;
  const physics=normalizePhysics(el.physicsMotion);
  const delay=Number.isFinite(el.delay)?el.delay:0;
- const impact=el.soundFx?.cueAnchor==='first-impact' && physics && physics.speed>0 && physics.amplitude>0 && ['bounce','gravity'].includes(physics.mode)?1/physics.speed:undefined;
+ // Physics starts at the layer's entrance delay (motionPose), so the
+ // first impact lands delay + fall time after the clip opens — the
+ // cue must follow the visible impact, not precede it by the delay.
+ const impact=el.soundFx?.cueAnchor==='first-impact' && physics && physics.speed>0 && physics.amplitude>0 && ['bounce','gravity'].includes(physics.mode)?Math.max(0,delay)+1/physics.speed:undefined;
  const anchor=impact??delay;
  const offset=Number.isFinite(el.soundFx?.delayOffsetMs)?el.soundFx!.delayOffsetMs/1000:0;
  return Number(Math.max(clipStart,clipStart+anchor+offset).toFixed(3));

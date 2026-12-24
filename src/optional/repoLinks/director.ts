@@ -82,7 +82,7 @@ export function renderContract(plan: DirectorPlan): RenderContract {
 /** Visible build stamp: shown in the panel so a returning user can
  * confirm the live bundle is the new one (no service worker; index is
  * served no-cache, but an unrefreshed tab keeps old code). */
-export const DIRECTOR_BUILD = 'Director build 2026-12-24 · NEW LOOK v9 · no future-line elements, depth-true light, meaning-varied typography';
+export const DIRECTOR_BUILD = 'Director build 2026-12-24 · NEW LOOK v11 · motion engines inside PulseCut, each called by meaning';
 
 export interface DirectorPlan {
   /** Run seed: every Make click uses a fresh seed, so re-creating the
@@ -247,16 +247,24 @@ export const DESIGN_WORLDS: DesignWorld[] = [
  * nature) always win. No world is a default for everything.
  */
 const WORLD_CUES: [DesignWorldId, RegExp, number, string][] = [
-  ['playful-sticker', /শিশু|বাচ্চা|ছোটদের|kids|children|child|fun|মজা|খেলা/i, 5, 'made for children / playful tone'],
+  ['playful-sticker', /শিশু|বাচ্চা|ছোটদের|kids|for children|children's|fun|playful|মজা|খেলা/i, 5, 'made for children / playful tone'],
+  // One incidental mention is not the audience: children crossing
+  // a bridge is an engineering story, not a sticker video.
+  ['playful-sticker', /\bchildren\b|\bchild\b/i, 2, 'children appear'],
+  ['dark-cinematic', /\blighthouse\b|\bnight (?:sea|watch|keeper|watchman)\b|\bkeeper\b[^.]*\bnight\b/i, 5, 'night / lighthouse watch'],
+  ['warm-storybook', /\bwatchman\b|\bguarded the\b|\borchard\b|\bhives?\b|\bsalt (?:pans?|workers?)\b/i, 4, 'warm human / working-land story'],
+  ['blueprint', /\bengineers?\b|\bsteel bridge\b|\bconstruction\b|\bbridge (?:over|carries|built)\b/i, 5, 'engineering / construction subject'],
+  ['blueprint', /\bbridge\b/i, 2, 'a bridge appears'],
+  ['warm-storybook', /\bviolin\w*\b|\bstreet musician\b|\bbakery\b|\bbaker\b/i, 4, 'warm human craft / music story'],
   ['warm-storybook', /গল্প|একদা|story|once upon|দাদি|নানি|ভালোবাসা|love|মন খারাপ|lonely/i, 4, 'a story / warm human tone'],
   ['chalkboard', /শেখ|পড়া|স্কুল|শিক্ষক|ছাত্র|learn|school|teacher|student|lesson|class|exam|পরীক্ষা/i, 5, 'teaching / classroom script'],
-  ['dark-cinematic', /গভীর|অন্ধকার|রহস্য|মহাকাশ|তারা|deep|dark|mystery|space|universe|wonder|অদ্ভুত|মৃত্যু|death/i, 4, 'deep, dark or vast subject'],
+  ['dark-cinematic', /গভীর|অন্ধকার|রহস্য|মহাকাশ|তারা|deep|dark|mystery|space|universe|wonder|অদ্ভুত|মৃত্যু|death|telescope|saturn|jupiter|planet|orbit|galaxy/i, 4, 'deep, dark or vast subject'],
   ['blueprint', /প্রযুক্তি|যন্ত্র|ইঞ্জিন|নকশা|technology|engine|machine|how it works|কীভাবে কাজ|circuit|software|robot/i, 4, 'technical / how-it-works subject'],
   ['editorial-newspaper', /খবর|ইতিহাস|সরকার|রাজনীতি|news|history|government|report|সমাজ|society/i, 4, 'news / history / society subject'],
   ['swiss-grid', /টাকা|লাভ|বাজার|তথ্য|money|market|data|percent|শতাংশ|growth|বৃদ্ধি|company|কোম্পানি/i, 4, 'numbers / money / data script'],
   ['nature-organic', /গাছ|বন|গ্রাম|নদী|প্রকৃতি|tree|forest|village|river|nature|farm|খেত|পাখি|bird/i, 4, 'nature / village subject'],
-  ['bold-explainer', /কী হবে|what if|versus|vs\.?|তুলনা|challenge|viral|ক্রিকেট|ফুটবল|ম্যাচ|cricket|football|match|goal/i, 3, 'sport / punchy what-if energy'],
-  ['warm-storybook', /রান্না|বিরিয়ানি|recipe|cooking|kitchen|বিয়ে|wedding|শাদি|शादी/i, 3, 'cooking / celebration warmth'],
+  ['bold-explainer', /কী হবে|what if|versus|vs\.?|তুলনা|challenge|viral|ক্রিকেট|ফুটবল|ম্যাচ|cricket|football|match|goal|marathon|finish line|runner/i, 3, 'sport / punchy what-if energy'],
+  ['warm-storybook', /রান্না|বিরিয়ানি|recipe|cooking|kitchen|বিয়ে|wedding|শাদি|शादी|dough|bread|sourdough|baking|crust/i, 3, 'cooking / celebration warmth'],
   ['blueprint', /coding|programming|\bcode\b|developer/i, 4, 'coding / technical subject'],
 
   ['bold-explainer', /কী হবে|what if/i, 2, 'punchy what-if comparison'],
@@ -282,7 +290,12 @@ export function chooseDesignWorld(title: string, text: string, seed = 0, avoidWo
     let score = hashOf(`${seed * 2654435761}:${w.id}:${all}`) * (anyCue ? 0.9 : 2.4);
     const reasons: string[] = [];
     for (const [id, rx, pts, why] of WORLD_CUES) {
-      if (id === w.id && bnSafeTest(rx, all)) { score += pts; reasons.push(why); }
+      if (id === w.id && bnSafeTest(rx, all)) {
+        // Density: a subject named again and again is the story;
+        // one incidental word is not (bridge x3 vs children x1).
+        const hits = all.match(new RegExp(rx.source, 'gi'))?.length ?? 1;
+        score += pts * (1 + 0.4 * Math.min(3, hits - 1)); reasons.push(why);
+      }
     }
     return { world: w, score, reasons };
   }).sort((a, b) => b.score - a.score);
@@ -519,11 +532,11 @@ export function extractMeaning(line: string): LineMeaning {
   const object = objectHit && objectHit.kind !== subject?.kind ? objectHit.label : null;
   const numbers = numbersIn(line);
   const emotion: LineMeaning['emotion'] =
-    /অদ্ভুত|রহস্য|wonder|amazing|incredible|magical|অবাক/i.test(line) ? 'wonder'
-    : /বিপদ|ভয়|danger|fear|afraid|terrifying|threat|darkness closing/i.test(line) ? 'fear'
-    : /হাস|আনন্দ|happy|joy|celebrat|delight|মজা/i.test(line) ? 'joy'
-    : /দুঃখ|মন খারাপ|sad|lonely|grief|mourning|lost forever|empty chair|হারিয়ে/i.test(line) ? 'sad'
-    : /জরুরি|দ্রুত|urgent|crisis|angry|anger|furious|rage|now or never/i.test(line) ? 'urgent' : 'calm';
+    /অদ্ভুত|রহস্য|wonder|amazing|incredible|magical|myster\w+|astonish\w+|breathtaking|অবাক/i.test(line) ? 'wonder'
+    : /বিপদ|ভয়|danger|fear|afraid|terrify\w+|terror|threat|darkness closing|panic|scream\w*|horror|dread|flood|burst|explod\w+|collapse\w*|trapped|drown\w*/i.test(line) ? 'fear'
+    : /হাস|আনন্দ|happy|joy|celebrat\w*|delight|laugh\w*|cheer\w*|festival|danc\w+|মজা/i.test(line) ? 'joy'
+    : /দুঃখ|মন খারাপ|sad|lonely|grief|mourning|lost forever|empty chair|tear\w*|weep\w*|cry|crying|goodbye|হারিয়ে/i.test(line) ? 'sad'
+    : /জরুরি|দ্রুত|urgent|emergency|crisis|angry|anger|furious|rage|hurry|quickly|now or never|deadline/i.test(line) ? 'urgent' : 'calm';
   const intent: LineMeaning['intent'] =
     /\?|কী হবে|কেন|what if|why/i.test(line) ? 'question'
     : relation === 'bigger' || relation === 'smaller' || COMPARE_RX.test(line) ? 'comparison'

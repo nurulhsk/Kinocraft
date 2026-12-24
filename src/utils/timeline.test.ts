@@ -14,6 +14,9 @@ import {
   reorderItems,
   sampleEasingCurve,
   snapPosition,
+  spinLoopAngleDeg,
+  typewriterGraphemes,
+  typewriterVisibleLength,
 } from './timeline';
 import type { MotionEasing, Scene } from '../types/studio';
 
@@ -116,7 +119,10 @@ test('computeElementAnimationState supports entrance, continuous loop, and exit 
     1.0,
     4
   );
-  assert.ok(spinning.rotationDelta > 40);
+  // Spin-up lag: at 1s the wheel has turned 26.4deg, not the
+  // old full-speed-from-frame-one 48deg.
+  assert.ok(spinning.rotationDelta > 20 && spinning.rotationDelta < 32,
+    `spin-up angle at 1s: ${spinning.rotationDelta}`);
 
   const exiting = computeElementAnimationState(
     { animation: 'none', delay: 0, opacity: 1, exitAnimation: 'fade-out' },
@@ -147,8 +153,37 @@ test('evaluateEasing and sampleEasingCurve compute distinct professional motion 
   }
 
   // Ease In lags linear at midpoint; Ease Out leads linear at midpoint
-  assert.ok(evaluateEasing('ease-in', 0.5) < 0.25);
-  assert.ok(evaluateEasing('ease-out', 0.5) > 0.75);
+  assert.ok(evaluateEasing('ease-in', 0.5) < 0.35);
+  assert.ok(evaluateEasing('ease-out', 0.5) > 0.65);
+  // No stuck-then-rush: the old quart/expo/quint family peaked
+  // at 4-5x average velocity with ~1% travel in the first
+  // quarter. Sine family peaks ~1.57x and is already moving.
+  for (const easing of ['ease-in', 'ease-out', 'ease-in-out'] as const) {
+    let peak = 0;
+    for (let i = 0; i < 600; i++) {
+      peak = Math.max(peak, (evaluateEasing(easing, (i + 1) / 600) - evaluateEasing(easing, i / 600)) * 600);
+    }
+    // ease-in peaks ~1.79x mid-entrance by design: it trades a
+    // slightly higher mid peak for landing at rest (below).
+    assert.ok(peak < (easing === 'ease-in' ? 1.85 : easing === 'ease-out' ? 1.7 : 1.65), `${easing} peak velocity ${peak} should stay gentle`);
+    assert.ok(evaluateEasing(easing, 0.25) > 0.05, `${easing} should be moving by the first quarter`);
+    assert.ok(evaluateEasing(easing, 0.75) < 0.97, `${easing} should not be finished by the third quarter`);
+  }
+  // Ease-in lands at rest: sine-in velocity was maximal at
+  // t=1, travelling 4.76% of the entrance in its last 60fps
+  // frame (0.55s entrance) before stopping dead. The warped
+  // curve keeps the back-loaded character (midpoint above)
+  // with first/last-frame travel under 1%.
+  const frame = 1 / 33;
+  // Ease-out departs gently: sine-out velocity was maximal at
+  // t=0, travelling 4.76% of the entrance in its first 60fps
+  // frame — a visible layer held flat teleported to full
+  // speed. The quintic keeps 70%-by-midpoint character with
+  // first-frame travel ~2.1% and lands at rest.
+  assert.ok(evaluateEasing('ease-out', frame) < 0.025, 'ease-out departs gently, no velocity teleport');
+  assert.ok(1 - evaluateEasing('ease-out', 1 - frame) < 0.01, 'ease-out lands at rest');
+  assert.ok(evaluateEasing('ease-in', frame) < 0.01, 'ease-in departs from rest');
+  assert.ok(1 - evaluateEasing('ease-in', 1 - frame) < 0.01, 'ease-in lands at rest, no full-speed stop');
   assert.equal(evaluateEasing('linear', 0.5), 0.5);
 
   // Elastic & Spring intentionally overshoot 1.0 before settling
@@ -156,6 +191,22 @@ test('evaluateEasing and sampleEasingCurve compute distinct professional motion 
   const springMax = Math.max(...sampleEasingCurve('spring', 40).map((p) => p.y));
   assert.ok(elasticMax > 1.05, 'elastic curve should overshoot 1.0');
   assert.ok(springMax > 1.05, 'spring curve should overshoot 1.0');
+  // Elastic is directed by PulseCut (overshoot >= 0.1 plans),
+  // not only hand-picked, so it must be released from rest
+  // like spring: the stock curve peaked at 15.4x average
+  // velocity, travelled 35% in the first 60fps frame of a
+  // 0.55s entrance and overshot 37%. Bounded now, but still
+  // visibly more playful than spring.
+  assert.ok(elasticMax < 1.2, `elastic overshoot ${elasticMax} should stay bounded`);
+  assert.ok(elasticMax > springMax + 0.05, 'elastic should stay looser than spring');
+  let elasticPeak = 0;
+  for (let i = 0; i < 600; i++) {
+    elasticPeak = Math.max(elasticPeak, (evaluateEasing('elastic', (i + 1) / 600) - evaluateEasing('elastic', i / 600)) * 600);
+  }
+  assert.ok(elasticPeak < 5.2, `elastic peak velocity ${elasticPeak} should not teleport`);
+  assert.ok(evaluateEasing('elastic', 1 / 33) < 0.06, 'elastic first 60fps frame should leave from rest');
+  const elasticMinAfterPeak = Math.min(...sampleEasingCurve('elastic', 200).slice(80).map((p) => p.y));
+  assert.ok(elasticMinAfterPeak > 0.96 && elasticMinAfterPeak < 1, 'elastic should dip slightly under before settling');
 
   // Bounce rebounds smoothly within [0, 1]
   const bounceSamples = sampleEasingCurve('bounce', 40).map((p) => p.y);
@@ -239,26 +290,40 @@ test('timeline handles invalid timestamps and exact boundaries consistently',()=
  assert.equal(index.at(10)?.localTime,2.5);
 });
 
-test('ease-out is monotonic expo-style with exact endpoints and small continuous 60fps steps', () => {
+test('ease-out is monotonic front-loaded with exact endpoints and small continuous 60fps steps', () => {
   assert.equal(evaluateEasing('ease-out', 0), 0);
   assert.equal(evaluateEasing('ease-out', 1), 1);
   assert.equal(evaluateEasing('ease-out', -0.5), 0);
   assert.equal(evaluateEasing('ease-out', 1.5), 1);
-  // Fast start, long gentle settle: most travel early, almost none at the end.
-  assert.ok(evaluateEasing('ease-out', 0.25) > 0.6);
+  // Arrives early, settles gently, but no first-frame jump:
+  // quarter travel ~0.31, midpoint 0.70 (expo was 0.66 in the
+  // first quarter with a 4.2x velocity spike on frame one;
+  // plain sine-out departed at max velocity, 4.76% of travel
+  // in the first frame).
+  assert.ok(evaluateEasing('ease-out', 0.25) > 0.28 && evaluateEasing('ease-out', 0.25) < 0.45);
+  assert.ok(Math.abs(evaluateEasing('ease-out', 0.5) - 0.7) < 1e-9);
   assert.ok(evaluateEasing('ease-out', 1) - evaluateEasing('ease-out', 0.9) < 0.03);
   const frames = 33; // 0.55s entrance at 60fps
   let prev = 0;
-  let prevStep = Infinity;
+  let firstStep = 0;
+  let maxStep = 0;
+  let prevStep = 0;
+  let shrinking = false;
   for (let f = 1; f <= frames; f++) {
     const y = evaluateEasing('ease-out', f / frames);
     const step = y - prev;
     assert.ok(y >= prev, 'ease-out must be monotonic');
-    assert.ok(step < 0.13, `per-frame step ${step} too large`);
-    assert.ok(step <= prevStep + 1e-9, 'steps must shrink smoothly (decelerate, no kink)');
+    assert.ok(step < 0.055, `per-frame step ${step} too large`);
+    // Steps rise gently from rest to one early peak, then
+    // shrink to the settle — never a second acceleration.
+    if (step < prevStep - 1e-9) shrinking = true;
+    assert.ok(!shrinking || step <= prevStep + 1e-9, 'steps must not re-accelerate after the peak');
+    if (f === 1) firstStep = step;
+    maxStep = Math.max(maxStep, step);
     prev = y;
     prevStep = step;
   }
+  assert.ok(firstStep < maxStep * 0.6, `first step ${firstStep} should depart well under peak step ${maxStep}`);
   assert.equal(prev, 1);
 });
 
@@ -267,7 +332,13 @@ test('spring overshoot is a soft ~5% settle, not a cartoon bounce', () => {
   assert.equal(evaluateEasing('spring', 1), 1);
   const peak = Math.max(...sampleEasingCurve('spring', 400).map((p) => p.y));
   assert.ok(peak > 1.04 && peak < 1.065, `spring peak ${peak} outside 4-6.5% overshoot`);
-  assert.ok(Math.abs(evaluateEasing('spring', 0.95) - 1) < 0.01, 'spring should be settled by 95%');
+  assert.ok(Math.abs(evaluateEasing('spring', 0.95) - 1) < 0.012, 'spring should be settled by 95%');
+  // Released from rest: easeOutBack started at 4.2x average
+  // velocity with 75% travel in the first quarter.
+  let peakVel = 0;
+  for (let f = 0; f < 600; f++) peakVel = Math.max(peakVel, Math.abs((evaluateEasing('spring', (f + 1) / 600) - evaluateEasing('spring', f / 600)) * 600));
+  assert.ok(peakVel < 3.1, `spring peak velocity ${peakVel}`);
+  assert.ok(evaluateEasing('spring', 0.25) < 0.65, 'no first-quarter teleport');
   const frames = 33;
   let prev = 0;
   for (let f = 1; f <= frames; f++) {
@@ -309,8 +380,74 @@ test('exit accelerates away instead of replaying the entrance curve', () => {
   assert.ok(y1 - y0 < y2 - y1 && y2 - y1 < y3 - y2, 'exit movement must accelerate');
   assert.ok(y3 - y2 > 3 * (y1 - y0), 'exit should gather speed as it leaves');
   const o0 = at(3.55).opacity, o1 = at(3.7).opacity, o2 = at(3.85).opacity, o3 = at(4).opacity;
-  assert.ok(o0 - o1 < o1 - o2 && o1 - o2 < o2 - o3, 'exit fade must accelerate');
+  // Fade is sine in-out: gentle at both ends, half gone at the
+  // midpoint — the old pow fade dropped 39% in the last quarter,
+  // a vanish in the final frames instead of a leave.
+  assert.ok(Math.abs(o1 - o2 - (o0 - o1) - (o2 - o3)) < 0.2, 'exit fade thirds sane');
+  assert.ok(o2 - o3 < 0.3, `last-third fade drop ${o2 - o3} too abrupt`);
+  assert.ok(Math.abs(at(3.775).opacity - 0.5) < 0.03, 'exit fade half gone at midpoint');
   assert.equal(o3, 0);
+  // 60fps grid: no per-frame opacity/position jump in the exit.
+  let prev = at(3.55);
+  for (let f = 1; f <= 27; f++) {
+    const cur = at(3.55 + f / 60);
+    assert.ok(Math.abs(cur.opacity - prev.opacity) < 0.06, `exit opacity jump frame ${f}`);
+    assert.ok(Math.abs(cur.translateY - prev.translateY) < 1.2, `exit position jump frame ${f}`);
+    prev = cur;
+  }
+});
+
+test('typewriter types at a constant rate and finishes before the exit with a hold', () => {
+  const text = 'x'.repeat(60);
+  // Long scene: desired duration (1.6s cap) fits, rate is steady —
+  // quarters of time type quarters of the text, no rush-then-crawl.
+  const roomy = { animation: 'typewriter' as const, delay: 0, opacity: 1, text };
+  const q = [0.4, 0.8, 1.2, 1.6].map(t =>
+    computeElementAnimationState(roomy, t, 6).visibleTextLength ?? 0);
+  assert.ok(Math.abs(q[0] - 15) <= 1 && Math.abs(q[1] - 30) <= 1
+    && Math.abs(q[2] - 45) <= 1 && q[3] === 60, `typewriter quarters ${q}`);
+  // Tight scene: cue at 1s in a 2s scene with a fade exit. The old
+  // fixed 1.6s was still typing at the cut; now the full line is
+  // readable before the exit window (starts 1.55s) even begins.
+  const tight = { ...roomy, delay: 1, exitAnimation: 'fade-out' as const };
+  assert.equal(computeElementAnimationState(tight, 1.54, 2).visibleTextLength, 60,
+    'full line must land before the exit');
+  assert.equal(computeElementAnimationState(tight, 1.54, 2).opacity, 1,
+    'landed line holds at full opacity before exit');
+});
+
+test('layer typewriter reveals whole graphemes, never broken clusters', () => {
+  // Bengali conjunct + vowel sign, Devanagari cluster, emoji
+  // surrogate pair, combining accent: every reveal step must land
+  // on a grapheme boundary (the old code-unit ceil sliced through
+  // all of these — "ক্", "ক্ষম", a lone emoji half).
+  for (const text of ['ক্ষমা', 'কীভাবে', 'नमस्ते', 'a😀b', 'éclair']) {
+    const parts = typewriterGraphemes(text);
+    const boundaries = new Set([0]);
+    let acc = 0;
+    for (const part of parts) { acc += part.length; boundaries.add(acc); }
+    for (let step = 0; step <= 20; step++) {
+      const length = typewriterVisibleLength(text, step / 20);
+      assert.ok(boundaries.has(length),
+        `${text} progress ${step / 20} revealed ${length} code units, not a grapheme boundary`);
+    }
+    assert.equal(typewriterVisibleLength(text, 0), 0);
+    assert.equal(typewriterVisibleLength(text, 1), text.length);
+  }
+  // End to end: at no 60fps frame of a Bengali line does the
+  // sliced display text end mid-cluster.
+  const text = 'ক্ষমা করে দাও';
+  const el = { animation: 'typewriter' as const, delay: 0, opacity: 1, text };
+  const boundaries = new Set([0]);
+  let acc = 0;
+  for (const part of typewriterGraphemes(text)) { acc += part.length; boundaries.add(acc); }
+  for (let frame = 0; frame <= 180; frame++) {
+    const length = computeElementAnimationState(el, frame / 60, 4).visibleTextLength ?? 0;
+    assert.ok(boundaries.has(length),
+      `frame ${frame} shows "${text.slice(0, length)}" — broken cluster`);
+  }
+  assert.equal(computeElementAnimationState(el, 3.9, 4).visibleTextLength, text.length,
+    'full line lands complete');
 });
 
 test('GSAP timeline drives layer in/out: labels, seek determinism both directions', () => {
@@ -328,4 +465,78 @@ test('GSAP timeline drives layer in/out: labels, seek determinism both direction
   assert.deepEqual(computeElementAnimationState(el, 0.7, 4), mid);
   assert.deepEqual(computeElementAnimationState(el, 2, 4),
     { opacity: 1, translateX: 0, translateY: 0, scale: 1, rotationDelta: 0, blurPx: 0, visibleTextLength: undefined });
+});
+
+test('loop motion is enveloped to the hold: silent during entrance and exit, alive between', () => {
+  const base = { animation: 'slide-up' as const, delay: 0.3, animDuration: 0.6, opacity: 1,
+    exitAnimation: 'slide-down-out' as const, exitDuration: 0.6 };
+  const withLoop = { ...base, loopAnimation: 'float' as const, loopSpeed: 1 };
+  const diff = (t: number) => computeElementAnimationState(withLoop, t, 4).translateY
+    - computeElementAnimationState(base, t, 4).translateY;
+  // Entrance first half: the slide-in owns the layer, no float fight.
+  assert.ok(Math.abs(diff(0.45)) < 0.01, `loop leaked into entrance: ${diff(0.45)}`);
+  // Hold: the loop breathes at real amplitude somewhere in the middle.
+  const holdMax = Math.max(...[1.2, 1.5, 1.8, 2.1, 2.4, 2.7, 3.0].map(t => Math.abs(diff(t))));
+  assert.ok(holdMax > 4, `loop dead in hold: max ${holdMax}`);
+  // Exit end: loop fully gone, the exit slide owns the layer.
+  assert.ok(Math.abs(diff(3.95)) < 0.01, `loop fought the exit: ${diff(3.95)}`);
+  // Envelope is smooth on the 60fps grid: no per-frame jump anywhere.
+  let prev = diff(0.3);
+  for (let f = 1; f <= 222; f++) {
+    const d = diff(0.3 + f / 60);
+    assert.ok(Math.abs(d - prev) < 1.2, `loop envelope jump at frame ${f}: ${prev} -> ${d}`);
+    prev = d;
+  }
+});
+
+test('loop onset never teleports: neutral at the delay, spin-up from rest', () => {
+  // With animation 'none' the loop envelope used to be fully
+  // open at the delay frame, so each loop jumped straight to
+  // its hashed phase offset (float 9px, bob 11px, spin up to
+  // ~301deg for a worst-case id). Every loop must now start
+  // exactly neutral at its delay and grow smoothly.
+  const loops = ['float', 'pulse', 'bob', 'sway', 'spin-slow', 'heartbeat', 'shimmer'] as const;
+  for (const loopAnimation of loops) {
+    const el = { id: 'hero', animation: 'none' as const, delay: 1, opacity: 1, loopAnimation, loopSpeed: 1 };
+    const atDelay = computeElementAnimationState(el, 1, 6);
+    assert.equal(atDelay.translateX, 0, `${loopAnimation} x at delay`);
+    assert.equal(atDelay.translateY, 0, `${loopAnimation} y at delay`);
+    assert.equal(atDelay.scale, 1, `${loopAnimation} scale at delay`);
+    assert.equal(atDelay.rotationDelta, 0, `${loopAnimation} rotation at delay`);
+    assert.equal(atDelay.opacity, 1, `${loopAnimation} opacity at delay`);
+    // First 60fps frame after the delay: a step, not a jump.
+    const first = computeElementAnimationState(el, 1 + 1 / 60, 6);
+    assert.ok(Math.abs(first.translateY) < 0.5, `${loopAnimation} first-frame y ${first.translateY}`);
+    assert.ok(Math.abs(first.scale - 1) < 0.01, `${loopAnimation} first-frame scale ${first.scale}`);
+    assert.ok(Math.abs(first.rotationDelta) < 0.5, `${loopAnimation} first-frame rotation ${first.rotationDelta}`);
+    // Alive later: the onset ramp must not kill the loop.
+    let alive = 0;
+    for (let f = 0; f <= 180; f++) {
+      const s = computeElementAnimationState(el, 2 + f / 60, 6);
+      alive = Math.max(alive, Math.abs(s.translateY), Math.abs(s.scale - 1) * 100,
+        Math.abs(s.rotationDelta), Math.abs(1 - s.opacity) * 100);
+    }
+    assert.ok(alive > 1, `${loopAnimation} dead after onset: ${alive}`);
+  }
+  // Spin helper invariants: rest at 0, monotone, steady rate
+  // exactly 48*speed deg/s after the ramp, half-ramp lag.
+  assert.equal(spinLoopAngleDeg(0), 0);
+  assert.equal(spinLoopAngleDeg(-1), 0);
+  assert.ok(spinLoopAngleDeg(1 / 60) < 0.01, `first-frame spin ${spinLoopAngleDeg(1 / 60)}`);
+  const steady = spinLoopAngleDeg(3) - spinLoopAngleDeg(2);
+  assert.ok(Math.abs(steady - 48) < 1e-9, `steady spin rate ${steady}`);
+  assert.ok(Math.abs(spinLoopAngleDeg(2) - 48 * (2 - 0.45)) < 1e-9, 'half-ramp lag');
+  assert.ok(Math.abs((spinLoopAngleDeg(3, 2) - spinLoopAngleDeg(2, 2)) - 96) < 1e-9, 'speed doubles rate');
+  let prev = 0;
+  for (let f = 1; f <= 360; f++) {
+    const a = spinLoopAngleDeg(f / 60);
+    assert.ok(a >= prev && a - prev <= 48 / 60 + 1e-9, `spin step frame ${f}: ${prev} -> ${a}`);
+    prev = a;
+  }
+  // Wiring: directed state uses the same spin-up angle.
+  const wired = computeElementAnimationState(
+    { id: 'hero', animation: 'pop', delay: 0.5, animDuration: 0.55, opacity: 1, loopAnimation: 'spin-slow', loopSpeed: 1 },
+    2.5, 6);
+  assert.ok(Math.abs(wired.rotationDelta - spinLoopAngleDeg(2)) < 1e-9,
+    `wired spin ${wired.rotationDelta} vs helper ${spinLoopAngleDeg(2)}`);
 });

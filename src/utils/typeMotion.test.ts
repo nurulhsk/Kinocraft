@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {DEFAULT_TYPE_MOTION as d,TYPE_EFFECTS,normalizeTypeMotion,splitText,typeProgress,countText,typeLines,drawTypeMotion} from './typeMotion';
+import test from 'node:test';import assert from 'node:assert/strict';import {DEFAULT_TYPE_MOTION as d,TYPE_EFFECTS,normalizeTypeMotion,splitText,typeProgress,countText,typeLines,drawTypeMotion,typeEase,typeRevealAlpha} from './typeMotion';
 test('optional and invalid settings preserve legacy rendering',()=>{assert.equal(normalizeTypeMotion(undefined),undefined);assert.equal(normalizeTypeMotion({effect:'unknown'}),undefined);});
 test('all presets normalize and bound invalid inputs',()=>{for(const effect of TYPE_EFFECTS)assert.equal(normalizeTypeMotion({effect,duration:Infinity,stagger:-10})?.duration,.65);assert.equal(normalizeTypeMotion({...d,stagger:10})?.stagger,.5);});
 test('character and word segmentation, Bengali and Hindi shaping',()=>{assert.deepEqual(splitText('ABC','character'),['A','B','C']);assert.deepEqual(splitText('বাংলা কথা','character'),['বাংলা',' ','কথা']);assert.deepEqual(splitText('हिन्दी भाषा','character'),['हिन्दी',' ','भाषा']);});
@@ -6,3 +6,26 @@ test('stagger and reverse order',()=>{assert.equal(typeProgress(0,0,3,d),0);asse
 test('counter supports decimals and suffix, final exact text',()=>{assert.equal(countText('42.5%',0,d),'0.0%');assert.equal(countText('42.5%',5,d),'42.5%');assert.equal(countText('2020 to 2025',0,d),'2020 to 2025');});
 test('line wrap preserves explicit line breaks',()=>{const ctx={measureText:(s:string)=>({width:s.length} as TextMetrics)};assert.deepEqual(typeLines(ctx,'aa bb\ncc',3),['aa','bb','cc']);});
 test('all effects balance canvas save and restore and draw deterministically',()=>{for(const effect of TYPE_EFFECTS){let depth=0;const calls:string[]=[];const ctx={save(){depth++;},restore(){depth--;},measureText:(s:string)=>({width:s.length*8}),translate(){},rotate(){},scale(){},beginPath(){},rect(){},clip(){},createLinearGradient(){return {addColorStop(){}};},fillText(s:string){calls.push(s);},fillStyle:'#ffffff',globalAlpha:1} as unknown as CanvasRenderingContext2D;drawTypeMotion(ctx,effect==='counter'?'42%':'one two',0,0,300,20,25,.64,{...d,effect,duration:.3,stagger:.2},1);assert.equal(depth,0);assert.ok(calls.length>0,effect);}});
+test('type easing departs gently, peak bounded, no first-quarter rush',()=>{let peak=0;for(let i=0;i<600;i++){const p=i/600;peak=Math.max(peak,(typeEase(p+1/600)-typeEase(p))*600);}assert.ok(peak<1.7,String(peak));assert.equal(typeEase(0),0);assert.equal(typeEase(1),1);assert.ok(typeEase(.25)<.45);assert.ok(typeEase(.5)>.65&&typeEase(.5)<.75);assert.ok(typeEase(1/39)<.025,`first 60fps frame of default .65s rise ${typeEase(1/39)}`);assert.ok(typeEase(1/39)<typeEase(2/39)-typeEase(1/39),'departure step smaller than next step: no velocity teleport');});
+test('counter rate even across quarters at 60fps',()=>{const s={...d,duration:1};const at=(t:number)=>Number(countText('100',t,s));assert.ok(at(.25)<45);assert.ok(at(.75)-at(.5)>10);assert.equal(at(1),100);let jump=0;for(let f=0;f<60;f++)jump=Math.max(jump,at((f+1)/60)-at(f/60));assert.ok(jump<=3,String(jump));});
+test('type reveal inks in instead of popping at p=1',()=>{assert.equal(typeRevealAlpha(0),0);assert.equal(typeRevealAlpha(.65),0);assert.ok(Math.abs(typeRevealAlpha(.825)-.5)<1e-9);assert.equal(typeRevealAlpha(1),1);let prev=0,step=0;for(let f=1;f<=39;f++){const a=typeRevealAlpha(f/39);assert.ok(a>=prev);step=Math.max(step,a-prev);prev=a;}assert.ok(step<.13,String(step));});
+test('wipe reveal ignites and clip edge starts left of the ink',()=>{
+ // Old clip was rect(-.15size, tw*e+.15size) at alpha 1: at epsilon
+ // progress the left glyph overhang was already exposed full-alpha.
+ // Travel now includes the overhang allowance and alpha ignites
+ // over the first third; final clip/alpha are unchanged.
+ const draw=(time:number)=>{
+  const rects:number[][]=[];let alpha=1;
+  const ctx={save(){},restore(){},measureText:(s:string)=>({width:s.length*8}),translate(){},rotate(){},scale(){},beginPath(){},rect(...a:number[]){rects.push(a);},clip(){},createLinearGradient(){return {addColorStop(){}};},fillText(){alpha=ctx.globalAlpha;},fillStyle:'#ffffff',globalAlpha:1} as unknown as CanvasRenderingContext2D;
+  drawTypeMotion(ctx,'one',0,0,300,20,25,time,{...d,effect:'wipe',stagger:0},1);
+  return {rect:rects[0],alpha};
+ };
+ const first=draw(1/60); // first 60fps frame of the default .65s wipe
+ assert.ok(first.rect[0]+first.rect[2]<0,`clip right edge ${first.rect[0]+first.rect[2]} still left of ink`);
+ assert.ok(first.alpha<.01,`first-frame alpha ${first.alpha}`);
+ const mid=draw(.325);
+ assert.equal(mid.alpha,1,'full alpha once ignition completes');
+ assert.ok(Math.abs(mid.rect[0]+mid.rect[2]-(24*.7))<1.2,`midpoint edge ${mid.rect[0]+mid.rect[2]}`);
+ const done=draw(1);
+ assert.equal(done.alpha,1);
+});

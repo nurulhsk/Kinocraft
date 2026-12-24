@@ -27,6 +27,29 @@ test('incoming bridge entrance lead decays continuously, never rewinds at the bo
  }
  assert.ok(d-incomingBridgeMotionTime(d-.000001,d,true)<.000001);
 });
+test('bridge motion clock rate meets the scene rate at both ends, no lurch when the bridge ends',()=>{
+ const d=.8,h=1/6000;
+ const rate=(t:number)=>(incomingBridgeMotionTime(t+h,d,true)-incomingBridgeMotionTime(t-h,d,true))/(2*h);
+ // Old linear lead ran the clock at a constant 0.55 through the bridge, then
+ // jumped to 1.0 at the boundary. The raised-cosine lead keeps the same lead
+ // at the start and midpoint but its rate is 1 at both ends.
+ assert.ok(Math.abs(incomingBridgeMotionTime(d/2,d,true)-d/2-.18)<1e-12);
+ assert.ok(Math.abs(rate(h)-1)<.01,`start rate ${rate(h)}`);
+ assert.ok(Math.abs(rate(d-h)-1)<.01,`end rate ${rate(d-h)}`);
+ let min=Infinity,max=-Infinity,previousRate=rate(h);
+ for(let i=1;i<600;i++){
+  const r=rate(i*d/600);
+  min=Math.min(min,r);max=Math.max(max,r);
+  assert.ok(Math.abs(r-previousRate)<.02,'rate changes smoothly, never steps');
+  previousRate=r;
+ }
+ assert.ok(min>.25&&max<1.001,`rate stays a gentle dip, got ${min}..${max}`);
+ // At 60fps the clock never advances more than one frame of scene time.
+ for(let i=0;i<Math.ceil(d*60);i++){
+  const step=incomingBridgeMotionTime((i+1)/60,d,true)-incomingBridgeMotionTime(i/60,d,true);
+  assert.ok(step>0&&step<=1/60+1e-9,`frame step ${step}`);
+ }
+});
 test('incoming/outgoing presentation clock changes actual native motion, without advancing layer visibility',()=>{
  const elapsed=.25,d=.8;
  const incoming=clipMotionClock(layer.clipWindow!,incomingBridgeMotionTime(elapsed,d,true));
@@ -63,4 +86,28 @@ test('actual DOM preview StageCanvas uses the continuous bridge entrance clock',
  assert.ok(element,'DOM preview renders actual incoming layer instead of raster fallback');
  assert.ok(element.includes(`translate3d(${expected.translateX}px, ${expected.translateY}px, 0)`),element);
  assert.ok(element.includes(`opacity:${expected.opacity}`),element);
+});
+
+test('outgoing bridge preview holds its camera end pose and grade like export',()=>{
+ // Export draws the outgoing scene whole at its duration (camera end
+ // pose, grade, depth/link, blur, typewriter, type motion). Preview
+ // used to drop all of those the frame the bridge started, so a
+ // push-in scene snapped un-zoomed and ungraded under the dissolve.
+ const out:CanvasElement={...layer,id:'outgoing-proof',motionTracks:undefined,loopAnimation:'none',clipWindow:undefined,animation:'none'};
+ const previous:Scene={id:'previous',title:'Prior',caption:'',duration:2,transition:'cut',backgroundType:'solid',backgroundColor:'#111',elements:[out],
+  cameraMotion:{enabled:true,from:{x:50,y:50,zoom:1},to:{x:50,y:50,zoom:2},easing:'smooth',start:0,end:100},
+  colorGrade:{enabled:true,exposure:0,contrast:100,saturation:50,warmth:0,hue:0,fade:0}};
+ const current:Scene={id:'incoming',title:'Incoming',caption:'',duration:2,transition:'dissolve',transitionDuration:.8,backgroundType:'solid',backgroundColor:'#111',elements:[]};
+ const project:VideoProject={id:'fixture',name:'Bridge',category:'Education',aspectRatio:'16:9',updatedAt:'2026-01-01',audioTrackId:null,audioVolume:1,audioMuted:false,showCaptions:false,scenes:[previous,current]};
+ const noop=()=>{};
+ const markup=renderToStaticMarkup(createElement(StageCanvas,{
+  project,projectTime:2.2,projectName:'Bridge',previewAtTime:true,aspectRatio:'16:9',
+  scene:current,previousScene:previous,sceneLocalTime:.2,isPlaying:true,showCaptions:false,
+  captionStyle:createDefaultCaptionStyle('karaoke-pill'),selectedElementId:null,canUndo:false,canRedo:false,
+  onChangeProjectName:noop,onChangeAspectRatio:noop,onToggleCaptions:noop,onUndo:noop,onRedo:noop,
+  onSelectElement:noop,onUpdateElement:noop,onDeleteElement:noop,onDropLibraryAsset:noop,
+ }));
+ const bridge=markup.slice(markup.indexOf('bridge-outgoing-layer'));
+ assert.ok(bridge.includes('saturate(0.5)'),bridge.slice(0,600));
+ assert.ok(bridge.includes('scale(2)'),bridge.slice(0,1200));
 });

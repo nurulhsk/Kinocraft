@@ -1,12 +1,58 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { pulseFoleyBudget, directPulseAudio } from './pulseAudioDirection';
-import { createDefaultLayerSoundFx } from './kinetiFoley';
+import { createDefaultLayerSoundFx, collectFoleyCuesInWindow } from './kinetiFoley';
 import type { Scene, CanvasElement } from '../types/studio';
 const scene=(caption:string,duration=5):Scene=>({id:'s',title:'s',caption,duration,backgroundType:'solid',backgroundColor:'#000',transition:'cut',elements:[]});
 test('silence and reflective narration suppress new effects',()=>{for(const text of ['A moment of silence','In grief','Quiet reflection',''])assert.equal(pulseFoleyBudget(scene(text)),0);});
 test('ordinary narration uses one cue, explicit action may use two',()=>{assert.equal(pulseFoleyBudget(scene('The city grew')),1);assert.equal(pulseFoleyBudget(scene('The machinery starts')),2);assert.equal(pulseFoleyBudget(scene('The machinery starts',3)),1);assert.equal(pulseFoleyBudget(scene('No machinery starts')),1);});
 test('existing cues survive silence without mutation',()=>{const s=scene('A moment of silence');s.elements=[{id:'e',soundFx:createDefaultLayerSoundFx('silk-whoosh'),hidden:true} as CanvasElement];assert.equal(directPulseAudio([s])[0],s);});
-test('ordinary scene suppresses generic interface sounds',()=>{const s=scene('A city grows');s.elements=[{id:'e',type:'vector-icon',label:'City',x:30,y:30,width:20,height:20,opacity:1,animation:'slide-up',animDuration:.2,delay:0} as CanvasElement];const out=directPulseAudio([s]);assert.equal(out[0].elements[0].soundFx,undefined);assert.equal(s.elements[0].soundFx,undefined);});
+test('movement sounds at its moment, matched and quiet (owner 2026-12-24)',()=>{const s=scene('A city grows');s.elements=[{id:'e',type:'vector-icon',label:'City',x:30,y:30,width:20,height:20,opacity:1,animation:'slide-up',animDuration:.2,delay:1.2} as CanvasElement];const out=directPulseAudio([s]);assert.equal(out[0].elements[0].soundFx?.preset,'pro-soft-slide');assert.equal(out[0].elements[0].soundFx?.narrationCueSec,1.2);assert.ok((out[0].elements[0].soundFx?.volume??1)<=.22);assert.equal(s.elements[0].soundFx,undefined);});
+test('soft transition and fade entrance stay silent',()=>{const s={...scene('A city grows'),transition:'dissolve' as const};s.elements=[{id:'e',type:'vector-icon',label:'City',x:30,y:30,width:20,height:20,opacity:1,animation:'fade',animDuration:.2,delay:0} as CanvasElement];assert.equal(directPulseAudio([s])[0].elements[0].soundFx,undefined);});
+test('wipe transition sounds at the boundary',()=>{const s={...scene('A city grows'),transition:'wipe' as const};s.elements=[{id:'e',type:'vector-icon',label:'City',x:30,y:30,width:20,height:20,opacity:1,animation:'fade',animDuration:.2,delay:0} as CanvasElement];const fx=directPulseAudio([s])[0].elements[0].soundFx;assert.equal(fx?.preset,'pro-swipe-double');assert.ok((fx?.narrationCueSec??9)<.1);});
 
-test('matching physical event delegates to existing scorer',()=>{const s=scene('The train passes');s.elements=[{id:'e',type:'vector-icon',label:'Train',x:30,y:30,width:20,height:20,opacity:1,animation:'slide-up',animDuration:.2,delay:0} as CanvasElement];assert.equal(directPulseAudio([s])[0].elements[0].soundFx?.preset,'pro-train-roll');for(const caption of ['The train is expensive','No train passes','Could the train pass?','The rocket launches'])assert.equal(directPulseAudio([{...s,caption}])[0].elements[0].soundFx,undefined);});
+test('matching physical event delegates to existing scorer',()=>{const s=scene('The train passes');s.elements=[{id:'e',type:'vector-icon',label:'Train',x:30,y:30,width:20,height:20,opacity:1,animation:'slide-up',animDuration:.2,delay:0} as CanvasElement];assert.equal(directPulseAudio([s])[0].elements[0].soundFx?.preset,'pro-train-roll');for(const caption of ['The train is expensive','No train passes','Could the train pass?','The rocket launches'])assert.notEqual(directPulseAudio([{...s,caption}])[0].elements[0].soundFx?.preset,'pro-train-roll');});
+test('movement sound stays few across a whole video, events exempt',()=>{
+ const transitions=['wipe','slide','zoom','dissolve','slide-up','cut'] as const;
+ const anims=['slide-up','zoom-in','bounce-in','typewriter','rotate-in','slide-left'];
+ const scenes:Scene[]=Array.from({length:20},(_,i)=>({id:'s'+i,title:'s',caption:i===6?'The bell rang across the harbour':'Small habits compound every day',duration:4,backgroundType:'solid',backgroundColor:'#000',transition:transitions[i%transitions.length],elements:[0,1].map(k=>({id:`e${i}-${k}`,type:'vector-icon',label:k?'Bell':'Idea',x:30,y:30,width:20,height:20,opacity:1,animation:anims[(i+k)%anims.length],animDuration:.4,delay:k*.5} as CanvasElement))}));
+ const out=directPulseAudio(scenes);
+ const cues=out.flatMap((s,i)=>s.elements.filter(e=>e.soundFx).map(e=>({preset:e.soundFx!.preset,at:i*4+(e.soundFx!.narrationCueSec??0)})));
+ const movement=cues.filter(c=>c.preset!=='pro-bike-bell');
+ assert.ok(cues.some(c=>c.preset==='pro-bike-bell'),'narrated event still sounds');
+ assert.ok(movement.length<=12,`movement density ${movement.length} in 80s`);
+ for(let i=1;i<movement.length;i++)assert.ok(movement[i].at-movement[i-1].at>=6,`gap ${movement[i-1].preset}->${movement[i].preset}`);
+ const byPreset=new Map<string,number>();
+ for(const c of movement){const prev=byPreset.get(c.preset);if(prev!==undefined)assert.ok(c.at-prev>=14,`${c.preset} repeats at ${c.at}`);byPreset.set(c.preset,c.at);}
+ for(const s of out)assert.ok(s.elements.filter(e=>e.soundFx&&e.soundFx.preset!=='pro-bike-bell').length<=1,'one movement sound per scene');
+});
+test('event cue lands on a host visible at the spoken word, not a late clip',()=>{
+ const s=scene('The bell rang across the harbour',6);
+ const el=(o:object)=>({type:'vector-icon',label:'Bell',x:30,y:30,width:20,height:20,opacity:1,animation:'fade',animDuration:.2,delay:0,...o} as CanvasElement);
+ s.elements=[el({id:'late',clipWindow:{start:4.5,end:6}}),el({id:'vis'})];
+ const out=directPulseAudio([s])[0];
+ assert.equal(out.elements[0].soundFx,undefined);
+ assert.equal(out.elements[1].soundFx?.preset,'pro-bike-bell');
+ assert.equal(collectFoleyCuesInWindow(out,-.001,6).length,1,'cue collectable in preview/export');
+ // No visible host at the word: honest silence, not a cue before
+ // the subject appears.
+ const s2=scene('The bell rang across the harbour',6);
+ s2.elements=[el({id:'d',delay:4})];
+ assert.equal(directPulseAudio([s2])[0].elements[0].soundFx,undefined);
+});
+test('movement sound follows clip start plus delay, transition carrier exists at boundary',()=>{
+ const s=scene('A city grows',6);
+ s.elements=[{id:'m',type:'vector-icon',label:'City',x:30,y:30,width:20,height:20,opacity:1,animation:'slide-up',animDuration:.2,delay:1.2,clipWindow:{start:2,end:6}} as CanvasElement];
+ const out=directPulseAudio([s])[0];
+ assert.equal(out.elements[0].soundFx?.narrationCueSec,3.2);
+ assert.equal(collectFoleyCuesInWindow(out,-.001,6).length,1);
+ const w={...scene('A city grows',6),transition:'wipe' as const};
+ w.elements=[
+  {id:'big',type:'vector-icon',label:'Backdrop',x:0,y:0,width:90,height:90,opacity:1,animation:'fade',animDuration:.2,delay:0,clipWindow:{start:3,end:6}} as CanvasElement,
+  {id:'small',type:'vector-icon',label:'City',x:30,y:30,width:20,height:20,opacity:1,animation:'slide-up',animDuration:.2,delay:1} as CanvasElement,
+ ];
+ const wout=directPulseAudio([w])[0];
+ assert.equal(wout.elements[0].soundFx,undefined);
+ assert.equal(wout.elements[1].soundFx?.preset,'pro-swipe-double');
+ assert.equal(collectFoleyCuesInWindow(wout,-.001,6).length,1);
+});

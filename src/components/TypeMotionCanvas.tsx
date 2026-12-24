@@ -2,10 +2,65 @@ import { useEffect, useRef } from 'react';
 import type { CanvasElement } from '../types/studio';
 import { drawTypeMotion, normalizeTypeMotion } from '../utils/typeMotion';
 import { layerCanvasFont } from '../utils/layerFonts';
-export function TypeMotionCanvas({element,time,unit}:{element:CanvasElement;time:number;unit:number}){
- const ref=useRef<HTMLCanvasElement>(null);
- useEffect(()=>{const canvas=ref.current;if(!canvas)return;let alive=true;
- const paint=()=>{if(!alive)return;const s=normalizeTypeMotion(element.typeMotion);if(!s)return;const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;const dpr=Math.min(2,window.devicePixelRatio||1);canvas.width=Math.ceil(w*dpr);canvas.height=Math.ceil(h*dpr);const ctx=canvas.getContext('2d');if(!ctx)return;ctx.scale(dpr,dpr);const size=Math.round(element.fontSize*1.15*unit);ctx.font=layerCanvasFont(element,element.type==='heading'?`700 ${size}px "Plus Jakarta Sans", sans-serif`:`400 ${size}px "DM Sans", sans-serif`);ctx.fillStyle=element.color;ctx.textAlign='left';ctx.textBaseline='top';drawTypeMotion(ctx,element.text??'',0,0,w,size,size*(element.type==='heading'?1.18:1.38),time,s,unit);};
- paint();const observer=new ResizeObserver(paint);observer.observe(canvas);document.fonts?.ready.then(paint);return()=>{alive=false;observer.disconnect();};},[element,time,unit]);
- return <canvas ref={ref} className="w-full h-full block pointer-events-none" aria-label={element.text??'Animated text'}/>;
+
+/** TypeMotion in the live preview. Painted per frame while the
+ * reveal runs, then settled type is left alone. The resize
+ * observer lives for the component's life — creating and
+ * destroying one (plus a fonts.ready promise) on every frame
+ * was measurable churn in frame timing on low-end machines. */
+export function TypeMotionCanvas({ element, time, unit }: { element: CanvasElement; time: number; unit: number }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const paintRef = useRef<() => void>(() => {});
+
+  paintRef.current = () => {
+    const canvas = ref.current;
+    if (!canvas) return;
+    const s = normalizeTypeMotion(element.typeMotion);
+    if (!s) return;
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    if (!w || !h) return;
+    const dpr = Math.min(1.5, window.devicePixelRatio || 1);
+    const cw = Math.ceil(w * dpr), ch = Math.ceil(h * dpr);
+    if (canvas.width !== cw) canvas.width = cw;
+    if (canvas.height !== ch) canvas.height = ch;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    // Reset, never accumulate: scale() per paint without a
+    // reset compounds whenever the canvas size is unchanged.
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    const size = Math.round(element.fontSize * 1.15 * unit);
+    ctx.font = layerCanvasFont(element, element.type === 'heading'
+      ? `700 ${size}px "Plus Jakarta Sans", sans-serif`
+      : `400 ${size}px "DM Sans", sans-serif`);
+    ctx.fillStyle = element.color;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    drawTypeMotion(ctx, element.text ?? '', 0, 0, w, size,
+      size * (element.type === 'heading' ? 1.18 : 1.38), time, s, unit);
+  };
+
+  useEffect(() => {
+    const canvas = ref.current;
+    if (!canvas) return;
+    const observer = new ResizeObserver(() => paintRef.current());
+    observer.observe(canvas);
+    let alive = true;
+    document.fonts?.ready.then(() => { if (alive) paintRef.current(); });
+    return () => { alive = false; observer.disconnect(); };
+  }, []);
+
+  useEffect(() => {
+    const canvas = ref.current;
+    if (!canvas) return;
+    const s = normalizeTypeMotion(element.typeMotion);
+    const settled = !!s && s.effect !== 'gradient' && s.effect !== 'counter'
+      && time > s.duration + 2;
+    if (settled && canvas.dataset.settled) return;
+    paintRef.current();
+    if (settled) canvas.dataset.settled = '1';
+    else delete canvas.dataset.settled;
+  }, [element, time, unit]);
+
+  return <canvas ref={ref} className="w-full h-full block pointer-events-none" aria-label={element.text ?? 'Animated text'} />;
 }

@@ -31,10 +31,10 @@ function makeElement(overrides: Partial<CanvasElement> = {}): CanvasElement {
   };
 }
 
-test('FOLEY_PRESETS provides 112 distinct procedural foley presets across 11 categories', () => {
-  assert.equal(FOLEY_PRESETS.length, 112);
+test('FOLEY_PRESETS provides 355 distinct procedural foley presets across 11 categories', () => {
+  assert.equal(FOLEY_PRESETS.length, 355);
   const ids = new Set(FOLEY_PRESETS.map((p) => p.id));
-  assert.equal(ids.size, 112);
+  assert.equal(ids.size, 355);
   const cats = new Set(FOLEY_PRESETS.map((p) => p.category));
   assert.equal(cats.size, 11);
 });
@@ -187,8 +187,10 @@ test('smart gravity cue is placed at clip-relative first impact, not entrance',(
  const scene:Scene={id:'physics',title:'Physics',duration:5,backgroundType:'solid',backgroundColor:'#000',transition:'cut',caption:'',elements:[el]};
  const scored={...scene,elements:autoScoreSceneFoley(scene)};
  assert.equal(scored.elements[0].soundFx?.cueAnchor,'first-impact');
- assert.equal(collectFoleyCuesInWindow(scored,-.001,1.49).length,0);
- assert.equal(collectFoleyCuesInWindow(scored,1.49,1.5)[0].cueTimeSec,1.5);
+ // clip start 1 + entrance delay .1 + fall 1/speed .5 = impact at 1.6,
+ // matching physics starting at the layer delay (motionPose).
+ assert.equal(collectFoleyCuesInWindow(scored,-.001,1.59).length,0);
+ assert.equal(collectFoleyCuesInWindow(scored,1.59,1.6)[0].cueTimeSec,1.6);
 });
 test('smart scoring preserves muted and locked effects, attenuates caption intervals and explicitly rescores templates',()=>{
  const el=makeElement({type:'animated-graphic',graphicKind:'heart',delay:.2});

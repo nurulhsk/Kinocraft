@@ -133,7 +133,7 @@ test('engine bridge makes scenes visibly different, sync and content untouched',
     assert.equal(s.caption, input[i].caption);
     assert.equal(s.duration, 20);
     // Conflicting engine layers suppressed; composition owns frame.
-    assert.ok(s.elements.length <= 5);
+    assert.ok(s.elements.length <= 7); // + brain grade/scrim layers
   });
   assert.equal(enhanced, 3);
   assert.equal(input[0].backgroundType, 'solid'); // originals untouched
@@ -192,7 +192,7 @@ test('mismatched engine illustration is replaced by the script subject', () => {
   assert.ok(bridged[1].elements.some(e => e.label === 'Director subject visual: Deep ocean floor'));
 });
 
-test('wiring: panel + editor bridge import it; PulseCut files never do; no local model', () => {
+test('wiring: panel + editor bridge import it; PulseCut files never do; Qwen only in its module + bridge + App', () => {
   const root = join(process.cwd(), 'src');
   const walk = (d: string): string[] => readdirSync(d).flatMap(n => {
     const p = join(d, n);
@@ -200,7 +200,10 @@ test('wiring: panel + editor bridge import it; PulseCut files never do; no local
   });
   for (const f of walk(root)) {
     const src = readFileSync(f, 'utf8');
-    assert.doesNotMatch(src, new RegExp('qw'+'en','i'), f);
+    // Owner 2026-12-24 assigned Qwen3 4B into PulseCut: the model
+    // lives in qwenModel.ts, is applied by the bridge, called by App.
+    if (!/qwenModel|pulseBridge|App\.tsx|\.test\.tsx?$/.test(f))
+      assert.doesNotMatch(src, new RegExp('qw'+'en','i'), f);
     const inModule = f.includes(join('src', 'optional', 'repoLinks'));
     const isPanel = f.endsWith('RepoLinksPanel.tsx');
     const isEditorBridge = f.endsWith(join('src', 'App.tsx'));
@@ -562,7 +565,7 @@ test('v7 meaning composition: relation subjects, calm transitions', () => {
   assert.match(labels[2] ?? '', /Music|Café/);
   assert.ok(labels.every(Boolean), 'every scene has a visual');
   assert.equal(b[3].transition, 'blur-dissolve', 'quiet/memory line earns blur dissolve, not random');
-  assert.ok(b.every(s => s.elements.some(e => e.label === 'Director background v9')));
+  assert.ok(b.every(s => s.elements.some(e => e.label === 'Director background v11')));
 });
 
 test('v8 full-frame living environment, designed typography not script', () => {
@@ -626,7 +629,15 @@ test('layers land on their spoken words, never all at t=0', () => {
   ], '16:9');
   const head = b[0].elements.find(e => e.type === 'heading')!;
   assert.match(head.text ?? '', /Everest/);
-  assert.ok((head.delay ?? 0) > 1.2 && (head.delay ?? 9) < 2.6, `hero on its word, delay=${head.delay}`);
+  // Hero anticipates its spoken word and LANDS on it (reveal
+  // budget), fully readable with hold — not starting at the cue
+  // and half-revealed most of the scene.
+  const headReveal = (head.typeMotion?.duration ?? 0)
+    + (head.typeMotion?.stagger ?? 0) * Math.max(0, (head.text ?? '').length - 1);
+  const land = (head.delay ?? 0) + headReveal;
+  assert.ok((head.delay ?? 0) > 0.4 && land > 1.4 && land < 2.6,
+    `hero lands on its word, delay=${head.delay} land=${land.toFixed(2)}`);
+  assert.ok(4.4 - land >= 0.8, 'landed hero holds');
   const eye = b[0].elements.find(e => e.label === 'Director eyebrow')!;
   assert.ok((eye.delay ?? 9) < (head.delay ?? 0), 'eyebrow before hero');
   const delays = new Set(b[0].elements.map(e => e.delay));
@@ -695,7 +706,7 @@ test('blind holdout meaning: unseen topics read as their line, abstract gets no 
     assert.match(labels[0], /Volcano/, `${aspect} beginning`);
     assert.match(labels[1], /Bee/, `${aspect} middle`);
     assert.match(labels[2], /Bee|Winter/);
-    assert.match(labels[5], /Journey|Rain/, `${aspect} end`);
+    assert.match(labels[5], /Train/, `${aspect} end`);
     assert.ok(!/Volcano|Bee|Titanic/.test(labels[4]), `abstract line no wrong object: ${labels[4]}`);
     b.forEach((s, i) => { assert.equal(s.caption, input[i].caption); assert.equal(s.duration, 4.4); });
   }
@@ -722,7 +733,11 @@ test('emotion drives palette, type scale and pace inside PulseCut generation', (
   assert.ok(new Set(sig).size === lines.length, 'every emotion scene feels different, not recolored template');
   const urgent = b[4].elements.find(e => e.type === 'heading')!;
   const grief = b[3].elements.find(e => e.type === 'heading')!;
-  assert.ok((urgent.animDuration ?? 9) < (grief.animDuration ?? 0), 'urgent pace faster than grief');
+  // Pace lives in the budgeted type reveal now (element fade is
+  // a quick constant so it never compounds the reveal).
+  const reveal = (e: typeof urgent) => (e.typeMotion?.duration ?? 9)
+    + (e.typeMotion?.stagger ?? 0) * Math.max(0, (e.text ?? '').length - 1);
+  assert.ok(reveal(urgent) < reveal(grief), 'urgent pace faster than grief');
   b.forEach((s, i) => { assert.equal(s.caption, lines[i]); assert.equal(s.duration, 4.4); });
 });
 
@@ -761,4 +776,89 @@ test('v10 safe typography, meaning market, long-video hold', () => {
   for (let i = 2; i < lb.length; i++)
     assert.ok(!(lb[i].transition === lb[i-1].transition && lb[i].transition === lb[i-2].transition),
       `no transition 3x running at ${i}`);
+});
+
+test('v11 motion engines: PulseCut calls each engine only when meaning needs it', () => {
+  const mk = (caption: string) => ({ ...scene(caption, 4.4), transition: 'cut',
+    backgroundType: 'solid', backgroundColor: '#101820', elements: [] }) as unknown as Scene;
+  const lines = [
+    'Rain hammered the village roofs all night long',
+    'At 1000 meters sunlight is gone and creatures make their own light',
+    'The ball bounced across the cricket field again',
+    'Why does the moon change its shape every month?',
+    'This bridge is 500 meters, that one is 900 meters, which is longer?',
+    'The rocket launch shook the ground at dawn',
+    'She read quietly in the old library corner',
+    'India and Japan signed the map agreement together',
+  ];
+  const { scenes: b } = enhanceGeneratedScenes(lines.map(mk), '16:9');
+  const el = (s: Scene, label: string) => s.elements.find(e => e.label.startsWith(label));
+  // Every scene: entrance+easing, composer tracks, depth planes, type motion, camera
+  for (const s of b) {
+    const head = el(s, 'Director headline')!;
+    assert.ok(head.typeMotion, 'TypeMotion on headline every scene');
+    assert.ok(head.depthMotion, 'DepthMotion plane on text');
+    assert.ok(s.cameraMotion?.enabled, 'CameraMotion every scene');
+    const subj = s.elements.find(e => e.motionTracks);
+    if (subj) assert.ok(subj.depthMotion && subj.easing, 'composer tracks + depth + easing on subject');
+  }
+  // Particles only where atmosphere is named
+  assert.equal(el(b[0], 'Director particles')?.particleForge?.kind, 'rain');
+  assert.equal(el(b[1], 'Director particles')?.particleForge?.kind, 'bubbles');
+  assert.equal(el(b[6], 'Director particles')?.particleForge?.kind, 'dust');
+  assert.ok(!el(b[3], 'Director particles') || el(b[3], 'Director particles')?.particleForge?.kind === 'stars');
+  for (const s of b) {
+    const p = el(s, 'Director particles')?.particleForge;
+    if (p) assert.ok(p.count <= 90, 'particle count capped for low-end');
+  }
+  // Animated graphic / data / geo only with honest meaning
+  assert.equal(el(b[5], 'Director motion graphic')?.graphicKind, 'rocket');
+  const data = b.map(s => el(s, 'Director motion graphic')).find(e => e?.graphicKind === 'dm-compare');
+  assert.ok(data?.dataMotion?.csv.includes('500') && data.dataMotion.csv.includes('900'),
+    'DataMotion uses only numbers from the line');
+  const geo = b.map(s => el(s, 'Director motion graphic')).find(e => e?.graphicKind === 'gm-highlight');
+  assert.ok(geo?.geoMotion?.csv.includes('India') && geo.geoMotion.csv.includes('Japan'),
+    'GeoMotion uses only places named in the line');
+  // Number headline counts, question headline focuses
+  const numScene = enhanceGeneratedScenes([mk('At 3800 meters the Titanic rests in the dark')], '16:9').scenes[0];
+  assert.equal(el(numScene, 'Director headline')?.typeMotion?.effect, 'counter');
+  assert.equal(el(b[3], 'Director headline')?.typeMotion?.effect, 'focus');
+  // Captions/durations untouched
+  b.forEach((s, i) => { assert.equal(s.caption, lines[i]); assert.equal(s.duration, 4.4); });
+  // Not every engine forced into every scene
+  const particleScenes = b.filter(s => el(s, 'Director particles')).length;
+  assert.ok(particleScenes < b.length, 'particles not forced everywhere');
+  // Preset library / choreography / dynamics / kinetic timing:
+  // growth line gets a fitted scale preset on the subject tracks
+  const growth = enhanceGeneratedScenes([mk('The little tree kept growing taller and bigger every year')], '16:9').scenes[0];
+  const gSubj = growth.elements.find(e => e.motionTracks?.scale);
+  assert.ok(gSubj, 'MotionPresetLibrary measured-growth fitted into subject tracks');
+  assert.ok(gSubj!.motionTracks!.scale!.every(k => k.at >= 0 && k.at <= 1), 'preset keys valid in scene window');
+  // Headline reveal duration/stagger decided by MotionTiming/TypeKinetic
+  for (const s of b) {
+    const tm = el(s, 'Director headline')?.typeMotion;
+    assert.ok(tm && tm.duration >= 0.35 && tm.duration <= 1.4 && tm.stagger > 0,
+      'kinetic timing decided, not guessed');
+  }
+});
+
+test('motion exits by meaning and eyebrow never clips the edge', () => {
+  const mk = (caption: string) => ({ ...scene(caption, 4.4), transition: 'cut', elements: [] }) as unknown as Scene;
+  const lines = [
+    'The stone kept sinking deeper below the dark water',
+    'Joy and happy celebration filled the market street',
+    'The train journey carried them across the country away',
+    'An extraordinarily long and complicated explanation of everything imaginable followed',
+  ];
+  for (const aspect of ['16:9', '9:16'] as const) {
+    const { scenes: b } = enhanceGeneratedScenes(lines.map(mk), aspect);
+    const subj = (i: number) => b[i].elements.find(e => e.label.startsWith('Director subject'));
+    assert.equal(subj(0)?.exitAnimation, 'slide-down-out', `${aspect} descent exits downward`);
+    for (const s of b) {
+      const eye = s.elements.find(e => e.label === 'Director eyebrow')!;
+      assert.ok(eye.x >= 9 && eye.x + eye.width <= 91.01, `${aspect} eyebrow inside margins: ${eye.x}+${eye.width}`);
+      assert.ok(eye.fontSize >= 17 && eye.fontSize <= 31, 'eyebrow font fitted, readable');
+    }
+    b.forEach((s, i) => { assert.equal(s.caption, lines[i]); assert.equal(s.duration, 4.4); });
+  }
 });

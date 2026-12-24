@@ -11,7 +11,7 @@ export function clipVisible(el: Pick<CanvasElement,'clipWindow'|'hidden'>, time:
   return !el.hidden && w.end > w.start && time >= w.start && (time < w.end || (time === duration && w.end === duration));
 }
 export function editClip(w: ClipWindow, mode: 'move'|'start'|'end', delta: number, duration: number): ClipWindow {
-  const min = Math.min(1/30, duration);
+  const min = Math.min(1/60, duration); // one frame at 60fps (owner: everything 60fps)
   const clamp = (n:number,a:number,b:number) => Math.min(b,Math.max(a,n));
   if (mode === 'move') { const length = w.end-w.start; const start=clamp(w.start+delta,0,duration-length); return {start,end:start+length}; }
   if (mode === 'start') return {start:clamp(w.start+delta,0,Math.max(0,w.end-min)),end:w.end};

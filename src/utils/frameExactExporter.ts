@@ -1,0 +1,203 @@
+import type { AspectRatio, VideoProject } from '../types/studio';
+import { getCanvasDimensions, getTotalDuration } from './timeline';
+import { drawProjectFrame, preloadImages, prewarmExportCaches } from './videoExporter';
+import { hasOfflineAudio, streamOfflineAudio } from './offlineExportAudio';
+import { requireLayerFonts } from './layerFonts';
+import { requireCaptionFont } from './captionFonts';
+
+/*
+ * Frame-exact 60fps browser export (owner 2026-12-24: rendering must be
+ * 60fps by default, no jitter/stutter; preview may be a little less).
+ *
+ * The realtime MediaRecorder path timestamps frames by wall clock, so on a
+ * loaded low-end machine frames bunch up and the file is not truly 60fps
+ * even when every frame index is drawn. This path encodes with WebCodecs
+ * (via mediabunny, lazy-loaded only for export): every frame is submitted
+ * with its own 1/60s timestamp and duration, so the output is frame-exact
+ * 60fps no matter how long each draw takes — a slow machine just renders
+ * longer, it never stutters the file. Audio is rendered offline to PCM
+ * (same mix as the server offline export) and encoded alongside.
+ */
+
+export const RENDER_FPS = 60;
+
+/*
+ * Long-export memory (owner machine: 8GB RAM): a 20-minute 60fps
+ * render at ~8-16 Mbps is 1.2-2.4GB. Holding that in a
+ * BufferTarget ArrayBuffer plus the Blob copy can OOM the tab.
+ * Stream to OPFS (origin-private disk file) instead: mediabunny's
+ * StreamTarget writes {type:'write',data,position} chunks, which
+ * is exactly FileSystemWritableFileStream's chunk shape, and
+ * backpressure propagates to the encoders. The finished File is
+ * disk-backed, so the download Blob costs no RAM. Falls back to
+ * BufferTarget where OPFS is unavailable or quota is too small.
+ */
+export function estimateExportBytes(durationSec: number, bitrate: number): number {
+  return Math.ceil(durationSec * (bitrate + 160_000) / 8 * 1.05);
+}
+
+interface StreamSink {
+  target: InstanceType<typeof import('mediabunny').StreamTarget>;
+  finish: (mimeType: string) => Promise<Blob>;
+  abort: () => Promise<void>;
+}
+
+async function openOpfsSink(
+  mb: typeof import('mediabunny'),
+  extension: string,
+  estimatedBytes: number,
+): Promise<StreamSink | null> {
+  try {
+    const storage = navigator.storage as StorageManager & {
+      getDirectory?: () => Promise<FileSystemDirectoryHandle>;
+    };
+    if (!storage?.getDirectory) return null;
+    const estimate = await storage.estimate().catch(() => null);
+    if (estimate?.quota != null && estimate.usage != null
+      && estimate.quota - estimate.usage < estimatedBytes) return null;
+    const root = await storage.getDirectory();
+    const dir = await root.getDirectoryHandle('kinocraft-exports', { create: true });
+    // Clean previous exports so OPFS never accumulates renders;
+    // the caller already downloaded (or abandoned) those.
+    for await (const name of (dir as unknown as { keys(): AsyncIterable<string> }).keys()) {
+      await dir.removeEntry(name).catch(() => {});
+    }
+    const handle = await dir.getFileHandle(`render-${Date.now()}.${extension}`, { create: true });
+    const writable = await handle.createWritable();
+    return {
+      target: new mb.StreamTarget(
+        writable as unknown as WritableStream<{ type: 'write'; data: Uint8Array<ArrayBuffer>; position: number }>,
+        { chunked: true, chunkSize: 8 * 1024 * 1024 },
+      ),
+      finish: async (mimeType) => {
+        const file = await handle.getFile();
+        return file.type === mimeType ? file : new Blob([file], { type: mimeType });
+      },
+      abort: async () => { await writable.abort().catch(() => {}); },
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function renderFrameCount(durationSec: number, fps: number = RENDER_FPS): number {
+  return Math.max(1, Math.ceil(durationSec * fps - 1e-8));
+}
+
+export async function renderProjectFrameExact(
+  project: VideoProject,
+  options: {
+    aspectRatio: AspectRatio;
+    resolution: '720p' | '1080p';
+    signal?: AbortSignal;
+    onProgress: (percent: number) => void;
+  }
+): Promise<{ blob: Blob; mimeType: string; extension: string }> {
+  const { width, height } = getCanvasDimensions(options.aspectRatio, options.resolution);
+  const totalSec = getTotalDuration(project.scenes);
+  if (!Number.isFinite(totalSec) || totalSec <= 0) throw new Error('Project is empty');
+  const signal = options.signal;
+  signal?.throwIfAborted();
+
+  const mb = await import('mediabunny');
+  const withAudio = hasOfflineAudio(project);
+  const bitrate = Math.round(Math.min(16_000_000, Math.max(6_000_000, width * height * RENDER_FPS * 0.1)));
+
+  // Prefer MP4 (H.264 + AAC) for shareability; fall back to WebM
+  // (VP9/VP8 + Opus), which Chrome encodes natively everywhere.
+  type Plan = { format: 'mp4' | 'webm'; video: 'avc' | 'vp9' | 'vp8'; audio: 'aac' | 'opus' };
+  const plans: Plan[] = [
+    { format: 'mp4', video: 'avc', audio: 'aac' },
+    { format: 'webm', video: 'vp9', audio: 'opus' },
+    { format: 'webm', video: 'vp8', audio: 'opus' },
+  ];
+  let plan: Plan | undefined;
+  for (const candidate of plans) {
+    const videoOk = await mb.canEncodeVideo(candidate.video, { width, height, bitrate });
+    const audioOk = !withAudio || await mb.canEncodeAudio(candidate.audio, { numberOfChannels: 2, sampleRate: 48000, bitrate: 160_000 });
+    if (videoOk && audioOk) { plan = candidate; break; }
+  }
+  if (!plan) {
+    throw new Error('Frame-exact 60fps export is not supported in this browser (no WebCodecs encoder). Use Chrome, or choose Browser WebM.');
+  }
+
+  const imageCache = await preloadImages(project, signal);
+  await requireLayerFonts(project);
+  if (project.showCaptions && !project.captionStyle?.lyricMotion) await requireCaptionFont(project.captionStyle?.fontFamily);
+  await document.fonts.ready;
+  signal?.throwIfAborted();
+  prewarmExportCaches(project, width, height, imageCache);
+
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Canvas 2D context unavailable');
+
+  const sink = await openOpfsSink(mb, plan.format, estimateExportBytes(totalSec, bitrate));
+  const bufferTarget = sink ? null : new mb.BufferTarget();
+  const output = new mb.Output({
+    format: plan.format === 'mp4' ? new mb.Mp4OutputFormat() : new mb.WebMOutputFormat(),
+    target: sink ? sink.target : bufferTarget!,
+  });
+  const videoSource = new mb.CanvasSource(canvas, {
+    codec: plan.video,
+    bitrate,
+    keyFrameInterval: 2,
+  });
+  output.addVideoTrack(videoSource, { frameRate: RENDER_FPS });
+  const audioSource = withAudio
+    ? new mb.AudioBufferSource({ codec: plan.audio, bitrate: 160_000 })
+    : undefined;
+  if (audioSource) output.addAudioTrack(audioSource);
+
+  const frames = renderFrameCount(totalSec);
+  try {
+    await output.start();
+    if (audioSource) {
+      // Offline PCM (s16 interleaved stereo @48kHz, same mix as the
+      // server path) -> AudioBuffer chunks, in order, with backpressure.
+      const pcmCtx = new OfflineAudioContext(2, 1, 48000);
+      await streamOfflineAudio(project, frames / RENDER_FPS, async (_offset, bytes) => {
+        signal?.throwIfAborted();
+        const samples = Math.floor(bytes.length / 4);
+        const buffer = pcmCtx.createBuffer(2, samples, 48000);
+        const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+        const left = buffer.getChannelData(0);
+        const right = buffer.getChannelData(1);
+        for (let i = 0; i < samples; i++) {
+          left[i] = view.getInt16(i * 4, true) / 32768;
+          right[i] = view.getInt16(i * 4 + 2, true) / 32768;
+        }
+        await audioSource.add(buffer);
+      }, signal);
+      options.onProgress(10);
+    }
+    for (let i = 0; i < frames; i++) {
+      signal?.throwIfAborted();
+      drawProjectFrame(ctx, project, i / RENDER_FPS, width, height, imageCache);
+      await videoSource.add(i / RENDER_FPS, 1 / RENDER_FPS);
+      if (i % 30 === 29 || i === frames - 1) {
+        options.onProgress(10 + Math.floor(((i + 1) / frames) * 88));
+        // Let progress paint and the tab breathe on low-end machines;
+        // frame timestamps are explicit, so yielding costs no smoothness.
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      }
+    }
+    signal?.throwIfAborted();
+    await output.finalize();
+  } catch (error) {
+    await output.cancel().catch(() => {});
+    await sink?.abort().catch(() => {});
+    throw error;
+  }
+  options.onProgress(100);
+  const mimeType = plan.format === 'mp4' ? 'video/mp4' : 'video/webm';
+  const blob = sink
+    ? await sink.finish(mimeType)
+    : bufferTarget!.buffer && bufferTarget!.buffer.byteLength > 0
+      ? new Blob([bufferTarget!.buffer], { type: mimeType })
+      : null;
+  if (!blob || blob.size === 0) throw new Error('Frame-exact export produced no data');
+  return { blob, mimeType, extension: plan.format };
+}

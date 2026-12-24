@@ -1,6 +1,7 @@
 import { sampleNarrationPeak, boundedEnvelopeCount, validEnvelopeMarkers } from './narrationEnvelope';
 import {planMusicContinuity,musicContinuityGain,type MusicDirectionPoint} from './pulseMusicContinuity';
-import { loopDrift } from './unifiedSync';
+import {bgmBedWeightsAt,royaltyPreviewFallbackTrackId,type BgmSectionBed} from './pulseBgmSections';
+import {AUDIO_TRACKS} from '../data/library';
 import { sceneDurationSec } from './subtitles';
 import type {
   AudioTrack,
@@ -10,6 +11,115 @@ import type {
   VoxScoreProfileId,
 } from '../types/studio';
 import { getTotalDuration } from './timeline';
+
+export interface BedLoopIteration {
+  /** Seconds from playback start when this iteration begins. */
+  startAt: number;
+  /** Buffer position this iteration starts from. */
+  bufferOffset: number;
+  /** Equal-power fade-in already in progress / to run, seconds. */
+  fadeInSec: number;
+  /** Fade-in curve position at startAt, 0..1 (chunk restarts). */
+  fadeInFrom: number;
+  /** Equal-power fade-out at the iteration tail, seconds. */
+  fadeOutSec: number;
+  fadeOutFrom: number;
+}
+
+/**
+ * Loop plan for a music bed: iterations overlap by one fade so the
+ * tail crossfades into the head (equal power) instead of the hard
+ * wrap of source.loop, which audibly cuts beds whose ends do not
+ * match. Period is duration-fade, so phase is offset mod period and
+ * offline export chunks restarting at `offset` land on the same
+ * musical position as one continuous render — including mid-fade,
+ * where the previous iteration's tail is still sounding.
+ */
+export function bedLoopPlan(
+  bufferDuration: number,
+  offset: number,
+  horizonSec: number,
+): { fadeSec: number; periodSec: number; iterations: BedLoopIteration[] } {
+  const duration = Math.max(0.1, bufferDuration);
+  const fadeSec = Math.min(2, duration / 4);
+  const periodSec = duration - fadeSec;
+  const phase = ((offset % periodSec) + periodSec) % periodSec;
+  const iterations: BedLoopIteration[] = [];
+  // Previous iteration tail still crossfading at the start point —
+  // only once a full cycle has elapsed; at the video start there is
+  // no previous iteration, just the head fading in.
+  if (phase < fadeSec && offset >= periodSec) {
+    iterations.push({
+      startAt: 0,
+      bufferOffset: periodSec + phase,
+      fadeInSec: 0,
+      fadeInFrom: 1,
+      fadeOutSec: fadeSec - phase,
+      fadeOutFrom: phase / fadeSec,
+    });
+  }
+  for (let startAt = -phase; startAt < horizonSec; startAt += periodSec) {
+    const bufferOffset = startAt < 0 ? phase : 0;
+    const fadeInElapsed = startAt < 0 ? Math.min(phase, fadeSec) : 0;
+    iterations.push({
+      startAt: Math.max(0, startAt),
+      bufferOffset,
+      fadeInSec: fadeSec - fadeInElapsed,
+      fadeInFrom: fadeInElapsed / fadeSec,
+      fadeOutSec: fadeSec,
+      fadeOutFrom: 0,
+    });
+  }
+  return { fadeSec, periodSec, iterations };
+}
+
+/** Equal-power gain at fade position x (0..1). */
+export function bedLoopFadeGain(kind: 'in' | 'out', x: number): number {
+  const clamped = Math.max(0, Math.min(1, x));
+  return kind === 'in'
+    ? Math.sin((clamped * Math.PI) / 2)
+    : Math.cos((clamped * Math.PI) / 2);
+}
+
+export interface PreviewBedVoice {
+  /** Alternating element slot; head and tail never share one. */
+  slot: 0 | 1;
+  /** Buffer position this voice should be at, seconds. */
+  positionSec: number;
+  /** Equal-power loop gain, before section weight. */
+  gain: number;
+}
+
+/**
+ * Preview twin of bedLoopPlan: which voices sound at project time t
+ * in a continuous render from 0. Two media elements alternate per
+ * iteration so the tail crossfades into the head exactly as export
+ * does — preview no longer hard-wraps (audible cut) nor drifts from
+ * export's musical position (period is duration-fade, not duration).
+ */
+export function previewBedLoopVoices(durationSec: number, projectTimeSec: number): PreviewBedVoice[] {
+  if (!Number.isFinite(durationSec) || durationSec <= 0) return [];
+  const duration = Math.max(0.1, durationSec);
+  const fadeSec = Math.min(2, duration / 4);
+  const periodSec = duration - fadeSec;
+  const t = Math.max(0, Number.isFinite(projectTimeSec) ? projectTimeSec : 0);
+  const iteration = Math.floor(t / periodSec);
+  const phase = t - iteration * periodSec;
+  const slot = (iteration % 2) as 0 | 1;
+  if (phase >= fadeSec) return [{ slot, positionSec: phase, gain: 1 }];
+  const x = phase / fadeSec;
+  const voices: PreviewBedVoice[] = [
+    { slot, positionSec: phase, gain: bedLoopFadeGain('in', x) },
+  ];
+  if (iteration > 0) {
+    voices.push({
+      slot: (1 - slot) as 0 | 1,
+      positionSec: periodSec + phase,
+      gain: bedLoopFadeGain('out', x),
+    });
+  }
+  return voices;
+}
 
 export interface VoxScoreProfileMeta {
   id: VoxScoreProfileId;
@@ -157,8 +267,18 @@ export function extractVoiceEnvelopeCurve(
   scenes: Scene[],
   sampleCount = 96
 ): VoiceEnvelopeData {
-  const count = boundedEnvelopeCount(sampleCount);
   const timelineDuration = Math.max(1, getTotalDuration(scenes));
+  // Resolution must follow duration, not a fixed 96 samples for the
+  // whole video: at 10 minutes that is one sample per 6.3s, so a
+  // real 1.2s breath pause never appears in the envelope at all —
+  // ducking lookahead (<=0.4s) and pause bloom were blind on any
+  // long video, preview and export alike. ~8 samples/sec keeps a
+  // >=0.5s pause visible and lookahead honest; the requested count
+  // stays a floor, and the 16384 cap still gives <=0.23s spacing
+  // on a full hour.
+  const count = boundedEnvelopeCount(
+    Math.max(boundedEnvelopeCount(sampleCount), Math.ceil(timelineDuration * 8) + 1)
+  );
 
   if (voiceover && voiceover.waveform?.length > 0 && Number.isFinite(voiceover.durationSec) && voiceover.durationSec > 0) {
     const src = voiceover.waveform;
@@ -200,9 +320,15 @@ export function extractVoiceEnvelopeCurve(
     }
   });
 
+  // Samples walk the timeline monotonically, so a span pointer
+  // replaces a per-sample scan (16384 samples x ~1000 scenes on a
+  // long video). Boundary rule unchanged: the earlier span wins.
+  let spanIdx = 0;
   for (let i = 0; i < count; i++) {
     const timeSec = (i / Math.max(1, count - 1)) * timelineDuration;
-    const span = sceneSpans.find((s) => timeSec >= s.start && timeSec <= s.end);
+    while (spanIdx < sceneSpans.length - 1 && timeSec > sceneSpans[spanIdx].end) spanIdx++;
+    const candidate = sceneSpans[spanIdx];
+    const span = candidate && timeSec >= candidate.start && timeSec <= candidate.end ? candidate : undefined;
     if (!span || span.words === 0) {
       samples.push(0.06);
       continue;
@@ -249,6 +375,7 @@ export interface VoxScoreReactionState {
   lowpassHz: number; // 2400 Hz (warm under voice) -> 14800 Hz (open bloom)
   stems: VoxScoreStemMix;
   phase: VoxScorePhase;
+  sectionBeds?: BgmSectionBed[];
 }
 
 function sampleEnvelopeAt(envelope: VoiceEnvelopeData, timeSec: number): number {
@@ -393,12 +520,13 @@ export function computeVoxScoreReactionAtTime(params: {
     voiceActivity: Number(voiceActivity.toFixed(3)),
     isPauseBloom,
     isBeatAccent,
-    targetGain: config.narrativeContinuity && config.source === 'library' ? targetGain * musicContinuityGain(envelope.musicDirection,t) : targetGain,
+    targetGain: config.narrativeContinuity ? targetGain * musicContinuityGain(envelope.musicDirection,t) : targetGain,
     duckReductionDb,
     vocalPocketCutDb,
     lowpassHz: Math.max(2200, Math.min(16000, lowpassHz)),
     stems: { bass, pad, melody, percussion },
     phase,
+    ...(config.narrativeContinuity&&config.sectionBeds?.length?{sectionBeds:config.sectionBeds as BgmSectionBed[]}:{}),
   };
 }
 
@@ -466,6 +594,7 @@ export class VoxScoreAudioEngine {
   private compressor: DynamicsCompressorNode | null = null;
 
   private clockStep: ((time?: number) => void) | null = null;
+  private projectTime = 0;
   private clockStepSeconds = 0;
   private lastClockStep = -1;
   private libraryBus: GainNode | null = null;
@@ -474,9 +603,14 @@ export class VoxScoreAudioEngine {
   private activeMode: 'none' | 'library' | 'custom' = 'none';
   private activeTrack: AudioTrack | null = null;
 
-  private customAudioEl: HTMLAudioElement | null = null;
-  private customSourceNode: MediaElementAudioSourceNode | null = null;
   private customUrl: string | null = null;
+  // Preview beds (primary custom + section royalty): two alternating
+  // elements per url so the loop tail crossfades into the head with
+  // export's period/gains (previewBedLoopVoices), weighted by section.
+  private bedVoices = new Map<string, {
+    voices: { el: HTMLAudioElement; gain: GainNode }[];
+    weight: number;
+  }>();
 
   private currentReaction: VoxScoreReactionState = {
     timeSec: 0,
@@ -559,16 +693,24 @@ export class VoxScoreAudioEngine {
     const stepMs = Math.max(150, Math.round((60 / track.bpm) * 500));
 
     if (projectClock) { this.libraryBus = ctx.createGain(); this.libraryBus.connect(this.busInput); }
-    const playStep = (scheduledTime?: number) => {
+    const playStep = (scheduledTime?: number, projectTime?: number) => {
       if (!this.ctx || !this.busInput || this.activeMode !== 'library' || !this.activeTrack) return;
       const now = scheduledTime ?? this.ctx.currentTime;
       const dur = stepMs / 1000;
-      const notes = this.activeTrack.notes;
-      const noteFreq = notes[this.step % notes.length];
-      const rootFreq = notes[0];
       const stems = this.currentReaction.stems;
       const stepIdx = this.step;
       this.step += 1;
+      // Section-wise beds: crossfade between emotion beds at section
+      // boundaries; one bed elsewhere. No section plan = active track.
+      const weights = bgmBedWeightsAt(this.currentReaction.sectionBeds, projectTime ?? this.projectTime);
+      const beds = weights.length
+        ? weights.map(w => ({ track: AUDIO_TRACKS.find(t => t.id === w.trackId) ?? this.activeTrack!, weight: w.weight }))
+        : [{ track: this.activeTrack, weight: 1 }];
+      for (const bed of beds) {
+      const notes = bed.track.notes;
+      const noteFreq = notes[stepIdx % notes.length];
+      const rootFreq = notes[0];
+      const bedWeight = bed.weight;
 
       // STEM 1: Warm Sub-Bass Pulse (every 2 steps, keeps emotional weight under narration)
       if (stepIdx % 2 === 0 && stems.bass > 0.05) {
@@ -576,7 +718,7 @@ export class VoxScoreAudioEngine {
         const g = this.ctx.createGain();
         osc.type = 'sine';
         osc.frequency.setValueAtTime(rootFreq * 0.5, now);
-        const peak = 0.22 * stems.bass;
+        const peak = 0.22 * stems.bass * bedWeight;
         g.gain.setValueAtTime(0.0008, now);
         g.gain.linearRampToValueAtTime(peak, now + 0.02);
         g.gain.exponentialRampToValueAtTime(0.0008, now + dur * 1.8);
@@ -596,7 +738,7 @@ export class VoxScoreAudioEngine {
           osc.type = 'triangle';
           osc.frequency.setValueAtTime(rootFreq * ratio, now);
           osc.detune.setValueAtTime((idx - 1) * 5, now);
-          const peak = 0.065 * stems.pad;
+          const peak = 0.065 * stems.pad * bedWeight;
           g.gain.setValueAtTime(0.0006, now);
           g.gain.linearRampToValueAtTime(peak, now + dur * 0.6);
           g.gain.exponentialRampToValueAtTime(0.0006, now + dur * 3.8);
@@ -613,7 +755,7 @@ export class VoxScoreAudioEngine {
         const g = this.ctx.createGain();
         osc.type = 'triangle';
         osc.frequency.setValueAtTime(noteFreq, now);
-        const peak = 0.14 * stems.melody;
+        const peak = 0.14 * stems.melody * bedWeight;
         g.gain.setValueAtTime(0.0008, now);
         g.gain.exponentialRampToValueAtTime(Math.max(0.002, peak), now + 0.018);
         g.gain.exponentialRampToValueAtTime(0.0006, now + dur * 0.88);
@@ -631,13 +773,14 @@ export class VoxScoreAudioEngine {
         const isAccent = this.currentReaction.isBeatAccent;
         kick.frequency.setValueAtTime(isAccent ? 150 : 115, now);
         kick.frequency.exponentialRampToValueAtTime(42, now + 0.09);
-        const peak = (isAccent ? 0.18 : 0.09) * stems.percussion;
+        const peak = (isAccent ? 0.18 : 0.09) * stems.percussion * bedWeight;
         kg.gain.setValueAtTime(Math.max(0.002, peak), now);
         kg.gain.exponentialRampToValueAtTime(0.0006, now + 0.11);
         kick.connect(kg);
         kg.connect(this.libraryBus ?? this.busInput);
         kick.start(now);
         kick.stop(now + 0.12);
+      }
       }
     };
 
@@ -649,7 +792,7 @@ export class VoxScoreAudioEngine {
       for (let i = first; i * stepSec < offset + offline.duration; i++) {
         const t = i * stepSec;
         this.currentReaction = offline.reaction(t);
-        playStep(Math.max(0,t-offset));
+        playStep(Math.max(0,t-offset),t);
       }
     } else if (projectClock) {
       this.clockStep = playStep; this.clockStepSeconds = stepMs / 1000; this.lastClockStep = -1;
@@ -659,15 +802,162 @@ export class VoxScoreAudioEngine {
     }
   }
 
-  public startBuffer(buffer: AudioBuffer, reaction: VoxScoreReactionState, offset = 0): AudioBufferSourceNode {
+  private bufferSources: AudioBufferSourceNode[] = [];
+
+  public startBuffer(buffer: AudioBuffer, reaction: VoxScoreReactionState, offset = 0, horizonSec = 7200): AudioBufferSourceNode {
     this.stop();
     const ctx = this.ensureGraph();
     if (!ctx || !this.busInput) throw new Error('Music audio graph unavailable');
     this.activeMode = 'custom';
     this.updateReaction(reaction, true);
-    const source = ctx.createBufferSource();
-    source.buffer = buffer; source.loop = true; source.connect(this.busInput); source.start(0,offset % buffer.duration);
-    return source;
+    // Crossfaded loop iterations instead of source.loop's hard wrap:
+    // a bed whose head/tail do not match no longer cuts at the loop.
+    const plan = bedLoopPlan(buffer.duration, offset, Math.max(1, horizonSec));
+    const now = ctx.currentTime;
+    let first: AudioBufferSourceNode | null = null;
+    for (const iteration of plan.iterations) {
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      const gain = ctx.createGain();
+      const startAt = now + iteration.startAt;
+      const remaining = buffer.duration - iteration.bufferOffset;
+      const fadeCurve = (kind: 'in' | 'out', from: number) => {
+        const points = new Float32Array(33);
+        for (let i = 0; i < points.length; i++) {
+          points[i] = bedLoopFadeGain(kind, from + (1 - from) * (i / (points.length - 1)));
+        }
+        return points;
+      };
+      if (iteration.fadeInSec > 0) {
+        gain.gain.setValueCurveAtTime(fadeCurve('in', iteration.fadeInFrom), startAt, iteration.fadeInSec);
+      } else if (iteration.fadeOutFrom > 0) {
+        gain.gain.value = bedLoopFadeGain('out', iteration.fadeOutFrom);
+      }
+      if (iteration.fadeOutSec > 0) {
+        const fadeOutStart = startAt + Math.max(0, remaining - iteration.fadeOutSec);
+        gain.gain.setValueCurveAtTime(
+          fadeCurve('out', iteration.fadeOutFrom),
+          fadeOutStart,
+          iteration.fadeOutSec,
+        );
+      }
+      source.connect(gain);
+      gain.connect(this.busInput);
+      source.start(startAt, iteration.bufferOffset);
+      source.stop(startAt + remaining + 0.05);
+      this.bufferSources.push(source);
+      first ??= source;
+    }
+    return first!;
+  }
+
+  /**
+   * Royalty bed unreachable in preview (offline/hotlink): carry the
+   * video on the procedural section beds, exactly as export does,
+   * instead of silent BGM. A user's own custom music never swaps.
+   * Project-clock mode: syncProjectTime keeps driving the steps.
+   */
+  private royaltyPreviewFallback(url: string): void {
+    if (this.activeMode !== 'custom') return;
+    const trackId = royaltyPreviewFallbackTrackId(url, this.currentReaction.sectionBeds);
+    const track = trackId ? AUDIO_TRACKS.find(t => t.id === trackId) : undefined;
+    if (!track) return;
+    console.warn('Royalty-free BGM unavailable in preview, procedural beds used', url);
+    this.startLibraryTrack(track, this.currentReaction, this.projectTime, undefined, true);
+  }
+
+  /** Two alternating preview elements for a bed url, created once. */
+  private ensureBedVoices(url: string) {
+    let entry = this.bedVoices.get(url);
+    if (entry || !this.ctx || !this.busInput || !('createMediaElementSource' in this.ctx)) return entry;
+    const voices: { el: HTMLAudioElement; gain: GainNode }[] = [];
+    for (let i = 0; i < 2; i++) {
+      const el = new Audio(url);
+      el.crossOrigin = 'anonymous';
+      el.loop = false; // loop is the crossfade plan, not a hard wrap
+      el.preload = 'auto';
+      el.addEventListener('error', () => {
+        // Only a sounding bed's failure swaps to procedural; a muted
+        // section bed erroring on preload must not kill the primary.
+        if ((this.bedVoices.get(url)?.weight ?? 0) > 0.03) this.royaltyPreviewFallback(url);
+      });
+      try {
+        const gain = this.ctx.createGain();
+        gain.gain.value = 0;
+        this.ctx.createMediaElementSource(el).connect(gain);
+        gain.connect(this.busInput);
+        voices.push({ el, gain });
+      } catch { /* element stays silent; other voice may carry */ }
+    }
+    if (!voices.length) return undefined;
+    entry = { voices, weight: 0 };
+    this.bedVoices.set(url, entry);
+    return entry;
+  }
+
+  /** Section weights wanted now: plan weights, else primary at 1. */
+  private wantedBedWeights(): Map<string, number> {
+    const wanted = new Map<string, number>();
+    const beds = this.currentReaction.sectionBeds;
+    if (beds?.some(s => s.url)) {
+      for (const w of bgmBedWeightsAt(beds, this.projectTime)) {
+        if (w.url) wanted.set(w.url, (wanted.get(w.url) ?? 0) + w.weight);
+      }
+    } else if (this.customUrl) {
+      wanted.set(this.customUrl, 1);
+    }
+    return wanted;
+  }
+
+  /** Drive one bed's voices to export-parity position/gain at time. */
+  private driveBed(url: string, timeSec: number, weight: number): void {
+    const entry = this.ensureBedVoices(url);
+    if (!entry || !this.ctx) return;
+    entry.weight = weight;
+    const now = this.ctx.currentTime;
+    if (weight <= 0.03) {
+      for (const voice of entry.voices) {
+        voice.gain.gain.setTargetAtTime(0, now, 0.03);
+        if (!voice.el.paused) voice.el.pause();
+      }
+      return;
+    }
+    // A reused element that already errored never fires 'error' again.
+    if (entry.voices.some(v => v.el.error)) { this.royaltyPreviewFallback(url); return; }
+    const duration = entry.voices[0].el.duration;
+    const planned = previewBedLoopVoices(duration, timeSec);
+    for (let slot = 0; slot < entry.voices.length; slot++) {
+      const voice = entry.voices[slot];
+      // Metadata not ready: first voice carries at weight until the
+      // next drive can place both voices on the plan.
+      const plan = planned.find(v => v.slot === slot)
+        ?? (!planned.length && slot === 0 ? { positionSec: timeSec, gain: 1 } : undefined);
+      if (!plan) {
+        voice.gain.gain.setTargetAtTime(0, now, 0.03);
+        if (!voice.el.paused) voice.el.pause();
+        continue;
+      }
+      voice.gain.gain.setTargetAtTime(weight * plan.gain, now, 0.015);
+      const drift = voice.el.currentTime - plan.positionSec;
+      if (voice.el.paused || Math.abs(drift) > 0.08) {
+        try { voice.el.currentTime = plan.positionSec; } catch { /* metadata not ready */ }
+        voice.el.playbackRate = 1;
+      } else {
+        voice.el.playbackRate = Math.abs(drift) > 0.02
+          ? Math.max(0.97, Math.min(1.03, 1 - drift * 0.4)) : 1;
+      }
+      if (voice.el.paused) void voice.el.play().catch(() => {});
+    }
+  }
+
+  private driveAllBeds(timeSec: number): void {
+    if (this.exportContext || this.activeMode !== 'custom') return;
+    const wanted = this.wantedBedWeights();
+    for (const url of wanted.keys()) this.ensureBedVoices(url);
+    for (const url of this.bedVoices.keys()) {
+      this.driveBed(url, timeSec, wanted.get(url) ?? 0);
+      if (this.activeMode !== 'custom') return; // fallback swapped mode
+    }
   }
 
   public startCustomAudio(
@@ -681,38 +971,12 @@ export class VoxScoreAudioEngine {
 
     if (!('createMediaElementSource' in ctx)) throw new Error('Live music requires a real-time audio context');
     this.activeMode = 'custom';
-    if (!this.customAudioEl || this.customUrl !== url) {
-      if (this.customAudioEl) {
-        this.customAudioEl.pause();
-      }
-      const el = new Audio(url);
-      el.crossOrigin = 'anonymous';
-      el.loop = true;
-      el.preload = 'auto';
-      this.customAudioEl = el;
-      this.customUrl = url;
-      try {
-        this.customSourceNode = ctx.createMediaElementSource(el);
-        this.customSourceNode.connect(this.busInput);
-      } catch {
-        // Fallback if browser restricts MediaElementSource
-      }
-    }
-
-    if (initialReaction) {
-      this.updateReaction(initialReaction, true);
-    }
-
-    if (this.customAudioEl) {
-      try {
-        const dur = this.customAudioEl.duration;
-        this.customAudioEl.currentTime =
-          Number.isFinite(dur) && dur > 0 ? startTimeSec % dur : Math.max(0, startTimeSec);
-      } catch {
-        // Ignore seek before metadata ready
-      }
-      void this.customAudioEl.play().catch(() => {});
-    }
+    this.customUrl = url;
+    this.projectTime = startTimeSec;
+    this.ensureBedVoices(url);
+    if (initialReaction) this.updateReaction(initialReaction, true);
+    this.projectTime = startTimeSec;
+    this.driveAllBeds(startTimeSec);
   }
 
   /**
@@ -730,6 +994,14 @@ export class VoxScoreAudioEngine {
         ? (Number.isFinite(reaction.targetGain)?Math.max(0,Math.min(1,reaction.targetGain)):0)
         : (Number.isFinite(reaction.targetGain)?Math.max(0,Math.min(1,reaction.targetGain))*0.62:0);
 
+    // Preview beds: section weights + loop crossfade exactly as
+    // export. Export engines (exportContext set) render buffers and
+    // must never spawn media elements alongside them.
+    if (!this.exportContext && this.activeMode === 'custom') {
+      this.projectTime = reaction.timeSec;
+      this.driveAllBeds(reaction.timeSec);
+    }
+
     this.masterGain.gain.setTargetAtTime(gainValue, now, tc);
     this.vocalPocketFilter.gain.setTargetAtTime(reaction.vocalPocketCutDb, now, tc);
     this.vocalPocketFilter.frequency.setTargetAtTime(reaction.pocketFrequencyHz??2200,now,tc);
@@ -739,28 +1011,32 @@ export class VoxScoreAudioEngine {
 
   /** Editor transport only; audition and offline synthesis retain their existing paths. */
   public syncProjectTime(time: number): void {
+    this.projectTime = time;
     if (this.clockStep && this.clockStepSeconds > 0) {
       const step = Math.floor(time / this.clockStepSeconds);
       if (step !== this.lastClockStep) { this.step = step; this.lastClockStep = step; this.clockStep(); }
     }
-    const el = this.customAudioEl;
-    if (this.activeMode !== 'custom' || !el || !Number.isFinite(el.duration) || el.duration <= 0 || el.seeking) return;
-    const target = time % el.duration;
-    const drift = loopDrift(el.currentTime, target, el.duration);
-    if (Math.abs(drift) > .08) { try { el.currentTime = target; } catch { return; } el.playbackRate = 1; }
-    else el.playbackRate = Math.abs(drift) > .02 ? Math.max(.97, Math.min(1.03, 1 + drift * .4)) : 1;
+    this.driveAllBeds(time);
   }
 
   public stop(): void {
+    for (const source of this.bufferSources) {
+      try { source.stop(); } catch { /* already ended */ }
+      source.disconnect();
+    }
+    this.bufferSources = [];
     this.clockStep = null;
     this.libraryBus?.disconnect(); this.libraryBus = null;
-    if (this.customAudioEl) this.customAudioEl.playbackRate = 1;
     if (this.synthTimer !== null) {
       window.clearInterval(this.synthTimer);
       this.synthTimer = null;
     }
-    if (this.customAudioEl) {
-      this.customAudioEl.pause();
+    for (const entry of this.bedVoices.values()) {
+      entry.weight = 0;
+      for (const voice of entry.voices) {
+        voice.el.playbackRate = 1;
+        voice.el.pause();
+      }
     }
     this.activeMode = 'none';
     this.activeTrack = null;

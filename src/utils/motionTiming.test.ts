@@ -65,6 +65,50 @@ test('bezier presets have their expected character', () => {
   near(easingByName('ease-in', 0.3), 1 - easingByName('ease-out', 0.7), 1e-6);
 });
 
+test('bezier presets stay in the bounded-velocity family (no stuck-then-rush)', () => {
+  // The stock CSS/easings.net cubic+quint curves peak at 3-6x average
+  // velocity and cover up to 83% of travel in the first quarter — the
+  // lurch the renderer's sine family removed. Every preset here, including
+  // the ones recommendEasing picks by default, must stay bounded while
+  // keeping its character and strength ordering.
+  for (const name of Object.keys(BEZIER_EASING_PRESETS) as BezierEasingName[]) {
+    let peak = 0;
+    const n = 2000;
+    for (let i = 0; i < n; i += 1) {
+      const v = (easingByName(name, (i + 1) / n) - easingByName(name, i / n)) * n;
+      peak = Math.max(peak, v);
+    }
+    assert.ok(peak < 2.25, `${name} peak velocity ${peak.toFixed(2)}x`);
+    if (name !== 'linear') {
+      const firstQuarter = easingByName(name, 0.25);
+      assert.ok(
+        firstQuarter > 0.03 && firstQuarter < 0.55,
+        `${name} first-quarter travel ${(firstQuarter * 100).toFixed(1)}%`,
+      );
+    }
+  }
+  // Strength ordering survives the bound: quint commits harder than cubic,
+  // cubic harder than the sine pair; cubic in/out are exact mirrors.
+  assert.ok(easingByName('ease-out-quint', 0.5) > easingByName('ease-out-cubic', 0.5));
+  assert.ok(easingByName('ease-out-cubic', 0.5) > easingByName('ease-out', 0.5));
+  near(easingByName('ease-in-cubic', 0.3), 1 - easingByName('ease-out-cubic', 0.7), 1e-6);
+  // In-out variants pass through rest at both ends, so keyframe joins and
+  // anticipation/overshoot turnarounds do not spike acceleration.
+  for (const name of ['ease-in-out', 'ease-in-out-cubic', 'ease-in-out-quint'] as const) {
+    const startSlope = easingByName(name, 0.001) / 0.001;
+    const endSlope = (1 - easingByName(name, 0.999)) / 0.001;
+    assert.ok(startSlope < 0.05, `${name} start slope ${startSlope.toFixed(3)}`);
+    assert.ok(endSlope < 0.05, `${name} end slope ${endSlope.toFixed(3)}`);
+  }
+  // Every default recommendation is inside the family too.
+  for (const intent of ['enter', 'exit', 'move'] as const) {
+    for (const energy of [0, 0.5, 0.6]) {
+      const name = recommendEasing({ intent, energy });
+      assert.ok(name in BEZIER_EASING_PRESETS, `${intent}/${energy} -> ${name}`);
+    }
+  }
+});
+
 test('custom cubic-bezier solves accurately and bounds wild control points', () => {
   const identity = { x1: 0, y1: 0, x2: 1, y2: 1 };
   near(cubicBezierEasing(identity, 0.42), 0.42, 1e-6);
@@ -113,6 +157,69 @@ test('elastic easings oscillate around the target within bounds', () => {
     near(elasticEasing(0.5, variant), elasticEasing(0.5, variant));
   }
   near(elasticEasing(0.5, 'in-out'), 0.5, 1e-9);
+});
+
+test('back/elastic are released from rest, not stock teleport curves', () => {
+  // Stock easings.net back-out covered 13.7% of travel in the first
+  // 60fps frame of a 0.55s entrance (peak 4.7x at t=0); elastic-out
+  // covered 28% (peak 11.3x, 27.5% overshoot), and at clamped option
+  // extremes peaked at 63x with a 135% first-frame jump into the hard
+  // bound. recommendEasing directs these for high-energy moves, so the
+  // spring forms must keep character + option ordering while bounded.
+  const frame = 1 / (0.55 * 60);
+  const peakVelocity = (fn: (t: number) => number): number => {
+    let peak = 0;
+    const n = 4000;
+    for (let i = 0; i < n; i += 1) {
+      peak = Math.max(peak, Math.abs(fn((i + 1) / n) - fn(i / n)) * n);
+    }
+    return peak;
+  };
+
+  // Default character preserved: back ~10% single overshoot, elastic
+  // ~17% overshoot swinging back below target, elastic looser than back.
+  const backOut = scan((t) => backEasing(t, 'out'), 4000);
+  assert.ok(Math.max(...backOut) > 1.08 && Math.max(...backOut) < 1.12);
+  const elasticOut = scan((t) => elasticEasing(t, 'out'), 4000);
+  assert.ok(Math.max(...elasticOut) > 1.14 && Math.max(...elasticOut) < 1.2);
+  const elasticPeakAt = elasticOut.indexOf(Math.max(...elasticOut));
+  assert.ok(
+    Math.min(...elasticOut.slice(elasticPeakAt)) < 0.995,
+    'elastic swings back below target after overshoot',
+  );
+
+  // Released from rest: small first frame, bounded peak, exact settle.
+  assert.ok(backEasing(frame, 'out') < 0.04, `back first frame ${backEasing(frame, 'out')}`);
+  assert.ok(elasticEasing(frame, 'out') < 0.05);
+  assert.ok(peakVelocity((t) => backEasing(t, 'out')) < 4);
+  assert.ok(peakVelocity((t) => elasticEasing(t, 'out')) < 5.2);
+  assert.ok(peakVelocity((t) => backEasing(t, 'in-out')) < 4.6);
+  assert.ok(peakVelocity((t) => elasticEasing(t, 'in-out')) < 5.6);
+  // Mirrored in variants end with the same bounded step they start with.
+  assert.ok(Math.abs(1 - backEasing(1 - frame, 'in')) < 0.04);
+  assert.ok(Math.abs(1 - elasticEasing(1 - frame, 'in')) < 0.05);
+  near(backEasing(0.3, 'in'), 1 - backEasing(0.7, 'out'), 1e-9);
+  near(elasticEasing(0.3, 'in'), 1 - elasticEasing(0.7, 'out'), 1e-9);
+  near(backEasing(0.5, 'in-out'), 0.5, 1e-9);
+
+  // Option ordering survives: more strength/amplitude = more overshoot,
+  // shorter period = faster (higher peak velocity), extremes bounded.
+  assert.ok(
+    easingExtrema('elastic-out', { elasticAmplitude: 1.6 }).overshoot >
+      easingExtrema('elastic-out', { elasticAmplitude: 1 }).overshoot,
+  );
+  assert.ok(
+    peakVelocity((t) => elasticEasing(t, 'out', 1, 0.15)) >
+      peakVelocity((t) => elasticEasing(t, 'out', 1, 0.8)),
+  );
+  for (const variant of ['in', 'out', 'in-out'] as const) {
+    assert.ok(
+      peakVelocity((t) => elasticEasing(t, variant, 99, 0.01)) < 7.5,
+      `elastic-${variant} extreme peak velocity bounded`,
+    );
+    assert.ok(Math.abs(elasticEasing(frame, variant, 99, 0.01)) < 0.08);
+    assert.ok(peakVelocity((t) => backEasing(t, variant, 999)) < 5.2);
+  }
 });
 
 test('bounce stays in [0,1], touches the target, and is non-monotonic', () => {
@@ -392,6 +499,9 @@ test('duration clamps, frame-snaps, and explains itself', () => {
   assert.ok(tiny.durationSec >= 0.2);
   const snapped = decideDuration({ distancePx: 777, fps: 30 });
   near(snapped.durationSec * 30, Math.round(snapped.durationSec * 30), 1e-9);
+  // Owner: everything 60fps — default snap grid is 60.
+  const snapped60 = decideDuration({ distancePx: 777 });
+  near(snapped60.durationSec * 60, Math.round(snapped60.durationSec * 60), 1e-9);
   assert.ok(Number.isFinite(decideDuration({ distancePx: Number.NaN }).durationSec));
   const decision = decideDuration({ distancePx: 1500, energy: 0.9, pacing: 'brisk' });
   assert.ok(decision.rationale.includes('high-energy'));

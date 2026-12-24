@@ -91,12 +91,24 @@ export function cameraPathDurationSec(path: CameraPath): number {
   return Math.max(keys[keys.length - 1].timeSec, Number.isFinite(declared) ? Math.max(0, declared) : 0);
 }
 
-/** Tangents d(value)/dt at each key; zero tangents give eased segments. */
+/**
+ * Tangents d(value)/dt at each key; zero tangents give eased segments.
+ * Catmull-Rom keeps finite-difference tangents at interior keys (C1 through
+ * the move), but the first/last key tangent is zero: the pose is held at
+ * rest outside the keyframe range, so a secant endpoint tangent made the
+ * camera jump from rest to full speed on the first frame and stop dead on
+ * the last (a two-key path was exactly linear). Zero endpoints ease the
+ * move in and out of rest; a two-key path becomes smoothstep, peak speed
+ * 1.5x average, inside the comfort headroom generateCameraMove allows.
+ */
 function tangents(keys: NormKey[], interpolation: CameraPathInterpolation): NormKey[] {
   if (interpolation === 'eased' || keys.length < 2) {
     return keys.map(() => ({ timeSec: 0, x: 0, y: 0, lnZoom: 0 }));
   }
-  return keys.map((k, i) => {
+  const tan = keys.map((k, i) => {
+    if (i === 0 || i === keys.length - 1) {
+      return { timeSec: 0, x: 0, y: 0, lnZoom: 0 };
+    }
     const prev = keys[Math.max(0, i - 1)];
     const next = keys[Math.min(keys.length - 1, i + 1)];
     const dt = Math.max(EPS, next.timeSec - prev.timeSec);
@@ -108,6 +120,37 @@ function tangents(keys: NormKey[], interpolation: CameraPathInterpolation): Norm
       lnZoom: (next.lnZoom - prev.lnZoom) / dt,
     };
   });
+  // Monotone limiting (Fritsch–Carlson): a raw finite-difference tangent
+  // overshoots on uneven keys — a flat segment before a jump made the
+  // camera drift ~0.9% of frame backwards first, and zoom dipped ~3%
+  // before a push-in. Per segment and dimension, a tangent opposing the
+  // segment direction (or any tangent on a flat segment) zeroes, and
+  // alpha^2+beta^2 > 9 scales both down. Limiting only shrinks tangents,
+  // so a later segment's limit cannot break an earlier segment, and the
+  // shared tangent keeps C1 continuity. Each dimension then stays inside
+  // its segment's endpoint range: no reverse drift, no zoom dip.
+  for (const field of ['x', 'y', 'lnZoom'] as const) {
+    for (let i = 0; i < keys.length - 1; i++) {
+      const h = Math.max(EPS, keys[i + 1].timeSec - keys[i].timeSec);
+      const secant = (keys[i + 1][field] - keys[i][field]) / h;
+      if (secant === 0) {
+        tan[i][field] = 0;
+        tan[i + 1][field] = 0;
+        continue;
+      }
+      if (tan[i][field] / secant < 0) tan[i][field] = 0;
+      if (tan[i + 1][field] / secant < 0) tan[i + 1][field] = 0;
+      const alpha = tan[i][field] / secant;
+      const beta = tan[i + 1][field] / secant;
+      const mag = alpha * alpha + beta * beta;
+      if (mag > 9) {
+        const tau = 3 / Math.sqrt(mag);
+        tan[i][field] *= tau;
+        tan[i + 1][field] *= tau;
+      }
+    }
+  }
+  return tan;
 }
 
 interface Sampled { x: number; y: number; lnZoom: number; vx: number; vy: number; vLnZoom: number }
@@ -238,7 +281,9 @@ export function generateCameraMove(
   const limits = resolveLimits(options.limits);
   // Peak Hermite speed can exceed the average; keep headroom under the cap.
   const maxTravel = limits.maxPanSpeedPctPerSec * duration * 0.65;
-  const maxLnZoom = limits.maxZoomRatePerSec * duration * 0.8;
+  // Zero endpoint tangents make a two-key move smoothstep: peak rate is
+  // 1.5x average, so the budget factor must stay under 1/1.5.
+  const maxLnZoom = limits.maxZoomRatePerSec * duration * 0.65;
   const key = (timeSec: number, pose: CameraPose): CameraPathKeyframe => ({ timeSec, pose: sanitizeCameraPose(pose) });
   const finish = (keyframes: CameraPathKeyframe[]): CameraPath => ({
     keyframes, durationSec: duration, interpolation: 'catmull-rom', intent,
@@ -287,8 +332,8 @@ export function generateCameraMove(
 
   // arc: chord along the direction, bulging perpendicular to it, with a
   // gentle zoom swell at the apex — a curved sweep around the subject.
-  const chord = Math.min(15 * intensity, maxTravel * 0.8);
-  const bulge = Math.min(5 * intensity, maxTravel * 0.32);
+  const chord = Math.min(15 * intensity, maxTravel * 0.68);
+  const bulge = Math.min(5 * intensity, maxTravel * 0.27);
   const perpX = -dirY;
   const perpY = dirX;
   const zoomDelta = Math.min(Math.log(1 + 0.14 * intensity), maxLnZoom * 0.45);

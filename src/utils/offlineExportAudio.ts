@@ -7,6 +7,7 @@ import { AUDIO_TRACKS } from '../data/library';
 import { VoxScoreAudioEngine, computeVoxScoreReactionAtTime, createDefaultBackgroundMusicConfig, extractVoiceEnvelopeCurve } from './voxScoreEngine';
 import { KinetiFoleyAudioEngine, collectFoleyCuesInWindow } from './kinetiFoley';
 import { sceneDurationSec } from './subtitles';
+import { proceduralFallbackForRoyalty, sectionBedWeightAt, type BgmSectionBed } from './pulseBgmSections';
 
 const RATE = 48000;
 const CHUNK = 10 * RATE;
@@ -34,7 +35,7 @@ export async function streamOfflineAudio(project: VideoProject, duration: number
   if(audioIssues.length) console.warn('Audio preflight inspection',audioIssues);
   signal?.throwIfAborted();
   const originalConfig = project.backgroundMusic ?? createDefaultBackgroundMusicConfig(project.audioTrackId);
-  const config = project.audioMaster?.enabled && (project.audioMaster.music===0 || project.audioMaster.headroom===0) ? {...originalConfig,enabled:false} : originalConfig;
+  let config = project.audioMaster?.enabled && (project.audioMaster.music===0 || project.audioMaster.headroom===0) ? {...originalConfig,enabled:false} : originalConfig;
   const envelope = extractVoiceEnvelopeCurve(project.voiceover, project.scenes);
   const reaction = (timeSec: number) => masterMusic(project, computeVoxScoreReactionAtTime({config, envelope, timeSec, totalDurationSec: duration}));
   const decoder = new OfflineAudioContext(2,1,RATE);
@@ -44,8 +45,24 @@ export async function streamOfflineAudio(project: VideoProject, duration: number
   };
   const voice = project.voiceover?.audioUrl ? await decode(project.voiceover.audioUrl) : undefined;
   let custom:AudioBuffer|undefined;
-  const track = AUDIO_TRACKS.find(t => t.id === (config.trackId ?? project.audioTrackId));
-  if(config.enabled && config.source==='custom') { if(!config.customAudioUrl) throw new Error('Custom music is missing'); custom=await decode(config.customAudioUrl); }
+  let track = AUDIO_TRACKS.find(t => t.id === (config.trackId ?? project.audioTrackId));
+  // Section royalty beds crossfade by section weight (preview parity).
+  const sectionUrls=[...new Set((config.sectionBeds??[]).map(s=>s.url).filter((u):u is string=>!!u))];
+  const sectionBuffers=new Map<string,AudioBuffer>();
+  const bedReaction=(url:string,timeSec:number)=>{const r=reaction(timeSec);return {...r,targetGain:r.targetGain*sectionBedWeightAt(config.sectionBeds as BgmSectionBed[]|undefined,url,timeSec)};};
+  if(config.enabled && config.source==='custom') {
+    if(!config.customAudioUrl) throw new Error('Custom music is missing');
+    try { custom=await decode(config.customAudioUrl); for(const url of sectionUrls) sectionBuffers.set(url,url===config.customAudioUrl?custom:await decode(url)); }
+    catch (error) {
+      // Royalty bed unreachable (offline/hotlink): procedural section
+      // beds instead of a dead export. User custom/abort still throw.
+      const fallback = signal?.aborted ? null : proceduralFallbackForRoyalty(config);
+      if (!fallback) throw error;
+      console.warn('Royalty-free BGM unavailable, procedural beds used', error);
+      config = fallback; custom = undefined; sectionBuffers.clear();
+      track = AUDIO_TRACKS.find(t => t.id === config.trackId);
+    }
+  }
   if(config.enabled && config.source!=='custom' && !track) throw new Error('Music track is missing');
   const length=Math.round(duration*RATE);
   for(let offset=0;offset<length;offset+=CHUNK){
@@ -56,10 +73,18 @@ export async function streamOfflineAudio(project: VideoProject, duration: number
     const mix=ctx.createDynamicsCompressor(); mix.threshold.value=-3;mix.knee.value=5;mix.ratio.value=12;mix.connect(ctx.destination);
     if(voice&&from<voice.duration){const source=ctx.createBufferSource();source.buffer=voice;if(hasPulseAudioMix(project)){const graph=createPulseVoiceGraph(ctx,mix);source.connect(graph.input);graph.update(project,from,0);for(let i=Math.floor(from*20)+1;i/20<to;i++)graph.update(project,i/20,i/20-from);}else{const gain=ctx.createGain();gain.gain.value=Math.max(0,Math.min(1,masterGains(project,0).voice));source.connect(gain);gain.connect(mix);}source.start(0,from);}
     if(config.enabled){
-      const music=new VoxScoreAudioEngine(ctx,mix);
-      if(custom) music.startBuffer(custom,reaction(from),from);
-      else if(track) music.startLibraryTrack(track,reaction(from),from,{duration:to-from,reaction,offset:from});
-      for(let i=Math.floor(from*20)+1;i/20<to;i++)music.updateReaction(reaction(i/20),false,i/20-from);
+      if(sectionBuffers.size>1){
+        for(const [url,buffer] of sectionBuffers){
+          const engine=new VoxScoreAudioEngine(ctx,mix);
+          engine.startBuffer(buffer,bedReaction(url,from),from,to-from);
+          for(let i=Math.floor(from*20)+1;i/20<to;i++)engine.updateReaction(bedReaction(url,i/20),false,i/20-from);
+        }
+      } else {
+        const music=new VoxScoreAudioEngine(ctx,mix);
+        if(custom) music.startBuffer(custom,reaction(from),from,to-from);
+        else if(track) music.startLibraryTrack(track,reaction(from),from,{duration:to-from,reaction,offset:from});
+        for(let i=Math.floor(from*20)+1;i/20<to;i++)music.updateReaction(reaction(i/20),false,i/20-from);
+      }
     }
     const foley=new KinetiFoleyAudioEngine(ctx,mix);let start=0;
     for(const scene of project.scenes){const sec=sceneDurationSec(scene);if(start+sec>=from && start<to){for(const cue of collectFoleyCuesInWindow(scene,Math.max(-.001,from-start-1e-8),Math.min(sec,to-start))){const t=start+cue.cueTimeSec;if(t>=from && t<to)foley.triggerCue(cue,masterGains(project,t).foley,t-from);}}start+=sec;}

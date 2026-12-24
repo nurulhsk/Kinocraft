@@ -9,7 +9,7 @@ import { layerCanvasFont, requireLayerFonts } from './layerFonts';
 import { requireCaptionFont } from './captionFonts';
 import { drawLyricMotion } from './lyricMotion';
 import { captionAdvancedStyle } from './captionStudioControls';
-import { captionWordPose } from './captionWordPose';
+import { captionWordColor, captionWordPose, pillColorWithAlpha } from './captionWordPose';
 import { motionPose } from './motionComposer';
 import { applyCamera, cameraAtTime } from './cameraMotion';
 import { clipVisible, clipWindow } from './layerClips';
@@ -173,111 +173,88 @@ export async function preloadImages(project: VideoProject, signal?: AbortSignal)
   return loadRenderImages(collectRenderImageUrls(project.scenes), signal);
 }
 
-export function drawSceneToCanvas(
+/*
+ * Background raster cache: a scene background (solid/gradient/image+scrim)
+ * never depends on time, yet it was repainted — gradient rebuilt, full-frame
+ * image resampled — on every one of the 60 frames a second. Rasterize once
+ * per scene+size and blit; the blit happens under the same camera transform
+ * and before the same transition setup as the direct paint, so output is
+ * unchanged. Scene identity is the owner (immutable project state).
+ */
+const backgroundRasters = new WeakMap<Scene, Map<string, HTMLCanvasElement>>();
+function backgroundRaster(scene: Scene, width: number, height: number, imageCache: Map<string, HTMLImageElement>): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') return null;
+  const img = scene.backgroundType === 'image' && scene.backgroundImage ? imageCache.get(scene.backgroundImage) : undefined;
+  if (scene.backgroundType === 'image' && scene.backgroundImage && !img) return null;
+  const key = `${width}x${height}|${scene.backgroundType}|${scene.backgroundColor}|${scene.backgroundGradient ?? ''}|${img ? objectToken(img) : 0}`;
+  let byKey = backgroundRasters.get(scene);
+  const hit = byKey?.get(key);
+  if (hit) return hit;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const bctx = canvas.getContext('2d');
+  if (!bctx) return null;
+  bctx.fillStyle = scene.backgroundColor || '#14171F';
+  bctx.fillRect(0, 0, width, height);
+  if (scene.backgroundType === 'gradient') {
+    const stops = gradientStops(scene.backgroundGradient);
+    const angle = (stops.angle * Math.PI) / 180;
+    const dx = Math.sin(angle), dy = -Math.cos(angle);
+    const length = Math.abs(width * dx) + Math.abs(height * dy);
+    const grad = bctx.createLinearGradient(width / 2 - dx * length / 2, height / 2 - dy * length / 2, width / 2 + dx * length / 2, height / 2 + dy * length / 2);
+    grad.addColorStop(0, stops.from ?? scene.backgroundColor ?? '#12151C');
+    grad.addColorStop(1, stops.to ?? '#222938');
+    bctx.fillStyle = grad;
+    bctx.fillRect(0, 0, width, height);
+  } else if (img) {
+    const imgRatio = img.width / img.height;
+    const canvasRatio = width / height;
+    let drawW = width;
+    let drawH = height;
+    let offsetX = 0;
+    let offsetY = 0;
+    if (imgRatio > canvasRatio) {
+      drawW = height * imgRatio;
+      offsetX = (width - drawW) / 2;
+    } else {
+      drawH = width / imgRatio;
+      offsetY = (height - drawH) / 2;
+    }
+    bctx.drawImage(img, offsetX, offsetY, drawW, drawH);
+    const scrim = bctx.createLinearGradient(0, 0, 0, height);
+    scrim.addColorStop(0, 'rgba(15,17,21,0.45)');
+    scrim.addColorStop(0.5, 'rgba(15,17,21,0.2)');
+    scrim.addColorStop(1, 'rgba(15,17,21,0.75)');
+    bctx.fillStyle = scrim;
+    bctx.fillRect(0, 0, width, height);
+  }
+  if (!byKey) { byKey = new Map(); backgroundRasters.set(scene, byKey); }
+  if (byKey.size >= 4) byKey.clear();
+  byKey.set(key, canvas);
+  return canvas;
+}
+
+/**
+ * Caption overlay for one scene at a local time. Captions are an
+ * overlay, not scene content: callers draw this once, untransformed,
+ * after the scene/bridge composite — the same fixed pose the preview
+ * CaptionRenderer uses. Baking the caption into each bridge layer
+ * slid it 85% off-frame mid-slide, blurred it 10px mid-blur-dissolve,
+ * clipped it mid-wipe, dipped it to invisible mid-dip-black, and
+ * ghosted the outgoing caption under the incoming one in export
+ * while the preview showed one fixed caption.
+ */
+function drawSceneCaptionOverlay(
   ctx: CanvasRenderingContext2D,
   scene: Scene,
   localTime: number,
   width: number,
   height: number,
-  showCaptions: boolean,
-  imageCache: Map<string, HTMLImageElement>,
-  showSafeZone = false,
   captionStyle?: CaptionStyleConfig,
-  // Presentation-only time; localTime still owns visibility/captions/camera.
-  motionSceneTime = localTime
 ): void {
   const unit = Math.min(width, height) / 1080;
-
-  // 1. Background
-  ctx.save();
-  const cameraPose = scene.cameraMotion?.enabled ? cameraAtTime(scene.cameraMotion, localTime, scene.duration) : undefined;
-  if (cameraPose) { ctx.save(); applyCamera(ctx, cameraPose, width, height); }
-  ctx.fillStyle = scene.backgroundColor || '#14171F';
-  ctx.fillRect(0, 0, width, height);
-
-  if (scene.backgroundType === 'gradient') {
-    // Match the two-stop CSS linear gradients used by the built-in templates.
-    const stops = gradientStops(scene.backgroundGradient);
-    const angle = (stops.angle * Math.PI) / 180;
-    const dx = Math.sin(angle), dy = -Math.cos(angle);
-    const length = Math.abs(width * dx) + Math.abs(height * dy);
-    const grad = ctx.createLinearGradient(width / 2 - dx * length / 2, height / 2 - dy * length / 2, width / 2 + dx * length / 2, height / 2 + dy * length / 2);
-    grad.addColorStop(0, stops.from ?? scene.backgroundColor ?? '#12151C');
-    grad.addColorStop(1, stops.to ?? '#222938');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, width, height);
-  } else if (scene.backgroundType === 'image' && scene.backgroundImage) {
-    const img = imageCache.get(scene.backgroundImage);
-    if (img) {
-      const imgRatio = img.width / img.height;
-      const canvasRatio = width / height;
-      let drawW = width;
-      let drawH = height;
-      let offsetX = 0;
-      let offsetY = 0;
-      if (imgRatio > canvasRatio) {
-        drawW = height * imgRatio;
-        offsetX = (width - drawW) / 2;
-      } else {
-        drawH = width / imgRatio;
-        offsetY = (height - drawH) / 2;
-      }
-      ctx.drawImage(img, offsetX, offsetY, drawW, drawH);
-      // Contrast scrim
-      const scrim = ctx.createLinearGradient(0, 0, 0, height);
-      scrim.addColorStop(0, 'rgba(15,17,21,0.45)');
-      scrim.addColorStop(0.5, 'rgba(15,17,21,0.2)');
-      scrim.addColorStop(1, 'rgba(15,17,21,0.75)');
-      ctx.fillStyle = scrim;
-      ctx.fillRect(0, 0, width, height);
-    }
-  }
-
-  // Scene bridge entrance transition (supports all 8 visual gallery transitions)
-  const transDur = getTransitionDuration(scene);
-  const transProgress = transDur > 0 ? Math.min(1, localTime / transDur) : 1;
-  if (transDur > 0 && transProgress < 1) {
-    const frames = computeBridgeTransitionFrames(scene.transition, transProgress);
-    const inc = frames.incoming;
-    ctx.globalAlpha = Math.max(0, Math.min(1, inc.opacity));
-    if (inc.clipInsetRightPct > 0.05) {
-      const revealW = width * (1 - inc.clipInsetRightPct / 100);
-      ctx.beginPath();
-      ctx.rect(0, 0, Math.max(0, revealW), height);
-      ctx.clip();
-    }
-    if (inc.translateXPct !== 0 || inc.translateYPct !== 0) {
-      ctx.translate((inc.translateXPct / 100) * width, (inc.translateYPct / 100) * height);
-    }
-    if (inc.scale !== 1) {
-      ctx.translate(width / 2, height / 2);
-      ctx.scale(inc.scale, inc.scale);
-      ctx.translate(-width / 2, -height / 2);
-    }
-    if (inc.blurPx > 0.1) {
-      ctx.filter = `blur(${inc.blurPx.toFixed(1)}px)`;
-    }
-  }
-
-  // 2. Elements sorted by zIndex (cached per immutable elements array)
-  const sorted = sortedElements(scene.elements);
-  for (const el of sorted) {
-    if (!clipVisible(el, localTime, scene.duration)) continue;
-    const window = clipWindow(el, scene.duration);
-    const clock = clipMotionClock(window,motionSceneTime);
-    const factor = cameraPose ? layerDepthFactor(scene, el) : 1;
-    if (el.layerLink || factor !== 1) {
-      ctx.save();
-      try {
-        if (cameraPose) applyDepthMotion(ctx, cameraPose, factor, width, height);
-        if (el.layerLink) applyLinkedTransforms(ctx, scene, el, motionSceneTime, width, height, unit);
-        drawElement(ctx, el, clock.time, clock.duration, width, height, unit, imageCache, (cameraPose?.zoom ?? 1) * factor);
-      } finally { ctx.restore(); }
-    } else drawElement(ctx, el, clock.time, clock.duration, width, height, unit, imageCache, cameraPose?.zoom ?? 1);
-  }
-
-  if (scene.cameraMotion?.enabled) ctx.restore();
-
+  const showCaptions = true;
   // 3. Kinetic Voiceover Captions overlay
   const captionTiming = sceneCaptionTiming(scene);
   // Main's timed caption rows take precedence when they still match the caption text;
@@ -290,7 +267,9 @@ export function drawSceneToCanvas(
   if (showCaptions && (captionRowsMatch ? Boolean(rowCaption?.text.trim()) : Boolean(scene.caption.trim()) && (!scene.captionWindow || (localTime >= captionTiming.start && localTime < captionTiming.end)))) {
     const capStyle = captionStyle ?? createDefaultCaptionStyle('karaoke-pill');
     if (capStyle.lyricMotion) {
-      drawLyricMotion(ctx, activeCaption.text, activeCaption.duration, activeCaption.time, width, height, capStyle, activeCaption.highlights, scene.id);
+      const lyricStyle = scene.lyricMotion
+        ? { ...capStyle, lyricMotion: { ...capStyle.lyricMotion, ...scene.lyricMotion } } : capStyle;
+      drawLyricMotion(ctx, activeCaption.text, activeCaption.duration, activeCaption.time, width, height, lyricStyle, activeCaption.highlights, scene.id);
     } else {
     const frame = computeCaptionFrameAtTime(
       activeCaption.text,
@@ -374,8 +353,7 @@ export function drawSceneToCanvas(
               : boxX + (boxW - line.width) / 2;
 
         for (const word of line.words) {
-          const pose=captionWordPose(capStyle.wordAnimation,word.index,frame.activeWordIndex);
-          const isActive=pose.active;
+          const pose=captionWordPose(capStyle.wordAnimation,word.index,frame.activeWordIndex,{localTimeSec:activeCaption.time,startSec:word.startSec,endSec:word.endSec});
           const isEmphasis = word.isManuallyHighlighted || word.isKeyword;
           const wWidth=wordWidth(word);
           if(!pose.visible){cursorX+=wWidth+spaceW;continue;}
@@ -383,7 +361,12 @@ export function drawSceneToCanvas(
           const textX=cursorX+wordPad;
           ctx.save();
           ctx.globalAlpha*=pose.opacity;
-          if (isActive && capStyle.activePillColor && capStyle.activePillColor !== 'transparent') {
+          // Pill strength follows the word's emphasis curve (same value
+          // the preview uses), so it fades in/out with the spoken word
+          // instead of appearing at full strength for one frame.
+          if (pose.pillAlpha > 0.001 && capStyle.activePillColor && capStyle.activePillColor !== 'transparent') {
+            const alphaBeforePill = ctx.globalAlpha;
+            ctx.globalAlpha = alphaBeforePill * pose.pillAlpha;
             ctx.fillStyle = capStyle.activePillColor;
             drawRoundedRect(
               ctx,
@@ -394,6 +377,7 @@ export function drawSceneToCanvas(
               10 * unit
             );
             ctx.fill();
+            ctx.globalAlpha = alphaBeforePill;
           }
 
           const liftY=pose.lift*unit;
@@ -408,8 +392,8 @@ export function drawSceneToCanvas(
             ctx.shadowColor = 'rgba(0,0,0,0.92)';
             ctx.shadowBlur = 4 * unit;
             ctx.shadowOffsetY = 5 * unit;
-          } else if (capStyle.shadowStyle === 'neon' && isActive) {
-            ctx.shadowColor = capStyle.activeWordColor;
+          } else if (capStyle.shadowStyle === 'neon' && pose.emphasis > 0.001) {
+            ctx.shadowColor = pillColorWithAlpha(capStyle.activeWordColor, pose.emphasis);
             ctx.shadowBlur = 18 * unit;
           }
 
@@ -420,11 +404,14 @@ export function drawSceneToCanvas(
             ctx.strokeText(word.displayText, textX, rowY + liftY,textWidth);
           }
 
-          ctx.fillStyle = isActive
-            ? capStyle.activeWordColor
-            : isEmphasis
-              ? capStyle.keywordColor
-              : capStyle.textColor;
+          // Colour rides the same emphasis curve as scale/pill (and as
+          // preview): it blends in as the word is spoken and settles
+          // back after it, instead of switching in a single frame.
+          ctx.fillStyle = captionWordColor(
+            isEmphasis ? capStyle.keywordColor : capStyle.textColor,
+            capStyle.activeWordColor,
+            pose.emphasis,
+          );
           ctx.fillText(word.displayText, textX, rowY + liftY,textWidth);
           ctx.restore();
 
@@ -437,6 +424,84 @@ export function drawSceneToCanvas(
   }
 
   }
+}
+
+export function drawSceneToCanvas(
+  ctx: CanvasRenderingContext2D,
+  scene: Scene,
+  localTime: number,
+  width: number,
+  height: number,
+  showCaptions: boolean,
+  imageCache: Map<string, HTMLImageElement>,
+  showSafeZone = false,
+  captionStyle?: CaptionStyleConfig,
+  // Presentation-only time; localTime still owns visibility/captions/camera.
+  motionSceneTime = localTime
+): void {
+  const unit = Math.min(width, height) / 1080;
+
+  // 1. Background
+  ctx.save();
+  const cameraPose = scene.cameraMotion?.enabled ? cameraAtTime(scene.cameraMotion, localTime, scene.duration) : undefined;
+  if (cameraPose) { ctx.save(); applyCamera(ctx, cameraPose, width, height); }
+  const bgRaster = backgroundRaster(scene, width, height, imageCache);
+  if (bgRaster) ctx.drawImage(bgRaster, 0, 0);
+  else { ctx.fillStyle = scene.backgroundColor || '#14171F'; ctx.fillRect(0, 0, width, height); }
+
+  // Scene bridge entrance transition (supports all 8 visual gallery transitions).
+  // Own save/restore: without a camera there was no save to pop, so the
+  // entrance alpha/translate/clip/blur leaked onto the caption overlay.
+  ctx.save();
+  const transDur = getTransitionDuration(scene);
+  const transProgress = transDur > 0 ? Math.min(1, localTime / transDur) : 1;
+  if (transDur > 0 && transProgress < 1) {
+    const frames = computeBridgeTransitionFrames(scene.transition, transProgress);
+    const inc = frames.incoming;
+    ctx.globalAlpha = Math.max(0, Math.min(1, inc.opacity));
+    if (inc.clipInsetRightPct > 0.05) {
+      const revealW = width * (1 - inc.clipInsetRightPct / 100);
+      ctx.beginPath();
+      ctx.rect(0, 0, Math.max(0, revealW), height);
+      ctx.clip();
+    }
+    if (inc.translateXPct !== 0 || inc.translateYPct !== 0) {
+      ctx.translate((inc.translateXPct / 100) * width, (inc.translateYPct / 100) * height);
+    }
+    if (inc.scale !== 1) {
+      ctx.translate(width / 2, height / 2);
+      ctx.scale(inc.scale, inc.scale);
+      ctx.translate(-width / 2, -height / 2);
+    }
+    if (inc.blurPx > 0.1) {
+      ctx.filter = `blur(${inc.blurPx.toFixed(1)}px)`;
+    }
+  }
+
+  // 2. Elements sorted by zIndex (cached per immutable elements array)
+  const sorted = sortedElements(scene.elements);
+  for (const el of sorted) {
+    if (!clipVisible(el, localTime, scene.duration)) continue;
+    const window = clipWindow(el, scene.duration);
+    const clock = clipMotionClock(window,motionSceneTime);
+    const factor = cameraPose ? layerDepthFactor(scene, el) : 1;
+    if (el.layerLink || factor !== 1) {
+      ctx.save();
+      try {
+        if (cameraPose) applyDepthMotion(ctx, cameraPose, factor, width, height);
+        if (el.layerLink) applyLinkedTransforms(ctx, scene, el, motionSceneTime, width, height, unit);
+        drawElement(ctx, el, clock.time, clock.duration, width, height, unit, imageCache, (cameraPose?.zoom ?? 1) * factor);
+      } finally { ctx.restore(); }
+    } else drawElement(ctx, el, clock.time, clock.duration, width, height, unit, imageCache, cameraPose?.zoom ?? 1);
+  }
+
+  ctx.restore(); // entrance state
+  if (scene.cameraMotion?.enabled) ctx.restore();
+
+  // 3. Caption overlay: drawn after camera/entrance state is restored,
+  // so a bridge transition never slides, blurs, clips or dips the
+  // caption — preview keeps it fixed and export must match.
+  if (showCaptions) drawSceneCaptionOverlay(ctx, scene, localTime, width, height, captionStyle);
 
   // 4. Optional Safe Zone Guide (for preview only)
   if (showSafeZone) {
@@ -577,6 +642,16 @@ function drawElement(
 
   ctx.save();
   ctx.globalAlpha = anim.opacity;
+  // Entrance blur parity: preview renders anim.blurPx as a CSS
+  // filter (blur-in racks 6px -> 0 while fading in, and directed
+  // scenes cast it), but the exporter never applied it — the
+  // exported layer was sharp from its first visible frame while
+  // preview showed a focus pull. Same threshold as preview,
+  // scaled by unit like translate so the blur reads the same at
+  // any export resolution. Every other anim channel (opacity,
+  // translate, scale, rotation, typewriter length) already
+  // crossed over; blur was the one left behind.
+  if (anim.blurPx > 0.2) ctx.filter = `blur(${(anim.blurPx * unit).toFixed(2)}px)`;
   const cx = x + w / 2;
   const cy = y + h / 2;
   ctx.translate(cx + anim.translateX * unit, cy + anim.translateY * unit);
@@ -808,7 +883,14 @@ function drawElementContent(
     }
 
     case 'shape': {
-      if (cachedParticles(el)) { drawParticles(ctx,el.particleForge!,localTime,x,y,w,h); break; }
+      // Particle clock starts at the layer's cue (delay), like
+      // preview's graphicTime and the animated-graphic/type-motion
+      // clocks below. Feeding raw localTime pre-rolled the effect
+      // by the whole delay in export only: a burst cued at 3s was
+      // already dead (alpha 0) on its first exported frame while
+      // preview ignited it on the spoken word, and looping kinds
+      // (rain/snow) exported phase-shifted from the preview.
+      if (cachedParticles(el)) { drawParticles(ctx,el.particleForge!,Math.max(0,localTime-el.delay),x,y,w,h); break; }
       ctx.strokeStyle = el.color;
       ctx.fillStyle = el.color;
       ctx.lineWidth = Math.max(3, 8 * unit);
@@ -1268,8 +1350,14 @@ export function drawProjectFrame(ctx: CanvasRenderingContext2D, project: VideoPr
   if (!slice) return;
   const scene = slice.scene;
   const duration = getTransitionDuration(scene);
-  const draw = (target: CanvasRenderingContext2D, sc: Scene, local: number, motionLocal=local) => drawGraded(target,width,height,effectiveGrade(project.colorGrade,sc.colorGrade),graded=>drawSceneToCanvas(graded, cutScene(sc), local, width, height, project.showCaptions, images, false, project.captionStyle,motionLocal));
-  if (duration <= 0 || slice.localTime >= duration) { draw(ctx, scene, slice.localTime); return; }
+  // Scene layers are caption-free; the caption is one fixed overlay
+  // drawn after the composite (preview parity — see
+  // drawSceneCaptionOverlay). Baking it into bridge layers slid,
+  // blurred, clipped and dipped it in export only, and ghosted the
+  // outgoing caption under the incoming one.
+  const draw = (target: CanvasRenderingContext2D, sc: Scene, local: number, motionLocal=local) => drawGraded(target,width,height,effectiveGrade(project.colorGrade,sc.colorGrade),graded=>drawSceneToCanvas(graded, cutScene(sc), local, width, height, false, images, false, project.captionStyle,motionLocal));
+  const captionOverlay = () => { if (project.showCaptions) drawSceneCaptionOverlay(ctx, scene, slice.localTime, width, height, project.captionStyle); };
+  if (duration <= 0 || slice.localTime >= duration) { draw(ctx, scene, slice.localTime); captionOverlay(); return; }
   const frames = computeBridgeTransitionFrames(scene.transition, slice.localTime / duration);
   const buffer = transitionBuffers.get(ctx) ?? document.createElement('canvas');
   transitionBuffers.set(ctx, buffer);
@@ -1289,6 +1377,7 @@ export function drawProjectFrame(ctx: CanvasRenderingContext2D, project: VideoPr
   if (previous) layer(previous,previous.duration,outgoingBridgeMotionTime(previous.duration,slice.localTime,duration),frames.outgoing);
   layer(scene,slice.localTime,incomingBridgeMotionTime(slice.localTime,duration,Boolean(previous)),frames.incoming);
   if (frames.blackOverlayOpacity > 0) { ctx.save(); ctx.globalAlpha = frames.blackOverlayOpacity; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, width, height); ctx.restore(); }
+  captionOverlay();
 }
 
 export async function exportCoverPng(
@@ -1306,17 +1395,22 @@ export async function exportCoverPng(
   const firstScene = project.scenes[0];
   const imageCache = await loadRenderImages(collectRenderImageUrls(firstScene?[firstScene]:[]));
   if (firstScene) {
+    const localTime = Math.min(firstScene.duration * 0.6, 1.5);
+    // Caption-free graded scene, then the caption as one ungraded
+    // overlay — same parity as preview and drawProjectFrame. Baking
+    // it into the graded draw colour-shifted cover captions only.
     drawGraded(ctx,width,height,effectiveGrade(project.colorGrade,firstScene.colorGrade),graded=>drawSceneToCanvas(
       graded,
       firstScene,
-      Math.min(firstScene.duration * 0.6, 1.5),
+      localTime,
       width,
       height,
-      project.showCaptions,
+      false,
       imageCache,
       false,
       project.captionStyle
     ));
+    if (project.showCaptions) drawSceneCaptionOverlay(ctx, firstScene, localTime, width, height, project.captionStyle);
   }
 
   return new Promise<Blob>((resolve, reject) => {
@@ -1325,6 +1419,27 @@ export async function exportCoverPng(
       else reject(new Error('Failed to generate cover image'));
     }, 'image/png');
   });
+}
+
+/**
+ * Pre-warm the static caches (background rasters, settled layer rasters)
+ * before an export starts, so the first settled frame of each scene does
+ * not pay rasterization cost mid-recording — that spike is a dropped /
+ * bunched frame in the realtime path and wasted time in the exact path.
+ */
+export function prewarmExportCaches(project: VideoProject, width: number, height: number, imageCache: Map<string, HTMLImageElement>): void {
+  if (typeof document === 'undefined') return;
+  const scratch = document.createElement('canvas');
+  scratch.width = width;
+  scratch.height = height;
+  const ctx = scratch.getContext('2d');
+  if (!ctx) return;
+  for (const scene of project.scenes) {
+    const settled = Math.min(Math.max(0, scene.duration - 0.01), Math.max(0.5, scene.duration * 0.6));
+    try {
+      drawSceneToCanvas(ctx, cutScene(scene), settled, width, height, false, imageCache, false, project.captionStyle);
+    } catch { /* a scene that fails to pre-warm still draws (and errors) in the real pass */ }
+  }
 }
 
 export async function renderProjectToWebM(
@@ -1357,6 +1472,7 @@ export async function renderProjectToWebM(
   await document.fonts.ready;
   if(options.signal?.aborted)throw Error('Export cancelled');
   if(document.hidden)throw Error('Keep the export tab visible during recording');
+  prewarmExportCaches(project, width, height, imageCache);
   const audio = await prepareExportAudio(project, totalSec,options.signal);
   let stream: MediaStream | undefined;
   const mimeCandidates = audio ? ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'] : ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
@@ -1366,7 +1482,13 @@ export async function renderProjectToWebM(
   let removeListeners = () => {};
   const chunks: BlobPart[] = [];
   try {
-    const fps=Math.max(60,options.fps); stream = canvas.captureStream(fps);
+    // Owner 2026-12-24: rendering must be 60fps, no jitter.
+    // Manual frame capture: every 1/60s frame is drawn and
+    // pushed explicitly — captureStream(fps) + skipping frame
+    // indices when a draw ran long dropped frames and made
+    // the file stutter at variable fps.
+    const fps=60; stream = canvas.captureStream(0);
+    const videoTrack = stream.getVideoTracks()[0] as CanvasCaptureMediaStreamTrack | undefined;
     if (audio) audio.stream.getAudioTracks().forEach(track => stream!.addTrack(track));
     const mimeType = mimeCandidates.find(m => MediaRecorder.isTypeSupported(m));
     if (!mimeType) throw new Error('WebM recording is unavailable');
@@ -1400,8 +1522,12 @@ export async function renderProjectToWebM(
       const start = performance.now();
       audio?.start(); audio?.tick(0);
       let lastElapsed = 0;
-      let lastFrame = 0;
+      let lastFrame = -1;
       let lastWall = start;
+      let lastProgress = start;
+      const pushFrame = (index: number) => { frame(index / fps); videoTrack?.requestFrame(); lastFrame = index; lastProgress = performance.now(); };
+      pushFrame(0);
+      const totalFrames = Math.ceil(totalSec * fps);
       const step = () => {
         try {
           if (settled) return;
@@ -1409,15 +1535,31 @@ export async function renderProjectToWebM(
           const elapsed = audio ? audio.time() : (wall - start) / 1000;
           if (options.signal?.aborted) throw new Error('Export cancelled');
           if (document.hidden) throw new Error('Keep the export tab visible during recording');
-          // Reject a severely stalled recording instead of returning a visibly broken file.
-          if (wall - lastWall > 1500) throw new Error('Recording stalled. Retry at a lower resolution or frame rate.');
-          if (audio && Math.abs(elapsed - (wall - start) / 1000) > 1) throw new Error('Audio recording clock lost synchronization. Retry export.');
+          // Stall = no frame pushed for a long stretch. Our own
+          // catch-up work must never trip this: on a low-end
+          // machine a heavy draw makes the catch-up loop itself
+          // take >1.5s, and failing then punishes progress.
+          if (wall - lastProgress > 6000 && lastFrame + 1 < totalFrames)
+            throw new Error('Recording stalled. Retry at a lower resolution.');
+          // The audio clock is the truth for elapsed: frames are
+          // pushed by audio time, so a slow machine (or a headless
+          // audio clock) stays in sync by construction. Failing
+          // on wall-vs-audio drift only punishes low-end machines;
+          // a truly frozen clock is caught by the stall check.
           lastWall = wall;
-          if (elapsed >= totalSec) { audio?.tick(totalSec); completed = true; options.onProgress(99); finalizeTimer=window.setTimeout(()=>fail(new Error('Video finalization timed out. Retry export.')),30000); recording.stop(); return; }
-          const frameIndex = Math.floor(elapsed * fps);
-          if (frameIndex > lastFrame) { frame(frameIndex / fps); lastFrame = frameIndex; }
-          if (elapsed > lastElapsed) { audio?.tick(elapsed); lastElapsed = elapsed; }
-          options.onProgress(Math.min(99, Math.floor(elapsed / totalSec * 100)));
+          // Catch up frame by frame — never skip an index — but
+          // bounded per tick so one heavy scene cannot block the
+          // tab (and the recorder) in a single spiral.
+          const target = elapsed >= totalSec ? totalFrames - 1
+            : Math.min(totalFrames - 1, Math.floor(elapsed * fps));
+          const deadline = performance.now() + 24;
+          while (lastFrame < target && performance.now() < deadline)
+            pushFrame(lastFrame + 1);
+          if (elapsed >= totalSec && lastFrame >= totalFrames - 1) {
+            audio?.tick(totalSec); completed = true; options.onProgress(99); finalizeTimer=window.setTimeout(()=>fail(new Error('Video finalization timed out. Retry export.')),30000); recording.stop(); return;
+          }
+          if (elapsed > lastElapsed) { audio?.tick(Math.min(elapsed, totalSec)); lastElapsed = elapsed; }
+          options.onProgress(Math.min(99, Math.floor(Math.min(elapsed, totalSec) / totalSec * 100)));
           timer = window.requestAnimationFrame(step);
         } catch (error) { fail(error); }
       };

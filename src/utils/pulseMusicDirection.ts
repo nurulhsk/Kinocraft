@@ -3,6 +3,8 @@ import type {BackgroundMusicConfig, Scene, VoxScoreProfileId} from '../types/stu
 import type {AudioEmotion, AudioEmotionCue} from './pulseEmotion';
 import {AUDIO_TRACKS} from '../data/library';
 import {applyVoxScoreProfile,createDefaultBackgroundMusicConfig} from './voxScoreEngine';
+import {planBgmSections,withRoyaltySectionBeds} from './pulseBgmSections';
+import {selectRoyaltyFreeBed,bgmCreditsText} from '../data/bgmLibrary';
 const choices:Record<AudioEmotion,[string,VoxScoreProfileId,number]>={
  neutral:['track-editorial-pulse','podcast-pocket',.25],
  calm:['track-lofi-focus','ambient-breathe',.22],
@@ -12,8 +14,8 @@ const choices:Record<AudioEmotion,[string,VoxScoreProfileId,number]>={
  urgency:['track-kinetic-spark','beat-sync',.22],
  hope:['track-cinematic-rise','cinema-swell',.28],
 };
-/** Opt-in, one existing library bed per project. Never replace an existing selection. */
-export function directPulseMusic(scenes:readonly (Pick<Scene,'id'|'duration'>&Partial<Pick<Scene,'caption'>>)[], cues:readonly AudioEmotionCue[], enabled:boolean, current:BackgroundMusicConfig|undefined, legacyTrack:string|null|undefined):BackgroundMusicConfig|undefined {
+/** Opt-in BGM direction. Royalty-free bed first; procedural fallback. Never replace an existing selection. */
+export function directPulseMusic(scenes:readonly (Pick<Scene,'id'|'duration'>&Partial<Pick<Scene,'caption'>>)[], cues:readonly AudioEmotionCue[], enabled:boolean, current:BackgroundMusicConfig|undefined, legacyTrack:string|null|undefined, plan?:{trackId:string;profile:string;baseVolume:number;duckDepth:number;dominantShare:number}|null):BackgroundMusicConfig|undefined {
  if(!enabled||current?.enabled||current?.trackId||current?.customAudioUrl||legacyTrack||!scenes.length||entirelySilentDirection(scenes))return undefined;
  const byId=new Map(cues.map(c=>[c.sceneId,c]));
  const weights=new Map<AudioEmotion,number>();let total=0;
@@ -21,7 +23,37 @@ export function directPulseMusic(scenes:readonly (Pick<Scene,'id'|'duration'>&Pa
  if(!total)return undefined;
  const ranked=[...weights.entries()].sort((a,b)=>b[1]-a[1]);
  const emotion=ranked[0][1]>total*.5?ranked[0][0]:'neutral';
- const [track,profile,baseVolume]=choices[emotion];
+ // PulseCut brain section plan (owner: BGM follows the story's
+ // sections, actually applied — not a plan on paper). Dominant
+ // section chooses the bed; duck depth from section duckDb.
+ const usePlan=plan&&plan.dominantShare>.5;
+ const [track,profile,baseVolume]=usePlan?[plan.trackId,plan.profile as VoxScoreProfileId,plan.baseVolume]:choices[emotion];
  if(!AUDIO_TRACKS.some(t=>t.id===track))return undefined;
- return {...applyVoxScoreProfile(createDefaultBackgroundMusicConfig(track),profile),baseVolume,narrativeContinuity:true};
+ // Section-wise beds: the bed follows the story's emotion sections
+ // (crossfaded in the engine), not one bed for the whole video.
+ const sectionBeds=planBgmSections(scenes,cues).filter(s=>AUDIO_TRACKS.some(t=>t.id===s.trackId));
+ const base={...applyVoxScoreProfile(createDefaultBackgroundMusicConfig(track),profile),baseVolume,
+   ...(usePlan?{duckDepth:plan.duckDepth}:{}),narrativeContinuity:true,
+   ...(sectionBeds.length>1?{sectionBeds}:{})};
+ // BGM relies on the royalty-free library for now (Alisha 2026-12-24);
+ // procedural beds remain the fallback path so Kinocraft can create
+ // its own BGM later — kept, never deleted. Only a first-choice mood
+ // match takes over, and section emotion changes keep their own
+ // royalty bed per section (crossfaded), not one bed whole-video.
+ const royalty=sectionBeds.length>1?withRoyaltySectionBeds(sectionBeds):null;
+ if(royalty){
+   const dominant=royalty.beds.find(b=>b.moods[0]===emotion)??royalty.beds[0];
+   return {...base,source:'custom' as const,trackId:null,sectionBeds:royalty.sections,
+     customAudioUrl:dominant.url,
+     customName:royalty.beds.map(b=>`${b.title} — ${b.creator} (${b.licence})`).join(' · '),
+     bgmCredits:bgmCreditsText(royalty.beds)};
+ }
+ const bed=selectRoyaltyFreeBed(emotion);
+ if(bed&&bed.moods[0]===emotion){
+   const {sectionBeds:_ignored,...rest}=base;
+   return {...rest,source:'custom' as const,trackId:null,
+     customAudioUrl:bed.url,customName:`${bed.title} — ${bed.creator} (${bed.licence})`,
+     bgmCredits:bgmCreditsText([bed])};
+ }
+ return base;
 }

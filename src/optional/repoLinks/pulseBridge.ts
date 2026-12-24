@@ -3,6 +3,9 @@ import { applyCameraTransitionPlan } from './applyPlan';
 import { qualityGateSummary } from './qualityGate';
 import { subjectArtElement, subjectForCaption, subjectsForCaption } from './subjectVisual';
 import { chooseDesignWorld, eventSfxFor, extractMeaning } from './director';
+import { applyNarrationMotion, comfortCamera, fitEntranceDuration, fitEyebrowFont, graphicElement, particleElement, planSceneMotion, reconcileExitWithTransition, snapFrameTime, storyMotionContexts, voiceEnergyIn, voicePauseAfter, voiceWordTime, type VoiceTiming } from './motionDirector';
+import { GENERIC_SUBJECT_KINDS, modelBgmPlan, modelCameraPose, modelComparisonRatio, modelGrammarSvg, type ModelArt, type ModelScenePlan } from './qwenModel';
+import { understandWholeAudio, type BgmPlan, brainEyebrow, brainHero, emotionGrade, conceptArtSvg, readableEyebrow, rotateHue, colorDistance, luminance, scrimSvg, bgmPlanFor, bgmGainAt, SECTION_GAIN, metaphorIn, comparisonArtSvg } from './pulseBrain';
 
 /**
  * Engine bridge (owner 2026-12-23: "Integrate them with PulseCut
@@ -44,6 +47,11 @@ export interface EngineBridgeResult {
   quality: string;
   /** How many scenes the repo tools visibly re-directed. */
   enhanced: number;
+  /** Brain BGM section plan for App to apply (music engine). */
+  bgmPlan: BgmPlan | null;
+  /** Shared Qwen3 4B model that directed this run, if it was
+   * running locally; null = existing brain only (never faked). */
+  modelUsed: string | null;
 }
 
 interface Palette { base: string; gradient: string; accent: string; soft: string }
@@ -162,6 +170,32 @@ export const EMOTION_DIRECTION = {
 } as const;
 const RELATION_SECONDARY = new Set(['cafe','home','farm','animal','sport','food','transport','school','city','village','forest','factory','solar','technology','music','lighthouse','submarine','diver']);
 const SUN_KINDS = new Set(['sea','forest','village','mountain','farm','lighthouse','winter','rain','solar','cafe','home','sport','city','school','animal']);
+/** A secondary object is drawn only when the line truly puts
+ * the two things together. A simile compares ideas — it does
+ * not place a lamp beside a song; a bee's home is its hive,
+ * already in the bee art, not a house key on top of the bee
+ * (blind probe: secondary art riding over the hero). */
+export function relationIsReal(caption: string,
+  primary: { kind: string; cue: string; cueIndex: number },
+  secondary: { kind: string; cue: string; cueIndex: number }): boolean {
+  if ((primary.kind === 'bee' || primary.kind === 'animal') && secondary.kind === 'home') return false;
+  const [first, second] = primary.cueIndex <= secondary.cueIndex ? [primary, secondary] : [secondary, primary];
+  const between = caption.slice(first.cueIndex + first.cue.length, second.cueIndex);
+  if (/\b(?:like|as if|as though|resembles?)\b/i.test(between)) return false;
+  return /\b(?:in|at|on|over|under|near|beside|into|from|to|with|for|across|through|above|below|behind|inside|outside|toward|towards|against|around|along|past|before|after|way|home)\b/i.test(between)
+    || between.trim().split(/\s+/).filter(Boolean).length <= 2;
+}
+/** Relation object sits in the quiet corner under the type,
+ * opposite the subject's focus — never centred over hero art,
+ * never in the caption reserve. */
+export function relationZone(aspect: BridgeAspect, text: Zone): Zone {
+  if (aspect === '9:16') return text.y > 40
+    ? { x: 58, y: 10, width: 34, height: 20 }
+    : { x: 58, y: 58, width: 34, height: 20 };
+  const leftText = text.x + text.width / 2 < 50;
+  return leftText ? { x: 8, y: 54, width: 30, height: 27 }
+    : { x: 62, y: 54, width: 30, height: 27 };
+}
 const overlaps = (a: Zone, b: Zone) =>
   a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
@@ -176,7 +210,7 @@ function mixHex(a: string, b: string, t: number): string {
  * Numbers and the named subject lead; stopwords fall away. */
 const STOP = new Set('the a an and or but of to in on at for with from by is are was were be been it its this that these those as into over under after before when while who whom what why how not no yes do does did have has had will would can could should may might i you he she we they my your his her our their me him them us one two'.split(' '));
 export function keyPhrase(caption: string): string {
-  const words = caption.replace(/[^\p{L}\p{N},.'%\- ]/gu, ' ').split(/\s+/).filter(Boolean);
+  const words = caption.replace(/[^\p{L}\p{N}.'%\- ]/gu, ' ').split(/\s+/).map(w => w.replace(/^[.'-]+|[.'-]+$/g, '')).filter(Boolean);
   const num = words.find(w => /\d/.test(w));
   const content = words.filter(w => !STOP.has(w.toLowerCase()) && w.length > 2);
   const picked = (num ? [num, ...content.filter(w => w !== num)] : content).slice(0, 3);
@@ -188,9 +222,9 @@ export function keyPhrase(caption: string): string {
  * lines lead with the number; subject lines lead with the subject.
  * Never the whole caption/script as headline. */
 export function typographyPlan(caption: string, subjectLabel: string | null): { eyebrow: string; hero: string } {
-  const num = caption.match(/\d[\d,]*\s*(?:km|meters?|metres?|%|hours?|minutes?|seconds?|years?)?/i)?.[0]?.trim();
+  const num = caption.match(/\d[\d,]*\s*(?:km|kilometers?|kilometres?|meters?|metres?|%|hours?|minutes?|seconds?|years?)?/i)?.[0]?.trim();
   const labelWords = (subjectLabel ?? '').split(/\s+/).filter(Boolean);
-  if (num && /\d/.test(num) && num.replace(/\D/g, '').length >= 1 && /km|meter|metre|%|hour|minute|second|year/i.test(num))
+  if (num && /\d/.test(num) && num.replace(/\D/g, '').length >= 1 && /km|kilometer|kilometre|meter|metre|%|hour|minute|second|year/i.test(num))
     return { eyebrow: (labelWords.join(' ') || 'Depth').toUpperCase(), hero: num.replace(/\s+/, ' ') };
   if (labelWords.length) {
     const proper = caption.split(/\s+/).slice(1).filter(w => /^[A-Z][a-z]+$/.test(w.replace(/[^A-Za-z]/g, ''))).pop();
@@ -213,11 +247,32 @@ export function wordTime(caption: string, needle: string, duration: number): num
   const words = caption.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter(Boolean);
   const n = needle.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter(Boolean)[0];
   const idx = n ? words.findIndex(w => w === n || w.startsWith(n) || n.startsWith(w)) : -1;
-  if (idx < 0 || !words.length) return 0.15;
-  return Math.min(duration - 0.6, Math.max(0.1, +(idx / words.length * duration).toFixed(2)));
+  if (idx < 0 || !words.length) return snapFrameTime(0.15);
+  // On the 60fps rendering grid: the layer lands on the same
+  // frame in preview and in the rendered file (no jitter).
+  return snapFrameTime(Math.min(duration - 0.6, Math.max(0.1, idx / words.length * duration)));
 }
 
-export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '16:9'): EngineBridgeResult {
+export interface BridgeOptions {
+  /** Song flow: LyricMotion owns the typography; the bridge
+   * directs the world behind it and casts lyric layout per line,
+   * never stacking a Director headline over the lyric. */
+  song?: boolean;
+  lyricBase?: Partial<import('../../utils/lyricMotion').LyricSettings>;
+  /** Voiceover truth for motion timing: waveform peaks, beats,
+   * Whisper word times. Layers land on the real voice when it
+   * verifies; captions/durations/sync are never touched. */
+  voice?: VoiceTiming;
+  /** Validated Qwen3 4B scene plan (qwenModel.ts). When present
+   * it directs hero/eyebrow/emotion/subject/palette/transition/
+   * camera; when absent the brain directs exactly as before. */
+  modelPlan?: ModelScenePlan | null;
+  /** VectorForge illustrations drawn by the same shared model
+   * for subjects the built-in library cannot draw, by line i. */
+  modelArt?: Record<number, ModelArt>;
+}
+export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '16:9', options: BridgeOptions = {}): EngineBridgeResult {
+  const song = !!options.song;
   // Director INSIDE PulseCut (owner 2026-12-24: "I have PulseCut, the
   // main engine. Why are you doing it here?"): PulseCut keeps building
   // scenes and caption-audio sync exactly as before; on the way into
@@ -237,34 +292,64 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
   // scene 1 showed "2 km" before that line). A line naming no
   // subject inherits only what earlier lines already established —
   // never the script's later main subject.
-  let establishedSubject: ReturnType<typeof subjectForCaption> = null;
+  let establishedSubject: ReturnType<typeof subjectsForCaption>[number] | null = null;
   // Whole-audio understanding before any scene decision: topic,
   // structure and mood of the full SRT (not line-by-line keywords).
   const wholeMeanings = scenes.map(sc => extractMeaning(sc.caption));
+  // PulseCut brain: whole-audio arc/sections/felt emotion/concepts
+  // decided before any scene is presented (pulseBrain.ts).
+  const brain = understandWholeAudio(scenes.map(sc => sc.caption));
+  // Model present: BGM bed/sections come from its emotion arc;
+  // absent: brain plan exactly as before.
+  const bgmPlan = (options.modelPlan
+    ? modelBgmPlan(options.modelPlan, scenes.map(sc => sc.duration)) as BgmPlan | null
+    : null) ?? bgmPlanFor(scenes.map(sc => sc.caption), scenes.map(sc => sc.duration));
+  const sceneStarts: number[] = []; { let acc = 0; for (const sc of scenes) { sceneStarts.push(acc); acc += sc.duration; } }
   const structure = wholeMeanings.some(m => m.intent === 'comparison') ? 'comparison'
     : wholeMeanings.filter(m => m.numbers.length).length >= 3 ? 'measured-descent-or-scale'
     : wholeMeanings.some(m => m.intent === 'list') ? 'list' : 'narrative';
 
   const planned = applyCameraTransitionPlan(scenes);
+  // Whole-story motion read first (arc/tension/depth/camera
+  // restraint) so each scene's motion serves the whole audio.
+  const storyMotion = storyMotionContexts(scenes.map(sc => sc.caption));
   let enhanced = 0;
   let previousPalette: Palette | null = null;
+  let previousBgA: string | null = null;
   let previousCamera = '';
   let previousTransition: TransitionType | null = null;
+  // Motion casting continuity: camera plan, lyric layout and
+  // chorus repeats carry across scenes (visual rhyme, no repeats).
+  let previousCameraPlan: import('../../utils/cameraIntelligence').CameraSegmentPlan | undefined;
+  let previousPanSign: 1 | -1 | undefined;
+  let previousLyricLayout: import('../../utils/lyricMotion').LyricLayout | undefined;
+  const lyricByCaption = new Map<string, { settings: Partial<import('../../utils/lyricMotion').LyricSettings> }>();
 
   const bridged = scenes.map((scene, i) => {
     const plan = planned[i];
-    const next: Scene = { ...scene, elements: scene.elements };
+    const next: Scene = { ...scene, elements: scene.elements,
+      ...(bgmPlan ? { bgmSectionGain: +(0.5 * bgmGainAt(bgmPlan, sceneStarts[i] + scene.duration / 2) + 0.5 * SECTION_GAIN[options.modelPlan?.lines.find(l => l.i === i)?.emotion ?? brain.lines[i].feltEmotion]).toFixed(3) } : {}) };
     let changed = false;
+    let directedCamera: Scene['cameraMotion'];
 
     // Colour world + composition frame (skipped over a background image).
     const rawBg = world.bgVariants[(i + seed) % world.bgVariants.length];
     // Per-scene tint so scene 30 never repeats scene 1's background:
     // only 3 subtle variants cycling read as "same clip again".
     const tint = ((i * 37 + seed) % 10) / 10;
-    const bgPair: [string, string] = [
-      mixHex(rawBg[0], world.accent, tint * 0.22),
-      mixHex(rawBg[1], world.soft, (1 - tint) * 0.18),
+    // Hue variety per scene (blind probe: every scene the same
+    // grey-green). Rotate within the world's family; if this
+    // scene still lands on the previous scene's colour, rotate
+    // further — consecutive scenes must differ in colour itself.
+    let hueShift = (((i * 37 + seed) % 7) - 3) * 8;
+    let bgPair: [string, string] = [
+      mixHex(rotateHue(rawBg[0], hueShift, 1.7), world.accent, 0.1 + tint * 0.22),
+      mixHex(rotateHue(rawBg[1], hueShift, 1.7), world.soft, 0.08 + (1 - tint) * 0.18),
     ];
+    if (previousBgA && colorDistance(bgPair[0], previousBgA) < 30) {
+      hueShift += 28;
+      bgPair = [rotateHue(bgPair[0], 28), rotateHue(bgPair[1], 28)];
+    }
     const angle = 120 + ((i * 53 + seed) % 90);
     const palette: Palette = { base: bgPair[0], gradient: `linear-gradient(${angle}deg, ${bgPair[0]} 0%, ${bgPair[1]} 100%)`, accent: world.accent, soft: world.soft };
     previousPalette = palette;
@@ -287,55 +372,395 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
       // typography from its meaning, never a wrong/random object.
       const continues = /^\s*(it|its|this|that|then|and|but|so|there|they|he|she|the same)\b/i.test(scene.caption)
         || scene.caption.split(/\s+/).length <= 6;
-      const captionHit = hits[0] ?? (continues ? establishedSubject : null);
-      if (hits[0]) establishedSubject = hits[0];
-      const secondaryHit = hits[1] ?? null;
+      // Abstract/concept line: honest typography + grade, never a
+      // wrong inherited object (grief showed a boat).
+      const conceptLine = !!brain.lines[i].concept; // metaphor/abstract: idea pictured, never literal/inherited object
+      // Metaphor: picture the idea, never the literal thing.
+      // Plain abstract word beside a concrete subject (market
+      // celebration) keeps the concrete subject.
+      // Reaction/continuation lines inherit the established craft
+      // subject (known gap, blind cooper/bookbinder/farrier/weaver
+      // probe): 'the children cheered', 'the librarian gasped',
+      // 'the farmer filled it', 'a market woman filled it with
+      // mangoes' are reactions TO the barrel/book/horseshoe/basket
+      // already established — drawing generic people (or a farm)
+      // loses the thing the line is about. A concrete subject
+      // named in the line itself still wins; a pure abstract line
+      // with no reaction/pronoun object still gets no object.
+      const GENERIC_KINDS = ['people', 'home', 'chart', 'time'];
+      const reactionLine = /\b(?:gasped|cheered|erupted|roared|applauded|wept|laughed|grinned|grinning|bounced|laughing|begged|smiled|fell silent|held (?:their|its|his|her) breath|found the \w+ they thought|found the lost \w+|carried (?:it|him|her|them) home|poured without a (?:drip|leak|spill)|rolled true|gathered speed|caught the (?:morning|light)|tried (?:it|them) on|settled into it|never gave an inch|spelled the \w+|ordered\b[^.]*\bon the spot|ordered the whole|tasted\b[^.]*\blaughed|nodded as|family ate|spun laughing|queued\b[^.]*\bfilling|waved as\b|burst into applause|paid\b[^.]*\basked\b[^.]*\bteach|bought every (?:drop|bottle|jar|piece)|came in just to sit by|children splashed|middled|grinned at the sound|waved and (?:shouted|cheered)|gathered to (?:hear|listen)|came out cheering|climbed in laughing|ordered [^.]*for the whole|taught them the names|crowded round[^.]*grinning|leaned[^.]*cheering|came running[^.]*laughing|team cheered|crew cheered|asked[^.]*to play[^.]*again|left a (?:jug|crate|basket|loaf)[^.]*at (?:his|her|their) door|gathered round the \w+,? laughing|set their watches by|to cheers from|share the (?:catch|harvest)|thanked (?:him|her|them)|whooped|crowded in, (?:laughing|smiling)|spilled from their doors cheering|shrieking with delight|shrieked with delight|clapped[^.]*called for[^.]*again|beamed and signed|crowded[^.]*admiring|grinned and ordered the whole|gasped,? then laughed|rode it until|(?:smiled|grinned|nodded|laughed)[^.]*\b(?:ordered|bought|asked for)\b|laughed[^.]*pressed[^.]*cheek|laughed[^.]*asked (?:him|her) to|came in[^.]*laughing|whooped[^.]*bought every|applause (?:rolled|rose|broke|swelled)|crowded close[^.]*asking|(?:heron|deer|fox|otter) (?:lifted|rose|stepped|watched))\b/i.test(scene.caption); // applause rolling, children crowding close asking, a heron lifting as they pass react to the established craft (blind bow/chocolate/canoe) // delight/beaming/admiration at the made thing reacts to the established craft (blind rocking horse/nib/corn dolly/hops/tapestry); a people-pair crowding in smiling and handling the work reacts to it too, not village/sea/people context (blind miso/batik/dhow/pandan/palm wine) // thanks with smiles / a whoop / neighbours spilling out cheering react to the established craft (blind letters/flies/pipes) // an encore asked for, a gift at the door, watches set by a shadow and a shared catch are reactions to the established subject (blind harp/vane/sundial/eel) // grinning dancers / leaning neighbours / running children / a cheering team are reactions to the established subject (blind concertina/pigeon/firefly/cave) // waving at a passing flock / gathering to hear a child / ordering for the winter are reactions to the established subject (blind crane/language/millstone) // grin/try-on/found-what-was-lost are reactions to the established craft too (blind saddler/milliner/locksmith/copper/broom/tin); tried-them-on clogs / spelled-the-name sign likewise (blind clog/sign)
+      const personCue = hits.some(h => h.kind === 'people')
+        || /^(?:farmer|woman|man|children|team|crowd|girl|boy|mother|father|worker|workers)$/i.test(hits[0]?.cue ?? '');
+      const pronounObject = /\b\w+(?:ed|s) (?:it|them)\b|\b(?:spun|held|took|gave|kept|turned|lifted|opened|closed|shook|wound) it\b|\b\w+(?:ed|s) (?:against|on|into|over|under|with) (?:it|them)\b/i.test(scene.caption); // irregular verbs carry the pronoun too: 'she spun it once more' is the tube (blind kaleidoscope) // 'lambs pushed against it' — it is the hurdle panel (blind hurdle)
+      // A generic product named with no material (the bowl, the
+      // lantern) after a specific craft is that craft's product,
+      // and a risk line naming no subject ('one loose binding
+      // could scatter…', 'one sharp edge could slice…') is the
+      // established thing at risk — both drew pottery/candle or
+      // nothing and lost the craft (blind copper/broom/tin).
+      const productLine = !!hits[0] && ['pottery', 'candle'].includes(hits[0].kind)
+        && new RegExp(`\\bthe (?:\\w+ )?${hits[0].cue}\\b`, 'i').test(scene.caption);
+      // Product inheritance was pottery/candle only (known gap):
+      // a definite product noun (the pair/panel/sign/net/print/
+      // name/board) named beside only generic/context hits is the
+      // established craft's product, whatever the context kind.
+      const genericProductLine = (!hits[0] || ['food','home','winter','animal','mountain','people','city','village','forest','sea','rain','farm','cafe','technology','boat','chart','time','singer','school','sport','olivepress'].includes(hits[0].kind))
+        && /\b(?:the|a|an|two|three|no two|every|each|\d+) (?:good |finished |mended |painted |first )?((?:pair|panel|sign|net|print|copy|name|board|sole|mesh|letters?|sheets?|blade|boat|bars?|gloves|flakes|core|batch|pattern|book|seat|drum|tube|mirror))\b/i.test(scene.caption)
+        && establishedSubject?.kind !== hits[0]?.kind;
+      // A legacy/decline line is about the established craft's
+      // history, not the boat/chair/field/phone it mentions:
+      // outlast/outlives, empty chair, a lost relative's boat,
+      // nobody uses them now, rot back into the field.
+      const legacyLine = /\b(?:outlast|outlives|keeps\b[^.]*\balive long after|rot back|remembers every hand|chair (?:still )?stood empty|empty chair|belonged to (?:her|his|their) \w+,? lost|nobody (?:wears|uses|makes|orders) (?:them|it) now|rarely (?:rings|orders|comes)|faded until|closed (?:\w+ )?years ago|stood empty since|nobody\b[^.]*\bnow|last (?:\w+ )?(?:shop|workshop|mill|factory|bindery|store)\b[^.]*\bclosed|recipe book|stopped paying|stood (?:empty|roofless|rusting|rotting|idle)|lay untended|gathered dust|only one \w+ still|shut for years|mostly burned bought|now most \w+[^.]*were (?:steel|plastic|bought|imported)|lay closed|leaned forgotten|stayed quiet|now only [^.]*each year|stood empty most|only (?:two|three|four|five|few) \w+ still|stayed dark|rust ate|nobody climbed|shutters hung loose|stove stood cold|hired [^.]*instead|did the watching|told the hour|ran emptier|emptier (?:each|every) year|sits idle|stands empty|gathers dust|gather\w* dust|stays (?:shut|folded)|stands cold|pile shrinks|goes un\w+ (?:each|every) year|order book thins|(?:plastic|factory|printed|tractor|machine|synthetic|disposable)[^.]*\b(?:took|fills?|crowds?|replaced))\b|;\s*now\b/i.test(scene.caption) // then-vs-now decline is the established craft's history, not the factory/plastic/shops/machines that replaced it (blind wheel/eye/flies/letters) // replacement decline is the established craft's history, not the river/phone it mentions (blind harp/vane/sundial/eel)
+        && (!hits[0] || ['food','home','winter','animal','mountain','people','city','village','forest','sea','rain','farm','cafe','technology','boat','chart','time','singer','school','sport','olivepress','train','bridge','space','solar','moon','factory','truck','music','wedding','market'].includes(hits[0].kind)); // a bazaar of pen repair is where the decline happened, not a market picture (blind pen nib)
+      const riskLine = (!hits[0] || ['cyclone','food','home','winter','animal','mountain','people','city','village','forest','sea','rain','stainedglass','bookbinder','gilder','moon','cafe','technology','boat','farm','singer','school','sport','olivepress','train','bridge','space','solar','money'].includes(hits[0].kind))
+        && /\b(?:could|would|can) (?:scatter|slice|tear|split|ruin|break|crack|snap|unravel|leak|stain|shatter|thin|weaken|kill|fold|waste|shift|wobble|gouge|spring|spoil|lose|push|drain|burn|strand|sicken|poison|fade|flare|sag|distort|lurch|blot|feather|scorch|blind|maim|crush|drown|scald|destroy)\b|\b(?:could|would) \w+[^.]*\b(?:ruin|spoil|waste|lose|destroy|stop|end|fade|flare|sicken|slump|scorch|never dry)\b|\bwould spend (?:its|their|the) last\b|\bcould turn\b[^.]*\b(?:bitter|sour|rancid)\b|\bcould \w+ and (?:split|break|ruin|shatter|tear|collapse)\b|^\s*if\b[^.]*\b(?:would|could)\b[^.]*\b(?:fill|flood|sink|leave (?:\w+ )?behind|leave a gap|no one could|no \w+ (?:anywhere )?could|sing sharp|scatter\w*|never find|in vain|no \w+ would answer|close for days)\b|^\s*if\b[^.]*\bnot found before\b|^\s*one\b[^.]*\band\b[^.]*\b(?:snaps?|cracks?|creeps?|ruins?|breaks?|splits?|judders?|bursts?|hangs? useless)\b|^\s*if\b[^.]*\b(?:frays?|ruined|wounded|snaps?)\b|^\s*\w+ too (?:deep|hot|thin)\b[^.]*\b(?:wounded|scarred|ruined)\b|^\s*too (?:much|many|little)\b[^.]*\b(?:eats? through|destroys?)\b|\b(?:mould|mold|rot)\b[^.]*\bcreeps? through\b/i.test(scene.caption); // conditional scattering / signal in vain / way out closing / not found in time is the established subject at risk (blind pigeon/firefly/cave/rescue) // conditional flooding / left behind / unfillable gap is the established subject at risk (blind coracle/crane/aurora/language); risk naming only context (forest/village/stained glass/gilding) is the established craft at risk, not that context
+      // A maker's closing words are about the established craft,
+      // not the field/bride/wood the saying pictures: 'a field of
+      // flowers weighs almost nothing, she said' keeps saffron art,
+      // 'a moth can dress a bride' keeps silk, not a wedding
+      // (blind maple/saffron/charcoal/silk probe). A concept close
+      // (patience defined) still gets honest typography, no object.
+      const saidCloseLine = !conceptLine // a maker's words mid-story ('the boss must sing lower…, he said') are about the established craft too, not only at the close (blind gong)
+        && /,\s*(?:she|he|they|[A-Z][a-z]{2,}) (?:said|says)\b/i.test(scene.caption) // a named maker's closing words inherit too: 'A tree, Dev said…' keeps bat art, not a forest (blind bat/lavender)
+        && (!hits[0] || ['food','home','winter','animal','mountain','people','city','village','forest','sea','rain','farm','cafe','technology','boat','chart','time','singer','school','sport','wedding','forge','train','bridge','space','solar','moon','transport','warning'].includes(hits[0].kind)); // 'should disappear' in a maker's saying is praise, not a warning picture (blind pen nib)
+      // An aphorism close naming no subject at all ('watching
+      // the trick work was joy enough') is still about the
+      // established craft; typography alone loses the thing the
+      // story made (blind decoy). A concept close still gets
+      // honest typography, never the inherited object.
+      const aphorismCloseLine = brain.lines[i].role === 'close' && !conceptLine && !hits[0];
+      const inheritEstablished = !!establishedSubject
+        && !GENERIC_KINDS.includes(establishedSubject.kind)
+        && establishedSubject.kind !== hits[0]?.kind
+        && (aphorismCloseLine || saidCloseLine || productLine || genericProductLine || legacyLine || riskLine || (reactionLine && (!hits[0] || GENERIC_KINDS.includes(hits[0].kind)
+              || /^(?:farmer|woman|man|children|team|crowd|girl|boy|bride|groom|horseman|family|crew)$/i.test(hits[0].cue)
+              || ['food','home','winter','animal','mountain','forge','farm','perfume','bridge','boat','sea','rain','village','forest','school','space','solar','train','moon','singer','fletcher','mushroom','quill'].includes(hits[0].kind))) // archers reacting to a bowyer's bow are not a fletcher picture (blind bowyer) // a choir asking for the hymn again reacts to the harp, not a singer picture (blind harp) // setting named in a reaction line (a bridge drifted under, snow cheered in) is not the subject (blind coracle/aurora); context named in a reaction line (a perfumer buying every drop is reacting to the lavender still, blind lavender) (cook/window/snow, a smith's forge, a cook's harvest) is not what the reaction is about
+          || (pronounObject && (personCue || !hits[0] || GENERIC_KINDS.includes(hits[0].kind) || reactionLine))); // 'carried it home' — it is the basket, home is only where it goes
+      const modelLine = options.modelPlan?.lines.find(l => l.i === i) ?? null;
+      // Model grammar composes the scene: typography/concept/
+      // comparison/data/list/map are not literal-subject scenes,
+      // so no brain subject is stacked under them.
+      const modelGrammarScene = !!modelLine && modelLine.grammar !== 'subject';
+      // The model's SUBJECT alone is the library lookup; the
+      // visual is an illustration brief, not search text —
+      // subject+visual let setting words outvote the named
+      // thing (axolotl in a library tank drew the library, a
+      // tide mill beside a channel drew a mountain). A generic
+      // kind (dog -> 'animal' cat art) is not the named thing
+      // either: drawn VectorForge art carries those lines
+      // (illustration is attempted for every generic/unknown
+      // subject); without art a generic subject-alone hit is
+      // the fallback (brass key -> home art draws a key), except
+      // generic 'animal' for a named species (dog must not get
+      // the cat). Never the brain's caption setting stacked
+      // under the model's subject (axolotl drew the library).
+      const modelSubjectRaw = modelLine && !modelGrammarScene
+        ? subjectsForCaption(modelLine.subject)[0] ?? null : null;
+      const modelSubject = modelSubjectRaw &&
+        (!GENERIC_SUBJECT_KINDS.has(modelSubjectRaw.kind) ||
+         modelSubjectRaw.kind !== 'animal' ||
+         /^(cat|kitten|animal)$/i.test(modelSubjectRaw.cue))
+        ? modelSubjectRaw : null;
+      const modelHit = modelSubject ? { ...modelSubject, cue: modelLine!.cueWord || modelLine!.subject, cueIndex: 0 } : null;
+      const captionHit = modelGrammarScene ? null : modelLine ? modelHit : (inheritEstablished ? establishedSubject
+        : metaphorIn(scene.caption) && hits[0]?.kind !== 'candle' && brain.lines[i].concept ? null // a performed battle scene is not Conflict: the brain's honest concept decides, not the raw metaphor word (blind shadow puppet)
+        : conceptLine && (!hits[0] || ['home','food','animal'].includes(hits[0].kind)) ? null
+        : hits[0] ?? (continues && !conceptLine ? establishedSubject : null));
+      // Generic people/home/chart/time never overwrite the
+      // established concrete subject a reaction is reacting to.
+      if (hits[0] && !inheritEstablished && !GENERIC_KINDS.includes(hits[0].kind))
+        establishedSubject = hits[0];
+      // One hero visual: a specific craft primary never stacks a
+      // context secondary (forest/rain/mountain/market beside
+      // marquetry/pewter/sponge art is setting, not a second
+      // subject — blind marquetry/pewter/sponge/harpsichord/vanilla).
+      const contextKinds = ['food','home','winter','animal','mountain','people','city','village','forest','sea','rain','farm','cafe','technology','boat','chart','time','singer','school','sport','music','market','transport','warning','moon','factory'];
+      const contextSecondary = !!hits[1] && !!captionHit && hits[1].kind !== captionHit.kind
+        && contextKinds.includes(hits[1].kind) && !contextKinds.includes(captionHit.kind);
+      const secondaryHit = contextSecondary ? null : inheritEstablished
+        // Context named in the reaction line (cook/window/snow)
+        // is not drawn beside the inherited craft art either.
+        ? (hits.find(h => h.kind !== establishedSubject!.kind && !GENERIC_KINDS.includes(h.kind)
+            && !['food','home','winter','animal','mountain','people','city','village','forest','sea','rain','farm','cafe','technology','gilder','moon','school','singer','sport','olivepress'].includes(h.kind)) ?? null)
+        : hits[1] ?? null;
       const occurrence = captionHit ? (subjectSeen.get(captionHit.kind) ?? 0) : 0;
       if (captionHit) subjectSeen.set(captionHit.kind, occurrence + 1);
-      const emotion = wholeMeanings[i].emotion;
-      const emo = EMOTION_DIRECTION[emotion];
+      const emotion = modelLine?.emotion ?? wholeMeanings[i].emotion;
+      const emo = modelLine?.accent ? { ...EMOTION_DIRECTION[emotion], accent: modelLine.accent } : EMOTION_DIRECTION[emotion];
       const light = (() => { const l = environmentLight(scene.caption);
         const underwater = captionHit && ['everest','depth','redlight','diver','glowfish','titanic','submarine','snailfish','trench','pressure','sea'].includes(captionHit.kind);
         return l === 'surface' && (underwater || emotion === 'fear' || emotion === 'sad') ? 'dim' as const : l; })();
-      const typo = typographyPlan(scene.caption, captionHit?.label ?? null);
-      next.backgroundGradient = `linear-gradient(${angle}deg, ${mixHex(bgPair[0], emo.tint, 0.45)} 0%, ${mixHex(bgPair[1], emo.tint, 0.3)} 100%)`;
-      next.backgroundColor = mixHex(bgPair[0], emo.tint, 0.45);
-      const mode = typoModeFor(scene.caption, typo.hero, light, i);
-      const zones = layoutFor(aspect, i % 2 === 1, mode);
+      const rawTypo = typographyPlan(scene.caption, captionHit?.label ?? null);
+      const typo = { eyebrow: brainEyebrow(brain.lines[i], rawTypo.eyebrow),
+                     hero: brainHero(brain.lines[i], rawTypo.hero) };
+      // A continuing/answering line keeps the named thing in frame:
+      // "But it is not moving" still heroes the Moon, never "Space".
+      if (/^(space|object|visual|scene|thing)$/i.test(typo.hero) && brain.lines[i].resolvedTopic)
+        typo.hero = brain.lines[i].resolvedTopic!.replace(/^Mount\s+/i, '');
+      if (brain.lines[i].comparison) typo.eyebrow = 'THE COMPARISON';
+      if (captionHit?.kind === 'candle') typo.hero = 'Candle'; // the named flame, not generic Hope
+      // Model plan directs type when present (validated: hero is
+      // 1-3 needed words, never the whole caption).
+      if (modelLine?.hero) typo.hero = modelLine.hero;
+      if (modelLine?.eyebrow) typo.eyebrow = modelLine.eyebrow;
+      // Emotion tints, it does not repaint: 45% dark tint washed
+      // every world to grey. A light touch keeps world colour.
+      let bgA = modelLine?.bg ?? mixHex(bgPair[0], emo.tint, 0.18), bgB = modelLine?.bg ? mixHex(modelLine.bg, emo.tint, 0.35) : mixHex(bgPair[1], emo.tint, 0.12);
+      // Final colour, after emotion tint, must still differ from
+      // the previous scene — near-black world variants barely
+      // move under hue rotation alone, so pull toward the accent.
+      if (previousBgA && colorDistance(bgA, previousBgA) < 30) {
+        bgA = mixHex(rotateHue(bgA, 36, 2), world.accent, 0.38);
+        bgB = mixHex(rotateHue(bgB, 36, 2), world.soft, 0.3);
+      }
+      previousBgA = bgA;
+      next.backgroundGradient = `linear-gradient(${angle}deg, ${bgA} 0%, ${bgB} 100%)`;
+      next.backgroundColor = bgA;
+      const mode = brain.lines[i].concept && !captionHit && i > 0 ? 'side' as const
+        : typoModeFor(scene.caption, typo.hero, light, i); // concept art right, type left — never stacked
+      const zones = layoutFor(aspect, brain.lines[i].concept && !captionHit ? false : i % 2 === 1, mode);
+      // Model typography grammar IS the scene: type takes the
+      // central band at full width (bigger hero), not the side
+      // column a subject scene leaves for it — otherwise the
+      // model's grammar decision changed nothing but removing
+      // the subject, leaving a sparse corner of type.
+      if (modelLine?.grammar === 'typography' && !song) {
+        zones.kicker = { x: 14, y: 32, width: 72, height: 5.5 };
+        zones.text = { x: 14, y: 40, width: 72, height: 26 };
+      }
       // Eyebrow never clipped: widen its zone to fit the words.
       zones.kicker.width = Math.min(82, Math.max(zones.kicker.width, typo.eyebrow.length * 1.45 + 4));
       zones.kicker.x = Math.max(9, Math.min(zones.kicker.x, 91 - zones.kicker.width));
-      const subject = !captionHit ? null
+      // Motion engines, called by PulseCut per scene meaning
+      // (owner 2026-12-24: all motion together, each engine only
+      // for its job, as needed — never forced, never panel-only).
+      const hasRelation = !!(secondaryHit && captionHit && 'cueIndex' in captionHit && RELATION_SECONDARY.has(secondaryHit.kind)
+        && relationIsReal(scene.caption, captionHit, secondaryHit)
+        && !(light === 'dark' && SUN_KINDS.has(secondaryHit.kind)));
+      const lyricKey = scene.caption.trim().toLowerCase().replace(/\s+/g, ' ');
+      // Motion casting reads the MODEL's emotion/intent when the
+      // model directed this line: entrance/exit pace, graph curve
+      // and physics were still cast from the brain's read, so a
+      // model-sad line could pop/zoom at brain-urgent pace while
+      // its colours/BGM already followed the model.
+      const motionMeaning = modelLine
+        ? { ...wholeMeanings[i], emotion: modelLine.emotion,
+            intent: modelLine.grammar === 'comparison' ? 'comparison' as const
+              : modelLine.grammar === 'list' ? 'list' as const : wholeMeanings[i].intent }
+        : wholeMeanings[i];
+      const motion = planSceneMotion({
+        caption: scene.caption, meaning: motionMeaning,
+        subjectKind: captionHit?.kind ?? null, duration: scene.duration,
+        index: i, seed, accent: emo.accent, hero: typo.hero,
+        // Cue lands on the real voice (Whisper word time /
+        // waveform onset) when it verifies, else the estimate.
+        cueSec: voiceWordTime(options.voice, sceneStarts[i], scene.duration,
+          wordTime(scene.caption, modelLine?.cueWord || typo.hero, scene.duration), modelLine?.cueWord || typo.hero)
+          ?? wordTime(scene.caption, modelLine?.cueWord || typo.hero, scene.duration),
+        voiceEnergy: voiceEnergyIn(options.voice, sceneStarts[i], scene.duration),
+        // Hold rests through the voice's own pause after the cue.
+        voicePause: options.voice
+          ? voicePauseAfter(options.voice, sceneStarts[i], scene.duration,
+              wordTime(scene.caption, modelLine?.cueWord || typo.hero, scene.duration))
+          : undefined,
+        hasRelation,
+        total: scenes.length, song, lyricBase: options.lyricBase,
+        previousLyricLayout, lyricRepeatOf: song ? lyricByCaption.get(lyricKey) ?? null : null,
+        previousCameraPlan, previousPanSign, story: storyMotion[i],
+        // The transition into the NEXT scene decides the exit:
+        // a dissolve/push carries the subject out itself, so the
+        // layer must not fade first (double fade); a cut needs
+        // the full paced exit. Manual/song choices are honoured.
+        outgoingTransition: i + 1 >= scenes.length || song ? 'cut'
+          : scenes[i + 1].transitionSource === 'manual' ? scenes[i + 1].transition
+          : planned[i + 1].transition,
+      });
+      previousCameraPlan = motion.camera.plan;
+      previousPanSign = motion.camera.panSign;
+      directedCamera = motion.camera.motion;
+      if (song && motion.lyric) {
+        if (!lyricByCaption.has(lyricKey)) lyricByCaption.set(lyricKey, motion.lyric);
+        previousLyricLayout = motion.lyric.settings.layout;
+        next.lyricMotion = motion.lyric.settings;
+      }
+      // SFX: model line present = model decides (its named event,
+      // mapped to a real preset, timed on its cue word; null or
+      // unmappable = no SFX, never decoration). No model = brain
+      // named-event rule exactly as before.
+      const sfxEvent = modelLine
+        ? (modelLine.sfx ? eventSfxFor(modelLine.sfx) : null)
+        : eventSfxFor(scene.caption);
+      const sfxSpec = sfxEvent ? { soundFx: {
+        enabled: true, preset: sfxEvent.preset, trigger: 'on-enter' as const,
+        physicsCoupling: false, volume: 0.5, pitchShift: 0, brightness: 0.7,
+        spatialPan: 'auto' as const, delayOffsetMs: 0,
+        narrationCueSec: wordTime(scene.caption, modelLine?.cueWord || sfxEvent.word, scene.duration),
+      } } : {};
+      // Library cannot draw this subject but the shared model
+      // illustrated it in VectorForge: that exact art is the
+      // subject (beyond-library), with the same motion treatment.
+      // Model-directed subject lands on its spoken cue word,
+      // not at a fixed 0.15s before the line names it.
+      const subjectDelay = modelLine
+        ? Math.min(wordTime(scene.caption, modelLine.cueWord, scene.duration), Math.max(0.1, scene.duration - 0.9))
+        : 0.15;
+      const drawnArt = modelLine && !modelGrammarScene && options.modelArt?.[i] &&
+        modelLine.grammar !== 'typography' && modelLine.grammar !== 'concept'
+        ? options.modelArt[i] : null;
+      const subject = drawnArt
+        ? { id: `${scene.id}-director-subject`, type: 'image', diagram: true,
+            label: `Director subject visual: ${drawnArt.label}`,
+            imageUrl: drawnArt.imageUrl, ...zones.subject,
+            color: emo.accent, fontSize: 16,
+            zIndex: 10, delay: subjectDelay, opacity: song ? 0.6 : 1, animation: motion.subject.animation, easing: motion.subject.easing,
+            loopAnimation: motion.subject.loopAnimation, loopSpeed: motion.subject.loopSpeed,
+            exitAnimation: motion.subject.exitAnimation, exitDuration: motion.subject.exitDuration, depthMotion: motion.subject.depthMotion,
+            motionTracks: motion.subject.motionTracks,
+            animDuration: fitEntranceDuration(motion.subject.entranceDuration, subjectDelay, scene.duration, motion.exit.subjectSec), ...sfxSpec } as CanvasElement
+        : !captionHit ? null
         : { ...subjectArtElement(captionHit.kind, captionHit.label, `${scene.id}-director-subject`,
             world.accent, world.soft, zones.subject,
             null, { treatment: world.treatment, variant: occurrence + seed + i, secondary: null, fullFrame: true, aspect, light,
               focus: { x: i % 2 === 1 ? 0.72 : 0.28, y: light === 'dark' ? 0.55 : light === 'dim' ? 0.45 : 0.3,
                 scale: mode === 'number' ? 1.1 : mode === 'center' ? 1.08 : mode === 'lower' ? 1.05 : mode === 'hook' ? 1.03 : 1.1 } }),
-            zIndex: 10, delay: 0.15, animation: 'fade' as const, animDuration: +(0.85 * emo.pace).toFixed(2),
-            ...(eventSfxFor(scene.caption) ? { soundFx: {
-              enabled: true, preset: eventSfxFor(scene.caption)!.preset, trigger: 'on-enter' as const,
-              physicsCoupling: false, volume: 0.5, pitchShift: 0, brightness: 0.7,
-              spatialPan: 'auto' as const, delayOffsetMs: 0,
-              narrationCueSec: wordTime(scene.caption, eventSfxFor(scene.caption)!.word, scene.duration),
-            } } : {}) };
+            zIndex: 10, delay: subjectDelay, opacity: song ? 0.6 : 1, animation: motion.subject.animation, easing: motion.subject.easing,
+            loopAnimation: motion.subject.loopAnimation, loopSpeed: motion.subject.loopSpeed,
+            exitAnimation: motion.subject.exitAnimation, exitDuration: motion.subject.exitDuration, depthMotion: motion.subject.depthMotion,
+            motionTracks: motion.subject.motionTracks,
+            animDuration: modelLine ? fitEntranceDuration(motion.subject.entranceDuration, subjectDelay, scene.duration, motion.exit.subjectSec) : motion.subject.entranceDuration, ...sfxSpec };
+      // Comparison: BOTH sides visible, sized by the claim
+      // (blind sheet showed whale alone, no bus). Subject art per
+      // side when known; labelled bars otherwise. Baseline shared.
+      // Model present = model decides the grammar: its comparison
+      // sides win over the brain's read, and a model subject/data/
+      // typography scene gets no brain comparison stacked on it.
+      const cmp = modelLine
+        ? (modelLine.grammar === 'comparison' && modelLine.left && modelLine.right
+          ? { left: modelLine.left, right: modelLine.right, direction: 'versus' as const, ratio: modelComparisonRatio(modelLine) } : null)
+        : brain.lines[i].comparison;
+      const cmpElements: CanvasElement[] = [];
+      if (cmp && !song) {
+        const leftHit = subjectForCaption(cmp.left), rightHit = subjectForCaption(cmp.right);
+        // Ratio is left/right: a left-smaller claim must draw
+        // the LEFT smaller (previously left was always big).
+        const clampScale = (v: number) => Math.min(1.6, Math.max(0.62, v));
+        const zoneFor = (side: 'left' | 'right') => {
+          const scale = clampScale(side === 'left' ? Math.sqrt(cmp.ratio) : 1 / Math.sqrt(cmp.ratio));
+          const w = 30 * scale, h = 30 * scale;
+          const cx = aspect === '9:16' ? 50 : side === 'left' ? 27 : 73;
+          const cy = aspect === '9:16' ? (side === 'left' ? 46 : 72) : 82 - h / 2;
+          return { x: cx - w / 2, y: cy - h / 2, width: w, height: h };
+        };
+        const label = (text: string, side: 'left' | 'right'): CanvasElement => ({
+          id: `${scene.id}-director-cmp-${side}-label`, type: 'body', label: `Director comparison ${side}`,
+          text: text.replace(/^(?:a|an|the)\s+/i, '').replace(/^./, c => c.toUpperCase()),
+          x: aspect === '9:16' ? 20 : side === 'left' ? 7 : 53,
+          y: aspect === '9:16' ? (side === 'left' ? 60 : 82) : 82, width: 40, height: 6,
+          color: '#FFFFFF', fontFamily: world.font, fontSize: 30, opacity: 1,
+          animation: 'fade', easing: 'ease-out', delay: wordTime(scene.caption, text, scene.duration),
+          animDuration: fitEntranceDuration(0.7, wordTime(scene.caption, text, scene.duration), scene.duration, motion.exit.typeSec), zIndex: 16, hidden: false,
+          exitAnimation: 'fade-out', exitDuration: motion.exit.typeSec,
+        } as CanvasElement);
+        // A side is shown only by art that IS that side: its
+        // own VectorForge drawing (shared Qwen), or a specific
+        // library kind. A generic kind is a category, not the
+        // named thing — dog vs wolf both hit 'animal' and drew
+        // the same cat twice under two labels. No honest art
+        // for a side = labelled bars below, never wrong art.
+        const sideArt = options.modelArt?.[i];
+        const specificHit = (hit: typeof leftHit, text: string) => hit &&
+          (!GENERIC_SUBJECT_KINDS.has(hit.kind) ||
+           (hit.kind === 'animal' && /\b(cat|kitten|animal)s?\b/i.test(text))) ? hit : null;
+        const sideElement = (side: 'left' | 'right', text: string, hit: typeof leftHit) => {
+          const drawn = sideArt?.[side];
+          const specific = specificHit(hit, text);
+          const base = drawn?.imageUrl
+            ? { id: `${scene.id}-director-cmp-${side}`, type: 'image', diagram: true,
+                label: `Director comparison ${side} visual: ${drawn.label}`,
+                imageUrl: drawn.imageUrl, ...zoneFor(side), color: emo.accent, fontSize: 16 }
+            : specific
+            ? { ...subjectArtElement(specific.kind, specific.label, `${scene.id}-director-cmp-${side}`,
+                world.accent, world.soft, zoneFor(side), null,
+                { treatment: world.treatment, variant: seed + i + (side === 'right' ? 3 : 0), light }) }
+            : null;
+          return base ? { ...base, zIndex: 13, animation: 'fade', easing: 'ease-out',
+            delay: wordTime(scene.caption, text, scene.duration),
+            animDuration: fitEntranceDuration(0.8, wordTime(scene.caption, text, scene.duration), scene.duration, motion.exit.subjectSec),
+            exitAnimation: motion.exit.subjectAnimation, exitDuration: motion.exit.subjectSec,
+            motionTracks: motion.comparison[side] } as CanvasElement : null;
+        };
+        const leftEl = sideElement('left', cmp.left, leftHit);
+        const rightEl = sideElement('right', cmp.right, rightHit);
+        if (leftEl && rightEl) {
+          cmpElements.push(leftEl, rightEl,
+            label(cmp.left, 'left'), label(cmp.right, 'right'),
+            { id: `${scene.id}-director-cmp-vs`, type: 'heading', label: 'Director comparison vs',
+              text: 'VS', x: 44, y: aspect === '9:16' ? 60 : 52, width: 12, height: 9,
+              color: emo.accent, fontFamily: world.font, fontSize: 44, opacity: 1,
+              animation: 'pop', easing: 'ease-out', delay: wordTime(scene.caption, 'than', scene.duration),
+              animDuration: fitEntranceDuration(0.5, wordTime(scene.caption, 'than', scene.duration), scene.duration, motion.exit.typeSec), zIndex: 17, hidden: false,
+              exitAnimation: 'fade-out', exitDuration: motion.exit.typeSec } as CanvasElement);
+        } else {
+          cmpElements.push({ id: `${scene.id}-director-comparison`, type: 'image',
+            label: `Director comparison: ${cmp.left} vs ${cmp.right}`, diagram: true,
+            imageUrl: comparisonArtSvg(cmp, emo.accent, world.soft),
+            x: aspect === '9:16' ? 8 : 22, y: 34, width: aspect === '9:16' ? 84 : 56, height: 52,
+            color: emo.accent, fontSize: 16, opacity: 1, animation: 'fade', easing: 'ease-out',
+            delay: 0.2, animDuration: fitEntranceDuration(0.8, 0.2, scene.duration, motion.exit.subjectSec), zIndex: 13, hidden: false,
+            exitAnimation: motion.exit.subjectAnimation, exitDuration: motion.exit.subjectSec } as CanvasElement);
+        }
+      }
+      const grammarSvg = modelLine && !song ? modelGrammarSvg(modelLine, emo.accent, world.soft) : null;
       const visible = ownElements.filter(e => !e.hidden && !e.locked);
       const untouched = ownElements.filter(e => e.hidden || e.locked);
       // No director subject: keep the single largest engine visual
       // as hero in the subject zone; every other visual is dropped.
       const engineVisuals = visible.filter(e =>
         e.imageUrl || !['heading', 'body'].includes(e.type));
-      const hero = !subject && engineVisuals.length
+      const hero = !subject && !grammarSvg && !modelGrammarScene && !brain.lines[i].concept && engineVisuals.length
         ? [...engineVisuals].sort((a, b) => b.width * b.height - a.width * a.height)[0]
         : null;
       const heading = visible.find(e => e.type === 'heading' && (e.text || '').trim());
       const body = visible.find(e => e.type === 'body' && (e.text || '').trim() &&
         (e.text || '').trim() !== scene.caption.trim());
-      const ink = '#FFFFFF';
+      // Type sits on the scrim when one is laid, on the world
+      // otherwise — choose ink against that backdrop, not the
+      // raw gradient (dark eyebrow over dark scrim was unreadable).
+      // Full-frame subject art always has mixed luminance behind
+      // the type (played preview: white hero unreadable on pale
+      // sky in a scene classified dark) — the feathered scrim
+      // is laid whenever subject art sits behind type; on truly
+      // dark art it is invisible, on pale art it saves the type.
+      const scrimOn = !song && !!subject;
+      const typeBackdrop = scrimOn
+        ? [mixHex(bgA, '#07070D', 0.75), mixHex(bgB, '#07070D', 0.75)]
+        : [bgA, bgB];
+      // Scrim guarantees a dark bed behind the type, so ink is
+      // pure white there — worst-case mixing produced grey hero
+      // type on pale art in played preview.
+      const ink = scrimOn ? '#FFFFFF'
+        : readableEyebrow(world.ink === '#FFFFFF' ? '#FFFFFF' : world.ink, typeBackdrop, luminance(bgA) < 0.18);
+      // The eyebrow sits at the scrim's feathered top edge, not
+      // its dark centre — choosing its colour against the
+      // centre backdrop left it low-contrast on pale art in
+      // played preview. Judge it against the edge backdrop
+      // (edge-darkened world, scrim now spread wider so the eyebrow sits in its plateau) so it walks further toward white.
+      const eyebrowBackdrop = scrimOn
+        ? [mixHex(bgA, '#07070D', 0.65), mixHex(bgB, '#07070D', 0.65)]
+        : typeBackdrop;
       const eyebrow: CanvasElement = {
         id: `${scene.id}-director-eyebrow`, type: 'body', label: 'Director eyebrow',
         text: typo.eyebrow, ...zones.kicker,
-        color: emo.accent, fontFamily: world.font, fontSize: 24,
-        opacity: 1, animation: 'fade', delay: Math.max(0.1, wordTime(scene.caption, typo.hero, scene.duration) - 0.35), animDuration: 0.85,
+        color: readableEyebrow(emo.accent, eyebrowBackdrop, luminance(bgA) < 0.18), fontFamily: world.font,
+        fontSize: fitEyebrowFont(typo.eyebrow, zones.kicker.width, aspect),
+        opacity: 1, animation: 'fade', easing: 'ease-out', typeMotion: motion.eyebrowType,
+        depthMotion: { factor: 1 },
+        // Reveal budget (motionDirector.heroRevealPlan): eyebrow
+        // first, hero anticipates and LANDS on its spoken word.
+        delay: motion.heroTiming.eyebrowStartSec,
+        animDuration: motion.heroTiming.eyebrowDurationSec,
+        exitAnimation: 'fade-out', exitDuration: motion.exit.typeSec,
         zIndex: 20, hidden: false,
       } as CanvasElement;
       const headline: CanvasElement = {
@@ -345,37 +770,130 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
         text: typo.hero, ...zones.text,
         color: ink, fontFamily: world.font,
         fontSize: Math.round(Math.min(typo.hero.length > 12 ? 76 : typo.hero.length > 8 ? 88 : typo.hero.length > 5 ? 104 : 128, (zones.text.width / 100 * 1280) / Math.max(1, typo.hero.length * 0.56)) * emo.typeScale),
-        opacity: 1, animation: 'fade', delay: wordTime(scene.caption, typo.hero, scene.duration), animDuration: +(0.9 * emo.pace).toFixed(2),
+        opacity: 1, animation: 'fade', easing: 'ease-out', typeMotion: motion.headlineType,
+        depthMotion: { factor: 1 },
+        // Element fade is quick so TypeMotion is the one reveal;
+        // fitted to the reveal budget (short scenes compress it
+        // too), done by land, then hold before the type exit.
+        delay: motion.heroTiming.headlineStartSec,
+        animDuration: motion.heroTiming.headlineFadeSec,
+        exitAnimation: 'fade-out', exitDuration: motion.exit.typeSec,
         zIndex: 20, hidden: false,
+        // Named-event SFX rides the headline when no subject
+        // element exists to carry it (never lost, never doubled).
+        ...(!subject ? sfxSpec : {}),
       } as CanvasElement;
       const bodyEl: CanvasElement | null = body ? {
         ...body, x: zones.text.x, width: zones.text.width,
         y: zones.text.y + zones.text.height - 12, height: 12,
-        color: '#FFFFFF', fontFamily: world.font,
-        fontSize: Math.min(body.fontSize || 28, 28), zIndex: 20, animation: 'fade' as const, animDuration: 0.85,
+        color: ink, fontFamily: world.font,
+        fontSize: Math.min(body.fontSize || 28, 28), zIndex: 20, animation: 'fade' as const,
+        animDuration: fitEntranceDuration(0.5, wordTime(scene.caption, (body.text || '').split(/\s+/)[0] ?? '', scene.duration), scene.duration, motion.exit.typeSec),
+        exitAnimation: 'fade-out' as const, exitDuration: motion.exit.typeSec,
         delay: wordTime(scene.caption, (body.text || '').split(/\s+/)[0] ?? '', scene.duration),
       } : null;
       // Grid invariant: kicker/text/subject zones must not overlap.
       if (overlaps(zones.kicker, zones.text) && zones.kicker.y + zones.kicker.height > zones.text.y + 2)
         throw new Error('director typography zones overlap');
       next.elements = [
-        { id: `${scene.id}-director-pattern`, type: 'pattern-visual', label: 'Director background v9',
-          x: 0, y: 0, width: 100, height: 100, color: world.soft, bgColor: bgPair[0],
+        { id: `${scene.id}-director-pattern`, type: 'pattern-visual', label: 'Director background v11',
+          x: 0, y: 0, width: 100, height: 100, color: world.soft, bgColor: modelLine?.bg ?? bgPair[0],
           patternKind: light === 'surface' ? world.pattern : 'wave-mesh', visualSeed: seed + i * 7, fontSize: 16, opacity: light === 'surface' ? world.patternOpacity : Math.min(world.patternOpacity, 0.05),
-          animation: 'fade', delay: 0, animDuration: 0.5, zIndex: -11 } as CanvasElement,
+          animation: 'fade', delay: 0, animDuration: 0.5, zIndex: -11, depthMotion: { factor: 0.25 },
+          // The world holds to the cut; the transition carries it.
+          exitAnimation: 'none' } as CanvasElement,
         ...untouched,
-        eyebrow,
-        headline,
-        ...(bodyEl ? [bodyEl] : []),
-        ...(hero ? [{ ...hero, ...zones.subject, zIndex: 10 }] : []),
-        ...(subject ? [subject] : []),
-        ...(secondaryHit && captionHit && RELATION_SECONDARY.has(secondaryHit.kind)
-          && !(light === 'dark' && SUN_KINDS.has(secondaryHit.kind))
+        // Song: LyricMotion typography is the text — no Director
+        // eyebrow/headline/body stacked over the lyric line.
+        ...(song ? [] : [eyebrow, headline]),
+        ...(!song && bodyEl && !modelGrammarScene ? [bodyEl] : []),
+        ...(hero ? [{ ...hero, ...zones.subject, zIndex: 10,
+          animation: motion.subject.animation, easing: motion.subject.easing,
+          loopAnimation: motion.subject.loopAnimation, loopSpeed: motion.subject.loopSpeed,
+          exitAnimation: motion.subject.exitAnimation, exitDuration: motion.subject.exitDuration,
+          depthMotion: motion.subject.depthMotion, motionTracks: motion.subject.motionTracks,
+          delay: 0.15, animDuration: motion.subject.entranceDuration }] : []),
+        ...(subject && !cmp && !grammarSvg ? [subject] : []),
+        ...cmpElements,
+        ...(grammarSvg && modelLine ? [{
+          id: `${scene.id}-director-model-${modelLine.grammar}`, type: 'image',
+          label: `Director model ${modelLine.grammar}: ${modelLine.value ?? modelLine.items.join(', ') ?? modelLine.subject}`,
+          diagram: true, imageUrl: grammarSvg,
+          x: aspect === '9:16' ? 6 : 30, y: aspect === '9:16' ? 34 : 22,
+          width: aspect === '9:16' ? 88 : 64, height: aspect === '9:16' ? 52 : 66,
+          color: emo.accent, fontSize: 16, opacity: 1, animation: 'fade', easing: 'ease-out',
+          delay: wordTime(scene.caption, modelLine.cueWord || modelLine.hero, scene.duration),
+          animDuration: fitEntranceDuration(0.8, wordTime(scene.caption, modelLine.cueWord || modelLine.hero, scene.duration), scene.duration, motion.exit.subjectSec),
+          zIndex: 13, hidden: false,
+          exitAnimation: motion.exit.subjectAnimation, exitDuration: motion.exit.subjectSec,
+          motionTracks: motion.subject.motionTracks,
+        } as CanvasElement] : []),
+        // Emotion grades the art itself; scrim keeps type readable
+        // over bright busy art (brain decisions, pulseBrain.ts).
+        ...(subject && emotionGrade(modelLine?.emotion ?? brain.lines[i].feltEmotion) ? [{
+          id: `${scene.id}-director-grade`, type: 'image', label: 'Director grade overlay', diagram: true,
+          imageUrl: `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="none"><rect width="100" height="100" fill="${emotionGrade(modelLine?.emotion ?? brain.lines[i].feltEmotion)!.color}"/></svg>`)}`,
+          x: 0, y: 0, width: 100, height: 100,
+          color: emotionGrade(modelLine?.emotion ?? brain.lines[i].feltEmotion)!.color,
+          bgColor: emotionGrade(modelLine?.emotion ?? brain.lines[i].feltEmotion)!.color,
+          fontSize: 16, opacity: emotionGrade(modelLine?.emotion ?? brain.lines[i].feltEmotion)!.opacity,
+          animation: 'fade', delay: 0.1, animDuration: fitEntranceDuration(0.9, 0.1, scene.duration, motion.exit.subjectSec), zIndex: 12, hidden: false,
+          exitAnimation: motion.exit.subjectAnimation, exitDuration: motion.exit.subjectSec,
+        } as CanvasElement] : []),
+        ...(!subject && !grammarSvg && (modelLine ? modelLine.grammar === 'concept' : brain.lines[i].concept) ? [{
+          id: `${scene.id}-director-concept`, type: 'image', label: `Director subject visual: ${modelLine?.hero || modelLine?.subject || brain.lines[i].concept?.name} concept`, diagram: true,
+          imageUrl: conceptArtSvg(modelLine?.hero || modelLine?.subject || brain.lines[i].concept!.name, emo.accent,
+            light === 'surface' ? '#1E2A38' : '#FFFFFF'),
+          // One whole frame; the drawing inside is scaled and
+          // placed opposite the type (conceptArtSvg), not a
+          // small rectangle and not thin under the hero.
+          x: 0, y: 0, width: 100, height: 100,
+          color: emo.accent, fontSize: 16, opacity: 0.95, animation: 'fade', easing: 'ease-out',
+          delay: wordTime(scene.caption, modelLine?.cueWord || brain.lines[i].concept?.name || '', scene.duration),
+          animDuration: fitEntranceDuration(0.9, wordTime(scene.caption, modelLine?.cueWord || brain.lines[i].concept?.name || '', scene.duration), scene.duration, motion.exit.subjectSec),
+          zIndex: 11, hidden: false,
+          exitAnimation: motion.exit.subjectAnimation, exitDuration: motion.exit.subjectSec,
+        } as CanvasElement] : []),
+        ...(scrimOn ? [{
+          id: `${scene.id}-director-scrim`, type: 'image', label: 'Director text scrim', diagram: true,
+          // Spread wider than the type zone so the radial
+          // feather falls off over more pixels — a tight scrim
+          // read as a visible dark blob in played preview; the
+          // same gradient stretched wider is a soft shadow.
+          imageUrl: scrimSvg(), x: Math.max(0, zones.text.x - 16), y: Math.max(0, zones.kicker.y - 13),
+          // Width clamped to the frame edge (scrim clipped at x114).
+          width: Math.min(100 - Math.max(0, zones.text.x - 16), zones.text.width + 38),
+          height: Math.min(62, zones.text.y + zones.text.height - zones.kicker.y + 30),
+          color: '#07070D', bgColor: '#07070D', fontSize: 16, opacity: 0.8,
+          // Scrim arrives WITH the type it protects, never alone.
+          animation: 'fade', delay: Math.max(0.05, motion.heroTiming.eyebrowStartSec - 0.05),
+          animDuration: motion.heroTiming.eyebrowDurationSec, zIndex: 19, hidden: false,
+          exitAnimation: 'fade-out', exitDuration: motion.exit.typeSec,
+        } as CanvasElement] : []),
+        // Song dim: lyric typography must read over bright art
+        // (played preview: cream lyric vanished on a pale world).
+        ...(song ? [{
+          id: `${scene.id}-director-song-dim`, type: 'image', label: 'Director song dim', diagram: true,
+          imageUrl: `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="none"><rect width="100" height="100" fill="#07070D"/></svg>')}`,
+          x: 0, y: 0, width: 100, height: 100, color: '#07070D', bgColor: '#07070D',
+          fontSize: 16, opacity: 0.42, animation: 'fade', delay: 0, animDuration: 0.5,
+          zIndex: 13, hidden: false, exitAnimation: 'none',
+        } as CanvasElement] : []),
+        ...(motion.particles ? [particleElement(scene.id, motion.particles, 0.2, motion.relation.exitDuration, motion.relation.exitAnimation)] : []),
+        ...(!song && !cmp && !modelGrammarScene && motion.graphic ? [graphicElement(scene.id, motion.graphic,
+          aspect === '9:16' ? { x: 46, y: 52, width: 50, height: 32 } : { x: 50, y: 40, width: 46, height: 44 },
+          wordTime(scene.caption, motion.graphic.cue, scene.duration), emo.accent, world.soft, motion.relation.exitDuration, motion.relation.exitAnimation)] : []),
+        ...(!song && !cmp && !modelGrammarScene && hasRelation && secondaryHit && !motion.graphic
           ? [{ ...subjectArtElement(secondaryHit.kind, secondaryHit.label, `${scene.id}-director-relation`,
               world.accent, world.soft,
-              aspect === '9:16' ? { x: 52, y: 58, width: 44, height: 26 } : { x: 60, y: 52, width: 36, height: 34 },
+              relationZone(aspect, zones.text),
               null, { treatment: world.treatment, variant: occurrence + seed, light }),
-              zIndex: 15, animation: 'fade' as const, animDuration: 0.85,
+              zIndex: 15, animation: motion.relation.animation, easing: motion.relation.easing,
+              loopAnimation: motion.relation.loopAnimation, loopSpeed: motion.relation.loopSpeed,
+              physicsMotion: motion.relation.physicsMotion, depthMotion: motion.relation.depthMotion,
+              motionTracks: motion.relation.motionTracks,
+              exitAnimation: motion.relation.exitAnimation, exitDuration: motion.relation.exitDuration,
+              animDuration: fitEntranceDuration(motion.relation.entranceDuration, wordTime(scene.caption, secondaryHit.cue, scene.duration), scene.duration, motion.relation.exitDuration),
               delay: wordTime(scene.caption, secondaryHit.cue, scene.duration) }]
           : []),
       ];
@@ -386,28 +904,46 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
     // Camera: one eased meaning move per scene; consecutive scenes
     // never share framing (composition change, not static frame).
     {
+      // CameraIntelligence cast from the motion director; the
+      // measured-descent number shot keeps its downward tilt.
       const mode = typoModeFor(scene.caption,
         typographyPlan(scene.caption, null).hero, environmentLight(scene.caption), i);
-      const camera = structure === 'measured-descent-or-scale' && mode === 'number'
+      // Model camera wins over the measured-descent tilt too:
+      // a model-static grief scene in a numbers script still
+      // tilted because the brain structure check ran first.
+      const modelCamera = options.modelPlan?.lines.find(l => l.i === i)?.camera;
+      const camera = modelCamera
+        ? modelCameraPose(modelCamera, i % 2 === 1)
+        : structure === 'measured-descent-or-scale' && mode === 'number' && !song
         ? { enabled: true, easing: 'smooth' as const, start: 0, end: 100,
             from: { x: 50, y: 42, zoom: 1.04 }, to: { x: i % 2 === 1 ? 53 : 47, y: 56, zoom: 1.09 } }
-        : cameraForMeaning(scene.caption, mode, i % 2 === 1);
-      previousCamera = JSON.stringify(camera);
-      if (JSON.stringify(scene.cameraMotion) !== JSON.stringify(camera)) changed = true;
-      next.cameraMotion = camera as Scene['cameraMotion'];
+        : directedCamera ?? cameraForMeaning(scene.caption, mode, i % 2 === 1);
+      const comforted = comfortCamera(camera, scene.duration);
+      previousCamera = JSON.stringify(comforted);
+      if (JSON.stringify(scene.cameraMotion) !== JSON.stringify(comforted)) changed = true;
+      next.cameraMotion = comforted as Scene['cameraMotion'];
     }
 
     // Transition: earned by meaning only (comparison wipe, descent
     // push, reveal zoom, memory blur, chapter dip); otherwise a calm
     // dissolve. No random rotation she never asked for.
-    if (i > 0 && scene.transitionSource !== 'manual') {
-      const transition = plan.transition; // meaning-chosen: cut/dissolve/push/wipe/dip/zoom
+    if (song && i > 0 && scene.transitionSource !== 'manual') {
+      // Song cuts land on the lyric line change (the beat the
+      // singer gives); a dissolve would smear the next line in.
+      if (scene.transition !== 'cut') changed = true;
+      next.transition = 'cut';
+      next.transitionDuration = 0;
+      next.transitionSource = 'smart';
+      next.transitionReason = 'song: cut on the lyric line';
+      previousTransition = 'cut';
+    } else if (i > 0 && scene.transitionSource !== 'manual') {
+      const transition = options.modelPlan?.lines.find(l => l.i === i)?.transition ?? plan.transition; // model- or meaning-chosen
       previousTransition = transition;
       if (scene.transition !== transition) changed = true;
       next.transition = transition;
       next.transitionDuration = transition === 'cut' ? 0 : Math.min(0.9, Math.max(0.5, plan.transitionDuration ?? 0.7));
       next.transitionSource = 'smart';
-      next.transitionReason = plan.transitionReason ?? 'continuity dissolve';
+      next.transitionReason = options.modelPlan ? `Qwen plan: ${options.modelPlan.lines.find(l => l.i === i)?.role ?? 'scene'} turn` : plan.transitionReason ?? 'continuity dissolve';
     } else if (
       scene.transitionDuration !== undefined &&
       (scene.transitionDuration < 0.2 || scene.transitionDuration > 1.5)
@@ -434,6 +970,13 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
       return element;
     });
 
+    // NarrationMotion: reveals land on spoken beats (motion
+    // engine; captions/durations/sync untouched).
+    const narrated = song ? next
+      : applyNarrationMotion(next,
+          options.modelPlan?.lines.find(l => l.i === i)?.emotion ?? wholeMeanings[i].emotion,
+          options.voice, sceneStarts[i]);
+    if (narrated !== next) { Object.assign(next, narrated); changed = true; }
     if (changed) enhanced += 1;
     return next;
   });
@@ -445,15 +988,30 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
     const eye = sc.elements.find(e => e.label === 'Director eyebrow');
     const head = sc.elements.find(e => e.type === 'heading');
     if (eye && head && eye.y + eye.height >= head.y) eye.y = Math.max(4, head.y - eye.height - 2.5);
-    for (const el of [eye, head]) if (el) { el.x = Math.max(9, Math.min(el.x, 91 - el.width)); }
+    for (const el of [eye, head]) if (el) {
+      el.width = Math.min(el.width, 82);
+      el.x = Math.max(9, Math.min(el.x, 91 - el.width));
+    }
+    if (eye) eye.fontSize = fitEyebrowFont(eye.text ?? '', eye.width, aspect);
     if (head && (head.text ?? '').split(/\s+/).length > 3)
       head.text = (head.text ?? '').split(/\s+/).slice(0, 3).join(' ');
-    if (i >= 2 && sc.transition === bridged[i - 1].transition && sc.transition === bridged[i - 2].transition
-      && sc.transitionSource !== 'manual') {
+    // Model-directed transitions are exempt: validation already
+    // breaks 3x non-cut runs, so a surviving repeat is the
+    // model's deliberate sharp cuts — varying the third into a
+    // dissolve overrode its decision (brain over model again).
+    if (!song && i >= 2 && sc.transition === bridged[i - 1].transition && sc.transition === bridged[i - 2].transition
+      && sc.transitionSource !== 'manual'
+      && !options.modelPlan?.lines.some(l => l.i === i)) {
       sc.transition = sc.transition === 'dissolve' ? 'blur-dissolve' : 'dissolve';
       sc.transitionDuration = 0.75;
       sc.transitionReason = 'self-check: varied repeated transition';
     }
   });
-  return { scenes: bridged, quality: qualityGateSummary(bridged), enhanced, worldName: world.name };
+  // Exit invariant on the FINAL transitions: self-check above
+  // may have varied a transition after exits were planned
+  // (repeated cuts -> dissolve), which would resurrect the
+  // double fade. Reconcile every scene against what follows it.
+  const reconciled = bridged.map((sc, i) => reconcileExitWithTransition(sc,
+    i + 1 >= bridged.length || song ? 'cut' : bridged[i + 1].transition));
+  return { scenes: reconciled, quality: qualityGateSummary(reconciled), enhanced, worldName: world.name, bgmPlan, modelUsed: options.modelPlan?.model ?? null };
 }

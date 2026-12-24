@@ -221,3 +221,47 @@ test('camera restraint: earned only, ~1/3 budget, never same move consecutively'
   ]);
   assert.equal(plain.scenes.filter((d) => d.camera.wholeFrame).length, 0, 'no earned meaning, no camera move');
 });
+
+test('named curves are bounded-velocity: no cue-frame lurch', async () => {
+  const { MOTION_CURVES } = await import('./storyMotion');
+  const { easingProgress } = await import('./motionComposer');
+  for (const [name, c] of Object.entries(MOTION_CURVES)) {
+    const at = (t: number) => easingProgress(c.easing, t, c.curve);
+    assert.equal(at(0), 0, `${name} starts at 0`);
+    assert.equal(at(1), 1, `${name} lands exactly on 1`);
+    // Peak velocity on the 60fps grid over a 10s segment.
+    let peak = 0;
+    let prev = 0;
+    for (let i = 1; i <= 600; i++) {
+      const v = at(i / 600);
+      peak = Math.max(peak, (v - prev) * 600);
+      prev = v;
+      assert.ok(v >= -0.02 && v <= 1.02, `${name} stays in range at ${i / 600}`);
+    }
+    assert.ok(peak < 2.25, `${name} peak velocity ${peak.toFixed(2)}x < 2.25x`);
+    assert.ok(at(0.25) < 0.5, `${name} first-quarter travel ${(at(0.25) * 100).toFixed(0)}% < 50%`);
+  }
+  // Characters survive: settle arrives early-but-gentle, hold truly holds.
+  const settle = MOTION_CURVES.settle;
+  const hold = MOTION_CURVES['hold-then-move'];
+  assert.ok(easingProgress(settle.easing, 0.25, settle.curve) > 0.3, 'settle still commits early');
+  assert.ok(easingProgress(hold.easing, 0.25, hold.curve) < 0.2, 'hold-then-move still holds first');
+  // Departure from rest: these segments follow a hold (camera
+  // glide, anticipation counter-move), so no curve may start at
+  // its peak velocity — settle used to depart at 1.57x mean and
+  // anticipate-settle at 1.95x, teleporting speed in one frame
+  // and reversing the anticipation turnaround instantly.
+  for (const [name, c] of Object.entries(MOTION_CURVES)) {
+    const at = (t: number) => easingProgress(c.easing, t, c.curve);
+    const firstFrame = at((1 / 60) / 0.55);
+    assert.ok(firstFrame < 0.035, `${name} first 60fps frame ${(firstFrame * 100).toFixed(1)}% of travel < 3.5%`);
+    // Landing velocity small, so segment joins do not kink.
+    const landing = (at(1) - at(1 - 1 / 600)) * 600;
+    assert.ok(Math.abs(landing) < 0.35, `${name} landing velocity ${landing.toFixed(2)}x is gentle`);
+  }
+  const anti = MOTION_CURVES['anticipate-settle'];
+  assert.ok(
+    easingProgress(anti.easing, 0.25, anti.curve) > easingProgress(settle.easing, 0.25, settle.curve),
+    'anticipate-settle still commits earlier than settle',
+  );
+});

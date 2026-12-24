@@ -29,6 +29,50 @@ export function readData(kind:DataKind,csv:string){const [header,...rows]=parseC
  if(kind==='dm-tree'){if(header.length!==2)throw Error('Expected label,value');if(rows.length>30)throw Error('Maximum 30 rectangles');const items=rows.map(([label,v])=>{if(!label)throw Error('Missing label');return {label,value:number(v)};}).filter(e=>e.value>0);if(!items.length)throw Error('At least one positive value is required');return {type:'tree' as const,items};}
  if(header.length<2||header.slice(1).some(v=>!v)||new Set(header.slice(1)).size!==header.length-1)throw Error('Expected time and unique named series');if(rows.some(r=>!r[0]))throw Error('Missing time label');if(kind==='dm-race'&&header.length>7)throw Error('Bar race supports up to six series');return {type:'series' as const,names:header.slice(1),times:rows.map(r=>r[0]),values:rows.map(r=>r.slice(1).map(number))};}
 export function sampleSeries(values:number[][],progress:number){const position=Math.max(0,Math.min(1,progress))*(values.length-1),i=Math.floor(position),j=Math.min(i+1,values.length-1);return values[i].map((v,k)=>v+(values[j][k]-v)*(position-i));}
+/** Reveal easing for data/geo graphics: raised-cosine (sine family,
+ * peak velocity ~1.57x average, zero velocity at both ends) so bars,
+ * shares, flows and map highlights arrive and settle instead of
+ * starting and stopping at full constant rate. Applied ONLY to
+ * reveal, never to data-time: race/line/area progress maps to the
+ * series clock and must stay linear or values would show at the
+ * wrong time. Endpoints exact, so final proportions stay truthful. */
+export function dataRevealEase(progress:number){const p=Math.max(0,Math.min(1,Number.isFinite(progress)?progress:0));return .5-.5*Math.cos(Math.PI*p);}
+/** Fractional row (0 = top) for each series in a bar race.
+ * Ranking the interpolated values directly teleports both bars a
+ * whole row in the single frame where one overtakes the other.
+ * Instead each series glides between its ranks at successive
+ * samples. Easing each interval separately (raised cosine) made
+ * row velocity collapse to zero at EVERY sample, so a bar
+ * climbing steadily 2 -> 1 -> 0 dead-stopped mid-journey at the
+ * middle sample and restarted. The glide is now a monotone cubic
+ * (Fritsch-Carlson tangents): velocity is continuous through a
+ * sample the bar passes in one direction, rest happens only at
+ * the race start/end, at a genuine direction reversal, or on a
+ * flat stretch. Monotonicity keeps the row between its two
+ * sample ranks — never overshooting into a rank it never held.
+ * Ranks at exact samples are exact, values and the series clock
+ * stay linear — only the row journey is smoothed, the way a
+ * real bar race moves. Ties keep series order, matching the
+ * rank sort, so equal bars never swap for no reason. */
+export function raceRowPositions(values:number[][],progress:number):number[]{
+ const n=values[0]?.length??0;if(!n)return[];
+ const rankAt=(row:number[])=>{const order=row.map((value,i)=>({value,i})).sort((a,b)=>b.value-a.value||a.i-b.i);const rank=new Array<number>(n);order.forEach((r,j)=>rank[r.i]=j);return rank;};
+ if(values.length<2)return rankAt(values[0]);
+ const ranks=values.map(rankAt);
+ const position=Math.max(0,Math.min(1,Number.isFinite(progress)?progress:0))*(values.length-1);
+ const i=Math.min(values.length-2,Math.floor(position)),f=position-i;
+ if(f<=0)return ranks[i];if(f>=1)return ranks[i+1];
+ const tangent=(s:number,k:number)=>{
+  if(s<=0||s>=ranks.length-1)return 0;
+  const before=ranks[s][k]-ranks[s-1][k],after=ranks[s+1][k]-ranks[s][k];
+  return before*after<=0?0:2/(1/before+1/after);
+ };
+ const f2=f*f,f3=f2*f;
+ return ranks[i].map((r,k)=>{
+  const to=ranks[i+1][k],m0=tangent(i,k),m1=tangent(i+1,k);
+  return (2*f3-3*f2+1)*r+(f3-2*f2+f)*m0+(-2*f3+3*f2)*to+(f3-f2)*m1;
+ });
+}
 export function treemap(items:{label:string;value:number}[],x:number,y:number,w:number,h:number):{label:string;value:number;x:number;y:number;w:number;h:number}[]{if(items.length===1)return [{...items[0],x,y,w,h}];const sum=items.reduce((s,r)=>s+r.value,0);let i=1,a=items[0].value;while(i<items.length-1&&a+items[i].value/2<sum/2)a+=items[i++].value;const f=a/sum;return w>=h?[...treemap(items.slice(0,i),x,y,w*f,h),...treemap(items.slice(i),x+w*f,y,w*(1-f),h)]:[...treemap(items.slice(0,i),x,y,w,h*f),...treemap(items.slice(i),x,y+h*f,w,h*(1-f))];}
 export function comparisonMetrics(values:number[]){const max=Math.max(...values),total=values.reduce((a,b)=>a+b,0);return values.map(v=>({linear:v/max,areaRadius:Math.sqrt(v/max),share:v/total,ratio:values[0]>0?v/values[0]:null}));}
 /** Fit a label into a width by shrinking the font, never clipping.
@@ -38,6 +82,41 @@ export function fitDataFont(label:string,measure:(text:string,fontSize:number)=>
  * both/all values get a bar proportional to value, capped width so
  * a dominant value is a bar, not a blob filling the panel. */
 export function comparisonBarGeometry(values:number[],box={x:70,y:26,w:104,h:116}){const max=Math.max(...values,0)||1;const step=box.h/Math.max(1,values.length);return values.map((value,i)=>({x:box.x,y:box.y+i*step,w:Math.min(box.w,box.w*value/max),h:Math.min(16,Math.max(7,step-6)),value}));}
+/** Sankey node stacks fill the plot height at any node count.
+ * Node height used to be value/total*(118-7*7) with a 7-unit gap
+ * after every node, whatever the count: the default two-source
+ * chart stacked only 26..109 of the 26..144 plot (ribbons drawn
+ * at 62% of the height the plot allows, the bottom third empty),
+ * while eight sources stacked to y=151, past the plot bottom.
+ * The scale now derives from the fuller side: available height
+ * is the plot minus that side's gaps, so its stack fills
+ * 26..144 exactly, and the sparser side — same ribbon scale, so
+ * ribbon heights still match both node segments — centres in
+ * the plot. Eight-and-eight keeps the old scale (69) exactly. */
+export const FLOW_PLOT_TOP=26;
+export const FLOW_PLOT_HEIGHT=118;
+export const FLOW_NODE_GAP=7;
+export function flowLayout(edges:{source:string;target:string;value:number}[]){
+ const total=edges.reduce((s,e)=>s+e.value,0)||1;
+ const side=(key:'source'|'target')=>[...new Set(edges.map(e=>e[key]))].map(name=>({name,value:edges.filter(e=>e[key]===name).reduce((s,e)=>s+e.value,0)}));
+ const sources=side('source'),targets=side('target');
+ const available=FLOW_PLOT_HEIGHT-FLOW_NODE_GAP*(Math.max(sources.length,targets.length)-1);
+ const scale=available/total;
+ const place=(nodes:{name:string;value:number}[])=>{
+  const stack=available+FLOW_NODE_GAP*(nodes.length-1);
+  let y=FLOW_PLOT_TOP+(FLOW_PLOT_HEIGHT-stack)/2;
+  return nodes.map((n,i)=>{const placed={name:n.name,y,h:n.value*scale,i};y+=placed.h+FLOW_NODE_GAP;return placed;});
+ };
+ return {scale,sources:place(sources),targets:place(targets)};
+}
+/** Layer-alpha truth: every local alpha below MULTIPLIES the caller's
+ * ctx.globalAlpha, never replaces it. Preview fades the whole graphic
+ * canvas by CSS, but export sets ctx.globalAlpha to the layer's
+ * entrance/exit opacity — the treemap boxes, Sankey ribbons and area
+ * fill used to assign absolute alpha, so at 10% layer opacity they
+ * still drew at up to full strength in the export while the preview
+ * showed them faded. Same *= family animated/vector/scene/particle
+ * graphics already use; at full layer opacity nothing changes. */
 export function drawDataMotion(ctx:CanvasRenderingContext2D,kind:DataKind,t:number,style:{color?:string;secondaryColor?:string;dataMotion?:DataMotionData}){
  const d=style.dataMotion??defaultData(kind),progress=Math.max(0,Math.min(1,t/Math.max(.1,Number.isFinite(d.duration)?d.duration:5))),colors=[style.color||'#80d4c7',style.secondaryColor||'#f3b866','#8da9e8','#dc95af','#a1bd78','#b6a1e5','#e58a64','#69b1d3','#c2c76d','#dc8dd7','#8bb9a5','#b8a095'];const color=(i:number)=>colors[i%colors.length];const ink=d.textColor||'#cbd5e1';
  const text=(s:string,x:number,y:number,size=9,align:CanvasTextAlign='left',max=220)=>{ctx.fillStyle=ink;ctx.font=`600 ${size}px sans-serif`;ctx.textAlign=align;ctx.fillText(s,x,y,max);};const measure=(s:string,size:number)=>{ctx.font=`600 ${size}px sans-serif`;return ctx.measureText(s).width;};const rect=(x:number,y:number,w:number,h:number,c:string)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h);};const line=(pts:number[][],c:string,width=1)=>{ctx.beginPath();pts.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.strokeStyle=c;ctx.lineWidth=width;ctx.stroke();};const fmt=(v:number)=>Number(v.toPrecision(4)).toLocaleString('en-US')+(d.unit?' '+d.unit:'');
@@ -45,20 +124,20 @@ export function drawDataMotion(ctx:CanvasRenderingContext2D,kind:DataKind,t:numb
  if(data.type==='comparison'){
  const items=data.items,metrics=comparisonMetrics(items.map(i=>i.value)),n=items.length;
  const exact=(v:number)=>v.toLocaleString('en-US',{maximumSignificantDigits:15})+(d.unit?' '+d.unit:'');
- const reveal=Math.max(0,Math.min(1,progress));
+ const reveal=dataRevealEase(progress);
  if(kind==='dm-circles'){
  const cell=220/n,rMax=Math.min(39,cell/2-4);items.forEach((item,i)=>{const x=10+cell*(i+.5),r=rMax*metrics[i].areaRadius*Math.sqrt(reveal);ctx.beginPath();ctx.arc(x,76,r,0,Math.PI*2);ctx.fillStyle=color(i);ctx.fill();if(d.labels){text(item.label,x,127,fitDataFont(item.label,measure,cell-4,9,7),'center',cell-3);text(exact(item.value),x,140,fitDataFont(exact(item.value),measure,cell-4,10,7),'center',cell-3);}});text('Circle area represents value',120,153,6,'center');return;}
  if(kind==='dm-share'){
  let x=10;ctx.save();ctx.beginPath();ctx.rect(10,38,220*reveal,24);ctx.clip();items.forEach((item,i)=>{const w=220*metrics[i].share;rect(x,38,w,24,color(i));x+=w;});ctx.restore();if(d.labels)items.forEach((item,i)=>{const col=i%2,y=82+Math.floor(i/2)*23,lx=12+col*112;rect(lx,y-6,6,6,color(i));text(item.label,lx+10,y,7,'left',98);text(`${(metrics[i].share*100).toFixed(2)}% · ${exact(item.value)}`,lx+10,y+10,6,'left',98);});return;}
  const bars=comparisonBarGeometry(items.map(i=>i.value));items.forEach((item,i)=>{const bar=bars[i],y=bar.y,w=bar.w*reveal;if(d.labels)text(item.label,65,y+bar.h/2+3,fitDataFont(item.label,measure,58,9,7),'right',58);rect(bar.x,y,w,bar.h,color(i));if(kind==='dm-scale'&&w>0){line([[bar.x,y+bar.h+3],[bar.x+w,y+bar.h+3]],color(i),.7);line([[bar.x,y+bar.h],[bar.x,y+bar.h+6]],color(i),.7);line([[bar.x+w,y+bar.h],[bar.x+w,y+bar.h+6]],color(i),.7);}const shown=kind==='dm-ratio'?Number(metrics[i].ratio!.toPrecision(4))+'×':exact(item.value);text(shown,182,y+bar.h/2+3,fitDataFont(shown,measure,54,10,7),'left',54);});line([[70,22],[70,146]],ink,.7);if(kind==='dm-ratio')text('Reference: '+items[0].label+' = '+exact(items[0].value),120,155,8,'center');else text('Common zero baseline',120,155,8,'center');return;
  }
- if(data.type==='tree'){const boxes=treemap([...data.items].sort((a,b)=>b.value-a.value),10,24,220,126);boxes.forEach((b,i)=>{ctx.save();ctx.globalAlpha=Math.max(0,Math.min(1,progress*boxes.length-i));rect(b.x+1,b.y+1,Math.max(0,b.w-2),Math.max(0,b.h-2),color(i));if(d.labels&&b.w>18&&b.h>17){ctx.save();ctx.beginPath();ctx.rect(b.x,b.y,b.w,b.h);ctx.clip();text(b.label,b.x+4,b.y+10,7,'left',b.w-7);text(fmt(b.value),b.x+4,b.y+20,7,'left',b.w-7);ctx.restore();}ctx.restore();});return;}
- if(data.type==='flow'){const total=data.edges.reduce((s,e)=>s+e.value,0);const nodes=(key:'source'|'target')=>{const names=[...new Set(data.edges.map(e=>e[key]))];let y=26;return new Map(names.map((name,i)=>{const h=data.edges.filter(e=>e[key]===name).reduce((s,e)=>s+e.value,0)/total*(118-7*7);const n={y,h,offset:0,i};y+=h+7;return [name,n];}));};const a=nodes('source'),b=nodes('target');data.edges.forEach(e=>{const l=a.get(e.source)!,r=b.get(e.target)!,h=e.value/total*69,y=l.y+l.offset,z=r.y+r.offset;l.offset+=h;r.offset+=h;ctx.save();ctx.beginPath();ctx.rect(51,20,138*progress,140);ctx.clip();ctx.beginPath();ctx.moveTo(51,y);ctx.bezierCurveTo(110,y,130,z,189,z);ctx.lineTo(189,z+h);ctx.bezierCurveTo(130,z+h,110,y+h,51,y+h);ctx.closePath();ctx.globalAlpha=.55;ctx.fillStyle=color(l.i);ctx.fill();ctx.restore();});for(const [name,n] of a){rect(43,n.y,8,n.h,color(n.i));if(d.labels)text(name,40,n.y+n.h/2+2,6,'right',38);}for(const [name,n] of b){rect(189,n.y,8,n.h,color(n.i));if(d.labels)text(name,200,n.y+n.h/2+2,6,'left',38);}return;}
+ if(data.type==='tree'){const boxes=treemap([...data.items].sort((a,b)=>b.value-a.value),10,24,220,126);boxes.forEach((b,i)=>{ctx.save();ctx.globalAlpha*=dataRevealEase(progress*boxes.length-i);rect(b.x+1,b.y+1,Math.max(0,b.w-2),Math.max(0,b.h-2),color(i));if(d.labels&&b.w>18&&b.h>17){ctx.save();ctx.beginPath();ctx.rect(b.x,b.y,b.w,b.h);ctx.clip();text(b.label,b.x+4,b.y+10,7,'left',b.w-7);text(fmt(b.value),b.x+4,b.y+20,7,'left',b.w-7);ctx.restore();}ctx.restore();});return;}
+ if(data.type==='flow'){const layout=flowLayout(data.edges);const nodes=(placed:{name:string;y:number;h:number;i:number}[])=>new Map(placed.map(n=>[n.name,{...n,offset:0}]));const a=nodes(layout.sources),b=nodes(layout.targets);data.edges.forEach(e=>{const l=a.get(e.source)!,r=b.get(e.target)!,h=e.value*layout.scale,y=l.y+l.offset,z=r.y+r.offset;l.offset+=h;r.offset+=h;ctx.save();ctx.beginPath();ctx.rect(51,20,138*dataRevealEase(progress),140);ctx.clip();ctx.beginPath();ctx.moveTo(51,y);ctx.bezierCurveTo(110,y,130,z,189,z);ctx.lineTo(189,z+h);ctx.bezierCurveTo(130,z+h,110,y+h,51,y+h);ctx.closePath();ctx.globalAlpha*=.55;ctx.fillStyle=color(l.i);ctx.fill();ctx.restore();});for(const [name,n] of a){rect(43,n.y,8,n.h,color(n.i));if(d.labels)text(name,40,n.y+n.h/2+2,6,'right',38);}for(const [name,n] of b){rect(189,n.y,8,n.h,color(n.i));if(d.labels)text(name,200,n.y+n.h/2+2,6,'left',38);}return;}
  const {names,times,values}=data;
- if(kind==='dm-race'){const current=sampleSeries(values,progress),rank=current.map((value,i)=>({value,i})).sort((a,b)=>b.value-a.value||a.i-b.i),max=Math.max(0,...values.flat())||1,step=116/names.length;rank.forEach((r,j)=>{const y=25+j*step;rect(55,y,140*r.value/max,Math.min(14,step-3),color(r.i));if(d.labels){text(names[r.i],51,y+9,7,'right',45);text(fmt(r.value),Math.min(205,59+140*r.value/max),y+9,7,'left',33);}});text(times[Math.min(times.length-1,Math.floor(progress*(times.length-1)))],228,153,8,'right');return;}
+ if(kind==='dm-race'){const current=sampleSeries(values,progress),rows=raceRowPositions(values,progress),max=Math.max(0,...values.flat())||1,step=116/names.length;current.map((value,i)=>({value,i})).sort((a,b)=>a.value-b.value||a.i-b.i).forEach(r=>{const y=25+rows[r.i]*step;rect(55,y,140*r.value/max,Math.min(14,step-3),color(r.i));if(d.labels){text(names[r.i],51,y+9,7,'right',45);text(fmt(r.value),Math.min(205,59+140*r.value/max),y+9,7,'left',33);}});text(times[Math.min(times.length-1,Math.floor(progress*(times.length-1)))],228,153,8,'right');return;}
  const min=Math.min(0,...values.flat()),max=Math.max(0,...values.flat()),range=max-min||1,X=(i:number)=>35+i/Math.max(1,times.length-1)*195,Y=(v:number)=>119-(v-min)/range*91;
  for(let i=0;i<=4;i++){const v=min+range*i/4,y=Y(v);line([[35,y],[230,y]],'#52606d',.4);if(d.labels)text(fmt(v),32,y+2,6,'right',30);}line([[35,Y(0)],[230,Y(0)]],ink,.6);
  const pos=progress*(times.length-1),last=Math.floor(pos),partial=sampleSeries(values,progress);
- names.forEach((name,k)=>{const points=values.slice(0,last+1).map((v,i)=>[X(i),Y(v[k])]);if(last<values.length-1)points.push([X(pos),Y(partial[k])]);if(kind==='dm-area'){ctx.save();ctx.globalAlpha=.24;ctx.beginPath();ctx.moveTo(points[0][0],Y(0));points.forEach(([x,y])=>ctx.lineTo(x,y));ctx.lineTo(points[points.length-1][0],Y(0));ctx.closePath();ctx.fillStyle=color(k);ctx.fill();ctx.restore();}line(points,color(k),1.6);ctx.beginPath();ctx.arc(points[points.length-1][0],points[points.length-1][1],2,0,Math.PI*2);ctx.fillStyle=color(k);ctx.fill();if(d.labels){const lx=10+(k%4)*57,ly=140+Math.floor(k/4)*8;rect(lx,ly-4,5,5,color(k));text(name,lx+7,ly,6,'left',48);}});
+ names.forEach((name,k)=>{const points=values.slice(0,last+1).map((v,i)=>[X(i),Y(v[k])]);if(last<values.length-1)points.push([X(pos),Y(partial[k])]);if(kind==='dm-area'){ctx.save();ctx.globalAlpha*=.24;ctx.beginPath();ctx.moveTo(points[0][0],Y(0));points.forEach(([x,y])=>ctx.lineTo(x,y));ctx.lineTo(points[points.length-1][0],Y(0));ctx.closePath();ctx.fillStyle=color(k);ctx.fill();ctx.restore();}line(points,color(k),1.6);ctx.beginPath();ctx.arc(points[points.length-1][0],points[points.length-1][1],2,0,Math.PI*2);ctx.fillStyle=color(k);ctx.fill();if(d.labels){const lx=10+(k%4)*57,ly=140+Math.floor(k/4)*8;rect(lx,ly-4,5,5,color(k));text(name,lx+7,ly,6,'left',48);}});
  if(d.labels){text(times[0],35,129,6);text(times[times.length-1],230,129,6,'right');}
 }

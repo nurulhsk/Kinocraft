@@ -238,3 +238,86 @@ test('exit choreography orders, waits for reveal, and reduces cleanly', () => {
   assert.equal(kineticExitPoseAt(unit, reduced.startTime - 1).opacity, 1);
   assert.equal(kineticExitPoseAt(unit, reduced.endTime + 1).visible, false);
 });
+
+test('kinetic easings depart/settle family: bounded peak velocity, exact endpoints', async () => {
+  const { kineticEasing } = await import('./typeKinetic');
+  for (const name of ['easeOutCubic', 'easeInOutCubic'] as const) {
+    assert.equal(kineticEasing(name, 0), 0);
+    assert.equal(kineticEasing(name, 1), 1);
+    let peak = 0, prev = 0;
+    for (let i = 1; i <= 60; i++) { const v = kineticEasing(name, i / 60); peak = Math.max(peak, (v - prev) * 60); prev = v; }
+    assert.ok(peak < 1.7, `${name} peak velocity ${peak}`);
+  }
+  assert.ok(kineticEasing('easeOutCubic', 0.25) < 0.45); // cubic was 0.58
+  // Departure: sine-out put 5.81% of travel in the first 60fps
+  // frame of a default 0.45s unit; depart quintic ~2.67%.
+  assert.ok(kineticEasing('easeOutCubic', 1 / 27) < 0.035,
+    `first frame ${kineticEasing('easeOutCubic', 1 / 27)}`);
+  assert.ok(Math.abs(kineticEasing('easeOutCubic', 0.5) - 0.7) < 0.01);
+  assert.ok(Math.abs(kineticEasing('easeInOutCubic', 0.5) - 0.5) < 1e-9);
+});
+
+test('kinetic easeOutBack is a spring from rest — no first-frame teleport', async () => {
+  const { kineticEasing } = await import('./typeKinetic');
+  // Stock easeOutBack (c=1.2) started at 4.2x mean velocity: 14.8% of
+  // travel in the first 60fps frame of a default 0.45s unit, 74.7% by
+  // the first quarter; clamped pose/counter progress hit 1 at ~45% of
+  // the unit and froze. Spring keeps the ~5% overshoot character.
+  assert.equal(kineticEasing('easeOutBack', 0), 0);
+  assert.equal(kineticEasing('easeOutBack', 1), 1);
+  assert.ok(kineticEasing('easeOutBack', 1 / 27) < 0.03,
+    `first frame ${kineticEasing('easeOutBack', 1 / 27)}`); // stock: 0.148
+  assert.ok(kineticEasing('easeOutBack', 0.25) < 0.6,
+    `first quarter ${kineticEasing('easeOutBack', 0.25)}`); // stock: 0.747
+  let peak = 0, prev = 0, max = 0;
+  for (let i = 1; i <= 600; i++) {
+    const v = kineticEasing('easeOutBack', i / 600);
+    peak = Math.max(peak, Math.abs(v - prev) * 600);
+    max = Math.max(max, v);
+    prev = v;
+  }
+  assert.ok(peak < 3.2, `peak velocity ${peak}`); // stock: 4.2 at t=0
+  assert.ok(max > 1.04 && max < 1.08, `overshoot ${max}`); // stock: ~1.053
+  // Clamped progress reaches the target later than the stock curve's
+  // ~45% crossing: a counter on this easing is still counting at 48%
+  // and lands exactly at the end.
+  const counter = planCounter('100', { duration: 1, easing: 'easeOutBack' });
+  assert.ok(counterValueAt(counter, 0.48) < 100, String(counterValueAt(counter, 0.48)));
+  assert.equal(counterValueAt(counter, 1), 100);
+  // Wiring: pose opacity/translate on easeOutBack rise from rest too.
+  const plan = planKineticReveal('hello world', { duration: 0.45, stagger: 0.2 });
+  const [first] = animated(plan);
+  const firstFrame = kineticPoseAt(first, first.start + 1 / 60, 'easeOutBack');
+  assert.ok(firstFrame.opacity < 0.03, `first-frame opacity ${firstFrame.opacity}`);
+  assert.ok(Math.abs(firstFrame.translateY - first.fromTranslateY) < first.fromTranslateY * 0.03);
+});
+
+test('kinetic scale rises to peak then settles — no snap at raw=1', async () => {
+  const { kineticSettleScale } = await import('./typeKinetic');
+  // Strong-beat unit: from 0.92, peak 1.06, settle 1. Old curve held ~1.06
+  // until the frame raw hit 1, then teleported to 1.00 (6% shrink).
+  assert.equal(kineticSettleScale(0.92, 1, 1.06, 0), 0.92);
+  assert.ok(Math.abs(kineticSettleScale(0.92, 1, 1.06, 0.65) - 1.06) < 1e-9);
+  assert.equal(kineticSettleScale(0.92, 1, 1.06, 1), 1);
+  // Mid-settle is halfway between peak and final size.
+  assert.ok(Math.abs(kineticSettleScale(0.92, 1, 1.06, 0.825) - 1.03) < 1e-9);
+  // Never above the capped peak; reduced-motion unit stays exactly 1.
+  for (let i = 0; i <= 200; i++) {
+    assert.ok(kineticSettleScale(0.92, 1, 1.08, i / 200) <= KINETIC_CAPS.maxPeakScale + 1e-9);
+    assert.equal(kineticSettleScale(1, 1, 1, i / 200), 1);
+  }
+  // 60fps sampling of a default 0.45s unit: largest frame step is a small
+  // fraction of the old 0.06 settle snap, including across raw=1.
+  const plan = planKineticReveal('hello world', { duration: 0.45, stagger: 0.2, beats: [{ time: 0, strength: 1 }] });
+  const [first] = animated(plan);
+  assert.ok(first.peakScale > 1.03, String(first.peakScale));
+  let prev = kineticPoseAt(first, first.start).scale;
+  let maxStep = 0;
+  for (let t = first.start + 1 / 60; t <= first.end + 2 / 60; t += 1 / 60) {
+    const s = kineticPoseAt(first, t).scale;
+    maxStep = Math.max(maxStep, Math.abs(s - prev));
+    prev = s;
+  }
+  assert.ok(maxStep < 0.02, `max 60fps scale step ${maxStep}`);
+  assert.equal(kineticPoseAt(first, first.end).scale, 1);
+});

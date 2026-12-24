@@ -115,10 +115,33 @@ export function kineticEasing(name: KineticEasing, p: number): number {
   const t = clamp(fin(p, 0), 0, 1);
   switch (name) {
     case 'linear': return t;
-    case 'easeInOutCubic': return t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
-    // Overshoot is deliberately small; callers cap the resulting scale.
-    case 'easeOutBack': { const c = 1.2; return 1 + (c + 1) * (t - 1) ** 3 + c * (t - 1) ** 2; }
-    default: return 1 - (1 - t) ** 3;
+    // Names kept for API compatibility; curves are the depart/settle
+    // family shared with layer/type/lyric motion. True cubic peaked
+    // at 3x mean velocity (58% of travel in the first quarter, then
+    // crawl) — the stuck-then-rush jitter. Ease-in-out keeps the
+    // raised cosine (zero slope at both ends); ease-out below is
+    // the depart quintic, not sine-out.
+    case 'easeInOutCubic': return (1 - Math.cos(t * Math.PI)) / 2;
+    // Back overshoot as a true damped spring released from rest — the
+    // same spring as timeline/motionComposer. The stock easeOutBack
+    // polynomial (c=1.2) started at 4.2x mean velocity: 14.8% of the
+    // whole travel inside the first 60fps frame of a default 0.45s
+    // unit, 74.7% by the first quarter, and because pose/counter
+    // callers clamp eased progress to 1, opacity/translate/count
+    // finished at ~45% of the unit and sat frozen while scale kept
+    // settling. This overshoots the same ~5.7% (stock: ~5.3%), peaks
+    // ~2.9x, departs at zero velocity and settles exactly on 1.
+    case 'easeOutBack':
+      if (t <= 0) return 0;
+      if (t >= 1) return 1;
+      return 1 - Math.exp(-4 * t) * (Math.cos(4.676 * t) + 0.8554 * Math.sin(4.676 * t)) - 0.01624 * t;
+    // Ease-out depart quintic (timeline easeOutDepart): sine-out
+    // velocity is maximal at t=0 (1.57x mean; 5.81% of travel in
+    // the first 60fps frame of a default 0.45s unit), so a kinetic
+    // word teleported to full speed. Quintic departs at 0.6x,
+    // peaks ~1.65x, keeps 70%-by-midpoint character, first frame
+    // ~2.67%, endpoints exact.
+    default: return t <= 0 ? 0 : t >= 1 ? 1 : t * (0.6 + t * (3.4 + t * (-3.8 + 0.8 * t * t)));
   }
 }
 
@@ -328,13 +351,34 @@ export function toReducedMotionPlan(plan: KineticPlan): KineticPlan {
 
 export interface KineticPose { progress: number; opacity: number; scale: number; translateY: number; visible: boolean }
 
+/**
+ * Reveal scale trajectory: rise fromScale -> peakScale over the first 65%
+ * (sine ease-out, arriving at the peak at rest), then settle
+ * peakScale -> toScale over the last 35% on a raised cosine (zero slope at
+ * both ends). The old curve eased monotonically up to the peak and then
+ * snapped to toScale in the single frame raw reached 1 — a 2-6% shrink
+ * teleport at the settle moment, preview and export alike. Endpoints and
+ * the peak are exact; scale never exceeds the capped peak.
+ */
+export function kineticSettleScale(fromScale: number, toScale: number, peakScale: number, raw: number): number {
+  const t = clamp(fin(raw, 0), 0, 1);
+  const from = fin(fromScale, 1);
+  const to = fin(toScale, 1);
+  const peak = clamp(Math.max(fin(peakScale, to), from, to), 0, KINETIC_CAPS.maxPeakScale);
+  if (t <= 0) return from;
+  if (t >= 1) return to;
+  const PEAK_AT = 0.65;
+  if (t < PEAK_AT) return from + (peak - from) * Math.sin((t / PEAK_AT) * Math.PI / 2);
+  const q = (t - PEAK_AT) / (1 - PEAK_AT);
+  return peak + (to - peak) * ((1 - Math.cos(q * Math.PI)) / 2);
+}
+
 /** Sample one reveal unit. Scale never exceeds the unit's capped peak. */
 export function kineticPoseAt(unit: KineticUnit, time: number, easing: KineticEasing = 'easeOutCubic'): KineticPose {
   if (!unit.animated) return { progress: 1, opacity: 1, scale: 1, translateY: 0, visible: true };
   const raw = unit.duration > 0 ? clamp((fin(time, 0) - unit.start) / unit.duration, 0, 1) : (time >= unit.start ? 1 : 0);
   const e = kineticEasing(easing, raw);
-  const scale = raw >= 1 ? unit.toScale
-    : clamp(unit.fromScale + (unit.peakScale - unit.fromScale) * clamp(e, 0, 1), 0, KINETIC_CAPS.maxPeakScale);
+  const scale = kineticSettleScale(unit.fromScale, unit.toScale, unit.peakScale, raw);
   return {
     progress: raw,
     opacity: clamp(unit.fromOpacity + (unit.toOpacity - unit.fromOpacity) * clamp(e, 0, 1), 0, 1),

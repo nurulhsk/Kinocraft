@@ -60,6 +60,83 @@ test('eased segments settle to zero velocity at keyframes', () => {
   assert.ok(cameraPathVelocity(eased, 1).panSpeedPctPerSec > 0);
 });
 
+test('catmull-rom eases out of and into rest at the endpoints', () => {
+  // Held at rest outside the range, so endpoint velocity must be zero too:
+  // a secant endpoint tangent started the camera at full speed frame one.
+  const twoKey: CameraPath = {
+    keyframes: [
+      { timeSec: 0, pose: { x: 40, y: 50, zoom: 1.4 } },
+      { timeSec: 4, pose: { x: 60, y: 50, zoom: 2 } },
+    ],
+  };
+  for (const path of [twoKey, threeKey]) {
+    const end = path === twoKey ? 4 : 5;
+    // Just inside the range, where the held-pose shortcut no longer applies.
+    for (const t of [1e-4, end - 1e-4]) {
+      const v = cameraPathVelocity(path, t);
+      assert.ok(v.panSpeedPctPerSec < 0.01, `t=${t} pan ${v.panSpeedPctPerSec}`);
+      assert.ok(Math.abs(v.zoomRatePerSec) < 0.001, `t=${t} zoom ${v.zoomRatePerSec}`);
+    }
+  }
+  // Two-key peak speed is smoothstep's 1.5x the 5 pct/s average, and the
+  // first 60fps frame step is a small fraction of the average step.
+  let peak = 0;
+  for (let f = 0; f <= 240; f++) peak = Math.max(peak, cameraPathVelocity(twoKey, f / 60).panSpeedPctPerSec);
+  assert.ok(peak <= 7.5 + 1e-9, `peak ${peak}`);
+  const firstStep = sampleCameraPath(twoKey, 1 / 60).x - 40;
+  assert.ok(firstStep < 0.2 * (5 / 60), `first step ${firstStep}`);
+  // Interior continuity is untouched.
+  assert.ok(near(cameraPathVelocity(threeKey, 2).xPctPerSec, 3.4, 1e-9));
+});
+
+test('catmull-rom never overshoots a segment or drifts backwards', () => {
+  // Raw finite-difference tangents overshot uneven keys: a flat segment
+  // before a jump drifted the camera ~0.9% of frame backwards and dipped
+  // zoom ~3% before the push-in. Monotone limiting keeps every dimension
+  // inside its segment's endpoint range on the 60fps grid.
+  const paths: CameraPath[] = [
+    { keyframes: [
+      { timeSec: 0, pose: { x: 50, y: 50, zoom: 1 } },
+      { timeSec: 1, pose: { x: 50, y: 50, zoom: 1 } },
+      { timeSec: 2, pose: { x: 62, y: 44, zoom: 1.5 } },
+    ] },
+    { keyframes: [
+      { timeSec: 0, pose: { x: 40, y: 58, zoom: 1.6 } },
+      { timeSec: 0.4, pose: { x: 58, y: 58, zoom: 1.6 } },
+      { timeSec: 3, pose: { x: 58, y: 42, zoom: 1.3 } },
+      { timeSec: 3.5, pose: { x: 44, y: 42, zoom: 1.3 } },
+    ] },
+    { keyframes: [
+      { timeSec: 0, pose: { x: 45, y: 50, zoom: 1.2 } },
+      { timeSec: 2, pose: { x: 55, y: 42, zoom: 1.5 } },
+      { timeSec: 5, pose: { x: 62, y: 48, zoom: 1.35 } },
+    ] },
+  ];
+  for (const path of paths) {
+    const keys = path.keyframes;
+    for (let f = 0; f <= Math.ceil(keys[keys.length - 1].timeSec * 60); f++) {
+      const t = f / 60;
+      let i = 0;
+      while (i < keys.length - 2 && t > keys[i + 1].timeSec) i++;
+      const a = keys[i].pose;
+      const b = keys[i + 1].pose;
+      const p = sampleCameraPath(path, t);
+      for (const field of ['x', 'y', 'zoom'] as const) {
+        const lo = Math.min(a[field], b[field]) - 1e-9;
+        const hi = Math.max(a[field], b[field]) + 1e-9;
+        assert.ok(p[field] >= lo && p[field] <= hi,
+          `t=${t} ${field}=${p[field]} outside [${lo}, ${hi}]`);
+      }
+    }
+  }
+  // Interior velocity continuity survives limiting.
+  const eps = 1e-4;
+  const before = cameraPathVelocity(paths[0], 1 - eps);
+  const after = cameraPathVelocity(paths[0], 1 + eps);
+  assert.ok(near(before.xPctPerSec, after.xPctPerSec, 0.01));
+  assert.ok(near(before.zoomRatePerSec, after.zoomRatePerSec, 0.001));
+});
+
 test('sampling is deterministic and invalid input stays finite', () => {
   assert.deepEqual(sampleCameraPath(threeKey, 1.37), sampleCameraPath(threeKey, 1.37));
   const messy: CameraPath = {

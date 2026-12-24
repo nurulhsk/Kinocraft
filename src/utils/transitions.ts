@@ -153,14 +153,28 @@ export function getTransitionShortLabel(transition?: TransitionType): string {
 }
 
 export function getTransitionDuration(
-  scene: Pick<Scene, 'transition' | 'transitionDuration'>
+  scene: Pick<Scene, 'transition' | 'transitionDuration'> & { duration?: number }
 ): number {
   const canonical = normalizeTransitionType(scene.transition);
   if (canonical === 'cut') return 0;
   const fallback = TRANSITION_ITEM_MAP[canonical].defaultDuration;
   const raw = scene.transitionDuration ?? fallback;
   if (!Number.isFinite(raw)) return fallback;
-  return Math.max(0.2, Math.min(1.5, Number(raw.toFixed(2))));
+  const clamped = Math.max(0.2, Math.min(1.5, Number(raw.toFixed(2))));
+  // Scene-length truth: the bridge is spent from the INCOMING
+  // scene's own time, but its length never looked at that scene.
+  // A 0.9s bridge into a 0.8s caption scene meant the scene
+  // never reached full presence at all — the next scene started
+  // while this one was still dissolving in, a perpetual ghost
+  // whose subject/hero never became readable. Cap the bridge at
+  // 45% of the incoming scene so at least 55% of every scene is
+  // fully present; long scenes keep their chosen duration.
+  const sceneDuration = scene.duration;
+  if (sceneDuration !== undefined && Number.isFinite(sceneDuration) && sceneDuration > 0) {
+    const cap = Math.floor(sceneDuration * 0.45 * 60) / 60; // 60fps grid
+    if (cap > 0 && clamped > cap) return Number(cap.toFixed(3));
+  }
+  return clamped;
 }
 
 /**
@@ -237,19 +251,50 @@ export function resolveInspectorBridge(
   };
 }
 
-function easeInOutCubic(t: number): number {
-  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+/**
+ * Raised-cosine ease. Velocity truth: cubic peaks at 3x average
+ * speed and quint at 5x, so a 0.5s slide barely moved for the
+ * first quarter, then jumped ~17% of the frame per 60fps frame
+ * mid-bridge — read on screen as stuck, then a rush (jitter).
+ * Sine peaks at pi/2 (~1.57x average): gentle zero-velocity ends,
+ * no stuck quarter, no mid-bridge lurch, for blends and spatial
+ * travel alike.
+ */
+function easeInOutSine(t: number): number {
+  return (1 - Math.cos(Math.PI * t)) / 2;
 }
 
-function easeInOutQuint(t: number): number {
-  return t < 0.5 ? 16 * Math.pow(t, 5) : 1 - Math.pow(-2 * t + 2, 5) / 2;
+export interface TransitionLayerCss {
+  opacity: number;
+  transform?: string;
+  filter?: string;
+  clipPath?: string;
 }
 
-/** Expo-style decelerate (normalized, exact endpoints) for the zoom handoff. */
-function easeOutExpo(t: number): number {
-  if (t <= 0) return 0;
-  if (t >= 1) return 1;
-  return (1 - Math.pow(2, -6 * t)) / (1 - Math.pow(2, -6));
+/**
+ * The one CSS rendering of a bridge layer frame, shared by the
+ * preview's outgoing layer, incoming layer AND first-scene intro.
+ * The intro used to hand-roll opacity+scale only, so a slide /
+ * slide-up / wipe first scene sat fully present and static in
+ * preview while export slid/clipped it in over black (85% off-
+ * frame at quarter progress), and a blur-dissolve intro previewed
+ * sharp while export racked focus — preview judgement did not
+ * match the exported video. One helper, every layer, same frame
+ * the exporter composites.
+ */
+export function transitionLayerCss(frame: TransitionLayerFrame): TransitionLayerCss {
+  const transforms: string[] = [];
+  if (frame.translateXPct !== 0) transforms.push(`translateX(${frame.translateXPct.toFixed(2)}%)`);
+  if (frame.translateYPct !== 0) transforms.push(`translateY(${frame.translateYPct.toFixed(2)}%)`);
+  if (frame.scale !== 1) transforms.push(`scale(${frame.scale.toFixed(4)})`);
+  return {
+    opacity: frame.opacity,
+    ...(transforms.length > 0 ? { transform: transforms.join(' ') } : {}),
+    ...(frame.blurPx > 0.05 ? { filter: `blur(${frame.blurPx.toFixed(2)}px)` } : {}),
+    ...(frame.clipInsetRightPct > 0.05
+      ? { clipPath: `inset(0 ${frame.clipInsetRightPct.toFixed(2)}% 0 0)` }
+      : {}),
+  };
 }
 
 /**
@@ -262,13 +307,8 @@ export function computeBridgeTransitionFrames(
 ): BridgeTransitionFrames {
   const canonical = normalizeTransitionType(transition);
   const p = Number.isFinite(rawProgress)?Math.max(0,Math.min(1,rawProgress)):0;
-  // Spatial bridges (slide / push-up / wipe) travel on easeInOutQuint so the
-  // frame eases in, moves through the middle, and settles with no linear
-  // segment or velocity kink at either end. Blends keep the gentler cubic so
-  // opacity does not bunch up in the middle of the dissolve.
-  const smooth = easeInOutCubic(p);
-  const spatial = easeInOutQuint(p);
-  const crisp = easeOutExpo(p);
+  const smooth = easeInOutSine(p);
+  const spatial = smooth;
 
   const neutralIncoming: TransitionLayerFrame = {
     opacity: 1,
@@ -296,10 +336,21 @@ export function computeBridgeTransitionFrames(
     };
   }
 
+  // Compositing truth (played-preview flaw): the incoming frame is
+  // drawn OVER the outgoing one, so fading BOTH double-counts —
+  // outgoing at (1-s) under incoming at s contributes only (1-s)^2
+  // and the missing s(1-s) shows the black/stage behind: mid-
+  // dissolve was 25% outgoing / 50% incoming / 25% black, a muddy
+  // dip where the outgoing scene vanished early. A true cross-
+  // dissolve keeps the outgoing frame at full presence underneath
+  // and lets the incoming alpha alone do the blend. Same for
+  // blur/zoom/slide: the incoming frame covers, it does not need
+  // the outgoing to pre-fade. Only dip-black fades both, on
+  // purpose, through its black overlay.
   switch (canonical) {
     case 'dissolve':
       return {
-        outgoing: { ...hiddenOutgoing, opacity: 1 - smooth },
+        outgoing: { ...hiddenOutgoing, opacity: 1 },
         incoming: { ...neutralIncoming, opacity: smooth },
         blackOverlayOpacity: 0,
       };
@@ -308,7 +359,7 @@ export function computeBridgeTransitionFrames(
       return {
         outgoing: {
           ...hiddenOutgoing,
-          opacity: 1 - spatial * 0.25,
+          opacity: 1,
           translateXPct: -spatial * 100,
         },
         incoming: {
@@ -323,7 +374,7 @@ export function computeBridgeTransitionFrames(
       return {
         outgoing: {
           ...hiddenOutgoing,
-          opacity: 1 - spatial * 0.25,
+          opacity: 1,
           translateYPct: -spatial * 100,
         },
         incoming: {
@@ -338,13 +389,13 @@ export function computeBridgeTransitionFrames(
       return {
         outgoing: {
           ...hiddenOutgoing,
-          opacity: 1 - smooth,
+          opacity: 1,
           scale: 1 + smooth * 0.14,
         },
         incoming: {
           ...neutralIncoming,
-          opacity: crisp,
-          scale: 0.88 + 0.12 * crisp,
+          opacity: smooth,
+          scale: 0.88 + 0.12 * smooth,
         },
         blackOverlayOpacity: 0,
       };
@@ -367,7 +418,7 @@ export function computeBridgeTransitionFrames(
       return {
         outgoing: {
           ...hiddenOutgoing,
-          opacity: 1 - smooth,
+          opacity: 1,
           blurPx: smooth * 12,
           scale: 1 + smooth * 0.025,
         },
@@ -381,15 +432,22 @@ export function computeBridgeTransitionFrames(
       };
 
     case 'dip-black': {
-      // First half (0 -> 0.5): outgoing fades to black; second half (0.5 -> 1): incoming fades from black
+      // First half (0 -> 0.5): outgoing fades to black; second half
+      // (0.5 -> 1): incoming fades from black. The scene opacities
+      // alone ARE the dip curve over the near-black stage/export
+      // fill — a black overlay on top double-counted the darkness:
+      // composited brightness was (1-ease)^2, so at the quarter
+      // point the frame was 25% bright instead of 50%, and the
+      // bridge sat near-black for ~31% of its length instead of
+      // ~12% — a long dead hold, not a dip. Same double-count the
+      // dissolve fix removed; overlay stays 0.
       const firstHalf = p < 0.5;
-      const outOpacity = firstHalf ? 1 - easeInOutCubic(p * 2) : 0;
-      const inOpacity = firstHalf ? 0 : easeInOutCubic((p - 0.5) * 2);
-      const peakBlack = easeInOutCubic(1 - Math.abs(p * 2 - 1));
+      const outOpacity = firstHalf ? 1 - easeInOutSine(p * 2) : 0;
+      const inOpacity = firstHalf ? 0 : easeInOutSine((p - 0.5) * 2);
       return {
         outgoing: { ...hiddenOutgoing, opacity: outOpacity },
         incoming: { ...neutralIncoming, opacity: inOpacity },
-        blackOverlayOpacity: Math.max(0, Math.min(1, peakBlack)),
+        blackOverlayOpacity: 0,
       };
     }
   }

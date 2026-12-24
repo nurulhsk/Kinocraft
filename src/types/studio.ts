@@ -234,6 +234,10 @@ export interface CanvasElement {
   loopAnimation?: LoopAnimation;
   loopSpeed?: number; // multiplier (0.5 - 2.5), defaults to 1
   exitAnimation?: ExitAnimation;
+  /** Seconds the exit takes, ending at the scene cut. Absent = 0.45.
+   * Directed layers get emotion-paced exits (grief lingers, urgency
+   * leaves quick) instead of one fixed window for every scene. */
+  exitDuration?: number;
   soundFx?: LayerSoundFx;
   imageUrl?: string;
   vectorForge?: import('../utils/vectorDocument').VectorDocument;
@@ -270,6 +274,11 @@ export interface CanvasElement {
 export interface SceneCaptionRow {text:string;startSec:number;endSec:number}
 
 export interface Scene {
+  /** PulseCut brain BGM section gain for this scene (0.8-1). */
+  bgmSectionGain?: number;
+  /** Per-line LyricMotion cast (song flow); merges over the
+   * project lyric settings, word/beat timing stays project-level. */
+  lyricMotion?: Partial<import('../utils/lyricMotion').LyricSettings>;
   pulseAudioMix?: import('../utils/audioEngineIntelligence').AudioSegmentMix;
   colorGrade?: import('../utils/chromaCraft').ColorGrade;
   cameraMotion?: import('../utils/cameraMotion').CameraMotion;
@@ -376,6 +385,8 @@ export interface BackgroundMusicConfig {
   customAudioUrl?: string;
   customWaveform?: number[];
   narrativeContinuity?: boolean; // opt-in automatic music intensity
+  sectionBeds?: { startSec: number; endSec: number; trackId: string; emotion?: string; url?: string; bedId?: string }[]; // emotion-section beds, crossfaded (pulseBgmSections); url = royalty-free bed
+  bgmCredits?: string; // royalty-free bed licence/credit record (bgmLibrary)
   baseVolume: number; // 0 - 1
   reactiveEnabled: boolean;
   profile: VoxScoreProfileId;

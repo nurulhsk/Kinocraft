@@ -190,7 +190,7 @@ export function PulseCutModal({
 
   const [adaptive, setAdaptive] = useState(()=>readPulsePreferences().enabled);
   const [enableAutoFoley, setEnableAutoFoley] = useState(true);
-  const [autoMusic,setAutoMusic]=useState(false);
+  const [autoMusic,setAutoMusic]=useState(true); // brain BGM applied by default; never replaces a chosen track
   const [useVaultDiscovery,setUseVaultDiscovery]=useState(false);
   const [vaultStatus,setVaultStatus]=useState('');
   const [generating,setGenerating]=useState(false);

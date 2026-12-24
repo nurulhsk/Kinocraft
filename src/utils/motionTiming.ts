@@ -76,26 +76,38 @@ export type EasingName =
   | BounceEasingName;
 
 /**
- * Cubic-bezier control points for the bezier presets. The first five are the
- * CSS keywords; the rest are tuned for documentary / explainer motion:
- * `gentle` barely accelerates (calm camera-adjacent moves), `snappy` arrives
- * fast and settles long (UI-like emphasis), `dramatic` holds, then commits.
+ * Cubic-bezier control points for the bezier presets, tuned for documentary /
+ * explainer motion: `gentle` barely accelerates (calm camera-adjacent moves),
+ * `snappy` arrives fast and settles long (UI-like emphasis), `dramatic`
+ * holds, then commits.
+ *
+ * Every preset belongs to the same bounded-velocity family as the renderer
+ * (timeline/transitions/camera sine easings): peak velocity stays under
+ * ~2.25x the average, so no preset is stuck-then-rush. The stock CSS /
+ * easings.net cubic and quint curves peak at 3-6x (ease-out-quint covers
+ * 76% of travel in the first quarter; snappy 83%) — that lurch is exactly
+ * the jitter the sine rounds removed from the renderer, so the names keep
+ * their strength ordering (quint commits harder than cubic, cubic harder
+ * than the sine pair) while the curves stay inside the family. Ease-in and
+ * ease-out are exact mirrors, as are the cubic pair. The in-out variants
+ * keep zero endpoint velocity (y1 = 0, y2 = 1) so keyframe joins and
+ * turnarounds pass through rest instead of spiking acceleration.
  */
 export const BEZIER_EASING_PRESETS: Readonly<Record<BezierEasingName, CubicBezier>> =
   Object.freeze({
     linear: { x1: 0, y1: 0, x2: 1, y2: 1 },
-    ease: { x1: 0.25, y1: 0.1, x2: 0.25, y2: 1 },
-    'ease-in': { x1: 0.42, y1: 0, x2: 1, y2: 1 },
-    'ease-out': { x1: 0, y1: 0, x2: 0.58, y2: 1 },
-    'ease-in-out': { x1: 0.42, y1: 0, x2: 0.58, y2: 1 },
-    'ease-in-cubic': { x1: 0.32, y1: 0, x2: 0.67, y2: 0 },
-    'ease-out-cubic': { x1: 0.33, y1: 1, x2: 0.68, y2: 1 },
-    'ease-in-out-cubic': { x1: 0.65, y1: 0, x2: 0.35, y2: 1 },
-    'ease-out-quint': { x1: 0.22, y1: 1, x2: 0.36, y2: 1 },
-    'ease-in-out-quint': { x1: 0.83, y1: 0, x2: 0.17, y2: 1 },
-    gentle: { x1: 0.3, y1: 0, x2: 0.2, y2: 1 },
-    snappy: { x1: 0.16, y1: 1, x2: 0.3, y2: 1 },
-    dramatic: { x1: 0.7, y1: 0, x2: 0.15, y2: 1 },
+    ease: { x1: 0.35, y1: 0.25, x2: 0.35, y2: 1 },
+    'ease-in': { x1: 0.47, y1: 0, x2: 0.745, y2: 0.715 },
+    'ease-out': { x1: 0.255, y1: 0.285, x2: 0.53, y2: 1 },
+    'ease-in-out': { x1: 0.37, y1: 0, x2: 0.63, y2: 1 },
+    'ease-in-cubic': { x1: 0.5, y1: 0, x2: 0.7, y2: 0.5 },
+    'ease-out-cubic': { x1: 0.3, y1: 0.5, x2: 0.5, y2: 1 },
+    'ease-in-out-cubic': { x1: 0.52, y1: 0, x2: 0.48, y2: 1 },
+    'ease-out-quint': { x1: 0.3, y1: 0.6, x2: 0.4, y2: 1 },
+    'ease-in-out-quint': { x1: 0.55, y1: 0, x2: 0.45, y2: 1 },
+    gentle: { x1: 0.35, y1: 0.45, x2: 0.45, y2: 1 },
+    snappy: { x1: 0.35, y1: 0.65, x2: 0.45, y2: 1 },
+    dramatic: { x1: 0.46, y1: 0, x2: 0.4, y2: 1 },
   });
 
 export const EASING_NAMES: readonly EasingName[] = Object.freeze([
@@ -179,7 +191,42 @@ export interface EasingOptions {
   elasticPeriod?: number;
 }
 
-/** Back easing: pulls back (in), overshoots (out), or both. Output bounded. */
+/**
+ * True damped spring released from rest: zero initial velocity, one
+ * overshoot whose size is set by the damping ratio `zeta`, then a settle
+ * that lands exactly on 1 (the linear term cancels the spring's small
+ * residual at t = 1). This is the same family the renderer uses for its
+ * spring/elastic easings (timeline.ts) and lyric elastic scale.
+ *
+ * The stock easings.net back/elastic curves this replaces were NOT
+ * released from rest: back-out started at 4.7x average velocity and
+ * covered 13.7% of travel in the first 60fps frame of a 0.55s entrance;
+ * elastic-out peaked at 11.3x, covered 28% in that first frame and
+ * overshot 27.5% — and at the clamped amplitude/period extremes it
+ * peaked at 63x and jumped 135% of travel in one frame, slamming into
+ * the hard output bound. recommendEasing directs back/elastic for
+ * high-energy enter/exit/emphasis, so those lurches were reachable by
+ * direction, not only by hand-picking. The spring forms keep the same
+ * character and option ordering (more strength/amplitude = more
+ * overshoot, shorter period = faster oscillation) with bounded velocity.
+ */
+const dampedSpring = (progress: number, zeta: number, omegaN: number): number => {
+  const omegaD = omegaN * Math.sqrt(1 - zeta * zeta);
+  const ratio = zeta / Math.sqrt(1 - zeta * zeta);
+  const raw = (u: number): number =>
+    1 -
+    Math.exp(-zeta * omegaN * u) *
+      (Math.cos(omegaD * u) + ratio * Math.sin(omegaD * u));
+  return raw(progress) + (1 - raw(1)) * progress;
+};
+
+/**
+ * Back easing: pulls back (in), overshoots (out), or both. Output bounded.
+ * Strength maps to spring damping: the default 1.70158 keeps the stock
+ * ~10% overshoot, maximum strength ~19%, near-zero strength barely
+ * overshoots — but every strength is released from rest (peak velocity
+ * ~3.1-4.2x, first 60fps frame of a 0.55s entrance ~2.5% of travel).
+ */
 export function backEasing(
   t: number,
   variant: 'in' | 'out' | 'in-out' = 'out',
@@ -188,23 +235,26 @@ export function backEasing(
   const progress = clamp01(t);
   if (progress === 0 || progress === 1) return progress;
   const s = clamp(strength, 0, 2.5, 1.70158);
-  if (variant === 'in') {
-    return boundEasing((s + 1) * progress ** 3 - s * progress ** 2);
-  }
-  if (variant === 'out') {
-    const u = progress - 1;
-    return boundEasing(1 + (s + 1) * u ** 3 + s * u ** 2);
-  }
-  const s2 = s * 1.525;
+  const zeta = clamp(0.85 - 0.147 * s, 0.45, 0.85, 0.6);
+  if (variant === 'out') return boundEasing(dampedSpring(progress, zeta, 7.5));
+  if (variant === 'in') return boundEasing(1 - dampedSpring(1 - progress, zeta, 7.5));
+  // In-out compresses each half into half the travel, which would halve
+  // the under/overshoot; a looser spring compensates, as the stock
+  // curve's 1.525x strength factor did.
+  const looseZeta = Math.max(0.34, zeta - 0.12);
   if (progress < 0.5) {
-    const u = 2 * progress;
-    return boundEasing((u * u * ((s2 + 1) * u - s2)) / 2);
+    return boundEasing((1 - dampedSpring(1 - 2 * progress, looseZeta, 7.5)) / 2);
   }
-  const u = 2 * progress - 2;
-  return boundEasing((u * u * ((s2 + 1) * u + s2) + 2) / 2);
+  return boundEasing(0.5 + dampedSpring(2 * progress - 1, looseZeta, 7.5) / 2);
 }
 
-/** Elastic easing: damped spring around the target. Output bounded. */
+/**
+ * Elastic easing: looser damped spring around the target, swinging back
+ * below it before settling. Output bounded. Amplitude maps to damping
+ * (default ~17% overshoot like the renderer's elastic, maximum ~24%);
+ * period maps to spring frequency, clamped so even the shortest period
+ * stays bounded (peak velocity < ~6.5x instead of the stock 63x).
+ */
 export function elasticEasing(
   t: number,
   variant: 'in' | 'out' | 'in-out' = 'out',
@@ -215,16 +265,16 @@ export function elasticEasing(
   if (progress === 0 || progress === 1) return progress;
   const a = clamp(amplitude, 1, 1.6, 1);
   const p = clamp(period, 0.15, 0.8, 0.4);
-  const shift = (p / (2 * Math.PI)) * Math.asin(1 / a);
-  const wave = (u: number): number =>
-    a * 2 ** (-10 * u) * Math.sin(((u - shift) * 2 * Math.PI) / p);
-  if (variant === 'out') return boundEasing(1 + wave(progress));
-  if (variant === 'in') return boundEasing(-wave(1 - progress) + 0);
-  // in-out: elastic-in compressed into the first half, out into the second.
+  const zeta = 0.5 - (a - 1) * (0.08 / 0.6);
+  const omegaN = clamp(8.66 * Math.sqrt(0.4 / p), 6.5, 11, 8.66);
+  if (variant === 'out') return boundEasing(dampedSpring(progress, zeta, omegaN));
+  if (variant === 'in') return boundEasing(1 - dampedSpring(1 - progress, zeta, omegaN));
+  // In-out: looser spring compensates the halved travel (see backEasing).
+  const looseZeta = Math.max(0.32, zeta - 0.08);
   if (progress < 0.5) {
-    return boundEasing(elasticEasing(2 * progress, 'in', a, p) / 2);
+    return boundEasing((1 - dampedSpring(1 - 2 * progress, looseZeta, omegaN)) / 2);
   }
-  return boundEasing(0.5 + elasticEasing(2 * progress - 1, 'out', a, p) / 2);
+  return boundEasing(0.5 + dampedSpring(2 * progress - 1, looseZeta, omegaN) / 2);
 }
 
 /** Bounce easing: gravity bounces settling on the target. Output in [0, 1]. */
@@ -786,7 +836,7 @@ export interface DurationInput {
   complexity?: number;
   minSec?: number;
   maxSec?: number;
-  /** Snap the result to this frame rate's grid. Default 30; 0 disables. */
+  /** Snap the result to this frame rate's grid. Default 60 (owner: everything 60fps, no jitter); 0 disables. */
   fps?: number;
 }
 
@@ -835,7 +885,7 @@ export function decideDuration(input: DurationInput = {}): DurationDecision {
   const raw = (travelSec + rotationSec + scaleSec + complexitySec) * energyFactor * pacingFactor;
   const rawDurationSec = clamp(raw, minSec, maxSec, minSec);
 
-  const fps = clamp(input.fps, 0, 240, 30);
+  const fps = clamp(input.fps, 0, 240, 60);
   let durationSec = rawDurationSec;
   const rationale: string[] = [];
   if (normalizedDistance >= 0.6) rationale.push('long-travel');

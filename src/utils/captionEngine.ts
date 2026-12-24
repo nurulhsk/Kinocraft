@@ -615,7 +615,18 @@ export function computeCaptionFrameAtTime(
   const bounds: number[] = [0];
   while (bounds[bounds.length - 1] < allWords.length) {
     let end = Math.min(allWords.length, bounds[bounds.length - 1] + maxChunk);
-    while (end < allWords.length && FUNCTION_WORD.test(allWords[end - 1].rawText.replace(/[^A-Za-z]/g, ''))) end += 1;
+    // Phrase completion, capped so a chunk can never run away:
+    // never end on a function word ("...key in the"), and never
+    // end one word after an article ("...on the sixty" — the
+    // noun phrase is cut in half and reads as truncation).
+    // Pull the next word in until the phrase lands.
+    let pulled = 0;
+    while (end < allWords.length && pulled < 3) {
+      const last = allWords[end - 1].rawText.replace(/[^A-Za-z]/g, '');
+      const beforeLast = end >= 2 ? allWords[end - 2].rawText.replace(/[^A-Za-z]/g, '') : '';
+      if (FUNCTION_WORD.test(last) || /^(the|a|an)$/i.test(beforeLast)) { end += 1; pulled += 1; }
+      else break;
+    }
     bounds.push(end);
   }
   const totalChunks = bounds.length - 1;

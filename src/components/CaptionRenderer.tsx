@@ -1,7 +1,7 @@
 import React, { useMemo, useLayoutEffect, useRef } from 'react';
 import { drawLyricMotion } from '../utils/lyricMotion';
 import { captionAdvancedStyle } from '../utils/captionStudioControls';
-import { captionWordPose } from '../utils/captionWordPose';
+import { captionWordColor, captionWordPose, pillColorWithAlpha } from '../utils/captionWordPose';
 import type { CaptionShadowStyle, CaptionStyleConfig } from '../types/studio';
 import {
   computeCaptionFrameAtTime,
@@ -43,7 +43,7 @@ function hexToRgba(hex: string, alpha: number): string {
 function buildTextShadow(
   shadowStyle: CaptionShadowStyle,
   activeColor: string,
-  isActive: boolean,
+  emphasis: number,
   scale: number
 ): string | undefined {
   const s = Math.max(0.5, scale);
@@ -54,12 +54,72 @@ function buildTextShadow(
       return `0 ${Math.round(2 * s)}px ${Math.round(8 * s)}px rgba(0,0,0,0.72)`;
     case 'deep-3d':
       return `0 ${Math.round(3 * s)}px 0 rgba(0,0,0,0.86), 0 ${Math.round(6 * s)}px ${Math.round(14 * s)}px rgba(0,0,0,0.72)`;
-    case 'neon':
-      return isActive
-        ? `0 0 ${Math.round(10 * s)}px ${activeColor}, 0 0 ${Math.round(22 * s)}px ${activeColor}`
+    case 'neon': {
+      const glow = Math.max(0, Math.min(1, emphasis));
+      return glow > 0.001
+        ? `0 0 ${Math.round(10 * s)}px ${pillColorWithAlpha(activeColor, glow)}, 0 0 ${Math.round(22 * s)}px ${pillColorWithAlpha(activeColor, glow)}`
         : `0 ${Math.round(2 * s)}px ${Math.round(8 * s)}px rgba(0,0,0,0.75)`;
+    }
   }
 }
+
+/**
+ * One caption word. Memoized on primitive props: during playback
+ * only the active word's pose changes, so the rest of the line
+ * must not re-render (and repaint its text shadow) at 60fps.
+ */
+const CaptionWord = React.memo(function CaptionWord(props: {
+  displayText: string;
+  isActive: boolean;
+  hasEmphasis: boolean;
+  visible: boolean;
+  lift: number;
+  poseScale: number;
+  opacity: number;
+  emphasis: number;
+  pillAlpha: number;
+  scale: number;
+  strokePx: number;
+  styleConfig: CaptionStyleConfig;
+}) {
+  const { displayText, isActive, hasEmphasis, visible, lift, poseScale, opacity, emphasis, pillAlpha, scale, strokePx, styleConfig } = props;
+  const baseColor = hasEmphasis ? styleConfig.keywordColor : styleConfig.textColor;
+  // Same emphasis-driven blend export uses; no CSS colour transition,
+  // which would lag preview behind the exported frames.
+  const resolvedColor = captionWordColor(baseColor, styleConfig.activeWordColor, emphasis);
+  const pillSpace = Boolean(styleConfig.activePillColor && styleConfig.activePillColor !== 'transparent');
+  const showPill = pillSpace && pillAlpha > 0.001;
+  // Pill padding is reserved on every word whenever a pill colour is set,
+  // cancelled by negative margin: the pill then only fades (pillAlpha,
+  // the same emphasis curve export uses) and neighbouring words never
+  // shift sideways when the active word changes.
+  const pillPadX = pillSpace ? Math.max(4, Math.round(7 * scale)) : 0;
+  return (
+    <span
+      data-active-word={isActive ? 'true' : undefined}
+      data-keyword={hasEmphasis ? 'true' : undefined}
+      style={{
+        color: resolvedColor,
+        backgroundColor: showPill ? pillColorWithAlpha(styleConfig.activePillColor, pillAlpha) : 'transparent',
+        padding: pillSpace ? `${Math.max(1, Math.round(2 * scale))}px ${pillPadX}px` : undefined,
+        margin: pillSpace ? `0 -${Math.round(pillPadX / 2)}px` : undefined,
+        visibility: visible ? 'visible' : 'hidden',
+        maxWidth: '100%',
+        minWidth: 0,
+        overflowWrap: 'normal', wordBreak: 'keep-all', whiteSpace: 'nowrap',
+        borderRadius: pillSpace ? `${Math.max(4, Math.round(7 * scale))}px` : undefined,
+        transform: `translate3d(0,${lift * scale}px,0) scale(${poseScale})`,
+        opacity,
+        textShadow: buildTextShadow(styleConfig.shadowStyle, styleConfig.activeWordColor, emphasis, scale),
+        WebkitTextStroke: strokePx > 0 ? `${strokePx}px ${styleConfig.strokeColor}` : undefined,
+        paintOrder: strokePx > 0 ? 'stroke fill' : undefined,
+      }}
+      className="inline-block"
+    >
+      {displayText}
+    </span>
+  );
+});
 
 export function CaptionRenderer({
   caption,
@@ -88,11 +148,30 @@ export function CaptionRenderer({
   );
 
   const lyricCanvas = useRef<HTMLCanvasElement>(null);
-  useLayoutEffect(() => {
+  // Paint through a ref so the resize observer lives for the
+  // component's life. Recreating it (and forcing layout with
+  // getBoundingClientRect) on every animation frame was the
+  // same churn already removed from the type/particle canvases;
+  // size comes from the observer entry / clientWidth instead.
+  const lyricPaintRef = useRef<() => void>(() => {});
+  lyricPaintRef.current = () => {
     const canvas=lyricCanvas.current; if(!canvas || !styleConfig.lyricMotion)return;
-    const paint=()=>{const r=canvas.getBoundingClientRect(); if(!r.width||!r.height)return; const dpr=Math.min(2,window.devicePixelRatio||1); const w=Math.round(r.width*dpr),h=Math.round(r.height*dpr); if(canvas.width!==w)canvas.width=w;if(canvas.height!==h)canvas.height=h; const ctx=canvas.getContext('2d'); if(ctx){ctx.clearRect(0,0,w,h);drawLyricMotion(ctx,caption,sceneDuration,localTime,w,h,styleConfig,manualHighlights,sceneId);}};
-    paint(); const observer=new ResizeObserver(paint);observer.observe(canvas);return()=>observer.disconnect();
-  },[caption,sceneDuration,localTime,styleConfig,manualHighlights,sceneId]);
+    const cw=canvas.clientWidth, ch=canvas.clientHeight;
+    if(!cw||!ch)return;
+    const dpr=Math.min(2,window.devicePixelRatio||1);
+    const w=Math.round(cw*dpr),h=Math.round(ch*dpr);
+    if(canvas.width!==w)canvas.width=w;
+    if(canvas.height!==h)canvas.height=h;
+    const ctx=canvas.getContext('2d');
+    if(ctx){ctx.clearRect(0,0,w,h);drawLyricMotion(ctx,caption,sceneDuration,localTime,w,h,styleConfig,manualHighlights,sceneId);}
+  };
+  useLayoutEffect(() => {
+    const canvas=lyricCanvas.current; if(!canvas)return;
+    const observer=new ResizeObserver(()=>lyricPaintRef.current());
+    observer.observe(canvas);
+    return()=>observer.disconnect();
+  },[]);
+  useLayoutEffect(() => { lyricPaintRef.current(); });
   if(styleConfig.lyricMotion)return <canvas ref={lyricCanvas} className={`absolute inset-0 w-full h-full pointer-events-none z-30 ${className}`} aria-label="Animated lyric overlay" />;
   if (frame.visibleWords.length === 0) return null;
 
@@ -168,50 +247,23 @@ export function CaptionRenderer({
         )}
 
         {frame.visibleWords.map((word) => {
-          const pose=captionWordPose(styleConfig.wordAnimation,word.index,frame.activeWordIndex);
-          const isActive=pose.active;
-          const hasEmphasis=word.isManuallyHighlighted||word.isKeyword;
-          const resolvedColor=isActive?styleConfig.activeWordColor:hasEmphasis?styleConfig.keywordColor:styleConfig.textColor;
-          const pillSpace=Boolean(styleConfig.activePillColor&&styleConfig.activePillColor!=='transparent');
-          const showPill=isActive&&pillSpace;
-          // Natural spacing: pill padding only on the active word, cancelled by
-          // negative margin so no word is forcibly stretched apart.
-          const pillPadX=showPill?Math.max(4,Math.round(7*scale)):0;
-          const wordPadding=showPill?`${Math.max(1,Math.round(2*scale))}px ${pillPadX}px`:undefined;
-          const wordTransform=`translate3d(0,${pose.lift*scale}px,0) scale(${pose.scale})`;
-          const wordShadow = buildTextShadow(
-            styleConfig.shadowStyle,
-            styleConfig.activeWordColor,
-            isActive,
-            scale
-          );
-
+          const pose=captionWordPose(styleConfig.wordAnimation,word.index,frame.activeWordIndex,{localTimeSec:localTime,startSec:word.startSec,endSec:word.endSec});
           return (
-            <span
+            <CaptionWord
               key={`${word.index}-${word.rawText}`}
-              data-active-word={isActive ? 'true' : undefined}
-              data-keyword={hasEmphasis ? 'true' : undefined}
-              style={{
-                color: resolvedColor,
-                backgroundColor: showPill ? styleConfig.activePillColor : 'transparent',
-                padding: wordPadding,
-                margin: showPill ? `0 -${Math.round(pillPadX/2)}px` : undefined,
-                visibility: pose.visible ? 'visible' : 'hidden',
-                maxWidth: '100%',
-                minWidth: 0,
-                overflowWrap: 'normal', wordBreak: 'keep-all', whiteSpace: 'nowrap',
-                borderRadius: showPill ? `${Math.max(4, Math.round(7 * scale))}px` : undefined,
-                transform: wordTransform,
-                opacity: pose.opacity,
-                textShadow: wordShadow,
-                WebkitTextStroke:
-                  strokePx > 0 ? `${strokePx}px ${styleConfig.strokeColor}` : undefined,
-                paintOrder: strokePx > 0 ? 'stroke fill' : undefined,
-              }}
-              className="inline-block transition-[transform,opacity,color,background-color] duration-150 ease-out"
-            >
-              {word.displayText}
-            </span>
+              displayText={word.displayText}
+              isActive={pose.active}
+              hasEmphasis={word.isManuallyHighlighted||word.isKeyword}
+              visible={pose.visible}
+              lift={pose.lift}
+              poseScale={pose.scale}
+              opacity={pose.opacity}
+              emphasis={pose.emphasis}
+              pillAlpha={pose.pillAlpha}
+              scale={scale}
+              strokePx={strokePx}
+              styleConfig={styleConfig}
+            />
           );
         })}
 

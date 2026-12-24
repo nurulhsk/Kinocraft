@@ -2,11 +2,18 @@ import type { ClipWindow } from './layerClips';
 
 /** A bridge may present motion early, but must not change the scene/clip
  * visibility clock, subtitle clock, narration or camera clock. The entrance
- * lead decays continuously to zero, so ending the bridge cannot jump back. */
+ * lead decays continuously to zero, so ending the bridge cannot jump back.
+ * The decay is a raised cosine, not a straight line: a linear lead would run
+ * the incoming motion clock at a constant 55% speed through the whole bridge
+ * and then lurch to full speed the frame the bridge ends. With the cosine
+ * the clock rate is 1 at both ends of the bridge (matching the scene's own
+ * rate), dipping smoothly in between, while the lead itself is unchanged at
+ * the start (0.45 of the bridge) and at the midpoint. */
 export function incomingBridgeMotionTime(localTime:number, transitionSec:number, hasOutgoing:boolean):number {
   const time=Number.isFinite(localTime)?Math.max(0,localTime):0;
   if(!hasOutgoing||!Number.isFinite(transitionSec)||transitionSec<=0||time>=transitionSec)return time;
-  return time + (transitionSec-time)*0.45;
+  const lead=0.45*transitionSec*0.5*(1+Math.cos(Math.PI*time/transitionSec));
+  return time + lead;
 }
 
 /** Keep the preceding scene's last visible layers living through its visual

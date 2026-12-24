@@ -11,6 +11,7 @@ import { motionPose } from '../utils/motionComposer';
 import { clipVisible, clipWindow } from '../utils/layerClips';
 import { clipMotionClock, incomingBridgeMotionTime, outgoingBridgeMotionTime } from '../utils/bridgeMotionClock';
 import { AnimatedGraphicCanvas } from './AnimatedGraphicCanvas';
+import { ParticleCanvas } from './ParticleCanvas';
 import { sceneCaptionTiming } from '../utils/subtitles';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { sameLayerVisual, sortStageLayers } from '../utils/stageLayerCache';
@@ -43,6 +44,7 @@ import {
 import {
   computeBridgeTransitionFrames,
   getTransitionDuration,
+  transitionLayerCss,
 } from '../utils/transitions';
 import { CaptionRenderer } from './CaptionRenderer';
 import {
@@ -391,75 +393,58 @@ export function StageCanvas({
   const transitionDuration = getTransitionDuration(scene);
   const isInBridgeTransition =
     evaluated && previousScene !== null && transitionDuration > 0 && sceneLocalTime < transitionDuration;
-  const bridgeFrames = isInBridgeTransition
+  // First-scene entrance: export composites the full incoming
+  // frame over black (slide/wipe/blur included), so preview must
+  // render that same frame — opacity+scale only left slide/wipe
+  // intros static in preview and sliding/clipped in export.
+  const isInIntroTransition =
+    evaluated && previousScene === null && transitionDuration > 0 && sceneLocalTime < transitionDuration;
+  const bridgeFrames = isInBridgeTransition || isInIntroTransition
     ? computeBridgeTransitionFrames(scene.transition, sceneLocalTime / transitionDuration)
     : null;
 
-  const sceneTransitionStyle: React.CSSProperties = {};
-  if (bridgeFrames) {
-    const inc = bridgeFrames.incoming;
-    sceneTransitionStyle.opacity = inc.opacity;
-    const transforms: string[] = [];
-    if (inc.translateXPct !== 0) transforms.push(`translateX(${inc.translateXPct.toFixed(2)}%)`);
-    if (inc.translateYPct !== 0) transforms.push(`translateY(${inc.translateYPct.toFixed(2)}%)`);
-    if (inc.scale !== 1) transforms.push(`scale(${inc.scale.toFixed(4)})`);
-    if (transforms.length > 0) sceneTransitionStyle.transform = transforms.join(' ');
-    if (inc.blurPx > 0.05) sceneTransitionStyle.filter = `blur(${inc.blurPx.toFixed(2)}px)`;
-    if (inc.clipInsetRightPct > 0.05) {
-      sceneTransitionStyle.clipPath = `inset(0 ${inc.clipInsetRightPct.toFixed(2)}% 0 0)`;
-    }
-  } else if (evaluated && transitionDuration > 0 && sceneLocalTime < transitionDuration) {
-    // First-scene entrance polish when there is no preceding scene
-    const introFrames = computeBridgeTransitionFrames(
-      scene.transition,
-      sceneLocalTime / transitionDuration
-    );
-    sceneTransitionStyle.opacity = introFrames.incoming.opacity;
-    if (introFrames.incoming.scale !== 1) {
-      sceneTransitionStyle.transform = `scale(${introFrames.incoming.scale.toFixed(4)})`;
-    }
-  }
-
-  const outgoingBridgeStyle: React.CSSProperties = {};
-  if (bridgeFrames) {
-    const out = bridgeFrames.outgoing;
-    outgoingBridgeStyle.opacity = out.opacity;
-    const transforms: string[] = [];
-    if (out.translateXPct !== 0) transforms.push(`translateX(${out.translateXPct.toFixed(2)}%)`);
-    if (out.translateYPct !== 0) transforms.push(`translateY(${out.translateYPct.toFixed(2)}%)`);
-    if (out.scale !== 1) transforms.push(`scale(${out.scale.toFixed(4)})`);
-    if (transforms.length > 0) outgoingBridgeStyle.transform = transforms.join(' ');
-    if (out.blurPx > 0.05) outgoingBridgeStyle.filter = `blur(${out.blurPx.toFixed(2)}px)`;
-  }
+  const sceneTransitionStyle: React.CSSProperties = bridgeFrames
+    ? transitionLayerCss(bridgeFrames.incoming)
+    : {};
+  const outgoingBridgeStyle: React.CSSProperties = isInBridgeTransition && bridgeFrames
+    ? transitionLayerCss(bridgeFrames.outgoing)
+    : {};
 
   const camera = evaluated && scene.cameraMotion?.enabled ? cameraAtTime(scene.cameraMotion, sceneLocalTime, scene.duration) : undefined;
   const grade = evaluated ? cachedGradeFilter(project.colorGrade, scene.colorGrade) : 'none';
   const cameraTransform = (c: NonNullable<typeof camera>) => `translate3d(${(50-c.x)*stageWidthPx*c.zoom/100}px, ${(50-c.y)*stageHeightPx*c.zoom/100}px, 0) scale(${c.zoom})`;
-  const layerTransform = (el: CanvasElement, x: number, y: number) => {
-    if (!evaluated || (!camera && !el.layerLink)) return '';
+  const layerTransformFor = (sc: Scene, cam: typeof camera, time: number, el: CanvasElement, x: number, y: number) => {
+    if (!evaluated || (!cam && !el.layerLink)) return '';
     const cx = (x + el.width/2)*stageWidthPx/100, cy = (y + el.height/2)*stageHeightPx/100;
     const parts = [`translate(${-cx}px, ${-cy}px)`];
-    if (camera) {
-      const c = depthCamera(camera, layerDepthFactor(scene, el));
+    if (cam) {
+      const c = depthCamera(cam, layerDepthFactor(sc, el));
       parts.push(`translate(${stageWidthPx/2}px, ${stageHeightPx/2}px) scale(${c.zoom}) translate(${-c.x*stageWidthPx/100}px, ${-c.y*stageHeightPx/100}px)`);
     }
-    if (el.layerLink) for (const p of linkedTransforms(scene, el, sceneLocalTime, stageWidthPx, stageHeightPx, Math.min(stageWidthPx,stageHeightPx)/1080)) {
+    if (el.layerLink) for (const p of linkedTransforms(sc, el, time, stageWidthPx, stageHeightPx, Math.min(stageWidthPx,stageHeightPx)/1080)) {
       parts.push(`translate(${p.x}px, ${p.y}px) rotate(${p.rotation}rad) scale(${p.scale}) translate(${-p.anchorX}px, ${-p.anchorY}px)`);
     }
     parts.push(`translate(${cx}px, ${cy}px)`);
     return parts.join(' ');
   };
+  const layerTransform = (el: CanvasElement, x: number, y: number) => layerTransformFor(scene, camera, sceneLocalTime, el, x, y);
+  // Outgoing bridge scene keeps its own camera end pose and grade in
+  // export (drawProjectFrame draws it whole at its duration); preview
+  // must hold the same pose or the scene snaps un-zoomed/ungraded the
+  // frame the bridge starts.
+  const previousCamera = evaluated && previousScene?.cameraMotion?.enabled
+    ? cameraAtTime(previousScene.cameraMotion, previousScene.duration, previousScene.duration) : undefined;
+  const previousGrade = evaluated && previousScene ? cachedGradeFilter(project.colorGrade, previousScene.colorGrade) : 'none';
 
   const sortedElements = useMemo(() => sortStageLayers(scene.elements), [scene.elements]);
   const sortedPreviousElements = useMemo(() => previousScene ? sortStageLayers(previousScene.elements) : [], [previousScene?.elements]);
 
-  return (
-    <section
-      aria-label="Interactive Explainer Video Stage"
-      className="flex-1 flex flex-col min-w-0 bg-[#0F1115] overflow-hidden"
-    >
-      {/* Compact Workspace Utility Bar */}
-      {!exportSize && <div className="hidden lg:flex px-2 lg:px-5 py-1 lg:py-2.5 border-b border-[#252A36] bg-[#13161D] flex-col lg:flex-row lg:flex-wrap lg:items-center justify-between gap-1 lg:gap-2 shrink-0">
+  // The utility bar does not depend on playback time. Memoizing
+  // its element keeps React from re-diffing (and the browser from
+  // repainting) its inputs/buttons on every 60fps commit; only
+  // the stage surface below updates per frame.
+  const stageToolbar = useMemo(() => exportSize ? null : (
+      <div className="hidden lg:flex px-2 lg:px-5 py-1 lg:py-2.5 border-b border-[#252A36] bg-[#13161D] flex-col lg:flex-row lg:flex-wrap lg:items-center justify-between gap-1 lg:gap-2 shrink-0">
         <div className="flex items-center gap-2 min-w-0">
           <label htmlFor="project-title-input" className="sr-only">
             Project name
@@ -572,8 +557,15 @@ export function StageCanvas({
           </div>
         </div>
       </div>
+  ), [exportSize, projectName, scene.title, aspectRatio, exactPreview, autoCameraPreview, isPlaying, cameraActive, composerActive, gradeActive, canUndo, canRedo, showCaptions, showGrid, showSafeZones, onChangeProjectName, onChangeAspectRatio, onToggleCaptions, onUndo, onRedo]);
 
-      }
+  return (
+    <section
+      aria-label="Interactive Explainer Video Stage"
+      className="flex-1 flex flex-col min-w-0 bg-[#0F1115] overflow-hidden"
+    >
+      {/* Compact Workspace Utility Bar */}
+      {stageToolbar}
       {/* Stage Viewport Well */}
       <div
         className={exportSize ? "relative overflow-hidden" : "kc-mobile-stage-well flex-1 min-h-[160px] lg:min-h-[260px] flex items-center justify-center p-2 lg:p-6 overflow-hidden relative"}
@@ -594,9 +586,9 @@ export function StageCanvas({
           onDrop={handleStageDrop}
           style={{
             ...(exportSize ? {width:exportSize.width,height:exportSize.height,flexShrink:0} : {...stageAspectStyle,"--kc-ratio":previewSize.width/previewSize.height}),
-            backgroundColor: isInBridgeTransition ? '#07090D' : scene.backgroundColor,
+            backgroundColor: isInBridgeTransition || isInIntroTransition ? '#07090D' : scene.backgroundColor,
             backgroundImage:
-              !isInBridgeTransition && scene.backgroundType === 'gradient' && scene.backgroundGradient
+              !isInBridgeTransition && !isInIntroTransition && scene.backgroundType === 'gradient' && scene.backgroundGradient
                 ? scene.backgroundGradient
                 : undefined,
           }}
@@ -618,8 +610,10 @@ export function StageCanvas({
                     ? previousScene.backgroundGradient
                     : undefined,
                 ...outgoingBridgeStyle,
+                filter: [outgoingBridgeStyle.filter, previousGrade === "none" ? undefined : previousGrade].filter(Boolean).join(" ") || undefined,
               }}
             >
+              {previousCamera && <div aria-hidden="true" className="absolute inset-0 pointer-events-none" style={{backgroundColor:previousScene.backgroundColor, backgroundImage:previousScene.backgroundType==='gradient'?previousScene.backgroundGradient:undefined,transform:cameraTransform(previousCamera)}} />}
               {previousScene.backgroundType === 'image' && previousScene.backgroundImage && (
                 <>
                   <img
@@ -627,6 +621,7 @@ export function StageCanvas({
                     alt=""
                     referrerPolicy="no-referrer"
                     className="absolute inset-0 w-full h-full object-cover"
+                    style={previousCamera ? {transform:cameraTransform(previousCamera)} : undefined}
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-black/45" />
                 </>
@@ -650,14 +645,15 @@ export function StageCanvas({
                       width: `${el.width}%`,
                       height: `${el.height}%`,
                       opacity: anim.opacity,
-                      transform: `translate3d(${pose.x*stageWidthPx/100}px, ${pose.y*stageHeightPx/100}px, 0) translate3d(${anim.translateX}px, ${anim.translateY}px, 0) rotate(${pose.rotation + anim.rotationDelta}deg) scale(${anim.scale * pose.scale})`,
+                      filter: anim.blurPx > 0.2 ? `blur(${anim.blurPx.toFixed(1)}px)` : undefined,
+                      transform: `translate3d(${pose.x*stageWidthPx/100}px, ${pose.y*stageHeightPx/100}px, 0) ${layerTransformFor(previousScene, previousCamera, contTime, el, pose.x, pose.y)} translate3d(${anim.translateX}px, ${anim.translateY}px, 0) rotate(${pose.rotation + anim.rotationDelta}deg) scale(${anim.scale * pose.scale})`,
                       willChange: layerIsAnimating(el, clock.time) ? 'transform, opacity' : undefined,
                       contain: 'layout paint style',
                     }}
                     className="absolute overflow-hidden"
                   >
                     <div className={fontCss ? "kinocraft-layer-font contents" : "contents"} style={fontCss ? {"--layer-font-family":fontCss} as React.CSSProperties : undefined}>
-                      <StageElementRenderer el={el} graphicTime={Math.max(0,clock.time-el.delay)} displayText={el.text??''} textScale={textScale} isEditing={false} onFinishEdit={()=>{}} />
+                      {(el.type==='heading'||el.type==='body') && cachedTypeMotion(el) ? <TypeMotionCanvas element={el} time={clock.time-Math.max(0,el.delay??0)} unit={Math.min(stageWidthPx,stageWidthPx*previewSize.height/previewSize.width)/1080} /> : <StageElementRenderer el={el} graphicTime={Math.max(0,clock.time-el.delay)} displayText={anim.visibleTextLength !== undefined ? (el.text??'').slice(0, anim.visibleTextLength) : (el.text??'')} textScale={textScale} isEditing={false} onFinishEdit={()=>{}} />}
                     </div>
                   </div>
                   );
@@ -669,7 +665,7 @@ export function StageCanvas({
           <div
             className="absolute inset-0"
             style={{
-              ...(isInBridgeTransition
+              ...(isInBridgeTransition || isInIntroTransition
                 ? {
                     backgroundColor: scene.backgroundColor,
                     backgroundImage:
@@ -871,7 +867,9 @@ export function StageCanvas({
               sceneId={scene.id}
               sceneDuration={rowCaption ? rowCaption.duration : sceneCaptionTiming(scene).duration}
               localTime={rowCaption ? rowCaption.time : scene.captionWindow ? captionTime - sceneCaptionTiming(scene).start : (evaluated || captionStyle.lyricMotion) ? captionTime : Math.min(scene.duration * 0.32, Math.max(0.25, captionTime))}
-              styleConfig={captionStyle}
+              styleConfig={scene.lyricMotion && captionStyle.lyricMotion
+                ? { ...captionStyle, lyricMotion: { ...captionStyle.lyricMotion, ...scene.lyricMotion } }
+                : captionStyle}
               manualHighlights={rowCaption ? rowCaption.highlights : scene.captionHighlightedWords}
               stageWidthPx={stageWidthPx}
               isPlaying={isPlaying}
@@ -1335,6 +1333,7 @@ const StageElementRenderer = React.memo(function StageElementRenderer({
       );
 
     case 'shape':
+      if (el.particleForge) return <ParticleCanvas settings={el.particleForge} time={graphicTime} />;
       return (
         <div className="w-full h-full flex items-center justify-center">
           <MemoGraphicShapeSvg kind="arrow-right" color={el.color} />

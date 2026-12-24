@@ -5,6 +5,32 @@ import { recordPulseCorrection } from './utils/pulsePreferences';
 import { createProjectHistory, projectHistoryReducer, undoTarget, redoTarget } from './utils/projectHistory';
 import {prepareGeneratedTimelineCommit} from './utils/pulseUiCommit';
 import {enhanceGeneratedScenes} from './optional/repoLinks/pulseBridge';
+import {cachedModelArt,cachedQwenPlan,illustrateMissingSubjects,modelSubjectIsKnown,resolveQwenPlan,QWEN_SETUP_STEPS,type ModelArt,type ModelScenePlan} from './optional/repoLinks/qwenModel';
+import {subjectForCaption} from './optional/repoLinks/subjectVisual';
+import {generateVectorGraphic} from './utils/vectorForge';
+// Shared Qwen3 4B direction for any generated scenes (PulseCut
+// audio flow AND script flow): plan when the local model runs,
+// VectorForge art from the same model for subjects the library
+// cannot draw. Absent model = brain, seamlessly, no toggle.
+const qwenDirect=async(scenes:Scene[],toast:(m:string)=>void,aspect='16:9'):Promise<{modelPlan:ModelScenePlan|null;modelArt:Record<number,ModelArt>}>=>{
+  // Cached plan applies even if Ollama is not running now; the
+  // live model is only needed for fresh planning/illustration.
+  const {plan:modelPlan,model:qwen,cached}=await resolveQwenPlan(scenes.map(s=>s.caption),scenes.map(s=>s.duration),{aspect,onProgress:(d,t)=>toast(`Qwen3 4B planning… ${d}/${t} lines`)});
+  if(!modelPlan)return{modelPlan:null,modelArt:{}};
+  if(!qwen){toast('Qwen3 4B cached plan directing (Ollama not running)');return{modelPlan,modelArt:cachedModelArt(modelPlan)};}
+  toast(cached?`Qwen3 4B cached plan directing ${scenes.length} scenes…`:`Qwen3 4B directing ${scenes.length} scenes…`);
+  const modelArt=await illustrateMissingSubjects(modelPlan,{
+    known:(subject)=>modelSubjectIsKnown(subject,subjectForCaption),
+    draw:async (prompt,signal)=>{
+      const graphic=await generateVectorGraphic(prompt,qwen,signal);
+      return{imageUrl:vectorDataUrl(graphic),label:graphic.title||prompt.slice(0,60)};
+    },
+    onProgress:(d,t)=>toast(`Qwen3 4B illustrating beyond-library subjects… ${d}/${t}`),
+  });
+  return{modelPlan,modelArt};
+};
+// Voiceover truth for motion timing (waveform/beats/word times).
+const voiceTimingOf=(v:VoiceoverTrackMeta|null|undefined)=>v?{waveform:v.waveform,durationSec:v.durationSec,beatTimes:v.beatTimes,pauseTimes:v.pauseTimes,cues:v.subtitleCues}:undefined;
 import { PreviewPacer, parsePreviewProfile, type PreviewProfile } from './utils/previewPerformance';
 import { DeferredStudio } from './components/DeferredStudio';
 import { StudioLauncher } from './components/StudioLauncher';
@@ -214,9 +240,11 @@ export default function App() {
       const recovered = recoveredRaw.map(proj => {
         const generated = Boolean(proj.voiceover?.audioUrl) ||
           proj.scenes.some(sc => sc.elements.some(e => /^(Director|Repo) /.test(e.label)));
-        const current = proj.scenes.every(sc => sc.elements.some(e => e.label === 'Director background v9'));
+        const current = proj.scenes.every(sc => sc.elements.some(e => e.label === 'Director background v11'));
         if (!generated || current || !proj.scenes.some(sc => sc.caption.trim())) return proj;
-        try { return { ...proj, scenes: enhanceGeneratedScenes(proj.scenes, proj.aspectRatio).scenes }; }
+        try { const cachedPlan=cachedQwenPlan(proj.scenes.map(sc=>sc.caption),proj.scenes.map(sc=>sc.duration),proj.aspectRatio);
+          return { ...proj, scenes: enhanceGeneratedScenes(proj.scenes, proj.aspectRatio,
+          proj.captionStyle?.lyricMotion ? { song: true, lyricBase: proj.captionStyle.lyricMotion, voice: voiceTimingOf(proj.voiceover) } : { voice: voiceTimingOf(proj.voiceover), modelPlan: cachedPlan, modelArt: cachedPlan ? cachedModelArt(cachedPlan) : undefined }).scenes }; }
         catch { return proj; }
       });
       if (!live) return;
@@ -1058,7 +1086,7 @@ export default function App() {
     focusScene(scenes,index);setGeneratedPreviewEpoch(n=>n+1);
     setIsPulseCutOpen(false);
   };
-  const handleApplyPulseCutScenes = ({
+  const handleApplyPulseCutScenes = async ({
     scenes,voiceover,replaceExisting,autoMusic,
   }: {scenes:Scene[];voiceover:VoiceoverTrackMeta;replaceExisting:boolean;autoMusic?:boolean}) => {
     const current=activeProjectLatest.current;
@@ -1066,26 +1094,42 @@ export default function App() {
     // Repo-tools bridge (owner 2026-12-23): PulseCut built these scenes
     // with its previous logic unchanged; the tools only fill gaps
     // (camera / earned transition / layer timing) on the way in.
-    const bridged=enhanceGeneratedScenes(scenes,current.aspectRatio);
+    // Shared Qwen3 4B (local Ollama) directs PulseCut when running;
+    // absent model = existing brain, seamlessly, no toggle.
+    const {modelPlan,modelArt}=await qwenDirect(scenes,showToast,current.aspectRatio);
+    // Qwen planning can take minutes on CPU: if she switched
+    // project meanwhile, never land these scenes on the wrong
+    // timeline — preserve what she is looking at now.
+    if(activeProjectLatest.current.id!==current.id)throw Error('Project changed during generation; existing timeline was preserved.');
+    const bridged=enhanceGeneratedScenes(scenes,current.aspectRatio,{voice:voiceTimingOf(voiceover),modelPlan,modelArt});
     const next=prepareGeneratedTimelineCommit(current.scenes,bridged.scenes,replaceExisting);
     // Optional automatic music cannot throw inside React's reducer and crash
     // the editor after a valid visual timeline has already been generated.
     let music:ReturnType<typeof directPulseMusic>|undefined;
-    try{music=directPulseMusic(scenes,planPulseEmotion(scenes),Boolean(autoMusic&&replaceExisting),current.backgroundMusic,current.audioTrackId);}
+    // VoxScore actually called in every PulseCut video (append too);
+    // directPulseMusic itself preserves any track she already chose.
+    try{music=directPulseMusic(scenes,planPulseEmotion(scenes),Boolean(autoMusic),current.backgroundMusic,current.audioTrackId,bridged.bgmPlan);}
     catch(error){console.warn('Optional automatic music retained previous settings',error);}
     mutateActiveProject(proj=>({...proj,...(music?{backgroundMusic:music,audioTrackId:music.trackId}:{}),voiceover,audioMuted:false,showCaptions:true,scenes:next.scenes}));
     focusGeneratedTimeline(next.scenes,next.sceneIndex);
     const reviewCount=scenes.filter(s=>s.elements.some(e=>e.label.startsWith("Review needed ·"))).length;
-    showToast(`PulseCut built ${scenes.length} scenes · Director world: ${bridged.worldName} · directed ${bridged.enhanced} · ${bridged.quality.includes('PASS')?'quality gate PASS':'quality gate: check Repo tools'} · ${scenes.reduce((n,s)=>n+s.elements.filter(e=>e.vectorForge||e.vectorGraphic).length,0)} vector layers${reviewCount?` · ${reviewCount} need illustration review`:""}`);
+    showToast(`PulseCut built ${scenes.length} scenes · ${bridged.modelUsed?`Qwen3 4B (${bridged.modelUsed}) directed`:'brain directed — '+QWEN_SETUP_STEPS} · Director world: ${bridged.worldName} · directed ${bridged.enhanced} · ${bridged.quality.includes('PASS')?'quality gate PASS':'quality gate: check Repo tools'} · ${scenes.reduce((n,s)=>n+s.elements.filter(e=>e.vectorForge||e.vectorGraphic).length,0)} vector layers${reviewCount?` · ${reviewCount} need illustration review`:""}`);
   };
-  const handleApplyScriptScenes=(scenes:Scene[],replace:boolean)=>{
+  const handleApplyScriptScenes=async(scenes:Scene[],replace:boolean)=>{
     const current=activeProjectLatest.current;
     if(current.id!==activeProject.id||current.voiceover?.audioUrl)throw Error('Project changed or contains recorded narration; existing timeline was preserved.');
-    const bridged=enhanceGeneratedScenes(scenes,current.aspectRatio);
+    // Script flow gets the same shared-model direction as PulseCut.
+    const {modelPlan,modelArt}=await qwenDirect(scenes,showToast,current.aspectRatio);
+    if(activeProjectLatest.current.id!==current.id||activeProjectLatest.current.voiceover?.audioUrl)throw Error('Project changed or contains recorded narration; existing timeline was preserved.');
+    const bridged=enhanceGeneratedScenes(scenes,current.aspectRatio,{modelPlan,modelArt});
     const next=prepareGeneratedTimelineCommit(current.scenes,bridged.scenes,replace);
-    mutateActiveProject(proj=>({...proj,showCaptions:true,scenes:next.scenes}));
+    // VoxScore direction in script flow too, preserving a chosen track.
+    let music:ReturnType<typeof directPulseMusic>|undefined;
+    try{music=directPulseMusic(scenes,planPulseEmotion(scenes),true,current.backgroundMusic,current.audioTrackId,bridged.bgmPlan);}
+    catch(error){console.warn('Optional automatic music retained previous settings',error);}
+    mutateActiveProject(proj=>({...proj,...(music?{backgroundMusic:music,audioTrackId:music.trackId}:{}),showCaptions:true,scenes:next.scenes}));
     focusGeneratedTimeline(next.scenes,next.sceneIndex);
-    showToast(`Built ${scenes.length} script scenes · Director world: ${bridged.worldName} · directed ${bridged.enhanced} · ${scenes.reduce((n,s)=>n+s.elements.filter(e=>e.vectorForge||e.vectorGraphic).length,0)} vector layers`);
+    showToast(`Built ${scenes.length} script scenes · ${bridged.modelUsed?`Qwen3 4B (${bridged.modelUsed}) directed`:'brain directed'} · Director world: ${bridged.worldName} · directed ${bridged.enhanced} · ${scenes.reduce((n,s)=>n+s.elements.filter(e=>e.vectorForge||e.vectorGraphic).length,0)} vector layers`);
   };
 
   // Pro studio keyboard shortcuts in Editor (Undo/Redo, Space play/pause, Duplicate, Arrow nudge)
@@ -1290,7 +1334,7 @@ export default function App() {
       <CaptionStudioModal
         onBuildSong={({ scenes: builtScenes, voiceover, captionStyle }) => {
           setIsPlaying(false);
-          const bridged=enhanceGeneratedScenes(builtScenes,activeProject.aspectRatio);
+          const bridged=enhanceGeneratedScenes(builtScenes,activeProject.aspectRatio,{song:true,lyricBase:captionStyle.lyricMotion,voice:voiceTimingOf(voiceover)});
           const scenes=bridged.scenes;
           mutateActiveProject(p => ({ ...p, scenes, voiceover, captionStyle, showCaptions: true, audioTrackId: null, backgroundMusic: { ...createDefaultBackgroundMusicConfig(null), enabled: false }, audioMuted: false, audioVolume: 1 }));
           setActiveSceneIndex(0); setSelectedElementId(null); setCurrentTime(0); setIsCaptionStudioOpen(false); showToast(`Built ${scenes.length} synchronized lyric scenes · repo tools filled gaps in ${bridged.enhanced}`);

@@ -78,11 +78,32 @@ export type MotionCurveName =
   | 'hold-then-move'    // stillness first, then a smooth move
   | 'gentle-drift';     // near-linear slow drift, soft ends
 
+// Bounded-velocity family, same language as layer/camera/type easing.
+// The old stock beziers lurched: settle peaked at 5.25x average
+// velocity with 76% of travel in the first quarter (a jump on the
+// cue frame, then a crawl), anticipate-settle 3.47x / 73%,
+// hold-then-move 3.12x. Characters kept, peaks now 1.57-1.82x.
+// Departure matters as much as peak: these segments follow a hold
+// (camera glideKeys holds, then moves; anticipationKeys holds,
+// then counter-moves), so a curve starting at its peak velocity
+// teleports the layer/camera speed in one frame — settle used to
+// depart at 1.57x mean velocity (4.8% of travel in the first
+// 60fps frame of a 0.55s segment), anticipate-settle at 1.95x
+// (5.8%), and at the anticipation turnaround that same 1.95x
+// departure reversed the counter-move's landing velocity
+// instantly instead of passing through rest. Now settle departs
+// at 0.73x and anticipate-settle at 0.87x (first frame ~2.5% /
+// ~2.9%), landing velocities stay small (-0.12x / -0.19x) so
+// segment joins do not kink, and the characters survive: settle
+// still commits early (32% first quarter, long gentle arrival),
+// anticipate-settle commits earlier (35%) with a whisper of
+// overshoot (the explicit overshoot keyframes carry the rest),
+// hold-then-move still holds (12% first quarter) then commits.
 export const MOTION_CURVES: Record<MotionCurveName, { easing: KeyEasing; curve?: BezierCurve }> = {
-  settle: { easing: 'bezier', curve: [0.16, 0.84, 0.3, 1] },
-  'slow-sink': { easing: 'bezier', curve: [0.45, 0.05, 0.55, 0.95] },
-  'anticipate-settle': { easing: 'bezier', curve: [0.34, 1.18, 0.4, 1] },
-  'hold-then-move': { easing: 'bezier', curve: [0.6, 0, 0.25, 1] },
+  settle: { easing: 'bezier', curve: [0.3, 0.22, 0.5, 1.06] },
+  'slow-sink': { easing: 'bezier', curve: [0.4, 0.05, 0.6, 0.95] },
+  'anticipate-settle': { easing: 'bezier', curve: [0.3, 0.26, 0.48, 1.1] },
+  'hold-then-move': { easing: 'bezier', curve: [0.45, 0, 0.55, 1] },
   'gentle-drift': { easing: 'smooth' },
 };
 

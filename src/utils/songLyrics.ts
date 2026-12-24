@@ -43,6 +43,21 @@ export function applySongWordTimes<T extends {rawText:string;startSec:number;end
  return words.map((w,i)=>({...w,startSec:times[i].startSec,endSec:Math.min(duration,times[i].endSec)}));
 }
 export function beatPulse(beats:number[],time:number):number {
- let last=-Infinity;for(const b of beats)if(b<=time&&b>last)last=b;
- const d=time-last;return d>=0&&d<.22?Math.exp(-d*17):0;
+ // Raised-cosine bump peaking exactly on the beat. The old
+ // exp decay teleported 0->1 at the beat instant, so every
+ // beat-reactive lyric word popped 8% in scale in a single
+ // 60fps frame. Beat times are known ahead, so the rise is
+ // anticipation: it starts 120ms before the beat, peaks on
+ // it, and settles back over 220ms — derivative zero at the
+ // peak and at both ends, max step ~0.22 of the pulse per
+ // 60fps frame instead of the whole pulse at once.
+ if(!Number.isFinite(time))return 0;
+ let pulse=0;
+ for(const b of beats){
+  if(!Number.isFinite(b))continue;
+  const d=time-b;
+  if(d>=-.12&&d<0)pulse=Math.max(pulse,.5-.5*Math.cos(Math.PI*(d+.12)/.12));
+  else if(d>=0&&d<.22)pulse=Math.max(pulse,.5+.5*Math.cos(Math.PI*d/.22));
+ }
+ return pulse;
 }

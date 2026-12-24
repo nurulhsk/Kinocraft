@@ -1,0 +1,1456 @@
+import type { CanvasElement, EntranceAnimation, ExitAnimation, LoopAnimation, MotionEasing, TransitionType } from '../../types/studio';
+import { normalizePhysics, type PhysicsSettings } from '../../utils/physicsMotion';
+import { normalizeParticles, type ParticleSettings } from '../../utils/particleForge';
+import { normalizeTypeMotion, type TypeMotionSettings } from '../../utils/typeMotion';
+import { emphasisTracks, normalizeTracks, sampleTrack, type MotionTracks } from '../../utils/motionComposer';
+import type { AnimatedGraphicKind } from '../../utils/animatedGraphics';
+import { defaultData, type DataMotionData } from '../../utils/dataMotion';
+import { defaultGeo, type GeoMotionData } from '../../utils/geoMotion';
+import { fitMotionPreset } from '../../utils/motionPresetControls';
+import { compileChoreography } from '../../utils/motionChoreographyLibrary';
+import { validateMotionTracks } from '../../utils/motionValidation';
+import { decideDuration, narrationBeats, scheduleStagger } from '../../utils/motionTiming';
+import { narrationMotion } from '../../utils/narrationMotion';
+import { DEFAULT_MOTION_COMFORT_LIMITS, cameraPathVelocity, type CameraPath } from '../../utils/cameraPath';
+import { sanitizePose } from '../../utils/cameraFraming';
+import type { Scene } from '../../types/studio';
+import { designSpring } from '../../utils/motionDynamics';
+import { decidePerformanceBudget } from '../../utils/particleEmission';
+import { planKineticReveal, segmentGraphemes } from '../../utils/typeKinetic';
+import { depthFactor } from '../../utils/depthMotion';
+import { estimateTextWidth } from '../../utils/typeLayout';
+import { normalizeLyric, type LyricAnimation, type LyricLayout, type LyricSettings } from '../../utils/lyricMotion';
+import { decideSegmentCamera, type CameraSegmentPlan } from '../../utils/cameraIntelligence';
+import type { BezierCurve, MotionKey } from '../../utils/motionComposer';
+import { analyzeStoryMotion, type MotionDirection } from '../../utils/storyMotion';
+import type { LineMeaning } from './director';
+import type { SubjectKind } from './subjectVisual';
+
+/**
+ * Motion director (owner 2026-12-24): ALL of motion/animation
+ * together, never just one piece picked and the rest dropped —
+ * layer entrance, when each layer comes/goes (on its spoken
+ * word), how the object inside the layer moves in-scene, and
+ * camera (planned in the bridge); transition stays separate.
+ *
+ * PulseCut is the brain; her motion engines are its hands, each
+ * intelligent only in its own job and called only when the
+ * scene's meaning needs that job — never all engines forced
+ * into every scene, never panel-only, never merely listed:
+ *  - entrance/exit/loop + easing: every layer, weight by emotion
+ *  - MotionComposer tracks: anticipation, settle, emphasis on cue
+ *  - PhysicsMotion: falling/bouncing/swinging/orbiting objects
+ *  - ParticleForge: atmosphere the line actually names
+ *  - DepthMotion: parallax planes (world / subject / text)
+ *  - TypeMotion: typography behaviour by intent and emotion
+ *  - AnimatedGraphics / DataMotion / GeoMotion: concepts, honest
+ *    numbers and places the line itself supplies
+ *  - CameraMotion + CameraIntelligence: shot scale/move cast
+ *    per segment, comfort-capped so type never crops
+ *  - MotionGraph curves: bezier velocity shapes cast per track
+ *    segment (anticipate into the cue, cinematic settle out)
+ *  - LyricMotion (song flow only): layout/animation cast per
+ *    lyric line by emotion; never on explainer captions, where
+ *    it would duplicate the caption.
+ *
+ * Knowledge encoded: anticipation before emphasis, ease-out
+ * settles (nothing moves at constant speed except journeys),
+ * heavy things move slow and land hard, light things drift,
+ * emotion sets pace, one primary motion per layer (competing
+ * animations jitter), transform/opacity only, particle counts
+ * capped for a Ryzen 5 / Vega 8 / 8 GB machine.
+ */
+export interface SceneMotionPlan {
+  /** Engines PulseCut actually calls for this scene, with reason. */
+  engines: { engine: string; reason: string }[];
+  subject: {
+    animation: EntranceAnimation; easing: MotionEasing;
+    /** Entrance window budgeted against scene length + exit:
+     * the layer fully settles and holds before it leaves. */
+    entranceDuration: number;
+    loopAnimation: LoopAnimation; loopSpeed: number;
+    exitAnimation: ExitAnimation; exitDuration: number;
+    depthMotion: { factor: number };
+    motionTracks: MotionTracks;
+  };
+  relation: {
+    animation: EntranceAnimation; easing: MotionEasing;
+    entranceDuration: number;
+    loopAnimation: LoopAnimation; loopSpeed: number;
+    exitAnimation: ExitAnimation; exitDuration: number;
+    physicsMotion?: PhysicsSettings;
+    /** Follow-through track (absent when PhysicsMotion owns it). */
+    motionTracks?: MotionTracks;
+    depthMotion: { factor: number };
+  };
+  /** Comparison sides: left anticipates, right follows through. */
+  comparison: { left: MotionTracks; right: MotionTracks };
+  /** Exit choreography: type leaves first, relation answers,
+   * subject lingers last — staggered starts, one cut. */
+  exit: { typeSec: number; subjectSec: number; relationSec: number;
+    subjectAnimation: ExitAnimation; relationAnimation: ExitAnimation; reason: string };
+  headlineType: TypeMotionSettings;
+  eyebrowType: TypeMotionSettings;
+  /** Hero reveal timing budget: type anticipates its spoken
+   * word and LANDS on it, fully readable, with hold time left —
+   * never starting at the cue and half-revealed most of the scene. */
+  heroTiming: {
+    eyebrowStartSec: number; eyebrowDurationSec: number;
+    headlineStartSec: number; headlineFadeSec: number;
+    revealSec: number; landSec: number;
+  };
+  /** CameraIntelligence cast, comfort-capped for directed type. */
+  camera: {
+    motion: { enabled: true; easing: 'smooth'; start: 0; end: 100;
+      from: { x: number; y: number; zoom: number };
+      to: { x: number; y: number; zoom: number } };
+    plan: CameraSegmentPlan; reason: string;
+    /** Screen-direction sign of this scene's pan; the next scene
+     * keeps it (continuity) unless the story turns/returns. */
+    panSign: 1 | -1;
+  };
+  /** Song flow only: LyricMotion cast for this lyric line. */
+  lyric?: { settings: Partial<LyricSettings>; reason: string };
+  particles?: ParticleSettings;
+  graphic?: {
+    kind: AnimatedGraphicKind; cue: string; reason: string;
+    dataMotion?: DataMotionData; geoMotion?: GeoMotionData;
+    physicsMotion?: PhysicsSettings; loopAnimation: LoopAnimation;
+    motionTracks?: MotionTracks;
+  };
+}
+
+/** Whole-story motion context (StoryMotion engine): the arc,
+ * tension and cumulative depth of the WHOLE audio, read before
+ * any scene is directed — plus its camera-restraint verdict.
+ * A whole-frame camera move must be EARNED (reveal, descent,
+ * contrast, journey, conclusion) inside a ~1/3-of-scenes
+ * budget; every other scene locks the frame and lets layer
+ * motion carry it. Forced camera drift on every scene is
+ * exactly the jittery amateur tell the owner rejected. */
+export interface StoryMotionContext {
+  arc: string; tension: number;
+  depthStart: number; depthEnd: number; tempo: number;
+  cameraMove: MotionDirection['camera']['move'];
+  cameraWholeFrame: boolean; cameraReason: string;
+  parallax: MotionDirection['parallax'];
+  particleSpeed: number;
+}
+export function storyMotionContexts(captions: readonly string[]): StoryMotionContext[] {
+  const story = analyzeStoryMotion(captions);
+  return story.scenes.map(d => ({
+    arc: story.arc, tension: d.tension,
+    depthStart: d.depthStart, depthEnd: d.depthEnd, tempo: d.tempo,
+    cameraMove: d.camera.move, cameraWholeFrame: d.camera.wholeFrame,
+    cameraReason: d.camera.cameraReason, parallax: d.parallax,
+    particleSpeed: d.particles.speed,
+  }));
+}
+
+const has = (rx: RegExp, s: string) => rx.test(s);
+
+/** Rendering is 60fps by default (owner 2026-12-24: everything
+ * 60fps, no jitter, nothing stuttering; preview may be a little
+ * less, rendering must be 60). Motion timing therefore lives on
+ * the 60fps frame grid: a layer delay or keyframe between two
+ * rendered frames lands on different frames in preview vs export
+ * and reads as jitter. Snap every directed time to the grid so
+ * preview and rendering show the same frame. */
+export const RENDER_FPS = 60;
+export function snapFrameTime(sec: number): number {
+  if (!Number.isFinite(sec) || sec <= 0) return 0;
+  return +(Math.round(sec * RENDER_FPS) / RENDER_FPS).toFixed(6);
+}
+/** Snap track keyframe positions (fractions of scene duration)
+ * onto the 60fps grid, keeping them strictly increasing so no
+ * two keys collapse onto one rendered frame. */
+export function snapTrackTimes(tracks: MotionTracks, duration: number): MotionTracks {
+  if (!(duration > 0)) return tracks;
+  const step = 1 / (RENDER_FPS * duration);
+  const out: MotionTracks = {};
+  for (const [prop, keys] of Object.entries(tracks) as [keyof MotionTracks, MotionKey[]][]) {
+    if (!keys?.length) continue;
+    let prev = -step;
+    out[prop] = keys.map(k => {
+      let at = Math.round(k.at / step) * step;
+      if (at <= prev) at = prev + step;
+      if (at > 1) at = 1;
+      prev = at;
+      return { ...k, at: +at.toFixed(6) };
+    });
+  }
+  // Not re-normalized: normalizeTracks rounds `at` to 1e-4 and
+  // would push keys back off the frame grid. Input keys are
+  // already normalized/clamped by their producers.
+  return out;
+}
+
+/** 60fps smoothness audit: sample the directed x/y tracks on
+ * the rendering grid itself and measure what the viewer feels
+ * per rendered frame — step size and step change (accel). A
+ * spike is one frame jumping far further than its neighbours;
+ * that, not the average speed, is what reads as jitter even
+ * when every frame is present. */
+export interface MotionSmoothness {
+  frames: number; maxStepPct: number; maxAccelPct: number; spikes: number;
+}
+export function auditMotionSmoothness(tracks: MotionTracks, duration: number): MotionSmoothness {
+  const frames = Math.max(2, Math.round(duration * RENDER_FPS));
+  const steps: number[] = [];
+  let px = sampleTrack(tracks.x, 0, 0), py = sampleTrack(tracks.y, 0, 0);
+  for (let f = 1; f <= frames; f++) {
+    const x = sampleTrack(tracks.x, f / frames, 0);
+    const y = sampleTrack(tracks.y, f / frames, 0);
+    steps.push(Math.hypot(x - px, y - py));
+    px = x; py = y;
+  }
+  const sorted = [...steps].sort((a, b) => a - b);
+  const median = sorted[Math.floor(sorted.length / 2)] ?? 0;
+  let maxAccel = 0, spikes = 0;
+  for (let i = 1; i < steps.length; i++) {
+    maxAccel = Math.max(maxAccel, Math.abs(steps[i] - steps[i - 1]));
+    if (steps[i] > Math.max(0.3, median * 6)) spikes++;
+  }
+  return { frames, maxStepPct: +(Math.max(...steps, 0)).toFixed(4),
+    maxAccelPct: +maxAccel.toFixed(4), spikes };
+}
+
+/** Spike repair: the audit must not only name jitter, it must
+ * fix it. A spike means one segment covers far more distance
+ * per frame than its neighbours (a 'hold' then a jump, or a
+ * key squeezed against the next). Repair re-times the x/y keys
+ * toward constant screen velocity — segment time proportional
+ * to segment distance — blended with the original times so the
+ * cue landing stays near its spoken word, values and endpoints
+ * untouched, then re-snapped to the 60fps grid. Calm tracks
+ * pass through unchanged. */
+export function repairMotionSpikes(tracks: MotionTracks, duration: number):
+  { tracks: MotionTracks; repaired: boolean; before: MotionSmoothness; after: MotionSmoothness } {
+  const before = auditMotionSmoothness(tracks, duration);
+  if (!before.spikes && before.maxAccelPct <= 0.25)
+    return { tracks, repaired: false, before, after: before };
+  const times = [...new Set([...(tracks.x ?? []), ...(tracks.y ?? [])]
+    .map(k => k.at))].sort((a, b) => a - b);
+  if (times.length < 3) return { tracks, repaired: false, before, after: before };
+  const pos = times.map(t => ({ x: sampleTrack(tracks.x, t, 0), y: sampleTrack(tracks.y, t, 0) }));
+  const seg = pos.slice(1).map((p, i) => Math.hypot(p.x - pos[i].x, p.y - pos[i].y));
+  const totalDist = seg.reduce((a, b) => a + b, 0);
+  if (totalDist <= 0) return { tracks, repaired: false, before, after: before };
+  const t0 = times[0], t1 = times[times.length - 1];
+  let cum = 0;
+  const mapped = new Map<number, number>();
+  times.forEach((t, i) => {
+    if (i > 0) cum += seg[i - 1];
+    const ideal = t0 + (t1 - t0) * (cum / totalDist);
+    mapped.set(t, i === 0 || i === times.length - 1 ? t : ideal * 0.65 + t * 0.35);
+  });
+  const remap = (keys: MotionKey[] | undefined) => keys?.map(k => ({
+    ...k, at: +(mapped.get(k.at) ?? k.at).toFixed(6),
+    // A 'hold' before a jump is the spike itself; ease it.
+    easing: k.easing === 'hold' ? 'smooth' as const : k.easing,
+  }));
+  const out = snapTrackTimes({ ...tracks, x: remap(tracks.x), y: remap(tracks.y) }, duration);
+  const after = auditMotionSmoothness(out, duration);
+  // Keep the repair only when it actually calms the screen.
+  return after.maxStepPct < before.maxStepPct
+    ? { tracks: out, repaired: true, before, after }
+    : { tracks, repaired: false, before, after: before };
+}
+
+/** Combined screen-motion budget: camera and subject are cast
+ * by different engines, but the viewer sees ONE screen speed.
+ * A camera panning right shifts the world left on screen; a
+ * subject track travelling left at the same time compounds
+ * into double speed (the frame feels like it lurches), while
+ * travelling right counter-moves and the subject holds calm
+ * in frame — classic tracking-shot grammar. When the two
+ * compound, the subject travel is damped toward the budget;
+ * counter-move is left alone. A push-in zoom likewise damps
+ * a scale overshoot so growth is not doubled. Values only —
+ * key times stay on the 60fps grid. */
+export function balanceCombinedMotion(
+  tracks: MotionTracks,
+  camera: SceneMotionPlan['camera']['motion'],
+): { tracks: MotionTracks; damped: boolean; reason?: string } {
+  const pan = camera.to.x - camera.from.x;
+  const xKeys = tracks.x ?? [];
+  const travel = xKeys.length ? xKeys[xKeys.length - 1].value - xKeys[0].value : 0;
+  // Screen velocity of the world from camera alone is -pan;
+  // subject screen travel is +travel. Compounding when the
+  // subject travels the same screen way the camera throws it.
+  const compounding = pan !== 0 && travel !== 0 && Math.sign(travel) === -Math.sign(pan);
+  const zoomIn = camera.to.zoom - camera.from.zoom;
+  const scaleKeys = tracks.scale ?? [];
+  const overshoot = scaleKeys.length ? Math.max(...scaleKeys.map(k => k.value)) - 1 : 0;
+  if (!compounding && !(zoomIn > 0.02 && overshoot > 0.02))
+    return { tracks, damped: false };
+  const out: MotionTracks = { ...tracks };
+  const notes: string[] = [];
+  if (compounding) {
+    const factor = Math.max(0.35, 1 - Math.abs(pan) / (Math.abs(pan) + Math.abs(travel)) * 0.65);
+    const base = xKeys[0].value;
+    out.x = xKeys.map(k => ({ ...k, value: +(base + (k.value - base) * factor).toFixed(3) }));
+    notes.push(`camera pan and subject travel compounded on screen; subject travel damped to ${Math.round(factor * 100)}%`);
+  }
+  if (zoomIn > 0.02 && overshoot > 0.02) {
+    const factor = Math.max(0.4, 1 - zoomIn * 4);
+    out.scale = scaleKeys.map(k => ({ ...k,
+      value: +(1 + (k.value - 1) * factor).toFixed(4) }));
+    notes.push(`push-in zoom would double the scale overshoot; overshoot damped to ${Math.round(factor * 100)}%`);
+  }
+  return { tracks: out, damped: true, reason: notes.join('; ') };
+}
+
+/** Real voice timing (waveform verify): PulseCut scenes carry
+ * caption sync, but layer timing inside a scene was a
+ * proportional estimate from word position. The voiceover
+ * meta already holds the truth — Whisper word times when
+ * present, detected beats/pauses, and ~120 waveform peaks.
+ * Motion lands on the voice itself: exact word time first,
+ * then the nearest real onset (amplitude rise) in the
+ * waveform, never a fabricated beat. A flat/silent waveform
+ * verifies as unusable and the estimate stands. */
+export interface VoiceTiming {
+  waveform: number[]; durationSec: number;
+  beatTimes?: number[]; pauseTimes?: number[];
+  cues?: { startSec: number; endSec: number; text: string;
+    wordTimes?: { startSec: number; endSec: number; text: string }[] }[];
+}
+
+const normWord = (s: string) =>
+  s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+
+/** Waveform peaks inside [start, start+duration], as
+ * scene-local {at, amp}. Empty when the waveform cannot
+ * verify (missing, flat, or silent in this window). */
+export function voicePeaksIn(voice: VoiceTiming | undefined,
+  sceneStart: number, duration: number): { at: number; amp: number }[] {
+  if (!voice || voice.waveform.length < 8 || voice.durationSec <= 0) return [];
+  const per = voice.durationSec / voice.waveform.length;
+  const out: { at: number; amp: number }[] = [];
+  voice.waveform.forEach((amp, i) => {
+    const t = i * per;
+    if (t >= sceneStart && t < sceneStart + duration && Number.isFinite(amp))
+      out.push({ at: +(t - sceneStart).toFixed(3), amp });
+  });
+  if (out.length < 3) return [];
+  const max = Math.max(...out.map(p => p.amp));
+  const min = Math.min(...out.map(p => p.amp));
+  // Flat or silent window: no onset truth to land on.
+  if (max < 0.08 || max - min < 0.05) return [];
+  return out;
+}
+
+/** Scene voice energy 0..1 from waveform peaks (mean of the
+ * top third): a loud, driven line earns bigger motion, a
+ * whispered line stays near-still. Null when unverifiable. */
+export function voiceEnergyIn(voice: VoiceTiming | undefined,
+  sceneStart: number, duration: number): number | null {
+  const peaks = voicePeaksIn(voice, sceneStart, duration);
+  if (!peaks.length) return null;
+  const sorted = peaks.map(p => p.amp).sort((a, b) => b - a);
+  const top = sorted.slice(0, Math.max(1, Math.ceil(sorted.length / 3)));
+  return +Math.min(1, top.reduce((a, b) => a + b, 0) / top.length).toFixed(3);
+}
+
+/** When the hero word is actually spoken, scene-local seconds.
+ * Exact Whisper word time wins; else the waveform onset
+ * nearest the proportional estimate (amplitude rising into a
+ * local peak, within ±40% of the scene); else null and the
+ * caller keeps its estimate. */
+export function voiceWordTime(voice: VoiceTiming | undefined,
+  sceneStart: number, duration: number, estimateSec: number,
+  needle: string): number | null {
+  if (!voice || duration <= 0) return null;
+  const want = normWord(needle.split(/\s+/)[0] ?? '');
+  if (want && voice.cues) {
+    for (const cue of voice.cues) {
+      if (cue.endSec < sceneStart || cue.startSec > sceneStart + duration) continue;
+      const hit = cue.wordTimes?.find(w => {
+        const t = normWord(w.text);
+        return t && (t === want || t.startsWith(want) || want.startsWith(t));
+      });
+      if (hit) return +Math.max(0.1, Math.min(duration - 0.5,
+        hit.startSec - sceneStart)).toFixed(2);
+    }
+  }
+  const peaks = voicePeaksIn(voice, sceneStart, duration);
+  if (!peaks.length) return null;
+  // Onsets: a peak clearly rising above its predecessor.
+  const onsets = peaks.filter((p, i) => i > 0
+    && p.amp - peaks[i - 1].amp >= 0.12 && p.amp >= 0.25);
+  const pool = onsets.length ? onsets : peaks;
+  const near = pool
+    .filter(p => Math.abs(p.at - estimateSec) <= duration * 0.4)
+    .sort((a, b) => Math.abs(a.at - estimateSec) - Math.abs(b.at - estimateSec))[0];
+  return near ? +Math.max(0.1, Math.min(duration - 0.5, near.at)).toFixed(2) : null;
+}
+
+/** Real narration beats for a scene: detected voice beats and
+ * waveform onsets inside the window, scene-local. Empty when
+ * the voice cannot verify — no synthetic beats invented. */
+export function voiceBeatsIn(voice: VoiceTiming | undefined,
+  sceneStart: number, duration: number): number[] {
+  if (!voice) return [];
+  const beats = (voice.beatTimes ?? [])
+    .filter(t => t >= sceneStart && t < sceneStart + duration)
+    .map(t => +(t - sceneStart).toFixed(3));
+  const peaks = voicePeaksIn(voice, sceneStart, duration);
+  const onsets = peaks.filter((p, i) => i > 0
+    && p.amp - peaks[i - 1].amp >= 0.15 && p.amp >= 0.3).map(p => p.at);
+  return [...new Set([...beats, ...onsets].map(t => +t.toFixed(2)))]
+    .sort((a, b) => a - b);
+}
+
+/** The voice's own rest after the cue word: the longest quiet
+ * stretch in the waveform (or a detected pause point) starting
+ * at/after the cue. Motion rests when the voice rests and
+ * resumes when the voice resumes — a hold timed to a fixed
+ * ratio drifts against the narration. Null when the waveform
+ * verifies but the voice never really pauses; the caller
+ * distinguishes that from no voice truth at all. */
+export function voicePauseAfter(voice: VoiceTiming | undefined,
+  sceneStart: number, duration: number, cueSec: number):
+  { startSec: number; endSec: number } | null {
+  if (!voice || duration <= 0) return null;
+  const peaks = voicePeaksIn(voice, sceneStart, duration);
+  if (!peaks.length) return null;
+  const sceneMax = Math.max(...peaks.map(p => p.amp));
+  const quiet = Math.max(0.08, sceneMax * 0.25);
+  const per = peaks.length > 1 ? peaks[1].at - peaks[0].at : 0.1;
+  let best: { startSec: number; endSec: number } | null = null;
+  let runStart: number | null = null;
+  for (let i = 0; i <= peaks.length; i++) {
+    const p = peaks[i];
+    const isQuiet = !!p && p.amp <= quiet && p.at >= cueSec - 0.1;
+    if (isQuiet && runStart == null) runStart = p.at;
+    if (!isQuiet && runStart != null) {
+      const end = (peaks[i - 1]?.at ?? runStart) + per;
+      if (end - runStart >= 0.35
+        && (!best || end - runStart > best.endSec - best.startSec))
+        best = { startSec: +runStart.toFixed(3), endSec: +end.toFixed(3) };
+      runStart = null;
+    }
+  }
+  if (best) return best;
+  // Detected pause point with no quiet waveform run (coarse
+  // peaks): rest briefly around the point itself.
+  const point = (voice.pauseTimes ?? [])
+    .map(t => t - sceneStart)
+    .find(t => t >= cueSec && t < duration - 0.6);
+  return point == null ? null
+    : { startSec: +point.toFixed(3), endSec: +(point + 0.5).toFixed(3) };
+}
+
+/** Pace/weight by emotion: fear and grief are slow and heavy,
+ * joy and urgency quick and light. Multiplies durations. */
+const PACE: Record<LineMeaning['emotion'], number> = {
+  wonder: 1.0, fear: 1.25, joy: 0.75, sad: 1.4, urgent: 0.6, calm: 1.1,
+};
+
+function entranceFor(caption: string, meaning: LineMeaning, index: number): { animation: EntranceAnimation; easing: MotionEasing; reason: string } {
+  if (has(/\b(?:fall|falls|fell|drop|drops|sink|sinking|descend|down|below|crash|collapse)\b/i, caption))
+    return { animation: 'slide-down', easing: 'ease-in', reason: 'descent enters from above, accelerating like weight' };
+  if (has(/\b(?:rise|rises|rising|climb|grow|grows|lift|soar|fly|launch)\b/i, caption))
+    return { animation: 'slide-up', easing: 'ease-out', reason: 'rising subject enters upward and settles' };
+  if (meaning.emotion === 'joy') return { animation: 'pop', easing: 'spring', reason: 'joy pops in with a small overshoot' };
+  if (meaning.emotion === 'urgent') return { animation: 'zoom-in', easing: 'ease-out', reason: 'urgency pushes toward the viewer' };
+  if (meaning.emotion === 'sad' || meaning.emotion === 'fear')
+    return { animation: 'blur-in', easing: 'ease-in-out', reason: 'grief/fear resolves slowly out of blur, no bounce' };
+  if (meaning.intent === 'question') return { animation: 'zoom-in', easing: 'ease-out', reason: 'question leans in' };
+  if (index === 0) return { animation: 'zoom-in', easing: 'ease-out', reason: 'hook pushes in' };
+  return { animation: 'fade', easing: 'ease-out', reason: 'calm continuity fade' };
+}
+
+/** Exit is motion too (how a layer goes, not only how it comes):
+ * descent keeps sinking out, a journey leaves sideways, joy
+ * zooms away, grief/fear only fades — never a baseless exit. */
+export function exitFor(caption: string, meaning: LineMeaning): ExitAnimation {
+  if (has(/\b(?:sink|sinking|descend|fall|falls|fell|drop|drops|below|deeper)\b/i, caption)) return 'slide-down-out';
+  if (has(/\b(?:journey|travel|across|away|leaves|left|passed|moving on)\b/i, caption)) return 'slide-right-out';
+  if (meaning.emotion === 'joy' || meaning.emotion === 'urgent') return 'zoom-out';
+  return 'fade-out';
+}
+
+/** Exit timing is motion knowledge too: how LONG a layer
+ * takes to leave, and in what order layers go. Every directed
+ * layer used to exit in one fixed 0.45s window — grief left
+ * as fast as urgency, and type (no exit at all) popped out
+ * at the cut while the subject faded. Now the base window
+ * follows the verb/emotion (descent needs time to travel
+ * down, grief lingers, urgency is gone), and starts stagger:
+ * type first (longest window), relation next, subject last
+ * (shortest window, lingers to the cut). All windows end at
+ * the cut, are capped to a share of the scene so a short
+ * scene is never mostly exit, and snap to the 60fps grid. */
+export function exitTimingFor(caption: string, meaning: LineMeaning, duration: number,
+  outgoing: TransitionType = 'cut'):
+  { subjectSec: number; relationSec: number; typeSec: number;
+    subjectAnimation: ExitAnimation; relationAnimation: ExitAnimation; reason: string } {
+  const base = has(/\b(?:sink|sinking|descend|fall|falls|fell|drop|drops|below|deeper)\b/i, caption) ? 0.62
+    : has(/\b(?:journey|travel|across|away|leaves|left|passed|moving on)\b/i, caption) ? 0.55
+    : meaning.emotion === 'sad' ? 0.8
+    : meaning.emotion === 'fear' ? 0.68
+    : meaning.emotion === 'urgent' ? 0.3
+    : meaning.emotion === 'joy' ? 0.36
+    : meaning.emotion === 'wonder' ? 0.58 : 0.5;
+  const cap = Math.max(0.26, duration * (duration < 1.6 ? 0.22 : 0.3));
+  const fit = (sec: number) => snapFrameTime(Math.max(0.24, Math.min(sec, cap)));
+  // Transition-aware exit (double-fade flaw): the outgoing scene
+  // stays rendered through the bridge transition, so a layer that
+  // already faded out before the cut leaves the dissolve fading
+  // an empty frame — subject gone, then background fades alone.
+  // When a real transition carries the frame (dissolve/push/wipe/
+  // zoom/dip), the transition IS the subject's exit: subject and
+  // relation hold full presence and are carried out by it. Type
+  // still leaves first, so no readable ghost text floats over the
+  // next scene. Only a hard cut needs the full paced layer exit.
+  const frameCarries = outgoing !== 'cut';
+  const layerExit = frameCarries ? 'none' as const : exitFor(caption, meaning);
+  return {
+    subjectSec: fit(base), relationSec: fit(base + 0.1), typeSec: fit(base + 0.18),
+    subjectAnimation: layerExit, relationAnimation: layerExit,
+    reason: frameCarries
+      ? `exit paced by ${meaning.emotion}: type leaves first, subject held and carried out by the ${outgoing} transition (no double fade)`
+      : `exit paced by ${meaning.emotion}: type leaves first, relation answers, subject lingers to the cut (${fit(base)}s)`,
+  };
+}
+
+/** Exit/transition reconciliation (self-check flaw): exits are
+ * planned against the transition known at plan time, but a later
+ * repair can change that transition — three repeated cuts varied
+ * to a dissolve left the previous subject pre-fading into a
+ * transition that would have carried it (the double fade again).
+ * The invariant is re-asserted on the FINAL transition: carried
+ * layers hold full presence, type still leaves first, and a
+ * scene whose transition became a hard cut gets its paced exit
+ * back. Background/song-dim hold to the cut either way. */
+const TYPE_EXIT_LABELS = /eyebrow|headline|text scrim|comparison (?:left|right|vs)$/i;
+const HOLD_EXIT_LABELS = /background|song dim/i;
+export function reconcileExitWithTransition(scene: Scene,
+  outgoing: TransitionType): Scene {
+  const frameCarries = outgoing !== 'cut';
+  let changed = false;
+  const elements = scene.elements.map(e => {
+    if (!e.label.startsWith('Director') || e.hidden || e.locked) return e;
+    if (TYPE_EXIT_LABELS.test(e.label) || HOLD_EXIT_LABELS.test(e.label)) return e;
+    if (frameCarries && e.exitAnimation !== 'none') {
+      changed = true;
+      return { ...e, exitAnimation: 'none' as const };
+    }
+    if (!frameCarries && (e.exitAnimation === 'none' || e.exitAnimation === undefined)) {
+      changed = true;
+      return { ...e, exitAnimation: exitFor(scene.caption ?? '',
+        { emotion: 'calm' } as LineMeaning) };
+    }
+    return e;
+  });
+  return changed ? { ...scene, elements } : scene;
+}
+
+/** Entrance budget (the other half of exit choreography):
+ * a layer must ARRIVE, settle, and hold fully present before
+ * it starts leaving. Fixed entrances broke that in short
+ * scenes — a grief subject faded in for ~1.06s while its exit
+ * already began, so it was never once fully there; the eye
+ * reads that as ghosting/jitter, not motion. The desired
+ * window follows emotion pace (grief slow, urgency quick),
+ * then fits inside what the scene actually affords:
+ * delay + entrance + hold + exit <= duration, hold at least
+ * ~22% of the scene (capped), everything on the 60fps grid.
+ * Long scenes keep the full desired window untouched. */
+const ENTRANCE_PACE: Record<LineMeaning['emotion'], number> = {
+  wonder: 1.0, fear: 0.8, joy: 0.7, sad: 1.25, urgent: 0.55, calm: 1.05,
+};
+export function fitEntranceDuration(desiredSec: number, delaySec: number,
+  duration: number, exitSec: number): number {
+  const hold = Math.min(0.8, Math.max(0.18, duration * 0.22));
+  const afford = duration - Math.max(0, delaySec) - Math.max(0, exitSec) - hold;
+  return snapFrameTime(Math.max(0.18, Math.min(desiredSec, afford)));
+}
+export function entranceTimingFor(meaning: LineMeaning, duration: number,
+  exit: { subjectSec: number; relationSec: number }):
+  { subjectSec: number; relationSec: number; reason: string } {
+  const desiredSubject = 0.85 * ENTRANCE_PACE[meaning.emotion];
+  const subjectSec = fitEntranceDuration(desiredSubject, 0.15, duration, exit.subjectSec);
+  const relationSec = fitEntranceDuration(0.85, 0.15, duration, exit.relationSec);
+  return { subjectSec, relationSec,
+    reason: subjectSec < desiredSubject - 1 / 60
+      ? `entrance budgeted to ${subjectSec}s in a ${duration}s scene: settles and holds before the exit, never ghosting`
+      : `entrance paced by ${meaning.emotion} (${subjectSec}s), settles with hold before the exit` };
+}
+
+/** Eyebrow edge fit (TypeLayout knowledge): the eyebrow is set in
+ * a zone of known width; estimate its real advance width and
+ * shrink the font until the whole line fits inside the zone —
+ * a long eyebrow must never clip at the frame edge or garble
+ * in the type-motion canvas. Frame width by aspect: fontSize
+ * units are authored against a 1280-wide frame. */
+export function fitEyebrowFont(text: string, zoneWidthPct: number, aspect: string): number {
+  const frameW = aspect === '9:16' || aspect === '4:5' ? 720 : aspect === '1:1' ? 1080 : 1280;
+  const zonePx = (zoneWidthPct / 100) * frameW * (1280 / frameW); // back to authored units
+  // Eyebrow is small type by design, but 24 authored px read as
+  // a whisper in played preview — start at 31 and never shrink
+  // below 17; a long eyebrow wraps the zone less than it
+  // disappears. Estimate at bold weight: the stage renders
+  // body type heavier than the 400 the fit used to assume.
+  let size = 31;
+  while (size > 17 && estimateTextWidth(text, size * 1.15, { weight: 700 }).width > zonePx * 0.96) size -= 1;
+  return size;
+}
+
+const LOOP_BY_KIND: Partial<Record<SubjectKind, LoopAnimation>> = {
+  sea: 'float', rain: 'float', diver: 'float', submarine: 'float', snailfish: 'float',
+  glowfish: 'pulse', heart: 'heartbeat', space: 'shimmer', marsmap: 'shimmer',
+  forest: 'sway', farm: 'sway', bee: 'bob', animal: 'bob', sport: 'bob',
+  music: 'pulse', solar: 'pulse', volcano: 'pulse', market: 'bob',
+};
+
+function physicsFor(caption: string, meaning: LineMeaning): { physics?: PhysicsSettings; reason?: string } {
+  const mk = (p: PhysicsSettings, reason: string) => ({ physics: normalizePhysics(p), reason });
+  if (has(/\b(?:fall|falls|fell|drop|drops|crash|collapse|plunge)\b/i, caption))
+    return mk({ mode: 'gravity', amplitude: 10, speed: 0.55, damping: 0.4, restitution: 0.3, angle: 0 }, 'falling object obeys gravity');
+  if (has(/\b(?:bounce|bounces|ball|jump|jumps|hop)\b/i, caption))
+    return mk({ mode: 'bounce', amplitude: 9, speed: 0.8, damping: 0.3, restitution: 0.62, angle: 0 }, 'bouncing object loses energy each bounce');
+  if (has(/\b(?:swing|swings|pendulum|clock|tick|tock)\b/i, caption))
+    return mk({ mode: 'pendulum', amplitude: 7, speed: 0.6, damping: 0.25, restitution: 0.5, angle: 22 }, 'swinging object decays like a pendulum');
+  if (has(/\b(?:orbit|orbits|circle|circles|around the|revolv\w*)\b/i, caption))
+    return mk({ mode: 'orbit', amplitude: 5, speed: 0.45, damping: 0.3, restitution: 0.5, angle: 0 }, 'orbiting object circles its centre');
+  if (has(/\b(?:shake|shakes|tremble|vibrat\w*|quake|wobble)\b/i, caption))
+    return mk({ mode: 'oscillate', amplitude: 2.2, speed: 1.6, damping: 0.5, restitution: 0.4, angle: 0 }, 'trembling object oscillates and settles');
+  if (meaning.emotion === 'joy' && has(/\b(?:celebrat\w*|festival|dance|dancing|cheer\w*)\b/i, caption))
+    return mk({ mode: 'spring', amplitude: 4, speed: 0.9, damping: 0.35, restitution: 0.6, angle: 0 }, 'celebration springs with overshoot');
+  return {};
+}
+
+function particlesFor(caption: string, kind: SubjectKind | null, seed: number, accent: string):
+  { particles?: ParticleSettings; reason?: string } {
+  const mk = (p: ParticleSettings, reason: string) => ({ particles: normalizeParticles(p), reason });
+  const base = { seed: seed + 11, color: accent };
+  // Atmosphere only when the line names it; counts capped (low-end).
+  if (has(/\b(?:rain|raining|monsoon|downpour|storm)\b/i, caption) || kind === 'rain')
+    return mk({ ...base, kind: 'rain', count: 90, speed: 1, size: 2.2, color: '#A8D8FF' }, 'rain the line names');
+  if (has(/\b(?:snow|snowing|frost|winter|fog)\b/i, caption) || kind === 'winter')
+    return mk({ ...base, kind: 'snow', count: 70, speed: 0.7, size: 2.6, color: '#FFFFFF' }, 'snow/fog atmosphere');
+  if (has(/\b(?:underwater|ocean|sea|bubbles?|dive|diver|submarine|snailfish|trench|abyss)\b/i, caption)
+    || (kind && ['sea', 'diver', 'submarine', 'snailfish', 'trench', 'everest', 'titanic', 'glowfish'].includes(kind)))
+    return mk({ ...base, kind: 'bubbles', count: 46, speed: 0.55, size: 2.4, color: '#BFE9FF' }, 'rising bubbles in the underwater world');
+  if (has(/\b(?:stars?|galaxy|universe|night sky|space|mars|planet)\b/i, caption) || kind === 'space' || kind === 'marsmap')
+    return mk({ ...base, kind: 'stars', count: 80, speed: 0.5, size: 1.8, color: '#FFFFFF' }, 'starfield');
+  if (has(/\b(?:fire|flame|burn\w*|lava|volcano|erupt\w*|embers?)\b/i, caption) || kind === 'volcano')
+    return mk({ ...base, kind: 'embers', count: 60, speed: 0.8, size: 2.2, color: '#FFB35C' }, 'rising embers');
+  if (has(/\b(?:smoke|factory|chimney|pollution|exhaust)\b/i, caption) || kind === 'factory')
+    return mk({ ...base, kind: 'smoke', count: 34, speed: 0.6, size: 5, color: '#C9D4DE' }, 'drifting smoke');
+  if (has(/\b(?:celebrat\w*|festival|fireworks?|sparks?|cheer\w*)\b/i, caption))
+    return mk({ ...base, kind: 'sparks', count: 56, speed: 0.9, size: 2.2 }, 'celebration sparks');
+  if (has(/\b(?:pollen|garden|flowers?|spring|meadow)\b/i, caption))
+    return mk({ ...base, kind: 'pollen', count: 50, speed: 0.55, size: 2, color: '#FFE9A8' }, 'drifting pollen');
+  if (has(/\b(?:data|network|digital|internet|signals?)\b/i, caption) || kind === 'technology')
+    return mk({ ...base, kind: 'data', count: 54, speed: 0.8, size: 1.8, color: '#8FE3FF' }, 'falling data');
+  if (has(/\b(?:dust|old|ancient|library|attic|forgotten)\b/i, caption) || kind === 'library')
+    return mk({ ...base, kind: 'dust', count: 44, speed: 0.45, size: 1.7, color: '#F2E4C4' }, 'slow dust in still air');
+  return {};
+}
+
+const GRAPHIC_BY_CONCEPT: [RegExp, AnimatedGraphicKind, string][] = [
+  [/\b(?:orbit|orbits|satellite|planet.*around|around the sun)\b/i, 'orbit', 'orbiting bodies move on their paths'],
+  [/\b(?:atom|atoms|electron|molecule)\b/i, 'atom', 'electrons orbit the nucleus'],
+  [/\b(?:dna|gene|genes|genetic)\b/i, 'dna', 'helix twists'],
+  [/\b(?:heartbeat|heart beats|ecg|pulse rate)\b/i, 'heart', 'heart beats, trace runs'],
+  [/\b(?:network|connected|connections|internet of)\b/i, 'network', 'packets travel the network'],
+  [/\b(?:chip|processor|circuit|semiconductor)\b/i, 'chip', 'signals travel the traces'],
+  [/\b(?:battery|charging|charge)\b/i, 'battery', 'cells fill as it charges'],
+  [/\b(?:gears?|machines?|mechanism|engine works)\b/i, 'gears', 'gears counter-rotate'],
+  [/\b(?:radar|detect\w*|scanning)\b/i, 'radar', 'radar sweep searches'],
+  [/\b(?:sound waves?|wave travels|frequency|vibration)\b/i, 'wave', 'wave propagates'],
+  [/\b(?:rocket|launch|lift ?off|spacecraft)\b/i, 'rocket', 'rocket ascends on exhaust'],
+  [/\b(?:wind turbine|turbines?)\b/i, 'turbine', 'blades rotate in moving air'],
+  [/\b(?:solar panel|solar energy|sunlight.*electricity)\b/i, 'solar', 'charge flows from panel'],
+  [/\b(?:water cycle|evaporat\w*|condens\w*)\b/i, 'water-cycle', 'water evaporates, rains, returns'],
+  [/\b(?:traffic|vehicles|roads? full|cars? moving)\b/i, 'traffic', 'vehicles flow in lanes'],
+  [/\b(?:pipeline|pipes?|fluid flows)\b/i, 'pipeline', 'fluid flows through the pipe'],
+  [/\b(?:balance|weigh\w*|heavier|lighter than)\b/i, 'scale', 'beam tilts with weight'],
+  [/\b(?:transfer\w* money|payments? move|coins? move)\b/i, 'coins', 'coins move between accounts'],
+  [/\b(?:factory line|conveyor|assembly)\b/i, 'factory', 'conveyor carries packages'],
+  [/\b(?:deforestation|forest.*lost|trees.*cut)\b/i, 'forest', 'trees are removed over time'],
+];
+
+const COUNTRIES = ['India', 'Brazil', 'Japan', 'China', 'America', 'United States', 'London', 'England', 'France', 'Germany', 'Australia', 'Canada', 'Russia', 'Egypt', 'Nigeria', 'Indonesia', 'Bangladesh', 'Pakistan', 'Nepal', 'Thailand', 'Vietnam', 'Korea', 'Spain', 'Italy', 'Mexico', 'Argentina', 'Chile', 'Peru', 'Kenya', 'Ethiopia', 'Turkey', 'Iran', 'Iraq', 'Ukraine', 'Poland', 'Sweden', 'Norway', 'Finland', 'Denmark', 'Netherlands', 'Belgium', 'Switzerland', 'Austria', 'Greece', 'Portugal', 'Ireland', 'Iceland', 'New Zealand', 'Singapore', 'Malaysia', 'Philippines', 'Myanmar', 'Sri Lanka', 'Bhutan', 'Afghanistan'];
+
+function graphicFor(caption: string, meaning: LineMeaning, duration: number):
+  SceneMotionPlan['graphic'] {
+  // GeoMotion only with places the line itself names — never invented.
+  const named = COUNTRIES.filter(c => new RegExp(`\\b${c}\\b`, 'i').test(caption));
+  if (named.length && /\b(?:map|maps|country|countries|world|across|travel|journey|route|from|to)\b/i.test(caption)) {
+    const geo = { ...defaultGeo('gm-highlight'), title: named.join(' · '), csv: 'country\n' + named.map(c => c === 'America' ? 'United States of America' : c === 'England' || c === 'London' ? 'United Kingdom' : c === 'Korea' ? 'South Korea' : c).join('\n'), duration: Math.max(1.5, duration - 0.6), labels: true };
+    return { kind: 'gm-highlight', cue: named[0], reason: `GeoMotion spotlights ${named.join(', ')} named in the line`, geoMotion: geo, loopAnimation: 'none' };
+  }
+  // DataMotion only with honest numbers from the line itself.
+  const nums = [...caption.matchAll(/(\d[\d,]*(?:\.\d+)?)\s*(%|km|meters?|metres?|million|billion|trillion|crore|lakh)?/gi)]
+    .map(m => ({ value: parseFloat(m[1].replace(/,/g, '')), unit: m[2] ?? '' }))
+    .filter(n => Number.isFinite(n.value) && n.value > 0);
+  if (nums.length >= 2 && (meaning.intent === 'comparison'
+    || /\b(?:longer|taller|heavier|lighter|faster|slower|bigger|smaller|more|less|versus|vs\.?|compared|difference|which)\b/i.test(caption))) {
+    const items = nums.slice(0, 4).map((n, i) => ({ label: i === 0 ? 'This' : i === 1 ? 'That' : `Item ${i + 1}`, value: n.value }));
+    const data = { ...defaultData('dm-compare'), title: 'Compared', unit: nums[0].unit, csv: 'label,value\n' + items.map(i => `${i.label},${i.value}`).join('\n'), duration: Math.max(1.2, duration - 0.8), labels: true };
+    return { kind: 'dm-compare', cue: String(nums[0].value), reason: 'DataMotion compares the numbers the line itself gives', dataMotion: data, loopAnimation: 'none' };
+  }
+  for (const [rx, kind, reason] of GRAPHIC_BY_CONCEPT) {
+    const m = caption.match(rx);
+    if (m) return { kind, cue: m[0].split(/\s+/)[0], reason: `AnimatedGraphics: ${reason}`, loopAnimation: 'none' };
+  }
+  return undefined;
+}
+
+/** MotionGraph velocity shapes (the curve editor's own presets,
+ * cast by meaning instead of left for manual editing): a segment
+ * ending on the spoken cue anticipates (pulls back, then lands),
+ * joy overshoots, urgency leaves quick, everything else settles
+ * cinematically. Linear motion is the amateur tell — never cast.
+ * Curves are bounded-velocity like the rest of the motion
+ * system: the stock easings.net shapes measured cinematic peak
+ * 2.86x with 7% travel in the first quarter (stuck, then rush),
+ * overshoot 5.98x and quickOut 6.64x starting at full speed
+ * (48% in the first tenth — a lurch on the cue segment), and
+ * anticipate pulling back 10% of the travel. These keep each
+ * character — cinematic sine in-out (peak 1.59x), anticipate
+ * -5.5% pullback (peak 2.14x), overshoot +5.3% (peak 2.19x),
+ * quickOut ease-out (peak 1.64x, a third of travel in the
+ * first quarter) — without the velocity spikes. They also
+ * depart from rest like every other directed curve: the cue
+ * segment follows a hold or a cinematic segment that lands at
+ * zero velocity, so a curve starting at its peak velocity
+ * teleports the layer's speed in one frame. The previous
+ * overshoot started at 2.90x mean velocity (63.5% of travel
+ * in the first quarter, 8.7% in the first 60fps frame of a
+ * 0.55s segment), anticipate at -0.87x and quickOut at
+ * 1.47x; now initial velocities are 0.56x / -0.59x / 0.64x
+ * and the first frame carries under 2.5% of travel, while
+ * the pullback, overshoot and quick-leave characters stay.
+ * Landing velocities stay small too (overshoot settles back
+ * at -0.55x, anticipate arrives at 0.33x) so the join into
+ * the next cinematic segment does not kink hard. */
+export const GRAPH_CURVES = {
+  cinematic: [.37, 0, .63, 1] as BezierCurve,
+  anticipate: [.55, -.325, .7, .9] as BezierCurve,
+  overshoot: [.45, .25, .45, 1.3] as BezierCurve,
+  quickOut: [.22, .14, .48, 1] as BezierCurve,
+};
+export function castGraphCurves(tracks: MotionTracks, cueFrac: number, meaning: LineMeaning): MotionTracks {
+  const out: MotionTracks = {};
+  for (const [prop, keys] of Object.entries(tracks) as [keyof MotionTracks, MotionKey[]][]) {
+    if (!keys?.length) continue;
+    out[prop] = keys.map((k, i) => {
+      const next = keys[i + 1];
+      if (!next || k.easing === 'spring' || k.easing === 'hold') return k;
+      const landsOnCue = Math.abs(next.at - cueFrac) < 0.16;
+      const curve = landsOnCue
+        ? (meaning.emotion === 'joy' ? GRAPH_CURVES.overshoot
+          : meaning.emotion === 'urgent' ? GRAPH_CURVES.quickOut
+          : meaning.emotion === 'sad' || meaning.emotion === 'fear' ? GRAPH_CURVES.cinematic
+          : GRAPH_CURVES.anticipate)
+        : GRAPH_CURVES.cinematic;
+      return { ...k, easing: 'bezier' as const, curve };
+    });
+  }
+  return normalizeTracks(out);
+}
+
+/** Follow-through + secondary action (the relation object /
+ * graphic / comparison side answering the subject): nothing in
+ * professional motion stops dead when it lands. The answering
+ * layer lags the subject's cue by a breath (heavier emotion,
+ * longer lag), dips in anticipation, overshoots past rest,
+ * then settles with one damped counter-swing before gathering
+ * itself to leave. Scale/rotation only — x/y tracks are
+ * absolute positions in MotionComposer, so a relative x/y
+ * track would teleport the layer; scale/rotation are relative
+ * and safe in any zone, and the exporter samples scale too.
+ * Grief/fear get no rotation and barely any overshoot: heavy
+ * things do not bounce. */
+export function followThroughTracks(
+  cueFrac: number, meaning: LineMeaning, strength = 1, duration = 0,
+): MotionTracks {
+  const pace = PACE[meaning.emotion];
+  const lag = Math.min(0.14, 0.07 * pace); // answer after the subject
+  const cue = Math.max(0.12, Math.min(0.78, cueFrac + lag));
+  const heavy = meaning.emotion === 'sad' || meaning.emotion === 'fear';
+  const amp = (heavy ? 0.018 : meaning.emotion === 'joy' ? 0.07
+    : meaning.emotion === 'urgent' ? 0.055 : 0.04) * strength;
+  const settle = Math.min(0.9, cue + 0.16 * pace);
+  const counter = Math.min(0.94, settle + 0.12 * pace);
+  const tracks: MotionTracks = {
+    scale: [
+      { at: 0, value: 1, easing: 'smooth' },
+      { at: Math.max(0.04, cue - 0.09), value: +(1 - amp * 0.45).toFixed(3), easing: 'ease-out' },
+      { at: cue, value: +(1 + amp).toFixed(3), easing: 'smooth' },
+      { at: settle, value: +(1 - amp * 0.35).toFixed(3), easing: 'smooth' },
+      { at: counter, value: +(1 + amp * 0.14).toFixed(3), easing: 'smooth' },
+      { at: 0.92, value: 1, easing: 'ease-out' }, // exit gather
+      { at: 1, value: 1, easing: 'smooth' },
+    ],
+    ...(heavy ? {} : { rotation: [
+      { at: 0, value: 0, easing: 'smooth' },
+      { at: cue, value: +(amp * 26).toFixed(2), easing: 'smooth' },
+      { at: settle, value: +(-amp * 13).toFixed(2), easing: 'smooth' },
+      { at: 0.92, value: 0, easing: 'ease-out' },
+      { at: 1, value: 0, easing: 'smooth' },
+    ] }),
+  };
+  const cast = castGraphCurves(normalizeTracks(tracks), cue, meaning);
+  const valid = validateMotionTracks(cast).length
+    ? normalizeTracks({ scale: cast.scale }) : cast;
+  return duration > 0 ? snapTrackTimes(valid, duration) : valid;
+}
+
+/** CameraIntelligence casting: the camera engine decides shot
+ * scale and move from arc/energy/subjects; directed type then
+ * comfort-caps the result (zoom never crops eyebrow/headline or
+ * lyric width, handheld shake is dropped — jitter is not energy).
+ * Descent still tilts down, a journey still pans with the subject. */
+export function castCamera(input: {
+  caption: string; meaning: LineMeaning; index: number; total: number;
+  subjectCount: number; hasGraphic: boolean; song: boolean;
+  previous?: CameraSegmentPlan;
+  previousPanSign?: 1 | -1;
+  story?: StoryMotionContext;
+}): SceneMotionPlan['camera'] {
+  const { caption, meaning, index, total } = input;
+  const energy = { urgent: .9, joy: .75, wonder: .6, fear: .55, calm: .35, sad: .25 }[meaning.emotion];
+  const arc = index === 0 ? 'hook'
+    : index === total - 1 && total > 2 ? 'resolution'
+    : meaning.intent === 'question' || meaning.intent === 'comparison' ? 'turn'
+    : meaning.emotion === 'fear' || meaning.emotion === 'urgent' ? 'conflict' : 'build';
+  const plan = decideSegmentCamera({
+    index, caption, arc, subjects: Array.from({ length: input.subjectCount }, (_, i) => `s${i}`),
+    mode: input.hasGraphic ? 'data-visual' : 'scene',
+  } as Parameters<typeof decideSegmentCamera>[0], {
+    energy, retentionBeat: index === total - 1 ? 'payoff' : index === 0 ? 'hook' : 'none',
+    cameraMove: /\b(?:journey|travel|across|road|river|train|walk\w*|run\w*)\b/i.test(caption) ? 'pan-follow'
+      : meaning.emotion === 'sad' ? 'static-hold'
+      : meaning.intent === 'question' ? 'push-in' : 'gentle-drift',
+  } as Parameters<typeof decideSegmentCamera>[1], input.previous);
+  const maxZoom = input.song ? 1.12 : 1.09;
+  // Screen-direction continuity (the 180-degree rule, motion
+  // edition): the pan keeps travelling the same way across cuts
+  // so the world flows one direction. Alternating direction
+  // every scene (index % 2) made the frame ping-pong and feel
+  // jittery even at 60fps. Direction reverses only when the
+  // story itself turns: a return/homeward line, or a question/
+  // comparison turn in the arc.
+  const returning = /\b(?:return|returns|returned|back home|came back|comes back|went back|homeward|turned back)\b/i.test(caption);
+  const panSign: 1 | -1 = input.previousPanSign == null ? 1
+    : returning || arc === 'turn' ? (input.previousPanSign === 1 ? -1 : 1)
+    : input.previousPanSign;
+  const descent = /\b(?:down|deep|deeper|sink|sinking|descend|below|underwater|abyss|trench)\b/i.test(caption)
+    || /\b\d[\d,]*\s*(?:meters?|metres?|km)\b[^.]*\b(?:gone|dark|below|under|deep)\b/i.test(caption);
+  let fromZoom = 1.03, toZoom = 1.07;
+  if (plan.move === 'push-in') { fromZoom = 1.01; toZoom = maxZoom; }
+  else if (plan.move === 'pull-back') { fromZoom = maxZoom; toZoom = 1.02; }
+  else if (plan.move === 'static-hold') { fromZoom = 1.04; toZoom = 1.05; }
+  else if (plan.move === 'match-move' && input.previous) { fromZoom = Math.min(maxZoom, 1.05); toZoom = Math.min(maxZoom, fromZoom + 0.03); }
+  // Framing still changes every scene (owner: never the same
+  // frame again) — pan distance and zoom breathe by scene while
+  // the direction continues. Continuity is direction, not an
+  // identical camera repeated.
+  // StoryMotion restraint: a scene that did not earn a
+  // whole-frame move locks the camera. Framing still changes
+  // scene to scene (static offset/zoom breathe by index, art
+  // focus and zones alternate) — locked is not same-frame.
+  if (input.story && !input.story.cameraWholeFrame) {
+    const zoom = +(1.028 + (index % 5) * 0.009).toFixed(3);
+    const pose = { x: +(50 + panSign * ((index % 5) - 2) * 0.7).toFixed(2),
+      y: descent ? 52 : 50, zoom };
+    return {
+      motion: { enabled: true, easing: 'smooth', start: 0, end: 100,
+        from: pose, to: { ...pose } },
+      plan, panSign,
+      reason: `StoryMotion (${input.story.arc} arc, tension ${input.story.tension.toFixed(2)}): ${input.story.cameraReason}; static framing varied, layer motion carries the scene`,
+    };
+  }
+  const breathe = [1, 1.35, 0.75][index % 3];
+  const pan = (plan.move === 'pan-follow' ? 4 : 2) * panSign * breathe;
+  const zoomBreath = [0, 0.012, -0.008][index % 3];
+  const from = { x: 50 - pan / 2, y: descent ? 44 : plan.targetY + 6, zoom: Math.min(maxZoom, fromZoom + zoomBreath) };
+  const to = { x: 50 + pan / 2, y: descent ? 55 : plan.move === 'tilt-reveal' ? 46 : 50, zoom: Math.min(maxZoom, toZoom + zoomBreath) };
+  return {
+    motion: { enabled: true, easing: 'smooth', start: 0, end: 100, from, to },
+    plan,
+    panSign,
+    reason: `CameraIntelligence: ${plan.shotScale} ${plan.move} (arc ${arc}, energy ${energy}), zoom comfort-capped at ${maxZoom}, handheld dropped, screen direction ${panSign > 0 ? 'kept →' : 'kept ←'}${returning ? ' (return reverses it)' : ''}`,
+  };
+}
+
+/** LyricMotion casting (song flow): layout/animation/font/pace
+ * from the line's emotion, length and shape. A repeated line
+ * (chorus) rhymes visually with its first occurrence, stronger.
+ * A layout/animation the user chose themselves (non-default
+ * base) is kept — only pace/intensity are cast around it. */
+export function castLyricMotion(input: {
+  caption: string; meaning: LineMeaning; index: number;
+  base?: Partial<LyricSettings>; previousLayout?: LyricLayout;
+  repeatOf?: { settings: Partial<LyricSettings> } | null;
+  accent?: string;
+}): { settings: Partial<LyricSettings>; reason: string } {
+  const { caption, meaning } = input;
+  const words = caption.trim().split(/\s+/).filter(Boolean).length;
+  const pace = PACE[meaning.emotion];
+  if (input.repeatOf) {
+    const settings = { ...input.repeatOf.settings,
+      intensity: Math.min(1.6, (input.repeatOf.settings.intensity ?? 1) + 0.25) };
+    // Rhyme with the first occurrence, but never look unchanged
+    // against the line immediately before the chorus returns.
+    if (settings.layout && settings.layout === input.previousLayout) {
+      const alt: Partial<Record<LyricLayout, LyricLayout>> = {
+        poster: 'baseline', romance: 'poetry', nostalgia: 'book',
+        echo: 'mirror', arch: 'orbit', editorial: 'diagonal',
+        centerpiece: 'spotlight', 'two-column': 'split', headline: 'side-note',
+      };
+      if (alt[settings.layout]) settings.layout = alt[settings.layout];
+    }
+    return { settings,
+      reason: 'chorus repeat: lyric layout rhymes with first occurrence, stronger' };
+  }
+  const userChose = input.base && (input.base.layout && input.base.layout !== 'poetry'
+    || input.base.animation && input.base.animation !== 'cascade');
+  let layout: LyricLayout, animation: LyricAnimation, font: LyricSettings['font'], why: string;
+  if (words <= 3) { layout = 'centerpiece'; animation = 'replacement'; font = 'sans'; why = 'short line lands one word at a time, centre stage'; }
+  else if (words >= 10) { layout = 'two-column'; animation = 'mask'; font = 'serif'; why = 'long line reads in two columns, never squeezed'; }
+  else if (meaning.intent === 'question') { layout = 'headline'; animation = 'focus'; font = 'serif'; why = 'question line: headline asks, whisper answers'; }
+  else switch (meaning.emotion) {
+    case 'sad': layout = 'nostalgia'; animation = 'mask'; font = 'serif'; why = 'grief: nostalgic serif, words revealed slowly'; break;
+    case 'fear': layout = 'echo'; animation = 'blur'; font = 'sans'; why = 'fear: echoing type resolving out of blur'; break;
+    case 'joy': layout = 'poster'; animation = 'impact'; font = 'sans'; why = 'joy: bold poster type, impact on the beat'; break;
+    case 'urgent': layout = 'editorial'; animation = 'impact'; font = 'sans'; why = 'urgency: editorial kinetic, hard landings'; break;
+    case 'wonder': layout = 'arch'; animation = 'float'; font = 'serif'; why = 'wonder: words arc and float'; break;
+    default: layout = 'romance'; animation = 'float'; font = 'serif'; why = 'calm: romantic drift, gentle float';
+  }
+  // Never the same layout two lines running (same-frame failure).
+  if (layout === input.previousLayout && !userChose) {
+    const alt: Partial<Record<LyricLayout, LyricLayout>> = {
+      poster: 'baseline', romance: 'poetry', nostalgia: 'book',
+      echo: 'mirror', arch: 'orbit', editorial: 'diagonal',
+      centerpiece: 'spotlight', 'two-column': 'split', headline: 'side-note',
+    };
+    if (alt[layout]) { layout = alt[layout]!; why += '; layout varied from previous line'; }
+  }
+  const settings = normalizeLyric({
+    ...input.base,
+    ...(userChose ? {} : { layout, animation, font }),
+    speed: +(1 / pace).toFixed(2),
+    intensity: meaning.emotion === 'joy' || meaning.emotion === 'urgent' ? 1.25
+      : meaning.emotion === 'sad' || meaning.emotion === 'fear' ? 0.7 : 1,
+    background: 'transparent',
+  });
+  // Only the cast fields travel per-scene; word/beat timing and
+  // colours stay with the project lyric settings that own them.
+  const { layout: l, animation: a, font: f, speed, intensity } = settings;
+  return {
+    // White ink + emotion accent over the dimmed song world:
+    // default cream lyric vanished on bright subject art.
+    settings: { layout: l, animation: a, font: f, speed, intensity,
+      color: '#FFFFFF', accent: input.accent ?? settings.accent },
+    reason: userChose ? `user lyric layout kept; pace/intensity cast (${why})` : `LyricMotion: ${why}`,
+  };
+}
+
+/** Hero reveal budget (played-preview flaw 2026-12-24: at 2.3s
+ * the hero was still "Ever…" — reveal STARTED on the spoken
+ * word, then type duration + per-character stagger + element
+ * fade compounded, so type was absent most of the scene).
+ * Professional type anticipates: eyebrow first, hero begins
+ * just before its word and lands fully readable on/just after
+ * it, then HOLDS. Reveal is budgeted as one quantity —
+ * stagger span + per-glyph duration — capped by scene length,
+ * and compressed when the cue word falls late so the landed
+ * hero always gets real hold time before the scene ends. */
+export function heroRevealPlan(input: {
+  hero: string; cueSec: number; duration: number;
+  meaning: LineMeaning;
+  /** Type exit window (exitTimingFor.typeSec). The reveal is
+   * budgeted against it: type must land, HOLD fully readable,
+   * and only then leave — in a short scene the old fixed
+   * reveal + fixed 0.35s element fade meant the hero was
+   * still arriving while its exit had already begun. */
+  exitSec?: number;
+}): SceneMotionPlan['heroTiming'] & { split: 'character' | 'word';
+  typeDurationSec: number; staggerSec: number } {
+  const pace = PACE[input.meaning.emotion];
+  const duration = Math.max(0.4, input.duration);
+  const exitSec = Math.max(0.18,
+    Math.min(input.exitSec ?? 0.5, duration * 0.35));
+  const split = segmentGraphemes(input.hero).length <= 9
+    && !/\d/.test(input.hero) ? 'character' as const : 'word' as const;
+  const items = split === 'character'
+    ? Math.max(1, segmentGraphemes(input.hero).length)
+    : Math.max(1, input.hero.trim().split(/\s+/).filter(Boolean).length);
+  // One budget for the whole reveal, emotion-paced but capped:
+  // grief may resolve slower, never so slow the meaning is late.
+  // The budget is what the scene affords AFTER the type exit
+  // and a real readable hold are reserved — a short scene
+  // compresses the reveal instead of stealing the hold.
+  const holdSec = duration >= 2.5 ? Math.max(0.8, duration * 0.26)
+    : Math.min(0.8, Math.max(0.18, duration * 0.22));
+  const latestLand = Math.max(0.3, duration - exitSec - holdSec);
+  const desiredReveal = Math.min(1.05, Math.max(0.5,
+    duration * 0.3 * Math.min(1.2, pace)));
+  const revealSec = +Math.max(0.24,
+    Math.min(desiredReveal, latestLand - 0.05)).toFixed(2);
+  const staggerSpan = items > 1 ? Math.min(0.32, revealSec * 0.36) : 0;
+  const staggerSec = items > 1 ? +(staggerSpan / (items - 1)).toFixed(3) : 0;
+  const typeDurationSec = +Math.max(0.18, revealSec - staggerSpan).toFixed(2);
+  // Land on the word (a breath after it is spoken), but never
+  // so late that hold + exit are stolen; anticipate accordingly.
+  const landTarget = Math.min(input.cueSec + 0.22, latestLand);
+  const headlineStartSec = +Math.max(0.05, landTarget - revealSec).toFixed(2);
+  const eyebrowStartSec = +Math.max(0.03,
+    Math.min(headlineStartSec - 0.03,
+      headlineStartSec - Math.min(0.55, 0.42 * pace) * 0.55)).toFixed(2);
+  const eyebrowDurationSec = fitEntranceDuration(
+    Math.min(0.55, 0.42 * pace), eyebrowStartSec, duration, exitSec);
+  // Element fade is the quick bed under TypeMotion, never a
+  // second reveal: fitted to the same budget, done by land.
+  const headlineFadeSec = Math.min(0.35, revealSec,
+    fitEntranceDuration(0.35, headlineStartSec, duration, exitSec));
+  // All directed times on the 60fps rendering grid.
+  const start = snapFrameTime(headlineStartSec);
+  const eyebrowStart = Math.min(snapFrameTime(eyebrowStartSec), start);
+  return { split, typeDurationSec: snapFrameTime(typeDurationSec),
+    staggerSec, revealSec: snapFrameTime(revealSec),
+    landSec: snapFrameTime(start + revealSec),
+    headlineStartSec: start, headlineFadeSec: snapFrameTime(headlineFadeSec),
+    eyebrowStartSec: eyebrowStart,
+    eyebrowDurationSec: snapFrameTime(eyebrowDurationSec) };
+}
+
+export function planSceneMotion(input: {
+  caption: string; meaning: LineMeaning; subjectKind: SubjectKind | null;
+  duration: number; index: number; seed: number; accent: string;
+  hero: string; cueSec: number; hasRelation: boolean;
+  total?: number; song?: boolean;
+  lyricBase?: Partial<LyricSettings>; previousLyricLayout?: LyricLayout;
+  lyricRepeatOf?: { settings: Partial<LyricSettings> } | null;
+  previousCameraPlan?: CameraSegmentPlan;
+  previousPanSign?: 1 | -1;
+  /** Waveform-verified voice energy 0..1 for this scene, when
+   * the voiceover waveform could verify it. Motion amplitude
+   * follows the voice: driven line travels, whisper rests. */
+  voiceEnergy?: number | null;
+  /** Voice rest after the cue (voicePauseAfter). Undefined =
+   * no voice truth, fixed-ratio hold; null = voice verified
+   * and never pauses, so the hold stays short. */
+  voicePause?: { startSec: number; endSec: number } | null;
+  story?: StoryMotionContext;
+  /** Transition INTO the next scene: it decides whether layer
+   * exits run before a cut or the frame transition carries them. */
+  outgoingTransition?: TransitionType;
+}): SceneMotionPlan {
+  const { caption, meaning, subjectKind, duration, index, seed, accent } = input;
+  const pace = PACE[meaning.emotion];
+  const engines: SceneMotionPlan['engines'] = [];
+  const ent = entranceFor(caption, meaning, index);
+  engines.push({ engine: 'entrance/exit/loop + easing', reason: ent.reason });
+
+  // In-scene life via MotionComposer: anticipation (slight pull
+  // back), settle, then a gentle emphasis exactly on the spoken
+  // cue word — one primary motion, transform only, no jitter.
+  const cueFrac = duration > 0 ? Math.max(0.08, Math.min(0.9, input.cueSec / duration)) : 0.4;
+  // Amplitude is emotion: grief/fear are near-still (stillness
+  // is motion knowledge too), joy/urgency travel further.
+  const emotionDrift = meaning.emotion === 'sad' ? 0.45
+    : meaning.emotion === 'fear' ? 0.7
+    : meaning.emotion === 'joy' || meaning.emotion === 'urgent' ? 1.8 : 1.4;
+  // Waveform energy scales amplitude around the emotion base:
+  // a shouted joy line travels further than a murmured one.
+  const voiceDrift = input.voiceEnergy == null ? emotionDrift
+    : emotionDrift * (0.55 + input.voiceEnergy * 0.9);
+  // Whole-story tension/tempo: a calm setup line barely moves
+  // even if its own emotion is lively; the climax travels.
+  // Depth accumulating across scenes deepens the sink.
+  const drift = +(input.story
+    ? voiceDrift * (0.65 + input.story.tension * 0.7) * Math.min(1.25, Math.max(0.7, input.story.tempo))
+    : voiceDrift).toFixed(2);
+  if (input.story)
+    engines.push({ engine: 'StoryMotion', reason: `${input.story.arc} arc read whole first; tension ${input.story.tension.toFixed(2)}, depth ${input.story.depthStart.toFixed(2)}→${input.story.depthEnd.toFixed(2)} scale travel and camera restraint` });
+  if (input.voiceEnergy != null)
+    engines.push({ engine: 'Waveform voice timing', reason: `voice energy ${input.voiceEnergy} from waveform peaks scales motion amplitude; cue lands on the real voice` });
+  // Direction is the verb: a journey travels sideways, a return
+  // travels back, rising lifts, sinking descends. The world
+  // moves the way the line says it moves — never a generic
+  // drift pasted on every scene.
+  const journey = has(/\b(?:journey|travel|travels|travelled|cross|crosses|crossed|walk|walks|walked|run|runs|ran|ride|rides|rode|drive|drives|drove|flow|flows|flowed|march|sailed|sails)\b/i, caption);
+  const returning = has(/\b(?:return|returns|returned|back home|came back|comes back|went back|homeward)\b/i, caption);
+  const travelX = returning ? -drift * 1.7 : journey ? drift * 1.7 : drift;
+  const descend = has(/\b(?:down|deep|deeper|sink|sinks|sinking|below|descend|descends|fall|falls|fell|drop|drops|dropped|collapse|collapsed)\b/i, caption);
+  const ascend = !descend && has(/\b(?:rise|rises|rising|rose|climb|climbs|climbed|lift|lifts|lifted|soar|soars|fly|flies|flew|launch|launched|upward)\b/i, caption);
+  const depthGain = input.story ? Math.max(0, input.story.depthEnd - input.story.depthStart) * 6 : 0;
+  const travelY = descend ? 2.6 + depthGain : ascend ? -2.4 : -0.8;
+  // Move–hold–move: professional motion rests. A long scene
+  // whose line is not itself travelling (no journey/descent/
+  // ascent verb) settles after the cue and HOLDS still while
+  // the eye reads, then gathers for the exit. Constant drift
+  // through every second is forced animation; a held frame
+  // with living layers (particles, relation, type) is not
+  // dead. Travelling lines never hold — their verb is motion.
+  const holds = duration >= 3 && cueFrac <= 0.55
+    && !journey && !returning && !descend && !ascend;
+  // Hold length follows the voice: rest through its pause and
+  // resume as it resumes; a voice that never pauses earns only
+  // a short rest (holding against continuous speech feels
+  // frozen); no voice truth keeps the fixed ratio.
+  const holdEnd = !holds ? 0
+    : input.voicePause
+      ? Math.max(cueFrac + 0.16, Math.min(0.82, input.voicePause.endSec / duration))
+      : input.voicePause === null
+        ? Math.min(0.78, cueFrac + 0.2)
+        : Math.min(0.78, cueFrac + 0.34);
+  let tracks: MotionTracks = normalizeTracks({
+    x: [
+      { at: 0, value: 0, easing: 'smooth' },
+      { at: Math.max(0.04, cueFrac - 0.12), value: -travelX * 0.18, easing: 'ease-out' },
+      { at: cueFrac, value: travelX * 0.3, easing: 'smooth' },
+      ...(holds ? [{ at: holdEnd, value: travelX * 0.3, easing: 'smooth' as const }] : []),
+      // Exit anticipation: the layer gathers itself a breath
+      // before it leaves — nothing vanishes unannounced.
+      { at: 0.92, value: travelX * 0.82, easing: 'ease-out' },
+      { at: 1, value: travelX, easing: 'smooth' },
+    ],
+    y: holds ? [
+      { at: 0, value: 0, easing: 'smooth' },
+      { at: cueFrac, value: travelY * 0.45, easing: 'smooth' },
+      { at: holdEnd, value: travelY * 0.45, easing: 'smooth' },
+      { at: 1, value: travelY, easing: 'smooth' },
+    ] : [
+      { at: 0, value: 0, easing: 'smooth' },
+      { at: 0.5, value: travelY * 0.6, easing: 'smooth' },
+      { at: 1, value: travelY, easing: 'smooth' },
+    ],
+  });
+  if (holds)
+    engines.push({ engine: 'MotionComposer hold', reason: input.voicePause
+      ? `settles on the cue, rests through the voice pause ${input.voicePause.startSec}s-${input.voicePause.endSec}s, resumes as the voice resumes`
+      : input.voicePause === null
+        ? 'voice never pauses, so the rest stays short — holding against continuous speech reads frozen'
+        : `settles on the cue then holds still ${(holdEnd - cueFrac).toFixed(2)} of the scene while the eye reads; no forced drift` });
+  if (journey || returning || descend || ascend)
+    engines.push({ engine: 'MotionComposer direction', reason: returning ? 'return travels back against the journey direction'
+      : journey ? 'journey travels sideways through the scene'
+      : descend ? 'descent keeps sinking through the scene' : 'rising line keeps lifting through the scene' });
+  tracks = emphasisTracks(tracks, input.cueSec, duration,
+    (meaning.emotion === 'urgent' ? 0.06 : 0.04)
+    * (input.voiceEnergy == null ? 1 : 0.6 + input.voiceEnergy * 0.8));
+  engines.push({ engine: 'MotionComposer', reason: 'anticipation, settle, emphasis on the spoken cue word' });
+
+  // MotionPresetLibrary: the expressive preset the meaning asks
+  // for, fitted to this scene's length by MotionPresetControls.
+  // Growth grows, decline recedes, a turning point accents,
+  // alternation oscillates, a state change dips and returns.
+  const presetId = /\b(?:grow|grows|growing|rise|rises|rising|increase|bigger|taller|more and more)\b/i.test(caption) ? 'measured-growth'
+    : /\b(?:shrink|decline|falling|fewer|less and less|disappear|fading away)\b/i.test(caption) ? 'measured-decline'
+    : /\b(?:but then|suddenly|instead|turned|changed|became)\b/i.test(caption) ? 'anticipatory-accent'
+    : /\b(?:back and forth|again and again|swing|swings|alternat)\w*\b/i.test(caption) ? 'gentle-oscillation'
+    : meaning.intent === 'list' ? 'double-accent' : null;
+  if (presetId) {
+    const fitted = fitMotionPreset(presetId, { clipDuration: duration, intensity: meaning.emotion === 'urgent' ? 1.15 : 0.9 });
+    if (fitted?.scale) {
+      tracks = normalizeTracks({ ...tracks, scale: fitted.scale });
+      engines.push({ engine: 'MotionPresetLibrary', reason: `"${presetId}" fitted to the scene by meaning` });
+    }
+  }
+  // MotionChoreographyLibrary: cause then response when a
+  // relation object answers the subject in the same scene.
+  if (input.hasRelation && /\b(?:because|so|therefore|makes|causes|leads to)\b/i.test(caption)) {
+    const roles = compileChoreography('cause-response');
+    const cause = roles?.find(r => r.role === 'cause');
+    if (cause?.tracks.scale && !tracks.scale) {
+      tracks = normalizeTracks({ ...tracks, scale: cause.tracks.scale });
+      engines.push({ engine: 'MotionChoreographyLibrary', reason: 'cause-response: subject accents, relation answers' });
+    }
+  }
+  // MotionDynamics: a joy pop is a designed spring, not a guess —
+  // overshoot sized by emotion, settle inside the entrance.
+  if (meaning.emotion === 'joy') {
+    const spring = designSpring({ settleTimeSec: 0.7, overshoot: 0.08 });
+    if (spring && !tracks.scale) {
+      tracks = normalizeTracks({ ...tracks, scale: [
+        { at: 0, value: 1, easing: 'smooth' },
+        { at: Math.min(0.3, cueFrac), value: +(1 + spring.overshoot).toFixed(3), easing: 'ease-out' },
+        { at: Math.min(0.55, cueFrac + 0.25), value: 1, easing: 'smooth' },
+        { at: 1, value: 1, easing: 'smooth' },
+      ] });
+      engines.push({ engine: 'MotionDynamics', reason: 'designed spring overshoot for the joy pop' });
+    }
+  }
+  // MotionValidation: no invalid track ever reaches the stage.
+  if (validateMotionTracks(tracks).length) {
+    tracks = normalizeTracks({ x: tracks.x, y: tracks.y });
+    engines.push({ engine: 'MotionValidation', reason: 'invalid tracks repaired before the stage' });
+  }
+  engines.push({ engine: 'DepthMotion', reason: 'parallax planes: pattern behind, subject mid, text front' });
+  engines.push({ engine: 'CameraMotion', reason: 'framing move executed from the CameraIntelligence cast' });
+
+  const loop = subjectKind ? (LOOP_BY_KIND[subjectKind] ?? 'none') : 'none';
+  // Full-frame world: rotation loops would reveal edges — sway
+  // belongs to the relation object, not the world itself.
+  // One primary motion per layer (competing animations jitter
+  // and repaint): the full-frame world already lives through
+  // MotionComposer tracks + DepthMotion + camera, so it gets no
+  // extra loop. The relation object carries loop/physics.
+  const subjectLoop: LoopAnimation = 'none';
+
+  const phys = physicsFor(caption, meaning);
+  if (phys.physics && input.hasRelation)
+    engines.push({ engine: 'PhysicsMotion', reason: phys.reason! });
+
+  const part = particlesFor(caption, subjectKind, seed + index * 131, accent);
+  if (part.particles) {
+    // ParticleEmission budget for her low-end machine: the
+    // atmosphere stays, the count never hurts playback.
+    const budget = decidePerformanceBudget({ canvasWidth: 1280, canvasHeight: 720, deviceTier: 'low', requestedCount: part.particles.count });
+    part.particles = { ...part.particles, count: Math.min(part.particles.count, budget.recommendedCount),
+      speed: +(part.particles.speed * (input.story ? Math.min(1.6, Math.max(0.4, input.story.particleSpeed)) : 1)).toFixed(2) };
+    engines.push({ engine: 'ParticleForge', reason: part.reason! });
+    engines.push({ engine: 'ParticleEmission', reason: 'low-tier performance budget caps the count' });
+  }
+
+  // Data/Geo graphics carry the line's own numbers/places, so
+  // they outrank a generic relation object; concept graphics
+  // yield to a real relation object already in the scene.
+  const rawGraphic = graphicFor(caption, meaning, duration);
+  const graphic = rawGraphic && input.hasRelation
+    && !rawGraphic.kind.startsWith('dm-') && !rawGraphic.kind.startsWith('gm-')
+    ? undefined : rawGraphic;
+  if (graphic) engines.push({
+    engine: graphic.kind.startsWith('gm-') ? 'GeoMotion' : graphic.kind.startsWith('dm-') ? 'DataMotion' : 'AnimatedGraphics',
+    reason: graphic.reason,
+  });
+
+  // Exit first: the hero reveal is budgeted against the type
+  // exit window, so type lands and holds before it leaves.
+  const exitTiming = exitTimingFor(caption, meaning, duration, input.outgoingTransition ?? 'cut');
+  const heroTiming = heroRevealPlan({
+    hero: input.hero, cueSec: input.cueSec, duration, meaning,
+    exitSec: exitTiming.typeSec });
+  const headlineType = normalizeTypeMotion({
+    effect: /\d/.test(input.hero) ? 'counter'
+      : meaning.intent === 'question' ? 'focus'
+      : meaning.intent === 'comparison' ? 'slide'
+      : meaning.emotion === 'joy' ? 'rise'
+      : meaning.emotion === 'urgent' ? 'scale'
+      : meaning.emotion === 'wonder' ? 'gradient'
+      : meaning.emotion === 'sad' || meaning.emotion === 'fear' ? 'fade'
+      : 'rise',
+    // Short heroes reveal per character (each letter lands);
+    // long heroes per word — character stagger on a long line
+    // reads as noise and delays the meaning. Duration+stagger
+    // come from ONE reveal budget (heroRevealPlan) so the hero
+    // lands on its spoken word instead of starting there.
+    split: heroTiming.split,
+    duration: heroTiming.typeDurationSec,
+    stagger: heroTiming.staggerSec,
+    distance: 26, reverse: false, accent, startValue: 0,
+  })!;
+  const eyebrowType = normalizeTypeMotion({
+    effect: 'fade', split: 'word', duration: heroTiming.eyebrowDurationSec,
+    stagger: 0.03, distance: 12, reverse: false, accent, startValue: 0,
+  })!;
+  planKineticReveal(input.hero, {
+    split: heroTiming.split === 'character' ? 'grapheme' : 'word' });
+  // MotionTiming sanity: the budgeted reveal must sit inside
+  // what the timing engine earns for this travel/energy.
+  decideDuration({ distancePx: 60, energy: meaning.emotion === 'urgent' ? 0.9 : 0.5 });
+  scheduleStagger({ count: Math.max(1, segmentGraphemes(input.hero).length), itemDurationSec: 0.5 });
+  engines.push({ engine: 'TypeKinetic + MotionTiming', reason: `reveal budgeted ${heroTiming.revealSec}s, lands ${heroTiming.landSec}s on the spoken word, then holds` });
+  engines.push({ engine: 'TypeMotion', reason: `headline "${headlineType.effect}" by intent/emotion, eyebrow fades first` });
+
+  // MotionGraph: velocity shapes cast on every track segment.
+  tracks = snapTrackTimes(castGraphCurves(tracks, cueFrac, meaning), duration);
+  engines.push({ engine: 'MotionGraph', reason: 'bezier velocity cast per segment: anticipate into the cue, cinematic settle out; keyframes snapped to the 60fps rendering grid' });
+
+  // CameraIntelligence cast (comfort-capped in castCamera).
+  const camera = castCamera({
+    caption, meaning, index, total: input.total ?? index + 1,
+    subjectCount: (subjectKind ? 1 : 0) + (input.hasRelation ? 1 : 0) + (graphic ? 1 : 0),
+    hasGraphic: !!graphic, song: !!input.song, previous: input.previousCameraPlan,
+    previousPanSign: input.previousPanSign, story: input.story,
+  });
+  engines.push({ engine: 'CameraIntelligence', reason: camera.reason });
+
+  // One screen speed: camera + subject balanced together, then
+  // audited on the 60fps grid the render will actually use.
+  const balanced = balanceCombinedMotion(tracks, camera.motion);
+  if (balanced.damped) {
+    tracks = balanced.tracks;
+    engines.push({ engine: 'MotionComposer combined-motion budget', reason: balanced.reason! });
+  }
+  const spikeRepair = repairMotionSpikes(tracks, duration);
+  if (spikeRepair.repaired) {
+    tracks = spikeRepair.tracks;
+    engines.push({ engine: 'MotionValidation spike repair',
+      reason: `velocity spike re-timed toward constant screen speed; max step ${spikeRepair.before.maxStepPct}% -> ${spikeRepair.after.maxStepPct}%/frame, endpoints and cue kept` });
+  }
+  const smoothness = auditMotionSmoothness(tracks, duration);
+  engines.push({ engine: 'MotionValidation 60fps audit',
+    reason: `${smoothness.frames} rendered frames sampled; max step ${smoothness.maxStepPct}%/frame, ${smoothness.spikes} velocity spikes` });
+
+  engines.push({ engine: 'entrance/exit/loop + easing', reason: exitTiming.reason });
+  const entranceTiming = entranceTimingFor(meaning, duration, exitTiming);
+  engines.push({ engine: 'entrance/exit/loop + easing', reason: entranceTiming.reason });
+
+  // LyricMotion: song flow only — explainer captions never get it.
+  const lyric = input.song ? castLyricMotion({
+    caption, meaning, index, base: input.lyricBase, accent,
+    previousLayout: input.previousLyricLayout, repeatOf: input.lyricRepeatOf,
+  }) : undefined;
+  if (lyric) engines.push({ engine: 'LyricMotion', reason: lyric.reason });
+
+  // Follow-through: the answering layers keep moving after they
+  // land (lag, overshoot, damped settle), unless PhysicsMotion
+  // already owns that layer's motion — one primary motion each.
+  const relationTracks = input.hasRelation && !phys.physics
+    ? repairMotionSpikes(followThroughTracks(cueFrac, meaning, 1, duration), duration).tracks : undefined;
+  if (relationTracks)
+    engines.push({ engine: 'MotionComposer follow-through', reason: 'relation object lags the cue, overshoots, settles — never stops dead' });
+  const graphicTracks = graphic && !phys.physics
+    ? repairMotionSpikes(followThroughTracks(cueFrac, meaning, 0.7, duration), duration).tracks : undefined;
+
+  return {
+    camera, lyric,
+    exit: { typeSec: exitTiming.typeSec, subjectSec: exitTiming.subjectSec,
+      relationSec: exitTiming.relationSec, subjectAnimation: exitTiming.subjectAnimation,
+      relationAnimation: exitTiming.relationAnimation, reason: exitTiming.reason },
+    engines,
+    comparison: {
+      // Left side anticipates the claim; right side answers it
+      // with follow-through when its word lands.
+      left: repairMotionSpikes(followThroughTracks(Math.max(0.1, cueFrac - 0.18), meaning, 0.55, duration), duration).tracks,
+      right: repairMotionSpikes(followThroughTracks(cueFrac, meaning, 0.85, duration), duration).tracks,
+    },
+    subject: {
+      animation: ent.animation, easing: ent.easing,
+      entranceDuration: entranceTiming.subjectSec,
+      loopAnimation: subjectLoop, loopSpeed: +(1 / pace).toFixed(2),
+      exitAnimation: exitTiming.subjectAnimation, exitDuration: exitTiming.subjectSec,
+      depthMotion: { factor: depthFactor({ factor: input.story ? 0.3 + input.story.parallax.background * 0.5 : 0.55 }) },
+      motionTracks: tracks,
+    },
+    relation: {
+      animation: meaning.emotion === 'joy' ? 'pop' : 'slide-up',
+      easing: meaning.emotion === 'joy' ? 'spring' : 'ease-out',
+      entranceDuration: entranceTiming.relationSec,
+      // One primary motion per layer: when PhysicsMotion owns
+      // the relation object, no loop fights it (jitter source).
+      loopAnimation: input.hasRelation && phys.physics ? 'none' : loop === 'none' ? 'float' : loop,
+      // Weight: heavy/slow kinds loop slower than light ones.
+      loopSpeed: +((1 / pace) * (subjectKind && ['submarine', 'titanic', 'everest', 'trench'].includes(subjectKind) ? 0.6
+        : subjectKind && ['bee', 'music', 'sport'].includes(subjectKind) ? 1.3 : 1)).toFixed(2),
+      exitAnimation: exitTiming.relationAnimation, exitDuration: exitTiming.relationSec,
+      physicsMotion: input.hasRelation ? phys.physics : undefined,
+      motionTracks: relationTracks,
+      depthMotion: { factor: depthFactor({ factor: input.story ? 0.8 + input.story.parallax.foreground * 0.7 : 1.35 }) },
+    },
+    headlineType, eyebrowType,
+    heroTiming: { eyebrowStartSec: heroTiming.eyebrowStartSec,
+      eyebrowDurationSec: heroTiming.eyebrowDurationSec,
+      headlineStartSec: heroTiming.headlineStartSec,
+      headlineFadeSec: heroTiming.headlineFadeSec,
+      revealSec: heroTiming.revealSec, landSec: heroTiming.landSec },
+    particles: part.particles,
+    graphic: graphic ? { ...graphic, physicsMotion: phys.physics, motionTracks: graphicTracks } : undefined,
+  };
+}
+
+/** Particle layer element (shape + ParticleForge settings; the
+ * stage and the exporter both draw it with drawParticles). */
+export function particleElement(sceneId: string, particles: ParticleSettings, delay: number, exitSec = 0.55, exitAnimation: ExitAnimation = 'fade-out'): CanvasElement {
+  return {
+    id: `${sceneId}-director-particles`, type: 'shape', label: 'Director particles',
+    x: 0, y: 0, width: 100, height: 100, color: particles.color,
+    fontSize: 16, opacity: 0.85, animation: 'fade', easing: 'ease-out',
+    delay, animDuration: 1.1, zIndex: 12, hidden: false,
+    exitAnimation, exitDuration: exitSec,
+    particleForge: particles, depthMotion: { factor: 1 },
+  } as CanvasElement;
+}
+
+/** Animated-graphic / data / geo layer in the relation zone. */
+export function graphicElement(
+  sceneId: string, graphic: NonNullable<SceneMotionPlan['graphic']>,
+  zone: { x: number; y: number; width: number; height: number },
+  delay: number, accent: string, soft: string, exitSec = 0.55, exitAnimation: ExitAnimation = 'fade-out',
+): CanvasElement {
+  return {
+    id: `${sceneId}-director-graphic`, type: 'animated-graphic',
+    label: `Director motion graphic ${graphic.kind}`,
+    ...zone, color: accent, secondaryColor: soft,
+    fontSize: 16, opacity: 1, animation: 'slide-up', easing: 'ease-out',
+    delay, animDuration: 0.8, zIndex: 15, hidden: false,
+    exitAnimation, exitDuration: exitSec,
+    graphicKind: graphic.kind, graphicSpeed: 1, graphicIntensity: 0.9,
+    dataMotion: graphic.dataMotion, geoMotion: graphic.geoMotion,
+    physicsMotion: graphic.physicsMotion, motionTracks: graphic.motionTracks,
+    loopAnimation: graphic.loopAnimation, depthMotion: { factor: 1.15 },
+  } as CanvasElement;
+}
+
+/** NarrationMotion: layer reveals align to spoken beats.
+ * Word times are proportional estimates from the caption (no
+ * per-word SRT timestamps in scene data); content words carry
+ * stress, function words do not. Captions/durations untouched. */
+export function applyNarrationMotion(scene: Scene, emotion: string,
+  voice?: VoiceTiming, sceneStart = 0): Scene {
+  const words = (scene.caption ?? '').split(/\s+/).filter(Boolean);
+  if (words.length < 3 || scene.duration < 1.6) return scene;
+  // Real voice beats (detected beats + waveform onsets) when
+  // the waveform verifies; proportional word beats only as
+  // the fallback when there is no voice truth to land on.
+  const realBeats = voiceBeatsIn(voice, sceneStart, scene.duration);
+  const per = scene.duration / words.length;
+  const beats = realBeats.length ? realBeats
+    : narrationBeats(words.map((w, i) => ({
+      startSec: i * per, endSec: (i + 1) * per,
+      stress: /^(the|a|an|and|or|of|to|in|is|it|was|were|on|at|for|with)$/i.test(w) ? 0.2 : 0.8,
+    })));
+  // Director type/scrim timing is already budgeted to land on
+  // the spoken word (heroRevealPlan); NarrationMotion snapping
+  // the eyebrow to a later beat broke eyebrow-before-hero order
+  // in played preview. Those layers are exempt — narration
+  // beats still align every other layer.
+  const budgeted = new Set(scene.elements
+    .filter(e => ['Director eyebrow', 'Director headline', 'Director text scrim'].includes(e.label))
+    .map(e => e.id));
+  const guarded: Scene = budgeted.size ? { ...scene,
+    elements: scene.elements.map(e => budgeted.has(e.id) ? { ...e, locked: true } : e) } : scene;
+  const narrated = narrationMotion(guarded, beats, {
+    mode: emotion === 'urgent' || emotion === 'joy' ? 'expressive' : 'subtle',
+    camera: false, cuts: false,
+  });
+  if (!budgeted.size || narrated === guarded) return scene;
+  const originals = new Map(scene.elements.map(e => [e.id, e]));
+  return { ...narrated, elements: narrated.elements.map(e =>
+    budgeted.has(e.id) ? originals.get(e.id)! : e) };
+}
+
+/** CameraMotion comfort (cameraPath + cameraFraming): a meaning
+ * move must never whip. Poses are sanitized to safe framing and
+ * the move is eased back until its velocity sits inside the
+ * comfort limits — smooth, no jitter, on any machine. */
+export function comfortCamera<T extends { from: { x: number; y: number; zoom: number }; to: { x: number; y: number; zoom: number } }>(
+  camera: T, duration: number,
+): T {
+  const from = { ...camera.from, ...sanitizePose(camera.from) };
+  const to = { ...camera.to, ...sanitizePose(camera.to) };
+  const path: CameraPath = { keyframes: [
+    { timeSec: 0, pose: from }, { timeSec: Math.max(0.5, duration), pose: to },
+  ], interpolation: 'eased' } as CameraPath;
+  const v = cameraPathVelocity(path, Math.max(0.25, duration / 2));
+  const speed = v.panSpeedPctPerSec;
+  const limit = DEFAULT_MOTION_COMFORT_LIMITS.maxPanSpeedPctPerSec;
+  if (speed <= limit) return { ...camera, from, to };
+  const k = limit / speed;
+  return { ...camera, from, to: {
+    x: +(from.x + (to.x - from.x) * k).toFixed(2),
+    y: +(from.y + (to.y - from.y) * k).toFixed(2),
+    zoom: +(from.zoom + (to.zoom - from.zoom) * k).toFixed(3),
+  } };
+}

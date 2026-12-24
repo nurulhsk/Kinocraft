@@ -21,7 +21,9 @@ export function ScriptToSceneModal({ratio,onClose,onApply,hasVoiceover,assets=[]
   try{
    const original=buildScriptPulseInput(beats,style,ratio,animatedExplainer);const duration=original.reduce((a,s)=>a+s.duration,0);const catalog=[...assets,...getBuiltInAssetCatalog()];
    progress('Building real editable visuals…');
-   const execution=executePulsePlan([original,catalog,[],[],ratio,undefined,readPulsePreferences()],false);
+   // KinetiFoley actually called in script flow too (Alisha 2026-12-24:
+   // engines used in every normal video, not panel only).
+   const execution=executePulsePlan([original,catalog,[],[],ratio,undefined,readPulsePreferences()],true);
    const validate=(scenes:Scene[])=>{assertGeneratedScenes(scenes,duration);};
    const voice:VoiceoverTrackMeta={name:'Script only',audioUrl:'',durationSec:duration,waveform:[],beatTimes:[],pauseTimes:[],cutMode:'hybrid',visualStyle:style};
    validate(execution.scenes); const scenes=execution.scenes;

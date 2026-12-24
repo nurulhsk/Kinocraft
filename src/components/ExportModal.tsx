@@ -6,6 +6,7 @@ import { formatTimecode, getCanvasDimensions, getTotalDuration } from '../utils/
 import {readRecovery,type RecoverySession} from '../utils/editorRecovery';
 import { renderProjectOffline,recoverEditorExport,discardEditorExport } from '../utils/offlineVideoExporter';
 import { exportCoverPng, renderProjectToWebM } from '../utils/videoExporter';
+import { renderProjectFrameExact } from '../utils/frameExactExporter';
 import { normalizeExportProgress } from '../utils/exportProgress';
 
 interface ExportModalProps {
@@ -35,7 +36,7 @@ export function ExportModal({
 
   const cloudFrontend = import.meta.env.VITE_KINOCRAFT_BROWSER_ONLY === 'true';
   const hostedEditorUrl = (()=>{try{const url=new URL(import.meta.env.VITE_KINOCRAFT_HOSTED_EDITOR_URL || '');return url.protocol==='https:'&&!url.username&&!url.password?url.href:null;}catch{return null;}})();
-  const [engine, setEngine] = useState<'mp4' | 'webm' | 'legacy'>(cloudFrontend ? 'legacy' : 'mp4');
+  const [engine, setEngine] = useState<'mp4' | 'webm' | 'exact' | 'legacy'>(cloudFrontend ? 'exact' : 'mp4');
   const [repairGeneratedColors,setRepairGeneratedColors]=useState(false);
   const [rendering, setRendering] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -117,7 +118,7 @@ export function ExportModal({
   };
 
   const handleRenderVideo = async (resume=false) => {
-    if(cloudFrontend && (resume || engine!=='legacy')){setRenderError('This export requires a connected rendering server. Choose Browser WebM.');return;}
+    if(cloudFrontend && (resume || (engine!=='legacy' && engine!=='exact'))){setRenderError('This export requires a connected rendering server. Choose Frame-exact 60fps or Browser WebM.');return;}
     if(operationLock.current)return;
     operationLock.current=true;
     const controller = new AbortController();
@@ -135,7 +136,7 @@ export function ExportModal({
         signal: controller.signal,
         onProgress: (pct: number) => {if(!controller.signal.aborted)setProgress(previous=>normalizeExportProgress(previous,pct));},
       };
-      const result = resume || (recoverable && engine!=='legacy' && !repairGeneratedColors) ? await recoverEditorExport(project,{...settings,format:engine==='legacy'?'mp4':engine},resume) : engine === 'legacy' ? await renderProjectToWebM(project, settings) : await renderProjectOffline(project, {...settings, format: engine,repairGeneratedColors});
+      const result = resume || (recoverable && engine!=='legacy' && engine!=='exact' && !repairGeneratedColors) ? await recoverEditorExport(project,{...settings,format:engine==='legacy'||engine==='exact'?'mp4':engine},resume) : engine === 'legacy' ? await renderProjectToWebM(project, settings) : engine === 'exact' ? await renderProjectFrameExact(project, settings) : await renderProjectOffline(project, {...settings, format: engine,repairGeneratedColors});
       if(controller.signal.aborted)throw Error('Export cancelled');
       if (previousUrlRef.current) {
         URL.revokeObjectURL(previousUrlRef.current);
@@ -244,7 +245,7 @@ export function ExportModal({
               <button disabled={rendering||downloading} onClick={async()=>{if(operationLock.current)return;operationLock.current=true;setDownloading(true);try{await discardEditorExport();invalidateResult();setRecovery(undefined);}catch(e){setRenderError(String(e));}finally{operationLock.current=false;setDownloading(false);}}}>Discard saved export</button>
             </div>
           </section>}
-          {!cloudFrontend && <label className="flex gap-2 text-xs text-[#CBD5E1]"><input type="checkbox" checked={recoverable} disabled={rendering||downloading||!!recovery||engine==='legacy'||repairGeneratedColors||!recoveryReady} onChange={e=>setRecoverable(e.target.checked)}/> Keep a recoverable export checkpoint (local browser storage)</label>}
+          {!cloudFrontend && <label className="flex gap-2 text-xs text-[#CBD5E1]"><input type="checkbox" checked={recoverable} disabled={rendering||downloading||!!recovery||engine==='legacy'||engine==='exact'||repairGeneratedColors||!recoveryReady} onChange={e=>setRecoverable(e.target.checked)}/> Keep a recoverable export checkpoint (local browser storage)</label>}
           {/* Social Platform Presets */}
           <div className="space-y-2.5">
             <span className="block text-xs font-semibold text-[#9AA3B2]">
@@ -343,12 +344,14 @@ export function ExportModal({
             <select id="export-engine" disabled={rendering||downloading} value={engine} onChange={e => {if(operationLock.current)return;invalidateResult();setEngine(e.target.value as typeof engine);}} className="w-full h-10 px-3 rounded-lg bg-[#0F1115] border border-[#2A303E] text-sm text-[#F4F6F8]">
               <option value="mp4" disabled={cloudFrontend}>Edit Layout MP4 (Chromium + FFmpeg)</option>
               <option value="webm" disabled={cloudFrontend}>Edit Layout WebM (Chromium + FFmpeg)</option>
+              <option value="exact">Frame-exact 60fps (browser encoder; true 60fps file)</option>
               <option value="legacy">Browser WebM (real-time; may differ visually)</option>
             </select>
-            {cloudFrontend && <div className="space-y-1 text-xs text-[#CBD5E1]"><p>Online mode: browser WebM export is available. MP4 and shared-layout export require a hosted rendering editor.</p>{hostedEditorUrl&&<p><a href={hostedEditorUrl} target="_blank" rel="noopener noreferrer" className="underline text-[#FF946E]">Open private rendering editor</a> · Download a project backup here and restore it there; browser storage is separate.</p>}</div>}
-            {engine !== 'legacy' && <p className="text-xs text-[#9AA3B2] mt-1">Uses the Edit Layout renderer for every frame, rendered in parallel. Requires Chromium (npm run install:renderer), FFmpeg and FFprobe. Videos up to 30 minutes long.</p>}
+            {cloudFrontend && <div className="space-y-1 text-xs text-[#CBD5E1]"><p>Online mode: frame-exact 60fps export runs in your browser. Shared-layout export requires a hosted rendering editor.</p>{hostedEditorUrl&&<p><a href={hostedEditorUrl} target="_blank" rel="noopener noreferrer" className="underline text-[#FF946E]">Open private rendering editor</a> · Download a project backup here and restore it there; browser storage is separate.</p>}</div>}
+            {engine === 'exact' && <p className="text-xs text-[#9AA3B2] mt-1">Every frame is encoded at exactly 60fps in your browser (WebCodecs). A slower computer renders longer — the file never stutters.</p>}
+            {engine !== 'legacy' && engine !== 'exact' && <p className="text-xs text-[#9AA3B2] mt-1">Uses the Edit Layout renderer for every frame, rendered in parallel. Requires Chromium (npm run install:renderer), FFmpeg and FFprobe. Videos up to 30 minutes long.</p>}
           </div>
-          {engine !== 'legacy' && <label className="flex gap-2 text-xs text-[#CBD5E1]"><input type="checkbox" checked={repairGeneratedColors} disabled={rendering||downloading} onChange={e=>{if(operationLock.current)return;invalidateResult();setRepairGeneratedColors(e.target.checked);}}/> Experimental export-only repair of generated text colors (up to 8 scenes; editor unchanged)</label>}
+          {engine !== 'legacy' && engine !== 'exact' && <label className="flex gap-2 text-xs text-[#CBD5E1]"><input type="checkbox" checked={repairGeneratedColors} disabled={rendering||downloading} onChange={e=>{if(operationLock.current)return;invalidateResult();setRepairGeneratedColors(e.target.checked);}}/> Experimental export-only repair of generated text colors (up to 8 scenes; editor unchanged)</label>}
           {/* Social Post Caption Builder */}
           <div className="space-y-2 pt-2 border-t border-[#232834]">
             <div className="flex items-center justify-between">
@@ -399,7 +402,7 @@ export function ExportModal({
                     </span>
                     <span className="font-mono text-[#FF6B3D] tabular-nums">{progress}%</span>
                   </div>
-                  <p className="text-[11px] text-[#9AA3B2]">{engine === 'legacy' ? 'Real-time recording: keep this tab visible. Export takes approximately the video duration.' : 'Rendering the original Edit Layout in Chromium and encoding with FFmpeg. Keep Kinocraft open until complete.'}</p>
+                  <p className="text-[11px] text-[#9AA3B2]">{engine === 'legacy' ? 'Real-time recording: keep this tab visible. Export takes approximately the video duration.' : engine === 'exact' ? 'Encoding every frame at exactly 60fps in your browser. Keep Kinocraft open until complete.' : 'Rendering the original Edit Layout in Chromium and encoding with FFmpeg. Keep Kinocraft open until complete.'}</p>
                   <button type="button" onClick={cancelExport} disabled={cancelling} className="min-h-[40px] text-xs text-[#FCA5A5] underline disabled:opacity-40">{cancelling?'Cancelling…':'Cancel export'}</button>
                   <div role="progressbar" aria-label="Video export progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress} className="h-2 w-full rounded-full bg-[#222735] overflow-hidden">
                     <div

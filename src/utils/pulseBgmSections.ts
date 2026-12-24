@@ -1,0 +1,175 @@
+import type { AudioEmotion, AudioEmotionCue } from './pulseEmotion';
+import { ROYALTY_FREE_BEDS, selectRoyaltyFreeBed, type RoyaltyFreeBed } from '../data/bgmLibrary';
+import type { BackgroundMusicConfig } from '../types/studio';
+
+/**
+ * Section-wise BGM beds (Alisha, 2026-12-24: one bed for the whole
+ * video is not enough). BGM depends on the verified royalty-free
+ * library first (withRoyaltySectionBeds); the app's own procedural
+ * compositions (AUDIO_TRACKS note recipes rendered by VoxScore)
+ * remain the fallback path, kept so Kinocraft can create its own
+ * BGM later — never deleted. The bed changes when the story's
+ * emotion section changes, crossfading over 1.6s; short emotion
+ * blips are absorbed so the music never flip-flops.
+ */
+export interface BgmSectionBed {
+  startSec: number; endSec: number; trackId: string; emotion: AudioEmotion;
+  /** Royalty-free bed for this section, when the RF library carries it. */
+  url?: string; bedId?: string;
+}
+
+/**
+ * Attach a first-choice royalty-free bed to every section. Returns
+ * null when any section emotion has no RF bed — the caller then
+ * keeps the procedural section beds (own-creation path, kept for
+ * later improvement) instead of mixing one RF bed over the whole
+ * video and losing the section emotion changes.
+ */
+export function withRoyaltySectionBeds(
+  sections: readonly BgmSectionBed[],
+): { sections: BgmSectionBed[]; beds: RoyaltyFreeBed[] } | null {
+  if (!sections.length) return null;
+  const beds: RoyaltyFreeBed[] = [];
+  const out: BgmSectionBed[] = [];
+  for (const sec of sections) {
+    const bed = selectRoyaltyFreeBed(sec.emotion);
+    if (!bed || bed.moods[0] !== sec.emotion) return null;
+    if (!beds.some(b => b.id === bed.id)) beds.push(bed);
+    out.push({ ...sec, url: bed.url, bedId: bed.id });
+  }
+  return { sections: out, beds };
+}
+
+/**
+ * Procedural fallback when a royalty bed cannot be fetched/decoded
+ * (offline, hotlink down): the export must not die for BGM. Only a
+ * PulseCut-directed royalty config (licence record present) falls
+ * back — a user's own custom music is never silently replaced.
+ * Section trackIds survive, so section emotion still changes bed;
+ * credits/custom fields drop because no royalty bed is used.
+ */
+export function proceduralFallbackForRoyalty(
+  config: BackgroundMusicConfig,
+): BackgroundMusicConfig | null {
+  if (config.source !== 'custom' || !config.bgmCredits) return null;
+  const sections = (config.sectionBeds ?? []).map(
+    ({ url: _url, bedId: _bedId, ...sec }) => sec,
+  );
+  const longest = [...sections].sort(
+    (a, b) => (b.endSec - b.startSec) - (a.endSec - a.startSec),
+  )[0];
+  const bed = ROYALTY_FREE_BEDS.find(b => b.url === config.customAudioUrl);
+  const trackId = longest?.trackId ?? config.trackId
+    ?? (bed ? BGM_BED_FOR_EMOTION[bed.moods[0]] : BGM_BED_FOR_EMOTION.neutral);
+  const { customAudioUrl: _u, customName: _n, customWaveform: _w, bgmCredits: _c, ...rest } = config;
+  return {
+    ...rest, source: 'library', trackId,
+    ...(sections.length > 1 ? { sectionBeds: sections } : { sectionBeds: undefined }),
+  };
+}
+
+/**
+ * Preview counterpart of proceduralFallbackForRoyalty: when a
+ * royalty bed element errors in preview (offline/hotlink down),
+ * the procedural track to carry the video instead of silent BGM.
+ * Null for a user's own custom url — never silently replaced.
+ * Section trackIds survive in the reaction, so section emotion
+ * still changes bed after the fallback.
+ */
+export function royaltyPreviewFallbackTrackId(
+  url: string,
+  sections: readonly BgmSectionBed[] | undefined,
+): string | null {
+  const bed = ROYALTY_FREE_BEDS.find(b => b.url === url);
+  const inSections = sections?.some(s => s.url === url);
+  if (!bed && !inSections) return null;
+  const longest = [...(sections ?? [])].sort(
+    (a, b) => (b.endSec - b.startSec) - (a.endSec - a.startSec),
+  )[0];
+  return longest?.trackId
+    ?? (bed ? BGM_BED_FOR_EMOTION[bed.moods[0]] : BGM_BED_FOR_EMOTION.neutral);
+}
+
+/** Crossfade weight of one royalty bed url at time t (0 when absent). */
+export function sectionBedWeightAt(
+  sections: readonly BgmSectionBed[] | undefined, url: string, t: number,
+): number {
+  return bgmBedWeightsAt(sections, t)
+    .filter(w => w.url === url)
+    .reduce((sum, w) => sum + w.weight, 0);
+}
+
+export const BGM_BED_FOR_EMOTION: Record<AudioEmotion, string> = {
+  neutral: 'track-editorial-pulse',
+  calm: 'track-lofi-focus',
+  sadness: 'track-sad-piano',
+  curiosity: 'track-ambient-glass',
+  tension: 'track-dark-pulse',
+  urgency: 'track-kinetic-spark',
+  hope: 'track-hope-rise',
+};
+
+const MIN_SECTION_SEC = 8;
+export const BGM_CROSSFADE_SEC = 1.6;
+
+/** Merge scene emotion cues into bed sections covering the timeline. */
+export function planBgmSections(
+  scenes: readonly { id: string; duration: number }[],
+  cues: readonly AudioEmotionCue[],
+): BgmSectionBed[] {
+  const byId = new Map(cues.map(c => [c.sceneId, c]));
+  const raw: BgmSectionBed[] = [];
+  let t = 0;
+  for (const s of scenes) {
+    const d = Number.isFinite(s.duration) && s.duration > 0 ? s.duration : 0;
+    if (!d) continue;
+    const emotion = byId.get(s.id)?.emotion ?? 'neutral';
+    const last = raw[raw.length - 1];
+    if (last && last.emotion === emotion) last.endSec = t + d;
+    else raw.push({ startSec: t, endSec: t + d, trackId: BGM_BED_FOR_EMOTION[emotion], emotion });
+    t += d;
+  }
+  if (raw.length <= 1) return raw;
+  // Absorb sections too short to establish a bed into the previous
+  // section (or the next, for a short opener): music that changes
+  // every few seconds reads as a mistake, not as emotion.
+  const merged: BgmSectionBed[] = [];
+  for (const sec of raw) {
+    const prev = merged[merged.length - 1];
+    if (prev && sec.endSec - sec.startSec < MIN_SECTION_SEC) { prev.endSec = sec.endSec; continue; }
+    if (prev && prev.endSec - prev.startSec < MIN_SECTION_SEC) {
+      sec.startSec = prev.startSec; merged[merged.length - 1] = sec; continue;
+    }
+    merged.push({ ...sec });
+  }
+  // Neighbours can become identical after absorption; coalesce.
+  return merged.filter((sec, i) => {
+    const prev = merged[i - 1];
+    if (prev && prev.trackId === sec.trackId) { prev.endSec = sec.endSec; return false; }
+    return true;
+  });
+}
+
+/**
+ * Bed weights at time t: 1 for the owning section, equal-power
+ * crossfade across BGM_CROSSFADE_SEC centred on each boundary.
+ */
+export function bgmBedWeightsAt(sections: readonly BgmSectionBed[] | undefined, t: number): { trackId: string; weight: number; url?: string }[] {
+  if (!sections?.length || !Number.isFinite(t)) return [];
+  const half = BGM_CROSSFADE_SEC / 2;
+  for (let i = 0; i < sections.length; i++) {
+    const sec = sections[i];
+    const next = sections[i + 1];
+    if (next && t >= sec.endSec - half && t < sec.endSec + half) {
+      const x = (t - (sec.endSec - half)) / BGM_CROSSFADE_SEC;
+      return [
+        { trackId: sec.trackId, weight: Math.cos(x * Math.PI / 2), url: sec.url },
+        { trackId: next.trackId, weight: Math.sin(x * Math.PI / 2), url: next.url },
+      ].filter(w => w.weight > 0.03);
+    }
+    if (t >= sec.startSec - half && t < sec.endSec - half) return [{ trackId: sec.trackId, weight: 1, url: sec.url }];
+  }
+  const last = sections[sections.length - 1];
+  const edge = t < sections[0].startSec ? sections[0] : last;
+  return [{ trackId: edge.trackId, weight: 1, url: edge.url }];
+}

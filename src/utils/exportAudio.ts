@@ -7,6 +7,7 @@ import type { VideoProject } from '../types/studio';
 import { AUDIO_TRACKS } from '../data/library';
 import { VoxScoreAudioEngine, computeVoxScoreReactionAtTime, createDefaultBackgroundMusicConfig, extractVoiceEnvelopeCurve } from './voxScoreEngine';
 import { KinetiFoleyAudioEngine, createRecentFoleyIndex } from './kinetiFoley';
+import { proceduralFallbackForRoyalty, sectionBedWeightAt, type BgmSectionBed } from './pulseBgmSections';
 export async function prepareExportAudio(project: VideoProject, duration: number, signal?:AbortSignal) {
   signal?.throwIfAborted();
   if (project.audioMuted) return null;
@@ -20,18 +21,36 @@ export async function prepareExportAudio(project: VideoProject, duration: number
   const music = new VoxScoreAudioEngine(ctx, mixBus);
   const foley = new KinetiFoleyAudioEngine(ctx, mixBus);
   const originalConfig = project.backgroundMusic ?? createDefaultBackgroundMusicConfig(project.audioTrackId);
-  const config = project.audioMaster?.enabled && (project.audioMaster.music===0 || project.audioMaster.headroom===0) ? {...originalConfig,enabled:false} : originalConfig;
+  let config = project.audioMaster?.enabled && (project.audioMaster.music===0 || project.audioMaster.headroom===0) ? {...originalConfig,enabled:false} : originalConfig;
   const envelope = extractVoiceEnvelopeCurve(project.voiceover, project.scenes);
   const reaction = (timeSec: number) => masterMusic(project, computeVoxScoreReactionAtTime({config, envelope, timeSec, totalDurationSec: duration}));
-  const track = AUDIO_TRACKS.find(t => t.id === (config.trackId ?? project.audioTrackId));
+  let track = AUDIO_TRACKS.find(t => t.id === (config.trackId ?? project.audioTrackId));
   const decode = (url: string) => boundedMediaTask(async active=>{const res=await fetch(url,{signal:active});if(!res.ok)throw Error('Audio asset unavailable');const bytes=await res.arrayBuffer();active.throwIfAborted();return ctx.decodeAudioData(bytes);},signal,60000,'Audio preparation timed out');
   let voice: AudioBuffer | undefined, custom: AudioBuffer | undefined;
+  // Section royalty beds: decode every section bed, crossfade by
+  // section weight in tick (preview parity), not one bed whole video.
+  const sectionUrls=[...new Set((config.sectionBeds??[]).map(s=>s.url).filter((u):u is string=>!!u))];
+  const sectionBuffers=new Map<string,AudioBuffer>();
+  const bedEngines=new Map<string,VoxScoreAudioEngine>();
+  const bedReaction=(url:string,timeSec:number)=>{const r=reaction(timeSec);return {...r,targetGain:r.targetGain*sectionBedWeightAt(config.sectionBeds as BgmSectionBed[]|undefined,url,timeSec)};};
   try {
     await boundedMediaTask(()=>ctx.resume(),signal,15000,'Audio context could not start');
     if (project.voiceover?.audioUrl) voice = await decode(project.voiceover.audioUrl);
     if (config.enabled && config.source === 'custom') {
       if (!config.customAudioUrl) throw new Error('Custom music is missing');
-      custom = await decode(config.customAudioUrl);
+      try {
+        custom = await decode(config.customAudioUrl);
+        for(const url of sectionUrls) sectionBuffers.set(url,url===config.customAudioUrl?custom:await decode(url));
+      } catch (error) {
+        // Royalty bed unreachable (offline/hotlink): fall back to the
+        // procedural section beds instead of killing the export.
+        // User custom music and aborts still fail loudly.
+        const fallback = signal?.aborted ? null : proceduralFallbackForRoyalty(config);
+        if (!fallback) throw error;
+        console.warn('Royalty-free BGM unavailable, procedural beds used', error);
+        config = fallback; custom = undefined; sectionBuffers.clear();
+        track = AUDIO_TRACKS.find(t => t.id === config.trackId);
+      }
     }
     if (config.enabled && config.source === 'library' && !track) throw new Error('Music track is missing');
     signal?.throwIfAborted();
@@ -46,15 +65,19 @@ export async function prepareExportAudio(project: VideoProject, duration: number
     start() {
       startedAt = ctx.currentTime;
       if(voice){const source=ctx.createBufferSource();source.buffer=voice;if(hasPulseAudioMix(project)){voiceGraph=createPulseVoiceGraph(ctx,mixBus);source.connect(voiceGraph.input);voiceGraph.update(project,0);}else{const gain=ctx.createGain();gain.gain.value=Math.max(0,Math.min(1,masterGains(project,0).voice));source.connect(gain);gain.connect(mixBus);}source.start();}
-      if (config.enabled) { if (custom) music.startBuffer(custom, reaction(0)); else if (track) music.startLibraryTrack(track, reaction(0)); }
+      if (config.enabled) {
+        if (sectionBuffers.size>1) for(const [url,buffer] of sectionBuffers){const engine=new VoxScoreAudioEngine(ctx,mixBus);bedEngines.set(url,engine);engine.startBuffer(buffer,bedReaction(url,0),0,duration);}
+        else if (custom) music.startBuffer(custom, reaction(0),0,duration);
+        else if (track) music.startLibraryTrack(track, reaction(0));
+      }
     },
     tick(time: number) {
       if(!Number.isFinite(time)||time<=last)return;
       voiceGraph?.update(project,time);
-      if (config.enabled) music.updateReaction(reaction(time));
+      if (config.enabled) { if(bedEngines.size) for(const [url,engine] of bedEngines) engine.updateReaction(bedReaction(url,time)); else music.updateReaction(reaction(time)); }
       for(const cue of recentFoley(last,time,Math.max(0,time-last))){if(time-cue.cueTimeSec>.25)throw Error('Audio cue missed recording deadline; retry offline export');foley.triggerCue(cue,masterGains(project,cue.cueTimeSec).foley);}
       last = time;
     },
-    async close() { music.stop(); destination.stream.getTracks().forEach(t => t.stop()); await ctx.close(); }
+    async close() { music.stop(); for(const engine of bedEngines.values()) engine.stop(); destination.stream.getTracks().forEach(t => t.stop()); await ctx.close(); }
   };
 }
