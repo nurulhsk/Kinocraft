@@ -142,11 +142,21 @@ export interface SubjectFrameStyle {
 export function subjectArtElement(
   kind: SubjectKind, label: string, id: string, accent: string, soft: string,
   box: { x: number; y: number; width: number; height: number },
-  frame: SubjectFrameStyle = { frameBg: '#FFFFFF', frameStroke: accent, radius: 30, shadow: true, strokeWidth: 7 },
+  frame: SubjectFrameStyle | null = { frameBg: '#FFFFFF', frameStroke: accent, radius: 30, shadow: true, strokeWidth: 7 },
 ): CanvasElement {
-  // Designed object card in the scene's design-world frame: panel, border,
-  // optional shadow/sheen, then the detailed subject illustration composed
-  // inside — not a primitive shape, and not the same card in every video.
+  // ONE frame only (owner 2026-12-24): the whole frame is the video.
+  // With frame=null the illustration itself is part of the scene — no
+  // inner small card/frame shrinking it. Objects come and go within
+  // the one whole frame.
+  if (!frame) {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" preserveAspectRatio="xMidYMid meet">${art(kind, accent, soft)}</svg>`;
+    return {
+      id, type: 'image', label: `Director subject visual: ${label}`,
+      ...box, color: accent, fontSize: 16, opacity: 1,
+      animation: 'fade', delay: 0.2, animDuration: 0.6, zIndex: 3,
+      imageUrl: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg),
+    };
+  }
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" preserveAspectRatio="xMidYMid meet">`
     + (frame.shadow ? `<ellipse cx="240" cy="282" rx="185" ry="14" fill="#000" opacity=".28"/>` : '')
     + `<rect x="14" y="10" width="452" height="264" rx="${frame.radius}" fill="${frame.frameBg}"/>`

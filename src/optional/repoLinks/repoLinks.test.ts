@@ -333,7 +333,7 @@ test('director layout grid: margins/padding matched, native per aspect, objects 
     const margin = aspect === '9:16' ? DIRECTOR_GRID.marginVertical : DIRECTOR_GRID.margin;
     for (const scene of r.scenes) {
       for (const e of scene.elements) {
-        if (e.type === 'pattern-visual' || e.label.startsWith('Director letterbox')) continue;
+        if (e.type === 'pattern-visual' || e.label.startsWith('Director letterbox') || e.label.startsWith('Director subject visual')) continue; // illustration bleeds in the one whole frame
         assert.ok(e.x >= margin - 0.01, `${aspect} ${e.label} x=${e.x} inside left margin`);
         assert.ok(e.x + e.width <= 100 - margin + 0.01, `${aspect} ${e.label} right edge ${e.x + e.width}`);
         assert.ok(e.y >= DIRECTOR_GRID.top - 0.01, `${aspect} ${e.label} top`);
@@ -356,4 +356,61 @@ test('director layout grid: margins/padding matched, native per aspect, objects 
   const vArt = vert.scenes[0].elements.find(e => e.label.startsWith('Director subject'))!;
   assert.ok(vArt.y >= vHead.y + vHead.height, 'vertical stacked: object below headline');
   assert.notEqual(art.x, vArt.x, 'landscape is its own composition, not a conversion');
+});
+
+test('director one frame: illustration in the scene, no inner card frame', () => {
+  const r = directAutoVideo('সমুদ্রের নিচে এভারেস্ট',
+    'সমুদ্রের নিচে এভারেস্ট ডুবিয়ে দিলেও চূড়া পানির ২০০০ মিটার নিচে থাকবে।', '16:9');
+  const art = r.scenes[0].elements.find(e => e.label.startsWith('Director subject'))!;
+  assert.ok(art.width >= 40, `object large in the one frame, width=${art.width}`);
+  assert.ok(art.x + art.width >= 99, 'illustration bleeds to the frame edge, not a small inner frame');
+  const svg = decodeURIComponent(art.imageUrl!.split(',')[1]);
+  assert.ok(!svg.includes('rx="30" fill="#FFFFFF"'), 'no white card panel around the object');
+});
+
+test('director long video: quality and variety hold at long duration', () => {
+  const topics = [
+    'সমুদ্রের গভীর অন্ধকারে অদ্ভুত আলো জ্বলে।',
+    'গ্রামের গাছ পাখিদের বাড়ি, নদীর পাশে ছায়া দেয়।',
+    'কোম্পানির লাভ বেড়েছে ৪০ শতাংশ, বাজারে বৃদ্ধি স্পষ্ট।',
+    'স্কুলে ছাত্ররা বই পড়ে, শিক্ষক শেখান।',
+    'মহাকাশে তারা জ্বলে, চাঁদ ঘোরে।',
+    'বৃষ্টি নামলে নদী ভরে ওঠে।',
+    'প্রথমে বীজ, তারপর চারা, শেষে বড় গাছ।',
+    'কেন আকাশ নীল দেখায়?',
+  ];
+  const lines = Array.from({ length: 240 }, (_, i) => topics[i % topics.length]);
+  const t0 = Date.now();
+  const r = directAutoVideo('লম্বা ভিডিও', lines.join(' '), '16:9');
+  const ms = Date.now() - t0;
+  assert.equal(r.scenes.length, 240);
+  assert.ok(r.plan.totalSec > 600, `long runtime planned: ${r.plan.totalSec}s`);
+  assert.ok(ms < 5000, `planning 240 scenes fast enough for low-end: ${ms}ms`);
+  // Every scene, start to end, gets a hero visual for its own line.
+  assert.ok(r.scenes.every(s => s.elements.some(e => e.zIndex >= 3 && e.type !== 'pattern-visual')));
+  assert.ok(r.scenes.every(s => s.caption.length > 0));
+  // Variety inside one consistent world: tones and grammars rotate.
+  assert.ok(new Set(r.scenes.map(s => s.backgroundGradient)).size >= 3);
+  assert.ok(new Set(r.plan.scenes.map(s => s.grammar)).size >= 4);
+  // No random SFX anywhere in the long run: only named-event presets.
+  const sfxScenes = r.scenes.filter(s => s.elements.some(e => e.soundFx?.enabled));
+  assert.ok(sfxScenes.every(s => /বৃষ্টি|পাখি|সমুদ্র|নদী|টাকা/.test(s.caption)));
+});
+
+import { extractMeaning, understandScript } from './director';
+test('semantic director: meaning extracted and shown, scene composed from it', () => {
+  const m = extractMeaning('সমুদ্রের নিচে এভারেস্ট ডুবিয়ে দিলেও চূড়া পানির ২০০০ মিটার নিচে থাকবে।');
+  assert.equal(m.subject, 'Everest underwater');
+  assert.equal(m.relation, 'under');
+  assert.equal(m.action, 'sinks');
+  assert.deepEqual(m.numbers, [2000]);
+  const cmp = extractMeaning('এভারেস্টের চেয়ে চ্যালেঞ্জার ডিপ বেশি গভীর, ১০৯৩৫ মিটার বনাম ৮৮৪৯ মিটার।');
+  assert.equal(cmp.intent, 'comparison');
+  const whole = understandScript('সমুদ্রের নিচে এভারেস্ট', ['কী হবে?', 'আরও নিচে নামলে অন্ধকার।', 'সবচেয়ে গভীরে টাইটানিক।']);
+  assert.match(whole.structure, /descent|question/);
+  const r = directAutoVideo('সমুদ্রের নিচে এভারেস্ট',
+    'সমুদ্রের নিচে এভারেস্ট ডুবিয়ে দিলে কী হবে? আরও নিচে নামলে লাল আলো হারিয়ে যায়।', '16:9');
+  assert.match(directorStepsText(r), /Whole script: for general viewers/);
+  assert.match(directorStepsText(r), /Scene 1 means: Everest underwater sinks under/);
+  assert.ok(r.plan.scenes.every(s => s.meaning.summary.length > 5));
 });

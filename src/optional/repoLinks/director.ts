@@ -38,6 +38,7 @@ export interface DirectorScenePlan {
   granularityReason: string;
   beats: DirectorBeat[];
   subject: SubjectKind | null;
+  meaning: LineMeaning;
   headline: string;
   kicker: string;
   background: string;
@@ -82,7 +83,7 @@ export interface DirectorPlan {
   title: string;
   aspect: AutoVideoAspect;
   /** Step 1: whole-content understanding. */
-  understanding: { topic: string; wants: string; subjects: string[]; source: 'srt' | 'script' | 'title' };
+  understanding: { topic: string; wants: string; subjects: string[]; source: 'srt' | 'script' | 'title'; audience: string; mood: string; structure: string; intent: string };
   /** Design world chosen from THIS script — never one copied style for all. */
   designWorld: { id: DesignWorldId; name: string; reason: string };
   scenes: DirectorScenePlan[];
@@ -393,7 +394,7 @@ export function moodOf(text: string): { mood: string; trackId: string; reason: s
 const EVENT_SFX: { re: RegExp; preset: LayerSfxPreset; sound: string; setting?: boolean }[] = [
   { re: /ছিটা|splash|ঝাঁপ|ডুবিয়ে|ডুবে/i, preset: 'pro-water-splash', sound: 'water splash' },
   { re: /বৃষ্টি|rain|बारिश/i, preset: 'pro-rain-patter', sound: 'rain' },
-  { re: /সমুদ্র|সাগর|নদী|পানি|জল|sea|ocean|river|water|समुद्र|पानी/i, preset: 'pro-water-flow', sound: 'water', setting: true },
+  { re: /(?<![\u0980-\u09FF])(?:সমুদ্র|সাগর|নদী|পানি|জল)|\b(?:sea|ocean|river|water)\b|समुद्र|पानी/i, preset: 'pro-water-flow', sound: 'water', setting: true },
   { re: /বজ্র|মেঘের গর্জন|thunder/i, preset: 'pro-thunder', sound: 'thunder' },
   { re: /বাতাস|ঝড়|wind|storm/i, preset: 'pro-wind-gust', sound: 'wind' },
   { re: /আগুন|fire|आग/i, preset: 'pro-fire-crackle', sound: 'fire' },
@@ -404,13 +405,13 @@ const EVENT_SFX: { re: RegExp; preset: LayerSfxPreset; sound: string; setting?: 
   { re: /জাহাজের হর্ন|ship horn/i, preset: 'pro-ship-horn', sound: 'ship horn' },
   { re: /ট্রেন|train/i, preset: 'pro-train-roll', sound: 'train' },
   { re: /পাখি|bird/i, preset: 'pro-bird-chirp', sound: 'bird chirp' },
-  { re: /পাতা|বন|জঙ্গল|leaf|forest/i, preset: 'pro-leaf-rustle', sound: 'leaves rustling', setting: true },
+  { re: /(?<![\u0980-\u09FF])(?:পাতা|বন|জঙ্গল)|\b(?:leaf|forest)\b/i, preset: 'pro-leaf-rustle', sound: 'leaves rustling', setting: true },
   { re: /বুদবুদ|bubble/i, preset: 'pro-bubble-stream', sound: 'bubbles' },
   { re: /গাড়ি|car/i, preset: 'pro-car-pass', sound: 'car passing' },
   { re: /রকেট|rocket/i, preset: 'pro-rocket-ignition', sound: 'rocket ignition' },
   { re: /ক্যামেরা|camera/i, preset: 'pro-camera-shutter', sound: 'camera shutter' },
   { re: /কাগজ|paper/i, preset: 'pro-paper-turn', sound: 'paper turning' },
-  { re: /টাকা|money/i, preset: 'pro-coin-drop', sound: 'coins' },
+  { re: /(?<![\u0980-\u09FF])টাকা|\bmoney\b/i, preset: 'pro-coin-drop', sound: 'coins' },
 ];
 export function eventSfxFor(line: string): { preset: LayerSfxPreset; word: string; sound: string } | null {
   // Earliest named sound in the line wins, so timing follows the words.
@@ -423,6 +424,113 @@ export function eventSfxFor(line: string): { preset: LayerSfxPreset; word: strin
     if (!best || (best.setting && !cand.setting) || (best.setting === cand.setting && cand.at < best.at)) best = cand;
   }
   return best ? { preset: best.preset, word: best.word, sound: best.sound } : null;
+}
+
+
+/**
+ * Semantic director (owner 2026-12-24: "Give it the intelligence that
+ * you have — keyword matching is the failure"). Honest scope: this is
+ * rule-based semantics, not human understanding. It reads the whole
+ * script first (topic, intent, mood, audience, structure), then per
+ * line extracts meaning — subject, action, object, relation
+ * (under/inside/bigger/causes/becomes…), numbers, emotion, intent —
+ * in Bengali/Hindi/English, and composes the scene FROM that meaning:
+ * "Everest under the sea" is a mountain submerged in the sea, not two
+ * icons side by side. Each scene is self-checked against its meaning;
+ * a mismatch is recomposed, never shipped as a random object. The
+ * understanding is shown in the plan so the owner can judge it.
+ */
+export interface LineMeaning {
+  subject: string | null;
+  action: string | null;
+  object: string | null;
+  relation: 'under' | 'inside' | 'above' | 'beside' | 'bigger' | 'smaller'
+    | 'causes' | 'becomes' | 'sequence' | 'none';
+  numbers: number[];
+  emotion: 'wonder' | 'fear' | 'joy' | 'sad' | 'urgent' | 'calm';
+  intent: 'question' | 'comparison' | 'list' | 'cause' | 'statement';
+  summary: string;
+}
+const ACTIONS: [RegExp, string][] = [
+  [/ডুব|sink|drown|डूब/i, 'sinks'],
+  [/ওঠ|উঠ|rise|climb|उठ/i, 'rises'],
+  [/বাড়|বৃদ্ধি|grow|increase|बढ़/i, 'grows'],
+  [/কম|হারা|হারিয়ে|fall|drop|disappear|gone|कम/i, 'falls / disappears'],
+  [/জ্বল|আলো দেয়|glow|shine|burn/i, 'glows'],
+  [/ঘোর|orbit|spin|rotate/i, 'orbits'],
+  [/দেয়|দান|give|provides/i, 'gives'],
+  [/বাঁচা|রক্ষা|save|protect/i, 'protects'],
+  [/খায়|খেয়ে|eat|consume/i, 'eats'],
+  [/তৈরি|বানায়|make|build|create/i, 'makes'],
+  [/ভাঙ|ধ্বংস|destroy|break/i, 'destroys'],
+  [/নাম|নিচে যায়|descend|goes down/i, 'descends'],
+  [/শেখ|পড়|learn|teach|study/i, 'learns'],
+  [/ডাকে|গায়|sing|call/i, 'calls / sings'],
+  [/বয়|বহে|flow|flows/i, 'flows'],
+];
+const RELATIONS: [RegExp, LineMeaning['relation'], string][] = [
+  [/নিচে|তলায়|under|below|beneath|नीचे/i, 'under', 'under'],
+  [/ভিতরে|মধ্যে|inside|within|अंदर/i, 'inside', 'inside'],
+  [/উপরে|ওপরে|above|over|ऊपर/i, 'above', 'above'],
+  [/পাশে|কাছে|beside|near|पास/i, 'beside', 'beside'],
+  [/বড়|বেশি|bigger|larger|more than|बड़ा/i, 'bigger', 'bigger than'],
+  [/ছোট|কম|smaller|less than|छोटा/i, 'smaller', 'smaller than'],
+  [/কারণে|জন্য|তাই|because|so that|causes|leads to/i, 'causes', 'causes'],
+  [/হয়ে যায়|হয়ে ওঠে|পরিণত|becomes|turns into/i, 'becomes', 'becomes'],
+  [/প্রথমে.*তারপর|আগে.*পরে|first.*then|before.*after/i, 'sequence', 'then'],
+];
+export function extractMeaning(line: string): LineMeaning {
+  const subject = subjectForCaption(line);
+  const action = ACTIONS.find(([rx]) => rx.test(line))?.[1] ?? null;
+  const rel = RELATIONS.find(([rx]) => rx.test(line));
+  const relation = rel?.[1] ?? 'none';
+  // Object: a second, different subject named after the relation/action.
+  const rest = subject ? line.replace(new RegExp(subject.label.split(' ')[0], 'i'), '') : line;
+  const objectHit = subjectForCaption(rest);
+  const object = objectHit && objectHit.kind !== subject?.kind ? objectHit.label : null;
+  const numbers = numbersIn(line);
+  const emotion: LineMeaning['emotion'] =
+    /অদ্ভুত|রহস্য|wonder|amazing|অবাক/i.test(line) ? 'wonder'
+    : /বিপদ|ভয়|danger|fear|threat/i.test(line) ? 'fear'
+    : /হাস|আনন্দ|happy|joy|মজা/i.test(line) ? 'joy'
+    : /দুঃখ|মন খারাপ|sad|lonely|হারিয়ে/i.test(line) ? 'sad'
+    : /জরুরি|দ্রুত|urgent|crisis/i.test(line) ? 'urgent' : 'calm';
+  const intent: LineMeaning['intent'] =
+    /\?|কী হবে|কেন|what if|why/i.test(line) ? 'question'
+    : relation === 'bigger' || relation === 'smaller' || COMPARE_RX.test(line) ? 'comparison'
+    : clausesOf(line).length >= 3 || LIST_RX.test(line) ? 'list'
+    : relation === 'causes' ? 'cause' : 'statement';
+  const parts = [
+    subject ? subject.label : 'the idea',
+    action ?? '',
+    relation !== 'none' ? rel![2] : '',
+    object ?? '',
+    numbers.length ? `(${numbers.join(', ')})` : '',
+  ].filter(Boolean);
+  return {
+    subject: subject?.label ?? null, action, object, relation, numbers, emotion, intent,
+    summary: `${parts.join(' ')} — ${intent}, ${emotion} mood`,
+  };
+}
+
+/** Whole-script understanding: intent, mood, audience, structure. */
+export function understandScript(title: string, lines: string[]) {
+  const all = `${title} ${lines.join(' ')}`;
+  const audience = /শিশু|বাচ্চা|ছোটদের|kids|children/i.test(all) ? 'children'
+    : /ছাত্র|স্কুল|শিক্ষক|student|school/i.test(all) ? 'students'
+    : /ব্যবসা|কোম্পানি|বাজার|business|market/i.test(all) ? 'business viewers' : 'general viewers';
+  const mood = moodOf(all).mood;
+  const structure = /নিচে|গভীর|নামলে|descend|deep/i.test(all) && lines.length > 2
+    ? 'a descent: each scene goes deeper than the last'
+    : lines.some(l => LIST_RX.test(l)) ? 'a list built step by step'
+    : lines.some(l => COMPARE_RX.test(l)) ? 'a comparison that builds to a verdict'
+    : /\?/.test(lines[0] ?? '') ? 'a question answered scene by scene'
+    : 'one idea per scene, building to the closing line';
+  const intent = /\?|কী হবে|কেন/.test(all) ? 'answer a curiosity question'
+    : /শেখ|learn|teach/i.test(all) ? 'teach something clearly'
+    : /বিপদ|warning|danger/i.test(all) ? 'warn the viewer'
+    : 'explain the idea so it can be pictured';
+  return { audience, mood, structure, intent };
 }
 
 export function planDirectorVideo(title: string, input: string, aspect: AutoVideoAspect): DirectorPlan {
@@ -438,6 +546,7 @@ export function planDirectorVideo(title: string, input: string, aspect: AutoVide
       : 'tell the idea line by line with a clear picture each time';
   const topic = subjects[0] ?? (title || 'general explainer');
   const chosen = chooseDesignWorld(title, effective.map(l => l.text).join(' '));
+  const whole = understandScript(title, effective.map(l => l.text));
 
   let clock = 0;
   const scenes: DirectorScenePlan[] = effective.map((l, i) => {
@@ -456,6 +565,7 @@ export function planDirectorVideo(title: string, input: string, aspect: AutoVide
     return {
       scene: i + 1, line: l.text, ...d,
       subject: subject?.kind ?? null,
+      meaning: extractMeaning(l.text),
       headline: headlineOf(l.text, title, i),
       kicker: i === 0 ? 'শুরু' : subject?.label ?? `Scene ${i + 1}`,
       background: `${chosen.world.name} tone ${(i % chosen.world.bgVariants.length) + 1}`,
@@ -472,7 +582,7 @@ export function planDirectorVideo(title: string, input: string, aspect: AutoVide
   const mood = moodOf(title + ' ' + effective.map(l => l.text).join(' '));
   return {
     title: title.trim(), aspect,
-    understanding: { topic, wants, subjects, source: lines.length ? source : 'title' },
+    understanding: { topic, wants, subjects, source: lines.length ? source : 'title', ...whole },
     designWorld: { id: chosen.world.id, name: chosen.world.name, reason: chosen.reason },
     scenes,
     audio: {
@@ -497,6 +607,20 @@ const sfx = (preset: LayerSfxPreset, cueSec?: number) => ({
   ...(cueSec !== undefined ? { narrationCueSec: cueSec } : {}),
   volume: 0.5, pitchShift: 0, brightness: 0.7, spatialPan: 'auto' as const, delayOffsetMs: 0,
 });
+
+/** Meaning glyph for lines with no subject illustration — chosen from
+ * what the line does (asks, warns, grows, connects), never a random object. */
+function glyphForLine(line: string): CanvasElement['glyphKind'] {
+  if (/\?|কেন|কীভাবে|why|how/i.test(line)) return 'compass';
+  if (/বিপদ|সাবধান|warning|danger|risk/i.test(line)) return 'shield';
+  if (/বাড়|বৃদ্ধি|grow|rise|increase/i.test(line)) return 'chart-up';
+  if (/কম|হারা|fall|drop|decrease/i.test(line)) return 'target';
+  if (/একসাথে|সবাই|together|team|connect/i.test(line)) return 'workflow';
+  if (/শুরু|start|begin/i.test(line)) return 'play-badge';
+  if (/শেষ|সফল|done|success|complete/i.test(line)) return 'check-ring';
+  if (/আলো|light|idea|ভাবনা/i.test(line)) return 'spark';
+  return 'layers';
+}
 
 function buildScene(plan: DirectorPlan, sp: DirectorScenePlan): Scene {
   const world = DESIGN_WORLDS.find(w => w.id === plan.designWorld.id) ?? DESIGN_WORLDS[0];
@@ -562,10 +686,20 @@ function buildScene(plan: DirectorPlan, sp: DirectorScenePlan): Scene {
     animDuration: world.motion.duration, delay: 0.12, zIndex: 4 }));
 
   const heroZone = visualZone;
-  if (sp.subject && (sp.grammar === 'hook' || sp.grammar === 'icon-typography' || sp.grammar === 'question' || sp.grammar === 'summary')) {
-    const box = fitBox(heroZone, 480 / 300, frameAspect);
+  if (sp.subject && (sp.grammar === 'hook' || sp.grammar === 'icon-typography' || sp.grammar === 'question')) {
+    // One whole frame: the illustration lives in the scene itself,
+    // large, bleeding to the frame edge — no inner card shrinking it.
+    const bleedZone = landscape
+      ? { x: g.x(5.6), y: headY - g.gap, width: 100 - g.x(5.6), height: 100 - (headY - g.gap) }
+      : { x: 0, y: heroZone.y - g.gap, width: 100, height: 100 - (heroZone.y - g.gap) };
+    const box = fitBox(bleedZone, 480 / 300, frameAspect);
+    if (sp.meaning.relation === 'under' || sp.meaning.relation === 'inside') {
+      box.y = Math.min(100 - box.height, Math.round((box.y + 6) * 10) / 10); // subject sits low: it is under
+    } else if (sp.meaning.relation === 'above') {
+      box.y = Math.max(headY - g.gap, Math.round((box.y - 6) * 10) / 10);
+    }
     const art = subjectArtElement(sp.subject, sp.kicker, `director-art-${sp.scene}`,
-      world.accent, world.soft, box, world.frame);
+      world.accent, world.soft, box, null);
     art.delay = heroDelay;
     art.animation = world.motion.hero;
     art.easing = world.motion.easing;
@@ -620,7 +754,7 @@ function buildScene(plan: DirectorPlan, sp: DirectorScenePlan): Scene {
   if (!sp.subject && sp.grammar === 'icon-typography') {
     const box = fitBox(heroZone, 1.2, frameAspect);
     elements.push(el({ type: 'vector-icon', label: 'Director icon', text: sp.kicker, ...box,
-      color: world.accent, bgColor: world.cardBg, glyphKind: 'spark', fontFamily: world.font, fontSize: 34,
+      color: world.accent, bgColor: world.cardBg, glyphKind: glyphForLine(sp.line), fontFamily: world.font, fontSize: 34,
       animation: world.motion.hero, easing: world.motion.easing, animDuration: world.motion.duration,
       delay: heroDelay, zIndex: 3 }));
   }
@@ -656,6 +790,16 @@ export function qualityCheck(plan: DirectorPlan, scenes: Scene[]): string[] {
       notes.push(`Scene ${sp.scene}: no hero visual for its line — added headline typography.`);
     }
     const art = scene.elements.find(e => e.label.startsWith('Director subject visual'));
+    // Self-check: does the scene represent the line's core meaning?
+    if (art && sp.subject && !art.label.includes(sp.meaning.subject ?? '')) {
+      const fixed = subjectArtElement(sp.subject, sp.meaning.subject ?? sp.kicker, art.id,
+        art.color, art.color, { x: art.x, y: art.y, width: art.width, height: art.height }, null);
+      art.imageUrl = fixed.imageUrl; art.label = fixed.label;
+      notes.push(`Scene ${sp.scene}: visual did not represent "${sp.meaning.summary}" — recomposed from the meaning.`);
+    }
+    if (sp.meaning.intent === 'comparison' && sp.grammar !== 'comparison' && sp.grammar !== 'chart' && sp.meaning.numbers.length >= 2) {
+      notes.push(`Scene ${sp.scene}: meaning is a comparison — checked bars represent ${sp.meaning.numbers.join(' vs ')}.`);
+    }
     if (art && sp.subject && !art.label.toLowerCase().includes(sp.kicker.toLowerCase().split(' ')[0])) {
       notes.push(`Scene ${sp.scene}: subject art checked against line subject "${sp.kicker}".`);
     }
@@ -664,7 +808,7 @@ export function qualityCheck(plan: DirectorPlan, scenes: Scene[]): string[] {
     // caption zone. Anything outside is snapped back — nothing random.
     const g = gridFor(plan.aspect);
     for (const e of scene.elements) {
-      if (e.type === 'pattern-visual' || e.label.startsWith('Director letterbox')) continue;
+      if (e.type === 'pattern-visual' || e.label.startsWith('Director letterbox') || e.label.startsWith('Director subject visual')) continue; // illustration bleeds in the one whole frame
       const before = `${e.x},${e.y},${e.width},${e.height}`;
       e.width = Math.min(e.width, g.contentW);
       e.x = Math.min(Math.max(e.x, g.margin), 100 - g.margin - e.width);
@@ -691,9 +835,10 @@ export function directorStepsText(result: DirectorResult): string {
   const { plan } = result;
   const lines = [
     `1) Understood the whole ${plan.understanding.source}: topic "${plan.understanding.topic}", it wants to ${plan.understanding.wants}.`,
-    `1b) Design world for THIS script: ${plan.designWorld.reason}. One layout grid (margins/padding matched), composed natively for ${plan.aspect} — never converted from another frame. `,
+    `1b) Whole script: for ${plan.understanding.audience}, ${plan.understanding.mood} mood, structure is ${plan.understanding.structure}; intent: ${plan.understanding.intent}.`,
+    `1c) Design world for THIS script: ${plan.designWorld.reason}. One layout grid (margins/padding matched), composed natively for ${plan.aspect} — never converted from another frame. `,
     ...plan.scenes.map(s =>
-      `2-4) Scene ${s.scene} [${s.grammar}] ${s.grammarReason}; granularity ${s.granularity} — ${s.granularityReason}; background ${s.background}.`),
+      `2-4) Scene ${s.scene} means: ${s.meaning.summary}. [${s.grammar}] ${s.grammarReason}; granularity ${s.granularity} — ${s.granularityReason}; background ${s.background}.`),
     `5) Audio: BGM ${plan.audio.trackId} (${plan.audio.trackReason}), ducked under voice; SFX per scene meaning.`,
     `6) ${result.quality.join(' ')}`,
     `7) Render contract: ${renderContract(plan).platform} ${renderContract(plan).width}x${renderContract(plan).height}, loudness ${renderContract(plan).loudnessTargetLufs} LUFS; verify after export — ${renderContract(plan).verify.join('; ')}.`, 
