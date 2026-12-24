@@ -21,7 +21,7 @@ test('staged backdrop fades to the ground, no hard bottom edge, shadow stays und
   for (const stage of ['poster', 'hero-right', 'close'] as const) {
     const svg = subjectArtSvg('pottery', '#B56545', '#A79CA3', { fullFrame: true, stage, aspect: '16:9' });
     // backdrop is a gradient fading to transparent at its base
-    assert.match(svg, /linearGradient id="bd-pottery-/, `${stage} backdrop gradient`);
+    assert.match(svg, /radialGradient id="bd-pottery-/, `${stage} backdrop gradient`);
     assert.match(svg, /offset="1"[^>]*stop-opacity="0"/, `${stage} backdrop fades out`);
     // backdrop opacity capped so the disc/arch never dominates
     const op = Number(svg.match(/offset="0"[^>]*stop-opacity="([\d.]+)"/)?.[1] ?? 1);
@@ -160,8 +160,8 @@ test('owner verdict: object is a separate transparent layer from the background'
     // Object SVG is transparent: no full-canvas background rect, no
     // backdrop gradient/arch baked in. Backdrop carries the stage.
     assert.doesNotMatch(svgOf(object), /<rect width="480" height="300"/);
-    assert.doesNotMatch(svgOf(object), /linearGradient id="bd-/);
-    assert.match(svgOf(backdrop), /linearGradient id="bd-/);
+    assert.doesNotMatch(svgOf(object), /radialGradient id="bd-/);
+    assert.match(svgOf(backdrop), /radialGradient id="bd-/);
   }
 });
 
@@ -299,4 +299,125 @@ test('owner verdict: named place/thing gets its own object and label, not generi
   // Guards: space station has no platform; adverb well is no well.
   assert.ok(!kinds('The astronaut watched Earth from the space station').includes('station'));
   assert.ok(!kinds('She was well known in the village as well').includes('well'));
+});
+
+test('owner verdict: named game, instrument and pots draw themselves, not the kind default', () => {
+  // Visible probe 2026-12-24: a football line drew the cricket
+  // wicket/bat/red ball, piano and guitar lines drew the same
+  // floating music notes, and her own 'pots keep water cool
+  // without electricity' drew nothing at all.
+  const kinds = (l: string) => subjectsForCaption(l).map(s => s.kind);
+  const art = (kind: Parameters<typeof subjectArtSvg>[0], cue: string) =>
+    subjectArtSvg(kind, '#E8873A', '#BFD8C8', { cue });
+  assert.ok(kinds('She practised the piano every morning').includes('piano'), 'piano is the piano object');
+  assert.ok(!kinds('She practised the piano every morning').includes('music'), 'no generic notes beside it');
+  assert.ok(kinds('Her pots keep water cool without electricity').includes('pottery'), 'named pots are drawn');
+  assert.ok(!kinds('Her pots keep water cool without electricity').includes('solar'), 'absent electricity stays absent');
+  assert.ok(!kinds('The city is a melting pot of cultures').includes('pottery'), 'melting pot is metaphor');
+  // Cue art differs per named thing; defaults stay for controls.
+  assert.notEqual(art('sport', 'football'), art('sport', 'cricket'), 'football is not cricket art');
+  assert.equal(art('sport', 'cricket'), subjectArtSvg('sport', '#E8873A', '#BFD8C8'), 'cricket keeps its picture');
+  assert.notEqual(art('music', 'guitar'), art('music', 'song'), 'guitar is not floating notes');
+  assert.notEqual(art('music', 'violin'), art('music', 'guitar'), 'violin differs from guitar');
+  assert.notEqual(art('music', 'drums'), art('music', 'song'), 'drums are not floating notes');
+  assert.equal(art('music', 'song'), subjectArtSvg('music', '#E8873A', '#BFD8C8'), 'song keeps the notes');
+  const pots = art('pottery', 'pots');
+  assert.notEqual(pots, art('pottery', 'potter'), 'water pots are not the kiln workshop');
+  assert.ok(!pots.includes('#F28C28'), 'no kiln fire beside cool water pots');
+});
+
+test('owner verdict: everyday named things are drawn, not nothing or the cat', () => {
+  // Visible probe 2026-12-24: needle/shirt and nurse/hospital
+  // lines drew nothing at all, sheep/monkeys/bananas were not
+  // drawn, goat/cow/hen/monkey fell back to the cat face, a
+  // stone mortar drew a mountain, and a fisherman was labelled
+  // Fish. Named thing = its own object, label and picture.
+  const hits = (l: string) => subjectsForCaption(l);
+  const kinds = (l: string) => hits(l).map(s => s.kind);
+  assert.ok(kinds('She threaded the needle and mended the torn shirt').includes('sewing'));
+  assert.equal(hits('The nurse checked the patient in the hospital ward')[0]?.label, 'Nurse');
+  assert.ok(!kinds('She gave a patient answer as stone').includes('health'), 'patient adjective stays no hospital');
+  const sheep = hits('A shepherd led his sheep across the bridge');
+  assert.ok(sheep.some(s => s.label === 'Sheep') && sheep.some(s => s.kind === 'bridge'), 'sheep and bridge compose');
+  const monkeys = hits('Monkeys stole bananas from the market stall');
+  assert.ok(monkeys.some(s => s.label === 'Monkey') && monkeys.some(s => s.label === 'Banana'), 'monkey and banana compose');
+  assert.ok(!kinds('Grandmother ground spices with a stone mortar').includes('mountain'), 'stone mortar is not a mountain');
+  const fisher = hits('The fisherman cast his net into the harbour');
+  assert.ok(fisher.some(s => s.label === 'Harbour') && fisher.some(s => s.kind === 'people'), 'fisherman is a person at the harbour');
+  assert.ok(!fisher.some(s => s.label === 'Fish'), 'fisherman is not a fish');
+  const art = (cue: string) => subjectArtSvg('animal', '#E8873A', '#BFD8C8', { cue });
+  const cat = subjectArtSvg('animal', '#E8873A', '#BFD8C8');
+  for (const cue of ['monkey', 'sheep', 'goat', 'cow', 'hen']) {
+    assert.notEqual(art(cue), cat, `${cue} is not the cat face`);
+  }
+  assert.notEqual(art('monkey'), art('sheep'), 'monkey differs from sheep');
+  assert.notEqual(subjectArtSvg('food', '#E8873A', '#BFD8C8', { cue: 'bananas' }),
+    subjectArtSvg('food', '#E8873A', '#BFD8C8'), 'banana is not the food bowl');
+});
+
+test('owner verdict: turbine and battery draw themselves, not the solar panel', () => {
+  // Visible probe 2026-12-24: 'wind turbine turned above the
+  // fields' drew a solar panel labelled generic Energy; battery
+  // lines drew the same panel. Named machine = its own object.
+  const hit = (l: string) => subjectsForCaption(l).find(s => s.kind === 'solar');
+  assert.equal(hit('The wind turbine turned above the fields and the village homes')?.label, 'Wind turbine');
+  assert.equal(hit('A battery stored the charge for the night')?.label, 'Battery');
+  assert.equal(hit('Solar panels on the roof powered the school')?.label, 'Solar panel');
+  const art = (cue: string) => subjectArtSvg('solar', '#E8873A', '#BFD8C8', { cue });
+  assert.notEqual(art('wind turbine'), art('solar'), 'turbine is not panel art');
+  assert.notEqual(art('battery'), art('solar'), 'battery is not panel art');
+  assert.notEqual(art('battery'), art('wind turbine'), 'battery differs from turbine');
+  assert.equal(art('solar'), subjectArtSvg('solar', '#E8873A', '#BFD8C8'), 'solar keeps the panel');
+  assert.ok(!art('wind turbine').includes('#1D4E79'), 'no panel blue in turbine cut-out');
+});
+
+test('owner verdict: boat and fish, lighthouse and coast, farmers and fields compose', () => {
+  // Live 9638a16 verdict: one object repeating every scene. Root
+  // cause in subject selection: the sea cue claimed the boat /
+  // lighthouse word itself, collided with that kind at the same
+  // cue index, and the dedupe dropped sea — so the fish/coast
+  // named later never composed. farm\w* claimed 'farmers' the
+  // same way and dropped the people from their own scene.
+  const hits = (l: string) => subjectsForCaption(l);
+  const kinds = (l: string) => hits(l).map(s => s.kind);
+  assert.ok(kinds('The boat carried fish across the sea').includes('boat'));
+  assert.equal(hits('The boat carried fish across the sea').find(s => s.kind === 'sea')?.label, 'Fish');
+  assert.ok(kinds('At night the lighthouse watched the dark coast').includes('lighthouse'));
+  assert.equal(hits('At night the lighthouse watched the dark coast').find(s => s.kind === 'sea')?.label, 'Coast');
+  assert.ok(kinds('Farmers planted rice in the wet fields').includes('people'), 'farmers are people in the scene');
+  assert.ok(kinds('Farmers planted rice in the wet fields').includes('farm'), 'fields compose beside them');
+  // Controls: a lone ship is still drawn, a lone sea still sea.
+  assert.ok(kinds('The ship sank below the waves').includes('boat'), 'ship alone keeps its object');
+  assert.ok(kinds('The sea was calm at dawn').includes('sea'));
+  // Fish art is a transparent fish, not a second sailboat.
+  const fish = subjectArtSvg('sea', '#E8873A', '#BFD8C8', { cue: 'fish' });
+  assert.notEqual(fish, subjectArtSvg('sea', '#E8873A', '#BFD8C8'), 'fish is not sailboat art');
+  assert.ok(!fish.includes('width="480" height="300"'), 'fish cut-out has no baked background rect');
+});
+
+test('owner verdict: postman, teacher and radio draw themselves, not only the place', () => {
+  // Visible probe 2026-12-24: 'postman delivered letters to
+  // every house' drew home+village only, 'teacher wrote sums
+  // on the blackboard' drew only the students' book, and
+  // 'radio played songs in the tea stall' drew floating notes
+  // beside the café. Named thing = its own object and label.
+  const hits = (l: string) => subjectsForCaption(l);
+  const kinds = (l: string) => hits(l).map(s => s.kind);
+  const post = hits('The postman delivered letters to every house in the village');
+  assert.equal(post.find(s => s.kind === 'letter')?.label, 'Postman');
+  assert.ok(kinds('The postman delivered letters to every house in the village').includes('home'), 'house composes beside the postman');
+  assert.ok(!kinds('The letter A stands at the start of the alphabet').includes('letter'), 'alphabet letter is not an envelope');
+  assert.equal(hits('The teacher wrote sums on the blackboard for her students')[0]?.label, 'Teacher');
+  assert.equal(hits('The radio played songs in the tea stall').find(s => s.kind === 'music')?.label, 'Radio');
+  assert.ok(kinds('The radio played songs in the tea stall').includes('cafe'), 'tea stall composes beside the radio');
+  // Cue art differs; defaults stay for controls, no baked rect.
+  const radio = subjectArtSvg('music', '#E8873A', '#BFD8C8', { cue: 'radio' });
+  assert.notEqual(radio, subjectArtSvg('music', '#E8873A', '#BFD8C8', { cue: 'song' }), 'radio is not floating notes');
+  assert.ok(!radio.includes('width="480" height="300"'), 'radio cut-out has no baked background rect');
+  const board = subjectArtSvg('school', '#E8873A', '#BFD8C8', { cue: 'blackboard' });
+  assert.notEqual(board, subjectArtSvg('school', '#E8873A', '#BFD8C8'), 'blackboard is not the open book');
+  assert.equal(subjectArtSvg('school', '#E8873A', '#BFD8C8', { cue: 'students' }),
+    subjectArtSvg('school', '#E8873A', '#BFD8C8'), 'students keep the book');
+  const envelope = subjectArtSvg('letter', '#E8873A', '#BFD8C8', { cue: 'postman' });
+  assert.ok(!envelope.includes('width="480" height="300"'), 'envelope cut-out has no baked background rect');
 });

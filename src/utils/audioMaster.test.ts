@@ -94,3 +94,16 @@ test('export mix bus is a peak limiter, never a voice compressor (owner 2026-12-
  assert.equal(node.threshold.value,-1);assert.equal(node.ratio.value,20);
  assert.equal(node.connectedTo,out);
 });
+
+test('owner verdict: manual AudioMaster does not resurrect music/foley over directed silence',()=>{
+ const mix={segmentIndex:0,musicLevel:.65,duckDepthDb:9,duckAttackMs:60,duckHoldMs:200,duckReleaseMs:500,duckLookaheadMs:90,foleyLevel:.65,foleyBudget:1,ambienceDb:-26,ambienceBed:'none',loudnessTargetLufs:-16,truePeakCeilingDbtp:-1,eqPocket:{freqHz:2200,gainDb:-5,q:1.4},voiceChain:{highPassHz:80,presenceGainDb:2.5,deEssDb:2,compThresholdDb:-18,compRatio:3,compAttackMs:10,compReleaseMs:220},transition:'none',transitionLevelDb:0,speechDensity:.6,silence:true,reasons:[]};
+ const silent={...p,audioVolume:1,audioMaster:AUDIO_MASTER_PRESETS.Balanced,scenes:[{id:'s',duration:10,caption:'a moment of silence',pulseAudioMix:mix}]} as unknown as VideoProject;
+ const g=masterGains(silent,5);
+ assert.equal(g.music,0,'manual master keeps directed silence silent (music)');
+ assert.equal(g.foley,0,'manual master keeps directed silence silent (foley)');
+ assert.ok(g.voice>0,'voice itself is never silenced');
+ assert.equal(masterMusic(silent,{timeSec:5,targetGain:.3,duckReductionDb:-2} as VoxScoreReactionState).targetGain,0,'royalty bed stays out of the silence scene');
+ // Neighbouring non-silent scene still gets her manual levels.
+ const sounding={...silent,scenes:[{id:'s',duration:10,caption:'line',pulseAudioMix:{...mix,silence:false}}]} as unknown as VideoProject;
+ assert.ok(masterGains(sounding,5).music>0&&masterGains(sounding,5).foley>0,'manual levels still apply outside silence');
+});

@@ -1,4 +1,4 @@
-import {pulseAudioMixAt,pulseNarrationActivity,pulseVoiceTrim} from './pulseAudioRuntime';
+import {pulseAudioMixAt,pulseDirectedSilenceAt,pulseNarrationActivity,pulseVoiceTrim} from './pulseAudioRuntime';
 import type { VideoProject, AudioMasterConfig } from '../types/studio';
 import type { VoxScoreReactionState } from './voxScoreEngine';
 import { sampleNarrationPeak } from './narrationEnvelope';
@@ -32,12 +32,22 @@ export function narrationActivity(p:VideoProject,t:number):number{
 export function masterGains(p:VideoProject,t:number){
  const c=normalizeAudioMaster(p.audioMaster);if(p.audioMuted)return {voice:0,music:0,foley:0,activity:0};if(!c.enabled){const m=pulseAudioMixAt(p,t);if(!m)return {voice:unit(p.audioVolume),music:1,foley:unit(p.audioVolume),activity:0};const activity=pulseNarrationActivity(p,t,m),duck=Math.pow(10,-m.duckDepthDb*activity/20);return {voice:unit(p.audioVolume)*.9*pulseVoiceTrim(p,m),music:m.silence?0:m.musicLevel*.9*duck,foley:m.silence?0:unit(p.audioVolume)*m.foleyLevel*.9,activity};}
  const activity=c.voice>0&&p.audioVolume>0?narrationActivity(p,t):0;
- return {voice:unit(p.audioVolume)*c.voice*c.headroom,music:c.music*c.headroom*(1-activity*c.musicDuck),foley:unit(p.audioVolume)*c.foley*c.headroom*(1-activity*c.foleyDuck),activity};
+ // Directed silence is the story's decision, not a level: her
+ // manual sliders set how loud music/foley are, they do not
+ // resurrect accompaniment over a mourning/silence scene (probe
+ // 2026-12-24: enabling Balanced brought music .38 / foley .32
+ // back over directed silence; auto path and ambience already
+ // honoured it). Voice is never touched.
+ const silent=pulseDirectedSilenceAt(p,t);
+ return {voice:unit(p.audioVolume)*c.voice*c.headroom,music:silent?0:c.music*c.headroom*(1-activity*c.musicDuck),foley:silent?0:unit(p.audioVolume)*c.foley*c.headroom*(1-activity*c.foleyDuck),activity};
 }
 export function masterMusic(p:VideoProject,r:VoxScoreReactionState):VoxScoreReactionState{
  if(p.audioMuted)return {...r,targetGain:0};
  if(!p.audioMaster?.enabled){const m=pulseAudioMixAt(p,r.timeSec);if(!m)return r;const g=masterGains(p,r.timeSec);const existing=Number.isFinite(r.duckReductionDb)?Math.min(1,Math.pow(10,r.duckReductionDb/20)):1;const residual=existing>0?Math.min(1,Math.pow(10,-m.duckDepthDb*g.activity/20)/existing):1;const factor=m.silence?0:.9*m.musicLevel*residual;const scaled=unit(r.targetGain,0)*factor;const floored=!m.silence&&scaled>0&&r.phase!=='fade'?Math.max(scaled,.1):scaled;return {...r,targetGain:floored,vocalPocketCutDb:Math.min(Number.isFinite(r.vocalPocketCutDb)?r.vocalPocketCutDb:0,m.eqPocket.gainDb*g.activity),pocketFrequencyHz:m.eqPocket.freqHz,pocketQ:m.eqPocket.q,duckReductionDb:(Number.isFinite(r.duckReductionDb)?Math.min(0,r.duckReductionDb):0)+20*Math.log10(Math.max(.0001,factor))};}
  const c=normalizeAudioMaster(p.audioMaster);
+ // Same directed-silence rule as masterGains: manual master must
+ // not bring the royalty bed back over a silence scene.
+ if(pulseDirectedSilenceAt(p,r.timeSec))return {...r,targetGain:0};
  const activity=masterGains(p,r.timeSec).activity;
  // Share the ducking budget: apply only the attenuation not already supplied by VoxScore.
  const desired=1-activity*c.musicDuck;

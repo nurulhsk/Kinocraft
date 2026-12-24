@@ -155,10 +155,12 @@ const isLatinText = (text: string): boolean => /^[\x00-\x7F]+$/.test(text);
  * so জীবন (life) never matches বন (forest) and जीवन never matches वन.
  * Inflection suffixes after the phrase (বৃষ্টিতে, बारिश में) still hit.
  */
-function phraseIndex(text: string, phrase: string, strictShortEnd = true): number {
+function phraseIndex(text: string, phrase: string, strictShortEnd = true, from = 0): number {
   if (isLatinText(phrase)) {
     const escaped = phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const match = new RegExp(`\\b${escaped}\\b`).exec(text);
+    const regex = new RegExp(`\\b${escaped}\\b`, 'g');
+    regex.lastIndex = from;
+    const match = regex.exec(text);
     return match ? match.index : -1;
   }
   const scriptOf = (char: string): string => {
@@ -168,7 +170,6 @@ function phraseIndex(text: string, phrase: string, strictShortEnd = true): numbe
     return 'other';
   };
   const script = scriptOf(phrase[0]);
-  let from = 0;
   for (;;) {
     const index = text.indexOf(phrase, from);
     if (index < 0) return -1;
@@ -325,23 +326,97 @@ export interface AmbienceDecision {
   reason: string;
 }
 
-function keywordOccurs(text: string, keyword: string): boolean {
-  // Bed keywords allow inflection suffixes (বনে, নদীতে, जंगल में).
-  return phraseIndex(text, keyword, false) >= 0;
+/**
+ * Every occurrence of a keyword, in spoken order. A line can mention
+ * a sound more than once with different truth each time ("the rain
+ * stopped, then rain fell again"), so state is read per occurrence
+ * and the last mention wins — never just the first.
+ */
+function keywordOccurrences(text: string, keyword: string): number[] {
+  const indices: number[] = [];
+  let from = 0;
+  for (;;) {
+    const index = phraseIndex(text, keyword, false, from);
+    if (index < 0) return indices;
+    indices.push(index);
+    from = index + Math.max(1, keyword.length);
+  }
 }
 
 /**
  * "No rain", "বৃষ্টি নেই", "बारिश नहीं" must not summon a rain bed.
- * Checks a short window around the keyword occurrence for negation.
+ * Checks a short window around one occurrence for negation.
  */
-function keywordNegated(text: string, keyword: string): boolean {
-  const index = phraseIndex(text, keyword, false);
-  if (index < 0) return false;
+function occurrenceNegated(text: string, keyword: string, index: number): boolean {
   const before = text.slice(Math.max(0, index - 24), index);
   const after = text.slice(index + keyword.length, index + keyword.length + 16);
   if (/\b(?:no|not|never|without)\s+(?:\w+\s+){0,2}$/.test(before)) return true;
   if (/(?:নেই|নয়|नहीं|नही)/.test(after)) return true;
   return false;
+}
+
+/**
+ * The narration says the sound itself is over or never arrived:
+ * "the rain stopped", "rain never came", "the river dried up",
+ * "বৃষ্টি থেমে গেছে", "बारिश रुक गई". Such a mention must not summon
+ * the bed — and when that bed is already running it must ease out,
+ * not persist under a line that says it ended.
+ */
+function occurrenceEnded(text: string, keyword: string, index: number): boolean {
+  const after = text.slice(index + keyword.length, index + keyword.length + 42);
+  if (/^\s+(?:has\s+|had\s+|have\s+)?(?:stopped|ended|ceased|gone|disappeared|faded(?:\s+away)?|dried\s+up|never\s+(?:came|arrived|fell|returned|reached))\b/.test(after)) return true;
+  if (/^\s+(?:is|was|were)\s+(?:gone|over|finished|dry)\b/.test(after)) return true;
+  if (/(?:থেমে|শেষ\s+হয়ে|শুকিয়ে|रुक\s+ग|बंद\s+हो\s+ग|सूख\s+ग)/.test(after)) return true;
+  return false;
+}
+
+/**
+ * Awaited, future or conditional sound is not sounding yet:
+ * "waiting for the rain", "tomorrow the rain will come",
+ * "if the river rises". Summoning the bed now puts weather under a
+ * line that is only hoping or predicting it.
+ */
+function occurrenceNotYet(text: string, keyword: string, index: number): boolean {
+  const before = text.slice(Math.max(0, index - 42), index);
+  const after = text.slice(index + keyword.length, index + keyword.length + 24);
+  if (/\b(?:waiting|waited|awaiting|awaited|hoping|hoped|praying|prayed|longing|longed)\s+for\s+(?:the\s+)?$/.test(before)) return true;
+  if (/\b(?:if|whether)\s+(?:the\s+)?$/.test(before)) return true;
+  if (/\btomorrow\b[^.!?]*$/.test(before)) return true;
+  if (/^\s+(?:will|would|shall)\b/.test(after)) return true;
+  return false;
+}
+
+interface KeywordState {
+  /** A present mention stands after any ended/negated mention. */
+  present: boolean;
+  /** The last word on this sound is that it ended or never came. */
+  ended: boolean;
+}
+
+/**
+ * Read one keyword's truth across the whole line. Occurrences inside
+ * a metaphor span ("waves of anger") do not count either way, so a
+ * literal mention later in the same line still sounds.
+ */
+function keywordState(
+  text: string,
+  keyword: string,
+  metaphorSpans: readonly (readonly [number, number])[] = [],
+): KeywordState {
+  let lastPresent = -1;
+  let lastEnded = -1;
+  for (const index of keywordOccurrences(text, keyword)) {
+    if (metaphorSpans.some(([a, b]) => index >= a && index < b)) continue;
+    if (occurrenceEnded(text, keyword, index) || occurrenceNegated(text, keyword, index)) {
+      lastEnded = index;
+    } else if (!occurrenceNotYet(text, keyword, index)) {
+      lastPresent = index;
+    }
+  }
+  return {
+    present: lastPresent > lastEnded,
+    ended: lastEnded > lastPresent,
+  };
 }
 
 /**
@@ -373,12 +448,19 @@ function matchBed(caption: string): BedMatch | null {
   const text = caption.toLowerCase();
   let best: BedMatch | null = null;
   for (const bed of BED_PRIORITY) {
-    if (BED_METAPHORS[bed]?.test(text)) continue;
+    // Metaphor spans silence only the mention inside them; a literal
+    // mention later in the line ("waves of anger, then ocean waves
+    // hit the shore") still summons the bed.
+    const metaphor = BED_METAPHORS[bed];
+    const metaphorSpans: [number, number][] = metaphor
+      ? [...text.matchAll(new RegExp(metaphor.source, 'g'))].map(
+          (m) => [m.index, m.index + m[0].length] as [number, number],
+        )
+      : [];
     const keywords: string[] = [];
     let score = 0;
     for (const keyword of BED_KEYWORDS[bed]) {
-      if (!keywordOccurs(text, keyword)) continue;
-      if (keywordNegated(text, keyword)) continue;
+      if (!keywordState(text, keyword, metaphorSpans).present) continue;
       keywords.push(keyword);
       score += keyword.includes(' ') ? 2 : 1;
     }
@@ -449,6 +531,24 @@ export function decideAmbience(
   }
 
   const match = matchBed(input.caption ?? '');
+
+  // The line says the running bed itself ended ("then the rain
+  // stopped"): ease it out instead of persisting it under dry words.
+  if (!match && previousBed !== 'none') {
+    const text = (input.caption ?? '').toLowerCase();
+    const ended = BED_KEYWORDS[previousBed].some(
+      (keyword) => keywordState(text, keyword).ended,
+    );
+    if (ended) {
+      return {
+        ...base, bed: 'none', levelDb: null, fadeInSec: 0,
+        fadeOutSec: r3(Math.min(1.5, Math.max(MIN_FADE_SEC, duration / 3))),
+        crossfadeSec: 0, continuity: 'fade-out', confidence: 0.9,
+        reason: `caption ends the ${previousBed} bed; it eases out`,
+      };
+    }
+  }
+
   let bed: AmbienceBedKind;
   let confidence: number;
   let reason: string;

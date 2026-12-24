@@ -21,12 +21,18 @@ import { vectorDataUrl, type VectorGraphic, type VectorPath } from './vectorForg
  * ChromaCraft colour, Audio Engine build sync, Documentary Studio
  * news/launch badges — Vector Forge only for icons, shapes and pattern.
  *
- * Artwork follows the existing full-bleed convention: vector graphics on
- * the 1000x1000 canvas, composed inside the visible centre slice
- * (x 219..781 for 9:16, y 219..781 for 16:9), emitted as fullBleed image
- * elements with diagram:true. Text and icons are ordinary stage-%
- * heading / body / callout / vector-icon elements. Deterministic and
- * offline: same script + scene index always yields the same scene.
+ * Artwork is composed on the 1000x1000 canvas inside the visible centre
+ * slice (x 219..781 for 9:16, y 219..781 for 16:9). Architecture (owner
+ * verdict 2026-12-24): background and object are different things. Only
+ * the colour-block ground (background, still) and the pattern ground
+ * (effect layer over it) are full-frame. Every object graphic — badge,
+ * disc, card, chart bar, gauge needle — is re-boxed into its own
+ * transparent element box with its paths remapped, so it can be
+ * selected, dragged and animated on its own without moving the frame;
+ * the remap preserves the exact rendered geometry. Text and icons are
+ * ordinary stage-% heading / body / callout / vector-icon elements.
+ * Deterministic and offline: same script + scene index always yields
+ * the same scene.
  */
 
 export type TypographicTemplate =
@@ -143,6 +149,7 @@ const SUBJECT_STOPWORDS = new Set([
   'january', 'february', 'march', 'april', 'may', 'june', 'july', 'august',
   'september', 'october', 'november', 'december', 'monday', 'tuesday',
   'wednesday', 'thursday', 'friday', 'saturday', 'sunday', 'i', 'a', 'an',
+  'her', 'his', 'my', 'our', 'their', 'no', 'not', 'never', 'yes', 'ok',
 ]);
 
 const KNOWN_SUBJECTS = [
@@ -165,17 +172,73 @@ export function extractTypographicSubject(captions: readonly string[]): string {
     if (SUBJECT_STOPWORDS.has(first)) return;
     scores.set(name, (scores.get(name) ?? 0) + points);
   };
-  // Brand / model with optional version: "Claude 4.5", "GPT-5", "iPhone 17".
-  for (const match of text.matchAll(/\b([A-Z][A-Za-z]+(?:-[A-Z]?\d+(?:\.\d+)?)?(?:\s\d+(?:\.\d+)?)?)\b/g)) {
-    const name = match[1];
-    const known = KNOWN_SUBJECTS.some(k => name.toLowerCase().startsWith(k.toLowerCase()));
-    add(name, 2 + (/\d/.test(name) ? 2 : 0) + (known ? 3 : 0));
+  // A capital at a sentence start is grammar, not a brand: "No boat
+  // came", "Her daughter watched", "Clean energy reached", "Prices
+  // doubled" must not become the typography subject (owner verdict:
+  // typography randomly picked, unrelated to the scene). The whole
+  // capitalised run opening a sentence is grammar / title case, so
+  // its later words are not brands either: "New York launched…",
+  // "January Sales…", "Clean Energy reached…" must not yield York /
+  // Sales / Energy. A name in that run counts only when it is a
+  // known subject, carries a version, has an internal capital
+  // ("NovaBank"), or also appears capitalised mid-sentence elsewhere.
+  const inInitialRun = (index: number) => {
+    const before = text.slice(0, index);
+    const boundary = Math.max(
+      before.lastIndexOf('.'), before.lastIndexOf('!'),
+      before.lastIndexOf('?'), before.lastIndexOf('…'),
+    );
+    const segment = before.slice(boundary + 1).trim();
+    if (!segment) return true;
+    return segment.split(/\s+/).every(word => /^[A-Z][A-Za-z]*$/.test(word));
+  };
+  const brandPattern = /\b([A-Z][A-Za-z]+(?:-[A-Z]?\d+(?:\.\d+)?)?(?:\s\d+(?:\.\d+)?)?)\b/g;
+  const midSentenceNames = new Set<string>();
+  for (const match of text.matchAll(brandPattern)) {
+    if (!inInitialRun(match.index ?? 0)) midSentenceNames.add(match[1].toLowerCase());
   }
-  // Two-word capitalised names: "Claude Sonnet", "Pixel Watch".
-  for (const match of text.matchAll(/\b([A-Z][a-z]+(?:\s[A-Z][a-z]+)+)\b/g)) {
+  const isKnown = (name: string) =>
+    KNOWN_SUBJECTS.some(k => name.toLowerCase().startsWith(k.toLowerCase()));
+  // Known subjects in their own casing, version included. The brand
+  // pattern above cannot see lowercase-start names at all, so a
+  // script about "iPhone 17" got no subject; this scan can.
+  for (const known of KNOWN_SUBJECTS) {
+    const pattern = new RegExp(
+      `\\b${known}(?:-\\d+(?:\\.\\d+)?|\\s\\d+(?:\\.\\d+)?)?\\b`, 'g');
+    for (const match of text.matchAll(pattern)) {
+      add(match[0], 5 + (/\d/.test(match[0]) ? 2 : 0));
+    }
+  }
+  // Brand / model with optional version: "Claude 4.5", "GPT-5".
+  for (const match of text.matchAll(brandPattern)) {
+    const name = match[1];
+    if (isKnown(name)) continue; // counted by the known scan above
+    if (inInitialRun(match.index ?? 0) && !/\d/.test(name)
+      && !/[a-z][A-Z]/.test(name) && !midSentenceNames.has(name.toLowerCase())) continue;
+    add(name, 2 + (/\d/.test(name) ? 2 : 0));
+  }
+  // Two-word capitalised names: "Claude Sonnet", "Pixel Watch". A
+  // known first word makes the fuller name outscore the single word,
+  // so the badge carries the model the script actually named; a
+  // title-case run opening a sentence ("Clean Energy reached…") is
+  // grammar unless it also appears capitalised mid-sentence.
+  const twoWordPattern = /\b([A-Z][a-z]+(?:\s[A-Z][a-z]+)+(?:\s\d+(?:\.\d+)?)?)\b/g;
+  const midSentenceTwoWord = new Set<string>();
+  for (const match of text.matchAll(twoWordPattern)) {
+    if (!inInitialRun(match.index ?? 0)) {
+      midSentenceTwoWord.add(match[1].split(' ').slice(0, 2).join(' ').toLowerCase());
+    }
+  }
+  for (const match of text.matchAll(twoWordPattern)) {
     const words = match[1].split(' ');
     if (words.some(w => SUBJECT_STOPWORDS.has(w.toLowerCase()))) continue;
-    add(words.slice(0, 2).join(' '), 3);
+    const name = words.slice(0, 2).join(' ');
+    const known = isKnown(words[0]);
+    if (inInitialRun(match.index ?? 0) && !known
+      && !/[a-z][A-Z]/.test(match[1])
+      && !midSentenceTwoWord.has(name.toLowerCase())) continue;
+    add(/\d/.test(words[2] ?? '') ? words.slice(0, 3).join(' ') : name,
+      3 + (known ? 3 : 0));
   }
   // Acronyms: "AI", "LLM".
   for (const match of text.matchAll(/\b([A-Z]{2,}(?:-\d+)?)\b/g)) add(match[1], 1.5);
@@ -190,7 +253,7 @@ export function extractTypographicSubject(captions: readonly string[]): string {
   }
   if (best) return best;
   const topic = text.match(/\b(model|app|phone|platform|tool|plan|device|software)\b/i);
-  return topic ? topic[1] : '';
+  return topic ? topic[1].toLowerCase() : '';
 }
 
 // ---------------------------------------------------------------------
@@ -831,9 +894,90 @@ function createBuilder(opts: BuilderOptions) {
 
   // ---- element factories ----
   const graphic = (label: string, paths: VectorPath[], extra: Partial<CanvasElement> = {}) => {
-    const art: VectorGraphic = { title: label, paths };
+    // Background / effect grounds stay full-frame and still; every other
+    // graphic is an object and gets its own transparent box (see header).
+    const isGround = label === 'Scene Template / colour-block ground'
+      || label === 'Vector Forge / pattern ground';
+    if (isGround || !paths.length) {
+      const art: VectorGraphic = { title: label, paths };
+      push({
+        type: 'image', label, x: 0, y: 0, width: 100, height: 100,
+        vectorGraphic: art, imageUrl: vectorDataUrl(art), diagram: true, fullBleed: true,
+        animation: 'fade', easing: 'ease-out', animDuration: 0.45,
+        ...extra,
+      });
+      return;
+    }
+    // Re-box: design-% bounding box of the paths (stroke included), then
+    // remap nodes into the square SVG so cover rendering inside the own
+    // box reproduces the composed geometry exactly. Cover shows a centred
+    // window of the square: one axis spans all 1000 units, the other is
+    // cropped in proportion to the box's pixel aspect.
+    const designX = (nodeX: number) => ((nodeX - frame.x) / frame.w) * 100;
+    const designY = (nodeY: number) => ((nodeY - frame.y) / frame.h) * 100;
+    let minX = Infinity; let maxX = -Infinity;
+    let minY = Infinity; let maxY = -Infinity;
+    for (const path of paths) {
+      const padX = ((path.width ?? 0) / 2 / frame.w) * 100;
+      const padY = ((path.width ?? 0) / 2 / frame.h) * 100;
+      const contours = [path.nodes, ...(path.contours ?? [])];
+      for (const contour of contours) {
+        for (const node of contour) {
+          minX = Math.min(minX, designX(node.x) - padX);
+          maxX = Math.max(maxX, designX(node.x) + padX);
+          minY = Math.min(minY, designY(node.y) - padY);
+          maxY = Math.max(maxY, designY(node.y) + padY);
+        }
+      }
+    }
+    let boxW = Math.max(0.1, maxX - minX);
+    let boxH = Math.max(0.1, maxY - minY);
+    // Original full-frame cover scale per SVG unit, for stroke widths.
+    const frameScale = Math.max(ar, 1);
+    // A thick stroke on a small object (gauge arc segment) remaps past
+    // the vector validator's width cap; grow the box around the object
+    // centre just enough to keep the true stroke thickness.
+    const rawCoverScale = Math.max(boxW * ar * 10, boxH * 10) / 1000;
+    const widestStroke = Math.max(0, ...paths.map((p) => p.width ?? 0));
+    const grow = Math.max(1, (widestStroke * frameScale) / rawCoverScale / 80);
+    if (grow > 1) {
+      minX -= (boxW * (grow - 1)) / 2;
+      minY -= (boxH * (grow - 1)) / 2;
+      boxW *= grow;
+      boxH *= grow;
+    }
+    // Box pixel size on a 1000px-tall stage; cover scale per SVG unit.
+    const boxPxW = boxW * ar * 10;
+    const boxPxH = boxH * 10;
+    const coverScale = Math.max(boxPxW, boxPxH) / 1000;
+    const visW = boxPxW / coverScale;
+    const visH = boxPxH / coverScale;
+    const remapX = (nodeX: number) =>
+      Math.max(0, Math.min(1000, ((designX(nodeX) - minX) / boxW) * visW + (1000 - visW) / 2));
+    const remapY = (nodeY: number) =>
+      Math.max(0, Math.min(1000, ((designY(nodeY) - minY) / boxH) * visH + (1000 - visH) / 2));
+    const remapped = paths.map((path) => ({
+      ...path,
+      width: path.width ? (path.width * frameScale) / coverScale : path.width,
+      nodes: path.nodes.map((node) => ({
+        ...node,
+        x: remapX(node.x),
+        y: remapY(node.y),
+        ...(node.in ? { in: [remapX(node.in[0]), remapY(node.in[1])] as [number, number] } : {}),
+        ...(node.out ? { out: [remapX(node.out[0]), remapY(node.out[1])] as [number, number] } : {}),
+      })),
+      ...(path.contours
+        ? {
+          contours: path.contours.map((contour) =>
+            contour.map((node) => ({ ...node, x: remapX(node.x), y: remapY(node.y) }))),
+        }
+        : {}),
+    }));
+    const art: VectorGraphic = { title: label, paths: remapped };
     push({
-      type: 'image', label, x: 0, y: 0, width: 100, height: 100,
+      type: 'image', label,
+      x: Math.round(minX * 100) / 100, y: Math.round(minY * 100) / 100,
+      width: Math.round(boxW * 100) / 100, height: Math.round(boxH * 100) / 100,
       vectorGraphic: art, imageUrl: vectorDataUrl(art), diagram: true, fullBleed: true,
       animation: 'fade', easing: 'ease-out', animDuration: 0.45,
       ...extra,

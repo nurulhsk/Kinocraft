@@ -474,6 +474,117 @@ const POWER_KEYWORDS = new Set([
   'spectrum',
 ]);
 
+const NUMBER_WORDS = new Set([
+  'zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven',
+  'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen',
+  'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen',
+  'nineteen', 'twenty', 'thirty', 'forty', 'fifty', 'sixty',
+  'seventy', 'eighty', 'ninety',
+]);
+const SCALE_WORDS = new Set([
+  'hundred', 'thousand', 'lakh', 'million', 'billion',
+  'trillion', 'crore',
+]);
+const FIGURE_UNITS = new Set([
+  'percent', 'taka', 'rupee', 'rupees', 'dollar', 'dollars',
+  'euro', 'euros', 'pound', 'pounds', 'feet', 'foot', 'metre',
+  'metres', 'meter', 'meters', 'kilometre', 'kilometres',
+  'kilometer', 'kilometers', 'km', 'mile', 'miles', 'kg',
+  'gram', 'grams', 'kilogram', 'kilograms', 'litre', 'litres',
+  'liter', 'liters', 'acre', 'acres', 'bigha', 'katha',
+  'degree', 'degrees', 'year', 'years', 'month', 'months',
+  'week', 'weeks', 'hour', 'hours', 'minute', 'minutes',
+  'second', 'seconds', 'days',
+]);
+// A number word followed by one of these is grammar, not a
+// counted thing ("two of them", "five in the morning").
+const NOT_COUNTED_AFTER = new Set([
+  'of', 'in', 'on', 'at', 'to', 'for', 'with', 'and', 'or',
+  'but', 'is', 'are', 'be', 'been', 'had', 'has', 'have',
+  'will', 'would', 'than', 'then', 'more', 'most', 'very',
+  'so', 'as', 'by', 'from', 'into', 'over', 'under', 'after',
+  'before', 'when', 'while',
+]);
+
+/** Indexes of spelled-out figures in a caption ("forty taka",
+ * "five hundred families", "forty-five percent", "one in
+ * five"). Lone "one" is article-like and stays plain unless a
+ * unit or scale makes it a measured claim ("one percent",
+ * "one lakh"); "one day / one of / one winter" never colour. */
+function spelledFigureIndexes(words: string[]): Set<number> {
+  const marked = new Set<number>();
+  const isNumber = (w: string | undefined): boolean =>
+    !!w && (NUMBER_WORDS.has(w) ||
+      (w.includes('-') && w.split('-').every((p) => NUMBER_WORDS.has(p))));
+  for (let i = 0; i < words.length; i++) {
+    const word = words[i];
+    const next = words[i + 1];
+    // Fraction of a whole is a proportion claim ("half the
+    // village", "half percent"); clock time is not ("half past").
+    if ((word === 'half' || word === 'quarter') &&
+        next && (FIGURE_UNITS.has(next) || next === 'of' ||
+          next === 'the' || next === 'a' || next === 'an')) {
+      marked.add(i);
+      continue;
+    }
+    // "a thousand trees": the scale carries the figure.
+    if ((word === 'a' || word === 'an') && next && SCALE_WORDS.has(next)) {
+      marked.add(i + 1);
+      continue;
+    }
+    if (!isNumber(word)) continue;
+    // Range / ratio: both ends are the claim ("forty to fifty
+    // percent", "one in five").
+    if ((next === 'to' || next === 'in') && isNumber(words[i + 2])) {
+      marked.add(i);
+      marked.add(i + 2);
+      continue;
+    }
+    // "between forty and fifty percent": the first end of the
+    // range is the claim too, not grammar before "and".
+    if (next === 'and' && isNumber(words[i + 2]) &&
+        (words[i - 1] === 'between' ||
+          (words[i + 3] && FIGURE_UNITS.has(words[i + 3])))) {
+      marked.add(i);
+      marked.add(i + 2);
+      continue;
+    }
+    // Clock time is not a counted thing ("half past five").
+    if (words[i - 1] === 'past') continue;
+    // Scale phrase, whole: "five hundred", "five lakh",
+    // "five hundred and forty" — every part colours together.
+    if (next && SCALE_WORDS.has(next)) {
+      marked.add(i);
+      let j = i + 1;
+      marked.add(j);
+      for (;;) {
+        if (isNumber(words[j + 1]) || (words[j + 1] && SCALE_WORDS.has(words[j + 1]))) {
+          j += 1;
+          marked.add(j);
+        } else if (words[j + 1] === 'and' && isNumber(words[j + 2])) {
+          marked.add(j + 2);
+          j += 2;
+        } else break;
+      }
+      i = j;
+      continue;
+    }
+    if (word === 'zero') { marked.add(i); continue; }
+    // Measured claim: number + unit, even lone "one percent".
+    if (next && FIGURE_UNITS.has(next)) { marked.add(i); continue; }
+    if (word === 'one') continue;
+    // Counted thing, counted subject, or a bare counted total
+    // at line end ("two boats", "five were saved", "counted
+    // forty"). Hyphen compounds are figures by construction.
+    if (word.includes('-') || !next ||
+        next === 'was' || next === 'were' ||
+        (/^[a-z]+$/.test(next) && !NOT_COUNTED_AFTER.has(next))) {
+      marked.add(i);
+    }
+  }
+  return marked;
+}
+
 export interface TimedCaptionWord {
   index: number;
   rawText: string;
@@ -556,6 +667,27 @@ export function buildTimedCaptionWords(
     }));
   })();
 
+  // A marketing "power word" alone is not emphasis-worthy: in an
+  // ordinary explainer/story line it coloured random words the
+  // line was not about ("the fish LIVE in deep water", "set the
+  // bird FREE", "HOURS passed") — typography randomly picked,
+  // matching nothing in the scene (visible probe 2026-12-24).
+  // Figures themselves always earn the highlight, and a power
+  // word earns it only beside a figure, where it is part of the
+  // claim ("2x faster", "save 40%", "free for 30 days").
+  const cleanLowers = tokens.map((tok) => tok.replace(/[^a-zA-Z0-9-]/g, '').toLowerCase());
+  // A spoken figure is a figure: narration says "forty taka",
+  // "five hundred families", "forty-five percent" far more often
+  // than it shows digits, and those lines got no highlight at
+  // all while "40 percent" did (visible probe 2026-12-24).
+  // Spelled quantities earn the same highlight, but article-like
+  // and idiomatic uses do not: "one day", "one of the children",
+  // "one winter" stay plain, as do ordinals ("first the rain").
+  const spelledFigures = spelledFigureIndexes(cleanLowers);
+  const figureIndexes = cleanLowers
+    .map((word, i) => (/\d/.test(word) || spelledFigures.has(i) ? i : -1))
+    .filter((i) => i >= 0);
+
   return tokens.map((rawText, index) => {
     const span = (weights[index] / totalWeight) * usableDur;
     const estimatedStart = Number(cursor.toFixed(3));
@@ -565,11 +697,14 @@ export function buildTimedCaptionWords(
     const endSec = realTimes ? Math.max(realTimes[index].endSec, startSec) : estimatedEnd;
 
     const explicitStar = /^\*.+\*$/.test(rawText);
-    const cleanLower = rawText.replace(/[^a-zA-Z0-9-]/g, '').toLowerCase();
-    const hasNumber = /\d/.test(cleanLower);
+    const cleanLower = cleanLowers[index];
+    const hasNumber = /\d/.test(cleanLower) || spelledFigures.has(index);
+    const powerBesideFigure =
+      POWER_KEYWORDS.has(cleanLower) &&
+      figureIndexes.some((figure) => figure !== index && Math.abs(figure - index) <= 2);
     const isKeyword =
       explicitStar ||
-      (autoKeywords && (hasNumber || POWER_KEYWORDS.has(cleanLower)));
+      (autoKeywords && (hasNumber || powerBesideFigure));
     const isManuallyHighlighted = manualSet.has(index) || explicitStar;
 
     return {
@@ -590,6 +725,106 @@ export interface ComputedCaptionFrame {
   chunkIndex: number;
   totalChunks: number;
   allWords: TimedCaptionWord[];
+}
+
+const CHUNK_END_FUNCTION_WORD = /^(the|a|an|in|on|at|of|to|for|with|and|or|but|is|are|was|were|be|been|by|from|as|it|its|this|that|these|those|her|his|their|my|your|our|than|before|after|while|because|although|unless|until|when|where|which|who|whom|into|onto|over|under|through|between|without|within|per|via|if|so|such|no|not|very|more|most)$/i;
+
+/**
+ * Balanced caption chunk boundaries. Greedy max-size chunks left
+ * an orphan tail on screen ("...corporations have" then a pill
+ * holding only "for this."; "...rocks in the" then "dark.") —
+ * the pill visibly shrank to one or two words and read as
+ * truncation (visible probe 2026-12-24). Words are instead
+ * shared evenly across the chunk count the max size requires,
+ * and each boundary is chosen near its balanced target where
+ * the phrase lands: never ending on a function word or one
+ * word after an article, preferring a punctuation break, and
+ * balancing pill width (characters) as well as word count.
+ * With maxChunk >= 4 and >= 6 words no chunk drops below three
+ * words; a chunk may exceed maxChunk by one only to land a
+ * phrase (never at small settings).
+ */
+export function captionChunkBounds(rawWords: readonly string[], maxChunk: number): number[] {
+  const n = rawWords.length;
+  if (n === 0) return [0];
+  const max = Math.max(1, Math.round(maxChunk));
+  if (n <= max) return [0, n];
+  const count = Math.ceil(n / max);
+  // A 3-word template still must not strand a one-word pill
+  // ("There's | a beautiful word | ..."): at max 3 every chunk
+  // holds at least two words, which is always feasible since
+  // count = ceil(n/3) leaves room for 2s and 3s.
+  const minSize = max >= 4 && n >= 6 ? 3 : max >= 3 ? 2 : 1;
+  // One word over the max is allowed (at a cost) when it is the
+  // only way a boundary lands on a phrase instead of a function
+  // word — "taller than | Everest" at exactly 7+7. Small chunk
+  // settings (<= 4) are the user's explicit choice: never exceed.
+  const maxSize = max >= 5 ? max + 1 : max;
+  const targetWords = n / count;
+  const charPrefix = [0];
+  rawWords.forEach((w, i) => charPrefix.push(charPrefix[i] + w.length + 1));
+  const targetChars = charPrefix[n] / count;
+  const clean = (w: string) => w.replace(/[^A-Za-z]/g, '');
+  // dp[c][i] = cheapest cost covering first i words in c chunks.
+  const INF = Number.POSITIVE_INFINITY;
+  const dp: number[][] = Array.from({ length: count + 1 }, () => Array(n + 1).fill(INF));
+  const from: number[][] = Array.from({ length: count + 1 }, () => Array(n + 1).fill(-1));
+  dp[0][0] = 0;
+  for (let c = 1; c <= count; c++) {
+    for (let end = 1; end <= n; end++) {
+      for (let size = minSize; size <= maxSize && size <= end; size++) {
+        const start = end - size;
+        if (dp[c - 1][start] === INF) continue;
+        // Remaining words must still fit the remaining chunks.
+        const rest = n - end;
+        const restChunks = count - c;
+        if (rest > restChunks * maxSize || rest < restChunks * minSize) continue;
+        let cost = dp[c - 1][start]
+          + (size - targetWords) ** 2 * 2
+          + ((charPrefix[end] - charPrefix[start] - targetChars) / 8) ** 2
+          + Math.max(0, size - max) * 7;
+        if (end < n) {
+          const last = rawWords[end - 1];
+          if (CHUNK_END_FUNCTION_WORD.test(clean(last))) cost += 12;
+          // Ending on the article itself ("There's a | beautiful
+          // word") is the worst cut of all: the noun it promises
+          // is on the next pill.
+          if (/^(the|a|an)$/i.test(clean(last))) cost += 10;
+          // Ending on a prenominal modifier splits it from its
+          // noun ("from the village | well to their homes").
+          if (/^(village|local|modern|traditional|beautiful|broken|single|warm|old|new|great|small|big|long|short|flooded|muddy|wet|dry|deep|high|low|first|last|next|other|same|whole|full|empty|narrow|wide|quiet|loud|bright|dark|young|poor|rich|free|real|true|main|early|late|daily|weekly|annual|national|global|natural|human|public|private|general|special|common|certain|ready|able|likely|sure|glad|sorry|happy|sad|angry|afraid|alone|alive|asleep|awake)$/i.test(clean(last))
+            && !CHUNK_END_FUNCTION_WORD.test(clean(rawWords[end]))) cost += 6;
+          // Ending on a figure splits it from what it counts
+          // ("carried forty | taka worth of rice", "two |
+          // boats"): the number colours alone on one pill and
+          // its unit or counted thing lands on the next. A
+          // figure before a verb/function word is a complete
+          // claim ("forty were saved") and may end a chunk.
+          if (/^(\d[\d,.]*|zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|lakh|million|billion|trillion|crore)$/i.test(last.replace(/[^A-Za-z0-9,.]/g, ''))
+            && /^[A-Za-z]+$/.test(clean(rawWords[end]))
+            && !CHUNK_END_FUNCTION_WORD.test(clean(rawWords[end]))
+            && !/^(was|were|is|are|had|has|have|will|would|came|went|rose|fell|died|left|remained|stayed|arrived|returned|survived)$/i.test(clean(rawWords[end]))) cost += 9;
+          // Ending one word after an article cuts the noun phrase
+          // only when that word cannot be the noun itself — a
+          // number or adjective ("on the sixty", "the beautiful").
+          // "crossed the river" is a complete phrase and lands fine.
+          if (size >= 2 && /^(the|a|an)$/i.test(clean(rawWords[end - 2]))
+            && /^(\d|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|billion|first|second|third|.*(?:ous|ful|less|ive|able|ible|est))$/i.test(clean(last))) cost += 8;
+          if (/[.!?]["')\]]?$/.test(last)) cost -= 6;
+          else if (/[,;:—-]["')\]]?$/.test(last)) cost -= 4;
+        }
+        if (cost < dp[c][end]) { dp[c][end] = cost; from[c][end] = start; }
+      }
+    }
+  }
+  if (from[count][n] < 0) { // infeasible constraints: plain greedy
+    const bounds = [0];
+    while (bounds[bounds.length - 1] < n) bounds.push(Math.min(n, bounds[bounds.length - 1] + max));
+    return bounds;
+  }
+  const bounds = [n];
+  for (let c = count, end = n; c > 0; c--) { end = from[c][end]; bounds.unshift(end); }
+  return bounds;
 }
 
 /**
@@ -623,8 +858,40 @@ export function computeCaptionFrameAtTime(
 
   const clampedTime = Math.max(0, Math.min(Math.max(0.001, sceneDuration), localTime));
 
-  // Resolve currently spoken word
-  let activeWordIndex = 0;
+  const maxChunk = style.wordsPerChunk >= 12 ? allWords.length : Math.max(2, Math.round(style.wordsPerChunk));
+  // Balanced chunks (see captionChunkBounds): no orphan tail
+  // pill, boundaries where the phrase lands.
+  const bounds = captionChunkBounds(allWords.map(w => w.rawText), maxChunk);
+  const totalChunks = bounds.length - 1;
+
+  // The caption belongs to the spoken words, not the whole
+  // scene. With real Whisper/SRT onsets the narration can start
+  // seconds into the scene or end seconds before it, and the
+  // pill used to sit on screen through that silence — the line
+  // read before it was spoken and lingered after it finished
+  // (visible probe 2026-12-24: words at 2.0-3.2s in a 6s scene,
+  // caption visible at t=0 and still at t=5.9). A short lead
+  // (caption lands just before the voice) and a reading hold
+  // after the last word are normal subtitle practice and keep
+  // the estimated-timing path flicker-free: its lead-in is at
+  // most 0.16s and its tail at most 0.22s, both inside these
+  // allowances, so estimated captions never blink at a cut.
+  const firstWord = allWords[0];
+  const lastWord = allWords[allWords.length - 1];
+  if (clampedTime < firstWord.startSec - 0.25 || clampedTime > lastWord.endSec + 0.9) {
+    return {
+      visibleWords: [],
+      activeWordIndex: -1,
+      chunkIndex: clampedTime < firstWord.startSec ? 0 : totalChunks - 1,
+      totalChunks,
+      allWords,
+    };
+  }
+
+  // Resolve currently spoken word. Before the first onset no
+  // word is active yet (-1): defaulting to word 0 marked it
+  // spoken during the lead-in silence.
+  let activeWordIndex = -1;
   for (let i = 0; i < allWords.length; i++) {
     if (clampedTime >= allWords[i].startSec) {
       activeWordIndex = i;
@@ -633,31 +900,8 @@ export function computeCaptionFrameAtTime(
     }
   }
 
-  const maxChunk = style.wordsPerChunk >= 12 ? allWords.length : Math.max(2, Math.round(style.wordsPerChunk));
-  // Chunk boundaries follow phrases: a chunk never ends on a
-  // function word ("...key in the" reads as truncated). Extend by
-  // one word instead; boundaries are computed once, deterministically.
-  const FUNCTION_WORD = /^(the|a|an|in|on|at|of|to|for|with|and|or|but|is|are|was|were|be|by|from|as|it|its|this|that)$/i;
-  const bounds: number[] = [0];
-  while (bounds[bounds.length - 1] < allWords.length) {
-    let end = Math.min(allWords.length, bounds[bounds.length - 1] + maxChunk);
-    // Phrase completion, capped so a chunk can never run away:
-    // never end on a function word ("...key in the"), and never
-    // end one word after an article ("...on the sixty" — the
-    // noun phrase is cut in half and reads as truncation).
-    // Pull the next word in until the phrase lands.
-    let pulled = 0;
-    while (end < allWords.length && pulled < 3) {
-      const last = allWords[end - 1].rawText.replace(/[^A-Za-z]/g, '');
-      const beforeLast = end >= 2 ? allWords[end - 2].rawText.replace(/[^A-Za-z]/g, '') : '';
-      if (FUNCTION_WORD.test(last) || /^(the|a|an)$/i.test(beforeLast)) { end += 1; pulled += 1; }
-      else break;
-    }
-    bounds.push(end);
-  }
-  const totalChunks = bounds.length - 1;
   let chunkIndex = totalChunks - 1;
-  for (let c = 0; c < totalChunks; c++) if (activeWordIndex < bounds[c + 1]) { chunkIndex = c; break; }
+  for (let c = 0; c < totalChunks; c++) if (Math.max(0, activeWordIndex) < bounds[c + 1]) { chunkIndex = c; break; }
   const visibleWords = allWords.slice(bounds[chunkIndex], bounds[chunkIndex + 1]);
 
   return {
@@ -723,8 +967,11 @@ export function exportProjectSubtitles(
 
     if (words.length > 0) {
       const chunkSize = wordsPerChunk >= 12 ? words.length : Math.max(2, Math.round(wordsPerChunk));
-      for (let i = 0; i < words.length; i += chunkSize) {
-        const group = words.slice(i, i + chunkSize);
+      // Same balanced bounds as the on-screen caption, so the
+      // exported cue never strands an orphan tail either.
+      const bounds = captionChunkBounds(words.map(w => w.rawText), chunkSize);
+      for (let b = 0; b < bounds.length - 1; b++) {
+        const group = words.slice(bounds[b], bounds[b + 1]);
         const start = cursorSec + group[0].startSec;
         const end = cursorSec + group[group.length - 1].endSec;
         const text = group.map((w) => w.displayText).join(' ');
@@ -756,6 +1003,66 @@ export function matchingCaptionRows(scene:Pick<Scene,'caption'|'captionRows'>){
 /** Resolve separate source caption rows while retaining the existing untimed scene-caption path. */
 export function captionAtSceneTime(scene:Pick<import('../types/studio').Scene,'caption'|'captionRows'|'duration'|'captionHighlightedWords'>,time:number){
  const rows=matchingCaptionRows(scene);
- if(!rows)return {text:scene.caption,time,duration:scene.duration,highlights:scene.captionHighlightedWords};
- const rowIndex=rows.findIndex(row=>time>=row.startSec&&time<row.endSec);if(rowIndex<0)return;const row=rows[rowIndex];const count=(text:string)=>text.trim().split(/\s+/).filter(Boolean).length;const first=rows.slice(0,rowIndex).reduce((sum,r)=>sum+count(r.text),0);const end=first+count(row.text);return {text:row.text,time:time-row.startSec,duration:row.endSec-row.startSec,highlights:scene.captionHighlightedWords?.filter(i=>Number.isInteger(i)&&i>=first&&i<end).map(i=>i-first)};
+ if(!rows)return {text:scene.caption,time,duration:scene.duration,startSec:0,wordTimes:undefined,highlights:scene.captionHighlightedWords};
+ const rowIndex=rows.findIndex(row=>time>=row.startSec&&time<row.endSec);if(rowIndex<0)return;const row=rows[rowIndex];const count=(text:string)=>text.trim().split(/\s+/).filter(Boolean).length;const first=rows.slice(0,rowIndex).reduce((sum,r)=>sum+count(r.text),0);const end=first+count(row.text);
+ // The row's verified word onsets, shifted into row time, so the
+ // karaoke highlight follows the spoken word inside the row
+ // instead of estimated timing spread over the whole row.
+ // buildTimedCaptionWords re-validates them token-for-token, so
+ // a stale/mismatched row timing falls back to the estimate.
+ const wordTimes=row.wordTimes?.length?row.wordTimes.map(w=>({text:w.text,startSec:Number((w.startSec-row.startSec).toFixed(3)),endSec:Number((w.endSec-row.startSec).toFixed(3))})):undefined;
+ return {text:row.text,time:time-row.startSec,duration:row.endSec-row.startSec,startSec:row.startSec,wordTimes,highlights:scene.captionHighlightedWords?.filter(i=>Number.isInteger(i)&&i>=first&&i<end).map(i=>i-first)};
+}
+
+export interface CaptionCueWordTimes {
+  text: string;
+  startSec: number;
+  endSec: number;
+  wordTimes?: readonly { text: string; startSec: number; endSec: number }[];
+}
+
+/**
+ * Real Whisper/SRT word onsets for one scene's caption, shifted
+ * into caption-window time. The onsets live on the voiceover's
+ * subtitle cues (absolute project time); preview and export
+ * never passed them to the caption frame, so the karaoke
+ * highlight always ran on estimated timing spread evenly over
+ * the scene — the spoken word and the coloured word drifted
+ * apart whenever narration paused or rushed (visible probe
+ * 2026-12-24). A cue qualifies only when its text still matches
+ * the caption (an edited caption must not inherit stale
+ * onsets; buildTimedCaptionWords re-validates token-for-token)
+ * and it overlaps the scene; duplicate lines resolve to the
+ * cue nearest this scene's caption window. Returns undefined
+ * when no cue qualifies, keeping estimated timing.
+ */
+export function captionWordTimesForScene(
+  cues: readonly CaptionCueWordTimes[] | undefined,
+  caption: string,
+  sceneStartSec: number,
+  sceneDurationSec: number,
+  captionWindowStartSec = 0,
+): { text: string; startSec: number; endSec: number }[] | undefined {
+  if (!cues?.length || !caption.trim()) return undefined;
+  const normalize = (text: string) =>
+    text.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim().replace(/\s+/g, ' ');
+  const wanted = normalize(caption);
+  if (!wanted) return undefined;
+  const windowStart = sceneStartSec + captionWindowStartSec;
+  const sceneEnd = sceneStartSec + Math.max(0, sceneDurationSec);
+  let best: CaptionCueWordTimes | undefined;
+  let bestDistance = Number.POSITIVE_INFINITY;
+  for (const cue of cues) {
+    if (!cue.wordTimes?.length) continue;
+    if (normalize(cue.text) !== wanted) continue;
+    if (!(cue.endSec > sceneStartSec && cue.startSec < sceneEnd)) continue;
+    const distance = Math.abs(cue.startSec - windowStart);
+    if (distance < bestDistance) { best = cue; bestDistance = distance; }
+  }
+  if (!best?.wordTimes) return undefined;
+  return best.wordTimes.map((word) => ({
+    text: word.text,
+    startSec: Number((word.startSec - windowStart).toFixed(3)),
+    endSec: Number((word.endSec - windowStart).toFixed(3)),
+  }));
 }

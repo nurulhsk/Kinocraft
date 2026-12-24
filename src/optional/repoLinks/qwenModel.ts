@@ -661,6 +661,43 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
     return stems.length > 0 && stems.every(w => allowed.has(w));
   };
   const numbersIn = (t: string) => (t.replace(/,/g, '').match(/\d+(?:\.\d+)?/g) ?? []).map(Number);
+  // A figure spoken as words is the same figure in digits
+  // (owner verdict probe): hero "40 Taka" over "Forty taka
+  // bought rice" was dropped as invented, and hero "Forty
+  // Taka" over "40 taka" likewise — the gate compared digit
+  // tokens to word tokens and saw two different claims.
+  // Compound word amounts count whole ("forty-five" = 45,
+  // "five hundred" = 500, "one thousand five hundred" =
+  // 1500, "five lakh" = 500000); a bare article is not a
+  // figure ("a boat" does not ground hero "1 Boat").
+  const figureValues = (t: string): number[] => {
+    const toks = t.toLowerCase().replace(/,/g, '')
+      .match(/[a-z]+|\d+(?:\.\d+)?/g) ?? [];
+    const values: number[] = [];
+    for (let i = 0; i < toks.length; i++) {
+      if (/^\d/.test(toks[i])) { values.push(Number(toks[i])); continue; }
+      const starts = (toks[i] in WORD_NUM && !/^(a|an)$/.test(toks[i])) ||
+        (/^(a|an)$/.test(toks[i]) && toks[i + 1] in MULTIPLIER) ||
+        toks[i] in MULTIPLIER;
+      if (!starts) continue;
+      let total = 0, current = 0, j = i;
+      for (; j < toks.length; j++) {
+        const w = toks[j];
+        if (w === 'and' && j > i &&
+            (toks[j + 1] in WORD_NUM || toks[j + 1] in MULTIPLIER)) continue;
+        if (w in WORD_NUM) { current += WORD_NUM[w]; continue; }
+        if (w in MULTIPLIER) {
+          if (MULTIPLIER[w] < 1000) current = (current || 1) * MULTIPLIER[w];
+          else { total += (current || 1) * MULTIPLIER[w]; current = 0; }
+          continue;
+        }
+        break;
+      }
+      values.push(total + current);
+      i = j - 1;
+    }
+    return values;
+  };
   // Relative measures ("twice as fast", "half the old crane")
   // are spoken claims too; measure-only words, kept out of
   // WORD_NUM so a hero "Double Trouble" is not an invented
@@ -1595,6 +1632,8 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
       return false;
     });
   };
+  let lastKeptBg: string | null = null;
+  let lastKeptAccent: string | null = null;
   lines.forEach((l, k) => {
     const caption = captions[l.i] ?? '';
     // Contractions keep their apostrophe (blind probe): split
@@ -1691,11 +1730,13 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
     // must be spoken in THIS line; hero word-numbers too
     // (eyebrow stage words like STAGE TWO are story position,
     // not a claim, and stay).
-    const spokenNums = numbersIn(caption);
+    const spokenNums = figureValues(caption);
     const inventedFigure = (t: string, wordNums: boolean) =>
       numbersIn(t).some(n => !spokenNums.includes(n)) ||
       (wordNums && t.toLowerCase().replace(/[^a-z ]/g, ' ').split(/\s+/)
-        .some(w => (w in WORD_NUM || w in MULTIPLIER) && !['a','an','one'].includes(w) && !spoken.includes(w)));
+        .some(w => (w in WORD_NUM || w in MULTIPLIER) && !['a','an','one'].includes(w) &&
+          !spoken.includes(w) &&
+          !figureValues(t).every(n => spokenNums.includes(n))));
     if (l.hero && inventedFigure(l.hero, true)) l.hero = '';
     if (l.eyebrow && inventedFigure(l.eyebrow, false)) l.eyebrow = '';
     // Negation is meaning the bridge cannot re-read once the
@@ -1968,7 +2009,25 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
         /^(built|finished|seen)$/.test(next[3] ?? '')));
     const soundNegated = (phrase: string | null): boolean => {
       if (!phrase) return false;
-      if (negatedPhrase(phrase) || neverCame(phrase)) return true;
+      // The sound's source is not always the phrase head:
+      // "bell toll" / "rain patter" over "no bell rang" /
+      // "no rain fell" kept their SFX because negatedPhrase
+      // judged only the last word (toll/patter), which the
+      // caption never speaks. Every content word of the
+      // sound is judged; a negated source silences it even
+      // when a place word beside it is present ("tower bell"
+      // over no bell) — a missing sound is the lesser error
+      // than sounding the absent thing. Time/quality
+      // modifiers are not the source ("morning bell" over
+      // "no morning came, the bell rang" still sounds), and
+      // per-occurrence absence already keeps a thing that
+      // is absent first and present later.
+      const sfxWords = phrase.toLowerCase()
+        .replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/)
+        .filter(w => w.length >= 3 && !STOP.has(w) &&
+          !/^(morning|evening|night|distant|soft|loud|gentle|quiet|far|near|deep|high|low|slow|quick|sudden)$/.test(w));
+      if (sfxWords.some(w => negatedPhrase(w) || neverCame(w)))
+        return true;
       if (afterHead(phrase, next =>
         /^(silent|quiet|stopped|ended|ceased)$/.test(next[0] ?? '') ||
         (/^(was|is|were|are)$/.test(next[0] ?? '') &&
@@ -3379,7 +3438,51 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
     };
     if (l.bg && contrast('#FFFFFF', l.bg) < 3) l.bg = null;
     if (l.bg && l.accent && contrast(l.accent, l.bg) < 2.5) l.accent = null;
-    if (k > 0 && l.bg && l.bg === lines[k - 1].bg) l.bg = null;
+    // A washed near-white accent (#F2F0E6 on every line, the
+    // lazy model's frozen accent) survived whenever bg was
+    // null/dropped, then overrode the brain's emotion accent
+    // in the bridge — faded type/graphic colour repeating
+    // every scene (owner verdict live 9638a16: faded
+    // whiteish, same thing repeating). Drop it and let the
+    // designed emotion accent carry; a saturated pastel
+    // accent is a real colour choice and stays.
+    if (l.accent) {
+      const a = rgb(l.accent);
+      if (Math.min(...a) >= 225 && Math.max(...a) - Math.min(...a) <= 20)
+        l.accent = null;
+    }
+    // Near-identical consecutive backgrounds read as the
+    // same faded scene too (owner verdict live 9638a16:
+    // random faded background repeating): a lazy model
+    // nudges one hex digit per line (#1A2A3A, #1B2B3B...)
+    // and exact-equality never fired. Drop a background
+    // within a small RGB distance of the previous kept one
+    // and let the brain world vary the scene; a genuinely
+    // different designed world stays.
+    if (l.bg && lastKeptBg) {
+      const a = rgb(l.bg), b = rgb(lastKeptBg);
+      const dist = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+      // A dropped near-twin must not re-arm the next one:
+      // the reference stays the last KEPT background.
+      if (dist < 24) l.bg = null;
+    }
+    if (l.bg) lastKeptBg = l.bg;
+    // Same frozen-colour repair for the accent: a lazy model
+    // that finally varies the background still repeats one
+    // saturated accent (#FFB35C, or a one-digit nudge of it)
+    // on every line, and the bridge lets it override the
+    // designed emotion accent — same type/graphic colour
+    // every scene (owner verdict live 9638a16: same thing
+    // repeating). The prompt already requires consecutive
+    // scenes to differ; drop a near-twin of the last kept
+    // accent and let the emotion accent carry that scene.
+    // A genuinely different accent is a real choice and stays.
+    if (l.accent && lastKeptAccent) {
+      const a = rgb(l.accent), b = rgb(lastKeptAccent);
+      if (Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < 24)
+        l.accent = null;
+    }
+    if (l.accent) lastKeptAccent = l.accent;
     // Grammar must carry its content or it is only a label:
     // comparison without two distinct sides, data without the
     // line's own number, list without 2+ items, map without a
@@ -3997,8 +4100,84 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
   // Generic "sound effect" is not a named event. Three identical
   // non-cut transitions / three moving cameras in a row read as
   // the same clip repeated — break the run, keep the first two.
+  // Subjects already caught repeating stale (see below): the
+  // lazy model returns to the same stuck subject after the
+  // repaired line, so one repair must not re-arm the repeat.
+  const staleSubjects = new Set<string>();
+  const staleHeroes = new Set<string>();
+  const usedSubjects = new Set<string>();
+  const usedVisuals = new Set<string>();
+  const usedHeroes = new Set<string>();
+  const CONCRETE_THINGS = new Set(('boat ferry ship river lake sea ocean coast beach harbour harbor lighthouse bridge village town city market school hospital home house tree forest field farm garden road station train bus bicycle car mountain hill island pond well oven kitchen shop stall basket children farmers people women men girl boy dog cat bird horse elephant fish whale candle lamp book letter money coin rice bread rain cloud sun moon star snow ice fire smoke factory solar panel turbine battery phone computer robot clock bell key door window chair table pot jar bag box kite balloon plane rocket camera guitar piano drum').split(' '));
   lines.forEach((l, k) => {
     if (!l.subject && !l.visual && l.grammar === 'subject') l.grammar = 'typography';
+    // Stale grammar content (owner verdict live 9638a16:
+    // one thing repeating): a lazy model can rotate grammar
+    // labels while keeping the same comparison sides / list
+    // items / map subject ("boat vs river", items boat+river)
+    // over lines naming farmers, children and trains — and
+    // non-subject grammar zeroes layers, so those named
+    // things never compose. Grammar whose content this
+    // caption does not speak at all, over a line naming
+    // concrete things, hands the scene to those things.
+    // Spoken sides/items, a spoken data figure, and
+    // interpretive sides sized by spoken measures stay.
+    if (l.grammar !== 'subject' && l.grammar !== 'typography') {
+      const capWords = (captions[l.i] ?? '').toLowerCase()
+        .replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter(Boolean);
+      const capStems = new Set(capWords.map(stem));
+      const named = capWords.filter(w =>
+        CONCRETE_THINGS.has(w) || CONCRETE_THINGS.has(stem(w)));
+      const content = [l.left, l.right, ...l.items,
+        l.grammar === 'map' ? l.subject : null]
+        .filter(Boolean).join(' ');
+      const contentSpoken = [...stemsOf(content)].some(h => capStems.has(h));
+      const figureSpoken = [l.value, l.leftValue, l.rightValue]
+        .filter(Boolean).some(v => figureValues(v as string)
+          .some(n => figureValues(captions[l.i] ?? '').includes(n)));
+      if (!contentSpoken && !figureSpoken && named.length >= 2 &&
+          !/^(it|he|she|they|this|that)\b/.test(capWords[0] ?? '')) {
+        l.grammar = 'subject';
+        l.subject = named[0];
+        l.visual = named.join(' ');
+        l.cueWord = named[0];
+        l.left = null; l.right = null; l.items = []; l.value = null;
+        if (l.hero && ![...stemsOf(l.hero)].some(h => capStems.has(h)))
+          l.hero = '';
+      }
+    }
+    // Stale typography (owner verdict live 9638a16: one
+    // thing repeating, no composition): a lazy model can
+    // also stick on grammar 'typography' with the same hero
+    // ("The Boat") over every later line, and non-subject
+    // grammar zeroes the layers below, so the named things
+    // never compose. A repeated hero this caption does not
+    // speak, over a line naming concrete things, hands the
+    // scene to those things; layer seeding then composes
+    // them. A hero the line speaks, a number hero, and a
+    // pronoun-continuity line keep their type.
+    if (k > 0 && l.grammar === 'typography' && l.hero &&
+        !/\d/.test(l.hero) &&
+        (l.hero.toLowerCase() === lines[k - 1].hero.toLowerCase() ||
+         staleHeroes.has(l.hero.toLowerCase()) ||
+         usedHeroes.has(l.hero.toLowerCase()) ||
+         [...stemsOf(l.hero)].some(h => CONCRETE_THINGS.has(h)))) {
+      const capWords = (captions[l.i] ?? '').toLowerCase()
+        .replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter(Boolean);
+      const capStems = new Set(capWords.map(stem));
+      const heroSpoken = [...stemsOf(l.hero)].some(h => capStems.has(h));
+      const named = capWords.filter(w => CONCRETE_THINGS.has(w) || CONCRETE_THINGS.has(stem(w)));
+      if (!heroSpoken && named.length >= 2 &&
+          !/^(it|he|she|they|this|that)\b/.test(capWords[0] ?? '')) {
+        staleHeroes.add(l.hero.toLowerCase());
+        l.grammar = 'subject';
+        l.subject = named[0];
+        l.visual = named.join(' ');
+        l.cueWord = named[0];
+        l.hero = '';
+        l.eyebrow = '';
+      }
+    }
     // Layer grounding (owner verdict: many separate object
     // layers, word-level relation, typography only needed):
     // a layer object must be a thing this line actually names
@@ -4012,77 +4191,141 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
     else {
       const capWords = (captions[l.i] ?? '').toLowerCase()
         .replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter(Boolean);
+      // Irregular plurals are the same object (owner verdict
+      // probe): layer "leaf" over "the leaves fell", "woman"
+      // over "the women carried water" and "goose" over "the
+      // geese crossed" were all dropped as invented because
+      // grounding compared the object's stem (leaf/woman/
+      // goose) against the caption's raw word (leaves/women/
+      // geese), which share no prefix. Compare stems on both
+      // sides, as subject grounding already does.
+      const capStems = capWords.map(stem);
+      const sameThing = (a: string, b: string) => a === b ||
+        (Math.min(a.length, b.length) >= 3 &&
+          (a.startsWith(b) || b.startsWith(a)));
       const seen = new Set<string>();
+        const negatedAt = (ci: number) => {
+          const before = capWords.slice(Math.max(0, ci - 6), ci);
+          // "not only the boat but the train" asserts the
+          // boat; only a bare negation removes it. Idioms
+          // assert too: "no doubt the bell rang" demoted the
+          // bell to typography and muted it, though the
+          // negator belongs to doubt, not the bell.
+          if (before.some((w, wi) => /^(no|not|never|without)$/.test(w) &&
+              wi >= before.length - 3 &&
+              !(w === 'not' && before[wi + 1] === 'only') &&
+              !((w === 'no' || w === 'without') &&
+                /^(doubt|wonder|question|sooner)$/.test(before[wi + 1] ?? '')) &&
+              !(w === 'without' && before[wi + 1] === 'a' &&
+                before[wi + 2] === 'doubt') &&
+              !(w === 'never' && before[wi + 1] === 'mind'))) return true;
+          // "without a single drop of electricity" — the
+          // absence reaches further through its "of".
+          const wo = before.lastIndexOf('without');
+          return wo >= 0 && before.slice(wo + 1).includes('of');
+        };
+        // A metaphor's literal word is not a present
+        // object ("a river of money", "money flowed like
+        // a river", "her anger was a storm"): pictured
+        // as the idea, not drawn as water/weather beside
+        // the real things. Concrete "of" phrases stay
+        // ("river of water", "bridge of stone").
+        const ABSTRACT_OF = /^(money|anger|grief|sorrow|joy|hope|fear|love|hate|time|words|data|information|protest|faces|debt|work|tears|emails|messages|memories|dreams|pain|silence|noise|change|power)$/;
+        const metaphorAt = (ci: number) => {
+          const before = capWords.slice(Math.max(0, ci - 5), ci);
+          const after = capWords.slice(ci + 1, ci + 4);
+          if (before.some((w, wi) => w === 'like' &&
+              before.slice(wi + 1).every(x => /^(a|an|the)$/.test(x)))) return true;
+          if (after[0] === 'of' && ABSTRACT_OF.test(after[1] ?? '')) return true;
+          // "<abstract> was/is/became a <thing>"
+          return before.length >= 3 &&
+            ABSTRACT_OF.test(before[before.length - 3]) &&
+            /^(was|is|became|becomes|seemed)$/.test(before[before.length - 2]) &&
+            /^(a|an|the)$/.test(before[before.length - 1]);
+        };
+        // A thing only awaited in a present scene ("the
+        // village waited for the train that would come
+        // tomorrow") is not standing in that scene yet —
+        // composing it as a present layer beside the
+        // village claims it arrived. A whole future-event
+        // line ("tomorrow the ferry will cross") keeps
+        // its layers: that event is the scene, and the
+        // reality eyebrow carries its marker. An awaited
+        // thing that then arrives in the line is present.
+        const awaitedAt = (ci: number) => {
+          const before = capWords.slice(Math.max(0, ci - 7), ci);
+          const after = capWords.slice(ci + 1, ci + 8);
+          if (after.some(w => /^(arrived|came|opened|reached|appeared|returned)$/.test(w)))
+            return false;
+          // "waited for finally arrived at the station" —
+          // the arrival verb can govern the place before it.
+          if (before.slice(-4).some(w =>
+              /^(arrived|came|opened|reached|appeared|returned)$/.test(w)))
+            return false;
+          // The awaited thing is what follows "for"; a
+          // place named after a locative ("wished for a
+          // house beside the river") is present scenery,
+          // not part of the wish.
+          if (before.some((w, wi) => {
+              if (!/^(waited|waiting|wait|waits|hoped|hoping|hope|wished|wishing|wish|expected|expecting|longed|searched|searching|looked|looking)$/.test(w))
+                return false;
+              const forAt = before.indexOf('for', wi + 1);
+              if (forAt < 0) return false;
+              return !before.slice(forAt + 1).some(x =>
+                /^(beside|near|by|along|past|over|under|at|in|on|across|behind|beyond)$/.test(x));
+            })) return true;
+          if (before[before.length - 1] === 'until' ||
+              (before[before.length - 2] === 'until' &&
+               /^(a|an|the)$/.test(before[before.length - 1]))) return true;
+          // "the train that would/will come tomorrow",
+          // "the train is yet to come"
+          if (/^(that|which)$/.test(after[0] ?? '') &&
+              /^(would|will|shall|might|could)$/.test(after[1] ?? '') &&
+              /^(come|arrive|reach|open|return|appear|be)$/.test(after[2] ?? '')) return true;
+          return after.some((w, wi) => w === 'yet' && after[wi + 1] === 'to');
+        };
+        // A thing the line says is gone from a present
+        // scene ("the bridge that once stood here is gone,
+        // the river flows alone", "the old mill burned
+        // down years ago, only the river remains") is not
+        // standing beside the things that remain. The
+        // destruction event itself stays pictured ("the
+        // bridge burned down last night" is that scene);
+        // only gone-with-ago/remains is absent now.
+        const goneAt = (ci: number) => {
+          const after = capWords.slice(ci + 1, ci + 9);
+          if (after.some((w, wi) =>
+              /^(is|was|are|were)$/.test(w) && after[wi + 1] === 'gone'))
+            return true;
+          if (after.some((w, wi) => w === 'no' && after[wi + 1] === 'longer' &&
+              /^(stands|stood|exists|existed|remains|remained)$/.test(after[wi + 2] ?? '')))
+            return true;
+          const destroyed = after.some((w, wi) =>
+            (w === 'burned' || w === 'burnt') && after[wi + 1] === 'down' ||
+            /^(destroyed|demolished|collapsed)$/.test(w));
+          return destroyed &&
+            after.some(w => /^(ago|remains|remain|remained|only)$/.test(w));
+        };
+        // A conditional creation ("if the bridge were
+        // built, the village would reach the market") is
+        // not standing in the present scene beside the
+        // village and market that do exist. A conditional
+        // future event ("if the rain comes tomorrow...")
+        // keeps its layers like a future-event line.
+        const conditionalAt = (ci: number) => {
+          const before = capWords.slice(Math.max(0, ci - 3), ci);
+          const after = capWords.slice(ci + 1, ci + 4);
+          return before.includes('if') &&
+            after.some(w => /^(were|existed|exist)$/.test(w));
+        };
+        const unrealAt = (ci: number) =>
+          negatedAt(ci) || metaphorAt(ci) || awaitedAt(ci) ||
+          goneAt(ci) || conditionalAt(ci);
       l.layers = l.layers
         .map(layer => {
           const heads = [...stemsOf(layer.object)];
-          const headAt = capWords.flatMap((c, ci) =>
-            heads.some(h => c === h || c.startsWith(h)) ? [ci] : []);
-          const negatedAt = (ci: number) => {
-            const before = capWords.slice(Math.max(0, ci - 6), ci);
-            // "not only the boat but the train" asserts the
-            // boat; only a bare negation removes it.
-            if (before.some((w, wi) => /^(no|not|never|without)$/.test(w) &&
-                wi >= before.length - 3 &&
-                !(w === 'not' && before[wi + 1] === 'only'))) return true;
-            // "without a single drop of electricity" — the
-            // absence reaches further through its "of".
-            const wo = before.lastIndexOf('without');
-            return wo >= 0 && before.slice(wo + 1).includes('of');
-          };
-          // A metaphor's literal word is not a present
-          // object ("a river of money", "money flowed like
-          // a river", "her anger was a storm"): pictured
-          // as the idea, not drawn as water/weather beside
-          // the real things. Concrete "of" phrases stay
-          // ("river of water", "bridge of stone").
-          const ABSTRACT_OF = /^(money|anger|grief|sorrow|joy|hope|fear|love|hate|time|words|data|information|protest|faces|debt|work|tears|emails|messages|memories|dreams|pain|silence|noise|change|power)$/;
-          const metaphorAt = (ci: number) => {
-            const before = capWords.slice(Math.max(0, ci - 5), ci);
-            const after = capWords.slice(ci + 1, ci + 4);
-            if (before.some((w, wi) => w === 'like' &&
-                before.slice(wi + 1).every(x => /^(a|an|the)$/.test(x)))) return true;
-            if (after[0] === 'of' && ABSTRACT_OF.test(after[1] ?? '')) return true;
-            // "<abstract> was/is/became a <thing>"
-            return before.length >= 3 &&
-              ABSTRACT_OF.test(before[before.length - 3]) &&
-              /^(was|is|became|becomes|seemed)$/.test(before[before.length - 2]) &&
-              /^(a|an|the)$/.test(before[before.length - 1]);
-          };
-          // A thing only awaited in a present scene ("the
-          // village waited for the train that would come
-          // tomorrow") is not standing in that scene yet —
-          // composing it as a present layer beside the
-          // village claims it arrived. A whole future-event
-          // line ("tomorrow the ferry will cross") keeps
-          // its layers: that event is the scene, and the
-          // reality eyebrow carries its marker. An awaited
-          // thing that then arrives in the line is present.
-          const awaitedAt = (ci: number) => {
-            const before = capWords.slice(Math.max(0, ci - 7), ci);
-            const after = capWords.slice(ci + 1, ci + 8);
-            if (after.some(w => /^(arrived|came|opened|reached|appeared|returned)$/.test(w)))
-              return false;
-            // "waited for finally arrived at the station" —
-            // the arrival verb can govern the place before it.
-            if (before.slice(-4).some(w =>
-                /^(arrived|came|opened|reached|appeared|returned)$/.test(w)))
-              return false;
-            if (before.some((w, wi) =>
-                /^(waited|waiting|wait|waits|hoped|hoping|hope|expected|expecting|longed|searched|searching|looked|looking)$/.test(w) &&
-                before.slice(wi + 1).includes('for'))) return true;
-            if (before[before.length - 1] === 'until' ||
-                (before[before.length - 2] === 'until' &&
-                 /^(a|an|the)$/.test(before[before.length - 1]))) return true;
-            // "the train that would/will come tomorrow",
-            // "the train is yet to come"
-            if (/^(that|which)$/.test(after[0] ?? '') &&
-                /^(would|will|shall|might|could)$/.test(after[1] ?? '') &&
-                /^(come|arrive|reach|open|return|appear|be)$/.test(after[2] ?? '')) return true;
-            return after.some((w, wi) => w === 'yet' && after[wi + 1] === 'to');
-          };
-          const unrealAt = (ci: number) =>
-            negatedAt(ci) || metaphorAt(ci) || awaitedAt(ci);
+          const headAt = capStems.flatMap((c, ci) =>
+            heads.some(h => sameThing(c, h)) ? [ci] : []);
           // A thing first absent then present ("no bridge
           // stood there then, but the bridge opened") is a
           // present layer landing on its present mention —
@@ -4099,7 +4342,7 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
           const cueWords = layer.cueWord.toLowerCase()
             .replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter(Boolean);
           const cueHead = cueWords.find(w =>
-            heads.some(h => w === h || w.startsWith(h) || h.startsWith(w)));
+            heads.some(h => sameThing(stem(w), h)));
           let cueAt = -1;
           if (cueHead && presentAt !== undefined) cueAt = presentAt;
           else if (cueHead) cueAt = capWords.indexOf(cueHead);
@@ -4108,8 +4351,16 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
             if (spoken.length) cueAt = capWords.indexOf(spoken[spoken.length - 1]);
             else if (presentAt !== undefined) cueAt = presentAt;
           }
+          // A stopword cue ("the" on every layer, the lazy
+          // model's default) lands the object at the scene's
+          // first word, before it is named; the object's own
+          // present mention is its spoken landing word.
+          if (cueAt >= 0 && presentAt !== undefined && cueAt !== presentAt &&
+              /^(the|a|an|and|or|of|to|in|on|at|with|for|by|is|was|it|then|but|so|as)$/
+                .test(capWords[cueAt] ?? ''))
+            cueAt = presentAt;
           if (cueAt >= 0) layer.cueWord = capWords[cueAt];
-          return { layer, cueAt, heads,
+          return { layer, cueAt, heads, presentAt,
             negated: headAt.length > 0 && presentAt === undefined };
         })
         // `negated` here means every mention is unreal in
@@ -4117,17 +4368,16 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
         // awaited — none is drawn as a present layer.
         .filter(({ layer, cueAt, heads, negated }) => {
           if (cueAt < 0 || GENERIC_HERO.test(layer.object)) return false;
-          const key = layer.object.toLowerCase();
+          // "leaf" and "leaves" are one layer, not two.
+          const key = [...heads].sort().join(' ');
           if (seen.has(key)) return false;
-          const named = heads.some(h => capWords.some(c =>
-            c === h || (Math.min(c.length, h.length) >= 3 && (c.startsWith(h) || h.startsWith(c)))));
+          const named = heads.some(h => capStems.some(c => sameThing(c, h)));
           // A symbol layer stands for a spoken word the same
           // way a symbol subject does: solar panel over "clean
           // energy from the sun" is composed, not invented.
           const symbol = heads.some(h =>
-            (SYMBOL_OF[h] ?? []).some(w => capWords.some(c =>
-              c === w || (Math.min(c.length, w.length) >= 3 &&
-                (c.startsWith(w) || w.startsWith(c))))));
+            (SYMBOL_OF[h] ?? []).some(w => capStems.some(c =>
+              sameThing(c, stem(w)))));
           if (!named && !symbol) return false;
           if (negated) return false;
           seen.add(key);
@@ -4135,7 +4385,205 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
         })
         .sort((a, b) => a.cueAt - b.cueAt)
         .slice(0, 5)
+        // Layers sharing one cue word all land in the same
+        // instant — the whole composition dumps at once
+        // instead of building word by word (owner verdict:
+        // layers enter on their spoken word, never all at
+        // time zero). A layer whose own present mention
+        // sits elsewhere re-cues to that mention; a symbol
+        // layer with no mention of its own keeps the shared
+        // spoken word it stands for.
+        .map((entry, _i, all) => {
+          // Tag before any re-cue mutates cueAt, or the last
+          // layer of a shared cue would see itself alone.
+          const e = entry as typeof entry & { sharedCue?: boolean };
+          e.sharedCue = all.some(x => x !== entry && x.cueAt === entry.cueAt);
+          return e;
+        })
+        .map(entry => {
+          if (entry.sharedCue && entry.presentAt !== undefined &&
+              entry.presentAt !== entry.cueAt) {
+            entry.cueAt = entry.presentAt;
+            entry.layer.cueWord = capWords[entry.presentAt];
+          }
+          return entry;
+        })
+        .sort((a, b) => a.cueAt - b.cueAt)
         .map(({ layer }) => layer);
+      // Lazy-model layer seeding (owner verdict live
+      // 9638a16: one illustration, no composition): the
+      // small model often returns layers: [] even when the
+      // line joins named things ("the boat crossed the
+      // river past the lighthouse"), so the plan carried a
+      // single subject and the scene collapsed to one
+      // object. When the model gave fewer than two layers,
+      // seed them from the concrete things the caption
+      // itself names, in spoken order, present mentions
+      // only — negated/metaphor/awaited/gone/conditional
+      // things stay out through unrealAt, and abstract
+      // words are never seeded. Model layers already given
+      // are kept; seeding only fills the composition the
+      // line already describes.
+      if (l.layers.length < 2) {
+        const have = new Set(l.layers.flatMap(x => [...stemsOf(x.object)]));
+        const seeded: ModelPlanLayer[] = [];
+        capWords.forEach((w, ci) => {
+          const s = stem(w);
+          if (!CONCRETE_THINGS.has(w) && !CONCRETE_THINGS.has(s)) return;
+          if (have.has(s) || unrealAt(ci)) return;
+          have.add(s);
+          seeded.push({ object: w, cueWord: w, action: '' });
+        });
+        // Only a joined line composes: a lone named thing
+        // stays the single subject it is.
+        if (l.layers.length + seeded.length >= 2) {
+          const at = (x: ModelPlanLayer) => capWords.indexOf(x.cueWord);
+          l.layers = [...l.layers, ...seeded]
+            .sort((a, b) => at(a) - at(b)).slice(0, 5);
+        }
+      }
+      // Subject-level absence (owner verdict probe): the
+      // layer gate dropped the absent thing, but when the
+      // model also named it the SUBJECT ("bridge" over "if
+      // the bridge were built...", "train" over the awaited
+      // train, "river" over "a river of money") the bridge
+      // still drew it as the main object and the hero
+      // fallback stamped its name. A subject whose every
+      // mention is unreal in this scene hands the scene to
+      // the first present layer; with no present layer it
+      // is honest typography. A subject mentioned present
+      // anywhere ("no bridge then, but the bridge opened"),
+      // a future-event or dream subject, and a symbol
+      // subject the line never names all stay.
+      const subjHeads = [...stemsOf(l.subject)];
+      const subjAt = capStems.flatMap((c, ci) =>
+        subjHeads.some(h => sameThing(c, h)) ? [ci] : []);
+      if (subjAt.length && subjAt.every(ci => unrealAt(ci))) {
+        if (l.hero && !/^(no|not|never|without)\b/i.test(l.hero) &&
+            [...stemsOf(l.hero)].every(h => subjHeads.includes(h)))
+          l.hero = '';
+        if (l.layers.length) {
+          l.subject = l.layers[0].object;
+          l.visual = l.layers.map(x => x.object).join(' ');
+          l.cueWord = l.layers[0].cueWord;
+        } else {
+          l.grammar = 'typography';
+          l.subject = '';
+          l.visual = '';
+          l.sfx = null;
+        }
+      }
+      // Stale repeat (owner verdict live 9638a16: ONE
+      // illustration repeating every scene): a lazy small
+      // model returns the same subject line after line, and
+      // prefix grounding kept it because the thing was named
+      // EARLIER — "boat" over the lighthouse, market and
+      // train lines drew the boat six times. A subject
+      // repeated from the previous scene, not mentioned in
+      // this caption at all, while the caption names new
+      // things, is not continuity — it is the model stuck.
+      // Pronoun-led lines ("It sank") and captions that
+      // mention the subject again keep it; a present layer
+      // takes the scene, else the caption's first new named
+      // thing does, else honest typography.
+      const prev = k > 0 ? lines[k - 1] : null;
+      // Alternating return is the same stuck model with a
+      // step between (boat, market, boat, market over lines
+      // naming other things), and a synonym swap (boat,
+      // ferry, ship) never repeats the previous subject at
+      // all. What condemns the subject is not adjacency: it
+      // was already used, this caption never mentions it,
+      // and the caption names concrete things of its own.
+      const namedHere = capWords.filter(w =>
+        (CONCRETE_THINGS.has(w) || CONCRETE_THINGS.has(stem(w))) &&
+        !subjHeads.includes(stem(w)));
+      const symbolSubject = subjHeads.some(h =>
+        (SYMBOL_OF[h] ?? []).some(w => capStems.some(c =>
+          sameThing(c, stem(w)))));
+      if (l.grammar === 'subject' && l.subject &&
+          ((prev && prev.i === l.i - 1 && prev.subject &&
+            [...stemsOf(prev.subject)].join(' ') === subjHeads.join(' ')) ||
+           staleSubjects.has(subjHeads.join(' ')) ||
+           (usedSubjects.has(subjHeads.join(' ')) && namedHere.length >= 2) ||
+           (namedHere.length >= 2 &&
+            subjHeads.some(h => CONCRETE_THINGS.has(h)))) &&
+          subjAt.length === 0 && !symbolSubject &&
+          !/^(it|he|she|they|this|that)\b/.test(capWords[0] ?? '')) {
+        const beforeStems = prefixStems[l.i - 1] ?? new Set<string>();
+        const newWords = capWords.filter((w, wi) =>
+          w.length >= 3 && !beforeStems.has(capStems[wi]));
+        if (newWords.length >= 2) {
+          staleSubjects.add(subjHeads.join(' '));
+          if (l.hero && [...stemsOf(l.hero)].every(h => subjHeads.includes(h)))
+            l.hero = '';
+          const presentLayer = l.layers.find(x =>
+            ![...stemsOf(x.object)].every(h => subjHeads.includes(h)));
+          const ABSTRACT = /^(hope|fear|love|anger|grief|sorrow|joy|time|silence|memory|memories|dream|dreams|idea|future|past|change|power|truth|life|death|word|words|sound|light|darkness|morning|evening|night|winter|summer|dawn|dusk)$/;
+          const candidate = newWords.find(w =>
+            !/(ed|ing|ly)$/.test(w) && !ABSTRACT.test(w) &&
+            !/^(the|and|but|with|from|into|over|under|past|through|toward|towards|above|below|beside|across|along|before|after|then|when|while|every|each|one|two|three|first|second|last|new|old|wet|dry|big|small|long|high|deep|dark|bright|quiet|loud|warm|cold|full|empty|single|whole|other|same|more|most|many|much|very|just|only|still|again|away|back|down|out|off)$/.test(w));
+          if (presentLayer) {
+            l.subject = presentLayer.object;
+            l.visual = l.layers.map(x => x.object).join(' ');
+            l.cueWord = presentLayer.cueWord;
+          } else if (candidate) {
+            l.subject = candidate;
+            l.visual = candidate;
+            l.action = '';
+            l.cueWord = candidate;
+            if (l.sfx && subjHeads.some(h => stemsOf(l.sfx!).has(h))) l.sfx = null;
+          } else {
+            l.grammar = 'typography';
+            l.subject = '';
+            l.visual = '';
+            l.action = '';
+            l.sfx = null;
+          }
+        }
+      }
+    }
+    // Stale type/visual (owner verdict live 9638a16: one
+    // illustration repeating, no composition): the subject
+    // can be repaired while the model's hero ("The Boat")
+    // and visual ("boat on river") repeat over every later
+    // line — and visual is what beyond-library illustration
+    // draws and caches, so the same picture returns even
+    // with correct subjects and layers. A hero this caption
+    // does not speak, repeated from an earlier line, drops;
+    // a visual whose things this caption does not name,
+    // while the scene's own subject/layers are named here,
+    // is replaced by those named things. Spoken hero and
+    // grounded visual stay.
+    {
+      const capWords = (captions[l.i] ?? '').toLowerCase()
+        .replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter(Boolean);
+      const capStems = new Set(capWords.map(stem));
+      if (k > 0 && l.hero && !/\d/.test(l.hero) &&
+          (l.hero.toLowerCase() === lines[k - 1].hero.toLowerCase() ||
+           staleHeroes.has(l.hero.toLowerCase()) ||
+           usedHeroes.has(l.hero.toLowerCase()) ||
+           [...stemsOf(l.hero)].some(h => CONCRETE_THINGS.has(h))) &&
+          ![...stemsOf(l.hero)].some(h => capStems.has(h))) {
+        staleHeroes.add(l.hero.toLowerCase());
+        l.hero = '';
+      }
+      const visualKey = l.visual.toLowerCase().replace(/\s+/g, ' ').trim();
+      const visualHeads = [...stemsOf(l.visual)];
+      const visualGrounded = visualHeads.some(h => capStems.has(h));
+      const ownThings = l.layers.length
+        ? l.layers.map(x => x.object).join(' ')
+        : l.subject;
+      if (l.visual && ownThings && !visualGrounded &&
+          (usedVisuals.has(visualKey) || k > 0) &&
+          [...stemsOf(ownThings)].some(h => capStems.has(h))) {
+        l.visual = ownThings;
+        if (l.action && ![...stemsOf(l.action)].some(h => capStems.has(h)) &&
+            ![...stemsOf(ownThings)].some(h => stemsOf(l.action).has(h)))
+          l.action = '';
+      }
+      if (l.hero) usedHeroes.add(l.hero.toLowerCase());
+      if (l.subject) usedSubjects.add([...stemsOf(l.subject)].join(' '));
+      if (l.visual) usedVisuals.add(l.visual.toLowerCase().replace(/\s+/g, ' ').trim());
     }
     // Typography only when needed, model-supplied too: a
     // hero that merely names an object already composed as
@@ -4160,13 +4608,17 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
       // model's own hero just failed (subject can be the line).
       const capWords = (captions[l.i] ?? '').toLowerCase().replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter(Boolean);
       const subjWords = subjHero.toLowerCase().split(/\s+/).filter(Boolean);
-      const subjNums = (subjHero.match(/\d+(?:\.\d+)?/g) ?? []).map(Number);
-      const capNums = ((captions[l.i] ?? '').replace(/,/g, '').match(/\d+(?:\.\d+)?/g) ?? []).map(Number);
+      const subjNums = figureValues(subjHero)
+        .filter(n => !(n === 1 && /^(a|an|one)$/.test(subjWords[0] ?? '')));
+      const capNums = figureValues(captions[l.i] ?? '');
       // Word-numbers too: subject "forty seedlings" over a line
       // that said ninety would put the invented figure on screen
       // through the fallback the model's own hero just failed.
+      // The same figure in the other form ("forty taka" over
+      // "40 taka") is spoken, not invented.
       const subjWordNumInvented = subjWords.some(w => (w in WORD_NUM || w in MULTIPLIER) &&
-        !['a', 'an', 'one'].includes(w) && !capWords.includes(w));
+        !['a', 'an', 'one'].includes(w) && !capWords.includes(w) &&
+        !subjNums.every(n => capNums.includes(n)));
       // Same anchor as the hero gate above: an invented
       // subject ("festival market" over corporations) must
       // not walk back in as fallback type. A subject named
@@ -4202,6 +4654,38 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
   // line is exactly the forced animation the owner rejected
   // (2026-12-24). Variety comes from subject/composition change,
   // not from moving a camera the line did not earn.
+  // Frozen emotion: a lazy model that repeats one emotion
+  // (calm on every line) was never checked against the
+  // caption, and the bridge lets model emotion drive BGM
+  // sections, motion pace and accent — one calm/slow bed
+  // under a disaster, a funeral and a celebration alike
+  // (owner verdict: BGM does not match the scene). Only a
+  // frozen run is repaired, and only where the caption
+  // itself carries strong contrary evidence; a genuinely
+  // calm script and a model that varies its emotion are
+  // both left exactly as directed.
+  const EMOTION_EVIDENCE: [ModelEmotion, RegExp][] = [
+    ['urgent', /\b(hurry|evacuate|escape now|right now|immediately|before it'?s too late)\b/i],
+    ['fear', /\b(gave way|swept (into|away|off)|terrified|trembling|trapped|collapsed|drowning|screamed|panic|choked on)\b/i],
+    ['sad', /\b(never (returned|came home|came back)|died|funeral|wept|mourning|lost (their|his|her) homes?)\b/i],
+    ['joy', /\b(cheered|laughed|celebrated|dancing with joy)\b|\bfinally\b[^.]*\b(reached|arrived|came|got)\b/i],
+    ['wonder', /\b(nobody knew|no one knew|mystery|what waited|for the first time|unbelievable)\b/i],
+    ['calm', /\b(quiet|peaceful|sleeping|gentle breeze|still water)\b/i],
+  ];
+  for (let k = 0; k < lines.length;) {
+    let end = k + 1;
+    while (end < lines.length && lines[end].emotion === lines[k].emotion
+      && lines[end].i === lines[end - 1].i + 1) end++;
+    if (end - k >= 3) {
+      for (let j = k; j < end; j++) {
+        const cap = captions[lines[j].i] ?? '';
+        const hit = EMOTION_EVIDENCE.find(([e, re]) =>
+          e !== lines[j].emotion && re.test(cap));
+        if (hit) lines[j].emotion = hit[0];
+      }
+    }
+    k = end;
+  }
   return { topic: str(r.topic, 120), arc: str(r.arc, 240), bgmMood: str(r.bgmMood, 80), lines, model };
 }
 
@@ -4210,7 +4694,7 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
  * transition/camera run that straddles two chunks survived —
  * the exact same-clip feel at every 10-line seam of a long
  * video. Applied to the merged plan; first of a run is kept. */
-export function repairModelContinuity(lines: ModelPlanLine[]): ModelPlanLine[] {
+export function repairModelContinuity(lines: ModelPlanLine[], captions: string[] = []): ModelPlanLine[] {
   const out = [...lines].sort((a, b) => a.i - b.i);
   // A plan cached before the dissolve/blur ban must not smuggle
   // them back in on reload.
@@ -4220,6 +4704,44 @@ export function repairModelContinuity(lines: ModelPlanLine[]): ModelPlanLine[] {
     if (l.eyebrow && l.eyebrow === out[k - 1].eyebrow &&
         !REALITY_EYEBROW.test(l.eyebrow)) l.eyebrow = '';
     if (l.bg && l.bg === out[k - 1].bg) l.bg = null;
+    // Frozen accent across the seam too: validate drops
+    // near-twin accents inside a chunk, but a chunk opening
+    // on the previous chunk's accent colour repeats the
+    // type/graphic colour over the seam scene.
+    if (l.accent && out[k - 1].accent) {
+      const rgb = (h: string) => [1, 3, 5].map(x => parseInt(h.slice(x, x + 2), 16));
+      const a = rgb(l.accent), b = rgb(out[k - 1].accent!);
+      if (a.every(Number.isFinite) && b.every(Number.isFinite) &&
+          Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < 24)
+        l.accent = null;
+    }
+    // Stale subject repeat across the seam (owner verdict
+    // live 9638a16: one illustration repeating): validate
+    // repairs repeats inside a chunk, but the first line of
+    // a chunk repeating the previous chunk's subject over a
+    // caption that never mentions it survived the merge.
+    const cap = (captions[l.i] ?? '').toLowerCase()
+      .replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter(Boolean);
+    const fold = (w: string) => w.replace(/ies$/, 'y').replace(/(ses|xes|zes|ches|shes)$/, 's').replace(/s$/, '');
+    const subjWords = l.subject.toLowerCase().split(/\s+/).filter(Boolean);
+    if (cap.length && l.grammar === 'subject' && l.subject &&
+        l.subject.toLowerCase() === out[k - 1].subject.toLowerCase() &&
+        !cap.some(w => subjWords.some(s => fold(w) === fold(s))) &&
+        !/^(it|he|she|they|this|that)$/.test(cap[0])) {
+      const prevCap = new Set((captions[l.i - 1] ?? '').toLowerCase()
+        .replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter(Boolean).map(fold));
+      const fresh = cap.filter(w => w.length >= 3 && !prevCap.has(fold(w)));
+      const candidate = fresh.find(w =>
+        !/(ed|ing|ly)$/.test(w) &&
+        !/^(the|and|but|with|from|into|over|under|past|through|toward|towards|above|below|beside|across|along|before|after|then|when|while|every|each|hope|fear|love|anger|grief|time|silence|memory|dream|future|change|power|morning|evening|night|winter|summer|dawn|dusk|wet|dry|big|small|long|high|deep|dark|bright|quiet|warm|cold|full|empty|single|whole|other|same|more|most|many|much|very|just|only|still|again|away|back|down|out|off)$/.test(w));
+      if (fresh.length >= 2 && candidate) {
+        if (l.hero && subjWords.includes(l.hero.toLowerCase())) l.hero = '';
+        l.subject = candidate;
+        l.visual = candidate;
+        l.action = '';
+        l.cueWord = candidate;
+      }
+    }
     if (k >= 2 && l.transition !== 'cut' && out[k - 1].i === l.i - 1 && out[k - 2].i === l.i - 2 &&
         l.transition === out[k - 1].transition && l.transition === out[k - 2].transition)
       l.transition = 'cut';
@@ -4463,7 +4985,12 @@ function readCachedQwenPlan(captions: string[], durations: number[], aspect = '1
     // this video with another script's plan. Verify the exact
     // captions/durations/aspect inside; legacy bare plans (no
     // wrapper) are dropped once and re-planned, never trusted.
-    if (wrapped.v !== 2 || wrapped.aspect !== aspect ||
+    // v3 (owner verdict live 9638a16): v2 plans predate the
+    // layers schema — revalidating them filled layers:[] and
+    // the same script rebuilt one-object scenes forever from
+    // cache, never re-planning. Old plans are dropped once
+    // and re-planned with layers, never trusted.
+    if (wrapped.v !== 3 || wrapped.aspect !== aspect ||
         JSON.stringify(wrapped.captions) !== JSON.stringify(captions) ||
         JSON.stringify(wrapped.durations) !== JSON.stringify(durations.map(d => Math.round(d * 2) / 2)))
       return null;
@@ -4767,11 +5294,11 @@ async function planWithQwenInner(
       progress(all.length);
   }
   if (!all.length) return null;
-  const result: ModelScenePlan = { topic, arc, bgmMood, lines: repairModelContinuity(all), model };
+  const result: ModelScenePlan = { topic, arc, bgmMood, lines: repairModelContinuity(all, captions), model };
   // Cache partial plans too: they are the next build's resume
   // seed (missing lines only), and cachedQwenPlan still only
   // trusts a complete plan for reload re-direct.
-  cacheSet(cacheKey(captions, durations, opts.aspect), JSON.stringify({ v: 2, captions, durations: durations.map(d => Math.round(d * 2) / 2), aspect: opts.aspect ?? '16:9', plan: result }));
+  cacheSet(cacheKey(captions, durations, opts.aspect), JSON.stringify({ v: 3, captions, durations: durations.map(d => Math.round(d * 2) / 2), aspect: opts.aspect ?? '16:9', plan: result }));
   return result;
 }
 

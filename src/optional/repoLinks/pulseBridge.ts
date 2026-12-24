@@ -277,8 +277,8 @@ export function relationZone(aspect: BridgeAspect, text: Zone): Zone {
   // Taller zone: the art's drawing sits low in its frame, so a
   // short zone squashed composed elements into a bottom strip
   // (proof sheet 2026-12-24). Bottom stays at the caption reserve.
-  return leftText ? { x: 8, y: 47, width: 30, height: 34 }
-    : { x: 62, y: 47, width: 30, height: 34 };
+  return leftText ? { x: 6, y: 43, width: 32, height: 38 }
+    : { x: 62, y: 43, width: 32, height: 38 };
 }
 /** Third element sits smaller, toward frame centre from the
  * relation corner, clear of the caption reserve. */
@@ -287,8 +287,8 @@ export function tertiaryZone(aspect: BridgeAspect, text: Zone): Zone {
     ? { x: 8, y: 58, width: 30, height: 20 }
     : { x: 8, y: 10, width: 30, height: 20 };
   const leftText = text.x + text.width / 2 < 50;
-  return leftText ? { x: 36, y: 52, width: 24, height: 28 }
-    : { x: 40, y: 52, width: 24, height: 28 };
+  return leftText ? { x: 39, y: 46, width: 27, height: 34 }
+    : { x: 34, y: 46, width: 27, height: 34 };
 }
 const overlaps = (a: Zone, b: Zone) =>
   a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
@@ -387,6 +387,36 @@ export function meaningfulHero(caption: string, hero: string, subjectLabel?: str
 }
 const GENERIC_EYEBROW = /^(?:THE OPENING|WHERE IT STARTS|FIRST,? THIS|THE FIRST SCENE|THE QUESTION|THE ANSWER|WHAT IT MEANS|THE REVEAL|REMEMBER THIS|THE LAST WORD|WHAT REMAINS|THE COMPARISON|THE STORY|IN THE END|THE END|PICTURE THIS|EVERYTHING SHIFTS|THE MEASURE|THE TURN|THE MOMENT)$/;
 const EYEBROW_VERBISH = /^(?:become|becomes|became|fond|actually|particularly|really|just|very|quite|rather|almost|even|still|already|also|only|ever|never|always|often|look|looks|looking|sound|sounds|seem|seems|feel|feels|get|gets|got|make|makes|made|take|takes|keep|keeps|start|starts|tell|telling|show|shows|wait|idea|thing|way|moment|story|like|every|each|while|past|near|behind|honest|better|worse|more|most|less|much|many|own|same|other|another|first|last|next|over|under|into|onto|upon|about|above|below|between|through|across|against|along|around|before|after|since|until|than|then|there|here|where|when|what|which|whose|whom)$/;
+/** Words that can never head a rebuilt eyebrow: irregular/base
+ * verbs, prenominal modifiers and number words. The rebuild used
+ * to lift the first two content words whatever they were —
+ * RUN SUMMER, FROZE OVERNIGHT, SINGLE LIT, BURNT TAUGHT,
+ * FORTY TREES (probe 2026-12-24): a sentence fragment set as
+ * typography is exactly the random type the owner rejected.
+ * Only plausible context nouns may rebuild an eyebrow. */
+const EYEBROW_NON_NOUN = new Set(('run runs ran come comes came go goes went cross crosses crossed reach reaches reached arrive arrives arrived leave leaves left wait waits waited plant plants planted count counts counted buy buys bought sell sells sold keep keeps kept make makes made take takes took give gives gave bring brings brought carry carries carried watch watches watched warn warns warned lock locks locked close closes closed open opens opened rise rises rose fall falls fell grow grows grew sink sinks sank flow flows flowed drift drifts drifted shake shakes shook cool cools cooled double doubles doubled lit taught froze sold bought kept brought took gave went came saw seen made found left felt became began spoke written wrote sang sung slept woke fallen shook stood sat ran grown risen sunk drank drunk ate eaten won lost paid sent built caught thought heard told held meant spent drew drawn drove driven rode ridden hid hidden blew blown broke broken chose chosen forgot forgotten hung led lent read shone shot stole stolen swam swum tore torn wore worn bound dug fed fought laid lay slid stuck struck swore sworn swung understood withdrew wound ' +
+  'single burnt overnight away alone asleep awake alive local rural urban modern traditional natural global national regional ' +
+  'three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety hundred thousand million billion dozen half twice').split(' '));
+/** Things the line says are ABSENT never name its eyebrow:
+ * "without a bridge, children crossed…" rebuilt BRIDGE
+ * CHILDREN, "without a single drop of electricity" rebuilt
+ * WATER SINGLE (probe 2026-12-24). The negated phrase's nouns
+ * are removed; "not only…" asserts, so it negates nothing. */
+function eyebrowNegatedWords(caption: string): Set<string> {
+  const out = new Set<string>();
+  for (const m of caption.toLowerCase().matchAll(/\b(without|no|not|never)\s+([^,.;]+)/g)) {
+    if (m[1] === 'not' && /^(?:only|just|merely)\b/.test(m[2])) continue;
+    for (const w of heroWordsOf(m[2]).slice(0, 6)) {
+      // A modifier inside the negated phrase ("a single drop of
+      // electricity") is skipped, not a boundary; a verb ends it
+      // ("no bridge crosses…" negates the bridge alone).
+      if (HERO_FILLER.has(w) || HERO_ADJECTIVE_ONLY.has(w) || w === 'single') continue;
+      if (EYEBROW_NON_NOUN.has(w) || EYEBROW_VERBISH.test(w) || /(?:ing|ed|ly)$/.test(w)) break;
+      out.add(w.replace(/s$/, ''));
+    }
+  }
+  return out;
+}
 export function meaningfulEyebrow(caption: string, eyebrow: string, hero: string, subjectLabel?: string | null): string {
   const clean = eyebrow.trim().toUpperCase();
   const heroSet = new Set(heroWordsOf(hero).map(w => w.replace(/s$/, '')));
@@ -397,7 +427,15 @@ export function meaningfulEyebrow(caption: string, eyebrow: string, hero: string
   // template is unnecessary typography — rebuild it from this
   // line's own context, or drop it entirely. No eyebrow is
   // better than a random one (owner verdict 2026-12-24).
-  const eyeBad = !clean || GENERIC_EYEBROW.test(clean)
+  // Grounding: an eyebrow naming a thing this line never says
+  // ("FACTORY" over "But I have a question. Clean where?" —
+  // played proof 2026-12-24) is random type, however plausible
+  // it was in the previous scene. Every content word must be
+  // spoken in this caption or be the subject's own label.
+  const captionSet = new Set(heroWordsOf(caption).map(w => w.replace(/s$/, '')));
+  const ungrounded = eyeWords.some(w => !HERO_FILLER.has(w)
+    && !captionSet.has(w.replace(/s$/, '')));
+  const eyeBad = !clean || GENERIC_EYEBROW.test(clean) || ungrounded
     || eyeWords.some(w => heroSet.has(w.replace(/s$/, '')))
     || eyeWords.every(w => HERO_FILLER.has(w) || HERO_ADJECTIVE_ONLY.has(w) || EYEBROW_VERBISH.test(w) || /ly$/.test(w))
     || eyeWords.some(w => EYEBROW_VERBISH.test(w) || /ly$/.test(w));
@@ -408,15 +446,19 @@ export function meaningfulEyebrow(caption: string, eyebrow: string, hero: string
   const actor = caption.match(/\b([a-z]{4,}s)\s+(?:have|has|had|do|does|did|are|were|will|would|can|could|say|says|said|use|uses|make|makes|want|wants|need|needs)\b/i)?.[1];
   if (actor && !HERO_FILLER.has(actor.toLowerCase())
     && !heroSet.has(actor.toLowerCase().replace(/s$/, ''))) return actor.toUpperCase();
-  const rest = heroWordsOf(caption).filter(w => w.length > 2 && !HERO_FILLER.has(w)
+  const negated = eyebrowNegatedWords(caption);
+  const rest = [...new Set(heroWordsOf(caption).filter(w => w.length > 2 && !HERO_FILLER.has(w)
     && !heroSet.has(w.replace(/s$/, ''))
+    && !negated.has(w.replace(/s$/, ''))
     && !HERO_ADJECTIVE_ONLY.has(w) && !EYEBROW_VERBISH.test(w)
+    && !EYEBROW_NON_NOUN.has(w)
     && !/(?:ing|ed|ly)$/.test(w)
-    && !/^(?:imagine|picture|look|see|watch|listen|bend|bends|open|opens|woke|wakes|carries|carry|breathe|breathes|counts|count|rises|rising|stays|stay|turning|turns|fond)$/.test(w));
+    && !/^(?:imagine|picture|look|see|watch|listen|bend|bends|open|opens|woke|wakes|carries|carry|breathe|breathes|counts|count|rises|rising|stays|stay|turning|turns|fond)$/.test(w)))];
   if (rest.length >= 2) return rest.slice(0, 2).join(' ').toUpperCase();
   if (rest.length === 1) return rest[0].toUpperCase();
   const subjectWords = heroWordsOf(subjectLabel ?? '')
-    .filter(w => !heroSet.has(w.replace(/s$/, '')) && !HERO_FILLER.has(w));
+    .filter(w => !heroSet.has(w.replace(/s$/, '')) && !HERO_FILLER.has(w)
+      && captionSet.has(w.replace(/s$/, '')));
   if (subjectWords.length) return subjectWords.join(' ').toUpperCase();
   return '';
 }
@@ -450,19 +492,77 @@ export function calmBackground(a: string, b: string): [string, string] {
   return [ca, cb];
 }
 
+/** Topic-matched designed background (owner verdict live
+ * 9638a16: "background super bad, random, unrelated to the
+ * audio/script, faded whiteish full white"). Root causes:
+ * the design world was picked with a RANDOM seed while
+ * excluding last build's world, several worlds are near-white
+ * paper, calmBackground rested everything toward warm paper,
+ * and a pale Qwen bg overrode the world outright. The ground
+ * now comes from what the line is ABOUT — corporate/industrial
+ * slate-indigo, clean/nature teal-green, technology deep
+ * blue, mountain blue-grey, sea deep teal, question plum —
+ * deep enough to be a designed colour, never faded white.
+ * The world still tints it; neighbours still separate. */
+export function topicBackground(caption: string, kind: string | null,
+  concept: string | null): [string, string] {
+  const text = `${caption} ${kind ?? ''} ${concept ?? ''}`;
+  const families: [RegExp, [string, string]][] = [
+    [/\b(?:corporations?|companies|company|industrial|factory|factories|advertisement|product|brand|market|money|business|office|guardian of nature)\b/i, ['#2A3A63', '#1C2949']],
+    [/\b(?:clean|green|solar|climate|forest|nature|tree|leaf|leaves|environment|carbon|emission|future)\b/i, ['#1E5B4A', '#143F36']],
+    [/\b(?:technology|computer|digital|data|transportation|transport|bus|bicycle|train|journey|future)\b/i, ['#17456B', '#102F4D']],
+    [/\b(?:mountains?|hills?|peaks?|valley|everest)\b/i, ['#33566E', '#223C52']],
+    [/\b(?:sea|ocean|underwater|waves?|river|rain|water|lake|coast|harbou?r)\b/i, ['#0E4D64', '#093A52']],
+    [/\b(?:village|home|family|kitchen|food|bread|bakery|market woman|farm|field|garden)\b/i, ['#6B4A2A', '#4A3018']],
+    [/\b(?:night|dark|space|star|moon|mars|galaxy|deep|depth)\b/i, ['#23204E', '#171438']],
+    [/\b(?:question|why|where|what if|wonder|mystery)\b/i, ['#3B2A5E', '#281C46']],
+    [/\b(?:danger|warning|risk|crisis|fire|smoke|pollution|death|gone|empty)\b/i, ['#5E2A33', '#40202A']],
+  ];
+  return families.find(([rx]) => rx.test(text))?.[1] ?? ['#2E4057', '#1F2E42'];
+}
+
 /** SRT word timing (owner 2026-12-24: every layer coming at the
  * same time is not a real video). Each layer lands when its word is
  * spoken: word position in the caption over the scene duration
  * (PulseCut caption sync untouched). World establishes first, then
  * eyebrow, hero, relation object, body — on their words. */
+/** First PRESENT mention of a cue, as an occurrence index into
+ * its hits. A thing the line first names as absent and later
+ * brings in ("No boat came that winter, but the boat returned")
+ * must land on the present mention, not arrive while the
+ * narration is still saying it is not there (probe 2026-12-24:
+ * boat layer entered at 0.48s on "No boat"). All mentions
+ * absent keeps the first — the layer still establishes. */
+export function presentOccurrence(words: string[], hits: number[]): number {
+  const absent = (idx: number) =>
+    words.slice(Math.max(0, idx - 3), idx)
+      .some(w => /^(?:no|none|without|never|not)$/.test(w))
+    || /^(?:gone|missing|absent)$/.test(words[idx + 2] ?? '')
+      && /^(?:was|were|is|are)$/.test(words[idx + 1] ?? '');
+  const present = hits.findIndex(idx => !absent(idx));
+  return present < 0 ? 0 : present;
+}
+
 export function wordTime(caption: string, needle: string, duration: number): number {
   const words = caption.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter(Boolean);
   const n = needle.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter(Boolean)[0];
-  const idx = n ? words.findIndex(w => w === n || w.startsWith(n) || n.startsWith(w)) : -1;
+  const hits = n ? words.map((w, j) => ({ w, j }))
+    .filter(({ w }) => w === n || w.startsWith(n) || n.startsWith(w))
+    .map(({ j }) => j) : [];
+  const idx = hits.length ? hits[presentOccurrence(words, hits)] : -1;
   if (idx < 0 || !words.length) return snapFrameTime(0.15);
-  // On the 60fps rendering grid: the layer lands on the same
-  // frame in preview and in the rendered file (no jitter).
-  return snapFrameTime(Math.min(duration - 0.6, Math.max(0.1, idx / words.length * duration)));
+  // Speech does not fill the whole scene: a 2-word line in a
+  // 3.2s scene is spoken in ~1s, then the scene holds. The
+  // old idx/words*duration put "energy" (word 2 of 2) at
+  // 1.6s — half the scene empty, object visible only at the
+  // end (played-proof harness 2026-12-24). Estimate the
+  // spoken span (~0.45s/word, capped by the scene) and land
+  // the layer inside it; real Whisper times still win where
+  // the caller has them.
+  const speechSpan = Math.min(Math.max(0.6, duration - 0.6),
+    Math.max(0.8, words.length * 0.45));
+  return snapFrameTime(Math.min(duration - 0.6,
+    Math.max(0.1, 0.1 + idx / words.length * speechSpan)));
 }
 
 /** Word-beat entrance: the layer lands on its spoken word, but
@@ -480,30 +580,147 @@ export function wordBeatDelay(caption: string, cue: string, duration: number,
   return snapFrameTime(Math.max(0.1, Math.min(t, Math.max(0.35, duration - 1.15))));
 }
 
-export interface CaptionBeat { word: string; at: number; kind: 'grow' | 'sink' | 'vanish' | 'arrive' | 'turn' }
+export interface CaptionBeat { word: string; at: number; kind: 'grow' | 'sink' | 'vanish' | 'arrive' | 'turn';
+  wordIndex?: number; strength?: number }
 /** Caption interaction beats: the change-verbs inside the line.
  * A scene is not one object + background held for the whole
  * line (owner 2026-12-24) — when the caption says the thing
  * grows / sinks / vanishes / returns, its layer answers on
  * that word. Families only, no keyword scene invention. */
 const BEAT_FAMILIES: [CaptionBeat['kind'], RegExp][] = [
-  ['grow', /^(?:grow|grows|grew|growing|rise|rises|rose|rising|sprout|sprouts|sprouted|bloom|blooms|bloomed|expand|expands|expanded|climb|climbs|climbed|soar|soars|soared|swell|swells|swelled)$/],
-  ['sink', /^(?:sink|sinks|sank|sinking|fall|falls|fell|falling|drop|drops|dropped|descend|descends|descended|collapse|collapses|collapsed|shrink|shrinks|shrank|fade|fades|faded|decline|declines|declined)$/],
-  ['vanish', /^(?:disappear|disappears|disappeared|vanish|vanishes|vanished|gone|empty|empties|emptied|stop|stops|stopped|end|ends|ended|close|closes|closed|die|dies|died)$/],
-  ['arrive', /^(?:return|returns|returned|arrive|arrives|arrived|reach|reaches|reached|enter|enters|entered|come|comes|came|appear|appears|appeared|open|opens|opened|begin|begins|began|start|starts|started)$/],
-  ['turn', /^(?:turn|turns|turned|cross|crosses|crossed|leave|leaves|left|pass|passes|passed|move|moves|moved|change|changes|changed|become|becomes|became)$/],
+  // Quantity/phase verbs belong here too (probe 2026-12-24:
+  // "prices doubled", "the river dried up", "the ice melted"
+  // answered nothing — the layer sat still through the line's
+  // whole change). Bare "dry" is an adjective ("the dry
+  // fields"), so only its verb forms answer; "burn" answers
+  // only with a plain object after it (see captionBeats), so
+  // a candle burning in the home does not vanish.
+  // Everyday narration change-verbs belong here too (probe
+  // 2026-12-24: "the gate shut", "snow covered the trees",
+  // "the river flowed", "clouds gathered", "the road widened"
+  // all answered nothing). Mist/fog lifting or clearing is a
+  // vanishing of the mist, guarded to those subjects in
+  // captionBeats so "workers cleared the road" does not
+  // vanish the road.
+  ['grow', /^(?:grow|grows|grew|growing|grown|rise|rises|rose|rising|risen|sprout|sprouts|sprouted|bloom|blooms|bloomed|expand|expands|expanded|climb|climbs|climbed|soar|soars|soared|swell|swells|swelled|swollen|double|doubles|doubled|doubling|triple|triples|tripled|increase|increases|increased|increasing|multiply|multiplies|multiplied|fill|fills|filled|filling|brighten|brightens|brightened|flood|floods|flooded|flooding|overflow|overflows|overflowed|improve|improves|improved|widen|widens|widened|widening|spread|spreads|spreading|gather|gathers|gathered|gathering)$/],
+  ['sink', /^(?:sink|sinks|sank|sinking|sunk|fall|falls|fell|falling|fallen|drop|drops|dropped|descend|descends|descended|collapse|collapses|collapsed|shrink|shrinks|shrank|shrunk|fade|fades|faded|decline|declines|declined|halve|halves|halved|decrease|decreases|decreased|decreasing|melt|melts|melted|melting|dry|dries|dried|drying|thaw|thaws|thawed|thawing|darken|darkens|darkened|worsen|worsens|worsened|break|breaks|broke|broken|narrow|narrows|narrowed|narrowing|thin|thins|thinned|thinning|shatter|shatters|shattered|shattering|snap|snaps|snapped|snapping|crash|crashes|crashed|crashing)$/],
+  ['vanish', /^(?:disappear|disappears|disappeared|vanish|vanishes|vanished|gone|empty|empties|emptied|stop|stops|stopped|end|ends|ended|close|closes|closed|shut|shuts|shutting|slam|slams|slammed|die|dies|died|burst|bursts|bursting|explode|explodes|exploded|exploding|burn|burns|burned|burnt|burning|cover|covers|covered|covering|lift|lifts|lifted|lifting|clear|clears|cleared|clearing)$/],
+  ['arrive', /^(?:return|returns|returned|arrive|arrives|arrived|reach|reaches|reached|enter|enters|entered|come|comes|came|appear|appears|appeared|open|opens|opened|begin|begins|began|begun|start|starts|started|light|lights|lit|woke|landed|landing|heal|heals|healed|recover|recovers|recovered)$/],
+  ['turn', /^(?:turn|turns|turned|cross|crosses|crossed|leave|leaves|left|pass|passes|passed|move|moves|moved|change|changes|changed|become|becomes|became|crack|cracks|cracked|freeze|freezes|froze|freezing|drift|drifts|drifted|drifting|flow|flows|flowed|flowing|sail|sails|sailed|sailing|roll|rolls|rolled|rolling|scatter|scatters|scattered|scattering|blow|blows|blew|blowing|boil|boils|boiled|boiling|fly|flies|flew|flying|swim|swims|swam|swimming|jump|jumps|jumped|jumping|leap|leaps|leapt|leaping|split|splits|splitting|merge|merges|merged|merging|join|joins|joined|joining|separate|separates|separated|separating)$/],
+];
+/** Irregular participles are change-verbs only with their
+ * auxiliary: "the boat has sunk / was sunk" is an event the
+ * layer answers; "the fallen lighthouse rose" is an adjective
+ * and must not sink the lighthouse before it rises. */
+const BEAT_PARTICIPLES = /^(?:grown|risen|swollen|sunk|fallen|shrunk|begun)$/;
+/** Phrasal change-verbs: the particle carries the change, so
+ * the bare verb is no beat at all ("the boat carried the
+ * children across the river" is transport, present) while
+ * "the boat was carried away", "the flood washed the village
+ * away", "the workers tore the bridge down", "she brought
+ * the boat back" are the line's whole change and answered
+ * nothing (probe 2026-12-24 — the known phrasal-passive gap,
+ * and its active twin). Away/down/off vanish the thing;
+ * back arrives it. The particle may sit right after the verb
+ * ("carried away the boat", passive "was carried away") or
+ * after its object ("carried the boat away", "blew the roof
+ * off"). */
+const PHRASAL_BEATS: [CaptionBeat['kind'], RegExp, RegExp][] = [
+  ['vanish', /^(?:carry|carries|carried|carrying|sweep|sweeps|swept|sweeping|wash|washes|washed|washing|take|takes|took|taken|send|sends|sent|drive|drives|drove|driven|throw|throws|threw|thrown|chase|chases|chased|push|pushes|pushed|go|goes|went)$/, /^away$/],
+  ['vanish', /^(?:tear|tears|tore|torn|cut|cuts|cutting|knock|knocks|knocked|pull|pulls|pulled|bring|brings|brought)$/, /^down$/],
+  ['vanish', /^(?:blow|blows|blew|blown|blowing|tear|tears|tore|torn|cut|cuts|cutting|knock|knocks|knocked|wash|washes|washed|washing)$/, /^off$/],
+  ['arrive', /^(?:bring|brings|brought|carry|carries|carried|carrying|send|sends|sent|take|takes|took|taken|drive|drives|drove|driven|pull|pulls|pulled)$/, /^back$/],
+  // A turn verb with an away particle is a leaving, not a
+  // turning in place: "the boat drifted away", "the wind blew
+  // the roof away" vanish the thing that leaves.
+  ['vanish', /^(?:drift|drifts|drifted|drifting|sail|sails|sailed|sailing|roll|rolls|rolled|rolling|blow|blows|blew|blown|blowing|float|floats|floated|floating)$/, /^(?:away|off|down)$/],
+  // Direction phrasals are everyday narration change with no
+  // bare-verb family (probe 2026-12-24: "the price went up",
+  // "the sun went down", "the candle went out", "she put out
+  // the lamp", "the house caught fire", "the river ran dry",
+  // "the money ran out", "the boat set out at dawn", "the
+  // river slowed down" all answered nothing — the layer sat
+  // still through the line's whole change). Context guards in
+  // phrasalKind keep the idioms out: a burning thing going
+  // out vanishes while a boat going out departs; putting out
+  // a hand/book/sign is not extinguishing; running out is a
+  // resource ending, not children running out of the house.
+  ['grow', /^(?:go|goes|went|going|gone)$/, /^up$/],
+  ['sink', /^(?:go|goes|went|going|gone)$/, /^down$/],
+  ['turn', /^(?:go|goes|went|going|gone)$/, /^out$/],
+  ['vanish', /^(?:put|puts|putting)$/, /^out$/],
+  ['arrive', /^(?:catch|catches|caught|catching)$/, /^fire$/],
+  ['sink', /^(?:run|runs|ran|running)$/, /^dry$/],
+  ['vanish', /^(?:run|runs|ran|running)$/, /^out$/],
+  ['turn', /^(?:set|sets|setting)$/, /^(?:out|off)$/],
+  ['arrive', /^(?:set|sets|setting)$/, /^in$/],
+  ['sink', /^(?:calm|calms|calmed|calming|slow|slows|slowed|slowing)$/, /^down$/],
+  // More everyday direction phrasals (probe 2026-12-24: "the
+  // plane took off", "prices came down" arrived upward, "the
+  // cat climbed down" grew, "the children woke up", "she sat
+  // down", "the soup cooled down", "the lights went off"
+  // lit the lights, "she turned off the radio", "the boat
+  // slipped away" all answered nothing or the wrong way).
+  // Context guards in phrasalKind keep the idioms out:
+  // taking off a coat vanishes the coat, not a departure;
+  // turning on a person is not switching a lamp on.
+  ['grow', /^(?:take|takes|took|taken|taking)$/, /^off$/],
+  ['sink', /^(?:come|comes|came|coming)$/, /^down$/],
+  ['grow', /^(?:come|comes|came|coming)$/, /^up$/],
+  ['sink', /^(?:climb|climbs|climbed|climbing)$/, /^down$/],
+  ['arrive', /^(?:wake|wakes|woke|waking|stand|stands|stood|standing)$/, /^up$/],
+  ['sink', /^(?:sit|sits|sat|sitting)$/, /^down$/],
+  ['sink', /^(?:cool|cools|cooled|cooling)$/, /^down$/],
+  ['grow', /^(?:warm|warms|warmed|warming|heat|heats|heated|heating)$/, /^up$/],
+  ['arrive', /^(?:go|goes|went|going|gone|turn|turns|turned|turning)$/, /^on$/],
+  ['vanish', /^(?:go|goes|went|going|gone|turn|turns|turned|turning)$/, /^off$/],
+  ['vanish', /^(?:slip|slips|slipped|slipping)$/, /^away$/],
+  ['sink', /^(?:slip|slips|slipped|slipping)$/, /^into$/],
+  ['arrive', /^(?:pick|picks|picked|picking)$/, /^up$/],
+  ['sink', /^(?:put|puts|putting)$/, /^down$/],
+  ['sink', /^(?:die|dies|died|dying)$/, /^down$/],
+  ['vanish', /^(?:fade|fades|faded|fading)$/, /^away$/],
+  ['vanish', /^(?:break|breaks|broke|broken|breaking)$/, /^up$/],
 ];
 export function captionBeats(caption: string, duration: number,
-  resolve?: (word: string) => number | null): CaptionBeat[] {
+  resolve?: (word: string, occurrence: number) => number | null): CaptionBeat[] {
   const words = caption.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter(Boolean);
   // A beat the line negates, imagines or only asks about must
   // not happen on screen (probe 2026-12-24: "the boat did not
   // sink" sank the boat). Negation/hypothesis scope is the few
   // words before the verb, so "did not sink, it rose" still
-  // answers "rose"; a question line gets no enacted beat.
-  if (/\?\s*$/.test(caption.trim())) return [];
+  // answers "rose"; a questioned change gets no enacted beat.
+  // Question scope is its sentence, not the whole caption
+  // (probe 2026-12-24: "Did the boat sink? The lighthouse
+  // rose" sank the boat — only a trailing "?" was checked —
+  // while the declarative answer must still answer).
+  const questioned = new Set<number>();
+  {
+    let wordAt = 0;
+    for (const part of caption.split(/(?<=[.!?])\s+/)) {
+      const count = part.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, ' ')
+        .split(/\s+/).filter(Boolean).length;
+      if (/\?\s*$/.test(part.trim()))
+        for (let k = wordAt; k < wordAt + count; k++) questioned.add(k);
+      wordAt += count;
+    }
+  }
+  // Token spans, so clause punctuation the word list strips
+  // can still bound a scope ("prices rise, next year they
+  // fall" — the comma makes next year the fall's, not the
+  // rise's; probe 2026-12-24).
+  const spans = [...caption.matchAll(/[\p{L}\p{N}]+/gu)]
+    .map(m => ({ start: m.index ?? 0, end: (m.index ?? 0) + m[0].length }));
+  const punctBetween = (a: number, b: number) => spans[a] && spans[b]
+    && /[,;:]/.test(caption.slice(spans[a].end, spans[b].start));
   const negated = (idx: number) => {
-    const before = words.slice(Math.max(0, idx - 3), idx);
+    // A contrast boundary ends negation scope: "did not sink
+    // but rose" asserts the rise (probe 2026-12-24: both beats
+    // were suppressed, the layer never answered the line).
+    let from = Math.max(0, idx - 3);
+    for (let j = idx - 1; j >= from; j--)
+      if (/^(?:but|yet|however)$/.test(words[j])) { from = j + 1; break; }
+    const before = words.slice(from, idx);
     // "not only/just/merely sank, it vanished" ASSERTS the sink
     // (probe 2026-12-24: the asserted beat was suppressed, only
     // "vanished" answered). That "not" scopes the "only", not
@@ -516,16 +733,510 @@ export function captionBeats(caption: string, duration: number,
   };
   const imagined = (idx: number) => words.slice(Math.max(0, idx - 4), idx)
     .some(w => /^(?:if|would|could|might|maybe|perhaps|imagine|suppose)$/.test(w));
+  // A future change must not happen in the present scene
+  // (probe 2026-12-24: "the boat will sink tomorrow" sank the
+  // boat now; "plans to leave" left). The future auxiliary
+  // governs its clause, including coordinated verbs ("will
+  // sink and vanish"), until a contrast/time boundary starts a
+  // new clause ("will sink, but today it rose" — rose answers).
+  // Past and present beats are untouched: "sank yesterday and
+  // will rise tomorrow" answers only the sink.
+  const future = (idx: number) => {
+    let start = 0;
+    for (let j = idx - 1; j >= 0; j--) {
+      if (/^(?:but|yet|however|today|now|yesterday)$/.test(words[j])) { start = j + 1; break; }
+    }
+    const before = words.slice(start, idx);
+    if (before.some(w => /^(?:will|shall|ll)$/.test(w))) return true;
+    const near = words.slice(Math.max(0, idx - 3), idx).join(' ');
+    if (/\b(?:going to|about to|plans? to|planned to|intends? to|intended to|hopes? to|hoped to|wants? to|wanted to|wished to|expected to)$/.test(near)
+      || /^(?:going|about)$/.test(words[idx - 2] ?? '') && words[idx - 1] === 'to')
+      return true;
+    // A future time word with a present-tense verb is the
+    // same future without "will" (probe 2026-12-24:
+    // "Tomorrow the boat sinks", "next year prices rise",
+    // "the boat sank yesterday, tomorrow it rises" all
+    // enacted now). The marker may lead or trail its verb
+    // ("prices rise next year"); a contrast boundary between
+    // marker and verb ends its scope, and a past-tense verb
+    // is never future ("tomorrow's tide rose" still rose).
+    const pastVerb = /(?:ed)$/.test(words[idx])
+      || /^(?:grew|rose|sank|fell|shrank|dried|broke|came|left|became|froze|blew|spread|shut|lit|gone|woke|flew|swam|took|sat|stood|burst|split|leapt)$/
+        .test(words[idx]);
+    if (pastVerb) return false;
+    const markerAt = (j: number) => words[j] === 'tomorrow'
+      || (words[j] === 'next'
+        && /^(?:year|week|month|season)$/.test(words[j + 1] ?? ''))
+      || ((words[j] === 'in' || words[j] === 'within')
+        && /^(?:a|an|one|two|three|four|five|few|\d+)$/.test(words[j + 1] ?? '')
+        && /^(?:day|days|week|weeks|month|months|year|years)$/.test(words[j + 2] ?? ''));
+    const boundary = (a: number, b: number) => words
+      .slice(Math.min(a, b), Math.max(a, b))
+      .some(w => /^(?:but|yet|however|today|now|yesterday)$/.test(w));
+    for (let j = Math.max(start, idx - 6); j < idx; j++)
+      if (markerAt(j) && !boundary(j, idx)) return true;
+    // Trailing marker only right after its verb ("rises
+    // tomorrow", "rise next year", "rises again tomorrow") —
+    // further away it belongs to the next clause ("prices
+    // rise, next year they fall": only the fall is future).
+    for (let j = idx + 1; j <= Math.min(words.length - 1, idx + 2); j++)
+      if (markerAt(j) && !boundary(idx, j) && !punctBetween(idx, j)
+        && (j === idx + 1
+          || /^(?:again|soon|slowly|fast)$/.test(words[idx + 1] ?? '')))
+        return true;
+    return false;
+  };
+  const participleEvent = (idx: number) => !BEAT_PARTICIPLES.test(words[idx])
+    || words.slice(Math.max(0, idx - 3), idx)
+      .some(w => /^(?:has|have|had|was|were|is|are|be|been|being|got|gets)$/.test(w));
+  // A state adjective is not an event: "the closed market
+  // opened", "the empty boat returned", "a faded photograph"
+  // — the -ed/empty word after a determiner describes how the
+  // thing already is; enacting it vanishes/fades the layer
+  // before the line's real change (probe 2026-12-24). The
+  // verb form after its subject ("the market closed") and
+  // ongoing gerunds ("rising prices") still answer.
+  const stateAdjective = (idx: number) =>
+    /^(?:the|a|an|this|that|these|those)$/.test(words[idx - 1] ?? '')
+    && (/(?:ed)$/.test(words[idx]) || /^(?:empty|gone|lit|broken|frozen|burnt|shut)$/.test(words[idx]));
+  // A participle describing the next noun is not the event
+  // either: "the snow covered trees stood", "the gathered
+  // crowd waited" — the -ed word sits between a modifier and
+  // its noun, and the clause's real verb follows (probe
+  // 2026-12-24). A verb with a plain object ("snow covered
+  // the trees") or a prepositional tail ("market closed at
+  // dawn") still answers.
+  const adjectivePhrase = (idx: number) => /(?:ed)$/.test(words[idx])
+    && !!words[idx + 1]
+    && !/^(?:the|a|an|this|that|these|those|in|on|at|by|with|to|from|over|under|across|behind|beside|near|up|down|out|away|again|and|but|then)$/
+      .test(words[idx + 1])
+    && (/(?:ed)$/.test(words[idx + 2] ?? '')
+      || /^(?:was|were|is|are|stood|sat|lay)$/.test(words[idx + 2] ?? '')
+      || BEAT_FAMILIES.some(([, re]) => re.test(words[idx + 2] ?? '')));
+  // Burning is a present activity, not a vanishing, unless
+  // something is being burned: "a candle burned in the home"
+  // keeps its candle; "the fire burned the dry fields"
+  // vanishes the fields (probe 2026-12-24). A plain object
+  // (determiner right after the verb) is one difference. The
+  // other is a place/thing burning away itself (probe
+  // 2026-12-24: "the village burned to ashes", "the house
+  // burned down", "the forest burned for nine days" answered
+  // nothing — the layer sat still through its destruction):
+  // a destructive subject or a burned-away complement
+  // (to ashes / down / out) vanishes; a candle/lamp/fire
+  // simply burning stays present.
+  const burnWithoutObject = (idx: number) => {
+    if (!/^(?:burn|burns|burned|burnt|burning)$/.test(words[idx]))
+      return false;
+    if (/^(?:the|a|an|this|that|these|those)$/.test(words[idx + 1] ?? ''))
+      return false;
+    if ((words[idx + 1] === 'to' && words[idx + 2] === 'ashes')
+      || /^(?:down|out)$/.test(words[idx + 1] ?? '')) return false;
+    let j = idx - 1;
+    while (/^(?:slowly|quietly|gently|still|already)$/.test(words[j] ?? '')) j--;
+    return !/^(?:village|house|home|forest|field|fields|market|school|bridge|boat|ship|town|city|barn|shop|hut|roof|tree|trees|grass|crop|crops|building|warehouse|factory|temple|mosque|church)$/
+      .test(words[j] ?? '');
+  };
+  // Mist lifting / fog clearing vanishes the mist; lifting a
+  // gate or clearing a road is work on a patient, not a
+  // vanishing (probe 2026-12-24). Only weather subjects.
+  const liftClearNotWeather = (idx: number) => {
+    if (!/^(?:lift|lifts|lifted|lifting|clear|clears|cleared|clearing)$/
+      .test(words[idx])) return false;
+    let j = idx - 1;
+    while (/^(?:slowly|quietly|gently|finally|then)$/.test(words[j] ?? '')) j--;
+    return !/^(?:mist|fog|cloud|clouds|smoke|darkness|haze)$/
+      .test(words[j] ?? '');
+  };
+  // Bare "dry" is usually the adjective ("the dry fields
+  // waited"); it is a change-verb only as "dry up".
+  // Landing a job/deal is not a plane arriving.
+  const landedIdiom = (idx: number) =>
+    /^(?:landed|landing)$/.test(words[idx])
+    && /^(?:the|a|an)$/.test(words[idx + 1] ?? '')
+    && /^(?:job|deal|role|contract|part)$/.test(words[idx + 2] ?? '');
+  const dryAdjective = (idx: number) => words[idx] === 'dry'
+    && words[idx + 1] !== 'up';
+  // Ambiguous base forms right after a determiner are nouns,
+  // not events: "the wall broke in the flood" must not grow
+  // the flood, "the light disappeared" must not arrive the
+  // light before it vanishes (probe 2026-12-24).
+  const nounAfterDeterminer = (idx: number) =>
+    /^(?:the|a|an|this|that|these|those)$/.test(words[idx - 1] ?? '')
+    && /^(?:flood|light|crack|break|fill|double|triple|increase|decrease|burn|freeze|thaw|melt|spread|drift|flow|cover|lift|gather|scatter|roll|sail|blow|burst|split|crash|landing|wake|jump|leap)$/
+      .test(words[idx]);
+  // A plural noun subject that spells like a verb: "leaves
+  // fell down", "the lights faded" — the change-verb right
+  // after it makes the first word the thing, not a second
+  // event (probe 2026-12-24: leaves turned AND fell). A real
+  // verb use ("the boat leaves the harbour") has its object
+  // or tail after it, not another change-verb.
+  const nounBeforeVerb = (idx: number) =>
+    /^(?:leaves|lights|falls|drops|burns|cracks)$/.test(words[idx])
+    && !!words[idx + 1] && !punctBetween(idx, idx + 1)
+    && (BEAT_FAMILIES.some(([, re]) => re.test(words[idx + 1]))
+      || /^(?:go|goes|went|turn|turns|turned)$/.test(words[idx + 1]));
+  // A purpose infinitive is an intention, not a happening:
+  // "built a dam to stop the flood" vanished the flood,
+  // "planted seeds to grow the rice" grew it now (probe
+  // 2026-12-24). Aspectual "began/started/continued to sink"
+  // is the event itself and still answers; only patient
+  // verbs are suppressed, so "turned to leave" keeps leaving.
+  const purposeInfinitive = (idx: number) => words[idx - 1] === 'to'
+    && /^(?:sink|drop|close|open|empty|stop|end|start|begin|grow|expand|shrink|turn|move|change|fade|melt|dry|double|triple|halve|increase|decrease|fill|flood|burn|break|heal|light|freeze|thaw|brighten|darken|vanish|disappear|die|shut|cover|widen|narrow|spread|gather|scatter|drift|flow|carry|sweep|wash|tear|cut|knock|bring|send|take|throw|chase|drive|push|pull|blow|go|put|run|set|catch|burst|calm|slow|wake|land|explode|snap|split|merge|fly|swim|jump|leap|pick|cool|warm|heat|stand|sit|slip|crash|join|separate)$/
+      .test(words[idx])
+    && !/^(?:began|begins|begin|started|starts|start|continued|continues|kept|managed)$/
+      .test(words[idx - 2] ?? '');
+  // The particle after the verb or after its object, with no
+  // clause punctuation or preposition in between ("carried
+  // the boat away", "blew the roof off the house"); "cut down
+  // on salt" is the reduce idiom, not a felling, and a
+  // determiner-led participle phrase ("the cut down trees")
+  // describes the noun instead of enacting the change.
+  const phrasalKind = (idx: number): CaptionBeat['kind'] | null => {
+    // "burst into flames" — the into is part of the phrasal,
+    // not a clause preposition bounding it.
+    if (/^(?:burst|bursts|bursting)$/.test(words[idx])
+      && words[idx + 1] === 'into'
+      && /^(?:flames|flame|fire|laughter|tears|song|cheers)$/.test(words[idx + 2] ?? ''))
+      return 'arrive';
+    const subjectBefore = () => {
+      let j = idx - 1;
+      while (/^(?:the|a|an|this|that|these|those|slowly|quietly|gently|finally|then|had|has|have|was|were|is|are)$/
+        .test(words[j] ?? '')) j--;
+      return words[j] ?? '';
+    };
+    for (const [kind, verb, particle] of PHRASAL_BEATS) {
+      if (!verb.test(words[idx])) continue;
+      for (let j = idx + 1; j <= Math.min(words.length - 1, idx + 5); j++) {
+        if (particle.test(words[j])) {
+          if (punctBetween(idx, j)) return null;
+          if (words[j] === 'down' && words[j + 1] === 'on'
+            && /^(?:cut|cuts|cutting)$/.test(words[idx])) return null;
+          if (/^(?:the|a|an|this|that|these|those)$/.test(words[idx - 1] ?? '')
+            && words[j + 1]
+            && !/^(?:the|a|an|this|that|these|those|by|to|from|in|on|at|and|but|then)$/
+              .test(words[j + 1])) return null;
+          // Emotion idiom is not a leaving: "carried away by
+          // the music" must not vanish her (probe 2026-12-24).
+          if (words[j] === 'away' && words[j + 1] === 'by'
+            && words.slice(j + 2, j + 5).some(w =>
+              /^(?:music|song|story|beauty|emotion|feeling|memory|dream|joy|sorrow)$/.test(w)))
+            return null;
+          // Direction-phrasal context (see PHRASAL_BEATS): the
+          // same particle is a different change by subject and
+          // object, and some readings are no change at all.
+          if (/^(?:go|goes|went|going|gone)$/.test(words[idx])
+            && words[j] === 'out'
+            && /^(?:light|candle|lamp|fire|flame|flames|lantern)$/
+              .test(subjectBefore())) return 'vanish';
+          if (/^(?:put|puts|putting)$/.test(words[idx])
+            && words[j] === 'out'
+            && !/^(?:fire|lamp|candle|light|flame|flames|lantern)$/
+              .test(subjectBefore())
+            && !words.slice(idx + 1, j + 4).some(w =>
+              /^(?:fire|lamp|candle|light|flame|flames|lantern)$/.test(w)))
+            return null;
+          if (/^(?:run|runs|ran|running)$/.test(words[idx])
+            && words[j] === 'out'
+            && !/^(?:money|time|water|food|fuel|supply|supplies|patience|luck|rice|grain)$/
+              .test(subjectBefore())
+            && !(words[j + 1] === 'of'
+              && words.slice(j + 2, j + 5).some(w =>
+                /^(?:money|time|water|food|fuel|supply|supplies|patience|luck|rice|grain)$/.test(w))))
+            return null;
+          if (/^(?:set|sets|setting)$/.test(words[idx])
+            && /^(?:out|off)$/.test(words[j])
+            && /^(?:the|a|an|this|that|these|those)$/.test(words[j + 1] ?? ''))
+            return null;
+          // Taking off a named thing removes it; taking off
+          // with no plain object is a departure (plane,
+          // prices). "took off his coat" vanishes the coat.
+          if (/^(?:take|takes|took|taken|taking)$/.test(words[idx])
+            && words[j] === 'off'
+            && /^(?:the|a|an|this|that|these|those|his|her|their|my|your)$/
+              .test(words[j + 1] ?? '')) return 'vanish';
+          // Switching on/off needs a device/light subject or
+          // object: "turned on him" and "went on talking" are
+          // not a lamp lighting or going out.
+          if (/^(?:on|off)$/.test(words[j])
+            && /^(?:go|goes|went|going|gone|turn|turns|turned|turning)$/
+              .test(words[idx])
+            && !/^(?:light|lights|lamp|radio|machine|fan|television|tv|heater|stove|alarm|engine|motor|computer|phone)$/
+              .test(subjectBefore())
+            && !words.slice(idx + 1, j + 4).some(w =>
+              /^(?:light|lights|lamp|radio|machine|fan|television|tv|heater|stove|alarm|engine|motor|computer|phone)$/.test(w)))
+            return null;
+          // A meeting/crowd/clouds breaking up disperses; ice
+          // breaking up is the sink family, not a vanishing.
+          if (/^(?:break|breaks|broke|broken|breaking)$/.test(words[idx])
+            && words[j] === 'up'
+            && !/^(?:meeting|crowd|cloud|clouds|party|gathering|group)$/
+              .test(subjectBefore())) return null;
+          // Coming up is a rising only for a rising thing;
+          // an issue coming up is an arrival (bare family).
+          if (/^(?:come|comes|came|coming)$/.test(words[idx])
+            && words[j] === 'up'
+            && !/^(?:sun|moon|water|price|prices|river|tide|level|levels)$/
+              .test(subjectBefore())) return null;
+          if (/^(?:set|sets|setting)$/.test(words[idx])
+            && words[j] === 'in'
+            && !/^(?:rain|darkness|night|winter|fog|mist|cold|storm|monsoon|dusk)$/
+              .test(subjectBefore())) return null;
+          return kind;
+        }
+        if (/^(?:to|from|in|on|at|by|with|across|over|under|beside|behind|near|and|but|then|when|while|as)$/
+          .test(words[j])) break;
+      }
+    }
+    return null;
+  };
   const beats: CaptionBeat[] = [];
   words.forEach((word, idx) => {
     const fam = BEAT_FAMILIES.find(([, re]) => re.test(word));
-    if (fam && !negated(idx) && !imagined(idx)) beats.push({ word, kind: fam[0],
+    // A phrasal particle overrides the bare verb's family
+    // ("blew" alone turns, "blew the roof off" vanishes the
+    // roof) and gives a beat to verbs that have none alone.
+    const kind = phrasalKind(idx) ?? fam?.[0];
+    if (kind && !questioned.has(idx) && participleEvent(idx) && !stateAdjective(idx) && !adjectivePhrase(idx) && !burnWithoutObject(idx) && !liftClearNotWeather(idx) && !dryAdjective(idx) && !landedIdiom(idx) && !nounAfterDeterminer(idx) && !nounBeforeVerb(idx) && !purposeInfinitive(idx) && !negated(idx) && !imagined(idx) && !future(idx)) beats.push({ word, kind, wordIndex: idx,
       // Beat on the verb as actually spoken, not its proportional
       // position (probe: "sank" spoken 4.6s, beat peaked 2.45s).
       at: snapFrameTime(Math.min(duration - 0.45, Math.max(0.15,
-        resolve?.(word) ?? idx / Math.max(1, words.length) * duration))) });
+        // Occurrence-aware: "rose, fell, rose again" — the
+        // second rise must answer on ITS spoken time, not
+        // replay the first one's (probe 2026-12-24).
+        resolve?.(word, words.slice(0, idx).filter(w => w === word).length)
+          ?? idx / Math.max(1, words.length) * duration))) });
   });
   return beats;
+}
+
+export interface BeatLayerCue { key: string; cue: string; cueIndex?: number }
+/** Which object layer a caption beat belongs to. Every layer
+ * used to answer every later change-verb softer (probe
+ * 2026-12-24: "the boat sank beside the lighthouse, then the
+ * lighthouse rose" — the boat rose back too; the verb was the
+ * lighthouse's, not the boat's). The beat's owner is read from
+ * its clause: the named thing the verb is about answers full,
+ * other named things do not answer it at all. A compound
+ * subject ("the boat and the lighthouse sank") answers on both
+ * layers full. Only when the line names no owner (pronoun or
+ * abstract change) does the old softer companion answer remain,
+ * so interaction is never removed — it is given to the right
+ * layer. Borrowed-cue companions (concept composition) keep
+ * their softer fallback instead of stealing the primary's beat. */
+export function beatsForLayer(beats: CaptionBeat[], caption: string,
+  layer: BeatLayerCue, layers: BeatLayerCue[], delay: number,
+  fallbackStrength: number): CaptionBeat[] {
+  const tokens = [...caption.matchAll(/[\p{L}\p{N}]+/gu)]
+    .map(m => ({ word: m[0].toLowerCase(), start: m.index ?? 0,
+      end: (m.index ?? 0) + m[0].length }));
+  const cueToken = (cue: string) => {
+    const parts = cue.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, ' ')
+      .split(/\s+/).filter(Boolean);
+    return parts.find(p => tokens.some(t => t.word === p
+      || t.word.startsWith(p) || p.startsWith(t.word))) ?? parts[0] ?? '';
+  };
+  const mentions: { cue: string; idx: number }[] = [];
+  for (const cue of new Set(layers.map(l => cueToken(l.cue)).filter(Boolean)))
+    tokens.forEach((t, idx) => {
+      if (t.word === cue || t.word.startsWith(cue) || cue.startsWith(t.word))
+        mentions.push({ cue, idx });
+    });
+  mentions.sort((a, b) => a.idx - b.idx);
+  const layerCue = cueToken(layer.cue);
+  const duplicateCue = layers.findIndex(l => cueToken(l.cue) === layerCue)
+    !== layers.findIndex(l => l.key === layer.key);
+  const ownersOf = (beat: CaptionBeat): Set<string> | null => {
+    const bi = beat.wordIndex
+      ?? tokens.findIndex(t => t.word === beat.word);
+    if (bi < 0 || !mentions.length) return null;
+    const before = mentions.filter(m => m.idx < bi);
+    // Relative clause: "the lighthouse, which had risen, fell"
+    // — risen and fell are the lighthouse's, not the first
+    // named thing's (probe 2026-12-24: the boat answered all
+    // three beats). The antecedent owns beats inside the
+    // relative clause and the main verb after its closing
+    // comma, unless a new named thing intervenes.
+    for (let j = bi - 1; j > 0; j--) {
+      if (!/^(?:which|who|that)$/.test(tokens[j].word)) continue;
+      const antecedent = [...mentions].reverse().find(m => m.idx < j);
+      if (!antecedent || j - antecedent.idx > 4) break;
+      const intervening = mentions.some(m => m.idx > j && m.idx < bi);
+      if (!intervening) return new Set([antecedent.cue]);
+      break;
+    }
+    // Transitive change: the thing after the verb is what
+    // changes, not the agent before it (probe 2026-12-24:
+    // "the wave sank the boat" sank the wave layer, "the storm
+    // closed the market" closed the storm). Only verbs that
+    // take a patient, and only a plain object right after the
+    // verb — a prepositional neighbour ("sank beside the
+    // wave") and agent verbs ("crossed the river", "left the
+    // harbour") keep the subject as owner.
+    // Phrasal verbs take their object as patient too: "the
+    // wave carried the boat away" vanishes the boat, not the
+    // wave; "she brought the boat back" arrives the boat.
+    // Their beat only exists with the particle, so listing
+    // the verb here cannot steal a bare transport line.
+    // Blow/drift/sail/roll/float are patient verbs only with
+    // their particle ("blew the roof off" — the roof leaves;
+    // bare "the wind blew" keeps the wind as owner).
+    const particleAfter = tokens.slice(bi + 1, bi + 6)
+      .some(t => /^(?:away|off|down|back|up|on)$/.test(t.word));
+    if (/^(?:sink|sinks|sank|sunk|drop|drops|dropped|close|closes|closed|shut|shuts|slam|slams|slammed|open|opens|opened|empty|empties|emptied|stop|stops|stopped|end|ends|ended|start|starts|started|begin|begins|began|begun|grow|grows|grew|grown|expand|expands|expanded|shrink|shrinks|shrank|shrunk|turn|turns|turned|move|moves|moved|change|changes|changed|fade|fades|faded|melt|melts|melted|dry|dries|dried|thaw|thaws|thawed|double|doubles|doubled|triple|triples|tripled|halve|halves|halved|increase|increases|increased|decrease|decreases|decreased|fill|fills|filled|flood|floods|flooded|brighten|brightens|brightened|darken|darkens|darkened|burn|burns|burned|burnt|break|breaks|broke|heal|heals|healed|light|lights|lit|crack|cracks|cracked|freeze|freezes|froze|shatter|shatters|shattered|widen|widens|widened|narrow|narrows|narrowed|thin|thins|thinned|cover|covers|covered|spread|spreads|scatter|scatters|scattered|carry|carries|carried|carrying|sweep|sweeps|swept|sweeping|wash|washes|washed|washing|take|takes|took|taken|send|sends|sent|drive|drives|drove|driven|throw|throws|threw|thrown|chase|chases|chased|push|pushes|pushed|tear|tears|tore|torn|cut|cuts|cutting|knock|knocks|knocked|pull|pulls|pulled|bring|brings|brought|put|puts|calm|calms|calmed|slow|slows|slowed|wake|wakes|woke|pick|picks|picked|cool|cools|cooled|warm|warms|warmed|heat|heats|heated|explode|explodes|exploded|split|splits|merge|merges|merged|join|joins|joined|separate|separates|separated)$/
+      .test(beat.word)
+      || (particleAfter
+        && /^(?:blow|blows|blew|blown|blowing|drift|drifts|drifted|drifting|sail|sails|sailed|sailing|roll|rolls|rolled|rolling|float|floats|floated|floating)$/
+          .test(beat.word))) {
+      // Pronoun patient: "the boat crossed the river and the
+      // storm sank it" — the sink belongs to the boat, but the
+      // pronoun named no layer, so the beat fell through to
+      // the agent and its neighbour (probe 2026-12-24: river
+      // and storm both sank full, the boat never moved). The
+      // antecedent is the line's topic — its first named
+      // thing — when a new agent acts on it; a coordinated
+      // verb with the same subject ("the children opened the
+      // gate and closed it") points back at the earlier
+      // verb's patient. No antecedent (the agent is the first
+      // named thing: "the storm sank it beside the
+      // lighthouse") keeps the softer fallback instead of
+      // sinking the agent full.
+      if (/^(?:it|them)$/.test(tokens[bi + 1]?.word ?? '')) {
+        const coordinated = tokens[bi - 1]?.word === 'and'
+          || (tokens[bi - 2]?.word === 'and'
+            && /^(?:then|slowly|quietly|gently)$/.test(tokens[bi - 1]?.word ?? ''));
+        if (coordinated) {
+          const prior = [...beats].reverse()
+            .find(b => (b.wordIndex ?? -1) < bi);
+          const patient = prior && mentions.find(m =>
+            m.idx > (prior.wordIndex ?? -1) && m.idx < bi
+            && tokens.slice((prior.wordIndex ?? -1) + 1, m.idx)
+              .every(t => /^(?:the|a|an)$/.test(t.word)));
+          if (patient) return new Set([patient.cue]);
+        }
+        const agent = [...before].reverse().find(m => bi - m.idx <= 3
+          && tokens.slice(m.idx + 1, bi).every(t =>
+            /^(?:the|a|an|had|has|have|was|were|slowly|quietly|gently)$/.test(t.word)));
+        const topic = mentions[0];
+        if (topic && topic.idx < bi && topic.cue !== agent?.cue)
+          return new Set([topic.cue]);
+        return null;
+      }
+      // Window reaches a compound patient's second thing even
+      // with the particle in between ("cut down the trees and
+      // the bushes"); the compound join below stays strict.
+      const after = mentions.filter(m => m.idx > bi && m.idx - bi <= 8);
+      const plainObject = (m: { idx: number }, from: number) =>
+        // "brought back to the village": the village is where
+        // they return to, not the patient — "to" bounds the
+        // object just like the other prepositions. Two
+        // particles in a row ("rolled away down the hill")
+        // make the second a preposition heading a phrase, so
+        // the hill is not the patient either; a single
+        // particle before its object ("cut down the trees")
+        // still is.
+        !(m.idx > from + 2
+          && /^(?:away|off|down|back)$/.test(tokens[from + 1]?.word ?? '')
+          && /^(?:down|up|to|from|into|onto|across|past|toward|towards)$/
+            .test(tokens[from + 2]?.word ?? ''))
+        && tokens.slice(from + 1, m.idx).every(t =>
+          !/^(?:beside|near|with|under|over|behind|below|above|beneath|past|toward|towards|against|along|around|between|among|upon|within|without|of|in|on|at|by|from|to|after|before|into|onto|through|across|and|but|then|than|as|when|while|until|once|it|them|him|her)$/
+            .test(t.word));
+      if (after.length && plainObject(after[0], bi)) {
+        const patients = [after[0]];
+        for (const m of after.slice(1)) {
+          const prev = patients[patients.length - 1];
+          if (m.idx - prev.idx <= 4
+            && !beats.some(b => b.word === tokens[m.idx + 1]?.word)
+            && tokens.slice(prev.idx + 1, m.idx)
+              .every(t => /^(?:the|a|an|and)$/.test(t.word)))
+            patients.push(m);
+          else break;
+        }
+        return new Set(patients.map(m => m.cue));
+      }
+    }
+    // Compound subject directly before the verb: mentions joined
+    // only by determiners/and/commas ("boat, lighthouse and
+    // village sank") all own the beat.
+    const compound = before.filter(m => bi - m.idx <= 8
+      && tokens.slice(m.idx + 1, bi).every(t =>
+        /^(?:the|a|an|and)$/.test(t.word)
+        || mentions.some(x => x.idx === tokens.indexOf(t))));
+    if (new Set(compound.map(m => m.cue)).size >= 2
+      && bi - compound[compound.length - 1].idx <= 3)
+      return new Set(compound.map(m => m.cue));
+    // Clause containing the verb: punctuation and subordinating
+    // conjunctions bound it; "and" bounds it when a new named
+    // thing follows a previous beat ("boat sank and lighthouse
+    // rose") or when no named thing follows at all (coordinated
+    // verb: "boat crossed the river and sank" — the river is the
+    // crossed object, the boat is who sank).
+    let clauseStart = 0;
+    tokens.forEach((t, j) => {
+      if (j === 0 || j > bi) return;
+      const between = caption.slice(tokens[j - 1].end, t.start);
+      if (/[,;:]/.test(between)) clauseStart = Math.max(clauseStart, j);
+      if (/^(?:then|but|while|when|after|before|as|until|once)$/.test(t.word))
+        clauseStart = Math.max(clauseStart, j + 1);
+      if (t.word === 'and') {
+        const mentionAfter = mentions.some(m => m.idx > j && m.idx < bi);
+        const priorBeat = beats.some(b => (b.wordIndex ?? -1) < j);
+        if (priorBeat || !mentionAfter) clauseStart = Math.max(clauseStart, j + 1);
+      }
+    });
+    const inClause = before.filter(m => m.idx >= clauseStart);
+    if (inClause.length) {
+      // "the boat beside the lighthouse sank": the nearest named
+      // thing sits inside a prepositional phrase; the subject is
+      // the earlier named thing. "watched the boat sink" keeps
+      // the boat — no preposition before it.
+      const prep = /^(?:beside|near|with|under|over|behind|of|in|on|at|by|from)$/;
+      const plain = inClause.filter(m => {
+        let j = m.idx - 1;
+        while (/^(?:the|a|an)$/.test(tokens[j]?.word ?? '')) j--;
+        return !prep.test(tokens[j]?.word ?? '');
+      });
+      return new Set([(plain[plain.length - 1] ?? inClause[inClause.length - 1]).cue]);
+    }
+    if (before.length) {
+      // Subject continuity across the clause boundary. A pronoun
+      // ("the river carried the boat as it sank") points at the
+      // nearest named thing; a bare coordinated verb ("crossed
+      // the river and sank") keeps the clause's first subject.
+      const pronoun = tokens.slice(clauseStart, bi)
+        .some(t => /^(?:it|they|he|she)$/.test(t.word));
+      return new Set([(pronoun ? before[before.length - 1] : before[0]).cue]);
+    }
+    // Verb before its thing ("down sank the boat", "rising
+    // prices"): the named thing right after owns it.
+    const after = mentions.find(m => m.idx > bi && m.idx - bi <= 4);
+    return after ? new Set([after.cue]) : null;
+  };
+  return beats.flatMap(b => {
+    const owners = ownersOf(b);
+    if (!owners) return b.at > delay + 0.3
+      ? [{ ...b, strength: fallbackStrength }] : [];
+    if (!owners.has(layerCue)) return [];
+    // The patient lands on its spoken word, which comes AFTER
+    // the verb that changes it: "the wave sank the boat" —
+    // boat layer delay 1.9s, sink beat 1.71s, and the old
+    // at>delay+0.3 filter dropped the beat entirely, so the
+    // boat never sank (probe 2026-12-24; ownership was right,
+    // timing killed it). Same for a line-initial gerund
+    // ("rising prices") and inversion ("down sank the boat").
+    // The owner's own beat beside its mention is retimed to
+    // just after its entrance lands instead of being lost;
+    // a beat far from the mention stays dropped, and a
+    // fallback (not-this-layer) beat is never retimed.
+    const bi = b.wordIndex ?? tokens.findIndex(t => t.word === b.word);
+    const besideMention = mentions.some(m => m.cue === layerCue
+      && Math.abs(m.idx - bi) <= 5);
+    if (b.at <= delay + 0.3 && !besideMention) return [];
+    return [{ ...b, at: Math.max(b.at, delay + 0.6),
+      strength: duplicateCue ? fallbackStrength : 1 }];
+  });
 }
 
 /** Merge a caption beat into a layer's tracks: scale/opacity/
@@ -575,15 +1286,19 @@ export function beatTracks<T extends Record<string, { at: number; value: number;
     }
   };
   for (const b of beats) {
-    if (b.kind === 'grow') step('scale', current.scale + 0.07 * strength, b.at, true);
-    else if (b.kind === 'sink') { step('scale', current.scale - 0.07 * strength, b.at, true); step('rotation', current.rotation + 2 * strength, b.at, true); }
+    // A beat assigned to this layer by beatsForLayer carries
+    // its own strength (owner full, unclear softer); unassigned
+    // beats keep the caller's layer strength.
+    const s = b.strength ?? strength;
+    if (b.kind === 'grow') step('scale', current.scale + 0.07 * s, b.at, true);
+    else if (b.kind === 'sink') { step('scale', current.scale - 0.07 * s, b.at, true); step('rotation', current.rotation + 2 * s, b.at, true); }
     // Vanish answers at the layer's strength too: companions
     // faded to the subject's exact 0.3 was lockstep in opacity
     // even where scale/rotation were softer (probe 2026-12-24).
     else if (b.kind === 'vanish') step('opacity',
-      baseOpacity - Math.max(0, baseOpacity - 0.3) * strength, b.at, true);
-    else if (b.kind === 'arrive') { step('opacity', baseOpacity, b.at, true); step('scale', current.scale + 0.06 * strength, b.at, false); }
-    else step('rotation', current.rotation - 3 * strength, b.at, false);
+      baseOpacity - Math.max(0, baseOpacity - 0.3) * s, b.at, true);
+    else if (b.kind === 'arrive') { step('opacity', baseOpacity, b.at, true); step('scale', current.scale + 0.06 * s, b.at, false); }
+    else step('rotation', current.rotation - 3 * s, b.at, false);
   }
   for (const [prop, list] of Object.entries(keys)) {
     if (list.length < 2) continue;
@@ -619,11 +1334,19 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
   // the timeline the Director chooses a design world from the whole
   // script and re-presents every scene in it — meaning composition,
   // object variants, one whole frame. No side panel needed.
-  let lastWorld: string | undefined;
-  try { lastWorld = localStorage.getItem('kinocraft-director-world') || undefined; } catch { /* node/tests */ }
-  const seed = Math.floor(Math.random() * 100000) + 2;
-  const { world } = chooseDesignWorld('', scenes.map(s => s.caption).join(' '), seed, lastWorld);
-  try { localStorage.setItem('kinocraft-director-world', world.id); } catch { /* ignore */ }
+  // Owner verdict live 9638a16: background random, unrelated
+  // to the script. The world was chosen with a random seed
+  // while excluding last build's world, so the same script
+  // landed in a different (often near-white paper) world
+  // every build. The script itself now decides: seed is a
+  // hash of the captions, no exclusion — same script, same
+  // topic world; different script, its own world.
+  const scriptText = scenes.map(s => s.caption).join(' ');
+  let seedHash = 5381;
+  for (let k = 0; k < scriptText.length; k++)
+    seedHash = ((seedHash << 5) + seedHash + scriptText.charCodeAt(k)) >>> 0;
+  const seed = (seedHash % 100000) + 2;
+  const { world } = chooseDesignWorld('', scriptText, seed);
   const subjectSeen = new Map<string, number>();
   // Script's main subject: lines naming no subject inherit it, so
   // EVERY scene start-to-end is directed — never the same engine
@@ -832,7 +1555,7 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
          /^(cat|kitten|animal)$/i.test(modelSubjectRaw.cue))
         ? modelSubjectRaw : null;
       const modelHit = modelSubject ? { ...modelSubject, cue: modelLine!.cueWord || modelLine!.subject, cueIndex: 0 } : null;
-      const captionHit = modelGrammarScene ? null : modelLine ? modelHit : (inheritEstablished ? establishedSubject
+      let captionHit = modelGrammarScene ? null : modelLine ? modelHit : (inheritEstablished ? establishedSubject
         : metaphorIn(scene.caption) && hits[0]?.kind !== 'candle' && brain.lines[i].concept ? null // a performed battle scene is not Conflict: the brain's honest concept decides, not the raw metaphor word (blind shadow puppet)
         : conceptLine && (!hits[0] || ['home','food','animal'].includes(hits[0].kind)) ? null
         : hits[0] ?? (continues && !conceptLine ? establishedSubject : null));
@@ -884,7 +1607,18 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
       typo.eyebrow = meaningfulEyebrow(scene.caption, typo.eyebrow, typo.hero, captionHit?.label ?? modelLine?.subject ?? null);
       // Emotion tints, it does not repaint: 45% dark tint washed
       // every world to grey. A light touch keeps world colour.
-      let bgA = modelLine?.bg ?? mixHex(bgPair[0], emo.tint, 0.07), bgB = modelLine?.bg ? mixHex(modelLine.bg, emo.tint, 0.14) : mixHex(bgPair[1], emo.tint, 0.05);
+      // Topic ground first (owner verdict live 9638a16: faded
+      // white, random, unrelated). The world pair only tints
+      // the topic family; a pale Qwen bg never overrides it —
+      // a deep model bg may kiss it, nothing more.
+      const topicPair = topicBackground(scene.caption, captionHit?.kind ?? null,
+        brain.lines[i].concept?.name ?? null);
+      let bgA = mixHex(topicPair[0], bgPair[0], 0.1), bgB = mixHex(topicPair[1], bgPair[1], 0.1);
+      if (modelLine?.bg && luminance(modelLine.bg) < 0.35) {
+        bgA = mixHex(bgA, modelLine.bg, 0.3);
+        bgB = mixHex(bgB, modelLine.bg, 0.22);
+      }
+      bgA = mixHex(bgA, emo.tint, 0.05); bgB = mixHex(bgB, emo.tint, 0.04);
       // Final colour, after emotion tint, must still differ from
       // the previous scene — near-black world variants barely
       // move under hue rotation alone, so pull toward the accent.
@@ -898,9 +1632,30 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
       // never warmed just for being last (visible4: lighthouse
       // final stayed brown-grey under its sea art).
       const felt = modelLine?.emotion ?? brain.lines[i].feltEmotion;
-      const warmClose = i === scenes.length - 1 && i > 0
+      // A closing QUESTION is not a golden close: "Clean
+      // where?" warmed to tan unrelated to the line (played
+      // proof 2026-12-24) — the question keeps its topic ground.
+      let warmClose = i === scenes.length - 1 && i > 0
+        && !/\?/.test(scene.caption)
         && (felt === 'calm' || felt === 'joy' || felt === 'wonder'); // visible8: felt mood, not the near-always-calm line emotion
-      if (warmClose) { const darkWorld = luminance(bgA) < 0.2; bgA = mixHex(bgA, '#A66A33', darkWorld ? 0.44 : 0.3); bgB = mixHex(bgB, '#FFD9A0', darkWorld ? 0.58 : 0.45); } // visible9: dark close goes truly golden so it differs from the brown-olive payoff before it; pale close keeps visible8 softening
+      if (warmClose) {
+        const darkWorld = luminance(bgA) < 0.2;
+        // Visible11: a CALM close warmed at joy strength turned the
+        // bakery winter-oven final mauve-tan/peach (amber over a
+        // lavender-grey base, exempt from the pink guard below).
+        // Calm only kisses warm; joy/wonder keep the golden close.
+        // If even that lands mauve (red-dominant, blue near green),
+        // warming is withdrawn and the final rests in designed
+        // muted slate instead — never a mauve slab.
+        const k = felt === 'calm' ? (darkWorld ? 0.3 : 0.13) : (darkWorld ? 0.44 : 0.3);
+        const kB = felt === 'calm' ? (darkWorld ? 0.4 : 0.2) : (darkWorld ? 0.58 : 0.45);
+        const warmedA = mixHex(bgA, '#A66A33', k), warmedB = mixHex(bgB, '#FFD9A0', kB);
+        const [wr, wg, wb] = [1, 3, 5].map(n => parseInt(warmedA.slice(n, n + 2), 16));
+        if (!darkWorld && wr - wb >= 6 && wb >= wg - 12) {
+          warmClose = false;
+          bgA = mixHex(bgA, '#7E93A8', 0.52); bgB = mixHex(bgB, '#93A7B8', 0.44);
+        } else { bgA = warmedA; bgB = warmedB; }
+      }
       // Visible9: a dark joy/payoff scene sat in the same brown-olive
       // as the golden close after it — neighbours read identical.
       // Dusk-teal celebration vs golden close: designed difference,
@@ -916,8 +1671,10 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
       // keeps a designed cool colour; dark worlds stay dark.
       if ((felt === 'fear' || felt === 'sad') && luminance(bgA) > 0.2) {
         const cool = EMOTION_DIRECTION[felt].accent;
-        bgA = mixHex(bgA, cool, 0.38);
-        bgB = mixHex(bgB, cool, 0.3);
+        // Visible11: 0.38 left potter kiln-risk 9:16 lavender-grey
+        // (#c7c5cc, red second) — the backdrop egg read mauve.
+        bgA = mixHex(bgA, cool, 0.55);
+        bgB = mixHex(bgB, cool, 0.46);
       }
       // Visible8: typography-only scene (no subject/concept art)
       // sat on a beige slab; give the poster type a designed
@@ -952,10 +1709,22 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
       // separation hue-rotation brought the mauve straight back);
       // warm tan (green well above blue) and the warm close keep
       // their warmth. Joy pink rests to warm cream, still warm.
-      if (!warmClose && luminance(bgA) > 0.2) {
+      if (luminance(bgA) > 0.2) {
         const [pr, pg, pb] = [1, 3, 5].map(k => parseInt(bgA.slice(k, k + 2), 16));
         // visible10 iter2: pale mauve (r-b 8-11) slipped the 12 threshold and hills amplified it
-        if (pr - pb >= 8 && pb >= pg - 10) { bgA = mixHex(bgA, '#D9DEC6', 0.58); bgB = mixHex(bgB, '#D9DEC6', 0.52); }
+        // Visible11 iter2: warm close is no longer exempt — neighbour
+        // hue-rotation after the warm gate rotated the bakery final
+        // back to mauve-pink (#c4aba8) and the exemption kept it.
+        // A mauve final withdraws warming (grade included) and
+        // rests in muted slate; non-final mauve rests sage as before.
+        if (pr - pb >= 8 && pb >= pg - 10) {
+          if (warmClose) { warmClose = false; bgA = mixHex(bgA, '#7E93A8', 0.62); bgB = mixHex(bgB, '#93A7B8', 0.55); }
+          else { bgA = mixHex(bgA, '#D9DEC6', 0.58); bgB = mixHex(bgB, '#D9DEC6', 0.52); }
+        }
+        // Visible11: lavender-grey (blue top, red second, green
+        // last) slipped that guard and read mauve in the backdrop
+        // egg; rest it toward designed blue-grey, not sage.
+        else if (!warmClose && pb >= pg && pr >= pg) { bgA = mixHex(bgA, '#A9BCCB', 0.55); bgB = mixHex(bgB, '#A9BCCB', 0.48); }
       }
       // Visible10: pale mint worlds (bakery dough/payoff, potter
       // kneading) rendered near-white green — subject and hills
@@ -977,6 +1746,73 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
         const dir = i % 2 ? 1 : -1;
         bgA = mixHex(bgA, dir > 0 ? '#FFFFFF' : '#101418', 0.14);
         bgB = mixHex(bgB, dir > 0 ? '#FFFFFF' : '#101418', 0.14);
+      }
+      // Depth floor (owner verdict live 9638a16: faded
+      // whiteish full-white background). Whatever the rests
+      // above did, the ground never washes back to paper:
+      // pull toward the topic family until it is a designed
+      // colour again, then re-separate from the neighbour by
+      // lightness only.
+      for (let k = 0; luminance(bgA) > 0.11 && k < 5; k++) {
+        bgA = mixHex(bgA, topicPair[0], 0.35);
+        bgB = mixHex(bgB, topicPair[1], 0.35);
+      }
+      // Saturation floor: calm rests + neighbour whitening
+      // turned the topic colour into grey wash (#727e90) —
+      // designed colour, not faded grey. Pull back toward
+      // the topic family until the hue actually reads.
+      const saturationOf = (hex: string) => {
+        const [r, g, b] = [1, 3, 5].map(n => parseInt(hex.slice(n, n + 2), 16));
+        return (Math.max(r, g, b) - Math.min(r, g, b)) / Math.max(1, Math.max(r, g, b));
+      };
+      for (let k = 0; saturationOf(bgA) < 0.24 && k < 4; k++) {
+        bgA = mixHex(bgA, topicPair[0], 0.4);
+        bgB = mixHex(bgB, topicPair[1], 0.4);
+      }
+      for (let k = 0; previousBgA && colorDistance(bgA, previousBgA) < 34 && k < 4; k++) {
+        // Separate by darkening a mid ground, never by
+        // whitening it back into the faded wash she rejected.
+        const dir = luminance(bgA) > 0.08 ? -1 : i % 2 ? 1 : -1;
+        const nextA = mixHex(bgA, dir > 0 ? '#FFFFFF' : '#101418', 0.14);
+        if (luminance(nextA) > 0.2) break;
+        bgA = nextA;
+        bgB = mixHex(bgB, dir > 0 ? '#FFFFFF' : '#101418', 0.14);
+      }
+      // Visible12: the depth/saturation floors above pull every
+      // ground back toward its topic family AFTER the warm close,
+      // so a calm lighthouse final rested teal-slate (#2b4c56)
+      // and a joyful potter final grey-blue — the golden close
+      // was undone before it reached the frame. Re-warm a warm
+      // close last, at the floors' own dark depth: calm reads
+      // golden-warm (r>g>b, green well above blue, so never
+      // mauve) without joy strength; joy keeps its tan. A sad
+      // final never enters here and stays slate.
+      if (warmClose) {
+        const k = felt === 'calm' ? 0.58 : 0.55; // visible12 iter2: 0.45 rested olive-khaki (#696142), not golden
+        bgA = mixHex(bgA, '#B57A2A', k);
+        bgB = mixHex(bgB, '#C08A34', k * 0.85);
+      } else if (i === scenes.length - 1 && i > 0 && felt === 'sad') {
+        // Visible12 iter2: a sad final rests in muted slate at
+        // the floors' depth whatever the topic palette does —
+        // bakery winter-oven final drifted warm brown (#44392a)
+        // under palette changes, reading warmed when it must not.
+        bgA = mixHex(bgA, '#46586B', 0.62);
+        bgB = mixHex(bgB, '#3E4F61', 0.55);
+      } else if (luminance(bgA) <= 0.2) {
+        // Visible12: dark mauve (bakery burnt-batch #583c43)
+        // slipped the pale-only mauve guard once the depth floor
+        // darkened every ground. Same signature (red-dominant,
+        // blue near green — warm browns keep green well above
+        // blue and are untouched), rested to designed slate.
+        const [pr, pg, pb] = [1, 3, 5].map(k => parseInt(bgA.slice(k, k + 2), 16));
+        if (pr - pb >= 8 && pb >= pg - 10) {
+          bgA = mixHex(bgA, '#46586B', 0.6);
+          bgB = mixHex(bgB, '#3E4F61', 0.55);
+        }
+      }
+      for (let k = 0; previousBgA && colorDistance(bgA, previousBgA) < 34 && k < 4; k++) {
+        bgA = mixHex(bgA, '#101418', 0.14);
+        bgB = mixHex(bgB, '#101418', 0.14);
       }
       previousBgA = bgA;
       next.backgroundGradient = `linear-gradient(${angle}deg, ${bgA} 0%, ${bgB} 100%)`;
@@ -1002,17 +1838,31 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
       // (bakery burnt-batch) left type in a side column over a
       // dead empty slab, worst in 9:16. Layout only: the words
       // take the central band like a typography scene.
-      if (!captionHit && !brain.lines[i].concept && !song) {
+      if (!captionHit && !options.modelArt?.[i] && !brain.lines[i].concept && !song) {
         // Visible10: type sits inside the designed arch/horizon
         // ground added below, upper-middle of the frame — the
         // poster fills top to caption instead of words floating
         // in a dead slab (bakery burnt-batch, both aspects).
-        zones.kicker = { x: 14, y: aspect === '9:16' ? 21 : 19, width: 72, height: 5.5 };
-        zones.text = { x: 14, y: aspect === '9:16' ? 29 : 27, width: 72, height: 26 };
+        // Visible15: type sat left of the centred arch (bakery 3,
+        // both aspects) over abstract dead hills. Centre the
+        // words IN the arch: zone width hugs the estimated hero
+        // word (font fit below still clears it), x centres it on
+        // the arch axis, and the block drops a step toward the
+        // horizon so arch/type/ground read as one poster.
+        const heroCap = typo.hero.length > 12 ? 76 : typo.hero.length > 8 ? 88 : typo.hero.length > 5 ? 104 : 128;
+        const heroEstW = Math.min(82, Math.max(30,
+          heroCap * 0.66 * Math.max(...typo.hero.split(/\s+/).map(w => w.length))
+            / (aspect === '16:9' ? 1040 : aspect === '9:16' ? 680 : 760) * 100 * 1.06));
+        zones.kicker = { x: 14, y: aspect === '9:16' ? 23 : 21, width: 10, height: 5.5 }; // width hugs words via eyebrowZoneWidth below, then centres
+        zones.text = { x: (100 - heroEstW) / 2, y: aspect === '9:16' ? 31 : 29, width: heroEstW, height: 26 };
       }
       // Eyebrow never clipped: widen its zone to fit the words.
       zones.kicker.width = eyebrowZoneWidth(typo.eyebrow, zones.kicker.width, aspect);
       zones.kicker.x = Math.max(9, Math.min(zones.kicker.x, 91 - zones.kicker.width));
+      // Visible15: no-subject poster eyebrow centres on the arch
+      // axis with the hero (above), one line, inside margins.
+      if (!captionHit && !options.modelArt?.[i] && !brain.lines[i].concept && !song)
+        zones.kicker.x = Math.max(9, Math.min((100 - zones.kicker.width) / 2, 91 - zones.kicker.width));
       // Motion engines, called by PulseCut per scene meaning
       // (owner 2026-12-24: all motion together, each engine only
       // for its job, as needed — never forced, never panel-only).
@@ -1024,7 +1874,7 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
       // joined to the primary, in a scene long enough for it to
       // land on its spoken word and be read. Capped at three
       // elements total — composition, not clutter.
-      let tertiaryHit = hasRelation && scene.duration >= 2.2
+      let tertiaryHit = hasRelation && captionHit && secondaryHit && scene.duration >= 2.2
         ? hits.find(h => h.kind !== captionHit!.kind && h.kind !== secondaryHit!.kind
             && RELATION_SECONDARY.has(h.kind)
             && relationIsReal(scene.caption, captionHit!, h)
@@ -1048,9 +1898,9 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
           [/\b(?:clean|green|sustainable)\s+future\b/i, 'forest', 'Forest', 'solar', 'Energy'],
         ];
         const hit = companions.find(([re]) => re.test(scene.caption));
-        if (hit && light !== 'dark') {
+        if (hit && captionHit && light !== 'dark') {
           const mk = (kind: string, label: string) => ({ kind: kind as never, label,
-            cue: captionHit.cue, cueIndex: captionHit.cueIndex });
+            cue: captionHit!.cue, cueIndex: captionHit!.cueIndex });
           if (!hasRelation && hit[1] !== captionHit.kind) {
             secondaryHit = mk(hit[1], hit[2]); hasRelation = true;
           }
@@ -1066,20 +1916,108 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
       // object plus typography. Validated grounded in the line
       // already; here each maps to drawable art, distinct from
       // the primary and each other.
-      if (modelLine?.layers?.length && captionHit && 'cueIndex' in captionHit && !modelGrammarScene) {
+      // Beyond-library primary (owner verdict live 9638a16:
+      // Qwen illustrating 0/4, then ONE illustration repeating):
+      // the drawn subject has no library captionHit, so requiring
+      // captionHit here dropped every planned companion layer and
+      // left the drawn object alone. Planned layers compose
+      // whenever a primary object will actually be on screen —
+      // library subject or model-drawn art alike.
+      const hasPrimaryArt = !!captionHit || !!options.modelArt?.[i];
+      let modelExtraHits: typeof hits = [];
+      if (modelLine?.layers?.length && hasPrimaryArt && !modelGrammarScene) {
+        const primaryKind = captionHit?.kind ?? modelSubjectRaw?.kind;
+        const primaryName = (modelLine.subject || '').toLowerCase();
         const planned = modelLine.layers
           .map(layer => ({ layer, hit: subjectsForCaption(layer.object)[0] ?? null }))
-          .filter(x => x.hit && x.hit.kind !== captionHit.kind
+          .filter(x => x.hit && x.hit.kind !== primaryKind
+            && x.layer.object.toLowerCase() !== primaryName
             && !GENERIC_SUBJECT_KINDS.has(x.hit.kind)
             && !(light === 'dark' && SUN_KINDS.has(x.hit.kind)));
         const seenKinds = new Set<string>();
-        const extra = planned.filter(x => !seenKinds.has(x.hit!.kind) && seenKinds.add(x.hit!.kind));
+        const extra = planned.filter(x => !seenKinds.has(x.hit!.kind) && seenKinds.add(x.hit!.kind))
+          .map(x => ({ ...x.hit!, cue: x.layer.cueWord,
+            cueIndex: Math.max(0, scene.caption.toLowerCase()
+              .indexOf(x.layer.cueWord.toLowerCase())) }));
         if (extra[0]) {
-          secondaryHit = { ...extra[0].hit!, cue: extra[0].layer.cueWord, cueIndex: 0 };
+          secondaryHit = extra[0];
           hasRelation = true;
         }
         if (extra[1] && scene.duration >= 2.2)
-          tertiaryHit = { ...extra[1].hit!, cue: extra[1].layer.cueWord, cueIndex: 0 };
+          tertiaryHit = extra[1];
+        // Plan layers past the composed three are not dropped:
+        // a five-layer plan used to render three objects, the
+        // 4th/5th named things silently missing from the scene.
+        modelExtraHits = extra.slice(tertiaryHit ? 2 : 1);
+      }
+      // Topic composition fill (owner verdict live 9638a16:
+      // only ONE illustration in the entire video, repeating
+      // every scene; several scenes had no object at all).
+      // Lines about a claim/product/advertisement/mountain/
+      // corporation name no library subject, so they inherited
+      // the previous object or sat as bare type on pale paper.
+      // The line's own topic composes the scene from its real
+      // constituents — the green claim beside the factory and
+      // the forest it claims to guard, the advertisement
+      // painted green over city and trees, mountains with
+      // forest and river. Only fills what is missing; a line
+      // already composed by caption/model layers is untouched,
+      // and metaphor/abstract lines with no topic here stay
+      // honest typography.
+      if (!song && !modelGrammarScene && light !== 'dark'
+          && (!captionHit || !hasRelation || !tertiaryHit)) {
+        type TopicObj = [string, string];
+        const topicScenes: [RegExp, TopicObj, TopicObj, TopicObj][] = [
+          // Specific claims first: "industrial corporation
+          // becomes a guardian of nature" also matches the
+          // corporations pattern below, whose relation (factory)
+          // IS the primary there — the scene stayed one object.
+          [/\bguardian of nature\b|\bindustrial corporation\b/i,
+            ['factory', 'Factory'], ['forest', 'Forest'], ['mountain', 'Mountain']],
+          [/\bclean where\b|\bquestion\b[^.]*\bclean\b/i,
+            ['climate', 'Climate'], ['factory', 'Factory'], ['rain', 'Rain & river']],
+          [/\bfond of\b/i,
+            ['factory', 'Factory'], ['climate', 'Climate'], ['forest', 'Forest']],
+          [/\bbeautiful word\b|\bcorporations?\b|\bcompanies\b/i,
+            ['climate', 'Climate'], ['factory', 'Factory'], ['forest', 'Forest']],
+          [/^\s*clean\.?\s*$/i,
+            ['solar', 'Energy'], ['climate', 'Climate'], ['forest', 'Forest']],
+          [/\bproduct\b/i,
+            ['market', 'Market'], ['technology', 'Technology'], ['forest', 'Forest']],
+          [/\badvertisement\b|\badvertising\b|\bpaint\w*[^.]*\bgreen\b/i,
+            ['city', 'City'], ['forest', 'Forest'], ['climate', 'Climate']],
+          [/\bmountains?\b/i,
+            ['mountain', 'Mountain'], ['forest', 'Forest'], ['rain', 'Rain & river']],
+          [/\b(?:clean|green|sustainable)\b/i,
+            ['solar', 'Energy'], ['forest', 'Forest'], ['climate', 'Climate']],
+        ];
+        const topic = topicScenes.find(([re]) => re.test(scene.caption));
+        if (topic) {
+          const cueWord = scene.caption.split(/\s+/).find(w =>
+            /word|clean|green|corporation|product|advertisement|mountain|guardian|question|fond|paint/i.test(w))
+            ?? captionHit?.cue ?? 'clean';
+          const mkTopic = ([kind, label]: TopicObj) => ({ kind: kind as never, label,
+            cue: cueWord, cueIndex: Math.max(0, scene.caption.toLowerCase().indexOf(cueWord.toLowerCase())) });
+          const [, primary, relation, tertiary] = topic;
+          // An inherited subject is continuity, not this line's
+          // topic: "paint the advertisement green" inherited
+          // Climate and the city never appeared; "Clean where?"
+          // inherited Factory alone. When the line names a new
+          // topic and no subject of its own, the topic primary
+          // replaces the inherited object.
+          const inheritedOnly = !!captionHit && !!establishedSubject
+            && captionHit.kind === establishedSubject.kind && !hits.length
+            && !modelLine;
+          if ((!captionHit || inheritedOnly) && !options.modelArt?.[i])
+            captionHit = mkTopic(primary);
+          if (!hasRelation && relation[0] !== captionHit?.kind) {
+            secondaryHit = mkTopic(relation); hasRelation = true;
+          }
+          if (!tertiaryHit && scene.duration >= 1.8
+              && tertiary[0] !== captionHit?.kind
+              && secondaryHit && tertiary[0] !== secondaryHit.kind)
+            tertiaryHit = mkTopic(tertiary);
+        }
       }
       // Many layers, many objects as the line needs (owner
       // 2026-12-24: single object + typography will not work;
@@ -1090,11 +2028,17 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
       // total so composition never becomes clutter, and only
       // in scenes long enough for each to land and be read.
       const usedKinds = new Set([captionHit?.kind, secondaryHit?.kind, tertiaryHit?.kind].filter(Boolean));
-      const extraHits = captionHit && 'cueIndex' in captionHit && scene.duration >= 3
-        ? hits.filter(h => !usedKinds.has(h.kind) && RELATION_SECONDARY.has(h.kind)
-            && relationIsReal(scene.caption, captionHit, h)
-            && !(light === 'dark' && SUN_KINDS.has(h.kind)))
-            .slice(0, Math.max(0, 5 - usedKinds.size))
+      const extraCap = Math.max(0, 5 - usedKinds.size - (captionHit ? 0 : 1));
+      const extraHits = scene.duration >= 3
+        ? [...modelExtraHits.filter(h => !usedKinds.has(h.kind)),
+            ...(captionHit && 'cueIndex' in captionHit
+              ? hits.filter(h => !usedKinds.has(h.kind)
+                  && !modelExtraHits.some(m => m.kind === h.kind)
+                  && RELATION_SECONDARY.has(h.kind)
+                  && relationIsReal(scene.caption, captionHit, h)
+                  && !(light === 'dark' && SUN_KINDS.has(h.kind)))
+              : [])]
+            .slice(0, extraCap)
         : [];
       const lyricKey = scene.caption.trim().toLowerCase().replace(/\s+/g, ' ');
       // Motion casting reads the MODEL's emotion/intent when the
@@ -1113,13 +2057,25 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
       // A cue the line does not speak keeps the estimate/fallback.
       const captionWords = scene.caption.toLowerCase()
         .replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter(Boolean);
-      const realWord = (needle: string): number | null => {
+      const realWord = (needle: string, occurrence = 0): number | null => {
         const n = needle.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, ' ')
           .split(/\s+/).filter(Boolean)[0];
-        if (!n || !captionWords.some(w => w === n || w.startsWith(n) || n.startsWith(w)))
-          return null;
+        const hits = captionWords.map((w, j) => ({ w, j }))
+          .filter(({ w }) => !!n && (w === n || w.startsWith(n) || n.startsWith(w)));
+        if (!n || !hits.length) return null;
+        // A layer cue first named absent, then present, lands on
+        // the present mention (see presentOccurrence); an explicit
+        // later occurrence (repeated beat verb) is untouched.
+        if (occurrence === 0 && hits.length > 1)
+          occurrence = presentOccurrence(captionWords, hits.map(h => h.j));
+        // Estimate from THIS occurrence's caption position, so a
+        // repeated verb's waveform fallback also lands near its
+        // own mention, not the first one.
+        const at = hits[Math.min(occurrence, hits.length - 1)].j;
+        const estimate = Math.max(0.1, Math.min(scene.duration - 0.6,
+          at / Math.max(1, captionWords.length) * scene.duration));
         return voiceWordTime(options.voice, sceneStarts[i], scene.duration,
-          wordTime(scene.caption, needle, scene.duration), needle);
+          estimate, needle, occurrence);
       };
       const motion = planSceneMotion({
         caption: scene.caption, meaning: motionMeaning,
@@ -1179,8 +2135,23 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
       // An inherited subject whose cue is not in this line
       // keeps the early establish time via wordTime's fallback.
       const subjectCue = modelLine?.cueWord || captionHit?.cue || typo.hero;
+      // Entrance START anticipates the spoken word so the object
+      // LANDS on it instead of beginning there (played proof
+      // 2026-12-24: hook scene empty for 1.4s, companions at
+      // 2.05s of 3.2s — most of the scene was bare background).
+      // A topic-fill subject whose cue is not its own name
+      // (Climate cued by "word", Factory by "question") is not
+      // named by the line at all, so it establishes the scene
+      // early and its companions stagger after it.
+      const cueNamesSubject = !!captionHit && heroWordsOf(
+        `${captionHit.label} ${captionHit.kind}`).some(w =>
+        w.replace(/s$/, '') === subjectCue.toLowerCase().replace(/s$/, ''));
+      const subjectWordAt = realWord(subjectCue)
+        ?? wordTime(scene.caption, subjectCue, scene.duration);
       const subjectDelay = Math.min(
-        realWord(subjectCue) ?? wordTime(scene.caption, subjectCue, scene.duration),
+        captionHit && !cueNamesSubject && !modelLine
+          ? Math.min(subjectWordAt, 0.25)
+          : Math.max(0.15, subjectWordAt - 0.4),
         Math.max(0.1, scene.duration - 0.9));
       const drawnArt = modelLine && !modelGrammarScene && options.modelArt?.[i] &&
         modelLine.grammar !== 'typography' && modelLine.grammar !== 'concept'
@@ -1191,12 +2162,35 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
       // box — selectable/movable/resizable alone, and subject motion
       // animates the object only, never the whole frame. Model-drawn
       // art likewise sits in the object's own box, not a 100x100 box.
-      // Caption interaction: each object answers the first
-      // change-verb spoken after it has landed (grows/sinks/
+      // Caption interaction: each object answers the change-verb
+      // spoken about IT after it has landed (grows/sinks/
       // vanishes/returns on that word), so the scene evolves
-      // inside the line instead of holding one frame.
+      // inside the line instead of holding one frame. Beat
+      // ownership is read from the verb's clause (beatsForLayer):
+      // another object's verb no longer moves this layer.
       const beats = song ? [] : captionBeats(scene.caption, scene.duration, realWord);
-      const beatFor = (delay: number) => beats.filter(b => b.at > delay + 0.3);
+      const comparisonPlanned = modelLine
+        ? modelLine.grammar === 'comparison' && !!modelLine.left && !!modelLine.right
+        : !!brain.lines[i].comparison;
+      const composedLayer = !song && !comparisonPlanned
+        && !modelGrammarScene && !motion.graphic;
+      const subjectBeatLayer: BeatLayerCue = { key: 'subject',
+        cue: drawnArt?.label || captionHit?.cue || subjectCue,
+        cueIndex: captionHit && 'cueIndex' in captionHit ? captionHit.cueIndex : 0 };
+      const relationBeatLayer: BeatLayerCue | null = composedLayer && hasRelation && secondaryHit
+        ? { key: 'relation', cue: secondaryHit.cue, cueIndex: secondaryHit.cueIndex } : null;
+      const tertiaryBeatLayer: BeatLayerCue | null = composedLayer && tertiaryHit
+        ? { key: 'tertiary', cue: tertiaryHit.cue, cueIndex: tertiaryHit.cueIndex } : null;
+      const extraBeatLayers: BeatLayerCue[] = composedLayer
+        ? extraHits.map((hit, k) => ({ key: `extra-${k + 1}`,
+            cue: hit.cue, cueIndex: hit.cueIndex })) : [];
+      const beatLayers = [subjectBeatLayer, relationBeatLayer,
+        tertiaryBeatLayer, ...extraBeatLayers].filter(Boolean) as BeatLayerCue[];
+      const beatArgs = (layer: BeatLayerCue, delay: number,
+        baseOpacity: number, fallbackStrength: number) =>
+        [beatsForLayer(beats, scene.caption, layer, beatLayers, delay,
+          fallbackStrength), scene.duration, baseOpacity,
+          fallbackStrength] as const;
       const subjectMotion = {
         zIndex: 10, delay: subjectDelay, opacity: song ? 0.6 : 1, animation: motion.subject.animation, easing: motion.subject.easing,
         loopAnimation: motion.subject.loopAnimation, loopSpeed: motion.subject.loopSpeed,
@@ -1212,7 +2206,7 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
             label: `Director subject visual: ${drawnArt.label}`,
             imageUrl: drawnArt.imageUrl, ...drawnBox,
             color: emo.accent, fontSize: 16, ...subjectMotion,
-            motionTracks: beatTracks(rebaseMotionTracks(motion.subject.motionTracks, drawnBox), beatFor(subjectDelay), scene.duration),
+            motionTracks: beatTracks(rebaseMotionTracks(motion.subject.motionTracks, drawnBox), ...beatArgs(subjectBeatLayer, subjectDelay, 1, 1)),
             animDuration: fitEntranceDuration(motion.subject.entranceDuration, subjectDelay, scene.duration, motion.exit.subjectSec) } as CanvasElement]
         : !captionHit ? []
         : stagedSubjectElements(captionHit.kind, captionHit.label, `${scene.id}-director-subject`,
@@ -1228,7 +2222,7 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
                 && !/\d/.test(typo.hero) && !/\?/.test(scene.caption) })
             .map(el => el.id.endsWith('-backdrop') ? el
               : { ...el, ...subjectMotion,
-                  motionTracks: beatTracks(rebaseMotionTracks(motion.subject.motionTracks, el), beatFor(subjectDelay), scene.duration),
+                  motionTracks: beatTracks(rebaseMotionTracks(motion.subject.motionTracks, el), ...beatArgs(subjectBeatLayer, subjectDelay, 1, 1)),
                   animDuration: fitEntranceDuration(motion.subject.entranceDuration, subjectDelay, scene.duration, motion.exit.subjectSec) });
       const subject = subjectLayers.find(el => !el.id.endsWith('-backdrop')) ?? null;
       // Comparison: BOTH sides visible, sized by the claim
@@ -1289,6 +2283,15 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
           return base ? { ...base, zIndex: 13, animation: 'fade', easing: 'ease-out',
             delay: (realWord(text) ?? wordTime(scene.caption, text, scene.duration)),
             animDuration: fitEntranceDuration(0.8, (realWord(text) ?? wordTime(scene.caption, text, scene.duration)), scene.duration, motion.exit.subjectSec),
+            // Primary drawn subjects live in the hold (owner
+            // verdict live 9638a16: the one object had no
+            // animation/motion at all). Comparison sides bypassed
+            // subjectMotion, so they faded in and froze; each side
+            // now carries its own offset loop, gated by the same
+            // grief/fear/still stillness as the subject loop.
+            loopAnimation: motion.subject.loopAnimation === 'none' ? 'none' as const
+              : (['float', 'bob', 'sway'] as const)[(i + (side === 'right' ? 1 : 0)) % 3],
+            loopSpeed: motion.subject.loopSpeed,
             exitAnimation: motion.exit.subjectAnimation, exitDuration: motion.exit.subjectSec,
             motionTracks: motion.comparison[side] } as CanvasElement : null;
         };
@@ -1310,17 +2313,59 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
             x: aspect === '9:16' ? 8 : 22, y: 34, width: aspect === '9:16' ? 84 : 56, height: 52,
             color: emo.accent, fontSize: 16, opacity: 1, animation: 'fade', easing: 'ease-out',
             delay: 0.2, animDuration: fitEntranceDuration(0.8, 0.2, scene.duration, motion.exit.subjectSec), zIndex: 13, hidden: false,
+            loopAnimation: motion.subject.loopAnimation, loopSpeed: motion.subject.loopSpeed,
             exitAnimation: motion.exit.subjectAnimation, exitDuration: motion.exit.subjectSec } as CanvasElement);
         }
       }
       const grammarSvg = modelLine && !song ? modelGrammarSvg(modelLine, emo.accent, world.soft) : null;
       const visible = ownElements.filter(e => !e.hidden && !e.locked);
       const untouched = ownElements.filter(e => e.hidden || e.locked);
-      // No director subject: keep the single largest engine visual
-      // as hero in the subject zone; every other visual is dropped.
+      // No director subject: a compiled sentence illustration is
+      // already separate planes (still background, midground, hero
+      // object, foreground, effect). Preserve every plane as its
+      // own editable layer. The old largest-visual rule kept only
+      // the first full-frame plane — the background — dropped all
+      // object planes, then gave that background subject motion:
+      // exactly the baked background/object architecture the owner
+      // rejected. Other single engine visuals keep the hero path.
       const engineVisuals = visible.filter(e =>
         e.imageUrl || !['heading', 'body'].includes(e.type));
-      const hero = !subject && !grammarSvg && !modelGrammarScene && !brain.lines[i].concept && engineVisuals.length
+      const compiledPlanes = !subject && !grammarSvg && !modelGrammarScene
+        && !brain.lines[i].concept && !song
+        ? visible.filter(e => e.type === 'image' && e.fullBleed
+            && e.label.startsWith('Sentence illustration /'))
+            .sort((a, b) => a.zIndex - b.zIndex)
+        : [];
+      const compiledLayers: CanvasElement[] = compiledPlanes.length >= 2
+        ? [
+            ...compiledPlanes.map((el, planeIndex) => planeIndex === 0
+              ? { ...el, animation: 'fade' as const, easing: 'ease-out' as const,
+                  delay: 0, animDuration: 0.5, exitAnimation: 'none' as const,
+                  loopAnimation: 'none' as const, motionTracks: undefined,
+                  depthMotion: undefined, zIndex: -12 }
+              : { ...el, zIndex: 10 + planeIndex,
+                  // Object planes live in the hold (owner
+                  // 9638a16: primary object frozen). A plane
+                  // that arrived with no loop gets an offset
+                  // one; the background plane above stays
+                  // still, and grief/still lines stay still.
+                  loopAnimation: el.loopAnimation && el.loopAnimation !== 'none'
+                    ? el.loopAnimation
+                    : motion.subject.loopAnimation === 'none' ? 'none' as const
+                    : (['float', 'bob', 'sway'] as const)[(i + planeIndex) % 3],
+                  loopSpeed: el.loopSpeed ?? motion.subject.loopSpeed,
+                  exitAnimation: el.exitAnimation ?? 'none' as const }),
+            // The illustration's own designed word is a separate
+            // typography layer; it replaces a bridge headline
+            // stamped over the objects.
+            ...visible.filter(e => e.type === 'heading'
+              && e.label.startsWith('Sentence illustration /')
+              && (e.text || '').trim())
+              .map(el => ({ ...el, zIndex: 20 })),
+          ]
+        : [];
+      const hero = !subject && !grammarSvg && !modelGrammarScene && !brain.lines[i].concept
+        && !compiledLayers.length && engineVisuals.length
         ? [...engineVisuals].sort((a, b) => b.width * b.height - a.width * a.height)[0]
         : null;
       const heading = visible.find(e => e.type === 'heading' && (e.text || '').trim());
@@ -1353,15 +2398,24 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
       // the hero adds meaning the object does not show.
       const heroDuplicatesObject = !!subject && !!captionHit
         && typo.hero.trim().toLowerCase() === captionHit.label.trim().toLowerCase();
-      const typeNeeded = (!composedObjects && !heroDuplicatesObject) || (i === 0 && !composedObjects)
-        || /\d/.test(typo.hero) || /\?/.test(scene.caption);
+      const typeNeeded = compiledLayers.length
+        ? /\d/.test(typo.hero) || /\?/.test(scene.caption)
+        : (!composedObjects && !heroDuplicatesObject) || (i === 0 && !composedObjects)
+          || /\d/.test(typo.hero) || /\?/.test(scene.caption);
       // Object entrances on their spoken words, readable caps;
       // an invented companion (cue borrowed from the primary)
       // enters after the things the line actually names.
-      const relationDelay = secondaryHit ? wordBeatDelay(scene.caption, secondaryHit.cue, scene.duration, realWord(secondaryHit.cue)) : 0;
+      const relationDelay = secondaryHit
+        ? Math.min(secondaryHit.cue === captionHit?.cue
+            ? subjectDelay + 0.3
+            : Math.max(0.15, wordBeatDelay(scene.caption, secondaryHit.cue, scene.duration, realWord(secondaryHit.cue)) - 0.3),
+          Math.max(0.35, scene.duration - 1.15))
+        : 0;
       const tertiaryDelay = tertiaryHit
-        ? Math.min(Math.max(wordBeatDelay(scene.caption, tertiaryHit.cue, scene.duration, realWord(tertiaryHit.cue)),
-            tertiaryHit.cue === captionHit?.cue ? relationDelay + 0.35 : 0),
+        ? Math.min(tertiaryHit.cue === captionHit?.cue
+            || tertiaryHit.cue === secondaryHit?.cue
+            ? Math.max(relationDelay + 0.35, subjectDelay + 0.65)
+            : Math.max(0.15, wordBeatDelay(scene.caption, tertiaryHit.cue, scene.duration, realWord(tertiaryHit.cue)) - 0.3),
           Math.max(0.35, scene.duration - 1.15))
         : 0;
       const scrimOn = !song && !!subject && typeNeeded;
@@ -1419,7 +2473,23 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
           // on mid-pale worlds that lands ~4.3:1. Finish the
           // last step here so the eyebrow truly clears 4.5:1
           // against the effective backdrop.
-          let c = readableEyebrow(emo.accent, eyebrowBackdrop, luminance(bgA) < 0.18);
+          // Visible14: calm's mint-cyan eyebrow sat neon on the
+          // golden warm close (potter/lighthouse finals). A warm
+          // close seeds warm cream instead; the contrast walk
+          // below still guarantees 4.5:1.
+          // Visible15: calm's raw mint-cyan seed (#5CFFE0) walked
+          // to neon #b6fff1 on warm/earthy worlds (bakery, potter)
+          // and read mismatched everywhere but a close. Seed from
+          // the WORLD: emotion accent kissed toward the world
+          // accent, then rested toward warm cream on warm grounds
+          // / pale slate on cool grounds. Rendering colour only —
+          // eyebrow words/rules untouched; contrast walk below
+          // still guarantees 4.5:1 on one line.
+          const [er, , eb] = [1, 3, 5].map(n => parseInt(bgA.slice(n, n + 2), 16));
+          const eyeSeed = warmClose ? '#FFD9A0'
+            : mixHex(mixHex(emo.accent, world.accent, 0.45),
+                er - eb > 12 ? '#E8D9B8' : '#D8E2E8', 0.42);
+          let c = readableEyebrow(eyeSeed, eyebrowBackdrop, luminance(bgA) < 0.18);
           const worstOf = (c: string) => Math.min(...eyebrowBackdrop.map(bg => contrastRatio(c, bg)));
           const target = worstOf('#000000') >= worstOf('#FFFFFF') ? '#000000' : '#FFFFFF';
           if (worstOf(c) < worstOf(target)) c = mixHex(c, target, 0.55);
@@ -1498,12 +2568,17 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
       // + a long soft feather + luminance-adaptive strength: pale
       // worlds get just enough for white type, dark worlds almost
       // none, so the bed itself is near-invisible.
-      const bedX = Math.max(0, zones.text.x - 5);
+      // Bed covers BOTH type zones: a widened eyebrow zone can
+      // start well left of the headline zone ("UNDERWATER
+      // SUNLIGHT" at x37 over a bed starting x55 — eyebrow sat
+      // outside its own scrim).
+      const bedX = Math.max(0, Math.min(zones.text.x, zones.kicker.x) - 5);
       const bedY = Math.max(0, zones.kicker.y - (aspect === '9:16' ? 3 : 5));
       const heroH = (headline.fontSize ?? 96) * (aspect === '16:9' ? 100 / 585 : aspect === '9:16' ? 100 / 1209 : 100 / 760);
       const textBed = {
         x: bedX, y: bedY,
-        width: Math.min(100 - bedX, Math.max(heroWordW, eyebrowW) + 8),
+        width: Math.min(100 - bedX, Math.max(
+          zones.text.x + heroWordW, zones.kicker.x + eyebrowW) - bedX + 4),
         height: (zones.text.y - bedY) + heroH * 0.94 + (aspect === '9:16' ? 2.5 : 4),
         // Pale world: hero ink is deep now, so the bed flips to a
         // faint light lift (separates type from busy art without
@@ -1528,7 +2603,7 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
       // ungraded pale bed oval floated on it (potter 3-4). On pale
       // worlds the grade only cools the scene; dark worlds keep it.
       const gradeSpec = warmClose
-        ? { color: '#FF9A3C', opacity: Math.max(0.11, Math.min(0.13, rawGrade?.opacity ?? 0)) } // visible8: 0.16 orange-washed the close art
+        ? { color: '#FF9A3C', opacity: felt === 'calm' ? 0.06 : Math.max(0.11, Math.min(0.13, rawGrade?.opacity ?? 0)) } // visible8: 0.16 orange-washed the close art; visible11: calm grade halved with gentler warming
         : rawGrade && paleWorld && luminance(rawGrade.color) < 0.05
           ? { ...rawGrade, opacity: Math.min(rawGrade.opacity, 0.11) }
           // Visible9: full orange joy grade over a dark dusk-teal
@@ -1559,20 +2634,68 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
         // ground under it, world colours only — so the frame is
         // composed edge to edge in both aspects. Background layer,
         // below type, caption reserve untouched.
-        ...(!captionHit && !brain.lines[i].concept && !song && typeNeeded ? [(() => {
+        ...(!subject && !captionHit && !grammarSvg && !song && typeNeeded && !compiledLayers.length ? [(() => {
           const W = aspect === '9:16' ? 270 : aspect === '16:9' ? 480 : 300;
           const H = aspect === '9:16' ? 480 : aspect === '16:9' ? 270 : 300;
           const archW = W * (aspect === '9:16' ? 0.8 : 0.58), archX = (W - archW) / 2;
           const archY = H * 0.06, archB = H * 0.74;
-          const archCol = mixHex(mixHex(bgA, world.accent, luminance(bgA) > 0.2 ? 0.14 : 0.18), '#101408', luminance(bgA) > 0.2 ? 0.1 : 0); // visible10 iter2: full accent arch read salmon-pink slab; world colour deepened instead
-          const hillFar = mixHex(mixHex(bgA, world.accent, 0.1), luminance(bgA) > 0.2 ? '#101408' : '#FFFFFF', luminance(bgA) > 0.2 ? 0.16 : 0.1);
-          const hillNear = mixHex(mixHex(bgA, world.accent, 0.24), luminance(bgA) > 0.2 ? '#101408' : '#05090F', luminance(bgA) > 0.2 ? 0.24 : 0.18);
+          // Visible11: warm pale poster (bakery burnt-batch) arch
+          // deepened the peach-tan ground into a salmon slab the
+          // type sat inside. Warm world: arch lifts to pale cream
+          // (type contrast up), hills go burnt umber — warm-burnt
+          // balance, no peach slab. Cool/dark keep prior colours.
+          const [ar, , ab] = [1, 3, 5].map(n => parseInt(bgA.slice(n, n + 2), 16));
+          const warmPale = luminance(bgA) > 0.2 && ar - ab > 20;
+          // Visible14: a warm world accent kissed into this cool
+          // dark poster turned its hills mauve-grey (bakery
+          // burnt-batch, both aspects). Same slate stage tint as
+          // subject scenes; warm worlds keep their accent.
+          const [acr, , acb] = /^#[0-9A-Fa-f]{6}$/.test(world.accent)
+            ? [1, 3, 5].map(n => parseInt(world.accent.slice(n, n + 2), 16)) : [0, 0, 0];
+          const stageAccent = ab >= ar - 8 && acr - acb > 50 ? '#7E93A8' : world.accent;
+          const archCol = warmPale ? mixHex(bgA, '#F6ECD8', 0.62)
+            : mixHex(mixHex(bgA, stageAccent, luminance(bgA) > 0.2 ? 0.14 : 0.18), '#101408', luminance(bgA) > 0.2 ? 0.1 : 0);
+          const hillFar = warmPale ? mixHex(bgA, '#8A5A34', 0.34)
+            : mixHex(mixHex(bgA, stageAccent, 0.1), luminance(bgA) > 0.2 ? '#101408' : '#FFFFFF', luminance(bgA) > 0.2 ? 0.16 : 0.1);
+          const hillMid = warmPale ? mixHex(bgA, '#7A4E2C', 0.4)
+            : mixHex(mixHex(bgA, stageAccent, 0.17), luminance(bgA) > 0.2 ? '#101408' : '#0A121E', luminance(bgA) > 0.2 ? 0.2 : 0.12);
+          const hillNear = warmPale ? mixHex(bgA, '#6B4226', 0.46)
+            : mixHex(mixHex(bgA, stageAccent, 0.24), luminance(bgA) > 0.2 ? '#101408' : '#05090F', luminance(bgA) > 0.2 ? 0.24 : 0.18);
+          // Visible14: the arch interior was spare — type over a
+          // faint arch, then two quiet hills and a dead lower
+          // half. Designed interior now: inset arch line, a
+          // diffuse light pool under the type, three horizon
+          // layers with contour pattern and ground detail, and a
+          // soft ground shadow above the caption. All behind the
+          // type (contrast untouched), world colours only, no
+          // salmon/peach slab on warm worlds.
+          const inW = archW - 30, inX = (W - inW) / 2, inY = archY + 15;
+          const dots = [[.16, .665], [.3, .7], [.46, .675], [.62, .705], [.78, .67], [.24, .79], [.52, .8], [.72, .785]]
+            .map(([fx, fy], k) => `<circle cx="${W * fx}" cy="${H * fy}" r="${k % 2 ? 1.5 : 2}" opacity="${k % 2 ? '.16' : '.22'}"/>`).join('');
           const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice">`
-            + `<defs><linearGradient id="pa" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${archCol}" stop-opacity=".42"/><stop offset=".6" stop-color="${archCol}" stop-opacity=".3"/><stop offset="1" stop-color="${archCol}" stop-opacity="0"/></linearGradient></defs>`
+            + `<defs><radialGradient id="pa" cx=".5" cy=".38" r=".62"><stop offset="0" stop-color="${archCol}" stop-opacity="${warmPale ? '.78' : '.42'}"/><stop offset=".6" stop-color="${archCol}" stop-opacity="${warmPale ? '.55' : '.3'}"/><stop offset=".88" stop-color="${archCol}" stop-opacity=".08"/><stop offset="1" stop-color="${archCol}" stop-opacity="0"/></radialGradient>`
+            + `<radialGradient id="pg" cx=".5" cy=".34" r=".85"><stop offset="0" stop-color="#33506B" stop-opacity=".5"/><stop offset=".55" stop-color="#22384E" stop-opacity=".28"/><stop offset="1" stop-color="#0B1420" stop-opacity="0"/></radialGradient></defs>`
+            // Visible11: dark poster corners were plain near-black
+            // outside the arch; designed night glow to the edges.
+            + (luminance(bgA) <= 0.38 ? `<rect x="-24" y="-24" width="${W + 48}" height="${H + 48}" fill="url(#pg)"/><g fill="#DCE9F2"><circle cx="${W * .1}" cy="${H * .1}" r="1.8" opacity=".55"/><circle cx="${W * .88}" cy="${H * .08}" r="1.6" opacity=".5"/><circle cx="${W * .78}" cy="${H * .2}" r="1.3" opacity=".4"/><circle cx="${W * .18}" cy="${H * .24}" r="1.3" opacity=".4"/></g>` : `<defs><radialGradient id="pv" cx=".5" cy=".42" r=".85"><stop offset=".55" stop-color="#0B0F0C" stop-opacity="0"/><stop offset="1" stop-color="#0B0F0C" stop-opacity=".18"/></radialGradient></defs><rect x="-24" y="-24" width="${W + 48}" height="${H + 48}" fill="url(#pv)"/>`)
+            + `<defs><radialGradient id="pl" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="${stageAccent}" stop-opacity=".2"/><stop offset=".6" stop-color="${stageAccent}" stop-opacity=".08"/><stop offset="1" stop-color="${stageAccent}" stop-opacity="0"/></radialGradient>`
+            + `<radialGradient id="ps" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#05080C" stop-opacity=".26"/><stop offset="1" stop-color="#05080C" stop-opacity="0"/></radialGradient></defs>`
             + `<path d="M${archX} ${archB} V${archY + archW / 2} A${archW / 2} ${archW / 2} 0 0 1 ${archX + archW} ${archY + archW / 2} V${archB} Z" fill="url(#pa)"/>`
-            + `<path d="M-24 ${H + 24} V${H * 0.62} Q${W * 0.3} ${H * 0.54} ${W * 0.55} ${H * 0.61} Q${W * 0.8} ${H * 0.54} ${W + 24} ${H * 0.62} V${H + 24} Z" fill="${hillFar}" opacity=".5"/>`
-            + `<path d="M-24 ${H + 24} V${H * 0.74} Q${W * 0.32} ${H * 0.67} ${W * 0.58} ${H * 0.73} Q${W * 0.82} ${H * 0.67} ${W + 24} ${H * 0.74} V${H + 24} Z" fill="${hillNear}" opacity=".5"/>`
-            + `<path d="M-24 ${H * 0.74} Q${W * 0.32} ${H * 0.67} ${W * 0.58} ${H * 0.73} Q${W * 0.82} ${H * 0.67} ${W + 24} ${H * 0.74}" fill="none" stroke="${world.accent}" stroke-width="2.5" opacity=".1"/></svg>`;
+            + `<path d="M${inX} ${archB} V${inY + inW / 2} A${inW / 2} ${inW / 2} 0 0 1 ${inX + inW} ${inY + inW / 2} V${archB}" fill="none" stroke="${archCol}" stroke-width="2" opacity=".38"/>`
+            + `<path d="M${inX + 16} ${archB} V${inY + 16 + (inW - 32) / 2} A${(inW - 32) / 2} ${(inW - 32) / 2} 0 0 1 ${inX + inW - 16} ${inY + 16 + (inW - 32) / 2} V${archB}" fill="none" stroke="${stageAccent}" stroke-width="1.6" opacity=".2"/>`
+            // Visible15: designed interior ledges inside the arch
+            // (bakery 3 lower half was abstract hills under left
+            // type) — shelf lines the eye rests on between type
+            // and horizon, world colour, behind type/caption.
+            + `<g stroke="${archCol}" stroke-width="3" stroke-linecap="round" opacity=".34"><path d="M${inX + 22} ${H * .5} H${inX + inW - 22}"/><path d="M${inX + 38} ${H * .585} H${inX + inW - 38}"/></g>`
+            + `<g fill="${stageAccent}" opacity=".3"><circle cx="${W * .38}" cy="${H * .478}" r="4"/><circle cx="${W * .5}" cy="${H * .478}" r="4.6"/><circle cx="${W * .62}" cy="${H * .478}" r="4"/><circle cx="${W * .44}" cy="${H * .563}" r="3.6"/><circle cx="${W * .56}" cy="${H * .563}" r="3.6"/></g>`
+            + `<ellipse cx="${W * .5}" cy="${H * .54}" rx="${W * .4}" ry="${H * .18}" fill="url(#pl)"/>`
+            + `<path d="M-24 ${H + 24} V${H * 0.54} Q${W * 0.28} ${H * 0.46} ${W * 0.54} ${H * 0.53} Q${W * 0.79} ${H * 0.46} ${W + 24} ${H * 0.54} V${H + 24} Z" fill="${hillFar}" opacity=".46"/>`
+            + `<path d="M-24 ${H + 24} V${H * 0.65} Q${W * 0.3} ${H * 0.57} ${W * 0.56} ${H * 0.64} Q${W * 0.8} ${H * 0.57} ${W + 24} ${H * 0.65} V${H + 24} Z" fill="${hillMid}" opacity=".52"/>`
+            + `<path d="M-24 ${H + 24} V${H * 0.76} Q${W * 0.32} ${H * 0.69} ${W * 0.58} ${H * 0.75} Q${W * 0.82} ${H * 0.69} ${W + 24} ${H * 0.76} V${H + 24} Z" fill="${hillNear}" opacity=".56"/>`
+            + `<g fill="none" stroke="${stageAccent}" stroke-width="2" stroke-linecap="round"><path d="M-24 ${H * 0.65} Q${W * 0.3} ${H * 0.57} ${W * 0.56} ${H * 0.64} Q${W * 0.8} ${H * 0.57} ${W + 24} ${H * 0.65}" opacity=".14"/><path d="M${W * .06} ${H * .71} Q${W * .32} ${H * .64} ${W * .56} ${H * .7} Q${W * .78} ${H * .645} ${W * .94} ${H * .705}" opacity=".1"/><path d="M-24 ${H * 0.76} Q${W * 0.32} ${H * 0.69} ${W * 0.58} ${H * 0.75} Q${W * 0.82} ${H * 0.69} ${W + 24} ${H * 0.76}" opacity=".12"/><path d="M${W * .08} ${H * .825} Q${W * .34} ${H * .765} ${W * .58} ${H * .815} Q${W * .8} ${H * .77} ${W * .92} ${H * .82}" opacity=".09"/></g>`
+            + `<g fill="#E8EEF2">${dots}</g>`
+            + `<ellipse cx="${W * .5}" cy="${H * .815}" rx="${W * .34}" ry="${H * .045}" fill="url(#ps)"/></svg>`;
           return { id: `${scene.id}-director-backdrop`, type: 'image', label: 'Director backdrop: poster',
             x: 0, y: 0, width: 100, height: 100, color: world.accent, fontSize: 16, opacity: 1,
             animation: 'fade', delay: 0, animDuration: 0.5, exitAnimation: 'none', zIndex: 9,
@@ -1585,6 +2708,7 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
         // at all, never a blank/random one she must delete.
         ...(song || !typeNeeded ? [] : typo.eyebrow ? [eyebrow, headline] : [headline]),
         ...(!song && bodyEl && !modelGrammarScene && typeNeeded ? [bodyEl] : []),
+        ...compiledLayers,
         ...(hero ? [{ ...hero, ...zones.subject, zIndex: 10,
           animation: motion.subject.animation, easing: motion.subject.easing,
           loopAnimation: motion.subject.loopAnimation, loopSpeed: motion.subject.loopSpeed,
@@ -1604,6 +2728,10 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
           delay: (realWord(modelLine.cueWord || modelLine.hero) ?? wordTime(scene.caption, modelLine.cueWord || modelLine.hero, scene.duration)),
           animDuration: fitEntranceDuration(0.8, (realWord(modelLine.cueWord || modelLine.hero) ?? wordTime(scene.caption, modelLine.cueWord || modelLine.hero, scene.duration)), scene.duration, motion.exit.subjectSec),
           zIndex: 13, hidden: false,
+          // Model-grammar art is the primary drawn subject of
+          // its scene; it carries the subject loop like any
+          // drawn object, not a frozen fade (owner 9638a16).
+          loopAnimation: motion.subject.loopAnimation, loopSpeed: motion.subject.loopSpeed,
           exitAnimation: motion.exit.subjectAnimation, exitDuration: motion.exit.subjectSec,
           motionTracks: rebaseMotionTracks(motion.subject.motionTracks,
             { x: aspect === '9:16' ? 6 : 30, y: aspect === '9:16' ? 34 : 22 }),
@@ -1625,17 +2753,22 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
         ...(!subject && !grammarSvg && (modelLine ? modelLine.grammar === 'concept' : brain.lines[i].concept) ? [{
           id: `${scene.id}-director-concept`, type: 'image', label: `Director subject visual: ${modelLine?.hero || modelLine?.subject || brain.lines[i].concept?.name} concept`, diagram: true,
           imageUrl: conceptArtSvg(modelLine?.hero || modelLine?.subject || brain.lines[i].concept!.name, emo.accent === '#5CFFE0' ? '#79B3A0' : emo.accent, // visible9: calm cyan bar under concept art was the loudest thing in frame; rested teal
-            light === 'surface' ? '#1E2A38' : '#FFFFFF'),
+            luminance(bgA) < 0.38 ? '#EDE3CC' : '#1E2A38'), // visible13: concept line-art ink follows world luminance — dark navy sprout was unreadable on dark teal
           // Transparent object in its OWN box (owner verdict:
           // object separate from background, individually editable);
           // square art keeps its designed size inside that box.
-          ...(aspect === '9:16' ? { x: 0, y: 15.9, width: 100, height: 56.2 } // visible9: concept art rises into tall middle, caption clear
-            : aspect === '16:9' ? { x: 21.9, y: 0, width: 56.2, height: 100 }
+          ...(aspect === '9:16' ? { x: 13, y: 41, width: 74, height: 40 } // visible13: below the type stack, ground clear of caption; was centred over type on plain corners
+            : aspect === '16:9' ? { x: 47, y: 24, width: 45, height: 64 } // visible13: right of the hero word, smaller than frame-filling, caption clear
             : { x: 0, y: 0, width: 100, height: 100 }),
           color: emo.accent, fontSize: 16, opacity: 0.95, animation: 'fade', easing: 'ease-out',
           delay: (realWord(modelLine?.cueWord || brain.lines[i].concept?.name || '') ?? wordTime(scene.caption, modelLine?.cueWord || brain.lines[i].concept?.name || '', scene.duration)),
           animDuration: fitEntranceDuration(0.9, (realWord(modelLine?.cueWord || brain.lines[i].concept?.name || '') ?? wordTime(scene.caption, modelLine?.cueWord || brain.lines[i].concept?.name || '', scene.duration)), scene.duration, motion.exit.subjectSec),
           zIndex: 11, hidden: false,
+          // Concept art is the primary drawn subject here; same
+          // living loop as a drawn object (owner 9638a16).
+          loopAnimation: motion.subject.loopAnimation, loopSpeed: motion.subject.loopSpeed,
+          motionTracks: rebaseMotionTracks(motion.subject.motionTracks,
+            aspect === '9:16' ? { x: 13, y: 41 } : aspect === '16:9' ? { x: 47, y: 24 } : { x: 0, y: 0 }),
           exitAnimation: motion.exit.subjectAnimation, exitDuration: motion.exit.subjectSec,
         } as CanvasElement] : []),
         ...(scrimOn ? [{
@@ -1677,6 +2810,9 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
               : { x: 2.5, y: 51, width: 28, height: 30 },
             null, { variant: seed + i, light }),
           zIndex: 15, animation: 'pop', easing: 'ease-out',
+          // Reacting people are living foreground, not a frozen
+          // cut-out after the pop (owner 9638a16).
+          loopAnimation: 'bob' as const, loopSpeed: motion.subject.loopSpeed,
           delay: realWord('cheered') ?? wordTime(scene.caption, 'cheered', scene.duration),
           animDuration: fitEntranceDuration(0.7, realWord('cheered') ?? wordTime(scene.caption, 'cheered', scene.duration), scene.duration, motion.exit.subjectSec),
           exitAnimation: motion.exit.subjectAnimation, exitDuration: motion.exit.subjectSec,
@@ -1689,7 +2825,7 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
               zIndex: 15, animation: motion.relation.animation, easing: motion.relation.easing,
               loopAnimation: motion.relation.loopAnimation, loopSpeed: motion.relation.loopSpeed,
               physicsMotion: motion.relation.physicsMotion, depthMotion: motion.relation.depthMotion,
-              motionTracks: beatTracks(motion.relation.motionTracks, beatFor(relationDelay), scene.duration, 1, 0.6),
+              motionTracks: beatTracks(motion.relation.motionTracks, ...beatArgs(relationBeatLayer!, relationDelay, 1, 0.6)),
               exitAnimation: motion.relation.exitAnimation, exitDuration: motion.relation.exitDuration,
               animDuration: fitEntranceDuration(motion.relation.entranceDuration, relationDelay, scene.duration, motion.relation.exitDuration),
               delay: relationDelay }]
@@ -1705,7 +2841,7 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
               loopAnimation: motion.tertiary.loopAnimation, loopSpeed: motion.tertiary.loopSpeed,
               depthMotion: motion.tertiary.depthMotion,
               exitAnimation: motion.tertiary.exitAnimation, exitDuration: motion.tertiary.exitDuration,
-              motionTracks: beatTracks(undefined, beatFor(tertiaryDelay), scene.duration, 0.92, 0.45),
+              motionTracks: beatTracks(undefined, ...beatArgs(tertiaryBeatLayer!, tertiaryDelay, 0.92, 0.45)),
               animDuration: fitEntranceDuration(motion.tertiary.entranceDuration, tertiaryDelay, scene.duration, motion.tertiary.exitDuration),
               delay: tertiaryDelay }]
           : []),
@@ -1725,9 +2861,13 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
                 zIndex: 13 - k, opacity: 0.9,
                 animation: (['slide-up', 'slide-right', 'pop', 'fade'] as const)[(i + k) % 4],
                 easing: 'ease-out' as const,
-                loopAnimation: (['float', 'bob', 'sway', 'none'] as const)[(i + k + 1) % 4],
+                // No 'none' in the rotation: every named object
+                // lives in the hold unless the line itself is
+                // grief/fear/still (subject loop gate).
+                loopAnimation: motion.subject.loopAnimation === 'none' ? 'none' as const
+                  : (['float', 'bob', 'sway'] as const)[(i + k + 1) % 3],
                 loopSpeed: 0.9,
-                motionTracks: beatTracks(undefined, beatFor(delay), scene.duration, 0.9, 0.45),
+                motionTracks: beatTracks(undefined, ...beatArgs(extraBeatLayers[k], delay, 0.9, 0.45)),
                 exitAnimation: (['fade-out', 'slide-down-out', 'slide-left-out'] as const)[(i + k) % 3],
                 exitDuration: motion.relation.exitDuration,
                 animDuration: fitEntranceDuration(motion.relation.entranceDuration, delay, scene.duration, motion.relation.exitDuration),

@@ -12,7 +12,12 @@ import type { CanvasElement } from '../types/studio';
  * her on a full-frame overlay with no way to reach the object.
  */
 export function isDecorativeOverlay(el: Pick<CanvasElement, 'label'>): boolean {
-  return /^Director (background|backdrop|grade overlay|text scrim|song dim|particles|letterbox)/.test(el.label);
+  return /^Director (background|backdrop|grade overlay|text scrim|song dim|particles|letterbox)/.test(el.label)
+    // Typographic scenes: colour-block ground is the still background and
+    // pattern ground is the effect layer over it — same rule, the object
+    // layers above them (badge, disc, card, bar) own the stage click.
+    || el.label === 'Scene Template / colour-block ground'
+    || el.label === 'Vector Forge / pattern ground';
 }
 
 /** Next layer to select when she clicks the already-selected layer

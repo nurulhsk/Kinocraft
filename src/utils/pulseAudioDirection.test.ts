@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { pulseFoleyBudget, directPulseAudio } from './pulseAudioDirection';
+import { detectSfxEvents } from './pulseSfxDirection';
 import { createDefaultLayerSoundFx, collectFoleyCuesInWindow } from './kinetiFoley';
 import type { Scene, CanvasElement } from '../types/studio';
 const scene=(caption:string,duration=5):Scene=>({id:'s',title:'s',caption,duration,backgroundType:'solid',backgroundColor:'#000',transition:'cut',elements:[]});
@@ -200,4 +201,92 @@ test('owner verdict: composed multi-object scene sounds each spaced arrival, sho
  assert.equal(mid.elements.filter(e=>e.soundFx).length,2,'mid-length scene budget is two movement sounds');
  const short=directPulseAudio([mk(2.2,[.3,1,1.7])])[0];
  assert.equal(short.elements.filter(e=>e.soundFx).length,1,'short scene keeps one gesture sound, no metronome');
+});
+
+test('owner verdict: every named event sounds in a long scene, short scene stays one',()=>{
+ const cap='The bell rang across the yard, the dog barked at the gate, and then the rain fell on the roof';
+ const el=(id:string,label:string)=>({id,type:'vector-icon',label,x:20,y:20,width:20,height:20,opacity:1,animation:'none',animDuration:.3,delay:0} as CanvasElement);
+ const mk=(duration:number)=>({...scene(cap,duration),transition:'dissolve' as const,elements:[el('a','Bell'),el('b','Dog'),el('c','Rain')]});
+ const presets=(duration:number)=>directPulseAudio([mk(duration)])[0].elements.filter(e=>e.soundFx).map(e=>e.soundFx!.preset);
+ assert.deepEqual(presets(6),['pro-bike-bell','pro-dog-bark','pro-rain-patter'],'three named tellings, three sounds, on their words');
+ assert.deepEqual(presets(4),['pro-bike-bell','pro-dog-bark'],'medium scene sounds two named events');
+ assert.deepEqual(presets(2.2),['pro-bike-bell'],'short scene keeps one gesture, no clutter');
+ assert.equal(pulseFoleyBudget(scene('The city grew')),1,'no named event, ordinary budget unchanged');
+ assert.equal(pulseFoleyBudget(scene('A moment of silence',6)),0,'silence still suppresses');
+});
+
+test('owner verdict: spoken number and past-tense verb sound on their word, not generic reveal',()=>{
+ const mk=(caption:string):Scene=>({...scene(caption,5),transition:'dissolve',elements:[{id:'h',type:'heading',label:'Director headline',x:30,y:30,width:40,height:20,opacity:1,animation:'fade',animDuration:.2,delay:.3,soundFx:{...createDefaultLayerSoundFx('silk-whoosh'),volume:.32,narrationCueSec:.3}} as CanvasElement]});
+ const fx=(caption:string)=>directPulseAudio([mk(caption)])[0].elements[0].soundFx;
+ assert.equal(fx('Forty taka bought the rice today')?.preset,'glass-pop','spelled-out number pops like a digit');
+ assert.equal(fx('The boat sank beside the lighthouse')?.preset,'pro-soft-slide','past-tense sink slides down');
+ assert.ok((fx('The boat sank beside the lighthouse')?.narrationCueSec??0)>1.5,'cue on the spoken sank, not headline arrival');
+ assert.equal(fx('The lighthouse rose above the river')?.preset,'pro-light-riser','past-tense rise lifts');
+ assert.equal(fx('Prices doubled in a single year')?.preset,'pro-light-riser','doubled is a rise gesture');
+ assert.equal(fx('The boat did not sink that winter')?.preset,'pro-soft-reveal','negated sink enacts no slide');
+ assert.equal(fx('One day the ferry came home')?.preset,'pro-soft-reveal','article-like one is not a number pop');
+});
+
+test('owner verdict: human verb-object actions sound, metaphor stays silent',()=>{
+ const presets=(cap:string)=>detectSfxEvents(cap).map(e=>e.preset);
+ assert.deepEqual(presets('She knocked twice on the wooden door'),['pro-wood-knock']);
+ assert.deepEqual(presets('He chopped the onions on the board'),['pro-wood-knock']);
+ assert.deepEqual(presets('He hammered the nail into the wall'),['pro-steel-strike']);
+ assert.deepEqual(presets('She typed the letter quickly'),['pro-typewriter-clack']);
+ assert.deepEqual(presets('The boat creaked as it rocked'),['pro-wood-creak']);
+ assert.deepEqual(presets('The horse galloped across the field'),['pro-footsteps']);
+ assert.deepEqual(presets('She did not knock on the door'),[],'negated knock silent');
+ assert.deepEqual(presets('He chopped the price in half'),[],'metaphor chop silent');
+ assert.deepEqual(presets('Her heart sank when she heard the news'),[],'metaphor sink silent');
+});
+
+test('owner verdict: background never sounds or lends a gesture, same-family arrivals all sound',()=>{
+ const el=(o:object)=>({type:'vector-icon',label:'Boat',x:30,y:30,width:20,height:20,opacity:1,animation:'fade',animDuration:.2,delay:0,...o} as CanvasElement);
+ // Backdrop is the largest layer: it must not steal the layer-out
+ // sound from the object actually leaving (background never moves).
+ const s={...scene('The boat crossed the river',6),transition:'dissolve' as const};
+ s.elements=[el({id:'bg',label:'Director backdrop: river',width:100,height:100,graphicKind:'backdrop',exitAnimation:'slide-left-out',exitDuration:.5}),
+  el({id:'boat',animation:'none',exitAnimation:'fade-out',exitDuration:.5})];
+ const out=directPulseAudio([s])[0];
+ assert.equal(out.elements[0].soundFx,undefined,'backdrop earns no exit sound');
+ assert.equal(out.elements[1].soundFx?.trigger,'on-exit','leaving object sounds on the way out');
+ // Headline gesture must not borrow the backdrop's animation.
+ const h={...scene('A city grows',5),transition:'dissolve' as const};
+ h.elements=[el({id:'h',type:'heading',label:'Director headline',delay:.3,soundFx:{...createDefaultLayerSoundFx('silk-whoosh'),volume:.32,narrationCueSec:.3}}),
+  el({id:'bg',label:'Director backdrop: city',width:100,height:100,graphicKind:'backdrop',animation:'bounce-in',delay:1})];
+ assert.notEqual(directPulseAudio([h])[0].elements[0].soundFx?.preset,'pro-rubber-slap','no gesture borrowed from background');
+ // Three objects sliding in on their words: preset + sibling both
+ // in cooldown must not silence the third arrival.
+ const c={...scene('The boat and the lighthouse and the river changed',7),transition:'dissolve' as const};
+ c.elements=[0,1,2].map(i=>el({id:'o'+i,label:['Boat','Lighthouse','River'][i],animation:'slide-up',delay:i*1.6,exitAnimation:'slide-left-out',exitDuration:.5}));
+ const cues=directPulseAudio([c])[0].elements.filter(e=>e.soundFx);
+ assert.equal(cues.length,3,'every spaced arrival sounds');
+ assert.equal(new Set(cues.map(e=>e.soundFx!.preset)).size,3,'arrivals never repeat one fixed sound');
+ assert.deepEqual(cues.map(e=>e.soundFx!.narrationCueSec),[0,1.6,3.2],'cue on each entrance moment');
+});
+
+test('owner verdict: transition and narrated event never sound from the background layer',()=>{
+ const el=(o:object)=>({type:'vector-icon',label:'Boat',x:30,y:30,width:20,height:20,opacity:1,animation:'none',animDuration:.2,delay:0,...o} as CanvasElement);
+ const bg=()=>el({id:'bg',label:'Director backdrop: river',width:100,height:100,graphicKind:'backdrop'});
+ // Wipe: backdrop is largest, but the swipe belongs to a real layer.
+ const wipe={...scene('The boat crossed the river today'),transition:'wipe' as const,elements:[bg(),el({id:'boat'})]};
+ const wout=directPulseAudio([wipe])[0];
+ assert.equal(wout.elements[0].soundFx,undefined,'backdrop carries no transition sound');
+ assert.equal(wout.elements[1].soundFx?.preset,'pro-swipe-double','object layer carries the wipe');
+ assert.equal(wout.elements[1].soundFx?.narrationCueSec,.02,'at the boundary moment');
+ // Clean-cut tick likewise never on the background.
+ const cut={...scene('The boat crossed the river today'),elements:[bg(),el({id:'boat'})]};
+ const cout=directPulseAudio([cut])[0];
+ assert.equal(cout.elements[0].soundFx,undefined,'backdrop carries no cut tick');
+ assert.equal(cout.elements[1].soundFx?.preset,'pro-fast-air');
+ // Backdrop alone: no carrier invented, background stays silent.
+ const only={...scene('The boat crossed the river today'),transition:'wipe' as const,elements:[bg()]};
+ assert.equal(directPulseAudio([only])[0].elements[0].soundFx,undefined,'background-only scene invents no sound');
+ // Narrated event: backdrop label names the setting, not the subject.
+ const rain={...scene('Then the rain fell on the roof',6),transition:'dissolve' as const,
+  elements:[el({id:'bg',label:'Director backdrop: rain',width:100,height:100,graphicKind:'backdrop'}),el({id:'rain',label:'Rain'})]};
+ const rout=directPulseAudio([rain])[0];
+ assert.equal(rout.elements[0].soundFx,undefined,'backdrop does not host the rain cue');
+ assert.equal(rout.elements[1].soundFx?.preset,'pro-rain-patter','rain object sounds on its word');
+ assert.equal(collectFoleyCuesInWindow(rout,-.001,6).length,1,'collectable in preview/export');
 });

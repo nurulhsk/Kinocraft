@@ -54,12 +54,22 @@ test('16:9 and vertical illustrations are full-bleed edge-to-edge layers', () =>
     );
     assert.ok(elements.length >= 3);
     assert.match(background, /^#[0-9a-f]{6}$/i);
-    for (const el of elements.filter((e) => e.type === 'image')) {
+    const imgs = elements.filter((e) => e.type === 'image');
+    imgs.forEach((el, i) => {
       assert.equal(el.fullBleed, true, `${aspect} ${el.label}`);
-      assert.deepEqual([el.x, el.y, el.width, el.height], [0, 0, 100, 100]);
-      assert.ok(el.vectorGraphic && el.vectorGraphic.paths.length >= 3);
+      if (i === 0) {
+        // Background plane: full-frame, separate, still.
+        assert.deepEqual([el.x, el.y, el.width, el.height], [0, 0, 100, 100]);
+      } else {
+        // Object plane: own box inside the frame, never larger.
+        assert.ok(el.x >= -1 && el.y >= -1 && el.width <= 100 && el.height <= 100,
+          `${aspect} ${el.label} box ${el.x},${el.y} ${el.width}x${el.height}`);
+      }
+      // Separate-object architecture: sky/cloud/field are
+      // legitimate one-path layers after grouped planes split.
+      assert.ok(el.vectorGraphic && el.vectorGraphic.paths.length >= 1);
       assert.ok(el.imageUrl?.startsWith('data:image/svg+xml'));
-    }
+    });
   }
 });
 
@@ -141,7 +151,8 @@ test('generality: full-frame animated layers in 16:9 and vertical for other topi
         assert.ok(imgs.length >= 3, `${line} ${aspect}`);
         imgs.forEach((el, i) => {
           assert.equal(el.fullBleed, true);
-          assert.deepEqual([el.x, el.y, el.width, el.height], [0, 0, 100, 100]);
+          if (i === 0) assert.deepEqual([el.x, el.y, el.width, el.height], [0, 0, 100, 100]);
+          else assert.ok(el.width <= 100 && el.height <= 100, `${el.label} own box`);
           if (i === 0) {
             // Background plane: separate and still, no travel/zoom.
             assert.equal(el.motionTracks?.x, undefined, `${line} background x`);
@@ -150,8 +161,14 @@ test('generality: full-frame animated layers in 16:9 and vertical for other topi
           } else {
             assert.ok(el.motionTracks, 'proper animation tracks');
           }
-          assert.ok(el.vectorGraphic && el.vectorGraphic.paths.length >= 3);
+          // Separate-object architecture: a cloud/field/sky is a
+          // legitimate one-path layer now that grouped planes
+          // split into named objects; richness is measured over
+          // the whole scene below, not per grouped plane.
+          assert.ok(el.vectorGraphic && el.vectorGraphic.paths.length >= 1);
         });
+        const totalPaths = imgs.reduce((n, el) => n + (el.vectorGraphic?.paths.length ?? 0), 0);
+        assert.ok(totalPaths >= 9, `${line} ${aspect} scene paths ${totalPaths}`);
       }
     });
   }
@@ -195,4 +212,507 @@ test('owner verdict: background plane never moves, object planes drift without z
       }
     }
   });
+});
+
+test('owner verdict: object planes own their box, background full-frame still', () => {
+  // Architecture: background and object are different things. An
+  // object plane baked into a 100x100 full-frame box can only move
+  // the whole frame; re-boxed, it is selectable/draggable/movable
+  // on its own while the background plane stays full-frame still.
+  const lines = [
+    "There's a beautiful word that corporations have become particularly fond of.",
+    'Clean energy', 'clean technology', 'clean transportation',
+    'Put that word beside a product',
+    'Scientists launched a rocket toward the moon.',
+  ];
+  for (const aspect of ['16:9', '9:16'] as const) {
+    let reboxed = 0;
+    lines.forEach((line, i) => {
+      const { elements } = sentenceIllustrationElements(
+        line, i, `b${i}`, 0, aspect, { captions: lines, index: i });
+      const imgs = elements.filter((e) => e.type === 'image');
+      const [background, ...objects] = imgs;
+      assert.deepEqual(
+        [background.x, background.y, background.width, background.height],
+        [0, 0, 100, 100], `${aspect} ${line} background full-frame`);
+      assert.equal(background.motionTracks?.x, undefined);
+      for (const el of objects) {
+        const own = el.width < 99 || el.height < 99;
+        if (own) reboxed += 1;
+        // Drift tracks are absolute stage %: they must ride on the
+        // plane's own box, never teleport it to the frame corner.
+        for (const k of el.motionTracks?.x ?? []) {
+          assert.ok(Math.abs(k.value - el.x) <= 1,
+            `${aspect} ${el.label} x track ${k.value} vs box x ${el.x}`);
+        }
+        for (const k of el.motionTracks?.y ?? []) {
+          assert.ok(Math.abs(k.value - el.y) <= 1,
+            `${aspect} ${el.label} y track ${k.value} vs box y ${el.y}`);
+        }
+        // Remapped nodes stay inside the square canvas.
+        for (const p of el.vectorGraphic?.paths ?? []) {
+          for (const n of p.nodes) {
+            assert.ok(n.x >= 0 && n.x <= 1000 && n.y >= 0 && n.y <= 1000,
+              `${aspect} ${el.label} node ${n.x},${n.y}`);
+          }
+        }
+      }
+    });
+    assert.ok(reboxed >= 3, `${aspect}: object planes re-boxed (${reboxed})`);
+  }
+});
+
+test('owner verdict: frame-spanning plane is environment, never travels', () => {
+  // Live 9638a16: one object repeating, no motion, faded random
+  // background. Architecture half: object planes authored wider
+  // than the crop (turbines, solar field, foreground bands) were
+  // rejected by re-boxing and stayed 100x100 full-frame, so they
+  // were neither separate objects nor safely movable. Now they
+  // clip to the window and own their visible box; a plane that
+  // still spans the frame on an axis gets no travel on that
+  // axis, and the background plane never moves at all.
+  const lines = [
+    'Clean energy powers the village',
+    'The boat sank beside the lighthouse',
+    'Rain fell over the dry fields',
+    'Children carried water from the well',
+  ];
+  for (const aspect of ['16:9', '9:16'] as const) {
+    lines.forEach((line, i) => {
+      const { elements } = sentenceIllustrationElements(
+        line, i, `s${i}`, 0, aspect, { captions: lines, index: i });
+      const imgs = elements.filter((e) => e.type === 'image');
+      assert.ok(imgs.length >= 2, `${aspect} ${line}: separate planes`);
+      const [background, ...objects] = imgs;
+      assert.deepEqual(
+        [background.x, background.y, background.width, background.height],
+        [0, 0, 100, 100], `${aspect} ${line} background full-frame`);
+      assert.equal(background.motionTracks?.x, undefined);
+      assert.equal(background.motionTracks?.y, undefined);
+      for (const el of objects) {
+        assert.ok(el.width <= 100 && el.height <= 100,
+          `${aspect} ${el.label} box inside frame`);
+        if (el.width >= 99) assert.equal(el.motionTracks?.x, undefined,
+          `${aspect} ${el.label} spans width, no x travel`);
+        if (el.height >= 99) assert.equal(el.motionTracks?.y, undefined,
+          `${aspect} ${el.label} spans height, no y travel`);
+      }
+    });
+  }
+});
+
+test('owner verdict: hero plane drift is visible, not a 2px freeze', () => {
+  // Live 9638a16: "no animation at all, no motion at all."
+  // The drift amplitude formula crossed zero at depth 0.5,
+  // where hero planes sit: boat hero travelled 0.16% (~2px)
+  // over the whole scene. Every non-spanning object plane
+  // must now travel a visible distance on at least one axis,
+  // while the background plane stays exactly still.
+  const lines = [
+    'The boat crossed the river at dawn.',
+    'The train pulled into the station.',
+    "There's a beautiful word that corporations have.",
+  ];
+  lines.forEach((line, i) => {
+    const { elements } = sentenceIllustrationElements(line, i, `v${i}`, 0, '16:9', { captions: lines, index: i });
+    const imgs = elements.filter((e) => e.type === 'image');
+    const [background, ...objects] = imgs;
+    assert.equal(background.motionTracks?.x, undefined, `${line} bg x`);
+    assert.equal(background.motionTracks?.y, undefined, `${line} bg y`);
+    const range = (keys?: { value: number }[]) => keys && keys.length
+      ? Math.max(...keys.map((k) => k.value)) - Math.min(...keys.map((k) => k.value)) : 0;
+    const hero = objects.find((el) => /hero|plaque/i.test(el.label)) ?? objects[0];
+    assert.ok(hero, `${line} hero plane`);
+    const travel = Math.max(range(hero.motionTracks?.x), range(hero.motionTracks?.y));
+    assert.ok(travel >= 0.8, `${line} ${hero.label} travel ${travel.toFixed(2)}%`);
+  });
+});
+
+test('owner verdict: background holds no baked objects, grouped objects own layers', () => {
+  // Architecture: background and object are different things.
+  // The background plane arrived with setting objects baked in
+  // (sky + three towers + sun in one 72-path layer) and object
+  // planes grouped street + three executives, hill + three
+  // turbines — none of them selectable/movable/deletable alone.
+  // Now the background keeps only sky/backdrop, each named
+  // object owns a layer and box, and the hero stays whole.
+  const lines = [
+    "There's a beautiful word that corporations have invented for this",
+    'Clean energy powers the village',
+    'The boat crossed the river past the lighthouse',
+    'Clean transportation moves the city',
+  ];
+  for (const aspect of ['16:9', '9:16'] as const) {
+    const corporate = sentenceIllustrationElements(lines[0], 0, 'g0', 0, aspect, { captions: lines, index: 0 });
+    const imgs = corporate.elements.filter((e) => e.type === 'image');
+    const [background, ...objects] = imgs;
+    assert.deepEqual([background.x, background.y, background.width, background.height], [0, 0, 100, 100]);
+    assert.equal(background.motionTracks?.x, undefined, `${aspect} background still`);
+    for (const p of background.vectorGraphic?.paths ?? []) {
+      assert.ok(!/tower|sun|cloud/i.test(p.name),
+        `${aspect} background baked object: ${p.name}`);
+    }
+    const labels = objects.map((e) => e.label);
+    for (const want of ['Left tower', 'Right tower', 'Executive one', 'Executive two', 'Executive three']) {
+      const el = objects.find((e) => e.label.endsWith(`/ ${want}`));
+      assert.ok(el, `${aspect} separate layer: ${want} in ${labels.join(' | ')}`);
+      assert.ok(el.width < 99 && el.height < 99, `${aspect} ${want} own box ${el.width}x${el.height}`);
+    }
+    // Paint order preserved: zIndex strictly increases.
+    const zs = imgs.map((e) => e.zIndex);
+    assert.deepEqual(zs, [...zs].sort((a, b) => a - b), `${aspect} paint order`);
+    assert.equal(new Set(zs).size, zs.length, `${aspect} unique zIndex`);
+
+    const energy = sentenceIllustrationElements(lines[1], 1, 'g1', 0, aspect, { captions: lines, index: 1 });
+    const turbines = energy.elements.filter((e) => /\/ Turbine (left|right|mid)$/.test(e.label));
+    assert.equal(turbines.length, 3, `${aspect} three separate turbines`);
+    for (const t of turbines) assert.ok(t.width < 99, `${aspect} ${t.label} own box`);
+
+    // Hero integrity: the boat is ONE object, not hull/sail/mast.
+    const boat = sentenceIllustrationElements(lines[2], 2, 'g2', 0, aspect, { captions: lines, index: 2 });
+    const heroes = boat.elements.filter((e) => /\/ Hero /.test(e.label));
+    assert.equal(heroes.length, 1, `${aspect} hero stays whole`);
+    assert.ok((heroes[0].vectorGraphic?.paths.length ?? 0) >= 10, `${aspect} hero paths together`);
+
+    // One authored object stays one layer: the bus is not
+    // body/window/wheel pieces.
+    const transit = sentenceIllustrationElements(lines[3], 3, 'g3', 0, aspect, { captions: lines, index: 3 });
+    const bus = transit.elements.filter((e) => /Electric bus/.test(e.label));
+    assert.equal(bus.length, 1, `${aspect} bus one layer: ${bus.map((e) => e.label).join(' | ')}`);
+  }
+});
+
+test('owner verdict: a person is one object layer, thin objects own their box', () => {
+  // Architecture: many objects in many layers — but one person
+  // is ONE object. The witness figure arrived split into ~18
+  // body-part layers (leg/trouser/foot/hair/arm/eye/brow/nose/
+  // mouth), each drifting in alternating directions so the
+  // figure tore apart, tiny parts left as 100x100 full-frame
+  // click-blocking layers, 37 elements in one scene. A thin
+  // object (workshop vice handle, under 1% tall) was likewise
+  // rejected into a full-frame box. Now the person is one
+  // layer with its own box, distinct named objects (workshop
+  // bench/lamp, executives, turbines) stay separate, and the
+  // thin object owns a small box.
+  const lines = [
+    "There's a beautiful word that corporations have invented for this",
+    'They call it greenwashing',
+    'Clean energy powers the village',
+  ];
+  for (const aspect of ['16:9', '9:16'] as const) {
+    const scene = sentenceIllustrationElements(lines[1], 1, 'w1', 0, aspect, { captions: lines, index: 1 });
+    const imgs = scene.elements.filter((e) => e.type === 'image');
+    const witness = imgs.filter((e) => /\/ Witness( two)?$/.test(e.label));
+    assert.ok(witness.length >= 1, `${aspect} witness layer: ${imgs.map((e) => e.label).join(' | ')}`);
+    for (const w of witness) {
+      assert.ok((w.vectorGraphic?.paths.length ?? 0) >= 40,
+        `${aspect} ${w.label} whole figure, paths ${w.vectorGraphic?.paths.length}`);
+      assert.ok(w.width < 99 && w.height < 99, `${aspect} ${w.label} own box ${w.width}x${w.height}`);
+    }
+    // No body-part layers remain.
+    const parts = imgs.filter((e) => /\/ Witness (leg|trouser|foot|hair|arm|eye|brow|nose|mouth)$/.test(e.label));
+    assert.equal(parts.length, 0, `${aspect} no torn part layers`);
+    // Thin object owns its box, not the frame.
+    const vice = imgs.find((e) => /Workshop vice$/.test(e.label));
+    assert.ok(vice, `${aspect} vice layer`);
+    assert.ok(vice.width < 99 && vice.height < 20,
+      `${aspect} vice own thin box ${vice.width}x${vice.height}`);
+    // Distinct named objects were not merged into the person
+    // or each other.
+    for (const want of ['Workshop bench', 'Workshop lamp', 'Workshop toolbox']) {
+      assert.ok(imgs.some((e) => e.label.endsWith(`/ ${want}`)),
+        `${aspect} separate object: ${want}`);
+    }
+    assert.ok(imgs.length <= 24, `${aspect} element count sane: ${imgs.length}`);
+    // Background still full-frame and still.
+    assert.deepEqual([imgs[0].x, imgs[0].y, imgs[0].width, imgs[0].height], [0, 0, 100, 100]);
+    assert.equal(imgs[0].motionTracks?.x, undefined);
+  }
+});
+
+test('owner verdict: thick-stroke small object owns its box, only background is full-frame', () => {
+  // Architecture: a small object with a thick stroke (tree
+  // branch, deer antler, magnifier handle, office clock hands)
+  // remapped past the vector width cap (80) inside its tight
+  // box, so the re-box was rejected and the object stayed a
+  // 100x100 full-frame layer — click-blocking everywhere, its
+  // entrance zoom/slide moving the whole frame plane, no own
+  // motion. The box now expands symmetrically until the
+  // remapped stroke fits, geometry exact, so the background
+  // is the ONLY full-frame layer in the scene.
+  const lines = [
+    "There's a beautiful word that corporations have become particularly fond of.",
+    'Clean.', 'Clean energy', 'clean technology', 'clean transportation',
+    'a clean future.', 'Put that word beside a product',
+    'paint the advertisement green', 'show a few mountains in the background',
+    'and suddenly an industrial corporation', 'a guardian of nature.',
+    'But I have a question.', 'Clean where?',
+    'Children carried baskets through the market to the school garden.',
+  ];
+  for (const aspect of ['16:9', '9:16'] as const) {
+    lines.forEach((line, i) => {
+      const scene = sentenceIllustrationElements(line, i, `t${i}`, 0, aspect, { captions: lines, index: i });
+      const imgs = scene.elements.filter((e) => e.type === 'image');
+      const full = imgs.filter((e) => e.width >= 99 && e.height >= 99);
+      assert.equal(full.length, 1,
+        `${aspect} scene ${i} only background full-frame: ${full.map((e) => e.label).join(' | ')}`);
+      assert.equal(full[0], imgs[0], `${aspect} scene ${i} full-frame layer is the background`);
+      for (const e of imgs) {
+        for (const p of e.vectorGraphic?.paths ?? []) {
+          assert.ok((p.width ?? 0) <= 80, `${aspect} scene ${i} ${e.label} stroke ${p.width} within cap`);
+        }
+      }
+    });
+    // The named thick-stroke objects own a box and drift.
+    const guardian = sentenceIllustrationElements(lines[10], 10, 'tg', 0, aspect, { captions: lines, index: 10 });
+    for (const want of ['Branch left', 'Branch right', 'Deer antler']) {
+      const el = guardian.elements.find((e) => e.label.endsWith(`/ ${want}`));
+      assert.ok(el, `${aspect} ${want} layer`);
+      assert.ok(el.width < 99 && el.height < 99, `${aspect} ${want} own box ${el.width}x${el.height}`);
+      assert.ok(el.motionTracks?.x || el.motionTracks?.y, `${aspect} ${want} living drift`);
+    }
+    const where = sentenceIllustrationElements(lines[12], 12, 'tw', 0, aspect, { captions: lines, index: 12 });
+    const magnifier = where.elements.find((e) => e.label.endsWith('/ Magnifier'));
+    assert.ok(magnifier && magnifier.width < 99 && magnifier.height < 99,
+      `${aspect} magnifier own box ${magnifier?.width}x${magnifier?.height}`);
+  }
+});
+
+test('owner verdict: every layer owns a distinct label identity', () => {
+  // Architecture: many objects in many layers, each separately
+  // selectable/editable in the Layers panel. The product-word
+  // scene carries two designed words — the big "CLEAN" and
+  // the bottle's own "clean" — and both arrived labelled
+  // "... / word": two identical panel rows, and a hand
+  // edit/delete could not say which word it meant. The first
+  // layer keeps its exact label (manual-edit matching is
+  // exact-label first); only the duplicate gains its own
+  // identity, named by its text.
+  const lines = [
+    "There's a beautiful word that corporations have become particularly fond of.",
+    'Clean.', 'Clean energy', 'clean technology', 'clean transportation',
+    'a clean future.', 'Put that word beside a product',
+    'paint the advertisement green', 'show a few mountains in the background',
+    'and suddenly an industrial corporation', 'a guardian of nature.',
+    'But I have a question.', 'Clean where?',
+  ];
+  for (const aspect of ['16:9', '9:16'] as const) {
+    lines.forEach((line, i) => {
+      const scene = sentenceIllustrationElements(line, i, `u${i}`, 0, aspect, { captions: lines, index: i });
+      const labels = scene.elements.map((e) => e.label);
+      assert.equal(new Set(labels).size, labels.length,
+        `${aspect} scene ${i} distinct labels: ${labels.join(' | ')}`);
+      const ids = scene.elements.map((e) => e.id);
+      assert.equal(new Set(ids).size, ids.length, `${aspect} scene ${i} distinct ids`);
+    });
+    const product = sentenceIllustrationElements(lines[6], 6, 'up', 0, aspect, { captions: lines, index: 6 });
+    const words = product.elements.filter((e) => e.type === 'heading');
+    assert.equal(words.length, 2, `${aspect} two designed words`);
+    // First word keeps the exact historical label; the
+    // bottle's word is identified by its own text.
+    assert.equal(words[0].label, 'Sentence illustration / product-word / word');
+    assert.equal(words[0].text, 'CLEAN');
+    assert.equal(words[1].label, 'Sentence illustration / product-word / word "clean"');
+    assert.equal(words[1].text, 'clean');
+    // Both stay separate typography layers with their own box.
+    for (const w of words) {
+      assert.ok(w.width < 99 && w.height < 99, `${aspect} ${w.label} own box`);
+    }
+    assert.notDeepEqual(
+      [words[0].x, words[0].y], [words[1].x, words[1].y],
+      `${aspect} words sit in different places`);
+  }
+});
+
+test('owner verdict: surface-mounted object is one layer, not baked into the wall', () => {
+  // Architecture: background and object are different things.
+  // A surface word in a path name ("Classroom wall clock",
+  // "Office wall clock", "Home floor lamp", "Workshop floor
+  // cable") was read as "this is background", so the clock and
+  // chart faces were baked into the still background plane
+  // while their hands/marks drifted as separate layers — one
+  // object torn in two. The lamp was labelled "Home floor"
+  // and workshop cable + sawdust were grouped as one
+  // "Workshop floor" layer. The surface is background only
+  // when the surface itself is named ("wall behind board",
+  // "window wall", "floor band"); an object noun after it is
+  // the object, joining its own parts in one layer.
+  const science = [
+    'Scientists launched a rocket toward the moon.',
+    'A satellite now watches the planet from orbit.',
+    'In the laboratory, a microscope revealed tiny bacteria.',
+    'Robots and artificial intelligence changed the factory.',
+    'Children at school read books about distant stars.',
+    'A new vaccine reached the hospital in time.',
+  ];
+  const mixed = [
+    'But the river did not return that year.',
+    'Warning: the dam could break at any moment.',
+    'Suddenly, the hidden door opened in the wall.',
+    'The city grew, while the forest shrank.',
+    'Because the rain failed, the crops died.',
+    'What if the sea rose over the village?',
+    'In the end, the small boat reached home.',
+    'Never trust a promise painted green.',
+    'The microscope revealed tiny bacteria in the water.',
+    'A strange light appeared over the dark field.',
+    'She cooked rice in the kitchen while rain fell outside.',
+    'The doctor checked the patient in the hospital room.',
+    'Workers repaired machines in the workshop all day.',
+    'Books filled the library shelves from floor to ceiling.',
+    'The train waited at the station under the canopy.',
+    'Money changed hands inside the bank hall.',
+    'A lamp glowed beside the bed in the small home.',
+    'Vegetables covered the market stalls in the morning.',
+    'The garden hedge hid the house from the road.',
+    'Stars appeared over the rooftops at night.',
+  ];
+  for (const aspect of ['16:9', '9:16'] as const) {
+    const classroom = sentenceIllustrationElements(
+      science[2], 2, 'c2', 0, aspect, { captions: science, index: 2 });
+    const imgs = classroom.elements.filter((e) => e.type === 'image');
+    const bgNames = (imgs[0].vectorGraphic?.paths ?? []).map((p) => p.name);
+    // True surfaces stay in the still background.
+    assert.ok(bgNames.includes('Classroom wall behind board'), `${aspect} wall in background`);
+    assert.ok(bgNames.includes('Classroom floor band'), `${aspect} floor in background`);
+    // No object face baked into the background.
+    assert.ok(!bgNames.some((n) => /clock|chart/.test(n)),
+      `${aspect} no clock/chart baked in background: ${bgNames.join(' | ')}`);
+    const clock = imgs.find((e) => e.label.endsWith('/ Classroom clock'));
+    assert.ok(clock, `${aspect} classroom clock layer`);
+    assert.deepEqual(
+      (clock.vectorGraphic?.paths ?? []).map((p) => p.name),
+      ['Classroom wall clock', 'Classroom clock hands'],
+      `${aspect} clock face and hands one object`);
+    assert.ok(clock.width < 99 && clock.height < 99, `${aspect} clock own box`);
+    const chart = imgs.find((e) => e.label.endsWith('/ Classroom chart'));
+    assert.ok(chart, `${aspect} classroom chart layer`);
+    assert.deepEqual(
+      (chart.vectorGraphic?.paths ?? []).map((p) => p.name),
+      ['Classroom wall chart', 'Classroom chart globe mark'],
+      `${aspect} chart and its mark one object`);
+
+    const office = sentenceIllustrationElements(
+      mixed[5], 5, 'o5', 0, aspect, { captions: mixed, index: 5 });
+    const oImgs = office.elements.filter((e) => e.type === 'image');
+    const oBg = (oImgs[0].vectorGraphic?.paths ?? []).map((p) => p.name);
+    assert.ok(oBg.includes('Office window wall'), `${aspect} window wall stays background`);
+    assert.ok(!oBg.some((n) => /clock/.test(n)), `${aspect} office clock not baked`);
+    const oClock = oImgs.find((e) => e.label.endsWith('/ Office clock'));
+    assert.deepEqual(
+      (oClock?.vectorGraphic?.paths ?? []).map((p) => p.name),
+      ['Office wall clock', 'Office clock hands'],
+      `${aspect} office clock face and hands one object`);
+
+    // The lamp is the lamp, not the floor; cable and sawdust
+    // are two objects, not one floor layer.
+    const home = sentenceIllustrationElements(
+      mixed[11], 11, 'h11', 0, aspect, { captions: mixed, index: 11 });
+    const lamp = home.elements.find((e) => e.label.endsWith('/ Home lamp'));
+    assert.ok(lamp, `${aspect} home lamp layer`);
+    assert.deepEqual(
+      (lamp.vectorGraphic?.paths ?? []).map((p) => p.name),
+      ['Home floor lamp stem', 'Home floor lamp shade'],
+      `${aspect} lamp stem and shade one object`);
+    assert.ok(!home.elements.some((e) => e.label.endsWith('/ Home floor')),
+      `${aspect} no layer mislabelled as the floor`);
+
+    const workshop = sentenceIllustrationElements(
+      mixed[12], 12, 'w12', 0, aspect, { captions: mixed, index: 12 });
+    for (const want of ['Workshop cable', 'Workshop sawdust']) {
+      const el = workshop.elements.find((e) => e.label.endsWith(`/ ${want}`));
+      assert.ok(el, `${aspect} separate object: ${want}`);
+      assert.equal(el.vectorGraphic?.paths.length, 1, `${aspect} ${want} alone in its layer`);
+    }
+    assert.ok(!workshop.elements.some((e) => e.label.endsWith('/ Workshop floor')),
+      `${aspect} cable and sawdust not grouped as the floor`);
+  }
+});
+
+test('owner verdict: intention and relation overlays split into separate object layers', () => {
+  // Architecture: many objects in many layers, background and
+  // object are different things. Kept whole, "Intention reveal"
+  // was a second 100x100 full-frame layer over the hero (rays +
+  // both curtains baked together, click-blocking everywhere),
+  // "Intention warning" bound the warning sign to the
+  // frame-wide danger bar, and "Relation cause/contrast" bound
+  // the other side's whole hero to the arrow/divider/badge —
+  // none of them selectable, movable, deletable or given
+  // motion alone. Now each named thing owns its layer and box,
+  // parts of one sign/arrow/other-side stay together, the
+  // background is the only full-frame layer, and the split
+  // device drifts in one direction so badge stays on divider
+  // and arrow stays attached to the other side.
+  const lines = [
+    'Warning: the dam could break at any moment.',
+    'Suddenly, the hidden door opened in the wall.',
+    'The city grew, while the forest shrank.',
+    'Because the rain failed, the crops died.',
+    'What if the sea rose over the village?',
+    'In the end, the small boat reached home.',
+    'Never trust a promise painted green.',
+    'The microscope revealed tiny bacteria in the water.',
+    'Time is a river that carries every boat away.',
+    'But the boat did not sink; it rose with the tide.',
+    'The old bridge stood, but the new road changed everything.',
+    'That is why they left the village.',
+  ];
+  const travel = (keys?: { value: number }[]) => keys && keys.length >= 2
+    ? keys[keys.length - 1].value - keys[0].value : 0;
+  for (const aspect of ['16:9', '9:16'] as const) {
+    lines.forEach((line, i) => {
+      const scene = sentenceIllustrationElements(line, i, `o${i}`, 0, aspect, { captions: lines, index: i });
+      const imgs = scene.elements.filter((e) => e.type === 'image');
+      const full = imgs.filter((e) => e.width >= 99 && e.height >= 99);
+      assert.equal(full.length, 1,
+        `${aspect} scene ${i} only background full-frame: ${full.map((e) => e.label).join(' | ')}`);
+      assert.equal(full[0], imgs[0], `${aspect} scene ${i} full-frame layer is the background`);
+      assert.equal(imgs[0].motionTracks?.x, undefined, `${aspect} scene ${i} background still`);
+    });
+
+    // Reveal: rays and each curtain separate, none full-frame.
+    const reveal = sentenceIllustrationElements(lines[7], 7, 'or', 0, aspect, { captions: lines, index: 7 });
+    const rays = reveal.elements.find((e) => e.label.endsWith('/ Intention reveal / Reveal rays'));
+    const curtainL = reveal.elements.find((e) => e.label.endsWith('/ Intention reveal / Reveal curtain left'));
+    const curtainR = reveal.elements.find((e) => e.label.endsWith('/ Intention reveal / Reveal curtain right'));
+    assert.ok(rays && curtainL && curtainR, `${aspect} reveal split into rays + curtains`);
+    assert.equal(rays.vectorGraphic?.paths.length, 8, `${aspect} rays together`);
+    for (const el of [rays, curtainL, curtainR]) {
+      assert.ok(el.width < 99 || el.height < 99, `${aspect} ${el.label} not full-frame`);
+    }
+    assert.ok(curtainL.width < 20 && curtainR.width < 20, `${aspect} curtains own narrow boxes`);
+    assert.ok(Math.abs(travel(rays.motionTracks?.x) - travel(curtainL.motionTracks?.x)) < 0.01,
+      `${aspect} reveal device drifts together, curtains keep framing rays`);
+
+    // Warning: sign (triangle+bar+dot) separate from danger frame.
+    const warning = sentenceIllustrationElements(lines[0], 0, 'ow', 0, aspect, { captions: lines, index: 0 });
+    const sign = warning.elements.find((e) => e.label.endsWith('/ Intention warning / Warning sign'));
+    const danger = warning.elements.find((e) => e.label.endsWith('/ Intention warning / Danger frame'));
+    assert.ok(sign && danger, `${aspect} warning sign and danger frame separate`);
+    assert.deepEqual((sign.vectorGraphic?.paths ?? []).map((p) => p.name),
+      ['Warning triangle', 'Warning bar', 'Warning dot'], `${aspect} sign parts together`);
+    assert.ok(sign.width < 99 && sign.height < 99, `${aspect} sign own box`);
+    assert.equal(danger.motionTracks?.x, undefined, `${aspect} frame-spanning danger bar no x travel`);
+
+    // Relation cause: other side whole, arrow its own layer.
+    const cause = sentenceIllustrationElements(lines[3], 3, 'oc', 0, aspect, { captions: lines, index: 3 });
+    const other = cause.elements.find((e) => e.label.endsWith('/ Relation cause / Other side'));
+    const arrow = cause.elements.find((e) => e.label.endsWith('/ Relation cause / Cause arrow'));
+    assert.ok(other && arrow, `${aspect} relation other side and arrow separate`);
+    assert.ok((other.vectorGraphic?.paths.length ?? 0) >= 10, `${aspect} other side stays whole`);
+    assert.deepEqual((arrow.vectorGraphic?.paths ?? []).map((p) => p.name),
+      ['Cause arrow shaft', 'Cause arrow head'], `${aspect} arrow parts together`);
+    assert.ok(Math.abs(travel(other.motionTracks?.x) - travel(arrow.motionTracks?.x)) < 0.01,
+      `${aspect} arrow stays attached to the other side while drifting`);
+
+    // Relation contrast: divider and badge separate, badge
+    // stays on the divider.
+    const contrast = sentenceIllustrationElements(lines[10], 10, 'ok', 0, aspect, { captions: lines, index: 10 });
+    const divider = contrast.elements.find((e) => e.label.endsWith('/ Relation contrast / Contrast divider'));
+    const badge = contrast.elements.find((e) => e.label.endsWith('/ Relation contrast / Contrast badge'));
+    assert.ok(divider && badge, `${aspect} contrast divider and badge separate`);
+    assert.ok(divider.width < 5, `${aspect} divider own thin box`);
+    assert.ok(Math.abs(travel(divider.motionTracks?.x) - travel(badge.motionTracks?.x)) < 0.01,
+      `${aspect} badge stays on divider while drifting`);
+  }
 });

@@ -4535,3 +4535,82 @@ test('own-made retarder, blast freezer, butter churn, cream separator, decanter,
   const out = directPulseAudio([scene('The vacuum cooler hissed', [{ ...el('Vacuum cooler'), animation: 'fade' } as CanvasElement])]);
   assert.equal(out[0].elements[0].soundFx?.preset, 'pro-vacuum-cooler');
 });
+
+test('owner verdict: collapse, poured tea, counted coins, screeching train sound; metaphor stays silent', () => {
+  const audible: [string, string][] = [
+    ['The roof caved in under the snow', 'pro-deep-impact'],
+    ['She poured the tea into two cups', 'pro-water-flow'],
+    ['He counted the coins on the table', 'pro-coin-stack'],
+    ['The train screeched to a halt', 'pro-brake-squeal'],
+    ['The door creaked open slowly', 'pro-wood-knock'],
+    ['He slammed the gate and walked away', 'pro-wood-knock'],
+    ['She hit the brakes at the crossing', 'pro-brake-squeal'],
+  ];
+  for (const [line, preset] of audible)
+    assert.ok(detectSfxEvents(line).some(e => e.preset === preset), `${line} -> ${preset}, got ${JSON.stringify(detectSfxEvents(line))}`);
+  for (const line of [
+    'She poured her heart out to her sister',
+    'He counted the days until winter',
+    'The market collapsed that year',
+    'Her world collapsed around her',
+    'The news hit him like a train',
+    'He slammed the book shut',
+  ]) assert.deepEqual(detectSfxEvents(line), [], line);
+});
+
+test('owner verdict: tapped window, splashed in pond, stomped boots sound; metaphor stays silent', () => {
+  const audible: [string, string][] = [
+    ['She tapped the window to wake him', 'pro-glass-tap'],
+    ['Rain tapped the windows all night', 'pro-glass-tap'],
+    ['The children splashed in the pond', 'pro-water-splash'],
+    ['They splashed through the puddles', 'pro-water-splash'],
+    ['He stomped the mud from his boots', 'pro-footsteps'],
+    ['She stamped her foot in anger', 'pro-footsteps'],
+    ['He stomped across the yard', 'pro-footsteps'],
+    ['The glasses clinked at the toast', 'pro-glass-tap'],
+    ['She splashed water on her face', 'pro-water-splash'],
+    ['Her boots thudded on the stairs', 'pro-footsteps'],
+  ];
+  for (const [line, preset] of audible)
+    assert.ok(detectSfxEvents(line).some(e => e.preset === preset), `${line} -> ${preset}, got ${JSON.stringify(detectSfxEvents(line))}`);
+  for (const line of [
+    'She tapped the table twice',
+    'He tapped her shoulder gently',
+    'She tapped her foot to the music',
+    'The news splashed across the headlines',
+    'She stamped the letter at the post office',
+    'He stomped out the fire',
+    'She did not tap the window',
+    'Imagine stomping across the yard',
+  ]) assert.deepEqual(detectSfxEvents(line), [], line);
+});
+
+test('owner verdict: bell jingle, bus horn, motorcycle, fried food, boiling rice, spoon clink, message ping sound; metaphor stays silent', () => {
+  const audible: [string, string][] = [
+    ['The rickshaw bell jingled behind her', 'pro-bike-bell'],
+    ['The bus honked at the crossing', 'pro-car-horn'],
+    ['A truck blared past the market', 'pro-car-horn'],
+    ['She started the motorcycle at dawn', 'pro-motor-start'],
+    ['The motorcycle revved outside the gate', 'pro-motor-start'],
+    ['She fried the fish in hot oil', 'pro-oil-sizzle'],
+    ['The fish sizzled in the pan', 'pro-oil-sizzle'],
+    ['The rice bubbled in the pot', 'pro-water-boil'],
+    ['He boiled the rice over the fire', 'pro-water-boil'],
+    ['The milk boiled over on the stove', 'pro-water-boil'],
+    ['The spoon clinked against the bowl', 'pro-ceramic-clink'],
+    ['The message pinged on her phone', 'pro-ui-notify'],
+    ['Her phone chimed with a message', 'pro-ui-notify'],
+    ['The oil sizzled in the pan', 'pro-oil-sizzle'],
+    ['She honked the horn twice', 'pro-car-horn'],
+  ];
+  for (const [line, preset] of audible)
+    assert.ok(detectSfxEvents(line).some(e => e.preset === preset), `${line} -> ${preset}, got ${JSON.stringify(detectSfxEvents(line))}`);
+  for (const line of [
+    'His anger boiled over that evening',
+    'She fried her brain in the heat',
+    'The message never arrived that night',
+    'He did not start the motorcycle',
+    'Imagine the bus honked at the crossing',
+    'The radar pinged the distant ship',
+  ]) assert.deepEqual(detectSfxEvents(line), [], line);
+});

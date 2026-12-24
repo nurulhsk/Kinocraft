@@ -483,8 +483,20 @@ export function computeElementAnimationState(
 ): AnimationFrameState {
   const baseOpacity = element.opacity ?? 1;
   const delay = Math.max(0, element.delay ?? 0);
+  const desiredEntrance = Math.max(0.18, element.animDuration ?? 0.55);
   const animDuration = fittedEntranceDuration(element, sceneDuration, delay,
-    Math.max(0.18, element.animDuration ?? 0.55));
+    desiredEntrance);
+  // A late cue compresses the entrance to the 0.18s floor, but
+  // the travel stayed full-size: probe (slide-left, bounce
+  // easing, delay 0.72 in a 1.2s scene) measured 10.4px in one
+  // 60fps frame — the whole 24px arrival in ~11 frames reads
+  // as a teleport, not an entrance. Amplitude scales with the
+  // fitted duration so peak velocity stays at the authored
+  // entrance's; the 0.3 floor keeps the direction hint. Roomy
+  // scenes (fitted == desired) are untouched.
+  const entranceAmp = Math.max(0.3, Math.min(1, animDuration / desiredEntrance));
+  const travel = (px: number) => px * entranceAmp;
+  const scaleFrom = (s: number) => 1 + (s - 1) * entranceAmp;
 
   let opacity = baseOpacity;
   let translateX = 0;
@@ -522,28 +534,28 @@ export function computeElementAnimationState(
       return {
         opacity: 0,
         translateX:
-          element.animation === 'slide-left' ? 24
-          : element.animation === 'slide-right' ? -24
+          element.animation === 'slide-left' ? travel(24)
+          : element.animation === 'slide-right' ? travel(-24)
           : 0,
         translateY:
-          element.animation === 'slide-up' ? 18
-          : element.animation === 'slide-down' ? -18
-          : element.animation === 'bounce-in' ? -22
+          element.animation === 'slide-up' ? travel(18)
+          : element.animation === 'slide-down' ? travel(-18)
+          : element.animation === 'bounce-in' ? travel(-22)
           : 0,
         scale:
           element.animation === 'pop'
-            ? 0.95
+            ? scaleFrom(0.95)
             : element.animation === 'zoom-in' || overshootFade
-            ? 0.94
+            ? scaleFrom(0.94)
             : element.animation === 'rotate-in'
-            ? 0.96
+            ? scaleFrom(0.96)
             : element.animation === 'bounce-in'
-            ? 0.96
+            ? scaleFrom(0.96)
             : element.animation === 'blur-in'
-            ? 1.015
+            ? scaleFrom(1.015)
             : 1,
-        rotationDelta: element.animation === 'rotate-in' ? -4 : 0,
-        blurPx: element.animation === 'blur-in' ? 6 : 0,
+        rotationDelta: element.animation === 'rotate-in' ? travel(-4) : 0,
+        blurPx: element.animation === 'blur-in' ? travel(6) : 0,
         visibleTextLength: element.animation === 'typewriter' ? 0 : undefined,
       };
     }
@@ -559,49 +571,49 @@ export function computeElementAnimationState(
     switch (element.animation) {
       case 'fade':
         opacity = baseOpacity * alphaCurve;
-        if (hasOvershootOrBounce) scale = remap(eased, 0.94, 1);
+        if (hasOvershootOrBounce) scale = remap(eased, scaleFrom(0.94), 1);
         break;
       // Entrance travel 18-24px (owner 2026-12-24 evening: the
       // 8-10px overcorrection read as no entrance at all).
       // Clearly seen arrival, still calm — not a showcase slide.
       case 'slide-up':
         opacity = baseOpacity * alphaCurve;
-        translateY = remap(eased, 18, 0);
+        translateY = remap(eased, travel(18), 0);
         break;
       case 'slide-down':
         opacity = baseOpacity * alphaCurve;
-        translateY = remap(eased, -18, 0);
+        translateY = remap(eased, travel(-18), 0);
         break;
       case 'slide-left':
         opacity = baseOpacity * alphaCurve;
-        translateX = remap(eased, 24, 0);
+        translateX = remap(eased, travel(24), 0);
         break;
       case 'slide-right':
         opacity = baseOpacity * alphaCurve;
-        translateX = remap(eased, -24, 0);
+        translateX = remap(eased, travel(-24), 0);
         break;
       case 'pop':
         opacity = baseOpacity * alphaCurve;
-        scale = remap(eased, 0.95, 1);
+        scale = remap(eased, scaleFrom(0.95), 1);
         break;
       case 'zoom-in':
         opacity = baseOpacity * alphaCurve;
-        scale = remap(eased, 0.94, 1);
+        scale = remap(eased, scaleFrom(0.94), 1);
         break;
       case 'rotate-in':
         opacity = baseOpacity * alphaCurve;
-        scale = remap(eased, 0.96, 1);
-        rotationDelta = remap(eased, -4, 0);
+        scale = remap(eased, scaleFrom(0.96), 1);
+        rotationDelta = remap(eased, travel(-4), 0);
         break;
       case 'bounce-in':
         opacity = baseOpacity * alphaCurve;
-        translateY = remap(eased, -22, 0);
-        scale = remap(eased, 0.96, 1);
+        translateY = remap(eased, travel(-22), 0);
+        scale = remap(eased, scaleFrom(0.96), 1);
         break;
       case 'blur-in':
         opacity = baseOpacity * alphaCurve;
-        blurPx = Math.max(0, remap(Math.min(1, eased), 6, 0));
-        scale = remap(eased, 1.015, 1);
+        blurPx = Math.max(0, remap(Math.min(1, eased), travel(6), 0));
+        scale = remap(eased, scaleFrom(1.015), 1);
         break;
       case 'typewriter':
         visibleTextLength = typewriterVisibleLength(element.text ?? '', state.type);
@@ -628,17 +640,55 @@ export function computeElementAnimationState(
     // grows from exactly 0 over 0.45s (zero slope at onset);
     // with an entrance the enterRaw term still owns the timing
     // and this ramp is long finished by the hold.
-    const loopEnv = smooth01((state.enterRaw - 0.7) / 0.3)
+    // Owner verdict live 9638a16: "no animation at all, no
+    // motion at all." Probe: a word-cued object (delay 0.6s)
+    // in a 1.3s scene — the common short explainer line — had
+    // a float range of only ~2px: the fixed 0.45s onset ramp
+    // plus the exit envelope ate the whole hold, so the loop
+    // never opened. The ramp now scales with the hold that
+    // actually exists (scene minus delay minus exit), floor
+    // 0.22s so onset still grows from 0 with zero slope — no
+    // teleport returns. Roomy scenes keep the 0.45s ramp.
+    const holdSec = Math.max(0.1, sceneDuration - delay
+      - (element.exitAnimation && element.exitAnimation !== 'none'
+        ? (element.exitDuration ?? 0.45) : 0));
+    const loopRamp = Math.min(0.45, Math.max(0.22, holdSec * 0.5));
+    // Entrance term in time, rate-capped: with a compressed
+    // 0.18s entrance the enterRaw term opened the envelope in
+    // ~3 frames and the loop stepped ~1.9px/frame at onset.
+    const loopEnv = (element.animation === 'none' ? 1
+        : smooth01((sceneLocalTime - delay - animDuration * 0.7)
+          / Math.max(animDuration * 0.3, loopRamp * 0.45)))
       * (1 - smooth01(state.exit / 0.5))
-      * smooth01((sceneLocalTime - delay) / 0.45);
+      * smooth01((sceneLocalTime - delay - animDuration * 0.5) / loopRamp);
     // Individual life: each character/object breathes on its own phase
     // (hashed from its id) so layers never bob in lockstep, and amplitudes
     // stay subtle — the old 7-10px generic float read as forced motion.
     let phase = 0;
     const seed = element.id ?? '';
     for (let i = 0; i < seed.length; i++) phase = (phase * 31 + seed.charCodeAt(i)) % 628;
-    const t = (sceneLocalTime - delay) * Math.max(0.25, element.loopSpeed ?? 1) + phase / 100;
-    const wave = Math.sin(t * Math.PI * 1.4);
+    // Short scene, late cue: the float period (1.43s) is
+    // longer than the whole visible window, so only a flat
+    // slice of the wave showed (~2px — "no motion"). Tempo
+    // scales so roughly a full breath fits the window, cap
+    // 1.8x (peak float velocity stays under 0.6px/frame at
+    // 60fps — living, not jitter). Roomy scenes unchanged.
+    const loopTempo = Math.max(1, Math.min(1.8,
+      1.1 / Math.max(0.3, sceneDuration - delay)));
+    // Phase offset is small (±0.08s): a full hashed phase put
+    // the wave near its peak at the delay, so the opening
+    // envelope stepped ~1.9px/frame in a short scene. Layers
+    // still breathe offset from each other (and land on
+    // different spoken words), but every loop starts near
+    // rest and grows — visible without a pop.
+    const phaseOff = (phase / 628 - 0.5) * 0.16;
+    const loopElapsed = Math.max(0, sceneLocalTime - delay - animDuration * 0.5);
+    const t = loopElapsed * Math.max(0.25, element.loopSpeed ?? 1) + phaseOff;
+    // Bob/heartbeat periods already fit a short window;
+    // tempo applies only to the long-period wave loops, and
+    // never multiplies the phase offset.
+    const wave = Math.sin((loopElapsed
+      * Math.max(0.25, element.loopSpeed ?? 1) * loopTempo + phaseOff) * Math.PI * 1.4);
     // Owner verdict 2026-12-24: forcibly animated. Loop
     // amplitudes were object-showcase scale (float ±9px = 18px
     // peak-to-peak, bob 11px, sway 2.8deg, heartbeat +7%) —

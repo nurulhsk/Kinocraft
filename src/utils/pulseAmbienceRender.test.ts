@@ -41,9 +41,28 @@ test('bed change crossfades, silence and no-bed scenes stay dry', () => {
   assert.deepEqual(ambienceVoicesAt(p, 25), [], 'no-bed scene is dry');
   assert.deepEqual(ambienceVoicesAt(p, 35), [], 'directed silence is dry');
   assert.deepEqual(ambienceVoicesAt(project([scene(10, 'rain')], { audioMuted: true }), 5), []);
-  assert.deepEqual(
-    ambienceVoicesAt(project([scene(10, 'rain')], { audioMaster: { enabled: true } }), 5), [],
-    'manual AudioMaster (incl. Voice only) silences ambience');
+});
+
+test('owner verdict: manual AudioMaster scales ambience by her foley slider, never mutes it', () => {
+  const auto = ambienceVoicesAt(project([scene(10, 'rain')]), 5)[0].gain;
+  const balanced = project([scene(10, 'rain')], {
+    audioMaster: { enabled: true, voice: 1, music: .65, foley: .7, musicDuck: .35, foleyDuck: .5, headroom: .9 },
+  });
+  const balancedGain = ambienceVoicesAt(balanced, 5)[0]?.gain ?? 0;
+  assert.ok(balancedGain > 0, 'enabling Balanced must not silence the rain bed');
+  assert.ok(Math.abs(balancedGain - auto * .7) < .001, `${balancedGain} vs ${auto * .7}`);
+  assert.equal(hasAmbience(balanced), true, 'offline export still renders the bed');
+  // Her foley slider is the control: max restores the auto level,
+  // zero (Voice only) silences ambience with the rest of foley.
+  const foleyMax = project([scene(10, 'rain')], {
+    audioMaster: { enabled: true, voice: 1, music: .65, foley: 1, musicDuck: .35, foleyDuck: .5, headroom: .9 },
+  });
+  assert.ok(Math.abs((ambienceVoicesAt(foleyMax, 5)[0]?.gain ?? 0) - auto) < .001);
+  const voiceOnly = project([scene(10, 'rain')], {
+    audioMaster: { enabled: true, voice: 1, music: 0, foley: 0, musicDuck: 0, foleyDuck: 0, headroom: .95 },
+  });
+  assert.deepEqual(ambienceVoicesAt(voiceOnly, 5), [], 'Voice only stays voice only');
+  assert.equal(hasAmbience(voiceOnly), false);
 });
 
 test('metaphor lines summon no literal bed (owner: illogical sound)', () => {

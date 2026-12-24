@@ -28,6 +28,8 @@ import type {
 } from '../types/studio';
 import {
   captionAtSceneTime,
+  captionWordTimesForScene,
+  type CaptionCueWordTimes,
   matchingCaptionRows,
   computeCaptionFrameAtTime,
   createDefaultCaptionStyle,
@@ -252,6 +254,11 @@ function drawSceneCaptionOverlay(
   width: number,
   height: number,
   captionStyle?: CaptionStyleConfig,
+  // Voiceover subtitle cues + this scene's absolute start, so
+  // export karaoke follows real Whisper/SRT onsets exactly as
+  // the preview does instead of estimated timing.
+  voiceCues?: readonly CaptionCueWordTimes[],
+  sceneStartSec = 0,
 ): void {
   const unit = Math.min(width, height) / 1080;
   const showCaptions = true;
@@ -276,7 +283,12 @@ function drawSceneCaptionOverlay(
       activeCaption.duration,
       activeCaption.time,
       capStyle,
-      activeCaption.highlights
+      activeCaption.highlights,
+      rowCaption
+        ? rowCaption.wordTimes ?? captionWordTimesForScene(
+            voiceCues, rowCaption.text, sceneStartSec + rowCaption.startSec, rowCaption.duration, 0)
+        : captionWordTimesForScene(
+            voiceCues, scene.caption, sceneStartSec, scene.duration, captionTiming.start),
     );
     // Reserve future word positions even for progressive reveal.
     const wordsToRender = frame.visibleWords;
@@ -1377,7 +1389,7 @@ export function drawProjectFrame(ctx: CanvasRenderingContext2D, project: VideoPr
   // blurred, clipped and dipped it in export only, and ghosted the
   // outgoing caption under the incoming one.
   const draw = (target: CanvasRenderingContext2D, sc: Scene, local: number, motionLocal=local) => drawGraded(target,width,height,effectiveGrade(project.colorGrade,sc.colorGrade),graded=>drawSceneToCanvas(graded, cutScene(sc), local, width, height, false, images, false, project.captionStyle,motionLocal));
-  const captionOverlay = () => { if (project.showCaptions) drawSceneCaptionOverlay(ctx, scene, slice.localTime, width, height, project.captionStyle); };
+  const captionOverlay = () => { if (project.showCaptions) drawSceneCaptionOverlay(ctx, scene, slice.localTime, width, height, project.captionStyle, project.voiceover?.subtitleCues, time - slice.localTime); };
   if (duration <= 0 || slice.localTime >= duration) { draw(ctx, scene, slice.localTime); captionOverlay(); return; }
   const frames = computeBridgeTransitionFrames(scene.transition, slice.localTime / duration);
   const buffer = transitionBuffers.get(ctx) ?? document.createElement('canvas');

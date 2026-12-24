@@ -120,3 +120,30 @@ test('offline director stages scenes when enabled, unchanged when not', () => {
   assert.ok(layers.length >= 8);
   assert.ok(layers.some(element => element.label.includes('Background')));
 });
+test('owner verdict: staged background never moves, atmosphere is a separate effect layer', () => {
+  for (const caption of [
+    'The boat crossed the river beside the lighthouse under rain clouds',
+    'Solar panels and a wind turbine powered the village at night under stars',
+  ]) {
+    const scene = directPulseVectorScene({ caption, durationSec: 6, accentColor: '#e2703a' });
+    assert.ok(scene, caption);
+    const elements = pulseVectorSceneElements(scene, { x: 0, y: 0, width: 100, height: 100 }, 'bgx', 0);
+    const backgrounds = elements.filter(e => /Vector Forge \/ Background (?!effect)/.test(e.label));
+    assert.ok(backgrounds.length >= 2, caption);
+    for (const bg of backgrounds) {
+      assert.equal(bg.animation, 'fade', `${bg.label} entrance moves the background`);
+      assert.equal(bg.loopAnimation, undefined, `${bg.label} loop moves the background`);
+      assert.equal(bg.motionTracks, undefined, bg.label);
+    }
+    // Atmosphere still lives, but as a labelled effect layer oversized
+    // past the frame so its motion never exposes an edge.
+    const effects = elements.filter(e => e.label.includes('Background effect'));
+    assert.ok(effects.length >= 1, `${caption}: atmosphere effect layer missing`);
+    for (const fx of effects) {
+      assert.ok(fx.width > 100 && fx.x < 0 && fx.height > 100 && fx.y < 0, fx.label);
+    }
+    // Subjects remain their own layers above, with their own entrances.
+    const subjects = elements.filter(e => !e.label.includes('Background'));
+    assert.ok(subjects.length >= 3, caption);
+  }
+});

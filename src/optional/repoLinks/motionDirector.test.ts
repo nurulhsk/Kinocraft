@@ -219,8 +219,14 @@ test('hero reveal lands on its spoken word and holds, never half-revealed most o
     'The whale swims beside the boat at dawn',
   ];
   const { scenes: b } = enhanceGeneratedScenes(lines.map(mk), '16:9');
+  // Composed object scenes (whale+boat) carry no headline by
+  // owner rule — typography only when needed. Reveal timing is
+  // judged where type actually exists.
+  assert.ok(b.some(s => s.elements.some(e => e.label === 'Director headline')),
+    'type scenes present');
   for (const s of b) {
-    const head = s.elements.find(e => e.label === 'Director headline')!;
+    const head = s.elements.find(e => e.label === 'Director headline');
+    if (!head) continue;
     const eye = s.elements.find(e => e.label === 'Director eyebrow')!;
     const tm = head.typeMotion!;
     const items = tm.split === 'character'
@@ -282,8 +288,9 @@ test('eyebrow reads: bigger floor, edge-backdrop contrast, soft wide scrim', () 
   ];
   const { scenes: b } = enhanceGeneratedScenes(lines.map(mk), '16:9');
   for (const s of b) {
-    const eye = s.elements.find(e => e.label === 'Director eyebrow')!;
-    const head = s.elements.find(e => e.label === 'Director headline')!;
+    const eye = s.elements.find(e => e.label === 'Director eyebrow');
+    const head = s.elements.find(e => e.label === 'Director headline');
+    if (!eye || !head) continue; // composed objects, no type (owner rule)
     const scrim = s.elements.find(e => e.label === 'Director text scrim');
     assert.ok(eye.fontSize >= 17, 'eyebrow font above floor in scene');
     if (scrim) {
@@ -292,7 +299,9 @@ test('eyebrow reads: bigger floor, edge-backdrop contrast, soft wide scrim', () 
       // and gentler opacity: soft shadow, not a dark blob.
       const heroWordW = (head.fontSize ?? 96) * 0.62 *
         Math.max(...(head.text ?? '').split(/\s+/).map(w => w.length)) / 1040 * 100;
-      assert.ok(scrim.width > heroWordW + 16, 'scrim feather spread wide');
+      // Bed hugs the words (visible4: wide bed read as a soft
+      // oval blob) — feather margin past the hero word, not +16.
+      assert.ok(scrim.width > heroWordW + 6, 'scrim feather spread past hero word');
       assert.ok((scrim.opacity ?? 1) <= 0.8, 'scrim opacity softened');
       assert.ok(scrim.x < eye.x && scrim.y < eye.y, 'eyebrow inside scrim plateau');
       const scrimSvg = decodeURIComponent(scrim.imageUrl ?? '');
@@ -629,11 +638,15 @@ test('exit choreography: emotion-paced, staggered, capped, on the 60fps grid', (
   for (const [i, sc] of scenes.entries()) {
     assert.equal(sc.caption, lines[i]); assert.equal(sc.duration, 4);
     const head = sc.elements.find(e => e.label === 'Director headline');
-    assert.equal(head?.exitAnimation, 'fade-out', 'headline exits, never pops at the cut');
-    assert.ok((head?.exitDuration ?? 0) > 0.24, 'headline exit paced');
+    // Composed object scene may carry no headline (owner rule);
+    // where type exists it exits paced, never pops at the cut.
+    if (head) {
+      assert.equal(head.exitAnimation, 'fade-out', 'headline exits, never pops at the cut');
+      assert.ok((head.exitDuration ?? 0) > 0.24, 'headline exit paced');
+    }
     const subj = sc.elements.find(e => e.label.startsWith('Director subject') || e.id.endsWith('-director-subject'));
-    if (subj) assert.ok((subj.exitDuration ?? 0) > 0.24
-      && (subj.exitDuration ?? 9) < (head?.exitDuration ?? 0),
+    if (subj && head) assert.ok((subj.exitDuration ?? 0) > 0.24
+      && (subj.exitDuration ?? 9) < (head.exitDuration ?? 0),
       'subject exit window paced shorter than type');
     // Every directed layer carries an exit decision — none pops:
     // comparison/concept/grade/scrim/body included.
@@ -827,11 +840,17 @@ test('earned loop only: no forced bob/pulse/sway by kind alone (owner 2026-12-24
   });
   assert.notEqual(plan('The market opened in the morning', 'market' as never).relation.loopAnimation, 'none', 'neutral relation lives (owner: no motion at all)');
   assert.notEqual(plan('The song was written long ago', 'music' as never).relation.loopAnimation, 'pulse', 'music does not pulse without a beat; living loop instead');
-  assert.equal(plan('The drum beat shook the hall', 'music' as never).relation.loopAnimation, 'pulse');
+  // The earned loop is the subject's own; the companion lives
+  // on a different channel (owner: same animation everywhere).
+  assert.equal(plan('The drum beat shook the hall', 'music' as never).subject.loopAnimation, 'pulse');
+  assert.notEqual(plan('The drum beat shook the hall', 'music' as never).relation.loopAnimation, 'pulse');
   assert.equal(plan('The forest stood silent and still', 'forest' as never).relation.loopAnimation, 'none');
-  assert.equal(plan('Wind moved through the forest', 'forest' as never).relation.loopAnimation, 'sway');
-  assert.equal(plan('Her heart was full of hope', 'heart' as never).relation.loopAnimation, 'heartbeat');
-  assert.equal(plan('The whale swims beside the boat', 'sea' as never).relation.loopAnimation, 'float');
+  assert.equal(plan('Wind moved through the forest', 'forest' as never).subject.loopAnimation, 'sway');
+  assert.notEqual(plan('Wind moved through the forest', 'forest' as never).relation.loopAnimation, 'sway');
+  assert.equal(plan('Her heart was full of hope', 'heart' as never).subject.loopAnimation, 'heartbeat');
+  assert.notEqual(plan('Her heart was full of hope', 'heart' as never).relation.loopAnimation, 'heartbeat');
+  assert.equal(plan('The whale swims beside the boat', 'sea' as never).subject.loopAnimation, 'float');
+  assert.notEqual(plan('The whale swims beside the boat', 'sea' as never).relation.loopAnimation, 'float');
   // Neutral follow-through is a tilt settle, NO zoom pulse
   // (owner evening verdict: same zoom-shrink on every object).
   const neutral = followThroughTracks(0.4, extractMeaning('The report was published on Tuesday'));
@@ -880,20 +899,50 @@ test('owner verdict: subject entrance never stacks on carrying tracks', () => {
     duration: 4, index, seed: 5, accent: '#fff', hero: 'X',
     cueSec: 1, hasRelation: false, total: 4,
   });
-  // Joy spring / urgent emphasis / descent travel already move
-  // the full-frame world; a pop/zoom-in/slide entrance on top
-  // was a second whole-frame gesture (forcibly animated).
-  for (const caption of [
-    'Emergency, evacuate the building immediately',
-    'The ship sank down below the deep water',
-    'The balloon rises and climbs into the sky',
-  ]) assert.equal(plan(caption).subject.animation, 'fade', caption);
+  // Channel/window-aware de-stack (2026-12-24 late): the old
+  // any-track-anywhere rule faded the SUBJECT in on nearly
+  // every verb line — entrance variety existed only on the
+  // relation object. The subject is its own transparent layer
+  // now; track travel after the entrance settles is sequence,
+  // not stacking, so the verb arrival survives on the subject.
+  assert.equal(plan('Emergency, evacuate the building immediately').subject.animation,
+    'slide-left', 'urgency subject cuts in, emphasis answers after');
+  assert.equal(plan('The ship sank down below the deep water').subject.animation,
+    'slide-down', 'sinking subject arrives descending, then keeps sinking');
+  assert.equal(plan('The balloon rises and climbs into the sky').subject.animation,
+    'slide-up', 'rising subject arrives upward, grow track is another channel');
   // Joy tracks are still now (no world swell), so the pop IS
   // the one carrying move.
   assert.equal(plan('Happy celebration dance festival joy and laughter').subject.animation, 'pop');
   // Calm hook: rises in, never the old zoom push.
   const hook = plan('The report was published on Tuesday morning', 0);
   assert.equal(hook.subject.animation, 'slide-up');
+});
+
+test('owner verdict: subject itself arrives with the verb, not fade everywhere', () => {
+  // Probe 2026-12-24 late: 7 of 10 verb lines faded the
+  // primary object in while only the relation object carried
+  // the verb gesture — her "entrance/exit not good, same
+  // animation" complaint in mechanical form.
+  const plan = (caption: string, index = 1) => planSceneMotion({
+    caption, meaning: extractMeaning(caption), subjectKind: null,
+    duration: 5, index, seed: 7, accent: '#e8a33d', hero: '',
+    cueSec: 2.5, hasRelation: true,
+  });
+  const cases: [string, string][] = [
+    ['The boat sank beside the lighthouse', 'slide-down'],
+    ['The train crossed the river toward the village', 'slide-right'],
+    ['The sun rose over the fields', 'slide-up'],
+    ['The children bounced the ball in the yard', 'bounce-in'],
+    ['The wheel turned slowly all morning', 'rotate-in'],
+    ['The ferry arrived at the harbour', 'slide-right'],
+    ['The bird flew over the lake', 'slide-up'],
+  ];
+  for (const [caption, expected] of cases)
+    assert.equal(plan(caption).subject.animation, expected, caption);
+  // Heavy line stays quiet: variation never forces a gesture.
+  assert.equal(plan('She sat alone with her grief and tears in silence').subject.animation,
+    'fade', 'grief subject arrives quietly');
 });
 
 test('owner verdict: no forced emphasis zoom pulse on calm/grief scenes', () => {
@@ -951,8 +1000,14 @@ test('owner verdict: earned loop is the one carrying move, no stacking', () => {
     subjectKind: 'sea', duration: 4, index: 1, seed: 3, accent: '#8FE3FF',
     hero: 'Whale', cueSec: 1, hasRelation: true, total: 4,
   });
-  assert.equal(plan.relation.loopAnimation, 'float', 'earned loop kept');
-  assert.equal(plan.relation.animation, 'fade', 'clean fade in, no slide stacked on the loop');
+  // Owner verdict live 9638a16 (same animation on every
+  // object): the earned float is the whale's; the boat lives
+  // on a different channel instead of copying it in lockstep.
+  assert.equal(plan.subject.loopAnimation, 'float', 'earned loop on the subject');
+  assert.notEqual(plan.relation.loopAnimation, 'float', 'companion does not copy the earned loop');
+  assert.notEqual(plan.relation.loopAnimation, 'none', 'companion still lives in the hold');
+  assert.notEqual(plan.relation.animation, plan.subject.animation,
+    'companion arrives from its own side');
   assert.equal(plan.relation.motionTracks, undefined, 'no follow-through stacked on the loop');
   // No loop earned: follow-through still carries the answer.
   const calm = planSceneMotion({
@@ -1213,4 +1268,317 @@ test('owner verdict: separated object motion stays on its own box, backdrop stil
         `${caption} t=${t}: pose y ${pose.y.toFixed(2)} stays at box y ${object!.y.toFixed(2)}`);
     }
   }
+});
+
+test('owner verdict: relation object never copies subject entrance in composed scene', () => {
+  // Probe of 12 explainer lines: subject and relation arrived
+  // with the identical slide/pop in most scenes (both slide-left,
+  // both pop, both slide-right) — lockstep, the "same animation
+  // on every object" the owner rejected on live 9638a16.
+  const lines = [
+    'The village well had run dry that summer',
+    'Neighbours queued for warm loaves at dawn',
+    'The train pulled into the station slowly',
+    'Children planted trees along the dusty road',
+    'The bridge joined the village to the town',
+    'The river carried the boat beside the lighthouse',
+  ];
+  lines.forEach((caption, i) => {
+    const p = planSceneMotion({
+      caption, meaning: extractMeaning(caption), subjectKind: null,
+      duration: 2.4, index: i, seed: 5, accent: '#fff', hero: 'X',
+      cueSec: 0.7, hasRelation: true, total: lines.length,
+    });
+    if (p.relation.animation !== 'fade')
+      assert.notEqual(p.relation.animation, p.subject.animation,
+        `${caption}: relation arrives from its own side`);
+    assert.ok(!['zoom-in', 'blur-in'].includes(p.relation.animation),
+      `${caption}: no zoom/blur relation entrance`);
+    assert.notEqual(p.tertiary.animation, p.relation.animation,
+      `${caption}: tertiary still differs from relation`);
+  });
+  // Heavy line: variation never forces motion — quiet fade stays.
+  const grief = planSceneMotion({
+    caption: 'She sat alone with her grief and tears in silence',
+    meaning: extractMeaning('She sat alone with her grief and tears in silence'),
+    subjectKind: null, duration: 3.2, index: 2, seed: 5, accent: '#fff',
+    hero: 'X', cueSec: 0.8, hasRelation: true, total: 6,
+  });
+  assert.equal(grief.relation.animation, 'fade', 'grief relation quiet fade');
+});
+
+test('owner verdict: companion exit is not a copy of the subject verb exit', () => {
+  // Probe: boat sank beside lighthouse gave BOTH slide-down-out;
+  // kite rose gave both slide-up-out. The verb exit is the
+  // subject's; the companion answers on another channel.
+  const lines = [
+    'The boat sank beside the lighthouse',
+    'The kite rose above the village',
+    'The wheel turned beside the mill',
+    'The train crossed the river',
+    'The ferry returned to the harbour',
+  ];
+  for (const line of lines) {
+    const e = exitTimingFor(line, extractMeaning(line), 4, 'cut');
+    assert.notEqual(e.subjectAnimation, 'fade-out', line);
+    assert.notEqual(e.relationAnimation, e.subjectAnimation,
+      `${line}: relation ${e.relationAnimation} copies subject`);
+    assert.notEqual(e.relationAnimation, 'none', line);
+  }
+  // Grief keeps the shared quiet fade — variation never forces
+  // a travel exit onto a heavy line.
+  const griefLine = 'Grief filled the silent room after she died';
+  const grief = exitTimingFor(griefLine, extractMeaning(griefLine), 4, 'cut');
+  assert.equal(grief.relationAnimation, grief.subjectAnimation);
+});
+
+test('owner verdict: earned subject loop never copies onto companion layers', () => {
+  // Probe: diver+submarine both float at 0.91, heart+window
+  // both heartbeat, stars+village both shimmer — the earned
+  // loop belongs to the subject kind/verb, yet every composed
+  // layer copied it. Entrance and exit were de-lockstepped in
+  // earlier rounds; the living loop was the remaining copy.
+  const cases = [
+    ['The diver drifted beneath the waves beside the submarine', 'diver', 'float'],
+    ['Wind moved through the forest above the farm', 'forest', 'sway'],
+    ['The bee flew over the flowers in the garden', 'bee', 'bob'],
+    ['The drum beat carried the song through the market', 'music', 'pulse'],
+    ['Her heart beat beside the quiet window', 'heart', 'heartbeat'],
+    ['Stars shimmered over the village at night', 'space', 'shimmer'],
+  ] as const;
+  cases.forEach(([caption, kind, earned], i) => {
+    const p = planSceneMotion({
+      caption, meaning: extractMeaning(caption), subjectKind: kind,
+      duration: 3.2, index: i, seed: 5, accent: '#fff', hero: 'X',
+      cueSec: 0.8, hasRelation: true, total: cases.length,
+    });
+    assert.equal(p.subject.loopAnimation, earned, `${caption}: subject keeps its earned loop`);
+    assert.notEqual(p.relation.loopAnimation, earned, `${caption}: relation does not copy it`);
+    assert.notEqual(p.relation.loopAnimation, 'none', `${caption}: relation still lives`);
+    assert.notEqual(p.tertiary.loopAnimation, earned, `${caption}: tertiary does not copy it`);
+    assert.notEqual(p.tertiary.loopAnimation, p.relation.loopAnimation,
+      `${caption}: tertiary loop differs from relation`);
+    assert.notEqual(p.tertiary.loopAnimation, 'none', `${caption}: tertiary still lives`);
+    assert.notEqual(p.relation.loopSpeed, p.subject.loopSpeed,
+      `${caption}: companion period offset from subject`);
+    assert.notEqual(p.relation.animation, p.subject.animation,
+      `${caption}: relation entrance differs from subject`);
+    assert.notEqual(p.tertiary.animation, p.subject.animation,
+      `${caption}: tertiary entrance differs from subject`);
+    assert.notEqual(p.tertiary.animation, p.relation.animation,
+      `${caption}: tertiary entrance differs from relation`);
+  });
+  // Heavy line: de-lockstepping never forces motion — the
+  // companion and third layer stay still with the grief.
+  const grief = planSceneMotion({
+    caption: 'She sat alone with her grief and tears in silence',
+    meaning: extractMeaning('She sat alone with her grief and tears in silence'),
+    subjectKind: 'heart', duration: 3.2, index: 2, seed: 5, accent: '#fff',
+    hero: 'X', cueSec: 0.8, hasRelation: true, total: 6,
+  });
+  assert.equal(grief.relation.loopAnimation, 'none', 'grief relation still');
+  assert.equal(grief.tertiary.loopAnimation, 'none', 'grief tertiary still');
+});
+
+test('owner verdict: comparison sides move by their own clause, not one copied swell', () => {
+  // Probe: "Prices rose while wages fell", "city grew bigger
+  // but the forest shrank", "solar increased while coal
+  // declined" all gave BOTH comparison sides a scale-up track
+  // — the side the line says fell/shrank/declined grew on
+  // screen, because the whole caption was read once and the
+  // grow family won. Same animation on every object again,
+  // and wrong in meaning.
+  const peak = (t?: { value: number }[]) =>
+    (t ?? []).reduce((a, k) => (k.value > a ? k.value : a), -Infinity);
+  const trough = (t?: { value: number }[]) =>
+    (t ?? []).reduce((a, k) => (k.value < a ? k.value : a), Infinity);
+  const contrast = [
+    'Prices rose while wages fell in the village',
+    'The city grew bigger but the forest shrank',
+    'Solar power increased while coal declined',
+  ];
+  contrast.forEach((caption, i) => {
+    const p = planSceneMotion({
+      caption, meaning: extractMeaning(caption), subjectKind: null,
+      duration: 4, index: i, seed: 7, accent: '#e8a33d', hero: 'X',
+      cueSec: 1.2, hasRelation: true, total: contrast.length,
+    });
+    assert.ok(peak(p.comparison.left.scale) > 1,
+      `${caption}: rising side grows`);
+    assert.ok(trough(p.comparison.right.scale) < 1,
+      `${caption}: falling side recedes, never grows`);
+    assert.ok(peak(p.comparison.right.scale) <= 1,
+      `${caption}: falling side has no swell`);
+  });
+  // Negated direction asserts nothing: that side settles,
+  // it does not enact the verb it denies.
+  const neg = planSceneMotion({
+    caption: 'Prices did not rise while wages fell',
+    meaning: extractMeaning('Prices did not rise while wages fell'),
+    subjectKind: null, duration: 4, index: 1, seed: 7,
+    accent: '#e8a33d', hero: 'X', cueSec: 1.2, hasRelation: true, total: 4,
+  });
+  assert.ok(!(neg.comparison.left.scale ?? []).some(k => k.value > 1),
+    'negated rise does not grow');
+  assert.ok(trough(neg.comparison.right.scale) < 1, 'wages still fall');
+  // No clause direction: sides never lean in sync — the tilt
+  // mirrors, and a whole-line scale claim is answered on the
+  // tilt channel, not copied as a second swell.
+  const calm = planSceneMotion({
+    caption: 'The boat crossed the river past the lighthouse',
+    meaning: extractMeaning('The boat crossed the river past the lighthouse'),
+    subjectKind: null, duration: 4, index: 0, seed: 7,
+    accent: '#e8a33d', hero: 'X', cueSec: 1.2, hasRelation: true, total: 4,
+  });
+  const lTilt = peak(calm.comparison.left.rotation);
+  const rTilt = trough(calm.comparison.right.rotation);
+  assert.ok(lTilt > 0 && rTilt < 0, 'comparison tilts mirror, not lockstep');
+  const claim = planSceneMotion({
+    caption: 'The city grew bigger than the village',
+    meaning: extractMeaning('The city grew bigger than the village'),
+    subjectKind: null, duration: 4, index: 1, seed: 7,
+    accent: '#e8a33d', hero: 'X', cueSec: 1.2, hasRelation: true, total: 4,
+  });
+  assert.ok(peak(claim.comparison.left.scale) > 1, 'claim side grows');
+  assert.ok(!claim.comparison.right.scale, 'answer side does not copy the swell');
+  assert.ok(claim.comparison.right.rotation?.length, 'answer side tilts instead');
+});
+
+test('owner verdict: entrance/exit/travel follow the asserted verb, not any sinking word', () => {
+  // Probe: entrance/exit scanned the whole caption in fixed
+  // family priority (descent first), so "Prices rose while
+  // wages fell", "did not sink, it rose" and "tomorrow will
+  // sink" all entered slide-down, exited slide-down-out and
+  // travelled down — motion meaning the opposite of the line.
+  const plan = (caption: string, index = 1) => planSceneMotion({
+    caption, meaning: extractMeaning(caption), subjectKind: null,
+    duration: 4, index, seed: 7, accent: '#e8a33d', hero: 'X',
+    cueSec: 1, hasRelation: true, total: 4,
+  });
+  const travelY = (caption: string) => {
+    const y = plan(caption).subject.motionTracks?.y ?? [];
+    return y[y.length - 1]?.value ?? 0;
+  };
+  // First asserted verb leads; later clause does not override.
+  assert.equal(plan('Prices rose while wages fell').subject.animation, 'slide-up');
+  assert.equal(plan('Prices rose while wages fell').subject.exitAnimation, 'slide-up-out');
+  assert.ok(travelY('Prices rose while wages fell') < 0, 'rising subject travels up');
+  assert.equal(plan('Wages fell while prices rose').subject.animation, 'slide-down');
+  assert.equal(plan('The ferry crossed the river before the storm sank the boat').subject.animation,
+    'slide-right');
+  // Negated verb does not enact; the asserted one does.
+  assert.equal(plan('The boat did not sink, it rose with the tide').subject.animation, 'slide-up');
+  assert.equal(plan('No boat came that winter, but the ferry crossed in spring').subject.animation,
+    'slide-right');
+  // Future sinking does not sink this scene.
+  assert.notEqual(plan('Tomorrow the boat will sink beneath the waves').subject.animation, 'slide-down');
+  assert.notEqual(plan('Tomorrow the boat will sink beneath the waves').subject.exitAnimation,
+    'slide-down-out');
+  assert.ok(travelY('Tomorrow the boat will sink beneath the waves') <= 0,
+    'future descent does not travel down now');
+  // Subordinate opener hands the scene to its main clause.
+  assert.equal(plan('When the rain fell, the children ran home').subject.animation, 'slide-right');
+  // State adjective is not the event; aspectual infinitive is.
+  assert.equal(plan('The closed market opened at dawn').subject.animation, 'rotate-in');
+  assert.equal(plan('The boat began to sink slowly').subject.animation, 'slide-down');
+  // Controls unchanged.
+  assert.equal(plan('The boat sank beside the lighthouse').subject.animation, 'slide-down');
+  assert.equal(plan('The boat sank beside the lighthouse').subject.exitAnimation, 'slide-down-out');
+  assert.equal(plan('She sat alone with her grief and tears in silence').subject.animation, 'fade');
+});
+
+test('owner verdict: physics and follow-through enact only the asserted action', () => {
+  // Probe: physicsFor scanned the whole caption by keyword
+  // priority, so a negated, future, hoped-for or stopped
+  // action still cast PhysicsMotion — and bare nouns cast it
+  // with no action at all ("the ball sat still" bounced,
+  // "drew a circle on the map" orbited), standing the living
+  // loop down for physics the script never asked for. The
+  // follow-through answer likewise always grew when any grow
+  // word appeared anywhere, even negated or in a later clause.
+  const plan = (caption: string) => planSceneMotion({
+    caption, meaning: extractMeaning(caption), subjectKind: null,
+    duration: 4, index: 1, seed: 7, accent: '#e8a33d', hero: 'X',
+    cueSec: 1, hasRelation: true, total: 4,
+  });
+  const mode = (caption: string) => plan(caption).relation.physicsMotion?.mode;
+  // Not happening in this scene: no physics cast.
+  assert.equal(mode('The ball did not fall, it rolled across the floor'), undefined);
+  assert.equal(mode('Tomorrow the old bridge will collapse into the river'), undefined);
+  assert.equal(mode('The children hoped the kite would bounce back'), undefined);
+  assert.equal(mode('The clock stopped ticking long ago'), undefined);
+  // A noun with no action is not physics.
+  assert.equal(mode('The ball sat still beside the garden wall'), undefined);
+  assert.equal(mode('She drew a circle around the village on the map'), undefined);
+  // Asserted physical verbs still cast, first one spoken wins.
+  assert.equal(mode('The ball bounces over the garden wall'), 'bounce');
+  assert.equal(mode('The pendulum swings above the market gate'), 'pendulum');
+  assert.equal(mode('The earth orbits the sun every year'), 'orbit');
+  assert.equal(mode('Her hands tremble as she opens the letter'), 'oscillate');
+  assert.equal(mode('The stone fell and bounced down the steps'), 'gravity');
+  // Follow-through answers the asserted change, in order.
+  const ft = (caption: string) =>
+    followThroughTracks(0.4, extractMeaning(caption), 1, 4, caption);
+  const peak = (caption: string) =>
+    Math.max(...(ft(caption).scale ?? []).map(k => k.value));
+  const trough = (caption: string) =>
+    Math.min(...(ft(caption).scale ?? []).map(k => k.value));
+  assert.ok(trough('The city did not grow, it shrank') < 1,
+    'negated grow does not swell; the asserted shrink recedes');
+  assert.ok(!ft('Tomorrow prices will rise sharply').scale,
+    'future rise does not swell this scene');
+  assert.ok(trough('Wages fell while prices rose') < 1,
+    'first asserted change leads the answer');
+  assert.ok(peak('The forest grew taller every year') > 1,
+    'asserted growth still grows');
+});
+
+test('owner verdict: ended, negated, future and metaphor atmosphere does not move', () => {
+  // Probe: particlesFor and the earned-loop gates scanned the
+  // whole caption by keyword, so "the rain stopped", "no rain
+  // came", "tomorrow the rain will come", "waited for the
+  // rain" and "a storm of anger" all rained over the scene;
+  // "the fire went out" kept embers, "a sea of faces" bubbled,
+  // a cancelled celebration sparked, and a sleeping volcano
+  // with no lava still cast embers from its kind alone. The
+  // loop gates matched: no wind swayed the forest, no beat
+  // pulsed the music, a bee that could not fly bobbed.
+  const plan = (caption: string, kind: never = null as never) => planSceneMotion({
+    caption, meaning: extractMeaning(caption), subjectKind: kind,
+    duration: 4, index: 1, seed: 7, accent: '#e8a33d', hero: 'X',
+    cueSec: 1, hasRelation: true, total: 4,
+  });
+  const particles = (caption: string, kind?: never) =>
+    plan(caption, kind).particles?.kind;
+  // Not present in this scene: no atmosphere falls.
+  assert.equal(particles('Then the rain stopped and the sky cleared'), undefined);
+  assert.equal(particles('No rain came that winter, the fields stayed dry'), undefined);
+  assert.equal(particles('Tomorrow the rain will come to the village'), undefined);
+  assert.equal(particles('They waited for the rain through the dry months'), undefined);
+  assert.equal(particles('A storm of anger swept through the meeting'), undefined);
+  assert.equal(particles('The fire went out and the room turned cold'), undefined);
+  assert.equal(particles('The sea of faces filled the station square'), undefined);
+  assert.equal(particles('The celebration was cancelled, no festival came'), undefined);
+  assert.equal(particles('Snow will fall tomorrow on the hills'), undefined);
+  assert.equal(particles('The volcano slept, no lava, no eruption', 'volcano' as never), undefined,
+    'kind never resurrects an atmosphere the line denies');
+  // Present atmosphere still falls; last mention wins.
+  assert.equal(particles('Rain fell on the roof all night'), 'rain');
+  assert.equal(particles('The rain stopped, then rain fell again over the fields'), 'rain');
+  assert.equal(particles('They waited for the rain, and at last the rain came'), 'rain');
+  assert.equal(particles('Lava flowed from the volcano', 'volcano' as never), 'embers');
+  // Earned loop needs its earning word present, and generic
+  // living rotation never lands on the denied channel.
+  assert.notEqual(plan('No wind moved through the forest that night', 'forest' as never)
+    .subject.loopAnimation, 'sway', 'no wind, no sway');
+  assert.equal(plan('Wind moved through the forest', 'forest' as never)
+    .subject.loopAnimation, 'sway');
+  assert.notEqual(plan('The music had no beat, only a slow melody', 'music' as never)
+    .subject.loopAnimation, 'pulse', 'no beat, no pulse');
+  assert.equal(plan('The drum beat shook the hall', 'music' as never)
+    .subject.loopAnimation, 'pulse');
+  assert.notEqual(plan('The bee could not fly, its wings were torn', 'bee' as never)
+    .subject.loopAnimation, 'bob', 'a bee that cannot fly does not bob');
+  assert.equal(plan('The bee flew over the garden', 'bee' as never)
+    .subject.loopAnimation, 'bob');
 });

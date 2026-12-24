@@ -1536,9 +1536,372 @@ function hashCaption(caption: string): number {
 }
 
 /**
- * Full-bleed sentence illustration as editable scene layers.
- * Elements are 0,0,100x100 with fullBleed cover rendering: the native
- * tall or wide composition fills the frame edge-to-edge, no letterbox.
+ * Re-box an object plane into its own transparent box (owner
+ * architecture verdict 2026-12-24: background and object are
+ * different things; an object baked into a full-frame plane can
+ * only move the whole frame). The background plane stays
+ * full-frame and still. An object plane whose paths lie wholly
+ * inside the visible design window gets the box its paths
+ * actually occupy, with nodes remapped into the square canvas so
+ * cover rendering inside the own box reproduces the composed
+ * geometry exactly (same construction as typographicStyle).
+ * Planes reaching past the window (ground bands authored wider
+ * than the crop) are clipped to the window: the visible region
+ * remaps exactly, off-window nodes clamp to the box edge — the
+ * same silhouette the frame edge already cut. Rejecting them
+ * left whole object planes (turbines, solar field, foreground)
+ * in a 100x100 full-frame box, where any motion moved the
+ * environment with the object (owner verdict live 9638a16).
+ * fullBleed stays true: it selects cover rendering, which the
+ * remap math depends on.
+ */
+function reboxObjectPlane(
+  paths: VectorPath[], landscape: boolean,
+): { x: number; y: number; width: number; height: number; paths: VectorPath[] } | null {
+  const win = landscape
+    ? { x: 0, y: 219, w: 1000, h: 562 }
+    : { x: 219, y: 0, w: 562, h: 1000 };
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  for (const path of paths) {
+    const pad = (path.width ?? 0) / 2;
+    for (const contour of [path.nodes, ...(path.contours ?? [])]) {
+      for (const n of contour) {
+        for (const pt of [[n.x, n.y], n.in, n.out]) {
+          if (!pt) continue;
+          minX = Math.min(minX, pt[0] - pad); maxX = Math.max(maxX, pt[0] + pad);
+          minY = Math.min(minY, pt[1] - pad); maxY = Math.max(maxY, pt[1] + pad);
+        }
+      }
+    }
+  }
+  if (!Number.isFinite(minX)) return null;
+  // Clip to the visible window (see header): a plane authored
+  // wider than the crop still owns the box its visible part
+  // occupies instead of the whole frame.
+  minX = Math.max(minX, win.x); maxX = Math.min(maxX, win.x + win.w);
+  minY = Math.max(minY, win.y); maxY = Math.min(maxY, win.y + win.h);
+  if (maxX <= minX || maxY <= minY) return null;
+  // A thin object (a vice handle, a wire, a horizon line) is
+  // under 1% on one axis: expand its box symmetrically to 1%
+  // instead of rejecting it into a 100x100 full-frame layer
+  // that blocks clicks across the whole stage. The remap below
+  // keeps the composed geometry exact inside the expanded box.
+  const expandAxis = (lo: number, hi: number, winLo: number, winSize: number, min: number) => {
+    if (hi - lo >= min) return [lo, hi] as const;
+    const mid = (lo + hi) / 2;
+    const start = Math.max(winLo, Math.min(mid - min / 2, winLo + winSize - min));
+    return [start, start + min] as const;
+  };
+  [minX, maxX] = expandAxis(minX, maxX, win.x, win.w, win.w * 0.01);
+  [minY, maxY] = expandAxis(minY, maxY, win.y, win.h, win.h * 0.01);
+  const ar = win.w / win.h;
+  const frameScale = Math.max(ar, 1);
+  // A small object with a thick stroke (deer antler, tree
+  // branch, magnifier handle) remaps past the vector width cap
+  // (80) inside its tight box, and rejecting the re-box left
+  // it a 100x100 full-frame layer: click-blocking everywhere,
+  // entrance zoom/slide moving the whole frame plane, no own
+  // motion — the baked-in-object verdict in miniature. Expand
+  // the box symmetrically until the remapped stroke fits the
+  // cap instead; the remap keeps the composed geometry exact
+  // inside the larger transparent box.
+  const maxStroke = Math.max(0, ...paths.map((p) => p.width ?? 0));
+  if (maxStroke > 0) {
+    // Target 78, not 80: landing exactly on the cap fails the
+    // downstream check on float error (80.000...1) and the
+    // object falls back to a full-frame layer again.
+    const needPx = (maxStroke * frameScale * 1000) / 78;
+    const curPx = Math.max(
+      ((maxX - minX) / win.w) * 100 * ar * 10,
+      ((maxY - minY) / win.h) * 100 * 10,
+    );
+    if (curPx < needPx) {
+      const f = needPx / curPx;
+      [minX, maxX] = expandAxis(minX, maxX, win.x, win.w, Math.min(win.w, (maxX - minX) * f));
+      [minY, maxY] = expandAxis(minY, maxY, win.y, win.h, Math.min(win.h, (maxY - minY) * f));
+    }
+  }
+  const boxW = ((maxX - minX) / win.w) * 100;
+  const boxH = ((maxY - minY) / win.h) * 100;
+  const boxPxW = boxW * ar * 10;
+  const boxPxH = boxH * 10;
+  const coverScale = Math.max(boxPxW, boxPxH) / 1000;
+  // Still past the cap only when the window itself is exhausted.
+  if (paths.some((p) => ((p.width ?? 0) * frameScale) / coverScale > 80)) return null;
+  const visW = boxPxW / coverScale;
+  const visH = boxPxH / coverScale;
+  const remapX = (v: number) => Math.max(0, Math.min(1000,
+    (((v - minX) / win.w) * 100 / boxW) * visW + (1000 - visW) / 2));
+  const remapY = (v: number) => Math.max(0, Math.min(1000,
+    (((v - minY) / win.h) * 100 / boxH) * visH + (1000 - visH) / 2));
+  const remapNode = (n: VectorPath['nodes'][number]) => ({
+    ...n, x: remapX(n.x), y: remapY(n.y),
+    ...(n.in ? { in: [remapX(n.in[0]), remapY(n.in[1])] as [number, number] } : {}),
+    ...(n.out ? { out: [remapX(n.out[0]), remapY(n.out[1])] as [number, number] } : {}),
+  });
+  return {
+    x: Math.round(((minX - win.x) / win.w) * 10000) / 100,
+    y: Math.round(((minY - win.y) / win.h) * 10000) / 100,
+    width: Math.round(boxW * 100) / 100,
+    height: Math.round(boxH * 100) / 100,
+    paths: paths.map((path) => ({
+      ...path,
+      width: path.width ? (path.width * frameScale) / coverScale : path.width,
+      nodes: path.nodes.map(remapNode),
+      ...(path.contours ? { contours: path.contours.map((c) => c.map(remapNode)) } : {}),
+    })),
+  };
+}
+
+/**
+ * Split a composed plane into its named objects (owner
+ * architecture verdict 2026-12-24: background and object are
+ * different things, and many objects belong in many layers).
+ * The background plane arrived with setting objects baked into
+ * it — sky plus three towers plus sun in ONE 72-path layer —
+ * so a tower could not be selected, moved, deleted or given
+ * motion without moving the sky; object planes likewise
+ * grouped street + three executives, hill + three turbines.
+ * Path names carry the object identity ("Left tower window",
+ * "Executive one head", "Turbine left blade"), so grouping by
+ * that identity separates the objects while paint order (and
+ * therefore the composed picture) is preserved exactly. The
+ * background keeps only true background paths (sky/backdrop/
+ * wall/floor); everything else becomes its own object layer
+ * above it. A single hero subject stays whole — splitting the
+ * boat into hull/sail/mast would break the one object the line
+ * is about — as do relation/intention overlays and paper grain.
+ */
+const PART_WORDS = new Set([
+  'body', 'shade', 'crown', 'window', 'windows', 'head', 'hair', 'vein',
+  'tier', 'canopy', 'trunk', 'disc', 'halo', 'glow', 'frame', 'face',
+  'inner', 'roof', 'wheel', 'hub', 'stripe', 'windshield', 'leaf',
+  'post', 'screen', 'bolt', 'cap', 'neck', 'label', 'shine', 'glass',
+  'rim', 'handle', 'arm', 'hand', 'leg', 'foot', 'string', 'surface',
+  'core', 'grey', 'half', 'sun', 'dash', 'grass', 'puff', 'node', 'light',
+  'factory',
+  // A person is ONE object (owner architecture verdict): body,
+  // clothing and carried-prop paths of one figure must travel
+  // together. Split per part, each part layer drifted in
+  // alternating directions and the figure tore apart on screen,
+  // with tiny parts (brow/nose/mouth) left as full-frame layers.
+  'trouser', 'sleeve', 'belt', 'fold', 'ear', 'cheek', 'eye', 'brow',
+  'nose', 'mouth', 'shirt', 'ground', 'shadow', 'beard', 'braid',
+  'dress', 'eyelid', 'fingers', 'forehead', 'kurta', 'lace', 'lash',
+  'sari', 'sideburn', 'sole', 'strap', 'tear', 'toes', 'basket',
+  'book', 'bundle', 'casting', 'savings', 'seat', 'shoe', 'hat',
+  'scarf', 'skirt', 'coat', 'collar', 'cuff', 'crease', 'chin',
+  'shoulder', 'knee', 'ankle', 'wrist', 'elbow', 'chest', 'waist',
+  'hip', 'thigh', 'heel', 'toe', 'finger', 'glove', 'jaw', 'branch',
+  'root', 'hull', 'sail', 'mast', 'keel', 'rudder', 'oar',
+]);
+const NUMBER_WORDS = new Set(['one', 'two', 'three', 'four', 'five', 'six']);
+// A surface word is background only when the surface itself is
+// the thing named: "Classroom wall behind board", "Office
+// window wall", "Field sky over far hills", "Home floor band".
+// When a concrete object noun follows it, the object is the
+// thing and the surface only says where it hangs/stands:
+// "Classroom wall clock", "Office wall chart", "Home floor
+// lamp", "Workshop floor cable". The old any-surface-word match
+// baked the clock/chart faces into the still background while
+// their hands/marks drifted as separate layers — one object
+// torn in two, face unselectable, hands moving alone.
+const SURFACE_WORDS = new Set(['wall', 'floor', 'sky', 'backdrop']);
+const SURFACE_CONTINUATION = new Set([
+  'over', 'behind', 'with', 'under', 'between',
+  'band', 'far', 'shade', 'sheen', 'tile', 'left', 'right',
+]);
+function isBackgroundPathName(name: string): boolean {
+  const words = name.toLowerCase().split(/\s+/).filter(Boolean);
+  if (words[0] === 'background') return true;
+  const i = words.findIndex((w) => SURFACE_WORDS.has(w));
+  if (i < 0) return false;
+  const next = words[i + 1];
+  return next === undefined || SURFACE_CONTINUATION.has(next);
+}
+function objectKey(name: string): string {
+  const words = name.split(/\s+/).filter(Boolean);
+  if (words.length <= 1) return name;
+  // "Birds 1" / "Sparkle one" are one repeated detail, not
+  // separate objects per instance.
+  if (words.length === 2 && (NUMBER_WORDS.has(words[1].toLowerCase()) || /^\d+$/.test(words[1]))) {
+    return words[0];
+  }
+  // Surface-mounted object: "Classroom wall clock" is the
+  // clock, joining "Classroom clock hands" in one layer;
+  // "Home floor lamp stem/shade" is the lamp, not the floor;
+  // "Workshop floor cable" and "Workshop floor sawdust" are
+  // two objects, not one "Workshop floor" layer.
+  if (words.length >= 3
+    && SURFACE_WORDS.has(words[1].toLowerCase())
+    && !SURFACE_CONTINUATION.has(words[2].toLowerCase())) {
+    return `${words[0]} ${words[2]}`;
+  }
+  return `${words[0]} ${words[1]}`;
+}
+interface SubPlane {
+  name: string; paths: VectorPath[]; animation: EntranceAnimation;
+  delay: number; loop?: LoopAnimation; isBackground: boolean;
+  /** Shared drift direction for parts of one compositional
+   * device split into separate layers (see splitOverlayPlane). */
+  driftSign?: number;
+}
+/**
+ * Intention/relation overlays are several different things, not
+ * one object (owner architecture verdict 2026-12-24: many
+ * objects in many layers, each separately selectable/movable).
+ * Kept whole, "Intention reveal" was a second 100x100
+ * full-frame layer over the hero — rays and both curtains
+ * baked together, click-blocking everywhere, its pop entrance
+ * scaling the whole frame plane; "Intention warning" bound
+ * the warning sign to the frame-wide danger bar, and a
+ * "Relation cause" plane bound the other side's whole hero
+ * (storm, bridge, chart) to the cause arrow, so neither could
+ * be selected, moved, deleted or given motion alone. Split by
+ * the named effect object: parts of one sign/badge/arrow stay
+ * together, distinct things (rays vs each curtain, sign vs
+ * danger frame, other side vs connector) own their layer and
+ * box. Paint order is preserved, so the picture is unchanged.
+ */
+function intentionObjectKey(name: string): string {
+  if (/^Reveal ray\b/.test(name)) return 'Reveal rays';
+  if (/^Reveal curtain (left|right)\b/.test(name)) return name.split(/\s+/).slice(0, 3).join(' ');
+  if (/^Warning (triangle|bar|dot)\b/.test(name)) return 'Warning sign';
+  if (/^Danger frame\b/.test(name)) return 'Danger frame';
+  if (/^Negation\b/.test(name)) return 'Negation badge';
+  if (/^Inquiry dot\b/.test(name)) return 'Inquiry dots';
+  if (/^Metaphor ring\b/.test(name)) return 'Metaphor ring';
+  if (/^Conclusion (sun|step)\b/.test(name)) return name.split(/\s+/).slice(0, 2).join(' ');
+  return objectKey(name);
+}
+function relationConnectorKey(name: string): string | null {
+  if (/^Contrast divider\b/.test(name)) return 'Contrast divider';
+  if (/^Contrast badge\b/.test(name)) return 'Contrast badge';
+  if (/^Cause arrow\b/.test(name)) return 'Cause arrow';
+  if (/^Inquiry dot\b/.test(name)) return 'Inquiry dots';
+  return null;
+}
+function splitOverlayPlane(layer: Layer): SubPlane[] | null {
+  const isIntention = /^Intention\b/.test(layer.name);
+  const isRelation = /^Relation\b/.test(layer.name);
+  if (!isIntention && !isRelation) return null;
+  const groups: { key: string; paths: VectorPath[] }[] = [];
+  const byKey = new Map<string, VectorPath[]>();
+  for (const p of layer.paths) {
+    // The relation plane's non-connector paths are the other
+    // side's hero, authored as named parts of one object
+    // (storm cloud/rain/lightning, bridge towers/cables/deck):
+    // it stays whole, separate only from the connector.
+    const key = isIntention
+      ? intentionObjectKey(p.name)
+      : relationConnectorKey(p.name) ?? 'Other side';
+    if (!byKey.has(key)) { byKey.set(key, []); groups.push({ key, paths: byKey.get(key)! }); }
+    byKey.get(key)!.push(p);
+  }
+  if (groups.length < 2) return null;
+  // One drift direction for the whole device: the split things
+  // are separate layers for editing, but they are one composed
+  // device on screen — badge must stay on its divider, arrow
+  // attached to the other side, curtains framing the rays.
+  // Alternating drift per layer tore those alignments apart.
+  let hash = 0;
+  for (const ch of layer.name) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+  const driftSign = hash % 2 === 0 ? 1 : -1;
+  return groups.map((group, g) => ({
+    name: `${layer.name} / ${group.key}`,
+    paths: group.paths,
+    animation: layer.animation,
+    delay: layer.delay + Math.min(g * 0.05, 0.2),
+    // No shared loop across the split things: lockstep pulse
+    // on rays/curtains/sign is the same-animation verdict.
+    // Drift tracks below keep each one alive on its own.
+    isBackground: false,
+    driftSign,
+  }));
+}
+function splitGroupedPlane(layer: Layer, isBackgroundLayer: boolean): SubPlane[] {
+  if (!isBackgroundLayer) {
+    const overlay = splitOverlayPlane(layer);
+    if (overlay) return overlay;
+  }
+  const keepWhole = /^(Hero\b|Relation\b|Intention\b|Paper grain|Foreground frame|Chip hero)/.test(layer.name);
+  if (keepWhole && !isBackgroundLayer) {
+    return [{ ...layer, isBackground: false }];
+  }
+  const isBackgroundPath = (p: VectorPath) => isBackgroundPathName(p.name);
+  const backgroundPaths = isBackgroundLayer ? layer.paths.filter(isBackgroundPath) : [];
+  const objectPaths = isBackgroundLayer && backgroundPaths.length
+    ? layer.paths.filter((p) => !isBackgroundPath(p))
+    : isBackgroundLayer ? layer.paths.slice(1) : layer.paths;
+  const bgPaths = isBackgroundLayer
+    ? (backgroundPaths.length ? backgroundPaths : layer.paths.slice(0, 1))
+    : [];
+  // One object authored as named parts ("Bus body/window/wheel",
+  // "Plaque frame/face/glow", one person's leg/trouser/head/eye)
+  // merges back to the object; distinct named things ("Turbine
+  // left/right", "Executive one/two") stay separate layers. The
+  // owner may carry a number ("Witness two leg", "Executive one
+  // head"): owner + number is the object, the next word its part.
+  // Without this, "Witness two" grouped whole while "Witness"
+  // tore into ~18 part layers drifting in alternating directions.
+  const ownerOf = (name: string): string => {
+    const words = name.split(/\s+/).filter(Boolean);
+    return words.length >= 3
+      && (NUMBER_WORDS.has(words[1].toLowerCase()) || /^\d+$/.test(words[1]))
+      ? `${words[0]} ${words[1]}` : words[0];
+  };
+  const byOwner = new Map<string, VectorPath[]>();
+  for (const p of objectPaths) {
+    const owner = ownerOf(p.name);
+    byOwner.set(owner, [...(byOwner.get(owner) ?? []), p]);
+  }
+  const mergedOwner = new Set<string>();
+  for (const [owner, paths] of byOwner) {
+    const keys = new Set(paths.map((p) => objectKey(p.name)));
+    if (keys.size < 2) continue;
+    const ownerWords = owner.split(/\s+/).length;
+    const allParts = paths.every((p) => {
+      const words = p.name.split(/\s+/).filter(Boolean);
+      const part = words[ownerWords];
+      return part === undefined || PART_WORDS.has(part.toLowerCase());
+    });
+    if (allParts) mergedOwner.add(owner);
+  }
+  const groups: { key: string; paths: VectorPath[] }[] = [];
+  const byKey = new Map<string, VectorPath[]>();
+  for (const p of objectPaths) {
+    const owner = ownerOf(p.name);
+    const key = mergedOwner.has(owner) ? owner : objectKey(p.name);
+    if (!byKey.has(key)) { byKey.set(key, []); groups.push({ key, paths: byKey.get(key)! }); }
+    byKey.get(key)!.push(p);
+  }
+  const planes: SubPlane[] = [];
+  if (isBackgroundLayer) {
+    planes.push({
+      name: layer.name, paths: bgPaths, animation: 'fade', delay: 0,
+      isBackground: true,
+    });
+  }
+  groups.forEach((group, g) => {
+    planes.push({
+      name: groups.length > 1 || isBackgroundLayer ? `${layer.name} / ${group.key}` : layer.name,
+      paths: group.paths,
+      animation: isBackgroundLayer ? 'fade' : layer.animation,
+      delay: isBackgroundLayer ? 0 : layer.delay + Math.min(g * 0.05, 0.2),
+      // A split group does not inherit the plane loop: every
+      // leaf pulsing in lockstep is the same-animation verdict.
+      // Drift tracks below keep each object alive on its own.
+      ...(groups.length === 1 && layer.loop ? { loop: layer.loop } : {}),
+      isBackground: false,
+    });
+  });
+  return planes;
+}
+
+/**
+ * Sentence illustration as editable scene layers: the background
+ * plane is full-frame and still; object planes above it carry
+ * their own transparent box where their paths allow it.
  */
 export function sentenceIllustrationElements(
   caption: string,
@@ -1639,35 +2002,70 @@ export function sentenceIllustrationElements(
   // above it (gentle x/y drift, no zoom-shrink scale track); an effect
   // plane such as paper grain may drift over the still background.
   const layerCount = Math.max(1, composition.layers.length - 1);
-  const elements: CanvasElement[] = composition.layers.map((layer, i) => {
+  // Each composed plane splits into its named objects (see
+  // splitGroupedPlane): background keeps only sky/backdrop,
+  // towers/executives/turbines each own a layer and box.
+  const subPlanes = composition.layers.flatMap((layer, i) =>
+    splitGroupedPlane(layer, i === 0).map((plane, g) => ({ plane, layerIndex: i, groupIndex: g })));
+  const elements: CanvasElement[] = subPlanes.map(({ plane: layer, layerIndex: i, groupIndex }, order) => {
     const depth = i / layerCount;
-    const isBackgroundPlane = i === 0;
-    const motionTracks = isBackgroundPlane ? undefined : {
-      x: [
-        { at: 0, value: 0.4 - depth * 0.8, easing: 'smooth' as const },
-        { at: 1, value: -0.4 + depth * 0.8, easing: 'smooth' as const },
-      ],
-      y: [
-        { at: 0, value: 0.3 - depth * 0.35, easing: 'smooth' as const },
-        { at: 1, value: -0.3 + depth * 0.2, easing: 'smooth' as const },
-      ],
+    const isBackgroundPlane = layer.isBackground;
+    const ownBox = isBackgroundPlane ? null : reboxObjectPlane(layer.paths, landscape);
+    // x/y tracks are absolute stage % (motionComposer): the drift
+    // offsets ride on the plane's own box position, or a re-boxed
+    // object would teleport to the frame corner.
+    const bx = ownBox ? ownBox.x : 0;
+    const by = ownBox ? ownBox.y : 0;
+    // A plane that still spans the frame on an axis is
+    // environment on that axis, not an object: travelling it
+    // moves the setting and reveals the frame edge (owner:
+    // background never moves; movement lives on separate
+    // object layers). It drifts only on the axis where it owns
+    // a smaller box; a frame-spanning plane gets no travel.
+    const spansX = !ownBox || ownBox.width >= 99;
+    const spansY = !ownBox || ownBox.height >= 99;
+    // Visible living drift (owner live 9638a16: "no animation
+    // at all"). The old amplitude formula crossed zero at
+    // depth 0.5 — exactly where hero planes sit — so the
+    // primary object drifted ~0.16% (~2px) over the whole
+    // scene: motion in code, frozen on screen. Amplitude now
+    // grows with depth (foreground lives more), never crosses
+    // zero, and direction alternates per plane so layers do
+    // not travel in lockstep. Total travel ~1.2-1.9% x
+    // (15-24px at 1280) and ~0.8-1.2% y over the scene —
+    // clearly alive, still a drift, not a slide.
+    const driftSign = layer.driftSign ?? (order % 2 === 0 ? 1 : -1);
+    const driftX = driftSign * (0.6 + depth * 0.35);
+    const driftY = -driftSign * (0.4 + depth * 0.2);
+    const motionTracks = isBackgroundPlane || (spansX && spansY) ? undefined : {
+      ...(spansX ? {} : { x: [
+        { at: 0, value: bx + driftX, easing: 'smooth' as const },
+        { at: 1, value: bx - driftX, easing: 'smooth' as const },
+      ] }),
+      ...(spansY ? {} : { y: [
+        { at: 0, value: by + driftY, easing: 'smooth' as const },
+        { at: 1, value: by - driftY, easing: 'smooth' as const },
+      ] }),
     };
     const graphic: VectorGraphic = {
-      title: `Sentence illustration / ${family} / ${layer.name}`,
-      paths: layer.paths,
+      // Vector metadata caps names at 100 chars; split-object
+      // labels (family / plane / object) can exceed it.
+      title: `Sentence illustration / ${family} / ${layer.name}`.slice(0, 100),
+      paths: ownBox ? ownBox.paths : layer.paths,
     };
     return {
-      id: `${idPrefix}-sentence-${i}`,
+      id: groupIndex === 0 ? `${idPrefix}-sentence-${i}` : `${idPrefix}-sentence-${i}-${groupIndex}`,
       type: 'image',
       label: `Sentence illustration / ${family} / ${layer.name}`,
-      x: 0, y: 0, width: 100, height: 100,
+      x: ownBox ? ownBox.x : 0, y: ownBox ? ownBox.y : 0,
+      width: ownBox ? ownBox.width : 100, height: ownBox ? ownBox.height : 100,
       color: composition.background,
       fontSize: 30, opacity: 1,
       animation: layer.animation, easing: 'ease-out',
       animDuration: 0.55, delay: layer.delay,
       ...(layer.loop && !isBackgroundPlane ? { loopAnimation: layer.loop, loopSpeed: 0.7 } : {}),
       ...(motionTracks ? { motionTracks } : {}),
-      zIndex: baseZIndex + i * 10,
+      zIndex: baseZIndex + order,
       vectorGraphic: graphic,
       imageUrl: vectorDataUrl(graphic),
       diagram: true,
@@ -1698,8 +2096,34 @@ export function sentenceIllustrationElements(
   const story = analyzeStoryMotion(captions);
   const direction = story.scenes[Math.min(ctx.index ?? sceneIndex, story.scenes.length - 1)];
   const directed = direction ? applyStoryMotion(elements, direction) : elements;
+  // Every layer owns a distinct identity in the Layers panel
+  // (owner architecture verdict: many objects in many layers,
+  // each separately selectable/editable). The product-word
+  // scene carries two designed words — the big "CLEAN" and
+  // the bottle's own "clean" — and both arrived labelled
+  // "... / word", so the panel showed two identical rows and
+  // a hand edit/delete could not say which word it meant.
+  // The first layer keeps its exact label (manual-edit
+  // matching is exact-label first, so her existing edits keep
+  // landing); only a duplicate gains its own identity, named
+  // by its text where it has one.
+  const seenLabels = new Set<string>();
+  const identified = directed.map((el) => {
+    if (!seenLabels.has(el.label)) { seenLabels.add(el.label); return el; }
+    const text = (el.text || '').trim();
+    let n = 2;
+    let label = text ? `${el.label} "${text}"` : `${el.label} (${n})`;
+    while (seenLabels.has(label)) { n += 1; label = `${el.label} (${n})`; }
+    seenLabels.add(label);
+    return {
+      ...el, label,
+      ...(el.vectorGraphic
+        ? { vectorGraphic: { ...el.vectorGraphic, title: label.slice(0, 100) } }
+        : {}),
+    };
+  });
   return {
-    family, elements: directed, background: composition.background, signature,
+    family, elements: identified, background: composition.background, signature,
     intention: intention.intention,
     cameraMotion: direction ? cameraMotionFor(direction) : undefined,
     world: world?.world ?? undefined,

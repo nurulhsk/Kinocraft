@@ -16,11 +16,15 @@ test('owner verdict: full-frame effect layers never block the separate object la
     'Director backdrop: Boat', 'Director background effect v11',
     'Director grade overlay', 'Director text scrim', 'Director song dim',
     'Director particles', 'Director letterbox top', 'Director letterbox bottom',
+    // Typographic background/effect grounds: same rule.
+    'Scene Template / colour-block ground', 'Vector Forge / pattern ground',
   ]) assert.ok(isDecorativeOverlay(el('x', label)), label);
   // Real layers are never click-through.
   for (const label of [
     'Director subject visual: Boat', 'Director headline', 'Director eyebrow',
     'Director comparison left visual: Boat', 'Her own sticker',
+    'Scene Template / icon disc', 'Evidence / chart bar',
+    'MotionForge / list build card',
   ]) assert.ok(!isDecorativeOverlay(el('x', label)), label);
 });
 

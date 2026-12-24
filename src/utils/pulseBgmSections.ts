@@ -1,5 +1,5 @@
 import type { AudioEmotion, AudioEmotionCue } from './pulseEmotion';
-import { ROYALTY_FREE_BEDS, selectRoyaltyFreeBed, type RoyaltyFreeBed } from '../data/bgmLibrary';
+import { ROYALTY_FREE_BEDS, bedLicenceOk, selectRoyaltyFreeBed, type RoyaltyFreeBed } from '../data/bgmLibrary';
 import type { BackgroundMusicConfig } from '../types/studio';
 
 /**
@@ -31,9 +31,27 @@ export function withRoyaltySectionBeds(
   if (!sections.length) return null;
   const beds: RoyaltyFreeBed[] = [];
   const out: BgmSectionBed[] = [];
+  // A returning mood must not replay the identical bed every time
+  // (Alisha 2026-12-24: one fixed sound repeating, BGM illogical):
+  // sadness -> hope -> sadness -> calm -> sadness played the same
+  // melancholia track three times, although the verified library
+  // carries a second bed whose declared moods include sadness.
+  // Rotate through the beds that declare this emotion, first-choice
+  // first; never let two neighbouring sections share one bed, or
+  // the emotion turn would be inaudible. Credits collect every bed
+  // actually used, alternate included.
+  const seen = new Map<string, number>();
+  let prevBedId: string | undefined;
   for (const sec of sections) {
-    const bed = selectRoyaltyFreeBed(sec.emotion);
-    if (!bed || bed.moods[0] !== sec.emotion) return null;
+    const first = selectRoyaltyFreeBed(sec.emotion);
+    if (!first || first.moods[0] !== sec.emotion) return null;
+    const candidates = [first, ...ROYALTY_FREE_BEDS.filter(
+      b => b.id !== first.id && bedLicenceOk(b) && b.moods.includes(sec.emotion))];
+    const occurrence = seen.get(sec.emotion) ?? 0;
+    seen.set(sec.emotion, occurrence + 1);
+    let bed = candidates[occurrence % candidates.length];
+    if (bed.id === prevBedId) bed = candidates.find(b => b.id !== prevBedId) ?? bed;
+    prevBedId = bed.id;
     if (!beds.some(b => b.id === bed.id)) beds.push(bed);
     out.push({ ...sec, url: bed.url, bedId: bed.id });
   }
@@ -127,10 +145,19 @@ export const BGM_CROSSFADE_SEC = 1.6;
 // (1.6s crossfade still leaves ~2s of the bed itself); a single
 // short scene is still absorbed as a blip.
 const MIN_TURN_SEC = 3.6;
+// An edge section is not a blip: a one-scene curious hook opener
+// or hopeful/sad final line (~2.2s) has only one boundary, so
+// there is no flip-flop to absorb — absorbing it played the
+// neighbour's bed over the hook/ending itself (probe 2026-12-24:
+// curiosity opener and hope ending both vanished into calm /
+// tension). >=1.8s leaves >=1s at full weight past the 0.8s
+// crossfade half; a tinier edge still joins its neighbour.
+const MIN_EDGE_SEC = 1.8;
 type RawSection = BgmSectionBed & { sceneCount: number };
-const isBlip = (sec: RawSection): boolean =>
+const isBlip = (sec: RawSection, edge = false): boolean =>
   sec.endSec - sec.startSec < MIN_SECTION_SEC
-  && !(sec.sceneCount >= 2 && sec.endSec - sec.startSec >= MIN_TURN_SEC);
+  && !(sec.sceneCount >= 2 && sec.endSec - sec.startSec >= MIN_TURN_SEC)
+  && !(edge && sec.endSec - sec.startSec >= MIN_EDGE_SEC);
 
 /** Merge scene emotion cues into bed sections covering the timeline. */
 export function planBgmSections(
@@ -157,7 +184,7 @@ export function planBgmSections(
   for (let i = 0; i < raw.length; i++) {
     const sec = raw[i];
     const prev = merged[merged.length - 1];
-    if (prev && isBlip(sec)) {
+    if (prev && isBlip(sec, i === raw.length - 1)) {
       // Absorb toward the neighbour the blip belongs with: if the
       // next section returns to the previous emotion, the blip sits
       // inside that stretch and the previous bed carries through;
@@ -171,7 +198,7 @@ export function planBgmSections(
       }
       continue;
     }
-    if (prev && isBlip(prev)) {
+    if (prev && isBlip(prev, merged.length === 1)) {
       sec.startSec = prev.startSec; merged[merged.length - 1] = sec; continue;
     }
     merged.push({ ...sec });

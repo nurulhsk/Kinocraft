@@ -4,10 +4,13 @@ import {directPulseAudio} from './utils/pulseAudioDirection';
 import {planPulseEmotion} from './utils/pulseEmotion';
 import { recordPulseCorrection } from './utils/pulsePreferences';
 import { createProjectHistory, projectHistoryReducer, undoTarget, redoTarget } from './utils/projectHistory';
-import {prepareGeneratedTimelineCommit,preserveManualEdits} from './utils/pulseUiCommit';
-import {applyGeneratedProjectCommit} from './utils/manualEdit';
+import {handDeleteScene,prepareGeneratedTimelineCommit,preserveManualEdits} from './utils/pulseUiCommit';
+import {applyGeneratedProjectCommit,applyHandElementPatch} from './utils/manualEdit';
 import {claimGenBuild,GenBuildAlreadyRunning,GenBuildCancelled,genProgressIsFinal,nextGenProgress,raceGenBuild,releaseGenBuild,yieldToPaint,type GenBuildToken,type GenProgress} from './utils/genProgress';
 import {GenProgressBar} from './components/GenProgressBar';
+import { KinoAgentBar } from './components/KinoAgentBar';
+import { AgentDecisionCache, createOllamaAgentModel, runAgentLoop, type AgentModel } from './utils/kinoAgent';
+import { agentResultSummary, applyAgentBgm, fillAgentArt, spliceRebuiltScenes } from './utils/kinoAgentHost';
 import {enhanceGeneratedScenes} from './optional/repoLinks/pulseBridge';
 import {cachedModelArt,cachedQwenPlan,diagnoseQwen,illustrateMissingSubjects,modelSubjectIsKnown,qwenPlanCoverageMessage,resolveQwenPlan,QWEN_SETUP_STEPS,type ModelArt,type ModelScenePlan} from './optional/repoLinks/qwenModel';
 import {subjectForCaption} from './optional/repoLinks/subjectVisual';
@@ -466,6 +469,102 @@ export default function App() {
     [activeProject.id]
   );
 
+  // Local editing agent (owner 2026-12-24: build it, Qwen
+  // intelligent, result first). Deterministic commands edit
+  // instantly with no model; open-ended ones ask local Qwen3 4B
+  // via Ollama (keep_alive 0 — unloads after planning, RAM back
+  // to the editor on 8GB) with a decision cache so a repeat
+  // never re-pays inference. One undoable history step per
+  // command; manual layers are never touched (kinoAgent
+  // validator + checker); new object art fills from the PulseCut
+  // subject library, VectorForge/Qwen only beyond-library.
+  const agentModelRef = useRef<AgentModel | null>(null);
+  const agentCacheRef = useRef(new AgentDecisionCache());
+  const runAgent = useCallback(async (command: string, onProgress: (msg: string) => void): Promise<string> => {
+    const scenes = activeProject.scenes;
+    if (!agentModelRef.current) agentModelRef.current = createOllamaAgentModel();
+    let result;
+    try {
+      result = await runAgentLoop(scenes as never, {
+        command, model: agentModelRef.current, cache: agentCacheRef.current,
+        currentScene: safeSceneIndex, onProgress,
+      });
+    } catch (error) {
+      // Model absent/slow is not a dead end: deterministic parse
+      // already ran inside the loop before any model call, so a
+      // throw here means the command needed the model. Say the
+      // exact missing step, change nothing.
+      return `That command needs local Qwen3 4B — ${error instanceof Error ? error.message : String(error)}. Simple commands (move/resize/add/remove/motion/music) work without it. Nothing was changed.`;
+    }
+    if (!result.actions.length) return agentResultSummary(result as never);
+    const art = await fillAgentArt(result.scenes as Scene[], {
+      onProgress,
+      drawVector: async (name) => {
+        const ctl = new AbortController();
+        const graphic = await generateVectorGraphic(name, 'qwen3:4b', ctl.signal);
+        return vectorDataUrl(graphic);
+      },
+    });
+    // "rebuild scene N" runs PulseCut itself — she is never
+    // sent to press Build Scenes. Direction + bridge run over
+    // the whole timeline (world/continuity/subject inheritance
+    // are whole-script decisions; a cached Qwen plan means no
+    // new inference), manual edits are preserved, then ONLY
+    // the requested scene(s) splice back — every other scene
+    // stays byte-identical. Same gen-build claim/progress bar/
+    // Stop as Build Scenes, so a rival build cannot collide.
+    let finalScenes = art.scenes;
+    let rebuilt: number[] = [];
+    let rebuildNote = '';
+    if (result.rebuildRequests.length) {
+      const wanted = [...new Set(result.rebuildRequests.map(r => r.scene))];
+      const projectId = activeProject.id;
+      onProgress(`PulseCut rebuilding scene ${wanted.map(i => i + 1).join(', ')}…`);
+      reportGenProgress(`PulseCut rebuilding scene ${wanted.map(i => i + 1).join(', ')}…`);
+      let directed;
+      try { directed = await runQwenDirection(finalScenes, activeProject.aspectRatio); }
+      catch (error) {
+        genBuildRef.current = null; setGenProgress(null);
+        rebuildNote = error instanceof GenBuildAlreadyRunning
+          ? 'a build is already running — rebuild after it finishes'
+          : error instanceof GenBuildCancelled
+            ? 'rebuild stopped — timeline unchanged for that scene'
+            : `rebuild failed: ${error instanceof Error ? error.message : String(error)}`;
+      }
+      if (directed) {
+        const buildToken = genBuildRef.current;
+        try {
+          await yieldToPaint();
+          if (activeProjectLatest.current.id !== projectId) {
+            rebuildNote = 'project changed during rebuild — timeline preserved';
+          } else {
+            const bridged = enhanceGeneratedScenes(finalScenes, activeProject.aspectRatio,
+              { voice: voiceTimingOf(activeProject.voiceover), modelPlan: directed.modelPlan, modelArt: directed.modelArt });
+            const rebuiltAll = directPulseAudio(preserveManualEdits(finalScenes, bridged.scenes));
+            const spliced = spliceRebuiltScenes(finalScenes, rebuiltAll, wanted);
+            finalScenes = spliced.scenes; rebuilt = spliced.rebuilt;
+            if (!rebuilt.length) rebuildNote = 'PulseCut returned the same scene — nothing to replace';
+            else if (rebuilt.length < wanted.length)
+              rebuildNote = `scene ${wanted.filter(i => !rebuilt.includes(i)).map(i => i + 1).join(', ')} unchanged`; 
+          }
+        } finally {
+          genBuildRef.current = releaseGenBuild(genBuildRef.current, buildToken);
+          setGenProgress(null);
+        }
+      }
+    }
+    setIsPlaying(false);
+    mutateActiveProject(proj => ({
+      ...proj,
+      scenes: finalScenes,
+      backgroundMusic: applyAgentBgm(
+        proj.backgroundMusic ?? createDefaultBackgroundMusicConfig(proj.audioTrackId),
+        result.bgm, true),
+    }));
+    const summary = agentResultSummary(result as never, art, rebuilt);
+    return rebuildNote ? `${summary} — ${rebuildNote}` : summary;
+  }, [activeProject.scenes, activeProject.id, activeProject.aspectRatio, activeProject.voiceover, safeSceneIndex, mutateActiveProject, reportGenProgress]);
+
   // Repo-tools apply step: camera + transition plan applied to the
   // editor's own scenes through the normal undoable project update.
   const applyRepoPlanScenes = useCallback((scenes: Scene[], meta?: { aspectRatio: '16:9' | '9:16' | '1:1'; audioTrackId: string; title: string }) => {
@@ -751,11 +850,11 @@ export default function App() {
               ? {
                   ...scene,
                   elements: scene.elements.map((el) =>
-                    // manualEdit: her hand on this layer — Build Scenes
-                    // regeneration carries it over whole (2026-12-24);
-                    // manualFields cleared so a prior bulk-tool
-                    // field-level mark cannot shrink her hand edit.
-                    el.id === elementId && canPatchLayer(el, patch) ? { ...el, ...patch, manualEdit: true, manualFields: undefined, manualOrigin: el.manualOrigin ?? (el.manualAdded ? undefined : `${el.type}|${el.label}`) } : el
+                    // Her hand on this layer: a content patch is carried
+                    // over whole by Build Scenes regeneration (2026-12-24),
+                    // but lock/hide alone are field-level choices — they
+                    // must not freeze the stale layer whole.
+                    el.id === elementId && canPatchLayer(el, patch) ? applyHandElementPatch(el, patch) : el
                   ),
                 }
               : scene
@@ -1026,6 +1125,16 @@ export default function App() {
     const clone: Scene = {
       ...source,
       manualAdded: true,
+      // Timeline-level records are not scene content: inheriting the
+      // deleted-scene tombstones would delete an extra regenerated
+      // scene, inheriting manualOrder duplicates her position, and
+      // inheriting orphan records (a lost line's deletions/choices
+      // riding this carrier) strands a second copy on a hand scene
+      // where it never applies if the original is then deleted.
+      manualDeletedScenes: undefined,
+      manualOrphanDeleted: undefined,
+      manualOrphanChoices: undefined,
+      manualOrder: undefined,
       id: `scene-${suffix}`,
       title: `${source.title} Copy`,
       elements: cloneLinkedLayers(source.elements, eIdx => `el-${suffix}-${eIdx}`),
@@ -1041,15 +1150,13 @@ export default function App() {
 
   const handleDeleteScene = useCallback((index: number) => {
     if(activeProject.scenes.length<=1||!Number.isInteger(index)||index<0||index>=activeProject.scenes.length)return;
-    const deleted=activeProject.scenes[index];
-    // Tombstone on a remaining scene: Build Scenes regeneration must
-    // not resurrect a generated scene she deleted by hand. Her own
-    // hand-added scenes need none — regeneration never recreates them.
-    const tombstone=deleted.manualAdded?undefined:(deleted.manualCaptionOrigin??deleted.caption.trim().toLowerCase().replace(/\s+/g,' '));
-    const withTombstone=(scenes:Scene[])=>scenes.map((s,idx)=>idx===0&&tombstone?{...s,manualDeletedScenes:[...(s.manualDeletedScenes??[]),tombstone]}:s);
-    const next=withTombstone(activeProject.scenes.filter((_,idx)=>idx!==index));
+    // handDeleteScene: tombstone so regeneration cannot resurrect
+    // the deleted generated scene, carried tombstones move along,
+    // and a duplicate she made before deleting is marked so it
+    // does not cancel the deletion as a "re-add".
+    const next=handDeleteScene(activeProject.scenes,index);
     const sameScene=next.findIndex(s=>s.id===activeScene.id);
-    mutateActiveProject(proj=>({...proj,scenes:withTombstone(proj.scenes.filter((_,idx)=>idx!==index))}));
+    mutateActiveProject(proj=>({...proj,scenes:handDeleteScene(proj.scenes,index)}));
     focusScene(next,sameScene>=0?sameScene:Math.min(index,next.length-1));
   }, [activeProject.scenes, activeScene.id, mutateActiveProject, focusScene]);
 
@@ -1094,7 +1201,13 @@ export default function App() {
         enabled: true,
         source: 'library',
         narrativeContinuity: false,
+        // Her explicit pick: regeneration must not replace it with
+        // an auto bed; stale royalty/custom fields cleared so the
+        // track she chose is the one that plays.
+        manualChoice: true,
         trackId: track.id,
+        customName: undefined, customAudioUrl: undefined, customWaveform: undefined,
+        bgmCredits: undefined, sectionBeds: undefined,
       },
     }));
     showToast(`Soundtrack set to "${track.title}" (VoxScore Reactive ON)`);
@@ -1105,7 +1218,7 @@ export default function App() {
       ...proj,
       audioTrackId: nextConfig.source === 'library' ? nextConfig.trackId : proj.audioTrackId,
       audioMuted: false,
-      backgroundMusic: {...nextConfig,narrativeContinuity:false},
+      backgroundMusic: {...nextConfig,narrativeContinuity:false,manualChoice:true},
     }));
     setLiveMusicGain(nextConfig.baseVolume);
     showToast(
@@ -1599,6 +1712,7 @@ export default function App() {
             onRetrySave={saveStatus.startsWith('NOT SAVED') ? retrySave : undefined}
             onLaunch={launchStudio} onEditVector={selectedElement?.vectorForge&&!selectedElement.locked?editVector:undefined}
           />
+          <KinoAgentBar onCommand={runAgent} canUndo={Boolean(undoTarget(projectState,activeProject.id))} onUndo={handleUndo} />
           {/* Desktop 3-Column Studio Body + Responsive Mobile Stack */}
           <div className="flex-1 flex min-h-[220px] min-w-0 lg:min-h-0 overflow-hidden">
             {/* Left Dock (Desktop) */}
@@ -1893,7 +2007,7 @@ export default function App() {
 
       {isChromaOpen && <DeferredStudio open={isChromaOpen} onClose={()=>setIsChromaOpen(false)}><ChromaCraftModal onApplyStyle={(style,options)=>{mutateActiveProject(p=>applyVisualStyle(p,style,options));setIsChromaOpen(false);showToast("Visual system applied");}} project={activeProject} sceneId={activeScene.id} onClose={()=>setIsChromaOpen(false)} onApply={draft=>{mutateActiveProject(p=>({...p,colorGrade:draft.colorGrade,chromaPalette:draft.chromaPalette,scenes:p.scenes.map(s=>{const grade=draft.scenes.find(d=>d.id===s.id)?.colorGrade;return{...s,colorGrade:grade,...(JSON.stringify(grade)!==JSON.stringify(s.colorGrade)?{manualFields:[...new Set([...(s.manualFields??[]),'colorGrade'])]}:{})};})}));setIsChromaOpen(false);showToast("ChromaCraft settings applied");}}/></DeferredStudio>}
       {isEditorialOpen && <DeferredStudio open={isEditorialOpen} onClose={()=>setIsEditorialOpen(false)}><EditorialStudioModal onClose={()=>setIsEditorialOpen(false)} onAdd={a=>{addLibraryAssetToScene(a);setIsEditorialOpen(false);}}/></DeferredStudio>}
-      {isAssetVaultOpen && <DeferredStudio open={isAssetVaultOpen} onClose={()=>setIsAssetVaultOpen(false)}><AssetVaultModal assets={customAssets} selected={selectedElement} favorites={favoriteAssetIds} onFavorite={handleToggleFavoriteAsset} onSave={a=>setCustomAssets(old=>[a,...old.filter(x=>x.id!==a.id)])} onRemove={id=>{setCustomAssets(old=>old.filter(x=>x.id!==id));setFavoriteList(old=>old.filter(x=>x!==id));}} onAdd={a=>{addLibraryAssetToScene(a);setIsAssetVaultOpen(false);}} onBackground={url=>{mutateActiveProject(p=>({...p,scenes:p.scenes.map((s,i)=>i===safeSceneIndex?{...s,backgroundType:'image',backgroundImage:url,manualFields:[...new Set([...(s.manualFields??[]),'backgroundType','backgroundImage'])]}:s)}));setIsAssetVaultOpen(false);showToast('Background applied');}} onMusic={a=>{const url=createManagedMediaUrl(a.blob);mutateActiveProject(p=>({...p,audioTrackId:null,audioMuted:false,backgroundMusic:{...(p.backgroundMusic??createDefaultBackgroundMusicConfig(null)),enabled:true,source:'custom',narrativeContinuity:false,trackId:null,customName:a.name,customAudioUrl:url,customWaveform:undefined}}));setIsAssetVaultOpen(false);showToast('Custom soundtrack applied');}} onClose={()=>setIsAssetVaultOpen(false)}/></DeferredStudio>}
+      {isAssetVaultOpen && <DeferredStudio open={isAssetVaultOpen} onClose={()=>setIsAssetVaultOpen(false)}><AssetVaultModal assets={customAssets} selected={selectedElement} favorites={favoriteAssetIds} onFavorite={handleToggleFavoriteAsset} onSave={a=>setCustomAssets(old=>[a,...old.filter(x=>x.id!==a.id)])} onRemove={id=>{setCustomAssets(old=>old.filter(x=>x.id!==id));setFavoriteList(old=>old.filter(x=>x!==id));}} onAdd={a=>{addLibraryAssetToScene(a);setIsAssetVaultOpen(false);}} onBackground={url=>{mutateActiveProject(p=>({...p,scenes:p.scenes.map((s,i)=>i===safeSceneIndex?{...s,backgroundType:'image',backgroundImage:url,manualFields:[...new Set([...(s.manualFields??[]),'backgroundType','backgroundImage'])]}:s)}));setIsAssetVaultOpen(false);showToast('Background applied');}} onMusic={a=>{const url=createManagedMediaUrl(a.blob);mutateActiveProject(p=>({...p,audioTrackId:null,audioMuted:false,backgroundMusic:{...(p.backgroundMusic??createDefaultBackgroundMusicConfig(null)),enabled:true,source:'custom',narrativeContinuity:false,manualChoice:true,trackId:null,customName:a.name,customAudioUrl:url,customWaveform:undefined}}));setIsAssetVaultOpen(false);showToast('Custom soundtrack applied');}} onClose={()=>setIsAssetVaultOpen(false)}/></DeferredStudio>}
       {vectorForgeMode && <DeferredStudio open={Boolean(vectorForgeMode)} onClose={()=>setVectorForgeMode(null)}><VectorForgeModal initial={vectorForgeMode==='edit'?selectedElement?.vectorForge:undefined} onClose={()=>setVectorForgeMode(null)} onApply={doc=>{if(vectorForgeMode==='edit'){if(selectedElement?.vectorForge&&!selectedElement.locked)handleUpdateElement(selectedElement.id,{vectorForge:doc},true);}else addLibraryAssetToScene({id:'vectorforge-'+Date.now(),name:'Custom vector',category:'Graphics',industry:'General',tags:['vector'],description:'Editable vector illustration',elementTemplate:{type:'image',label:'Custom vector',width:40,height:50,color:'#72B8AE',fontSize:24,opacity:1,animation:'none',delay:0,vectorForge:doc}});setVectorForgeMode(null);}}/></DeferredStudio>}
       {vectorForgeOpen && <DeferredStudio open={vectorForgeOpen} onClose={() => setVectorForgeOpen(false)}><VectorForgeDialog
         initial={selectedElement?.locked ? undefined : selectedElement?.vectorGraphic}

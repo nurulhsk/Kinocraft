@@ -72,6 +72,6 @@ export function directProject(project: VideoProject, options: DirectorOptions) {
  const cap=options.mode==='documentary'?.22:options.mode==='balanced'?.32:.42;
  const mixerActive=project.audioMaster?.enabled===true;
  const musicChanged=!!(options.music&&project.voiceover&&config.enabled&&(config.trackId||config.customAudioUrl)&&(config.baseVolume>cap||(!mixerActive&&!config.reactiveEnabled)));
- const backgroundMusic=musicChanged?{...config,baseVolume:Math.min(config.baseVolume,cap),reactiveEnabled:mixerActive?config.reactiveEnabled:true}:project.backgroundMusic;
+ const backgroundMusic=musicChanged?{...config,baseVolume:Math.min(config.baseVolume,cap),reactiveEnabled:mixerActive?config.reactiveEnabled:true,manualChoice:true}:project.backgroundMusic;
  return {project:{...project,scenes,backgroundMusic},rows,musicChanged,musicNote:musicChanged?`${mixerActive?'AudioMaster active: preserve VoxScore reaction settings;':'Enable voice-reactive music and'} cap base volume at ${Math.round(cap*100)}%.`:mixerActive&&options.music?'AudioMaster active: retain existing soundtrack and reaction settings.':'Keep existing soundtrack settings.',changed:musicChanged||rows.some(r=>r.changed)};
 }

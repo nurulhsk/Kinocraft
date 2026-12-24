@@ -9,3 +9,29 @@ test('no fix if collision increases',()=>assert.ok(!reviewProject(project([layer
 test('text overlap is advisory',()=>assert.ok(reviewProject(project([layer({x:20}),layer({id:'b',x:21})])).some(i=>i.title==='Possible text overlap'&&!i.fix))); 
 test('nonoverlapping clip times ignored',()=>assert.ok(!reviewProject(project([layer({x:20,clipWindow:{start:0,end:1}}),layer({id:'b',x:21,clipWindow:{start:2,end:3}})])).some(i=>i.title==='Possible text overlap')));
 test('unselected findings do not modify layers',()=>{const p=project([layer()]);assert.equal(applyLayoutFixes(p,[]).scenes[0],p.scenes[0]);});
+test('owner verdict: review sees caption-hidden and full-screen objects, not intentional overscan or many layers',()=>{
+ const obj=(o:Partial<CanvasElement>):CanvasElement=>layer({type:'image',animation:'slide-up',...o});
+ const scene=(elements:CanvasElement[])=>({...project(elements),showCaptions:true,captionStyle:{verticalOffsetPct:85} as VideoProject['captionStyle'],scenes:[{...project(elements).scenes[0],caption:'The boat crossed the river',backgroundType:'gradient' as const,elements}]});
+ const composed=Array.from({length:14},(_,i)=>obj({id:'o'+i,label:'Director subject visual: Thing'+i,x:5+(i%4)*22,y:8+Math.floor(i/4)*18,width:18,height:15,loopAnimation:'float'}));
+ const p=scene([
+  obj({id:'bg',label:'Director backdrop: river',x:0,y:0,width:100,height:100,animation:'fade',fullBleed:true,zIndex:9}),
+  obj({id:'fx',label:'Director background effect v11',type:'pattern-visual',x:-1.5,y:-1.5,width:103,height:103,opacity:.04,loopAnimation:'float',zIndex:9}),
+  obj({id:'ground',label:'Scene Template / colour-block ground',x:0,y:0,width:100,height:100,animation:'fade',fullBleed:true}),
+  ...composed,
+  obj({id:'boat',label:'Director subject visual: Boat',x:30,y:78,width:40,height:20,loopAnimation:'bob'}),
+  obj({id:'whale',label:'Director subject visual: Whale',x:1,y:1,width:98,height:98,loopAnimation:'float'}),
+  obj({id:'side',label:'Director subject visual: Post',x:88,y:78,width:10,height:20}),
+ ]);
+ const titles=reviewProject(p).map(i=>i.title);
+ assert.ok(titles.includes('Object under caption'));
+ assert.ok(titles.includes('Object fills the frame'));
+ assert.ok(!titles.includes('Outside canvas'),'intentional effect overscan is not a finding');
+ assert.ok(!titles.includes('Dense composition'),'many separate layers are the design');
+ assert.ok(!reviewProject(p).some(i=>i.layerId==='side'),'object beside the caption pill is not hidden by it');
+ assert.ok(!reviewProject(p).some(i=>i.layerId==='ground'),'full-frame ground is background, not a full-screen object');
+ // Background carrying motion is a finding; wild overscan still is too.
+ const moving=scene([obj({id:'bg',label:'Director backdrop: river',x:0,y:0,width:100,height:100,animation:'fade',loopAnimation:'float',fullBleed:true})]);
+ assert.ok(reviewProject(moving).some(i=>i.title==='Background moves'));
+ const wild=scene([obj({id:'fx',label:'Director background effect v11',type:'pattern-visual',x:-20,y:-20,width:140,height:140,opacity:.04})]);
+ assert.ok(reviewProject(wild).some(i=>i.title==='Outside canvas'));
+});

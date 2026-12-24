@@ -279,6 +279,31 @@ const SUBJECTS: readonly { subject: string; rx: RegExp }[] = [
   { subject: 'banjo', rx: /\b(banjo|banjos)\b|ব্যাঞ্জো|बैंजो/iu },
   { subject: 'carousel', rx: /\b(carousel|carousels|merry-go-round|merry go round)\b|ক্যারোসেল|মেরি-গো-রাউন্ড|कैरोसेल|मेरी-गो-राउंड/iu },
   { subject: 'igloo', rx: /\b(igloo|igloos)\b|ইগলু|इग्लू/iu },
+  { subject: 'wombat', rx: /\b(wombat|wombats)\b|ওমব্যাট|वॉम्बैट/iu },
+  { subject: 'leafy seadragon', rx: /\b(leafy sea ?dragon|sea ?dragon)\b|পাতা সিড্রাগন|सिड्रैगन|पत्ती सीड्रैगन/iu },
+  { subject: 'concrete pump', rx: /\b(concrete pump|boom pump)\b|কংক্রিট পাম্প|कंक्रीट पंप/iu },
+  { subject: 'mandolin', rx: /\b(mandolin|mandolins)\b|ম্যান্ডোলিন|मैंडोलिन/iu },
+  { subject: 'bumper car', rx: /\b(bumper car|dodgem)\b|বাম্পার কার|बम्पर कार/iu },
+  { subject: 'teepee', rx: /\b(teepee|tipi|tepee)\b|টিপি|टीपी/iu },
+  // Round 16 brain subjects. Order matters: go-kart/asphalt
+  // paver before car/truck (গাড়ি/गाड़ी traps), ukulele is not
+  // a guitar, yurt is not a tent.
+  { subject: 'aardvark', rx: /\b(aardvarks?)\b|আর্ডভার্ক|आर्डवार्क/iu },
+  { subject: 'cuttlefish', rx: /\b(cuttlefish)\b|কাটলফিশ|कटलफिश/iu },
+  { subject: 'asphalt paver', rx: /\b(asphalt paver|road paver|paving machine)\b|অ্যাসফল্ট পেভার|रাস্তা পাকা করার মেশিন|अस्फाल्ट पेवर|सड़क बनाने की मशीन/iu },
+  { subject: 'ukulele', rx: /\b(ukulele|ukuleles|uke)\b|উকুলেলে|उकुलेले/iu },
+  { subject: 'go-kart', rx: /\b(go-?karts?)\b|গো-কার্ট|গো কার্ট|गो-कार्ट|गो कार्ट/iu },
+  { subject: 'yurt', rx: /\b(yurts?|ger)\b|ইয়ুর্ট|यर्ट/iu },
+  // Round 17 brain subjects. Order matters: numbat before bat
+  // is moot (\bbat\b never matches inside numbat), motor grader
+  // /snowmobile before car/truck/phone words, roundhouse before
+  // house, harmonica is not a saxophone.
+  { subject: 'numbat', rx: /\b(numbats?|banded anteater)\b|নামবাট|नंबैट/iu },
+  { subject: 'squid', rx: /\b(squids?)\b|স্কুইড|स्क्विड/iu },
+  { subject: 'motor grader', rx: /\b(motor grader|road grader|grader)\b|মোটর গ্রেডার|मोटर ग्रेडर/iu },
+  { subject: 'harmonica', rx: /\b(harmonicas?|mouth organ)\b|হারমোনিকা|মাউথ অর্গান|हारमोनिका/iu },
+  { subject: 'snowmobile', rx: /\b(snowmobiles?|snow scooter)\b|স্নোমোবাইল|स्नो मोबाइल/iu },
+  { subject: 'roundhouse', rx: /\b(roundhouse|railway roundhouse)\b|রাউন্ডহাউস|राउंडहाउस/iu },
   { subject: 'flower', rx: /\b(flower|flowers|tulip|rose)\b|ফুল|फूल|phool/iu },
   { subject: 'sunflower', rx: /\b(sunflower|sunflowers)\b|সূর্যমুখী|सूरजमुखी/iu },
   { subject: 'apple', rx: /\b(apple|apples)\b|আপেল|सेब|seb/iu },
@@ -402,11 +427,15 @@ function animationFor(name: string, role: VectorPartRole, index: number, count: 
   const key = name.toLowerCase();
   const base = { delaySec: Number(delaySec.toFixed(3)), durationSec: Number(clamp(entrance * 0.7, 0.3, 1).toFixed(3)), easing: 'ease-out' as const };
   if (role === 'background') {
+    // Owner architecture verdict 2026-12-24: background NEVER moves.
+    // Sky/land/celestial/depth/grade are the background itself — fade
+    // in and hold still (a sway loop rotates the whole full-frame
+    // plane 1.6deg and exposes its edges; shimmer pulses it). Only
+    // atmosphere that sits OVER the background (rain, clouds, stars,
+    // bunting) may move, and pulseVectorForgeElements re-labels those
+    // as background-effect layers on an oversized box.
     if (/rain/.test(key)) return { ...base, kind: 'fall', delaySec: 0, loop: 'bob' };
     if (/cloud|stars|bunting/.test(key)) return { ...base, kind: 'fade', delaySec: 0, loop: 'sway' };
-    if (/celestial/.test(key)) return { ...base, kind: 'fade', delaySec: 0, loop: 'shimmer' };
-    if (/grade/.test(key)) return { ...base, kind: 'fade', delaySec: 0, loop: 'shimmer' };
-    if (/depth/.test(key)) return { ...base, kind: 'fade', delaySec: 0, loop: 'sway' };
     return { ...base, kind: 'fade', delaySec: 0 };
   }
   if (role === 'shadow') return { ...base, kind: 'fade', delaySec: 0 };
@@ -507,7 +536,9 @@ export function directPulseVectorGraphic(request: PulseVectorForgeRequest): Puls
   const caption = typeof request.caption === 'string' ? request.caption.trim() : '';
   if (!caption || !(request.durationSec > 0)) return null;
   const match = SUBJECTS.find(entry => entry.rx.test(caption)
-    && !(entry.subject === 'fish' && /fish in (its|the) pouch|থলিতে মাছ|थैली में मछली/iu.test(caption)));
+    && !(entry.subject === 'fish' && /fish in (its|the) pouch|থলিতে মাছ|थैली में मछली/iu.test(caption))
+    // Round 15: carousel horses belong to the carousel.
+    && !(entry.subject === 'horse' && /\bcarousel\b|ক্যারোসেল|कैरोसेल/iu.test(caption)));
   if (!match) return null;
   // A colour word right before the subject ("a red scooter",
   // "লাল স্কুটার") colours the drawing itself, not just scenes.
@@ -562,16 +593,29 @@ export function pulseVectorForgeElements(
       ...(clips.length ? { clips } : {}),
     };
     const intent = entry.animation;
-    const loop: LoopAnimation | undefined = intent?.loop && intent.loop !== 'none' ? intent.loop : undefined;
+    // Background/effect separation (owner verdict 2026-12-24): a part
+    // named Background … is the still background, except atmosphere
+    // (rain/clouds/stars/bunting), which is an effect OVER it. Effect
+    // layers keep their gentle loop on a 103% box offset -1.5% so the
+    // motion never exposes an edge; true background parts are forced
+    // fade-only with no loop whatever intent arrived with them.
+    const bgPart = /^background\s+(.+)$/i.exec(entry.name.trim())?.[1]?.toLowerCase();
+    const isEffect = !!bgPart && /^(rain|clouds?|stars|bunting)\b/.test(bgPart);
+    const isBackground = !!bgPart && !isEffect;
+    const loop: LoopAnimation | undefined = isBackground ? undefined
+      : intent?.loop && intent.loop !== 'none' ? intent.loop : undefined;
+    const elBox = isEffect
+      ? { x: box.x - box.width * 0.015, y: box.y - box.height * 0.015, width: box.width * 1.03, height: box.height * 1.03 }
+      : box;
     return {
       id: `${idPrefix}-vf-${entry.id}`,
       type: 'image',
-      label: `Vector Forge / ${entry.name}`,
-      x: box.x, y: box.y, width: box.width, height: box.height,
+      label: isEffect ? `Vector Forge / Background effect / ${bgPart}` : `Vector Forge / ${entry.name}`,
+      x: elBox.x, y: elBox.y, width: elBox.width, height: elBox.height,
       color: entry.palette?.[0] ?? '#F4F6F8',
       fontSize: 30,
       opacity: 1,
-      animation: ENTRANCE[intent?.kind ?? 'fade'] ?? 'fade',
+      animation: isBackground ? 'fade' : ENTRANCE[intent?.kind ?? 'fade'] ?? 'fade',
       easing: intent?.easing ?? 'ease-out',
       animDuration: clamp(intent?.durationSec ?? 0.55, 0.2, 2.5),
       delay: Number(((timing?.startSec ?? 0) + (intent?.delaySec ?? 0)).toFixed(3)),
@@ -632,8 +676,17 @@ const COLOR_WORDS: Record<string, string> = {
   লাল: '#c84b54', নীল: '#4379c8', সবুজ: '#4d9161', হলুদ: '#d3a83c', কমলা: '#da8946', বেগুনি: '#8c61b7', গোলাপি: '#cf7299', সোনালি: '#c7a05b', কালো: '#353d4d', সাদা: '#e7e9e6',
   लाल: '#c84b54', नीला: '#4379c8', नीली: '#4379c8', हरा: '#4d9161', हरी: '#4d9161', पीला: '#d3a83c', पीली: '#d3a83c', नारंगी: '#da8946', बैंगनी: '#8c61b7', गुलाबी: '#cf7299', सुनहरा: '#c7a05b', काला: '#353d4d', सफ़ेद: '#e7e9e6',
   laal: '#c84b54', neela: '#4379c8', hara: '#4d9161', peela: '#d3a83c', gulabi: '#cf7299',
+  ফিরোজা: '#398f91', फ़िरोज़ी: '#398f91', // round 17: teal, the seventh BN/HI colour
 };
 const COUNT_WORDS: [RegExp, number][] = [
+  // Round 17: thirteen counts too (first).
+  [/(?:\bthirteen\b|তেরোটি|তেরোটা|তেরো|तेरह|terah)(?:\s+\S+){0,5}?\s*$/iu, 13],
+  // Round 16: twelve counts too (first, so no shorter word wins;
+  // बारह needs a following space-word so बारहसिंगा reindeer in
+  // the gap never counts as twelve).
+  [/(?:\btwelve\b|বারোটি|বারোটা|বারো|बारह|barah)(?:\s+\S+){0,5}?\s*$/iu, 12],
+  // Round 15: eleven counts too (first, so no shorter word wins).
+  [/(?:\beleven\b|এগারোটি|এগারোটা|এগারো|ग्यारह|gyarah)(?:\s+\S+){0,5}?\s*$/iu, 11],
   // Round 9: five counts too, and the gap allows count+colour+
   // accessory+পরা ("দুটি লাল স্কার্ফ পরা গরিলা").
   [/(?:\b(?:two|pair of)\b|দুটি|দুইটা|দুই|दो|do)(?:\s+\S+){0,5}?\s*$/iu, 2],
@@ -741,15 +794,34 @@ function captionDirection(caption: string, subject: string, all: { subject: stri
     [/\b(plants growing|growing plants|sprouting)\b|চারা বড় হচ্ছে|पौधे बढ़ रहे/iu, ' plants growing'],
     [/\b(empty bed raised|bed raised empty)\b|খালি বেড তোলা|खाली बेड उठा/iu, ' empty bed raised'],
     [/\b(towing|towing a car|lifting a car)\b|টো করছে|टो कर रहा/iu, ' towing'],
+    // Round 15 poses (subject-guarded below).
+    [/\b(soaking|in a hot spring)\b|পানিতে ভিজছে|पानी में भीग/iu, ' soaking'],
+    [/\b(hook lowering|lowering the hook|lowering the car)\b|হুক নামাচ্ছে|हुक उतार/iu, ' hook lowering'],
+    [/\b(strumming|strums)\b|ব্যাঞ্জো বাজাচ্ছে/iu, ' strumming'],
+    [/\b(galloping|horses galloping)\b|ঘোড়া ছুটছে|घोड़े दौड़/iu, ' galloping'],
+    [/\b(door glow|glowing door)\b|দরজায় আলো|दरवाज़े पर रोशनी/iu, ' door glow'],
+    [/\b(pumping|pouring concrete)\b|কংক্রিট ঢালছে|कंक्रीट डाल/iu, ' pumping'],
+    [/\b(bumping|crashing)\b|ধাক্কা খাচ্ছে|टक्कर खा/iu, ' bumping'],
+    // Round 16 poses (subject-guarded below).
+    [/\b(tremolo)\b|ট্রেমোলো|ट्रेमोलो/iu, ' tremolo'],
+    [/\b(spinning|rotating)\b|ঘুরপাক খাচ্ছে|বুম ঘুরছে|बूम घूम|घूम रही कार/iu, ' rotating'],
+    [/\b(paving|laying asphalt)\b|রাস্তা পাকা করছে|পেভিং করছে|सड़क पक्की/iu, ' paving'],
+    [/\b(drifting)\b|ভাসছে/iu, ' drifting'],
+    // Round 17 poses (subject-guarded below).
+    [/\b(colour[- ]changing|color[- ]changing|changing colou?r)\b|রঙ বদলাচ্ছে|रंग बदल रही/iu, ' colour changing'],
+    [/\b(jetting|ink cloud)\b|জেট করছে|जेट कर/iu, ' jetting'],
+    [/\b(screed lowered|screed down)\b|স্ক্রিড নামানো/iu, ' screed lowered'],
+    [/\b(drifting|sliding sideways)\b|ড্রিফট করছে|ड्रिफ्ट कर रही/iu, ' drifting'],
+    [/\b(grading|levelling|leveling)\b|গ্রেডিং করছে/iu, ' grading'],
   ];
   const poseHit = poses.map(([rx, name]) => { const m = rx.exec(caption); return { name, at: m?.index ?? -1, len: m?.[0].length ?? 0 }; })
     // Probing is kiwi/pangolin only; a meerkat digging soil is digging.
     .find(hit => hit.at >= 0 && owns(hit.at, hit.len)
       && (hit.name !== ' probing' || subject === 'kiwi' || subject === 'pangolin')
       && (hit.name !== ' curled into a ball' || ['pangolin', 'hedgehog', 'armadillo'].includes(subject))
-      && (hit.name !== ' flattening' || subject === 'road roller')
-      && (hit.name !== ' drifting' || subject === 'airship')
-      && (hit.name !== ' playing' || ['saxophone', 'violin', 'guitar', 'gramophone', 'harp', 'accordion', 'banjo'].includes(subject))
+      && (hit.name !== ' flattening' || subject === 'road roller' || subject === 'motor grader')
+      && (hit.name !== ' drifting' || subject === 'airship' || subject === 'leafy seadragon' || subject === 'cuttlefish' || subject === 'go-kart')
+      && (hit.name !== ' playing' || ['saxophone', 'violin', 'guitar', 'gramophone', 'harp', 'accordion', 'banjo', 'mandolin', 'ukulele', 'harmonica'].includes(subject))
       && (hit.name !== ' breaching' || ['narwhal', 'dolphin', 'shark'].includes(subject))
       && (hit.name !== ' spraying snow' || subject === 'snowplow')
       && (hit.name !== ' dumping' || subject === 'dump truck')
@@ -759,7 +831,22 @@ function captionDirection(caption: string, subject: string, all: { subject: stri
       && (hit.name !== ' door open' || subject === 'greenhouse')
       && (hit.name !== ' plants growing' || subject === 'greenhouse')
       && (hit.name !== ' empty bed raised' || subject === 'dump truck')
-      && (hit.name !== ' towing' || subject === 'tow truck'));
+      && (hit.name !== ' towing' || subject === 'tow truck')
+      && (hit.name !== ' soaking' || subject === 'capybara' || subject === 'hippo')
+      && (hit.name !== ' hook lowering' || subject === 'tow truck')
+      && (hit.name !== ' strumming' || ['banjo', 'mandolin', 'guitar', 'ukulele'].includes(subject))
+      && (hit.name !== ' galloping' || subject === 'carousel')
+      && (hit.name !== ' door glow' || subject === 'igloo' || subject === 'teepee' || subject === 'yurt')
+      && (hit.name !== ' pumping' || subject === 'concrete pump')
+      && (hit.name !== ' bumping' || subject === 'bumper car')
+      && (hit.name !== ' tremolo' || ['mandolin', 'ukulele', 'banjo'].includes(subject))
+      && (hit.name !== ' rotating' || ['concrete pump', 'bumper car', 'ferris wheel', 'watermill', 'dutch windmill', 'carousel', 'cement mixer', 'gramophone'].includes(subject))
+      && (hit.name !== ' paving' || subject === 'asphalt paver')
+      && (hit.name !== ' door glow' || ['igloo', 'teepee', 'yurt'].includes(subject))
+      && (hit.name !== ' colour changing' || ['cuttlefish', 'chameleon', 'squid'].includes(subject))
+      && (hit.name !== ' jetting' || ['cuttlefish', 'squid'].includes(subject))
+      && (hit.name !== ' screed lowered' || subject === 'asphalt paver')
+      && (hit.name !== ' grading' || subject === 'motor grader'));
   const pose = poseHit?.name ?? '';
   const accessories: [RegExp, string][] = [
     [/\bsunglasses\b|রোদচশমা/iu, 'sunglasses'],
@@ -784,7 +871,7 @@ function captionDirection(caption: string, subject: string, all: { subject: stri
   return worn.length ? `${pose} with a ${worn.join(' and ')}` : pose;
 }
 const ROAD_WORDS = /^(road|roads|রাস্তা|रास्ता|सड़क)/iu;
-const CONCRETE_VEHICLES = new Set(['bus', 'truck', 'fire truck', 'tractor', 'helicopter', 'scooter', 'ambulance', 'train', 'rickshaw', 'bicycle', 'bullock cart', 'police car', 'ice cream van', 'cement mixer', 'excavator', 'hot dog cart', 'garbage truck', 'crane truck', 'forklift', 'bulldozer', 'road roller', 'snowplow', 'cable car', 'dump truck', 'tow truck']);
+const CONCRETE_VEHICLES = new Set(['bus', 'truck', 'fire truck', 'tractor', 'helicopter', 'scooter', 'ambulance', 'train', 'rickshaw', 'bicycle', 'bullock cart', 'police car', 'ice cream van', 'cement mixer', 'excavator', 'hot dog cart', 'garbage truck', 'crane truck', 'forklift', 'bulldozer', 'road roller', 'snowplow', 'cable car', 'dump truck', 'tow truck', 'concrete pump', 'bumper car', 'asphalt paver', 'go-kart', 'motor grader', 'snowmobile']);
 function detectSceneSubjects(caption: string): DetectedSubject[] {
   const found: (DetectedSubject & { span: [number, number]; roadOnly?: boolean })[] = [];
   for (const entry of SUBJECTS) {
@@ -801,6 +888,9 @@ function detectSceneSubjects(caption: string): DetectedSubject[] {
       // "by/on/at the sea" names the setting, not a wave subject.
       if (entry.subject === 'ocean wave' && /^(sea|ocean)$/i.test(match[0]) && /\b(?:by|at|near)\s+(?:the\s+)?$/i.test(before)) continue;
       if (entry.subject === 'sun' && /sunrise|sunset/i.test(match[0])) continue;
+      // Round 15: carousel horses are part of the carousel, not a
+      // separate horse subject ("ক্যারোসেলের ঘোড়া ছুটছে").
+      if (entry.subject === 'horse' && /\bcarousel\b|ক্যারোসেল|कैरोसेल/iu.test(caption)) continue;
       let count = 1;
       for (const [countRx, n] of COUNT_WORDS) {
         // Round 11: the LAST count word before the subject owns it
@@ -815,7 +905,16 @@ function detectSceneSubjects(caption: string): DetectedSubject[] {
           const cm = countRx.exec(suffix);
           if (!cm) break;
           const countAt = index - suffix.length + cm.index;
-          if (found.some(f => f.span[0] > countAt && f.span[0] < index)) {
+          // Round 15: a subject named between the count word and
+          // this one owns the count, even if that subject's entry
+          // has not been scanned yet (pangolin is listed before
+          // scooter, so "two scooters and a pangolin" made two
+          // pangolins once the stage cap stopped hiding it).
+          const gapText = caption.slice(countAt, index).replace(/^\S+\s+/, '')
+            .replace(/বেগুনি|बैंगनी/g, ''); // purple, not eggplant
+          const stolen = SUBJECTS.some(e => e.subject !== entry.subject
+            && new RegExp(e.rx.source, e.rx.flags.replace('g', '')).test(gapText));
+          if (stolen || found.some(f => f.span[0] > countAt && f.span[0] < index)) {
             drop = countAt - (index - before.length);
             continue;
           }
@@ -962,7 +1061,7 @@ export function directPulseVectorScene(request: PulseVectorForgeRequest): PulseV
   let expanded: DetectedSubject[] = [];
   for (const entry of ranked) {
     if (settingImplied.has(entry.subject) && concreteCount >= 5) continue;
-    for (let i = 0; i < entry.count && expanded.length < 8; i++) expanded.push(entry); // round 12: stage holds eight
+    for (let i = 0; i < entry.count && expanded.length < 13; i++) expanded.push(entry); // round 17: stage holds thirteen
   }
   expanded.sort((a, b) => a.index - b.index);
   const variant = detectVariant(caption);

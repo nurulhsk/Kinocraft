@@ -10,12 +10,30 @@ export function pulseFoleyNecessary(text:string, element:CanvasElement, preset:s
  return detectSfxEvents(text,previousCaption).some(e=>e.preset===preset);
 }
 /** Conservative narrative budget; never mute existing cues or change music/mix settings. */
-export function pulseFoleyBudget(scene: Pick<Scene,'caption'|'duration'>): number {
+export function pulseFoleyBudget(scene: Pick<Scene,'caption'|'duration'>, previousCaption: string|string[]='', namedCount?: number): number {
  const text=scene.caption.trim();
  if (!Number.isFinite(scene.duration)||scene.duration<=0||!text) return 0;
  if (requestsPulseSilence(text)) return 0;
  if (/\b(?:in silence|a moment of silence|silent tribute|mourning|grief|quiet reflection)\b/i.test(text)) return 0;
- return scene.duration>=4 && /\b(?:impact|collision|explosion|machinery|assembly|rapid movement)\b/i.test(text) && !/\b(?:no|not|never|without|might|could)\b|\?/i.test(text) ? 2 : 1;
+ const action=scene.duration>=4 && /\b(?:impact|collision|explosion|machinery|assembly|rapid movement)\b/i.test(text) && !/\b(?:no|not|never|without|might|could)\b|\?/i.test(text) ? 2 : 1;
+ // Narrated events are the story asking for sound (Alisha
+ // 2026-12-24: SFX at the exact moment, matched to the scene;
+ // many objects/layers, word-by-word interaction). A flat budget
+ // of one meant a line naming bell + dog + rain only ever sounded
+ // the bell — the other tellings were silent no matter how long
+ // the scene. Budget follows how many physical events the line
+ // actually names, bounded by scene length so a short scene keeps
+ // one gesture (no metronome/clutter): >=5.5s up to three named
+ // events, >=3.2s up to two, shorter scenes one.
+ const named=namedCount??detectSfxEvents(text,previousCaption).length;
+ return pulseFoleyBudgetFor(scene,named,action);
+}
+/** Budget from an already-detected named-event count, so the
+ *  director detects once per scene instead of per check — the
+ *  rule scan is the expensive part on a low-end CPU. */
+export function pulseFoleyBudgetFor(scene: Pick<Scene,'caption'|'duration'>, named:number, action=1): number {
+ const byLength=scene.duration>=5.5?3:scene.duration>=3.2?2:1;
+ return Math.max(action,Math.min(named,byLength),1);
 }
 export function directPulseAudio(scenes: readonly Scene[]): Scene[] {
  let offset=0;
@@ -42,8 +60,19 @@ export function directPulseAudio(scenes: readonly Scene[]): Scene[] {
  return scenes.map(scene=>{
   sceneIndex++;
   reservations=reservations.filter(r=>r.end>=offset-.06);
-  const maxNew=pulseFoleyBudget(scene);
-  const events=maxNew?detectSfxEvents(scene.caption,previousCaptions).slice(0,maxNew):[];
+  const silent=pulseFoleyBudget(scene,previousCaptions,0)===0;
+  const detected=silent?[]:detectSfxEvents(scene.caption,previousCaptions);
+  const maxNew=silent?0:pulseFoleyBudget(scene,previousCaptions,detected.length);
+  // Spaced tellings only: three events named inside one second
+  // would stack into one muddy beat, so a later event sounds
+  // only >=0.9s after the previous kept telling.
+  const events:SfxEvent[]=[];
+  if(maxNew)for(const e of detected){
+   if(events.length>=maxNew)break;
+   const at=spokenWordTime(scene,e.wordIndex);
+   if(events.length&&at-spokenWordTime(scene,events[events.length-1].wordIndex)<.9)continue;
+   events.push(e);
+  }
   if(!maxNew){reservations.push(...sceneFoleyReservations(scene,offset));offset+=scene.duration;previousCaptions=[...previousCaptions,scene.caption].slice(-2);return scene;}
   const reserved=reservations.map(r=>({start:r.start-offset,end:r.end-offset}));
   // Audibility floor (Alisha 2026-12-24: no SFX heard at layer
@@ -54,6 +83,13 @@ export function directPulseAudio(scenes: readonly Scene[]): Scene[] {
   // scene are raised to .55 so the layer-in moment can actually be
   // heard; narrated-event and user cues are untouched.
   const MOVEMENT_PRESETS=new Set(['silk-whoosh','pro-soft-slide','pro-soft-reveal','pro-fast-air','pro-light-riser','pro-spin-air','glass-pop','pro-swipe-double','pro-rubber-slap','pro-type-key']);
+  // Background never moves (Alisha 2026-12-24), so it never earns
+  // a movement sound and never lends its animation to one: probe
+  // showed the full-frame backdrop, being the largest layer,
+  // stealing the layer-out sound from the object actually leaving,
+  // and the headline cue borrowing a bounce gesture from the
+  // backdrop — a sound for movement nobody could see.
+  const isBackgroundLayer=(e:CanvasElement)=>/backdrop|background/i.test(e.label??'')||(e.width>=90&&e.height>=90);
   // One fixed sound (Alisha 2026-12-24, live f956145: SFX audible
   // but a single sound, no variation, not matching the scene): the
   // bridge stamps the SAME silk-whoosh on every headline, and that
@@ -77,7 +113,7 @@ export function directPulseAudio(scenes: readonly Scene[]): Scene[] {
   const gestureCue=(carrier:CanvasElement):{preset:string;at?:number}=>{
    const carrierWindow=clipWindow(carrier,scene.duration);
    const mover=scene.elements
-    .filter(e=>e.id!==carrier.id&&!e.hidden&&e.opacity!==0&&(e.graphicKind||e.type==='vector-icon')&&movementSfx(e.animation))
+    .filter(e=>e.id!==carrier.id&&!e.hidden&&e.opacity!==0&&!isBackgroundLayer(e)&&(e.graphicKind||e.type==='vector-icon')&&movementSfx(e.animation))
     .map(e=>({e,at:entranceAt(e,scene.duration)}))
     .filter(m=>m.at>=carrierWindow.start&&m.at<carrierWindow.end)
     .sort((a,b)=>a.at-b.at)[0];
@@ -92,18 +128,37 @@ export function directPulseAudio(scenes: readonly Scene[]): Scene[] {
    // number pop before the number is said reads as random. Only
    // inside the carrier's clip window; outside it the cue would be
    // uncollectable, so the headline moment stands.
+   // Spoken form is what narration actually says (probe
+   // 2026-12-24): "Forty taka", "the boat sank", "the lighthouse
+   // rose", "prices doubled" all fell through to the generic
+   // family reveal at the headline's fixed .3s — a sound matching
+   // neither the scene nor the word, exactly Alisha's complaint.
+   // Past-tense and spelled-out forms are the normal explainer
+   // register, so the gesture families must hear them. A negated
+   // trigger ("did not sink") enacts nothing and is skipped, the
+   // same rule the word-layer beats follow.
+   const words=cap.trim().split(/\s+/).filter(Boolean)
+    .map(w=>w.replace(/^[^\w%]+|[^\w%]+$/g,'').toLowerCase());
+   const negatedAt=(i:number)=>words.slice(Math.max(0,i-3),i)
+    .some(w=>/^(?:not|never|no|n't|didn't|doesn't|don't|can't|cannot|without)$/.test(w));
    const wordAt=(re:RegExp):number|undefined=>{
-    const words=cap.trim().split(/\s+/).filter(Boolean);
-    const i=words.findIndex(w=>re.test(w.replace(/^[^\w%]+|[^\w%]+$/g,'')));
-    if(i<0)return undefined;
-    const at=spokenWordTime(scene,i);
-    return at>=carrierWindow.start&&at<carrierWindow.end?at:undefined;
+    for(let i=0;i<words.length;i++){
+     if(!re.test(words[i])||negatedAt(i))continue;
+     const at=spokenWordTime(scene,i);
+     return at>=carrierWindow.start&&at<carrierWindow.end?at:undefined;
+    }
+    return undefined;
    };
-   if(/\?|\b(?:why|how|what if|imagine)\b/i.test(cap))return{preset:'pro-light-riser',at:wordAt(/^(?:why|how|imagine)$/i)};
-   if(/\d|%|\b(?:percent|million|billion|trillion)\b/i.test(cap))return{preset:'glass-pop',at:wordAt(/\d|%|^(?:percent|million|billion|trillion)$/i)};
-   if(/\b(?:but|however|instead|versus|vs\.?|compared)\b/i.test(cap))return{preset:'pro-swipe-double',at:wordAt(/^(?:but|however|instead|versus|vs|compared)$/i)};
-   if(/\b(?:deep|down|below|fall|falls|fell|sink|sinks|drop|drops)\b/i.test(cap))return{preset:'pro-soft-slide',at:wordAt(/^(?:deep|down|below|fall|falls|fell|sink|sinks|drop|drops)$/i)};
-   if(/\b(?:rise|rises|grow|grows|growth|build|builds|climb)\b/i.test(cap))return{preset:'pro-light-riser',at:wordAt(/^(?:rise|rises|grow|grows|growth|build|builds|climb)$/i)};
+   const NUMWORD=/^(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|lakh|crore|million|billion|trillion|percent|half|quarter|twice|double|triple)$/;
+   if(/\?|\b(?:why|how|what if|imagine)\b/i.test(cap))return{preset:'pro-light-riser',at:wordAt(/^(?:why|how|what|imagine)$/i)};
+   const numAt=wordAt(new RegExp(`^(?:.*\\d.*|.*%.*|${NUMWORD.source.slice(1,-1)})$`,'i'));
+   if(numAt!==undefined||/\d|%/.test(cap))return{preset:'glass-pop',at:numAt};
+   const contrastAt=wordAt(/^(?:but|however|instead|versus|vs|compared|yet)$/i);
+   if(contrastAt!==undefined)return{preset:'pro-swipe-double',at:contrastAt};
+   const fallAt=wordAt(/^(?:deep|down|below|fall|falls|fell|falling|sink|sinks|sank|sinking|drop|drops|dropped|plunge|plunged|decline|declined|shrink|shrank|halved)$/i);
+   if(fallAt!==undefined)return{preset:'pro-soft-slide',at:fallAt};
+   const riseAt=wordAt(/^(?:rise|rises|rose|rising|grow|grows|grew|growth|build|builds|built|climb|climbs|climbed|soar|soared|doubled|tripled)$/i);
+   if(riseAt!==undefined)return{preset:'pro-light-riser',at:riseAt};
    return{preset:FAMILY[sceneIndex%FAMILY.length]};
   };
   const raised=scene.elements.map(e=>{
@@ -138,7 +193,7 @@ export function directPulseAudio(scenes: readonly Scene[]): Scene[] {
   });
   const baseScene=raised.some((e,i)=>e!==scene.elements[i])?{...scene,elements:raised}:scene;
   const cueFor=(preset:string)=>{const e=events.find(x=>x.preset===preset);return e?spokenWordTime(scene,e.wordIndex):undefined;};
-  let elements=autoScoreSceneFoley(baseScene,false,{reserved,maxNew,allowCue:(element,preset)=>pulseFoleyNecessary(scene.caption,element,preset,previousCaptions),cueTime:cueFor});
+  let elements=autoScoreSceneFoley(baseScene,false,{reserved,maxNew,allowCue:(element,preset)=>events.some(x=>x.preset===preset)&&!element.hidden&&!element.locked&&element.opacity!==0&&!element.soundFx&&!isBackgroundLayer(element),cueTime:cueFor});
   // Scorer-assigned narrated cues were capped at .35 while speaking
   // (autoScoreSceneFoley), then playback scales by master foley and
   // a .7 phase factor — peak near .2 under voice, effectively
@@ -160,7 +215,12 @@ export function directPulseAudio(scenes: readonly Scene[]): Scene[] {
    // delay is still running) makes the cue uncollectable in
    // preview/export — placed on paper, silent in the video — or
    // sounds before the subject appears. A later visible host wins.
-   const host=elements.find(e=>!e.soundFx&&!e.locked&&!e.hidden&&e.opacity!==0&&subjectVisible(e,event)&&visibleAt(e,scene.duration,at));
+   // Background never sounds (owner 2026-12-24): the backdrop's
+   // label names the setting ("Director backdrop: rain"), so it
+   // matched the narrated subject and stole the rain cue from
+   // the rain object itself — probe 2026-12-24. The event sounds
+   // from its object layer, never from the still background.
+   const host=elements.find(e=>!e.soundFx&&!e.locked&&!e.hidden&&e.opacity!==0&&!isBackgroundLayer(e)&&subjectVisible(e,event)&&visibleAt(e,scene.duration,at));
    if(!host)continue;
    const fx=createDefaultLayerSoundFx(event.preset as never,'on-enter');
    fx.narrationCueSec=at;
@@ -190,7 +250,7 @@ export function directPulseAudio(scenes: readonly Scene[]): Scene[] {
   // arrivals never repeat one fixed sound.
   const movementBudget=scene.duration>=5.5?3:scene.duration>=3.2?2:1;
   const put=(host:CanvasElement|undefined,preset:string|undefined,at:number,composed=false)=>{
-   if(!host||!preset||placed>=movementBudget+1||movementPlaced>=movementBudget)return;
+   if(!host||!preset||placed>=movementBudget+maxNew||movementPlaced>=movementBudget)return;
    // A cue outside the carrier's clip window is never collected by
    // preview/export; placing it would also burn the movement
    // density budget on silence. Refuse without consuming anything.
@@ -211,8 +271,18 @@ export function directPulseAudio(scenes: readonly Scene[]): Scene[] {
    let chosen=preset;
    if(when-(lastMovementPresetAt.get(chosen)??-Infinity)<7){
     const alt=SIBLING[chosen];
-    if(!alt||when-(lastMovementPresetAt.get(alt)??-Infinity)<7)return;
-    chosen=alt;
+    if(alt&&when-(lastMovementPresetAt.get(alt)??-Infinity)>=7)chosen=alt;
+    else{
+     // Same-family arrivals are the normal composed case (three
+     // objects all sliding in on their words): preset + sibling
+     // both in cooldown left the third arrival silent, defeating
+     // the composed-arrival rule. Rotate to a rested movement-air
+     // family member instead of silence; only a fully cooling
+     // family stays quiet, so no preset ever repeats inside 7s.
+     const rested=FAMILY.find(p=>p!==chosen&&when-(lastMovementPresetAt.get(p)??-Infinity)>=7);
+     if(!rested)return;
+     chosen=rested;
+    }
    }
    if(reserved.some(r=>at<r.end+.06&&at+.4>r.start-.06))return;
    const fx=createDefaultLayerSoundFx(chosen as never,'on-enter');
@@ -234,7 +304,11 @@ export function directPulseAudio(scenes: readonly Scene[]): Scene[] {
   // Physical transitions (wipe/slide/zoom) win the scene's one
   // movement sound; the clean-cut tick is only a fallback when no
   // layer entrance sounds — matched movement beats a boundary tick.
-  const putTransition=()=>{if(tPreset)put(hostFree().filter(e=>visibleAt(e,scene.duration,.02,true)).sort((a,b)=>b.width*b.height-a.width*a.height)[0],tPreset,.02);};
+  // Transition carrier is never the background either: being the
+  // largest layer, the backdrop won the size sort and carried
+  // every wipe/cut sound while the object stayed silent (probe
+  // 2026-12-24). Background still, effect/object layers sound.
+  const putTransition=()=>{if(tPreset)put(hostFree().filter(e=>!isBackgroundLayer(e)&&visibleAt(e,scene.duration,.02,true)).sort((a,b)=>b.width*b.height-a.width*a.height)[0],tPreset,.02);};
   if(scene.transition!=='cut')putTransition();
   // Entrance happens at clip start + delay, not delay alone: a
   // trimmed layer entering at 2s with 1.2s delay moves at 3.2s,
@@ -242,7 +316,7 @@ export function directPulseAudio(scenes: readonly Scene[]): Scene[] {
   // Background/backdrop layers never move (Alisha 2026-12-24), so
   // they never earn a movement sound either — only separate object
   // layers arriving on their word do.
-  const movers=hostFree().filter(e=>movementSfx(e.animation)&&!/backdrop|background/i.test(e.label??'')&&!(e.width>=90&&e.height>=90)&&(e.graphicKind||e.type==='heading'||e.type==='callout'||e.type==='vector-icon'))
+  const movers=hostFree().filter(e=>movementSfx(e.animation)&&!isBackgroundLayer(e)&&(e.graphicKind||e.type==='heading'||e.type==='callout'||e.type==='vector-icon'))
    .map(e=>({e,at:entranceAt(e,scene.duration)}))
    .filter(m=>m.at<clipWindow(m.e,scene.duration).end)
    .sort((a,b)=>a.at-b.at);
@@ -264,7 +338,7 @@ export function directPulseAudio(scenes: readonly Scene[]): Scene[] {
   // movement entrance cue pairs it (enter-and-exit, same family);
   // a narrated-event cue is never replayed on the way out.
   const leaver=elements
-   .filter(e=>!e.locked&&!e.hidden&&e.opacity!==0&&exitSfx(e.exitAnimation)&&(e.graphicKind||e.type==='heading'||e.type==='callout'||e.type==='vector-icon'))
+   .filter(e=>!e.locked&&!e.hidden&&e.opacity!==0&&!isBackgroundLayer(e)&&exitSfx(e.exitAnimation)&&(e.graphicKind||e.type==='heading'||e.type==='callout'||e.type==='vector-icon'))
    .map(e=>{const w=clipWindow(e,scene.duration);const exitDur=Math.max(.2,Math.min(e.exitDuration??.45,Math.max(.2,scene.duration*.4)));return{e,at:w.end-exitDur,span:w.end-w.start};})
    .filter(m=>m.span>.7&&m.at>entranceAt(m.e,scene.duration)+.8)
    .sort((a,b)=>b.e.width*b.e.height-a.e.width*a.e.height)[0];

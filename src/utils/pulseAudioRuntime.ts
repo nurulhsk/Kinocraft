@@ -14,6 +14,14 @@ export function pulseAudioMixAt(project:VideoProject,time:number):AudioSegmentMi
  let start=0;for(const s of project.scenes){const end=start+sceneDurationSec(s);if(time<end)return validPulseAudioMix(s.pulseAudioMix)?s.pulseAudioMix:undefined;start=end;}
 }
 export function hasPulseAudioMix(p:VideoProject){return !p.audioMaster?.enabled&&p.scenes.some(s=>validPulseAudioMix(s.pulseAudioMix));}
+/** Directed silence at t, readable even when her manual AudioMaster
+ *  is enabled (pulseAudioMixAt hides the whole mix then, which let
+ *  manual sliders resurrect music/foley over a silence scene). */
+export function pulseDirectedSilenceAt(project:VideoProject,time:number):boolean {
+ if(!Number.isFinite(time)||time<0)return false;
+ let start=0;for(const s of project.scenes){const end=start+sceneDurationSec(s);if(time<end)return validPulseAudioMix(s.pulseAudioMix)&&s.pulseAudioMix.silence;start=end;}
+ return false;
+}
 export function pulseNarrationActivity(p:VideoProject,t:number,m:AudioSegmentMix):number {
  const v=p.voiceover;if(!v?.audioUrl||!v.waveform?.length||!Number.isFinite(v.durationSec)||v.durationSec<=0||!Number.isFinite(t)||t<0||p.audioVolume<=0)return 0;
  const peak=(at:number)=>at<0||at>=v.durationSec?0:clamp((sampleNarrationPeak(v.waveform,v.durationSec,at)-.07)/.28,0,1);

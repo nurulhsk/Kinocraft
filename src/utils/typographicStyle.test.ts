@@ -476,11 +476,9 @@ test('subject pill badge is wide enough for its text with real padding', () => {
   const pill = result.elements.find(e =>
     e.vectorGraphic?.paths.some(p => p.name === 'Pill badge'));
   assert.ok(pill?.vectorGraphic);
-  const nodes = pill.vectorGraphic.paths.find(p => p.name === 'Pill badge')!.nodes;
-  const xs = nodes.map(n => n.x);
-  // Vector canvas centre slice for 9:16 is x 219..781 (562 units = 100%).
-  const pillLeft = (Math.min(...xs) - 219) / 562 * 100;
-  const pillWidth = (Math.max(...xs) - Math.min(...xs)) / 562 * 100;
+  // The pill is its own object layer: its element box is the pill itself.
+  const pillLeft = pill.x;
+  const pillWidth = pill.width;
   assert.ok(pillWidth >= 33, `pill width ${pillWidth}% clips "LUMEN 2.5"`);
   assert.ok(badgeText!.x - pillLeft >= 4,
     `badge text starts only ${badgeText!.x - pillLeft}% inside the pill`);
@@ -503,4 +501,112 @@ test('dark ground: accent-tinted stripes, corner accent is a ring not a disc', (
   assert.ok(ring);
   assert.equal(ring.fill, 'none');
   assert.ok((ring.appearance?.opacity ?? 1) <= 0.5);
+});
+
+test('owner verdict: typographic objects are separate own-box layers, only grounds are full-frame', () => {
+  // Background and object are different things: the colour-block ground
+  // (still background) and pattern ground (effect over it) are the only
+  // full-frame graphics. Badge, disc, card and chart bar each carry
+  // their own transparent box, so pop/slide animates the object in its
+  // own place and it can be selected/dragged without moving the frame.
+  for (const aspect of ['16:9', '9:16'] as const) {
+    const headline = typographicElements(
+      'Introducing Lumen 2.5, our fastest AI model for coding teams',
+      0, 'arch', 10, aspect,
+      { captions: LAUNCH_SCRIPT, index: 0, duration: 4 });
+    const graphics = headline.elements.filter(e => e.vectorGraphic);
+    const grounds = graphics.filter(e =>
+      e.label === 'Scene Template / colour-block ground'
+      || e.label === 'Vector Forge / pattern ground');
+    assert.equal(grounds.length, 2, aspect);
+    for (const ground of grounds) {
+      assert.deepEqual([ground.x, ground.y, ground.width, ground.height],
+        [0, 0, 100, 100], `${aspect} ${ground.label}`);
+      assert.ok(!ground.motionTracks && !ground.loopAnimation,
+        `${aspect} ${ground.label} must stay still`);
+    }
+    const objects = graphics.filter(e => !grounds.includes(e));
+    assert.ok(objects.length >= 3, aspect);
+    for (const object of objects) {
+      assert.ok(object.width < 100 && object.height < 100,
+        `${aspect} ${object.label} still full-frame ${object.width}x${object.height}`);
+    }
+    const disc = objects.find(e => e.label === 'Scene Template / icon disc');
+    assert.ok(disc, aspect);
+    // Disc centre stays where it was composed (right side, below middle),
+    // now as the box centre its pop animation scales around.
+    assert.ok(disc.x + disc.width / 2 > 65, `${aspect} disc centre x`);
+    assert.ok(disc.y + disc.height / 2 > 50, `${aspect} disc centre y`);
+    const chart = typographicElements(
+      'Benchmark results: 92 points against 88 points, 30% faster',
+      1, 'arch', 10, aspect,
+      { captions: LAUNCH_SCRIPT, index: 1, duration: 4 });
+    const bars = chart.elements.filter(e => e.label === 'Evidence / chart bar');
+    assert.ok(bars.length >= 2, aspect);
+    for (const bar of bars) {
+      assert.ok(bar.width < 40 && bar.height < 60,
+        `${aspect} bar box ${bar.width}x${bar.height}`);
+    }
+    // Bars sit at different x positions as separate layers.
+    assert.notEqual(bars[0].x, bars[1].x, aspect);
+  }
+});
+
+test('owner verdict: sentence-initial grammar word is not the typography subject', () => {
+  // Live 9638a16 verdict class: typography randomly picked, unrelated to
+  // the scene. A capital that only opens a sentence is grammar.
+  for (const script of [
+    ['The boat crossed the river past the lighthouse at dawn.', 'No boat came that winter.'],
+    ['She threaded the needle and mended the torn shirt.', 'Her daughter watched and learned.'],
+    ['Clean energy reached the village at last.', 'Solar panels lit every home.'],
+    ['Forty taka bought the whole basket of mangoes.', 'Prices doubled by the next summer.'],
+  ]) {
+    const subject = analyzeTypographicScript(script).subject;
+    assert.ok(!['No', 'Her', 'Clean', 'Prices', 'Solar', 'Forty'].includes(subject),
+      `${script[0]} -> subject ${subject}`);
+  }
+  // Real names still win: known subject, internal capital, and a name
+  // capitalised mid-sentence as well as at a sentence start.
+  assert.match(analyzeTypographicScript(LAUNCH_SCRIPT).subject, /Claude/);
+  assert.equal(analyzeTypographicScript([
+    'NovaBank just launched its new banking app for investors.',
+    'The platform tracks stocks and crypto, 2x faster than before.',
+  ]).subject, 'NovaBank');
+  assert.equal(analyzeTypographicScript([
+    'Greenwashing is the word corporations invented for this.',
+    'They call the practice Greenwashing in every report.',
+  ]).subject, 'Greenwashing');
+});
+
+test('owner verdict: title-case run is not a brand, fuller known name wins', () => {
+  // The capitalised run opening a sentence is grammar / title case as
+  // a whole: its later words must not become the subject either.
+  for (const [script, banned] of [
+    [['Clean Energy reached the village this winter.',
+      'Solar panels now power forty homes.'], ['Clean', 'Energy', 'Clean Energy']],
+    [['New York launched a new app today.',
+      'The app is faster and the pricing plan is free.'], ['York', 'New York']],
+    [['January Sales launched a new phone.',
+      'It is faster, with pricing plans and features.'], ['Sales', 'January Sales']],
+    [['OK the new model launched today.',
+      'It is faster with pricing plans.'], ['OK']],
+  ] as const) {
+    const subject = analyzeTypographicScript(script).subject;
+    assert.ok(!banned.includes(subject as never),
+      `${script[0]} -> subject ${subject}`);
+  }
+  // The fuller model name the script named carries the badge, not
+  // just its first word; a lowercase-start known brand is seen at all.
+  assert.equal(analyzeTypographicScript([
+    'Claude Sonnet is here.',
+    'Claude Sonnet scores 40% faster on benchmarks.',
+  ]).subject, 'Claude Sonnet');
+  assert.equal(analyzeTypographicScript([
+    'Pixel Watch is here.',
+    'Pixel Watch pricing starts at $20 per month.',
+  ]).subject, 'Pixel Watch');
+  assert.equal(analyzeTypographicScript([
+    'iPhone 17 launched today.',
+    'Pricing plans and benchmark scores are here.',
+  ]).subject, 'iPhone 17');
 });

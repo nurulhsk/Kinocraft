@@ -218,7 +218,9 @@ test('concept art grounded + scaled, not thin full-frame', () => {
     elements: [], backgroundType: 'color', backgroundColor: '#000' } as never;
   const out = enhanceGeneratedScenes([scene], '16:9').scenes[0];
   const concept = out.elements.find(e => e.label.includes('concept'))!;
-  assert.equal(concept.width, 100); // one whole frame, art scaled inside
+  // Separate-layer architecture (owner verdict): the concept
+  // object owns its box with margin, never the whole frame.
+  assert.ok(concept.width < 100 && concept.width >= 20, `concept own box ${concept.width}`);
 });
 test('finer emotion: intensity, sections split on surge', () => {
   assert.ok(emotionIntensityOf('He was truly terrified!', 'fear') > emotionIntensityOf('The sea was calm', 'calm'));
@@ -3798,7 +3800,13 @@ test('blind holdout: orrery / wooden ski / lobster pot / iron-gall ink / shadow 
     [stories.shadowpuppet, /Shadow puppet cutter/]] as const)
     for (const labels of labelsOf(caps)) {
       assert.match(labels, label);
-      assert.ok(!labels.includes('|'), labels);
+      // Composed scene (owner verdict 2026-12-24: many separate
+      // objects, never one repeating illustration): the craft
+      // panel may sit beside the reacting people the line names,
+      // but no generic companion (Forest/Climate/Journey) may be
+      // invented beside it.
+      for (const part of labels.split(' | '))
+        assert.ok(label.test(part) || /People reacting/.test(part), labels);
     }
 });
 
@@ -3937,7 +3945,13 @@ test('blind holdout: bonsai / kintsugi / vine pruner / glass harmonica / quilt r
     [stories.quilt, /Quilt restorer/]] as const)
     for (const labels of labelsOf(caps)) {
       assert.match(labels, label);
-      assert.ok(!labels.includes('|'), labels);
+      // Composed scene (owner verdict 2026-12-24: many separate
+      // objects, never one repeating illustration): the craft
+      // panel may sit beside the reacting people the line names,
+      // but no generic companion (Forest/Climate/Journey) may be
+      // invented beside it.
+      for (const part of labels.split(' | '))
+        assert.ok(label.test(part) || /People reacting/.test(part), labels);
     }
 });
 
@@ -4077,7 +4091,13 @@ test('blind holdout: kelp farmer / cinnamon peeler / felt maker / lithographer /
     [stories.bowyer, /Bowyer/]] as const)
     for (const labels of labelsOf(caps)) {
       assert.match(labels, label);
-      assert.ok(!labels.includes('|'), labels);
+      // Composed scene (owner verdict 2026-12-24: many separate
+      // objects, never one repeating illustration): the craft
+      // panel may sit beside the reacting people the line names,
+      // but no generic companion (Forest/Climate/Journey) may be
+      // invented beside it.
+      for (const part of labels.split(' | '))
+        assert.ok(label.test(part) || /People reacting/.test(part), labels);
     }
 });
 
@@ -4218,7 +4238,13 @@ test('blind holdout: bow maker / snowshoe maker / canoe builder / chocolate make
     [stories.chainmaker, /Chain maker/]] as const)
     for (const labels of labelsOf(caps)) {
       assert.match(labels, label);
-      assert.ok(!labels.includes('|'), labels);
+      // Composed scene (owner verdict 2026-12-24: many separate
+      // objects, never one repeating illustration): the craft
+      // panel may sit beside the reacting people the line names,
+      // but no generic companion (Forest/Climate/Journey) may be
+      // invented beside it.
+      for (const part of labels.split(' | '))
+        assert.ok(label.test(part) || /People reacting/.test(part), labels);
     }
 });
 
@@ -4360,7 +4386,13 @@ test('blind holdout: marquetry / pewterer / sponge diver / harpsichord / vanilla
     [stories.vanilla, /Vanilla curer/]] as const)
     for (const labels of labelsOf(caps)) {
       assert.match(labels, label);
-      assert.ok(!labels.includes('|'), labels);
+      // Composed scene (owner verdict 2026-12-24: many separate
+      // objects, never one repeating illustration): the craft
+      // panel may sit beside the reacting people the line names,
+      // but no generic companion (Forest/Climate/Journey) may be
+      // invented beside it.
+      for (const part of labels.split(' | '))
+        assert.ok(label.test(part) || /People reacting/.test(part), labels);
     }
 });
 
@@ -4501,7 +4533,13 @@ test('blind urushi/wasabi/wax/cormorant/koji: warning harm, fewer buyers, sense 
     [stories.koji, /Koji maker/]] as const)
     for (const labels of labelsOf(caps)) {
       assert.match(labels, label);
-      assert.ok(!labels.includes('|'), labels);
+      // Composed scene (owner verdict 2026-12-24: many separate
+      // objects, never one repeating illustration): the craft
+      // panel may sit beside the reacting people the line names,
+      // but no generic companion (Forest/Climate/Journey) may be
+      // invented beside it.
+      for (const part of labels.split(' | '))
+        assert.ok(label.test(part) || /People reacting/.test(part), labels);
     }
 });
 
@@ -4646,7 +4684,13 @@ test('blind shakuhachi/fish-skin/tapa/resin/mbira: disabling warning, fewer-peop
     [stories.mbira, /Mbira maker/]] as const)
     for (const labels of labelsOf(caps)) {
       assert.match(labels, label);
-      assert.ok(!labels.includes('|'), labels);
+      // Composed scene (owner verdict 2026-12-24: many separate
+      // objects, never one repeating illustration): the craft
+      // panel may sit beside the reacting people the line names,
+      // but no generic companion (Forest/Climate/Journey) may be
+      // invented beside it.
+      for (const part of labels.split(' | '))
+        assert.ok(label.test(part) || /People reacting/.test(part), labels);
     }
 });
 
@@ -4806,7 +4850,13 @@ test('blind taxidermist/beaver/groomer/amber/hedgehog: modal risk, removal confl
     [stories.hedgehog, /Hedgehog hospital/]] as const)
     for (const labels of labelsOf(caps)) {
       assert.match(labels, label);
-      assert.ok(!labels.includes('|'), labels);
+      // Composed scene (owner verdict 2026-12-24: many separate
+      // objects, never one repeating illustration): the craft
+      // panel may sit beside the reacting people the line names,
+      // but no generic companion (Forest/Climate/Journey) may be
+      // invented beside it.
+      for (const part of labels.split(' | '))
+        assert.ok(label.test(part) || /People reacting/.test(part), labels);
     }
 });
 
@@ -4962,7 +5012,13 @@ test('blind mirror/tofu/fan/curling/type: coating process, substitute decline, f
     [stories.type, /Type founder/]] as const)
     for (const labels of labelsOf(caps)) {
       assert.match(labels, label);
-      assert.ok(!labels.includes('|'), labels);
+      // Composed scene (owner verdict 2026-12-24: many separate
+      // objects, never one repeating illustration): the craft
+      // panel may sit beside the reacting people the line names,
+      // but no generic companion (Forest/Climate/Journey) may be
+      // invented beside it.
+      for (const part of labels.split(' | '))
+        assert.ok(label.test(part) || /People reacting/.test(part), labels);
     }
 });
 
@@ -5111,7 +5167,13 @@ test('blind compass/hourglass/kimchi/meteorite/pipe: drag-jam-rust risk, settlin
     [stories.pipe, /Pipe maker/]] as const)
     for (const labels of labelsOf(caps)) {
       assert.match(labels, label);
-      assert.ok(!labels.includes('|'), labels);
+      // Composed scene (owner verdict 2026-12-24: many separate
+      // objects, never one repeating illustration): the craft
+      // panel may sit beside the reacting people the line names,
+      // but no generic companion (Forest/Climate/Journey) may be
+      // invented beside it.
+      for (const part of labels.split(' | '))
+        assert.ok(label.test(part) || /People reacting/.test(part), labels);
     }
 });
 
@@ -5270,7 +5332,13 @@ test('blind accordion/mead/lampwork bead/jaggery/rickshaw painter: damage risk, 
     [stories.rickshaw, /Rickshaw painter/]] as const)
     for (const labels of labelsOf(caps)) {
       assert.match(labels, label);
-      assert.ok(!labels.includes('|'), labels);
+      // Composed scene (owner verdict 2026-12-24: many separate
+      // objects, never one repeating illustration): the craft
+      // panel may sit beside the reacting people the line names,
+      // but no generic companion (Forest/Climate/Journey) may be
+      // invented beside it.
+      for (const part of labels.split(' | '))
+        assert.ok(label.test(part) || /People reacting/.test(part), labels);
     }
 });
 
@@ -5430,7 +5498,13 @@ test('blind pysanky/scaffold/lotus silk/mudbrick/mandala: consequence risk, sens
     [stories.mandala, /Sand mandala maker/]] as const)
     for (const labels of labelsOf(caps)) {
       assert.match(labels, label);
-      assert.ok(!labels.includes('|'), labels);
+      // Composed scene (owner verdict 2026-12-24: many separate
+      // objects, never one repeating illustration): the craft
+      // panel may sit beside the reacting people the line names,
+      // but no generic companion (Forest/Climate/Journey) may be
+      // invented beside it.
+      for (const part of labels.split(' | '))
+        assert.ok(label.test(part) || /People reacting/.test(part), labels);
     }
 });
 
@@ -5583,7 +5657,13 @@ test('blind tadelakt/kipper/flax/mussel/wild rice: motion reveal, people-pair pa
     [stories.wildrice, /Wild-rice knocker/]] as const)
     for (const labels of labelsOf(caps)) {
       assert.match(labels, label);
-      assert.ok(!labels.includes('|'), labels);
+      // Composed scene (owner verdict 2026-12-24: many separate
+      // objects, never one repeating illustration): the craft
+      // panel may sit beside the reacting people the line names,
+      // but no generic companion (Forest/Climate/Journey) may be
+      // invented beside it.
+      for (const part of labels.split(' | '))
+        assert.ok(label.test(part) || /People reacting/.test(part), labels);
     }
 });
 
@@ -5742,7 +5822,13 @@ test('blind byssus/tatami/fish sauce/argan/block print: place heroes, participle
     [stories.blockprint, /Block printer/]] as const)
     for (const labels of labelsOf(caps)) {
       assert.match(labels, label);
-      assert.ok(!labels.includes('|'), labels);
+      // Composed scene (owner verdict 2026-12-24: many separate
+      // objects, never one repeating illustration): the craft
+      // panel may sit beside the reacting people the line names,
+      // but no generic companion (Forest/Climate/Journey) may be
+      // invented beside it.
+      for (const part of labels.split(' | '))
+        assert.ok(label.test(part) || /People reacting/.test(part), labels);
     }
 });
 
@@ -5904,7 +5990,13 @@ test('blind shea/hanji/kilim/nori/currach: setting-lifting-drying-sliding reveal
     [stories.currach, /Currach builder/]] as const)
     for (const labels of labelsOf(caps)) {
       assert.match(labels, label);
-      assert.ok(!labels.includes('|'), labels);
+      // Composed scene (owner verdict 2026-12-24: many separate
+      // objects, never one repeating illustration): the craft
+      // panel may sit beside the reacting people the line names,
+      // but no generic companion (Forest/Climate/Journey) may be
+      // invented beside it.
+      for (const part of labels.split(' | '))
+        assert.ok(label.test(part) || /People reacting/.test(part), labels);
     }
   // Bridge headlines are the worked thing, never the maker
   // name acting in the hook or the fewer-people noun of the
@@ -6079,7 +6171,13 @@ test('blind miso/batik/dhow/pandan/palm wine: full-vessel reveal, modifier heroe
     [stories.palmwine, /Palm-wine tapper/]] as const)
     for (const labels of labelsOf(caps)) {
       assert.match(labels, label);
-      assert.ok(!labels.includes('|'), labels);
+      // Composed scene (owner verdict 2026-12-24: many separate
+      // objects, never one repeating illustration): the craft
+      // panel may sit beside the reacting people the line names,
+      // but no generic companion (Forest/Climate/Journey) may be
+      // invented beside it.
+      for (const part of labels.split(' | '))
+        assert.ok(label.test(part) || /People reacting/.test(part), labels);
     }
   // Bridge headlines are the worked thing, never a measure-of
   // container, a substitute modifier or a place adjective
@@ -6249,7 +6347,13 @@ test('blind tempeh/shibori/reed boat/kente/birch syrup: filling reveal, modifier
     [stories.birch, /Birch syrup tapper/]] as const)
     for (const labels of labelsOf(caps)) {
       assert.match(labels, label);
-      assert.ok(!labels.includes('|'), labels);
+      // Composed scene (owner verdict 2026-12-24: many separate
+      // objects, never one repeating illustration): the craft
+      // panel may sit beside the reacting people the line names,
+      // but no generic companion (Forest/Climate/Journey) may be
+      // invented beside it.
+      for (const part of labels.split(' | '))
+        assert.ok(label.test(part) || /People reacting/.test(part), labels);
     }
   // Bridge headlines are the worked thing, never a participle
   // modifier, a purpose product, a place name or a present-
@@ -6423,7 +6527,13 @@ test('blind natto/ikat/mudcloth/acorn/agave: stretching reveal, modifier heroes,
     [stories.agave, /Agave fibre maker/]] as const)
     for (const labels of labelsOf(caps)) {
       assert.match(labels, label);
-      assert.ok(!labels.includes('|'), labels);
+      // Composed scene (owner verdict 2026-12-24: many separate
+      // objects, never one repeating illustration): the craft
+      // panel may sit beside the reacting people the line names,
+      // but no generic companion (Forest/Climate/Journey) may be
+      // invented beside it.
+      for (const part of labels.split(' | '))
+        assert.ok(label.test(part) || /People reacting/.test(part), labels);
     }
   // Bridge headlines are the worked thing, never a modifier,
   // container, measure or singularised reacting pair
@@ -6599,7 +6709,13 @@ test('blind gochujang/songket/raffia/mesquite/yucca: container heroes, woven/per
     [stories.yucca, /Yucca cordage maker/]] as const)
     for (const labels of labelsOf(caps)) {
       assert.match(labels, label);
-      assert.ok(!labels.includes('|'), labels);
+      // Composed scene (owner verdict 2026-12-24: many separate
+      // objects, never one repeating illustration): the craft
+      // panel may sit beside the reacting people the line names,
+      // but no generic companion (Forest/Climate/Journey) may be
+      // invented beside it.
+      for (const part of labels.split(' | '))
+        assert.ok(label.test(part) || /People reacting/.test(part), labels);
     }
   // Bridge headlines are the worked thing, never a container,
   // material modifier, weather modifier, process verb or first
@@ -6777,7 +6893,13 @@ test('blind doenjang/kuba/hickory/dogbane/kombucha: container contents, modifier
     [stories.kombucha, /Kombucha brewer/]] as const)
     for (const labels of labelsOf(caps)) {
       assert.match(labels, label);
-      assert.ok(!labels.includes('|'), labels);
+      // Composed scene (owner verdict 2026-12-24: many separate
+      // objects, never one repeating illustration): the craft
+      // panel may sit beside the reacting people the line names,
+      // but no generic companion (Forest/Climate/Journey) may be
+      // invented beside it.
+      for (const part of labels.split(' | '))
+        assert.ok(label.test(part) || /People reacting/.test(part), labels);
     }
   // Bridge headlines are the worked head, never a modifier,
   // container, measure or fewer-people noun (Straw/Raffia/
@@ -6954,7 +7076,13 @@ test('blind amazake/applique/pinon/milkweed/sorghum: lying-flat concept, measure
     [stories.sorghum, /Sorghum syrup maker/]] as const)
     for (const labels of labelsOf(caps)) {
       assert.match(labels, label);
-      assert.ok(!labels.includes('|'), labels);
+      // Composed scene (owner verdict 2026-12-24: many separate
+      // objects, never one repeating illustration): the craft
+      // panel may sit beside the reacting people the line names,
+      // but no generic companion (Forest/Climate/Journey) may be
+      // invented beside it.
+      for (const part of labels.split(' | '))
+        assert.ok(label.test(part) || /People reacting/.test(part), labels);
     }
   // Bridge headlines are the worked head, never a modifier,
   // measure, quality or fewer-people noun (Rice/Scarlet/Ripe/
@@ -7132,7 +7260,13 @@ test('blind kvass/kantha/cattail/banana/panela: foaming reveal, bare-plural head
     [stories.panela, /Panela maker/]] as const)
     for (const labels of labelsOf(caps)) {
       assert.match(labels, label);
-      assert.ok(!labels.includes('|'), labels);
+      // Composed scene (owner verdict 2026-12-24: many separate
+      // objects, never one repeating illustration): the craft
+      // panel may sit beside the reacting people the line names,
+      // but no generic companion (Forest/Climate/Journey) may be
+      // invented beside it.
+      for (const part of labels.split(' | '))
+        assert.ok(label.test(part) || /People reacting/.test(part), labels);
     }
   // Bridge headlines are the worked head, never a modifier,
   // measure, verb or fewer-people noun (Worn/Shining/Copper/
@@ -7222,4 +7356,132 @@ test('owner verdict: metaphor vehicle and transformation verb never hero, real t
   assert.notEqual(heroes[6], 'Forest');
   assert.ok(!['Becomes', 'Became'].includes(heroes[7]), heroes[7]);
   assert.notEqual(heroes[8], 'Money');
+});
+
+test('owner verdict: subordinator opener and possessive owner never hero, head noun does', () => {
+  const lines = [
+    'Because the well ran dry, the village walked to the river.',
+    'Although the rain had stopped, the road stayed under water.',
+    "Her grandmother's recipe survived the flood.",
+    "The mason's yard stood empty all winter.",
+    'Unless the ferry returns, the island waits.',
+  ];
+  const brain = understandWholeAudio(lines);
+  const heroes = brain.lines.map((l, i) => brainHero(l, ['Because', 'Although', 'Grandmother', 'Mason', 'Unless'][i]));
+  assert.equal(heroes[0], 'Well');
+  assert.notEqual(heroes[1], 'Although');
+  assert.equal(heroes[2], 'Recipe');
+  assert.notEqual(heroes[3], 'Mason');
+  assert.notEqual(heroes[4], 'Unless');
+});
+
+test('owner verdict: naming and existential frames hero the term, not There or Call', () => {
+  // Her corporations script: hero was There / Call — typography
+  // naming the dummy subject and the verb, not the line's term.
+  assert.equal(mainNounOf("There's a beautiful word that corporations have"), 'Word');
+  assert.equal(mainNounOf('They call it greenwashing'), 'Greenwashing');
+  assert.equal(mainNounOf('It is called a loom'), 'Loom');
+  assert.equal(mainNounOf('The village is known as Charpara'), 'Charpara');
+  assert.equal(mainNounOf('There is a river beside the village'), 'River');
+  // Controls: absent presented thing stays absent, literal call
+  // stays a noun, calling a person is not a naming frame.
+  assert.equal(mainNounOf('There was no bridge over the water'), 'Water');
+  assert.equal(mainNounOf('The call came at dawn'), 'Call');
+  assert.equal(mainNounOf('She called the doctor at dawn'), 'Doctor');
+});
+
+test('owner verdict: adverb and manner concept never hero over the named thing', () => {
+  // Visible probe 2026-12-24: 'savings grew slowly' heroed the
+  // adverb Slowly; 'repaired the radio ... and patience' heroed
+  // Patience concept art over the radio she named.
+  assert.equal(mainNounOf('His savings grew slowly, coin by coin, in a clay pot.'), 'Savings');
+  assert.notEqual(mainNounOf('The seedlings grew quickly after the rain.'), 'Quickly');
+  const brain = understandWholeAudio([
+    'She repaired the radio with a screwdriver and patience.',
+    'Patience is what the waiting taught her.',
+  ]);
+  assert.equal(brainHero(brain.lines[0], 'Space'), 'Radio');
+  assert.equal(brain.lines[0].concept, null);
+  // Control: patience as the line's own subject still concepts.
+  assert.equal(brain.lines[1].concept?.name, 'Patience');
+  // Control: a real made/planted object still heroes.
+  assert.equal(mainNounOf('The city planted trees along every road.'), 'Trees');
+});
+
+test('owner verdict: measure-of and compound subject hero the thing, not Price or Solar', () => {
+  // Visible probe 2026-12-24: 'price of rice' heroed Price,
+  // 'solar panel' heroed the adjective Solar, 'wind turbines'
+  // heroed Hills, 'electric buses' heroed Diesel.
+  assert.equal(mainNounOf('The price of rice doubled in one month.'), 'Rice');
+  assert.equal(mainNounOf('The cost of medicine rose beyond her wages.'), 'Medicine');
+  assert.equal(mainNounOf('The weight of the harvest decided the year.'), 'Harvest');
+  assert.equal(mainNounOf('The solar panel on the roof powered the whole village.'), 'Solar Panel');
+  assert.equal(mainNounOf('Wind turbines turned above the quiet hills.'), 'Wind Turbine');
+  assert.equal(mainNounOf('Electric buses replaced the old diesel fleet.'), 'Electric Bus');
+  assert.equal(mainNounOf('Rain water filled the village pond again.'), 'Rain Water');
+  // Controls: plain subjects unchanged.
+  assert.equal(mainNounOf('Rain fell on the tin roof all night.'), 'Rain');
+  assert.equal(mainNounOf('The sound of the bell carried across the fields.'), 'Bell');
+});
+
+test('owner verdict: modifier/possessive frames never swallow the head noun', () => {
+  // Suite diagnosis 2026-12-24: the new modifier/possessive
+  // frames regressed four blind heroes — a material word is a
+  // modifier only before a head noun, an attribute head
+  // pictures its owner, and 'hide' after 'cut the' is a noun.
+  assert.equal(mainNounOf('In a quiet dye house, Keiko stitches white cotton into tight folds for shibori.'), 'Cotton');
+  assert.equal(mainNounOf("Elena cut the broken cane from her grandmother's chair and soaked fresh strands."), 'Cane');
+  assert.equal(mainNounOf('She cut the hide in one slow curve, following the chalk line.'), 'Hide');
+  assert.equal(mainNounOf("Then she remembered her teacher's voice: breathe first, answer second."), 'Teacher');
+  // Controls: the frames they came from still work.
+  assert.equal(mainNounOf('His savings grew slowly, coin by coin, in a clay pot.'), 'Savings');
+  assert.equal(mainNounOf("Her grandmother's recipe survived every winter."), 'Recipe');
+});
+
+test('owner verdict: compound thing and vehicle hero whole, not Tube or Sunrise', () => {
+  // Visible probe 2026-12-24: 'shared one tube well' heroed
+  // Tube, 'harbour bell' heroed Harbour, 'opened the tea
+  // stall' heroed Tea, a solar-panel instrument heroed
+  // Village, and 'train crossed… before sunrise' heroed the
+  // clock. The compound object / moving vehicle headlines.
+  assert.equal(mainNounOf('Forty families shared one tube well.'), 'Tube Well');
+  assert.equal(mainNounOf('Workers installed a tube well beside the school.'), 'Tube Well');
+  assert.equal(mainNounOf('The harbour bell rang across the water.'), 'Harbour Bell');
+  assert.equal(mainNounOf('She opened the tea stall before sunrise.'), 'Tea Stall');
+  assert.equal(mainNounOf('Clean energy reached the village through a small solar panel.'), 'Solar Panel');
+  assert.equal(mainNounOf('The village lit its lamps with a solar panel.'), 'Solar Panel');
+  assert.equal(mainNounOf('The train crossed the river before sunrise.'), 'Train');
+  // Controls: a compound merely walked past does not steal
+  // the line, and a time word as subject is untouched.
+  assert.equal(mainNounOf('Children walked past the tea stall to school.'), 'Children');
+  assert.equal(mainNounOf('Sunrise coloured the river gold.'), 'River');
+  assert.equal(mainNounOf('The ferry left the harbour before dawn.'), 'Ferry');
+});
+
+test('owner verdict: everyday compound subject heroes whole, not Post or Ceiling', () => {
+  // Visible probe 2026-12-24: 'the post office opened' heroed
+  // Post, 'the ceiling fan turned' Ceiling, 'a pressure cooker
+  // whistled' Pressure, 'the mobile phone rang' Mobile, 'her
+  // sewing machine hummed' Machine, 'the water tank stood'
+  // Water, 'the train station was crowded' Train, 'the solar
+  // lamp lit' Solar — half the object's name as headline.
+  assert.equal(mainNounOf('The post office opened at nine in the village.'), 'Post Office');
+  assert.equal(mainNounOf('The ceiling fan turned slowly above the beds.'), 'Ceiling Fan');
+  assert.equal(mainNounOf('A pressure cooker whistled in the kitchen.'), 'Pressure Cooker');
+  assert.equal(mainNounOf('The mobile phone rang during the lesson.'), 'Mobile Phone');
+  assert.equal(mainNounOf('Her sewing machine hummed all afternoon.'), 'Sewing Machine');
+  assert.equal(mainNounOf('His bicycle bell rang at the gate.'), 'Bicycle Bell');
+  assert.equal(mainNounOf('The water tank stood behind the school.'), 'Water Tank');
+  assert.equal(mainNounOf('The train station was crowded with travellers.'), 'Train Station');
+  assert.equal(mainNounOf('The solar lamp lit the courtyard at night.'), 'Solar Lamp');
+  assert.equal(mainNounOf('The bus stop shelter leaked in the rain.'), 'Bus Stop Shelter');
+  assert.equal(mainNounOf('She planted mango trees behind the house.'), 'Mango Tree');
+  // Controls: a compound merely waited at / walked past does
+  // not steal the line from its subject.
+  assert.equal(mainNounOf('Children waited at the bus stop every morning.'), 'Children');
+  assert.equal(mainNounOf('Children walked past the tea stall to school.'), 'Children');
+  // Caller fallback text is not a regex pattern: '?' must not
+  // crash the hero read.
+  const brain = understandWholeAudio(['The boat crossed the river at dawn.']);
+  assert.ok(brainHero(brain.lines[0], '?').length > 0);
 });

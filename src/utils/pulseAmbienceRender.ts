@@ -14,9 +14,11 @@ import type { VideoProject } from '../types/studio';
  * This module is the missing renderer: Kinocraft synthesises the
  * bed itself (filtered noise, own-made like KinetiFoley, no
  * third-party audio), crossfades bed changes, and stays at the
- * planned level under the narration. Directed silence, a muted
- * project, or a manually enabled AudioMaster (user's own mix
- * control, incl. "Voice only") all silence it.
+ * planned level under the narration. Directed silence or a muted
+ * project silences it. A manually enabled AudioMaster does not:
+ * ambience is environment/foley, so it follows her foley and
+ * headroom sliders instead of vanishing the moment she touches
+ * her own mix ("Voice only" still silences it via foley 0).
  */
 
 type Bed = Exclude<AmbienceBedKind, 'none'>;
@@ -47,24 +49,38 @@ const CROSSFADE_SEC = 1.4;
 const EDGE_FADE_SEC = 0.8;
 
 /**
+ * Master scale for the bed: user volume x the PulseCut mix's .9
+ * headroom normally; when she enables AudioMaster, her foley and
+ * headroom sliders replace that .9 (probe 2026-12-24: enabling
+ * Balanced — or even pushing foley to max — silenced rain/ocean
+ * ambience entirely, because manual master was treated as mute).
+ */
+function ambienceMasterScale(project: VideoProject): number {
+  if (project.audioMuted) return 0;
+  const volume = Number.isFinite(project.audioVolume)
+    ? Math.max(0, Math.min(1, project.audioVolume)) : 1;
+  if (!project.audioMaster?.enabled) return volume * 0.9;
+  const master = normalizeAudioMaster(project.audioMaster);
+  return volume * master.foley * master.headroom;
+}
+
+/**
  * Bed voices sounding at time t: one normally, two across a bed
  * change (equal-power crossfade centred on the scene boundary),
  * none in directed silence / no-bed scenes. Gain is the planned
- * ambienceDb under the voice, scaled by the user's volume and the
- * same .9 headroom the rest of the PulseCut mix uses — never
- * floored up, so a faint bed stays faint.
+ * ambienceDb under the voice, scaled by ambienceMasterScale —
+ * never floored up, so a faint bed stays faint.
  */
 export function ambienceVoicesAt(project: VideoProject, t: number): AmbienceVoice[] {
-  if (project.audioMuted || project.audioMaster?.enabled || !Number.isFinite(t) || t < 0) return [];
-  const volume = Number.isFinite(project.audioVolume)
-    ? Math.max(0, Math.min(1, project.audioVolume)) : 1;
-  if (volume <= 0) return [];
+  if (!Number.isFinite(t) || t < 0) return [];
+  const scale = ambienceMasterScale(project);
+  if (scale <= 0) return [];
   const list = spans(project);
   if (!list.length) return [];
   const total = list[list.length - 1].end;
   if (t >= total) return [];
   const edge = Math.min(1, t / EDGE_FADE_SEC, Math.max(0, (total - t) / EDGE_FADE_SEC));
-  const gainOf = (db: number) => Math.pow(10, db / 20) * 0.9 * volume * edge;
+  const gainOf = (db: number) => Math.pow(10, db / 20) * scale * edge;
 
   const i = list.findIndex(s => t < s.end);
   const cur = list[i < 0 ? list.length - 1 : i];
@@ -93,7 +109,7 @@ export function ambienceVoicesAt(project: VideoProject, t: number): AmbienceVoic
 }
 
 export function hasAmbience(project: VideoProject): boolean {
-  if (project.audioMuted || project.audioMaster?.enabled) return false;
+  if (ambienceMasterScale(project) <= 0) return false;
   return project.scenes.some(s => s.pulseAudioMix && !s.pulseAudioMix.silence
     && BEDS.has(s.pulseAudioMix.ambienceBed));
 }

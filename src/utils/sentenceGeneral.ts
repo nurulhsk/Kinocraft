@@ -255,10 +255,35 @@ function planOne(caption: string, sceneIndex: number, ctx: IntentionContext, use
   const intention = analyzeIntention(caption, { captions: ctx.captions, index: ctx.index ?? sceneIndex });
   const hint = ctx.visualHint?.trim() ?? '';
   let m = matchGeneral(intention.focusText, [intention.contextText, hint].filter(Boolean).join(' '));
-  const contextForHero = hint || intention.contextText;
-  if (contextForHero) {
-    const cm = matchGeneral(contextForHero);
-    if (!m.hero || cm.score > m.score + 2) m = cm;
+  // A director hint names THIS line's subject and may lead. Previous
+  // lines are context only: they fill a missing subject (pronoun /
+  // fragment lines) but must never override a subject this line names
+  // itself — that override repeated one illustration across scenes
+  // (owner verdict live 9638a16: one object repeating every scene;
+  // probe: boat line made the well and bakery lines draw the boat).
+  if (hint) {
+    const hm = matchGeneral(hint);
+    if (hm.hero && (!m.hero || hm.score > m.score + 2)) m = hm;
+  } else if (intention.contextText) {
+    const focus = intention.focusText.trim();
+    const referenceLine = /^(it|this|that|they|he|she|them|those|these|and then|then)\b/i.test(focus)
+      || focus.split(/\s+/).length <= 4;
+    const drawn = (hero: string | null) => !!hero
+      && [...used].some((k) => k.endsWith(`|${hero}`));
+    const cm = matchGeneral(intention.contextText);
+    if (!m.hero) {
+      // Reference lines keep subject continuity. Other lines may
+      // borrow context only if that hero was not already drawn — a
+      // context hero from an earlier scene is the repeating
+      // illustration she rejected.
+      if (cm.hero && (referenceLine || !drawn(cm.hero))) m = cm;
+    } else if (drawn(m.hero) && cm.hero && !drawn(cm.hero)
+      && cm.score > m.score + 2) {
+      // Own hero already drawn earlier (generic coin every money
+      // scene): context may diversify to an undrawn hero. It may
+      // never replace a fresh subject this line names itself.
+      m = cm;
+    }
   }
   const h = hash(caption.trim().toLowerCase());
   const family = m.hero ?? `abstract-${ABSTRACT_MOTIFS[(h + sceneIndex) % ABSTRACT_MOTIFS.length]}`;
@@ -287,6 +312,12 @@ function planOne(caption: string, sceneIndex: number, ctx: IntentionContext, use
     if (used.has(signature) || used.has(compositionKey)) continue;
     // Prefer a setting not yet used in this video.
     if (attempt < candidates.length && usedSettings.has(setting)) continue;
+    // Prefer a camera not yet used while unused cameras remain, so
+    // framing variety does not depend on which hero family a line got.
+    const usedCameras = new Set([...used].flatMap((k) => k.split('|'))
+      .filter((t) => (CAMERAS as string[]).includes(t)));
+    if (attempt < CAMERAS.length * 2 && usedCameras.has(camera)
+      && usedCameras.size < CAMERAS.length) continue;
     chosen = {
       intention, family, hero: m.hero, setting, layout, variant,
       palette: 0, camera, details, style, signature,

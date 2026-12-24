@@ -3,7 +3,7 @@ import {cameraAtTime} from '../utils/cameraMotion';
 import {depthCamera, layerDepthFactor} from '../utils/depthMotion';
 import {linkedTransforms} from '../utils/layerLink';
 import { vectorUrl } from '../utils/vectorDocument';
-import { captionAtSceneTime, matchingCaptionRows } from '../utils/captionEngine';
+import { captionAtSceneTime, captionWordTimesForScene, matchingCaptionRows } from '../utils/captionEngine';
 import { TypeMotionCanvas } from './TypeMotionCanvas';
 import { normalizeTypeMotion } from '../utils/typeMotion';
 import { layerFontCss } from '../utils/layerFonts';
@@ -152,7 +152,7 @@ const ASPECT_OPTIONS: Array<{ id: AspectRatio; label: string }> = [
 ];
 
 export function StageCanvas({
-  project, previewAtTime, previewResetEpoch=0, strictTimingPreview = 0, exportSize,
+  project, projectTime, previewAtTime, previewResetEpoch=0, strictTimingPreview = 0, exportSize,
   projectName,
   aspectRatio,
   scene,
@@ -918,6 +918,28 @@ export function StageCanvas({
                 ? { ...captionStyle, lyricMotion: { ...captionStyle.lyricMotion, ...scene.lyricMotion } }
                 : captionStyle}
               manualHighlights={rowCaption ? rowCaption.highlights : scene.captionHighlightedWords}
+              // Real Whisper/SRT onsets from the voiceover cues, so
+              // the karaoke highlight follows the spoken word instead
+              // of estimated timing. Playback/exact preview only: the
+              // paused editing preview keeps estimated timing so the
+              // caption never vanishes from under her while she edits.
+              wordTimes={!evaluated
+                ? undefined
+                : rowCaption
+                  ? rowCaption.wordTimes ?? captionWordTimesForScene(
+                      project.voiceover?.subtitleCues,
+                      rowCaption.text,
+                      projectTime - captionTime + rowCaption.startSec,
+                      rowCaption.duration,
+                      0,
+                    )
+                  : captionWordTimesForScene(
+                      project.voiceover?.subtitleCues,
+                      scene.caption,
+                      projectTime - captionTime,
+                      scene.duration,
+                      sceneCaptionTiming(scene).start,
+                    )}
               stageWidthPx={stageWidthPx}
               isPlaying={isPlaying}
             />

@@ -6673,3 +6673,485 @@ test('owner verdict: awaited and metaphor things are not present layers, future 
   assert.deepEqual(plan.lines[6].layers.map(l => l.object),
     ['river', 'village', 'fields']);
 });
+
+test('owner verdict: gone and conditional things are not present layers, dream and future stay', () => {
+  const caps = [
+    'If the bridge were built, the village would reach the market.',
+    'The old mill burned down years ago, and only the river remains.',
+    'The bridge that once stood here is gone, the river flows alone.',
+    'He wished for a house beside the river fields.',
+    'She dreamed of a boat sailing past the lighthouse.',
+    'If the rain comes tomorrow, the farmers will plant the fields.',
+    'The bridge burned down last night while the village watched.',
+  ];
+  const mk = (i: number, o: Record<string, unknown>) => ({
+    i, grammar: 'subject', transition: 'cut', camera: 'static',
+    sfx: null, items: [], eyebrow: '', hero: '', ...o,
+  });
+  const L = (object: string) => ({ object, cueWord: object, action: 'stands' });
+  const plan = validateModelPlan({ lines: [
+    mk(0, { subject: 'village', visual: 'village market', action: 'would reach',
+      cueWord: 'village', layers: [L('bridge'), L('village'), L('market')] }),
+    mk(1, { subject: 'river', visual: 'river remains', action: 'remains',
+      cueWord: 'river', layers: [L('mill'), L('river')] }),
+    mk(2, { subject: 'river', visual: 'river flows', action: 'flows alone',
+      cueWord: 'river', layers: [L('bridge'), L('river')] }),
+    mk(3, { subject: 'river', visual: 'river fields', action: 'wished',
+      cueWord: 'river', layers: [L('house'), L('river'), L('fields')] }),
+    mk(4, { subject: 'boat', visual: 'boat lighthouse', action: 'sailing',
+      cueWord: 'boat', layers: [L('boat'), L('lighthouse')] }),
+    mk(5, { subject: 'farmers', visual: 'farmers fields', action: 'will plant',
+      cueWord: 'farmers', layers: [L('rain'), L('farmers'), L('fields')] }),
+    mk(6, { subject: 'bridge', visual: 'bridge village', action: 'burned down',
+      cueWord: 'bridge', layers: [L('bridge'), L('village')] }),
+  ] }, caps, 'sample');
+  assert.ok(plan);
+  // Conditional creation is not standing in the present scene.
+  assert.deepEqual(plan.lines[0].layers.map(l => l.object),
+    ['village', 'market']);
+  // Gone things do not stand beside what remains.
+  assert.deepEqual(plan.lines[1].layers.map(l => l.object), ['river']);
+  assert.deepEqual(plan.lines[2].layers.map(l => l.object), ['river']);
+  // Wished-for house is absent; the place beside it is present.
+  assert.deepEqual(plan.lines[3].layers.map(l => l.object),
+    ['river', 'fields']);
+  // A dream scene is pictured as a dream, layers stay.
+  assert.deepEqual(plan.lines[4].layers.map(l => l.object),
+    ['boat', 'lighthouse']);
+  // Conditional future event keeps its layers.
+  assert.deepEqual(plan.lines[5].layers.map(l => l.object),
+    ['rain', 'farmers', 'fields']);
+  // The destruction event itself is that scene.
+  assert.deepEqual(plan.lines[6].layers.map(l => l.object),
+    ['bridge', 'village']);
+});
+
+test('owner verdict: irregular plural layers compose, spoken figure keeps its hero', () => {
+  const caps = [
+    'The leaves fell over the village path at dawn.',
+    'The women carried water past the market.',
+    'The geese crossed the river beside the fields.',
+    'Forty taka bought rice at the market.',
+    '40 taka bought rice at the market.',
+    'Ninety taka bought rice at the market.',
+    'No leaves remained on the village path.',
+    'Forty-five taka bought rice at the market.',
+  ];
+  const mk = (i: number, o: Record<string, unknown>) => ({
+    i, grammar: 'subject', transition: 'cut', camera: 'static',
+    sfx: null, items: [], eyebrow: '', hero: '', ...o,
+  });
+  const L = (object: string, cueWord = object) =>
+    ({ object, cueWord, action: 'stands' });
+  const plan = validateModelPlan({ lines: [
+    mk(0, { subject: 'leaves', visual: 'leaves village path', action: 'fell',
+      cueWord: 'leaves', layers: [L('leaf', 'leaves'), L('leaves'), L('village'), L('path')] }),
+    mk(1, { subject: 'women', visual: 'women water market', action: 'carried water',
+      cueWord: 'women', layers: [L('woman', 'women'), L('water'), L('market')] }),
+    mk(2, { subject: 'geese', visual: 'geese river fields', action: 'crossed river',
+      cueWord: 'geese', layers: [L('goose', 'geese'), L('river'), L('fields')] }),
+    mk(3, { subject: 'rice', visual: 'rice market', action: 'bought rice',
+      cueWord: 'rice', hero: '40 Taka', layers: [L('rice'), L('market')] }),
+    mk(4, { subject: 'rice', visual: 'rice market', action: 'bought rice',
+      cueWord: 'rice', hero: 'Forty Taka', layers: [L('rice'), L('market')] }),
+    mk(5, { subject: 'rice', visual: 'rice market', action: 'bought rice',
+      cueWord: 'rice', hero: '40 Taka', layers: [L('rice'), L('market')] }),
+    mk(6, { subject: 'village', visual: 'village path', action: 'remained',
+      cueWord: 'village', hero: 'No Leaves',
+      layers: [L('leaf', 'leaves'), L('village'), L('path')] }),
+    mk(7, { subject: 'rice', visual: 'rice market', action: 'bought rice',
+      cueWord: 'rice', hero: '45 Taka', layers: [L('rice'), L('market')] }),
+  ] }, caps, 'sample');
+  assert.ok(plan);
+  // Leaf/leaves, woman/women, goose/geese are one named thing;
+  // the layer lands on the spoken irregular word, once.
+  assert.deepEqual(plan.lines[0].layers.map(l => l.object),
+    ['leaf', 'village', 'path']);
+  assert.deepEqual(plan.lines[0].layers.map(l => l.cueWord),
+    ['leaves', 'village', 'path']);
+  assert.deepEqual(plan.lines[1].layers.map(l => l.object),
+    ['woman', 'water', 'market']);
+  assert.deepEqual(plan.lines[2].layers.map(l => l.object),
+    ['goose', 'river', 'fields']);
+  // The same figure in digits or words is spoken, not invented;
+  // a different figure still drops.
+  assert.equal(plan.lines[3].hero, '40 Taka');
+  assert.equal(plan.lines[4].hero, 'Forty Taka');
+  assert.equal(plan.lines[5].hero, '');
+  // Negated irregular plural stays absent.
+  assert.deepEqual(plan.lines[6].layers.map(l => l.object),
+    ['village', 'path']);
+  assert.equal(plan.lines[7].hero, '45 Taka');
+});
+
+test('owner verdict: absent subject hands scene to present layer, not drawn as main object', () => {
+  const caps = [
+    'If the bridge were built, the village would reach the market.',
+    'The bridge that once stood here is gone, the river flows alone.',
+    'The village waited for the train that would come tomorrow.',
+    'A river of money flowed through the market every morning.',
+    'No bridge stood there then, but the bridge opened in spring.',
+    'Tomorrow the ferry will cross the river to the village.',
+    'She dreamed of a boat sailing past the lighthouse.',
+  ];
+  const mk = (i: number, o: Record<string, unknown>) => ({
+    i, grammar: 'subject', transition: 'cut', camera: 'static',
+    sfx: null, items: [], eyebrow: '', hero: '', ...o,
+  });
+  const L = (object: string) => ({ object, cueWord: object, action: 'stands' });
+  const plan = validateModelPlan({ lines: [
+    mk(0, { subject: 'bridge', visual: 'bridge village market', action: 'would reach',
+      cueWord: 'bridge', layers: [L('bridge'), L('village'), L('market')] }),
+    mk(1, { subject: 'bridge', visual: 'bridge river', action: 'is gone',
+      cueWord: 'bridge', layers: [L('bridge'), L('river')] }),
+    mk(2, { subject: 'train', visual: 'train village', action: 'would come',
+      cueWord: 'train', layers: [L('village'), L('train')] }),
+    mk(3, { subject: 'river', visual: 'river money market', action: 'flowed',
+      cueWord: 'river', layers: [L('river'), L('money'), L('market')] }),
+    mk(4, { subject: 'bridge', visual: 'bridge village', action: 'opened',
+      cueWord: 'bridge', layers: [L('bridge'), L('village')] }),
+    mk(5, { subject: 'ferry', visual: 'ferry river village', action: 'will cross',
+      cueWord: 'ferry', layers: [L('ferry'), L('river'), L('village')] }),
+    mk(6, { subject: 'boat', visual: 'boat lighthouse', action: 'sailing',
+      cueWord: 'boat', layers: [L('boat'), L('lighthouse')] }),
+  ] }, caps, 'sample');
+  assert.ok(plan);
+  // The absent thing is not the main object either.
+  assert.equal(plan.lines[0].subject, 'village');
+  assert.equal(plan.lines[1].subject, 'river');
+  assert.notEqual(plan.lines[1].hero, 'bridge');
+  assert.equal(plan.lines[2].subject, 'village');
+  assert.equal(plan.lines[3].subject, 'money');
+  // Present, future-event and dream subjects stay.
+  assert.equal(plan.lines[4].subject, 'bridge');
+  assert.equal(plan.lines[5].subject, 'ferry');
+  assert.equal(plan.lines[6].subject, 'boat');
+});
+
+test('owner verdict: lazy repeated subject does not repeat one illustration every scene', () => {
+  // Live 9638a16: one object repeating every scene. A lazy
+  // small model returns the same subject line after line;
+  // prefix grounding kept it because it was named earlier.
+  const caps = [
+    'The boat crossed the river at dawn.',
+    'It sank slowly beneath the cold water.',
+    'The boat rose again beside the lighthouse.',
+    'Children carried baskets through the market.',
+    'The train climbed toward the mountain station.',
+    'Farmers planted seedlings in the wet field.',
+  ];
+  const lazy = { lines: caps.map((_, i) => ({
+    i, subject: 'boat', action: 'boat crosses', visual: 'boat on river',
+    hero: '', eyebrow: '', grammar: 'subject', transition: 'cut',
+    camera: 'static', cueWord: 'boat', sfx: null, bg: null,
+    accent: null, layers: [],
+  })) };
+  const plan = validateModelPlan(lazy, caps, 'sample');
+  assert.ok(plan);
+  // Mentioned and pronoun-continuity lines keep the boat.
+  assert.equal(plan.lines[0].subject, 'boat');
+  assert.equal(plan.lines[1].subject, 'boat');
+  assert.equal(plan.lines[2].subject, 'boat');
+  // Lines naming new things get their own named thing, and
+  // the stuck subject does not return after one repair.
+  assert.equal(plan.lines[3].subject, 'children');
+  assert.equal(plan.lines[4].subject, 'train');
+  assert.equal(plan.lines[5].subject, 'farmers');
+  // Chunk seam: first line of a chunk repeating the previous
+  // chunk's subject over an unmentioning caption is repaired
+  // in the merged continuity pass too.
+  const seamCaps = [caps[0], 'A lighthouse guided the ferry past the rocks.'];
+  const seam = repairModelContinuity([
+    { ...plan.lines[0], i: 0 },
+    { ...plan.lines[0], i: 1 },
+  ], seamCaps);
+  assert.equal(seam[1].subject, 'lighthouse');
+});
+
+test('owner verdict: lazy empty layers seed composition from named things', () => {
+  // Live 9638a16: one illustration, no composition. The small
+  // model returned layers: [] on joined lines; the plan must
+  // still compose the things the caption names.
+  const caps = [
+    'The boat crossed the river past the lighthouse.',
+    'No bridge crossed the river, but the ferry reached the village.',
+    'Hope carried the village through the long winter.',
+    'The candle burned alone.',
+  ];
+  const subs = ['boat', 'ferry', 'hope', 'candle'];
+  const plan = validateModelPlan({ lines: caps.map((_, i) => ({
+    i, subject: subs[i], action: 'moves', visual: subs[i], hero: '',
+    eyebrow: '', grammar: 'subject', transition: 'cut', camera: 'static',
+    cueWord: subs[i], sfx: null, bg: null, accent: null, layers: [],
+  })) }, caps, 'sample');
+  assert.ok(plan);
+  assert.deepEqual(plan.lines[0].layers.map(l => l.object),
+    ['boat', 'river', 'lighthouse']);
+  assert.deepEqual(plan.lines[0].layers.map(l => l.cueWord),
+    ['boat', 'river', 'lighthouse']);
+  // Negated bridge is not seeded; present things compose.
+  assert.deepEqual(plan.lines[1].layers.map(l => l.object),
+    ['river', 'ferry', 'village']);
+  // Abstract line and lone-object line stay unseeded.
+  assert.deepEqual(plan.lines[2].layers, []);
+  assert.deepEqual(plan.lines[3].layers, []);
+});
+
+test('owner verdict: lazy near-twin backgrounds and stale typography do not repeat', () => {
+  // Live 9638a16: faded background repeating, one thing in
+  // every scene. Two lazy-model forms the stale-subject
+  // repair did not cover: backgrounds nudged one hex digit
+  // per line (exact-equality never fired), and grammar
+  // 'typography' with the same hero over every later line
+  // (non-subject grammar zeroes layers, so the named things
+  // never composed).
+  const caps = [
+    'The boat crossed the river past the lighthouse.',
+    'Farmers carried rice to the market in the morning.',
+    'Children opened their books beside the school garden.',
+    'The train reached the station after the rain.',
+  ];
+  const plan = validateModelPlan({ lines: caps.map((_, i) => ({
+    i, subject: '', action: '', visual: '', hero: 'The Boat',
+    eyebrow: 'THE BOAT', grammar: 'typography', transition: 'cut',
+    camera: 'static', cueWord: 'the', sfx: null,
+    bg: ['#1A2A3A', '#1B2B3B', '#19293A', '#5A2A3A'][i],
+    accent: null, layers: [],
+  })) }, caps, 'sample');
+  assert.ok(plan);
+  // The line that speaks the boat keeps its type; later
+  // lines compose the things they name instead.
+  assert.equal(plan.lines[0].grammar, 'typography');
+  assert.deepEqual(plan.lines[1].layers.map(l => l.object),
+    ['farmers', 'rice', 'market']);
+  assert.deepEqual(plan.lines[2].layers.map(l => l.object),
+    ['children', 'books', 'school', 'garden']);
+  assert.deepEqual(plan.lines[3].layers.map(l => l.object),
+    ['train', 'station', 'rain']);
+  assert.ok(plan.lines.slice(1).every(l => l.hero !== 'The Boat'));
+  // Near-twin backgrounds drop after the first kept one
+  // (a dropped twin does not re-arm the next); a genuinely
+  // different world stays.
+  assert.equal(plan.lines[0].bg, '#1A2A3A');
+  assert.equal(plan.lines[1].bg, null);
+  assert.equal(plan.lines[2].bg, null);
+  assert.equal(plan.lines[3].bg, '#5A2A3A');
+});
+
+test('owner verdict: stale visual, hero, grammar and alternating subject do not repeat one illustration', () => {
+  // Live 9638a16: one illustration repeating every scene.
+  // Repairing the subject was not enough: the model's visual
+  // ("boat on river" — what beyond-library illustration draws
+  // and caches), hero ("The Boat"), grammar content
+  // (comparison/list/map over boat+river) and an alternating
+  // or synonym-swapped subject all kept the same picture over
+  // lines naming other things.
+  const caps = [
+    'The boat crossed the river past the lighthouse.',
+    'Farmers carried rice to the market in the morning.',
+    'Children opened their books beside the school garden.',
+    'The train reached the station after the rain.',
+    'Women filled pots at the village well.',
+    'The ferry returned to the harbour at dusk.',
+  ];
+  const base = caps.map((_, i) => ({
+    i, subject: 'boat', action: 'boat crosses', visual: 'boat on river',
+    hero: 'The Boat', eyebrow: '', grammar: 'subject', transition: 'cut',
+    camera: 'static', cueWord: 'boat', sfx: null, bg: null,
+    accent: null, layers: [] as never[],
+  }));
+  const plan = validateModelPlan({ lines: base.map((l, i) => ({
+    ...l,
+    grammar: ['subject', 'comparison', 'subject', 'list', 'map', 'typography'][i],
+    subject: ['boat', 'boat', 'ship', 'boat', 'boat', 'boat'][i],
+    left: 'boat', right: 'river', items: ['boat', 'river'],
+  })) }, caps, 'sample');
+  assert.ok(plan);
+  // Every line composes the things it names; no stale visual
+  // or hero survives past the line that speaks the boat.
+  assert.deepEqual(plan.lines.map(l => l.layers.map(x => x.object).join('+')), [
+    'boat+river+lighthouse', 'farmers+rice+market',
+    'children+books+school+garden', 'train+station+rain',
+    'women+pots+village+well', 'ferry+harbour',
+  ]);
+  assert.ok(plan.lines.slice(1).every(l => l.visual !== 'boat on river'));
+  assert.ok(plan.lines.slice(1).every(l => l.hero !== 'The Boat'));
+  assert.ok(plan.lines.slice(1).every(l => l.grammar === 'subject'));
+  // A spoken comparison keeps its grammar and sides.
+  const cmpCaps = ['The ferry was slower than the train to the station.'];
+  const cmp = validateModelPlan({ lines: [{
+    i: 0, subject: 'ferry', action: '', visual: 'ferry and train',
+    hero: '', eyebrow: '', grammar: 'comparison', transition: 'cut',
+    camera: 'static', cueWord: 'ferry', sfx: null, bg: null,
+    accent: null, layers: [], left: 'ferry', right: 'train',
+  }] }, cmpCaps, 'sample');
+  assert.ok(cmp);
+  assert.equal(cmp.lines[0].grammar, 'comparison');
+});
+
+test('owner verdict: frozen layer cue and faded accent do not dump or repeat', () => {
+  // Live 9638a16: same thing repeating, faded whiteish.
+  // A lazy model can name the right layers yet cue every
+  // one on "the" (or one shared verb), so the whole
+  // composition dumped at the scene's first word instead
+  // of building word by word; and a washed near-white
+  // accent on every line survived whenever bg was null,
+  // overriding the brain's emotion accent in the bridge.
+  const caps = [
+    'The boat crossed the river past the lighthouse.',
+    'Farmers carried rice to the market in the morning.',
+  ];
+  const plan = validateModelPlan({ lines: [
+    { i: 0, subject: 'boat', action: '', visual: 'boat', hero: '',
+      eyebrow: '', grammar: 'subject', transition: 'cut',
+      camera: 'static', cueWord: 'boat', sfx: null, bg: null,
+      accent: '#F2F0E6',
+      layers: ['boat', 'river', 'lighthouse'].map(object =>
+        ({ object, cueWord: 'the', action: 'floats gently' })) },
+    { i: 1, subject: 'farmers', action: '', visual: 'farmers', hero: '',
+      eyebrow: '', grammar: 'subject', transition: 'cut',
+      camera: 'static', cueWord: 'farmers', sfx: null, bg: null,
+      accent: '#C6B2FF',
+      layers: ['farmers', 'rice', 'market'].map(object =>
+        ({ object, cueWord: 'carried', action: 'floats gently' })) },
+  ] }, caps, 'sample');
+  assert.ok(plan);
+  // Each layer lands on its own spoken mention, in order.
+  assert.deepEqual(plan.lines[0].layers.map(l => `${l.object}@${l.cueWord}`),
+    ['boat@boat', 'river@river', 'lighthouse@lighthouse']);
+  assert.deepEqual(plan.lines[1].layers.map(l => `${l.object}@${l.cueWord}`),
+    ['farmers@farmers', 'rice@rice', 'market@market']);
+  // Washed accent drops; a saturated pastel is a real
+  // colour choice and stays.
+  assert.equal(plan.lines[0].accent, null);
+  assert.equal(plan.lines[1].accent, '#C6B2FF');
+});
+
+test('owner verdict: frozen saturated accent does not repeat every scene', () => {
+  // Live 9638a16: same thing repeating. Backgrounds and
+  // washed accents were repaired, but a lazy model repeating
+  // one saturated accent (or a one-digit nudge of it) on
+  // every line survived, and the bridge lets it override
+  // the designed emotion accent — same type/graphic colour
+  // in every scene.
+  const caps = [
+    'The boat crossed the river past the lighthouse.',
+    'Farmers carried rice to the market in the morning.',
+    'Children opened their books beside the school garden.',
+    'The train reached the station after the rain.',
+  ];
+  const subj = ['boat', 'farmers', 'children', 'train'];
+  const accents = ['#FFB35C', '#FFB35C', '#FEB45D', '#5CD6FF'];
+  const plan = validateModelPlan({ lines: caps.map((_, i) => ({
+    i, subject: subj[i], action: '', visual: subj[i], hero: '',
+    eyebrow: '', grammar: 'subject', transition: 'cut',
+    camera: 'static', cueWord: subj[i], sfx: null, bg: null,
+    accent: accents[i], layers: [],
+  })) }, caps, 'sample');
+  assert.ok(plan);
+  // First accent is a real choice; its exact repeat and
+  // near-twin drop so the emotion accent varies the scene;
+  // a genuinely different accent stays.
+  assert.deepEqual(plan.lines.map(l => l.accent),
+    ['#FFB35C', null, null, '#5CD6FF']);
+  // Across a chunk seam the same frozen accent drops too.
+  const seam = repairModelContinuity([
+    { ...plan.lines[0], i: 9 },
+    { ...plan.lines[3], i: 10, accent: '#FFB45C' },
+  ], caps);
+  assert.equal(seam[1].accent, null);
+});
+
+test('owner verdict: frozen emotion does not calm every scene', () => {
+  // BGM does not match the scene: a lazy model repeating
+  // calm on every line was never checked against the
+  // caption, and model emotion drives BGM sections, motion
+  // pace and accent — one calm/slow bed under disaster,
+  // loss and celebration alike.
+  const caps = [
+    'The bridge gave way and three workers were swept into the river.',
+    'Her son never returned from the sea that winter.',
+    'Children cheered when clean water finally reached the village.',
+    'Run, the flood is coming, hurry to the high ground now!',
+    'The quiet river flowed past the sleeping village.',
+    'Nobody knew what waited inside the dark cave.',
+  ];
+  const subj = ['bridge', 'son', 'children', 'flood', 'river', 'cave'];
+  const mk = (emotions: string[], captions: string[], subjects: string[]) =>
+    validateModelPlan({ lines: captions.map((_, i) => ({
+      i, subject: subjects[i], action: '', visual: subjects[i], hero: '',
+      eyebrow: '', grammar: 'subject', transition: 'cut',
+      camera: 'static', cueWord: subjects[i], sfx: null, bg: null,
+      accent: null, emotion: emotions[i], layers: [],
+    })) }, captions, 'sample');
+  const frozen = mk(caps.map(() => 'calm'), caps, subj);
+  assert.ok(frozen);
+  assert.deepEqual(frozen.lines.map(l => l.emotion),
+    ['fear', 'sad', 'joy', 'urgent', 'calm', 'wonder']);
+  // A genuinely calm script stays calm — no contrary
+  // evidence, no invented emotion.
+  const calmCaps = [
+    'The quiet river flowed past the village.',
+    'A gentle breeze moved through the paddy.',
+    'The sleeping village rested under the moon.',
+    'Still water reflected the morning sky.',
+  ];
+  const calm = mk(calmCaps.map(() => 'calm'), calmCaps,
+    ['river', 'breeze', 'village', 'water']);
+  assert.ok(calm);
+  assert.deepEqual(calm.lines.map(l => l.emotion),
+    ['calm', 'calm', 'calm', 'calm']);
+  // A model that varies its emotion is the director: its
+  // read is not overridden by a keyword, even on a line
+  // whose words point the other way.
+  const varied = mk(['fear', 'sad', 'calm'], caps.slice(0, 3), subj.slice(0, 3));
+  assert.ok(varied);
+  assert.deepEqual(varied.lines.map(l => l.emotion), ['fear', 'sad', 'calm']);
+});
+
+test('owner verdict: absent sound source does not sound, idiom negation asserts', () => {
+  // SFX must match the scene: "bell toll" / "rain patter"
+  // over "no bell rang" / "no rain fell" kept sounding
+  // because only the phrase's last word (toll/patter, never
+  // spoken) was judged for negation. And "no doubt the bell
+  // rang" demoted and muted the asserted bell.
+  const one = (cap: string, subject: string, sfx: string) => {
+    const p = validateModelPlan({ lines: [{ i: 0, subject,
+      visual: subject, action: '', hero: '', eyebrow: '',
+      grammar: 'subject', transition: 'cut', camera: 'static',
+      cueWord: subject, sfx, bg: null, accent: null,
+      emotion: 'calm', layers: [] }] }, [cap], 'sample');
+    assert.ok(p);
+    return p.lines[0];
+  };
+  // Absent source: silent, whatever the sound is called.
+  assert.equal(one('No bell rang that night in the village.',
+    'village', 'bell toll').sfx, null);
+  assert.equal(one('No rain fell on the dry fields that month.',
+    'fields', 'rain patter').sfx, null);
+  assert.equal(one('Not a bell rang in the empty tower.',
+    'tower', 'bell toll').sfx, null);
+  assert.equal(one('The village heard no bell that night.',
+    'village', 'bell toll').sfx, null);
+  assert.equal(one('There was no sound of rain on the roof.',
+    'roof', 'rain patter').sfx, null);
+  // Absent first, present later: the arrival sounds.
+  assert.equal(one(
+    'No bell rang that morning, but by evening the bell rang twice.',
+    'bell', 'bell toll').sfx, 'bell toll');
+  // Another asserted sound in the same line still sounds.
+  assert.equal(one('No bell rang, but the dog barked at the gate.',
+    'dog', 'dog bark').sfx, 'dog bark');
+  // Idiom negation asserts: subject drawn, sound kept.
+  const doubt = one('No doubt the bell rang at dawn over the harbour.',
+    'bell', 'bell toll');
+  assert.equal(doubt.subject, 'bell');
+  assert.equal(doubt.grammar, 'subject');
+  assert.equal(doubt.sfx, 'bell toll');
+  assert.equal(one(
+    'No sooner had the bell rung than the children ran out.',
+    'bell', 'bell toll').sfx, 'bell toll');
+  // Plain asserted control unchanged.
+  assert.equal(one('The bell rang at dawn over the harbour.',
+    'bell', 'bell toll').sfx, 'bell toll');
+});

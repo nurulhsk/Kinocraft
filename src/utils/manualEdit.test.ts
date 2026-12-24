@@ -136,3 +136,95 @@ test('owner verdict: Build Scenes never resets her project toggles (captions off
   assert.equal(fresh.audioMuted, false);
   assert.equal(fresh.voiceover, undefined); // no voiceover patch, none invented
 });
+
+test('owner verdict: generated commit never overwrites her hand-chosen BGM', async () => {
+  const { applyGeneratedProjectCommit } = await import('./manualEdit');
+  const { createDefaultBackgroundMusicConfig } = await import('./voxScoreEngine');
+  // She picked this track herself (manualChoice). A generated patch
+  // carrying an auto-directed bed must not replace it — whichever
+  // build path produced the patch.
+  const herMusic = { ...createDefaultBackgroundMusicConfig('her-track'), enabled: true, manualChoice: true };
+  const hers: VideoProject = {
+    ...project([scene('s', 'Old line', [])]),
+    backgroundMusic: herMusic, audioTrackId: 'her-track',
+  };
+  const autoMusic = { ...createDefaultBackgroundMusicConfig('auto-track'), enabled: true };
+  const next = applyGeneratedProjectCommit(hers, {
+    scenes: [scene('n', 'New line', [])],
+    backgroundMusic: autoMusic, audioTrackId: 'auto-track',
+  });
+  assert.equal(next.backgroundMusic, herMusic); // her track stays
+  assert.equal(next.audioTrackId, 'her-track');
+  assert.equal(next.scenes[0].caption, 'New line'); // generated timeline still lands
+  // Her BGM switched OFF by hand is also a choice: an auto bed must
+  // not switch it back on.
+  const offMusic = { ...herMusic, enabled: false };
+  const off = applyGeneratedProjectCommit(
+    { ...hers, backgroundMusic: offMusic },
+    { scenes: [scene('n', 'New line', [])], backgroundMusic: autoMusic, audioTrackId: 'auto-track' },
+  );
+  assert.equal(off.backgroundMusic, offMusic);
+  assert.equal(off.backgroundMusic?.enabled, false);
+  // A patch that IS her explicit new choice still lands.
+  const newChoice = { ...createDefaultBackgroundMusicConfig('new-track'), enabled: true, manualChoice: true };
+  const chosen = applyGeneratedProjectCommit(hers, {
+    scenes: [scene('n', 'New line', [])],
+    backgroundMusic: newChoice, audioTrackId: 'new-track',
+  });
+  assert.equal(chosen.backgroundMusic, newChoice);
+  assert.equal(chosen.audioTrackId, 'new-track');
+  // No manual choice on the project: auto direction lands as before.
+  const auto = applyGeneratedProjectCommit(project([]), {
+    scenes: [scene('n', 'First', [])],
+    backgroundMusic: autoMusic, audioTrackId: 'auto-track',
+  });
+  assert.equal(auto.backgroundMusic, autoMusic);
+  assert.equal(auto.audioTrackId, 'auto-track');
+});
+
+test('owner verdict: locking or hiding a layer does not freeze it whole across regeneration', async () => {
+  const { applyHandElementPatch } = await import('./manualEdit');
+  // She only locked the boat against accidental drags and hid the
+  // headline for now — neither is a content choice, so Build Scenes
+  // must still land the regenerated art/position/words underneath,
+  // with her toggles riding on top. Before this, both stale layers
+  // were carried whole and unlocking/unhiding revealed the old ones.
+  const boat = applyHandElementPatch(
+    el({ id: 'boat', type: 'image', label: 'Director subject visual: Boat', text: 'old art', x: 10 }),
+    { locked: true },
+  );
+  const headline = applyHandElementPatch(el({ id: 'h', x: 5, zIndex: 2 }), { hidden: true });
+  assert.deepEqual(boat.manualFields, ['locked']);
+  assert.deepEqual(headline.manualFields, ['hidden']);
+  const generated = [scene('n', 'Boat line', [
+    el({ id: 'n1', type: 'image', label: 'Director subject visual: Boat', text: 'new art', x: 55, animation: 'slide-up' }),
+    el({ id: 'n2', text: 'Regen words', x: 20, zIndex: 2 }),
+  ])];
+  const [merged] = preserveManualEdits([scene('o', 'Boat line', [boat, headline])], generated);
+  const mergedBoat = merged.elements.find(e => e.label.includes('Boat'))!;
+  assert.equal(mergedBoat.locked, true); // her lock survives
+  assert.equal(mergedBoat.text, 'new art'); // regenerated layer lands underneath
+  assert.equal(mergedBoat.x, 55);
+  assert.equal(mergedBoat.animation, 'slide-up');
+  const mergedHeadline = merged.elements.find(e => e.label === 'Director headline')!;
+  assert.equal(mergedHeadline.hidden, true); // still hidden, as she left it
+  assert.equal(mergedHeadline.text, 'Regen words'); // unhiding later shows the new words
+  assert.equal(mergedHeadline.x, 20);
+  // Second regeneration: toggles still hers, content still refreshes.
+  const [again] = preserveManualEdits([merged], generated);
+  assert.equal(again.elements.find(e => e.label.includes('Boat'))!.locked, true);
+  assert.equal(again.elements.find(e => e.label === 'Director headline')!.hidden, true);
+  // Unlocking/unhiding by hand is her choice too, and a content
+  // patch is still whole-layer; a lock toggle never downgrades a
+  // layer she already edited whole.
+  const unlocked = applyHandElementPatch(mergedBoat, { locked: false });
+  assert.equal(unlocked.locked, false);
+  assert.deepEqual(unlocked.manualFields, ['locked']);
+  const moved = applyHandElementPatch(el({ id: 'm' }), { x: 33 });
+  assert.equal(moved.manualFields, undefined);
+  assert.equal(moved.manualEdit, true);
+  const whole = applyHandElementPatch(moved, { locked: true });
+  assert.equal(whole.manualFields, undefined); // not downgraded to field-level
+  assert.equal(whole.x, 33);
+  assert.equal(whole.locked, true);
+});

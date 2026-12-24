@@ -65,6 +65,31 @@ test('owner verdict: two-scene emotion turn keeps its own bed, one-scene blip st
     [cue('a', 'calm'), cue('b', 'tension'), cue('c', 'tension'), cue('d', 'calm')]);
   assert.deepEqual(short.map(s => s.emotion), ['calm']);
 });
+test('owner verdict: one-scene hook opener and ending keep their own bed', () => {
+  // Edge sections have one boundary, no flip-flop: absorbing a
+  // ~2.2s curious hook into calm, or a hopeful final line into
+  // tension, is BGM not matching the scene (2026-12-24).
+  const mk = (pairs: [AudioEmotionCue['emotion'], number][]) =>
+    planBgmSections(
+      pairs.map(([, d], i) => ({ id: 's' + i, duration: d })),
+      pairs.map(([e], i) => cue('s' + i, e)));
+  assert.deepEqual(
+    mk([['curiosity', 2.2], ['calm', 4.4], ['calm', 4.4]]).map(s => [s.emotion, s.startSec]),
+    [['curiosity', 0], ['calm', 2.2]]);
+  assert.deepEqual(
+    mk([['tension', 4.4], ['tension', 4.4], ['hope', 2.2]]).map(s => [s.emotion, s.startSec]),
+    [['tension', 0], ['hope', 8.8]]);
+  assert.deepEqual(
+    mk([['hope', 4.4], ['hope', 4.4], ['sadness', 2.2]]).map(s => s.emotion),
+    ['hope', 'sadness']);
+  // Inside blip still absorbed; a tiny edge (<1.8s) still joins.
+  assert.deepEqual(
+    mk([['calm', 4.4], ['tension', 2.2], ['calm', 4.4]]).map(s => s.emotion), ['calm']);
+  assert.deepEqual(
+    mk([['calm', 10], ['hope', 0.9]]).map(s => s.emotion), ['calm']);
+  assert.deepEqual(
+    mk([['curiosity', 0.9], ['calm', 10]]).map(s => s.emotion), ['calm']);
+});
 test('crossfade weights are equal-power at the boundary, single bed elsewhere', () => {
   const sections = planBgmSections(
     [{ id: 'a', duration: 20 }, { id: 'b', duration: 20 }],
@@ -127,4 +152,28 @@ test('preview royalty failure falls back to procedural beds, user custom never s
   // User's own custom music is never silently replaced.
   assert.equal(royaltyPreviewFallbackTrackId('blob:user-song', royalty.sections), null);
   assert.equal(royaltyPreviewFallbackTrackId('https://example.com/mine.mp3', undefined), null);
+});
+test('owner verdict: returning mood rotates royalty bed, neighbours never share one', () => {
+  // Sadness returning three times replayed the identical track
+  // (one fixed sound repeating). The library declares a second
+  // sadness bed; rotation must use it, then come back, and the
+  // credits must carry every bed actually played.
+  const mk = (emotions: AudioEmotionCue['emotion'][]) => {
+    const scenes = emotions.map((_, i) => ({ id: 's' + i, duration: 12 }));
+    return withRoyaltySectionBeds(planBgmSections(
+      scenes, emotions.map((e, i) => cue('s' + i, e))))!;
+  };
+  const r = mk(['sadness', 'hope', 'sadness', 'calm', 'sadness', 'hope', 'urgency', 'hope']);
+  const ids = r.sections.map(s => s.bedId);
+  assert.notEqual(ids[0], ids[2], 'second sadness is not the first track again');
+  assert.equal(ids[4], ids[0], 'third sadness rotates back');
+  assert.notEqual(ids[1], ids[5], 'second hope differs');
+  assert.notEqual(ids[5], ids[7], 'third hope differs from second');
+  for (let i = 1; i < ids.length; i++) assert.notEqual(ids[i], ids[i - 1], 'neighbouring sections share no bed');
+  assert.deepEqual(new Set(r.beds.map(b => b.id)), new Set(ids), 'credits carry every played bed');
+  // Every rotated bed still declares the section emotion.
+  for (const s of r.sections) {
+    const bed = ROYALTY_FREE_BEDS.find(b => b.id === s.bedId)!;
+    assert.ok(bed.moods.includes(s.emotion), `${bed.id} declares ${s.emotion}`);
+  }
 });

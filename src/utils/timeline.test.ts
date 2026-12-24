@@ -671,3 +671,58 @@ test('owner verdict: pre-cue pose is the entrance start, no teleport at the dela
     { animation: 'slide-left' as const, delay: 0.8, opacity: 1 }, 0.4, 3.2);
   assert.equal(waiting.translateX, 24);
 });
+
+test('owner verdict: late-cued compressed entrance does not teleport its travel', () => {
+  // Probe: slide-left + bounce easing cued at 0.72s in a 1.2s
+  // scene compressed to the 0.18s entrance floor but kept the
+  // full 24px travel — 10.4px in one 60fps frame. Amplitude
+  // now scales with the fitted duration; peak per-frame travel
+  // stays at the authored entrance's pace, direction kept.
+  const el = {
+    id: 'obj', animation: 'slide-left' as const, easing: 'bounce' as const,
+    delay: 0.72, animDuration: 0.55, exitAnimation: 'slide-left-out' as const,
+    exitDuration: 0.45, opacity: 1,
+  };
+  let prev = computeElementAnimationState(el, 0, 1.2);
+  let peak = 0;
+  for (let f = 1; f <= 72; f++) {
+    const s = computeElementAnimationState(el, f / 60, 1.2);
+    peak = Math.max(peak, Math.abs(s.translateX - prev.translateX));
+    prev = s;
+  }
+  assert.ok(peak < 4, `peak per-frame travel ${peak}px`);
+  const waiting = computeElementAnimationState(el, 0.4, 1.2);
+  assert.ok(waiting.translateX > 4 && waiting.translateX < 24,
+    `compressed start pose keeps direction, scaled: ${waiting.translateX}`);
+  // Roomy scene untouched: full 24px travel, full start pose.
+  const roomy = computeElementAnimationState({ ...el, delay: 0.2 }, 0.1, 4);
+  assert.equal(roomy.translateX, 24);
+});
+
+test('owner verdict: living loop is visible in a short word-cued scene', () => {
+  // Live 9638a16: "no animation at all, no motion at all."
+  // Probe: delay 0.6s in a 1.3s scene, float range was ~2px —
+  // the fixed 0.45s loop ramp + exit envelope ate the hold,
+  // and the 1.43s float period never completed a breath.
+  const range = (loopAnimation: 'float' | 'bob' | 'sway') => {
+    let minY = Infinity, maxY = -Infinity, maxRot = 0, prevY = 0, peakStep = 0;
+    for (let f = 0; f <= 78; f++) {
+      const s = computeElementAnimationState(
+        { id: 'scene1-director-subject', animation: 'fade' as const, easing: 'ease-out' as const,
+          delay: 0.6, animDuration: 0.6, opacity: 1, loopAnimation, loopSpeed: 1,
+          exitAnimation: 'fade-out' as const, exitDuration: 0.45 },
+        f / 60, 1.3);
+      minY = Math.min(minY, s.translateY); maxY = Math.max(maxY, s.translateY);
+      maxRot = Math.max(maxRot, Math.abs(s.rotationDelta));
+      if (f > 36) peakStep = Math.max(peakStep, Math.abs(s.translateY - prevY));
+      prevY = s.translateY;
+    }
+    return { y: maxY - minY, rot: maxRot, peakStep };
+  };
+  assert.ok(range('float').y > 3.5, `float range ${range('float').y}px`);
+  assert.ok(range('bob').y > 3.5, `bob range ${range('bob').y}px`);
+  assert.ok(range('sway').rot > 1, `sway ${range('sway').rot}deg`);
+  // Visible, not jitter: per-frame step stays calm at 60fps.
+  assert.ok(range('float').peakStep < 1, `float step ${range('float').peakStep}px/frame`);
+  assert.ok(range('bob').peakStep < 1, `bob step ${range('bob').peakStep}px/frame`);
+});

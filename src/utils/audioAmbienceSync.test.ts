@@ -262,3 +262,59 @@ test('decisions are deterministic', () => {
   ];
   assert.deepEqual(planAmbienceContinuity(segments), planAmbienceContinuity(segments));
 });
+
+test('owner verdict: ended or not-yet ambience never sounds, running bed eases out', () => {
+  const seq = (lines: string[]) =>
+    planAmbienceContinuity(lines.map((caption) => ({ caption, durationSec: 4 })));
+  // The line says the sound ended: the running bed must not persist.
+  assert.deepEqual(
+    seq(['Rain fell on the roof', 'Then the rain stopped and the sky cleared', 'She opened the door'])
+      .map((d) => `${d.bed}/${d.continuity}`),
+    ['rain/start', 'none/fade-out', 'none/silent'],
+  );
+  assert.equal(seq(['The river flowed past the village', 'The river dried up in the summer'])[1].bed, 'none');
+  assert.equal(seq(['বৃষ্টি পড়ছে ছাদে', 'বৃষ্টি থেমে গেছে, আকাশ পরিষ্কার'])[1].bed, 'none');
+  // Awaited / future / conditional weather is not sounding yet.
+  assert.equal(decideAmbience({ caption: 'They waited for the rain to come', durationSec: 4 }).bed, 'none');
+  assert.equal(decideAmbience({ caption: 'Tomorrow the rain will come, she promised', durationSec: 4 }).bed, 'none');
+  assert.equal(decideAmbience({ caption: 'If the river rises, the village will flood', durationSec: 4 }).bed, 'none');
+  assert.equal(decideAmbience({ caption: 'The rain never came to the dry fields', durationSec: 4 }).bed, 'none');
+  // Controls: present weather still sounds, and an ended bed crossfades
+  // to a present one instead of dropping to silence.
+  assert.equal(decideAmbience({ caption: 'When the rain came, the children ran outside', durationSec: 4 }).bed, 'rain');
+  assert.deepEqual(
+    seq(['Rain fell on the roof', 'The rain stopped and the river rose past the village'])
+      .map((d) => `${d.bed}/${d.continuity}`),
+    ['rain/start', 'river/crossfade'],
+  );
+});
+
+test('owner verdict: last mention wins — ended then returned ambience sounds again', () => {
+  const seq = (lines: string[]) =>
+    planAmbienceContinuity(lines.map((caption) => ({ caption, durationSec: 4 })));
+  // Ended, then present again in the same line: the bed stays/returns.
+  assert.deepEqual(
+    seq(['Rain fell on the roof', 'The rain stopped, then rain fell again over the village'])
+      .map((d) => `${d.bed}/${d.continuity}`),
+    ['rain/start', 'rain/persist'],
+  );
+  assert.deepEqual(
+    seq(['Rain fell on the roof', 'No rain that morning, but by evening the rain poured down'])
+      .map((d) => `${d.bed}/${d.continuity}`),
+    ['rain/start', 'rain/persist'],
+  );
+  assert.equal(decideAmbience({ caption: 'They waited for the rain, and at last the rain came', durationSec: 4 }).bed, 'rain');
+  // A metaphor mention does not kill a literal one later in the line.
+  assert.equal(
+    decideAmbience({ caption: 'Waves of anger rose in the hall, then ocean waves hit the shore', durationSec: 4 }).bed,
+    'ocean',
+  );
+  // Controls: present then ended eases out; metaphor/negation alone silent.
+  assert.deepEqual(
+    seq(['Rain fell on the roof', 'Rain fell all morning, then the rain stopped'])
+      .map((d) => `${d.bed}/${d.continuity}`),
+    ['rain/start', 'none/fade-out'],
+  );
+  assert.equal(decideAmbience({ caption: 'Waves of anger rose in the hall', durationSec: 4 }).bed, 'none');
+  assert.equal(decideAmbience({ caption: 'No rain came to the dry fields', durationSec: 4 }).bed, 'none');
+});

@@ -26,7 +26,11 @@ test('process creates one audio-length scene with distinct editable layers and e
    assert.equal(computeElementAnimationState(e,e.delay+.21,out.duration).opacity,1);
    if(e.diagram)assert.match(e.imageUrl!,/^data:image\/svg\+xml;/);
   }
-  assert.deepEqual(out.captionRows,raw.map(({wordTimes,...caption})=>caption));
+  // Rows keep their verified word onsets so row karaoke follows
+  // the spoken word instead of estimated row timing.
+  assert.deepEqual(out.captionRows,raw);
+  assert.deepEqual(captionAtSceneTime(out,starts[2]+.2)?.wordTimes?.map(w=>w.startSec),
+   raw[2].wordTimes.map(w=>Number((w.startSec-starts[2]).toFixed(3))));
   assert.deepEqual(captionAtSceneTime(out,0),undefined);
   assert.equal(captionAtSceneTime(out,starts[2]+.2)?.text,text[2]);
  }
@@ -39,7 +43,7 @@ test('supports three explicit operations and fails closed without valid verified
  assert.throws(()=>readProcessCues(raw.map((row,i)=>i===2?{...row,text:'Next filter oil through a sieve.'}:row)));
  assert.throws(()=>readProcessCues(raw.map((row,i)=>i===2?{...row,wordTimes:row.wordTimes.map(w=>({...w,startSec:row.startSec}))}:row)));
  assert.equal(buildNarratedProcessScene(readProcessCues(raw),duration+.96,'16:9','x'),undefined);
- assert.deepEqual(captionAtSceneTime({caption:'Old caption',duration:4},2),{text:'Old caption',time:2,duration:4,highlights:undefined});
+ assert.deepEqual(captionAtSceneTime({caption:'Old caption',duration:4},2),{text:'Old caption',time:2,duration:4,startSec:0,wordTimes:undefined,highlights:undefined});
 });
 
 test('SRT/WebVTT preserve source rows and timing; editing the caption intentionally invalidates old alignment',()=>{

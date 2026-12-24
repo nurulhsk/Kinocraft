@@ -29,14 +29,23 @@ export function particleEdgeFade(v:number,margin=.12){
  * so respawn happens while invisible; the (1-p) fade-out and peak
  * character are otherwise unchanged.
  */
-export function sparkLifeAlpha(p:number){
+export function sparkLifeAlpha(p:number,rate=0){
  const u=Math.max(0,Math.min(1,Number.isFinite(p)?p:0));
  // Ignition over the first fifth of life, not the first eighth:
  // at the fastest spark life rate (.7/s) the .12 window put a
  // .13 alpha step into one 60fps frame — respawn was invisible
  // but the ignite itself popped. A fifth caps the step under
  // .09 while the (1-u) burn-down character is unchanged.
- const ignition=.5-.5*Math.cos(Math.PI*Math.min(1,u/.2));
+ // But a life-fraction window compresses with the speed setting:
+ // at speed 2 the fastest spark ignited in half the time and
+ // popped .147 alpha in one frame, .288 at speed 4 (measured).
+ // Ignition is a duration, not a fraction: hold it near .26s of
+ // real time (window = rate x .26 of life), never under the
+ // fifth that speed 1 already had, capped so a speed-4 spark
+ // still reaches a visible peak before burning down.
+ const r=Number.isFinite(rate)?Math.max(0,rate):0;
+ const window=Math.max(.2,Math.min(.65,r*.26));
+ const ignition=.5-.5*Math.cos(Math.PI*Math.min(1,u/window));
  return ignition*(1-u);
 }
 /**
@@ -134,7 +143,7 @@ export function particleFrame(settings:ParticleSettings,time:number){
  case 'stars':dx=(c-.5)*.004;dy=(d-.5)*.003;x=fract(a+t*dx);y=fract(b+t*dy);alpha*=.55+.45*Math.sin(t*2+i)**2;break;
  case 'dust':dx=(c-.5)*.03;dy=.006+d*.01;x=fract(a+t*dx);y=fract(b+t*dy);alpha*=.8+.2*Math.sin(t*.5+i);break;
  case 'smoke':case 'bubbles':case 'embers':{const q=fract(b+t*(.08+c*.18));y=1-q;x=fract(a+Math.sin(t+b*8)*.06);if(s.kind==='smoke'){r*=3+q*6;alpha*=.14*smokeDissipation(q);}else if(s.kind==='embers'){const burn=emberBurn(q,t,i);r*=burn.radiusScale;alpha*=burn.alphaScale;}else{const wob=bubbleWobble(q,t,i);x=fract(x+wob.xOffset);r*=wob.radiusScale;}break;}
- case 'sparks':case 'burst':{const p=s.kind==='burst'?Math.min(1,t*.45):fract(b+t*(.3+c*.4));const angle=a*Math.PI*2;x=.5+Math.cos(angle)*p*.65;y=.7+Math.sin(angle)*p*.55+p*p*.15;alpha*=sparkLifeAlpha(p);break;}
+ case 'sparks':case 'burst':{const lifeRate=(s.kind==='burst'?.45:.3+c*.4)*s.speed;const p=s.kind==='burst'?Math.min(1,t*.45):fract(b+t*(.3+c*.4));const angle=a*Math.PI*2;x=.5+Math.cos(angle)*p*.65;y=.7+Math.sin(angle)*p*.55+p*p*.15;alpha*=sparkLifeAlpha(p,lifeRate);break;}
  // Data streak length follows the drop's own fall speed, like
  // rain: dy was hardcoded .4 while drops actually fall at
  // .15..55 frame-heights/s, so the slowest drop carried the

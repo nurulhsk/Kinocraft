@@ -160,7 +160,7 @@ test('subject visual matches the script line, not a generic template', () => {
   assert.deepEqual(labels, [
     'Director subject visual: Deep ocean floor',
     'Director subject visual: Forest',
-    'Director subject visual: Animal',
+    'Director subject visual: Goat', // named animal draws itself, not generic Animal/cat
     'Director subject visual: Forest',
   ]);
   // Wide text makes room for the subject panel.
@@ -193,6 +193,48 @@ test('mismatched engine illustration is replaced by the script subject', () => {
   assert.ok(bridged[1].elements.some(e => e.label === 'Director subject visual: Deep ocean floor'));
 });
 
+test('owner verdict: compiled illustration planes stay separate, background still', () => {
+  const plane = (id: string, name: string, zIndex: number, extra: object = {}) => ({
+    id, type: 'image', label: `Sentence illustration / abstract-arch-sun / ${name}`,
+    x: 0, y: 0, width: 100, height: 100, delay: zIndex / 10, zIndex,
+    hidden: false, locked: false, imageUrl: 'x', diagram: true, fullBleed: true,
+    animation: 'slide-up', loopAnimation: 'float',
+    motionTracks: { x: [{ at: 0, value: 0, easing: 'smooth' }, { at: 1, value: 1, easing: 'smooth' }] },
+    ...extra,
+  });
+  const input = {
+    ...scene('The promise sounded beautiful, but nobody could prove it.', 5),
+    transition: 'cut', backgroundType: 'solid', backgroundColor: '#101820',
+    elements: [
+      plane('bg', 'Setting background', 1),
+      plane('mid', 'Setting midground', 2),
+      plane('hero', 'Hero abstract-arch-sun', 3, { animation: 'pop', delay: 0.42 }),
+      plane('front', 'Foreground and people', 4),
+      { id: 'word', type: 'heading', label: 'Sentence illustration / abstract-arch-sun / word',
+        text: 'promise', x: 30, y: 20, width: 40, height: 10, delay: 0.3, zIndex: 5,
+        hidden: false, locked: false },
+    ],
+  } as unknown as Scene;
+  const out = enhanceGeneratedScenes([input], '16:9').scenes[0];
+  const planes = out.elements.filter(e => e.label.startsWith('Sentence illustration /'));
+  assert.deepEqual(planes.map(e => e.id), ['bg', 'mid', 'hero', 'front', 'word'],
+    'every compiled plane survives as its own layer');
+  const [background, , hero] = planes;
+  assert.equal(background.animation, 'fade');
+  assert.equal(background.exitAnimation, 'none');
+  assert.equal(background.loopAnimation, 'none');
+  assert.equal(background.motionTracks, undefined, 'background itself never moves');
+  assert.ok(background.zIndex < out.elements.find(e => e.label === 'Director background effect v11')!.zIndex,
+    'effect layer sits over the still background');
+  assert.equal(hero.animation, 'pop', 'object plane keeps its own entrance');
+  assert.equal(hero.delay, 0.42, 'object plane keeps its own timing');
+  assert.ok(hero.motionTracks?.x?.length, 'object plane keeps its own motion');
+  assert.ok(!out.elements.some(e => e.label === 'Director backdrop: poster'),
+    'no second baked poster background over the compiled scene');
+  assert.ok(!out.elements.some(e => e.label === 'Director headline'),
+    'objects + designed word carry it; no unnecessary headline');
+});
+
 test('wiring: panel + editor bridge import it; PulseCut files never do; Qwen only in its module + bridge + App', () => {
   const root = join(process.cwd(), 'src');
   const walk = (d: string): string[] => readdirSync(d).flatMap(n => {
@@ -203,11 +245,16 @@ test('wiring: panel + editor bridge import it; PulseCut files never do; Qwen onl
     const src = readFileSync(f, 'utf8');
     // Owner 2026-12-24 assigned Qwen3 4B into PulseCut: the model
     // lives in qwenModel.ts, is applied by the bridge, called by App.
-    if (!/qwenModel|pulseBridge|App\.tsx|genProgress|vectorForge(Brain)?\.ts|\.test\.tsx?$/.test(f))
+    // The local agent (same assignment, evening) is the model's
+    // other host: kinoAgent core + host wiring may name it.
+    if (!/qwenModel|pulseBridge|App\.tsx|genProgress|vectorForge(Brain)?\.ts|kinoAgent(Host)?\.ts|\.test\.tsx?$/.test(f))
       assert.doesNotMatch(src, new RegExp('qw'+'en','i'), f);
     const inModule = f.includes(join('src', 'optional', 'repoLinks'));
     const isPanel = f.endsWith('RepoLinksPanel.tsx');
-    const isEditorBridge = f.endsWith(join('src', 'App.tsx'));
+    // Agent host is editor-bridge wiring like App: it fills
+    // agent-added objects from the subject library.
+    const isEditorBridge = f.endsWith(join('src', 'App.tsx'))
+      || f.endsWith(join('src', 'utils', 'kinoAgentHost.ts'));
     if (!inModule && !isPanel && !isEditorBridge)
       assert.doesNotMatch(src, /optional\/repoLinks|repoCapabilities|cuePlan/, f);
     if (/PulseCut|pulse[A-Z]|offlineDirector/.test(f))
@@ -599,8 +646,13 @@ test('v8 full-frame living environment, designed typography not script', () => {
       assert.match(backdropSvg, /preserveAspectRatio="xMidYMid slice"/);
       assert.match(svg, /<animate/, 'living motion inside scene');
       const head = s.elements.find(e => e.type === 'heading');
-      assert.ok(head && (head.text ?? '').split(/\s+/).length <= 3, 'hero few words');
-      assert.notEqual(head!.text, input[i].caption, 'never full script headline');
+      // Composed object scenes need no headline (owner rule:
+      // typography only when needed); where type exists it is
+      // a few designed words, never the script.
+      if (head) {
+        assert.ok((head.text ?? '').split(/\s+/).length <= 3, 'hero few words');
+        assert.notEqual(head.text, input[i].caption, 'never full script headline');
+      }
       assert.equal(s.caption, input[i].caption, 'caption sync untouched');
       assert.equal(s.duration, 4);
     });
@@ -1076,7 +1128,11 @@ test('owner verdict: clean-concept lines compose, not one lone object or bare ty
   // Controls judged alone: in sequence they inherit the previous
   // scene's established subject by design (continuity), which is
   // a different behaviour from drawing their own wrong object.
-  for (const control of [lines[4], lines[5]]) {
+  // The corporations hook is no longer a bare-type control:
+  // owner verdict live 9638a16 (one repeating object, several
+  // scenes empty) — the hook now composes its topic scene
+  // (climate/factory/forest) instead of drawing nothing.
+  for (const control of [lines[4]]) {
     const solo = enhanceGeneratedScenes([scene(control, 3.5)], '16:9').scenes[0];
     assert.equal(solo.elements.filter(e => /-director-(subject|relation|relation-2)$/.test(e.id)).length, 0,
       `${control} draws no illogical object`);
@@ -1093,6 +1149,18 @@ test('owner verdict: eyebrow never duplicates hero or lifts nonsense; background
   assert.equal(meaningfulEyebrow('What would honest energy actually look like?', 'HONEST ACTUALLY', 'Energy', 'Energy'), '');
   assert.equal(meaningfulEyebrow('The river carries plastic past the village', 'THE RIVER', 'River', 'Rain & river'), 'PLASTIC VILLAGE');
   assert.equal(meaningfulEyebrow('The price keeps rising while wages stay still', 'THE PRICE', 'Price', 'Money'), 'WAGES');
+  // Rebuild lifts context nouns only, never a sentence fragment
+  // or an absent thing (probe 2026-12-24: RUN SUMMER, FROZE
+  // OVERNIGHT, SINGLE LIT, BURNT TAUGHT, FORTY TREES, BRIDGE
+  // CHILDREN over a line with no bridge, WATER SINGLE over a
+  // line with no electricity).
+  assert.equal(meaningfulEyebrow('The well had run dry by the end of summer', 'THE WELL', 'Well'), 'SUMMER');
+  assert.equal(meaningfulEyebrow('The lake froze overnight and the boats stayed locked in ice', 'THE LAKE', 'Lake'), 'BOATS ICE');
+  assert.equal(meaningfulEyebrow('A single candle lit the room during the storm', 'THE CANDLE', 'Candle'), 'ROOM STORM');
+  assert.equal(meaningfulEyebrow('One burnt batch taught the baker to watch the oven', 'THE BATCH', 'Batch'), 'BAKER OVEN');
+  assert.equal(meaningfulEyebrow('She planted forty mango trees along the road', 'THE MANGO', 'Mango'), 'TREES ROAD');
+  assert.equal(meaningfulEyebrow('Without a bridge, children crossed the river by boat to reach school', 'THE RIVER', 'River'), 'CHILDREN BOAT');
+  assert.equal(meaningfulEyebrow('But her pots keep water cool without a single drop of electricity', 'BUT WAIT', 'Pots'), 'WATER');
   const lines = ["There's a beautiful word that corporations have", 'become particularly fond of',
     'Clean energy', 'It sounds like a promise of a better future',
     'Solar panels on every roof, wind turning over green fields',
@@ -1170,8 +1238,12 @@ test('owner verdict: subject lands on its word; composed objects need no headlin
     'no unnecessary headline over composed objects');
   assert.ok(!b[1].elements.some(e => e.label === 'Director eyebrow'),
     'no unnecessary eyebrow over composed objects');
-  // Honest typography scene (no object) keeps its headline.
-  assert.ok(b[2].elements.some(e => e.label === 'Director headline'),
+  // The corporations line now composes objects (climate +
+  // factory + forest), so it needs no headline either; an
+  // honest typography scene (no object) keeps its headline.
+  const typoScene = enhanceGeneratedScenes(
+    [scene('Patience is a quiet strength', 4)], '16:9').scenes[0];
+  assert.ok(typoScene.elements.some(e => e.label === 'Director headline'),
     'typography stays where it is the information');
   // Background layer itself never moves: no depth parallax on it.
   for (const s of b) {
@@ -1249,7 +1321,7 @@ test('owner verdict: negated/imagined beats do not happen; two changes both answ
     'question line enacts no sink beat');
 });
 
-import { captionBeats, beatTracks } from './pulseBridge';
+import { captionBeats, beatTracks, beatsForLayer } from './pulseBridge';
 test('owner verdict: asserted beats answer, close beats stay ordered, vanish is not lockstep', () => {
   // 2026-12-24 word-layer round: "not only sank" asserts the
   // sink but the beat was suppressed as negated; two beats
@@ -1305,4 +1377,791 @@ test('owner verdict: object layers land on the real spoken word, not proportiona
   const { scenes: plain } = enhanceGeneratedScenes([scene(caption, 6)], '16:9');
   const plainBoat = plain[0].elements.find(e => /Boat/.test(e.label))!;
   assert.ok((plainBoat.delay ?? 9) < 3, 'no-voice fallback keeps estimate');
+});
+
+test('owner verdict: repeated verb answers on its own spoken time', () => {
+  // 2026-12-24 word-layer round: "sank, rose, sank again" — the
+  // second sink resolved to the FIRST sank's Whisper time, so
+  // its beat replayed early and the late change never happened
+  // on screen. Occurrence-aware now, end to end.
+  const caption = 'The boat sank then rose then sank again beside the lighthouse';
+  const times = [0.2, 0.5, 1.0, 1.6, 3.0, 3.6, 6.0, 6.5, 7.0, 7.3, 7.6];
+  const voice = { waveform: Array(200).fill(0.5), durationSec: 8,
+    cues: [{ startSec: 0, endSec: 8, text: caption,
+      wordTimes: caption.split(' ').map((text, i) =>
+        ({ text, startSec: times[i], endSec: times[i] + 0.3 })) }] };
+  const { scenes: b } = enhanceGeneratedScenes([scene(caption, 8)], '16:9',
+    { voice } as Parameters<typeof enhanceGeneratedScenes>[2]);
+  const boat = b[0].elements.find(e => /Boat/.test(e.label))!;
+  const scale = boat.motionTracks?.scale ?? [];
+  const lateSink = scale.find(k => k.at * 8 > 6 && k.at * 8 < 7.5 && k.value < 0.97);
+  assert.ok(lateSink,
+    `second sink answers after its own spoken word (6s): ${JSON.stringify(scale)}`);
+  const earlyKeys = scale.filter(k => k.at * 8 < 5.5);
+  assert.ok(earlyKeys.some(k => k.value < 0.97) && earlyKeys.some(k => k.value > 0.99),
+    `first sink and rise still answered in order: ${JSON.stringify(scale)}`);
+});
+
+test('owner verdict: a future change does not happen in the present scene', () => {
+  // 2026-12-24 word-layer round: "the boat will sink tomorrow"
+  // sank the boat now, "going to sink" and "plans to leave"
+  // enacted too — the scene showed a future event as present.
+  // The future auxiliary governs its clause (coordinated verbs
+  // included); past/present beats in the same line still answer.
+  const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
+  assert.deepEqual(kinds('The boat will sink tomorrow beside the lighthouse'), []);
+  assert.deepEqual(kinds('The boat is going to sink beside the lighthouse'), []);
+  assert.deepEqual(kinds('The boat plans to leave the harbour at dawn'), []);
+  assert.deepEqual(kinds('The boat will sink and vanish beside the lighthouse'), [],
+    'coordinated future verbs both stay future');
+  assert.deepEqual(kinds('Prices will rise and the market will fall next year'), []);
+  assert.deepEqual(kinds('The boat sank yesterday and will rise tomorrow'),
+    ['sink:sank'], 'past answers, future does not');
+  assert.deepEqual(kinds('Tomorrow the boat will sink, but today it rose'),
+    ['grow:rose'], 'contrast clause present beat still answers');
+  assert.deepEqual(kinds('The boat sank beside the lighthouse and rose again'),
+    ['sink:sank', 'grow:rose'], 'past chain untouched');
+  assert.deepEqual(kinds('The boat grows beside the river every spring'),
+    ['grow:grows'], 'present beat untouched');
+  // End to end: the boat layer does not shrink on a future sink.
+  const { scenes: b } = enhanceGeneratedScenes(
+    [scene('The boat will sink tomorrow beside the lighthouse', 6)], '16:9');
+  const boat = b[0].elements.find(e => /Boat/.test(e.label))!;
+  assert.ok(!(boat.motionTracks?.scale ?? []).some(k => k.value < 0.97),
+    `future sink does not shrink the boat now: ${JSON.stringify(boat.motionTracks?.scale)}`);
+});
+
+test('owner verdict: contrast and relative clauses keep beats on their object', () => {
+  // 2026-12-24 word-layer probe: "did not sink but rose"
+  // answered nothing (negation scope crossed "but"); "no
+  // sooner had the boat sunk than the lighthouse rose" gave
+  // both beats to the lighthouse ("than" read as a patient);
+  // "the lighthouse, which had risen, fell" gave risen+fell
+  // to the boat (first named thing).
+  const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
+  assert.deepEqual(kinds('The boat did not sink but rose with the tide'),
+    ['grow:rose'], 'contrast asserts the rise, negation stays on sink');
+  assert.deepEqual(kinds('The boat did not sink in the river'), [],
+    'plain negation still suppresses');
+  const layers = [{ key: 'boat', cue: 'boat' },
+    { key: 'lighthouse', cue: 'lighthouse' }];
+  const ownerWords = (line: string) => layers.map(l =>
+    beatsForLayer(captionBeats(line, 6), line, l, layers, 0, 0.6)
+      .map(x => x.word));
+  assert.deepEqual(
+    ownerWords('No sooner had the boat sunk than the lighthouse rose'),
+    [['sunk'], ['rose']], 'than-clause subject is not a patient');
+  assert.deepEqual(
+    ownerWords('The boat sank, and the lighthouse, which had risen, fell'),
+    [['sank'], ['risen', 'fell']],
+    'relative antecedent owns its clause and the main verb');
+});
+
+test('owner verdict: patient beat lands after its layer, purpose and state do not enact', () => {
+  // 2026-12-24 word-layer probe: ownership was right but
+  // timing killed the beat — the patient layer lands on its
+  // spoken word AFTER the verb ("the wave sank the boat":
+  // boat delay 1.9s, sink beat 1.71s, filter dropped it, the
+  // boat never sank). Line-initial gerund ("rising prices")
+  // and inversion ("down sank the boat") died the same way.
+  // The owner's beat beside its mention now retimes to just
+  // after the entrance. Purpose infinitives ("built a dam to
+  // stop the flood" vanished the flood) and state adjectives
+  // ("the closed market", "a faded photograph") are not
+  // events and enact nothing; aspectual "began to sink" is.
+  const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
+  assert.deepEqual(kinds('They built a dam to stop the flood'), [],
+    'purpose infinitive does not vanish the flood');
+  assert.deepEqual(kinds('She planted seeds to grow the rice'), [],
+    'purpose infinitive does not grow the rice now');
+  assert.ok(kinds('The boat began to sink beside the lighthouse')
+    .includes('sink:sink'), 'aspectual began-to is the event itself');
+  assert.deepEqual(kinds('The closed market opened again at dawn'),
+    ['arrive:opened'], 'state adjective closed enacts nothing');
+  assert.deepEqual(kinds('A faded photograph hung in the village home'), [],
+    'state adjective faded enacts nothing');
+  assert.deepEqual(kinds('The market closed at dawn'), ['vanish:closed'],
+    'verb after its subject still answers');
+  const cast = [{ key: 'boat', cue: 'boat' }, { key: 'wave', cue: 'wave' },
+    { key: 'prices', cue: 'prices' }, { key: 'market', cue: 'market' }];
+  const atRealDelay = (line: string, cue: string, delay: number) =>
+    beatsForLayer(captionBeats(line, 4), line,
+      cast.find(l => l.cue === cue)!, cast, delay, 0.6);
+  const sank = atRealDelay('The wave sank the boat beside the lighthouse', 'boat', 1.8);
+  assert.equal(sank.length, 1, 'patient sink beat survives its layer delay');
+  assert.ok(sank[0].at >= 2.4 && sank[0].strength === 1,
+    `patient beat retimed after entrance, full: ${JSON.stringify(sank)}`);
+  assert.equal(atRealDelay('Rising prices hurt the village market', 'prices', 0.55)
+    .map(b => b.word).join(), 'rising', 'line-initial gerund answers its layer');
+  assert.equal(atRealDelay('Rising prices hurt the village market', 'market', 2.35)
+    .length, 0, 'gerund does not answer a later companion');
+  // End to end: the boat layer actually shrinks on "sank".
+  const { scenes: b } = enhanceGeneratedScenes(
+    [scene('The wave sank the boat beside the lighthouse', 6)], '16:9');
+  const boat = b[0].elements.find(e => /Boat/.test(e.label))!;
+  assert.ok((boat.motionTracks?.scale ?? []).some(k => k.value < 0.94),
+    `boat sinks after landing: ${JSON.stringify(boat.motionTracks?.scale)}`);
+});
+
+test('owner verdict: pronoun patient beat lands on its antecedent, not the agent', () => {
+  // 2026-12-24 word-layer probe: "the boat crossed the river
+  // and the storm sank it" sank the river and storm layers
+  // full — the pronoun named no layer, so ownership fell
+  // through to the agent and its neighbour, and the boat
+  // never moved. The antecedent is the line's topic when a
+  // new agent acts on it, and the earlier verb's patient
+  // under a coordinated same-subject verb ("opened the gate
+  // and closed it" closed the children). With no antecedent
+  // the beat stays a softer fallback, never the agent full.
+  const ownerWords = (line: string, cues: string[]) => {
+    const cast = cues.map(c => ({ key: c, cue: c }));
+    return cast.map(l => beatsForLayer(captionBeats(line, 6), line,
+      l, cast, 0, 0.6).map(x => `${x.word}:${x.strength}`));
+  };
+  assert.deepEqual(
+    ownerWords('The boat crossed the river and the storm sank it',
+      ['boat', 'river', 'storm']),
+    [['crossed:1', 'sank:1'], [], []], 'sank it is the boat');
+  assert.deepEqual(
+    ownerWords('The market opened and the flood closed it',
+      ['market', 'flood']),
+    [['opened:1', 'closed:1'], []], 'closed it is the market');
+  assert.deepEqual(
+    ownerWords('The children opened the gate and closed it',
+      ['children', 'gate']),
+    [[], ['opened:1', 'closed:1']],
+    'coordinated verb points at the earlier patient');
+  assert.deepEqual(
+    ownerWords('The boat waited by the lighthouse until the wave sank it',
+      ['boat', 'lighthouse', 'wave']),
+    [['sank:1'], [], []], 'topic antecedent across until-clause');
+  const noAntecedent = ownerWords(
+    'The storm sank it beside the lighthouse', ['storm', 'lighthouse']);
+  assert.ok(noAntecedent.flat().every(w => w === 'sank:0.6'),
+    `no antecedent: softer fallback only, agent not full: ${JSON.stringify(noAntecedent)}`);
+});
+
+test('owner verdict: quantity and phase-change verbs answer on their object', () => {
+  // 2026-12-24 word-layer probe: "prices doubled", "the river
+  // dried up", "the ice melted" — 26 quantity/phase lines
+  // answered nothing; the layer sat still through the line's
+  // whole change. The families now cover double/triple/
+  // increase/fill/flood/brighten (grow), halve/decrease/melt/
+  // dry/thaw/darken/break (sink), burn-with-object (vanish),
+  // light/heal/recover (arrive), crack/freeze (turn) — with
+  // the guards that keep a burning candle present, "the dry
+  // fields" an adjective, and "the flood" a noun.
+  const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
+  assert.deepEqual(kinds('Prices doubled in a single year'), ['grow:doubled']);
+  assert.deepEqual(kinds('The river dried up in the summer heat'), ['sink:dried']);
+  assert.deepEqual(kinds('The ice melted on the lake'), ['sink:melted']);
+  assert.deepEqual(kinds('Income increased and costs decreased'),
+    ['grow:increased', 'sink:decreased']);
+  assert.deepEqual(kinds('The well filled with rain water'), ['grow:filled']);
+  assert.deepEqual(kinds('The wound healed slowly'), ['arrive:healed']);
+  assert.deepEqual(kinds('The lake froze overnight'), ['turn:froze']);
+  assert.deepEqual(kinds('The fire burned the dry fields'), ['vanish:burned'],
+    'burning something vanishes it; dry stays an adjective');
+  assert.deepEqual(kinds('A candle burned in the small home'), [],
+    'a burning candle is present, not vanishing');
+  assert.deepEqual(kinds('The old wall broke in the flood'), ['sink:broke'],
+    'the flood after a determiner is a noun, not a second event');
+  assert.deepEqual(kinds('The light disappeared over the river'),
+    ['vanish:disappeared'], 'the light is a noun here, not an arrival');
+  assert.deepEqual(kinds('The melted ice filled the bucket'), ['grow:filled'],
+    'state adjective melted enacts nothing');
+  assert.deepEqual(kinds('Prices will double next year'), [],
+    'future quantity change stays future');
+  assert.deepEqual(kinds('The river did not dry up that year'), [],
+    'negated drying does not happen');
+  assert.deepEqual(kinds('They built a dam to flood the fields'), [],
+    'purpose infinitive does not flood now');
+  const ownerWords = (line: string, cues: string[]) => {
+    const cast = cues.map(c => ({ key: c, cue: c }));
+    return cast.map(l => beatsForLayer(captionBeats(line, 6), line,
+      l, cast, 0, 0.6).map(x => x.word));
+  };
+  assert.deepEqual(ownerWords('The heat melted the ice on the roof',
+    ['heat', 'ice', 'roof']), [[], ['melted'], []],
+    'the ice melts, not the heat');
+  assert.deepEqual(ownerWords('The sun dried the wet clothes',
+    ['sun', 'clothes']), [[], ['dried']], 'the clothes dry, not the sun');
+  assert.deepEqual(ownerWords('They doubled the price of rice',
+    ['price', 'rice']), [['doubled'], []], 'the price doubles, not the rice');
+  assert.deepEqual(ownerWords('The river flooded the village fields',
+    ['river', 'fields']), [[], ['flooded']], 'the fields are flooded');
+});
+
+test('owner verdict: future time, destructive burn and everyday verbs answer rightly', () => {
+  // 2026-12-24 word-layer probe: "Tomorrow the boat sinks"
+  // and "next year prices rise" enacted now (future needed
+  // "will"); "the village burned to ashes" answered nothing
+  // (burn needed a plain object, so a place burning away sat
+  // still); "the gate shut / snow covered the trees / the
+  // river flowed / clouds gathered / the road widened" had
+  // no beat family at all; "Did the boat sink? The lighthouse
+  // rose" sank the boat (only a trailing "?" was checked).
+  const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
+  assert.deepEqual(kinds('Tomorrow the boat sinks beside the lighthouse'), [],
+    'tomorrow + present verb stays future');
+  assert.deepEqual(kinds('Next year prices rise in the market'), []);
+  assert.deepEqual(kinds('Prices double in a year in the market'), []);
+  assert.deepEqual(kinds('The boat sank yesterday, tomorrow it rises again'),
+    ['sink:sank'], 'past answers, tomorrow rise does not');
+  assert.deepEqual(kinds('Prices rise, next year they fall in the market'),
+    ['grow:rise'], 'comma makes next year the fall\'s, not the rise\'s');
+  assert.deepEqual(kinds('Tomorrow the tide rose over the harbour'),
+    ['grow:rose'], 'past verb is never future');
+  assert.deepEqual(kinds('The village burned to ashes in one night'),
+    ['vanish:burned'], 'a place burning away vanishes');
+  assert.deepEqual(kinds('The forest burned for nine days'), ['vanish:burned']);
+  assert.deepEqual(kinds('A candle burned in the small home'), [],
+    'a burning candle stays present');
+  assert.deepEqual(kinds('The gate shut behind the children'), ['vanish:shut']);
+  assert.deepEqual(kinds('Snow covered the pine trees'), ['vanish:covered']);
+  assert.deepEqual(kinds('The river flowed past the village'), ['turn:flowed']);
+  assert.deepEqual(kinds('Clouds gathered over the hills'), ['grow:gathered']);
+  assert.deepEqual(kinds('The road widened near the village'), ['grow:widened']);
+  assert.deepEqual(kinds('The mist lifted from the river'), ['vanish:lifted']);
+  assert.deepEqual(kinds('The workers cleared the road to the village'), [],
+    'clearing a road does not vanish it');
+  assert.deepEqual(kinds('The snow covered trees stood beside the village'), [],
+    'participle describing the trees is not the event');
+  assert.deepEqual(kinds('Did the boat sink? The lighthouse rose above the river'),
+    ['grow:rose'], 'questioned sink does not happen, answer rises');
+  const ownerWords = (line: string, cues: string[]) => {
+    const cast = cues.map(c => ({ key: c, cue: c }));
+    return cast.map(l => beatsForLayer(captionBeats(line, 6), line,
+      l, cast, 0, 0.6).map(x => x.word));
+  };
+  assert.deepEqual(ownerWords('The village burned to ashes beside the river',
+    ['village', 'river']), [['burned'], []], 'the village burns, not the river');
+  assert.deepEqual(ownerWords('Snow covered the pine trees beside the village',
+    ['snow', 'trees', 'village']), [[], ['covered'], []],
+    'the trees are covered, not the snow');
+  assert.deepEqual(ownerWords('The children shut the gate behind them',
+    ['children', 'gate']), [[], ['shut']], 'the gate shuts, not the children');
+  assert.deepEqual(ownerWords('The mist lifted and the river flowed again',
+    ['mist', 'river']), [['lifted'], ['flowed']],
+    'each everyday verb answers its own layer');
+});
+
+test('owner verdict: phrasal particle verbs answer on the thing that leaves or returns', () => {
+  // 2026-12-24 word-layer probe: "the boat was carried away",
+  // "the flood washed the village away", "the workers tore
+  // the bridge down", "she brought the boat back" answered
+  // nothing — the particle carries the change and the bare
+  // verb had no beat family, so the layer sat still through
+  // the line's whole change. "Blew the roof off" turned the
+  // wind instead of vanishing the roof.
+  const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
+  assert.deepEqual(kinds('The boat was carried away by the wave'), ['vanish:carried']);
+  assert.deepEqual(kinds('The flood washed the village away'), ['vanish:washed']);
+  assert.deepEqual(kinds('The workers tore the old bridge down'), ['vanish:tore']);
+  assert.deepEqual(kinds('They cut the tall trees down'), ['vanish:cut']);
+  assert.deepEqual(kinds('The house was knocked down by the storm'), ['vanish:knocked']);
+  assert.deepEqual(kinds('The roof was blown off in the night'), ['vanish:blown']);
+  assert.deepEqual(kinds('The boat drifted away from the lighthouse'), ['vanish:drifted'],
+    'away particle makes a leaving, not a turn in place');
+  assert.deepEqual(kinds('She brought the boat back to the harbour'), ['arrive:brought']);
+  assert.deepEqual(kinds('The letter was sent back to the village'), ['arrive:sent']);
+  assert.deepEqual(kinds('The boat carried the children across the river'), [],
+    'bare carry is transport, the boat stays present');
+  assert.deepEqual(kinds('They cut down on salt and sugar'), [],
+    'reduce idiom is not a felling');
+  assert.deepEqual(kinds('The cut down trees lay beside the road'), [],
+    'participle phrase describes the trees, not the event');
+  assert.deepEqual(kinds('The boat will be carried away tomorrow'), [],
+    'future phrasal change does not happen now');
+  assert.deepEqual(kinds('The boat was not carried away by the wave'), []);
+  assert.deepEqual(kinds('They built a dam to carry the water away'), [],
+    'purpose infinitive is an intention');
+  assert.deepEqual(kinds('Did the wave carry the boat away? The lighthouse rose'),
+    ['grow:rose'], 'questioned carrying does not happen, answer rises');
+  const ownerWords = (line: string, cues: string[]) => {
+    const cast = cues.map(c => ({ key: c, cue: c }));
+    return cast.map(l => beatsForLayer(captionBeats(line, 6), line,
+      l, cast, 0, 0.6).map(x => x.word));
+  };
+  assert.deepEqual(ownerWords('The wave carried the boat away', ['wave', 'boat']),
+    [[], ['carried']], 'the boat leaves, not the wave');
+  assert.deepEqual(ownerWords('The boat was carried away by the wave', ['boat', 'wave']),
+    [['carried'], []], 'passive subject owns its leaving');
+  assert.deepEqual(ownerWords('The wind blew the roof off the house',
+    ['wind', 'roof', 'house']), [[], ['blew'], []], 'the roof leaves, not the wind');
+  assert.deepEqual(ownerWords('She brought the boat back to the harbour',
+    ['boat', 'harbour']), [['brought'], []], 'the boat returns, not the harbour');
+  assert.deepEqual(ownerWords('The children were brought back to the village',
+    ['children', 'village']), [['brought'], []],
+    'the children return, the village is only where to');
+  assert.deepEqual(ownerWords('The stone rolled away down the hill', ['stone', 'hill']),
+    [['rolled'], []], 'the stone leaves, the hill is only the path');
+  assert.deepEqual(ownerWords('The workers cut down the trees and the bushes',
+    ['workers', 'trees', 'bushes']), [[], ['cut'], ['cut']],
+    'compound patient both fall');
+});
+
+test('owner verdict: direction phrasals answer, idiom readings do not', () => {
+  // 2026-12-24 word-layer probe: "the price went up", "the
+  // sun went down", "the candle went out", "she put out the
+  // lamp", "the house caught fire", "the grass burst into
+  // flames", "the river ran dry", "the money ran out", "the
+  // boat set out at dawn", "the rain set in", "the river
+  // slowed down" all answered nothing — everyday direction
+  // phrasals had no beat family, so the layer sat still
+  // through the line's whole change. The same particles in
+  // idiom readings must stay silent, and "leaves fell" must
+  // not turn the leaves before they fall.
+  const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
+  assert.deepEqual(kinds('The price went up again'), ['grow:went']);
+  assert.deepEqual(kinds('The sun went down behind the hills'), ['sink:went']);
+  assert.deepEqual(kinds('The candle went out in the wind'), ['vanish:went'],
+    'a burning thing going out vanishes');
+  assert.deepEqual(kinds('The boat went out to sea'), ['turn:went'],
+    'a boat going out departs, it does not vanish');
+  assert.deepEqual(kinds('She put out the lamp before sleeping'), ['vanish:put']);
+  assert.deepEqual(kinds('The lamp was put out by the keeper'), ['vanish:put'],
+    'passive subject is the thing extinguished');
+  assert.deepEqual(kinds('She put out her hand to the child'), [],
+    'putting out a hand is not extinguishing');
+  assert.deepEqual(kinds('He put the book out on the table'), []);
+  assert.deepEqual(kinds('The old house caught fire at midnight'), ['arrive:caught']);
+  assert.deepEqual(kinds('The dry grass burst into flames'), ['arrive:burst']);
+  assert.deepEqual(kinds('The river ran dry that summer'), ['sink:ran']);
+  assert.deepEqual(kinds('The money ran out before the month ended'),
+    ['vanish:ran', 'vanish:ended']);
+  assert.deepEqual(kinds('The children ran out of the house to play'), [],
+    'running out of a house is not a resource ending');
+  assert.deepEqual(kinds('The boat set out at dawn'), ['turn:set']);
+  assert.deepEqual(kinds('They set out the chairs for the meeting'), [],
+    'setting out chairs is arranging, not departing');
+  assert.deepEqual(kinds('The rain set in for the week'), ['arrive:set']);
+  assert.deepEqual(kinds('The river slowed down near the sea'), ['sink:slowed']);
+  assert.deepEqual(kinds('She was carried away by the music'), [],
+    'emotion idiom does not vanish her');
+  assert.deepEqual(kinds('The village was swept away by the flood'),
+    ['vanish:swept'], 'a real sweeping still vanishes the village');
+  assert.deepEqual(kinds('Leaves fell down from the tree'), ['sink:fell'],
+    'leaves is the thing falling, not a leaving verb');
+  assert.deepEqual(kinds('The boat leaves the harbour at dawn'), ['turn:leaves'],
+    'real leaving verb still answers');
+  assert.deepEqual(kinds('The price will go up tomorrow'), [],
+    'future direction does not happen now');
+  assert.deepEqual(kinds('The candle did not go out in the wind'), []);
+  assert.deepEqual(kinds('Did the price go up? The wages fell'), ['sink:fell'],
+    'questioned rise does not happen, answer falls');
+  assert.deepEqual(kinds('She went to put out the lamp'), [],
+    'purpose infinitive is an intention');
+  const ownerWords = (line: string, cues: string[]) => {
+    const cast = cues.map(c => ({ key: c, cue: c }));
+    return cast.map(l => beatsForLayer(captionBeats(line, 6), line,
+      l, cast, 0, 0.6).map(x => x.word));
+  };
+  assert.deepEqual(ownerWords('She put out the lamp before sleeping',
+    ['lamp', 'village']), [['put'], []], 'the lamp goes out, not the village');
+  assert.deepEqual(ownerWords('The lamp was put out by the keeper',
+    ['lamp', 'keeper']), [['put'], []], 'passive lamp owns its going out');
+  assert.deepEqual(ownerWords('The price of rice went up again',
+    ['price', 'rice']), [['went'], []], 'the price rises, not the rice');
+  assert.deepEqual(ownerWords('The sun went down behind the hills',
+    ['sun', 'hills']), [['went'], []], 'the sun sets, not the hills');
+  assert.deepEqual(ownerWords('The candle went out in the wind',
+    ['candle', 'wind']), [['went'], []], 'the candle vanishes, not the wind');
+  assert.deepEqual(ownerWords('The boat set out at dawn from the harbour',
+    ['boat', 'harbour']), [['set'], []], 'the boat departs, not the harbour');
+});
+
+test('owner verdict: takeoff, waking, switching and bursting answer rightly', () => {
+  // 2026-12-24 word-layer probe: "the plane took off", "the
+  // children woke up", "she sat down", "the soup cooled down",
+  // "the bottle burst", "the bird flew" answered nothing,
+  // while "prices came down" arrived upward, "the cat climbed
+  // down" grew, and "the lights went off" lit the lights —
+  // the layer sat still or moved against the line's change.
+  const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
+  assert.deepEqual(kinds('The plane took off at dawn'), ['grow:took']);
+  assert.deepEqual(kinds('The plane landed on the wet field'), ['arrive:landed']);
+  assert.deepEqual(kinds('She landed a job in the city'), [],
+    'landing a job is not a plane arriving');
+  assert.deepEqual(kinds('She took off his coat at the door'), ['vanish:took'],
+    'taking off a coat removes the coat, not a departure');
+  assert.deepEqual(kinds('Prices came down after the harvest'), ['sink:came'],
+    'coming down is a falling, not an arrival');
+  assert.deepEqual(kinds('The sun came up over the hills'), ['grow:came']);
+  assert.deepEqual(kinds('The issue came up in the meeting'), ['arrive:came'],
+    'an issue coming up arrives, it does not rise');
+  assert.deepEqual(kinds('The cat climbed down from the tree'), ['sink:climbed'],
+    'climbing down is not growing');
+  assert.deepEqual(kinds('The children woke up before sunrise'), ['arrive:woke']);
+  assert.deepEqual(kinds('The old man stood up slowly'), ['arrive:stood']);
+  assert.deepEqual(kinds('She sat down beside the river'), ['sink:sat']);
+  assert.deepEqual(kinds('The soup cooled down on the table'), ['sink:cooled']);
+  assert.deepEqual(kinds('The room warmed up by noon'), ['grow:warmed']);
+  assert.deepEqual(kinds('The bottle burst in the heat'), ['vanish:burst']);
+  assert.deepEqual(kinds('The bridge exploded in the night'), ['vanish:exploded']);
+  assert.deepEqual(kinds('The rope snapped under the load'), ['sink:snapped']);
+  assert.deepEqual(kinds('The river split into two channels'), ['turn:split']);
+  assert.deepEqual(kinds('The two villages merged into one town'), ['turn:merged']);
+  assert.deepEqual(kinds('The crowd burst into laughter'), ['arrive:burst']);
+  assert.deepEqual(kinds('The bird flew over the river'), ['turn:flew']);
+  assert.deepEqual(kinds('The fish swam under the bridge'), ['turn:swam']);
+  assert.deepEqual(kinds('The horse jumped over the fence'), ['turn:jumped']);
+  assert.deepEqual(kinds('She put down the basket'), ['sink:put']);
+  assert.deepEqual(kinds('He picked up the fallen book'), ['arrive:picked']);
+  assert.deepEqual(kinds('The lamp went on at dusk'), ['arrive:went']);
+  assert.deepEqual(kinds('The lights went off at midnight'), ['vanish:went'],
+    'the lights are the thing going off, not a lighting verb');
+  assert.deepEqual(kinds('She turned on the lamp'), ['arrive:turned']);
+  assert.deepEqual(kinds('He turned off the radio'), ['vanish:turned']);
+  assert.deepEqual(kinds('She went on talking for an hour'), [],
+    'going on talking switches nothing on');
+  assert.deepEqual(kinds('The meeting broke up at noon'), ['vanish:broke']);
+  assert.deepEqual(kinds('The ice broke up on the lake'), ['sink:broke'],
+    'ice breaking up sinks, it does not disperse');
+  assert.deepEqual(kinds('The fire died down slowly'), ['sink:died']);
+  assert.deepEqual(kinds('The noise faded away'), ['vanish:faded']);
+  assert.deepEqual(kinds('The boat slipped away from the shore'), ['vanish:slipped']);
+  assert.deepEqual(kinds('The landing was crowded with people'), [],
+    'a landing is a place, not an arrival');
+  assert.deepEqual(kinds('Tomorrow the plane will take off'), [],
+    'future takeoff does not happen now');
+  assert.deepEqual(kinds('The plane did not take off in the fog'), []);
+  assert.deepEqual(kinds('They waited to wake the children'), [],
+    'purpose infinitive is an intention');
+  const ownerWords = (line: string, cues: string[]) => {
+    const cast = cues.map(c => ({ key: c, cue: c }));
+    return cast.map(l => beatsForLayer(captionBeats(line, 6), line,
+      l, cast, 0, 0.6).map(x => x.word));
+  };
+  assert.deepEqual(ownerWords('She took off his coat at the door',
+    ['coat', 'door']), [['took'], []], 'the coat leaves, not the door');
+  assert.deepEqual(ownerWords('The plane took off at dawn',
+    ['plane', 'dawn']), [['took'], []], 'the plane departs, not the dawn');
+  assert.deepEqual(ownerWords('She turned off the lamp at midnight',
+    ['lamp', 'midnight']), [['turned'], []], 'the lamp goes out');
+  assert.deepEqual(ownerWords('She woke the children early',
+    ['children', 'village']), [['woke'], []], 'the children wake');
+  assert.deepEqual(ownerWords('She put down the basket beside the well',
+    ['basket', 'well']), [['put'], []], 'the basket is set down, not the well');
+  assert.deepEqual(ownerWords('Prices came down after the harvest',
+    ['prices', 'harvest']), [['came'], []], 'prices fall, not the harvest');
+  assert.deepEqual(ownerWords('The cat climbed down from the tree',
+    ['cat', 'tree']), [['climbed'], []], 'the cat descends, not the tree');
+});
+
+test('owner verdict: a beat moves only the object its verb is about', () => {
+  // 2026-12-24 word-layer round: every object layer answered
+  // every later change-verb softer — probe: "the boat sank
+  // beside the lighthouse, then the lighthouse rose" rose the
+  // boat back too (scale 0.958 -> 1.0 on the lighthouse's verb).
+  // The verb's clause names its owner; only that layer answers,
+  // full strength. A compound subject answers on both layers.
+  const caption = 'The boat sank beside the lighthouse, then the lighthouse rose above the river';
+  const { scenes: b } = enhanceGeneratedScenes([scene(caption, 6)], '16:9');
+  const objects = b[0].elements.filter(e =>
+    /-director-(subject|relation|relation-2|extra-\d+)$/.test(e.id));
+  const boat = objects.find(e => /Boat/.test(e.label))!;
+  const lighthouse = objects.find(e => /Lighthouse/.test(e.label))!;
+  const boatScale = boat.motionTracks?.scale ?? [];
+  assert.ok(boatScale.some(k => k.value < 0.94),
+    `boat sinks full on its own verb: ${JSON.stringify(boatScale)}`);
+  assert.ok(!boatScale.some(k => k.at > 0.5 && k.value > 0.97),
+    `boat does not rise on the lighthouse's verb: ${JSON.stringify(boatScale)}`);
+  assert.ok((lighthouse.motionTracks?.scale ?? []).some(k => k.value > 1.05),
+    'lighthouse rises full on its own verb');
+  assert.ok(!(lighthouse.motionTracks?.scale ?? []).some(k => k.value < 0.97),
+    'lighthouse does not sink on the boat\'s verb');
+  // Compound subject: both layers sink full, neither softer.
+  const both = enhanceGeneratedScenes(
+    [scene('The boat and the lighthouse sank below the river', 6)], '16:9').scenes[0];
+  for (const label of [/Boat/, /Lighthouse/]) {
+    const el = both.elements.filter(e =>
+      /-director-(subject|relation|relation-2|extra-\d+)$/.test(e.id))
+      .find(e => label.test(e.label))!;
+    assert.ok((el.motionTracks?.scale ?? []).some(k => k.value < 0.94),
+      `${label} compound subject sinks full`);
+  }
+  // Clause reading: coordinated verb keeps its subject (the
+  // river is what was crossed, not who sank); a pronoun points
+  // at the nearest named thing; a prepositional neighbour is
+  // not the subject.
+  const layers = [{ key: 'boat', cue: 'boat' },
+    { key: 'lighthouse', cue: 'lighthouse' }, { key: 'river', cue: 'river' }];
+  const ownerWords = (line: string) => layers.map(l =>
+    beatsForLayer(captionBeats(line, 6), line, l, layers, 0, 0.6)
+      .map(x => x.word));
+  assert.deepEqual(ownerWords('The boat crossed the river and sank'),
+    [['crossed', 'sank'], [], []], 'coordinated verb keeps boat');
+  assert.deepEqual(ownerWords('The river carried the boat as it sank'),
+    [['sank'], [], []], 'pronoun points at boat');
+  assert.deepEqual(ownerWords('The boat beside the lighthouse sank'),
+    [['sank'], [], []], 'prepositional neighbour is not subject');
+  // Transitive change: the object after the verb is what
+  // changes ("the wave sank the boat" — the boat sinks, not
+  // the wave; "the storm closed the market" — the market
+  // closes). Agent verbs keep their subject.
+  const cast = [{ key: 'boat', cue: 'boat' }, { key: 'wave', cue: 'wave' },
+    { key: 'market', cue: 'market' }, { key: 'storm', cue: 'storm' },
+    { key: 'river', cue: 'river' }];
+  const castWords = (line: string) => cast.map(l =>
+    beatsForLayer(captionBeats(line, 6), line, l, cast, 0, 0.6)
+      .map(x => x.word));
+  assert.deepEqual(castWords('The wave sank the boat beside the river'),
+    [['sank'], [], [], [], []], 'patient sinks, agent does not');
+  assert.deepEqual(castWords('The storm closed the market'),
+    [[], [], ['closed'], [], []], 'patient closes, agent does not');
+  assert.deepEqual(castWords('The boat sank and the market closed'),
+    [['sank'], [], ['closed'], [], []],
+    'coordinated clause subject is not a patient');
+  assert.deepEqual(castWords('The boat crossed the river'),
+    [['crossed'], [], [], [], []], 'agent verb keeps subject');
+});
+
+test('owner verdict: beyond-library subject keeps every planned layer on its word', () => {
+  // Live 9638a16 verdict: Qwen illustrating beyond library, then
+  // ONE illustration repeating, no composed scene. Probe: a
+  // five-layer plan over a drawn axolotl rendered only the
+  // axolotl + poster backdrop + headline — planned companions
+  // required a library captionHit the drawn subject never has,
+  // and plan layers past three were dropped outright.
+  const caption = 'The axolotl swam past the boat, the lighthouse, the village and the market as the river rose';
+  const line = { i: 0, role: 'hook', emotion: 'wonder', subject: 'axolotl',
+    action: 'swam', visual: 'axolotl', hero: '', eyebrow: '',
+    grammar: 'subject', transition: 'cut', camera: 'static',
+    cueWord: 'axolotl', sfx: null, bg: null, accent: null,
+    left: null, right: null, leftValue: null, rightValue: null,
+    value: null, items: [], layers: [
+      { object: 'axolotl', cueWord: 'axolotl', action: 'swam' },
+      { object: 'boat', cueWord: 'boat', action: 'passed' },
+      { object: 'lighthouse', cueWord: 'lighthouse', action: 'passed' },
+      { object: 'village', cueWord: 'village', action: 'passed' },
+      { object: 'market', cueWord: 'market', action: 'passed' },
+    ] };
+  const options = {
+    modelPlan: { topic: 'river', arc: 'journey', bgmMood: 'calm',
+      model: 'qwen3:4b', lines: [line] },
+    modelArt: { 0: { label: 'Axolotl',
+      imageUrl: 'data:image/svg+xml,%3Csvg/%3E' } },
+  } as Parameters<typeof enhanceGeneratedScenes>[2];
+  const { scenes: b } = enhanceGeneratedScenes([scene(caption, 6)], '16:9', options);
+  const objects = b[0].elements.filter(e =>
+    /-director-(subject|relation|relation-2|extra-\d+)$/.test(e.id));
+  assert.deepEqual(objects.map(e => e.label), [
+    'Director subject visual: Axolotl',
+    'Director subject visual: Boat',
+    'Director subject visual: Lighthouse',
+    'Director subject visual: Village',
+    'Director subject visual: Market',
+  ], `every planned layer is its own object: ${objects.map(e => e.label)}`);
+  const delays = objects.map(e => e.delay ?? 0);
+  assert.ok(delays.every((d, k) => k === 0 || d > delays[k - 1]),
+    `layers land in spoken-word order: ${delays}`);
+  assert.ok(!b[0].elements.some(e => e.label === 'Director headline'),
+    'composed objects need no headline');
+  assert.ok(!b[0].elements.some(e => e.label === 'Director backdrop: poster'),
+    'drawn subject scene gets no typography poster backdrop');
+});
+
+test('owner verdict live 9638a16: composed scenes, topic background, object motion', () => {
+  // Her 12-scene corporations build: one illustration repeating,
+  // several scenes with no object, faded white random background,
+  // and the single object had no animation at all.
+  const lines = ["There's a beautiful word that corporations have",
+    'become particularly fond of', 'Clean.', 'Clean energy',
+    'clean technology', 'clean transportation', 'a clean future',
+    'Put that word beside a product', 'paint the advertisement green',
+    'show a few mountains in the background',
+    'and suddenly an industrial corporation becomes a guardian of nature',
+    'But I have a question. Clean where?'];
+  const { scenes: b } = enhanceGeneratedScenes(
+    lines.map((l, i) => ({ ...scene(l, 3.2), id: `s${i}` })), '16:9');
+  const rgb = (h: string) => [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16));
+  const lum = (h: string) => { const [r, g, bl] = rgb(h);
+    return (0.2126 * r + 0.7152 * g + 0.0722 * bl) / 255; };
+  const sat = (h: string) => { const c = rgb(h);
+    return (Math.max(...c) - Math.min(...c)) / Math.max(1, Math.max(...c)); };
+  const primaries: string[] = [];
+  b.forEach((s, i) => {
+    const objects = s.elements.filter(e =>
+      /-director-(subject|relation|relation-2|extra-\d+)$/.test(e.id));
+    assert.ok(objects.length >= 2,
+      `scene ${i} "${s.caption}" composes >=2 objects, got ${objects.map(e => e.label)}`);
+    assert.equal(new Set(objects.map(e => e.label)).size, objects.length,
+      `scene ${i} objects are distinct`);
+    primaries.push(objects[0].label);
+    // Every object lives: entrance travel + a living loop.
+    for (const e of objects) {
+      assert.ok(e.loopAnimation && e.loopAnimation !== 'none',
+        `scene ${i} ${e.label} has a living loop`);
+      assert.notEqual(e.animation, 'fade',
+        `scene ${i} ${e.label} arrives with travel, not only fade`);
+    }
+    // Background: designed topic colour, never faded white/grey.
+    const stops = [...(s.backgroundGradient ?? '').matchAll(/#[0-9a-f]{6}/gi)]
+      .map(m => m[0]);
+    assert.equal(stops.length, 2);
+    assert.ok(lum(stops[0]) < 0.48,
+      `scene ${i} background not faded white: ${stops[0]} lum ${lum(stops[0]).toFixed(2)}`);
+    assert.ok(sat(stops[0]) > 0.14,
+      `scene ${i} background hue reads: ${stops[0]} sat ${sat(stops[0]).toFixed(2)}`);
+    // Background itself never moves.
+    assert.equal(s.cameraMotion?.enabled, false);
+    const backdrop = s.elements.find(e => e.id.endsWith('-backdrop'));
+    if (backdrop) {
+      assert.ok(!backdrop.loopAnimation || backdrop.loopAnimation === 'none',
+        `scene ${i} backdrop still`);
+      assert.ok(!backdrop.motionTracks, `scene ${i} backdrop no tracks`);
+    }
+  });
+  // Not one illustration repeating every scene.
+  assert.ok(new Set(primaries).size >= 6,
+    `primaries vary across scenes: ${primaries.join(' | ')}`);
+  // Objects establish early, not in the last half: played proof
+  // showed the hook empty for 1.4s and companions at 2.05s.
+  b.forEach((s, i) => {
+    const objects = s.elements.filter(e =>
+      /-director-(subject|relation|relation-2|extra-\d+)$/.test(e.id));
+    assert.ok(Math.min(...objects.map(e => e.delay ?? 9)) <= 0.85,
+      `scene ${i} first object establishes early`);
+    assert.ok(Math.max(...objects.map(e => e.delay ?? 9)) <= 1.9,
+      `scene ${i} all objects landed by mid-scene, delays ${objects.map(e => e.delay)}`);
+  });
+  // Closing question: no warm tan ground, no eyebrow naming a
+  // thing the line never says ("FACTORY" over "Clean where?").
+  const last = b[b.length - 1];
+  const [lr, lg, lb] = rgb(last.backgroundColor ?? '#000000');
+  assert.ok(!(lr > lg && lg > lb && lr - lb > 40),
+    `question close not warm tan: ${last.backgroundColor}`);
+  const eye = last.elements.find(e => e.label === 'Director eyebrow');
+  assert.ok(!eye || !/factory/i.test(eye.text ?? ''),
+    `eyebrow grounded in the line, got ${eye?.text}`);
+  // Deterministic topic world: same script, same backgrounds.
+  const again = enhanceGeneratedScenes(
+    lines.map((l, i) => ({ ...scene(l, 3.2), id: `s${i}` })), '16:9').scenes;
+  assert.deepEqual(again.map(s => s.backgroundGradient),
+    b.map(s => s.backgroundGradient), 'same script, same topic backgrounds');
+});
+
+test('owner verdict: primary drawn subject lives — loop on every drawn path', () => {
+  // Live 9638a16: "the entire video have only one object and
+  // which have no animation at all, no motion at all." The
+  // subject loop existed only on the subjectMotion path;
+  // comparison sides, model-grammar art, concept art, reacting
+  // people, compiled object planes and every fourth extra
+  // layer bypassed it and froze after their fade.
+  const living = (el: { loopAnimation?: string } | undefined, what: string) =>
+    assert.ok(el && el.loopAnimation && el.loopAnimation !== 'none',
+      `${what} carries a living loop, got ${el?.loopAnimation}`);
+  const modelLine = (over: object) => ({ i: 0, role: 'hook', emotion: 'wonder',
+    subject: 'axolotl', action: 'swam', visual: 'axolotl', hero: '', eyebrow: '',
+    grammar: 'subject', transition: 'cut', camera: 'static', cueWord: 'axolotl',
+    sfx: null, bg: null, accent: null, left: null, right: null,
+    leftValue: null, rightValue: null, value: null, items: [],
+    layers: [{ object: 'axolotl', cueWord: 'axolotl', action: 'swam' }], ...over });
+  const plan = (line: object) => ({ modelPlan: { topic: 'river', arc: 'journey',
+    bgmMood: 'calm', model: 'qwen3:4b', lines: [line] },
+    modelArt: { 0: { label: 'Axolotl',
+      imageUrl: 'data:image/svg+xml,%3Csvg/%3E',
+      left: { label: 'Axolotl',
+        imageUrl: 'data:image/svg+xml,%3Csvg/%3E' } } } }) as Parameters<typeof enhanceGeneratedScenes>[2];
+
+  // Beyond-library drawn subject: loop + entrance + tracks.
+  const drawn = enhanceGeneratedScenes(
+    [scene('The axolotl swam through the quiet water', 5)], '16:9',
+    plan(modelLine({}))).scenes[0];
+  const subject = drawn.elements.find(e => e.id.endsWith('-director-subject'));
+  living(subject, 'drawn subject');
+  assert.notEqual(subject?.animation, 'none', 'drawn subject arrives');
+  assert.ok(subject?.motionTracks
+    && Object.values(subject.motionTracks).some(k => k?.length),
+    'drawn subject carries motion tracks');
+
+  // Comparison: both drawn sides live, offset from each other.
+  const cmp = enhanceGeneratedScenes(
+    [scene('The axolotl is longer than the boat', 6)], '16:9',
+    plan(modelLine({ grammar: 'comparison', left: 'axolotl', right: 'boat',
+      leftValue: '2', rightValue: '1' }))).scenes[0];
+  const left = cmp.elements.find(e => e.id.endsWith('-director-cmp-left'));
+  const right = cmp.elements.find(e => e.id.endsWith('-director-cmp-right'));
+  living(left, 'comparison left'); living(right, 'comparison right');
+  assert.notEqual(left?.loopAnimation, right?.loopAnimation,
+    'comparison sides never move in lockstep');
+
+  // Model-grammar art is the primary drawn subject of its scene.
+  const gram = enhanceGeneratedScenes(
+    [scene('Forty taka bought the rice for the family', 5)], '16:9',
+    plan(modelLine({ grammar: 'data', subject: '', hero: '40 Taka',
+      cueWord: 'forty', value: '40', items: ['40 taka'], layers: [] }))).scenes[0];
+  living(gram.elements.find(e => e.id.includes('-director-model-')),
+    'model grammar art');
+
+  // Concept art likewise.
+  const concept = enhanceGeneratedScenes(
+    [scene('Patience carried the family through the long wait', 5)], '16:9',
+    plan(modelLine({ grammar: 'concept', subject: 'patience',
+      hero: 'Patience', cueWord: 'patience', layers: [] }))).scenes[0];
+  living(concept.elements.find(e => e.id.endsWith('-director-concept')),
+    'concept art');
+
+  // Compiled illustration: background plane still, object
+  // planes live.
+  const planes = [0, 1, 2].map(k => ({ id: `p${k}`, type: 'image',
+    label: `Sentence illustration / plane${k}`, fullBleed: true,
+    imageUrl: 'data:image/svg+xml,%3Csvg/%3E', x: 0, y: 0, width: 100,
+    height: 100, zIndex: k, opacity: 1, animation: 'fade', delay: 0,
+    hidden: false, locked: false })) as never[];
+  const compiled = enhanceGeneratedScenes(
+    [{ ...scene('Something entirely unnamed happened quietly', 5),
+      elements: planes }], '16:9').scenes[0];
+  const planeEls = compiled.elements.filter(e =>
+    e.label.startsWith('Sentence illustration /'));
+  assert.equal(planeEls[0]?.loopAnimation, 'none',
+    'compiled background plane never moves');
+  planeEls.slice(1).forEach((el, k) => living(el, `compiled object plane ${k + 1}`));
+
+  // Grief stays still: living motion is not forced motion.
+  const grief = enhanceGeneratedScenes(
+    [scene('The axolotl was gone and the water was silent', 5)], '16:9',
+    plan(modelLine({ emotion: 'sad' }))).scenes[0];
+  assert.equal(grief.elements.find(e =>
+    e.id.endsWith('-director-subject'))?.loopAnimation, 'none',
+    'grief subject stays still');
+});
+
+test('owner verdict: participle change answers, absent-then-present lands present', () => {
+  // 2026-12-24 word-layer round: perfect/passive narration
+  // ("has sunk", "was sunk", "has risen") produced NO beat —
+  // the object never answered its change-verb. And a thing
+  // first named absent ("No boat came… but the boat returned")
+  // entered on the absent mention, before the line brought it in.
+  const kinds = (line: string) => captionBeats(line, 6).map(b => `${b.kind}:${b.word}`);
+  assert.deepEqual(kinds('The boat has sunk beside the lighthouse'), ['sink:sunk']);
+  assert.deepEqual(kinds('The boat was sunk by the wave beside the lighthouse'), ['sink:sunk']);
+  assert.deepEqual(kinds('The lighthouse has risen above the village'), ['grow:risen']);
+  assert.deepEqual(kinds('The boat had fallen below the river'), ['sink:fallen']);
+  // Adjective participle is not an event; the real verb answers.
+  assert.deepEqual(kinds('The fallen lighthouse rose above the village'), ['grow:rose']);
+  // Negated/future participles stay unenacted.
+  assert.deepEqual(kinds('The boat has not sunk beside the lighthouse'), []);
+  assert.deepEqual(kinds('The boat will have sunk by tomorrow'), []);
+  // End to end: only the verb's owner answers the participle.
+  const { scenes: b } = enhanceGeneratedScenes(
+    [scene('The boat was sunk by the wave beside the lighthouse', 6)], '16:9');
+  const objects = b[0].elements.filter(e =>
+    /-director-(subject|relation|relation-2|extra-\d+)$/.test(e.id));
+  const boat = objects.find(e => /Boat/.test(e.label))!;
+  const lighthouse = objects.find(e => /Lighthouse/.test(e.label))!;
+  assert.ok((boat.motionTracks?.scale ?? []).some(k => k.value < 0.94),
+    'boat sinks on "was sunk"');
+  assert.ok(!(lighthouse.motionTracks?.scale ?? []).some(k => k.value < 0.97),
+    'lighthouse does not sink on the boat\'s participle');
+  // Absent-then-present: entrance waits for the present mention.
+  const late = enhanceGeneratedScenes(
+    [scene('No boat came that winter, but the boat returned beside the lighthouse in spring', 6)],
+    '16:9').scenes[0];
+  const lateBoat = late.elements.filter(e =>
+    /-director-(subject|relation|relation-2|extra-\d+)$/.test(e.id))
+    .find(e => /Boat/.test(e.label))!;
+  assert.ok((lateBoat.delay ?? 0) > 1.5,
+    `boat lands on its present mention, not "No boat": delay ${lateBoat.delay}`);
 });

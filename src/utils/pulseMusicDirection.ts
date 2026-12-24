@@ -23,9 +23,13 @@ export function directPulseMusic(scenes:readonly (Pick<Scene,'id'|'duration'>&Pa
  // Only the user's OWN music is preserved. An inbuilt library
  // track is not a choice to protect: Alisha 2026-12-24 heard the
  // inbuilt bed, called it useless, and royalty-free BGM must
- // actually replace it on regeneration/reload.
+ // actually replace it on regeneration/reload. But a config she
+ // explicitly chose/applied by hand (manualChoice: a library
+ // track she picked, VoxScore tuning, KinoDirector cap, or BGM
+ // switched off) is her manual edit — auto direction returning
+ // undefined leaves it exactly as she set it.
  const ownMusic=current?.enabled&&current.source==='custom'&&current.customAudioUrl&&!current.bgmCredits;
- if(!enabled||ownMusic||!scenes.length||entirelySilentDirection(scenes))return undefined;
+ if(!enabled||ownMusic||current?.manualChoice||!scenes.length||entirelySilentDirection(scenes))return undefined;
  const byId=new Map(cues.map(c=>[c.sceneId,c]));
  const weights=new Map<AudioEmotion,number>();let total=0;
  for(const s of scenes){if(!Number.isFinite(s.duration)||s.duration<=0)continue;const e=byId.get(s.id)?.emotion??'neutral';weights.set(e,(weights.get(e)??0)+s.duration);total+=s.duration;}

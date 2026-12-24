@@ -159,6 +159,6 @@ export function buildNarratedProcessScene(cues:readonly ProcessCue[], duration:n
    if(i)add({type:'image',label:prefix+' handoff',x:wide?geometry.x-5:29,y:wide?44:geometry.y-3,width:wide?5:6,height:wide?8:5,
     diagram:true,imageUrl:vectorUrl(doc(line(wide?'M 11 42 H 80 M 60 23 L 81 42 L 60 61':'M 50 11 V 67 M 29 48 L 50 70 L 71 48',water,9))),delay});
   }
-  return {id,title:'Narrated water process',duration,caption:text,captionRows:cues.map(({text,startSec,endSec})=>({text,startSec,endSec})),
+  return {id,title:'Narrated water process',duration,caption:text,captionRows:cues.map(({text,startSec,endSec,wordTimes})=>({text,startSec,endSec,wordTimes:wordTimes.map(w=>({...w}))})),
    backgroundType:'solid',backgroundColor:'#101D31',transition:'cut',elements};
 }

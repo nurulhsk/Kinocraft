@@ -40,3 +40,20 @@ test('owner verdict: event emotion beats scenery, valence follows subject',()=>{
  assert.equal(one('A candle burned in the small home'),'calm');
  assert.equal(one('No flood reached the village this year'),'calm');
 });
+test('owner verdict: disaster/relief events vote, scenery does not calm them',()=>{
+ const one=(caption:string)=>plan(caption)[0].emotion;
+ assert.equal(one('The bridge gave way and three workers were swept into the river'),'tension');
+ assert.equal(one('The forest burned for nine days and the villages choked on ash'),'tension');
+ assert.equal(one('Debt collectors knocked on the door every morning'),'tension');
+ assert.equal(one('Her hands shook as she opened the letter'),'tension');
+ assert.equal(one('The train was late and the platform filled with angry crowds'),'tension');
+ assert.equal(one('The factory promised jobs but the river turned black'),'tension');
+ assert.equal(one('The old woman waited at the station every evening for a son who never returned'),'sadness');
+ assert.equal(one('The children finally got clean water at school'),'hope');
+ assert.equal(one('The medicine reached the island just in time'),'hope');
+ assert.equal(one('The exam results came and the whole class cheered'),'hope');
+ assert.equal(one('After ten years the well was dug again and water returned'),'hope');
+ // Guards: domestic burning/sweeping stays calm.
+ assert.equal(one('A candle burned in the small home'),'calm');
+ assert.equal(one('She swept the floor of the quiet home in the morning'),'calm');
+});

@@ -285,7 +285,13 @@ export interface CanvasElement {
   zIndex: number;
 }
 
-export interface SceneCaptionRow {text:string;startSec:number;endSec:number}
+export interface SceneCaptionRow {text:string;startSec:number;endSec:number;
+  /** Verified spoken word onsets (scene-relative seconds) for this
+   * row, when the source cues carried them. Without them the
+   * karaoke highlight inside the row ran on estimated timing
+   * spread over the whole row, drifting from the spoken word
+   * whenever narration paused or rushed. */
+  wordTimes?: ReadonlyArray<{text:string;startSec:number;endSec:number}>}
 
 export interface Scene {
   /** PulseCut brain BGM section gain for this scene (0.8-1). */
@@ -325,11 +331,47 @@ export interface Scene {
   /** `type|label` keys of generated layers she deleted by hand:
    * regeneration must not bring them back. */
   manualDeleted?: string[];
+  /** Layer deletions from a scene whose line vanished in
+   * re-transcription, riding on a surviving carrier scene with
+   * the lost line's caption. Kept apart from manualDeleted: as a
+   * plain deletion record on the carrier it deleted the same-label
+   * layer in the CARRIER scene on the next build, a layer she
+   * never deleted there. Applied only when a generated caption
+   * matches the lost line again (it returned, possibly merged). */
+  manualOrphanDeleted?: { caption: string; keys: string[] }[];
+  /** Her scene choices (hand-set fields, manual transition, moved/
+   * restyled generated layers) from a scene whose line vanished in
+   * re-transcription, riding on a surviving carrier with the lost
+   * line's caption — same orphan rule as manualOrphanDeleted:
+   * never applied to the carrier, applied only when a generated
+   * caption matches the lost line again (it returned, possibly
+   * merged into a neighbour). Without this, a line that vanished
+   * for one build and returned on the next lost every choice she
+   * had made on it. */
+  manualOrphanChoices?: {
+    caption: string;
+    fields?: Record<string, unknown>;
+    transition?: TransitionType;
+    transitionDuration?: number;
+    elements?: CanvasElement[];
+    /** Her edited caption's origin and her hand-set scene order
+     * ride too: without them the returned scene matched nothing
+     * on the NEXT build (her caption != generated caption, count
+     * changed) and every choice reset again. */
+    captionOrigin?: string;
+    manualOrder?: number;
+  }[];
   /** Normalized captions of generated scenes she deleted by hand
    * (stored on a remaining scene): regeneration must not resurrect
    * them. Count-aware — deleting one of two same-caption scenes
    * removes only one. */
   manualDeletedScenes?: string[];
+  /** Normalized captions of generated scenes she deleted while this
+   * hand-added scene already existed (e.g. she duplicated a scene,
+   * then deleted the original): this scene must not cancel those
+   * deletion tombstones — only a scene she adds after a deletion
+   * counts as re-adding that caption. */
+  manualPreDeletionCaptions?: string[];
   /** Her hand-set position after reordering scenes: regeneration
    * keeps her order instead of snapping back to script order. */
   manualOrder?: number;
@@ -419,6 +461,7 @@ export interface BackgroundMusicConfig {
   customAudioUrl?: string;
   customWaveform?: number[];
   narrativeContinuity?: boolean; // opt-in automatic music intensity
+  manualChoice?: boolean; // she explicitly chose/applied this BGM config (track, tuning, or off) — auto music direction must not overwrite it on regeneration/reload
   sectionBeds?: { startSec: number; endSec: number; trackId: string; emotion?: string; url?: string; bedId?: string }[]; // emotion-section beds, crossfaded (pulseBgmSections); url = royalty-free bed
   bgmCredits?: string; // royalty-free bed licence/credit record (bgmLibrary)
   baseVolume: number; // 0 - 1

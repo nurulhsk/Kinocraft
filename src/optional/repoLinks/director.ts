@@ -165,9 +165,14 @@ export interface DesignWorld {
 }
 
 export const DESIGN_WORLDS: DesignWorld[] = [
+  // Owner verdict live 9638a16: faded whiteish full-white
+  // background is very bad, random and unrelated. No world is
+  // near-white paper any more — every ground is a designed
+  // mid/deep colour (editorial tan, swiss slate, warm clay,
+  // nature green) with light ink to match.
   { id: 'editorial-newspaper', name: 'Editorial newspaper',
-    bgVariants: [['#F7F1E3', '#EFE6D2'], ['#FBF7EC', '#F1E8D4'], ['#F3EBD8', '#E9DEC6']],
-    ink: '#1C1A15', accent: '#B33A2B', soft: '#8A7B5C', cardBg: '#FFFDF6', cardInk: '#1C1A15', panelBg: '#26221A',
+    bgVariants: [['#8A6F4D', '#6E5638'], ['#7D6547', '#5F4A30'], ['#96795A', '#775E3F']],
+    ink: '#FFF6E5', accent: '#FFC98A', soft: '#D8C3A5', cardBg: '#FFF6E5', cardInk: '#2A2118', panelBg: '#3A2E1E',
     pattern: 'dot-halftone', patternOpacity: 0.07, font: 'serif', headlineScale: 0.92,
     kicker: 'rule', align: 'left',
     frame: { frameBg: '#FFFDF6', frameStroke: '#1C1A15', radius: 4, shadow: false, strokeWidth: 4 },
@@ -182,16 +187,16 @@ export const DESIGN_WORLDS: DesignWorld[] = [
     motion: { headline: 'typewriter', hero: 'fade', card: 'slide-up', easing: 'ease-out', duration: 0.7 },
     transition: 'cut', rotateCards: -0.6, letterbox: false, folio: false, treatment: 'chalk' },
   { id: 'swiss-grid', name: 'Minimal Swiss grid',
-    bgVariants: [['#FAFAF7', '#F0F0EA'], ['#FFFFFF', '#F2F2EE'], ['#F6F6F2', '#EAEAE2']],
-    ink: '#111111', accent: '#D92B2B', soft: '#6B6B66', cardBg: '#111111', cardInk: '#FFFFFF', panelBg: '#111111',
+    bgVariants: [['#5B6B7C', '#43536A'], ['#52657A', '#3B4D63'], ['#64758A', '#4A5B70']],
+    ink: '#FFFFFF', accent: '#FF7A66', soft: '#C7D2DE', cardBg: '#FFFFFF', cardInk: '#16202C', panelBg: '#1C2733',
     pattern: 'iso-grid', patternOpacity: 0.08, font: 'display', headlineScale: 1.0,
     kicker: 'tag', align: 'left',
     frame: { frameBg: '#FFFFFF', frameStroke: '#111111', radius: 2, shadow: false, strokeWidth: 5 },
     motion: { headline: 'slide-left', hero: 'slide-left', card: 'slide-left', easing: 'ease-out', duration: 0.45 },
     transition: 'cut', rotateCards: 0, letterbox: false, folio: true, treatment: 'poster' },
   { id: 'warm-storybook', name: 'Warm storybook',
-    bgVariants: [['#FBEEDD', '#F6DDBE'], ['#FDF3E3', '#F8E3C4'], ['#F9E8D2', '#F2D3AC']],
-    ink: '#4A2E1B', accent: '#C65A2E', soft: '#D9A05B', cardBg: '#FFF9EF', cardInk: '#4A2E1B', panelBg: '#4A2E1B',
+    bgVariants: [['#A66A3F', '#7E4E28'], ['#9C6238', '#74461F'], ['#B27547', '#87552E']],
+    ink: '#FFF3E0', accent: '#FFD9A0', soft: '#EBC9A3', cardBg: '#FFF3E0', cardInk: '#4A2E1B', panelBg: '#4A2E1B',
     pattern: 'arch-portal', patternOpacity: 0.12, font: 'serif', headlineScale: 0.95,
     kicker: 'pill', align: 'center',
     frame: { frameBg: '#FFF9EF', frameStroke: '#C65A2E', radius: 42, shadow: true, strokeWidth: 6 },
@@ -222,8 +227,8 @@ export const DESIGN_WORLDS: DesignWorld[] = [
     motion: { headline: 'slide-left', hero: 'fade', card: 'slide-right', easing: 'linear', duration: 0.5 },
     transition: 'cut', rotateCards: 0, letterbox: false, folio: true, treatment: 'blueprint' },
   { id: 'nature-organic', name: 'Nature organic',
-    bgVariants: [['#EAF0E2', '#DCE8CC'], ['#F0F3E4', '#E2EBCF'], ['#E4EDDA', '#D2E2BE']],
-    ink: '#22351C', accent: '#4E7A3A', soft: '#9DBE8C', cardBg: '#FBFDF4', cardInk: '#22351C', panelBg: '#22351C',
+    bgVariants: [['#4E7A3A', '#375C2A'], ['#456E33', '#2F5224'], ['#578544', '#3E6630']],
+    ink: '#F2F7E8', accent: '#D9E8A8', soft: '#B9D29A', cardBg: '#F2F7E8', cardInk: '#22351C', panelBg: '#22351C',
     pattern: 'topography', patternOpacity: 0.08, font: 'serif', headlineScale: 0.95,
     kicker: 'pill', align: 'left',
     frame: { frameBg: '#FBFDF4', frameStroke: '#4E7A3A', radius: 30, shadow: true, strokeWidth: 5 },

@@ -217,11 +217,14 @@ export function CaptionRenderer({
     >
       <div
         style={{
-          // Balanced two-line wrap: long captions narrow to hug two
-          // even lines instead of stretching the pill frame-wide.
+          // Balanced two-line wrap: the visible chunk narrows to
+          // hug two even lines instead of stretching the pill
+          // frame-wide. Measured on the chunk on screen, not the
+          // whole caption — a 4-word chunk of a long line must not
+          // inherit the full line's width.
           maxWidth: (() => {
             const cap = `${Math.max(48, Math.min(96, styleConfig.maxWidthPct))}%`;
-            const ch = captionBalancedMaxWidthCh(caption);
+            const ch = captionBalancedMaxWidthCh(frame.visibleWords.map(w => w.displayText).join(' '));
             return ch ? `min(${cap}, ${ch}ch)` : cap;
           })(),
           backgroundColor: containerBg,

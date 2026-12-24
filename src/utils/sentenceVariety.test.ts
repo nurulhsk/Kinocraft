@@ -48,3 +48,24 @@ test('style depends on the script, not a house template', () => {
   assert.equal(climate, 'natural-green');
   assert.equal(new Set([money, village, history, science, climate]).size, 5);
 });
+
+test('owner verdict: previous scene subject never overrides this line, one illustration does not repeat', () => {
+  const caps = [
+    'The boat crossed the river beside the lighthouse',
+    'The village well had run dry in the summer',
+    'Neighbours queued for warm loaves at the bakery',
+    'The train pulled into the station at dawn',
+    'Rain filled the garden and the children laughed',
+    'A small radio repaired the silence in the room',
+  ];
+  const plans = planVideo(caps);
+  assert.equal(plans[0].family, 'ship-boat');
+  assert.notEqual(plans[1].family, 'ship-boat', 'well line must not draw the boat');
+  assert.notEqual(plans[2].family, 'ship-boat', 'bakery line must not draw the boat');
+  assert.equal(plans[3].family, 'train');
+  assert.notEqual(plans[4].family, 'train', 'rain line must not draw the train');
+  assert.ok(!['ship-boat', 'train'].includes(plans[5].family), 'radio line must not repeat a previous object');
+  // Pronoun/reference lines still inherit the subject they refer to.
+  const ref = planVideo(['The boat crossed the river', 'It sank slowly in the dark']);
+  assert.equal(ref[1].family, 'ship-boat');
+});

@@ -36,6 +36,16 @@ test('disabled/inbuilt old-project config re-directed to royalty, own custom pre
  const own={...createDefaultBackgroundMusicConfig(),source:'custom' as const,enabled:true,customAudioUrl:'blob:mine',bgmCredits:''};
  assert.equal(directPulseMusic(scenes,cues,true,own,null),undefined);
 });
+test('owner verdict: hand-chosen BGM survives regeneration, auto inbuilt still replaced',()=>{
+ // Library track she picked + VoxScore tuning she applied.
+ const hand={...createDefaultBackgroundMusicConfig('track-minimal-beat'),enabled:true,baseVolume:.21,reactiveEnabled:false,narrativeContinuity:false,manualChoice:true};
+ assert.equal(directPulseMusic(scenes,cues,true,hand,'track-minimal-beat'),undefined,'manual library pick not overwritten by auto bed');
+ // BGM she switched off stays off.
+ assert.equal(directPulseMusic(scenes,cues,true,{...hand,enabled:false},null),undefined,'manual off not re-enabled');
+ // Same config without the manual marker is an auto/inbuilt leftover: royalty bed still replaces it.
+ const {manualChoice:_m,...auto}=hand;
+ assert.match(directPulseMusic(scenes,cues,true,auto,'track-minimal-beat')?.customAudioUrl??'',/wikimedia/);
+});
 test('clear plurality mood wins the bed, not neutral (owner 2026-12-24)',()=>{
  const wonder=[
   {id:'a',caption:'Why does the ocean hide a secret world?',duration:6},

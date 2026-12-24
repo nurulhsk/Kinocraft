@@ -456,19 +456,23 @@ export function voiceEnergyIn(voice: VoiceTiming | undefined,
  * caller keeps its estimate. */
 export function voiceWordTime(voice: VoiceTiming | undefined,
   sceneStart: number, duration: number, estimateSec: number,
-  needle: string): number | null {
+  needle: string, occurrence = 0): number | null {
   if (!voice || duration <= 0) return null;
   const want = normWord(needle.split(/\s+/)[0] ?? '');
   if (want && voice.cues) {
-    for (const cue of voice.cues) {
-      if (cue.endSec < sceneStart || cue.startSec > sceneStart + duration) continue;
-      const hit = cue.wordTimes?.find(w => {
-        const t = normWord(w.text);
-        return t && (t === want || t.startsWith(want) || want.startsWith(t));
-      });
-      if (hit) return +Math.max(0.1, Math.min(duration - 0.5,
-        hit.startSec - sceneStart)).toFixed(2);
-    }
+    // Occurrence-aware: a repeated word ("rose … rose again")
+    // resolves to its own spoken time; if Whisper missed that
+    // mention, fall through to the waveform near the estimate
+    // instead of replaying the first mention's time.
+    const hits = voice.cues
+      .filter(cue => cue.endSec >= sceneStart && cue.startSec <= sceneStart + duration)
+      .flatMap(cue => cue.wordTimes ?? [])
+      .filter(w => { const t = normWord(w.text);
+        return !!t && (t === want || t.startsWith(want) || want.startsWith(t)); })
+      .sort((a, b) => a.startSec - b.startSec);
+    const hit = hits[occurrence];
+    if (hit) return +Math.max(0.1, Math.min(duration - 0.5,
+      hit.startSec - sceneStart)).toFixed(2);
   }
   const peaks = voicePeaksIn(voice, sceneStart, duration);
   if (!peaks.length) return null;
@@ -544,26 +548,135 @@ const PACE: Record<LineMeaning['emotion'], number> = {
   wonder: 1.0, fear: 1.25, joy: 0.75, sad: 1.4, urgent: 0.6, calm: 1.1,
 };
 
+/** The line's asserted motion verb, in spoken order. Entrance,
+ * exit and travel direction used to scan the WHOLE caption in
+ * fixed family priority — descent first — so any sinking word
+ * anywhere enacted on the subject: probe 2026-12-24 late,
+ * "Prices rose while wages fell", "The boat did not sink, it
+ * rose" and "Tomorrow the boat will sink" ALL entered
+ * slide-down, exited slide-down-out and travelled down. The
+ * verb that moves the object is the first one the line
+ * actually asserts: negated, future, purpose-infinitive and
+ * state-adjective verbs do not enact, a later clause's verb
+ * does not override the main clause, and a subordinate opener
+ * ("When the rain fell, the children ran home") hands the
+ * scene to its main clause. */
+export type MotionVerbFamily = 'descent' | 'bounce' | 'turn' | 'travel'
+  | 'leave' | 'rise' | 'open' | 'return';
+const MOTION_VERBS: [MotionVerbFamily, RegExp][] = [
+  ['descent', /^(?:fall|falls|fell|falling|drop|drops|dropped|sink|sinks|sank|sinking|descend|descends|descended|crash|crashed|collapse|collapsed)$/],
+  ['bounce', /^(?:bounce|bounces|bounced|jump|jumps|jumped|hop|hops|hopped|leap|leaps|leapt)$/],
+  ['turn', /^(?:turn|turns|turned|spin|spins|spun|rotate|rotates|rotated|twist|twisted|swing|swings|swung|changed|became|close|closes|closed)$/],
+  ['travel', /^(?:journey|travel|travels|travelled|traveled|cross|crosses|crossed|arrive|arrives|arrived|enter|enters|entered|come|comes|came|approach|approaches|approached|carries|carried|ran|run|runs|walk|walks|walked|ride|rides|rode|drive|drives|drove|flow|flows|flowed|march|marched|sail|sails|sailed|reached)$/],
+  ['leave', /^(?:leave|leaves|left|depart|departs|departed|gone|disappear|disappears|disappeared|vanish|vanishes|vanished)$/],
+  ['rise', /^(?:rise|rises|rising|rose|climb|climbs|climbed|grow|grows|grew|lift|lifts|lifted|soar|soars|soared|fly|flies|flew|launch|launches|launched|build|builds|built|stack|stacked)$/],
+  ['open', /^(?:open|opens|opened|reveal|reveals|revealed|unlock|unlocked|unfold|unfolded|bloom|blooms|bloomed)$/],
+  ['return', /^(?:return|returns|returned|retreat|retreats|retreated)$/],
+];
+/** First word of any given family that the line actually
+ * asserts, in spoken order — the shared scope reading behind
+ * entrance/exit/travel, PhysicsMotion casting and the
+ * follow-through answer. A negated, future, hoped-for,
+ * purpose-infinitive, stopped or state-adjective word does
+ * not enact; a later clause does not override the main one. */
+function firstAssertedWord<T extends string>(
+  caption: string, families: readonly (readonly [T, RegExp])[],
+): T | null {
+  // Words with clause-segment ids: negation/future scope stops
+  // at a comma or contrast word ("did not sink, it rose" —
+  // rose is asserted, sink is not).
+  const words: string[] = [];
+  const segment: number[] = [];
+  let seg = 0;
+  for (const tok of caption.toLowerCase().replace(/[’]/g, "'")
+    .match(/[a-z']+|[,;:—–]/g) ?? []) {
+    if (/^[,;:—–]$/.test(tok)) { seg++; continue; }
+    if (/^(?:but|yet|however)$/.test(tok)) seg++;
+    words.push(tok); segment.push(seg);
+  }
+  if (!words.length) return null;
+  // Subordinate opener: the main clause after the comma leads.
+  let start = 0;
+  if (/^(?:when|after|before|while|as|because|although|though|if|until|once|since)$/.test(words[0])) {
+    const comma = caption.indexOf(',');
+    if (comma > 0) {
+      const before = caption.slice(0, comma).toLowerCase()
+        .split(/[^a-z']+/).filter(Boolean).length;
+      if (before > 1 && before < words.length) start = before;
+    }
+  }
+  const scan = (from: number, to: number): T | null => {
+    for (let i = from; i < to; i++) {
+      const w = words[i];
+      const family = families.find(([, rx]) => rx.test(w))?.[0];
+      if (!family) continue;
+      // Clause window before the verb, inside its segment.
+      let lo = Math.max(from, i - 5);
+      while (lo < i && segment[lo] !== segment[i]) lo++;
+      const before = words.slice(lo, i);
+      // Negated verb does not enact ("did not sink", "never
+      // rose"); "not only sank" asserts.
+      if (before.some((b, k) => /^(?:not|never|no|n't)$/.test(b)
+        || b.endsWith("n't"))
+        && !before.some((b, k) => b === 'not' && before[k + 1] === 'only'))
+        continue;
+      // Future verb does not enact yet ("will sink", "going to
+      // fall", "hoped to rise"); aspectual "began to sink" does.
+      if (before.some(b => /^(?:will|would|shall)$/.test(b))) continue;
+      if (words[i - 1] === 'to' && /^(?:going|about|plans|planned|hoped|hopes|wanted|wants|expected|expects|intends|intended|tried|tries)$/.test(words[i - 2] ?? ''))
+        continue;
+      // Purpose infinitive does not enact ("built a dam to
+      // stop…" class); "began/started to sink" is the event.
+      if (words[i - 1] === 'to'
+        && !/^(?:began|begin|begins|started|start|starts)$/.test(words[i - 2] ?? ''))
+        continue;
+      // Time-word future with a present-tense verb ("Tomorrow
+      // the boat sinks") is not happening in this scene.
+      if (before.includes('tomorrow') && /(?:s|es)$/.test(w)
+        && !/(?:ss|us)$/.test(w)) continue;
+      // State adjective, not event ("the closed market opened"
+      // — only opened moves).
+      if (/^(?:the|a|an|this|that)$/.test(words[i - 1] ?? '')
+        && /(?:ed|en)$/.test(w)) continue;
+      // Stopped action does not enact ("the clock stopped
+      // ticking", "stopped from falling").
+      if (/^(?:stop|stopped|stops|ceased|ceases)$/.test(words[i - 1] ?? '')
+        || (/^(?:stop|stopped|ceased)$/.test(words[i - 2] ?? '')
+          && words[i - 1] === 'from')) continue;
+      return family;
+    }
+    return null;
+  };
+  return scan(start, words.length) ?? (start ? scan(0, start) : null);
+}
+
+export function assertedMotionVerb(caption: string): MotionVerbFamily | null {
+  return firstAssertedWord(caption, MOTION_VERBS);
+}
+
 function entranceFor(caption: string, meaning: LineMeaning, index: number): { animation: EntranceAnimation; easing: MotionEasing; reason: string } {
   // Owner verdict 2026-12-24 evening: every object had the same
   // zoom-shrink/pull animation and entrance/exit were not good.
-  // Auto entrances are now cast from the line's own verb — no
-  // zoom-in default anywhere (hook/question/urgency used to all
-  // zoom), so neighbouring objects arrive differently because
-  // their lines mean different things.
-  if (has(/\b(?:fall|falls|fell|falling|drop|drops|dropped|sink|sinks|sank|sinking|descend|descends|descended|down|below|crash|crashed|collapse|collapsed)\b/i, caption))
+  // Auto entrances are cast from the line's asserted verb (see
+  // assertedMotionVerb) — no zoom-in default anywhere
+  // (hook/question/urgency used to all zoom), so neighbouring
+  // objects arrive differently because their lines mean
+  // different things, and a negated/future/later-clause verb
+  // never moves the subject the wrong way.
+  const verb = assertedMotionVerb(caption);
+  if (verb === 'descent')
     return { animation: 'slide-down', easing: 'ease-in', reason: 'descent enters from above, accelerating like weight' };
-  if (has(/\b(?:bounce|bounces|bounced|jump|jumps|jumped|hop|hops|hopped|leap|leaps|leapt)\b/i, caption))
+  if (verb === 'bounce')
     return { animation: 'bounce-in', easing: 'bounce', reason: 'the verb itself bounces, so the object lands with a bounce' };
-  if (has(/\b(?:turn|turns|turned|spin|spins|spun|rotate|rotates|rotated|twist|twisted|swings?|swung|changed|became|closed|closes)\b/i, caption))
+  if (verb === 'turn')
     return { animation: 'rotate-in', easing: 'ease-out', reason: 'a turning/changing line arrives turning, settling upright' };
-  if (has(/\b(?:journey|travel|travels|travelled|traveled|across|cross|crosses|crossed|arrives?|arrived|enters?|entered|comes?|came|approaches?|approached|carries|carried|toward|towards|ran|walked|drove|sailed|flowed|reached)\b/i, caption))
+  if (verb === 'travel' || verb === 'return')
     return { animation: 'slide-right', easing: 'ease-out', reason: 'arrival/travel enters sideways, moving with the journey' };
-  if (has(/\b(?:leaves?|left|departs?|departed|gone|disappears?|disappeared|vanish\w*|fades? away|faded away)\b/i, caption))
+  if (verb === 'leave')
     return { animation: 'slide-left', easing: 'ease-out', reason: 'a leaving thing is already on its way out as it arrives' };
-  if (has(/\b(?:rise|rises|rising|rose|climb|climbs|climbed|grow|grows|grew|lift|lifts|lifted|soar|soars|soared|fly|flies|flew|launch|launched|build|builds|built|stack|stacked)\b/i, caption))
+  if (verb === 'rise')
     return { animation: 'slide-up', easing: 'ease-out', reason: 'rising subject enters upward and settles' };
-  if (has(/\b(?:open|opens|opened|reveal|reveals|unlock|unfold|bloom|blooms)\b/i, caption))
+  if (verb === 'open')
     return { animation: 'rotate-in', easing: 'ease-in-out', reason: 'an opening thing swings open a few degrees and settles' };
   if (meaning.emotion === 'joy') return { animation: 'pop', easing: 'spring', reason: 'joy pops in with a small overshoot' };
   if (meaning.emotion === 'urgent') return { animation: 'slide-left', easing: 'ease-out', reason: 'urgency cuts in fast from the side, no zoom swell' };
@@ -571,9 +684,16 @@ function entranceFor(caption: string, meaning: LineMeaning, index: number): { an
     // Owner 2026-12-24: blur doesn't fit this kind of video.
     // Grief/fear arrives as a slow clean fade, no blur, no bounce.
     return { animation: 'fade', easing: 'ease-in-out', reason: 'grief/fear arrives slowly, clean fade, no blur, no bounce' };
-  if (meaning.intent === 'question') return { animation: 'fade', easing: 'ease-in-out', reason: 'question arrives quietly and holds; the type asks, the object does not zoom' };
+  if (meaning.intent === 'question') return { animation: 'slide-up', easing: 'ease-out', reason: 'question object rises in gently and holds; the type asks, the object does not zoom' };
   if (index === 0) return { animation: 'slide-up', easing: 'ease-out', reason: 'hook rises into frame, no zoom push' };
-  return { animation: 'fade', easing: 'ease-out', reason: 'calm continuity fade' };
+  // Owner verdict live 9638a16: the single object had NO
+  // animation at all. Calm continuity was a fade on nearly
+  // every neutral line — entrance invisible, loop none. A
+  // calm object still ARRIVES: gentle travel, side rotated
+  // by scene so neighbours never enter the same way.
+  const calmEntrance = (['slide-up', 'slide-left', 'slide-right', 'pop'] as const)[index % 4];
+  return { animation: calmEntrance, easing: calmEntrance === 'pop' ? 'spring' : 'ease-out',
+    reason: 'calm object arrives with gentle travel, side rotated by scene — living, not forced' };
 }
 
 /** Third element in a composed scene answers from a different
@@ -583,10 +703,12 @@ function entranceFor(caption: string, meaning: LineMeaning, index: number): { an
  * keep the quiet fade and no loop; variation never forces
  * motion onto a heavy line. No zoom-shrink anywhere. */
 export function tertiaryMotionFor(
-  relation: { animation: EntranceAnimation; loopAnimation: LoopAnimation; exitAnimation: ExitAnimation },
+  relation: { animation: EntranceAnimation; loopAnimation: LoopAnimation; exitAnimation: ExitAnimation;
+    subjectAnimation?: EntranceAnimation; subjectLoopAnimation?: LoopAnimation;
+    subjectExitAnimation?: ExitAnimation; still?: boolean },
   emotion: LineMeaning['emotion'], index: number,
 ): { animation: EntranceAnimation; easing: MotionEasing; loopAnimation: LoopAnimation; loopSpeedFactor: number; exitAnimation: ExitAnimation } {
-  const heavy = emotion === 'sad' || emotion === 'fear';
+  const heavy = emotion === 'sad' || emotion === 'fear' || !!relation.still;
   // A fade relation (the common calm case) used to send every
   // third element in from the left and out to the left, scene
   // after scene — the same animation again. Rotate its side by
@@ -599,24 +721,41 @@ export function tertiaryMotionFor(
     'blur-in': 'fade', typewriter: 'fade', none: 'fade',
   };
   const loops: LoopAnimation[] = ['float', 'bob', 'sway'];
-  const loopAnimation: LoopAnimation = heavy || relation.loopAnimation === 'none'
-    ? relation.loopAnimation
-    : loops.includes(relation.loopAnimation)
-      ? loops[(loops.indexOf(relation.loopAnimation) + 1 + (index % 2)) % 3]
-      : relation.loopAnimation;
+  // The third layer lives on its own channel: never the
+  // relation loop, never the subject loop, and never an
+  // inherent subject loop (pulse/heartbeat/shimmer) copied
+  // onto a companion that is not a heart or a star. A relation
+  // carried by physics (loop none) does not freeze it either.
+  const loopChoices = loops.filter(l => l !== relation.loopAnimation
+    && l !== relation.subjectLoopAnimation);
+  const loopAnimation: LoopAnimation = heavy ? 'none'
+    : loopChoices[(index + 1) % loopChoices.length];
   const exits: Record<string, ExitAnimation> = {
     'slide-down-out': 'slide-left-out', 'slide-up-out': 'slide-right-out',
     'slide-right-out': 'slide-up-out', 'slide-left-out': 'fade-out',
     'rotate-out': 'slide-left-out', 'zoom-out': 'fade-out',
     'fade-out': heavy ? 'fade-out' : (['slide-left-out', 'slide-up-out', 'slide-right-out'] as const)[index % 3], none: 'none',
   };
+  let animation = entrance[relation.animation] ?? 'fade';
+  if (!heavy && animation === relation.subjectAnimation) {
+    const sides = (['slide-left', 'slide-up', 'slide-right', 'pop'] as const)
+      .filter(a => a !== relation.animation && a !== relation.subjectAnimation);
+    animation = sides[index % sides.length];
+  }
+  let exitAnimation = exits[relation.exitAnimation] ?? 'fade-out';
+  if (!heavy && exitAnimation !== 'none'
+    && exitAnimation === relation.subjectExitAnimation) {
+    const sides = (['slide-left-out', 'slide-up-out', 'slide-right-out'] as const)
+      .filter(a => a !== relation.exitAnimation && a !== relation.subjectExitAnimation);
+    exitAnimation = sides[index % sides.length];
+  }
   return {
-    animation: entrance[relation.animation] ?? 'fade',
-    easing: 'ease-out',
+    animation,
+    easing: animation === 'pop' ? 'spring' : 'ease-out',
     loopAnimation,
-    // Offset pace so the two living layers never breathe in sync.
+    // Offset pace so the living layers never breathe in sync.
     loopSpeedFactor: 0.82,
-    exitAnimation: exits[relation.exitAnimation] ?? 'fade-out',
+    exitAnimation,
   };
 }
 
@@ -625,15 +764,17 @@ export function tertiaryMotionFor(
  * zooms away, grief/fear only fades — never a baseless exit. */
 export function exitFor(caption: string, meaning: LineMeaning): ExitAnimation {
   // No auto zoom-out either (owner 2026-12-24: same zoom-shrink
-  // on every object, exit included). The leave follows the verb.
-  if (has(/\b(?:sink|sinks|sank|sinking|descend|descends|descended|fall|falls|fell|falling|drop|drops|dropped|collapse|collapsed|below|deeper)\b/i, caption)) return 'slide-down-out';
-  // The leave continues the verb (exit family completed
-  // 2026-12-24): rising keeps rising out, turning turns out,
-  // returning goes back the way it came.
-  if (has(/\b(?:rise|rises|rising|rose|climb|climbs|climbed|soar|soars|soared|fly|flies|flew|launch|launches|launched|lift|lifts|lifted|grow|grows|grew)\b/i, caption)) return 'slide-up-out';
-  if (has(/\b(?:turn|turns|turned|spin|spins|spun|rotate|rotates|rotated|twist|twisted|swings?|swung|changed|became|closed|closes)\b/i, caption)) return 'rotate-out';
-  if (has(/\b(?:return|returns|returned|back home|comes back|came back|retreat|retreats)\b/i, caption)) return 'slide-left-out';
-  if (has(/\b(?:journey|travel|travels|travelled|across|crossed|away|leaves|left|passed|moving on|departs?|departed|gone|disappeared|vanished|ran|walked|drove|sailed|flowed)\b/i, caption)) return 'slide-right-out';
+  // on every object, exit included). The leave continues the
+  // line's asserted verb (exit family completed 2026-12-24):
+  // rising keeps rising out, turning turns out, returning goes
+  // back the way it came — and a negated/future/later-clause
+  // sinking word no longer drags a rising subject down-out.
+  const verb = assertedMotionVerb(caption);
+  if (verb === 'descent') return 'slide-down-out';
+  if (verb === 'rise') return 'slide-up-out';
+  if (verb === 'turn' || verb === 'open') return 'rotate-out';
+  if (verb === 'return') return 'slide-left-out';
+  if (verb === 'travel' || verb === 'leave') return 'slide-right-out';
   if (meaning.emotion === 'joy') return 'slide-right-out'; // joy dances off sideways
   return 'fade-out'; // urgency/grief/question: clean fade, no shrink
 }
@@ -653,13 +794,17 @@ export function exitTimingFor(caption: string, meaning: LineMeaning, duration: n
   outgoing: TransitionType = 'cut'):
   { subjectSec: number; relationSec: number; typeSec: number;
     subjectAnimation: ExitAnimation; relationAnimation: ExitAnimation; reason: string } {
-  const base = has(/\b(?:sink|sinking|descend|fall|falls|fell|drop|drops|below|deeper)\b/i, caption) ? 0.62
-    : has(/\b(?:journey|travel|across|away|leaves|left|passed|moving on)\b/i, caption) ? 0.55
-    : meaning.emotion === 'sad' ? 0.8
-    : meaning.emotion === 'fear' ? 0.68
+  const verb = assertedMotionVerb(caption);
+  const base = verb === 'descent' ? 0.5
+    : verb === 'travel' || verb === 'leave' ? 0.45
+    : meaning.emotion === 'sad' ? 0.65
+    : meaning.emotion === 'fear' ? 0.55
     : meaning.emotion === 'urgent' ? 0.3
     : meaning.emotion === 'joy' ? 0.36
-    : meaning.emotion === 'wonder' ? 0.58 : 0.5;
+    // Played proof 2026-12-24: 0.5-0.66s exits emptied the
+    // frame well before the cut — the scene read bare at its
+    // end. Exits stay paced/staggered, just not scene-eating.
+    : meaning.emotion === 'wonder' ? 0.45 : 0.38;
   const cap = Math.max(0.26, duration * (duration < 1.6 ? 0.22 : 0.3));
   const fit = (sec: number) => snapFrameTime(Math.max(0.24, Math.min(sec, cap)));
   // Transition-aware exit (double-fade flaw): the outgoing scene
@@ -674,13 +819,26 @@ export function exitTimingFor(caption: string, meaning: LineMeaning, duration: n
   const frameCarries = outgoing !== 'cut';
   const layerExit = frameCarries ? 'none' as const : exitFor(caption, meaning);
   // Relation leaves its own way, not a copy of the subject's exit
-  // (owner 2026-12-24: same animation on every object): when the
-  // subject only fades, a wonder/joy answer drifts off sideways
-  // and a rising line's answer settles down out of frame.
+  // (owner 2026-12-24: same animation on every object). Probe:
+  // every verb line gave BOTH objects the verb's exit — the
+  // lighthouse slid down because the boat sank, the village
+  // rose out because the kite rose. The verb exit belongs to
+  // the subject; the companion answers on a different channel
+  // (sideways drift / settle / turn), grief/fear keep the
+  // shared quiet fade, and a fading subject's wonder/joy
+  // answer still drifts off sideways.
+  const relationAnswer: Partial<Record<ExitAnimation, ExitAnimation>> = {
+    'slide-down-out': 'slide-right-out',
+    'slide-up-out': 'slide-down-out',
+    'rotate-out': 'slide-left-out',
+    'slide-left-out': 'slide-down-out',
+    'slide-right-out': 'slide-up-out',
+  };
   const relationExit = frameCarries ? 'none' as const
-    : layerExit !== 'fade-out' ? layerExit
+    : meaning.emotion === 'sad' || meaning.emotion === 'fear' ? layerExit
+    : layerExit !== 'fade-out' ? (relationAnswer[layerExit] ?? layerExit)
     : meaning.emotion === 'wonder' || meaning.emotion === 'joy' ? 'slide-right-out' as const
-    : has(/\b(?:rise|rises|rising|climb|grow|grows|soar|fly|launch)\b/i, caption) ? 'slide-down-out' as const
+    : verb === 'rise' ? 'slide-down-out' as const
     : layerExit;
   return {
     subjectSec: fit(base), relationSec: fit(base + 0.1), typeSec: fit(base + 0.18),
@@ -701,7 +859,10 @@ export function exitTimingFor(caption: string, meaning: LineMeaning, duration: n
  * scene whose transition became a hard cut gets its paced exit
  * back. Background/song-dim hold to the cut either way. */
 const TYPE_EXIT_LABELS = /eyebrow|headline|text scrim|comparison (?:left|right|vs)$/i;
-const HOLD_EXIT_LABELS = /background|song dim/i;
+// Backdrop/grade are the still ground: they hold to the cut,
+// never fade out leaving an empty gradient frame (played
+// proof 2026-12-24: last frame of every scene was bare).
+const HOLD_EXIT_LABELS = /background|backdrop|grade overlay|song dim/i;
 export function reconcileExitWithTransition(scene: Scene,
   outgoing: TransitionType): Scene {
   const frameCarries = outgoing !== 'cut';
@@ -781,41 +942,125 @@ const LOOP_BY_KIND: Partial<Record<SubjectKind, LoopAnimation>> = {
   music: 'pulse', solar: 'pulse', volcano: 'pulse',
 };
 
+/** Is a named atmosphere/action actually present in this
+ * scene, occurrence by occurrence, last mention wins? The
+ * earned-loop and particle casts used to scan the WHOLE
+ * caption by keyword, so probe 2026-12-24 late: "the rain
+ * stopped", "no rain came", "tomorrow the rain will come",
+ * "they waited for the rain" and "a storm of anger" ALL
+ * rained particles over the scene; "the fire went out" kept
+ * its embers, "a sea of faces" bubbled, a cancelled
+ * celebration sparked. The loop gates had the same flaw:
+ * "no wind" swayed the forest, "no beat" pulsed the music,
+ * a bee that could not fly bobbed. A negated, ended,
+ * awaited, future, conditional or metaphor mention is not
+ * present; a later present mention ("rain stopped, then
+ * rain fell again") is. */
+function mentionState(caption: string, wordRx: RegExp): 'present' | 'absent' | 'none' {
+  const words: string[] = [];
+  const segment: number[] = [];
+  let seg = 0;
+  for (const tok of caption.toLowerCase().replace(/[’]/g, "'")
+    .match(/[a-z']+|[,;:—–]/g) ?? []) {
+    if (/^[,;:—–]$/.test(tok)) { seg++; continue; }
+    if (/^(?:but|yet|however)$/.test(tok)) seg++;
+    words.push(tok); segment.push(seg);
+  }
+  let state: 'present' | 'absent' | 'none' = 'none';
+  for (let i = 0; i < words.length; i++) {
+    if (!wordRx.test(words[i])) continue;
+    let lo = Math.max(0, i - 5);
+    while (lo < i && segment[lo] !== segment[i]) lo++;
+    const before = words.slice(lo, i);
+    let hi = Math.min(words.length, i + 5);
+    while (hi > i + 1 && segment[hi - 1] !== segment[i]) hi--;
+    const after = words.slice(i + 1, hi);
+    const absent =
+      // Metaphor head: "storm of anger", "sea of faces".
+      (/^(?:storm|sea|wave|fire|flood|spring|rain|snow)$/.test(words[i])
+        && words[i + 1] === 'of')
+      // Negated: "no rain", "had no beat", "could not fly".
+      || before.some(b => /^(?:no|not|never|without)$/.test(b) || b.endsWith("n't"))
+      // Ended: "rain stopped", "fire went out", "celebration
+      // was cancelled", "sea was gone", "factory closed".
+      || after.some(a => /^(?:stopped|ended|ceased|gone|cancelled|canceled|died|vanished|disappeared|dried|closed|shut)$/.test(a))
+      // The ending just before the action word: "radar stopped
+      // scanning", "the closed factory" — the action after an
+      // ending in its own clause is not happening either.
+      || before.slice(-3).some(b => /^(?:stopped|ended|cancelled|canceled|closed)$/.test(b))
+      || (after[0] === 'went' && after[1] === 'out')
+      || (after[0] === 'burned' && after[1] === 'out')
+      // Not yet: awaited, conditional, or future in its clause
+      // ("waited for the rain", "if rain comes", "tomorrow the
+      // rain will come", "snow will fall tomorrow").
+      || before.some(b => /^(?:waited|waiting|hoped|hoping|prayed|praying|if|whether|tomorrow|will|would|shall)$/.test(b))
+      || after.some(a => /^(?:tomorrow|will|would|shall)$/.test(a));
+    state = absent ? 'absent' : 'present';
+  }
+  return state;
+}
+const presentMention = (caption: string, wordRx: RegExp) =>
+  mentionState(caption, wordRx) === 'present';
+
 /** Owner verdict 2026-12-24: forcibly animating something makes
  * the video odd. A loop is earned by the line, never by kind
  * alone — a market/animal/sport object does not bob just for
  * existing, music does not pulse without a beat in the words,
  * trees sway only when wind is named. Inherent life stays:
- * a heart beats, a glowfish glows, stars shimmer. */
+ * a heart beats, a glowfish glows, stars shimmer. The earning
+ * word must be PRESENT (see mentionState): no wind, no sway;
+ * no beat, no pulse; a bee that cannot fly does not bob —
+ * its torn wings are not flight. */
 function earnedLoop(caption: string, kind: SubjectKind | null): LoopAnimation {
   if (!kind) return 'none';
   const loop = LOOP_BY_KIND[kind];
   if (!loop) return 'none';
   if (kind === 'heart' || kind === 'glowfish' || kind === 'space' || kind === 'marsmap') return loop;
   if (loop === 'float')
-    return has(/\b(?:float\w*|drift\w*|swim\w*|bob\w*|wave\w*|underwater|beneath|below the|deep|dive\w*|sank|sink\w*)\b/i, caption) ? loop : 'none';
+    return presentMention(caption, /^(?:float\w*|drift\w*|swim\w*|bob\w*|wave\w*|underwater|beneath|deep|dive\w*|sank|sink\w*)$/) ? loop : 'none';
   if (loop === 'sway')
-    return has(/\b(?:wind|breeze|sway\w*|rustl\w*|storm|gust\w*)\b/i, caption) ? loop : 'none';
+    return presentMention(caption, /^(?:wind|breeze|sway\w*|rustl\w*|storm|gust\w*)$/) ? loop : 'none';
   if (loop === 'bob')
-    return has(/\b(?:fly\w*|flew|buzz\w*|hover\w*|flutter\w*|wing\w*)\b/i, caption) ? loop : 'none';
+    return presentMention(caption, /^(?:fly\w*|flew|buzz\w*|hover\w*|flutter\w*)$/) ? loop : 'none';
   if (loop === 'pulse')
-    return has(/\b(?:beat\w*|rhythm|pulse|drum\w*|glow\w*|shine\w*|shining|radiat\w*|erupt\w*|lava|throb\w*)\b/i, caption) ? loop : 'none';
+    return presentMention(caption, /^(?:beat\w*|rhythm|pulse|drum\w*|glow\w*|shine\w*|shining|radiat\w*|erupt\w*|lava|throb\w*)$/) ? loop : 'none';
   return 'none';
 }
 
+/** PhysicsMotion is cast from the line's first ASSERTED
+ * physical verb, in spoken order — never from a whole-caption
+ * keyword scan. Probe 2026-12-24 late: "the ball did not
+ * fall", "tomorrow the bridge will collapse", "hoped the kite
+ * would bounce" and "the clock stopped ticking" all cast
+ * physics for an action the line says is not happening, and
+ * bare nouns cast it with no action at all ("the ball sat
+ * still" bounced, "drew a circle on the map" orbited). The
+ * relation object then spent the scene obeying physics the
+ * script never asked for, its living loop stood down. */
+const PHYSICS_VERBS = [
+  ['gravity', /^(?:fall|falls|fell|falling|drop|drops|dropped|crash|crashes|crashed|collapse|collapses|collapsed|plunge|plunges|plunged)$/],
+  ['bounce', /^(?:bounce|bounces|bounced|bouncing|jump|jumps|jumped|hop|hops|hopped)$/],
+  ['pendulum', /^(?:swing|swings|swung|swinging|tick|ticks|ticked|ticking)$/],
+  ['orbit', /^(?:orbit|orbits|orbited|orbiting|revolve|revolves|revolved)$/],
+  ['oscillate', /^(?:shake|shakes|shook|shaking|tremble|trembles|trembled|vibrate|vibrates|vibrated|quake|quakes|wobble|wobbles|wobbled)$/],
+] as const;
 function physicsFor(caption: string, meaning: LineMeaning): { physics?: PhysicsSettings; reason?: string } {
   const mk = (p: PhysicsSettings, reason: string) => ({ physics: normalizePhysics(p), reason });
-  if (has(/\b(?:fall|falls|fell|drop|drops|crash|collapse|plunge)\b/i, caption))
-    return mk({ mode: 'gravity', amplitude: 10, speed: 0.55, damping: 0.4, restitution: 0.3, angle: 0 }, 'falling object obeys gravity');
-  if (has(/\b(?:bounce|bounces|ball|jump|jumps|hop)\b/i, caption))
-    return mk({ mode: 'bounce', amplitude: 9, speed: 0.8, damping: 0.3, restitution: 0.62, angle: 0 }, 'bouncing object loses energy each bounce');
-  if (has(/\b(?:swing|swings|pendulum|clock|tick|tock)\b/i, caption))
-    return mk({ mode: 'pendulum', amplitude: 7, speed: 0.6, damping: 0.25, restitution: 0.5, angle: 22 }, 'swinging object decays like a pendulum');
-  if (has(/\b(?:orbit|orbits|circle|circles|around the|revolv\w*)\b/i, caption))
-    return mk({ mode: 'orbit', amplitude: 5, speed: 0.45, damping: 0.3, restitution: 0.5, angle: 0 }, 'orbiting object circles its centre');
-  if (has(/\b(?:shake|shakes|tremble|vibrat\w*|quake|wobble)\b/i, caption))
-    return mk({ mode: 'oscillate', amplitude: 2.2, speed: 1.6, damping: 0.5, restitution: 0.4, angle: 0 }, 'trembling object oscillates and settles');
-  if (meaning.emotion === 'joy' && has(/\b(?:celebrat\w*|festival|dance|dancing|cheer\w*)\b/i, caption))
+  switch (firstAssertedWord(caption, PHYSICS_VERBS)) {
+    case 'gravity':
+      return mk({ mode: 'gravity', amplitude: 10, speed: 0.55, damping: 0.4, restitution: 0.3, angle: 0 }, 'falling object obeys gravity');
+    case 'bounce':
+      return mk({ mode: 'bounce', amplitude: 9, speed: 0.8, damping: 0.3, restitution: 0.62, angle: 0 }, 'bouncing object loses energy each bounce');
+    case 'pendulum':
+      return mk({ mode: 'pendulum', amplitude: 7, speed: 0.6, damping: 0.25, restitution: 0.5, angle: 22 }, 'swinging object decays like a pendulum');
+    case 'orbit':
+      return mk({ mode: 'orbit', amplitude: 5, speed: 0.45, damping: 0.3, restitution: 0.5, angle: 0 }, 'orbiting object circles its centre');
+    case 'oscillate':
+      return mk({ mode: 'oscillate', amplitude: 2.2, speed: 1.6, damping: 0.5, restitution: 0.4, angle: 0 }, 'trembling object oscillates and settles');
+  }
+  if (meaning.emotion === 'joy'
+    && firstAssertedWord(caption, [['spring',
+      /^(?:celebrate|celebrates|celebrated|celebrating|dance|dances|danced|dancing|cheer|cheers|cheered|cheering)$/]] as const))
     return mk({ mode: 'spring', amplitude: 4, speed: 0.9, damping: 0.35, restitution: 0.6, angle: 0 }, 'celebration springs with overshoot');
   return {};
 }
@@ -824,77 +1069,128 @@ function particlesFor(caption: string, kind: SubjectKind | null, seed: number, a
   { particles?: ParticleSettings; reason?: string } {
   const mk = (p: ParticleSettings, reason: string) => ({ particles: normalizeParticles(p), reason });
   const base = { seed: seed + 11, color: accent };
-  // Atmosphere only when the line names it; counts capped (low-end).
-  if (has(/\b(?:rain|raining|monsoon|downpour|storm)\b/i, caption) || kind === 'rain')
+  // Atmosphere only when the line names it PRESENT (see
+  // mentionState): ended/negated/awaited/future/metaphor
+  // weather does not fall over the scene, and a subject kind
+  // never resurrects an atmosphere the line says is absent
+  // ("the volcano slept, no lava" casts no embers). A place
+  // noun alone is not its atmosphere either — a factory is
+  // not smoke, winter is not snowfall, "old" is not dust;
+  // the kind still casts when the line does not deny it.
+  // Counts capped (low-end).
+  const casts = (wordRx: RegExp, kindCast: boolean) => {
+    const state = mentionState(caption, wordRx);
+    return state === 'present' || (kindCast && state !== 'absent');
+  };
+  if (casts(/^(?:rain|raining|monsoon|downpour|storm)$/, kind === 'rain'))
     return mk({ ...base, kind: 'rain', count: 90, speed: 1, size: 2.2, color: '#A8D8FF' }, 'rain the line names');
-  if (has(/\b(?:snow|snowing|frost|winter|fog)\b/i, caption) || kind === 'winter')
+  if (casts(/^(?:snow|snowing|frost|fog)$/, kind === 'winter'))
     return mk({ ...base, kind: 'snow', count: 70, speed: 0.7, size: 2.6, color: '#FFFFFF' }, 'snow/fog atmosphere');
-  if (has(/\b(?:underwater|ocean|sea|bubbles?|dive|diver|submarine|snailfish|trench|abyss)\b/i, caption)
-    || (kind && ['sea', 'diver', 'submarine', 'snailfish', 'trench', 'everest', 'titanic', 'glowfish'].includes(kind)))
+  if (casts(/^(?:underwater|ocean|sea|bubbles?|dive|diver|submarine|snailfish|trench|abyss)$/,
+    !!kind && ['sea', 'diver', 'submarine', 'snailfish', 'trench', 'everest', 'titanic', 'glowfish'].includes(kind)))
     return mk({ ...base, kind: 'bubbles', count: 46, speed: 0.55, size: 2.4, color: '#BFE9FF' }, 'rising bubbles in the underwater world');
-  if (has(/\b(?:stars?|galaxy|universe|night sky|space|mars|planet)\b/i, caption) || kind === 'space' || kind === 'marsmap')
+  if (casts(/^(?:stars?|galaxy|universe|mars|planet)$/, kind === 'space' || kind === 'marsmap'))
     return mk({ ...base, kind: 'stars', count: 80, speed: 0.5, size: 1.8, color: '#FFFFFF' }, 'starfield');
-  if (has(/\b(?:fire|flame|burn\w*|lava|volcano|erupt\w*|embers?)\b/i, caption) || kind === 'volcano')
+  if (casts(/^(?:fire|flame|burn\w*|lava|erupt\w*|embers?)$/, kind === 'volcano'))
     return mk({ ...base, kind: 'embers', count: 60, speed: 0.8, size: 2.2, color: '#FFB35C' }, 'rising embers');
-  if (has(/\b(?:smoke|factory|chimney|pollution|exhaust)\b/i, caption) || kind === 'factory')
+  if (casts(/^(?:smoke|pollution|exhaust)$/, kind === 'factory'))
     return mk({ ...base, kind: 'smoke', count: 34, speed: 0.6, size: 5, color: '#C9D4DE' }, 'drifting smoke');
-  if (has(/\b(?:celebrat\w*|festival|fireworks?|sparks?|cheer\w*)\b/i, caption))
+  if (casts(/^(?:celebrat\w*|festival|fireworks?|sparks?|cheer\w*)$/, false))
     return mk({ ...base, kind: 'sparks', count: 56, speed: 0.9, size: 2.2 }, 'celebration sparks');
-  if (has(/\b(?:pollen|garden|flowers?|spring|meadow)\b/i, caption))
+  if (casts(/^(?:pollen|garden|flowers?|spring|meadow)$/, false))
     return mk({ ...base, kind: 'pollen', count: 50, speed: 0.55, size: 2, color: '#FFE9A8' }, 'drifting pollen');
-  if (has(/\b(?:data|network|digital|internet|signals?)\b/i, caption) || kind === 'technology')
+  if (casts(/^(?:data|network|digital|internet|signals?)$/, kind === 'technology'))
     return mk({ ...base, kind: 'data', count: 54, speed: 0.8, size: 1.8, color: '#8FE3FF' }, 'falling data');
-  if (has(/\b(?:dust|old|ancient|library|attic|forgotten)\b/i, caption) || kind === 'library')
+  if (casts(/^(?:dust|ancient|library|attic|forgotten)$/, kind === 'library'))
     return mk({ ...base, kind: 'dust', count: 44, speed: 0.45, size: 1.7, color: '#F2E4C4' }, 'slow dust in still air');
   return {};
 }
 
-const GRAPHIC_BY_CONCEPT: [RegExp, AnimatedGraphicKind, string][] = [
-  [/\b(?:orbit|orbits|satellite|planet.*around|around the sun)\b/i, 'orbit', 'orbiting bodies move on their paths'],
-  [/\b(?:atom|atoms|electron|molecule)\b/i, 'atom', 'electrons orbit the nucleus'],
-  [/\b(?:dna|gene|genes|genetic)\b/i, 'dna', 'helix twists'],
-  [/\b(?:heartbeat|heart beats|ecg|pulse rate)\b/i, 'heart', 'heart beats, trace runs'],
-  [/\b(?:network|connected|connections|internet of)\b/i, 'network', 'packets travel the network'],
-  [/\b(?:chip|processor|circuit|semiconductor)\b/i, 'chip', 'signals travel the traces'],
-  [/\b(?:battery|charging|charge)\b/i, 'battery', 'cells fill as it charges'],
-  [/\b(?:gears?|machines?|mechanism|engine works)\b/i, 'gears', 'gears counter-rotate'],
-  [/\b(?:radar|detect\w*|scanning)\b/i, 'radar', 'radar sweep searches'],
-  [/\b(?:sound waves?|wave travels|frequency|vibration)\b/i, 'wave', 'wave propagates'],
-  [/\b(?:rocket|launch|lift ?off|spacecraft)\b/i, 'rocket', 'rocket ascends on exhaust'],
-  [/\b(?:wind turbine|turbines?)\b/i, 'turbine', 'blades rotate in moving air'],
-  [/\b(?:solar panel|solar energy|sunlight.*electricity)\b/i, 'solar', 'charge flows from panel'],
-  [/\b(?:water cycle|evaporat\w*|condens\w*)\b/i, 'water-cycle', 'water evaporates, rains, returns'],
-  [/\b(?:traffic|vehicles|roads? full|cars? moving)\b/i, 'traffic', 'vehicles flow in lanes'],
-  [/\b(?:pipeline|pipes?|fluid flows)\b/i, 'pipeline', 'fluid flows through the pipe'],
-  [/\b(?:balance|weigh\w*|heavier|lighter than)\b/i, 'scale', 'beam tilts with weight'],
-  [/\b(?:transfer\w* money|payments? move|coins? move)\b/i, 'coins', 'coins move between accounts'],
-  [/\b(?:factory line|conveyor|assembly)\b/i, 'factory', 'conveyor carries packages'],
-  [/\b(?:deforestation|forest.*lost|trees.*cut)\b/i, 'forest', 'trees are removed over time'],
+// Each concept carries the words whose PRESENT mention earns
+// the animated graphic (mentionState, last mention wins). The
+// cast used to scan the whole caption by keyword, so probe
+// 2026-12-24 late: "no battery left" filled battery cells,
+// "the rocket did not launch" and "tomorrow the rocket will
+// launch" ascended, "waited for the satellite" orbited, "the
+// gears stopped turning" counter-rotated, "a network of
+// rivers" sent packets, "the wind turbine stood still"
+// rotated its blades, "traffic never moved" flowed, and "no
+// trees were cut" removed the forest. An animated graphic
+// enacts its concept; a negated, ended, awaited, future,
+// conditional or metaphor concept is not enacted. The action
+// word is a trigger too ("did not launch", "never moved"),
+// so a present noun with a denied action does not cast.
+const GRAPHIC_BY_CONCEPT: [RegExp, AnimatedGraphicKind, string, RegExp][] = [
+  [/\b(?:orbit|orbits|satellite|planet.*around|around the sun)\b/i, 'orbit', 'orbiting bodies move on their paths', /^(?:orbit\w*|satellite|planet|sun)$/],
+  [/\b(?:atom|atoms|electron|molecule)\b/i, 'atom', 'electrons orbit the nucleus', /^(?:atom\w*|electron\w*|molecule\w*)$/],
+  [/\b(?:dna|gene|genes|genetic)\b/i, 'dna', 'helix twists', /^(?:dna|gene\w*|genetic)$/],
+  [/\b(?:heartbeat|heart beats|ecg|pulse rate)\b/i, 'heart', 'heart beats, trace runs', /^(?:heartbeat|heart|beats|ecg|pulse)$/],
+  [/\b(?:computer network|network of (?:computers|devices|phones)|connected|connections|internet of)\b/i, 'network', 'packets travel the network', /^(?:network|connected|connections|internet)$/],
+  [/\b(?:chip|processor|circuit|semiconductor)\b/i, 'chip', 'signals travel the traces', /^(?:chip|processor|circuit|semiconductor)$/],
+  [/\b(?:battery|charging|charges|charged)\b/i, 'battery', 'cells fill as it charges', /^(?:battery|charging|charges|charged)$/],
+  [/\b(?:gears?|machines?|mechanism|engine works)\b/i, 'gears', 'gears counter-rotate', /^(?:gear\w*|machine\w*|mechanism|engine|turn\w*)$/],
+  [/\b(?:radar|detect\w*|scanning)\b/i, 'radar', 'radar sweep searches', /^(?:radar|detect\w*|scanning)$/],
+  [/\b(?:sound waves?|wave travels|frequency|vibration)\b/i, 'wave', 'wave propagates', /^(?:wave\w*|frequency|vibration)$/],
+  [/\b(?:rocket|launch|lift ?off|spacecraft)\b/i, 'rocket', 'rocket ascends on exhaust', /^(?:rocket|launch\w*|spacecraft)$/],
+  [/\b(?:wind turbine|turbines?)\b/i, 'turbine', 'blades rotate in moving air', /^(?:turbine\w*|blades|turn\w*)$/],
+  [/\b(?:solar panel|solar energy|sunlight.*electricity)\b/i, 'solar', 'charge flows from panel', /^(?:solar|panel|sunlight|electricity)$/],
+  [/\b(?:water cycle|evaporat\w*|condens\w*)\b/i, 'water-cycle', 'water evaporates, rains, returns', /^(?:water|cycle|evaporat\w*|condens\w*)$/],
+  [/\b(?:traffic|vehicles|roads? full|cars? moving)\b/i, 'traffic', 'vehicles flow in lanes', /^(?:traffic|vehicles|cars|moving|moved)$/],
+  [/\b(?:pipeline|pipes?|fluid flows)\b/i, 'pipeline', 'fluid flows through the pipe', /^(?:pipeline|pipes?|fluid|flows)$/],
+  [/\b(?:balance|weigh\w*|heavier|lighter than)\b/i, 'scale', 'beam tilts with weight', /^(?:balance|weigh\w*|heavier|lighter)$/],
+  [/\b(?:transfer\w* money|payments? move|coins? move)\b/i, 'coins', 'coins move between accounts', /^(?:transfer\w*|payments?|coins?|move\w*|moved)$/],
+  [/\b(?:factory line|conveyor|assembly)\b/i, 'factory', 'conveyor carries packages', /^(?:factory|conveyor|assembly)$/],
+  [/\b(?:deforestation|forest.*lost|trees.*cut)\b/i, 'forest', 'trees are removed over time', /^(?:deforestation|lost|cut)$/],
 ];
 
 const COUNTRIES = ['India', 'Brazil', 'Japan', 'China', 'America', 'United States', 'London', 'England', 'France', 'Germany', 'Australia', 'Canada', 'Russia', 'Egypt', 'Nigeria', 'Indonesia', 'Bangladesh', 'Pakistan', 'Nepal', 'Thailand', 'Vietnam', 'Korea', 'Spain', 'Italy', 'Mexico', 'Argentina', 'Chile', 'Peru', 'Kenya', 'Ethiopia', 'Turkey', 'Iran', 'Iraq', 'Ukraine', 'Poland', 'Sweden', 'Norway', 'Finland', 'Denmark', 'Netherlands', 'Belgium', 'Switzerland', 'Austria', 'Greece', 'Portugal', 'Ireland', 'Iceland', 'New Zealand', 'Singapore', 'Malaysia', 'Philippines', 'Myanmar', 'Sri Lanka', 'Bhutan', 'Afghanistan'];
 
 function graphicFor(caption: string, meaning: LineMeaning, duration: number):
   SceneMotionPlan['graphic'] {
-  // GeoMotion only with places the line itself names — never invented.
+  // GeoMotion only with places the line itself names — never
+  // invented, and never for a journey the line says did not
+  // happen ("she never travelled to India, the map stayed
+  // folded" spotlighted India as if she went).
   const named = COUNTRIES.filter(c => new RegExp(`\\b${c}\\b`, 'i').test(caption));
-  if (named.length && /\b(?:map|maps|country|countries|world|across|travel|journey|route|from|to)\b/i.test(caption)) {
+  const journeyDenied = /\b(?:never|not|no|n't)\b[^,;]*\b(?:travel\w*|journey|went|visited|crossed|reached)\b/i.test(caption)
+    && !presentMention(caption, /^(?:travel\w*|journey|crossed|visited|reached)$/);
+  if (named.length && !journeyDenied && /\b(?:map|maps|country|countries|world|across|travel|journey|route|from|to)\b/i.test(caption)) {
     const geo = { ...defaultGeo('gm-highlight'), title: named.join(' · '), csv: 'country\n' + named.map(c => c === 'America' ? 'United States of America' : c === 'England' || c === 'London' ? 'United Kingdom' : c === 'Korea' ? 'South Korea' : c).join('\n'), duration: Math.max(1.5, duration - 0.6), labels: true };
     return { kind: 'gm-highlight', cue: named[0], reason: `GeoMotion spotlights ${named.join(', ')} named in the line`, geoMotion: geo, loopAnimation: 'none' };
   }
-  // DataMotion only with honest numbers from the line itself.
+  // DataMotion only with honest numbers from the line itself,
+  // and not for figures the line puts in the future ("prices
+  // will reach 40 and then 65" charted a forecast as measured
+  // data; a future figure needs its reality marker, which a
+  // bare compare chart does not carry).
   const nums = [...caption.matchAll(/(\d[\d,]*(?:\.\d+)?)\s*(%|km|meters?|metres?|million|billion|trillion|crore|lakh)?/gi)]
-    .map(m => ({ value: parseFloat(m[1].replace(/,/g, '')), unit: m[2] ?? '' }))
+    .map(m => ({ value: parseFloat(m[1].replace(/,/g, '')), unit: m[2] ?? '', at: m.index ?? 0 }))
     .filter(n => Number.isFinite(n.value) && n.value > 0);
-  if (nums.length >= 2 && (meaning.intent === 'comparison'
+  const futureFigure = nums.length > 0
+    && /\b(?:will|would|shall|tomorrow|plans? to|aims? to|expected to)\b[^,;]*$/i
+      .test(caption.slice(0, nums[nums.length - 1].at));
+  if (nums.length >= 2 && !futureFigure && (meaning.intent === 'comparison'
     || /\b(?:longer|taller|heavier|lighter|faster|slower|bigger|smaller|more|less|versus|vs\.?|compared|difference|which)\b/i.test(caption))) {
     const items = nums.slice(0, 4).map((n, i) => ({ label: i === 0 ? 'This' : i === 1 ? 'That' : `Item ${i + 1}`, value: n.value }));
     const data = { ...defaultData('dm-compare'), title: 'Compared', unit: nums[0].unit, csv: 'label,value\n' + items.map(i => `${i.label},${i.value}`).join('\n'), duration: Math.max(1.2, duration - 0.8), labels: true };
     return { kind: 'dm-compare', cue: String(nums[0].value), reason: 'DataMotion compares the numbers the line itself gives', dataMotion: data, loopAnimation: 'none' };
   }
-  for (const [rx, kind, reason] of GRAPHIC_BY_CONCEPT) {
+  for (const [rx, kind, reason, presentRx] of GRAPHIC_BY_CONCEPT) {
     const m = caption.match(rx);
-    if (m) return { kind, cue: m[0].split(/\s+/)[0], reason: `AnimatedGraphics: ${reason}`, loopAnimation: 'none' };
+    if (!m) continue;
+    // Absent concept: skip it, a later present concept in the
+    // same line may still earn its graphic ("no gears turned,
+    // but the battery charged the lamp" charges).
+    if (!presentMention(caption, presentRx)) continue;
+    // Stood still in its own clause: the graphic's motion is
+    // exactly what the line denies ("the wind turbine stood
+    // still all day" does not rotate).
+    const at = m.index ?? 0;
+    const segStart = Math.max(caption.lastIndexOf(',', at), caption.lastIndexOf(';', at)) + 1;
+    const segEndRaw = caption.slice(at).search(/[,;]/);
+    const seg = caption.slice(segStart, segEndRaw < 0 ? undefined : at + segEndRaw);
+    if (/\b(?:stood|standing|sat|sitting|remained|stayed|kept) still\b/i.test(seg)) continue;
+    return { kind, cue: m[0].split(/\s+/)[0], reason: `AnimatedGraphics: ${reason}`, loopAnimation: 'none' };
   }
   return undefined;
 }
@@ -998,22 +1294,32 @@ export function followThroughTracks(
     { at: 0.92, value: 0, easing: 'ease-out' },
     { at: 1, value: 0, easing: 'smooth' },
   ] });
+  // The answering channel follows the first asserted change
+  // verb, not a whole-caption scan with grow priority: probe
+  // 2026-12-24 late, "the city did not grow, it shrank",
+  // "tomorrow prices will rise" and "wages fell while prices
+  // rose" all answered with a grow swell.
+  const answer = firstAssertedWord(caption, [
+    ['grow', /^(?:grow|grows|growing|grew|rise|rises|rising|rose|increase|increases|increased|bigger|taller)$/],
+    ['shrink', /^(?:shrink|shrinks|shrank|shrinking|decline|declines|declined|falling|fell|dropped|fewer|disappear|disappears|disappeared|fading|faded)$/],
+    ['turn', /^(?:turn|turns|turned|spin|spins|spun|rotate|rotates|rotated|swing|swings|swung|changed|became|balance|weigh|weighs|weighed)$/],
+  ] as const);
   const tracks: MotionTracks =
-    has(/\b(?:grow|grows|growing|grew|rise|rises|rising|rose|increase|increases|increased|bigger|taller|more and more)\b/i, caption)
+    answer === 'grow'
       ? { scale: [
           { at: 0, value: 1, easing: 'smooth' },
           { at: cue, value: +(1 + amp).toFixed(3), easing: 'smooth' },
           { at: settle, value: +(1 + amp * 0.35).toFixed(3), easing: 'smooth' },
           { at: 1, value: 1, easing: 'ease-out' },
         ] }
-    : has(/\b(?:shrink|shrinks|shrank|decline|declines|declined|falling|fell|dropped|fewer|less and less|disappear|disappeared|fading away|faded away)\b/i, caption)
+    : answer === 'shrink'
       ? { scale: [
           { at: 0, value: 1, easing: 'smooth' },
           { at: cue, value: +(1 - amp).toFixed(3), easing: 'smooth' },
           { at: settle, value: +(1 - amp * 0.6).toFixed(3), easing: 'smooth' },
           { at: 1, value: 1, easing: 'ease-out' },
         ] }
-    : has(/\b(?:turn|turns|turned|spin|spins|rotate|swings?|changed|became|balance|weigh\w*)\b/i, caption)
+    : answer === 'turn'
       ? tilt(2.2)
     : meaning.emotion === 'joy' || meaning.emotion === 'urgent'
       ? { scale: [
@@ -1041,6 +1347,71 @@ export function followThroughTracks(
   const valid = validateMotionTracks(cast).length
     ? normalizeTracks({ scale: cast.scale }) : cast;
   return duration > 0 ? snapTrackTimes(valid, duration) : valid;
+}
+
+/** Comparison sides move by their own clause, never as copies.
+ * Probe 2026-12-24: "Prices rose while wages fell", "city grew
+ * bigger but the forest shrank", "solar increased while coal
+ * declined" all gave BOTH sides a scale-up track — the side
+ * the line says fell/shrank/declined grew on screen, because
+ * followThroughTracks read the whole caption and the grow
+ * family won. The same animation on every object, and wrong
+ * in meaning. Now a contrast clause ("while/but/whereas…")
+ * is read per side: each side answers its own verb (a negated
+ * direction asserts nothing, so that side only settles).
+ * Without a clause direction, the right side still never
+ * copies the left: a tilt mirrors (sides face each other), a
+ * scale claim is answered on the tilt channel instead of a
+ * second identical swell. Grief/fear stay still both sides. */
+export function comparisonMotionFor(
+  caption: string, cueFrac: number, meaning: LineMeaning, duration: number,
+): { left: MotionTracks; right: MotionTracks } {
+  const leftAt = Math.max(0.1, cueFrac - 0.18);
+  const UP = /\b(?:grow|grows|growing|grew|rise|rises|rising|rose|increase|increases|increased|bigger|taller|more and more)\b/i;
+  const DOWN = /\b(?:shrink|shrinks|shrank|decline|declines|declined|falling|fell|dropped|fewer|less and less|disappear|disappeared|fading away|faded away)\b/i;
+  const dirOf = (clause: string): 'up' | 'down' | null => {
+    // "prices did not rise" asserts no rise: a negated
+    // direction verb earns no scale move on that side.
+    if (/\b(?:not|never|n't|no longer)\b[^,;]*/i.test(clause)
+      && (UP.test(clause) || DOWN.test(clause))) return null;
+    return UP.test(clause) ? 'up' : DOWN.test(clause) ? 'down' : null;
+  };
+  const split = caption.split(/\b(?:while|whereas|but|yet|versus|vs\.?)\b/i);
+  if (split.length >= 2) {
+    const leftClause = split[0], rightClause = split.slice(1).join(' ');
+    const leftDir = dirOf(leftClause), rightDir = dirOf(rightClause);
+    if (leftDir || rightDir) {
+      return {
+        left: repairMotionSpikes(followThroughTracks(
+          leftAt, meaning, 0.55, duration, leftDir ? leftClause : ''), duration).tracks,
+        right: repairMotionSpikes(followThroughTracks(
+          cueFrac, meaning, 0.85, duration, rightDir ? rightClause : ''), duration).tracks,
+      };
+    }
+  }
+  const left = repairMotionSpikes(
+    followThroughTracks(leftAt, meaning, 0.55, duration, caption), duration).tracks;
+  const rightRaw = repairMotionSpikes(
+    followThroughTracks(cueFrac, meaning, 0.85, duration, caption), duration).tracks;
+  if (!Object.keys(rightRaw).length) return { left, right: rightRaw };
+  if (rightRaw.scale && !rightRaw.rotation) {
+    // Scale claim with no clause direction ("grew bigger
+    // than…"): which side is bigger is the bridge's sized
+    // claim, not this track's to assert — the right side
+    // answers with a tilt settle, not a copy of the swell.
+    // ('turn' selects followThrough's tilt channel.)
+    return { left, right: repairMotionSpikes(
+      followThroughTracks(cueFrac, meaning, 0.85, duration, 'turn'), duration).tracks };
+  }
+  if (rightRaw.rotation) {
+    // Mirror the tilt: the two sides face each other across
+    // the comparison instead of leaning the same way in sync.
+    const mirrored: MotionTracks = { ...rightRaw,
+      rotation: rightRaw.rotation.map(k => ({ ...k, value: +(-k.value).toFixed(2) })) };
+    if (mirrored.scale) delete mirrored.scale;
+    return { left, right: mirrored };
+  }
+  return { left, right: rightRaw };
 }
 
 /** CameraIntelligence casting: the camera engine decides shot
@@ -1315,8 +1686,13 @@ export function planSceneMotion(input: {
   // travels back, rising lifts, sinking descends. The world
   // moves the way the line says it moves — never a generic
   // drift pasted on every scene.
-  const journey = has(/\b(?:journey|travel|travels|travelled|traveled|cross|crosses|crossed|walk|walks|walked|run|runs|ran|ride|rides|rode|drive|drives|drove|flow|flows|flowed|march|marched|sailed|sails|carries|carried|toward|towards|came|arrived|reached)\b/i, caption);
-  const returning = has(/\b(?:return|returns|returned|back home|came back|comes back|went back|homeward)\b/i, caption);
+  // Travel direction follows the asserted verb too: a negated
+  // crossing does not travel, a later clause's sinking does
+  // not pull a rising subject down (assertedMotionVerb).
+  const motionVerb = assertedMotionVerb(caption);
+  const journey = motionVerb === 'travel';
+  const returning = motionVerb === 'return'
+    || has(/\b(?:back home|came back|comes back|went back|homeward)\b/i, caption);
   // Living motion, restored (owner 2026-12-24 evening,
   // overcorrection): removing forced animation had removed
   // object animation altogether — a neutral object sat dead
@@ -1333,8 +1709,8 @@ export function planSceneMotion(input: {
   // (~20px at 1280) — clearly alive, still no zoom.
   const travelX = returning ? -drift * 1.7 : journey ? drift * 1.7
     : living ? +(Math.min(1.6, drift * 1.25) * (index % 2 ? -1 : 1)).toFixed(2) : 0;
-  const descend = has(/\b(?:down|deep|deeper|sink|sinks|sank|sinking|below|descend|descends|descended|fall|falls|fell|falling|drop|drops|dropped|collapse|collapsed)\b/i, caption);
-  const ascend = !descend && has(/\b(?:rise|rises|rising|rose|climb|climbs|climbed|lift|lifts|lifted|soar|soars|fly|flies|flew|launch|launched|upward)\b/i, caption);
+  const descend = motionVerb === 'descent';
+  const ascend = motionVerb === 'rise';
   const depthGain = input.story ? Math.max(0, input.story.depthEnd - input.story.depthStart) * 6 : 0;
   const bobY = living && !descend && !ascend
     ? -(meaning.emotion === 'joy' || meaning.emotion === 'wonder' ? 1.5 : 1.15) : 0;
@@ -1477,10 +1853,32 @@ export function planSceneMotion(input: {
   // subject object itself carries its earned loop. The loop is
   // still earned by the line's verb/kind (earnedLoop) — a still
   // forest/market line stays still, nothing forced.
-  const subjectLoop: LoopAnimation = input.hasRelation ? 'none' : loop;
+  // Owner verdict live 9638a16: "the single repeating object
+  // has no animation/motion at all." Root cause: earnedLoop
+  // covers only a few kinds behind a verb gate, and with a
+  // relation the subject loop was forced 'none' — so the
+  // PRIMARY object (the one she watches) sat frozen after a
+  // fade on most lines. Living motion is the default for a
+  // neutral object: earned loop wins; otherwise a gentle
+  // float/bob/sway rotated by scene, offset from the
+  // relation object's loop so layers never move in lockstep.
+  // Grief/fear/still lines stay still — living, not forced.
+  const subjectLiving = meaning.emotion !== 'sad' && meaning.emotion !== 'fear'
+    && !has(/\b(?:still|silent|silence|frozen|motionless|stopped)\b/i, caption);
+  // Generic living rotation never lands on the kind's own
+  // earned channel when the line did not earn it: a forest
+  // with no wind does not sway by rotation coincidence, a
+  // bee that cannot fly does not bob — living, but not the
+  // specific motion the script denies.
+  const deniedChannel = subjectKind ? LOOP_BY_KIND[subjectKind] : undefined;
+  const genericLoops = (['float', 'bob', 'sway'] as const)
+    .filter(l => l !== deniedChannel);
+  const subjectLoop: LoopAnimation = loop !== 'none' ? loop
+    : subjectLiving ? genericLoops[(index + 1) % genericLoops.length]
+    : 'none';
   if (subjectLoop !== 'none')
     engines.push({ engine: 'entrance/exit/loop + easing',
-      reason: `single-object scene: subject carries its earned ${subjectLoop} loop, living motion not removed` });
+      reason: `subject object lives in the hold (${subjectLoop}), offset from the relation loop — primary object never frozen` });
 
   const phys = physicsFor(caption, meaning);
   if (phys.physics && input.hasRelation)
@@ -1589,36 +1987,69 @@ export function planSceneMotion(input: {
   engines.push({ engine: 'MotionValidation 60fps audit',
     reason: `${smoothness.frames} rendered frames sampled; max step ${smoothness.maxStepPct}%/frame, ${smoothness.spikes} velocity spikes` });
 
+  engines.push({ engine: 'entrance/exit/loop + easing', reason: exitTiming.reason });
+  const entranceTiming = entranceTimingFor(meaning, duration, exitTiming);
+  engines.push({ engine: 'entrance/exit/loop + easing', reason: entranceTiming.reason });
+
   // One carrying move for the subject too (owner 2026-12-24:
-  // forcibly animated, too much zoom): the subject is the
-  // full-frame world, yet a zoom-in/pop/slide entrance used to
-  // stack on top of the MotionComposer tracks (travel, earned
-  // emphasis, preset/spring scale) and the camera — three
-  // gestures on one layer, the entrance zoom alone swelling
-  // the whole frame before the cue even lands. When the tracks
-  // already carry the scene's move, the entrance is a clean
-  // fade and the tracks carry it. The earned entrance survives
-  // only when the tracks are still, so it IS the one move
-  // (a calm hook still leans in).
-  const trackScaleDev = Math.max(0,
-    ...(tracks.scale ?? []).map(k => Math.abs(k.value - 1)));
-  const trackTravel = Math.max(
-    Math.abs((tracks.x?.[tracks.x.length - 1]?.value ?? 0) - (tracks.x?.[0]?.value ?? 0)),
-    Math.abs((tracks.y?.[tracks.y.length - 1]?.value ?? 0) - (tracks.y?.[0]?.value ?? 0)));
-  // Living drift (<=1.6) is a breath under the entrance,
-  // not a second gesture; only real travel (journey/descent/
-  // ascent, >2.0) de-stacks the entrance to a fade.
-  const subjectEntrance = ent.animation !== 'fade'
-    && (trackScaleDev > 0.008 || trackTravel > 2.0)
+  // forcibly animated, too much zoom) — but channel- and
+  // window-aware. The old rule de-stacked the verb entrance to
+  // a fade whenever ANY track moved anywhere in the scene, so
+  // the primary object faded in on 7 of 10 verb lines (sank /
+  // crossed / rose / arrived / flew…) while only the relation
+  // object got the verb gesture: entrance variety existed, just
+  // never on the subject. Since the architecture split the
+  // subject is its own transparent object layer, not the
+  // full-frame world, and a slide entrance whose track travel
+  // happens mostly AFTER it settles is sequence, not stacking.
+  // De-stack only when the tracks move big in the entrance's
+  // own channel during the entrance window itself: pop/bounce
+  // against a scale track, rotate against a rotation track, a
+  // slide against strong same-axis travel (double gesture) or
+  // strong opposite travel (fighting the arrival).
+  const entranceEndFrac = duration > 0
+    ? Math.min(1, (0.15 + entranceTiming.subjectSec) / duration) : 1;
+  const trackAt = (keys: { at: number; value: number }[] | undefined,
+    frac: number, rest = 0): number => {
+    if (!keys?.length) return rest;
+    if (frac <= keys[0].at) return keys[0].value;
+    for (let i = 1; i < keys.length; i++) {
+      if (frac <= keys[i].at) {
+        const span = keys[i].at - keys[i - 1].at || 1;
+        return keys[i - 1].value
+          + (keys[i].value - keys[i - 1].value) * ((frac - keys[i - 1].at) / span);
+      }
+    }
+    return keys[keys.length - 1].value;
+  };
+  const winScaleDev = Math.max(0,
+    ...(tracks.scale ?? []).filter(k => k.at <= entranceEndFrac)
+      .map(k => Math.abs(k.value - 1)),
+    Math.abs(trackAt(tracks.scale, entranceEndFrac, 1) - 1));
+  const winRotDev = Math.max(0,
+    ...(tracks.rotation ?? []).filter(k => k.at <= entranceEndFrac)
+      .map(k => Math.abs(k.value)),
+    Math.abs(trackAt(tracks.rotation, entranceEndFrac)));
+  const winDx = trackAt(tracks.x, entranceEndFrac) - trackAt(tracks.x, 0);
+  const winDy = trackAt(tracks.y, entranceEndFrac) - trackAt(tracks.y, 0);
+  // Slide direction the object travels while arriving:
+  // slide-down arrives moving down (+y), slide-up up (-y),
+  // slide-right rightward (+x), slide-left leftward (-x).
+  const slideAxis = ent.animation === 'slide-down' ? winDy
+    : ent.animation === 'slide-up' ? -winDy
+    : ent.animation === 'slide-right' ? winDx
+    : ent.animation === 'slide-left' ? -winDx : null;
+  const entranceStacks = ent.animation !== 'fade' && (
+    ((ent.animation === 'pop' || ent.animation === 'bounce-in'
+      || ent.animation === 'zoom-in') && winScaleDev > 0.015)
+    || (ent.animation === 'rotate-in' && winRotDev > 2)
+    || (slideAxis !== null && (slideAxis > 1.6 || slideAxis < -1.0)));
+  const subjectEntrance = entranceStacks
     ? { animation: 'fade' as const, easing: 'ease-out' as const }
     : { animation: ent.animation, easing: ent.easing };
   if (subjectEntrance.animation !== ent.animation)
     engines.push({ engine: 'MotionComposer one carrying move',
-      reason: `subject tracks already carry the move (scale ${(trackScaleDev * 100).toFixed(1)}%, travel ${trackTravel.toFixed(1)}); ${ent.animation} entrance would stack a second whole-frame gesture, so it fades in clean` });
-
-  engines.push({ engine: 'entrance/exit/loop + easing', reason: exitTiming.reason });
-  const entranceTiming = entranceTimingFor(meaning, duration, exitTiming);
-  engines.push({ engine: 'entrance/exit/loop + easing', reason: entranceTiming.reason });
+      reason: `subject tracks already move in the ${ent.animation} channel during the entrance window (scale ${(winScaleDev * 100).toFixed(1)}%, rotation ${winRotDev.toFixed(1)}deg, travel ${winDx.toFixed(1)}/${winDy.toFixed(1)}); entrance would stack a second gesture on the same channel, so it fades in clean` });
 
   // LyricMotion: song flow only — explainer captions never get it.
   const lyric = input.song ? castLyricMotion({
@@ -1643,10 +2074,22 @@ export function planSceneMotion(input: {
   // exit leaves clean), and grief/fear/still lines stay still.
   const relationLiving = meaning.emotion !== 'sad' && meaning.emotion !== 'fear'
     && !has(/\b(?:still|silent|silence|frozen|motionless|stopped)\b/i, caption);
-  const relationLoop: LoopAnimation = !input.hasRelation || phys.physics ? 'none'
-    : loop !== 'none' ? loop
-    : relationLiving ? (['float', 'bob', 'sway'] as const)[index % 3]
-    : 'none';
+  // The earned loop belongs to the SUBJECT kind/verb (the
+  // diver floats, the heart beats, the stars shimmer). It used
+  // to be copied onto the relation object at the same speed —
+  // probe: diver+submarine both float 0.91, heart+window both
+  // heartbeat, stars+village both shimmer — the same animation
+  // on every object again. The companion lives on a different
+  // channel instead; grief/fear/still companions stay still.
+  const livingLoops = ['float', 'bob', 'sway'] as const;
+  const subjectLoopIdx = livingLoops.indexOf(subjectLoop as typeof livingLoops[number]);
+  const relationLoop: LoopAnimation = !input.hasRelation || phys.physics
+    || !relationLiving ? 'none'
+    // Offset one step from the subject loop so neighbouring
+    // scenes rotate through all three living channels, each
+    // scene's companion different from its subject.
+    : subjectLoopIdx >= 0 ? livingLoops[(subjectLoopIdx + 1) % 3]
+    : livingLoops[index % 3];
   const hasKeys = (t?: MotionTracks) => !!t && Object.values(t).some(k => k?.length);
   // The object arrives with its verb gesture (rotate/bounce/pop
   // entrance); follow-through stands down when it would repeat
@@ -1662,7 +2105,7 @@ export function planSceneMotion(input: {
   if (relationTracks)
     engines.push({ engine: 'MotionComposer follow-through', reason: 'relation object answers the cue in the verb\u2019s own move (grow/shrink/turn/tilt), never the same zoom pulse' });
   else if (relationLoop !== 'none')
-    engines.push({ engine: 'MotionComposer one carrying move', reason: `earned ${relationLoop} loop carries the relation object; fade entrance, no follow-through stacked on it` });
+    engines.push({ engine: 'MotionComposer one carrying move', reason: `relation object lives on its own ${relationLoop} loop, offset from the subject loop; no follow-through stacked on it` });
   const graphicRaw = graphic && !phys.physics
     ? repairMotionSpikes(followThroughTracks(cueFrac, meaning, 0.7, duration, caption), duration).tracks : undefined;
   const graphicTracks = hasKeys(graphicRaw) ? graphicRaw : undefined;
@@ -1681,10 +2124,36 @@ export function planSceneMotion(input: {
   // plays and lands before the object starts living. Only
   // physics (which moves the layer from its delay) de-stacks
   // the entrance to a fade.
-  const relationCarried = !!(input.hasRelation && (phys.physics || loop !== 'none'));
+  // Only physics carries the relation entrance away now: the
+  // earned loop is the subject's, and the companion's own
+  // living loop is enveloped to the hold, so its entrance
+  // still plays from its own side and lands before it lives.
+  const relationCarried = !!(input.hasRelation && phys.physics);
   if (relationCarried)
     engines.push({ engine: 'MotionComposer one carrying move',
       reason: 'PhysicsMotion carries the relation object; fade entrance, no slide fighting the physics' });
+  // Composed layers must not arrive in lockstep (owner verdict
+  // live 9638a16: same animation on every object). The relation
+  // object used to copy the subject's slide/pop entrance scene
+  // after scene — probe: both objects slide-left, both pop,
+  // both slide-right. It now arrives from a different side,
+  // rotated by scene; verb gestures (rotate/bounce) and the
+  // heavy grief/fear fade stay as cast, and a carried relation
+  // still fades clean.
+  const relationEntrance = ((): { animation: EntranceAnimation; easing: MotionEasing } => {
+    if (relationCarried || ent.animation === 'fade'
+      || ent.animation === 'rotate-in' || ent.animation === 'bounce-in')
+      return { animation: relationCarried ? 'fade' : ent.animation,
+        easing: relationCarried ? 'ease-out' : ent.easing };
+    const sides = (['slide-up', 'slide-left', 'slide-right', 'pop'] as const)
+      .filter(a => a !== subjectEntrance.animation);
+    // Scene index alone repeats when plans share an index;
+    // caption hash keeps neighbouring lines arriving differently.
+    let hash = index;
+    for (let i = 0; i < caption.length; i++) hash = (hash * 31 + caption.charCodeAt(i)) % 997;
+    const animation = sides[hash % sides.length];
+    return { animation, easing: animation === 'pop' ? 'spring' : 'ease-out' };
+  })();
 
   return {
     camera, lyric,
@@ -1692,12 +2161,11 @@ export function planSceneMotion(input: {
       relationSec: exitTiming.relationSec, subjectAnimation: exitTiming.subjectAnimation,
       relationAnimation: exitTiming.relationAnimation, reason: exitTiming.reason },
     engines,
-    comparison: {
-      // Left side anticipates the claim; right side answers it
-      // with follow-through when its word lands.
-      left: repairMotionSpikes(followThroughTracks(Math.max(0.1, cueFrac - 0.18), meaning, 0.55, duration, caption), duration).tracks,
-      right: repairMotionSpikes(followThroughTracks(cueFrac, meaning, 0.85, duration, caption), duration).tracks,
-    },
+    // Left side anticipates the claim; right side answers it
+    // when its word lands — each by its own clause's verb,
+    // never both sides copying one whole-caption move
+    // (comparisonMotionFor).
+    comparison: comparisonMotionFor(caption, cueFrac, meaning, duration),
     subject: {
       animation: subjectEntrance.animation, easing: subjectEntrance.easing,
       entranceDuration: entranceTiming.subjectSec,
@@ -1707,17 +2175,18 @@ export function planSceneMotion(input: {
       motionTracks: tracks,
     },
     relation: {
-      // Uncarried relation arrives with the line's verb cast
-      // (slide/rotate/bounce/fade by meaning), not slide-up for
-      // every object (owner 2026-12-24: same animation everywhere).
-      animation: relationCarried ? 'fade' : ent.animation,
-      easing: relationCarried ? 'ease-out' : ent.easing,
+      // Uncarried relation arrives from its own side, never a
+      // copy of the subject's entrance (see relationEntrance).
+      animation: relationEntrance.animation,
+      easing: relationEntrance.easing,
       entranceDuration: entranceTiming.relationSec,
       // One primary motion per layer: when PhysicsMotion owns
       // the relation object, no loop fights it (jitter source).
       loopAnimation: relationLoop, // no forced float
-      // Weight: heavy/slow kinds loop slower than light ones.
-      loopSpeed: +((1 / pace) * (subjectKind && ['submarine', 'titanic', 'everest', 'trench'].includes(subjectKind) ? 0.6
+      // Weight: heavy/slow kinds loop slower than light ones;
+      // the 0.88 offset keeps the companion's period off the
+      // subject's, so the two never breathe in sync.
+      loopSpeed: +((1 / pace) * 0.88 * (subjectKind && ['submarine', 'titanic', 'everest', 'trench'].includes(subjectKind) ? 0.6
         : subjectKind && ['bee', 'music', 'sport'].includes(subjectKind) ? 1.3 : 1)).toFixed(2),
       exitAnimation: exitTiming.relationAnimation, exitDuration: exitTiming.relationSec,
       physicsMotion: input.hasRelation ? phys.physics : undefined,
@@ -1726,9 +2195,13 @@ export function planSceneMotion(input: {
     },
     tertiary: (() => {
       const t = tertiaryMotionFor({
-        animation: relationCarried ? 'fade' : ent.animation,
+        animation: relationEntrance.animation,
         loopAnimation: relationLoop,
         exitAnimation: exitTiming.relationAnimation,
+        subjectAnimation: subjectEntrance.animation,
+        subjectLoopAnimation: subjectLoop,
+        subjectExitAnimation: exitTiming.subjectAnimation,
+        still: !relationLiving,
       }, meaning.emotion, index);
       return {
         animation: t.animation, easing: t.easing,
