@@ -113,9 +113,11 @@ function applyCamera(scene: Scene, ins: PulseEngineInstruction, applied: string[
 const ENTRANCE_MAP: Record<string, EntranceAnimation> = {
   rise: 'slide-up', 'slide-up': 'slide-up', 'slide-down': 'slide-down',
   'slide-left': 'slide-left', 'slide-right': 'slide-right',
-  'scale-pop': 'pop', pop: 'pop', fade: 'fade', 'draw-on': 'blur-in',
+  // Owner 2026-12-24: no auto blur — draw-on/blur-in requests land as
+  // a clean fade; blur-in stays a manual choice only.
+  'scale-pop': 'pop', pop: 'pop', fade: 'fade', 'draw-on': 'fade',
   'drop-settle': 'bounce-in', 'bounce-in': 'bounce-in', 'zoom-in': 'zoom-in',
-  'rotate-in': 'rotate-in', typewriter: 'typewriter', 'blur-in': 'blur-in', none: 'none',
+  'rotate-in': 'rotate-in', typewriter: 'typewriter', 'blur-in': 'fade', none: 'none',
 };
 
 function easingFor(motion: MotionSegmentPlan): MotionEasing {
@@ -681,10 +683,22 @@ export function applyPulseEngineDecisions(
         }
         break;
       }
+      case 'audio-engine': {
+        // The decided mix must LAND on the scene: preview/export
+        // read scene.pulseAudioMix (audioMaster/pulseAudioRuntime),
+        // and for rounds the plan existed only in the report —
+        // VoxScore/KinetiFoley levels were never actually directed
+        // by it. Manual AudioMaster still wins at playback.
+        const mix = ins.payload.mix as Scene['pulseAudioMix'];
+        if (mix) {
+          scene.pulseAudioMix = structuredClone(mix);
+          applied.push(`${tag}: audio-engine mix attached (music ${mix.musicLevel}, foley ${mix.foleyLevel}, duck ${mix.duckDepthDb}dB)`);
+        }
+        break;
+      }
       default:
-        // asset-vault / audio-engine: no scene-layer mutation is theirs to
-        // make here (approved-asset selection and the mix live elsewhere);
-        // their decisions are in plan/report for those pipelines.
+        // asset-vault: no scene-layer mutation is theirs to make
+        // here; approved-asset selection lives elsewhere.
         break;
     }
   }

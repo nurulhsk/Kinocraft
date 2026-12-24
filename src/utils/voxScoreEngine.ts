@@ -121,6 +121,27 @@ export function previewBedLoopVoices(durationSec: number, projectTimeSec: number
   return voices;
 }
 
+/**
+ * Bed element for createMediaElementSource. crossOrigin MUST be set
+ * before src: `new Audio(url)` starts a no-CORS load, and a
+ * cross-origin bed (Wikimedia royalty-free) loaded that way is
+ * origin-tainted, so the media-element source outputs pure silence
+ * — element playing, gain up, nothing heard (Alisha 2026-12-24:
+ * no background music in preview). Setting the attribute after
+ * construction does not re-fetch with CORS.
+ */
+export function createBedAudioElement(
+  url: string,
+  make: () => HTMLAudioElement = () => new Audio(),
+): HTMLAudioElement {
+  const el = make();
+  el.crossOrigin = 'anonymous';
+  el.loop = false; // loop is the crossfade plan, not a hard wrap
+  el.preload = 'auto';
+  el.src = url;
+  return el;
+}
+
 export interface VoxScoreProfileMeta {
   id: VoxScoreProfileId;
   label: string;
@@ -872,10 +893,7 @@ export class VoxScoreAudioEngine {
     if (entry || !this.ctx || !this.busInput || !('createMediaElementSource' in this.ctx)) return entry;
     const voices: { el: HTMLAudioElement; gain: GainNode }[] = [];
     for (let i = 0; i < 2; i++) {
-      const el = new Audio(url);
-      el.crossOrigin = 'anonymous';
-      el.loop = false; // loop is the crossfade plan, not a hard wrap
-      el.preload = 'auto';
+      const el = createBedAudioElement(url);
       el.addEventListener('error', () => {
         // Only a sounding bed's failure swaps to procedural; a muted
         // section bed erroring on preload must not kill the primary.

@@ -63,6 +63,9 @@ test('TRANSITION_GALLERY_ITEMS defines 8 distinct visual transitions including D
 test('normalizeTransitionType maps legacy fade to dissolve and getTransitionDuration clamps cleanly', () => {
   assert.equal(normalizeTransitionType('fade'), 'dissolve');
   assert.equal(normalizeTransitionType('slide'), 'slide');
+  // No transition chosen = clean cut, never a silent dissolve (owner verdict).
+  assert.equal(normalizeTransitionType(undefined), 'cut');
+  assert.equal(getTransitionDuration({ transition: undefined as never }), 0);
   assert.equal(getTransitionLabel('fade'), 'Dissolve');
   assert.equal(getTransitionDuration({ transition: 'cut', transitionDuration: 0.9 }), 0);
   assert.equal(getTransitionDuration({ transition: 'slide', transitionDuration: 0.6 }), 0.6);
@@ -131,9 +134,10 @@ test('computeBridgeTransitionFrames produces distinct outgoing and incoming fram
   assert.ok(pushUpMid.incoming.translateYPct > 40);
 
   const zoomMid = computeBridgeTransitionFrames('zoom', 0.5);
-  assert.ok(zoomMid.outgoing.scale > 1.05);
+  // Gentle zoom only (owner: too much zoom): mid-bridge scales stay near 1.
+  assert.ok(zoomMid.outgoing.scale > 1 && zoomMid.outgoing.scale < 1.05);
   // Incoming never below full-bleed: scale < 1 exposes empty stage.
-  assert.ok(zoomMid.incoming.scale >= 1);
+  assert.ok(zoomMid.incoming.scale >= 1 && zoomMid.incoming.scale <= 1.05);
 
   const wipeMid = computeBridgeTransitionFrames('wipe', 0.5);
   assert.ok(Math.abs(wipeMid.incoming.clipInsetRightPct - 50) < 1);
@@ -152,7 +156,7 @@ test('computeBridgeTransitionFrames produces distinct outgoing and incoming fram
   assert.equal(cutStart.incoming.opacity, 1);
 });
 
-test('malformed transition keys and progress are safe',()=>{for(const value of ['constructor','__proto__','toString']){assert.equal(normalizeTransitionType(value as Parameters<typeof normalizeTransitionType>[0]),'dissolve');}assert.deepEqual(computeBridgeTransitionFrames('dissolve',NaN),computeBridgeTransitionFrames('dissolve',0));});
+test('malformed transition keys and progress are safe',()=>{for(const value of ['constructor','__proto__','toString']){assert.equal(normalizeTransitionType(value as Parameters<typeof normalizeTransitionType>[0]),'cut');}assert.deepEqual(computeBridgeTransitionFrames('dissolve',NaN),computeBridgeTransitionFrames('dissolve',0));});
 
 test('spatial bridges ease in/out on a sine curve: no stuck quarter, no mid-bridge lurch', () => {
   const travel = (transition: 'slide' | 'slide-up' | 'wipe', p: number) => {

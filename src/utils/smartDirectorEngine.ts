@@ -161,15 +161,12 @@ export const CURATED_LUCIDE_ICONS: string[] = [
   'ThumbsUp',
 ];
 
+// Owner 2026-12-24: auto choice never dissolve/blur/wipe/zoom.
 const VALID_TRANSITIONS: CanonicalTransitionType[] = [
-  'dissolve',
-  'slide',
-  'zoom',
-  'wipe',
-  'slide-up',
-  'blur-dissolve',
-  'dip-black',
   'cut',
+  'slide',
+  'slide-up',
+  'dip-black',
 ];
 
 const VALID_EASINGS: MotionEasing[] = [
@@ -331,9 +328,9 @@ export function normalizeDirectorPlans(
     const rawTransition = raw.transition as CanonicalTransitionType;
     let transition: CanonicalTransitionType = VALID_TRANSITIONS.includes(rawTransition)
       ? rawTransition
-      : VALID_TRANSITIONS[idx % 6];
-    if (!preserveDirection && transition === prevTransition) {
-      transition = VALID_TRANSITIONS[(VALID_TRANSITIONS.indexOf(transition) + 1) % 6];
+      : 'cut';
+    if (!preserveDirection && transition !== 'cut' && transition === prevTransition) {
+      transition = VALID_TRANSITIONS[(VALID_TRANSITIONS.indexOf(transition) + 1) % VALID_TRANSITIONS.length];
     }
     prevTransition = transition;
 

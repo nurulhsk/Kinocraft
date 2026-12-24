@@ -507,17 +507,17 @@ export function computeElementAnimationState(
         translateY: 0,
         scale:
           element.animation === 'pop'
-            ? 0.86
+            ? 0.95
             : element.animation === 'zoom-in'
-            ? 0.78
+            ? 0.94
             : element.animation === 'rotate-in'
-            ? 0.88
+            ? 0.96
             : element.animation === 'bounce-in'
-            ? 0.92
+            ? 0.96
             : element.animation === 'blur-in'
-            ? 1.035
+            ? 1.015
             : 1,
-        rotationDelta: element.animation === 'rotate-in' ? -12 : 0,
+        rotationDelta: element.animation === 'rotate-in' ? -4 : 0,
         blurPx: element.animation === 'blur-in' ? 6 : 0,
         visibleTextLength: element.animation === 'typewriter' ? 0 : undefined,
       };
@@ -538,42 +538,42 @@ export function computeElementAnimationState(
         break;
       case 'slide-up':
         opacity = baseOpacity * alphaCurve;
-        translateY = remap(eased, 18, 0);
+        translateY = remap(eased, 8, 0);
         break;
       case 'slide-down':
         opacity = baseOpacity * alphaCurve;
-        translateY = remap(eased, -18, 0);
+        translateY = remap(eased, -8, 0);
         break;
       case 'slide-left':
         opacity = baseOpacity * alphaCurve;
-        translateX = remap(eased, 22, 0);
+        translateX = remap(eased, 10, 0);
         break;
       case 'slide-right':
         opacity = baseOpacity * alphaCurve;
-        translateX = remap(eased, -22, 0);
+        translateX = remap(eased, -10, 0);
         break;
       case 'pop':
         opacity = baseOpacity * alphaCurve;
-        scale = remap(eased, 0.86, 1);
+        scale = remap(eased, 0.95, 1);
         break;
       case 'zoom-in':
         opacity = baseOpacity * alphaCurve;
-        scale = remap(eased, 0.78, 1);
+        scale = remap(eased, 0.94, 1);
         break;
       case 'rotate-in':
         opacity = baseOpacity * alphaCurve;
-        scale = remap(eased, 0.88, 1);
-        rotationDelta = remap(eased, -12, 0);
+        scale = remap(eased, 0.96, 1);
+        rotationDelta = remap(eased, -4, 0);
         break;
       case 'bounce-in':
         opacity = baseOpacity * alphaCurve;
-        translateY = remap(eased, -24, 0);
-        scale = remap(eased, 0.92, 1);
+        translateY = remap(eased, -10, 0);
+        scale = remap(eased, 0.96, 1);
         break;
       case 'blur-in':
         opacity = baseOpacity * alphaCurve;
         blurPx = Math.max(0, remap(Math.min(1, eased), 6, 0));
-        scale = remap(eased, 1.035, 1);
+        scale = remap(eased, 1.015, 1);
         break;
       case 'typewriter':
         visibleTextLength = typewriterVisibleLength(element.text ?? '', state.type);

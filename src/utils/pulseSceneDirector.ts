@@ -19,7 +19,8 @@ import {
 export type PulseArcPhase = 'hook' | 'setup' | 'conflict' | 'turn' | 'resolution';
 export type PulseTone = 'hope' | 'fear' | 'loss' | 'wonder' | 'anger' | 'relief' | 'neutral';
 export type PulseRhetoric = 'question' | 'statistic' | 'quote' | 'example' | 'cause-effect' | 'comparison' | 'list' | 'warning' | 'call-to-action' | 'narration';
-export type PulseTransition = 'cut' | 'dissolve' | 'wipe' | 'zoom-through' | 'match-cut';
+// Owner 2026-12-24: auto transitions never dissolve/wipe/zoom/blur.
+export type PulseTransition = 'cut' | 'match-cut' | 'slide' | 'dip-black';
 
 export interface PulseSegmentDecision {
   index: number;
@@ -125,8 +126,8 @@ export function directPulseScript(captions: readonly string[]): PulseSegmentDeci
       : tone === 'hope' || tone === 'relief' ? 'sunset'
       : tone === 'wonder' ? 'festive' : 'day';
     const transition: PulseTransition = callback ? 'match-cut'
-      : topicShift ? 'wipe'
-      : arc === 'turn' ? 'zoom-through' : index === 0 ? 'cut' : 'dissolve';
+      : topicShift ? 'dip-black'
+      : arc === 'turn' ? 'match-cut' : 'cut';
     reasons.push('transition: ' + transition);
     // Phase 8/9 principles. Owner correction: no speech-bubble/caption text
     // in illustrations — dialogue is a staged scene, typography is separate.
@@ -140,8 +141,7 @@ export function directPulseScript(captions: readonly string[]): PulseSegmentDeci
       : rhetoric === 'comparison' && subjects.length >= 2 ? 'scale-contrast'
       : (arc === 'turn' || template === 'dialogue') && subjects.length >= 2 ? 'thirds'
       : 'balanced';
-    const rhythm = transition === 'wipe' ? 'graphic-wipe' as const
-      : presentation !== 'scene' ? 'pop-in' as const : 'hard-cut' as const;
+    const rhythm = presentation !== 'scene' ? 'pop-in' as const : 'hard-cut' as const;
     reasons.push('presentation: ' + presentation + ', staging: ' + staging + ', rhythm: ' + rhythm);
     // Phase 9: semantic tokens consistent across the script, contrast
     // direction alternating by template/index, motion + rhythm timing.

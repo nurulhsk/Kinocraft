@@ -58,6 +58,11 @@ test('PulseCut decisions actually land on scenes built from a 4-line script', ()
       assert.ok(Number.isFinite(scene.cameraMotion.to.zoom));
     }
     assert.ok(scene.colorGrade, `scene ${i + 1} grade`);
+    // Audio-engine mix actually lands on the scene (preview/export
+    // read scene.pulseAudioMix; report-only left VoxScore/KinetiFoley
+    // undirected and BGM/SFX inaudible — owner 2026-12-24).
+    assert.ok(scene.pulseAudioMix, `scene ${i + 1} pulseAudioMix attached`);
+    assert.ok(scene.pulseAudioMix!.musicLevel >= 0.45 && scene.pulseAudioMix!.foleyLevel >= 0.45);
     // Unique element ids after insertions.
     assert.equal(new Set(scene.elements.map(e => e.id)).size, scene.elements.length);
   });

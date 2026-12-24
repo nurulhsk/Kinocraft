@@ -4,6 +4,7 @@ import { captionAdvancedStyle } from '../utils/captionStudioControls';
 import { captionWordColor, captionWordPose, pillColorWithAlpha } from '../utils/captionWordPose';
 import type { CaptionShadowStyle, CaptionStyleConfig } from '../types/studio';
 import {
+  captionBalancedMaxWidthCh,
   computeCaptionFrameAtTime,
   getCaptionFontCss,
 } from '../utils/captionEngine';
@@ -212,7 +213,13 @@ export function CaptionRenderer({
     >
       <div
         style={{
-          maxWidth: `${Math.max(48, Math.min(96, styleConfig.maxWidthPct))}%`,
+          // Balanced two-line wrap: long captions narrow to hug two
+          // even lines instead of stretching the pill frame-wide.
+          maxWidth: (() => {
+            const cap = `${Math.max(48, Math.min(96, styleConfig.maxWidthPct))}%`;
+            const ch = captionBalancedMaxWidthCh(caption);
+            return ch ? `min(${cap}, ${ch}ch)` : cap;
+          })(),
           backgroundColor: containerBg,
           backdropFilter:
             styleConfig.bgOpacity > 0.01 && styleConfig.bgBlurPx > 0

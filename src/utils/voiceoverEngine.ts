@@ -1163,13 +1163,13 @@ const VISUAL_PALETTES: Record<VoiceoverVisualStyle, PaletteScheme> = {
   },
 };
 
+// Owner 2026-12-24: no auto dissolve/blur/wipe/zoom — clean cut
+// default, matched slide/slide-up, dip-black for chapter turns.
 const BRIDGE_TRANSITIONS: TransitionType[] = [
-  'dissolve',
+  'cut',
   'slide',
-  'zoom',
-  'wipe',
   'slide-up',
-  'blur-dissolve',
+  'dip-black',
 ];
 
 /**
@@ -1212,16 +1212,16 @@ export function buildScenesFromBlueprints(
     // Choose a varied scene bridge transition that never repeats back-to-back
     let transition: TransitionType =
       bp.layoutId === 'kinetic-spotlight' || bp.layoutId === 'finale-callout-banner'
-        ? 'zoom'
+        ? 'cut'
         : bp.layoutId === 'cadence-process-flow' || bp.layoutId === 'editorial-split-left'
         ? 'slide'
         : bp.layoutId === 'contrast-comparison'
-        ? 'wipe'
+        ? 'slide'
         : bp.layoutId === 'metric-wave-deck' || bp.layoutId === 'device-reel-focus'
         ? 'slide-up'
         : BRIDGE_TRANSITIONS[(bp.sceneSeed + idx) % BRIDGE_TRANSITIONS.length];
 
-    if (transition === prevTransition) {
+    if (transition !== 'cut' && transition === prevTransition) {
       const nextIdx = (BRIDGE_TRANSITIONS.indexOf(transition) + 1) % BRIDGE_TRANSITIONS.length;
       transition = BRIDGE_TRANSITIONS[nextIdx];
     }

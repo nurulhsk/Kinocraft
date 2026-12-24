@@ -367,7 +367,13 @@ export function collectFoleyCuesInWindow(
     const sfx = el.soundFx;
     const offsetSec = (sfx.delayOffsetMs ?? 0) / 1000;
     const enterTime = foleyEnterTime(el, window.start);
-    const exitTime = Number(Math.max(window.start, window.end - 0.45 + offsetSec).toFixed(3));
+    // Exit sound at the moment the visual exit window opens:
+    // directed layers carry an emotion-paced exitDuration (grief
+    // ~0.8s, urgency ~0.3s, timeline.ts clamps it the same way);
+    // a fixed 0.45 landed the sound after a slow exit had already
+    // half-vanished, or before a fast one had begun.
+    const exitDur = Math.max(0.2, Math.min(el.exitDuration ?? 0.45, Math.max(0.2, sceneDur * 0.4)));
+    const exitTime = Number(Math.max(window.start, window.end - exitDur + offsetSec).toFixed(3));
 
     if (sfx.trigger === 'on-enter' || sfx.trigger === 'enter-and-exit') {
       if (enterTime>=window.start && enterTime < window.end && crossed(enterTime)) {

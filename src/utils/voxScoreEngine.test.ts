@@ -11,6 +11,7 @@ import {
   bedLoopPlan,
   bedLoopFadeGain,
   previewBedLoopVoices,
+  createBedAudioElement,
 } from './voxScoreEngine';
 
 const MOCK_SCENES: Scene[] = [
@@ -290,4 +291,26 @@ test('voice envelope resolution follows duration: a breath pause in a 10-minute 
   const captionEnv = extractVoiceEnvelopeCurve(null, scenes);
   assert.ok(600 / (captionEnv.samples.length - 1) <= 0.13);
   assert.ok(Math.min(...captionEnv.samples) < 0.17, 'caption breath dips survive sampling');
+});
+
+test('royalty bed element: crossOrigin set before src, else media source is silent', () => {
+  // new Audio(url) starts a no-CORS load; a cross-origin Wikimedia
+  // bed loaded that way is tainted and createMediaElementSource
+  // outputs silence — BGM placed and playing, never heard.
+  const order: string[] = [];
+  const fake = {} as HTMLAudioElement;
+  for (const key of ['crossOrigin', 'loop', 'preload', 'src'] as const) {
+    Object.defineProperty(fake, key, {
+      set(v: unknown) { order.push(`${key}=${String(v)}`); },
+      get() { return undefined; },
+    });
+  }
+  const url = 'https://upload.wikimedia.org/wikipedia/commons/transcoded/x/bed.ogg.mp3';
+  assert.equal(createBedAudioElement(url, () => fake), fake);
+  assert.deepEqual(order, [
+    'crossOrigin=anonymous',
+    'loop=false',
+    'preload=auto',
+    `src=${url}`,
+  ]);
 });

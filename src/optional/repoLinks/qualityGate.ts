@@ -73,8 +73,8 @@ export function fixQualityIssues(scenes: Scene[]): Scene[] {
       elements,
       transitionDuration,
       ...(hardCut
-        ? { transition: 'dissolve' as const, transitionSource: 'smart' as const,
-            transitionReason: 'repo-tools quality gate: reasonless hard cut softened' }
+        ? { transitionSource: 'smart' as const,
+            transitionReason: 'clean cut (owner: no dissolve/blur)' }
         : {}),
     };
   });

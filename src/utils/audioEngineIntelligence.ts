@@ -92,13 +92,18 @@ export function decideSegmentMix(
   const arc = decision.arc;
   const tone = decision.tone;
 
-  // Music level: follows PulseCut intensity + arc, pulled down when
-  // speech is dense so words never fight the bed.
-  let musicLevel = 0.22 + musicIntensity * 0.5 + (arc === 'conflict' ? 0.12 : arc === 'turn' ? 0.06 : 0);
-  musicLevel *= 1 - density * 0.35;
-  if (tone === 'loss' || tone === 'fear') musicLevel *= 0.75;
+  // Music level is a SECTION trim on top of VoxScore's own
+  // baseVolume + speech ducking, not a second absolute level:
+  // the old 0.22-based scale multiplied three attenuations
+  // together and the royalty bed landed near 0.03-0.05 under
+  // voice — present on paper, inaudible to Alisha (2026-12-24).
+  // Floor keeps every non-silent section's bed hearable; VoxScore
+  // ducking still protects the words.
+  let musicLevel = 0.55 + musicIntensity * 0.45 + (arc === 'conflict' ? 0.08 : arc === 'turn' ? 0.04 : 0);
+  musicLevel *= 1 - density * 0.18;
+  if (tone === 'loss' || tone === 'fear') musicLevel *= 0.85;
   if (silence) musicLevel = 0;
-  musicLevel = clamp(musicLevel, 0, 0.85);
+  musicLevel = clamp(musicLevel, silence ? 0 : 0.45, 0.95);
   reasons.push(silence ? 'silence directed: music and foley stand down'
     : `music ${musicLevel.toFixed(2)} from intensity ${musicIntensity.toFixed(2)}, density ${density.toFixed(2)}`);
 
@@ -115,7 +120,10 @@ export function decideSegmentMix(
   const dur = decision.timing.durationSec;
   const foleyBudget = silence || dur < 1.2 ? 0
     : dur >= 4 && energy > 0.65 ? 2 : 1;
-  const foleyLevel = silence ? 0 : round2(clamp(0.35 + energy * 0.35 - density * 0.15, 0.15, 0.75));
+  // Same gain-budget rule for Foley: cue volume (~0.55) and the
+  // speech duck already attenuate, so this trim needs an audible
+  // floor or layer in/out sounds vanish under narration.
+  const foleyLevel = silence ? 0 : round2(clamp(0.55 + energy * 0.3 - density * 0.1, 0.45, 0.85));
 
   // Ambience sits well under voice; a touch more in calm/wonder.
   const ambienceDb = silence ? 0

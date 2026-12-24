@@ -24,23 +24,23 @@ export function recommendSmartBridge(from:Scene,to:Scene,previous?:CanonicalTran
   const contrast=la!==null&&lb!==null&&Math.abs(la-lb)>.55;
   const cameraBusy=!!to.cameraMotion?.enabled && (Math.abs(to.cameraMotion.to.zoom-to.cameraMotion.from.zoom)>.35||Math.abs(to.cameraMotion.to.x-to.cameraMotion.from.x)>12||Math.abs(to.cameraMotion.to.y-to.cameraMotion.from.y)>12);
   const incomingEarly=b.els.some(e=>['heading','metric','chart','line-chart','body'].includes(e.type)&&e.delay<.15&&e.animation!=='none');
-  let t:CanonicalTransitionType='dissolve', seconds=.45, reason='Gentle continuity between ordinary scenes.';
+  let t:CanonicalTransitionType='cut', seconds=0, reason='Ordinary scene change: clean cut (owner: dissolve/blur do not fit this kind of video).';
   if(!Number.isFinite(minDuration)||minDuration<1.35||urgency){t='cut';seconds=0;reason=urgency?'Urgent editorial beat: immediate cut.':'Short scene: preserve reading and narration time.';}
   else if(chapter&&minDuration>=3){t='dip-black';seconds=.7;reason='Chapter or time break: separate narrative sections.';}
   else if(cameraBusy){t='cut';seconds=0;reason='Active camera movement: avoid competing motion effects.';}
   else if(b.dense|| (a.data&&b.data)){t='cut';seconds=0;reason='Text-heavy or consecutive data scenes: keep information sharp.';}
   else if(detail&&(a.image||b.image||related>.12)){t='zoom';seconds=.42;reason='Move from context into a visual detail.';}
-  else if(a.geo&&b.geo){t='dissolve';seconds=.4;reason='Map continuity: avoid shifting geographic reference.';}
-  else if(b.geo){t='wipe';seconds=.45;reason='Reveal a geographic explanation.';}
-  else if(b.data&&!a.data){t='wipe';seconds=.4;reason='Clean reveal of a new data visualization.';}
+  else if(a.geo&&b.geo){t='cut';seconds=0;reason='Map continuity: cut keeps geographic reference unshifted, no dissolve.';}
+  else if(b.geo){t='cut';seconds=0;reason='Geographic explanation arrives on a clean cut.';}
+  else if(b.data&&!a.data){t='cut';seconds=0;reason='New data visualization arrives sharp on a clean cut.';}
   else if(b.vertical>b.horizontal&&b.vertical>0){t='slide-up';seconds=.38;reason='Vertical graphic motion motivates an upward bridge.';}
   else if(b.horizontal>0&&b.horizontal>=b.vertical){t='slide';seconds=.38;reason='Horizontal graphic motion motivates a lateral bridge.';}
   else if(contrast){t='cut';seconds=0;reason='Strong background contrast: avoid a muddy blend.';}
-  else if(a.image&&b.image&&related>.1){t='dissolve';seconds=.6;reason='Related photographic scenes: maintain visual continuity.';}
-  else if(a.image!==b.image){t='blur-dissolve';seconds=.45;reason='Change between photographic and graphic presentation.';}
+  else if(a.image&&b.image&&related>.1){t='cut';seconds=0;reason='Related scenes: clean cut, no dissolve (owner verdict).';}
+  else if(a.image!==b.image){t='cut';seconds=0;reason='Medium change: clean cut, no blur-dissolve (owner verdict).';}
   else if(related<.05){t='cut';seconds=0;reason='Different subjects with no clear continuity: neutral editorial cut.';}
-  // Avoid consecutive decorative moves, not repeated justified cuts/dissolves.
-  if(previous===t&&['slide','slide-up','zoom','wipe','blur-dissolve'].includes(t)){t='dissolve';seconds=.35;reason+=' Repeated dynamic effect softened for pacing.';}
+  // Avoid consecutive decorative moves; repeated cuts are fine.
+  if(previous===t&&['slide','slide-up','zoom','wipe','blur-dissolve'].includes(t)){t='cut';seconds=0;reason+=' Repeated dynamic effect replaced by a clean cut for pacing.';}
   if(t!=='cut'){
     const budget=Math.min(minDuration*.25,to.caption && (!to.captionWindow || to.captionWindow.startSec<.4) ? .35 : .8, incomingEarly ? .35 : .8);
     seconds=Math.floor(Math.min(seconds,budget)*20+1e-8)/20;

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { REPO_LINK_CAPABILITIES, applyCameraTransitionPlan, combinedProductionPlan, cueTransitionPlan, enhanceGeneratedScenes, fixQualityIssues, qualityGateSummary, repoCapabilitySummary, sceneQualityGate } from './index';
+import { DESIGN_WORLDS, REPO_LINK_CAPABILITIES, TRANSITION_PRESETS, applyCameraTransitionPlan, combinedProductionPlan, cueTransitionPlan, enhanceGeneratedScenes, fixQualityIssues, qualityGateSummary, repoCapabilitySummary, sceneQualityGate } from './index';
 import type { Scene } from '../../types/studio';
 
 const scene = (caption: string, duration = 4): Scene => ({
@@ -100,7 +100,7 @@ test('quality fix repairs safe issues, never invents caption or layers', () => {
   const empty = { ...scene('', 4), elements: [] } as unknown as Scene;
   const fixed = fixQualityIssues([clean, broken, empty]);
   assert.equal(fixed[1].elements[0].delay, 2.2);
-  assert.equal(fixed[1].transition, 'dissolve');
+  assert.equal(fixed[1].transition, 'cut', 'owner: no dissolve/blur, clean cut stays');
   assert.equal(fixed[1].transitionDuration, 1.5);
   assert.equal(broken.elements[0].delay, 5);
   const remaining = sceneQualityGate(fixed);
@@ -564,7 +564,7 @@ test('v7 meaning composition: relation subjects, calm transitions', () => {
   assert.match(labels[1] ?? '', /Farm/);
   assert.match(labels[2] ?? '', /Music|Café/);
   assert.ok(labels.every(Boolean), 'every scene has a visual');
-  assert.equal(b[3].transition, 'blur-dissolve', 'quiet/memory line earns blur dissolve, not random');
+  assert.equal(b[3].transition, 'cut', 'quiet/memory line: clean cut, no blur dissolve (owner 2026-12-24)');
   assert.ok(b.every(s => s.elements.some(e => e.label === 'Director background v11')));
 });
 
@@ -861,4 +861,16 @@ test('motion exits by meaning and eyebrow never clips the edge', () => {
     }
     b.forEach((s, i) => { assert.equal(s.caption, lines[i]); assert.equal(s.duration, 4.4); });
   }
+});
+
+test('owner verdict: no auto dissolve/blur in director worlds or cue presets', () => {
+  const banned = ['dissolve', 'blur-dissolve', 'wipe', 'zoom'];
+  for (const w of DESIGN_WORLDS) {
+    assert.ok(!banned.includes(w.transition), `${w.id} auto transition ${w.transition}`);
+    assert.notEqual(w.motion.headline, 'blur-in', `${w.id} headline blur`);
+    assert.notEqual(w.motion.hero, 'blur-in', `${w.id} hero blur`);
+    assert.notEqual(w.motion.card, 'blur-in', `${w.id} card blur`);
+  }
+  for (const p of TRANSITION_PRESETS)
+    assert.ok(!banned.includes(p.transition), `cue preset ${p.id} ${p.transition}`);
 });

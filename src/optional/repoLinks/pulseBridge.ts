@@ -149,8 +149,8 @@ function layoutFor(aspect: BridgeAspect, flip: boolean, mode: TypoMode = 'side',
   if (grammar === 'hero-right') return pair(9, 12, 40, 34);
   if (grammar === 'hero-left') return pair(51, 12, 40, 34);
   if (grammar === 'close') return pair(9, 8, 44, 32);
-  if (grammar === 'band') return pair(9, 7, 66, 26);
-  return pair(9, 7, 58, 30); // poster
+  if (grammar === 'band') return pair(9, 5.5, 66, 26);
+  return pair(9, 5.5, 58, 30); // poster: type high, subject low — clear gap
 }
 /** Environment lighting from meaning/depth (owner 2026-12-24: no sun
  * disc at depth/deepest unless the line says sunlight is present). */
@@ -796,7 +796,10 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
       const eyebrow: CanvasElement = {
         id: `${scene.id}-director-eyebrow`, type: 'body', label: 'Director eyebrow',
         text: typo.eyebrow, ...zones.kicker,
-        color: readableEyebrow(emo.accent, eyebrowBackdrop, luminance(bgA) < 0.18), fontFamily: world.font,
+        // On the local text bed (below) the eyebrow walks most of
+        // the way to white: peach-on-tan payoff eyebrow was the
+        // weakest contrast in the frame (visible3 baseline).
+        color: scrimOn ? mixHex(emo.accent, '#FFFFFF', 0.62) : readableEyebrow(emo.accent, eyebrowBackdrop, luminance(bgA) < 0.18), fontFamily: world.font,
         fontSize: fitEyebrowFont(typo.eyebrow, zones.kicker.width, aspect),
         opacity: 1, animation: 'fade', easing: 'ease-out', typeMotion: motion.eyebrowType,
         depthMotion: { factor: 1 },
@@ -820,7 +823,7 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
           // so long words never clip at the frame edge.
           (zones.text.width / 100) * (aspect === '16:9' ? 1040 : aspect === '9:16' ? 680 : 760)
             / Math.max(1, Math.max(...typo.hero.split(/\s+/).map(w => w.length)) * 0.58),
-        ) * emo.typeScale),
+        ) * emo.typeScale * ((grammar === 'poster' || grammar === 'band') && typo.hero.length > 8 ? 0.86 : 1)),
         opacity: 1, animation: 'fade', easing: 'ease-out', typeMotion: motion.headlineType,
         depthMotion: { factor: 1 },
         // Element fade is quick so TypeMotion is the one reveal;
@@ -854,6 +857,23 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
         exitAnimation: 'fade-out' as const, exitDuration: motion.exit.typeSec,
         delay: wordTime(scene.caption, (body.text || '').split(/\s+/)[0] ?? '', scene.duration),
       } : null;
+      // Local text bed: a soft blurred shadow sized to the actual
+      // words (eyebrow + hero extent), not a full-frame radial
+      // oval/column over the art (visible3 baseline). Strength by
+      // world luminance at render: pale worlds get a firmer bed,
+      // dark worlds barely any.
+      const bedBaseRef = aspect === '16:9' ? 1040 : aspect === '9:16' ? 680 : 760;
+      const heroWordW = (headline.fontSize ?? 96) * 0.62 * Math.max(...typo.hero.split(/\s+/).map(w => w.length)) / bedBaseRef * 100;
+      const eyebrowW = (eyebrow.fontSize ?? 22) * 0.98 * typo.eyebrow.length / bedBaseRef * 100;
+      const bedX = Math.max(2, zones.text.x - 4.5);
+      const bedY = Math.max(1.5, zones.kicker.y - (aspect === '9:16' ? 2.2 : 4.5));
+      const heroH = (headline.fontSize ?? 96) * (aspect === '16:9' ? 100 / 585 : aspect === '9:16' ? 100 / 1209 : 100 / 760);
+      const textBed = {
+        x: bedX, y: bedY,
+        width: Math.min(96 - bedX, Math.max(heroWordW, eyebrowW) + 8),
+        height: (zones.text.y - bedY) + heroH + (aspect === '9:16' ? 3 : 6.5),
+        opacity: (luminance(bgA) > 0.32 ? 0.44 : luminance(bgA) > 0.14 ? 0.36 : 0.24) * (aspect === '9:16' ? 0.82 : 1),
+      };
       // Grid invariant: kicker/text/subject zones must not overlap.
       if (overlaps(zones.kicker, zones.text) && zones.kicker.y + zones.kicker.height > zones.text.y + 2)
         throw new Error('director typography zones overlap');
@@ -918,12 +938,12 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
         } as CanvasElement] : []),
         ...(scrimOn ? [{
           id: `${scene.id}-director-scrim`, type: 'image', label: 'Director text scrim', diagram: true,
-          // Full-frame radial scrim centred on the type: feather
-          // falls to transparent before any edge, so no hard dark
-          // rectangle/blob is visible over the art (played preview).
-          imageUrl: `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="none"><defs><radialGradient id="s" cx="${Math.round(zones.text.x + zones.text.width / 2)}%" cy="${Math.round(zones.kicker.y + 9)}%" r="47%"><stop offset="0%" stop-color="#07070D" stop-opacity=".52"/><stop offset="55%" stop-color="#07070D" stop-opacity=".28"/><stop offset="100%" stop-color="#07070D" stop-opacity="0"/></radialGradient></defs><rect width="100" height="100" fill="url(#s)"/></svg>`)}`,
-          x: 0, y: 0, width: 100, height: 100,
-          color: '#07070D', bgColor: '#07070D', fontSize: 16, opacity: 1,
+          // Blurred rounded bed behind the words only: feathered on
+          // every side, no visible oval/column, type still readable
+          // on pale art (visible3 baseline scrim read as a vignette).
+          imageUrl: `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="none"><defs><filter id="b" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="8.5"/></filter></defs><rect x="7" y="8" width="86" height="84" rx="22" fill="#07070D" filter="url(#b)"/></svg>')}`,
+          x: textBed.x, y: textBed.y, width: textBed.width, height: textBed.height,
+          color: '#07070D', bgColor: '#07070D', fontSize: 16, opacity: textBed.opacity,
           animation: 'fade', delay: Math.max(0.05, motion.heroTiming.eyebrowStartSec - 0.05),
           animDuration: motion.heroTiming.eyebrowDurationSec, zIndex: 19, hidden: false,
           exitAnimation: 'fade-out', exitDuration: motion.exit.typeSec,
@@ -947,9 +967,9 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
         ...(!song && !cmp && reactionLine && captionHit && captionHit.kind !== 'people' ? [{
           ...subjectArtElement('people', 'People reacting', `${scene.id}-director-people`,
             world.accent, world.soft,
-            aspect === '9:16' ? { x: 4, y: 56, width: 46, height: 30 }
-              : zones.text.x > 40 ? { x: 3, y: 50, width: 32, height: 42 }
-              : { x: 65, y: 50, width: 32, height: 42 },
+            aspect === '9:16' ? { x: 48, y: 54, width: 50, height: 28 }
+              : zones.text.x > 40 ? { x: 2, y: 42, width: 38, height: 40 }
+              : { x: 60, y: 42, width: 38, height: 40 },
             null, { variant: seed + i, light }),
           zIndex: 15, animation: 'pop', easing: 'ease-out',
           delay: wordTime(scene.caption, 'cheered', scene.duration),
@@ -989,7 +1009,7 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
         ? modelCameraPose(modelCamera, i % 2 === 1)
         : structure === 'measured-descent-or-scale' && mode === 'number' && !song
         ? { enabled: true, easing: 'smooth' as const, start: 0, end: 100,
-            from: { x: 50, y: 42, zoom: 1.04 }, to: { x: i % 2 === 1 ? 53 : 47, y: 56, zoom: 1.09 } }
+            from: { x: 50, y: 46, zoom: 1.03 }, to: { x: 50, y: 54, zoom: 1.03 } }
         : directedCamera ?? cameraForMeaning(scene.caption, mode, i % 2 === 1);
       const comforted = comfortCamera(camera, scene.duration);
       previousCamera = JSON.stringify(comforted);
@@ -1016,7 +1036,7 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
       next.transition = transition;
       next.transitionDuration = transition === 'cut' ? 0 : Math.min(0.9, Math.max(0.5, plan.transitionDuration ?? 0.7));
       next.transitionSource = 'smart';
-      next.transitionReason = options.modelPlan ? `Qwen plan: ${options.modelPlan.lines.find(l => l.i === i)?.role ?? 'scene'} turn` : plan.transitionReason ?? 'continuity dissolve';
+      next.transitionReason = options.modelPlan ? `Qwen plan: ${options.modelPlan.lines.find(l => l.i === i)?.role ?? 'scene'} turn` : plan.transitionReason ?? 'clean cut';
     } else if (
       scene.transitionDuration !== undefined &&
       (scene.transitionDuration < 0.2 || scene.transitionDuration > 1.5)
@@ -1075,8 +1095,8 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
     if (!song && i >= 2 && sc.transition === bridged[i - 1].transition && sc.transition === bridged[i - 2].transition
       && sc.transitionSource !== 'manual'
       && !options.modelPlan?.lines.some(l => l.i === i)) {
-      sc.transition = sc.transition === 'dissolve' ? 'blur-dissolve' : 'dissolve';
-      sc.transitionDuration = 0.75;
+      sc.transition = 'cut';
+      sc.transitionDuration = 0;
       sc.transitionReason = 'self-check: varied repeated transition';
     }
   });

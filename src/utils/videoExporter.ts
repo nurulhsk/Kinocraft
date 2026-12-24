@@ -311,6 +311,27 @@ function drawSceneCaptionOverlay(
       if (curWords.length > 0) {
         lines.push({ words: curWords, width: curW });
       }
+      // Balanced two-line wrap (preview parity): greedy fill made
+      // one frame-wide line plus a short orphan and the pill
+      // stretched over the subject. Re-break at the split whose
+      // widest line is narrowest; the pill then hugs both lines.
+      if (lines.length === 2) {
+        const widths = wordsToRender.map(wordWidth);
+        const totalW = widths.reduce((a, b) => a + b, 0) + spaceW * (widths.length - 1);
+        let bestSplit = -1, bestWidest = Math.max(lines[0].width, lines[1].width), leftW = 0;
+        for (let i = 0; i < widths.length - 1; i++) {
+          leftW += widths[i] + (i > 0 ? spaceW : 0);
+          const widest = Math.max(leftW, totalW - leftW - spaceW);
+          if (widest < bestWidest) { bestWidest = widest; bestSplit = i + 1; }
+        }
+        if (bestSplit > 0) {
+          const mk = (ws: typeof wordsToRender) => ({
+            words: ws,
+            width: ws.reduce((a, w) => a + wordWidth(w), 0) + spaceW * Math.max(0, ws.length - 1),
+          });
+          lines.splice(0, 2, mk(wordsToRender.slice(0, bestSplit)), mk(wordsToRender.slice(bestSplit)));
+        }
+      }
 
       const lineH = capFontSize * capStyle.lineHeight;
       const padY = capStyle.bgOpacity > 0.01 ? 16 * unit : 8 * unit;

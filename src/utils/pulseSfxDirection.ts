@@ -2771,7 +2771,17 @@ export function transitionSfx(transition: string): string | undefined {
     case 'wipe': return 'pro-swipe-double';
     case 'slide': case 'slide-up': return 'pro-soft-slide';
     case 'zoom': return 'pro-light-riser';
-    default: return undefined; // cut/dissolve/fade/blur-dissolve/dip-black: silence matches
+    // Alisha 2026-12-24: at layer in/out and transitions she could
+    // not find "a single drop of sound effect". Auto transitions
+    // are now mostly clean cuts, so cut= silence meant the whole
+    // video was silent at every boundary. A cut gets one soft air
+    // tick at the boundary moment (density budget in
+    // directPulseAudio keeps it few, and a scene that already has
+    // a cue gets no second one). Dissolve/blur/dip stay silent —
+    // she called those transitions themselves bad in this kind of
+    // video; no sound should dress them up.
+    case 'cut': return 'pro-fast-air';
+    default: return undefined; // dissolve/fade/blur-dissolve/dip-black: silence matches
   }
 }
 export function movementSfx(animation: string | undefined): string | undefined {
@@ -2781,6 +2791,29 @@ export function movementSfx(animation: string | undefined): string | undefined {
     case 'rotate-in': return 'pro-spin-air';
     case 'bounce-in': return 'pro-rubber-slap';
     case 'typewriter': return 'pro-type-key';
-    default: return undefined; // fade/blur-in/pop/none: no physical sound to match
+    // Layer-in sound (Alisha 2026-12-24): most PulseCut layers
+    // enter by fade/pop, so fade/pop = silence left layer entrances
+    // soundless. Pop is a physical arrival -> soft pop; fade and
+    // blur-in are reveals -> soft reveal air. One per scene max,
+    // density-budgeted in directPulseAudio.
+    case 'pop': return 'glass-pop';
+    case 'fade': case 'blur-in': return 'pro-soft-reveal';
+    default: return undefined; // none: nothing moves, nothing sounds
+  }
+}
+/**
+ * Layer-out sound (Alisha, 2026-12-24: layers coming AND going,
+ * in AND out, and transitions — she found no sound at any of
+ * them). Directed scenes only ever sounded the entrance; the
+ * exit window was silent. Matched to how the layer leaves:
+ * sliding out slides, zooming out pulls air back, fading out
+ * is a soft reveal in reverse. No exit animation, no sound.
+ */
+export function exitSfx(exitAnimation: string | undefined): string | undefined {
+  switch (exitAnimation) {
+    case 'slide-down-out': case 'slide-right-out': return 'pro-soft-slide';
+    case 'zoom-out': return 'pro-fast-air';
+    case 'fade-out': return 'pro-soft-reveal';
+    default: return undefined; // none: layer does not leave, nothing sounds
   }
 }

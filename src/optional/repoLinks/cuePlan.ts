@@ -16,11 +16,7 @@ export interface TransitionPreset {
 }
 export const TRANSITION_PRESETS: TransitionPreset[] = [
   { id: 'descent-push', transition: 'slide-up', duration: 0.65, direction: 'up', audioOffsetFrames: 3, reason: 'descent: world pushes up into deeper scene' },
-  { id: 'zoom-through', transition: 'zoom', duration: 0.7, direction: 'in', audioOffsetFrames: 2, reason: 'reveal: camera pushes through to subject' },
-  { id: 'directional-wipe', transition: 'wipe', duration: 0.55, direction: 'left', audioOffsetFrames: 3, reason: 'comparison/before-after directional wipe' },
-  { id: 'blur-crossfade', transition: 'blur-dissolve', duration: 0.8, direction: 'none', audioOffsetFrames: 4, reason: 'memory/darkness morph dissolve' },
   { id: 'dip-chapter', transition: 'dip-black', duration: 0.8, direction: 'none', audioOffsetFrames: 0, reason: 'chapter turn into a new world' },
-  { id: 'continuity-dissolve', transition: 'dissolve', duration: 0.85, direction: 'none', audioOffsetFrames: 3, reason: 'same-world continuity dissolve' },
   { id: 'push-left', transition: 'slide', duration: 0.55, direction: 'left', audioOffsetFrames: 3, reason: 'journey continues sideways' },
   { id: 'sharp-cut', transition: 'cut', duration: 0, direction: 'none', audioOffsetFrames: 0, reason: 'sharp turn in the narration: clean cut' },
 ];
@@ -35,14 +31,14 @@ export function chooseTransition(prev: Scene, next: Scene, index: number): Trans
   // meaning/shot change, paired with different framing per scene.
   void index;
   if (/mars|planet|space|orbit|another world|new chapter/.test(b) && !/mars|planet|space|orbit/.test(a)) return preset('dip-chapter');
-  if (/\b(?:better|worse|compared|versus|vs|instead|before and after|than)\b/.test(b) && /\b(?:better|worse|compared|versus|vs|instead|before and after)\b/.test(b)) return preset('directional-wipe');
+  if (/\b(?:better|worse|compared|versus|vs|instead|before and after|than)\b/.test(b) && /\b(?:better|worse|compared|versus|vs|instead|before and after)\b/.test(b)) return preset('push-left'); // matched move, no baseless wipe (owner 2026-12-24)
   if ((da !== null && db !== null && db > da) || /\b(?:deeper|descend|sinking|going down|further down)\b/.test(b)) return preset('descent-push');
   if (/\b(?:suddenly|but then|crash|fear|storm broke|erupted|explod\w*)\b/.test(b)) return preset('sharp-cut');
-  if (/\b(?:found|discovered|reveal|look|see|first time|appears?|celebrat\w*|wonder|amazing)\b/.test(b) || b.includes('?')) return preset('zoom-through');
-  if (/\b(?:remember|memory|dream|quiet|darkness|dark|own light|waited|years passed|grew older)\b/.test(b)) return preset('blur-crossfade');
+  if (/\b(?:found|discovered|reveal|look|see|first time|appears?|celebrat\w*|wonder|amazing)\b/.test(b) || b.includes('?')) return preset('sharp-cut'); // reveal lands on clean cut, camera push-in carries it; no zoom transition
+  if (/\b(?:remember|memory|dream|quiet|darkness|dark|own light|waited|years passed|grew older)\b/.test(b)) return preset('sharp-cut'); // memory/dark: clean cut, no blur/dissolve (owner: very bad, doesn't fit)
   if (/\b(?:journey|travel|across|arrived|reached|next stop|crossed|carried|flowed|sailed|drove|walked)\b/.test(b)) return preset('push-left');
   if (/\b(?:rose|rising|grew|growth|climbed|higher|increased)\b/.test(b)) return preset('descent-push');
-  return preset('continuity-dissolve');
+  return preset('sharp-cut'); // default clean cut; dissolve/blur removed from auto choice
 }
 export function sceneCues(scene: Scene): SceneCue[] {
   const d = Math.max(0.5, scene.duration);

@@ -6,19 +6,26 @@ import {applyVoxScoreProfile,createDefaultBackgroundMusicConfig} from './voxScor
 import {planBgmSections,withRoyaltySectionBeds} from './pulseBgmSections';
 import {selectRoyaltyFreeBed,bgmCreditsText} from '../data/bgmLibrary';
 const choices:Record<AudioEmotion,[string,VoxScoreProfileId,number]>={
- neutral:['track-editorial-pulse','podcast-pocket',.25],
- calm:['track-lofi-focus','ambient-breathe',.22],
- sadness:['track-lofi-focus','podcast-pocket',.18],
- curiosity:['track-ambient-glass','broadcast-duck',.25],
- tension:['track-cinematic-rise','cinema-swell',.25],
- urgency:['track-kinetic-spark','beat-sync',.22],
- hope:['track-cinematic-rise','cinema-swell',.28],
+ neutral:['track-editorial-pulse','podcast-pocket',.6],
+ calm:['track-lofi-focus','ambient-breathe',.55],
+ sadness:['track-lofi-focus','podcast-pocket',.48],
+ curiosity:['track-ambient-glass','broadcast-duck',.6],
+ tension:['track-cinematic-rise','cinema-swell',.6],
+ urgency:['track-kinetic-spark','beat-sync',.55],
+ hope:['track-cinematic-rise','cinema-swell',.65],
 };
 /** Opt-in BGM direction. Royalty-free bed first; procedural fallback. Never replace an existing selection. */
 export function directPulseMusic(scenes:readonly (Pick<Scene,'id'|'duration'>&Partial<Pick<Scene,'caption'>>)[], cues:readonly AudioEmotionCue[], enabled:boolean, current:BackgroundMusicConfig|undefined, legacyTrack:string|null|undefined, plan?:{trackId:string;profile:string;baseVolume:number;duckDepth:number;dominantShare:number}|null):BackgroundMusicConfig|undefined {
- // Enabled-but-sourceless config (no track, no custom url) must
- // still be directed — it made preview BGM silently absent.
- if(!enabled||current?.trackId||current?.customAudioUrl||legacyTrack||!scenes.length||entirelySilentDirection(scenes))return undefined;
+ // Preserve only a selection that is actually sounding. A disabled
+ // config (old project: trackId set, enabled false) or an
+ // enabled-but-sourceless config must still be directed on a
+ // PulseCut regeneration — both made preview BGM silently absent.
+ // Only the user's OWN music is preserved. An inbuilt library
+ // track is not a choice to protect: Alisha 2026-12-24 heard the
+ // inbuilt bed, called it useless, and royalty-free BGM must
+ // actually replace it on regeneration/reload.
+ const ownMusic=current?.enabled&&current.source==='custom'&&current.customAudioUrl&&!current.bgmCredits;
+ if(!enabled||ownMusic||!scenes.length||entirelySilentDirection(scenes))return undefined;
  const byId=new Map(cues.map(c=>[c.sceneId,c]));
  const weights=new Map<AudioEmotion,number>();let total=0;
  for(const s of scenes){if(!Number.isFinite(s.duration)||s.duration<=0)continue;const e=byId.get(s.id)?.emotion??'neutral';weights.set(e,(weights.get(e)??0)+s.duration);total+=s.duration;}
@@ -29,7 +36,9 @@ export function directPulseMusic(scenes:readonly (Pick<Scene,'id'|'duration'>&Pa
  // sections, actually applied — not a plan on paper). Dominant
  // section chooses the bed; duck depth from section duckDb.
  const usePlan=plan&&plan.dominantShare>.5;
- const [track,profile,baseVolume]=usePlan?[plan.trackId,plan.profile as VoxScoreProfileId,plan.baseVolume]:choices[emotion];
+ const [track,profile,plannedVolume]=usePlan?[plan.trackId,plan.profile as VoxScoreProfileId,plan.baseVolume]:choices[emotion];
+ // Brain plan volumes were authored pre-duck too low to hear.
+ const baseVolume=Math.max(.5,Math.min(.7,plannedVolume));
  if(!AUDIO_TRACKS.some(t=>t.id===track))return undefined;
  // Section-wise beds: the bed follows the story's emotion sections
  // (crossfaded in the engine), not one bed for the whole video.

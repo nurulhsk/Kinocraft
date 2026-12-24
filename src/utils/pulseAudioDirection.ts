@@ -1,7 +1,7 @@
 import {requestsPulseSilence} from './pulseSilence';
 import type { Scene, CanvasElement } from '../types/studio';
 import { autoScoreSceneFoley, createDefaultLayerSoundFx, sceneFoleyReservations, type FoleyReservation } from './kinetiFoley';
-import { detectSfxEvents, movementSfx, spokenWordTime, transitionSfx, type SfxEvent } from './pulseSfxDirection';
+import { detectSfxEvents, exitSfx, movementSfx, spokenWordTime, transitionSfx, type SfxEvent } from './pulseSfxDirection';
 import { clipWindow } from './layerClips';
 
 /** Require a matching narrated physical event, not merely an animated graphic. */
@@ -27,6 +27,7 @@ export function directPulseAudio(scenes: readonly Scene[]): Scene[] {
  // between any two, >=14s before the same preset repeats. Narrated
  // events are exempt — the story asked for those.
  let lastMovementAt=-Infinity;
+ let lastExitAt=-Infinity;
  let previousCaptions:string[]=[];
  const lastMovementPresetAt=new Map<string,number>();
  return scenes.map(scene=>{
@@ -35,8 +36,18 @@ export function directPulseAudio(scenes: readonly Scene[]): Scene[] {
   const events=maxNew?detectSfxEvents(scene.caption,previousCaptions).slice(0,maxNew):[];
   if(!maxNew){reservations.push(...sceneFoleyReservations(scene,offset));offset+=scene.duration;previousCaptions=[...previousCaptions,scene.caption].slice(-2);return scene;}
   const reserved=reservations.map(r=>({start:r.start-offset,end:r.end-offset}));
+  // Audibility floor (Alisha 2026-12-24: no SFX heard at layer
+  // in/out or transitions): the bridge headline whoosh sat at
+  // volume .32, then master foleyLevel (~.35-.7) and ducking
+  // scaled it to a peak near .07 under voice — placed, collectable,
+  // and effectively inaudible. Movement-family cues already in the
+  // scene are raised to .55 so the layer-in moment can actually be
+  // heard; narrated-event and user cues are untouched.
+  const MOVEMENT_PRESETS=new Set(['silk-whoosh','pro-soft-slide','pro-soft-reveal','pro-fast-air','pro-light-riser','pro-spin-air','glass-pop','pro-swipe-double']);
+  const raised=scene.elements.map(e=>e.soundFx?.enabled&&MOVEMENT_PRESETS.has(e.soundFx.preset)&&e.soundFx.volume<.55?{...e,soundFx:{...e.soundFx,volume:.55}}:e);
+  const baseScene=raised.some((e,i)=>e!==scene.elements[i])?{...scene,elements:raised}:scene;
   const cueFor=(preset:string)=>{const e=events.find(x=>x.preset===preset);return e?spokenWordTime(scene,e.wordIndex):undefined;};
-  let elements=autoScoreSceneFoley(scene,false,{reserved,maxNew,allowCue:(element,preset)=>pulseFoleyNecessary(scene.caption,element,preset,previousCaptions),cueTime:cueFor});
+  let elements=autoScoreSceneFoley(baseScene,false,{reserved,maxNew,allowCue:(element,preset)=>pulseFoleyNecessary(scene.caption,element,preset,previousCaptions),cueTime:cueFor});
   // The scorer only proposes presets from graphic kind/label; a real
   // narrated event whose subject is visibly on stage must not die at
   // that gate. Assign it directly, on the spoken event word.
@@ -56,7 +67,7 @@ export function directPulseAudio(scenes: readonly Scene[]): Scene[] {
    if(!host)continue;
    const fx=createDefaultLayerSoundFx(event.preset as never,'on-enter');
    fx.narrationCueSec=at;
-   fx.volume=Math.min(fx.volume,.35);
+   fx.volume=Math.max(.45,Math.min(fx.volume,.55));
    elements=elements.map(e=>e.id===host.id?{...e,soundFx:fx}:e);
    budget--;
   }
@@ -64,7 +75,10 @@ export function directPulseAudio(scenes: readonly Scene[]): Scene[] {
   // under voice. Events already placed win; total stays few (<=2).
   let placed=elements.filter(e=>e.soundFx&&!scene.elements.find(o=>o.id===e.id)?.soundFx).length;
   const hostFree=()=>elements.filter(e=>!e.soundFx&&!e.locked&&!e.hidden&&e.opacity!==0);
-  let movementPlaced=0;
+  // A scene that already carries a cue (bridge headline whoosh or
+  // a narrated event) gets no second movement sound stacked on the
+  // same moment — one audible cue, not two quiet ones.
+  let movementPlaced=elements.some(e=>e.soundFx?.enabled&&!e.hidden)?1:0;
   const put=(host:CanvasElement|undefined,preset:string|undefined,at:number)=>{
    if(!host||!preset||placed>=2||movementPlaced>=1)return;
    // A cue outside the carrier's clip window is never collected by
@@ -73,18 +87,22 @@ export function directPulseAudio(scenes: readonly Scene[]): Scene[] {
    const carrier=clipWindow(host,scene.duration);
    if(at<carrier.start||at>=carrier.end)return;
    const when=offset+at;
-   if(when-lastMovementAt<6)return;
+   if(when-lastMovementAt<4.5)return;
    if(when-(lastMovementPresetAt.get(preset)??-Infinity)<14)return;
    if(reserved.some(r=>at<r.end+.06&&at+.4>r.start-.06))return;
    const fx=createDefaultLayerSoundFx(preset as never,'on-enter');
-   fx.narrationCueSec=Number(at.toFixed(3));fx.volume=Math.min(fx.volume,.22);
+   fx.narrationCueSec=Number(at.toFixed(3));fx.volume=Math.max(.5,Math.min(fx.volume,.55));
    elements=elements.map(e=>e.id===host.id?{...e,soundFx:fx}:e);placed++;movementPlaced++;
    lastMovementAt=when;lastMovementPresetAt.set(preset,when);
   };
   const tPreset=transitionSfx(scene.transition);
   // Transition carrier must exist at the boundary moment; the
   // largest layer often opens seconds later and would swallow it.
-  if(tPreset)put(hostFree().filter(e=>visibleAt(e,scene.duration,.02,true)).sort((a,b)=>b.width*b.height-a.width*a.height)[0],tPreset,.02);
+  // Physical transitions (wipe/slide/zoom) win the scene's one
+  // movement sound; the clean-cut tick is only a fallback when no
+  // layer entrance sounds — matched movement beats a boundary tick.
+  const putTransition=()=>{if(tPreset)put(hostFree().filter(e=>visibleAt(e,scene.duration,.02,true)).sort((a,b)=>b.width*b.height-a.width*a.height)[0],tPreset,.02);};
+  if(scene.transition!=='cut')putTransition();
   // Entrance happens at clip start + delay, not delay alone: a
   // trimmed layer entering at 2s with 1.2s delay moves at 3.2s,
   // and its sound belongs at 3.2s, matched to the movement.
@@ -93,6 +111,45 @@ export function directPulseAudio(scenes: readonly Scene[]): Scene[] {
    .filter(m=>m.at<clipWindow(m.e,scene.duration).end)
    .sort((a,b)=>a.at-b.at)[0];
   if(mover)put(mover.e,movementSfx(mover.e.animation),mover.at);
+  if(scene.transition==='cut')putTransition();
+  // Layer OUT (Alisha 2026-12-24: in, out and transition all
+  // silent to her ear): the largest leaving layer sounds as its
+  // exit window opens. Own density budget (>=4.5s between exits,
+  // preset cooldown shared with entrances) so in/out alternate
+  // instead of becoming a metronome; recording the exit as the
+  // last movement sound keeps the next scene's boundary tick
+  // from stacking on top of it. A layer that already carries a
+  // movement entrance cue pairs it (enter-and-exit, same family);
+  // a narrated-event cue is never replayed on the way out.
+  const leaver=elements
+   .filter(e=>!e.locked&&!e.hidden&&e.opacity!==0&&exitSfx(e.exitAnimation)&&(e.graphicKind||e.type==='heading'||e.type==='callout'||e.type==='vector-icon'))
+   .map(e=>{const w=clipWindow(e,scene.duration);const exitDur=Math.max(.2,Math.min(e.exitDuration??.45,Math.max(.2,scene.duration*.4)));return{e,at:w.end-exitDur,span:w.end-w.start};})
+   .filter(m=>m.span>.7&&m.at>entranceAt(m.e,scene.duration)+.8)
+   .sort((a,b)=>b.e.width*b.e.height-a.e.width*a.e.height)[0];
+  if(leaver){
+   const preset=leaver.e.soundFx?.enabled&&MOVEMENT_PRESETS.has(leaver.e.soundFx.preset)?leaver.e.soundFx.preset:exitSfx(leaver.e.exitAnimation)!;
+   const when=offset+leaver.at;
+   const pairOnly=!!leaver.e.soundFx?.enabled;
+   // Never rewrite a cue the user placed themselves; only cues
+   // directed this run (or the bridge headline whoosh) may pair.
+   const originalCue=scene.elements.find(o=>o.id===leaver.e.id)?.soundFx;
+   const pairable=!originalCue||originalCue.preset==='silk-whoosh';
+   if((!pairOnly?placed<2:pairable&&MOVEMENT_PRESETS.has(leaver.e.soundFx!.preset))
+     &&when-lastExitAt>=4.5
+     // In/out pair of the same layer is one gesture, not a repeat;
+     // the 14s preset cooldown still governs separate exits.
+     &&(pairOnly||when-(lastMovementPresetAt.get(preset)??-Infinity)>=14)
+     &&!reserved.some(r=>leaver.at<r.end+.06&&leaver.at+.4>r.start-.06)){
+    if(pairOnly){
+     elements=elements.map(e=>e.id===leaver.e.id?{...e,soundFx:{...e.soundFx!,trigger:'enter-and-exit' as const}}:e);
+    }else{
+     const fx=createDefaultLayerSoundFx(preset as never,'on-exit');
+     fx.volume=Math.max(.5,Math.min(fx.volume,.55));
+     elements=elements.map(e=>e.id===leaver.e.id?{...e,soundFx:fx}:e);
+    }
+    lastExitAt=when;lastMovementAt=Math.max(lastMovementAt,when);lastMovementPresetAt.set(preset,when);
+   }
+  }
   const scored={...scene,elements};
   reservations.push(...sceneFoleyReservations(scored,offset));
   offset+=scene.duration;

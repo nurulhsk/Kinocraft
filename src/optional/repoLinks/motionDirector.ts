@@ -456,7 +456,9 @@ function entranceFor(caption: string, meaning: LineMeaning, index: number): { an
   if (meaning.emotion === 'joy') return { animation: 'pop', easing: 'spring', reason: 'joy pops in with a small overshoot' };
   if (meaning.emotion === 'urgent') return { animation: 'zoom-in', easing: 'ease-out', reason: 'urgency pushes toward the viewer' };
   if (meaning.emotion === 'sad' || meaning.emotion === 'fear')
-    return { animation: 'blur-in', easing: 'ease-in-out', reason: 'grief/fear resolves slowly out of blur, no bounce' };
+    // Owner 2026-12-24: blur doesn't fit this kind of video.
+    // Grief/fear arrives as a slow clean fade, no blur, no bounce.
+    return { animation: 'fade', easing: 'ease-in-out', reason: 'grief/fear arrives slowly, clean fade, no blur, no bounce' };
   if (meaning.intent === 'question') return { animation: 'zoom-in', easing: 'ease-out', reason: 'question leans in' };
   if (index === 0) return { animation: 'zoom-in', easing: 'ease-out', reason: 'hook pushes in' };
   return { animation: 'fade', easing: 'ease-out', reason: 'calm continuity fade' };
@@ -600,11 +602,33 @@ export function fitEyebrowFont(text: string, zoneWidthPct: number, aspect: strin
 }
 
 const LOOP_BY_KIND: Partial<Record<SubjectKind, LoopAnimation>> = {
-  sea: 'float', rain: 'float', diver: 'float', submarine: 'float', snailfish: 'float',
+  sea: 'float', diver: 'float', submarine: 'float', snailfish: 'float',
   glowfish: 'pulse', heart: 'heartbeat', space: 'shimmer', marsmap: 'shimmer',
-  forest: 'sway', farm: 'sway', bee: 'bob', animal: 'bob', sport: 'bob',
-  music: 'pulse', solar: 'pulse', volcano: 'pulse', market: 'bob',
+  forest: 'sway', farm: 'sway', bee: 'bob',
+  music: 'pulse', solar: 'pulse', volcano: 'pulse',
 };
+
+/** Owner verdict 2026-12-24: forcibly animating something makes
+ * the video odd. A loop is earned by the line, never by kind
+ * alone — a market/animal/sport object does not bob just for
+ * existing, music does not pulse without a beat in the words,
+ * trees sway only when wind is named. Inherent life stays:
+ * a heart beats, a glowfish glows, stars shimmer. */
+function earnedLoop(caption: string, kind: SubjectKind | null): LoopAnimation {
+  if (!kind) return 'none';
+  const loop = LOOP_BY_KIND[kind];
+  if (!loop) return 'none';
+  if (kind === 'heart' || kind === 'glowfish' || kind === 'space' || kind === 'marsmap') return loop;
+  if (loop === 'float')
+    return has(/\b(?:float\w*|drift\w*|swim\w*|bob\w*|wave\w*|underwater|beneath|below the|deep|dive\w*|sank|sink\w*)\b/i, caption) ? loop : 'none';
+  if (loop === 'sway')
+    return has(/\b(?:wind|breeze|sway\w*|rustl\w*|storm|gust\w*)\b/i, caption) ? loop : 'none';
+  if (loop === 'bob')
+    return has(/\b(?:fly\w*|flew|buzz\w*|hover\w*|flutter\w*|wing\w*)\b/i, caption) ? loop : 'none';
+  if (loop === 'pulse')
+    return has(/\b(?:beat\w*|rhythm|pulse|drum\w*|glow\w*|shine\w*|shining|radiat\w*|erupt\w*|lava|throb\w*)\b/i, caption) ? loop : 'none';
+  return 'none';
+}
 
 function physicsFor(caption: string, meaning: LineMeaning): { physics?: PhysicsSettings; reason?: string } {
   const mk = (p: PhysicsSettings, reason: string) => ({ physics: normalizePhysics(p), reason });
@@ -775,8 +799,12 @@ export function followThroughTracks(
   const lag = Math.min(0.14, 0.07 * pace); // answer after the subject
   const cue = Math.max(0.12, Math.min(0.78, cueFrac + lag));
   const heavy = meaning.emotion === 'sad' || meaning.emotion === 'fear';
-  const amp = (heavy ? 0.018 : meaning.emotion === 'joy' ? 0.07
-    : meaning.emotion === 'urgent' ? 0.055 : 0.04) * strength;
+  // Owner verdict 2026-12-24: forced animation is odd. The old
+  // +7% pulse with rotation on EVERY relation/graphic/comparison
+  // object read as the video squeezing things for no reason.
+  // Now a whisper of settle; rotation only where joy earns it.
+  const amp = (heavy ? 0.008 : meaning.emotion === 'joy' ? 0.03
+    : meaning.emotion === 'urgent' ? 0.022 : 0.012) * strength;
   const settle = Math.min(0.9, cue + 0.16 * pace);
   const counter = Math.min(0.94, settle + 0.12 * pace);
   const tracks: MotionTracks = {
@@ -789,10 +817,10 @@ export function followThroughTracks(
       { at: 0.92, value: 1, easing: 'ease-out' }, // exit gather
       { at: 1, value: 1, easing: 'smooth' },
     ],
-    ...(heavy ? {} : { rotation: [
+    ...(meaning.emotion !== 'joy' ? {} : { rotation: [
       { at: 0, value: 0, easing: 'smooth' },
-      { at: cue, value: +(amp * 26).toFixed(2), easing: 'smooth' },
-      { at: settle, value: +(-amp * 13).toFixed(2), easing: 'smooth' },
+      { at: cue, value: +(amp * 18).toFixed(2), easing: 'smooth' },
+      { at: settle, value: +(-amp * 9).toFixed(2), easing: 'smooth' },
       { at: 0.92, value: 0, easing: 'ease-out' },
       { at: 1, value: 0, easing: 'smooth' },
     ] }),
@@ -826,11 +854,15 @@ export function castCamera(input: {
     mode: input.hasGraphic ? 'data-visual' : 'scene',
   } as Parameters<typeof decideSegmentCamera>[0], {
     energy, retentionBeat: index === total - 1 ? 'payoff' : index === 0 ? 'hook' : 'none',
-    cameraMove: /\b(?:journey|travel|across|road|river|train|walk\w*|run\w*)\b/i.test(caption) ? 'pan-follow'
+    cameraMove: /\b(?:journey|travel|across|road|river|train|walk\w*|run\w*|carries|toward)\b/i.test(caption) ? 'pan-follow'
       : meaning.emotion === 'sad' ? 'static-hold'
       : meaning.intent === 'question' ? 'push-in' : 'gentle-drift',
   } as Parameters<typeof decideSegmentCamera>[1], input.previous);
-  const maxZoom = input.song ? 1.12 : 1.09;
+  // Owner 2026-12-24: "too much of zoom, objects too big, fill
+  // the whole screen." Zoom is now a whisper, not a crop:
+  // explainer cap 1.045, song 1.06, locked framing ~1.01 so
+  // eyebrow/headline keep their margin and objects keep air.
+  const maxZoom = input.song ? 1.06 : 1.045;
   // Screen-direction continuity (the 180-degree rule, motion
   // edition): the pan keeps travelling the same way across cuts
   // so the world flows one direction. Alternating direction
@@ -844,11 +876,11 @@ export function castCamera(input: {
     : input.previousPanSign;
   const descent = /\b(?:down|deep|deeper|sink|sinking|descend|below|underwater|abyss|trench)\b/i.test(caption)
     || /\b\d[\d,]*\s*(?:meters?|metres?|km)\b[^.]*\b(?:gone|dark|below|under|deep)\b/i.test(caption);
-  let fromZoom = 1.03, toZoom = 1.07;
-  if (plan.move === 'push-in') { fromZoom = 1.01; toZoom = maxZoom; }
-  else if (plan.move === 'pull-back') { fromZoom = maxZoom; toZoom = 1.02; }
-  else if (plan.move === 'static-hold') { fromZoom = 1.04; toZoom = 1.05; }
-  else if (plan.move === 'match-move' && input.previous) { fromZoom = Math.min(maxZoom, 1.05); toZoom = Math.min(maxZoom, fromZoom + 0.03); }
+  let fromZoom = 1.01, toZoom = 1.03;
+  if (plan.move === 'push-in') { fromZoom = 1.0; toZoom = maxZoom; }
+  else if (plan.move === 'pull-back') { fromZoom = maxZoom; toZoom = 1.005; }
+  else if (plan.move === 'static-hold') { fromZoom = 1.01; toZoom = 1.01; }
+  else if (plan.move === 'match-move' && input.previous) { fromZoom = Math.min(maxZoom, 1.02); toZoom = Math.min(maxZoom, fromZoom + 0.015); }
   // Framing still changes every scene (owner: never the same
   // frame again) — pan distance and zoom breathe by scene while
   // the direction continues. Continuity is direction, not an
@@ -858,7 +890,7 @@ export function castCamera(input: {
   // scene to scene (static offset/zoom breathe by index, art
   // focus and zones alternate) — locked is not same-frame.
   if (input.story && !input.story.cameraWholeFrame) {
-    const zoom = +(1.028 + (index % 5) * 0.009).toFixed(3);
+    const zoom = +(1.008 + (index % 5) * 0.004).toFixed(3);
     const pose = { x: +(50 + panSign * ((index % 5) - 2) * 0.7).toFixed(2),
       y: descent ? 52 : 50, zoom };
     return {
@@ -868,16 +900,34 @@ export function castCamera(input: {
       reason: `StoryMotion (${input.story.arc} arc, tension ${input.story.tension.toFixed(2)}): ${input.story.cameraReason}; static framing varied, layer motion carries the scene`,
     };
   }
-  const breathe = [1, 1.35, 0.75][index % 3];
-  const pan = (plan.move === 'pan-follow' ? 4 : 2) * panSign * breathe;
-  const zoomBreath = [0, 0.012, -0.008][index % 3];
-  const from = { x: 50 - pan / 2, y: descent ? 44 : plan.targetY + 6, zoom: Math.min(maxZoom, fromZoom + zoomBreath) };
-  const to = { x: 50 + pan / 2, y: descent ? 55 : plan.move === 'tilt-reveal' ? 46 : 50, zoom: Math.min(maxZoom, toZoom + zoomBreath) };
+  // ONE axis per earned move (owner 2026-12-24: frame pulled
+  // diagonally while zooming, like someone dragging it — glitch,
+  // not camera). The old cast panned AND tilted (targetY+6 -> 50
+  // every scene) AND zoomed, with index-based "breathe" amounts,
+  // so every earned move was a reasonless diagonal pull. Now the
+  // move the meaning earned is the only thing that moves:
+  // descent tilts down, journey pans, question/reveal pushes in,
+  // conclusion pulls back. Gentle-drift/static-hold earn nothing:
+  // locked framing, layer motion carries the scene.
+  const lockedPose = { x: 50, y: descent ? 52 : 50, zoom: 1.01 };
+  let from = lockedPose, to = lockedPose;
+  if (descent) {
+    from = { x: 50, y: 47, zoom: 1.03 }; to = { x: 50, y: 53, zoom: 1.03 };
+  } else if (plan.move === 'pan-follow') {
+    from = { x: 50 - 1.5 * panSign, y: 50, zoom: 1.025 };
+    to = { x: 50 + 1.5 * panSign, y: 50, zoom: 1.025 };
+  } else if (plan.move === 'push-in') {
+    from = { x: 50, y: 50, zoom: fromZoom }; to = { x: 50, y: 50, zoom: toZoom };
+  } else if (plan.move === 'pull-back') {
+    from = { x: 50, y: 50, zoom: fromZoom }; to = { x: 50, y: 50, zoom: toZoom };
+  } else if (plan.move === 'tilt-reveal') {
+    from = { x: 50, y: 53, zoom: 1.03 }; to = { x: 50, y: 48, zoom: 1.03 };
+  }
   return {
     motion: { enabled: true, easing: 'smooth', start: 0, end: 100, from, to },
     plan,
     panSign,
-    reason: `CameraIntelligence: ${plan.shotScale} ${plan.move} (arc ${arc}, energy ${energy}), zoom comfort-capped at ${maxZoom}, handheld dropped, screen direction ${panSign > 0 ? 'kept →' : 'kept ←'}${returning ? ' (return reverses it)' : ''}`,
+    reason: `CameraIntelligence: ${plan.shotScale} ${plan.move} (arc ${arc}, energy ${energy}), single-axis move, zoom comfort-capped at ${maxZoom}, handheld dropped, screen direction ${panSign > 0 ? 'kept →' : 'kept ←'}${returning ? ' (return reverses it)' : ''}`,
   };
 }
 
@@ -919,7 +969,7 @@ export function castLyricMotion(input: {
   else if (meaning.intent === 'question') { layout = 'headline'; animation = 'focus'; font = 'serif'; why = 'question line: headline asks, whisper answers'; }
   else switch (meaning.emotion) {
     case 'sad': layout = 'nostalgia'; animation = 'mask'; font = 'serif'; why = 'grief: nostalgic serif, words revealed slowly'; break;
-    case 'fear': layout = 'echo'; animation = 'blur'; font = 'sans'; why = 'fear: echoing type resolving out of blur'; break;
+    case 'fear': layout = 'echo'; animation = 'echo'; font = 'sans'; why = 'fear: echoing type, clean, no blur (owner verdict)'; break;
     case 'joy': layout = 'poster'; animation = 'impact'; font = 'sans'; why = 'joy: bold poster type, impact on the beat'; break;
     case 'urgent': layout = 'editorial'; animation = 'impact'; font = 'sans'; why = 'urgency: editorial kinetic, hard landings'; break;
     case 'wonder': layout = 'arch'; animation = 'float'; font = 'serif'; why = 'wonder: words arc and float'; break;
@@ -1080,11 +1130,13 @@ export function planSceneMotion(input: {
   // drift pasted on every scene.
   const journey = has(/\b(?:journey|travel|travels|travelled|cross|crosses|crossed|walk|walks|walked|run|runs|ran|ride|rides|rode|drive|drives|drove|flow|flows|flowed|march|sailed|sails)\b/i, caption);
   const returning = has(/\b(?:return|returns|returned|back home|came back|comes back|went back|homeward)\b/i, caption);
-  const travelX = returning ? -drift * 1.7 : journey ? drift * 1.7 : drift;
+  // No forced drift (owner 2026-12-24: forcibly animated, odd):
+  // a line whose verb does not travel does not travel.
+  const travelX = returning ? -drift * 1.7 : journey ? drift * 1.7 : 0;
   const descend = has(/\b(?:down|deep|deeper|sink|sinks|sinking|below|descend|descends|fall|falls|fell|drop|drops|dropped|collapse|collapsed)\b/i, caption);
   const ascend = !descend && has(/\b(?:rise|rises|rising|rose|climb|climbs|climbed|lift|lifts|lifted|soar|soars|fly|flies|flew|launch|launched|upward)\b/i, caption);
   const depthGain = input.story ? Math.max(0, input.story.depthEnd - input.story.depthStart) * 6 : 0;
-  const travelY = descend ? 2.6 + depthGain : ascend ? -2.4 : -0.8;
+  const travelY = descend ? 2.6 + depthGain : ascend ? -2.4 : 0;
   // Move–hold–move: professional motion rests. A long scene
   // whose line is not itself travelling (no journey/descent/
   // ascent verb) settles after the cue and HOLDS still while
@@ -1189,7 +1241,7 @@ export function planSceneMotion(input: {
   engines.push({ engine: 'DepthMotion', reason: 'parallax planes: pattern behind, subject mid, text front' });
   engines.push({ engine: 'CameraMotion', reason: 'framing move executed from the CameraIntelligence cast' });
 
-  const loop = subjectKind ? (LOOP_BY_KIND[subjectKind] ?? 'none') : 'none';
+  const loop = earnedLoop(caption, subjectKind);
   // Full-frame world: rotation loops would reveal edges — sway
   // belongs to the relation object, not the world itself.
   // One primary motion per layer (competing animations jitter
@@ -1340,7 +1392,7 @@ export function planSceneMotion(input: {
       entranceDuration: entranceTiming.relationSec,
       // One primary motion per layer: when PhysicsMotion owns
       // the relation object, no loop fights it (jitter source).
-      loopAnimation: input.hasRelation && phys.physics ? 'none' : loop === 'none' ? 'float' : loop,
+      loopAnimation: input.hasRelation && phys.physics ? 'none' : loop, // no forced float
       // Weight: heavy/slow kinds loop slower than light ones.
       loopSpeed: +((1 / pace) * (subjectKind && ['submarine', 'titanic', 'everest', 'trench'].includes(subjectKind) ? 0.6
         : subjectKind && ['bee', 'music', 'sport'].includes(subjectKind) ? 1.3 : 1)).toFixed(2),

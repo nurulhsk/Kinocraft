@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { validateModelPlan, planWithQwen, probeQwen, planPrompt, __resetProbeCache, modelBgmPlan, illustrateMissingSubjects, extractPlanJson, resolveQwenPlan, modelComparisonRatio, modelSubjectIsKnown, modelGrammarSvg } from './qwenModel';
+import { validateModelPlan, planWithQwen, probeQwen, diagnoseQwen, planPrompt, __resetProbeCache, modelBgmPlan, illustrateMissingSubjects, extractPlanJson, resolveQwenPlan, modelComparisonRatio, modelSubjectIsKnown, modelGrammarSvg, repairModelContinuity, modelCameraPose, QWEN_SYSTEM_PROMPT } from './qwenModel';
 import { subjectForCaption } from './subjectVisual';
 import { enhanceGeneratedScenes } from './pulseBridge';
 import type { Scene } from '../../types/studio';
@@ -60,7 +60,7 @@ test('model plan actually changes PulseCut scenes vs brain fallback', () => {
   assert.match(heroOf(directed.scenes[0]), /Keeper/);
   assert.match(heroOf(directed.scenes[2]), /Bell/);
   assert.equal(directed.scenes[2].transition, 'dip-black');
-  assert.equal(directed.scenes[3].transition, 'zoom');
+  assert.equal(directed.scenes[3].transition, 'cut'); // model zoom transition remapped: owner banned it
   assert.notEqual(directed.scenes[0].backgroundColor, fallback.scenes[0].backgroundColor);
   // Captions/durations/sync untouched either way.
   directed.scenes.forEach((s, i) => {
@@ -72,6 +72,43 @@ test('probe + plan fall back to null when no local model (mock fetch)', async ()
   const dead = (async () => { throw new Error('refused'); }) as unknown as typeof fetch;
   assert.equal(await probeQwen(dead), null);
   assert.equal(await planWithQwen(CAPTIONS, [4, 4, 4, 4], { fetchFn: dead }), null);
+});
+
+test('diagnoseQwen names the exact missing step (mock fetch)', async () => {
+  const tags = (models: unknown[]) => (async () => ({ ok: true, json: async () => ({ models }) })) as unknown as typeof fetch;
+  const ready = await diagnoseQwen(tags([{ name: 'qwen3:4b', size: 2_500_000_000 }]));
+  assert.equal(ready.state, 'ready'); assert.equal(ready.model, 'qwen3:4b');
+  const noModel = await diagnoseQwen(tags([{ name: 'llama3:8b', size: 4_700_000_000 }]));
+  assert.equal(noModel.state, 'no-model'); assert.match(noModel.hint, /ollama pull qwen3:4b/);
+  assert.match(noModel.hint, /still running, wait/); // pull in progress is a wait, not a redo
+  // Server up, CORS refuses: cors fetch rejects, no-cors resolves opaque.
+  const blocked = (async (_url: string, init?: RequestInit) => {
+    if (init?.mode === 'no-cors') return { ok: false, type: 'opaque' };
+    throw new Error('CORS');
+  }) as unknown as typeof fetch;
+  const origin = await diagnoseQwen(blocked);
+  assert.equal(origin.state, 'origin-blocked'); assert.match(origin.hint, /OLLAMA_ORIGINS/);
+  assert.match(origin.hint, /allow local network access, choose Allow/);
+  const dead = (async () => { throw new Error('refused'); }) as unknown as typeof fetch;
+  const off = await diagnoseQwen(dead);
+  assert.equal(off.state, 'not-running'); assert.match(off.hint, /ollama\.com/);
+});
+
+test('first probe survives Chrome local-network Allow prompt (loopback declared, slow tags)', async () => {
+  // Chrome 142+ asks before a public HTTPS page may reach
+  // loopback; the fetch must declare targetAddressSpace and
+  // the probe must not abort at 900ms while she clicks Allow,
+  // or the first real run silently brain-falls-back with
+  // Ollama running and the model pulled.
+  const seen: unknown[] = [];
+  const slow = (async (_url: string, init?: RequestInit) => {
+    seen.push((init as any)?.targetAddressSpace);
+    await new Promise(r => setTimeout(r, 1100));
+    return { ok: true, json: async () => ({ models: [{ name: 'qwen3:4b', size: 2_500_000_000 }] }) };
+  }) as unknown as typeof fetch;
+  __resetProbeCache();
+  assert.equal(await probeQwen(slow), 'qwen3:4b');
+  assert.deepEqual(seen, ['loopback']);
 });
 
 test('mock Ollama end-to-end: probe finds qwen3:4b, plan returns validated', async () => {
@@ -183,7 +220,7 @@ test('partial chunk failure keeps finished direction, uncached', async () => {
   assert.ok(plan); assert.equal(plan.lines.length, 10); // first chunk kept
 });
 
-test('repairs: duplicate eyebrow, numberless data, all-static camera', () => {
+test('repairs: duplicate eyebrow, numberless data, all-static camera stays static', () => {
   const caps = Array.from({ length: 8 }, (_, i) => 'The harbour light turns slowly toward home.');
   const plan = validateModelPlan({ topic: 't', arc: 'a', bgmMood: 'm', lines: caps.map((_, i) => ({
     i, role: 'build', emotion: 'calm', subject: 'harbour light', action: 'turns', visual: 'light',
@@ -193,7 +230,7 @@ test('repairs: duplicate eyebrow, numberless data, all-static camera', () => {
   assert.ok(plan);
   assert.equal(plan.lines[0].grammar, 'subject'); // no number spoken
   assert.equal(plan.lines[1].eyebrow, ''); // duplicate dropped
-  assert.ok(plan.lines.some(l => l.camera !== 'static'));
+  assert.ok(plan.lines.every(l => l.camera === 'static')); // no forced push/pull invented
 });
 
 /* Blind round 3: new script (salt pans), sample plan labelled. */
@@ -237,8 +274,9 @@ test('blind: dedupe art, BGM covers partial plan, run repairs, aspect prompt', a
   assert.ok(plan);
   assert.equal(plan.lines[0].hero, 'dog'); // subject fallback hero
   assert.equal(plan.lines[0].sfx, null); // generic sfx dropped
-  assert.equal(plan.lines[2].transition, 'cut'); // third dissolve broken
-  assert.equal(plan.lines[3].camera, 'static'); // fourth push-in broken
+  assert.equal(plan.lines[2].transition, 'cut'); // dissolve banned outright, not just broken up
+  assert.equal(plan.lines[2].camera, 'static'); // third moving scene rests (rest budget)
+  assert.equal(plan.lines[3].camera, 'push-in'); // a rested scene may move again
   let draws = 0;
   const art = await illustrateMissingSubjects(plan, {
     known: () => false,
@@ -5863,4 +5901,200 @@ test('screenplay/schematic/crossword/banner/scripted/storyboarded marked, presen
   assert.deepEqual(plan.lines.map(l => l.grammar), Array(21).fill('subject'));
   const directed = enhanceGeneratedScenes(caps.map(c => scene(c)), '16:9', { modelPlan: plan });
   directed.scenes.forEach((s, i) => assert.equal(s.caption, caps[i]));
+});
+
+test('symphony/sonnet/lullaby/saga/composed/rhymed marked, present controls bare', () => {
+  const nouns = ['symphony','sonata','concerto','aria','duet','quartet','chant','carol','lullaby','rhyme','stanza','couplet','haiku','sonnet','epic','saga'];
+  const cases: [string, string][] = [
+    ...nouns.map(n => [`In the ${n}, a boat crossed the bay.`, 'boat'] as [string, string]),
+    ['She composed a boat crossing the bay.', 'boat'],
+    ['She rhymed a boat crossing the bay.', 'boat'],
+    // Asserted controls stay bare: compound place, definite
+    // composed boat, plain present boat.
+    ['In the symphony hall, a boat waited for repair.', 'boat'],
+    ['She composed the boat beside her.', 'boat'],
+    ['The boat waited at the pier.', 'boat'],
+  ];
+  const caps = cases.map(c => c[0]);
+  const plan = validateModelPlan({ lines: cases.map((c, i) => ({
+    i, grammar: 'subject', subject: c[1], visual: 'a ' + c[1], hero: c[1], eyebrow: '',
+    cueWord: c[1], sfx: null, items: [], left: '', right: '', leftValue: '', rightValue: '' })) }, caps, 'sample-labelled');
+  assert.ok(plan);
+  assert.deepEqual(plan.lines.slice(0, 18).map(l => l.eyebrow),
+    [...nouns.map(n => 'IN THE ' + n.toUpperCase()),
+     'IN THE SONG', 'IN THE POEM']);
+  assert.deepEqual(plan.lines.slice(18).map(l => l.eyebrow), Array(3).fill(''));
+  assert.deepEqual(plan.lines.map(l => l.grammar), Array(21).fill('subject'));
+  const directed = enhanceGeneratedScenes(caps.map(c => scene(c)), '16:9', { modelPlan: plan });
+  directed.scenes.forEach((s, i) => assert.equal(s.caption, caps[i]));
+});
+
+test('headline/editorial/review/article/thesis/reviewed marked, present controls bare', () => {
+  const nouns = ['headline','editorial','column','review','interview','obituary','paragraph','footnote','article','essay','thesis','dissertation','monograph','treatise'];
+  const cases: [string, string][] = [
+    ...nouns.map(n => [`In the ${n}, a boat crossed the bay.`, 'boat'] as [string, string]),
+    ['She reviewed a boat crossing the bay.', 'boat'],
+    // Asserted controls stay bare: compound place, definite
+    // reviewed boat, plain present boat.
+    ['In the headline office, a boat waited for repair.', 'boat'],
+    ['She reviewed the boat beside her.', 'boat'],
+    ['The boat waited at the pier.', 'boat'],
+  ];
+  const caps = cases.map(c => c[0]);
+  const plan = validateModelPlan({ lines: cases.map((c, i) => ({
+    i, grammar: 'subject', subject: c[1], visual: 'a ' + c[1], hero: c[1], eyebrow: '',
+    cueWord: c[1], sfx: null, items: [], left: '', right: '', leftValue: '', rightValue: '' })) }, caps, 'sample-labelled');
+  assert.ok(plan);
+  assert.deepEqual(plan.lines.slice(0, 15).map(l => l.eyebrow),
+    [...nouns.map(n => 'IN THE ' + n.toUpperCase()), 'IN THE REVIEW']);
+  assert.deepEqual(plan.lines.slice(15).map(l => l.eyebrow), Array(3).fill(''));
+  assert.deepEqual(plan.lines.map(l => l.grammar), Array(18).fill('subject'));
+  const directed = enhanceGeneratedScenes(caps.map(c => scene(c)), '16:9', { modelPlan: plan });
+  directed.scenes.forEach((s, i) => assert.equal(s.caption, caps[i]));
+});
+
+test('ballet/musical/concert/performance/show/staged marked, present controls bare', () => {
+  const nouns = ['ballet','musical','concert','recital','performance','show','revue','pantomime','pageant','circus','cabaret','vaudeville','oratorio','cantata','requiem','overture'];
+  const cases: [string, string][] = [
+    ...nouns.map(n => [`In the ${n}, a boat crossed the bay.`, 'boat'] as [string, string]),
+    ['She staged a boat crossing the bay.', 'boat'],
+    // Asserted controls stay bare: compound place, definite
+    // staged boat, plain present boat.
+    ['In the concert hall, a boat waited for repair.', 'boat'],
+    ['She staged the boat beside her.', 'boat'],
+    ['The boat waited at the pier.', 'boat'],
+  ];
+  const caps = cases.map(c => c[0]);
+  const plan = validateModelPlan({ lines: cases.map((c, i) => ({
+    i, grammar: 'subject', subject: c[1], visual: 'a ' + c[1], hero: c[1], eyebrow: '',
+    cueWord: c[1], sfx: null, items: [], left: '', right: '', leftValue: '', rightValue: '' })) }, caps, 'sample-labelled');
+  assert.ok(plan);
+  assert.deepEqual(plan.lines.slice(0, 17).map(l => l.eyebrow),
+    [...nouns.map(n => 'IN THE ' + n.toUpperCase()), 'IN THE PERFORMANCE']);
+  assert.deepEqual(plan.lines.slice(17).map(l => l.eyebrow), Array(3).fill(''));
+  assert.deepEqual(plan.lines.map(l => l.grammar), Array(20).fill('subject'));
+  const directed = enhanceGeneratedScenes(caps.map(c => scene(c)), '16:9', { modelPlan: plan });
+  directed.scenes.forEach((s, i) => assert.equal(s.caption, caps[i]));
+});
+
+test('memoir/biography/parable/parody/parodied marked, present controls bare', () => {
+  const nouns = ['memoir','biography','autobiography','parable','allegory','anecdote','limerick','ode','elegy','satire','parody','novella','testimonial','confession','apology','manifesto'];
+  const cases: [string, string][] = [
+    ...nouns.map(n => [`In the ${n}, a boat crossed the bay.`, 'boat'] as [string, string]),
+    ['She parodied a boat crossing the bay.', 'boat'],
+    ['In the memoir office, a boat waited for repair.', 'boat'],
+    ['She parodied the boat beside her.', 'boat'],
+    ['The boat waited at the pier.', 'boat'],
+  ];
+  const caps = cases.map(c => c[0]);
+  const plan = validateModelPlan({ lines: cases.map((c, i) => ({
+    i, grammar: 'subject', subject: c[1], visual: 'a ' + c[1], hero: c[1], eyebrow: '',
+    cueWord: c[1], sfx: null, items: [], left: '', right: '', leftValue: '', rightValue: '' })) }, caps, 'sample-labelled');
+  assert.ok(plan);
+  assert.deepEqual(plan.lines.slice(0, 17).map(l => l.eyebrow),
+    [...nouns.map(n => 'IN THE ' + n.toUpperCase()), 'IN THE PARODY']);
+  assert.deepEqual(plan.lines.slice(17).map(l => l.eyebrow), Array(3).fill(''));
+  assert.deepEqual(plan.lines.map(l => l.grammar), Array(20).fill('subject'));
+  const directed = enhanceGeneratedScenes(caps.map(c => scene(c)), '16:9', { modelPlan: plan });
+  directed.scenes.forEach((s, i) => assert.equal(s.caption, caps[i]));
+});
+
+test('owner verdict: model cannot reintroduce dissolve/blur/wipe/zoom, static honoured', () => {
+  const caps = ['The ferry crossed at dawn.', 'It was faster than the road.', 'Then winter closed the bay.', 'A new chapter began inland.', 'The bell rang once.', 'Silence held the harbour.'];
+  const raw = ['dissolve', 'wipe', 'blur-dissolve', 'dip-black', 'zoom', 'slide'];
+  const plan = validateModelPlan({ lines: caps.map((c, i) => ({
+    i, grammar: 'subject', subject: 'ferry', visual: 'a ferry', hero: 'Ferry', eyebrow: `P${i}`,
+    transition: raw[i], camera: 'static', cueWord: 'ferry', sfx: null, items: [],
+  })) }, caps, 'sample-labelled');
+  assert.ok(plan);
+  assert.deepEqual(plan.lines.map(l => l.transition),
+    ['cut', 'slide', 'cut', 'dip-black', 'cut', 'slide']);
+  assert.ok(plan.lines.every(l => l.camera === 'static'));
+  // Cached pre-ban plan repaired on the continuity path too.
+  const cached = plan.lines.map((l, i) => ({ ...l, transition: raw[i] as typeof l.transition }));
+  assert.deepEqual(repairModelContinuity(cached).map(l => l.transition),
+    ['cut', 'slide', 'cut', 'dip-black', 'cut', 'slide']);
+  assert.match(QWEN_SYSTEM_PROMPT, /Never dissolve, blur, wipe or zoom/);
+  assert.match(QWEN_SYSTEM_PROMPT, /Camera is static by default/);
+});
+
+test('system prompt fits the real Ollama context and CPU budget', () => {
+  // Sent on every chunk: prompt + 10-line chunk + output budget
+  // must fit num_ctx 8192 on her 8GB Ryzen 5, and prefill must
+  // stay cheap. The exhaustive marker/measure lists are enforced
+  // by repair code; the prompt teaches the principle only.
+  assert.ok(QWEN_SYSTEM_PROMPT.length < 6500,
+    `prompt ${QWEN_SYSTEM_PROMPT.length} chars blows the chunk context budget`);
+  for (const rule of [/IMAGINED/, /TO COME/, /No boat/, /never bare/,
+    /at most 14 words/, /never filling the whole screen/,
+    /Copy every measure whole/, /not asserted fact/])
+    assert.match(QWEN_SYSTEM_PROMPT, rule);
+});
+
+test('owner verdict: model camera gentle single-axis, third moving scene rests', () => {
+  // Pose caps: zoom never past the motion track's push-in cap,
+  // one axis moves at a time, travel small, overscan >= 1 so the
+  // frame never exposes empty background.
+  for (const cam of ['push-in', 'pull-out', 'pan-left', 'pan-right', 'tilt-up', 'tilt-down'] as const) {
+    for (const flip of [false, true]) {
+      const p = modelCameraPose(cam, flip);
+      assert.ok(p.from.zoom >= 1 && p.from.zoom <= 1.045, `${cam} from zoom`);
+      assert.ok(p.to.zoom >= 1 && p.to.zoom <= 1.045, `${cam} to zoom`);
+      const axes = [p.from.x !== p.to.x, p.from.y !== p.to.y, p.from.zoom !== p.to.zoom]
+        .filter(Boolean).length;
+      assert.equal(axes, 1, `${cam} single axis`);
+      assert.ok(Math.abs(p.to.x - p.from.x) <= 4, `${cam} pan travel`);
+      assert.ok(Math.abs(p.to.y - p.from.y) <= 5, `${cam} tilt travel`);
+    }
+  }
+  assert.equal(modelCameraPose('static', false).enabled, false);
+  // Rest budget: alternating axes still counts as forced motion.
+  const caps = ['The ferry crossed at dawn.', 'Gulls followed the wake.', 'The harbour bell rang.', 'Then the water went still.', 'A lamp lit the pier.', 'Night held the bay.'];
+  const cams = ['push-in', 'pan-right', 'tilt-down', 'pull-out', 'push-in', 'pan-left'];
+  const plan = validateModelPlan({ lines: caps.map((c, i) => ({
+    i, grammar: 'subject', subject: 'ferry', visual: 'a ferry', hero: 'Ferry', eyebrow: `P${i}`,
+    transition: 'cut', camera: cams[i], cueWord: 'ferry', sfx: null, items: [],
+  })) }, caps, 'sample-labelled');
+  assert.ok(plan);
+  assert.deepEqual(plan.lines.map(l => l.camera),
+    ['push-in', 'pan-right', 'static', 'pull-out', 'push-in', 'static']);
+  // Same budget across a chunk seam on the continuity path.
+  const cached = plan.lines.map((l, i) => ({ ...l, camera: cams[i] as typeof l.camera }));
+  assert.deepEqual(repairModelContinuity(cached).map(l => l.camera),
+    ['push-in', 'pan-right', 'static', 'pull-out', 'push-in', 'static']);
+});
+
+/* First-real-run readiness: a 10-line chunk decoding past its
+ * budget on her CPU must split and retry smaller, not mark the
+ * model dead and brain-fallback the whole video. Mock Ollama
+ * hangs on wide chunks, answers narrow ones. */
+test('owner machine: slow wide chunk splits instead of abandoning Qwen', async () => {
+  const caps = Array.from({ length: 12 }, (_, i) => `Harbour scene ${i} the ferry crossed the quiet water.`);
+  const ranges: string[] = [];
+  const mock = (async (url: string, init?: any) => {
+    if (String(url).endsWith('/api/tags'))
+      return { ok: true, json: async () => ({ models: [{ name: 'qwen3:4b', size: 2_500_000_000 }] }) };
+    const user = JSON.parse(init.body).messages[1].content as string;
+    const m = user.match(/Plan ONLY lines (\d+) to (\d+)/)!;
+    const from = Number(m[1]), to = Number(m[2]) + 1;
+    ranges.push(`${from}-${to}`);
+    if (to - from > 5) // too wide for this CPU: hangs until abort
+      return new Promise((_, reject) =>
+        init.signal.addEventListener('abort', () => reject(new Error('aborted'))));
+    const lines = Array.from({ length: to - from }, (_, k) => ({
+      i: from + k, role: 'build', emotion: 'calm', subject: 'ferry', action: 'crosses',
+      visual: 'ferry on quiet water', hero: 'The Ferry', eyebrow: `P${from + k}`,
+      grammar: 'subject', transition: 'cut', camera: 'static', cueWord: 'ferry',
+      sfx: null, bg: null, accent: null, left: null, right: null,
+      leftValue: null, rightValue: null, value: null, items: [],
+    }));
+    return { ok: true, json: async () => ({ message: { content: JSON.stringify({ topic: 't', arc: 'a', bgmMood: 'm', lines }) } }) };
+  }) as unknown as typeof fetch;
+  __resetProbeCache();
+  const plan = await planWithQwen(caps, caps.map(() => 4),
+    { fetchFn: mock, chunkTimeoutMs: 40, deadlineMs: 10_000 });
+  assert.ok(plan, 'plan survives wide-chunk timeouts');
+  assert.equal(plan.lines.length, 12); // every line still model-directed
+  assert.ok(ranges.includes('0-10') && ranges.includes('0-5') && ranges.includes('5-10'),
+    `split happened: ${ranges.join(',')}`);
 });

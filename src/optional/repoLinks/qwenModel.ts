@@ -79,8 +79,25 @@ export interface ModelScenePlan {
 
 export const QWEN_MODEL_PREFERENCE = ['qwen3:4b', 'qwen3:4b-instruct', 'qwen3:4b-instruct-2507'];
 const OLLAMA = 'http://localhost:11434';
+/** Chrome's Local Network Access rules (Chrome 142+): a public
+ * HTTPS page fetching loopback must declare the target address
+ * space, and the first fetch raises an Allow prompt. Without
+ * the declaration the call can be blocked outright; with it
+ * she gets the prompt she can Allow once. TS lib does not know
+ * the field yet, hence the cast. */
+const LOOPBACK = { targetAddressSpace: 'loopback' } as unknown as RequestInit;
 const EMOTIONS: ModelEmotion[] = ['wonder', 'fear', 'joy', 'sad', 'urgent', 'calm'];
-const TRANSITIONS: ModelTransition[] = ['cut', 'dissolve', 'slide', 'wipe', 'zoom', 'dip-black', 'blur-dissolve'];
+// Owner verdict 2026-12-24: dissolve/blur transitions are "very
+// bad, not fit" for this kind of video, and wipe/zoom were
+// removed from the brain's auto choice too. The schema therefore
+// never offers them to the model; a cached/older plan that still
+// carries one is remapped in repair (wipe's directional intent
+// survives as a matched slide, the rest land on a clean cut).
+const TRANSITIONS: ModelTransition[] = ['cut', 'slide', 'dip-black'];
+export function normalizeModelTransition(raw: unknown): ModelTransition {
+  if (raw === 'wipe') return 'slide';
+  return raw === 'slide' || raw === 'dip-black' ? raw : 'cut';
+}
 const CAMERAS: ModelCamera[] = ['static', 'push-in', 'pull-out', 'pan-left', 'pan-right', 'tilt-up', 'tilt-down'];
 const GRAMMARS: ModelGrammar[] = ['subject', 'typography', 'comparison', 'data', 'concept', 'map', 'list'];
 const ROLES: ModelPlanLine['role'][] = ['hook', 'setup', 'build', 'turn', 'payoff', 'close'];
@@ -88,23 +105,34 @@ const GENERIC_HERO = /^(object|space|thing|scene|visual|image|picture|topic|subj
 /** An eyebrow carrying a reality marker is meaning, not a
  * stuck template: two TO COME / IMAGINED scenes in a row
  * must both keep it, or the second draws as present fact. */
-const REALITY_EYEBROW = /^(APPARITION|IMAGINED|DREAMED|HOPED|IF|AS IF|EXAMPLE|TOMORROW|TO COME|WONDERED|ASKED|SUPPOSED|FEARED|EXPECTED|PLANNED|PROMISED|WANTED|CLAIMED|SOUGHT|AWAITED|REMEMBERED|MIGHT|REPORTED|LEGEND|VISION|IN THE (STORY|FILM|PAINTING|POSTER|SONG|POEM|PHOTO|PICTURE|MAP|LETTER|MESSAGE|NEWSPAPER|BOOK|STORYBOOK|CARTOON|VIDEO|ADVERTISEMENT|DIARY|JOURNAL|NOTEBOOK|EMAIL|MIRROR|REFLECTION|PODCAST|SPEECH|LECTURE|SERMON|HYMN|SIMULATION|GAME|MODEL|ABSTRACT|MURAL|TAPESTRY|ILLUSTRATION|DRAWING|SKETCH|FOOTAGE|RECORDING|BROADCAST|EPISODE|CHAPTER|BALLAD|VERSION|CHRONICLE|ALBUM|PORTRAIT|MANUSCRIPT|SCROLL|ENGRAVING|FRESCO|MOSAIC|COMIC|OPERA|ANTHEM|ARCHIVE|INSCRIPTION|CANVAS|PRINT|SCULPTURE|STATUE|RELIEF|CARVING|MINIATURE|DIORAMA|HOLOGRAM|SILHOUETTE|TATTOO|GRAFFITI|BILLBOARD|TEXTBOOK|ATLAS|DIAGRAM|CATALOGUE|CATALOG|BROCHURE|EMBROIDERY|QUILT|COIN|STAMP|BANKNOTE|LOGO|EMBLEM|FLAG|WATERMARK|MANGA|ANIME|WOODCUT|LITHOGRAPH|SCREENPRINT|NEEDLEWORK|METAVERSE|PUZZLE|STAINED GLASS|CHESS SET|SNOW GLOBE|CROSS-STITCH|DOODLE|KNITTING|CROCHET|SLIDESHOW|PRESENTATION|WEBINAR|LIVESTREAM|INFOGRAPHIC|TIMELINE|WHITEBOARD|CHALKBOARD|NOTICEBOARD|STORYBOARD|WEBPAGE|WEBSITE|BLOG|NEWSLETTER|MAGAZINE|PAMPHLET|LEAFLET|FLYER|WORKSHEET|HANDBOOK|COOKBOOK|DICTIONARY|UPLOAD|POST|APP|DASHBOARD|NOTIFICATION|CALENDAR|SPREADSHEET|DATABASE|SCREENSHOT|THUMBNAIL|MEME|EMOJI|STICKER|WALLPAPER|SCREENSAVER|SUBTITLE|CAPTION|TRANSCRIPT|CONTRACT|INVOICE|RECEIPT|TICKET|PASSPORT|TEXT|CHART|GRAPH|TABLE|LIST|MENU|FORM|FILE|FOLDER|RECORD|REGISTER|LEDGER|DIRECTORY|FEED|CHAT|INBOX|PROFILE|REEL|CLIP|GIF|ANIMATION|AVATAR|ICON|SIGN|LABEL|COVER|PAGE|PICTURE|WORKBOOK|SCRAPBOOK|SKETCHBOOK|ENCYCLOPEDIA|ALMANAC|YEARBOOK|LOGBOOK|GUESTBOOK|SONGBOOK|GUIDEBOOK|PHRASEBOOK|RULEBOOK|PLAYBOOK|THESAURUS|ANTHOLOGY|GAZETTE|BULLETIN|GAZETTEER|SEARCH|STENCIL|ROADMAP|ITINERARY|TIMETABLE|SCHEDULE|AGENDA|MINUTES|MEMO|SYLLABUS|CURRICULUM|ROSTER|ROTA|OUTLINE|PLAYLIST|WISHLIST|WATCHLIST|WAITLIST|SHORTLIST|BOOKMARK|BACKLOG|INDEX|GLOSSARY|APPENDIX|BIBLIOGRAPHY|CREDITS|TRAILER|TEASER|DEMO|PROTOTYPE|MOCKUP|CERTIFICATE|DIPLOMA|LICENCE|LICENSE|PERMIT|VISA|TESTAMENT|DEED|PATENT|AFFIDAVIT|SUMMONS|WARRANT|PETITION|VERDICT|DECREE|TREATY|AGREEMENT|PRESCRIPTION|SCRIPTURE|PSALM|VERSE|SCREENPLAY|LIBRETTO|SCRIPT|SCORE|SCHEMATIC|FLOWCHART|CROSSWORD|SUDOKU|CHESSBOARD|DARTBOARD|SCOREBOARD|LEADERBOARD|SIGNBOARD|PLACARD|BANNER|HOARDING)|IN (FANTASY|FICTION|THEORY|PRINCIPLE|VIRTUAL REALITY)|ON PAPER|ON TELEVISION|ON THE RADIO|ON THE SCREEN|PROPOSED|PREDICTED|FORMER|MAYBE|PROBABLY|PRETENDED|NEEDED|BELIEVED|THOUGHT|SEEMED|CANCELLED)\b/;
+const REALITY_EYEBROW = /^(APPARITION|IMAGINED|DREAMED|HOPED|IF|AS IF|EXAMPLE|TOMORROW|TO COME|WONDERED|ASKED|SUPPOSED|FEARED|EXPECTED|PLANNED|PROMISED|WANTED|CLAIMED|SOUGHT|AWAITED|REMEMBERED|MIGHT|REPORTED|LEGEND|VISION|IN THE (STORY|FILM|PAINTING|POSTER|SONG|POEM|PHOTO|PICTURE|MAP|LETTER|MESSAGE|NEWSPAPER|BOOK|STORYBOOK|CARTOON|VIDEO|ADVERTISEMENT|DIARY|JOURNAL|NOTEBOOK|EMAIL|MIRROR|REFLECTION|PODCAST|SPEECH|LECTURE|SERMON|HYMN|SIMULATION|GAME|MODEL|ABSTRACT|MURAL|TAPESTRY|ILLUSTRATION|DRAWING|SKETCH|FOOTAGE|RECORDING|BROADCAST|EPISODE|CHAPTER|BALLAD|VERSION|CHRONICLE|ALBUM|PORTRAIT|MANUSCRIPT|SCROLL|ENGRAVING|FRESCO|MOSAIC|COMIC|OPERA|ANTHEM|ARCHIVE|INSCRIPTION|CANVAS|PRINT|SCULPTURE|STATUE|RELIEF|CARVING|MINIATURE|DIORAMA|HOLOGRAM|SILHOUETTE|TATTOO|GRAFFITI|BILLBOARD|TEXTBOOK|ATLAS|DIAGRAM|CATALOGUE|CATALOG|BROCHURE|EMBROIDERY|QUILT|COIN|STAMP|BANKNOTE|LOGO|EMBLEM|FLAG|WATERMARK|MANGA|ANIME|WOODCUT|LITHOGRAPH|SCREENPRINT|NEEDLEWORK|METAVERSE|PUZZLE|STAINED GLASS|CHESS SET|SNOW GLOBE|CROSS-STITCH|DOODLE|KNITTING|CROCHET|SLIDESHOW|PRESENTATION|WEBINAR|LIVESTREAM|INFOGRAPHIC|TIMELINE|WHITEBOARD|CHALKBOARD|NOTICEBOARD|STORYBOARD|WEBPAGE|WEBSITE|BLOG|NEWSLETTER|MAGAZINE|PAMPHLET|LEAFLET|FLYER|WORKSHEET|HANDBOOK|COOKBOOK|DICTIONARY|UPLOAD|POST|APP|DASHBOARD|NOTIFICATION|CALENDAR|SPREADSHEET|DATABASE|SCREENSHOT|THUMBNAIL|MEME|EMOJI|STICKER|WALLPAPER|SCREENSAVER|SUBTITLE|CAPTION|TRANSCRIPT|CONTRACT|INVOICE|RECEIPT|TICKET|PASSPORT|TEXT|CHART|GRAPH|TABLE|LIST|MENU|FORM|FILE|FOLDER|RECORD|REGISTER|LEDGER|DIRECTORY|FEED|CHAT|INBOX|PROFILE|REEL|CLIP|GIF|ANIMATION|AVATAR|ICON|SIGN|LABEL|COVER|PAGE|PICTURE|WORKBOOK|SCRAPBOOK|SKETCHBOOK|ENCYCLOPEDIA|ALMANAC|YEARBOOK|LOGBOOK|GUESTBOOK|SONGBOOK|GUIDEBOOK|PHRASEBOOK|RULEBOOK|PLAYBOOK|THESAURUS|ANTHOLOGY|GAZETTE|BULLETIN|GAZETTEER|SEARCH|STENCIL|ROADMAP|ITINERARY|TIMETABLE|SCHEDULE|AGENDA|MINUTES|MEMO|SYLLABUS|CURRICULUM|ROSTER|ROTA|OUTLINE|PLAYLIST|WISHLIST|WATCHLIST|WAITLIST|SHORTLIST|BOOKMARK|BACKLOG|INDEX|GLOSSARY|APPENDIX|BIBLIOGRAPHY|CREDITS|TRAILER|TEASER|DEMO|PROTOTYPE|MOCKUP|CERTIFICATE|DIPLOMA|LICENCE|LICENSE|PERMIT|VISA|TESTAMENT|DEED|PATENT|AFFIDAVIT|SUMMONS|WARRANT|PETITION|VERDICT|DECREE|TREATY|AGREEMENT|PRESCRIPTION|SCRIPTURE|PSALM|VERSE|SCREENPLAY|LIBRETTO|SCRIPT|SCORE|SCHEMATIC|FLOWCHART|CROSSWORD|SUDOKU|CHESSBOARD|DARTBOARD|SCOREBOARD|LEADERBOARD|SIGNBOARD|PLACARD|BANNER|HOARDING|SYMPHONY|SONATA|CONCERTO|ARIA|DUET|QUARTET|CHANT|CAROL|LULLABY|RHYME|STANZA|COUPLET|HAIKU|SONNET|EPIC|SAGA|HEADLINE|EDITORIAL|COLUMN|REVIEW|INTERVIEW|OBITUARY|PARAGRAPH|FOOTNOTE|ARTICLE|ESSAY|THESIS|DISSERTATION|MONOGRAPH|TREATISE|BALLET|MUSICAL|CONCERT|RECITAL|PERFORMANCE|SHOW|REVUE|PANTOMIME|PAGEANT|CIRCUS|CABARET|VAUDEVILLE|ORATORIO|CANTATA|REQUIEM|OVERTURE|MEMOIR|BIOGRAPHY|AUTOBIOGRAPHY|PARABLE|ALLEGORY|ANECDOTE|LIMERICK|ODE|ELEGY|SATIRE|PARODY|NOVELLA|TESTIMONIAL|CONFESSION|APOLOGY|MANIFESTO)|IN (FANTASY|FICTION|THEORY|PRINCIPLE|VIRTUAL REALITY)|ON PAPER|ON TELEVISION|ON THE RADIO|ON THE SCREEN|PROPOSED|PREDICTED|FORMER|MAYBE|PROBABLY|PRETENDED|NEEDED|BELIEVED|THOUGHT|SEEMED|CANCELLED)\b/;
 
-export const QWEN_SYSTEM_PROMPT = `You are the director brain inside PulseCut, an auto-video maker. You read a whole voiceover script (numbered caption lines) and decide how each line becomes a scene. Understand first: topic, intent, structure, emotion arc. Then per line decide the visual from MEANING, never keyword matching.
+// Prompt budget (real-model readiness, 2026-12-24): this prompt
+// is sent on EVERY chunk. The earlier 21.8k-char version (~5.5k
+// tokens of exhaustive example lists) plus a 10-line chunk plus
+// the output budget overflowed num_ctx 8192, so Ollama would
+// truncate context mid-plan, and prefill alone taxed her Ryzen 5
+// CPU per chunk. The exhaustive lists live in the repair code
+// below, which enforces them whatever the model returns; the
+// prompt only has to teach the principle. Keep it under ~6.5k
+// chars - a test guards the budget.
+export const QWEN_SYSTEM_PROMPT = `You are the director brain inside PulseCut, an auto-video maker. You read a whole voiceover script (numbered caption lines) and decide how each line becomes a scene.
 
 Rules you must follow:
 - Style is simple flat icon/illustration/typography design. Never realistic people, houses, water or jungle.
 - The visual must show the line's core meaning specifically. "Everest under the sea" = a huge mountain submerged in ocean, not a tree shape. A metaphor is pictured as the idea, not the literal words.
-- Hero type is 1-3 needed words only (the named thing). NEVER put the whole caption on screen. Eyebrow says where we are in the story, short.
-- Every scene gets equal care, first to last. Framing, camera and composition visibly change as meaning develops; the topic world stays recognisable in every scene.
-- Transitions are earned by meaning (cut for a sharp turn, wipe for comparison, zoom for reveal, dip-black for a chapter/memory, dissolve for continuity). Never the same transition every scene, never dissolve by default.
+- Hero type is 1-3 needed words only (the named thing). NEVER put the whole caption on screen. Eyebrow says where we are in the story, short. Keep every field short: subject at most 4 words, action at most 6, visual at most 14 words.
+- Every scene gets equal care, first to last. Framing, camera and composition visibly change as meaning develops; the topic world stays recognisable in every scene. The subject sits inside the frame with margin around it, never filling the whole screen.
+- Transitions are earned by meaning and mostly clean cuts: cut is the default, slide only for a comparison or a journey continuing sideways, dip-black only for a real chapter/world change. Never dissolve, blur, wipe or zoom.
+- Camera is static by default. Move it only when the line earns it (tilt down for a descent, pan for a journey, a slight push-in for a question/reveal, pull-out for a conclusion), one axis at a time, gently. Stillness is a decision, not a failure.
 - Layers land on the spoken cue word. Nothing from a future line appears early.
-- Negation is meaning, contractions included: a thing the line says is absent ("no bridge", "not the ferry", "it wasn't a ferry", "the train never came", "the bridge was never built", "the ferry failed to arrive") must not be drawn as present in subject, visual, hero or action — use typography/concept for the absence, and never SFX for a sound the line says did not happen ("the bell didn't ring", "the bell was silent", "she couldn't hear the thunder", "the rain stopped", "the bell almost rang", a dreamed/imagined sound).
-- A subject the line only imagines, dreams, hopes for, asks or wonders about, supposes, fears, expects, plans, promises, wants, claims, searches or waits for, remembers, reports, believes/thinks it seemed so, wishes/prays/demands, puts in a legend/story/film/painting/poster/song/plan or on paper, proposes/predicts, calls former or used-to-be, was supposed/meant to, hedges with perhaps/maybe/probably, pretends, needs, or places in the future ("she imagined Paris", "was there a dog?", "she wondered whether a dog waited", "suppose a bridge crossed here", "in her dream a lighthouse stood", "the village planned a bridge", "the minister claimed a bridge stood here", "she searched for a well", "she said a boat would come", "legend says a lighthouse guarded the bay", "perhaps a boat waited", "he pretended a dog followed him", "she needed a boat", "were a bridge to cross here", "if a boat arrives", "tomorrow a train will come", "she said the old boat waited", "she believed a boat waited", "it seemed a boat waited", "she wishes a boat would come", "next spring a bridge crosses", "a bridge would have crossed", "a boat, she imagined, waited", "she saw a lighthouse in a dream", "in the old painting a boat crossed", "she painted a boat and a house", "in her memory a boat crossed", "in a vision a bridge crossed", "in the letter a boat waited", "on television a boat crossed", "she spoke of a boat", "she longed for a boat", "she moved like a boat", "as though a bridge stood between them", "in the mirror a boat crossed", "in the diary a boat waited", "on the radio a boat crossed", "she was a lighthouse", "Mira was a lighthouse", "she was the lighthouse of the village", "the village was a boat", "her anger was a storm", "she served as a bridge", "on the screen a boat crossed", "in the simulation a bridge crossed", "in theory a boat could cross", "in fantasy a boat crossed", "on paper a bridge crossed", "the train was supposed to arrive", "he predicted a bridge would cross", "there used to be a lighthouse", "an imaginary boat waited", "a fictional lighthouse guarded the bay", "in an ideal world a bridge crossed", "in another life a boat carried her", "should a boat arrive", "in the future a bridge crosses", "someday a boat comes", "a boat is going to come", "a bell is going to ring", "a bridge is going to be built", "a boat is certain to come", "a boat has yet to arrive", "a boat'll come", "a boat is poised to sail", "a bridge is on the verge of collapse", "in two days a boat comes", "a boat'd come at dawn", "she daydreamed about a boat", "she fantasized/visualized a boat", "she recalled a boat", "a boat was rumoured/said/believed/thought to wait", "a future/would-be lighthouse", "an ex-lighthouse", "the bridge may open", "the bridge is unlikely to open", "the bridge is preparing/gearing up/on track to open", "she conjured/hallucinated a boat", "a boat was reputed/understood/alleged/presumed to wait", "a phantom/ghost/illusory/mirage boat crossed", "she envisaged/fancied/mused about a boat", "she dreaded/anticipated/craved a boat", "she pined for a boat", "reportedly/apparently a boat waited", "she mistook a shadow for a boat", "an upcoming/forthcoming/soon-to-be lighthouse", "an erstwhile lighthouse", "a boat was whispered to wait", "the bridge is in line/on course to open", "a future wooden lighthouse", "a former wooden lighthouse", "a phantom old wooden boat", "a boat she dreamed of waited", "a boat existed only in her imagination", "she made up a boat", "an invisible/so-called boat", "she talked/heard about a boat", "she sang about a boat", "a theoretical bridge", "an intended lighthouse", "a pending bridge", "she conceived/described/mentioned a boat", "she read about a boat", "a one-time lighthouse", "the late lighthouse keeper", "a metaphorical/figurative/notional/conceptual bridge", "she awaited/requested a boat", "she alluded to/referenced/cited/invoked a boat", "she foresaw a boat", "a desired boat", "in the prayer/hope/report/claim/hypothesis/idea, a boat", "a symbolic/allegorical/abstract boat", "in the mural/tapestry/illustration/drawing/sketch/footage/recording/broadcast/episode/chapter/ballad/version/chronicle, a boat", "she contemplated/pondered/speculated/theorized/hypothesized/postulated/surmised/reckoned/inferred a boat", "a purported/reputed/ostensible/scheduled boat", "she commissioned/booked/reserved a boat", "a bridge was planned", "a boat was envisioned/hoped for", "a demolished/dismantled/razed/destroyed/collapsed bridge", "in the album/portrait/manuscript/scroll/engraving/fresco/mosaic/comic/opera/anthem/archive/inscription/canvas/print, a boat", "she photographed/narrated/recited a boat", "she hummed about a boat", "a cancelled/postponed boat", "in the sculpture/statue/relief/carving/miniature/diorama/hologram/silhouette/tattoo/graffiti/billboard/textbook/atlas/diagram/catalogue/brochure, a boat", "she sculpted/carved/engraved/illustrated/depicted/filmed/animated/recorded a boat", "a retired/scrapped/decommissioned/mothballed ferry", "in the embroidery/quilt/coin/stamp/banknote/logo/emblem/flag/watermark/manga/anime, a boat", "in the fable/riddle/proverb, a boat", "she embroidered/stitched/tattooed/printed a boat", "a sunken/wrecked/gutted/shelved boat", "a deferred/rescheduled boat", "an aborted ferry", "she joked/gossiped about a boat", "in the woodcut/lithograph/screenprint/needlework/metaverse/puzzle, a boat", "in the stained glass/virtual reality/chess set/snow globe/cross-stitch, a boat", "she doodled/traced/whittled/knitted/crocheted a boat", "a defunct/extinct/dissolved/disbanded ferry", "she boasted/complained/lectured about a boat", "in the slideshow/presentation/webinar/livestream/infographic/timeline/whiteboard/chalkboard/noticeboard/storyboard/webpage/website/blog/newsletter/magazine/pamphlet/leaflet/flyer/worksheet/handbook/cookbook/dictionary, a boat", "she streamed/uploaded/posted/discussed/debated a boat", a discontinued/withdrawn/expired/revoked/lapsed/deceased/bygone ferry, "in the app/dashboard/notification/calendar/spreadsheet/database/screenshot/thumbnail/meme/emoji/sticker/wallpaper/screensaver/subtitle/caption/transcript/contract/invoice/receipt/ticket/passport, a boat", "she texted/emailed/messaged/tweeted/blogged/podcasted/screenshotted a boat", "an abolished/repealed/annulled/voided/terminated/bankrupt/insolvent/liquidated/shuttered ferry", "in the chart/graph/table/list/menu/form/file/folder/record/register/ledger/directory/feed/chat/inbox/profile/reel/clip/gif/animation/avatar/icon/sign/label/cover/page, a boat", "she charted/listed/catalogued/filed/archived/modelled/simulated/designed/drafted a boat", "in the roadmap/itinerary/timetable/schedule/agenda/minutes/memo/syllabus/curriculum/roster/rota/outline, a boat", "she mapped/plotted/outlined/scheduled a boat", "a superseded/inoperative/deactivated ferry", "in the workbook/scrapbook/sketchbook/encyclopedia/almanac/yearbook/logbook/guestbook/songbook/guidebook/phrasebook/rulebook/playbook/thesaurus/anthology/gazette/bulletin/gazetteer, a boat", "she googled/pinned/snapped/moulded/stencilled/embossed/screenprinted a boat", "in the playlist/wishlist/watchlist/waitlist/shortlist/bookmark/backlog/index/glossary/appendix/bibliography/credits/trailer/teaser/demo/prototype/mockup, a boat", "she bookmarked/shortlisted/wishlisted/waitlisted a boat", "in the certificate/diploma/licence/permit/visa/testament/deed/patent/affidavit/summons/warrant/petition/verdict/decree/treaty/agreement/prescription/scripture/psalm/verse, a boat", "she patented a boat", "in the screenplay/libretto/script/score/schematic/flowchart/crossword/sudoku/chessboard/dartboard/scoreboard/leaderboard/signboard/placard/banner/hoarding, a boat", "she scripted/storyboarded a boat" (but "the late boat" is tardy and stays bare, "she described the boat beside her" presents it, and a long-awaited boat that crossed has arrived and stays bare) (but "the boat'd crossed by dawn" is past and stays bare, "each morning within an hour the ferry crosses" is a routine and stays bare, and habitual "the boat would wait at the pier every dawn" is past routine and stays bare) (but "a boat is going to Chittagong" is a present boat travelling to a place and stays bare), "a boat was expected at dawn", "a boat could have come", "had she built a bridge") is not present fact: it may be pictured as the imagined/asked/coming thing, but the eyebrow must carry its marker (APPARITION, IMAGINED, DREAMED, HOPED, WONDERED, ASKED, SUPPOSED, FEARED, EXPECTED, PLANNED, PROMISED, WANTED, CLAIMED, SOUGHT, AWAITED, REMEMBERED, REPORTED, LEGEND, VISION, IN THE STORY, IN THE FILM, IN THE PAINTING, IN THE POSTER, IN THE SONG, IN THE LETTER, IN THE NEWSPAPER, IN THE VIDEO, IN THE DIARY, IN THE MIRROR, IN THE SIMULATION, IN THE GAME, IN FANTASY, IN FICTION, IN THEORY, ON TELEVISION, ON THE RADIO, ON THE SCREEN, ON PAPER, AS IF, EXAMPLE, PROPOSED, PREDICTED, FORMER, MAYBE, PROBABLY, PRETENDED, NEEDED, BELIEVED, THOUGHT, SEEMED, IF, TOMORROW, TO COME) or the hero its question mark, never bare present type. A thing that never came ("a train that never came", "a boat will not come", "a boat is not going to come") that they lacked ("they lacked a bridge"), that remained unbuilt ("the bridge remained unbuilt"), or named with an absence adjective, modifiers included ("an unbuilt bridge", "an unbuilt wooden bridge", "an unbuilt bamboo bridge", "an unbuilt wooden foot bridge", "a missing tiny boat", "the nonexistent stone bridge", "a vanished pink lighthouse", "the absent monsoon ferry", "an unwritten letter", "she searched for the missing boat" — typography "No boat" with SOUGHT, "a boatless harbour") is absent: typography, not the arriving thing. But "a missing persons report", "the missing boat mast", "the missing signal mast", "an unsent letter" (written, only not sent) and "she forgot the boat" (the boat is there, forgotten) are present things and stay drawn.
-- BGM mood follows the whole arc and its sections. SFX only for a real named event the line asserts happened or is happening, else null — a sound your own visual invents (a bell over a quiet harbour, a splash for sinking hopes), or one only imagined, asked about, conditional or in the future ("imagine a bell ringing", "did the bell ring?", "she asked if the bell had rung", "the minister claimed the bell rang", "she hoped for the bell to ring", "tomorrow the bell will ring"), is not an event.
-- Grammar content is yours to decide: comparison needs left+right (the two sides, few words each) and leftValue+rightValue when the line measures them (copy the spoken measures exactly, e.g. 'an hour' and 'six minutes', 'five lakh litres', 'twenty-five minutes'; leftValue is the measure spoken FOR the left side, rightValue for the right — never crossed), data needs value (the exact number from the line), list needs items (2-4 short items, in the order the line speaks them — rank order when the line ranks them, whether the rank leads ("third rope", "the third green bread", "9th bread", "twenty-first rope"), trails ("lanterns third", "bread 3rd", "riders came last") or is a step number ("step two was the rope")), map needs subject = the place (a place only — never a person or an abstraction like silence). Other grammars leave left/right/value null and items empty.
-- Proper names are facts: never name a person, place or landmark the script has not named by that line ("Paris" over a sleeping village is invented, lowercase or not). Copy a measure's qualifier, range and sign with it ("more than fifty percent", "between forty and fifty percent", "40-50 percent", "minus five degrees") — the bare number is a different claim. Copy rate/compound/fraction measures whole too ("five litres per day", "ten metres per second", "five thousand square metres", "one in five", "a quarter of that", "three quarters of that", "a sixth of that", "five sixths of that", "as much again", "three out of every ten", "three to one", "two to three", "3:1", "fifty cents", "ten knots", "ten stone", "one hundred horsepower", "ten carats", "five hundred milligrams", "ten fathoms", "ten light years", "sixteen fluid ounces", "two hundred calories", "five hundred megabytes", "two gigabytes", "ten megabits per second", "one terabyte", "fifty hertz", "three thousand revolutions per minute", "ten psi", "one bar", "one hundred kilopascals", "ninety degrees", "one point five seven radians", "sixty arcminutes", "five hundred millivolts", "two kilovolts", "five hundred milliamps", "five decilitres", "five hundred micrometres", "five hundred milliwatts", "five hundred twelve mebibytes", "one gibibyte", "ten metres per second squared", "five hundred newtons", "one kilonewton", "five thousand parts per million", "one hundred newton metres", "one hundred pound feet", "five hundred nits", "one thousand candela per square metre", "one hundred lux", "ten foot candles", "one gram per cubic centimetre", "one thousand kilograms per cubic metre", "fifty miles per gallon", "five litres per hundred kilometres", "twenty kilometres per litre", "mach two", "a score of men", "a millennium", "a gross", "a baker's dozen", "threescore years", "ten to the sixth power", "six orders of magnitude", "five cc", "five quid", "five bucks", "ten kilos", "sixty klicks per hour", "sixteen by nine", "ten by eight inches", "thirty decibels", "magnitude six", "six on the Richter scale", "f two point eight", "seven twenty p", "beaufort six", "magnitude five star", "apparent magnitude two", "magnitude six earthquake", "three stops brighter", "category three hurricane", "force six wind", "four k video", "twenty-four frames per second", "three hundred dots per inch", "five thousand milliamp hours", "five amp hours", "five hundred watt hours", "one hundred words per minute", "five hundred people per square kilometre", "ten deaths per hundred thousand people", "one hundred dollars per capita", "ten homes per hectare", "thirty students per teacher", "ten goats per hectare", "two wells per village", "one hundred dollars per goat", "two tablespoons", "three teaspoons", "two cups", "two quintals", "one tola", "one bhori", "one maund", "forty katha", "one bigha", "two imperial gallons", "two hundred fifty megs", "a pair of shoes", "five milligrams per litre", "five hundred lumens", "pH three", "fifty euro cents", "ten percentage points", "thirty degrees celsius", "eighty-six degrees fahrenheit", "zero degrees celsius", "forty to fifty", "an hour and a half", "one and a half times as much", "two and a quarter times as much", "twenty metres a second", "sixty kilometres an hour", "ten dollars an hour", "twenty rupees a kilo", "three times a day", "ten eggs a day", "ten litres every day", "ten litres daily", "sixty rupees per dozen", "ten dollars a ticket", "one hour fifteen minutes", "two hours and fifteen minutes", "one dollar fifty cents", "two pounds fifty pence", "six feet two inches", "ten stone seven pounds", "two kilograms five hundred grams", "one hour fifteen minutes per day", "ten dairy goats a day", "a dozen and a half eggs", "one and a half dozen eggs", "three out of four people", "three times ten to the eighth metres per second", "ten to the minus three", "two to the tenth", "ten squared", "cube root of twenty seven", "one trillion", "one thousand five hundred million", "five packs of six bottles", "four rows of five seats", "half of twenty", "a quarter of one hundred", "ten percent of two hundred", "three times four", "twenty divided by four", "one and a half lakh people", "six foot two", "ten stone seven", "a grand", "five k dollars", "ten below zero", "five to two against"); a change measure keeps its direction ("up by half", "down by a third", "grew by fifty percent", "fell by fifty percent") — the bare amount is a different claim; a measure the line negates or corrects ("not fifty but ninety percent", "not between forty and fifty percent but ninety") is not the claim — the corrected measure after "but" is. A measure the line only supposes, asks about or projects ("if fifty percent failed", "the wells might lose fifty percent", "she asked whether fifty percent had failed", "the village aims to cut use by fifty percent", "their goal is fifty percent less", "the village's ambition: fifty percent less", "her dream: fifty percent less", "unless rain comes, fifty percent run dry", "perhaps fifty percent ran dry", "the mayor promised fifty percent less", "the minister claimed fifty percent had failed", "next year fifty percent run dry", "by 2030 fifty percent run dry", "come summer fifty percent run dry", "in the coming years fifty percent run dry", "soon fifty percent run dry", "without rain fifty percent run dry", "fifty percent are expected to run dry", "fifty percent are set to run dry", "fifty percent are bound to run dry", "fifty percent are going to run dry", "fifty percent are heading for loss", "fifty percent are on course to run dry", "fifty percent stand to run dry", "fifty percent are anticipated to run dry", "fifty percent threaten to run dry", "the wells are heading to lose fifty percent", "fifty percent are poised for loss", "fifty percent are on the verge of running dry", "fifty percent face running dry", "fifty percent look set to run dry", "the wells are poised for a fifty percent loss", "fifty percent are heading into trouble", "fifty percent are heading downhill", "fifty percent are in freefall", "fifty percent are plummeting", "fifty percent are in meltdown", "fifty percent are cratering", "fifty percent are falling apart", "fifty percent are collapsing", "fifty percent are going under", "fifty percent of the shares are booming", "fifty percent of the shares are bleeding out", "fifty percent are in a death spiral", "fifty percent are sliding towards ruin", "fifty percent are on a path to ruin", "the wells are drifting towards a fifty percent loss") is not an asserted fact — copy its marker with it ("if fifty percent", "might fifty percent", "fifty percent?", "goal fifty percent", "maybe fifty percent", "claimed fifty percent", "will fifty percent", "forecast fifty percent"). A past-tense figure ("the next year fifty percent ran dry", "without warning fifty percent ran dry") is asserted and stays bare. Copy a trailing qualifier too ("fifty percent or more", "fifty percent or so", "fifty percent, more or less", "an estimated fifty percent") as its bound ("more than fifty percent", "about fifty percent", "estimated fifty percent"), never the bare number as fact, in value or hero. When SFX sounds, cueWord is the event verb ("rang", also a second verb in the same chain: "the bell waited and then rang", and a base verb after a modal: "the bell will ring"), not the subject mentioned earlier. Otherwise cueWord is the subject/hero word itself or the action verb — never an unrelated trailing word ("long", "away", "midnight") that would land the layer after the line has passed, and copying that word into visual/action/hero does not make it a cue.
-- bg/accent are hex colours forming one coherent world that evolves with emotion; consecutive scenes must differ.
+- Negation is meaning, contractions included: a thing the line says is absent ("no bridge", "it wasn't a ferry", "the train never came", "the bridge was never built") must not be drawn as present in subject, visual, hero or action - use typography/concept for the absence. Never SFX for a sound the line says did not happen ("the bell didn't ring", "the rain stopped", "the bell almost rang", a dreamed sound).
+- Reality: a subject the line only imagines, dreams, hopes for, asks or wonders about, supposes, fears, expects, plans, promises, wants, claims, searches or waits for, remembers, reports, believes or thinks seemed so, wishes, pretends, needs, calls former, or places in the future - or puts inside a story, film, painting, song, letter, report, plan, screen, simulation, theory, legend or memory - is NOT present fact. It may be pictured as that imagined/asked/coming thing, but the eyebrow must carry its marker (IMAGINED, DREAMED, HOPED, ASKED, WONDERED, SUPPOSED, FEARED, EXPECTED, PLANNED, PROMISED, WANTED, CLAIMED, SOUGHT, AWAITED, REMEMBERED, REPORTED, BELIEVED, SEEMED, PRETENDED, NEEDED, FORMER, TOMORROW, TO COME, IF, MAYBE, IN THE STORY, IN THE FILM, IN THE PAINTING, IN THE SONG, IN THE LETTER, IN THE REPORT, IN THE PLAN, IN THE SCREEN, IN THE SIMULATION, IN THEORY, ON PAPER, AS IF, EXAMPLE), never bare present type. A thing that never came, that they lacked, that remained unbuilt, or named with an absence adjective ("an unbuilt bridge", "a missing boat", "a vanished lighthouse") is absent: typography "No boat", not the arriving thing. But a present definite thing ("she described the boat beside her"), a long-awaited thing that has arrived, a past routine ("the boat would wait every dawn"), a boat travelling ("going to Chittagong"), an unsent letter, a forgotten boat, and a missing part ("the missing mast") are present and stay bare.
+- BGM mood follows the whole arc and its sections. SFX only for a real named event the line asserts happened or is happening, else null - a sound your own visual invents (a bell over a quiet harbour), or one only imagined, asked about, conditional, claimed or in the future, is not an event.
+- Grammar content is yours to decide: comparison needs left+right (few words each) and leftValue+rightValue when the line measures them, copied exactly and never crossed; data needs value (the exact measure from the line); list needs items (2-4 short items in spoken/rank order); map needs subject = the place only, never a person or an abstraction. Other grammars leave left/right/value null and items empty.
+- Grounding: never name a person, place or landmark the script has not named by that line. Copy every measure whole, with its qualifier, range, sign, rate, fraction and unit ("more than fifty percent", "between forty and fifty percent", "minus five degrees", "five litres per day", "one in five") - the bare number is a different claim. A figure that is only a goal, forecast, maybe, if, claim, schedule or future ("will fifty percent") is not asserted fact: copy its marker with it in value and hero. A past-tense asserted figure stays bare. A trailing "or more / or so / estimated" becomes its bound, never bare fact.
+- cueWord: when SFX sounds, the event verb ("rang"); otherwise the subject/hero word or action verb from the line - never an unrelated trailing word that would land the layer after the line has passed.
+- bg/accent are hex colours forming one coherent world that evolves with emotion; consecutive scenes must differ, and white hero type must stay readable on bg.
 Reply with JSON only, matching the schema.`;
 
 const PLAN_SCHEMA = {
@@ -450,7 +478,7 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
       subject: str(l.subject, 80), action: str(l.action, 80), visual: str(l.visual, 160),
       hero, eyebrow: str(l.eyebrow, 32).toUpperCase(),
       grammar: pick(l.grammar, GRAMMARS, 'subject'),
-      transition: pick(l.transition, TRANSITIONS, 'cut'),
+      transition: normalizeModelTransition(l.transition),
       camera: pick(l.camera, CAMERAS, 'static'),
       cueWord: str(l.cueWord, 32),
       sfx: str(l.sfx, 40) || null, bg: hex(l.bg), accent: hex(l.accent),
@@ -2022,7 +2050,7 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
           // STORY though both things stood present beside her.
           const depictionMarker = ((): string | null => {
             const markerFor = (noun: string): string | null =>
-              /^(painting|poster|song|poem|picture|map|mural|tapestry|illustration|drawing|sketch|album|portrait|manuscript|scroll|engraving|fresco|mosaic|comic|opera|anthem|archive|inscription|canvas|print|sculpture|statue|relief|carving|miniature|diorama|hologram|silhouette|tattoo|graffiti|billboard|textbook|atlas|diagram|catalogue|catalog|brochure|embroidery|quilt|coin|stamp|banknote|logo|emblem|flag|watermark|manga|anime|woodcut|lithograph|screenprint|needlework|metaverse|puzzle|slideshow|presentation|webinar|livestream|infographic|timeline|whiteboard|chalkboard|noticeboard|storyboard|webpage|website|blog|newsletter|magazine|pamphlet|leaflet|flyer|worksheet|handbook|cookbook|dictionary|app|dashboard|notification|calendar|spreadsheet|database|screenshot|thumbnail|meme|emoji|sticker|wallpaper|screensaver|subtitle|caption|transcript|contract|invoice|receipt|ticket|passport|chart|graph|table|list|menu|form|file|folder|record|register|ledger|directory|feed|chat|inbox|profile|reel|clip|gif|animation|avatar|icon|sign|label|cover|page|workbook|scrapbook|sketchbook|encyclopedia|almanac|yearbook|logbook|guestbook|songbook|guidebook|phrasebook|rulebook|playbook|thesaurus|anthology|gazette|bulletin|gazetteer|roadmap|itinerary|timetable|schedule|agenda|minutes|memo|syllabus|curriculum|roster|rota|outline|playlist|wishlist|watchlist|waitlist|shortlist|bookmark|backlog|index|glossary|appendix|bibliography|credits|trailer|teaser|demo|prototype|mockup|certificate|diploma|licence|license|permit|visa|testament|deed|patent|affidavit|summons|warrant|petition|verdict|decree|treaty|agreement|prescription|scripture|psalm|verse|screenplay|libretto|script|score|schematic|flowchart|crossword|sudoku|chessboard|dartboard|scoreboard|leaderboard|signboard|placard|banner|hoarding)$/.test(noun)
+              /^(painting|poster|song|poem|picture|map|mural|tapestry|illustration|drawing|sketch|album|portrait|manuscript|scroll|engraving|fresco|mosaic|comic|opera|anthem|archive|inscription|canvas|print|sculpture|statue|relief|carving|miniature|diorama|hologram|silhouette|tattoo|graffiti|billboard|textbook|atlas|diagram|catalogue|catalog|brochure|embroidery|quilt|coin|stamp|banknote|logo|emblem|flag|watermark|manga|anime|woodcut|lithograph|screenprint|needlework|metaverse|puzzle|slideshow|presentation|webinar|livestream|infographic|timeline|whiteboard|chalkboard|noticeboard|storyboard|webpage|website|blog|newsletter|magazine|pamphlet|leaflet|flyer|worksheet|handbook|cookbook|dictionary|app|dashboard|notification|calendar|spreadsheet|database|screenshot|thumbnail|meme|emoji|sticker|wallpaper|screensaver|subtitle|caption|transcript|contract|invoice|receipt|ticket|passport|chart|graph|table|list|menu|form|file|folder|record|register|ledger|directory|feed|chat|inbox|profile|reel|clip|gif|animation|avatar|icon|sign|label|cover|page|workbook|scrapbook|sketchbook|encyclopedia|almanac|yearbook|logbook|guestbook|songbook|guidebook|phrasebook|rulebook|playbook|thesaurus|anthology|gazette|bulletin|gazetteer|roadmap|itinerary|timetable|schedule|agenda|minutes|memo|syllabus|curriculum|roster|rota|outline|playlist|wishlist|watchlist|waitlist|shortlist|bookmark|backlog|index|glossary|appendix|bibliography|credits|trailer|teaser|demo|prototype|mockup|certificate|diploma|licence|license|permit|visa|testament|deed|patent|affidavit|summons|warrant|petition|verdict|decree|treaty|agreement|prescription|scripture|psalm|verse|screenplay|libretto|script|score|schematic|flowchart|crossword|sudoku|chessboard|dartboard|scoreboard|leaderboard|signboard|placard|banner|hoarding|symphony|sonata|concerto|aria|duet|quartet|chant|carol|lullaby|rhyme|stanza|couplet|haiku|sonnet|epic|saga|headline|editorial|column|review|interview|obituary|paragraph|footnote|article|essay|thesis|dissertation|monograph|treatise|ballet|musical|concert|recital|performance|show|revue|pantomime|pageant|circus|cabaret|vaudeville|oratorio|cantata|requiem|overture|memoir|biography|autobiography|parable|allegory|anecdote|limerick|ode|elegy|satire|parody|novella|testimonial|confession|apology|manifesto)$/.test(noun)
                 ? `IN THE ${noun.toUpperCase()}`
               : /^(photograph|photo)$/.test(noun) ? 'IN THE PHOTO'
               : /^(story|tale|novel|fable|riddle|proverb)$/.test(noun) ? 'IN THE STORY'
@@ -2100,7 +2128,7 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
                   !(j === tail.length - 1 && /ing$/.test(w) &&
                     /^(a|an|the)$/.test(tail[j - 1] ?? '')))));
             const placeAfter = (w: string | undefined) =>
-              /^(studio|wall|room|shop|gallery|museum|class|lesson|club|school|set|box|album|office|house|garden|park)$/.test(w ?? '');
+              /^(studio|wall|room|shop|gallery|museum|class|lesson|club|school|set|box|album|office|house|garden|park|hall)$/.test(w ?? '');
             // Multiword depiction frames (blind probe):
             // "in the stained glass / virtual reality /
             // chess set / snow globe / cross-stitch, a
@@ -2634,6 +2662,35 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
           else if (before.some((w, j) =>
               /^(storyboarded|storyboarding)$/.test(w) &&
               /^(a|an)$/.test(before[j + 1] ?? ''))) m = 'IN THE STORYBOARD';
+          // Composed/rhymed depiction (blind probe): the
+          // boat sits in a song or poem, not standing
+          // present. Indefinite object governs; definite
+          // stays bare.
+          else if (before.some((w, j) =>
+              /^(composed|composing)$/.test(w) &&
+              /^(a|an)$/.test(before[j + 1] ?? ''))) m = 'IN THE SONG';
+          else if (before.some((w, j) =>
+              /^(rhymed|rhyming)$/.test(w) &&
+              /^(a|an)$/.test(before[j + 1] ?? ''))) m = 'IN THE POEM';
+          // Reviewed depiction (blind probe): the boat
+          // sits in a review, not standing present.
+          // Indefinite object governs; definite stays bare.
+          else if (before.some((w, j) =>
+              /^(reviewed|reviewing)$/.test(w) &&
+              /^(a|an)$/.test(before[j + 1] ?? ''))) m = 'IN THE REVIEW';
+          // Staged depiction (blind probe): the boat is
+          // put on stage in a performance, not standing
+          // present. Indefinite object governs; definite
+          // ("she staged the boat beside her") stays bare.
+          else if (before.some((w, j) =>
+              /^(staged|staging)$/.test(w) &&
+              /^(a|an)$/.test(before[j + 1] ?? ''))) m = 'IN THE PERFORMANCE';
+          // Parodied depiction (blind probe): the boat
+          // exists inside a parody, not standing present.
+          // Indefinite object governs; definite stays bare.
+          else if (before.some((w, j) =>
+              /^(parodied|parodying)$/.test(w) &&
+              /^(a|an)$/.test(before[j + 1] ?? ''))) m = 'IN THE PARODY';
           else if (before.some((w, j) =>
               (/^(described|describes|mentioned|mentions|referenced|references|cited|cites|invoked|invokes)$/.test(w) &&
                /^(a|an)$/.test(before[j + 1] ?? '')) ||
@@ -3738,7 +3795,7 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
   // instead of a subject scene with nothing in it. A missing hero
   // falls back to the named subject (few words), never generic.
   // Generic "sound effect" is not a named event. Three identical
-  // non-cut transitions / four identical cameras in a row read as
+  // non-cut transitions / three moving cameras in a row read as
   // the same clip repeated — break the run, keep the first two.
   lines.forEach((l, k) => {
     if (!l.subject && !l.visual && l.grammar === 'subject') l.grammar = 'typography';
@@ -3764,17 +3821,20 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
     if (k >= 2 && l.transition !== 'cut' &&
         l.transition === lines[k - 1].transition && l.transition === lines[k - 2].transition)
       l.transition = 'cut';
-    if (k >= 3 && l.camera !== 'static' &&
-        [1, 2, 3].every(d => lines[k - d].camera === l.camera))
+    // Rest budget: two moving cameras in a row is already a lot;
+    // a third consecutive move — same axis or alternating
+    // push/pull/pan — is the forced animation the owner rejected
+    // (2026-12-24: "forcibly animated... too much zoom"). The
+    // third scene rests static; variety comes from composition.
+    if (k >= 2 && l.camera !== 'static' &&
+        lines[k - 1].camera !== 'static' && lines[k - 2].camera !== 'static')
       l.camera = 'static';
   });
-  // All-static camera on a long plan = same frame repeated, which
-  // the owner rejects. Gentle alternating push/pull on build lines.
-  if (lines.length > 6 && lines.every(l => l.camera === 'static'))
-    lines.forEach((l, k) => { if (k % 3 === 1) l.camera = k % 2 ? 'push-in' : 'pull-out'; });
-  // Earned transitions: the model may not dissolve everything.
-  if (lines.length > 3 && lines.every(l => l.transition === 'dissolve'))
-    lines.forEach((l, k) => { if (k % 2 === 1) l.transition = 'cut'; });
+  // All-static camera stays static: stillness the model chose is
+  // a decision, and inventing alternating push/pull every third
+  // line is exactly the forced animation the owner rejected
+  // (2026-12-24). Variety comes from subject/composition change,
+  // not from moving a camera the line did not earn.
   return { topic: str(r.topic, 120), arc: str(r.arc, 240), bgmMood: str(r.bgmMood, 80), lines, model };
 }
 
@@ -3785,6 +3845,9 @@ export function validateModelPlan(raw: unknown, captions: string[], model: strin
  * video. Applied to the merged plan; first of a run is kept. */
 export function repairModelContinuity(lines: ModelPlanLine[]): ModelPlanLine[] {
   const out = [...lines].sort((a, b) => a.i - b.i);
+  // A plan cached before the dissolve/blur ban must not smuggle
+  // them back in on reload.
+  out.forEach(l => { l.transition = normalizeModelTransition(l.transition); });
   out.forEach((l, k) => {
     if (k === 0 || l.i !== out[k - 1].i + 1) return; // gap = brain lines between, no seam
     if (l.eyebrow && l.eyebrow === out[k - 1].eyebrow &&
@@ -3793,14 +3856,13 @@ export function repairModelContinuity(lines: ModelPlanLine[]): ModelPlanLine[] {
     if (k >= 2 && l.transition !== 'cut' && out[k - 1].i === l.i - 1 && out[k - 2].i === l.i - 2 &&
         l.transition === out[k - 1].transition && l.transition === out[k - 2].transition)
       l.transition = 'cut';
-    if (k >= 3 && l.camera !== 'static' &&
-        [1, 2, 3].every(d => out[k - d].i === l.i - d && out[k - d].camera === l.camera))
+    // Same rest budget across the chunk seam: a third consecutive
+    // moving camera rests static (see validateModelPlan).
+    if (k >= 2 && l.camera !== 'static' &&
+        out[k - 1].i === l.i - 1 && out[k - 2].i === l.i - 2 &&
+        out[k - 1].camera !== 'static' && out[k - 2].camera !== 'static')
       l.camera = 'static';
   });
-  if (out.length > 6 && out.every(l => l.camera === 'static'))
-    out.forEach((l, k) => { if (k % 3 === 1) l.camera = k % 2 ? 'push-in' : 'pull-out'; });
-  if (out.length > 3 && out.every(l => l.transition === 'dissolve'))
-    out.forEach((l, k) => { if (k % 2 === 1) l.transition = 'cut'; });
   return out;
 }
 
@@ -3854,6 +3916,72 @@ export function extractPlanJson(content: string): unknown | null {
   try { return JSON.parse(cleaned.slice(start, end + 1)); } catch { return null; }
 }
 
+interface OllamaTag { name?: string; size?: number; remote_model?: unknown; remote_host?: unknown }
+/** Which installed model is the shared Qwen: a future fine-tuned
+ * Kinocraft copy (training later, owner's sequence) outranks the
+ * base, but only at 4B-class size (>=1.2GB even heavily
+ * quantised) so a small experiment renamed kinocraft-qwen can
+ * never shadow the real model. Cloud/remote copies never count:
+ * the model must run on her own computer. */
+function pickQwenModel(models: OllamaTag[]): string | null {
+  const local = models.filter(m => m.name && !m.remote_model && !m.remote_host &&
+    typeof m.size === 'number' && m.size > 100_000_000 && !/cloud/i.test(m.name));
+  const tuned = local.find(m => /kinocraft/i.test(m.name!) && /qwen/i.test(m.name!) &&
+    (m.size ?? 0) >= 1_200_000_000)?.name;
+  if (tuned) return tuned;
+  for (const want of QWEN_MODEL_PREFERENCE) {
+    const hit = local.find(m => m.name === want || m.name === `${want}:latest` || m.name!.startsWith(`${want}-q`));
+    if (hit) return hit.name!;
+  }
+  return local.find(m => /^qwen3:4b/i.test(m.name!))?.name ?? null;
+}
+
+export type QwenDiagnosis =
+  | { state: 'ready'; model: string; hint: string }
+  | { state: 'no-model' | 'origin-blocked' | 'not-running'; model: null; hint: string };
+
+/** Why is the model not directing? The plain probe collapses
+ * three different fixes into one silent null: Ollama not
+ * installed/running, Ollama running but Kinocraft's origin not
+ * allowed (OLLAMA_ORIGINS unset — the browser blocks the reply),
+ * and Ollama reachable but qwen3:4b not pulled yet. She is
+ * installing Ollama herself, so the exact missing step is what
+ * she needs told, not the whole setup list again. A no-cors
+ * fetch separates the middle case: it resolves (opaque) when
+ * the server is up but CORS refuses, and rejects when nothing
+ * is listening. Never throws. */
+export async function diagnoseQwen(fetchFn: typeof fetch = fetch): Promise<QwenDiagnosis> {
+  const timed = async (init: RequestInit) => {
+    const ctl = new AbortController();
+    // 6s, not ~1s: the first loopback fetch can sit behind
+    // Chrome's "allow local network access" prompt while she
+    // reads and clicks Allow. A refused connection (Ollama
+    // absent) rejects instantly, so the long window costs
+    // nothing in the common no-model case.
+    const t = setTimeout(() => ctl.abort(), 6000);
+    try { return await fetchFn(`${OLLAMA}/api/tags`, { credentials: 'omit', ...LOOPBACK, ...init, signal: ctl.signal }); }
+    finally { clearTimeout(t); }
+  };
+  try {
+    const res = await timed({});
+    if (res.ok) {
+      const list = await res.json() as { models?: OllamaTag[] };
+      const model = pickQwenModel(list.models ?? []);
+      if (model) return { state: 'ready', model, hint: `Qwen3 4B (${model}) is installed and reachable.` };
+      return { state: 'no-model', model: null,
+        hint: 'Ollama is running, but Qwen3 4B is not downloaded yet. If "ollama pull qwen3:4b" is still running, wait for it to finish (about 2.5 GB), then generate again.' };
+    }
+  } catch { /* fall through to the no-cors check */ }
+  try {
+    await timed({ mode: 'no-cors' });
+    return { state: 'origin-blocked', model: null,
+      hint: 'Ollama is running, but Kinocraft cannot talk to it yet. If Chrome asks to allow local network access, choose Allow. Otherwise set OLLAMA_ORIGINS=https://kinocraft.vercel.app, quit and restart Ollama, then generate again.' };
+  } catch {
+    return { state: 'not-running', model: null,
+      hint: 'Ollama is not running on this computer. Install it from ollama.com and start it, run "ollama pull qwen3:4b", set OLLAMA_ORIGINS=https://kinocraft.vercel.app and restart Ollama.' };
+  }
+}
+
 export const __resetProbeCache = () => { probeCache = null; };
 let probeCache: { at: number; model: string | null } | null = null;
 /** Fast, cached probe: is the shared Qwen3 4B installed in local
@@ -3866,30 +3994,17 @@ export async function probeQwen(fetchFn: typeof fetch = fetch): Promise<string |
   let model: string | null = null;
   try {
     const ctl = new AbortController();
-    const t = setTimeout(() => ctl.abort(), 900);
-    const res = await fetchFn(`${OLLAMA}/api/tags`, { credentials: 'omit', signal: ctl.signal });
+    // 6s window for Chrome's first-time local-network Allow
+    // prompt (see diagnoseQwen); refused = instant, so an
+    // absent Ollama never makes generation wait this out.
+    const t = setTimeout(() => ctl.abort(), 6000);
+    const res = await fetchFn(`${OLLAMA}/api/tags`, { credentials: 'omit', ...LOOPBACK, signal: ctl.signal });
     // Timer stays armed through res.json(): headers arriving is
     // not the body arriving, and a stalled body would otherwise
-    // hang the probe (and generation) past its 900ms budget.
+    // hang the probe (and generation) past its budget.
     if (res.ok) {
-      const list = await res.json() as { models?: { name?: string; size?: number; remote_model?: unknown; remote_host?: unknown }[] };
-      const local = (list.models ?? []).filter(m => m.name && !m.remote_model && !m.remote_host &&
-        typeof m.size === 'number' && m.size > 100_000_000 && !/cloud/i.test(m.name));
-      // A future fine-tuned copy (training comes later, owner's
-      // sequence) will land in Ollama under a Kinocraft name —
-      // prefer it over the base model, or the trained weights
-      // would sit installed while PulseCut kept calling base.
-      // Size guard: a small experiment renamed kinocraft-qwen
-      // must not outrank the real 4B base — only a 4B-class
-      // copy (>=1.2GB even at heavy quantisation) is the
-      // trained successor.
-      model = local.find(m => /kinocraft/i.test(m.name!) && /qwen/i.test(m.name!) &&
-        (m.size ?? 0) >= 1_200_000_000)?.name ?? null;
-      for (const want of model ? [] : QWEN_MODEL_PREFERENCE) {
-        const hit = local.find(m => m.name === want || m.name === `${want}:latest` || m.name!.startsWith(`${want}-q`));
-        if (hit) { model = hit.name!; break; }
-      }
-      if (!model) model = local.find(m => /^qwen3:4b/i.test(m.name!))?.name ?? null;
+      const list = await res.json() as { models?: OllamaTag[] };
+      model = pickQwenModel(list.models ?? []);
     }
     clearTimeout(t);
   } catch { model = null; }
@@ -3951,7 +4066,7 @@ export function cachedQwenPlan(captions: string[], durations: number[], aspect =
  * Returns null (brain fallback) on any failure — never throws. */
 export async function planWithQwen(
   captions: string[], durations: number[],
-  opts: { fetchFn?: typeof fetch; onProgress?: (done: number, total: number) => void; aspect?: string; deadlineMs?: number; ignoreCache?: boolean } = {},
+  opts: { fetchFn?: typeof fetch; onProgress?: (done: number, total: number) => void; aspect?: string; deadlineMs?: number; chunkTimeoutMs?: number; ignoreCache?: boolean } = {},
 ): Promise<ModelScenePlan | null> {
   const fetchFn = opts.fetchFn ?? fetch;
   // Whole-plan deadline: 240s per chunk with a retry, over the
@@ -3968,20 +4083,39 @@ export async function planWithQwen(
   const all: ModelPlanLine[] = [];
   let topic = '', arc = '', bgmMood = '';
   let modelDied = false;
-  for (let from = 0; from < captions.length && !modelDied && Date.now() < deadline; from += CHUNK) {
-      const to = Math.min(captions.length, from + CHUNK);
+  // Work queue, not a fixed stride: a chunk that times out on
+  // her CPU is split in half and retried smaller (below), so
+  // ranges are consumed in order but not always CHUNK wide.
+  const queue: [number, number][] = [];
+  for (let s = 0; s < captions.length; s += CHUNK)
+    queue.push([s, Math.min(captions.length, s + CHUNK)]);
+  let progressHigh = 0;
+  const progress = (to: number) => {
+    progressHigh = Math.max(progressHigh, to);
+    opts.onProgress?.(progressHigh, captions.length);
+  };
+  while (queue.length && !modelDied && Date.now() < deadline) {
+      const [from, to] = queue.shift()!;
       let plan: ModelScenePlan | null = null;
+      let timedOut = false;
       for (let attempt = 0; attempt < 2; attempt++) {
         const covered = plan?.lines.filter(l => l.i >= from && l.i < to).length ?? 0;
         if (plan && covered >= Math.ceil((to - from) / 2)) break;
         const remaining = deadline - Date.now();
         if (remaining <= 0) break;
         const ctl = new AbortController();
-        const t = setTimeout(() => ctl.abort(), Math.min(240_000, remaining));
+        // Budget scales with chunk width: 10 lines of schema
+        // JSON is up to ~3.4k decode tokens, which a Ryzen 5
+        // CPU may not finish inside a flat cap — that used to
+        // abort, mark the model dead, and silently brain-
+        // fallback the whole video (name-only again). A
+        // timeout now splits the chunk instead (below).
+        const t = setTimeout(() => ctl.abort(),
+          Math.min(opts.chunkTimeoutMs ?? (60_000 + (to - from) * 18_000), remaining));
         let res: Response;
         try {
         res = await fetchFn(`${OLLAMA}/api/chat`, {
-          method: 'POST', credentials: 'omit', signal: ctl.signal,
+          method: 'POST', credentials: 'omit', ...LOOPBACK, signal: ctl.signal,
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             model, stream: false, think: false, format: PLAN_SCHEMA, keep_alive: '10m',
@@ -3998,7 +4132,14 @@ export async function planWithQwen(
             ],
           }),
         });
-        } catch { clearTimeout(t); modelDied = true; break; }
+        } catch {
+          clearTimeout(t);
+          // Our own abort = chunk too slow, not a dead model:
+          // split and retry smaller. A real connection failure
+          // (refused/reset) will fail every chunk identically.
+          if (ctl.signal.aborted) timedOut = true; else modelDied = true;
+          break;
+        }
         // Timer stays armed through res.json() below: with
         // stream:false Ollama sends headers only when done, but
         // a stalled body after headers would otherwise hang
@@ -4019,8 +4160,9 @@ export async function planWithQwen(
         try {
           const data = await res.json() as { message?: { content?: string } };
           got = validateModelPlan(extractPlanJson(data.message?.content ?? ''), captions, model);
-        } catch { got = null; }
+        } catch { got = null; if (ctl.signal.aborted) timedOut = true; }
         clearTimeout(t);
+        if (timedOut) break; // stalled body: split, don't re-wait
         // Keep whichever attempt covered more of THIS chunk; a
         // thin reply (few lines) earns one cooler retry. Lines
         // outside the chunk (context the model echoed back) must
@@ -4034,10 +4176,22 @@ export async function planWithQwen(
       // falls back to the brain per missing line). Only a dead
       // connection stops the loop, keeping what is finished.
       // Partial plans are not cached.
-      if (!plan) { opts.onProgress?.(to, captions.length); continue; }
+      const coveredHere = plan?.lines.filter(l => l.i >= from && l.i < to).length ?? 0;
+      if (timedOut && coveredHere < to - from && to - from > 2 && Date.now() < deadline) {
+        // Too slow at this width (cold model load counts too):
+        // halves decode roughly half the tokens each, so the
+        // same CPU that missed the cap can finish them. Keep
+        // any lines the timed-out attempt did return? It
+        // returned none — stream:false sends nothing until
+        // done — so both halves go back on the queue in order.
+        const mid = from + Math.ceil((to - from) / 2);
+        queue.unshift([from, mid], [mid, to]);
+        continue;
+      }
+      if (!plan) { progress(to); continue; }
       topic ||= plan.topic; arc ||= plan.arc; bgmMood ||= plan.bgmMood;
       all.push(...plan.lines.filter(l => l.i >= from && l.i < to));
-      opts.onProgress?.(to, captions.length);
+      progress(to);
   }
   if (!all.length) return null;
   const result: ModelScenePlan = { topic, arc, bgmMood, lines: repairModelContinuity(all), model };
@@ -5975,21 +6129,32 @@ export function modelComparisonRatio(l: ModelPlanLine): number {
   return clamp(Math.abs(a.amount) / Math.abs(b.amount));
 }
 
-/** Camera poses for a model camera choice (gentle, comfort-clamped
- * later by the motion track's comfortCamera). */
+/** Camera poses for a model camera choice. Owner verdict
+ * 2026-12-24: forced animation and too much zoom make the video
+ * odd; objects must not fill the screen. So one move = one axis
+ * (the old push-in dragged x, y and zoom together — the diagonal
+ * pull), zoom stays inside the motion track's caps (push-in
+ * <= 1.045), and pan/tilt travel is small at a fixed gentle
+ * overscan so the frame never exposes empty background.
+ * comfortCamera later only limits pan speed; it does not cap
+ * zoom, so the caps must hold here. `flip` no longer mirrors a
+ * diagonal drift — direction variety comes from the model's own
+ * pan/tilt choice, not from alternating a pull. */
 export function modelCameraPose(camera: ModelCamera, flip: boolean) {
+  void flip;
   const base = { enabled: camera !== 'static', easing: 'smooth' as const, start: 0, end: 100 };
   switch (camera) {
-    case 'push-in': return { ...base, from: { x: 50, y: 50, zoom: 1 }, to: { x: flip ? 53 : 47, y: 51, zoom: 1.1 } };
-    case 'pull-out': return { ...base, from: { x: 50, y: 50, zoom: 1.1 }, to: { x: 50, y: 50, zoom: 1.01 } };
-    case 'pan-left': return { ...base, from: { x: 54, y: 50, zoom: 1.07 }, to: { x: 46, y: 50, zoom: 1.07 } };
-    case 'pan-right': return { ...base, from: { x: 46, y: 50, zoom: 1.07 }, to: { x: 54, y: 50, zoom: 1.07 } };
-    case 'tilt-up': return { ...base, from: { x: 50, y: 55, zoom: 1.06 }, to: { x: 50, y: 45, zoom: 1.06 } };
-    case 'tilt-down': return { ...base, from: { x: 50, y: 45, zoom: 1.06 }, to: { x: 50, y: 55, zoom: 1.06 } };
+    case 'push-in': return { ...base, from: { x: 50, y: 50, zoom: 1.01 }, to: { x: 50, y: 50, zoom: 1.04 } };
+    case 'pull-out': return { ...base, from: { x: 50, y: 50, zoom: 1.04 }, to: { x: 50, y: 50, zoom: 1.01 } };
+    case 'pan-left': return { ...base, from: { x: 52, y: 50, zoom: 1.03 }, to: { x: 48, y: 50, zoom: 1.03 } };
+    case 'pan-right': return { ...base, from: { x: 48, y: 50, zoom: 1.03 }, to: { x: 52, y: 50, zoom: 1.03 } };
+    case 'tilt-up': return { ...base, from: { x: 50, y: 52.5, zoom: 1.03 }, to: { x: 50, y: 47.5, zoom: 1.03 } };
+    case 'tilt-down': return { ...base, from: { x: 50, y: 47.5, zoom: 1.03 }, to: { x: 50, y: 52.5, zoom: 1.03 } };
     default: return { ...base, from: { x: 50, y: 50, zoom: 1 }, to: { x: 50, y: 50, zoom: 1 } };
   }
 }
 
 export const QWEN_SETUP_STEPS =
-  'Qwen3 4B (one-time): install Ollama from ollama.com, run "ollama pull qwen3:4b", ' +
-  'set OLLAMA_ORIGINS=https://kinocraft.vercel.app, restart Ollama. PulseCut then uses it automatically.';
+  'Qwen3 4B (one-time): install Ollama from ollama.com, run "ollama pull qwen3:4b" and let it finish, ' +
+  'set OLLAMA_ORIGINS=https://kinocraft.vercel.app, restart Ollama, and choose Allow if Chrome asks ' +
+  'for local network access. PulseCut then uses it automatically.';

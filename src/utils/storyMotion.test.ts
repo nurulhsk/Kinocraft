@@ -265,3 +265,19 @@ test('named curves are bounded-velocity: no cue-frame lurch', async () => {
     'anticipate-settle still commits earlier than settle',
   );
 });
+
+test('owner restraint: zoom is a whisper, travel halved, no blur entrance', () => {
+  const lines = [
+    'Suddenly we discovered the hidden valley for the first time.',
+    'Remember the quiet darkness of those years passed.',
+    'It was better than before, compared with the old way.',
+    'The river carries us toward the distant sea on this journey.',
+    'Joy and celebration filled the festival with energy.',
+  ];
+  for (const d of analyzeStoryMotion(lines).scenes) {
+    assert.notEqual(d.entrance, 'blur-in');
+    if (d.camera.move === 'push-in' || d.camera.move === 'pull-back')
+      assert.ok(d.camera.amount <= 0.045, `zoom ${d.camera.amount} <= 0.045`);
+    else assert.ok(d.camera.amount <= 5, `travel ${d.camera.amount} <= 5`);
+  }
+});

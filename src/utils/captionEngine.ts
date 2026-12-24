@@ -397,6 +397,32 @@ export function applyCaptionTemplate(
   };
 }
 
+/**
+ * Balanced caption wrap width, in `ch`, or null when no narrowing
+ * is needed. Greedy wrap at the template max width (86-90% of the
+ * frame) made one very long line plus a short orphan, and the pill
+ * stretched nearly frame-wide over the subject (visible-quality
+ * sheet 2026-12-24). A caption longer than one readable line
+ * (~44 chars) instead wraps into two balanced lines and the pill
+ * hugs them. `ch` is the '0' advance (~0.55em); average caption
+ * glyphs run narrower, so the cap is scaled down and padded for
+ * the pill's own horizontal padding (border-box).
+ */
+export function captionBalancedMaxWidthCh(text: string): number | null {
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  if (words.length < 2) return null;
+  const total = words.join(' ').length;
+  if (total <= 44) return null;
+  let best = total;
+  let left = 0;
+  for (let i = 0; i < words.length - 1; i++) {
+    left += words[i].length + (i > 0 ? 1 : 0);
+    const right = total - left - 1;
+    best = Math.min(best, Math.max(left, right));
+  }
+  return Math.ceil(best * 0.92) + 4;
+}
+
 export function getCaptionFontCss(fontFamily: CaptionFontFamily): string {
   if (isCustomCaptionFont(fontFamily)) return customFontCss(fontFamily);
   switch (fontFamily) {

@@ -4,6 +4,7 @@ import type { Scene } from '../types/studio';
 import {
   applyCaptionTemplate,
   buildTimedCaptionWords,
+  captionBalancedMaxWidthCh,
   CAPTION_TEMPLATES,
   computeCaptionFrameAtTime,
   createDefaultCaptionStyle,
@@ -136,4 +137,18 @@ test('caption chunk never cuts a noun phrase in half (reads as truncation)', () 
   const shown = frame.visibleWords.map(w => w.rawText).join(' ');
   assert.ok(!/on the sixty$/.test(shown), `chunk must not end mid-phrase: "${shown}"`);
   assert.ok(shown.includes('sixty frame'), `phrase completed: "${shown}"`);
+});
+
+test('long caption wraps balanced, pill hugs two even lines', () => {
+  // Short captions keep the template width (pill already hugs).
+  assert.equal(captionBalancedMaxWidthCh('Hello brave world'), null);
+  assert.equal(captionBalancedMaxWidthCh(''), null);
+  // 63 chars: greedy at 90% frame width is one long line + orphan;
+  // balanced target is ~32 chars/line, so the ch cap must land
+  // well under the full caption length.
+  const ch = captionBalancedMaxWidthCh('On a rocky shore, one lighthouse still guides boats through the dark.');
+  assert.ok(ch !== null && ch >= 28 && ch <= 38, `balanced ch cap, got ${ch}`);
+  // Very long caption still narrows below its full length.
+  const long = captionBalancedMaxWidthCh('Every evening the keeper climbs the narrow winding stairs and lights the great lamp above the harbour water.');
+  assert.ok(long !== null && long < 60, `long caption narrows, got ${long}`);
 });

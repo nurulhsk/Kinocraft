@@ -5,8 +5,8 @@ import {planPulseEmotion} from './pulseEmotion';
 import {createDefaultBackgroundMusicConfig} from './voxScoreEngine';
 const scenes=[{id:'a',caption:'Peaceful morning',duration:8},{id:'b',caption:'Emergency',duration:2}];
 const cues=planPulseEmotion(scenes);
-test('duration weighted royalty bed first, profile and volume kept',()=>{const m=directPulseMusic(scenes,cues,true,undefined,null);assert.equal(m?.source,'custom');assert.match(m?.customAudioUrl??'',/Shining_Ending/);assert.equal(m?.profile,'ambient-breathe');assert.equal(m?.baseVolume,.22);assert.match(m?.bgmCredits??'',/CC0-1\.0/);});
-test('opt in and preserve existing selection',()=>{assert.equal(directPulseMusic(scenes,cues,false,undefined,null),undefined);assert.equal(directPulseMusic(scenes,cues,true,createDefaultBackgroundMusicConfig(),null),undefined);assert.equal(directPulseMusic(scenes,cues,true,undefined,'track-minimal-beat'),undefined);});
+test('duration weighted royalty bed first, profile and volume kept',()=>{const m=directPulseMusic(scenes,cues,true,undefined,null);assert.equal(m?.source,'custom');assert.match(m?.customAudioUrl??'',/Shining_Ending/);assert.equal(m?.profile,'ambient-breathe');assert.equal(m?.baseVolume,.55);assert.match(m?.bgmCredits??'',/CC0-1\.0/);});
+test('opt in; inbuilt/legacy replaced by royalty',()=>{assert.equal(directPulseMusic(scenes,cues,false,undefined,null),undefined);assert.match(directPulseMusic(scenes,cues,true,createDefaultBackgroundMusicConfig(),null)?.customAudioUrl??'',/wikimedia/);assert.match(directPulseMusic(scenes,cues,true,undefined,'track-minimal-beat')?.customAudioUrl??'',/wikimedia/);});
 test('mixed emotion uses neutral bed',()=>assert.equal(directPulseMusic(scenes.map(s=>({...s,duration:4})),cues,true,undefined,null)?.profile,'podcast-pocket'));
 test('empty or invalid duration no selection',()=>{assert.equal(directPulseMusic([],[],true,undefined,null),undefined);assert.equal(directPulseMusic([{id:'a',duration:NaN}],cues,true,undefined,null),undefined);});
 test('royalty-free bed first for sadness, licence record retained',()=>{
@@ -26,4 +26,13 @@ test('section emotion changes keep a royalty bed per section, credits for all',(
  assert.ok(m?.sectionBeds?.every(s=>s.url?.includes('upload.wikimedia.org')),'every section royalty');
  assert.ok(new Set(m?.sectionBeds?.map(s=>s.url)).size>1,'bed actually changes by section');
  assert.ok((m?.bgmCredits?.match(/CC0-1\.0/g)?.length??0)>1,'credits for every bed');
+});
+test('disabled/inbuilt old-project config re-directed to royalty, own custom preserved',()=>{
+ const disabled={...createDefaultBackgroundMusicConfig('track-minimal-beat'),enabled:false};
+ const m=directPulseMusic(scenes,cues,true,disabled,'track-minimal-beat');
+ assert.equal(m?.enabled,true);assert.ok((m?.baseVolume??0)>=.5,'audible pre-duck volume');
+ const inbuilt=directPulseMusic(scenes,cues,true,createDefaultBackgroundMusicConfig('track-minimal-beat'),'track-minimal-beat');
+ assert.equal(inbuilt?.source,'custom');assert.match(inbuilt?.customAudioUrl??'',/wikimedia/);
+ const own={...createDefaultBackgroundMusicConfig(),source:'custom' as const,enabled:true,customAudioUrl:'blob:mine',bgmCredits:''};
+ assert.equal(directPulseMusic(scenes,cues,true,own,null),undefined);
 });

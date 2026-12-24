@@ -159,7 +159,8 @@ test('normalizeDirectorPlans binds valid uploaded media, rejects unknown IDs, an
   // Invalid media ID fell back cleanly to built-in graphics
   assert.equal(plans[1].visualSource, 'built-in-graphics');
   assert.equal(plans[1].matchedMediaId, null);
-  assert.notEqual(plans[1].transition, plans[0].transition);
+  // Owner 2026-12-24: clean cuts may repeat; dissolve/blur/wipe/zoom never auto.
+  for (const p of plans) assert.ok(['cut', 'slide', 'slide-up', 'dip-black'].includes(p.transition), p.transition);
 
   assert.equal(plans[2].visualSource, 'uploaded-media');
   assert.equal(plans[2].matchedMediaId, 'media-mobile-app');

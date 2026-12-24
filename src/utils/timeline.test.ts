@@ -348,9 +348,9 @@ test('spring overshoot is a soft ~5% settle, not a cartoon bounce', () => {
   }
 });
 
-test('entrances are refined: pop starts near 0.86, slides travel less, alpha has no cap kink', () => {
+test('entrances are refined: pop starts near 0.95, slides travel less, alpha has no cap kink', () => {
   const pop = { animation: 'pop' as const, delay: 0, animDuration: 0.55, opacity: 1 };
-  assert.equal(computeElementAnimationState({ ...pop, delay: 0.5 }, 0, 4).scale, 0.86);
+  assert.equal(computeElementAnimationState({ ...pop, delay: 0.5 }, 0, 4).scale, 0.95);
   let prev = computeElementAnimationState(pop, 0, 4);
   let peakScale = 0;
   for (let f = 1; f <= 33; f++) {
@@ -366,7 +366,7 @@ test('entrances are refined: pop starts near 0.86, slides travel less, alpha has
 
   const slideStart = computeElementAnimationState(
     { animation: 'slide-up', delay: 0, animDuration: 0.55, opacity: 1 }, 1 / 60, 4);
-  assert.ok(slideStart.translateY > 0 && slideStart.translateY <= 18, 'slide-up travel refined to <=18px');
+  assert.ok(slideStart.translateY > 0 && slideStart.translateY <= 8, 'slide-up travel refined to <=8px');
   const blurStart = computeElementAnimationState(
     { animation: 'blur-in', delay: 0.5, opacity: 1 }, 0, 4);
   assert.equal(blurStart.blurPx, 6);

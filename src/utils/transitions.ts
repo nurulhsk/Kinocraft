@@ -135,11 +135,17 @@ export const TRANSITION_ITEM_MAP: Record<CanonicalTransitionType, TransitionGall
  * seamlessly map to the visual transition gallery.
  */
 export function normalizeTransitionType(transition?: TransitionType): CanonicalTransitionType {
-  if (!transition || transition === 'fade') return 'dissolve';
+  // Owner 2026-12-24: dissolve/blur in this kind of video are very
+  // bad and do not fit. A scene with NO transition chosen must not
+  // silently dissolve — the honest default is a clean cut. Only an
+  // explicit legacy 'fade' (someone/template chose it) still maps
+  // to dissolve; unknown/malformed values cut, never blend.
+  if (!transition) return 'cut';
+  if (transition === 'fade') return 'dissolve';
   if (Object.prototype.hasOwnProperty.call(TRANSITION_ITEM_MAP,transition)) {
     return transition as CanonicalTransitionType;
   }
-  return 'dissolve';
+  return 'cut';
 }
 
 export function getTransitionLabel(transition?: TransitionType): string {
@@ -390,7 +396,7 @@ export function computeBridgeTransitionFrames(
         outgoing: {
           ...hiddenOutgoing,
           opacity: 1,
-          scale: 1 + smooth * 0.14,
+          scale: 1 + smooth * 0.04, // gentle: owner said too much zoom
         },
         incoming: {
           ...neutralIncoming,
@@ -399,7 +405,7 @@ export function computeBridgeTransitionFrames(
           // zooming out reveals empty background behind). The
           // incoming frame starts overscanned and settles to 1 —
           // scale < 1 at any progress is forbidden.
-          scale: 1.12 - 0.12 * smooth,
+          scale: 1.05 - 0.05 * smooth,
         },
         blackOverlayOpacity: 0,
       };

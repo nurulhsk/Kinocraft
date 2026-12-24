@@ -33,7 +33,7 @@ test('song flow: LyricMotion owns typography, bridge directs the world behind it
       'no Director eyebrow over the lyric');
     assert.ok(s.lyricMotion?.layout, 'per-line LyricMotion cast present');
     assert.ok(s.cameraMotion?.enabled, 'camera cast every song scene');
-    assert.ok((s.cameraMotion?.to.zoom ?? 0) <= 1.12, 'song zoom comfort-capped');
+    assert.ok((s.cameraMotion?.to.zoom ?? 0) <= 1.06, 'song zoom comfort-capped');
     if (i > 0) assert.equal(s.transition, 'cut', 'song cuts on the lyric line');
   }
   // Chorus repeat rhymes with first occurrence, stronger, but
@@ -129,8 +129,8 @@ test('CameraIntelligence casting: move varies, zoom never crops type', () => {
   const cams = b.map(s => JSON.stringify(s.cameraMotion));
   assert.ok(new Set(cams).size >= 3, 'framing changes scene to scene');
   for (const s of b) {
-    assert.ok((s.cameraMotion?.from.zoom ?? 0) >= 1 && (s.cameraMotion?.from.zoom ?? 0) <= 1.09);
-    assert.ok((s.cameraMotion?.to.zoom ?? 0) >= 1 && (s.cameraMotion?.to.zoom ?? 0) <= 1.09,
+    assert.ok((s.cameraMotion?.from.zoom ?? 0) >= 1 && (s.cameraMotion?.from.zoom ?? 0) <= 1.045);
+    assert.ok((s.cameraMotion?.to.zoom ?? 0) >= 1 && (s.cameraMotion?.to.zoom ?? 0) <= 1.045,
       'explainer zoom comfort-capped, type never crops');
   }
   // Descent is framed down: tilting when the move is earned,
@@ -174,7 +174,7 @@ test('follow-through: answering layer lags, overshoots, settles; physics stands 
   const joy = followThroughTracks(0.4, extractMeaning('Happy celebration dance festival joy'));
   const scale = joy.scale ?? [];
   const peak = scale.reduce((a, k) => (k.value > a.value ? k : a), scale[0]);
-  assert.ok(peak.value > 1.03, 'joy follow-through overshoots past rest');
+  assert.ok(peak.value > 1.02 && peak.value <= 1.031, 'joy follow-through overshoots gently, never forced (owner 2026-12-24)');
   assert.ok(peak.at > 0.4, 'answer lags the subject cue, never simultaneous');
   assert.ok(scale.some(k => k.at > peak.at && k.value < 1), 'damped counter-settle after overshoot');
   assert.equal(scale[scale.length - 1].value, 1, 'settles exactly at rest');
@@ -403,11 +403,38 @@ test('camera screen direction continues across cuts, reverses only on return/tur
   // direction continues, and the return line is the one
   // reversal. Forced pan on every scene was the jitter tell.
   const moving = signs.filter(s => s !== 0);
-  assert.ok(moving.length >= 1, `earned moves exist: ${signs}`);
+  // Single-axis casting (2026-12-24): an earned move may be a
+  // zoom or tilt with no pan at all — direction continuity is
+  // judged on the pans that exist, earned motion on any axis.
+  const axisMoves = b.filter(s => {
+    const f = s.cameraMotion!.from, t = s.cameraMotion!.to;
+    return Math.abs(t.x - f.x) > 0.01 || Math.abs(t.y - f.y) > 0.01
+      || Math.abs(t.zoom - f.zoom) > 0.001;
+  }).length;
+  assert.ok(axisMoves >= 1, `earned moves exist: ${signs}`);
   assert.ok(signs.filter(s => s === 0).length >= 2,
     `restraint locks most scenes: ${signs}`);
   const flips = moving.filter((s, i) => i > 0 && s !== moving[i - 1]).length;
   assert.ok(flips <= 1, `at most one direction reversal (the return): ${signs}`);
+});
+
+test('earned camera move is single-axis, never a diagonal pull', () => {
+  // Owner 2026-12-24: frame pulled diagonally while zooming,
+  // like someone dragging it. One earned move = one axis.
+  const lines = [
+    "There's a beautiful word that corporations have",
+    'What if the ocean hid a mountain beneath it?',
+    'At 1000 meters the sunlight is completely gone',
+    'The train journey crossed the whole country slowly',
+    'And that is why the deep keeps its secrets',
+  ];
+  const { scenes: b } = enhanceGeneratedScenes(lines.map(mk), '16:9');
+  for (const s of b) {
+    const f = s.cameraMotion!.from, t = s.cameraMotion!.to;
+    const axes = [Math.abs(t.x - f.x) > 0.01, Math.abs(t.y - f.y) > 0.01,
+      Math.abs(t.zoom - f.zoom) > 0.001].filter(Boolean).length;
+    assert.ok(axes <= 1, `single-axis camera, got ${JSON.stringify(s.cameraMotion)}`);
+  }
 });
 
 test('combined motion: compounding camera+subject damped, counter-move untouched', () => {
@@ -764,4 +791,39 @@ test('exit reconciles with final transition: self-check vary cannot resurrect do
         assert.equal(e.exitAnimation, 'none',
           `${e.label} carried by ${scenes[i + 1].transition}, not pre-faded`);
   });
+});
+
+test('earned loop only: no forced bob/pulse/sway by kind alone (owner 2026-12-24)', () => {
+  const plan = (caption: string, subjectKind: never) => planSceneMotion({
+    caption, meaning: extractMeaning(caption), subjectKind,
+    duration: 4, index: 1, seed: 5, accent: '#FFB35C', hero: 'X',
+    cueSec: 1, hasRelation: true, total: 4,
+  });
+  assert.equal(plan('The market opened in the morning', 'market' as never).relation.loopAnimation, 'none');
+  assert.equal(plan('The song was written long ago', 'music' as never).relation.loopAnimation, 'none');
+  assert.equal(plan('The drum beat shook the hall', 'music' as never).relation.loopAnimation, 'pulse');
+  assert.equal(plan('The forest stood silent and still', 'forest' as never).relation.loopAnimation, 'none');
+  assert.equal(plan('Wind moved through the forest', 'forest' as never).relation.loopAnimation, 'sway');
+  assert.equal(plan('Her heart was full of hope', 'heart' as never).relation.loopAnimation, 'heartbeat');
+  assert.equal(plan('The whale swims beside the boat', 'sea' as never).relation.loopAnimation, 'float');
+  // Neutral follow-through is a whisper, no rotation tilt.
+  const neutral = followThroughTracks(0.4, extractMeaning('The report was published on Tuesday'));
+  assert.ok(Math.max(...(neutral.scale ?? []).map(k => k.value)) <= 1.013, 'neutral settle barely moves');
+  assert.ok(!neutral.rotation, 'neutral gets no rotation');
+});
+
+test('owner verdict: auto motion never casts blur entrance or blur type', () => {
+  const plan = (caption: string) => planSceneMotion({
+    caption, meaning: extractMeaning(caption), subjectKind: null,
+    duration: 4, index: 1, seed: 5, accent: '#fff', hero: 'X',
+    cueSec: 1, hasRelation: false, total: 4,
+  });
+  for (const caption of [
+    'She sat alone with her grief and tears in silence',
+    'Fear filled the dark empty room at night',
+    'He missed her every lonely evening after she died',
+  ]) assert.notEqual(plan(caption).subject.animation, 'blur-in', caption);
+  const fear = castLyricMotion({ caption: 'I am afraid of the dark and the silence tonight', index: 1,
+    meaning: extractMeaning('I am afraid of the dark and the silence tonight') });
+  assert.notEqual(fear.settings.animation, 'blur');
 });

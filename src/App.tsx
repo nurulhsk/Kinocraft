@@ -1,11 +1,12 @@
 import { shouldIgnoreEditorShortcut } from './utils/editorShortcuts';
 import {directPulseMusic} from './utils/pulseMusicDirection';
+import {directPulseAudio} from './utils/pulseAudioDirection';
 import {planPulseEmotion} from './utils/pulseEmotion';
 import { recordPulseCorrection } from './utils/pulsePreferences';
 import { createProjectHistory, projectHistoryReducer, undoTarget, redoTarget } from './utils/projectHistory';
 import {prepareGeneratedTimelineCommit} from './utils/pulseUiCommit';
 import {enhanceGeneratedScenes} from './optional/repoLinks/pulseBridge';
-import {cachedModelArt,cachedQwenPlan,illustrateMissingSubjects,modelSubjectIsKnown,resolveQwenPlan,QWEN_SETUP_STEPS,type ModelArt,type ModelScenePlan} from './optional/repoLinks/qwenModel';
+import {cachedModelArt,cachedQwenPlan,diagnoseQwen,illustrateMissingSubjects,modelSubjectIsKnown,resolveQwenPlan,QWEN_SETUP_STEPS,type ModelArt,type ModelScenePlan} from './optional/repoLinks/qwenModel';
 import {subjectForCaption} from './optional/repoLinks/subjectVisual';
 import {generateVectorGraphic} from './utils/vectorForge';
 // Shared Qwen3 4B direction for any generated scenes (PulseCut
@@ -16,7 +17,9 @@ const qwenDirect=async(scenes:Scene[],toast:(m:string)=>void,aspect='16:9'):Prom
   // Cached plan applies even if Ollama is not running now; the
   // live model is only needed for fresh planning/illustration.
   const {plan:modelPlan,model:qwen,cached}=await resolveQwenPlan(scenes.map(s=>s.caption),scenes.map(s=>s.duration),{aspect,onProgress:(d,t)=>toast(`Qwen3 4B planning… ${d}/${t} lines`)});
-  if(!modelPlan)return{modelPlan:null,modelArt:{}};
+  // No plan: tell her the exact missing step (Ollama off vs
+  // origin not allowed vs model not pulled), not a generic list.
+  if(!modelPlan){const d=await diagnoseQwen();toast(`Brain directing — ${d.hint}`);return{modelPlan:null,modelArt:{}};}
   if(!qwen){toast('Qwen3 4B cached plan directing (Ollama not running)');return{modelPlan,modelArt:cachedModelArt(modelPlan)};}
   toast(cached?`Qwen3 4B cached plan directing ${scenes.length} scenes…`:`Qwen3 4B directing ${scenes.length} scenes…`);
   const modelArt=await illustrateMissingSubjects(modelPlan,{
@@ -241,10 +244,24 @@ export default function App() {
         const generated = Boolean(proj.voiceover?.audioUrl) ||
           proj.scenes.some(sc => sc.elements.some(e => /^(Director|Repo) /.test(e.label)));
         const current = proj.scenes.every(sc => sc.elements.some(e => e.label === 'Director background v11'));
-        if (!generated || current || !proj.scenes.some(sc => sc.caption.trim())) return proj;
+        if (!generated || !proj.scenes.some(sc => sc.caption.trim())) return proj;
+        if (current) {
+          // Audio upgrade for old projects (Alisha 2026-12-24: no
+          // SFX, no royalty BGM in preview): visuals untouched,
+          // but scenes with no Foley get layer/transition cues
+          // and inbuilt music is replaced by royalty-free BGM.
+          try {
+            const scenes = directPulseAudio(proj.scenes);
+            const music = directPulseMusic(scenes, planPulseEmotion(scenes), true, proj.backgroundMusic, proj.audioTrackId);
+            if (scenes === proj.scenes && !music) return proj;
+            return { ...proj, scenes, ...(music ? { backgroundMusic: music, audioTrackId: music.trackId } : {}) };
+          } catch { return proj; }
+        }
         try { const cachedPlan=cachedQwenPlan(proj.scenes.map(sc=>sc.caption),proj.scenes.map(sc=>sc.duration),proj.aspectRatio);
-          return { ...proj, scenes: enhanceGeneratedScenes(proj.scenes, proj.aspectRatio,
-          proj.captionStyle?.lyricMotion ? { song: true, lyricBase: proj.captionStyle.lyricMotion, voice: voiceTimingOf(proj.voiceover) } : { voice: voiceTimingOf(proj.voiceover), modelPlan: cachedPlan, modelArt: cachedPlan ? cachedModelArt(cachedPlan) : undefined }).scenes }; }
+          // Foley direction runs AFTER the bridge rebuilds layers,
+          // on the final elements preview actually plays.
+          return { ...proj, scenes: directPulseAudio(enhanceGeneratedScenes(proj.scenes, proj.aspectRatio,
+          proj.captionStyle?.lyricMotion ? { song: true, lyricBase: proj.captionStyle.lyricMotion, voice: voiceTimingOf(proj.voiceover) } : { voice: voiceTimingOf(proj.voiceover), modelPlan: cachedPlan, modelArt: cachedPlan ? cachedModelArt(cachedPlan) : undefined }).scenes) }; }
         catch { return proj; }
       });
       if (!live) return;
@@ -1102,13 +1119,18 @@ export default function App() {
     // timeline — preserve what she is looking at now.
     if(activeProjectLatest.current.id!==current.id)throw Error('Project changed during generation; existing timeline was preserved.');
     const bridged=enhanceGeneratedScenes(scenes,current.aspectRatio,{voice:voiceTimingOf(voiceover),modelPlan,modelArt});
-    const next=prepareGeneratedTimelineCommit(current.scenes,bridged.scenes,replaceExisting);
+    // KinetiFoley on the FINAL layers: the bridge rebuilds elements
+    // after executePulsePlan's Foley stage, so cues directed earlier
+    // were dropped or left at bridge volume 0.32 — layer in/out and
+    // transitions silent in preview (Alisha 2026-12-24).
+    const directedScenes=directPulseAudio(bridged.scenes);
+    const next=prepareGeneratedTimelineCommit(current.scenes,directedScenes,replaceExisting);
     // Optional automatic music cannot throw inside React's reducer and crash
     // the editor after a valid visual timeline has already been generated.
     let music:ReturnType<typeof directPulseMusic>|undefined;
     // VoxScore actually called in every PulseCut video (append too);
     // directPulseMusic itself preserves any track she already chose.
-    try{music=directPulseMusic(scenes,planPulseEmotion(scenes),Boolean(autoMusic),current.backgroundMusic,current.audioTrackId,bridged.bgmPlan);}
+    try{music=directPulseMusic(directedScenes,planPulseEmotion(directedScenes),Boolean(autoMusic),current.backgroundMusic,current.audioTrackId,bridged.bgmPlan);}
     catch(error){console.warn('Optional automatic music retained previous settings',error);}
     mutateActiveProject(proj=>({...proj,...(music?{backgroundMusic:music,audioTrackId:music.trackId}:{}),voiceover,audioMuted:false,showCaptions:true,scenes:next.scenes}));
     focusGeneratedTimeline(next.scenes,next.sceneIndex);
@@ -1122,10 +1144,11 @@ export default function App() {
     const {modelPlan,modelArt}=await qwenDirect(scenes,showToast,current.aspectRatio);
     if(activeProjectLatest.current.id!==current.id||activeProjectLatest.current.voiceover?.audioUrl)throw Error('Project changed or contains recorded narration; existing timeline was preserved.');
     const bridged=enhanceGeneratedScenes(scenes,current.aspectRatio,{modelPlan,modelArt});
-    const next=prepareGeneratedTimelineCommit(current.scenes,bridged.scenes,replace);
+    const directedScenes=directPulseAudio(bridged.scenes);
+    const next=prepareGeneratedTimelineCommit(current.scenes,directedScenes,replace);
     // VoxScore direction in script flow too, preserving a chosen track.
     let music:ReturnType<typeof directPulseMusic>|undefined;
-    try{music=directPulseMusic(scenes,planPulseEmotion(scenes),true,current.backgroundMusic,current.audioTrackId,bridged.bgmPlan);}
+    try{music=directPulseMusic(directedScenes,planPulseEmotion(directedScenes),true,current.backgroundMusic,current.audioTrackId,bridged.bgmPlan);}
     catch(error){console.warn('Optional automatic music retained previous settings',error);}
     mutateActiveProject(proj=>({...proj,...(music?{backgroundMusic:music,audioTrackId:music.trackId}:{}),showCaptions:true,scenes:next.scenes}));
     focusGeneratedTimeline(next.scenes,next.sceneIndex);
