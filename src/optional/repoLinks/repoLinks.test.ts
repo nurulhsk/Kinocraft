@@ -700,3 +700,28 @@ test('blind holdout meaning: unseen topics read as their line, abstract gets no 
     b.forEach((s, i) => { assert.equal(s.caption, input[i].caption); assert.equal(s.duration, 4.4); });
   }
 });
+
+test('emotion drives palette, type scale and pace inside PulseCut generation', () => {
+  const mk = (caption: string) => ({ ...scene(caption, 4.4), transition: 'cut',
+    backgroundType: 'solid', backgroundColor: '#101820', elements: [] }) as unknown as Scene;
+  const lines = [
+    'What an amazing, magical wonder the ocean held that morning',
+    'Fear gripped the village as danger closed in from the forest',
+    'Joy and happy celebration filled the market street',
+    'Grief sat beside the empty chair, lonely and lost forever',
+    'Anger turned to rage: act now or never, this is a crisis',
+    'Calm water flowed slowly past the quiet village',
+  ];
+  const { scenes: b } = enhanceGeneratedScenes(lines.map(mk), '16:9');
+  const sig = b.map(s => {
+    const eye = s.elements.find(e => e.label === 'Director eyebrow')!;
+    const head = s.elements.find(e => e.type === 'heading')!;
+    return `${eye.color}|${head.fontSize}|${head.animDuration}|${s.backgroundGradient}`;
+  });
+  assert.ok(new Set(sig.map(x => x.split('|')[0])).size >= 5, `emotion accents differ: ${sig.join(' ; ')}`);
+  assert.ok(new Set(sig).size === lines.length, 'every emotion scene feels different, not recolored template');
+  const urgent = b[4].elements.find(e => e.type === 'heading')!;
+  const grief = b[3].elements.find(e => e.type === 'heading')!;
+  assert.ok((urgent.animDuration ?? 9) < (grief.animDuration ?? 0), 'urgent pace faster than grief');
+  b.forEach((s, i) => { assert.equal(s.caption, lines[i]); assert.equal(s.duration, 4.4); });
+});

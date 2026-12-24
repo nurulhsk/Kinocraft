@@ -519,11 +519,11 @@ export function extractMeaning(line: string): LineMeaning {
   const object = objectHit && objectHit.kind !== subject?.kind ? objectHit.label : null;
   const numbers = numbersIn(line);
   const emotion: LineMeaning['emotion'] =
-    /অদ্ভুত|রহস্য|wonder|amazing|অবাক/i.test(line) ? 'wonder'
-    : /বিপদ|ভয়|danger|fear|threat/i.test(line) ? 'fear'
-    : /হাস|আনন্দ|happy|joy|মজা/i.test(line) ? 'joy'
-    : /দুঃখ|মন খারাপ|sad|lonely|হারিয়ে/i.test(line) ? 'sad'
-    : /জরুরি|দ্রুত|urgent|crisis/i.test(line) ? 'urgent' : 'calm';
+    /অদ্ভুত|রহস্য|wonder|amazing|incredible|magical|অবাক/i.test(line) ? 'wonder'
+    : /বিপদ|ভয়|danger|fear|afraid|terrifying|threat|darkness closing/i.test(line) ? 'fear'
+    : /হাস|আনন্দ|happy|joy|celebrat|delight|মজা/i.test(line) ? 'joy'
+    : /দুঃখ|মন খারাপ|sad|lonely|grief|mourning|lost forever|empty chair|হারিয়ে/i.test(line) ? 'sad'
+    : /জরুরি|দ্রুত|urgent|crisis|angry|anger|furious|rage|now or never/i.test(line) ? 'urgent' : 'calm';
   const intent: LineMeaning['intent'] =
     /\?|কী হবে|কেন|what if|why/i.test(line) ? 'question'
     : relation === 'bigger' || relation === 'smaller' || COMPARE_RX.test(line) ? 'comparison'

@@ -2,7 +2,7 @@ import type { CanvasElement, Scene, TransitionType } from '../../types/studio';
 import { applyCameraTransitionPlan } from './applyPlan';
 import { qualityGateSummary } from './qualityGate';
 import { subjectArtElement, subjectForCaption, subjectsForCaption } from './subjectVisual';
-import { chooseDesignWorld, extractMeaning } from './director';
+import { chooseDesignWorld, eventSfxFor, extractMeaning } from './director';
 
 /**
  * Engine bridge (owner 2026-12-23: "Integrate them with PulseCut
@@ -148,6 +148,18 @@ export function cameraForMeaning(caption: string, mode: TypoMode, flip: boolean)
     default: return { ...base, from: { x: flip ? 59 : 41, y: 50, zoom: 1.05 }, to: { x: 50, y: 52, zoom: 1.11 } };
   }
 }
+/** Emotion drives generation (owner: PulseCut understands script,
+ * emotion, whatever): palette, type scale, motion pace per line.
+ * BGM mood already runs in PulseCut via planPulseEmotion; SFX only
+ * for named events, timed to the word. */
+export const EMOTION_DIRECTION = {
+  wonder: { accent: '#FFD35C', tint: '#3D1678', typeScale: 1.08, pace: 1.0 },
+  fear:   { accent: '#9FB6C9', tint: '#0A1622', typeScale: 1.12, pace: 0.8 },
+  joy:    { accent: '#FF8A5C', tint: '#701C40', typeScale: 1.1, pace: 0.7 },
+  sad:    { accent: '#8FA8C8', tint: '#16202C', typeScale: 0.88, pace: 1.25 },
+  urgent: { accent: '#FF5C5C', tint: '#3A0E0E', typeScale: 1.16, pace: 0.55 },
+  calm:   { accent: '#5CFFE0', tint: '#0E4A7A', typeScale: 1.0, pace: 1.05 },
+} as const;
 const RELATION_SECONDARY = new Set(['cafe','home','farm','animal','sport','food','transport','school','city','village','forest','factory','solar','technology','music','lighthouse','submarine','diver']);
 const SUN_KINDS = new Set(['sea','forest','village','mountain','farm','lighthouse','winter','rain','solar','cafe','home','sport','city','school','animal']);
 const overlaps = (a: Zone, b: Zone) =>
@@ -279,10 +291,14 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
       const secondaryHit = hits[1] ?? null;
       const occurrence = captionHit ? (subjectSeen.get(captionHit.kind) ?? 0) : 0;
       if (captionHit) subjectSeen.set(captionHit.kind, occurrence + 1);
+      const emotion = wholeMeanings[i].emotion;
+      const emo = EMOTION_DIRECTION[emotion];
       const light = (() => { const l = environmentLight(scene.caption);
         const underwater = captionHit && ['everest','depth','redlight','diver','glowfish','titanic','submarine','snailfish','trench','pressure','sea'].includes(captionHit.kind);
         return l === 'surface' && underwater ? 'dim' as const : l; })();
       const typo = typographyPlan(scene.caption, captionHit?.label ?? null);
+      next.backgroundGradient = `linear-gradient(${angle}deg, ${mixHex(bgPair[0], emo.tint, 0.45)} 0%, ${mixHex(bgPair[1], emo.tint, 0.3)} 100%)`;
+      next.backgroundColor = mixHex(bgPair[0], emo.tint, 0.45);
       const mode = typoModeFor(scene.caption, typo.hero, light, i);
       const zones = layoutFor(aspect, i % 2 === 1, mode);
       // Eyebrow never clipped: widen its zone to fit the words.
@@ -294,7 +310,13 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
             null, { treatment: world.treatment, variant: occurrence + seed + i, secondary: null, fullFrame: true, aspect, light,
               focus: { x: i % 2 === 1 ? 0.72 : 0.28, y: light === 'dark' ? 0.55 : light === 'dim' ? 0.45 : 0.3,
                 scale: mode === 'number' ? 1.1 : mode === 'center' ? 1.08 : mode === 'lower' ? 1.05 : mode === 'hook' ? 1.03 : 1.1 } }),
-            zIndex: 10, delay: 0.15, animation: 'fade' as const, animDuration: 0.85 };
+            zIndex: 10, delay: 0.15, animation: 'fade' as const, animDuration: +(0.85 * emo.pace).toFixed(2),
+            ...(eventSfxFor(scene.caption) ? { soundFx: {
+              enabled: true, preset: eventSfxFor(scene.caption)!.preset, trigger: 'on-enter' as const,
+              physicsCoupling: false, volume: 0.5, pitchShift: 0, brightness: 0.7,
+              spatialPan: 'auto' as const, delayOffsetMs: 0,
+              narrationCueSec: wordTime(scene.caption, eventSfxFor(scene.caption)!.word, scene.duration),
+            } } : {}) };
       const visible = ownElements.filter(e => !e.hidden && !e.locked);
       const untouched = ownElements.filter(e => e.hidden || e.locked);
       // No director subject: keep the single largest engine visual
@@ -311,7 +333,7 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
       const eyebrow: CanvasElement = {
         id: `${scene.id}-director-eyebrow`, type: 'body', label: 'Director eyebrow',
         text: typo.eyebrow, ...zones.kicker,
-        color: world.accent, fontFamily: world.font, fontSize: 24,
+        color: emo.accent, fontFamily: world.font, fontSize: 24,
         opacity: 1, animation: 'fade', delay: Math.max(0.1, wordTime(scene.caption, typo.hero, scene.duration) - 0.35), animDuration: 0.85,
         zIndex: 20, hidden: false,
       } as CanvasElement;
@@ -321,8 +343,8 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
         type: 'heading', label: 'Director headline',
         text: typo.hero, ...zones.text,
         color: ink, fontFamily: world.font,
-        fontSize: typo.hero.length > 12 ? 76 : typo.hero.length > 8 ? 88 : typo.hero.length > 5 ? 104 : 128,
-        opacity: 1, animation: 'fade', delay: wordTime(scene.caption, typo.hero, scene.duration), animDuration: 0.9,
+        fontSize: Math.round((typo.hero.length > 12 ? 76 : typo.hero.length > 8 ? 88 : typo.hero.length > 5 ? 104 : 128) * emo.typeScale),
+        opacity: 1, animation: 'fade', delay: wordTime(scene.caption, typo.hero, scene.duration), animDuration: +(0.9 * emo.pace).toFixed(2),
         zIndex: 20, hidden: false,
       } as CanvasElement;
       const bodyEl: CanvasElement | null = body ? {
