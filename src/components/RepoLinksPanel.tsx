@@ -4,7 +4,7 @@ import {
   AGENT_ROLES, CAMERA_PRESETS,
   PRODUCTION_PIPELINE, REPO_LINK_CAPABILITIES, cameraPresetFor, combinedProductionPlan, consistencyBible,
   cueTransitionPlan, diagramKindFor, enhanceGeneratedScenes, fixQualityIssues, formatTemplate, hookScores, keywordAnchor,
-  motionSpecMarkdown, planAutoVideo, qualityGateSummary, shortsPlan, storyboardShots, templateForTopic,
+  directAutoVideo, directorStepsText, motionSpecMarkdown, qualityGateSummary, shortsPlan, storyboardShots, templateForTopic,
   translationMemory, variantPlan,
 } from '../optional/repoLinks';
 
@@ -18,7 +18,7 @@ import {
  */
 export function RepoLinksPanel({ scenes, onApplyScenes }: {
   scenes: Scene[];
-  onApplyScenes?: (scenes: Scene[]) => void;
+  onApplyScenes?: (scenes: Scene[], meta?: { aspectRatio: '16:9' | '9:16' | '1:1'; audioTrackId: string; title: string }) => void;
 }) {
   const [approved, setApproved] = useState(false);
   const [applied, setApplied] = useState(false);
@@ -28,7 +28,9 @@ export function RepoLinksPanel({ scenes, onApplyScenes }: {
     'সমুদ্রের নিচে এভারেস্ট ডুবিয়ে দিলেও তার চূড়া পানির প্রায় দুই কিলোমিটার নিচে থাকবে। আরও নিচে নামলে লাল আলো হারিয়ে যায়, চারদিকে শুধু গভীর অন্ধকার আর অদ্ভুত আলো। সেই অন্ধকারেই আছে টাইটানিকের ধ্বংসাবশেষ, আর চ্যালেঞ্জার ডিপের গভীরতম খাদ।',
   );
   const [autoAspect, setAutoAspect] = useState<'16:9' | '9:16' | '1:1'>('16:9');
-  const autoPlan = useMemo(() => planAutoVideo(autoTitle, autoScript, autoAspect), [autoTitle, autoScript, autoAspect]);
+  const directed = useMemo(() => directAutoVideo(autoTitle, autoScript, autoAspect), [autoTitle, autoScript, autoAspect]);
+  const autoPlan = directed.plan;
+  const [directedMsg, setDirectedMsg] = useState('');
   const captions = useMemo(() => scenes.map(s => s.caption), [scenes]);
 
   const output = (repo: string): string => {
@@ -106,11 +108,13 @@ export function RepoLinksPanel({ scenes, onApplyScenes }: {
         choices are never changed. Every tool is direct — no ON/OFF.
       </p>
       <div aria-label="Auto-video pipeline" className="rounded-xl border border-emerald-400/30 bg-black/20 p-3">
-        <p className="text-sm font-semibold">Auto-video pipeline — title/script to scene plan</p>
+        <p className="text-sm font-semibold">Kinocraft Director — title / script / SRT to finished video</p>
         <p className="mt-1 text-xs text-gray-400">
-          Kinocraft plans every scene from your lines: icon/illustration visual,
-          typography, motion, voice and caption timing — simple flat design,
-          no realistic visuals, no video model needed.
+          Kinocraft itself directs: understands the whole script, chooses each
+          scene by meaning, designs background + typography + icon, decides
+          word / phrase / line timing, plans BGM + SFX ducked under voice,
+          then quality-checks every scene. Simple flat design, no realistic
+          visuals, no video model needed. Paste an SRT to keep its timings.
         </p>
         <div className="mt-2 flex gap-2" role="group" aria-label="Auto-video aspect">
           {(['16:9', '9:16', '1:1'] as const).map(a => (
@@ -119,7 +123,7 @@ export function RepoLinksPanel({ scenes, onApplyScenes }: {
             </button>
           ))}
         </div>
-        <p className="mt-1 text-xs text-gray-400">{autoPlan.layout}</p>
+        <p className="mt-1 text-xs text-gray-400">Aspect is your choice — layout recomposes for the frame, never crops.</p>
         <input
           aria-label="Auto-video title"
           className="mt-2 w-full rounded-lg border border-white/20 bg-black/40 px-2.5 py-1.5 text-sm"
@@ -137,16 +141,28 @@ export function RepoLinksPanel({ scenes, onApplyScenes }: {
           {autoPlan.scenes.map(s => (
             <div key={s.scene} className="rounded-lg bg-black/40 p-2.5 text-xs">
               <p className="font-semibold text-gray-100">
-                Scene {s.scene} · {s.grammar} · {s.captionStartSec}s · voice {s.voiceSec}s
+                Scene {s.scene} · {s.grammar} · {s.granularity} level · {s.startSec}s · {s.durationSec}s
               </p>
               <p className="mt-0.5 text-gray-200">{s.line}</p>
-              <p className="mt-0.5 text-gray-400">Visual: {s.visual} · Motion: {s.motion}</p>
+              <p className="mt-0.5 text-gray-400">Why: {s.grammarReason}. Timing: {s.granularityReason}. Background: {s.background}. {s.audioCues.join(' · ')}</p>
             </div>
           ))}
         </div>
-        <p role="status" className="mt-2 text-xs text-amber-200">
-          {autoPlan.provider.label} — {autoPlan.provider.note} Total about {autoPlan.totalSec}s.
-        </p>
+        <pre aria-label="Director steps" className="mt-2 max-h-44 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-black/40 p-2.5 text-[11px] leading-relaxed text-emerald-200">{directorStepsText(directed)}</pre>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <button
+            className={btn + ' bg-emerald-700 font-semibold text-white'}
+            disabled={!onApplyScenes}
+            onClick={() => {
+              onApplyScenes?.(directed.scenes, { aspectRatio: autoAspect, audioTrackId: autoPlan.audio.trackId, title: autoTitle });
+              setDirectedMsg(`Kinocraft built ${directed.scenes.length} scenes (${autoAspect}, about ${autoPlan.totalSec}s) with BGM + SFX. Close this panel, press play in the editor, then Export to download the video.`);
+            }}
+          >
+            Make video in Kinocraft
+          </button>
+          <span className="text-xs text-gray-400">Total about {autoPlan.totalSec}s · BGM {autoPlan.audio.trackId}</span>
+        </div>
+        {directedMsg && <p role="status" className="mt-2 text-xs text-emerald-300">{directedMsg}</p>}
       </div>
       {scenes.length > 0 && (
         <div aria-label="Storyboard" className="flex gap-2 overflow-x-auto pb-1">

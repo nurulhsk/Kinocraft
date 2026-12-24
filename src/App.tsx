@@ -338,9 +338,13 @@ export default function App() {
 
   // Repo-tools apply step: camera + transition plan applied to the
   // editor's own scenes through the normal undoable project update.
-  const applyRepoPlanScenes = useCallback((scenes: Scene[]) => {
-    mutateActiveProject(proj => ({...proj, scenes}));
-    showToast('Scenes made different — colour, frame, camera, transition');
+  const applyRepoPlanScenes = useCallback((scenes: Scene[], meta?: { aspectRatio: '16:9' | '9:16' | '1:1'; audioTrackId: string; title: string }) => {
+    mutateActiveProject(proj => meta ? {
+      ...proj, scenes, aspectRatio: meta.aspectRatio, name: meta.title || proj.name,
+      audioTrackId: meta.audioTrackId, audioMuted: false, showCaptions: true,
+      backgroundMusic: { ...createDefaultBackgroundMusicConfig(meta.audioTrackId), enabled: true, source: 'library' as const, trackId: meta.audioTrackId, baseVolume: 0.32, duckDepth: 0.65 },
+    } : {...proj, scenes});
+    showToast(meta ? 'Kinocraft director built your video — press play, then Export' : 'Scenes made different — colour, frame, camera, transition');
   }, [mutateActiveProject, showToast]);
 
   const recentFoley = useMemo(() => createRecentFoleyIndex(activeProject.scenes), [activeProject.scenes]);

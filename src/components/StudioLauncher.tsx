@@ -17,7 +17,7 @@ interface StudioLauncherProps {
   onRetrySave?: () => void;
   previewProfile: PreviewProfile;
   scenes?: Scene[];
-  onApplyScenes?: (scenes: Scene[]) => void;
+  onApplyScenes?: (scenes: Scene[], meta?: { aspectRatio: '16:9' | '9:16' | '1:1'; audioTrackId: string; title: string }) => void;
   onPreviewProfileChange: (profile: PreviewProfile) => void;
 }
 

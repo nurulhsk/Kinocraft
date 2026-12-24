@@ -1,7 +1,7 @@
 import {useRef,useState} from 'react';
 import type {Scene} from '../types/studio';
 import {RepoLinksPanel} from './RepoLinksPanel';
-export function ProductionTools({scenes=[],onApplyScenes}:{scenes?:Scene[];onApplyScenes?:(scenes:Scene[])=>void}){
+export function ProductionTools({scenes=[],onApplyScenes}:{scenes?:Scene[];onApplyScenes?:(scenes:Scene[],meta?:{aspectRatio:'16:9'|'9:16'|'1:1';audioTrackId:string;title:string})=>void}){
  const browserOnly=import.meta.env.VITE_KINOCRAFT_BROWSER_ONLY==='true';
  const dialog=useRef<HTMLDialogElement>(null);const controller=useRef<AbortController|null>(null);
  const [tab,setTab]=useState<'cut'|'speech'|'graphics'|'repos'>('cut');const [file,setFile]=useState<File|null>(null);const [text,setText]=useState('');const [threshold,setThreshold]=useState(.04);const [margin,setMargin]=useState(.2);const [busy,setBusy]=useState(false);const [status,setStatus]=useState('');const [result,setResult]=useState<File|null>(null);

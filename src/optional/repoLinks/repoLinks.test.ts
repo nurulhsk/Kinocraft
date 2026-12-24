@@ -235,3 +235,64 @@ test('auto-video plan: title + Bengali script -> flat icon scenes, no realistic 
   assert.match(layoutForAspect('1:1'), /Square/);
   assert.deepEqual(plan.scenes.map(s => s.grammar), ['hook', 'comparison', 'card-list']);
 });
+
+import { directAutoVideo, directorStepsText, parseDirectorInput } from './director';
+
+test('director: whole script understood, scenes built in-app, quality checked', () => {
+  const r = directAutoVideo(
+    'সমুদ্রের নিচে এভারেস্ট ডুবিয়ে দিলে কী হবে?',
+    'সমুদ্রের নিচে এভারেস্ট ডুবিয়ে দিলেও তার চূড়া পানির প্রায় ২০০০ মিটার নিচে থাকবে। আরও নিচে নামলে লাল আলো হারিয়ে যায়, চারদিকে শুধু গভীর অন্ধকার আর অদ্ভুত আলো। সেই অন্ধকারেই আছে টাইটানিকের ধ্বংসাবশেষ, আর চ্যালেঞ্জার ডিপ ১০৯৩৫ মিটার গভীর।',
+    '16:9',
+  );
+  assert.equal(r.scenes.length, 3);
+  assert.match(r.plan.understanding.topic, /Everest/);
+  assert.equal(r.plan.scenes[0].grammar, 'hook');
+  assert.ok(r.scenes.every(s => s.elements.some(e => e.zIndex >= 3)));
+  assert.ok(r.scenes.every(s => s.caption.length > 0));
+  assert.ok(r.scenes.flatMap(s => s.elements).some(e => e.soundFx?.enabled));
+  assert.equal(r.plan.audio.duckUnderVoice, true);
+  assert.match(directorStepsText(r), /Understood the whole/);
+  assert.match(r.quality.join(' '), /PASS|added|checked/);
+});
+
+test('director: different topic gives different scenes; SRT timings kept; aspect recomposes', () => {
+  const script = 'গাছ আমাদের অক্সিজেন দেয়। একটি বড় গাছ বছরে ২১ কেজি কার্বন শোষণ করে, ছায়া দেয়, বৃষ্টি আনে। তাহলে আজই একটি গাছ লাগাই?';
+  const h = directAutoVideo('গাছ কেন দরকার?', script, '16:9');
+  const v = directAutoVideo('গাছ কেন দরকার?', script, '9:16');
+  assert.notEqual(h.plan.understanding.topic, 'Everest underwater');
+  assert.ok(h.plan.scenes.some(s => s.grammar === 'card-list' || s.grammar === 'question'));
+  const heroH = h.scenes[0].elements.find(e => e.label.startsWith('Director subject'));
+  const heroV = v.scenes[0].elements.find(e => e.label.startsWith('Director subject'));
+  assert.ok(heroH && heroV && heroH.x !== heroV.x, 'layout recomposes per aspect');
+  const srt = parseDirectorInput('1\n00:00:00,000 --> 00:00:03,500\nপ্রথম লাইন।\n\n2\n00:00:03,500 --> 00:00:07,000\nদ্বিতীয় লাইন।');
+  assert.equal(srt.source, 'srt');
+  assert.equal(srt.lines[1].startSec, 3.5);
+});
+
+test('director audio rule: BGM from script mood, SFX only on synced beats', () => {
+  const deep = directAutoVideo('গভীর সমুদ্র', 'সমুদ্রের গভীর অন্ধকারে অদ্ভুত আলো জ্বলে।', '16:9');
+  assert.equal(deep.plan.audio.trackId, 'track-ambient-glass');
+  const plain = directAutoVideo('সহজ কথা', 'আজ আমরা একটি সহজ বিষয় বুঝব।', '16:9');
+  const plainSfx = plain.scenes.flatMap(s => s.elements).filter(e => e.soundFx?.enabled);
+  assert.equal(plainSfx.length, 0, 'no synced event -> no random SFX');
+  assert.match(plain.plan.scenes[0].audioCues[0], /No SFX/);
+});
+
+test('director preserves SRT caption timing exactly (PulseCut sync source untouched)', () => {
+  const srt = '1\n00:00:00,000 --> 00:00:03,500\nসমুদ্রের নিচে এভারেস্ট।\n\n2\n00:00:03,500 --> 00:00:07,250\nলাল আলো হারিয়ে যায়।';
+  const r = directAutoVideo('পরীক্ষা', srt, '16:9');
+  assert.equal(r.scenes[0].caption, 'সমুদ্রের নিচে এভারেস্ট।');
+  assert.equal(r.scenes[0].duration, 3.5);
+  assert.equal(r.scenes[1].caption, 'লাল আলো হারিয়ে যায়।');
+  assert.equal(r.scenes[1].duration, 3.8);
+  assert.equal(r.plan.scenes[1].startSec, 3.5);
+});
+
+import { renderContract } from './director';
+test('render contract: platform, loudness, caption sync verify (ffmpeg-skill idea, no dependency)', () => {
+  const r = directAutoVideo('পরীক্ষা', 'একটি লাইন।', '9:16');
+  const c = renderContract(r.plan);
+  assert.equal(c.width, 720); assert.equal(c.height, 1280);
+  assert.equal(c.loudnessTargetLufs, -14);
+  assert.ok(c.verify.some(v => /caption/.test(v)));
+});

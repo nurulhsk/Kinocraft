@@ -22,17 +22,17 @@ export type SubjectKind =
   | 'titanic' | 'submarine' | 'snailfish' | 'trench' | 'pressure' | 'marsmap';
 
 const SUBJECTS: [SubjectKind, string, RegExp][] = [
-  ['everest', 'Everest underwater', /\b(?:everest|mount everest)\b/i],
-  ['titanic', 'Titanic', /\b(?:titanic|shipwreck|wreck)\b/i],
-  ['snailfish', 'Snailfish', /\b(?:snailfish|deepest fish)\b/i],
-  ['trench', 'Deep ocean floor', /\b(?:challenger deep|trench|touch the bottom|ocean floor|sea floor|deepest part)\b/i],
+  ['everest', 'Everest underwater', /\b(?:everest|mount everest)\b|এভারেস্ট/i],
+  ['titanic', 'Titanic', /\b(?:titanic|shipwreck|wreck)\b|টাইটানিক|ধ্বংসাবশেষ/i],
+  ['snailfish', 'Snailfish', /\b(?:snailfish|deepest fish)\b|স্নেইলফিশ/i],
+  ['trench', 'Deep ocean floor', /\b(?:challenger deep|trench|touch the bottom|ocean floor|sea floor|deepest part)\b|চ্যালেঞ্জার|গভীরতম খাদ/i],
   ['submarine', 'Submarine', /\b(?:submarine|abyss|soda can)\b/i],
   ['diver', 'Deep diver', /\b(?:dive|diver|diving|tank on)\b/i],
-  ['glowfish', 'Own light', /\b(?:own light|bioluminescen\w*|make its own|sunlight is gone)\b/i],
-  ['redlight', 'Red light gone', /\b(?:red light|bleed green|blood.*green)\b/i],
+  ['glowfish', 'Own light', /\b(?:own light|bioluminescen\w*|make its own|sunlight is gone)\b|জ্বলজ্বলে মাছ|অদ্ভুত আলো/i],
+  ['redlight', 'Red light gone', /\b(?:red light|bleed green|blood.*green)\b|লাল আলো/i],
   ['marsmap', 'Maps of Mars', /\b(?:mars|maps? of)\b/i],
   ['pressure', 'Crushing pressure', /\b(?:pressure|weight of a car|thumbnail|crush\w*)\b/i],
-  ['depth', 'Depth', /\b\d[\d,]*\s*(?:meters|metres|kilometers|kilometres|km)\b|\bhow deep\b|\blet'?s sink\b|\bsinking\b/i],
+  ['depth', 'Depth', /\b\d[\d,]*\s*(?:meters|metres|kilometers|kilometres|km)\b|\bhow deep\b|\blet'?s sink\b|\bsinking\b|[০-৯0-9][০-৯0-9,]*\s*(?:মিটার|কিলোমিটার)|গভীর/i],
   ['sea', 'Sea', /\b(?:sea|ocean|trawl\w*|fish\w*|boat|ship|wave|coast|beach|underwater|diver|coral)\b|সমুদ্র|মাছ|নৌকা|সমুদ্রতল|समुद्र|मछली|नाव/i],
   ['forest', 'Forest', /\b(?:forests?|trees?|jungle|leaf|leaves|deforestation|woodland)\b|বন|গাছ|জঙ্গল|जंगल|पेड़/i],
   ['factory', 'Factory', /\b(?:factory|factories|industrial|industry|manufactur\w*|smoke|chimney|plant)\b|কারখানা|ধোঁয়া|कारखाना|धुआँ/i],
@@ -134,6 +134,20 @@ const ILLUSTRATION_SUBJECT: [RegExp, SubjectKind][] = [
 export function illustrationSubject(label: string): SubjectKind | null {
   if (!label.startsWith('Sentence illustration')) return null;
   return ILLUSTRATION_SUBJECT.find(([rx]) => rx.test(label))?.[1] ?? null;
+}
+
+export function subjectArtElement(
+  kind: SubjectKind, label: string, id: string, accent: string, soft: string,
+  box: { x: number; y: number; width: number; height: number },
+): CanvasElement {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" preserveAspectRatio="xMidYMid meet">${art(kind, accent, soft)}</svg>`;
+  return {
+    id, type: 'image', label: `Director subject visual: ${label}`,
+    ...box,
+    color: accent, fontSize: 16, opacity: 1,
+    animation: 'pop', delay: 0.2, animDuration: 0.55, zIndex: 3,
+    imageUrl: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg),
+  };
 }
 
 export function subjectVisualElement(
