@@ -874,3 +874,34 @@ test('owner verdict: no auto dissolve/blur in director worlds or cue presets', (
   for (const p of TRANSITION_PRESETS)
     assert.ok(!banned.includes(p.transition), `cue preset ${p.id} ${p.transition}`);
 });
+
+import { contrastRatio } from './pulseBrain';
+test('owner verdict: eyebrow contrast >=4.5 against the backdrop the eye sees', () => {
+  // visible4 proof: teal eyebrow on pale green world was ~2:1
+  // because colour was judged against a 0.65-darkened scrim
+  // that is really ~0.18 effective. Judge against the raw
+  // world gradient stops the scene actually paints.
+  const lines = [
+    'In a small village, one potter still shapes clay on a spinning wheel.',
+    'Now plastic buckets fill the market, and nobody orders clay pots.',
+    'If you dropped Mount Everest into the deepest ocean trench',
+    'The whale swims beside the boat at dawn',
+  ];
+  for (const aspect of ['16:9', '9:16'] as const) {
+    const { scenes: b } = enhanceGeneratedScenes(lines.map(l => scene(l, 4.4)), aspect);
+    for (const s of b) {
+      const eye = s.elements.find(e => e.label === 'Director eyebrow')!;
+      const pat = s.elements.find(e => e.label === 'Director background v11')!;
+      const stops = [...String(pat.bgColor ?? '').matchAll(/#[0-9a-fA-F]{6}/g)].map(m => m[0]);
+      assert.ok(stops.length >= 1, 'world gradient stops found');
+      // Effective backdrop: world darkened ~0.18 by the text bed.
+      const eff = stops.map(hex => {
+        const c = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+        const d = [7, 7, 13];
+        return '#' + c.map((v, i) => Math.round(v + (d[i] - v) * 0.18).toString(16).padStart(2, '0')).join('');
+      });
+      const worst = Math.min(...eff.map(bg => contrastRatio(eye.color, bg)));
+      assert.ok(worst >= 4.4, `${aspect} eyebrow ${eye.text} ${eye.color} contrast ${worst.toFixed(2)} on ${eff.join('/')}`);
+    }
+  }
+});

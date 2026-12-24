@@ -129,7 +129,7 @@ Rules you must follow:
 - Negation is meaning, contractions included: a thing the line says is absent ("no bridge", "it wasn't a ferry", "the train never came", "the bridge was never built") must not be drawn as present in subject, visual, hero or action - use typography/concept for the absence. Never SFX for a sound the line says did not happen ("the bell didn't ring", "the rain stopped", "the bell almost rang", a dreamed sound).
 - Reality: a subject the line only imagines, dreams, hopes for, asks or wonders about, supposes, fears, expects, plans, promises, wants, claims, searches or waits for, remembers, reports, believes or thinks seemed so, wishes, pretends, needs, calls former, or places in the future - or puts inside a story, film, painting, song, letter, report, plan, screen, simulation, theory, legend or memory - is NOT present fact. It may be pictured as that imagined/asked/coming thing, but the eyebrow must carry its marker (IMAGINED, DREAMED, HOPED, ASKED, WONDERED, SUPPOSED, FEARED, EXPECTED, PLANNED, PROMISED, WANTED, CLAIMED, SOUGHT, AWAITED, REMEMBERED, REPORTED, BELIEVED, SEEMED, PRETENDED, NEEDED, FORMER, TOMORROW, TO COME, IF, MAYBE, IN THE STORY, IN THE FILM, IN THE PAINTING, IN THE SONG, IN THE LETTER, IN THE REPORT, IN THE PLAN, IN THE SCREEN, IN THE SIMULATION, IN THEORY, ON PAPER, AS IF, EXAMPLE), never bare present type. A thing that never came, that they lacked, that remained unbuilt, or named with an absence adjective ("an unbuilt bridge", "a missing boat", "a vanished lighthouse") is absent: typography "No boat", not the arriving thing. But a present definite thing ("she described the boat beside her"), a long-awaited thing that has arrived, a past routine ("the boat would wait every dawn"), a boat travelling ("going to Chittagong"), an unsent letter, a forgotten boat, and a missing part ("the missing mast") are present and stay bare.
 - BGM mood follows the whole arc and its sections. SFX only for a real named event the line asserts happened or is happening, else null - a sound your own visual invents (a bell over a quiet harbour), or one only imagined, asked about, conditional, claimed or in the future, is not an event.
-- Grammar content is yours to decide: comparison needs left+right (few words each) and leftValue+rightValue when the line measures them, copied exactly and never crossed; data needs value (the exact measure from the line); list needs items (2-4 short items in spoken/rank order); map needs subject = the place only, never a person or an abstraction. Other grammars leave left/right/value null and items empty.
+- Grammar content is yours to decide: comparison needs left+right (few words each) and leftValue+rightValue when the line measures them, copied exactly and never crossed; data needs value (the exact measure from the line); list needs items (2-4 short items in spoken/rank order); map needs subject = the place only, never a person or an abstraction. Other grammars omit left/right/leftValue/rightValue/value/items entirely - do not spend tokens writing nulls.
 - Grounding: never name a person, place or landmark the script has not named by that line. Copy every measure whole, with its qualifier, range, sign, rate, fraction and unit ("more than fifty percent", "between forty and fifty percent", "minus five degrees", "five litres per day", "one in five") - the bare number is a different claim. A figure that is only a goal, forecast, maybe, if, claim, schedule or future ("will fifty percent") is not asserted fact: copy its marker with it in value and hero. A past-tense asserted figure stays bare. A trailing "or more / or so / estimated" becomes its bound, never bare fact.
 - cueWord: when SFX sounds, the event verb ("rang"); otherwise the subject/hero word or action verb from the line - never an unrelated trailing word that would land the layer after the line has passed.
 - bg/accent are hex colours forming one coherent world that evolves with emotion; consecutive scenes must differ, and white hero type must stay readable on bg.
@@ -157,7 +157,15 @@ const PLAN_SCHEMA = {
           leftValue: { type: ['string', 'null'] }, rightValue: { type: ['string', 'null'] },
           value: { type: ['string', 'null'] }, items: { type: 'array', items: { type: 'string' } },
         },
-        required: ['i', 'role', 'emotion', 'subject', 'action', 'visual', 'hero', 'eyebrow', 'grammar', 'transition', 'camera', 'cueWord', 'sfx', 'bg', 'accent', 'left', 'right', 'leftValue', 'rightValue', 'value', 'items'],
+        // Grammar-content fields are NOT required: forcing the
+        // model to decode "left":null,"right":null,... on every
+        // subject line burned ~a quarter of her CPU decode time
+        // writing empties (first real run: minutes per chunk,
+        // partial plans, most scenes unchanged). Omitted =
+        // validate defaults null/[] exactly as before; comparison/
+        // data/list lines still carry them when the grammar
+        // needs them (prompt says so, repair demotes if absent).
+        required: ['i', 'role', 'emotion', 'subject', 'action', 'visual', 'hero', 'eyebrow', 'grammar', 'transition', 'camera', 'cueWord', 'sfx', 'bg', 'accent'],
       },
     },
   },
@@ -4215,7 +4223,7 @@ async function planWithQwenInner(
             // truncates identically. Budget headroom costs
             // nothing when the model stops at the schema end;
             // the retry gets more still.
-            options: { temperature: attempt ? 0.1 : 0.25, num_ctx: 8192, num_predict: (to - from) * (attempt ? 420 : 340) + 200 },
+            options: { temperature: attempt ? 0.1 : 0.25, num_ctx: 8192, num_predict: (to - from) * (attempt ? 380 : 300) + 200 },
             messages: [
               { role: 'system', content: QWEN_SYSTEM_PROMPT + (attempt ? '\nYour previous reply was not valid plan JSON. Return ONLY the JSON object.' : '') },
               { role: 'user', content: planPrompt(captions, durations, from, to, opts.aspect, { topic, arc, last: all.length ? all[all.length - 1] : null }) },
@@ -4344,7 +4352,12 @@ export function planWithQwen(
   captions: string[], durations: number[],
   opts: { fetchFn?: typeof fetch; onProgress?: (done: number, total: number) => void; aspect?: string; deadlineMs?: number; chunkTimeoutMs?: number; ignoreCache?: boolean } = {},
 ): Promise<ModelScenePlan | null> {
-  const key = cacheKey(captions, durations, opts.aspect);
+  // Full text as key, not the 32-bit cache hash: a hash
+  // collision here would direct one script with another's
+  // in-flight plan, and the cache's verify-inside guard
+  // cannot run on a promise.
+  const key = JSON.stringify([opts.aspect ?? '16:9', captions,
+    durations.map(d => Math.round(d * 2) / 2)]);
   const existing = planInFlight.get(key);
   if (existing) {
     if (opts.onProgress) existing.listeners.add(opts.onProgress);

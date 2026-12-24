@@ -1151,7 +1151,7 @@ export function planSceneMotion(input: {
   // travels back, rising lifts, sinking descends. The world
   // moves the way the line says it moves — never a generic
   // drift pasted on every scene.
-  const journey = has(/\b(?:journey|travel|travels|travelled|cross|crosses|crossed|walk|walks|walked|run|runs|ran|ride|rides|rode|drive|drives|drove|flow|flows|flowed|march|sailed|sails)\b/i, caption);
+  const journey = has(/\b(?:journey|travel|travels|travelled|cross|crosses|crossed|walk|walks|walked|run|runs|ran|ride|rides|rode|drive|drives|drove|flow|flows|flowed|march|sailed|sails|carries|carried|toward|towards)\b/i, caption);
   const returning = has(/\b(?:return|returns|returned|back home|came back|comes back|went back|homeward)\b/i, caption);
   // No forced drift (owner 2026-12-24: forcibly animated, odd):
   // a line whose verb does not travel does not travel.
@@ -1399,6 +1399,30 @@ export function planSceneMotion(input: {
   engines.push({ engine: 'MotionValidation 60fps audit',
     reason: `${smoothness.frames} rendered frames sampled; max step ${smoothness.maxStepPct}%/frame, ${smoothness.spikes} velocity spikes` });
 
+  // One carrying move for the subject too (owner 2026-12-24:
+  // forcibly animated, too much zoom): the subject is the
+  // full-frame world, yet a zoom-in/pop/slide entrance used to
+  // stack on top of the MotionComposer tracks (travel, earned
+  // emphasis, preset/spring scale) and the camera — three
+  // gestures on one layer, the entrance zoom alone swelling
+  // the whole frame before the cue even lands. When the tracks
+  // already carry the scene's move, the entrance is a clean
+  // fade and the tracks carry it. The earned entrance survives
+  // only when the tracks are still, so it IS the one move
+  // (a calm hook still leans in).
+  const trackScaleDev = Math.max(0,
+    ...(tracks.scale ?? []).map(k => Math.abs(k.value - 1)));
+  const trackTravel = Math.max(
+    Math.abs((tracks.x?.[tracks.x.length - 1]?.value ?? 0) - (tracks.x?.[0]?.value ?? 0)),
+    Math.abs((tracks.y?.[tracks.y.length - 1]?.value ?? 0) - (tracks.y?.[0]?.value ?? 0)));
+  const subjectEntrance = ent.animation !== 'fade'
+    && (trackScaleDev > 0.008 || trackTravel > 0.5)
+    ? { animation: 'fade' as const, easing: 'ease-out' as const }
+    : { animation: ent.animation, easing: ent.easing };
+  if (subjectEntrance.animation !== ent.animation)
+    engines.push({ engine: 'MotionComposer one carrying move',
+      reason: `subject tracks already carry the move (scale ${(trackScaleDev * 100).toFixed(1)}%, travel ${trackTravel.toFixed(1)}); ${ent.animation} entrance would stack a second whole-frame gesture, so it fades in clean` });
+
   engines.push({ engine: 'entrance/exit/loop + easing', reason: exitTiming.reason });
   const entranceTiming = entranceTimingFor(meaning, duration, exitTiming);
   engines.push({ engine: 'entrance/exit/loop + easing', reason: entranceTiming.reason });
@@ -1413,10 +1437,18 @@ export function planSceneMotion(input: {
   // Follow-through: the answering layers keep moving after they
   // land (lag, overshoot, damped settle), unless PhysicsMotion
   // already owns that layer's motion — one primary motion each.
-  const relationTracks = input.hasRelation && !phys.physics
+  // Owner verdict 2026-12-24 (forcibly animated): an earned loop
+  // is already the relation object's living motion, so stacking
+  // a slide/pop entrance AND a scale follow-through on top of it
+  // made three gestures fight on one layer. Loop scenes now get
+  // a clean fade in and no follow-through; the loop carries it.
+  const relationLoop = input.hasRelation && !phys.physics ? loop : 'none';
+  const relationTracks = input.hasRelation && !phys.physics && relationLoop === 'none'
     ? repairMotionSpikes(followThroughTracks(cueFrac, meaning, 1, duration), duration).tracks : undefined;
   if (relationTracks)
     engines.push({ engine: 'MotionComposer follow-through', reason: 'relation object lags the cue, overshoots, settles — never stops dead' });
+  else if (relationLoop !== 'none')
+    engines.push({ engine: 'MotionComposer one carrying move', reason: `earned ${relationLoop} loop carries the relation object; fade entrance, no follow-through stacked on it` });
   const graphicTracks = graphic && !phys.physics
     ? repairMotionSpikes(followThroughTracks(cueFrac, meaning, 0.7, duration), duration).tracks : undefined;
 
@@ -1433,7 +1465,7 @@ export function planSceneMotion(input: {
       right: repairMotionSpikes(followThroughTracks(cueFrac, meaning, 0.85, duration), duration).tracks,
     },
     subject: {
-      animation: ent.animation, easing: ent.easing,
+      animation: subjectEntrance.animation, easing: subjectEntrance.easing,
       entranceDuration: entranceTiming.subjectSec,
       loopAnimation: subjectLoop, loopSpeed: +(1 / pace).toFixed(2),
       exitAnimation: exitTiming.subjectAnimation, exitDuration: exitTiming.subjectSec,
@@ -1441,12 +1473,13 @@ export function planSceneMotion(input: {
       motionTracks: tracks,
     },
     relation: {
-      animation: meaning.emotion === 'joy' ? 'pop' : 'slide-up',
-      easing: meaning.emotion === 'joy' ? 'spring' : 'ease-out',
+      animation: relationLoop !== 'none' ? 'fade'
+        : meaning.emotion === 'joy' ? 'pop' : 'slide-up',
+      easing: relationLoop === 'none' && meaning.emotion === 'joy' ? 'spring' : 'ease-out',
       entranceDuration: entranceTiming.relationSec,
       // One primary motion per layer: when PhysicsMotion owns
       // the relation object, no loop fights it (jitter source).
-      loopAnimation: input.hasRelation && phys.physics ? 'none' : loop, // no forced float
+      loopAnimation: relationLoop, // no forced float
       // Weight: heavy/slow kinds loop slower than light ones.
       loopSpeed: +((1 / pace) * (subjectKind && ['submarine', 'titanic', 'everest', 'trench'].includes(subjectKind) ? 0.6
         : subjectKind && ['bee', 'music', 'sport'].includes(subjectKind) ? 1.3 : 1)).toFixed(2),

@@ -8,6 +8,11 @@ import { AUDIO_TRACKS } from '../data/library';
 import { VoxScoreAudioEngine, computeVoxScoreReactionAtTime, createDefaultBackgroundMusicConfig, extractVoiceEnvelopeCurve } from './voxScoreEngine';
 import { KinetiFoleyAudioEngine, createRecentFoleyIndex } from './kinetiFoley';
 import { proceduralFallbackForRoyalty, sectionBedWeightAt, type BgmSectionBed } from './pulseBgmSections';
+// Realtime export on a low-end machine stalls; a cue arriving late
+// must never kill the whole export (it did: "Audio cue missed
+// recording deadline"). Play it if still near its layer moment
+// (same .6s budget as preview), drop only truly stale cues.
+export function foleyCueLatenessAction(latenessSec:number):'play'|'drop'{return latenessSec<=.6?'play':'drop';}
 export async function prepareExportAudio(project: VideoProject, duration: number, signal?:AbortSignal) {
   signal?.throwIfAborted();
   if (project.audioMuted) return null;
@@ -75,7 +80,7 @@ export async function prepareExportAudio(project: VideoProject, duration: number
       if(!Number.isFinite(time)||time<=last)return;
       voiceGraph?.update(project,time);
       if (config.enabled) { if(bedEngines.size) for(const [url,engine] of bedEngines) engine.updateReaction(bedReaction(url,time)); else music.updateReaction(reaction(time)); }
-      for(const cue of recentFoley(last,time,Math.max(0,time-last))){if(time-cue.cueTimeSec>.25)throw Error('Audio cue missed recording deadline; retry offline export');foley.triggerCue(cue,masterGains(project,cue.cueTimeSec).foley);}
+      for(const cue of recentFoley(last,time,Math.max(0,time-last))){if(foleyCueLatenessAction(time-cue.cueTimeSec)==='play')foley.triggerCue(cue,masterGains(project,cue.cueTimeSec).foley);}
       last = time;
     },
     async close() { music.stop(); for(const engine of bedEngines.values()) engine.stop(); destination.stream.getTracks().forEach(t => t.stop()); await ctx.close(); }

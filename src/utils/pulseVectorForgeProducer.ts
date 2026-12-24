@@ -235,7 +235,7 @@ const SUBJECTS: readonly { subject: string; rx: RegExp }[] = [
   // before wall clock (ঘড়ি), ঠেলাগাড়ি before car (গাড়ি).
   { subject: 'grandfather clock', rx: /\b(grandfather clock|longcase clock)\b|দাদু ঘড়ি|दादा घड़ी/iu },
   { subject: 'ferris wheel', rx: /\b(ferris wheel|big wheel|observation wheel)\b|নাগরদোলা|झूला चक्र/iu },
-  { subject: 'wheelbarrow', rx: /\b(wheelbarrow|wheel barrow)\b|ঠেলাগাড়ি|ठेला/iu },
+  { subject: 'wheelbarrow', rx: /\b(wheelbarrow|wheel barrow)\b|ঠেলাগাড়ি|ठेला|ठेले/iu },
   { subject: 'bulldozer', rx: /\b(bulldozer|dozer)\b|বুলডোজার|बुलडोज़र/iu },
   { subject: 'moose', rx: /\b(moose)\b|মুস|मूस/iu },
   { subject: 'kiwi', rx: /\b(kiwi bird|kiwi)\b|কিউই পাখি|কিউই|कीवी/iu },
@@ -709,7 +709,11 @@ function detectSceneSubjects(caption: string): DetectedSubject[] {
         const cm = countRx.exec(before);
         if (!cm) continue;
         const countAt = index - before.length + cm.index;
-        if (!found.some(f => f.span[0] > countAt && f.span[0] < index)) count = n;
+        // Round 10: a count word owned by an earlier subject
+        // ("দুটি গরিলা আর তিনটি কোয়ালা" — দুটি also reaches the
+        // koala) must not block this subject's own count word.
+        if (found.some(f => f.span[0] > countAt && f.span[0] < index)) continue;
+        count = n;
         break;
       }
       const colorWord = Object.keys(COLOR_WORDS).find(word =>
@@ -837,7 +841,7 @@ export function directPulseVectorScene(request: PulseVectorForgeRequest): PulseV
   const detected = detectSceneSubjects(caption);
   // Concrete subjects outrank setting-implied ones (weather/village words)
   // when the stage is full, so a named crowd is never crowded out by rain.
-  const settingImplied = new Set(['rain cloud', 'house', 'sun', 'tree', 'city skyline']);
+  const settingImplied = new Set(['rain cloud', 'house', 'sun', 'tree', 'city skyline', 'farm']);
   const totalCount = detected.reduce((n, d) => n + d.count, 0);
   // Round 10: the stage holds six, but setting-implied subjects
   // (tree/house/rain from setting words) never eat a counted

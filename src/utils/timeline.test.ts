@@ -586,3 +586,27 @@ test('loop onset never teleports: neutral at the delay, spin-up from rest', () =
   assert.ok(Math.abs(wired.rotationDelta - spinLoopAngleDeg(2)) < 1e-9,
     `wired spin ${wired.rotationDelta} vs helper ${spinLoopAngleDeg(2)}`);
 });
+
+test('owner verdict: loop amplitude is a breath, not a forced gesture', () => {
+  // Float was ±9px, bob 11px, sway 2.8deg, heartbeat +7% —
+  // every living layer heaved. Measure each loop's peak over
+  // the hold on the 60fps grid and cap it at the calm scale.
+  const peak = (loopAnimation: 'float' | 'bob' | 'sway' | 'pulse' | 'heartbeat') => {
+    let y = 0, rot = 0, scale = 1;
+    for (let f = 0; f <= 360; f++) {
+      const s = computeElementAnimationState(
+        { id: 'hero', animation: 'none' as const, delay: 0, opacity: 1, loopAnimation, loopSpeed: 1 },
+        1 + f / 60, 8);
+      y = Math.max(y, Math.abs(s.translateY));
+      rot = Math.max(rot, Math.abs(s.rotationDelta));
+      scale = Math.max(scale, s.scale);
+    }
+    return { y, rot, scale };
+  };
+  assert.ok(peak('float').y <= 5.01 && peak('float').y > 3, `float ${peak('float').y}px`);
+  assert.ok(peak('bob').y <= 6.01 && peak('bob').y > 3, `bob ${peak('bob').y}px`);
+  assert.ok(peak('sway').rot <= 1.61 && peak('sway').rot > 0.8, `sway ${peak('sway').rot}deg`);
+  assert.ok(peak('pulse').scale <= 1.021, `pulse ${peak('pulse').scale}`);
+  assert.ok(peak('heartbeat').scale <= 1.041 && peak('heartbeat').scale > 1.01,
+    `heartbeat ${peak('heartbeat').scale}`);
+});

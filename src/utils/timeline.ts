@@ -611,18 +611,23 @@ export function computeElementAnimationState(
     for (let i = 0; i < seed.length; i++) phase = (phase * 31 + seed.charCodeAt(i)) % 628;
     const t = (sceneLocalTime - delay) * Math.max(0.25, element.loopSpeed ?? 1) + phase / 100;
     const wave = Math.sin(t * Math.PI * 1.4);
+    // Owner verdict 2026-12-24: forcibly animated. Loop
+    // amplitudes were object-showcase scale (float ±9px = 18px
+    // peak-to-peak, bob 11px, sway 2.8deg, heartbeat +7%) —
+    // every living layer visibly heaved. Now a breath, not a
+    // gesture: roughly half, still clearly alive in the hold.
     switch (loop) {
       case 'float':
-        translateY += wave * 9 * loopEnv;
+        translateY += wave * 5 * loopEnv;
         break;
       case 'pulse':
-        scale *= 1 + wave * 0.035 * loopEnv;
+        scale *= 1 + wave * 0.02 * loopEnv;
         break;
       case 'bob':
-        translateY += ((1 - Math.cos(t * Math.PI * 3.2)) / 2) * -11 * loopEnv; // smooth bob, no velocity cusp
+        translateY += ((1 - Math.cos(t * Math.PI * 3.2)) / 2) * -6 * loopEnv; // smooth bob, no velocity cusp
         break;
       case 'sway':
-        rotationDelta += wave * 2.8 * loopEnv;
+        rotationDelta += wave * 1.6 * loopEnv;
         break;
       case 'spin-slow':
         // Rotation accumulates; enveloping it would snap the
@@ -637,11 +642,11 @@ export function computeElementAnimationState(
         break;
       case 'heartbeat': {
         const beat = Math.pow(Math.max(0, Math.sin(t * Math.PI * 2.1)), 6);
-        scale *= 1 + beat * 0.07 * loopEnv;
+        scale *= 1 + beat * 0.04 * loopEnv;
         break;
       }
       case 'shimmer':
-        opacity *= 1 - loopEnv * (0.22 - 0.11 * (1 + wave));
+        opacity *= 1 - loopEnv * (0.14 - 0.07 * (1 + wave));
         break;
     }
   }

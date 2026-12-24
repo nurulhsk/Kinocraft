@@ -163,6 +163,35 @@ test('streaming plan: progress ticks per line while tokens flow, torn NDJSON sur
   assert.equal(seen[seen.length - 1], 4);
 });
 
+test('schema does not force null grammar fields on every line (CPU decode budget)', async () => {
+  // First real run on her CPU: 20 required fields/line meant
+  // ~6 nulls decoded per subject line — minutes per chunk,
+  // partial plan, most scenes brain-directed and unchanged.
+  // Grammar-content fields must be omittable; a reply omitting
+  // them validates with null/[] defaults, and a comparison
+  // line carrying them still keeps them.
+  let required: string[] = [];
+  const mock = (async (url: string, init?: RequestInit) => {
+    if (String(url).endsWith('/api/tags'))
+      return { ok: true, json: async () => ({ models: [{ name: 'qwen3:4b', size: 2_500_000_000 }] }) };
+    const body = JSON.parse(String(init?.body));
+    required = body.format.properties.lines.items.required;
+    return { ok: true, json: async () => ({ message: { content: JSON.stringify(SAMPLE) } }) };
+  }) as unknown as typeof fetch;
+  __resetProbeCache();
+  const plan = await planWithQwen(CAPTIONS, [4, 4, 4, 4], { fetchFn: mock, ignoreCache: true });
+  assert.ok(plan);
+  for (const f of ['left', 'right', 'leftValue', 'rightValue', 'value', 'items'])
+    assert.ok(!required.includes(f), `${f} must not be forced on every line`);
+  assert.equal(plan.lines[0].left, null);
+  assert.deepEqual(plan.lines[0].items, []);
+  const cmp = validateModelPlan({ lines: [{ i: 0, grammar: 'comparison',
+    subject: 'harbour', hero: 'Harbour', left: 'winter', right: 'summer' }] },
+    ['The harbour in winter was not the harbour in summer.'], 'sample');
+  assert.equal(cmp?.lines[0].left, 'winter');
+  assert.equal(cmp?.lines[0].right, 'summer');
+});
+
 test('stalled stream salvages finished lines, re-plans only the missing range', async () => {
   // Her CPU finishes 2 of 4 lines then stalls past the cap.
   // Those 2 must stay directed and only lines 2-3 re-plan —

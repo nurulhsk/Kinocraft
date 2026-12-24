@@ -5,7 +5,7 @@ import { subjectArtElement, subjectForCaption, subjectsForCaption, type StageGra
 import { chooseDesignWorld, eventSfxFor, extractMeaning } from './director';
 import { applyNarrationMotion, comfortCamera, fitEntranceDuration, fitEyebrowFont, graphicElement, particleElement, planSceneMotion, reconcileExitWithTransition, snapFrameTime, storyMotionContexts, voiceEnergyIn, voicePauseAfter, voiceWordTime, type VoiceTiming } from './motionDirector';
 import { GENERIC_SUBJECT_KINDS, modelBgmPlan, modelCameraPose, modelComparisonRatio, modelGrammarSvg, type ModelArt, type ModelScenePlan } from './qwenModel';
-import { understandWholeAudio, type BgmPlan, brainEyebrow, brainHero, emotionGrade, conceptArtSvg, readableEyebrow, rotateHue, colorDistance, luminance, scrimSvg, bgmPlanFor, bgmGainAt, SECTION_GAIN, metaphorIn, comparisonArtSvg } from './pulseBrain';
+import { understandWholeAudio, type BgmPlan, brainEyebrow, brainHero, emotionGrade, conceptArtSvg, readableEyebrow, contrastRatio, rotateHue, colorDistance, luminance, scrimSvg, bgmPlanFor, bgmGainAt, SECTION_GAIN, metaphorIn, comparisonArtSvg } from './pulseBrain';
 
 /**
  * Engine bridge (owner 2026-12-23: "Integrate them with PulseCut
@@ -797,8 +797,20 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
       // centre backdrop left it low-contrast on pale art in
       // played preview. Judge it against the edge backdrop
       // (edge-darkened world, scrim now spread wider so the eyebrow sits in its plateau) so it walks further toward white.
+      // The bed behind the eyebrow is only ~0.31 opacity of a
+      // 0.66-dark tint at its plateau, and the eyebrow sits near
+      // its feathered top — effective darkening is ~0.18, not
+      // 0.65. Judging against 0.65 left teal-on-green eyebrows
+      // at ~2:1 in the visible4 proof frames (THE VILLAGE /
+      // GONE QUIET barely readable). Judge against what the
+      // eye actually sees and let readableEyebrow guarantee
+      // 4.5:1 in both scrim and non-scrim paths.
+      // Eyebrow sits at the top of the frame: judge it against
+      // the gradient's top stop only. Including the far stop
+      // (often pale when the top is dark) made 4.5:1 impossible
+      // against both and the compromise eyebrow failed both.
       const eyebrowBackdrop = scrimOn
-        ? [mixHex(bgA, '#07070D', 0.65), mixHex(bgB, '#07070D', 0.65)]
+        ? [mixHex(bgA, '#07070D', 0.18)]
         : typeBackdrop;
       const eyebrow: CanvasElement = {
         id: `${scene.id}-director-eyebrow`, type: 'body', label: 'Director eyebrow',
@@ -809,7 +821,19 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
         // Pale world: eyebrow goes deep-tinted accent (readable on
         // the pale world itself, so the bed can stay near-invisible);
         // dark world: accent walked toward white as before.
-        color: scrimOn ? (luminance(bgA) > 0.32 ? mixHex(emo.accent, '#10201A', 0.45) : mixHex(emo.accent, '#FFFFFF', 0.62)) : readableEyebrow(emo.accent, eyebrowBackdrop, luminance(bgA) < 0.18), fontFamily: world.font,
+        color: (() => {
+          // readableEyebrow caps its walk at 0.75 to keep hue;
+          // on mid-pale worlds that lands ~4.3:1. Finish the
+          // last step here so the eyebrow truly clears 4.5:1
+          // against the effective backdrop.
+          let c = readableEyebrow(emo.accent, eyebrowBackdrop, luminance(bgA) < 0.18);
+          const worstOf = (c: string) => Math.min(...eyebrowBackdrop.map(bg => contrastRatio(c, bg)));
+          const target = worstOf('#000000') >= worstOf('#FFFFFF') ? '#000000' : '#FFFFFF';
+          if (worstOf(c) < worstOf(target)) c = mixHex(c, target, 0.55);
+          for (let t = 0; t < 14 && worstOf(c) < 4.5; t++)
+            c = mixHex(c, target, 0.3);
+          return c;
+        })(), fontFamily: world.font,
         fontSize: fitEyebrowFont(typo.eyebrow, zones.kicker.width, aspect),
         opacity: 1, animation: 'fade', easing: 'ease-out', typeMotion: motion.eyebrowType,
         depthMotion: { factor: 1 },
@@ -906,7 +930,7 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
         throw new Error('director typography zones overlap');
       next.elements = [
         { id: `${scene.id}-director-pattern`, type: 'pattern-visual', label: 'Director background v11',
-          x: 0, y: 0, width: 100, height: 100, color: world.soft, bgColor: modelLine?.bg ?? bgPair[0],
+          x: 0, y: 0, width: 100, height: 100, color: world.soft, bgColor: modelLine?.bg ?? bgA,
           patternKind: light === 'surface' ? world.pattern : 'wave-mesh', visualSeed: seed + i * 7, fontSize: 16, opacity: light === 'surface' ? world.patternOpacity : Math.min(world.patternOpacity, 0.05),
           animation: 'fade', delay: 0, animDuration: 0.5, zIndex: -11, depthMotion: { factor: 0.25 },
           // The world holds to the cut; the transition carries it.

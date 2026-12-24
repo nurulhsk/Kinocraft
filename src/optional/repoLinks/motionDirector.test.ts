@@ -186,10 +186,10 @@ test('follow-through: answering layer lags, overshoots, settles; physics stands 
   // Relation carries follow-through through the bridge; when
   // PhysicsMotion owns the relation, follow-through stands down.
   const plan = planSceneMotion({
-    caption: 'The whale swims beside the boat at dawn',
-    meaning: extractMeaning('The whale swims beside the boat at dawn'),
-    subjectKind: 'sea', duration: 4, index: 1, seed: 3, accent: '#8FE3FF',
-    hero: 'Whale', cueSec: 1, hasRelation: true, total: 4,
+    caption: 'The city woke before the market opened',
+    meaning: extractMeaning('The city woke before the market opened'),
+    subjectKind: 'city', duration: 4, index: 1, seed: 3, accent: '#8FE3FF',
+    hero: 'City', cueSec: 1, hasRelation: true, total: 4,
   });
   assert.ok(plan.relation.motionTracks?.scale?.length, 'relation follow-through planned');
   assert.ok(plan.comparison.right.scale?.length, 'comparison right side follows through');
@@ -326,8 +326,15 @@ test('direction is the verb, amplitude is the emotion', () => {
   assert.ok(endY(rising) < -2, `rising keeps lifting, got ${endY(rising)}`);
   const grief = plan('She sat alone with her grief and tears in silence');
   const joy = plan('Everyone laughed and danced with joy at the festival');
-  assert.ok(Math.abs(endX(grief)) < Math.abs(endX(joy)),
-    `grief near-still (${endX(grief)}) vs joy travels (${endX(joy)})`);
+  // No travel verb, no travel — emotion alone never drags the
+  // world sideways (owner: forcibly animated). Joy's energy
+  // shows as the earned emphasis lean, grief gets none.
+  assert.equal(endX(grief), 0, 'grief does not travel');
+  assert.equal(endX(joy), 0, 'joy without a travel verb does not travel either');
+  const peak = (p: ReturnType<typeof plan>) =>
+    Math.max(1, ...(p.subject.motionTracks.scale ?? []).map(k => k.value));
+  assert.equal(peak(grief), 1, 'grief world does not swell');
+  assert.ok(peak(joy) > 1, `joy leans in on the cue (${peak(joy)})`);
   assert.ok(journey.engines.some(e => e.engine.includes('direction')),
     'direction engine called only when the verb earns it');
 });
@@ -657,11 +664,13 @@ test('hold follows the voice pause: long pause rests long, no pause rests short'
     accent: '#FFB35C', hero: 'Lighthouse', cueSec: 1.2,
     hasRelation: false, total: 4 };
   const holdSpan = (p: ReturnType<typeof planSceneMotion>) => {
+    // The hold segment itself: from the cue key (cueSec 1.2/6s
+    // = 0.2) to the next key. A still line's whole x track is
+    // flat now (no forced drift), so longest-flat measures the
+    // exit gather, not the hold.
     const xs = p.subject.motionTracks.x ?? [];
-    let best = 0;
-    xs.forEach((k, i) => { if (i > 0 && Math.abs(k.value - xs[i - 1].value) < 1e-9)
-      best = Math.max(best, k.at - xs[i - 1].at); });
-    return best;
+    const cueIdx = xs.findIndex(k => Math.abs(k.at - 0.2) < 0.02);
+    return cueIdx >= 0 && xs[cueIdx + 1] ? xs[cueIdx + 1].at - xs[cueIdx].at : 0;
   };
   const long = planSceneMotion({ ...base, voicePause: pause });
   const short = planSceneMotion({ ...base, voicePause: null });
@@ -834,6 +843,26 @@ test('owner verdict: auto motion never casts blur entrance or blur type', () => 
   assert.notEqual(fear.settings.animation, 'blur');
 });
 
+test('owner verdict: subject entrance never stacks on carrying tracks', () => {
+  const plan = (caption: string, index = 1) => planSceneMotion({
+    caption, meaning: extractMeaning(caption), subjectKind: null,
+    duration: 4, index, seed: 5, accent: '#fff', hero: 'X',
+    cueSec: 1, hasRelation: false, total: 4,
+  });
+  // Joy spring / urgent emphasis / descent travel already move
+  // the full-frame world; a pop/zoom-in/slide entrance on top
+  // was a second whole-frame gesture (forcibly animated).
+  for (const caption of [
+    'Happy celebration dance festival joy and laughter',
+    'Emergency, evacuate the building immediately',
+    'The ship sank down below the deep water',
+    'The balloon rises and climbs into the sky',
+  ]) assert.equal(plan(caption).subject.animation, 'fade', caption);
+  // Calm hook with still tracks: the lean-in IS the one move.
+  const hook = plan('The report was published on Tuesday morning', 0);
+  assert.equal(hook.subject.animation, 'zoom-in');
+});
+
 test('owner verdict: no forced emphasis zoom pulse on calm/grief scenes', () => {
   const plan = (caption: string) => planSceneMotion({
     caption, meaning: extractMeaning(caption), subjectKind: null,
@@ -877,4 +906,28 @@ test('owner verdict: auto subject scale budget caps whole-frame swell', () => {
   });
   const peak = Math.max(1, ...(plan.subject.motionTracks?.scale ?? []).map(k => k.value));
   assert.ok(peak <= 1.041, `directed peak ${peak}`);
+});
+
+test('owner verdict: earned loop is the one carrying move, no stacking', () => {
+  // A swimming whale earned a float loop, yet the relation also
+  // slid in AND scale-pulsed on the cue — three gestures on one
+  // layer, the "forcibly animated, odd" the owner rejected.
+  const plan = planSceneMotion({
+    caption: 'The whale swims beside the boat at dawn',
+    meaning: extractMeaning('The whale swims beside the boat at dawn'),
+    subjectKind: 'sea', duration: 4, index: 1, seed: 3, accent: '#8FE3FF',
+    hero: 'Whale', cueSec: 1, hasRelation: true, total: 4,
+  });
+  assert.equal(plan.relation.loopAnimation, 'float', 'earned loop kept');
+  assert.equal(plan.relation.animation, 'fade', 'clean fade in, no slide stacked on the loop');
+  assert.equal(plan.relation.motionTracks, undefined, 'no follow-through stacked on the loop');
+  // No loop earned: follow-through still carries the answer.
+  const calm = planSceneMotion({
+    caption: 'The city woke before the market opened',
+    meaning: extractMeaning('The city woke before the market opened'),
+    subjectKind: 'city', duration: 4, index: 1, seed: 3, accent: '#8FE3FF',
+    hero: 'City', cueSec: 1, hasRelation: true, total: 4,
+  });
+  assert.equal(calm.relation.loopAnimation, 'none');
+  assert.ok(calm.relation.motionTracks?.scale?.length, 'follow-through when no loop');
 });

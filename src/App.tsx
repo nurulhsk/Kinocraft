@@ -13,22 +13,28 @@ import {generateVectorGraphic} from './utils/vectorForge';
 // audio flow AND script flow): plan when the local model runs,
 // VectorForge art from the same model for subjects the library
 // cannot draw. Absent model = brain, seamlessly, no toggle.
-const qwenDirect=async(scenes:Scene[],toast:(m:string)=>void,aspect='16:9'):Promise<{modelPlan:ModelScenePlan|null;modelArt:Record<number,ModelArt>}>=>{
+const qwenDirect=async(scenes:Scene[],toast:(m:string,ms?:number)=>void,aspect='16:9'):Promise<{modelPlan:ModelScenePlan|null;modelArt:Record<number,ModelArt>}>=>{
   // Cached plan applies even if Ollama is not running now; the
   // live model is only needed for fresh planning/illustration.
-  const {plan:modelPlan,model:qwen,cached}=await resolveQwenPlan(scenes.map(s=>s.caption),scenes.map(s=>s.duration),{aspect,onProgress:(d,t)=>toast(`Qwen3 4B planning… ${d}/${t} lines`)});
+  // Owner verdict 2026-12-24: Build Scenes pressed, 5 minutes
+  // no movement seen. The progress toast lived 2.4s while a CPU
+  // line takes minutes, so the screen looked dead between ticks.
+  // Planning toasts now stay up until the next tick replaces
+  // them, and the first one appears before any waiting starts.
+  toast(`Qwen3 4B thinking… planning ${scenes.length} scenes on your CPU — first line can take minutes`,120000);
+  const {plan:modelPlan,model:qwen,cached}=await resolveQwenPlan(scenes.map(s=>s.caption),scenes.map(s=>s.duration),{aspect,onProgress:(d,t)=>toast(`Qwen3 4B planning… ${d}/${t} lines done — still thinking, do not press again`,120000)});
   // No plan: tell her the exact missing step (Ollama off vs
   // origin not allowed vs model not pulled), not a generic list.
-  if(!modelPlan){const d=await diagnoseQwen();toast(`Brain directing — ${d.hint}`);return{modelPlan:null,modelArt:{}};}
-  if(!qwen){toast('Qwen3 4B cached plan directing (Ollama not running)');return{modelPlan,modelArt:cachedModelArt(modelPlan)};}
-  toast(cached?`Qwen3 4B cached plan directing ${scenes.length} scenes…`:`Qwen3 4B directing ${scenes.length} scenes…`);
+  if(!modelPlan){const d=await diagnoseQwen();toast(`Brain directing — ${d.hint}`,15000);return{modelPlan:null,modelArt:{}};}
+  if(!qwen){toast('Qwen3 4B cached plan directing (Ollama not running)',10000);return{modelPlan,modelArt:cachedModelArt(modelPlan)};}
+  toast(cached?`Qwen3 4B cached plan directing ${scenes.length} scenes…`:`Qwen3 4B plan ready — directing ${scenes.length} scenes…`,10000);
   const modelArt=await illustrateMissingSubjects(modelPlan,{
     known:(subject)=>modelSubjectIsKnown(subject,subjectForCaption),
     draw:async (prompt,signal)=>{
       const graphic=await generateVectorGraphic(prompt,qwen,signal);
       return{imageUrl:vectorDataUrl(graphic),label:graphic.title||prompt.slice(0,60)};
     },
-    onProgress:(d,t)=>toast(`Qwen3 4B illustrating beyond-library subjects… ${d}/${t}`),
+    onProgress:(d,t)=>toast(`Qwen3 4B illustrating beyond-library subjects… ${d}/${t} — still working`,120000),
   });
   return{modelPlan,modelArt};
 };
@@ -1135,7 +1141,7 @@ export default function App() {
     mutateActiveProject(proj=>({...proj,...(music?{backgroundMusic:music,audioTrackId:music.trackId}:{}),voiceover,audioMuted:false,showCaptions:true,scenes:next.scenes}));
     focusGeneratedTimeline(next.scenes,next.sceneIndex);
     const reviewCount=scenes.filter(s=>s.elements.some(e=>e.label.startsWith("Review needed ·"))).length;
-    showToast(`PulseCut built ${scenes.length} scenes · ${bridged.modelUsed?`Qwen3 4B (${bridged.modelUsed}) directed`:'brain directed — '+QWEN_SETUP_STEPS} · Director world: ${bridged.worldName} · directed ${bridged.enhanced} · ${bridged.quality.includes('PASS')?'quality gate PASS':'quality gate: check Repo tools'} · ${scenes.reduce((n,s)=>n+s.elements.filter(e=>e.vectorForge||e.vectorGraphic).length,0)} vector layers${reviewCount?` · ${reviewCount} need illustration review`:""}`);
+    showToast(`PulseCut built ${scenes.length} scenes · ${bridged.modelUsed?`Qwen3 4B (${bridged.modelUsed}) directed`:'brain directed — '+QWEN_SETUP_STEPS} · Director world: ${bridged.worldName} · directed ${bridged.enhanced} · ${bridged.quality.includes('PASS')?'quality gate PASS':'quality gate: check Repo tools'} · ${scenes.reduce((n,s)=>n+s.elements.filter(e=>e.vectorForge||e.vectorGraphic).length,0)} vector layers${reviewCount?` · ${reviewCount} need illustration review`:""}`,15000);
   };
   const handleApplyScriptScenes=async(scenes:Scene[],replace:boolean)=>{
     const current=activeProjectLatest.current;
@@ -1152,7 +1158,7 @@ export default function App() {
     catch(error){console.warn('Optional automatic music retained previous settings',error);}
     mutateActiveProject(proj=>({...proj,...(music?{backgroundMusic:music,audioTrackId:music.trackId}:{}),showCaptions:true,scenes:next.scenes}));
     focusGeneratedTimeline(next.scenes,next.sceneIndex);
-    showToast(`Built ${scenes.length} script scenes · ${bridged.modelUsed?`Qwen3 4B (${bridged.modelUsed}) directed`:'brain directed'} · Director world: ${bridged.worldName} · directed ${bridged.enhanced} · ${scenes.reduce((n,s)=>n+s.elements.filter(e=>e.vectorForge||e.vectorGraphic).length,0)} vector layers`);
+    showToast(`Built ${scenes.length} script scenes · ${bridged.modelUsed?`Qwen3 4B (${bridged.modelUsed}) directed`:'brain directed'} · Director world: ${bridged.worldName} · directed ${bridged.enhanced} · ${scenes.reduce((n,s)=>n+s.elements.filter(e=>e.vectorForge||e.vectorGraphic).length,0)} vector layers`,15000);
   };
 
   // Pro studio keyboard shortcuts in Editor (Undo/Redo, Space play/pause, Duplicate, Arrow nudge)
