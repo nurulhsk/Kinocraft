@@ -662,17 +662,23 @@ export function computeElementAnimationState(
       case 'fade-out':
         opacity *= 1 - exitFade;
         break;
+      // Owner 2026-12-24: forced animation / too much zoom. Exits
+      // were still 2-3x the entrance family (slide-out 20/24px vs
+      // slide-in 8/10px, zoom-out to 0.82 vs zoom-in from 0.94),
+      // so every layer left with a bigger gesture than it arrived
+      // with. Exit travel now matches the entrance scale — the
+      // fade carries the leave, the move only hints direction.
       case 'slide-down-out':
         opacity *= 1 - exitFade;
-        translateY += remap(exitEase, 0, 20);
+        translateY += remap(exitEase, 0, 10);
         break;
       case 'zoom-out':
         opacity *= 1 - exitFade;
-        scale *= Math.max(0.1, remap(exitEase, 1, 0.82));
+        scale *= Math.max(0.1, remap(exitEase, 1, 0.94));
         break;
       case 'slide-right-out':
         opacity *= 1 - exitFade;
-        translateX += remap(exitEase, 0, 24);
+        translateX += remap(exitEase, 0, 12);
         break;
     }
   }

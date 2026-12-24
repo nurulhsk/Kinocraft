@@ -135,10 +135,14 @@ function layoutFor(aspect: BridgeAspect, flip: boolean, mode: TypoMode = 'side',
   if (aspect === '9:16') {
     // Native tall composition: type in the top negative space,
     // subject staged in the lower two-thirds, caption reserve free.
-    if (mode === 'center') return pair(9, 24, 82, 22);
-    if (grammar === 'close') return pair(9, 6, 82, 22);
-    if (grammar === 'poster' || grammar === 'band') return pair(9, 7, 82, 24);
-    return pair(9, 10, 82, 24);
+    // Type sits a little lower in the tall frame so type /
+    // backdrop / subject / caption distribute over the whole
+    // height instead of type crowding the top over an empty
+    // middle band (visible4 baseline).
+    if (mode === 'center') return pair(9, 26, 82, 22);
+    if (grammar === 'close') return pair(9, 8, 82, 22);
+    if (grammar === 'poster' || grammar === 'band') return pair(9, 9, 82, 24);
+    return pair(9, 12, 82, 24);
   }
   if (aspect === '1:1' || aspect === '4:5') {
     if (mode === 'center') return pair(12, 24, 76, 24);
@@ -549,11 +553,14 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
         bgA = mixHex(rotateHue(bgA, 36, 2), world.accent, 0.38);
         bgB = mixHex(rotateHue(bgB, 36, 2), world.soft, 0.3);
       }
-      // Final-scene mood: a calm/joyful/saying close must not render
-      // dark or fearful — warm the world toward amber dawn.
+      // Final-scene mood: a calm/joyful/wonder close must not render
+      // dark or fearful — warm the world toward amber dawn. By the
+      // line's existing emotion only: a sad/fear/urgent final is
+      // never warmed just for being last (visible4: lighthouse
+      // final stayed brown-grey under its sea art).
       const warmClose = i === scenes.length - 1 && i > 0
-        && (emotion === 'calm' || emotion === 'joy' || emotion === 'wonder' || brain.lines[i].role === 'close');
-      if (warmClose) { bgA = mixHex(bgA, '#8A5A2B', 0.32); bgB = mixHex(bgB, '#FFD9A0', 0.52); }
+        && (emotion === 'calm' || emotion === 'joy' || emotion === 'wonder');
+      if (warmClose) { bgA = mixHex(bgA, '#A66A33', 0.48); bgB = mixHex(bgB, '#FFD9A0', 0.66); }
       previousBgA = bgA;
       next.backgroundGradient = `linear-gradient(${angle}deg, ${bgA} 0%, ${bgB} 100%)`;
       next.backgroundColor = bgA;
@@ -799,7 +806,10 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
         // On the local text bed (below) the eyebrow walks most of
         // the way to white: peach-on-tan payoff eyebrow was the
         // weakest contrast in the frame (visible3 baseline).
-        color: scrimOn ? mixHex(emo.accent, '#FFFFFF', 0.62) : readableEyebrow(emo.accent, eyebrowBackdrop, luminance(bgA) < 0.18), fontFamily: world.font,
+        // Pale world: eyebrow goes deep-tinted accent (readable on
+        // the pale world itself, so the bed can stay near-invisible);
+        // dark world: accent walked toward white as before.
+        color: scrimOn ? (luminance(bgA) > 0.32 ? mixHex(emo.accent, '#10201A', 0.45) : mixHex(emo.accent, '#FFFFFF', 0.62)) : readableEyebrow(emo.accent, eyebrowBackdrop, luminance(bgA) < 0.18), fontFamily: world.font,
         fontSize: fitEyebrowFont(typo.eyebrow, zones.kicker.width, aspect),
         opacity: 1, animation: 'fade', easing: 'ease-out', typeMotion: motion.eyebrowType,
         depthMotion: { factor: 1 },
@@ -865,15 +875,32 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
       const bedBaseRef = aspect === '16:9' ? 1040 : aspect === '9:16' ? 680 : 760;
       const heroWordW = (headline.fontSize ?? 96) * 0.62 * Math.max(...typo.hero.split(/\s+/).map(w => w.length)) / bedBaseRef * 100;
       const eyebrowW = (eyebrow.fontSize ?? 22) * 0.98 * typo.eyebrow.length / bedBaseRef * 100;
-      const bedX = Math.max(2, zones.text.x - 4.5);
-      const bedY = Math.max(1.5, zones.kicker.y - (aspect === '9:16' ? 2.2 : 4.5));
+      // Bed hugs the words (visible4 baseline: the wide bed read
+      // as a big soft oval shadow stamped on pale worlds, most of
+      // it empty dark area right of/below the hero). Tight extent
+      // + a long soft feather + luminance-adaptive strength: pale
+      // worlds get just enough for white type, dark worlds almost
+      // none, so the bed itself is near-invisible.
+      const bedX = Math.max(0, zones.text.x - 5);
+      const bedY = Math.max(0, zones.kicker.y - (aspect === '9:16' ? 3 : 5));
       const heroH = (headline.fontSize ?? 96) * (aspect === '16:9' ? 100 / 585 : aspect === '9:16' ? 100 / 1209 : 100 / 760);
       const textBed = {
         x: bedX, y: bedY,
-        width: Math.min(96 - bedX, Math.max(heroWordW, eyebrowW) + 8),
-        height: (zones.text.y - bedY) + heroH + (aspect === '9:16' ? 3 : 6.5),
-        opacity: (luminance(bgA) > 0.32 ? 0.44 : luminance(bgA) > 0.14 ? 0.36 : 0.24) * (aspect === '9:16' ? 0.82 : 1),
+        width: Math.min(100 - bedX, Math.max(heroWordW, eyebrowW) + 8),
+        height: (zones.text.y - bedY) + heroH * 0.94 + (aspect === '9:16' ? 2.5 : 4),
+        opacity: (luminance(bgA) > 0.32 ? 0.31 : luminance(bgA) > 0.14 ? 0.27 : 0.12) * (aspect === '9:16' ? 0.92 : 1),
+        // Bed tinted from the world itself, not near-black: it
+        // reads as the world's own shading, not a grey oval
+        // stamped over a pale scene (visible4 iter1).
+        color: mixHex(bgA, '#07070D', 0.66),
       };
+      // Warm close grades the art itself amber, whatever the
+      // subject art is (sea/boat stayed cold blue under a warmed
+      // world in visible4 baseline); calm has no emotion grade,
+      // so the close supplies its own. Never darkens.
+      const gradeSpec = warmClose
+        ? { color: '#FF9A3C', opacity: Math.max(0.16, emotionGrade(modelLine?.emotion ?? brain.lines[i].feltEmotion)?.opacity ?? 0) }
+        : emotionGrade(modelLine?.emotion ?? brain.lines[i].feltEmotion);
       // Grid invariant: kicker/text/subject zones must not overlap.
       if (overlaps(zones.kicker, zones.text) && zones.kicker.y + zones.kicker.height > zones.text.y + 2)
         throw new Error('director typography zones overlap');
@@ -912,13 +939,13 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
         } as CanvasElement] : []),
         // Emotion grades the art itself; scrim keeps type readable
         // over bright busy art (brain decisions, pulseBrain.ts).
-        ...(subject && emotionGrade(modelLine?.emotion ?? brain.lines[i].feltEmotion) ? [{
+        ...(subject && gradeSpec ? [{
           id: `${scene.id}-director-grade`, type: 'image', label: 'Director grade overlay', diagram: true,
-          imageUrl: `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="none"><rect width="100" height="100" fill="${emotionGrade(modelLine?.emotion ?? brain.lines[i].feltEmotion)!.color}"/></svg>`)}`,
+          imageUrl: `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="none"><rect width="100" height="100" fill="${gradeSpec.color}"/></svg>`)}`,
           x: 0, y: 0, width: 100, height: 100,
-          color: emotionGrade(modelLine?.emotion ?? brain.lines[i].feltEmotion)!.color,
-          bgColor: emotionGrade(modelLine?.emotion ?? brain.lines[i].feltEmotion)!.color,
-          fontSize: 16, opacity: emotionGrade(modelLine?.emotion ?? brain.lines[i].feltEmotion)!.opacity,
+          color: gradeSpec.color,
+          bgColor: gradeSpec.color,
+          fontSize: 16, opacity: gradeSpec.opacity,
           animation: 'fade', delay: 0.1, animDuration: fitEntranceDuration(0.9, 0.1, scene.duration, motion.exit.subjectSec), zIndex: 12, hidden: false,
           exitAnimation: motion.exit.subjectAnimation, exitDuration: motion.exit.subjectSec,
         } as CanvasElement] : []),
@@ -938,10 +965,11 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
         } as CanvasElement] : []),
         ...(scrimOn ? [{
           id: `${scene.id}-director-scrim`, type: 'image', label: 'Director text scrim', diagram: true,
-          // Blurred rounded bed behind the words only: feathered on
-          // every side, no visible oval/column, type still readable
-          // on pale art (visible3 baseline scrim read as a vignette).
-          imageUrl: `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="none"><defs><filter id="b" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="8.5"/></filter></defs><rect x="7" y="8" width="86" height="84" rx="22" fill="#07070D" filter="url(#b)"/></svg>')}`,
+          // Radial feather bed behind the words only: strongest
+          // under the type, dissolving to zero at every bed edge.
+          // The old blurred rounded rect kept a visible rectangle
+          // silhouette behind the hero in played preview.
+          imageUrl: `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="none"><defs><radialGradient id="tb" cx="44%" cy="46%" r="56%"><stop offset="0" stop-color="${textBed.color}" stop-opacity=".92"/><stop offset=".38" stop-color="${textBed.color}" stop-opacity=".68"/><stop offset=".62" stop-color="${textBed.color}" stop-opacity=".34"/><stop offset=".84" stop-color="${textBed.color}" stop-opacity=".1"/><stop offset="1" stop-color="${textBed.color}" stop-opacity="0"/></radialGradient></defs><ellipse cx="50" cy="50" rx="50" ry="50" fill="url(#tb)"/></svg>`)}`,
           x: textBed.x, y: textBed.y, width: textBed.width, height: textBed.height,
           color: '#07070D', bgColor: '#07070D', fontSize: 16, opacity: textBed.opacity,
           animation: 'fade', delay: Math.max(0.05, motion.heroTiming.eyebrowStartSec - 0.05),

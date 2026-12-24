@@ -381,82 +381,86 @@ function directScene(inp: SceneInput): MotionDirection {
     reason: 'statement: gentle directed drift',
   };
 
+  // Owner 2026-12-24: forced animation makes the video odd. One
+  // scene = one carrying move. Camera, subject travel, entrance and
+  // loop must not all fire together (joy was push-in + sway travel
+  // + zoom-in entrance + sway loop + fast particles at once).
   const stillness = () => {
     d.parallax = { background: 0.03, midground: 0.05, foreground: 0.08, subject: 1 };
   };
 
   if (kind === 'question') {
     // A question hangs in the air: hold the frame, let it breathe.
-    d.camera = { move: 'hold', amount: 0, easing: 'hold-then-move', holdBefore: 0.5, tiltDeg: 0.6 , wholeFrame: false, cameraReason: '' };
-    d.subject = { motion: 'still', dx: 0, dy: 0, scaleFrom: 1, scaleTo: 1.008, shake: 0 };
+    d.camera = { move: 'hold', amount: 0, easing: 'hold-then-move', holdBefore: 0.5, tiltDeg: 0, wholeFrame: false, cameraReason: 'locked: question hangs still' };
+    d.subject = { motion: 'still', dx: 0, dy: 0, scaleFrom: 1, scaleTo: 1, shake: 0 };
     d.entrance = 'fade'; d.loop = 'none'; d.tempo = 0.6; d.easing = 'hold-then-move';
     d.particles = { direction: 'still', speed: 0.15, kindHint: s.water ? 'bubbles' : 'dust' };
     stillness();
     d.reason = 'question: held frame, slight tilt, stillness';
   } else if (kind === 'warning') {
     // The only shake in the film, and restrained: dread, not disaster.
-    d.camera = { move: 'push-in', amount: 0.035, easing: 'hold-then-move', holdBefore: 0.2, tiltDeg: 0.4 , wholeFrame: false, cameraReason: '' };
-    d.subject = { motion: 'shake', dx: 0, dy: 0, scaleFrom: 1, scaleTo: 1.02, shake: 0.35 };
-    d.entrance = 'fade'; d.loop = 'heartbeat'; d.tempo = 1.1; d.easing = 'hold-then-move';
+    d.camera = { move: 'hold', amount: 0, easing: 'hold-then-move', holdBefore: 0.2, tiltDeg: 0, wholeFrame: false, cameraReason: 'locked: shake carries the warning alone' };
+    d.subject = { motion: 'shake', dx: 0, dy: 0, scaleFrom: 1, scaleTo: 1, shake: 0.35 };
+    d.entrance = 'fade'; d.loop = 'none'; d.tempo = 1; d.easing = 'hold-then-move';
     d.particles = { direction: 'outward', speed: 0.7, kindHint: s.water ? 'bubbles' : 'dust' };
     d.light = { from: inp.lightStart, to: round4(Math.min(inp.lightEnd, inp.lightStart * 0.94)) };
-    d.reason = 'warning: restrained shake, heartbeat, slow push-in';
+    d.reason = 'warning: restrained shake alone, frame locked';
   } else if (kind === 'reveal') {
     d.camera = { move: 'push-in', amount: 0.025, easing: 'hold-then-move', holdBefore: 0.35, tiltDeg: 0 , wholeFrame: false, cameraReason: '' };
-    d.subject = { motion: 'settle', dx: 0, dy: -0.6, scaleFrom: 0.99, scaleTo: 1.015, shake: 0 };
+    d.subject = { motion: 'still', dx: 0, dy: 0, scaleFrom: 1, scaleTo: 1, shake: 0 }; // push-in carries reveal alone
     // owner 2026-12-24: blur entrances don't fit this video
     d.entrance = 'fade'; d.loop = 'none'; d.tempo = 0.75; d.easing = 'hold-then-move';
     d.light = { from: inp.lightStart, to: round4(Math.min(1, Math.max(inp.lightEnd, inp.lightStart * 1.06))) };
     d.reason = 'reveal: held beat, then slow push-in as light lifts';
   } else if (kind === 'contrast') {
     const dirSign = inp.contrastFlip ? -1 : 1;
-    d.camera = { move: dirSign > 0 ? 'pan-right' : 'pan-left', amount: 5, easing: 'settle', holdBefore: 0.1, tiltDeg: 0 , wholeFrame: false, cameraReason: '' };
-    d.subject = { motion: 'advance', dx: 2.2 * dirSign, dy: 0, scaleFrom: 1, scaleTo: 1, shake: 0 };
-    d.entrance = dirSign > 0 ? 'slide-right' : 'slide-left';
+    d.camera = { move: dirSign > 0 ? 'pan-right' : 'pan-left', amount: 4, easing: 'settle', holdBefore: 0.1, tiltDeg: 0, wholeFrame: false, cameraReason: 'contrast: pan alone, subject does not also travel' };
+    d.subject = { motion: 'still', dx: 0, dy: 0, scaleFrom: 1, scaleTo: 1, shake: 0 };
+    d.entrance = 'fade';
     d.loop = 'none'; d.tempo = 0.95; d.easing = 'settle';
     d.reason = 'contrast: lateral pan from the other side to the focus side';
   } else if (kind === 'cause') {
     // Follow the arrow: cause on the left drives effect to the right.
-    d.camera = { move: 'pan-right', amount: 4.5, easing: 'settle', holdBefore: 0.05, tiltDeg: 0 , wholeFrame: false, cameraReason: '' };
-    d.subject = { motion: 'follow-arrow', dx: 3.2, dy: 0, scaleFrom: 1, scaleTo: 1.015, shake: 0 };
-    d.entrance = 'slide-right'; d.loop = 'none'; d.tempo = 1; d.easing = 'anticipate-settle';
+    d.camera = { move: 'hold', amount: 0, easing: 'settle', holdBefore: 0.05, tiltDeg: 0, wholeFrame: false, cameraReason: 'locked: subject follows the arrow alone' };
+    d.subject = { motion: 'follow-arrow', dx: 3.2, dy: 0, scaleFrom: 1, scaleTo: 1, shake: 0 };
+    d.entrance = 'fade'; d.loop = 'none'; d.tempo = 1; d.easing = 'anticipate-settle';
     d.particles = { direction: 'right', speed: 0.8, kindHint: null };
     d.reason = 'cause: motion follows the arrow, cause to effect';
   } else if (kind === 'conclusion' || (inp.isLast && intention.tone === 'hope')) {
     d.camera = { move: rising || s.ascent ? 'track-up' : 'pull-back', amount: rising || s.ascent ? 4.5 : 0.025, easing: 'settle', holdBefore: 0.1, tiltDeg: 0 , wholeFrame: false, cameraReason: '' };
-    d.subject = { motion: 'settle', dx: 0, dy: -1.2, scaleFrom: 1, scaleTo: 1.01, shake: 0 };
+    d.subject = { motion: 'settle', dx: 0, dy: -0.5, scaleFrom: 1, scaleTo: 1.005, shake: 0 };
     d.entrance = 'fade'; d.loop = 'none'; d.tempo = 0.8; d.easing = 'anticipate-settle';
     d.light = { from: inp.lightStart, to: round4(Math.min(1, Math.max(inp.lightEnd, inp.lightStart + 0.05))) };
     d.particles = { direction: 'down', speed: 0.35, kindHint: 'pollen' };
     d.reason = 'conclusion: rise and settle, light returns, frame opens';
   } else if (grief && !sinking) {
-    d.camera = { move: 'pull-back', amount: 0.03, easing: 'gentle-drift', holdBefore: 0.15, tiltDeg: 0 , wholeFrame: false, cameraReason: '' };
-    d.subject = { motion: 'drift', dx: 0, dy: 0.5, scaleFrom: 1, scaleTo: 0.995, shake: 0 };
+    d.camera = { move: 'hold', amount: 0, easing: 'gentle-drift', holdBefore: 0.15, tiltDeg: 0, wholeFrame: false, cameraReason: 'locked: grief is near-still' };
+    d.subject = { motion: 'drift', dx: 0, dy: 0.4, scaleFrom: 1, scaleTo: 0.997, shake: 0 };
     d.entrance = 'fade'; d.loop = 'drift'; d.tempo = 0.55; d.easing = 'gentle-drift';
     d.particles = { direction: 'down', speed: 0.2, kindHint: 'dust' };
     stillness();
     d.reason = 'grief/silence: near-still slow drift, frame recedes';
   } else if (joyful && !sinking) {
-    d.camera = { move: 'push-in', amount: 0.025, easing: 'anticipate-settle', holdBefore: 0, tiltDeg: 0 , wholeFrame: false, cameraReason: '' };
-    d.subject = { motion: 'sway', dx: 0.8, dy: -1, scaleFrom: 0.99, scaleTo: 1.025, shake: 0 };
-    d.entrance = 'zoom-in'; d.loop = 'sway'; d.tempo = 1.3; d.easing = 'anticipate-settle';
-    d.particles = { direction: 'up', speed: 1.1, kindHint: s.water ? 'bubbles' : 'embers' };
+    d.camera = { move: 'hold', amount: 0, easing: 'anticipate-settle', holdBefore: 0, tiltDeg: 0, wholeFrame: false, cameraReason: 'locked: joyful sway carries alone, no zoom' };
+    d.subject = { motion: 'sway', dx: 0.5, dy: -0.6, scaleFrom: 1, scaleTo: 1.012, shake: 0 };
+    d.entrance = 'fade'; d.loop = 'sway'; d.tempo = 1.15; d.easing = 'anticipate-settle';
+    d.particles = { direction: 'up', speed: 0.55, kindHint: s.water ? 'bubbles' : 'embers' };
     d.light = { from: inp.lightStart, to: round4(Math.min(1, Math.max(inp.lightEnd, inp.lightStart + 0.03))) };
-    d.reason = 'joy/energy: livelier sway and tempo, smooth overshoot';
+    d.reason = 'joy/energy: gentle sway alone, frame locked';
   } else if (kind === 'negation') {
-    d.camera = { move: 'pull-back', amount: 0.025, easing: 'settle', holdBefore: 0.1, tiltDeg: 0 , wholeFrame: false, cameraReason: '' };
-    d.subject = { motion: 'recede', dx: 0, dy: 0.4, scaleFrom: 1.02, scaleTo: 0.99, shake: 0 };
+    d.camera = { move: 'hold', amount: 0, easing: 'settle', holdBefore: 0.1, tiltDeg: 0, wholeFrame: false, cameraReason: 'locked: denied thing recedes alone' };
+    d.subject = { motion: 'recede', dx: 0, dy: 0.4, scaleFrom: 1.01, scaleTo: 0.995, shake: 0 };
     d.entrance = 'fade'; d.loop = 'none'; d.tempo = 0.85; d.easing = 'settle';
     d.reason = 'negation: denied thing recedes, frame pulls back';
   } else if (s.journey > 0) {
-    d.camera = { move: 'pan-right', amount: 5, easing: 'gentle-drift', holdBefore: 0, tiltDeg: 0 , wholeFrame: false, cameraReason: '' };
-    d.subject = { motion: 'advance', dx: 2.6, dy: 0, scaleFrom: 1, scaleTo: 1, shake: 0 };
-    d.entrance = 'slide-right'; d.loop = 'drift'; d.tempo = 0.95; d.easing = 'gentle-drift';
+    d.camera = { move: 'pan-right', amount: 4, easing: 'gentle-drift', holdBefore: 0, tiltDeg: 0, wholeFrame: false, cameraReason: 'journey: pan alone, subject does not also advance' };
+    d.subject = { motion: 'still', dx: 0, dy: 0, scaleFrom: 1, scaleTo: 1, shake: 0 };
+    d.entrance = 'fade'; d.loop = 'none'; d.tempo = 0.95; d.easing = 'gentle-drift';
     d.particles = { direction: 'left', speed: 0.5, kindHint: s.water ? 'bubbles' : 'pollen' };
     d.reason = 'journey: travelling pan, world streams past';
   } else if (kind === 'metaphor') {
-    d.camera = { move: 'push-in', amount: 0.02, easing: 'gentle-drift', holdBefore: 0.1, tiltDeg: 0 , wholeFrame: false, cameraReason: '' };
-    d.subject = { motion: 'drift', dx: 0.4, dy: -0.4, scaleFrom: 1, scaleTo: 1.01, shake: 0 };
+    d.camera = { move: 'hold', amount: 0, easing: 'gentle-drift', holdBefore: 0.1, tiltDeg: 0, wholeFrame: false, cameraReason: 'locked: metaphor drift alone, no push-in' };
+    d.subject = { motion: 'drift', dx: 0.3, dy: -0.3, scaleFrom: 1, scaleTo: 1.005, shake: 0 };
     // owner 2026-12-24: blur entrances don't fit this video
     d.entrance = 'fade'; d.loop = s.wind ? 'sway' : 'none'; d.tempo = 0.8; d.easing = 'gentle-drift';
     d.reason = 'metaphor: slow drift into the image';
@@ -476,7 +480,7 @@ function directScene(inp: SceneInput): MotionDirection {
         easing: 'slow-sink', holdBefore: 0, tiltDeg: 0,
         wholeFrame: false, cameraReason: '',
       };
-      d.subject = { motion: 'sink', dx: 0, dy: sinkDy, scaleFrom: 1, scaleTo: 0.985, shake: 0 };
+      d.subject = { motion: 'sink', dx: 0, dy: round4(sinkDy * 0.4), scaleFrom: 1, scaleTo: 0.995, shake: 0 }; // camera tracks down; subject does not also plunge
       d.entrance = 'fade'; d.easing = 'slow-sink'; d.tempo = Math.min(d.tempo, 0.7);
       if (d.loop === 'sway') d.loop = 'drift';
       d.reason = 'descent: slow sink, camera follows down, light fades with depth';
@@ -490,7 +494,7 @@ function directScene(inp: SceneInput): MotionDirection {
     d.light = { from: inp.lightStart, to: inp.lightEnd };
   } else if (rising && kind !== 'question' && kind !== 'warning' && kind !== 'conclusion') {
     d.camera = { move: 'track-up', amount: 4.5, easing: 'settle', holdBefore: 0.05, tiltDeg: 0 , wholeFrame: false, cameraReason: '' };
-    d.subject = { motion: 'rise', dx: 0, dy: -2, scaleFrom: 0.99, scaleTo: 1.02, shake: 0 };
+    d.subject = { motion: 'rise', dx: 0, dy: -0.8, scaleFrom: 1, scaleTo: 1.008, shake: 0 }; // camera tracks up; gentle rise only
     d.entrance = 'slide-up'; d.easing = 'anticipate-settle'; d.tempo = Math.max(d.tempo, 0.85);
     d.particles = { direction: 'down', speed: 0.4, kindHint: s.water ? 'bubbles' : 'pollen' };
     d.light = { from: inp.lightStart, to: inp.lightEnd };
@@ -737,16 +741,19 @@ export function cameraMotionFor(direction: MotionDirection): CameraMotion | unde
     case 'pan-right': case 'pan-left': {
       const half = cam.amount / 2;
       const s = cam.move === 'pan-right' ? 1 : -1;
-      return { ...base, from: { x: 50 - half * s, y: 50, zoom: 1.14 }, to: { x: 50 + half * s, y: 50, zoom: 1.18 } };
+      // Owner 2026-12-24: too much zoom, one move = one axis. Zoom is
+      // only the overscan the travel needs (was 1.14->1.18 while also
+      // panning) and stays fixed — pan only, object not enlarged.
+      const zoom = round4(50 / Math.max(1, 50 - half) + 0.002);
+      return { ...base, from: { x: 50 - half * s, y: 50, zoom }, to: { x: 50 + half * s, y: 50, zoom } };
     }
     case 'track-down': case 'track-up': case 'tilt-down': case 'tilt-up': {
       const half = cam.amount / 2;
       const s = cam.move.endsWith('down') ? 1 : -1;
-      // Slide + zoom together: descending pushes in as frame slides
-      // down; ascending pulls out as frame slides up.
-      const fromZoom = s > 0 ? 1.10 : 1.18;
-      const toZoom = s > 0 ? 1.18 : 1.10;
-      return { ...base, from: { x: 50, y: 50 - half * s, zoom: fromZoom }, to: { x: 50, y: 50 + half * s, zoom: toZoom } };
+      // Tilt only, fixed overscan zoom (was slide+zoom 1.10<->1.18,
+      // the diagonal pull she rejected).
+      const zoom = round4(50 / Math.max(1, 50 - half) + 0.002);
+      return { ...base, from: { x: 50, y: 50 - half * s, zoom }, to: { x: 50, y: 50 + half * s, zoom } };
     }
     default:
       return undefined;

@@ -3916,6 +3916,46 @@ export function extractPlanJson(content: string): unknown | null {
   try { return JSON.parse(cleaned.slice(start, end + 1)); } catch { return null; }
 }
 
+/** Salvage the complete line objects from a streamed reply that
+ * stalled/timed out mid-JSON. On her CPU a 10-line chunk can
+ * finish 9 lines then miss the cap; discarding those 9 and
+ * re-planning both halves wastes minutes she already waited.
+ * Only brace-complete objects inside "lines":[...] are kept
+ * (string-aware, so a brace inside a visual cannot fake an
+ * ending); the torn tail object is dropped and its range is
+ * re-queued by the caller. Validation/repair still apply. */
+export function salvagePartialPlan(content: string, captions: string[], model: string): ModelScenePlan | null {
+  if (!content) return null;
+  const cleaned = content.replace(/<think>[\s\S]*?<\/think>/gi, '').replace(/```(?:json)?/gi, '');
+  const linesAt = cleaned.indexOf('"lines"');
+  if (linesAt < 0) return null;
+  const bracket = cleaned.indexOf('[', linesAt);
+  if (bracket < 0) return null;
+  const objects: unknown[] = [];
+  let i = bracket + 1;
+  while (i < cleaned.length) {
+    while (i < cleaned.length && /[\s,]/.test(cleaned[i])) i++;
+    if (i >= cleaned.length || cleaned[i] === ']') break;
+    if (cleaned[i] !== '{') break;
+    let depth = 0, inStr = false, esc = false, end = -1;
+    for (let j = i; j < cleaned.length; j++) {
+      const c = cleaned[j];
+      if (inStr) {
+        if (esc) esc = false;
+        else if (c === '\\') esc = true;
+        else if (c === '"') inStr = false;
+      } else if (c === '"') inStr = true;
+      else if (c === '{') depth++;
+      else if (c === '}' && --depth === 0) { end = j; break; }
+    }
+    if (end < 0) break; // torn tail object: not finished, not kept
+    try { objects.push(JSON.parse(cleaned.slice(i, end + 1))); } catch { /* skip one bad object */ }
+    i = end + 1;
+  }
+  if (!objects.length) return null;
+  return validateModelPlan({ topic: '', arc: '', bgmMood: '', lines: objects }, captions, model);
+}
+
 interface OllamaTag { name?: string; size?: number; remote_model?: unknown; remote_host?: unknown }
 /** Which installed model is the shared Qwen: a future fine-tuned
  * Kinocraft copy (training later, owner's sequence) outranks the
@@ -4061,10 +4101,53 @@ export function cachedQwenPlan(captions: string[], durations: number[], aspect =
   } catch { return null; }
 }
 
+/** Read an Ollama chat reply, streaming when the body allows:
+ * with stream:false a 10-line chunk on her CPU sends nothing
+ * for minutes and the progress toast never moves — silence she
+ * reads as "nothing is happening". Streaming NDJSON lets each
+ * finished line object tick progress as it arrives, and lets
+ * the caller tell a flowing generation from a stalled one.
+ * Falls back to plain json() when there is no readable body
+ * (older Ollama, test mocks). Throws on a broken body; the
+ * caller degrades to brain fallback. */
+async function readOllamaChatContent(
+  res: Response, onPartial?: (contentSoFar: string) => void,
+): Promise<string> {
+  const body = (res as any).body as ReadableStream<Uint8Array> | undefined;
+  if (!body?.getReader) {
+    const data = await res.json() as { message?: { content?: string } };
+    return data.message?.content ?? '';
+  }
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '', content = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let nl: number;
+    while ((nl = buffer.indexOf('\n')) >= 0) {
+      const line = buffer.slice(0, nl).trim(); buffer = buffer.slice(nl + 1);
+      if (!line) continue;
+      try {
+        const part = JSON.parse(line) as { message?: { content?: string } };
+        if (part.message?.content) { content += part.message.content; onPartial?.(content); }
+      } catch { /* a torn NDJSON line must not kill the plan */ }
+    }
+  }
+  if (buffer.trim()) {
+    try {
+      const part = JSON.parse(buffer.trim()) as { message?: { content?: string } };
+      if (part.message?.content) content += part.message.content;
+    } catch { /* trailing partial line: extraction decides */ }
+  }
+  return content;
+}
+
 /** Ask the shared model for a scene plan. Chunked so a long script
  * still finishes on CPU; cached so regeneration is instant.
  * Returns null (brain fallback) on any failure — never throws. */
-export async function planWithQwen(
+async function planWithQwenInner(
   captions: string[], durations: number[],
   opts: { fetchFn?: typeof fetch; onProgress?: (done: number, total: number) => void; aspect?: string; deadlineMs?: number; chunkTimeoutMs?: number; ignoreCache?: boolean } = {},
 ): Promise<ModelScenePlan | null> {
@@ -4110,15 +4193,22 @@ export async function planWithQwen(
         // abort, mark the model dead, and silently brain-
         // fallback the whole video (name-only again). A
         // timeout now splits the chunk instead (below).
-        const t = setTimeout(() => ctl.abort(),
-          Math.min(opts.chunkTimeoutMs ?? (60_000 + (to - from) * 18_000), remaining));
+        let t: ReturnType<typeof setTimeout> | undefined;
+        const arm = (ms: number) => { clearTimeout(t); t = setTimeout(() => ctl.abort(), Math.max(1, ms)); };
+        const chunkBudget = opts.chunkTimeoutMs ?? (60_000 + (to - from) * 18_000);
+        // Absolute cap for this attempt: flowing tokens may earn
+        // a stall-window extension (below), but a trickle must
+        // not re-arm forever and hold generation to the whole-
+        // plan deadline. Budget + one stall window of grace.
+        const chunkDeadline = Date.now() + chunkBudget + Math.min(90_000, chunkBudget);
+        arm(Math.min(chunkBudget, remaining));
         let res: Response;
         try {
         res = await fetchFn(`${OLLAMA}/api/chat`, {
           method: 'POST', credentials: 'omit', ...LOOPBACK, signal: ctl.signal,
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            model, stream: false, think: false, format: PLAN_SCHEMA, keep_alive: '10m',
+            model, stream: true, think: false, format: PLAN_SCHEMA, keep_alive: '10m',
             // Per-line JSON (20 schema fields, visual up to 160
             // chars) can pass 260 tokens on a verbose line;
             // truncating mid-JSON fails extraction and the retry
@@ -4140,10 +4230,9 @@ export async function planWithQwen(
           if (ctl.signal.aborted) timedOut = true; else modelDied = true;
           break;
         }
-        // Timer stays armed through res.json() below: with
-        // stream:false Ollama sends headers only when done, but
-        // a stalled body after headers would otherwise hang
-        // past the whole-plan deadline forever.
+        // Timer stays armed through the body read below (and
+        // re-arms as a stall window while tokens flow): a
+        // stalled stream must not hang past the deadline.
         if (!res.ok) {
           clearTimeout(t);
           // Model gone / origin refused will fail identically on
@@ -4157,12 +4246,31 @@ export async function planWithQwen(
         // (the caller has no catch — a throw would kill the whole
         // PulseCut run, the opposite of seamless fallback).
         let got: ModelScenePlan | null = null;
+        let lastPartial = '';
         try {
-          const data = await res.json() as { message?: { content?: string } };
-          got = validateModelPlan(extractPlanJson(data.message?.content ?? ''), captions, model);
-        } catch { got = null; if (ctl.signal.aborted) timedOut = true; }
+          const content = await readOllamaChatContent(res, partial => {
+            lastPartial = partial;
+            // Tokens flowing = generation alive: re-arm as a
+            // 90s stall window instead of aborting a chunk that
+            // is merely slow, and tick progress per finished
+            // line object so the toast visibly moves.
+            arm(Math.min(90_000, chunkBudget, chunkDeadline - Date.now(), deadline - Date.now()));
+            const lines = (partial.match(/"i"\s*:/g) ?? []).length;
+            if (lines) progress(from + Math.min(to - from, lines));
+          });
+          got = validateModelPlan(extractPlanJson(content), captions, model)
+            ?? salvagePartialPlan(content, captions, model);
+        } catch {
+          got = null;
+          if (ctl.signal.aborted) {
+            timedOut = true;
+            // The stream died mid-JSON, but complete line
+            // objects already arrived: keep them, re-queue
+            // only what is missing (below).
+            got = salvagePartialPlan(lastPartial, captions, model);
+          }
+        }
         clearTimeout(t);
-        if (timedOut) break; // stalled body: split, don't re-wait
         // Keep whichever attempt covered more of THIS chunk; a
         // thin reply (few lines) earns one cooler retry. Lines
         // outside the chunk (context the model echoed back) must
@@ -4170,6 +4278,7 @@ export async function planWithQwen(
         const cover = (pl: ModelScenePlan | null) =>
           pl?.lines.filter(l => l.i >= from && l.i < to).length ?? 0;
         if (got && cover(got) > cover(plan)) plan = got;
+        if (timedOut) break; // stalled body: re-queue missing, don't re-wait
       }
       // A chunk failing on CPU must not throw away finished
       // direction NOR the chunks after it: keep going (bridge
@@ -4177,16 +4286,33 @@ export async function planWithQwen(
       // connection stops the loop, keeping what is finished.
       // Partial plans are not cached.
       const coveredHere = plan?.lines.filter(l => l.i >= from && l.i < to).length ?? 0;
-      if (timedOut && coveredHere < to - from && to - from > 2 && Date.now() < deadline) {
-        // Too slow at this width (cold model load counts too):
-        // halves decode roughly half the tokens each, so the
-        // same CPU that missed the cap can finish them. Keep
-        // any lines the timed-out attempt did return? It
-        // returned none — stream:false sends nothing until
-        // done — so both halves go back on the queue in order.
-        const mid = from + Math.ceil((to - from) / 2);
-        queue.unshift([from, mid], [mid, to]);
-        continue;
+      if (timedOut && coveredHere < to - from && Date.now() < deadline) {
+        if (plan && coveredHere > 0) {
+          // Salvaged complete lines stay directed; only the
+          // missing ranges go back on the queue — never redo
+          // lines her CPU already finished.
+          topic ||= plan.topic; arc ||= plan.arc; bgmMood ||= plan.bgmMood;
+          const have = new Set(plan.lines.filter(l => l.i >= from && l.i < to).map(l => l.i));
+          all.push(...plan.lines.filter(l => l.i >= from && l.i < to));
+          const missing: [number, number][] = [];
+          for (let i = from; i < to; i++) {
+            if (have.has(i)) continue;
+            const start = i;
+            while (i + 1 < to && !have.has(i + 1)) i++;
+            missing.push([start, i + 1]);
+          }
+          queue.unshift(...missing);
+          continue;
+        }
+        if (to - from > 2) {
+          // Nothing usable arrived: too slow at this width
+          // (cold model load counts too). Halves decode roughly
+          // half the tokens each, so the same CPU that missed
+          // the cap can finish them.
+          const mid = from + Math.ceil((to - from) / 2);
+          queue.unshift([from, mid], [mid, to]);
+          continue;
+        }
       }
       if (!plan) { progress(to); continue; }
       topic ||= plan.topic; arc ||= plan.arc; bgmMood ||= plan.bgmMood;
@@ -4199,6 +4325,43 @@ export async function planWithQwen(
     cacheSet(cacheKey(captions, durations, opts.aspect), JSON.stringify({ v: 2, captions, durations: durations.map(d => Math.round(d * 2) / 2), aspect: opts.aspect ?? '16:9', plan: result }));
   }
   return result;
+}
+
+/** One plan at a time per script. A double-clicked generate (or
+ * PulseCut and script flow together) used to start two full
+ * plans on the one CPU model: Ollama queues them, both crawl,
+ * both toasts tick over each other, and the chunk budgets were
+ * sized for a model that has the CPU to itself. A concurrent
+ * call for the same captions/durations/aspect now shares the
+ * in-flight promise and still receives its progress ticks.
+ * Settled entries are dropped, so a later regeneration plans
+ * (or cache-hits) exactly as before. */
+const planInFlight = new Map<string, {
+  promise: Promise<ModelScenePlan | null>;
+  listeners: Set<(done: number, total: number) => void>;
+}>();
+export function planWithQwen(
+  captions: string[], durations: number[],
+  opts: { fetchFn?: typeof fetch; onProgress?: (done: number, total: number) => void; aspect?: string; deadlineMs?: number; chunkTimeoutMs?: number; ignoreCache?: boolean } = {},
+): Promise<ModelScenePlan | null> {
+  const key = cacheKey(captions, durations, opts.aspect);
+  const existing = planInFlight.get(key);
+  if (existing) {
+    if (opts.onProgress) existing.listeners.add(opts.onProgress);
+    return existing.promise;
+  }
+  const listeners = new Set<(done: number, total: number) => void>(
+    opts.onProgress ? [opts.onProgress] : []);
+  const promise = planWithQwenInner(captions, durations, {
+    ...opts,
+    onProgress: (done, total) => listeners.forEach(fn => {
+      try { fn(done, total); } catch { /* a toast must not kill planning */ }
+    }),
+  }).finally(() => {
+    if (planInFlight.get(key)?.promise === promise) planInFlight.delete(key);
+  });
+  planInFlight.set(key, { promise, listeners });
+  return promise;
 }
 
 /** Generation entry point: a cached plan is usable even when

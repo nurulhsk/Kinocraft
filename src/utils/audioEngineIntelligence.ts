@@ -123,7 +123,7 @@ export function decideSegmentMix(
   // Same gain-budget rule for Foley: cue volume (~0.55) and the
   // speech duck already attenuate, so this trim needs an audible
   // floor or layer in/out sounds vanish under narration.
-  const foleyLevel = silence ? 0 : round2(clamp(0.55 + energy * 0.3 - density * 0.1, 0.45, 0.85));
+  const foleyLevel = silence ? 0 : round2(clamp(0.7 + energy * 0.25 - density * 0.1, 0.6, 0.9));
 
   // Ambience sits well under voice; a touch more in calm/wonder.
   const ambienceDb = silence ? 0

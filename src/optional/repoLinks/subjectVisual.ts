@@ -1444,7 +1444,12 @@ const STAGE_PLACE: Record<string, Record<StageGrammar, [number, number, number]>
   // Now ~58% wide with margin every side, art bottom ~79% height,
   // clear above the caption reserve. Close = modest emphasis only.
   '16:9': { poster: [0.54, 110, 50], 'hero-right': [0.57, 170, 44], 'hero-left': [0.57, 36, 44], close: [0.62, 120, 36], band: [0.56, 106, 46] },
-  '9:16': { poster: [0.44, 29, 240], 'hero-right': [0.42, 48, 246], 'hero-left': [0.42, 20, 246], close: [0.47, 22, 232], band: [0.45, 27, 238] },
+  // Tall frame recomposed (visible4 baseline: type top, subject
+  // low, dead empty band between): subject rises into the middle
+  // at the SAME scale (never enlarged into too-big), backdrop
+  // shapes stretch up behind it, and a foreground horizon layer
+  // carries the lower third under the caption.
+  '9:16': { poster: [0.44, 29, 206], 'hero-right': [0.42, 48, 212], 'hero-left': [0.42, 20, 212], close: [0.47, 22, 198], band: [0.45, 27, 204] },
   '1:1': { poster: [0.5, 30, 82], 'hero-right': [0.49, 44, 85], 'hero-left': [0.49, 20, 85], close: [0.55, 18, 70], band: [0.52, 25, 78] },
   '4:5': { poster: [0.42, 19, 120], 'hero-right': [0.41, 30, 123], 'hero-left': [0.41, 12, 123], close: [0.46, 10, 110], band: [0.43, 17, 117] },
 };
@@ -1467,7 +1472,20 @@ function stagedArtSvg(kind: SubjectKind, accent: string, soft: string, opts: Sub
   // both frame edges. The staged shadow/horizon grounds it instead.
   let inner = raw.replace(/<rect width="480" height="300"[^>]*\/>/, '')
     .replace(/<path d="M0 \d+(?:\.\d+)? H480[^"]*"[^>]*\/>/g, '');
-  inner += livingLayer(kind, accent, soft, opts.light ?? 'surface');
+  // Baked corner sun/moon disc: most art stamps an orange disc in a
+  // top corner whatever the scene — pottery kiln, spinning wheel and
+  // city all got the same random sun (visible sheet 2026-12-24),
+  // competing with the subject and the type. Keep it only where the
+  // sun belongs to the world (farm/village/mountain/forest/orchard/
+  // mangrove/climate) and the light is surface; strip elsewhere.
+  const SUN_WORLD: SubjectKind[] = ['farm', 'village', 'mountain', 'forest', 'orchard', 'mangrove', 'climate'];
+  if (!SUN_WORLD.includes(kind) || (opts.light ?? 'surface') !== 'surface') {
+    inner = inner.replace(/<circle cx="(\d+(?:\.\d+)?)" cy="(\d+(?:\.\d+)?)" r="(\d+(?:\.\d+)?)"[^>]*\/>/g,
+      (m, cx, cy, r) => (+cy <= 82 && +r >= 20 && (+cx <= 115 || +cx >= 365)) ? '' : m);
+  }
+  // Staged sea is a surface scene (boat on waves), not the deep:
+  // underwater bubbles/fish/rays over it read as clutter in the sky.
+  if (kind !== 'sea') inner += livingLayer(kind, accent, soft, opts.light ?? 'surface');
   const cx = tx + 240 * s, groundY = ty + 264 * s;
   // Backdrop is the art's world colour walked toward white: a solid
   // dark arch/disc/block read as a tombstone/door behind the subject
@@ -1482,21 +1500,24 @@ function stagedArtSvg(kind: SubjectKind, accent: string, soft: string, opts: Sub
   // Tint toward the scene world's soft colour: raw art backgrounds
   // (grey spinning-wheel room) made grey arches/hills that belonged
   // to no world (visible3 baseline).
-  const backdropFill = bgFill ? mix2(mixW(bgFill, 0.62), soft, 0.65) : soft;
+  const backdropFill = bgFill ? mix2(mixW(bgFill, 0.7), soft, 0.8) : soft;
   const hillFar = mix2(mix2(soft, accent, 0.3), '#FFFFFF', 0.2);
   const hillNear = mix2(mix2(accent, soft, 0.55), '#FFFFFF', 0.18);
   // Backdrop stays a stage, never the picture: softer than the
   // subject so the pale arch/disc cannot dominate the frame
   // (visible-quality sheet 2026-12-24: pottery disc read as a
   // huge moon with a small pot in front of it).
-  const backdropOpacity = bgFill ? 0.7 : 0.3;
+  const backdropOpacity = bgFill ? 0.58 : 0.3;
   const r = (v: number) => Math.round(v * 10) / 10;
   // Underwater kinds ARE the world: their sea fills the art
   // canvas, so staging them at subject scale left a rectangular
   // sea card floating in the frame — the small-middle-frame the
   // owner rejected. Bleed the environment to every edge instead
   // (cover crop, centred), no backdrop disc, no shadow.
-  if (UNDERWATER.includes(kind)) {
+  // 'sea' excluded: its boat/waves are a subject with margin, and
+  // cover-bleeding it made the boat fill the whole frame width
+  // (owner: objects too big; visible4 lighthouse final).
+  if (UNDERWATER.includes(kind) && kind !== 'sea') {
     const cover = Math.max(W / 480, H / 300);
     const ex = (W - 480 * cover) / 2, ey = (H - 300 * cover) / 2;
     const env = raw + livingLayer(kind, accent, soft, opts.light ?? 'surface');
@@ -1514,7 +1535,7 @@ function stagedArtSvg(kind: SubjectKind, accent: string, soft: string, opts: Sub
     // + ring inside it) so type / arch / subject / caption stack
     // with no dead band; wide frames keep the arch behind subject.
     const w = 302 * s, x = cx - w / 2;
-    const y = tall ? Math.max(H * 0.3, ty - 78) : Math.max(10, ty - 6);
+    const y = tall ? Math.max(H * 0.27, ty - 86) : Math.max(10, ty - 6);
     const h = groundY + 12 - y;
     const arch = (dx: number, dy: number) => `M${r(x + dx)} ${r(y + h + dy)} V${r(y + w / 2 + dy)} A${r(w / 2)} ${r(w / 2)} 0 0 1 ${r(x + w + dx)} ${r(y + w / 2 + dy)} V${r(y + h + dy)} Z`;
     // One soft arch only. The offset outline + empty disc/ring
@@ -1523,25 +1544,40 @@ function stagedArtSvg(kind: SubjectKind, accent: string, soft: string, opts: Sub
     // than the subject. Stage stays, subject is the picture.
     backdrop = `<path d="${arch(0, 0)}" fill="${backdropFill}" opacity="${backdropOpacity}"/>`;
   } else if (grammar === 'close') {
-    const cy = tall ? ty + 128 * s : ty + 146 * s;
-    backdrop = `<circle cx="${r(cx)}" cy="${r(cy)}" r="${r(148 * s)}" fill="${backdropFill}" opacity="${backdropOpacity}"/>`;
+    // Tall: backdrop is a tall ellipse reaching up into the
+    // middle band, not a disc stranded behind the subject.
+    const cy = tall ? ty + 118 * s : ty + 146 * s;
+    backdrop = `<ellipse cx="${r(cx)}" cy="${r(cy)}" rx="${r(148 * s)}" ry="${r((tall ? 172 : 148) * s)}" fill="${backdropFill}" opacity="${backdropOpacity}"/>`;
   } else if (grammar === 'band') {
     // Designed layered horizon in the world's own colours: far and
     // near hills bleed off both frame edges and the bottom, so no
     // hard bottom edge / grey plank floats in the frame (visible3
     // baseline: grey slab with a visible lower edge in 16:9).
     const hillTop = groundY - (tall ? 150 : 112) * s;
-    backdrop = `<circle cx="${r(cx + W * 0.17)}" cy="${r(hillTop - 40 * s)}" r="${r(42 * s)}" fill="${accent}" opacity=".28"/>`
-      + `<path d="M0 ${r(H)} V${r(hillTop + 52)} Q${r(W * 0.28)} ${r(hillTop - 34)} ${r(W * 0.52)} ${r(hillTop + 30)} Q${r(W * 0.78)} ${r(hillTop - 38)} ${r(W)} ${r(hillTop + 44)} V${r(H)} Z" fill="${hillFar}" opacity=".45"/>`
-      + `<path d="M0 ${r(H)} V${r(groundY - 18 * s)} Q${r(W * 0.3)} ${r(groundY - 64 * s)} ${r(W * 0.55)} ${r(groundY - 22 * s)} Q${r(W * 0.8)} ${r(groundY - 58 * s)} ${r(W)} ${r(groundY - 14 * s)} V${r(H)} Z" fill="${hillNear}" opacity=".5"/>`
-      + `<path d="M0 ${r(groundY - 18 * s)} Q${r(W * 0.3)} ${r(groundY - 64 * s)} ${r(W * 0.55)} ${r(groundY - 22 * s)} Q${r(W * 0.8)} ${r(groundY - 58 * s)} ${r(W)} ${r(groundY - 14 * s)}" fill="none" stroke="${accent}" stroke-width="2.5" opacity=".3"/>`;
+    // No band sun disc: it read as a pale grey moon stamped behind
+    // indoor subjects (kiln/spinning wheel) — same random-sun class.
+    backdrop = `<path d="M-24 ${r(H + 24)} V${r(hillTop + 52)} Q${r(W * 0.28)} ${r(hillTop - 34)} ${r(W * 0.52)} ${r(hillTop + 30)} Q${r(W * 0.78)} ${r(hillTop - 38)} ${r(W + 24)} ${r(hillTop + 44)} V${r(H + 24)} Z" fill="${hillFar}" opacity=".3"/>`
+      + `<path d="M-24 ${r(H + 24)} V${r(groundY - 18 * s)} Q${r(W * 0.3)} ${r(groundY - 64 * s)} ${r(W * 0.55)} ${r(groundY - 22 * s)} Q${r(W * 0.8)} ${r(groundY - 58 * s)} ${r(W + 24)} ${r(groundY - 14 * s)} V${r(H + 24)} Z" fill="${hillNear}" opacity=".36"/>`
+      + `<path d="M-24 ${r(groundY - 18 * s)} Q${r(W * 0.3)} ${r(groundY - 64 * s)} ${r(W * 0.55)} ${r(groundY - 22 * s)} Q${r(W * 0.8)} ${r(groundY - 58 * s)} ${r(W + 24)} ${r(groundY - 14 * s)}" fill="none" stroke="${accent}" stroke-width="2.5" opacity=".3"/>`;
   } else {
-    const cy = ty + 140 * s;
-    backdrop = `<circle cx="${r(cx)}" cy="${r(cy)}" r="${r(124 * s)}" fill="${backdropFill}" opacity="${backdropOpacity}"/>`;
+    const cy = tall ? ty + 112 * s : ty + 140 * s;
+    backdrop = `<ellipse cx="${r(cx)}" cy="${r(cy)}" rx="${r(124 * s)}" ry="${r((tall ? 160 : 124) * s)}" fill="${backdropFill}" opacity="${backdropOpacity}"/>`;
+  }
+  // Foreground horizon: layered hills bleed off both edges and
+  // the bottom under the subject, so the lower frame (tall
+  // especially) is designed ground the caption sits on, not
+  // empty world colour. Band already carries its own horizon.
+  if (grammar !== 'band') {
+    const fgTop = groundY + (tall ? 16 : 12);
+    backdrop += `<path d="M-24 ${r(H + 24)} V${r(fgTop + 26)} Q${r(W * 0.3)} ${r(fgTop - 18)} ${r(W * 0.55)} ${r(fgTop + 16)} Q${r(W * 0.8)} ${r(fgTop - 14)} ${r(W + 24)} ${r(fgTop + 22)} V${r(H + 24)} Z" fill="${hillFar}" opacity=".2"/>`
+      + `<path d="M-24 ${r(H + 24)} V${r(fgTop + (tall ? 74 : 40))} Q${r(W * 0.32)} ${r(fgTop + (tall ? 34 : 16))} ${r(W * 0.58)} ${r(fgTop + (tall ? 66 : 34))} Q${r(W * 0.82)} ${r(fgTop + (tall ? 38 : 18))} ${r(W + 24)} ${r(fgTop + (tall ? 70 : 38))} V${r(H + 24)} Z" fill="${hillNear}" opacity=".24"/>`;
   }
   const shadow = `<ellipse cx="${r(cx)}" cy="${r(groundY + 6)}" rx="${r(138 * s)}" ry="${r(11 * s)}" fill="#000" opacity=".17"/>`;
   const mirror = variant % 5 === 2 && grammar !== 'hero-left' && grammar !== 'hero-right';
-  const placed = `<g transform="translate(${tx} ${ty}) scale(${s})">${mirror ? `<g transform="translate(480 0) scale(-1 1)">${inner}</g>` : inner}</g>`;
+  const body = kind === 'sea'
+    ? `<clipPath id="shore"><rect x="4" y="92" width="472" height="196" rx="40"/></clipPath><g clip-path="url(#shore)">${inner}</g>`
+    : inner;
+  const placed = `<g transform="translate(${tx} ${ty}) scale(${s})">${mirror ? `<g transform="translate(480 0) scale(-1 1)">${body}</g>` : body}</g>`;
   const zoom = STAGE_ZOOM[grammar];
   const vw = W / zoom, vh = H / zoom;
   // Each grammar frames slightly differently (mostly zoom-out

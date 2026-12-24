@@ -29,7 +29,7 @@ test('every segment gets bounded professional mix decisions', () => {
     // Audible floors: section trim multiplies VoxScore base+duck,
     // so a low trim made royalty BGM/SFX inaudible (owner 2026-12-24).
     assert.ok(s.musicLevel >= 0.45 && s.musicLevel <= 0.95, `musicLevel ${s.musicLevel}`);
-    assert.ok(s.foleyLevel >= 0.45 && s.foleyLevel <= 0.85, `foleyLevel ${s.foleyLevel}`);
+    assert.ok(s.foleyLevel >= 0.6 && s.foleyLevel <= 0.9, `foleyLevel ${s.foleyLevel}`);
     assert.ok(s.duckDepthDb >= 5 && s.duckDepthDb <= 15);
     assert.ok(s.duckReleaseMs >= 300 && s.duckReleaseMs <= 900);
     assert.ok(s.duckLookaheadMs >= 50 && s.duckLookaheadMs <= 180);

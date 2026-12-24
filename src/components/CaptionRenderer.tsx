@@ -91,10 +91,14 @@ const CaptionWord = React.memo(function CaptionWord(props: {
   const pillSpace = Boolean(styleConfig.activePillColor && styleConfig.activePillColor !== 'transparent');
   const showPill = pillSpace && pillAlpha > 0.001;
   // Pill padding is reserved on every word whenever a pill colour is set,
-  // cancelled by negative margin: the pill then only fades (pillAlpha,
-  // the same emphasis curve export uses) and neighbouring words never
-  // shift sideways when the active word changes.
-  const pillPadX = pillSpace ? Math.max(4, Math.round(7 * scale)) : 0;
+  // cancelled in full by negative margin: the pill then only fades
+  // (pillAlpha, the same emphasis curve export uses), neighbouring words
+  // never shift when the active word changes, and word spacing stays the
+  // natural flex gap — export lays words out at natural width and draws
+  // the pill around the text, so preview must match. Cancelling only
+  // half the padding stretched every gap by ~half a pill pad per word
+  // (visible in the default project caption, 2026-12-24).
+  const pillPadX = pillSpace ? Math.max(3, Math.round(5 * scale)) : 0;
   return (
     <span
       data-active-word={isActive ? 'true' : undefined}
@@ -103,7 +107,7 @@ const CaptionWord = React.memo(function CaptionWord(props: {
         color: resolvedColor,
         backgroundColor: showPill ? pillColorWithAlpha(styleConfig.activePillColor, pillAlpha) : 'transparent',
         padding: pillSpace ? `${Math.max(1, Math.round(2 * scale))}px ${pillPadX}px` : undefined,
-        margin: pillSpace ? `0 -${Math.round(pillPadX / 2)}px` : undefined,
+        margin: pillSpace ? `0 -${pillPadX}px` : undefined,
         visibility: visible ? 'visible' : 'hidden',
         maxWidth: '100%',
         minWidth: 0,
@@ -239,7 +243,7 @@ export function CaptionRenderer({
           letterSpacing: `${styleConfig.letterSpacing}em`,
           lineHeight: styleConfig.lineHeight,
         }}
-        className={`inline-flex flex-wrap items-center gap-x-[0.25em] gap-y-[0.18em] transition-[background-color,border-radius] duration-150 ${justifyClass}`}
+        className={`inline-flex flex-wrap items-center gap-x-[0.38em] gap-y-[0.18em] transition-[background-color,border-radius] duration-150 ${justifyClass}`}
       >
         {styleConfig.showSpeakingDot && (
           <span

@@ -7,6 +7,12 @@ type Context=Pick<NarrativeScene,'role'|'relation'>;
  * Decline unknown/rotating/scaling geometry rather than risking a cropped subject.
  */
 export function planNativeCamera(elements:readonly CanvasElement[],duration:number,context:Context,previous?:CameraMotion):CameraMotion|undefined{
+ // Owner 2026-12-24: forced animation / too much zoom. A camera move must
+ // be earned by the story beat — opening leans in, closing/conclusion
+ // pulls back. Ordinary development scenes stay locked; layer motion
+ // carries them. Previously every native scene >=4s pushed in to 1.045.
+ const pull=context.role==='closing'||context.relation==='conclusion';
+ if(!pull&&context.role!=='opening')return;
  if(!Number.isFinite(duration)||duration<4||!elements.length||context.relation==='contrast'||context.relation==='continuation')return;
  let minX=100,minY=100,maxX=0,maxY=0;
  for(const e of elements){
@@ -26,25 +32,20 @@ export function planNativeCamera(elements:readonly CanvasElement[],duration:numb
  }
  // Reserve a 1% safety margin and use a small, centered move.
  const extent=Math.max(50-minX,50-minY,maxX-50,maxY-50);
- const zoom=Math.floor(Math.min(1.045,49/Math.max(1,extent))*1000)/1000;
- if(zoom<1.015)return;
- const pull=context.role==='closing'||context.relation==='conclusion';
+ const zoom=Math.floor(Math.min(1.025,49/Math.max(1,extent))*1000)/1000;
+ if(zoom<1.012)return;
  const from={x:50,y:50,zoom:pull?zoom:1},to={x:50,y:50,zoom:pull?1:zoom};
  if(previous?.enabled&&previous.from.zoom===from.zoom&&previous.to.zoom===to.zoom)return;
  return {enabled:true,from,to,easing:'smooth',start:18,end:92};
 }
 
 type BridgeScene=Pick<Scene,'duration'|'captionWindow'|'transition'|'transitionSource'|'cameraMotion'>;
-/** An incoming dissolve must finish before speech starts, and the previous
- * caption must have ended. Never modify manual bridges or scene duration.
+/** Owner 2026-12-24: dissolve is very bad in this kind of video and does
+ * not fit the audio/script. A narration gap is not a reason to dissolve —
+ * the clean cut already chosen upstream stands. Kept as a no-op so the
+ * compiler call site stays stable; manual dissolve remains the user's
+ * own choice in the gallery, never an auto conversion.
  */
-export function planSilentBridge(previous:BridgeScene,current:BridgeScene,context:Context):Pick<Scene,'transition'|'transitionDuration'|'transitionSource'|'transitionReason'>|undefined{
- if(current.transitionSource!=='smart'||current.transition!=='cut'||previous.cameraMotion?.enabled||current.cameraMotion?.enabled||context.relation==='contrast'||context.relation==='continuation')return;
- const a=previous.captionWindow,b=current.captionWindow;
- if(!a||!b||![previous.duration,current.duration,a.startSec,a.endSec,b.startSec,b.endSec].every(Number.isFinite))return;
- if(previous.duration<=0||current.duration<=0||a.startSec<0||a.endSec<=a.startSec||a.endSec>previous.duration||b.startSec<0||b.endSec<=b.startSec||b.endSec>current.duration)return;
- if(previous.duration-a.endSec<.2)return;
- const duration=Math.floor(Math.min(.4,b.startSec-.05,current.duration*.2)*100)/100;
- if(duration<.2)return;
- return {transition:'dissolve',transitionDuration:duration,transitionSource:'smart',transitionReason:'Dissolve within explicit narration gap'};
+export function planSilentBridge(_previous:BridgeScene,_current:BridgeScene,_context:Context):Pick<Scene,'transition'|'transitionDuration'|'transitionSource'|'transitionReason'>|undefined{
+ return undefined;
 }

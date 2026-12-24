@@ -127,6 +127,113 @@ test('mock Ollama end-to-end: probe finds qwen3:4b, plan returns validated', asy
   assert.match(planPrompt(CAPTIONS, [4, 4, 4, 4], 0, 4), /lighthouse keeper/);
 });
 
+
+test('streaming plan: progress ticks per line while tokens flow, torn NDJSON survives', async () => {
+  // First real run on her CPU: stream:false meant minutes of
+  // frozen toast. The chat call must stream, progress must
+  // move before the chunk finishes, and a chunk boundary
+  // tearing an NDJSON line must not lose the plan.
+  const full = JSON.stringify(SAMPLE);
+  const third = Math.ceil(full.length / 3);
+  const parts = [full.slice(0, third), full.slice(third, third * 2), full.slice(third * 2)];
+  const ndjson = parts.map(c => JSON.stringify({ message: { content: c } })).join('\n') + '\n';
+  const bytes = new TextEncoder().encode(ndjson);
+  let streamFlag: unknown;
+  const mock = (async (url: string, init?: RequestInit) => {
+    if (String(url).endsWith('/api/tags'))
+      return { ok: true, json: async () => ({ models: [{ name: 'qwen3:4b', size: 2_500_000_000 }] }) };
+    streamFlag = JSON.parse(String(init?.body)).stream;
+    // Deliver in slices that tear lines mid-JSON.
+    let at = 0;
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        if (at >= bytes.length) { controller.close(); return; }
+        controller.enqueue(bytes.slice(at, at + 97)); at += 97;
+      },
+    });
+    return { ok: true, body, json: async () => { throw new Error('streamed body has no json()'); } };
+  }) as unknown as typeof fetch;
+  __resetProbeCache();
+  const seen: number[] = [];
+  const plan = await planWithQwen(CAPTIONS, [4, 4, 4, 4],
+    { fetchFn: mock, onProgress: d => seen.push(d) });
+  assert.equal(streamFlag, true);
+  assert.ok(plan); assert.equal(plan.lines.length, 4);
+  assert.ok(seen.some(d => d > 0 && d < 4), `intermediate progress ticked: ${seen}`);
+  assert.equal(seen[seen.length - 1], 4);
+});
+
+test('stalled stream salvages finished lines, re-plans only the missing range', async () => {
+  // Her CPU finishes 2 of 4 lines then stalls past the cap.
+  // Those 2 must stay directed and only lines 2-3 re-plan —
+  // discarding finished work and redoing the whole chunk is
+  // minutes of her waiting thrown away.
+  const partial = '{"topic":"x","lines":['
+    + JSON.stringify(SAMPLE.lines[0]) + ','
+    + JSON.stringify({ ...SAMPLE.lines[1], visual: 'ice } brace inside a string' }) + ','
+    + '{"i":2,"hero":"torn';
+  let chats = 0;
+  const prompts: string[] = [];
+  const mock = (async (url: string, init?: RequestInit) => {
+    if (String(url).endsWith('/api/tags'))
+      return { ok: true, json: async () => ({ models: [{ name: 'qwen3:4b', size: 2_500_000_000 }] }) };
+    chats++;
+    prompts.push(JSON.parse(String(init?.body)).messages[1].content);
+    if (chats === 1) {
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode(
+            JSON.stringify({ message: { content: partial } }) + '\n'));
+          // Real fetch ties the body to the abort signal.
+          init?.signal?.addEventListener('abort', () =>
+            controller.error(new Error('aborted')));
+        },
+      });
+      return { ok: true, body, json: async () => { throw new Error('streamed'); } };
+    }
+    return { ok: true, json: async () => ({ message: { content: JSON.stringify(
+      { topic: 'x', arc: '', bgmMood: '', lines: SAMPLE.lines.slice(2) }) } }) };
+  }) as unknown as typeof fetch;
+  __resetProbeCache();
+  const plan = await planWithQwen(CAPTIONS, [4, 4, 4, 4],
+    { fetchFn: mock, chunkTimeoutMs: 80 });
+  assert.ok(plan);
+  assert.deepEqual(plan.lines.map(l => l.i), [0, 1, 2, 3]);
+  assert.equal(chats, 2); // one stall + one missing-range re-plan, no full redo
+  assert.match(prompts[1], /2\. \(4\.0s\) Then one night/);
+  assert.doesNotMatch(prompts[1], /PLAN THESE LINES ONLY[^\n]*\n0\./);
+});
+
+test('double generate shares one in-flight plan, both callers get progress', async () => {
+  // One CPU model: two concurrent plans for the same script
+  // queue inside Ollama and both crawl past their budgets.
+  // The second call must join the first, not start its own.
+  let chats = 0;
+  const mock = (async (url: string) => {
+    if (String(url).endsWith('/api/tags'))
+      return { ok: true, json: async () => ({ models: [{ name: 'qwen3:4b', size: 2_500_000_000 }] }) };
+    chats++;
+    await new Promise(r => setTimeout(r, 40));
+    return { ok: true, json: async () => ({ message: { content: JSON.stringify(SAMPLE) } }) };
+  }) as unknown as typeof fetch;
+  __resetProbeCache();
+  const seenA: number[] = [], seenB: number[] = [];
+  const [a, b] = await Promise.all([
+    planWithQwen(CAPTIONS, [4, 4, 4, 4], { fetchFn: mock, onProgress: d => seenA.push(d) }),
+    planWithQwen(CAPTIONS, [4, 4, 4, 4], { fetchFn: mock, onProgress: d => seenB.push(d) }),
+  ]);
+  assert.equal(chats, 1);
+  assert.ok(a); assert.equal(a, b);
+  assert.equal(a.lines.length, 4);
+  assert.equal(seenA[seenA.length - 1], 4);
+  assert.equal(seenB[seenB.length - 1], 4);
+  // Settled entry dropped: a later call plans again, not stuck
+  // on the finished promise.
+  const again = await planWithQwen(CAPTIONS, [4, 4, 4, 4], { fetchFn: mock });
+  assert.ok(again);
+  assert.equal(chats, 2);
+});
+
 /* Blind round 2: script never used in brain tuning. SAMPLE plan
  * hand-written, labelled — proves application path only. */
 const BLIND = [

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { enhanceGeneratedScenes } from './pulseBridge';
-import { auditMotionSmoothness, balanceCombinedMotion, castGraphCurves, castLyricMotion, exitTimingFor, followThroughTracks, GRAPH_CURVES, heroRevealPlan, planSceneMotion, reconcileExitWithTransition, repairMotionSpikes, storyMotionContexts } from './motionDirector';
+import { auditMotionSmoothness, balanceCombinedMotion, capAutoSubjectScale, castGraphCurves, castLyricMotion, exitTimingFor, followThroughTracks, GRAPH_CURVES, heroRevealPlan, planSceneMotion, reconcileExitWithTransition, repairMotionSpikes, storyMotionContexts } from './motionDirector';
 import { extractMeaning } from './director';
 import type { Scene } from '../../types/studio';
 import { computeElementAnimationState } from '../../utils/timeline';
@@ -293,11 +293,17 @@ test('eyebrow reads: bigger floor, edge-backdrop contrast, soft wide scrim', () 
     const scrim = s.elements.find(e => e.label === 'Director text scrim');
     assert.ok(eye.fontSize >= 17, 'eyebrow font above floor in scene');
     if (scrim) {
-      // Feather spread wider than the type it protects, and
-      // gentler opacity: soft shadow, not a dark blob.
-      assert.ok(scrim.width > head.width + 20, 'scrim feather spread wide');
+      // Feather spread wider than the actual words it protects
+      // (bed is sized to the hero word, not the whole text zone),
+      // and gentler opacity: soft shadow, not a dark blob.
+      const heroWordW = (head.fontSize ?? 96) * 0.62 *
+        Math.max(...(head.text ?? '').split(/\s+/).map(w => w.length)) / 1040 * 100;
+      assert.ok(scrim.width > heroWordW + 16, 'scrim feather spread wide');
       assert.ok((scrim.opacity ?? 1) <= 0.8, 'scrim opacity softened');
       assert.ok(scrim.x < eye.x && scrim.y < eye.y, 'eyebrow inside scrim plateau');
+      const scrimSvg = decodeURIComponent(scrim.imageUrl ?? '');
+      assert.ok(scrimSvg.includes('radialGradient') && !scrimSvg.includes('<rect'),
+        'scrim is a radial feather, never a rectangle silhouette behind type');
     }
   }
 });
@@ -826,4 +832,49 @@ test('owner verdict: auto motion never casts blur entrance or blur type', () => 
   const fear = castLyricMotion({ caption: 'I am afraid of the dark and the silence tonight', index: 1,
     meaning: extractMeaning('I am afraid of the dark and the silence tonight') });
   assert.notEqual(fear.settings.animation, 'blur');
+});
+
+test('owner verdict: no forced emphasis zoom pulse on calm/grief scenes', () => {
+  const plan = (caption: string) => planSceneMotion({
+    caption, meaning: extractMeaning(caption), subjectKind: null,
+    duration: 4, index: 1, seed: 5, accent: '#fff', hero: 'X',
+    cueSec: 1, hasRelation: false, total: 4,
+  });
+  const peak = (caption: string) =>
+    Math.max(1, ...(plan(caption).subject.motionTracks?.scale ?? []).map(k => k.value));
+  // Calm/grief/fear: the full-frame world does not swell at all.
+  assert.equal(peak('The report was published on Tuesday morning'), 1);
+  assert.equal(peak('She sat alone with her grief and tears in silence'), 1);
+  assert.equal(peak('Fear filled the dark empty room at night'), 1);
+  // Urgency still leans in, but under half the old +6% pulse.
+  const urgent = peak('Emergency, evacuate the building immediately');
+  assert.ok(urgent > 1 && urgent <= 1.03, `urgent emphasis ${urgent}`);
+});
+
+test('owner verdict: auto subject scale budget caps whole-frame swell', () => {
+  // Cause-response accent shape (-6% -> +12%) and joy spring (+8%)
+  // must never reach the full-frame world at object scale.
+  const accent = capAutoSubjectScale({ scale: [
+    { at: 0, value: 1, easing: 'smooth' }, { at: 0.22, value: 0.94, easing: 'smooth' },
+    { at: 0.48, value: 1.12, easing: 'smooth' }, { at: 1, value: 1, easing: 'smooth' },
+  ] });
+  assert.equal(accent.capped, true);
+  const vals = (accent.tracks.scale ?? []).map(k => k.value);
+  assert.ok(Math.max(...vals) <= 1.04, `peak ${Math.max(...vals)}`);
+  assert.ok(Math.min(...vals) >= 0.98, `dip ${Math.min(...vals)}`);
+  // A gentle earned emphasis passes through untouched.
+  const gentle = capAutoSubjectScale({ scale: [
+    { at: 0, value: 1, easing: 'smooth' }, { at: 0.5, value: 1.028, easing: 'smooth' }, { at: 1, value: 1, easing: 'smooth' },
+  ] });
+  assert.equal(gentle.capped, false);
+  // End to end: a joyful cause line with a relation object stays
+  // inside the budget in the directed plan itself.
+  const caption = 'Because the rain came, the whole village celebrated with joy and dancing';
+  const plan = planSceneMotion({
+    caption, meaning: extractMeaning(caption), subjectKind: null,
+    duration: 4, index: 1, seed: 5, accent: '#fff', hero: 'Joy',
+    cueSec: 1, hasRelation: true, total: 4,
+  });
+  const peak = Math.max(1, ...(plan.subject.motionTracks?.scale ?? []).map(k => k.value));
+  assert.ok(peak <= 1.041, `directed peak ${peak}`);
 });

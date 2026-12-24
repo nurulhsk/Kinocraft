@@ -59,7 +59,8 @@ test('warning shake only on the warning; question holds still', () => {
   assert.equal(shaking.length, 1, 'exactly one scene shakes');
   assert.equal(shaking[0].intention, 'warning');
   assert.ok(shaking[0].subject.shake <= 0.5, 'shake is restrained');
-  assert.equal(shaking[0].loop, 'heartbeat');
+  assert.equal(shaking[0].loop, 'none', 'no forced heartbeat loop on a warning');
+  assert.equal(shaking[0].camera.move, 'hold', 'shake carries alone, no push-in stacked');
   const shakeTracks = motionTracksForLayer(shaking[0], 1, 'subject', { x: 20, y: 30 });
   assert.ok(shakeTracks.x!.some((k) => k.value > 20) && shakeTracks.x!.some((k) => k.value < 20),
     'subject x oscillates around its base');
@@ -69,7 +70,7 @@ test('warning shake only on the warning; question holds still', () => {
   assert.equal(q.intention, 'question');
   assert.equal(q.camera.move, 'hold');
   assert.equal(q.camera.amount, 0);
-  assert.ok(q.camera.tiltDeg > 0, 'slight tilt while holding');
+  assert.equal(q.camera.tiltDeg, 0, 'no forced tilt on a held question');
   assert.equal(q.subject.motion, 'still');
   assert.equal(q.subject.dx, 0);
   assert.equal(q.subject.dy, 0);
@@ -114,7 +115,8 @@ test('meaning rules: contrast pans, cause follows arrow, reveal holds then pushe
   const [contrast] = analyzeStoryMotion(['The city grows richer, but the village grows poorer.']).scenes;
   assert.equal(contrast.intention, 'contrast');
   assert.ok(['pan-left', 'pan-right'].includes(contrast.camera.move));
-  assert.ok(Math.abs(contrast.subject.dx) > 0);
+  assert.equal(contrast.subject.dx, 0, 'pan carries alone, subject does not also travel');
+  assert.equal(contrast.entrance, 'fade', 'no slide entrance stacked on the pan');
 
   const [cause] = analyzeStoryMotion(['The reef dies because the trawlers crush the coral.']).scenes;
   assert.equal(cause.intention, 'cause');
@@ -280,4 +282,37 @@ test('owner restraint: zoom is a whisper, travel halved, no blur entrance', () =
       assert.ok(d.camera.amount <= 0.045, `zoom ${d.camera.amount} <= 0.045`);
     else assert.ok(d.camera.amount <= 5, `travel ${d.camera.amount} <= 5`);
   }
+});
+
+test('owner verdict: pan/tilt zoom is fixed overscan only, no slide+zoom pull', () => {
+  const moving = analyzeStoryMotion(SEA_DESCENT).scenes.filter((d) => d.camera.wholeFrame);
+  assert.ok(moving.length >= 1);
+  for (const d of moving) {
+    const cam = cameraMotionFor(d)!;
+    assert.equal(cam.from.zoom, cam.to.zoom, 'tilt only, zoom does not change');
+    assert.ok(cam.from.zoom <= 1.06, `overscan zoom ${cam.from.zoom} <= 1.06, not 1.10-1.18`);
+    assert.equal(cam.from.x, cam.to.x, 'single axis');
+  }
+});
+
+test('owner verdict: one carrying move per scene, no forced stacking', () => {
+  const lines = [
+    'The children laugh and dance at the festival.',
+    'The city grows richer, but the village grows poorer.',
+    'The reef dies because the trawlers crush the coral.',
+    'The river carries us toward the distant sea on this journey.',
+    'She sits alone with the memory of what is gone.',
+    'Why did nobody listen to the old fisherman?',
+  ];
+  for (const d of analyzeStoryMotion(lines).scenes) {
+    const camMoves = d.camera.move !== 'hold';
+    const subjTravels = Math.abs(d.subject.dx) > 0.6 || Math.abs(d.subject.dy) > 0.6;
+    assert.ok(!(camMoves && subjTravels), `${d.intention}: camera and subject do not both travel`);
+    assert.ok(!['zoom-in', 'slide-left', 'slide-right', 'slide-up'].includes(d.entrance),
+      `${d.intention}: entrance ${d.entrance} does not stack a second move`);
+    if (camMoves) assert.equal(d.loop, 'none', `${d.intention}: no loop stacked on camera move`);
+  }
+  const [joy] = analyzeStoryMotion([lines[0]]).scenes;
+  assert.equal(joy.camera.move, 'hold', 'joy: no push-in zoom stacked on sway');
+  assert.equal(joy.entrance, 'fade');
 });

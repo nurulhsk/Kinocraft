@@ -76,3 +76,27 @@ test('unknown illustration rejected',()=>assert.throws(()=>createIllustration('u
 import {PROCEDURAL_ILLUSTRATIONS,createProceduralIllustration} from './vectorDocument';
 test('all procedural configurations validate and vary geometry',()=>{for(const p of PROCEDURAL_ILLUSTRATIONS)for(const palette of Object.keys(ILLUSTRATION_PALETTES) as IllustrationPalette[]){const a=createProceduralIllustration(p.id,2,palette);for(let n=2;n<=8;n++)validateVector(createProceduralIllustration(p.id,n,palette));assert.notEqual(vectorDocumentSvg(a),vectorDocumentSvg(createProceduralIllustration(p.id,8,palette)));assert.deepEqual(createIllustration(p.id,palette),createProceduralIllustration(p.id,4,palette));}});
 test('invalid procedural inputs rejected',()=>{for(const n of [0,9,2.5,NaN])assert.throws(()=>createProceduralIllustration('wetland',n));assert.throws(()=>createProceduralIllustration('unknown'));});
+
+test('shared Qwen illustration calls declare loopback for Chrome local-network Allow',async()=>{
+  // PulseCut's qwenModel fetches already declare targetAddressSpace;
+  // VectorForge's own tags/chat calls to the same shared model must
+  // too, or Chrome can block them before the Allow prompt on her
+  // machine even with Ollama running and the model pulled.
+  const {generateVectorGraphic}=await import('./vectorForge');
+  const inits:Record<string,unknown>[]=[];
+  const realFetch=globalThis.fetch;
+  globalThis.fetch=(async(url:string,init:Record<string,unknown>)=>{
+    inits.push(init);
+    const body=String(url).endsWith('/api/tags')
+      ?{models:[{name:'qwen3:4b',size:2_500_000_000}]}
+      :{message:{content:'not a drawing'}};
+    return {ok:true,json:async()=>body} as Response;
+  }) as typeof fetch;
+  try{
+    await assert.rejects(
+      generateVectorGraphic('a dog','qwen3:4b',new AbortController().signal),
+      /did not return a visible, editable drawing/);
+  }finally{globalThis.fetch=realFetch;}
+  assert.equal(inits.length,3); // tags + drawing attempt + correction retry
+  for(const init of inits)assert.equal(init.targetAddressSpace,'loopback');
+});

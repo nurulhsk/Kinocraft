@@ -1615,9 +1615,13 @@ type Slot={left:number;top:number;right:number;bottom:number};
  * ("trees" -> "tree") so count works for the 105 too. Returns null
  * when the phrase is not one countable subject. */
 function planCountedVectorPrompt(prompt:string,detail=true):VectorDrawingDirection|null{
- const m=prompt.trim().match(/^(?:a\s+)?(two|three|four|five|pair of)\s+(.+?)\.?$/i);
- if(!m||/\b(and|next to)\b|,/i.test(m[2]))return null;
- const count=m[1].toLowerCase()==='pair of'?2:{two:2,three:3,four:4,five:5}[m[1].toLowerCase() as 'two'|'three'|'four'|'five'];
+ const m=prompt.trim().match(/^(?:a\s+)?(two|three|four|five|six|pair of)\s+(.+?)\.?$/i);
+ if(!m)return null;
+ // Count + two accessories ("three gorillas with a red bow and
+ // blue glasses"): the "and" joins accessories, not subjects.
+ if(/\bnext to\b|,/i.test(m[2]))return null;
+ if(/\band\b/i.test(m[2])&&!/\b(scarf|scarves|bow|bows|glasses|sunglasses|collar|collars|bandana|bandanas|necklace|necklaces)\b[^.]*\band\b[^.]*\b(scarf|scarves|bow|bows|glasses|sunglasses|collar|collars|bandana|bandanas|necklace|necklaces)\b/i.test(m[2]))return null;
+ const count=m[1].toLowerCase()==='pair of'?2:{two:2,three:3,four:4,five:5,six:6}[m[1].toLowerCase() as 'two'|'three'|'four'|'five'|'six'];
  const rest=m[2].trim();
  const singular=rest.replace(/\b(\w+?)(ies|(s|x|z|ch|sh)es|s)\b$/i,(_w,stem,suf)=>suf.toLowerCase()==='ies'?stem+'y':stem);
  for(const text of [rest,singular]){
@@ -1636,9 +1640,9 @@ function planCountedVectorPrompt(prompt:string,detail=true):VectorDrawingDirecti
  * ("দুটি হাতি", "তিনটি লাল স্কুটার", "दो गोरिल्ला"): count word +
  * optional colour + subject word, mapped to the English subject the
  * planner/brain draws. Round 7. */
-const BN_HI_COUNT_SUBJECTS:Record<string,string>={'হাতি':'elephant','স্কুটার':'scooter','কুকুর':'dog','বিড়াল':'cat','খরগোশ':'rabbit','গরিলা':'gorilla','কোয়ালা':'koala','গাছ':'tree','বাড়ি':'house','বাঘ':'tiger','সিংহ':'lion','ভালুক':'bear','পেঙ্গুইন':'penguin','কচ্ছপ':'turtle','ছাতা':'umbrella','সাইকেল':'bicycle','ট্রাক্টর':'tractor','ট্রাক':'truck','বাস':'bus','শ্লথ':'sloth','টুকান':'toucan','বাদুড়':'bat','জলহস্তী':'hippo','গণ্ডার':'rhinoceros','চিতা':'cheetah','চিতাবাঘ':'leopard','লাল পান্ডা':'red panda','মিরক্যাট':'meerkat','বুনো শূকর':'warthog','গিরগিটি':'chameleon','কুমড়ো':'pumpkin','ভুট্টা':'corn','পর্কুপাইন':'porcupine','আবর্জনার ট্রাক':'garbage truck','সেলাই মেশিন':'sewing machine','টাইপরাইটার':'typewriter','প্লাটিপাস':'platypus','পেলিক্যান':'pelican','ক্রেন ট্রাক':'crane truck','গ্রামোফোন':'gramophone','লণ্ঠন':'lantern','হারিকেন':'lantern','নারকেল':'coconut','ব্রকলি':'broccoli','ওয়ালরাস':'walrus','পাফিন':'puffin','ফর্কলিফ্ট':'forklift','ঝারি':'watering can','পানি দেওয়ার ঝারি':'watering can','ফুলকপি':'cauliflower','ট্রাফিক লাইট':'traffic light','প্যারাশুট':'parachute','हाथी':'elephant','स्कूटर':'scooter','कुत्ता':'dog','बिल्ली':'cat','खरगोश':'rabbit','गोरिल्ला':'gorilla','कोआला':'koala','पेड़':'tree','घर':'house','बाघ':'tiger','शेर':'lion','भालू':'bear','स्लॉथ':'sloth','चीता':'cheetah','तेंदुआ':'leopard','लाल पांडा':'red panda','कद्दू':'pumpkin','मक्का':'corn','प्लेटिपस':'platypus','पेलेकन':'pelican','क्रेन ट्रक':'crane truck','ग्रामोफोन':'gramophone','लालटेन':'lantern','नारियल':'coconut','ब्रोकली':'broccoli','वालरस':'walrus','पफिन':'puffin','फोर्कलिफ्ट':'forklift','हज़ारा':'watering can','फूलगोभी':'cauliflower','ट्रैफिक लाइट':'traffic light','पैराशूट':'parachute'};
+const BN_HI_COUNT_SUBJECTS:Record<string,string>={'হাতি':'elephant','স্কুটার':'scooter','কুকুর':'dog','বিড়াল':'cat','খরগোশ':'rabbit','গরিলা':'gorilla','কোয়ালা':'koala','গাছ':'tree','বাড়ি':'house','বাঘ':'tiger','সিংহ':'lion','ভালুক':'bear','পেঙ্গুইন':'penguin','কচ্ছপ':'turtle','ছাতা':'umbrella','সাইকেল':'bicycle','ট্রাক্টর':'tractor','ট্রাক':'truck','বাস':'bus','শ্লথ':'sloth','টুকান':'toucan','বাদুড়':'bat','জলহস্তী':'hippo','গণ্ডার':'rhinoceros','চিতা':'cheetah','চিতাবাঘ':'leopard','লাল পান্ডা':'red panda','মিরক্যাট':'meerkat','বুনো শূকর':'warthog','গিরগিটি':'chameleon','কুমড়ো':'pumpkin','ভুট্টা':'corn','পর্কুপাইন':'porcupine','আবর্জনার ট্রাক':'garbage truck','সেলাই মেশিন':'sewing machine','টাইপরাইটার':'typewriter','প্লাটিপাস':'platypus','পেলিক্যান':'pelican','ক্রেন ট্রাক':'crane truck','গ্রামোফোন':'gramophone','লণ্ঠন':'lantern','হারিকেন':'lantern','নারকেল':'coconut','ব্রকলি':'broccoli','ওয়ালরাস':'walrus','পাফিন':'puffin','ফর্কলিফ্ট':'forklift','ঝারি':'watering can','পানি দেওয়ার ঝারি':'watering can','ফুলকপি':'cauliflower','ট্রাফিক লাইট':'traffic light','প্যারাশুট':'parachute','মুস':'moose','কিউই পাখি':'kiwi','কিউই':'kiwi','বুলডোজার':'bulldozer','ঠেলাগাড়ি':'wheelbarrow','দাদু ঘড়ি':'grandfather clock','নাগরদোলা':'ferris wheel','বেগুন':'eggplant','हाथी':'elephant','स्कूटर':'scooter','कुत्ता':'dog','बिल्ली':'cat','खरगोश':'rabbit','गोरिल्ला':'gorilla','कोआला':'koala','पेड़':'tree','घर':'house','बाघ':'tiger','शेर':'lion','भालू':'bear','स्लॉथ':'sloth','चीता':'cheetah','तेंदुआ':'leopard','लाल पांडा':'red panda','कद्दू':'pumpkin','मक्का':'corn','प्लेटिपस':'platypus','पेलेकन':'pelican','क्रेन ट्रक':'crane truck','ग्रामोफोन':'gramophone','लालटेन':'lantern','नारियल':'coconut','ब्रोकली':'broccoli','वालरस':'walrus','पफिन':'puffin','फोर्कलिफ्ट':'forklift','हज़ारा':'watering can','फूलगोभी':'cauliflower','ट्रैफिक लाइट':'traffic light','पैराशूट':'parachute','मूस':'moose','कीवी':'kiwi','बुलडोज़र':'bulldozer','ठेला':'wheelbarrow','दादा घड़ी':'grandfather clock','झूला चक्र':'ferris wheel','बैंगन':'eggplant'};
 const BN_HI_COUNT_COLOURS:Record<string,string>={'লাল':'red','নীল':'blue','সবুজ':'green','হলুদ':'yellow','গোলাপি':'pink','কালো':'black','সাদা':'white','लाल':'red','नीला':'blue','नीली':'blue','हरा':'green','हरी':'green','पीला':'yellow','गुलाबी':'pink'};
-const BN_HI_POSES:Record<string,string>={'ঘুমন্ত':'sleeping','ঘুমিয়ে':'sleeping','ঘুমাচ্ছে':'sleeping','বসা':'sitting','বসে':'sitting','দৌড়ন্ত':'running','দৌড়াচ্ছে':'running','উড়ন্ত':'flying','উড়ছে':'flying','সাঁতার':'swimming','লাফ':'jumping','দুলছে':'swinging','নামাচ্ছে':'lowering','सोता':'sleeping','सोया':'sleeping','सोई':'sleeping','बैठा':'sitting','बैठी':'sitting','दौड़ता':'running','उड़ता':'flying','तैरता':'swimming','कूदता':'jumping','झूलता':'swinging','उतारता':'lowering'};
+const BN_HI_POSES:Record<string,string>={'ঘুমন্ত':'sleeping','ঘুমিয়ে':'sleeping','ঘুমাচ্ছে':'sleeping','বসা':'sitting','বসে':'sitting','দৌড়ন্ত':'running','দৌড়াচ্ছে':'running','উড়ন্ত':'flying','উড়ছে':'flying','সাঁতার':'swimming','লাফ':'jumping','দুলছে':'swinging','নামাচ্ছে':'lowering','নামছে':'lowering','লাল আলো':'with red light','বাক্স তুলছে':'crate raised','सोता':'sleeping','सोया':'sleeping','सोई':'sleeping','बैठा':'sitting','बैठी':'sitting','दौड़ता':'running','उड़ता':'flying','तैरता':'swimming','कूदता':'jumping','झूलता':'swinging','उतारता':'lowering','उतरता':'lowering','लाल बत्ती':'with red light','बक्सा उठा':'crate raised'};
 const BN_HI_ACCESSORIES:Record<string,string>={'স্কার্ফ':'scarf','চশমা':'glasses','রোদচশমা':'sunglasses','ব্যান্ডানা':'bandana','কলার':'collar','গলার হার':'necklace','হার':'necklace','বো':'bow','मफलर':'scarf','गुलूबंद':'scarf','चश्मा':'glasses','धनुष':'bow'};
 /** Read colour/pose/accessory words (BN/HI) out of a phrase in any
  * order. A colour right before an accessory colours the accessory,
@@ -1659,10 +1663,13 @@ function bnHiDirectionWords(text:string):{colour:string;pose:string;accessory:st
  return {colour,pose,accessory:uniq.length?' with a '+uniq.join(' and '):''};
 }
 function planBnHiCountedVectorPrompt(prompt:string,detail=true):VectorDrawingDirection|null{
- const m=prompt.trim().replace(/[।.]$/,'').match(/^(দুটি|দুইটা|দুই|তিনটি|তিনটা|তিন|চারটি|চারটা|চার|পাঁচটি|পাঁচটা|পাঁচ|दो|तीन|चार|पाँच|पांच)\s+(.+)$/u);
+ const m=prompt.trim().replace(/[।.]$/,'').match(/^(দুটি|দুইটা|দুই|তিনটি|তিনটা|তিন|চারটি|চারটা|চার|পাঁচটি|পাঁচটা|পাঁচ|ছয়টি|ছয়টা|ছয়|दो|तीन|चार|पाँच|पांच|छह)\s+(.+)$/u);
  if(!m)return null;
- const count={'দুটি':2,'দুইটা':2,'দুই':2,'তিনটি':3,'তিনটা':3,'তিন':3,'চারটি':4,'চারটা':4,'চার':4,'পাঁচটি':5,'পাঁচটা':5,'পাঁচ':5,'दो':2,'तीन':3,'चार':4,'पाँच':5,'पांच':5}[m[1]]!;
+ const count={'দুটি':2,'দুইটা':2,'দুই':2,'তিনটি':3,'তিনটা':3,'তিন':3,'চারটি':4,'চারটা':4,'চার':4,'পাঁচটি':5,'পাঁচটা':5,'পাঁচ':5,'ছয়টি':6,'ছয়টা':6,'ছয়':6,'दो':2,'तीन':3,'चार':4,'पाँच':5,'पांच':5,'छह':6}[m[1]]!;
  const rest=m[2].trim();
+ // Mixed count ("দুটি গরিলা আর তিনটি কোয়ালা") belongs to the mixed
+ // path — never swallow it as two of the second subject.
+ if(/(আর|এবং|और)\s+(দুটি|দুই|তিনটি|তিন|চারটি|চার|পাঁচটি|পাঁচ|ছয়টি|ছয়|दो|तीन|चार|पाँच|पांच|छह)\s/u.test(rest))return null;
  // Subject may lead ("দুটি গরিলা লাল স্কার্ফ পরা") or follow the
  // colour/pose/accessory words ("দুটি লাল স্কার্ফ পরা গরিলা",
  // round 9). Longest subject word wins (লাল পান্ডা over পান্ডা).
@@ -1678,17 +1685,58 @@ function planBnHiCountedVectorPrompt(prompt:string,detail=true):VectorDrawingDir
   return composeScene(prompt,Array.from({length:count},()=>one),'side by side',count===3);
  }catch{return null;}
 }
+/** Mixed BN/HI counted scene (round 10: "দুটি গরিলা আর তিনটি
+ * কোয়ালা", "दो गोरिल्ला और तीन कोआला"): each side is a BN/HI
+ * counted phrase; flatten every copy into one row like the EN
+ * mixed path. */
+function planMixedBnHiCountedVectorPrompt(prompt:string):VectorDrawingDirection|null{
+ const segments=prompt.split(/\s+(?:আর|এবং|और)\s+|\s*,\s*/u).map(x=>x.trim()).filter(Boolean);
+ if(segments.length<2||segments.length>3)return null;
+ if(!segments.some(x=>/^(দুটি|দুই|তিনটি|তিন|চারটি|চার|পাঁচটি|পাঁচ|ছয়টি|ছয়|दो|तीन|चार|पाँच|पांच|छह)\s/u.test(x)))return null;
+ const directions:VectorDrawingDirection[]=[];
+ for(const segment of segments){
+  const counted=planBnHiCountedVectorPrompt(segment,false);
+  if(counted){
+   // Unpack the counted scene's copies back into single directions
+   // is not possible; instead re-plan the segment's subject once
+   // per count word by composing counted scenes side by side is
+   // nested — so count copies from its groups and rebuild singles.
+   const n=counted.groups?.length??1;
+   const single=planBnHiSingle(segment);
+   if(!single)return null;
+   for(let i=0;i<n;i++)directions.push(single);
+  }else{
+   const single=planBnHiSingle(segment);
+   if(!single)return null;
+   directions.push(single);
+  }
+ }
+ if(directions.length<2||directions.length>9)return null;
+ try{return composeScene(prompt,directions,'side by side',directions.length<=3);}catch{return null;}
+}
+/** One BN/HI subject phrase without its count word, planned. */
+function planBnHiSingle(segment:string):VectorDrawingDirection|null{
+ const rest=segment.replace(/^(দুটি|দুইটা|দুই|তিনটি|তিনটা|তিন|চারটি|চারটা|চার|পাঁচটি|পাঁচটা|পাঁচ|ছয়টি|ছয়টা|ছয়|दो|तीन|चार|पाँच|पांच|छह)\s+/u,'').trim();
+ let subject='',around=rest;
+ for(const [word,en] of Object.entries(BN_HI_COUNT_SUBJECTS).sort((a,b)=>b[0].length-a[0].length)){
+  const at=rest.indexOf(word);
+  if(at>=0){subject=en;around=(rest.slice(0,at)+' '+rest.slice(at+word.length)).trim();break;}
+ }
+ if(!subject)return null;
+ const d=bnHiDirectionWords(around);
+ try{return planSingleVectorPrompt((d.colour?d.colour+' ':'')+subject+(d.pose?' '+d.pose:'')+d.accessory,false);}catch{return null;}
+}
 /** Mixed counted scene ("two red elephants and three scooters"):
  * flatten every copy into one row instead of nesting counted
  * scenes inside half-slots, which shrank everything to a strip. */
 function planMixedCountedVectorPrompt(prompt:string):VectorDrawingDirection|null{
  const segments=prompt.split(/\s+and\s+|\s*,\s*(?:and\s+)?/i).map(x=>x.trim()).filter(Boolean);
  if(segments.length<2||segments.length>3)return null;
- if(!segments.some(x=>/^(?:a\s+)?(two|three|four|five|pair of)\s+/i.test(x)))return null;
+ if(!segments.some(x=>/^(?:a\s+)?(two|three|four|five|six|pair of)\s+/i.test(x)))return null;
  const directions:VectorDrawingDirection[]=[];
  for(const segment of segments){
-  const m=segment.match(/^(?:a\s+)?(two|three|four|five|pair of)\s+(.+?)\.?$/i);
-  const count=m?(m[1].toLowerCase()==='pair of'?2:{two:2,three:3,four:4,five:5}[m[1].toLowerCase() as 'two'|'three'|'four'|'five']):1;
+  const m=segment.match(/^(?:a\s+)?(two|three|four|five|six|pair of)\s+(.+?)\.?$/i);
+  const count=m?(m[1].toLowerCase()==='pair of'?2:{two:2,three:3,four:4,five:5,six:6}[m[1].toLowerCase() as 'two'|'three'|'four'|'five'|'six']):1;
   const rest=(m?m[2]:segment).trim();
   const singular=rest.replace(/\b(\w+?)(ies|(s|x|z|ch|sh)es|s)\b$/i,(_w,stem,suf)=>suf.toLowerCase()==='ies'?stem+'y':stem);
   let one:VectorDrawingDirection|null=null;
@@ -1696,7 +1744,7 @@ function planMixedCountedVectorPrompt(prompt:string):VectorDrawingDirection|null
   if(!one)return null;
   for(let i=0;i<count;i++)directions.push(one);
  }
- if(directions.length<2||directions.length>7)return null;
+ if(directions.length<2||directions.length>9)return null;
  try{return composeScene(prompt,directions,'side by side',directions.length<=3);}catch{return null;}
 }
 /** One subject from a long-prompt clause: clause first (colour/pose
@@ -1732,10 +1780,10 @@ function planClauseSubject(clause:string,subject:string,detail=true):VectorDrawi
  const acc2=acc?nearest(new RegExp('\\b(?:and\\s+)?(?:a\\s+)?((?:\\w+\\s+)?(?:'+
   ['scarves','scarf','bows','bow','glasses','sunglasses','collars','collar','bandanas','bandana','necklaces','necklace']
   .filter(w=>!acc[1].toLowerCase().includes(w.replace(/s$/,''))).join('|')+'))\\b','i'),64):null;
- const pose=nearest(/\b(fish in its pouch|crank turning|swinging|lowering|tongue out|quills raised|bin lifting|lifting a bin|kneeling|stitching|ejecting|sleeping|swimming|flying|running|jumping|sitting|chest-beating|digging|climbing|yawning)\b/i,30);
+ const pose=nearest(/\b(fish in its pouch|crank turning|crate raised|red light|descending|swinging|lowering|tongue out|quills raised|bin lifting|lifting a bin|kneeling|stitching|ejecting|sleeping|swimming|flying|running|jumping|sitting|chest-beating|digging|climbing|yawning)\b/i,30);
  const colour=near.toLowerCase().match(new RegExp('\\b(red|blue|green|teal|purple|orange|yellow|pink|black|white|gold|brown|grey|gray|cream|navy|coral)\\s+(?:\\w+\\s+)?'+subject.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b'));
  const accText=(a:RegExpMatchArray)=>a[1].toLowerCase().replace(/scarves$/,'scarf').replace(/bows$/,'bow').replace(/collars$/,'collar').replace(/bandanas$/,'bandana').replace(/necklaces$/,'necklace');
- let enriched=(colour?colour[1]+' ':'')+subject+(pose?' '+(pose[1].toLowerCase()==='fish in its pouch'?'with a fish in its pouch':pose[1].toLowerCase()==='crank turning'?'with its crank turning':pose[1].toLowerCase()):'')+(acc?' with a '+accText(acc):'')+(acc2?' and '+accText(acc2):'');
+ let enriched=(colour?colour[1]+' ':'')+subject+(pose?' '+(pose[1].toLowerCase()==='fish in its pouch'?'with a fish in its pouch':pose[1].toLowerCase()==='crank turning'?'with its crank turning':pose[1].toLowerCase()==='red light'?'with red light':pose[1].toLowerCase()):'')+(acc?' with a '+accText(acc):'')+(acc2?' and '+accText(acc2):'');
  // Round 9: BN/HI clause — the subject word is Bengali/Hindi, so
  // read its colour/pose/accessory words in that language instead
  // of staging a bare subject ("লাল স্কার্ফ পরা গরিলা" in a long
@@ -1748,8 +1796,13 @@ function planClauseSubject(clause:string,subject:string,detail=true):VectorDrawi
    if(en!==subject)continue;
    const wi=clause.indexOf(word);
    if(wi<0)continue;
-   const segStart=Math.max(clause.lastIndexOf(',',wi),clause.lastIndexOf('।',wi))+1;
-   const segEnds=[clause.indexOf(',',wi),clause.indexOf('।',wi)].filter(x=>x>=0);
+   // Round 10: আর/এবং/और also bound ownership — "ঘুমন্ত কোয়ালা
+   // আর লাল স্কার্ফ পরা গরিলা" in ONE sentence must not dress the
+   // koala in the scarf or put the gorilla to sleep.
+   const conjBefore=Math.max(clause.lastIndexOf(' আর ',wi),clause.lastIndexOf(' এবং ',wi),clause.lastIndexOf(' और ',wi));
+   const segStart=Math.max(clause.lastIndexOf(',',wi),clause.lastIndexOf('।',wi),conjBefore>=0?conjBefore+3:-1)+1;
+   const conjEnds=[clause.indexOf(' আর ',wi),clause.indexOf(' এবং ',wi),clause.indexOf(' और ',wi)].filter(x=>x>=0);
+   const segEnds=[clause.indexOf(',',wi),clause.indexOf('।',wi),...conjEnds].filter(x=>x>=0);
    segment=clause.slice(segStart,segEnds.length?Math.min(...segEnds):clause.length);
    break;
   }
@@ -1905,9 +1958,13 @@ export function extractStagedSubjects(prompt:string):StagedSubject[]{
   }
   return bestDist<=64?best:'';
  };
- let midIndex=0;
  const hasForeground=picked.some(({subject,at})=>/foreground/i.test(hintOf(subject,at)));
- return picked.map(({subject,at})=>{
+ // Round 10 subject-aware mid distribution: fixed subjects (house
+ // left, tree edge, foreground centre) claim their ground first,
+ // then each generic mid subject takes the candidate spot that
+ // overlaps the claimed ground least — pelican/scooter/house no
+ // longer crowd the same left corner in a four-subject scene.
+ const entries=picked.map(({subject,at})=>{
   const clause=clauses.find(c=>{const i=prompt.indexOf(c);return at>=i&&at<i+c.length;})??subject;
   const hint=hintOf(subject,at);
   const brainSky=new Set(['bat','toucan','parrot','peacock','owl','helicopter','kite','puffin','parachute']);
@@ -1915,13 +1972,37 @@ export function extractStagedSubjects(prompt:string):StagedSubject[]{
   let depth=depthOf[subject as Subject]??(brainSky.has(subject)?'sky':brainWater.has(subject)?'foreground':'mid');
   if(/foreground/.test(hint)&&depth==='mid')depth='foreground';
   if(/background/.test(hint)&&depth==='mid')depth='far';
-  const slot=stagedSlot(subject,depth,hint,midIndex,hasForeground);
-  if(depth==='mid')midIndex++;
-  const z={sky:10,far:20,mid:30,foreground:40}[depth]+midIndex;
-  const before=prompt.slice(Math.max(0,at-34),at);
-  const cm=before.match(/\b(two|three|four|five|pair of)\s+(?:[\w-]+\s+){0,3}?$/i);
-  const count=cm?(cm[1].toLowerCase()==='pair of'?2:{two:2,three:3,four:4,five:5}[cm[1].toLowerCase() as 'two'|'three'|'four'|'five']):1;
-  return {subject,clause,hint,depth,slot,z,...(count>1?{count}:{})};
+  const before=prompt.slice(Math.max(0,at-40),at);
+  const cm=before.match(/\b(two|three|four|five|six|pair of)\s+(?:[\w-]+\s+){0,3}?$/i);
+  const bnCm=before.match(/(দুটি|দুই|তিনটি|তিন|চারটি|চার|পাঁচটি|পাঁচ|ছয়টি|ছয়|दो|तीन|चार|पाँच|पांच|छह)(?:\s+\S+){0,3}?\s*$/u);
+  const count=cm?(cm[1].toLowerCase()==='pair of'?2:{two:2,three:3,four:4,five:5,six:6}[cm[1].toLowerCase() as 'two'|'three'|'four'|'five'|'six'])
+   :bnCm?({'দুটি':2,'দুই':2,'তিনটি':3,'তিন':3,'চারটি':4,'চার':4,'পাঁচটি':5,'পাঁচ':5,'ছয়টি':6,'ছয়':6,'दो':2,'तीन':3,'चार':4,'पाँच':5,'पांच':5,'छह':6}[bnCm[1]]??1):1;
+  return {subject,clause,hint,depth,count};
+ });
+ const fixed=(e:{subject:string;depth:SceneDepth})=>e.depth!=='mid'||['house','hut','farm','tree','bridge','river','wave'].includes(e.subject);
+ const claimed:Slot[]=[];
+ let midIndex=0;
+ const overlap=(a:Slot,b:Slot)=>Math.max(0,Math.min(a.right,b.right)-Math.max(a.left,b.left))
+  *Math.max(0,Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top));
+ const candidates:Slot[]=hasForeground
+  ?[{left:16,top:400,right:336,bottom:770},{left:664,top:400,right:984,bottom:770},{left:368,top:300,right:632,bottom:548},{left:96,top:252,right:340,bottom:472},{left:660,top:252,right:904,bottom:472},{left:36,top:560,right:300,bottom:830},{left:700,top:560,right:964,bottom:830}]
+  :[{left:36,top:380,right:452,bottom:800},{left:548,top:380,right:964,bottom:800},{left:330,top:318,right:670,bottom:592},{left:96,top:252,right:340,bottom:472},{left:660,top:252,right:904,bottom:472},{left:36,top:560,right:300,bottom:830},{left:700,top:560,right:964,bottom:830},{left:372,top:168,right:628,bottom:404},{left:120,top:120,right:380,bottom:360},{left:620,top:120,right:880,bottom:360}];
+ // Fixed slots claim first regardless of prompt order.
+ const slots=new Map<number,Slot>();
+ entries.forEach((e,i)=>{if(fixed(e)){const slot=stagedSlot(e.subject,e.depth,e.hint,midIndex,hasForeground);slots.set(i,slot);claimed.push(slot);}});
+ entries.forEach((e,i)=>{
+  if(slots.has(i))return;
+  let best=candidates[0]!,bestScore=Infinity;
+  candidates.forEach((cand,ci)=>{
+   const score=claimed.reduce((n,slot)=>n+overlap(cand,slot),0)+2*Math.max(0,...claimed.map(slot=>overlap(cand,slot)))+ci*900;
+   if(score<bestScore){bestScore=score;best=cand;}
+  });
+  slots.set(i,best);claimed.push(best);
+ });
+ return entries.map((e,i)=>{
+  if(e.depth==='mid')midIndex++;
+  const z={sky:10,far:20,mid:30,foreground:40}[e.depth]+midIndex;
+  return {subject:e.subject,clause:e.clause,hint:e.hint,depth:e.depth,slot:slots.get(i)!,z,...(e.count>1?{count:e.count}:{})};
  });
 }
 function stagedSlot(subject:string,depth:SceneDepth,hint:string,midIndex:number,hasForeground=false):Slot{
@@ -2038,7 +2119,7 @@ export function critiqueVectorScene(graphic:{paths:VectorPath[]}):{score:number;
 function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=0):VectorDrawingDirection|null{
  const staged=extractStagedSubjects(prompt);
  if(staged.length<3)return null;
- const variant:VectorSceneVariant=/sunset|sunrise|dusk|dawn/i.test(prompt)||/সূর্যাস্ত|সন্ধ্যা|शाम/.test(prompt)?'sunset':/night/i.test(prompt)||/রাতে|रात/.test(prompt)?'night':/monsoon|rain/i.test(prompt)||/বর্ষা|बारिश/.test(prompt)?'monsoon':'day';
+ const variant:VectorSceneVariant=/sunset|sunrise|dusk|dawn/i.test(prompt)||/সূর্যাস্ত|সন্ধ্যা|शाम|सूर्यास्त|संध्या/.test(prompt)?'sunset':/night/i.test(prompt)||/রাতে|रात/.test(prompt)?'night':/monsoon|rain/i.test(prompt)||/বর্ষা|बारिश/.test(prompt)?'monsoon':'day';
  const commands:VectorDrawingInstruction[]=[],groups:NonNullable<VectorDrawingDirection['groups']>=[],parts:VectorGenerationContract['parts'][number][]=[];
  const d=D.absolute();
  // Prompt-stated aspect ratio (e.g. "aspect ratio 3:2"): the scene is
@@ -2051,9 +2132,12 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
  const fw=framed?(ratio>=1?1000:1000*ratio):1000,fh=framed?(ratio>=1?1000/ratio:1000):1000;
  const fox=(1000-fw)/2,foy=(1000-fh)/2,fsx=fw/1000,fsy=fh/1000;
  const frameSlot=(slot:Slot):Slot=>({left:fox+slot.left*fsx,top:foy+slot.top*fsy,right:fox+slot.right*fsx,bottom:foy+slot.bottom*fsy});
- const add=(paths:VectorPath[],id:string,name:string,raw=false)=>{
+ const add=(paths:VectorPath[],id:string,name:string,raw=false,toneExempt=false)=>{
   const start=commands.length;
-  const depth:SceneDepth=/stage-ridge|stage-far/.test(id)?'far':/stage-detail|stage-fore/.test(id)?'foreground':/stage-cloud|stage-sky/.test(id)?'sky':'mid';
+  // Round 10: brain subjects keep their own colours in the
+  // foreground — the depth darkening turned the gorilla into a
+  // black mass (its body is already near-black).
+  const depth:SceneDepth=toneExempt?'mid':/stage-ridge|stage-far/.test(id)?'far':/stage-detail|stage-fore/.test(id)?'foreground':/stage-cloud|stage-sky/.test(id)?'sky':'mid';
   paths.forEach((path0,i)=>{const path=depth==='mid'||/sun|accessory/i.test(path0.name)?path0:{...path0,
    ...(path0.fill?{fill:depthToneColor(path0.fill,depth)}:{}),
    ...(path0.stroke&&path0.stroke!=='none'?{stroke:depthToneColor(path0.stroke,depth)}:{})};
@@ -2062,7 +2146,7 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
     const mx=(v:number)=>raw?v:fox+v*fsx,my=(v:number)=>raw?v:foy+v*fsy;
     return {...n,x:c(mx(n.x)),y:c(my(n.y)),...(n.in?{in:[c(mx(n.in[0])),c(my(n.in[1]))] as [number,number]}:{}),...(n.out?{out:[c(mx(n.out[0])),c(my(n.out[1]))] as [number,number]}:{})};})}});});
   if(paths.length){if(paths.length>=2)groups.push({id,name,members:paths.map((_,i)=>id+'-'+i)});
-   if(!parts.some(part=>part.name===paths[0]!.name))parts.push({name:paths[0]!.name,minPaths:1});}
+   if(!parts.some(part=>part.name===paths[0]!.name))parts.push({name:paths[0]!.name,minPaths:1,minSpan:6});}
   return start;
  };
  const bg=planVectorBackground('sky',variant,{celestial:!staged.some(s=>s.subject==='sun')});
@@ -2140,7 +2224,7 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
    ['bridge','cloud'].includes(entry.subject));
   const anchored=entry.subject==='bridge'?paths.map(path=>/pier \/ (left|right)$/i.test(path.name)
     ?{...path,nodes:path.nodes.map(n=>n.y>Math.max(...path.nodes.map(m=>m.y))-30?{...n,y:Math.min(845,n.y+150),...(n.in?{in:[n.in[0],Math.min(845,n.in[1]+150)] as [number,number]}:{}),...(n.out?{out:[n.out[0],Math.min(845,n.out[1]+150)] as [number,number]}:{})}:n)}:path):paths;
-  add(recolor(entry,anchored,tone),id,label.trim(),true);
+  add(recolor(entry,anchored,tone),id,label.trim(),true,brainSubject);
   if(entry.subject==='bridge'){const feet=anchored.filter(path=>/pier \/ (left|right)$/i.test(path.name)).flatMap(path=>{
    const xs=path.nodes.map(n=>n.x),ys=path.nodes.map(n=>n.y),cx=(Math.min(...xs)+Math.max(...xs))/2000,by=Math.max(...ys)/1000;
    return d.reflection('Staged mid / Pier reflection',cx,Math.min(by+0.005,0.755),0.13,'#22344d',4,9).map(r=>({...r,nodes:r.nodes.map(n=>({...n,y:Math.min(828,n.y)}))}));});
@@ -2164,7 +2248,7 @@ function composeStagedScene(prompt:string,plan?:VectorCompositionPlan|null,seed=
  }
  // Far: overlapping ranges when plural/silhouettes/depth, else one.
  ordered.filter(e=>e.depth==='far').forEach((e,i)=>{
-  if(e.subject==='mountain'&&/mountains|silhouettes|overlapping|depth|ranges/i.test(prompt)){
+  if(e.subject==='mountain'&&/mountains|silhouettes|overlapping|depth|ranges|layered/i.test(prompt)||e.subject==='mountain'&&/পাহাড়|पहाड़|স্তরিত|परतदार/.test(prompt)){
    // Layered rounded ridges (atmospheric depth), not sharp triangles.
    const teal=/teal|dusty blue|silhouette/i.test(prompt);
    const tones=teal?[['#a9c6c4','#86acae'],['#6d97a3','#4a6d84'],['#4d7282','#37586a']]
@@ -2353,7 +2437,7 @@ export function planVectorPrompt(prompt:string,plan?:VectorCompositionPlan|null,
   }
   deduped.sort((a,b)=>a.at-b.at);
   const picked=deduped.slice(0,8);
-  if(picked.length>=3&&(/\b(landscape|scene|composition|background|foreground|poster|illustration)\b/i.test(prompt)||/দৃশ্য|পোস্টার|পটভূমি|সামনে|ইলাস্ট্রেশন|दृश्य|पोस्टर|पृष्ठभूमि/.test(prompt))){
+  if(picked.length>=3&&(/\b(landscape|scene|composition|background|foreground|poster|illustration)\b/i.test(prompt)||/দৃশ্য|পোস্টার|পটভূমি|সামনে|ইলাস্ট্রেশন|दृश्य|पोस्टर|पृष्ठभूमि|सामने|इलस्ट्रेशन/.test(prompt))){
    const staged=composeStagedScene(prompt,plan,seed);
    if(staged)return staged;
   }
@@ -2361,8 +2445,8 @@ export function planVectorPrompt(prompt:string,plan?:VectorCompositionPlan|null,
   // detailed prompt draws two, never silently one.
   const countBefore=(f:{subject:string;at:number})=>{
    const before=prompt.slice(Math.max(0,f.at-34),f.at);
-   const m=before.match(/\b(two|three|four|five|pair of)\s+(?:[\w-]+\s+){0,3}?$/i);
-   return m?(m[1].toLowerCase()==='pair of'?2:{two:2,three:3,four:4,five:5}[m[1].toLowerCase() as 'two'|'three'|'four'|'five']):1;
+   const m=before.match(/\b(two|three|four|five|six|pair of)\s+(?:[\w-]+\s+){0,3}?$/i);
+   return m?(m[1].toLowerCase()==='pair of'?2:{two:2,three:3,four:4,five:5,six:6}[m[1].toLowerCase() as 'two'|'three'|'four'|'five'|'six']):1;
   };
   if(picked.length>=2){
    const directions=picked.flatMap(f=>{const d=planClauseSubject(f.clause,f.subject,false);return d?Array.from({length:countBefore(f)},()=>d):[];});
@@ -2384,7 +2468,7 @@ export function planVectorPrompt(prompt:string,plan?:VectorCompositionPlan|null,
  const counted=planCountedVectorPrompt(prompt)??planBnHiCountedVectorPrompt(prompt);
  if(counted)return counted;
  // Mixed counts (round 7): "two red elephants and three scooters".
- const mixed=planMixedCountedVectorPrompt(prompt);
+ const mixed=planMixedCountedVectorPrompt(prompt)??planMixedBnHiCountedVectorPrompt(prompt);
  if(mixed)return mixed;
  // Three/four grouped objects (main): split only when every segment is a
  // recognized subject; otherwise retain single-object parsing below.
@@ -2805,10 +2889,10 @@ export function planVectorScenePrompt(prompt:string):VectorScenePlan{
   [/\b(?:monsoon|in the rain|rainy)\b/i,'monsoon'],[/\b(?:festive|festival)\b/i,'festive'],[/\bminimal\b/i,'minimal']];
  for(const [rx,v] of moods)if(rx.test(text)){variant=v;text=text.replace(rx,'');break;}
  if(background==='night')variant='night';
- const counts:Record<string,number>={two:2,three:3,four:4,five:5};
+ const counts:Record<string,number>={two:2,three:3,four:4,five:5,six:6};
  const subjects:{subject:string;prompt:string}[]=[];
  for(const segment of text.split(/\s+and\s+|,/i).map(s=>s.trim()).filter(Boolean)){
-  const countMatch=segment.match(/\b(two|three|four|five)\b/i);
+  const countMatch=segment.match(/\b(two|three|four|five|six)\b/i);
   const single=segment.replace(/\b(two|three|four)\b/i,'')
    .replace(/\b(trees|houses|boats|cars|mountains|clouds|coins|books|keys|farms|rivers|bridges|factories|cities)\b/gi,
     w=>({trees:'tree',houses:'house',boats:'boat',cars:'car',mountains:'mountain',clouds:'rain cloud',coins:'coin',books:'book',keys:'key',farms:'farm',rivers:'river',bridges:'bridge',factories:'factory',cities:'city skyline'} as Record<string,string>)[w.toLowerCase()]).trim();

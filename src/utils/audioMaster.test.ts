@@ -19,3 +19,38 @@ test('quiet narration does not add ducking',()=>assert.ok(Math.abs(masterMusic(a
 test('global mute zeroes master buses and music reaction',()=>{const muted={...active,audioMuted:true};assert.deepEqual(masterGains(muted,5),{voice:0,music:0,foley:0,activity:0});assert.equal(masterMusic(muted,r).targetGain,0);});
 test('invalid narration metadata never propagates invalid gains',()=>{for(const durationSec of [NaN,Infinity,0,-1]){const q={...active,voiceover:{...active.voiceover!,durationSec,waveform:[NaN,Infinity]}};assert.equal(narrationActivity(q,5),0);assert.ok(Number.isFinite(masterGains(q,5).music));}});
 test('malformed music reaction gain is safely silent',()=>{const result=masterMusic(active,{...r,targetGain:NaN,duckReductionDb:NaN});assert.equal(result.targetGain,0);assert.ok(Number.isFinite(result.duckReductionDb));});
+test('attached PulseCut mix keeps BGM and Foley audible under speech (owner 2026-12-24)',()=>{
+ const mix={segmentIndex:0,musicLevel:.65,duckDepthDb:9,duckAttackMs:60,duckHoldMs:200,duckReleaseMs:500,duckLookaheadMs:90,foleyLevel:.65,foleyBudget:1,ambienceDb:-26,ambienceBed:'none',loudnessTargetLufs:-16,truePeakCeilingDbtp:-1,eqPocket:{freqHz:2200,gainDb:-5,q:1.4},voiceChain:{highPassHz:80,presenceGainDb:2.5,deEssDb:2,compThresholdDb:-18,compRatio:3,compAttackMs:10,compReleaseMs:220},transition:'none',transitionLevelDb:0,speechDensity:.6,silence:false,reasons:[]};
+ const proj={...p,audioVolume:1,scenes:[{id:'s',duration:10,caption:'line',pulseAudioMix:mix}]} as unknown as VideoProject;
+ const g=masterGains(proj,5);
+ assert.ok(g.activity>.5,'speech active in fixture');
+ // Full SFX peak chain: cue volume .55 x foley master x playback
+ // (no phase attenuation) x preset rendered peak (pro-soft-reveal
+ // measured .491, pro-fast-air .526) must clear ~.14 peak under
+ // voice — the old chain multiplied sqrt(music duck) and a .7
+ // phase factor and landed near .05, inaudible to the owner.
+ assert.ok(.55*g.foley*.491>=.14,`sfx peak chain ${.55*g.foley*.491}`);
+ // VoxScore speech-ducked gain ~.18 x master factor must stay hearable.
+ const music=masterMusic(proj,{timeSec:5,targetGain:.18,duckReductionDb:-9} as VoxScoreReactionState);
+ assert.ok(music.targetGain>=.07,`music final ${music.targetGain}`);
+});
+test('deep profile duck cannot bury royalty bed under speech (owner 2026-12-24)',()=>{
+ const mix={segmentIndex:0,musicLevel:.55,duckDepthDb:9,duckAttackMs:60,duckHoldMs:200,duckReleaseMs:500,duckLookaheadMs:90,foleyLevel:.65,foleyBudget:1,ambienceDb:-26,ambienceBed:'none',loudnessTargetLufs:-16,truePeakCeilingDbtp:-1,eqPocket:{freqHz:2200,gainDb:-5,q:1.4},voiceChain:{highPassHz:80,presenceGainDb:2.5,deEssDb:2,compThresholdDb:-18,compRatio:3,compAttackMs:10,compReleaseMs:220},transition:'none',transitionLevelDb:0,speechDensity:.6,silence:false,reasons:[]};
+ const proj={...p,audioVolume:1,scenes:[{id:'s',duration:10,caption:'line',pulseAudioMix:mix}]} as unknown as VideoProject;
+ // baseVolume .55 x duckFactor .22 = .12 from VoxScore, then master scaling.
+ const music=masterMusic(proj,{timeSec:5,targetGain:.12,duckReductionDb:-13,phase:'speech-duck'} as VoxScoreReactionState);
+ assert.ok(music.targetGain>=.1,`bed gain ${music.targetGain}`);
+ // Fade boundaries and intentional silence stay untouched.
+ assert.ok(masterMusic(proj,{timeSec:5,targetGain:.02,duckReductionDb:-13,phase:'fade'} as VoxScoreReactionState).targetGain<.1);
+ const silent={...proj,scenes:[{id:'s',duration:10,caption:'line',pulseAudioMix:{...mix,silence:true}}]} as unknown as VideoProject;
+ assert.equal(masterMusic(silent,{timeSec:5,targetGain:.12,duckReductionDb:-13,phase:'speech-duck'} as VoxScoreReactionState).targetGain,0);
+});
+
+test('music duck depth does not bury Foley transients (owner 2026-12-24)',()=>{
+ const base={segmentIndex:0,musicLevel:.65,duckAttackMs:60,duckHoldMs:200,duckReleaseMs:500,duckLookaheadMs:90,foleyLevel:.65,foleyBudget:1,ambienceDb:-26,ambienceBed:'none',loudnessTargetLufs:-16,truePeakCeilingDbtp:-1,eqPocket:{freqHz:2200,gainDb:-5,q:1.4},voiceChain:{highPassHz:80,presenceGainDb:2.5,deEssDb:2,compThresholdDb:-18,compRatio:3,compAttackMs:10,compReleaseMs:220},transition:'none',transitionLevelDb:0,speechDensity:.6,silence:false,reasons:[]};
+ const proj=(duckDepthDb:number)=>({...p,audioVolume:1,scenes:[{id:'s',duration:10,caption:'line',pulseAudioMix:{...base,duckDepthDb}}]}) as unknown as VideoProject;
+ assert.equal(masterGains(proj(15),5).foley,masterGains(proj(5),5).foley);
+ assert.ok(masterGains(proj(15),5).music<masterGains(proj(5),5).music,'music still ducks');
+ const silent={...p,audioVolume:1,scenes:[{id:'s',duration:10,caption:'line',pulseAudioMix:{...base,duckDepthDb:9,silence:true}}]} as unknown as VideoProject;
+ assert.equal(masterGains(silent,5).foley,0,'directed silence still zeroes foley');
+});

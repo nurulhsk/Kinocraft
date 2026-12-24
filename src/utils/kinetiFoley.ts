@@ -406,12 +406,17 @@ export function collectFoleyCuesInWindow(
   return cues;
 }
 
-/** Build once per immutable scene-array revision; preserve the original cue window rules. */
+/** Build once per immutable scene-array revision; preserve the original cue window rules.
+ * Preview lateness budget .6s: on a low-end machine a frame stall
+ * over .25s silently dropped the layer-in/out cue entirely —
+ * placed, collectable, never heard. A cue up to .6s late still
+ * lands on its layer moment; older than that is stale and dropped.
+ * Realtime export passes its own explicit budget, unaffected. */
 export function createRecentFoleyIndex(scenes: Scene[]) {
   const starts = [0];
   const durations = scenes.map(sceneDurationSec);
   for (const duration of durations) starts.push(starts[starts.length - 1] + duration);
-  return (previous: number, now: number, maxLateness = .25): ScheduledFoleyCue[] => {
+  return (previous: number, now: number, maxLateness = .6): ScheduledFoleyCue[] => {
     if (!Number.isFinite(previous) || !Number.isFinite(now) || !Number.isFinite(maxLateness) || now <= previous) return [];
     const lower = Math.max(previous, now - maxLateness - 1e-9);
     let lo = 0, hi = scenes.length;
@@ -435,7 +440,7 @@ export function createRecentFoleyIndex(scenes: Scene[]) {
 }
 
 /** Collect recent crossed cues across every scene, dropping stale events after a playback stall. */
-export function collectRecentProjectFoley(scenes:Scene[], previous:number, now:number, maxLateness=.25): ScheduledFoleyCue[] {
+export function collectRecentProjectFoley(scenes:Scene[], previous:number, now:number, maxLateness=.6): ScheduledFoleyCue[] {
   if(now<=previous) return [];
   const lower=Math.max(previous, now-maxLateness-1e-9);
   const results:ScheduledFoleyCue[]=[];
@@ -651,6 +656,20 @@ export function autoScoreSceneFoley(scene:Scene,replaceExisting=false,coordinati
  * Real-time Web Audio Procedural Synthesizer for KinetiFoley™.
  * Zero static MP3 files required — synthesizes stereo spatial, physics-coupled foley live.
  */
+/**
+ * Playback gain for one cue. Enter/exit transients pass at cue
+ * volume x master with no extra phase attenuation — the old 0.7
+ * factor was one of four stacked attenuations (cue .55 x foley
+ * master x 0.7 x preset peak ~.5) that left layer in/out sounds
+ * near .05 peak under narration (Alisha 2026-12-24: not a drop of
+ * SFX heard). Loops repeat, so they stay tucked under. A cue the
+ * user set to volume 0 is silent, not floored back up.
+ */
+export function foleyPlaybackGain(volume: number, masterVolume: number, phase: 'enter' | 'exit' | 'loop' = 'enter'): number {
+  if (!Number.isFinite(volume) || !Number.isFinite(masterVolume) || volume <= 0 || masterVolume <= 0) return 0;
+  return Math.min(0.95, volume * masterVolume * (phase === 'loop' ? 0.45 : 1));
+}
+
 export class KinetiFoleyAudioEngine {
   constructor(private readonly exportContext?: AudioContext | OfflineAudioContext, private readonly output?: AudioNode) {}
   private ctx: AudioContext | OfflineAudioContext | null = null;
@@ -728,7 +747,8 @@ export class KinetiFoleyAudioEngine {
     if (!ctx) return;
 
     const profile = computeLayerPhysicsAudioProfile(element, phase);
-    const vol = Math.max(0.02, Math.min(0.95, sfx.volume * masterVolume * (phase === 'loop' ? 0.45 : 0.7)));
+    const vol = foleyPlaybackGain(sfx.volume, masterVolume, phase);
+    if (vol <= 0) return;
     const dest = this.createOutputNode(ctx, profile.pan, vol);
     const now = scheduledTime ?? ctx.currentTime + 0.008;
 

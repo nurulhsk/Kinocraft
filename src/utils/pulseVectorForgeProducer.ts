@@ -231,6 +231,15 @@ const SUBJECTS: readonly { subject: string; rx: RegExp }[] = [
   { subject: 'forklift', rx: /\b(forklift|forklifts|fork lift)\b|ফর্কলিফ্ট|फोर्कलिफ्ट/iu },
   { subject: 'watering can', rx: /\b(watering can|watering pot)\b|ঝারি|हज़ारा|हज़ारे/iu },
   { subject: 'parachute', rx: /\b(parachute|parachutes)\b|প্যারাশুট|पैराशूट/iu },
+  // Round 10 brain subjects. Order matters: grandfather clock
+  // before wall clock (ঘড়ি), ঠেলাগাড়ি before car (গাড়ি).
+  { subject: 'grandfather clock', rx: /\b(grandfather clock|longcase clock)\b|দাদু ঘড়ি|दादा घड़ी/iu },
+  { subject: 'ferris wheel', rx: /\b(ferris wheel|big wheel|observation wheel)\b|নাগরদোলা|झूला चक्र/iu },
+  { subject: 'wheelbarrow', rx: /\b(wheelbarrow|wheel barrow)\b|ঠেলাগাড়ি|ठेला/iu },
+  { subject: 'bulldozer', rx: /\b(bulldozer|dozer)\b|বুলডোজার|बुलडोज़र/iu },
+  { subject: 'moose', rx: /\b(moose)\b|মুস|मूस/iu },
+  { subject: 'kiwi', rx: /\b(kiwi bird|kiwi)\b|কিউই পাখি|কিউই|कीवी/iu },
+  { subject: 'eggplant', rx: /\b(eggplant|aubergine|brinjal)\b|বেগুন|बैंगन/iu },
   { subject: 'flower', rx: /\b(flower|flowers|tulip|rose)\b|ফুল|फूल|phool/iu },
   { subject: 'sunflower', rx: /\b(sunflower|sunflowers)\b|সূর্যমুখী|सूरजमुखी/iu },
   { subject: 'apple', rx: /\b(apple|apples)\b|আপেল|सेब|seb/iu },
@@ -592,6 +601,8 @@ const COUNT_WORDS: [RegExp, number][] = [
   [/(?:\bthree\b|তিনটি|তিনটা|তিন|तीन|teen)(?:\s+\S+){0,5}?\s*$/iu, 3],
   [/(?:\bfour\b|চারটি|চারটা|চার|चार|chaar)(?:\s+\S+){0,5}?\s*$/iu, 4],
   [/(?:\bfive\b|পাঁচটি|পাঁচটা|পাঁচ|पाँच|पांच|paanch)(?:\s+\S+){0,5}?\s*$/iu, 5],
+  // Round 10: six counts too.
+  [/(?:\bsix\b|ছয়টি|ছয়টা|ছয়|छह|chhah)(?:\s+\S+){0,5}?\s*$/iu, 6],
 ];
 interface DetectedSubject { subject: string; index: number; count: number; accent?: string }
 /** Round 6: pose + accessory words in the caption reach the brain
@@ -642,6 +653,11 @@ function captionDirection(caption: string, subject: string, all: { subject: stri
     [/\b(swinging|swings)\b|দুলছে|झूलता|झूल रही/iu, ' swinging'],
     [/\b(lowering|lowers)\b|নামাচ্ছে|उतारता|उतार रही/iu, ' lowering'],
     [/\b(crank turning|turning the crank)\b|হাতল ঘুরছে|हैंडल घूम/iu, ' with its crank turning'],
+    // Round 10 poses.
+    [/\b(crate raised|raised crate|lifting (a |the )?crate)\b|বাক্স তুলছে|बक्सा उठा/iu, ' crate raised'],
+    [/\b(descending|floating down|drifting down)\b|নামছে|उतरता|उतर रही/iu, ' descending'],
+    [/\b(red light|stop light)\b|লাল আলো|लाल बत्ती/iu, ' with red light'],
+    [/\b(pushing dirt|blade down)\b|মাটি ঠেলছে|मिट्टी धकेल/iu, ' pushing dirt'],
   ];
   const poseHit = poses.map(([rx, name]) => { const m = rx.exec(caption); return { name, at: m?.index ?? -1, len: m?.[0].length ?? 0 }; })
     .find(hit => hit.at >= 0 && owns(hit.at, hit.len));
@@ -671,7 +687,7 @@ function captionDirection(caption: string, subject: string, all: { subject: stri
   return worn.length ? `${pose} with a ${worn.join(' and ')}` : pose;
 }
 const ROAD_WORDS = /^(road|roads|রাস্তা|रास्ता|सड़क)/iu;
-const CONCRETE_VEHICLES = new Set(['bus', 'truck', 'fire truck', 'tractor', 'helicopter', 'scooter', 'ambulance', 'train', 'rickshaw', 'bicycle', 'bullock cart', 'police car', 'ice cream van', 'cement mixer', 'excavator', 'hot dog cart', 'garbage truck', 'crane truck', 'forklift']);
+const CONCRETE_VEHICLES = new Set(['bus', 'truck', 'fire truck', 'tractor', 'helicopter', 'scooter', 'ambulance', 'train', 'rickshaw', 'bicycle', 'bullock cart', 'police car', 'ice cream van', 'cement mixer', 'excavator', 'hot dog cart', 'garbage truck', 'crane truck', 'forklift', 'bulldozer']);
 function detectSceneSubjects(caption: string): DetectedSubject[] {
   const found: (DetectedSubject & { span: [number, number]; roadOnly?: boolean })[] = [];
   for (const entry of SUBJECTS) {
@@ -823,10 +839,20 @@ export function directPulseVectorScene(request: PulseVectorForgeRequest): PulseV
   // when the stage is full, so a named crowd is never crowded out by rain.
   const settingImplied = new Set(['rain cloud', 'house', 'sun', 'tree', 'city skyline']);
   const totalCount = detected.reduce((n, d) => n + d.count, 0);
-  const ranked = totalCount <= 5 ? detected
-    : [...detected].sort((a, b) => Number(settingImplied.has(a.subject)) - Number(settingImplied.has(b.subject)));
+  // Round 10: the stage holds six, but setting-implied subjects
+  // (tree/house/rain from setting words) never eat a counted
+  // subject's slot — five counted animals plus a forest word is
+  // five subjects, not five plus a tree.
+  const concreteCount = detected.filter(d => !settingImplied.has(d.subject))
+    .reduce((n, d) => n + d.count, 0);
+  const ranked = [...detected].sort((a, b) =>
+    Number(settingImplied.has(a.subject)) - Number(settingImplied.has(b.subject)));
   let expanded: DetectedSubject[] = [];
-  for (const entry of ranked) for (let i = 0; i < entry.count && expanded.length < 5; i++) expanded.push(entry);
+  for (const entry of ranked) {
+    if (settingImplied.has(entry.subject) && concreteCount >= 5) continue;
+    for (let i = 0; i < entry.count && expanded.length < 6; i++) expanded.push(entry);
+  }
+  expanded.sort((a, b) => a.index - b.index);
   const variant = detectVariant(caption);
   const background = detectBackground(caption, detected.map(d => d.subject), variant);
   // Phase 9: template first — it drives presentation, staging and text tier.

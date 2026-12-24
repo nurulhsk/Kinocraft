@@ -970,3 +970,180 @@ test('round 9: two accessories, new-subject BN/HI accessory colour', async () =>
   assert.ok(g?.production.graphic.paths.some(p => p.name === 'Accessory / scarf' && p.fill === '#c84b54'));
   assert.ok(g?.production.graphic.paths.some(p => p.name === 'Accessory / lens'));
 });
+
+test('round 10: flaw fixes — pelican S, garbage scatter, slot spread, BN ridges, gorilla tone', async () => {
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  const pelican = paths('a pelican');
+  assert.ok(pelican.some(p => p.name === 'Body / neck crease'), 'deep S fold crease');
+  const head = pelican.find(p => p.name === 'Head')!;
+  const headCx = (Math.max(...head.nodes.map(n => n.x)) + Math.min(...head.nodes.map(n => n.x))) / 2;
+  assert.ok(headCx < 520, `head carried back over shoulders (${Math.round(headCx)})`);
+  const garbage = paths('a garbage truck lifting a bin');
+  assert.ok(garbage.filter(p => p.name === 'Detail / spilled rubbish').length >= 3);
+  assert.ok(garbage.some(p => p.name === 'Detail / falling box'));
+  const { extractStagedSubjects } = await import('./vectorPromptPlanner');
+  const four = 'A detailed flat illustration scene for a story poster with a warm sunset background and soft layered hills in the distance. A gorilla with a bow and glasses stands in the foreground, a pelican with a fish in its pouch waits beside a tall tree, a walrus rests near the path below, and a red scooter waits near a small house with glowing windows.';
+  const entries = extractStagedSubjects(four);
+  const slotOf = (s: string) => entries.find(e => e.subject === s)!.slot;
+  const overlap = (a: any, b: any) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left))
+    * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+  // No two mid subjects share a slot; pelican clears the house.
+  assert.ok(overlap(slotOf('pelican'), slotOf('house')) < 20000, 'pelican clear of house');
+  assert.ok(overlap(slotOf('pelican'), slotOf('scooter')) < 40000, 'pelican clear of scooter');
+  assert.ok(overlap(slotOf('walrus'), slotOf('scooter')) < 40000, 'walrus clear of scooter');
+  // Foreground gorilla keeps its own colour (no depth darkening).
+  const g = generateOfflineVectorFromPrompt(four).graphic;
+  const solo = paths('a gorilla').find(p => p.name === 'Body')!;
+  assert.ok(g.paths.some(p => /Body$/.test(p.name) && p.fill === solo.fill),
+    'gorilla body colour unchanged in foreground');
+  // BN scene: soft layered ridges, not mountain triangles.
+  const bnLong = 'একটা বিস্তারিত ফ্ল্যাট ইলাস্ট্রেশন দৃশ্য, গল্পের পোস্টারের জন্য, উষ্ণ সূর্যাস্তের পটভূমি আর দূরে নরম স্তরিত পাহাড়। সামনে লাল স্কার্ফ পরা একটা গরিলা লম্বা গাছের পাশে দাঁড়িয়ে আছে, ওপরে ডালে একটা ঘুমন্ত কোয়ালা বিশ্রাম নিচ্ছে, নিচে পথে একটা লাল স্কুটার অপেক্ষা করছে আর পাশে ছোট্ট বাড়ির জানালায় আলো জ্বলছে।';
+  const bn = paths(bnLong);
+  assert.ok(bn.some(p => /Ridge back/.test(p.name)), 'layered ridges in BN scene');
+  assert.ok(bn.some(p => /Ridge front/.test(p.name)));
+});
+
+test('round 10: count six, mixed BN/HI count, count + two accessories', async () => {
+  assert.equal(generateOfflineVectorFromPrompt('six pumpkins').graphic.groups?.length, 6);
+  assert.equal(generateOfflineVectorFromPrompt('ছয়টি কুমড়ো').graphic.groups?.length, 6);
+  assert.equal(generateOfflineVectorFromPrompt('छह कद्दू').graphic.groups?.length, 6);
+  for (const prompt of ['দুটি গরিলা আর তিনটি কোয়ালা', 'दो गोरिल्ला और तीन कोआला']) {
+    const g = generateOfflineVectorFromPrompt(prompt).graphic;
+    assert.equal(g.groups?.length, 5, prompt);
+    assert.equal(g.paths.filter(p => /Object \d+: Body$/.test(p.name)).length >= 5, true, prompt);
+  }
+  const three = generateOfflineVectorFromPrompt('three gorillas with a red bow and blue glasses').graphic;
+  assert.equal(three.groups?.length, 3);
+  assert.equal(three.paths.filter(p => /Accessory \/ bow$/.test(p.name) && p.fill === '#c84b54').length, 6);
+  assert.ok(three.paths.some(p => /Accessory \/ lens ring$/.test(p.name) && p.stroke === '#4379c8'));
+  const { directPulseVectorScene } = await import('./pulseVectorForgeProducer');
+  const six = directPulseVectorScene({ caption: 'Six pumpkins sat in the field.', durationSec: 4 });
+  assert.deepEqual(six?.subjects.map(s => s.subject), Array(6).fill('pumpkin'));
+  const bnMixed = directPulseVectorScene({ caption: 'বনে দুটি গরিলা আর তিনটি কোয়ালা ছিল।', durationSec: 4 });
+  assert.deepEqual(bnMixed?.subjects.map(s => s.subject),
+    ['gorilla', 'gorilla', 'koala', 'koala', 'koala']);
+});
+
+test('round 10: HI long staged, five brain subjects, BN/HI pose ownership one sentence', async () => {
+  const { extractStagedSubjects } = await import('./vectorPromptPlanner');
+  const hiLong = 'एक विस्तृत फ्लैट इलस्ट्रेशन दृश्य, कहानी के पोस्टर के लिए, गर्म सूर्यास्त की पृष्ठभूमि और दूर नरम परतदार पहाड़। सामने लाल मफलर पहना एक गोरिल्ला लंबे पेड़ के पास खड़ा है, ऊपर डाल पर एक सोता कोआला आराम कर रहा है, नीचे रास्ते पर एक लाल स्कूटर इंतज़ार कर रहा है और पास छोटे घर की खिड़कियों में रोशनी जल रही है।';
+  const hiStaged = extractStagedSubjects(hiLong).map(s => s.subject);
+  for (const subject of ['gorilla', 'koala', 'scooter', 'tree', 'house'])
+    assert.ok(hiStaged.includes(subject), subject);
+  const hiGraphic = generateOfflineVectorFromPrompt(hiLong).graphic;
+  assert.equal(hiGraphic.paths.filter(p => /Accessory \/ scarf$/.test(p.name)).length, 1);
+  assert.ok(hiGraphic.paths.some(p => /Ridge back/.test(p.name)), 'HI layered ridges');
+  // Five brain subjects in one staged scene: none buried, no error.
+  const five = 'A detailed flat illustration scene for a story poster with a warm sunset background and soft layered hills in the distance. A gorilla stands in the foreground, a moose waits beside a tall tree, a kiwi bird rests near the path below, a bulldozer waits near a small house with glowing windows, and a ferris wheel rises behind the hills.';
+  const fiveEntries = extractStagedSubjects(five);
+  for (const subject of ['gorilla', 'moose', 'kiwi', 'bulldozer', 'ferris wheel'])
+    assert.ok(fiveEntries.some(e => e.subject === subject), subject);
+  const fiveSlots = fiveEntries.filter(e => ['moose', 'kiwi', 'bulldozer', 'ferris wheel'].includes(e.subject))
+    .map(e => `${e.slot.left},${e.slot.top}`);
+  assert.equal(new Set(fiveSlots).size, 4, 'no two subjects share a slot');
+  assert.ok(generateOfflineVectorFromPrompt(five).graphic.paths.length > 150);
+  // BN/HI pose ownership: one sentence, two subjects.
+  const bnOwn = 'একটা বিস্তারিত ফ্ল্যাট ইলাস্ট্রেশন দৃশ্য, গল্পের পোস্টারের জন্য, উষ্ণ সূর্যাস্তের পটভূমি আর দূরে নরম স্তরিত পাহাড়। সামনে ঘুমন্ত কোয়ালা আর লাল স্কার্ফ পরা গরিলা গাছের পাশে দাঁড়িয়ে আছে, নিচে পথে একটা লাল স্কুটার অপেক্ষা করছে আর পাশে ছোট্ট বাড়ির জানালায় আলো জ্বলছে।';
+  const bnGraphic = generateOfflineVectorFromPrompt(bnOwn).graphic;
+  assert.equal(bnGraphic.paths.filter(p => /Accessory \/ scarf$/.test(p.name)).length, 1,
+    'only the gorilla wears the scarf');
+  assert.ok(bnGraphic.paths.some(p => /breath/.test(p.name)), 'koala sleeping');
+});
+
+test('round 10: blind subjects moose, kiwi, bulldozer, wheelbarrow, grandfather clock, ferris wheel, eggplant', async () => {
+  const names = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths.map(p => p.name).join(' ');
+  assert.ok(names('a moose').includes('Head / palm antler'));
+  assert.ok(names('a moose').includes('Head / throat bell'));
+  assert.ok(names('a kiwi bird').includes('Head / bill'));
+  assert.ok(names('a bulldozer').includes('Accent / blade'));
+  assert.ok(names('a bulldozer').includes('Detail / track'));
+  assert.ok(names('a wheelbarrow').includes('Body / tray'));
+  assert.ok(names('a grandfather clock').includes('Accent / pendulum bob'));
+  assert.ok(names('a grandfather clock').includes('Detail / dial'));
+  assert.ok(names('a ferris wheel').includes('Accent / cabin'));
+  assert.ok(names('an eggplant').includes('Accent / calyx cap'));
+  assert.ok(names('an aubergine').includes('Accent / calyx cap'));
+  const { directPulseVectorGraphic, detectSceneSubjectsForDirector } = await import('./pulseVectorForgeProducer');
+  for (const [caption, subject] of [
+    ['মুসটা বনে দাঁড়িয়ে ছিল।', 'moose'], ['কিউই পাখিটা মাটিতে খাবার খুঁজছিল।', 'kiwi'],
+    ['বুলডোজারটা মাটি ঠেলছিল।', 'bulldozer'], ['ঠেলাগাড়িতে মাটি ছিল।', 'wheelbarrow'],
+    ['দাদু ঘড়িটা টিকটিক করছিল।', 'grandfather clock'], ['নাগরদোলাটা ঘুরছিল।', 'ferris wheel'],
+    ['বেগুনটা টেবিলে ছিল।', 'eggplant'],
+    ['मूस जंगल में खड़ा था।', 'moose'], ['कीवी ज़मीन पर खाना खोज रही थी।', 'kiwi'],
+    ['बुलडोज़र मिट्टी धकेल रहा था।', 'bulldozer'], ['ठेले में मिट्टी थी।', 'wheelbarrow'],
+    ['दादा घड़ी टिकटिक कर रही थी।', 'grandfather clock'], ['झूला चक्र घूम रहा था।', 'ferris wheel'],
+    ['बैंगन मेज़ पर था।', 'eggplant'],
+  ] as [string, string][]) {
+    assert.ok(detectSceneSubjectsForDirector(caption).includes(subject), caption);
+    assert.equal(directPulseVectorGraphic({ caption, durationSec: 4 })?.subject, subject, caption);
+  }
+  // Substring traps: ঠেলাগাড়ি is not a car, দাদু ঘড়ি is not a wall clock.
+  assert.ok(!detectSceneSubjectsForDirector('ঠেলাগাড়িতে মাটি ছিল।').includes('car'));
+  assert.ok(!detectSceneSubjectsForDirector('দাদু ঘড়িটা টিকটিক করছিল।').includes('wall clock'));
+});
+
+test('round 10: pose depth — puffin flying, walrus swimming, forklift crate, parachute, red light', async () => {
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  const names = (prompt: string) => paths(prompt).map(p => p.name).join(' ');
+  assert.equal(planVectorForgeBrain('a puffin flying').pose, 'flying');
+  assert.ok(names('a puffin flying').includes('Legs / trailing'));
+  assert.ok(names('a puffin flying').includes('wind streak'));
+  assert.equal(planVectorForgeBrain('a walrus swimming').pose, 'swimming');
+  assert.ok(names('a walrus swimming').includes('Pattern / water'));
+  assert.ok(names('a walrus swimming').includes('splash drop'));
+  assert.ok(!names('a walrus swimming').includes('ice floe'));
+  assert.equal(planVectorForgeBrain('a forklift with crate raised').pose, 'raised');
+  const crateY = (prompt: string) => Math.min(...paths(prompt)
+    .find(p => p.name === 'Detail / lifted crate')!.nodes.map(n => n.y));
+  assert.ok(crateY('a forklift with crate raised') < crateY('a forklift') - 80, 'crate lifted higher');
+  assert.equal(planVectorForgeBrain('a parachute descending').pose, 'lowering');
+  assert.ok(names('a parachute descending').includes('descent streak'));
+  assert.equal(planVectorForgeBrain('a parachute swinging').pose, 'swinging');
+  assert.ok(names('a parachute swinging').includes('swing arc'));
+  const lamps = paths('a traffic light with red light').filter(p => p.name === 'Accent / lamp');
+  assert.equal(lamps[0].appearance?.opacity ?? 1, 1, 'red lamp lit');
+  assert.ok((lamps[2].appearance?.opacity ?? 1) < 1, 'green lamp dim');
+  const box = paths('a traffic light with red light').find(p => p.name === 'Body / signal box')!;
+  assert.notEqual(box.fill, '#c84b54', 'signal box is not painted red');
+  const { directPulseVectorGraphic } = await import('./pulseVectorForgeProducer');
+  for (const [caption, part] of [
+    ['পাফিনটা আকাশে উড়ছে।', /wind streak/],
+    ['ওয়ালরাসটা সমুদ্রে সাঁতার কাটছে।', /splash drop/],
+    ['ফর্কলিফ্টটা বাক্স তুলছে।', /lifted crate/],
+    ['প্যারাশুটটা আকাশ থেকে নামছে।', /descent streak/],
+    ['ট্রাফিক লাইটে লাল আলো জ্বলছে।', /Accent \/ lamp/],
+  ] as [string, RegExp][]) {
+    const drawn = directPulseVectorGraphic({ caption, durationSec: 4 });
+    assert.ok(drawn, caption);
+    assert.ok(drawn.graphic.paths.some(p => part.test(p.name)), caption);
+  }
+});
+
+test('round 10: two accessories two colours, accessory+pose on new subjects', async () => {
+  const paths = (prompt: string) => generateOfflineVectorFromPrompt(prompt).graphic.paths;
+  const plan = planVectorForgeBrain('a gorilla with a red bow and blue glasses');
+  assert.deepEqual(plan.accessories, ['bow', 'glasses']);
+  assert.deepEqual(plan.accessoryColors, ['#c84b54', '#4379c8']);
+  const gorilla = paths('a gorilla with a red bow and blue glasses');
+  assert.ok(gorilla.some(p => p.name === 'Accessory / bow' && p.fill === '#c84b54'));
+  assert.ok(gorilla.some(p => p.name === 'Accessory / lens ring' && p.stroke === '#4379c8'));
+  assert.ok(!gorilla.some(p => p.name === 'Body' && p.fill === '#c84b54'), 'gorilla is not red');
+  const thing = paths('a grandfather clock with a red bow and blue glasses');
+  assert.ok(thing.some(p => p.name === 'Accessory / bow' && p.fill === '#c84b54'));
+  assert.ok(thing.some(p => p.name === 'Accessory / frame' && p.stroke === '#4379c8'));
+  for (const prompt of ['a moose with a red scarf and glasses', 'a kiwi bird with a bow',
+    'a bulldozer with glasses', 'a wheelbarrow with a scarf', 'a ferris wheel with a bow',
+    'an eggplant with glasses', 'a moose running with a blue scarf'])
+    assert.ok(paths(prompt).some(p => p.name.startsWith('Accessory')), prompt);
+  // The moose antler stays bone under a red scarf.
+  assert.ok(paths('a moose with a red scarf').some(p => p.name === 'Head / palm antler' && p.fill === '#d8c4a0'));
+  const { directPulseVectorGraphic } = await import('./pulseVectorForgeProducer');
+  for (const [caption, subject] of [
+    ['লাল স্কার্ফ পরা মুসটা বনে ছিল।', 'moose'],
+    ['चश्मा पहना कीवी ज़मीन पर थी।', 'kiwi'],
+  ] as [string, string][]) {
+    const drawn = directPulseVectorGraphic({ caption, durationSec: 4 });
+    assert.equal(drawn?.subject, subject, caption);
+    assert.ok(drawn.graphic.paths.some(p => p.name.startsWith('Accessory')), caption);
+  }
+});

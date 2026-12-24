@@ -322,6 +322,13 @@ export function replaceVectorPath(document:VectorGraphic,index:number,output:Vec
 
 export type VectorGenerationPhase='connecting'|'drawing'|'validating'|'correcting';
 
+// Chrome 142+ Local Network Access: a public HTTPS page fetching
+// loopback must declare it, or Chrome can block the call outright
+// instead of showing the one-time Allow prompt — the same shared
+// Qwen the PulseCut path (qwenModel.ts) already declares for.
+// Without this the illustration path fails on her machine even
+// with Ollama running, the model pulled and OLLAMA_ORIGINS set.
+const LOOPBACK={targetAddressSpace:'loopback'} as unknown as RequestInit;
 const localModelListError='Local Ollama did not return a readable model list. Check that Ollama is running on port 11434.';
 const localModelDrawingError='Local Ollama did not return a readable drawing response. No artwork was changed.';
 
@@ -349,7 +356,7 @@ export async function generateVectorGraphic(prompt:string, model:string, signal:
   }
   publish('connecting');
   const installed=await fetch('http://localhost:11434/api/tags',{
-    credentials:'omit',redirect:'error',signal,
+    credentials:'omit',redirect:'error',...LOOPBACK,signal,
   }).catch((e:unknown)=>{
     if(signal.aborted) throw e;
     throw new Error('Start local Ollama and allow this app origin in OLLAMA_ORIGINS. No cloud service was used.');
@@ -376,7 +383,7 @@ export async function generateVectorGraphic(prompt:string, model:string, signal:
   let correction="";
   for(let attempt=0;attempt<2;attempt++){
     publish(attempt===0?'drawing':'correcting');
-    const response=await fetch('http://localhost:11434/api/chat',{method:'POST',credentials:'omit',redirect:'error',signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({
+    const response=await fetch('http://localhost:11434/api/chat',{method:'POST',credentials:'omit',redirect:'error',...LOOPBACK,signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({
       model:exact,format:target?(revision?.mode==='shape'?SINGLE_VECTOR_REVISION_SCHEMA:SINGLE_VECTOR_REDRAW_SCHEMA):VECTOR_OUTPUT_SCHEMA,stream:false,options:{temperature:attempt ? .15 : .35,num_predict:target?3200:8000},
       messages:[{role:'system',content:VECTOR_SYSTEM_PROMPT+
         (target?'\nRevise ONLY the selected path supplied in the user data. Return exactly one path. Keep unaffected connections, placement and style unless the instruction explicitly requests a change. Neighbors are context only; never redraw or emit them. Return a single, simple path; do not add contours.':'\n'+VECTOR_COMPOUND_GENERATION_PROMPT+'\n'+VECTOR_COMPOSITION_BRIEF)+

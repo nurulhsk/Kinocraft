@@ -301,6 +301,29 @@ export function balanceCombinedMotion(
   return { tracks: out, damped: true, reason: notes.join('; ') };
 }
 
+/** Owner verdict 2026-12-24: "too much of zoom" — the subject
+ * is the full-frame world, so ANY auto scale track on it is a
+ * whole-screen zoom. Individual engines were each damped, but
+ * two paths still slipped through at object scale: the joy
+ * spring (+8%) and the cause-response accent (-6% -> +12%,
+ * a squeeze-then-swell of the entire frame). One budget now
+ * caps total auto deviation at +-4%, shape preserved by
+ * proportional damping; manual presets are untouched. */
+export function capAutoSubjectScale(
+  tracks: MotionTracks, maxDev = 0.04,
+): { tracks: MotionTracks; capped: boolean; peakBefore: number } {
+  const keys = tracks.scale ?? [];
+  const peak = keys.length ? Math.max(...keys.map(k => Math.abs(k.value - 1))) : 0;
+  if (peak <= maxDev) return { tracks, capped: false, peakBefore: peak };
+  const factor = maxDev / peak;
+  return {
+    tracks: { ...tracks, scale: keys.map(k => ({
+      ...k, value: +(1 + (k.value - 1) * factor).toFixed(4),
+    })) },
+    capped: true, peakBefore: peak,
+  };
+}
+
 /** Real voice timing (waveform verify): PulseCut scenes carry
  * caption sync, but layer timing inside a scene was a
  * proportional estimate from word position. The voiceover
@@ -1188,10 +1211,26 @@ export function planSceneMotion(input: {
     engines.push({ engine: 'MotionComposer direction', reason: returning ? 'return travels back against the journey direction'
       : journey ? 'journey travels sideways through the scene'
       : descend ? 'descent keeps sinking through the scene' : 'rising line keeps lifting through the scene' });
-  tracks = emphasisTracks(tracks, input.cueSec, duration,
-    (meaning.emotion === 'urgent' ? 0.06 : 0.04)
-    * (input.voiceEnergy == null ? 1 : 0.6 + input.voiceEnergy * 0.8));
-  engines.push({ engine: 'MotionComposer', reason: 'anticipation, settle, emphasis on the spoken cue word' });
+  // Owner verdict 2026-12-24: forcibly animated, too much zoom.
+  // The subject is the full-frame world, yet EVERY scene used to
+  // swell it +4% (urgent +6%) on the cue word whatever the line
+  // meant — a zoom pulse with no reason, scene after scene.
+  // Emphasis is now earned: grief/fear/calm lines get none (the
+  // world holds still; type and relation carry the beat), wonder
+  // a whisper, only joy/urgency/question lean in, and even then
+  // under half the old amplitude. Voice energy still scales it.
+  const emphasisAmp = meaning.emotion === 'urgent' ? 0.028
+    : meaning.emotion === 'joy' ? 0.024
+    : meaning.intent === 'question' ? 0.016
+    : meaning.emotion === 'wonder' ? 0.01 : 0;
+  if (emphasisAmp > 0) {
+    tracks = emphasisTracks(tracks, input.cueSec, duration,
+      emphasisAmp
+      * (input.voiceEnergy == null ? 1 : 0.6 + input.voiceEnergy * 0.8));
+    engines.push({ engine: 'MotionComposer', reason: `anticipation, settle, earned emphasis +${(emphasisAmp * 100).toFixed(1)}% on the spoken cue word (${meaning.emotion}/${meaning.intent})` });
+  } else {
+    engines.push({ engine: 'MotionComposer', reason: `anticipation and settle only — no emphasis pulse, a ${meaning.emotion} line does not swell the world` });
+  }
 
   // MotionPresetLibrary: the expressive preset the meaning asks
   // for, fitted to this scene's length by MotionPresetControls.
@@ -1205,8 +1244,17 @@ export function planSceneMotion(input: {
   if (presetId) {
     const fitted = fitMotionPreset(presetId, { clipDuration: duration, intensity: meaning.emotion === 'urgent' ? 1.15 : 0.9 });
     if (fitted?.scale) {
-      tracks = normalizeTracks({ ...tracks, scale: fitted.scale });
-      engines.push({ engine: 'MotionPresetLibrary', reason: `"${presetId}" fitted to the scene by meaning` });
+      // Preset amplitudes are authored for a single object the
+      // user picks (+16% growth, +12% accent, +9% double beat).
+      // Auto-cast onto the full-frame world that is the "too
+      // much zoom / forcibly animated" the owner rejected, so
+      // the auto path keeps the shape but damps deviation from
+      // rest to about a third. Manual preset choice is untouched.
+      const damped = fitted.scale.map(k => ({
+        ...k, value: +(1 + (k.value - 1) * 0.35).toFixed(3),
+      }));
+      tracks = normalizeTracks({ ...tracks, scale: damped });
+      engines.push({ engine: 'MotionPresetLibrary', reason: `"${presetId}" fitted to the scene by meaning, amplitude damped for the full-frame world` });
     }
   }
   // MotionChoreographyLibrary: cause then response when a
@@ -1330,6 +1378,12 @@ export function planSceneMotion(input: {
 
   // One screen speed: camera + subject balanced together, then
   // audited on the 60fps grid the render will actually use.
+  const capped = capAutoSubjectScale(tracks);
+  if (capped.capped) {
+    tracks = capped.tracks;
+    engines.push({ engine: 'MotionComposer scale budget',
+      reason: `auto subject scale peaked at ${(capped.peakBefore * 100).toFixed(0)}% — capped to 4% so the full-frame world never swells (owner: too much zoom)` });
+  }
   const balanced = balanceCombinedMotion(tracks, camera.motion);
   if (balanced.damped) {
     tracks = balanced.tracks;

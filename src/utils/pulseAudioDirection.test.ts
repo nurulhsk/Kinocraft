@@ -103,3 +103,4 @@ test('layer-out sounds stay few across a whole video',()=>{
  for(let i=1;i<exits.length;i++)assert.ok(exits[i].at-exits[i-1].at>=4.5,`exit gap ${exits[i].at-exits[i-1].at}`);
  assert.ok(cues.length<=16,`total movement density ${cues.length} in 60s, not a metronome`);
 });
+test('scorer-assigned narrated event is audible under voice, not capped silent',()=>{const s=scene('The train rolled past the station');s.elements=[{id:'e',type:'vector-icon',label:'Train',x:30,y:30,width:20,height:20,opacity:1,animation:'fade',delay:0} as CanvasElement];const fx=directPulseAudio([s])[0].elements[0].soundFx;assert.equal(fx?.preset,'pro-train-roll');assert.ok((fx?.volume??0)>=.45,`narrated volume ${fx?.volume}`);});

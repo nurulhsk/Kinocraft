@@ -48,6 +48,12 @@ export function directPulseAudio(scenes: readonly Scene[]): Scene[] {
   const baseScene=raised.some((e,i)=>e!==scene.elements[i])?{...scene,elements:raised}:scene;
   const cueFor=(preset:string)=>{const e=events.find(x=>x.preset===preset);return e?spokenWordTime(scene,e.wordIndex):undefined;};
   let elements=autoScoreSceneFoley(baseScene,false,{reserved,maxNew,allowCue:(element,preset)=>pulseFoleyNecessary(scene.caption,element,preset,previousCaptions),cueTime:cueFor});
+  // Scorer-assigned narrated cues were capped at .35 while speaking
+  // (autoScoreSceneFoley), then playback scales by master foley and
+  // a .7 phase factor — peak near .2 under voice, effectively
+  // inaudible, while directly assigned events below sit at
+  // .45-.55. Same event, same audibility floor either path.
+  elements=elements.map(e=>e.soundFx?.narrationCueSec!==undefined&&!scene.elements.find(o=>o.id===e.id)?.soundFx&&e.soundFx.volume<.45?{...e,soundFx:{...e.soundFx,volume:.45}}:e);
   // The scorer only proposes presets from graphic kind/label; a real
   // narrated event whose subject is visibly on stage must not die at
   // that gate. Assign it directly, on the spoken event word.

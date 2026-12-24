@@ -397,6 +397,21 @@ test('exit accelerates away instead of replaying the entrance curve', () => {
   }
 });
 
+test('owner verdict: exit travel never exceeds the entrance family', () => {
+  // Entrances were calmed (slide 8/10px, zoom from 0.94) but exits
+  // still slid 20/24px and zoomed to 0.82 — a forced gesture at
+  // every scene end. The leave must be no bigger than the arrival.
+  const end = (exitAnimation: 'slide-down-out' | 'slide-right-out' | 'zoom-out') =>
+    computeElementAnimationState(
+      { animation: 'none' as const, delay: 0, opacity: 1, exitAnimation }, 4, 4);
+  assert.ok(Math.abs(end('slide-down-out').translateY) <= 10,
+    `slide-down-out travel ${end('slide-down-out').translateY}px`);
+  assert.ok(Math.abs(end('slide-right-out').translateX) <= 12,
+    `slide-right-out travel ${end('slide-right-out').translateX}px`);
+  assert.ok(end('zoom-out').scale >= 0.94,
+    `zoom-out scale ${end('zoom-out').scale}`);
+});
+
 test('typewriter types at a constant rate and finishes before the exit with a hold', () => {
   const text = 'x'.repeat(60);
   // Long scene: desired duration (1.6s cap) fits, rate is steady —

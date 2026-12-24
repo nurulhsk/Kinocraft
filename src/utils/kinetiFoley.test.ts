@@ -5,7 +5,7 @@ import {
   collectFoleyCuesInWindow, collectRecentProjectFoley, createRecentFoleyIndex,
   computeLayerPhysicsAudioProfile,
   createDefaultLayerSoundFx,
-  FOLEY_PRESETS,
+  FOLEY_PRESETS, foleyPlaybackGain,
 } from './kinetiFoley';
 import type { CanvasElement, Scene } from '../types/studio';
 
@@ -162,6 +162,9 @@ test('recent global Foley cues span short scenes without replaying stale events'
   assert.deepEqual(collectRecentProjectFoley(scenes,.1,1.05).map(c=>c.element.id),['recent','new']);
   assert.deepEqual(collectRecentProjectFoley(scenes,1.05,1.1),[]);
   assert.deepEqual(collectRecentProjectFoley(scenes,1.1,1.05),[]);
+  // A .5s frame stall (low-end preview) must not silence the cue;
+  // only truly stale cues drop.
+  assert.deepEqual(collectRecentProjectFoley(scenes,.44,1.0).map(c=>c.element.id),['recent','new']);
 });
 
 
@@ -210,3 +213,15 @@ test('smart scoring preserves muted and locked effects, attenuates caption inter
  assert.deepEqual(indexed(2,1),[]);
  assert.deepEqual(createRecentFoleyIndex([])(0,1),[]);
  });
+
+test('enter/exit cue gain has no extra phase attenuation (owner 2026-12-24)',()=>{
+ // Directed cue .55 through a typical foley master .585 must reach
+ // the preset at .32, so a .49-peak movement preset lands ~.16
+ // peak under voice instead of the old .7-factored ~.05 chain.
+ assert.ok(Math.abs(foleyPlaybackGain(.55,.585,'enter')-.32175)<1e-9);
+ assert.equal(foleyPlaybackGain(.55,.585,'exit'),foleyPlaybackGain(.55,.585,'enter'));
+ assert.ok(foleyPlaybackGain(.55,.585,'loop')<foleyPlaybackGain(.55,.585,'enter'),'loops stay tucked');
+ assert.equal(foleyPlaybackGain(0,.585,'enter'),0,'user volume 0 is silent');
+ assert.equal(foleyPlaybackGain(.55,0,'enter'),0);
+ assert.equal(foleyPlaybackGain(1,1,'enter'),.95,'cap holds');
+});

@@ -20,14 +20,23 @@ export function narrationActivity(p:VideoProject,t:number):number{
  const peak=Math.max(sample(t+.08),sample(t),sample(t-.12)*.85,sample(t-.25)*.5);
  return unit((peak-.07)/.28,0);
 }
+// SFX peak chain (measured 2026-12-24, Alisha: no SFX heard at
+// layer in/out/transition): directed cue volume ~.55 x this foley
+// master x playback phase factor x preset's own rendered peak
+// (movement presets peak .30-.58, RMS .07-.14). The old chain also
+// multiplied sqrt(music duck) here — duckDepthDb is the MUSIC bed's
+// speech duck, and applying it to short Foley transients buried
+// them near .05 peak / .015 RMS under narration. Foley level is
+// already directed under voice via cue volume + foleyLevel, so no
+// second duck; directed silence still zeroes it.
 export function masterGains(p:VideoProject,t:number){
- const c=normalizeAudioMaster(p.audioMaster);if(p.audioMuted)return {voice:0,music:0,foley:0,activity:0};if(!c.enabled){const m=pulseAudioMixAt(p,t);if(!m)return {voice:unit(p.audioVolume),music:1,foley:unit(p.audioVolume),activity:0};const activity=pulseNarrationActivity(p,t,m),duck=Math.pow(10,-m.duckDepthDb*activity/20);return {voice:unit(p.audioVolume)*.9*pulseVoiceTrim(p,m),music:m.silence?0:m.musicLevel*.9*duck,foley:m.silence?0:unit(p.audioVolume)*m.foleyLevel*.9*Math.sqrt(duck),activity};}
+ const c=normalizeAudioMaster(p.audioMaster);if(p.audioMuted)return {voice:0,music:0,foley:0,activity:0};if(!c.enabled){const m=pulseAudioMixAt(p,t);if(!m)return {voice:unit(p.audioVolume),music:1,foley:unit(p.audioVolume),activity:0};const activity=pulseNarrationActivity(p,t,m),duck=Math.pow(10,-m.duckDepthDb*activity/20);return {voice:unit(p.audioVolume)*.9*pulseVoiceTrim(p,m),music:m.silence?0:m.musicLevel*.9*duck,foley:m.silence?0:unit(p.audioVolume)*m.foleyLevel*.9,activity};}
  const activity=c.voice>0&&p.audioVolume>0?narrationActivity(p,t):0;
  return {voice:unit(p.audioVolume)*c.voice*c.headroom,music:c.music*c.headroom*(1-activity*c.musicDuck),foley:unit(p.audioVolume)*c.foley*c.headroom*(1-activity*c.foleyDuck),activity};
 }
 export function masterMusic(p:VideoProject,r:VoxScoreReactionState):VoxScoreReactionState{
  if(p.audioMuted)return {...r,targetGain:0};
- if(!p.audioMaster?.enabled){const m=pulseAudioMixAt(p,r.timeSec);if(!m)return r;const g=masterGains(p,r.timeSec);const existing=Number.isFinite(r.duckReductionDb)?Math.min(1,Math.pow(10,r.duckReductionDb/20)):1;const residual=existing>0?Math.min(1,Math.pow(10,-m.duckDepthDb*g.activity/20)/existing):1;const factor=m.silence?0:.9*m.musicLevel*residual;return {...r,targetGain:unit(r.targetGain,0)*factor,vocalPocketCutDb:Math.min(Number.isFinite(r.vocalPocketCutDb)?r.vocalPocketCutDb:0,m.eqPocket.gainDb*g.activity),pocketFrequencyHz:m.eqPocket.freqHz,pocketQ:m.eqPocket.q,duckReductionDb:(Number.isFinite(r.duckReductionDb)?Math.min(0,r.duckReductionDb):0)+20*Math.log10(Math.max(.0001,factor))};}
+ if(!p.audioMaster?.enabled){const m=pulseAudioMixAt(p,r.timeSec);if(!m)return r;const g=masterGains(p,r.timeSec);const existing=Number.isFinite(r.duckReductionDb)?Math.min(1,Math.pow(10,r.duckReductionDb/20)):1;const residual=existing>0?Math.min(1,Math.pow(10,-m.duckDepthDb*g.activity/20)/existing):1;const factor=m.silence?0:.9*m.musicLevel*residual;const scaled=unit(r.targetGain,0)*factor;const floored=!m.silence&&scaled>0&&r.phase!=='fade'?Math.max(scaled,.1):scaled;return {...r,targetGain:floored,vocalPocketCutDb:Math.min(Number.isFinite(r.vocalPocketCutDb)?r.vocalPocketCutDb:0,m.eqPocket.gainDb*g.activity),pocketFrequencyHz:m.eqPocket.freqHz,pocketQ:m.eqPocket.q,duckReductionDb:(Number.isFinite(r.duckReductionDb)?Math.min(0,r.duckReductionDb):0)+20*Math.log10(Math.max(.0001,factor))};}
  const c=normalizeAudioMaster(p.audioMaster);
  const activity=masterGains(p,r.timeSec).activity;
  // Share the ducking budget: apply only the attenuation not already supplied by VoxScore.
