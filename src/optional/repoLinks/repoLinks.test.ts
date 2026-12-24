@@ -122,8 +122,8 @@ test('engine bridge makes scenes visibly different, sync and content untouched',
   // No two consecutive scenes share a background, transition or frame.
   for (let i = 1; i < bridged.length; i++) {
     assert.notEqual(bridged[i].backgroundGradient, bridged[i - 1].backgroundGradient);
-    assert.notEqual(bridged[i].transition, bridged[i - 1].transition);
     assert.notEqual(bridged[i].transition, 'cut');
+    assert.ok((bridged[i].transitionDuration ?? 0) >= 0.7, 'smooth, not jittery-short');
   }
   assert.ok(bridged.every(s => s.elements.some(e => e.label.startsWith('Director background'))));
   assert.ok(bridged.every(s => !s.elements.some(e => e.label.startsWith('Repo variety'))));
@@ -529,9 +529,10 @@ test('long holdout: every scene directed, distinct, frameless, sync exact (owner
     assert.ok(subject, `scene ${i + 1} has meaning object`);
     assert.equal(subject?.diagram, true, 'frameless: no inner card');
     assert.ok(!decodeURIComponent(subject?.imageUrl ?? '').includes('<rect width="480" height="300"'), 'no rectangle background in art');
-    const kicker = s.elements.find(e => e.label === 'Director kicker');
-    assert.ok(kicker && kicker.zIndex > (subject?.zIndex ?? 0), 'kicker clear on top');
-    assert.equal(kicker?.bgColor, 'transparent', 'no kicker pill/card');
+    assert.ok(!s.elements.some(e => e.label === 'Director kicker'), 'no internal style label on canvas');
+    const head = s.elements.find(e => e.type === 'heading');
+    assert.ok(head && head.text !== s.caption, 'headline is designed phrase, not caption duplicate');
+    assert.ok((subject?.delay ?? 9) <= 0.2, 'visual present at caption start, not a line late');
     fingerprints.add(JSON.stringify([s.backgroundGradient,
       s.elements.map(e => [e.label, e.x, e.y, e.width, e.imageUrl])]));
   });
@@ -543,4 +544,23 @@ test('long holdout: every scene directed, distinct, frameless, sync exact (owner
     const head = s.elements.find(e => e.type === 'heading');
     assert.ok(subject && head && subject.y > head.y + head.height, 'vertical stacked, no overlap');
   });
+});
+
+test('v7 meaning composition: relation subjects, calm transitions', () => {
+  const mk = (caption: string) => ({ ...scene(caption, 4), transition: 'cut',
+    backgroundType: 'solid', backgroundColor: '#101820', elements: [] }) as unknown as Scene;
+  const input = [
+    mk('The lighthouse keeper climbed the harbour wall at dawn'),
+    mk('The farmer cut golden wheat in the field'),
+    mk('Soft music played inside the small cafe'),
+    mk('Then everything went quiet for a while'),
+  ];
+  const { scenes: b } = enhanceGeneratedScenes(input, '16:9');
+  const labels = b.map(s => s.elements.find(e => e.label.startsWith('Director subject'))?.label);
+  assert.match(labels[0] ?? '', /Lighthouse/);
+  assert.match(labels[1] ?? '', /Farm/);
+  assert.match(labels[2] ?? '', /Music|Café/);
+  assert.ok(labels.every(Boolean), 'every scene has a visual');
+  assert.equal(b[3].transition, 'dissolve', 'no random transition');
+  assert.ok(b.every(s => s.elements.some(e => e.label === 'Director background v7')));
 });

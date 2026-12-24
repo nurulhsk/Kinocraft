@@ -207,7 +207,18 @@ export default function App() {
     let live = true;
     setSaveStatus('Loading projects…');
     loadProjects(recoverBackup, allowMissingMedia).then(async restored => {
-      const recovered = await recoverLegacyVoiceovers(restored ?? loadInitialProjects());
+      const recoveredRaw = await recoverLegacyVoiceovers(restored ?? loadInitialProjects());
+      // New Director version re-directs existing generated projects on
+      // reload (owner: old project kept double frame / wrong visuals).
+      // Captions, durations and voiceover sync are untouched by bridge.
+      const recovered = recoveredRaw.map(proj => {
+        const generated = Boolean(proj.voiceover?.audioUrl) ||
+          proj.scenes.some(sc => sc.elements.some(e => /^(Director|Repo) /.test(e.label)));
+        const current = proj.scenes.every(sc => sc.elements.some(e => e.label === 'Director background v7'));
+        if (!generated || current || !proj.scenes.some(sc => sc.caption.trim())) return proj;
+        try { return { ...proj, scenes: enhanceGeneratedScenes(proj.scenes, proj.aspectRatio).scenes }; }
+        catch { return proj; }
+      });
       if (!live) return;
       setProjects(recovered); setActiveProjectId(recovered[0].id);
       setStorageReady(true);

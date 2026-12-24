@@ -20,13 +20,13 @@ function cameraFor(caption: string): CameraMotion {
   const base = { easing: 'smooth' as const, start: 0, end: 85 };
   switch (preset.id) {
     case 'slow-push':
-      return { ...base, enabled: true, from: { x: 50, y: 50, zoom: 1 }, to: { x: 50, y: 50, zoom: 1.18 } };
+      return { ...base, enabled: true, from: { x: 50, y: 50, zoom: 1 }, to: { x: 50, y: 50, zoom: 1.06 } };
     case 'pull-back':
-      return { ...base, enabled: true, from: { x: 50, y: 50, zoom: 1.18 }, to: { x: 50, y: 50, zoom: 1 } };
+      return { ...base, enabled: true, from: { x: 50, y: 50, zoom: 1.06 }, to: { x: 50, y: 50, zoom: 1 } };
     case 'descent-slide':
-      return { ...base, enabled: true, from: { x: 50, y: 42, zoom: 1.08 }, to: { x: 50, y: 58, zoom: 1.08 } };
+      return { ...base, enabled: true, from: { x: 50, y: 47, zoom: 1.03 }, to: { x: 50, y: 53, zoom: 1.03 } };
     case 'lateral-drift':
-      return { ...base, enabled: true, from: { x: 42, y: 50, zoom: 1.08 }, to: { x: 58, y: 50, zoom: 1.08 } };
+      return { ...base, enabled: true, from: { x: 46, y: 50, zoom: 1.03 }, to: { x: 54, y: 50, zoom: 1.03 } };
     default: // locked-hold: statement/number lands, camera stays
       return { ...base, enabled: false, from: { x: 50, y: 50, zoom: 1 }, to: { x: 50, y: 50, zoom: 1 } };
   }

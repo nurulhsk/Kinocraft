@@ -20,7 +20,7 @@ export const TRANSITION_PRESETS: TransitionPreset[] = [
   { id: 'directional-wipe', transition: 'wipe', duration: 0.55, direction: 'left', audioOffsetFrames: 3, reason: 'comparison/before-after directional wipe' },
   { id: 'blur-crossfade', transition: 'blur-dissolve', duration: 0.8, direction: 'none', audioOffsetFrames: 4, reason: 'memory/darkness morph dissolve' },
   { id: 'dip-chapter', transition: 'dip-black', duration: 0.8, direction: 'none', audioOffsetFrames: 0, reason: 'chapter turn into a new world' },
-  { id: 'continuity-dissolve', transition: 'dissolve', duration: 0.55, direction: 'none', audioOffsetFrames: 3, reason: 'same-world continuity dissolve' },
+  { id: 'continuity-dissolve', transition: 'dissolve', duration: 0.85, direction: 'none', audioOffsetFrames: 3, reason: 'same-world continuity dissolve' },
   { id: 'push-left', transition: 'slide', duration: 0.55, direction: 'left', audioOffsetFrames: 3, reason: 'journey continues sideways' },
 ];
 const preset = (id: string) => TRANSITION_PRESETS.find(p => p.id === id)!;
@@ -34,7 +34,7 @@ export function chooseTransition(prev: Scene, next: Scene, index: number): Trans
   if (/before|after|versus|vs\.?|compared|instead|but now/.test(b)) return preset('directional-wipe');
   if (/dark|gone|forever|memory|remember|dream|night/.test(b)) return preset('blur-crossfade');
   if (/reveal|look|see|inside|closer|zoom|discover/.test(b)) return preset('zoom-through');
-  return preset(index % 2 ? 'push-left' : 'continuity-dissolve');
+  return preset('continuity-dissolve'); // calm default: no random slide/wipe she never asked for
 }
 export function sceneCues(scene: Scene): SceneCue[] {
   const d = Math.max(0.5, scene.duration);

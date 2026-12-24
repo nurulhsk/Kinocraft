@@ -1,9 +1,8 @@
 import type { CanvasElement, Scene, TransitionType } from '../../types/studio';
 import { applyCameraTransitionPlan } from './applyPlan';
 import { qualityGateSummary } from './qualityGate';
-import { subjectArtElement, subjectForCaption } from './subjectVisual';
+import { subjectArtElement, subjectForCaption, subjectsForCaption } from './subjectVisual';
 import { chooseDesignWorld } from './director';
-import { keywordAnchor, storyboardShots } from './repoCapabilities';
 
 /**
  * Engine bridge (owner 2026-12-23: "Integrate them with PulseCut
@@ -63,7 +62,6 @@ const MEANING_PALETTE: [RegExp, number][] = [
   [/\b(?:deep|depth|below|under|meters|metres)\b|ocean floor/i, 1],
   [/\b(?:future|technology|network|digital|space|mars|star|stars)\b/i, 0],
 ];
-const TRANSITION_CYCLE: TransitionType[] = ['dissolve', 'slide', 'zoom', 'wipe', 'blur-dissolve', 'slide-up'];
 
 function paletteFor(scene: Scene, index: number, previous: Palette | null): Palette {
   const meaning = MEANING_PALETTE.find(([rx]) => rx.test(scene.caption))?.[1];
@@ -104,6 +102,19 @@ function mixHex(a: string, b: string, t: number): string {
   const pa = [1, 3, 5].map(i => parseInt(a.slice(i, i + 2), 16));
   const pb = [1, 3, 5].map(i => parseInt(b.slice(i, i + 2), 16));
   return '#' + pa.map((v, i) => Math.round(v + (pb[i] - v) * t).toString(16).padStart(2, '0')).join('');
+}
+
+/** Designed typography: a short meaning phrase set large, interacting
+ * with the caption — never the whole caption duplicated as a title.
+ * Numbers and the named subject lead; stopwords fall away. */
+const STOP = new Set('the a an and or but of to in on at for with from by is are was were be been it its this that these those as into over under after before when while who whom what why how not no yes do does did have has had will would can could should may might i you he she we they my your his her our their me him them us one two'.split(' '));
+export function keyPhrase(caption: string): string {
+  const words = caption.replace(/[^\p{L}\p{N},.'%\- ]/gu, ' ').split(/\s+/).filter(Boolean);
+  const num = words.find(w => /\d/.test(w));
+  const content = words.filter(w => !STOP.has(w.toLowerCase()) && w.length > 2);
+  const picked = (num ? [num, ...content.filter(w => w !== num)] : content).slice(0, 3);
+  const phrase = picked.join(' ');
+  return phrase ? phrase[0].toUpperCase() + phrase.slice(1) : caption.trim().slice(0, 40);
 }
 
 export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '16:9'): EngineBridgeResult {
@@ -163,15 +174,17 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
       // engine layers are suppressed, not stacked: one hero visual
       // in the subject zone, text in its column, kicker clear on
       // top, caption zone reserved. Locked/hidden layers untouched.
-      const captionHit = subjectForCaption(scene.caption) ?? mainSubject;
+      const hits = subjectsForCaption(scene.caption);
+      const captionHit = hits[0] ?? mainSubject;
+      const secondaryHit = hits[1] ?? null;
       const occurrence = captionHit ? (subjectSeen.get(captionHit.kind) ?? 0) : 0;
       if (captionHit) subjectSeen.set(captionHit.kind, occurrence + 1);
       const zones = layoutFor(aspect, i % 2 === 1);
       const subject = !captionHit ? null
         : { ...subjectArtElement(captionHit.kind, captionHit.label, `${scene.id}-director-subject`,
             world.accent, world.soft, zones.subject,
-            null, { treatment: world.treatment, variant: occurrence + seed + i }),
-            zIndex: 10, delay: Math.min(keywordAnchor(scene.caption, scene.duration).atSec, Math.max(0, scene.duration - 0.8)) };
+            null, { treatment: world.treatment, variant: occurrence + seed + i, secondary: secondaryHit?.kind ?? null }),
+            zIndex: 10, delay: 0.15, animation: 'fade' as const, animDuration: 0.85 };
       const visible = ownElements.filter(e => !e.hidden && !e.locked);
       const untouched = ownElements.filter(e => e.hidden || e.locked);
       // No director subject: keep the single largest engine visual
@@ -184,16 +197,15 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
       const heading = visible.find(e => e.type === 'heading' && (e.text || '').trim());
       const body = visible.find(e => e.type === 'body' && (e.text || '').trim() &&
         (e.text || '').trim() !== scene.caption.trim());
-      const headlineText = (heading?.text || scene.caption).trim();
+      const headlineText = keyPhrase(scene.caption);
       const headline: CanvasElement = {
         ...(heading ?? {} as CanvasElement),
         id: heading?.id ?? `${scene.id}-director-headline`,
         type: 'heading', label: heading?.label ?? 'Director headline',
         text: headlineText, ...zones.text,
         color: world.ink, fontFamily: world.font,
-        fontSize: headlineText.length > 70 ? 36 : headlineText.length > 42 ? 44 : 54,
-        opacity: 1, animation: heading?.animation ?? 'fade',
-        delay: heading?.delay ?? 0.1, animDuration: heading?.animDuration ?? 0.5,
+        fontSize: headlineText.length > 26 ? 52 : headlineText.length > 16 ? 64 : 78,
+        opacity: 1, animation: 'fade', delay: 0.05, animDuration: 0.85,
         zIndex: 20, hidden: false,
       } as CanvasElement;
       const bodyEl: CanvasElement | null = body ? {
@@ -202,21 +214,11 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
         color: world.ink, fontFamily: world.font,
         fontSize: Math.min(body.fontSize || 28, 28), zIndex: 20,
       } : null;
-      const kickerText = captionHit?.label ?? world.name;
-      const kicker: CanvasElement = {
-        id: `${scene.id}-director-kicker`, type: 'body', label: 'Director kicker',
-        text: kickerText.toUpperCase(), x: zones.kicker.x, y: zones.kicker.y,
-        width: Math.min(zones.kicker.width, 10 + kickerText.length * 1.7),
-        height: zones.kicker.height,
-        color: world.accent, bgColor: 'transparent',
-        fontFamily: world.font, fontSize: 20, opacity: 1,
-        animation: world.motion.card, delay: 0.05, animDuration: world.motion.duration, zIndex: 30,
-      } as CanvasElement;
       // Grid invariant: kicker/text/subject zones must not overlap.
-      if (overlaps(kicker, zones.subject) || overlaps(zones.text, zones.subject))
+      if (overlaps(zones.text, zones.subject))
         throw new Error('director layout zones overlap');
       next.elements = [
-        { id: `${scene.id}-director-pattern`, type: 'pattern-visual', label: `Director background: ${world.name}`,
+        { id: `${scene.id}-director-pattern`, type: 'pattern-visual', label: 'Director background v7',
           x: 0, y: 0, width: 100, height: 100, color: world.soft, bgColor: bgPair[0],
           patternKind: world.pattern, visualSeed: seed + i * 7, fontSize: 16, opacity: world.patternOpacity,
           animation: 'fade', delay: 0, animDuration: 0.5, zIndex: -11 } as CanvasElement,
@@ -225,7 +227,6 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
         ...(bodyEl ? [bodyEl] : []),
         ...(hero ? [{ ...hero, ...zones.subject, zIndex: 10 }] : []),
         ...(subject ? [subject] : []),
-        kicker,
       ];
       changed = true;
       next.backgroundImage = undefined;
@@ -246,19 +247,17 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
       next.cameraMotion = camera;
     }
 
-    // Transition: earned plan, rotated when it repeats; manual kept.
+    // Transition: earned by meaning only (comparison wipe, descent
+    // push, reveal zoom, memory blur, chapter dip); otherwise a calm
+    // dissolve. No random rotation she never asked for.
     if (i > 0 && scene.transitionSource !== 'manual') {
-      let transition = plan.transition;
-      if (transition === previousTransition || transition === 'cut')
-        transition = TRANSITION_CYCLE[i % TRANSITION_CYCLE.length];
-      if (transition === previousTransition)
-        transition = TRANSITION_CYCLE[(i + 1) % TRANSITION_CYCLE.length];
+      const transition = plan.transition === 'cut' ? 'dissolve' : plan.transition;
       previousTransition = transition;
       if (scene.transition !== transition) changed = true;
       next.transition = transition;
-      next.transitionDuration = plan.transitionDuration ?? scene.transitionDuration ?? 0.55;
+      next.transitionDuration = Math.max(0.7, plan.transitionDuration ?? 0.85);
       next.transitionSource = 'smart';
-      next.transitionReason = `repo-tools variety: ${transition} into scene ${i + 1}`;
+      next.transitionReason = plan.transitionReason ?? 'continuity dissolve';
     } else if (
       scene.transitionDuration !== undefined &&
       (scene.transitionDuration < 0.2 || scene.transitionDuration > 1.5)
