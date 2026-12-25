@@ -14,7 +14,7 @@ import { AnimatedGraphicCanvas } from './AnimatedGraphicCanvas';
 import { ParticleCanvas } from './ParticleCanvas';
 import { sceneCaptionTiming } from '../utils/subtitles';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { sameLayerVisual, sortStageLayers } from '../utils/stageLayerCache';
+import { sameLayerVisual, sortStageLayers, stageLayerZIndex } from '../utils/stageLayerCache';
 import { cycleSelectionAt, isDecorativeOverlay } from '../utils/stageSelection';
 import {
   ArrowRight,
@@ -755,7 +755,7 @@ export function StageCanvas({
               )}
               {sortedPreviousElements
                 .filter((el) => !el.hidden && clipVisible(el, previousScene.duration, previousScene.duration))
-                .map((el) => {
+                .map((el, paintIndex) => {
                   // Outgoing scene keeps living through the bridge: loop
                   // life and pose continue past its end instead of a frozen
                   // snapshot that jumps when the transition starts.
@@ -769,6 +769,7 @@ export function StageCanvas({
                     key={el.id}
                     style={{
                       left: 0, top: 0,
+                      zIndex: stageLayerZIndex(paintIndex),
                       width: `${el.width}%`,
                       height: `${el.height}%`,
                       opacity: anim.opacity,
@@ -829,7 +830,7 @@ export function StageCanvas({
               // below instead of vanishing from the stage. Playback
               // and export keep exact clip visibility.
               .filter((el) => !el.hidden && (readOnly && evaluated ? clipVisible(el, sceneLocalTime, scene.duration) : true))
-              .map((sourceElement) => {
+              .map((sourceElement, paintIndex) => {
                 const el = !readOnly && dragDraft?.sceneId === scene.id && dragDraft.elementId === sourceElement.id ? {...sourceElement,...dragDraft.patch} : sourceElement;
                 const isSelected = selectedElementId === el.id && !readOnly;
                 const window = clipWindow(el, scene.duration);
@@ -896,7 +897,7 @@ export function StageCanvas({
                       top: evaluated ? 0 : `${pose.y}%`,
                       width: `${el.width}%`,
                       height: `${el.height}%`,
-                      zIndex: el.zIndex,
+                      zIndex: stageLayerZIndex(paintIndex),
                       opacity: anim.opacity,
                       filter: anim.blurPx > 0.2 ? `blur(${anim.blurPx.toFixed(1)}px)` : undefined,
                       transform: `${evaluated ? `translate3d(${pose.x*stageWidthPx/100}px, ${pose.y*stageHeightPx/100}px, 0) ` : ''}${layerTransform(el, pose.x, pose.y)} translate3d(${anim.translateX}px, ${anim.translateY}px, 0) rotate(${rot}deg) scale(${anim.scale * pose.scale * (el.flipX ? -1 : 1)}, ${anim.scale * pose.scale * (el.flipY ? -1 : 1)})`,
@@ -1541,7 +1542,7 @@ const StageElementRenderer = React.memo(function StageElementRenderer({
 
     case 'image':
       if(el.vectorForge) return <img src={cachedVectorUrl(el.vectorForge)} alt={el.label} className="w-full h-full object-contain pointer-events-none"/>;
-      if(el.diagram&&el.imageUrl) return <img src={el.imageUrl} alt={el.label} className={`w-full h-full ${el.fullBleed?'object-cover':'object-contain'} pointer-events-none`} />;
+      if(el.diagram&&el.imageUrl) return <img src={el.imageUrl} alt={el.label} className={`w-full h-full ${el.fullBleed?'object-cover':el.diagramFit==='fill'&&el.vectorGraphic?'object-fill':'object-contain'} pointer-events-none`} />;
       return (
         <div className="w-full h-full rounded-xl overflow-hidden border border-white/12 bg-[#1B1F29]">
           {el.imageUrl ? (

@@ -2,6 +2,7 @@ import type { CanvasElement, Scene, VideoProject } from '../types/studio';
 import { markManualFields, markManualSceneFields } from './manualEdit';
 import { isBackgroundLayer, type AgentElement } from './kinoAgent';
 import { normalizeTypeMotion } from './typeMotion';
+import { clipWindow } from './layerClips';
 import { getTransitionDuration, normalizeTransitionType } from './transitions';
 export type LayoutIssue = {id:string; sceneId:string; layerId?:string; title:string; detail:string; fix?:Partial<CanvasElement>};
 const textLayer=(e:CanvasElement)=>e.type==='heading'||e.type==='body';
@@ -70,6 +71,15 @@ export function contrastRatio(a?:string,b?:string){const x=rgb(a),y=rgb(b);if(!x
 // wash she rejected, not only neutral white.
 const fadedHex=(hex?:string)=>{const m=(hex??'').match(/^#([0-9a-f]{6})$/i);if(!m)return false;const n=parseInt(m[1],16);const ch=[(n>>16)&255,(n>>8)&255,n&255];return Math.max(...ch)>=235&&Math.max(...ch)-Math.min(...ch)<=24;};
 const normWords=(s?:string)=>(s??'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim().split(/\s+/).filter(Boolean);
+// Preview and export call clipMotionClock(window, sceneTime); animated
+// entrance delay is measured from the clip start, not from the scene.
+// A no-animation layer is visible as soon as its clip opens.
+const reviewStart=(e:CanvasElement,duration:number)=>{
+ const w=clipWindow(e,duration);
+ const delay=e.animation==='none'?0:Math.max(0,e.delay??0);
+ return Number.isFinite(delay)?w.start+delay:Infinity;
+};
+const reviewEnd=(e:CanvasElement,duration:number)=>clipWindow(e,duration).end;
 export function reviewScene(s:Scene,p:VideoProject):LayoutIssue[]{
  const issues:LayoutIssue[]=[];const layers=s.elements.filter(visible);const add=(key:string,title:string,detail:string,e?:CanvasElement,fix?:Partial<CanvasElement>)=>issues.push({id:`${s.id}:${e?.id??'scene'}:${key}`,sceneId:s.id,layerId:e?.id,title,detail,fix});
  for(const e of layers){const name=e.label||e.type;const raw=rect(e);const r=visualRect(e,p);if(![raw.x,raw.y,raw.w,raw.h].every(Number.isFinite)||raw.w<=0||raw.h<=0)continue;
@@ -90,8 +100,8 @@ export function reviewScene(s:Scene,p:VideoProject):LayoutIssue[]{
   // A layer whose entrance/clip window starts at or after the scene
   // ends never appears at all — the object she is waiting for is
   // simply not in the video. Her own hand-set timing is her choice.
-  const startAt=Math.max(e.delay||0,e.clipWindow?.start??0);const endAt=e.clipWindow?.end??s.duration;
-  if(!e.manualAdded&&!e.manualFields?.some(f=>f==='delay'||f==='clipWindow')&&(startAt>=s.duration||endAt<=0||(e.clipWindow&&endAt<=startAt)))add('never-appears','Layer never appears',`${name}: lands at ${startAt.toFixed(1)}s in a ${s.duration}s scene, so it is never on screen.`,e);
+  const startAt=reviewStart(e,s.duration);const endAt=reviewEnd(e,s.duration);
+  if(!e.manualAdded&&!e.manualFields?.some(f=>f==='delay'||f==='clipWindow')&&(!Number.isFinite(startAt)||startAt>=s.duration||endAt<=0||endAt<=startAt))add('never-appears','Layer never appears',`${name}: lands at ${startAt.toFixed(1)}s in a ${s.duration}s scene, so it is never on screen.`,e);
   // Landing in the last blink of the scene is barely appearing: the
   // entrance is still running when the cut takes it away.
   else if(!background&&!e.manualAdded&&!e.manualFields?.some(f=>f==='delay'||f==='clipWindow')&&startAt<s.duration&&Math.min(endAt,s.duration)-startAt<.35)add('barely-appears','Layer barely appears',`${name}: lands at ${startAt.toFixed(1)}s in a ${s.duration}s scene, so it flashes and is cut before it can be seen.`,e);
@@ -142,7 +152,7 @@ export function reviewScene(s:Scene,p:VideoProject):LayoutIssue[]{
   {
    const channels=(hex?:string)=>{const m=(hex??'').match(/^#([0-9a-f]{6})$/i);if(!m)return null;const n=parseInt(m[1],16);return [(n>>16)&255,(n>>8)&255,n&255];};
    const effective=(ground:string)=>{const fg=channels(e.color),bg=channels(ground);if(!fg||!bg)return null;const a=clamp(e.opacity,0,1);const blended='#'+fg.map((v,i)=>Math.round(v*a+bg[i]*(1-a)).toString(16).padStart(2,'0')).join('');return contrastRatio(blended,ground);};
-   const backdrop=layers.find(o=>o.id!==e.id&&isBackgroundLayer(o as unknown as AgentElement)&&coversFrame(o,p)&&o.opacity>=.9&&Math.max(startAt,Math.max(o.delay||0,o.clipWindow?.start??0))<Math.min(endAt,o.clipWindow?.end??s.duration));
+   const backdrop=layers.find(o=>o.id!==e.id&&isBackgroundLayer(o as unknown as AgentElement)&&coversFrame(o,p)&&o.opacity>=.9&&Math.max(startAt,reviewStart(o,s.duration))<Math.min(endAt,reviewEnd(o,s.duration)));
    // A backdrop stacked over the words already buries them; that
    // finding says it, contrast against a hidden ground does not.
    if(backdrop&&(backdrop.zIndex??0)>(e.zIndex??0)){/* buried, said above */}
@@ -172,7 +182,7 @@ export function reviewScene(s:Scene,p:VideoProject):LayoutIssue[]{
   // a full sentence is not typography — the few needed words are.
   else if(e.type==='heading'&&!e.manualAdded&&!e.manualFields?.includes('text')&&textWords.length>=8)add('long-headline','Headline is a sentence',`${name}: headline runs to ${textWords.length} words. Typography is the few words the line needs, not a sentence on screen.`,e);
  }
- const texts=layers.filter(textLayer);const startOf=(e:CanvasElement)=>Math.max(e.delay||0,e.clipWindow?.start??0);const endOf=(e:CanvasElement)=>e.clipWindow?.end??s.duration;const sameTime=(a:CanvasElement,b:CanvasElement)=>Math.max(startOf(a),startOf(b))<Math.min(endOf(a),endOf(b));
+ const texts=layers.filter(textLayer);const startOf=(e:CanvasElement)=>reviewStart(e,s.duration);const endOf=(e:CanvasElement)=>reviewEnd(e,s.duration);const sameTime=(a:CanvasElement,b:CanvasElement)=>Math.max(startOf(a),startOf(b))<Math.min(endOf(a),endOf(b));
  for(let i=0;i<texts.length;i++)for(let j=i+1;j<texts.length;j++){const a=texts[i],b=texts[j];if(!sameTime(a,b))continue;const ar=visualRect(a,p),br=visualRect(b,p);if(overlap(ar,br)>Math.min(ar.w*ar.h,br.w*br.h)*.12)add(`overlap-${b.id}`,'Possible text overlap',`${a.label||a.type} and ${b.label||b.type} share space and time. Check intended layering.`,a);}
  // Eyebrow and headline saying the same words twice ("THE POST
  // OFFICE" over "Post Office") is typography repeating itself, not
@@ -236,7 +246,7 @@ export function reviewScene(s:Scene,p:VideoProject):LayoutIssue[]{
  // planes and her own hand timing are not a dump.
  const arrivals=layers.filter(e=>!textLayer(e)&&e.opacity>=.35&&extentAtLeast(e,p,12,12)&&!extentAtLeast(e,p,98,98)&&!isBackgroundLayer(e as unknown as AgentElement)&&!/background effect|setting|environment|paper grain|foreground frame|midground/i.test(e.label||'')&&!e.manualAdded&&!e.manualFields?.some(f=>f==='delay'||f==='clipWindow'));
  if(!s.manualAdded&&s.duration>=3&&normWords(s.caption).length>=7&&arrivals.length>=3){
-  const starts=arrivals.map(e=>Math.max(e.delay||0,e.clipWindow?.start??0)).sort((a,b)=>a-b);
+  const starts=arrivals.map(e=>reviewStart(e,s.duration)).sort((a,b)=>a-b);
   let cluster=0,clusterAt=0;
   for(const t of starts){const n=starts.filter(v=>v>=t&&v-t<=.2).length;if(n>cluster){cluster=n;clusterAt=t;}}
   if(cluster>=3&&cluster>=arrivals.length*.75)add('all-at-once','All layers arrive at once',`${cluster} of ${arrivals.length} objects land together at ${clusterAt.toFixed(1)}s while the line is still being spoken. Each object arrives on the word that calls it, so the scene evolves inside the line instead of appearing whole.`);
@@ -275,8 +285,8 @@ export function reviewScene(s:Scene,p:VideoProject):LayoutIssue[]{
 // cast never forms the subset.
 const lineSubset=(fixed:CanvasElement[],pool:CanvasElement[],need:number,duration:number)=>{
  const found={row:false,column:false,diagonal:false};
- const startOf=(e:CanvasElement)=>Math.max(e.delay||0,e.clipWindow?.start??0);
- const endOf=(e:CanvasElement)=>e.clipWindow?.end??duration;
+ const startOf=(e:CanvasElement)=>reviewStart(e,duration);
+ const endOf=(e:CanvasElement)=>reviewEnd(e,duration);
  const judge=(layers:CanvasElement[])=>{
   if(Math.max(...layers.map(startOf))>=Math.min(...layers.map(endOf)))return;
   const cx=layers.map(e=>e.x+e.width/2),cy=layers.map(e=>e.y+e.height/2);
@@ -659,7 +669,7 @@ export function reviewProject(p:VideoProject):LayoutIssue[]{
     if(normWords(s.caption).some(w=>stillWords.has(w)))return null;
     const head=ch.pick(s);
     if(!head||head.manualAdded||head.manualFields?.some(f=>f==='delay'||f==='clipWindow'))return null;
-    return {sceneId:s.id,at:Math.max(head.delay||0,head.clipWindow?.start??0),words:normWords(s.caption).length,duration:s.duration};
+    return {sceneId:s.id,at:reviewStart(head,s.duration),words:normWords(s.caption).length,duration:s.duration};
    }).filter((v):v is {sceneId:string;at:number;words:number;duration:number}=>!!v);
    let bestArrival:{sceneId:string;count:number;at:number;minWords:number;maxWords:number;minDuration:number;maxDuration:number}|null=null;
    for(const seed of arrivals){
@@ -696,8 +706,8 @@ export function reviewProject(p:VideoProject):LayoutIssue[]{
     if(normWords(s.caption).some(w=>stillWords.has(w)))return null;
     const head=ch.pick(s);
     if(!head||head.manualAdded||head.manualFields?.some(f=>f==='delay'||f==='clipWindow'))return null;
-    const end=Math.min(head.clipWindow?.end??s.duration,s.duration);
-    const at=end<=s.duration-.35&&end>Math.max(head.delay||0,head.clipWindow?.start??0)+.35?end:null;
+    const end=reviewEnd(head,s.duration);
+    const at=end<=s.duration-.35&&end>reviewStart(head,s.duration)+.35?end:null;
     return {sceneId:s.id,at,words:normWords(s.caption).length,duration:s.duration};
    }).filter((v):v is {sceneId:string;at:number|null;words:number;duration:number}=>!!v);
    let bestDeparture:{sceneId:string;count:number;at:number;minWords:number;maxWords:number;minDuration:number;maxDuration:number}|null=null;
@@ -740,8 +750,8 @@ export function reviewProject(p:VideoProject):LayoutIssue[]{
     if(normWords(s.caption).some(w=>stillWords.has(w)))return null;
     const head=ch.pick(s);
     if(!head||head.manualAdded||head.manualFields?.some(f=>f==='delay'||f==='clipWindow'))return null;
-    const start=Math.max(head.delay||0,head.clipWindow?.start??0);
-    const end=Math.min(head.clipWindow?.end??s.duration,s.duration);
+    const start=reviewStart(head,s.duration);
+    const end=reviewEnd(head,s.duration);
     const dwell=end<=s.duration-.35&&end-start>.35?end-start:null;
     return {sceneId:s.id,dwell,words:normWords(s.caption).length,duration:s.duration};
    }).filter((v):v is {sceneId:string;dwell:number|null;words:number;duration:number}=>!!v);
@@ -1075,7 +1085,7 @@ export function reviewProject(p:VideoProject):LayoutIssue[]{
    if(s.manualAdded)return null;
    const objects=s.elements.filter(e=>visible(e)&&e.opacity>=.35&&extentAtLeast(e,p,8,8)&&!coveringExtent(e,p)&&!textLayer(e)&&!isBackgroundLayer(e as unknown as AgentElement)&&!/background effect|setting|environment|paper grain|foreground frame|midground/i.test(e.label||''));
    if(objects.length<2||objects.some(e=>e.manualAdded||e.manualFields?.some(f=>f==='delay'||f==='clipWindow')))return null;
-   const starts=objects.map(e=>Math.max(e.delay||0,e.clipWindow?.start??0)).sort((a,b)=>a-b);
+   const starts=objects.map(e=>reviewStart(e,s.duration)).sort((a,b)=>a-b);
    if(starts[starts.length-1]-starts[0]<=.2)return null;
    return {sceneId:s.id,starts,words:normWords(s.caption).length,duration:s.duration};
   }).filter((v):v is {sceneId:string;starts:number[];words:number;duration:number}=>!!v);
@@ -1124,7 +1134,7 @@ export function reviewProject(p:VideoProject):LayoutIssue[]{
     return -1;
    });
    if(mention.some(at=>at<0)||new Set(mention).size<3)return null;
-   const starts=cast.map(e=>Math.max(e.delay||0,e.clipWindow?.start??0));
+   const starts=cast.map(e=>reviewStart(e,s.duration));
    if(starts[1]-starts[0]<.15||starts[2]-starts[1]<.15)return null;
    const spokenOrder=[0,1,2].sort((a,b)=>mention[a]-mention[b]).join(',');
    return {sceneId:s.id,castKey:cast.map(e=>normWords((e.label||'').split(':').slice(1).join(':')||e.label).join(' ')).join('|'),spokenOrder,rankOrder:spokenOrder!=='0,1,2'};
@@ -1159,7 +1169,7 @@ export function reviewProject(p:VideoProject):LayoutIssue[]{
     return -1;
    });
    if(mention.some(at=>at<0)||new Set(mention).size<cast.length)return null;
-   const starts=cast.map(e=>Math.max(e.delay||0,e.clipWindow?.start??0));
+   const starts=cast.map(e=>reviewStart(e,s.duration));
    const lateLast=starts.slice(3).every((start,k)=>start-starts[2+k]>=.15);
    const spokenEarly=mention.slice(3).some(at=>at<Math.min(mention[0],mention[1],mention[2]));
    return {sceneId:s.id,castKey:cast.map(e=>normWords((e.label||'').split(':').slice(1).join(':')||e.label).join(' ')).join('|'),lateLast:lateLast&&spokenEarly};
@@ -1203,8 +1213,8 @@ export function reviewProject(p:VideoProject):LayoutIssue[]{
    const headMention=mentionOf(normWords(head.text));
    const mention=cast.map(e=>mentionOf(normWords((e.label||'').split(':').slice(1).join(':')||e.label))).filter(at=>at>=0);
    if(headMention<0||mention.length<2)return null;
-   const headStart=Math.max(head.delay||0,head.clipWindow?.start??0);
-   const objectStart=Math.min(...cast.map(e=>Math.max(e.delay||0,e.clipWindow?.start??0)));
+   const headStart=reviewStart(head,s.duration);
+   const objectStart=Math.min(...cast.map(e=>reviewStart(e,s.duration)));
    return {sceneId:s.id,castKey:normWords(head.text).join(' ')+'|'+cast.map(e=>normWords((e.label||'').split(':').slice(1).join(':')||e.label).join(' ')).join('|'),headFirst:headStart<=objectStart-.15&&headMention>Math.min(...mention)};
   }).filter((v):v is {sceneId:string;castKey:string;headFirst:boolean}=>!!v);
   const headFirst=ordered.filter(v=>v.headFirst);
@@ -1255,8 +1265,8 @@ export function reviewProject(p:VideoProject):LayoutIssue[]{
     const typeMention=mentionOf(normWords(type.text));
     const mention=cast.map(e=>mentionOf(normWords((e.label||'').split(':').slice(1).join(':')||e.label))).filter(at=>at>=0);
     if(typeMention<0||mention.length<2)return null;
-    const typeStart=Math.max(type.delay||0,type.clipWindow?.start??0);
-    const objectStart=Math.min(...cast.map(e=>Math.max(e.delay||0,e.clipWindow?.start??0)));
+    const typeStart=reviewStart(type,s.duration);
+    const objectStart=Math.min(...cast.map(e=>reviewStart(e,s.duration)));
     return {sceneId:s.id,castKey:normWords(type.text).join(' ')+'|'+cast.map(e=>normWords((e.label||'').split(':').slice(1).join(':')||e.label).join(' ')).join('|'),typeFirst:typeStart<=objectStart-.15&&typeMention>Math.min(...mention)};
    }).filter((v):v is {sceneId:string;castKey:string;typeFirst:boolean}=>!!v);
    const typeFirst=ordered.filter(v=>v.typeFirst);
@@ -1310,8 +1320,8 @@ export function reviewProject(p:VideoProject):LayoutIssue[]{
     const typeMention=mentionOf(normWords(type.text));
     const mention=cast.map(e=>mentionOf(normWords((e.label||'').split(':').slice(1).join(':')||e.label))).filter(at=>at>=0);
     if(typeMention<0||mention.length<2)return null;
-    const typeStart=Math.max(type.delay||0,type.clipWindow?.start??0);
-    const objectStart=Math.max(...cast.map(e=>Math.max(e.delay||0,e.clipWindow?.start??0)));
+    const typeStart=reviewStart(type,s.duration);
+    const objectStart=Math.max(...cast.map(e=>reviewStart(e,s.duration)));
     return {sceneId:s.id,castKey:normWords(type.text).join(' ')+'|'+cast.map(e=>normWords((e.label||'').split(':').slice(1).join(':')||e.label).join(' ')).join('|'),typeLast:typeStart>=objectStart+.15&&typeMention<Math.max(...mention)};
    }).filter((v):v is {sceneId:string;castKey:string;typeLast:boolean}=>!!v);
    const typeLast=ordered.filter(v=>v.typeLast);
@@ -1342,7 +1352,7 @@ export function reviewProject(p:VideoProject):LayoutIssue[]{
    if(!main)return null;
    const cast=objects.filter(e=>extentAtLeast(e,p,12,10)&&extentArea(e,p)>=extentArea(main,p)*.15);
    if(cast.length<3||cast.some(e=>e.manualAdded||e.manualFields?.some(f=>f==='delay'||f==='clipWindow')))return null;
-   const ends=cast.map(e=>Math.min(e.clipWindow?.end??s.duration,s.duration)).filter((end,i)=>end<=s.duration-.35&&end>Math.max(cast[i].delay||0,cast[i].clipWindow?.start??0)+.35).sort((a,b)=>a-b);
+   const ends=cast.map(e=>reviewEnd(e,s.duration)).filter((end,i)=>end<=s.duration-.35&&end>reviewStart(cast[i],s.duration)+.35).sort((a,b)=>a-b);
    return {sceneId:s.id,ends,words:normWords(s.caption).length,duration:s.duration};
   }).filter((v):v is {sceneId:string;ends:number[];words:number;duration:number}=>!!v);
   if(timed.length>=5){
@@ -1393,8 +1403,8 @@ export function reviewProject(p:VideoProject):LayoutIssue[]{
     return -1;
    });
    if(mention.some(at=>at<0)||new Set(mention).size<3)return null;
-   const ends=cast.map(e=>Math.min(e.clipWindow?.end??s.duration,s.duration));
-   if(ends.some((end,j)=>end>s.duration-.35||end<=Math.max(cast[j].delay||0,cast[j].clipWindow?.start??0)+.35))return null;
+   const ends=cast.map(e=>reviewEnd(e,s.duration));
+   if(ends.some((end,j)=>end>s.duration-.35||end<=reviewStart(cast[j],s.duration)+.35))return null;
    const sorted=[...ends].sort((a,b)=>a-b);
    if(sorted[1]-sorted[0]<.15||sorted[2]-sorted[1]<.15)return null;
    const spokenOrder=[0,1,2].sort((a,b)=>mention[a]-mention[b]).join(',');
@@ -1431,8 +1441,8 @@ export function reviewProject(p:VideoProject):LayoutIssue[]{
     return -1;
    });
    if(mention.some(at=>at<0)||new Set(mention).size<cast.length)return null;
-   const ends=cast.map(e=>Math.min(e.clipWindow?.end??s.duration,s.duration));
-   if(ends.some((end,j)=>end>s.duration-.35||end<=Math.max(cast[j].delay||0,cast[j].clipWindow?.start??0)+.35))return null;
+   const ends=cast.map(e=>reviewEnd(e,s.duration));
+   if(ends.some((end,j)=>end>s.duration-.35||end<=reviewStart(cast[j],s.duration)+.35))return null;
    const lateEnds=ends.slice(3);
    const lateFirst=Math.max(...lateEnds)<=Math.min(ends[0],ends[1],ends[2])-.15&&lateEnds.every((end,k)=>k===0||lateEnds[k-1]-end>=.15);
    const spokenLate=mention.slice(3).some(at=>at>Math.max(mention[0],mention[1],mention[2]));
@@ -1491,9 +1501,9 @@ export function reviewProject(p:VideoProject):LayoutIssue[]{
     const typeMention=mentionOf(normWords(type.text));
     const mention=cast.map(e=>mentionOf(normWords((e.label||'').split(':').slice(1).join(':')||e.label))).filter(at=>at>=0);
     if(typeMention<0||mention.length<2)return null;
-    const typeEnd=Math.min(type.clipWindow?.end??s.duration,s.duration);
-    const objectEnds=cast.map(e=>Math.min(e.clipWindow?.end??s.duration,s.duration));
-    if(typeEnd>s.duration-.35||typeEnd<=Math.max(type.delay||0,type.clipWindow?.start??0)+.35||objectEnds.some((end,j)=>end>s.duration-.35||end<=Math.max(cast[j].delay||0,cast[j].clipWindow?.start??0)+.35))return null;
+    const typeEnd=reviewEnd(type,s.duration);
+    const objectEnds=cast.map(e=>reviewEnd(e,s.duration));
+    if(typeEnd>s.duration-.35||typeEnd<=reviewStart(type,s.duration)+.35||objectEnds.some((end,j)=>end>s.duration-.35||end<=reviewStart(cast[j],s.duration)+.35))return null;
     return {sceneId:s.id,castKey:normWords(type.text).join(' ')+'|'+cast.map(e=>normWords((e.label||'').split(':').slice(1).join(':')||e.label).join(' ')).join('|'),typeFirst:typeEnd<=Math.min(...objectEnds)-.15&&typeMention>Math.min(...mention)};
    }).filter((v):v is {sceneId:string;castKey:string;typeFirst:boolean}=>!!v);
    const typeFirst=ordered.filter(v=>v.typeFirst);
@@ -1550,9 +1560,9 @@ export function reviewProject(p:VideoProject):LayoutIssue[]{
     const typeMention=mentionOf(normWords(type.text));
     const mention=cast.map(e=>mentionOf(normWords((e.label||'').split(':').slice(1).join(':')||e.label))).filter(at=>at>=0);
     if(typeMention<0||mention.length<2)return null;
-    const typeEnd=Math.min(type.clipWindow?.end??s.duration,s.duration);
-    const objectEnds=cast.map(e=>Math.min(e.clipWindow?.end??s.duration,s.duration));
-    if(typeEnd>s.duration-.35||typeEnd<=Math.max(type.delay||0,type.clipWindow?.start??0)+.35||objectEnds.some((end,j)=>end>s.duration-.35||end<=Math.max(cast[j].delay||0,cast[j].clipWindow?.start??0)+.35))return null;
+    const typeEnd=reviewEnd(type,s.duration);
+    const objectEnds=cast.map(e=>reviewEnd(e,s.duration));
+    if(typeEnd>s.duration-.35||typeEnd<=reviewStart(type,s.duration)+.35||objectEnds.some((end,j)=>end>s.duration-.35||end<=reviewStart(cast[j],s.duration)+.35))return null;
     return {sceneId:s.id,castKey:normWords(type.text).join(' ')+'|'+cast.map(e=>normWords((e.label||'').split(':').slice(1).join(':')||e.label).join(' ')).join('|'),typeLast:typeEnd>=Math.max(...objectEnds)+.15&&typeMention<Math.max(...mention)};
    }).filter((v):v is {sceneId:string;castKey:string;typeLast:boolean}=>!!v);
    const typeLast=ordered.filter(v=>v.typeLast);
@@ -1586,7 +1596,7 @@ export function reviewProject(p:VideoProject):LayoutIssue[]{
    if(!main)return null;
    const cast=objects.filter(e=>extentAtLeast(e,p,12,10)&&extentArea(e,p)>=extentArea(main,p)*.15);
    if(cast.length<3||cast.some(e=>e.manualAdded||e.manualFields?.some(f=>f==='delay'||f==='clipWindow')))return null;
-   const spans=cast.map(e=>{const start=Math.max(e.delay||0,e.clipWindow?.start??0);const end=Math.min(e.clipWindow?.end??s.duration,s.duration);return end<=s.duration-.35&&end-start>.35?end-start:null;}).filter((span):span is number=>span!==null).sort((a,b)=>a-b);
+   const spans=cast.map(e=>{const start=reviewStart(e,s.duration);const end=reviewEnd(e,s.duration);return end<=s.duration-.35&&end-start>.35?end-start:null;}).filter((span):span is number=>span!==null).sort((a,b)=>a-b);
    return {sceneId:s.id,spans,words:normWords(s.caption).length,duration:s.duration};
   }).filter((v):v is {sceneId:string;spans:number[];words:number;duration:number}=>!!v);
   if(timed.length>=5){
@@ -1788,8 +1798,8 @@ export function reviewProject(p:VideoProject):LayoutIssue[]{
    if(s.manualAdded)return null;
    const objects=s.elements.filter(e=>visible(e)&&e.opacity>=.85&&extentAtLeast(e,p,8,8)&&!coveringExtent(e,p)&&!textLayer(e)&&!isBackgroundLayer(e as unknown as AgentElement)&&!/background effect|setting|environment|paper grain|foreground frame|midground/i.test(e.label||''));
    if(objects.length<2||objects.some(e=>e.manualAdded||e.manualFields?.some(f=>f==='x'||f==='y')))return null;
-   const startOf=(e:CanvasElement)=>Math.max(e.delay||0,e.clipWindow?.start??0);
-   const endOf=(e:CanvasElement)=>e.clipWindow?.end??s.duration;
+   const startOf=(e:CanvasElement)=>reviewStart(e,s.duration);
+   const endOf=(e:CanvasElement)=>reviewEnd(e,s.duration);
    let crowded=false;
    for(let i=0;i<objects.length&&!crowded;i++)for(let j=i+1;j<objects.length;j++){
     const a=objects[i],b=objects[j];
@@ -1822,8 +1832,8 @@ export function reviewProject(p:VideoProject):LayoutIssue[]{
    if(main.manualAdded||companion.manualAdded||[main,companion].some(e=>e.manualFields?.some(f=>f==='x'||f==='y')))return null;
    const mainArea=extentArea(main,p),compArea=extentArea(companion,p);
    if(compArea<mainArea*.25)return null;
-   const startOf=(e:CanvasElement)=>Math.max(e.delay||0,e.clipWindow?.start??0);
-   const endOf=(e:CanvasElement)=>e.clipWindow?.end??s.duration;
+   const startOf=(e:CanvasElement)=>reviewStart(e,s.duration);
+   const endOf=(e:CanvasElement)=>reviewEnd(e,s.duration);
    if(Math.max(startOf(main),startOf(companion))>=Math.min(endOf(main),endOf(companion)))return null;
    const shared=overlap(visualRect(main,p),visualRect(companion,p));
    if(shared>=Math.min(mainArea,compArea)*.45&&shared>=Math.max(mainArea,compArea)*.25)return null;
@@ -1858,8 +1868,8 @@ export function reviewProject(p:VideoProject):LayoutIssue[]{
    if(main.manualAdded||companion.manualAdded||[main,companion].some(e=>e.manualFields?.some(f=>f==='x'||f==='y')))return null;
    const mainArea=extentArea(main,p),compArea=extentArea(companion,p);
    if(compArea<mainArea*.25)return null;
-   const startOf=(e:CanvasElement)=>Math.max(e.delay||0,e.clipWindow?.start??0);
-   const endOf=(e:CanvasElement)=>e.clipWindow?.end??s.duration;
+   const startOf=(e:CanvasElement)=>reviewStart(e,s.duration);
+   const endOf=(e:CanvasElement)=>reviewEnd(e,s.duration);
    if(Math.max(startOf(main),startOf(companion))>=Math.min(endOf(main),endOf(companion)))return null;
    const shared=overlap(visualRect(main,p),visualRect(companion,p));
    if(shared>=Math.min(mainArea,compArea)*.45&&shared>=Math.max(mainArea,compArea)*.25)return null;
@@ -1897,8 +1907,8 @@ export function reviewProject(p:VideoProject):LayoutIssue[]{
    if(main.manualAdded||extra.manualAdded||[main,extra].some(e=>e.manualFields?.some(f=>f==='x'||f==='y')))return null;
    const mainArea=extentArea(main,p),extraArea=extentArea(extra,p);
    if(extraArea<mainArea*.15)return null;
-   const startOf=(e:CanvasElement)=>Math.max(e.delay||0,e.clipWindow?.start??0);
-   const endOf=(e:CanvasElement)=>e.clipWindow?.end??s.duration;
+   const startOf=(e:CanvasElement)=>reviewStart(e,s.duration);
+   const endOf=(e:CanvasElement)=>reviewEnd(e,s.duration);
    if(Math.max(startOf(main),startOf(extra))>=Math.min(endOf(main),endOf(extra)))return null;
    const shared=overlap(visualRect(main,p),visualRect(extra,p));
    if(shared>=Math.min(mainArea,extraArea)*.45&&shared>=Math.max(mainArea,extraArea)*.25)return null;
@@ -1934,8 +1944,8 @@ export function reviewProject(p:VideoProject):LayoutIssue[]{
    if(main.manualAdded||fourth.manualAdded||[main,fourth].some(e=>e.manualFields?.some(f=>f==='x'||f==='y')))return null;
    const mainArea=extentArea(main,p),fourthArea=extentArea(fourth,p);
    if(fourthArea<mainArea*.15)return null;
-   const startOf=(e:CanvasElement)=>Math.max(e.delay||0,e.clipWindow?.start??0);
-   const endOf=(e:CanvasElement)=>e.clipWindow?.end??s.duration;
+   const startOf=(e:CanvasElement)=>reviewStart(e,s.duration);
+   const endOf=(e:CanvasElement)=>reviewEnd(e,s.duration);
    if(Math.max(startOf(main),startOf(fourth))>=Math.min(endOf(main),endOf(fourth)))return null;
    const shared=overlap(visualRect(main,p),visualRect(fourth,p));
    if(shared>=Math.min(mainArea,fourthArea)*.45&&shared>=Math.max(mainArea,fourthArea)*.25)return null;
@@ -1971,8 +1981,8 @@ export function reviewProject(p:VideoProject):LayoutIssue[]{
    if(main.manualAdded||fifth.manualAdded||[main,fifth].some(e=>e.manualFields?.some(f=>f==='x'||f==='y')))return null;
    const mainArea=extentArea(main,p),fifthArea=extentArea(fifth,p);
    if(fifthArea<mainArea*.15)return null;
-   const startOf=(e:CanvasElement)=>Math.max(e.delay||0,e.clipWindow?.start??0);
-   const endOf=(e:CanvasElement)=>e.clipWindow?.end??s.duration;
+   const startOf=(e:CanvasElement)=>reviewStart(e,s.duration);
+   const endOf=(e:CanvasElement)=>reviewEnd(e,s.duration);
    if(Math.max(startOf(main),startOf(fifth))>=Math.min(endOf(main),endOf(fifth)))return null;
    const shared=overlap(visualRect(main,p),visualRect(fifth,p));
    if(shared>=Math.min(mainArea,fifthArea)*.45&&shared>=Math.max(mainArea,fifthArea)*.25)return null;
@@ -2015,8 +2025,8 @@ export function reviewProject(p:VideoProject):LayoutIssue[]{
     if(main.manualAdded||late.manualAdded||[main,late].some(e=>e.manualFields?.some(f=>f==='x'||f==='y')))return null;
     const mainArea=extentArea(main,p),lateArea=extentArea(late,p);
     if(lateArea<mainArea*.15)return null;
-    const startOf=(e:CanvasElement)=>Math.max(e.delay||0,e.clipWindow?.start??0);
-    const endOf=(e:CanvasElement)=>e.clipWindow?.end??s.duration;
+    const startOf=(e:CanvasElement)=>reviewStart(e,s.duration);
+    const endOf=(e:CanvasElement)=>reviewEnd(e,s.duration);
     if(Math.max(startOf(main),startOf(late))>=Math.min(endOf(main),endOf(late)))return null;
     const shared=overlap(visualRect(main,p),visualRect(late,p));
     if(shared>=Math.min(mainArea,lateArea)*.45&&shared>=Math.max(mainArea,lateArea)*.25)return null;
@@ -2067,8 +2077,8 @@ export function reviewProject(p:VideoProject):LayoutIssue[]{
     if(main.manualAdded||other.manualAdded||[main,other].some(e=>e.manualFields?.some(f=>f==='x'||f==='y')))return null;
     const mainArea=extentArea(main,p),otherArea=extentArea(other,p);
     if(otherArea<mainArea*.15)return null;
-    const startOf=(e:CanvasElement)=>Math.max(e.delay||0,e.clipWindow?.start??0);
-    const endOf=(e:CanvasElement)=>e.clipWindow?.end??s.duration;
+    const startOf=(e:CanvasElement)=>reviewStart(e,s.duration);
+    const endOf=(e:CanvasElement)=>reviewEnd(e,s.duration);
     if(Math.max(startOf(main),startOf(other))>=Math.min(endOf(main),endOf(other)))return null;
     const shared=overlap(visualRect(main,p),visualRect(other,p));
     if(shared>=Math.min(mainArea,otherArea)*.45&&shared>=Math.max(mainArea,otherArea)*.25)return null;
@@ -2107,8 +2117,8 @@ export function reviewProject(p:VideoProject):LayoutIssue[]{
    if(!objects.length||!head)return null;
    const main=objects[0];
    if(main.manualAdded||head.manualAdded||[main,head].some(e=>e.manualFields?.some(f=>f==='x'||f==='y')))return null;
-   const startOf=(e:CanvasElement)=>Math.max(e.delay||0,e.clipWindow?.start??0);
-   const endOf=(e:CanvasElement)=>e.clipWindow?.end??s.duration;
+   const startOf=(e:CanvasElement)=>reviewStart(e,s.duration);
+   const endOf=(e:CanvasElement)=>reviewEnd(e,s.duration);
    if(Math.max(startOf(main),startOf(head))>=Math.min(endOf(main),endOf(head)))return null;
    const mainArea=extentArea(main,p),headArea=extentArea(head,p);
    const shared=overlap(visualRect(main,p),visualRect(head,p));
@@ -2149,8 +2159,8 @@ export function reviewProject(p:VideoProject):LayoutIssue[]{
    if(!objects.length||!head||!extentAtLeast(head,p,ch.minW,ch.minH))return null;
    const main=objects[0];
    if(main.manualAdded||head.manualAdded||[main,head].some(e=>e.manualFields?.some(f=>f==='x'||f==='y')))return null;
-   const startOf=(e:CanvasElement)=>Math.max(e.delay||0,e.clipWindow?.start??0);
-   const endOf=(e:CanvasElement)=>e.clipWindow?.end??s.duration;
+   const startOf=(e:CanvasElement)=>reviewStart(e,s.duration);
+   const endOf=(e:CanvasElement)=>reviewEnd(e,s.duration);
    if(Math.max(startOf(main),startOf(head))>=Math.min(endOf(main),endOf(head)))return null;
    const mainArea=extentArea(main,p),headArea=extentArea(head,p);
    const shared=overlap(visualRect(main,p),visualRect(head,p));
@@ -2194,8 +2204,8 @@ export function reviewProject(p:VideoProject):LayoutIssue[]{
    const main=objects[0];const companion=objects[1];
    if(!extentAtLeast(companion,p,12,10)||extentArea(companion,p)<extentArea(main,p)*.25)return null;
    if(companion.manualAdded||head.manualAdded||[companion,head].some(e=>e.manualFields?.some(f=>f==='x'||f==='y')))return null;
-   const startOf=(e:CanvasElement)=>Math.max(e.delay||0,e.clipWindow?.start??0);
-   const endOf=(e:CanvasElement)=>e.clipWindow?.end??s.duration;
+   const startOf=(e:CanvasElement)=>reviewStart(e,s.duration);
+   const endOf=(e:CanvasElement)=>reviewEnd(e,s.duration);
    if(Math.max(startOf(companion),startOf(head))>=Math.min(endOf(companion),endOf(head)))return null;
    const companionArea=extentArea(companion,p),headArea=extentArea(head,p);
    const shared=overlap(visualRect(companion,p),visualRect(head,p));
@@ -2239,8 +2249,8 @@ export function reviewProject(p:VideoProject):LayoutIssue[]{
    const main=objects[0];const extra=objects[2];
    if(!extentAtLeast(extra,p,12,10)||extentArea(extra,p)<extentArea(main,p)*.15)return null;
    if(extra.manualAdded||head.manualAdded||[extra,head].some(e=>e.manualFields?.some(f=>f==='x'||f==='y')))return null;
-   const startOf=(e:CanvasElement)=>Math.max(e.delay||0,e.clipWindow?.start??0);
-   const endOf=(e:CanvasElement)=>e.clipWindow?.end??s.duration;
+   const startOf=(e:CanvasElement)=>reviewStart(e,s.duration);
+   const endOf=(e:CanvasElement)=>reviewEnd(e,s.duration);
    if(Math.max(startOf(extra),startOf(head))>=Math.min(endOf(extra),endOf(head)))return null;
    const extraArea=extentArea(extra,p),headArea=extentArea(head,p);
    const shared=overlap(visualRect(extra,p),visualRect(head,p));
@@ -2284,8 +2294,8 @@ export function reviewProject(p:VideoProject):LayoutIssue[]{
    const main=objects[0];const fourth=objects[3];
    if(!extentAtLeast(fourth,p,12,10)||extentArea(fourth,p)<extentArea(main,p)*.15)return null;
    if(fourth.manualAdded||head.manualAdded||[fourth,head].some(e=>e.manualFields?.some(f=>f==='x'||f==='y')))return null;
-   const startOf=(e:CanvasElement)=>Math.max(e.delay||0,e.clipWindow?.start??0);
-   const endOf=(e:CanvasElement)=>e.clipWindow?.end??s.duration;
+   const startOf=(e:CanvasElement)=>reviewStart(e,s.duration);
+   const endOf=(e:CanvasElement)=>reviewEnd(e,s.duration);
    if(Math.max(startOf(fourth),startOf(head))>=Math.min(endOf(fourth),endOf(head)))return null;
    const fourthArea=extentArea(fourth,p),headArea=extentArea(head,p);
    const shared=overlap(visualRect(fourth,p),visualRect(head,p));
@@ -2329,8 +2339,8 @@ export function reviewProject(p:VideoProject):LayoutIssue[]{
    const main=objects[0];const fifth=objects[4];
    if(!extentAtLeast(fifth,p,12,10)||extentArea(fifth,p)<extentArea(main,p)*.15)return null;
    if(fifth.manualAdded||head.manualAdded||[fifth,head].some(e=>e.manualFields?.some(f=>f==='x'||f==='y')))return null;
-   const startOf=(e:CanvasElement)=>Math.max(e.delay||0,e.clipWindow?.start??0);
-   const endOf=(e:CanvasElement)=>e.clipWindow?.end??s.duration;
+   const startOf=(e:CanvasElement)=>reviewStart(e,s.duration);
+   const endOf=(e:CanvasElement)=>reviewEnd(e,s.duration);
    if(Math.max(startOf(fifth),startOf(head))>=Math.min(endOf(fifth),endOf(head)))return null;
    const fifthArea=extentArea(fifth,p),headArea=extentArea(head,p);
    const shared=overlap(visualRect(fifth,p),visualRect(head,p));
@@ -2381,8 +2391,8 @@ export function reviewProject(p:VideoProject):LayoutIssue[]{
      const main=objects[0];const late=objects[rank];
      if(!extentAtLeast(late,p,12,10)||extentArea(late,p)<extentArea(main,p)*.15)return null;
      if(late.manualAdded||head.manualAdded||[late,head].some(e=>e.manualFields?.some(f=>f==='x'||f==='y')))return null;
-     const startOf=(e:CanvasElement)=>Math.max(e.delay||0,e.clipWindow?.start??0);
-     const endOf=(e:CanvasElement)=>e.clipWindow?.end??s.duration;
+     const startOf=(e:CanvasElement)=>reviewStart(e,s.duration);
+     const endOf=(e:CanvasElement)=>reviewEnd(e,s.duration);
      if(Math.max(startOf(late),startOf(head))>=Math.min(endOf(late),endOf(head)))return null;
      const lateArea=extentArea(late,p),headArea=extentArea(head,p);
      const shared=overlap(visualRect(late,p),visualRect(head,p));
@@ -2427,8 +2437,8 @@ export function reviewProject(p:VideoProject):LayoutIssue[]{
    if(!objects.length||!head||!extentAtLeast(head,p,ch.minW,ch.minH))return null;
    const main=objects[0];
    if(main.manualAdded||head.manualAdded||[main,head].some(e=>e.manualFields?.some(f=>f==='x'||f==='y')))return null;
-   const startOf=(e:CanvasElement)=>Math.max(e.delay||0,e.clipWindow?.start??0);
-   const endOf=(e:CanvasElement)=>e.clipWindow?.end??s.duration;
+   const startOf=(e:CanvasElement)=>reviewStart(e,s.duration);
+   const endOf=(e:CanvasElement)=>reviewEnd(e,s.duration);
    if(Math.max(startOf(main),startOf(head))>=Math.min(endOf(main),endOf(head)))return null;
    const mainArea=extentArea(main,p),headArea=extentArea(head,p);
    const shared=overlap(visualRect(main,p),visualRect(head,p));
@@ -2494,8 +2504,8 @@ export function reviewProject(p:VideoProject):LayoutIssue[]{
     const main=objects[0];const other=objects[rank.rank];
     if(!extentAtLeast(other,p,12,10)||extentArea(other,p)<extentArea(main,p)*rank.minRatio)return null;
     if(other.manualAdded||head.manualAdded||[other,head].some(e=>e.manualFields?.some(f=>f==='x'||f==='y')))return null;
-    const startOf=(e:CanvasElement)=>Math.max(e.delay||0,e.clipWindow?.start??0);
-    const endOf=(e:CanvasElement)=>e.clipWindow?.end??s.duration;
+    const startOf=(e:CanvasElement)=>reviewStart(e,s.duration);
+    const endOf=(e:CanvasElement)=>reviewEnd(e,s.duration);
     if(Math.max(startOf(other),startOf(head))>=Math.min(endOf(other),endOf(head)))return null;
     const otherArea=extentArea(other,p),headArea=extentArea(head,p);
     const shared=overlap(visualRect(other,p),visualRect(head,p));
@@ -2702,8 +2712,8 @@ export function reviewProject(p:VideoProject):LayoutIssue[]{
    if(s.manualAdded)return null;
    const content=s.elements.filter(e=>visible(e)&&e.opacity>=.35&&!coveringExtent(e,p)&&!isBackgroundLayer(e as unknown as AgentElement)&&!/background effect|setting|environment|paper grain|foreground frame|midground/i.test(e.label||'')&&(textLayer(e)?normWords(e.text).length>0:extentAtLeast(e,p,8,8)));
    if(content.length<2||content.some(e=>e.manualAdded||e.manualFields?.some(f=>f==='x'||f==='y'||f==='width'||f==='height')))return null;
-   const startOf=(e:CanvasElement)=>Math.max(e.delay||0,e.clipWindow?.start??0);
-   const endOf=(e:CanvasElement)=>e.clipWindow?.end??s.duration;
+   const startOf=(e:CanvasElement)=>reviewStart(e,s.duration);
+   const endOf=(e:CanvasElement)=>reviewEnd(e,s.duration);
    if(Math.max(...content.map(startOf))>=Math.min(...content.map(endOf)))return null;
    const {minX,maxX,minY,maxY}=contentBounds(content,p);
    const restSetting=s.elements.some(e=>visible(e)&&e.opacity>=.35&&/setting|environment/i.test(e.label||'')&&extentAtLeast(e,p,40,30)&&(visualRect(e,p).x<minX-10||visualRect(e,p).x+visualRect(e,p).w>maxX+10||visualRect(e,p).y<minY-10||visualRect(e,p).y+visualRect(e,p).h>maxY+10));
@@ -2737,8 +2747,8 @@ export function reviewProject(p:VideoProject):LayoutIssue[]{
    if(!main)return null;
    const content=layersAll.filter(e=>textLayer(e)?normWords(e.text).length>0&&extentAtLeast(e,p,18,6):extentAtLeast(e,p,12,10)&&extentArea(e,p)>=extentArea(main,p)*.15);
    if(content.length<3||content.some(e=>e.manualAdded||e.manualFields?.some(f=>f==='x'||f==='y'||f==='width'||f==='height')))return null;
-   const startOf=(e:CanvasElement)=>Math.max(e.delay||0,e.clipWindow?.start??0);
-   const endOf=(e:CanvasElement)=>e.clipWindow?.end??s.duration;
+   const startOf=(e:CanvasElement)=>reviewStart(e,s.duration);
+   const endOf=(e:CanvasElement)=>reviewEnd(e,s.duration);
    if(Math.max(...content.map(startOf))>=Math.min(...content.map(endOf)))return null;
    const settingWeight=s.elements.some(e=>visible(e)&&e.opacity>=.35&&/setting|environment/i.test(e.label||'')&&extentArea(e,p)>=2400);
    const {spanX,spanY}=contentBounds(content,p);

@@ -280,6 +280,8 @@ export interface CanvasElement {
   vectorGraphic?: VectorGraphic;
   /** Transparent editable diagram layer; ordinary image layers remain framed. */
   diagram?: boolean;
+  /** Tight normalized native vector parts map the entire authored square SVG back into their own layer rectangle. */
+  diagramFit?: 'fill';
   /** Full-bleed artwork: cover-crops to fill the whole frame edge-to-edge
    * (vertical sentence illustrations), instead of letterboxing. */
   fullBleed?: boolean;

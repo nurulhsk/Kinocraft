@@ -2689,12 +2689,48 @@ function stateTargets(text: string, scene: AgentScene,
   return commandTargets(text, scene);
 }
 
+// Selection is an explicit identity, never a guess from labels or layer order.
+// Restrict the first supported selection command to resizing. Unrecognized
+// selection requests fail closed rather than allowing the model or a broad
+// command parser to edit a different layer.
+export function isSelectionScopedCommand(command: string): boolean {
+  const text = command.trim().normalize('NFC').toLowerCase();
+  return /\b(?:selected|selection)\b|সিলেক্টেড|নির্বাচিত/.test(text) ||
+    /^(?:ছোট|বড়|বড়) করো[।.!]?$/u.test(text) ||
+    /^(?:make (?:it )?)?(?:smaller|bigger|larger)[.!]?$/i.test(text);
+}
+function selectedResizeScale(command: string): number | undefined {
+  const text = command.trim().normalize('NFC').toLowerCase().replace(/[।.!]+$/, '').trim();
+  const english = text.match(/^(?:please )?(?:make )?(?:(?:the )?selected (?:layer|object) |it )?(smaller|bigger|larger)(?: please)?$/);
+  if (english) return english[1] === 'smaller' ? .8 : 1.2;
+  const bengali = text.match(/^(?:(?:সিলেক্টেড|নির্বাচিত) (?:লেয়ার|লেয়ার|লেয়ারটা|লেয়ারটা|লেয়ারটি|লেয়ারটি|অবজেক্ট|অবজেক্টটা) )?(ছোট|বড়|বড়) করো$/u);
+  if (bengali) return bengali[1] === 'ছোট' ? .8 : 1.2;
+  return undefined;
+}
+
 export function parseCommand(command: string, scenes: AgentScene[],
-                             opts: { currentScene?: number; aspect?: number; showCaptions?: boolean } = {}): DecideResult {
+                             opts: { currentScene?: number; aspect?: number; showCaptions?: boolean; selectedLayerId?: string | null } = {}): DecideResult {
   const raw = command.trim();
   const text = raw.toLowerCase();
   if (!raw || !scenes.length)
     return { actions: [], rejected: [{ action: command, reason: 'empty command or no scenes' }] };
+  if (isSelectionScopedCommand(command)) {
+    const fail = (reason: string): DecideResult => ({ actions: [], rejected: [{ action: command, reason }] });
+    const scale = selectedResizeScale(command);
+    if (scale === undefined) return fail('selection command is unsupported or ambiguous; use “make selected layer smaller”');
+    const sceneIdx = opts.currentScene ?? 0;
+    const selectedScene = scenes[sceneIdx];
+    const matches = selectedScene?.elements.filter(e => opts.selectedLayerId && e.id === opts.selectedLayerId) ?? [];
+    if (matches.length !== 1) return fail('select exactly one existing layer in the current scene');
+    const el = matches[0];
+    if (el.locked) return fail('selected layer is locked');
+    if (isManualLayer(el)) return fail('selected layer is a protected manual edit');
+    if (el.hidden || isBackgroundLayer(el)) return fail('selected layer is hidden or a protected background');
+    const action = isTypographyLayer(el)
+      ? { kind: 'set-typography', scene: sceneIdx, layer: el.id, fontSize: clampFontSize(el.fontSize * scale) }
+      : { kind: 'resize-layer', scene: sceneIdx, layer: el.id, scale };
+    return validateActions(scenes, [action], { commanded: true, aspect: opts.aspect, showCaptions: opts.showCaptions });
+  }
   let sceneIdx = sceneIndexFrom(text, scenes, opts.currentScene ?? 0);
   // A copy command naming a missing TARGET scene ("copy the
   // boat to scene 9") is refused by the duplicate reading
@@ -4029,6 +4065,17 @@ export interface ApplyResult {
   rebuildRequests: { scene: number; reason?: string }[];
 }
 
+/** Project control metadata is partial intent, not a replacement object. */
+function mergeBgmIntent(previous: ApplyResult['bgm'], incoming: ApplyResult['bgm']): ApplyResult['bgm'] {
+  if (!incoming) return previous;
+  return {
+    ...previous,
+    ...(incoming.mood !== undefined ? { mood: incoming.mood } : {}),
+    ...(incoming.volume !== undefined ? { volume: incoming.volume } : {}),
+    ...(incoming.enabled !== undefined ? { enabled: incoming.enabled } : {}),
+  };
+}
+
 let agentSeq = 0;
 
 export function applyActions(scenes: AgentScene[], actions: AgentAction[],
@@ -4083,7 +4130,7 @@ export function applyActions(scenes: AgentScene[], actions: AgentAction[],
     if (a.kind === 'set-captions') { captions = a.enabled;
       log.push(`captions ${a.enabled ? 'on' : 'off'}`);
       continue; }
-    if (a.kind === 'set-bgm') { bgm = { ...bgm, mood: a.mood, volume: a.volume, enabled: a.enabled };
+    if (a.kind === 'set-bgm') { bgm = mergeBgmIntent(bgm, a);
       log.push(`bgm ${a.enabled === false ? 'off' : a.mood ?? 'on'}${a.volume !== undefined ? ` vol ${a.volume}` : ''}`);
       continue; }
     const scene = next[a.scene];
@@ -4821,7 +4868,7 @@ export class AgentDecisionCache {
    * full artwork/media payloads in the bounded cache. If a scene cannot be
    * serialized safely, bypass caching rather than risk a stale decision. */
   contextKey(scenes: AgentScene[], command: string, context: {
-    currentScene?: number; aspect?: number; showCaptions?: boolean;
+    currentScene?: number; aspect?: number; showCaptions?: boolean; selectedLayerId?: string | null;
   }): string | undefined {
     try {
       let first = 0x811c9dc5, second = 0x9e3779b9, length = 0;
@@ -4839,7 +4886,7 @@ export class AgentDecisionCache {
         }
       };
       fold(command);
-      fold([context.currentScene, context.aspect, context.showCaptions]);
+      fold([context.currentScene, context.aspect, context.showCaptions, context.selectedLayerId]);
       for (const scene of scenes) fold(scene);
       return `v2:${length}:${(first >>> 0).toString(36)}:${(second >>> 0).toString(36)}`;
     } catch {
@@ -5059,6 +5106,7 @@ export async function runAgentLoop(scenes: AgentScene[], opts: {
   cache?: AgentDecisionCache;
   signal?: AbortSignal;
   currentScene?: number;
+  selectedLayerId?: string | null; // exact active-scene selected layer
   aspect?: number;              // stage aspect for rotated-box checks
   showCaptions?: boolean;       // standing project caption pill
   rebuildScene?: (scene: AgentScene, index: number) => AgentScene;
@@ -5066,8 +5114,9 @@ export async function runAgentLoop(scenes: AgentScene[], opts: {
 }): Promise<AgentRunResult> {
   const maxRounds = opts.maxRounds ?? 2;
   const command = opts.command ?? 'Improve these scenes following the rules.';
-  const cacheKey = opts.cache?.contextKey(scenes, command, {
-    currentScene: opts.currentScene, aspect: opts.aspect, showCaptions: opts.showCaptions,
+  const scopedSelection = Boolean(opts.command && isSelectionScopedCommand(opts.command));
+  const cacheKey = scopedSelection ? undefined : opts.cache?.contextKey(scenes, command, {
+    currentScene: opts.currentScene, aspect: opts.aspect, showCaptions: opts.showCaptions, selectedLayerId: opts.selectedLayerId,
   });
   let modelCalls = 0;
   let fromCache = false;
@@ -5077,9 +5126,9 @@ export async function runAgentLoop(scenes: AgentScene[], opts: {
   // model paths so a repeat never re-pays inference.
   let decided: DecideResult = opts.command
     ? parseCommand(opts.command, scenes, { currentScene: opts.currentScene, aspect: opts.aspect,
-        showCaptions: opts.showCaptions })
+        showCaptions: opts.showCaptions, selectedLayerId: opts.selectedLayerId })
     : { actions: [], rejected: [] };
-  if (!decided.actions.length && opts.model) {
+  if (!scopedSelection && !decided.actions.length && opts.model) {
     const cached = cacheKey ? opts.cache!.get(cacheKey) : undefined;
     if (cached) {
       // The cache is an optimization, never a validation bypass. Even a
@@ -5122,7 +5171,7 @@ export async function runAgentLoop(scenes: AgentScene[], opts: {
   let rounds = 0;
 
   // Check/repair: feed issues back, apply only validated fixes.
-  while (issues.length && opts.model && rounds < maxRounds && !opts.signal?.aborted) {
+  while (!scopedSelection && issues.length && opts.model && rounds < maxRounds && !opts.signal?.aborted) {
     rounds++;
     opts.onProgress?.(`Repair round ${rounds}: ${issues.length} issue(s)`);
     modelCalls++;
@@ -5143,13 +5192,14 @@ export async function runAgentLoop(scenes: AgentScene[], opts: {
     // must never flip her caption pill as a side effect,
     // and may retitle a scene only when the checker named
     // that scene's title broken — never as a side effect.
-    fix.actions = fix.actions.filter(a => a.kind !== 'set-captions' &&
+    for (const a of fix.actions) if (a.kind === 'set-bgm') allRejected.push({ action: JSON.stringify(a), reason: 'visual repair cannot change project audio settings' });
+    fix.actions = fix.actions.filter(a => a.kind !== 'set-bgm' && a.kind !== 'set-captions' &&
       (a.kind !== 'set-scene-title' ||
        issues.some(i => i.code === 'scene-title' && i.scene === a.scene)));
     if (!fix.actions.length) break;
     const before = applied.scenes;
     const step = applyActions(before, fix.actions, { rebuildScene: opts.rebuildScene });
-    applied = { ...step, captions: applied.captions,
+    applied = { ...step, bgm: applied.bgm, captions: applied.captions,
       rebuildRequests: [...applied.rebuildRequests, ...step.rebuildRequests] };
     allActions.push(...fix.actions);
     log.push(...step.log);
@@ -5167,8 +5217,8 @@ export async function runAgentLoop(scenes: AgentScene[], opts: {
 /** Command-agent entry (no model): parse, act, check. */
 export function runAgentCommand(scenes: AgentScene[], command: string,
                                 currentScene?: number, aspect?: number,
-                                showCaptions?: boolean): AgentRunResult {
-  const decided = parseCommand(command, scenes, { currentScene, aspect, showCaptions });
+                                showCaptions?: boolean, selectedLayerId?: string | null): AgentRunResult {
+  const decided = parseCommand(command, scenes, { currentScene, aspect, showCaptions, selectedLayerId });
   const applied = applyActions(scenes, decided.actions);
   return { ...applied, actions: decided.actions, rejected: decided.rejected,
     issues: checkScenes(applied.scenes, scenes, aspect), rounds: 0, modelCalls: 0, fromCache: false };
@@ -5211,12 +5261,12 @@ export async function planFromCaptions(scenes: AgentScene[], model: AgentModel, 
       current = redo.scenes;
       merged.log.push(...redo.log);
       merged.rebuildRequests.push(...redo.rebuildRequests);
-      if (redo.bgm) merged.bgm = redo.bgm;
+      if (redo.bgm) merged.bgm = mergeBgmIntent(merged.bgm, redo.bgm);
     } else {
       current = step.scenes;
       merged.log.push(...step.log);
       merged.rebuildRequests.push(...step.rebuildRequests);
-      if (step.bgm) merged.bgm = step.bgm;
+      if (step.bgm) merged.bgm = mergeBgmIntent(merged.bgm, step.bgm);
     }
     merged.actions.push(...mine);
     merged.rejected.push(...step.rejected);

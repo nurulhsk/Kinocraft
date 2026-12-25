@@ -110,3 +110,172 @@ test|wellbeing|hi|6|data|chart-grow|steady||पहले सप्ताह 8 �
 test|conflict|en|6|abstract|still|quiet||Do not draw a falling plane; the sentence is about fear, not an accident.|Explicit negative and metaphor.
 test|conflict|bn|6|abstract|still|quiet||কোনও আগুন লাগেনি; ভয়টাই এখানে মূল কথা।|Do not depict denied incident.
 test|conflict|hi|6|abstract|still|quiet||कोई बाढ़ नहीं आई, यह केवल आशंका का वर्णन है।|Do not depict denied event.
+# v0.2 new original contextual training/validation, English and Bengali; no media used
+train|v2-en-clockwork|en|7|mechanism|trace|steady||Inside the old water timer, a float rises and unlatches the little gate.|Reveal connected physical components.
+train|v2-en-clockwork|en|5|mechanism|reveal|steady|Inside the old water timer, a float rises and unlatches the little gate.|That tiny catch is what releases it.|The antecedent is an internal mechanism, not a generic object.
+train|v2-en-clockwork|en|4|illustration|still|quiet||No one touches the timer; it stands quietly on the shelf.|Hold the named stationary object, don't invent action.
+train|v2-en-bakery|en|5|illustration|action|steady||Two bakers slide three trays into the warm oven.|Literal counts support separate objects, not a chart.
+train|v2-en-bakery|en|6|mechanism|trace|steady||Heat passes through the oven wall and warms the trapped air.|Directional process rather than generic food photo.
+train|v2-en-bakery|en|8|data|chart-grow|steady||The log records 48 loaves at dawn, 72 by noon and 31 at dusk.|Measured series deserves exact chart values.
+train|v2-en-tidewalk|en|7|map|trace|steady||Trace the coastal walk from the western headland through the fishing hamlet to its eastern pier.|Geographic route, separate route drawing.
+train|v2-en-tidewalk|en|5|map|trace|steady|Trace the coastal walk from the western headland through the fishing hamlet to its eastern pier.|Then turn toward its southern end.|Carry prior path, do not invent a new location.
+train|v2-en-tidewalk|en|6|illustration|action|steady||Forget the route diagram for a moment; a child ties a loose boot beside the pier.|Named real action replaces geographic graphic.
+train|v2-en-sculpture|en|5|documentary|still|quiet||Keep our rights-cleared photograph of the unfinished marble figure unchanged.|Actual supplied picture, no invented object.
+train|v2-en-sculpture|en|5|documentary|still|quiet|Keep our rights-cleared photograph of the unfinished marble figure unchanged.|Let it remain in view while the narrator pauses.|Same authorized evidence and still frame.
+train|v2-en-sculpture|en|6|illustration|action|steady||Not a photograph of a finished figure but a sculptor brushing powdered stone from an arm.|Show only affirmed physical action.
+train|v2-en-feather|en|7|comparison|compare|steady||A goose feather flexes in the breeze while a stiff reed barely bends.|Side-by-side observable difference.
+train|v2-en-feather|en|5|comparison|compare|steady|A goose feather flexes in the breeze while a stiff reed barely bends.|The second resists far more than the first.|Maintain comparison identities using context.
+train|v2-en-feather|en|6|illustration|still|quiet||A dry reed and a feather rest on a plain table.|Two objects alone do not imply comparison or motion.
+train|v2-en-voices|en|3|typography|type-emphasis|steady||Place the short chapter heading Listening Carefully on an otherwise plain title card.|Explicit graphic title, restrained timing.
+train|v2-en-voices|en|8|abstract|still|quiet||Sometimes an unanswered sentence feels heavier than a long argument.|Figurative emotional weight, not a scale or conflict.
+train|v2-en-voices|en|3|illustration|still|quiet||The microphone is switched off; nothing moves.|Short duration does not justify high energy.
+train|v2-en-orchardstore|en|7|data|chart-grow|steady||Inventory notes list 32 ripe pears, 18 green pears and 9 damaged pears.|Display recorded counts exactly.
+train|v2-en-orchardstore|en|5|illustration|action|energetic||A crate starts sliding and the picker grabs its handle before the fruit spills.|Swift concrete action, no invented damage.
+train|v2-en-orchardstore|en|4|illustration|still|quiet||Four crates sit beneath the bench in soft daylight.|Number of objects, not a data visualization.
+train|v2-en-weatherhouse|en|7|mechanism|reveal|steady||Condensed water collects inside the glass tube and presses against the small piston.|Reveal process at object level.
+train|v2-en-weatherhouse|en|5|abstract|still|quiet||The pressure of expectation is not the pressure in a cylinder.|Distinguish metaphor from mechanical diagram.
+train|v2-en-weatherhouse|en|5|illustration|action|steady||An assistant wipes droplets off the outside of the tube.|Human action, not internal flow.
+train|v2-en-fabricarchive|en|7|documentary|camera-push|steady||A permitted close photograph records the fine weave of the damaged cloth.|Actual image; subtle detail push only if supported.
+train|v2-en-fabricarchive|en|4|typography|type-emphasis|steady||Add a small heading: How the cloth is repaired.|Title, keep underlying image independent.
+train|v2-en-fabricarchive|en|6|illustration|action|steady||A needle goes through the torn edge; the rest of the fabric stays still.|Specific object motion, no whole-frame zoom.
+train|v2-en-stormwatch|en|4|illustration|action|energetic||A sudden gust knocks the loose scarf from the chair and she catches it.|Fast but readable action.
+train|v2-en-stormwatch|en|6|illustration|still|quiet||The window does not rattle; the curtain simply hangs there.|No enacted negated action.
+train|v2-en-stormwatch|en|7|abstract|still|quiet||Fear is sometimes the noise we expect rather than the noise we hear.|Do not literalize a missing sound.
+train|v2-en-communitywell|en|7|comparison|compare|steady||The narrow spout fills a cup more slowly than the wide spout.|Compare process outputs visually.
+train|v2-en-communitywell|en|7|mechanism|trace|steady||Water enters the pipe when the foot pedal opens its valve, then stops as it closes.|Linked mechanism with causal flow.
+train|v2-en-communitywell|en|4|illustration|action|steady||She carries an empty pot over to the pump.|Single concrete activity rather than process internals.
+train|v2-en-silentstation|en|6|map|trace|steady||On the district map outline the walking route from the old depot to the eastern embankment.|Geographic route.
+train|v2-en-silentstation|en|5|illustration|still|quiet|On the district map outline the walking route from the old depot to the eastern embankment.|Not on the map now: a bicycle waits against the depot wall.|Explicitly switch from prior map to still physical scene.
+train|v2-en-silentstation|en|3|typography|type-emphasis|energetic||Opening card: The Small Station.|Short opening title, purposeful emphasis.
+validation|v2-en-valves|en|8|mechanism|trace|steady||When the tiny rubber flap bends upward, air enters the chamber and cannot return.|Explain real linked flow.
+validation|v2-en-valves|en|5|mechanism|reveal|steady|When the tiny rubber flap bends upward, air enters the chamber and cannot return.|This is why the opening seals again.|Context is the flap mechanism.
+validation|v2-en-valves|en|4|illustration|action|steady||A mechanic lifts a cover and lays it beside the screwdriver.|Visible physical manipulation, not mechanism.
+validation|v2-en-seedcount|en|6|data|chart-grow|steady||The trays yielded 17, 29 and 41 seedlings respectively in the recorded trial.|Recorded quantities, no invented unit.
+validation|v2-en-seedcount|en|4|illustration|still|steady||Three seedlings stand upright in two clay pots.|Incidental numbers, no chart.
+validation|v2-en-seedcount|en|4|illustration|action|energetic||The smallest pot starts tipping and the gardener steadies it quickly.|Quick concrete action.
+validation|v2-en-rooftops|en|6|comparison|compare|steady||The flat roof retains more water than the sloping roof during a downpour.|Compare observable physical layouts.
+validation|v2-en-rooftops|en|5|comparison|compare|steady|The flat roof retains more water than the sloping roof during a downpour.|The second sheds it before the first can.|Refer to prior comparative objects.
+validation|v2-en-rooftops|en|6|documentary|still|quiet||Use the actual inspection image supplied with permission; no imagined roof.|Use verified photo.
+validation|v2-en-quiet-room|en|3|illustration|still|quiet||An empty stool sits in a quiet room.|No motion invented for short scene.
+validation|v2-en-quiet-room|en|7|abstract|still|quiet||An empty seat can feel like a conversation that never happened.|Reflection, not a reenacted conversation.
+validation|v2-en-quiet-room|en|4|typography|type-emphasis|steady||Put the words The Empty Room in a modest chapter title.|Explicit chapter label.
+validation|v2-en-meridian|en|8|map|trace|steady||Draw the path from the northern cape around the peninsula to the inland port.|Trace route, not arbitrary scenery.
+validation|v2-en-meridian|en|5|map|trace|steady|Draw the path from the northern cape around the peninsula to the inland port.|It curves inland just after the last village.|Keep route context.
+validation|v2-en-meridian|en|4|illustration|action|steady||Not another route line but a person lifting a parcel onto a cart.|Positive object/action overrides negated map idea.
+validation|v2-en-highwire|en|4|illustration|action|energetic||The loose tool falls from the scaffold and a worker catches it.|Clear energetic motion without camera shake.
+validation|v2-en-highwire|en|4|illustration|still|quiet||The second tool never falls; it remains resting on the plank.|Do not animate an absent fall.
+validation|v2-en-highwire|en|5|typography|type-emphasis|energetic||Opening title: Balance and Control.|Energetic opening, not a long text scene.
+train|v2-bn-কুয়ো|bn|7|mechanism|trace|steady||পায়ের চাপ পড়তেই ছোট ভাল্‌ভ খুলে জল নলের ভিতর দিয়ে ওপরে উঠতে থাকে।|কারণ ও প্রবাহ দেখাতে যন্ত্রের অংশ আলাদা রাখো।
+train|v2-bn-কুয়ো|bn|5|mechanism|reveal|steady|পায়ের চাপ পড়তেই ছোট ভাল্‌ভ খুলে জল নলের ভিতর দিয়ে ওপরে উঠতে থাকে।|এটাই জলকে উল্টো দিকে নামতে দেয় না।|আগের যন্ত্রের কাজ বোঝায়, নতুন দৃশ্য বানানোর দরকার নেই।
+train|v2-bn-কুয়ো|bn|4|illustration|still|quiet||কেউ কলটা চালায়নি, খালি বালতিটা পাশেই স্থির হয়ে আছে।|না ঘটা কাজের motion নয়, স্থির বালতি।
+train|v2-bn-কাঁথা|bn|6|illustration|action|steady||মহিলা কাঁথার ছেঁড়া কোণে সেলাই করছেন, বাকিটা নড়ছে না।|হাত ও সুতো আলাদা, অপ্রয়োজনীয় ক্যামেরা নয়।
+train|v2-bn-কাঁথা|bn|6|documentary|still|quiet||আমাদের অনুমতি পাওয়া জমিয়ে রাখা কাঁথার আসল ছবিটাই দেখাও।|বিদ্যমান অনুমোদিত ছবি, কল্পিত নকশা নয়।
+train|v2-bn-কাঁথা|bn|5|documentary|still|quiet|আমাদের অনুমতি পাওয়া জমিয়ে রাখা কাঁথার আসল ছবিটাই দেখাও।|সেই ছবিটা একটু সময় ধরে রাখা হোক।|একই ছবি ও স্থির framing রাখো।
+train|v2-bn-ডাকপথ|bn|8|map|trace|steady||উত্তরের ডাকঘর থেকে সেতু পেরিয়ে দক্ষিণের বাজার পর্যন্ত যাত্রাপথ মানচিত্রে দেখাও।|নির্দিষ্ট ভৌগোলিক পথ।
+train|v2-bn-ডাকপথ|bn|5|map|trace|steady|উত্তরের ডাকঘর থেকে সেতু পেরিয়ে দক্ষিণের বাজার পর্যন্ত যাত্রাপথ মানচিত্রে দেখাও।|তারপর পথটা পূর্বের বাঁকে ঘুরে যায়।|আগের পথের ধারাবাহিকতা।
+train|v2-bn-ডাকপথ|bn|4|illustration|action|steady||মানচিত্র নয়, ডাকপিয়ন থলি খুলে চিঠিটা হাতে তুলে নিলেন।|না বলা মানচিত্র নয়, বাস্তব হাতের কাজ।
+train|v2-bn-পরীক্ষা|bn|6|data|chart-grow|steady||পরীক্ষার খাতায় প্রথম পাত্রে ১৮ গ্রাম, দ্বিতীয়টিতে ২৭ গ্রাম আর তৃতীয়টিতে ১৩ গ্রাম লেখা আছে।|লিখিত আসল পরিমাপ ব্যবহার করো।
+train|v2-bn-পরীক্ষা|bn|5|illustration|still|steady||দুই টেবিলে তিনটি খালি কাঁচের পাত্র রাখা আছে।|সংখ্যা থাকলেও এটা তথ্যচিত্র নয়, স্থির পৃথক পাত্র।
+train|v2-bn-পরীক্ষা|bn|6|comparison|compare|steady||কাঁচের পাত্রটি আলো যেতে দেয়, মাটির পাত্রটি আলো আটকে রাখে।|পাশাপাশি পার্থক্য দেখাও।
+train|v2-bn-শালপাতা|bn|5|illustration|action|steady||বৃদ্ধ পাতাটি তুলে ছোট ঝুড়িতে রাখলেন।|চেনা হাতের গতিকে ছোট ও স্পষ্ট রাখো।
+train|v2-bn-শালপাতা|bn|7|abstract|still|quiet||পুরনো দিনের কথা মনে পড়লে কখনও মনে হয় পাতার মতো হালকা হয়ে গেছি।|রূপককে বাস্তব পাতার ওজন বানিও না।
+train|v2-bn-শালপাতা|bn|3|typography|type-emphasis|steady||ছোট শিরোনাম রাখো, ফিরে দেখা।|স্বতন্ত্র শিরোনাম, শান্ত প্রকাশ।
+train|v2-bn-আলপনা|bn|6|comparison|compare|steady||একটির নকশায় গোল রেখা, অন্যটির নকশায় ধারালো কোণ বেশি।|দুটি ভিন্ন নকশা তুলনা।
+train|v2-bn-আলপনা|bn|5|comparison|compare|steady|একটির নকশায় গোল রেখা, অন্যটির নকশায় ধারালো কোণ বেশি।|দ্বিতীয়টায় ফাঁকা জায়গা কম আছে।|আগের দ্বিতীয় নকশা ধরে রাখো।
+train|v2-bn-আলপনা|bn|4|illustration|action|steady||মেয়েটি ছোট তুলি দিয়ে মেঝেতে একটা বাঁকানো রেখা টানল।|তুলি-হাতের বাস্তব motion।
+train|v2-bn-খামারঘর|bn|4|illustration|still|quiet||পুরনো সোনা রোদে জ্বলছে, পাশে কাঠের বাক্স স্থির আছে।|শব্দের শেষে না থাকলেই নেতিবাচক নয়, স্থির ছবি।
+train|v2-bn-খামারঘর|bn|5|illustration|action|energetic||পাখিটা উড়ে যেতেই ছেলেটি দ্রুত দরজাটা খুলল।|স্পষ্ট দ্রুত কাজ।
+train|v2-bn-খামারঘর|bn|6|illustration|still|quiet||দরজা খোলেনি, উঠোনে বাতাসও নেই।|না ঘটা দরজা খোলা দেখিও না।
+train|v2-bn-ঘুড়িসুতো|bn|7|mechanism|trace|steady||সুতো টানলে চাকাটা ঘোরে আর কাগজের ফিতেটা ধীরে ধীরে বেরিয়ে আসে।|যন্ত্রের অংশগুলির কার্যকারণ।
+train|v2-bn-ঘুড়িসুতো|bn|5|abstract|still|quiet||সময়ের সুতো বলতে সত্যিকারের কোনো সুতো বোঝানো হচ্ছে না।|রূপককে যন্ত্রের দৃশ্য বানানো যাবে না।
+train|v2-bn-ঘুড়িসুতো|bn|5|illustration|action|steady||ছেলেটা কাটা সুতোটা মাটি থেকে তুলে নিল।|বাস্তব বস্তু, আলাদা হাতের কাজ।
+train|v2-bn-ধানমাপা|bn|7|data|chart-grow|steady||ওজনের তালিকায় সকালে ১,২৫০ কেজি এবং সন্ধ্যায় ৯৮০ কেজি লেখা ছিল।|সংখ্যা ভাগ না করে ঠিক পরিমাণ।
+train|v2-bn-ধানমাপা|bn|4|illustration|still|steady||পাঁচটা ঝোলা আর একটা দাঁড়িপাল্লা টেবিলে রাখা।|দেখানো বস্তু, chart নয়।
+train|v2-bn-ধানমাপা|bn|5|comparison|compare|steady||খালি ঝোলার তুলনায় ভেজা কাপড়ের ঝোলাটা ভারী।|দুই বাস্তব জিনিসের তুলনা।
+train|v2-bn-নদীঘাট২|bn|7|documentary|camera-push|steady||অনুমোদিত ঘাটের ফটোগ্রাফে ক্ষয়ে যাওয়া সিঁড়ির অংশটি স্পষ্ট দেখা যায়।|আসল ছবির সীমিত detail; whole frame motion বাধ্যতামূলক নয়।
+train|v2-bn-নদীঘাট২|bn|5|typography|type-emphasis|steady||এই অংশে শিরোনাম দাও, সিঁড়ির ইতিহাস।|শিরোনামকে স্বতন্ত্র রেখো।
+train|v2-bn-নদীঘাট২|bn|5|illustration|action|steady||একজন মিস্ত্রি সিঁড়ির পাশে হাতুড়িটা নামিয়ে রাখলেন।|মিস্ত্রি ও হাতুড়ির আলাদা চলাচল।
+train|v2-bn-বাঁশবন|bn|4|illustration|action|energetic||হঠাৎ ঝোড়ো বাতাসে ঝুলন্ত কাপড়টা খুলে গেলে মহিলা ধরে ফেললেন।|দ্রুত কাজ, কোনো অযথা বড় zoom নয়।
+train|v2-bn-বাঁশবন|bn|5|illustration|still|quiet||এখানে কোনো ঝড় হয়নি, শুকনো কাপড়টা দড়িতে ঝুলছে।|অঘটিত ঝড়ের motion নয়।
+train|v2-bn-বাঁশবন|bn|8|abstract|still|quiet||অপেক্ষা যেন থেমে থাকা বাতাস, যার শব্দ কেউ শোনে না।|নীরব মানসিক রূপক।
+train|v2-bn-চকচকে|bn|6|comparison|compare|steady||ভেজা পাথর আলো বেশি ফেরায়, শুকনো পাথর ততটা নয়।|দুই উপাদানের আলোর পার্থক্য।
+train|v2-bn-চকচকে|bn|7|mechanism|trace|steady||খাঁজে জল ঢুকলে আলো প্রতিফলনের পথ বদলে যায়, তারপর চোখে আসে।|আলো ও জলের কার্যকারণ।
+train|v2-bn-চকচকে|bn|4|illustration|action|steady||কেউ হাত দিয়ে পাথরের গায়ে লেগে থাকা জল মুছে দিল।|শুধু দেখা যায় এমন হাতের কাজ।
+validation|v2-bn-মৌচাক|bn|7|mechanism|trace|steady||ছোট ফাঁক দিয়ে হাওয়া ঢুকে ভিতরে গিয়ে অন্য ফাঁক দিয়ে বেরিয়ে যায়।|দিক ও কার্যকারণ আলাদা করে দেখাও।
+validation|v2-bn-মৌচাক|bn|5|mechanism|reveal|steady|ছোট ফাঁক দিয়ে হাওয়া ঢুকে ভিতরে গিয়ে অন্য ফাঁক দিয়ে বেরিয়ে যায়।|এই ফাঁকটাই প্রবাহকে ঘুরিয়ে দেয়।|আগের ফাঁক ধরে mechanism।
+validation|v2-bn-মৌচাক|bn|4|illustration|action|steady||একজন ছোট কাঠের চৌকিটা সরিয়ে রাখলেন।|চৌকি ও মানুষের সরল motion।
+validation|v2-bn-লণ্ঠন|bn|6|comparison|compare|steady||আগের লণ্ঠনের আলো দূর পর্যন্ত যায়, অন্যটির আলো কাছেই থেমে যায়।|দুটোর আলো তুলনা।
+validation|v2-bn-লণ্ঠন|bn|5|comparison|compare|steady|আগের লণ্ঠনের আলো দূর পর্যন্ত যায়, অন্যটির আলো কাছেই থেমে যায়।|দ্বিতীয়টার বৃত্ত তাই ছোট দেখাবে।|আগের তুলনা ধরে রাখো।
+validation|v2-bn-লণ্ঠন|bn|5|documentary|still|quiet||আমাদের হাতে থাকা অনুমোদিত পুরনো লণ্ঠনের ছবিটি দেখানো হোক।|আসল ছবির প্রতি বিশ্বস্ততা।
+validation|v2-bn-চিঠি|bn|4|typography|type-emphasis|steady||নতুন অংশের নাম লিখো, পুরনো চিঠি।|স্পষ্ট শিরোনাম।
+validation|v2-bn-চিঠি|bn|7|abstract|still|quiet||একটি চিঠি না পাওয়ার অপেক্ষা কখনও সময়কে থামিয়ে দেয় মনে হয়।|অঘটিত চিঠি পৌঁছনো নয়, ভাবনা।
+validation|v2-bn-চিঠি|bn|3|illustration|still|quiet||খামের পাশে পাথরটা নিশ্চুপ পড়ে আছে।|ছোট সময়ে অযথা দ্রুত গতি নয়।
+validation|v2-bn-রেশন|bn|6|data|chart-grow|steady||খাতায় তিনদিনের জন্য ৪০, ৫৬ এবং ৩২ কেজি চালের পরিমাণ নথিভুক্ত।|সত্যিকারের সংখ্যার ধারাবাহিকতা।
+validation|v2-bn-রেশন|bn|4|illustration|still|steady||চারটে বস্তা আর একটা ঝুড়ি পাশাপাশি রাখা হয়েছে।|এটা বস্তু, পরিসংখ্যান নয়।
+validation|v2-bn-রেশন|bn|4|illustration|action|energetic||একটি বস্তা হেলে যাচ্ছিল, লোকটি তাড়াতাড়ি সামলে নিল।|দ্রুত কিন্তু স্পষ্ট কাজ।
+validation|v2-bn-চরপথ|bn|8|map|trace|steady||পশ্চিম দিকের ফেরিঘাট থেকে নদীর চর ঘুরে পূর্ব দিকের পথ দেখাও মানচিত্রে।|ভৌগোলিক পথ।
+validation|v2-bn-চরপথ|bn|5|map|trace|steady|পশ্চিম দিকের ফেরিঘাট থেকে নদীর চর ঘুরে পূর্ব দিকের পথ দেখাও মানচিত্রে।|এরপর পথটা বাঁদিকে বদলে যায়।|আগের পথের ধারাবাহিকতা।
+validation|v2-bn-চরপথ|bn|5|illustration|action|steady||মানচিত্র আঁকা নয়, মাঝি দাঁড় তুলে পাশে রাখলেন।|না বলা route বাদ দিয়ে মাঝির কাজ।
+validation|v2-bn-হাতঘড়ি|bn|7|mechanism|reveal|steady||ভিতরে ছোট চাকাটি ঘোরার ফলে পরের দাঁতওয়ালা চাকাটি ঘুরে যায়।|সম্পর্কিত যান্ত্রিক অংশের গতি।
+validation|v2-bn-হাতঘড়ি|bn|4|illustration|still|quiet||ঘড়িটি বাজেনি, টেবিলে স্থির পড়ে রইল।|না ঘটা বাজা enact নয়।
+validation|v2-bn-হাতঘড়ি|bn|3|typography|type-emphasis|energetic||শুরুর শিরোনাম: সময়ের যাত্রা।|ছোট সূচনা শিরোনাম।
+train|h2hi-optical-bench|hi|7|mechanism|trace|steady||किरण पहले उत्तल लेंस से गुजरती है और फिर पर्दे के छोटे बिंदु पर आकर मिलती है।|Explain linked optical path rather than a scenic picture.
+train|h2hi-optical-bench|hi|5|mechanism|reveal|steady|किरण पहले उत्तल लेंस से गुजरती है और फिर पर्दे के छोटे बिंदु पर आकर मिलती है।|अब उसके बीच का खाली स्थान और काँच की दोनों सतहें दिखाओ।|Antecedent is an optical arrangement, reveal its parts.
+train|h2hi-optical-bench|hi|6|comparison|compare|steady|पर्दे पर दोनों लेंसों का असर अलग दिखता है।|एक में रोशनी बिखरती है, दूसरी में वही रोशनी एक जगह इकठ्ठी होती है।|Compare two observed effects; no numerical chart needed.
+train|h2hi-cocoon|hi|7|illustration|still|quiet||पत्ते की निचली सतह पर महीन धागों में लिपटा कोष स्थिर लटका है।|Quiet static close-up with separate leaf and cocoon.
+train|h2hi-cocoon|hi|8|illustration|action|steady|पत्ते की निचली सतह पर महीन धागों में लिपटा कोष स्थिर लटका है।|वह धीरे से खुलता है और नन्हे कीड़े के पंख बाहर आते हैं।|Pronoun refers to cocoon; actual emergence, not fast pacing.
+train|h2hi-cocoon|hi|4|abstract|still|quiet||यह किसी कैद से भागने की कहानी नहीं, अपने बदलते रूप को स्वीकार करने की बात है।|Negated escape is metaphorical, not a literal chase.
+train|h2hi-salt-lab|hi|6|data|chart-grow|steady||पहले पात्र में 18 ग्राम, दूसरे में 31 ग्राम और तीसरे में 24 ग्राम ठोस पदार्थ बचा।|Chart the three exact measured values.
+train|h2hi-salt-lab|hi|8|comparison|compare|steady|पहले पात्र में 18 ग्राम, दूसरे में 31 ग्राम और तीसरे में 24 ग्राम ठोस पदार्थ बचा।|अब किनारों को देखें; एक के दाने मोटे और दूसरे के बेहद छोटे हैं।|Visual qualitative comparison rather than repeating previous chart.
+train|h2hi-salt-lab|hi|3|illustration|still|quiet||तीन नंबर का लेबल लगे पात्र में नमक का छोटा ढेर पड़ा है।|Incidental numbered object, not statistical evidence.
+train|h2hi-evacuation-drill|hi|8|illustration|action|energetic||सायरन बजते ही स्वयंसेवक खाली गलियारे में तेजी से दौड़ता है और निकास का रास्ता खोल देता है।|Active emergency drill deserves urgent pacing despite long span.
+train|h2hi-evacuation-drill|hi|5|illustration|action|steady|स्वयंसेवक निकास के पास पहुँच गया।|वह अब दौड़ नहीं रहा, हाथ से अगले व्यक्ति को सही दिशा बता रहा है।|Negate running but retain affirmed directing gesture.
+train|h2hi-evacuation-drill|hi|6|typography|type-emphasis|quiet||सब बाहर पहुँच गए हैं। अंतिम पटल पर बड़े साफ अक्षरों में सुरक्षित निकास लिखें।|A resolved drill ends in a calm explicit text cue.
+train|h2hi-lacquer-exhibit|hi|8|documentary|still|quiet||संग्रहालय ने इस लाल लाख की मुहर का लाइसेंसयुक्त मूल छायाचित्र उपलब्ध कराया है; उसी को रखें।|Use the explicitly authorized image unmodified.
+train|h2hi-lacquer-exhibit|hi|5|documentary|camera-push|steady|संग्रहालय की अनुमति वाली मुहर की तस्वीर दिख रही है।|उसी में उभरी हुई महीन रेखाओं की तरफ दृष्टि ले चलें।|Antecedent is real licensed image; inspect using modest push.
+train|h2hi-lacquer-exhibit|hi|6|illustration|reveal|steady||हमारे पास दूसरी मुहर की वास्तविक फोटो नहीं है, केवल उसके गोल और चपटे रूप का वर्णन है।|No documentary claim; labeled neutral illustration from supplied description.
+train|h2hi-cableway|hi|7|map|trace|steady||काल्पनिक केबल-यात्रा में ऊपरी चौकी से घाटी के चौक और फिर दक्षिणी टोले तक का मार्ग रेखांकित करें।|Trace named fictional locations, not a statistical chart.
+train|h2hi-cableway|hi|5|map|trace|steady|पिछले दृश्य में ऊपरी चौकी से घाटी का रास्ता बना था।|अब वहीं से बाईं तरफ का दूसरा मोड़ दिखाना है।|Continue same established spatial route.
+train|h2hi-cableway|hi|8|mechanism|trace|steady||दो स्थानों का उल्लेख नहीं चाहिए, खिंची रस्सी और उसके सहारे घूमती घिरनी का काम समझाएँ।|Negated geography; affirmed physical mechanism.
+train|h2hi-paper-bird|hi|6|illustration|action|steady||बालक कागज को मोड़ता है, फिर बने पंछी को हथेली पर टिकाता है।|Show actual hand/object movement in sequence.
+train|h2hi-paper-bird|hi|4|illustration|still|quiet|बालक ने कागज का पंछी हथेली पर रख दिया है।|वह वहीं रखा है, उसके पंख हिल नहीं रहे।|Pronoun object remains still; don't animate the denied motion.
+train|h2hi-paper-bird|hi|9|abstract|still|quiet||उड़ान का जिक्र है पर कोई पक्षी उड़ नहीं रहा, यह पहली बार कुछ कर पाने का आत्मविश्वास है।|Figurative intent supersedes the negated literal bird.
+train|h2hi-heat-shield|hi|6|comparison|compare|steady||मोटे आवरण से हाथ तक कम गर्मी पहुँचती है, पतले वाले से अधिक।|Comparable materials and qualitative insulation difference.
+train|h2hi-heat-shield|hi|5|mechanism|trace|steady|मोटे और पतले आवरण से पहुँचती गर्मी में अंतर है।|उस पार तक पहुँचने वाली गर्मी की दिशा को तीरों से स्पष्ट करें।|Antecedent: physical transfer, show directed mechanism.
+train|h2hi-heat-shield|hi|7|data|chart-grow|steady||आवरण के पूर्व 42 डिग्री और उसके बाद 29 डिग्री ताप दर्ज हुआ।|Exact paired temperature readings justify chart.
+train|h2hi-stationery-box|hi|3|illustration|still|quiet||खिड़की की समतल सतह पर दो बंद पेंसिल के डिब्बे रखे हैं।|Count merely describes object multiplicity; static view.
+train|h2hi-stationery-box|hi|7|illustration|action|energetic|एक डिब्बा हाथ की पहुँच से किनारे सरक गया।|वह गिरने ही वाला है; बच्चा झटपट उसे पकड़ लेता है।|Rapid affirmed rescue gesture, urgent pacing even at seven seconds.
+train|h2hi-stationery-box|hi|5|comparison|compare|steady||छोटे ढक्कन की पकड़ गोल है, लंबे ढक्कन की पकड़ चपटी।|Compare shapes, not a chart of incidental sizes.
+train|h2hi-dry-fruit-sort|hi|7|data|chart-grow|steady||तीन छंटाई समूहों में क्रम से 32, 21 और 45 साबुत बीज निकले।|Measured quantities support visual chart.
+train|h2hi-dry-fruit-sort|hi|6|illustration|action|steady|छंटाई से अलग रखे गए समूह सामने हैं।|दोनों हाथों से वह टूटे हुए बीजों को छान कर दूर रख देती है।|Human action is the new intent; don't blindly inherit data.
+train|h2hi-dry-fruit-sort|hi|4|typography|type-emphasis|steady||अगले भाग का परिचय लिखें: साबुत और टूटे बीज।|Explicit neutral section title; not a fast cut solely due to short duration.
+train|h2hi-fogged-mirror|hi|7|mechanism|reveal|steady||ठंडे शीशे को गर्म भाप छूते ही उसकी सतह पर बूंदें बनने लगती हैं।|Explain condensation with distinct layers.
+train|h2hi-fogged-mirror|hi|5|illustration|action|steady|शीशे पर छोटी बूंदें जम गईं।|कोई काँच नहीं टूटता, बस एक हथेली उसे पोंछती है।|Negated break; actual wiping movement.
+train|h2hi-fogged-mirror|hi|8|abstract|still|quiet||धुँधला दिखाई देना यहाँ बीत चुके निर्णय पर मन की उलझन का प्रतीक है।|Reflective symbolic treatment, not factual optics.
+train|h2hi-shell-acoustics|hi|6|mechanism|trace|steady||हवा की कंपन गोल खोल के अन्दर घूमती है और बाहर निकलते समय कमजोर पड़ जाती है।|Visualize sound path without creating actual audio.
+train|h2hi-shell-acoustics|hi|3|illustration|still|quiet||खोल मेज पर शांत पड़ा है और उसके आसपास कुछ भी नहीं हिल रहा।|Short still shot cannot infer energetic pacing.
+train|h2hi-shell-acoustics|hi|5|documentary|still|steady||खोल की असली बनावट का निरीक्षण अपने अनुमति वाले खींचे हुए फोटो में करेंगे।|Authorized evidence, no synthetic substitute.
+train|h2hi-snow-gauge|hi|7|data|chart-grow|steady||तीन अवलोकन बिंदुओं पर परत की मोटाई क्रम से 4, 9 और 6 सेंटीमीटर दर्ज हुई।|Exact spatial observations in a comparative measurement chart.
+train|h2hi-snow-gauge|hi|8|map|trace|steady|तीन अवलोकन बिंदुओं पर बर्फ की मोटाई दर्ज की गई।|मापों के बजाय उत्तरी मोड़, मध्य ढलान और दक्षिणी छोर की स्थिति नक्शे में अंकित करें।|Explicit move from chart to spatial mapping.
+train|h2hi-snow-gauge|hi|5|illustration|still|quiet||पुराने निशान के पास एक नीला खूँटा बिना हिले खड़ा है।|Static evidence-like illustration, no recorded photo or movement.
+train|h2hi-clay-impressions|hi|6|comparison|compare|steady||नरम सतह पर बनी बारीक छाप स्पष्ट है, सूख चुकी सतह पर बनी छाप अधूरी।|Qualitative visual difference.
+train|h2hi-clay-impressions|hi|6|illustration|action|steady||हाथ मुहर को मिट्टी पर हल्के से दबाता है और सीधा उठा लेता है।|Actual action at ordinary pace.
+train|h2hi-clay-impressions|hi|8|typography|type-emphasis|quiet||प्रदर्शन समाप्त है, अब पटल पर एक शांत वाक्य रखें: हर निशान का अपना संकेत।|Explicit closing words, restrained pacing.
+train|h2hi-public-notice|hi|6|documentary|still|steady||स्थानीय अभिलेख की अनुमति मिली हुई सूचना-पट्ट की मूल छवि प्रस्तुत करें।|Documentary route with authorized supplied source.
+train|h2hi-public-notice|hi|3|typography|type-emphasis|steady|अभिलेख की सूचना-पट्ट वाली छवि देखी जा चुकी है।|अब उस पर लिखे मुख्य संदेश को साफ अक्षरों में अलग दिखाएं।|Shift from image to title emphasis.
+train|h2hi-public-notice|hi|7|abstract|still|quiet||तस्वीर में कोई दर्शक खड़ा नहीं है, पाठकों की प्रतीक्षा सिर्फ एक कल्पना है।|Hypothetical presence must not become documented action.
+validation|h2hi-magnetic-compass|hi|7|mechanism|trace|steady||धातु की सुई मुक्त धुरी पर घूमकर क्षेत्र के अनुरूप दिशा पकड़ती है।|Physical causal mechanism.
+validation|h2hi-magnetic-compass|hi|4|illustration|still|quiet|सुई ने निश्चित दिशा पकड़ ली है।|अब वह उसी स्थिति में ठहरी है, आगे नहीं घूमती।|Resolved still object, denied movement.
+validation|h2hi-magnetic-compass|hi|6|comparison|compare|steady||पहले यंत्र में सुई जल्दी ठहरती है, दूसरे में देर से।|Qualitative timing comparison without invented values.
+validation|h2hi-bicycle-parking|hi|6|illustration|still|quiet||पाँच नंबर वाली साइकिल दीवार से सटी है और उसके पहिए ठहरे हैं।|Asset number not data; no actual movement.
+validation|h2hi-bicycle-parking|hi|8|illustration|action|energetic|साइकिल के पास एक छात्र खड़ा है।|वह अचानक आगे आता है और लुढ़कती हुई साइकिल को तुरंत संभाल लेता है।|Urgent physical recovery deserves action.
+validation|h2hi-bicycle-parking|hi|7|data|chart-grow|steady||सुबह 17 और शाम को 23 साइकिलों का लेखा दर्ज हुआ।|Two literal counts justify chart.
+validation|h2hi-sandstone-rubbing|hi|7|documentary|still|quiet||स्वीकृत क्षेत्रीय रिकॉर्ड में पत्थर की सतह का मूल छायाचित्र उपलब्ध है।|Use verified original field evidence.
+validation|h2hi-sandstone-rubbing|hi|5|comparison|compare|steady|अभिलेख में सतह की बारीक बनावट दिखती है।|खुरदरे भाग को समतल भाग के सामने रखकर अंतर स्पष्ट करें।|New comparative treatment of surface detail.
+validation|h2hi-sandstone-rubbing|hi|8|abstract|still|quiet||इन रेखाओं में किसी खोए हुए शहर की तस्वीर नहीं, केवल समय की गहराई का आभास है।|Not literal archaeological proof; reflective abstraction.
+validation|h2hi-mountain-shelter|hi|8|map|trace|steady||पूर्वी ढलान से आश्रय कक्ष होते हुए पश्चिमी पगडंडी का रास्ता दिखाना है।|Spatial relation of three route locations.
+validation|h2hi-mountain-shelter|hi|5|map|trace|steady|आश्रय कक्ष से पश्चिमी पगडंडी का मार्ग बन रहा था।|वहीं से उतरती आखिरी छोटी शाखा जोड़ दें।|Contextual spatial continuation.
+validation|h2hi-mountain-shelter|hi|3|typography|type-emphasis|quiet||अंत की सूचना: आगे का रास्ता बंद है।|Quiet explicit information card, not urgent movement.
+validation|h2hi-glass-marble|hi|7|illustration|action|steady||बच्ची कंचे को तिरछी पट्टी पर छोड़ती है और उसे पात्र में पहुंचते देखती है।|Concrete sequence with separate objects.
+validation|h2hi-glass-marble|hi|8|mechanism|trace|steady|कंचा तिरछी पट्टी से नीचे आया है।|उसकी ऊँचाई घटते ही गति कैसे बढ़ी, यह बलों की दिशा से समझाएँ।|Mechanism explanation in a new intent.
+validation|h2hi-glass-marble|hi|4|illustration|still|quiet|कंचा अब नीचे वाले पात्र में पहुँच गया है।|अब कोई कंचा घूम नहीं रहा; वह तली में ठहरा है।|No movement; short rest remains quiet.

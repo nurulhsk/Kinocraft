@@ -38,22 +38,14 @@ export function sampleSeries(values:number[][],progress:number){const position=M
  * wrong time. Endpoints exact, so final proportions stay truthful. */
 export function dataRevealEase(progress:number){const p=Math.max(0,Math.min(1,Number.isFinite(progress)?progress:0));return .5-.5*Math.cos(Math.PI*p);}
 /** Fractional row (0 = top) for each series in a bar race.
- * Ranking the interpolated values directly teleports both bars a
- * whole row in the single frame where one overtakes the other.
- * Instead each series glides between its ranks at successive
- * samples. Easing each interval separately (raised cosine) made
- * row velocity collapse to zero at EVERY sample, so a bar
- * climbing steadily 2 -> 1 -> 0 dead-stopped mid-journey at the
- * middle sample and restarted. The glide is now a monotone cubic
- * (Fritsch-Carlson tangents): velocity is continuous through a
- * sample the bar passes in one direction, rest happens only at
- * the race start/end, at a genuine direction reversal, or on a
- * flat stretch. Monotonicity keeps the row between its two
- * sample ranks — never overshooting into a rank it never held.
- * Ranks at exact samples are exact, values and the series clock
- * stay linear — only the row journey is smoothed, the way a
- * real bar race moves. Ties keep series order, matching the
- * rank sort, so equal bars never swap for no reason. */
+ * Keep the monotone cubic rank travel, but align its crossovers with
+ * the TRUE linear data crossover, not a fixed midpoint. At an exact
+ * sample ranks are exact; between samples a monotone time warp retains
+ * smooth velocity through ordinary sample boundaries. If multiple
+ * crossover paths cannot share one time warp, a pairwise glide provides
+ * a safe fallback; isotonic projection prevents any displayed ordering
+ * from contradicting the current data. Values themselves stay linear.
+ */
 export function raceRowPositions(values:number[][],progress:number):number[]{
  const n=values[0]?.length??0;if(!n)return[];
  const rankAt=(row:number[])=>{const order=row.map((value,i)=>({value,i})).sort((a,b)=>b.value-a.value||a.i-b.i);const rank=new Array<number>(n);order.forEach((r,j)=>rank[r.i]=j);return rank;};
@@ -67,11 +59,71 @@ export function raceRowPositions(values:number[][],progress:number):number[]{
   const before=ranks[s][k]-ranks[s-1][k],after=ranks[s+1][k]-ranks[s][k];
   return before*after<=0?0:2/(1/before+1/after);
  };
- const f2=f*f,f3=f2*f;
- return ranks[i].map((r,k)=>{
-  const to=ranks[i+1][k],m0=tangent(i,k),m1=tangent(i+1,k);
-  return (2*f3-3*f2+1)*r+(f3-2*f2+f)*m0+(-2*f3+3*f2)*to+(f3-f2)*m1;
- });
+ const hermite=(a:number,b:number,m0:number,m1:number,t:number)=>{
+  const t2=t*t,t3=t2*t;return (2*t3-3*t2+1)*a+(t3-2*t2+t)*m0+(-2*t3+3*t2)*b+(t3-t2)*m1;
+ };
+ const base=(t:number,k:number)=>hermite(ranks[i][k],ranks[i+1][k],tangent(i,k),tangent(i+1,k),t);
+ const anchors:Array<[number,number]>=[[0,0],[1,1]];
+ const crossings:Array<{a:number;b:number;at:number}>=[];
+ const movingPairs:Array<{a:number;b:number;at:number;start:number;end:number}>=[];
+ for(let a=0;a<n;a++)for(let b=a+1;b<n;b++){
+  const start=ranks[i][a]<ranks[i][b]?0:1,end=ranks[i+1][a]<ranks[i+1][b]?0:1;
+  if(start===end)continue;
+  const d0=values[i][a]-values[i][b],d1=values[i+1][a]-values[i+1][b];
+  const at=d0/(d0-d1);
+  movingPairs.push({a,b,at,start,end});
+  if(!(at>0&&at<1))continue;
+  let lo=0,hi=1;
+  for(let j=0;j<45;j++){const middle=(lo+hi)/2;if((base(middle,a)-base(middle,b))*(ranks[i][a]-ranks[i][b])>0)lo=middle;else hi=middle;}
+  anchors.push([at,(lo+hi)/2]);crossings.push({a,b,at});
+ }
+ anchors.sort((a,b)=>a[0]-b[0]);
+ const warpPossible=movingPairs.length===crossings.length&&anchors.every((a,k)=>!k||
+  (a[0]>anchors[k-1][0]+1e-9&&a[1]>anchors[k-1][1]+1e-9));
+ let rows:number[];
+ if(warpPossible){
+  const slopes=anchors.slice(1).map((p,j)=>(p[1]-anchors[j][1])/(p[0]-anchors[j][0]));
+  // At the outer race endpoints base travel has zero velocity; at
+  // internal samples use slope one to preserve its continuity.
+  const m=anchors.map((_,j)=>j===0?Math.min(i===0?slopes[0]:1,3*slopes[0]):
+   j===anchors.length-1?Math.min(i===values.length-2?slopes[j-1]:1,3*slopes[j-1]):
+   2/(1/slopes[j-1]+1/slopes[j]));
+  let k=0;while(k+1<anchors.length-1&&f>anchors[k+1][0])k++;
+  const [x0,y0]=anchors[k],[x1,y1]=anchors[k+1],span=x1-x0;
+  const warped=hermite(y0,y1,m[k]*span,m[k+1]*span,(f-x0)/span);
+  rows=ranks[i].map((_,k)=>base(Math.max(0,Math.min(1,warped)),k));
+ }else{
+  rows=new Array(n).fill(0);
+  for(let a=0;a<n;a++)for(let b=a+1;b<n;b++){
+   const start=ranks[i][a]<ranks[i][b]?0:1;
+   const change=movingPairs.find(p=>p.a===a&&p.b===b);
+   let weight=start;
+   if(change){
+    const c=change.at;let t=f*f*(3-2*f);
+    if(c>0&&c<1){const v=Math.min(.5/c,.5/(1-c));
+      t=f<=c?hermite(0,.5,0,v*c,f/c):hermite(.5,1,v*(1-c),0,(f-c)/(1-c));}
+    weight=start+(change.end-start)*t;
+   }
+   rows[a]+=weight;rows[b]+=1-weight;
+  }
+ }
+ // Truth invariant: larger values must never be below smaller values.
+ // Pool adjacent violations rather than causing an abrupt row jump.
+ const current=sampleSeries(values,position/(values.length-1));
+ const ordered=current.map((value,k)=>({value,k})).sort((a,b)=>b.value-a.value||a.k-b.k);
+ const blocks:Array<{sum:number;members:number[]}>=[];
+ for(const {k} of ordered){
+   blocks.push({sum:rows[k],members:[k]});
+   while(blocks.length>1){
+    const a=blocks[blocks.length-2],b=blocks[blocks.length-1];
+    const coincident=crossings.some(c=>Math.abs(f-c.at)<1e-10&&
+      ((a.members.includes(c.a)&&b.members.includes(c.b))||(a.members.includes(c.b)&&b.members.includes(c.a))));
+    if(!coincident&&a.sum/a.members.length<=b.sum/b.members.length)break;
+    blocks.pop();blocks.pop();blocks.push({sum:a.sum+b.sum,members:[...a.members,...b.members]});
+   }
+ }
+ for(const block of blocks)for(const k of block.members)rows[k]=block.sum/block.members.length;
+ return rows;
 }
 export function treemap(items:{label:string;value:number}[],x:number,y:number,w:number,h:number):{label:string;value:number;x:number;y:number;w:number;h:number}[]{if(items.length===1)return [{...items[0],x,y,w,h}];const sum=items.reduce((s,r)=>s+r.value,0);let i=1,a=items[0].value;while(i<items.length-1&&a+items[i].value/2<sum/2)a+=items[i++].value;const f=a/sum;return w>=h?[...treemap(items.slice(0,i),x,y,w*f,h),...treemap(items.slice(i),x+w*f,y,w*(1-f),h)]:[...treemap(items.slice(0,i),x,y,w,h*f),...treemap(items.slice(i),x,y+h*f,w,h*(1-f))];}
 export function comparisonMetrics(values:number[]){const max=Math.max(...values),total=values.reduce((a,b)=>a+b,0);return values.map(v=>({linear:v/max,areaRadius:Math.sqrt(v/max),share:v/total,ratio:values[0]>0?v/values[0]:null}));}

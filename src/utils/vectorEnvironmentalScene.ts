@@ -1,5 +1,6 @@
 import type {CanvasElement} from '../types/studio';
 import {generatedArtworkFootprint} from './vectorComposition';
+import {planNaturalLandscape,naturalLayerGraphic,type NaturalFidelity,type NaturalRole} from './vectorNaturalLandscape';
 import {vectorDataUrl,validateVectorGraphic,type VectorGraphic,type VectorNode,type VectorPath} from './vectorForge';
 
 /**
@@ -8,10 +9,11 @@ import {vectorDataUrl,validateVectorGraphic,type VectorGraphic,type VectorNode,t
  * waterways, every structure and each vegetation instance have transparent
  * local vector artwork + individual preview coordinates and stable identity.
  */
-type EnvironmentKind='sky'|'land'|'river'|'canal'|'house'|'tree'|'plant';
+type LegacyKind='sky'|'land'|'river'|'canal'|'house'|'tree'|'plant';
+type EnvironmentKind=LegacyKind|NaturalRole;
 type Slot={x:number;y:number;width:number;height:number};
-export type EnvironmentAsset={id:string;kind:EnvironmentKind;ordinal:number;slot:Slot;depth:number;graphic:VectorGraphic};
-export type EnvironmentalScenePlan={assets:EnvironmentAsset[];expected:Partial<Record<EnvironmentKind,number>>;issues:string[]};
+export type EnvironmentAsset={id:string;kind:EnvironmentKind;ordinal:number;slot:Slot;depth:number;graphic:VectorGraphic;fit?:'fill'};
+export type EnvironmentalScenePlan={assets:EnvironmentAsset[];expected:Partial<Record<EnvironmentKind,number>>;issues:string[];fidelity?:NaturalFidelity};
 type Point=[number,number];
 const n=(x:number,y:number,inn?:Point,out?:Point):VectorNode=>({x,y,...(inn?{in:inn}:{}),...(out?{out}: {})});
 const polygon=(points:Point[])=>points.map(([x,y])=>n(x,y));
@@ -21,7 +23,7 @@ const ellipse=(x:number,y:number,rx:number,ry:number)=>{const k=.55228475;return
  n(x-rx,y,[x-rx,y+k*ry],[x-rx,y-k*ry]),n(x,y-ry,[x-k*rx,y-ry],[x+k*rx,y-ry])]};
 const p=(name:string,nodes:VectorNode[],fill:string):VectorPath=>({name,nodes,closed:true,fill,stroke:'none',width:0});
 const line=(name:string,nodes:VectorNode[],stroke:string,width:number):VectorPath=>({name,nodes,closed:false,fill:'none',stroke,width,strokeStyle:{cap:'round',join:'round'}});
-const CASES:Record<Exclude<EnvironmentKind,'sky'>,RegExp>={
+const CASES:Record<Exclude<LegacyKind,'sky'>,RegExp>={
  land:/\b(ground|land|fields?|terrain|farmland|hills?|meadow)\b|জমি|মাঠ|ভূমি|खेत|मैदान|भूमि/iu,
  river:/\b(river|rivers|stream|streams)\b|নদী|नदी/iu,
  canal:/\b(canal|canals|irrigation ditch)\b|খাল|নালা|नहर/iu,
@@ -31,7 +33,7 @@ const CASES:Record<Exclude<EnvironmentKind,'sky'>,RegExp>={
 };
 const sceneSetting=/\b(village|rural|countryside|landscape|riverbank|pastoral|farm scene|environment|scenery)\b|গ্রাম|গ্রাম্য|প্রকৃতি|পল্লী|गाँव|गांव|ग्रामीण|परिदृश्य/iu;
 const countWord:Record<string,number>={one:1,two:2,three:3,four:4,five:5,'এক':1,'দুই':2,'তিন':3,'চার':4,'পাঁচ':5,'एक':1,'दो':2,'तीन':3,'चार':4,'पांच':5};
-function requestedCount(caption:string,kind:Exclude<EnvironmentKind,'sky'>):number{
+function requestedCount(caption:string,kind:Exclude<LegacyKind,'sky'>):number{
  const matches=[...caption.matchAll(new RegExp(CASES[kind].source,'giu'))];
  if(!matches.length)return 0;
  const count=matches.map(m=>{
@@ -127,7 +129,7 @@ function plant(c:SceneColors,ordinal:number):VectorPath[]{
  p('tall blade',[n(519,215,undefined,[413,80]),n(593,30,[490,30],[681,104]),n(519,215,[600,207])],c.leaf),
  ];
 }
-function asset(kind:EnvironmentKind,ordinal:number,slot:Slot,depth:number,c:SceneColors):EnvironmentAsset{
+function asset(kind:LegacyKind,ordinal:number,slot:Slot,depth:number,c:SceneColors):EnvironmentAsset{
  const paths=(kind==='sky'?[p('sky plane',rect(0,0,1000,1000),c.sky)]:kind==='land'?ground(c):kind==='river'||kind==='canal'?water(c,kind==='canal'):kind==='house'?house(c,ordinal):kind==='tree'?tree(c,ordinal):plant(c,ordinal))
   .map((path,index)=>({...path,name:kind+' '+ordinal+' / '+path.name,pathId:kind+'-'+ordinal+'-'+index}));
  const title=kind.charAt(0).toUpperCase()+kind.slice(1)+' '+ordinal;
@@ -138,9 +140,15 @@ function asset(kind:EnvironmentKind,ordinal:number,slot:Slot,depth:number,c:Scen
  * silently replace a scene containing named non-environmental subjects; the
  * producer keeps those assets in their existing foreground slots. */
 export function planEnvironmentalScene(caption:string):EnvironmentalScenePlan|null{
- if(!caption||caption.length>3000)return null;
+ if(!caption||caption.length>4000)return null;
+ const rich=planNaturalLandscape(caption,16/9);
+ if(rich){
+  const expected=Object.fromEntries(rich.fidelity.expected.map(r=>[r.role,r.count]));
+  const assets=rich.layers.map((l,i)=>({...naturalLayerGraphic(l),kind:l.role,id:l.id,ordinal:rich.layers.slice(0,i+1).filter(k=>k.role===l.role).length,depth:l.depth,fit:'fill' as const}));
+  return {assets,expected,issues:rich.fidelity.issues,fidelity:rich.fidelity};
+ }
  const expected:Partial<Record<EnvironmentKind,number>>={};
- for(const kind of Object.keys(CASES) as Array<Exclude<EnvironmentKind,'sky'>>){const count=requestedCount(caption,kind);if(count)expected[kind]=count;}
+ for(const kind of Object.keys(CASES) as Array<Exclude<LegacyKind,'sky'>>){const count=requestedCount(caption,kind);if(count)expected[kind]=count;}
  // Avoid hijacking generic "a tree by the road" or a single illustration.
  if(!sceneSetting.test(caption)&&Object.keys(expected).length<3)return null;
  if(!expected.house&&!expected.tree&&!expected.river&&!expected.canal)return null;
@@ -173,7 +181,7 @@ export function critiqueEnvironmentalScene(plan:EnvironmentalScenePlan):string[]
    const footprint=generatedArtworkFootprint(a.graphic);
    if(!footprint||Math.max(footprint.maxX-footprint.minX,footprint.maxY-footprint.minY)<18)
      issues.push('Object has no meaningful visible geometry');
-   if(a.kind!=='sky'&&a.graphic.paths.filter(path=>generatedArtworkFootprint({title:a.graphic.title,paths:[path]})).length<3)
+   if(!plan.fidelity&&a.kind!=='sky'&&a.graphic.paths.filter(path=>generatedArtworkFootprint({title:a.graphic.title,paths:[path]})).length<3)
      issues.push('Object has inadequate editable geometry');
  }
  if(plan.assets.filter(a=>a.kind==='sky').length!==1)issues.push('Exactly one separately editable sky plane required');
@@ -191,7 +199,7 @@ export function environmentalSceneElements(plan:EnvironmentalScenePlan,box:Slot,
   width:a.slot.width/100*box.width,height:a.slot.height/100*box.height,
   color:a.graphic.paths[0].fill,fontSize:30,opacity:1,zIndex:baseZIndex+a.depth,
   animation:'none',easing:'ease-out',animDuration:.35,delay:0,
-  vectorGraphic:a.graphic,imageUrl:vectorDataUrl(a.graphic),diagram:true,
+  vectorGraphic:a.graphic,imageUrl:vectorDataUrl(a.graphic),diagram:true,...(a.fit?{diagramFit:a.fit}:{}),
  } satisfies CanvasElement));
 }
 export function isEnvironmentalSubject(subject:string):boolean{

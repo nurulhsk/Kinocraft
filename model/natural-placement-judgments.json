@@ -1,0 +1,484 @@
+{
+  "description": "Original synthetic pairwise editorial judgments, not photos or actual learned physical simulation. Features are support, cue match, nonocclusion, depth-size fit, safe frame margin. Each pair records manually preferred alternative. Groups are scene families, not randomized rows.",
+  "featureNames": [
+    "support",
+    "cue",
+    "clearance",
+    "depthScale",
+    "margin"
+  ],
+  "train": [
+    {
+      "group": "river-cabins",
+      "a": [
+        1,
+        1,
+        0.95,
+        0.9,
+        0.9
+      ],
+      "b": [
+        0,
+        1,
+        0.95,
+        0.9,
+        0.9
+      ],
+      "prefer": "a"
+    },
+    {
+      "group": "river-cabins",
+      "a": [
+        1,
+        1,
+        0.55,
+        0.65,
+        0.8
+      ],
+      "b": [
+        1,
+        1,
+        0.95,
+        0.9,
+        0.8
+      ],
+      "prefer": "b"
+    },
+    {
+      "group": "coastal-lighthouse",
+      "a": [
+        0.95,
+        1,
+        0.8,
+        0.87,
+        0.88
+      ],
+      "b": [
+        0.2,
+        1,
+        0.96,
+        0.9,
+        0.95
+      ],
+      "prefer": "a"
+    },
+    {
+      "group": "coastal-lighthouse",
+      "a": [
+        1,
+        0,
+        0.9,
+        0.9,
+        0.9
+      ],
+      "b": [
+        1,
+        1,
+        0.82,
+        0.85,
+        0.8
+      ],
+      "prefer": "b"
+    },
+    {
+      "group": "inlet-boats",
+      "a": [
+        1,
+        1,
+        0.88,
+        0.84,
+        0.7
+      ],
+      "b": [
+        0,
+        1,
+        0.96,
+        0.96,
+        0.95
+      ],
+      "prefer": "a"
+    },
+    {
+      "group": "inlet-boats",
+      "a": [
+        1,
+        1,
+        0.2,
+        0.95,
+        0.95
+      ],
+      "b": [
+        1,
+        1,
+        0.85,
+        0.82,
+        0.83
+      ],
+      "prefer": "b"
+    },
+    {
+      "group": "sky-clouds",
+      "a": [
+        1,
+        1,
+        0.25,
+        0.55,
+        0.95
+      ],
+      "b": [
+        1,
+        1,
+        0.9,
+        0.86,
+        0.88
+      ],
+      "prefer": "b"
+    },
+    {
+      "group": "sky-clouds",
+      "a": [
+        1,
+        1,
+        0.8,
+        0.9,
+        0.82
+      ],
+      "b": [
+        1,
+        1,
+        0.8,
+        0.45,
+        0.91
+      ],
+      "prefer": "a"
+    },
+    {
+      "group": "sun-horizon",
+      "a": [
+        1,
+        0,
+        0.95,
+        0.93,
+        0.93
+      ],
+      "b": [
+        1,
+        1,
+        0.8,
+        0.88,
+        0.82
+      ],
+      "prefer": "b"
+    },
+    {
+      "group": "sun-horizon",
+      "a": [
+        1,
+        1,
+        0.9,
+        0.88,
+        0.2
+      ],
+      "b": [
+        1,
+        1,
+        0.85,
+        0.85,
+        0.86
+      ],
+      "prefer": "b"
+    },
+    {
+      "group": "hillside-pines",
+      "a": [
+        0.95,
+        0.9,
+        0.9,
+        0.9,
+        0.8
+      ],
+      "b": [
+        1,
+        0.9,
+        0.88,
+        0.33,
+        0.8
+      ],
+      "prefer": "a"
+    },
+    {
+      "group": "hillside-pines",
+      "a": [
+        0,
+        1,
+        0.94,
+        0.88,
+        0.88
+      ],
+      "b": [
+        1,
+        0.8,
+        0.86,
+        0.85,
+        0.88
+      ],
+      "prefer": "b"
+    },
+    {
+      "group": "foreground-rocks",
+      "a": [
+        1,
+        0.9,
+        0.12,
+        0.85,
+        0.7
+      ],
+      "b": [
+        1,
+        0.9,
+        0.78,
+        0.85,
+        0.8
+      ],
+      "prefer": "b"
+    },
+    {
+      "group": "foreground-rocks",
+      "a": [
+        1,
+        0.9,
+        0.85,
+        0.9,
+        0.87
+      ],
+      "b": [
+        1,
+        0.9,
+        0.85,
+        0.9,
+        0.22
+      ],
+      "prefer": "a"
+    },
+    {
+      "group": "lake-reeds",
+      "a": [
+        1,
+        0.9,
+        0.78,
+        0.72,
+        0.8
+      ],
+      "b": [
+        0.12,
+        0.9,
+        0.93,
+        0.95,
+        0.85
+      ],
+      "prefer": "a"
+    },
+    {
+      "group": "lake-reeds",
+      "a": [
+        1,
+        0.9,
+        0.9,
+        0.7,
+        0.8
+      ],
+      "b": [
+        1,
+        0.9,
+        0.9,
+        0.92,
+        0.8
+      ],
+      "prefer": "b"
+    }
+  ],
+  "validation": [
+    {
+      "group": "val-river-bridge",
+      "a": [
+        1,
+        1,
+        0.74,
+        0.77,
+        0.88
+      ],
+      "b": [
+        0,
+        1,
+        0.96,
+        0.95,
+        0.96
+      ],
+      "prefer": "a"
+    },
+    {
+      "group": "val-lake-house",
+      "a": [
+        1,
+        1,
+        0.24,
+        0.95,
+        0.88
+      ],
+      "b": [
+        1,
+        1,
+        0.86,
+        0.78,
+        0.88
+      ],
+      "prefer": "b"
+    },
+    {
+      "group": "val-coastal-cloud",
+      "a": [
+        1,
+        1,
+        0.87,
+        0.92,
+        0.92
+      ],
+      "b": [
+        1,
+        1,
+        0.8,
+        0.92,
+        0.29
+      ],
+      "prefer": "a"
+    },
+    {
+      "group": "val-pine-cluster",
+      "a": [
+        1,
+        1,
+        0.88,
+        0.4,
+        0.91
+      ],
+      "b": [
+        1,
+        1,
+        0.88,
+        0.88,
+        0.87
+      ],
+      "prefer": "b"
+    }
+  ],
+  "heldout": [
+    {
+      "group": "fresh-shore-huts",
+      "a": [
+        1,
+        1,
+        0.91,
+        0.88,
+        0.79
+      ],
+      "b": [
+        0.35,
+        1,
+        0.98,
+        0.98,
+        0.94
+      ],
+      "prefer": "a"
+    },
+    {
+      "group": "fresh-lighthouse-headland",
+      "a": [
+        1,
+        0,
+        0.91,
+        0.9,
+        0.9
+      ],
+      "b": [
+        1,
+        1,
+        0.82,
+        0.81,
+        0.82
+      ],
+      "prefer": "b"
+    },
+    {
+      "group": "fresh-sun-cloud-overlap",
+      "a": [
+        1,
+        1,
+        0.92,
+        0.81,
+        0.85
+      ],
+      "b": [
+        1,
+        1,
+        0.2,
+        0.95,
+        0.91
+      ],
+      "prefer": "a"
+    },
+    {
+      "group": "fresh-distant-boat-scale",
+      "a": [
+        1,
+        1,
+        0.8,
+        0.31,
+        0.9
+      ],
+      "b": [
+        1,
+        1,
+        0.82,
+        0.87,
+        0.84
+      ],
+      "prefer": "b"
+    },
+    {
+      "group": "fresh-foreground-clipping",
+      "a": [
+        1,
+        1,
+        0.9,
+        0.82,
+        0.24
+      ],
+      "b": [
+        1,
+        1,
+        0.83,
+        0.8,
+        0.86
+      ],
+      "prefer": "b"
+    },
+    {
+      "group": "fresh-bank-contact",
+      "a": [
+        0.1,
+        1,
+        0.98,
+        0.98,
+        0.98
+      ],
+      "b": [
+        1,
+        0.82,
+        0.82,
+        0.81,
+        0.81
+      ],
+      "prefer": "b"
+    }
+  ]
+}

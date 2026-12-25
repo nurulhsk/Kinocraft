@@ -1,8 +1,14 @@
-import {captionIsAbsentOrNonEvent, requestsPulseSilence} from './pulseSilence';
+import {suppressNewPulseEffects} from './pulseSilence';
 import type { Scene, CanvasElement } from '../types/studio';
 import { autoScoreSceneFoley, createDefaultLayerSoundFx, sceneFoleyReservations, type FoleyReservation } from './kinetiFoley';
-import { detectSfxEvents, exitSfx, movementSfx, spokenWordTime, transitionSfx, type SfxEvent } from './pulseSfxDirection';
+import { exitSfx, movementSfx, spokenWordTime, transitionSfx, type SfxEvent } from './pulseSfxDirection';
 import { clipWindow } from './layerClips';
+import {detectAssertedPulseEffects as detectSfxEvents,hasOnlyDeniedLocalNamedEffect} from './pulseAssertedEffects';
+
+/** Authored/locked/hidden cue choice, including explicit clearing. */
+export const authoredPulseFoley=(e:CanvasElement):boolean =>
+  !!(e.locked||e.hidden||e.manualAdded||e.manualFields?.includes('soundFx')||
+    (e.manualEdit&&!e.manualFields?.length));
 
 /** Require a matching narrated physical event, not merely an animated graphic. */
 export function pulseFoleyNecessary(text:string, element:CanvasElement, preset:string, previousCaption:string|string[]=''):boolean {
@@ -13,12 +19,11 @@ export function pulseFoleyNecessary(text:string, element:CanvasElement, preset:s
 export function pulseFoleyBudget(scene: Pick<Scene,'caption'|'duration'>, previousCaption: string|string[]='', namedCount?: number): number {
  const text=scene.caption.trim();
  if (!Number.isFinite(scene.duration)||scene.duration<=0||!text) return 0;
- if (requestsPulseSilence(text)) return 0;
  // Absent/non-event line ("the ferry failed to arrive"): a
  // movement sound would enact the event the line says did not
  // happen. Existing/her cues survive untouched (directPulseAudio
  // returns the scene as-is); no new cue is directed here.
- if (captionIsAbsentOrNonEvent(text)) return 0;
+ if (suppressNewPulseEffects(text)||hasOnlyDeniedLocalNamedEffect(text)) return 0;
  if (/\b(?:in silence|a moment of silence|silent tribute|mourning|grief|quiet reflection)\b/i.test(text)) return 0;
  const action=scene.duration>=4 && /\b(?:impact|collision|explosion|machinery|assembly|rapid movement)\b/i.test(text) && !/\b(?:no|not|never|without|might|could)\b|\?/i.test(text) ? 2 : 1;
  // Narrated events are the story asking for sound (Alisha
@@ -65,7 +70,7 @@ export function directPulseAudio(scenes: readonly Scene[]): Scene[] {
  return scenes.map(scene=>{
   sceneIndex++;
   reservations=reservations.filter(r=>r.end>=offset-.06);
-  const silent=pulseFoleyBudget(scene,previousCaptions,0)===0;
+  const silent=!!scene.manualAdded||pulseFoleyBudget(scene,previousCaptions,0)===0;
   const detected=silent?[]:detectSfxEvents(scene.caption,previousCaptions);
   const maxNew=silent?0:pulseFoleyBudget(scene,previousCaptions,detected.length);
   // Spaced tellings only: three events named inside one second
@@ -105,8 +110,7 @@ export function directPulseAudio(scenes: readonly Scene[]): Scene[] {
   // cue was raised to .55, her chosen headline whoosh was replaced.
   // A bulk-style field-level layer (colour/layout only) is not a
   // sound choice and still gets directed normally.
-  const herSoundChoice=(e:CanvasElement)=>Boolean(e.manualFields?.includes('soundFx')
-   ||(e.manualEdit&&!e.manualFields?.length));
+  const herSoundChoice=authoredPulseFoley;
   // One fixed sound (Alisha 2026-12-24, live f956145: SFX audible
   // but a single sound, no variation, not matching the scene): the
   // bridge stamps the SAME silk-whoosh on every headline, and that

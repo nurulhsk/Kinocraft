@@ -40,13 +40,13 @@ for(const axis of Object.keys(LABELS)){
  const temperature=temperatures.reduce((best,T)=>nll(W,val,axis,T)<nll(W,val,axis,best)?T:best,1);
  const run=r=>{const p=predict(W,r.x,temperature);return {label:labels[argmax(p)],p};};
  let threshold=1.01; // abstain entirely if validation cannot support coverage
- for(const candidate of [.35,.45,.55,.65,.75,.85,.9]){const m=evaluate(val,axis,run,candidate);if(m.accepted>=5&&m.selectiveAccuracy>=.8){threshold=candidate;break;}}
+ for(const candidate of [.35,.45,.55,.65,.75,.85,.9]){const m=evaluate(val,axis,run,candidate);if(m.accepted>=10&&m.selectiveAccuracy>=.85){threshold=candidate;break;}}
  axes[axis]={weights:W.map(w=>w.map(a=>Number(a.toFixed(9)))),temperature,threshold};
  const counts=Object.fromEntries(labels.map(l=>[l,t.filter(r=>r.labels[axis]===l).length])); const prior=labels.reduce((a,b)=>counts[a]>=counts[b]?a:b);
  metrics[axis]={trainInitialNll:initialNll,trainFittedNll:fitNll,temperature,threshold,validation:evaluate(val,axis,run,threshold),test:evaluate(test,axis,run,threshold),deterministicBaselineTest:evaluate(test,axis,r=>({label:baselineLabels(r.text,r,r.duration)[axis]})),majorityBaselineTest:evaluate(test,axis,()=>({label:prior}))};
 }
 const corpusHash=crypto.createHash('sha256').update(JSON.stringify(rows)).digest('hex');
-const MODEL={version:'pulsecut-owned-linear-v0.1-'+corpusHash.slice(0,12),corpusHash,vocab,axes};
+const MODEL={version:'pulsecut-owned-linear-v0.2-'+corpusHash.slice(0,12),corpusHash,vocab,axes};
 const modelBody=JSON.stringify(MODEL); fs.writeFileSync(new URL('./editorialWeights.mjs',import.meta.url),'// Generated from original curated training groups only.\nexport default '+modelBody+';\n');
 const result={version:MODEL.version,corpusHash,weightSha256:crypto.createHash('sha256').update(modelBody).digest('hex'),counts:{train:t.length,validation:v.length,test:te.length,groups:groups.size,features:Object.keys(vocab).length},metrics};
 fs.writeFileSync(new URL('./evaluation.json',import.meta.url),JSON.stringify(result,null,2)+'\n');

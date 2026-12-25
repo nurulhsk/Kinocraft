@@ -25,6 +25,7 @@ import { planAutonomousEvidence, type EvidenceSegmentPlan } from './evidenceInte
 import { planAutonomousDocumentary, type DocumentarySegmentPlan } from './documentaryIntelligence';
 import { planAutonomousSceneTemplate, type SceneTemplateSegmentPlan } from './sceneTemplateIntelligence';
 import { planAutonomousAssets, type AssetSegmentPlan } from './assetVaultIntelligence';
+import {literalAtmosphereCue,literalPhysicsCue} from './offlineMotionEngine';
 import { analyzeTypographicScript, typographicEnginePlan } from './typographicStyle';
 
 /**
@@ -142,13 +143,7 @@ function gradeForTone(tone: PulseSegmentDecision['tone']): string {
 }
 
 function particleFor(decision: PulseSegmentDecision): string | null {
-  const text = decision.caption.toLowerCase();
-  if (/rain|বৃষ্টি|बारिश|barish/.test(text)) return 'rain';
-  if (/snow|বরফ|बर्फ/.test(text)) return 'snow';
-  if (/fire|flame|আগুন|आग|aag/.test(text)) return 'embers';
-  if (/star|space|universe|তারা|महाबिश্ব|ब्रह्मांड/.test(text)) return 'stars';
-  if (/dust|ধুলো|धूल/.test(text)) return 'dust';
-  return decision.tone === 'wonder' ? 'stars' : null;
+  return literalAtmosphereCue(decision.caption)??null;
 }
 
 /**
@@ -330,9 +325,10 @@ export function planPulseEngineInstructions(
     if (particles) motionSubTasks.push({
       id: 'particle-forge', intent: 'atmosphere particles',
       payload: { preset: particles, motion }, constraints: [] });
-    if (d.rhetoric === 'comparison' || d.arc === 'conflict') motionSubTasks.push({
+    const justifiedPhysics=literalPhysicsCue(d.caption);
+    if (justifiedPhysics) motionSubTasks.push({
       id: 'physics-motion', intent: 'physical emphasis motion',
-      payload: { mode: motion.physics === 'none' ? 'spring' : motion.physics, motion }, constraints: [] });
+      payload: { mode: justifiedPhysics, motion }, constraints: [] });
     add(d, 'motion-forge', 'support', 50, 'entrance + emphasis motion',
       { rhythm: d.rhythm, transition: d.transition, beatsSec: d.timing.visualBeatsSec, motion, autonomous: true },
       `${d.rhythm} rhythm, ${d.transition} transition`,

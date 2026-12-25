@@ -1430,6 +1430,19 @@ export function prepareGeneratedTimelineCommit(current:readonly Scene[],generate
  const sceneIndex=replace?0:current.length;
  return {scenes,sceneIndex,time:getSceneStartTime(scenes,sceneIndex)};
 }
+/** Explicit voiceover Build Scenes / Replaces timeline starts a fresh timeline.
+ * Script-only regeneration retains its existing manual-edit policy. Validate
+ * both the generated candidate and final timeline before committing either
+ * narration or scenes. Append never removes existing scenes. */
+export function prepareVoiceoverTimelineCommit(
+ current:readonly Scene[],generated:readonly Scene[],replace:boolean,duration:number,
+ cues:readonly import('./subtitles').SubtitleCue[],
+){
+ assertGeneratedScenes(generated,duration,cues);
+ const next=prepareGeneratedTimelineCommit(replace?[]:current,generated,replace);
+ assertGeneratedScenes(next.scenes,duration,cues);
+ return next;
+}
 /** A model review is optional, never permission to discard already validated work. */
 export async function retainValidatedGeneration<T>(baseline:T,validate:(v:T)=>void,review:((v:T)=>Promise<T>)|undefined,signal:AbortSignal,onRejected:(message:string)=>void):Promise<T>{
  signal.throwIfAborted();validate(baseline);

@@ -1,26 +1,26 @@
 {
   "validation": {
-    "n": 24,
+    "n": 75,
     "unknown": 0,
     "route": {
-      "accepted": 20,
-      "correct": 17
+      "accepted": 71,
+      "correct": 61
     },
     "motion": {
       "accepted": 0,
       "correct": 0
     },
     "pace": {
-      "accepted": 24,
-      "correct": 20
+      "accepted": 75,
+      "correct": 67
     }
   },
   "test": {
     "n": 27,
     "unknown": 0,
     "route": {
-      "accepted": 26,
-      "correct": 24
+      "accepted": 27,
+      "correct": 23
     },
     "motion": {
       "accepted": 0,
@@ -28,7 +28,7 @@
     },
     "pace": {
       "accepted": 27,
-      "correct": 26
+      "correct": 25
     }
   }
 }

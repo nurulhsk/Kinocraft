@@ -2,7 +2,9 @@ import type { CanvasElement, CaptionFontFamily, LayerSfxPreset, Scene } from '..
 import { bnSafeMatch, bnSafeTest, stagedSubjectElements, subjectArtElement, subjectForCaption, subjectsForCaption, type ArtTreatment, type SubjectKind } from './subjectVisual';
 import { estimateVoiceSec, splitScriptLines, type AutoVideoAspect } from './autoVideo';
 import { backgroundEffectMotionFor } from './motionDirector';
-import { captionIsAbsentOrNonEvent } from '../../utils/pulseSilence';
+import { suppressNewPulseEffects } from '../../utils/pulseSilence';
+import {detectAssertedPulseEffects,hasBlockedPulseEffectClause} from '../../utils/pulseAssertedEffects';
+import type {SfxEvent} from '../../utils/pulseSfxDirection';
 
 /**
  * Kinocraft director (owner 2026-12-24: "তুমি যেভাবে এই ভিডিওটা
@@ -462,13 +464,19 @@ const EVENT_SFX: { re: RegExp; preset: LayerSfxPreset; sound: string; setting?: 
   { re: /কাগজ|paper/i, preset: 'pro-paper-turn', sound: 'paper turning' },
   { re: /(?<![\u0980-\u09FF])টাকা|\bmoney\b/i, preset: 'pro-coin-drop', sound: 'coins' },
 ];
-export function eventSfxFor(line: string): { preset: LayerSfxPreset; word: string; sound: string } | null {
+type NamedPulseEffect = {preset:LayerSfxPreset;word:string;sound:string;wordIndex?:number};
+const assertedNamedEffect=(e:SfxEvent):NamedPulseEffect=>({preset:e.preset as LayerSfxPreset,word:e.cueWord,sound:e.subject,wordIndex:e.wordIndex});
+export function eventSfxFor(line: string): NamedPulseEffect | null {
   // A sound the line says did not happen is no event: "the bell
   // almost rang", "she dreamed the thunder cracked", "the rain
   // nearly fell" all sounded their absent event here, while the
   // model path and detectSfxEvents already stayed silent. A
   // bare model phrase ("bell") is not a caption and still maps.
-  if (captionIsAbsentOrNonEvent(line)) return null;
+  if (suppressNewPulseEffects(line)) return null;
+  if (hasBlockedPulseEffectClause(line)) {
+    const actual=detectAssertedPulseEffects(line)[0];
+    return actual?assertedNamedEffect(actual):null;
+  }
   // Earliest named sound in the line wins, so timing follows the words.
   let best: { preset: LayerSfxPreset; word: string; sound: string; at: number; setting: boolean } | null = null;
   for (const e of EVENT_SFX) {
@@ -479,6 +487,17 @@ export function eventSfxFor(line: string): { preset: LayerSfxPreset; word: strin
     if (!best || (best.setting && !cand.setting) || (best.setting === cand.setting && cand.at < best.at)) best = cand;
   }
   return best ? { preset: best.preset, word: best.word, sound: best.sound } : null;
+}
+
+
+/** The model may choose a named event, but it cannot enact a denied clause. */
+export function modelPulseEffectFor(caption:string,selection?:string|null):NamedPulseEffect|null {
+  if(!selection||suppressNewPulseEffects(caption))return null;
+  const chosen=eventSfxFor(selection);
+  if(!hasBlockedPulseEffectClause(caption))return chosen;
+  const asserted=detectAssertedPulseEffects(caption);
+  const event=asserted.find(e=>e.preset===chosen?.preset)??asserted[0];
+  return event?assertedNamedEffect(event):null;
 }
 
 

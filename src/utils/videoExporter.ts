@@ -926,7 +926,7 @@ function drawElementContent(
       if(el.diagram){
         const img=el.imageUrl?imageCache.get(el.imageUrl):undefined;
         if(img?.width&&img?.height){
-          drawDiagramImage(ctx,img,x,y,w,h,Boolean(el.fullBleed));
+          drawDiagramImage(ctx,img,x,y,w,h,Boolean(el.fullBleed),Boolean(el.vectorGraphic&&el.diagramFit==='fill'));
         }
         break;
       }

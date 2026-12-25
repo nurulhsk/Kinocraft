@@ -34,6 +34,7 @@ import {
 } from './vectorPromptPlanner';
 import { VECTOR_FORGE_BRAIN_SUBJECTS } from './vectorForgeBrain';
 import {planOpenVectorComposition,requestsOpenVectorComposition} from './vectorOpenComposition';
+import {planNaturalLandscape} from './vectorNaturalLandscape';
 import {planEnvironmentalScene,environmentalSceneElements,isEnvironmentalSubject,type EnvironmentalScenePlan} from './vectorEnvironmentalScene';
 import {
   assessVectorForgeScene, flattenVectorGraphic, isFlatVectorGraphic, planVectorForgeScene, repairSlotsForCaption,
@@ -524,8 +525,9 @@ const SUBJECTS: readonly { subject: string; rx: RegExp }[] = [
   { subject: 'bridge', rx: /\b(bridge|bridges)\b|সেতু|पुल/iu },
   { subject: 'factory', rx: /\b(factory|factories|industrial|industry|manufacturing|plant workers?)\b|কারখানা|शिल्प|कारखाना/iu },
   { subject: 'farm', rx: /\b(farm|farms|agriculture|crop|crops|field|fields)\b|কৃষি|ফসল|মাঠ|फसल|खेत/iu },
+  // Long localized train nouns claim the entire span before generic car.
+  { subject: 'train', rx: /\b(train|trains|railway|rail|station)\b|রেলগাড়ি|রেলগাড়ি|ট্রেন|রেল|रेलगाड़ी|रेलगाडी|ट्रेन|रेल/iu },
   { subject: 'car', rx: /\b(car|cars|vehicle|vehicles|traffic|road|roads)\b|গাড়ি|রাস্তা|गाड़ी|सड़क/iu },
-  { subject: 'train', rx: /\b(train|trains|railway|rail|station)\b|ট্রেন|রেল|ट्रेन|रेल/iu },
   { subject: 'boat', rx: /\b(boat|boats|ship|ships|ferry|sail\w*)\b|নৌকা|জাহাজ|नाव|जहाज|naav/iu },
   { subject: 'airplane', rx: /\b(airplane|aeroplane|plane|flight|flights|airport|aviation)\b|বিমান|हवाई|विमान/iu },
   { subject: 'book', rx: /\b(book|books|reading|library|education|school|learn\w*)\b|বই|শিক্ষা|স্কুল|किताब|शिक्षा|स्कूल/iu },
@@ -656,7 +658,7 @@ function productionFromDirection(
   const start = clamp(startSec, 0, Math.max(0, durationSec - 0.1));
   const direction: VectorDrawingDirection = {
     ...planned,
-    description: caption,
+    description: caption.trim().slice(0,500),
     parts,
     timing: { startSec: start, durationSec: Number((durationSec - start).toFixed(3)) },
     ...(accent ? { palette: [accent] } : {}),
@@ -673,6 +675,8 @@ function productionFromDirection(
 export function directPulseVectorGraphic(request: PulseVectorForgeRequest): PulseVectorForgeProduction | null {
   const caption = typeof request.caption === 'string' ? request.caption.trim() : '';
   if (!caption || !(request.durationSec > 0)) return null;
+  const natural=planNaturalLandscape(caption,16/9);
+  if(natural) return null; // native landscape requires separate object scene path; never fall back to a random stock object.
   if (requestsOpenVectorComposition(caption)) {
     const open = planOpenVectorComposition(caption);
     if (!open.ok) return null;
@@ -873,6 +877,7 @@ export function pulseVectorForgeElements(
       vectorGraphic: partGraphic,
       imageUrl: vectorDataUrl(partGraphic),
       diagram: true,
+      ...(tight ? { diagramFit: 'fill' as const } : {}),
     } satisfies CanvasElement;
   });
 }
@@ -1413,7 +1418,7 @@ function productionFromGraphic(
   return {
     subject,
     direction: {
-      version: 1, title: graphic.title, description: caption, commands: [],
+      version: 1, title: graphic.title, description: caption.trim().slice(0,500), commands: [],
       timing: { startSec: 0, durationSec },
     },
     graphic: full,
@@ -1437,6 +1442,23 @@ export function directPulseVectorScene(request: PulseVectorForgeRequest): PulseV
   if (!caption || !(request.durationSec > 0)) return null;
   if (UNSUPPORTED_SUBJECTS.test(caption)) return null;
   if (requestsOpenVectorComposition(caption)) return null;
+  const rich=planEnvironmentalScene(caption);
+  if(rich?.fidelity){
+    if(rich.issues.length||rich.fidelity.status==='partial')return null;
+    const sky=rich.assets.find(a=>a.kind==='sky')!;
+    const backgroundProduction=productionFromGraphic('background',sky.graphic,caption,request.durationSec);
+    const variant=detectVariant(caption), staging=request.staging??'balanced';
+    const subjectRows=Object.entries(rich.expected).filter(([role])=>role!=='sky'&&role!=='land').map(([subject,count])=>({subject,count:count??1}));
+    const intelligence=planVectorForgeScene({caption,subjects:subjectRows,variant,staging,sceneIndex:request.sceneIndex,captionSafeArea:request.captionSafeArea??'none'});
+    const totalPaths=rich.assets.reduce((n,a)=>n+a.graphic.paths.length,0),maxGraphicPaths=Math.max(...rich.assets.map(a=>a.graphic.paths.length));
+    const contrast=applyContrastDirection(sky.graphic,null,'balanced','Natural environmental palette').meta;
+    const choice:TemplateChoice={template:'scene',reason:'Independent grounded natural scene roles and explicit component audit'};
+    return {variant,staging,presentation:'scene',caption,background:{kind:'sky',production:backgroundProduction},subjects:[],
+      environment:rich,quality:{ok:true,issues:[],totalPaths,maxGraphicPaths},template:'scene',templateReason:choice.reason,
+      textTier:textTierFor(choice,caption),contrast,semanticTokens:assignSemanticTokens(subjectRows.map(s=>s.subject),request.semanticTokens??{}),
+      motion:motionDirection({template:'scene',durationSec:request.durationSec,sceneIndex:request.sceneIndex,partNames:rich.assets.map(a=>a.graphic.title)}),
+      components:{},intelligence,qc:{ok:true,issues:[],repairs:['Structural role/count/component checks only; visual recognition not assessed automatically'],totalPaths,maxGraphicPaths,palette:intelligence.palette,captionIntrusionPct:0}};
+  }
   const detected = detectSceneSubjects(caption);
   // Concrete subjects outrank setting-implied ones (weather/village words)
   // when the stage is full, so a named crowd is never crowded out by rain.

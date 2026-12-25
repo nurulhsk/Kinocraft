@@ -1,5 +1,6 @@
 import {LABELS,features,baselineLabels} from './features.mjs';
 import MODEL from './editorialWeights.mjs';
+import PROMOTION from './editorialPromotion.mjs';
 function softmax(logits) {
  const max=Math.max(...logits); const exp=logits.map(v=>Math.exp(v-max)); const sum=exp.reduce((a,b)=>a+b,0); return exp.map(v=>v/sum);
 }
@@ -16,7 +17,8 @@ export function predict(text,context={},duration=6) {
   // artificially inflate confidence after denying unavailable candidates.
   const ranked=LABELS[axis].map((label,i)=>({label,confidence:p[i]})).filter(r=>axis!=='route'||!context.availableRoutes||context.availableRoutes.includes(r.label)).sort((a,b)=>b.confidence-a.confidence);
   const best=ranked[0]||{label:null,confidence:0};
-  out[axis]={...best,ranked,accepted:!unknown&&best.label!==null&&best.confidence>=m.threshold&&axis!=='motion',threshold:m.threshold};
+  const candidateAccepted=!unknown&&best.label!==null&&best.confidence>=m.threshold;
+  out[axis]={...best,ranked,candidateAccepted,accepted:candidateAccepted&&PROMOTION.version===MODEL.version&&PROMOTION.enabled[axis]===true,threshold:m.threshold};
  }
  return out;
 }

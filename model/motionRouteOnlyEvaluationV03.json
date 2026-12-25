@@ -1,0 +1,1482 @@
+{
+  "modelVersion": "pulsecut-motion-v0.3-bea948b32d44",
+  "weightSha256": "3262b750a1a4b8121b05d9052e0d90ffe57dc83c8b06aaa884a56b4793c87fa0",
+  "holdoutSha256": "a7628fee2904f4657cd8d02a40add2c412fc5ea281bebaff4449078b4924e12e",
+  "provenance": "New independent agent-authored motion holdout held until weights frozen; not the previous 36-case challenge; no human/video ground truth",
+  "gate": "Per-label accepted>=3, >=80% accepted precision, >=2 changed, >=2 wins, zero losses; aggregate hybrid strictly above strong baseline and at least prior raw heads, no language loss.",
+  "n": 45,
+  "raw": 30,
+  "baseline": 31,
+  "v01Raw": 18,
+  "v02Raw": 20,
+  "v02Baseline": 25,
+  "candidateAccepted": 37,
+  "hybrid": 33,
+  "labelEvidence": {
+    "still": {
+      "accepted": 20,
+      "acceptedCorrect": 8,
+      "changed": 5,
+      "wins": 0,
+      "losses": 4,
+      "qualify": false
+    },
+    "reveal": {
+      "accepted": 0,
+      "acceptedCorrect": 0,
+      "changed": 0,
+      "wins": 0,
+      "losses": 0,
+      "qualify": false
+    },
+    "action": {
+      "accepted": 11,
+      "acceptedCorrect": 10,
+      "changed": 2,
+      "wins": 2,
+      "losses": 0,
+      "qualify": true
+    },
+    "compare": {
+      "accepted": 3,
+      "acceptedCorrect": 3,
+      "changed": 0,
+      "wins": 0,
+      "losses": 0,
+      "qualify": false
+    },
+    "chart-grow": {
+      "accepted": 3,
+      "acceptedCorrect": 3,
+      "changed": 0,
+      "wins": 0,
+      "losses": 0,
+      "qualify": false
+    },
+    "trace": {
+      "accepted": 0,
+      "acceptedCorrect": 0,
+      "changed": 0,
+      "wins": 0,
+      "losses": 0,
+      "qualify": false
+    },
+    "camera-push": {
+      "accepted": 0,
+      "acceptedCorrect": 0,
+      "changed": 0,
+      "wins": 0,
+      "losses": 0,
+      "qualify": false
+    },
+    "type-emphasis": {
+      "accepted": 0,
+      "acceptedCorrect": 0,
+      "changed": 0,
+      "wins": 0,
+      "losses": 0,
+      "qualify": false
+    }
+  },
+  "enabled": [
+    "action"
+  ],
+  "byLanguage": {
+    "en": {
+      "n": 15,
+      "raw": 9,
+      "baseline": 9,
+      "v01": 7,
+      "v02": 6,
+      "hybrid": 10
+    },
+    "bn": {
+      "n": 15,
+      "raw": 11,
+      "baseline": 12,
+      "v01": 5,
+      "v02": 9,
+      "hybrid": 13
+    },
+    "hi": {
+      "n": 15,
+      "raw": 10,
+      "baseline": 10,
+      "v01": 6,
+      "v02": 5,
+      "hybrid": 10
+    }
+  },
+  "rows": [
+    {
+      "group": "motion-v3-en-palm-fan",
+      "language": "en",
+      "duration": 5,
+      "route": "illustration",
+      "previous": "An open picnic bag and a folded paper fan rest on a bare table.",
+      "text": "A hand lifts the fan, flicks its ribs open in one quick movement, and sets it upright. Keep the bag where it is.",
+      "caption": "A hand lifts the fan, flicks its ribs open in one quick movement, and sets it upright. Keep the bag where it is.",
+      "expected": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "energetic"
+      },
+      "visualCandidateType": "editable-layered-vector-objects",
+      "riskFlags": [],
+      "rationale": "The folding fan has an explicit moving shape and action sequence distinct from the static bag.",
+      "timingIntent": "Open on the established arrangement; animate only the fan and hand during the spoken action, then hold the open fan.",
+      "sceneObjectIntent": "hand, paper fan, fan ribs",
+      "cameraIntent": "fixed",
+      "expectedMotion": "action",
+      "raw": "action",
+      "confidence": 0.9755038986730448,
+      "candidateAccepted": true,
+      "baseline": "action",
+      "v01Raw": "action",
+      "v02Raw": "action",
+      "v02Baseline": "action"
+    },
+    {
+      "group": "motion-v3-en-dormant-ceramic-mask",
+      "language": "en",
+      "duration": 6,
+      "route": "illustration",
+      "previous": "The imagined display has a carved ceramic mask and a linen cloth under diffuse light.",
+      "text": "The mask rests untouched on its stand. Its dark eye openings do not blink; nothing moves during this sentence.",
+      "caption": "The mask rests untouched on its stand. Its dark eye openings do not blink; nothing moves during this sentence.",
+      "expected": {
+        "route": "illustration",
+        "motion": "still",
+        "pace": "quiet"
+      },
+      "visualCandidateType": "editable-layered-vector-object",
+      "riskFlags": [
+        "negation",
+        "static"
+      ],
+      "rationale": "The likeness has no acting character: animate neither the eyes nor the display.",
+      "timingIntent": "Maintain the existing composition for the whole scene without motion or simulated breeze.",
+      "sceneObjectIntent": "mask, linen cloth, stand",
+      "cameraIntent": "fixed",
+      "expectedMotion": "still",
+      "raw": "still",
+      "confidence": 0.9464988211537916,
+      "candidateAccepted": true,
+      "baseline": "still",
+      "v01Raw": "still",
+      "v02Raw": "still",
+      "v02Baseline": "still"
+    },
+    {
+      "group": "motion-v3-en-coral-display-photo",
+      "language": "en",
+      "duration": 8,
+      "route": "documentary",
+      "previous": "The user supplied a rights-cleared photograph of a coral skeleton in a museum case; it shows a hand-written specimen tag.",
+      "text": "Let us look more closely at the number on the tag in this photograph. Do not replace or retouch the tag.",
+      "caption": "Let us look more closely at the number on the tag in this photograph. Do not replace or retouch the tag.",
+      "expected": {
+        "route": "documentary",
+        "motion": "camera-push",
+        "pace": "quiet"
+      },
+      "visualCandidateType": "authorized-fixed-photograph",
+      "riskFlags": [
+        "negation",
+        "authored"
+      ],
+      "rationale": "A gentle focus on the photographed detail can be achieved through crop/scale, not by moving or reconstructing the specimen.",
+      "timingIntent": "Ease the framing toward the existing tag after it is mentioned; hold long enough for reading. Preserve source pixels.",
+      "sceneObjectIntent": "specimen tag within photograph",
+      "cameraIntent": "gentle-push",
+      "expectedMotion": "camera-push",
+      "raw": "still",
+      "confidence": 0.9432195032393863,
+      "candidateAccepted": true,
+      "baseline": "still",
+      "v01Raw": "still",
+      "v02Raw": "still",
+      "v02Baseline": "still"
+    },
+    {
+      "group": "motion-v3-en-cabinet-hinge",
+      "language": "en",
+      "duration": 7,
+      "route": "mechanism",
+      "previous": "An editable cross-section shows a cabinet door, two hinges, pivot centers and a fixed wooden frame.",
+      "text": "As the door opens, follow the arc at each hinge. The hinge centers remain fixed in the frame.",
+      "caption": "As the door opens, follow the arc at each hinge. The hinge centers remain fixed in the frame.",
+      "expected": {
+        "route": "mechanism",
+        "motion": "trace",
+        "pace": "steady"
+      },
+      "visualCandidateType": "editable-mechanism-diagram",
+      "riskFlags": [
+        "static"
+      ],
+      "rationale": "Trace the actual rotational path around the established hinge centers; do not reveal unrelated components.",
+      "timingIntent": "Trace the swing only as the door turns; stop with the door open and retain the fixed centers.",
+      "sceneObjectIntent": "door, hinge arcs",
+      "cameraIntent": "fixed",
+      "expectedMotion": "trace",
+      "raw": "still",
+      "confidence": 0.340607158886667,
+      "candidateAccepted": false,
+      "baseline": "action",
+      "v01Raw": "trace",
+      "v02Raw": "still",
+      "v02Baseline": "reveal"
+    },
+    {
+      "group": "motion-v3-en-mechanical-pencil",
+      "language": "en",
+      "duration": 8,
+      "route": "mechanism",
+      "previous": "A mechanical pencil is shown as an intact editable outline with separate internal components.",
+      "text": "Lift away the outer shell just long enough for us to see the narrow lead chamber and the little spring inside. The lead is not being pushed yet.",
+      "caption": "Lift away the outer shell just long enough for us to see the narrow lead chamber and the little spring inside. The lead is not being pushed yet.",
+      "expected": {
+        "route": "mechanism",
+        "motion": "reveal",
+        "pace": "steady"
+      },
+      "visualCandidateType": "editable-mechanism-cross-section",
+      "riskFlags": [
+        "negation"
+      ],
+      "rationale": "The teaching beat is exposing hidden structure, not animating a causal movement that has not occurred.",
+      "timingIntent": "Reveal shell, chamber, and spring in order; settle on the cutaway without moving the lead.",
+      "sceneObjectIntent": "outer shell, chamber, spring, lead",
+      "cameraIntent": "fixed",
+      "expectedMotion": "reveal",
+      "raw": "still",
+      "confidence": 0.7273277788312598,
+      "candidateAccepted": true,
+      "baseline": "reveal",
+      "v01Raw": "trace",
+      "v02Raw": "still",
+      "v02Baseline": "still"
+    },
+    {
+      "group": "motion-v3-en-seagrass-sampling",
+      "language": "en",
+      "duration": 7,
+      "route": "data",
+      "previous": "The panel contains a validated two-column count chart from the user's survey notes.",
+      "text": "At site A the sample contained 18 shoots; at site B it contained 41. Show only the two counts we recorded.",
+      "caption": "At site A the sample contained 18 shoots; at site B it contained 41. Show only the two counts we recorded.",
+      "expected": {
+        "route": "data",
+        "motion": "chart-grow",
+        "pace": "steady"
+      },
+      "visualCandidateType": "editable-validated-data-chart",
+      "riskFlags": [
+        "authored"
+      ],
+      "rationale": "Animate the actual supplied values proportionally; no extrapolation or invented trend.",
+      "timingIntent": "Grow or reveal the first bar on 18, the second on 41, then hold their final labelled proportions.",
+      "sceneObjectIntent": "site A bar, site B bar, numeric labels",
+      "cameraIntent": "fixed",
+      "expectedMotion": "chart-grow",
+      "raw": "chart-grow",
+      "confidence": 0.9680189274298805,
+      "candidateAccepted": true,
+      "baseline": "chart-grow",
+      "v01Raw": "chart-grow",
+      "v02Raw": "chart-grow",
+      "v02Baseline": "chart-grow"
+    },
+    {
+      "group": "motion-v3-en-hokkaido-stop-sequence",
+      "language": "en",
+      "duration": 9,
+      "route": "map",
+      "previous": "An existing map has the three marked locations Sapporo, Asahikawa and Abashiri; no road geometry has been verified.",
+      "text": "Our stops were Sapporo first, Asahikawa next and Abashiri last. Lead the viewer's eye between the three markers, in that order.",
+      "caption": "Our stops were Sapporo first, Asahikawa next and Abashiri last. Lead the viewer's eye between the three markers, in that order.",
+      "expected": {
+        "route": "map",
+        "motion": "trace",
+        "pace": "steady"
+      },
+      "visualCandidateType": "validated-editable-location-map",
+      "riskFlags": [
+        "authored"
+      ],
+      "rationale": "Trace a schematic stop-to-stop progression only; do not suggest unsupported road details.",
+      "timingIntent": "Highlight the first, next and last markers in narration order; retain the other map elements still.",
+      "sceneObjectIntent": "three location markers and schematic connector",
+      "cameraIntent": "fixed",
+      "expectedMotion": "trace",
+      "raw": "trace",
+      "confidence": 0.47601066550209065,
+      "candidateAccepted": false,
+      "baseline": "trace",
+      "v01Raw": "trace",
+      "v02Raw": "still",
+      "v02Baseline": "trace"
+    },
+    {
+      "group": "motion-v3-en-resilience-foam",
+      "language": "en",
+      "duration": 7,
+      "route": "comparison",
+      "previous": "Two equal-size foam samples are shown as independently editable objects, with identical flat weights above them.",
+      "text": "Both compress under the same load. Once the weights are removed, the firmer sample returns to shape faster than the softer sample.",
+      "caption": "Both compress under the same load. Once the weights are removed, the firmer sample returns to shape faster than the softer sample.",
+      "expected": {
+        "route": "comparison",
+        "motion": "compare",
+        "pace": "steady"
+      },
+      "visualCandidateType": "editable-side-by-side-comparison",
+      "riskFlags": [],
+      "rationale": "Synchronize the two demonstrations so the difference in recovery is observable; avoid inventing timings or moving the camera.",
+      "timingIntent": "Descend both weights together, remove together, and show the relative recovery using restrained qualitative differences.",
+      "sceneObjectIntent": "two foam blocks, two weights",
+      "cameraIntent": "fixed",
+      "expectedMotion": "compare",
+      "raw": "compare",
+      "confidence": 0.9580722913547652,
+      "candidateAccepted": true,
+      "baseline": "compare",
+      "v01Raw": "action",
+      "v02Raw": "trace",
+      "v02Baseline": "compare"
+    },
+    {
+      "group": "motion-v3-en-interlude-hold",
+      "language": "en",
+      "duration": 3,
+      "route": "typography",
+      "previous": "The previous scene has just concluded a busy explanatory sequence.",
+      "text": "A short card, 'A closer look', appears. Allow the words to arrive, then leave the screen undisturbed until the next chapter.",
+      "caption": "A short card, 'A closer look', appears. Allow the words to arrive, then leave the screen undisturbed until the next chapter.",
+      "expected": {
+        "route": "typography",
+        "motion": "type-emphasis",
+        "pace": "quiet"
+      },
+      "visualCandidateType": "editable-title-layer",
+      "riskFlags": [
+        "static"
+      ],
+      "rationale": "A short typographic rest can be quiet rather than automatically fast or visually busy.",
+      "timingIntent": "Reveal the wording gently at the beginning; hold static for the remainder.",
+      "sceneObjectIntent": "title text",
+      "cameraIntent": "fixed",
+      "expectedMotion": "type-emphasis",
+      "raw": "type-emphasis",
+      "confidence": 0.9133813962618015,
+      "candidateAccepted": false,
+      "baseline": "type-emphasis",
+      "v01Raw": "still",
+      "v02Raw": "still",
+      "v02Baseline": "type-emphasis"
+    },
+    {
+      "group": "motion-v3-en-freeze-carousel-model",
+      "language": "en",
+      "duration": 5,
+      "route": "illustration",
+      "previous": "An editable miniature fairground carousel and a small ticket booth are visible in the scene.",
+      "text": "The carousel is not running; a child reaches across the counter to take a paper ticket. Show the exchange, not a spinning ride.",
+      "caption": "The carousel is not running; a child reaches across the counter to take a paper ticket. Show the exchange, not a spinning ride.",
+      "expected": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "steady"
+      },
+      "visualCandidateType": "editable-layered-vector-characters-and-props",
+      "riskFlags": [
+        "negation",
+        "static"
+      ],
+      "rationale": "The existing ride is explicitly stationary while the asserted event concerns the child and ticket.",
+      "timingIntent": "Animate the hand and ticket transfer only; hold the carousel and background motionless.",
+      "sceneObjectIntent": "child's hand, ticket, counter",
+      "cameraIntent": "fixed",
+      "expectedMotion": "action",
+      "raw": "action",
+      "confidence": 0.6850504941176797,
+      "candidateAccepted": true,
+      "baseline": "reveal",
+      "v01Raw": "still",
+      "v02Raw": "still",
+      "v02Baseline": "still"
+    },
+    {
+      "group": "motion-v3-en-observatory-sky",
+      "language": "en",
+      "duration": 6,
+      "route": "illustration",
+      "previous": "The scene already has an observatory dome, a sky layer and an editable telescope at the viewing window.",
+      "text": "The person adjusts the telescope tube a little to the left. The sky and the building stay where they are; do not pan the scene.",
+      "caption": "The person adjusts the telescope tube a little to the left. The sky and the building stay where they are; do not pan the scene.",
+      "expected": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "steady"
+      },
+      "visualCandidateType": "editable-layered-vector-environment",
+      "riskFlags": [
+        "negation",
+        "static"
+      ],
+      "rationale": "Move the stated telescope object rather than sliding the entire illustration or background.",
+      "timingIntent": "Apply a small local rotation to the tube, then settle. Preserve the building and sky layers.",
+      "sceneObjectIntent": "telescope tube, person",
+      "cameraIntent": "fixed",
+      "expectedMotion": "action",
+      "raw": "still",
+      "confidence": 0.5355359669876064,
+      "candidateAccepted": true,
+      "baseline": "still",
+      "v01Raw": "still",
+      "v02Raw": "action",
+      "v02Baseline": "reveal"
+    },
+    {
+      "group": "motion-v3-en-apron-manual-lock",
+      "language": "en",
+      "duration": 5,
+      "route": "illustration",
+      "previous": "The editor has explicitly locked the apron layer in a hand-authored portrait composition; a chair and folded jacket are nearby.",
+      "text": "Leave the locked apron exactly as it is. This is a pause before the person speaks again, with no new object movement.",
+      "caption": "Leave the locked apron exactly as it is. This is a pause before the person speaks again, with no new object movement.",
+      "expected": {
+        "route": "illustration",
+        "motion": "still",
+        "pace": "quiet"
+      },
+      "visualCandidateType": "authored-layered-vector-portrait",
+      "riskFlags": [
+        "authored",
+        "static",
+        "negation"
+      ],
+      "rationale": "The manual lock and explicit pause override any automatically proposed motion.",
+      "timingIntent": "Hold all existing geometry, visibility and keyframes without new transforms.",
+      "sceneObjectIntent": "locked apron, jacket, chair",
+      "cameraIntent": "fixed",
+      "expectedMotion": "still",
+      "raw": "still",
+      "confidence": 0.9517387042047242,
+      "candidateAccepted": true,
+      "baseline": "still",
+      "v01Raw": "still",
+      "v02Raw": "still",
+      "v02Baseline": "still"
+    },
+    {
+      "group": "motion-v3-en-moth-lampshade",
+      "language": "en",
+      "duration": 6,
+      "route": "illustration",
+      "previous": "A small moth is resting low on an editable lampshade; the light fixture is static.",
+      "text": "The moth slowly creeps up the shade without taking flight and disappears just behind its top edge.",
+      "caption": "The moth slowly creeps up the shade without taking flight and disappears just behind its top edge.",
+      "expected": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "quiet"
+      },
+      "visualCandidateType": "editable-layered-vector-object",
+      "riskFlags": [
+        "negation",
+        "static"
+      ],
+      "rationale": "A quiet continuous path is still an object action. Do not add flutter or move the lampshade.",
+      "timingIntent": "Move the moth slowly along the surface and occlude it at the edge; keep the fixture still.",
+      "sceneObjectIntent": "moth, lampshade",
+      "cameraIntent": "fixed",
+      "expectedMotion": "action",
+      "raw": "still",
+      "confidence": 0.8837937254563184,
+      "candidateAccepted": true,
+      "baseline": "still",
+      "v01Raw": "still",
+      "v02Raw": "still",
+      "v02Baseline": "still"
+    },
+    {
+      "group": "motion-v3-en-library-card-map-idiom",
+      "language": "en",
+      "duration": 7,
+      "route": "abstract",
+      "previous": "The conversation is about feeling lost after an unexpected change, not about navigation.",
+      "text": "There is no road or compass here. The familiar shape of the day has simply disappeared.",
+      "caption": "There is no road or compass here. The familiar shape of the day has simply disappeared.",
+      "expected": {
+        "route": "abstract",
+        "motion": "still",
+        "pace": "quiet"
+      },
+      "visualCandidateType": "layered-abstract-composition",
+      "riskFlags": [
+        "negation",
+        "static"
+      ],
+      "rationale": "The geographic imagery is denied and the real topic is a feeling. Avoid literal map paths or kinetic decoration.",
+      "timingIntent": "Hold an understated abstract composition; let the narration carry the moment.",
+      "sceneObjectIntent": "abstract negative space",
+      "cameraIntent": "fixed",
+      "expectedMotion": "still",
+      "raw": "still",
+      "confidence": 0.9780672708972581,
+      "candidateAccepted": true,
+      "baseline": "still",
+      "v01Raw": "still",
+      "v02Raw": "still",
+      "v02Baseline": "still"
+    },
+    {
+      "group": "motion-v3-en-fountain-pen-nib-photo",
+      "language": "en",
+      "duration": 6,
+      "route": "documentary",
+      "previous": "A rights-cleared high-resolution photo from the user's object collection shows an old fountain pen nib with a small maker's mark.",
+      "text": "The mark on the nib is the evidence. A small, slow crop change toward it is enough; the pen itself was not moved.",
+      "caption": "The mark on the nib is the evidence. A small, slow crop change toward it is enough; the pen itself was not moved.",
+      "expected": {
+        "route": "documentary",
+        "motion": "camera-push",
+        "pace": "quiet"
+      },
+      "visualCandidateType": "authorized-fixed-photograph",
+      "riskFlags": [
+        "negation",
+        "authored"
+      ],
+      "rationale": "The camera may guide attention to the authentic detail, not fabricate object motion or redraw the mark.",
+      "timingIntent": "Hold the original photo, gently tighten the crop toward the mark, then settle.",
+      "sceneObjectIntent": "maker's mark within photograph",
+      "cameraIntent": "gentle-push",
+      "expectedMotion": "camera-push",
+      "raw": "still",
+      "confidence": 0.8845859144570518,
+      "candidateAccepted": true,
+      "baseline": "still",
+      "v01Raw": "still",
+      "v02Raw": "still",
+      "v02Baseline": "still"
+    },
+    {
+      "group": "motion-v3-bn-window-hook",
+      "language": "bn",
+      "duration": 5,
+      "route": "illustration",
+      "previous": "ঘরের জানালার পাশে কাঠের পাখা আর একটা ছোট্ট ধাতব আটকানি আলাদা লেয়ারে আছে।",
+      "text": "মেয়েটি আঙুল দিয়ে শুধু আটকানিটা সরাল, তারপর জানালার পাখাটা ধীরে খুলল। পর্দাটা যেমন ছিল তেমনই থাকুক।",
+      "caption": "মেয়েটি আঙুল দিয়ে শুধু আটকানিটা সরাল, তারপর জানালার পাখাটা ধীরে খুলল। পর্দাটা যেমন ছিল তেমনই থাকুক।",
+      "expected": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "steady"
+      },
+      "visualCandidateType": "editable-layered-vector-objects",
+      "riskFlags": [
+        "static"
+      ],
+      "rationale": "দুটি স্থানীয় কাজ ক্রমানুসারে হবে; পর্দা বা পুরো ঘর সরবে না।",
+      "timingIntent": "আটকানি খুলে পাখাটিকে নিজের কবজার অক্ষে ঘোরাও; পর্দার অবস্থান স্থির রাখো।",
+      "sceneObjectIntent": "আটকানি, জানালার পাখা, আঙুল",
+      "cameraIntent": "fixed",
+      "expectedMotion": "action",
+      "raw": "action",
+      "confidence": 0.9616130866271204,
+      "candidateAccepted": true,
+      "baseline": "action",
+      "v01Raw": "trace",
+      "v02Raw": "action",
+      "v02Baseline": "action"
+    },
+    {
+      "group": "motion-v3-bn-sleeping-cot",
+      "language": "bn",
+      "duration": 7,
+      "route": "illustration",
+      "previous": "এটা একটা কল্পিত দৃশ্য—বারান্দায় একটা খাটিয়া আর পাশে বসা এক বৃদ্ধ।",
+      "text": "বৃদ্ধটির চোখ বোজা, হাত দুটো হাঁটুর উপর রাখা। তিনি ঘুমিয়ে পড়েননি, আবার উঠেও দাঁড়াননি।",
+      "caption": "বৃদ্ধটির চোখ বোজা, হাত দুটো হাঁটুর উপর রাখা। তিনি ঘুমিয়ে পড়েননি, আবার উঠেও দাঁড়াননি।",
+      "expected": {
+        "route": "illustration",
+        "motion": "still",
+        "pace": "quiet"
+      },
+      "visualCandidateType": "editable-layered-vector-character",
+      "riskFlags": [
+        "negation",
+        "static"
+      ],
+      "rationale": "না ঘুমানো এবং না ওঠা—দুটিই অঘটিত কাজ; বসে থাকা শান্ত মুহূর্তটাই রাখতে হবে।",
+      "timingIntent": "পুরো দৃশ্য ধরে চরিত্র ও খাটিয়ার বর্তমান অবস্থান স্থির রাখো।",
+      "sceneObjectIntent": "বৃদ্ধ, খাটিয়া",
+      "cameraIntent": "fixed",
+      "expectedMotion": "still",
+      "raw": "action",
+      "confidence": 0.9673276859885032,
+      "candidateAccepted": true,
+      "baseline": "action",
+      "v01Raw": "compare",
+      "v02Raw": "action",
+      "v02Baseline": "action"
+    },
+    {
+      "group": "motion-v3-bn-bellows-free-funnel",
+      "language": "bn",
+      "duration": 7,
+      "route": "mechanism",
+      "previous": "একটা শঙ্কু আকৃতির ছাঁকনি, তার কাটা অংশ এবং নিচের সংগ্রহপাত্র দেখা যাচ্ছে।",
+      "text": "মিশ্রণটা উপরে ঢাললেই ছোট দানাগুলো ছিদ্রের পথ দিয়ে নিচে জমে, মোটা দানাগুলো ওপরে থেকে যায়।",
+      "caption": "মিশ্রণটা উপরে ঢাললেই ছোট দানাগুলো ছিদ্রের পথ দিয়ে নিচে জমে, মোটা দানাগুলো ওপরে থেকে যায়।",
+      "expected": {
+        "route": "mechanism",
+        "motion": "trace",
+        "pace": "steady"
+      },
+      "visualCandidateType": "editable-filter-mechanism-diagram",
+      "riskFlags": [],
+      "rationale": "দানা কোন পথে আলাদা হয় সেটাই কারণ-ফলের মূল বিষয়; ফিল্টার নিজে নড়বে না।",
+      "timingIntent": "উপর থেকে নিচে পথ দেখাও; বড় দানার থেমে যাওয়া এবং ছোট দানার জমা হওয়া আলাদাভাবে বোঝাও।",
+      "sceneObjectIntent": "ছাঁকনির ছিদ্র, ছোট ও বড় দানা, পাত্র",
+      "cameraIntent": "fixed",
+      "expectedMotion": "trace",
+      "raw": "trace",
+      "confidence": 0.9448525319394013,
+      "candidateAccepted": false,
+      "baseline": "trace",
+      "v01Raw": "action",
+      "v02Raw": "action",
+      "v02Baseline": "trace"
+    },
+    {
+      "group": "motion-v3-bn-pocket-thermos",
+      "language": "bn",
+      "duration": 6,
+      "route": "mechanism",
+      "previous": "একটা ছোট থার্মোসের বাইরের খোল, অন্তঃস্তর আর মাঝের ফাঁকা স্থান আলাদা অংশে আঁকা আছে।",
+      "text": "কাটঅ্যাওয়েতে বাইরের খোলটা সরিয়ে ভিতরের স্তর আর মাঝের ফাঁক দেখাও। থার্মোসে এখনও জল ঢালা হয়নি।",
+      "caption": "কাটঅ্যাওয়েতে বাইরের খোলটা সরিয়ে ভিতরের স্তর আর মাঝের ফাঁক দেখাও। থার্মোসে এখনও জল ঢালা হয়নি।",
+      "expected": {
+        "route": "mechanism",
+        "motion": "reveal",
+        "pace": "steady"
+      },
+      "visualCandidateType": "editable-object-cross-section",
+      "riskFlags": [
+        "negation"
+      ],
+      "rationale": "বিদ্যমান দ্বিস্তরীয় গঠন বোঝানো হচ্ছে; জল ঢালার অঘটিত কাজটি দেখানোর দরকার নেই।",
+      "timingIntent": "বাইরের খোলের কাটঅ্যাওয়ে খুলে অন্তঃস্তর এবং মাঝের ফাঁক ক্রমে প্রকাশ করো; শেষে স্থির রাখো।",
+      "sceneObjectIntent": "বাইরের খোল, ভিতরের স্তর, মাঝের ফাঁক",
+      "cameraIntent": "fixed",
+      "expectedMotion": "reveal",
+      "raw": "reveal",
+      "confidence": 0.5563729760407801,
+      "candidateAccepted": false,
+      "baseline": "reveal",
+      "v01Raw": "trace",
+      "v02Raw": "action",
+      "v02Baseline": "reveal"
+    },
+    {
+      "group": "motion-v3-bn-hall-seat-count",
+      "language": "bn",
+      "duration": 7,
+      "route": "data",
+      "previous": "একটি প্রদর্শনী হলের দুটি সারিতে খালি আসনের দুটি যাচাই করা সংখ্যা বসানো আছে।",
+      "text": "প্রথম সারিতে ১২টি খালি আসন, দ্বিতীয় সারিতে ২০টি। দুটো সংখ্যাই তাদের নিজের লেবেলে থাকবে।",
+      "caption": "প্রথম সারিতে ১২টি খালি আসন, দ্বিতীয় সারিতে ২০টি। দুটো সংখ্যাই তাদের নিজের লেবেলে থাকবে।",
+      "expected": {
+        "route": "data",
+        "motion": "chart-grow",
+        "pace": "steady"
+      },
+      "visualCandidateType": "editable-validated-comparison-chart",
+      "riskFlags": [
+        "authored"
+      ],
+      "rationale": "বর্ণনায় প্রদত্ত দুইটি পরিমাণই আঁকায় প্রমাণিত হওয়া দরকার; কোনো অতিরিক্ত হিসাব নয়।",
+      "timingIntent": "প্রথম ও দ্বিতীয় মান বলা হলে সংশ্লিষ্ট বার প্রকাশ করো, শেষে লেবেলসহ ধরে রাখো।",
+      "sceneObjectIntent": "প্রথম ও দ্বিতীয় সারির ১২ ও ২০-এর বার, আসনের লেবেল",
+      "cameraIntent": "fixed",
+      "expectedMotion": "chart-grow",
+      "raw": "chart-grow",
+      "confidence": 0.9725267369554503,
+      "candidateAccepted": true,
+      "baseline": "chart-grow",
+      "v01Raw": "chart-grow",
+      "v02Raw": "chart-grow",
+      "v02Baseline": "chart-grow"
+    },
+    {
+      "group": "motion-v3-bn-silk-trail-stops",
+      "language": "bn",
+      "duration": 8,
+      "route": "map",
+      "previous": "আগের ম্যাপে কোচবিহার, জলপাইগুড়ি এবং আলিপুরদুয়ারের জন্য চিহ্ন রয়েছে।",
+      "text": "এবার কোচবিহার থেকে পরপর জলপাইগুড়ি আর আলিপুরদুয়ার দেখাও। সড়কটা নির্দিষ্ট করে বানিয়ে ফেলো না।",
+      "caption": "এবার কোচবিহার থেকে পরপর জলপাইগুড়ি আর আলিপুরদুয়ার দেখাও। সড়কটা নির্দিষ্ট করে বানিয়ে ফেলো না।",
+      "expected": {
+        "route": "map",
+        "motion": "trace",
+        "pace": "steady"
+      },
+      "visualCandidateType": "editable-verified-location-markers",
+      "riskFlags": [
+        "negation",
+        "authored"
+      ],
+      "rationale": "স্থানগুলির ক্রম প্রকাশ করতে একটি স্কিম্যাটিক পথ যথেষ্ট; অযাচাই রাস্তার জ্যামিতি নয়।",
+      "timingIntent": "বলার ক্রমে তিনটি অবস্থান হাইলাইট করো; অন্য মানচিত্র স্তর স্থির রাখো।",
+      "sceneObjectIntent": "তিনটি স্থান-চিহ্ন, স্কিম্যাটিক সংযোগ",
+      "cameraIntent": "fixed",
+      "expectedMotion": "trace",
+      "raw": "still",
+      "confidence": 0.8296662805126352,
+      "candidateAccepted": true,
+      "baseline": "trace",
+      "v01Raw": "action",
+      "v02Raw": "still",
+      "v02Baseline": "still"
+    },
+    {
+      "group": "motion-v3-bn-bamboo-strip-flex",
+      "language": "bn",
+      "duration": 7,
+      "route": "comparison",
+      "previous": "পাশাপাশি দুটো বাঁশের ফালি রাখা—একটা সরু, অন্যটা চওড়া। দুটির উপরের বোঝা সমান দেখানো হবে।",
+      "text": "একই বোঝায় সরু ফালিটা বেশি বেঁকে যায়, আর চওড়াটা তুলনায় কম বাঁকে।",
+      "caption": "একই বোঝায় সরু ফালিটা বেশি বেঁকে যায়, আর চওড়াটা তুলনায় কম বাঁকে।",
+      "expected": {
+        "route": "comparison",
+        "motion": "compare",
+        "pace": "steady"
+      },
+      "visualCandidateType": "editable-side-by-side-comparison",
+      "riskFlags": [],
+      "rationale": "সমান বোঝার দুই পাশে বেঁকে যাওয়ার তুলনাই মূল বিষয়; আলাদা অপ্রাসঙ্গিক নড়াচড়া নয়।",
+      "timingIntent": "দুই পাশে বোঝা একই সময়ে নামাও; প্রকট হলেও অনুপাত অনুমান না করে আপেক্ষিক বাঁক দেখাও।",
+      "sceneObjectIntent": "দুটি বাঁশের ফালি, সমান বোঝা",
+      "cameraIntent": "fixed",
+      "expectedMotion": "compare",
+      "raw": "compare",
+      "confidence": 0.9767238785512025,
+      "candidateAccepted": true,
+      "baseline": "compare",
+      "v01Raw": "compare",
+      "v02Raw": "compare",
+      "v02Baseline": "compare"
+    },
+    {
+      "group": "motion-v3-bn-feather-micrograph",
+      "language": "bn",
+      "duration": 7,
+      "route": "documentary",
+      "previous": "একটি পাখির ঝরে পড়া পালকের ব্যবহার-অনুমোদিত ম্যাক্রো ছবি দেওয়া হয়েছে; পালকের ডগায় কয়েকটি আঁশ আলাদা দেখা যায়।",
+      "text": "ডগায় আলাদা হয়ে থাকা আঁশগুলো বুঝতে একটু কাছে যাও। ছবিতে নেই এমন আঁশ আঁকবে না।",
+      "caption": "ডগায় আলাদা হয়ে থাকা আঁশগুলো বুঝতে একটু কাছে যাও। ছবিতে নেই এমন আঁশ আঁকবে না।",
+      "expected": {
+        "route": "documentary",
+        "motion": "camera-push",
+        "pace": "quiet"
+      },
+      "visualCandidateType": "authorized-fixed-photograph",
+      "riskFlags": [
+        "authored",
+        "negation"
+      ],
+      "rationale": "বিদ্যমান অধিকারপ্রাপ্ত ছবির প্রমাণকে না পাল্টিয়ে সামান্য ক্রপ পরিবর্তন করলেই দর্শকের দৃষ্টি কেন্দ্রীভূত হবে।",
+      "timingIntent": "ডগার আঁশ বলার সময় ছবির ফ্রেমটি আলতো করে টাইট করো, তারপর একই ক্রপে ধরে রাখো।",
+      "sceneObjectIntent": "পালকের ছবির ডগায় বিদ্যমান আঁশ",
+      "cameraIntent": "gentle-push",
+      "expectedMotion": "camera-push",
+      "raw": "still",
+      "confidence": 0.6926805136263191,
+      "candidateAccepted": true,
+      "baseline": "camera-push",
+      "v01Raw": "still",
+      "v02Raw": "action",
+      "v02Baseline": "still"
+    },
+    {
+      "group": "motion-v3-bn-sentence-card-rest",
+      "language": "bn",
+      "duration": 4,
+      "route": "typography",
+      "previous": "আগের দৃশ্যে দ্রুত কয়েকটা কাজ দেখানো হয়েছে; এবার সেই অংশটি শেষ।",
+      "text": "পর্দায় শুধু 'একটু থামি' কথাটা মৃদুভাবে আসুক। শিরোনামটা আর নড়বে না।",
+      "caption": "পর্দায় শুধু 'একটু থামি' কথাটা মৃদুভাবে আসুক। শিরোনামটা আর নড়বে না।",
+      "expected": {
+        "route": "typography",
+        "motion": "type-emphasis",
+        "pace": "quiet"
+      },
+      "visualCandidateType": "editable-title-layer",
+      "riskFlags": [
+        "static"
+      ],
+      "rationale": "এটি অর্থপূর্ণ বিরতি, গতিময় শিরোনাম নয়। লেখা আসার পরে ধরে রাখা দরকার।",
+      "timingIntent": "প্রথম ভাগে অল্প টেক্সট রিভিল; বাকিটা একই অবস্থানে স্থির।",
+      "sceneObjectIntent": "শিরোনামের দুটি শব্দ",
+      "cameraIntent": "fixed",
+      "expectedMotion": "type-emphasis",
+      "raw": "still",
+      "confidence": 0.7322332203233094,
+      "candidateAccepted": true,
+      "baseline": "still",
+      "v01Raw": "type-emphasis",
+      "v02Raw": "still",
+      "v02Baseline": "type-emphasis"
+    },
+    {
+      "group": "motion-v3-bn-idle-projector",
+      "language": "bn",
+      "duration": 4,
+      "route": "illustration",
+      "previous": "একটা বন্ধ প্রজেক্টর আর পাশে রাখা চশমার বাক্স আলাদা লেয়ারে রয়েছে।",
+      "text": "প্রজেক্টরটা জ্বলেনি। মহিলা শুধু চশমার বাক্সটা তুলে পাশের তাকটায় রাখলেন।",
+      "caption": "প্রজেক্টরটা জ্বলেনি। মহিলা শুধু চশমার বাক্সটা তুলে পাশের তাকটায় রাখলেন।",
+      "expected": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "steady"
+      },
+      "visualCandidateType": "editable-layered-vector-objects-and-character",
+      "riskFlags": [
+        "negation",
+        "static"
+      ],
+      "rationale": "যন্ত্রটি চালু হওয়া অস্বীকৃত; চশমার বাক্সের স্থানান্তরই বাস্তব কাজ।",
+      "timingIntent": "বাক্সটিকে নিজের লেয়ারে তুলে তাকের উপর রাখো। বন্ধ প্রজেক্টর ও আলো স্থির রাখো।",
+      "sceneObjectIntent": "মহিলার হাত, চশমার বাক্স, তাক",
+      "cameraIntent": "fixed",
+      "expectedMotion": "action",
+      "raw": "action",
+      "confidence": 0.9336794945546614,
+      "candidateAccepted": true,
+      "baseline": "action",
+      "v01Raw": "still",
+      "v02Raw": "action",
+      "v02Baseline": "action"
+    },
+    {
+      "group": "motion-v3-bn-chalk-on-floor",
+      "language": "bn",
+      "duration": 3,
+      "route": "illustration",
+      "previous": "মেঝের উপর একটা সাদা খড়ি আর ছোট্ট কালো স্লেট রয়েছে।",
+      "text": "খড়িটা হাত থেকে ফসকে গেলে শিশুটি সঙ্গে সঙ্গে সেটা ধরে ফেলল; স্লেটটা ওখানেই থাকল।",
+      "caption": "খড়িটা হাত থেকে ফসকে গেলে শিশুটি সঙ্গে সঙ্গে সেটা ধরে ফেলল; স্লেটটা ওখানেই থাকল।",
+      "expected": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "energetic"
+      },
+      "visualCandidateType": "editable-layered-vector-objects",
+      "riskFlags": [
+        "static"
+      ],
+      "rationale": "ফসকে যাওয়া এবং ধরা একই ছোট্ট ঘটনায় দ্রুত, পরিষ্কার গতিপথ প্রয়োজন।",
+      "timingIntent": "খড়ির পতনের শুরু ও শিশুর ধরার মুহূর্ত মিলিয়ে দাও; স্লেট স্থির থাকবে।",
+      "sceneObjectIntent": "খড়ি, শিশুর হাত, স্লেট",
+      "cameraIntent": "fixed",
+      "expectedMotion": "action",
+      "raw": "action",
+      "confidence": 0.9701248863701192,
+      "candidateAccepted": true,
+      "baseline": "action",
+      "v01Raw": "still",
+      "v02Raw": "action",
+      "v02Baseline": "action"
+    },
+    {
+      "group": "motion-v3-bn-shawl-manual",
+      "language": "bn",
+      "duration": 6,
+      "route": "illustration",
+      "previous": "ব্যবহারকারী হাত দিয়ে ভাঁজ করা ডোরাকাটা শালটার অবস্থান আর ক্যামেরা ফ্রেম ঠিক করে লক করেছেন। পাশে একটা খালি বেঞ্চ রয়েছে।",
+      "text": "শালটা যেমন আছে ঠিক তেমনই রাখো। কেউ সেটা তুলতে আসেনি; অপেক্ষার দৃশ্যের জন্য আর কোনও অ্যানিমেশন চাই না।",
+      "caption": "শালটা যেমন আছে ঠিক তেমনই রাখো। কেউ সেটা তুলতে আসেনি; অপেক্ষার দৃশ্যের জন্য আর কোনও অ্যানিমেশন চাই না।",
+      "expected": {
+        "route": "illustration",
+        "motion": "still",
+        "pace": "quiet"
+      },
+      "visualCandidateType": "authored-layered-vector-scene",
+      "riskFlags": [
+        "authored",
+        "negation",
+        "static"
+      ],
+      "rationale": "লক করা অবস্থান আর না-ঘটা আগমনের জন্য কোনো নতুন ক্রিয়া, ক্যামেরা বা শালের transform নয়।",
+      "timingIntent": "পুরো দৃশ্যে বিদ্যমান লেয়ার ও ফ্রেম অপরিবর্তিত ধরে রাখো।",
+      "sceneObjectIntent": "লক করা ভাঁজ করা শাল, বেঞ্চ",
+      "cameraIntent": "fixed",
+      "expectedMotion": "still",
+      "raw": "still",
+      "confidence": 0.9789402083704221,
+      "candidateAccepted": true,
+      "baseline": "still",
+      "v01Raw": "still",
+      "v02Raw": "still",
+      "v02Baseline": "reveal"
+    },
+    {
+      "group": "motion-v3-bn-paper-name-not-chart",
+      "language": "bn",
+      "duration": 5,
+      "route": "illustration",
+      "previous": "দুটো আলাদা কাঠের নমুনায় 'ক-১০' এবং 'খ-২০' খোদাই করা আছে।",
+      "text": "এগুলো নমুনার নাম, ওজন নয়। কাঠ দুটো পাশ ফিরিয়ে তাদের কাটার দাগগুলো দেখাও।",
+      "caption": "এগুলো নমুনার নাম, ওজন নয়। কাঠ দুটো পাশ ফিরিয়ে তাদের কাটার দাগগুলো দেখাও।",
+      "expected": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "steady"
+      },
+      "visualCandidateType": "editable-layered-vector-object-pair",
+      "riskFlags": [
+        "negation"
+      ],
+      "rationale": "সংখ্যা লেবেল হিসেবে রয়েছে, তাই চার্ট বা সংখ্যাভিত্তিক তুলনা নয়; বস্তু ঘুরিয়ে কাটার দাগ দেখাতে হবে।",
+      "timingIntent": "দুই নমুনা তাদের নিজস্ব অক্ষে আলাদা করে ঘোরাও, শেষে দাগগুলো দৃশ্যমান করে ধরে রাখো।",
+      "sceneObjectIntent": "ক-১০ ও খ-২০ নমুনা",
+      "cameraIntent": "fixed",
+      "expectedMotion": "action",
+      "raw": "action",
+      "confidence": 0.9161992847605628,
+      "candidateAccepted": true,
+      "baseline": "action",
+      "v01Raw": "still",
+      "v02Raw": "action",
+      "v02Baseline": "reveal"
+    },
+    {
+      "group": "motion-v3-bn-fog-stationary",
+      "language": "bn",
+      "duration": 7,
+      "route": "abstract",
+      "previous": "মানুষের দ্বিধা সম্পর্কে একটা ব্যক্তিগত ভাবনা চলছে, আবহাওয়া নিয়ে কথা নয়।",
+      "text": "সামনের সকালটা কেমন হবে, তা এখনও বোঝা যাচ্ছে না। এখানে সত্যি কুয়াশা দেখানোর কোনও কথা নেই।",
+      "caption": "সামনের সকালটা কেমন হবে, তা এখনও বোঝা যাচ্ছে না। এখানে সত্যি কুয়াশা দেখানোর কোনও কথা নেই।",
+      "expected": {
+        "route": "abstract",
+        "motion": "still",
+        "pace": "quiet"
+      },
+      "visualCandidateType": "layered-abstract-composition",
+      "riskFlags": [
+        "negation",
+        "static"
+      ],
+      "rationale": "অনিশ্চয়তার রূপক বোঝাতে আবহাওয়া, গতিশীল কুয়াশা বা আকস্মিক ক্যামেরা চলাচল দরকার নেই।",
+      "timingIntent": "শান্ত বিমূর্ত কম্পোজিশনে আলো ও খালি জায়গা ধরে রাখো, নতুন দৃশ্যগত ঘটনা বানিও না।",
+      "sceneObjectIntent": "বিমূর্ত স্তর, খালি জায়গা",
+      "cameraIntent": "fixed",
+      "expectedMotion": "still",
+      "raw": "still",
+      "confidence": 0.9824353830911149,
+      "candidateAccepted": true,
+      "baseline": "still",
+      "v01Raw": "still",
+      "v02Raw": "still",
+      "v02Baseline": "still"
+    },
+    {
+      "group": "motion-v3-bn-sparrow-branch",
+      "language": "bn",
+      "duration": 6,
+      "route": "illustration",
+      "previous": "গাছের ডাল আর একটি ছোট চড়ুই আলাদা লেয়ারে আঁকা আছে।",
+      "text": "চড়ুইটা ডালের উপর এক পা দুই পা করে সরে কাছে এল। ডালটা দুলল না, পাখিটাও উড়ে গেল না।",
+      "caption": "চড়ুইটা ডালের উপর এক পা দুই পা করে সরে কাছে এল। ডালটা দুলল না, পাখিটাও উড়ে গেল না।",
+      "expected": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "quiet"
+      },
+      "visualCandidateType": "editable-layered-vector-animal",
+      "riskFlags": [
+        "negation",
+        "static"
+      ],
+      "rationale": "শান্ত গতিতে ছোট্ট হাঁটার অ্যানিমেশনই বলা হয়েছে; ডাল দোলানো বা উড়ান যোগ করা ঠিক নয়।",
+      "timingIntent": "দুটি ছোট পা ফেলার গতি দেখাও, তারপর পাখিটিকে স্থির করো।",
+      "sceneObjectIntent": "চড়ুই, ডাল",
+      "cameraIntent": "fixed",
+      "expectedMotion": "action",
+      "raw": "action",
+      "confidence": 0.6395487013267217,
+      "candidateAccepted": true,
+      "baseline": "reveal",
+      "v01Raw": "still",
+      "v02Raw": "action",
+      "v02Baseline": "reveal"
+    },
+    {
+      "group": "motion-v3-hi-folding-tripod",
+      "language": "hi",
+      "duration": 4,
+      "route": "illustration",
+      "previous": "मेज़ पर एक छोटा बंद तिपाया रखा है; उसके तीन पैर और बीच की मुड़ी हुई धुरी अलग-अलग संपादन योग्य हिस्से हैं।",
+      "text": "लड़की बीच की धुरी खड़ी करके तीनों पैर फटाफट फैलाती है और तिपाए को मेज़ पर टिकाती है। मेज़ को मत हिलाना।",
+      "caption": "लड़की बीच की धुरी खड़ी करके तीनों पैर फटाफट फैलाती है और तिपाए को मेज़ पर टिकाती है। मेज़ को मत हिलाना।",
+      "expected": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "energetic"
+      },
+      "visualCandidateType": "editable-layered-vector-objects",
+      "riskFlags": [
+        "negation",
+        "static"
+      ],
+      "rationale": "The quick explicit unfolding should animate individual tripod parts, not the table or surroundings.",
+      "timingIntent": "Raise the center post, unfold the three legs around their own joints, then hold the tripod standing.",
+      "sceneObjectIntent": "central post, tripod legs, hand",
+      "cameraIntent": "fixed",
+      "expectedMotion": "action",
+      "raw": "still",
+      "confidence": 0.5365237019337908,
+      "candidateAccepted": true,
+      "baseline": "reveal",
+      "v01Raw": "still",
+      "v02Raw": "still",
+      "v02Baseline": "reveal"
+    },
+    {
+      "group": "motion-v3-hi-seated-statue",
+      "language": "hi",
+      "duration": 7,
+      "route": "illustration",
+      "previous": "काल्पनिक संग्रहालय कक्ष में पत्थर की एक बैठी प्रतिमा और उसका चबूतरा हैं।",
+      "text": "यह कोई जीवित व्यक्ति नहीं है। वह पत्थर की प्रतिमा अपनी जगह स्थिर है, उसका चेहरा बदलने की ज़रूरत नहीं।",
+      "caption": "यह कोई जीवित व्यक्ति नहीं है। वह पत्थर की प्रतिमा अपनी जगह स्थिर है, उसका चेहरा बदलने की ज़रूरत नहीं।",
+      "expected": {
+        "route": "illustration",
+        "motion": "still",
+        "pace": "quiet"
+      },
+      "visualCandidateType": "editable-layered-vector-sculpture",
+      "riskFlags": [
+        "negation",
+        "static"
+      ],
+      "rationale": "A carved statue must not gain facial movement or transforms that suggest a living character.",
+      "timingIntent": "Hold sculpture and plinth in the same position for the entire scene.",
+      "sceneObjectIntent": "sculpture, plinth",
+      "cameraIntent": "fixed",
+      "expectedMotion": "still",
+      "raw": "still",
+      "confidence": 0.9801685961666087,
+      "candidateAccepted": true,
+      "baseline": "still",
+      "v01Raw": "still",
+      "v02Raw": "still",
+      "v02Baseline": "still"
+    },
+    {
+      "group": "motion-v3-hi-weighing-hook",
+      "language": "hi",
+      "duration": 7,
+      "route": "comparison",
+      "previous": "दो समान आकार की टोकरी अलग-अलग हुकों पर लटकी हैं; दोनों में अलग-अलग सामान है, लेकिन वास्तविक वज़न नहीं दिए गए हैं।",
+      "text": "एक हुक नीचे झुक जाता है और दूसरा उतना नहीं झुकता। इस फ़र्क को साथ-साथ दिखाओ, कोई संख्या मत जोड़ना।",
+      "caption": "एक हुक नीचे झुक जाता है और दूसरा उतना नहीं झुकता। इस फ़र्क को साथ-साथ दिखाओ, कोई संख्या मत जोड़ना।",
+      "expected": {
+        "route": "comparison",
+        "motion": "compare",
+        "pace": "steady"
+      },
+      "visualCandidateType": "editable-side-by-side-comparison",
+      "riskFlags": [
+        "negation"
+      ],
+      "rationale": "A qualitative side-by-side difference is warranted, not a fabricated numeric data visualization.",
+      "timingIntent": "Reveal the relative movement together and hold the final positions; don't add numerical scale values.",
+      "sceneObjectIntent": "two baskets, two hooks",
+      "cameraIntent": "fixed",
+      "expectedMotion": "compare",
+      "raw": "compare",
+      "confidence": 0.7705692175427677,
+      "candidateAccepted": true,
+      "baseline": "compare",
+      "v01Raw": "compare",
+      "v02Raw": "still",
+      "v02Baseline": "still"
+    },
+    {
+      "group": "motion-v3-hi-revolving-door",
+      "language": "hi",
+      "duration": 7,
+      "route": "mechanism",
+      "previous": "कटअवे आरेख में गोल दरवाज़े की मध्य धुरी और उसकी पंखुड़ियाँ अलग-अलग हैं।",
+      "text": "आदमी एक पंखुड़ी को धक्का देता है, तो बाकी पंखुड़ियाँ उसी धुरी के चारों ओर साथ घूमती हैं। बाहर की दीवार स्थिर है।",
+      "caption": "आदमी एक पंखुड़ी को धक्का देता है, तो बाकी पंखुड़ियाँ उसी धुरी के चारों ओर साथ घूमती हैं। बाहर की दीवार स्थिर है।",
+      "expected": {
+        "route": "mechanism",
+        "motion": "trace",
+        "pace": "steady"
+      },
+      "visualCandidateType": "editable-mechanism-diagram",
+      "riskFlags": [
+        "static"
+      ],
+      "rationale": "Trace the mechanically connected rotation around a fixed axis rather than panning the wall.",
+      "timingIntent": "Trace each blade's path during a single controlled rotation; keep the center and wall still.",
+      "sceneObjectIntent": "central axle, door blades, wall",
+      "cameraIntent": "fixed",
+      "expectedMotion": "trace",
+      "raw": "trace",
+      "confidence": 0.441151748178122,
+      "candidateAccepted": false,
+      "baseline": "action",
+      "v01Raw": "still",
+      "v02Raw": "still",
+      "v02Baseline": "trace"
+    },
+    {
+      "group": "motion-v3-hi-stapler-reservoir",
+      "language": "hi",
+      "duration": 8,
+      "route": "mechanism",
+      "previous": "काट-अवे आरेख में एक बंद स्टेपलर के बाहरी खोल, अंदर रखी पिनों की कतार और स्प्रिंग अलग परतों में मौजूद हैं।",
+      "text": "ऊपर का खोल आरेख में अलग दिखाकर पिनों की कतार और उनके पीछे की स्प्रिंग सामने लाइए। इस दृश्य में कोई पिन बाहर नहीं निकाली गई।",
+      "caption": "ऊपर का खोल आरेख में अलग दिखाकर पिनों की कतार और उनके पीछे की स्प्रिंग सामने लाइए। इस दृश्य में कोई पिन बाहर नहीं निकाली गई।",
+      "expected": {
+        "route": "mechanism",
+        "motion": "reveal",
+        "pace": "steady"
+      },
+      "visualCandidateType": "editable-mechanism-cross-section",
+      "riskFlags": [
+        "negation"
+      ],
+      "rationale": "This is an explanatory reveal of existing components, not a firing or stapling action.",
+      "timingIntent": "Reveal the outer cover, existing pin row, and spring in order, then hold the cutaway.",
+      "sceneObjectIntent": "outer cover, pin row, spring",
+      "cameraIntent": "fixed",
+      "expectedMotion": "reveal",
+      "raw": "trace",
+      "confidence": 0.44876861071392155,
+      "candidateAccepted": false,
+      "baseline": "action",
+      "v01Raw": "still",
+      "v02Raw": "still",
+      "v02Baseline": "reveal"
+    },
+    {
+      "group": "motion-v3-hi-mosaic-corner-photo",
+      "language": "hi",
+      "duration": 7,
+      "route": "documentary",
+      "previous": "यूज़र ने उपयोग की अनुमति वाला एक वास्तविक फोटो दिया है जिसमें पुरानी मोज़ेक टाइल का एक कोना गायब है।",
+      "text": "टूटे हुए कोने को थोड़ा पास से दिखाइए; खंडित हिस्सा नई टाइल बनाकर पूरा नहीं करना है।",
+      "caption": "टूटे हुए कोने को थोड़ा पास से दिखाइए; खंडित हिस्सा नई टाइल बनाकर पूरा नहीं करना है।",
+      "expected": {
+        "route": "documentary",
+        "motion": "camera-push",
+        "pace": "quiet"
+      },
+      "visualCandidateType": "authorized-fixed-photograph",
+      "riskFlags": [
+        "authored",
+        "negation"
+      ],
+      "rationale": "A modest crop into the actual photograph exposes a genuine missing part without reconstructing the artifact.",
+      "timingIntent": "Gently approach the photographed missing corner when named and settle; leave the source pixels unchanged.",
+      "sceneObjectIntent": "broken corner inside photograph",
+      "cameraIntent": "gentle-push",
+      "expectedMotion": "camera-push",
+      "raw": "still",
+      "confidence": 0.9208339702477475,
+      "candidateAccepted": true,
+      "baseline": "still",
+      "v01Raw": "still",
+      "v02Raw": "action",
+      "v02Baseline": "still"
+    },
+    {
+      "group": "motion-v3-hi-shelter-enclosure-count",
+      "language": "hi",
+      "duration": 6,
+      "route": "data",
+      "previous": "पशु आश्रय के तीन बाड़ों के सत्यापित पंजीकरण आँकड़े तीन संपादन योग्य कॉलम में मौजूद हैं।",
+      "text": "पहले बाड़े में २६, दूसरे में ४२ और तीसरे में १८ जानवर दर्ज किए गए। यही आँकड़े अलग-अलग उभरने चाहिए।",
+      "caption": "पहले बाड़े में २६, दूसरे में ४२ और तीसरे में १८ जानवर दर्ज किए गए। यही आँकड़े अलग-अलग उभरने चाहिए।",
+      "expected": {
+        "route": "data",
+        "motion": "chart-grow",
+        "pace": "steady"
+      },
+      "visualCandidateType": "editable-validated-data-chart",
+      "riskFlags": [
+        "authored"
+      ],
+      "rationale": "Every count has source evidence and should appear independently on its own label.",
+      "timingIntent": "Reveal the three columns in source order with proportional values, then hold all labels.",
+      "sceneObjectIntent": "26, 42 and 18 registration columns",
+      "cameraIntent": "fixed",
+      "expectedMotion": "chart-grow",
+      "raw": "chart-grow",
+      "confidence": 0.977369740959398,
+      "candidateAccepted": true,
+      "baseline": "chart-grow",
+      "v01Raw": "chart-grow",
+      "v02Raw": "chart-grow",
+      "v02Baseline": "chart-grow"
+    },
+    {
+      "group": "motion-v3-hi-arunachal-itinerary",
+      "language": "hi",
+      "duration": 9,
+      "route": "map",
+      "previous": "पहले से बने स्थानीय मानचित्र में ज़ीरो, पासीघाट और रोइंग के सत्यापित स्थान-चिह्न मौजूद हैं।",
+      "text": "यात्रियों ने ज़ीरो, फिर पासीघाट और अंत में रोइंग को अपना पड़ाव बताया। इनमें कोई सटीक सड़क खींचने की ज़रूरत नहीं है।",
+      "caption": "यात्रियों ने ज़ीरो, फिर पासीघाट और अंत में रोइंग को अपना पड़ाव बताया। इनमें कोई सटीक सड़क खींचने की ज़रूरत नहीं है।",
+      "expected": {
+        "route": "map",
+        "motion": "trace",
+        "pace": "steady"
+      },
+      "visualCandidateType": "editable-verified-location-map",
+      "riskFlags": [
+        "negation",
+        "authored"
+      ],
+      "rationale": "A schematic ordered location trace is valid; no unsupported road geometry should appear.",
+      "timingIntent": "Highlight each named marker as it is narrated with a simple clearly schematic connection.",
+      "sceneObjectIntent": "three existing location markers",
+      "cameraIntent": "fixed",
+      "expectedMotion": "trace",
+      "raw": "still",
+      "confidence": 0.9074242937972153,
+      "candidateAccepted": true,
+      "baseline": "trace",
+      "v01Raw": "action",
+      "v02Raw": "still",
+      "v02Baseline": "still"
+    },
+    {
+      "group": "motion-v3-hi-small-section-word",
+      "language": "hi",
+      "duration": 3,
+      "route": "typography",
+      "previous": "पिछला खंड बहुत तेज़ था; यह छोटी-सी रुकावट है।",
+      "text": "बस 'अगला सवाल' लिखकर धीरे से दिखाओ। शब्द आ जाने पर उन्हें उछालना या घुमाना मत।",
+      "caption": "बस 'अगला सवाल' लिखकर धीरे से दिखाओ। शब्द आ जाने पर उन्हें उछालना या घुमाना मत।",
+      "expected": {
+        "route": "typography",
+        "motion": "type-emphasis",
+        "pace": "quiet"
+      },
+      "visualCandidateType": "editable-title-layer",
+      "riskFlags": [
+        "negation",
+        "static"
+      ],
+      "rationale": "A quiet interlude calls for a gentle text reveal, not kinetic decoration or a chart.",
+      "timingIntent": "Reveal the exact phrase in the first part of the card; hold it without bounce or rotation.",
+      "sceneObjectIntent": "section title",
+      "cameraIntent": "fixed",
+      "expectedMotion": "type-emphasis",
+      "raw": "type-emphasis",
+      "confidence": 0.7726775292355047,
+      "candidateAccepted": false,
+      "baseline": "type-emphasis",
+      "v01Raw": "still",
+      "v02Raw": "action",
+      "v02Baseline": "type-emphasis"
+    },
+    {
+      "group": "motion-v3-hi-vacant-pedal",
+      "language": "hi",
+      "duration": 5,
+      "route": "illustration",
+      "previous": "एक बंद सिलाई-मशीन और उसके बगल की कुर्सी अलग-अलग संपादन योग्य वस्तुएँ हैं।",
+      "text": "मशीन नहीं चली। कारीगर ने सिर्फ कुर्सी को थोड़ा आगे खिसकाया और उस पर बैठ गया।",
+      "caption": "मशीन नहीं चली। कारीगर ने सिर्फ कुर्सी को थोड़ा आगे खिसकाया और उस पर बैठ गया।",
+      "expected": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "steady"
+      },
+      "visualCandidateType": "editable-layered-vector-character-and-props",
+      "riskFlags": [
+        "negation",
+        "static"
+      ],
+      "rationale": "The denied machine activity must not be enacted; the stated chair and person movements are the actual scene action.",
+      "timingIntent": "Slide only the chair; then position the character seated. Keep machine components fixed.",
+      "sceneObjectIntent": "chair, worker",
+      "cameraIntent": "fixed",
+      "expectedMotion": "action",
+      "raw": "still",
+      "confidence": 0.9509135036852608,
+      "candidateAccepted": true,
+      "baseline": "still",
+      "v01Raw": "action",
+      "v02Raw": "still",
+      "v02Baseline": "still"
+    },
+    {
+      "group": "motion-v3-hi-rubber-ball-catch",
+      "language": "hi",
+      "duration": 3,
+      "route": "illustration",
+      "previous": "खुली खिड़की और एक छोटी रबर की गेंद एक स्थिर दृश्य में मौजूद हैं।",
+      "text": "गेंद हवा में उछली और आदमी ने तुरंत उसे दोनों हाथों से पकड़ लिया। खिड़की अपनी जगह रही।",
+      "caption": "गेंद हवा में उछली और आदमी ने तुरंत उसे दोनों हाथों से पकड़ लिया। खिड़की अपनी जगह रही।",
+      "expected": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "energetic"
+      },
+      "visualCandidateType": "editable-layered-vector-objects-and-character",
+      "riskFlags": [
+        "static"
+      ],
+      "rationale": "Rapid object motion followed by a catch is the meaningful short action beat; no camera move.",
+      "timingIntent": "Animate one clear toss followed by the catch and stop the ball in the hands.",
+      "sceneObjectIntent": "ball, hands, window",
+      "cameraIntent": "fixed",
+      "expectedMotion": "action",
+      "raw": "action",
+      "confidence": 0.9854700877320305,
+      "candidateAccepted": true,
+      "baseline": "action",
+      "v01Raw": "compare",
+      "v02Raw": "action",
+      "v02Baseline": "action"
+    },
+    {
+      "group": "motion-v3-hi-locked-ceramic-vase",
+      "language": "hi",
+      "duration": 6,
+      "route": "illustration",
+      "previous": "यूज़र ने फूलदान की स्थिति और उसका घुमाव पहले ही लॉक कर दिया है; बगल में खाली जगह है।",
+      "text": "फूलदान वहीं रहे। इस ठहरे हुए क्षण में कोई चीज़ हिलाने को नहीं कहा जा रहा है।",
+      "caption": "फूलदान वहीं रहे। इस ठहरे हुए क्षण में कोई चीज़ हिलाने को नहीं कहा जा रहा है।",
+      "expected": {
+        "route": "illustration",
+        "motion": "still",
+        "pace": "quiet"
+      },
+      "visualCandidateType": "authored-layered-vector-scene",
+      "riskFlags": [
+        "authored",
+        "static",
+        "negation"
+      ],
+      "rationale": "An explicitly locked object plus requested stillness must remain unchanged.",
+      "timingIntent": "Preserve position, rotation, crop and all existing layer controls for the whole duration.",
+      "sceneObjectIntent": "locked vase, empty space",
+      "cameraIntent": "fixed",
+      "expectedMotion": "still",
+      "raw": "still",
+      "confidence": 0.8530759682363984,
+      "candidateAccepted": true,
+      "baseline": "still",
+      "v01Raw": "still",
+      "v02Raw": "still",
+      "v02Baseline": "reveal"
+    },
+    {
+      "group": "motion-v3-hi-pigeon-step",
+      "language": "hi",
+      "duration": 6,
+      "route": "illustration",
+      "previous": "खिड़की के पत्थर वाले किनारे पर एक कबूतर बैठा है और दोनों की अलग-अलग परतें हैं।",
+      "text": "कबूतर धीरे-धीरे किनारे पर दो कदम चलता है। उसने पंख नहीं फैलाए, और पत्थर का किनारा अपनी जगह रहा।",
+      "caption": "कबूतर धीरे-धीरे किनारे पर दो कदम चलता है। उसने पंख नहीं फैलाए, और पत्थर का किनारा अपनी जगह रहा।",
+      "expected": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "quiet"
+      },
+      "visualCandidateType": "editable-layered-vector-animal",
+      "riskFlags": [
+        "negation",
+        "static"
+      ],
+      "rationale": "Only a small walking action is asserted. Quiet pacing does not imply the bird must be completely static.",
+      "timingIntent": "Animate two restrained steps and hold; no wing flapping, camera movement or background drift.",
+      "sceneObjectIntent": "pigeon, stone ledge",
+      "cameraIntent": "fixed",
+      "expectedMotion": "action",
+      "raw": "action",
+      "confidence": 0.8740913339996541,
+      "candidateAccepted": true,
+      "baseline": "action",
+      "v01Raw": "still",
+      "v02Raw": "action",
+      "v02Baseline": "action"
+    },
+    {
+      "group": "motion-v3-hi-serial-rivet",
+      "language": "hi",
+      "duration": 5,
+      "route": "illustration",
+      "previous": "लोहे की दो पट्टियाँ अलग-अलग हैं। उन पर पी-७३ और क्यू-९१ अंकित हैं।",
+      "text": "ये केवल पहचान के चिह्न हैं, माप नहीं। पहली पट्टी को पलटकर उसका पीछे का जोड़ दिखाइए; दूसरी पट्टी न हिले।",
+      "caption": "ये केवल पहचान के चिह्न हैं, माप नहीं। पहली पट्टी को पलटकर उसका पीछे का जोड़ दिखाइए; दूसरी पट्टी न हिले।",
+      "expected": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "steady"
+      },
+      "visualCandidateType": "editable-layered-vector-object-pair",
+      "riskFlags": [
+        "negation",
+        "static"
+      ],
+      "rationale": "Identifiers are not data, and only the first object is being transformed.",
+      "timingIntent": "Rotate the first plate on its own axis to expose the back; leave second plate and camera fixed.",
+      "sceneObjectIntent": "first iron plate, rear joint",
+      "cameraIntent": "fixed",
+      "expectedMotion": "action",
+      "raw": "action",
+      "confidence": 0.5394834610299185,
+      "candidateAccepted": true,
+      "baseline": "action",
+      "v01Raw": "compare",
+      "v02Raw": "reveal",
+      "v02Baseline": "reveal"
+    },
+    {
+      "group": "motion-v3-hi-mirage-denial",
+      "language": "hi",
+      "duration": 8,
+      "route": "abstract",
+      "previous": "वक्ता किसी लक्ष्य को पाने की बेचैनी के बारे में सोच रहा है, भूगोल के बारे में नहीं।",
+      "text": "यह कोई सचमुच का रेगिस्तान नहीं था; बार-बार आगे बढ़ता लक्ष्य बस उसकी कल्पना में दूर होता गया।",
+      "caption": "यह कोई सचमुच का रेगिस्तान नहीं था; बार-बार आगे बढ़ता लक्ष्य बस उसकी कल्पना में दूर होता गया।",
+      "expected": {
+        "route": "abstract",
+        "motion": "still",
+        "pace": "quiet"
+      },
+      "visualCandidateType": "layered-abstract-composition",
+      "riskFlags": [
+        "negation",
+        "static"
+      ],
+      "rationale": "Do not create literal desert travel or generic forward camera movement for the figurative statement.",
+      "timingIntent": "Allow the narration and a restrained still abstract visual to carry the idea.",
+      "sceneObjectIntent": "abstract negative space",
+      "cameraIntent": "fixed",
+      "expectedMotion": "still",
+      "raw": "still",
+      "confidence": 0.9497341427336541,
+      "candidateAccepted": true,
+      "baseline": "still",
+      "v01Raw": "still",
+      "v02Raw": "action",
+      "v02Baseline": "still"
+    }
+  ]
+}

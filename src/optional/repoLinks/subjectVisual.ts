@@ -1645,6 +1645,8 @@ function detailLayer(variant: number, accent: string, soft: string, light: 'surf
   }
 }
 export interface SubjectArtOptions {
+  /** Explicit source-bound editorial object with no decorative SVG animation, added ambient animals, or shadow. */
+  staticObjectOnly?: boolean;
   /** Full-frame environment: art bleeds to every edge (slice crop per
    * aspect), background kept, living motion inside the scene. */
   fullFrame?: boolean;
@@ -1892,7 +1894,7 @@ function stagedArtParts(kind: SubjectKind, accent: string, soft: string, opts: S
     + `<path d="M278 70 L440 47 L440 97Z" fill="url(#lh-beam)" opacity=".85" filter="url(#lh-core)"/>`
     + `<circle cx="250" cy="77" r="38" fill="url(#lh-glow)"/><circle cx="250" cy="77" r="14" fill="${accent}"/><circle cx="250" cy="77" r="7" fill="#FFF3C4"/>`);
     if (kind === 'lighthouse') inner = inner.replace('<path d="M120 300 L185 248 H315 L375 300Z" fill="#46586B"/>', '<path d="M112 300 Q128 262 176 252 Q214 240 252 246 Q306 238 342 256 Q368 270 380 300Z" fill="#46586B"/><path d="M150 300 Q160 272 196 264 Q228 256 252 266 Q230 282 196 286 Q166 290 150 300Z" fill="#3A4C5E" opacity=".85"/><path d="M262 300 Q272 274 306 266 Q338 260 356 278 Q340 292 306 294 Q280 296 262 300Z" fill="#546A7E" opacity=".8"/><path d="M196 258 Q226 248 258 254 Q238 264 214 264 Q202 262 196 258Z" fill="#667E94" opacity=".8"/><path d="M116 294 q36-12 72-3M306 292 q34-10 66 0" stroke="#CFE3EE" stroke-width="5" fill="none" stroke-linecap="round" opacity=".55"/>'); // visible31: rounded irregular rock mounds + foam, no angular facets
-  if (kind !== 'sea') inner += livingLayer(kind, accent, soft, opts.light ?? 'surface');
+  if (kind !== 'sea') if(!opts.staticObjectOnly)inner += livingLayer(kind, accent, soft, opts.light ?? 'surface');
   const cx = tx + 240 * s, groundY = ty + 264 * s;
   // Backdrop is the art's world colour walked toward white: a solid
   // dark arch/disc/block read as a tombstone/door behind the subject
@@ -2508,13 +2510,13 @@ export function subjectArtSvg(kind: SubjectKind, accent: string, soft: string, o
     inner = art(kind, accent, soft, opts.cue);
   } else {
     const cut = transparentObjectArt(art(kind, accent, soft, opts.cue), kind);
-    inner = (cut.stripped ? OBJECT_SHADOW : '') + stripCornerSun(cut.svg, kind, opts.light ?? 'surface');
+    inner = (cut.stripped && !opts.staticObjectOnly ? OBJECT_SHADOW : '') + stripCornerSun(cut.svg, kind, opts.light ?? 'surface');
   }
   if (opts.secondary && opts.secondary !== kind && !['sea','time','people','chart','depth'].includes(opts.secondary) && !UNDERWATER.includes(kind)) {
     inner += `<g transform="translate(318 178) scale(.34)">${stripCornerSun(transparentObjectArt(art(opts.secondary, accent, soft), opts.secondary).svg, opts.secondary, opts.light ?? 'surface')}</g>`;
   }
-  if (!UNDERWATER.includes(kind)) inner += detailLayer(variant, accent, soft, opts.light ?? 'surface', kind);
-  inner += livingLayer(kind, accent, soft, opts.light ?? 'surface');
+  if (!opts.staticObjectOnly && !UNDERWATER.includes(kind)) inner += detailLayer(variant, accent, soft, opts.light ?? 'surface', kind);
+  if(!opts.staticObjectOnly)inner += livingLayer(kind, accent, soft, opts.light ?? 'surface');
   // Visible13: treatment palettes remapped people by luminance —
   // chalk turned skin/faces green-white beside the natural payoff
   // people (potter 6 duplicate pair). People keep their drawn

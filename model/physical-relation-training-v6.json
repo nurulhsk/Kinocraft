@@ -1,0 +1,719 @@
+{
+  "description": "Original synthetic editorial relation comparisons, group-disjoint train/validation. No images or real physics inference; independent holdout authored independently.",
+  "featureNames": [
+    "contact",
+    "coverage",
+    "continuity",
+    "scale",
+    "clearance",
+    "cue"
+  ],
+  "train": [
+    {
+      "group": "dock-landing",
+      "situation": "boat hull fully in harbour vs bow on dry quay",
+      "relation": "on-water",
+      "a": [
+        1,
+        0.92,
+        0.94,
+        0.82,
+        0.9,
+        0.85
+      ],
+      "b": [
+        0.55,
+        0.6,
+        0.65,
+        0.85,
+        0.95,
+        0.9
+      ],
+      "prefer": "a"
+    },
+    {
+      "group": "dock-landing",
+      "situation": "similar water support but one boat overwhelms nearby house",
+      "relation": "on-water",
+      "a": [
+        1,
+        0.93,
+        0.94,
+        0.25,
+        0.94,
+        0.92
+      ],
+      "b": [
+        1,
+        0.88,
+        0.92,
+        0.87,
+        0.84,
+        0.8
+      ],
+      "prefer": "b"
+    },
+    {
+      "group": "dock-landing",
+      "situation": "boat rests on water but hidden behind pier",
+      "relation": "on-water",
+      "a": [
+        1,
+        0.92,
+        0.95,
+        0.85,
+        0.28,
+        0.85
+      ],
+      "b": [
+        1,
+        0.93,
+        0.95,
+        0.78,
+        0.83,
+        0.8
+      ],
+      "prefer": "b"
+    },
+    {
+      "group": "river-footbridge",
+      "situation": "long decorative bridge mostly over land",
+      "relation": "crosses",
+      "a": [
+        1,
+        0.18,
+        0.4,
+        0.9,
+        0.94,
+        0.9
+      ],
+      "b": [
+        1,
+        0.77,
+        1,
+        0.81,
+        0.83,
+        0.76
+      ],
+      "prefer": "b"
+    },
+    {
+      "group": "river-footbridge",
+      "situation": "proper crossing but tiny deck not readable",
+      "relation": "crosses",
+      "a": [
+        1,
+        0.8,
+        1,
+        0.31,
+        0.88,
+        0.95
+      ],
+      "b": [
+        1,
+        0.72,
+        1,
+        0.87,
+        0.84,
+        0.8
+      ],
+      "prefer": "b"
+    },
+    {
+      "group": "river-footbridge",
+      "situation": "wide bridge endpoints on land yet interrupted span over island",
+      "relation": "connects",
+      "a": [
+        1,
+        0.83,
+        0.45,
+        0.92,
+        0.85,
+        0.9
+      ],
+      "b": [
+        1,
+        0.7,
+        1,
+        0.8,
+        0.79,
+        0.8
+      ],
+      "prefer": "b"
+    },
+    {
+      "group": "shelf-books",
+      "situation": "book rests along shelf base vs floats partly past edge",
+      "relation": "supported-by",
+      "a": [
+        0.6,
+        0.61,
+        0.58,
+        0.9,
+        0.98,
+        0.95
+      ],
+      "b": [
+        1,
+        0.97,
+        1,
+        0.8,
+        0.85,
+        0.8
+      ],
+      "prefer": "b"
+    },
+    {
+      "group": "shelf-books",
+      "situation": "identical support, near-shelf book blocks a wall photo",
+      "relation": "supported-by",
+      "a": [
+        1,
+        0.95,
+        1,
+        0.82,
+        0.91,
+        0.77
+      ],
+      "b": [
+        1,
+        0.95,
+        1,
+        0.91,
+        0.25,
+        0.95
+      ],
+      "prefer": "a"
+    },
+    {
+      "group": "shelf-books",
+      "situation": "inside shelf compartment vs protruding into wall",
+      "relation": "inside",
+      "a": [
+        1,
+        0.96,
+        1,
+        0.87,
+        0.83,
+        0.84
+      ],
+      "b": [
+        1,
+        0.48,
+        0.65,
+        0.9,
+        0.9,
+        0.9
+      ],
+      "prefer": "a"
+    },
+    {
+      "group": "station-platform",
+      "situation": "train wheels align continuous steel track, otherwise off rail",
+      "relation": "supported-by",
+      "a": [
+        1,
+        0.9,
+        1,
+        0.86,
+        0.9,
+        0.82
+      ],
+      "b": [
+        0.45,
+        0.52,
+        0.48,
+        0.99,
+        0.98,
+        0.95
+      ],
+      "prefer": "a"
+    },
+    {
+      "group": "station-platform",
+      "situation": "platform bench centered despite requested side",
+      "relation": "supported-by",
+      "a": [
+        1,
+        0.94,
+        1,
+        0.84,
+        0.85,
+        0.32
+      ],
+      "b": [
+        1,
+        0.95,
+        1,
+        0.82,
+        0.8,
+        0.95
+      ],
+      "prefer": "b"
+    },
+    {
+      "group": "station-platform",
+      "situation": "station canopy supported but hides platform access",
+      "relation": "connects",
+      "a": [
+        1,
+        0.95,
+        1,
+        0.83,
+        0.28,
+        0.82
+      ],
+      "b": [
+        1,
+        0.9,
+        1,
+        0.78,
+        0.89,
+        0.81
+      ],
+      "prefer": "b"
+    },
+    {
+      "group": "street-market",
+      "situation": "stall legs on sidewalk vs partially in roadway",
+      "relation": "supported-by",
+      "a": [
+        1,
+        0.96,
+        1,
+        0.87,
+        0.78,
+        0.92
+      ],
+      "b": [
+        0.58,
+        0.61,
+        0.55,
+        0.93,
+        0.92,
+        0.96
+      ],
+      "prefer": "a"
+    },
+    {
+      "group": "street-market",
+      "situation": "cart fully on road but enormous compared to stalls",
+      "relation": "supported-by",
+      "a": [
+        1,
+        0.92,
+        1,
+        0.22,
+        0.9,
+        0.91
+      ],
+      "b": [
+        1,
+        0.95,
+        1,
+        0.88,
+        0.82,
+        0.8
+      ],
+      "prefer": "b"
+    },
+    {
+      "group": "street-market",
+      "situation": "awning connects to two posts but visual canopy blocks roof",
+      "relation": "connects",
+      "a": [
+        1,
+        0.91,
+        1,
+        0.87,
+        0.82,
+        0.84
+      ],
+      "b": [
+        1,
+        0.92,
+        1,
+        0.87,
+        0.31,
+        0.96
+      ],
+      "prefer": "a"
+    },
+    {
+      "group": "botanical-pots",
+      "situation": "planter stands on terrace vs gravity-defying hover",
+      "relation": "supported-by",
+      "a": [
+        1,
+        0.94,
+        1,
+        0.8,
+        0.84,
+        0.85
+      ],
+      "b": [
+        0,
+        0.0,
+        0.1,
+        0.95,
+        0.98,
+        0.95
+      ],
+      "prefer": "a"
+    },
+    {
+      "group": "botanical-pots",
+      "situation": "small plant fully within pot vs leaves detached outside",
+      "relation": "inside",
+      "a": [
+        1,
+        0.95,
+        0.94,
+        0.8,
+        0.9,
+        0.8
+      ],
+      "b": [
+        1,
+        0.55,
+        0.41,
+        0.93,
+        0.88,
+        0.95
+      ],
+      "prefer": "a"
+    },
+    {
+      "group": "botanical-pots",
+      "situation": "two different sizes, far plant improperly larger",
+      "relation": "behind",
+      "a": [
+        1,
+        0.9,
+        1,
+        0.25,
+        0.78,
+        0.95
+      ],
+      "b": [
+        1,
+        0.9,
+        1,
+        0.87,
+        0.82,
+        0.81
+      ],
+      "prefer": "b"
+    },
+    {
+      "group": "sky-horizon",
+      "situation": "cloud in clear sky vs intersects foreground building flatly",
+      "relation": "above",
+      "a": [
+        1,
+        0.95,
+        0.92,
+        0.88,
+        0.88,
+        0.88
+      ],
+      "b": [
+        1,
+        0.95,
+        0.6,
+        0.92,
+        0.37,
+        0.97
+      ],
+      "prefer": "a"
+    },
+    {
+      "group": "sky-horizon",
+      "situation": "sun on requested side but mostly cropped",
+      "relation": "above",
+      "a": [
+        1,
+        0.55,
+        0.92,
+        0.92,
+        0.26,
+        1
+      ],
+      "b": [
+        1,
+        0.95,
+        0.96,
+        0.85,
+        0.89,
+        0.84
+      ],
+      "prefer": "b"
+    },
+    {
+      "group": "sky-horizon",
+      "situation": "back ridge occludes nearer house instead of behind",
+      "relation": "behind",
+      "a": [
+        1,
+        0.9,
+        0.35,
+        0.9,
+        0.4,
+        0.95
+      ],
+      "b": [
+        1,
+        0.92,
+        1,
+        0.85,
+        0.8,
+        0.85
+      ],
+      "prefer": "b"
+    },
+    {
+      "group": "road-intersection",
+      "situation": "crosswalk connects sidewalks across road rather than floating stripe",
+      "relation": "crosses",
+      "a": [
+        1,
+        0.79,
+        1,
+        0.86,
+        0.88,
+        0.86
+      ],
+      "b": [
+        0.35,
+        0.4,
+        0.32,
+        0.96,
+        0.98,
+        0.95
+      ],
+      "prefer": "a"
+    },
+    {
+      "group": "road-intersection",
+      "situation": "lane physically clear but perspective impossible",
+      "relation": "inside",
+      "a": [
+        1,
+        0.94,
+        0.95,
+        0.22,
+        0.88,
+        0.85
+      ],
+      "b": [
+        1,
+        0.89,
+        0.91,
+        0.87,
+        0.83,
+        0.79
+      ],
+      "prefer": "b"
+    },
+    {
+      "group": "road-intersection",
+      "situation": "road connects both endpoints but obstructed by unrelated paint",
+      "relation": "connects",
+      "a": [
+        1,
+        0.94,
+        1,
+        0.9,
+        0.19,
+        0.93
+      ],
+      "b": [
+        1,
+        0.91,
+        1,
+        0.84,
+        0.86,
+        0.8
+      ],
+      "prefer": "b"
+    }
+  ],
+  "validation": [
+    {
+      "group": "val-pond-dock",
+      "situation": "dock reaches both supports vs only one bank",
+      "relation": "connects",
+      "a": [
+        0.5,
+        0.78,
+        0.5,
+        0.94,
+        0.95,
+        0.95
+      ],
+      "b": [
+        1,
+        0.77,
+        1,
+        0.83,
+        0.85,
+        0.86
+      ],
+      "prefer": "b"
+    },
+    {
+      "group": "val-diner-bench",
+      "situation": "bench solid feet vs one floating",
+      "relation": "supported-by",
+      "a": [
+        1,
+        0.96,
+        1,
+        0.83,
+        0.82,
+        0.86
+      ],
+      "b": [
+        0.65,
+        0.68,
+        0.63,
+        0.97,
+        0.96,
+        0.94
+      ],
+      "prefer": "a"
+    },
+    {
+      "group": "val-rail-shelter",
+      "situation": "canopy posts on platform but fill hides train",
+      "relation": "connects",
+      "a": [
+        1,
+        0.93,
+        1,
+        0.85,
+        0.22,
+        0.9
+      ],
+      "b": [
+        1,
+        0.88,
+        1,
+        0.81,
+        0.86,
+        0.83
+      ],
+      "prefer": "b"
+    },
+    {
+      "group": "val-city-traffic",
+      "situation": "car within carriageway with good scale vs wrong side and too big",
+      "relation": "inside",
+      "a": [
+        1,
+        0.95,
+        0.97,
+        0.86,
+        0.84,
+        0.78
+      ],
+      "b": [
+        1,
+        0.96,
+        0.96,
+        0.23,
+        0.95,
+        0.92
+      ],
+      "prefer": "a"
+    },
+    {
+      "group": "val-water-garden",
+      "situation": "pond boat too near shore wall vs clearly in water",
+      "relation": "on-water",
+      "a": [
+        1,
+        0.91,
+        0.91,
+        0.9,
+        0.79,
+        0.82
+      ],
+      "b": [
+        0.8,
+        0.68,
+        0.59,
+        0.97,
+        0.91,
+        0.95
+      ],
+      "prefer": "a"
+    },
+    {
+      "group": "val-reading-room",
+      "situation": "window correctly behind armchair vs chair cut by wall",
+      "relation": "behind",
+      "a": [
+        1,
+        0.9,
+        0.55,
+        0.89,
+        0.35,
+        0.97
+      ],
+      "b": [
+        1,
+        0.91,
+        1,
+        0.82,
+        0.87,
+        0.85
+      ],
+      "prefer": "b"
+    },
+    {
+      "group": "val-arid-horizon",
+      "situation": "sky component nearly touching dark roof vs clear sky",
+      "relation": "above",
+      "a": [
+        1,
+        0.91,
+        0.97,
+        0.85,
+        0.9,
+        0.91
+      ],
+      "b": [
+        1,
+        0.56,
+        0.75,
+        0.95,
+        0.27,
+        0.97
+      ],
+      "prefer": "a"
+    },
+    {
+      "group": "val-urban-overpass",
+      "situation": "long deck mostly on road margin vs spans canal with short approach",
+      "relation": "crosses",
+      "a": [
+        1,
+        0.35,
+        0.45,
+        0.92,
+        0.94,
+        0.96
+      ],
+      "b": [
+        1,
+        0.78,
+        1,
+        0.83,
+        0.83,
+        0.86
+      ],
+      "prefer": "b"
+    }
+  ]
+}

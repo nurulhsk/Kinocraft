@@ -5,6 +5,13 @@ export function sortStageLayers<T extends { zIndex: number }>(elements: readonly
   return [...elements].sort((a, b) => a.zIndex - b.zIndex);
 }
 
+/** Model ranks may be fractional to preserve order across regeneration.
+ * CSS z-index is integer-only; use integer paint rank inside the scene's
+ * stacking context so DOM preview and numeric-order canvas export agree. */
+export function stageLayerZIndex(paintIndex:number):number {
+  return paintIndex+1;
+}
+
 interface LayerVisualProps {
   el: CanvasElement;
   graphicTime: number;

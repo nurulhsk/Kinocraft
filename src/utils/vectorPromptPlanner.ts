@@ -16,6 +16,7 @@ import {defaultNaturePalettes,designedHouse,designedMountain,designedRiver,desig
 import {D} from './sentenceDraw';
 import {blendPaths,liveCorners,scatterBrush} from './vectorIllustratorTools';
 import {planVectorForgeBrainPrompt,vectorForgeBrainKnows,vectorForgeBrainSubjectMatches,VECTOR_FORGE_BRAIN_SUBJECTS} from './vectorForgeBrain';
+import {planNaturalLandscape} from './vectorNaturalLandscape';
 import {planOpenVectorComposition,requestsOpenVectorComposition} from './vectorOpenComposition';
 
 // Offline semantic planner. Its procedural component vocabulary is deliberately bounded;
@@ -2720,6 +2721,11 @@ export function planVectorPrompt(prompt:string,plan?:VectorCompositionPlan|null,
   if(open.ok)return open.direction;
   // Never silently draw only a familiar subpart of an explicit blueprint.
   throw Error(open.reason);
+ }
+ const natural=planNaturalLandscape(prompt);
+ if(natural){
+   if(natural.fidelity.status==='partial')throw Error('Natural scene incomplete: '+natural.fidelity.issues.join('; '));
+   return natural.direction;
  }
  // Detailed natural-language prompt: the engine itself extracts the
  // recognized subjects (in prompt order, deduped, max 9) with their

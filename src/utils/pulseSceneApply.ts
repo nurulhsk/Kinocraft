@@ -7,7 +7,7 @@ import { decideAutonomousSequence, statsFromPalette } from './chromaAutonomous';
 import { normalizeParticles, type ParticleSettings } from './particleForge';
 import { normalizeTypeMotion, type TypeMotionSettings } from './typeMotion';
 import {
-  directPulseVectorGraphic, directPulseVectorScene,
+  directPulseVectorGraphic, directPulseVectorScene, detectSceneSubjectsForDirector,
   pulseVectorForgeElements, pulseVectorSceneElements,
 } from './pulseVectorForgeProducer';
 import { defaultData, readData, type DataKind } from './dataMotion';
@@ -26,7 +26,9 @@ type LocalSceneDirection=RuleSceneDirection;
 import { understandScript } from './scriptUnderstanding';
 import { reviewOfflineEngineDraft, type OfflineEngineReviewReport, type OfflineDraftContext } from './offlineEngineReview';
 import { planEnvironmentalScene } from './vectorEnvironmentalScene';
-import { offlineLayerRoute, offlineLayerEvidenceMatches } from './offlineIntelligence';
+import {compilePhysicsBeat,createAtmosphereLayer,fitNativeTypeBeat} from './offlineMotionEngine';
+import { editorialContext, offlineLayerHasVisibleGeometry, offlineLayerRoute, offlineLayerEvidenceMatches } from './offlineIntelligence';
+import {analyzeOceanDepthJourney,directOceanDepthScene} from './oceanDepthDirector';
 
 /**
  * PulseCut scene application: the missing half of the engine contract.
@@ -322,6 +324,42 @@ function applyVectorForge(
         return;
       }
     } catch { /* Existing source remains safe; final quality gate rejects missing roles. */ }
+    // The generic sentence composition is an editorial fallback, not the
+    // first choice when a concrete named object has verified native art.
+    // The old order hid exact animals/vehicles behind unrelated hero
+    // circles, workshop tools, and hospital scenery in multilingual text.
+    const concrete=detectSceneSubjectsForDirector(caption);
+    const settingOnly=new Set(['rain cloud','house','sun','tree','city skyline','farm','river','mountain','ocean wave']);
+    const positive=!editorialContext(caption).explicitNegation&&!/\b(?:like|as if|metaphor|figuratively)\b|যেন|মতো|की तरह|जैसे/iu.test(caption);
+    if(positive&&concrete.some(subject=>!settingOnly.has(subject))){
+      try{
+        const request={caption,durationSec:scene.duration,accentColor:accentOf(scene),sceneIndex:ins.segmentIndex,flatStyle:true,template:'scene' as const,presentation:'scene' as const,captionSafeArea:'bottom' as const};
+        const native=directPulseVectorScene(request);
+        let parts:CanvasElement[]=[];let covered:string[]=[];
+        if(native?.quality.ok&&native.qc.ok&&concrete.every(subject=>native.subjects.some(s=>s.subject===subject))){
+          parts=pulseVectorSceneElements(native,{x:0,y:0,width:100,height:100},prefix,0);covered=native.subjects.map(s=>s.subject);
+        }else if(concrete.length===1){
+          const graphic=directPulseVectorGraphic(request);
+          if(graphic?.subject===concrete[0]){parts=pulseVectorForgeElements(graphic,{x:16,y:8,width:68,height:72},prefix,1);covered=[graphic.subject];}
+        }
+        const foreground=parts.filter(e=>!/^Vector Forge \/ Background/i.test(e.label));
+        if(foreground.some(offlineLayerHasVisibleGeometry)&&covered.length){
+          const taken=new Set(scene.elements.map(e=>e.id));if(parts.some(e=>taken.has(e.id)))return;
+          const manualBackground=scene.backgroundType==='image'||!!scene.backgroundImage||scene.manualFields?.some(k=>k.startsWith('background'));
+          if(manualBackground)parts=parts.filter(e=>!/^Vector Forge \/ Background/i.test(e.label));
+          // Hide automatic placeholders only. Existing authored/imported
+          // artwork, manual transforms, and native factual evidence win.
+          const authored=(e:CanvasElement)=>e.locked||e.manualEdit||e.manualAdded||e.manualFields?.length||e.agentEdited;
+          scene.elements.forEach(e=>{
+            if(!authored(e)&&(/^(?:AssetVault · |Sentence illustration \/ |Illustration stage|Color accent|Character ·|Subject ·|Topic illustration|Decorative pattern|Accent rule)/.test(e.label)
+                ||e.label==='PulseCut documentary card'&&!/\b(?:source|report|quote|said|document|archive|recorded)\b|সূত্র|প্রতিবেদন|দলিল|स्रोत|रिपोर्ट|दस्तावेज/u.test(caption)||e.label==='PulseCut kinetic headline')&&!['data','comparison','map','mechanism'].includes(offlineLayerRoute(e)??''))e.hidden=true;
+          });
+          const front=scene.elements.length?Math.min(...scene.elements.map(e=>e.zIndex)):100,highest=Math.max(...parts.map(e=>e.zIndex),0);
+          scene.elements.push(...parts.map(e=>({...e,zIndex:Math.floor(front)-highest-1+e.zIndex})));
+          applied.push(`${tag}: source-bound VectorForge ${covered.join(', ')} — ${parts.length} native independent layers`);return;
+        }
+      }catch{/* Unsupported concrete geometry: existing fallback remains, never claim exact match. */}
+    }
   }
 
   // Full-frame (owner verdict 2026-12-22): the illustration must MATCH
@@ -648,6 +686,7 @@ export function applyPulseEngineDecisions(
   offlineReview?: OfflineDraftContext,
 ): PulseSceneApplyResult {
   const allCaptions = captions ?? scenes.map(s => s.caption);
+  const oceanJourney=offlineReview?analyzeOceanDepthJourney(allCaptions):undefined;
   // No-model intelligence is the DEFAULT director (owner 2026-12-22):
   // thesis + emotion arc + discourse/entity tracking direct every
   // scene; the optional local model, when enabled, overrides it.
@@ -687,15 +726,27 @@ export function applyPulseEngineDecisions(
         applyCamera(scene, ins, applied, tag);
         break;
       case 'motion-forge':
-        applyMotion(scene, ins, preExisting[ins.segmentIndex], applied, tag);
+        if(offlineReview){
+          const physics=compilePhysicsBeat(scene,allCaptions[ins.segmentIndex-1]);
+          if(physics){scene.elements=scene.elements.map(e=>e.id===physics.element.id?physics.element:e);applied.push(`${tag}: PhysicsMotion ${physics.mode} compiled ${physics.keyCount} editable 60fps keys; physics pace ${physics.pace} (rule; model pace advisory), action intent ${physics.actionAccepted?'qualified':'explicit evidence'}`);}
+          const atmosphere=createAtmosphereLayer(scene);if(atmosphere){scene.elements.push(atmosphere);applied.push(`${tag}: ParticleForge affirmed atmosphere on separate editable layer ${atmosphere.label}`);}
+        }else applyMotion(scene, ins, preExisting[ins.segmentIndex], applied, tag);
         break;
       case 'type-motion':
-        applyType(scene, ins, preExisting[ins.segmentIndex], applied, tag);
+        if(offlineReview){
+          const type=ins.payload.typePlan as TypeSegmentPlan|undefined;
+          if(type){const actual=scene.elements.map(e=>fitNativeTypeBeat(e,scene,type,allCaptions[ins.segmentIndex-1])??e);const n=actual.filter((e,i)=>e!==scene.elements[i]).length;scene.elements=actual;if(n)applied.push(`${tag}: TypeMotion fit ${n} literal editable text layer(s) to visible clip and reading hold`);
+            else if(ins.role==='primary'&&!scene.manualAdded&&!scene.manualFields?.includes('elements')&&!scene.elements.some(e=>TEXT_TYPES.has(e.type)&&e.text?.trim())&&scene.caption.trim()){
+              const headline:CanvasElement={id:uniqueId(scene,`${scene.id}-pulse-type-heading`),type:'heading',label:'PulseCut kinetic headline',x:7,y:24,width:86,height:36,text:scene.caption,color:'#F4F6F8',fontSize:42,opacity:1,animation:'none',delay:0,zIndex:maxZ(scene)+1};
+              const fit=fitNativeTypeBeat(headline,scene,type,allCaptions[ins.segmentIndex-1]);scene.elements.push(fit??headline);applied.push(`${tag}: TypeMotion literal headline ${fit?'fitted to reading hold':'held static'}`);
+            }}
+        }else applyType(scene, ins, preExisting[ins.segmentIndex], applied, tag);
         break;
       case 'caption-studio':
         applyCaption(scene, ins, applied, tag);
         break;
       case 'vector-forge':
+        if(oceanJourney)break;
         applyVectorForge(scene, ins, caption, plan.decisions[ins.segmentIndex], applied, tag, aspectRatio, captions ?? scenes.map(s2 => s2.caption), manualCameras[ins.segmentIndex], storyCameraScenes, effectiveDirection?.[ins.segmentIndex], directionSource, Boolean(offlineReview));
         break;
       case 'evidence':
@@ -750,6 +801,7 @@ export function applyPulseEngineDecisions(
   // background ("still same"). Every built scene gets a designed
   // Vector Forge illustration unless it already carries one.
   out.forEach((scene, segmentIndex) => {
+    if(oceanJourney){out[segmentIndex]=directOceanDepthScene(scene,oceanJourney[segmentIndex],aspectRatio??'16:9',segmentIndex);applied.push(`scene ${segmentIndex+1}: source-bound ocean depth ${oceanJourney[segmentIndex].kind}; actual caption unchanged`);return;}
     const hasIllustration = aspectRatio
       ? scene.elements.some(e => !e.hidden && e.fullBleed)
       : scene.elements.some(e =>

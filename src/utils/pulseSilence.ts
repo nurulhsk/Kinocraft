@@ -1,7 +1,10 @@
 /** Conservative explicit editorial silence cues; not acoustic silence detection. */
 export function requestsPulseSilence(text:string):boolean {
- const normalized=text.trim();
+ const normalized=text.trim().normalize('NFC');
  if (/\b(?:no|not|never|without|might|could|perhaps|imagine)\b|\?/i.test(normalized)) return false;
+ // Precise editorial instructions, not a general word such as "silent".
+ if (/(?:^|[\s,।;])(?:হয়তো|হয়তো|কল্পনা|না|নয়|নয়|शायद|कल्पना|नहीं|मत)(?=$|[\s,।;])/u.test(normalized)) return false;
+ if (/(?:এক মুহূর্ত(?:ের)? নীরবতা|সম্পূর্ণ নীরবতায়|নীরব শ্রদ্ধাঞ্জলি|মৌন পালন|এক মুহূর্ত নীরব থাকুন|एक क्षण का मौन|पूर्ण मौन|मौन श्रद्धांजलि|मौन रखें)/u.test(normalized)) return true;
  return /\b(?:a moment of silence|in complete silence|silent tribute|let there be silence|remain in silence|observe silence)\b/i.test(normalized);
 }
 export function entirelySilentDirection(scenes:readonly {caption?:string;duration:number}[]):boolean {
@@ -31,12 +34,12 @@ export function entirelySilentDirection(scenes:readonly {caption?:string;duratio
 // slide gesture is denied (existing owner-verdict guard).
 const NEAR_VERB = /^(?:ring|rang|bark|barked|arrive|arrived|come|came|appear|appeared|return|returned|show|showed|sound|sounded|roar|roared|whistle|whistled|chime|chimed|exist|existed|fall|fell|sink|sank)$/;
 const NEGATED_VERB = /^(?:ring|rang|bark|barked|arrive|arrived|come|came|appear|appeared|return|returned|show|showed|sound|sounded|roar|roared|whistle|whistled|chime|chimed|exist|existed)$/;
-const RESCUE_VERB = /\b(?:rang|rowed|crossed|arrived|came|returned|hammered|poured|barked|sounded|chimed|tolled|sailed|docked|landed|rang out)\b/;
+const RESCUE_VERB = /\b(?:rang|rowed|crossed|arrived|came|returned|hammered|poured|barked|sounded|chimed|tolled|sailed|docked|landed|rang out|overflowed|shouted|exploded|screamed|crashed|collided|clapped|knocked)\b/;
 export function captionIsAbsentOrNonEvent(text:string):boolean {
  const line=text.trim().toLowerCase();
  if (!line) return false;
- const clauses=line.split(/[,;—]/).map(c=>c.trim()).filter(Boolean);
- const blockedClause=(c:string)=>/\b(?:almost|nearly|failed|dreamed|dreamt|imagined|pictured|never|did not|didn't|does not|no longer|vanished|unbuilt)\b/.test(c);
+ const clauses=line.split(/[,;—]|\b(?:but|then|so|yet|however|afterwards|and)\b/).map(c=>c.trim()).filter(Boolean);
+ const blockedClause=(c:string)=>/\b(?:almost|nearly|failed|dreamed|dreamt|imagined|pictured|never|did not|didn't|does not|doesn't|could not|couldn't|might|perhaps|no longer|vanished|unbuilt)\b/.test(c);
  // A later unblocked clause asserting a real event rescues the
  // scene: the line ends present, whatever it first denied.
  const rescued=clauses.slice(1).some(c=>!blockedClause(c)&&RESCUE_VERB.test(c));
@@ -64,4 +67,9 @@ export function captionIsAbsentOrNonEvent(text:string):boolean {
  if (/\b(?:had|has|have) (?:vanished|gone|disappeared)\b/.test(line)) return true;
  if (/\b(?:remained|stayed|was|were|is|are) unbuilt\b/.test(line)) return true;
  return false;
+}
+
+/** Shared metadata policy: prevent newly directed effects, without changing any existing user cue. */
+export function suppressNewPulseEffects(text:string):boolean {
+ return requestsPulseSilence(text) || captionIsAbsentOrNonEvent(text);
 }

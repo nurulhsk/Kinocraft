@@ -2,11 +2,13 @@ import type { CanvasElement, Scene, TransitionType } from '../../types/studio';
 import { applyCameraTransitionPlan } from './applyPlan';
 import { qualityGateSummary } from './qualityGate';
 import { stagedObjectBox, stagedSubjectElements, subjectArtElement, subjectForCaption, subjectsForCaption, type StageGrammar } from './subjectVisual';
-import { chooseDesignWorld, eventSfxFor, extractMeaning } from './director';
+import { chooseDesignWorld, eventSfxFor, modelPulseEffectFor, extractMeaning } from './director';
 import { applyNarrationMotion, backgroundEffectMotionFor, comfortCamera, companionMotionFor, fitEntranceDuration, fitEyebrowFont, graphicElement, particleElement, planSceneMotion, reactingPeopleMotionFor, motionSeedOf, settingFadeFor, rebaseMotionTracks, reconcileExitWithTransition, snapFrameTime, storyMotionContexts, voiceEnergyIn, voicePauseAfter, voiceWordTime, type VoiceTiming } from './motionDirector';
 import { GENERIC_SUBJECT_KINDS, modelBgmPlan, modelCameraPose, modelComparisonRatio, modelGrammarSvg, type ModelArt, type ModelScenePlan } from './qwenModel';
 import { understandWholeAudio, type BgmPlan, brainEyebrow, brainHero, emotionGrade, conceptArtSvg, readableEyebrow, contrastRatio, rotateHue, colorDistance, luminance, scrimSvg, bgmPlanFor, bgmGainAt, SECTION_GAIN, metaphorIn, comparisonArtSvg } from './pulseBrain';
-import { captionIsAbsentOrNonEvent } from '../../utils/pulseSilence';
+import { suppressNewPulseEffects } from '../../utils/pulseSilence';
+import {pulseEffectOccurrence,hasOnlyDeniedLocalNamedEffect} from '../../utils/pulseAssertedEffects';
+import {spokenWordTime} from '../../utils/pulseSfxDirection';
 
 /**
  * Engine bridge (owner 2026-12-23: "Integrate them with PulseCut
@@ -5888,8 +5890,28 @@ export interface BridgeOptions {
    * for subjects the built-in library cannot draw, by line i. */
   modelArt?: Record<number, ModelArt>;
 }
+// Existing user-owned/locked/hidden layers are not director material.
+// Keep the complete original layer, including nested motion/typography
+// data, even if its ID is also one the director would regenerate.
+const bridgeProtectedLayer = (e: CanvasElement): boolean =>
+  !!(e.locked || e.hidden || e.manualAdded || e.manualEdit || e.manualFields?.length);
+function restoreBridgeProtectedLayers(elements: CanvasElement[], originals: ReadonlyMap<string, CanvasElement>): CanvasElement[] {
+  if (!originals.size) return elements;
+  const seen = new Set<string>();
+  const restored = elements.flatMap(e => {
+    const original = originals.get(e.id);
+    if (!original) return [e];
+    if (seen.has(e.id)) return [];
+    seen.add(e.id);
+    return [structuredClone(original)];
+  });
+  originals.forEach((e,id) => { if (!seen.has(id)) restored.push(structuredClone(e)); });
+  return restored;
+}
 export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '16:9', options: BridgeOptions = {}): EngineBridgeResult {
   const song = !!options.song;
+  const protectedByScene = scenes.map(scene => new Map(scene.elements
+    .filter(bridgeProtectedLayer).map(e => [e.id, structuredClone(e)])));
   // Director INSIDE PulseCut (owner 2026-12-24: "I have PulseCut, the
   // main engine. Why are you doing it here?"): PulseCut keeps building
   // scenes and caption-audio sync exactly as before; on the way into
@@ -5955,6 +5977,7 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
 
   const bridged = scenes.map((scene, i) => {
     const plan = planned[i];
+    const protectedLayers = protectedByScene[i];
     const next: Scene = { ...scene, elements: scene.elements,
       ...(bgmPlan ? { bgmSectionGain: +(0.5 * bgmGainAt(bgmPlan, sceneStarts[i] + scene.duration / 2) + 0.5 * SECTION_GAIN[options.modelPlan?.lines.find(l => l.i === i)?.emotion ?? brain.lines[i].feltEmotion]).toFixed(3) } : {}) };
     let changed = false;
@@ -5995,7 +6018,7 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
     const angle = 120 + ((i * 53 + seed) % 90);
     const palette: Palette = { base: bgPair[0], gradient: `linear-gradient(${angle}deg, ${bgPair[0]} 0%, ${bgPair[1]} 100%)`, accent: world.accent, soft: world.soft };
     previousPalette = palette;
-    const ownElements = scene.elements.filter(e => !e.label.startsWith('Repo variety') && !e.label.startsWith('Director '));
+    const ownElements = scene.elements.filter(e => !protectedLayers.has(e.id) && !e.label.startsWith('Repo variety') && !e.label.startsWith('Director '));
     { // every generated scene directed, incl. engine background-image scenes
       if (next.backgroundType !== 'gradient' || next.backgroundGradient !== palette.gradient) changed = true;
       next.backgroundType = 'gradient';
@@ -6793,15 +6816,18 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
       // already nulls its named SFX here; the headline whoosh
       // below must not re-enact the event that did not happen
       // ("the ferry failed to arrive" carried silk-whoosh).
-      const directedSilent = !song && captionIsAbsentOrNonEvent(scene.caption);
+      const directedSilent = !song && (suppressNewPulseEffects(scene.caption)||hasOnlyDeniedLocalNamedEffect(scene.caption));
       const sfxEvent = directedSilent ? null : modelLine
-        ? (modelLine.sfx ? eventSfxFor(modelLine.sfx) : null)
+        ? modelPulseEffectFor(scene.caption,modelLine.sfx)
         : eventSfxFor(scene.caption);
       const sfxSpec = sfxEvent ? { soundFx: {
         enabled: true, preset: sfxEvent.preset, trigger: 'on-enter' as const,
         physicsCoupling: false, volume: 0.5, pitchShift: 0, brightness: 0.7,
         spatialPan: 'auto' as const, delayOffsetMs: 0,
-        narrationCueSec: realWord(modelLine?.cueWord || sfxEvent.word) ?? wordTime(scene.caption, modelLine?.cueWord || sfxEvent.word, scene.duration),
+        narrationCueSec: sfxEvent.wordIndex!==undefined
+          ? (voiceWordTime(options.voice,sceneStarts[i],scene.duration,spokenWordTime(scene,sfxEvent.wordIndex),sfxEvent.word,
+              pulseEffectOccurrence(scene.caption,sfxEvent.word,sfxEvent.wordIndex))??spokenWordTime(scene,sfxEvent.wordIndex))
+          : (realWord(modelLine?.cueWord || sfxEvent.word) ?? wordTime(scene.caption, modelLine?.cueWord || sfxEvent.word, scene.duration)),
       } } : {};
       // Library cannot draw this subject but the shared model
       // illustrated it in VectorForge: that exact art is the
@@ -7038,7 +7064,7 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
       }
       const grammarSvg = modelLine && !song ? modelGrammarSvg(modelLine, emo.accent, world.soft) : null;
       const visible = ownElements.filter(e => !e.hidden && !e.locked);
-      const untouched = ownElements.filter(e => e.hidden || e.locked);
+      const untouched = [...protectedLayers.values()].map(e => structuredClone(e));
       // No director subject: a compiled sentence illustration is
       // already separate planes (still background, midground, hero
       // object, foreground, effect). Preserve every plane as its
@@ -7787,11 +7813,13 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
     }
     if (i === 0) previousTransition = next.transition;
 
+    // Restore retained IDs before any downstream timing or repair pass.
+    next.elements = restoreBridgeProtectedLayers(next.elements, protectedLayers);
     // Layer timing: stagger only the untimed, pull back the late.
-    const movable = next.elements.filter(e => !e.hidden && !e.locked && !e.label.startsWith('Repo variety'));
+    const movable = next.elements.filter(e => !protectedLayers.has(e.id) && !e.hidden && !e.locked && !e.label.startsWith('Repo variety'));
     const untimed = movable.length > 1 && movable.every(e => !(e.delay > 0));
     next.elements = next.elements.map(element => {
-      if (element.label.startsWith('Repo variety')) return element;
+      if (protectedLayers.has(element.id) || bridgeProtectedLayer(element) || element.label.startsWith('Repo variety')) return element;
       const plannedDelay = plan.elements.find(e => e.id === element.id)?.delay;
       if (untimed && !element.hidden && !element.locked && plannedDelay !== undefined) {
         if (plannedDelay !== element.delay) changed = true;
@@ -7806,11 +7834,16 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
 
     // NarrationMotion: reveals land on spoken beats (motion
     // engine; captions/durations/sync untouched).
-    const narrated = song ? next
-      : applyNarrationMotion(next,
+    const narrationInput: Scene = protectedLayers.size ? { ...next,
+      elements: next.elements.map(e => protectedLayers.has(e.id) ? { ...e, locked: true } : e) } : next;
+    const narrated = song ? narrationInput
+      : applyNarrationMotion(narrationInput,
           options.modelPlan?.lines.find(l => l.i === i)?.emotion ?? wholeMeanings[i].emotion,
           options.voice, sceneStarts[i]);
-    if (narrated !== next) { Object.assign(next, narrated); changed = true; }
+    if (narrated !== next) {
+      Object.assign(next, narrated, {elements: restoreBridgeProtectedLayers(narrated.elements, protectedLayers)});
+      changed = true;
+    }
     if (changed) enhanced += 1;
     return next;
   });
@@ -7819,16 +7852,23 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
   // repeated three times running, every scene has a visual or
   // honest typography. Repair in place; captions/sync untouched.
   bridged.forEach((sc, i) => {
-    const eye = sc.elements.find(e => e.label === 'Director eyebrow');
-    const head = sc.elements.find(e => e.type === 'heading');
-    if (eye && head && eye.y + eye.height >= head.y) eye.y = Math.max(4, head.y - eye.height - 2.5);
-    for (const el of [eye, head]) if (el) {
-      el.width = Math.min(el.width, 82);
-      el.x = Math.max(9, Math.min(el.x, 91 - el.width));
-    }
-    if (eye) eye.fontSize = eyebrowFontFor(eye.text ?? '', eye.width, aspect);
-    if (head && (head.text ?? '').split(/\s+/).length > 3)
-      head.text = (head.text ?? '').split(/\s+/).slice(0, 3).join(' ');
+    const protectedLayers = protectedByScene[i];
+    const generatedEditable = (e:CanvasElement) => !protectedLayers.has(e.id) && !bridgeProtectedLayer(e);
+    const eye = sc.elements.find(e => e.label === 'Director eyebrow' && generatedEditable(e));
+    const head = sc.elements.find(e => e.label === 'Director headline' && generatedEditable(e));
+    // Pure updates: even a reused engine layer must never mutate caller data.
+    sc.elements = sc.elements.map(e => {
+      if (e !== eye && e !== head) return e;
+      const width = Math.min(e.width, 82);
+      const next = {...e, width, x: Math.max(9, Math.min(e.x, 91 - width))};
+      if (e === eye) {
+        if (head && e.y + e.height >= head.y) next.y = Math.max(4, head.y - e.height - 2.5);
+        next.fontSize = eyebrowFontFor(e.text ?? '', width, aspect);
+      }
+      if (e === head && (e.text ?? '').split(/\s+/).length > 3)
+        next.text = (e.text ?? '').split(/\s+/).slice(0, 3).join(' ');
+      return next;
+    });
     // Model-directed transitions are exempt: validation already
     // breaks 3x non-cut runs, so a surviving repeat is the
     // model's deliberate sharp cuts — varying the third into a
@@ -7845,7 +7885,11 @@ export function enhanceGeneratedScenes(scenes: Scene[], aspect: BridgeAspect = '
   // may have varied a transition after exits were planned
   // (repeated cuts -> dissolve), which would resurrect the
   // double fade. Reconcile every scene against what follows it.
-  const reconciled = bridged.map((sc, i) => reconcileExitWithTransition(sc,
-    i + 1 >= bridged.length || song ? 'cut' : bridged[i + 1].transition));
+  const reconciled = bridged.map((sc, i) => {
+    const result = reconcileExitWithTransition(sc,
+      i + 1 >= bridged.length || song ? 'cut' : bridged[i + 1].transition);
+    return protectedByScene[i].size ? {...result,
+      elements: restoreBridgeProtectedLayers(result.elements, protectedByScene[i])} : result;
+  });
   return { scenes: reconciled, quality: qualityGateSummary(reconciled), enhanced, worldName: world.name, bgmPlan, modelUsed: options.modelPlan?.model ?? null };
 }

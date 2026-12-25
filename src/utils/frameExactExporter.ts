@@ -1,4 +1,5 @@
 import { allocateOwnedOpfsExport } from './opfsExportOwnership';
+import {assertMemoryExportFits,BoundedExportBuffer,submitInterleavedExport} from './exportMuxBudget';
 import type { AspectRatio, VideoProject } from '../types/studio';
 import { getCanvasDimensions, getTotalDuration } from './timeline';
 import { drawProjectFrame, preloadImages, prewarmExportCaches } from './videoExporter';
@@ -30,8 +31,8 @@ export const RENDER_FPS = 60;
  * StreamTarget writes {type:'write',data,position} chunks, which
  * is exactly FileSystemWritableFileStream's chunk shape, and
  * backpressure propagates to the encoders. The finished File is
- * disk-backed, so the download Blob costs no RAM. Falls back to
- * BufferTarget where OPFS is unavailable or quota is too small.
+ * disk-backed, so the download Blob costs no RAM. Small fallback
+ * exports use a hard-capped paged memory sink, not BufferTarget.
  */
 export function estimateExportBytes(durationSec: number, bitrate: number): number {
   return Math.ceil(durationSec * (bitrate + 160_000) / 8 * 1.05);
@@ -82,6 +83,17 @@ async function openOpfsSink(
     await owned?.discardFailed();
     return null;
   }
+}
+
+function openBoundedMemorySink(mb:typeof import('mediabunny'),estimatedBytes:number):StreamSink{
+  assertMemoryExportFits(estimatedBytes);
+  const memory=new BoundedExportBuffer();
+  const stream=new WritableStream<{type:'write';data:Uint8Array<ArrayBuffer>;position:number}>({
+    write(chunk){memory.write(chunk.data,chunk.position);},
+    abort(){memory.discard();}
+  });
+  return {target:new mb.StreamTarget(stream,{chunked:true,chunkSize:4*1024*1024}),
+    finish:async mimeType=>memory.finish(mimeType),abort:async()=>memory.discard()};
 }
 
 export function renderFrameCount(durationSec: number, fps: number = RENDER_FPS): number {
@@ -138,11 +150,12 @@ export async function renderProjectFrameExact(
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Canvas 2D context unavailable');
 
-  const sink = await openOpfsSink(mb, plan.format, estimateExportBytes(totalSec, bitrate));
-  const bufferTarget = sink ? null : new mb.BufferTarget();
+  const estimatedBytes=estimateExportBytes(totalSec,bitrate);
+  const sink=(await openOpfsSink(mb,plan.format,estimatedBytes))??openBoundedMemorySink(mb,estimatedBytes);
+  // Regular MP4 uses disk-style metadata finalization, never in-memory fast-start.
   const output = new mb.Output({
-    format: plan.format === 'mp4' ? new mb.Mp4OutputFormat() : new mb.WebMOutputFormat(),
-    target: sink ? sink.target : bufferTarget!,
+    format: plan.format === 'mp4' ? new mb.Mp4OutputFormat({fastStart:false}) : new mb.WebMOutputFormat(),
+    target: sink.target,
   });
   const videoSource = new mb.CanvasSource(canvas, {
     codec: plan.video,
@@ -158,36 +171,31 @@ export async function renderProjectFrameExact(
   const frames = renderFrameCount(totalSec);
   try {
     await output.start();
-    if (audioSource) {
-      // Offline PCM (s16 interleaved stereo @48kHz, same mix as the
-      // server path) -> AudioBuffer chunks, in order, with backpressure.
-      const pcmCtx = new OfflineAudioContext(2, 1, 48000);
-      await streamOfflineAudio(project, frames / RENDER_FPS, async (_offset, bytes) => {
-        signal?.throwIfAborted();
-        const samples = Math.floor(bytes.length / 4);
-        const buffer = pcmCtx.createBuffer(2, samples, 48000);
-        const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-        const left = buffer.getChannelData(0);
-        const right = buffer.getChannelData(1);
-        for (let i = 0; i < samples; i++) {
-          left[i] = view.getInt16(i * 4, true) / 32768;
-          right[i] = view.getInt16(i * 4 + 2, true) / 32768;
+    const pcmCtx=audioSource?new OfflineAudioContext(2,1,48000):undefined;
+    await submitInterleavedExport({
+      frames,fps:RENDER_FPS,sampleRate:48000,signal,
+      ...(audioSource&&pcmCtx?{
+        streamPcm:write=>streamOfflineAudio(project,frames/RENDER_FPS,write,signal),
+        writeAudio:async(_offset,bytes)=>{
+          const samples=bytes.length/4;
+          const buffer=pcmCtx.createBuffer(2,samples,48000);
+          const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+          const left=buffer.getChannelData(0),right=buffer.getChannelData(1);
+          for(let i=0;i<samples;i++){
+            left[i]=view.getInt16(i*4,true)/32768;right[i]=view.getInt16(i*4+2,true)/32768;
+          }
+          await audioSource.add(buffer);
         }
-        await audioSource.add(buffer);
-      }, signal);
-      options.onProgress(10);
-    }
-    for (let i = 0; i < frames; i++) {
-      signal?.throwIfAborted();
-      drawProjectFrame(ctx, project, i / RENDER_FPS, width, height, imageCache);
-      await videoSource.add(i / RENDER_FPS, 1 / RENDER_FPS);
-      if (i % 30 === 29 || i === frames - 1) {
-        options.onProgress(10 + Math.floor(((i + 1) / frames) * 88));
-        // Let progress paint and the tab breathe on low-end machines;
-        // frame timestamps are explicit, so yielding costs no smoothness.
-        await new Promise((resolve) => setTimeout(resolve, 0));
+      }:{}),
+      writeFrame:async i=>{
+        drawProjectFrame(ctx,project,i/RENDER_FPS,width,height,imageCache);
+        await videoSource.add(i/RENDER_FPS,1/RENDER_FPS);
+        if(i%30===29||i===frames-1){
+          options.onProgress(10+Math.floor(((i+1)/frames)*88));
+          await new Promise(resolve=>setTimeout(resolve,0));
+        }
       }
-    }
+    });
     signal?.throwIfAborted();
     await output.finalize();
   } catch (error) {
@@ -197,11 +205,7 @@ export async function renderProjectFrameExact(
   }
   const mimeType = plan.format === 'mp4' ? 'video/mp4' : 'video/webm';
   try {
-    const blob = sink
-      ? await sink.finish(mimeType)
-      : bufferTarget!.buffer && bufferTarget!.buffer.byteLength > 0
-        ? new Blob([bufferTarget!.buffer], { type: mimeType })
-        : null;
+    const blob=await sink.finish(mimeType);
     if (!blob || blob.size === 0) throw new Error('Frame-exact export produced no data');
     options.onProgress(100);
     return { blob, mimeType, extension: plan.format };

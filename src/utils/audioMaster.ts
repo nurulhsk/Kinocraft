@@ -41,20 +41,70 @@ export function masterGains(p:VideoProject,t:number){
  const silent=pulseDirectedSilenceAt(p,t);
  return {voice:unit(p.audioVolume)*c.voice*c.headroom,music:silent?0:c.music*c.headroom*(1-activity*c.musicDuck),foley:silent?0:unit(p.audioVolume)*c.foley*c.headroom*(1-activity*c.foleyDuck),activity};
 }
+/**
+ * Narration priority is a ceiling, never a volume floor. Normalized
+ * waveform bars are activity, not calibrated source loudness, so use a
+ * conservative full-scale music cap and never boost the narration.
+ * Keep the bed low even in short pauses, anticipate speech, then release
+ * gradually. Apply only during adaptive/directed mixing; explicit
+ * non-reactive manual music remains under the user's control.
+ */
+function narrationPriorityActivity(p:VideoProject,t:number):number {
+ const v=p.voiceover;
+ if(!v?.audioUrl||!Number.isFinite(v.durationSec)||v.durationSec<=0||!Number.isFinite(t)||t<0)return 0;
+ if(!v.waveform?.length)return t<v.durationSec?1:Math.max(0,1-(t-v.durationSec)/.65);
+ const energy=(at:number)=>unit((sampleNarrationPeak(v.waveform,v.durationSec,at)-.055)/.18,0);
+ let activity=energy(t);
+ for(let d=.025;d<=.18;d+=.025)activity=Math.max(activity,energy(t+d)*unit((.18-d)/.06,0));
+ for(let d=.05;d<=.85;d+=.05)activity=Math.max(activity,energy(t-d)*unit(1-Math.max(0,d-.25)/.60,0));
+ return activity;
+}
+function protectNarration(p:VideoProject,r:VoxScoreReactionState):VoxScoreReactionState {
+ const v=p.voiceover;
+ if(!v?.audioUrl||!Number.isFinite(v.durationSec)||v.durationSec<=0)return r;
+ const adaptive=p.backgroundMusic?.reactiveEnabled!==false || !!pulseAudioMixAt(p,r.timeSec);
+ if(!adaptive)return r;
+ const voice=masterGains(p,r.timeSec).voice;
+ if(voice<=0)return r; // user intentionally disabled narration
+ const a=narrationPriorityActivity(p,r.timeSec);
+ const requested=unit(p.backgroundMusic?.baseVolume??.66,0);
+ const manual=p.audioMaster?.enabled?normalizeAudioMaster(p.audioMaster).music:1;
+ // Full-scale imported beds have no level bound except their samples.
+ // At maximum slider: -35dB gain under speech, -21dB during a long pause.
+ // Lower base/master sliders proportionally lower that ceiling.
+ const ceiling=voice*requested*manual*(.09-.072*a);
+ const prior=unit(r.targetGain,0),targetGain=Math.min(prior,ceiling);
+ if(targetGain===prior)return r;
+ const reduction=20*Math.log10(Math.max(.0001,targetGain/Math.max(.0001,prior)));
+ return {...r,targetGain,
+  duckReductionDb:(Number.isFinite(r.duckReductionDb)?Math.min(0,r.duckReductionDb):0)+reduction,
+  vocalPocketCutDb:Math.min(Number.isFinite(r.vocalPocketCutDb)?r.vocalPocketCutDb:0,-6*a),
+  phase:a>.15&&r.phase!=='fade'?'speech-duck':r.phase,
+ };
+}
 export function masterMusic(p:VideoProject,r:VoxScoreReactionState):VoxScoreReactionState{
- if(p.audioMuted)return {...r,targetGain:0};
- if(!p.audioMaster?.enabled){const m=pulseAudioMixAt(p,r.timeSec);if(!m)return r;const g=masterGains(p,r.timeSec);const existing=Number.isFinite(r.duckReductionDb)?Math.min(1,Math.pow(10,r.duckReductionDb/20)):1;const residual=existing>0?Math.min(1,Math.pow(10,-m.duckDepthDb*g.activity/20)/existing):1;const factor=m.silence?0:.9*m.musicLevel*residual;const scaled=unit(r.targetGain,0)*factor;const floored=!m.silence&&scaled>0&&r.phase!=='fade'?Math.max(scaled,.1):scaled;return {...r,targetGain:floored,vocalPocketCutDb:Math.min(Number.isFinite(r.vocalPocketCutDb)?r.vocalPocketCutDb:0,m.eqPocket.gainDb*g.activity),pocketFrequencyHz:m.eqPocket.freqHz,pocketQ:m.eqPocket.q,duckReductionDb:(Number.isFinite(r.duckReductionDb)?Math.min(0,r.duckReductionDb):0)+20*Math.log10(Math.max(.0001,factor))};}
+ if(p.audioMuted||p.backgroundMusic?.enabled===false||pulseDirectedSilenceAt(p,r.timeSec))return {...r,targetGain:0};
+ if(!p.audioMaster?.enabled){
+  const m=pulseAudioMixAt(p,r.timeSec);
+  if(!m)return protectNarration(p,r);
+  const g=masterGains(p,r.timeSec);
+  const existing=Number.isFinite(r.duckReductionDb)?Math.min(1,Math.pow(10,r.duckReductionDb/20)):1;
+  const residual=existing>0?Math.min(1,Math.pow(10,-m.duckDepthDb*g.activity/20)/existing):1;
+  const factor=m.silence?0:.9*m.musicLevel*residual;
+  // Never impose a minimum gain: it used to undo low requested levels,
+  // fades and deep speech ducking (quiet music was raised back to .10).
+  return protectNarration(p,{...r,targetGain:unit(r.targetGain,0)*factor,
+   vocalPocketCutDb:Math.min(Number.isFinite(r.vocalPocketCutDb)?r.vocalPocketCutDb:0,m.eqPocket.gainDb*g.activity),
+   pocketFrequencyHz:m.eqPocket.freqHz,pocketQ:m.eqPocket.q,
+   duckReductionDb:(Number.isFinite(r.duckReductionDb)?Math.min(0,r.duckReductionDb):0)+20*Math.log10(Math.max(.0001,factor))});
+ }
  const c=normalizeAudioMaster(p.audioMaster);
- // Same directed-silence rule as masterGains: manual master must
- // not bring the royalty bed back over a silence scene.
- if(pulseDirectedSilenceAt(p,r.timeSec))return {...r,targetGain:0};
  const activity=masterGains(p,r.timeSec).activity;
- // Share the ducking budget: apply only the attenuation not already supplied by VoxScore.
  const desired=1-activity*c.musicDuck;
  const existing=Number.isFinite(r.duckReductionDb)?Math.min(1,Math.pow(10,r.duckReductionDb/20)):1;
  const residual=existing>0?Math.min(1,desired/existing):1;
  const factor=c.music*c.headroom*residual;
- return {...r,targetGain:unit(r.targetGain,0)*factor,duckReductionDb:(Number.isFinite(r.duckReductionDb)?Math.min(0,r.duckReductionDb):0)+20*Math.log10(Math.max(.0001,factor))};
+ return protectNarration(p,{...r,targetGain:unit(r.targetGain,0)*factor,duckReductionDb:(Number.isFinite(r.duckReductionDb)?Math.min(0,r.duckReductionDb):0)+20*Math.log10(Math.max(.0001,factor))});
 }
 
 /**

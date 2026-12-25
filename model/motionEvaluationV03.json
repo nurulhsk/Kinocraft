@@ -1,0 +1,40 @@
+{
+  "version": "pulsecut-motion-v0.3-bea948b32d44",
+  "counts": {
+    "train": 231,
+    "validation": 93,
+    "newTrain": 54,
+    "newValidation": 18,
+    "features": 4171
+  },
+  "loss": [
+    2.0794415416798437,
+    0.08921650037505205
+  ],
+  "temperature": 1,
+  "thresholds": {
+    "still": 0.45,
+    "reveal": 1.01,
+    "action": 0.45,
+    "compare": 0.45,
+    "chart-grow": 0.45,
+    "trace": 1.01,
+    "camera-push": 1.01,
+    "type-emphasis": 1.01
+  },
+  "validation": {
+    "n": 93,
+    "raw": 86,
+    "baseline": 74,
+    "accepted": 61,
+    "acceptedCorrect": 59
+  },
+  "newValidation": {
+    "n": 18,
+    "raw": 15,
+    "baseline": 12,
+    "accepted": 13,
+    "acceptedCorrect": 12
+  },
+  "weightSha256": "3262b750a1a4b8121b05d9052e0d90ffe57dc83c8b06aaa884a56b4793c87fa0"
+}

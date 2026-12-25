@@ -1,3 +1,4 @@
+import {editorialClauses,editorialDigits,editorialIsNegated,editorialQuantities,editorialWords} from '../../utils/editorialLanguage';
 import { extractMeaning, type LineMeaning } from './director';
 
 /**
@@ -328,21 +329,39 @@ export function timeShiftOf(caption: string): BrainLine['timeShift'] {
   return null;
 }
 export function quantitiesIn(caption: string): BrainLine['quantities'] {
-  const out: BrainLine['quantities'] = [];
-  const scaleWord = /\b(?:twice|double|doubles|doubled)\b/i.test(caption) ? 2 : /\b(?:half|halved)\b/i.test(caption) ? .5
-    : /\btriple[ds]?\b/i.test(caption) ? 3
-    : Number(caption.match(/\b(\d+(?:\.\d+)?)\s*times\b/i)?.[1] ?? 1);
-  for (const m of caption.matchAll(/(\d[\d,]*(?:\.\d+)?)\s*(km|kilometers?|kilometres?|meters?|metres?|%|percent|hours?|minutes?|seconds?|years?|times)?/gi)) {
-    const value = parseFloat(m[1].replace(/,/g, ''));
-    if (Number.isFinite(value)) out.push({ value, unit: (m[2] ?? '').toLowerCase(), scale: scaleWord });
-  }
-  return out;
+  const normalized=editorialDigits(caption);
+  const scaleWord = /\b(?:twice|double|doubles|doubled)\b|দ্বিগুণ|দুগুণ|दोगुना|दुगुना/i.test(normalized) ? 2
+    : /\b(?:half|halved)\b|অর্ধেক|आधा/i.test(normalized) ? .5
+    : /\btriple[ds]?\b|তিনগুণ|तीन गुना/i.test(normalized) ? 3
+    : Number(normalized.match(/\b(\d+(?:\.\d+)?)\s*(?:times\b|গুণ|गुना)/i)?.[1] ?? 1);
+  const localUnits:Record<string,string>={'শতাংশ':'%','प्रतिशत':'%','কিমি':'km','কিলোমিটার':'km','किलोमीटर':'km','মিটার':'meters','मीटर':'meters','ঘণ্টা':'hours','ঘন্টা':'hours','घंटे':'hours','घंटा':'hours','মিনিট':'minutes','मिनट':'minutes','সেকেন্ড':'seconds','सेकंड':'seconds','सेकण्ड':'seconds','বছর':'years','वर्ष':'years','साल':'years','গুণ':'times','गुना':'times','কেজি':'kg','किलो':'kg'};
+  return editorialQuantities(caption).map(q=>({value:q.value,unit:localUnits[q.unit]??q.unit,scale:scaleWord}));
 }
-const VERBS = 'sink falls drop crash grow shrink rise climb cross carry build break open close chase escape hide search wait watch listen run walk swim fly burn freeze melt shake glow fade return leave arrive change become'.split(' ');
+const VERBS = 'sink fall drop crash grow shrink rise climb cross carry build break open close chase escape hide search wait watch listen run walk swim fly burn freeze melt shake glow fade return leave arrive change become turn'.split(' ');
+const irregularVerbs:Record<string,string>={carried:'carry',carries:'carry',carrying:'carry',built:'build',broke:'break',broken:'break',fell:'fall',fallen:'fall',grew:'grow',grown:'grow',rose:'rise',risen:'rise',ran:'run',running:'run',swam:'swim',swimming:'swim',flew:'fly',flown:'fly',froze:'freeze',frozen:'freeze',left:'leave',leaving:'leave',became:'become',shrank:'shrink',shrunk:'shrink',sank:'sink',sunk:'sink'};
+const localVerbs:readonly [string,string][]=[
+ ['নিয়ে গেল','carry'],['বহন করল','carry'],['পেরিয়ে গেল','cross'],['পার হলো','cross'],['পেরোল','cross'],
+ ['হাঁটল','walk'],['হেঁটে গেল','walk'],['দৌড়াল','run'],['দৌড়ে গেল','run'],['সাঁতার কাটল','swim'],['উড়ল','fly'],['পড়ল','fall'],['পড়ে গেল','fall'],['বেড়ে গেল','grow'],['ভেঙে গেল','break'],['এল','arrive'],['ফিরল','return'],
+ ['पार गया','cross'],['पार गई','cross'],['पार किया','cross'],['पार की','cross'],['ले गया','carry'],['ले गई','carry'],['उठाया','carry'],['चला','walk'],['चली','walk'],['दौड़ा','run'],['दौड़ी','run'],['गिरा','fall'],['गिरी','fall'],['बढ़ा','grow'],['बढ़ी','grow'],['आया','arrive'],['आई','arrive'],['लौटा','return'],['लौटी','return']
+];
+function englishVerb(w:string):string|undefined{
+ return irregularVerbs[w]??VERBS.find(v=>w===v||w===v+'s'||w===v+'ing'||w===v+'ed'||(v.endsWith('e')&&(w===v+'d'||w===v.slice(0,-1)+'ing')));
+}
 export function keyVerbOf(caption: string): string | null {
-  const words = caption.toLowerCase().replace(/[^a-z ]/g, ' ').split(/\s+/);
-  for (const w of words) { const hit = VERBS.find(v => w === v || w === v + 's' || w === v + 'ing' || w === v + 'ed'); if (hit) return hit; }
-  return null;
+ for(const clause of editorialClauses(caption)){
+  if(editorialIsNegated(clause))continue;
+  const words=editorialWords(clause);
+  const normalized=' '+words.join(' ')+' ';
+  for(const [form,verb] of localVerbs){
+    if(normalized.includes(' '+editorialWords(form).join(' ')+' '))return verb;
+  }
+  for(let i=0;i<words.length;i++){
+   // "leaves fall" is plural foliage + a verb, not departure.
+   if(words[i]==='leaves'&&englishVerb(words[i+1]??''))continue;
+   const hit=englishVerb(words[i]);if(hit)return hit;
+  }
+ }
+ return null;
 }
 /** Emotion the line actually carries, refined over the keyword
  * reading: a colony starving is not joy because bees are nature,
@@ -6813,6 +6832,10 @@ export type LineRelation =
 export function relationToPrevious(caption: string, previous: string | null): LineRelation {
   if (!previous) return 'opens';
   if (/\?\s*$/.test(previous.trim()) && !/\?\s*$/.test(caption.trim())) return 'answers';
+  const first=editorialWords(caption)[0]??'';
+  if(['কিন্তু','তবে','বরং','लेकिन','मगर','बल्कि'].includes(first))return 'contrasts';
+  if(['তাই','সুতরাং','इसलिए','अतः'].includes(first))return 'causes';
+  if(['তারপর','এরপর','फिर','तब'].includes(first))return 'continues';
   if (/^\s*(but|yet|however|instead|actually|in fact)\b/i.test(caption)) return 'contrasts';
   if (/^\s*(so|therefore|because of (?:this|that)|that is why|this means)\b/i.test(caption)) return 'causes';
   if (/^\s*(for example|for instance|imagine|picture this|say you)\b/i.test(caption)) return 'example';
@@ -6827,12 +6850,14 @@ export function relationToPrevious(caption: string, previous: string | null): Li
 export function affirmedPart(caption: string): string {
   const m = caption.match(/\bnot\s+(?:a\s+|an\s+|the\s+)?.+?\bbut\s+(.+)$/i);
   if (m) return m[1];
+  const contrast=caption.match(/(?:নয়|নয়|না|नहीं)\s*[,;।]?\s*(?:বরং|बल्कि)\s+(.+)$/u);
+  if(contrast)return contrast[1];
   const no = caption.match(/^\s*(?:no|never|without)\s+(.+)$/i);
   return no ? caption : caption;
 }
 
 export function isNegated(caption: string): boolean {
-  return /\b(?:not|never|no longer|without|isn't|aren't|doesn't|don't|can't|cannot)\b/i.test(caption);
+  return editorialIsNegated(caption);
 }
 
 /** Which engine, for what — the brain's casting decision. Each

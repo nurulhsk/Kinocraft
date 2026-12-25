@@ -1,5 +1,8 @@
 import type { CanvasElement, Scene } from '../types/studio';
 import { predict,baselinePredict } from '../../model/editorialRanker.mjs';
+import {localFocusTarget,localFocusTreatment} from './offlineFocusMotion';
+import {directionTarget,offlineMotionTreatment} from './offlineMotionExecution';
+import {editorialClauses,editorialIsNegated,editorialQuantities} from './editorialLanguage';
 
 /** First-party editorial policy adapter. It is not a general language model.
  * Existing engine-built objects are the only selectable visual candidates.
@@ -7,13 +10,15 @@ import { predict,baselinePredict } from '../../model/editorialRanker.mjs';
 export type OfflineRoute='illustration'|'comparison'|'data'|'map'|'mechanism'|'documentary'|'typography'|'abstract';
 type Motion='still'|'reveal'|'action'|'compare'|'chart-grow'|'trace'|'camera-push'|'type-emphasis';
 type Pace='quiet'|'steady'|'energetic';
-type Axis = {label:string|null;confidence:number;accepted:boolean;ranked?:readonly {label:string;confidence:number}[]};
+type Axis = {label:string|null;confidence:number;accepted:boolean;candidateAccepted?:boolean;ranked?:readonly {label:string;confidence:number}[]};
 type Prediction = {route:Axis;motion:Axis;pace:Axis;modelVersion?:string};
 export interface OfflineEditorialDecision {
  sceneId:string; language:'bn'|'hi'|'en'|'mixed'|'other'; route:OfflineRoute|'review';
  motion:Motion;pace:Pace; advisoryMotion?:string; advisoryPace?:string; confidence:number; provenance:'first-party-trained'|'deterministic-fallback';
  modelVersion:string; targetLayerId?:string; appliedTreatment:boolean; semanticRoles:readonly {role:string;layerId:string}[]; supportedModelRoute?:boolean; sourceText:string; quantities:readonly string[];
+ motionExecution?:{scope:string;reason:string;intent:string|null;keyCount:number;cueSec?:number;model:string;confidence:number};
  explicitNegation:boolean; review:readonly string[];
+ modelAppliedAxes:readonly ('route'|'pace'|'motion')[]; axisConfidence:Readonly<{route:number;motion:number;pace:number}>;
 }
 const ROUTES: readonly OfflineRoute[]=['illustration','comparison','data','map','mechanism','documentary','typography','abstract'];
 const MOTIONS: readonly Motion[]=['still','reveal','action','compare','chart-grow','trace','camera-push','type-emphasis'];
@@ -25,17 +30,15 @@ function language(text:string):OfflineEditorialDecision['language'] {
  const b=bn.test(text),h=hi.test(text),e=latin.test(text);
  return Number(b)+Number(h)+Number(e)>1?'mixed':b?'bn':h?'hi':e?'en':'other';
 }
-const DIGITS='০১২৩৪৫৬৭৮৯०१२३४५६७८९';
 export function literalQuantities(text:string):string[]{
- return (text.normalize('NFKC').match(/[+−-]?[0-9০-৯०-९]+(?:[.,][0-9০-৯०-९]+)?(?:\s*(?:%|percent|শতাংশ|प्रतिशत|kg|km|কেজি|কিমি|किलोमीटर))?/giu)??[])
- .map(q=>q.replace(/[০-৯०-९]/g,n=>String(DIGITS.indexOf(n)%10)).replace(/−/g,'-').trim());
+ return editorialQuantities(text).map(q=>q.literal);
 }
 /** Keep original source text; these small lexical signals are safeguards,
  * not claims of complete multilingual SVO/coreference understanding. */
 export function editorialContext(text:string) {
  const words=text.normalize('NFKC').toLowerCase();
- const clauses=words.split(/[;।!?]|\b(?:but|however|then)\b|কিন্তু|তারপর|लेकिन|फिर/gu).filter(s=>s.trim());
- const negative=(s:string)=>/\b(?:not|never|no|without|failed to)\b|না(?:[\s।]|$)|নেই|হয়নি|নয়|আসেনি|করেনি|যায়নি|বলেনি|नहीं|मत\s|न\s/u.test(s);
+ const clauses=editorialClauses(words);
+ const negative=editorialIsNegated;
  const silence=/\b(?:silence|silent|no sound)\b|নীরব|নিঃশব্দ|मौन|खामोश|कोई आवाज़ नहीं/u.test(words);
  return {language:language(text),quantities:literalQuantities(text),explicitNegation:clauses.some(negative),silence,clauses,positiveClauses:clauses.filter(c=>!negative(c))};
 }
@@ -99,16 +102,13 @@ export function offlineLayerHasVisibleGeometry(e:CanvasElement):boolean {
   return nodes.length>=2&&nodes.every(n=>finite(n.x)&&finite(n.y))&&nodes.some(n=>n.x!==nodes[0].x||n.y!==nodes[0].y)&&visiblePaint;
  });
 }
-function numericValue(value:string):number|undefined {
- const m=value.match(/^[+\-]?[0-9]+(?:[.,][0-9]+)?/);return m?Number(m[0].replace(',','.')):undefined;
-}
 /** Conservative guard: no numeric evidence is accepted without a
  * corresponding literal in the source. This is not factual verification. */
 export function offlineLayerEvidenceMatches(e:CanvasElement,s:Scene):boolean{
  const csv=e.dataMotion?.csv??(e.geoMotion?.unit?e.geoMotion.csv:undefined);
  if(!csv)return true;
  const parsed=csv.trim().split(/\r?\n/).slice(1).flatMap(row=>row.split(',').slice(1).map(v=>v.trim()).filter(v=>/^[+\-]?\d+(?:\.\d+)?$/.test(v)).map(Number));
- const values=literalQuantities(s.caption).map(numericValue).filter(finite);
+ const values=editorialQuantities(s.caption).map(q=>q.value);
  return parsed.length>0&&parsed.every(n=>values.includes(n));
 }
 export function offlineLayerRoute(e:CanvasElement):OfflineRoute|undefined {
@@ -154,10 +154,10 @@ function applyTreatment(e:CanvasElement,s:Scene,m:Motion,p:Pace):CanvasElement {
  const w=e.clipWindow??{start:0,end:s.duration};
  const span=w.end-w.start-e.delay;
  if(span<.35)return e;
- if(m==='still')return {...e,animation:'none',loopAnimation:'none'};
+ if(m==='still')return e.animation==='none'&&(!e.loopAnimation||e.loopAnimation==='none')?e:{...e,animation:'none',loopAnimation:'none'};
  const dur=clamp(p==='quiet'?.8:p==='energetic'?.3:.55,.18,Math.min(1.2,span*.7));
  const animation=m==='action'?'slide-up':m==='type-emphasis'?'typewriter':'fade';
- return {...e,animation,easing:'ease-out',animDuration:dur,loopAnimation:'none'};
+ return e.animation===animation&&e.easing==='ease-out'&&e.animDuration===dur&&e.loopAnimation==='none'?e:{...e,animation,easing:'ease-out',animDuration:dur,loopAnimation:'none'};
 }
 function validAxis(a:Axis|undefined,allowed:readonly string[]):boolean {
  return !!a&&typeof a.label==='string'&&a.accepted===true&&finite(a.confidence)&&a.confidence>=0&&a.confidence<=1&&allowed.includes(a.label);
@@ -209,29 +209,46 @@ export function directOfflineEditorialScenes(scenes:readonly Scene[],aspect:stri
   const trainedRoute=validAxis(p?.route,routes);
   const fallbackRoute:OfflineRoute|'review'=baseline.route.label&&routes.includes(baseline.route.label)?baseline.route.label:routes.length?routes[0]:'review';
   const targetRoute:OfflineRoute|'review'=trainedRoute?p!.route.label as OfflineRoute:fallbackRoute;
-  const target=eligible.filter(c=>c.route===targetRoute).sort((a,b)=>b.e.width*b.e.height-a.e.width*a.e.height)[0];
+  const target=eligible.filter(c=>c.route===targetRoute).sort((a,b)=>Number(directionTarget(b.e,s)||localFocusTarget(b.e,s))-Number(directionTarget(a.e,s)||localFocusTarget(a.e,s))||b.e.width*b.e.height-a.e.width*a.e.height)[0];
+  // The independent gate qualified route and pace, not motion. A model
+  // preference cannot manufacture candidate geometry or a native rig.
+  // Preserve native motion/scene parts and choose a deterministic safe
+  // entrance/hold. An explicit stationary/absent action earns a hold.
   let motion:Motion=targetRoute==='review'?'still':fallbackMotion(targetRoute);
-  const pace:Pace=PACES.includes(baseline.pace.label)?baseline.pace.label:'steady';
-  // v0.1 trained motion underperformed the deterministic baseline on the frozen holdout. 
-  // Keep it advisory only until a separate future evaluation proves improvement.
-  const motionSuggestion=targetRoute!=='review'&&p?.motion&&typeof p.motion.label==='string'&&MOTIONS.includes(p.motion.label as Motion)&&motionEligible(targetRoute,p!.motion.label as Motion)?p!.motion.label:undefined;
-  // Independent post-fit challenge also found pace weaker than baseline.
-  const paceSuggestion=validAxis(p?.pace,PACES)?p!.pace.label as Pace:undefined;
+  if(targetRoute!=='review'&&baseline.route.label===targetRoute&&baseline.motion.label==='still')motion='still';
+  const basePace:Pace=PACES.includes(baseline.pace.label)?baseline.pace.label:'steady';
+  const paceAccepted=validAxis(p?.pace,PACES);
+  const pace:Pace=paceAccepted?p!.pace.label as Pace:basePace;
+  const motionSuggestion=targetRoute!=='review'&&p?.motion?.candidateAccepted&&typeof p.motion.label==='string'&&MOTIONS.includes(p.motion.label as Motion)&&motionEligible(targetRoute,p.motion.label as Motion)?p.motion.label as Motion:undefined;
   if(ctx.silence)motion='still';
   if(!target){review.push('No actual eligible visual layer: '+available.join(', '));}
-  if(ctx.explicitNegation&&targetRoute==='illustration'&&motion==='action'){motion='still';review.push('Negation present; action suppressed pending clause-level confirmation');}
-  const treated=target&&!s.manualAdded?applyTreatment(target.e,s,motion,pace):undefined;
+  if(ctx.explicitNegation&&targetRoute==='illustration'&&baseline.motion.label==='still'){
+    motion='still';review.push('Negated/non-moving action held; no fabricated object action.');
+  }
+  if(motionSuggestion&&motionSuggestion!==motion)review.push('Learned motion remains advisory: independent qualification did not pass.');
+  const baseTreated=target&&!s.manualAdded?applyTreatment(target.e,s,motion,pace):undefined;
+  const localCandidate=target&&baseTreated&&targetRoute==='illustration'?localFocusTreatment(target.e,baseTreated,s):undefined;
+  const localFocus=ctx.silence&&localCandidate?.motion!=='still'?undefined:localCandidate;
+  const execution=target&&baseTreated&&targetRoute!=='review'?offlineMotionTreatment(target.e,baseTreated,s,targetRoute,context.previous,motion,ctx.silence):undefined;
+  const treated=localFocus?.element??execution?.element??baseTreated;
+  const baseMotion=motion;motion=localFocus?.motion??execution?.motion??motion;
   const appliedTreatment=!!treated&&treated!==target?.e;
-  const trained=!!target&&trainedRoute&&routes.length>1&&targetRoute!==fallbackRoute;
+  const baselineTreatment=target&&!s.manualAdded?applyTreatment(target.e,s,baseMotion,basePace):undefined;
+  const modelAppliedAxes:('route'|'pace'|'motion')[]=[];
+  // Explicit directional guard independently authorizes translation; no learned-motion credit.
+  if(target&&!s.manualAdded&&!protectedLayer(target.e)&&trainedRoute&&routes.length>1&&targetRoute!==fallbackRoute)modelAppliedAxes.push('route');
+  if(target&&paceAccepted&&pace!==basePace&&appliedTreatment&&treated?.animDuration!==baselineTreatment?.animDuration)modelAppliedAxes.push('pace');
   const confidence=trainedRoute?p!.route.confidence:0;
+  const axisConfidence={route:p?.route?.confidence??0,motion:p?.motion?.confidence??0,pace:p?.pace?.confidence??0};
+  const declaredPace=paceAccepted&&pace!==basePace&&!modelAppliedAxes.includes('pace')?basePace:pace;
   decisions.push({sceneId:s.id,language:ctx.language,sourceText:s.caption,quantities:ctx.quantities,explicitNegation:ctx.explicitNegation,
-    route:targetRoute,motion,pace,...(motionSuggestion?{advisoryMotion:motionSuggestion}:{}),...(paceSuggestion?{advisoryPace:paceSuggestion}:{}),confidence,provenance:trained?'first-party-trained':'deterministic-fallback',modelVersion:p?.modelVersion??'unavailable',
-    ...(target?{targetLayerId:target.e.id}:{}),appliedTreatment,semanticRoles,supportedModelRoute:trainedRoute,review});
+    route:targetRoute,motion,pace:declaredPace,...(motionSuggestion?{advisoryMotion:motionSuggestion}:{}),...(paceAccepted&&pace!==declaredPace?{advisoryPace:pace}:{}),confidence,provenance:modelAppliedAxes.length?'first-party-trained':'deterministic-fallback',modelVersion:p?.modelVersion??'unavailable',
+    ...(target?{targetLayerId:target.e.id}:{}),appliedTreatment,semanticRoles,supportedModelRoute:trainedRoute,review,modelAppliedAxes,axisConfidence,...(execution?{motionExecution:{scope:localFocus?.scope??execution.scope,reason:localFocus?.reason??execution.reason,intent:localFocus?.intent??execution.intent,keyCount:localFocus?.keyCount??execution.keyCount,cueSec:localFocus?.cueSec??execution.cueSec,model:execution.model,confidence:execution.confidence}}:{})});
   if(s.manualAdded||!target)return s;
   const elements=s.elements.map(e=>e.id===target.e.id&&treated?treated:e);
   return {...s,elements};
  });
  const quality=inspectOfflineSceneSet(directed);
  const learned=decisions.filter(d=>d.provenance==='first-party-trained').length;
- return {scenes:directed,decisions,quality,summary:`Offline editorial director: ${learned}/${scenes.length} scenes used changed first-party route decisions; ${scenes.length-learned} fallback; ${quality.issues.length} quality issues.`};
+ return {scenes:directed,decisions,quality,summary:`Offline editorial director: ${learned}/${scenes.length} scenes used a qualified first-party route or pacing decision; ${scenes.length-learned} fallback; ${quality.issues.length} quality issues.`};
 }

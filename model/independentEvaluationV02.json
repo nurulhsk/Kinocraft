@@ -1,0 +1,1834 @@
+{
+  "modelVersion": "pulsecut-owned-linear-v0.2-ffd6a20787cb",
+  "holdoutSha256": "67a96b3640cb1f6c92f76140adcc89c0ca43d701c84afc277ce2f99ee8e5db44",
+  "weightSha256": "b28b77ae0f9b3cf52fc67549d02684d63d0d241266227c6a9ff764d7bd7b816f",
+  "provenance": "Independent original authored scenarios, different agent, held privately until weight freeze; no media or human editor ground truth",
+  "gate": "Fixed: accepted >=10, changed >=3, wins >=2, losses <=1, strict hybrid gain over strong baseline and prior hybrid, no language regression against strong baseline",
+  "metrics": {
+    "route": {
+      "n": 36,
+      "raw": 22,
+      "baseline": 20,
+      "priorRaw": 18,
+      "priorBaseline": 18,
+      "priorHybrid": 19,
+      "accepted": 36,
+      "acceptedCorrect": 22,
+      "changed": 6,
+      "wins": 3,
+      "losses": 1,
+      "hybrid": 22,
+      "byLanguage": {
+        "en": {
+          "n": 12,
+          "raw": 7,
+          "baseline": 6,
+          "hybrid": 7,
+          "prior": 6
+        },
+        "bn": {
+          "n": 12,
+          "raw": 8,
+          "baseline": 8,
+          "hybrid": 8,
+          "prior": 7
+        },
+        "hi": {
+          "n": 12,
+          "raw": 7,
+          "baseline": 6,
+          "hybrid": 7,
+          "prior": 6
+        }
+      },
+      "enabled": true
+    },
+    "motion": {
+      "n": 36,
+      "raw": 19,
+      "baseline": 17,
+      "priorRaw": 19,
+      "priorBaseline": 15,
+      "priorHybrid": 15,
+      "accepted": 32,
+      "acceptedCorrect": 18,
+      "changed": 12,
+      "wins": 3,
+      "losses": 2,
+      "hybrid": 18,
+      "byLanguage": {
+        "en": {
+          "n": 12,
+          "raw": 8,
+          "baseline": 7,
+          "hybrid": 8,
+          "prior": 6
+        },
+        "bn": {
+          "n": 12,
+          "raw": 6,
+          "baseline": 7,
+          "hybrid": 6,
+          "prior": 6
+        },
+        "hi": {
+          "n": 12,
+          "raw": 5,
+          "baseline": 3,
+          "hybrid": 4,
+          "prior": 3
+        }
+      },
+      "enabled": false
+    },
+    "pace": {
+      "n": 36,
+      "raw": 29,
+      "baseline": 27,
+      "priorRaw": 26,
+      "priorBaseline": 26,
+      "priorHybrid": 26,
+      "accepted": 36,
+      "acceptedCorrect": 29,
+      "changed": 4,
+      "wins": 3,
+      "losses": 1,
+      "hybrid": 29,
+      "byLanguage": {
+        "en": {
+          "n": 12,
+          "raw": 10,
+          "baseline": 9,
+          "hybrid": 10,
+          "prior": 10
+        },
+        "bn": {
+          "n": 12,
+          "raw": 9,
+          "baseline": 9,
+          "hybrid": 9,
+          "prior": 9
+        },
+        "hi": {
+          "n": 12,
+          "raw": 10,
+          "baseline": 9,
+          "hybrid": 10,
+          "prior": 7
+        }
+      },
+      "enabled": true
+    }
+  },
+  "rows": [
+    {
+      "group": "ind-v2-en-compass-stamp",
+      "language": "en",
+      "duration": 6,
+      "previous": "The box contains a brass pocket compass with a stamped serial number.",
+      "text": "The 807 on its back is just a serial number. Open the clasp with two fingers and show the needle settling.",
+      "expected": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "steady"
+      },
+      "rationale": "The serial number is an identifier, not quantitative evidence. Retain the established object and stage the two distinct physical actions.",
+      "predicted": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "steady"
+      },
+      "confidence": {
+        "route": 0.9009235815691232,
+        "motion": 0.8578115291312708,
+        "pace": 0.9144740399953988
+      },
+      "candidate": {
+        "route": true,
+        "motion": true,
+        "pace": true
+      },
+      "baseline": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "steady"
+      },
+      "priorRaw": {
+        "route": "data",
+        "motion": "chart-grow",
+        "pace": "steady"
+      },
+      "priorBaseline": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "steady"
+      },
+      "priorHybrid": {
+        "route": "data",
+        "motion": "action",
+        "pace": "steady"
+      }
+    },
+    {
+      "group": "ind-v2-en-periscope",
+      "language": "en",
+      "duration": 8,
+      "previous": "Inside the periscope, two mirrors face each other at an angle.",
+      "text": "The lower mirror sends that same ray towards the eye; the top opening stays exactly where it was.",
+      "expected": {
+        "route": "mechanism",
+        "motion": "trace",
+        "pace": "steady"
+      },
+      "rationale": "Trace the established optical path without moving the aperture or inventing an additional component.",
+      "predicted": {
+        "route": "illustration",
+        "motion": "still",
+        "pace": "steady"
+      },
+      "confidence": {
+        "route": 0.36126859508298753,
+        "motion": 0.29512597396338874,
+        "pace": 0.6330935645064683
+      },
+      "candidate": {
+        "route": true,
+        "motion": false,
+        "pace": true
+      },
+      "baseline": {
+        "route": "illustration",
+        "motion": "reveal",
+        "pace": "steady"
+      },
+      "priorRaw": {
+        "route": "illustration",
+        "motion": "trace",
+        "pace": "steady"
+      },
+      "priorBaseline": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "steady"
+      },
+      "priorHybrid": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "steady"
+      }
+    },
+    {
+      "group": "ind-v2-en-roost-census",
+      "language": "en",
+      "duration": 7,
+      "previous": "The team counted bat roosts using the same survey protocol.",
+      "text": "Out of 120 inspected roosts, 84 were occupied and 36 were empty.",
+      "expected": {
+        "route": "data",
+        "motion": "chart-grow",
+        "pace": "steady"
+      },
+      "rationale": "Exact complementary counts justify editable bars or a proportion chart; labels must retain the supplied denominator.",
+      "predicted": {
+        "route": "data",
+        "motion": "chart-grow",
+        "pace": "steady"
+      },
+      "confidence": {
+        "route": 0.9328291087491495,
+        "motion": 0.9432028393779432,
+        "pace": 0.9747652342926041
+      },
+      "candidate": {
+        "route": true,
+        "motion": true,
+        "pace": true
+      },
+      "baseline": {
+        "route": "illustration",
+        "motion": "reveal",
+        "pace": "steady"
+      },
+      "priorRaw": {
+        "route": "data",
+        "motion": "chart-grow",
+        "pace": "steady"
+      },
+      "priorBaseline": {
+        "route": "data",
+        "motion": "chart-grow",
+        "pace": "steady"
+      },
+      "priorHybrid": {
+        "route": "data",
+        "motion": "chart-grow",
+        "pace": "steady"
+      }
+    },
+    {
+      "group": "ind-v2-en-meghalaya-survey",
+      "language": "en",
+      "duration": 9,
+      "text": "The survey began at Tura, continued through Baghmara and ended at Williamnagar.",
+      "expected": {
+        "route": "map",
+        "motion": "trace",
+        "pace": "steady"
+      },
+      "rationale": "This is an actual named geographic sequence, so an editable map trace is appropriate if geography is supported.",
+      "predicted": {
+        "route": "mechanism",
+        "motion": "trace",
+        "pace": "steady"
+      },
+      "confidence": {
+        "route": 0.9045642687014385,
+        "motion": 0.8450784771479598,
+        "pace": 0.9800695463130603
+      },
+      "candidate": {
+        "route": true,
+        "motion": true,
+        "pace": true
+      },
+      "baseline": {
+        "route": "mechanism",
+        "motion": "trace",
+        "pace": "steady"
+      },
+      "priorRaw": {
+        "route": "mechanism",
+        "motion": "trace",
+        "pace": "steady"
+      },
+      "priorBaseline": {
+        "route": "mechanism",
+        "motion": "reveal",
+        "pace": "steady"
+      },
+      "priorHybrid": {
+        "route": "mechanism",
+        "motion": "reveal",
+        "pace": "steady"
+      }
+    },
+    {
+      "group": "ind-v2-en-glass-slipper-idiom",
+      "language": "en",
+      "duration": 8,
+      "text": "There was no shattered glass. The silence between their sentences was what finally broke.",
+      "expected": {
+        "route": "abstract",
+        "motion": "still",
+        "pace": "quiet"
+      },
+      "rationale": "Explicit negation and a figurative break rule out broken objects. Purposeful negative space and restrained pacing communicate the silence.",
+      "predicted": {
+        "route": "illustration",
+        "motion": "still",
+        "pace": "quiet"
+      },
+      "confidence": {
+        "route": 0.8035885102134643,
+        "motion": 0.9536503802171745,
+        "pace": 0.9351253179640497
+      },
+      "candidate": {
+        "route": true,
+        "motion": true,
+        "pace": true
+      },
+      "baseline": {
+        "route": "illustration",
+        "motion": "still",
+        "pace": "quiet"
+      },
+      "priorRaw": {
+        "route": "abstract",
+        "motion": "still",
+        "pace": "quiet"
+      },
+      "priorBaseline": {
+        "route": "abstract",
+        "motion": "still",
+        "pace": "quiet"
+      },
+      "priorHybrid": {
+        "route": "abstract",
+        "motion": "still",
+        "pace": "quiet"
+      }
+    },
+    {
+      "group": "ind-v2-en-signed-receipt",
+      "language": "en",
+      "duration": 7,
+      "previous": "We have permission to show the photographed receipt in the project assets.",
+      "text": "The faded signature on that very page is barely legible; give the visitor time to examine it without altering the ink.",
+      "expected": {
+        "route": "documentary",
+        "motion": "camera-push",
+        "pace": "quiet"
+      },
+      "rationale": "Use only the established authorized photograph, with a gentle crop/approach to the signature rather than reconstructing handwriting.",
+      "predicted": {
+        "route": "illustration",
+        "motion": "still",
+        "pace": "steady"
+      },
+      "confidence": {
+        "route": 0.6931433452030185,
+        "motion": 0.44126964992851103,
+        "pace": 0.8160175214124674
+      },
+      "candidate": {
+        "route": true,
+        "motion": true,
+        "pace": true
+      },
+      "baseline": {
+        "route": "illustration",
+        "motion": "reveal",
+        "pace": "steady"
+      },
+      "priorRaw": {
+        "route": "abstract",
+        "motion": "still",
+        "pace": "steady"
+      },
+      "priorBaseline": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "steady"
+      },
+      "priorHybrid": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "steady"
+      }
+    },
+    {
+      "group": "ind-v2-en-snowshoe",
+      "language": "en",
+      "duration": 7,
+      "text": "One broad snowshoe spreads a person's weight over a large patch of snow, whereas a narrow heel leaves a deeper dent.",
+      "expected": {
+        "route": "comparison",
+        "motion": "compare",
+        "pace": "steady"
+      },
+      "rationale": "A side-by-side observable contrast is more informative than unrelated sequential action or a fabricated numeric chart.",
+      "predicted": {
+        "route": "comparison",
+        "motion": "compare",
+        "pace": "steady"
+      },
+      "confidence": {
+        "route": 0.9497787464942754,
+        "motion": 0.9523465232891233,
+        "pace": 0.9369486273882603
+      },
+      "candidate": {
+        "route": true,
+        "motion": true,
+        "pace": true
+      },
+      "baseline": {
+        "route": "comparison",
+        "motion": "compare",
+        "pace": "steady"
+      },
+      "priorRaw": {
+        "route": "comparison",
+        "motion": "compare",
+        "pace": "steady"
+      },
+      "priorBaseline": {
+        "route": "comparison",
+        "motion": "compare",
+        "pace": "steady"
+      },
+      "priorHybrid": {
+        "route": "comparison",
+        "motion": "compare",
+        "pace": "steady"
+      }
+    },
+    {
+      "group": "ind-v2-en-rolling-orange",
+      "language": "en",
+      "duration": 3,
+      "text": "An orange rolls off the counter; a hand catches it before it reaches the floor.",
+      "expected": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "energetic"
+      },
+      "rationale": "A concise physical trajectory and catch create a fast but legible action beat.",
+      "predicted": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "energetic"
+      },
+      "confidence": {
+        "route": 0.9921248504262942,
+        "motion": 0.9859401066625848,
+        "pace": 0.9436144916504944
+      },
+      "candidate": {
+        "route": true,
+        "motion": true,
+        "pace": true
+      },
+      "baseline": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "energetic"
+      },
+      "priorRaw": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "energetic"
+      },
+      "priorBaseline": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "energetic"
+      },
+      "priorHybrid": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "energetic"
+      }
+    },
+    {
+      "group": "ind-v2-en-label-mars",
+      "language": "en",
+      "duration": 4,
+      "text": "Section card: 'A Window on Mars'. Keep the wording only; do not draw a planet for this card.",
+      "expected": {
+        "route": "typography",
+        "motion": "type-emphasis",
+        "pace": "energetic"
+      },
+      "rationale": "It is an explicitly requested title treatment, not an actual geographic claim or planet illustration.",
+      "predicted": {
+        "route": "illustration",
+        "motion": "still",
+        "pace": "steady"
+      },
+      "confidence": {
+        "route": 0.8590183196325334,
+        "motion": 0.38520327939424126,
+        "pace": 0.7396038114381606
+      },
+      "candidate": {
+        "route": true,
+        "motion": true,
+        "pace": true
+      },
+      "baseline": {
+        "route": "illustration",
+        "motion": "reveal",
+        "pace": "steady"
+      },
+      "priorRaw": {
+        "route": "abstract",
+        "motion": "still",
+        "pace": "quiet"
+      },
+      "priorBaseline": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "energetic"
+      },
+      "priorHybrid": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "energetic"
+      }
+    },
+    {
+      "group": "ind-v2-en-fermentation-jar",
+      "language": "en",
+      "duration": 8,
+      "text": "Cross-section of the sealed fermentation jar: the gas bubbles rise through the liquid and escape into the airlock above.",
+      "expected": {
+        "route": "mechanism",
+        "motion": "reveal",
+        "pace": "steady"
+      },
+      "rationale": "The relation between enclosed components and moving gas calls for a cross-section with controlled component reveals.",
+      "predicted": {
+        "route": "mechanism",
+        "motion": "trace",
+        "pace": "steady"
+      },
+      "confidence": {
+        "route": 0.9463837056359772,
+        "motion": 0.8904626847796251,
+        "pace": 0.983340999101118
+      },
+      "candidate": {
+        "route": true,
+        "motion": true,
+        "pace": true
+      },
+      "baseline": {
+        "route": "mechanism",
+        "motion": "trace",
+        "pace": "steady"
+      },
+      "priorRaw": {
+        "route": "mechanism",
+        "motion": "trace",
+        "pace": "steady"
+      },
+      "priorBaseline": {
+        "route": "mechanism",
+        "motion": "reveal",
+        "pace": "steady"
+      },
+      "priorHybrid": {
+        "route": "mechanism",
+        "motion": "reveal",
+        "pace": "steady"
+      }
+    },
+    {
+      "group": "ind-v2-en-tortoise-portrait",
+      "language": "en",
+      "duration": 6,
+      "previous": "This is an imagined scene, not a claimed photograph.",
+      "text": "A seated keeper watches a drowsy tortoise resting on a folded towel. Neither moves for a moment.",
+      "expected": {
+        "route": "illustration",
+        "motion": "still",
+        "pace": "quiet"
+      },
+      "rationale": "A layered but static, fictional subject illustration respects the stated stillness and quiet.",
+      "predicted": {
+        "route": "illustration",
+        "motion": "still",
+        "pace": "quiet"
+      },
+      "confidence": {
+        "route": 0.9585220990602852,
+        "motion": 0.8207794957678254,
+        "pace": 0.7777838503793233
+      },
+      "candidate": {
+        "route": true,
+        "motion": true,
+        "pace": true
+      },
+      "baseline": {
+        "route": "illustration",
+        "motion": "still",
+        "pace": "steady"
+      },
+      "priorRaw": {
+        "route": "comparison",
+        "motion": "still",
+        "pace": "steady"
+      },
+      "priorBaseline": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "steady"
+      },
+      "priorHybrid": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "steady"
+      }
+    },
+    {
+      "group": "ind-v2-en-envelope-layers",
+      "language": "en",
+      "duration": 5,
+      "previous": "A blue envelope lies under an empty porcelain saucer.",
+      "text": "Move the saucer first, then slide the envelope into the cleared space; do not move both together.",
+      "expected": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "steady"
+      },
+      "rationale": "The existing two objects need separate edits in the specified order, not a merged animation.",
+      "predicted": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "steady"
+      },
+      "confidence": {
+        "route": 0.9803278267075739,
+        "motion": 0.9386911650780883,
+        "pace": 0.9034357444441617
+      },
+      "candidate": {
+        "route": true,
+        "motion": true,
+        "pace": true
+      },
+      "baseline": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "steady"
+      },
+      "priorRaw": {
+        "route": "comparison",
+        "motion": "compare",
+        "pace": "steady"
+      },
+      "priorBaseline": {
+        "route": "comparison",
+        "motion": "compare",
+        "pace": "steady"
+      },
+      "priorHybrid": {
+        "route": "comparison",
+        "motion": "compare",
+        "pace": "steady"
+      }
+    },
+    {
+      "group": "ind-v2-bn-kite-spool",
+      "language": "bn",
+      "duration": 4,
+      "previous": "সাদা ঘুড়িটা তখনও আকাশে ওঠেনি।",
+      "text": "ছেলেটি আগে লাটাইটা খুলে সুতো ছাড়ল, তারপর বাতাস ধরতেই ঘুড়ি উঠে গেল।",
+      "expected": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "energetic"
+      },
+      "rationale": "A clearly sequenced physical launch and separate spool action merit a compact energetic scene.",
+      "predicted": {
+        "route": "mechanism",
+        "motion": "trace",
+        "pace": "steady"
+      },
+      "confidence": {
+        "route": 0.585755419465736,
+        "motion": 0.5914748417768074,
+        "pace": 0.9059607362796017
+      },
+      "candidate": {
+        "route": true,
+        "motion": true,
+        "pace": true
+      },
+      "baseline": {
+        "route": "illustration",
+        "motion": "reveal",
+        "pace": "steady"
+      },
+      "priorRaw": {
+        "route": "comparison",
+        "motion": "compare",
+        "pace": "steady"
+      },
+      "priorBaseline": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "energetic"
+      },
+      "priorHybrid": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "energetic"
+      }
+    },
+    {
+      "group": "ind-v2-bn-clay-imprint",
+      "language": "bn",
+      "duration": 7,
+      "text": "আঙুলের ছাপটা নরম মাটিতে বসেছে, কিন্তু পুড়ে শক্ত হয়ে যাওয়া টুকরোয় একই চাপ দিয়েও দাগ পড়েনি।",
+      "expected": {
+        "route": "comparison",
+        "motion": "compare",
+        "pace": "steady"
+      },
+      "rationale": "Contrast the two specimens directly; the negative result should remain visibly unchanged.",
+      "predicted": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "steady"
+      },
+      "confidence": {
+        "route": 0.5959237993140731,
+        "motion": 0.29885698564466734,
+        "pace": 0.8659895221876295
+      },
+      "candidate": {
+        "route": true,
+        "motion": false,
+        "pace": true
+      },
+      "baseline": {
+        "route": "illustration",
+        "motion": "reveal",
+        "pace": "steady"
+      },
+      "priorRaw": {
+        "route": "mechanism",
+        "motion": "reveal",
+        "pace": "steady"
+      },
+      "priorBaseline": {
+        "route": "mechanism",
+        "motion": "reveal",
+        "pace": "steady"
+      },
+      "priorHybrid": {
+        "route": "mechanism",
+        "motion": "reveal",
+        "pace": "steady"
+      }
+    },
+    {
+      "group": "ind-v2-bn-boulder-legend",
+      "language": "bn",
+      "duration": 8,
+      "previous": "গবেষকের খাতায় কয়েকটি পাথরের অবস্থান টুকে রাখা আছে।",
+      "text": "পাথরে খোদাই করা গোল চিহ্নটা কিন্তু কোনও শহরের মানচিত্র নয়, শুধু একটা অলংকার। ছবিতে চিহ্নটা দেখাও।",
+      "expected": {
+        "route": "illustration",
+        "motion": "reveal",
+        "pace": "steady"
+      },
+      "rationale": "The place/map cue is explicitly denied. Reveal the actual carved symbol as an object detail, not geography.",
+      "predicted": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "steady"
+      },
+      "confidence": {
+        "route": 0.6224597790566525,
+        "motion": 0.37255444831915996,
+        "pace": 0.8830640926592772
+      },
+      "candidate": {
+        "route": true,
+        "motion": true,
+        "pace": true
+      },
+      "baseline": {
+        "route": "illustration",
+        "motion": "reveal",
+        "pace": "steady"
+      },
+      "priorRaw": {
+        "route": "map",
+        "motion": "trace",
+        "pace": "steady"
+      },
+      "priorBaseline": {
+        "route": "map",
+        "motion": "trace",
+        "pace": "steady"
+      },
+      "priorHybrid": {
+        "route": "map",
+        "motion": "trace",
+        "pace": "steady"
+      }
+    },
+    {
+      "group": "ind-v2-bn-stitch-pattern",
+      "language": "bn",
+      "duration": 8,
+      "previous": "একটা সুই আর সুতো দিয়ে জালের প্রতিটি ফাঁস বাঁধা হচ্ছে।",
+      "text": "পরের ফাঁসটা আগেরটির ভেতর দিয়ে টেনে আটকালেই সারিটা শক্ত হয়।",
+      "expected": {
+        "route": "mechanism",
+        "motion": "trace",
+        "pace": "steady"
+      },
+      "rationale": "Show how the established loop interlocks through traced motion, so the causal construction is legible.",
+      "predicted": {
+        "route": "mechanism",
+        "motion": "trace",
+        "pace": "steady"
+      },
+      "confidence": {
+        "route": 0.6939387352243239,
+        "motion": 0.5929681869124152,
+        "pace": 0.921747407343583
+      },
+      "candidate": {
+        "route": true,
+        "motion": true,
+        "pace": true
+      },
+      "baseline": {
+        "route": "illustration",
+        "motion": "reveal",
+        "pace": "steady"
+      },
+      "priorRaw": {
+        "route": "mechanism",
+        "motion": "still",
+        "pace": "steady"
+      },
+      "priorBaseline": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "steady"
+      },
+      "priorHybrid": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "steady"
+      }
+    },
+    {
+      "group": "ind-v2-bn-basket-inventory",
+      "language": "bn",
+      "duration": 7,
+      "text": "গুদামে ১,২৫০টি খালি বাক্স আর ৩৭৫টি ভর্তি বাক্স গোনা হয়েছে। এই দুটো সংখ্যাই দেখা দরকার।",
+      "expected": {
+        "route": "data",
+        "motion": "chart-grow",
+        "pace": "steady"
+      },
+      "rationale": "The explicitly supplied grouped numerals belong in an editable labelled chart, without inventing totals or ratios.",
+      "predicted": {
+        "route": "data",
+        "motion": "chart-grow",
+        "pace": "steady"
+      },
+      "confidence": {
+        "route": 0.9932927897366624,
+        "motion": 0.9929850050015763,
+        "pace": 0.9878507362558496
+      },
+      "candidate": {
+        "route": true,
+        "motion": true,
+        "pace": true
+      },
+      "baseline": {
+        "route": "data",
+        "motion": "chart-grow",
+        "pace": "steady"
+      },
+      "priorRaw": {
+        "route": "data",
+        "motion": "chart-grow",
+        "pace": "steady"
+      },
+      "priorBaseline": {
+        "route": "data",
+        "motion": "chart-grow",
+        "pace": "steady"
+      },
+      "priorHybrid": {
+        "route": "data",
+        "motion": "chart-grow",
+        "pace": "steady"
+      }
+    },
+    {
+      "group": "ind-v2-bn-travel-debark",
+      "language": "bn",
+      "duration": 9,
+      "text": "দার্জিলিং থেকে কালিম্পং, তারপর পেলিং—এই তিনটে নাম ক্রমে দেখিয়ে পথটা বোঝাও।",
+      "expected": {
+        "route": "map",
+        "motion": "trace",
+        "pace": "steady"
+      },
+      "rationale": "The user names geographic waypoints and asks for the route, rather than a scenic collage.",
+      "predicted": {
+        "route": "map",
+        "motion": "trace",
+        "pace": "steady"
+      },
+      "confidence": {
+        "route": 0.9033581093000156,
+        "motion": 0.9528199406552967,
+        "pace": 0.9838403462472205
+      },
+      "candidate": {
+        "route": true,
+        "motion": true,
+        "pace": true
+      },
+      "baseline": {
+        "route": "map",
+        "motion": "trace",
+        "pace": "steady"
+      },
+      "priorRaw": {
+        "route": "map",
+        "motion": "trace",
+        "pace": "steady"
+      },
+      "priorBaseline": {
+        "route": "map",
+        "motion": "trace",
+        "pace": "steady"
+      },
+      "priorHybrid": {
+        "route": "map",
+        "motion": "trace",
+        "pace": "steady"
+      }
+    },
+    {
+      "group": "ind-v2-bn-radio-reflection",
+      "language": "bn",
+      "duration": 8,
+      "text": "এখানে কোনও ভাঙা ঘড়ি নেই। অপেক্ষার সময়টা যেন থমকে থাকা একটা দিন—এই কথাটাই বোঝাতে হবে।",
+      "expected": {
+        "route": "abstract",
+        "motion": "still",
+        "pace": "quiet"
+      },
+      "rationale": "The clock is explicitly absent and the time statement is metaphorical; quiet negative space is safer than a literal broken object.",
+      "predicted": {
+        "route": "abstract",
+        "motion": "still",
+        "pace": "quiet"
+      },
+      "confidence": {
+        "route": 0.9670529611538744,
+        "motion": 0.9957869617839138,
+        "pace": 0.978347666949741
+      },
+      "candidate": {
+        "route": true,
+        "motion": true,
+        "pace": true
+      },
+      "baseline": {
+        "route": "abstract",
+        "motion": "still",
+        "pace": "quiet"
+      },
+      "priorRaw": {
+        "route": "abstract",
+        "motion": "still",
+        "pace": "quiet"
+      },
+      "priorBaseline": {
+        "route": "abstract",
+        "motion": "still",
+        "pace": "quiet"
+      },
+      "priorHybrid": {
+        "route": "abstract",
+        "motion": "still",
+        "pace": "quiet"
+      }
+    },
+    {
+      "group": "ind-v2-bn-signed-notebook",
+      "language": "bn",
+      "duration": 7,
+      "previous": "এই নোটখাতার পৃষ্ঠার ছবিটা আমাদেরই, ব্যবহার করার অনুমতি রয়েছে।",
+      "text": "ডান দিকের হাতের লেখাটা যতটা পড়া যায় ততটাই রাখো; কোনও অক্ষর নতুন করে বানাবে না।",
+      "expected": {
+        "route": "documentary",
+        "motion": "camera-push",
+        "pace": "quiet"
+      },
+      "rationale": "Reuse the supplied authorized evidence and gently reveal its legible region without inventing missing text.",
+      "predicted": {
+        "route": "map",
+        "motion": "trace",
+        "pace": "steady"
+      },
+      "confidence": {
+        "route": 0.6861055991282252,
+        "motion": 0.8579669502246225,
+        "pace": 0.9902260328550637
+      },
+      "candidate": {
+        "route": true,
+        "motion": true,
+        "pace": true
+      },
+      "baseline": {
+        "route": "map",
+        "motion": "trace",
+        "pace": "steady"
+      },
+      "priorRaw": {
+        "route": "documentary",
+        "motion": "still",
+        "pace": "quiet"
+      },
+      "priorBaseline": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "steady"
+      },
+      "priorHybrid": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "steady"
+      }
+    },
+    {
+      "group": "ind-v2-bn-ceramic-portrait",
+      "language": "bn",
+      "duration": 6,
+      "previous": "এটা কল্পিত একটা চরিত্রের দৃশ্য।",
+      "text": "বুড়ি মহিলাটি কোলে ভাঙা কাপটা নিয়ে জানালার ধারে নিঃশব্দে বসে আছেন; হাত দুটো নড়ছে না।",
+      "expected": {
+        "route": "illustration",
+        "motion": "still",
+        "pace": "quiet"
+      },
+      "rationale": "Quiet fictional portrait with an explicit stationary pose; avoid automatic object motion.",
+      "predicted": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "steady"
+      },
+      "confidence": {
+        "route": 0.991635825755737,
+        "motion": 0.6637372355847608,
+        "pace": 0.65471647585002
+      },
+      "candidate": {
+        "route": true,
+        "motion": true,
+        "pace": true
+      },
+      "baseline": {
+        "route": "illustration",
+        "motion": "still",
+        "pace": "steady"
+      },
+      "priorRaw": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "steady"
+      },
+      "priorBaseline": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "steady"
+      },
+      "priorHybrid": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "steady"
+      }
+    },
+    {
+      "group": "ind-v2-bn-salt-paper-title",
+      "language": "bn",
+      "duration": 3,
+      "text": "শুধু এই ছোট্ট অধ্যায়-কার্ডটা রাখো—'লবণের অদৃশ্য কাজ'। লবণের ছবি এখন দেখানোর দরকার নেই।",
+      "expected": {
+        "route": "typography",
+        "motion": "type-emphasis",
+        "pace": "steady"
+      },
+      "rationale": "The explicit section card and deferred subject visual require a short restrained typographic reveal, not automatic fast action.",
+      "predicted": {
+        "route": "illustration",
+        "motion": "still",
+        "pace": "steady"
+      },
+      "confidence": {
+        "route": 0.7268192522911514,
+        "motion": 0.4105714703631401,
+        "pace": 0.8139680294288304
+      },
+      "candidate": {
+        "route": true,
+        "motion": true,
+        "pace": true
+      },
+      "baseline": {
+        "route": "illustration",
+        "motion": "reveal",
+        "pace": "steady"
+      },
+      "priorRaw": {
+        "route": "documentary",
+        "motion": "still",
+        "pace": "quiet"
+      },
+      "priorBaseline": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "energetic"
+      },
+      "priorHybrid": {
+        "route": "documentary",
+        "motion": "action",
+        "pace": "energetic"
+      }
+    },
+    {
+      "group": "ind-v2-bn-umbrella-order",
+      "language": "bn",
+      "duration": 5,
+      "previous": "মেঝেতে বন্ধ ছাতাটা আর জানালার ধারে ভেজা জুতো আছে।",
+      "text": "ছাতাটা আগে তুলে নিয়ে যাও; জুতো দুটো যেখানে আছে ঠিক সেখানেই থাকবে।",
+      "expected": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "steady"
+      },
+      "rationale": "The referent and independent transform are explicit. Keep unrelated objects unchanged.",
+      "predicted": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "steady"
+      },
+      "confidence": {
+        "route": 0.9548784272267897,
+        "motion": 0.9121143321645538,
+        "pace": 0.9181056581494027
+      },
+      "candidate": {
+        "route": true,
+        "motion": true,
+        "pace": true
+      },
+      "baseline": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "steady"
+      },
+      "priorRaw": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "steady"
+      },
+      "priorBaseline": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "steady"
+      },
+      "priorHybrid": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "steady"
+      }
+    },
+    {
+      "group": "ind-v2-bn-husk-sieve",
+      "language": "bn",
+      "duration": 4,
+      "text": "হাতে ধরা চালুনিটা হঠাৎ কেঁপে উঠতেই তলার দিক দিয়ে ছোট দানাগুলো ঝরে পড়ল।",
+      "expected": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "energetic"
+      },
+      "rationale": "Visible motion and falling particles form a brief dynamic cause-and-result beat; this is not a complex mechanism lesson.",
+      "predicted": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "energetic"
+      },
+      "confidence": {
+        "route": 0.9926137151117559,
+        "motion": 0.9919311211293732,
+        "pace": 0.7738275202695692
+      },
+      "candidate": {
+        "route": true,
+        "motion": true,
+        "pace": true
+      },
+      "baseline": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "energetic"
+      },
+      "priorRaw": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "steady"
+      },
+      "priorBaseline": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "energetic"
+      },
+      "priorHybrid": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "energetic"
+      }
+    },
+    {
+      "group": "ind-v2-hi-magnet-pin",
+      "language": "hi",
+      "duration": 7,
+      "previous": "काँच की पट्टी के नीचे एक छोटा चुंबक सरक रहा है।",
+      "text": "ऊपर रखी लोहे की पिन उसी के साथ मुड़ती है, जबकि काँच अपनी जगह रहता है।",
+      "expected": {
+        "route": "mechanism",
+        "motion": "trace",
+        "pace": "steady"
+      },
+      "rationale": "Explain the visible causal relationship between magnet and pin while preserving the fixed separator.",
+      "predicted": {
+        "route": "comparison",
+        "motion": "compare",
+        "pace": "steady"
+      },
+      "confidence": {
+        "route": 0.5229941089199852,
+        "motion": 0.5802485191047501,
+        "pace": 0.9062348155679562
+      },
+      "candidate": {
+        "route": true,
+        "motion": true,
+        "pace": true
+      },
+      "baseline": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "steady"
+      },
+      "priorRaw": {
+        "route": "comparison",
+        "motion": "compare",
+        "pace": "steady"
+      },
+      "priorBaseline": {
+        "route": "comparison",
+        "motion": "compare",
+        "pace": "steady"
+      },
+      "priorHybrid": {
+        "route": "comparison",
+        "motion": "compare",
+        "pace": "steady"
+      }
+    },
+    {
+      "group": "ind-v2-hi-thread-finger",
+      "language": "hi",
+      "duration": 5,
+      "previous": "नीली डोरी मेज़ पर और लाल डोरी बच्चे के हाथ में है।",
+      "text": "वह केवल लाल वाली में फंदा बनाता है, नीली वाली को छूता तक नहीं।",
+      "expected": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "steady"
+      },
+      "rationale": "The previous object identities disambiguate the current pronoun; only the red cord is acted on.",
+      "predicted": {
+        "route": "illustration",
+        "motion": "still",
+        "pace": "quiet"
+      },
+      "confidence": {
+        "route": 0.9081328429751916,
+        "motion": 0.6637976627537788,
+        "pace": 0.5730604109399493
+      },
+      "candidate": {
+        "route": true,
+        "motion": true,
+        "pace": true
+      },
+      "baseline": {
+        "route": "illustration",
+        "motion": "still",
+        "pace": "steady"
+      },
+      "priorRaw": {
+        "route": "documentary",
+        "motion": "still",
+        "pace": "quiet"
+      },
+      "priorBaseline": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "steady"
+      },
+      "priorHybrid": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "steady"
+      }
+    },
+    {
+      "group": "ind-v2-hi-surface-contrast",
+      "language": "hi",
+      "duration": 7,
+      "text": "गीले कपड़े को ऊपर टाँगते ही पानी नीचे उतरता है, लेकिन सपाट रखे कपड़े में नमी देर तक बनी रहती है।",
+      "expected": {
+        "route": "comparison",
+        "motion": "compare",
+        "pace": "steady"
+      },
+      "rationale": "A side-by-side treatment of the two positions clarifies the qualitative contrast without fabricated timing figures.",
+      "predicted": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "steady"
+      },
+      "confidence": {
+        "route": 0.9048372886490249,
+        "motion": 0.8867626882897223,
+        "pace": 0.9019251312672854
+      },
+      "candidate": {
+        "route": true,
+        "motion": true,
+        "pace": true
+      },
+      "baseline": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "steady"
+      },
+      "priorRaw": {
+        "route": "comparison",
+        "motion": "compare",
+        "pace": "steady"
+      },
+      "priorBaseline": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "steady"
+      },
+      "priorHybrid": {
+        "route": "comparison",
+        "motion": "action",
+        "pace": "steady"
+      }
+    },
+    {
+      "group": "ind-v2-hi-zoo-counter",
+      "language": "hi",
+      "duration": 6,
+      "text": "सुबह स्वयंसेवकों ने ५६ घोंसले गिने और शाम को ७२। दोनों गिनतियों को अलग रखें।",
+      "expected": {
+        "route": "data",
+        "motion": "chart-grow",
+        "pace": "steady"
+      },
+      "rationale": "The source states two exact counts and asks to keep them separate; use labelled editable columns.",
+      "predicted": {
+        "route": "data",
+        "motion": "chart-grow",
+        "pace": "steady"
+      },
+      "confidence": {
+        "route": 0.9801981975758132,
+        "motion": 0.9796621016953574,
+        "pace": 0.9972204435358735
+      },
+      "candidate": {
+        "route": true,
+        "motion": true,
+        "pace": true
+      },
+      "baseline": {
+        "route": "data",
+        "motion": "chart-grow",
+        "pace": "steady"
+      },
+      "priorRaw": {
+        "route": "data",
+        "motion": "chart-grow",
+        "pace": "steady"
+      },
+      "priorBaseline": {
+        "route": "data",
+        "motion": "chart-grow",
+        "pace": "steady"
+      },
+      "priorHybrid": {
+        "route": "data",
+        "motion": "chart-grow",
+        "pace": "steady"
+      }
+    },
+    {
+      "group": "ind-v2-hi-hillside-route",
+      "language": "hi",
+      "duration": 9,
+      "text": "पहले मसूरी से धनोल्टी, फिर वहाँ से चंबा पहुँचने का रास्ता दिखाइए।",
+      "expected": {
+        "route": "map",
+        "motion": "trace",
+        "pace": "steady"
+      },
+      "rationale": "Explicit requested geographic sequence; do not fabricate unsupported road details.",
+      "predicted": {
+        "route": "mechanism",
+        "motion": "trace",
+        "pace": "steady"
+      },
+      "confidence": {
+        "route": 0.40558418579932537,
+        "motion": 0.30429597716521867,
+        "pace": 0.9099217556424657
+      },
+      "candidate": {
+        "route": true,
+        "motion": false,
+        "pace": true
+      },
+      "baseline": {
+        "route": "illustration",
+        "motion": "reveal",
+        "pace": "steady"
+      },
+      "priorRaw": {
+        "route": "comparison",
+        "motion": "trace",
+        "pace": "steady"
+      },
+      "priorBaseline": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "steady"
+      },
+      "priorHybrid": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "steady"
+      }
+    },
+    {
+      "group": "ind-v2-hi-shadow-metaphor",
+      "language": "hi",
+      "duration": 8,
+      "text": "वहाँ कोई जेल की सलाखें नहीं थीं। उसे अपने ही डर ने रोक रखा था।",
+      "expected": {
+        "route": "abstract",
+        "motion": "still",
+        "pace": "quiet"
+      },
+      "rationale": "The prison imagery is explicitly denied and the statement is psychological; choose a restrained abstract treatment.",
+      "predicted": {
+        "route": "abstract",
+        "motion": "still",
+        "pace": "quiet"
+      },
+      "confidence": {
+        "route": 0.9872487192976055,
+        "motion": 0.9595474609574429,
+        "pace": 0.7197780005633457
+      },
+      "candidate": {
+        "route": true,
+        "motion": true,
+        "pace": true
+      },
+      "baseline": {
+        "route": "abstract",
+        "motion": "still",
+        "pace": "steady"
+      },
+      "priorRaw": {
+        "route": "abstract",
+        "motion": "still",
+        "pace": "quiet"
+      },
+      "priorBaseline": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "steady"
+      },
+      "priorHybrid": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "steady"
+      }
+    },
+    {
+      "group": "ind-v2-hi-approved-seal",
+      "language": "hi",
+      "duration": 7,
+      "previous": "यह हमारे प्रोजेक्ट में अनुमति प्राप्त दस्तावेज़ की वास्तविक स्कैन प्रति है।",
+      "text": "नीचे लगी मुहर को थोड़ा पास से पढ़ने दीजिए; उसे नई साफ़ मुहर बनाकर मत बदलना।",
+      "expected": {
+        "route": "documentary",
+        "motion": "camera-push",
+        "pace": "quiet"
+      },
+      "rationale": "Hold the authorized source and gently focus on the seal, without altering evidence.",
+      "predicted": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "steady"
+      },
+      "confidence": {
+        "route": 0.7901827474624485,
+        "motion": 0.4270875116650167,
+        "pace": 0.8920117441514004
+      },
+      "candidate": {
+        "route": true,
+        "motion": true,
+        "pace": true
+      },
+      "baseline": {
+        "route": "illustration",
+        "motion": "reveal",
+        "pace": "steady"
+      },
+      "priorRaw": {
+        "route": "abstract",
+        "motion": "still",
+        "pace": "quiet"
+      },
+      "priorBaseline": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "steady"
+      },
+      "priorHybrid": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "steady"
+      }
+    },
+    {
+      "group": "ind-v2-hi-object-not-data",
+      "language": "hi",
+      "duration": 5,
+      "previous": "मंच के पीछे लकड़ी का एक पुराना उपकरण रखा है।",
+      "text": "उस पर ४० और ६० सिर्फ पहचान के निशान हैं, माप नहीं। उसे धीरे से पलट कर पिछला हिस्सा दिखाओ।",
+      "expected": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "steady"
+      },
+      "rationale": "The narration denies quantitative meaning of the two numbers; an object transform is the requested operation.",
+      "predicted": {
+        "route": "illustration",
+        "motion": "chart-grow",
+        "pace": "steady"
+      },
+      "confidence": {
+        "route": 0.4380520042023293,
+        "motion": 0.2596613952037095,
+        "pace": 0.9664398703743338
+      },
+      "candidate": {
+        "route": true,
+        "motion": false,
+        "pace": true
+      },
+      "baseline": {
+        "route": "illustration",
+        "motion": "reveal",
+        "pace": "steady"
+      },
+      "priorRaw": {
+        "route": "data",
+        "motion": "chart-grow",
+        "pace": "steady"
+      },
+      "priorBaseline": {
+        "route": "data",
+        "motion": "chart-grow",
+        "pace": "steady"
+      },
+      "priorHybrid": {
+        "route": "data",
+        "motion": "chart-grow",
+        "pace": "steady"
+      }
+    },
+    {
+      "group": "ind-v2-hi-dog-quiet",
+      "language": "hi",
+      "duration": 6,
+      "previous": "यह एक काल्पनिक दृश्य है।",
+      "text": "बंद दरवाज़े के पास कुत्ता चुपचाप बैठा है; वह भौंका भी नहीं और अपनी जगह से उठा भी नहीं।",
+      "expected": {
+        "route": "illustration",
+        "motion": "still",
+        "pace": "quiet"
+      },
+      "rationale": "Do not enact either explicitly denied action. Keep the fictional character and setting visible with a quiet hold.",
+      "predicted": {
+        "route": "illustration",
+        "motion": "still",
+        "pace": "quiet"
+      },
+      "confidence": {
+        "route": 0.9979750315346523,
+        "motion": 0.8638816240496799,
+        "pace": 0.9194075625467008
+      },
+      "candidate": {
+        "route": true,
+        "motion": true,
+        "pace": true
+      },
+      "baseline": {
+        "route": "illustration",
+        "motion": "still",
+        "pace": "quiet"
+      },
+      "priorRaw": {
+        "route": "mechanism",
+        "motion": "still",
+        "pace": "steady"
+      },
+      "priorBaseline": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "steady"
+      },
+      "priorHybrid": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "steady"
+      }
+    },
+    {
+      "group": "ind-v2-hi-chapter-label",
+      "language": "hi",
+      "duration": 3,
+      "text": "केवल अध्याय का नाम लिखिए—'धागे की कहानी'। अभी कोई वस्तु दिखाने की ज़रूरत नहीं।",
+      "expected": {
+        "route": "typography",
+        "motion": "type-emphasis",
+        "pace": "steady"
+      },
+      "rationale": "The explicit deferred-object title card is a restrained text beat.",
+      "predicted": {
+        "route": "illustration",
+        "motion": "still",
+        "pace": "steady"
+      },
+      "confidence": {
+        "route": 0.4682957238370264,
+        "motion": 0.48213108137064437,
+        "pace": 0.7958724693667306
+      },
+      "candidate": {
+        "route": true,
+        "motion": true,
+        "pace": true
+      },
+      "baseline": {
+        "route": "illustration",
+        "motion": "reveal",
+        "pace": "steady"
+      },
+      "priorRaw": {
+        "route": "documentary",
+        "motion": "still",
+        "pace": "quiet"
+      },
+      "priorBaseline": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "energetic"
+      },
+      "priorHybrid": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "energetic"
+      }
+    },
+    {
+      "group": "ind-v2-hi-spinning-top",
+      "language": "hi",
+      "duration": 3,
+      "text": "बच्चा डोरी खींचते ही लट्टू छोड़ देता है और वह तेजी से घूमने लगता है।",
+      "expected": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "energetic"
+      },
+      "rationale": "Short energetic physical action; retain separate cord and top animation.",
+      "predicted": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "energetic"
+      },
+      "confidence": {
+        "route": 0.5576978330989962,
+        "motion": 0.6008930083968063,
+        "pace": 0.7109766694856702
+      },
+      "candidate": {
+        "route": true,
+        "motion": true,
+        "pace": true
+      },
+      "baseline": {
+        "route": "abstract",
+        "motion": "still",
+        "pace": "energetic"
+      },
+      "priorRaw": {
+        "route": "illustration",
+        "motion": "action",
+        "pace": "energetic"
+      },
+      "priorBaseline": {
+        "route": "abstract",
+        "motion": "still",
+        "pace": "quiet"
+      },
+      "priorHybrid": {
+        "route": "illustration",
+        "motion": "still",
+        "pace": "quiet"
+      }
+    },
+    {
+      "group": "ind-v2-hi-squeezing-bellows",
+      "language": "hi",
+      "duration": 8,
+      "text": "भट्ठी के किनारे धौंकनी की तहें दबती हैं, फिर उसके मुँह से हवा भीतर जाती है; बाकी भट्ठी स्थिर रखें।",
+      "expected": {
+        "route": "mechanism",
+        "motion": "reveal",
+        "pace": "steady"
+      },
+      "rationale": "A component-level diagram that reveals airflow and folds explains the mechanism without moving the surroundings.",
+      "predicted": {
+        "route": "mechanism",
+        "motion": "trace",
+        "pace": "steady"
+      },
+      "confidence": {
+        "route": 0.6915436197968647,
+        "motion": 0.6405839350149966,
+        "pace": 0.8264828655797801
+      },
+      "candidate": {
+        "route": true,
+        "motion": true,
+        "pace": true
+      },
+      "baseline": {
+        "route": "mechanism",
+        "motion": "trace",
+        "pace": "quiet"
+      },
+      "priorRaw": {
+        "route": "mechanism",
+        "motion": "reveal",
+        "pace": "steady"
+      },
+      "priorBaseline": {
+        "route": "mechanism",
+        "motion": "reveal",
+        "pace": "steady"
+      },
+      "priorHybrid": {
+        "route": "mechanism",
+        "motion": "reveal",
+        "pace": "steady"
+      }
+    }
+  ]
+}

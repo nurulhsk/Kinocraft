@@ -39,7 +39,7 @@ test('bar race rows glide through an overtake, never teleport a whole row',()=>{
  const values=[[10,20],[30,0]];
  assert.deepEqual(raceRowPositions(values,0),[1,0]);
  assert.deepEqual(raceRowPositions(values,1),[0,1]);
- assert.ok(raceRowPositions(values,.5).every(r=>Math.abs(r-.5)<1e-9),'mid-interval the bars pass each other');
+ assert.ok(raceRowPositions(values,.25).every(r=>Math.abs(r-.5)<1e-9),'the bars pass at the real value crossover (15 = 15)');
  // per-60fps-frame row movement bounded (5s race, one interval):
  // old behaviour moved a full row (1.0) in a single frame
  let prev=raceRowPositions(values,0),maxStep=0;

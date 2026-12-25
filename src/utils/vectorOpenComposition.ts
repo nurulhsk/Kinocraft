@@ -1,4 +1,4 @@
-import type {VectorGraphic,VectorNode,VectorPath} from './vectorForge';
+import type {VectorGradient,VectorGraphic,VectorNode,VectorPath} from './vectorForge';
 import {generatedArtworkFootprint} from './vectorComposition';
 import type {VectorDrawingDirection,VectorPartDirection} from './vectorDirectedDrawing';
 
@@ -9,20 +9,24 @@ import type {VectorDrawingDirection,VectorPartDirection} from './vectorDirectedD
  * unsupported ambiguous descriptions abstain rather than drawing a stock icon.
  */
 type Form = 'dome'|'ring'|'leaf'|'spire'|'terrace'|'vessel'|'pipe'|'panel'|'gear'|'arch'|'wing'|'ribbon'|'disc'|'beam'|'petal'|'capsule'|'custom';
-type Relation = 'center'|'above'|'below'|'left'|'right'|'inside'|'around'|'either-side'|'over';
+type Relation = 'center'|'above'|'below'|'left'|'right'|'inside'|'around'|'either-side'|'over'|'behind'|'in-front'|'resting-on';
+type Material='metal'|'glass'|'ceramic'|'organic'|'matte';
+type LightDirection='upper-left'|'upper-right'|'lower-left'|'lower-right';
+const MATERIALS:readonly Material[]=['metal','glass','ceramic','organic','matte'];
+const LIGHT_ANGLES:Record<LightDirection,number>={'upper-left':45,'upper-right':135,'lower-left':315,'lower-right':225};
 type Point = [number,number];
 type Box = {x:number;y:number;w:number;h:number};
 export type OpenVectorPart = {
   id:string; label:string; form:Form; color:string;
   target?:string; relation:Relation; count?:number;
-  width?:number; height?:number; angle?:number;
+  width?:number; height?:number; angle?:number; material?:Material; radial?:boolean;
   /** Arbitrary user-specified editable local contours in 0…100 coordinates. */
   custom?:{nodes:VectorNode[];closed:boolean;fill?:string;stroke?:string;width?:number}[];
 };
-export type OpenVectorBlueprint = {version:1;title:string;parts:OpenVectorPart[]};
-export type OpenVectorResult = {ok:true;blueprint:OpenVectorBlueprint;direction:VectorDrawingDirection}|{ok:false;reason:string};
+export type OpenVectorBlueprint = {version:1;title:string;parts:OpenVectorPart[];lighting?:LightDirection};
+export type OpenVectorResult = {ok:true;blueprint:OpenVectorBlueprint;direction:VectorDrawingDirection;semanticFidelity:{status:'structure-only'|'partial';issues:string[];visualRecognition:'not-assessed'}}|{ok:false;reason:string};
 const FORMS:readonly Form[]=['dome','ring','leaf','spire','terrace','vessel','pipe','panel','gear','arch','wing','ribbon','disc','beam','petal','capsule','custom'];
-const RELATIONS:readonly Relation[]=['center','above','below','left','right','inside','around','either-side','over'];
+const RELATIONS:readonly Relation[]=['center','above','below','left','right','inside','around','either-side','over','behind','in-front','resting-on'];
 const HEX=/^#[0-9a-f]{6}$/i, ID=/^[a-z][a-z0-9-]{0,40}$/;
 const colors:Record<string,string>={
   teal:'#319e98',turquoise:'#2caaac',navy:'#233b55',blue:'#527fa8',coral:'#de7263',red:'#c4515b',
@@ -37,11 +41,17 @@ const ALIASES:Record<string,string>={
   'नीला':'blue','हरा':'green','लाल':'red','सुनहरा':'gold','तांबा':'copper','गुलाबी':'pink','सफेद':'white','पीला':'yellow',
   'ভিতরে':'inside','উপরে':'above','নিচে':'below','চারপাশে':'around','বামে':'left of','ডানে':'right of',
   'अंदर':'inside','ऊपर':'above','नीचे':'below','चारों ओर':'around','बाईं ओर':'left of','दाईं ओर':'right of',
+  'পিছনে':'behind','সামনে':'in front of','উপর বসানো':'resting on','पीछे':'behind','सामने':'in front of','पर रखा':'resting on',
+  'ধাতব':'metal','কাচের':'glass','মাটির':'ceramic','জৈব':'organic','ম্যাট':'matte','বিকিরিত':'radial',
+  'धातु':'metal','कांच':'glass','मिट्टी':'ceramic','जैविक':'organic','मैट':'matte','रेडियल':'radial',
+  'আলো':'lighting','উপর-ডান':'upper-right','উপর-বাম':'upper-left','নিচ-ডান':'lower-right','নিচ-বাম':'lower-left',
+  'रोशनी':'lighting','ऊपर-दाएं':'upper-right','ऊपर-बाएं':'upper-left','नीचे-दाएं':'lower-right','नीचे-बाएं':'lower-left',
+  'নামে':'named' ,'নামক':'named','दोनों ओर':'on either side of','नामक':'named','দুই পাশে':'on either side of',
 };
 const PLURALS:Record<string,Form>={domes:'dome',rings:'ring',leaves:'leaf',leafs:'leaf',spires:'spire',terraces:'terrace',vessels:'vessel',pipes:'pipe',panels:'panel',gears:'gear',arches:'arch',wings:'wing',ribbons:'ribbon',discs:'disc',beams:'beam',petals:'petal',capsules:'capsule'};
 const words:Record<string,number>={one:1,two:2,three:3,four:4,five:5,six:6,'এক':1,'দুই':2,'তিন':3,'চার':4,'পাঁচ':5,'ছয়':6,'एक':1,'दो':2,'तीन':3,'चार':4,'पांच':5,'छह':6};
 const DEFAULTS:Record<Form,[number,number]>={dome:[320,220],ring:[400,200],leaf:[90,145],spire:[90,200],terrace:[400,110],vessel:[240,280],pipe:[120,225],panel:[140,155],gear:[160,160],arch:[220,210],wing:[210,150],ribbon:[250,90],disc:[125,125],beam:[220,65],petal:[90,150],capsule:[140,185],custom:[180,180]};
-const norm=(s:string)=>s.normalize('NFKC').trim().toLowerCase().replace(/[\u200b-\u200d]/g,'');
+const norm=(s:string)=>s.normalize('NFKC').trim().toLowerCase().replace(/[\u200b-\u200d]/g,'').replace(/[০-৯०-९]/gu,ch=>String(ch.charCodeAt(0)-(ch.charCodeAt(0)>=0x09e6?0x09e6:0x0966)));
 const escape=(s:string)=>s.replace(/[.*+?^$${}()|[\]\\]/g,'\\$&');
 const wordmatch=(text:string,word:string)=>new RegExp('(^|[^\\p{L}\\p{N}-])'+escape(word)+'(?=$|[^\\p{L}\\p{N}-])','u').test(text);
 const titlecase=(s:string)=>s.charAt(0).toUpperCase()+s.slice(1);
@@ -61,8 +71,12 @@ function formOf(s:string):Form|undefined {
  * prompt such as 'a camera made of metal' keeps the existing catalogue path. */
 export function requestsOpenVectorComposition(prompt:string):boolean{
   const marker=/\b(?:composed (?:of|from)|consisting of|built (?:from|with)|made (?:of|from)|compose:)\b|গঠিত|দিয়ে তৈরি|से बना|से बनी/iu;
-  const relation=/\b(?:above|below|inside|within|around|over|left of|right of|on either side of|on both sides of)\b|ভিতরে|উপরে|নিচে|চারপাশে|বামে|ডানে|अंदर|ऊपर|नीचे|चारों ओर|बाईं ओर|दाईं ओर/iu;
-  return marker.test(prompt)&&(/[;,]/u.test(prompt)||relation.test(prompt)||/compose:/iu.test(prompt));
+  const relation=/\b(?:above|below|inside|within|around|over|left of|right of|on either side of|on both sides of|behind|in front of|resting on)\b|পিছনে|সামনে|উপর বসানো|पीछे|सामने|पर रखा|ভিতরে|উপরে|নিচে|চারপাশে|বামে|ডানে|अंदर|ऊपर|नीचे|चारों ओर|बाईं ओर|दाईं ओर/iu;
+  if(marker.test(prompt)&&(/[;,]/u.test(prompt)||relation.test(prompt)||/compose:/iu.test(prompt)))return true;
+  // Natural "with" brief opts into composition ONLY with an explicit named
+  // structural root, multiple clauses and a spatial relation. Ordinary
+  // catalogue prompts (dog with a collar) continue through the old parser.
+  return /\bwith\b/iu.test(prompt)&&/\bnamed\s+[\p{L}\p{M}\p{N} -]+[;,]/iu.test(prompt)&&relation.test(prompt);
 }
 export function parseOpenVectorPrompt(prompt:string):OpenVectorBlueprint {
   const original=prompt.normalize('NFKC').trim();
@@ -74,46 +88,59 @@ export function parseOpenVectorPrompt(prompt:string):OpenVectorBlueprint {
   let source=norm(original.slice(marker.index+marker[0].length));
   for(const [from,to] of Object.entries(ALIASES).sort((a,b)=>b[0].length-a[0].length))
     source=source.replaceAll(from,to);
+  let lighting:LightDirection|undefined;
+  const lightingClause=/[;,]\s*lighting\s*:\s*([^;,]+)\s*$/u.exec(source);
+  if(lightingClause){
+    const direction=lightingClause[1].trim().replace(/\s+/g,'-') as LightDirection;
+    if(!Object.prototype.hasOwnProperty.call(LIGHT_ANGLES,direction))throw Error('Lighting must be upper-left, upper-right, lower-left or lower-right.');
+    lighting=direction;source=source.slice(0,lightingClause.index);
+  }
   const clauses=source.split(/\s*;\s*|\s*,\s*|\s+and\s+(?=(?:(?:one|two|three|four|five|six|\d+)\s+)?(?:a |an |the )?(?:[a-z]+\s+)?(?:dome|ring|leaf|leaves|spire|terrace|vessel|pipe|panel|gear|arch|wing|ribbon|disc|beam|petal|capsule)s?\b)/u).map(s=>s.trim().replace(/^(?:and|with)\s+/,'')).filter(Boolean);
   if(clauses.length<2||clauses.length>12)throw Error('Use 2–12 clauses, separated by semicolons, with one independently positioned form in each.');
   const parts:OpenVectorPart[]=[];
   for(let index=0;index<clauses.length;index++){
     const clause=clauses[index];
-    const match=/\b(on either side of|on both sides of|either side of|left of|right of|above|below|inside|within|around|over|on top of)\b/u.exec(clause);
+    const match=/\b(on either side of|on both sides of|either side of|left of|right of|above|below|inside|within|around|over|on top of|behind|in front of|resting on)\b/u.exec(clause);
     const partText=(match?clause.slice(0,match.index):clause).trim();
-    const form=formOf(partText);
-    if(!form)throw Error('Unsupported structural form in clause: '+partText.slice(0,90));
+    const labelMatch=/\b(?:named|as|called)\s+([\p{L}\p{M}\p{N} -]+)$/u.exec(partText);
+    const descriptor=labelMatch?partText.slice(0,labelMatch.index):partText;
+    const form=formOf(descriptor);
+    if(!form)throw Error('Unsupported structural form in clause: '+descriptor.slice(0,90));
     if(index>0&&!match)throw Error('Locate each new part relative to an earlier named part: '+partText.slice(0,90));
     if(index===0&&match)throw Error('Start with the root form before placing related parts.');
-    const labelMatch=/\b(?:named|as|called)\s+([\p{L}\p{N} -]+)$/u.exec(partText);
     const label=(labelMatch?.[1]??form).trim(), id='part-'+(index+1);
+    const material=MATERIALS.find(m=>wordmatch(descriptor,m));
+    const radial=wordmatch(descriptor,'radial')||wordmatch(descriptor,'outward');
     if(parts.some(p=>norm(p.label)===norm(label)))throw Error('Give repeated form types distinct names (e.g. "panel named side panel").');
-    const countMatch=partText.split(/\s+/).find(w=>words[w]!==undefined||/^\d+$/.test(w));
+    const countMatch=descriptor.split(/\s+/).find(w=>words[w]!==undefined||/^\d+$/.test(w));
     let count=countMatch?words[countMatch]??Number(countMatch):1;
-    const color=partText.match(/#[0-9a-f]{6}\b/i)?.[0]??Object.entries(colors).find(([word])=>wordmatch(partText,word))?.[1]??palette[index%palette.length];
-    const relation:Relation=match?/either side|both sides/i.test(match[0])?'either-side':match[0]==='left of'?'left':match[0]==='right of'?'right':match[0]==='within'?'inside':match[0]==='on top of'?'above':match[0] as Relation:'center';
+    const color=descriptor.match(/#[0-9a-f]{6}\b/i)?.[0]??Object.entries(colors).find(([word])=>wordmatch(descriptor,word))?.[1]??palette[index%palette.length];
+    const relation:Relation=match?/either side|both sides/i.test(match[0])?'either-side':match[0]==='left of'?'left':match[0]==='right of'?'right':match[0]==='within'?'inside':match[0]==='on top of'?'above':match[0]==='in front of'?'in-front':match[0]==='resting on'?'resting-on':match[0] as Relation:'center';
     if(relation==='either-side'&&!countMatch)count=2;
     const targetText=match?clause.slice(match.index+match[0].length).replace(/^(?:the|a|an)\s+/,'').trim().replace(/[.。]$/,''):'';
     const target=match?parts.filter(p=>norm(p.label)===targetText||p.form===targetText):[];
     if(match&&target.length!==1)throw Error('Relative target must name one earlier part: '+targetText.slice(0,90));
     let [width,height]=DEFAULTS[form];
-    if(/\bwide\b/.test(partText))width*=1.25;
-    if(/\btall\b/.test(partText))height*=1.25;
-    if(/\bsmall\b/.test(partText)){width*=.72;height*=.72;}
-    if(/\blarge\b/.test(partText)){width*=1.2;height*=1.2;}
-    parts.push({id,label,form,color,relation,count,width,height,...(target[0]?{target:target[0].id}:{})});
+    if(/\bwide\b/.test(descriptor))width*=1.25;
+    if(/\btall\b/.test(descriptor))height*=1.25;
+    if(/\bsmall\b/.test(descriptor)){width*=.72;height*=.72;}
+    if(/\blarge\b/.test(descriptor)){width*=1.2;height*=1.2;}
+    parts.push({id,label,form,color,relation,count,width,height,...(material?{material}:{}),...(radial?{radial:true}:{}),...(target[0]?{target:target[0].id}:{})});
   }
-  return {version:1,title,parts};
+  return {version:1,title,parts,...(lighting?{lighting}:{})};
 }
 function validateBlueprint(bp:OpenVectorBlueprint){
   if(!bp||bp.version!==1||typeof bp.title!=='string'||!bp.title.trim()||bp.title.length>100||!Array.isArray(bp.parts)||bp.parts.length<2||bp.parts.length>12)
     throw Error('Composition needs 2–12 named parts.');
+  if(bp.lighting!==undefined&&!Object.prototype.hasOwnProperty.call(LIGHT_ANGLES,bp.lighting))throw Error('Invalid lighting direction.');
   const ids=new Set<string>();const labels=new Set<string>();
   for(const [index,p] of bp.parts.entries()){
     if(!p||!ID.test(p.id)||ids.has(p.id)||typeof p.label!=='string'||!p.label.trim()||p.label.length>50||labels.has(norm(p.label))||!FORMS.includes(p.form)||!HEX.test(p.color)||!RELATIONS.includes(p.relation))
       throw Error('Invalid or duplicate structural part.');
     if(!Number.isInteger(p.count??1)||!finite(p.count??1,1,6)||p.width!==undefined&&!finite(p.width,20,600)||p.height!==undefined&&!finite(p.height,20,600)||p.angle!==undefined&&!finite(p.angle,-180,180))
       throw Error('Invalid part size, rotation or repetition count.');
+    if(p.material!==undefined&&!MATERIALS.includes(p.material)||p.radial!==undefined&&typeof p.radial!=='boolean'||p.radial&&(p.relation!=='around'||(p.count??1)<2))
+      throw Error('Radial orientation needs two or more surrounding parts; material must be supported.');
     if(index===0&&(p.relation!=='center'||p.target!==undefined||(p.count??1)!==1)||index>0&&(p.relation==='center'||!p.target||!ids.has(p.target))||p.relation==='either-side'&&(p.count??1)!==2)
       throw Error('A composition has one root and each following part addresses an earlier part; either-side needs two copies.');
     if(p.form==='custom'){
@@ -231,7 +258,28 @@ function drawForm(part:OpenVectorPart):LocalPath[]{
     case 'custom':return (part.custom??[]).map((p,i)=>({...p,name:'authored contour '+(i+1),fill:p.closed?p.fill??c:'none',stroke:p.stroke??(p.closed?'none':s),width:p.width??(p.closed?0:2.5)}));
   }
 }
-type Instance={part:OpenVectorPart;copy:number;box:Box;paths:LocalPath[]};
+/** Reusable material finish in native editable gradient stops. A gradient
+ * refers to the actual part colour, never a catalogue-specific palette. */
+function materialGradient(part:OpenVectorPart,lightDirection:LightDirection|undefined,path:LocalPath):VectorGradient|undefined{
+ if((!part.material&&!lightDirection)||!path.closed||path.fill.toLowerCase()!==part.color.toLowerCase())return;
+ const c=part.color,material=part.material??'matte',angle=LIGHT_ANGLES[lightDirection??'upper-left'];
+ const highlight=(k:number)=>mix(c,'#faf3de',k),shadow=(k:number)=>mix(c,'#243447',k);
+ switch(material){
+  case 'metal':return {kind:'linear',angle,stops:[{offset:0,color:shadow(.25)},{offset:.16,color:highlight(.65)},{offset:.31,color:c},{offset:.56,color:shadow(.36)},{offset:.77,color:highlight(.34)},{offset:1,color:shadow(.46)}]};
+  case 'glass':return {kind:'linear',angle,stops:[{offset:0,color:highlight(.64),opacity:.94},{offset:.24,color:highlight(.24),opacity:.62},{offset:.48,color:c,opacity:.52},{offset:.78,color:shadow(.11),opacity:.72},{offset:1,color:shadow(.32),opacity:.96}]};
+  case 'ceramic':return {kind:'linear',angle,stops:[{offset:0,color:highlight(.45)},{offset:.38,color:c},{offset:.73,color:shadow(.13)},{offset:1,color:shadow(.32)}]};
+  case 'organic':return {kind:'linear',angle,stops:[{offset:0,color:highlight(.47)},{offset:.48,color:c},{offset:.82,color:shadow(.22)},{offset:1,color:shadow(.40)}]};
+  case 'matte':return {kind:'linear',angle,stops:[{offset:0,color:highlight(.25)},{offset:.52,color:c},{offset:1,color:shadow(.25)}]};
+ }
+}
+function styledForms(part:OpenVectorPart,lighting:LightDirection|undefined):LocalPath[]{
+ const rows=drawForm(part);
+ if(!part.material&&!lighting)return rows;
+ // Replace heavy decorative flat crescents, not rims/veins/structural geometry.
+ const replaced=new Set(['shade crescent','shaded wall','lower crescent','fold shadow','recessed fold']);
+ return rows.filter(p=>!replaced.has(p.name));
+}
+type Instance={part:OpenVectorPart;copy:number;box:Box;paths:LocalPath[];depth:number;angle:number};
 function size(part:OpenVectorPart):[number,number]{return [part.width??DEFAULTS[part.form][0],part.height??DEFAULTS[part.form][1]]}
 const bounds=(boxes:Box[])=>({left:Math.min(...boxes.map(b=>b.x-b.w/2)),right:Math.max(...boxes.map(b=>b.x+b.w/2)),top:Math.min(...boxes.map(b=>b.y-b.h/2)),bottom:Math.max(...boxes.map(b=>b.y+b.h/2))});
 function layout(bp:OpenVectorBlueprint):Instance[]{
@@ -242,7 +290,7 @@ function layout(bp:OpenVectorBlueprint):Instance[]{
     if(part.relation!=='center'&&related.length!==1)throw Error('Attach to an individual part, not a repeated group.');
     const target=related[0]?.box??{x:0,y:0,w:0,h:0};
     for(let i=0;i<count;i++){
-      const b:Box={x:target.x,y:target.y,w,h};const gap=17;
+      const b:Box={x:target.x,y:target.y,w,h};const gap=17;let angle=part.angle??0;
       const row=(i-(count-1)/2)*(w+gap),column=(i-(count-1)/2)*(h+gap);
       switch(part.relation){
         case 'center':break;
@@ -257,19 +305,54 @@ function layout(bp:OpenVectorBlueprint):Instance[]{
           b.y+=target.h*.04;break;
         }
         case 'around':{
-          const a=(i/count)*Math.PI*2-Math.PI/2;
-          b.x+=Math.cos(a)*(target.w/2+w/2+gap);b.y+=Math.sin(a)*(target.h/2+h/2+gap);break;
+          if(count===1&&(part.form==='ring'||part.form==='gear')){
+            // The annular form's actual inner contour needs to surround the
+            // prior target, with margin, rather than occupy one orbit slot.
+            b.w=Math.max(w,(target.w+gap*2)/.54);
+            b.h=Math.max(h,(target.h+gap*2)/.48);
+          }else{
+            if(count===1)throw Error('A single surrounding part must be a ring/gear; use two or more orbiting parts or state a directional relation.');
+            const a=(i/count)*Math.PI*2-Math.PI/2;
+            b.x+=Math.cos(a)*(target.w/2+w/2+gap);b.y+=Math.sin(a)*(target.h/2+h/2+gap);
+            if(part.radial)angle+=(a*180/Math.PI+90);
+          }
+          break;
+        }
+        case 'behind':{
+          // Explicit depth uses a partially occluded, slightly smaller object
+          // that projects above the target. It never becomes a canvas plate.
+          b.w=w*.76;b.h=h*.76;
+          b.x+=target.w*.40+row*.55;
+          b.y-=target.h/2-b.h*.18;
+          break;
+        }
+        case 'in-front':{
+          const f=Math.min(1.08,target.w*.52/w,target.h*1.65/h);
+          b.w=w*f;b.h=h*f;
+          b.x-=target.w*.39-row*.55;
+          b.y+=target.h/2-b.h*.16;
+          break;
+        }
+        case 'resting-on':{
+          // A contact relationship, distinct from the floating "above".
+          b.x+=row;
+          const targetTop=Math.min(...related[0].paths.flatMap(p=>transformNodes(p.nodes,target,related[0].angle,1,0,0).map(n=>n.y)));
+          const baseY=Math.max(...drawForm(part).flatMap(p=>transformNodes(p.nodes,{...b,y:0},part.angle??0,1,0,0).map(n=>n.y)));
+          // Use actual projected contour anchors rather than a nominal box.
+          // A tiny overlap avoids an antialiasing hairline between surfaces.
+          b.y=targetTop-baseY+Math.min(2,h*.01);
+          break;
         }
         case 'over':{
           const f=Math.min(1,target.w*.65/(w*count+gap*(count-1)),target.h*.65/h);
           b.w=w*f;b.h=h*f;b.x+=(i-(count-1)/2)*(b.w+gap*f);break;
         }
       }
-      instances.push({part,copy:i,box:b,paths:drawForm(part)});
+      instances.push({part,copy:i,box:b,paths:styledForms(part,bp.lighting),angle,depth:(related[0]?.depth??0)+(part.relation==='behind'?-1:part.relation==='in-front'?1:0)});
     }
   }
   if(instances.length>20)throw Error('Illustration exceeds 20 independent native object layers.');
-  return instances;
+  return instances.sort((a,b)=>a.depth-b.depth);
 }
 function transformNodes(nodes:VectorNode[],box:Box,angle:number,scale:number,ox:number,oy:number):VectorNode[]{
  const a=angle*Math.PI/180,cs=Math.cos(a),sn=Math.sin(a);
@@ -290,7 +373,7 @@ function signedArea(nodes:VectorNode[]){
  * part-name list. Verifies all requested instances, visible paint and
  * geometry, holes, independent editable identity, and spatial relationships. */
 export function critiqueOpenVectorDirection(bp:OpenVectorBlueprint,direction:VectorDrawingDirection):string[]{
- const errors:string[]=[]; const paths=direction.commands.flatMap(c=>c.kind==='path'?[c.path]:[]);
+ const errors:string[]=[]; const projected=bp.parts.some(p=>p.radial)?layout(bp):[]; const paths=direction.commands.flatMap(c=>c.kind==='path'?[c.path]:[]);
  const own=(id:string)=>paths.filter(p=>p.pathId?.startsWith(id+'-'));
  if(!paths.length||paths.length>220)errors.push('Path count exceeds bounded editable geometry.');
  const allIds=new Set<string>();
@@ -306,6 +389,38 @@ export function critiqueOpenVectorDirection(bp:OpenVectorBlueprint,direction:Vec
    const count=part.count??1;
    const groups=Array.from({length:count},(_,i)=>own(part.id+'-'+i));
    if(groups.some(g=>g.length===0||!generatedArtworkFootprint({title:bp.title,paths:g}))){errors.push('Missing visible structural instance '+part.id);continue;}
+   // Compare with the requested colour/part identity, not the output's
+   // self-reported palette or number of commands.
+   for(const [i,g] of groups.entries()){
+     const id=part.id+'-'+i;
+     if(!direction.parts?.some(p=>p.id===id))errors.push('Missing independent identity '+id);
+     const paints=new Set(g.filter(p=>generatedArtworkFootprint({title:bp.title,paths:[p]})).flatMap(p=>[p.fill,p.stroke].map(c=>c.toLowerCase())).filter(c=>c!=='none'));
+     const required=part.form==='custom'?[...new Set((part.custom??[]).flatMap(p=>[p.closed?p.fill??part.color:undefined,p.stroke].filter((c):c is string=>typeof c==='string'&&c!=='none')))] : [part.color];
+     if(required.some(c=>!paints.has(c.toLowerCase())))errors.push('Requested part colour missing: '+id);
+     if(part.radial){
+       const expected=projected.find(x=>x.part.id===part.id&&x.copy===i);
+       const actual=g.find(p=>p.pathId===id+'-0');
+       const local=expected?.paths[0]?.nodes;
+       if(!expected||!actual||!local||local.length!==actual.nodes.length)errors.push('Radial orientation geometry missing: '+id);
+       else{
+         const first=local[0];
+         const j=local.reduce((best,n,k)=>Math.hypot(n.x-first.x,n.y-first.y)>Math.hypot(local[best].x-first.x,local[best].y-first.y)?k:best,0);
+         const goal=transformNodes(local,expected.box,expected.angle,1,0,0);
+         const a=actual.nodes[0],b=actual.nodes[j],c=goal[0],d=goal[j];
+         const ax=b.x-a.x,ay=b.y-a.y,gx=d.x-c.x,gy=d.y-c.y;
+         const dot=(ax*gx+ay*gy)/(Math.hypot(ax,ay)*Math.hypot(gx,gy));
+         if(!Number.isFinite(dot)||dot<Math.cos(6*Math.PI/180))errors.push('Radial orientation differs from requested orbit: '+id);
+       }
+     }
+     if(part.material||bp.lighting){
+       const base=g.filter(p=>p.closed&&p.fill.toLowerCase()===part.color.toLowerCase());
+       const angle=LIGHT_ANGLES[bp.lighting??'upper-left'];
+       if(!base.length||base.some(p=>p.gradient?.kind!=='linear'||p.gradient.angle!==angle||!p.gradient.stops.some(s=>s.color.toLowerCase()===part.color.toLowerCase())))
+         errors.push('Requested native material/lighting missing: '+id);
+       if(part.material==='glass'&&!base.some(p=>p.gradient?.kind==='linear'&&p.gradient.stops.some(s=>(s.opacity??1)<.8)))
+         errors.push('Requested glass transmission missing: '+id);
+     }
+   }
    if(part.form==='ring'||part.form==='gear'){
       if(groups.some(g=>!g.some(p=>p.fillRule==='evenodd'&&p.contours?.length)))errors.push('Open annular form lost its hole');
    }
@@ -321,7 +436,31 @@ export function critiqueOpenVectorDirection(bp:OpenVectorBlueprint,direction:Vec
       case 'right':if(x<=tc.x)errors.push('Right relationship failed');break;
       case 'inside':if(e.left<target.left||e.top<target.top||e.right>target.right||e.bottom>target.bottom)errors.push('Contained form escapes target');break;
       case 'over':if(x<target.left||x>target.right||y<target.top||y>target.bottom)errors.push('Overlay centre escapes target');break;
-      case 'around':if(x>target.left&&x<target.right&&y>target.top&&y<target.bottom)errors.push('Orbit part lies inside target');break;
+      case 'behind':case 'in-front':{
+        const id=group[0].pathId!.split('-').slice(0,-1).join('-');
+        const ownZ=direction.parts?.find(p=>p.id===id)?.zIndex;
+        const targetZ=direction.parts?.find(p=>p.id===part.target+'-0')?.zIndex;
+        const originalTargetPaths=own(part.target+'-0');
+        const a=paths.indexOf(group[0]),b=paths.indexOf(originalTargetPaths[0]);
+        if(ownZ===undefined||targetZ===undefined||(part.relation==='behind'?(ownZ>=targetZ||a>=b):(ownZ<=targetZ||a<=b)))errors.push('Depth paint order failed');
+        const overlapX=Math.min(e.right,target.right)-Math.max(e.left,target.left),overlapY=Math.min(e.bottom,target.bottom)-Math.max(e.top,target.top);
+        if(overlapX<=0||overlapY<=0)errors.push('Depth relation has no projected overlap');
+        if(part.relation==='behind'&&e.top>=target.top&&e.left>=target.left&&e.right<=target.right&&e.bottom<=target.bottom)errors.push('Rear object entirely occluded by target bounds');
+        break;
+      }
+      case 'resting-on':{
+        const gap=target.top-e.bottom;
+        if(Math.abs(gap)>Math.max(12,(e.bottom-e.top)*.16)||Math.min(e.right,target.right)<=Math.max(e.left,target.left))errors.push('Resting contact relationship failed');
+        break;
+      }
+      case 'around':
+        if(count===1&&(part.form==='ring'||part.form==='gear')){
+          const hole=group.find(p=>p.fillRule==='evenodd'&&p.contours?.length)?.contours?.[0];
+          const opening=hole?pathExtent([{name:'opening',nodes:hole,closed:true,fill:'none',stroke:'none',width:0}]):undefined;
+          if(!opening||opening.left>target.left||opening.right<target.right||opening.top>target.top||opening.bottom<target.bottom)
+            errors.push('Surrounding annular opening does not enclose target');
+        }else if(x>target.left&&x<target.right&&y>target.top&&y<target.bottom)errors.push('Orbit part lies inside target');
+        break;
      }
    }
    if(part.relation==='either-side'){
@@ -336,17 +475,17 @@ export function critiqueOpenVectorDirection(bp:OpenVectorBlueprint,direction:Vec
 }
 export function compileOpenVectorBlueprint(bp:OpenVectorBlueprint):VectorDrawingDirection{
  validateBlueprint(bp);const instances=layout(bp);
- const enclosing=instances.map(i=>{const a=(i.part.angle??0)*Math.PI/180,cs=Math.abs(Math.cos(a)),sn=Math.abs(Math.sin(a));return {...i.box,w:i.box.w*cs+i.box.h*sn,h:i.box.w*sn+i.box.h*cs}});
+ const enclosing=instances.map(i=>{const a=i.angle*Math.PI/180,cs=Math.abs(Math.cos(a)),sn=Math.abs(Math.sin(a));return {...i.box,w:i.box.w*cs+i.box.h*sn,h:i.box.w*sn+i.box.h*cs}});
  const e=bounds(enclosing),scale=Math.min(840/Math.max(1,e.right-e.left),840/Math.max(1,e.bottom-e.top)),ox=500-(e.left+e.right)*scale/2,oy=500-(e.top+e.bottom)*scale/2;
  const paths:VectorPath[]=[],parts:VectorPartDirection[]=[],groups:NonNullable<VectorGraphic['groups']>=[];
  for(const [z,i] of instances.entries()){
    const id=i.part.id+'-'+i.copy,name=titlecase(i.part.label)+(i.part.count&&i.part.count>1?' '+(i.copy+1):'');
    const rows=i.paths.map((p,j):VectorPath=>({
-     name:name+' / '+p.name,pathId:id+'-'+j,nodes:transformNodes(p.nodes,i.box,i.part.angle??0,scale,ox,oy),closed:p.closed,fill:p.fill,stroke:p.stroke,width:Math.max(0,Math.min(80,p.width*Math.min(i.box.w,i.box.h)*scale/100)),...(p.contours?{contours:p.contours.map(nodes=>transformNodes(nodes,i.box,i.part.angle??0,scale,ox,oy)),fillRule:'evenodd'}:{}),
+     name:name+' / '+p.name,pathId:id+'-'+j,nodes:transformNodes(p.nodes,i.box,i.angle,scale,ox,oy),closed:p.closed,fill:p.fill,stroke:p.stroke,...(materialGradient(i.part,bp.lighting,p)?{gradient:materialGradient(i.part,bp.lighting,p)}:{}),width:Math.max(0,Math.min(80,p.width*Math.min(i.box.w,i.box.h)*scale/100)),...(p.contours?{contours:p.contours.map(nodes=>transformNodes(nodes,i.box,i.angle,scale,ox,oy)),fillRule:'evenodd'}:{}),
    }));
    paths.push(...rows);
    if(rows.length>1)groups.push({id:'group-'+id,name,members:rows.map(p=>p.pathId!)});
-   parts.push({id,name,role:z===0?'subject':'detail',zIndex:z,animation:{kind:z===0?'fade':'rise',delaySec:Math.min(.75,z*.06),durationSec:.32,easing:'ease-out'}});
+   parts.push({id,name,role:i.part.id===bp.parts[0].id?'subject':'detail',zIndex:z,animation:{kind:i.part.id===bp.parts[0].id?'fade':'rise',delaySec:Math.min(.75,z*.06),durationSec:.32,easing:'ease-out'}});
  }
  const direction:VectorDrawingDirection={version:1,title:bp.title,description:'Transparent procedural illustration built from independently editable structural forms.',commands:paths.map(path=>({kind:'path',path})),parts,...(groups.length?{groups}:{})};
  const errors=critiqueOpenVectorDirection(bp,direction);if(errors.length)throw Error(errors.join('; '));
@@ -357,6 +496,13 @@ export function compileOpenVectorBlueprint(bp:OpenVectorBlueprint):VectorDrawing
 export function planOpenVectorComposition(prompt:string|OpenVectorBlueprint):OpenVectorResult{
  try{
   const bp=typeof prompt==='string'?parseOpenVectorPrompt(prompt):prompt;
-  return {ok:true,blueprint:bp,direction:compileOpenVectorBlueprint(bp)};
+  const direction=compileOpenVectorBlueprint(bp);
+  // A title is not a semantic guarantee. We can verify explicitly described
+  // forms, not that the assembled object is the intended named subject.
+  const issues:string[]=[];
+  if(/observator|মানমন্দির|वेधशाला/iu.test(bp.title)&&!bp.parts.some(p=>/telescope|দূরবীক্ষণ|दूरबीन/i.test(p.label)))
+    issues.push('Observatory title implies a recognizable viewing instrument; described parts do not name its telescope.');
+  direction.description=issues.length?'Partial structural draft: '+issues.join(' '):'Editable structural illustration; named real-world subject recognition not assessed.';
+  return {ok:true,blueprint:bp,direction,semanticFidelity:{status:issues.length?'partial':'structure-only',issues,visualRecognition:'not-assessed'}};
  }catch(error){return {ok:false,reason:error instanceof Error?error.message:'Unsupported compositional specification'};}
 }

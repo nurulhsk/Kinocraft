@@ -680,7 +680,7 @@ export class VoxScoreAudioEngine {
       this.vocalPocketFilter.gain.value = 0;
 
       this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.value = 0.4;
+      this.masterGain.gain.value = 0; // start muted until the first evaluated reaction
 
       this.compressor = this.ctx.createDynamicsCompressor();
       this.compressor.threshold.value = -14;
@@ -1015,7 +1015,7 @@ export class VoxScoreAudioEngine {
     if (!this.ctx || !this.masterGain || !this.vocalPocketFilter || !this.toneFilter) return;
 
     const now = scheduledTime ?? this.ctx.currentTime;
-    const tc = immediate ? 0.015 : reaction.phase === 'speech-duck' ? 0.045 : 0.12;
+    const tc = reaction.phase === 'speech-duck' ? 0.025 : 0.12;
     const gainValue =
       this.activeMode === 'custom'
         ? (Number.isFinite(reaction.targetGain)?Math.max(0,Math.min(1,reaction.targetGain)):0)
@@ -1029,7 +1029,8 @@ export class VoxScoreAudioEngine {
       this.driveAllBeds(reaction.timeSec);
     }
 
-    this.masterGain.gain.setTargetAtTime(gainValue, now, tc);
+    if(immediate)this.masterGain.gain.setValueAtTime(gainValue,now);
+    else this.masterGain.gain.setTargetAtTime(gainValue, now, tc);
     this.vocalPocketFilter.gain.setTargetAtTime(reaction.vocalPocketCutDb, now, tc);
     this.vocalPocketFilter.frequency.setTargetAtTime(reaction.pocketFrequencyHz??2200,now,tc);
     this.vocalPocketFilter.Q.setTargetAtTime(reaction.pocketQ??1.4,now,tc);

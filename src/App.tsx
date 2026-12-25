@@ -2,16 +2,16 @@ import { layerShortcutAction, shouldIgnoreEditorShortcut } from './utils/editorS
 import {directOfflineEditorialScenes} from './utils/offlineIntelligence';
 import {assertGeneratedScenes} from './utils/pulseGenerationSafety';
 import {directPulseMusic} from './utils/pulseMusicDirection';
-import {directPulseAudio} from './utils/pulseAudioDirection';
+import {enforcePulseFoleyPolicy,finalizePulseFoley} from './utils/pulseFoleyPolicy';
 import {planPulseEmotion} from './utils/pulseEmotion';
 import { recordPulseCorrection } from './utils/pulsePreferences';
 import { createProjectHistory, projectHistoryReducer, undoTarget, redoTarget } from './utils/projectHistory';
-import {handDeleteScene,prepareGeneratedTimelineCommit,preserveManualEdits} from './utils/pulseUiCommit';
+import {handDeleteScene,prepareGeneratedTimelineCommit,prepareVoiceoverTimelineCommit,preserveManualEdits} from './utils/pulseUiCommit';
 import {applyGeneratedProjectCommit,applyHandElementPatch,duplicateHandLayer,duplicateSceneLayers,markManualFields,pasteHandLayer,placeLibraryLayer} from './utils/manualEdit';
 import {claimGenBuild,GenBuildAlreadyRunning,GenBuildCancelled,genProgressIsFinal,nextGenProgress,raceGenBuild,releaseGenBuild,yieldToPaint,type GenBuildToken,type GenProgress} from './utils/genProgress';
 import {GenProgressBar} from './components/GenProgressBar';
 import { KinoAgentWindow } from './components/KinoAgentBar';
-import { AgentDecisionCache, createOllamaAgentModel, runAgentLoop, type AgentModel } from './utils/kinoAgent';
+import { AgentDecisionCache, createOllamaAgentModel, runAgentLoop, isSelectionScopedCommand, type AgentModel } from './utils/kinoAgent';
 import { agentResultSummary, applyAgentBgm, applyAgentCaptions, fillAgentArt, spliceRebuiltScenes } from './utils/kinoAgentHost';
 import {enhanceGeneratedScenes} from './optional/repoLinks/pulseBridge';
 import {cachedModelArt,cachedQwenPlan,diagnoseQwen,illustrateMissingSubjects,modelSubjectIsKnown,qwenPlanCoverageMessage,resolveQwenPlan,type ModelArt,type ModelScenePlan} from './optional/repoLinks/qwenModel';
@@ -474,13 +474,14 @@ export default function App() {
   const agentCacheRef = useRef(new AgentDecisionCache());
   const runAgent = useCallback(async (command: string, onProgress: (msg: string) => void): Promise<string> => {
     const scenes = activeProject.scenes;
+    const scopedSelection = isSelectionScopedCommand(command);
     const legacy=pulseDirectorMode==='legacy-qwen';
     if (legacy&&!agentModelRef.current) agentModelRef.current = createOllamaAgentModel();
     let result;
     try {
       result = await runAgentLoop(scenes as never, {
         command, model: legacy?agentModelRef.current??undefined:undefined, cache: legacy?agentCacheRef.current:undefined,
-        currentScene: safeSceneIndex, onProgress,
+        currentScene: safeSceneIndex, selectedLayerId: selectedElementId, onProgress,
         aspect: aspectRatioValue(activeProject.aspectRatio),
         showCaptions: activeProject.showCaptions,
       });
@@ -492,7 +493,7 @@ export default function App() {
       return legacy? `That command needs local Qwen3 4B — ${error instanceof Error ? error.message : String(error)}. Nothing was changed.` : 'That command is unavailable in offline editing mode. Try a direct editing command or explicitly select legacy Qwen in PulseCut. Nothing was changed.';
     }
     if (!result.actions.length) return agentResultSummary(result as never);
-    const art = await fillAgentArt(result.scenes as Scene[], {
+    const art = scopedSelection ? {scenes: result.scenes as Scene[], filled: [], unfilled: []} : await fillAgentArt(result.scenes as Scene[], {
       onProgress,
       ...(legacy?{drawVector: async (name:string) => {
         const ctl = new AbortController();
@@ -556,7 +557,7 @@ export default function App() {
           } else {
             const bridged = enhanceGeneratedScenes(finalScenes, activeProject.aspectRatio,
               { voice: voiceTimingOf(activeProject.voiceover), modelPlan: directed.modelPlan, modelArt: directed.modelArt });
-            const rebuiltAll = directPulseAudio(preserveManualEdits(finalScenes, bridged.scenes));
+            const rebuiltAll = preserveManualEdits(finalScenes, finalizePulseFoley(bridged.scenes,false));
             const spliced = spliceRebuiltScenes(finalScenes, rebuiltAll, wanted);
             finalScenes = spliced.scenes; rebuilt = spliced.rebuilt;
             if (!rebuilt.length) rebuildNote = 'PulseCut returned the same scene — nothing to replace';
@@ -571,7 +572,7 @@ export default function App() {
     }
     if(activeProjectLatest.current!==activeProject)return 'Project changed during the command — existing timeline was preserved.';
     setIsPlaying(false);
-    mutateActiveProject(proj => proj!==activeProject?proj:({
+    mutateActiveProject(proj => proj!==activeProject?proj:scopedSelection?{...proj, scenes: finalScenes}:({
       ...proj,
       scenes: finalScenes,
       backgroundMusic: applyAgentBgm(
@@ -581,7 +582,7 @@ export default function App() {
     }));
     const summary = agentResultSummary(result as never, art, rebuilt);
     return rebuildNote ? `${summary} — ${rebuildNote}` : summary;
-  }, [activeProject.scenes, activeProject.id, activeProject.aspectRatio, activeProject.voiceover, activeProject.showCaptions, safeSceneIndex, mutateActiveProject, reportGenProgress, pulseDirectorMode]);
+  }, [activeProject.scenes, activeProject.id, activeProject.aspectRatio, activeProject.voiceover, activeProject.showCaptions, safeSceneIndex, selectedElementId, mutateActiveProject, reportGenProgress, pulseDirectorMode]);
 
   // Repo-tools apply step: camera + transition plan applied to the
   // editor's own scenes through the normal undoable project update.
@@ -1406,7 +1407,7 @@ export default function App() {
         reportGenProgress('Composing legacy scenes…',0,scenes.length);
         await yieldToPaint();check();
         const bridged=enhanceGeneratedScenes(scenes,current.aspectRatio,{voice:voiceTimingOf(options.voiceover),modelPlan:directed.modelPlan,modelArt:directed.modelArt});
-        directedScenes=options.enableAutoFoley?directPulseAudio(bridged.scenes):bridged.scenes;
+        directedScenes=finalizePulseFoley(bridged.scenes,options.enableAutoFoley===true);
         if(options.autoMusic){
           try{music=directPulseMusic(directedScenes,planPulseEmotion(directedScenes),true,current.backgroundMusic,current.audioTrackId,bridged.bgmPlan);}
           catch(error){console.warn('Optional legacy music retained previous settings',error);}
@@ -1417,30 +1418,21 @@ export default function App() {
         if(!local.quality.ok)throw Error('Offline direction needs review: '+local.quality.issues.slice(0,4).join('; ')+'. Existing timeline was preserved.');
         directedScenes=local.scenes;summary=local.summary;
       }
-      if(options.mode==='offline' || !options.enableAutoFoley){
-        // Automatic visual generation must not silently introduce audible
-        // cue metadata. Previously authored/manual material is restored below
-        // by prepareGeneratedTimelineCommit, and project music is untouched.
-        directedScenes=directedScenes.map(({pulseAudioMix,bgmSectionGain,...scene})=>({
-          ...scene,elements:scene.elements.map(({soundFx,...element})=>element)
-        }));
-      }
+      // Offline direction has no automatic Foley opt-in. Legacy direction has
+      // already been gated above, including explicit silence/non-event lines.
+      if(options.mode==='offline')directedScenes=enforcePulseFoleyPolicy(directedScenes,false);
       if(options.mode==='offline' && (directedScenes.length!==scenes.length||
         directedScenes.some((scene,i)=>scene.id!==scenes[i].id||scene.caption!==scenes[i].caption||
           scene.duration!==scenes[i].duration||
           JSON.stringify(scene.captionWindow)!==JSON.stringify(scenes[i].captionWindow)))){
         throw Error('Offline direction changed scene identity or authored timing. Existing timeline was preserved.');
       }
-      // Exact caption/rational-duration checks remain in the existing actual
-      // generation gate. In voice mode manual preservation must not move or
-      // extend the authored narration; reject incompatible edits safely.
+      // Explicit voiceover Build Scenes replaces the timeline and narration atomically.
+      // Script-only generation keeps its existing manual-edit preservation policy.
       assertGeneratedScenes(directedScenes,expectedDuration,cues);
-      const next=prepareGeneratedTimelineCommit(current.scenes,directedScenes,replace);
-      if(options.voiceover){
-        const actual=next.scenes.reduce((sum,s)=>sum+s.duration,0);
-        if(Math.abs(actual-expectedDuration)>.003)throw Error('Existing manual edits would change voiceover timing; existing timeline was preserved.');
-        assertGeneratedScenes(next.scenes,expectedDuration,cues);
-      }
+      const next=options.voiceover
+        ?prepareVoiceoverTimelineCommit(current.scenes,directedScenes,replace,expectedDuration,cues)
+        :prepareGeneratedTimelineCommit(current.scenes,directedScenes,replace);
       await yieldToPaint();check();
       mutateActiveProject(proj=>proj!==current?proj:applyGeneratedProjectCommit(proj,{scenes:next.scenes,...(options.voiceover?{voiceover:options.voiceover}:{}),...(music?{backgroundMusic:music,audioTrackId:music.trackId}:{})}));
       focusGeneratedTimeline(next.scenes,next.sceneIndex);
