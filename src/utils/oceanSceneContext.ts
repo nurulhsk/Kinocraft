@@ -1,7 +1,8 @@
 import type {CanvasElement} from '../types/studio';
 import {D,type Pt} from './sentenceDraw';
 import {naturalLayerGraphic} from './vectorNaturalLandscape';
-import {vectorDataUrl,type VectorPath} from './vectorForge';
+import type {VectorPath} from './vectorForge';
+import {pulseNormalizedVectorDataUrl} from './pulseNormalizedSvg';
 import type {OceanBeat} from './oceanDepthDirector';
 export type SemanticRole='subject'|'context'|'evidence'|'action'|'continuation';
 export type SemanticVisualAnchor={sourceText:string;role:SemanticRole};
@@ -30,7 +31,7 @@ export function oceanSceneContext(sceneId:string,beat:OceanBeat,index:number,zSt
   if(!paths.length)return;
   const id=sceneId+'-ocean-context-'+out.length;
   const {graphic,slot}=naturalLayerGraphic({role:'land',id:'ocean-context-'+out.length,name,paths:paths.map((path,i)=>({...path,pathId:'part-'+i})),depth:out.length});
-  const element:CanvasElement={id,type:'image',label:'PulseCut ocean · '+name,...slot,color:'#dce5ec',fontSize:16,opacity:1,animation:'none',delay:0,zIndex:zStart+out.length,diagram:true,diagramFit:'fill',vectorGraphic:graphic,imageUrl:vectorDataUrl(graphic),loopAnimation:'none',fullBleed:false};
+  const element:CanvasElement={id,type:'image',label:'PulseCut ocean · '+name,...slot,color:'#dce5ec',fontSize:16,opacity:1,animation:'none',delay:0,zIndex:zStart+out.length,diagram:true,diagramFit:'fill',vectorGraphic:graphic,imageUrl:pulseNormalizedVectorDataUrl(graphic),loopAnimation:'none',fullBleed:false};
   out.push(bindVisual(element,sourceText,role));
  };
  if(!protectedBackground){

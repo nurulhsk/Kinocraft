@@ -1,7 +1,8 @@
 import type {CanvasElement} from '../types/studio';
 import {D,type Pt} from './sentenceDraw';
 import {naturalLayerGraphic} from './vectorNaturalLandscape';
-import {vectorDataUrl,type VectorPath} from './vectorForge';
+import type {VectorPath} from './vectorForge';
+import {pulseNormalizedVectorDataUrl} from './pulseNormalizedSvg';
 import {bindVisual,type SourceLayer,type SemanticRole} from './oceanSceneContext';
 import {makeLink} from './layerLink';
 import type {OceanBeat} from './oceanDepthDirector';
@@ -20,7 +21,7 @@ export function oceanSubjectComposition(sceneId:string,caption:string,beat:Ocean
  const add=(name:string,paths:VectorPath[],sourceText:string,role:SemanticRole=beat.continued?'continuation':'subject')=>{
   const id=sceneId+'-ocean-subject-'+out.length;
   const {graphic,slot}=naturalLayerGraphic({role:'land',id:'ocean-subject-'+out.length,name,paths:paths.map((p,i)=>({...p,pathId:'part-'+i})),depth:out.length});
-  const e:CanvasElement={id,type:'image',label:'PulseCut ocean · '+name,...slot,color:'#dce9ea',fontSize:16,opacity:1,animation:'fade',animDuration:Math.min(.24,duration*.25),delay:0,zIndex:zStart+out.length,diagram:true,diagramFit:'fill',vectorGraphic:graphic,imageUrl:vectorDataUrl(graphic),loopAnimation:'none',fullBleed:false,exitAnimation:'none'};
+  const e:CanvasElement={id,type:'image',label:'PulseCut ocean · '+name,...slot,color:'#dce9ea',fontSize:16,opacity:1,animation:'fade',animDuration:Math.min(.24,duration*.25),delay:0,zIndex:zStart+out.length,diagram:true,diagramFit:'fill',vectorGraphic:graphic,imageUrl:pulseNormalizedVectorDataUrl(graphic),loopAnimation:'none',fullBleed:false,exitAnimation:'none'};
   out.push(bindVisual(e,sourceText,role));
  };
  if(beat.kind==='everest'){

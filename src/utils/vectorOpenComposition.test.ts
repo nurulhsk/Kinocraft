@@ -60,7 +60,16 @@ test('native producer composes each named environmental object into separate edi
  const native=pulseVectorSceneElements(scene,{x:0,y:0,width:100,height:100},'scene',0);
  assert.equal(native.length,9);
  assert.equal(new Set(native.map(x=>x.id)).size,9);
- assert.ok(native.every(e=>e.vectorGraphic&&e.vectorGraphic.paths.every(p=>p.pathId)&&e.imageUrl===('data:image/svg+xml;charset=utf-8,'+encodeURIComponent(vectorSvg(e.vectorGraphic)))));
+ // The PulseCut adapter's generated fill layers deliberately opt out of
+ // SVG viewport letterboxing; ordinary environmental/manual export does not.
+ for(const e of native){
+  assert.ok(e.vectorGraphic&&e.vectorGraphic.paths.every(p=>p.pathId));
+  const original=vectorSvg(e.vectorGraphic);
+  const expected=e.diagramFit==='fill'?original.replace(/^<svg(?=\s)/u,'<svg preserveAspectRatio="none"'):original;
+  assert.equal(e.imageUrl,'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(expected));
+ }
+ const core=environmentalSceneElements(direct,{x:0,y:0,width:100,height:100},'ordinary',0);
+ assert.ok(core.every(e=>e.vectorGraphic&&e.imageUrl===('data:image/svg+xml;charset=utf-8,'+encodeURIComponent(vectorSvg(e.vectorGraphic)))));
  const prior=structuredClone(native);
  const moved=structuredClone(native);
  const house=moved.find(e=>/house \/ 1$/.test(e.label))!;

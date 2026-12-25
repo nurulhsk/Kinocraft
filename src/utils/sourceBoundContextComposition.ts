@@ -4,7 +4,8 @@ import {editorialIsNegated} from './editorialLanguage';
 import {D,type Pt} from './sentenceDraw';
 import {directPulseVectorGraphic} from './pulseVectorForgeProducer';
 import {naturalLayerGraphic} from './vectorNaturalLandscape';
-import {vectorDataUrl,type VectorPath} from './vectorForge';
+import type {VectorPath} from './vectorForge';
+import {pulseNormalizedVectorDataUrl} from './pulseNormalizedSvg';
 import {bindVisual,type SemanticRole,type SourceLayer} from './oceanSceneContext';
 import {rankPhysicalRelations,type PhysicalEvidence} from './vectorPhysicalRelations';
 type ContextKind='rail'|'street'|'water'|'garden';
@@ -56,7 +57,7 @@ export function composeSourceBoundContext(s:Scene,aspect:AspectRatio,index:numbe
  const add=(name:string,paths:VectorPath[],role:SemanticRole='context',sourceText=plan.setting)=>{
   const id=s.id+'-source-context-'+layers.length;
   const {graphic,slot}=naturalLayerGraphic({role:'land',id:'context-'+layers.length,name,paths:paths.map((p,i)=>({...p,pathId:'part-'+i})),depth:layers.length});
-  layers.push(bindVisual({id,type:'image',label:'PulseCut context · '+name,...slot,color:'#e4eeee',fontSize:16,opacity:1,animation:'none',delay:0,zIndex:z++,diagram:true,diagramFit:'fill',vectorGraphic:graphic,imageUrl:vectorDataUrl(graphic),loopAnimation:'none',fullBleed:false},sourceText,role));return id;
+  layers.push(bindVisual({id,type:'image',label:'PulseCut context · '+name,...slot,color:'#e4eeee',fontSize:16,opacity:1,animation:'none',delay:0,zIndex:z++,diagram:true,diagramFit:'fill',vectorGraphic:graphic,imageUrl:pulseNormalizedVectorDataUrl(graphic),loopAnimation:'none',fullBleed:false},sourceText,role));return id;
  };
  const kind=plan.kind;
  if(kind==='physical'){
@@ -140,7 +141,7 @@ export function composeSourceBoundContext(s:Scene,aspect:AspectRatio,index:numbe
   const contact=f.filter(x=>support.contains(x,role.targetY)).length/f.length;
   const evidence:PhysicalEvidence={subject:id,targets:[support.id],kind:role.support==='water'?'on-water':role.support==='air'?'inside':'supported-by',features:[contact,1,1,1,1,1]};
   if(!rankPhysicalRelations([{value:null,evidence}])||xx<.02||yy<.02||xx+width>.98||role.targetY>.94)return null;
-  layers.push(bindVisual({id,type:'image',label:'PulseCut context · '+role.subject,x:xx*100,y:yy*100,width:width*100,height:height*100,zIndex:z++,color:'#edf2ec',fontSize:16,opacity:1,animation:'none',delay:0,loopAnimation:'none',diagram:true,diagramFit:'fill',vectorGraphic:graphic,imageUrl:vectorDataUrl(graphic),fullBleed:false},role.literal,'subject'));
+  layers.push(bindVisual({id,type:'image',label:'PulseCut context · '+role.subject,x:xx*100,y:yy*100,width:width*100,height:height*100,zIndex:z++,color:'#edf2ec',fontSize:16,opacity:1,animation:'none',delay:0,loopAnimation:'none',diagram:true,diagramFit:'fill',vectorGraphic:graphic,imageUrl:pulseNormalizedVectorDataUrl(graphic),fullBleed:false},role.literal,'subject'));
  }
  const old=s.elements.map(e=>!protectedLayer(e)&&oldAutomatic(e)&&!['data','comparison','map'].some(x=>e.label.toLowerCase().includes(x))?{...e,hidden:true}:e);
  return {...s,...(!backgroundProtected?{backgroundType:'gradient' as const,backgroundColor:palette[kind],backgroundGradient:'linear-gradient(180deg, #dce9e7 0%, '+palette[kind]+' 100%)'}:{}),elements:[...old,...layers]};

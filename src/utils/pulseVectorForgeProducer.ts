@@ -11,6 +11,7 @@ import {
   type VectorPartRole,
 } from './vectorDirectedDrawing';
 import { vectorDataUrl, type VectorGraphic, type VectorPath } from './vectorForge';
+import {pulseNormalizedVectorDataUrl} from './pulseNormalizedSvg';
 import {
   diagramElements, screenPropElements, type VectorPresentation,
 } from './vectorDesignPrinciples';
@@ -862,6 +863,10 @@ export function pulseVectorForgeElements(
     // Object parts get their own tight box; background stays full-frame
     // and the effect layer keeps its overscan (see tightPartBox).
     const tight = !bgPart ? tightPartBox(entry.bounds, owned, box) : null;
+    // Both tight object parts and the producer's own named stage planes
+    // are normalized coordinates. A generated sky/effect plane spans
+    // the entire stage, never an aspect-contained square in its center.
+    const normalizedFill=!!tight||!!bgPart;
     const partGraphic: VectorGraphic = {
       title: `${production.graphic.title} — ${entry.name}`,
       paths: tight?.paths ?? owned,
@@ -887,7 +892,7 @@ export function pulseVectorForgeElements(
       ...(timing ? { clipWindow: { start: timing.startSec, end: timing.startSec + timing.durationSec } } : {}),
       zIndex: baseZIndex + index,
       vectorGraphic: partGraphic,
-      imageUrl: vectorDataUrl(partGraphic),
+      imageUrl: normalizedFill ? pulseNormalizedVectorDataUrl(partGraphic) : vectorDataUrl(partGraphic),
       ...(representative && production.sourceMention ? {
         semanticVisualObject: { ...production.sourceMention, groupId:`${idPrefix}-source-object`, subject:production.subject,
           partId:entry.id, role:entry.id===representative?'primary' as const:'component' as const,
@@ -895,7 +900,7 @@ export function pulseVectorForgeElements(
         ...(entry.id===representative ? { semanticVisualAnchor:{sourceText:production.sourceMention.sourceText,role:production.sourceMention.editorialRole} } : {}),
       } : {}),
       diagram: true,
-      ...(tight ? { diagramFit: 'fill' as const } : {}),
+      ...(normalizedFill ? { diagramFit: 'fill' as const } : {}),
     } satisfies CanvasElement;
   });
 }
@@ -1771,7 +1776,8 @@ export function pulseVectorSceneElements(
 ): CanvasElement[] {
   const environment=scene.environment;
   const elements = environment
-    ? environmentalSceneElements(environment,box,idPrefix,baseZIndex)
+    ? environmentalSceneElements(environment,box,idPrefix,baseZIndex).map(e=>e.vectorGraphic&&(e.diagramFit==='fill'||e.label==='Vector Forge / Background / Sky')
+      ? {...e,diagramFit:'fill' as const,imageUrl:pulseNormalizedVectorDataUrl(e.vectorGraphic)} : e)
     : pulseVectorForgeElements(scene.background.production, box, `${idPrefix}-bg`, baseZIndex);
   const foreground=environment
     ? scene.subjects.filter(subject=>!isEnvironmentalSubject(subject.subject))
