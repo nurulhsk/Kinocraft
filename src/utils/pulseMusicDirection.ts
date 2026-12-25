@@ -15,7 +15,7 @@ const choices:Record<AudioEmotion,[string,VoxScoreProfileId,number]>={
  hope:['track-cinematic-rise','cinema-swell',.65],
 };
 /** Opt-in BGM direction. Royalty-free bed first; procedural fallback. Never replace an existing selection. */
-export function directPulseMusic(scenes:readonly (Pick<Scene,'id'|'duration'>&Partial<Pick<Scene,'caption'>>)[], cues:readonly AudioEmotionCue[], enabled:boolean, current:BackgroundMusicConfig|undefined, legacyTrack:string|null|undefined, plan?:{trackId:string;profile:string;baseVolume:number;duckDepth:number;dominantShare:number}|null):BackgroundMusicConfig|undefined {
+export function directPulseMusic(scenes:readonly (Pick<Scene,'id'|'duration'>&Partial<Pick<Scene,'caption'>>)[], cues:readonly AudioEmotionCue[], enabled:boolean, current:BackgroundMusicConfig|undefined, legacyTrack:string|null|undefined, plan?:{trackId:string;profile:string;baseVolume:number;duckDepth:number;dominantShare:number}|null,options:{localOnly?:boolean}={}):BackgroundMusicConfig|undefined {
  // Preserve only a selection that is actually sounding. A disabled
  // config (old project: trackId set, enabled false) or an
  // enabled-but-sourceless config must still be directed on a
@@ -28,8 +28,10 @@ export function directPulseMusic(scenes:readonly (Pick<Scene,'id'|'duration'>&Pa
  // track she picked, VoxScore tuning, KinoDirector cap, or BGM
  // switched off) is her manual edit — auto direction returning
  // undefined leaves it exactly as she set it.
+ // Explicit music-off directions outrank any style or mood.
+ const noMusicDirective=(s:{caption?:string})=>/(?:^|[.!?।;]\s*)(?:no (?:background )?music(?: or sound)?|without (?:background )?music|no soundtrack|কোনো মিউজিক নয়|কোনো গান নয়|গান ছাড়া|बिना संगीत|कोई संगीत नहीं)[.!?।;]*\s*$/iu.test(s.caption??'');
  const ownMusic=current?.enabled&&current.source==='custom'&&current.customAudioUrl&&!current.bgmCredits;
- if(!enabled||ownMusic||current?.manualChoice||!scenes.length||entirelySilentDirection(scenes))return undefined;
+ if(!enabled||ownMusic||current?.manualChoice||!scenes.length||entirelySilentDirection(scenes)||scenes.some(noMusicDirective))return undefined;
  const byId=new Map(cues.map(c=>[c.sceneId,c]));
  const weights=new Map<AudioEmotion,number>();let total=0;
  for(const s of scenes){if(!Number.isFinite(s.duration)||s.duration<=0)continue;const e=byId.get(s.id)?.emotion??'neutral';weights.set(e,(weights.get(e)??0)+s.duration);total+=s.duration;}
@@ -58,6 +60,8 @@ export function directPulseMusic(scenes:readonly (Pick<Scene,'id'|'duration'>&Pa
  const base={...applyVoxScoreProfile(createDefaultBackgroundMusicConfig(track),profile),baseVolume,
    ...(usePlan?{duckDepth:plan.duckDepth}:{}),narrativeContinuity:true,
    ...(sectionBeds.length>1?{sectionBeds}:{})};
+ // Offline mode must use its existing local procedural library only.
+ if(options.localOnly)return base;
  // BGM relies on the royalty-free library for now (Alisha 2026-12-24);
  // procedural beds remain the fallback path so Kinocraft can create
  // its own BGM later — kept, never deleted. Only a first-choice mood

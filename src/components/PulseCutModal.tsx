@@ -1,3 +1,5 @@
+import { normalizePulseFilmStyle, type PulseFilmStyle } from '../utils/pulseFilmStyle';
+import {PulseFilmStyleSelect} from './PulseFilmStyleSelect';
 import { executePulsePlan } from '../utils/pulseExecution';
 import {buildNarratedProcessScene,readProcessCues,type ProcessCue} from '../utils/editorialProcess';
 import { assertGeneratedScenes, readBoundedImage } from '../utils/pulseGenerationSafety';
@@ -70,7 +72,7 @@ interface PulseCutModalProps {
   ratio: AspectRatio;
   directorMode?: PulseDirectorMode;
   onDirectorModeChange?: (mode:PulseDirectorMode)=>void;
-  onApplyScriptScenes: (scenes: Scene[], replace: boolean, options?:{mode:PulseDirectorMode;signal:AbortSignal}) => Promise<void>;
+  onApplyScriptScenes: (scenes: Scene[], replace: boolean, options?:{mode:PulseDirectorMode;signal:AbortSignal;filmStyle?:PulseFilmStyle}) => Promise<void>;
   existingVoiceover?: VoiceoverTrackMeta | null;
   customLibraryAssets?: LibraryAsset[];
   manualAudioMaster?: boolean;
@@ -200,7 +202,7 @@ export function PulseCutModal({
 
   const [adaptive, setAdaptive] = useState(()=>readPulsePreferences().enabled);
   const [enableAutoFoley, setEnableAutoFoley] = useState(false);
-  const [autoMusic,setAutoMusic]=useState(false);
+  const [autoMusic,setAutoMusic]=useState(true);
   const legacy=directorMode==='legacy-qwen';
   const [useVaultDiscovery,setUseVaultDiscovery]=useState(false);
   const [vaultStatus,setVaultStatus]=useState('');
@@ -216,6 +218,7 @@ export function PulseCutModal({
   const [visualStyle, setVisualStyle] = useState<VoiceoverVisualStyle>(
     existingVoiceover?.visualStyle ?? 'documentary'
   );
+  const [filmStyle,setFilmStyle]=useState<PulseFilmStyle>(()=>existingVoiceover?.filmStyle?normalizePulseFilmStyle(existingVoiceover.filmStyle):'auto');
   const [transcript, setTranscript] = useState(existingVoiceover?.transcript ?? '');
   const [subtitleCues, setSubtitleCues] = useState<SubtitleCue[]>(existingVoiceover?.subtitleCues ?? []);
   const [localTranscribing, setLocalTranscribing] = useState(false);
@@ -477,7 +480,7 @@ export function PulseCutModal({
   const analysis = acousticAnalysis;
 
   if (!isOpen) return null;
-  if (scriptMode) return <ScriptToSceneModal ratio={ratio} directorMode={directorMode} assets={customLibraryAssets} hasVoiceover={Boolean(existingVoiceover)} onClose={()=>setScriptMode(false)} onApply={onApplyScriptScenes}/>;
+  if (scriptMode) return <ScriptToSceneModal ratio={ratio} directorMode={directorMode} initialFilmStyle={filmStyle} assets={customLibraryAssets} hasVoiceover={Boolean(existingVoiceover)} onClose={()=>setScriptMode(false)} onApply={onApplyScriptScenes}/>;
 
   const latestUploadedVo = uploadedVOs[0] ?? null;
   const projectCustomVo =
@@ -713,6 +716,7 @@ export function PulseCutModal({
       pauseTimes: generationAnalysis.pauses.map((p) => p.midSec),
       cutMode,
       visualStyle,
+      filmStyle,
       transcript: processScene?.caption ?? ((subtitleCues.length ? subtitleCues.map(c => c.text).join(' ') : transcript.trim()) || undefined),
       subtitleCues: subtitleCues.length ? subtitleCues : undefined,
     };
@@ -721,7 +725,7 @@ export function PulseCutModal({
       scenes,
       voiceover: voiceoverMeta,
       replaceExisting: true,
-      autoMusic:legacy&&autoMusic,
+      autoMusic,
       enableAutoFoley:legacy&&enableAutoFoley,
       mode:directorMode,
       signal:controller.signal,
@@ -787,7 +791,8 @@ export function PulseCutModal({
               <option value="legacy-qwen">Optional local Qwen 3 4B (high-quality · slower)</option>
             </select>
           </label>
-          <p className="text-xs text-[#9AA3B2]">Own offline mode uses built-in engines and local learned ranking. It never starts Qwen, online discovery or automatic audio. Optional local Qwen is used only after selection; no cloud model is used.</p>
+          <PulseFilmStyleSelect value={filmStyle} onChange={setFilmStyle}/>
+          <p className="text-xs text-[#9AA3B2]">Own offline mode uses built-in engines and local learned ranking. It never starts Qwen or online discovery. Local music can be enabled below. Optional local Qwen is used only after selection; no cloud model is used.</p>
           <label className="flex items-center gap-2 text-xs"><input type="checkbox" disabled={!legacy} checked={legacy&&useVaultDiscovery} onChange={e=>setUseVaultDiscovery(e.target.checked)}/> Find up to 3 public-domain images online (sends short narration search phrases; optional local Qwen mode only)</label>
           </section>
           {/* Step 1: Voiceover Audio Source Row */}
@@ -1322,7 +1327,7 @@ export function PulseCutModal({
               />
               <span>Automatic sound effects</span>
             </label>
-            <label className="inline-flex items-center gap-2 text-xs text-[#CBD5E1]"><input type="checkbox" disabled={!legacy} checked={legacy&&autoMusic} onChange={e=>setAutoMusic(e.target.checked)}/> Optional legacy music (if no track selected)</label>
+            <label className="inline-flex items-center gap-2 text-xs text-[#CBD5E1]"><input type="checkbox" checked={autoMusic} onChange={e=>setAutoMusic(e.target.checked)}/> Automatic music (local in offline mode)</label>
             <label className="inline-flex items-center gap-2 text-xs text-[#CBD5E1]"><input type="checkbox" checked={adaptive} onChange={e=>{if(enablePulsePreferences(e.target.checked))setAdaptive(e.target.checked);else setErrorMsg("Local preferences could not be saved.");}}/> Learn entrance preferences</label>
             <button type="button" className="text-xs text-[#CBD5E1]" onClick={()=>{if(!resetPulsePreferences())setErrorMsg("Local preferences could not be reset.");else setErrorMsg(null);}}>Reset learned preferences</button>
           </fieldset>

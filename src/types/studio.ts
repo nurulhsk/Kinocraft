@@ -323,6 +323,8 @@ export interface SceneCaptionRow {text:string;startSec:number;endSec:number;
   wordTimes?: ReadonlyArray<{text:string;startSec:number;endSec:number}>}
 
 export interface Scene {
+  /** Optional native film style applied only by PulseCut generation. */
+  filmStyle?: import('../utils/pulseFilmStyle').PulseFilmLook;
   /** PulseCut brain BGM section gain for this scene (0.8-1). */
   bgmSectionGain?: number;
   /** Per-line LyricMotion cast (song flow); merges over the
@@ -562,6 +564,7 @@ export interface VoiceoverTrackMeta {
   pauseTimes: number[];
   cutMode: VoiceoverCutMode;
   visualStyle: VoiceoverVisualStyle;
+  filmStyle?: import('../utils/pulseFilmStyle').PulseFilmStyle;
   transcript?: string;
   subtitleCues?: Array<{startSec: number; endSec: number; text: string; wordTimes?: Array<{startSec: number; endSec: number; text: string}>}>;
 }

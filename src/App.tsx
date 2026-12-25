@@ -1,3 +1,4 @@
+import {applyPulseFilmStyle,filmStyleSourceStatus,normalizePulseFilmStyle,type PulseFilmStyle} from './utils/pulseFilmStyle';
 import {applySemanticMotion} from './utils/semanticObjectMotion';
 import {finalizeSemanticVoiceover,type SemanticTimingInput} from './utils/semanticVisualBeats';
 import { layerShortcutAction, shouldIgnoreEditorShortcut } from './utils/editorShortcuts';
@@ -1377,7 +1378,7 @@ export default function App() {
   // Only an explicitly selected legacy mode takes the old bridge path.
   async function applyPulseDirection(
     scenes:Scene[],replace:boolean,options:{
-      mode:PulseDirectorMode;signal?:AbortSignal;voiceover?:VoiceoverTrackMeta;
+      mode:PulseDirectorMode;signal?:AbortSignal;voiceover?:VoiceoverTrackMeta;filmStyle?:PulseFilmStyle;
       autoMusic?:boolean;enableAutoFoley?:boolean;processScene?:boolean;semanticTiming?:SemanticTimingInput;
     }
   ) {
@@ -1423,6 +1424,12 @@ export default function App() {
       // Offline direction has no automatic Foley opt-in. Legacy direction has
       // already been gated above, including explicit silence/non-event lines.
       if(options.mode==='offline')directedScenes=enforcePulseFoleyPolicy(directedScenes,false);
+      // The local Audio Engine must be callable without Qwen. User-selected
+      // music only; use existing local procedural tracks, no external retrieval.
+      if(options.mode==='offline'&&options.autoMusic&&!options.processScene){
+        music=directPulseMusic(directedScenes,planPulseEmotion(directedScenes),true,current.backgroundMusic,current.audioTrackId,null,{localOnly:true});
+        if(music)summary+=' · local music';
+      }
       if(options.mode==='offline' && (directedScenes.length!==scenes.length||
         directedScenes.some((scene,i)=>scene.id!==scenes[i].id||scene.caption!==scenes[i].caption||
           scene.duration!==scenes[i].duration||
@@ -1433,6 +1440,15 @@ export default function App() {
       if(options.mode==='offline'&&options.voiceover&&!options.processScene&&replace){
         directedScenes=finalizeSemanticVoiceover(directedScenes,cues,options.semanticTiming);
         directedScenes=applySemanticMotion(directedScenes,options.semanticTiming);
+      }
+      // Optional film styling happens AFTER source-grounded direction and
+      // timing. Original PulseCut and all other engines remain unchanged.
+      if(!options.processScene){
+        const film=applyPulseFilmStyle(directedScenes,normalizePulseFilmStyle(options.voiceover?.filmStyle??options.filmStyle));
+        directedScenes=film.scenes;
+        if(film.styledLayers)summary+=' · '+film.decision.look+' ('+film.styledLayers+' editable layers)';
+        const source=filmStyleSourceStatus(directedScenes,film.decision.look);
+        if(!source.ready)summary+=' · native treatment only; '+source.reason;
       }
       // Explicit voiceover Build Scenes replaces the timeline and narration atomically.
       // Script-only generation keeps its existing manual-edit preservation policy.
@@ -1462,8 +1478,8 @@ export default function App() {
     scenes:Scene[];voiceover:VoiceoverTrackMeta;replaceExisting:boolean;autoMusic?:boolean;
     enableAutoFoley?:boolean;mode?:PulseDirectorMode;signal?:AbortSignal;processScene?:boolean;semanticTiming?:SemanticTimingInput;
   })=>applyPulseDirection(scenes,replaceExisting,{mode,signal,voiceover,autoMusic,enableAutoFoley,processScene,semanticTiming});
-  const handleApplyScriptScenes=async(scenes:Scene[],replace:boolean,options:{mode?:PulseDirectorMode;signal?:AbortSignal}={})=>
-    applyPulseDirection(scenes,replace,{mode:options.mode??'offline',signal:options.signal});
+  const handleApplyScriptScenes=async(scenes:Scene[],replace:boolean,options:{mode?:PulseDirectorMode;signal?:AbortSignal;filmStyle?:PulseFilmStyle}={})=>
+    applyPulseDirection(scenes,replace,{mode:options.mode??'offline',signal:options.signal,filmStyle:options.filmStyle});
 
   // Pro studio keyboard shortcuts in Editor (Undo/Redo, Space play/pause, Duplicate, Arrow nudge)
   useEffect(() => {
