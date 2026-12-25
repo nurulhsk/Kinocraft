@@ -1,13 +1,13 @@
 import { memo } from 'react';
-import { ChevronLeft, Clapperboard, FolderOpen, LayoutTemplate, Library, PenTool, Share2 } from 'lucide-react';
+import { Bot, ChevronLeft, Clapperboard, FolderOpen, LayoutTemplate, Library, PenTool, Share2 } from 'lucide-react';
 import type { StudioView } from '../types/studio';
-import { BUILD_STAMP } from '../buildStamp';
 
 interface TopBarProps {
   activeView: StudioView;
   onSelectView: (view: StudioView) => void;
   onOpenExport: () => void;
   onOpenVectorForge?: () => void;
+  onOpenAgent?: () => void;
 }
 
 const NAV_ITEMS: Array<{ id: StudioView; label: string; icon: typeof Clapperboard }> = [
@@ -17,7 +17,7 @@ const NAV_ITEMS: Array<{ id: StudioView; label: string; icon: typeof Clapperboar
   { id: 'projects', label: 'Projects', icon: FolderOpen },
 ];
 
-function TopBarImpl({ activeView, onSelectView, onOpenExport, onOpenVectorForge }: TopBarProps) {
+function TopBarImpl({ activeView, onSelectView, onOpenExport, onOpenVectorForge, onOpenAgent }: TopBarProps) {
   return (
     <>
       {/* Desktop & Mobile Top App Bar — Strict 3-zone contract */}
@@ -31,15 +31,6 @@ function TopBarImpl({ activeView, onSelectView, onOpenExport, onOpenVectorForge 
         >
           KinoCraft
         </button>
-        {/* Build stamp: changes on every deploy, so Alisha can tell
-            from outside whether the live code updated. */}
-        <span
-          title="If this stamp changed after refreshing, the new code is live"
-          className="hidden md:inline-block shrink-0 rounded-md border border-[#252A36] bg-[#191D26] px-2 py-1 text-[11px] font-medium tabular-nums text-[#9AA3B2] whitespace-nowrap"
-        >
-          {BUILD_STAMP}
-        </span>
-
         {/* Zone 2: 4 concise single-line nav links (desktop) */}
         <nav
           aria-label="Primary Studio Navigation"
@@ -75,6 +66,9 @@ function TopBarImpl({ activeView, onSelectView, onOpenExport, onOpenVectorForge 
         <div className="flex items-center gap-2 shrink-0">
           {onOpenVectorForge && <button type="button" aria-label="Vector Forge" onClick={onOpenVectorForge} className="min-h-[38px] px-2 md:px-3 rounded-lg border border-white/15 flex items-center gap-2 text-sm hover:bg-white/10">
             <PenTool className="w-4 h-4" aria-hidden="true"/><span className="hidden sm:inline">Vector Forge</span>
+          </button>}
+          {onOpenAgent && <button type="button" aria-haspopup="dialog" aria-label="Agent" onClick={onOpenAgent} className="min-h-[38px] px-2 md:px-3 rounded-lg border border-white/15 flex items-center gap-2 text-sm hover:bg-white/10">
+            <Bot className="w-4 h-4" aria-hidden="true"/><span>Agent</span>
           </button>}
           <button
             type="button"

@@ -13,6 +13,7 @@ interface StudioLauncherProps {
   onBackToProjects?:()=>void;
   onRenameProject?:(name:string)=>void;
   onExport?:()=>void;
+  onOpenAgent?:()=>void;
   saveStatus: string;
   onRetrySave?: () => void;
   previewProfile: PreviewProfile;
@@ -21,7 +22,7 @@ interface StudioLauncherProps {
   onPreviewProfileChange: (profile: PreviewProfile) => void;
 }
 
-function StudioLauncherImpl({ onLaunch, onEditVector, projectName, onBackToProjects, onRenameProject, onExport, saveStatus, onRetrySave, previewProfile, onPreviewProfileChange, scenes, onApplyScenes }: StudioLauncherProps) {
+function StudioLauncherImpl({ onLaunch, onEditVector, projectName, onBackToProjects, onRenameProject, onExport, onOpenAgent, saveStatus, onRetrySave, previewProfile, onPreviewProfileChange, scenes, onApplyScenes }: StudioLauncherProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -70,12 +71,13 @@ function StudioLauncherImpl({ onLaunch, onEditVector, projectName, onBackToProje
           <div role="status" className={`truncate text-[10px] mt-0.5 ${hasSaveError?'text-[#FDA4AF]':hasSaveWarning?'text-[#FCD34D]':'text-[#9AA3B2]'}`} title={statusDetail}>{statusTitle}</div>
         </div>
         <button ref={mobileTrigger} type="button" onClick={open} aria-label="Open Studio" className="h-11 w-11 shrink-0 grid place-items-center rounded-xl border border-white/10 text-[#E4E7ED] active:bg-white/10"><Sparkles className="w-5 h-5"/></button>
+        {onOpenAgent && <button type="button" aria-haspopup="dialog" onClick={onOpenAgent} className="h-10 shrink-0 px-2 rounded-lg border border-white/10 text-xs font-semibold text-[#E4E7ED]">Agent</button>}
         <button type="button" onClick={onExport} className="h-10 shrink-0 px-3 rounded-lg bg-[#FF5722] text-white text-xs font-bold flex items-center gap-1.5"><Share2 className="w-4 h-4"/>Export</button>
       </header>
       <section className="hidden lg:block border-b border-[#252A36] bg-[#131821] shrink-0">
-        <div className="px-2 lg:px-6 py-1 lg:py-3 flex items-center justify-between gap-2 lg:flex-col lg:items-stretch xl:flex-row xl:items-center">
-          <div className="min-w-0 max-w-[45%] lg:max-w-none shrink-0 flex items-start gap-3">
-            <div className="hidden lg:flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-gradient-to-br from-[#1E2430] to-[#141922] text-[#FF784B] shadow-[0_10px_30px_rgba(0,0,0,0.18)]">
+        <div className="px-2 lg:px-6 py-1 lg:py-1.5 flex items-center justify-between gap-2 lg:flex-wrap xl:flex-nowrap">
+          <div className="min-w-0 shrink-0 flex items-center gap-2">
+            <div className="hidden lg:flex h-8 w-8 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-gradient-to-br from-[#1E2430] to-[#141922] text-[#FF784B] shadow-[0_10px_30px_rgba(0,0,0,0.18)]">
               <Boxes className="h-5 w-5" aria-hidden="true" />
             </div>
             <div className="min-w-0">
@@ -88,14 +90,7 @@ function StudioLauncherImpl({ onLaunch, onEditVector, projectName, onBackToProje
                   <span>{statusTitle}</span>
                 </div>
               </div>
-              <div className="hidden lg:flex mt-2 flex-col gap-1 md:flex-row md:items-center md:gap-3">
-                <h2 className="truncate text-sm md:text-base font-semibold text-[#F4F6F8]">
-                  {projectName}
-                </h2>
-                <p className="truncate text-xs text-[#8E99AB] max-w-3xl">
-                  {statusDetail}
-                </p>
-              </div>
+              {(hasSaveError || hasSaveWarning) && <p className="truncate text-xs text-[#FCD34D] max-w-3xl" title={statusDetail}>{statusDetail}</p>}
             </div>
           </div>
 

@@ -10,7 +10,7 @@ import {handDeleteScene,prepareGeneratedTimelineCommit,preserveManualEdits} from
 import {applyGeneratedProjectCommit,applyHandElementPatch,duplicateHandLayer,duplicateSceneLayers,markManualFields,pasteHandLayer,placeLibraryLayer} from './utils/manualEdit';
 import {claimGenBuild,GenBuildAlreadyRunning,GenBuildCancelled,genProgressIsFinal,nextGenProgress,raceGenBuild,releaseGenBuild,yieldToPaint,type GenBuildToken,type GenProgress} from './utils/genProgress';
 import {GenProgressBar} from './components/GenProgressBar';
-import { KinoAgentBar } from './components/KinoAgentBar';
+import { KinoAgentWindow } from './components/KinoAgentBar';
 import { AgentDecisionCache, createOllamaAgentModel, runAgentLoop, type AgentModel } from './utils/kinoAgent';
 import { agentResultSummary, applyAgentBgm, applyAgentCaptions, fillAgentArt, spliceRebuiltScenes } from './utils/kinoAgentHost';
 import {enhanceGeneratedScenes} from './optional/repoLinks/pulseBridge';
@@ -240,6 +240,9 @@ export default function App() {
 
 
   // Modals & Mobile bottom sheets
+  const agentDialogRef=useRef<HTMLDialogElement>(null);
+  const openAgent=useCallback(()=>{const dialog=agentDialogRef.current;if(dialog&&!dialog.open)dialog.show();dialog?.querySelector('textarea')?.focus();},[]);
+  const closeAgent=useCallback(()=>{agentDialogRef.current?.close();},[]);
   const [isExportOpen, setIsExportOpen] = useState(false);
   const [isPulseCutOpen, setIsPulseCutOpen] = useState(false);
   const [pulseDirectorMode,setPulseDirectorMode]=useState<PulseDirectorMode>('offline');
@@ -1792,8 +1795,11 @@ export default function App() {
         activeView={activeView}
         onSelectView={selectView}
         onOpenVectorForge={activeView==='editor' ? openVectorForge : undefined}
+        onOpenAgent={activeView==='editor' ? openAgent : undefined}
         onOpenExport={openExport}
       />
+
+      <KinoAgentWindow dialogRef={agentDialogRef} onClose={closeAgent} onCommand={runAgent} canUndo={Boolean(undoTarget(projectState,activeProject.id))} onUndo={handleUndo} directionMode={pulseDirectorMode} onOpenDirectionSettings={()=>{closeAgent();setIsPulseCutOpen(true);}} />
 
       {activeView !== 'editor' && <div role="status" className="shrink-0 px-4 py-2 text-xs bg-[#191D26] border-b border-[#252A36] flex flex-wrap items-center gap-3"><span className={shouldWarnBeforeLeaving(saveStatus)?'text-amber-300':'text-[#CBD5E1]'}>{saveStatus}</span>{saveStatus.startsWith('NOT SAVED') && <button type="button" className="underline text-[#FF946E]" onClick={retrySave}>Retry save</button>}</div>}
 
@@ -1804,6 +1810,7 @@ export default function App() {
           <StudioLauncher
             projectName={activeProject.name}
             onBackToProjects={backToProjects}
+            onOpenAgent={openAgent}
             onRenameProject={renameProject}
             onExport={openExport}
             previewProfile={previewProfile}
@@ -1812,7 +1819,6 @@ export default function App() {
             onRetrySave={saveStatus.startsWith('NOT SAVED') ? retrySave : undefined}
             onLaunch={launchStudio} onEditVector={selectedElement?.vectorForge&&!selectedElement.locked?editVector:undefined}
           />
-          <KinoAgentBar onCommand={runAgent} canUndo={Boolean(undoTarget(projectState,activeProject.id))} onUndo={handleUndo} directionMode={pulseDirectorMode} onOpenDirectionSettings={()=>setIsPulseCutOpen(true)} />
           {/* Desktop 3-Column Studio Body + Responsive Mobile Stack */}
           <div className="flex-1 flex min-h-[220px] min-w-0 lg:min-h-0 overflow-hidden">
             {/* Left Dock (Desktop) */}
