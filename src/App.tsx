@@ -1,6 +1,7 @@
 import {applyPulseFilmStyle,filmStyleSourceStatus,normalizePulseFilmStyle,type PulseFilmStyle} from './utils/pulseFilmStyle';
 import {applySemanticMotion} from './utils/semanticObjectMotion';
 import {applyPulseContextActionMotion} from './utils/pulseContextActionMotion';
+import {applyPulseWheelRig} from './utils/pulseWheelRig';
 import {finalizeSemanticVoiceover,type SemanticTimingInput} from './utils/semanticVisualBeats';
 import { layerShortcutAction, shouldIgnoreEditorShortcut } from './utils/editorShortcuts';
 import {directOfflineEditorialScenes} from './utils/offlineIntelligence';
@@ -1446,6 +1447,9 @@ export default function App() {
       if(options.mode==='offline'&&!options.processScene){
         const contextMotion=applyPulseContextActionMotion(directedScenes);
         directedScenes=contextMotion.scenes;
+        const wheelRig=applyPulseWheelRig(directedScenes,current.aspectRatio);
+        directedScenes=wheelRig.scenes;
+        if(wheelRig.articulatedWheels)summary+=' · '+wheelRig.articulatedWheels+' linked rolling wheels';
         if(contextMotion.animatedActors)summary+=' · '+contextMotion.animatedActors+' source-bound actors animated';
         if(options.voiceover&&replace)directedScenes=applySemanticMotion(directedScenes,options.semanticTiming);
       }

@@ -78,7 +78,7 @@ export function composeSourceBoundContext(s:Scene,aspect:AspectRatio,index:numbe
    add(spec.name,paths,spec.role,spec.sourceText);
    if(spec.placement){
     const e=layers.at(-1)!;
-    const ratio=e.width/e.height,a=aspect==='9:16'?9/16:aspect==='1:1'?1:16/9;
+    const ratio=e.width/e.height,a=aspect==='9:16'?9/16:aspect==='1:1'?1:aspect==='4:5'?4/5:16/9;
     const width=Math.min(spec.placement.width,spec.placement.height*ratio/a),height=width*a/ratio;
     const bottom=(spec.name==='cart' ? .75 : plan.subject==='rock'&&plan.ground&&!plan.force&&!plan.action ? .75 : spec.placement.y+height/2);
     e.x=(spec.placement.x-width/2)*100;e.y=(bottom-height)*100;e.width=width*100;e.height=height*100;
@@ -132,7 +132,7 @@ export function composeSourceBoundContext(s:Scene,aspect:AspectRatio,index:numbe
     role.subject==='flower'&&/^(?:Accent \/ eye|Head \/ eye|Accent \/ smile)/i.test(p.name)
   ));
   const {graphic,slot}=naturalLayerGraphic({role:'land',name:role.subject,id:'object-'+layers.length,paths:objectPaths.map((p,i)=>({...p,pathId:'part-'+i})),depth:layers.length});
-  const a=aspect==='9:16'?9/16:aspect==='1:1'?1:16/9;
+  const a=aspect==='9:16'?9/16:aspect==='1:1'?1:aspect==='4:5'?4/5:16/9;
   const ratio=slot.width/slot.height;
   const width=Math.min(role.width,role.maxHeight*ratio/a),height=width*a/ratio;
   const xx=role.targetX-width/2,yy=role.targetY-height;
