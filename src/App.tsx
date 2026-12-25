@@ -1,5 +1,6 @@
 import {applyPulseFilmStyle,filmStyleSourceStatus,normalizePulseFilmStyle,type PulseFilmStyle} from './utils/pulseFilmStyle';
 import {applySemanticMotion} from './utils/semanticObjectMotion';
+import {applyPulseContextActionMotion} from './utils/pulseContextActionMotion';
 import {finalizeSemanticVoiceover,type SemanticTimingInput} from './utils/semanticVisualBeats';
 import { layerShortcutAction, shouldIgnoreEditorShortcut } from './utils/editorShortcuts';
 import {directOfflineEditorialScenes} from './utils/offlineIntelligence';
@@ -1439,7 +1440,14 @@ export default function App() {
       // Final timing uses the actual engine layers, not the discarded preliminary artwork.
       if(options.mode==='offline'&&options.voiceover&&!options.processScene&&replace){
         directedScenes=finalizeSemanticVoiceover(directedScenes,cues,options.semanticTiming);
-        directedScenes=applySemanticMotion(directedScenes,options.semanticTiming);
+      }
+      // Existing MotionForge tracks on independently supported actors, with
+      // final source clock established first (also applies to script-only).
+      if(options.mode==='offline'&&!options.processScene){
+        const contextMotion=applyPulseContextActionMotion(directedScenes);
+        directedScenes=contextMotion.scenes;
+        if(contextMotion.animatedActors)summary+=' · '+contextMotion.animatedActors+' source-bound actors animated';
+        if(options.voiceover&&replace)directedScenes=applySemanticMotion(directedScenes,options.semanticTiming);
       }
       // Optional film styling happens AFTER source-grounded direction and
       // timing. Original PulseCut and all other engines remain unchanged.
