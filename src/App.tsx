@@ -1,3 +1,5 @@
+import {applySemanticMotion} from './utils/semanticObjectMotion';
+import {finalizeSemanticVoiceover,type SemanticTimingInput} from './utils/semanticVisualBeats';
 import { layerShortcutAction, shouldIgnoreEditorShortcut } from './utils/editorShortcuts';
 import {directOfflineEditorialScenes} from './utils/offlineIntelligence';
 import {assertGeneratedScenes} from './utils/pulseGenerationSafety';
@@ -1376,7 +1378,7 @@ export default function App() {
   async function applyPulseDirection(
     scenes:Scene[],replace:boolean,options:{
       mode:PulseDirectorMode;signal?:AbortSignal;voiceover?:VoiceoverTrackMeta;
-      autoMusic?:boolean;enableAutoFoley?:boolean;processScene?:boolean;
+      autoMusic?:boolean;enableAutoFoley?:boolean;processScene?:boolean;semanticTiming?:SemanticTimingInput;
     }
   ) {
     const current=activeProjectLatest.current;
@@ -1427,6 +1429,11 @@ export default function App() {
           JSON.stringify(scene.captionWindow)!==JSON.stringify(scenes[i].captionWindow)))){
         throw Error('Offline direction changed scene identity or authored timing. Existing timeline was preserved.');
       }
+      // Final timing uses the actual engine layers, not the discarded preliminary artwork.
+      if(options.mode==='offline'&&options.voiceover&&!options.processScene&&replace){
+        directedScenes=finalizeSemanticVoiceover(directedScenes,cues,options.semanticTiming);
+        directedScenes=applySemanticMotion(directedScenes,options.semanticTiming);
+      }
       // Explicit voiceover Build Scenes replaces the timeline and narration atomically.
       // Script-only generation keeps its existing manual-edit preservation policy.
       assertGeneratedScenes(directedScenes,expectedDuration,cues);
@@ -1451,10 +1458,10 @@ export default function App() {
       }
     }
   }
-  const handleApplyPulseCutScenes=async({scenes,voiceover,replaceExisting,autoMusic,enableAutoFoley,mode='offline',signal,processScene}:{
+  const handleApplyPulseCutScenes=async({scenes,voiceover,replaceExisting,autoMusic,enableAutoFoley,mode='offline',signal,processScene,semanticTiming}:{
     scenes:Scene[];voiceover:VoiceoverTrackMeta;replaceExisting:boolean;autoMusic?:boolean;
-    enableAutoFoley?:boolean;mode?:PulseDirectorMode;signal?:AbortSignal;processScene?:boolean;
-  })=>applyPulseDirection(scenes,replaceExisting,{mode,signal,voiceover,autoMusic,enableAutoFoley,processScene});
+    enableAutoFoley?:boolean;mode?:PulseDirectorMode;signal?:AbortSignal;processScene?:boolean;semanticTiming?:SemanticTimingInput;
+  })=>applyPulseDirection(scenes,replaceExisting,{mode,signal,voiceover,autoMusic,enableAutoFoley,processScene,semanticTiming});
   const handleApplyScriptScenes=async(scenes:Scene[],replace:boolean,options:{mode?:PulseDirectorMode;signal?:AbortSignal}={})=>
     applyPulseDirection(scenes,replace,{mode:options.mode??'offline',signal:options.signal});
 

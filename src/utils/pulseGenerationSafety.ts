@@ -1,10 +1,11 @@
 import type {Scene} from '../types/studio';
 import type {SubtitleCue} from './subtitles';
 import {layerRenderability} from './layerRenderability';
+import {verifiedCueWords} from './semanticVisualBeats';
 /** Reject incomplete or unsynchronized output before touching the existing project. */
 export function assertGeneratedScenes(scenes:readonly Scene[],duration:number,cues:readonly SubtitleCue[]=[]):void{
  if(!scenes.length||!Number.isFinite(duration)||duration<=0)throw Error('No valid generated timeline.');
- const ids=new Set<string>();let elapsed=0;
+ const ids=new Set<string>();let elapsed=0,cueIndex=0;
  const validWindow=(start:number,end:number,limit:number)=>Number.isFinite(start)&&Number.isFinite(end)&&start>=0&&end>start&&end<=limit+.003;
  for(let i=0;i<scenes.length;i++){
   const scene=scenes[i];
@@ -20,15 +21,30 @@ export function assertGeneratedScenes(scenes:readonly Scene[],duration:number,cu
   const window=scene.captionWindow;
   if(window&&!validWindow(window.startSec,window.endSec,scene.duration))
    throw Error('Generated caption window is invalid.');
-  for(const row of scene.captionRows??[])
-   if(!validWindow(row.startSec,row.endSec,scene.duration))throw Error('Generated caption row is invalid.');
+  let previousRowEnd=0;
+  for(const row of scene.captionRows??[]){
+   if(!validWindow(row.startSec,row.endSec,scene.duration)||row.startSec<previousRowEnd-.003||!row.text.trim())throw Error('Generated caption row is invalid.');
+   previousRowEnd=row.endSec;
+  }
   if(cues.length){
-   const cue=cues[i];
-   if(!cue||!window||!validWindow(cue.startSec,cue.endSec,duration)||scene.caption!==cue.text||Math.abs(elapsed+window.startSec-cue.startSec)>.003||Math.abs(elapsed+window.endSec-cue.endSec)>.003)throw Error('Generated captions are out of sync.');
+   const rows=scene.captionRows?.length?scene.captionRows:window?[{text:scene.caption,...window}]:[];
+   const normalize=(t:string)=>t.trim().replace(/\s+/g,' ');
+   if(!rows.length||normalize(rows.map(r=>r.text).join(' '))!==normalize(scene.caption))throw Error('Generated captions are out of sync.');
+   for(const row of rows){
+    const cue=cues[cueIndex++];
+    if(!cue||!validWindow(cue.startSec,cue.endSec,duration)||row.text!==cue.text||Math.abs(elapsed+row.startSec-cue.startSec)>.003||Math.abs(elapsed+row.endSec-cue.endSec)>.003)throw Error('Generated captions are out of sync.');
+    // Before the final semantic pass the one-cue scene has only a
+    // captionWindow; after it, real source word timing must be retained.
+    if(scene.captionRows?.length){
+     const actual=verifiedCueWords(cue),written=(row as import('../types/studio').SceneCaptionRow).wordTimes;
+     if(actual&&(written?.length!==actual.length||actual.some((w,j)=>!written?.[j]||written[j].text!==w.text||Math.abs(elapsed+written[j].startSec-w.startSec)>.003||Math.abs(elapsed+written[j].endSec-w.endSec)>.003)))throw Error('Generated word timings are out of sync.');
+     if(!actual&&written?.length)throw Error('Generated word timings lack verified source evidence.');
+    }
+   }
   }
   elapsed+=scene.duration;
  }
- if((cues.length&&scenes.length!==cues.length)||!Number.isFinite(elapsed)||Math.abs(elapsed-duration)>.003)throw Error('Generated timeline does not match the voiceover.');
+ if((cues.length&&cueIndex!==cues.length)||!Number.isFinite(elapsed)||Math.abs(elapsed-duration)>.003)throw Error('Generated timeline does not match the voiceover.');
 }
 /** Enforce the byte limit while reading the response, not after buffering the whole file. */
 export async function readBoundedImage(response:Response,limit:number,signal:AbortSignal):Promise<Blob>{

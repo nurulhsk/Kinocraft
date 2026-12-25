@@ -29,6 +29,7 @@ import { planEnvironmentalScene } from './vectorEnvironmentalScene';
 import {compilePhysicsBeat,createAtmosphereLayer,fitNativeTypeBeat} from './offlineMotionEngine';
 import { editorialContext, offlineLayerHasVisibleGeometry, offlineLayerRoute, offlineLayerEvidenceMatches } from './offlineIntelligence';
 import {analyzeOceanDepthJourney,directOceanDepthScene} from './oceanDepthDirector';
+import {composeSourceBoundContext} from './sourceBoundContextComposition';
 
 /**
  * PulseCut scene application: the missing half of the engine contract.
@@ -802,6 +803,7 @@ export function applyPulseEngineDecisions(
   // Vector Forge illustration unless it already carries one.
   out.forEach((scene, segmentIndex) => {
     if(oceanJourney){out[segmentIndex]=directOceanDepthScene(scene,oceanJourney[segmentIndex],aspectRatio??'16:9',segmentIndex);applied.push(`scene ${segmentIndex+1}: source-bound ocean depth ${oceanJourney[segmentIndex].kind}; actual caption unchanged`);return;}
+    if(offlineReview){const contextual=composeSourceBoundContext(scene,aspectRatio??'16:9',segmentIndex);if(contextual){out[segmentIndex]=contextual;applied.push(`scene ${segmentIndex+1}: source-bound contextual composition; independent source objects and environmental layers`);return;}}
     const hasIllustration = aspectRatio
       ? scene.elements.some(e => !e.hidden && e.fullBleed)
       : scene.elements.some(e =>

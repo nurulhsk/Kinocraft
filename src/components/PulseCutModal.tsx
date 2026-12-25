@@ -85,6 +85,7 @@ interface PulseCutModalProps {
     mode?:PulseDirectorMode;
     signal?:AbortSignal;
     processScene?:boolean;
+    semanticTiming?:import('../utils/semanticVisualBeats').SemanticTimingInput;
   }) => Promise<void>;
 }
 
@@ -723,6 +724,7 @@ export function PulseCutModal({
       mode:directorMode,
       signal:controller.signal,
       processScene:Boolean(processScene),
+      semanticTiming:{beats:generationAnalysis.beats,pauses:generationAnalysis.pauses},
     });
     } catch(err) { if(generationJob.current===controller&&!controller.signal.aborted)setErrorMsg(err instanceof Error ? err.message : String(err)); }
     finally {if(generationJob.current===controller){generationJob.current=null;setGenerating(false);}}

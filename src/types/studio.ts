@@ -266,6 +266,9 @@ export interface CanvasElement {
   depthMotion?: import('../utils/depthMotion').DepthMotion;
   motionTracks?: import('../utils/motionComposer').MotionTracks;
   clipWindow?: { start: number; end: number }; // scene-relative visibility; absent means full scene
+  /** Voiceover source phrase and its explicitly classified timing provenance. */
+  semanticVisualAnchor?: import('../utils/semanticVisualBeats').SemanticVisualAnchor;
+  semanticVisualTiming?: import('../utils/semanticVisualBeats').SemanticVisualTiming;
   delay: number; // seconds within clip
   loopAnimation?: LoopAnimation;
   loopSpeed?: number; // multiplier (0.25 - 2.5), defaults to 1

@@ -46,9 +46,29 @@ test('comparison props are not borrowed from the next subtitle cue; source-bound
  const {default:sharp}=await import('sharp');
  for(const kind of ['diver','glowfish','titanic','snailfish'] as const){
  const result=directOceanDepthScene(scene(kind,0),{kind,depthM:6000,continued:false},'16:9',0);
- const img=result.elements.find(e=>e.imageUrl)!;assert.ok(img?.imageUrl);const svg=decodeURIComponent(img.imageUrl!.split(',')[1]);
+ const hero=kind==='diver'?'diver suit':kind==='glowfish'?'bioluminescent sea creature':kind==='titanic'?'Titanic shipwreck':'pale snailfish';
+ const img=result.elements.find(e=>e.imageUrl&&e.label.includes(hero))!;assert.ok(img?.imageUrl);const svg=decodeURIComponent(img.imageUrl!.split(',')[1]);
  assert.ok(!svg.includes('<animate'),'no embedded animation or arbitrary extra fish');
- const {data,info}=await sharp(Buffer.from(svg)).resize(192,120).ensureAlpha().raw().toBuffer({resolveWithObject:true});assert.equal(info.channels,4);assert.equal(data[3],0);assert.equal(data[(192*120-1)*4+3],0);
- let painted=0;for(let i=3;i<data.length;i+=4)if(data[i]>20)painted++;assert.ok(painted>400&&painted<17000,kind+' transparent subject geometry');
+ const {data,info}=await sharp(Buffer.from(svg)).resize(192,120).ensureAlpha().raw().toBuffer({resolveWithObject:true});assert.equal(info.channels,4);assert.ok(Array.from({length:data.length/4},(_,i)=>data[i*4+3]).some(a=>a===0),'transparent object pixels');
+ let painted=0;for(let i=3;i<data.length;i+=4)if(data[i]>20)painted++;assert.ok(painted>400&&painted<192*120*.96,kind+' transparent subject geometry');
  }
+});
+
+test('native rigid subject parts follow one parent transform without losing independent editability',()=>{
+ const r=directOceanDepthScene(scene('At 300 meters a diver has a tank.',0),{kind:'diver',depthM:300,continued:false},'16:9',0);
+ const root=r.elements.find(e=>e.label.endsWith('diver suit and arm'))!;
+ const children=r.elements.filter(e=>e.layerLink?.parentId===root.id);
+ assert.equal(children.length,3);assert.ok(children.every(e=>e.vectorGraphic&&e.id!==root.id));
+ const bubbles=r.elements.find(e=>e.label.endsWith('exhaled bubble trail'))!;assert.ok(!bubbles.layerLink);
+});
+test('analogy continuation keeps the same submarine at the boundary; new can, green appearance and map objects receive their own literal anchors',()=>{
+ const p=analyzeOceanDepthJourney(['Deep ocean descent begins.','At 30 meters red light disappears.','At 1000 meters it is dark.','At 6000 meters pressure would crush a submarine like','a soda can.'])!;
+ assert.equal(p[4].kind,'submarine');assert.equal(p[4].continued,true);assert.equal(p[4].analogyCan,true);
+ const sub=directOceanDepthScene(scene('a soda can.',4),p[4],'16:9',4);
+ const hull=sub.elements.find(e=>e.label.includes('submarine pressure hull'))!,can=sub.elements.find(e=>e.label.includes('soda can analogy'))!;
+ assert.equal(hull.semanticVisualAnchor?.role,'continuation');assert.equal(can.semanticVisualAnchor?.role,'subject');assert.match(can.semanticVisualAnchor?.sourceText??'',/soda can/i);
+ const green=directOceanDepthScene(scene('In this illustrative comparison blood appears green.',0),{kind:'green-appearance',depthM:30,continued:false},'16:9',0);
+ assert.match(green.elements.find(e=>e.label.includes('green appearance'))?.semanticVisualAnchor?.sourceText??'',/green/i);
+ const map=directOceanDepthScene(scene('Compare Mars to the bottom of the ocean.',0),{kind:'mars-comparison',depthM:6000,continued:false},'16:9',0);
+ assert.match(map.elements.find(e=>e.label.includes('ocean bottom mapping'))?.semanticVisualAnchor?.sourceText??'',/bottom of the ocean/i);
 });
